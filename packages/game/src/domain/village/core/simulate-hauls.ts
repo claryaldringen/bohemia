@@ -1,8 +1,12 @@
 // Svoz a jízdy vozů – svoz úrody, sena a klád, úlohy vozů (uhlí, ruda, hlína, voda, osivo).
-import type { Landscape, ObstacleLayer } from '../../landscape';
+import { length2, type Landscape, type ObstacleLayer } from '../../landscape';
 import {
   CART_KINDS,
+  NO_HAUL,
   addHaulTrips,
+  cropHaulSpots,
+  mowingHaulSpots,
+  orchardHaulSpots,
   cartOrigin,
   cropCartReach,
   fellingHaulable,
@@ -18,7 +22,18 @@ import {
   type CartAccess,
   type CartFleet,
   type HaulPlan,
+  type HaulSpot,
 } from '../crafts/carts';
+import {
+  boatHaulPlan,
+  boatHaulSavings,
+  boatReachOf,
+  boatReachValid,
+  logsBoatReach,
+  withBoats,
+  type HaulDest,
+} from '../crafts/boat-hauls';
+import { threshingFloorHaulPoints } from '../fields/threshing-floors';
 import {
   kilnCartDrive,
   kilnCartOffer,
@@ -52,9 +67,19 @@ import { occupiedWorkshops, type WorkshopDay } from '../crafts/crafts';
 import { type HouseholdWater } from './labor';
 import { type HaulWork } from './labor-report';
 import { harvestCarryShare } from './productivity';
-import { CARTS, CART_DEMAND, CART_JOBS, CHURCH_WORK_CRAFT, SMITH_SUPPLY, ORCHARD } from '../rules';
+import {
+  BOATS,
+  CARTS,
+  CART_DEMAND,
+  CART_JOBS,
+  CHURCH_WORK_CRAFT,
+  SMITH_SUPPLY,
+  ORCHARD,
+} from '../rules';
 import type {
+  BoatReach,
   CartKind,
+  LogBoatReach,
   CartReach,
   CartTripLog,
   Construction,
@@ -481,10 +506,15 @@ export function planCartJobs(
       }
     } else if (job === 'seed') {
       const two = fleetCarts(fleet, 'two-wheel');
-      if (two <= 0 || !input.access) continue;
-      const left = planSeedHauls(state, input.tasks, input.hauls, two, input.access, landscape);
-      takeCart(fleet, 'two-wheel', two - left);
-      used += two - left;
+      if (two > 0 && input.access) {
+        const left = planSeedHauls(state, input.tasks, input.hauls, two, input.access, landscape);
+        takeCart(fleet, 'two-wheel', two - left);
+        used += two - left;
+      }
+      // osivo člunem na díly, kam vůz nedojede (boats.md – Vozí všechno, co vůz)
+      if (boats.left > 0 && landscape) {
+        planSeedBoats(state, input.tasks, input.hauls, boats, input.access, landscape);
+      }
     } else if (job === 'water') {
       water = bestWaterPlan(state, fleet, input);
       if (water) {
@@ -995,4 +1025,308 @@ export function planSeedHauls(
     task.remaining = task.remaining - haul.work + haul.crew;
   }
   return left;
+}
+
+// --- čluny ve svozu ---------------------------------------------------------------------------
+
+/** Kam snopy od mola nesou lidé: na nejbližší hotové humno, bez něj ke dvorci (návrh Clauda). */
+function harvestDest(state: VillageState): HaulDest {
+  const floors = threshingFloorHaulPoints(state);
+  const home = logArrivalPoint(state);
+  if (floors.length === 0) return () => home;
+  return (spot) => {
+    let best = floors[0]!;
+    let bestD = Infinity;
+    for (const f of floors) {
+      const d = length2(f.x - spot.x, f.z - spot.z);
+      if (d < bestD - EPSILON) {
+        best = f;
+        bestD = d;
+      }
+    }
+    return { x: best.x, z: best.z };
+  };
+}
+
+/** Svoz úlohy člunem: dosah člunu (uložený u úlohy), nošení úlohy a co z něj čluny převzaly. */
+interface TaskBoat {
+  reach: BoatReach;
+  required: number;
+  hauled: number;
+  /** podíl nošení na práci úlohy */
+  carry: number;
+}
+
+/**
+ * Svoz úlohy dne člunem (boats.md – Vozí všechno, co vůz): odnos snopů na humno, seno a jablka ke
+ * dvorci, osivo ode dvorce na díly (cíl `logArrivalPoint` – návrh Clauda); dosah se spočítá při
+ * první úvaze o člunu a uloží u úlohy (`boatReach`, `seedBoatReach`). Jiná úloha null.
+ */
+function taskBoat(
+  state: VillageState,
+  task: DayTask,
+  landscape: Landscape,
+  access: CartAccess | null,
+  coverage: CraftCoverage | null,
+): TaskBoat | null {
+  const carts = access !== null;
+  const stored = (
+    old: BoatReach | undefined,
+    spots: () => HaulSpot[],
+    dest: HaulDest,
+  ): BoatReach =>
+    boatReachValid(state, old, carts)
+      ? old
+      : boatReachOf(state, landscape, spots(), dest, access, {
+          reachM: BOATS.bankReachM,
+          cartReachM: CARTS.reachM,
+        }).reach;
+  const home = (): HaulDest => {
+    const at = logArrivalPoint(state);
+    return () => at;
+  };
+  if (task.field?.name === 'harvest') {
+    if (!coverage) return null;
+    const work = task.field.work;
+    work.boatReach = stored(
+      work.boatReach,
+      () => cropHaulSpots(state, work, landscape),
+      harvestDest(state),
+    );
+    return {
+      reach: work.boatReach,
+      required: work.required.harvest,
+      hauled: work.boatHauled ?? 0,
+      carry: harvestCarryShare(coverage.tools),
+    };
+  }
+  if (task.field?.name === 'sow') {
+    const work = task.field.work;
+    work.seedBoatReach = stored(
+      work.seedBoatReach,
+      () => cropHaulSpots(state, work, landscape),
+      home(),
+    );
+    return {
+      reach: work.seedBoatReach,
+      required: work.required.sow,
+      hauled: work.seedBoatHauled ?? 0,
+      carry: CART_JOBS.seed.carryShare,
+    };
+  }
+  if (task.name === 'mow' && state.hay?.mowing) {
+    const mowing = state.hay.mowing;
+    mowing.boatReach = stored(
+      mowing.boatReach,
+      () => mowingHaulSpots(state, mowing, landscape),
+      home(),
+    );
+    return {
+      reach: mowing.boatReach,
+      required: mowing.required,
+      hauled: mowing.boatHauled ?? 0,
+      carry: CARTS.haulShare.hay,
+    };
+  }
+  if (task.name === 'orchard-harvest' && state.orchardWork?.task === 'harvest') {
+    const apples = state.orchardWork;
+    apples.boatReach = stored(apples.boatReach, () => orchardHaulSpots(state, landscape), home());
+    return {
+      reach: apples.boatReach,
+      required: apples.required,
+      hauled: apples.boatHauled ?? 0,
+      carry: ORCHARD.harvestCarryShare,
+    };
+  }
+  return null;
+}
+
+/**
+ * Čluny na jednu úlohu (mutuje `hauls`, `task.remaining` a čluny dne): nošení v dosahu člunu, které
+ * čluny ještě smí převzít (`haulAvailable` z práce úlohy před vozy), nejvýš to, co zbude z nošení
+ * úlohy po vozech; svoz vozy a čluny je pak jeden plán (`withBoats`).
+ */
+function boatTaskHaul(
+  task: DayTask,
+  hauls: Map<DayTask, HaulPlan>,
+  boats: BoatsToday,
+  tb: TaskBoat,
+): void {
+  const cart = hauls.get(task);
+  const remaining = cart ? task.remaining + cart.work - cart.crew : task.remaining;
+  let available = haulAvailable(tb.required, remaining, tb.hauled, tb.carry * tb.reach.share);
+  if (cart) available = Math.min(available, Math.max(0, remaining * tb.carry - cart.work));
+  const plan = boatHaulPlan(available, boats.left, tb.reach);
+  if (!plan.boats) return;
+  boats.left -= plan.boats;
+  hauls.set(task, cart ? withBoats(cart, plan) : plan);
+  task.remaining = task.remaining - plan.work + plan.crew;
+}
+
+/**
+ * Čluny ve svozu (boats.md – Vozí všechno, co vůz; po vozech – `planTaskHauls`): čluny doma
+ * u mola jedou na odnos snopů, svoz sena a jablek v pořadí dne tam, kam nedojede vůz a kde člun
+ * ušetří práci (`boatReachOf`). Úloha pak chce o převzaté nošení méně práce a o veslaře a nošení
+ * od mola víc. Osivo až s jízdami (`planSeedBoats`).
+ */
+export function planTaskBoatHauls(
+  state: VillageState,
+  tasks: DayTask[],
+  hauls: Map<DayTask, HaulPlan>,
+  boats: BoatsToday,
+  access: CartAccess | null,
+  coverage: CraftCoverage,
+  landscape: Landscape,
+): void {
+  for (const task of tasks) {
+    if (boats.left <= 0) break;
+    if (task.field?.name === 'sow') continue;
+    const tb = taskBoat(state, task, landscape, access, coverage);
+    if (tb) boatTaskHaul(task, hauls, boats, tb);
+  }
+}
+
+/**
+ * Osivo na pole člunem (jako `planSeedHauls`, po vozech): na díly setí dne u řeky, kam nedojede
+ * vůz, ode dvorce přes molo. Mutuje `tasks`, `hauls` a čluny dne.
+ */
+export function planSeedBoats(
+  state: VillageState,
+  tasks: DayTask[],
+  hauls: Map<DayTask, HaulPlan>,
+  boats: BoatsToday,
+  access: CartAccess | null,
+  landscape: Landscape,
+): void {
+  for (const task of tasks) {
+    if (boats.left <= 0) break;
+    if (task.field?.name !== 'sow') continue;
+    const tb = taskBoat(state, task, landscape, access, null);
+    if (tb) boatTaskHaul(task, hauls, boats, tb);
+  }
+}
+
+/**
+ * Co by dnes ušetřily čluny na úloze (boats.md – Kolik člunů; jako `taskCarryDemand`): úloha
+ * postoupila o `amount` čd a jeho podíl je nošení v dosahu člunu – po plných dnech člunu (čd).
+ */
+export function taskBoatDemand(
+  state: VillageState,
+  task: DayTask,
+  amount: number,
+  access: CartAccess | null,
+  coverage: CraftCoverage,
+  landscape: Landscape,
+): number[] {
+  if (amount <= EPSILON) return [];
+  const tb = taskBoat(state, task, landscape, access, coverage);
+  if (!tb) return [];
+  return boatHaulSavings(amount * tb.carry * tb.reach.share, tb.reach);
+}
+
+/**
+ * Stavby, na které dnes čluny můžou vozit klády (jako `logHaulCandidates`): CARTS.haulShare.logs
+ * kácení a dovozu u stromů v dosahu člunu (kam nedojede vůz – `logsBoatReach`); dosah se spočítá
+ * jednou za stavbu a uloží (`ConstructionWood.boatReach`). Volá se i bez člunů doma (rok člunů).
+ */
+export function logBoatCandidates(
+  state: VillageState,
+  day: number,
+  access: CartAccess | null,
+  landscape: Landscape,
+  obstacles: ObstacleLayer | null,
+): LogHaul[] {
+  const founding = foundingIndex(state);
+  const carts = access !== null;
+  return state.constructions.flatMap((c) => {
+    const wood = c.wood;
+    if (!wood || c.done + EPSILON >= woodFellingCost(wood)) return [];
+    if (constructionNeed(state, c, day, founding) <= 0) return [];
+    if (!boatReachValid(state, wood.boatReach, carts)) {
+      const dest = c.position ?? logArrivalPoint(state);
+      wood.boatReach = logsBoatReach(state, wood, landscape, obstacles, access, dest);
+    }
+    const reach = fellingHaulable(c, (wood.boatReach as LogBoatReach).trees);
+    const haulable = haulAvailable(
+      reach.total,
+      reach.remaining,
+      wood.boatHauled ?? 0,
+      CARTS.haulShare.logs,
+    );
+    return haulable > 0 ? [{ c, haulable, road: 0 }] : [];
+  });
+}
+
+/** Svoz klád čluny na stavby `candidates` (mutuje čluny dne) – průměr dosahů podle dovozu. */
+export function logBoatPlan(candidates: readonly LogHaul[], boats: BoatsToday): HaulPlan {
+  const total = candidates.reduce((sum, x) => sum + x.haulable, 0);
+  if (total <= EPSILON || boats.left <= 0) return NO_HAUL;
+  let carrier = 0;
+  let bank = 0;
+  for (const { c, haulable } of candidates) {
+    carrier += haulable * c.wood!.boatReach!.carrierManDays;
+    bank += haulable * c.wood!.boatReach!.bankShare;
+  }
+  const plan = boatHaulPlan(total, boats.left, {
+    carrierManDays: carrier / total,
+    bankShare: bank / total,
+  });
+  boats.left -= plan.boats ?? 0;
+  return plan;
+}
+
+/**
+ * Klády ke stavbám člunem (jako `haulLogs`): čluny plánu `plan` převezmou dovoz u staveb
+ * `candidates` stavbu po stavbě; veslaři a nošení od mola jdou ze společné práce (když nestačí,
+ * převezmou poměrně méně). Jízdy člunu cesty nevyjíždějí. Mutuje stav; bez práce null.
+ */
+export function haulBoatLogs(
+  state: VillageState,
+  day: number,
+  common: number,
+  plan: HaulPlan,
+  candidates: readonly LogHaul[],
+): HaulWork | null {
+  if (common <= 0 || !plan.boats) return null;
+  const founding = foundingIndex(state);
+  const scale = plan.crew > common ? common / plan.crew : 1;
+  let left = plan.work * scale;
+  const trees: number[] = [];
+  for (const { c, haulable } of candidates) {
+    if (left <= 0) break;
+    const work = Math.min(left, haulable);
+    const wood = c.wood!;
+    for (const t of wood.fell.slice(wood.felled, wood.felled + 3)) {
+      if (t.id !== null && !trees.includes(t.id)) trees.push(t.id);
+    }
+    invest(state, day, c, work, false, founding);
+    wood.boatHauled = (wood.boatHauled ?? 0) + work;
+    left -= work;
+  }
+  return { job: 'logs', manDays: plan.crew * scale, carts: 0, boat: true, trees };
+}
+
+/** Kácení a dovoz, které ráno zbývá u stromů v dosahu člunu (čd po stavbách `candidates`). */
+export function boatFelling(candidates: readonly LogHaul[]): Map<Construction, number> {
+  const out = new Map<Construction, number>();
+  for (const { c } of candidates) {
+    const trees = c.wood?.boatReach?.trees;
+    if (trees) out.set(c, fellingHaulable(c, trees).remaining);
+  }
+  return out;
+}
+
+/**
+ * Co by dnes ušetřily čluny s kládami (jako `logsDemand`): CARTS.haulShare.logs dnešního kácení
+ * u stromů v dosahu člunu (`before` – ráno, `boatFelling`) po plných dnech člunu (čd).
+ */
+export function boatLogsDemand(before: ReadonlyMap<Construction, number>): number[] {
+  const savings: number[] = [];
+  for (const [c, was] of before) {
+    const reach = c.wood?.boatReach;
+    if (!reach) continue;
+    const felled = Math.max(0, was - fellingHaulable(c, reach.trees).remaining);
+    savings.push(...boatHaulSavings(felled * CARTS.haulShare.logs, reach));
+  }
+  return savings;
 }

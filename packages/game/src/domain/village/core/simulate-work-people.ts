@@ -32,11 +32,15 @@ import {
   NO_CART_JOBS,
   boatJobsDemand,
   jobsDemand,
+  logBoatCandidates,
+  logBoatPlan,
   logHaulCandidates,
   logHaulPlan,
   planCartJobs,
+  planTaskBoatHauls,
   planTaskHauls,
 } from './simulate-hauls';
+import { boatHaulsOn } from '../crafts/boat-hauls';
 import { DayTask, occupiedDwellings, villageProductivity } from './simulate-plan';
 import type {
   DayCartJobs,
@@ -69,8 +73,12 @@ export function dayCartPlan(ctx: WorkDay, tasks: DayTaskList, afield: boolean): 
   if (access) {
     planTaskHauls(state, dayTasks, hauls, fleet, access, fourAccess, coverage, landscape);
   }
-  // čluny doma u mola (boats.md – Vozí všechno, co vůz) – ves bez mola a člunů žádné
+  // čluny doma u mola (boats.md – Vozí všechno, co vůz) – ves bez mola a člunů žádné; po vozech
+  // svážejí snopy, seno a jablka tam, kam vůz nedojede (jízdám pak zbydou čluny, které nejely)
   const boats = boatsToday(state, day, landscape);
+  if (boats.left > 0 && landscape) {
+    planTaskBoatHauls(state, dayTasks, hauls, boats, access, coverage, landscape);
+  }
   return { ploughing, fleet, boats, access, roadAccess, fourAccess, hauls };
 }
 
@@ -189,6 +197,12 @@ export function dayCartJobs(
       ? logHaulCandidates(state, day, access, fourAccess, landscape, obstacles)
       : [];
   const logPlan = logs.length > 0 ? logHaulPlan(logs, fleet) : NO_HAUL;
+  // klády člunem ke stromům u řeky, kam vůz nedojede (boats.md) – dosah i bez člunů doma (rok
+  // člunů ve vsi s molem)
+  const boatLogs = boatHaulsOn(state, landscape)
+    ? logBoatCandidates(state, day, access, landscape, obstacles)
+    : [];
+  const boatLogPlan = boatLogs.length > 0 ? logBoatPlan(boatLogs, boats) : NO_HAUL;
   // uhlí, ruda, osivo a voda – zbylé vozy (uhlí a vodu i čtyřkolák po cestě – wagons.md); uhlí,
   // rudu, hlínu a kámen i čluny doma u mola, kde vyjdou levněji (boats.md)
   const jobs =
@@ -212,5 +226,5 @@ export function dayCartJobs(
   // (workshops.md – Uhlíř – odnos uhlí na tyči)
   const restingFetch = charcoalCarryDay(state, day, deliveries, jobs, resting, true);
   const restingCarry = [...restingFetch.smiths.values()].reduce((sum, m) => sum + m, 0);
-  return { logs, logPlan, jobs, restingFetch, restingCarry };
+  return { logs, logPlan, boatLogs, boatLogPlan, jobs, restingFetch, restingCarry };
 }

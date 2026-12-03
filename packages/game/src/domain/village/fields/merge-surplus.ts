@@ -55,6 +55,10 @@ function sumInto(into: SeasonCrop, from: SeasonCrop): void {
   }
   if (from.hauled !== undefined) into.hauled = (into.hauled ?? 0) + from.hauled;
   if (from.seedHauled !== undefined) into.seedHauled = (into.seedHauled ?? 0) + from.seedHauled;
+  if (from.boatHauled !== undefined) into.boatHauled = (into.boatHauled ?? 0) + from.boatHauled;
+  if (from.seedBoatHauled !== undefined) {
+    into.seedBoatHauled = (into.seedBoatHauled ?? 0) + from.seedBoatHauled;
+  }
   if (into.plough && from.plough) {
     into.plough.partIds = [...from.plough.partIds, ...into.plough.partIds];
     // Invariant: obě plodiny jsou převedené na pokrytí téhož rána, `required`/`done` se sčítají bez ohledu na `perHa`.

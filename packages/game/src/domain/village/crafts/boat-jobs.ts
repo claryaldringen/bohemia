@@ -52,8 +52,8 @@ export function boatsToday(
   return { left: Math.max(0, boats - boatsAway(state, day).size) };
 }
 
-/** Mola v provozu jako klíč uložené jízdy (id čárkou). */
-function piersKey(state: Pick<VillageState, 'piers'>): string {
+/** Mola v provozu jako klíč uložené jízdy a dosahu člunu (id čárkou). */
+export function boatPiersKey(state: Pick<VillageState, 'piers'>): string {
   return builtPiers(state)
     .map((p) => p.id)
     .join(',');
@@ -125,7 +125,7 @@ export function storedBoatDrive(
   target: { x: number; z: number },
   dest: { x: number; z: number },
 ): StoredBoatDrive {
-  const piers = piersKey(state);
+  const piers = boatPiersKey(state);
   if (stored?.piers === piers) return stored;
   return { piers, drive: boatDrive(state, landscape, target, dest) };
 }

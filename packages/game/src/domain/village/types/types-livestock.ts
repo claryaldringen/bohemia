@@ -1,6 +1,7 @@
 // Typy stavu vsi – Dobytek, ohrady, seno, strava a štěstí.
 // Rozcestník je `types.ts`; tento soubor jen drží část typů.
 
+import type { BoatReach } from './types-boats';
 import type { CartReach } from './types-construction';
 import type { SquareGrid, StructureWear, TileCell } from './types-land';
 
@@ -152,6 +153,10 @@ export interface HayMowing {
   cartReach?: CartReach;
   /** Kam při seči dojede čtyřkolák (ne na zoraný díl, širší oblouk). Chybí = ještě ne. */
   cartReach4?: CartReach;
+  /** Svoz sena, který převzaly čluny (boats.md – Vozí všechno, co vůz; čd seče); chybí = 0. */
+  boatHauled?: number;
+  /** Kam člun při seči dojede (`BoatReach`). Chybí = ještě ne. */
+  boatReach?: BoatReach;
   /**
    * Která seč (oxen.md – Seno, dvě seče): 2 = otava (1. 8. – 30. 9.) jen na loukách posečených
    * v 1. seči; chybí = 1. seč (25. 5. – 30. 6.; i seč uložená před 25. 10. 2026).

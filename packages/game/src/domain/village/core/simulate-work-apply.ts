@@ -51,17 +51,22 @@ import {
   type StoneCarts,
 } from './simulate-build';
 import {
+  boatFelling,
+  boatLogsDemand,
+  haulBoatLogs,
   haulLogs,
   logsDemand,
   boatOreDemand,
   oreDemand,
   paySmithCarts,
   reachableFelling,
+  taskBoatDemand,
   taskCarryDemand,
   type CartJobsDay,
   type SmithCartsDay,
 } from './simulate-hauls';
 import { DayTask, EPSILON } from './simulate-plan';
+import { boatHaulsOn } from '../crafts/boat-hauls';
 import type {
   DayCartJobs,
   DayCartPlan,
@@ -134,6 +139,16 @@ function taskApplyOrder(dayTasks: readonly DayTask[]): number[] {
 }
 
 /**
+ * Díl člunů ve svozu úlohy (boats.md): z posádky dne `crew` díl veslařů a nošení od mola
+ * (`boatCrew` plánu) a z převzatého nošení `hauled` díl člunů (`boatWork`).
+ */
+function boatPart(haul: HaulPlan, crew: number, hauled: number): { crew: number; hauled: number } {
+  const crewShare = haul.crew > EPSILON ? (haul.boatCrew ?? 0) / haul.crew : 0;
+  const workShare = haul.work > EPSILON ? (haul.boatWork ?? 0) / haul.work : 0;
+  return { crew: crew * crewShare, hauled: hauled * workShare };
+}
+
+/**
  * Svoz úlohy dne vozy (wagons.md – Vůz): posádka do rozdělení práce, co vozy převzaly – nejvýš
  * podíl nošení celé úlohy (carts.ts – haulAvailable); jízdy svozu do ročního provozu cest (vyjeté
  * cesty – roads.md); osivo zvlášť (wagons.md – Co vozy vozí).
@@ -148,22 +163,30 @@ function recordTaskHaul(
 ): void {
   const { state, cartLog } = ctx;
   const seed = task.field?.name === 'sow';
-  haulWork.push({
-    job:
-      task.name === 'mow'
-        ? 'mow'
-        : task.name === 'orchard-harvest'
-          ? 'apples'
-          : seed
-            ? 'seed'
-            : 'harvest',
-    manDays: crew,
-    carts: haul.carts,
-    ...(haul.four ? { four: haul.four } : {}),
-  });
-  const hauled = hauledBy(labor, haul);
+  const job =
+    task.name === 'mow'
+      ? 'mow'
+      : task.name === 'orchard-harvest'
+        ? 'apples'
+        : seed
+          ? 'seed'
+          : 'harvest';
+  // čluny na téže úloze (boats.md): díl posádky a převzatého nošení podle plánu člunů
+  const boat = haul.boats ? boatPart(haul, crew, hauledBy(labor, haul)) : null;
+  if (haul.carts > 0) {
+    haulWork.push({
+      job,
+      manDays: boat ? crew - boat.crew : crew,
+      carts: haul.carts,
+      ...(haul.four ? { four: haul.four } : {}),
+    });
+  }
+  if (boat) haulWork.push({ job, manDays: boat.crew, carts: 0, boat: true });
+  const hauled = boat ? hauledBy(labor, haul) - boat.hauled : hauledBy(labor, haul);
   if (seed) {
     const work = task.field!.work;
+    if (boat) work.seedBoatHauled = (work.seedBoatHauled ?? 0) + boat.hauled;
+    if (haul.carts === 0) return;
     work.seedHauled = (work.seedHauled ?? 0) + hauled;
     if (work.seedReach) addHaulTrips(state, work.seedReach, hauled, 'two-wheel', cartLog);
     return;
@@ -174,9 +197,12 @@ function recordTaskHaul(
       ? state.orchardWork
       : state.hay?.mowing;
   if (!owner) return;
+  if (boat) owner.boatHauled = (owner.boatHauled ?? 0) + boat.hauled;
+  if (haul.carts === 0) return;
   owner.hauled = (owner.hauled ?? 0) + hauled;
   // jízdy do ročního provozu cest po druzích vozů
-  const four = haul.work > 1e-9 ? (haul.fourWork ?? 0) / haul.work : 0;
+  const cartWork = haul.work - (haul.boatWork ?? 0);
+  const four = cartWork > 1e-9 ? (haul.fourWork ?? 0) / cartWork : 0;
   if (owner.cartReach4 && four > 0) {
     addHaulTrips(state, owner.cartReach4, hauled * four, 'four-wheel', cartLog);
   }
@@ -218,6 +244,7 @@ export function applyDayTasks(
   // přežívací zásoba do žní, nad kterou díly sejí z běžného zrna (`takeSeed`) – jednou za den,
   // před prvním osivem dne
   let sowKeepKg: number | null = null;
+  const boatsOn = boatHaulsOn(state, landscape);
   for (const i of taskApplyOrder(dayTasks)) {
     const task = dayTasks[i]!;
     const labor = allocation.taskAmounts[i] ?? 0;
@@ -228,6 +255,10 @@ export function applyDayTasks(
       const carried = taskCarryDemand(state, task, amount, access, roadAccess, coverage, landscape);
       demand.road += carried.road;
       demand.other += carried.other;
+    }
+    // co by dnes ušetřily čluny ve svozu (boats.md – Kolik člunů) – jen ves s molem u řeky
+    if (boatsOn) {
+      ctx.boatDemand.jobs.push(...taskBoatDemand(state, task, amount, access, coverage, landscape));
     }
     const crew = haul ? Math.min(labor, haul.crew) : 0;
     if (haul && crew > 0) recordTaskHaul(ctx, task, labor, crew, haul, haulWork);
@@ -345,19 +376,30 @@ function commonHauls(
 ): {
   common: number;
   fellingBefore: Map<Construction, { remaining: number; road: number }>;
+  boatFellingBefore: Map<Construction, number>;
 } {
   const { state, day, obstacles, landscape, cartLog } = ctx;
   const { access, roadAccess } = carts;
-  const { logs, logPlan } = cartJobs;
+  const { logs, logPlan, boatLogs, boatLogPlan } = cartJobs;
   // kácení u stromů, kam vůz dojede, před dnešní prací – co se dnes skácí, mohly odvézt vozy
   const fellingBefore = access
     ? reachableFelling(state, day, access, roadAccess, landscape, obstacles)
     : new Map<Construction, { remaining: number; road: number }>();
+  // totéž u stromů v dosahu člunu (boats.md – rok člunů)
+  const boatFellingBefore = boatFelling(boatLogs);
   if (logs.length > 0) {
     const logWork = haulLogs(state, day, common, logPlan, logs, cartLog);
     if (logWork) {
       common -= logWork.manDays;
       haulWork.push(logWork);
+    }
+  }
+  // klády člunem ke stromům u řeky, kam vůz nedojede (boats.md) – po vozech
+  if (boatLogs.length > 0) {
+    const boatWork = haulBoatLogs(state, day, common, boatLogPlan, boatLogs);
+    if (boatWork) {
+      common -= boatWork.manDays;
+      haulWork.push(boatWork);
     }
   }
   // voda v sudech (wagons.md – Co vozy vozí): posádka ve dnešním minimu, jízdy do provozu cest
@@ -372,7 +414,7 @@ function commonHauls(
       target: { kind: 'water', ...water.spot },
     });
   }
-  return { common, fellingBefore };
+  return { common, fellingBefore, boatFellingBefore };
 }
 
 /**
@@ -554,6 +596,10 @@ export function commonWorkDay(
     hauled.fellingBefore,
     stone,
   );
+  // co by dnes ušetřily čluny s kládami (boats.md – Kolik člunů)
+  if (hauled.boatFellingBefore.size > 0) {
+    ctx.boatDemand.jobs.push(...boatLogsDemand(hauled.boatFellingBefore));
+  }
   const women = womenFreeLabor(people, allocation, common - menBuild);
   const free = freeLaborDay(
     ctx,

@@ -113,6 +113,9 @@ export interface DayPeople {
 export interface DayCartJobs {
   readonly logs: LogHaul[];
   readonly logPlan: HaulPlan;
+  /** klády člunem (boats.md) – stavby se stromy v dosahu člunu a svoz čluny dne */
+  readonly boatLogs: LogHaul[];
+  readonly boatLogPlan: HaulPlan;
   /** jízdy před vodou ráno ve dny orby (`morningWaterDay` je smí doplnit) */
   readonly jobs: CartJobsDay;
   /** odnos uhlí na tyči do kováren, které dnes pracují se vsí (workshops.md – Uhlíř – odnos uhlí) */

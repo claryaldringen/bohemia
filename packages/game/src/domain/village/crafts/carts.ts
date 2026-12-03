@@ -273,6 +273,13 @@ export interface HaulPlan {
   carts: number;
   four?: number;
   fourWork?: number;
+  /**
+   * Z toho čluny (boats.md – Vozí všechno, co vůz; `boatHaulPlan`): kolik člunů jede, jejich díl
+   * nošení (`boatWork`) a práce (`boatCrew` – veslař a nošení od mola k cíli). Chybí = žádný.
+   */
+  boats?: number;
+  boatWork?: number;
+  boatCrew?: number;
 }
 
 export const NO_HAUL: HaulPlan = { work: 0, crew: 0, carts: 0 };
@@ -515,7 +522,7 @@ function partCenter(
 }
 
 /** Místo svozu – cíl vozu, plocha (váha) a skupina (pole, louky), do které patří. */
-interface HaulSpot {
+export interface HaulSpot {
   x: number;
   z: number;
   weight: number;
@@ -562,6 +569,21 @@ function reachOf(state: VillageState, spots: readonly HaulSpot[], access: CartAc
   return { share: reached / total, points };
 }
 
+/** Místa svozu plodiny – díly plánu (střed dílu, plocha, pole). */
+export function cropHaulSpots(
+  state: VillageState,
+  work: Pick<CropWork, 'partIds'>,
+  landscape: Landscape,
+): HaulSpot[] {
+  const partsById = new Map(state.parts.map((p) => [p.id, p]));
+  return work.partIds.flatMap((id): HaulSpot[] => {
+    const part = partsById.get(id);
+    if (!part?.cell) return [];
+    const at = partCenter(state, landscape, part);
+    return [{ ...at, weight: part.areaM2, group: `field:${part.fieldId}` }];
+  });
+}
+
 /**
  * Kam vůz při žni plodiny dojede (podíl plochy dílů plánu, body jízd po polích) – snopy
  * z ostatních dílů se nosí jako dřív. Bez krajiny všude (body žádné – jízdy se nesčítají).
@@ -573,14 +595,7 @@ export function cropCartReach(
   access: CartAccess,
 ): CartReach {
   if (!landscape) return { share: 1, points: [] };
-  const partsById = new Map(state.parts.map((p) => [p.id, p]));
-  const spots = work.partIds.flatMap((id): HaulSpot[] => {
-    const part = partsById.get(id);
-    if (!part?.cell) return [];
-    const at = partCenter(state, landscape, part);
-    return [{ ...at, weight: part.areaM2, group: `field:${part.fieldId}` }];
-  });
-  return reachOf(state, spots, access);
+  return reachOf(state, cropHaulSpots(state, work, landscape), access);
 }
 
 /**
@@ -595,14 +610,7 @@ export function sowingCartReach(
   access: CartAccess,
 ): CartReach {
   if (!landscape) return { share: 1, points: [] };
-  const partsById = new Map(state.parts.map((p) => [p.id, p]));
-  const spots = work.partIds.flatMap((id): HaulSpot[] => {
-    const part = partsById.get(id);
-    if (!part?.cell) return [];
-    const at = partCenter(state, landscape, part);
-    return [{ ...at, weight: part.areaM2, group: `field:${part.fieldId}` }];
-  });
-  return reachOf(state, spots, access);
+  return reachOf(state, cropHaulSpots(state, work, landscape), access);
 }
 
 /** Kam vůz při seči dojede (podíl plochy luk v seči, body jízd – díly polí a přirozené louky). */
@@ -613,9 +621,18 @@ export function mowingCartReach(
   access: CartAccess,
 ): CartReach {
   if (!landscape) return { share: 1, points: [] };
+  return reachOf(state, mowingHaulSpots(state, mowing, landscape), access);
+}
+
+/** Místa svozu sena – louky v seči (díly polí a přirozené louky). */
+export function mowingHaulSpots(
+  state: VillageState,
+  mowing: HayMowing,
+  landscape: Landscape,
+): HaulSpot[] {
   const partsById = new Map(state.parts.map((p) => [p.id, p]));
   const squares = mowing.squares ?? mowing.partIds.map((partId) => ({ partId }));
-  const spots = squares.flatMap((sq): HaulSpot[] => {
+  return squares.flatMap((sq): HaulSpot[] => {
     if (sq.partId !== undefined) {
       const part = partsById.get(sq.partId);
       if (!part?.cell) return [];
@@ -627,7 +644,6 @@ export function mowingCartReach(
     const at = squareCenter(landscape, undefined, cell);
     return [{ ...at, weight: 'areaM2' in sq ? sq.areaM2 : 0, group: 'meadow' }];
   });
-  return reachOf(state, spots, access);
 }
 
 /**
@@ -641,14 +657,30 @@ export function orchardCartReach(
   access: CartAccess,
 ): CartReach {
   if (!landscape) return { share: 1, points: [] };
-  const spots = villageOrchards(state).flatMap((orchard) =>
+  return reachOf(state, orchardHaulSpots(state, landscape), access);
+}
+
+/** Místa svozu jablek – vysazené čtverce sadů. */
+export function orchardHaulSpots(state: VillageState, landscape: Landscape): HaulSpot[] {
+  return villageOrchards(state).flatMap((orchard) =>
     orchard.squares.flatMap((sq): HaulSpot[] => {
       if (sq.plantedDay === null) return [];
       const at = squareCenter(landscape, orchard.grid, sq.cell);
       return [{ ...at, weight: sq.areaM2, group: `orchard:${orchard.id}` }];
     }),
   );
-  return reachOf(state, spots, access);
+}
+
+/** Polohy stromů ke kácení (v pořadí `fell`) – strom bez polohy nebo mimo vrstvu null. */
+export function fellingSpots(
+  wood: Pick<ConstructionWood, 'fell'>,
+  obstacles: ObstacleLayer,
+): ({ x: number; z: number } | null)[] {
+  return wood.fell.map((tree) => {
+    if (tree.id === null) return null;
+    const index = obstacleIndex(obstacles, tree.id);
+    return index < 0 ? null : { x: obstacles.x[index]!, z: obstacles.z[index]! };
+  });
 }
 
 /**
@@ -664,11 +696,7 @@ export function logsCartReach(
   access: CartAccess,
 ): NonNullable<ConstructionWood['cartReach']> {
   if (!landscape || !obstacles) return { trees: wood.fell.map(() => true), points: [] };
-  const at = wood.fell.map((tree) => {
-    if (tree.id === null) return null;
-    const index = obstacleIndex(obstacles, tree.id);
-    return index < 0 ? null : { x: obstacles.x[index]!, z: obstacles.z[index]! };
-  });
+  const at = fellingSpots(wood, obstacles);
   const asked = at.flatMap((p, k) => (p ? [{ k, p }] : []));
   const lengths = access(
     state,

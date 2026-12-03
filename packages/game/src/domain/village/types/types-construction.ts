@@ -1,7 +1,7 @@
 // Typy stavu vsi – Stavby, dřevo a roční plán prací.
 // Rozcestník je `types.ts`; tento soubor jen drží část typů.
 
-import type { StoredBoatDrive } from './types-boats';
+import type { BoatReach, LogBoatReach, StoredBoatDrive } from './types-boats';
 import type { ChronicleFortGate } from './types-chronicle';
 import type { Craft } from './types-crafts';
 import type { ChurchSite } from './types-masonry';
@@ -301,6 +301,10 @@ export interface ConstructionWood {
    * = ještě ne.
    */
   cartReach4?: { trees: boolean[]; points: CartReach['points'] };
+  /** Dovoz klád, který převzaly čluny (boats.md – Vozí všechno, co vůz; čd kácení); chybí = 0. */
+  boatHauled?: number;
+  /** Ke kterým stromům člun dojede (`LogBoatReach`) – chybí = ještě ne. */
+  boatReach?: LogBoatReach;
 }
 export type TaskName = 'reclaim' | 'dig' | 'sow' | 'weed' | 'harvest' | 'thresh';
 /** Polní práce s pevnou sazbou na osetý hektar (vracení přílohu se počítá podle stáří přílohu). */
@@ -371,6 +375,14 @@ export interface CropWork {
   seedHauled?: number;
   /** Kam vůz s osivem dojede – spočítá se při prvním odvozu osiva. Chybí = ještě ne. */
   seedReach?: CartReach;
+  /** Odnos snopů, který převzaly čluny (boats.md – Vozí všechno, co vůz; čd sklizně). Chybí = 0. */
+  boatHauled?: number;
+  /** Kam člun při žni dojede (`BoatReach`). Chybí = ještě ne. */
+  boatReach?: BoatReach;
+  /** Nošení osiva, které převzaly čluny (čd setí). Chybí = 0. */
+  seedBoatHauled?: number;
+  /** Kam člun s osivem dojede (`BoatReach`). Chybí = ještě ne. */
+  seedBoatReach?: BoatReach;
 }
 /**
  * Kam vozy na úloze dojedou (wagons.md – Vůz, vozová síť): podíl práce úlohy na místech, kam vůz

@@ -403,8 +403,30 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `StoneDay.boat`, `HaulWork.boat` → `LaborShare.boat` (bez `carts`); posádka z práce vsi
   (`DayAllocation.carting`), u kamene z práce stavby. Rok člunů: `boatJobsDemand` (uhlí, kámen –
   `dayCartJobs`) a `boatOreDemand` (ruda, hlína – `craftsDay`) – úspora člunu proti nošení, nebo
-  vozu, když ho ves má. Osivo a voda člunem ne: osivo je svoz po dílech (Úloha 9), vodu člun
-  nepřiveze blíž než k nejbližšímu břehu, kam domácnost chodí sama.
+  vozu, když ho ves má. Voda člunem ne – člun ji nepřiveze blíž než k nejbližšímu břehu, kam
+  domácnost chodí sama.
+  **Čluny ve svozu** (`crafts/boat-hauls.ts`, Úloha 9): snopy, seno, jablka, osivo a klády –
+  po vozech, jen na místa, kam vůz nedojede. `boatReachOf` – `BoatReach` (místa svozu jako u vozu:
+  `cropHaulSpots`, `mowingHaulSpots`, `orchardHaulSpots`, stromy `fellingSpots` v `carts.ts`):
+  místo do `BOATS.bankReachM` od přistání (klády do `CARTS.dragM`, `logsBoatReach` –
+  `LogBoatReach.trees`), kam vůz nedojede (`cartAccess` do `CARTS.reachM` / `CARTS.dragM`),
+  kde člun ušetří práci – `boatCarrierManDays` (vůz `CARTS.carrierManDays` × poměr nákladu × poměr
+  rychlosti tam a zpět k `TEAM_TRAVEL.speedMps`) proti veslaři a nošení od mola k cíli (díl cesty
+  místo – cíl vzdušně, `bankShare`; návrh Clauda). Cíl: snopy na nejbližší humno, bez něj ke
+  dvorci; seno, jablka a osivo ke dvorci (`logArrivalPoint`); klády na staveniště. Dosah se uloží
+  u úlohy (`CropWork.boatReach`, `seedBoatReach`, `HayMowing.boatReach`, `OrchardWork.boatReach`,
+  `ConstructionWood.boatReach`) a platí pro tatáž mola a týž ohled na vozy (`boatReachValid`,
+  klíč `boatPiersKey`). `boatHaulPlan` – `HaulPlan.boats` / `boatWork` / `boatCrew` (veslař
+  a nošení od mola); s vozy na téže úloze jeden plán (`withBoats`). Den (`simulate-hauls.ts`):
+  `planTaskBoatHauls` v `dayCartPlan` po `planTaskHauls` (bere z `DayCartPlan.boats.left`, jízdám
+  zbydou čluny, které nejely), nejvýš co zbude z nošení úlohy po vozech; klády
+  `logBoatCandidates` / `logBoatPlan` v `dayCartJobs` (`DayCartJobs.boatLogs`, `boatLogPlan`)
+  a `haulBoatLogs` v `commonHauls` po vozech; osivo `planSeedBoats` v `planCartJobs` (krok
+  `seed`). `recordTaskHaul` rozdělí posádku a převzaté nošení na vozy a čluny (`boatHauled`,
+  `seedBoatHauled` – vozy dál `hauled`, jízdy člunu cesty nevyjíždějí). Rok člunů (jen ves
+  s molem u řeky – `boatHaulsOn`): `taskBoatDemand` (`applyDayTasks`) a `boatLogsDemand`
+  (`boatFelling` ráno, `commonWorkDay`) – nošení v dosahu člunu po plných dnech člunu
+  (`boatHaulSavings`).
 - **Výroba na zakázku** (markets.md – Rozhodnutí plánu 3, bod 6; village-trade.md – Zakázky):
   řemeslník vyrábí do vlastní potřeby plus živé zakázky (`orderTargets`). Kovář – `smithIronDeficit`
   bere `toolNeedKg + zakázky nástrojů` a `smithBarsTargetKg + zakázky hřiven` (tím i `workSmith`,

@@ -1,6 +1,7 @@
 // Typy stavu vsi – Pole, osev, sady, hřbitovy a posvátná místa.
 // Rozcestník je `types.ts`; tento soubor jen drží část typů.
 
+import type { BoatReach } from './types-boats';
 import type { CartReach, SacredBuildingKind } from './types-construction';
 import type { FieldSurface, Position } from './types-people';
 
@@ -377,6 +378,10 @@ export interface OrchardWork {
   /** Kam vůz při sklizni dojede (dvoukolák, čtyřkolák – `cartReach4`); chybí = ještě ne. */
   cartReach?: CartReach;
   cartReach4?: CartReach;
+  /** Odnos jablek, který převzaly čluny (boats.md – Vozí všechno, co vůz; čd sklizně). Chybí = 0. */
+  boatHauled?: number;
+  /** Kam člun při sklizni dojede (`BoatReach`); chybí = ještě ne. */
+  boatReach?: BoatReach;
 }
 /** Posvátný dub ušetřený při mýcení – id stromu z vrstvy překážek, den a poloha kmene (m). */
 export interface SacredOak {

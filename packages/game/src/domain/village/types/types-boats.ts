@@ -73,3 +73,26 @@ export interface StoredBoatDrive {
   piers: string;
   drive: BoatDrive | null;
 }
+
+/**
+ * Kam člun na úloze svozu dojede (plán Monoxyly a molo, Úloha 9; jako `CartReach`): podíl váhy
+ * míst úlohy (0–1) u řeky sítě mola – do BOATS.bankReachM od přistání, klády do CARTS.dragM –,
+ * kde člun od mola ušetří práci a kam nedojede vůz (`carts` – vozy mají přednost); kolik nošení
+ * člun za den převezme (`carrierManDays` – čd, vážený průměr míst) a jaký díl převzatého nošení
+ * zůstane lidem od mola k cíli (`bankShare` – vážený průměr); body přistání po skupinách (pole,
+ * louky, sady) s vahou. Spočítá se při první úvaze o člunu na úloze a platí pro mola v provozu
+ * `piers` (id čárkou) a dosah vozů `carts` (true = spočítáno s dosahem vozů vsi) – jinak znovu.
+ */
+export interface BoatReach {
+  piers: string;
+  carts: boolean;
+  share: number;
+  carrierManDays: number;
+  bankShare: number;
+  points: { x: number; z: number; weight: number }[];
+}
+
+/** Dosah člunu u klád stavby – navíc ke kterým stromům (v pořadí `fell`) člun dojede. */
+export interface LogBoatReach extends BoatReach {
+  trees: boolean[];
+}
