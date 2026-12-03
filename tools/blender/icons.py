@@ -2894,6 +2894,69 @@ def icon_skill():
 
 # --------------------------------------------------------------- hlavní ----
 
+def pier_mesh(wood, origin=(0.0, 0.0), length=3.2, width=1.1, top=0.28):
+    """Molo (boats.md – Molo): paluba z prken na kůlech vedoucí od břehu (+Y) do vody (-Y); `origin` = kořen na břehu."""
+    ox, oy = origin
+    n = 6
+    for i in range(n):
+        y = oy - length * (i + 0.5) / n
+        box(wood, (ox, y, top), (width, length / n * 0.9, 0.07))
+    for dx in (-width / 2 + 0.06, width / 2 - 0.06):
+        box(wood, (ox + dx, oy - length / 2, top - 0.1), (0.07, length, 0.09))
+        for k in range(4):
+            y = oy - 0.15 - (length - 0.3) * k / 3
+            cyl(wood, (ox + dx, y, -0.45), (ox + dx, y, top + 0.2), 0.065, 0.055, 8)
+
+
+def boat_mesh(wood, centre=(0.0, 0.0), length=2.2, width=0.62, z=0.0, rot=0.0):
+    """Monoxyl (boats.md – Monoxyl): vydlabený kmen – trup se špičatými konci, okraje a pár žeber."""
+    cx, cy = centre
+    rot_m = Euler((0, 0, rot)).to_matrix()
+    P = lambda x, y, h: Vector((cx, cy, z)) + rot_m @ Vector((x, y, h))  # noqa: E731
+    seg = 14
+    for i in range(seg):
+        a0, a1 = -length / 2 + length * i / seg, -length / 2 + length * (i + 1) / seg
+        for side in (-1, 1):
+            w0 = width / 2 * math.sqrt(max(0.0, 1 - (2 * a0 / length) ** 2))
+            w1 = width / 2 * math.sqrt(max(0.0, 1 - (2 * a1 / length) ** 2))
+            cyl(wood, P(a0, side * w0, 0.12), P(a1, side * w1, 0.12), 0.07, 0.07, 6)
+    blob(wood, (P(0, 0, 0.0), (0, 0, rot)), (length / 2, width / 2, 0.14), 16, 6)
+    for a in (-0.45, 0.0, 0.45):
+        box(wood, P(a, 0, 0.16), (0.07, width * 0.88, 0.05), (0, 0, rot))
+
+
+def bank_scene(river_y=-1.2):
+    """Louka s břehem (+Y) a řekou (-Y) – pozadí ikony mola."""
+    ground(7.4, mat("g", tex=f"{TEX}/grass-dirt.jpg", scale=0.25, tint=(0.8, 0.82, 0.6)), z=-0.02, fade=0.72)
+    water = bmesh.new()
+    box(water, (0.0, river_y - 3.2, -0.04), (14.0, 6.4, 0.05))
+    to_obj(water, "water", mat("water", (0.16, 0.30, 0.34), 0.12))
+
+
+def icon_molo():
+    """Molo: dřevěná paluba na kůlech vede z břehu do řeky, u ní přivázaný monoxyl (boats.md)."""
+    bank_scene()
+    wood = bmesh.new()
+    pier_mesh(wood, (-0.6, -0.2), 3.4, 1.1)
+    to_obj(wood, "pier", mat("wood", (0.4, 0.27, 0.15), 0.8, noise=60))
+    boat = bmesh.new()
+    boat_mesh(boat, (0.75, -2.3), 2.0, 0.56, z=-0.12, rot=math.radians(80))
+    to_obj(boat, "boat", mat("dugout", (0.33, 0.2, 0.1), 0.75, noise=40))
+    sun(az=-50, el=46)
+    camera([Vector((-3.0, -4.2, 0)), Vector((2.6, 1.0, 0.8))], az=18, el=36, margin=0.9)
+    return True
+
+
+def icon_monoxyl():
+    """Monoxyl: samotný vydlabaný člun (ikona suroviny zůstává průhledná)."""
+    boat = bmesh.new()
+    boat_mesh(boat, (0.0, 0.0), 2.6, 0.9, z=0.0, rot=math.radians(-12))
+    to_obj(boat, "boat", mat("dugout", (0.33, 0.2, 0.1), 0.75, noise=40))
+    sun(az=-40, el=50, strength=4.4)
+    camera([Vector((-1.4, -0.6, 0.0)), Vector((1.4, 0.6, 0.4))], az=-20, el=40, margin=1.0)
+    return True
+
+
 BUILD = {
     "zemnice": lambda: icon_dwelling("zemnice"),
     "polozemnice": lambda: icon_dwelling("polozemnice"),
@@ -2932,6 +2995,7 @@ BUILD = {
     "humno": icon_humno,
     "milir": icon_milir,
     "obilna-jama": icon_obilna_jama,
+    "molo": icon_molo,
 }
 
 # ------------------------------------------------------------- rodiny ----
@@ -3460,6 +3524,7 @@ def icon_wax():
 
 
 RESOURCES = {
+    "monoxyl": icon_monoxyl,
     "hide": icon_hide,
     "fur": icon_fur,
     "honey": icon_honey,
