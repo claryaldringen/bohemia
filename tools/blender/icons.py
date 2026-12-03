@@ -11,7 +11,7 @@ hrncir-vypleteny, hrncir-srub, kovar-vypleteny, … (nadzemní dílny – dům a
 `apps/web/public/models/crafts/pristresek-*.glb`; vypleteny a srub × hrncir, kovar, tesar, uhlir),
 hrncir, kovar, tesar, uhlir (řemeslné dílny z `apps/web/public/models/crafts/`, tesař pod
 přístřeškem s kozlíky a koly – wagons.md, uhlíř s milířem), sad
-(jabloňový sad), modla, svatyne (posvátná místa z `apps/web/public/models/sacred/`), dub
+(jabloňový sad), vinice (řady keřů révy na kůlech s hrozny – wine.md), modla, svatyne (posvátná místa z `apps/web/public/models/sacred/`), dub
 (posvátný dub s obětinami), sous (posvátná souš – uschlý dub z `apps/web/public/models/decor/`
 s obětinami), haj (dubový háj s kameny) a ohrada (přístřešek, žlab a branka
 z `apps/web/public/models/pen/`, kráva ze stáda vsi, stoh sena), cesta, cesta-vyjezdena,
@@ -574,6 +574,41 @@ def icon_sad():
         to_obj(trunk, "trunks", mat("bark", (0.36, 0.26, 0.17), 0.9, noise=30, bump=0.4)),
         to_obj(leaves, "leaves", mat("leaves", (0.17, 0.34, 0.07), 0.8, noise=18, bump=0.8)),
         to_obj(apples, "apples", mat("apple", (0.75, 0.06, 0.03), 0.4)),
+    ]
+    sun(az=-55, el=44)
+    camera(world_points(objs), az=16, el=40, margin=1.03)
+
+
+def vine_bush(post, leaves, grapes, x, y, rng, row_dir):
+    """Keř révy na kůlu: kůl, pár listnatých chomáčů a dva strapce modrých hroznů."""
+    cyl(post, (x, y, -0.05), (x, y, 1.15), 0.06, 0.045, 6)
+    for k in range(3):
+        c = Vector((x + rng.uniform(-0.18, 0.18) + row_dir[0] * (k - 1) * 0.22, y + rng.uniform(-0.18, 0.18) + row_dir[1] * (k - 1) * 0.22, 0.62 + rng.uniform(-0.1, 0.25)))
+        lumpy(leaves, c, (0.3, 0.3, 0.26), rng, 10, 7, 0.25)
+    for k in range(2):
+        gx, gy = x + rng.uniform(-0.2, 0.2), y + rng.choice((-1, 1)) * 0.3
+        for g in range(7):
+            a = rng.uniform(0, 6.28)
+            blob(grapes, ((gx + math.cos(a) * 0.07, gy + math.sin(a) * 0.07, 0.3 - g * 0.045), (0, 0, 0)), (0.075, 0.075, 0.075), 8, 5)
+
+
+def icon_vinice():
+    """Vinice: dvě řady keřů révy na kůlech s drátem (lýkem), modré hrozny, pod nimi tráva (wine.md)."""
+    rng = random.Random(11)
+    ground(8.5, mat("g", tex=f"{TEX}/grass-lush.jpg", scale=0.22, tint=(0.82, 0.82, 0.58)), z=0.0, fade=0.7)
+    post, leaves, grapes, wire = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    for r in range(2):
+        y = (r - 0.5) * 3.0
+        xs = [(c - 2) * 1.55 for c in range(5)]
+        for x in xs:
+            vine_bush(post, leaves, grapes, x, y + rng.uniform(-0.05, 0.05), rng, (1.0, 0.0))
+        for z in (0.55, 1.05):
+            cyl(wire, (xs[0], y, z), (xs[-1], y, z), 0.018, 0.018, 4)
+    objs = [
+        to_obj(post, "posts", mat("post", (0.4, 0.28, 0.16), 0.9, noise=30, bump=0.4)),
+        to_obj(leaves, "leaves", mat("vine-leaves", (0.22, 0.4, 0.08), 0.8, noise=18, bump=0.8)),
+        to_obj(grapes, "grapes", mat("grape", (0.2, 0.07, 0.3), 0.35)),
+        to_obj(wire, "wire", mat("bast", (0.55, 0.45, 0.28), 0.9)),
     ]
     sun(az=-55, el=44)
     camera(world_points(objs), az=16, el=40, margin=1.03)
@@ -2973,6 +3008,7 @@ BUILD = {
     "uhlir": lambda: icon_craft("uhlir"),
     **{f"{craft}-{house}": (lambda c=craft, h=house: icon_workshop(c, h)) for craft in ("hrncir", "kovar", "tesar", "uhlir") for house in ("vypleteny", "srub")},
     "sad": icon_sad,
+    "vinice": icon_vinice,
     "modla": icon_modla,
     "svatyne": icon_svatyne,
     "dub": icon_dub,
@@ -3499,6 +3535,46 @@ def icon_honey():
     return True
 
 
+def icon_wine():
+    """Víno: dubový sud z dužin s kovanými obručemi, ležící na boku, před ním kapka vína (wine.md)."""
+    body, hoops, wine = bmesh.new(), bmesh.new(), bmesh.new()
+    staves = 16
+    prof = [(0.0, -0.62), (0.40, -0.62), (0.50, -0.4), (0.56, -0.15), (0.58, 0.0), (0.56, 0.15), (0.50, 0.4), (0.40, 0.62), (0.0, 0.62)]
+    prof = [(r, z) for r, z in prof]
+    # sud leží na boku: osa v Y, vyrobíme otočením svislého soustruhu
+    tmp = bmesh.new()
+    lathe(tmp, prof[1:-1], (0, 0, 0), 1.0, staves)
+    for v in tmp.verts:
+        x, y, z = v.co
+        body.verts.new((x, z, y + 0.58))
+    body.verts.ensure_lookup_table()
+    n = len(prof) - 2
+    for a in range(n - 1):
+        for k in range(staves):
+            j = (k + 1) % staves
+            body.faces.new((body.verts[a * staves + k], body.verts[a * staves + j], body.verts[(a + 1) * staves + j], body.verts[(a + 1) * staves + k]))
+    tmp.free()
+    # dna
+    for end, z in ((0, -0.62), (1, 0.62)):
+        ring = [body.verts[(0 if end == 0 else n - 1) * staves + k] for k in range(staves)]
+        body.faces.new(ring if end == 1 else ring[::-1])
+    # obruče
+    for yy, rr in ((-0.45, 0.52), (-0.18, 0.575), (0.18, 0.575), (0.45, 0.52)):
+        for k in range(staves * 2):
+            a0, a1 = 2 * math.pi * k / (staves * 2), 2 * math.pi * (k + 1) / (staves * 2)
+            p0 = (math.cos(a0) * rr, yy, math.sin(a0) * rr + 0.58)
+            p1 = (math.cos(a1) * rr, yy, math.sin(a1) * rr + 0.58)
+            cyl(hoops, p0, p1, 0.035, 0.035, 5)
+    # kapka vína pod čepem
+    blob(wine, ((0.0, -0.8, 0.03), (0, 0, 0)), (0.3, 0.18, 0.05), 12, 6)
+    to_obj(body, "barrel", mat("oak", (0.45, 0.28, 0.13), 0.7, noise=40, bump=0.3))
+    to_obj(hoops, "hoops", mat("iron", (0.18, 0.17, 0.16), 0.5))
+    to_obj(wine, "wine", mat("wine-red", (0.35, 0.02, 0.08), 0.15))
+    sun(az=-45, el=46, strength=4.3)
+    camera([Vector((-0.65, -0.95, 0.0)), Vector((0.65, 0.65, 1.18))], az=70, el=28, margin=1.04)
+    return True
+
+
 def icon_wax():
     """Vosk: žlutý koláč s reliéfem plástve a menší odlomený kus vedle."""
     cake, piece, comb = bmesh.new(), bmesh.new(), bmesh.new()
@@ -3529,6 +3605,7 @@ RESOURCES = {
     "fur": icon_fur,
     "honey": icon_honey,
     "wax": icon_wax,
+    "wine": icon_wine,
     "fort-fence": icon_fort_fence,
     "fort-palisade": icon_fort_palisade,
     "fort-rampart": icon_fort_rampart,
