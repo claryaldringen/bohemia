@@ -427,9 +427,13 @@ export {
   MARKET_BAD_ORDER,
   MARKET_WORLD_END,
   applyMarketResult,
+  boatCrew,
+  boatTravelDays,
   checkMarketTrip,
   departMarket,
   marketCrew,
+  marketTransport,
+  tradeHomeBoats,
   marketTravelDays,
   marketTripsDay,
   oxenForCarts,
@@ -440,6 +444,8 @@ export {
   type MarketCheck,
   type MarketPlan,
   type MarketTripCheck,
+  type MarketTransport,
+  type TransportTrip,
 } from './trade/market-trip';
 // cizí kupci na stezkách (markets.md – Rozhodnutí plánu 4, bod 5) – plán příjezdů na zastávky vsi
 export { merchantVisits, nextMerchantVisit, type MerchantVisit } from './trade/merchant-plan';

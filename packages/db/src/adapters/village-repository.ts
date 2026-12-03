@@ -142,8 +142,8 @@ function toStamp(row: Omit<VillageStamp, 'lastDay'> & { lastDay: number | null }
 /**
  * Drizzle adaptér portu VillageRepository – optimistické zamykání přes sloupec version. Sídlo
  * může mít víc vsí; první ves sídla zakládá `create` atomicky (zámek řádku sídla). Ze seedu světa
- * `worldSeed` jsou zastávky stezek (`merchantStopsOf`) – povinný na všech místech, kde se úložiště
- * zakládá.
+ * `worldSeed` jsou zastávky stezek (`merchantStopsOf`) a řeky kostry k sousedům v okolí vsi
+ * (`nearbyRefresh`) – povinný na všech místech, kde se úložiště zakládá.
  */
 export function createVillageRepository(db: Database, worldSeed: number): VillageRepository {
   // Hledání podle klíče založení jde přes unikátní index `village_origin_uq` (sloupec `origin`).
@@ -164,8 +164,10 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
     holds: createVillageHolds(db),
     // okolí vsi v pevné dny (nearby.ts) – dopočet zapíše snímek sousedních vsí před dnem obnovy;
     // sousedé z otisků vsí, jejich souhrnů (svobodní) a sídel, bez načtení stavů – každé úložiště
-    // v DB ho má, ať den snímku nezávisí na tom, kdo ves přes den obnovy dopočítá
+    // v DB ho má, ať den snímku nezávisí na tom, kdo ves přes den obnovy dopočítá; se seedem světa
+    // i řeky kostry k sousedům (výprava člunem)
     nearby: nearbyRefresh({
+      worldSeed,
       villages: {
         inbox,
         stampsOf: (ids) => repository.stampsOf(ids),

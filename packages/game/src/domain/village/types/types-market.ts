@@ -2,6 +2,7 @@
 // (markets.md – Pravidla 2, 3, 4, 5 a 8, Rozhodnutí plánu 2, body 2–7). Rozcestník je `types.ts`;
 // tento soubor jen drží část typů.
 
+import type { RiverPath } from '../../world/skeleton/river-path';
 import type { Craft } from './types-crafts';
 import type { TradedHorse } from './types-livestock';
 import type { Person, Sex } from './types-people';
@@ -534,6 +535,12 @@ export interface MarketTarget {
   firstStep: Direction8;
   homeVillageId: string;
   homeName: string;
+  /**
+   * Řeka kostry od domovské vsi k hostiteli (boats.md – Vozí všechno, co vůz; `riverPath` – po
+   * proudu, nebo proti němu, kolik políček): výprava smí jet člunem (`marketTransport`). Chybí = cíl
+   * na téže řece neleží (výprava jen po zemi).
+   */
+  river?: RiverPath;
 }
 
 /**
@@ -557,6 +564,13 @@ export interface MarketTrip {
    * (`oxenAway`), v `returnDay` je `marketTripsDay` smaže. Chybí = žádní.
    */
   oxen?: number;
+  /**
+   * Výprava jede člunem (boats.md – Vozí všechno, co vůz; `marketTransport`): kolik člunů pluje
+   * (id v `TradeExpedition.boats`) a dní cesty domů – po proudu a proti němu se liší od cesty tam
+   * (`travelDays`). Chybí = výprava po zemi, domů jako tam.
+   */
+  boats?: number;
+  backDays?: number;
   /**
    * Kolik kg obilí ze seznamu je osivo (výprava vesničanů za osivem – markets.md, Rozhodnutí plánu 3,
    * bod 7; fields.md – Osivo pro ves bez zásob): koupené obilí do této míry ves nesní, výsledek ho
@@ -586,6 +600,11 @@ export interface NearbyVillage {
   cells: number;
   firstStep: Direction8;
   singles?: NearbySingle[];
+  /**
+   * Řeka kostry k vsi (`MarketTarget.river`; boats.md – Vozí všechno, co vůz): ves leží na téže řece
+   * po proudu nebo proti němu. Chybí = ne (i okolí zapsané dřív).
+   */
+  river?: RiverPath;
 }
 
 /**

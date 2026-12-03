@@ -375,9 +375,25 @@ ves>:<id výpravy>`, `stayDays`, `travelDays`, zboží `goods` – koně i tady 
     nakládá jako u zásilky vazala (`shipment.ts`) – na každý započatý náklad čtyřkoláku
     `CARTS.tradeCrew` lidí, vůz netřeba; nosiči = víc z cesty tam (`give`) a zpět (`wants`),
     aspoň 1; zvolí počet vozů s nejméně lidmi (při shodě méně vozů).
+  - **Člunem** (boats.md – Vozí všechno, co vůz; plán Monoxyly a molo – Úloha 10a, Rozhodnutí
+    plánu, body 4 a 6): `marketTransport(give, wants, carts, trip)` – jediná volba dopravy (kontrola
+    výpravy i vesničané). Po zemi = `marketCrew` a `marketTravelDays` tam i zpět. Člunem jede **celá
+    výprava** (návrh Clauda): `boatCrew` – kg zboží, klády i kámen po kg na čluny po
+    `BOATS.loadKg`, nejméně člunů pro cestu tam i zpět, aspoň jeden, `BOATS.crew` lidí na člun;
+    dobytek, koně, lidé na prodej a vozy (táhnou je voli) do člunu nejdou – výprava s nimi jde po
+    zemi. Člun jen s čluny doma (`tradeHomeBoats` – ves s molem v provozu, bez člunů na jiné
+    výpravě), s cílem na řece (`MarketTarget.river` – `riverPath` po proudu / proti proudu), posádkou
+    nejvýš volní dospělí, návratem nejpozději jako po zemi a menší prací (lidé × dny cesty
+    a pobytu; při shodě po zemi). Dny: `boatTravelDays(river)` – za každým směrem `ceil(max(0,
+políčka řeky − dayTripCells) × daysPerCell × TEAM_TRAVEL.speedMps ÷ rychlost)` (sousední mapa
+    i po řece ráno tam a večer zpět; k cíli po proudu tam `BOATS.downMps`, zpět `upMps`). Výsledek
+    kontroly má navíc `boats` a `backDays` (jen člunem), plán `boatIds`, výprava
+    `TradeExpedition.boats` (pryč do `returnDay` – `boatsAway`, `marketTripsDay` je smaže),
+    `MarketTrip.boats` a `backDays`, `days` = tam + pobyt + zpět, příjezd `travelDays` = dny domů.
+    Bez člunů, mola nebo řeky bit po bitu jako dřív.
   - **Kontroly:** `checkMarketTrip(order, input)` – jediné místo (server i náhled ve webu, vstup
     `MarketTripCheck` bez stavu – `stock`, `homeCarts` (`tradeHomeCarts`, bez ohledu na voly),
-    `oxenHome`, `adults`, `cells`, `day`): tvar objednávky (`orderShapeOk` – konečná nezáporná čísla,
+    `oxenHome`, `adults`, `cells`, `day`, čluny `homeBoats`, `hasPier` a řeka `river`): tvar objednávky (`orderShapeOk` – konečná nezáporná čísla,
     kusové zboží celé, mince ne v seznamu `wants`; jinak `MARKET_BAD_ORDER`), pobyt celé dny ≥
     `minStayDays` (`MARKET_STAY`), zboží nejvýš `villageGoodStock` (`MARKET_OVER_STOCK`), prodaný vůz
     nejede jako dopravní
@@ -997,6 +1013,13 @@ visitors)` – strany: hostitel a výpravy podle příjezdu, každá nabízí je
     s dnem práce (`workDay`) počítají jen výpravy, které už vyrazily (`departedBy`), práce dne
     bere `cartFleetToday` a `ploughPairsHome` (`oxenAtWork`); bez dne (plán další výpravy,
     `tradeHomeCarts`, `oxenHome`) jsou pryč všechny.
+  - **Po řece** (boats.md – Vozí všechno, co vůz; plán Monoxyly a molo – Úloha 10a): výpravy dne
+    dělí lidi, vozy i čluny (`shareCrews` – `marketTransport` v pořadí výprav jako při odjezdu).
+    Nákup, který do člunu jde (`spaceFor(…, boatable)` – výrobky a hřivny, ne vůz ani osivo
+    s krávami), unese i čluny, které zbyly (po `BOATS.loadKg` s `BOATS.crew` lidmi), jen do vsi
+    okolí na řece, kam se člun nevrátí později než pěšky (`boatReaches`), a když výprava do ní veze
+    jen zboží do člunu – s tolika nákladem pak odjede člunem. Cena nákupu počítá posádku a dny
+    z `marketTransport` – nákup u řemeslníka po řece je levnější. Bez člunů beze změny.
 
 - **Dobytek ve třech druzích** (trade.md – Dobytek ve třech druzích; Martin 20. 10. 2026: „s
   dobytkem by také mělo jít obchodovat. Představuju si tři kategorie - krávy, mladé voly (musí se
@@ -1178,7 +1201,9 @@ Počasí kraje mění hodnotu zboží od 1. 11. – [village-disasters.md](villa
   `sendMarketExpedition` vezme cíl jen z přehledu a bez `blocked` (jinak `MARKET_UNKNOWN` nebo
   důvod blokace), ves pozadu napřed dopočte do `today` (`updateLivingVillage`), zavolá `departMarket`
   a doručí odchozí schránku (`deliverVillageMailSafely`). Právo `trade` a zámek hráče přidá akce
-  ve webu (Úloha 7).
+  ve webu (Úloha 7). Se seedem světa (`MarketDeps.worldSeed`) nese ves přehledu řeku kostry
+  (`MarketVillage.river` – `riverBetween`; odříznutý rod ne) a cíl výpravy `MarketTarget.river`
+  (výprava člunem – Výprava na trh); bez seedu (testy) jen po zemi.
 - **Okolí vsi** (markets.md – Rozhodnutí plánu 3, bod 1; jádro `trade/nearby.ts`, server
   `application/nearby.ts`). Simulace nezná ostatní vsi ani své id, a vesničané se přitom musí
   rozhodovat uvnitř dne – proto ves dostává snímek okolí do stavu: `VillageState.nearby`
@@ -1197,7 +1222,11 @@ Počasí kraje mění hodnotu zboží od 1. 11. – [village-disasters.md](villa
     Clauda, Opravné kolo 1 úlohy 11 plánu 4): vesničané, správce, kovář i sňatky berou cíle jen
     z okolí a výprava k ní by uvázla – příjezd na den cesty nikdo nepoužije; po příjezdu (`journey`
     zmizí) ji má další snímek. Ves bez souhrnu současné verze se bere, jako by na cestě nebyla – výpravu
-    ze staršího snímku vrátí krok 3 pošty (přeskočený příjezd). `cells` (`cellDistance`) a `firstStep` (`stepToward`) jako přehled trhu a výprava,
+    ze staršího snímku vrátí krok 3 pošty (přeskočený příjezd). **Řeka** (`NearbyVillage.river`,
+    boats.md – Vozí všechno, co vůz): se seedem světa (`NearbyDeps.worldSeed`, úložiště v DB ho
+    dává) `riverBetween` – `riverPath` po proudu nebo proti němu, nejvýš 2 × `cells` kroků řeky
+    (technická mez – po delší řece by se člun vrátil později než pěšky); `nearbyTarget` ji předá
+    do `MarketTarget.river`. `cells` (`cellDistance`) a `firstStep` (`stepToward`) jako přehled trhu a výprava,
     `self` = id a jméno záznamu vsi. Sídla na prstenci mají políčko mapy světa, odříznutý nováček
     mezi nimi není (proto bez `crossesIsolation`); odříznutá nebo archivovaná ves sama (newcomers.md
     – místní mřížka není mapa světa) má okolí prázdné. Válka nevadí. Snímek je stav ostatních vsí

@@ -43,7 +43,7 @@ import { seedShortKg } from '../fields/seed-reserve';
 import { cartYearSaving, missingCart } from '../livestock/draft';
 import { surplusCows } from '../livestock/husbandry';
 import { oxenHome } from '../livestock/oxen';
-import { CARTS, CRAFT_BUYING, MARKET, SEED_RESERVE, TRADE_GOOD_VALUES } from '../rules';
+import { BOATS, CARTS, CRAFT_BUYING, MARKET, SEED_RESERVE, TRADE_GOOD_VALUES } from '../rules';
 import type {
   CartGood,
   CartKind,
@@ -58,15 +58,20 @@ import type {
   VillagerRetry,
 } from '../types';
 import { orderRefused, placedOrder, readyOrders } from './craft-orders';
-import { CART_GOODS, COIN_GOOD, GOLD_GOOD, ORDER_CRAFT, cartGoodKind } from './goods';
+import { CART_GOODS, COIN_GOOD, GOLD_GOOD, ORDER_CRAFT, cartGoodKind, isCartGood } from './goods';
 import { goldCoinPrice, priceOf } from './market-prices';
 import {
+  boatCrew,
+  boatTravelDays,
   departMarketInPlace,
   marketCarryKg,
   marketCrew,
   marketFreeAdults,
+  marketTransport,
   marketTravelDays,
   oxenForCarts,
+  tradeHomeBoats,
+  type TransportTrip,
 } from './market-trip';
 import { nearbyTarget, nearestNearby, nearestWith } from './nearby';
 import { expeditionLaborNeed, villageGoodStock } from './trade';
@@ -153,6 +158,30 @@ function tripDays(village: NearbyVillage): number {
   return 2 * marketTravelDays(village.cells) + MARKET.minStayDays;
 }
 
+/**
+ * Cesta výpravy vesničanů do `village` pro volbu dopravy (`marketTransport`): pobyt
+ * `MARKET.minStayDays`, čluny `boats` a volní dospělí `adults`, kteří zbyli.
+ */
+function tripTo(village: NearbyVillage, boats: number, adults: number): TransportTrip {
+  return {
+    cells: village.cells,
+    stayDays: MARKET.minStayDays,
+    boats,
+    ...(village.river ? { river: village.river } : {}),
+    adults,
+  };
+}
+
+/**
+ * Smí do `village` plout člun (boats.md – Vozí všechno, co vůz): leží na řece a člunem se výprava
+ * nevrátí později než po zemi (`boatTravelDays` – jako `marketTransport`).
+ */
+function boatReaches(village: NearbyVillage): boolean {
+  if (!village.river) return false;
+  const legs = boatTravelDays(village.river);
+  return legs.there + legs.back <= 2 * marketTravelDays(village.cells);
+}
+
 /** Co vesničané dnes do jedné vsi vezou a shánějí (jedna výprava na cíl a den). */
 interface Haul {
   village: NearbyVillage;
@@ -166,9 +195,10 @@ interface Haul {
   seedKg: number;
   /** Nákupy s pevným dnem ve výpravě – neprojde-li odjezd, zkusí se druhý den. */
   dated: VillagerRetry[];
-  /** Nosiči a dopravní vozy výpravy (`marketCrew` – `shareCrews` po každém nákupu). */
+  /** Nosiči, dopravní vozy a čluny výpravy (`marketTransport` – `shareCrews` po každém nákupu). */
   porters: number;
   carts: CartKind[];
+  boats: number;
 }
 
 /** Den vesničanů: co ves ví o sobě a čím platí (líně – počítá se, jen když je potřeba). */
@@ -179,6 +209,8 @@ interface TripDay {
   pool?: PaymentPool;
   ctx?: BuyingContext;
   adults?: number;
+  /** Čluny doma, které smějí plout (`tradeHomeBoats`). */
+  boats?: number;
   /** Výpravy dne po cílech v pořadí přijetí prvního nákupu. */
   hauls: Map<string, Haul>;
   /** Nákupy s pevným dnem, na které dnes nezbyli lidé ani vozy – zkusí se druhý den. */
@@ -220,23 +252,41 @@ function transportCarts(t: TripDay, extraOxen = 0): CartKind[] {
   return cartsWithOxen(tradeHomeCarts(t.state), oxen).map((cart) => cart.kind);
 }
 
+/** Čluny doma, které smějí plout (líně – `tradeHomeBoats`). */
+function homeBoats(t: TripDay): number {
+  return (t.boats ??= tradeHomeBoats(t.state).length);
+}
+
+/** Volní dospělí dne (líně – `marketFreeAdults`). */
+function freeAdults(t: TripDay): number {
+  return (t.adults ??= marketFreeAdults(t.state, t.day));
+}
+
 /**
- * Nosiči a vozy výprav dne (mutuje výpravy): v pořadí výprav každá vezme nosiče a vozy `marketCrew`
- * ze zbytku dopravních vozů – jako při odjezdu jedna po druhé.
+ * Nosiči, vozy a čluny výprav dne (mutuje výpravy): v pořadí výprav každá vezme dopravu
+ * `marketTransport` ze zbytku dopravních vozů, člunů a volných dospělých – jako při odjezdu jedna po
+ * druhé. Bez člunů jen `marketCrew` jako dosud.
  */
 function shareCrews(t: TripDay): void {
   let left = transportCarts(t);
+  let boats = homeBoats(t);
+  let adults = boats > 0 ? freeAdults(t) : 0;
   for (const haul of t.hauls.values()) {
-    const crew = marketCrew(haul.give, haul.wants, left);
+    const crew = marketTransport(haul.give, haul.wants, left, tripTo(haul.village, boats, adults));
     haul.porters = crew.porters;
     haul.carts = left.slice(0, crew.carts);
+    haul.boats = crew.boats;
     left = left.slice(crew.carts);
+    boats -= crew.boats;
+    adults -= crew.porters;
   }
 }
 
-/** Lidé a vozy, které zbyly pro výpravu do jedné vsi, a kolik ještě unese. */
+/** Lidé, vozy a čluny, které zbyly pro výpravu do jedné vsi, a kolik ještě unese. */
 interface Space {
   carts: CartKind[];
+  boats: number;
+  adults: number;
   roomKg: number;
   /** Místo vzaly dnešní nákupy – jiné výpravy dne, nebo náklad téže výpravy. */
   taken: boolean;
@@ -249,26 +299,43 @@ interface Space {
  * cesty (`marketCarryKg`) bez nosičů a vozů ostatních výprav dne a bez toho, co už nese (dřívější
  * `carryKg` nákupu, Rozhodnutí plánu 3, bod 7: víc ves koupí příště). `extraOxen` – voli pro vůz,
  * který se zvažuje. Místo zabrané nákupem do téže vsi drží jako místo jiných výprav (`taken`) –
- * nákup, na který nezbylo, jede další cestou (`villagersRetry`).
+ * nákup, na který nezbylo, jede další cestou (`villagersRetry`). Čluny (boats.md – Vozí všechno, co
+ * vůz): nákup, který do člunu jde (`boatable`), unese i čluny, které zbyly, po `BOATS.loadKg` s
+ * `BOATS.crew` lidmi – jen do vsi, kam člun smí (`boatReaches`), a když výprava do ní veze jen zboží
+ * do člunu (`boatCrew`); s tolika nákladem pak výprava odjede člunem (`marketTransport`).
  */
-function spaceFor(t: TripDay, village: NearbyVillage, extraOxen = 0): Space {
+function spaceFor(t: TripDay, village: NearbyVillage, extraOxen = 0, boatable = false): Space {
   const own = t.hauls.get(village.villageId);
-  let adults = (t.adults ??= marketFreeAdults(t.state, t.day));
+  let adults = freeAdults(t);
+  let boats = homeBoats(t);
   const carts = transportCarts(t, extraOxen);
   let others = false;
   for (const haul of t.hauls.values()) {
     if (haul === own) continue;
     others = true;
     adults -= haul.porters;
+    boats -= haul.boats;
     for (const kind of haul.carts) {
       const i = carts.indexOf(kind);
       if (i >= 0) carts.splice(i, 1);
     }
   }
   const taken = others || (own?.loadKg ?? 0) > EPSILON;
+  let roomKg = marketCarryKg(Math.max(0, adults), carts);
+  if (
+    boatable &&
+    boats > 0 &&
+    boatReaches(village) &&
+    (!own || boatCrew(own.give, own.wants, Infinity) !== null)
+  ) {
+    const crews = Math.floor(Math.max(0, adults) / BOATS.crew + EPSILON);
+    roomKg = Math.max(roomKg, Math.min(boats, crews) * BOATS.loadKg);
+  }
   return {
     carts,
-    roomKg: Math.max(0, marketCarryKg(Math.max(0, adults), carts) - (own?.loadKg ?? 0)),
+    boats: Math.max(0, boats),
+    adults: Math.max(0, adults),
+    roomKg: Math.max(0, roomKg - (own?.loadKg ?? 0)),
     taken,
     held: taken || expeditionLaborNeed(t.state, t.day + 1) > 0,
   };
@@ -298,6 +365,7 @@ function addToHaul(t: TripDay, village: NearbyVillage, add: HaulAdd): void {
       dated: [],
       porters: 0,
       carts: [],
+      boats: 0,
     };
     t.hauls.set(village.villageId, haul);
   }
@@ -370,7 +438,7 @@ function considerProduct(t: TripDay, product: CraftProduct, from: PaymentPool): 
   const village = craftsmanFor(t, craft, good);
   if (!village) return null;
   const price = priceKg(state, village.villageId, good);
-  const space = spaceFor(t, village);
+  const space = spaceFor(t, village, 0, true);
   if (space.roomKg < CRAFT_BUYING.minKg * price) return space.held ? 'blocked' : null;
   const ctx = ctxOf(t);
   const need = ctx.needs[product];
@@ -392,7 +460,13 @@ function considerProduct(t: TripDay, product: CraftProduct, from: PaymentPool): 
   );
   const kg = paid.paidKg / price;
   if (kg < CRAFT_BUYING.minKg) return null;
-  const crew = marketCrew(paid.pay, { [good]: kg }, space.carts);
+  // člunem po řece méně lidí (boats.md – Vozí všechno, co vůz); bez člunů jako `marketCrew`
+  const crew = marketTransport(
+    paid.pay,
+    { [good]: kg },
+    space.carts,
+    tripTo(village, space.boats, space.adults),
+  );
   const years = 1 / PRODUCT_WEAR_PER_YEAR[product];
   const saved =
     yearlySaving(
@@ -402,7 +476,7 @@ function considerProduct(t: TripDay, product: CraftProduct, from: PaymentPool): 
       productCoverage(stock, need),
       productCoverage(stock + kg, need),
     ) * years;
-  const cost = paid.labor + crew.porters * days;
+  const cost = paid.labor + crew.porters * (crew.travelDays + MARKET.minStayDays + crew.backDays);
   return {
     item: good,
     plan: {
@@ -592,7 +666,8 @@ function buyWith(
   // hřiven na kování se tak v chudé vsi neopakuje draze den co den
   if (pool.energyKg <= EPSILON || pool.grainKg + pool.legumesKg <= EPSILON) return null;
   const price = priceKg(t.state, village.villageId, good);
-  const room = spaceFor(t, village).roomKg;
+  // vůz domů táhnou voli – do člunu nejde
+  const room = spaceFor(t, village, 0, !isCartGood(good)).roomKg;
   if (room <= EPSILON) return null;
   const paid = pay(
     ctxOf(t),

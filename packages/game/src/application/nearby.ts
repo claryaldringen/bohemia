@@ -6,6 +6,12 @@ import {
 } from '../domain/village';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
 import { cellDistance, ringCells } from '../domain/world/placement';
+import {
+  createSkeletonCache,
+  riverPath,
+  type RiverPath,
+  type SkeletonCache,
+} from '../domain/world/skeleton';
 import { isIsolated, type Settlement, type SettlementRepository } from './settlements';
 import { settlementCell, stepToward } from './shipments';
 import { pruneSettledMail } from './village-mail';
@@ -45,11 +51,30 @@ export function nearbyDays(afterDay: number, toDay: number): number[] {
 /**
  * Co potřebuje sken okolí a úklid schránky po něm: otisky vsí (jméno, spí-li ves; odesílatelé vyřízené
  * pošty), souhrny vsí (svobodní, ves na cestě; výpravy, které odesílatel ještě řeší) a sídla (poloha,
- * držitelé políček).
+ * držitelé políček). `worldSeed` – seed světa pro řeky kostry k sousedům (`NearbyVillage.river`);
+ * chybí (testy jádra) – okolí bez řek, výpravy jen po zemi.
  */
 export interface NearbyDeps {
   villages: Pick<VillageRepository, 'stampsOf' | 'stampsOfVillages' | 'digestsOf'>;
   settlements: Pick<SettlementRepository, 'find' | 'holderAt' | 'listActive'>;
+  worldSeed?: number;
+}
+
+/**
+ * Řeka kostry z políčka `from` do `to`, které je `cells` políček mapy světa daleko (boats.md – Vozí
+ * všechno, co vůz; `riverPath` po proudu nebo proti němu). Hledá se nejvýš 2 × `cells` kroků řeky –
+ * technická mez, ne pravidlo: po delší řece by se člun vrátil později než pěšky (`boatTravelDays`
+ * ≥ 1,8 dne na políčko tam a zpět proti 2 dnům na políčko vzdušnou čarou), výprava by jela po zemi.
+ * Bez řeky null.
+ */
+export function riverBetween(
+  worldSeed: number,
+  from: GridCell,
+  to: GridCell,
+  cells: number,
+  cache?: SkeletonCache,
+): RiverPath | null {
+  return riverPath(worldSeed, from, to, 2 * cells, cache);
 }
 
 /** Pořadí id vsí podle kódů znaků – nezávisí na jazyku prostředí (na rozdíl od `localeCompare`). */
@@ -59,7 +84,7 @@ function compareIds(a: string, b: string): number {
 
 /**
  * Vsi na 8 sousedních mapách vsi `home` (i vsi téhož hráče), jak jsou v okamžiku dotazu – bez
- * načtení stavů: sídla na prstenci 1 (`holderAt`, `listActive` – archivované sídlo ani sídlo
+ * načtení stavů (řeka kostry k nim – `river`, `riverBetween` – jen se seedem světa): sídla na prstenci 1 (`holderAt`, `listActive` – archivované sídlo ani sídlo
  * s čekajícím převodem mezi nimi není), jejich otisky (`stampsOf` – jméno; spící ves chybí)
  * a souhrny (`digestsOf` – svobodní `singles`, markets.md – Rozhodnutí plánu 3, bod 11; souhrn bez
  * nich nebo ves bez souhrnu současné verze = nikdo). Ves na cestě (`travelling` v souhrnu – lidé jdou
@@ -100,6 +125,7 @@ export async function nearbyVillages(
     (await deps.villages.digestsOf(stamps.map((stamp) => stamp.id))).map((d) => [d.id, d.digest]),
   );
   const villages: NearbyVillage[] = [];
+  const skeleton = deps.worldSeed === undefined ? null : createSkeletonCache(deps.worldSeed);
   for (const stamp of stamps) {
     const digest = digestOf.get(stamp.id);
     // lidé vsi jsou na cestě na novou mapu – ves dny cesty nesimuluje, výprava ani nevěsta by u ní
@@ -107,12 +133,15 @@ export async function nearbyVillages(
     if (digest?.travelling === true) continue;
     const cell = cellOf.get(stamp.settlementId)!;
     const singles = digest?.singles;
+    const cells = cellDistance(center, cell);
+    const river = skeleton ? riverBetween(skeleton.worldSeed, center, cell, cells, skeleton) : null;
     villages.push({
       villageId: stamp.id,
       name: stamp.name,
-      cells: cellDistance(center, cell),
+      cells,
       firstStep: stepToward(center, cell),
       ...(singles && singles.length > 0 ? { singles: structuredClone(singles) } : {}),
+      ...(river ? { river } : {}),
     });
   }
   return villages.sort((a, b) => a.cells - b.cells || compareIds(a.villageId, b.villageId));

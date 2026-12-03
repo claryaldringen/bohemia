@@ -165,6 +165,45 @@ describe('nearbyVillages – vsi na 8 sousedních mapách bez načtení stavů',
   });
 });
 
+describe('nearbyVillages – řeka kostry k sousedům (boats.md – Vozí všechno, co vůz)', () => {
+  // svět 4242 (`w.deps.worldSeed`): z políčka 1,1 teče řeka kostry na východ do 2,1; na 0,0 a 1,0 ne
+  it('soused na téže řece má `river` – po proudu odtud, proti proudu odtamtud; ostatní ne', async () => {
+    const w = await marketWorld();
+    expect(w.deps.worldSeed).toBe(4242);
+    const brod = await addVillage(w, 'hrac-x', 'Brod', { x: 1, y: 1 });
+    const usti = await addVillage(w, 'hrac-y', 'Ústí', { x: 2, y: 1 });
+    const fromBrod = await around(w, brod);
+    expect(fromBrod.find((v) => v.villageId === usti)).toEqual({
+      villageId: usti,
+      name: 'Ústí',
+      cells: 1,
+      firstStep: 'E',
+      river: { direction: 'down', cells: 1 },
+    });
+    expect(fromBrod.find((v) => v.villageId === w.h)).not.toHaveProperty('river');
+    const fromUsti = await around(w, usti);
+    expect(fromUsti.find((v) => v.villageId === brod)?.river).toEqual({
+      direction: 'up',
+      cells: 1,
+    });
+    // H (0,0) na řece neleží – okolí beze změny
+    expect(await around(w, w.h)).toEqual([
+      LHOTA,
+      { villageId: brod, name: 'Brod', cells: 1, firstStep: 'NE' },
+    ]);
+  });
+
+  it('bez seedu světa (testy jádra) okolí bez řek', async () => {
+    const w = await marketWorld();
+    const brod = await addVillage(w, 'hrac-x', 'Brod', { x: 1, y: 1 });
+    await addVillage(w, 'hrac-y', 'Ústí', { x: 2, y: 1 });
+    const deps = { villages: w.villages, settlements: w.settlements };
+    const villages = await nearbyVillages(deps, w.villages.records.get(brod)!);
+    expect(villages).toHaveLength(3);
+    expect(villages.some((v) => v.river !== undefined)).toBe(false);
+  });
+});
+
 describe('okolí v pevné dny – zápis před dopočtem (updateVillage, villages.nearby)', () => {
   it('čekající událost je čerstvé okolí – sken se neopakuje', async () => {
     const w = await nearbyWorld();

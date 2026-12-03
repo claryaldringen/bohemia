@@ -10,11 +10,13 @@ import {
   type VillageNews,
 } from '../domain/village';
 import { cellDistance, ringCells } from '../domain/world/placement';
+import { createSkeletonCache, type RiverPath } from '../domain/world/skeleton';
 import type { GridCell } from '../domain/village/people/world-grid';
 import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';
 import type { LandscapeSource, SettlementRepository } from './settlements';
 import { settlementLandscape } from './enter-game';
+import { riverBetween } from './nearby';
 import { crossesIsolation, placeOf, settlementCell, stepToward, sleeps } from './shipments';
 import { updateLivingVillage, VILLAGE_TRAVELLING } from './update-village';
 import { deliverVillageMailSafely, type VillageMailDeps } from './village-mail';
@@ -27,12 +29,16 @@ import type { VillageRecord } from './villages';
 export const MARKET_UNKNOWN = 'Tu ves lidé neznají.';
 export const MARKET_GONE = 'Ta ves už nestojí.';
 
-/** Co potřebuje přehled a odeslání – `MarketDeps` skládá web z `gameDeps()`. */
+/**
+ * Co potřebuje přehled a odeslání – `MarketDeps` skládá web z `gameDeps()`. `worldSeed` – řeky
+ * kostry k vsím přehledu (výprava člunem, `MarketTarget.river`); chybí (testy) – jen po zemi.
+ */
 export interface MarketDeps extends VillageMailDeps {
   settlements: Pick<SettlementRepository, 'find' | 'listActive' | 'holderAt'>;
   houses: Pick<HouseRepository, 'activeOf'>;
   knowledge: Pick<KnowledgeRepository, 'knownCellsOf' | 'of'>;
   landscapes: LandscapeSource;
+  worldSeed?: number;
 }
 
 /** Ves v přehledu trhu. */
@@ -49,6 +55,11 @@ export interface MarketVillage {
   news: VillageNews | null;
   /** Co muži rodu viděli při výjezdech a tažení (domy a řemesla v dílnách). */
   seen: { day: number; houses: number; crafts: Craft[] } | null;
+  /**
+   * Řeka kostry k vsi (boats.md – Vozí všechno, co vůz; `riverBetween`) – výprava tam smí jet
+   * člunem (`MarketTarget.river`); chybí = ves na téže řece neleží.
+   */
+  river?: RiverPath;
 }
 
 /** Ves přehledu s polohou – pro odeslání (`firstStep`). */
@@ -151,6 +162,8 @@ async function collect(
 
   const out: Candidate[] = [];
   const names = new Map<string, string | null>();
+  const skeleton =
+    deps.worldSeed === undefined || homePlace.isolated ? null : createSkeletonCache(deps.worldSeed);
   for (const [id, seen] of ids) {
     const record = await deps.villages.find(id);
     if (!record) continue;
@@ -163,6 +176,10 @@ async function collect(
       names.set(place.ownerId, own ? null : await houseNameOf(deps, place.ownerId));
     }
     const cells = cellDistance(homePlace.cell, place.cell);
+    const river =
+      skeleton && cells > 0
+        ? riverBetween(skeleton.worldSeed, homePlace.cell, place.cell, cells, skeleton)
+        : null;
     out.push({
       cell: place.cell,
       village: {
@@ -175,6 +192,7 @@ async function collect(
         blocked: blockedReason(record, cells),
         news: newsOf(home, id),
         seen,
+        ...(river ? { river } : {}),
       },
     });
   }
@@ -257,6 +275,7 @@ export async function sendMarketExpedition(
     firstStep: stepToward(homeCell, target.cell),
     homeVillageId: input.villageId,
     homeName: home.name,
+    ...(target.village.river ? { river: { ...target.village.river } } : {}),
   };
   let trip: { arriveDay: number; returnDay: number } | null = null;
   const result = await updateLivingVillage(

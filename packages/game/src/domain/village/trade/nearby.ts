@@ -25,7 +25,10 @@ export function applyNearby(
   return [];
 }
 
-/** Cíl výpravy na trh do vsi okolí `villageId` – domovská ves ze `self`; mimo okolí null. */
+/**
+ * Cíl výpravy na trh do vsi okolí `villageId` – domovská ves ze `self`, řeka k ní (`river` – výprava
+ * smí jet člunem) z okolí; mimo okolí null.
+ */
 export function nearbyTarget(state: VillageState, villageId: string): MarketTarget | null {
   const nearby = state.nearby;
   const village = nearby?.villages.find((v) => v.villageId === villageId);
@@ -37,6 +40,7 @@ export function nearbyTarget(state: VillageState, villageId: string): MarketTarg
     firstStep: village.firstStep,
     homeVillageId: nearby.self.villageId,
     homeName: nearby.self.name,
+    ...(village.river ? { river: { ...village.river } } : {}),
   };
 }
 

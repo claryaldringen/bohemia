@@ -14,13 +14,16 @@
 // v `unsold` – ze zásoby vsi se za výpravu podruhé neplatí. Kapacita šperkaře (gold.md – Pravidla 4;
 // Rozhodnutí plánu 6, bod 6) jde s kovem v nákladu (`tripJewelleryG`) a nepoužitá se vrátí s výsledkem.
 import { TOTAL_GAME_DAYS } from '../../calendar';
+import type { RiverPath } from '../../world/skeleton/river-path';
+import { builtPiers } from '../boats/pier';
 import { cloneState } from '../core/clone';
+import { boatsAway, villageBoats } from '../crafts/boats';
 import { cartOxen, cartsWithOxen, tradeHomeCarts } from '../crafts/carts';
 import { ironTripHelpers } from '../crafts/cart-iron';
 import { purchaseTravelers } from '../crafts/craft-buying';
 import { oxenHome } from '../livestock/oxen';
 import { awayFromWork, isAdult } from '../people/people';
-import { CARTS, GOLD, MARKET, TRADE, TRADE_GOOD_VALUES } from '../rules';
+import { BOATS, CARTS, GOLD, MARKET, TEAM_TRAVEL, TRADE, TRADE_GOOD_VALUES } from '../rules';
 import type {
   CartKind,
   ChronicleEvent,
@@ -49,6 +52,7 @@ import {
   isCartGood,
   isCattleGood,
   isHorseGood,
+  isLivestockGood,
   isPeopleGood,
   isPieceGood,
   withoutCoins,
@@ -159,6 +163,135 @@ export function marketCrew(
 }
 
 /**
+ * Dny cesty člunem jedním směrem (plán Monoxyly a molo – Rozhodnutí plánu, bod 6): políčka po řece
+ * za sousední mapou (`cells` − `MARKET.dayTripCells` – ves na sousední mapě je i po řece ráno tam
+ * a večer zpět, 0 dní navíc jako `marketTravelDays`) ve dnech chůze (`MARKET.daysPerCell` tempem
+ * `TEAM_TRAVEL.speedMps`) přepočtená rychlostí člunu ve směru jízdy, na celé dny nahoru.
+ */
+function boatLegDays(cells: number, speedMps: number): number {
+  const walkDays = Math.max(0, cells - MARKET.dayTripCells) * MARKET.daysPerCell;
+  return Math.max(0, Math.ceil((walkDays * TEAM_TRAVEL.speedMps) / speedMps - EPSILON));
+}
+
+/**
+ * Dny cesty výpravy člunem tam a zpět po řece `river` (Rozhodnutí plánu, bod 6; boats.md – Proti
+ * proudu pomaleji): k cíli po proudu tam `BOATS.downMps` a zpět `BOATS.upMps`, k cíli proti proudu
+ * naopak.
+ */
+export function boatTravelDays(river: RiverPath): { there: number; back: number } {
+  const down = boatLegDays(river.cells, BOATS.downMps);
+  const up = boatLegDays(river.cells, BOATS.upMps);
+  return river.direction === 'down' ? { there: down, back: up } : { there: up, back: down };
+}
+
+/**
+ * Kolik člunů vyžaduje jedna cesta se zbožím `goods` (návrh Clauda – výprava jede celá člunem, nebo
+ * celá po zemi): kg zboží, klády i kámen po kg (`TRADE_GOOD_VALUES.carryKg`) na čluny po
+ * `BOATS.loadKg`; null – zboží do člunu nejde (dobytek a koně jdou po svých, lidé na prodej pěšky,
+ * vozy táhnou voli).
+ */
+function boatLoads(goods: TradeGoods): number | null {
+  let kg = 0;
+  for (const good of TRADE_GOODS) {
+    const amount = goods[good] ?? 0;
+    if (!(amount > 0)) continue;
+    if (isLivestockGood(good) || isPeopleGood(good) || isCartGood(good)) return null;
+    kg += amount * TRADE_GOOD_VALUES[good].carryKg;
+  }
+  return Math.max(0, Math.ceil(kg / BOATS.loadKg - EPSILON));
+}
+
+/**
+ * Posádka výpravy celé člunem (boats.md – Vozí všechno, co vůz; Zbytek podle vozů – kdo pluje):
+ * nejméně člunů, do kterých se vejde náklad cesty tam (`give`) i zpět (`wants`), aspoň jeden,
+ * s `BOATS.crew` lidmi na člun. null – náklad do člunů nejde (`boatLoads`), nebo se do `boats`
+ * člunů nevejde.
+ */
+export function boatCrew(
+  give: TradeGoods,
+  wants: TradeGoods,
+  boats: number,
+): { porters: number; boats: number } | null {
+  const there = boatLoads(give);
+  const back = boatLoads(wants);
+  if (there === null || back === null) return null;
+  const n = Math.max(1, there, back);
+  if (n > boats) return null;
+  return { porters: n * BOATS.crew, boats: n };
+}
+
+/** Doprava výpravy (`marketTransport`): lidé, vozy, čluny a dny cesty tam a zpět. */
+export interface MarketTransport {
+  porters: number;
+  carts: number;
+  /** Čluny výpravy – 0 = jede po zemi. */
+  boats: number;
+  travelDays: number;
+  backDays: number;
+}
+
+/** Co o cestě výpravy potřebuje volba dopravy (`marketTransport`). */
+export interface TransportTrip {
+  /** Kolik políček mapy světa je cíl daleko (`marketTravelDays`). */
+  cells: number;
+  stayDays: number;
+  /** Čluny doma, které smějí plout (`tradeHomeBoats` – ves s molem v provozu; jinak 0). */
+  boats: number;
+  /** Řeka kostry k cíli (`MarketTarget.river`); chybí – cíl na řece neleží. */
+  river?: RiverPath;
+  /** Volní dospělí – posádka člunů nejvýš tolik. */
+  adults: number;
+}
+
+/**
+ * Doprava výpravy (boats.md – Pravidla: kdy pojede člun místo vozu, si vesničané volí sami; plán
+ * Monoxyly a molo – Rozhodnutí plánu, body 4 a 6): po zemi jako dosud (`marketCrew` s vozy `carts`,
+ * `marketTravelDays` tam i zpět). Člunem jede celá výprava (`boatCrew`, návrh Clauda), jen když jsou
+ * čluny doma, cíl leží na řece (`river`), posádka nepřeroste volné dospělé, výprava se nevrátí
+ * později než po zemi (`boatTravelDays`) a ušetří práci – lidé × dny cesty a pobytu; při shodě po
+ * zemi. Bez člunů nebo bez řeky výsledek po zemi bit po bitu jako dosud.
+ */
+export function marketTransport(
+  give: TradeGoods,
+  wants: TradeGoods,
+  carts: readonly CartKind[],
+  trip: TransportTrip,
+): MarketTransport {
+  const land = marketCrew(give, wants, carts);
+  const days = marketTravelDays(trip.cells);
+  const byLand = { ...land, boats: 0, travelDays: days, backDays: days };
+  if (trip.boats < 1 || !trip.river) return byLand;
+  const crew = boatCrew(give, wants, trip.boats);
+  if (!crew || crew.porters > trip.adults) return byLand;
+  const legs = boatTravelDays(trip.river);
+  if (legs.there + legs.back > 2 * days) return byLand;
+  const boatWork = crew.porters * (legs.there + trip.stayDays + legs.back);
+  const landWork = land.porters * (2 * days + trip.stayDays);
+  if (!(boatWork < landWork - EPSILON)) return byLand;
+  return {
+    porters: crew.porters,
+    carts: 0,
+    boats: crew.boats,
+    travelDays: legs.there,
+    backDays: legs.back,
+  };
+}
+
+/**
+ * Čluny doma pro výpravu (id vzestupně): jen ves s molem v provozu (`builtPiers` – člun bez mola
+ * stojí, Rozhodnutí plánu, bod 3), bez člunů na jiné výpravě (`boatsAway`). Stav nemění.
+ */
+export function tradeHomeBoats(state: Pick<VillageState, 'boats' | 'piers' | 'trade'>): number[] {
+  const boats = villageBoats(state);
+  if (boats.length === 0 || builtPiers(state).length === 0) return [];
+  const away = boatsAway(state);
+  return boats
+    .filter((b) => !away.has(b.id))
+    .map((b) => b.id)
+    .sort((a, b) => a - b);
+}
+
+/**
  * Voli na koupené vozy ze seznamu `wants` (markets.md – Rozhodnutí plánu 3, bod 4): Σ
  * `cartOxen(druh)` × kusy – dvoukolák táhne jeden, čtyřkolák dva (oxen.md – Potah). Jdou
  * s výpravou bez vozu a koupené vozy dovedou domů; hráč je nezadává, spočítá je server i náhled.
@@ -250,6 +383,15 @@ export interface MarketTripCheck {
   adults: number;
   /** Kolik políček mapy světa je hostitel daleko. */
   cells: number;
+  /**
+   * Čluny doma (`tradeHomeBoats`) a molo v provozu (boats.md – Vozí všechno, co vůz): výprava může
+   * jet člunem (`marketTransport`), jen má-li ves obojí a hostitel leží na řece (`river`). Chybí =
+   * bez člunů.
+   */
+  homeBoats?: number;
+  hasPier?: boolean;
+  /** Řeka kostry k hostiteli (`MarketTarget.river`); chybí – jen po zemi. */
+  river?: RiverPath;
   /** Dnešek – den odeslání (dnešek vsi je už spočtený). */
   day: number;
   /**
@@ -267,10 +409,17 @@ export type MarketCheck =
       carts: number;
       /** Voli bez vozu, kteří jdou s výpravou pro koupené vozy (`oxenForCarts(wants)`). */
       oxen: number;
+      /** Dní cesty tam. */
       travelDays: number;
       departDay: number;
       arriveDay: number;
       returnDay: number;
+      /**
+       * Výprava jede člunem (`marketTransport`): kolik člunů a dní cesty domů (liší se od cesty tam
+       * – po proudu a proti němu). Chybí = po zemi, domů jako tam.
+       */
+      boats?: number;
+      backDays?: number;
     }
   | { ok: false; reason: string };
 
@@ -306,32 +455,47 @@ export function checkMarketTrip(order: MarketOrder, input: MarketTripCheck): Mar
   const reserved = oxenForCarts(order.wants);
   if (reserved > oxen) return { ok: false, reason: MARKET_NO_OXEN };
   // kovář jde sám – bez nosičů a vozů, volní dospělí se nekontrolují
-  const crew = input.alone
-    ? { porters: 0, carts: 0 }
-    : marketCrew(
+  const days = marketTravelDays(input.cells);
+  const transport: MarketTransport = input.alone
+    ? { porters: 0, carts: 0, boats: 0, travelDays: days, backDays: days }
+    : marketTransport(
         order.give,
         order.wants,
         tripCarts(input.homeCarts, input.oxenHome, order.give, order.wants),
+        {
+          cells: input.cells,
+          stayDays: order.stayDays,
+          boats: input.hasPier ? (input.homeBoats ?? 0) : 0,
+          ...(input.river ? { river: input.river } : {}),
+          adults: input.adults,
+        },
       );
-  if (!input.alone && crew.porters > input.adults) return { ok: false, reason: MARKET_NO_PEOPLE };
-  const travelDays = marketTravelDays(input.cells);
+  const { porters, carts, boats, travelDays, backDays } = transport;
+  if (!input.alone && porters > input.adults) return { ok: false, reason: MARKET_NO_PEOPLE };
   const departDay = input.day + 1;
   const arriveDay = departDay + travelDays;
-  const returnDay = arriveDay + order.stayDays + travelDays;
+  const returnDay = arriveDay + order.stayDays + backDays;
   if (returnDay >= TOTAL_GAME_DAYS) return { ok: false, reason: MARKET_WORLD_END };
   return {
     ok: true,
-    ...crew,
+    porters,
+    carts,
     oxen: reserved,
     travelDays,
     departDay,
     arriveDay,
     returnDay,
+    ...(boats > 0 ? { boats, backDays } : {}),
   };
 }
 
 export type MarketPlan =
-  (Extract<MarketCheck, { ok: true }> & { cartIds: number[] }) | { ok: false; reason: string };
+  | (Extract<MarketCheck, { ok: true }> & {
+      cartIds: number[];
+      /** Čluny výpravy (id – `TradeExpedition.boats`); chybí = po zemi. */
+      boatIds?: number[];
+    })
+  | { ok: false; reason: string };
 
 /**
  * Volní dospělí v den odjezdu (`day` + 1): dospělí vsi bez lidí pryč (`awayFromWork`) bez lidí na
@@ -398,6 +562,7 @@ export function planMarketTrip(
   { alone, reserved }: { alone?: true; reserved?: ReadonlySet<number> } = {},
 ): MarketPlan {
   const homeCarts = tradeHomeCarts(state);
+  const homeBoats = tradeHomeBoats(state);
   const oxen = oxenHome(state, day);
   const people = marketTripPeople(state, day, order.give, reserved);
   const stock: TradeGoods = {};
@@ -411,6 +576,9 @@ export function planMarketTrip(
     oxenHome: oxen,
     adults: alone ? 0 : people.adults,
     cells: target.cells,
+    homeBoats: homeBoats.length,
+    hasPier: builtPiers(state).length > 0,
+    ...(target.river ? { river: target.river } : {}),
     day,
     ...(alone ? { alone } : {}),
   });
@@ -420,7 +588,11 @@ export function planMarketTrip(
     withoutSoldCarts(homeCarts, order.give),
     oxen - (order.give.trainedOxen ?? 0) - check.oxen,
   );
-  return { ...check, cartIds: going.slice(0, check.carts).map((c) => c.id) };
+  return {
+    ...check,
+    cartIds: going.slice(0, check.carts).map((c) => c.id),
+    ...(check.boats ? { boatIds: homeBoats.slice(0, check.boats) } : {}),
+  };
 }
 
 /**
@@ -465,7 +637,8 @@ export function departMarket(
  * `takePeople` se směrem cesty, v příjezdu `people` – Rozhodnutí plánu 3, bod 10), do
  * `trade.expeditions` přibude výprava `'market'` bez stezky (`trailId` −1; nosiči, dopravní vozy
  * `cartIds`, dny 2 × cesta + pobyt, práce nosiči × dny, kam a kdy domů – `market`, s voly pro
- * koupené vozy `oxen`, kdo ji poslal – `by`), klíč `market:<domovská ves>:<id>`. Do odchozí
+ * koupené vozy `oxen`, kdo ji poslal – `by`; výprava člunem – `planMarketTrip` – s čluny `boats`,
+ * dny 2 × cesta jsou tam + zpět), klíč `market:<domovská ves>:<id>`. Do odchozí
  * schránky jde příjezd k hostiteli na den příjezdu (se zprávou na pivo o domovské vsi a směrem
  * `firstStep`) a do kroniky `market-departed` s hostitelem (`villageId`) a `by`. Kapacita šperkaře
  * k mincím a zlatu v nákladu (`tripJewelleryG`) ubude ve vsi a jede v příjezdu (`jewelleryG`). Den
@@ -570,6 +743,8 @@ function departPlanned(
   const trade = (next.trade ??= { expeditions: [], nextId: 1 });
   const id = trade.nextId++;
   const key = `market:${target.homeVillageId}:${id}`;
+  // člunem domů jinak dlouho než tam (po proudu a proti němu); po zemi stejně
+  const backDays = plan.backDays ?? plan.travelDays;
   const trip: MarketTrip = {
     key,
     villageId: target.villageId,
@@ -581,9 +756,10 @@ function departPlanned(
     returnDay: plan.returnDay,
     // voli pro koupené vozy jdou s výpravou (pryč do `returnDay` – `oxenAway`)
     ...(plan.oxen > 0 ? { oxen: plan.oxen } : {}),
+    ...(plan.boats ? { boats: plan.boats, backDays } : {}),
     ...(seedKg > 0 && (wants.grain ?? 0) > 0 ? { seedKg: Math.min(seedKg, wants.grain!) } : {}),
   };
-  const days = 2 * plan.travelDays + order.stayDays;
+  const days = plan.travelDays + order.stayDays + backDays;
   trade.expeditions.push({
     id,
     ...(by ? { by } : {}),
@@ -595,6 +771,7 @@ function departPlanned(
     get: {},
     porters: plan.porters,
     ...(plan.cartIds.length > 0 ? { carts: plan.cartIds } : {}),
+    ...(plan.boatIds ? { boats: plan.boatIds } : {}),
     days,
     cost: plan.porters * days,
     done: 0,
@@ -612,7 +789,7 @@ function departPlanned(
         fromVillageId: target.homeVillageId,
         fromName: target.homeName,
         stayDays: order.stayDays,
-        travelDays: plan.travelDays,
+        travelDays: backDays,
         goods: { ...give },
         horses,
         ...(carts.length > 0 ? { carts } : {}),
@@ -642,7 +819,8 @@ function departPlanned(
 
 /**
  * Výprava na trh je doma (mutuje stav – krok dne hned za návraty domů): od `returnDay` jsou vozy
- * se spřežením i voli pro koupené vozy zase ve vsi (výpravě zmizí `carts` a `market.oxen`), i když
+ * se spřežením, čluny i voli pro koupené vozy zase ve vsi (výpravě zmizí `carts`, `boats`
+ * a `market.oxen`), i když
  * výsledek trhu ještě nepřišel – lidé jsou doma týž den (práce nosičů jen v okně dní –
  * `expeditionLaborNeed`), zboží a koupené vozy přijdou se zprávou z trhu.
  */
@@ -650,6 +828,7 @@ export function marketTripsDay(state: VillageState, day: number): void {
   for (const e of state.trade?.expeditions ?? []) {
     if (e.kind !== 'market' || !e.market || day < e.market.returnDay) continue;
     if (e.carts) delete e.carts;
+    if (e.boats) delete e.boats;
     if (e.market.oxen !== undefined) delete e.market.oxen;
   }
 }

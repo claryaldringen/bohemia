@@ -374,6 +374,34 @@ describe('sendMarketExpedition', () => {
     expect(home.outbox).toBeUndefined();
   });
 
+  it('cíl na řece kostry, molo a člun doma – výprava člunem (boats.md – Vozí všechno, co vůz)', async () => {
+    // svět 106: z Vlkova (0,0) teče řeka kostry na západ do Lhoty (−1,0)
+    const home = homeVillage();
+    home.piers = [{ id: 1, position: { x: 10, z: 10, rotation: 0 }, builtDay: D - 100 }];
+    home.boats = [{ id: 1, builtDay: D - 50 }];
+    const w = await world({ home });
+    const deps = { ...w.deps, worldSeed: 106 };
+    const overview = (await marketOverview(deps, { playerId: 'pa', villageId: w.ids.h }))!;
+    const lhota = overview.find((v) => v.villageId === w.ids.m)!;
+    expect(lhota.river).toEqual({ direction: 'down', cells: 1 });
+    expect(overview.find((v) => v.villageId === w.ids.own)).not.toHaveProperty('river');
+    // 300 kg obilí: čtyřkolák se 2 lidmi, nebo člun s jedním – jede člun
+    const order: MarketOrder = { give: { grain: 300 }, wants: {}, stayDays: 1 };
+    const result = await sendMarketExpedition(deps, { ...input(w), order });
+    expect(result).toEqual({ ok: true, arriveDay: D + 1, returnDay: D + 2 });
+    const state = (await w.villages.find(w.ids.h))!.state;
+    const trip = state.trade!.expeditions.find((e) => e.kind === 'market')!;
+    expect(trip).toMatchObject({ porters: 1, boats: [1] });
+    expect(trip.carts).toBeUndefined();
+    expect(trip.market).toMatchObject({ boats: 1, backDays: 0 });
+    // bez seedu světa (testy) cíl řeku nemá – vůz
+    const plain = await world({ home: structuredClone(home) });
+    await sendMarketExpedition(plain.deps, { ...input(plain), order });
+    const byCart = (await plain.villages.find(plain.ids.h))!.state.trade!.expeditions[0]!;
+    expect(byCart).toMatchObject({ porters: 2, carts: [1] });
+    expect(byCart.boats).toBeUndefined();
+  });
+
   it('ves pozadu se napřed dopočte a příjezd padne na den po odeslání', async () => {
     const w = await world({ home: { ...homeVillage(), lastDay: D - 5 } });
     const result = await sendMarketExpedition(w.deps, input(w));
