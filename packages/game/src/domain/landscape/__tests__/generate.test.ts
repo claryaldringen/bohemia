@@ -176,12 +176,15 @@ describe('verze vrstev – zlatý otisk krajiny', () => {
   });
 
   // Terén 2 – skály u potoka a ostrožny (20. 10. 2026). Bez ostrožny jsou osa potoka a místo pro
-  // vesnici stejné jako v terénu 1 (stream-rocks.test.ts), výšky se u skal zvednou.
+  // vesnici stejné jako v terénu 1 (stream-rocks.test.ts), výšky se u skal zvednou. Přepsáno
+  // 29. 11. 2026 před ostrým spuštěním – rokle a strže (gullies.ts) a mokřady v nivě s prameništi
+  // (wetlands.ts); 2. 12. 2026 seed 16 (smyčka) – plošina ostrožny nad nejvyšší hladinou smyčky
+  // a strana ke středu zalesněný svah (landscape.md – Místa pro hrad – Změřeno), ostatní beze změny.
   it.each([
-    [1, 1, '238b9327'],
-    [42, 42, 'eb4bef95'],
-    [123, 123, 'f4068e03'],
-    [16, 16, '300a3e4c'],
+    [1, 1, '4ab25a4f'],
+    [42, 42, 'b6d12c23'],
+    [123, 123, '5f9f5392'],
+    [16, 16, 'be451a38'],
   ])('verze 3 (terén 2), seed %i (přijatý pokus %i)', (seed, acceptedSeed, expected) => {
     const accepted = acceptedWithoutPremium(seed, CURRENT_LAYER_VERSIONS);
     expect(accepted.seed).toBe(acceptedSeed);
@@ -190,8 +193,8 @@ describe('verze vrstev – zlatý otisk krajiny', () => {
 
   it('bez prémie bit po bitu jako dřív – pokus i přijatá krajina, i s ostrožnou', () => {
     for (const [seed, expected] of [
-      [1, '238b9327'],
-      [16, '300a3e4c'],
+      [1, '4ab25a4f'],
+      [16, 'be451a38'],
     ] as const) {
       const attempt = generateLandscapeAttempt(seed, CURRENT_LAYER_VERSIONS, undefined);
       expect(landscapeHash(attempt)).toBe(expected);

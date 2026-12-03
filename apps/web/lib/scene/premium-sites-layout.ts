@@ -1,8 +1,13 @@
 import {
   OBSTACLE_SOURCES,
+  ORE_FIELD_STONE_MEMBER,
   SURFACE_CODES,
+  springsOf,
+  tileCenterWorld,
+  wetlandsOf,
   type Landscape,
   type PathLine,
+  type PremiumAsset,
   type PremiumFeatures,
   type PremiumSite,
   type PremiumSiteKind,
@@ -12,6 +17,7 @@ import type { DecorPlacement } from './decor-placement';
 import type { ColoredGeometry, HeightFn } from './ore-site-layout';
 import { pathRibbons, PATH_WORN_LAYER, type RibbonLayer } from './path-ribbon';
 import { hash01 } from './smoke-schedule';
+import { pondCenters, springRivulet, WETLAND_WATER } from './wetland-water';
 import type { StreamCenterline } from './stream-geometry';
 import {
   decalGrid,
@@ -23,12 +29,13 @@ import {
 } from './village-layout';
 
 // Prémiové krajiny ve scéně (premium-landscapes.md – Vzhled: „každý typ musí být vidět“): z prvků
-// typu (`premiumFeaturesOf` – stejně na serveru i v prohlížeči) obtisky na terénu (náplavy,
-// rudiště, hliniště, slanisko, lom, žíla, stezka, zvěřní stezky), drobné stavby z prken a kůlů
-// (přístaviště s člunem, kůly u brodu, klátové úly u brtí, kůl na mohyle v sedle), tůňky (pramen,
-// solanka, rezavé louže) a ozdoby z modelů krajiny (mohyla v sedle, kamenný kruh na posvátné hoře,
-// rákosí mokřadu). Jen vzhled, žádné překážky – čisté funkce bez Babylonu (testy), kreslí
-// premium-sites.ts. Průměrná krajina prvky nemá a nic z toho nevznikne.
+// typu a assetů (`premiumFeaturesOf` – stejně na serveru i v prohlížeči; kreslí se podle druhu
+// prvku, ne podle typu mapy) obtisky na terénu (náplavy, rudiště, hliniště, lom, žíla, stezka,
+// zvěřní stezky), drobné stavby z prken a kůlů (kůly u brodu, klátové úly u brtí, kůl na mohyle
+// v sedle), rezavé louže a ozdoby z modelů krajiny (mohyla v sedle, rákosí mokřadu). Jen vzhled,
+// žádné překážky – čisté funkce bez Babylonu (testy), kreslí premium-sites.ts. Průměrná krajina
+// bez assetů prvky nemá a nic z toho nevznikne – kreslí se jí jen mokřady a prameniště (konec
+// souboru).
 
 type Rgb = [number, number, number];
 
@@ -60,33 +67,32 @@ function focusAt(
     : { x, z, radiusM, alpha: Math.atan2(village.z - z, village.x - x) };
 }
 
-/**
- * Hlavní prvek typu pro kameru (vývojový náhled – tlačítka typů, snímky): druh prvku (nejbližší
- * ke vsi, `village` = místo pro vesnici) a přiblížení, při kterém je celý vidět.
- */
-const FOCUS: Record<
-  PremiumType,
-  { kind: PremiumSiteKind | 'village' | 'forest-edge' | 'bee-yard'; radiusM: number }
-> = {
-  'deep-gold': { kind: 'deposit', radiusM: 260 },
-  'gold-stream': { kind: 'gold-placer', radiusM: 140 },
-  'navigable-river': { kind: 'port', radiusM: 170 },
-  fertile: { kind: 'village', radiusM: 260 },
-  'ford-hill': { kind: 'ford', radiusM: 300 },
+/** Hlavní prvek pro kameru: druh prvku (nejbližší ke vsi) a přiblížení, při kterém je celý vidět. */
+interface FocusSpec {
+  kind: PremiumSiteKind | 'bee-yard';
+  radiusM: number;
+}
+
+/** Hlavní prvek typu pro kameru (vývojový náhled – tlačítka typů, snímky). */
+const FOCUS: Record<PremiumType, FocusSpec> = {
   'mountain-pass': { kind: 'pass', radiusM: 520 },
-  'iron-ore': { kind: 'iron-ore', radiusM: 120 },
-  'fine-clay': { kind: 'clay', radiusM: 120 },
-  'oak-beech': { kind: 'forest-edge', radiusM: 200 },
-  floodplain: { kind: 'meadow', radiusM: 300 },
-  'south-slopes': { kind: 'slope', radiusM: 260 },
-  'sacred-mountain': { kind: 'summit', radiusM: 420 },
-  'sacred-spring': { kind: 'spring', radiusM: 90 },
+  'river-floodplain': { kind: 'promontory', radiusM: 420 },
+  'meander-spur': { kind: 'promontory', radiusM: 360 },
   confluence: { kind: 'confluence', radiusM: 300 },
-  'natural-fortress': { kind: 'promontory', radiusM: 300 },
-  'salt-spring': { kind: 'salt', radiusM: 100 },
-  'wild-bees': { kind: 'bee-yard', radiusM: 110 },
-  'game-furs': { kind: 'hunting-ground', radiusM: 280 },
-  'building-stone': { kind: 'quarry', radiusM: 240 },
+};
+
+/**
+ * Hlavní prvek assetu – mapa jen s assety (vývojová stránka, parametr `assets`; odříznutý
+ * nováček). Černozem prvek nemá.
+ */
+const ASSET_FOCUS: Partial<Record<PremiumAsset, FocusSpec>> = {
+  gold: { kind: 'deposit', radiusM: 130 },
+  'gold-placers': { kind: 'gold-placer', radiusM: 140 },
+  'iron-ore': { kind: 'iron-ore', radiusM: 120 },
+  clay: { kind: 'clay', radiusM: 120 },
+  'bee-trees': { kind: 'bee-yard', radiusM: 110 },
+  'hunting-ground': { kind: 'hunting-ground', radiusM: 280 },
+  quarry: { kind: 'quarry', radiusM: 240 },
 };
 
 /** Střed místa pro vesnici ve světě (m). */
@@ -98,16 +104,14 @@ export function villageCenter(l: Landscape): { x: number; z: number } {
   };
 }
 
-/** Kam se podívat na prémiovou krajinu; bez prvků null. */
+/** Kam se podívat na prémiovou krajinu – na prvek typu, bez typu na první asset; bez prvků null. */
 export function premiumFocus(l: Landscape, features: PremiumFeatures | null): PremiumFocus | null {
   if (!features) return null;
-  const { kind, radiusM } = FOCUS[features.type];
+  const first = l.assets?.find((a) => ASSET_FOCUS[a.asset])?.asset;
+  const spec = features.type ? FOCUS[features.type] : first ? (ASSET_FOCUS[first] ?? null) : null;
+  if (!spec) return null;
+  const { kind, radiusM } = spec;
   const village = villageCenter(l);
-  if (kind === 'village') return { ...village, radiusM };
-  if (kind === 'forest-edge') {
-    const edge = nearestForest(l, village);
-    return focusAt(edge.x, edge.z, radiusM, village);
-  }
   const siteKind = kind === 'bee-yard' ? 'bee-trees' : kind;
   let best: PremiumSite | null = null;
   for (const site of features.sites) {
@@ -121,24 +125,6 @@ export function premiumFocus(l: Landscape, features: PremiumFeatures | null): Pr
   return yard
     ? focusAt(yard.x, yard.z, radiusM, village)
     : focusAt(site.x, site.z, radiusM, village);
-}
-
-/** Střed políčka lesa nejblíž bodu (doubravy – okraj lesa u vsi); bez lesa bod sám. */
-function nearestForest(l: Landscape, from: { x: number; z: number }): { x: number; z: number } {
-  const half = (l.size * l.cellSizeM) / 2;
-  let best = from;
-  let bestD = Infinity;
-  for (let i = 0; i < l.surface.length; i++) {
-    if (l.surface[i] !== SURFACE_CODES.forest) continue;
-    const x = -half + ((i % l.size) + 0.5) * l.cellSizeM;
-    const z = -half + (Math.floor(i / l.size) + 0.5) * l.cellSizeM;
-    const d = Math.hypot(x - from.x, z - from.z);
-    if (d < bestD) {
-      bestD = d;
-      best = { x, z };
-    }
-  }
-  return best;
 }
 
 // ── Obtisky ──────────────────────────────────────────────────────────────────────────────────
@@ -159,17 +145,15 @@ const DECAL_STEP_M = 1.25;
 
 /**
  * Barvy obtisků (násobí texturu): zlatonosný náplav – teplý světlý štěrk s pískem; bahenní ruda –
- * rezavé bahno; jemná hlína – šedookrový jíl; slanisko – bílá solná krusta na písku; suť lomu –
- * bledý vápenec; železný klobouk nad žílou – okrová zvětralina; pramen – mokrá stružka.
+ * rezavé bahno; jemná hlína – šedookrový jíl; suť lomu –
+ * bledý vápenec; drť pod zlatými výchozy – teplý světlý štěrk; prameniště – mokrá stružka.
  */
 const COLORS = {
   placer: [1.25, 1.08, 0.62],
   ore: [1.22, 0.8, 0.56],
   clay: [0.98, 0.9, 0.78],
-  salt: [1.22, 1.22, 1.2],
-  landing: [1.05, 1.0, 0.92],
   scree: [1.22, 1.18, 1.1],
-  gossan: [1.32, 1.0, 0.62],
+  goldScree: [1.2, 1.1, 0.84],
   wallow: [0.78, 0.7, 0.6],
   rivulet: [0.6, 0.66, 0.56],
   yard: [0.9, 0.84, 0.72],
@@ -254,14 +238,7 @@ function discDecal(
   );
 }
 
-/** Pás podél čáry (žíla, stružka) – průřez s měkkým okrajem, krytí ve skvrnách. */
-const GOSSAN_LAYER: RibbonLayer = {
-  width: { weak: 12, strong: 12 },
-  softM: 3.5,
-  alpha: () => 0.8,
-  widthFactor: 1,
-  wobble: 1.2,
-};
+/** Pás podél čáry (stružka) – průřez s měkkým okrajem. */
 const RIVULET_LAYER: RibbonLayer = {
   width: { weak: 3.2, strong: 3.2 },
   softM: 1.1,
@@ -298,14 +275,10 @@ function lineOf(points: readonly (readonly [number, number])[], strength = 1): P
   };
 }
 
-/**
- * Obtisky prvků prémiové krajiny. `waters` – voda krajiny (potok i řeka), `height` – výška
- * terénu ve scéně (směr stružky pramene z kopce).
- */
+/** Obtisky prvků prémiové krajiny. `waters` – voda krajiny (potok i řeka). */
 export function premiumDecals(
   l: Landscape,
   features: PremiumFeatures | null,
-  height: HeightFn,
   waters: StreamCenterline,
 ): PremiumDecal[] {
   if (!features) return [];
@@ -331,7 +304,22 @@ export function premiumDecals(
         );
         break;
       case 'iron-ore':
-        add('premium-ore-bog', 'mud', COLORS.ore, outlineDecal(outlineOf(site), 5, 7, seed, 0.45));
+        // výchoz horní rudy na svahu (průsmyk): odkopaná rezavá hlína a drť, bez bahna
+        if (site.outcrop) {
+          add(
+            'premium-ore-outcrop',
+            'gravel',
+            COLORS.ore,
+            outlineDecal(outlineOf(site), 5, 7, seed, 0.5),
+          );
+        } else {
+          add(
+            'premium-ore-bog',
+            'mud',
+            COLORS.ore,
+            outlineDecal(outlineOf(site), 5, 7, seed, 0.45),
+          );
+        }
         break;
       case 'clay':
         add(
@@ -339,19 +327,6 @@ export function premiumDecals(
           'sand',
           COLORS.clay,
           outlineDecal(onBank(outlineOf(site), site, waters, 1), 4, 6, seed, 0.65),
-        );
-        break;
-      case 'salt': {
-        const at = awayFromWater(waters, site, SALT_BANK_M);
-        add('premium-salt', 'sand', COLORS.salt, discDecal(at.x, at.z, 9, 2.5, seed, 0.35, 0.35));
-        break;
-      }
-      case 'port':
-        add(
-          'premium-landing',
-          'sand',
-          COLORS.landing,
-          discDecal(site.x, site.z, 5.5, 2, seed, 0.75),
         );
         break;
       case 'quarry':
@@ -363,21 +338,12 @@ export function premiumDecals(
         );
         break;
       case 'deposit':
-        if (site.line) {
-          add(
-            'premium-gossan',
-            'mud',
-            COLORS.gossan,
-            maskedRibbon([lineOf(site.line)], GOSSAN_LAYER, (x, z) => blotch(x, z, 9, seed, 0.25)),
-          );
-        }
-        break;
-      case 'spring':
+        // kamenitá drť pod shlukem zlatých výchozů – skvrny kolem obrysu shluku
         add(
-          'premium-rivulet',
-          'shore',
-          COLORS.rivulet,
-          maskedRibbon([rivulet(site, height)], RIVULET_LAYER),
+          'premium-gold-scree',
+          'gravel',
+          COLORS.goldScree,
+          outlineDecal(outlineOf(site), 6, 6, seed, 0.15),
         );
         break;
       case 'bee-trees': {
@@ -418,12 +384,6 @@ export function premiumDecals(
 
 /** Náplav ve scéně o tolik větší než čočka prvku (z kamery je čočka 30 × 10 m malá). */
 const PLACER_SCALE = 1.35;
-/**
- * Slanisko ve scéně nejméně tolik metrů od vody: místo prvku leží 6 m od vody po políčkách,
- * vyhlazené koryto scény (tůně) bývá širší a slanisko by se utopilo.
- */
-const SALT_BANK_M = 9;
-
 /** Náplav a hliniště ve scéně nejméně tolik metrů od okraje vody (střed obrysu). */
 const BANK_PATCH_M = 3;
 
@@ -498,28 +458,6 @@ function maskedRibbon(
   return pathRibbons(lines, layer, undefined, alphaAt, []);
 }
 
-/** Délka stružky pramene (m) a krok po spádu. */
-const RIVULET_STEPS = 26;
-const RIVULET_STEP_M = 1.5;
-
-/** Stružka pramene: z pramene po spádu terénu (≈ 40 m), kroky po 1,5 m. */
-export function rivulet(site: { x: number; z: number }, height: HeightFn): PathLine {
-  const points: [number, number][] = [[site.x, site.z]];
-  let x = site.x;
-  let z = site.z;
-  for (let k = 0; k < RIVULET_STEPS; k++) {
-    const e = 1.5;
-    const gx = height(x + e, z) - height(x - e, z);
-    const gz = height(x, z + e) - height(x, z - e);
-    const g = Math.hypot(gx, gz);
-    if (g < 1e-4) break;
-    x -= (gx / g) * RIVULET_STEP_M;
-    z -= (gz / g) * RIVULET_STEP_M;
-    points.push([x, z]);
-  }
-  return lineOf(points, 1);
-}
-
 /**
  * Zvěřní stezky honitby (hojná zvěř): z mokřadu u potoka (`line` prvku) do lesa honitby – slabě
  * prošlapané stopy po ≈ 70 m mokřadu, směrem od vody ke středu honitby, 35–60 m dlouhé.
@@ -583,18 +521,13 @@ export interface PremiumProps {
 
 /** Barvy dřeva a vody (RGB 0–1). */
 const WOOD = {
-  plank: [0.46, 0.36, 0.25],
   post: [0.33, 0.25, 0.17],
-  hull: [0.5, 0.36, 0.22],
-  hullInside: [0.3, 0.2, 0.12],
   hive: [0.58, 0.47, 0.33],
   roof: [0.3, 0.23, 0.16],
   hole: [0.08, 0.06, 0.04],
   straw: [0.72, 0.62, 0.36],
 } as const satisfies Record<string, Rgb>;
 const POOL = {
-  spring: { center: [0.42, 0.56, 0.62], edge: [0.46, 0.58, 0.58] },
-  brine: { center: [0.42, 0.46, 0.4], edge: [0.78, 0.78, 0.74] },
   rust: { center: [0.3, 0.17, 0.07], edge: [0.4, 0.24, 0.12] },
 } as const satisfies Record<string, { center: Rgb; edge: Rgb }>;
 
@@ -604,7 +537,6 @@ export function premiumProps(
   features: PremiumFeatures | null,
   height: HeightFn,
   waters: StreamCenterline,
-  heightScale: number,
 ): PremiumProps {
   const wood: ColoredGeometry = { positions: [], colors: [], indices: [] };
   const pools: ColoredGeometry = { positions: [], colors: [], indices: [] };
@@ -612,9 +544,6 @@ export function premiumProps(
   const village = villageCenter(l);
   features.sites.forEach((site, k) => {
     switch (site.kind) {
-      case 'port':
-        addLanding(wood, site, height, waters, heightScale);
-        break;
       case 'ford':
         addFordPoles(wood, site, height, waters);
         break;
@@ -638,21 +567,13 @@ export function premiumProps(
       case 'pass':
         addPole(wood, site.x, site.z, height(site.x, site.z), 3.2, 0.09, true);
         break;
-      case 'spring':
-        addPool(pools, site.x, site.z, 2, height, POOL.spring, k);
-        addStrip(pools, rivulet(site, height), 1.1, height, POOL.spring);
-        break;
-      case 'salt': {
-        const at = awayFromWater(waters, site, SALT_BANK_M);
-        addPool(pools, at.x, at.z, 2.8, height, POOL.brine, k);
-        break;
-      }
       case 'hunting-ground':
         for (const w of wallows(site, waters)) {
           addPool(pools, w.x, w.z, w.r * 0.35, height, POOL.rust, k * 50 + w.k);
         }
         break;
       case 'iron-ore':
+        if (site.outcrop) break; // výchoz na svahu – žádné bahenní kaluže (skalky – `premiumDecor`)
         for (let p = 0; p < 4; p++) {
           const a = hash01(k, p, 31) * Math.PI * 2;
           const r = 3 + hash01(k, p, 32) * 7;
@@ -676,53 +597,6 @@ function towardWater(waters: StreamCenterline, x: number, z: number): [number, n
   const gz = d(x, z + e) - d(x, z - e);
   const g = Math.hypot(gx, gz);
   return g > 1e-6 && Number.isFinite(g) ? [-gx / g, -gz / g] : [1, 0];
-}
-
-/**
- * Přístaviště: mola z prken na kůlech od břehu do vody (8 m) a vydlabaný člun (monoxyl)
- * vytažený na písčitém břehu vedle něj.
- */
-function addLanding(
-  out: ColoredGeometry,
-  site: PremiumSite,
-  height: HeightFn,
-  waters: StreamCenterline,
-  heightScale: number,
-): void {
-  const [dx, dz] = towardWater(waters, site.x, site.z);
-  // okraj vody po směru k vodě
-  let edge = 0;
-  while (edge < 30 && waters.nearest(site.x + dx * edge, site.z + dz * edge, 60).bankDistance > 0) {
-    edge += 0.5;
-  }
-  const near = waters.nearest(site.x + dx * edge, site.z + dz * edge, 60);
-  const level = Number.isFinite(near.level) ? near.level * heightScale : height(site.x, site.z);
-  // molo začíná, kde břeh sklesne skoro k hladině (terén je ve scéně převýšený)
-  const deckY = level + 0.45;
-  let start = Math.max(0, edge - 8);
-  while (start < edge && height(site.x + dx * start, site.z + dz * start) > deckY - 0.1) {
-    start += 0.25;
-  }
-  start = Math.max(0, start - 0.8);
-  const length = 8;
-  const cx = site.x + dx * (start + length / 2);
-  const cz = site.z + dz * (start + length / 2);
-  const angle = Math.atan2(dx, dz);
-  addBox(out, cx, deckY, cz, 1.9, 0.14, length, angle, WOOD.plank);
-  // kůly po stranách mola – ode dna kousek nad prkna
-  for (let s = 0; s < 4; s++) {
-    const along = start + 0.4 + (s / 3) * (length - 0.8);
-    for (const side of [-1, 1]) {
-      const px = site.x + dx * along + dz * side * 1.05;
-      const pz = site.z + dz * along - dx * side * 1.05;
-      const bottom = Math.min(height(px, pz), level) - 0.6;
-      addCylinder(out, px, bottom, pz, 0.11, deckY + 0.3 - bottom, 6, WOOD.post, WOOD.post);
-    }
-  }
-  // člun vytažený na písku přístaviště, bokem k vodě
-  const bx = site.x + dz * 3.2;
-  const bz = site.z - dx * 3.2;
-  addDugout(out, bx, height(bx, bz) + 0.02, bz, angle + Math.PI / 2 + 0.2);
 }
 
 /** Kůly u brodu: na obou březích dva kůly s otýpkou slámy (značka brodu). */
@@ -890,85 +764,6 @@ export function addBox(
   }
 }
 
-/** Vydlabaný člun (6 × 0,85 m): průřezy ve tvaru U podél délky, uvnitř tmavší. */
-function addDugout(out: ColoredGeometry, x: number, y: number, z: number, angle: number): void {
-  const length = 6;
-  const stations = 9;
-  const profile: readonly [number, number, boolean][] = [
-    [-1, 1, false],
-    [-0.8, 0.2, false],
-    [0, 0, false],
-    [0.8, 0.2, false],
-    [1, 1, false],
-    [0.75, 0.95, true],
-    [0, 0.25, true],
-    [-0.75, 0.95, true],
-  ];
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  const base = out.positions.length / 3;
-  for (let i = 0; i < stations; i++) {
-    const t = i / (stations - 1);
-    const along = (t - 0.5) * length;
-    // příď a záď se zužují a zvedají
-    const taper = Math.sqrt(Math.max(0.05, 1 - Math.pow(2 * t - 1, 4)));
-    const rise = Math.pow(2 * t - 1, 2) * 0.12;
-    for (const [px, py, inside] of profile) {
-      const ox = px * 0.43 * taper;
-      const oy = py * 0.48 * (0.6 + 0.4 * taper) + rise;
-      out.positions.push(x + ox * c + along * s, y + oy, z - ox * s + along * c);
-      out.colors.push(...(inside ? WOOD.hullInside : WOOD.hull));
-    }
-  }
-  const n = profile.length;
-  for (let i = 0; i < stations - 1; i++) {
-    for (let p = 0; p < n; p++) {
-      const p1 = (p + 1) % n;
-      const a = base + i * n + p;
-      const b = base + i * n + p1;
-      const cc = a + n;
-      const d = b + n;
-      out.indices.push(a, cc, b, b, cc, d);
-    }
-  }
-  // čela příďi a zádi
-  for (const i of [0, stations - 1]) {
-    const first = base + i * n;
-    for (let p = 1; p < n - 1; p++) out.indices.push(first, first + p, first + p + 1);
-  }
-}
-
-/** Pás vody podél čáry (stružka pramene) – těsně nad terénem, užší ke konci. */
-function addStrip(
-  out: ColoredGeometry,
-  line: PathLine,
-  widthM: number,
-  height: HeightFn,
-  colors: { center: Rgb | readonly number[]; edge: Rgb | readonly number[] },
-): void {
-  const pts = line.points;
-  if (pts.length < 2) return;
-  const base = out.positions.length / 3;
-  for (let k = 0; k < pts.length; k++) {
-    const a = pts[Math.max(0, k - 1)]!;
-    const b = pts[Math.min(pts.length - 1, k + 1)]!;
-    const length = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-    const nx = -(b.z - a.z) / length;
-    const nz = (b.x - a.x) / length;
-    const half = (widthM / 2) * (1 - (0.6 * k) / (pts.length - 1));
-    for (const side of [-1, 1]) {
-      const x = pts[k]!.x + nx * side * half;
-      const z = pts[k]!.z + nz * side * half;
-      out.positions.push(x, height(x, z) + 0.08, z);
-      out.colors.push(...colors.center);
-    }
-  }
-  for (let k = 0; k < pts.length - 1; k++) {
-    const a = base + k * 2;
-    out.indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-  }
-}
-
 /** Tůňka: kotouč vody těsně nad terénem (po vrcholech – i na mírném svahu), okraj nepravidelný. */
 function addPool(
   out: ColoredGeometry,
@@ -1001,7 +796,7 @@ function addPool(
 
 /**
  * Ozdoby prvků z modelů dekorací (bez id – nejsou překážky): mohyla z kamenů v sedle průsmyku,
- * kamenný kruh na plošině posvátné hory, rákosí a orobinec v mokřadu honitby.
+ * rákosí a orobinec v mokřadu honitby, rezavé skalky výchozu rudy.
  */
 export function premiumDecor(
   l: Landscape,
@@ -1012,10 +807,16 @@ export function premiumDecor(
   const out: DecorPlacement[] = [];
   features.sites.forEach((site, k) => {
     if (site.kind === 'pass') addCairn(out, site.x, site.z, k);
-    else if (site.kind === 'summit') addStoneCircle(out, site.x, site.z, k);
     else if (site.kind === 'hunting-ground') addMarsh(out, l, site, waters, k);
   });
-  return out.map((p) => ({ ...p, group: 'site' as const }));
+  const rocks: DecorPlacement[] = [];
+  features.sites.forEach((site, k) => {
+    if (site.kind === 'iron-ore' && site.outcrop) addOutcrop(rocks, site, k);
+  });
+  return [
+    ...out.map((p) => ({ ...p, group: 'site' as const })),
+    ...rocks.map((p) => ({ ...p, group: 'ore' as const })),
+  ];
 }
 
 /** Mohyla v sedle: kameny na hromadě kolem kůlu (kůl – `premiumProps`). */
@@ -1034,20 +835,32 @@ function addCairn(out: DecorPlacement[], x: number, z: number, k: number): void 
   }
 }
 
-/** Kamenný kruh: devět vztyčených kamenů v kruhu 11 m a plochý kámen uprostřed. */
-function addStoneCircle(out: DecorPlacement[], x: number, z: number, k: number): void {
-  const stones = 9;
-  for (let i = 0; i < stones; i++) {
-    const a = (i / stones) * Math.PI * 2 + hash01(k, i, 71) * 0.15;
+/**
+ * Výchoz horní rudy: rezavé skalky a kameny rozptýlené po obrysu rudiště (skupina `ore` – rezavý
+ * odstín skal), bez vody a rákosí.
+ */
+function addOutcrop(out: DecorPlacement[], site: PremiumSite, k: number): void {
+  const outline = site.outline ?? [];
+  const models = ['rock-moss-1', 'boulder', 'rock-boulder', 'stone-1', 'stone-2'] as const;
+  for (let i = 0; i < 16; i++) {
+    const a = hash01(k, i, 91) * Math.PI * 2;
+    // blíž ke středu elipsy rudiště (obrys určuje poloosy); bez obrysu malý kruh
+    let rx = 5;
+    let rz = 3;
+    if (outline.length > 0) {
+      rx = Math.max(...outline.map((q) => Math.abs(q[0] - site.x)));
+      rz = Math.max(...outline.map((q) => Math.abs(q[1] - site.z)));
+    }
+    const r = Math.sqrt(hash01(k, i, 92)) * 0.85;
+    const big = i < 4;
     out.push({
-      model: 'rock-tower',
-      worldX: x + Math.cos(a) * 11,
-      worldZ: z + Math.sin(a) * 11,
-      rotationY: a + hash01(k, i, 72),
-      scale: 0.42 + hash01(k, i, 73) * 0.12,
+      model: big ? models[1 + (i % 2)]! : models[3 + (i % 2)]!,
+      worldX: site.x + Math.cos(a) * rx * r,
+      worldZ: site.z + Math.sin(a) * rz * r,
+      rotationY: hash01(k, i, 93) * Math.PI * 2,
+      scale: big ? 0.7 + hash01(k, i, 94) * 0.5 : 0.9 + hash01(k, i, 95) * 0.7,
     });
   }
-  out.push({ model: 'rock-boulder', worldX: x, worldZ: z, rotationY: 0.4, scale: 0.7 });
 }
 
 /**
@@ -1114,107 +927,159 @@ function isWaterTile(l: Landscape, x: number, z: number): boolean {
 // ── Tón skal ─────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Vlastní skupina dekorací prémiové krajiny: odstín skal nalezišť – rudné výchozy žíly (železný
- * klobouk) a světlý vápenec lomu –, nebo ozdoba prvku bez id (`site`).
+ * Vlastní skupina dekorací prémiové krajiny: odstín skal nalezišť – zlaté výchozy ložiska a světlý
+ * vápenec lomu –, nebo ozdoba prvku bez id (`site`).
  */
 export type DecorGroup = 'ore' | 'limestone' | 'site';
 
 /** 2^22 – místo na zdroj v id překážky (obstacleId v jádru). */
 const SOURCE_SHIFT = 4_194_304;
 
-/** Odstín skály podle zdroje překážky (id) – jen prémiová naleziště, jinak null. */
+/** Místo pro pořadí ve skupině v id překážky (obstacleId v jádru). */
+const MEMBERS = 8;
+
+/**
+ * Odstín skály podle zdroje překážky (id) – jen prémiová naleziště, jinak null. Obyčejné kameny
+ * na paseče ložiska zlata (`ORE_FIELD_STONE_MEMBER`) zůstanou bez odstínu.
+ */
 export function premiumRockTint(id: number | undefined): 'ore' | 'limestone' | null {
   if (id === undefined) return null;
   const source = Math.floor(id / SOURCE_SHIFT);
-  if (source === OBSTACLE_SOURCES.oreRock) return 'ore';
+  if (source === OBSTACLE_SOURCES.oreRock) {
+    return id % MEMBERS === ORE_FIELD_STONE_MEMBER ? null : 'ore';
+  }
   if (source === OBSTACLE_SOURCES.quarryRock) return 'limestone';
   return null;
 }
 
-// ── Povrch louky ─────────────────────────────────────────────────────────────────────────────
+// ── Mokřady v nivě a prameniště ──────────────────────────────────────────────────────────────
+// (landscape.md – Jezírka, mokřady a prameniště; data `wetlandsOf` / `springsOf` z jádra.) Kreslí
+// se v každé krajině terénu 2, i bez prémiového typu: tůňky jako plochá hladina v prohlubni
+// políčka, stružka prameniště k vodě, kolem tůněk bahnitý břeh
+// a na mokré louce rákosí a orobinec jako v mokřadu honitby.
 
-/**
- * Úprava louky ve scéně (ground-layers.ts): `lush` 0–1 – svěží hustá tráva a víc květů (velmi
- * úrodná krajina kolem vsi, nivní louky u potoka), `warm` 0–1 – teplý suchý trávník s květy
- * (jižní svahy).
- */
-export interface MeadowTweak {
-  lush: number;
-  warm: number;
+/** Bahnitý břeh kolem tůňky (obtisk) – poloměr a měkký okraj (m). */
+const POND_SHORE = { radiusM: 12.5, softM: 4 } as const;
+/** Rákosí na mokré louce: šance shluku na políčko, rostlin ve shluku, rozptyl (m). */
+const WET_REEDS = { chance: 0.6, count: [3, 7], spreadM: 2.4, offsetM: 6 } as const;
+/** Rákos na břehu tůňky: shluků na tůňku, rostlin ve shluku, vzdálenost od středu (× poloměr). */
+const POND_REEDS = { clumps: 7, count: [2, 5], from: 1.0, to: 1.35, spreadM: 1.6 } as const;
+/** Kameny u zdroje prameniště: počet, vzdálenost od středu tůňky (m). */
+const SPRING_STONES = { count: 4, fromM: 5, toM: 9 } as const;
+
+/** Obtisky mokřadů a pramenišť: bahnitý břeh kolem tůněk a stružky pramenišť. */
+export function wetlandDecals(l: Landscape): PremiumDecal[] {
+  const out: PremiumDecal[] = [];
+  const shores = mergeGrids(
+    pondCenters(l).map((c, k) =>
+      discDecal(c.x, c.z, POND_SHORE.radiusM, POND_SHORE.softM, 1301 + k * 11, 0.6),
+    ),
+  );
+  if (shores.indices.length > 0) {
+    out.push({ name: 'wetland-shores', texture: 'mud', color: COLORS.wallow, grid: shores });
+  }
+  const lines = springsOf(l).map((s) => lineOf(springRivulet(l, s.rivulet)));
+  if (lines.length > 0) {
+    const grid = maskedRibbon(lines, RIVULET_LAYER);
+    if (grid.indices.length > 0) {
+      out.push({ name: 'wetland-rivulets', texture: 'shore', color: COLORS.rivulet, grid });
+    }
+  }
+  return out;
 }
 
-/** Niva ve scéně: svěží louky do tolika m od vody (políčka vody), plynule do dalších 45 m. */
-const FLOODPLAIN_LUSH_M = { full: 75, fade: 120 };
-/** Úrodná krajina: svěží louky v kruhu prvku, k okraji kruhu na tolika m dozní. */
-const FERTILE_FADE_M = 120;
-/** Jižní svah: měkký okraj teplého trávníku (m). */
-const SLOPE_SOFT_M = 20;
-const NO_TWEAK: MeadowTweak = { lush: 0, warm: 0 };
-
-/** Úprava louky podle prvků typu; typ bez úpravy (i průměrná krajina) null. */
-export function premiumMeadow(
-  l: Landscape,
-  features: PremiumFeatures | null,
-): ((x: number, z: number) => MeadowTweak) | null {
-  if (!features) return null;
-  const site = features.sites[0];
-  if (!site) return null;
-  if (features.type === 'fertile' && site.kind === 'meadow' && site.outline) {
-    // kruh kolem vsi – vzdálenost od středu (rychlejší než obrys pro každý texel)
-    const radius = Math.max(...site.outline.map(([x, z]) => Math.hypot(x - site.x, z - site.z)));
-    return (x, z) => ({
-      lush: 1 - smoothstep(radius - FERTILE_FADE_M, radius, Math.hypot(x - site.x, z - site.z)),
-      warm: 0,
+/** Rákosí a orobinec na mokré louce mokřadů (bez id – nejsou překážky, skupina `site`). */
+export function wetlandDecor(l: Landscape): DecorPlacement[] {
+  const out: DecorPlacement[] = [];
+  wetlandsOf(l).forEach((w, k) => {
+    w.meadow.forEach((cell, n) => {
+      if (hash01(k, n, 1311) > WET_REEDS.chance) return;
+      const c = tileCenterWorld(l, cell.x, cell.y);
+      const cx = c.x + (hash01(k, n, 1312) - 0.5) * 2 * WET_REEDS.offsetM;
+      const cz = c.z + (hash01(k, n, 1313) - 0.5) * 2 * WET_REEDS.offsetM;
+      const [min, max] = WET_REEDS.count;
+      const count = min + Math.floor(hash01(k, n, 1314) * (max - min + 1));
+      for (let r = 0; r < count; r++) {
+        const a = hash01(n, r, 1315) * Math.PI * 2;
+        const d = Math.sqrt(hash01(n, r, 1316)) * WET_REEDS.spreadM;
+        const x = cx + Math.cos(a) * d;
+        const z = cz + Math.sin(a) * d;
+        if (!insideMap(l, x, z) || isWaterTile(l, x, z)) continue;
+        out.push({
+          model: hash01(n, r, 1317) < 0.45 ? 'cattails' : 'reeds',
+          worldX: x,
+          worldZ: z,
+          rotationY: hash01(n, r, 1318) * Math.PI * 2,
+          scale: 1 + hash01(n, r, 1319) * 0.5,
+          group: 'site',
+        });
+      }
     });
-  }
-  if (features.type === 'floodplain') {
-    const distance = waterTileDistance(l);
-    const half = (l.size * l.cellSizeM) / 2;
-    return (x, z) => {
-      const tx = Math.min(l.size - 1, Math.max(0, Math.floor((x + half) / l.cellSizeM)));
-      const tz = Math.min(l.size - 1, Math.max(0, Math.floor((z + half) / l.cellSizeM)));
-      const d = distance[tz * l.size + tx]! * l.cellSizeM;
-      return { lush: 1 - smoothstep(FLOODPLAIN_LUSH_M.full, FLOODPLAIN_LUSH_M.fade, d), warm: 0 };
-    };
-  }
-  if (features.type === 'south-slopes' && site.outline) {
-    const polygon = outlineOf(site);
-    const inside = softCoverage(polygon, SLOPE_SOFT_M);
-    const b = polygonBounds(polygon);
-    return (x, z) =>
-      x < b.minX - SLOPE_SOFT_M ||
-      x > b.maxX + SLOPE_SOFT_M ||
-      z < b.minZ - SLOPE_SOFT_M ||
-      z > b.maxZ + SLOPE_SOFT_M
-        ? NO_TWEAK
-        : { lush: 0, warm: inside(x, z) };
-  }
-  return null;
+  });
+  // rákos a orobinec na břehu každé tůňky
+  pondCenters(l).forEach((c, k) => {
+    for (let n = 0; n < POND_REEDS.clumps; n++) {
+      if (hash01(k, n, 1321) > 0.75) continue;
+      const a = hash01(k, n, 1322) * Math.PI * 2;
+      const d =
+        WETLAND_WATER.radiusM *
+        (POND_REEDS.from + (POND_REEDS.to - POND_REEDS.from) * hash01(k, n, 1323));
+      const [min, max] = POND_REEDS.count;
+      const count = min + Math.floor(hash01(k, n, 1324) * (max - min + 1));
+      for (let r = 0; r < count; r++) {
+        const b = hash01(n, r + k * 31, 1325) * Math.PI * 2;
+        const e = Math.sqrt(hash01(n, r + k * 31, 1326)) * POND_REEDS.spreadM;
+        const x = c.x + Math.cos(a) * d + Math.cos(b) * e;
+        const z = c.z + Math.sin(a) * d + Math.sin(b) * e;
+        if (!insideMap(l, x, z) || isWaterTile(l, x, z)) continue;
+        out.push({
+          model: hash01(n, r + k * 31, 1327) < 0.4 ? 'cattails' : 'reeds',
+          worldX: x,
+          worldZ: z,
+          rotationY: hash01(n, r + k * 31, 1328) * Math.PI * 2,
+          scale: 0.9 + hash01(n, r + k * 31, 1329) * 0.5,
+          group: 'site',
+        });
+      }
+    }
+  });
+  // pramen vyvěrá pod kameny: pár drobných kamenů kolem zdrojové tůňky
+  springsOf(l).forEach((sp, k) => {
+    const c = tileCenterWorld(l, sp.pool.x, sp.pool.y);
+    for (let n = 0; n < SPRING_STONES.count; n++) {
+      const a = hash01(k, n, 1331) * Math.PI * 2;
+      const d =
+        SPRING_STONES.fromM + (SPRING_STONES.toM - SPRING_STONES.fromM) * hash01(k, n, 1332);
+      const x = c.x + Math.cos(a) * d;
+      const z = c.z + Math.sin(a) * d;
+      if (!insideMap(l, x, z) || isWaterTile(l, x, z)) continue;
+      const pick = hash01(k, n, 1333);
+      out.push({
+        model: pick < 0.4 ? 'rock-moss-1' : pick < 0.75 ? 'boulder' : 'rock-boulder',
+        worldX: x,
+        worldZ: z,
+        rotationY: hash01(k, n, 1334) * Math.PI * 2,
+        scale: 0.35 + hash01(k, n, 1335) * 0.3,
+        group: 'site',
+      });
+    }
+  });
+  return out;
 }
 
-/** Vzdálenost políček od vody (políčka, osmismerně) – dvě průchody (chamfer). */
-function waterTileDistance(l: Landscape): Float32Array {
-  const { size } = l;
-  const d = new Float32Array(size * size).fill(Infinity);
-  for (let i = 0; i < d.length; i++) if (l.surface[i] === SURFACE_CODES.water) d[i] = 0;
-  const diagonal = Math.SQRT2;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const i = y * size + x;
-      if (x > 0) d[i] = Math.min(d[i]!, d[i - 1]! + 1);
-      if (y > 0) d[i] = Math.min(d[i]!, d[i - size]! + 1);
-      if (x > 0 && y > 0) d[i] = Math.min(d[i]!, d[i - size - 1]! + diagonal);
-      if (x < size - 1 && y > 0) d[i] = Math.min(d[i]!, d[i - size + 1]! + diagonal);
-    }
+/** Sítě obtisků v jedné (jeden mesh místo jednoho na tůňku). */
+function mergeGrids(grids: readonly DecalGrid[]): DecalGrid {
+  const vertices = grids.reduce((n, g) => n + g.alphas.length, 0);
+  const positions = new Float32Array(vertices * 2);
+  const alphas = new Float32Array(vertices);
+  const indices = new Uint32Array(grids.reduce((n, g) => n + g.indices.length, 0));
+  let v = 0;
+  let k = 0;
+  for (const g of grids) {
+    positions.set(g.positions, v * 2);
+    alphas.set(g.alphas, v);
+    for (const i of g.indices) indices[k++] = i + v;
+    v += g.alphas.length;
   }
-  for (let y = size - 1; y >= 0; y--) {
-    for (let x = size - 1; x >= 0; x--) {
-      const i = y * size + x;
-      if (x < size - 1) d[i] = Math.min(d[i]!, d[i + 1]! + 1);
-      if (y < size - 1) d[i] = Math.min(d[i]!, d[i + size]! + 1);
-      if (x < size - 1 && y < size - 1) d[i] = Math.min(d[i]!, d[i + size + 1]! + diagonal);
-      if (x > 0 && y < size - 1) d[i] = Math.min(d[i]!, d[i + size - 1]! + diagonal);
-    }
-  }
-  return d;
+  return { positions, alphas, indices };
 }

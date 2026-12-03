@@ -106,9 +106,11 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
      soutok; `watersCenterline`, landscape.md – Osa vod víc řek) je voda – krok mezi středy ji
      nepřeskočí; brod = mělčina potoka či řeky (`StreamSample.shallow ≥ WAR.march.fordShallow`;
      řeka kostry má 1–2 brody – world-skeleton.md – Kde všude kostra působí; úzký brod chodců
-     `FORD` v `paths/terrain.ts` v krajinách nevychází); sráz nad `PATH_SLOPE_MAX`. Předběžná síta
+     `FORD` v `paths/terrain.ts` v krajinách nevychází); neprůchodný svah (`BASE_STEEP`) nad
+     `CLIMB_SLOPE` 0,30 (landscape.md – Sráz je skála; mez jako pěšiny – skála i mírnější svah, na
+     který se nevyleze; Martin 2. 12. 2026, dřív až sráz 0,45). Předběžná síta
      výsledek nemění (test „terén se sítem = terén bez síta“, seedy 1–3): voda se přesně počítá jen
-     u buněk, jejichž bod hrubé sítě po 10 m leží blízko břehu, sráz jen tam, kde ho dovolí mez
+     u buněk, jejichž bod hrubé sítě po 10 m leží blízko břehu, svah jen tam, kde ho dovolí mez
      spádu čtverců výšek 3 × 3 kolem (výška je bilineární mezi středy políček). Průsek **stezky
      krajiny** (`landscapeTrailLines` v `trade/premium-route.ts` – osa prvku `route` prémiové
      krajiny, jinak úseky `skeletonFeaturesOf(l).route.legs`; tytéž zdroje jako

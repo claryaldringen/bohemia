@@ -50,6 +50,13 @@ export const SKELETON = {
   seat: {
     /** O kolik prstenců dál než první vhodný smí `placeSeat` hledat typ kostry. */
     slackRings: 1,
+    /**
+     * Horský průsmyk jen na místo stezky, jehož úsek má objížďku aspoň tolik map (spojení bez
+     * objížďky v okně = nekonečně dlouhá) – Martin 2. 12. 2026: „Jo“ na průsmyky na místa
+     * stezky s dlouhou objížďkou; číslo návrh Clauda – 75. percentil objížďky míst stezky
+     * (měření 2. 12. 2026: 98 map; world-skeleton.md – Hustota a stejné podmínky).
+     */
+    passDetourMaps: 100,
   },
   /** Verze grafu kostry – nese ji každý výřez (`SkeletonSlice.world`). */
   world: 1,

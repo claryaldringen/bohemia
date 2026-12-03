@@ -5,19 +5,21 @@ import {
   type PremiumSite,
   type PremiumSiteKind,
 } from '@bohemia/game';
+import { premiumSiteSource } from '../premium-view';
 import { beeYard, villageCenter } from './premium-sites-layout';
 import { pointInPolygon, type Point } from './village-layout';
 import { distanceToPolyline, type VillageTarget } from './village-picking';
 
 // Výběr prvku prémiové krajiny kliknutím (premium-landscapes.md – Co hráč vidí; vzor rudiště):
 // jen když pod kurzorem není nic ze vsi – bod terénu uvnitř obrysu naleziště, brodu, pramene…,
-// u žíly do LINE_PICK_M od osy, u ostatních do POINT_PICK_M od bodu prvku. Louky, les, svahy,
-// honitba a brtě jsou plochy kolem vsi – vybírají se jen u bodu prvku (u brtí u úlů), jinak by
-// klik na prázdnou zem nikdy nezrušil výběr. Řeku a stezku vybírá voda a cesta vsi.
+// u prvku s osou do LINE_PICK_M od osy, u ostatních do POINT_PICK_M od bodu prvku. Honitba
+// a brtě jsou plochy kolem vsi – vybírají se jen u bodu prvku (u brtí u úlů), jinak by klik na
+// prázdnou zem nikdy nezrušil výběr. Řeku a stezku vybírá voda a cesta vsi. Prvek assetu ukazuje
+// asset (`premiumSiteSource`).
 
 /** Do jaké vzdálenosti od bodu prvku klik prvek vybere (m). */
 export const POINT_PICK_M = 12;
-/** Do jaké vzdálenosti od osy žíly (deposit) klik vybere (m). */
+/** Do jaké vzdálenosti od osy prvku klik vybere (m). */
 export const LINE_PICK_M = 8;
 /** Prvky, které se kliknutím nevybírají (řeka – voda, stezka – cesta vsi). */
 const UNPICKABLE: ReadonlySet<PremiumSiteKind> = new Set<PremiumSiteKind>(['river', 'route']);
@@ -62,5 +64,6 @@ export function pickPremiumSite(
   if (best === null) return null;
   const { index } = best as { index: number; d: number };
   const site = features.sites[index]!;
-  return { kind: 'premium-site', type: features.type, site: site.kind, index };
+  const source = premiumSiteSource(features, site.kind);
+  return source ? { kind: 'premium-site', source, site: site.kind, index } : null;
 }

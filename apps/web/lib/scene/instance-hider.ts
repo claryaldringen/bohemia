@@ -6,8 +6,21 @@ interface Tracked extends StaticInstances {
   mesh: Mesh;
   /** Pata instance x, z po dvojicích. */
   positions: Float32Array;
+  /** Skrytí ozdob podle vymýceného lesa a průseků (`HideRule`) – přepočítá se jen při změně klíče. */
+  extraKey?: string;
+  extraMask?: Uint8Array;
   /** Podpis právě skrytých instancí – při beze změny se buffer neposílá znovu. */
   hidden: string;
+}
+
+/**
+ * Doplňující pravidlo skrytí ozdob bez id (podrost lesa, kamínky): kde ves vykácela les nebo vedl
+ * průsek stezky, nic z toho nezůstane. `key` se mění, jen když se pravidlo změní – maska se pak
+ * přepočítá, jinak se použije uložená.
+ */
+export interface HideRule {
+  key: string;
+  hides(x: number, z: number): boolean;
 }
 
 /**
@@ -58,11 +71,13 @@ export class InstanceHider {
     shapes: readonly HideShape[],
     hiddenIds: ReadonlySet<number>,
     scales: ReadonlyMap<number, number> = NO_SCALES,
+    rule: HideRule | null = null,
   ): boolean {
     let changed = false;
     for (const t of this.tracked) {
       if (t.mesh.isDisposed()) continue;
       const mask = t.ids ? idMask(t.ids, hiddenIds) : hiddenMask(t.positions, shapes);
+      if (!t.ids && rule) addRule(t, mask, rule);
       const hiddenIndices: number[] = [];
       mask.forEach((hide, i) => {
         if (hide) hiddenIndices.push(i);
@@ -86,6 +101,19 @@ export class InstanceHider {
     }
     return changed;
   }
+}
+
+/** Přidá do masky instance, které skrývá pravidlo (maska pravidla se pamatuje podle klíče). */
+function addRule(t: Tracked, mask: Uint8Array, rule: HideRule): void {
+  if (t.extraKey !== rule.key || !t.extraMask) {
+    const extra = new Uint8Array(mask.length);
+    for (let i = 0; i < extra.length; i++) {
+      if (rule.hides(t.positions[i * 2]!, t.positions[i * 2 + 1]!)) extra[i] = 1;
+    }
+    t.extraKey = rule.key;
+    t.extraMask = extra;
+  }
+  for (let i = 0; i < mask.length; i++) if (t.extraMask[i]) mask[i] = 1;
 }
 
 const NO_SCALES: ReadonlyMap<number, number> = new Map();

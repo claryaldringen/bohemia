@@ -66,7 +66,7 @@ export function seasonFoliageFor(model: string): SeasonFoliageOptions | null {
     return { deciduous: true, autumn: [0.56, 0.46, 0.3], variation: 0.25, minLeaves: 1 };
   }
   if (model === 'lilies') return { deciduous: true, autumn: [0.55, 0.45, 0.2], variation: 0.3 };
-  if (/^(rock|boulder|stone)/.test(model)) return { snowTop: 1 };
+  if (/^(rock|boulder|stone|pebbles)/.test(model)) return { snowTop: 1 };
   if (/^(fallen|snag|stump|log)/.test(model)) return { snowTop: 0.9 };
   return null;
 }
@@ -80,7 +80,7 @@ export function isDeciduousMesh(name: string): boolean {
   const impostor = /^impostors-(\d+)/.exec(name);
   const model = impostor
     ? IMPOSTOR_ATLAS.cells[Number(impostor[1])]?.model
-    : /^(?:trees|decor|orchard|pathside)-(.+)$/.exec(name)?.[1];
+    : /^(?:trees|decor|orchard|pathside)-(.+?)(?:-(?:ore|limestone|site|floor))?$/.exec(name)?.[1];
   if (!model) return false;
   const foliage = seasonFoliageFor(model);
   return (foliage?.deciduous ?? false) && (foliage?.minLeaves ?? 0) < 1;

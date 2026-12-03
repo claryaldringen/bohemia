@@ -86,8 +86,9 @@ export async function enterGame(deps: EnterGameDeps, playerId: string): Promise<
   // podmínky): políčko blízko pána a typ prémie podle místa kostry, krajinu z políčka a jeho výřezu.
   // Souběh dvou nováčků na témže políčku rozhodne unikátní index – poražený zkusí znovu s čerstvou
   // mapou obsazení. Nováček bez pozvánky začne v odříznuté krajině (newcomers.md): sídlo jen
-  // v místní mřížce rodu (0, 0), krajina z vlastního seedu hráče, suchá – typ jen bez kostry. Typ,
-  // který hráč už dostal (Začít znovu), zůstane, když ho místo nabízí; jinak nejméně zastoupený.
+  // v místní mřížce rodu (0, 0), krajina z vlastního seedu hráče, suchá – typ jen bez kostry (od
+  // 2. 12. 2026 žádný – průměrná krajina, `isolatedSeatType`). Typ, který hráč už dostal (Začít
+  // znovu), zůstane, když ho místo nabízí; jinak nejméně zastoupený.
   const owned = await deps.settlements.lastPremiumType(playerId);
   const playerSeed = isolatedLandscapeSeed(deps.worldSeed, playerId);
   const skeleton = request ? seatSkeleton(deps.worldSeed) : null;
@@ -102,7 +103,12 @@ export async function enterGame(deps: EnterGameDeps, playerId: string): Promise<
       seat = { ...placed, place: { worldCell: placed.cell } };
     } else {
       const type = isolatedSeatType(playerSeed, counts, owned);
-      const accepted = acceptedPremiumLandscape(playerSeed, PREMIUM_SEAT_VERSIONS, type, null);
+      const accepted = acceptedPremiumLandscape(
+        playerSeed,
+        PREMIUM_SEAT_VERSIONS,
+        type ?? undefined,
+        null,
+      );
       seat = {
         ...accepted,
         type,
@@ -203,7 +209,8 @@ const PLACEMENT_ATTEMPTS = 5;
 
 /** Nové sídelní sídlo – typ, výřez, verze a přijatá krajina; kde leží. */
 interface NewSeat {
-  type: PremiumType;
+  /** Typ prémie; null = průměrná krajina (odříznuté sídlo – suchá mapa typ nenabízí). */
+  type: PremiumType | null;
   skeleton: SkeletonSlice | null;
   layerVersions: LayerVersions;
   seed: number;

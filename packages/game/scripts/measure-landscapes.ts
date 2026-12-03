@@ -1,16 +1,19 @@
 // Měření generátoru krajiny na vzorku seedů: npx tsx packages/game/scripts/measure-landscapes.ts 500
 // Druhý argument `initial` změří verze vrstev sídel založených do 18. 10. 2026, `previous` nová
-// sídla do 20. 10. 2026 (bez skal u potoka), název typu prémiové krajiny (např. `iron-ore`)
-// změří prémiovou krajinu typu (premium-landscapes.md – Kalibrace). `--skeleton straight|corner|
+// sídla do 20. 10. 2026 (bez skal u potoka), název typu prémiové krajiny (např. `mountain-pass`)
+// změří prémiovou krajinu typu, název assetu (např. `iron-ore`) průměrnou mapu s tím assetem
+// (premium-landscapes.md – Kalibrace). `--skeleton straight|corner|
 // junction|source|trail|ford` změří mapu z ukázkového výřezu kostry (world-skeleton.md – Výsledky
-// měření generátoru), s typem kostry na jeho místě (`200 navigable-river --skeleton straight`)
+// měření generátoru), s typem kostry na jeho místě (`200 confluence --skeleton straight`)
 // prémii na kostře (premium: 2).
 import {
   checkBand,
   CURRENT_LAYER_VERSIONS,
+  defaultAsset,
   generateLandscapeAttempt,
   generateObstacles,
   INITIAL_LAYER_VERSIONS,
+  isPremiumAsset,
   MAX_ATTEMPTS,
   measureLandscape,
   PREMIUM_LAYER_VERSION,
@@ -19,6 +22,7 @@ import {
   promontoriesOf,
   SKELETON_LAYER_VERSION,
   type Landscape,
+  type LayerVersions,
   type PremiumType,
   type SkeletonRiverPort,
   type SkeletonSlice,
@@ -66,9 +70,13 @@ if (skeletonName !== undefined && !skeleton) {
   throw new Error(`Neznámý výřez ${skeletonName} – ${Object.keys(SKELETON_SAMPLES).join(', ')}.`);
 }
 const premium = PREMIUM_TYPES.find((type): type is PremiumType => type === process.argv[3]);
+/** Asset na průměrné mapě (dřívější typ na suché mapě – výchozí velikost). */
+const assetArg = process.argv[3] ?? '';
+const asset = isPremiumAsset(assetArg) ? assetArg : undefined;
+const assets = asset ? [defaultAsset(asset)] : undefined;
 // Typ na výřezu kostry = prémie na kostře (průchod 2), na suché mapě průchod 1 (typy kostry
-// s vlastní řekou – ostatní typy mají v obou verzích stejný průchod).
-const versions = skeleton
+// s vlastní řekou).
+const versions: LayerVersions = skeleton
   ? {
       ...CURRENT_LAYER_VERSIONS,
       skeleton: SKELETON_LAYER_VERSION,
@@ -115,7 +123,13 @@ const started = performance.now();
 
 for (let seed = 0; seed < count; seed++) {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const landscape = generateLandscapeAttempt((seed + attempt) >>> 0, versions, premium, skeleton);
+    const landscape = generateLandscapeAttempt(
+      (seed + attempt) >>> 0,
+      versions,
+      premium,
+      skeleton,
+      assets,
+    );
     const m = measureLandscape(landscape);
     if (attempt === 0) {
       firstAttempt.forestShare.push(m.forestShare);
@@ -165,7 +179,7 @@ const quantiles = (values: number[], qs = [0.05, 0.5, 0.95]): string => {
 };
 
 console.log(
-  `Vzorek: ${count} seedů, verze vrstev ${JSON.stringify(versions)}${premium ? `, typ ${premium}` : ''}${skeletonName ? `, výřez ${skeletonName}` : ''} (metriky z 1. pokusu)`,
+  `Vzorek: ${count} seedů, verze vrstev ${JSON.stringify(versions)}${premium ? `, typ ${premium}` : ''}${asset ? `, asset ${asset}` : ''}${skeletonName ? `, výřez ${skeletonName}` : ''} (metriky z 1. pokusu)`,
 );
 for (const [name, values] of Object.entries(firstAttempt))
   console.log(`  ${name.padEnd(19)} ${quantiles(values, [0.01, 0.05, 0.5, 0.95, 0.99])}`);
@@ -180,7 +194,7 @@ const sortedMeadow = [...acceptedMetrics['louka do 600 m (ha)']].sort((a, b) => 
 // jeden řádek pro tabulku v premium-landscapes.md (Kalibrace – výsledky měření) a world-skeleton.md
 const sortedFertile = [...acceptedMetrics['úrodná políčka']].sort((a, b) => a - b);
 console.log(
-  `SOUHRN ${skeletonName ?? premium ?? 'průměrná'} | 1. pokus ${((attempts.filter((a) => a === 1).length / count) * 100).toFixed(0)} % | nesplněno ${count - attempts.length} | ${(elapsed / totalAttempts).toFixed(0)} ms/pokus | louka do 600 m medián ${(sortedMeadow[Math.floor(sortedMeadow.length / 2)] ?? 0).toFixed(1)} ha (p10 ${(sortedMeadow[Math.floor(sortedMeadow.length * 0.1)] ?? 0).toFixed(1)}) | úrodná medián ${sortedFertile[Math.floor(sortedFertile.length / 2)] ?? 0}`,
+  `SOUHRN ${skeletonName ?? premium ?? asset ?? 'průměrná'} | 1. pokus ${((attempts.filter((a) => a === 1).length / count) * 100).toFixed(0)} % | nesplněno ${count - attempts.length} | ${(elapsed / totalAttempts).toFixed(0)} ms/pokus | louka do 600 m medián ${(sortedMeadow[Math.floor(sortedMeadow.length / 2)] ?? 0).toFixed(1)} ha (p10 ${(sortedMeadow[Math.floor(sortedMeadow.length * 0.1)] ?? 0).toFixed(1)}) | úrodná medián ${sortedFertile[Math.floor(sortedFertile.length / 2)] ?? 0}`,
 );
 for (const [name, values] of Object.entries(acceptedMetrics))
   console.log(`  ${name.padEnd(26)} ${quantiles(values, [0.1, 0.5, 0.9])}`);

@@ -7,6 +7,13 @@ import {
   type StreamStation,
 } from './stream-geometry';
 import type { DecorGroup } from './premium-sites-layout';
+
+/**
+ * Skupina meshe dekorace: prémiové (viz `DecorGroup`) a `floor` – podrost pod okrajem lesa
+ * (ground-decor.ts), který sdílí model s keři překážek, ale je bez id, takže potřebuje vlastní
+ * mesh (skrývá se tvarem staveb a polí, ne podle id).
+ */
+export type DecorMeshGroup = DecorGroup | 'floor' | 'cliff';
 import { tileAt } from './tile-at';
 
 /**
@@ -14,12 +21,15 @@ import { tileAt } from './tile-at';
  * pařezy, vrby – `obstacle-scenery.ts`) a ozdoby vody bez herní funkce (rákos, orobinec,
  * lekníny, kmeny v potoce – tady).
  */
-export type DecorModel = DecorObstacleLook | 'reeds' | 'cattails' | 'lilies' | 'log-water';
+export type DecorModel =
+  DecorObstacleLook | 'reeds' | 'cattails' | 'lilies' | 'log-water' | 'pebbles-1' | 'pebbles-2';
 export const DECOR_MODELS: readonly DecorModel[] = [
   'reeds',
   'cattails',
   'lilies',
   'log-water',
+  'pebbles-1',
+  'pebbles-2',
   ...DECOR_OBSTACLE_LOOKS,
 ];
 
@@ -39,7 +49,12 @@ export interface DecorPlacement {
    * (`site` – mohyla, kamenný kruh, rákosí mokřadu; s překážkami stejného modelu se nemíchá,
    * jinak by mesh přišel o id instancí). Bez údaje mesh modelu jako dřív.
    */
-  group?: DecorGroup;
+  group?: DecorMeshGroup;
+  /**
+   * Zabořená pata (m ve scéně při měřítku 1) místo výchozí – skály srázu (`cliff`,
+   * steep-relief.ts) stojí na strmém svahu skoro svisle.
+   */
+  sinkM?: number;
 }
 
 /** Krok podél osy potoka (m) pro shluky rákosí a leknínů. */

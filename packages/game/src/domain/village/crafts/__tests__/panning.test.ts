@@ -2,7 +2,7 @@
 // rýžovníka, vyčerpání náplavu, náplav bez cesty a dopočet po kouscích.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../../calendar';
-import { generateAcceptedLandscape, type Landscape } from '../../../landscape';
+import { defaultAsset, generateAcceptedLandscape, type Landscape } from '../../../landscape';
 import { foundVillage } from '../../core/actions';
 import { goldPlacers } from '../../core/premium-effects';
 import { NO_CRAFTS } from '../../core/productivity';
@@ -176,7 +176,9 @@ describe('rýžování – krajina se zlatonosným potokem (seed 11)', () => {
   let placers: readonly { x: number; z: number }[];
   const FROM = { x: 40, z: 0 };
   beforeAll(() => {
-    gold = generateAcceptedLandscape(11, undefined, 'gold-stream').landscape;
+    gold = generateAcceptedLandscape(11, undefined, undefined, null, [
+      defaultAsset('gold-placers'),
+    ]).landscape;
     placers = goldPlacers(gold);
   });
   /** Chůze z dílny k náplavům po pevných cestách s půdou (na cm). */

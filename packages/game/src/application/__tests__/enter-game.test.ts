@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
   checkBand,
-  choosePremiumType,
   CURRENT_LAYER_VERSIONS,
   generateLandscape,
   generateLandscapeAttempt,
   INITIAL_LAYER_VERSIONS,
+  premiumTypeOf,
 } from '../../domain/landscape';
 import { landscapeHash } from '../../domain/landscape/__tests__/landscape-checks';
 import { enterGame } from '../enter-game';
@@ -51,9 +51,11 @@ describe('enterGame', () => {
       'hrac-1',
     );
     const seed = isolatedLandscapeSeed(WORLD_SEED, 'hrac-1');
-    // krajina vzniká dřív než místo ve světě – suchá, typ jen z 15 bez kostry (world-skeleton.md)
-    const premium = choosePremiumType(seed, {}, SLOT_TYPES.dry);
-    expect(SLOT_TYPES.dry).toContain(settlement.premiumType);
+    // krajina vzniká dřív než místo ve světě – suchá (world-skeleton.md); suchá mapa prémii
+    // nedostane (prémiové jsou jen čtyři typy kostry – premium-landscapes.md, Kalibrace), sídlo
+    // má průměrnou krajinu
+    expect(SLOT_TYPES.dry).toEqual([]);
+    expect(settlement.premiumType ?? null).toBeNull();
     expect(settlement.skeleton ?? null).toBeNull();
     expect(settlement).toMatchObject({
       ownerId: 'hrac-1',
@@ -61,14 +63,14 @@ describe('enterGame', () => {
       worldCell: null,
       localCell: ORIGIN,
       layerVersions: PREMIUM_VERSIONS,
-      premiumType: premium,
     });
     expect(settlements.settlements).toHaveLength(1);
     expect(await settlements.occupiedCells()).toEqual([]);
-    expect(landscape.premium).toBe(premium);
-    expect(landscapeHash(landscape)).toBe(
-      landscapeHash(generateLandscape(seed, PREMIUM_VERSIONS, premium)),
-    );
+    expect(landscape.premium).toBeUndefined();
+    // průměrná mapa dorovnaná assety na úroveň nivy (Martin 2. 12. 2026: „použijme průměrnou
+    // mapu dorovnanou assety“ – premium-landscapes.md, Kalibrace)
+    expect(landscape.assets?.length).toBeGreaterThan(0);
+    expect(landscapeHash(landscape)).toBe(landscapeHash(generateLandscape(seed, PREMIUM_VERSIONS)));
     expect(houses.houses[0]).toMatchObject({ placedAt: null, newcomerSince: null });
   });
 
@@ -153,17 +155,17 @@ describe('enterGame', () => {
       { settlements, worldSeed, houses: new InMemoryHouses(), now: () => NOW },
       'hrac-1',
     );
-    const premium = settlement.premiumType ?? undefined;
-    expect(premium).toBeDefined();
+    // odříznuté sídlo je průměrná krajina (suchá mapa prémii nedostane)
+    expect(settlement.premiumType ?? null).toBeNull();
     expect(settlement.landscapeSeed).not.toBe(drawn);
     expect(
       checkBand(
-        generateLandscapeAttempt(settlement.landscapeSeed, PREMIUM_VERSIONS, premium),
+        generateLandscapeAttempt(settlement.landscapeSeed, PREMIUM_VERSIONS),
         PREMIUM_VERSIONS,
       ).ok,
     ).toBe(true);
     expect(landscapeHash(landscape)).toBe(
-      landscapeHash(generateLandscape(drawn, PREMIUM_VERSIONS, premium)),
+      landscapeHash(generateLandscape(drawn, PREMIUM_VERSIONS)),
     );
   }, 30_000);
 
@@ -274,12 +276,44 @@ describe('enterGame', () => {
     );
   });
 
+  it('sídlo s uloženým zaniklým typem (premiumTypeOf) se načte bez pádu jako průměrná krajina', async () => {
+    // adaptér DB čte typ přes `premiumTypeOf` – zaniklý typ (2. 12. 2026) je null
+    for (const gone of ['fertile', 'ford-hill', 'sacred-mountain', 'iron-ore']) {
+      const settlements = new InMemorySettlements();
+      await settlements.seatAtOrigin({
+        ownerId: 'hrac-1',
+        landscapeSeed: 7,
+        layerVersions: PREMIUM_VERSIONS,
+        premiumType: premiumTypeOf(gone),
+      });
+      const { settlement, landscape } = await enterGame(
+        { settlements, worldSeed: WORLD_SEED, houses: new InMemoryHouses(), now: () => NOW },
+        'hrac-1',
+      );
+      expect(settlement.premiumType ?? null).toBeNull();
+      expect(settlement.landscapeSeed).toBe(7);
+      expect(landscape.premium).toBeUndefined();
+      // bez typu s premium: 2 = krajina odříznutého nováčka (dorovnaná assety)
+      expect(landscapeHash(landscape)).toBe(
+        landscapeHash(generateLandscapeAttempt(7, PREMIUM_VERSIONS)),
+      );
+    }
+  });
+
   it('prémiové sídlo dá krajinu s typem i přes LandscapeSource (mezipaměť webu)', async () => {
     const settlements = new InMemorySettlements();
+    // uložené vývojové sídlo – soutok s vlastní řekou na suché mapě (prémiový průchod 1)
+    await settlements.seatAtOrigin({
+      ownerId: 'hrac-1',
+      landscapeSeed: 7,
+      layerVersions: { ...CURRENT_LAYER_VERSIONS, premium: 1 },
+      premiumType: 'confluence',
+    });
     const first = await enterGame(
       { settlements, worldSeed: WORLD_SEED, houses: new InMemoryHouses(), now: () => NOW },
       'hrac-1',
     );
+    expect(first.landscape.premium).toBe('confluence');
     const asked: (string | undefined)[] = [];
     const landscapes: LandscapeSource = {
       landscapeOf: (seed, versions, premium) => {
@@ -301,22 +335,18 @@ describe('enterGame', () => {
     expect(landscapeHash(again.landscape)).toBe(landscapeHash(first.landscape));
   });
 
-  it('typy se rozdělí rovnoměrně – 15 odříznutých nováčků dostane 15 různých typů bez kostry', async () => {
+  it('odříznutí nováčci prémii nedostanou – průměrná krajina, žádný typ ve světě', async () => {
     const deps = {
       settlements: new InMemorySettlements(),
       worldSeed: WORLD_SEED,
       houses: new InMemoryHouses(),
       now: () => NOW,
     };
-    const types = new Set<string>();
-    for (let i = 0; i < SLOT_TYPES.dry.length; i++) {
+    for (let i = 0; i < 3; i++) {
       const { settlement, landscape } = await enterGame(deps, `hrac-${i}`);
-      expect(landscape.premium).toBe(settlement.premiumType);
-      types.add(settlement.premiumType ?? 'průměrná');
+      expect(settlement.premiumType ?? null).toBeNull();
+      expect(landscape.premium).toBeUndefined();
     }
-    expect([...types].sort()).toEqual([...SLOT_TYPES.dry].sort());
-    expect(Object.values(await deps.settlements.premiumTypeCounts())).toEqual(
-      SLOT_TYPES.dry.map(() => 1),
-    );
+    expect(await deps.settlements.premiumTypeCounts()).toEqual({});
   }, 120_000);
 });

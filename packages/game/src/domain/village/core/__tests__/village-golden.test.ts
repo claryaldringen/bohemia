@@ -139,7 +139,14 @@ import { advanceChunked, goldenWorld, stateFingerprint, YEAR } from './village-g
 // 25. 11. 2026 – orba s nástroji získanými během sezóny (kapacita i práce při stejném pokrytí):
 // chování zlaté vsi bez nástrojů (pokrytí 0) beze změny, orba plánu jen nese svou sazbu
 // (`PloughWork.perHa`) – bez tohoto klíče dá stav týž otisk jako dřív; dřív ae20588895d2a041
-const EXPECTED_YEAR_1 = '8ae45851a193c3ee';
+// 29. 11. 2026 – rokle a strže v terénu 2 (landscape.md – Rokle a strže): jiná krajina zlaté vsi
+// (výšky, les a překážky dál od vsi); dřív 8ae45851a193c3ee
+// 29. 11. 2026 – mokřady v nivě a prameniště v terénu 2 (landscape.md – Jezírka, mokřady
+// a prameniště): tůňky jsou voda, kolem nich louka (vegetace, úrodnost); dřív b05084ec6971b9b0
+// 30. 11. 2026 – skalní stěny v terénu 2 (landscape.md – Skalní stěny): holé čelo, výchozy na
+// hraně a suť pod čelem ve vrstvě překážek – jiné překážky v dosahu vsi a tím plán správce
+// (s `cliffWallsOf` = [] týž otisk jako dřív); dřív 97e0daae52e0128f
+const EXPECTED_YEAR_1 = '9ac63cbbe3866dbe';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 82b12dd84c08dd63 (vyšlapaná cesta přes plochu
 // staveb nevznikne a napojení ji obejde – jiné cesty a id; roky chůze nejvýš doba vyšlapání)
 // 18. 11. 2026 – D95 výmlat (Martin: „A, C, E“ – výmlat podle kg snopů, rod v zimě dorovná tempo

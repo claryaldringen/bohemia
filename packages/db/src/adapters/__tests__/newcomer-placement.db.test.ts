@@ -195,7 +195,7 @@ describe('umístění nováčka (Drizzle)', () => {
         ownerId: id,
         landscapeSeed: 3,
         layerVersions: versions,
-        premiumType: 'fertile',
+        premiumType: 'river-floodplain',
         localCell: { x: 0, y: 0 },
       });
     }
@@ -211,7 +211,7 @@ describe('umístění nováčka (Drizzle)', () => {
       worldCell: { x, y: 4 },
       landscapeSeed: 77,
       layerVersions: { ...versions, skeleton: 1 },
-      premiumType: 'navigable-river',
+      premiumType: 'confluence',
       skeleton,
     });
     // typ sídla bez vsi hráči nepatří
@@ -235,7 +235,7 @@ describe('umístění nováčka (Drizzle)', () => {
       expect(x).toMatchObject({
         localCell: null,
         landscapeSeed: 77,
-        premiumType: 'navigable-river',
+        premiumType: 'confluence',
         skeleton,
         layerVersions: { ...versions, skeleton: 1 },
       });
@@ -254,7 +254,7 @@ describe('umístění nováčka (Drizzle)', () => {
       ownerId: 'p',
       landscapeSeed: 3,
       layerVersions: { ...CURRENT_LAYER_VERSIONS, premium: 2 },
-      premiumType: 'fertile',
+      premiumType: 'river-floodplain',
       localCell: { x: 0, y: 0 },
     });
     await db.insert(schema.village).values({
@@ -263,18 +263,18 @@ describe('umístění nováčka (Drizzle)', () => {
       state: {} as never,
       asleep: false,
     });
-    expect(await settlements.lastPremiumType('p')).toBe('fertile');
+    expect(await settlements.lastPremiumType('p')).toBe('river-floodplain');
     await db.transaction(async (tx) => {
       const placement = createPlacementTx(tx);
       expect(await placement.seatWithoutVillage('p')).toBe(false);
-      expect(await placement.lastPremiumType('p')).toBe('fertile');
-      expect(await placement.premiumTypeCounts()).toEqual({ fertile: 1 });
+      expect(await placement.lastPremiumType('p')).toBe('river-floodplain');
+      expect(await placement.premiumTypeCounts()).toEqual({ 'river-floodplain': 1 });
       expect(
         await placement.reseatIsolated('p', {
           worldCell: { x: 9, y: 4 },
           landscapeSeed: 77,
           layerVersions: { ...CURRENT_LAYER_VERSIONS, premium: 2 },
-          premiumType: 'iron-ore',
+          premiumType: 'mountain-pass',
           skeleton: null,
         }),
       ).toBe(false);
@@ -282,7 +282,7 @@ describe('umístění nováčka (Drizzle)', () => {
     expect(await settlements.findSeat('p')).toMatchObject({
       localCell: { x: 0, y: 0 },
       landscapeSeed: 3,
-      premiumType: 'fertile',
+      premiumType: 'river-floodplain',
     });
   });
 });

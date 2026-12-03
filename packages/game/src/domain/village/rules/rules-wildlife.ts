@@ -37,6 +37,19 @@ export const WILDLIFE_CAPS = {
   deerShare: { stags: 2, hinds: 5, calves: 3 },
   /** Podíl dospělých prasat na stropu (zbytek selata). */
   boarAdultShare: 0.5,
+  /**
+   * Honitba prémiové krajiny (wildlife.md – Honitba; premium-landscapes.md – Hojná zvěř a kožešiny):
+   * les celé honitby uživí jelení zvěř a prasata ještě `deerBoarTimes`× (i za 1 km) a každých
+   * započatých 100 ha lesa honitby lišku navíc i nad `foxesMax`.
+   */
+  huntingGround: { deerBoarTimes: 1, foxesPer100Ha: 1 },
+  /**
+   * Lužní les a doubravy mapy s assetem `oak-forest` (wildlife.md – Lužní les a doubravy;
+   * premium-landscapes.md – Říční niva, Les; návrh Clauda 30. 11. 2026): víc žaludů – les, který
+   * nezabírají prasata vsi (ta v něm potřebují jen OAK_FOREST_PIGS.forestHaPerPig ha na kus),
+   * uživí `boarTimes`× víc divokých prasat.
+   */
+  oakForest: { boarTimes: 2 },
 } as const;
 
 /** Roční přepočet 1. 5. (wildlife.md – Roční přepočet – 1. 5.). */

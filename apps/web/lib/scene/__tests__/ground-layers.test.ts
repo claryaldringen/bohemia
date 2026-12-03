@@ -5,6 +5,7 @@ import {
   generateLandscape,
   obstaclesOf,
   SURFACE_CODES,
+  pondMaskOf,
 } from '@bohemia/game';
 import {
   GROUND_LAYERS,
@@ -81,8 +82,10 @@ describe('groundWeights', () => {
 
   it('ve vodním políčku převažuje bahno a na břehu bahnitá tráva', () => {
     const waterTiles: [number, number][] = [];
+    // tůňky mokřadů a pramenišť kreslí scéna zvlášť (`wetlandPools`) – jen voda potoka
+    const ponds = pondMaskOf(landscape);
     for (let i = 0; i < landscape.surface.length; i++) {
-      if (landscape.surface[i] === SURFACE_CODES.water)
+      if (landscape.surface[i] === SURFACE_CODES.water && !ponds[i])
         waterTiles.push([i % 128, Math.floor(i / 128)]);
     }
     const [wx, wy] = waterTiles[Math.floor(waterTiles.length / 2)]!;

@@ -1,22 +1,26 @@
-// Typy nalezišť (premium-landscapes.md – Typy krajin): stavební kámen (lom ve skalní stěně),
-// hluboká ložiska drahých kovů (skalnatý hřbet s rudnými výchozy), bohatá železná ruda (rudiště)
-// a dobrá keramická hlína (hliniště u potoka). Výšky, plochy a vzdálenosti z rozhodnutí úlohy
+// Assety nalezišť na suché mapě (dřívější typy – premium-landscapes.md, Kalibrace): stavební kámen
+// (lom ve skalní stěně), hluboká ložiska zlata (shluk zlatých výchozů na paseče), bohatá železná
+// ruda (rudiště) a dobrá keramická hlína (hliniště u potoka). Výšky, plochy a vzdálenosti z rozhodnutí úlohy
 // (návrh Clauda) na přijatých krajinách proti průměrné krajině téhož seedu.
 import { describe, expect, it } from 'vitest';
 import { landscapeHash } from '../../__tests__/landscape-checks';
 import { obstaclesOf } from '../../obstacles/generate';
+import type { ObstacleLayer } from '../../obstacles/types';
+import { premiumFeaturesOf } from '../generate';
 import { obstacleKind } from '../../obstacles/query';
-import { OBSTACLE_SOURCES, TREE_KINDS } from '../../obstacles/types';
-import { buildRelief } from '../../relief';
+import { OBSTACLE_SOURCES, ORE_FIELD_STONE_MEMBER, TREE_KINDS } from '../../obstacles/types';
+import { transferPrecision } from '../../quantize';
 import { streamCenterline } from '../../stream-geometry';
 import { SURFACE_CODES, type Landscape } from '../../types';
-import { heightAtWorld } from '../../world';
-import type { PremiumSiteKind, PremiumType } from '../types';
+import { heightAtWorld, tileCenterWorld, tileOfWorldPoint } from '../../world';
+import { deepGoldSites, GOLD_DEPOSIT, goldPlan, goldPlanInputOf } from '../deposits';
+import { cellPointWorld } from '../relief';
+import type { PremiumAsset } from '../assets';
+import type { PremiumSiteKind } from '../types';
 import {
   forestShare,
   insidePolygon,
   landConnected,
-  lineDistance,
   nearMeadow,
   onlySite,
   pairs,
@@ -36,22 +40,31 @@ const lerp = (
   t: number,
 ): [number, number] => [ax + (bx - ax) * t, az + (bz - az) * t];
 
-/** Překážky vrstvy krajiny: zdroj (podle id), druh a poloha. */
-function obstacles(l: Landscape): { source: number; kind: string; x: number; z: number }[] {
+/** Překážky vrstvy krajiny: zdroj a pořadí ve skupině (podle id), druh, poloha a měřítko. */
+function obstacles(l: Landscape): {
+  source: number;
+  member: number;
+  kind: string;
+  x: number;
+  z: number;
+  scale: number;
+}[] {
   const layer = obstaclesOf(l);
   return Array.from({ length: layer.count }, (_, i) => ({
     source: Math.floor(layer.id[i]! / SOURCE_SHIFT),
+    member: layer.id[i]! % 8,
     kind: obstacleKind(layer, i),
     x: layer.x[i]!,
     z: layer.z[i]!,
+    scale: layer.scale[i]!,
   }));
 }
 
-describe('building-stone – lom ve skalní stěně', () => {
+describe('quarry – lom ve skalní stěně (asset na suché mapě)', () => {
   it(
     'skalní stěna aspoň 10 m vysoká a strmá, čelem ke vsi',
     () => {
-      for (const { premium } of pairs('building-stone', SAMPLE)) {
+      for (const { premium } of pairs('quarry', SAMPLE)) {
         const quarry = onlySite(premium, 'quarry');
         // Obrys je obdélník: dva rohy dál od vsi jsou hrana stěny, dva bližší úpatí se sutí
         // (nezávisle na pořadí rohů). Rohy úpatí se seřadí podle protějších rohů hrany.
@@ -91,7 +104,7 @@ describe('building-stone – lom ve skalní stěně', () => {
   it(
     'na čele stěny jsou skalní výchozy a suť, stromy na něm nerostou',
     () => {
-      for (const { premium, average } of pairs('building-stone', OBSTACLE_SAMPLE)) {
+      for (const { premium, average } of pairs('quarry', OBSTACLE_SAMPLE)) {
         const outline = onlySite(premium, 'quarry').outline!;
         const inside = obstacles(premium).filter((o) => insidePolygon(outline, o.x, o.z));
         const rocks = inside.filter((o) => o.source === OBSTACLE_SOURCES.quarryRock);
@@ -110,7 +123,7 @@ describe('building-stone – lom ve skalní stěně', () => {
   it(
     'lom nechá místo vsi, louky a les u vsi jako v průměrné krajině',
     () => {
-      for (const { premium, average } of pairs('building-stone', SAMPLE)) {
+      for (const { premium, average } of pairs('quarry', SAMPLE)) {
         expect(premium.villageSite).toEqual(average.villageSite);
         expect(nearMeadow(premium)).toBeGreaterThanOrEqual(0.99 * nearMeadow(average));
         expect(Math.abs(forestShare(premium) - forestShare(average))).toBeLessThanOrEqual(0.01);
@@ -121,53 +134,84 @@ describe('building-stone – lom ve skalní stěně', () => {
   );
 });
 
-describe('deep-gold – skalnatý hřbet s rudnými výchozy', () => {
+describe('gold – shluk zlatých výchozů na paseče (po vzoru 0 A.D., asset na suché mapě)', () => {
+  const G = GOLD_DEPOSIT;
+  /** Zlaté skály ložiska a obyčejné kameny na paseče (pořadí ve skupině v id). */
+  const goldRocks = (l: Landscape): ReturnType<typeof obstacles> =>
+    obstacles(l).filter((o) => o.source === OBSTACLE_SOURCES.oreRock && o.member === 0);
+  const fieldStones = (l: Landscape): ReturnType<typeof obstacles> =>
+    obstacles(l).filter(
+      (o) => o.source === OBSTACLE_SOURCES.oreRock && o.member === ORE_FIELD_STONE_MEMBER,
+    );
+
   it(
-    'naleziště leží na skalnatém hřbetu aspoň 18 m nad úpatím',
+    'shluk 600–1000 m od vsi na rovině nebo mírném svahu, ne na kopci – terén beze změny',
     () => {
-      for (const { premium } of pairs('deep-gold', SAMPLE)) {
+      for (const { premium, average } of pairs('gold', SAMPLE)) {
         const deposit = onlySite(premium, 'deposit');
-        const [a, b] = deposit.line! as [[number, number], [number, number]];
-        expect(Math.hypot(b[0] - a[0], b[1] - a[1])).toBeGreaterThanOrEqual(250);
-        // Kolmo k žíle 90 m na obě strany je úpatí.
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        const nx = -(b[1] - a[1]) / length;
-        const nz = (b[0] - a[0]) / length;
-        const crest = heightAtWorld(premium, deposit.x, deposit.z);
-        const foot =
-          (heightAtWorld(premium, deposit.x + nx * 90, deposit.z + nz * 90) +
-            heightAtWorld(premium, deposit.x - nx * 90, deposit.z - nz * 90)) /
-          2;
-        expect(crest - foot).toBeGreaterThanOrEqual(18);
-        // Hřbet je skalnatý – podél žíly vystupuje skála (sklon nebo ostrý hřbet).
-        const relief = buildRelief(premium);
-        let rocky = 0;
-        for (let t = 0.1; t <= 0.9; t += 0.1) rocky += relief.rockinessAt(...lerp(a, b, t));
-        expect(rocky / 9).toBeGreaterThanOrEqual(0.5);
+        const c = village(premium);
+        const d = Math.hypot(deposit.x - c.x, deposit.z - c.z);
+        expect(d).toBeGreaterThanOrEqual(600);
+        expect(d).toBeLessThanOrEqual(1000);
+        expect(deposit.line).toBeUndefined();
+        expect(deposit.outline!.length).toBeGreaterThanOrEqual(8);
+        for (const [x, z] of deposit.outline!) {
+          expect(Math.hypot(x - deposit.x, z - deposit.z)).toBeCloseTo(G.clusterM, 3);
+        }
+        // Terén se nemění – žádný hřbet ani kopec.
+        expect(premium.heights).toEqual(average.heights);
+        const h = (dx: number, dz: number): number =>
+          heightAtWorld(premium, deposit.x + dx, deposit.z + dz);
+        const s = G.slopeSpanM;
+        const slope = Math.hypot((h(s, 0) - h(-s, 0)) / (2 * s), (h(0, s) - h(0, -s)) / (2 * s));
+        expect(slope).toBeLessThanOrEqual(G.maxSlope);
+        const r = G.hillRingM;
+        let around = 0;
+        for (let k = 0; k < 8; k++) {
+          around += h(r * Math.cos((k * Math.PI) / 4), r * Math.sin((k * Math.PI) / 4));
+        }
+        expect(h(0, 0) - around / 8).toBeLessThanOrEqual(G.maxHillM);
       }
     },
     TIMEOUT_MS,
   );
 
   it(
-    'podél žíly jsou rudné výchozy, stromy na hřebeni nerostou',
+    'uprostřed velký zlatý výchoz, kolem menší a kameny, paseka bez stromů a keřů',
     () => {
-      for (const { premium, average } of pairs('deep-gold', OBSTACLE_SAMPLE)) {
+      for (const { premium, average } of pairs('gold', OBSTACLE_SAMPLE)) {
         const deposit = onlySite(premium, 'deposit');
-        const line = deposit.line!;
-        const all = obstacles(premium);
-        const ore = all.filter(
+        const at = (o: { x: number; z: number }): number =>
+          Math.hypot(o.x - deposit.x, o.z - deposit.z);
+        const gold = goldRocks(premium);
+        const [main, ...rest] = [...gold].sort((a, b) => b.scale - a.scale);
+        expect(main!.kind).toBe('outcrop');
+        expect(at(main!)).toBeLessThan(1);
+        const small = rest.filter((o) => o.kind === 'outcrop');
+        expect(small.length).toBeGreaterThanOrEqual(4);
+        for (const o of rest) {
+          expect(o.scale).toBeLessThan(main!.scale * 0.7);
+          expect(at(o)).toBeLessThanOrEqual(G.goldStoneM[1] + 0.01);
+        }
+        for (const o of small) expect(insidePolygon(deposit.outline!, o.x, o.z)).toBe(true);
+        // Mírně kamenité místo – obyčejné kameny po paseče.
+        const stones = fieldStones(premium);
+        expect(stones.length).toBeGreaterThanOrEqual(5);
+        for (const o of stones) expect(at(o)).toBeGreaterThanOrEqual(G.fieldStoneM[0] - 0.01);
+        // Les drží odstup: stromy, pařezy ani keře na paseče nestojí, les ustoupil louce.
+        const cleared = obstacles(premium).filter(
           (o) =>
-            o.source === OBSTACLE_SOURCES.oreRock &&
-            o.kind === 'outcrop' &&
-            lineDistance(line, o.x, o.z) <= 10,
+            (TREE_KINDS.includes(o.kind as never) || o.kind === 'shrub' || o.kind === 'stump') &&
+            at(o) <= G.treeFreeM,
         );
-        expect(ore.length).toBeGreaterThanOrEqual(15);
-        const trees = all.filter(
-          (o) => TREE_KINDS.includes(o.kind as never) && lineDistance(line, o.x, o.z) <= 8,
-        );
-        expect(trees).toHaveLength(0);
-        expect(insidePolygon(deposit.outline!, deposit.x, deposit.z)).toBe(true);
+        expect(cleared).toHaveLength(0);
+        for (let r = 0; r <= 50; r += 10) {
+          for (let k = 0; k < 12; k++) {
+            const x = deposit.x + r * Math.cos((k * Math.PI) / 6);
+            const z = deposit.z + r * Math.sin((k * Math.PI) / 6);
+            expect(surfaceAtWorld(premium, x, z)).not.toBe(SURFACE_CODES.forest);
+          }
+        }
         expect(obstacles(average).some((o) => o.source === OBSTACLE_SOURCES.oreRock)).toBe(false);
       }
     },
@@ -175,30 +219,60 @@ describe('deep-gold – skalnatý hřbet s rudnými výchozy', () => {
   );
 
   it(
-    'hřbet nechá místo vsi, louky a les u vsi jako v průměrné krajině',
+    'mělká kamenitá půda u shluku, místo vsi, louky a les u vsi jako v průměrné krajině',
     () => {
-      for (const { premium, average } of pairs('deep-gold', SAMPLE)) {
+      for (const { premium, average } of pairs('gold', SAMPLE)) {
+        const deposit = onlySite(premium, 'deposit');
+        const tile = tileOfWorldPoint(premium, deposit.x, deposit.z)!;
+        expect(premium.fertility[tile.y * premium.size + tile.x]).toBeLessThanOrEqual(
+          G.shallowFertility,
+        );
         expect(premium.villageSite).toEqual(average.villageSite);
         expect(nearMeadow(premium)).toBeGreaterThanOrEqual(0.99 * nearMeadow(average));
         expect(Math.abs(forestShare(premium) - forestShare(average))).toBeLessThanOrEqual(0.01);
         expect(premium.stream).toEqual(average.stream);
+        // Povrch se mění jen na paseče.
+        for (let i = 0; i < premium.surface.length; i++) {
+          if (premium.surface[i] === average.surface[i]) continue;
+          const x = i % premium.size;
+          const y = Math.floor(i / premium.size);
+          const p = tileCenterWorld(premium, x, y);
+          expect(Math.hypot(p.x - deposit.x, p.z - deposit.z)).toBeLessThanOrEqual(G.clearingM);
+        }
+      }
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'determinismus – místo je čistá funkce vody, vsi a výšek (paseka v terénu i prvek sedí)',
+    () => {
+      for (const { premium, average } of pairs('gold', SAMPLE)) {
+        const deposit = onlySite(premium, 'deposit');
+        // Z průměrné krajiny téhož pokusu (stejná voda a výšky, les bez paseky) vyjde totéž místo.
+        const fromAverage = goldPlan(goldPlanInputOf(transferPrecision(average)))!;
+        const [x, z] = cellPointWorld(average, fromAverage.x, fromAverage.y);
+        expect([x, z]).toEqual([deposit.x, deposit.z]);
+        expect(deepGoldSites(transferPrecision(premium))).toEqual(
+          deepGoldSites(transferPrecision(premium)),
+        );
       }
     },
     TIMEOUT_MS,
   );
 });
 
-const BANK_TYPES: readonly {
-  type: PremiumType;
+const BANK_ASSETS: readonly {
+  type: PremiumAsset;
   kind: PremiumSiteKind;
   name: string;
   bankM: number;
 }[] = [
   { type: 'iron-ore', kind: 'iron-ore', name: 'rudiště s bohatou rudou', bankM: 12 },
-  { type: 'fine-clay', kind: 'clay', name: 'hliniště', bankM: 9 },
+  { type: 'clay', kind: 'clay', name: 'hliniště', bankM: 9 },
 ];
 
-for (const { type, kind, name, bankM } of BANK_TYPES) {
+for (const { type, kind, name, bankM } of BANK_ASSETS) {
   describe(`${type} – ${name} u potoka`, () => {
     it(
       `${name} do 500 m od vsi, na louce u potoka a ze vsi po souši`,
@@ -226,9 +300,24 @@ for (const { type, kind, name, bankM } of BANK_TYPES) {
           expect(landscapeHash(premium)).toBe(landscapeHash(average));
         }
         const { premium, average } = pairs(type, 1)[0]!;
-        expect(obstaclesOf(premium).id).toEqual(obstaclesOf(average).id);
+        // Skalní stěny (landscape.md – Skalní stěny) se naleziště drží dál – jinak stejné překážky.
+        const sites = premiumFeaturesOf(premium)?.sites ?? [];
+        expect(outsideOf(obstaclesOf(premium), sites)).toEqual(
+          outsideOf(obstaclesOf(average), sites),
+        );
       },
       TIMEOUT_MS,
     );
   });
+}
+
+/** Id překážek dál než 250 m od prvků typu (skalní stěna u naleziště odpadne i se skalami). */
+function outsideOf(layer: ObstacleLayer, sites: readonly { x: number; z: number }[]): number[] {
+  const ids: number[] = [];
+  for (let i = 0; i < layer.count; i++) {
+    if (sites.every((s) => Math.hypot(layer.x[i]! - s.x, layer.z[i]! - s.z) > 250)) {
+      ids.push(layer.id[i]!);
+    }
+  }
+  return ids;
 }

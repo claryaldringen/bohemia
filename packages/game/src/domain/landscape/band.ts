@@ -163,8 +163,8 @@ export function measureLandscape(l: Landscape): LandscapeMetrics {
 }
 
 /**
- * Padne krajina do pásma srovnatelnosti verzí, ze kterých vznikla? Prémiová krajina (návrh
- * Clauda): celé pásmo se měří na průměrné krajině jejího pokusu (`generateAcceptedLandscape`),
+ * Padne krajina do pásma srovnatelnosti verzí, ze kterých vznikla? Prémiová krajina (i krajina
+ * jen s assety – návrh Clauda): celé pásmo se měří na průměrné krajině jejího pokusu (`generateAcceptedLandscape`),
  * tady jen dolní meze – výhoda typu je navíc, start ale není horší – a kontrola typu
  * (`checkPremium`, premium-landscapes.md – Generátor). Ta se počítá až u pokusu, který jinak
  * prošel (hledání prvků může být drahé).
@@ -174,7 +174,7 @@ export function checkBand(
   versions: LayerVersions,
 ): { ok: boolean; failures: string[] } {
   const band = bandFor(versions);
-  const lowerOnly = l.premium !== undefined;
+  const lowerOnly = l.premium !== undefined || (l.assets?.length ?? 0) > 0;
   const m = measureLandscape(l);
   const riversOk = skeletonRiversOk(l);
   const within = (value: number, range: readonly [number, number] | null): boolean =>
@@ -207,7 +207,8 @@ function skeletonRiversOk(l: Landscape): boolean {
   const ports = l.skeleton?.rivers ?? [];
   if (ports.length === 0) return true;
   const inflows = ports.filter((p) => p.flow === 'in').length;
-  return (l.rivers?.length ?? 0) === Math.max(1, inflows);
+  // Ramena pásu meandrů říční nivy (`riverArms`) nejsou toky kostry.
+  return (l.rivers?.length ?? 0) - (l.riverArms?.length ?? 0) === Math.max(1, inflows);
 }
 
 function neighbours8(i: number, size: number): number[] {

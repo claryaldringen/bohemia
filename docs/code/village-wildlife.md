@@ -13,7 +13,11 @@ Stav: W1 zvěř počítá, W2 škodí na polích (Škody níž); lov a šelmy p�
   volitelná pole.
 - `wildlifeCaps(land, villagePigs)` (`wildlife.ts`) – stropy kusů; čísla v `rules-wildlife.ts`
   (`WILDLIFE_CAPS`, `WILDLIFE_YEAR`, `WILDLIFE_LAND`, `CROWS`) s odkazem na návrh. Lišky se
-  zaokrouhlují dolů (kusy).
+  zaokrouhlují dolů (kusy). Les honitby (`WildlifeLand.huntHa`) přidá jelení a prasata
+  (`WILDLIFE_CAPS.huntingGround.deerBoarTimes`) a lišky nad `foxesMax` (`foxCount`, `fox-eggs.ts` –
+  na každých započatých 100 ha). Prasata vsi z lesa odečítá `villagePigs × forestHaPerPig(land)`
+  (`livestock.ts`); lužní les a doubravy (`WildlifeLand.oakForest`) – 0,5 ha na prase vsi
+  (`OAK_FOREST_PIGS`) a zbylý les × `WILDLIFE_CAPS.oakForest.boarTimes` pro prasata.
 - `freshWildlife(land, pigs)` – vše na stropu (jelení 2 : 5 : 3, prasata půl na půl, medvěd podle
   lesa).
 
@@ -24,7 +28,11 @@ Stav: W1 zvěř počítá, W2 škodí na polích (Škody níž); lov a šelmy p�
 čtverců polí/sadů/hřbitovů/ohrad (`villageLandSquares`) a bez políček obydlí, jen souvislé kusy
 (4 sousedé, flood fill) od 1 ha; louky = louka + pole; voda = políčka vody; tůně = body osy potoka
 s `pool ≥ 0,5` do dosahu, sloučené po 60 m. Počítá se **jen při převodu a 1. 5.** (jednou ročně),
-žádný dotaz po dílech. Paseky se nepočítají (zjednodušení).
+žádný dotaz po dílech. Paseky se nepočítají (zjednodušení). `huntHa` = les celé honitby
+prémiové krajiny (`huntForestTiles` – prvky `hunting-ground` z `premiumSites`, políčka lesa
+nebo lesa vsi se středem v obrysu, bez čtverců vsi, i za 1 km); krajina bez honitby pole nemá
+(stav ostatních vsí beze změny). `oakForest: true` = mapa s assetem `oak-forest`
+(`hasPremiumAsset` – říční niva); ostatní krajiny pole nemají.
 
 ## Převod a přepočet
 

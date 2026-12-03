@@ -1,6 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../../calendar';
-import { generateAcceptedLandscape, obstaclesOf, type Landscape } from '../../../landscape';
+import {
+  defaultAsset,
+  generateAcceptedLandscape,
+  obstaclesOf,
+  type Landscape,
+} from '../../../landscape';
 import { foundField, foundVillage, startWorkshop } from '../../core/actions';
 import { goldPlacers } from '../../core/premium-effects';
 import { applyBuildIntent } from '../../buildings/build-intent';
@@ -151,14 +156,16 @@ describe('dílny zlata – zámky (plán 6, úloha 3b)', () => {
   let gold: Landscape;
   beforeAll(() => {
     plain = generateAcceptedLandscape(11).landscape;
-    gold = generateAcceptedLandscape(11, undefined, 'gold-stream').landscape;
+    gold = generateAcceptedLandscape(11, undefined, undefined, null, [
+      defaultAsset('gold-placers'),
+    ]).landscape;
   });
   const fresh = (day: number): VillageState =>
     withBuiltFirstDwelling(
       foundVillage({ seed: 5, day, dwellingPosition: { x: 0, z: 0, rotation: 0 } }),
     );
 
-  it('goldPlacers: krajina bez typu a bez krajiny [], gold-stream 3–6 náplavů na cm', () => {
+  it('goldPlacers: krajina bez assetu a bez krajiny [], asset gold-placers 3–6 náplavů na cm', () => {
     expect(goldPlacers(null)).toEqual([]);
     expect(goldPlacers(plain)).toEqual([]);
     const placers = goldPlacers(gold);

@@ -7,7 +7,7 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import type { Scene } from '@babylonjs/core/scene';
 import { createNoise2D } from 'simplex-noise';
 import { HEIGHT_SCALE } from './constants';
-import type { ForestField } from '@bohemia/game';
+import { cliffClearingOf, type ForestField, type Landscape } from '@bohemia/game';
 import { clearedAreasKey, clearingDistance, type ClearedForest } from './cleared-forest';
 import { swathBandsKey, swathDistance, type SwathBand } from './swath-bands';
 import type { RenderSurface } from './render-surface';
@@ -45,6 +45,13 @@ const CLEARING_FULL_M = 16;
  */
 const SWATH_START_M = 0.5;
 const SWATH_FULL_M = 5;
+/**
+ * U skalní stěny (`cliffClearingOf` – čelo, paseka lomu) plocha korun zapadne pod zem jako
+ * u paseky: jinak by v lese kopírovala skoro svislé čelo o `CANOPY_HEIGHT_M` výš a zakryla skálu
+ * roztaženou texturou korun. Na koncích stěny (váha podél stěny) se vrátí plynule.
+ */
+const CLIFF_START_M = CLEARING_START_M;
+const CLIFF_FULL_M = CLEARING_FULL_M;
 
 /** Plocha korun lesa – po vymýcení části lesa ji jde nad pasekou zanořit pod zem. */
 export interface ForestCanopy {
@@ -66,14 +73,28 @@ function canopyAbove(t: number, start: number, full: number, crowns: number): nu
 
 /**
  * Vnitřek lesa jako souvislá plocha korun (místo tisíců stromů) – zvlněná šumem, k vyhlazené
- * hranici lesa klesá pod zem; okraj zakryjí jednotlivé stromy.
+ * hranici lesa klesá pod zem; okraj zakryjí jednotlivé stromy. Sráz je v poli lesa mimo les
+ * (`obstacleForestField` – okraj lesa i na hranách srázu), plocha korun tam začíná za řadami
+ * okraje jako u každé hranice lesa. Nad čelem skalní stěny a pasekou lomu (`cliffClearingOf`)
+ * zapadne pod zem také.
  */
 export function createForestCanopy(
   scene: Scene,
   surface: RenderSurface,
   field: ForestField,
+  l: Landscape,
 ): ForestCanopy | null {
   const n = surface.resolution;
+  const cliffs = cliffClearingOf(l);
+  // plocha korun u skalní stěny (Infinity = daleko) – podle bodu sítě, spočte se jednou
+  const cliffAbove = (v: number, crowns: number): number => {
+    if (cliffs.empty) return Infinity;
+    const { x, z } = surface.position(v);
+    const bare = cliffs.at(x, z);
+    if (!bare) return Infinity;
+    const t = bare.distanceM + (1 - bare.weight) * CLIFF_FULL_M;
+    return canopyAbove(t, CLIFF_START_M, CLIFF_FULL_M, crowns);
+  };
   const bumps = createNoise2D(seededRandom(7));
   const tint = createNoise2D(seededRandom(11));
   const vertexIndex = new Int32Array(n * n).fill(-1);
@@ -86,6 +107,7 @@ export function createForestCanopy(
   // vrcholy plochy: bod sítě, zvlnění korun a výška země – pro přepočet výšek u paseky
   const grid: number[] = [];
   const crownsOf: number[] = [];
+  const cliffOf: number[] = [];
   const positions: number[] = [];
   const colors: number[] = [];
   const uvs: number[] = [];
@@ -94,10 +116,12 @@ export function createForestCanopy(
     if (vertexIndex[v]! >= 0) return vertexIndex[v]!;
     const { x, z } = surface.position(v);
     const crowns = 0.7 * bumps(x / 24, z / 24) + 0.3 * bumps(x / 9 + 50, z / 9);
-    const above = canopyAbove(inside[v]!, CANOPY_START_M, CANOPY_FULL_M, crowns);
+    const cliff = cliffAbove(v, crowns);
+    const above = Math.min(cliff, canopyAbove(inside[v]!, CANOPY_START_M, CANOPY_FULL_M, crowns));
     positions.push(x, surface.heights[v]! * HEIGHT_SCALE + above, z);
     grid.push(v);
     crownsOf.push(crowns);
+    cliffOf.push(cliff);
     // Světlejší a tmavší skupiny korun – zakryjí i opakování dlaždice.
     const shade = 0.5 + 0.5 * tint(x / 70, z / 70);
     colors.push(
@@ -168,7 +192,7 @@ export function createForestCanopy(
           ? canopyAbove(fromSwath, SWATH_START_M, SWATH_FULL_M, crowns)
           : Infinity;
         positions[k * 3 + 1] =
-          surface.heights[v]! * HEIGHT_SCALE + Math.min(forest, clearing, swath);
+          surface.heights[v]! * HEIGHT_SCALE + Math.min(forest, clearing, swath, cliffOf[k]!);
       }
       VertexData.ComputeNormals(positions, indices, normals);
       mesh.updateVerticesData(VertexBuffer.PositionKind, positions);

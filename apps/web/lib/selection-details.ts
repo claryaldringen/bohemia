@@ -12,7 +12,6 @@ import {
   sacredBuildingHappiness,
   type CartKind,
   type PremiumSiteKind,
-  type PremiumType,
   type Craft,
   type Crop,
   type DwellingType,
@@ -36,6 +35,7 @@ import {
   type WaresView,
 } from '@bohemia/game';
 import type { VillageChurch } from './church-view';
+import type { PremiumSource } from './premium-view';
 import type { LeaveDirection } from './departure-view';
 import type { VillageManor } from './manor-view';
 import type { FieldDamageView, WildlifeSpeciesView } from './wildlife-view';
@@ -569,11 +569,11 @@ type SelectionKinds =
   | ({ kind: 'clay-site' } & VillageDugSite)
   | {
       /**
-       * Prvek prémiové krajiny (premium-landscapes.md – Co hráč vidí): ikona typu, co místo dává
-       * hned a co později (`premium-view.ts`); `site` – druh prvku pod kurzorem.
+       * Prvek prémiové krajiny (premium-landscapes.md – Co hráč vidí): ikona typu nebo assetu, co
+       * místo dává hned a co později (`premium-view.ts`); `site` – druh prvku pod kurzorem.
        */
       kind: 'premium-site';
-      type: PremiumType;
+      source: PremiumSource;
       site: PremiumSiteKind;
     }
   | {
@@ -1036,7 +1036,7 @@ function selectionKinds(
     return species ? { kind: 'wildlife', ...species } : null;
   }
   if (target.kind === 'premium-site') {
-    return { kind: 'premium-site', type: target.type, site: target.site };
+    return { kind: 'premium-site', source: target.source, site: target.site };
   }
   // lidé jiné vsi hráče (`villageId` – člen její výpravy): pohled vsi scény o nich nic neví
   if ((target.kind === 'person' || target.kind === 'people') && target.villageId) return null;

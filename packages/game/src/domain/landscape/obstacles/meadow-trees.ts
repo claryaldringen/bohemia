@@ -33,7 +33,8 @@ const BANK_TREE_M = { from: 4, to: 11 };
  */
 export function meadowTreePlacements(ctx: ScatterContext): ObstaclePlacement[] {
   const l = ctx.landscape;
-  const { field, stream } = ctx;
+  // stromy v loukách podle lesních políček – hrana srázu v lese není louka (`plainField`)
+  const { plainField: field, stream } = ctx;
   const placements: ObstaclePlacement[] = [];
   const fits = (x: number, z: number, minBankM: number): boolean => {
     if (surfaceCodeAt(l, x, z) !== SURFACE_CODES.meadow || nearVillageSite(l, x, z)) return false;

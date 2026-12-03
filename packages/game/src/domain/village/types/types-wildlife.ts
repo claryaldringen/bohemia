@@ -13,6 +13,16 @@ export interface WildlifeLand {
   waterHa: number;
   /** Tůně do 1 km (loviště, nejvýš 3 rybáři na tůň). */
   pools: number;
+  /**
+   * Les honitby prémiové krajiny (celé, i za 1 km; bez čtverců vsi) v ha – víc jelenů, prasat
+   * a lišek (wildlife.md – Honitba). Chybí = krajina bez honitby.
+   */
+  huntHa?: number;
+  /**
+   * Les mapy je lužní les a doubravy (asset `oak-forest`) – víc žaludů, dvojnásobný strop prasat
+   * (wildlife.md – Lužní les a doubravy). Chybí = běžný les.
+   */
+  oakForest?: true;
 }
 
 /**

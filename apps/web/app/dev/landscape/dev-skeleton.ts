@@ -5,6 +5,7 @@ import {
   skeletonFeaturesOf,
   type Landscape,
   type PremiumType,
+  type SeatSlot,
   type SkeletonRiverPort,
   type SkeletonSlice,
   type SkeletonTrailPort,
@@ -65,13 +66,43 @@ export function parseSkeleton(value: string | undefined): DevSkeleton | undefine
     : undefined;
 }
 
+/** Místa kostry typu (`SKELETON_PREMIUM_SLOTS`); typ bez kostry jen suchá mapa. */
+function slotsOf(type: PremiumType): readonly SeatSlot[] {
+  return SKELETON_PREMIUM_SLOTS[type] ?? ['dry'];
+}
+
 /**
- * Smí prémiový typ na mapu s výřezem (premium: 2)? Typ kostry jen na svém místě kostry
- * (`SKELETON_PREMIUM_SLOTS` = `seatSlot`), ostatní typy jen na suché mapě (výřez žádný).
+ * Smí prémiový typ na mapu s výřezem (premium: 2)? Typ kostry jen na svých místech kostry
+ * (`SKELETON_PREMIUM_SLOTS` obsahuje `seatSlot` – niva a Skalní meandr na brodu i na řece bez
+ * stezky), ostatní typy jen na suché mapě (výřez žádný).
  */
 export function premiumFitsSkeleton(type: PremiumType, skeleton: DevSkeleton | undefined): boolean {
-  const slot = SKELETON_PREMIUM_SLOTS[type] ?? 'dry';
-  return skeleton === undefined ? slot === 'dry' : seatSlot(DEV_SKELETONS[skeleton]) === slot;
+  const slots = slotsOf(type);
+  if (skeleton === undefined) return slots.includes('dry');
+  const slot = seatSlot(DEV_SKELETONS[skeleton]);
+  return slot !== null && slots.includes(slot);
+}
+
+/**
+ * Výřez, na který prémiový typ patří: zvolený, když typ sedí (`premiumFitsSkeleton`), jinak první
+ * výřez s prvním místem kostry typu (`SKELETON_PREMIUM_SLOTS` – niva a meandr brod); typ bez
+ * kostry = suchá mapa (undefined). Výběr typu v panelu tak sám přepne kostru.
+ */
+export function skeletonForPremium(
+  type: PremiumType,
+  current: DevSkeleton | undefined,
+): DevSkeleton | undefined {
+  if (premiumFitsSkeleton(type, current)) return current;
+  const slot = slotsOf(type)[0]!;
+  if (slot === 'dry') return undefined;
+  return (Object.keys(DEV_SKELETONS) as DevSkeleton[]).find(
+    (name) => seatSlot(DEV_SKELETONS[name]) === slot,
+  );
+}
+
+/** Výřez bez místa pro hráče (pramen, soutok řek, křižovatka…): `seatSlot` je null. */
+export function skeletonHasNoSeat(skeleton: DevSkeleton): boolean {
+  return seatSlot(DEV_SKELETONS[skeleton]) === null;
 }
 
 /** Barva trasy stezky kostry – jako stezka prémiové krajiny na minimapě. */

@@ -15,7 +15,15 @@ import {
 import { createRandom, type Random } from '../random';
 import { rasterize, smoothPolyline, type ChannelSample } from '../stream';
 import type { Terrain } from '../terrain';
-import { CELL_SIZE_M, type StreamPoint } from '../types';
+import { CELL_SIZE_M, type RiverArm, type StreamPoint } from '../types';
+import {
+  FLOODPLAIN_MEANDERS,
+  incisedBelt,
+  INCISED_MEANDERS,
+  meanderBelt,
+  type BeltArm,
+  type MeanderBelt,
+} from './meanders';
 import type { RiverCoursePlan } from './river-course';
 import { SKELETON_MAP } from './rules-map';
 
@@ -158,6 +166,9 @@ function nearestSample(samples: readonly ChannelSample[], p: Cell): number {
   return best;
 }
 
+/** Brod říční nivy aspoň tolik políček podél toku od velkého ohybu (návrh Clauda). */
+const BELT_FORD_GAP_CELLS = 6;
+
 const tileOf = (p: Cell, size: number): number => Math.round(p.y) * size + Math.round(p.x);
 
 interface ShapedCourse {
@@ -171,12 +182,23 @@ interface ShapedCourse {
  * přesně do osy hlavního toku a jeho dno nekončí pod dnem hlavního toku v soutoku. Mění terén na
  * místě (výšky, voda) a vrací ho s osami řek (`rivers`); výšky znovu od nejnižšího políčka.
  * `singleFord` – každý tok jen s jedním brodem (vyvýšenina nad brodem, prémie na kostře).
+ * `meanderBelt` – hlavní tok bez přítoků dostane pás meandrů (`meanderBelt`, říční niva), brod
+ * mimo smyčky a velký ohyb a za hlavním tokem ramena pásu (`carveArm` – slepá ramena a rameno kolem
+ * ostrova, `Terrain.riverArms`); když se pás nevejde, obvyklé meandry. `incised` – hlavní tok bez
+ * přítoků dostane zaklesnuté meandry (`incisedBelt`, skalní meandr – podoba do
+ * `Terrain.incisedForm`) a brod hned vedle ohybu s ostrožnou (`INCISED_MEANDERS.fordGapCells`);
+ * když se pás nevejde, obvyklé meandry.
  */
 export function carveRiverCourses(
   terrain: Terrain,
   plans: readonly RiverCoursePlan[],
   seed: number,
-  options: { readonly floodplainCells: number; readonly singleFord?: boolean },
+  options: {
+    readonly floodplainCells: number;
+    readonly singleFord?: boolean;
+    readonly meanderBelt?: boolean;
+    readonly incised?: boolean;
+  },
 ): Terrain {
   if (plans.length === 0) return terrain;
   const { size } = terrain;
@@ -185,6 +207,8 @@ export function carveRiverCourses(
   const junctions = plans.flatMap((p) => (p.joins === null ? [] : [p.cells.at(-1)!]));
   const junctionGap = SKELETON_MAP.fordJunctionCells + SKELETON_MAP.junctionApproachCells;
   const shaped: ShapedCourse[] = [];
+  const shapedArms: ShapedCourse[] = [];
+  const arms: RiverArm[] = [];
   plans.forEach((plan, k) => {
     if (plan.joins !== null && !(plan.joins >= 0 && plan.joins < k)) {
       throw new RangeError(`Přítok ${k} ústí do toku ${plan.joins}, který před ním není.`);
@@ -197,7 +221,6 @@ export function carveRiverCourses(
       // Přítok končí přesně na ose hlavního toku (ta je oproti trase vyhlazená a meandruje).
       ({ cells, junction } = confluence(main.samples, plan.cells, size, random));
     }
-    const base = smoothPolyline(cells, size);
     // Meandr nevyvede vodu za okraj mapy ani do jiného toku.
     const otherWater = distanceToMask(terrain.water, size);
     const half =
@@ -207,10 +230,39 @@ export function carveRiverCourses(
       const other = otherWater[tileOf(p, size)]! - half - 2;
       return Math.min(edge, other);
     };
+    // Říční niva: pás meandrů místo obvyklých (jen tok bez přítoků).
+    const alone = plan.joins === null && plans.length === 1;
+    const belt: MeanderBelt | null =
+      options.incised === true && alone
+        ? incisedBelt(cells, random, room)
+        : options.meanderBelt === true && alone
+          ? meanderBelt(cells, random, room, (plan.fromWidthM + plan.toWidthM) / 4 / CELL_SIZE_M)
+          : null;
+    // Zaklesnuté meandry: brod hned vedle ohybu s ostrožnou (`spurBend`), mimo velké ohyby.
+    if (options.incised === true && belt?.form) terrain.incisedForm = belt.form;
+    const nearSpurBend = (s: number): boolean => {
+      const spurBend = options.incised === true ? belt?.spurBend : undefined;
+      if (!spurBend || !belt) return true;
+      const [g0, g1] = INCISED_MEANDERS.fordGapCells;
+      const [from, to] = spurBend;
+      return (
+        ((s >= to + g0 && s <= to + g1) || (s >= from - g1 && s <= from - g0)) &&
+        belt.bigBends.every(([a, b]) => s < a || s > b)
+      );
+    };
+    const base = smoothPolyline(belt ? belt.line : cells, size);
     const profile = widthProfile(plan);
-    let samples = shapeChannel(base, look, size, room, 0, profile);
+    let samples = shapeChannel(
+      base,
+      belt ? { ...look, amplitude: 0 } : look,
+      size,
+      room,
+      0,
+      profile,
+    );
     for (const share of SKELETON_MAP.meanderFallback) {
-      if (!selfTouching(samples)) break;
+      // Pás meandrů má tvar daný (`meanderBelt`) – obvyklé meandry se na něj nepřidávají.
+      if (belt || !selfTouching(samples)) break;
       samples = shapeChannel(
         base,
         { ...look, amplitude: look.amplitude * share },
@@ -225,7 +277,16 @@ export function carveRiverCourses(
     const fords = chooseFords(
       samples,
       random,
-      (j) => ends.every((c) => length2(samples[j]!.x - c.x, samples[j]!.y - c.y) >= gap),
+      (j) =>
+        ends.every((c) => length2(samples[j]!.x - c.x, samples[j]!.y - c.y) >= gap) &&
+        nearSpurBend(samples[j]!.s) &&
+        (belt === null ||
+          options.incised === true ||
+          belt.bigBends.every(
+            ([from, to]) =>
+              samples[j]!.s < from - BELT_FORD_GAP_CELLS ||
+              samples[j]!.s > to + BELT_FORD_GAP_CELLS,
+          )),
       null,
       options.singleFord === true ? 1 : 2,
     );
@@ -246,7 +307,14 @@ export function carveRiverCourses(
     });
     for (let i = 0; i < water.length; i++) if (water[i]) terrain.water[i] = 1;
     shaped.push({ samples, levels });
+    // Slepá ramena a rameno kolem ostrova (říční niva) – za hlavním tokem.
+    for (const arm of belt?.arms ?? []) {
+      const course = carveArm(terrain, arm, { samples, levels }, look, room, options);
+      arms.push({ river: plans.length + arms.length, kind: arm.kind });
+      shapedArms.push(course);
+    }
   });
+  shaped.push(...shapedArms);
 
   const { heights } = terrain;
   const shift = Math.min(0, reliefOf(heights).min);
@@ -266,7 +334,60 @@ export function carveRiverCourses(
       bankRight: 0,
     })),
   );
+  if (arms.length > 0) terrain.riverArms = arms;
   return terrain;
+}
+
+/**
+ * Rameno pásu meandrů (`MeanderBelt.arms`): osa bez meandrů, šířka podílem šířky hlavního toku
+ * v nejbližším bodě (`oxbowWidthShare`, `islandArmWidthShare`), koryto s nivou jako hlavní tok.
+ * Slepé rameno má hladinu hlavního toku v ústí (stojatá voda) a u ucpaného horního konce se zúží;
+ * rameno kolem ostrova má hladinu od rozdvojení k soutoku a uprostřed brod (užší rameno jde
+ * přebrodit). Mění terén na místě (výšky, voda).
+ */
+function carveArm(
+  terrain: Terrain,
+  arm: BeltArm,
+  main: ShapedCourse,
+  look: RiverLook,
+  room: (p: Cell) => number,
+  options: { readonly floodplainCells: number },
+): ShapedCourse {
+  const { size } = terrain;
+  const M = FLOODPLAIN_MEANDERS;
+  const base = smoothPolyline(arm.line, size);
+  const from = nearestSample(main.samples, arm.line[0]!);
+  const to = nearestSample(main.samples, arm.line.at(-1)!);
+  const widthAt = (k: number): number =>
+    (main.samples[k]!.left + main.samples[k]!.right) * CELL_SIZE_M;
+  const oxbow = arm.kind === 'oxbow';
+  const widthM =
+    (oxbow ? M.oxbowWidthShare : M.islandArmWidthShare) * Math.min(widthAt(from), widthAt(to));
+  const profile: WidthProfile = (s) =>
+    oxbow ? widthM * (0.5 + 0.5 * smoothstep(0, TAPER_CELLS, s)) : widthM;
+  const samples = shapeChannel(base, { ...look, amplitude: 0 }, size, room, 0, profile);
+  if (!oxbow) placeFords(samples, [Math.floor(samples.length / 2)]);
+  const water = rasterize(samples, terrain.heights, size);
+  for (let i = 0; i < water.length; i++) if (terrain.water[i]) water[i] = 0;
+  const total = samples.at(-1)!.s;
+  const levelAt = (k: number): number => {
+    if (oxbow) return main.levels[to]!;
+    const t = total > 0 ? samples[k]!.s / total : 0;
+    return main.levels[from]! + (main.levels[to]! - main.levels[from]!) * t;
+  };
+  const levels = carveRiver({
+    terrain,
+    samples,
+    water,
+    valleyFrom: water,
+    fixedBed: (k) => levelAt(k) - RIVER.depthM,
+    bedFloor: -Infinity,
+    floodplainCells: options.floodplainCells,
+    source: tileOf(samples[0]!, size),
+    ignoreVillage: true,
+  });
+  for (let i = 0; i < water.length; i++) if (water[i]) terrain.water[i] = 1;
+  return { samples, levels };
 }
 
 /** Všechny řeky mapy – řeky kostry (`rivers`) i řeka prémie (`river`); bez řeky []. */

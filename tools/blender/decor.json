@@ -222,5 +222,21 @@
     "dae": "meshes/gaia/log_a.dae",
     "texture": "textures/skins/gaia/log_a.dds",
     "scale": 0.8
+  },
+  {
+    "name": "pebbles-1",
+    "dae": "meshes/gaia/stone_granite_sm_b.dae",
+    "texture": "textures/skins/gaia/stone_temperate_01.png",
+    "scale": 0.25,
+    "opaque": true,
+    "texture_px": 128
+  },
+  {
+    "name": "pebbles-2",
+    "dae": "meshes/gaia/wrld_rock_1.dae",
+    "texture": "textures/skins/gaia/stone_temperate_01.png",
+    "scale": 0.1,
+    "opaque": true,
+    "texture_px": 128
   }
 ]

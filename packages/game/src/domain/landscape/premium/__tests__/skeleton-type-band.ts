@@ -20,7 +20,9 @@ export const SKELETON_PREMIUM_VERSIONS: LayerVersions = {
 
 const SEEDS = Array.from({ length: 300 }, (_, i) => i + 1);
 const PASS_SHARE = 0.95;
-const CASE_TIMEOUT_MS = 600_000;
+// 900 s od 2. 12. 2026 (T2b) – dorovnání assety prodlouží přijetí prémiové mapy ≈ 1,3× a meandr
+// na 300 seedech souběžně s ostatními pomalými testy přesáhl 600 s
+const CASE_TIMEOUT_MS = 900_000;
 
 /** Výsledek seedu (krajina se nedrží – jen kontroly); null = pásmem neprošla. */
 interface Outcome {

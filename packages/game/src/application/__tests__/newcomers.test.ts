@@ -119,8 +119,9 @@ async function setup(
   await settlements.createSeat({
     ownerId: 'player-n',
     landscapeSeed: 2,
+    // uložené vývojové sídlo – soutok s vlastní řekou na suché mapě (prémiový průchod 1)
     layerVersions: { ...layers, premium: 1 },
-    premiumType: 'fertile',
+    premiumType: 'confluence',
     localCell: { x: 0, y: 0 },
   });
   await settlements.create({
@@ -281,10 +282,10 @@ describe('umístění nováčka', () => {
     const [seat, second] = await s.settlements.listActive('player-n');
     expect(seat?.localCell).toBeNull();
     // umístění shluku krajinu nemění – sídelní sídlo si nechá seed i prémiový typ, ves syna průměrná
-    expect(seat).toMatchObject({ landscapeSeed: 2, premiumType: 'fertile' });
+    expect(seat).toMatchObject({ landscapeSeed: 2, premiumType: 'confluence' });
     expect(second).toMatchObject({ landscapeSeed: 3 });
     expect(second?.premiumType ?? null).toBeNull();
-    expect(await s.settlements.lastPremiumType('player-n')).toBe('fertile');
+    expect(await s.settlements.lastPremiumType('player-n')).toBe('confluence');
     expect(second!.worldCell!.x - seat!.worldCell!.x).toBe(1);
     expect(second!.worldCell!.y).toBe(seat!.worldCell!.y);
     for (const o of await s.settlements.occupiedCells()) {
@@ -375,7 +376,7 @@ describe('umístění nováčka', () => {
     for (const own of await s.settlements.listActive('player-n')) {
       expect(isDry(skeletonSlice(4242, own.worldCell!))).toBe(true);
     }
-    expect(seat).toMatchObject({ landscapeSeed: 2, premiumType: 'fertile' });
+    expect(seat).toMatchObject({ landscapeSeed: 2, premiumType: 'confluence' });
     expect(await startFree(s.deps, { playerId: 'player-n', now: NOW, today: TODAY })).toEqual({
       ok: false,
       reason: NEWCOMER_REASONS.placed,
@@ -396,8 +397,8 @@ describe('svobodný nováček bez vsi (world-skeleton.md)', () => {
     const isolated = await s.settlements.createSeat({
       ownerId: 'player-m',
       landscapeSeed: 5,
-      layerVersions: PREMIUM_SEAT_VERSIONS,
-      premiumType: 'fertile',
+      layerVersions: { ...PREMIUM_SEAT_VERSIONS, premium: 1 },
+      premiumType: 'confluence',
       localCell: { x: 0, y: 0 },
     });
     // typ sídla bez vsi hráči nepatří – při přesídlení se vybírá znovu
@@ -439,17 +440,17 @@ describe('svobodný nováček bez vsi (world-skeleton.md)', () => {
     const isolated = await s.settlements.createSeat({
       ownerId: 'player-m',
       landscapeSeed: 5,
-      layerVersions: PREMIUM_SEAT_VERSIONS,
-      premiumType: 'fertile',
+      layerVersions: { ...PREMIUM_SEAT_VERSIONS, premium: 1 },
+      premiumType: 'confluence',
       localCell: { x: 0, y: 0 },
     });
     s.settlements.withVillage.add(isolated!.id);
-    expect(await s.settlements.lastPremiumType('player-m')).toBe('fertile');
+    expect(await s.settlements.lastPremiumType('player-m')).toBe('confluence');
     expect((await startFree(s.deps, { playerId: 'player-m', now: NOW, today: TODAY })).ok).toBe(
       true,
     );
     const seat = (await s.settlements.findSeat('player-m'))!;
-    expect(seat).toMatchObject({ landscapeSeed: 5, premiumType: 'fertile', localCell: null });
+    expect(seat).toMatchObject({ landscapeSeed: 5, premiumType: 'confluence', localCell: null });
     expect(seat.skeleton ?? null).toBeNull();
     expect(isDry(skeletonSlice(4242, seat.worldCell!))).toBe(true);
   });

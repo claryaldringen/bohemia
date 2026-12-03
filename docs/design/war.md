@@ -305,7 +305,9 @@ a 12 vesničanů (8 dobrovolníků po 0,4, 4 nucení po 0,2 = 4,0), s kovárnou 
   středověku reálně chodilo po zemských stezkách právě kvůli neprůchodnosti lesa.“). Krajina se
   pro pochod dělí jen na **průchozí a neprůchozí** jako v 0 A.D. (Martin 16. 11. 2026) – trasa je
   nejkratší cesta průchozí krajinou, bez zdražování terénu. Neprůchozí: hustý les ([les](forest.md)
-  – Hustý les), voda mimo brody, skály, stavby. Hustým lesem vede jen **zemská stezka a pevná
+  – Hustý les), voda mimo brody, skály, stavby a svah prudší než 0,30 m/m, na který se nevyleze
+  (Martin 2. 12. 2026 – [landscape.md – Sráz je skála](landscape.md#sráz-je-skála); dřív až sráz
+  nad 0,45). Hustým lesem vede jen **zemská stezka a pevná
   cesta** (průchozí pruh). Kdo jde po pevné cestě nebo zemské stezce, jde × 1,5 rychleji
   ([cesty](roads.md), [obchod](trade.md)); trasa je ale sama nevyhledává (návrh Clauda).
   - Důsledek: ves v pasece uprostřed hustého lesa je pro vojsko i výpravu dosažitelná jen po

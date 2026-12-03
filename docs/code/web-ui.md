@@ -1554,18 +1554,21 @@ a `utek-do-hradiste.png`.
 
 ## Prémiová krajina v rozhraní
 
-Premium-landscapes.md – Co hráč vidí. Texty typů (krátký název, „hned“, „později“) a jediná věta
-jsou v `lib/premium-view.ts` (`PREMIUM_TEXTS`, `premiumIntroNotice`); portréty 19 typů
-`public/icons/premium/<typ>.png` z `tools/blender/icons.py` (`PREMIUM`).
+Premium-landscapes.md – Co hráč vidí. Texty 4 typů a 7 assetů (krátký název, „hned“, „později“)
+a jediná věta jsou v `lib/premium-view.ts` (`PREMIUM_TEXTS`, `PREMIUM_ASSET_TEXTS`,
+`premiumIntroNotice`); portréty `public/icons/premium/<typ|asset>.png` z `tools/blender/icons.py`
+(`PREMIUM` – ikony assetů jsou ikony dřívějších typů).
 
 - **Představení:** `usePremiumIntro` po připravení scény jednou za načtení pošle `premiumIntroNotice`
   (sídlo s `landscape.premium`, ves ještě není) do `NoticeLines` – řádek `premium-intro` s ikonou
   (`NoticeLine.icon`, `village-notice-icon`), mizí po `NOTICE_MS`.
-- **Výběr prvku:** cíl `{ kind: 'premium-site', type, site, index }` (`village-picking.ts`) z
-  `pickPremiumSite` (`lib/scene/premium-picking.ts` – obrys, osa žíly do `LINE_PICK_M`, bod do
-  `POINT_PICK_M`; plochy kolem vsi jen u bodu, brtě u úlů; řeka a stezka ne). `selectionDetails`
-  vrátí `premium-site` bez pohledu na ves; panel `PremiumSiteBody` (`hud/selection/premium.tsx`) –
-  `Portrait` ze složky `premium`, ikony `date` (hned) a `hourglass` (později), bez účinku zašedlé.
+- **Výběr prvku:** cíl `{ kind: 'premium-site', source, site, index }` (`village-picking.ts`) z
+  `pickPremiumSite` (`lib/scene/premium-picking.ts` – obrys, osa prvku do `LINE_PICK_M`, bod do
+  `POINT_PICK_M`; plochy kolem vsi jen u bodu, brtě u úlů; řeka a stezka ne). `source`
+  (`PremiumSource`) – prvek assetu (ložisko, náplav, rudiště, hliniště, lom, brtě, honitba)
+  ukazuje asset, ostatní typ mapy (`premiumSiteSource`). `selectionDetails` vrátí `premium-site`
+  bez pohledu na ves; panel `PremiumSiteBody` (`hud/selection/premium.tsx`) – `Portrait` ze složky
+  `premium` (`premiumSourceIcon`), ikony `date` (hned) a `hourglass` (později), bez účinku zašedlé.
 - **Minimapa:** `premiumMinimapMarks` (scene.md – Prémiové krajiny ve scéně).
 - **Testy:** `premium-view.test.ts`, `premium-picking.test.ts`, `PremiumSitePanel.test.tsx`
   (statický render panelu), `NoticeLines.behavior.test.tsx` (hláška při prvním vstupu).

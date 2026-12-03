@@ -117,19 +117,118 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   převyšuje terén jen vizuálně. Tamtéž rozsah přiblížení kamery `CAMERA_ZOOM_M` (výchozí 120 m
   a nejblíž 50 m jako v 0 A.D.) – řídí se jím i mix zvuků.
 
+- **Skalní stěny** (landscape.md – Skalní stěny, 30. 11. 2026): `render-surface.ts` –
+  `sharpenCliffWalls` po korytu a břehách přeskládá pás svahu každé stěny (`cliffQueryOf` z jádra –
+  osa stěny, směr dolů, poloviční šířka pásu, převýšení): bod v pásu vezme výšku z místa, kam ho
+  posune zostřený profil `cliffDescent` (plošina klesne o 5 % převýšení, čelo 3–6 m široké, vydutý
+  suťový svah 12 %; nad 15 m výšky čela – převýšení nad 18 m – připadne zbytek plošině a suti
+  v poměru 5 : 12) – výška se jen přesouvá napříč pásem, takže nevznikne val ani prohlubeň a na
+  koncích pásu i stěny (`endFadeM`) plynule naváže. Stromy, výchozy, postavy i pick stojí na
+  vykresleném povrchu (`groundHeight` = `surface.heightAt`), proto se nic nevznáší ani nezakope;
+  čelo nechá vrstva překážek holé (`clearCliffFaces`). `ground-layers.ts` – `CLIFF_ROCK`: skála na
+  čele a 2,5 m za hranou, štěrk na horní části suťového svahu – v lese i na louce; šířka suti se
+  podél stěny vlní (`screeWave`) a ke koncům stěny zužuje, ať suť nekončí rovným řezem. **Skála na
+  strmé ploše** (Martin 30. 11. 2026: „některé stěny mají texturu lesa“ – čelo je ve splat mapě
+  1–2 texely, les nad ním do něj prosákl, a vrstva `rocky` je kamenitá půda s trávou, ne skála):
+  `terrain-shader.ts` – `CLIFF_FACE`, `terrainCliffCode` – plocha strmější než mez srázu
+  (Martin 1. 12. 2026, landscape.md – Sráz je skála: `STEEP_SLOPE` 0,45 m/m ×3 ≈ 53,5°, normála
+  trojúhelníku `y` pod 0,595 – `sceneNormalY`; přechod od 85 % meze ≈ 49°, `y` 0,657) je vrstvená
+  skála `cliff-rock.jpg` (0 A.D.
+  `stone_temperate_01`, textura výchozů `rock-ridge`) ze strany bez ohledu na splat mapu a bez
+  stínu stromů – 16. sampler terénu. Vysoká stěna hlubokého údolí (landscape.md – Skalní stěny,
+  `CLIFF_WALLS.tall`) má ve vrstvě překážek čelo až 40 m a 12 m široké (scéna ho sníží –
+  `CLIFF_RELIEF`), plošina nad ním a suť pod ním jsou mírné. Scéna má výšky ×3 (`HEIGHT_SCALE`) –
+  herní svah nad 6,75 m na políčko (sráz) je ve scéně skála; terén scény je bikubický, sklon
+  trojúhelníku se proto od herního (bilineárního) místy liší – přechod pod mezí to schová.
+  Čelo není rovná deska ani varhany (Martin 1. 12. 2026: „Ta rovná skalní stěna v českých
+  podmínkách vypadá divně.“): `render-surface.ts` – `CLIFF_JAG`, `cliffJagM` ho podél stěny
+  posouvá napříč o ± 0,4 poloviční šířky čela po kvádrech (`blockWave` – dvě řady kvádrů 8 a 21 m,
+  spára 30 % délky kvádru, ke krajům pásu nic); stejný posun bere suť ve splat mapě.
+  `CLIFF_RELIEF`, `cliffReliefAt` – výška čela se podél stěny mění (tři vlny 37, 14 a 6 m, fáze
+  podle klíče stěny): 0,35–1 × výška čela, nejvýš 10 m (ve scéně ×3 ≈ 10–30 m); na části délky
+  římsa (vlna 41 m nad 0,15–0,55). `cliffReliefDescent` – profil jako `cliffDescent`, ale plošina
+  nad čelem klesá vypoukle (zaoblená hrana), čelo s římsou má dva stupně (pás čela širší o 80 %)
+  a zbytek převýšení připadne suťovému svahu. **Vzhled skály**
+  (Martin 1. 12. 2026 – sráz byl „velká tmavá, jednolitá a hladká plocha“; landscape.md – Sráz je
+  skála, vzhled; návrh Clauda – česká skála): příčina tmy bylo světlo, ne textura – čelo
+  odvrácené od slunce (slunce svítí od +x, +z) dostalo jen polokouli 0,5 se zemí 0,32, tj. ≈ 0,33
+  světla proti ≈ 1,06 roviny (soutok seed 58: pixel skály 42/43/37 proti průměru textury
+  131/125/102), další ≈ 15 % ubraly šmouhy a mech a kontrast 1,1; opar je tam zanedbatelný.
+  `terrain-shader.ts` – `CLIFF_LIGHT`: normála osvětlení se na skále ohne k obloze (`lift` 0,85 –
+  obloha a odraz z údolí; mění se s denní dobou a ročním obdobím jako ostatní světlo, čelo ke
+  slunci skoro beze změny), `terrainCliffLightCode` v `CUSTOM_FRAGMENT_BEFORE_LIGHTS`
+  (terrain-material.ts). `CLIFF_ROCK_LOOK`: textura se z 55 % odbarví k teple šedé a zesvětlí
+  1,35×, skvrny zvětrání, šmouhy, lišejník a mech. `CLIFF_JOINTS` + `cliffPattern` (v rovině čela –
+  podle `terrainSide` z–y či x–y, `u` podél, `y` výška): velká žebra a věže nese geometrie
+  (**Tvar skály** níž), textura jen drobnější odlučnost – svislé pukliny po ≈ 11 m (klikaté,
+  část slabých – bloky splývají) dělí skálu na zaoblené bloky, blok se láme na nepravidelné
+  lomové plochy ≈ 12 m (buňky kolem náhodných bodů, pukliny jen na části hran), vodorovné lavice
+  ≈ 7 m (nestejně tlusté, jen barvou a světlejší horní hranou) – bez pravidelných spár: kvádry
+  s čarami (první pokus) dělaly zeď z kvádrů. `CLIFF_BUMP`: drobný reliéf normálou – blok
+  vystupuje až 1,2 m (dřív pilíř 5 m – velký tvar teď dělá geometrie a pilíře textury by s ní
+  nesouhlasily), lomová plocha natočená až ± 0,42, hrana lavice zaoblená, spodek podříznutý,
+  drobné hrbolky; drobný reliéf slábne nad 0,6–2 m na pixel (třpyt z dálky). **Tvar skály**
+  (Martin 1. 12. 2026: „V Česku obvykle takhle hladké skalní stěny nejsou.“; landscape.md – Sráz
+  je skála, tvar): `steep-relief.ts` – `roughenSteepSlopes` (v `buildRenderSurface` po
+  `sharpenCliffWalls`) posune body sítě scény svisle jen na srázu: mřížka sítě je mřížka sklonu
+  jádra (`SLOPE_GRID_PER_TILE`), sráz = `slopeAtGrid` nad `STEEP_SLOPE` jako `isSteepAt`. Váha
+  0 do 1,5 bodu sítě od bodu mimo sráz (vzdálenost 8-okolím), plná od 3,5 bodu – bod mimo sráz
+  i všechny body jeho čtverců sítě mají výšku beze změny, takže stromy okraje lesa (pole lesa –
+  sráz je mimo les), kameny, cesty a stavby mimo sráz stojí jako dřív (test
+  `steep-relief.test.ts`). `STEEP_RELIEF`: žebra z hodnotového šumu (26 a 13 m) zprůměrovaného
+  po spádnici ± 16 m (9 vzorků – žebro běží dolů po svahu, šum ve světových souřadnicích, takže
+  zakřivený sráz nemá zlom fáze), kontrast podle směrodatné odchylky na mapě (věže asi čtvrtina
+  bodů, širší žleby), vrstevnice se posune vodorovně až o ± 14 m (nejvýš 35 % šířky srázu po
+  spádnici – měřeno pochodem po spádnici k okraji srázu), svisle sklon × posun; zdvih se jednou
+  vyhladí 3 × 3 (věž bez špičky). Dole (od 60 % šířky) se žleb zvedne v suťový kužel. Stupně po
+  6 m herní výšky (stupeň 40 % délky, střed schodu na průměru, hrana se vlní po ≈ 70 m) z 75 %,
+  na stěně se sklonem 0,8–1,4 slábnou (síť by je nevykreslila). U vody nejníž hladina + 0,3 m;
+  v pásu skalní stěny masivu (`cliffs.at` – `CLIFF_JAG`, `CLIFF_RELIEF`) reliéf mizí, ke krajům
+  pásu plynule. `RenderSurface.steep` nese body, váhu, žebro, polohu napříč srázem a směr spádu.
+  Pick (`terrain-pick.ts`) čte vrcholy sítě terénu, které jsou z těchže výšek, `heightAt`
+  (stromy, kameny `cliff-rocks`, dekorace) také – nic neplave ani se nezaboří víc než dřív
+  (bilineární `heightAt` × trojúhelník sítě ve čtverci); pěšiny a vozy na sráz nevedou. Obrys
+  rozbijí skály 0 A.D. (`steepRockDecor`, `STEEP_ROCKS` – mřížka po 2 bodech sítě, los ze seedu
+  vrstvy překážek): `rock-tower` na horní třetině věží a žeber, `rock-ridge` delší stranou po
+  vrstevnici na žebrech, `rock-moss-2` dole ve žlebech; skupina `cliff` (vlastní meshe
+  `decor-<model>-cliff` bez id, ořez po čtvercích přes předponu `decor-`), skoro svisle
+  (`CLIFF_ROCK_TILT` 0,2) a zabořené podle sklonu (`sinkM` – `DecorPlacement`), odstín do šedé
+  skály terénu. Jen vzhled scény, ne vrstva překážek. Cena (`measure-scenery-culling.ts`,
+  `PREMIUM=mountain-pass`, `STEEP_ROCKS=0/1`): +3 draw cally, desítky až stovky instancí (Skalní
+  meandr seed 1 ≈ 330 skal ≈ 17 k trojúhelníků); stavba sítě +≈ 15–35 ms. `CLIFF_LEDGE`:
+  na méně strmé části skály (normála `y` 0,15–0,5) na horních hranách lavic a místy tráva se
+  sutí (`grass` + `rocky` shora) – míchá se do země před ročním obdobím. `CLIFF_EDGE`: hranice
+  skály podle šumu (≈ 8 m) přesahuje až k 70 % meze (nad mezí je skála vždy celá), strmost bere
+  strmější z normály trojúhelníku a vrcholové (vrcholová je plynulá – hranice se neláme po
+  trojúhelnících), za skálou do 55 % meze místy suť s trávou. Žádný sampler navíc (znovu čte
+  `cliffRock`, `layer0`, `layer10`), v podmínce skály jen čtení s gradientem a žádné derivace
+  (WGSL). Plocha korun
+  lesa (`forest-canopy.ts`) nad čelem a pasekou lomu zapadne pod zem jako u paseky
+  (`cliffClearingOf`; `CLIFF_START_M` / `CLIFF_FULL_M`) – jinak by kopírovala svislé čelo o 6 m
+  výš a zakryla skálu roztaženou texturou korun. U srázu nad `STEEP_SLOPE` to dělá samo pole lesa:
+  sráz je v něm mimo les (`obstacleForestField` – okraj lesa i na hranách srázu, landscape.md
+  v code), plocha korun tam začíná za řadami 3D stromů okraje (`CANOPY_START_M`) jako u každé
+  hranice lesa. Skála a štěrk se na strmé ploše mapují ze strany
+  (`terrain-shader.ts` – `terrainSteepLayer`, Vzhled terénu). Výchozy na hraně a suť jsou ve vrstvě
+  překážek (`cliff-rocks.ts`).
 - **Vzhled terénu:** `render-surface.ts` zjemní výšky 4× (Catmull-Rom) a vyhloubí hladké koryto
   podél vyhlazené osy potoka (`streamCenterline` z jádra) – tůně hlubší, mělčiny mělké, vnitřní strana
   oblouku mělčí s náplavem; `terrain-material.ts` míchá 11 textur podle splat map
   (`ground-layers.ts`, dno potoka podle proudu: štěrk, písek, bahno) pluginem pro GLSL i WGSL –
-  i se stínem je to 15 samplerů, WebGL 2 zaručuje 16 (další vrstva = pole textur). Vrstvu
+  i se stínem a skálou strmých ploch (`cliffRock`) je to 16 samplerů (ověřeno v efektu terénu 1. 12. 2026 – 3 splat, 11 vrstev, `cliffRock`, stínová mapa slunce), WebGL 2 zaručuje právě 16 (další vrstva = pole textur). Vrstvu
   shader čte **jen při nenulové váze** v pixelu (`terrain-shader.ts` – kód GLSL i WGSL z jedné
   tabulky, `textureGrad` / `textureSampleGrad` s derivacemi x, z spočtenými před podmínkami;
-  obvykle 2–4 vrstvy z 11). Novou vrstvu přidat do `TERRAIN_LAYER_SLOTS`. Louky podle
+  obvykle 2–4 vrstvy z 11). Novou vrstvu přidat do `TERRAIN_LAYER_SLOTS`. Štěrk a kamenitá půda
+  (`steep`) se na strmé ploše (normála trojúhelníku z derivací polohy, `y` pod 0,8, plně pod 0,5 –
+  `STEEP_NORMAL_Y`) čtou ze strany – svislé roviny x–y a z–y (`terrainSideLayer`, ostřejší váhy,
+  většinou jedno čtení) – rovinné mapování podle x, z by čelo skalní stěny roztáhlo do svislých
+  pruhů; na mírném terénu beze změny, žádný vertex buffer ani sampler navíc. Louky podle
   tvaru terénu (`buildRelief` z jádra): kamenitá půda a skalní výchozy kde je prudký svah nebo
   ostrý hřbet (`rockinessAt`, jako útesy 0 A.D. podle sklonu), sušší tráva na svazích ke slunci
   (`SUN_RAYS` v jádru, stejný směr jako `SUN_DIRECTION` scény), ostrůvky kvetoucí louky.
   Hranici lesa vyhlazuje a zvlňuje `buildForestField` (jádro, znaménková vzdálenost od
-  hranice). **Scéna kreslí stromy, keře a kameny z vrstvy překážek** (`obstacle-scenery.ts`
+  hranice); scéna bere pole vrstvy překážek (`obstacleForestField` – u vrstvy 2 je sráz mimo les)
+  a podle něj kreslí plochu korun, lesní půdu, podrost, zvuky lesa a zvěř. **Scéna kreslí stromy, keře a kameny z vrstvy překážek** (`obstacle-scenery.ts`
   je rozdělí na 3D stromy, impostory a dekorace; rozmisťovače jsou v `landscape/obstacles/`).
   **Okraj lesa** jsou 2–3 husté řady 3D stromů z 0 A.D. (`forest-trees.ts`, do 18 m od
   hranice) + lem a ojedinělé stromy v louce; **vnitřek** (od 10 m) jsou impostory (`impostors.ts`) –
@@ -154,6 +253,24 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   (`decor-placement.ts`: rákos, orobinec, lekníny, kmeny v potoce – zůstávají ve scéně). Modely
   načítá `instanced-model.ts` (thin instances, s id překážek), převod z 0 A.D. přes
   `tools/blender/decor.json`.
+  **Podrost a kamínky** (`ground-decor.ts`, návrh Clauda, Martin 29. 11. 2026 – po vzoru 0 A.D.,
+  podmínka změřit výkon): ozdoby bez herní funkce a bez id, počítané ve scéně z krajiny
+  (`planScenery`) – vrstva překážek, její verze ani zlaté otisky se nemění. `understoryPlacements`
+  = nízké keříky (`underbrush-1/2`, 0,22–0,4 násobku) v lemu lesa −4 … +4 m od hranice
+  (`ForestField.distanceAt` je záporná v louce; pod korunami by je kamera neviděla), řídnou
+  směrem do louky (`UNDERSTORY_BANDS`, rozteč 3,5 m), ve shlucích (šum ≈ 30 m), mimo vodu a sráz (`isSteepAt`); jde do vlastního meshe
+  `decor-<model>-floor` (`DecorPlacement.group: 'floor'`), protože model sdílí s keři překážek
+  a mesh s id by se neskrýval tvarem. `pebblePlacements` = shluky 2–4 kamínků (`pebbles-1/2`,
+  0,4–1 m; zdroj `stone_granite_sm_b`, `wrld_rock_1`) na březích potoka a řek (víc u rychlé
+  vody a v tůních), na skalnatých místech (`Relief.rockinessAt` ≥ `ROCKY_MIN`) a kolem skal
+  a balvanů z vrstvy překážek. **Skrývání:** instance bez id mizí pod stavbami, poli, hřbitovy,
+  sady a svatyněmi (`InstanceHider` – `hideShapes`) a navíc v pasece a v průseku stezky
+  (`HideRule` z `LandscapeScene.groundDecorRule`: `clearingDistance` ≤ 0, `swathDistance` ≤ 0;
+  maska se přepočítá jen při změně klíče). Roční období: `pebbles` jako kameny (sníh),
+  podrost jako ostatní podrost (`season-foliage.ts`). Cena měřená
+  `measure-scenery-culling.ts` (`GROUND_DECOR=0` = bez nich): +4 draw cally (podrost 2 meshe,
+  kamínky 2), ve výchozím záběru (16 × 16, odstup 120 m) +3 až +5 % trojúhelníků (seedy 1138310652,
+  42, 7).
 
 - **Ořez podle záběru po čtvercích** (`scenery-chunks.ts` čisté funkce, `scenery-culling.ts`
   adaptér): krajina 16 × 16 čtverců po ≈ 120 m (`SCENERY_CHUNKS`). Každý mesh s nehybnými
@@ -591,6 +708,23 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   na jižní straně, skupina se žebříky (přinesla je – `Fighter.ladder`) a skupina s ohněm (dříví
   vsi 40 m před hradbou – `BattleField.fuel`); test `__tests__/dev-battle-walls.test.ts`.
 
+- **Mokřady v nivě a prameniště ve scéně** (landscape.md – Jezírka, mokřady a prameniště; data
+  `wetlandsOf` / `springsOf`; `wetland-water.ts`): tůňka je políčko vody mimo osu potoka. Terén
+  výškové sítě se do ní sklopí (`carveWetlands` v `buildRenderSurface` – nepravidelný obrys
+  `pondRadius`, hladina na nejnižším místě kruhu 9 m kolem prohlubně, společná pro celý mokřad,
+  ≈ 0,3 m pod okolím; mísa hluboká ≈ 1,35 m uprostřed, břeh stoupá do 2,2× poloměru, takže stěna nevznikne;
+  hloubka v shaderu v metrech, tmavá voda; rákos na břehu a kameny u zdroje prameniště v
+  `wetlandDecor`) a hladinu kreslí `createWaterMesh` (`water.ts`)
+  **stejným materiálem a shaderem jako potok** – `wetlandWaterPatch` přidá do sítě vody vějíře
+  tůněk (stojatá kalná voda, led jako u tůní) a blány stružek prameništ (`RenderSurface.wetlands`).
+  Stružka (`springRivulet`, osa z políček stružky z jádra, zjemněná) je souvislý pás hustě
+  vzorkovaný po 1 m, výška každého vrcholu = vykreslený terén (`terrainMeshHeight`) + 0,1 m,
+  takže se nenoří po kouscích; v suchu vyschne. Obtisky `wetland-shores`
+  (bahnitý břeh, jeden mesh pro všechny tůňky – `mergeGrids`) a `wetland-rivulets` (bahnitý
+  pás pod stružkou); rákosí a orobinec na mokré louce `wetlandDecor` (skupina `site`,
+  `landscape-build.ts`). Hladiny tůněk jsou v jednom meshi `water` (draw cally +0), břehy
+  a stružky +1–2.
+
 - **Prémiové krajiny ve scéně** (landscape.md – Prémiové krajiny ve scéně): řeka jde stejnou
   cestou jako potok – `RenderSurface.stream` = `watersCenterline` (body osy potoka),
   `RenderSurface.river` = všechny řeky dohromady (`riverCenterline`, dotazy na koryto),
@@ -598,23 +732,27 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   ryb a zvuk: `decorPlacements(l, stream, rivers)`, `fishSchools`, `AmbientEnvironment.rivers`),
   výšková síť přes `nearestWaterPair` s hlubším korytem řeky (`RIVER_DEPTH_M`). Shader hladiny počítá led jen při
   `seasonB.w > 0` (v létě stejný výsledek, voda o ≈ 45 % levnější – řeka ji nezdraží). Prvky
-  typu kreslí `premium-sites.ts` (`PremiumSites`, v `setLandscape`) z čistých funkcí
-  `premium-sites-layout.ts`: obtisky (`premiumDecals` – náplav, rudiště, hliniště, slanisko, lom,
-  žíla, stružka, přístaviště, stezka `route`, zvěřní stezky, kaliště, místo úlů), dřevo a tůňky
-  (`premiumProps` – molo a člun, kůly brodu, klátové úly na okraji lesa u brtí – `beeYard`, kůl na
-  mohyle, tůňky), ozdoby z modelů dekorací (`premiumDecor` – mohyla v sedle, kamenný kruh na
-  posvátné hoře, rákosí mokřadu; `DecorPlacement.group` `site` = vlastní mesh bez id), odstín skal
-  (`premiumRockTint` – `ore` / `limestone`, meshe `decor-<model>-<skupina>`) a louky
-  (`premiumMeadow` → 4. parametr `groundWeights`). Horský průsmyk: vnější svah hor dobíhá k terénu
-  na okraji mapy už v generátoru (`sculptPass` v `premium/relief.ts`), scéna terén nemění;
+  typu a assetů kreslí `premium-sites.ts` (`PremiumSites`, v `setLandscape`) z čistých funkcí
+  `premium-sites-layout.ts` podle druhu prvku (ne podle typu mapy – prvky assetů i na mapě bez
+  typu): obtisky (`premiumDecals` – náplav, rudiště, hliniště, lom,
+  výchoz horní rudy průsmyku `premium-ore-outcrop` (`PremiumSite.outcrop` – drť místo bahna, bez
+  kalužín), drť pod zlatými výchozy, stezka `route`, zvěřní stezky, kaliště, místo úlů), dřevo a tůňky
+  (`premiumProps` – kůly brodu, klátové úly na okraji lesa u brtí – `beeYard`, kůl na
+  mohyle, rezavé louže), ozdoby z modelů dekorací (`premiumDecor` – mohyla v sedle, rákosí
+  mokřadu, rezavé skalky výchozu rudy `addOutcrop` ve skupině `ore`; `DecorPlacement.group` `site` = vlastní mesh bez id) a odstín skal
+  (`premiumRockTint` – `ore` / `limestone`, meshe `decor-<model>-<skupina>`). Horský průsmyk: masivy jsou nejvyšší na okraji
+  mapy a pokračují za něj už v generátoru (`sculptPass` v `premium/relief.ts`), scéna terén nemění;
   kamera se nezaboří do svahu (`cameraTerrainLift` v `camera-input.ts` – cíl se zvedne, kamera
   4 m nad terénem). Minimapa: `premiumMinimapMarks` / `drawMinimapPremium` (`PREMIUM_COLORS`).
   Průměrná krajina bit po bitu jako dřív (výšková síť, ozdoby, ryby, povrch, minimapa i snímky).
-  Náhled `/dev/landscape?seed=42&premium=<typ>` – odkazy 19 typů a „průměrná“, pohled na hlavní
-  prvek (`premiumFocus` – kamera od vsi k prvku, `moveCameraTo(x, z, radius, alpha)`), tlačítka
-  **Prvek** a **Obrysy prvků** (`app/dev/landscape/dev-premium.ts`).
+  Náhled `/dev/landscape?seed=42&premium=<typ>` – výběr 4 typů a „průměrná“, assety na průměrné
+  suché mapě `?assets=<asset>,…` (`parseAssets`, select **Asset**; velikost `defaultAsset`), pohled
+  na hlavní prvek typu, bez typu prvního assetu (`premiumFocus` – kamera od vsi k prvku,
+  `moveCameraTo(x, z, radius, alpha)`), tlačítka **Prvek** a **Obrysy prvků**
+  (`app/dev/landscape/dev-premium.ts`).
   Výběr prvku kliknutím: `pickPremiumSite` (`premium-picking.ts`) v `pickTarget` až po
-  `pickVillageTarget` (nic ze vsi pod kurzorem) – cíl `premium-site` (typ, druh, pořadí prvku),
+  `pickVillageTarget` (nic ze vsi pod kurzorem) – cíl `premium-site` (komu prvek patří – typ, nebo
+  asset podle druhu prvku `premiumSiteSource`; druh, pořadí prvku),
   obrys výběru nekreslí (web-ui.md – Prémiová krajina v rozhraní).
 
 - **Řeky kostry světa ve scéně** (landscape.md – Kostra světa na mapě): voda, koryto, břehy

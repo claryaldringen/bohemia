@@ -1,10 +1,11 @@
 import { and, asc, desc, eq, exists, isNotNull, isNull, or, sql } from 'drizzle-orm';
-import type {
-  NewSettlement,
-  OccupiedCell,
-  PremiumType,
-  Settlement,
-  SettlementRepository,
+import {
+  premiumTypeOf,
+  type NewSettlement,
+  type OccupiedCell,
+  type PremiumType,
+  type Settlement,
+  type SettlementRepository,
 } from '@bohemia/game';
 import type { Database, Executor } from '../client';
 import { house, settlement, village } from '../schema';
@@ -20,7 +21,8 @@ function toSettlement(row: SettlementRow): Settlement {
     layerVersions: row.layerVersions,
     worldCell: row.gridX === null || row.gridY === null ? null : { x: row.gridX, y: row.gridY },
     localCell: row.localX === null || row.localY === null ? null : { x: row.localX, y: row.localY },
-    premiumType: row.premiumType,
+    // uložený typ, který zanikl (premium-landscapes.md), se načte jako sídlo bez prémie
+    premiumType: premiumTypeOf(row.premiumType),
     skeleton: row.skeleton,
     createdAt: row.createdAt,
   };
@@ -55,7 +57,10 @@ export function hasVillage(db: Executor): ReturnType<typeof exists> {
   );
 }
 
-/** Kolik hráčů má který prémiový typ (`premiumTypeCounts` – i v transakci umisťování). */
+/**
+ * Kolik hráčů má který prémiový typ (`premiumTypeCounts` – i v transakci umisťování); zaniklé typy
+ * se nepočítají.
+ */
 export async function premiumTypeCountsOf(
   db: Executor,
 ): Promise<Partial<Record<PremiumType, number>>> {
@@ -67,13 +72,18 @@ export async function premiumTypeCountsOf(
     .from(settlement)
     .where(and(isNotNull(settlement.premiumType), isNotNull(settlement.premiumOwnerId)))
     .groupBy(settlement.premiumType);
-  return Object.fromEntries(rows.flatMap((r) => (r.type ? [[r.type, r.players]] : [])));
+  return Object.fromEntries(
+    rows.flatMap((r) => {
+      const type = premiumTypeOf(r.type);
+      return type ? [[type, r.players]] : [];
+    }),
+  );
 }
 
 /**
  * Typ, který hráč dostal (`lastPremiumType`): i archivovaná a převedená sídla – typ patří hráči,
  * ne mapě, kterou zrovna drží; ale jen sídla s vsí nebo archivovaná – typ sídla, na kterém hráč
- * ještě nezaložil ves (odříznutý nováček před přesídlením), mu nepatří.
+ * ještě nezaložil ves (odříznutý nováček před přesídlením), mu nepatří. Zaniklý typ = null.
  */
 export async function lastPremiumTypeOf(
   db: Executor,
@@ -91,7 +101,7 @@ export async function lastPremiumTypeOf(
     )
     .orderBy(desc(settlement.createdAt))
     .limit(1);
-  return row?.type ?? null;
+  return premiumTypeOf(row?.type);
 }
 
 /** Drizzle adaptér portu SettlementRepository – archivovaná sídla (`archived_at`) nevrací. */

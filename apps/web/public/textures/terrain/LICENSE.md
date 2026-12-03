@@ -12,22 +12,23 @@ a přebarvené na pryskyřník, zvonek a hvozdík) – skript `tools/blender/flo
 Upravené soubory jsou šířeny pod stejnou licencí CC BY-SA 3.0. Licence se týká jen těchto
 souborů, ne zbytku hry Bohemia.
 
-| Soubor                    | Původní soubor (art/textures/terrain/types/temperate/)                    |
-| ------------------------- | ------------------------------------------------------------------------- |
-| `grass-lush.jpg`          | `grass_04.png`                                                            |
-| `grass.jpg`               | `grass_01.png`                                                            |
-| `grass-dirt.jpg`          | `grass_dirt_01.png`                                                       |
-| `shore.jpg`               | `grass_mud_01.png`                                                        |
-| `mud.jpg`                 | `mud_01.png`                                                              |
-| `forest-floor.jpg`        | `forestfloor_003.png`                                                     |
-| `grass-normal.jpg`        | `grass_02_norm.png`                                                       |
-| `grass-dirt-normal.jpg`   | `grass_dirt_01_norm.png`                                                  |
-| `shore-normal.jpg`        | `grass_mud_01_norm.png`                                                   |
-| `mud-normal.jpg`          | `mud_01_norm.png`                                                         |
-| `forest-floor-normal.jpg` | `forestfloor_003_norm.png`                                                |
-| `canopy.jpg`              | render ze stromů v `public/models/trees/`                                 |
-| `gravel.jpg`              | `../shoreline_stoney_a.png` (převedeno do JPEG)                           |
-| `sand.jpg`                | `../medit_sand_wet.dds` (převedeno do JPEG)                               |
-| `grass-dry.jpg`           | `../grass_field_a.png`                                                    |
-| `rocky.jpg`               | `../temp_highlands.dds` (převedeno do JPEG)                               |
-| `grass-flowers.jpg`       | `grass_01.png` + `art/textures/skins/gaia/flowers_daisies.dds` (viz níže) |
+| Soubor                    | Původní soubor (art/textures/terrain/types/temperate/)                             |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| `grass-lush.jpg`          | `grass_04.png`                                                                     |
+| `grass.jpg`               | `grass_01.png`                                                                     |
+| `grass-dirt.jpg`          | `grass_dirt_01.png`                                                                |
+| `shore.jpg`               | `grass_mud_01.png`                                                                 |
+| `mud.jpg`                 | `mud_01.png`                                                                       |
+| `forest-floor.jpg`        | `forestfloor_003.png`                                                              |
+| `grass-normal.jpg`        | `grass_02_norm.png`                                                                |
+| `grass-dirt-normal.jpg`   | `grass_dirt_01_norm.png`                                                           |
+| `shore-normal.jpg`        | `grass_mud_01_norm.png`                                                            |
+| `mud-normal.jpg`          | `mud_01_norm.png`                                                                  |
+| `forest-floor-normal.jpg` | `forestfloor_003_norm.png`                                                         |
+| `canopy.jpg`              | render ze stromů v `public/models/trees/`                                          |
+| `gravel.jpg`              | `../shoreline_stoney_a.png` (převedeno do JPEG)                                    |
+| `sand.jpg`                | `../medit_sand_wet.dds` (převedeno do JPEG)                                        |
+| `grass-dry.jpg`           | `../grass_field_a.png`                                                             |
+| `rocky.jpg`               | `../temp_highlands.dds` (převedeno do JPEG)                                        |
+| `grass-flowers.jpg`       | `grass_01.png` + `art/textures/skins/gaia/flowers_daisies.dds` (viz níže)          |
+| `cliff-rock.jpg`          | `art/textures/skins/gaia/stone_temperate_01.png` (textura modelu `rock-ridge.glb`) |

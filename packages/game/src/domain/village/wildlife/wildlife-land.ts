@@ -2,13 +2,16 @@
 // Počítá se jen při převodu a 1. 5. – jednou ročně, ne po dílech.
 
 import {
+  hasOakForest,
   riverCenterlines,
   streamCenterline,
   surfaceAt,
   tileCenterWorld,
   type Landscape,
 } from '../../landscape';
+import { premiumSites } from '../core/premium-effects';
 import { villageOrigin } from '../placement/placement-squares';
+import { pointInPolygon } from '../placement/polygon';
 import { villageLandSquares } from '../placement/squares';
 import type { VillageState, WildlifeLand } from '../types';
 import { WILDLIFE_LAND } from '../rules/rules-wildlife';
@@ -180,16 +183,58 @@ function scanFrom(
     }
   }
   const patches = bigPatches(forest, size, Math.ceil(WILDLIFE_LAND.minPatchHa / cellHa));
+  const huntTiles = huntForestTiles(landscape, taken, woodTiles);
   return {
     land: {
       forestHa: patches.count * cellHa,
       openHa: open * cellHa,
       waterHa: water * cellHa,
       pools: poolsInReach(landscape, origin, reach2),
+      // jen krajina s honitbou – ostatní vsi mají stav beze změny
+      ...(huntTiles > 0 ? { huntHa: huntTiles * cellHa } : {}),
+      // jen mapa s lužním lesem a doubravami (wildlife.md – Lužní les a doubravy)
+      ...(hasOakForest(landscape) ? { oakForest: true as const } : {}),
     },
     forest: patches.mask,
     rect: { x0, x1, y0, y1 },
   };
+}
+
+/**
+ * Políčka lesa honitby prémiové krajiny (wildlife.md – Honitba): celá honitba, i za dosahem 1 km
+ * (honitba leží dál než 600 m od vsi a patří k ní celá) – povrch les nebo les vsi uvnitř obrysu,
+ * bez čtverců vsi a obydlí. Krajina bez honitby 0.
+ */
+function huntForestTiles(landscape: Landscape, taken: Uint8Array, woodTiles: Uint8Array): number {
+  let count = 0;
+  for (const site of premiumSites(landscape, 'hunting-ground')) {
+    const outline = site.outline;
+    if (!outline || outline.length < 3) continue;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const [x, z] of outline) {
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minZ = Math.min(minZ, z);
+      maxZ = Math.max(maxZ, z);
+    }
+    const lo = tileOfPoint(landscape, { x: minX, z: minZ });
+    const hi = tileOfPoint(landscape, { x: maxX - 1e-6, z: maxZ - 1e-6 });
+    if (lo < 0 || hi < 0) continue;
+    const size = landscape.size;
+    for (let y = Math.floor(lo / size); y <= Math.floor(hi / size); y++) {
+      for (let x = lo % size; x <= hi % size; x++) {
+        const index = y * size + x;
+        if (taken[index]) continue;
+        if (surfaceAt(landscape, x, y) !== 'forest' && !woodTiles[index]) continue;
+        const c = tileCenterWorld(landscape, x, y);
+        if (pointInPolygon([c.x, c.z], outline)) count++;
+      }
+    }
+  }
+  return count;
 }
 
 /**

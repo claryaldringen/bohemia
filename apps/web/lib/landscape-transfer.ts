@@ -1,10 +1,14 @@
-import type {
-  Landscape,
-  ObstacleLayerSeed,
-  PremiumType,
-  Promontory,
-  SkeletonSlice,
-  StreamPoint,
+import {
+  isPremiumAsset,
+  type Landscape,
+  type ObstacleLayerSeed,
+  type PlacedPremiumAsset,
+  type PremiumType,
+  type Promontory,
+  type SkeletonSlice,
+  type Spring,
+  type StreamPoint,
+  type Wetland,
 } from '@bohemia/game';
 
 /** Čísel na bod osy potoka: x, y, levá a pravá poloviční šířka, hladina, mělčina (0/1). */
@@ -43,8 +47,16 @@ export interface LandscapeTransfer {
    * vpravo); jen terén 2, u terénu 1 chybí.
    */
   banks?: string;
+  /**
+   * Base64 Float32 little-endian – osa přítoku potoka (soutok potoků, `Landscape.tributary`) po
+   * STREAM_FIELDS číslech na bod, jako osa potoka; u mapy bez soutoku chybí.
+   */
+  tributary?: string;
   /** Ostrožny (terén 2); u terénu 1 chybí. */
   promontories?: readonly Promontory[];
+  /** Mokřady v nivě a prameniště (terén 2, políčka); u terénu 1 chybí. */
+  wetlands?: readonly Wetland[];
+  springs?: readonly Spring[];
   /**
    * Base64 Float32 little-endian – osa řeky prémiové krajiny po STREAM_FIELDS číslech na bod,
    * jako osa potoka; u krajiny bez řeky chybí.
@@ -57,6 +69,8 @@ export interface LandscapeTransfer {
    * u mapy bez řeky kostry chybí.
    */
   rivers?: readonly RiverTransfer[];
+  /** Ramena pásu meandrů říční nivy v `rivers` (`Landscape.riverArms`); jinak chybí. */
+  riverArms?: Landscape['riverArms'];
   /**
    * Výřez kostry světa (řeky a stezky na okraji); u suché mapy chybí. Stezku kostry si prohlížeč
    * spočítá sám jako vrstvu překážek – z výřezu a krajiny s přesností přenosu.
@@ -67,6 +81,11 @@ export interface LandscapeTransfer {
    * spočítá sám jako vrstvu překážek – z typu a krajiny s přesností přenosu.
    */
   premium?: PremiumType;
+  /**
+   * Assety krajiny s velikostí (`Landscape.assets`); u krajiny bez assetů chybí. Prvky assetů si
+   * prohlížeč spočítá sám jako prvky typu; neznámý asset (jiná verze serveru) se při čtení zahodí.
+   */
+  assets?: readonly { asset: string; size: number }[];
 }
 
 export function encodeLandscape(l: Landscape): LandscapeTransfer {
@@ -84,15 +103,25 @@ export function encodeLandscape(l: Landscape): LandscapeTransfer {
     ...(l.stream.some((p) => p.bankLeft !== undefined)
       ? { banks: bytesToBase64(encodeBanks(l.stream)) }
       : {}),
+    ...(l.tributary ? { tributary: bytesToBase64(encodeStream(l.tributary)) } : {}),
     ...(l.promontories ? { promontories: l.promontories } : {}),
+    ...(l.wetlands ? { wetlands: l.wetlands } : {}),
+    ...(l.springs ? { springs: l.springs } : {}),
     ...(l.river ? { river: bytesToBase64(encodeStream(l.river)) } : {}),
     ...(l.river?.some((p) => p.bankLeft !== undefined)
       ? { riverBanks: bytesToBase64(encodeBanks(l.river)) }
       : {}),
     ...(l.rivers ? { rivers: l.rivers.map(encodeRiver) } : {}),
+    ...(l.riverArms ? { riverArms: l.riverArms } : {}),
     ...(l.skeleton ? { skeleton: l.skeleton } : {}),
     ...(l.premium !== undefined ? { premium: l.premium } : {}),
+    ...(l.assets ? { assets: l.assets } : {}),
   };
+}
+
+/** Assety z přenosu – jen známé (`isPremiumAsset`). */
+function decodeAssets(assets: NonNullable<LandscapeTransfer['assets']>): PlacedPremiumAsset[] {
+  return assets.flatMap(({ asset, size }) => (isPremiumAsset(asset) ? [{ asset, size }] : []));
 }
 
 /** Osa řeky kostry do přenosu – výšky stěn jen, když je osa má (jako `riverBanks`). */
@@ -138,13 +167,18 @@ function decode(t: LandscapeTransfer): Landscape {
     fertility: base64ToBytes(t.fertility),
     stream: t.banks ? withBanks(stream, base64ToBytes(t.banks)) : stream,
     obstacleLayer: t.obstacleLayer,
+    ...(t.tributary !== undefined ? { tributary: decodeStream(base64ToBytes(t.tributary)) } : {}),
     ...(t.promontories ? { promontories: t.promontories } : {}),
+    ...(t.wetlands ? { wetlands: t.wetlands } : {}),
+    ...(t.springs ? { springs: t.springs } : {}),
     ...(river
       ? { river: t.riverBanks ? withBanks(river, base64ToBytes(t.riverBanks)) : river }
       : {}),
     ...(t.rivers ? { rivers: t.rivers.map(decodeRiver) } : {}),
+    ...(t.riverArms ? { riverArms: t.riverArms } : {}),
     ...(t.skeleton ? { skeleton: t.skeleton } : {}),
     ...(t.premium !== undefined ? { premium: t.premium } : {}),
+    ...(t.assets ? { assets: decodeAssets(t.assets) } : {}),
   };
 }
 

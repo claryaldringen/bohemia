@@ -6,11 +6,11 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Landscape, PremiumFeatures } from '@bohemia/game';
-import { HEIGHT_SCALE } from './constants';
 import type { ColoredGeometry, HeightFn } from './ore-site-layout';
 import {
   premiumDecals,
   premiumProps,
+  wetlandDecals,
   type PremiumDecal,
   type PremiumDecalTexture,
 } from './premium-sites-layout';
@@ -48,7 +48,7 @@ export interface PremiumSitesEnvironment {
   requestRender(): void;
 }
 
-/** Prvky prémiové krajiny ve scéně (obtisky, dřevo, tůňky). */
+/** Prvky prémiové krajiny ve scéně (obtisky, dřevo, tůňky) a mokřady s prameništi. */
 export class PremiumSites {
   private readonly meshes: Mesh[] = [];
   private readonly materials: Material[] = [];
@@ -59,9 +59,10 @@ export class PremiumSites {
     features: PremiumFeatures | null,
     private readonly env: PremiumSitesEnvironment,
   ) {
-    if (!features) return;
     const decalMaterials = new Map<string, StandardMaterial>();
-    for (const decal of premiumDecals(landscape, features, env.decalHeight, env.waters)) {
+    // mokřady a prameniště (každá krajina terénu 2) a prvky prémiového typu a assetů
+    const decals = [...wetlandDecals(landscape), ...premiumDecals(landscape, features, env.waters)];
+    for (const decal of decals) {
       const kind = layerOf(decal);
       const layer = DECAL_LAYER[kind];
       const key = `${decal.texture}:${kind}`;
@@ -82,7 +83,8 @@ export class PremiumSites {
       mesh.freezeWorldMatrix();
       this.meshes.push(mesh);
     }
-    const props = premiumProps(landscape, features, env.decalHeight, env.waters, HEIGHT_SCALE);
+    if (!features) return;
+    const props = premiumProps(landscape, features, env.decalHeight, env.waters);
     this.addColored('premium-wood', props.wood, this.woodMaterial(), true);
     this.addColored('premium-pools', props.pools, this.poolMaterial(), false);
   }

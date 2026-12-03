@@ -6,9 +6,9 @@ import {
   threshingFloorFootprint,
   churchFootprintWorld,
   type PremiumSiteKind,
-  type PremiumType,
   type TileCell,
 } from '@bohemia/game';
+import type { PremiumSource } from '../premium-view';
 import { isRotatedSquare, squareContains, type CellSquare } from './field-cells';
 import { insideOreSite, oreHeapRadius, oreSiteDiscs } from './ore-site-layout';
 import { insideGrainPit } from './grain-pit-layout';
@@ -129,10 +129,11 @@ export type VillageTarget =
   /** Vůz vsi (id vozu – wagons.md, Výběr vozu): klik na vůz nebo jeho voly. */
   | { kind: 'cart'; id: number }
   /**
-   * Prvek prémiové krajiny (premium-landscapes.md – Co hráč vidí; vzor rudiště): typ krajiny,
-   * druh prvku a pořadí prvku v `premiumFeaturesOf(landscape).sites` – `premium-picking.ts`.
+   * Prvek prémiové krajiny (premium-landscapes.md – Co hráč vidí; vzor rudiště): komu prvek patří
+   * (typ mapy, nebo asset), druh prvku a pořadí prvku v `premiumFeaturesOf(landscape).sites` –
+   * `premium-picking.ts`.
    */
-  | { kind: 'premium-site'; type: PremiumType; site: PremiumSiteKind; index: number };
+  | { kind: 'premium-site'; source: PremiumSource; site: PremiumSiteKind; index: number };
 
 export interface Vec3 {
   x: number;

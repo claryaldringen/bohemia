@@ -1,6 +1,5 @@
 import { TOTAL_GAME_DAYS } from '../../calendar';
 import { length2, type Landscape, type ObstacleLayer } from '../../landscape';
-import { premiumSacredHappiness } from './premium-effects';
 import { moundPlaces, usedPlaces } from '../people/burials';
 import {
   burialOrder,
@@ -400,7 +399,7 @@ export interface LivestockSummary {
   /** Pastva vsi a kolik jí stáda spásají (ha). */
   pastureHa: number;
   grazingHa: number;
-  /** Les pro prasata (ha, 1 ha na prase). */
+  /** Les pro prasata (ha; 1 ha na prase, v lužním lese a doubravách méně – `forestHaPerPig`). */
   pigForestHa: number;
   /** Roční potřeba masa vsi (kg) – bílkoviny, které chybí po obilí, mléku, vejcích a luštěninách. */
   meatNeedKg: number;
@@ -1019,14 +1018,7 @@ export function summarizeVillage(
       ageYears: orchardAgeYears(o, day),
       expectedYieldKg: orchardExpectedYieldKg(o, day),
     })),
-    happiness: happinessSummary(
-      state,
-      day,
-      diet.satiation,
-      dietPoints,
-      obstacles,
-      premiumSacredHappiness(landscape),
-    ),
+    happiness: happinessSummary(state, day, diet.satiation, dietPoints, obstacles),
     sacred: sacredSummary(state, day, obstacles),
     crafts: craftsSummary(state, day, landscape),
   };
@@ -1192,10 +1184,9 @@ function happinessSummary(
   satiation: number,
   diet: DietHappiness,
   obstacles: ObstacleLayer | null,
-  premiumSacred: number,
 ): HappinessSummary {
   const value = villageHappiness(state);
-  const factors = happinessFactors(state, day, satiation, diet, obstacles, premiumSacred);
+  const factors = happinessFactors(state, day, satiation, diet, obstacles);
   return {
     value,
     target: happinessTarget(factors),

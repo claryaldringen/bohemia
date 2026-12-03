@@ -1,4 +1,6 @@
+import type { PlacedPremiumAsset } from './premium/assets';
 import type { PremiumType } from './premium/types';
+import type { Spring, Wetland } from './wetlands';
 import type { SkeletonSlice } from './skeleton/types';
 
 export const LANDSCAPE_SIZE = 128;
@@ -73,6 +75,17 @@ export interface ObstacleLayerSeed {
  * Bod osy potoka, seřazené po proudu. Souřadnice v políčkách (celé číslo = střed políčka),
  * šířky v políčkách: levý břeh leží ve směru (−ty, tx) od směru toku (tx, ty).
  */
+/**
+ * Rameno pásu meandrů říční nivy (`skeleton/meanders.ts`) – osa `rivers[river]`, ne tok kostry:
+ * `oxbow` = slepé rameno, odškrcená smyčka se stojatou vodou spojená s řekou jen dolním koncem
+ * (poslední bod osy leží na ose hlavního toku); `island` = užší rameno kolem ostrova (první
+ * i poslední bod na ose hlavního toku, uprostřed brod).
+ */
+export interface RiverArm {
+  readonly river: number;
+  readonly kind: 'oxbow' | 'island';
+}
+
 export interface StreamPoint {
   readonly x: number;
   readonly y: number;
@@ -100,10 +113,21 @@ export interface StreamPoint {
 export interface Promontory {
   /**
    * Jak ostrožna vznikla: `meander` = jádro zaříznutého meandru (smyčka potoka, terén 2),
-   * `ford-hill` = vyvýšenina nad brodem přes řeku a `confluence` = ostrožna mezi řekou a potokem
-   * nad soutokem (prémiové krajiny – `premium/river.ts`). Data jsou pro všechny stejná.
+   * `confluence` = ostrožna mezi řekou a potokem
+   * nad soutokem (prémiové krajiny – `premium/river.ts`) a `mountain-pass` = ostrožna v ústí
+   * horského průsmyku, výběžek masivu do údolí (`premium/relief.ts` – `PASS_HILL`),
+   * `floodplain-terrace` = nízká terasa v jádru velkého meandru řeky nad nivou (říční niva –
+   * `premium/river-floodplain.ts`), `meander-spur` = skalní ostrožna v jádru zaklesnutého meandru
+   * řeky (`premium/meander-spur.ts`), `stream-confluence` = ostrožna v klínu soutoku potoka mapy
+   * s přítokem (průměrná krajina, terén 2 – `stream-confluence.ts`). Data jsou pro všechny stejná.
    */
-  readonly kind: 'meander' | 'ford-hill' | 'confluence';
+  readonly kind:
+    | 'meander'
+    | 'stream-confluence'
+    | 'confluence'
+    | 'mountain-pass'
+    | 'floodplain-terrace'
+    | 'meander-spur';
   /** Obrys plochy nahoře (políčka), uzavřený mnohoúhelník. */
   readonly outline: readonly { x: number; y: number }[];
   /** Šíje – konce nejužšího místa, kudy ostrožna souvisí s okolím (políčka). */
@@ -114,6 +138,36 @@ export interface Promontory {
   readonly heightM: number;
   /** Plocha nahoře (ha). */
   readonly areaHa: number;
+  /**
+   * Plocha plošiny podle losu ze seedu (ha, jen soutok na kostře – `SKELETON_CONFLUENCE.plateauHa`):
+   * kontrola typu chce změřenou plochu aspoň `plateauMinShare` z ní.
+   */
+  readonly targetHa?: number;
+  /**
+   * Podoba skalního meandru (jen `meander-spur`, premium-landscapes.md – Dvě
+   * podoby): `loket` = jeden velký meandr, plošina pro hrad i celé město; `krumlov` = hrad na
+   * ostrožně a město na rovině ve vedlejší smyčce (`town`).
+   */
+  readonly form?: MeanderSpurForm;
+  /** Krumlov: rovina města na dně údolí nad povodní ve vedlejší smyčce (políčka, m nad hladinou). */
+  readonly town?: TownPlain;
+}
+
+/** Ostrožny potoka průměrné krajiny (smyčka, soutok potoků) – ne plošiny prémiových typů. */
+export const STREAM_PROMONTORY_KINDS: readonly Promontory['kind'][] = [
+  'meander',
+  'stream-confluence',
+];
+
+/** Podoba skalního meandru – los ze seedu napůl (`skeleton/meanders.ts`). */
+export type MeanderSpurForm = 'loket' | 'krumlov';
+
+/** Rovina města podoby Krumlov – obrys plochy (políčka), střed, plocha a výška nad hladinou řeky. */
+export interface TownPlain {
+  readonly outline: readonly { x: number; y: number }[];
+  readonly center: { x: number; y: number };
+  readonly areaHa: number;
+  readonly heightM: number;
 }
 
 /** Krajina sídla – mřížka size × size, index políčka y * size + x. */
@@ -131,7 +185,14 @@ export interface Landscape {
   /** Osa potoka s šířkou břehů a hladinou (pro vykreslení koryta). */
   readonly stream: readonly StreamPoint[];
   /**
-   * Osa řeky (prémiové krajiny se splavnou řekou, brodem pod vyvýšeninou a soutokem –
+   * Přítok potoka mapy (soutok potoků s ostrožnou – terén 2, landscape.md – Místa pro hrad
+   * v průměrné krajině): menší potok od okraje mapy po proudu do potoka, ve stejném tvaru jako
+   * `stream` (bez skalních stěn), poslední bod u osy potoka. Dotazy na vodu ho berou s potokem
+   * (`streamCenterline`). Chybí = mapa bez soutoku.
+   */
+  readonly tributary?: readonly StreamPoint[];
+  /**
+   * Osa řeky (prémiové krajiny s řekou, brodem pod vyvýšeninou a soutokem –
    * `premium/river.ts`) ve stejném tvaru jako osa potoka: od okraje k okraji po proudu, šířky
    * břehů, hladina, brody (`shallow`) a výšky stěn. Chybí = krajina bez řeky. Vodní políčka řeky
    * jsou vodou povrchu jako potok.
@@ -140,9 +201,12 @@ export interface Landscape {
   /**
    * Osy řek kostry světa (mapa s řekou kostry – `skeleton/rivers.ts`) ve stejném tvaru jako
    * `river`: hlavní tok první (od vtoku nebo pramene k výtoku), pak přítoky, které do něj ústí.
-   * Chybí = mapa bez řeky kostry. Všechny řeky mapy (i prémiovou) dá `riversOf`.
+   * Chybí = mapa bez řeky kostry. Všechny řeky mapy (i prémiovou) dá `riversOf`. Říční niva
+   * (`skeleton/meanders.ts`) má za hlavním tokem i ramena pásu meandrů (`riverArms`).
    */
   readonly rivers?: readonly (readonly StreamPoint[])[];
+  /** Ramena pásu meandrů říční nivy v `rivers` (`RiverArm`); chybí = žádná. */
+  readonly riverArms?: readonly RiverArm[];
   /**
    * Výřez kostry světa, ze kterého mapa vznikla (řeky a stezky na okraji); chybí = suchá mapa.
    * Mapa jen se stezkou má terén suché mapy a výřez nese pro stezku.
@@ -156,15 +220,28 @@ export interface Landscape {
   /** Ostrožny (terén 2, může být prázdné); chybí u krajin terénu 1. */
   readonly promontories?: readonly Promontory[];
   /**
+   * Mokřady v nivě (terén 2 – `wetlands.ts`, `wetlandsOf`): mokrá louka (povrch louka) a tůňky
+   * (povrch voda). Chybí u krajin terénu 1 a map bez vody.
+   */
+  readonly wetlands?: readonly Wetland[];
+  /** Prameniště (terén 2 – `springsOf`): tůňka (povrch voda) a stružka k vodě (není voda). */
+  readonly springs?: readonly Spring[];
+  /**
    * Prémiový typ krajiny lidského hráče (premium-landscapes.md); chybí = průměrná krajina.
    * Jde přenosem i do prohlížeče – prvky typu (`premiumFeaturesOf`) i vrstva překážek krajiny
    * s typem tak vyjdou na obou stranách stejně.
    */
   readonly premium?: PremiumType;
+  /**
+   * Assety krajiny s velikostí (premium-landscapes.md – Kalibrace; `premium/assets.ts`) – jen ty,
+   * které se na mapu vešly; chybí = žádné. Odvozené při generování z typu a pokusu (sídlo je
+   * neukládá), jde přenosem do prohlížeče jako typ.
+   */
+  readonly assets?: readonly PlacedPremiumAsset[];
 }
 
 /** Ostrožny krajiny – u krajin bez nich (terén 1) prázdný seznam. */
-export function promontoriesOf(landscape: Landscape): readonly Promontory[] {
+export function promontoriesOf(landscape: Pick<Landscape, 'promontories'>): readonly Promontory[] {
   return landscape.promontories ?? [];
 }
 

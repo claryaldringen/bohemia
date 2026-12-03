@@ -1,7 +1,9 @@
 // Zlatý otisk map s řekou kostry (world-skeleton.md – Uložení, verze vrstev): po ostrém spuštění
 // se terén `skeleton: 1` nesmí změnit – jen nová verze vrstvy. Suché mapy hlídá `generate.test.ts`.
 // Otisky přepočítané 8. 11. 2026 před ostrým spuštěním kostry (meandry, soutok po proudu, šířka
-// u pramene – oprava vad z náhledu scény).
+// u pramene – oprava vad z náhledu scény); otisky krajiny 29. 11. 2026 – rokle a strže v terénu 2
+// (`gullies.ts`), pak mokřady v nivě a prameniště (`wetlands.ts` – ohyb seedu 42 přijat až
+// pokusem 44), osy řek zůstaly.
 import { describe, expect, it } from 'vitest';
 import { generateAcceptedLandscape, generateLandscapeAttempt } from '../../generate';
 import { landscapeHash } from '../../__tests__/landscape-checks';
@@ -27,14 +29,14 @@ function riversHash(rivers: readonly (readonly StreamPoint[])[]): string {
 
 describe('mapa s řekou kostry – zlatý otisk (skeleton: 1)', () => {
   it.each([
-    ['rovně', 1, 1, 'a421ed3d', 'c52a34ce'],
-    ['rovně', 42, 42, 'efe70ffc', '2957b71c'],
-    ['ohyb', 1, 1, '09e9e93b', 'd90992d7'],
-    ['ohyb', 42, 42, '795e513b', 'a107cf3f'],
-    ['soutok', 1, 2, '8b2e1cb0', '338b6293'],
-    ['soutok', 42, 42, '1a15fbe6', 'a636a63e'],
-    ['pramen', 1, 1, '331a9e62', '208a368f'],
-    ['pramen', 42, 42, 'f125709d', 'a268371e'],
+    ['rovně', 1, 1, 'a5a4a162', 'c52a34ce'],
+    ['rovně', 42, 42, 'a513cd8f', '2957b71c'],
+    ['ohyb', 1, 1, '72441ba2', 'd90992d7'],
+    ['ohyb', 42, 44, '3d897501', '0be63704'],
+    ['soutok', 1, 2, '3f5573f1', '338b6293'],
+    ['soutok', 42, 42, '0c4c27dd', 'a636a63e'],
+    ['pramen', 1, 1, '1ddb799b', '208a368f'],
+    ['pramen', 42, 42, '4fb34aa5', 'a268371e'],
   ] as const)('%s, seed %i (přijatý pokus %i)', (name, seed, acceptedSeed, land, rivers) => {
     const s = SKELETON_BAND_CASES[name as SkeletonBandCase];
     const accepted = generateAcceptedLandscape(seed, SKELETON, undefined, s);

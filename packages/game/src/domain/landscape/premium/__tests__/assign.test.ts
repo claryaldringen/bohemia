@@ -7,18 +7,22 @@ describe('choosePremiumType', () => {
   it('vybere nejméně zastoupený typ', () => {
     const counts: Partial<Record<PremiumType, number>> = {};
     for (const type of PREMIUM_TYPES) counts[type] = 2;
-    counts['salt-spring'] = 1;
-    for (const seed of [0, 1, 7, 123456])
-      expect(choosePremiumType(seed, counts)).toBe('salt-spring');
+    counts['meander-spur'] = 1;
+    for (const seed of [0, 1, 7, 123456]) {
+      expect(choosePremiumType(seed, counts)).toBe('meander-spur');
+    }
   });
 
   it('při shodě rozhodne seed – deterministicky a pokaždé jeden ze shodných', () => {
-    const counts: Partial<Record<PremiumType, number>> = { fertile: 0, 'iron-ore': 0 };
+    const counts: Partial<Record<PremiumType, number>> = {
+      'river-floodplain': 0,
+      confluence: 0,
+    };
     for (const type of PREMIUM_TYPES) counts[type] ??= 1;
     const seen = new Set<PremiumType>();
     for (let seed = 0; seed < 20; seed++) {
       const type = choosePremiumType(seed, counts);
-      expect(['fertile', 'iron-ore']).toContain(type);
+      expect(['river-floodplain', 'confluence']).toContain(type);
       expect(choosePremiumType(seed, counts)).toBe(type);
       seen.add(type);
     }
@@ -35,8 +39,8 @@ describe('choosePremiumType', () => {
     };
     const variants: Partial<Record<PremiumType, number>>[] = [
       {},
-      { fertile: 0, 'iron-ore': 0, 'deep-gold': 2 },
-      { 'salt-spring': 1, confluence: 3 },
+      { 'river-floodplain': 0, 'meander-spur': 0, 'mountain-pass': 2 },
+      { 'meander-spur': 1, confluence: 3 },
     ];
     for (const c of variants)
       for (let seed = 0; seed <= 50; seed++) {
@@ -46,9 +50,12 @@ describe('choosePremiumType', () => {
   });
 
   it('s `allowed` jen z povolených – nejméně zastoupený mezi nimi, pořadí nerozhoduje', () => {
-    const counts: Partial<Record<PremiumType, number>> = { fertile: 0, 'ford-hill': 2 };
+    const counts: Partial<Record<PremiumType, number>> = {
+      'river-floodplain': 0,
+      'meander-spur': 2,
+    };
     for (let seed = 0; seed < 20; seed++) {
-      expect(choosePremiumType(seed, counts, ['ford-hill', 'confluence'])).toBe('confluence');
+      expect(choosePremiumType(seed, counts, ['meander-spur', 'confluence'])).toBe('confluence');
       expect(choosePremiumType(seed, counts, ['mountain-pass', 'confluence'])).toBe(
         choosePremiumType(seed, counts, ['confluence', 'mountain-pass']),
       );
@@ -56,7 +63,7 @@ describe('choosePremiumType', () => {
     expect(() => choosePremiumType(1, counts, [])).toThrow(RangeError);
   });
 
-  it('19 hráčů po sobě dostane 19 různých typů', () => {
+  it('4 hráči po sobě dostanou 4 různé typy', () => {
     const counts: Partial<Record<PremiumType, number>> = {};
     for (let player = 0; player < PREMIUM_TYPES.length; player++) {
       const type = choosePremiumType(player * 7919 + 13, counts);

@@ -1191,11 +1191,26 @@ bez násobku (8. 11. 2026) – [Čísla hradeb](#čísla-hradeb-návrh--do-forti
   tabulky a stavu~~ (8. 11. 2026: časy přechodu, souboj u žebříku, obsazení), útočiště (kapacita, pořadí, zásoby), časy prolomení, správce (hrozba 0 –
   nestaví; s hrozbou vybere druh a obvod).
 
+### Opevnění opřené o terén (Martin 2. 12. 2026)
+
+Martin 2. 12. 2026 – na otázku, jestli má jít hradba postavit jen přes šíji, s konci opřenými
+o neprůchodný svah nebo o řeku: „Ano, samozřejmě“. Vojsko neprojde řekou bez brodu („Samozřejmě.
+Sám jsi řekl, že vojsko přes řeku neprojde“) ani neprůchodným svahem (landscape.md – Sráz je
+skála; „Pěšina by na takovém svahu neměla jít postavit. Takže ani vesničané ne“).
+
+- Hradba nemusí být uzavřený obvod: smí začínat a končit na neprůchodném svahu nebo u řeky bez
+  brodu; ves je chráněná, když ji hradba spolu s neprůchodným terénem uzavře. Brod se uzavírá
+  hradbou (návrh Clauda).
+- Hodnotu tohoto pravidla pro prémiové krajiny (ušetřená hradba) počítá kalibrace
+  (premium-landscapes.md – Kalibrace, Obrana plošiny).
+- Návrh, jak hráč takovou hradbu kreslí, jak ji správce volí a jak vojsko hledá cestu, přijde
+  zvlášť ke schválení.
+
 ## Později
 
-- **Prémiové terény** – ostrožny, mokřady, ohyb řeky jako bonus k obraně („No zatím nemáme
+- ~~**Prémiové terény** – ostrožny, mokřady, ohyb řeky jako bonus k obraně („No zatím nemáme
   prémiové terény, tak není moc důvod to řešit“ – Martin 3. 11. 2026; [prémiové
-  krajiny](premium-landscapes.md)).
+  krajiny](premium-landscapes.md)).~~ (2. 12. 2026 – Opevnění opřené o terén, výš)
 - **Obléhání hladem** – hlad v útočišti, zásoby obránců proti zásobám vojska (Martin 3. 11. 2026).
 - ~~**Věže a brány s věží**, ochoz,~~ střílny (věž nad branou a ochoz – 8. 11. 2026, Hradby
   a obrana).
@@ -1281,8 +1296,8 @@ bez násobku (8. 11. 2026) – [Čísla hradeb](#čísla-hradeb-návrh--do-forti
 - **Útočiště:** bez pevného stropu – kdo stihne doběhnout, schová se i se zásobami a dobytkem, dokud
   je místo; plocha z nakresleného obvodu, 10 m² na člověka a 20 m² na kus dobytka (návrh Clauda);
   kdo se nevejde, zůstane venku – „ok“.
-- **Terén (ostrožny, mokřady):** „No zatím nemáme prémiové terény, tak není moc důvod to řešit“
-  (Martin 3. 11. 2026) – bez bonusu za terén; Později s prémiovými krajinami.
+- ~~**Terén (ostrožny, mokřady):** „No zatím nemáme prémiové terény, tak není moc důvod to řešit“
+  (Martin 3. 11. 2026) – bez bonusu za terén; Později s prémiovými krajinami.~~ (2. 12. 2026 – Opevnění opřené o terén)
 - **Ve scéně:** polský plot jako dnešní ploty pozemků (kolem celé vsi); palisáda – svislé zašpičatělé
   kůly ≈ 3,5 m, brána z prken; val – hliněný násep s příkopem před ním, zaroste trávou; stavba
   postupně po úsecích jako ostatní stavby – „ok“.

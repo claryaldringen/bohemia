@@ -81,7 +81,7 @@ async function player(
     ownerId: PLAYER,
     landscapeSeed: 11,
     layerVersions: CURRENT_LAYER_VERSIONS,
-    premiumType: 'fertile' as const,
+    premiumType: 'confluence' as const,
   };
   const seat = (await settlements.createSeat({
     ...seatInput,
@@ -290,7 +290,7 @@ describe('leaveVillage – na novou mapu', () => {
     expect(seat.worldCell).toEqual({ x: 0, y: 0 });
     expect(result.settlement).toMatchObject({ isSeat: false, worldCell: { x: 0, y: 1 } });
     // prémie patří první mapě – nová mapa na mapě světa je průměrná
-    expect(seat.premiumType).toBe('fertile');
+    expect(seat.premiumType).toBe('confluence');
     expect(result.settlement.premiumType ?? null).toBeNull();
     expect(result.settlement.layerVersions).toEqual(CURRENT_LAYER_VERSIONS);
     const journey = result.to.state.journey!;

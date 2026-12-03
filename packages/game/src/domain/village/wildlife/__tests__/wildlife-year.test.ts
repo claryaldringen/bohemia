@@ -55,6 +55,25 @@ describe('stropy zvěře', () => {
     expect(wildlifeCaps({ forestHa: 250, openHa: 0, waterHa: 0, pools: 0 }, 0).wolves).toBe(5);
   });
 
+  it('honitba: její les uživí jelení a prasata ještě jednou, lišky i nad mez 4', () => {
+    const land = { forestHa: 900, openHa: 900, waterHa: 0, pools: 0 };
+    const caps = wildlifeCaps({ ...land, huntHa: 100 }, 0);
+    expect(caps.deer).toBeCloseTo(50, 9);
+    expect(caps.boar).toBeCloseTo(50, 9);
+    expect(caps.foxes).toBe(5);
+    expect(wildlifeCaps({ ...land, huntHa: 100.5 }, 0).foxes).toBe(6);
+    expect(wildlifeCaps({ ...land, huntHa: 100 }, 0).wolves).toBe(wildlifeCaps(land, 0).wolves);
+  });
+
+  it('lužní les a doubravy: prase vsi zabere 0,5 ha, zbylý les uživí dvakrát víc prasat', () => {
+    // typická ves: (190 − 30 × 1) × 5 / 100 = 8; v nivě (190 − 30 × 0,5) × 2 × 5 / 100 = 17,5
+    const caps = wildlifeCaps({ ...LAND, oakForest: true }, 30);
+    expect(caps.boar).toBeCloseTo(17.5, 9);
+    // jelení, lišky, vlci a ryby se nemění
+    const plain = wildlifeCaps(LAND, 30);
+    expect({ ...caps, boar: 0 }).toEqual({ ...plain, boar: 0 });
+  });
+
   it('vrány: 1 hejno + 1 na 10 ha, nejvýš 5', () => {
     expect([crowFlocks(0), crowFlocks(25), crowFlocks(500)]).toEqual([1, 3, 5]);
   });

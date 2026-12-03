@@ -1,7 +1,7 @@
 /** Panel prvku prémiové krajiny – co místo dává hned a co později (jen ikony a popisky). */
 import { type ReactElement } from 'react';
 import type { SelectionDetails } from '@/lib/selection-details';
-import { PREMIUM_TEXTS, premiumLaterTip, premiumNowTip } from '@/lib/premium-view';
+import { premiumLaterTip, premiumNowTip, premiumSourceTexts } from '@/lib/premium-view';
 import { Tooltip } from '../Tooltip';
 import { ROW } from './parts';
 
@@ -41,19 +41,19 @@ export function PremiumSiteBody({
 }: {
   details: Extract<SelectionDetails, { kind: 'premium-site' }>;
 }): ReactElement {
-  const texts = PREMIUM_TEXTS[details.type];
+  const texts = premiumSourceTexts(details.source);
   return (
     <div className="flex min-w-0 flex-col justify-center gap-1.5">
       <div className={ROW} data-testid="premium-site-effects">
         <Effect
           icon="date"
-          tip={premiumNowTip(details.type)}
+          tip={premiumNowTip(details.source)}
           active={texts.now !== null}
           testId="premium-now"
         />
         <Effect
           icon="hourglass"
-          tip={premiumLaterTip(details.type)}
+          tip={premiumLaterTip(details.source)}
           active={texts.later !== null}
           testId="premium-later"
         />

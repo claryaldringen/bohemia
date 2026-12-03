@@ -27,7 +27,7 @@ afterEach(() => {
 
 describe('hláška při prvním vstupu do hry', () => {
   it('řádek s ikonou typu a jednou větou, po NOTICE_MS zmizí', () => {
-    const intro = premiumIntroNotice('gold-stream', false);
+    const intro = premiumIntroNotice('confluence', false);
     expect(intro).not.toBeNull();
     let notices: NoticeLine[] = [{ ...intro!, id: 1 }];
     const draw = (): void =>
@@ -45,16 +45,16 @@ describe('hláška při prvním vstupu do hry', () => {
     const line = host.querySelector('[data-testid="village-notice"]');
     expect(line?.getAttribute('data-kind')).toBe('premium-intro');
     expect(line?.textContent).toBe(
-      'Krajina rodu: Zlatonosný potok – později rýžování zlata – málo, ale brzy.',
+      'Krajina rodu: Soutok dvou toků – dvě údolí s loukami, ostrožna.',
     );
     expect(host.querySelector('[data-testid="village-notice-icon"]')?.getAttribute('src')).toBe(
-      '/icons/premium/gold-stream.png',
+      '/icons/premium/confluence.png',
     );
     act(() => vi.advanceTimersByTime(NOTICE_MS));
     expect(host.querySelector('[data-testid="village-notice"]')).toBeNull();
   });
 
   it('ves už založená – žádná hláška', () => {
-    expect(premiumIntroNotice('gold-stream', true)).toBeNull();
+    expect(premiumIntroNotice('confluence', true)).toBeNull();
   });
 });

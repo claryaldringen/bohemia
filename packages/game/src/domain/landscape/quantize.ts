@@ -1,7 +1,7 @@
 import type { Landscape, StreamPoint } from './types';
 
 /**
- * Krajina s přesností, jakou dostane prohlížeč (výšky na centimetry ve Float32, osa potoka ve
+ * Krajina s přesností, jakou dostane prohlížeč (výšky na centimetry ve Float32, osa potoka (i přítoku) ve
  * Float32 i s výškami stěn u potoka – viz `apps/web/lib/landscape-transfer.ts`; osa řeky
  * prémiových krajin i osy řek kostry stejně, výřez kostry beze změny). Vrstvy, které počítá
  * server i prohlížeč (překážky, prvky prémiových typů, stezka kostry), vycházejí z ní – oba tak
@@ -12,6 +12,7 @@ export function transferPrecision(l: Landscape): Landscape {
     ...l,
     heights: transferHeights(l.heights),
     stream: transferLine(l.stream),
+    ...(l.tributary ? { tributary: transferLine(l.tributary) } : {}),
     ...(l.river ? { river: transferLine(l.river) } : {}),
     ...(l.rivers ? { rivers: l.rivers.map(transferLine) } : {}),
   };

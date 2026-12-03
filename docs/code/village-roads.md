@@ -6,7 +6,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   i práce): síť počítá herní jádro `domain/village/paths/` stejně na serveru i v prohlížeči
   (soubory jsou v deterministické vrstvě – ESLint zakazuje Math.sin/cos/hypot/log, `**`; jen
   det-math). `terrain.ts` (cena chůze po bodech mřížky ≈ 3,75 m z krajiny: bilineární výška,
-  sklon, voda a brody z osy potoka, les; `pathTerrainOf` – výřez z mezipaměti podle krajiny,
+  sklon – nad `CLIMB_SLOPE` 0,30 neprůchodné, i po zemních pracích `earthworks.ts`
+  (`withTerrainEdits`; paths.md – Cena chůze, Martin 2. 12. 2026), voda a brody z osy potoka, les; `pathTerrainOf` – výřez z mezipaměti podle krajiny,
   nezávisí na jejím stavu; `withObstacles` – kmeny, keře, balvany, výchozy), `network.ts` (dělí se na `network-*.ts`)
   (`computePathNetwork(PathVillage)` – cesty domácností pro vodu a dřevo každá zvlášť s napojením
   na pěšinu souseda – **pro vodu vždy k nejbližší vodě v okně, bez meze a naplno** (0,4 cesty na
@@ -193,7 +194,9 @@ cesty, půda)`; graf a půda (`walkGroundOf` + `withFieldWalk` – pole v `Villa
   `roadsMonth` (`paths/roads.ts`) volá simulace **1. dne v měsíci na začátku dne** (před
   `roadFieldsDay` a přepočtem tras) – sečte vyšlapanost (`settleVillageWear`), z čar uložených tras
   (`routeLine`, nejsilnější trasa napřed, stálé pořadí; čáry a kotvy drží `monthRoutes` v paměti
-  podle `routes.key`) založí cesty a po vzniku uklidí síť – **nad kopií stavu** (`formRoadsKept`:
+  po krajinách podle `routes.key` a vezme je z ní jen pro tentýž seznam tras a ploty –
+  `monthRoutesCheck`: pořadí, odkud a kam, účel, cesty za den a buňky každé trasy, viz Čáry tras
+  v paměti níž) založí cesty a po vzniku uklidí síť – **nad kopií stavu** (`formRoadsKept`:
   `formWearRuns` + `tidyRoads` nad kopií cest, `roadIds` staveb a kusů zemských stezek). Stav se
   změní, jen když každá nová cesta úklid přežije (`survivedTidy` – po jejích bodech mimo dřívější
   cesty vede po úklidu cesta aspoň `ON_ROAD_M`); kus, jehož cestu úklid smazal (objížďka souběžná se
@@ -586,7 +589,7 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   `findWagonRoute` krok × `FENCE_CLEARANCE.nearCost`; `fences` – obrysy plotů v okně; paths.md –
   Odstup od plotu i u vozové cesty), pevná cesta pásem `roadBandCells` z `cart.ts` (díl pole ani samotný strom či keř na ní
   ji nezavřou), `barred` = zákazy bez okrajů staveb, mez úprav terénu `limit` u staveb a vody;
-  `wagonAxisBlocked` – body osy po 2 m mimo 9 m u konců: `barred` (plot, voda mimo brod, sráz,
+  `wagonAxisBlocked` – body osy po 2 m mimo 9 m u konců: `barred` (plot, voda mimo brod, svah nad `CLIMB_SLOPE`,
   balvan) nebo stavba blíž než půl šířky vozu (`inBuilding` přesně v bodě, ne po buňkách) →
   `WAGON_BLOCKED`, s `fences` (výchozí) i osa blíž plotu než `axisM` (`wagonAxisFenceAt` – vzorky po
   0,5 m, `fenceClearance`, mimo `gateM` od konců; tětivy, narovnání v `rangeAlong`, vyhlazení
@@ -1392,6 +1395,19 @@ studeným startem každý den; `cart-memo.test.ts`).
   `work` 9 %. Zkoušeno a zamítnuto: osm sousedů v `search` rozepsaných bez kontroly okraje
   (≈ −4 % roku za 70 řádků opakovaného kódu, paměť cen kroků dá víc) a pole haldy v lokálních
   proměnných (bez měřitelného zisku).
+- **Čáry tras v paměti** (30. 11. 2026, oprava determinismu; `monthRoutes` v `paths/roads.ts`):
+  čáry tras (nejsilnější napřed) a kotvy pro měsíční vznik cest se braly z paměti podle
+  `routes.key` a kontroly „počet tras / součet cest za den / součet délek kroků / ploty“. Převážení
+  ale přesouvá cesty mezi trasami beze změny součtu (otevřená obilná jáma: 30 cest denně z jámy
+  299 na jámu 610 – táž mapa tras, tytéž součty), takže paměť vrátila čáry v pořadí minulých vah –
+  výsledek závisel na tom, co se v procesu spočítalo dřív. Projevilo se to ve
+  `market-merchants-years` (dvě vsi v téže krajině, po dnech střídavě × každá zvlášť po kouscích):
+  po 127 dnech (1. den měsíce) jiný konec smazaného kusu (`lostRuns`), pak jiné trasy, cesty
+  a vzdálenosti chůze dílů a obydlí (`forestWalkM` 188,9 × 190,9 m). Ves skalní stěny nečte –
+  jen změnily krajinu, a tím rozložení vsi, ve kterém se součty poprvé shodly. Teď paměť
+  ověřuje celý seznam tras (`monthRoutesCheck` – pořadí, odkud a kam, účel, cesty za den, buňky)
+  a ploty a je po krajinách (kotvy čtou vodu krajiny – `roadAnchors`). Ve hře totéž hrozilo mezi
+  webem a workerem (každý proces má svou paměť) i po restartu. Test `month-routes.test.ts`.
 
 ## Brány opevnění v síti (Ú5.3, 6. 11. 2026)
 

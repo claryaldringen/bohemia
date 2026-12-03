@@ -1,6 +1,7 @@
 import { length2 } from '../det-math';
+import { distanceToMask } from '../grid';
 import { buildRelief } from '../relief';
-import { SURFACE_CODES, type Landscape } from '../types';
+import { promontoriesOf, STREAM_PROMONTORY_KINDS, SURFACE_CODES, type Landscape } from '../types';
 import type { SkeletonRoute } from '../skeleton/route';
 import { tileCenterWorld } from '../world';
 import type { WorldPoint } from './geometry';
@@ -34,6 +35,54 @@ export function cellXY(i: number, size: number): Cell {
 export function onBorder(i: number, size: number): boolean {
   const c = cellXY(i, size);
   return c.x === 0 || c.y === 0 || c.x === size - 1 || c.y === size - 1;
+}
+
+/**
+ * Plošiny ostrožen prémie (vyvýšenina nad brodem, soutok) i s pásem `marginCells` políček kolem –
+ * stezka je obchází, na plošině stojí hradiště (Martin 28. 11. 2026). Ostrožny potoka (smyčka,
+ * soutok potoků) ne.
+ */
+export function spurPlateauMask(
+  l: Pick<Landscape, 'size' | 'promontories'>,
+  marginCells = 1,
+): Uint8Array {
+  const { size } = l;
+  const mask = new Uint8Array(size * size);
+  let any = false;
+  for (const p of promontoriesOf(l)) {
+    if (STREAM_PROMONTORY_KINDS.includes(p.kind)) continue;
+    const o = p.outline;
+    const xs = o.map((q) => q.x);
+    const ys = o.map((q) => q.y);
+    for (
+      let y = Math.max(0, Math.floor(Math.min(...ys)));
+      y <= Math.min(size - 1, Math.ceil(Math.max(...ys)));
+      y++
+    ) {
+      for (
+        let x = Math.max(0, Math.floor(Math.min(...xs)));
+        x <= Math.min(size - 1, Math.ceil(Math.max(...xs)));
+        x++
+      ) {
+        // Střed políčka uvnitř obrysu (paprsek doprava – počet průsečíků).
+        let inside = false;
+        for (let a = 0, b = o.length - 1; a < o.length; b = a++) {
+          const qa = o[a]!;
+          const qb = o[b]!;
+          if (qa.y > y !== qb.y > y && x < ((qb.x - qa.x) * (y - qa.y)) / (qb.y - qa.y) + qa.x) {
+            inside = !inside;
+          }
+        }
+        if (inside) {
+          mask[y * size + x] = 1;
+          any = true;
+        }
+      }
+    }
+  }
+  if (!any || marginCells <= 0) return mask;
+  const distance = distanceToMask(mask, size);
+  return Uint8Array.from(distance, (d) => (d <= marginCells ? 1 : 0));
 }
 
 /** Cena kroku stezky na políčko: 1 + (sklon / 10 %)² a les o 35 % dražší. */

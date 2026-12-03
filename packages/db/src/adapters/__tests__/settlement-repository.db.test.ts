@@ -232,9 +232,9 @@ describe('createSettlementRepository', () => {
 
   it('prémiový typ: sídlo ho nese, nesídelní bez něj má null', async () => {
     const premium = { ...seat, layerVersions: { ...CURRENT_LAYER_VERSIONS, premium: 1 as const } };
-    const created = await createdSeat({ ...premium, premiumType: 'salt-spring' });
+    const created = await createdSeat({ ...premium, premiumType: 'mountain-pass' });
     expect(created).toMatchObject({
-      premiumType: 'salt-spring',
+      premiumType: 'mountain-pass',
       layerVersions: premium.layerVersions,
     });
     expect(await repository.findSeat('hrac-1')).toEqual(created);
@@ -248,7 +248,7 @@ describe('createSettlementRepository', () => {
       state: {} as never,
       asleep: false,
     });
-    expect(await repository.lastPremiumType('hrac-1')).toBe('salt-spring');
+    expect(await repository.lastPremiumType('hrac-1')).toBe('mountain-pass');
     expect(await repository.lastPremiumType('nikdo')).toBeNull();
   });
 
@@ -306,23 +306,50 @@ describe('createSettlementRepository', () => {
   it('lastPremiumType i z archivovaného a převedeného sídla; počty typů po hráčích', async () => {
     await addPlayer('hrac-2');
     await addPlayer('pan');
-    const first = await createdSeat({ ...seat, premiumType: 'fertile' });
+    const first = await createdSeat({ ...seat, premiumType: 'river-floodplain' });
     await repository.archive(first.id);
     // restart: nové sídlo hráče se stejným typem – hráč se v počtech počítá jednou
-    const second = await createdSeat({ ...seat, landscapeSeed: 77, premiumType: 'fertile' });
-    expect(await repository.lastPremiumType('hrac-1')).toBe('fertile');
+    const second = await createdSeat({
+      ...seat,
+      landscapeSeed: 77,
+      premiumType: 'river-floodplain',
+    });
+    expect(await repository.lastPremiumType('hrac-1')).toBe('river-floodplain');
     // odúmrť: sídlo převzal pán – typ dál patří hráči, pánovi ne
     expect(await repository.transferHolder(second.id, 'hrac-1', 'pan')).toBe(true);
     await repository.acceptTransfers('pan');
-    expect(await repository.lastPremiumType('hrac-1')).toBe('fertile');
+    expect(await repository.lastPremiumType('hrac-1')).toBe('river-floodplain');
     expect(await repository.lastPremiumType('pan')).toBeNull();
     await createdSeat({
       ...seat,
       ownerId: 'hrac-2',
       worldCell: { x: 5, y: 5 },
-      premiumType: 'iron-ore',
+      premiumType: 'mountain-pass',
     });
-    expect(await repository.premiumTypeCounts()).toEqual({ fertile: 1, 'iron-ore': 1 });
+    expect(await repository.premiumTypeCounts()).toEqual({
+      'river-floodplain': 1,
+      'mountain-pass': 1,
+    });
+  });
+
+  it('zaniklý prémiový typ v DB: sídlo se načte bez prémie, typ se hráči ani v počtech nepočítá', async () => {
+    const created = await createdSeat({ ...seat, premiumType: 'confluence' });
+    await db.insert(schema.village).values({
+      settlementId: created.id,
+      name: 'Ves',
+      state: {} as never,
+      asleep: false,
+    });
+    // typ „Brod pod pahorkem“ zanikl 2. 12. 2026 (premium-landscapes.md) – v DB ale zůstal
+    await db.execute(
+      sql`UPDATE settlement SET premium_type = 'ford-hill' WHERE id = ${created.id}`,
+    );
+    expect(await repository.findSeat('hrac-1')).toMatchObject({
+      id: created.id,
+      premiumType: null,
+    });
+    expect(await repository.lastPremiumType('hrac-1')).toBeNull();
+    expect(await repository.premiumTypeCounts()).toEqual({});
   });
 
   it('smazání hráče smaže i jeho sídla', async () => {

@@ -72,6 +72,31 @@ v loukách se nepočítají.
   nemají. Káně zůstává ozdobou scény.
 - **Nová ves** začne se zvěří na stropu – svět roku 500 je divočina.
 
+### Honitba
+
+Prémiová krajina s honitbou (Hojná zvěř a kožešiny, horský průsmyk – premium-landscapes.md) má
+víc zvěře (Martin 30. 11. 2026: „Ano pls“ na návrh Clauda):
+
+- **Les celé honitby** se počítá, i kde leží za 1 km od vsi (honitba je dál než 600 m od vsi
+  a patří k ní celá); bez čtverců vsi (pole, stavby) jako ostatní les.
+- **Jelení zvěř a prasata:** les honitby uživí ještě jednou tolik – strop = 5 na 100 ha lesa
+  v dosahu + 5 na 100 ha lesa honitby (honitba 100 ha ≈ 5 jelenů a 5 prasat navíc).
+- **Lišky:** k 1 na 100 ha lesa a luk (nejvýš 4) přibude 1 na každých započatých 100 ha lesa
+  honitby, i nad mez 4 – víc kožešin z ok.
+- Vlci a medvěd se nemění (honitba přidává zvěř, ne šelmy). Víc jelenů a prasat znamená i víc
+  škod na polích u lesa a víc lišek bere víc vajec (nejvýš 8 % jako dosud).
+
+### Lužní les a doubravy
+
+Les říční nivy (premium-landscapes.md – Říční niva, Les; návrh Clauda 30. 11. 2026, čísla doladí
+kalibrace) má víc žaludů:
+
+- **Prasata vsi** v něm zabírají **0,5 ha** lesa na kus místo 1 ha (diet.md – prasata).
+- **Divoká prasata:** les, který prasata vsi nezabírají, uživí **dvakrát** tolik – strop =
+  2 × 5 na 100 ha (les v dosahu − 0,5 ha na prase vsi). Ves v lese 190 ha s 30 prasaty: 17,5 prasete
+  místo 8.
+- Jelení zvěř, lišky, vlci a medvěd se nemění. Víc prasat znamená i víc škod na polích u lesa.
+
 ## Roční přepočet – 1. 5. (návrh Clauda)
 
 Jednou ročně, 1. 5. (po narození mláďat – jelení kolouši v květnu–červnu, selata březen–květen),

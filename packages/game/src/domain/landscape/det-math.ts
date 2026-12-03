@@ -85,6 +85,29 @@ export function detAtan2(y: number, x: number): number {
   return y < 0 ? -angle : angle;
 }
 
+/** ln 2 – redukce argumentu exponenciály. */
+const LN2 = 0.6931471805599453;
+
+/**
+ * Exponenciála e^x s přesností ≈ 1e-15 (Taylorova řada po redukci x = k·ln 2 + r, |r| ≤ ln 2 / 2)
+ * – jen + − × ÷, takže vyjde stejně v každém enginu (Math.exp je přibližná). Hodnota mapy
+ * (premium-landscapes.md – Kalibrace, Váha času).
+ */
+export function detExp(x: number): number {
+  const k = Math.round(x / LN2);
+  const r = x - k * LN2;
+  let term = 1;
+  let sum = 1;
+  for (let n = 1; n <= 20; n++) {
+    term = (term * r) / n;
+    sum += term;
+  }
+  let scale = 1;
+  const base = k >= 0 ? 2 : 0.5;
+  for (let i = 0; i < Math.abs(k); i++) scale *= base;
+  return sum * scale;
+}
+
 /** Úhel převedený do [−π, π] (−π a π jsou týž směr – pro stočení toku je to jedno). */
 export function wrapAngle(angle: number): number {
   return angle - TWO_PI * Math.round(angle / TWO_PI);

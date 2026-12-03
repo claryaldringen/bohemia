@@ -3,6 +3,7 @@ import {
   cellSkeletonVersions,
   CURRENT_LAYER_VERSIONS,
   generateLandscape,
+  PREMIUM_TYPES,
   PREMIUM_LAYER_VERSION,
   riverCenterlines,
   skeletonFeaturesOf,
@@ -13,6 +14,8 @@ import {
   DEV_SKELETONS,
   parseSkeleton,
   premiumFitsSkeleton,
+  skeletonForPremium,
+  skeletonHasNoSeat,
   skeletonFocus,
   skeletonOverlay,
   type DevSkeleton,
@@ -22,7 +25,7 @@ import {
 // překryv trasy stezky kostry a pohled na soutok nebo brod.
 
 const cache = new Map<string, Landscape>();
-function landscapeOf(name: DevSkeleton, premium?: 'ford-hill'): Landscape {
+function landscapeOf(name: DevSkeleton, premium?: 'meander-spur'): Landscape {
   const key = `${name}:${premium ?? ''}`;
   const cached = cache.get(key);
   if (cached) return cached;
@@ -47,16 +50,19 @@ describe('mapa z kostry na /dev/landscape', () => {
     expect(parseSkeleton('řeka')).toBeUndefined();
   });
 
-  it('prémie s kostrou jen na svém místě kostry, ostatní jen na suché mapě', () => {
-    expect(premiumFitsSkeleton('navigable-river', 'straight')).toBe(true);
+  it('prémie jen na svém místě kostry – suchá mapa žádnou', () => {
     expect(premiumFitsSkeleton('confluence', 'straight')).toBe(true);
-    expect(premiumFitsSkeleton('ford-hill', 'ford')).toBe(true);
+    expect(premiumFitsSkeleton('meander-spur', 'ford')).toBe(true);
+    expect(premiumFitsSkeleton('river-floodplain', 'ford')).toBe(true);
     expect(premiumFitsSkeleton('mountain-pass', 'trail')).toBe(true);
-    expect(premiumFitsSkeleton('ford-hill', 'straight')).toBe(false);
-    expect(premiumFitsSkeleton('navigable-river', 'junction')).toBe(false);
-    expect(premiumFitsSkeleton('fertile', 'straight')).toBe(false);
-    expect(premiumFitsSkeleton('fertile', undefined)).toBe(true);
-    expect(premiumFitsSkeleton('ford-hill', undefined)).toBe(false);
+    // niva a meandr i na řece bez stezky (Martin 2. 12. 2026: „Ano, dejme u nich stezku jako
+    // jeden z assetů“)
+    expect(premiumFitsSkeleton('meander-spur', 'straight')).toBe(true);
+    expect(premiumFitsSkeleton('river-floodplain', 'corner')).toBe(true);
+    expect(premiumFitsSkeleton('meander-spur', 'trail')).toBe(false);
+    expect(premiumFitsSkeleton('confluence', 'junction')).toBe(false);
+    expect(premiumFitsSkeleton('meander-spur', undefined)).toBe(false);
+    expect(premiumFitsSkeleton('mountain-pass', undefined)).toBe(false);
   });
 
   it('překryv stezky kostry: úseky trasy jako otevřené čáry, brod kroužkem; bez stezky nic', () => {
@@ -73,7 +79,7 @@ describe('mapa z kostry na /dev/landscape', () => {
   });
 
   it('prémie brodu na kostře: stezku kreslí jen překryv kostry, ne podruhé prvek route', () => {
-    const l = landscapeOf('ford', 'ford-hill');
+    const l = landscapeOf('ford', 'meander-spur');
     expect(skeletonFeaturesOf(l)?.route).toBeTruthy();
     const premium = premiumOverlay(l);
     // jediná otevřená čára prvků prémie by byla stezka – na kostře ji nese skeletonOverlay
@@ -94,5 +100,27 @@ describe('mapa z kostry na /dev/landscape', () => {
     expect(skeletonFocus(landscapeOf('straight'))).toBeNull();
     expect(skeletonFocus(landscapeOf('trail'))).toBeNull();
     expect(skeletonFocus(generateLandscape(1))).toBeNull();
+  });
+});
+
+describe('výběr typu přepne kostru', () => {
+  it('každý typ dostane výřez, na který patří', () => {
+    for (const type of PREMIUM_TYPES) {
+      for (const current of [undefined, ...(Object.keys(DEV_SKELETONS) as DevSkeleton[])]) {
+        expect(premiumFitsSkeleton(type, skeletonForPremium(type, current))).toBe(true);
+      }
+    }
+  });
+
+  it('vhodná kostra zůstane, jinak se vybere výřez místa typu', () => {
+    expect(skeletonForPremium('confluence', 'straight')).toBe('straight');
+    expect(skeletonForPremium('confluence', 'source')).toBe('straight');
+    expect(skeletonForPremium('meander-spur', 'source')).toBe('ford');
+    expect(skeletonForPremium('mountain-pass', 'source')).toBe('trail');
+  });
+
+  it('výřezy bez místa pro hráče', () => {
+    const none = (Object.keys(DEV_SKELETONS) as DevSkeleton[]).filter(skeletonHasNoSeat);
+    expect(none.sort()).toEqual(['crossroads', 'junction', 'source']);
   });
 });

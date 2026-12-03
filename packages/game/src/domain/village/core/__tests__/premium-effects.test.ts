@@ -2,37 +2,32 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../../calendar';
 import {
   CURRENT_LAYER_VERSIONS,
+  defaultAsset,
   generateAcceptedLandscape,
+  hasPremiumAsset,
   obstaclesOf,
   premiumFeaturesOf,
-  tileOfWorldPoint,
   type Landscape,
-  type PremiumType,
 } from '../../../landscape';
 import { foundVillage } from '../actions';
 import { newWorkshop, workCrafts, workshopLabor } from '../../crafts/crafts';
 import { foundedState } from '../../steward/founding';
 import { ORE_KG_PER_TOOL_KG, SMELT } from '../../crafts/iron-rates';
-import { squareYieldKg } from '../../buildings/orchard';
-import {
-  dugMaterialFactor,
-  markSunnyOrchards,
-  premiumSacredHappiness,
-  premiumSites,
-} from '../premium-effects';
+import { dugMaterialFactor, premiumDugSpot, premiumSites } from '../premium-effects';
 import { NO_CRAFTS } from '../productivity';
 import { CLAY, CRAFT_BASE, PREMIUM_EFFECTS } from '../../rules';
-import { gridSquare, squareFlags } from '../../placement/placement-squares';
-import { sacredHappiness } from '../../people/sacred';
 import { chooseDugSite, chooseOreSite } from '../../crafts/smith-supply';
 import { builtTrail, villageTrails } from '../../trade/trail';
-import type { Craft, Dwelling, OrchardSquare, OreSite, Person, VillageState } from '../../types';
+import type { Craft, Dwelling, OreSite, Person, VillageState } from '../../types';
 import { freeVillageSite } from '../../people/village-site';
+import { wildlifeLandAt } from '../../wildlife/wildlife-land';
+import { wildlifeCaps } from '../../wildlife/wildlife';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
 
-// Účinky prémiových krajin „hned“ (premium-landscapes.md – Typy krajin, sloupec „Hned“) přes
-// existující mechaniky: bohatá ruda a dobrá hlína, sad na jižním svahu, posvátná hora, stezka
-// kostry přes brod. Ves v krajině bez typu je bit po bitu stejná – hlídají zlaté otisky vsí.
+// Účinky prémiových krajin a assetů „hned“ (premium-landscapes.md – Typy krajin, sloupec „Hned“;
+// Kalibrace) přes existující mechaniky: bohatá ruda a dobrá hlína, honitba, stezka průsmyku. Assety
+// leží na suché mapě bez typu (testy). Ves v krajině bez typu i assetů je bit po bitu stejná –
+// hlídají zlaté otisky vsí.
 
 const at = (year: number, month: number, day: number): number => dayIndexOf({ year, month, day });
 const YEAR = 365.25;
@@ -93,21 +88,30 @@ const site = (rich: boolean): OreSite => ({
   ...(rich ? { rich: true as const } : {}),
 });
 
-const landscapes = new Map<PremiumType, Landscape>();
-const premium = (type: PremiumType): Landscape => landscapes.get(type)!;
+/** Krajiny testu: asset na suché mapě bez typu, nebo horský průsmyk (prémiový průchod 1). */
+type Fixture = 'iron-ore' | 'clay' | 'hunting-ground' | 'mountain-pass';
+const landscapes = new Map<Fixture, Landscape>();
+const premium = (key: Fixture): Landscape => landscapes.get(key)!;
 
 beforeAll(() => {
-  for (const type of [
-    'iron-ore',
-    'fine-clay',
-    'south-slopes',
-    'sacred-mountain',
-    'sacred-spring',
-    'ford-hill',
-  ] as const) {
-    landscapes.set(type, generateAcceptedLandscape(1, CURRENT_LAYER_VERSIONS, type).landscape);
+  for (const asset of ['iron-ore', 'clay', 'hunting-ground'] as const) {
+    const l = generateAcceptedLandscape(1, CURRENT_LAYER_VERSIONS, undefined, null, [
+      defaultAsset(asset),
+    ]).landscape;
+    landscapes.set(asset, l);
   }
+  landscapes.set(
+    'mountain-pass',
+    generateAcceptedLandscape(1, CURRENT_LAYER_VERSIONS, 'mountain-pass').landscape,
+  );
 }, 120_000);
+
+it('assety testu se na suchou mapu vešly', () => {
+  for (const asset of ['iron-ore', 'clay', 'hunting-ground'] as const) {
+    expect(hasPremiumAsset(premium(asset), asset)).toBe(true);
+    expect(premium(asset).premium).toBeUndefined();
+  }
+});
 
 describe('bohatá železná ruda (premium-landscapes.md)', () => {
   it('kovář na bohatém rudišti potřebuje 4 kg rudy na kg nástrojů místo 8', () => {
@@ -129,7 +133,7 @@ describe('bohatá železná ruda (premium-landscapes.md)', () => {
     expect(rich.ore).toBeCloseTo(rich.bloom * SMELT.oreKgPerKg * PREMIUM_EFFECTS.richOre, 9);
   });
 
-  it('rudiště je na prvku typu – bohaté, nevyčerpá se; v krajině bez typu obyčejné', () => {
+  it('rudiště je na prvku assetu – bohaté, nevyčerpá se; hlína tu bohatá není', () => {
     const l = premium('iron-ore');
     const ore = premiumSites(l, 'iron-ore')[0]!;
     const home = freeVillageSite(l)!;
@@ -142,6 +146,24 @@ describe('bohatá železná ruda (premium-landscapes.md)', () => {
     smith.workshop!.oreSite = chosen;
     const potter = addWorkshop(s, 'potter', POTTER, home.x - 20, home.z);
     expect(chooseDugSite(s, potter, WINTER, l, 'clay', obstaclesOf(l))?.rich).toBeUndefined();
+  });
+});
+
+describe('rudiště horského průsmyku (premium-landscapes.md – Horské assety průsmyku)', () => {
+  it('kovář v průsmyku kope na bohatém rudišti prvku z mapy', () => {
+    const l = premium('mountain-pass');
+    const ore = premiumSites(l, 'iron-ore')[0]!;
+    expect(ore.outcrop).toBe(true);
+    const spot = premiumDugSpot(l, 'ore')!;
+    expect(Math.hypot(spot.x - ore.x, spot.z - ore.z)).toBeLessThan(0.01);
+    expect(premiumDugSpot(l, 'clay')).toBeNull();
+    expect(dugMaterialFactor({ rich: true }, 'ore')).toBe(PREMIUM_EFFECTS.richOre);
+    const home = freeVillageSite(l)!;
+    const s = village(WINTER, home);
+    const smith = addWorkshop(s, 'smith', SMITH, home.x + 20, home.z);
+    const chosen = chooseOreSite(s, smith, WINTER, l, obstaclesOf(l))!;
+    expect(chosen).toMatchObject({ rich: true });
+    expect(Math.hypot(chosen.x - ore.x, chosen.z - ore.z)).toBeLessThan(0.01);
   });
 });
 
@@ -165,8 +187,8 @@ describe('dobrá keramická hlína (premium-landscapes.md)', () => {
     expect(rich.clay).toBeCloseTo(rich.pottery * CLAY.kgPerPotteryKg * PREMIUM_EFFECTS.fineClay, 9);
   });
 
-  it('hliniště je na prvku typu', () => {
-    const l = premium('fine-clay');
+  it('hliniště je na prvku assetu', () => {
+    const l = premium('clay');
     const clay = premiumSites(l, 'clay')[0]!;
     const home = freeVillageSite(l)!;
     const s = village(WINTER, home);
@@ -178,80 +200,9 @@ describe('dobrá keramická hlína (premium-landscapes.md)', () => {
   });
 });
 
-describe('teplé jižní svahy (premium-landscapes.md)', () => {
-  it('sad na svahu typu dá o čtvrtinu víc jablek, jinde stejně', () => {
-    const l = premium('south-slopes');
-    const slope = premiumSites(l, 'slope')[0]!;
-    const onSlope = tileOfWorldPoint(l, slope.x, slope.z)!;
-    const s = village(WINTER);
-    const square = (cell: { x: number; y: number }): OrchardSquare => ({
-      cell,
-      areaM2: 100,
-      distanceM: 50,
-      plantingCost: 1,
-      plantingDone: 1,
-      plantedDay: WINTER - 20 * 365,
-    });
-    s.orchards = [
-      { id: 7, squares: [square({ x: onSlope.x, y: onSlope.y }), square({ x: 0, y: 0 })] },
-    ];
-    const plain = s.orchards[0]!.squares.map((q) => squareYieldKg(q, WINTER));
-    markSunnyOrchards(s, l);
-    markSunnyOrchards(s, l);
-    const [sunny, shade] = s.orchards[0]!.squares;
-    expect(sunny!.sunny).toBe(true);
-    expect(shade!.sunny).toBeUndefined();
-    expect(squareYieldKg(sunny!, WINTER)).toBeCloseTo(plain[0]! * 1.25, 9);
-    expect(squareYieldKg(shade!, WINTER)).toBe(plain[1]);
-    // krajina jiného typu sady nemění
-    const other = structuredClone(s.orchards[0]!.squares[1]!);
-    markSunnyOrchards(s, premium('iron-ore'));
-    expect(s.orchards[0]!.squares[1]).toEqual(other);
-  });
-});
-
-describe('posvátná hora (premium-landscapes.md)', () => {
-  it('vrchol hory je posvátné místo jako háj – nejvýš do stropů posvátných míst', () => {
-    expect(premiumSacredHappiness(premium('sacred-mountain'))).toBe(PREMIUM_EFFECTS.sacredPlace);
-    expect(premiumSacredHappiness(premium('iron-ore'))).toBe(0);
-    expect(premiumSacredHappiness(null)).toBe(0);
-    const s = village(WINTER);
-    expect(sacredHappiness(s, WINTER, null, PREMIUM_EFFECTS.sacredPlace)).toBe(
-      sacredHappiness(s, WINTER, null) + PREMIUM_EFFECTS.sacredPlace,
-    );
-    // dva lepší háje – hora se mezi dva nejlepší nevejde
-    s.groves = [
-      { id: 1, day: WINTER, x: 0, z: 0, cells: [], oaks: 16 },
-      { id: 2, day: WINTER, x: 0, z: 0, cells: [], oaks: 12 },
-    ];
-    expect(sacredHappiness(s, WINTER, null, PREMIUM_EFFECTS.sacredPlace)).toBe(
-      sacredHappiness(s, WINTER, null),
-    );
-  });
-});
-
-describe('posvátný pramen (premium-landscapes.md)', () => {
-  it('pramen přidá štěstí a pole, sad ani hřbitov na něj nesmí – jako na vodu', () => {
-    const l = premium('sacred-spring');
-    expect(premiumSacredHappiness(l)).toBe(PREMIUM_EFFECTS.sacredPlace);
-    const spring = premiumSites(l, 'spring')[0]!;
-    const cell = tileOfWorldPoint(l, spring.x, spring.z)!;
-    const flags = squareFlags(l, null, []);
-    expect(flags(gridSquare(l, undefined, { x: cell.x, y: cell.y })).water).toBe(true);
-    // v krajině bez pramene týž čtverec vodou není
-    const plain = premium('iron-ore');
-    const same = squareFlags(
-      plain,
-      null,
-      [],
-    )(gridSquare(plain, undefined, { x: cell.x, y: cell.y }));
-    expect(same.water).toBe(same.ground.water);
-  });
-});
-
-describe('vyvýšenina nad brodem se stezkou (premium-landscapes.md – Kostra světa)', () => {
+describe('horský průsmyk se stezkou (premium-landscapes.md – Kostra světa)', () => {
   it('ves má od založení pevnou cestu po stezce a hotovou zemskou stezku v obou směrech', () => {
-    const l = premium('ford-hill');
+    const l = premium('mountain-pass');
     const obstacles = obstaclesOf(l);
     const route = premiumFeaturesOf(l)!.sites.find((s) => s.kind === 'route')!;
     expect(route.line!.length).toBeGreaterThan(1);
@@ -276,5 +227,32 @@ describe('vyvýšenina nad brodem se stezkou (premium-landscapes.md – Kostra s
     const home = freeVillageSite(plain)!;
     const average = foundedState(9, { landscape: plain, today: WINTER, dwelling: home });
     expect(average.ok && villageTrails(average.state)).toEqual([]);
+  });
+});
+
+describe('honitba – hojná zvěř a průsmyk (premium-landscapes.md, wildlife.md – Honitba)', () => {
+  it('les celé honitby uživí jelení a prasata ještě jednou a přidá lišku; bez assetu nic', () => {
+    const landOf = (l: Landscape): ReturnType<typeof wildlifeLandAt> => {
+      const founded = foundedState(9, {
+        landscape: l,
+        today: WINTER,
+        dwelling: freeVillageSite(l)!,
+      });
+      if (!founded.ok) throw new Error('ves nevznikla');
+      return wildlifeLandAt(l, founded.state);
+    };
+    for (const type of ['hunting-ground', 'mountain-pass'] as const) {
+      const land = landOf(premium(type));
+      // honitba má aspoň 60 ha (i za 1 km), les bez honitby se nemění
+      expect(land.huntHa).toBeGreaterThan(55);
+      const without = wildlifeCaps({ ...land, huntHa: undefined }, 0);
+      const caps = wildlifeCaps(land, 0);
+      expect(caps.deer - without.deer).toBeCloseTo((land.huntHa! * 5) / 100, 9);
+      expect(caps.boar - without.boar).toBeCloseTo((land.huntHa! * 5) / 100, 9);
+      expect(caps.foxes - without.foxes).toBe(Math.ceil(land.huntHa! / 100));
+      expect(caps.wolves).toBe(without.wolves);
+    }
+    const plain = generateAcceptedLandscape(1, CURRENT_LAYER_VERSIONS).landscape;
+    expect(landOf(plain)).not.toHaveProperty('huntHa');
   });
 });

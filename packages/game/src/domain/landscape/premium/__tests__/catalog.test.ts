@@ -1,38 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { PREMIUM_CATALOG, PREMIUM_TYPES } from '../catalog';
+import { hasOakForest, PREMIUM_CATALOG, PREMIUM_TYPES, premiumTypeOf } from '../catalog';
 
 describe('katalog prémiových krajin', () => {
-  it('má 19 typů, typy kostry a kotvy', () => {
-    expect(PREMIUM_TYPES.length).toBe(19);
-    expect(new Set(PREMIUM_TYPES).size).toBe(19);
+  it('má 4 typy (Martin 2. 12. 2026: „Považujme za prémiové ty 4 typy“), všechny na kostře, s kotvami', () => {
+    expect([...PREMIUM_TYPES].sort()).toEqual(
+      ['confluence', 'meander-spur', 'mountain-pass', 'river-floodplain'].sort(),
+    );
     expect(Object.keys(PREMIUM_CATALOG).sort()).toEqual([...PREMIUM_TYPES].sort());
-    const skeleton = PREMIUM_TYPES.filter((t) => PREMIUM_CATALOG[t].skeleton).sort();
-    expect(skeleton).toEqual(['confluence', 'ford-hill', 'mountain-pass', 'navigable-river']);
     for (const type of PREMIUM_TYPES) {
+      expect(PREMIUM_CATALOG[type].skeleton, type).toBe(true);
+      expect(PREMIUM_CATALOG[type].immediate, type).toBe(true);
       expect(PREMIUM_CATALOG[type].name.length).toBeGreaterThan(0);
       expect(PREMIUM_CATALOG[type].anchor.length).toBeGreaterThan(0);
     }
-    expect(PREMIUM_CATALOG['deep-gold'].immediate).toBe(false);
-    expect(PREMIUM_CATALOG['fertile'].immediate).toBe(true);
   });
+});
 
-  it('účinek hned mají právě určené typy', () => {
-    const immediate = PREMIUM_TYPES.filter((t) => PREMIUM_CATALOG[t].immediate).sort();
-    expect(immediate).toEqual(
-      [
-        'fertile',
-        'oak-beech',
-        'floodplain',
-        'south-slopes',
-        'iron-ore',
-        'fine-clay',
-        'sacred-mountain',
-        'sacred-spring',
-        'ford-hill',
-        'mountain-pass',
-        'navigable-river',
-        'confluence',
-      ].sort(),
-    );
+describe('premiumTypeOf – uložený typ', () => {
+  it('4 typy projdou, zaniklé typy a prázdná hodnota → null', () => {
+    for (const type of PREMIUM_TYPES) expect(premiumTypeOf(type)).toBe(type);
+    for (const gone of ['ford-hill', 'fertile', 'sacred-spring', 'sacred-mountain', 'deep-gold']) {
+      expect(premiumTypeOf(gone), gone).toBeNull();
+    }
+    expect(premiumTypeOf(null)).toBeNull();
+    expect(premiumTypeOf(undefined)).toBeNull();
+    expect(premiumTypeOf('')).toBeNull();
+  });
+});
+
+describe('hasOakForest – lužní les jen na nivě', () => {
+  it('niva ano, ostatní typy a průměrná krajina ne', () => {
+    for (const type of PREMIUM_TYPES) {
+      expect(hasOakForest({ premium: type }), type).toBe(type === 'river-floodplain');
+    }
+    expect(hasOakForest({})).toBe(false);
   });
 });

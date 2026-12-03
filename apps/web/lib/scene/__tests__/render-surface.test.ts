@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { generateLandscape, PREVIOUS_LAYER_VERSIONS, type Landscape } from '@bohemia/game';
+import {
+  CLIMB_SLOPE,
+  cliffQueryOf,
+  generateLandscape,
+  PREVIOUS_LAYER_VERSIONS,
+  slopeAtGrid,
+  type Landscape,
+} from '@bohemia/game';
 import { buildRenderSurface, RENDER_SUBDIVISION } from '../render-surface';
 import { streamCenterline } from '../stream-geometry';
 
@@ -194,6 +201,15 @@ describe('buildRenderSurface – skály u potoka (terén 2)', () => {
 
   it('dál od stěn terén schody nemá', () => {
     const n = surface.resolution;
+    const cliffs = cliffQueryOf(rocky);
+    const steepAround = (i: number, j: number): boolean => {
+      for (let b = Math.max(0, j - 1); b <= Math.min(n - 1, j + 1); b++) {
+        for (let c = Math.max(0, i - 1); c <= Math.min(n - 1, i + 2); c++) {
+          if (slopeAtGrid(rocky, c, b) >= CLIMB_SLOPE) return true;
+        }
+      }
+      return false;
+    };
     let worst = 0;
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n - 1; i++) {
@@ -202,6 +218,11 @@ describe('buildRenderSurface – skály u potoka (terén 2)', () => {
         const near = stream.nearest(x, z, 120);
         if (near.bankDistance < 12 || (near.bank > 0 && near.bankDistance < 100)) continue;
         if (Number.isFinite(near.distance) && near.bank > 0) continue;
+        // skalní stěny (landscape.md – Skalní stěny) mají čelo schválně skoro svislé
+        if (cliffs.at(x, z) || cliffs.at(surface.position(a + 1).x, z)) continue;
+        // neprůchodný svah (sklon nad CLIMB_SLOPE – svah ostrožny ke středu smyčky) je prudký
+        // schválně; body sítě = mřížka sklonu, okolí ± 1 bod (bikubická síť je o kus prudší)
+        if (steepAround(i, j)) continue;
         worst = Math.max(worst, Math.abs(surface.heights[a]! - surface.heights[a + 1]!));
       }
     }

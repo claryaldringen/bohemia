@@ -1,4 +1,5 @@
 import { createNoise2D } from 'simplex-noise';
+import { SLOPE_GRID_PER_TILE, slopeGrid, STEEP_SLOPE } from './steep';
 import { SURFACE_CODES, type Landscape } from './types';
 
 /** Bodů sítě na stranu políčka (≈ 3,75 m) – stejně jako splat mapa terénu. */
@@ -10,6 +11,12 @@ const WAVE_LARGE_M = 32;
 const WAVE_SMALL_M = 11;
 const WAVE_LARGE = 0.16;
 const WAVE_SMALL = 0.07;
+/**
+ * Sráz je pro pole lesa „mimo les“ (landscape.md – Sráz je skála; Martin 1. 12. 2026: „pravidlo
+ * pro okraj lesa by mělo platit i na hrnách té stěny“): hranice lesa vede tolik metrů (m) před
+ * hranou srázu – k hraně řidší lem okraje, za hranicí 2–3 řady 3D stromů, pak vnitřek lesa.
+ */
+const STEEP_EDGE_M = 4;
 
 /**
  * Hladká hranice lesa – podle ní stojí stromy vrstvy překážek (okraj lesa, impostory, lem)
@@ -25,16 +32,38 @@ export interface ForestField {
   distanceAt(worldX: number, worldZ: number): number;
 }
 
+/** Volby pole lesa. */
+export interface ForestFieldOptions {
+  /** Zapamatovat pole (výchozí true) – scéna ano, vrstva překážek ne (viz `fieldCache`). */
+  remember?: boolean;
+  /**
+   * Sráz nad `STEEP_SLOPE` (`steep.ts`) je mimo les – okraj lesa i na hranách srázu (vrstva
+   * překážek 2, `STEEP_EDGE_M`). Výchozí false: pole jen z lesních políček (vrstva 1, pěšiny,
+   * válka).
+   */
+  steepEdge?: boolean;
+}
+
 /**
  * Pole lesa: maska lesních políček se rozmaže (zaoblí rohy a schody), zvlní šumem a z hranice
  * na úrovni 0,5 se spočítá znaménková vzdálenost. Hranice zůstává do zhruba třetiny políčka
- * od hran políček – herní plocha lesa a vykreslený les se tak téměř kryjí.
+ * od hran políček – herní plocha lesa a vykreslený les se tak téměř kryjí. S `steepEdge` je
+ * navíc sráz mimo les (`withSteepEdge`); políčka lesa se tím nemění.
  */
-export function buildForestField(l: Landscape, options: { remember?: boolean } = {}): ForestField {
-  const cached = fieldCache.get(l.surface);
-  if (cached) return cached;
-  const field = computeForestField(l);
-  if (options.remember ?? true) fieldCache.set(l.surface, field);
+export function buildForestField(l: Landscape, options: ForestFieldOptions = {}): ForestField {
+  const remember = options.remember ?? true;
+  let plain = fieldCache.get(l.surface);
+  if (!plain) {
+    plain = computeForestField(l);
+    if (remember) fieldCache.set(l.surface, plain);
+  }
+  if (!options.steepEdge) return plain;
+  // sráz závisí i na výškách – shoda obsahu (scéna a vrstva překážek mají různá pole výšek
+  // se stejnými hodnotami, `transferPrecision`)
+  const known = steepFieldCache.get(l.surface);
+  if (known && sameValues(known.heights, l.heights)) return known.field;
+  const field = withSteepEdge(l, plain);
+  if (remember) steepFieldCache.set(l.surface, { heights: l.heights, field });
   return field;
 }
 
@@ -45,6 +74,15 @@ export function buildForestField(l: Landscape, options: { remember?: boolean } =
  * nepamatuje: na serveru by jinak ≈ 1 MB pole lesa žilo s každou krajinou v mezipaměti.
  */
 const fieldCache = new WeakMap<Uint8Array, ForestField>();
+/** Mezipaměť pole se srázem (`steepEdge`) – podle povrchu, platí jen pro stejné výšky. */
+const steepFieldCache = new WeakMap<Uint8Array, { heights: Float32Array; field: ForestField }>();
+
+function sameValues(a: Float32Array, b: Float32Array): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
 
 function computeForestField(l: Landscape): ForestField {
   const n = l.size * POINTS_PER_TILE;
@@ -75,7 +113,13 @@ function computeForestField(l: Landscape): ForestField {
     }
   }
 
-  const distance = signedDistance(value, n, step);
+  return fieldOf(signedDistance(value, n, step), n, extent);
+}
+
+/** Pole ze vzdáleností v bodech sítě – mezi nimi bilineárně. */
+function fieldOf(distance: Float32Array, n: number, extent: number): ForestField {
+  const step = extent / n;
+  const half = extent / 2;
   const distanceAt = (worldX: number, worldZ: number): number => {
     const fi = Math.min(n - 1, Math.max(0, (worldX + half) / step - 0.5));
     const fj = Math.min(n - 1, Math.max(0, (worldZ + half) / step - 0.5));
@@ -89,6 +133,47 @@ function computeForestField(l: Landscape): ForestField {
     return top + (bottom - top) * tj;
   };
   return { resolution: n, distance, distanceAt };
+}
+
+/**
+ * Pole lesa se srázem mimo les (landscape.md – Sráz je skála): vzdálenost bodu = menší ze
+ * vzdálenosti k hranici lesa a ke srázu zmenšené o `STEEP_EDGE_M`. Sráz je sklon nad
+ * `STEEP_SLOPE` stejným měřením jako `isSteepAt` (`slopeGrid` v bodech mřížky sklonu,
+ * do bodu pole bilineárně – hranice srázu je hladká, ne po buňkách mřížky). Bez srázu pole beze
+ * změny.
+ */
+function withSteepEdge(l: Landscape, plain: ForestField): ForestField {
+  const per = SLOPE_GRID_PER_TILE;
+  const gridN = (l.size - 1) * per + 1;
+  const slope = slopeGrid(l);
+  if (!slope.some((s) => s > STEEP_SLOPE)) return plain;
+
+  const n = plain.resolution;
+  const extent = l.size * l.cellSizeM;
+  // bod pole (i, j) leží v mřížce sklonu na (i + 0,5) · per / POINTS_PER_TILE − per / 2
+  const toGrid = (k: number): number =>
+    Math.min(gridN - 1, Math.max(0, ((k + 0.5) * per) / POINTS_PER_TILE - per / 2));
+  const s = (a: number, b: number): number => slope[b * gridN + a]!;
+  const value = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) {
+    const gj = toGrid(j);
+    const j0 = Math.min(gridN - 2, Math.floor(gj));
+    const tj = gj - j0;
+    for (let i = 0; i < n; i++) {
+      const gi = toGrid(i);
+      const i0 = Math.min(gridN - 2, Math.floor(gi));
+      const ti = gi - i0;
+      const top = s(i0, j0) + (s(i0 + 1, j0) - s(i0, j0)) * ti;
+      const bottom = s(i0, j0 + 1) + (s(i0 + 1, j0 + 1) - s(i0, j0 + 1)) * ti;
+      value[j * n + i] = STEEP_SLOPE - (top + (bottom - top) * tj);
+    }
+  }
+  const fromSteep = signedDistance(value, n, extent / n);
+  const distance = new Float32Array(n * n);
+  for (let k = 0; k < distance.length; k++) {
+    distance[k] = Math.min(plain.distance[k]!, fromSteep[k]! - STEEP_EDGE_M);
+  }
+  return fieldOf(distance, n, extent);
 }
 
 /** Krabicové rozmazání v jednom směru (dx, dy), okraje se opakují. */

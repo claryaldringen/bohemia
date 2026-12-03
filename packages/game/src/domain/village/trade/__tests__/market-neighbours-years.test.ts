@@ -250,8 +250,12 @@ describe('dvě vsi na sousedních mapách po tři roky (markets.md – Co se ov�
     const controlEnd = advanceVillage(control, end, world.obstacles, world.landscape);
     const equipEnd = s.state.toolEquipmentKg ?? 0;
     const equipControl = controlEnd.toolEquipmentKg ?? 0;
-    const labor = (v: VillageState): number =>
-      stewardOutlook(v, v.lastDay, craftCoverage(v, v.lastDay)).laborHa;
+    const coverageS = craftCoverage(s.state, s.state.lastDay);
+    const coverageControl = craftCoverage(controlEnd, controlEnd.lastDay);
+    const labor = (v: VillageState, coverage = craftCoverage(v, v.lastDay)): number =>
+      stewardOutlook(v, v.lastDay, coverage).laborHa;
+    // výhled téže vsi S, jen s nástroji kontroly (pokrytí keramikou a dřevěným nářadím z S)
+    const laborSControlTools = labor(s.state, { ...coverageS, tools: coverageControl.tools });
     const report3 = {
       equipStart,
       equipEnd,
@@ -259,6 +263,7 @@ describe('dvě vsi na sousedních mapách po tři roky (markets.md – Co se ov�
       toolsBought,
       potteryBought,
       laborS: labor(s.state),
+      laborSControlTools,
       laborControl: labor(controlEnd),
       weddings: r.tally.weddings + s.tally.weddings,
       extraWives: r.tally.extraWives + s.tally.extraWives,
@@ -279,10 +284,16 @@ describe('dvě vsi na sousedních mapách po tři roky (markets.md – Co se ov�
     expect(toolsBought).toBeGreaterThan(0);
     expect(potteryBought).toBeGreaterThan(0);
     // pole se vracejí: lepší pokrytí nástroji kapacitu polí nesníží (výhled správce počítá orbu
-    // plánu i kapacitu spřežení při dnešním pokrytí – plán 3, závěrečná kontrola I3); S s okolím
-    // a kontrola se liší jen zásobami a pěšinami – rozdíl výhledu je šum ~1e-6, proto mez 1e-4
-    // (před opravou S −13,6 %)
-    expect(labor(s.state)).toBeGreaterThanOrEqual(labor(controlEnd) * (1 - 1e-4));
+    // plánu i kapacitu spřežení při dnešním pokrytí – plán 3, závěrečná kontrola I3). Porovnává se
+    // výhled téže vsi S s jejími nástroji a s nástroji kontroly: plán, díly i pěšiny jsou tytéž,
+    // takže rozdíl je jen šum zaokrouhlení, proto mez 1e-4 (vzorec před opravou I3: S s vlastními
+    // nástroji −35 %). Výhled S a kontroly se přímo porovnat nedá: od mokřadů v krajině
+    // (29. 11. 2026) zlatá ves i v těchto třech letech zakládá pole a cesty a S je kvůli sousedovi
+    // (podkování u kováře Rovné od 35. dne, výpravy na trh od 264. dne) staví v jiném pořadí –
+    // v plánu má jiné díly, víc drnu, a výhled se od kontroly liší o ±1 % (dřív ves nic nestavěla
+    // a rozdíl byl ~1e-6).
+    expect(coverageS.tools).toBeGreaterThan(coverageControl.tools);
+    expect(labor(s.state)).toBeGreaterThanOrEqual(laborSControlTools * (1 - 1e-4));
     expect(r.tally.hungerDeaths + s.tally.hungerDeaths).toBe(0);
     expect(hasNaN(r.state)).toBeNull();
     expect(hasNaN(s.state)).toBeNull();

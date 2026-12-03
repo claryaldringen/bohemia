@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   CURRENT_LAYER_VERSIONS,
+  defaultAsset,
   generateLandscape,
   generateObstacles,
   INITIAL_LAYER_VERSIONS,
@@ -12,7 +13,9 @@ import {
   riverCenterlines,
   skeletonFeaturesOf,
   transferPrecision,
+  type Landscape,
   type ObstacleLayer,
+  type PremiumAsset,
   type SkeletonSlice,
 } from '@bohemia/game';
 import { decodeLandscape, encodeLandscape } from '../landscape-transfer';
@@ -144,8 +147,12 @@ describe('přenos prémiové krajiny', () => {
     }
   });
 
+  /** Průměrná mapa s assety (jako vývojová stránka – parametr `assets`). */
+  const withAssets = (...assets: PremiumAsset[]): Landscape =>
+    generateLandscape(42, CURRENT_LAYER_VERSIONS, undefined, null, assets.map(defaultAsset));
+
   // Typy s řekou: osa řeky jde přenosem ve Float32 jako osa potoka (i s výškami stěn).
-  for (const type of ['navigable-river', 'ford-hill', 'confluence'] as const) {
+  for (const type of ['confluence'] as const) {
     it(`${type} – přenos nese osu řeky, prohlížeč dostane stejné prvky i vrstvu překážek`, () => {
       const server = generateLandscape(42, CURRENT_LAYER_VERSIONS, type);
       expect(server.river?.length).toBeGreaterThan(100);
@@ -165,40 +172,31 @@ describe('přenos prémiové krajiny', () => {
     });
   }
 
-  it('zlatonosný potok a prameny – prohlížeč dostane stejné prvky', () => {
-    for (const type of ['gold-stream', 'salt-spring'] as const) {
-      const server = generateLandscape(42, CURRENT_LAYER_VERSIONS, type);
-      expect(premiumFeaturesOf(server), type).not.toBeNull();
-      expect(premiumFeaturesOf(decodeLandscape(encodeLandscape(server))), type).toEqual(
+  it('assety jdou přenosem s velikostí; neznámý asset prohlížeč zahodí', () => {
+    const server = withAssets('iron-ore', 'clay');
+    expect(server.assets?.map((a) => a.asset)).toEqual(['iron-ore', 'clay']);
+    const transfer = encodeLandscape(server);
+    expect(transfer.assets).toEqual(server.assets);
+    expect(decodeLandscape(transfer).assets).toEqual(server.assets);
+    const stale = { ...transfer, assets: [...transfer.assets!, { asset: 'salt', size: 1 }] };
+    expect(decodeLandscape(stale).assets).toEqual(server.assets);
+  });
+
+  it('zlatonosný potok, rudiště a hliniště – prohlížeč dostane stejné prvky', () => {
+    for (const asset of ['gold-placers', 'iron-ore', 'clay'] as const) {
+      const server = withAssets(asset);
+      expect(premiumFeaturesOf(server), asset).not.toBeNull();
+      expect(premiumFeaturesOf(decodeLandscape(encodeLandscape(server))), asset).toEqual(
         premiumFeaturesOf(server),
       );
     }
   });
 
-  it('rudiště a hliniště – prohlížeč dostane stejné prvky', () => {
-    for (const type of ['iron-ore', 'fine-clay'] as const) {
-      const server = generateLandscape(42, CURRENT_LAYER_VERSIONS, type);
-      expect(premiumFeaturesOf(server), type).not.toBeNull();
-      expect(premiumFeaturesOf(decodeLandscape(encodeLandscape(server))), type).toEqual(
-        premiumFeaturesOf(server),
-      );
-    }
-  });
-
-  // Typy, které mění vrstvu překážek (rozmisťovače čtou typ krajiny): dřeviny lesa, brtě,
-  // skalka posvátného pramene, skály lomu a rudné výchozy žíly; a typy, které mění terén (hora,
-  // pevnost) – prvky hledá prohlížeč ve výškách z přenosu.
-  for (const type of [
-    'oak-beech',
-    'wild-bees',
-    'sacred-spring',
-    'building-stone',
-    'deep-gold',
-    'sacred-mountain',
-    'natural-fortress',
-  ] as const) {
-    it(`${type} – prohlížeč dostane stejné prvky i vrstvu překážek jako server`, () => {
-      const server = generateLandscape(42, CURRENT_LAYER_VERSIONS, type);
+  // Assety, které mění vrstvu překážek (rozmisťovače čtou assety krajiny): brtě, skály lomu
+  // a rudné výchozy žíly.
+  for (const asset of ['bee-trees', 'quarry', 'gold'] as const) {
+    it(`${asset} – prohlížeč dostane stejné prvky i vrstvu překážek jako server`, () => {
+      const server = withAssets(asset);
       const decoded = decodeLandscape(encodeLandscape(server));
       expect(premiumFeaturesOf(server)).not.toBeNull();
       expect(premiumFeaturesOf(decoded)).toEqual(premiumFeaturesOf(server));
@@ -220,9 +218,11 @@ describe('přenos prémiové krajiny', () => {
     });
   }
 
-  it('průměrná krajina jde přenosem bez typu', () => {
+  it('průměrná krajina jde přenosem bez typu a assetů', () => {
     const transfer = encodeLandscape(generateLandscape(42));
     expect('premium' in transfer).toBe(false);
+    expect('assets' in transfer).toBe(false);
+    expect('assets' in decodeLandscape(transfer)).toBe(false);
     expect('river' in transfer).toBe(false);
     expect('river' in decodeLandscape(transfer)).toBe(false);
     expect('premium' in decodeLandscape(transfer)).toBe(false);
@@ -293,9 +293,8 @@ describe('přenos mapy z kostry světa – víc řek a výřez', () => {
     const ford: SkeletonSlice = { ...river, trails };
     const trail: SkeletonSlice = { world: 1, rivers: [], trails };
     for (const [type, slice] of [
-      ['navigable-river', river],
       ['confluence', river],
-      ['ford-hill', ford],
+      ['meander-spur', ford],
       ['mountain-pass', trail],
     ] as const) {
       const premium = generateLandscape(1, PREMIUM2, type, slice);
@@ -303,6 +302,8 @@ describe('přenos mapy z kostry světa – víc řek a výřez', () => {
       expect(features?.type).toBe(type);
       const decoded = decodeLandscape(encodeLandscape(premium));
       expect(decoded.premium).toBe(type);
+      // průsmyk nese své assety (rudiště, lom, zlato, honitba, brtě) – prvky i z nich
+      expect(decoded.assets).toEqual(premium.assets);
       expect(premiumFeaturesOf(decoded)).toEqual(features);
     }
   });

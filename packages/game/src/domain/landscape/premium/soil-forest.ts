@@ -1,29 +1,21 @@
-import { createNoise2D } from 'simplex-noise';
-import { length2, noiseRandom } from '../det-math';
+import { length2 } from '../det-math';
 import { heightAboveStream } from '../floodplain';
 import { distanceToMask, maxStep } from '../grid';
 import { patches, removeSmallForestPatches, removeSmallMeadowPatches } from '../patches';
 import { transferHeights } from '../quantize';
-import { deriveSeed } from '../random';
 import { buildRelief, type Relief } from '../relief';
 import type { Terrain } from '../terrain';
+import { tileCenterWorld } from '../world';
 import { CELL_SIZE_M, SURFACE_CODES, type Landscape } from '../types';
-import { tileCenterWorld, type TileGrid } from '../world';
 import type { PremiumPass } from './generate';
-import {
-  cellsOutline,
-  circleOutline,
-  streamPointWorld,
-  tileDistance,
-  type WorldPoint,
-} from './geometry';
-import { beeTreeSpots, OAK_BEECH } from './trees';
+import { spurPlateauMask } from './route';
+import { cellsOutline, streamPointWorld, tileDistance, type WorldPoint } from './geometry';
+import { beeTreeSites } from './trees';
 import type { PremiumSite } from './types';
 
-// Prémiové typy půdy a lesa (premium-landscapes.md – Typy krajin): velmi úrodná krajina,
-// doubravy a bučiny, rozsáhlé nivní louky, teplé jižní svahy, hojná zvěř a kožešiny, brtě.
-// Hodnoty jsou návrh Clauda – doladí je kalibrace (krok 4 návrhu). Doubravy a brtě mění jen
-// vrstvu překážek (`premium/trees.ts` – čtou ji rozmisťovače), ostatní vegetaci nebo úrodnost.
+// Půda a les prémiových map (premium-landscapes.md – Kalibrace, Typy krajin): černozem podle tvaru
+// mapy a assety honitba a brtě. Hodnoty jsou návrh Clauda – doladí je kalibrace (krok 4 návrhu).
+// Brtě mění jen vrstvu překážek (`premium/trees.ts` – čtou ji rozmisťovače), honitba vegetaci.
 
 const { water: WATER, forest: FOREST, meadow: MEADOW } = SURFACE_CODES;
 
@@ -32,39 +24,7 @@ const { water: WATER, forest: FOREST, meadow: MEADOW } = SURFACE_CODES;
  * `NEAR_SITE_RADIUS_CELLS` v pásmu (hlídá test – import z `band.ts` by udělal cyklus).
  */
 export const NEAR_CELLS = 40;
-/** Louky vsi se rozbíhají kousek za 600 m – jako ve vegetaci 2 (`NEAR_MEADOW_REACH_CELLS`). */
-const NEAR_REACH_CELLS = 52;
 const M2_PER_CELL = CELL_SIZE_M * CELL_SIZE_M;
-
-/** Velmi úrodná krajina: +15 bodů přirozené úrodnosti do 600 m, za ní plynule do 750 m. */
-const FERTILE = { bonus: 15, fullCells: NEAR_CELLS, fadeCells: 50 } as const;
-
-/**
- * Rozsáhlé nivní louky: louka v pásu ±60 m od vody podél celého potoka a louky do 600 m od vsi
- * o 30 % víc než v průměrné krajině – nejnižší políčka nad potokem (široká niva). O kolik lesa
- * niva ubere, o tolik zarostou suché louky na vršcích daleko od vsi.
- */
-const FLOODPLAIN = {
-  bandCells: 4,
-  nearGain: 1.3,
-  /** Zvlnění okraje nivy (m výšky nad potokem). */
-  raggedM: 1.5,
-} as const;
-
-/**
- * Teplé jižní svahy: louka na svahu 5–15 % ke slunci (±45° od směru ke slunci – `SUN_RAYS`) do
- * 500 m od vsi, aspoň 2 ha souvisle. Les ze slunného svahu ustoupí, o tolik lesa přibude na
- * odvrácených svazích do 600 m – louk u vsi je stejně jako v průměrné krajině.
- */
-const SOUTH_SLOPES = {
-  slope: [0.05, 0.15],
-  /** cos 45° – svah míří ke slunci, když odchylka jeho spádu od směru ke slunci je do 45°. */
-  facing: Math.SQRT1_2,
-  radiusM: 500,
-  minAreaM2: 20_000,
-  /** Odvrácené svahy, kam les ustoupí, až za rovinou kolem vsi (políčka). */
-  shadeFromCells: 20,
-} as const;
 
 /**
  * Hojná zvěř a kožešiny: honitba je souvislý les ≥ 60 ha za dosahem polí (dál než 600 m od vsi)
@@ -85,192 +45,92 @@ const GAME_FURS = {
   minWetlandM: 200,
 } as const;
 
-/** Brtí musí být ve vrstvě překážek aspoň tolik (rozmisťovač jich dá `BEE_TREES.count`). */
-const MIN_BEE_TREES = 12;
-
-function villageWorld(l: Landscape): { x: number; z: number } {
-  return tileCenterWorld(l, l.villageSite.x, l.villageSite.y);
-}
-
-/** Políčka ve vzdálenosti od místa pro vesnici (políčka). */
-function siteDistances(size: number, site: { x: number; y: number }): Float64Array {
-  const d = new Float64Array(size * size);
-  for (let i = 0; i < d.length; i++) d[i] = tileDistance(i % size, Math.floor(i / size), site);
-  return d;
-}
-
 function largest(groups: readonly number[][]): number[] | null {
   let best: number[] | null = null;
   for (const group of groups) if (!best || group.length > best.length) best = group;
   return best;
 }
 
-function countCode(surface: Uint8Array, code: number): number {
-  let n = 0;
-  for (const v of surface) if (v === code) n++;
-  return n;
+// ── Černozem ─────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Černozem (premium-landscapes.md – Kalibrace, Černozem; Martin 2. 12. 2026: „Průsmyk by podle mě
+ * černozem vůbec mít neměl. Niva by napak měla stát celá na černozemi. U sklaního meandru
+ * a soutoku může být trocha černozemě v nějakých plošších částech“): `bonus` bodů přirozené
+ * úrodnosti jako dřívější Velmi úrodná krajina – niva na celé souši, Skalní meandr a soutok jen
+ * na plochých místech (sklon nejvýš `flatSlope` – rovina u vody a ploché části vrchoviny) mimo
+ * plošinu ostrožny (návrh Clauda); průsmyk žádnou.
+ */
+export const CHERNOZEM = { bonus: 15, flatSlope: 0.05 } as const;
+
+/** Černozem na celé souši (říční niva). */
+export function chernozemEverywhere(fertility: Uint8Array, surface: Uint8Array): Uint8Array {
+  const out = fertility.slice();
+  for (let i = 0; i < out.length; i++) {
+    if (surface[i] === WATER) continue;
+    out[i] = Math.min(100, out[i]! + CHERNOZEM.bonus);
+  }
+  return out;
 }
 
-// ── Velmi úrodná krajina ──────────────────────────────────────────────────────────────────────
-
-const fertile = {
-  fertility(fertility: Uint8Array, terrain: Terrain, surface: Uint8Array): Uint8Array {
-    const { size, villageSite } = terrain;
-    const out = fertility.slice();
-    for (let i = 0; i < out.length; i++) {
-      if (surface[i] === WATER) continue;
-      const d = tileDistance(i % size, Math.floor(i / size), villageSite);
-      const share =
-        d <= FERTILE.fullCells
-          ? 1
-          : d >= FERTILE.fadeCells
-            ? 0
-            : (FERTILE.fadeCells - d) / (FERTILE.fadeCells - FERTILE.fullCells);
-      if (share === 0) continue;
-      out[i] = Math.min(100, Math.round(out[i]! + FERTILE.bonus * share));
-    }
-    return out;
-  },
-  sites({ landscape }: { landscape: Landscape }): readonly PremiumSite[] {
-    const c = villageWorld(landscape);
-    const outline = circleOutline(landscape, c.x, c.z, NEAR_CELLS * landscape.cellSizeM);
-    return [{ kind: 'meadow', x: c.x, z: c.z, outline }];
-  },
-} satisfies PremiumPass;
-
-// ── Doubravy a bučiny ─────────────────────────────────────────────────────────────────────────
-
-const oakBeech = {
-  sites({ landscape }: { landscape: Landscape }): readonly PremiumSite[] {
-    const c = villageWorld(landscape);
-    const outline = circleOutline(landscape, c.x, c.z, OAK_BEECH.radiusM);
-    return [{ kind: 'woodland', x: c.x, z: c.z, outline }];
-  },
-} satisfies PremiumPass;
-
-// ── Rozsáhlé nivní louky ──────────────────────────────────────────────────────────────────────
-
-const floodplain = {
-  vegetation(surface: Uint8Array, terrain: Terrain, ctx: { readonly seed: number }): Uint8Array {
-    const { size, water, heights, villageSite } = terrain;
-    const out = surface.slice();
-    const waterDistance = distanceToMask(water, size);
-    const above = heightAboveStream(water, heights, size);
-    const site = siteDistances(size, villageSite);
-    const forestBefore = countCode(out, FOREST);
-    const nearMeadow = (): number => {
-      let n = 0;
-      for (let i = 0; i < out.length; i++) if (out[i] === MEADOW && site[i]! <= NEAR_CELLS) n++;
-      return n;
-    };
-    const target = Math.ceil(nearMeadow() * FLOODPLAIN.nearGain);
-
-    // Niva podél celého potoka.
-    for (let i = 0; i < out.length; i++) {
-      if (out[i] === FOREST && waterDistance[i]! <= FLOODPLAIN.bandCells) out[i] = MEADOW;
-    }
-
-    // Louky vsi: nejnižší políčka nad potokem (se zvlněným okrajem), dokud jich do 600 m není
-    // o 30 % víc. Stejná mez výšky platí kousek za 600 m – niva se neutne v kruhu.
-    let near = nearMeadow();
-    if (near < target) {
-      const noise = createNoise2D(noiseRandom(deriveSeed(ctx.seed, 'floodplain')));
-      const score = new Float32Array(size * size);
-      const candidates: number[] = [];
-      for (let i = 0; i < out.length; i++) {
-        if (out[i] !== FOREST || site[i]! > NEAR_REACH_CELLS) continue;
-        score[i] =
-          above[i]! + FLOODPLAIN.raggedM * noise((i % size) / 12, Math.floor(i / size) / 12);
-        candidates.push(i);
-      }
-      candidates.sort((a, b) => score[a]! - score[b]! || a - b);
-      let threshold = -Infinity;
-      for (const i of candidates) {
-        if (near >= target) break;
-        if (site[i]! > NEAR_CELLS) continue;
-        threshold = score[i]!;
-        near++;
-      }
-      for (const i of candidates) if (score[i]! <= threshold) out[i] = MEADOW;
-    }
-
-    // Vyrovnání lesa: suché louky daleko od vsi zarostou – nejvzdálenější celky první.
-    let deficit = forestBefore - countCode(out, FOREST);
-    if (deficit > 0) {
-      const upland = new Uint8Array(size * size);
-      for (let i = 0; i < out.length; i++) {
-        upland[i] =
-          out[i] === MEADOW &&
-          site[i]! > NEAR_REACH_CELLS &&
-          waterDistance[i]! > FLOODPLAIN.bandCells
-            ? 1
-            : 0;
-      }
-      const farthest = (patch: readonly number[]): number => {
-        let d = Infinity;
-        for (const i of patch) d = Math.min(d, site[i]!);
-        return d;
-      };
-      const meadows = patches(upland, size, 1)
-        .map((patch) => ({ patch, distance: farthest(patch) }))
-        .sort((a, b) => b.distance - a.distance || a.patch[0]! - b.patch[0]!);
-      for (const { patch } of meadows) {
-        if (deficit <= 0) break;
-        // Celý celek, nebo jeho vzdálenější část (zbytek pod MIN_MEADOW_PATCH uklidí úklid).
-        const cells =
-          patch.length <= deficit
-            ? patch
-            : [...patch].sort((a, b) => site[b]! - site[a]! || a - b).slice(0, deficit);
-        for (const i of cells) out[i] = FOREST;
-        deficit -= cells.length;
-      }
-    }
-
-    removeSmallMeadowPatches(out, size);
-    removeSmallForestPatches(out, size);
-    return out;
-  },
-  sites({ landscape }: { landscape: Landscape }): readonly PremiumSite[] {
-    const line = landscape.stream.map((p) => streamPointWorld(landscape, p));
-    const c = villageWorld(landscape);
-    let nearest = line[0]!;
-    for (const p of line) {
-      if (length2(p[0] - c.x, p[1] - c.z) < length2(nearest[0] - c.x, nearest[1] - c.z)) {
-        nearest = p;
-      }
-    }
-    return [{ kind: 'meadow', x: nearest[0], z: nearest[1], line }];
-  },
-} satisfies PremiumPass;
-
-// ── Teplé jižní svahy ─────────────────────────────────────────────────────────────────────────
-
-/** Políčka do 500 m od vsi na svahu 5–15 % ke slunci (bez vody). */
-function sunSlopeMask(
-  relief: Relief,
-  grid: TileGrid & Pick<Landscape, 'villageSite'>,
+/**
+ * Černozem v plošších částech (Skalní meandr, soutok): souš se sklonem nejvýš `flatSlope` (z výšek
+ * s přesností prohlížeče) mimo plošiny ostrožen (`spurPlateauMask`).
+ */
+export function chernozemFlat(
+  fertility: Uint8Array,
+  terrain: Terrain,
   surface: Uint8Array,
 ): Uint8Array {
-  const { size, villageSite } = grid;
-  const half = (size * grid.cellSizeM) / 2;
-  const reachCells = SOUTH_SLOPES.radiusM / grid.cellSizeM;
-  const mask = new Uint8Array(size * size);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const i = y * size + x;
-      if (surface[i] === WATER || tileDistance(x, y, villageSite) > reachCells) continue;
-      const wx = -half + (x + 0.5) * grid.cellSizeM;
-      const wz = -half + (y + 0.5) * grid.cellSizeM;
-      const slope = relief.slopeAt(wx, wz);
-      if (slope < SOUTH_SLOPES.slope[0] || slope > SOUTH_SLOPES.slope[1]) continue;
-      if (relief.sunwardAt(wx, wz) >= slope * SOUTH_SLOPES.facing) mask[i] = 1;
-    }
+  const { size } = terrain;
+  const relief = terrainRelief(terrain);
+  const plateau = spurPlateauMask(terrain);
+  const half = (size * CELL_SIZE_M) / 2;
+  const out = fertility.slice();
+  for (let i = 0; i < out.length; i++) {
+    if (surface[i] === WATER || plateau[i]) continue;
+    const wx = -half + ((i % size) + 0.5) * CELL_SIZE_M;
+    const wz = -half + (Math.floor(i / size) + 0.5) * CELL_SIZE_M;
+    if (relief.slopeAt(wx, wz) > CHERNOZEM.flatSlope) continue;
+    out[i] = Math.min(100, out[i]! + CHERNOZEM.bonus);
   }
-  return mask;
+  return out;
+}
+
+/**
+ * Políčka černozemě assetu velikosti `ha` (dorovnání průměrné mapy odříznutého nováčka – Martin
+ * 2. 12. 2026: „Jinak v tomto případě mezi assety patří i úrodná černozem“): rovina (sklon nejvýš
+ * `flatSlope`) mimo vodu a les – louka, kde budou pole –, od místa pro vesnici dál, dokud není
+ * `ha` hektarů (návrh Clauda). Méně roviny – méně černozemě.
+ */
+export function chernozemPatchCells(
+  terrain: Pick<Terrain, 'size' | 'heights' | 'villageSite'>,
+  surface: Uint8Array,
+  ha: number,
+): number[] {
+  const { size, villageSite } = terrain;
+  const relief = terrainRelief(terrain);
+  const half = (size * CELL_SIZE_M) / 2;
+  const cells: { i: number; d: number }[] = [];
+  for (let i = 0; i < size * size; i++) {
+    if (surface[i] !== MEADOW) continue;
+    const wx = -half + ((i % size) + 0.5) * CELL_SIZE_M;
+    const wz = -half + (Math.floor(i / size) + 0.5) * CELL_SIZE_M;
+    if (relief.slopeAt(wx, wz) > CHERNOZEM.flatSlope) continue;
+    cells.push({ i, d: tileDistance(i % size, Math.floor(i / size), villageSite) });
+  }
+  cells.sort((a, b) => a.d - b.d || a.i - b.i);
+  const count = Math.round((ha * 10_000) / M2_PER_CELL);
+  return cells.slice(0, count).map((c) => c.i);
+}
+
+/** Hektary roviny pro černozem assetu (`chernozemPatchCells` bez meze velikosti). */
+export function chernozemRoomHa(l: Landscape): number {
+  return (chernozemPatchCells(l, l.surface, Infinity).length * M2_PER_CELL) / 10_000;
 }
 
 /** Tvar terénu z výšek s přesností prohlížeče – při generování stejný jako ze hotové krajiny. */
-function terrainRelief(terrain: Terrain): Relief {
+function terrainRelief(terrain: Pick<Terrain, 'size' | 'heights'>): Relief {
   return buildRelief({
     size: terrain.size,
     cellSizeM: CELL_SIZE_M,
@@ -278,55 +138,6 @@ function terrainRelief(terrain: Terrain): Relief {
   });
 }
 
-const southSlopes = {
-  vegetation(surface: Uint8Array, terrain: Terrain): Uint8Array {
-    const { size, villageSite } = terrain;
-    const grid = { size, cellSizeM: CELL_SIZE_M, villageSite };
-    const relief = terrainRelief(terrain);
-    const sun = sunSlopeMask(relief, grid, surface);
-    const slope = largest(patches(sun, size, 1));
-    if (!slope) return surface;
-    const out = surface.slice();
-    let opened = 0;
-    for (const i of slope) {
-      if (out[i] !== FOREST) continue;
-      out[i] = MEADOW;
-      opened++;
-    }
-    // Les ustoupí na odvrácené svahy do 600 m – nejstinnější louky první.
-    const half = (size * CELL_SIZE_M) / 2;
-    const shaded: { cell: number; sunward: number }[] = [];
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const i = y * size + x;
-        if (out[i] !== MEADOW || sun[i]) continue;
-        const d = tileDistance(x, y, villageSite);
-        if (d > NEAR_CELLS || d <= SOUTH_SLOPES.shadeFromCells) continue;
-        const wx = -half + (x + 0.5) * CELL_SIZE_M;
-        const wz = -half + (y + 0.5) * CELL_SIZE_M;
-        const sunward = relief.sunwardAt(wx, wz);
-        if (sunward >= 0 || relief.slopeAt(wx, wz) < SOUTH_SLOPES.slope[0]) continue;
-        shaded.push({ cell: i, sunward });
-      }
-    }
-    shaded.sort((a, b) => a.sunward - b.sunward || a.cell - b.cell);
-    for (const { cell } of shaded.slice(0, opened)) out[cell] = FOREST;
-    removeSmallMeadowPatches(out, size);
-    removeSmallForestPatches(out, size);
-    return out;
-  },
-  sites({ landscape }: { landscape: Landscape }): readonly PremiumSite[] | null {
-    const sun = sunSlopeMask(buildRelief(landscape), landscape, landscape.surface);
-    for (let i = 0; i < sun.length; i++) if (landscape.surface[i] !== MEADOW) sun[i] = 0;
-    const slope = largest(patches(sun, landscape.size, 1));
-    if (!slope || slope.length * M2_PER_CELL < SOUTH_SLOPES.minAreaM2) return null;
-    const outline = cellsOutline(slope, landscape);
-    const [x, z] = centralCell(slope, landscape);
-    return [{ kind: 'slope', x, z, outline }];
-  },
-} satisfies PremiumPass;
-
-/** Střed políčka celku nejblíž jeho těžišti – leží v celku i u nekonvexního tvaru. */
 function centralCell(cells: readonly number[], l: Landscape): WorldPoint {
   let sx = 0;
   let sy = 0;
@@ -347,12 +158,15 @@ function centralCell(cells: readonly number[], l: Landscape): WorldPoint {
 
 // ── Hojná zvěř a kožešiny ─────────────────────────────────────────────────────────────────────
 
-/** Honitba: největší celek lesa dál než 600 m od vsi, který sahá k potoku. */
+/**
+ * Honitba: největší celek lesa dál než 600 m od vsi, který splní `reaches` (typ Hojná zvěř – sahá
+ * k potoku, průsmyk – sahá na kopce).
+ */
 function huntingGround(
   surface: Uint8Array,
   size: number,
   villageSite: { x: number; y: number },
-  waterDistance: Float32Array,
+  reaches: (i: number) => boolean,
 ): number[] | null {
   const far = new Uint8Array(size * size);
   for (let i = 0; i < far.length; i++) {
@@ -362,11 +176,34 @@ function huntingGround(
         ? 1
         : 0;
   }
-  return largest(
-    patches(far, size, 1).filter((patch) =>
-      patch.some((i) => waterDistance[i]! <= GAME_FURS.waterReachCells),
-    ),
+  return largest(patches(far, size, 1).filter((patch) => patch.some(reaches)));
+}
+
+/** Honitba typu Hojná zvěř: les sahá k potoku (`waterReachCells`). */
+function streamHuntingGround(
+  surface: Uint8Array,
+  size: number,
+  villageSite: { x: number; y: number },
+): number[] | null {
+  const waterDistance = waterDistanceOf(surface, size);
+  return huntingGround(
+    surface,
+    size,
+    villageSite,
+    (i) => waterDistance[i]! <= GAME_FURS.waterReachCells,
   );
+}
+
+/**
+ * Honitba průsmyku (návrh Clauda – premium-landscapes.md, Horské assety průsmyku): největší celek
+ * lesa dál než 600 m od vsi, který sahá na kopce průsmyku (`highland` – na obou stranách potoka;
+ * na straně vsi se 60 ha lesa nevejde), aspoň `GAME_FURS.minAreaM2`, bez podmínky mokřadu.
+ */
+export function passHuntingSite(l: Landscape, highland: Uint8Array): PremiumSite | null {
+  const hunt = huntingGround(l.surface, l.size, l.villageSite, (i) => highland[i] === 1);
+  if (!hunt || hunt.length * M2_PER_CELL < GAME_FURS.minAreaM2) return null;
+  const [x, z] = centralCell(hunt, l);
+  return { kind: 'hunting-ground', x, z, outline: cellsOutline(hunt, l) };
 }
 
 function waterDistanceOf(surface: Uint8Array, size: number): Float32Array {
@@ -380,7 +217,7 @@ const gameFurs = {
   vegetation(surface: Uint8Array, terrain: Terrain): Uint8Array {
     const { size, villageSite, water, heights } = terrain;
     const waterDistance = waterDistanceOf(surface, size);
-    const hunt = huntingGround(surface, size, villageSite, waterDistance);
+    const hunt = streamHuntingGround(surface, size, villageSite);
     if (!hunt) return surface;
     const out = surface.slice();
     const inHunt = new Uint8Array(size * size);
@@ -438,8 +275,7 @@ const gameFurs = {
   },
   sites({ landscape }: { landscape: Landscape }): readonly PremiumSite[] | null {
     const { size, surface, villageSite } = landscape;
-    const waterDistance = waterDistanceOf(surface, size);
-    const hunt = huntingGround(surface, size, villageSite, waterDistance);
+    const hunt = streamHuntingGround(surface, size, villageSite);
     if (!hunt || hunt.length * M2_PER_CELL < GAME_FURS.minAreaM2) return null;
     const line = wetlandLine(landscape, hunt);
     if (!line) return null;
@@ -493,18 +329,33 @@ function wetlandLine(l: Landscape, hunt: readonly number[]): WorldPoint[] | null
 
 const wildBees = {
   sites({ landscape }: { landscape: Landscape }): readonly PremiumSite[] | null {
-    const spots = beeTreeSpots(landscape);
-    if (spots.length < MIN_BEE_TREES) return null;
-    return spots.map((spot): PremiumSite => ({ kind: 'bee-trees', x: spot.x, z: spot.z }));
+    return beeTreeSites(landscape);
   },
 } satisfies PremiumPass;
 
-/** Průchody typů půdy a lesa (registr `PREMIUM_PASSES` v `generate.ts`). */
-export const SOIL_FOREST_PASSES = {
-  fertile,
-  'oak-beech': oakBeech,
-  floodplain,
-  'south-slopes': southSlopes,
-  'game-furs': gameFurs,
-  'wild-bees': wildBees,
+// ── Úrodná černozem (asset odříznutého nováčka) ─────────────────────────────────────────────
+
+const fertileSoil = {
+  fertility(fertility: Uint8Array, terrain: Terrain, surface: Uint8Array, ctx): Uint8Array {
+    const ha = ctx.assets.find((a) => a.asset === 'chernozem')?.size ?? 0;
+    const out = fertility.slice();
+    for (const i of chernozemPatchCells(terrain, surface, ha)) {
+      out[i] = Math.min(100, out[i]! + CHERNOZEM.bonus);
+    }
+    return out;
+  },
+  // černozem nemá prvek – vejde se vždy (méně roviny = méně hektarů, hodnota je pak v půdě mapy)
+  sites(): readonly PremiumSite[] {
+    return [];
+  },
+} satisfies PremiumPass;
+
+/**
+ * Pravidla míst assetů půdy a lesa – dřívější typy Hojná zvěř a kožešiny, Brtě a lesní včely
+ * a černozem odříznutého nováčka (registr `assetPassOf` v `asset-passes.ts`).
+ */
+export const SOIL_FOREST_ASSET_PASSES = {
+  'hunting-ground': gameFurs,
+  'bee-trees': wildBees,
+  chernozem: fertileSoil,
 };

@@ -77,6 +77,10 @@ const DETERMINISTIC_LAYER_FILES = [
   'packages/game/src/domain/landscape/det-math.ts',
   'packages/game/src/domain/landscape/quantize.ts',
   'packages/game/src/domain/landscape/world.ts',
+  // skalní stěny (landscape.md – Skalní stěny) – vrstva překážek i scéna
+  'packages/game/src/domain/landscape/cliff-walls.ts',
+  // sráz (landscape.md – Sráz je skála) – holá skála ve vrstvě překážek, mez pěšin a pochodu
+  'packages/game/src/domain/landscape/steep.ts',
   // prémiové krajiny – průchody generátoru a prvky typu, které hledá server i prohlížeč
   'packages/game/src/domain/landscape/premium/**/*.ts',
   // vyšlapané pěšiny – síť počítá server (vzdálenost chůze na pole) i prohlížeč (vzhled)

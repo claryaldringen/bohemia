@@ -84,14 +84,24 @@ const FAR: StreamSample = {
   bank: 0,
 };
 
+/** Tůň potoka od poloviční šířky 1,2 políčka, plná od 1,6 (generátor dělá tůně 1,5–2,5). */
+const STREAM_COURSE: CourseKind = { poolOf: (width) => smoothstep(1.2, 1.6, width) };
+
+/** Přítok potoka (soutok potoků) – začíná na okraji mapy, končí v ose potoka (bez prodloužení). */
+const TRIBUTARY_ENDS: Ends = { start: true, end: false };
+
 /**
  * Osa potoka ve světových souřadnicích z dat krajiny (meandry, šířky břehů a hladinu určil
  * generátor), prodloužená k okrajům mapy. Hladina podél osy nikdy nestoupá. Rychlost proudu
  * se odvodí ze spádu hladiny a šířky: úzký strmý úsek a mělčina rychle, široká tůň pomalu.
+ * S přítokem (soutok potoků – `Landscape.tributary`) vrací `nearest` a `nearestPair` nejbližší
+ * místo potoka i přítoku (jako `watersCenterline`), `points` jsou body osy potoka. Mapa bez
+ * přítoku přesně osa potoka.
  */
 export function streamCenterline(l: Landscape): StreamCenterline {
-  // Tůň od poloviční šířky 1,2 políčka, plná od 1,6 (generátor dělá tůně 1,5–2,5).
-  return centerlineOf(l, l.stream, { poolOf: (width) => smoothstep(1.2, 1.6, width) });
+  const stream = centerlineOf(l, l.stream, STREAM_COURSE);
+  if (!l.tributary || l.tributary.length < 2) return stream;
+  return combineCenterlines(stream, centerlineOf(l, l.tributary, STREAM_COURSE, TRIBUTARY_ENDS));
 }
 
 /** Tok podle druhu: tůň podle poloviční šířky (políčka) a nejmenší rychlost proudu 0–1. */
@@ -102,10 +112,16 @@ interface CourseKind {
 
 /**
  * Řeka (návrh Clauda): bez tůní a teče vždy aspoň jako středně rychlý potok (0,5 ≈ 0,9 m/s ve
- * scéně) – splavná řeka nestojí ani v rovině; v zimě zamrzne jen u břehů a v klidu u brodu
+ * scéně) – řeka nestojí ani v rovině; v zimě zamrzne jen u břehů a v klidu u brodu
  * neztichne jako tůň.
  */
 const RIVER_COURSE: CourseKind = { poolOf: () => 0, minSpeed: 0.5 };
+
+/**
+ * Slepé rameno říční nivy (`Landscape.riverArms`): stojatá voda jako tůň – hladina rovná, proud jen
+ * ze spádu (žádný), kolem rákosí a v zimě zamrzne jako tůň.
+ */
+const OXBOW_COURSE: CourseKind = { poolOf: () => 1 };
 
 /**
  * Osa toku `course` (body ve tvaru osy potoka) ve světě: tůň podle poloviční šířky v políčkách
@@ -165,6 +181,11 @@ function edgeEnds(course: readonly StreamPoint[], size: number): Ends {
   return { start: atEdge(course[0]!), end: atEdge(course.at(-1)!) };
 }
 
+/** Je řeka `rivers[k]` slepé rameno říční nivy? */
+function oxbowAt(l: Landscape, k: number): boolean {
+  return l.riverArms?.some((a) => a.river === k && a.kind === 'oxbow') ?? false;
+}
+
 const riversCache = new WeakMap<Landscape, readonly StreamCenterline[]>();
 
 /**
@@ -174,7 +195,8 @@ const riversCache = new WeakMap<Landscape, readonly StreamCenterline[]>();
  * `RIVER_COURSE.minSpeed`: řeka je souvislý tok 25–45 m široký (tůně potoka se poznají podle
  * šířky nad 36 m – řeka by s prahy potoka vyšla jako stojatá tůň a led, ryby i hladina by ji
  * braly jako klidnou vodu). Řeka prémie teče od okraje k okraji a prodlužuje se na obou koncích
- * jako dřív; řeka kostry jen na koncích u okraje (`edgeEnds`). Krajina bez řeky []. Mezipaměť
+ * jako dřív; řeka kostry jen na koncích u okraje (`edgeEnds`). Slepá ramena (`Landscape.riverArms`)
+ * stojí jako tůň (`OXBOW_COURSE`). Krajina bez řeky []. Mezipaměť
  * podle objektu krajiny.
  */
 export function riverCenterlines(l: Landscape): readonly StreamCenterline[] {
@@ -183,7 +205,14 @@ export function riverCenterlines(l: Landscape): readonly StreamCenterline[] {
   const lines = [
     ...(l.rivers ?? [])
       .filter((course) => course.length >= 2)
-      .map((course) => centerlineOf(l, course, RIVER_COURSE, edgeEnds(course, l.size))),
+      .map((course) =>
+        centerlineOf(
+          l,
+          course,
+          oxbowAt(l, (l.rivers ?? []).indexOf(course)) ? OXBOW_COURSE : RIVER_COURSE,
+          edgeEnds(course, l.size),
+        ),
+      ),
     ...(l.river && l.river.length >= 2 ? [centerlineOf(l, l.river, RIVER_COURSE)] : []),
   ];
   riversCache.set(l, lines);

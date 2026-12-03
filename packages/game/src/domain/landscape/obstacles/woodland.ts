@@ -1,6 +1,7 @@
 import { createNoise2D } from 'simplex-noise';
 import { detCos, detSin, length2, noiseRandom, smoothstep } from '../det-math';
 import { tileCenterWorld } from '../world';
+import { hasOakForest } from '../premium/catalog';
 import { hashFor, onLandAwayFromVillage, seedFor, type ScatterContext } from './context';
 import { obstacleId, type DecorObstacleLook, type ObstaclePlacement, type TreeLook } from './types';
 
@@ -71,12 +72,24 @@ export function pinePlacements(
   return placements;
 }
 
+type YoungSpecies = readonly { share: number; looks: readonly TreeLook[] }[];
+
 /** Mladé stromky před lesem: pionýrské břízy a duby, mladé jedle, trochu buku. */
-const YOUNG_SPECIES: readonly { share: number; looks: readonly TreeLook[] }[] = [
+const YOUNG_SPECIES: YoungSpecies = [
   { share: 0.35, looks: ['birch-1', 'birch-2'] },
   { share: 0.25, looks: ['oak-1', 'oak-2'] },
   { share: 0.3, looks: ['fir-young-1', 'fir-young-2'] },
   { share: 0.1, looks: ['beech-1', 'beech-2'] },
+];
+
+/**
+ * Mladé stromky lužního lesa a doubrav (niva – `hasOakForest`, premium-landscapes.md, Říční niva,
+ * Les; návrh Clauda): duby, jilmy a topoly – buk ani jedle ne.
+ */
+const FLOODPLAIN_YOUNG_SPECIES: YoungSpecies = [
+  { share: 0.4, looks: ['oak-1', 'oak-2'] },
+  { share: 0.3, looks: ['elm-1', 'elm-2'] },
+  { share: 0.3, looks: ['poplar-1', 'poplar-2'] },
 ];
 
 /**
@@ -89,6 +102,7 @@ export function youngTreePlacements(ctx: ScatterContext): ObstaclePlacement[] {
   const hash = hashFor(ctx, 'young-trees');
   const placements: ObstaclePlacement[] = [];
   const thickets = createNoise2D(noiseRandom(seedFor(ctx, 'young-thickets')));
+  const species = hasOakForest(l) ? FLOODPLAIN_YOUNG_SPECIES : YOUNG_SPECIES;
   const half = (l.size * l.cellSizeM) / 2;
   const cells = Math.floor((l.size * l.cellSizeM) / YOUNG_SPACING_M);
   for (let gz = 0; gz < cells; gz++) {
@@ -111,7 +125,7 @@ export function youngTreePlacements(ctx: ScatterContext): ObstaclePlacement[] {
         }
         if (stream.nearest(x, z).bankDistance <= 3) continue;
         if (placements.some((t) => length2(t.x - x, t.z - z) < 2.5)) continue;
-        const look = pickYoung(hash(k, i, 307), hash(k, i, 308));
+        const look = pickYoung(species, hash(k, i, 307), hash(k, i, 308));
         placements.push({
           id: obstacleId('youngTree', k, i),
           kind: 'youngTree',
@@ -130,13 +144,13 @@ export function youngTreePlacements(ctx: ScatterContext): ObstaclePlacement[] {
   return placements;
 }
 
-function pickYoung(kind: number, variant: number): TreeLook {
+function pickYoung(list: YoungSpecies, kind: number, variant: number): TreeLook {
   let edge = 0;
-  for (const species of YOUNG_SPECIES) {
+  for (const species of list) {
     edge += species.share;
     if (kind < edge) return species.looks[variant < 0.5 ? 0 : 1]!;
   }
-  return YOUNG_SPECIES[0]!.looks[0]!;
+  return list[0]!.looks[0]!;
 }
 
 const SNAGS: readonly DecorObstacleLook[] = ['snag-1', 'snag-2', 'snag-3', 'snag-oak'];

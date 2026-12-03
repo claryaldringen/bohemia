@@ -19,6 +19,7 @@ import {
   type LaborTarget,
   type Road,
   type RoadPoint,
+  type StoredRoute,
   type TileCell,
   type Trail,
   type VillageRoads,
@@ -148,40 +149,62 @@ function yearVisits(
 }
 
 /** Čáry tras (nejsilnější napřed) a kotvy pro měsíční vznik cest. */
-interface MonthRoutes {
+export interface MonthRoutes {
   lines: RoadPoint[][];
   anchors: RoadAnchors;
 }
 
+interface MonthRoutesEntry {
+  check: string;
+  value: MonthRoutes;
+  fences: string;
+  lines: Map<string, RoadPoint[]>;
+}
+
 /**
- * Čáry a kotvy posledních sad tras podle `routes.key` – mezi přepočty tras se nemění. `lines` – čára
- * každé trasy podle její geometrie (`routeLineKey`) při plotech `fences` (klíč rozložení plotů).
+ * Čáry a kotvy posledních sad tras po krajinách (kotvy čtou vodu krajiny – `roadAnchors`) podle
+ * `routes.key`. `lines` – čára každé trasy podle její geometrie (`routeLineKey`) při plotech
+ * `fences` (klíč rozložení plotů).
  */
-const MONTH_ROUTES = new Map<
-  string,
-  { check: string; value: MonthRoutes; fences: string; lines: Map<string, RoadPoint[]> }
->();
+const MONTH_ROUTES = new WeakMap<Landscape, Map<string, MonthRoutesEntry>>();
 const MONTH_ROUTES_KEPT = 8;
 
-/** Čáry tras a kotvy (`roadAnchors`) – jednou pro sadu tras (`routes.key`, jako `trafficField`). */
-function monthRoutes(
+/**
+ * Celý obsah seznamu tras, ze kterého se čáry a kotvy skládají (`monthRoutes`): pořadí, odkud a kam,
+ * účel, cesty za den (pořadí čar) a buňky. Součty nestačí – převážení přesouvá cesty mezi trasami
+ * beze změny součtu (otevřená obilná jáma: 30 cest z jedné jámy na druhou) a stará hodnota by pak
+ * závisela na tom, co se v paměti spočítalo dřív (dopočet po kouscích, jiná ves v téže krajině).
+ */
+function monthRoutesCheck(list: readonly StoredRoute[], fenceKey: string): string {
+  let text = fenceKey;
+  for (const r of list) {
+    text += `;${r.from}>${r.to}/${r.purpose}/${r.trips}/${r.start[0]},${r.start[1]}/${r.steps}`;
+  }
+  return text;
+}
+
+/**
+ * Čáry tras a kotvy (`roadAnchors`) – jednou pro sadu tras (`routes.key`, jako `trafficField`);
+ * z paměti jen pro tentýž seznam tras a ploty (`monthRoutesCheck`) – výsledek nezávisí na tom, kdy
+ * a po čem se spočte.
+ */
+export function monthRoutes(
   routes: VillageRoutes,
   landscape: Landscape,
   cellM: number,
   fences: FenceSource,
 ): MonthRoutes {
-  const key = `${routes.key}|${cellM}|${landscape.size}`;
-  let trips = 0;
-  let steps = 0;
-  for (const r of routes.list) {
-    trips += r.trips;
-    steps += r.steps.length;
+  let memo = MONTH_ROUTES.get(landscape);
+  if (!memo) {
+    memo = new Map();
+    MONTH_ROUTES.set(landscape, memo);
   }
+  const key = `${routes.key}|${cellM}`;
   // ploty se mění s rozložením, tedy s `routes.key` – klíč plotů jistí, že čáry nezávisí na tom,
   // kdy se spočítají (stavba dokončená před přepočtem tras)
   const fenceKey = fences.key();
-  const check = `${routes.list.length}/${trips}/${steps}/${fenceKey}`;
-  const cached = MONTH_ROUTES.get(key);
+  const check = monthRoutesCheck(routes.list, fenceKey);
+  const cached = memo.get(key);
   if (cached && cached.check === check) return cached.value;
   // čára trasy čte jen její buňky, buňku mřížky a ploty – převážení (jiné cesty za den, jiné
   // pořadí) čáry nemění, takže se berou z minula (jen zrychlení)
@@ -201,9 +224,9 @@ function monthRoutes(
       return line;
     });
   const value = { lines, anchors: roadAnchors(routes.list, landscape) };
-  MONTH_ROUTES.delete(key);
-  MONTH_ROUTES.set(key, { check, value, fences: fenceKey, lines: kept });
-  if (MONTH_ROUTES.size > MONTH_ROUTES_KEPT) MONTH_ROUTES.delete(MONTH_ROUTES.keys().next().value!);
+  memo.delete(key);
+  memo.set(key, { check, value, fences: fenceKey, lines: kept });
+  if (memo.size > MONTH_ROUTES_KEPT) memo.delete(memo.keys().next().value!);
   return value;
 }
 
@@ -213,7 +236,7 @@ function routeLineKey(route: RouteCode): string {
 }
 
 /** Ploty vsi pro osy tras: klíč rozložení plotů a jejich obrysy – obojí líně. */
-interface FenceSource {
+export interface FenceSource {
   key: () => string;
   outlines: () => readonly FenceOutline[];
 }

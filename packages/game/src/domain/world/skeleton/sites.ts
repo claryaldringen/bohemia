@@ -3,8 +3,12 @@ import type { MapSide, SkeletonSlice } from '../../landscape/skeleton/types';
 
 // Místa kostry odvozená z výřezu (world-skeleton.md – Místa kostry a Hustota a stejné podmínky).
 
-/** Místo sídla podle kostry – jen tyto čtyři smějí dostat prémii; ostatní (pramen, soutok…) ne. */
-export type SeatSlot = 'dry' | 'river' | 'ford' | 'trail';
+/**
+ * Místo sídla podle kostry – jen tato smějí dostat prémii; ostatní (pramen, soutok…) ne. Ohyb
+ * (`bend` – jedna řeka v ohybu, bez stezky) dává jen `worldSeatSlot` pro umístění nového sídla;
+ * výřez (`seatSlot`) ho vede jako řeku, ať uložená sídla vyjdou stejně.
+ */
+export type SeatSlot = 'dry' | 'river' | 'bend' | 'ford' | 'trail';
 
 const SIDE_OFFSET: Readonly<Record<MapSide, number>> = {
   S: 0,
@@ -48,7 +52,22 @@ export function isTrailOnly(slice: SkeletonSlice | null): boolean {
   return slice !== null && slice.trails.length > 0 && slice.rivers.length === 0;
 }
 
-/** Místo sídla; null = ostatní místa (pramen, soutok řek, křižovatka, konec stezky, víc brodů…). */
+const OPPOSITE: Readonly<Record<MapSide, MapSide>> = { N: 'S', S: 'N', E: 'W', W: 'E' };
+
+/**
+ * Jedna řeka v ohybu – vtok a výtok nejsou na protějších stranách mapy (sousední nebo stejná
+ * strana). Tvar nivy a Skalního meandru se do ohybu často nevejde (world-skeleton.md – Hustota
+ * a stejné podmínky).
+ */
+export function isRiverBend(slice: SkeletonSlice | null): boolean {
+  const [a, b, ...rest] = slice?.rivers ?? [];
+  return a !== undefined && b !== undefined && rest.length === 0 && OPPOSITE[a.side] !== b.side;
+}
+
+/**
+ * Místo sídla; null = ostatní místa (pramen, soutok řek, křižovatka, konec stezky, víc brodů…).
+ * Ohyb (`bend`) nevrací – řeka v ohybu je tu řeka (`worldSeatSlot`).
+ */
 export function seatSlot(slice: SkeletonSlice | null): SeatSlot | null {
   if (slice === null || isDry(slice)) return 'dry';
   const inflows = slice.rivers.filter((p) => p.flow === 'in').length;

@@ -100,7 +100,6 @@ import { famineMemoryDay } from '../disasters/weather-effects';
 import { damageWindowStart, wildlifeDamageDay } from '../wildlife/wildlife-damage';
 import { trainLordDay, updateLordTraining } from '../people/lord';
 import { dynastyDay } from '../people/succession';
-import { markSunnyOrchards, premiumSacredHappiness } from './premium-effects';
 import { noticeStatesDay } from './lasting-notices';
 import { nameUnnamed } from '../people/people-names';
 
@@ -300,9 +299,6 @@ function morningDay(
   state.chronicle.push(...weatherDay(state, day));
   // 1. 4.: ochrana dílů před počasím ze zeleně a vlhkosti (disasters.md – Ochrana dílu)
   partProtectionDay(state, day, landscape, obstacles);
-  // sady na teplém jižním svahu prémiové krajiny (premium-landscapes.md – Teplé jižní svahy) –
-  // i sad založený správcem včera
-  if (landscape) markSunnyOrchards(state, landscape);
   // psi dvorce 1. 5.: úbytek a štěňata (wildlife.md – Psi)
   dogsYear(state, day);
 }
@@ -621,7 +617,6 @@ function peopleDay(
     toil,
     diet,
     obstacles,
-    premiumSacred: premiumSacredHappiness(landscape),
   });
   if (state.people.length === 0) {
     // zemřel poslední člověk – ves vymřela, dál se nesimuluje (ani sklizeň dne)

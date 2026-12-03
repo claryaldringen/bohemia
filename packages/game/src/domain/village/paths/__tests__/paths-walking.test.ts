@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../../calendar';
+import { CLIMB_SLOPE, STEEP_SLOPE } from '../../../landscape';
 import { foundField, foundVillage } from '../../core/actions';
 import { distanceFactor, partWalkDistance } from '../../fields/fields';
 import type { PathLine } from '../network';
@@ -75,6 +76,16 @@ describe('terén pěšin z krajiny', () => {
     expect(slope(0.05)).toBeCloseTo(1.25, 5);
     expect(slope(0.15)).toBeCloseTo(3.25, 5);
     expect(slope(0.6)).toBe(Infinity);
+  });
+
+  it('neprůchodný je už svah nad CLIMB_SLOPE, ne až skála (Martin 2. 12. 2026)', () => {
+    const slope = (s: number): number =>
+      pathTestTerrain(pathLandscape((x) => x * 15 * s)).cost[at(37.5, 0)]!;
+    expect(STEEP_SLOPE).toBeGreaterThan(CLIMB_SLOPE);
+    expect(slope(CLIMB_SLOPE - 0.01)).toBeCloseTo(1 + ((CLIMB_SLOPE - 0.01) / 0.1) ** 2, 4);
+    expect(slope(CLIMB_SLOPE + 0.01)).toBe(Infinity);
+    // svah pod skálou (les tam roste) – dřív průchodný, teď ne
+    expect(slope((CLIMB_SLOPE + STEEP_SLOPE) / 2)).toBe(Infinity);
   });
 
   it('výřez z mezipaměti nezávisí na tom, co v ní je', () => {

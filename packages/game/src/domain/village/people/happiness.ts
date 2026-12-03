@@ -188,8 +188,7 @@ const NO_DIET_HAPPINESS: DietHappiness = { fruit: 0, meat: 0, honey: 0 };
  * Složky cílového štěstí vsi v den `day` při nasycení `satiation`; `diet` – štěstí z masa, ovoce
  * a medu průměrem po lidech podle toho, co kdo dnes snědl (`dietHappiness` – diet.md, Spokojenost
  * ze stravy); `obstacles` – vrstva překážek krajiny (stáří a život posvátných dubů – bez ní se
- * počítají jako nejmladší); `premiumSacred` – posvátné místo prémiové krajiny
- * (`premiumSacredHappiness`).
+ * počítají jako nejmladší).
  */
 export function happinessFactors(
   state: VillageState,
@@ -197,7 +196,6 @@ export function happinessFactors(
   satiation: number,
   diet: DietHappiness = NO_DIET_HAPPINESS,
   obstacles: ObstacleLayer | null = null,
-  premiumSacred = 0,
 ): HappinessFactors {
   const memory = state.happiness;
   return {
@@ -209,7 +207,7 @@ export function happinessFactors(
     fruit: diet.fruit,
     meat: diet.meat,
     honey: diet.honey,
-    sacred: sacredHappiness(state, day, obstacles, premiumSacred),
+    sacred: sacredHappiness(state, day, obstacles),
     ...faithFactors(state),
     wool: woolUnhappiness(state),
     linen: linenUnhappiness(state),
@@ -251,8 +249,6 @@ export function updateHappiness(
     diet?: DietHappiness;
     /** Vrstva překážek – stáří a život posvátných dubů (bez ní nejmladší). */
     obstacles?: ObstacleLayer | null;
-    /** Štěstí posvátného místa prémiové krajiny (`premiumSacredHappiness`); chybí = 0. */
-    premiumSacred?: number;
   },
 ): void {
   const memory: HappinessState = state.happiness ?? {
@@ -272,7 +268,6 @@ export function updateHappiness(
       input.satiation,
       input.diet ?? NO_DIET_HAPPINESS,
       input.obstacles ?? null,
-      input.premiumSacred ?? 0,
     ),
   );
   state.happiness.value = memory.value + (target - memory.value) * DAILY_SHARE;

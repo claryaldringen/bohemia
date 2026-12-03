@@ -4,6 +4,7 @@ import { coinsOfWorld, goldOfWorld } from '../../../../application/__tests__/mar
 import { dateOfDayIndex, dayIndexOf } from '../../../calendar';
 import {
   CURRENT_LAYER_VERSIONS,
+  defaultAsset,
   generateAcceptedLandscape,
   generateLandscape,
   obstaclesOf,
@@ -43,8 +44,9 @@ import { villageGoodStock } from '../trade';
 import { villageReport } from '../village-report';
 
 // Tři roky zlata (gold.md – Co se ověří, plán 6; vzor market-merchants-years a market-slaves-years):
-// ves G na krajině typu zlatonosný potok (`generateAcceptedLandscape(1, …, 'gold-stream')` – vrstvy
-// jsou bit po bitu jako u krajiny 1 bez typu, typ jen označí 6 náplavů; test to ověří) s vloženou
+// ves G na krajině s assetem zlatonosný potok (`generateAcceptedLandscape(1, …, [defaultAsset(
+// 'gold-placers')])` – vrstvy jsou bit po bitu jako u krajiny 1 bez assetu, asset jen označí
+// 6 náplavů; test to ověří) s vloženou
 // obydlenou dílnou rýžovníka (muž 30 let se synem 14) a šperkaře (muž 35), 1. 1. 950 i mincovny
 // (muž 30) – řemeslníci vyučení (praxe 5 let, syn se učí od 10 let), jako po převodu `withCraftSkill`
 // –, a ves T na kupecké stezce (jedna zastávka z `trailStops`). Obě vyrostly ze stejné vsi
@@ -204,7 +206,9 @@ const metalOf = (arrival: MarketArrival): number =>
 /** Ves řízená správcem od 1. 3. 929 do 28. 2. 949 na krajině 1 (jako `goldenWorld`, jen o 426 let později). */
 function buildWorld(): World {
   const plain = generateLandscape(LANDSCAPE_SEED, CURRENT_LAYER_VERSIONS);
-  const gold = generateAcceptedLandscape(LANDSCAPE_SEED, undefined, 'gold-stream').landscape;
+  const gold = generateAcceptedLandscape(LANDSCAPE_SEED, undefined, undefined, null, [
+    defaultAsset('gold-placers'),
+  ]).landscape;
   const obstacles = obstaclesOf(plain);
   const site = tileCenterWorld(plain, plain.villageSite.x, plain.villageSite.y);
   const founded = foundVillage({
@@ -861,10 +865,10 @@ describe('zlato po tři roky – rýžovník, šperkař, mincovna a kupci (gold.
   const runs = new Map<string, RunSummary>();
   beforeAll(() => {
     world = buildWorld();
-    // zlatonosný potok krajiny 1 jen označí náplavy – vrstvy jsou bit po bitu jako bez typu, ves
-    // vyrostlá na krajině bez typu tak stojí i na krajině s potokem (a vrstva překážek je táž)
-    const { premium, ...rest } = world.gold;
-    expect(premium).toBe('gold-stream');
+    // zlatonosný potok krajiny 1 jen označí náplavy – vrstvy jsou bit po bitu jako bez assetu, ves
+    // vyrostlá na krajině bez assetu tak stojí i na krajině s potokem (a vrstva překážek je táž)
+    const { assets, ...rest } = world.gold;
+    expect(assets).toEqual([defaultAsset('gold-placers')]);
     expect(JSON.stringify(rest)).toBe(JSON.stringify(world.plain));
     expect(goldPlacers(world.gold).length).toBeGreaterThanOrEqual(3);
   }, 600_000);

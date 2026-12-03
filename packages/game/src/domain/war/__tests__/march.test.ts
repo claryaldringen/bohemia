@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayIndexOf, OFFICIAL_WORLD, TOTAL_GAME_DAYS } from '../../calendar';
 import {
+  CLIMB_SLOPE,
   CURRENT_LAYER_VERSIONS,
   generateLandscape,
   obstaclesOf,
@@ -22,6 +23,7 @@ import {
   MARCH_GATE,
   MARCH_RAMPART,
   MARCH_ROAD,
+  MARCH_STEEP,
   MARCH_WALL,
   MARCH_WATER,
   marchCellAt,
@@ -201,6 +203,33 @@ function riverLine(
     };
   });
 }
+
+describe('neprůchodný svah (war.md – Pohyb – Terén; landscape.md – Sráz je skála)', () => {
+  /** Rovná louka s hřbetem ve sloupcích políček 60–68: svahy se sklonem `slope` m/m. */
+  function ridge(slope: number): Landscape {
+    const l = flat();
+    const heights = new Float32Array(SIZE * SIZE);
+    for (let ty = 0; ty < SIZE; ty++) {
+      for (let tx = 0; tx < SIZE; tx++) {
+        heights[ty * SIZE + tx] = Math.max(0, 4 - Math.abs(tx - 64)) * 15 * slope;
+      }
+    }
+    return { ...l, heights };
+  }
+  const steepCells = (l: Landscape): number =>
+    marchGrid(l, null, null).flags.filter((f) => (f & MARCH_STEEP) !== 0).length;
+
+  it('svah nad CLIMB_SLOPE (i pod skálou) vojsko nepřejde, mírnější ano (Martin 2. 12. 2026)', () => {
+    expect(steepCells(ridge(CLIMB_SLOPE - 0.02))).toBe(0);
+    const climb = ridge(CLIMB_SLOPE + 0.05);
+    expect(steepCells(climb)).toBeGreaterThan(0);
+    const grid = marchGrid(climb, null, null);
+    expect(marchPath(grid, { x: -300, z: 0 }, { x: 300, z: 0 })).toBeNull();
+    expect(
+      marchPath(marchGrid(ridge(0.2), null, null), { x: -300, z: 0 }, { x: 300, z: 0 }),
+    ).not.toBeNull();
+  });
+});
 
 describe('řeky kostry jen přes brod (war.md – Pohyb – Terén, world-skeleton.md)', () => {
   // Hlavní tok od severu k jihu ve sloupci políček 80 (svět x ≈ 247,5 m), přítok od západu
@@ -610,10 +639,22 @@ describe('zlatá cesta a determinismus (skutečné krajiny)', () => {
   // mřížka 2,5 m s neprůchozím hustým lesem (plán 2026-11-16-dense-forest, Úloha 4); brodů
   // přibylo zhruba s (10 ÷ 2,5)², trasy les obcházejí; seed 3 má o buňku hustého lesa méně od
   // opravy Úlohy 4 – skála blokuje vždy buňku, ve které stojí (balvan s poloměrem 1,25–1,77 m)
+  // 29. 11. 2026 – mokřady v nivě a prameniště v terénu 2 (`wetlands.ts`): tůňky jsou voda, les
+  // a louka kolem nich jiné – trasy i hustý les se posunuly.
+  // 30. 11. 2026 – skalní stěny (`cliff-walls.ts`): holé čelo, výchozy a suť mění hustý les
+  // (ověřeno: bez stěn prošly dřívější otisky).
+  // 2. 12. 2026 – neprůchodný svah od `CLIMB_SLOPE` 0,30 (dřív sráz 0,45): svah v hustém lese už
+  // nepočítá jako čistý hustý les (seed 2 −370, seed 3 −7 buněk); seed 2 – oblast středu sahala
+  // k SV rohu chodbou přes svah 0,30–0,45, cíl je teď blíž (s průchodnými novými srázy vyjde
+  // dřívější trasa 518,56 m); seed 3 – trasa k SV obchází nový svah (+0,11 m).
+  // 2. 12. 2026 – seed 2 (ostrožna ve smyčce): plošina nad nejvyšší hladinou smyčky zvedne i návrší
+  // kolem (dozní do ≈ 285 m) a strana ke středu je svah 0,42 (stream-rocks.ts – `PROMONTORY`) –
+  // oblast středu teď dojde k návrší u smyčky, cíl u SV rohu je tam (+4 buňky hustého lesa).
   const GOLDEN: Record<number, string> = {
-    1: '1638|319837|2:503.86:a3ed6ded|3:475.93:24e5a7a1',
-    2: '519|341471|5:229.68:dba38811|6:980.52:a8e8c103',
-    3: '583|352507|15:876.14:11c88dc8|3:989.88:914d587',
+    1: '1638|319663|3:529.49:238245c6|3:475.93:24e5a7a1',
+    // 29. 11. 2026 – rokle a strže v terénu 2 (jiná cena trasy; dřív 341471)
+    2: '519|340786|15:524.22:fd8a0b39|8:981.88:6ca571fc',
+    3: '583|352717|14:875.39:c646acfa|3:986.89:59a4ad78',
   };
 
   it.each([1, 2, 3])('seed %i – otisk trasy přes mapu', (seed) => {

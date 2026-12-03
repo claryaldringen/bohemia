@@ -28,6 +28,7 @@ import {
   nearestPassable,
   obstaclesOf,
   planTrail,
+  premiumTypeOf,
   startTrail,
   surfaceAt,
   tileCenterWorld,
@@ -41,7 +42,6 @@ import {
   type Pos,
   type Landscape,
   type LayerVersions,
-  type PremiumType,
   type SkeletonSlice,
   type PlacementVillage,
   type Position,
@@ -191,7 +191,7 @@ export async function seat(email: string): Promise<Seat> {
     id: string;
     landscape_seed: number;
     layer_versions: LayerVersions;
-    premium_type: PremiumType | null;
+    premium_type: string | null;
     skeleton: SkeletonSlice | null;
   }>(
     `SELECT s.id, s.landscape_seed, s.layer_versions, s.premium_type, s.skeleton
@@ -209,7 +209,8 @@ export async function seat(email: string): Promise<Seat> {
     landscape: generateLandscapeAttempt(
       row.landscape_seed,
       row.layer_versions,
-      row.premium_type ?? undefined,
+      // zaniklý typ (premium-landscapes.md – Kalibrace) server načte bez prémie (`premiumTypeOf`)
+      premiumTypeOf(row.premium_type) ?? undefined,
       row.skeleton,
     ),
   };

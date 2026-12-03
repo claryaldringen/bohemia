@@ -4,7 +4,7 @@
 // staveb a vzhledu vsi ve scéně bez přihlášení a databáze: kontroly jsou zjednodušené (stavět
 // nejde jen na vodu a přes jiné stavby), ves žije jen ve stavu komponenty. Skutečné rozhraní vsi
 // a pravidla umístění patří do hry (/game) a herního jádra, ne sem.
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import {
   CEMETERY,
   NO_OBSTACLE_CHANGES,
@@ -219,7 +219,16 @@ interface DevField {
 type LookMode = 'stage' | FieldLook;
 const LOOK_MODES: LookMode[] = ['stage', ...FIELD_LOOKS];
 
-export function DevVillagePreview({ landscape }: { landscape: LandscapeTransfer }): ReactElement {
+export function DevVillagePreview({
+  landscape,
+  controls,
+}: {
+  landscape: LandscapeTransfer;
+  /** Výběr krajiny (seed, typ, kostra, vrstvy) – vykreslí se nahoře v panelu. */
+  controls?: ReactNode;
+}): ReactElement {
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [perfOpen, setPerfOpen] = useState(false);
   const decoded = useMemo(() => decodeLandscape(landscape), [landscape]);
   const [scene, setScene] = useState<LandscapeScene | null>(null);
   const [dwellings, setDwellings] = useState<SceneDwelling[]>([]);
@@ -649,7 +658,8 @@ export function DevVillagePreview({ landscape }: { landscape: LandscapeTransfer 
   // mapa z kostry bez prémie: pohled na brod stezky, soutok řek nebo pramen
   useEffect(() => {
     const view = premiumView ?? skeletonView;
-    if (scene && view) scene.moveCameraTo(view.x, view.z, view.radiusM, view.alpha);
+    // jen poloha a přiblížení – sever zůstane nahoře jako na minimapě a ve hře
+    if (scene && view) scene.moveCameraTo(view.x, view.z, view.radiusM);
   }, [scene, premiumView, skeletonView]);
 
   // čísla posledního výpočtu pěšin (přepočítají se odloženě po změně vsi)
@@ -1946,516 +1956,625 @@ export function DevVillagePreview({ landscape }: { landscape: LandscapeTransfer 
       <GameView landscape={landscape} onSceneReady={setScene} />
       <div
         data-testid="dev-village"
-        className="fixed top-12 left-2 z-10 flex max-w-[calc(100vw-4rem)] flex-wrap items-center gap-1.5 rounded border-2 border-dashed border-amber-600 bg-stone-100/90 px-2 py-1 text-xs text-stone-700 backdrop-blur dark:bg-stone-950/80 dark:text-stone-300"
+        className="fixed top-2 left-2 z-10 flex max-h-[calc(100vh-17rem)] w-[26rem] max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto rounded border-2 border-dashed border-amber-600 bg-stone-100/90 px-2 py-1.5 text-xs text-stone-700 backdrop-blur dark:bg-stone-950/80 dark:text-stone-300"
       >
-        <span className="font-semibold text-amber-700">Vývoj – ves bez DB:</span>
-        <button className={buttonClass} disabled={!scene} onClick={() => placeDwelling('zemnice')}>
-          Zemnice
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={() => placeDwelling('polozemnice')}
-        >
-          Polozemnice
-        </button>
-        <button className={buttonClass} disabled={!scene} onClick={placeField}>
-          Pole
-        </button>
-        <button className={buttonClass} onClick={() => fellTrees(20)}>
-          Kácet 20 stromů
-        </button>
-        <button className={buttonClass} disabled={!scene} onClick={placeCemetery}>
-          Hřbitov
-        </button>
-        <button className={buttonClass} disabled={!scene} onClick={placeOrchard}>
-          Sad
-        </button>
-        <button className={buttonClass} disabled={!scene} onClick={showOrchards}>
-          Ukázka sadů
-        </button>
-        <button className={buttonClass} onClick={() => ageOrchards(2)}>
-          Sady +2 roky
-        </button>
-        <button className={buttonClass} onClick={toggleFruit}>
-          Jablka
-        </button>
-        {plantingSquare && (
-          <span data-testid="dev-orchard-phase">
-            Sad {Math.round(plantingSquare.planting * 100)} % ·{' '}
-            {plantingPhase(plantingSquare.planting).label}
-          </span>
-        )}
-        <button className={buttonClass} onClick={() => addGraves(10)}>
-          Hroby +10
-        </button>
-        <button className={buttonClass} disabled={!scene} onClick={showCemeteries}>
-          Ukázka hřbitovů
-        </button>
-        <button className={buttonClass} onClick={() => advanceConstruction(-0.1)}>
-          Stavby −10 %
-        </button>
-        <button className={buttonClass} onClick={() => advanceConstruction(0.1)}>
-          Stavby +10 %
-        </button>
-        {firstSite && (
-          <span data-testid="dev-village-phase">
-            {Math.round(firstSite.progress * 100)} % ·{' '}
-            {constructionPhase(firstSite.type, firstSite.progress).label}
-          </span>
-        )}
-        <button className={buttonClass} disabled={!scene} onClick={() => placeSacred('idol')}>
-          Modla
-        </button>
-        <button className={buttonClass} disabled={!scene} onClick={() => placeSacred('shrine')}>
-          Svatyně
-        </button>
-        <button className={buttonClass} disabled={!scene} onClick={showSacred}>
-          Ukázka svatyní
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={() => {
-            const at = clearSacred();
-            const target = at.grove ?? at.oak;
-            if (target) scene?.moveCameraTo(target.x, target.z);
-          }}
-        >
-          Mýtit les s posvátným dubem / hájem
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={() =>
-            setSacredOaks((list) =>
-              list.map((o) => ({
-                ...o,
-                growth: (o.growth ?? 1) > 1 ? 1 : 1 + SACRED_OAK_GROWTH.extra,
-              })),
-            )
-          }
-        >
-          Posvátné duby +60 let
-        </button>
-        {firstSacredSite && (
-          <span data-testid="dev-sacred-phase">
-            {SACRED_NAMES[firstSacredSite.kind]} {Math.round(firstSacredSite.progress * 100)} % ·{' '}
-            {
-              constructionPhase(SACRED_SITE_KIND[firstSacredSite.kind], firstSacredSite.progress)
-                .label
-            }
-          </span>
-        )}
-        <button className={buttonClass} disabled={!scene} onClick={showPhases}>
-          Ukázka fází
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={togglePeople}
-          data-testid="dev-people"
-        >
-          {people ? 'Lidé ✓' : 'Lidé'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={() => setPaths((on) => !on)}
-          data-testid="dev-paths"
-        >
-          {paths ? 'Pěšiny ✓' : 'Pěšiny'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={toggleRoad}
-          title="Ukázka pevné cesty se stromy v každém stadiu (keř, mladý, plný, souš, pařez)"
-          data-testid="dev-road"
-        >
-          {road ? 'Cesta ✓' : 'Cesta'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={toggleForestTrail}
-          title="Zemská stezka lesem – vyšlapaná cesta, pak upravená s vykáceným průsekem"
-          data-testid="dev-forest-trail"
-        >
-          {forestTrail ? `Stezka lesem: ${FOREST_TRAIL_STAGES[forestTrail.stage]}` : 'Stezka lesem'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={toggleJunctions}
-          title="Křižovatky – kříž se stojícím kamenem, Y s dřevěným kůlem a Y se stromem (jdou označit)"
-          data-testid="dev-junctions"
-        >
-          {junctionDemo ? 'Křižovatky ✓' : 'Křižovatky'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={toggleCaravan}
-          title="Karavana výpravy k sousedovi – zboží a lidé tam a zpět, nejdřív nosiči, pak vůz (výprava trvá 90 s)"
-          data-testid="dev-caravan"
-        >
-          {caravanDemo ? `Karavana: ${caravanDemo.cart ? 'vůz' : 'nosiči'}` : 'Karavana'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={toggleFuneral}
-          title="Pohřeb – průvod od domu na hřbitov, hranice, druhý den uhlíky a mohyla (den ukázky 30 s)"
-          data-testid="dev-funeral"
-        >
-          {funeralDemo ? `Pohřeb: ${funeralDemo.voivode ? 'vojvoda' : 'hlava rodiny'}` : 'Pohřeb'}
-        </button>
-        {funeralDemo && <FuneralControls scene={scene} buttonClass={buttonClass} />}
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={toggleWedding}
-          title="Svatba – průvod od domu nevěsty k posvátnému dubu, do svatyně, nevěsta z okolí, nebo ohniště na návsi (den ukázky 30 s)"
-          data-testid="dev-wedding"
-        >
-          {weddingDemo ? `Svatba: ${WEDDING_DEMO_NAMES[weddingDemo.kind]}` : 'Svatba'}
-        </button>
-        {weddingDemo && <WeddingControls scene={scene} buttonClass={buttonClass} />}
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={toggleOre}
-          title="Rudiště kováře – jámy v různém stáří, kopáči a nosiči uhlí a rudy, pak vůz se sedlákem pro rudu"
-          data-testid="dev-ore"
-        >
-          {oreDemo ? `Rudiště: ${ORE_DEMO_STAGES[oreDemo.stage]}` : 'Rudiště'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={toggleThreshing}
-          title="Humno – žně a snopy na humno, mlácení holemi a prohazování lopatou, zrno do jam"
-          data-testid="dev-threshing"
-        >
-          {threshingDemo ? `Humno: ${THRESHING_DEMO_STAGES[threshingDemo.stage]}` : 'Humno'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={() => setShoeingDemo((stage) => nextShoeingDemo(stage))}
-          title="Kování – kovář dojde k ohradě koní a u kůlu kuje jezdecké koně; vlastní od kovárny, cizí z kraje mapy (den ukázky 86 s, kuje se kolem poledne)"
-          data-testid="dev-shoeing"
-        >
-          {shoeingDemo ? `Kování: ${SHOEING_DEMO_STAGES[shoeingDemo]}` : 'Kování'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={() => setBattleStage((stage) => nextBattleDemo(stage))}
-          title="Bitva – palisáda s branou kolem vsi; boj taktem jádra: jezdci rodu a pěší útočí na bránu, ta se zavře a prolomí, lučištníci drží místo; padlí leží, ranění sedí u domů; mlha války z pohledu útočníka. Pak útěk vsi k lesu a odehnané stádo"
-          data-testid="dev-battle"
-        >
-          {battleStage ? `Bitva: ${BATTLE_DEMO_STAGES[battleStage]}` : 'Bitva'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={toggleRoadPlough}
-          title="Orba přes pole ukázky cesty – brázdy končí na cestě, spřežení se na ní otočí"
-          data-testid="dev-road-plough"
-        >
-          {roadPlough ? 'Orba přes cestu ✓' : 'Orba přes cestu'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={toggleCarts}
-          title="Vozová síť na svahu vedle pěšin – nejdřív jen pěšina, pak vyježděná cesta dvoukoláku a čtyřkoláku"
-          data-testid="dev-carts"
-        >
-          {cartDemo ? `Vozy: ${cartDemo.note}` : 'Vozy ve svahu'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={toggleWagonRoad}
-          title="Vozová cesta přes svah – náhled trasy, stavba, hotová, po letech (úvozy, náspy, serpentiny)"
-          data-testid="dev-wagon-road"
-        >
-          {wagonDemo
-            ? `Vozová cesta: ${WAGON_DEMO_STAGES[wagonDemo.stage]!.label} – ${wagonDemo.routes.map((r) => r.note).join(' · ')}`
-            : 'Vozová cesta'}
-        </button>
-        {road && (
+        <div className="flex items-center gap-2">
+          <span className="font-semibold text-amber-700">Vývoj – ves bez DB</span>
           <button
-            className={buttonClass}
-            onClick={() => setRoadStage((s) => (s + 1) % DEMO_ROAD_STAGES.length)}
-            title="Stupeň vylepšení ukázkových cest (s rozestavěnými fázemi)"
-            data-testid="dev-road-stage"
+            className={`${buttonClass} ml-auto`}
+            data-testid="dev-panel-toggle"
+            aria-expanded={panelOpen}
+            onClick={() => setPanelOpen((open) => !open)}
           >
-            Cesta: {DEMO_ROAD_STAGES[roadStage]!.label}
+            {panelOpen ? 'Sbalit panel' : 'Rozbalit panel'}
           </button>
-        )}
-        {road && (
-          <button
-            className={buttonClass}
-            onClick={() => setAppleStage((s) => (s + 1) % DEMO_APPLE_STAGES.length)}
-            title="Jabloně podél ukázkové cesty (vytyčení, mladé u kůlu, s jablky, souše)"
-            data-testid="dev-road-apples"
+        </div>
+        <div className={panelOpen ? 'flex flex-col gap-2' : 'hidden'}>
+          {controls}
+          <details open className="rounded border border-stone-400/60 px-1.5 py-1">
+            <summary className="cursor-pointer font-semibold text-stone-900 dark:text-stone-100">
+              Stavby
+            </summary>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={() => placeDwelling('zemnice')}
+              >
+                Zemnice
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={() => placeDwelling('polozemnice')}
+              >
+                Polozemnice
+              </button>
+              <button className={buttonClass} onClick={() => advanceConstruction(-0.1)}>
+                Stavby −10 %
+              </button>
+              <button className={buttonClass} onClick={() => advanceConstruction(0.1)}>
+                Stavby +10 %
+              </button>
+              {firstSite && (
+                <span data-testid="dev-village-phase">
+                  {Math.round(firstSite.progress * 100)} % ·{' '}
+                  {constructionPhase(firstSite.type, firstSite.progress).label}
+                </span>
+              )}
+              <button
+                className={buttonClass}
+                onClick={() => setStage((s) => (s + 1) % STAGES.length)}
+              >
+                Díly: {STAGES[stage]}
+              </button>
+            </div>
+          </details>
+          <details open className="rounded border border-stone-400/60 px-1.5 py-1">
+            <summary className="cursor-pointer font-semibold text-stone-900 dark:text-stone-100">
+              Pole a sad
+            </summary>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <button className={buttonClass} disabled={!scene} onClick={placeField}>
+                Pole
+              </button>
+              <button className={buttonClass} disabled={!scene} onClick={placeOrchard}>
+                Sad
+              </button>
+              <button className={buttonClass} disabled={!scene} onClick={showOrchards}>
+                Ukázka sadů
+              </button>
+              <button className={buttonClass} onClick={() => ageOrchards(2)}>
+                Sady +2 roky
+              </button>
+              <button className={buttonClass} onClick={toggleFruit}>
+                Jablka
+              </button>
+              {plantingSquare && (
+                <span data-testid="dev-orchard-phase">
+                  Sad {Math.round(plantingSquare.planting * 100)} % ·{' '}
+                  {plantingPhase(plantingSquare.planting).label}
+                </span>
+              )}
+              <button
+                className={buttonClass}
+                data-testid="dev-field-look"
+                onClick={() =>
+                  setLookMode(
+                    (mode) => LOOK_MODES[(LOOK_MODES.indexOf(mode) + 1) % LOOK_MODES.length]!,
+                  )
+                }
+              >
+                Vzhled:{' '}
+                {lookMode === 'stage' ? 'podle stadia a období' : FIELD_LOOK_LABELS[lookMode]}
+              </button>
+              <button className={buttonClass} disabled={!scene} onClick={showFields}>
+                Ukázka polí
+              </button>
+              <button className={buttonClass} disabled={!scene} onClick={showBigField}>
+                Velké pole
+              </button>
+              <button className={buttonClass} disabled={!scene} onClick={showRotated}>
+                Natočené stavby
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={showHoldings}
+                data-testid="dev-holdings-demo"
+              >
+                Hospodaření: {HOLDINGS_DEMO_NAMES[HOLDINGS_DEMOS[demo % HOLDINGS_DEMOS.length]!]}
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={() => setHoldingsOn((on) => !on)}
+                data-testid="dev-holdings"
+              >
+                {holdingsOn ? 'Úseky ✓' : 'Úseky'}
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene || fields.length === 0}
+                onClick={simulated ? () => setSimulated(null) : simulateVillage}
+                title={`Vzorec polí po ${HOLDINGS_YEARS} letech simulace (dva dospělí v každém domě)`}
+              >
+                {simulated ? `Po ${HOLDINGS_YEARS} letech ✓` : `Po ${HOLDINGS_YEARS} letech`}
+              </button>
+              <label className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={mixed}
+                  onChange={(e) => setMixed(e.target.checked)}
+                />
+                střídat stavy
+              </label>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={toggleOvergrowth}
+                title="Nepasený příloh v každé fázi zarůstání (louka, křoviny, mladý les) a les vsi 30–70 let"
+                data-testid="dev-overgrowth"
+              >
+                {overgrowth ? 'Zarůstání ✓' : 'Zarůstání'}
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={toggleClearing}
+                title="Klučení lesa pro pole: kácení, schnutí, pálení, dohořelo dnes, doutnání (oheň přes pracovní den, s lidmi i postavy u ohňů)"
+                data-testid="dev-clearing"
+              >
+                {clearing ? 'Klučení ✓' : 'Klučení'}
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={toggleRoadPlough}
+                title="Orba přes pole ukázky cesty – brázdy končí na cestě, spřežení se na ní otočí"
+                data-testid="dev-road-plough"
+              >
+                {roadPlough ? 'Orba přes cestu ✓' : 'Orba přes cestu'}
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={toggleThreshing}
+                title="Humno – žně a snopy na humno, mlácení holemi a prohazování lopatou, zrno do jam"
+                data-testid="dev-threshing"
+              >
+                {threshingDemo ? `Humno: ${THRESHING_DEMO_STAGES[threshingDemo.stage]}` : 'Humno'}
+              </button>
+            </div>
+          </details>
+          <details open className="rounded border border-stone-400/60 px-1.5 py-1">
+            <summary className="cursor-pointer font-semibold text-stone-900 dark:text-stone-100">
+              Hřbitov a posvátná místa
+            </summary>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <button className={buttonClass} disabled={!scene} onClick={placeCemetery}>
+                Hřbitov
+              </button>
+              <button className={buttonClass} onClick={() => addGraves(10)}>
+                Hroby +10
+              </button>
+              <button className={buttonClass} disabled={!scene} onClick={showCemeteries}>
+                Ukázka hřbitovů
+              </button>
+              <button className={buttonClass} disabled={!scene} onClick={() => placeSacred('idol')}>
+                Modla
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={() => placeSacred('shrine')}
+              >
+                Svatyně
+              </button>
+              <button className={buttonClass} disabled={!scene} onClick={showSacred}>
+                Ukázka svatyní
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={() => {
+                  const at = clearSacred();
+                  const target = at.grove ?? at.oak;
+                  if (target) scene?.moveCameraTo(target.x, target.z);
+                }}
+              >
+                Mýtit les s posvátným dubem / hájem
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={() =>
+                  setSacredOaks((list) =>
+                    list.map((o) => ({
+                      ...o,
+                      growth: (o.growth ?? 1) > 1 ? 1 : 1 + SACRED_OAK_GROWTH.extra,
+                    })),
+                  )
+                }
+              >
+                Posvátné duby +60 let
+              </button>
+              {firstSacredSite && (
+                <span data-testid="dev-sacred-phase">
+                  {SACRED_NAMES[firstSacredSite.kind]} {Math.round(firstSacredSite.progress * 100)}{' '}
+                  % ·{' '}
+                  {
+                    constructionPhase(
+                      SACRED_SITE_KIND[firstSacredSite.kind],
+                      firstSacredSite.progress,
+                    ).label
+                  }
+                </span>
+              )}
+              <button className={buttonClass} disabled={!scene} onClick={showPhases}>
+                Ukázka fází
+              </button>
+            </div>
+          </details>
+          <details open className="rounded border border-stone-400/60 px-1.5 py-1">
+            <summary className="cursor-pointer font-semibold text-stone-900 dark:text-stone-100">
+              Lidé a řemesla
+            </summary>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={togglePeople}
+                data-testid="dev-people"
+              >
+                {people ? 'Lidé ✓' : 'Lidé'}
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={toggleFuneral}
+                title="Pohřeb – průvod od domu na hřbitov, hranice, druhý den uhlíky a mohyla (den ukázky 30 s)"
+                data-testid="dev-funeral"
+              >
+                {funeralDemo
+                  ? `Pohřeb: ${funeralDemo.voivode ? 'vojvoda' : 'hlava rodiny'}`
+                  : 'Pohřeb'}
+              </button>
+              {funeralDemo && <FuneralControls scene={scene} buttonClass={buttonClass} />}
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={toggleWedding}
+                title="Svatba – průvod od domu nevěsty k posvátnému dubu, do svatyně, nevěsta z okolí, nebo ohniště na návsi (den ukázky 30 s)"
+                data-testid="dev-wedding"
+              >
+                {weddingDemo ? `Svatba: ${WEDDING_DEMO_NAMES[weddingDemo.kind]}` : 'Svatba'}
+              </button>
+              {weddingDemo && <WeddingControls scene={scene} buttonClass={buttonClass} />}
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={toggleOre}
+                title="Rudiště kováře – jámy v různém stáří, kopáči a nosiči uhlí a rudy, pak vůz se sedlákem pro rudu"
+                data-testid="dev-ore"
+              >
+                {oreDemo ? `Rudiště: ${ORE_DEMO_STAGES[oreDemo.stage]}` : 'Rudiště'}
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={() => setShoeingDemo((stage) => nextShoeingDemo(stage))}
+                title="Kování – kovář dojde k ohradě koní a u kůlu kuje jezdecké koně; vlastní od kovárny, cizí z kraje mapy (den ukázky 86 s, kuje se kolem poledne)"
+                data-testid="dev-shoeing"
+              >
+                {shoeingDemo ? `Kování: ${SHOEING_DEMO_STAGES[shoeingDemo]}` : 'Kování'}
+              </button>
+              <button
+                className={buttonClass}
+                onClick={() => setWoodLogs((n) => Math.max(0, n - 10))}
+              >
+                Klády −10
+              </button>
+              <span data-testid="dev-village-wood">{woodLogs} klád</span>
+              <button className={buttonClass} onClick={() => setWoodLogs((n) => n + 10)}>
+                Klády +10
+              </button>
+              <label className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={smokeAlways}
+                  onChange={(e) => setSmokeAlways(e.target.checked)}
+                />
+                dým stále
+              </label>
+            </div>
+          </details>
+          <details open className="rounded border border-stone-400/60 px-1.5 py-1">
+            <summary className="cursor-pointer font-semibold text-stone-900 dark:text-stone-100">
+              Doprava a cesty
+            </summary>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={() => setPaths((on) => !on)}
+                data-testid="dev-paths"
+              >
+                {paths ? 'Pěšiny ✓' : 'Pěšiny'}
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={toggleRoad}
+                title="Ukázka pevné cesty se stromy v každém stadiu (keř, mladý, plný, souš, pařez)"
+                data-testid="dev-road"
+              >
+                {road ? 'Cesta ✓' : 'Cesta'}
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={toggleForestTrail}
+                title="Zemská stezka lesem – vyšlapaná cesta, pak upravená s vykáceným průsekem"
+                data-testid="dev-forest-trail"
+              >
+                {forestTrail
+                  ? `Stezka lesem: ${FOREST_TRAIL_STAGES[forestTrail.stage]}`
+                  : 'Stezka lesem'}
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={toggleJunctions}
+                title="Křižovatky – kříž se stojícím kamenem, Y s dřevěným kůlem a Y se stromem (jdou označit)"
+                data-testid="dev-junctions"
+              >
+                {junctionDemo ? 'Křižovatky ✓' : 'Křižovatky'}
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={toggleCaravan}
+                title="Karavana výpravy k sousedovi – zboží a lidé tam a zpět, nejdřív nosiči, pak vůz (výprava trvá 90 s)"
+                data-testid="dev-caravan"
+              >
+                {caravanDemo ? `Karavana: ${caravanDemo.cart ? 'vůz' : 'nosiči'}` : 'Karavana'}
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={toggleCarts}
+                title="Vozová síť na svahu vedle pěšin – nejdřív jen pěšina, pak vyježděná cesta dvoukoláku a čtyřkoláku"
+                data-testid="dev-carts"
+              >
+                {cartDemo ? `Vozy: ${cartDemo.note}` : 'Vozy ve svahu'}
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={toggleWagonRoad}
+                title="Vozová cesta přes svah – náhled trasy, stavba, hotová, po letech (úvozy, náspy, serpentiny)"
+                data-testid="dev-wagon-road"
+              >
+                {wagonDemo
+                  ? `Vozová cesta: ${WAGON_DEMO_STAGES[wagonDemo.stage]!.label} – ${wagonDemo.routes.map((r) => r.note).join(' · ')}`
+                  : 'Vozová cesta'}
+              </button>
+              {road && (
+                <button
+                  className={buttonClass}
+                  onClick={() => setRoadStage((s) => (s + 1) % DEMO_ROAD_STAGES.length)}
+                  title="Stupeň vylepšení ukázkových cest (s rozestavěnými fázemi)"
+                  data-testid="dev-road-stage"
+                >
+                  Cesta: {DEMO_ROAD_STAGES[roadStage]!.label}
+                </button>
+              )}
+              {road && (
+                <button
+                  className={buttonClass}
+                  onClick={() => setAppleStage((s) => (s + 1) % DEMO_APPLE_STAGES.length)}
+                  title="Jabloně podél ukázkové cesty (vytyčení, mladé u kůlu, s jablky, souše)"
+                  data-testid="dev-road-apples"
+                >
+                  Jabloně: {DEMO_APPLE_STAGES[appleStage]!.label}
+                </button>
+              )}
+              {road && (
+                <button
+                  className={buttonClass}
+                  onClick={() => setGapClosed((on) => !on)}
+                  title="Díra 5 m mezi úseky za odbočkou – zacelená jádrem (roční kontrola), nebo jak byla"
+                  data-testid="dev-road-gap"
+                >
+                  Díra: {gapClosed ? 'zacelená' : 'otevřená'}
+                </button>
+              )}
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={() => setHeatmap((on) => !on)}
+                data-testid="dev-path-heatmap"
+              >
+                {heatmap ? 'Provoz ✓' : 'Provoz'}
+              </button>
+              <button
+                className={buttonClass}
+                title="Stáří obydlí pro pěšiny (jen s „Lidé“ – den práce)"
+                onClick={() =>
+                  setPathAge((age) => PATH_AGES[(PATH_AGES.indexOf(age) + 1) % PATH_AGES.length]!)
+                }
+                data-testid="dev-path-age"
+              >
+                Stáří:{' '}
+                {pathAge === null
+                  ? 'odjakživa'
+                  : pathAge < 1
+                    ? 'půl roku'
+                    : `${pathAge} ${plural(pathAge, 'rok', 'roky', 'let')}`}
+              </button>
+              {pathInfo && <span data-testid="dev-path-info">{pathInfo}</span>}
+            </div>
+          </details>
+          <details open className="rounded border border-stone-400/60 px-1.5 py-1">
+            <summary className="cursor-pointer font-semibold text-stone-900 dark:text-stone-100">
+              Válka
+            </summary>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <button
+                className={buttonClass}
+                disabled={!scene}
+                onClick={() => setBattleStage((stage) => nextBattleDemo(stage))}
+                title="Bitva – palisáda s branou kolem vsi; boj taktem jádra: jezdci rodu a pěší útočí na bránu, ta se zavře a prolomí, lučištníci drží místo; padlí leží, ranění sedí u domů; mlha války z pohledu útočníka. Pak útěk vsi k lesu a odehnané stádo"
+                data-testid="dev-battle"
+              >
+                {battleStage ? `Bitva: ${BATTLE_DEMO_STAGES[battleStage]}` : 'Bitva'}
+              </button>
+            </div>
+          </details>
+          <details open className="rounded border border-stone-400/60 px-1.5 py-1">
+            <summary className="cursor-pointer font-semibold text-stone-900 dark:text-stone-100">
+              Krajina a obrysy
+            </summary>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <button className={buttonClass} onClick={() => fellTrees(20)}>
+                Kácet 20 stromů
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene || promontoriesOf(decoded).length === 0}
+                onClick={() => {
+                  const focus = promontoryFocus(decoded);
+                  if (!promontoryOn && focus) scene?.moveCameraTo(focus.x, focus.z);
+                  setPromontoryOn((on) => !on);
+                }}
+                title="Ostrožna nad zaříznutým meandrem (terén 2) – obrys plochy a šíje"
+                data-testid="dev-promontory"
+              >
+                {promontoryOn ? 'Ostrožna ✓' : 'Ostrožna'}
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene || !premiumView}
+                onClick={() => {
+                  if (premiumView)
+                    scene?.moveCameraTo(premiumView.x, premiumView.z, premiumView.radiusM);
+                }}
+                title="Pohled na hlavní prvek prémiové krajiny (?premium=…)"
+                data-testid="dev-premium-focus"
+              >
+                Prvek
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene || !premiumView}
+                onClick={() => setPremiumOn((on) => !on)}
+                title="Obrysy, osy a místa prvků prémiové krajiny v barvách minimapy"
+                data-testid="dev-premium-overlay"
+              >
+                {premiumOn ? 'Obrysy prvků ✓' : 'Obrysy prvků'}
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene || !skeletonView}
+                onClick={() => {
+                  if (skeletonView)
+                    scene?.moveCameraTo(skeletonView.x, skeletonView.z, skeletonView.radiusM);
+                }}
+                title="Pohled na brod stezky kostry, soutok řek nebo pramen řeky (?skeleton=…)"
+                data-testid="dev-skeleton-focus"
+              >
+                Místo kostry
+              </button>
+              <button
+                className={buttonClass}
+                disabled={!scene || !hasSkeletonRoute}
+                onClick={() => setSkeletonOn((on) => !on)}
+                title="Trasa stezky kostry světa a její brody (?skeleton=…)"
+                data-testid="dev-skeleton-route"
+              >
+                {skeletonOn ? 'Stezka kostry ✓' : 'Stezka kostry'}
+              </button>
+            </div>
+          </details>
+          <details open className="rounded border border-stone-400/60 px-1.5 py-1">
+            <summary className="cursor-pointer font-semibold text-stone-900 dark:text-stone-100">
+              Čas a počasí
+            </summary>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <label className="flex items-center gap-1" title="Den v roce – roční období krajiny">
+                Období
+                <input
+                  type="range"
+                  min={1}
+                  max={365}
+                  step={1}
+                  value={Math.floor(seasonDay ?? REFERENCE_DAY)}
+                  data-testid="dev-season-day"
+                  onChange={(e) => {
+                    setPlayingYear(false);
+                    setSeasonDay(Number(e.target.value));
+                  }}
+                />
+                <span className="w-28 tabular-nums" data-testid="dev-season-label">
+                  {seasonDay === null
+                    ? 'podle data'
+                    : `${seasonDate.day}. ${seasonDate.month}. · ${SEASON_NAMES[seasonDate.season]}`}
+                </span>
+              </label>
+              <button className={buttonClass} onClick={() => setPlayingYear((playing) => !playing)}>
+                {playingYear ? '■ zastavit' : '▶ přehrát rok'}
+              </button>
+              <button
+                className={buttonClass}
+                disabled={seasonDay === null}
+                onClick={() => {
+                  setPlayingYear(false);
+                  setSeasonDay(null);
+                }}
+              >
+                Období podle data
+              </button>
+              <label
+                className="flex items-center gap-1"
+                title="Vynucené počasí roku (disasters.md)"
+              >
+                Počasí
+                <select
+                  value={devWeather}
+                  data-testid="dev-weather"
+                  onChange={(e) => {
+                    const weather = e.target.value as DevWeather;
+                    setDevWeather(weather);
+                    // počasí platí jen s vývojovým dnem – bez něj ukázat léto (zima pro zlé zimy)
+                    if (seasonDay === null && weather !== 'normal') {
+                      setSeasonDay(
+                        weather === 'blackFrost' || weather === 'long' ? 75 : REFERENCE_DAY,
+                      );
+                    }
+                  }}
+                >
+                  {(Object.keys(DEV_WEATHER_LABELS) as DevWeather[]).map((w) => (
+                    <option key={w} value={w}>
+                      {DEV_WEATHER_LABELS[w]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <DayTimeControls scene={scene} seasonDay={seasonDay} buttonClass={buttonClass} />
+            </div>
+          </details>
+          <details
+            className="rounded border border-stone-400/60 px-1.5 py-1"
+            onToggle={(e) => setPerfOpen(e.currentTarget.open)}
           >
-            Jabloně: {DEMO_APPLE_STAGES[appleStage]!.label}
-          </button>
-        )}
-        {road && (
-          <button
-            className={buttonClass}
-            onClick={() => setGapClosed((on) => !on)}
-            title="Díra 5 m mezi úseky za odbočkou – zacelená jádrem (roční kontrola), nebo jak byla"
-            data-testid="dev-road-gap"
-          >
-            Díra: {gapClosed ? 'zacelená' : 'otevřená'}
-          </button>
-        )}
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={toggleOvergrowth}
-          title="Nepasený příloh v každé fázi zarůstání (louka, křoviny, mladý les) a les vsi 30–70 let"
-          data-testid="dev-overgrowth"
-        >
-          {overgrowth ? 'Zarůstání ✓' : 'Zarůstání'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={toggleClearing}
-          title="Klučení lesa pro pole: kácení, schnutí, pálení, dohořelo dnes, doutnání (oheň přes pracovní den, s lidmi i postavy u ohňů)"
-          data-testid="dev-clearing"
-        >
-          {clearing ? 'Klučení ✓' : 'Klučení'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={() => setHeatmap((on) => !on)}
-          data-testid="dev-path-heatmap"
-        >
-          {heatmap ? 'Provoz ✓' : 'Provoz'}
-        </button>
-        <button
-          className={buttonClass}
-          title="Stáří obydlí pro pěšiny (jen s „Lidé“ – den práce)"
-          onClick={() =>
-            setPathAge((age) => PATH_AGES[(PATH_AGES.indexOf(age) + 1) % PATH_AGES.length]!)
-          }
-          data-testid="dev-path-age"
-        >
-          Stáří:{' '}
-          {pathAge === null
-            ? 'odjakživa'
-            : pathAge < 1
-              ? 'půl roku'
-              : `${pathAge} ${plural(pathAge, 'rok', 'roky', 'let')}`}
-        </button>
-        {pathInfo && <span data-testid="dev-path-info">{pathInfo}</span>}
-        <button className={buttonClass} onClick={() => setWoodLogs((n) => Math.max(0, n - 10))}>
-          Klády −10
-        </button>
-        <span data-testid="dev-village-wood">{woodLogs} klád</span>
-        <button className={buttonClass} onClick={() => setWoodLogs((n) => n + 10)}>
-          Klády +10
-        </button>
-        <label className="flex items-center gap-1">
-          <input
-            type="checkbox"
-            checked={smokeAlways}
-            onChange={(e) => setSmokeAlways(e.target.checked)}
-          />
-          dým stále
-        </label>
-        <button className={buttonClass} onClick={() => setStage((s) => (s + 1) % STAGES.length)}>
-          Díly: {STAGES[stage]}
-        </button>
-        <button
-          className={buttonClass}
-          data-testid="dev-field-look"
-          onClick={() =>
-            setLookMode((mode) => LOOK_MODES[(LOOK_MODES.indexOf(mode) + 1) % LOOK_MODES.length]!)
-          }
-        >
-          Vzhled: {lookMode === 'stage' ? 'podle stadia a období' : FIELD_LOOK_LABELS[lookMode]}
-        </button>
-        <button className={buttonClass} disabled={!scene} onClick={showFields}>
-          Ukázka polí
-        </button>
-        <button className={buttonClass} disabled={!scene} onClick={showBigField}>
-          Velké pole
-        </button>
-        <button className={buttonClass} disabled={!scene} onClick={showRotated}>
-          Natočené stavby
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={showHoldings}
-          data-testid="dev-holdings-demo"
-        >
-          Hospodaření: {HOLDINGS_DEMO_NAMES[HOLDINGS_DEMOS[demo % HOLDINGS_DEMOS.length]!]}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene}
-          onClick={() => setHoldingsOn((on) => !on)}
-          data-testid="dev-holdings"
-        >
-          {holdingsOn ? 'Úseky ✓' : 'Úseky'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene || promontoriesOf(decoded).length === 0}
-          onClick={() => {
-            const focus = promontoryFocus(decoded);
-            if (!promontoryOn && focus) scene?.moveCameraTo(focus.x, focus.z);
-            setPromontoryOn((on) => !on);
-          }}
-          title="Ostrožna nad zaříznutým meandrem (terén 2) – obrys plochy a šíje"
-          data-testid="dev-promontory"
-        >
-          {promontoryOn ? 'Ostrožna ✓' : 'Ostrožna'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene || !premiumView}
-          onClick={() => {
-            if (premiumView)
-              scene?.moveCameraTo(
-                premiumView.x,
-                premiumView.z,
-                premiumView.radiusM,
-                premiumView.alpha,
-              );
-          }}
-          title="Pohled na hlavní prvek prémiové krajiny (?premium=…)"
-          data-testid="dev-premium-focus"
-        >
-          Prvek
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene || !premiumView}
-          onClick={() => setPremiumOn((on) => !on)}
-          title="Obrysy, osy a místa prvků prémiové krajiny v barvách minimapy"
-          data-testid="dev-premium-overlay"
-        >
-          {premiumOn ? 'Obrysy prvků ✓' : 'Obrysy prvků'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene || !skeletonView}
-          onClick={() => {
-            if (skeletonView)
-              scene?.moveCameraTo(skeletonView.x, skeletonView.z, skeletonView.radiusM);
-          }}
-          title="Pohled na brod stezky kostry, soutok řek nebo pramen řeky (?skeleton=…)"
-          data-testid="dev-skeleton-focus"
-        >
-          Místo kostry
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene || !hasSkeletonRoute}
-          onClick={() => setSkeletonOn((on) => !on)}
-          title="Trasa stezky kostry světa a její brody (?skeleton=…)"
-          data-testid="dev-skeleton-route"
-        >
-          {skeletonOn ? 'Stezka kostry ✓' : 'Stezka kostry'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={!scene || fields.length === 0}
-          onClick={simulated ? () => setSimulated(null) : simulateVillage}
-          title={`Vzorec polí po ${HOLDINGS_YEARS} letech simulace (dva dospělí v každém domě)`}
-        >
-          {simulated ? `Po ${HOLDINGS_YEARS} letech ✓` : `Po ${HOLDINGS_YEARS} letech`}
-        </button>
-        <label className="flex items-center gap-1">
-          <input type="checkbox" checked={mixed} onChange={(e) => setMixed(e.target.checked)} />
-          střídat stavy
-        </label>
-        <label className="flex items-center gap-1" title="Den v roce – roční období krajiny">
-          Období
-          <input
-            type="range"
-            min={1}
-            max={365}
-            step={1}
-            value={Math.floor(seasonDay ?? REFERENCE_DAY)}
-            data-testid="dev-season-day"
-            onChange={(e) => {
-              setPlayingYear(false);
-              setSeasonDay(Number(e.target.value));
-            }}
-          />
-          <span className="w-28 tabular-nums" data-testid="dev-season-label">
-            {seasonDay === null
-              ? 'podle data'
-              : `${seasonDate.day}. ${seasonDate.month}. · ${SEASON_NAMES[seasonDate.season]}`}
-          </span>
-        </label>
-        <button className={buttonClass} onClick={() => setPlayingYear((playing) => !playing)}>
-          {playingYear ? '■ zastavit' : '▶ přehrát rok'}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={seasonDay === null}
-          onClick={() => {
-            setPlayingYear(false);
-            setSeasonDay(null);
-          }}
-        >
-          Období podle data
-        </button>
-        <label className="flex items-center gap-1" title="Vynucené počasí roku (disasters.md)">
-          Počasí
-          <select
-            value={devWeather}
-            data-testid="dev-weather"
-            onChange={(e) => {
-              const weather = e.target.value as DevWeather;
-              setDevWeather(weather);
-              // počasí platí jen s vývojovým dnem – bez něj ukázat léto (zima pro zlé zimy)
-              if (seasonDay === null && weather !== 'normal') {
-                setSeasonDay(weather === 'blackFrost' || weather === 'long' ? 75 : REFERENCE_DAY);
-              }
-            }}
-          >
-            {(Object.keys(DEV_WEATHER_LABELS) as DevWeather[]).map((w) => (
-              <option key={w} value={w}>
-                {DEV_WEATHER_LABELS[w]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <DayTimeControls scene={scene} seasonDay={seasonDay} buttonClass={buttonClass} />
-        <button
-          className={buttonClass}
-          onClick={() => {
-            scene?.cancelPlacement();
-            setDwellings([]);
-            setFields([]);
-            setCemeteries([]);
-            setOrchards([]);
-            setPens([]);
-            setSacredOaks([]);
-            setGroves([]);
-            setSacredBuildings([]);
-            setObstacles(NO_OBSTACLE_CHANGES);
-            setSimulated(null);
-          }}
-        >
-          Smazat ves
-        </button>
+            <summary className="cursor-pointer font-semibold text-stone-900 dark:text-stone-100">
+              Výkon
+            </summary>
+            {/* měření se zapne, až když je skupina otevřená */}
+            {perfOpen && <ScenePerfPanel scene={scene} inline />}
+          </details>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              className={buttonClass}
+              onClick={() => {
+                scene?.cancelPlacement();
+                setDwellings([]);
+                setFields([]);
+                setCemeteries([]);
+                setOrchards([]);
+                setPens([]);
+                setSacredOaks([]);
+                setGroves([]);
+                setSacredBuildings([]);
+                setObstacles(NO_OBSTACLE_CHANGES);
+                setSimulated(null);
+              }}
+            >
+              Smazat ves
+            </button>
+          </div>
+        </div>
         {placing && (
           <span data-testid="dev-village-status">
             {placing}: {preview ? `${preview.check.ok ? '✓' : '✗'} ${previewText(preview)}` : '…'}{' '}
@@ -2471,7 +2590,6 @@ export function DevVillagePreview({ landscape }: { landscape: LandscapeTransfer 
       </div>
       <Minimap landscape={decoded} scene={scene} village={village} />
       <SelectionPanel details={selection} onSelectTarget={setSelected} />
-      <ScenePerfPanel scene={scene} />
       {/* u kurzoru totéž co ve hře – cena ikonami s čísly, nebo důvod, proč to nejde */}
       <CursorReason preview={preview} />
     </>

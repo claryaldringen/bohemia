@@ -4,6 +4,7 @@ import {
   dayIndexOf,
   newWorkshop,
   foundVillage,
+  defaultAsset,
   generateAcceptedLandscape,
   summarizeVillage,
   type Landscape,
@@ -41,7 +42,10 @@ function withWorkshop(craft: Craft, patch: Partial<VillageState> = {}): VillageS
 describe('craftsView – dílny zlata', () => {
   let landscape: Landscape;
   beforeAll(() => {
-    landscape = generateAcceptedLandscape(11, undefined, 'gold-stream').landscape;
+    // zlatonosný potok jako asset na průměrné mapě (premium-landscapes.md – Kalibrace)
+    landscape = generateAcceptedLandscape(11, undefined, undefined, null, [
+      defaultAsset('gold-placers'),
+    ]).landscape;
   });
   const gold = (s: VillageState, l: Landscape | null = null): Record<string, unknown> | undefined =>
     craftsView(s, summarizeVillage(s, DAY, null, l)).workshops[0]?.gold;

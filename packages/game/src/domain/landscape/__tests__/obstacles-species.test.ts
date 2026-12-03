@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { forestSpecies, pickForestLook, type SpeciesWeights } from '../obstacles/species';
+import {
+  floodplainImpostorLook,
+  floodplainLook,
+  forestSpecies,
+  pickForestLook,
+  type SpeciesWeights,
+} from '../obstacles/species';
 
 const speciesWeights = forestSpecies(0x0f17);
 
@@ -55,5 +61,47 @@ describe('pickForestLook', () => {
     expect(pickForestLook(0.2, w, 0.7)).toBe('oak-2');
     expect(pickForestLook(0.6, w, 0.2)).toBe('beech-1');
     expect(pickForestLook(0.95, w, 0.2)).toBe('birch-1');
+  });
+});
+
+describe('lužní les a doubravy (premium-landscapes.md – Říční niva, Les)', () => {
+  const species = (look: string): string => look.replace(/-.*$/, '');
+  const looksAt = (bankDistanceM: number): string[] =>
+    Array.from({ length: 200 }, (_, i) =>
+      species(floodplainLook((i + 0.5) / 200, ((i * 7) % 10) / 10, bankDistanceM)),
+    );
+  const share = (looks: string[], name: string): number =>
+    looks.filter((l) => l === name).length / looks.length;
+
+  it('u vody topoly a jilmy, na terase duby – buk, jedle ani bříza nikde', () => {
+    const water = looksAt(5);
+    const terrace = looksAt(Infinity);
+    expect(share(water, 'poplar') + share(water, 'elm')).toBeCloseTo(0.85, 2);
+    expect(share(terrace, 'oak')).toBeCloseTo(0.9, 2);
+    expect(share(terrace, 'poplar')).toBe(0);
+    for (const look of [...water, ...terrace, ...looksAt(65)]) {
+      expect(['oak', 'elm', 'poplar']).toContain(look);
+    }
+  });
+
+  it('všechny podoby modelů (topol 3, jilm 4, dub 2) a vnitřek jen dub z atlasu impostorů', () => {
+    const all = new Set<string>();
+    for (let v = 0; v < 1; v += 0.05) {
+      all.add(floodplainLook(0.1, v, 0));
+      all.add(floodplainLook(0.6, v, 0));
+      all.add(floodplainLook(0.99, v, 0));
+    }
+    expect([...all].sort()).toEqual([
+      'elm-1',
+      'elm-2',
+      'elm-3',
+      'elm-4',
+      'oak-1',
+      'oak-2',
+      'poplar-1',
+      'poplar-2',
+      'poplar-3',
+    ]);
+    expect([floodplainImpostorLook(0.2), floodplainImpostorLook(0.7)]).toEqual(['oak-1', 'oak-2']);
   });
 });

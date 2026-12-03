@@ -82,10 +82,10 @@ describe('cachedLandscapes', () => {
     });
     const premium = { ...CURRENT_LAYER_VERSIONS, premium: 1 } as const;
     source.landscapeOf(7, CURRENT_LAYER_VERSIONS);
-    source.landscapeOf(7, premium, 'fertile');
-    source.landscapeOf(7, premium, 'iron-ore');
-    source.landscapeOf(7, premium, 'fertile');
-    expect(calls).toEqual(['7/-', '7/fertile', '7/iron-ore']);
+    source.landscapeOf(7, premium, 'confluence');
+    source.landscapeOf(7, premium, 'mountain-pass');
+    source.landscapeOf(7, premium, 'confluence');
+    expect(calls).toEqual(['7/-', '7/confluence', '7/mountain-pass']);
   });
 
   it('stejný seed a verze, jiný výřez kostry → každé sídlo svou krajinu (Review Focus 1)', () => {

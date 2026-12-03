@@ -7,6 +7,8 @@ import {
   generateLandscapeAttempt,
 } from '../../generate';
 import { deriveSeed } from '../../random';
+import { SKELETON_BAND_CASES } from '../../skeleton/__tests__/skeleton-band';
+import type { SkeletonSlice } from '../../skeleton/types';
 import type { Terrain } from '../../terrain';
 import {
   CURRENT_LAYER_VERSIONS,
@@ -23,16 +25,24 @@ import {
   PREMIUM_VILLAGE_CLEARANCE_M,
   siteIntrudes,
 } from '../check';
-import { hasPremiumPass, PREMIUM_LAYER_VERSION, premiumFeaturesOf } from '../generate';
-import { SOIL_FOREST_PASSES } from '../soil-forest';
-import type { PremiumFeatures, PremiumSite, PremiumType } from '../types';
 import {
-  DEPOSIT_TYPES,
-  GROUPED_TYPES,
-  RELIEF_TYPES,
-  SOIL_FOREST_TYPES,
-  WATER_TYPES,
-} from './type-band';
+  hasPremiumPass,
+  PREMIUM_LAYER_VERSION,
+  premiumAssetSitesOf,
+  premiumFeaturesOf,
+  type PremiumPass,
+} from '../generate';
+import { defaultAsset, PREMIUM_ASSETS, type PlacedPremiumAsset } from '../assets';
+import { DEPOSIT_ASSET_PASSES } from '../deposits';
+import type { PremiumFeatures, PremiumSite, PremiumType } from '../types';
+import { SKELETON_PREMIUM_VERSIONS } from './skeleton-type-band';
+import { GROUPED_ASSETS, GROUPED_TYPES, SKELETON_ONLY_TYPES } from './type-band';
+
+// Průchod assetu s širším typem (`PremiumPass`), aby špion viděl i třetí a čtvrtý argument –
+// kontext průchodu. Ložisko zlata mění vegetaci (paseka) i úrodnost (mělká půda) a místo hledá
+// z vody, vsi a výšek – vykácený les ani úrodnost ho neovlivní.
+const goldPass: Required<Pick<PremiumPass, 'vegetation' | 'fertility'>> = DEPOSIT_ASSET_PASSES.gold;
+const GOLD: readonly PlacedPremiumAsset[] = [defaultAsset('gold')];
 
 const UNKNOWN = 'atlantis' as PremiumType;
 
@@ -45,42 +55,43 @@ describe('prémiový typ jako třetí vstup generátoru', () => {
     expect(checkPremium(average)).toEqual({ ok: true });
   });
 
-  it('typy půdy a lesa mají průchod', () => {
-    for (const type of SOIL_FOREST_TYPES) expect(hasPremiumPass(type), type).toBe(true);
-  });
-
-  it('typy vody mají průchod', () => {
-    for (const type of WATER_TYPES) expect(hasPremiumPass(type), type).toBe(true);
-  });
-
-  it('typy reliéfu a nalezišť mají průchod', () => {
-    for (const type of [...RELIEF_TYPES, ...DEPOSIT_TYPES]) {
-      expect(hasPremiumPass(type), type).toBe(true);
-    }
-  });
-
-  it('každý typ má průchod a test pásma ve své skupině', () => {
+  it('každý typ má průchod a test pásma ve své skupině, každý asset test pásma na suché mapě', () => {
     for (const type of PREMIUM_TYPES) {
-      expect(hasPremiumPass(type), type).toBe(true);
+      // Typ jen na kostře (říční niva, Skalní meandr) má jen průchod 2.
+      const skeletonOnly = SKELETON_ONLY_TYPES.includes(type);
+      expect(hasPremiumPass(type), type).toBe(!skeletonOnly);
+      expect(hasPremiumPass(type, PREMIUM_LAYER_VERSION), type).toBe(true);
       expect(GROUPED_TYPES.has(type), type).toBe(true);
     }
+    for (const asset of PREMIUM_ASSETS) expect(GROUPED_ASSETS.has(asset), asset).toBe(true);
   });
 
   it('krajina s typem nese typ – i typ, který ještě nemá průchod', () => {
     for (const type of PREMIUM_TYPES) {
+      if (SKELETON_ONLY_TYPES.includes(type)) continue;
       expect(generateLandscapeAttempt(7, CURRENT_LAYER_VERSIONS, type).premium, type).toBe(type);
     }
   });
 
-  it('verze prémiového průchodu 1 i 2 – průměrnou krajinu nezmění', () => {
-    expect(PREMIUM_LAYER_VERSION).toBe(2);
-    for (const premium of [1, PREMIUM_LAYER_VERSION] as const) {
-      const versions: LayerVersions = { ...CURRENT_LAYER_VERSIONS, premium };
-      const accepted = generateAcceptedLandscape(1, versions);
-      expect(accepted.seed).toBe(1);
-      expect(landscapeHash(accepted.landscape)).toBe(landscapeHash(average));
-      expect('premium' in accepted.landscape).toBe(false);
+  it('typ jen na kostře v průchodu 1 vyhodí RangeError', () => {
+    for (const type of SKELETON_ONLY_TYPES) {
+      expect(() => generateLandscapeAttempt(7, CURRENT_LAYER_VERSIONS, type), type).toThrow(
+        RangeError,
+      );
     }
+  });
+
+  it('verze prémiového průchodu 1 průměrnou krajinu nezmění, 2 bez typu je odříznutý nováček', () => {
+    expect(PREMIUM_LAYER_VERSION).toBe(2);
+    const v1 = generateAcceptedLandscape(1, { ...CURRENT_LAYER_VERSIONS, premium: 1 });
+    expect(v1.seed).toBe(1);
+    expect(landscapeHash(v1.landscape)).toBe(landscapeHash(average));
+    expect('premium' in v1.landscape).toBe(false);
+    // průměrná mapa s premium: 2 bez typu a výřezu = sídlo odříznutého nováčka, dorovnané assety
+    // na cíl (Martin 2. 12. 2026: „použijme průměrnou mapu dorovnanou assety“) – bez typu
+    const v2 = generateAcceptedLandscape(1, { ...CURRENT_LAYER_VERSIONS, premium: 2 });
+    expect('premium' in v2.landscape).toBe(false);
+    expect(v2.landscape.assets?.length).toBeGreaterThan(0);
   });
 
   it('neznámý typ i neznámá verze průchodu vyhodí RangeError', () => {
@@ -88,7 +99,7 @@ describe('prémiový typ jako třetí vstup generátoru', () => {
     expect(() => generateLandscapeAttempt(1, CURRENT_LAYER_VERSIONS, UNKNOWN)).toThrow(RangeError);
     const premium3 = { ...CURRENT_LAYER_VERSIONS, premium: 3 } as unknown as LayerVersions;
     expect(() => generateAcceptedLandscape(1, premium3)).toThrow(RangeError);
-    expect(() => generateLandscapeAttempt(1, premium3, 'fertile')).toThrow(RangeError);
+    expect(() => generateLandscapeAttempt(1, premium3, 'confluence')).toThrow(RangeError);
     expect(() => premiumFeaturesOf({ ...average, premium: UNKNOWN })).toThrow(RangeError);
   });
 
@@ -100,7 +111,7 @@ describe('prémiový typ jako třetí vstup generátoru', () => {
   });
 
   it('prvky se počítají jednou na objekt krajiny', () => {
-    const l = generateLandscapeAttempt(7, CURRENT_LAYER_VERSIONS, 'fertile');
+    const l = generateLandscapeAttempt(7, CURRENT_LAYER_VERSIONS, undefined, null, GOLD);
     const features = premiumFeaturesOf(l);
     expect(features).not.toBeNull();
     expect(premiumFeaturesOf(l)).toBe(features);
@@ -117,8 +128,10 @@ describe('napojení průchodu typu na generátor', () => {
   });
   const seed = 7;
   const average = generateLandscapeAttempt(seed, CURRENT_LAYER_VERSIONS);
-  // Verze vrstev bez `premium` = průchod 1, suchá mapa bez výřezu.
+  // Verze vrstev bez `premium` = průchod 1, suchá mapa bez výřezu, asset bez typu.
   const ctx = {
+    type: undefined,
+    assets: GOLD,
     version: 1,
     seed: deriveSeed(seed, 'premium'),
     versions: CURRENT_LAYER_VERSIONS,
@@ -126,23 +139,24 @@ describe('napojení průchodu typu na generátor', () => {
   };
 
   it('vegetace dostane terén a povrch průměrné krajiny a její výsledek je povrch krajiny', () => {
-    const vegetation = vi.spyOn(SOIL_FOREST_PASSES.floodplain, 'vegetation');
-    const l = generateLandscapeAttempt(seed, CURRENT_LAYER_VERSIONS, 'floodplain');
+    const vegetation = vi.spyOn(goldPass, 'vegetation');
+    const l = generateLandscapeAttempt(seed, CURRENT_LAYER_VERSIONS, undefined, null, GOLD);
+    expect(l.assets).toEqual(GOLD);
     expect(vegetation).toHaveBeenCalledTimes(1);
     const [surface, terrain, passCtx] = vegetation.mock.calls[0]!;
     expect(surface).toEqual(average.surface);
     expect(terrain.heights).toEqual(average.heights);
     expect(terrain.villageSite).toEqual(average.villageSite);
-    expect(passCtx).toEqual({ ...ctx, type: 'floodplain' });
+    expect(passCtx).toEqual(ctx);
     expect(l.surface).toBe(vegetation.mock.results[0]!.value);
     expect(l.heights).toEqual(average.heights);
   });
 
   it('úrodnost běží po vegetaci – dostane hotový povrch a její výsledek je úrodnost krajiny', () => {
-    const fertility = vi.spyOn(SOIL_FOREST_PASSES.fertile, 'fertility');
-    const l = generateLandscapeAttempt(seed, CURRENT_LAYER_VERSIONS, 'fertile');
+    const fertility = vi.spyOn(goldPass, 'fertility');
+    const l = generateLandscapeAttempt(seed, CURRENT_LAYER_VERSIONS, undefined, null, GOLD);
     expect(fertility).toHaveBeenCalledTimes(1);
-    // Průchod typu kontext nepotřebuje – generátor ho předá i tak (čtvrtý argument).
+    // Průchod assetu kontext nepotřebuje – generátor ho předá i tak (čtvrtý argument).
     const [base, terrain, surface, passCtx] = fertility.mock.calls[0]! as unknown as [
       Uint8Array,
       Terrain,
@@ -152,7 +166,7 @@ describe('napojení průchodu typu na generátor', () => {
     expect(base).toEqual(average.fertility);
     expect(terrain.heights).toEqual(average.heights);
     expect(surface).toBe(l.surface);
-    expect(passCtx).toEqual({ ...ctx, type: 'fertile' });
+    expect(passCtx).toEqual(ctx);
     expect(l.fertility).toBe(fertility.mock.results[0]!.value);
   });
 });
@@ -173,31 +187,38 @@ describe('pásmo prémiové krajiny – celé na průměrné krajině pokusu, na
     }
   };
 
-  it('základ pod dolní mezí neprojde ani s bonusem typu', () => {
-    // Pokus 59: průměrná krajina má málo úrodných políček, +15 úrodnosti by ji do pásma vytáhlo.
-    const average = generateLandscapeAttempt(59, CURRENT_LAYER_VERSIONS);
+  it('základ pod dolní mezí neprojde ani s bonusem prémie', () => {
+    // Pokus 20: průměrná krajina má málo úrodných políček, +15 úrodnosti by ji do pásma vytáhlo
+    // (do 29. 11. 2026 pokus 59 – s mokřady v nivě projde pásmem). Bonus dá (naschvál) průchod
+    // ložiska zlata – dřív ho dávala Velmi úrodná krajina (zanikla 2. 12. 2026).
+    const original = goldPass.fertility;
+    vi.spyOn(goldPass, 'fertility').mockImplementation((fertility, terrain, surface, ctx) =>
+      original(fertility, terrain, surface, ctx).map((v) => (v > 0 ? Math.min(100, v + 15) : v)),
+    );
+    const average = generateLandscapeAttempt(20, CURRENT_LAYER_VERSIONS);
     expect(checkBand(average, CURRENT_LAYER_VERSIONS).failures).toEqual(['fertile-cells']);
-    const fertile = generateLandscapeAttempt(59, CURRENT_LAYER_VERSIONS, 'fertile');
+    const fertile = generateLandscapeAttempt(20, CURRENT_LAYER_VERSIONS, undefined, null, GOLD);
+    expect(fertile.assets).toEqual(GOLD);
     expect(checkBand(fertile, CURRENT_LAYER_VERSIONS).ok).toBe(true);
-    const accepted = generateAcceptedLandscape(59, CURRENT_LAYER_VERSIONS, 'fertile');
-    expect(accepted.seed).not.toBe(59);
-    expect(accepted.seed).toBe(generateAcceptedLandscape(59).seed);
+    const accepted = generateAcceptedLandscape(20, CURRENT_LAYER_VERSIONS, undefined, null, GOLD);
+    expect(accepted.seed).not.toBe(20);
+    expect(accepted.seed).toBe(generateAcceptedLandscape(20).seed);
   });
 
   it('prémiová krajina, která po průchodu poruší dolní mez, neprojde', () => {
     expect(firstAverageInBand(1)).toBe(1);
-    const original = SOIL_FOREST_PASSES.floodplain.vegetation;
+    const original = goldPass.vegetation;
     const broken = deriveSeed(1, 'premium');
     // Pokus 1: průchod (naschvál) vykácí všechen les – podíl lesa pod dolní mezí.
-    vi.spyOn(SOIL_FOREST_PASSES.floodplain, 'vegetation').mockImplementation(
-      (surface, terrain, ctx) =>
-        ctx.seed === broken
-          ? surface.map((v) => (v === SURFACE_CODES.forest ? SURFACE_CODES.meadow : v))
-          : original(surface, terrain, ctx),
+    vi.spyOn(goldPass, 'vegetation').mockImplementation((surface, terrain, ctx) =>
+      ctx.seed === broken
+        ? surface.map((v) => (v === SURFACE_CODES.forest ? SURFACE_CODES.meadow : v))
+        : original(surface, terrain, ctx),
     );
-    const attempt = generateLandscapeAttempt(1, CURRENT_LAYER_VERSIONS, 'floodplain');
+    const attempt = generateLandscapeAttempt(1, CURRENT_LAYER_VERSIONS, undefined, null, GOLD);
+    expect(attempt.assets).toEqual(GOLD);
     expect(checkBand(attempt, CURRENT_LAYER_VERSIONS).failures).toContain('forest-share');
-    const accepted = generateAcceptedLandscape(1, CURRENT_LAYER_VERSIONS, 'floodplain');
+    const accepted = generateAcceptedLandscape(1, CURRENT_LAYER_VERSIONS, undefined, null, GOLD);
     expect(accepted.seed).toBeGreaterThan(1);
     expect(checkBand(accepted.landscape, CURRENT_LAYER_VERSIONS).ok).toBe(true);
   });
@@ -206,11 +227,13 @@ describe('pásmo prémiové krajiny – celé na průměrné krajině pokusu, na
     const average = generateLandscapeAttempt(1, CURRENT_LAYER_VERSIONS);
     const lush = { ...average, fertility: average.fertility.map((v) => (v > 0 ? 100 : 0)) };
     expect(checkBand(lush, CURRENT_LAYER_VERSIONS).failures).toContain('fertile-cells');
-    expect(checkBand({ ...lush, premium: 'fertile' }, CURRENT_LAYER_VERSIONS).ok).toBe(true);
+    // Rudiště u potoka se najde i v průměrné krajině – kontrola assetu projde.
+    const ore = [defaultAsset('iron-ore')];
+    expect(checkBand({ ...lush, assets: ore }, CURRENT_LAYER_VERSIONS).ok).toBe(true);
     const bare = {
       ...average,
       surface: average.surface.map((v) => (v === SURFACE_CODES.forest ? SURFACE_CODES.meadow : v)),
-      premium: 'fertile' as const,
+      assets: ore,
     };
     expect(checkBand(bare, CURRENT_LAYER_VERSIONS).failures).toContain('forest-share');
   });
@@ -250,14 +273,12 @@ describe('kontrola typu – prvek existuje a nezasahuje do místa vsi', () => {
     expect(checkPremiumFeatures(l, features())).toEqual({ ok: false, reason: 'no-sites' });
   });
 
-  it('druhy půdy (louka, les, svah, honitba, brtě) okruh vsi nemají – obrys kolem vsi smí', () => {
-    expect([...PREMIUM_LAND_KINDS].sort()).toEqual(
-      ['bee-trees', 'hunting-ground', 'meadow', 'slope', 'woodland'].sort(),
-    );
+  it('les (honitba, brtě) okruh vsi nemá – obrys kolem vsi smí', () => {
+    expect([...PREMIUM_LAND_KINDS].sort()).toEqual(['bee-trees', 'hunting-ground'].sort());
     const [x, z] = at(0);
-    const around: PremiumSite = { kind: 'meadow', x, z, outline: square(x, z, 600) };
+    const around: PremiumSite = { kind: 'hunting-ground', x, z, outline: square(x, z, 600) };
     expect(checkPremiumFeatures(l, features(around))).toEqual({ ok: true });
-    const across: PremiumSite = { kind: 'woodland', x, z, outline: square(x, z, 30) };
+    const across: PremiumSite = { kind: 'bee-trees', x, z, outline: square(x, z, 30) };
     expect(checkPremiumFeatures(l, features(across))).toEqual({ ok: true });
     const quarry: PremiumSite = { kind: 'quarry', x, z, outline: square(x, z, 30) };
     expect(checkPremiumFeatures(l, features(across, quarry))).toEqual({
@@ -272,7 +293,7 @@ describe('kontrola typu – prvek existuje a nezasahuje do místa vsi', () => {
       true,
     );
     // Velký obrys kolem vsi – hrany daleko, ale ves uvnitř.
-    expect(siteIntrudes({ kind: 'woodland', x, z, outline: square(x, z, 600) }, village, R)).toBe(
+    expect(siteIntrudes({ kind: 'quarry', x, z, outline: square(x, z, 600) }, village, R)).toBe(
       true,
     );
     const [fx, fz] = at(300);
@@ -294,7 +315,7 @@ describe('kontrola typu – prvek existuje a nezasahuje do místa vsi', () => {
     const clear = [at(130, 1, 0), [village.x + 130, village.z + 400] as [number, number]];
     expect(siteIntrudes({ kind: 'river', x: 0, z: 0, line: clear }, village, R)).toBe(false);
     const [x, z] = at(0);
-    expect(siteIntrudes({ kind: 'spring', x, z }, village, R)).toBe(false);
+    expect(siteIntrudes({ kind: 'ford', x, z }, village, R)).toBe(false);
   });
 
   it('stezka smí vést k okraji okruhu, ne přes něj', () => {
@@ -318,4 +339,52 @@ describe('kontrola typu – prvek existuje a nezasahuje do místa vsi', () => {
   });
 });
 
-// Pásmo a místo vsi po typech (300 seedů) má každá skupina typů vlastní soubor (`type-band.ts`).
+describe('assety (premium-landscapes.md – Kalibrace, Asset sedí ke krajině)', () => {
+  const ALL = PREMIUM_ASSETS.map(defaultAsset);
+
+  it('asset, který se nevejde, se vynechá – krajina jako bez něj, kontrola projde, deterministické', () => {
+    // Pokus 5 se všemi assety na suché mapě: lom se nevejde (hledáno 2. 12. 2026 na pokusech 1–8).
+    const l = generateLandscapeAttempt(5, CURRENT_LAYER_VERSIONS, undefined, null, ALL);
+    const placed = (l.assets ?? []).map((a) => a.asset);
+    expect(placed).not.toContain('quarry');
+    expect(placed).toEqual(PREMIUM_ASSETS.filter((a) => a !== 'quarry'));
+    expect(checkPremium(l)).toEqual({ ok: true });
+    expect(premiumFeaturesOf(l)).not.toBeNull();
+    // Asset, který se nepoložil, v krajině nic nezmění – vyjde jako pokus jen s položenými assety.
+    const without = generateLandscapeAttempt(
+      5,
+      CURRENT_LAYER_VERSIONS,
+      undefined,
+      null,
+      ALL.filter((a) => a.asset !== 'quarry'),
+    );
+    expect(landscapeHash(without)).toBe(landscapeHash(l));
+    expect(without.assets).toEqual(l.assets);
+    // Opakovaně stejná krajina.
+    const again = generateLandscapeAttempt(5, CURRENT_LAYER_VERSIONS, undefined, null, ALL);
+    expect(landscapeHash(again)).toBe(landscapeHash(l));
+    expect(again.assets).toEqual(l.assets);
+    expect(premiumFeaturesOf(again)).toEqual(premiumFeaturesOf(l));
+  });
+
+  it('každý asset na každé ze 4 prémiových map – pravidlo místa vrátí prvky nebo null bez výjimky', () => {
+    const { rovně, stezka, brod } = SKELETON_BAND_CASES;
+    const maps: [PremiumType, SkeletonSlice][] = [
+      ['mountain-pass', stezka],
+      ['river-floodplain', brod],
+      ['meander-spur', brod],
+      ['confluence', rovně],
+    ];
+    for (const [type, slice] of maps) {
+      const l = generateAcceptedLandscape(1, SKELETON_PREMIUM_VERSIONS, type, slice).landscape;
+      expect(l.premium).toBe(type);
+      for (const asset of PREMIUM_ASSETS) {
+        const sites = premiumAssetSitesOf(l, asset);
+        expect(sites === null || Array.isArray(sites), `${type} ${asset}`).toBe(true);
+      }
+    }
+  }, 120_000);
+});
+
+// Pásmo a místo vsi po typech (300 seedů) má každá skupina typů a assetů vlastní soubor
+// (`type-band.ts`).

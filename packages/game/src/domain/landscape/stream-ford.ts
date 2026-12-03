@@ -4,7 +4,7 @@ import type { Promontory, StreamPoint } from './types';
 
 // Brod na každé mapě s potokem (landscape.md – Brod na každé mapě s potokem, schváleno
 // 14. 11. 2026): brod sítě pěšin je mělčina (`StreamPoint.shallow`), chodec i vůz přejdou potok
-// jen jí (paths.md – Odhad vzdáleností, Jen brodem). Potok bez mělčiny – smyčka přirozené pevnosti
+// jen jí (paths.md – Odhad vzdáleností, Jen brodem). Potok bez mělčiny – smyčka (zaříznutý meandr)
 // nebo soutok ji vzaly – dostane jednu: deterministicky z hotové osy, bez losu.
 
 /**

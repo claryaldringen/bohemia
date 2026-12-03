@@ -15,5 +15,14 @@ export {
   trailPath,
   trailStops,
 } from './trail-stops';
-export { isDry, isTrailOnly, riverCrossings, type SeatSlot, seatSlot } from './sites';
+export { isDry, isRiverBend, isTrailOnly, riverCrossings, type SeatSlot, seatSlot } from './sites';
 export { skeletonSlice } from './slice';
+export {
+  cellTrailDetour,
+  isPassSite,
+  TRAIL_DETOUR_NONE,
+  TRAIL_DETOUR_WINDOW_BLOCKS,
+  trailDetour,
+  withTrailDetour,
+  worldSeatSlot,
+} from './trail-detour';

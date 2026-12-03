@@ -1,8 +1,11 @@
 // Měření hustot kostry světa: npx tsx packages/game/scripts/measure-skeleton.ts [--size 200] [--seeds 1,2,3]
 // (world-skeleton.md – Hustota a stejné podmínky). Vypíše podíl map s řekou, stezkou, brodem…
-// a podíl středů, kolem kterých je v prstencích 3–4 aspoň jedno místo daného druhu.
+// a podíl středů, kolem kterých je v prstencích 3–4 aspoň jedno místo daného druhu; u stezky
+// i objížďku úseku (`cellTrailDetour`) a kolik míst stezky má objížďku aspoň mez průsmyku.
 import {
+  cellTrailDetour,
   createSkeletonCache,
+  SKELETON,
   seatSlot,
   skeletonSlice,
   type SeatSlot,
@@ -60,6 +63,16 @@ const totals: Counts = {
   ms: 0,
 };
 const ringHits = { river: 0, trail: 0, ford: 0, centers: 0 };
+/** Meze objížďky průsmyku k porovnání (mapy); `Infinity` = jen spojení bez objížďky v okně. */
+const PASS_LIMITS = [0, 60, 80, 94, SKELETON.seat.passDetourMaps, 150, 200, Infinity];
+/** Objížďky míst stezky (`seatSlot === 'trail'`), bez objížďky v okně = `Infinity`. */
+const trailDetours: number[] = [];
+/** Středy, kolem kterých je v prstencích 3–4 aspoň jedno místo stezky s objížďkou ≥ mez. */
+const passHits = PASS_LIMITS.map(() => 0);
+/** Kolik míst průsmyku (mez návrhu) je v prstencích 3–4 – součet přes středy. */
+let passSitesInRings = 0;
+/** Nejdelší objížďka stezky v prstencích 3–4 u středů, kde je stezka, ale žádné místo nad mez. */
+const bestBelowLimit: number[] = [];
 
 for (const seed of seeds) {
   const cache = createSkeletonCache(seed);
@@ -91,6 +104,14 @@ for (const seed of seeds) {
     }
   }
   totals.ms += performance.now() - t0;
+  const detourOf = new Map<string, number>();
+  for (const [key, seat] of slot) {
+    if (seat !== 'trail') continue;
+    const [x, y] = key.split(',').map(Number) as [number, number];
+    const detour = cellTrailDetour(seed, { x, y }, Infinity) ?? Infinity;
+    detourOf.set(key, detour);
+    trailDetours.push(detour);
+  }
 
   // Prstence 3–4 (Čebyševova vzdálenost) kolem náhodných středů uvnitř vzorku.
   const rnd = mulberry32(seed * 7919 + 1);
@@ -101,14 +122,26 @@ for (const seed of seeds) {
       y: -half + margin + Math.floor(rnd() * (size - 2 * margin)),
     };
     const found = { river: false, trail: false, ford: false };
+    let longest = -1;
+    let passSites = 0;
     for (let dy = -4; dy <= 4; dy++) {
       for (let dx = -4; dx <= 4; dx++) {
         const ring = Math.max(Math.abs(dx), Math.abs(dy));
         if (ring < 3) continue;
-        const seat = slot.get(`${c.x + dx},${c.y + dy}`);
+        const key = `${c.x + dx},${c.y + dy}`;
+        const seat = slot.get(key);
         if (seat === 'river' || seat === 'trail' || seat === 'ford') found[seat] = true;
+        const detour = detourOf.get(key);
+        if (detour === undefined) continue;
+        longest = Math.max(longest, detour);
+        if (detour >= SKELETON.seat.passDetourMaps) passSites++;
       }
     }
+    PASS_LIMITS.forEach((limit, i) => {
+      if (longest >= limit) passHits[i]!++;
+    });
+    passSitesInRings += passSites;
+    if (longest >= 0 && passSites === 0) bestBelowLimit.push(longest);
     ringHits.centers++;
     if (found.river) ringHits.river++;
     if (found.trail) ringHits.trail++;
@@ -133,3 +166,36 @@ console.log(`Prstence 3–4 kolem ${ringHits.centers} středů – aspoň jedno 
 console.log(`  řeka:   ${pct(ringHits.river, ringHits.centers)}`);
 console.log(`  stezka: ${pct(ringHits.trail, ringHits.centers)}`);
 console.log(`  brod:   ${pct(ringHits.ford, ringHits.centers)}`);
+
+const quantile = (list: readonly number[], q: number): number => {
+  const sorted = [...list].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? NaN;
+};
+const none = trailDetours.filter((d) => d === Infinity).length;
+console.log(
+  `Objížďka míst stezky (${trailDetours.length} míst, mapy): medián ${quantile(trailDetours, 0.5)}, ` +
+    `25. p. ${quantile(trailDetours, 0.25)}, 75. p. ${quantile(trailDetours, 0.75)}, ` +
+    `90. p. ${quantile(trailDetours, 0.9)}, bez objížďky v okně ${pct(none, trailDetours.length)}`,
+);
+const found = trailDetours.filter((d) => d !== Infinity);
+console.log(
+  `  nalezené objížďky: 95. p. ${quantile(found, 0.95)}, 98. p. ${quantile(found, 0.98)}, ` +
+    `nejdelší ${quantile(found, 1)}`,
+);
+for (const limit of PASS_LIMITS) {
+  const share = trailDetours.filter((d) => d >= limit).length;
+  console.log(`  objížďka ≥ ${limit}: ${pct(share, trailDetours.length)} míst stezky`);
+}
+console.log(`Prstence 3–4 – aspoň jedno místo stezky s objížďkou ≥ mez:`);
+PASS_LIMITS.forEach((limit, i) => {
+  console.log(`  ≥ ${limit}: ${pct(passHits[i]!, ringHits.centers)}`);
+});
+console.log(
+  `  míst průsmyku (≥ ${SKELETON.seat.passDetourMaps}) v prstencích na střed: ` +
+    `${(passSitesInRings / ringHits.centers).toFixed(2)}`,
+);
+console.log(
+  `  stezka v dosahu, ale pod mezí (${bestBelowLimit.length} středů) – nejdelší objížďka: ` +
+    `medián ${quantile(bestBelowLimit, 0.5)}, 25. p. ${quantile(bestBelowLimit, 0.25)}, ` +
+    `75. p. ${quantile(bestBelowLimit, 0.75)}`,
+);

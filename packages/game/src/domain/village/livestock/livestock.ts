@@ -34,7 +34,14 @@ import { legumeSupplyPerYear } from '../fields/legumes';
 import { ageGroup } from '../people/people';
 import { woolSheep } from './wool';
 import { PLANNING_DAY } from '../rules';
-import { FOOD_NEED_KG_PER_YEAR, HERD_BREEDING, HERD_RETIREMENT, HORSES, LEGUMES } from '../rules';
+import {
+  FOOD_NEED_KG_PER_YEAR,
+  HERD_BREEDING,
+  HERD_RETIREMENT,
+  HORSES,
+  LEGUMES,
+  OAK_FOREST_PIGS,
+} from '../rules';
 import type {
   ChronicleEvent,
   DwellingType,
@@ -189,7 +196,7 @@ export function startingHerds(households: number): Record<HerdSpecies, number> {
 /** Dobytek nové vsi nebo vsi uložené před dobytkem – výchozí stádo z domácností. */
 export function startingLivestock(
   state: Pick<VillageState, 'people'>,
-  land?: { meadowHa: number; forestHa: number },
+  land?: LivestockLand,
 ): LivestockState {
   return {
     herds: startingHerds(householdCount(state)),
@@ -225,10 +232,7 @@ export function ensureLivestock(state: VillageState): LivestockState {
  * Doplní dobytek a krajinu pro pastvu (louka a les do 600 m) vsím uloženým před dobytkem nebo bez
  * údaje o krajině. Nic nechybí – vrátí týž stav.
  */
-export function withLivestock(
-  state: VillageState,
-  land: { meadowHa: number; forestHa: number },
-): VillageState {
+export function withLivestock(state: VillageState, land: LivestockLand): VillageState {
   if (state.livestock?.land) return state;
   const next = structuredClone(state);
   const livestock = ensureLivestock(next);
@@ -236,12 +240,25 @@ export function withLivestock(
   return next;
 }
 
+/** Louka a les do 600 m podle krajiny (`LivestockState.land`). */
+export type LivestockLand = NonNullable<LivestockState['land']>;
+
 /** Louka a les do 600 m (výchozí bez údaje o krajině). */
-export function livestockLand(state: Pick<VillageState, 'livestock'>): {
-  meadowHa: number;
-  forestHa: number;
-} {
+export function livestockLand(state: Pick<VillageState, 'livestock'>): LivestockLand {
   return state.livestock?.land ?? LIVESTOCK.defaultLand;
+}
+
+/**
+ * Les (ha) na prase vsi: 1 ha, v lužním lese a doubravách mapy s assetem `oak-forest`
+ * OAK_FOREST_PIGS.forestHaPerPig (premium-landscapes.md – Říční niva, Les; diet.md – prasata).
+ */
+export function forestHaPerPig(land: Pick<LivestockLand, 'oakForest'>): number {
+  return land.oakForest ? OAK_FOREST_PIGS.forestHaPerPig : LIVESTOCK.forestHaPerPig;
+}
+
+/** Kolik prasat uživí les vsi (`pigForestHa` / `forestHaPerPig`). */
+export function pigForestCapacity(state: VillageState): number {
+  return pigForestHa(state) / forestHaPerPig(livestockLand(state));
 }
 
 /** Stáda vsi (bez dobytka nuly). */
@@ -671,11 +688,7 @@ export function winterTargets(
   take('cow', input.oxenCows ?? 0);
   take('sheep', input.minSheep ?? 0);
   for (const species of HERD_PRIORITY) if (species !== 'pig') take(species);
-  targets.pig = Math.min(
-    herds.pig * watched.pig,
-    room('pig'),
-    pigForestHa(state) / LIVESTOCK.forestHaPerPig,
-  );
+  targets.pig = Math.min(herds.pig * watched.pig, room('pig'), pigForestCapacity(state));
   // ohrady svého druhu a pár kusů u domů (oxen.md – Ohrady podle druhu) – chovný pár zůstane vždy
   return herdRecord((s) =>
     Math.max(breeding(s), Math.min(targets[s], roomForWinter(input.room, s))),
@@ -853,7 +866,7 @@ export function winterWait(
 ): Record<HerdSpecies, number> {
   let freshKg = freshMeatPerDayKg(state, day) * HAY_WINTER_DAYS;
   const wait = herdRecord(() => 0);
-  const forestRoom = pigForestHa(state) / LIVESTOCK.forestHaPerPig - keep.pig;
+  const forestRoom = pigForestCapacity(state) - keep.pig;
   for (const species of WAIT_ORDER) {
     let heads = Math.min(Math.max(0, killed[species]), freshKg / LIVESTOCK.meatKg[species]);
     if (species === 'pig') heads = Math.min(heads, Math.max(0, forestRoom));

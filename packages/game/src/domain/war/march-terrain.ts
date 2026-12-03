@@ -1,5 +1,6 @@
 import {
   BANK_REACH_M,
+  CLIMB_SLOPE,
   heightAtWorld,
   length2,
   obstacleKind,
@@ -8,7 +9,7 @@ import {
   type Landscape,
   type ObstacleLayer,
 } from '../landscape';
-import { obstacleBlockRadiusM, PATH_SLOPE_MAX } from '../village/paths/terrain';
+import { obstacleBlockRadiusM } from '../village/paths/terrain';
 import { ROAD_SWATH } from '../village/rules/rules-roads';
 import { landscapeTrailLines } from '../village/trade/premium-route';
 import type { MarchGeometry } from './march-grid';
@@ -24,7 +25,10 @@ import { WAR } from './rules-war';
 export const BASE_WATER = 1;
 /** Brod – voda, kterou vojsko přejde (mělčina potoka či řeky). */
 export const BASE_FORD = 2;
-/** Sráz nad `PATH_SLOPE_MAX`. */
+/**
+ * Neprůchodný svah nad `CLIMB_SLOPE` (paths.md – Cena chůze; landscape.md – Sráz je skála): skála
+ * i mírnější svah, na který se nevyleze – mez jako pěšiny.
+ */
 export const BASE_STEEP = 4;
 /** Pás průseku stezky krajiny (do `ROAD_SWATH.halfM` od osy). */
 export const BASE_TRAIL = 8;
@@ -49,8 +53,8 @@ const terrainCache = new WeakMap<Landscape, MarchTerrain>();
 /**
  * Terén pochodu krajiny (jednou na krajinu – `WeakMap`): buňka do půl úhlopříčky od vody (potok
  * a všechny řeky – `watersCenterline`) je voda – krok mezi sousedními středy (i úhlopříčný) ji tak
- * nepřeskočí; brod je mělčina (`StreamSample.shallow ≥ WAR.march.fordShallow`). Sráz jako
- * u pěšin (`PATH_SLOPE_MAX`). Průsek stezky krajiny (`landscapeTrailLines`): pás
+ * nepřeskočí; brod je mělčina (`StreamSample.shallow ≥ WAR.march.fordShallow`). Neprůchodný svah
+ * jako u pěšin (`CLIMB_SLOPE`). Průsek stezky krajiny (`landscapeTrailLines`): pás
  * `ROAD_SWATH.halfM` kolem osy (`BASE_TRAIL`) a buňky osy (`BASE_AXIS`, supercover).
  *
  * Předběžná síta výsledek nemění (test „terén se sítem = terén bez síta“): voda se přesně počítá
@@ -139,10 +143,11 @@ function markWater(l: Landscape, geo: MarchGeometry, base: Uint8Array, exact: bo
 }
 
 /**
- * Sráz (`BASE_STEEP`) mimo vodu: spád ze středových rozdílů výšky přes buňku nad `PATH_SLOPE_MAX`.
+ * Neprůchodný svah (`BASE_STEEP`) mimo vodu: spád ze středových rozdílů výšky přes buňku nad
+ * `CLIMB_SLOPE`.
  * Mez: výška je bilineární mezi středy políček, takže rozdílový podíl napříč (podél) nepřesáhne
  * větší z rozdílů vodorovných (svislých) hran čtverců výšek, kterými úsečka vede – buňka, kde ani
- * mez čtverců 3 × 3 kolem nepřesáhne `PATH_SLOPE_MAX`, srázem být nemůže.
+ * mez čtverců 3 × 3 kolem nepřesáhne `CLIMB_SLOPE`, neprůchodná být nemůže.
  */
 function markSteep(l: Landscape, geo: MarchGeometry, base: Uint8Array, exact: boolean): void {
   const { width, originX, cellM } = geo;
@@ -177,7 +182,7 @@ function markSteep(l: Landscape, geo: MarchGeometry, base: Uint8Array, exact: bo
             mz = Math.max(mz, bz[jj * quads + ii]!);
           }
         }
-        if (length2(mx, mz) > PATH_SLOPE_MAX * (1 - 1e-6)) maybe[qj * quads + qi] = 1;
+        if (length2(mx, mz) > CLIMB_SLOPE * (1 - 1e-6)) maybe[qj * quads + qi] = 1;
       }
     }
   }
@@ -195,7 +200,7 @@ function markSteep(l: Landscape, geo: MarchGeometry, base: Uint8Array, exact: bo
       if (!exact && maybe[row + quadOf(x)] === 0) continue;
       const gx = (heightAtWorld(l, x + d, z) - heightAtWorld(l, x - d, z)) / cellM;
       const gz = (heightAtWorld(l, x, z + d) - heightAtWorld(l, x, z - d)) / cellM;
-      if (length2(gx, gz) > PATH_SLOPE_MAX) base[c] = BASE_STEEP;
+      if (length2(gx, gz) > CLIMB_SLOPE) base[c] = BASE_STEEP;
     }
   }
 }

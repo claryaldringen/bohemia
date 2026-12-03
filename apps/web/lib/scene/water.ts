@@ -13,6 +13,8 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { HEIGHT_SCALE } from './constants';
+import { terrainMeshHeight } from './drape';
+import { wetlandWaterPatch } from './wetland-water';
 import type { RenderSurface } from './render-surface';
 import type { Rgb } from './season-look';
 import {
@@ -143,6 +145,7 @@ export function createWaterMesh(scene: Scene, surface: RenderSurface): WaterSurf
   const origin = surface.position(0);
   const chunks = new Map<number, { min: Vector3; max: Vector3; speed: number; slowdown: number }>();
 
+  const extraChunks: FlowChunk[] = [];
   for (let j = 0; j < n - 1; j++) {
     for (let i = 0; i < n - 1; i++) {
       const a = j * n + i;
@@ -175,11 +178,30 @@ export function createWaterMesh(scene: Scene, surface: RenderSurface): WaterSurf
       }
     }
   }
+  // tůňky mokřadů a stružky pramenišť: stejná hladina jako potok, stojatá a pomalá voda
+  if (surface.wetlands) {
+    const patch = wetlandWaterPatch(surface.wetlands, (x, z) => terrainMeshHeight(surface, x, z));
+    const offset = positions.length / 3;
+    for (const v of patch.positions) positions.push(v);
+    for (const v of patch.flow) flow.push(v);
+    for (const v of patch.info) info.push(v);
+    for (const i of patch.indices) indices.push(i + offset);
+    for (const c of patch.chunks) {
+      // zpomalení u břehu jako u potoka: stojatá tůňka má uprostřed plné zpomalení
+      extraChunks.push({
+        bounds: new BoundingInfo(new Vector3(...c.min), new Vector3(...c.max)),
+        frozenFrom: frozenFrom(c.speed * bankSlowdown(-1.5)),
+      });
+    }
+  }
   if (indices.length === 0) return null;
-  const flowChunks: FlowChunk[] = [...chunks.values()].map((c) => ({
-    bounds: new BoundingInfo(c.min, c.max),
-    frozenFrom: frozenFrom(c.speed * c.slowdown),
-  }));
+  const flowChunks: FlowChunk[] = [
+    ...[...chunks.values()].map((c) => ({
+      bounds: new BoundingInfo(c.min, c.max),
+      frozenFrom: frozenFrom(c.speed * c.slowdown),
+    })),
+    ...extraChunks,
+  ];
   let openChunks = flowChunks;
 
   const normals: number[] = [];

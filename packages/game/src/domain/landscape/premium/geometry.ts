@@ -1,6 +1,7 @@
 import { detCos, detSin, length2 } from '../det-math';
 import type { StreamPoint } from '../types';
 import type { TileGrid } from '../world';
+import type { PremiumSite } from './types';
 
 // Tvary prvků prémiových krajin ve světě scény (m) – obrysy a osy, které hledá server
 // i prohlížeč. Jen přesně zaokrouhlované operace (det-math), složka je v deterministické vrstvě.
@@ -194,4 +195,82 @@ export function ellipseOutline(
     out.push([x + tx * u - tz * v, z + tz * u + tx * v]);
   }
   return out;
+}
+
+/** Tolerance zaokrouhlení – prvek (i stezka) smí ležet přesně na okraji okruhu. */
+const EDGE_TOLERANCE_M = 0.01;
+
+/**
+ * Zasahuje prvek do kruhu (střed a poloměr v m světa)? Obrys je uzavřený mnohoúhelník – zasahuje,
+ * když kruhem vede jeho hrana nebo když střed kruhu leží uvnitř; osa je lomená čára. Prvek jen
+ * s polohou (pramen, brod bez osy) se nekontroluje. Stezka (`route`) smí vést až k okraji kruhu,
+ * ne přes něj – platí pro ni totéž pravidlo jako pro ostatní prvky.
+ */
+export function siteIntrudes(
+  site: PremiumSite,
+  center: { readonly x: number; readonly z: number },
+  radiusM: number,
+): boolean {
+  const limit = radiusM - EDGE_TOLERANCE_M;
+  const limit2 = limit * limit;
+  if (site.line && site.line.length > 0 && pathDistance2(site.line, center, false) < limit2) {
+    return true;
+  }
+  if (site.outline && site.outline.length > 0) {
+    if (insidePolygon(site.outline, center)) return true;
+    if (pathDistance2(site.outline, center, true) < limit2) return true;
+  }
+  return false;
+}
+
+/** Druhá mocnina nejmenší vzdálenosti bodu od lomené čáry (uzavřené = i hrana zpět na začátek). */
+function pathDistance2(
+  points: readonly (readonly [number, number])[],
+  c: { readonly x: number; readonly z: number },
+  closed: boolean,
+): number {
+  if (points.length === 1) {
+    const [x, z] = points[0]!;
+    return (x - c.x) * (x - c.x) + (z - c.z) * (z - c.z);
+  }
+  let best = Infinity;
+  const segments = closed ? points.length : points.length - 1;
+  for (let k = 0; k < segments; k++) {
+    const [ax, az] = points[k]!;
+    const [bx, bz] = points[(k + 1) % points.length]!;
+    best = Math.min(best, segmentDistance2(ax, az, bx, bz, c.x, c.z));
+  }
+  return best;
+}
+
+function segmentDistance2(
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  cx: number,
+  cz: number,
+): number {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const length2 = dx * dx + dz * dz;
+  const t =
+    length2 === 0 ? 0 : Math.min(1, Math.max(0, ((cx - ax) * dx + (cz - az) * dz) / length2));
+  const px = ax + t * dx - cx;
+  const pz = az + t * dz - cz;
+  return px * px + pz * pz;
+}
+
+/** Leží bod uvnitř mnohoúhelníku (paprsek po ose x, sudý–lichý počet průsečíků)? */
+function insidePolygon(
+  points: readonly (readonly [number, number])[],
+  c: { readonly x: number; readonly z: number },
+): boolean {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [xi, zi] = points[i]!;
+    const [xj, zj] = points[j]!;
+    if (zi > c.z !== zj > c.z && c.x < ((xj - xi) * (c.z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
 }

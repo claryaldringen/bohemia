@@ -33,6 +33,12 @@ export interface SkeletonSlice {
   readonly world: 1;
   readonly rivers: readonly SkeletonRiverPort[];
   readonly trails: readonly SkeletonTrailPort[];
+  /**
+   * Objížďka stezky místa v mapách (`withTrailDetour` ve `world/skeleton` – jen výřez sídla se
+   * stezkou): generátor z ní odhadne mýto v hodnotě mapy (premium-landscapes.md – Kalibrace).
+   * Chybí = mapa bez obchodu (výřez prázdného políčka, vývojová stránka). Graf kostry nemění.
+   */
+  readonly trailDetourMaps?: number;
 }
 
 /** Pořadí stran ve výřezu. */
@@ -60,5 +66,7 @@ export function skeletonKey(slice: SkeletonSlice | null): string {
     .sort(comparePorts)
     .map((p) => `${p.side}${p.at}`)
     .join(',');
-  return `w${slice.world};r${rivers};t${trails}`;
+  // objížďka jen u výřezu sídla – bez ní řetězec jako dřív (zlatý otisk kostry)
+  const detour = slice.trailDetourMaps === undefined ? '' : `;d${slice.trailDetourMaps}`;
+  return `w${slice.world};r${rivers};t${trails}${detour}`;
 }

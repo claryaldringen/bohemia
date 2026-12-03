@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../../calendar';
-import { beeTreeSpots } from '../../../landscape';
+import { beeTreeSpots, defaultAsset } from '../../../landscape';
 import { generateAcceptedLandscape } from '../../../landscape/generate';
 import { CURRENT_LAYER_VERSIONS } from '../../../landscape/types';
 import type { VillageState } from '../../types';
@@ -44,8 +44,10 @@ describe('brtě', () => {
     expect(collectBeeTrees(s, at(9, 30), 5, [300])).toBe(0);
   });
 
-  it('beeTreeWalksM na krajině wild-bees', () => {
-    const landscape = generateAcceptedLandscape(1, CURRENT_LAYER_VERSIONS, 'wild-bees').landscape;
+  it('beeTreeWalksM na krajině s assetem bee-trees', () => {
+    const landscape = generateAcceptedLandscape(1, CURRENT_LAYER_VERSIONS, undefined, null, [
+      defaultAsset('bee-trees'),
+    ]).landscape;
     const walks = beeTreeWalksM(landscape);
     expect(walks.length).toBe(beeTreeSpots(landscape).length);
     expect(walks.length).toBeGreaterThan(0);

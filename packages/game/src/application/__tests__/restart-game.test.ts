@@ -285,14 +285,15 @@ describe('restartGame', () => {
     expect(again.ok).toBe(true);
   }, 30_000);
 
-  it('Začít znovu nepřelosuje prémiový typ – nové sídlo má typ hráče, i když je ve světě vzácnější', async () => {
-    const { settlements, villages, settlementId } = await playerWithVillage(true, 'iron-ore');
-    // jiný hráč s jiným typem – nejméně zastoupený by byl kterýkoli třetí, ne železná ruda
+  it('Začít znovu v odříznuté krajině – průměrná krajina i s typem z dřívějška, typ hráči zůstane', async () => {
+    // suchá mapa typ nenabízí (premium-landscapes.md – Kalibrace, 2. 12. 2026): odříznuté sídlo je
+    // průměrné; typ kostry z dřívějška (`lastPremiumType`) hráč dostane až při umístění do světa
+    const { settlements, villages, settlementId } = await playerWithVillage(true, 'mountain-pass');
     await settlements.create({
       ownerId: 'hrac-2',
       landscapeSeed: 5,
       layerVersions: CURRENT_LAYER_VERSIONS,
-      premiumType: 'fertile',
+      premiumType: 'confluence',
       worldCell: { x: 9, y: 9 },
     });
     const asked: (PremiumType | undefined)[] = [];
@@ -318,13 +319,14 @@ describe('restartGame', () => {
     expect(result.settlement.id).not.toBe(settlementId);
     expect(result.settlement).toMatchObject({
       isSeat: true,
-      premiumType: 'iron-ore',
       layerVersions: { ...CURRENT_LAYER_VERSIONS, premium: 2 },
     });
-    expect(result.landscape.premium).toBe('iron-ore');
-    expect(asked.every((p) => p === 'iron-ore')).toBe(true);
-    expect(await settlements.lastPremiumType(PLAYER)).toBe('iron-ore');
-    expect(await settlements.premiumTypeCounts()).toEqual({ 'iron-ore': 1, fertile: 1 });
+    expect(result.settlement.premiumType ?? null).toBeNull();
+    expect(result.landscape.premium).toBeUndefined();
+    // zdroj krajin načítá jen dřívější sídlo (s typem), nové odříznuté sídlo vzniká přímo
+    expect(asked.every((p) => p === 'mountain-pass')).toBe(true);
+    expect(await settlements.lastPremiumType(PLAYER)).toBe('mountain-pass');
+    expect(await settlements.premiumTypeCounts()).toEqual({ 'mountain-pass': 1, confluence: 1 });
   }, 60_000);
 
   it('se živou vsí restart odmítne a nic nezmění', async () => {

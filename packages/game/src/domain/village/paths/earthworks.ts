@@ -1,10 +1,9 @@
-import { length2, type Landscape } from '../../landscape';
+import { CLIMB_SLOPE, length2, type Landscape } from '../../landscape';
 import { WAGON_ROAD } from '../rules';
 import type { Construction, RoadEarthwork, RoadProfilePoint, VillageRoads } from '../types';
 import {
   PATH_FOREST,
   PATH_FOREST_COST,
-  PATH_SLOPE_MAX,
   PATH_SLOPE_REF,
   PATH_WATER,
   type PathTerrain,
@@ -373,8 +372,9 @@ function slopeAt(
 
 /**
  * Terén pěšin s úpravami terénu (roads.md – Vozová cesta): výšky buněk po úpravách (sklon vozu
- * ve směru jízdy) a cena chůze podle nového sklonu (svah úvozu i náspu 1 : 1 je pro pěší sráz –
- * přes úvoz se chodí po cestě). Bez úprav týž objekt – ves bez vozové cesty bit po bitu beze změny.
+ * ve směru jízdy) a cena chůze podle nového sklonu (svah úvozu i náspu 1 : 1 je pro pěší
+ * neprůchodný – nad `CLIMB_SLOPE` jako svah krajiny; přes úvoz se chodí po cestě). Bez úprav týž
+ * objekt – ves bez vozové cesty bit po bitu beze změny.
  */
 export function withTerrainEdits(terrain: PathTerrain, edits: TerrainEdits): PathTerrain {
   if (edits.count === 0 || !terrain.heights) return terrain;
@@ -414,7 +414,8 @@ export function withTerrainEdits(terrain: PathTerrain, edits: TerrainEdits): Pat
       const before = slopeAt(base, width, height, i, j, cellM);
       const after = slopeAt(heights, width, height, i, j, cellM);
       if (before === null || after === null) continue;
-      if (after > PATH_SLOPE_MAX) {
+      // svah úvozu či náspu nad mezí neprůchodného svahu – na něj se nevyleze (jako terén pěšin)
+      if (after > CLIMB_SLOPE) {
         cost[c] = Infinity;
         continue;
       }

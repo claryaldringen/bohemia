@@ -2,8 +2,8 @@ import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import {
-  buildForestField,
   buildRelief,
+  obstacleForestField,
   obstaclesOf,
   premiumFeaturesOf,
   type Landscape,
@@ -12,13 +12,15 @@ import {
 import { HEIGHT_SCALE } from './constants';
 import { decorPlacements, type DecorPlacement } from './decor-placement';
 import { addDecorations } from './decorations';
+import { pebblePlacements, understoryPlacements } from './ground-decor';
 import { terrainMeshHeight } from './drape';
 import { addFauna, type Fauna } from './fauna';
 import { birdFlocks, fishSchools, type BirdFlock, type FishSchool } from './fauna-placement';
 import { addImpostors, type ImpostorForest } from './impostors';
 import { obstacleScenery } from './obstacle-scenery';
-import { premiumDecor, premiumRockTint } from './premium-sites-layout';
+import { premiumDecor, premiumRockTint, wetlandDecor } from './premium-sites-layout';
 import { buildRenderSurface, type RenderSurface } from './render-surface';
+import { steepRockDecor } from './steep-relief';
 import { addTrees } from './trees';
 
 /**
@@ -46,8 +48,11 @@ export interface SceneGround {
 
 /** Stromy, keře, kameny, ozdoby a zvířata krajiny – co se načte jako modely. */
 export interface SceneryPlan {
-  /** Pole lesa (zapamatuje se – vrstva překážek ho převezme). */
-  field: ReturnType<typeof buildForestField>;
+  /**
+   * Pole lesa vrstvy překážek – u vrstvy 2 i se srázem mimo les (zapamatuje se – vrstva překážek
+   * ho převezme); podle něj plocha korun, podrost, zvuky a zvěř.
+   */
+  field: ReturnType<typeof obstacleForestField>;
   /** Vrstva překážek krajiny (herní data – stejná jako na serveru). */
   obstacles: ObstacleLayer;
   trees: ReturnType<typeof obstacleScenery>['trees'];
@@ -79,16 +84,24 @@ export function sceneGround(landscape: Landscape): SceneGround {
 export function planScenery(landscape: Landscape, ground: SceneGround): SceneryPlan {
   const { surface, groundHeight } = ground;
   // pole lesa napřed (zapamatuje se) – vrstva překážek ho převezme, nepočítá se dvakrát
-  const field = buildForestField(landscape);
+  const field = obstacleForestField(landscape);
   const obstacles = obstaclesOf(landscape);
   const scenery = obstacleScenery(obstacles);
   // prémiová krajina (premium-landscapes.md – Vzhled): skály nalezišť v odstínu, ozdoby prvků
   const premium = premiumFeaturesOf(landscape);
   // ozdoby vody (rákos, lekníny, kmeny v potoce) nejsou překážky – jen vzhled scény
+  // podrost pod okrajem lesa a kamínky (ground-decor.ts) – také jen vzhled
+  const relief = buildRelief(landscape);
   const decor = [
     ...(premium ? scenery.decor.map(withRockTint) : scenery.decor),
     ...decorPlacements(landscape, surface.stream, surface.rivers),
+    ...understoryPlacements(landscape, field, surface.stream),
+    ...pebblePlacements(landscape, surface.stream, surface.rivers, relief, scenery.decor),
     ...premiumDecor(landscape, premium, surface.stream),
+    // rákosí na mokré louce mokřadů v nivě (landscape.md – Jezírka, mokřady a prameniště)
+    ...wetlandDecor(landscape),
+    // skalní věže, hřbety a suť na srázu (landscape.md – Sráz je skála, tvar)
+    ...steepRockDecor(surface),
   ];
   return {
     field,
@@ -97,7 +110,7 @@ export function planScenery(landscape: Landscape, ground: SceneGround): SceneryP
     impostors: scenery.impostors,
     premium,
     decor,
-    relief: buildRelief(landscape),
+    relief,
     fauna: {
       fish: fishSchools(surface),
       birds: birdFlocks(landscape, field, surface.stream, groundHeight),

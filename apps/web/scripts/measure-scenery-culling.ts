@@ -8,6 +8,7 @@
  * z výkonnostního rozboru – 1138310652, původní vrstvy).
  *
  *   npx tsx apps/web/scripts/measure-scenery-culling.ts [seed] [initial|current]
+ *   PREMIUM=mountain-pass STEEP_ROCKS=0 npx tsx … [seed] – prémiová krajina, bez skal srázu
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -19,10 +20,14 @@ import { Scene } from '@babylonjs/core/scene';
 import {
   CURRENT_LAYER_VERSIONS,
   INITIAL_LAYER_VERSIONS,
+  buildRelief,
+  generateLandscape,
   generateLandscapeAttempt,
+  obstacleForestField,
   obstaclesOf,
 } from '@bohemia/game';
 import { HEIGHT_SCALE } from '../lib/scene/constants';
+import { steepRockDecor } from '../lib/scene/steep-relief';
 import {
   fortGateInstances,
   palisadeLayout,
@@ -33,6 +38,7 @@ import { fortInstanceMatrix } from '../lib/scene/fortification-renderer';
 import { demoFortification } from '../lib/scene/fortification-showcase';
 import { rampartMeshData } from '../lib/scene/rampart-mesh';
 import { decorPlacements } from '../lib/scene/decor-placement';
+import { pebblePlacements, understoryPlacements } from '../lib/scene/ground-decor';
 import { IMPOSTOR_ATLAS } from '../lib/scene/impostor-atlas';
 import { obstacleScenery } from '../lib/scene/obstacle-scenery';
 import { buildRenderSurface } from '../lib/scene/render-surface';
@@ -86,11 +92,35 @@ function glbInfo(file: string): Omit<Group, 'matrices'> {
 
 const seed = Number(process.argv[2] ?? 1138310652);
 const versions = process.argv[3] === 'current' ? CURRENT_LAYER_VERSIONS : INITIAL_LAYER_VERSIONS;
-const landscape = generateLandscapeAttempt(seed, versions);
+// PREMIUM=mountain-pass (confluence…, bez kostry) – prémiová krajina se srázem (steep-relief.ts)
+const premium = process.env.PREMIUM as Parameters<typeof generateLandscape>[2];
+const landscape = premium
+  ? generateLandscape(seed, CURRENT_LAYER_VERSIONS, premium)
+  : generateLandscapeAttempt(seed, versions);
 const surface = buildRenderSurface(landscape);
 const height = (x: number, z: number): number => surface.heightAt(x, z) * HEIGHT_SCALE;
 const scenery = obstacleScenery(obstaclesOf(landscape));
-const decor = [...scenery.decor, ...decorPlacements(landscape, surface.stream)];
+// GROUND_DECOR=0 – bez podrostu a kamínků (srovnání před a po, ground-decor.ts)
+const withGround = process.env.GROUND_DECOR !== '0';
+// STEEP_ROCKS=0 – bez skal srázu (srovnání před a po, steep-relief.ts)
+const withSteepRocks = process.env.STEEP_ROCKS !== '0';
+const decor = [
+  ...scenery.decor,
+  ...decorPlacements(landscape, surface.stream, surface.rivers),
+  ...(withSteepRocks ? steepRockDecor(surface) : []),
+  ...(withGround
+    ? [
+        ...understoryPlacements(landscape, obstacleForestField(landscape), surface.stream),
+        ...pebblePlacements(
+          landscape,
+          surface.stream,
+          surface.rivers,
+          buildRelief(landscape),
+          scenery.decor,
+        ),
+      ]
+    : []),
+];
 
 function compose(
   list: { x: number; z: number; y?: number; rotation: number; scale: number }[],
@@ -119,8 +149,10 @@ for (const model of new Set(scenery.trees.map((t) => t.model))) {
     ),
   });
 }
-for (const model of new Set(decor.map((d) => d.model))) {
-  const list = decor.filter((d) => d.model === model);
+// meshe dekorací: model + skupina (podrost `floor` je vlastní mesh bez id jako ve scéně)
+for (const key of new Set(decor.map((d) => `${d.model}|${d.group ?? ''}`))) {
+  const [model, group] = key.split('|');
+  const list = decor.filter((d) => d.model === model && (d.group ?? '') === group);
   groups.push({
     ...glbInfo(`models/decor/${model}.glb`),
     matrices: compose(

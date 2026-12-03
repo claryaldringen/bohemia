@@ -53,7 +53,7 @@ import { LogPileBody } from './selection/log-pile';
 import { QuarryBody } from './selection/quarry';
 import { WildlifeBody } from './selection/wildlife';
 import { PremiumSiteBody } from './selection/premium';
-import { PREMIUM_TEXTS } from '@/lib/premium-view';
+import { premiumSourceIcon, premiumSourceSrc, premiumSourceTexts } from '@/lib/premium-view';
 import {
   FORT_GATE_ICON,
   FORT_GATE_NAMES,
@@ -177,7 +177,11 @@ export function SelectionPanel({
     body = <DugSiteBody details={details} onSelectTarget={onSelectTarget} />;
   } else if (details.kind === 'premium-site') {
     portrait = (
-      <Portrait icon={details.type} name={PREMIUM_TEXTS[details.type].short} dir="premium" />
+      <Portrait
+        icon={premiumSourceIcon(details.source)}
+        name={premiumSourceTexts(details.source).short}
+        src={premiumSourceSrc(details.source)}
+      />
     );
     body = <PremiumSiteBody details={details} />;
   } else if (details.kind === 'wildlife') {

@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { BandFailureError, type Landscape } from '../../domain/landscape';
 import {
   cellLandscapeSeed,
+  isPassSite,
   placeSeat,
   seatSlot,
   skeletonSlice,
   SLOT_TYPES,
+  worldSeatSlot,
   type PlacementRequest,
 } from '../../domain/world';
 import { cellSkeletonVersions } from '../cell-landscape';
@@ -107,17 +109,33 @@ describe('seatOnWorld', () => {
       { x: 0, y: 0 },
     ]) {
       expect(skeleton.sliceOf(cell)).toEqual(skeletonSlice(WORLD_SEED, cell));
-      expect(skeleton.slotOf(cell)).toBe(seatSlot(skeletonSlice(WORLD_SEED, cell)));
+      const slice = skeletonSlice(WORLD_SEED, cell);
+      expect(skeleton.slotOf(cell)).toBe(worldSeatSlot(WORLD_SEED, cell, slice));
     }
+  });
+
+  it('stezka dá místo sídla jen s dlouhou objížďkou – průsmyk (world-skeleton.md)', () => {
+    const skeleton = seatSkeleton(WORLD_SEED);
+    const seen = { pass: 0, short: 0 };
+    for (let x = -40; x < 40; x++) {
+      for (let y = -40; y < 40; y++) {
+        const cell = { x, y };
+        if (seatSlot(skeleton.sliceOf(cell)) !== 'trail') continue;
+        const pass = isPassSite(WORLD_SEED, cell);
+        expect(skeleton.slotOf(cell)).toBe(pass ? 'trail' : null);
+        seen[pass ? 'pass' : 'short']++;
+      }
+    }
+    expect(seen.pass).toBeGreaterThan(0);
+    expect(seen.short).toBeGreaterThan(0);
   });
 });
 
 describe('isolatedSeatType', () => {
-  it('jen typy bez kostry; vlastní typ bez kostry zůstane, typ kostry se vybere znovu', () => {
-    for (let seed = 0; seed < 30; seed++) {
-      expect(SLOT_TYPES.dry).toContain(isolatedSeatType(seed, {}));
-    }
-    expect(isolatedSeatType(1, {}, 'fertile')).toBe('fertile');
-    expect(SLOT_TYPES.dry).toContain(isolatedSeatType(1, {}, 'navigable-river'));
+  it('suchá mapa typ nenabízí – odříznuté sídlo je průměrná krajina i s vlastním typem kostry', () => {
+    expect(SLOT_TYPES.dry).toEqual([]);
+    for (let seed = 0; seed < 30; seed++) expect(isolatedSeatType(seed, {})).toBeNull();
+    expect(isolatedSeatType(1, {}, 'confluence')).toBeNull();
+    expect(isolatedSeatType(1, { 'mountain-pass': 0 }, 'mountain-pass')).toBeNull();
   });
 });

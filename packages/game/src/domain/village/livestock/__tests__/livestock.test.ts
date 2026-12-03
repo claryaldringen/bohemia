@@ -7,10 +7,11 @@ import { snowDaysAhead } from '../../disasters/snow';
 import { mergeHaySlaughter } from '../husbandry';
 import { youngsterHerders } from '../herding';
 import { predationDay } from '../../wildlife/predators';
-import { HERD_BREEDING } from '../../rules';
+import { HERD_BREEDING, OAK_FOREST_PIGS } from '../../rules';
 import { WILDLIFE_LAND } from '../../rules/rules-wildlife';
 import {
   LIVESTOCK,
+  forestHaPerPig,
   goatBrowseHa,
   grazingDemandHa,
   herdBirths,
@@ -19,6 +20,7 @@ import {
   meatNeedPerYear,
   proteinBudget,
   pastureHa,
+  pigForestCapacity,
   pigForestHa,
   retiringHeads,
   sizeHerdsToNeed,
@@ -198,8 +200,14 @@ describe('růst a nosnost', () => {
     expect(keep.goat).toBeCloseTo(LIVESTOCK.breedingMin, 9);
     // voli mají přednost na pastvě
     expect(winterTargets(s, s.lastDay, { oxen: 4, hayKg: Infinity }).cow).toBeCloseTo(2, 9);
+    // lužní les a doubravy (premium-landscapes.md – Říční niva, Les): 0,5 ha lesa na prase
+    s.livestock!.land = { meadowHa: 6, forestHa: 3, oakForest: true };
+    expect(forestHaPerPig(s.livestock!.land)).toBe(OAK_FOREST_PIGS.forestHaPerPig);
+    expect(pigForestCapacity(s)).toBeCloseTo(6, 9);
+    expect(winterTargets(s, s.lastDay, { oxen: 0, hayKg: Infinity }).pig).toBeCloseTo(6, 9);
     // víc pastvy: ovce před kozami
     s.livestock!.land = { meadowHa: 9, forestHa: 3 };
+    expect(pigForestCapacity(s)).toBeCloseTo(3, 9);
     const more = winterTargets(s, s.lastDay, { oxen: 0, hayKg: Infinity });
     expect(more).toEqual(herds({ sheep: 15, goat: LIVESTOCK.breedingMin, pig: 3, cow: 6 }));
     // seno na zimu jen pro 3 krávy na dny se sněhem (po ztrátách ve stohu) – ovce a kozy jen

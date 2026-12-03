@@ -1,4 +1,4 @@
-import { buildForestField } from '../forest-field';
+import { buildForestField, type ForestField } from '../forest-field';
 import { transferPrecision } from '../quantize';
 import { buildRelief } from '../relief';
 import { watersCenterline } from '../stream-geometry';
@@ -7,10 +7,9 @@ import { beeTreePlacements, clearAroundBeeTrees } from './bee-trees';
 import type { ScatterContext } from './context';
 import { edgeTreePlacements, forestScatter, impostorTreePlacements } from './forest-trees';
 import { meadowTreePlacements } from './meadow-trees';
-import { cliffRockPlacements } from './cliff-rocks';
+import { clearCliffFaces, clearSteepSlopes, cliffRockPlacements } from './cliff-rocks';
 import { rockAndShrubPlacements } from './rocks-shrubs';
 import { oreRockPlacements, premiumRockClearing, quarryRockPlacements } from './premium-rocks';
-import { clearAroundSpring, springRockPlacements } from './spring-rocks';
 import {
   OBSTACLE_KINDS,
   OBSTACLE_LOOKS,
@@ -37,13 +36,11 @@ export interface ObstacleGroups {
   rocksAndShrubs: ObstaclePlacement[];
   /** Skály a suť na stěnách u potoka – jen vrstva 2 (jinak prázdné). */
   cliffRocks: ObstaclePlacement[];
-  /** Brtě – jen prémiová krajina „Brtě a lesní včely“ (jinak prázdné). */
+  /** Brtě – jen krajina s assetem brtí (jinak prázdné). */
   beeTrees: ObstaclePlacement[];
-  /** Skalka posvátného pramene – jen prémiová krajina „Posvátný pramen“ (jinak prázdné). */
-  springRocks: ObstaclePlacement[];
-  /** Výchozy a suť lomu – jen prémiová krajina „Stavební kámen a vápenec“ (jinak prázdné). */
+  /** Výchozy a suť lomu – jen krajina s assetem lomu (jinak prázdné). */
   quarryRocks: ObstaclePlacement[];
-  /** Rudné výchozy žíly – jen prémiová krajina „Hluboká ložiska drahých kovů“ (jinak prázdné). */
+  /** Zlaté výchozy a kameny ložiska – jen krajina s assetem zlata (jinak prázdné). */
   oreRocks: ObstaclePlacement[];
 }
 
@@ -51,12 +48,11 @@ export interface ObstacleGroups {
 type Exhaustive<K, L extends readonly K[]> = [Exclude<K, L[number]>] extends [never] ? L : never;
 
 /**
- * Skupiny prémiových typů – v krajině je nejvýš jedna neprázdná; kolem jejích překážek se
- * uvolní místo ve všech ostatních skupinách, prémiové skupiny se navzájem nečistí.
+ * Skupiny assetů prémiových krajin – kolem jejich překážek se uvolní místo ve všech ostatních
+ * skupinách, skupiny assetů se navzájem nečistí.
  */
 const PREMIUM_LIST = [
   'beeTrees',
-  'springRocks',
   'quarryRocks',
   'oreRocks',
 ] as const satisfies readonly (keyof ObstacleGroups)[];
@@ -93,32 +89,56 @@ function mapGroups(
 /** Kontext rozmisťovačů – pole lesa, osa potoka a tvar terénu z krajiny s přesností prohlížeče. */
 export function scatterContext(landscape: Landscape, seed: number): ScatterContext {
   const l = transferPrecision(landscape);
+  const version = landscape.obstacleLayer?.version ?? 1;
+  const plainField = buildForestField(l, { remember: false });
   let maxHeight = 0;
   for (const h of l.heights) maxHeight = Math.max(maxHeight, h);
   return {
     landscape: l,
-    // pole lesa jen převezme, když ho už má scéna – na serveru se po vygenerování zahodí
-    field: buildForestField(l, { remember: false }),
+    // pole lesa jen převezme, když ho už má scéna – na serveru se po vygenerování zahodí;
+    // vrstva 2: stromy mají okraj lesa i na hranách srázu (landscape.md – Sráz je skála), skály
+    // a louky pole jen z políček
+    field: version === 2 ? buildForestField(l, { remember: false, steepEdge: true }) : plainField,
+    plainField,
     // Potok a u prémiových krajin s řekou i řeka – stromy ani kameny nestojí ve vodě žádného toku.
     stream: watersCenterline(l),
     relief: buildRelief(l),
     seed,
     maxHeight,
-    version: landscape.obstacleLayer?.version ?? 1,
+    version,
   };
 }
 
 /**
+ * Pole lesa, podle kterého stojí stromy vrstvy překážek krajiny (u vrstvy 2 i se srázem mimo
+ * les) – scéna podle něj kreslí plochu korun, podrost, zvuky a zvěř, aby seděly ke stromům.
+ * Zapamatuje se (`buildForestField`) – vrstva překážek ho pak převezme.
+ */
+export function obstacleForestField(landscape: Landscape): ForestField {
+  return buildForestField(transferPrecision(landscape), {
+    steepEdge: (landscape.obstacleLayer?.version ?? 1) === 2,
+  });
+}
+
+/**
  * Všechny překážky po skupinách (pro testy a měření; vrstvu skládá `generateObstacles`). Verze 2
- * přidá skály a suť na stěnách u potoka; verze 1 je bit po bitu jako dřív. Prémiové krajiny
+ * přidá skály a suť na stěnách u potoka a na skalních stěnách (čelo nechá holé – `clearCliffFaces`)
+ * a sráz nad `STEEP_SLOPE` nechá bez stromů a keřů (`clearSteepSlopes`); verze 1 je bit po bitu
+ * jako dřív. Prémiové krajiny
  * přidají své překážky a kolem nich uvolní místo: „Brtě a lesní včely“ brtě, „Posvátný pramen“
- * skalku u pramene, „Stavební kámen“ výchozy a suť lomu, „Hluboká ložiska“ rudné výchozy žíly
- * (krajina bez typu je beze změny).
+ * skalku u pramene, „Stavební kámen“ výchozy a suť lomu, „Hluboká ložiska zlata“ shluk zlatých
+ * výchozů a paseku kolem (krajina bez typu je beze změny).
  */
 export function obstacleGroups(ctx: ScatterContext): ObstacleGroups {
   const forest = forestScatter(ctx);
   const meadow = meadowTreePlacements(ctx);
   const pines = pinePlacements(ctx, meadow);
+  // Skály mění průchodnost pěšin a pochodu (`obstacleBlockRadiusM`) – stojí podle pole jen
+  // z políček i s odstupem od borovic jako dřív; okraj lesa na srázu (`steepEdge`) je neposune.
+  const rockPines =
+    ctx.field === ctx.plainField
+      ? pines
+      : pinePlacements({ ...ctx, field: ctx.plainField }, meadow);
   let groups: ObstacleGroups = {
     edge: edgeTreePlacements(ctx, forest),
     interior: impostorTreePlacements(ctx, forest),
@@ -126,21 +146,22 @@ export function obstacleGroups(ctx: ScatterContext): ObstacleGroups {
     pines,
     young: youngTreePlacements(ctx),
     deadwood: deadwoodPlacements(ctx),
-    rocksAndShrubs: rockAndShrubPlacements(ctx, [...meadow, ...pines]),
+    rocksAndShrubs: rockAndShrubPlacements(ctx, [...meadow, ...pines], [...meadow, ...rockPines]),
     cliffRocks: ctx.version === 2 ? cliffRockPlacements(ctx) : [],
     beeTrees: beeTreePlacements(ctx),
-    springRocks: springRockPlacements(ctx),
     quarryRocks: quarryRockPlacements(ctx),
     oreRocks: oreRockPlacements(ctx),
   };
   const bees = groups.beeTrees;
   if (bees.length > 0) groups = mapGroups(groups, (list) => clearAroundBeeTrees(list, bees));
-  const spring = groups.springRocks;
-  if (spring.length > 0) {
-    groups = mapGroups(groups, (list) => clearAroundSpring(list, spring, ctx));
-  }
   const rocks = [...groups.quarryRocks, ...groups.oreRocks];
   if (rocks.length > 0) groups = mapGroups(groups, premiumRockClearing(ctx, rocks));
+  // Vrstva 2: čelo skalních stěn (landscape.md – Skalní stěny) i sráz nad `STEEP_SLOPE`
+  // (landscape.md – Sráz je skála) jsou holá skála.
+  if (ctx.version === 2) {
+    groups = mapGroups(groups, clearCliffFaces(ctx));
+    groups = mapGroups(groups, clearSteepSlopes(ctx));
+  }
   return groups;
 }
 

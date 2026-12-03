@@ -58,22 +58,12 @@ na který se později přidávají další prvky (černozem, naleziště kovů, 
   Clauda): celé pásmo (horní i dolní meze) se měří na průměrné krajině pokusu – vrstvách před
   prémiovým průchodem –, takže bonus typu nevytáhne do pásma základ, který by neprošel; na
   prémiové krajině se kontrolují jen dolní meze (start není horší než průměrný) a kontrola typu.
-  Typ, který potřebuje jiný terén už při jeho generování (přirozená pevnost – jistá ostrožna),
-  dá generátoru vlastní meze terénu (`terrainOptions`): terén se pak generuje se stejným seedem
-  znovu s nimi, náhoda zůstane (návrh Clauda).
+  Typ, který potřebuje jiný terén už při jeho generování (horský průsmyk – potok z průlomu),
+  dá generátoru vlastní parametry terénu (`terrainOptions`): terén se pak generuje se stejným
+  seedem znovu s nimi, náhoda zůstane (návrh Clauda).
 - **Typy půdy a lesa** (`premium/soil-forest.ts`, hodnoty návrh Clauda – doladí kalibrace):
   - **Velmi úrodná krajina:** přirozená úrodnost do 600 m od vsi +15 bodů (strop 100), za 600 m
     plynule do 750 m. Prvek louka – kruh 600 m.
-  - **Doubravy a bučiny:** do 900 m od vsi ustoupí jedle a bříza buku (zůstane desetina jedlí
-    a pětina bříz), do 1000 m plynule zpět – dub a buk ≈ 90 % stromů lesa (průměrná krajina
-    ≈ 70 %). Duby jsou tytéž stromy jako v průměrné krajině – víc dubů by z lesa u vsi udělalo
-    samé posvátné háje (nekácí se, vyjmou se z polí a staveb), takže posvátné duby a háje vyjdou
-    jako v průměrné krajině. Mění se jen dřevina stromů vrstvy překážek, ne jejich místa. Prvek
-    les – kruh 900 m.
-  - **Rozsáhlé nivní louky:** louka v pásu ±60 m od vody podél celého potoka a louky do 600 m od
-    vsi o 30 % víc (nejnižší políčka nad potokem se zvlněným okrajem). Les ubraný nivou doroste
-    na suchých loukách daleko od vsi (nejvzdálenější první), podíl lesa zůstane – když suché
-    louky nestačí, je nižší nejvýš o pár procent. Prvek louka – osa potoka.
   - **Teplé jižní svahy:** největší souvislý svah 5–15 % ke slunci (odchylka spádu od směru ke
     slunci – `SUN_RAYS` – do 45°) do 500 m od vsi je louka, les z něj ustoupí na odvrácené svahy
     do 600 m – louk u vsi je stejně. Svahová louka aspoň 2 ha, jinak pokus neprojde. Prvek svah –
@@ -87,7 +77,7 @@ na který se později přidávají další prvky (černozem, naleziště kovů, 
     Prvek brť – každý strom zvlášť, aspoň 12, jinak pokus neprojde.
 - **Typy vody** (`premium/water.ts`, řeka `premium/river.ts`, hodnoty návrh Clauda – doladí
   kalibrace):
-  - **Řeka** (splavná řeka, vyvýšenina nad brodem, soutok): nový tok vedle potoka – potok
+  - **Řeka** (vyvýšenina nad brodem, soutok): nový tok vedle potoka – potok
     zůstane, jak byl (u soutoku jako přítok). Sdílená mřížka světa zatím není, proto řeka vstupuje
     a vystupuje na náhodných okrajích (vývojová verze – před ostrým spuštěním ji nahradí kostra
     světa). Vede po straně potoka s místem pro vesnici, údolími (nízko); trasa aspoň 300 m od vsi
@@ -104,28 +94,44 @@ na který se později přidávají další prvky (černozem, naleziště kovů, 
     vegetace a úrodnost se nad novým terénem spočítají znovu (louky a les u vsi jako v průměrné
     krajině). Krajina nese osu řeky `Landscape.river` ve tvaru osy potoka (jde přenosem do
     prohlížeče). Prvky: řeka (osa od okraje k okraji) a brody.
-  - **Splavná řeka:** niva podél vody široká 60 m (4 políčka). Prvek přístaviště – břeh na straně
-    vsi u místa řeky nejblíž vsi, 6 m od vody.
-  - **Vyvýšenina nad brodem se stezkou:** ostrožna 16–20 m nad hladinou brodu 105 m od brodu
-    podél řeky (plocha ≈ 90 × 65 m, svahy k vodě, šíje a hřbet do vnitrozemí), na břehu, kde se
-    vejde mimo rovinu vsi – obvykle za řekou. Stezka (prvek `route`) vede od okraje mapy kolem vsi
-    (obchází ji ≈ 200 m, nejblíž 150 m) k brodu, přes něj a za řekou k okraji – po souši mimo
-    břehy, sklon a les ji zdražují. Prvky: řeka, brody, ostrožna (`Promontory` druhu `ford-hill`),
-    stezka.
+  - ~~Splavná řeka~~ zrušena (Martin 29. 11. 2026: „Odteď bude každá řeka splavná“, plavba
+    je vlastnost každé řeky, boats.md): široká niva a přístaviště odpadly.
+  - **Vyvýšenina nad brodem se stezkou:** ostrožna 16–20 m nad hladinou brodu, střed 240–390 m
+    od brodu podél řeky (nejblíž, kde se vejde – plošina i se svahem začíná až za brodem), na
+    břehu, kde se vejde mimo rovinu vsi – obvykle za řekou. **Plošina pro velké hradiště**
+    (Martin 28. 11. 2026: „Ta vyvýšenina je malá – na té nepostavím hradiště, natož město.“; „b“
+    na návrh Clauda): rovná elipsa ≈ 285 × 225 m (≈ 5 ha), delší osou od vody do vnitrozemí,
+    18 m za okrajem vody, svahy k vodě a do stran. Za plošinou **šíje do vnitrozemí s předhradím**
+    – 75 m široká, 120 m s mírným spádem (2 m), pak hřbet klesá do okolí (návrh Clauda: hradiště
+    na plošině, předhradí na šíji jako u ostrožných hradišť); kde je vnitrozemí výš, šíje navazuje
+    na jeho terén. Plošina leží celá za rovinou vsi, a když se tam nevejde, aspoň 300 m od vsi
+    (předhradí 330 m) – kraj u vsi pak pozvolna vystoupá. Kontrola typu: plošina (místa do 1 m od
+    její výšky) aspoň 4 ha, jinak pokus neprojde. Stezka (prvek `route`) vede od okraje mapy kolem
+    vsi (obchází ji ≈ 200 m, nejblíž 150 m) k brodu, přes něj a za řekou k okraji – po souši mimo
+    břehy, sklon a les ji zdražují, plošinu ostrožny obchází. Prvky: řeka, brody, ostrožna
+    (`Promontory` druhu `ford-hill`), stezka.
   - **Soutok:** rameno řeky přitéká od okraje mapy k potoku pod vsí (po proudu, aspoň 360 m od vsi)
     pod úhlem 25–80° od směru proti proudu potoka, řeka dál teče dolním tokem potoka (koryto na
     šířku řeky – tůně potoka širší než řeka se zúží, voda mimo koryto je břeh těsně nad hladinou;
     stěny u potoka zůstanou). Potok nad
     soutokem zůstane jako přítok a končí v soutoku. V úhlu mezi ramenem a potokem ostrožna
-    10–14 m nad hladinou (`confluence`). Řeka vtéká a vytéká na různých okrajích. Prvky: řeka,
-    brody, soutok, ostrožna.
+    **30–80 m nad hladinou řeky v soutoku** (`confluence`, výška los ze seedu typu – Martin 29. 11.
+    2026: „Ta ostrožna nad soutokem mi příjde malá“ – „Jako málo vyvýšená“ – „Ať je to od 30 do
+    80“), plošina jako nad brodem (≈ 285 × 225 m, ≈ 5 ha, šíje s předhradím, kontrola aspoň
+    4 ha), delší osou na ose klínu mezi toky, střed nejblíž soutoku, kde se plošina i se strmým
+    čelem vejde mezi oba toky (nejvýš 630 m od soutoku). Ostrožna nestojí jako samotná věž
+    v rovině (návrh Clauda): je **výběžkem vyšší krajiny mezi dvěma zaříznutými údolími** (jako
+    Levý Hradec nad Vltavou) – krajina kolem ní stoupne jako celek k výšce plošiny (plně do 300 m
+    od místa 240 m za středem ostrožny k šíji, dál pozvolna do 780 m), řeka i potok se do ní
+    zaříznou (dno údolí 30 m od vody, dál svah ≈ 34°), šíje navazuje na vyšší terén za ní. Čelo
+    plošiny k vodě je strmé, skalní (≈ 43°, stěna nad vodou nejvýš 10 m – plošina je od vody tím
+    dál, čím je vyšší). Ke vsi krajina klesá – stoupá až mezi 330 a 600 m od vsi, rovina a louky
+    vsi zůstanou. Úrodnost stoupnutí krajiny nepočítá (jako náběh průsmyku), svahy údolí ano.
+    Řeka vtéká a vytéká na různých okrajích. Prvky: řeka, brody, soutok, ostrožna.
   - **Zlatonosný potok:** 3–6 náplavů zlatonosného písku na vnitřní straně nejostřejších oblouků
     potoka (stočení aspoň 0,6 rad na ± 40 m), 3 m za okrajem vody, aspoň 150 m od sebe a 200 m od
     vsi; prvek náplav s obrysem čočky podél břehu (30 × 10 m). Krajina zůstane průměrná.
     Od plánu 6 se náplavy rýžují ([gold.md](gold.md)); vyrýžovaný náplav **zůstává v krajině** (vrstva se nemění, ubývá jen zlato ve stavu vsi – `goldPanned`).
-  - **Solný pramen:** slanisko na rovné louce u potoka (6 m od vody) do 700 m od vsi (aspoň 200 m,
-    nejraději kolem 450 m, raději na straně vsi) – mimo pole a les vsi: mokrá louka u vody, kde se
-    pole nezakládá. Krajina zůstane průměrná.
   - **Posvátný pramen:** na okraji lesa pod mírným svahem do 700 m od vsi (aspoň 200 m) dál od
     vody, ve skalce – vrstva překážek přidá nad pramen do svahu skalní výchoz a kolem pramene tři
     balvany (zdroj překážek `springRock`), do 4 m kolem pramene nic jiného. Les vsi to není:
@@ -137,11 +143,21 @@ na který se později přidávají další prvky (černozem, naleziště kovů, 
   okolí vody (u vody nic, plně od 10 políček), vodu, potok ani místo vsi; vegetace a úrodnost se
   nad novým terénem spočítají znovu. Úrodnost bere průměrnou výšku souše – hory ji zvednou a jinde
   je půda o kousek lepší (dobré louky do 600 m medián +1 %, nejvýš +4 %; kalibrace).
-  - **Horský průsmyk se stezkou:** pohraniční hory – hřeben rovnoběžně s okrajem mapy 105 m od
-    něj, v hřebeni sedlo a po stranách dva hřbety 360–600 m dlouhé, 68–80 m nad sedlem (od sedla
-    stoupají na 180 m, na koncích dozní na 120 m, svahy 240 m). Sedlo 6–10 m nad nejvyšším
-    terénem kolem, na straně potoka se vsí; hřbet končí 180 m od vody (potok pohořím neprochází)
-    a hřeben je aspoň 840 m od vsi, takže pohoří leží za loukami vsi (louky do 600 m beze změny).
+  - **Horský průsmyk se stezkou:** pohraniční hory – pohoří podél okraje mapy široké
+    ≈ 400–500 m (Martin 28. 11. 2026: „Ano“ na návrh Clauda místo dvou rovných hřbetů –
+    „Působí to hrozně nepřirozeně“). Hřeben se vlní 90–195 m od okraje (sedlo 105 m od něj)
+    a nese vrcholy a sedélka: nejvyšší vrchol každé strany 78–108 m nad sedlem (strany se liší),
+    mezi vrcholy hřeben klesá až na 60 % výšky vrcholu. Od sedla sahá na obě strany 360–600 m,
+    stoupá od něj na 120 m a na koncích klesá a zužuje se na 210 m. Vnitřní svah 210–300 m
+    (u konců užší), vnější dobíhá k terénu na okraji mapy (okraj beze změny – ve scéně by jinak
+    hora končila stěnou). Od hřebene ke vsi sbíhají rozsochy (po 120–180 m, 210–330 m dlouhé,
+    odkloněné až o 26° a ohnuté, končí 120 m od vody) a mezi nimi údolí, která vyhloubí 45–70 %
+    výšky svahu;
+    nejbližší rozsochy začínají 135–165 m od sedla a odklánějí se od něj, takže k sedlu vede
+    údolí, kudy stoupá stezka. Svahy hrubne hřebenový šum (−4 až +5 m), podhůří plynule přechází
+    do okolní krajiny. Sedlo 6–10 m nad nejvyšším terénem kolem, na straně potoka se vsí, je
+    nejnižší místo hřebene; hřeben končí 180 m od vody (potok pohořím neprochází) a je aspoň
+    840 m od vsi – do 600 m od vsi pohoří nic nemění (louky beze změny), do 690 m plynule mizí.
     Stezka (prvek `route`) vede od okraje mapy za sedlem přes sedlo dolů kolem vsi (obchází ji
     ≈ 200 m, nejblíž 150 m – jako stezka přes brod, `premium/route.ts`) k okraji za vsí, po souši
     mimo břehy. Prvky: sedlo (`pass` – bod a osa hřebene obou hřbetů) a stezka. Plán vyjde na
@@ -152,23 +168,29 @@ na který se později přidávají další prvky (černozem, naleziště kovů, 
     obrys plošiny (místa do 1 m pod vrcholem); kontrola: plošina aspoň 0,5 ha a 50 m nad úpatím,
     nejvýš 1 km od vsi. Holý vrchol (návrh Clauda): les na temeni do 75 m od středu ustoupí louce
     – v lese by plošinu i kamenný kruh ve scéně zakryly koruny.
-  - **Přirozená pevnost:** jistá ostrožna nad zaříznutým meandrem (Skály u potoka) s plochou
-    aspoň 1 ha. Terén se generuje se stejným seedem s jinými mezemi ostrožny
-    (`PremiumPass.terrainOptions` → `generateTerrain(…, options)`): smyčka o poloměru 6–6,8 políčka
-    (plocha 1,0–1,8 ha), plocha 10–14 m nad potokem, i v rovině (bez převýšení okolí) a smyčka smí
-    nahradit úsek s tůní nebo mělčinou. Místo chráněné bažinou se nedělá – ostrožna je jistější
-    a scéna ji umí (návrh Clauda). Prvek ostrožna (`promontory`) – obrys plochy; potok ji obtéká
-    z ≈ 90 % směrů. Ostrožna vyjde na ≈ 85 % terénů.
+  - **Přirozená pevnost – zrušena** (Martin 1. 12. 2026: „Skalní meandr zní dobře. Tím pádem můžeš
+    asi odstranit přirozenou pevnost“): nahradil ji Skalní meandr (premium-landscapes.md);
+    sdílený kód ostrožny zůstává. Možnost `terrainOptions.promontory` (meze ostrožny) zanikla.
   - **Stavební kámen a vápenec:** lom ve skalní stěně 550–900 m od vsi (nejraději 700 m), čelem
     ke vsi – stěna 240 m dlouhá a 13–17 m vysoká (terén za hranou zvednutý, plně 75 m dozadu,
     pak do 120 m dozní; čelo spadne na 12 m, konce stěny dozní na 60 m). Vrstva překážek: na
-    čele skalní výchozy po 8 m a pod ním suť (zdroj `quarryRock`), na čele nic jiného neroste.
+    čele skalní výchozy po 8 m a pod ním suť (zdroj `quarryRock`), na čele nic jiného neroste;
+    lom je odlesněný – paseka 12 m za hranou a 20 m před čelem (Skalní stěny).
     Prvek lom (`quarry`) – pás od hrany stěny k úpatí se sutí; kontrola: stěna aspoň 10 m.
-  - **Hluboká ložiska drahých kovů:** skalnatý hřbet 330 m dlouhý bokem ke vsi 600–1000 m od ní
-    (nejraději 800 m), hřeben 24–32 m nad terénem (ke koncům o třetinu nižší), ostré svahy do
-    75 m. Podél hřebene žíla – rudné výchozy po 12 m a rudné balvany na svazích (zdroj
-    `oreRock`), na hřebeni nerostou stromy. Prvek naleziště (`deposit`) – žíla (osa) a pás 22 m
-    kolem ní; kontrola: hřeben aspoň 18 m nad úpatím.
+  - **Hluboká ložiska zlata:** po vzoru zlatého dolu v 0 A.D. – shluk zlatých výchozů na
+    volném, mírně kamenitém místě 600–1000 m od vsi (nejraději 800 m), aspoň 90 m od vody a 150 m
+    od okraje mapy (Martin 28. 11. 2026: „Ano“ na návrh Clauda po vzoru 0 A.D. místo skalnatého
+    hřbetu – hřbet „vypadá divně, zvlášť když je ještě částečně pokrytý lesem“; jen zlato, bez
+    stříbra). Terén se nemění – místo leží na rovině nebo mírném svahu, ne na kopci: sklon přes
+    shluk (±45 m) nejvýš 10 % a střed nejvýš 3 m nad terénem 60 m kolem; ze vhodných míst
+    nejrovnější blízko 800 m (sklon 2 % váží jako 45 m od 800 m). Míry jsou návrh Clauda:
+    uprostřed jeden velký zlatý výchoz, kolem 6 menších výchozů 11–17 m od středu a 5 zlatých
+    kamenů a balvanů 15–22 m od středu (zdroj `oreRock`), pod nimi světlá kamenitá drť; po paseče
+    10 obyčejných kamenů a balvanů 26–48 m od středu (mírně kamenité místo). Les drží odstup –
+    paseka: les do 65 m od středu ustoupí louce, stromy, pařezy a keře do 55 m nestojí. Mělká
+    kamenitá půda: úrodnost do 30 m od středu nejvýš 15 (tráva s hlínou), do 60 m se vrátí na
+    původní. Prvek naleziště (`deposit`) – obrys shluku (kruh 24 m kolem středu); kontrola:
+    vhodné místo na mapě je (sklon a kopec v mezích).
   - **Bohatá železná ruda:** rudiště (bažinná ruda s krevelem) na mokré rovné louce u potoka
     200–480 m od vsi (nejraději 320 m) na straně vsi, nejraději u klidné vody – 9 m od okraje
     vody. Prvek rudiště (`iron-ore`) – elipsa 36 × 20 m podél toku, celá do 500 m od vsi. Krajina
@@ -366,23 +388,20 @@ ozdoby, ryby, povrch, minimapa i snímky obrazovky).
   (v průměru +12 %, mez plánu 20 %), CPU snímku 1,4 ms proti 1,5 ms, nejdelší snímek 17,5–17,9 ms
   v obou (takt obrazovky).
 - **Na terénu:** zlatonosný náplav – zlatavý písek na vnitřní straně oblouku; rudiště – rezavé
-  bahno s loužemi; hliniště – šedookrový jíl; slanisko – bílá solná krusta a tůňka solanky; lom –
-  světlá suť a vápenec ve stěně; žíla – okrová zvětralina (železný klobouk) a rezavé rudné
-  výchozy; pramen – tůňka a stružka po spádu; přístaviště – písčitý břeh, molo z prken na kůlech
-  a vydlabaný člun; brod – kůly s otýpkou slámy na obou březích; stezka přes brod a sedlo –
+  bahno s loužemi; hliniště – šedookrový jíl; lom –
+  světlá suť a vápenec ve stěně; ložisko zlata – zlatavé výchozy na světlé kamenité drti
+  a šedé kameny po paseče; pramen – tůňka a stružka po spádu; brod – kůly s otýpkou slámy na obou březích; stezka přes brod a sedlo –
   vyšlapaná cesta (lesem zatím pod korunami – průsek dostane s cestou vsi); sedlo – mohyla
   z kamenů s kůlem; posvátná hora – holé temeno s kamenným kruhem; brtě – klátové úly na okraji
   lesa nejblíž brti (brtě stojí 30–90 m v lese, pod korunami by nebyly vidět); honitba – rákosí
   mokřadu, kaliště zvěře a zvěřní stezky; úrodná krajina – svěží hustá tráva a víc květů kolem
-  vsi; niva – svěží louky podél vody; jižní svahy – teplý suchý trávník s květy. Náplav
-  a slanisko scéna posune na břeh (vyhlazené koryto scény bývá širší než voda po políčkách).
-- **Horský průsmyk:** generátor vnější svah pohraničních hor u okraje mapy utne (≈ 60 % výšky
-  hřebene). Ve scéně terén u okraje s horami v posledních 90 m dobíhá k nejnižší výšce okraje –
-  hory nekončí svislou stěnou (data se nemění). Lepší by bylo vnější svah stáhnout k okraji už
-  v generátoru (nová verze průchodu, dokud se krajiny nezamknou). Kamera se do svahu hory nezaboří – cíl kamery se
-  zvedne, aby zůstala 4 m nad terénem (dřív byla u hřbetu pod terénem a ukazovala oblohu).
+  vsi; jižní svahy – teplý suchý trávník s květy. Náplav
+  scéna posune na břeh (vyhlazené koryto scény bývá širší než voda po políčkách).
+- **Horský průsmyk:** generátor stáhne vnější svah pohraničních hor k terénu na okraji mapy
+  (okraj jako v průměrné krajině), scéna terén u okraje nemění – hory nekončí svislou stěnou.
+  Kamera se do svahu hory nezaboří – cíl kamery se zvedne, aby zůstala 4 m nad terénem (dřív byla u hřbetu pod terénem a ukazovala oblohu).
 - **Minimapa:** prvky v barvách podle druhu – naleziště obrysem s výplní, půda a les obrysem,
-  stezka a žíla čarou, místa (brod, přístaviště, pramen, sůl, sedlo, brtě) kosočtvercem; řeka je
+  stezka čarou, místa (brod, pramen, sedlo, brtě) kosočtvercem; řeka je
   voda obrázku krajiny.
 - **Vývojový náhled:** `/dev/landscape?seed=42&premium=mountain-pass` – odkazy všech typů
   a „průměrná“ pro porovnání na stejném seedu; po načtení pohled na hlavní prvek od vsi,
@@ -493,10 +512,11 @@ návrh Clauda, čísla v `stream-rocks.ts` (`SHARP_BEND`, `ROCK_SPUR`, `CUT_BANK
   2–3 prudkými stranami a úzkou šíjí (Levý Hradec, Tetín, Budeč, Libušín, sv. Hypolit); vzniká na
   soutoku nebo v jádru zaříznutého meandru. Krajina má jeden potok, a tak hra dělá jádro meandru:
   potok se zařízne smyčkou tvaru Ω (poloměr osy 5–6,2 políčka, ramena u šíje 5,6–6,4 políčka od
-  sebe) do návrší a uprostřed zůstane ostrožna – plocha nahoře **0,7–1,4 ha** (rovná, jen
-  s původním zvlněním), **8–12 m** nad potokem, ze 2–3 stran prudké svahy a skalní stěny, na jedné
-  straně šíje – nahoře 35–50 m široká. Vnější strana smyčky je skalní stěna (nárazový břeh), strana
-  ostrožny mírnější svah. Okolí smyčky se srovná do výšky plochy a za ≈ 135 m dozní do původního
+  sebe) do návrší a uprostřed zůstane ostrožna – plocha nahoře **0,7–1,5 ha** (rovná, jen
+  s původním zvlněním), **8–12 m** nad nejvyšší hladinou smyčky (potok ve smyčce klesá, u dolní paty
+  i o 5 m), ze 2–3 stran prudké svahy, na jedné straně šíje – nahoře 15–50 m široká. Vnější strana
+  smyčky je skalní stěna (nárazový břeh), strana ostrožny zalesněný svah 0,42 m/m v celé výšce –
+  neprůchodný (nad 0,30), ale ne skála (pod 0,45; návrh Clauda 2. 12. 2026). Okolí smyčky se srovná do výšky plochy a za ≈ 135 m dozní do původního
   terénu (návrší, do kterého se meandr zařízl). **Jen kde to terén dovolí** – okolí smyčky je
   v původním terénu aspoň 8 m nad potokem, úsek trasy je skoro rovný, bez tůní a brodů, daleko
   od místa pro vesnici, od okrajů mapy i od ostatních částí potoka – vychází na **≈ 1 z 7–8 map**
@@ -554,6 +574,79 @@ návrh Clauda, čísla v `stream-rocks.ts` (`SHARP_BEND`, `ROCK_SPUR`, `CUT_BANK
 | podíl osy se stěnou nad 3 m (medián) | –                   | 10 % (s ostrožnou 34 %) |
 | vrstva překážek (medián kusů, čas)   | 66 409, 248 ms      | 66 435, 247 ms          |
 
+## Místa pro hrad v průměrné krajině (Martin 2. 12. 2026)
+
+Martin 2. 12. 2026: „A ještě potřebuju pořešit průměrnou krajinu - potřebuju aby na některých
+průměrných krajinách potok meandroval tak, ayb vytvořil přirozenou pevnost. Stejně tak na části
+průměrných krajin by měl být soutok potoků a nad ním ostrožna. Je to proto, že hráč bude
+v pozdějších fázích hry obhospodařovat víc krajin, v případě krále třeba celou zemi a bude
+potřebovat budovat hrady“. Na návrh, aby místo pro hrad měla zhruba každá čtvrtá průměrná mapa:
+„Ano“.
+
+- **Potok ve smyčce** – dnešní ostrožna nad zaříznutým meandrem (Skály u potoka; ≈ 1 z 7–8 map,
+  plocha 0,7–1,4 ha, 8–12 m nad potokem) zůstává; po změnách 2. 12. (česká údolí, ne kaňony;
+  neprůchodný svah) se ověří, že ji chrání voda a neprůchodné svahy a uzavře ji krátká hradba přes
+  šíji (návrh Clauda) – ověřeno a opraveno, viz Změřeno.
+- **Soutok potoků s ostrožnou** (nové, návrh Clauda): do mapy přiteče druhý, menší potok a spojí
+  se s potokem mapy; v klínu mezi nimi ostrožna s plochou ≈ 0,5–2 ha, 10–25 m nad vodou, šíjí do
+  vyšší krajiny, zalesněnými svahy a skálou jen v krátkých úsecích – na zhruba stejném podílu map
+  jako potok ve smyčce, takže místo pro hrad má zhruba každá čtvrtá průměrná mapa.
+- Průměrné mapy s místem pro hrad zůstávají v pásmu srovnatelnosti (`checkBand`) – úrodností ani
+  loukami u vsi nevybočí. Změna krajiny – hotová před spuštěním (do té doby se mění současná
+  vrstva).
+
+### Tvar soutoku potoků (návrh Clauda, 2. 12. 2026)
+
+- **Kde:** jen průměrná mapa bez smyčky a bez průsmyku, los z vlastního seedu (ostatní mapy zůstanou
+  bit po bitu stejné), a jen kde to terén dovolí: soutok aspoň 600 m od místa pro vesnici
+  a 270 m od okraje, daleko od tůní a brodů potoka; přítok přiteče od okraje mapy a k okraji
+  má od soutoku 300–660 m (delší přítok by mapě přidal moc úrodné nivy) a vsi se vyhne aspoň
+  o 390 m. Smyčka a soutok nikdy na téže mapě – stačí jedno místo pro hrad.
+- **Přítok nenavazuje na sousední mapu:** potoky se přes okraje map nenavazují (world-skeleton.md
+  – Ne-cíle: „Navázání ostatního terénu (výšky, potoky, lesy) přes okraje – švy zůstávají“) –
+  přítok tedy teče od okraje jako potok mapy, bez bodu kostry.
+- **Přítok:** ≈ 0,6 šířky potoka a menší meandry, posledních 120 m teče rovně a vlévá se pod
+  úhlem 40–60°; má brod (mělčinu) jako potok, hladina v soutoku je hladina potoka.
+- **Ostrožna v klínu:** plošina – ovál podél osy klínu, 0,5–1,5 ha podle losu (s horní hranou
+  svahu změřeno o ≈ 0,2 ha víc), 13–21 m nad hladinou v soutoku (výš, když je dno údolí kolem
+  vysoko – bok aspoň 10 m, viz níž), co nejblíž soutoku, kam se
+  vejde; boky svahem 0,42 m/m (neprůchodný, ještě ne skála) dolů k rovnému dnu údolí obou toků
+  (souš klínu kolem ostrožny klesne, i když byla výš); čelo nad soutokem stejně prudké. Šíje –
+  hřbet ≈ 40 m široký s mírným poklesem 1,5 m do vyšší krajiny za ní (o 2 m nad plošinou, dozní
+  do okolí). Plošina mimo 0,5–2 ha = mapa bez soutoku. Data: ostrožna `stream-confluence`
+  (obrys, šíje, střed, výška, plocha) a osa přítoku.
+- **Bok aspoň 10 m nad dnem údolí** (návrh Clauda, 2. 12. 2026): toky nad soutokem stoupají a široké
+  dno klínu leží výš než hladina v soutoku, takže bok plošiny mohl být jen ≈ 6 m (jedno políčko) –
+  svah pak plošinu neuzavřel. Plošina se zvedne aspoň 10 m nad nejvyšší dno údolí v pásu 15–30 m
+  za ní (výška nad hladinou v soutoku pak 14–21 m, výjimečně víc).
+
+### Změřeno 2. 12. 2026 (návrh Clauda)
+
+Průměrné mapy, seedy 1–300 (přijatá krajina). **Uzavřeno** = z plošiny se po mřížce sklonu
+(body po 3,75 m) s průchozím sklonem pod 0,30 nedojde dál než 75 m za obrys, když přes šíji stojí
+hradba – úsečka mezi body šíje, případně prodloužená do svahu (počítá se jen svah, voda je
+průchozí – i brodem nebo přes potok by se dovnitř nedostal nikdo). Hradba = nejkratší taková.
+
+|                 | map       | plocha     | výška nad vodou | uzavře svah a hradba | hradba přes šíji      |
+| --------------- | --------- | ---------- | --------------- | -------------------- | --------------------- |
+| potok ve smyčce | 39 (13 %) | 0,7–1,5 ha | 8–12 m          | 39 z 39              | medián 33 m (15–54 m) |
+| soutok potoků   | 40 (13 %) | 0,6–1,6 ha | 14–21 m         | 40 z 40              | medián 48 m (45–60 m) |
+
+- Místo pro hrad má 79 z 300 map (≈ každá čtvrtá). Ze vsi se na plošinu dojde na všech
+  (brodem a po svahu do 0,30 m/m). Pokusů pásma 327 místo 320 bez míst pro hrad (+2 %).
+- **Oprava 2. 12. (kolo 2):** dřív svah neuzavřel plošinu na 6 z 39 map se smyčkou (hradba
+  až ≈ 150 m, jinde chránil jen potok) a na 15 ze 40 map se soutokem. Příčina: výška plošiny se
+  měřila od nejnižší hladiny – potok ve smyčce u dolní paty klesne až o 5 m, takže nad zbytkem
+  smyčky byla plošina jen ≈ 6–7 m a strana ostrožny mírný svah ≈ 0,2–0,3 m/m (z toho 16 %
+  skalní stěna); u soutoku stoupají toky nad soutokem a dno klínu, bok byl jen ≈ 6 m. Teď je
+  plošina smyčky 8–12 m nad nejvyšší hladinou smyčky a strana ostrožny zalesněný svah 0,42 m/m
+  (skály na ní ≈ 2 % místo 16 %), u soutoku je bok aspoň 10 m nad dnem údolí. Hradba přes šíji
+  smyčky klesla z mediánu 41 m na 33 m (šíje je nahoře užší – 15–50 m). Počet map se smyčkou
+  i soutokem a pokusy pásma se nezměnily.
+- **Pásmo:** soutok přidá mapě úrodnou nivu přítoku – průměrně ≈ +460 úrodných políček (≈ 10 ha)
+  proti téže mapě bez soutoku; 77 % map se soutokem projde pásmem na první pokus (ostatní
+  zkusí generátor znovu, většinou nad horní mezí úrodnosti). Proto přítok k okraji nejvýš 660 m.
+
 ## Úpravy terénu (vozová cesta)
 
 Vozová cesta ([roads.md](roads.md) – Vozová cesta; Martin, 20. 10. 2026: „Pokud budou překážet
@@ -595,38 +688,38 @@ návrh Clauda.
 
 ## Rozhodnutí
 
-| Rozhodnutí                                                                   | Kdo                                             |
-| ---------------------------------------------------------------------------- | ----------------------------------------------- |
-| Každé sídlo má vlastní krajinu jako samostatný ostrov                        | Martin                                          |
-| Krajina ve 3D, vzhled jako AoE2: mírně zvlněná, louky, hodně lesa, potok     | Martin                                          |
-| Objekty jako 3D modely – stažené nebo vytvořené přes Blender MCP             | Martin                                          |
-| Startovní krajiny srovnatelně dobré, rozdíly později přes bonusové prvky     | Martin                                          |
-| Krajina vzniká se sídlem, kamera šikmo shora s posunem a přiblížením         | návrh Clauda, Martin potvrdil                   |
-| Orná půda jako úrodnost terénu, pole až s vesnicí                            | návrh Clauda                                    |
-| Mřížka 128 × 128 po 15 m, ukládá se jen seed a verze vrstev                  | návrh Clauda                                    |
-| Generuje server, klient dostane hotová data                                  | návrh Clauda                                    |
-| Srovnatelnost jako pásmo (dolní i horní meze), místo pro vesnici je louka    | návrh Clauda (z „srovnatelně“)                  |
-| Generování po vrstvách s vlastními verzemi                                   | návrh Clauda                                    |
-| Babylon.js (WebGPU se záložním WebGL 2)                                      | Martin                                          |
-| Scéna jako samostatná třída bez Reactu, rozhraní nad ní v Reactu (HTML)      | návrh Clauda                                    |
-| Grafika terénu a stromů z 0 A.D. (CC BY-SA 3.0)                              | Martin                                          |
-| Ovládání kamery (myš + WASD/Q/E), info o políčku pod kurzorem                | návrh Clauda                                    |
-| Zvlněnější terén, meandrující potok s proměnnou šířkou, tůněmi a mělčinami   | návrh Clauda na Martinův požadavek z 16. 10.    |
-| Výchozí a nejbližší přiblížení kamery jako v 0 A.D. (120 m, 50 m, 45°)       | Martin (17. 10.)                                |
-| Do 600 m od vsi ≈ 60 ha louky (≈ 30 ha úrodné), lužní louky v nivě potoka    | Martin – víc kvalitní louky, 18. 10. 2026       |
-| Jako nové verze vegetace a úrodnosti – stávající sídla si krajinu nechají    | návrh Clauda (podle pravidla o verzích)         |
-| Den a noc: pohyb slunce podle dne v roce a hodiny, měsíčně modrá čitelná noc | Martin (19. 10. 2026), podrobnosti návrh Clauda |
-| Den a noc nejdřív jen na vývojovém náhledu, do hry po schválení vzhledu      | Martin (19. 10. 2026)                           |
-| Skály u potoka – ostrý ohyb o skálu, vymletý břeh na vnější straně oblouku   | Martin (20. 10. 2026)                           |
-| Ostrožna, kterou vytvoří potok (místo pro hradiště)                          | Martin (20. 10. 2026)                           |
-| Skály jen pro nová sídla, výška skalních břehů různá podle místa             | Martin (20. 10. 2026)                           |
-| Ostrý ohyb = poloměr pod 1,5 šířky koryta a stočení přes 50°                 | návrh Clauda (rešerše)                          |
-| Nárazový břeh 1,5 m v rovině až 8 m v zaříznutém údolí, skála od 2,5–5 m     | návrh Clauda (rešerše)                          |
-| Ostrožna v jádru zaříznutého meandru (smyčka Ω), soutok až s druhým tokem    | návrh Clauda                                    |
-| Ostrožna 0,7–1,4 ha, 8–12 m nad potokem, na ≈ 1 z 7–8 map                    | návrh Clauda (rešerše zmenšená na mapu)         |
-| Kolem vsi do 450 m bez skal, ostrožna nejméně 660 m od vsi                   | návrh Clauda (místo vsi a louky u vsi)          |
-| Terén 2 a vrstva překážek 2, vegetace a úrodnost beze změny verze            | návrh Clauda (podle pravidla o verzích)         |
-| Balvany v korytě pod stěnou jen jako ozdoba vody, ne překážka                | návrh Clauda                                    |
+| Rozhodnutí                                                                   | Kdo                                                                                                                                                                     |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Každé sídlo má vlastní krajinu jako samostatný ostrov                        | Martin                                                                                                                                                                  |
+| Krajina ve 3D, vzhled jako AoE2: mírně zvlněná, louky, hodně lesa, potok     | Martin                                                                                                                                                                  |
+| Objekty jako 3D modely – stažené nebo vytvořené přes Blender MCP             | Martin                                                                                                                                                                  |
+| Startovní krajiny srovnatelně dobré, rozdíly později přes bonusové prvky     | Martin                                                                                                                                                                  |
+| Krajina vzniká se sídlem, kamera šikmo shora s posunem a přiblížením         | návrh Clauda, Martin potvrdil                                                                                                                                           |
+| Orná půda jako úrodnost terénu, pole až s vesnicí                            | návrh Clauda                                                                                                                                                            |
+| Mřížka 128 × 128 po 15 m, ukládá se jen seed a verze vrstev                  | návrh Clauda                                                                                                                                                            |
+| Generuje server, klient dostane hotová data                                  | návrh Clauda                                                                                                                                                            |
+| Srovnatelnost jako pásmo (dolní i horní meze), místo pro vesnici je louka    | návrh Clauda (z „srovnatelně“)                                                                                                                                          |
+| Generování po vrstvách s vlastními verzemi                                   | návrh Clauda                                                                                                                                                            |
+| Babylon.js (WebGPU se záložním WebGL 2)                                      | Martin                                                                                                                                                                  |
+| Scéna jako samostatná třída bez Reactu, rozhraní nad ní v Reactu (HTML)      | návrh Clauda                                                                                                                                                            |
+| Grafika terénu a stromů z 0 A.D. (CC BY-SA 3.0)                              | Martin                                                                                                                                                                  |
+| Ovládání kamery (myš + WASD/Q/E), info o políčku pod kurzorem                | návrh Clauda                                                                                                                                                            |
+| Zvlněnější terén, meandrující potok s proměnnou šířkou, tůněmi a mělčinami   | návrh Clauda na Martinův požadavek z 16. 10.                                                                                                                            |
+| Výchozí a nejbližší přiblížení kamery jako v 0 A.D. (120 m, 50 m, 45°)       | Martin (17. 10.)                                                                                                                                                        |
+| Do 600 m od vsi ≈ 60 ha louky (≈ 30 ha úrodné), lužní louky v nivě potoka    | Martin – víc kvalitní louky, 18. 10. 2026                                                                                                                               |
+| Jako nové verze vegetace a úrodnosti – stávající sídla si krajinu nechají    | návrh Clauda (podle pravidla o verzích)                                                                                                                                 |
+| Den a noc: pohyb slunce podle dne v roce a hodiny, měsíčně modrá čitelná noc | Martin (19. 10. 2026), podrobnosti návrh Clauda                                                                                                                         |
+| Den a noc nejdřív jen na vývojovém náhledu, do hry po schválení vzhledu      | Martin (19. 10. 2026)                                                                                                                                                   |
+| Skály u potoka – ostrý ohyb o skálu, vymletý břeh na vnější straně oblouku   | Martin (20. 10. 2026)                                                                                                                                                   |
+| Ostrožna, kterou vytvoří potok (místo pro hradiště)                          | Martin (20. 10. 2026)                                                                                                                                                   |
+| Skály jen pro nová sídla, výška skalních břehů různá podle místa             | Martin (20. 10. 2026)                                                                                                                                                   |
+| Ostrý ohyb = poloměr pod 1,5 šířky koryta a stočení přes 50°                 | návrh Clauda (rešerše)                                                                                                                                                  |
+| Nárazový břeh 1,5 m v rovině až 8 m v zaříznutém údolí, skála od 2,5–5 m     | návrh Clauda (rešerše)                                                                                                                                                  |
+| Ostrožna v jádru zaříznutého meandru (smyčka Ω), soutok až s druhým tokem    | návrh Clauda                                                                                                                                                            |
+| Ostrožna 0,7–1,4 ha, 8–12 m nad potokem, na ≈ 1 z 7–8 map                    | návrh Clauda (rešerše zmenšená na mapu); Martin 28. 11. 2026 před spuštěním: „Jo, nechme malé ostrožny i na běžných mapách. Až přijdou do hry hrady, bude se to hodit.“ |
+| Kolem vsi do 450 m bez skal, ostrožna nejméně 660 m od vsi                   | návrh Clauda (místo vsi a louky u vsi)                                                                                                                                  |
+| Terén 2 a vrstva překážek 2, vegetace a úrodnost beze změny verze            | návrh Clauda (podle pravidla o verzích)                                                                                                                                 |
+| Balvany v korytě pod stěnou jen jako ozdoba vody, ne překážka                | návrh Clauda                                                                                                                                                            |
 
 ## Stav implementace (v1)
 
@@ -690,13 +783,273 @@ Martin 14. 11. 2026: „Zároveň by každá mapa s potokem měla mít alespoň 
   25 m ani nad 45 m, i v brodu“). **Návrh Clauda (místo zúžení):** brod je **mělčina** potoka nebo
   řeky, jak ji generátor kreslí (široký mělký úsek – „Mělčiny (brody)“, scéna ji kreslí mělčí; jako
   brod pochodu války), šířka nerozhoduje. Potok má 1–3 mělčiny; potok, který žádnou nemá (≈ 1
-  z 10 map přirozené pevnosti a soutoku – smyčka nebo konec u řeky ji vzaly), ji dostane kolem
+  z 10 map soutoku a dřívější přirozené pevnosti – smyčka nebo konec u řeky ji vzaly), ji dostane kolem
   bodu osy nejblíž středu mapy – jako mělčina generátoru ± 3 políčka podél toku, deterministicky,
   bez losu a bez změny šířky koryta; ne v tůni a ne blíž než 4 políčka od obrysu ostrožny (smyčka
-  a šíje přirozené pevnosti zůstanou bez brodu jako v generátoru). Řeka má brody 1–2 vždy.
+  a šíje zaříznutého meandru zůstanou bez brodu jako v generátoru). Řeka má brody 1–2 vždy.
   Čeká na Martinovo potvrzení.
 - **Mění současnou vrstvu zpětně** – Martin 14. 11. 2026: „Zatím hra není spuštěná, takže krajiny
   lze měnit i zpětně. Jinak bychom to nikdy neodladili.“ Zlaté otisky krajin se přepíšou; nová
   verze vrstvy až po ostrém spuštění.
 - Dnešní vývojové vsi (např. Vlkov) brod dostanou taky; pole za potokem jsou pak dosažitelná přes
   brod. Mapa bez potoka brod nepotřebuje.
+
+## Tvary krajiny a drobné dekorace podle 0 A.D. (schváleno 29. 11. 2026)
+
+Martin 29. 11. 2026 (na otázku, co převzít z map 0 A.D. – dekorace a tvarování krajiny):
+„Dekorace - 2. a 3. zní dobře, ale musel bys změřit výkon. Z tvarování krajiny mi zní dobře úplně
+všechno“.
+
+Mapy 0 A.D. jsou plné drobné výplně a výrazných tvarů terénu; naše krajina je věrná českým údolím,
+ale hladší a prázdnější. Převezmou se drobné dekorace a čtyři tvary terénu. Podrobnosti a čísla
+jsou návrh Clauda, Martin je zkontroluje na mapě. **Mění se současná vrstva** (před ostrým
+spuštěním – Martin 14. 11. 2026, Brod na každé mapě s potokem), zlaté otisky krajin se přepíšou.
+Všechny tvary platí pro průměrnou krajinu i pro prémiové typy, drží se nejméně **150 m od místa
+pro vesnici** a mimo brody, stezku kostry a prvky prémiových typů; pásmo srovnatelnosti platí dál.
+
+### Drobné dekorace (jen scéna) – hotové 29. 11. 2026
+
+Ozdoby bez herní funkce jako rákos a lekníny – nejsou ve vrstvě překážek, takže verze vrstev ani
+zlaté otisky se nemění. Ve vsi ustupují stavbám, polím, pasekám a průsekům stezek; v zimě mají
+kamínky sníh a podrost opadá. Podmínka výkonu (draw cally nejvýš + 4, trojúhelníky ve výchozím
+záběru nejvýš + 10 %) – změřeno +4 draw cally a +3 až +5 % trojúhelníků.
+
+- **Podrost v lemu lesa** – pás od ≈ 4 m před hranicí lesa v louce do ≈ 4 m dovnitř (tam ho vidí
+  herní kamera, pod korunami by zmizel) – nízký podrost z modelů podrostu 0 A.D., ve shlucích,
+  směrem do louky řidší, aby lem nevypadal jako zeď.
+- **Kamínky a štěrk** – shluky po 2–4 kamenech (0,4–1 m, drobné kameny jako v 0 A.D.) na březích potoka a řeky
+  (víc u rychlé vody a v tůních), na skalnatých svazích a hřbetech a kolem skal a balvanů.
+
+### Rokle a strže
+
+**Hotové 29. 11. 2026** (terén 2).
+
+Zářezy po dešťové vodě na delších svazích – v českých pahorkatinách hlavně v lese.
+
+- 2–6 na mapu, na svazích se spádem 6–35 % dlouhých po spádu aspoň 150 m, ≈ 80 % v lese.
+  Spád je doladěný (návrh Clauda, původně 10–35 %): krajina je mírná (převýšení 18–28 m,
+  sesypané svahy nejvýš 16 %) – svah se spádem aspoň 10 % po celých 150 m nemá žádná z 20
+  změřených map (nejdelší 85–130 m), průměrný spád 6 % na 150 m mají všechny.
+- Zářez 3–8 m hluboký, dno 1 políčko, délka 100–350 m; začíná pod hřbetem, ke dnu údolí se
+  prohlubuje a končí na úpatí malým náplavovým kuželem. Dno je suché (není voda krajiny).
+- Přes strž se chodí po jejích koncích – stačí dnešní cena svahu v síti pěšin.
+- Stěny nejvýš 17 % (návrh Clauda) – o něco strmější než nejprudší svahy krajiny (16 %); kde by
+  strž napříč svahem měla stěnu strmější, stěna ustoupí. Prudší stěnu by scéna kreslila jako
+  schod.
+- Les (návrh Clauda): svahy údolí potoka (ústí do 330 m od vody) les mají skoro vždy, vršky
+  dál od vody bývají i suché louky – strž na vršku se proto přijme jen někdy (15 %).
+
+Změřeno (60 přijatých průměrných krajin): 2–6 strží na mapu (medián 3), hloubka 3,0–7,2 m
+(medián 4,2), délka 105–240 m (medián 150 m – delší svahy krajina skoro nemá), dno v lese 79 %,
+nejblíž 273 m od místa pro vesnici a 90 m od vody. Stezka kostry (hledá se z hotové krajiny, strmé stěny obchází) na 60 mapách z kostry strží nevede.
+Krok strží trvá ≈ 1 ms na mapu; pokus průměrné krajiny 49 → 42 ms (šum měření), na první pokus
+92 → 91 % (100 seedů), louka do 600 m medián 60,3 ha beze změny. Typy s vlastním terénem
+(30 seedů, na první pokus): horský průsmyk 70 → 70 %, (zrušená) přirozená pevnost 87 → 87 %, soutok
+30 → 27 %; soutok na 100 seedech se stržemi i bez nich stejně (29 %, 264 pokusů bez prvků typu).
+
+### Jezírka, mokřady a prameniště
+
+**Hotové 29. 11. 2026** (terén 2).
+
+- **Mokřad v nivě** – 1–2 na mapu s potokem, na rovném dně údolí (nejvýš 2 m nad hladinou, spád
+  do 6 %) 150–600 m od vsi: 0,2–1 ha mokré louky s rákosím a 1–3 tůňky po 1 políčku vody. Tůňky
+  jsou voda krajiny (ryby, pole ani stavby na ně nesmí), mokrá louka zůstává loukou (jako mokřad
+  honitby). Dno je doladěné (návrh Clauda, původně nejvýš 1 m nad hladinou a spád do 3 %): dno
+  údolí kolem potoka je úzké – s původními čísly neměla mokřad víc než polovina map (23 z 30),
+  s 2 m a 6 % je bez mokřadu ≈ 1 z 5 map (údolí do V bez rovného dna).
+- Tůňka leží uvnitř mokré louky aspoň 2 políčka (30 m) od vody potoka – nespojí se s korytem;
+  dno 0,8 m pod nejnižším sousedním políčkem (návrh Clauda).
+- **Prameniště** – 1–3 na mapu na úpatí svahu nad dnem údolí potoka: tůňka 1 políčko a stružka
+  po spádu k potoku (ve scéně jako stružka posvátného pramene). Obyčejné prameniště nemá skalku
+  a není posvátné místo – to zůstává prémiovému posvátnému prameni. Úpatí (návrh Clauda): 45–210 m
+  od vody, 0,8–10 m nad hladinou, u tůňky spád do 6 %, svah nad ní aspoň 6 % (krajina je mírná –
+  sesypané svahy nejvýš 16 %); stružka nejvýš 360 m, k vodě stále klesá, ne do brodu.
+- Přes mokrou louku a stružku se chodí (louka a stružka nejsou voda), tůňku pěšiny obcházejí
+  a vesničané z ní smějí nabírat vodu jako z potoka.
+- Prvky prémiových typů: kde průchod typu změní terén pod mokřadem nebo prameništěm (řeka,
+  ostrožna, masiv průsmyku, lom), mokřad či prameniště zmizí; masivy, lom a naleziště u břehu
+  se tůňkami neřídí (nejsou tok) a stezka přes brod mokřady obchází (návrh Clauda).
+
+Změřeno (60 přijatých průměrných krajin): mokřad má 46 z 60 map (1–2, medián 1), mokrá louka
+0,2–0,94 ha (medián 0,45), 1–3 tůňky (medián 1), celá mokrá louka je louka; prameniště má každá
+mapa (1–3, medián 2), stružka 45–225 m (medián 60 m); nejblíž 150 m od místa pro vesnici. Na první
+pokus 91 → 91 % (100 seedů), pokus průměrné krajiny 42 → 49 ms (šum měření a krok mokřadů), louka
+do 600 m medián 60,3 ha beze změny. Typy (30 seedů, na první pokus): soutok 27 → 23 % (jedna mapa
+z 30), brod pod vyvýšeninou 93 → 93 %, (zrušená) přirozená pevnost 87 → 87 %, posvátný pramen 100 → 100 %.
+
+### Skalní stěny
+
+**Hotové 30. 11. 2026** (terén 2, překážky 2).
+
+Navazují na skály u potoka (Skály u potoka – nárazový břeh do 8 m, skalní ostroh).
+
+- V zaříznutých úsecích údolí potoka i řeky skalní stěna 45–150 m dlouhá; na čele ostrožen nad
+  vodou a v lomu stavebního kamene (i v lomu horského průsmyku) stěna vždy.
+- Čísla jsou doladěná (návrh Clauda, původně svah nad vodou aspoň 30 % na aspoň 3 políčka a stěna
+  6–15 m): krajina je mírná – svah 30 % na 3 políčka nemá žádná mapa (nejstrmější 45 m úsek u vody
+  8–26 %) a pás 60 m u vody stoupá v mediánu o 2,9 m (p99 5,2 m, nejvýš 9 m). Stěna proto vzniká
+  v pásu svahu **90 m** širokém (3–90 m od vody, za hlinitým nárazovým břehem) s převýšením aspoň
+  **4,5 m** (průměrný sklon ≈ 5 %) a scéna pás zostří: čelo nese **83 %** převýšení, nejvýš
+  **15 m** – v hlubokém údolí řeky (soutok, převýšení až 53 m) zbytek převýšení připadne plošině
+  nad stěnou a suti pod ní (5 : 12). Stěna je tak 4–15 m vysoká.
+- **Čelo ostrožny:** oblouk obrysu kolem čela nejvýš 150 m, pás 60 m pod hranou plochy
+  s převýšením aspoň 3 m; dolní konec pásu aspoň 3 m od vody (pás nezasáhne koryto). Stěna podél
+  oblouku nepřeskakuje a krátká mělčí vlna svahu (nejvýš 15 m s polovičním převýšením) ji
+  nepřeruší. Brod, stezka a bodové prvky typu (včelí stromy, naleziště) oblouk zkrátí, honitba ne
+  – je to les a stěna v něm smí být (návrh Clauda). **Lom:** stěna podél celého čela lomu, honitba
+  ji také neomezí.
+- Odstupy: celý pás aspoň 150 m od místa pro vesnici, 60 m od brodů (čelo ostrožny 30 m), 30 m od
+  stezky a prvků typů, mimo mokřady a stružky; pás nepřekročí vodu (koryto, tůňku).
+- Herní výšky po políčkách zůstanou svahem jako dnes; **scéna** svah v pásu stěny zostří skoro
+  do svislé skály (čelo holé, bez stromů a kamenů), na hranu postaví řadu skalních výchozů (modely
+  `rock-ridge`, u stěn nad 7 m i `rock-tower`) a pod čelo suť.
+- Čelo a pruh 2,5 m za hranou je skála, pod čelem suť – v lese i na louce; plocha korun lesa nad
+  čelem zapadne pod zem jako u paseky (jinak by v lese zakryla čelo). Skála a suť se na skoro
+  svislém čele mapují ze strany, ne shora (textura by se roztáhla do svislých pruhů) – návrh
+  Clauda 30. 11. 2026.
+- **Terasa říční nivy** (`floodplain-terrace`) má k vodě mírný svah – stěnu nedostane na čele ani
+  v údolí podél okraje (pás stěny ne v terase ani 30 m od jejího obrysu; návrh Clauda 30. 11. 2026).
+- **Paseka lomu** (stavební kámen i lom horského průsmyku, návrh Clauda 30. 11. 2026): bez stromů
+  a keřů pruh **12 m** za hranou čela a **20 m** před úpatím čela (suť a plocha lomu), okraj
+  paseky se vlní o ± 3 m (za hranou tedy 9–15 m); kameny zůstanou. Lom tak není zarostlý a stěna
+  je vidět z obvyklého pohledu.
+
+Změřeno (přijaté krajiny, každá jednou; typy na kostře jako na `/dev/landscape` – brod na výřezu
+s řekou a stezkou, průsmyk na výřezu se stezkou, soutok na řece kostry): průměrná krajina (54 map
+z 60 seedů) má stěnu v údolí na 41 mapách (0–5 na mapu, medián 1), čelo 4,0–5,9 m (medián 4,4),
+délka 45–104 m (medián 56 m); ostrožnu má 6 map a stěnu na čele všech 6 (čelo 4,8–8,1 m,
+100–150 m); nejblíž 196 m od místa pro vesnici. Typy (30 seedů): (zrušená) přirozená pevnost – stěna na
+čele 24 z 24 ostrožen (čelo 4,3–9,6 m, medián 8,1), brod pod vyvýšeninou 23 z 23 (4,4–7,1 m;
+v údolí řeky 4–13 stěn na mapu), soutok 12 z 12 (9,2–15 m, medián 14,9; v údolí 10–19 stěn na
+mapu, čelo 3,9–15 m), horský průsmyk 12 z 13 ostrožen (chybí meandr pod masivem průsmyku na
+1 z 10 map – masiv ho zvedl skoro do roviny s okolím, plocha je jen 1–2 m nad vodou a ostrožnou
+už není) a lom 10 z 10 (čelo 12,6–15 m, 60–262 m), stavební kámen lom 26 z 26 (9,3–14,9 m,
+123–268 m). Stěny se hledají až v hotové krajině, takže pokusy ani pásmo srovnatelnosti se
+nemění; hledání trvá ≈ 9 ms na mapu průměrné krajiny.
+
+### Sráz je skála
+
+**Hotové 1. 12. 2026** (překážky 2 – do spuštění se mění současná vrstva, žádná nová verze).
+
+Martin 1. 12. 2026 (u zalesněného srázu na soutoku): „pokud je tam takovýhle sráz, měly by tam
+být skály … V 0AD nějaké takové pravidlo je ne? Źe když má svah určitý sklon, je to skála“ – a
+k neprůchodnosti srázu: „přidej ho taky“. Po kole 2 k lesu nad srázem: „pravidlo pro okraj lesa
+by mělo platit i na hrnách té stěny - ale spoň na tom horním“. A k hladké stěně: „V Česku
+obvykle takhle hladké skalní stěny nejsou.“
+
+Martin 2. 12. 2026 (k obraně plošiny): „Dá se to přepočítat i pro nižší sklon? Tj. že řekneme, že
+tenhle svah ještě není dost prudký, aby to byla skála, ale je dostatečně prudký aby se na něj
+nedalo vylézt?“ – a kdo by ho nevylezl: „Pěšina by na takovém svahu neměla jít postavit. Takže
+ani vesničané ne“.
+
+- **Dvě meze sklonu pro celou hru** (sklon se měří v mřížce pěšin ≈ 3,75 m – výšky bilineárně
+  mezi středy políček, středové rozdíly –, takže strom, pěšina, vůz i vojsko vidí svah na
+  stejném místě):
+  - **Sráz** – svah prudší než **0,45 m/m** (≈ 24°, 6,75 m na políčko 15 m; ve scéně
+    s převýšením ×3 ≈ 53,5°) je holá skála (`STEEP_SLOPE`): body níž – stromy, okraj lesa,
+    scéna. Mez je ta, kterou dřív měly pěšiny a pochod války jako neprůchodnou – návrh Clauda ji
+    pro skálu ponechat: měření nedalo důvod jinak.
+  - **Neprůchodný svah** – už svah prudší než **0,30 m/m** (≈ 17°, 4,5 m na políčko; ve scéně
+    ≈ 42°; `CLIMB_SLOPE`, návrh Clauda 2. 12. 2026) ještě není skála a les na něm roste, ale
+    nevyleze se na něj: nevede tudy pěšina ani pevná cesta, neprojde vesničan, vojsko na pochodu
+    ani výprava vojvody ([paths.md – Cena chůze](paths.md#cena-chůze)). Skála je tím neprůchodná
+    taky.
+- **Na srázu neroste strom ani keř** (ani mladý strom, souš, padlý strom či pařez) – je to holá
+  skála. Kameny, balvany a výchozy zůstanou. Les jako povrch políčka (vegetace) se nemění –
+  úrodnost a zvěř (stropy z políček lesa) jsou jako dřív; mění se jen stromy ve vrstvě překážek
+  (dřevo ke kácení – kácí se nejbližší stromy mimo sráz).
+- **Hrana srázu v lese je okraj lesa** (Martin 1. 12. 2026, výš): pro stromy je sráz „mimo les“
+  – hranice lesa vede 4 m před hranou srázu (sklon změřený stejně jako u stromů, hranice hladká).
+  Na hraně tak platí [okraj lesa](#zobrazení) jako všude: k hraně řidší lem, keře, souše a padlé
+  stromy, za ním 2–3 řady 3D stromů se skladbou okraje (dub, bříza, buk) a teprve za nimi
+  impostory vnitřku a plocha korun – žádná useknutá stěna korun nad skálou. Na skalnaté hraně
+  rostou borovice podle dosavadního pravidla (jen do 10 m za hranicí lesa). Kameny, balvany,
+  výchozy a stromy v loukách stojí dál podle lesních políček – balvany a výchozy zastaví pěšinu
+  i vojsko, okraj lesa na srázu tak průchodnost ani pochod nemění.
+  Návrh Clauda: **i dolní hrana** (pata srázu) – suť pod stěnou klade vrstva jen u skalních stěn
+  a u potoka, u obecného srázu je pod ním les; světlý okraj s 3D stromy tam vypadá jako les pod
+  skalní stěnou, impostory hned u paty by tvořily stejnou useknutou stěnu zespodu. Osamělý strmý
+  bod uvnitř lesa (vyhlazením hranice srázu zmizí – 0–2 % bodů srázu v lese) okraj nedělá, jen
+  na něm nestojí strom. Pole lesa pro pěšiny a válku zůstává jen z políček – pěšina na sráz
+  nevede, cesta pro dřevo (`forestWalkM`) se nemění.
+- **Scéna:** plocha strmější než mez je celá skála (textura `cliffRock` ze strany jako na čele
+  skalní stěny) s krátkým přechodem od 85 % meze (≈ 49°); nad srázem není textura lesa ani louky,
+  plocha korun lesa začíná za řadami okraje (jako u každé hranice lesa) a podrost na srázu
+  neroste.
+- **Neprůchodný** je svah nad 0,30 m/m – skála i zalesněný svah pod ní – pro pěšiny, vozy,
+  vesničany, pochod války i výpravy (od 2. 12. 2026; dřív až sráz nad 0,45). Průsek zemské stezky
+  krajiny ho pro vojsko dál ruší jen na své ose (jako vodu a skálu).
+- **Vzhled skály** (návrh Clauda 1. 12. 2026 – po kole 1 byla skála „velká tmavá, skoro
+  černošedá, jednolitá a hladká plocha“; Martin dřív ke skalním stěnám: „Ta rovná skalní stěna
+  v českých podmínkách vypadá divně.“): česká skála – žula, rula, pískovec (Loket, Krumlov,
+  Hřebeny, Prachov). Světle šedá, i čelo odvrácené od slunce dostane světlo oblohy a odražené
+  z údolí (dřív jen třetinu světla roviny – odtud černá). Čelo dělí svislé rozsedliny na
+  zaoblené pilíře různé šířky, pilíře se lámou na nepravidelné lomové plochy, přes ně vodorovné
+  lavice nestejné tloušťky – každá plocha jinak natočená a jinak světlá, pukliny tmavší jen
+  místy, světlý lišejník a mech; žádná pravidelná síť spár (dělala by zeď). Na římsách
+  a mírnějších místech uvnitř srázu místy tráva se sutí, stromy a keře dál ne. Hrana srázu není
+  vyříznutá: skála podle šumu místy přesahuje pod mez a pod ní je místy suť s trávou. Drobný
+  reliéf (bloky, lavice, hrbolky) je jen ve světle (normála ve scéně).
+- **Tvar skály** (návrh Clauda 1. 12. 2026 – Martin výš: „V Česku obvykle takhle hladké skalní
+  stěny nejsou.“; vzor kaňony Vltavy, Sázavy a Berounky, Český kras, skalní města Prachov
+  a Hruboskalsko, žulové bloky Lokte): ve scéně se sráz rozláme na **žebra a věže** běžící dolů
+  po svahu, mezi nimi **žleby a rozsedliny** (věže asi na čtvrtině srázu), na mírnějším srázu
+  **stupně a římsy** po vrstevnici (na římse tráva se sutí), dole ve žlebech **suťové kužely**.
+  Kde tvar terénu nestačí (síť scény má bod po 3,75 m), obrys rozbijí **skály z 0 A.D.** – skalní
+  věže na horní hraně (výchozy nad hranou), skalní hřebeny na žebrech a balvany s mechem ve
+  žlebech; jsou jen ozdobou scény, ne překážkou ve hře. Tvar je jen vzhled: herní výšky, mez
+  srázu, pěšiny i stavby se nemění a u hranice srázu tvar plynule mizí, takže stromy okraje lesa,
+  kameny a cesty mimo sráz stojí na stejném terénu jako dřív. Skalní stěny masivu (Skalní meandr,
+  soutok) si nechávají vlastní tvar ([Skalní stěny](#skalní-stěny)).
+
+Změřeno (10 seedů na typ, přijaté krajiny; stromy a keře vrstvy překážek na mapu před → po,
+plocha nad mezí): průměrná mapa 65 952 → 65 922 (−0,05 %, plocha 0,05 %), horský průsmyk
+(výřez stezka) 63 870 → 62 645 (−1,9 %, plocha 2,0 %), Skalní meandr (výřez brod) 66 249 → 59 552
+(−10,1 %, plocha 7,0 % – masiv ostrožny má strmé boky), soutok (výřez rovně) 65 203 → 64 983
+(−0,3 %, plocha 0,3 %).
+
+Neprůchodný svah 0,30 změřen 2. 12. 2026 (terén pěšin celé mapy; neprůchodné body mapy před →
+po, dosah pěšky ze vsi na 20 různých přijatých krajinách typu): průměrná mapa 2,2 → 2,3 % bodů,
+dosah 97,7 → 97,6 % mapy; horský průsmyk (stezka) 2,2 → 4,4 %, dosah 97,6 → 94,9 % – plošina
+(přes šíji), lom, rudiště i brod dosažitelné na všech; soutok (rovně) 4,2 → 6,6 %, dosah
+95,9 → 93,5 %, plošina i brod na všech; niva (brod) 5,1 → 5,2 %, dosah 94,6 → 94,5 %; Skalní
+meandr (brod) 5,7 → 8,5 %, dosah 87,7 → 77,3 %. Voda a okraj lesa jsou ze vsi dosažitelné
+všude. Na 4 z 20 krajin Skalního meandru ale ležel brod řeky pod čelem ostrožny nebo brod
+potoka pod skalním břehem zaříznutého potoka a obě strany k němu vedly jen svahem 0,30–0,45 –
+ves ztratila druhý břeh (dosah 95 → 24–72 % mapy, na jedné i střed plošiny); řešení níž
+([Nájezd k brodu](#nájezd-k-brodu)). Pochod: přechody okrajem mezi 50
+dvojicemi průměrných map (bez vsi) 209 → 188 okrajových buněk, stran s přechodem 11 → 9 z 200
+(rozhoduje hustý les).
+
+#### Nájezd k brodu
+
+Rozhodnutí (návrh Clauda 2. 12. 2026 – oprava generátoru, ne nové pravidlo): k **brodu prémiové
+krajiny na kostře** (Skalní meandr, soutok, říční niva, vyvýšenina nad brodem, horský průsmyk) se
+musí dát dojít pěšky z obou břehů. Kde brod leží pod čelem ostrožny nebo pod skalním břehem
+potoka, srovná generátor břeh do **nájezdu** – přirozeného sjezdu k vodě: od brodu k nejbližší
+schůdné krajině toho břehu (souvislá schůdná plocha aspoň 1 % mapy), co nejníž u vody (pod
+skálou podél řeky), podélně nejvýš 0,18 m/m, políčka vedle nájezdu nejvýš 2 m nad ním nebo pod
+ním. Kde k brodu přístup je, terén se nemění; skála a ráz údolí jinde zůstanou (česká údolí, ne
+kaňony). **Kontrola typu:** krajina projde, jen když ze vsi vede pěšky (svah pod neprůchodnou
+mezí, voda jen brodem) cesta ke každému brodu z obou břehů – tedy i na druhý břeh – a na střed
+plošiny ostrožny přes šíji; jinak se zkusí další pokus.
+
+Změřeno 2. 12. 2026 (20 různých přijatých krajin typu, terén pěšin, brod = oba velké břehy
+dosažitelné ze vsi): Skalní meandr (brod) brody 45/58 → 58/58, dosah ∅ 77,3 → 91,6 % mapy,
+střed plošiny 19 → 20 z 20, pokusů 43 → 43 (bez nájezdu by kontrola odmítla 5 ze 40 pokusů);
+dřívější problémové seedy 139 46 → 94 %, 1235 24 → 93 %, 2467 72 → 90 %. Říční niva (brod)
+70/71 → 71/71; soutok, průsmyk a průměrná mapa měly brody v pořádku (průměrné mapy se nájezd
+netýká).
+
+### Slepá ramena a ostrůvky (mapy s řekou)
+
+- **Slepé rameno** – na mapě s řekou 1, na polovině map 2: srpek bývalého meandru v rovné nivě
+  (nejvýš 1,5 m nad hladinou řeky) 30–120 m od řeky, 150–350 m dlouhý, voda 1 políčko široká,
+  kolem rákosí a mokrá louka; s řekou se nespojí (aspoň 1 políčko louky). Voda krajiny.
+- **Ostrůvky** – 0–2 na řece, kde teče rovně: řeka se rozdělí na dvě ramena kolem ostrůvku
+  1–2 políčka širokého a 3–6 políček dlouhého (45–90 m), 0,5–1,5 m nad hladinou, s vrbami
+  a keři. Ne blíž než 8 políček od brodu a soutoku.
+
+**Pořadí práce** (návrh Clauda): drobné dekorace → rokle a strže → jezírka, mokřady a prameniště →
+skalní stěny → slepá ramena a ostrůvky; po každém tvaru měření generátoru (pokusy, pásmo) a snímky
+na kontrolu.

@@ -5,7 +5,10 @@ import { generateLandscapeAttempt } from '../generate';
 import { createRandom, deriveSeed } from '../random';
 import type { ChannelSample } from '../stream';
 import { ROCK_FREE_SITE, ROCK_SPUR, sculptStreamRocks, sharpBends } from '../stream-rocks';
+import { gullyFootprint } from '../gullies';
+import { pondMaskOf } from '../wetlands';
 import { generateTerrain } from '../terrain';
+import { neckWallM } from './castle-site';
 import {
   CURRENT_LAYER_VERSIONS,
   PREVIOUS_LAYER_VERSIONS,
@@ -150,7 +153,23 @@ const pairs = SEEDS.map((seed) => ({
   seed,
   next: generateLandscapeAttempt(seed, CURRENT_LAYER_VERSIONS),
   previous: generateLandscapeAttempt(seed, PREVIOUS_LAYER_VERSIONS),
+  gullies: gullyMask(seed),
 }));
+
+/**
+ * Políčka strží terénu 2 (`gullies.ts`, 29. 11. 2026) a tůněk mokřadů a pramenišť
+ * (`wetlands.ts`) – strže i tůňky terén snižují, skály ne.
+ */
+function gullyMask(seed: number): Uint8Array {
+  const mask = new Uint8Array(SIZE * SIZE);
+  const terrain = generateTerrain(deriveSeed(seed, 'terrain'), 2);
+  for (const gully of terrain.gullies ?? []) {
+    for (const i of gullyFootprint(gully, SIZE)) mask[i] = 1;
+  }
+  for (const w of terrain.wetlands ?? []) for (const p of w.pools) mask[p.y * SIZE + p.x] = 1;
+  for (const s of terrain.springs ?? []) mask[s.pool.y * SIZE + s.pool.x] = 1;
+  return mask;
+}
 const plain = pairs.filter((p) => promontoriesOf(p.next).length === 0);
 
 describe('terén 2 na skutečných krajinách', () => {
@@ -170,15 +189,19 @@ describe('terén 2 na skutečných krajinách', () => {
           q.shallow,
         ]);
       });
+      // tůňky mokřadů a pramenišť (`wetlands.ts`) jsou voda navíc
       const water = (l: Landscape): number[] =>
-        [...l.surface.keys()].filter((i) => l.surface[i] === SURFACE_CODES.water);
+        [...l.surface.keys()].filter(
+          (i) => l.surface[i] === SURFACE_CODES.water && !pondMaskOf(l)[i],
+        );
       expect(water(next), `seed ${seed}`).toEqual(water(previous));
     }
   });
 
   it('terén se jen zvedá (skály), nikdy neprohloubí; dno vody zůstane', () => {
-    for (const { seed, next, previous } of plain) {
+    for (const { seed, next, previous, gullies } of plain) {
       for (let i = 0; i < next.heights.length; i++) {
+        if (gullies[i]) continue;
         const lower = next.heights[i]! < previous.heights[i]! - 1e-4;
         if (lower) expect.fail(`seed ${seed}, políčko ${i} kleslo`);
         if (previous.surface[i] === SURFACE_CODES.water) {
@@ -188,13 +211,14 @@ describe('terén 2 na skutečných krajinách', () => {
     }
   });
 
-  it('místo vsi bez skal: do 450 m od něj terén i břehy beze změny', () => {
-    for (const { seed, next, previous } of plain) {
+  it('místo vsi bez skal: do 450 m od něj terén i břehy beze změny (kromě strží a tůněk)', () => {
+    for (const { seed, next, previous, gullies } of plain) {
       const { x: sx, y: sy } = next.villageSite;
       for (let y = 0; y < SIZE; y++) {
         for (let x = 0; x < SIZE; x++) {
           if (Math.hypot(x - sx, y - sy) > ROCK_FREE_SITE.from) continue;
           const i = y * SIZE + x;
+          if (gullies[i]) continue;
           expect(next.heights[i], `seed ${seed}`).toBe(previous.heights[i]);
         }
       }
@@ -254,6 +278,33 @@ describe('ostrožna nad zaříznutým meandrem', () => {
         if (Math.hypot(s.x - p!.center.x, s.y - p!.center.y) < 9) level = Math.min(level, s.level);
       }
       expect(heightAt(l, p!.center.x, p!.center.y) - level, `seed ${seed}`).toBeGreaterThan(6);
+    }
+  });
+
+  it('plošinu uzavře neprůchodný svah a hradba přes šíji do 60 m, svah ke středu bez skály', () => {
+    // 16, 51, 150, 285 – smyčka, kde potok u dolní paty klesne (dřív nad zbytkem smyčky nízko)
+    const low = [51, 150, 285].map((seed) => ({
+      seed,
+      l: generateLandscapeAttempt(seed, CURRENT_LAYER_VERSIONS),
+    }));
+    for (const { seed, l } of [...withPromontory, ...low]) {
+      const p = promontoriesOf(l)[0]!;
+      expect(p.kind, `seed ${seed}`).toBe('meander');
+      const wall = neckWallM(l, p);
+      expect(wall, `seed ${seed}`).not.toBeNull();
+      expect(wall!, `seed ${seed}`).toBeLessThanOrEqual(60);
+      // Strana toku obrácená k ostrožně je zalesněný svah, ne skalní stěna.
+      let checked = 0;
+      l.stream.forEach((s, k) => {
+        const a = l.stream[Math.max(0, k - 1)]!;
+        const b = l.stream[Math.min(l.stream.length - 1, k + 1)]!;
+        if (Math.hypot(s.x - p.center.x, s.y - p.center.y) > 7) return;
+        // Levá strana leží ve směru (−ty, tx).
+        const left = -(b.y - a.y) * (p.center.x - s.x) + (b.x - a.x) * (p.center.y - s.y) > 0;
+        expect(left ? s.bankLeft : s.bankRight, `seed ${seed} bod ${k}`).toBe(0);
+        checked++;
+      });
+      expect(checked, `seed ${seed}`).toBeGreaterThan(20);
     }
   });
 
@@ -321,7 +372,9 @@ describe('ostrožna nad zaříznutým meandrem', () => {
   });
 
   it('jen na části map – zhruba na každé šesté až desáté', () => {
-    const share = pairs.filter((p) => promontoriesOf(p.next).length > 0).length / pairs.length;
+    const share =
+      pairs.filter((p) => promontoriesOf(p.next).some((q) => q.kind === 'meander')).length /
+      pairs.length;
     expect(share).toBeGreaterThan(0.05);
     expect(share).toBeLessThan(0.25);
   });

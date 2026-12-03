@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { type Position } from '@bohemia/game';
+import { hasPremiumAsset, type Position } from '@bohemia/game';
 import { useUniqueClientIp } from './helpers';
 import {
   changeVillageState,
@@ -53,8 +53,9 @@ test('dílny zlata – zámky rýžovníka a mincovny, šperkař dostupný', asy
   const jeweller = grid.getByRole('button', { name: 'Šperkař', exact: true });
   const minter = grid.getByRole('button', { name: 'Mincovna', exact: true });
 
-  // rýžovník: krajina bez zlatonosného potoka nemá náplav (sídlo testu může mít prémiovou krajinu)
-  if (s.landscape.premium !== 'gold-stream') {
+  // rýžovník: krajina bez assetu zlatonosný potok nemá náplav (sídla nováčků ho zatím nedostávají –
+  // `PROVISIONAL_ASSETS`; kdyby ho typ jednou dostal, zámek se nekontroluje)
+  if (!hasPremiumAsset(s.landscape, 'gold-placers')) {
     await expect(panner).toBeDisabled();
     await panner.hover({ force: true });
     await expect(

@@ -7,7 +7,7 @@ import {
   LIVESTOCK,
   butcher,
   noteSlaughtered,
-  pigForestHa,
+  pigForestCapacity,
   villageDams,
   villageHerds,
 } from './livestock';
@@ -91,7 +91,7 @@ function withMealDams(
  * pár. Stádo se z nich na jaře obnoví (diet.md – Nouzová porážka).
  */
 export function emergencyPigFloor(state: VillageState): number {
-  const forestPigs = pigForestHa(state) / LIVESTOCK.forestHaPerPig;
+  const forestPigs = pigForestCapacity(state);
   return Math.max(LIVESTOCK.breedingMin, EMERGENCY_SLAUGHTER.pigForestShare * forestPigs);
 }
 

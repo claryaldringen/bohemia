@@ -135,7 +135,11 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   ovce 9, kozy 7, prasata 10, skot 5 %; vlčí díl a medvěd viz [village-wildlife.md](village-wildlife.md) – Šelmy) po dnech (`herdLosses`, i z `young`); nosnost `winterTargets` –
   pastva a seno podle přednosti (`HERD_PRIORITY` od 24. 10. 2026: voli, krávy, ovce,
   kozy – napřed zarůstající příloh `goatBrowseHa`; dřív ovce na vlnu napřed), seno po ztrátách ve stohu
-  (`winterHayAvailable`), prasata podle lesa celý rok, nejvýš podíl uhlídaný pasáky (`herding`);
+  (`winterHayAvailable`), prasata podle lesa celý rok (`pigForestCapacity` = `pigForestHa` ÷
+  `forestHaPerPig` – 1 ha, v lužním lese a doubravách mapy s assetem `oak-forest`
+  `OAK_FOREST_PIGS.forestHaPerPig` 0,5 ha; příznak `LivestockState.land.oakForest` dává
+  `livestockLandAt`, starší vsi převod `oak-forest` – `withOakForestLand` v `migrations.ts`; totéž
+  i `winterWait` a nouzová porážka `emergencyPigFloor`), nejvýš podíl uhlídaný pasáky (`herding`);
   **místa na noc** (oxen.md – Ohrady podle druhu, diet.md – Místa na noc): `WinterInput.room` =
   `herdRoom` (pens.ts – ohrady svého druhu `penCapacity` + pár kusů u domů `homesteadRoom`) – přes
   zimu nejvýš `roomForWinter` (místa ÷ (1 + mláďata na kus)), chovný pár vždy, čekající kusy

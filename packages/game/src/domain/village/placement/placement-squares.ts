@@ -8,9 +8,10 @@ import {
   type TileCell,
   type VillageState,
 } from '../types';
-import { LIVESTOCK, withLivestock } from '../livestock/livestock';
+import { LIVESTOCK, withLivestock, type LivestockLand } from '../livestock/livestock';
 import { type LandSquare, PolygonIndex } from './squares';
 import {
+  hasOakForest,
   type Landscape,
   type ObstacleKind,
   type ObstacleLayer,
@@ -69,7 +70,6 @@ import {
 } from './placement-geometry';
 import { SQUARE_SAMPLES, sacredInShape, sampledGround } from './placement-dwellings';
 import { squareObstacleCost, takenSquareLand } from './placement-land';
-import { premiumSpringShapes } from '../core/premium-effects';
 
 type CellsShape = { ok: true; cells: TileCell[] } | { ok: false; reason: string };
 
@@ -297,10 +297,6 @@ export function squareFlags(
     landscape,
     (village?.churches ?? []).map((c) => freeShape(churchyardWorld(c.type, c.dims, c.position))),
   );
-  // pramen a slanisko prémiové krajiny jsou voda – pole, sad ani hřbitov na ně nesmí
-  const springShapes = premiumSpringShapes(landscape);
-  const springs =
-    springShapes.length > 0 ? new PolygonIndex(landscape, springShapes.map(freeShape)) : null;
   return (square) => {
     const ground = squareGround(landscape, square);
     const under = index.overlapping(square.corners, square.tile);
@@ -308,9 +304,7 @@ export function squareFlags(
     const woods = under.filter((u) => u.kind === 'wood');
     const woodExact = woods.some((w) => sameSquare(w, square));
     return {
-      water:
-        ground.water ||
-        (springs !== null && springs.overlapping(square.corners, square.tile).length > 0),
+      water: ground.water,
       // les krajiny i les vsi (fields.md – Les vsi)
       forest: ground.forest || woods.length > 0,
       dwelling: dwellings.overlapping(square.corners, square.tile).length > 0,
@@ -643,13 +637,10 @@ export function withForestDistances(state: VillageState, landscape: Landscape): 
 
 /**
  * Louka a les (ha) do LIVESTOCK.reachM od bodu (x, z) – pastva a žaludy dobytka (diet.md).
- * Políčka se počítají celá podle středu.
+ * Políčka se počítají celá podle středu. Niva (`hasOakForest` – lužní les a doubravy,
+ * premium-landscapes.md, Říční niva) přidá `oakForest`; ostatní krajiny ho nemají.
  */
-export function livestockLandAt(
-  landscape: Landscape,
-  x: number,
-  z: number,
-): { meadowHa: number; forestHa: number } {
+export function livestockLandAt(landscape: Landscape, x: number, z: number): LivestockLand {
   const cellHa = (landscape.cellSizeM * landscape.cellSizeM) / M2_PER_HA;
   const reach2 = LIVESTOCK.reachM * LIVESTOCK.reachM;
   let meadow = 0;
@@ -665,7 +656,11 @@ export function livestockLandAt(
       else if (surface === 'forest') forest++;
     }
   }
-  return { meadowHa: meadow * cellHa, forestHa: forest * cellHa };
+  return {
+    meadowHa: meadow * cellHa,
+    forestHa: forest * cellHa,
+    ...(hasOakForest(landscape) ? { oakForest: true as const } : {}),
+  };
 }
 
 /**

@@ -80,3 +80,51 @@ export function pickForestLook(kind: number, weights: SpeciesWeights, variant: n
   if (kind < edge) return `beech-${v}`;
   return `birch-${v}`;
 }
+
+/** Podíly druhů lužního lesa a doubrav (součet 1). */
+interface FloodplainWeights {
+  poplar: number;
+  elm: number;
+  oak: number;
+}
+
+/**
+ * Lužní les a doubravy mapy s assetem `oak-forest` (premium-landscapes.md – Říční niva, Les; návrh
+ * Clauda 30. 11. 2026): u vody (pás podél řeky a potoka) topoly a jilmy, na terasách nad nivou
+ * duby; buk ani jedle ne. Mezi pásem u vody a terasou plynule podle vzdálenosti od břehu – rovná
+ * niva sahá 90 m od vody.
+ */
+const FLOODPLAIN_WATER_TREES: FloodplainWeights = { poplar: 0.45, elm: 0.4, oak: 0.15 };
+const FLOODPLAIN_TERRACE_TREES: FloodplainWeights = { poplar: 0, elm: 0.1, oak: 0.9 };
+const FLOODPLAIN_BELT_FROM_M = 40;
+/** Za touto vzdáleností od břehu (m) už terasa – dál se vzdálenost od vody nehledá. */
+export const FLOODPLAIN_BELT_TO_M = 90;
+
+/** Model `species-N` z `variants` podob podle `pick` (0–1). */
+function variantLook(species: 'poplar' | 'elm' | 'oak', variants: number, pick: number): TreeLook {
+  return `${species}-${1 + Math.min(variants - 1, Math.floor(pick * variants))}` as TreeLook;
+}
+
+/**
+ * 3D strom lužního lesa a doubrav (okraj lesa) podle vzdálenosti od břehu nejbližšího toku:
+ * `kind` vybírá druh, `variant` podobu (obojí 0–1).
+ */
+export function floodplainLook(kind: number, variant: number, bankDistanceM: number): TreeLook {
+  const t = smoothstep(FLOODPLAIN_BELT_FROM_M, FLOODPLAIN_BELT_TO_M, bankDistanceM);
+  const poplar =
+    FLOODPLAIN_WATER_TREES.poplar +
+    (FLOODPLAIN_TERRACE_TREES.poplar - FLOODPLAIN_WATER_TREES.poplar) * t;
+  const elm =
+    FLOODPLAIN_WATER_TREES.elm + (FLOODPLAIN_TERRACE_TREES.elm - FLOODPLAIN_WATER_TREES.elm) * t;
+  if (kind < poplar) return variantLook('poplar', 3, variant);
+  if (kind < poplar + elm) return variantLook('elm', 4, variant);
+  return variantLook('oak', 2, variant);
+}
+
+/**
+ * Strom vnitřku lužního lesa a doubrav (impostor): atlas impostorů má z druhů nivy jen dub – jilm
+ * a topol by potřebovaly nový render atlasu (letního i zimního), proto jsou jen na okraji lesa.
+ */
+export function floodplainImpostorLook(variant: number): TreeLook {
+  return variantLook('oak', 2, variant);
+}

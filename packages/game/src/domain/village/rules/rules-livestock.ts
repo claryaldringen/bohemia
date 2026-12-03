@@ -203,6 +203,12 @@ export const DRAFT_OXEN = { ard: 2, 'four-wheel': 2, 'two-wheel': 1 } as const s
  */
 export const HOMESTEAD_HERD = { sheep: 2, goat: 1, pig: 1, cow: 0 } as const;
 /**
+ * premium-landscapes.md – Říční niva, Les; diet.md – Strava a dobytek, prasata (návrh Clauda
+ * 30. 11. 2026, doladí kalibrace): lužní les a doubravy mapy s assetem `oak-forest` mají víc
+ * žaludů – prase vsi v nich potřebuje `forestHaPerPig` ha lesa místo 1 ha (LIVESTOCK.forestHaPerPig).
+ */
+export const OAK_FOREST_PIGS = { forestHaPerPig: 0.5 } as const;
+/**
  * oxen.md – Ohrady podle druhu, roční odklad (návrh Clauda 19. 10. 2026):
  * místa ohrad a u domů omezí stádo až u porážky aspoň `graceDays` dní po založení vsi, u vsi
  * uložené dřív po zavedení pravidla – hráč má rok na stavbu ohrad (nová ves založená na podzim by

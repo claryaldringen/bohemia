@@ -5,7 +5,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { landscapeHash } from '../../__tests__/landscape-checks';
 import { generateAcceptedLandscape, generateLandscapeAttempt } from '../../generate';
-import { CURRENT_LAYER_VERSIONS } from '../../types';
+import { CURRENT_LAYER_VERSIONS, type Landscape } from '../../types';
+import { defaultAsset, isPremiumAsset, type PremiumAsset } from '../assets';
 import type { PremiumType } from '../types';
 
 const calls = vi.hoisted(() => ({ terrain: 0, vegetation: 0, fertility: 0 }));
@@ -41,17 +42,32 @@ vi.mock('../../fertility', async (importOriginal) => {
   };
 });
 
-/** Typy, jejichž průchod mění terén – řeka, reliéf a naleziště ve skále. */
+/** Typ, nebo asset na suché mapě (dřívější typ – premium-landscapes.md, Kalibrace). */
+type Subject = PremiumType | PremiumAsset;
+
+/** Uložené sídlo – pokus s typem, nebo s jedním assetem na suché mapě. */
+const attempt = (seed: number, subject: Subject): Landscape =>
+  isPremiumAsset(subject)
+    ? generateLandscapeAttempt(seed, CURRENT_LAYER_VERSIONS, undefined, null, [
+        defaultAsset(subject),
+      ])
+    : generateLandscapeAttempt(seed, CURRENT_LAYER_VERSIONS, subject);
+
+/** Přijetí nového sídla s typem, nebo s jedním assetem na suché mapě. */
+const accept = (seed: number, subject: Subject): { seed: number; landscape: Landscape } =>
+  isPremiumAsset(subject)
+    ? generateAcceptedLandscape(seed, CURRENT_LAYER_VERSIONS, undefined, null, [
+        defaultAsset(subject),
+      ])
+    : generateAcceptedLandscape(seed, CURRENT_LAYER_VERSIONS, subject);
+
+/** Typy a assety, jejichž průchod mění terén nebo naleziště ve skále – řeka, reliéf, lom, zlato. */
 const TERRAIN_TYPES = [
-  'navigable-river',
-  'ford-hill',
   'confluence',
   'mountain-pass',
-  'sacred-mountain',
-  'natural-fortress',
-  'building-stone',
-  'deep-gold',
-] as const satisfies readonly PremiumType[];
+  'quarry',
+  'gold',
+] as const satisfies readonly Subject[];
 
 const reset = (): void => {
   calls.terrain = 0;
@@ -65,18 +81,24 @@ describe('vrstvy pokusu prémiové krajiny', () => {
   it('uložené sídlo s typem, který mění terén, generuje každou vrstvu jednou', () => {
     for (const type of TERRAIN_TYPES) {
       reset();
-      generateLandscapeAttempt(3, CURRENT_LAYER_VERSIONS, type);
-      // přirozená pevnost má vlastní terén typu – úrodnost bere průměr souše průměrného terénu
+      attempt(3, type);
+      // horský průsmyk má vlastní terén typu – úrodnost bere průměr souše průměrného terénu
       // pokusu (typy reliéfu), ten se u uloženého sídla spočítá navíc
-      const terrain = type === 'natural-fortress' ? 2 : 1;
+      const terrain = type === 'mountain-pass' ? 2 : 1;
       expect({ ...calls }, type).toEqual({ terrain, vegetation: 1, fertility: 1 });
     }
   });
 
-  it('uložené sídlo s typem vegetace nebo úrodnosti – každá vrstva jednou', () => {
-    for (const type of ['floodplain', 'fertile', 'gold-stream', 'iron-ore', 'fine-clay'] as const) {
+  it('uložené sídlo s assetem vegetace nebo jen s prvky – každá vrstva jednou', () => {
+    for (const type of [
+      'hunting-ground',
+      'bee-trees',
+      'gold-placers',
+      'iron-ore',
+      'clay',
+    ] as const) {
       reset();
-      generateLandscapeAttempt(3, CURRENT_LAYER_VERSIONS, type);
+      attempt(3, type);
       expect({ ...calls }, type).toEqual({ terrain: 1, vegetation: 1, fertility: 1 });
     }
   });
@@ -87,7 +109,7 @@ describe('vrstvy pokusu prémiové krajiny', () => {
   });
 
   it('přijetí s typem terénu: terén jednou (pro průchod kopie), vegetace a úrodnost dvakrát', () => {
-    const type: PremiumType = 'navigable-river';
+    const type: PremiumType = 'confluence';
     // Seed, jehož první pokus projde (průměrná krajina i prémiová).
     let seed = 1;
     for (; seed < 40; seed++) {
@@ -98,8 +120,8 @@ describe('vrstvy pokusu prémiové krajiny', () => {
     expect({ ...calls }).toEqual({ terrain: 1, vegetation: 2, fertility: 2 });
   });
 
-  it('přijetí s vlastním terénem typu (přirozená pevnost): terén dvakrát – průměrný a typu', () => {
-    const type: PremiumType = 'natural-fortress';
+  it('přijetí s vlastním terénem typu (horský průsmyk): terén dvakrát – průměrný a typu', () => {
+    const type: PremiumType = 'mountain-pass';
     let seed = 1;
     for (; seed < 40; seed++) {
       reset();
@@ -110,13 +132,14 @@ describe('vrstvy pokusu prémiové krajiny', () => {
   });
 
   it('přijatá prémiová krajina je bit po bitu krajina uloženého sídla (pokus bez pásma)', () => {
-    for (const type of [...TERRAIN_TYPES, 'floodplain'] as const) {
-      const accepted = generateAcceptedLandscape(5, CURRENT_LAYER_VERSIONS, type);
-      const saved = generateLandscapeAttempt(accepted.seed, CURRENT_LAYER_VERSIONS, type);
+    for (const type of [...TERRAIN_TYPES, 'hunting-ground'] as const) {
+      const accepted = accept(5, type);
+      const saved = attempt(accepted.seed, type);
       expect(landscapeHash(saved), type).toBe(landscapeHash(accepted.landscape));
       expect(saved.river, type).toEqual(accepted.landscape.river);
       expect(saved.stream, type).toEqual(accepted.landscape.stream);
       expect(saved.promontories, type).toEqual(accepted.landscape.promontories);
+      expect(saved.assets, type).toEqual(accepted.landscape.assets);
     }
   });
 });

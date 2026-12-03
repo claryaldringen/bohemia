@@ -38,6 +38,8 @@ CC BY-SA 3.0. Licence se týká jen těchto souborů, ne zbytku hry Bohemia.
 | `snag-3.glb`       | `dead_deciduous_3.dae`, `dead_deciduous_tree.png`                                                    |
 | `snag-oak.glb`     | `tree_oak_new_d.dae`, `tree_dead.dds`                                                                |
 | `stump.glb`        | `dead_deciduous_5.dae`, `dead_deciduous_tree.png`                                                    |
+| `pebbles-1.glb`    | `stone_granite_sm_b.dae`, `stone_temperate_01.png`                                                   |
+| `pebbles-2.glb`    | `wrld_rock_1.dae`, `stone_temperate_01.png`                                                          |
 | `fallen-1.glb`     | `dead_deciduous_6.dae`, `dead_deciduous_tree.png`                                                    |
 | `fallen-2.glb`     | `dead_deciduous_7.dae`, `dead_deciduous_tree.png`                                                    |
 | `fallen-3.glb`     | `dead_deciduous_8.dae`, `dead_deciduous_tree.png`                                                    |

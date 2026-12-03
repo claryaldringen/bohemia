@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CURRENT_LAYER_VERSIONS,
+  defaultAsset,
   generateLandscape,
   SKELETON_LAYER_VERSION,
   type Landscape,
@@ -28,13 +29,17 @@ describe('landscapeFordSpots – brody celé mapy', () => {
   });
 
   it.each([
-    [7919, 'natural-fortress'],
     [47514, 'confluence'],
-    [7919, 'navigable-river'],
+    [7919, 'mountain-pass'],
   ] as const)('prémiová krajina %i (%s) má brod', (seed, premium: PremiumType) => {
     expect(landscapeFordSpots(generateLandscape(seed, undefined, premium)).length).toBeGreaterThan(
       0,
     );
+  });
+
+  it('suchá mapa se zlatonosným potokem (asset gold-placers) má brod', () => {
+    const l = generateLandscape(7919, undefined, undefined, null, [defaultAsset('gold-placers')]);
+    expect(landscapeFordSpots(l).length).toBeGreaterThan(0);
   });
 
   it('výřez kostry s řekou a přítokem má brod na každém toku', () => {

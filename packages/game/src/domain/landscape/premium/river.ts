@@ -12,7 +12,7 @@ import {
 import type { Terrain } from '../terrain';
 import { CELL_SIZE_M, type Promontory, type StreamPoint } from '../types';
 
-// Řeka prémiových krajin (premium-landscapes.md – Typy krajin, Kostra světa): splavná řeka,
+// Řeka prémiových krajin (premium-landscapes.md – Typy krajin, Kostra světa):
 // vyvýšenina nad brodem a soutok. V prémiovém průchodu 1 je řeka nový tok vedle potoka, který
 // vstupuje a vystupuje na náhodných okrajích (vývojová verze); v průchodu 2 (prémie na kostře)
 // je řeka z výřezu kostry (`skeleton/terrain.ts`) a průchod přidá jen prvky typu. Terén řeky počítá jen
@@ -58,56 +58,90 @@ export const RIVER = {
   valleySlope: 0.9,
   /** Údolí ani ostrožna nezmění rovinu kolem místa pro vesnici (políčka), plně od druhé meze. */
   villageKeep: [17, 27],
-  /** Přístaviště na břehu tolik metrů od okraje vody. */
-  portBankM: 6,
 } as const;
 
-/** Splavná řeka má širší rovnou nivu (přístaviště, louky). */
-export const NAVIGABLE_FLOODPLAIN_CELLS = 4;
-
 /**
- * Ostrožna nad brodem a nad soutokem: plocha nahoře (elipsa – poloosa podél ostrožny a napříč,
- * políčka), šíje a hřbet do vnitrozemí, svahy (m na políčko) a výška nad hladinou (m).
+ * Ostrožna nad brodem a nad soutokem (Martin 28. 11. 2026: plošina pro velké hradiště, šíje pro
+ * předhradí). Plošina nahoře je rovná elipsa – poloosa podél ostrožny (od vody do vnitrozemí)
+ * a napříč (políčka), ≈ 285 × 225 m, ≈ 5 ha. Za plošinou šíje do vnitrozemí: předhradí široké
+ * `2 × neckHalfWidth` a dlouhé `neckLength` s mírným spádem `neckFallM`, pak hřbet `ridgeFallM`.
+ * Svahy `fallM` (m na políčko).
  */
-const SPUR = {
-  halfLength: 3,
-  halfWidth: 2.2,
-  neckHalfWidth: 1.1,
-  ridgeLength: 3,
+export const SPUR = {
+  halfLength: 9.5,
+  halfWidth: 7.5,
+  neckHalfWidth: 2.5,
+  neckLength: 8,
+  neckFallM: 0.25,
   fallM: 3.5,
   ridgeFallM: 1.2,
   /** Plocha ostrožny začíná tolik políček za okrajem vody (svah ke břehu). */
   bankGap: 1.2,
+  /**
+   * Kontrola typu: plošina – místa nejvýš `plateauDropM` pod a nad výškou plochy, k šíji jen po
+   * konec elipsy – aspoň `minPlateauHa`, jinak pokus neprojde.
+   */
+  plateauDropM: 1,
+  minPlateauHa: 4,
+  /** Potok a jiné části řeky aspoň tolik políček od plošiny (vyvýšenina nad brodem). */
+  otherWaterCells: 4,
+  /**
+   * Plošina aspoň tolik políček od místa pro vesnici a předhradí aspoň `neckVillageCells` – kus
+   * smí do kraje roviny vsi (`RIVER.villageKeep`), místo celé za ní má přednost.
+   */
+  villageCells: 20,
+  neckVillageCells: 22,
 } as const;
 
-/** Vyvýšenina nad brodem: aspoň 15 m nad hladinou brodu, kus od brodu podél řeky. */
-export const FORD_HILL = {
-  heightM: [16, 20],
-  /** Střed ostrožny podél řeky od brodu (políčka) – stezka jde z brodu kolem ní. */
-  alongCells: 7,
-} as const;
-
-/** Soutok: ostrožna mezi řekou a potokem nad soutokem, soutok za vsí (po proudu). */
+/**
+ * Soutok: ostrožna mezi řekou a potokem nad soutokem, soutok za vsí (po proudu). Ostrožna je
+ * 30–80 m nad hladinou řeky v soutoku (Martin 29. 11. 2026: „Ať je to od 30 do 80“) – výběžek
+ * vyšší krajiny mezi dvěma zaříznutými údolími (`upland`), čelo ke vodě strmé a skalní.
+ */
 export const CONFLUENCE = {
-  heightM: [10, 14],
+  heightM: [30, 80],
   /** Rameno řeky přitéká k potoku pod úhlem (stupně od směru proti proudu potoka). */
   angleDeg: [25, 80],
   /** Ústí ramene – v tomto okolí soutoku se řeka k potoku smí přiblížit (políčka). */
   funnelCells: 16,
   /** Délka ramene řeky aspoň (políčka). */
   minBranchCells: 25,
+  /** Střed ostrožny nejvýš tolik políček od soutoku (na ose klínu mezi toky). */
+  maxCells: 42,
+  /** Průchod 1: kolik míst soutoku na potoce zkusit (velká ostrožna se ke vsi nevejde všude). */
+  junctionTries: 12,
+  /**
+   * Čelo ostrožny: svah od okraje plošiny (m na políčko – ≈ 43°, skála) a stěna u vody nejvýš
+   * `bankWallM` – plošina je od vody `SPUR.bankGap` + (výška − `bankWallM`) / `faceFallM`.
+   */
+  faceFallM: 14,
+  bankWallM: 10,
+  /**
+   * Vyšší krajina kolem ostrožny (návrh Clauda): terén se zvedne k výšce plošiny – plně do
+   * `spreadCells[0]` od bodu `backCells` za středem ostrožny (k šíji), dál pozvolna do
+   * `spreadCells[1]` – ostrožna je výběžek vyšší krajiny za ní. Řeka i potok tečou
+   * zaříznutými údolími – dno `floorCells` od vody, dál stěna `wallFallM` (m na políčko). Ke vsi
+   * krajina klesá – od místa pro vesnici stoupá pozvolna mezi `villageCells` (rovina a louky vsi
+   * zůstanou).
+   */
+  upland: {
+    backCells: 16,
+    spreadCells: [20, 52],
+    floorCells: 2,
+    wallFallM: 10,
+    villageCells: [22, 40],
+  },
 } as const;
 
-/**
- * Trasa řeky: přirážka za blízkost okraje mapy (pás políček a cena na políčko pásu) a přitažení
- * ke vsi – dál než `drawFromCells` od vsi je krok dražší o 1 na `drawCells`, nejvýš `drawMax` ×.
- */
+/** Odstup plošiny ostrožny soutoku od vody (políčka) pro výšku `heightM` – čelo se vejde. */
+export function confluenceGap(heightM: number): number {
+  return SPUR.bankGap + Math.max(0, heightM - CONFLUENCE.bankWallM) / CONFLUENCE.faceFallM;
+}
+
+/** Trasa řeky: přirážka za blízkost okraje mapy (pás políček a cena na políčko pásu). */
 const RIVER_ROUTE = {
   edgeCells: 14,
   edgeCost: 0.4,
-  drawFromCells: RIVER.villageMinCells + 10,
-  drawCells: 15,
-  drawMax: 3,
 } as const;
 
 const M = { maxBedDrop: 0.7 * RIVER.valleySlope, mapMargin: 4 } as const;
@@ -160,18 +194,6 @@ export function borderDistance(i: number, size: number): number {
  */
 export function edgePenalty(i: number, size: number): number {
   return Math.max(0, RIVER_ROUTE.edgeCells - borderDistance(i, size)) * RIVER_ROUTE.edgeCost;
-}
-
-/**
- * Řeka vede kolem vsi, ne daleko u okraje mapy: krok dál než `drawFromCells` od vsi je dražší
- * (nejvýš `drawMax` ×) – přístaviště a brod jsou pak ze vsi na dosah.
- */
-function villageDraw(i: number, size: number, village: Cell): number {
-  const d = length2((i % size) - village.x, Math.floor(i / size) - village.y);
-  return Math.min(
-    RIVER_ROUTE.drawMax,
-    1 + Math.max(0, d - RIVER_ROUTE.drawFromCells) / RIVER_ROUTE.drawCells,
-  );
 }
 
 /** Políčka souše dosažitelná z bodu po souši (4-sousedství) – strana vody s tímto bodem. */
@@ -691,42 +713,88 @@ function villageKeep(x: number, y: number, village: Cell): number {
 
 // ── Ostrožna ─────────────────────────────────────────────────────────────────────────────────
 
-/** Naplánovaná ostrožna nad vodou – plocha nahoře, šíje a hřbet do vnitrozemí. */
-interface SpurPlan {
-  readonly kind: 'ford-hill' | 'confluence';
+/**
+ * Naplánovaná ostrožna nad vodou – plocha nahoře, šíje a hřbet do vnitrozemí. Druh jako
+ * `Promontory.kind`: vyvýšenina nad brodem, soutok, nebo ostrožna v ústí horského průsmyku
+ * (`relief.ts` – `addPassHill`).
+ */
+export interface SpurPlan {
+  readonly kind: Exclude<Promontory['kind'], 'meander' | 'stream-confluence'>;
   readonly center: Cell;
   /** Jednotkový směr od vody do vnitrozemí (k šíji). */
   readonly dir: Cell;
   /** Výška plochy (m) a hladina, nad kterou se měří. */
   readonly top: number;
   readonly reference: number;
+  /** Svah od okraje plošiny (m na políčko); chybí = `SPUR.fallM`. */
+  readonly faceFallM?: number;
+  /** Spád hřbetu za šíjí (m na políčko); chybí = `SPUR.ridgeFallM`. */
+  readonly ridgeFallM?: number;
+  /**
+   * Poloosy plošiny podél a napříč (políčka); chybí = `SPUR.halfLength` / `halfWidth` (větší
+   * plošina skalní ostrožny podoby Loket – `meander-spur.ts`).
+   */
+  readonly halfLength?: number;
+  readonly halfWidth?: number;
+  /**
+   * Tvar terénu už dal průchod typu (skalní ostrožna v meandru – `meander-spur.ts`, `sculptMassif`):
+   * `addSkeletonSpur` terén nemění, jen přidá stěny u vody a popis ostrožny.
+   */
+  readonly sculpted?: boolean;
 }
 
-/** Výška tvaru ostrožny v bodě (m) – plocha, svahy, hřbet k šíji. */
-function spurHeight(spur: SpurPlan, x: number, y: number): number {
+/** Rozměry plošiny ostrožny (poloosy, políčka) – volitelné, jinak `SPUR`. */
+export type SpurSize = Pick<SpurPlan, 'halfLength' | 'halfWidth'>;
+
+/** Poloosy plošiny ostrožny – podél (`a`) a napříč (`b`). */
+function axesOf(size: SpurSize): { a: number; b: number } {
+  return { a: size.halfLength ?? SPUR.halfLength, b: size.halfWidth ?? SPUR.halfWidth };
+}
+
+/** Souřadnice bodu vůči ostrožně (políčka): `u` podél osy (do vnitrozemí kladně), `v` napříč. */
+function spurAxes(spur: Pick<SpurPlan, 'center' | 'dir'>, x: number, y: number): Cell {
   const dx = x - spur.center.x;
   const dy = y - spur.center.y;
-  const u = dx * spur.dir.x + dy * spur.dir.y;
-  const v = -dx * spur.dir.y + dy * spur.dir.x;
-  const e = length2(u / SPUR.halfLength, v / SPUR.halfWidth);
-  const outside = Math.max(0, e - 1) * Math.min(SPUR.halfLength, SPUR.halfWidth);
-  let shape = spur.top - SPUR.fallM * outside;
+  return { x: dx * spur.dir.x + dy * spur.dir.y, y: -dx * spur.dir.y + dy * spur.dir.x };
+}
+
+/** Leží bod na plošině (tam se terén srovná – i sníží)? */
+function onPlateau(spur: SpurPlan, x: number, y: number): boolean {
+  const { x: u, y: v } = spurAxes(spur, x, y);
+  const { a, b } = axesOf(spur);
+  return length2(u / a, v / b) <= 1;
+}
+
+/** Výška tvaru ostrožny v bodě (m) – rovná plošina, svahy, šíje s předhradím a hřbet. */
+function spurHeight(spur: SpurPlan, x: number, y: number): number {
+  const { x: u, y: v } = spurAxes(spur, x, y);
+  const { a, b } = axesOf(spur);
+  const e = length2(u / a, v / b);
+  const outside = Math.max(0, e - 1) * Math.min(a, b);
+  let shape = spur.top - (spur.faceFallM ?? SPUR.fallM) * outside;
   if (u > 0) {
-    const du = Math.max(0, u - SPUR.halfLength - SPUR.ridgeLength);
+    const du = Math.max(0, u - a);
+    const fall =
+      SPUR.neckFallM * Math.min(du, SPUR.neckLength) +
+      (spur.ridgeFallM ?? SPUR.ridgeFallM) * Math.max(0, du - SPUR.neckLength);
     const dv = Math.max(0, Math.abs(v) - SPUR.neckHalfWidth);
-    shape = Math.max(shape, spur.top - SPUR.fallM * dv - SPUR.ridgeFallM * du);
+    shape = Math.max(shape, spur.top - SPUR.fallM * dv - fall);
   }
   return shape;
 }
 
 /** Dosah tvaru ostrožny od středu (políčka) – dál terén nezvedá. */
 function spurReach(spur: SpurPlan, ground: number): number {
-  const rise = Math.max(0, spur.top - ground);
-  return SPUR.halfLength + SPUR.ridgeLength + rise / SPUR.ridgeFallM + 1;
+  const rise = Math.max(0, spur.top - SPUR.neckFallM * SPUR.neckLength - ground);
+  return axesOf(spur).a + SPUR.neckLength + rise / (spur.ridgeFallM ?? SPUR.ridgeFallM) + 1;
 }
 
-/** Zvedne souš do tvaru ostrožny (terén nikdy nesníží, vodu nemění, rovinu vsi ne). */
-function sculptSpur(terrain: Terrain, water: Uint8Array, spur: SpurPlan): void {
+/**
+ * Tvar ostrožny do terénu: plošinu srovná (vyšší terén sníží, nižší zvedne), jinde souš jen
+ * zvedne – kde je vnitrozemí výš než plošina, šíje s předhradím navazuje na terén okolí. Vodu
+ * nemění, rovinu vsi ne.
+ */
+export function sculptSpur(terrain: Terrain, water: Uint8Array, spur: SpurPlan): void {
   const { size, heights, villageSite } = terrain;
   const { min } = reliefOf(heights);
   const reach = Math.ceil(spurReach(spur, min));
@@ -744,27 +812,132 @@ function sculptSpur(terrain: Terrain, water: Uint8Array, spur: SpurPlan): void {
       if (water[i]) continue;
       const shape = spurHeight(spur, x, y);
       const h = heights[i]!;
-      if (shape <= h) continue;
+      if (shape <= h && !onPlateau(spur, x, y)) continue;
       heights[i] = h + (shape - h) * villageKeep(x, y, villageSite);
     }
   }
 }
 
 /**
- * Plocha ostrožny leží za rovinou kolem vsi (tam, kde ji úpravy terénu mění naplno) – hřbet
- * k vesnici smí, rovina vsi ho utlumí.
+ * Vyšší krajina kolem ostrožny soutoku (`CONFLUENCE.upland`): krajina kolem ostrožny stoupne jako
+ * celek k výšce plošiny (o rozdíl plošiny a průměru terénu pod ní, ke vsi a do dálky méně) a řeka
+ * i potok se do ní zaříznou – u vody souš stoupne jen po stěnu údolí. Ostrožna je tak výběžek
+ * vyšší krajiny mezi dvěma údolími, šíje navazuje na terén za ní. Vodu nemění. Stoupnutí krajiny
+ * jde do `Terrain.tilt` (úrodnost ho nepočítá, jako náběh průsmyku) – úrodnost vidí údolí jako
+ * zářez do původního terénu.
  */
-function spurClearOfVillage(center: Cell, terrain: Terrain): boolean {
-  return cellDistance(center, terrain.villageSite) >= RIVER.villageKeep[1] + 1;
+function raiseUpland(terrain: Terrain, spur: SpurPlan): void {
+  const { size, heights, water, villageSite } = terrain;
+  const U = CONFLUENCE.upland;
+  const { plateau } = spurProbes(spur.center, spur.dir, spur);
+  let ground = 0;
+  for (const p of plateau) ground += heightAt(heights, size, p);
+  const lift = spur.top - ground / plateau.length;
+  if (lift <= 0) return;
+  const waterDistance = distanceToMask(water, size);
+  const tilt = terrain.tilt ?? new Float32Array(size * size);
+  const core = {
+    x: spur.center.x + spur.dir.x * U.backCells,
+    y: spur.center.y + spur.dir.y * U.backCells,
+  };
+  for (let i = 0; i < heights.length; i++) {
+    if (water[i]) continue;
+    const p = { x: i % size, y: Math.floor(i / size) };
+    const spread = 1 - smoothstep(U.spreadCells[0], U.spreadCells[1], cellDistance(p, core));
+    if (spread <= 0) continue;
+    const village = smoothstep(U.villageCells[0], U.villageCells[1], cellDistance(p, villageSite));
+    const broad = lift * spread * village;
+    const rise = Math.min(broad, U.wallFallM * Math.max(0, waterDistance[i]! - U.floorCells));
+    heights[i] = heights[i]! + rise;
+    // Úrodnost vidí krajinu bez stoupnutí, stěnu údolí jako svah (hřbítek výšky min(rise, broad − rise)).
+    tilt[i] = tilt[i]! + Math.max(0, 2 * rise - broad);
+  }
+  terrain.tilt = tilt;
 }
 
-/** Obrys plochy ostrožny z upraveného terénu (32 paprsků), šíje a plocha. */
-function describeSpur(terrain: Terrain, spur: SpurPlan): Promontory {
+/** Body okraje plošiny (elipsa, 24 bodů) se středem a body předhradí (políčka). */
+function spurProbes(
+  center: Cell,
+  dir: Cell,
+  size: SpurSize = {},
+): { plateau: Cell[]; neck: Cell[] } {
+  const { a: halfLength, b: halfWidth } = axesOf(size);
+  const at = (u: number, v: number): Cell => ({
+    x: center.x + dir.x * u - dir.y * v,
+    y: center.y + dir.y * u + dir.x * v,
+  });
+  const plateau = [center];
+  const PROBES = 24;
+  for (let j = 0; j < PROBES; j++) {
+    const a = (2 * Math.PI * j) / PROBES;
+    plateau.push(at(halfLength * detCos(a), halfWidth * detSin(a)));
+  }
+  const neck: Cell[] = [];
+  for (const t of [0.5, 1]) {
+    for (const side of [-1, 0, 1]) {
+      neck.push(at(halfLength + t * SPUR.neckLength, side * SPUR.neckHalfWidth));
+    }
+  }
+  return { plateau, neck };
+}
+
+/**
+ * Vejde se ostrožna? Plošina celá na souši (aspoň `waterGap` od vody) aspoň `mapMargin` od okraje
+ * mapy, předhradí na souši na mapě a obojí mimo jiné ostrožny krajiny. Rovina vsi: `'full'` =
+ * plošina i předhradí za ní (úpravy terénu tam mění terén naplno, plošina celá rovná),
+ * `'partial'` = plošina aspoň `SPUR.villageCells` a předhradí `SPUR.neckVillageCells` od vsi (kraj
+ * plošiny u vsi vystoupá pozvolna, kolik zbude rovné, ohlídá kontrola typu); null = nevejde se.
+ */
+export function spurFit(
+  terrain: Terrain,
+  waterDistance: Float32Array,
+  center: Cell,
+  dir: Cell,
+  waterGap: number,
+  spurSize: SpurSize = {},
+): 'full' | 'partial' | null {
+  const { size, villageSite } = terrain;
+  const { plateau, neck } = spurProbes(center, dir, spurSize);
+  const keep = RIVER.villageKeep[1];
+  const edge = (p: Cell): number => Math.min(p.x, p.y, size - 1 - p.x, size - 1 - p.y);
+  let full = true;
+  for (const p of plateau) {
+    if (edge(p) < M.mapMargin || waterDistance[cellIndex(p, size)]! < waterGap) return null;
+    const village = cellDistance(p, villageSite);
+    if (village < SPUR.villageCells) return null;
+    if (village < keep) full = false;
+  }
+  for (const p of neck) {
+    if (edge(p) < 0 || waterDistance[cellIndex(p, size)]! < 1) return null;
+    const village = cellDistance(p, villageSite);
+    if (village < SPUR.neckVillageCells) return null;
+    if (village < keep) full = false;
+  }
+  if (!clearOfPromontories(terrain, center, axesOf(spurSize).a)) return null;
+  return full ? 'full' : 'partial';
+}
+
+/** Leží bod `q` na plošině rozšířené o `grow` políček? */
+export function nearPlateau(
+  spur: Pick<SpurPlan, 'center' | 'dir' | 'halfLength' | 'halfWidth'>,
+  q: Cell,
+  grow: number,
+): boolean {
+  const { x: u, y: v } = spurAxes(spur, q.x, q.y);
+  const { a, b } = axesOf(spur);
+  return length2(u / (a + grow), v / (b + grow)) < 1;
+}
+
+/**
+ * Obrys plošiny ostrožny z upraveného terénu (32 paprsků od středu – místa nejvýš
+ * `plateauDropM` pod a nad výškou plochy, k šíji jen po konec elipsy), šíje a plocha.
+ */
+export function describeSpur(terrain: Terrain, spur: SpurPlan): Promontory {
   const { heights, size } = terrain;
-  const edge = spur.top - 2;
   const outline: Cell[] = [];
   const RAYS = 32;
-  const limit = Math.max(SPUR.halfLength, SPUR.halfWidth) + 2;
+  const { a: halfLength, b: halfWidth } = axesOf(spur);
+  const limit = Math.max(halfLength, halfWidth) + 2;
   for (let j = 0; j < RAYS; j++) {
     const a = (2 * Math.PI * j) / RAYS;
     const cx = detCos(a);
@@ -773,7 +946,8 @@ function describeSpur(terrain: Terrain, spur: SpurPlan): Promontory {
     for (; r < limit; r += 0.1) {
       const p = { x: spur.center.x + cx * (r + 0.1), y: spur.center.y + cy * (r + 0.1) };
       const u = (p.x - spur.center.x) * spur.dir.x + (p.y - spur.center.y) * spur.dir.y;
-      if (heightAt(heights, size, p) < edge || u > SPUR.halfLength) break;
+      if (Math.abs(heightAt(heights, size, p) - spur.top) > SPUR.plateauDropM) break;
+      if (u > halfLength) break;
     }
     outline.push({ x: spur.center.x + cx * r, y: spur.center.y + cy * r });
   }
@@ -783,8 +957,8 @@ function describeSpur(terrain: Terrain, spur: SpurPlan): Promontory {
     area += p.x * q.y - q.x * p.y;
   });
   const neckAt = {
-    x: spur.center.x + spur.dir.x * SPUR.halfLength,
-    y: spur.center.y + spur.dir.y * SPUR.halfLength,
+    x: spur.center.x + spur.dir.x * halfLength,
+    y: spur.center.y + spur.dir.y * halfLength,
   };
   const across = { x: -spur.dir.y, y: spur.dir.x };
   return {
@@ -818,9 +992,15 @@ function spurBanks(
 ): { left: Float64Array; right: Float64Array } {
   const left = new Float64Array(points.length);
   const right = new Float64Array(points.length);
-  const reach = SPUR.halfLength + SPUR.halfWidth + 4;
   points.forEach((p, k) => {
-    if (!spurs.some((s) => cellDistance(p, s.center) <= reach)) return;
+    if (
+      !spurs.some((s) => {
+        const { a, b } = axesOf(s);
+        return cellDistance(p, s.center) <= a + b + 4;
+      })
+    ) {
+      return;
+    }
     for (const side of [1, -1] as const) {
       const half = side > 0 ? p.left : p.right;
       const probe = {
@@ -834,7 +1014,7 @@ function spurBanks(
   return { left, right };
 }
 
-// ── Řeka vedle potoka (splavná řeka, vyvýšenina nad brodem) ─────────────────────────────────────
+// ── Řeka vedle potoka (vyvýšenina nad brodem) ─────────────────────────────────────
 
 /** Zakázaná políčka a místo kolem pro trasu řeky. */
 interface Constraints {
@@ -869,56 +1049,6 @@ function promontoryRadius(p: Promontory): number {
 }
 
 /**
- * Trasa řeky po straně potoka s místem pro vesnici: od náhodného okraje k jinému okraji mapy,
- * nízko položenými místy (údolími), daleko od vsi i od potoka. Vrací políčka trasy, nebo null.
- */
-function routeSideRiver(terrain: Terrain, c: Constraints, random: Random): Cell[] | null {
-  const { size, heights } = terrain;
-  const { min, max } = reliefOf(heights);
-  const relief = Math.max(1, max - min);
-  const allowed = new Uint8Array(size * size);
-  for (let i = 0; i < allowed.length; i++) {
-    const p = { x: i % size, y: Math.floor(i / size) };
-    allowed[i] = c.side[i] && roomAt(terrain, c, p) >= 0 ? 1 : 0;
-  }
-  const entries: number[] = [];
-  for (let i = 0; i < allowed.length; i++) {
-    if (allowed[i] && borderSides(i, size) !== 0) entries.push(i);
-  }
-  const span = RIVER.minSpan * size;
-  for (let attempt = 0; attempt < 8 && entries.length > 0; attempt++) {
-    const entry = entries[Math.floor(random.next() * entries.length)]!;
-    const entrySides = borderSides(entry, size);
-    const ex = entry % size;
-    const ey = Math.floor(entry / size);
-    const path = cheapestPath(
-      size,
-      [entry],
-      (from, to, length) => {
-        if (!allowed[to]) return Infinity;
-        const near = Math.max(0, 2 * RIVER.streamGapCells - c.streamDistance[to]!);
-        return (
-          length *
-            (1 +
-              (4 * (heights[to]! - min)) / relief +
-              edgePenalty(to, size) +
-              (1.5 * near) / RIVER.streamGapCells) *
-            villageDraw(to, size, terrain.villageSite) +
-          4 * Math.abs(heights[to]! - heights[from]!)
-        );
-      },
-      (i) =>
-        allowed[i] === 1 &&
-        (borderSides(i, size) & entrySides) === 0 &&
-        borderSides(i, size) !== 0 &&
-        length2((i % size) - ex, Math.floor(i / size) - ey) >= span,
-    );
-    if (path) return path.map((i) => ({ x: i % size, y: Math.floor(i / size) }));
-  }
-  return null;
-}
-
-/**
  * Řeka se nedotkne potoka (kromě ústí u soutoku) a vsi se vyhne – vodní políčka i osa aspoň
  * `villageMinCells − 2` od místa pro vesnici (meandry a vyhlazení trasy smí kousek blíž).
  */
@@ -942,133 +1072,6 @@ function riverWaterOk(
   return true;
 }
 
-/** Osa řeky po proudu – od vyššího konce. */
-function downstream(base: Cell[], terrain: Terrain): Cell[] {
-  const { heights, size } = terrain;
-  if (heightAt(heights, size, base[0]!) < heightAt(heights, size, base.at(-1)!)) base.reverse();
-  return base;
-}
-
-/** Vyvýšenina nad brodem: brod na řece a ostrožna kus od něj na břehu, kde se vejde. */
-interface FordHill {
-  readonly ford: number;
-  readonly spur: Omit<SpurPlan, 'top' | 'reference'>;
-}
-
-function planFordHill(
-  terrain: Terrain,
-  c: Constraints,
-  samples: readonly ChannelSample[],
-  water: Uint8Array,
-  random: Random,
-): FordHill | null {
-  const { size, heights } = terrain;
-  const total = samples.at(-1)!.s;
-  const allWater = new Uint8Array(size * size);
-  for (let i = 0; i < allWater.length; i++) allWater[i] = terrain.water[i] || water[i] ? 1 : 0;
-  const waterDistance = distanceToMask(allWater, size);
-  const offset = FORD_HILL.alongCells;
-  let best: (FordHill & { score: number }) | null = null;
-  for (let f = 0; f < samples.length; f += 4) {
-    const sf = samples[f]!.s;
-    if (sf < RIVER.fordSpan[0] * total || sf > RIVER.fordSpan[1] * total) continue;
-    for (const along of [offset, -offset]) {
-      const k = samples.findIndex((p) => p.s >= sf + along);
-      if (k < 0) continue;
-      const p = samples[k]!;
-      for (const side of [1, -1] as const) {
-        const half = side > 0 ? p.left : p.right;
-        const n = { x: -p.ty * side, y: p.tx * side };
-        const d = half + SPUR.bankGap + SPUR.halfLength;
-        const center = { x: p.x + n.x * d, y: p.y + n.y * d };
-        const plan = { kind: 'ford-hill' as const, center, dir: n };
-        const margin = SPUR.halfLength + M.mapMargin;
-        if (
-          center.x < margin ||
-          center.y < margin ||
-          center.x > size - 1 - margin ||
-          center.y > size - 1 - margin
-        ) {
-          continue;
-        }
-        // Plocha na souši daleko od potoka i jiných částí řeky (jen tento břeh).
-        if (waterDistance[cellIndex(center, size)]! < SPUR.halfLength + SPUR.bankGap - 0.5) {
-          continue;
-        }
-        if (c.streamDistance[cellIndex(center, size)]! < SPUR.halfLength + 6) continue;
-        if (!spurClearOfVillage(center, terrain)) continue;
-        let otherPart = false;
-        for (const q of samples) {
-          if (Math.abs(q.s - p.s) > 12 && cellDistance(q, center) < SPUR.halfLength + 6) {
-            otherPart = true;
-            break;
-          }
-        }
-        if (otherPart) continue;
-        const score =
-          heightAt(heights, size, center) -
-          heightAt(heights, size, samples[f]!) +
-          random.next() * 2;
-        if (!best || score > best.score) best = { ford: f, spur: plan, score };
-      }
-    }
-  }
-  return best ? { ford: best.ford, spur: best.spur } : null;
-}
-
-/**
- * Splavná řeka nebo řeka s vyvýšeninou nad brodem: nový tok vedle potoka na straně vsi, od
- * okraje k okraji. Mění terén na místě (výšky, voda) a vrací ho s osou řeky (a ostrožnou nad
- * brodem); když se řeka nevejde, vrací terén beze změny bez řeky – pokus pak neprojde
- * kontrolou typu.
- */
-export function addSideRiver(
-  terrain: Terrain,
-  seed: number,
-  options: { readonly floodplainCells: number; readonly fordHill: boolean },
-): Terrain {
-  const random = createRandom(seed);
-  const look = riverLook(random, terrain.stream);
-  const heightM = range(random, FORD_HILL.heightM);
-  const c = constraintsOf(terrain);
-  const path = routeSideRiver(terrain, c, random);
-  if (!path) return terrain;
-  const base = downstream(smoothPolyline(path, terrain.size), terrain);
-  // Meandr jen do místa, které zbude kolem břehů širší řeky.
-  const slack = MEANDER_SLACK_CELLS - maxHalfCells(look);
-  const samples = shapeChannel(base, look, terrain.size, (p) => roomAt(terrain, c, p) + slack);
-  if (selfTouching(samples)) return terrain;
-  let hill: FordHill | null = null;
-  if (options.fordHill) {
-    hill = planFordHill(
-      terrain,
-      c,
-      samples,
-      rasterize(samples, terrain.heights, terrain.size),
-      random,
-    );
-    if (!hill) return terrain;
-  }
-  const fords = chooseFords(samples, random, () => true, hill ? hill.ford : null);
-  placeFords(samples, fords);
-  const water = rasterize(samples, terrain.heights, terrain.size);
-  if (!riverWaterOk(terrain, c, water, samples)) return terrain;
-  const levels = carveRiver({
-    terrain,
-    samples,
-    water,
-    valleyFrom: water,
-    fixedBed: () => null,
-    bedFloor: -Infinity,
-    floodplainCells: options.floodplainCells,
-  });
-  const spurs: SpurPlan[] = [];
-  if (hill) {
-    spurs.push({ ...hill.spur, top: levels[hill.ford]! + heightM, reference: levels[hill.ford]! });
-  }
-  return finishRiver(terrain, samples, water, levels, spurs, terrain.stream);
-}
-
 /**
  * Dokončení řeky: voda do terénu, ostrožny, stěny u vody, výšky znovu od nejnižšího políčka
  * (dno řeky bývá pod potokem) a ostrožny do dat krajiny.
@@ -1084,7 +1087,10 @@ function finishRiver(
 ): Terrain {
   const { heights } = terrain;
   for (let i = 0; i < water.length; i++) if (water[i]) terrain.water[i] = 1;
-  for (const spur of spurs) sculptSpur(terrain, terrain.water, spur);
+  for (const spur of spurs) {
+    if (spur.kind === 'confluence') raiseUpland(terrain, spur);
+    sculptSpur(terrain, terrain.water, spur);
+  }
   const banks = spurBanks(terrain, samples, levels, spurs);
   const streamSamples = stream.map((p, k) => ({
     x: p.x,
@@ -1133,13 +1139,35 @@ function finishRiver(
 // ── Soutok ───────────────────────────────────────────────────────────────────────────────────
 
 /** Směr osy toku od bodu `k` o `cells` políček podél osy (dopředu kladně, dozadu záporně). */
-function directionAlong(points: readonly Cell[], k: number, cells: number): Cell {
+export function directionAlong(points: readonly Cell[], k: number, cells: number): Cell {
   const steps = Math.round(Math.abs(cells) / SAMPLE_STEP);
   const j = Math.min(points.length - 1, Math.max(0, k + Math.sign(cells) * steps));
   const dx = points[j]!.x - points[k]!.x;
   const dy = points[j]!.y - points[k]!.y;
   const length = length2(dx, dy) || 1;
   return { x: dx / length, y: dy / length };
+}
+
+/**
+ * Střed ostrožny nad soutokem `j` na ose klínu `dir` (políčka) – nejblíž soutoku, kde se plošina
+ * vejde mezi oba toky (`spurFit`, aspoň `SPUR.bankGap` od vody), nejvýš `CONFLUENCE.maxCells`
+ * od soutoku; null = nevejde se.
+ */
+function confluenceSpot(
+  terrain: Terrain,
+  waterDistance: Float32Array,
+  j: Cell,
+  dir: Cell,
+  gap: number,
+): Cell | null {
+  let partial: Cell | null = null;
+  for (let d = SPUR.halfLength; d <= CONFLUENCE.maxCells; d += 0.5) {
+    const p = { x: j.x + dir.x * d, y: j.y + dir.y * d };
+    const fit = spurFit(terrain, waterDistance, p, dir, gap);
+    if (fit === 'full') return p;
+    if (fit === 'partial') partial ??= p;
+  }
+  return partial;
 }
 
 /**
@@ -1174,7 +1202,7 @@ export function addConfluence(terrain: Terrain, seed: number): Terrain {
     }
     if (clear) candidates.push(k);
   }
-  for (let attempt = 0; attempt < 6 && candidates.length > 0; attempt++) {
+  for (let attempt = 0; attempt < CONFLUENCE.junctionTries && candidates.length > 0; attempt++) {
     const pick = Math.floor(random.next() * candidates.length);
     const junction = candidates.splice(pick, 1)[0]!;
     const result = tryConfluence(terrain, c, junction, look, heightM, random);
@@ -1348,17 +1376,14 @@ function tryConfluence(
   const allWater = new Uint8Array(size * size);
   for (let i = 0; i < allWater.length; i++) allWater[i] = terrain.water[i] || water[i] ? 1 : 0;
   const waterDistance = distanceToMask(allWater, size);
-  let center: Cell | null = null;
-  for (let d = 4; d <= 16; d += 0.5) {
-    const p = { x: j.x + dir.x * d, y: j.y + dir.y * d };
-    if (waterDistance[cellIndex(p, size)]! >= SPUR.halfWidth + SPUR.bankGap) {
-      center = p;
-      break;
-    }
-  }
+  const center = confluenceSpot(terrain, waterDistance, j, dir, confluenceGap(heightM));
   if (!center) return null;
-  const spurPlan = { kind: 'confluence' as const, center, dir };
-  if (!spurClearOfVillage(center, terrain)) return null;
+  const spurPlan = {
+    kind: 'confluence' as const,
+    center,
+    dir,
+    faceFallM: CONFLUENCE.faceFallM,
+  };
   narrowLowerCourse(terrain, stream, junction, water);
   const levels = carveRiver({
     terrain,
@@ -1418,167 +1443,27 @@ function withSpurBanks(
 }
 
 /**
- * Soutok na kostře (world-skeleton.md – Mapa z kostry, prémie na kostře): potok mapy už ústí do
- * řeky kostry (přítok), průchod přidá ostrožnu (`SPUR`, výška `CONFLUENCE.heightM` nad hladinou
- * řeky v soutoku) v úhlu mezi potokem a řekou nad ústím potoka – nejdřív v klínu proti proudu
- * řeky, když se tam nevejde (voda, okraj, rovina vsi), v klínu po proudu. Řeka ani potok se
- * nemění, jen dostanou stěny u ostrožny. Mění terén na místě; když se ostrožna nevejde, vrací
- * terén beze změny (pokus neprojde kontrolou typu).
+ * Ostrožna na hotové mapě (z kostry, i průsmyk – `relief.ts`): tvar do terénu, stěny u řek
+ * a potoka (osy se nemění) a popis do dat krajiny. Mění terén na místě.
  */
-export function addSkeletonConfluence(terrain: Terrain, seed: number): Terrain {
-  const river = terrain.rivers?.[0];
-  const stream = terrain.stream;
-  if (!river || river.length < 2 || stream.length < 2) return terrain;
-  const random = createRandom(seed);
-  const heightM = range(random, CONFLUENCE.heightM);
-  const { size } = terrain;
-  const mouth = stream.length - 1;
-  const j = stream[mouth]!;
-  let junction = 0;
-  river.forEach((p, k) => {
-    if (cellDistance(p, j) < cellDistance(river[junction]!, j)) junction = k;
-  });
-  const waterDistance = distanceToMask(terrain.water, size);
-  const up = directionAlong(stream, mouth, -8);
-  const center = (along: Cell): { center: Cell; dir: Cell } | null => {
-    const bisector = { x: up.x + along.x, y: up.y + along.y };
-    const length = length2(bisector.x, bisector.y);
-    if (length < 0.2) return null;
-    const dir = { x: bisector.x / length, y: bisector.y / length };
-    for (let d = 4; d <= 16; d += 0.5) {
-      const p = { x: j.x + dir.x * d, y: j.y + dir.y * d };
-      if (waterDistance[cellIndex(p, size)]! < SPUR.halfWidth + SPUR.bankGap) continue;
-      const edge = Math.min(p.x, p.y, size - 1 - p.x, size - 1 - p.y);
-      const clear =
-        edge >= SPUR.halfLength + SPUR.ridgeLength &&
-        spurClearOfVillage(p, terrain) &&
-        clearOfPromontories(terrain, p);
-      return clear ? { center: p, dir } : null;
-    }
-    return null;
-  };
-  // Klín proti proudu řeky (nad soutokem), jinak po proudu.
-  const placed =
-    center(directionAlong(river, junction, -8)) ?? center(directionAlong(river, junction, 8));
-  if (!placed) return terrain;
-  const reference = river[junction]!.level;
-  return addSkeletonSpur(terrain, {
-    kind: 'confluence',
-    center: placed.center,
-    dir: placed.dir,
-    top: reference + heightM,
-    reference,
-  });
-}
-
-/**
- * Ostrožna na mapě z kostry: tvar do terénu, stěny u řek a potoka (osy se nemění) a popis do dat
- * krajiny. Mění terén na místě.
- */
-function addSkeletonSpur(terrain: Terrain, spur: SpurPlan): Terrain {
-  sculptSpur(terrain, terrain.water, spur);
-  terrain.rivers = terrain.rivers!.map((course) => withSpurBanks(terrain, course, [spur]));
+export function addSkeletonSpur(terrain: Terrain, spur: SpurPlan): Terrain {
+  if (spur.kind === 'confluence' && !spur.sculpted) raiseUpland(terrain, spur);
+  if (!spur.sculpted) sculptSpur(terrain, terrain.water, spur);
+  if (terrain.rivers) {
+    terrain.rivers = terrain.rivers.map((course) => withSpurBanks(terrain, course, [spur]));
+  }
   terrain.stream = withSpurBanks(terrain, terrain.stream, [spur]);
   terrain.promontories = [...(terrain.promontories ?? []), describeSpur(terrain, spur)];
   return terrain;
 }
 
-/** Leží ostrožna `center` (políčka) mimo jiné ostrožny krajiny? */
-function clearOfPromontories(terrain: Terrain, center: Cell): boolean {
+/** Leží ostrožna `center` (políčka, poloosa plošiny `halfLength`) mimo jiné ostrožny krajiny? */
+function clearOfPromontories(
+  terrain: Terrain,
+  center: Cell,
+  halfLength: number = SPUR.halfLength,
+): boolean {
   return (terrain.promontories ?? []).every(
-    (q) => cellDistance(center, q.center) >= promontoryRadius(q) + SPUR.halfLength + SPUR.halfWidth,
+    (q) => cellDistance(center, q.center) >= promontoryRadius(q) + halfLength + 4,
   );
-}
-
-// ── Vyvýšenina nad brodem na kostře (premium: 2) ─────────────────────────────────────────────
-
-/** Středy brodů osy – prostřední body souvislých mělčin (jako prvky brodů v `water.ts`). */
-function fordCentersOf(course: readonly StreamPoint[]): number[] {
-  const centers: number[] = [];
-  let start = -1;
-  course.forEach((p, k) => {
-    if (p.shallow && start < 0) start = k;
-    if ((!p.shallow || k === course.length - 1) && start >= 0) {
-      centers.push(Math.round((start + (p.shallow ? k : k - 1)) / 2));
-      start = -1;
-    }
-  });
-  return centers;
-}
-
-/**
- * Vyvýšenina nad brodem na kostře (world-skeleton.md – Mapa z kostry, prémie na kostře): řeka
- * kostry má jediný brod (`SkeletonTerrainOptions.singleFord`), kterým stezka kostry řeku přejde,
- * a průchod přidá ostrožnu `SPUR` s výškou `FORD_HILL.heightM` nad hladinou brodu. Střed leží
- * `FORD_HILL.alongCells` od brodu podél řeky (po proudu i proti němu) na tom břehu, kde se vejde –
- * souš mimo okraj mapy, potok, jiné části řeky, rovinu vsi a jiné ostrožny; ze všech míst tam, kde
- * je terén nejvýš nad brodem (jako `planFordHill`). Řeka ani potok se nemění, jen dostanou stěny
- * u ostrožny. Mění terén na místě; když se ostrožna nevejde, vrací terén beze změny (pokus
- * neprojde kontrolou typu).
- */
-export function addSkeletonFordHill(terrain: Terrain, seed: number): Terrain {
-  const river = terrain.rivers?.[0];
-  if (!river || river.length < 2) return terrain;
-  const fords = fordCentersOf(river);
-  if (fords.length !== 1) return terrain;
-  const ford = fords[0]!;
-  const random = createRandom(seed);
-  const heightM = range(random, FORD_HILL.heightM);
-  const { size, heights, stream } = terrain;
-  const s: number[] = [0];
-  for (let k = 1; k < river.length; k++) s.push(s[k - 1]! + cellDistance(river[k]!, river[k - 1]!));
-  const waterDistance = distanceToMask(terrain.water, size);
-  const margin = SPUR.halfLength + M.mapMargin;
-  const fits = (center: Cell, k: number): boolean => {
-    if (
-      center.x < margin ||
-      center.y < margin ||
-      center.x > size - 1 - margin ||
-      center.y > size - 1 - margin
-    ) {
-      return false;
-    }
-    // Plocha na souši, dál od potoka a jiných částí řeky (jen tento břeh), za rovinou vsi.
-    if (waterDistance[cellIndex(center, size)]! < SPUR.halfLength + SPUR.bankGap - 0.5)
-      return false;
-    const streamGap = stream.some(
-      (q) =>
-        cellDistance(q, center) - Math.max(q.halfWidthLeft, q.halfWidthRight) < SPUR.halfLength + 6,
-    );
-    if (streamGap || !spurClearOfVillage(center, terrain)) return false;
-    if (
-      river.some(
-        (q, j) => Math.abs(s[j]! - s[k]!) > 12 && cellDistance(q, center) < SPUR.halfLength + 6,
-      )
-    ) {
-      return false;
-    }
-    return clearOfPromontories(terrain, center);
-  };
-  let best: { center: Cell; dir: Cell; score: number } | null = null;
-  for (const along of [FORD_HILL.alongCells, -FORD_HILL.alongCells]) {
-    const k = s.findIndex((v) => v >= s[ford]! + along);
-    if (k < 0) continue;
-    const p = river[k]!;
-    const { tx, ty } = tangentAt(river, k);
-    for (const side of [1, -1] as const) {
-      const half = side > 0 ? p.halfWidthLeft : p.halfWidthRight;
-      const dir = { x: -ty * side, y: tx * side };
-      const d = half + SPUR.bankGap + SPUR.halfLength;
-      const center = { x: p.x + dir.x * d, y: p.y + dir.y * d };
-      if (!fits(center, k)) continue;
-      const score =
-        heightAt(heights, size, center) - heightAt(heights, size, river[ford]!) + random.next() * 2;
-      if (!best || score > best.score) best = { center, dir, score };
-    }
-  }
-  if (!best) return terrain;
-  const reference = river[ford]!.level;
-  return addSkeletonSpur(terrain, {
-    kind: 'ford-hill',
-    center: best.center,
-    dir: best.dir,
-    top: reference + heightM,
-    reference,
-  });
 }

@@ -1,10 +1,17 @@
 import { createNoise2D } from 'simplex-noise';
 import { noiseRandom } from '../det-math';
 import { SURFACE_CODES } from '../types';
-import { premiumForestLook, type ForestLook } from '../premium/trees';
 import { heightAtWorld } from '../world';
 import { hashFor, nearVillageSite, seedFor, surfaceCodeAt, type ScatterContext } from './context';
-import { forestSpecies, pickForestLook, type ForestSpecies } from './species';
+import { hasOakForest } from '../premium/catalog';
+import {
+  FLOODPLAIN_BELT_TO_M,
+  floodplainImpostorLook,
+  floodplainLook,
+  forestSpecies,
+  pickForestLook,
+  type ForestSpecies,
+} from './species';
 import { obstacleId, type ObstaclePlacement } from './types';
 
 /** Rozteč kandidátních míst 3D stromů okraje (m) – každé se posune náhodně v rámci své buňky. */
@@ -41,19 +48,21 @@ export function edgeDensityField(seed: number): EdgeDensity {
     Math.min(1.3, Math.max(0.15, 0.55 + 0.9 * clumps(worldX / 45, worldZ / 45)));
 }
 
-/** Společné pro okraj i vnitřek lesa: hustota shluků, skladba druhů a výběr modelu. */
+/**
+ * Společné pro okraj i vnitřek lesa: hustota shluků, skladba druhů a výběr modelu. `floodplain`
+ * = les mapy je lužní les a doubravy (niva – `hasOakForest`, `floodplainLook`), jinak `species`.
+ */
 export interface ForestScatter {
   edgeDensity: EdgeDensity;
   species: ForestSpecies;
-  /** Model stromu podle vah – průměrné krajiny, prémiový typ ho může změnit (doubravy). */
-  look: ForestLook;
+  floodplain: boolean;
 }
 
 export function forestScatter(ctx: ScatterContext): ForestScatter {
   return {
     edgeDensity: edgeDensityField(seedFor(ctx, 'edge-clumps')),
     species: forestSpecies(seedFor(ctx, 'species-clusters')),
-    look: premiumForestLook(ctx.landscape, pickForestLook),
+    floodplain: hasOakForest(ctx.landscape),
   };
 }
 
@@ -68,7 +77,8 @@ function forestSpotFree(ctx: ScatterContext, x: number, z: number): boolean {
 
 /**
  * 3D stromy podél vyhlazené hranice lesa: 2–3 husté řady okraje (zakryjí začátek impostorů),
- * před lesem řidší lem a v louce ojedinělé stromy. Skladba druhů jako ve vnitřku lesa.
+ * před lesem řidší lem a v louce ojedinělé stromy. Skladba druhů jako ve vnitřku lesa; v lužním
+ * lese a doubravách topoly a jilmy u vody, duby na terasách (`floodplainLook`).
  */
 export function edgeTreePlacements(
   ctx: ScatterContext,
@@ -93,11 +103,21 @@ export function edgeTreePlacements(
       if (hash(gx, gz, 3) >= band.chance * density) continue;
       if (!forestSpotFree(ctx, x, z)) continue;
 
-      const weights = forest.species(d, heightAtWorld(l, x, z) / (ctx.maxHeight || 1), x, z);
+      const look = forest.floodplain
+        ? floodplainLook(
+            hash(gx, gz, 6),
+            hash(gx, gz, 5),
+            ctx.stream.nearest(x, z, FLOODPLAIN_BELT_TO_M).bankDistance,
+          )
+        : pickForestLook(
+            hash(gx, gz, 6),
+            forest.species(d, heightAtWorld(l, x, z) / (ctx.maxHeight || 1), x, z),
+            hash(gx, gz, 5),
+          );
       placements.push({
         id: obstacleId('edgeTree', gz * cells + gx),
         kind: 'tree',
-        look: forest.look(hash(gx, gz, 6), weights, hash(gx, gz, 5), x, z),
+        look,
         x,
         z,
         rotation: hash(gx, gz, 7) * Math.PI * 2,
@@ -134,11 +154,17 @@ export function impostorTreePlacements(
       if (hash(gx, gz, 3) >= FULL_CHANCE * (0.15 + 0.85 * ramp) * clump) continue;
       if (!forestSpotFree(ctx, x, z)) continue;
 
-      const weights = forest.species(d, heightAtWorld(l, x, z) / (ctx.maxHeight || 1), x, z);
+      const look = forest.floodplain
+        ? floodplainImpostorLook(hash(gx, gz, 5))
+        : pickForestLook(
+            hash(gx, gz, 4),
+            forest.species(d, heightAtWorld(l, x, z) / (ctx.maxHeight || 1), x, z),
+            hash(gx, gz, 5),
+          );
       placements.push({
         id: obstacleId('impostor', gz * count + gx),
         kind: 'tree',
-        look: forest.look(hash(gx, gz, 4), weights, hash(gx, gz, 5), x, z),
+        look,
         x,
         z,
         rotation: hash(gx, gz, 6) * Math.PI * 2,

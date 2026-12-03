@@ -3,13 +3,23 @@ import { distanceToMask, MinHeap, smoothstep } from './grid';
 import { createRandom, type Random } from './random';
 import { buildStream, heightAt, planStream, SAMPLE_STEP, type ChannelSample } from './stream';
 import { deriveSeed } from './random';
+import { carveGullies, gullyBlockedCells, type Gully } from './gullies';
+import { withStreamFord } from './stream-ford';
+import { placeWetlands, wetlandBlockedCells, type Spring, type Wetland } from './wetlands';
+import { planPromontory, sculptStreamRocks, type PromontoryPlan } from './stream-rocks';
 import {
-  planPromontory,
-  sculptStreamRocks,
-  type PromontoryOptions,
-  type PromontoryPlan,
-} from './stream-rocks';
-import { LANDSCAPE_SIZE, type Promontory, type StreamPoint } from './types';
+  planTributary,
+  sculptConfluenceSpur,
+  STREAM_CONFLUENCE,
+  type TributaryPlan,
+} from './stream-confluence';
+import {
+  LANDSCAPE_SIZE,
+  type MeanderSpurForm,
+  type Promontory,
+  type RiverArm,
+  type StreamPoint,
+} from './types';
 
 /** Vrstva terénu: výšky, potok a místo pro vesnici. */
 export interface Terrain {
@@ -21,6 +31,8 @@ export interface Terrain {
   villageSite: { x: number; y: number };
   /** Osa potoka po proudu s šířkou břehů a hladinou. */
   stream: StreamPoint[];
+  /** Přítok potoka – soutok potoků s ostrožnou (`Landscape.tributary`). */
+  tributary?: StreamPoint[];
   /** Ostrožny (terén 2); terén 1 je nemá. */
   promontories?: Promontory[];
   /** Osa řeky – jen prémiové krajiny s řekou (prémiový průchod terénu, `premium/river.ts`). */
@@ -30,6 +42,24 @@ export interface Terrain {
    * s řekou kostry; čtou se přes `riversOf`.
    */
   rivers?: StreamPoint[][];
+  /** Ramena pásu meandrů říční nivy v `rivers` (`Landscape.riverArms`). */
+  riverArms?: RiverArm[];
+  /**
+   * Podoba zaklesnutých meandrů (`skeleton/meanders.ts` – `incisedBelt`): Loket, nebo Krumlov.
+   * Jen mapa z kostry s `incised`, když se pás vešel; čte ji průchod typu (`premium/meander-spur.ts`).
+   */
+  incisedForm?: MeanderSpurForm;
+  /**
+   * Náběh terénu k průlomu horského průsmyku (m po políčkách, `PassStreamOptions`) – krajina
+   * stoupá k okraji jako celek; úrodnost ho nepočítá (`computeFertility`). Jen terén typu.
+   */
+  tilt?: Float32Array;
+  /** Rokle a strže (terén 2, `gullies.ts`) – osa dna a hloubka; výšky je už mají vyhloubené. */
+  gullies?: readonly Gully[];
+  /** Mokřady v nivě (terén 2, `wetlands.ts`) – mokrá louka a tůňky; tůňky jsou ve `water`. */
+  wetlands?: readonly Wetland[];
+  /** Prameniště (terén 2, `wetlands.ts`) – tůňka ve `water` a stružka k vodě. */
+  springs?: readonly Spring[];
 }
 
 // Místo pro vesnici leží 9–11 políček od potoka: mýtina kolem něj dosáhne k vodě,
@@ -56,22 +86,112 @@ const MAX_SLOPE_M = 2.4;
 
 /**
  * Parametry terénu prémiového typu (`PremiumPass.terrainOptions`); bez nich terén průměrné
- * krajiny. Mění jen meze, ne náhodu – terén s nimi vychází ze stejných losů.
+ * krajiny. Terén s nimi vychází ze stejných losů (průsmyk losuje výšku náběhu z vlastního seedu).
  */
 export interface TerrainOptions {
-  /**
-   * Ostrožna nad zaříznutým meandrem (terén 2) s jinými rozměry a převýšením okolí – „Přirozená
-   * pevnost“ ji chce jistou a velkou.
-   */
-  readonly promontory?: PromontoryOptions;
+  /** Potok z průlomu horského průsmyku – terén k okraji průlomu stoupá a potok z něj teče. */
+  readonly passStream?: PassStreamOptions;
+}
+
+/** Strana okraje mapy: 0 nahoře (y = 0), 1 dole (y = size − 1), 2 vlevo (x = 0), 3 vpravo. */
+export type EdgeSide = 0 | 1 | 2 | 3;
+
+/**
+ * Potok z průlomu horského průsmyku (`premium/relief.ts`, premium-landscapes.md – Horský průsmyk):
+ * terén stoupá k okraji `side` – na okraji o `riseM` (los z vlastního seedu), do mapy klesá na
+ * `rampCells` políček (nahoře rovnoměrně, dole plynule do kotliny) –, potok pramení na okraji
+ * v bodě `along`, prvních `straightCells` políček teče kolmo do mapy (průlom rovně) a dál jako
+ * potok průměrné krajiny k protější straně. Vesnice aspoň `villageEdgeCells` od okraje `side`.
+ * Bez `start` se strana a místo pramene losují jako v průměrné krajině (levý nebo horní okraj).
+ */
+export interface PassStreamOptions {
+  readonly start?: { readonly side: EdgeSide; readonly along: number };
+  readonly riseM: readonly [number, number];
+  readonly rampCells: number;
+  readonly straightCells: number;
+  readonly villageEdgeCells: number;
+}
+
+/** Hloubka políčka od okraje `side` (okraj = 0). */
+export function edgeDepth(side: EdgeSide, x: number, y: number, size: number): number {
+  if (side === 0) return y;
+  if (side === 1) return size - 1 - y;
+  if (side === 2) return x;
+  return size - 1 - x;
+}
+
+/** Index políčka v souřadnici podél okraje `side` a hloubce od něj. */
+function edgeIndex(side: EdgeSide, along: number, depth: number, size: number): number {
+  if (side === 0) return depth * size + along;
+  if (side === 1) return (size - 1 - depth) * size + along;
+  if (side === 2) return along * size + depth;
+  return along * size + size - 1 - depth;
+}
+
+/** Náběh terénu k okraji průlomu (podíl `riseM`; s = hloubka / `rampCells`): u okraje rovnoměrně, k 1 plynule. */
+function passRamp(s: number): number {
+  if (s <= 0) return 1;
+  if (s >= 1) return 0;
+  // Spád rovnoměrný do poloviny, pak k nule plynule (navazuje i sklonem); k = 1 / (1 − ½ · ½).
+  const k = 4 / 3;
+  return s <= 0.5 ? 1 - k * s : k * (1 - s) * (1 - s);
+}
+
+/**
+ * Trasa potoka z průlomu (`PassStreamOptions`): losy strany a místa pramene jako `routeStream`
+ * (zbytek náhody terénu jde stejně), náběh terénu k okraji, kolmý úsek od okraje a dál nejlevnější
+ * cesta k protější straně. Vrací trasu a políčka, kde smí ležet vesnice.
+ */
+function passStreamRoute(
+  seed: number,
+  heights: Float32Array,
+  size: number,
+  relief: number,
+  random: Random,
+  options: PassStreamOptions,
+): { path: number[]; villageAllowed: Uint8Array; tilt: Float32Array } {
+  const horizontal = random.next() < 0.5;
+  const drawn = Math.floor(size * 0.3 + random.next() * size * 0.4);
+  const { side, along } =
+    options.start ??
+    (horizontal ? { side: 2 as const, along: drawn } : { side: 0 as const, along: drawn });
+  const [low, high] = options.riseM;
+  const rise = low + createRandom(deriveSeed(seed, 'pass-stream')).next() * (high - low);
+  const villageAllowed = new Uint8Array(size * size);
+  const tilt = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x;
+      const v = edgeDepth(side, x, y, size);
+      tilt[i] = rise * passRamp(v / options.rampCells);
+      heights[i] = heights[i]! + tilt[i]!;
+      villageAllowed[i] = v >= options.villageEdgeCells ? 1 : 0;
+    }
+  }
+  const head = Array.from({ length: options.straightCells + 1 }, (_, v) =>
+    edgeIndex(side, along, v, size),
+  );
+  const opposite = (side ^ 1) as EdgeSide;
+  const depthOf = (i: number, s: EdgeSide): number =>
+    edgeDepth(s, i % size, Math.floor(i / size), size);
+  const rest = routeStream(heights, size, relief, random, {
+    start: head.at(-1)!,
+    isGoal: (i) => depthOf(i, opposite) === 0,
+    extraCost: (i) => (depthOf(i, side) < options.straightCells ? Infinity : 0),
+  });
+  return { path: [...head.slice(0, -1), ...rest], villageAllowed, tilt };
 }
 
 /**
  * Terén krajiny. Verze 1 se generuje dál bit po bitu stejně; verze 2 (20. 10. 2026) přidá skály
  * u potoka – skalní ostroh v ostrém ohybu, strmý nárazový břeh nebo skalní stěnu na vnější
- * straně oblouků a kde terén dovolí zaříznutý meandr s ostrožnou (`stream-rocks.ts`). Náhoda
- * verze 2 jde z vlastního generátoru – bez ostrožny je osa potoka stejná jako ve verzi 1.
- * Parametry prémiového typu (`options`) mění jen meze ostrožny; bez nich je terén průměrné krajiny.
+ * straně oblouků a kde terén dovolí zaříznutý meandr s ostrožnou (`stream-rocks.ts`), a od 29. 11.
+ * 2026 i rokle a strže na delších svazích (`gullies.ts`) a mokřady v nivě s prameništi
+ * (`wetlands.ts`), od 2. 12. 2026 na části map bez smyčky soutok potoků s ostrožnou
+ * (`stream-confluence.ts`). Náhoda verze 2 jde z vlastních
+ * generátorů – bez ostrožny je osa potoka stejná jako ve verzi 1.
+ * Parametry prémiového typu (`options`) dají potok z průlomu horského průsmyku (`passStream`);
+ * bez nich je terén průměrné krajiny.
  */
 export function generateTerrain(
   seed: number,
@@ -81,16 +201,34 @@ export function generateTerrain(
   if (version !== 1 && version !== 2) {
     throw new RangeError(`Neznámá verze vrstvy terénu: ${String(version)}`);
   }
+  // Soutok jen v průměrné krajině – když se ostrožna nakonec nevejde, terén znovu bez něj
+  // (bit po bitu jako mapa bez soutoku).
+  return buildTerrain(seed, version, options, true) ?? buildTerrain(seed, version, options, false)!;
+}
+
+/**
+ * Terén ze seedu; s `confluence` zkusí soutok potoků s ostrožnou (mapa bez smyčky, los
+ * `STREAM_CONFLUENCE.chance` z vlastního seedu) – null = přítok vyšel, ale ostrožna ne.
+ */
+function buildTerrain(
+  seed: number,
+  version: 1 | 2,
+  options: TerrainOptions,
+  confluence: boolean,
+): Terrain | null {
   const size = LANDSCAPE_SIZE;
   const { random, relief, heights } = terrainStart(seed, size);
-  const path = routeStream(heights, size, relief, random);
+  const pass = options.passStream
+    ? passStreamRoute(seed, heights, size, relief, random, options.passStream)
+    : null;
+  const path = pass ? pass.path : routeStream(heights, size, relief, random);
   const plan = planStream(path, heights, size, random);
   let { samples, water } = buildStream(plan, heights, size, null)!;
-  const villageSite = chooseVillageSite(heights, water, size, random);
+  const villageSite = chooseVillageSite(heights, water, size, random, pass?.villageAllowed);
   const rocks = version === 2 ? createRandom(deriveSeed(seed, 'stream-rocks')) : null;
   let promontory: PromontoryPlan | null = null;
   if (rocks) {
-    promontory = planPromontory(plan, heights, size, villageSite, rocks, options.promontory);
+    promontory = planPromontory(plan, heights, size, villageSite, rocks);
     const looped = promontory ? buildStream(plan, heights, size, promontory.loop) : null;
     if (looped && siteKeepsWater(looped.water, size, villageSite)) {
       samples = looped.samples;
@@ -99,9 +237,35 @@ export function generateTerrain(
       promontory = null;
     }
   }
+  // Soutok potoků (landscape.md – Místa pro hrad v průměrné krajině) – vlastní náhoda, nikdy se
+  // smyčkou ani s průsmykem; ostatní losy se nepohnou.
+  let tributary: TributaryPlan | null = null;
+  if (rocks && confluence && !promontory && !pass) {
+    const own = createRandom(deriveSeed(seed, 'stream-confluence'));
+    if (own.next() < STREAM_CONFLUENCE.chance) {
+      tributary = planTributary(samples, water, heights, size, villageSite, own, (goal) =>
+        routeStream(heights, size, relief, own, goal),
+      );
+      if (tributary) {
+        const both = Uint8Array.from(water, (v, i) => v | tributary!.water[i]!);
+        if (!siteKeepsWater(both, size, villageSite)) tributary = null;
+      }
+    }
+  }
   flattenAround(heights, size, villageSite);
   const before = rocks ? heights.slice() : null;
   const levels = carveStream(heights, water, samples, size, 0.8 + random.next() * 0.6);
+  const tributaryLevels = tributary
+    ? carveStream(
+        heights,
+        tributary.water,
+        tributary.samples,
+        size,
+        0.6 + random.next() * 0.4,
+        levels[tributary.junctionIndex]! - WATER_DEPTH_M,
+      )
+    : null;
+  const allWater = tributary ? Uint8Array.from(water, (v, i) => v | tributary!.water[i]!) : water;
   // Nejnižší políčko před skalami – skály terén jen zvedají, výšky a hladina zůstanou jako v terénu 1.
   let min = Infinity;
   for (const h of heights) min = Math.min(min, h);
@@ -110,7 +274,7 @@ export function generateTerrain(
       ? sculptStreamRocks(
           heights,
           before,
-          water,
+          allWater,
           samples,
           levels,
           size,
@@ -119,8 +283,34 @@ export function generateTerrain(
           rocks,
         )
       : null;
+  if (sculpted && tributary && tributaryLevels) {
+    const spur = sculptConfluenceSpur(
+      heights,
+      allWater,
+      { samples, levels },
+      { samples: tributary.samples, levels: tributaryLevels },
+      tributary,
+      size,
+    );
+    if (!spur) return null;
+    sculpted.promontories.push(spur);
+  }
+  // Rokle a strže (terén 2) – vlastní náhoda, ostatní losy se nepohnou; dno nad nejnižším políčkem.
+  const gullies =
+    version === 2
+      ? carveGullies(
+          {
+            heights,
+            water: allWater,
+            size,
+            villageSite,
+            blocked: gullyBlockedCells(size, sculpted?.promontories),
+          },
+          createRandom(deriveSeed(seed, 'gullies')),
+        )
+      : null;
+  if (gullies) heights.set(gullies.heights);
 
-  for (let i = 0; i < heights.length; i++) heights[i] = heights[i]! - min;
   const stream = samples.map((p, k): StreamPoint => {
     const point = {
       x: p.x,
@@ -134,9 +324,53 @@ export function generateTerrain(
       ? { ...point, bankLeft: sculpted.bankLeft[k]!, bankRight: sculpted.bankRight[k]! }
       : point;
   });
-  return sculpted
+  const tributaryStream =
+    tributary && tributaryLevels
+      ? tributary.samples.map((p, k): StreamPoint => ({
+          x: p.x,
+          y: p.y,
+          halfWidthLeft: p.left,
+          halfWidthRight: p.right,
+          level: tributaryLevels[k]! - min,
+          shallow: p.shallow,
+        }))
+      : null;
+  // Mokřady v nivě a prameniště (terén 2) – vlastní náhoda; tůňky jsou voda krajiny.
+  const wet =
+    version === 2
+      ? placeWetlands(
+          {
+            heights,
+            water: allWater,
+            size,
+            villageSite,
+            waterDepthM: WATER_DEPTH_M,
+            floorM: min,
+            fords: [
+              ...withStreamFord(stream, size, sculpted?.promontories),
+              ...(tributaryStream
+                ? withStreamFord(tributaryStream, size, sculpted?.promontories)
+                : []),
+            ].filter((p) => p.shallow),
+            blocked: wetlandBlockedCells(size, sculpted?.promontories, gullies?.gullies),
+          },
+          createRandom(deriveSeed(seed, 'wetlands')),
+        )
+      : null;
+  water = wet ? wet.water : allWater;
+  if (wet) heights.set(wet.heights);
+  for (let i = 0; i < heights.length; i++) heights[i] = heights[i]! - min;
+  const terrain: Terrain = sculpted
     ? { size, heights, water, villageSite, stream, promontories: sculpted.promontories }
     : { size, heights, water, villageSite, stream };
+  if (tributaryStream) terrain.tributary = tributaryStream;
+  if (pass) terrain.tilt = pass.tilt;
+  if (gullies) terrain.gullies = gullies.gullies;
+  if (wet) {
+    terrain.wetlands = wet.wetlands;
+    terrain.springs = wet.springs;
+  }
+  return terrain;
 }
 
 /**

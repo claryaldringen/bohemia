@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SkeletonSlice } from '../../../landscape/skeleton/types';
-import { isDry, isTrailOnly, riverCrossings, seatSlot } from '..';
+import { isDry, isRiverBend, isTrailOnly, riverCrossings, seatSlot } from '..';
 
 type R = SkeletonSlice['rivers'][number];
 type T = SkeletonSlice['trails'][number];
@@ -51,6 +51,22 @@ describe('místa kostry', () => {
     // konec stezky, křižovatka
     expect(seatSlot(slice([], [trail('W', 60)]))).toBeNull();
     expect(seatSlot(slice([], [trail('W', 60), trail('E', 60), trail('N', 60)]))).toBeNull();
+  });
+
+  it('isRiverBend: vtok a výtok jedné řeky ne na protějších stranách; seatSlot ho vede jako řeku', () => {
+    const corner = [river('W', 40, 'in'), river('S', 90, 'out')];
+    expect(isRiverBend(slice(corner, []))).toBe(true);
+    expect(isRiverBend(slice([river('E', 20, 'in'), river('E', 100, 'out')], []))).toBe(true);
+    expect(isRiverBend(slice(corner, [trail('N', 60), trail('E', 60)]))).toBe(true);
+    expect(isRiverBend(slice(northSouth, []))).toBe(false);
+    expect(isRiverBend(slice([river('E', 60, 'in'), river('W', 60, 'out')], []))).toBe(false);
+    // pramen, soutok dvou řek, suchá mapa – ohyb není
+    expect(isRiverBend(slice([river('S', 60, 'out')], []))).toBe(false);
+    const confluence = [river('N', 40, 'in'), river('E', 60, 'in'), river('S', 60, 'out')];
+    expect(isRiverBend(slice(confluence, []))).toBe(false);
+    expect(isRiverBend(null)).toBe(false);
+    // uložená sídla: výřez ohyb nezná (ohyb jen při umístění – `worldSeatSlot`)
+    expect(seatSlot(slice(corner, []))).toBe('river');
   });
 
   it('isTrailOnly: stezka bez řeky, i křižovatka a konec stezky', () => {

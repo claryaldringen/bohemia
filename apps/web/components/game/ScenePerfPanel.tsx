@@ -37,10 +37,13 @@ function loadMs(): number | null {
 export function ScenePerfPanel({
   scene,
   showLoad = false,
+  inline = false,
 }: {
   scene: LandscapeScene | null;
   /** Ukázat i dobu načtení (hra – stránka se otevře rovnou se scénou). */
   showLoad?: boolean;
+  /** Bez pevné polohy v rohu – ukazatel je součástí jiného panelu (vývojový panel). */
+  inline?: boolean;
 }): ReactElement {
   const [stats, setStats] = useState<ScenePerfStats | null>(null);
   useEffect(() => {
@@ -52,15 +55,23 @@ export function ScenePerfPanel({
     }, REFRESH_MS);
     return () => clearInterval(timer);
   }, [scene, showLoad]);
-  return <ScenePerfReadout stats={stats} />;
+  return <ScenePerfReadout stats={stats} inline={inline} />;
 }
 
 /** Čísla výkonu (bez stavu – statický test). */
-export function ScenePerfReadout({ stats }: { stats: ScenePerfStats | null }): ReactElement {
+export function ScenePerfReadout({
+  stats,
+  inline = false,
+}: {
+  stats: ScenePerfStats | null;
+  inline?: boolean;
+}): ReactElement {
   return (
     <div
       data-testid="dev-perf"
-      className="pointer-events-none fixed right-2 bottom-2 z-30 rounded border border-stone-500/60 bg-stone-950/75 px-2 py-1 font-mono text-[11px] leading-4 text-stone-100"
+      className={`rounded border border-stone-500/60 bg-stone-950/75 px-2 py-1 font-mono text-[11px] leading-4 text-stone-100 ${
+        inline ? 'mt-1' : 'pointer-events-none fixed right-2 bottom-2 z-30'
+      }`}
     >
       {stats ? (
         <dl className="grid grid-cols-[auto_auto] gap-x-2">

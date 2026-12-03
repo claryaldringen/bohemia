@@ -79,9 +79,7 @@ describe('withStreamFord – potok bez mělčiny dostane brod', () => {
 
 describe('brod na každé mapě s potokem – vygenerované krajiny', () => {
   it.each([
-    // přirozená pevnost a soutok, které mělčinu potoka dnes nemají (smyčka, konec u řeky)
-    [7919, 'natural-fortress'],
-    [142542, 'natural-fortress'],
+    // soutok, který mělčinu potoka dnes nemá (konec u řeky)
     [47514, 'confluence'],
     [79190, 'confluence'],
   ] as const)('seed %i (%s): potok má mělčinu mimo ostrožnu', (seed, premium) => {

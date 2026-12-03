@@ -15,8 +15,9 @@ import {
   createSkeletonCache,
   isDry,
   placeSeat,
-  seatSlot,
   skeletonSlice,
+  withTrailDetour,
+  worldSeatSlot,
   SLOT_TYPES,
   type OccupiedCell,
   type PlacementRequest,
@@ -55,11 +56,11 @@ const SEAT_CANDIDATES = 8;
 export type SeatGenerator = (
   seed: number,
   versions: LayerVersions,
-  premium: PremiumType,
+  premium: PremiumType | undefined,
   skeleton: SkeletonSlice | null,
 ) => { seed: number; landscape: Landscape };
 
-/** Prémiová krajina sídelního sídla – první okno seedů, kde typ projde pásmem. */
+/** Prémiová krajina sídelního sídla – první okno seedů, kde typ projde pásmem (bez typu průměrná). */
 export const acceptedPremiumLandscape: SeatGenerator = (seed, versions, premium, skeleton) => {
   for (let window = 0; ; window++) {
     try {
@@ -83,6 +84,7 @@ export const acceptedPremiumLandscape: SeatGenerator = (seed, versions, premium,
 export interface SeatSkeleton {
   readonly worldSeed: number;
   sliceOf(cell: GridCell): SkeletonSlice | null;
+  /** Místo sídla hráče (`worldSeatSlot` – stezka s krátkou objížďkou průsmyk nedostane). */
   slotOf(cell: GridCell): SeatSlot | null;
   /** Suché políčko kostry – odříznutý shluk se přesune jen na ně. */
   isDryCell(cell: GridCell): boolean;
@@ -103,7 +105,7 @@ export function seatSkeleton(worldSeed: number): SeatSkeleton {
   return {
     worldSeed,
     sliceOf,
-    slotOf: (cell) => seatSlot(sliceOf(cell)),
+    slotOf: (cell) => worldSeatSlot(worldSeed, cell, sliceOf(cell)),
     isDryCell: (cell) => isDry(sliceOf(cell)),
   };
 }
@@ -152,7 +154,8 @@ export function seatOnWorld(
       owned: input.owned ?? null,
       exclude,
     });
-    const slice = input.skeleton.sliceOf(cell);
+    // výřez sídla nese objížďku stezky – mýto v hodnotě mapy (premium-landscapes.md – Kalibrace)
+    const slice = withTrailDetour(input.skeleton.sliceOf(cell), input.skeleton.worldSeed, cell);
     const layerVersions = cellSkeletonVersions(slice, PREMIUM_SEAT_VERSIONS);
     try {
       const accepted = generate(
@@ -173,13 +176,17 @@ export function seatOnWorld(
 
 /**
  * Typ odříznutého sídla (world-skeleton.md – Odříznutý nováček): krajina vzniká dřív než místo ve
- * světě, proto jen typy bez kostry – `owned`, je-li mezi nimi, jinak nejméně zastoupený.
+ * světě, proto jen typy suché mapy – `owned`, je-li mezi nimi, jinak nejméně zastoupený. Prémiové
+ * jsou od 2. 12. 2026 jen čtyři typy kostry (premium-landscapes.md – Kalibrace), suchá mapa žádný
+ * nenabízí – pak null a odříznutý nováček začne na průměrné krajině (návrh Clauda, otevřená
+ * otázka pro Martina).
  */
 export function isolatedSeatType(
   playerSeed: number,
   counts: Partial<Record<PremiumType, number>>,
   owned?: PremiumType | null,
-): PremiumType {
+): PremiumType | null {
+  if (SLOT_TYPES.dry.length === 0) return null;
   return owned && SLOT_TYPES.dry.includes(owned)
     ? owned
     : choosePremiumType(playerSeed, counts, SLOT_TYPES.dry);

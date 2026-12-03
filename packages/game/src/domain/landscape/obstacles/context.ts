@@ -10,7 +10,17 @@ import { scatterHash, type ScatterHash } from '../det-math';
 export interface ScatterContext {
   /** Krajina s přesností prohlížeče (`transferPrecision`). */
   landscape: Landscape;
+  /**
+   * Pole lesa stromů – ve vrstvě 2 i se srázem mimo les (okraj lesa na hranách srázu,
+   * `buildForestField` – `steepEdge`).
+   */
   field: ForestField;
+  /**
+   * Pole lesa jen z lesních políček (bez srázu) – skály (kameny, balvany, výchozy) a stromy
+   * v loukách: balvany a výchozy blokují pěšiny i pochod války (`obstacleBlockRadiusM`), okraj
+   * lesa na srázu nesmí měnit průchodnost. Ve vrstvě 1 totéž pole jako `field`.
+   */
+  plainField: ForestField;
   stream: StreamCenterline;
   relief: Relief;
   /** Seed vrstvy překážek – každý rozmisťovač si z něj odvodí vlastní (`ctx.seedFor`). */

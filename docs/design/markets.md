@@ -107,7 +107,7 @@ obchodníkům se do hry dostanou mince - obchodníci jimi budou platit za zbož�
 6. **Cizí kupci:** karavany jezdí po dálkových obchodních stezkách kostry světa (world-skeleton.md) několikrát do roka;
    v každé vsi u stezky stojí den, kde se schází víc obchodníků, déle (Martin). Na mapách podél stezky smějí vznikat vsi
    synů i dalších hráčů (Martin „ok“). Kupec je tržní den ve vsi u stezky podle plánu, který je čistá funkce seedu světa,
-   úseku stezky a roku (návrh Clauda) – ne putující karavana, kterou by svět posouval. Kupují zlato (přes šperkaře dráž – gold.md; po plánu 6
+   úseku stezky a roku (návrh Clauda) – ne putující karavana, kterou by svět posouval. (S mýtem karavany jezdí po cestách – Mýto a cesty karavan, 2. 12. 2026.) Kupují zlato (přes šperkaře dráž – gold.md; po plánu 6
    první v seznamu, 1 000 g, měšec 60 mincí se nemění), med, vosk, kožešiny a pohanské zajatce; prodávají meče, kroužkové košile a helmy (Martin); platí a berou mince.
    **Zlato (plán 6, návrh Clauda – [gold.md](gold.md), Rozhodnutí plánu 6):** zlato se na trhu mění za mince 1:1 i s hostitelem, který mince má (kov za kov, ne útrata); objednanou zbroj hostitel kupcům doplatí napřed mincemi, pak i zlatem; hladina se počítá jen z mincí.
 7. **Otroci:** zajatý pohan je od zajetí veden jako otrok a prodat ho jde kdykoli (Martin); zajatého křesťana jde usadit
@@ -292,6 +292,38 @@ a čísla měšce v plánech 5 a 6):
    zvlášť (Rozhodnutí plánu 4, bod 5), konkurují si tedy prodávající na jednom trhu – hostitel a výpravy, které tam
    zboží přivezou.
 
+## Mýto a cesty karavan (Martin 2. 12. 2026)
+
+Martin 30. 11. 2026: „Průsmykem bude chodit víc karavan než přes brody v nivě – tím by se to mělo
+vyrovnat. Brodů je v česku spousta, důležitých historických průsmyků jen pár“ a „Návrh mýta uděláme
+hned po dořešení krajin“. Mýto je část hodnoty mapy pro kalibraci prémiových krajin
+([premium-landscapes.md](premium-landscapes.md) – Kalibrace).
+
+- **Výši mýta určí hráč** (Martin 2. 12. 2026: „Ať si ho určí hráč. Pokud ho karavana nebude chtí
+  zaplatit, tak se otočí a odjede zpátky - zkusí třeba projet mapou jiného hráče, kde je mýto
+  niží“) – mince za průjezd karavany jeho mapou. Ves, kterou hráč přenechá správci, vybírá mýto
+  tak, jak ho hráč nastavil (Martin 2. 12. 2026: „mýto, které určil hráč a pak ves přenechal
+  správci, tam mýto zůstane tak jak bylo nastavené“).
+- **Karavana zaplatí nejvýš cenu objížďky** – dny cesty navíc a mýta na objízdné cestě; za víc se
+  otočí a jede objížďkou (Martin 2. 12. 2026: „Jo“). Brodů je hodně a objížďka bývá krátká, průsmyk
+  objet nejde nebo jen daleko – generátor dává průsmyky na místa stezky, kde je objížďka dlouhá
+  (Martin 2. 12. 2026: „Jo“). Mapou bez vsi hráče projede karavana bez mýta (návrh Clauda).
+- **Povodeň zavře brody** (Martin 2. 12. 2026: „v průběhu jakýchkoliv povodní jsou brody na mapě
+  neprůchodzí“) – po celou dobu každé povodně (i malé; voda stojí 3 dny – disasters.md, Povodeň
+  potoka) brodem neprojde karavana, vojsko, výprava ani vesničan. Povodeň je stejná pro celý kraj
+  týž den, objížďka proto vede přes brod v jiném kraji (Martin 2. 12. 2026: „Přes jiný brod,
+  případně časem přes most až je zavedem“); karavana zvolí, co je levnější – počkat, až voda
+  opadne, nebo objet (návrh Clauda). Mosty později.
+- **Karavany jezdí po cestách** (návrh Clauda – plyne z pravidel výš): dnešní kupci jsou tržní
+  den ve vsi u stezky podle plánu ze seedu (Pravidla, bod 6); s mýtem karavana jede po síti stezek
+  kostry od kraje světa ke kraji, vybírá nejlevnější cestu (dny a mýta, která zná) a staví na
+  trzích u cesty. Mýto, kvůli kterému se otočila, si pamatuje. Počet karavan, odkud a kam jezdí
+  – čísla návrh Clauda, doplní se.
+- **Karavana jí** (Martin 2. 12. 2026: „Ještě tam přidej, že karavana a její zvířata musí něco
+  jíst“): lidé karavany jedí obilí a zvířata seno a oves jako ve vsi; cena dne cesty (i čekání
+  u zatopeného brodu) je jídlo lidí a krmení zvířat. Jídlo a krmení karavana kupuje na trzích
+  u cesty – ves u stezky jí prodá obilí a seno (návrh Clauda).
+
 ## Co se ověří
 
 - Vlkov 10 let bez smyšlených sousedů (bez obchodu, sňatky ve vsi): přežije a roste? Když ne, ozvat se Martinovi.
@@ -304,7 +336,7 @@ a čísla měšce v plánech 5 a 6):
   (911: 6,2 t proti 11,0 t).
 - Dvě vsi a kupec: výprava, trh, cena, mince – v součtu nic nevznikne ani nezmizí, kromě mincí od kupců.
   **Ověřeno 23. 11. 2026** bez kupců a mincí – `market-two-villages.test.ts` (výprava prodá obilí a koupí krávu): v součtu nic nevznikne ani nezmizí, co výprava prodala, hostitel koupil, a co koupila, hostitel prodal; cena i zpráva přijdou domů.
-- Dvě vsi tři roky po dnech (plán 3): ves R s kovářem, hrnčířem a tesařem a ves S bez řemeslníků, pošta mezi nimi po každém dni. **Ověřeno 24. 11. 2026** – `market-neighbours-years.test.ts` (pomalý). Přípravky: R má 20 t obilí navíc, 6 t uhlí (kovář zlaté vsi bez milíře nekuje) a nástroje 400 kg nad potřebu; S má 20 t obilí navíc a nástrojů o 15 kg méně, než potřebuje, **keramiku ani dřevěné nářadí navíc nemá** (dřívější přípravek 2 000 kg keramiky a nářadí pro S je pryč – závěrečná kontrola). Výsledek: vybavení S nástroji 6,0 kg na začátku, **22,2 kg na konci** a 2,5 kg v kontrolním běhu bez okolí; S koupila 29,2 kg nástrojů a 83,3 kg keramiky za obilí (20 výprav vesničanů – keramika zabere místo, nástroje jedou další cestou, až se lidé vrátí); lidé R + S + na cestě = začátek + porody − úmrtí − odchod ze světa po každých 90 dnech (13 + 13 lidí, 1 porod, 1 úmrtí), nikdo hladem, žádné `NaN`, id odešlých nejsou zároveň ve vsi, každá výprava s výsledkem. **Kapacita polí `laborHa` S 30,61 ha = kontrola 30,61 ha** (rozdíl ~1e-6, test hlídá, že S neklesne pod kontrolu): pole drží páry volů, ne nástroje. Dřívější rozdíl −4 % (s přípravkem) a −13,6 % (bez něj) byl chybou výhledu správce – orba z plánu sezóny při pokrytí nástroji ze dne plánu dělila kapacitu spřežení při dnešním pokrytí, takže lepší nástroje kapacitu polí snižovaly (opraveno 24. 11. 2026, závěrečná kontrola). Sňatky se sousedy a další manželky se za tři roky ve zlatých vsích nestaly (nikdo svobodný bez protějšku), chovají je jednotkové testy.
+- Dvě vsi tři roky po dnech (plán 3): ves R s kovářem, hrnčířem a tesařem a ves S bez řemeslníků, pošta mezi nimi po každém dni. **Ověřeno 24. 11. 2026** – `market-neighbours-years.test.ts` (pomalý). Přípravky: R má 20 t obilí navíc, 6 t uhlí (kovář zlaté vsi bez milíře nekuje) a nástroje 400 kg nad potřebu; S má 20 t obilí navíc a nástrojů o 15 kg méně, než potřebuje, **keramiku ani dřevěné nářadí navíc nemá** (dřívější přípravek 2 000 kg keramiky a nářadí pro S je pryč – závěrečná kontrola). Výsledek: vybavení S nástroji 6,0 kg na začátku, **22,2 kg na konci** a 2,5 kg v kontrolním běhu bez okolí; S koupila 29,2 kg nástrojů a 83,3 kg keramiky za obilí (20 výprav vesničanů – keramika zabere místo, nástroje jedou další cestou, až se lidé vrátí); lidé R + S + na cestě = začátek + porody − úmrtí − odchod ze světa po každých 90 dnech (13 + 13 lidí, 1 porod, 1 úmrtí), nikdo hladem, žádné `NaN`, id odešlých nejsou zároveň ve vsi, každá výprava s výsledkem. **Kapacita polí `laborHa` S 30,61 ha = kontrola 30,61 ha** (rozdíl ~1e-6): pole drží páry volů, ne nástroje. Od mokřadů v krajině (29. 11. 2026) zlatá ves v těch třech letech dál zakládá pole a cesty a S je kvůli sousedovi (podkování u kováře Rovné, výpravy na trh) staví v jiném pořadí – S 34,37 ha, kontrola 34,79 ha, rozdíl dělají jiné díly v plánu (víc drnu), ne nástroje. Test proto porovná výhled téže vsi S s jejími nástroji a s nástroji kontroly (plán, díly i pěšiny tytéž – S nesmí klesnout). Dřívější rozdíl −4 % (s přípravkem) a −13,6 % (bez něj) byl chybou výhledu správce – orba z plánu sezóny při pokrytí nástroji ze dne plánu dělila kapacitu spřežení při dnešním pokrytí, takže lepší nástroje kapacitu polí snižovaly (opraveno 24. 11. 2026, závěrečná kontrola). Sňatky se sousedy a další manželky se za tři roky ve zlatých vsích nestaly (nikdo svobodný bez protějšku), chovají je jednotkové testy.
 - Dvě vsi a cizí kupci tři roky po dnech (plán 4, návrh Clauda): ves T na kupecké stezce a ves S bez stezky, pošta mezi nimi po každém dni. **Ověřeno 26. 11. 2026** – `market-merchants-years.test.ts` (pomalý). Přípravky: T na políčku světa se stezkou (jedna zastávka kupců z `trailStops`) má 20 t obilí, 150 kg medu, 30 kg vosku a 80 kožešin navíc a objednaný meč; S má 20 t obilí, 500 kg medu, 120 kg vosku, 250 kožešin a 240 mincí navíc a T v okolí. S pošle 10 výprav (na první tři dny kupců každého herního roku) se 40 kg medu, 10 kg vosku, 20 kožešinami a nejvýš 150 mincemi, na seznamu meč. Test po každém dni tvrdí: součet mincí světa (`coinsOfWorld`) se mění jen příjezdem kupce (+ 60) a jeho odjezdem (− měšec při odjezdu); mezi vsemi a výpravami se zboží jen přesouvá, kupcům odchází jen med, vosk a kožešiny a přichází od nich jen zbroj; mince od kupců odpovídají hodnotě zboží v cenách dne a hladině (rozdíl < 1 mince na dvojici a den); co výprava vezla, prodala, nebo přiveze zpět; meč T koupí v první den kupců, kdy na něj má, za cenu dne s hladinou a objednávka pak zmizí; hladina ≥ 1, ceny nad dnem, žádné `NaN`, záporná zásoba ani smrt hladem; dopočet obou vsí po 90 dnech (S i ve dny výprav) dá týž stav. Výsledek: 13 příjezdů kupců; **T koupila meč 6. 6. 523** (druhý den kupců) za 120 mincí a za mince nic jiného, mince T na konci 1., 2. a 3. roku **180, 224 a 235**; výpravy S koupily od kupců **4 meče** (12. 3. a 6. 6. 523 po 120, 14. 1. 525 za 130 a 9. 2. 526 za 131 mincí) a prodaly jim med, vosk a kožešiny za 309 mincí – první čtyři nic, kupci utratili měšec u hostitele, který prodává první; mince světa 240 → 283; největší hladina 1,09; na konci 13 + 13 lidí, nikdo hladem.
 - Přepočet Vlkova po plánu 4 (Vlkov stojí na suché mapě – bez výřezu kostry, kupci do něj nechodí). **Ověřeno 26. 11. 2026** (živý stav z databáze `bohemia`, 10 let po dnech od 19. 10. 917, sonda plánů 1–3; návrh Clauda): stav po plánu 4 (`feat/markets-4`, se zastávkami `[]` jako po načtení i bez nich) je **bit po bitu týž** jako před ním (`feat/landscape`) – shodný otisk stavu všech 3 653 dní i konečný stav; chyby, `NaN` ani rozdíl kodeku (30 kontrol) nejsou. Běh s uměle přidanou zastávkou kupců (jedna zastávka se seedem): ves přežije se stejnými lidmi, rodem a obilím (kupcům prodává jen přebytek medu, vosku a kožešin), mince přibývají a cenová hladina trhu roste (malá ves kupcům nemá co prodat – inflace podle Rozhodnutí plánu 4, bod 3):
 

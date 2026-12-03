@@ -1,8 +1,5 @@
-// Pásmo prémie na kostře – typy stezky: vyvýšenina nad brodem na místě „brod“, horský průsmyk na
-// místě „stezka“.
+// Pásmo prémie na kostře – typ stezky: horský průsmyk na místě „stezka“ (vyvýšenina nad brodem
+// zanikla – Kalibrace 2. 12. 2026).
 import { describeSkeletonTypeBands } from './skeleton-type-band';
 
-describeSkeletonTypeBands([
-  ['ford-hill', 'brod'],
-  ['mountain-pass', 'stezka'],
-]);
+describeSkeletonTypeBands([['mountain-pass', 'stezka']]);

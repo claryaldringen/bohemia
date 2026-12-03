@@ -116,16 +116,8 @@ describe('enterGame s pozvánkou', () => {
 
   it('pozvaný dostane místo a typ podle kostry – typ kostry na místě kostry, s výřezem políčka', async () => {
     const s = setup();
-    // typy bez kostry už ve světě jsou (odříznutí hráči mimo mapu) – nejméně zastoupený je typ kostry
-    for (const [i, type] of SLOT_TYPES.dry.entries()) {
-      await s.settlements.createSeat({
-        ownerId: `jiny-${i}`,
-        landscapeSeed: 1,
-        layerVersions: { ...CURRENT_LAYER_VERSIONS, premium: 2 },
-        premiumType: type,
-        localCell: { x: 0, y: 0 },
-      });
-    }
+    // suchá mapa typ nenabízí (premium-landscapes.md – Kalibrace) – sídlo jde jen na místo kostry
+    expect(SLOT_TYPES.dry).toEqual([]);
     // pán tam, kde je v prstencích 2–3 kolem něj řeka (kandidáti pozvaného)
     const skeleton = seatSkeleton(4242);
     let lordCell = { x: 0, y: 0 };

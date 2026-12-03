@@ -103,7 +103,7 @@ describe('terén mapy z kostry', () => {
   });
 
   it('prémiový typ na mapě z kostry s průchodem 1 (bez premium: 2) → RangeError', () => {
-    expect(() => generateLandscape(1, SKELETON, 'navigable-river', RIVER_CASES.rovně!)).toThrow(
+    expect(() => generateLandscape(1, SKELETON, 'confluence', RIVER_CASES.rovně!)).toThrow(
       RangeError,
     );
   });

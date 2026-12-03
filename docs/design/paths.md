@@ -124,6 +124,15 @@ Beze změny proti dřívějšku (Martin 18.–19. 10. 2026, čísla návrh Claud
   Les, svah, křoviny a překážky krajiny jako dřív (`walk-speed.ts`, `PATH_WALK`, `FIELD_WALK`,
   `ROAD_WALK`). Po pevné cestě bez ohledu na povrch pod ní (Martin 19. 10. 2026 – [roads.md –
   Cesta je cesta](roads.md#cesta-je-cesta--povrch-pod-ní-a-zarůstání)).
+- **Neprůchodný svah** (Martin 1. 12. 2026 ke srázu: „přidej ho taky“; 2. 12. 2026: „tenhle svah
+  ještě není dost prudký, aby to byla skála, ale je dostatečně prudký aby se na něj nedalo
+  vylézt“, „Pěšina by na takovém svahu neměla jít postavit. Takže ani vesničané ne“): buňka se
+  sklonem nad **0,30 m/m** (≈ 17°; `CLIMB_SLOPE`, středové rozdíly výšek v mřížce pěšin – návrh
+  Clauda) je neprůchodná – nevede tudy pěšina ani pevná cesta, neprojde vesničan, vůz, vojsko
+  na pochodu ani výprava vojvody. Je to mírnější mez než sráz krajiny (0,45 – holá skála bez
+  stromů, [landscape.md – Sráz je skála](landscape.md#sráz-je-skála)); les na svahu mezi nimi
+  roste. Mez platí i po zemních pracích vozové cesty (svah úvozu či náspu nad ní je
+  neprůchodný).
 - **Zvyk – „výrazně rychleji“ (pravidlo 1, návrh Clauda):** pro výběr trasy stojí buňka mimo
   pevnou cestu navíc **× 1,25**, na pěšině úměrně méně (× 1 + 0,25 × (1 − síla pěšiny)). Přes
   louku se tedy jde, jen když ušetří **víc než 20 % času** proti cestě (1,25 × čas přes louku <

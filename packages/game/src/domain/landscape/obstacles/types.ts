@@ -180,15 +180,20 @@ export const OBSTACLE_SOURCES = {
   willow: 16,
   /** Skály a suť na stěnách u potoka (vrstva 2). */
   cliffRock: 17,
-  /** Brtě – staré duby prémiové krajiny „Brtě a lesní včely“ (`premium/trees.ts`). */
+  /** Brtě – staré duby assetu brtí (`premium/trees.ts`). */
   beeTree: 18,
-  /** Skalka posvátného pramene – prémiová krajina „Posvátný pramen“ (`premium/water.ts`). */
-  springRock: 19,
-  /** Výchozy a suť lomu – prémiová krajina „Stavební kámen a vápenec“ (`premium/deposits.ts`). */
+  // 19 – skalka posvátného pramene (zanikl 2. 12. 2026 – premium-landscapes.md, Kalibrace).
+  /** Výchozy a suť lomu – asset lomu (`premium/deposits.ts`). */
   quarryRock: 20,
-  /** Rudné výchozy žíly – prémiová krajina „Hluboká ložiska drahých kovů“ (`premium/deposits.ts`). */
+  /**
+   * Zlaté výchozy a kameny ložiska – asset zlata (`premium/deposits.ts`); obyčejné kameny na
+   * paseče mají pořadí `ORE_FIELD_STONE_MEMBER`.
+   */
   oreRock: 21,
 } as const;
+
+/** Pořadí ve skupině obyčejného kamene na paseče ložiska zlata (zdroj `oreRock`) – bez odstínu. */
+export const ORE_FIELD_STONE_MEMBER = 1;
 
 export type ObstacleSource = keyof typeof OBSTACLE_SOURCES;
 

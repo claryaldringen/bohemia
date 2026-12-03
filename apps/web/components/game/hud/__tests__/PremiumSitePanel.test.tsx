@@ -4,7 +4,7 @@ import type { SelectionDetails } from '@/lib/selection-details';
 import { SelectionPanel } from '../SelectionPanel';
 
 // Panel prvku prémiové krajiny (premium-landscapes.md – Co hráč vidí; vzor rudiště): portrét
-// typu, krátký název, ikony „hned“ a „později“ – slova jen v popiscích.
+// typu nebo assetu, krátký název, ikony „hned“ a „později“ – slova jen v popiscích.
 
 const render = (details: SelectionDetails): string =>
   renderToStaticMarkup(
@@ -12,8 +12,8 @@ const render = (details: SelectionDetails): string =>
   );
 
 describe('panel prvku prémiové krajiny', () => {
-  it('portrét typu, krátký název, „hned“ i „později“ aktivní', () => {
-    const html = render({ kind: 'premium-site', type: 'iron-ore', site: 'iron-ore' });
+  it('prvek assetu: portrét assetu, krátký název, „hned“ i „později“ aktivní', () => {
+    const html = render({ kind: 'premium-site', source: { asset: 'iron-ore' }, site: 'iron-ore' });
     expect(html).toContain('data-kind="premium-site"');
     expect(html).toContain('/icons/premium/iron-ore.png');
     expect(html).toContain('Bohatá ruda');
@@ -24,10 +24,20 @@ describe('panel prvku prémiové krajiny', () => {
     expect(html).toContain('Později: Prodej železa a nástrojů');
   });
 
-  it('typ bez účinku hned má „hned“ zašedlé', () => {
-    const html = render({ kind: 'premium-site', type: 'deep-gold', site: 'deposit' });
-    expect(html).toContain('/icons/premium/deep-gold.png');
+  it('asset bez účinku hned má „hned“ zašedlé', () => {
+    const html = render({ kind: 'premium-site', source: { asset: 'gold' }, site: 'deposit' });
+    expect(html).toContain('/icons/premium/gold.png');
     expect(html).toMatch(/data-testid="premium-now" tabindex="0"><img[^>]*opacity-25 grayscale/);
     expect(html).toMatch(/data-testid="premium-later" data-active="true"/);
+  });
+
+  it('prvek typu mapy: portrét typu', () => {
+    const html = render({
+      kind: 'premium-site',
+      source: { type: 'mountain-pass' },
+      site: 'pass',
+    });
+    expect(html).toContain('/icons/premium/mountain-pass.png');
+    expect(html).toContain('Horský průsmyk');
   });
 });

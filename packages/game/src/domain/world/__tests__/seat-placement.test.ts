@@ -4,6 +4,7 @@ import { SKELETON_PREMIUM_SLOTS, type PremiumType } from '../../landscape/premiu
 import type { GridCell } from '../../village/people/world-grid';
 import { cellDistance, type OccupiedCell, placeCluster, ringCells } from '../placement';
 import { placeSeat, SLOT_TYPES } from '../seat-placement';
+import { SKELETON } from '../skeleton/rules-skeleton';
 import type { SeatSlot } from '../skeleton';
 
 const key = (cell: GridCell): string => `${cell.x},${cell.y}`;
@@ -33,57 +34,90 @@ const LORD: GridCell = { x: 10, y: 10 };
 const LORD_WORLD: readonly OccupiedCell[] = [{ cell: LORD, ownerId: 'lord' }];
 
 describe('SLOT_TYPES', () => {
-  it('typy kostry jen na svém místě, suchá mapa 15 typů bez kostry', () => {
-    for (const slot of ['river', 'ford', 'trail'] as const)
+  it('typy kostry jen na svých místech, suchá mapa žádný typ', () => {
+    for (const slot of ['river', 'bend', 'ford', 'trail'] as const)
       expect(SLOT_TYPES[slot]).toEqual(
-        PREMIUM_TYPES.filter((t) => SKELETON_PREMIUM_SLOTS[t] === slot),
+        PREMIUM_TYPES.filter((t) => SKELETON_PREMIUM_SLOTS[t].includes(slot)),
       );
-    expect(SLOT_TYPES.dry).toEqual(PREMIUM_TYPES.filter((t) => !SKELETON_PREMIUM_SLOTS[t]));
-    expect(SLOT_TYPES.dry).toHaveLength(15);
+    expect(SLOT_TYPES.dry).toEqual([]);
+    expect(SLOT_TYPES.ford).toEqual(['river-floodplain', 'meander-spur']);
+    // niva a meandr i na řece bez stezky (Martin 2. 12. 2026: „Ano, dejme u nich stezku jako
+    // jeden z assetů“)
+    expect(SLOT_TYPES.river).toEqual(['river-floodplain', 'meander-spur', 'confluence']);
+    expect(SLOT_TYPES.trail).toEqual(['mountain-pass']);
+    // řeka v ohybu jen soutok – tvar nivy a meandru se do ohybu často nevejde (návrh Clauda
+    // 3. 12. 2026)
+    expect(SLOT_TYPES.bend).toEqual(['confluence']);
   });
 });
 
 describe('placeSeat', () => {
-  it('prázdný svět, vše suché → střed a nejméně zastoupený typ bez kostry', () => {
+  it('prázdný svět, vše brody → střed a nejméně zastoupený typ brodu', () => {
     const seat = placeSeat({
       occupied: [],
       request: { kind: 'independent' },
-      slotOf: () => 'dry',
-      counts: counts(1, { fertile: 0, 'navigable-river': 0 }),
+      slotOf: () => 'ford',
+      counts: counts(1, { 'meander-spur': 0, confluence: 0 }),
       seed: 7,
     });
-    expect(seat).toEqual({ cell: { x: 0, y: 0 }, type: 'fertile' });
+    expect(seat).toEqual({ cell: { x: 0, y: 0 }, type: 'meander-spur' });
   });
 
-  it('R0 jen suchá, R0 + 1 brod a ford-hill chybí → brod na R0 + 1', () => {
+  it('R0 jen suchá, R0 + 1 brod a meander-spur chybí → brod na R0 + 1', () => {
     const ford = { x: 13, y: 10 };
     const seat = placeSeat({
       occupied: LORD_WORLD,
       request: { kind: 'invited', lordSeat: LORD },
       slotOf: slotsOf({ [key(ford)]: 'ford' }),
-      counts: counts(1, { 'ford-hill': 0 }),
+      counts: counts(1, { 'meander-spur': 0 }),
       seed: 3,
     });
-    expect(seat).toEqual({ cell: ford, type: 'ford-hill' });
+    expect(seat).toEqual({ cell: ford, type: 'meander-spur' });
   });
 
-  it('brod až na R0 + 2 je mimo dosah → typ bez kostry na R0', () => {
+  it('suchá mapa není kandidát – okno začne prvním místem kostry, i za rezervou R0 + 1', () => {
+    // Pozvaný: R0 = 2 kolem pána; brod až na R0 + 2 (dřív mimo dosah – sídlo dostalo suchou mapu
+    // na R0 s typem bez kostry). Suchá mapa prémii nedostane, sídlo jde na brod.
+    const ford = { x: 14, y: 10 };
     const seat = placeSeat({
       occupied: LORD_WORLD,
       request: { kind: 'invited', lordSeat: LORD },
-      slotOf: slotsOf({ [key({ x: 14, y: 10 })]: 'ford' }),
-      counts: counts(1, { 'ford-hill': 0 }),
+      slotOf: slotsOf({ [key(ford)]: 'ford' }),
+      counts: counts(1, { 'river-floodplain': 0 }),
       seed: 3,
     });
-    expect(cellDistance(seat.cell, LORD)).toBe(2);
-    expect(SLOT_TYPES.dry).toContain(seat.type);
+    expect(SKELETON.seat.slackRings).toBe(1);
+    expect(cellDistance(seat.cell, LORD)).toBe(4);
+    expect(seat).toEqual({ cell: ford, type: 'river-floodplain' });
+    // Nezávislý: střed i první prstenec suché, stezka až o prstenec dál.
+    expect(
+      placeSeat({
+        occupied: [],
+        request: { kind: 'independent' },
+        slotOf: slotsOf({ '0,2': 'trail' }),
+        counts: {},
+        seed: 1,
+      }),
+    ).toEqual({ cell: { x: 0, y: 2 }, type: 'mountain-pass' });
+  });
+
+  it('vše suché → výjimka (sídlo hráče suchou mapu nedostane), nezacyklí se', () => {
+    expect(() =>
+      placeSeat({
+        occupied: [],
+        request: { kind: 'independent' },
+        slotOf: () => 'dry',
+        counts: {},
+        seed: 1,
+      }),
+    ).toThrow(RangeError);
   });
 
   it('vlastní typ kostry v dosahu → ten; bez jeho místa nejméně zastoupený z nabízených', () => {
     const base = {
       occupied: [],
       request: { kind: 'independent' } as const,
-      counts: counts(1, { 'mountain-pass': 0, 'iron-ore': 0 }),
+      counts: counts(1, { 'mountain-pass': 0, 'meander-spur': 0 }),
       seed: 11,
       owned: 'mountain-pass' as const,
     };
@@ -91,37 +125,38 @@ describe('placeSeat', () => {
       cell: { x: 1, y: 1 },
       type: 'mountain-pass',
     });
-    expect(placeSeat({ ...base, slotOf: () => 'dry' })).toEqual({
-      cell: { x: 0, y: 0 },
-      type: 'iron-ore',
+    expect(placeSeat({ ...base, slotOf: slotsOf({ '1,1': 'ford' }) })).toEqual({
+      cell: { x: 1, y: 1 },
+      type: 'meander-spur',
     });
-    // Vlastní typ bez kostry patří hráči i proti zastoupení ve světě.
+    // Vlastní typ patří hráči i proti zastoupení ve světě.
     expect(
       placeSeat({
         ...base,
-        owned: 'salt-spring',
-        counts: counts(0, { 'salt-spring': 9 }),
-        slotOf: () => 'dry',
+        owned: 'river-floodplain',
+        counts: counts(0, { 'river-floodplain': 9 }),
+        slotOf: slotsOf({ '1,1': 'ford' }),
       }),
-    ).toEqual({ cell: { x: 0, y: 0 }, type: 'salt-spring' });
+    ).toEqual({ cell: { x: 1, y: 1 }, type: 'river-floodplain' });
   });
 
   it('exclude vyřadí políčko i jeho typ', () => {
     const base = {
       occupied: [],
       request: { kind: 'independent' } as const,
-      counts: counts(1, { 'ford-hill': 0 }),
+      counts: counts(1, { 'meander-spur': 0 }),
       seed: 5,
     };
-    expect(placeSeat({ ...base, slotOf: () => 'dry', exclude: [{ x: 0, y: 0 }] }).cell).toEqual({
+    expect(placeSeat({ ...base, slotOf: () => 'ford', exclude: [{ x: 0, y: 0 }] }).cell).toEqual({
       x: 0,
       y: 1,
     });
-    const slotOf = slotsOf({ '1,0': 'ford' });
-    expect(placeSeat({ ...base, slotOf })).toEqual({ cell: { x: 1, y: 0 }, type: 'ford-hill' });
-    const without = placeSeat({ ...base, slotOf, exclude: [{ x: 1, y: 0 }] });
-    expect(without.cell).toEqual({ x: 0, y: 0 });
-    expect(SLOT_TYPES.dry).toContain(without.type);
+    const slotOf = slotsOf({ '1,0': 'ford', '2,0': 'trail' });
+    expect(placeSeat({ ...base, slotOf })).toEqual({ cell: { x: 1, y: 0 }, type: 'meander-spur' });
+    expect(placeSeat({ ...base, slotOf, exclude: [{ x: 1, y: 0 }] })).toEqual({
+      cell: { x: 2, y: 0 },
+      type: 'mountain-pass',
+    });
   });
 
   it('políčka bez místa pro sídlo přeskočí a hledá v dalších prstencích', () => {
@@ -129,16 +164,22 @@ describe('placeSeat', () => {
       cellDistance(cell, { x: 0, y: 0 }) <= 2
         ? null
         : cell.x === 3 && cell.y === 0
-          ? 'ford'
-          : 'dry';
+          ? 'trail'
+          : 'river';
     const base = { occupied: [], request: { kind: 'independent' } as const, slotOf, seed: 1 };
-    expect(placeSeat({ ...base, counts: { 'ford-hill': 5 } }).cell).toEqual(
-      ringCells({ x: 0, y: 0 }, 3)[0],
-    );
-    // Okno je celý první prstenec s kandidáty – i brod dál v pořadí prstence.
-    expect(placeSeat({ ...base, counts: counts(1, { 'ford-hill': 0 }) })).toEqual({
+    expect(placeSeat({ ...base, counts: { 'meander-spur': 5, 'river-floodplain': 5 } })).toEqual({
+      cell: ringCells({ x: 0, y: 0 }, 3)[0],
+      type: 'confluence',
+    });
+    // Okno je celý první prstenec s kandidáty – i stezka dál v pořadí prstence.
+    expect(placeSeat({ ...base, counts: counts(1, { 'mountain-pass': 0 }) })).toEqual({
       cell: { x: 3, y: 0 },
-      type: 'ford-hill',
+      type: 'mountain-pass',
+    });
+    // Niva a meandr i na řece bez stezky – první políčko prstence.
+    expect(placeSeat({ ...base, counts: counts(1, { 'meander-spur': 0 }) })).toEqual({
+      cell: ringCells({ x: 0, y: 0 }, 3)[0],
+      type: 'meander-spur',
     });
   });
 
@@ -148,7 +189,7 @@ describe('placeSeat', () => {
     const seat = placeSeat({
       occupied,
       request: { kind: 'independent' },
-      slotOf: () => 'dry',
+      slotOf: () => 'river',
       counts: {},
       seed: 2,
     });

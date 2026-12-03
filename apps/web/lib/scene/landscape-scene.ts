@@ -38,7 +38,12 @@ import { gameDayAt } from './smoke-schedule';
 import { FelledTrees } from './felled-trees';
 import { LogPile } from './log-pile';
 import { StonePiles } from './stone-piles';
-import { sameClearing, villageClearedForest, type ClearedForest } from './cleared-forest';
+import {
+  clearingDistance,
+  sameClearing,
+  villageClearedForest,
+  type ClearedForest,
+} from './cleared-forest';
 import { browserMarchGrid, cursorRoads, roadsKey } from './march-cursor';
 import { createForestCanopy, type ForestCanopy } from './forest-canopy';
 import type { ScenePerfStats } from './perf-stats';
@@ -83,7 +88,7 @@ import type { SceneHunt } from '../journey-view';
 import { ShadowCasters } from './shadow-casters';
 import { chunkGrid } from './scenery-chunks';
 import { SceneryCulling } from './scenery-culling';
-import { InstanceHider } from './instance-hider';
+import { InstanceHider, type HideRule } from './instance-hider';
 import { VillageLivestock } from './livestock';
 import { VillageWildlife } from './wildlife';
 import { ridingHorseIds } from './riders';
@@ -94,7 +99,14 @@ import { VillagePaths, type PathStats } from './path-renderer';
 import { PitCuts, applyPitCut } from './pit-cut';
 import { tornadoTrunks } from './tornado-track';
 import { castersChanged } from './sun-shadows';
-import { roadsWithContinuations, swathBands, swathBandsKey, swathObstacleIds } from './swath-bands';
+import {
+  roadsWithContinuations,
+  swathBands,
+  swathBandsKey,
+  swathDistance,
+  swathObstacleIds,
+  type SwathBand,
+} from './swath-bands';
 import { tileCenter } from './tile-at';
 import { PlacementOutlines } from './placement-outlines-view';
 import { HoldingsOverlay, type HoldingsOverlaySector } from './holdings-overlay';
@@ -643,7 +655,7 @@ export class LandscapeScene {
       addShadowCaster: (mesh) => this.casters.addVillage(mesh),
       requestRender: () => this.loop.renderWhenReady(),
     });
-    this.canopy = createForestCanopy(this.scene, surface, field);
+    this.canopy = createForestCanopy(this.scene, surface, field, landscape);
     const site = tileCenter(landscape, landscape.villageSite.x, landscape.villageSite.y);
     const camera = createRtsCamera(this.scene, this.canvas, {
       halfExtent: (landscape.size * landscape.cellSizeM) / 2,
@@ -1299,6 +1311,31 @@ export class LandscapeScene {
    * Stromy a keře vrstvy překážek v pásech průseků pokračování stezek (`swathObstacleIds`) –
    * jen pro pásy pokračování, průseky vsi skrývá stav vsi. Počítá se jen při změně pásů.
    */
+  /** Vymýcený les, podle kterého je platné pravidlo skrytí podrostu, a jeho pořadí (klíč). */
+  private groundDecorClearing: ClearedForest | null = null;
+  private groundDecorSeq = 0;
+
+  /**
+   * Pravidlo skrytí podrostu a kamínků: v pasece (vymýcená políčka a plochy pod stavbami) a
+   * v průseku pokračování stezky. Bez paseky i průseku null.
+   */
+  private groundDecorRule(
+    clearing: ClearedForest | null,
+    swaths: readonly SwathBand[],
+  ): HideRule | null {
+    if (!sameClearing(this.groundDecorClearing, clearing)) {
+      this.groundDecorClearing = clearing;
+      this.groundDecorSeq++;
+    }
+    const cut = clearing && (clearing.areas.length > 0 || clearing.tiles.length > 0);
+    if (!cut && swaths.length === 0) return null;
+    return {
+      key: `${this.groundDecorSeq}|${swathBandsKey(swaths)}`,
+      hides: (x, z) =>
+        (cut && clearingDistance(clearing, x, z, 0) <= 0) || swathDistance(swaths, x, z, 0) <= 0,
+    };
+  }
+
   private continuationTrees(): ReadonlySet<number> {
     const continued = swathBands(this.villageState?.trailContinuations);
     const layer = this.obstacles;
@@ -1351,12 +1388,18 @@ export class LandscapeScene {
     ]);
     // posvátné duby se postupně zvětší (jen vzhled, mění se nejvýš jednou za herní rok)
     const growth = new Map((sacred?.oaks ?? []).map((oak) => [oak.id, oak.growth ?? 1]));
-    const hidden = this.hider.apply(village.hideShapes(), hiddenIds, growth);
-    const shaded = this.terrainGround?.setHiddenTrees(hiddenIds) ?? false;
     const clearing =
       this.obstacles && this.landscape
         ? villageClearedForest(this.landscape, this.obstacles, this.villageState)
         : null;
+    // podrost a kamínky (bez id) zmizí i v pasece a v průseku stezky – jako stromy nad nimi
+    const hidden = this.hider.apply(
+      village.hideShapes(),
+      hiddenIds,
+      growth,
+      this.groundDecorRule(clearing, swaths),
+    );
+    const shaded = this.terrainGround?.setHiddenTrees(hiddenIds) ?? false;
     // průseky lesem (roads.md) – pás podél os cest, plocha korun nad ním zapadne
     const cleared = this.canopy?.setCleared(clearing, swaths) ?? false;
     if (!sameClearing(this.cleared, clearing)) {

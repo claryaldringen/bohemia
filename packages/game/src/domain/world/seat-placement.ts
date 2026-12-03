@@ -9,15 +9,20 @@ import type { SeatSlot } from './skeleton/sites';
 
 // Místo a typ sídla hráče podle kostry světa (world-skeleton.md – Hustota a stejné podmínky).
 
-/** Typy prémie místa – typy kostry jen na svém místě kostry, ostatní jen na suché mapě. */
+/** Typy prémie místa – každý typ jen na svých místech kostry (`SKELETON_PREMIUM_SLOTS`). */
 function typesOf(slot: SeatSlot): readonly PremiumType[] {
-  return PREMIUM_TYPES.filter((type) => (SKELETON_PREMIUM_SLOTS[type] ?? 'dry') === slot);
+  return PREMIUM_TYPES.filter((type) => SKELETON_PREMIUM_SLOTS[type].includes(slot));
 }
 
-/** Typy prémie, které místo sídla nabízí (`'dry'` = 15 typů bez kostry), v pořadí katalogu. */
+/**
+ * Typy prémie, které místo sídla nabízí, v pořadí katalogu – suchá mapa žádný (prémiové jsou jen
+ * čtyři typy kostry – premium-landscapes.md, Kalibrace), brod nivu a Skalní meandr, řeka nivu,
+ * Skalní meandr i soutok, řeka v ohybu jen soutok, stezka průsmyk.
+ */
 export const SLOT_TYPES: Readonly<Record<SeatSlot, readonly PremiumType[]>> = {
   dry: typesOf('dry'),
   river: typesOf('river'),
+  bend: typesOf('bend'),
   ford: typesOf('ford'),
   trail: typesOf('trail'),
 };
@@ -40,7 +45,8 @@ export interface SeatPlacementInput {
 /**
  * Místo a typ sídla najednou: R0 = první prstenec s volným políčkem (odstup podle žádosti, jako
  * `placeCluster`); kandidáti = volná políčka prstenců R0 … R0 + `SKELETON.seat.slackRings` mimo
- * `exclude`, jejichž místo kostry sídlo hráče připouští (žádný → okno o prstenec dál). Typ =
+ * `exclude`, jejichž místo kostry sídlo hráče připouští a nabízí aspoň jeden typ (suchá mapa ne;
+ * žádný → okno o prstenec dál). Typ =
  * `owned`, když ho kandidáti nabízejí, jinak nejméně zastoupený z nabízených
  * (`choosePremiumType`); políčko = první kandidát s tímto typem v pořadí prstenců a cílů.
  */
@@ -59,7 +65,7 @@ export function placeSeat(input: SeatPlacementInput): { cell: GridCell; type: Pr
     if (radius > last) break;
     if (excluded.has(`${cell.x},${cell.y}`)) continue;
     const slot = input.slotOf(cell);
-    if (slot === null) continue;
+    if (slot === null || SLOT_TYPES[slot].length === 0) continue;
     if (candidates.length === 0) last = Math.max(first + SKELETON.seat.slackRings, radius);
     candidates.push({ cell, slot });
   }

@@ -1,5 +1,5 @@
 import { dateOfDayIndex } from '../../calendar';
-import type { Landscape, ObstacleLayer } from '../../landscape';
+import { hasOakForest, type Landscape, type ObstacleLayer } from '../../landscape';
 import { withArmsCaps } from '../people/arms-caps';
 import { withAwaitingLord } from '../people/appoint-lord';
 import { withoutTrampledParts } from '../crafts/cart-jobs';
@@ -271,7 +271,25 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
   // mince 90 kg obilí (gold.md – Mince 2,4 g zlata za 90 kg obilí, bod 3) – ceny v mincích, které si
   // trh vsi a zprávy o trzích pamatují, se jednou vydělí šesti; počty mincí zůstanou
   { id: 'coin-rate', since: '2026-11-27', run: withCoinRate },
+  // lužní les a doubravy nivy (`hasOakForest`, premium-landscapes.md – Říční niva, Les) –
+  // prasata vsi potřebují méně lesa (diet.md – prasata)
+  { id: 'oak-forest', since: '2026-11-30', run: (s, ctx) => withOakForestLand(s, ctx.landscape) },
 ];
+
+/**
+ * Ves na nivě (`hasOakForest`) uložená dřív, než ho krajina pro dobytek znala, dostane
+ * `livestock.land.oakForest` (premium-landscapes.md – Říční niva, Les). Na kopii, jen jednou;
+ * bez krajiny, bez údaje o krajině nebo na jiné mapě týž stav. Krajinu zvěře přepočte 1. 5. sama.
+ */
+export function withOakForestLand(state: VillageState, landscape: Landscape | null): VillageState {
+  const land = state.livestock?.land;
+  if (!landscape || !land || land.oakForest || !hasOakForest(landscape)) {
+    return state;
+  }
+  const next = cloneState(state);
+  next.livestock!.land = { ...land, oakForest: true };
+  return next;
+}
 
 /** Pole stavu lovu, která nesl kalendářní lov rodu a lov navíc (hunting.md – Pravidla 1). */
 const CALENDAR_HUNT_KEYS = ['hope', 'today', 'extraDay', 'lastExtraDay'] as const;

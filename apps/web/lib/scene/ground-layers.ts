@@ -1,9 +1,14 @@
-import { buildRelief, SURFACE_CODES, type ForestField, type Landscape } from '@bohemia/game';
+import {
+  buildRelief,
+  cliffQueryOf,
+  SURFACE_CODES,
+  type ForestField,
+  type Landscape,
+} from '@bohemia/game';
 import { createNoise2D } from 'simplex-noise';
-import { cliffApronM, cliffFaceM } from './render-surface';
+import { cliffApronM, cliffFaceM, cliffJagM } from './render-surface';
 import type { StreamCenterline } from './stream-geometry';
 import type { TreePlacement } from './obstacle-scenery';
-import type { MeadowTweak } from './premium-sites-layout';
 
 /**
  * Vrstvy povrchu terénu – pořadí odpovídá kanálům splat textur: první RGBA, druhá RG (+ stín
@@ -61,17 +66,17 @@ const FLOWER_MAX = 0.7;
  * `rock.to`), pod ní suť (štěrk) u paty; nižší nárazový břeh zůstane hlinitý (břeh).
  */
 const BANK_ROCK = { rock: { from: 2.5, to: 5 }, topM: { from: 3, to: 10 }, screeM: 1.5 };
-
 /**
- * Louky prémiových krajin: svěží (`lush`) ubere suchou trávu, přidá květy a zbytek trávy převede
- * na sytou; teplý trávník (`warm`) přidá suchou trávu a květy.
+ * Skalní stěna (landscape.md – Skalní stěny): skála na čele a na hraně nad ním (`rimM` za
+ * hranou), pod čelem suť (štěrk) na podílu `screeShare` suťového svahu. Šířka suti se podél
+ * stěny vlní (`screeWave` – podíl, vlny `screeWaveM` m) a ke koncům stěny se zužuje s vahou
+ * podél stěny – suť nekončí rovným řezem (Martin 30. 11. 2026: stěny jako „šedé obdélníkové bloky“).
  */
-const PREMIUM_MEADOW = {
-  lushDry: 0.85,
-  lushFlowers: 0.42,
-  lushGrass: 0.8,
-  warmDry: 0.55,
-  warmFlowers: 0.5,
+const CLIFF_ROCK = {
+  rimM: 2.5,
+  screeShare: 0.45,
+  screeWave: 0.5,
+  screeWaveM: [9, 23],
 } as const;
 
 const LAYER = Object.fromEntries(GROUND_LAYERS.map((name, i) => [name, i])) as Record<
@@ -88,10 +93,10 @@ export function groundWeights(
   l: Landscape,
   stream?: StreamCenterline,
   forest?: ForestGround,
-  meadowTweak: ((x: number, z: number) => MeadowTweak) | null = null,
 ): GroundWeights {
   const tileWeights = weightsPerTile(l, !stream, !forest);
   const relief = buildRelief(l);
+  const cliffs = cliffQueryOf(l);
   const half = (l.size * l.cellSizeM) / 2;
   const resolution = l.size * TEXELS_PER_TILE;
   const layers = GROUND_LAYERS.map(() => new Uint8Array(resolution * resolution));
@@ -138,7 +143,7 @@ export function groundWeights(
         const convexity = relief.convexityAt(x, z);
         const rocky = ROCKY_MAX * relief.rockinessAt(x, z);
         const wet = near ? 1 - smoothstep(15, 40, near.bankDistance) : 0;
-        let dry =
+        const dry =
           DRY_MAX *
           (1 - wet) *
           Math.min(
@@ -149,18 +154,7 @@ export function groundWeights(
         const patches =
           0.65 * flowerNoise(x / FLOWER_SCALE_M, z / FLOWER_SCALE_M) +
           0.35 * flowerNoise(x / (FLOWER_SCALE_M / 3) + 17.3, z / (FLOWER_SCALE_M / 3) - 4.1);
-        let flowers = FLOWER_MAX * smoothstep(0.15, 0.5, patches) * (1 - 0.6 * dry);
-        // Prémiová krajina (premium-sites-layout.ts – `premiumMeadow`): svěží louky úrodné
-        // krajiny a nivy (méně suché trávy, víc květů), teplý trávník jižních svahů.
-        const tweak = meadowTweak?.(x, z);
-        if (tweak && (tweak.lush > 0 || tweak.warm > 0)) {
-          dry = dry * (1 - PREMIUM_MEADOW.lushDry * tweak.lush);
-          dry = dry + (DRY_MAX - dry) * PREMIUM_MEADOW.warmDry * tweak.warm;
-          flowers = Math.max(
-            flowers,
-            PREMIUM_MEADOW.lushFlowers * tweak.lush + PREMIUM_MEADOW.warmFlowers * tweak.warm,
-          );
-        }
+        const flowers = FLOWER_MAX * smoothstep(0.15, 0.5, patches) * (1 - 0.6 * dry);
         const keep = (1 - rocky) * (1 - dry) * (1 - flowers);
         const taken = meadow * (1 - keep);
         w[LAYER.grass] = w[LAYER.grass]! * (1 - taken);
@@ -169,13 +163,6 @@ export function groundWeights(
         w[LAYER.rocky] = grass * meadow * rocky;
         w[LAYER.dryGrass] = grass * meadow * (1 - rocky) * dry;
         w[LAYER.flowers] = grass * meadow * (1 - rocky) * (1 - dry) * flowers;
-        if (tweak && tweak.lush > 0) {
-          const lush = PREMIUM_MEADOW.lushGrass * tweak.lush * meadow;
-          const shift = lush * (w[LAYER.grass]! + w[LAYER.grassDirt]!);
-          w[LAYER.grass] = w[LAYER.grass]! * (1 - lush);
-          w[LAYER.grassDirt] = w[LAYER.grassDirt]! * (1 - lush);
-          w[LAYER.grassLush] = w[LAYER.grassLush]! + shift;
-        }
       }
       if (near) {
         const d = near.bankDistance;
@@ -212,6 +199,32 @@ export function groundWeights(
           w[LAYER.rocky] = w[LAYER.rocky]! + wall;
           w[LAYER.gravel] = w[LAYER.gravel]! + scree;
         }
+      }
+      const cliff = cliffs.at(x, z);
+      if (cliff) {
+        const face = cliff.faceHalfM;
+        // čelo posunuté napříč jako ve scéně (render-surface.ts – CLIFF_JAG)
+        const across = cliff.across - cliffJagM(cliff, x, z) * (1 - cliff.u * cliff.u);
+        // podél stěny (m) – vlnitý okraj suti, ke koncům stěny užší
+        const along = x * -cliff.nz + z * cliff.nx;
+        const [waveA, waveB] = CLIFF_ROCK.screeWaveM;
+        const wave =
+          1 -
+          CLIFF_ROCK.screeWave *
+            (0.5 + 0.3 * Math.sin(along / waveA) + 0.2 * Math.sin(along / waveB + 1.7));
+        const apron = CLIFF_ROCK.screeShare * (cliff.halfBandM - face) * wave * cliff.weight;
+        const rock =
+          cliff.weight *
+          smoothstep(-face - CLIFF_ROCK.rimM - 1, -face - CLIFF_ROCK.rimM + 1, across) *
+          (1 - smoothstep(face, face + 1.5, across));
+        const scree =
+          cliff.weight *
+          (1 - rock) *
+          smoothstep(face - 0.5, face + 0.5, across) *
+          (1 - smoothstep(face + 0.6 * apron, face + apron, across));
+        for (let k = 0; k < w.length; k++) w[k] = w[k]! * (1 - rock - scree);
+        w[LAYER.rocky] = w[LAYER.rocky]! + rock;
+        w[LAYER.gravel] = w[LAYER.gravel]! + scree;
       }
       for (let k = 0; k < w.length; k++) {
         // Šum jen tam, kde vrstva vůbec je – jinak by se objevovala uprostřed cizích ploch.

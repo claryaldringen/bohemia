@@ -15,7 +15,7 @@ import { buildRenderSurface, RENDER_SUBDIVISION } from '../render-surface';
 // voda, koryto, břehy, rákos, ryby; koryto řeky je hlubší. Průměrná krajina beze změny – hlídají
 // testy výškové sítě, ozdob a ryb potoka.
 
-const withRiver = generateLandscape(42, CURRENT_LAYER_VERSIONS, 'navigable-river');
+const withRiver = generateLandscape(42, CURRENT_LAYER_VERSIONS, 'confluence');
 const surface = buildRenderSurface(withRiver);
 const river = riverCenterline(withRiver)!;
 
@@ -65,8 +65,8 @@ describe('řeka ve scéně', () => {
   });
 });
 
-describe('horský průsmyk – vnější svah u okraje mapy', () => {
-  it('vnější svah dobíhá k okraji už v generátoru – scéna kreslí okraj podle dat, hřeben zůstane', () => {
+describe('horský průsmyk – masiv na okraji mapy', () => {
+  it('masivy jsou nejvyšší na okraji už v generátoru – scéna kreslí okraj podle dat, hřbet zůstane', () => {
     const pass = generateLandscape(42, CURRENT_LAYER_VERSIONS, 'mountain-pass');
     const plain = generateLandscapeAttempt(
       generateAcceptedLandscape(42, CURRENT_LAYER_VERSIONS, 'mountain-pass').seed,
@@ -75,20 +75,23 @@ describe('horský průsmyk – vnější svah u okraje mapy', () => {
     const scene = buildRenderSurface(pass);
     const n = scene.resolution;
     const size = pass.size;
-    // okraj mapy v datech jako v průměrné krajině (hora za okrajem nekončí stěnou)
+    // okraj mapy proříznou masivy průsmyku (Martin 29. 11. 2026: „Mapa klidně může začínat
+    // zvednutým pohořím.“) – na okraji je terén výš než kdekoli v průměrné krajině
+    const top = (a: Float32Array): number => a.reduce((m, h) => Math.max(m, h), -Infinity);
+    let edgeTop = -Infinity;
     for (let k = 0; k < size; k++) {
       for (const i of [k * size, k * size + size - 1, k, (size - 1) * size + k]) {
-        expect(pass.heights[i]).toBe(plain.heights[i]);
+        edgeTop = Math.max(edgeTop, pass.heights[i]!);
       }
     }
+    expect(edgeTop).toBeGreaterThan(top(plain.heights) + 60);
     // scéna okraj nemění – střed krajního políčka v datech = krajní bod sítě (mimo vodu)
     for (let k = 0; k < size; k += 9) {
       const v = k * RENDER_SUBDIVISION * n;
       if (Number.isFinite(scene.waterLevel[v]!)) continue;
       expect(scene.heights[v]).toBeCloseTo(pass.heights[k * size]!, 4);
     }
-    // hřeben dál od okraje zůstane – nejvyšší místo scény jako v datech
-    const top = (a: Float32Array): number => a.reduce((m, h) => Math.max(m, h), -Infinity);
+    // hřbet zůstane – nejvyšší místo scény jako v datech
     expect(top(scene.heights)).toBeGreaterThan(top(pass.heights) - 1);
     expect(top(pass.heights)).toBeGreaterThan(top(plain.heights) + 30);
   });
@@ -102,48 +105,6 @@ describe('horský průsmyk – vnější svah u okraje mapy', () => {
       const v = k * RENDER_SUBDIVISION * n;
       if (Number.isFinite(scene.waterLevel[v]!)) continue;
       expect(scene.heights[v]).toBeCloseTo(plain.heights[k * plain.size]!, 4);
-    }
-  });
-});
-
-describe('louky prémiové krajiny v povrchu terénu', () => {
-  it('úrodná krajina: u vsi bez suché trávy, víc květů a syté trávy, dál beze změny', async () => {
-    const { groundWeights, GROUND_LAYERS } = await import('../ground-layers');
-    const { premiumMeadow } = await import('../premium-sites-layout');
-    const { premiumFeaturesOf } = await import('@bohemia/game');
-    const fertile = generateLandscape(42, CURRENT_LAYER_VERSIONS, 'fertile');
-    const stream = streamCenterline(fertile);
-    const plain = groundWeights(fertile, stream);
-    const tweak = premiumMeadow(fertile, premiumFeaturesOf(fertile));
-    const lush = groundWeights(fertile, stream, undefined, tweak);
-    const res = plain.resolution;
-    const half = (fertile.size * fertile.cellSizeM) / 2;
-    const texel = (x: number, z: number): number =>
-      Math.floor(((z + half) / (2 * half)) * res) * res +
-      Math.floor(((x + half) / (2 * half)) * res);
-    const v = {
-      x: -half + (fertile.villageSite.x + 0.5) * fertile.cellSizeM,
-      z: -half + (fertile.villageSite.y + 0.5) * fertile.cellSizeM,
-    };
-    /** Součet váhy vrstvy v okolí vsi (± 150 m po 10 m). */
-    const near = (w: typeof plain, name: (typeof GROUND_LAYERS)[number]): number => {
-      const k = GROUND_LAYERS.indexOf(name);
-      let sum = 0;
-      for (let dz = -150; dz <= 150; dz += 10) {
-        for (let dx = -150; dx <= 150; dx += 10) sum += w.layers[k]![texel(v.x + dx, v.z + dz)]!;
-      }
-      return sum;
-    };
-    expect(near(plain, 'dryGrass')).toBeGreaterThan(0);
-    expect(near(lush, 'dryGrass')).toBeLessThan(near(plain, 'dryGrass') * 0.1);
-    expect(near(lush, 'flowers')).toBeGreaterThan(near(plain, 'flowers') * 2);
-    expect(near(lush, 'grass') + near(lush, 'grassDirt')).toBeLessThan(
-      (near(plain, 'grass') + near(plain, 'grassDirt')) * 0.2,
-    );
-    // daleko za kruhem úrodné krajiny (roh mapy) stejné
-    const corner = texel(-half + 20, -half + 20);
-    for (let k = 0; k < GROUND_LAYERS.length; k++) {
-      expect(lush.layers[k]![corner]).toBe(plain.layers[k]![corner]);
     }
   });
 });

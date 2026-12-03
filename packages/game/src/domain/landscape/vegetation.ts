@@ -96,6 +96,9 @@ function vegetationV2(seed: number, terrain: Terrain): Uint8Array {
   const siteDistance = (x: number, y: number): number =>
     Math.hypot(x - villageSite.x, y - villageSite.y);
   const surface = new Uint8Array(size * size).fill(FOREST);
+  // mokrá louka mokřadu v nivě (terén 2, `wetlands.ts`) zůstane loukou
+  const wetMeadow = new Uint8Array(size * size);
+  for (const w of terrain.wetlands ?? []) for (const c of w.meadow) wetMeadow[c.y * size + c.x] = 1;
   let open = 0;
   let near = 0;
   const openCell = (i: number): void => {
@@ -111,7 +114,7 @@ function vegetationV2(seed: number, terrain: Terrain): Uint8Array {
         surface[i] = WATER;
         open++;
       } else if (siteDistance(x, y) <= clearingRadius + ragged) openCell(i);
-      else if (waterDistance[i]! <= WET_MEADOW_DISTANCE) openCell(i);
+      else if (waterDistance[i]! <= WET_MEADOW_DISTANCE || wetMeadow[i]) openCell(i);
       // Lužní louky podél celého potoka – úseky volné nivy střídají úseky, kde les sahá k vodě.
       else if (
         alluvialness(waterDistance[i]!, aboveStream[i]!) *

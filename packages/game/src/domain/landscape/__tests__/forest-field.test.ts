@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { buildForestField } from '../forest-field';
-import { generateLandscape } from '../generate';
+import { generateAcceptedLandscape, generateLandscape } from '../generate';
+import { SKELETON_PREMIUM_VERSIONS } from '../premium/__tests__/skeleton-type-band';
+import { transferPrecision } from '../quantize';
+import { SKELETON_BAND_CASES } from '../skeleton/__tests__/skeleton-band';
+import { isSteepAt, SLOPE_GRID_PER_TILE, slopeAtGrid, slopeGrid } from '../steep';
 import { SURFACE_CODES } from '../types';
 import { tileCenterWorld } from '../world';
 
@@ -92,5 +96,63 @@ describe('buildForestField', () => {
     expect(buildForestField(other, { remember: false })).not.toBe(once);
     const remembered = buildForestField(other);
     expect(buildForestField(other, { remember: false })).toBe(remembered);
+  });
+});
+
+describe('pole lesa se srázem mimo les (landscape.md – Sráz je skála)', () => {
+  // Skalní meandr (výřez brod, seed 1) – masiv ostrožny v lese má strmé boky.
+  const { landscape: raw } = generateAcceptedLandscape(
+    1,
+    SKELETON_PREMIUM_VERSIONS,
+    'meander-spur',
+    SKELETON_BAND_CASES.brod,
+  );
+  const l = transferPrecision(raw);
+  const plain = buildForestField(l, { remember: false });
+  const steep = buildForestField(l, { remember: false, steepEdge: true });
+  const extent = l.size * l.cellSizeM;
+  const half = extent / 2;
+
+  it('sklon mřížky naráz = slopeAtGrid bod po bodu', () => {
+    const n = (l.size - 1) * SLOPE_GRID_PER_TILE + 1;
+    const grid = slopeGrid(l);
+    expect(grid.length).toBe(n * n);
+    for (let gj = 0; gj < n; gj += 7) {
+      for (let gi = 0; gi < n; gi += 5) expect(grid[gj * n + gi]).toBe(slopeAtGrid(l, gi, gj));
+    }
+  });
+
+  it('na srázu je mimo les, jinde nejvýš jako pole bez srázu', () => {
+    let steepPoints = 0;
+    let outside = 0;
+    let lower = 0;
+    for (let z = -half + 2; z < half; z += 7) {
+      for (let x = -half + 2; x < half; x += 7) {
+        const d = steep.distanceAt(x, z);
+        expect(d).toBeLessThanOrEqual(plain.distanceAt(x, z) + 1e-4);
+        if (d < plain.distanceAt(x, z) - 1) lower++;
+        if (isSteepAt(l, x, z)) {
+          steepPoints++;
+          if (d < 0) outside++;
+        }
+      }
+    }
+    expect(steepPoints).toBeGreaterThan(200);
+    // hranice srázu je hladká (sklon do bodu pole bilineárně) – osamělý strmý bod uvnitř lesa
+    // (isSteepAt po buňkách mřížky) okraj lesa nedělá
+    expect(outside / steepPoints).toBeGreaterThan(0.99);
+    expect(lower).toBeGreaterThan(200);
+  });
+
+  it('krajina bez srázu má pole beze změny; se stejnými výškami z mezipaměti', () => {
+    const flat = { ...l, heights: new Float32Array(l.heights.length).fill(100) };
+    expect(buildForestField(flat, { remember: false, steepEdge: true }).distance).toEqual(
+      plain.distance,
+    );
+    const other = { ...l, surface: l.surface.slice() };
+    const remembered = buildForestField(other, { steepEdge: true });
+    const sameHeights = { ...other, heights: l.heights.slice() };
+    expect(buildForestField(sameHeights, { steepEdge: true })).toBe(remembered);
+    expect(buildForestField(flat, { steepEdge: true })).not.toBe(remembered);
   });
 });

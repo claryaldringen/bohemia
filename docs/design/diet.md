@@ -607,7 +607,8 @@ se přepíšou.
     rádlem](oxen.md) – Seno; od 19. 10. 2026 kráva 5, vůl 6, ovce a koza 1 kg denně, dřív jen
     krávy a voli 1,5 t na kus),
   - **prasata:** les do 600 m od vsi – ≈ **1 ha lesa na prase** (žaludy, bukvice, kořínky –
-    pasou se v něm celý rok, Martin 19. 10. 2026),
+    pasou se v něm celý rok, Martin 19. 10. 2026); v lužním lese a doubravách říční nivy
+    **0,5 ha** – víc žaludů (premium-landscapes.md – Říční niva, Les; návrh Clauda 30. 11. 2026),
   - **pasáci** (od 19. 10. 2026 – Pasáci níž).
 - **Porážka v zimě** (od 19. 10. 2026 po celou zimu – Porážka v zimě; dřív v listopadu): co
   přeroste nosnost, staré kusy a mladé kusy navíc jdou na maso:
@@ -1049,7 +1050,7 @@ neporážejí.
   Vlkov by tuto zimu porazil skoro stejně a stádo by zůstalo, aby se obnovilo.“ Prasata jdou na
   nouzovou porážku jen nad **polovinu toho, kolik prasat uživí les** (Náměty – Nouzová porážka
   v trvalém nedostatku). Podrobnosti návrh Clauda:
-  - nosnost je tatáž jako u podzimní porážky (Stáda realističtěji): 1 prase na 1 ha lesa do 600 m
+  - nosnost je tatáž jako u podzimní porážky (Stáda realističtěji): 1 prase na 1 ha lesa (v nivě 0,5 ha) do 600 m
     od vsi bez dílů polí, které ves v lese založila, s lesem vsi na bývalé louce – podle dnešního
     stavu, takže s mýcením lesa pro pole hranice klesá;
   - hranice je aspoň chovný pár (les pro méně než 4 prasata – chovný pár zůstane);

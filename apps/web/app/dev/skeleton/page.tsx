@@ -20,6 +20,7 @@ const MAP_TILES = 128;
 const SLOT_FILL: Readonly<Record<SeatSlot, string>> = {
   dry: '#f3f4f6',
   river: '#dbeafe',
+  bend: '#bfdbfe',
   trail: '#fef3c7',
   ford: '#fde68a',
 };

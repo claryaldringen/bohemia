@@ -4,7 +4,7 @@
 import { TOTAL_GAME_DAYS, dateOfDayIndex, dayIndexOf } from '../../calendar';
 import type { Landscape } from '../../landscape';
 import { foxCount } from './fox-eggs';
-import { villageHerds } from '../livestock/livestock';
+import { forestHaPerPig, villageHerds } from '../livestock/livestock';
 import {
   CROWS,
   PREDATION,
@@ -20,17 +20,26 @@ import { wildlifeLandAt, wildlifeLandAtCenter } from './wildlife-land';
 
 const EPSILON = 1e-9;
 
-/** Stropy kusů podle krajiny a prasat vsi (ta zabírají 1 ha lesa na kus – diet.md). */
+/**
+ * Stropy kusů podle krajiny a prasat vsi (ta zabírají 1 ha lesa na kus – diet.md; v lužním lese
+ * a doubravách `oakForest` méně a zbylý les uživí WILDLIFE_CAPS.oakForest.boarTimes× víc prasat).
+ */
 export function wildlifeCaps(land: WildlifeLand, villagePigs: number): WildlifeCaps {
   const wolves = WILDLIFE_CAPS.wolves;
   const wolfShare = Math.min(
     1,
     Math.max(0, (land.forestHa - wolves.noneBelowHa) / (wolves.fullFromHa - wolves.noneBelowHa)),
   );
-  const wildForestHa = Math.max(0, land.forestHa - villagePigs);
+  // les honitby uživí jelení a prasata ještě jednou (wildlife.md – Honitba)
+  const huntHa = (land.huntHa ?? 0) * WILDLIFE_CAPS.huntingGround.deerBoarTimes;
+  const wildForestHa = Math.max(0, land.forestHa - villagePigs * forestHaPerPig(land));
+  // žaludy lužního lesa a doubrav (wildlife.md – Lužní les a doubravy)
+  const boarForestHa = land.oakForest
+    ? wildForestHa * WILDLIFE_CAPS.oakForest.boarTimes
+    : wildForestHa;
   return {
-    deer: (land.forestHa * WILDLIFE_CAPS.deerPer100Ha) / 100,
-    boar: (wildForestHa * WILDLIFE_CAPS.boarPer100Ha) / 100,
+    deer: ((land.forestHa + huntHa) * WILDLIFE_CAPS.deerPer100Ha) / 100,
+    boar: ((boarForestHa + huntHa) * WILDLIFE_CAPS.boarPer100Ha) / 100,
     hares: (land.openHa * WILDLIFE_CAPS.haresPer100Ha) / 100,
     foxes: foxCount(land),
     wolves: wolfShare * wolves.full,

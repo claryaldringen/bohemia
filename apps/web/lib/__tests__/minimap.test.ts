@@ -235,7 +235,7 @@ describe('minimapa – cesty vsi', () => {
 
 describe('prvky prémiové krajiny na minimapě', () => {
   const features = {
-    type: 'ford-hill' as const,
+    type: 'meander-spur' as const,
     sites: [
       {
         kind: 'river' as const,
@@ -280,14 +280,13 @@ describe('prvky prémiové krajiny na minimapě', () => {
     expect(premiumMinimapMarks(landscape, null, 120)).toEqual([]);
   });
 
-  it('půda a les jen obrysem (bez výplně)', () => {
+  it('les jen obrysem (bez výplně) – i prvek assetu bez typu mapy', () => {
     const marks = premiumMinimapMarks(
       landscape,
       {
-        type: 'south-slopes',
         sites: [
           {
-            kind: 'slope',
+            kind: 'hunting-ground',
             x: 0,
             z: 0,
             outline: [

@@ -2,8 +2,12 @@ import {
   BANK_REACH_M,
   SURFACE_CODES,
   buildForestField,
+  CLIMB_SLOPE,
   length2,
+  pondMaskOf,
   obstacleIndex,
+  SLOPE_GRID_PER_TILE,
+  slopeGridHeight,
   obstaclesNear,
   watersCenterline,
   tileCenterWorld,
@@ -40,18 +44,15 @@ export const PATH_WATER = 32;
 /** Buňka je v lese (uvnitř hranice lesa) – vůz tudy jede jen po pevné cestě (wagons.md). */
 export const PATH_FOREST = 64;
 
-/** Bodů mřížky na políčko (jako síť vykreslení scény – RENDER_SUBDIVISION). */
-const PATH_GRID_PER_TILE = 4;
+/** Bodů mřížky na políčko (jako síť vykreslení scény – RENDER_SUBDIVISION; mřížka sklonu krajiny). */
+const PATH_GRID_PER_TILE = SLOPE_GRID_PER_TILE;
 /**
  * Sklon (m/m), při kterém je chůze dvakrát dražší než po rovině – cena roste se čtvercem sklonu:
  * mírné svahy (do 0,05) skoro nevadí, prudší pěšina obchází po vrstevnici.
  */
 const SLOPE_REF = 0.1;
-/** Prudší svah (m/m) je neprůchodný. */
-const SLOPE_MAX = 0.45;
 /** Sklon a les pro úpravy terénu (earthworks.ts – cena chůze po úvozu a náspu jako tady). */
 export const PATH_SLOPE_REF = SLOPE_REF;
-export const PATH_SLOPE_MAX = SLOPE_MAX;
 /** Brodit se je dražší než jít po louce (mokro, kluzké kameny). */
 const FORD_COST = 5;
 /**
@@ -60,6 +61,8 @@ const FORD_COST = 5;
  * mělčina generátoru je široký mělký úsek a dřívější mez poloviční šířky 2,4 m nesplnila žádná.
  */
 const FORD = { shallow: 0.55 } as const;
+/** Mělčina brodu pro kontrolu typu soutoku (`SKELETON_CONFLUENCE.cartFordShallow` – shodu hlídá test). */
+export const PATH_FORD_SHALLOW = FORD.shallow;
 /** Les: kolikrát dražší je chůze uvnitř lesa (podrost, kořeny) – stromy přidají překážky zvlášť. */
 const FOREST_COST = 1.35;
 export const PATH_FOREST_COST = FOREST_COST;
@@ -125,7 +128,7 @@ export interface PathTerrain {
   originZ: number;
   cellM: number;
   window: PathWindow;
-  /** Násobek ceny chůze po rovné louce (1); Infinity = neprůchodné (voda, sráz, okraj). */
+  /** Násobek ceny chůze po rovné louce (1); Infinity = neprůchodné (voda, svah nad `CLIMB_SLOPE`, okraj). */
   cost: Float32Array;
   /**
    * PATH_WATER_SPOT | PATH_FOREST_EDGE | PATH_FORD | PATH_WOODLAND | PATH_WETLAND | PATH_WATER |
@@ -181,26 +184,6 @@ function tileIndex(l: Landscape, tx: number, ty: number): number {
   return Math.min(l.size - 1, Math.max(0, ty)) * l.size + Math.min(l.size - 1, Math.max(0, tx));
 }
 
-/** Výška políčka krajiny (souřadnice oříznuté na krajinu). */
-function tileHeight(l: Landscape, x: number, y: number): number {
-  return l.heights[tileIndex(l, x, y)]!;
-}
-
-/** Výška bodu mřížky pěšin – bilineárně mezi středy políček (zlomky po čtvrtinách – přesně). */
-function gridHeight(l: Landscape, gi: number, gj: number): number {
-  const per = PATH_GRID_PER_TILE;
-  const ci = Math.min((l.size - 1) * per, Math.max(0, gi));
-  const cj = Math.min((l.size - 1) * per, Math.max(0, gj));
-  const tx = Math.min(l.size - 2, Math.floor(ci / per));
-  const ty = Math.min(l.size - 2, Math.floor(cj / per));
-  const fx = (ci - tx * per) / per;
-  const fy = (cj - ty * per) / per;
-  const top = tileHeight(l, tx, ty) + (tileHeight(l, tx + 1, ty) - tileHeight(l, tx, ty)) * fx;
-  const bottom =
-    tileHeight(l, tx, ty + 1) + (tileHeight(l, tx + 1, ty + 1) - tileHeight(l, tx, ty + 1)) * fx;
-  return top + (bottom - top) * fy;
-}
-
 /** Bod mřížky daleko od vody (`waterAround`). */
 const WATER_NONE = 0;
 /** Bod mřížky u vodního políčka, sám na suchém políčku. */
@@ -230,9 +213,9 @@ function waterAround(l: Landscape, gi: number, gj: number): number {
 }
 
 /**
- * Terén pěšin v okně: rovina 1, sklon zdražuje se čtvercem (sráz neprůchodný), les o třetinu
- * dražší, voda neprůchodná kromě brodů. Příznaky: suchý břeh u vody (pro vodu), okraj lesa (pro
- * dřevo), brod. Bez osy potoka (ručně vyrobená krajina) je voda celé vodní políčko.
+ * Terén pěšin v okně: rovina 1, sklon zdražuje se čtvercem (nad `CLIMB_SLOPE` neprůchodné), les
+ * o třetinu dražší, voda neprůchodná kromě brodů. Příznaky: suchý břeh u vody (pro vodu), okraj
+ * lesa (pro dřevo), brod. Bez osy potoka (ručně vyrobená krajina) je voda celé vodní políčko.
  */
 export function buildPathTerrain(l: Landscape, window: PathWindow): PathTerrain {
   const { originX, originZ, step } = gridOf(l);
@@ -248,9 +231,12 @@ export function buildPathTerrain(l: Landscape, window: PathWindow): PathTerrain 
   // Potok i řeka prémiové krajiny – voda obou je pro vesnici překážkou (brody jen mělké a úzké).
   const stream = l.stream.length >= 2 ? watersCenterline(l) : null;
   const field = buildForestField(l, { remember: false });
-  // výška bodu mřížky a voda kolem – funkce mimo smyčku (`gridHeight`, `waterAround`): žádné
+  const ponds = pondMaskOf(l);
+  const pondTile = (gi: number, gj: number): number =>
+    tileIndex(l, Math.round(gi / PATH_GRID_PER_TILE), Math.round(gj / PATH_GRID_PER_TILE));
+  // výška bodu mřížky a voda kolem – funkce mimo smyčku (`slopeGridHeight`, `waterAround`): žádné
   // uzávěry vytvořené pro každou buňku (jen zrychlení – výpočet týž)
-  const h = (gi: number, gj: number): number => gridHeight(l, gi, gj);
+  const h = (gi: number, gj: number): number => slopeGridHeight(l, gi, gj);
   for (let j = 0; j < height; j++) {
     for (let i = 0; i < width; i++) {
       const gi = window.i0 + i;
@@ -279,12 +265,20 @@ export function buildPathTerrain(l: Landscape, window: PathWindow): PathTerrain 
           cost[c] = Infinity;
           continue;
         }
+        // tůňka mokřadu nebo prameniště – voda mimo osu potoka, bez brodu
+        if (water === WATER_IN && ponds[pondTile(gi, gj)]) {
+          wet[c] = 1;
+          cost[c] = Infinity;
+          continue;
+        }
       }
       const gx = (h(gi + 1, gj) - h(gi - 1, gj)) / (2 * step);
       const gz = (h(gi, gj + 1) - h(gi, gj - 1)) / (2 * step);
       const slope = length2(gx, gz);
       if (slope <= WETLAND.slope) flat[c] = 1;
-      if (slope > SLOPE_MAX) {
+      // neprůchodný svah (paths.md – Cena chůze; landscape.md – Sráz je skála) – mírnější než
+      // skála, ale nevyleze se na něj
+      if (slope > CLIMB_SLOPE) {
         cost[c] = Infinity;
         continue;
       }

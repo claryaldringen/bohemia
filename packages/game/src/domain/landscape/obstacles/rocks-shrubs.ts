@@ -54,14 +54,17 @@ function stoneKind(look: DecorObstacleLook): ObstacleKind {
  * Kameny, skály, keře a vrby jako v generátoru 0 A.D.: skupiny vrb a balvany na břehu, keřový
  * lem před lesem, keře kolem osamělých stromů a v ostrůvcích, skalní výchozy na prudkých
  * svazích a hřbetech a skupinky kamenů v loukách a na okraji lesa – deterministicky.
- * `trees` = stromy mimo les (louky, břehy, borovice) – keře kolem nich, skály mimo kmeny.
+ * `trees` = stromy mimo les (louky, břehy, borovice) – keře kolem nich; `rockTrees` = stromy,
+ * od kterých stojí skály (výchozy mimo kmeny). Skály (kameny, balvany, výchozy) stojí podle pole
+ * lesa jen z políček (`plainField`) – blokují pěšiny i pochod, okraj lesa na srázu je neposune.
  */
 export function rockAndShrubPlacements(
   ctx: ScatterContext,
   trees: readonly ObstaclePlacement[],
+  rockTrees: readonly ObstaclePlacement[] = trees,
 ): ObstaclePlacement[] {
   const l = ctx.landscape;
-  const { field, stream, relief } = ctx;
+  const { field, plainField, stream, relief } = ctx;
   const onLand = (x: number, z: number): boolean => onLandAwayFromVillage(l, x, z);
   const half = (l.size * l.cellSizeM) / 2;
   // Stav potoka u břehu na dané straně stanice: šířka, proud, tůň, strana oblouku.
@@ -94,7 +97,7 @@ export function rockAndShrubPlacements(
   ): void => {
     if (!onLand(x, z)) return;
     if (stream.nearest(x, z).bankDistance <= 1) return;
-    if (field.distanceAt(x, z) >= 8) return;
+    if (plainField.distanceAt(x, z) >= 8) return;
     list.push({
       id,
       kind: stoneKind(look),
@@ -191,7 +194,7 @@ export function rockAndShrubPlacements(
   // vystupuje velká skála a kolem ní leží mechem porostlé balvany – mimo kmeny stromů (borovice).
   const outcropHash = hashFor(ctx, 'outcrops');
   const clearOfTrees = (x: number, z: number, gapM: number): boolean =>
-    trees.every((t) => length2(t.x - x, t.z - z) >= gapM);
+    rockTrees.every((t) => length2(t.x - x, t.z - z) >= gapM);
   const outcropCells = Math.floor((l.size * l.cellSizeM) / OUTCROP_SPACING_M);
   for (let gz = 0; gz < outcropCells; gz++) {
     for (let gx = 0; gx < outcropCells; gx++) {
@@ -207,7 +210,7 @@ export function rockAndShrubPlacements(
       // Vrstva 2: u stěn potoka skály klade `cliffRockPlacements` – sklon stěny jinak zaplní
       // celý pás kolem ní výchozy.
       if (ctx.version === 2 && near.bank > 0 && near.bankDistance < CLIFF_ZONE_M) continue;
-      if (field.distanceAt(x, z) >= 6 || !clearOfTrees(x, z, 5)) continue;
+      if (plainField.distanceAt(x, z) >= 6 || !clearOfTrees(x, z, 5)) continue;
       const cell = gz * outcropCells + gx;
       const pick = outcropHash(gx, gz, 114);
       const look: DecorObstacleLook =

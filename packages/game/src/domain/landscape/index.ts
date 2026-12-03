@@ -20,7 +20,42 @@ export {
 } from './band';
 export { heightAtWorld, sampleTilesAtWorld, tileCenterWorld, tileOfWorldPoint } from './world';
 export { transferPrecision } from './quantize';
+export {
+  pondMaskOf,
+  springsOf,
+  wetlandsOf,
+  WETLANDS,
+  type Spring,
+  type Wetland,
+  type WetlandCell,
+  wetMaskOf,
+} from './wetlands';
 export { detAtan2, detCos, detSin, length2 } from './det-math';
+export {
+  CLIMB_SLOPE,
+  isSteepAt,
+  SLOPE_GRID_PER_TILE,
+  slopeAtGrid,
+  slopeAtWorld,
+  slopeGridHeight,
+  STEEP_SLOPE,
+} from './steep';
+export {
+  CLIFF_WALLS,
+  cliffClearingOf,
+  cliffDescent,
+  cliffFaceHalfM,
+  cliffFaceHeight,
+  cliffQueryOf,
+  cliffWallsOf,
+  type CliffClearing,
+  type CliffClearingHit,
+  type CliffHit,
+  type CliffQuery,
+  type CliffWall,
+  type CliffWallKind,
+  type CliffWallPoint,
+} from './cliff-walls';
 export { buildForestField, type ForestField } from './forest-field';
 export { buildRelief, SUN_RAYS, type Relief } from './relief';
 export {
@@ -39,10 +74,29 @@ export {
 } from './stream-geometry';
 export * from './obstacles';
 export * from './premium/types';
-export { PREMIUM_CATALOG, PREMIUM_TYPES } from './premium/catalog';
+export { hasOakForest, PREMIUM_CATALOG, PREMIUM_TYPES, premiumTypeOf } from './premium/catalog';
+export {
+  defaultAsset,
+  hasPremiumAsset,
+  isPremiumAsset,
+  PREMIUM_ASSET_INFO,
+  PREMIUM_ASSETS,
+  premiumAssetSize,
+  PROVISIONAL_ASSETS,
+  skeletonAssets,
+  TRAIL_ASSET_TYPES,
+  type PlacedPremiumAsset,
+  type PremiumAsset,
+  type StockAsset,
+} from './premium/assets';
 export { choosePremiumType } from './premium/assign';
 export { beeTreeSpots, type BeeTreeSpot } from './premium/trees';
-export { hasPremiumPass, PREMIUM_LAYER_VERSION, premiumFeaturesOf } from './premium/generate';
+export {
+  hasPremiumPass,
+  PREMIUM_LAYER_VERSION,
+  premiumAssetSitesOf,
+  premiumFeaturesOf,
+} from './premium/generate';
 export {
   checkPremium,
   PREMIUM_LAND_KINDS,

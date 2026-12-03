@@ -27,7 +27,8 @@ export function meanLandHeight(terrain: Pick<Terrain, 'heights' | 'water'>): num
  * Vrstva úrodnosti 0–100: roviny v rozumné vzdálenosti od vody nejlepší, podmáčené a svahy horší.
  * `meanHeight` – průměrná výška souše, nad kterou úrodnost klesá; bez ní z terénu
  * (`meanLandHeight`). Typy reliéfu prémiových krajin dávají průměr průměrné krajiny pokusu, ať
- * hora nezvedne úrodnost zbytku mapy (premium/generate.ts).
+ * hora nezvedne úrodnost zbytku mapy (premium/generate.ts). Náběh terénu k průlomu horského
+ * průsmyku (`Terrain.tilt`) úrodnost nepočítá – krajina stoupá jako celek, ne kopec.
  */
 export function computeFertility(
   seed: number,
@@ -39,7 +40,9 @@ export function computeFertility(
   if (version !== 1 && version !== 2) {
     throw new RangeError(`Neznámá verze vrstvy úrodnosti: ${String(version)}`);
   }
-  const { size, heights, water, villageSite } = terrain;
+  const { size, water, villageSite, tilt } = terrain;
+  // Náběh k průlomu průsmyku (`Terrain.tilt`) se nepočítá – svahy i výška bez něj.
+  const heights = tilt ? terrain.heights.map((h, i) => h - tilt[i]!) : terrain.heights;
   const random = createRandom(seed);
   const noise = createNoise2D(() => random.next());
   const waterDistance = distanceToMask(water, size);

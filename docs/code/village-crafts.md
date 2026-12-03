@@ -181,7 +181,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `clayCarts`), jámy v `orePits` s `clay`; hrnčíř točí jen z hlíny (`workWithWood(…, maxKg)`).
   Starší dílny `migratePotter`. **Bohaté naleziště prémiové krajiny** (premium-landscapes.md –
   Bohatá železná ruda, Dobrá keramická hlína; `premium-effects.ts`): `chooseDugSite` napřed zkusí
-  prvek typu (`premiumDugSpot` – rudiště `iron-ore`, hliniště `clay`), když tam nekope jiná dílna
+  prvek na mapě (`premiumDugSpot` – rudiště `iron-ore` podle assetu krajiny `hasPremiumAsset`, tedy
+  i v horském průsmyku, kde je to výchoz horní rudy; hliniště `clay` jen typ Hlína), když tam nekope jiná dílna
   a místo je volné; místo nese `OreSite.rich` – ložisko se nevyčerpá (po `depositKg` kope dál na
   témž místě, do `oreSitesUsed` nejde), kovář taví se 4 kg rudy na kg nástrojů místo 8 a hrnčíř
   potřebuje poloviční hlínu na kg keramiky (`dugMaterialFactor`, `PREMIUM_EFFECTS.richOre` /

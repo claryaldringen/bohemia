@@ -1,5 +1,5 @@
-// Pásmo a místo vsi pro ostatní typy vody (zlatonosný potok, solný a posvátný pramen) –
-// 300 seedů na typ, vlastní soubor, ať běží souběžně s typy s řekou.
-import { describeTypeBands, WATER_OTHER_TYPES } from './type-band';
+// Pásmo a místo vsi pro asset náplavů zlatonosného potoka na suché mapě – 300 seedů, vlastní
+// soubor, ať běží souběžně se soutokem.
+import { describeTypeBands, WATER_OTHER_ASSETS } from './type-band';
 
-describeTypeBands(WATER_OTHER_TYPES);
+describeTypeBands(WATER_OTHER_ASSETS);

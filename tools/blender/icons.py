@@ -68,12 +68,11 @@ s barevnými balíky) a slave (otrok – vesničan se železným obojkem, z jeho
 ruce volně, na rozdíl od zajatce `war/captive` – markets.md, plán 5) a zlato a šperk (plán 6) – gold
 (kupka zlatých zrnek a před ní nuget) a jewellery (zlatý prsten s granátem a granulací); ikony dílen
 zlata (rýžovník, šperkař, mincovna) z nich skládá `tools/blender/gold_badges.py`.
-(128 × 128 PNG) – `premium/` portréty 19 typů prémiové krajiny (premium-landscapes.md – Co hráč
-vidí; klíč = typ, např. `iron-ore`): kruh krajiny s výškovým polem, na něm prvek typu – zlatá žíla
-ve skalnatém hřbetu, náplav se zlatem, řeka s molem a člunem, černozem s mandelemi, brod pod
-pahorkem, sedlo s mohylou, hromada krevelu, jámy v šedém jílu, dub a buk s prasetem, niva se
-senem, jižní svah s jabloněmi, vrch s kamenným kruhem, tůňka pod skalkou, soutok, ostrožna nad
-meandrem, slanisko, brť s úly, mokřad s jelenem a lom (modely z `apps/web/public/models/`).
+(128 × 128 PNG) – `premium/` portréty 4 typů prémiové krajiny a 7 assetů (premium-landscapes.md –
+Co hráč vidí; klíč = typ nebo asset, např. `iron-ore`): kruh krajiny s výškovým polem, na něm
+prvek – sedlo s mohylou, soutok, ostrožna nad meandrem; assety zlatá žíla ve skalnatém hřbetu,
+náplav se zlatem, hromada krevelu, jámy v šedém jílu, brť s úly, mokřad s jelenem a lom (modely
+z `apps/web/public/models/`).
 (64 × 64 PNG) – `house/`, `war/`, `newcomer/` ikony panelů rodu, vazalství, války a nováčka
 (slovník `PANELS`, klíč s podsložkou, např. `house/seal`, `war/captive`) a `resources/steward.png`.
 Bez druhého argumentu vše, jinak čárkami oddělený výběr (např. `pole,hrbitov,food`).
@@ -3660,7 +3659,7 @@ def channel(x, y, half, depth=0.45, bank=0.9, amp=0.7, f=0.45, off=0.0):
 
 
 def icon_premium_deep_gold():
-    """Hluboká ložiska drahých kovů: skalnatý hřbet s výchozy a zlatou žilou."""
+    """Hluboká ložiska zlata: skalnatý hřbet s výchozy a zlatou žilou (ikona z doby hřbetu)."""
     rng = random.Random(3)
     h = lambda x, y: 1.5 * math.exp(-((y - 0.3) / 1.5) ** 2) + 0.12 * noise.noise(Vector((x, y, 0)) * 0.9)
     land(h, "rocky.jpg", (0.8, 0.78, 0.7), 0.35)
@@ -3694,47 +3693,6 @@ def icon_premium_gold_stream():
         blob(nug, ((x, y, 0.06), (rng.uniform(0, 3), 0, 0)), (s, s * 0.8, s * 0.6), 6, 4)
     to_obj(nug, "nuggets", gold_mat())
     land_light_camera(1.0)
-
-
-def icon_premium_navigable_river():
-    """Splavná řeka: široká řeka, rovná niva, molo a člun."""
-    h = lambda x, y: channel(x, y, 1.3, 0.5, 0.5, 0.35, 0.3) + 0.15 * sm(2.5, 4.5, abs(y - river_y(x, 0.35, 0.3)))
-    land(h)
-    water(-0.25)
-    deck = bmesh.new()
-    y0 = river_y(-0.6, 0.35, 0.3) - 1.75
-    box(deck, (-0.6, y0 + 0.75, 0.12), (0.7, 1.9, 0.08))
-    for dx in (-0.28, 0.28):
-        for dy in (0.0, 0.8, 1.5):
-            cyl(deck, (-0.6 + dx, y0 + dy, -0.4), (-0.6 + dx, y0 + dy, 0.24), 0.06)
-    to_obj(deck, "pier", mat("wood", (0.4, 0.27, 0.15), 0.8, noise=60))
-    boat = bmesh.new()
-    blob(boat, ((0.6, y0 + 1.4, -0.16), (0, 0, 0.25)), (1.1, 0.26, 0.16), 14, 6)
-    to_obj(boat, "boat", mat("dugout", (0.33, 0.2, 0.1), 0.75, noise=40))
-    land_light_camera(0.8)
-
-
-def icon_premium_fertile():
-    """Velmi úrodná krajina: černozem v brázdách a mandele snopů."""
-    h = lambda x, y: 0.05 * math.sin(x * 7.0) + 0.05 * noise.noise(Vector((x, y, 0)) * 0.5)
-    land(h, "mud.jpg", (0.42, 0.33, 0.25), 0.5)
-    for x, y, r in [(-1.3, 0.8, 0.3), (1.0, -0.4, 1.2), (0.0, 2.0, 2.0)]:
-        put("stook", FIELDS, (x, y, 0), 1.6, r, (1.1, 0.95, 0.6))
-    land_light_camera(1.2)
-
-
-def icon_premium_ford_hill():
-    """Vyvýšenina nad brodem: řeka, světlý brod se stezkou a pahorek nad ním."""
-    rng = random.Random(9)
-    hill = lambda x, y: 1.9 * math.exp(-(((x - 1.6) / 1.6) ** 2 + ((y - 2.2) / 1.4) ** 2))
-    h = lambda x, y: channel(x, y, 0.75, 0.4, 0.6, 0.3, 0.25, -0.4) * (1 - 0.8 * math.exp(-((x + 0.4) / 0.6) ** 2)) + hill(x, y)
-    land(h)
-    water(-0.15)
-    path = [(-0.9, -4.5), (-0.5, -2.0), (-0.4, -0.4), (-0.2, 1.0), (-0.6, 3.0), (-1.4, 4.6)]
-    ribbon(h, path, 0.45, mat("path", tex=f"{TEX}/gravel.jpg", scale=0.8, tint=(0.95, 0.85, 0.7)), 0.02)
-    stones(h, [(-0.4 + rng.uniform(-0.3, 0.3), -0.4 + rng.uniform(-0.4, 0.4)) for _ in range(8)], rng,
-           mat("pebble", (0.6, 0.56, 0.5), 0.8), (0.06, 0.11))
-    land_light_camera(2.0)
 
 
 def icon_premium_mountain_pass():
@@ -3788,68 +3746,6 @@ def icon_premium_fine_clay():
     land_light_camera(1.4)
 
 
-def icon_premium_oak_beech():
-    """Doubravy a bučiny: dub, buk a prase na žíru."""
-    land(lambda x, y: 0.06 * noise.noise(Vector((x, y, 0))), "forest-floor.jpg", (0.85, 0.8, 0.62), 0.4)
-    put("oak-large-1", TREES, (-1.5, 1.0, 0), 5.0, 0.3)
-    put("beech-1", TREES, (1.7, 1.6, 0), 4.6, 1.2)
-    stand_animal("pig", loc=(0.4, -1.3), scale=1.3)
-    land_light_camera(4.0, margin=0.9)
-
-
-def icon_premium_floodplain():
-    """Rozsáhlé nivní louky: rovná niva s meandrem potoka a kupky sena."""
-    h = lambda x, y: channel(x, y, 0.3, 0.3, 0.4, 1.0, 0.8, -1.4)
-    land(h, "grass-flowers.jpg", (0.8, 0.95, 0.6), 0.3)
-    water(-0.14)
-    for x, y in [(-1.0, 1.2), (1.2, 1.8), (0.4, 0.2)]:
-        put("haystack", FIELDS, (x, y, 0), 1.2, x)
-    land_light_camera(0.9)
-
-
-def icon_premium_south_slopes():
-    """Teplé jižní svahy: prosluněný svah s jabloněmi a slunce."""
-    h = lambda x, y: 2.2 * sm(-4.0, 4.0, y)
-    land(h, "grass-dry.jpg", (0.95, 0.9, 0.62), 0.3)
-    for x, y in [(-1.4, 0.4), (1.0, -0.6), (0.2, 1.8)]:
-        put("apple-1", TREES, (x, y, h(x, y)), 2.2, x)
-    disc = bmesh.new()
-    blob(disc, ((2.4, 3.2, 4.6), (0, 0, 0)), (0.5, 0.5, 0.5), 16, 10)
-    to_obj(disc, "sun", glow_mat("sun", (1.0, 0.7, 0.18), 1.6))
-    sun(az=-10, el=40, strength=5.2)
-    camera([Vector((-4.1, -4.1, 0)), Vector((4.1, 4.1, 0)), Vector((2.4, 3.2, 5.4))], az=18, el=34, margin=0.84)
-
-
-def icon_premium_sacred_mountain():
-    """Posvátná hora: výrazný vrch s plošinou a kamenným kruhem."""
-    rng = random.Random(11)
-    h = lambda x, y: 2.6 * (1 - sm(1.0, 4.4, math.hypot(x, y * 1.15)))
-    land(h, "grass.jpg", (0.78, 0.84, 0.6), 0.3)
-    ring = [(0.85 * math.cos(a), 0.85 * math.sin(a)) for a in [k * 2 * math.pi / 9 for k in range(9)]]
-    bm = bmesh.new()
-    for x, y in ring:
-        box(bm, (x, y, h(x, y) + 0.3), (0.16, 0.12, 0.7), (rng.uniform(-0.1, 0.1), 0, math.atan2(y, x)))
-    to_obj(bm, "menhirs", mat("stone", (0.62, 0.6, 0.55), 0.9, noise=25, bump=0.6), smooth=False)
-    land_light_camera(3.4)
-
-
-def icon_premium_sacred_spring():
-    """Posvátný pramen: tůňka pod skalkou, stužky na kůlu a bříza."""
-    h = lambda x, y: -0.3 * (1 - sm(0.4, 1.1, math.hypot(x, y + 0.3))) + 0.5 * sm(0.5, 2.5, y)
-    land(h, "grass-lush.jpg", (0.72, 0.84, 0.56))
-    water(-0.12, (0.16, 0.34, 0.4))
-    put("rock-moss-1", DECOR, (0.0, 1.1, 0.3), 1.9, 0.4)
-    put("birch-1", TREES, (-1.9, 1.2, 0.3), 3.6, 0.7)
-    post = bmesh.new()
-    cyl(post, (1.2, -0.2, 0), (1.2, -0.2, 1.5), 0.06)
-    to_obj(post, "post", mat("wood", (0.4, 0.27, 0.15), 0.8))
-    rib = bmesh.new()
-    for k, c in enumerate([0.0, 0.5, 1.0]):
-        box(rib, (1.2 + 0.08, -0.2, 1.35 - k * 0.12), (0.02, 0.05, 0.36), (0.4, 0.2 * k, 0.6 * k))
-    to_obj(rib, "ribbons", mat("ribbon", (0.75, 0.12, 0.08), 0.7), smooth=False)
-    land_light_camera(2.6)
-
-
 def icon_premium_confluence():
     """Soutok dvou toků: dvě koryta se slévají pod ostrožnou."""
     a = [(-4.8, 4.0), (-1.4, 1.2), (0.0, -0.4)]
@@ -3864,8 +3760,8 @@ def icon_premium_confluence():
     land_light_camera(1.6)
 
 
-def icon_premium_natural_fortress():
-    """Přirozená pevnost: vysoká ostrožna obtékaná zaříznutým meandrem."""
+def icon_premium_meander_spur():
+    """Skalní meandr: vysoká ostrožna obtékaná zaříznutým meandrem."""
     loop = [(-4.8, -2.6), (-1.8, -2.2), (-0.4, 0.6), (0.0, 2.0), (1.2, 2.2), (1.8, 0.4), (1.6, -2.4), (4.8, -3.0)]
     def h(x, y):
         d = poly_dist(x, y, loop)
@@ -3875,30 +3771,6 @@ def icon_premium_natural_fortress():
     land(h, "grass.jpg", (0.76, 0.82, 0.58))
     water(-0.4)
     land_light_camera(2.4)
-
-
-def icon_premium_salt_spring():
-    """Solný pramen: slanisko s bílou krustou a krystaly kolem tůňky."""
-    rng = random.Random(13)
-    h = lambda x, y: -0.25 * (1 - sm(0.5, 1.3, math.hypot(x, y)))
-    land(h, "mud.jpg", (0.7, 0.6, 0.46), 0.5)
-    crust = bmesh.new()
-    for _ in range(40):
-        a = rng.uniform(0, 2 * math.pi)
-        d = rng.uniform(1.25, 2.3)
-        s = rng.uniform(0.25, 0.5)
-        blob(crust, ((math.cos(a) * d, math.sin(a) * d, h(math.cos(a) * d, math.sin(a) * d)), (0, 0, a)),
-             (s, s * 0.7, 0.03), 10, 4)
-    to_obj(crust, "crust", mat("salt", (0.86, 0.85, 0.8), 0.7, noise=40))
-    water(-0.08, (0.2, 0.36, 0.38))
-    cr = bmesh.new()
-    for _ in range(26):
-        a = rng.uniform(0, 2 * math.pi)
-        d = rng.uniform(1.3, 2.3)
-        s = rng.uniform(0.07, 0.15)
-        box(cr, (math.cos(a) * d, math.sin(a) * d, 0.05 + s / 2), (s, s, s), (rng.uniform(0, 1), rng.uniform(0, 1), a))
-    to_obj(cr, "crystals", mat("crystal", (0.9, 0.9, 0.88), 0.3), smooth=False)
-    land_light_camera(0.8)
 
 
 def icon_premium_wild_bees():
@@ -3948,25 +3820,20 @@ def icon_premium_building_stone():
 
 
 PREMIUM = {
-    "deep-gold": icon_premium_deep_gold,
-    "gold-stream": icon_premium_gold_stream,
-    "navigable-river": icon_premium_navigable_river,
-    "fertile": icon_premium_fertile,
-    "ford-hill": icon_premium_ford_hill,
     "mountain-pass": icon_premium_mountain_pass,
-    "iron-ore": icon_premium_iron_ore,
-    "fine-clay": icon_premium_fine_clay,
-    "oak-beech": icon_premium_oak_beech,
-    "floodplain": icon_premium_floodplain,
-    "south-slopes": icon_premium_south_slopes,
-    "sacred-mountain": icon_premium_sacred_mountain,
-    "sacred-spring": icon_premium_sacred_spring,
+    # Říční niva – dočasně ikona skalního meandru (vlastní ikona v další fázi).
+    "river-floodplain": icon_premium_meander_spur,
+    # Skalní meandr.
+    "meander-spur": icon_premium_meander_spur,
     "confluence": icon_premium_confluence,
-    "natural-fortress": icon_premium_natural_fortress,
-    "salt-spring": icon_premium_salt_spring,
-    "wild-bees": icon_premium_wild_bees,
-    "game-furs": icon_premium_game_furs,
-    "building-stone": icon_premium_building_stone,
+    # Assety – ikony dřívějších typů na suché mapě (premium-landscapes.md – Kalibrace).
+    "gold": icon_premium_deep_gold,
+    "gold-placers": icon_premium_gold_stream,
+    "iron-ore": icon_premium_iron_ore,
+    "clay": icon_premium_fine_clay,
+    "bee-trees": icon_premium_wild_bees,
+    "hunting-ground": icon_premium_game_furs,
+    "quarry": icon_premium_building_stone,
 }
 
 

@@ -70,8 +70,12 @@ function landscapeKey(
 ): string {
   const { terrain, vegetation, fertility, obstacles = 1 } = versions;
   const base = `${seed}|${terrain}.${vegetation}.${fertility}.${obstacles}`;
-  // prémiová krajina (typ a verze průchodu) je jiná krajina než průměrná ze stejného seedu
-  const typed = premium === undefined ? base : `${base}|${premium}.${versions.premium ?? 1}`;
+  // prémiová krajina (typ a verze průchodu) je jiná krajina než průměrná ze stejného seedu;
+  // assety se odvozují z typu, verze a výřezu (dorovnání – premium-landscapes.md, Kalibrace),
+  // takže je klíč nemusí nést; průměrná mapa s verzí průchodu (odříznutý nováček – dorovnaná
+  // assety) má vlastní klíč
+  const untyped = versions.premium === undefined ? base : `${base}|-.${versions.premium}`;
+  const typed = premium === undefined ? untyped : `${base}|${premium}.${versions.premium ?? 1}`;
   // mapa z kostry (verze vrstvy a výřez) je jiná krajina než suchá ze stejného seedu – sousedé
   // se stejným seedem a verzemi, ale jiným výřezem, dostanou každý svou (suchá mapa: klíč jako dřív)
   const slice = skeletonKey(skeleton ?? null);

@@ -1,5 +1,14 @@
+import {
+  cliffClearingOf,
+  cliffQueryOf,
+  cliffWallsOf,
+  cliffFaceHalfM,
+  cliffFaceHeight,
+} from '../cliff-walls';
+import { CLEARED_KINDS } from './premium-rocks';
+import { isSteepAt } from '../steep';
 import { streamStations } from '../stream-geometry';
-import { hashFor, nearVillageSite, type ScatterContext } from './context';
+import { hashFor, nearVillageSite, onLandAwayFromVillage, type ScatterContext } from './context';
 import {
   obstacleId,
   type DecorObstacleLook,
@@ -110,7 +119,119 @@ export function cliffRockPlacements(ctx: ScatterContext): ObstaclePlacement[] {
       }
     }
   }
-  return result;
+  return [...result, ...cliffWallRockPlacements(ctx)];
+}
+
+/** Buňky skal na skalních stěnách (`cliff-walls.ts`) začínají tady – za stanicemi potoka. */
+const WALL_CELL_OFFSET = 100_000;
+/** Výchoz na hraně stěny: pravděpodobnost na bod stěny; suť pod ní nejvýš kusů na bod. */
+const WALL_ROCK = { chance: 0.8, scree: 2 } as const;
+
+/**
+ * Skalní stěny (landscape.md – Skalní stěny): na hraně nad čelem řada skalních výchozů
+ * (`rock-ridge`, u vyšších stěn i `rock-tower`) a pod čelem suť. Stěna lomu má výchozy a suť
+ * lomu (`quarryRockPlacements`), tady nic. Id podle stálého čísla bodu stěny (`CliffWallPoint.key`).
+ */
+function cliffWallRockPlacements(ctx: ScatterContext): ObstaclePlacement[] {
+  const l = ctx.landscape;
+  const hash = hashFor(ctx, 'cliff-walls');
+  const result: ObstaclePlacement[] = [];
+  cliffWallsOf(l).forEach((wall) => {
+    if (wall.kind === 'quarry') return;
+    wall.points.forEach((p, k) => {
+      const cell = WALL_CELL_OFFSET + p.key;
+      const face = cliffFaceHalfM(p.riseM);
+      const height = cliffFaceHeight(p.riseM);
+      // konce stěny dozní – skály jen tam, kde je stěna celá
+      const end = Math.min(k, wall.points.length - 1 - k);
+      const at = (offset: number, along: number): { x: number; z: number } => ({
+        x: p.x + p.nx * offset - p.nz * along,
+        z: p.z + p.nz * offset + p.nx * along,
+      });
+      if (end >= 1 && hash(cell, 1, 157) < WALL_ROCK.chance) {
+        const q = at(-face - 0.6 - hash(cell, 2, 157) * 1.6, (hash(cell, 3, 157) - 0.5) * 5);
+        if (onLandAwayFromVillage(l, q.x, q.z)) {
+          const pick = hash(cell, 4, 157);
+          const look: DecorObstacleLook =
+            height > 7 && pick < 0.3 ? 'rock-tower' : pick < 0.8 ? 'rock-ridge' : 'rock-boulder';
+          result.push({
+            id: obstacleId('cliffRock', cell, 0),
+            kind: 'outcrop',
+            look,
+            x: q.x,
+            z: q.z,
+            rotation: hash(cell, 5, 157) * Math.PI * 2,
+            scale: 0.9 + hash(cell, 6, 157) * 0.5 + 0.05 * Math.min(12, height),
+          });
+        }
+      }
+      const count = end >= 1 ? Math.floor(hash(cell, 7, 157) * (WALL_ROCK.scree + 0.7)) : 0;
+      const apron = Math.max(1, 0.4 * (p.halfBandM - face));
+      for (let i = 0; i < count; i++) {
+        const q = at(
+          face + 0.6 + hash(cell, 10 + i, 157) * apron,
+          (hash(cell, 20 + i, 157) - 0.5) * 7,
+        );
+        if (!onLandAwayFromVillage(l, q.x, q.z)) continue;
+        const pick = hash(cell, 30 + i, 157);
+        const look: DecorObstacleLook =
+          pick < 0.3
+            ? 'rock-moss-1'
+            : pick < 0.55
+              ? 'rock-moss-2'
+              : pick < 0.85
+                ? 'boulder'
+                : 'stone-1';
+        result.push({
+          id: obstacleId('cliffRock', cell, 1 + i),
+          kind: screeKind(look),
+          look,
+          x: q.x,
+          z: q.z,
+          rotation: hash(cell, 40 + i, 157) * Math.PI * 2,
+          scale: 0.7 + hash(cell, 50 + i, 157) * 0.7,
+        });
+      }
+    });
+  });
+  // id musí růst (`packObstacles`) – stěny jdou po tocích a stranách, ne podle čísla bodu
+  return result.sort((a, b) => a.id - b.id);
+}
+
+/**
+ * Bez stromů, keřů a kamenů na čele skalní stěny – stály by na skoro svislé skále (scéna čelo
+ * zostří, `render-surface.ts`). Plošina nad stěnou a suť pod ní zůstanou – vše stojí na
+ * vykresleném povrchu. U lomu navíc paseka (`cliffClearingOf` – pruh za hranou, suť a plocha
+ * lomu před čelem): bez stromů a keřů, kameny zůstanou.
+ */
+export function clearCliffFaces(
+  ctx: ScatterContext,
+): (list: ObstaclePlacement[]) => ObstaclePlacement[] {
+  const query = cliffQueryOf(ctx.landscape);
+  const clearing = cliffClearingOf(ctx.landscape);
+  const hasQuarry = query.walls.some((w) => w.kind === 'quarry');
+  return (list) =>
+    list.filter((o) => {
+      const hit = query.at(o.x, o.z);
+      if (hit && hit.weight >= 0.2 && Math.abs(hit.across) <= hit.faceHalfM + 0.3) return false;
+      if (!hasQuarry || !CLEARED_KINDS.has(o.kind)) return true;
+      const bare = clearing.at(o.x, o.z);
+      return !bare || !bare.quarry || bare.weight < 0.2 || bare.distanceM > 0;
+    });
+}
+
+/**
+ * Sráz je holá skála (landscape.md – Sráz je skála; Martin 1. 12. 2026: „pokud je tam takovýhle
+ * sráz, měly by tam být skály“): bez stromů, mladých stromů, souší, padlých stromů, pařezů
+ * a keřů tam, kde je svah prudší než `STEEP_SLOPE` – sklon v buňce mřížky pěšin jako cena chůze
+ * (`slopeAtWorld`), takže strom nestojí, kudy pěšina kvůli srázu neprojde. Kameny, balvany
+ * a výchozy zůstanou – patří ke skále.
+ */
+export function clearSteepSlopes(
+  ctx: ScatterContext,
+): (list: ObstaclePlacement[]) => ObstaclePlacement[] {
+  const l = ctx.landscape;
+  return (list) => list.filter((o) => !CLEARED_KINDS.has(o.kind) || !isSteepAt(l, o.x, o.z));
 }
 
 function screeKind(look: DecorObstacleLook): ObstacleKind {

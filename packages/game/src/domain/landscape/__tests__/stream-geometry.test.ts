@@ -13,6 +13,7 @@ import {
   SURFACE_CODES,
   type StreamPoint,
 } from '../types';
+import { pondMaskOf } from '../wetlands';
 import { tileCenterWorld } from '../world';
 import type { SkeletonRiverPort, SkeletonSlice } from '../skeleton/types';
 
@@ -71,8 +72,10 @@ describe('streamCenterline', () => {
   });
 
   it('osa prochází blízko každého vodního políčka (do šířky břehu + 1 políčka)', () => {
+    // tůňky mokřadů a pramenišť (`wetlands.ts`) jsou voda mimo osu potoka
+    const ponds = pondMaskOf(landscape);
     for (let i = 0; i < landscape.surface.length; i++) {
-      if (landscape.surface[i] !== SURFACE_CODES.water) continue;
+      if (landscape.surface[i] !== SURFACE_CODES.water || ponds[i]) continue;
       const tx = i % 128;
       const ty = Math.floor(i / 128);
       const nearestPoint = landscape.stream.reduce((best, p) =>
@@ -231,7 +234,7 @@ describe('osa vod – potok a řeka prémiové krajiny', () => {
 });
 
 describe('osa řeky – souvislý tok bez tůní', () => {
-  const withRiver = generateLandscape(42, CURRENT_LAYER_VERSIONS, 'navigable-river');
+  const withRiver = generateLandscape(42, CURRENT_LAYER_VERSIONS, 'confluence');
   const river = riverCenterline(withRiver)!;
 
   it('řeka 25–45 m nemá tůně a teče – není stojatá voda (potok tůně má dál)', () => {
@@ -378,7 +381,7 @@ describe('osa vod – víc řek kostry na jedné mapě (soutok, pramen)', () => 
   });
 
   it('prémiová řeka (`river`) jde osou vod jako dřív – jediná řeka, obě konce prodloužené', () => {
-    const premium = generateLandscape(42, CURRENT_LAYER_VERSIONS, 'navigable-river');
+    const premium = generateLandscape(42, CURRENT_LAYER_VERSIONS, 'confluence');
     const [only, ...rest] = riverCenterlines(premium);
     expect(rest).toHaveLength(0);
     expect(riverCenterline(premium)).toBe(only);

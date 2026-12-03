@@ -18,8 +18,8 @@ describe('waterKindAt', () => {
     expect(waterKindAt(l, p.x, p.z)).toBe('stream');
   });
 
-  it('prémiová splavná řeka: u osy řeky řeka, u osy potoka potok', () => {
-    const l = generateLandscape(7919, undefined, 'navigable-river');
+  it('prémiová řeka (soutok): u osy řeky řeka, u osy potoka potok', () => {
+    const l = generateLandscape(7919, undefined, 'confluence');
     const r = l.river!;
     const rp = world(l, r[Math.floor(r.length / 2)]!);
     expect(waterKindAt(l, rp.x, rp.z)).toBe('river');

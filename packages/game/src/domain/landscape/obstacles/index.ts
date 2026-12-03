@@ -1,6 +1,7 @@
 export * from './types';
 export {
   generateObstacles,
+  obstacleForestField,
   obstacleGroups,
   obstaclesOf,
   packObstacles,

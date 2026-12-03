@@ -1,8 +1,12 @@
-import { length2, smoothstep } from '../det-math';
+import { detCos, detSin, length2, smoothstep } from '../det-math';
 import { distanceToMask } from '../grid';
+import { SKELETON_CONFLUENCE } from '../premium/confluence';
 import { borderDistance, RIVER } from '../premium/river';
 import { createRandom, deriveSeed, type Random } from '../random';
-import { buildStream, planStream, type ChannelSample } from '../stream';
+import { buildStream, planStream, type ChannelSample, type StreamPlan } from '../stream';
+import { carveGullies, gullyBlockedCells } from '../gullies';
+import { withStreamFord } from '../stream-ford';
+import { placeWetlands, wetlandBlockedCells } from '../wetlands';
 import { planPromontory, sculptStreamRocks, type PromontoryPlan } from '../stream-rocks';
 import {
   carveStream,
@@ -13,13 +17,16 @@ import {
   siteKeepsWater,
   terrainStart,
   WATER_DEPTH_M,
+  type PassStreamOptions,
   type Terrain,
 } from '../terrain';
 import { LANDSCAPE_SIZE, type StreamPoint } from '../types';
 import { portTile } from './ports-map';
+import { FLOODPLAIN_MEANDERS, INCISED_MEANDERS } from './meanders';
 import { planRiverCourses } from './river-course';
 import { carveRiverCourses } from './rivers';
 import { SKELETON_MAP } from './rules-map';
+import { passEntryTrails, passStreamStart } from './pass-entry';
 import type { SkeletonSlice } from './types';
 
 // Terén mapy s řekou kostry (world-skeleton.md – Mapa z kostry, „řeka první“): výšky a sesypání
@@ -29,19 +36,67 @@ import type { SkeletonSlice } from './types';
 
 type Cell = { x: number; y: number };
 
-/** Parametry terénu z kostry – prémie na kostře (`premium: 2`) změní nivu řeky nebo brody. */
+/** Parametry terénu z kostry – prémie na kostře (`premium: 2`) změní brody řeky. */
 export interface SkeletonTerrainOptions {
-  /** Rovná niva podél vody řeky (políčka); výchozí `RIVER.floodplainCells`. */
-  readonly floodplainCells?: number;
   /**
    * Jen jeden brod na každé řece (vyvýšenina nad brodem – stezka kostry pak řeku přejde právě
    * jím); výchozí 1–2 brody.
    */
   readonly singleFord?: boolean;
+  /**
+   * Říční niva (`premium/river-floodplain.ts`): hlavní tok s pásem velkých meandrů
+   * (`meanderBelt`) a širší rovnou nivou (`FLOODPLAIN_MEANDERS.floodplainCells`). Body okraje
+   * ani trasy kostry se nemění.
+   */
+  readonly floodplain?: boolean;
+  /**
+   * Skalní meandr (`premium/meander-spur.ts`): hlavní tok se zaklesnutými meandry
+   * (`incisedBelt`) a úzkým dnem (`INCISED_MEANDERS.floodplainCells`), brod hned vedle velkého
+   * ohybu a potok mapy ústí do řeky u brodu, ne do jádra smyčky (`INCISED_MEANDERS.mouthCells`).
+   * Body okraje ani trasy kostry se nemění.
+   */
+  readonly incised?: boolean;
+  /**
+   * Soutok dvou toků (`premium/confluence.ts`): potok mapy je přítok – menší řeka, šířka u ústí
+   * aspoň `SKELETON_CONFLUENCE.tributaryShare` šířky řeky kostry v soutoku (`widenTributary`).
+   */
+  readonly tributary?: boolean;
+  /**
+   * Horský průsmyk na kostře (`premium/relief.ts`): potok z průlomu (`PassStreamOptions`) u bodu
+   * stezky, který je na své straně mapy sám a aspoň `cornerGapCells` od rohu (`passEntryTrails`,
+   * los ze seedu terénu), pramen `trailGapCells` políček od bodu stezky ke středu strany. Jen
+   * výřez bez řeky.
+   */
+  readonly passStream?: {
+    readonly stream: PassStreamOptions;
+    readonly trailGapCells: number;
+    readonly cornerGapCells: number;
+  };
+}
+
+/** Terén suché mapy – s průsmykem potok z průlomu u bodu stezky (null = žádný bod se nehodí). */
+function dryTerrain(
+  seed: number,
+  version: 1 | 2,
+  slice: SkeletonSlice,
+  options: SkeletonTerrainOptions,
+): Terrain {
+  const pass = options.passStream;
+  const entries = pass ? passEntryTrails(slice, LANDSCAPE_SIZE, pass.cornerGapCells) : [];
+  if (!pass || entries.length === 0) return generateTerrain(seed, version);
+  const pick = createRandom(deriveSeed(seed, 'pass-entry')).next();
+  const entry = entries[Math.min(entries.length - 1, Math.floor(pick * entries.length))]!;
+  return generateTerrain(seed, version, {
+    passStream: {
+      ...pass.stream,
+      start: passStreamStart(entry, LANDSCAPE_SIZE, pass.trailGapCells),
+    },
+  });
 }
 
 /**
- * Terén mapy z výřezu kostry. Bez řeky ve výřezu terén suché mapy (`generateTerrain`, bit po bitu).
+ * Terén mapy z výřezu kostry. Bez řeky ve výřezu terén suché mapy (`generateTerrain`, bit po bitu;
+ * s horským průsmykem potok z průlomu u bodu stezky – `passStream`).
  * S řekou: když trasa řeky nebo potoka nevede, vrátí terén suché mapy bez `rivers` – pokus pak
  * neprojde pásmem (`checkBand` – `skeleton-rivers`).
  */
@@ -54,7 +109,7 @@ export function generateSkeletonTerrain(
   if (version !== 1 && version !== 2) {
     throw new RangeError(`Neznámá verze vrstvy terénu: ${String(version)}`);
   }
-  if (slice.rivers.length === 0) return generateTerrain(seed, version);
+  if (slice.rivers.length === 0) return dryTerrain(seed, version, slice, options);
   return riverTerrain(seed, version, slice, options) ?? generateTerrain(seed, version);
 }
 
@@ -82,15 +137,32 @@ function riverTerrain(
     stream: [],
   };
   carveRiverCourses(terrain, courses, deriveSeed(seed, 'skeleton-rivers'), {
-    floodplainCells: options.floodplainCells ?? RIVER.floodplainCells,
+    floodplainCells: options.floodplain
+      ? FLOODPLAIN_MEANDERS.floodplainCells
+      : options.incised
+        ? INCISED_MEANDERS.floodplainCells
+        : RIVER.floodplainCells,
     singleFord: options.singleFord === true,
+    meanderBelt: options.floodplain === true,
+    incised: options.incised === true,
   });
   const rivers = terrain.rivers!;
   const riverWater = terrain.water;
   const riverDistance = distanceToMask(riverWater, size);
 
   // Potok mapy – přítok řeky (u pramene počátek řeky).
-  const stream = planMapStream(heights, size, relief, slice, rivers, riverDistance, random);
+  const mouth = options.incised ? mouthNearFord(rivers[0]!, riverWater, size) : null;
+  const stream = planMapStream(
+    heights,
+    size,
+    relief,
+    slice,
+    rivers,
+    riverDistance,
+    random,
+    mouth,
+    options.tributary === true,
+  );
   if (!stream) return null;
   let { samples, water } = stream.built;
 
@@ -144,8 +216,22 @@ function riverTerrain(
           rocks,
         )
       : null;
+  // Rokle a strže (terén 2, `gullies.ts`) – mimo vodu řek i potoka a ostrožny.
+  const gullies =
+    version === 2
+      ? carveGullies(
+          {
+            heights,
+            water: allWater,
+            size,
+            villageSite,
+            blocked: gullyBlockedCells(size, sculpted?.promontories),
+          },
+          createRandom(deriveSeed(seed, 'gullies')),
+        )
+      : null;
+  if (gullies) heights.set(gullies.heights);
 
-  for (let i = 0; i < heights.length; i++) heights[i] = heights[i]! - min;
   const streamPoints = samples.map((p, k): StreamPoint => {
     const point = {
       x: p.x,
@@ -159,15 +245,41 @@ function riverTerrain(
       ? { ...point, bankLeft: sculpted.bankLeft[k]!, bankRight: sculpted.bankRight[k]! }
       : point;
   });
+  // Mokřady v nivě a prameniště (terén 2, `wetlands.ts`) – u potoka i řek, mimo jejich brody.
+  const wet =
+    version === 2
+      ? placeWetlands(
+          {
+            heights,
+            water: allWater,
+            size,
+            villageSite,
+            waterDepthM: WATER_DEPTH_M,
+            floorM: min,
+            fords: [
+              ...withStreamFord(streamPoints, size, sculpted?.promontories),
+              ...rivers.flat(),
+            ].filter((p) => p.shallow),
+            blocked: wetlandBlockedCells(size, sculpted?.promontories, gullies?.gullies),
+          },
+          createRandom(deriveSeed(seed, 'wetlands')),
+        )
+      : null;
+  if (wet) heights.set(wet.heights);
+  for (let i = 0; i < heights.length; i++) heights[i] = heights[i]! - min;
   const shiftedRivers = rivers.map((course) => course.map((p) => ({ ...p, level: p.level - min })));
   return {
     size,
     heights,
-    water: allWater,
+    water: wet ? wet.water : allWater,
     villageSite,
     stream: streamPoints,
     ...(sculpted ? { promontories: sculpted.promontories } : {}),
     rivers: shiftedRivers,
+    ...(terrain.riverArms ? { riverArms: terrain.riverArms } : {}),
+    ...(terrain.incisedForm ? { incisedForm: terrain.incisedForm } : {}),
+    ...(gullies ? { gullies: gullies.gullies } : {}),
+    ...(wet ? { wetlands: wet.wetlands, springs: wet.springs } : {}),
   };
 }
 
@@ -204,6 +316,39 @@ interface MapStream {
 }
 
 /**
+ * Přítok soutoku (`SkeletonTerrainOptions.tributary`): šířky potoka (i tůní a mělčin) násobí
+ * jedno číslo, aby medián šířky v posledních `TRIBUTARY_MOUTH` bodech trasy byl aspoň
+ * `SKELETON_CONFLUENCE.tributaryShare` šířky řeky nejblíž ústí – menší řeka, širší než potok.
+ */
+function widenTributary(plan: StreamPlan, rivers: readonly (readonly StreamPoint[])[]): StreamPlan {
+  const end = plan.base.at(-1)!;
+  let near = rivers[0]![0]!;
+  for (const course of rivers) {
+    for (const p of course) {
+      if (length2(p.x - end.x, p.y - end.y) < length2(near.x - end.x, near.y - end.y)) near = p;
+    }
+  }
+  const tail = plan.left
+    .slice(-TRIBUTARY_MOUTH)
+    .map(
+      (l, k) =>
+        l + plan.right[plan.right.length - Math.min(TRIBUTARY_MOUTH, plan.right.length) + k]!,
+    )
+    .sort((a, b) => a - b);
+  const width = tail[tail.length >> 1]!;
+  const target = SKELETON_CONFLUENCE.tributaryShare * (near.halfWidthLeft + near.halfWidthRight);
+  const scale = Math.max(1, target / width);
+  return {
+    ...plan,
+    left: plan.left.map((l) => l * scale),
+    right: plan.right.map((r) => r * scale),
+  };
+}
+
+/** Kolik posledních bodů trasy potoka měří šířku u ústí (`widenTributary`). */
+const TRIBUTARY_MOUTH = 12;
+
+/**
  * Potok mapy: od okraje (aspoň `streamMouthPortCells` od bodů řeky i od vody řeky) do řeky – cíl
  * je souš hned u vody řeky, u pramene okolí počátku hlavního toku. Starty se zkouší od nejdál od
  * řeky (s losem); potok musí téct z kopce – start výš než ústí.
@@ -216,6 +361,8 @@ function planMapStream(
   rivers: readonly (readonly StreamPoint[])[],
   riverDistance: Float32Array,
   random: Random,
+  mouth: ((i: number) => boolean) | null = null,
+  tributary = false,
 ): MapStream | null {
   const ports = slice.rivers.map((p) => portTile(p.side, p.at, size));
   const source = slice.rivers.some((p) => p.flow === 'in') ? null : rivers[0]![0]!;
@@ -242,7 +389,8 @@ function planMapStream(
         riverDistance[i]! > 0 &&
         riverDistance[i]! <= 1 &&
         // Ne do rovného úseku řeky u okraje – potok ústí uvnitř mapy.
-        borderDistance(i, size) > SKELETON_MAP.portLeadCells;
+        borderDistance(i, size) > SKELETON_MAP.portLeadCells &&
+        (mouth === null || mouth(i));
   const extraCost = (i: number): number => {
     if (riverDistance[i] === 0) return Infinity;
     if (isGoal(i)) return 0;
@@ -252,7 +400,8 @@ function planMapStream(
     const path = routeStream(heights, size, relief, random, { start: tile, isGoal, extraCost });
     if (path.length < 2) continue;
     if (heights[path[0]!]! <= heights[path.at(-1)!]!) continue;
-    const plan = planStream(path, heights, size, random);
+    const own = planStream(path, heights, size, random);
+    const plan = tributary ? widenTributary(own, rivers) : own;
     const built = buildStream(plan, heights, size, null);
     if (!built) continue;
     const first = built.samples[0]!;
@@ -260,6 +409,46 @@ function planMapStream(
     return { plan, built };
   }
   return null;
+}
+
+/**
+ * Ústí potoka pod skalní ostrožnou (`SkeletonTerrainOptions.incised`): nejvýš
+ * `INCISED_MEANDERS.mouthCells` od brodu řeky a mimo jádro smyčky – z místa nejvýš `mouthRayHits`
+ * ze 16 paprsků narazí do `mouthRayCells` na vodu řeky (v jádru smyčky je voda ze tří stran).
+ * Řeka bez jediného brodu: ústí kdekoli.
+ */
+function mouthNearFord(
+  river: readonly StreamPoint[],
+  riverWater: Uint8Array,
+  size: number,
+): ((i: number) => boolean) | null {
+  const I = INCISED_MEANDERS;
+  const shallow = river.flatMap((p) => (p.shallow ? [p] : []));
+  if (shallow.length === 0) return null;
+  const ford = shallow[Math.floor(shallow.length / 2)]!;
+  const RAYS = 16;
+  const rays = Array.from({ length: RAYS }, (_, j) => ({
+    x: detCos((2 * Math.PI * j) / RAYS),
+    y: detSin((2 * Math.PI * j) / RAYS),
+  }));
+  return (i) => {
+    const x = i % size;
+    const y = Math.floor(i / size);
+    if (length2(x - ford.x, y - ford.y) > I.mouthCells) return false;
+    let hits = 0;
+    for (const r of rays) {
+      for (let d = 2; d <= I.mouthRayCells; d++) {
+        const px = Math.round(x + r.x * d);
+        const py = Math.round(y + r.y * d);
+        if (px < 0 || py < 0 || px >= size || py >= size) break;
+        if (riverWater[py * size + px]) {
+          hits++;
+          break;
+        }
+      }
+    }
+    return hits <= I.mouthRayHits;
+  };
 }
 
 /** Potok mimo start nevede podél okraje mapy (jen první políčko trasy leží na okraji). */

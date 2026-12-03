@@ -7,7 +7,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
-import { premiumFeaturesOf, type Landscape } from '@bohemia/game';
+import type { Landscape } from '@bohemia/game';
 import {
   GROUND_LAYERS,
   groundWeights,
@@ -23,9 +23,16 @@ import {
   SEASON_UBO,
   bindSeasonUniforms,
 } from './season-materials';
-import { premiumMeadow } from './premium-sites-layout';
 import type { StreamCenterline } from './stream-geometry';
-import { TERRAIN_UV_GLSL, TERRAIN_UV_WGSL, terrainLayersCode } from './terrain-shader';
+import {
+  CLIFF_HELPERS_GLSL,
+  CLIFF_HELPERS_WGSL,
+  TERRAIN_UV_GLSL,
+  TERRAIN_UV_WGSL,
+  terrainCliffCode,
+  terrainCliffLightCode,
+  terrainLayersCode,
+} from './terrain-shader';
 
 const TEXTURE_BASE_URL = '/textures/terrain/';
 
@@ -45,6 +52,9 @@ const LAYER_TEXTURES: Record<GroundLayer, { file: string; repeatM: number }> = {
   dryGrass: { file: 'grass-dry.jpg', repeatM: 60 },
   rocky: { file: 'rocky.jpg', repeatM: 22 },
 };
+
+/** Skála na skoro svislé ploše (`CLIFF_FACE` v terrain-shader.ts) – vrstvená skála z 0 A.D. */
+const CLIFF_ROCK_FILE = 'cliff-rock.jpg';
 
 /** Materiál terénu a přepočet ztmavení pod stromy po vykácení. */
 export interface TerrainMaterial {
@@ -69,8 +79,7 @@ export function createTerrainMaterial(
 ): TerrainMaterial {
   const material = new StandardMaterial('terrain-material', scene);
   material.specularColor = Color3.Black();
-  // louky prémiové krajiny (úrodná, niva, jižní svahy) – průměrná krajina beze změny
-  const weights = groundWeights(l, stream, forest, premiumMeadow(l, premiumFeaturesOf(l)));
+  const weights = groundWeights(l, stream, forest);
   const [first, second, third] = packSplatTextures(weights);
   const resolution = weights.resolution;
   const splat = (data: Uint8Array, name: string): RawTexture => {
@@ -94,9 +103,12 @@ export function createTerrainMaterial(
     return texture;
   });
   const shaded = splat(second, 'terrain-splat-1');
+  const cliffRock = new Texture(`${TEXTURE_BASE_URL}${CLIFF_ROCK_FILE}`, scene);
+  cliffRock.anisotropicFilteringLevel = 8;
   new TerrainSplatPlugin(material, {
     splats: [splat(first, 'terrain-splat-0'), shaded, splat(third, 'terrain-splat-2')],
     layers,
+    cliffRock,
     extentM: l.size * l.cellSizeM,
     repeatsM: GROUND_LAYERS.map((layer) => LAYER_TEXTURES[layer].repeatM),
   });
@@ -161,6 +173,8 @@ if (uniforms.seasonA.x > 0.0) {
 interface SplatInputs {
   splats: [RawTexture, RawTexture, RawTexture];
   layers: Texture[];
+  /** Skála na skoro svislé ploše (`CLIFF_FACE`). */
+  cliffRock: Texture;
   extentM: number;
   repeatsM: number[];
 }
@@ -180,15 +194,19 @@ const SAMPLERS = [
   'layer8',
   'layer9',
   'layer10',
+  'cliffRock',
 ];
 
 /**
  * Míchá barvu terénu z 11 dlaždicových textur podle tří splat textur (váhy vrstev); modrý
  * kanál druhé splat textury ztmavuje půdu pod stromy (nejvýš o polovinu), alfa nese kvetoucí
  * louku, třetí štěrk a písek dna potoka, suchou trávu a kamenitou půdu. S plošným stínem
- * terénu je to 15 samplerů – WebGL 2 zaručuje 16, další vrstva by potřebovala pole textur.
+ * terénu a skálou skoro svislých ploch (`cliffRock`) je to 16 samplerů – WebGL 2 zaručuje právě
+ * 16, další vrstva by potřebovala pole textur (skála i suť pod ní znovu čtou `cliffRock`
+ * a vrstvu `rocky`, reliéf skály je jen výpočet normály – `terrainCliffLightCode`).
  * Textury se mapují rovinně podle světových souřadnic, pootočené o 45° (opakování je tak méně
- * nápadné), každá s vlastní délkou opakování. Funguje pro WebGL (GLSL) i WebGPU (WGSL).
+ * nápadné), každá s vlastní délkou opakování; skála a suť na čele skalní stěny ze strany
+ * (terrain-shader.ts). Funguje pro WebGL (GLSL) i WebGPU (WGSL).
  *
  * Roční období (season-materials.ts) bez textury navíc: tráva (vrstvy trávy podle vah) na jaře
  * svěží, na podzim a v zimě suchá a hnědá ve skvrnách; sníh podle šumu a sklonu (strmé svahy
@@ -266,10 +284,11 @@ uniform vec4 seasonC;
     uniformBuffer.setTexture('splat1', splats[1]);
     uniformBuffer.setTexture('splat2', splats[2]);
     layers.forEach((texture, i) => uniformBuffer.setTexture(`layer${i}`, texture));
+    uniformBuffer.setTexture('cliffRock', this.inputs.cliffRock);
   }
 
   override getActiveTextures(activeTextures: Texture[]): void {
-    activeTextures.push(...this.inputs.splats, ...this.inputs.layers);
+    activeTextures.push(...this.inputs.splats, ...this.inputs.layers, this.inputs.cliffRock);
   }
 
   override getCustomCode(
@@ -282,19 +301,31 @@ uniform vec4 seasonC;
         CUSTOM_FRAGMENT_DEFINITIONS: `#ifdef TERRAIN_SPLAT
 ${SAMPLERS.map((name) => `var ${name}Sampler: sampler;\nvar ${name}: texture_2d<f32>;`).join('\n')}
 ${TERRAIN_UV_WGSL}
+${CLIFF_HELPERS_WGSL}
 ${SEASON_HELPERS_WGSL}
 #endif`,
         CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `#ifdef TERRAIN_SPLAT
-let terrainXz = fragmentInputs.vPositionW.xz;
+let terrainPos = fragmentInputs.vPositionW;
+let terrainXz = terrainPos.xz;
 let splatUv = (terrainXz + uniforms.terrainExtent * 0.5) / uniforms.terrainExtent;
 let wA = textureSample(splat0, splat0Sampler, splatUv);
 let wB = textureSample(splat1, splat1Sampler, splatUv);
 let wC = textureSample(splat2, splat2Sampler, splatUv);
 ${terrainLayersCode('wgsl')}
+${terrainCliffCode('wgsl')}
 let terrainTotal = max(wA.r + wA.g + wA.b + wA.a + wB.r + wB.g + wB.a + wC.r + wC.g + wC.b + wC.a, 0.001);
 var groundColor = terrainColor / terrainTotal;
+// suť s trávou pod hranou srázu a na římsách skály (terrain-shader.ts – CLIFF_EDGE, CLIFF_LEDGE) –
+// patří k zemi, roční období ji mění jako louku
+groundColor = mix(groundColor, terrainScreeColor, max(terrainScree, terrainLedge / max(1.0 - terrainCliff + terrainLedge, 0.001)));
 ${SEASON_GROUND_WGSL}
-baseColor = vec4f(groundColor * (1.0 - 0.5 * wB.b * mix(0.35, 1.0, uniforms.seasonB.x)), 1.0);
+// skalní čelo – skála bez stínu stromů (terrain-shader.ts – CLIFF_FACE)
+groundColor = mix(groundColor, terrainCliffColor, terrainCliff - terrainLedge);
+baseColor = vec4f(groundColor * (1.0 - 0.5 * wB.b * (1.0 - terrainCliff) * mix(0.35, 1.0, uniforms.seasonB.x)), 1.0);
+#endif`,
+        CUSTOM_FRAGMENT_BEFORE_LIGHTS: `#ifdef TERRAIN_SPLAT
+// skála: reliéf lavic a kvádrů a světlo z oblohy (terrain-shader.ts – CLIFF_BUMP, CLIFF_LIGHT)
+${terrainCliffLightCode('wgsl')}
 #endif`,
       };
     }
@@ -302,20 +333,32 @@ baseColor = vec4f(groundColor * (1.0 - 0.5 * wB.b * mix(0.35, 1.0, uniforms.seas
       CUSTOM_FRAGMENT_DEFINITIONS: `#ifdef TERRAIN_SPLAT
 ${SAMPLERS.map((name) => `uniform sampler2D ${name};`).join('\n')}
 ${TERRAIN_UV_GLSL}
+${CLIFF_HELPERS_GLSL}
 ${SEASON_HELPERS_GLSL}
 #endif`,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `#ifdef TERRAIN_SPLAT
-vec2 terrainXz = vPositionW.xz;
+vec3 terrainPos = vPositionW;
+vec2 terrainXz = terrainPos.xz;
 vec2 splatUv = (terrainXz + terrainExtent * 0.5) / terrainExtent;
 vec4 wA = texture2D(splat0, splatUv);
 vec4 wB = texture2D(splat1, splatUv);
 vec4 wC = texture2D(splat2, splatUv);
 ${terrainLayersCode('glsl')}
+${terrainCliffCode('glsl')}
 float terrainTotal = max(wA.r + wA.g + wA.b + wA.a + wB.r + wB.g + wB.a + wC.r + wC.g + wC.b + wC.a, 0.001);
 vec3 groundColor = terrainColor / terrainTotal;
+// suť s trávou pod hranou srázu a na římsách skály (terrain-shader.ts – CLIFF_EDGE, CLIFF_LEDGE) –
+// patří k zemi, roční období ji mění jako louku
+groundColor = mix(groundColor, terrainScreeColor, max(terrainScree, terrainLedge / max(1.0 - terrainCliff + terrainLedge, 0.001)));
 ${SEASON_GROUND_GLSL}
+// skalní čelo – skála bez stínu stromů (terrain-shader.ts – CLIFF_FACE)
+groundColor = mix(groundColor, terrainCliffColor, terrainCliff - terrainLedge);
 // pod holými korunami je v zimě stín slabší
-baseColor = vec4(groundColor * (1.0 - 0.5 * wB.b * mix(0.35, 1.0, seasonB.x)), 1.0);
+baseColor = vec4(groundColor * (1.0 - 0.5 * wB.b * (1.0 - terrainCliff) * mix(0.35, 1.0, seasonB.x)), 1.0);
+#endif`,
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS: `#ifdef TERRAIN_SPLAT
+// skála: reliéf lavic a kvádrů a světlo z oblohy (terrain-shader.ts – CLIFF_BUMP, CLIFF_LIGHT)
+${terrainCliffLightCode('glsl')}
 #endif`,
     };
   }

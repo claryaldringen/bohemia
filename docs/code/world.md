@@ -35,15 +35,21 @@ začátku svého dne, zápis zvedá verzi vsi) – `docs/code/village-core.md`, 
   vrátí `{ cell, type }`. Volná políčka dává `freeCellsByRing` (`placement.ts` – pořadí prstenců
   a cílů jako `placeCluster`, každé políčko jednou s poloměrem k nejbližšímu cíli). R0 = první
   prstenec s volným políčkem (`exclude` R0 neposouvá); kandidáti = volná políčka R0 … R0 +
-  `SKELETON.seat.slackRings` mimo `exclude`, jejichž `slotOf` není null; žádný → okno o prstenec
-  dál (pak celý první prstenec s kandidátem). Typy = sjednocení `SLOT_TYPES` kandidátů (`'dry'` =
-  15 typů bez kostry, `river` = splavná řeka a soutok, `ford` = vyvýšenina nad brodem, `trail` =
-  horský průsmyk); `owned` mezi nimi → ten, jinak `choosePremiumType(seed, counts, nabízené)`
+  `SKELETON.seat.slackRings` mimo `exclude`, jejichž `slotOf` není null a místo nabízí aspoň jeden
+  typ (suchá mapa od 2. 12. 2026 žádný – premium-landscapes.md, Kalibrace); žádný → okno
+  o prstenec dál (pak celý první prstenec s kandidátem). Typy = sjednocení `SLOT_TYPES` kandidátů
+  (`'dry'` = žádný, `river` = říční niva, Skalní meandr a soutok – niva a meandr od 2. 12. 2026
+  i na řece bez stezky (brod jen pro vesničany, obchodní stezka je u nich asset `trail` –
+  `skeletonAssets`, docs/code/landscape.md), `bend` = soutok (řeka v ohybu – jen z `worldSeatSlot`,
+  od 3. 12. 2026), `ford` = říční niva a Skalní meandr – brod po zaniklé
+  vyvýšenině nad brodem nezůstal bez typu, `trail` = horský průsmyk – ve hře jen stezka s dlouhou
+  objížďkou, `seatSkeleton.slotOf` = `worldSeatSlot`); `owned` mezi nimi → ten, jinak `choosePremiumType(seed, counts, nabízené)`
   (`allowed` omezí výběr, shoda v pořadí katalogu; bez `allowed` výsledek jako dřív). Políčko =
   první kandidát s typem. `slotOf` (výřez kostry, ≈ 110 µs) se volá jen pro volná políčka okna.
   Nikde místo → `RangeError` po `WORLD.searchRings` prstencích za stropem. `SLOT_TYPES` se
-  odvozuje ze `SKELETON_PREMIUM_SLOTS` (`landscape/premium/types.ts` – místo typu kostry, ostatní
-  typy `'dry'`), v pořadí katalogu.
+  odvozuje ze `SKELETON_PREMIUM_SLOTS` (`landscape/premium/types.ts` – seznam míst každého ze
+  4 typů), v pořadí katalogu. Simulace plnění světa (2. 12. 2026, 4 seedy × 300 hráčů): soutok,
+  niva a meandr po ≈ 26 %, průsmyk ≈ 21 % (world-skeleton.md – Hustota a stejné podmínky).
 - **Nabídka pánů** (`domain/world/lord-offer.ts`): `lordOffer(candidates, { language, seed })` –
   jen živé rody hráčů s nejmenším počtem vsí ≥ 2; stejný jazyk první, uvnitř skupiny pořadí
   z `deriveSeed(seed, houseId)`; prázdná nabídka = `[]` (newcomers.md – Nabídka pánů).
@@ -88,6 +94,28 @@ i prohlížeč). Řeky (Úloha 1), stezky a místa kostry (Úloha 2).
 a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`); na hraně s řekou
   los vybírá jen z políček ≥ `trailGap` od bodu řeky. `skeletonSlice` plní `trails` z `trailSides`
   a bodu řeky na téže straně.
+- **Objížďka úseku stezky** (`trail-detour.ts`; premium-landscapes.md – Kalibrace, Obchod;
+  markets.md – Mýto a cesty karavan): `trailDetour(worldSeed, connection)` – o kolik map je cesta
+  sítí stezek mezi uzly spojení delší, když se spojení zavře (Dijkstra po spojeních v okně
+  ± `TRAIL_DETOUR_WINDOW_BLOCKS` = 8 bloků, délka spojení = počet map cesty), null = spojení není
+  nebo objížďka v okně chybí; deterministické, s mezipamětí po seedech světa (strop 200 000
+  spojení). `cellTrailDetour(worldSeed, cell, none)` – nejkratší objížďka spojení, která políčkem
+  vedou (spojení bez objížďky v okně = `none`, výchozí `TRAIL_DETOUR_NONE` 200 map – 98. percentil
+  nalezených objížděk), null = bez stezky.
+  `withTrailDetour(slice, worldSeed, cell)` přidá výřezu sídla se stezkou `trailDetourMaps`
+  (`seatOnWorld` – ukládá se se sídlem, generátor z ní odhadne mýto v hodnotě mapy);
+  `skeletonKey` ji připojí jen, když ji výřez má (zlatý otisk kostry beze změny).
+- **Místo průsmyku** (`trail-detour.ts`; world-skeleton.md – Hustota a stejné podmínky):
+  `isPassSite(worldSeed, cell)` – objížďka místa (`cellTrailDetour` s `none = Infinity`, bez
+  objížďky v okně je nekonečně dlouhá) aspoň `SKELETON.seat.passDetourMaps` = 100 map.
+  `worldSeatSlot(worldSeed, cell, slice)` = `seatSlot(slice)`, jen stezka bez `isPassSite` vrátí
+  null – sídlo hráče tam nejde (průsmyk je jediný typ stezky). Řeka v ohybu (`isRiverBend` v
+  `sites.ts` – dva body řeky ne na protějších stranách) vrátí `'bend'` (jen soutok), brod v ohybu
+  null – tvar nivy a meandru se do ohybu často nevejde a `seatOnWorld` by políčko vyřadil až po
+  všech oknech seedů (world-skeleton.md – Řeka v ohybu jen soutok). Volá ji `seatSkeleton.slotOf`
+  (`application/world-seat.ts`) pro `placeSeat` a měřicí skript `measure-premium-value` při výběru
+  map; `seatSlot` výřezu se nemění (kontrola typu v generátoru, zlatý otisk kostry, uložená sídla).
+  Hustotu míst měří `measure-skeleton` (objížďky míst stezky a místa průsmyku v prstencích 3–4).
 - **Zastávky stezky** (`trail-stops.ts`; markets.md – Rozhodnutí plánu 4, bod 5):
   `trailPath(worldSeed, connection)` – políčka spojení (`TrailConnection` – uzel bloku a směr `E` nebo
   `N`) od uzlu bloku k druhému uzlu v pořadí cesty, každé jednou (12–39 políček, tvar jako úseky
@@ -158,9 +186,14 @@ Pravidla: `docs/design/newcomers.md`. Use-casy v `application/newcomers.ts`.
 hráč)`) a rod s `house.placed_at` null. Pozvaný je na mapě hned (`placed_at` = založení).
   `Settlement.localCell`, `isIsolated(settlement)`; `House.placedAt`, `House.newcomerSince`.
   Migrace `0038_newcomers` (dosavadní rody `placed_at = created_at`, výchozí `now()`).
-  Sídelní sídlo (odříznuté i pozvaného) má prémiovou krajinu (`Settlement.premiumType` –
-  landscape.md, Přidělení typu; odříznuté jen typ bez kostry, pozvaný podle místa kostry –
-  `seatOnWorld`); vsi synů průměrnou, umístění shluku typ nemění.
+  Krajina odříznutého sídla je průměrná mapa s verzí `PREMIUM_SEAT_VERSIONS` (`premium: 2`) bez
+  typu a bez výřezu – podle toho ji generátor pozná a dorovná assety na cíl (`requestedAssets`
+  v `landscape/generate.ts`, Martin 2. 12. 2026; landscape.md – Dorovnání assety); vsi synů
+  (`CURRENT_LAYER_VERSIONS`) zůstanou bez assetů a umístění do světa krajinu nemění.
+  Sídelní sídlo pozvaného má prémiovou krajinu podle místa kostry (`Settlement.premiumType` –
+  landscape.md, Přidělení typu; `seatOnWorld`); odříznuté sídlo je suché a suchá mapa od 2. 12.
+  2026 typ nenabízí – `isolatedSeatType` null, průměrná krajina (návrh Clauda, otevřená otázka);
+  vsi synů průměrnou, umístění shluku typ nemění.
 - **Vsi syna** v odříznuté krajině: `targetSettlement` → `isolatedTarget` – soused v místní mřížce,
   seed `isolated:<rod>:x,y`, unikátní index `settlement_local_idx` (hráč + místní poloha). Zápis je
   podmíněný: `settlements.create` s `localCell` v transakci zamkne řádek rodu `FOR SHARE`
@@ -192,7 +225,7 @@ hráč)`) a rod s `house.placed_at` null. Pozvaný je na mapě hned (`placed_at`
   `closeNewcomerRequests` až po transakci (jiné řádky jednání se v ní nezamykají – bez uváznutí;
   zaniklé `ended` → pozdější přijetí „Nováček už má pána.“, pánům `newcomer-taken`).
 - **Kostra při umístění** (world-skeleton.md – Hustota a stejné podmínky, Úloha 13): odříznuté
-  sídlo je suché (typ jen bez kostry), `placeNewcomer` přesune shluk jen na suchá políčka
+  sídlo je suché (bez typu – `isolatedSeatType`), `placeNewcomer` přesune shluk jen na suchá políčka
   (`placeCluster(…, seatSkeleton.isDryCell)`; seed světa z `NegotiateDeps.worldSeed` – bez něj
   bez podmínky). **Svobodný bez vsi** (`startFree`, stažení žádosti, los bez pána; shluk = jen
   sídlo) se místo přesunu přesídlí (`reseatFree`): `PlacementTx.seatWithoutVillage` → `seatOnWorld`

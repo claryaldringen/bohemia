@@ -81,8 +81,9 @@ intents, world)` → `JourneyStep { state, villageEvents, notices, knowledge?, w
 - **Čekání** – skupina, jejíž hloučky všechny stojí, dostane `arrivedTick` (jen když je null); po
   `JOURNEY.waitDays` (3) herních dnech bez rozkazu (`waitTicks` – takty jako `absentTicks` tažení)
   jde domů celá. Každý rozkaz lhůtu ruší, dojetí ji počítá znovu.
-- **Pohyb** – `moveGroups` jako vojsko: každý hlouček `settleGoal` (cíl v neprůchodné buňce na
-  nejbližší dosažitelné místo) a `stepMover` tempem `marchSpeed` ze všech živých své skupiny na
+- **Pohyb** – `moveGroups` jako vojsko: každý hlouček `settleGoal` (cíl v neprůchodné buňce –
+  hustý les, voda bez brodu, svah nad `CLIMB_SLOPE` 0,30, skála, stavba; mřížka pochodu
+  code/war.md – Mřížka – na nejbližší dosažitelné místo) a `stepMover` tempem `marchSpeed` ze všech živých své skupiny na
   začátku pohybu (jen jezdci × 1,5, pěší raněný × 0,75, sníh × 0,75). Brány jsou v míru otevřené.
   Zastavení po přechodu okraje jen u skupiny s `crossing`, když hlouček vstoupil na `goal.cell`
   (cíl = místo vstupu); jinak se jde dál. Hlouček, který nemá kudy, stojí. Hlouček skupiny
@@ -566,7 +567,8 @@ mapSizeM, cell })` (čistá funkce) – bez vybraných lidí nebo mimo terén nu
   výběru a pohyb kurzoru volá `hover` (vrací CSS kurzor – šipka u okraje).
 - **Kurzor „sem se nedá dojít“** (Martin 16. 11. 2026: „Ideální by bylo, kdyby kurzor na místech,
   kam se nedá dojít, podle toho vypadal“; `lib/scene/march-cursor.ts`): nad hustým lesem, vodou
-  bez brodu, místem bez spojení s polohou skupiny a okrajem bez průchodu je kurzor zákazu
+  bez brodu, svahem nad `CLIMB_SLOPE` (i zalesněným – Martin 2. 12. 2026), místem bez spojení
+  s polohou skupiny a okrajem bez průchodu je kurzor zákazu
   (`FORBIDDEN_CURSOR` = CSS `not-allowed`), bez popisku. `LandscapeScene.marchGrid()` staví líně
   `browserMarchGrid` – `marchGrid` bez vsi (prohlížeč nemá stav vsi) s pevnými cestami,
   pokračováním stezek a kusy hotových stezek ke kraji (`cursorRoads`; kusy `SceneVillage.trailEdgePieces`

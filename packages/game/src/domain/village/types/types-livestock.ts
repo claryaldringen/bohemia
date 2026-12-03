@@ -17,9 +17,10 @@ export interface LivestockState {
   young: Record<HerdSpecies, number>;
   /**
    * Louka a les (ha) do LIVESTOCK.reachM od vsi podle krajiny (simulace krajinu nemá) – pastva
-   * a žaludy. Bez údaje výchozí hodnoty typické krajiny (LIVESTOCK.defaultLand).
+   * a žaludy. Bez údaje výchozí hodnoty typické krajiny (LIVESTOCK.defaultLand). `oakForest` = les
+   * mapy je lužní les a doubravy (asset `oak-forest` – víc žaludů, OAK_FOREST_PIGS); chybí = ne.
    */
-  land?: { meadowHa: number; forestHa: number };
+  land?: { meadowHa: number; forestHa: number; oakForest?: true };
   /**
    * Kusy poražené v den `day` (i zlomky) – jen pro hlášení (`LaborDay.slaughterHeads`), simulace
    * je nečte; starý den se přepíše.

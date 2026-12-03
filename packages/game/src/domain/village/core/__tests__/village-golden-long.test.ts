@@ -118,8 +118,14 @@ import { goldenWorld, stateFingerprint, YEAR } from './village-golden-fixture';
 // 25. 11. 2026 – orba s nástroji získanými během sezóny (kapacita i práce při stejném pokrytí): jen
 // klíč `PloughWork.perHa`, chování beze změny (jako rok 1 v village-golden.test.ts); dřív
 // cd3408ee81095e60 a 5742015609c28dc5
-const EXPECTED_YEAR_2 = '6a3f7bfc59e82c13';
-const EXPECTED_YEAR_3 = '5dee9ebb1711deda';
+// 29. 11. 2026 – rokle a strže v terénu 2 (jiná krajina zlaté vsi, jako rok 1 v
+// village-golden.test.ts); dřív 6a3f7bfc59e82c13 a 5dee9ebb1711deda
+// 29. 11. 2026 – mokřady v nivě a prameniště v terénu 2 (jako rok 1 v village-golden.test.ts);
+// dřív a6c8ada57cf5f06c a 4c11aa8a2aaf1d39
+// 30. 11. 2026 – skalní stěny v terénu 2 (jako rok 1 v village-golden.test.ts; s `cliffWallsOf`
+// = [] týž otisk jako dřív); dřív cbbdd9a3384c4206 a 0a53a1d4e3417f99
+const EXPECTED_YEAR_2 = 'dad4c9c95c3cf9a9';
+const EXPECTED_YEAR_3 = 'f7e9dbd6f1732329';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 168010dd35f7c1c7 a a499594da5514b49 (viz
 // village-golden.test.ts)
 // 18. 11. 2026 – D95 výmlat (výmlat podle kg snopů, rod v zimě dorovná tempo okna – viz

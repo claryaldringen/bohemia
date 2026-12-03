@@ -71,11 +71,15 @@ export const ROCK_FREE_SITE = { from: 30, to: 42 } as const;
 
 /**
  * Ostrožna nad zaříznutým meandrem (smyčka Ω): poloměr osy smyčky, vzdálenost os ramen v šíji
- * (políčka), poloměr ohybů u paty smyčky, výška plochy nad hladinou (m); ostrožna nejméně
- * `siteDistance` od místa pro vesnici (střed) a `siteLoopDistance` (bod trasy pod šíjí);
- * vyvýšené okolí (návrší, do kterého se meandr zařízl) sahá `uplandMargin` políček za šíji
- * a do `uplandFade` dozní. Ostrožna jen kde terén dovolí – průměrné okolí smyčky aspoň `hillMinM`
- * nad potokem (zvlněnější krajina).
+ * (políčka), poloměr ohybů u paty smyčky, výška plochy nad nejvyšší hladinou smyčky (m – potok
+ * ve smyčce klesá, u dolní paty i o 5 m); ostrožna nejméně `siteDistance` od místa pro vesnici
+ * (střed) a `siteLoopDistance` (bod trasy pod šíjí); vyvýšené okolí (návrší, do kterého se meandr
+ * zařízl) sahá `uplandMargin` políček za šíji a do `uplandFade` dozní. Ostrožna jen kde terén
+ * dovolí – průměrné okolí smyčky aspoň `hillMinM` nad potokem (zvlněnější krajina). Strana toku
+ * obrácená k ostrožně je zalesněný svah `innerSlopeM` m na políčko (0,38 m/m – neprůchodný nad
+ * `CLIMB_SLOPE` 0,30, ne skála `STEEP_SLOPE` 0,45) v celé výšce, bez skalní stěny – do
+ * `innerFull` políček za poloměrem smyčky (ramena u šíje), dál do `innerFade` přejde ve stěnu
+ * jako jinde (landscape.md – Místa pro hrad – Změřeno; návrh Clauda 2. 12. 2026).
  */
 const PROMONTORY = {
   radius: [5, 6.2],
@@ -87,21 +91,10 @@ const PROMONTORY = {
   uplandMargin: 1.5,
   uplandFade: 9,
   hillMinM: 8,
-  keepSpots: true,
+  innerSlopeM: 6.3,
+  innerFull: 2,
+  innerFade: 2,
 } as const;
-
-/**
- * Rozměry a podmínky ostrožny – průměrná krajina `PROMONTORY`; prémiová krajina „Přirozená
- * pevnost“ dá jinou velikost, výšku a nejmenší převýšení okolí (`premium/relief.ts`). Náhoda se
- * losuje vždy stejně – jiné meze nepřelosují zbytek terénu.
- */
-export interface PromontoryOptions {
-  readonly radius: readonly [number, number];
-  readonly heightM: readonly [number, number];
-  readonly hillMinM: number;
-  /** Tůně a mělčiny zůstanou – smyčka nenahradí úsek s nimi. */
-  readonly keepSpots: boolean;
-}
 
 /** Naplánovaná ostrožna – smyčka potoka a její geometrie (políčka). */
 export interface PromontoryPlan {
@@ -135,11 +128,10 @@ export function planPromontory(
   size: number,
   site: { x: number; y: number },
   random: Random,
-  options: PromontoryOptions = PROMONTORY,
 ): PromontoryPlan | null {
-  const radius = range(random, options.radius);
+  const radius = range(random, PROMONTORY.radius);
   const neckWidth = range(random, PROMONTORY.neck);
-  const heightM = range(random, options.heightM);
+  const heightM = range(random, PROMONTORY.heightM);
   const hook = PROMONTORY.hook;
   // Geometrie Ω (osa u podél trasy, v k ostrožně): pata ramene ve vzdálenosti e od středu šíje,
   // ohyb paty o poloměru hook, velký oblouk kolem středu (0, c).
@@ -181,7 +173,7 @@ export function planPromontory(
     if (!straight) continue;
     // Tůně a mělčiny (brody) zůstanou, kde jsou – smyčka nenahradí úsek s nimi.
     let keepsSpots = true;
-    for (let j = 0; j < base.length && keepsSpots && options.keepSpots; j++) {
+    for (let j = 0; j < base.length && keepsSpots; j++) {
       if (Math.abs(along[j]! - s0) > half + 1) continue;
       if (plan.pool[j] || plan.shallow[j]) keepsSpots = false;
     }
@@ -216,7 +208,7 @@ export function planPromontory(
       }
     }
   }
-  if (!best || best.score < options.hillMinM) return null;
+  if (!best || best.score < PROMONTORY.hillMinM) return null;
 
   const { origin, t, n, halfChord } = best;
   const world = (u: number, v: number): { x: number; y: number } => ({
@@ -359,13 +351,14 @@ export function sculptStreamRocks(
         (ROCK_FREE_SITE.to - ROCK_FREE_SITE.from),
     );
 
-  // Vyvýšené okolí ostrožny – návrší, do kterého se meandr zařízl.
+  // Vyvýšené okolí ostrožny – návrší, do kterého se meandr zařízl; plocha nad nejvyšší hladinou
+  // smyčky (pod dolní patou potok klesá a ostrožna by nad zbytkem smyčky byla nízká).
   let top = -Infinity;
   if (promontory) {
-    let level = Infinity;
+    let level = -Infinity;
     samples.forEach((p, k) => {
       if (Math.hypot(p.x - promontory.center.x, p.y - promontory.center.y) <= promontory.radius + 2)
-        level = Math.min(level, levels[k]!);
+        level = Math.max(level, levels[k]!);
     });
     top = level + promontory.heightM;
   }
@@ -393,6 +386,23 @@ export function sculptStreamRocks(
     // Levá strana leží ve směru (−ty, tx).
     return { x: -p.ty * s, y: p.tx * s, half: s > 0 ? p.left : p.right };
   };
+  /** Strana toku obrácená k ostrožně (0–1): zalesněný svah místo stěny. */
+  const inward = (k: number, s: number): number => {
+    if (!promontory) return 0;
+    const p = samples[k]!;
+    const d = side(k, s);
+    const cx = promontory.center.x - p.x;
+    const cy = promontory.center.y - p.y;
+    if (d.x * cx + d.y * cy <= 0) return 0;
+    return (
+      1 -
+      smoothstep(
+        (Math.hypot(cx, cy) - promontory.radius - PROMONTORY.innerFull) / PROMONTORY.innerFade,
+      )
+    );
+  };
+  const innerLeft = Float64Array.from(samples, (_, k) => inward(k, 1));
+  const innerRight = Float64Array.from(samples, (_, k) => inward(k, -1));
   const rise = (k: number, s: number): number => {
     const p = samples[k]!;
     const d = side(k, s);
@@ -593,7 +603,11 @@ export function sculptStreamRocks(
     if (h <= 0 && !Number.isFinite(extra)) return carved[i]!;
     const level = levels[k]!;
     const width = wallWidth(k, s);
-    const cap = level + h * smoothstep(d / width) + WALL.slope * Math.max(0, d - width - WALL.top);
+    const inner = s > 0 ? innerLeft[k]! : innerRight[k]!;
+    const wall = h * smoothstep(d / width);
+    const slope = Math.min(h, PROMONTORY.innerSlopeM * Math.max(0, d));
+    const cap =
+      level + wall + (slope - wall) * inner + WALL.slope * Math.max(0, d - width - WALL.top);
     const behind = 1 - smoothstep((d - width - WALL.top) / WALL.fade);
     // Terasa nad stěnou dozní do terénu za ní (ne k hladině – sníženina dál od vody zůstane).
     const terrace = carved[i]! + Math.max(0, level + h - carved[i]!) * behind;
@@ -616,19 +630,20 @@ export function sculptStreamRocks(
     heights[i] = carved[i]! + (value - carved[i]!) * free;
   }
 
-  // Skutečná výška stěny u každého bodu osy – podle upraveného terénu za čelem stěny.
-  const actual = (list: Float64Array, s: number): Float32Array =>
+  // Skutečná výška stěny u každého bodu osy – podle upraveného terénu za čelem stěny; svah
+  // ostrožny skalní stěna není.
+  const actual = (list: Float64Array, s: number, inner: Float64Array): Float32Array =>
     Float32Array.from(list, (h, k) => {
       if (h <= 0.3) return 0;
       const p = samples[k]!;
       const d = side(k, s);
       const probe = d.half + wallWidth(k, s) + WALL.top / 2;
       const there = heightAt(heights, size, { x: p.x + d.x * probe, y: p.y + d.y * probe });
-      const height = Math.min(h, there - levels[k]!);
+      const height = Math.min(h, there - levels[k]!) * (1 - inner[k]!);
       return height > 0.3 ? height : 0;
     });
-  const bankLeft = actual(hLeft, 1);
-  const bankRight = actual(hRight, -1);
+  const bankLeft = actual(hLeft, 1, innerLeft);
+  const bankRight = actual(hRight, -1, innerRight);
 
   const promontories = promontory ? [describePromontory(heights, size, promontory, top)] : [];
   return { bankLeft, bankRight, promontories };

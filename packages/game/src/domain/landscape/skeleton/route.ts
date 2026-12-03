@@ -7,6 +7,7 @@ import {
   lineKeepsAway,
   routeLeg,
   smoothLine,
+  spurPlateauMask,
   toEdge,
   trailCellCost,
   VILLAGE_ROUTE,
@@ -175,6 +176,7 @@ export function skeletonRoute(l: Landscape): SkeletonRoute | null {
   const fordZone = fordZoneMask(size, crossings);
   const village = l.villageSite;
   const cellCost = trailCellCost(l);
+  const plateau = spurPlateauMask(l);
   const cost = (i: number): number =>
     cellCost(i) *
     (l.surface[i] === SURFACE_CODES.water && !riverWater[i] ? SKELETON_ROUTE.streamPenalty : 1);
@@ -186,6 +188,7 @@ export function skeletonRoute(l: Landscape): SkeletonRoute | null {
     (i: number): boolean => {
       const c = cellXY(i, size);
       if (length2(c.x - village.x, c.y - village.y) < VILLAGE_ROUTE.villageMinCells) return false;
+      if (plateau[i]) return false;
       const s = cellXY(start, size);
       if (length2(c.x - s.x, c.y - s.y) <= SKELETON_ROUTE.startFreeCells) return !riverWater[i];
       if (fordZone[i]) return true;

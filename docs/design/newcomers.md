@@ -86,7 +86,10 @@ odříznutý navždy.
   nenapadnou ho a neobchodují s ním.
 - **Krajina** se generuje z vlastního seedu nováčka, ne z políčka světa (návrh Clauda); uložené
   sídlo seed nese ([krajina](landscape.md) – uložený seed), takže umístění na mapu světa krajinu
-  nezmění.
+  nezmění. Je to **průměrná mapa dorovnaná assety na úroveň nivy** jako prémiové mapy (Martin 2. 12. 2026: „Ok, v tom případě to udělejme jak říkáš, použijme průměrnou mapu dorovnanou
+  assety“ – [prémiové krajiny](premium-landscapes.md), Kalibrace) – mapa vzniká dřív, než se ví,
+  kam ve světě přijde, takže řeku ani stezku z kostry mít nemůže. Vsi synů jsou průměrné mapy
+  bez assetů jako jinde.
 - **Vsi rodu** (odchod syna na novou mapu – [stěhování](migration.md)) vznikají i v odříznuté
   krajině vedle sebe ve vlastní malé mřížce; při umístění se celý shluk přesune na mapu světa
   a vzájemné polohy zůstanou (návrh Clauda).
