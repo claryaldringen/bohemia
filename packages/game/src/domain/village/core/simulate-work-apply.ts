@@ -13,6 +13,8 @@ import {
   type HaulPlan,
 } from '../crafts/carts';
 import { addCartDemand } from '../livestock/draft';
+import { addBoatDemand } from '../crafts/boats';
+import { builtPiers } from '../boats/pier';
 import { oreCartDrive, oreCartOffer } from '../crafts/cart-jobs';
 import { dugBasketManDaysPerKg, type OreCartToday } from '../crafts/smith-supply';
 import { walkPurchases } from '../crafts/craft-buying';
@@ -595,7 +597,7 @@ export function craftsDay(
   travel: DayTravel,
   help: CommonWork['help'],
 ): ReturnType<typeof workCrafts> {
-  const { state, day, obstacles, coverage, landscape, demand, drivesOf } = ctx;
+  const { state, day, obstacles, coverage, landscape, demand, boatDemand, drivesOf } = ctx;
   const { access, ploughing } = carts;
   const { burners, resting, crafts, travelling, productivity } = people;
   const { restingFetch } = cartJobs;
@@ -640,6 +642,8 @@ export function craftsDay(
     demand.jobs.push(...oreDemand(state, workshops, drivesOf));
     addCartDemand(state, day, demand, ploughing);
   }
+  // rok člunů běží jen ve vsi s hotovým molem – i den bez práce pro čluny (boats.md)
+  if (builtPiers(state).length > 0) addBoatDemand(state, day, boatDemand);
   // praxe řemeslníků a učňů (crafts.md – Učení řemesla): dílny, které dnes pracovaly, a kovárny,
   // jejichž kovář nebo syn nesl s uhlířem uhlí na tyči, i když kovář pracoval se vsí
   const carried = new Set(

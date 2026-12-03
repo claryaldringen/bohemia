@@ -859,6 +859,10 @@ export type ChronicleEvent = { day: number } & (
   | { kind: 'iron-brought'; cart: CartKind; son: boolean }
   /** Vůz dosloužil (wagons.md – Vůz) – tesař vyrobí nový, když ho ves potřebuje. */
   | { kind: 'cart-worn-out'; cart: CartKind }
+  /** Tesař vydlabal monoxyl (boats.md – Pravidla). */
+  | { kind: 'boat-made' }
+  /** Monoxyl dosloužil (boats.md – Zbytek podle vozů, Doba služby). */
+  | { kind: 'boat-worn-out' }
   /**
    * S výpravou přišli lidé od souseda (trade.md – Výměna lidí): rodina, svobodný muž nebo žena,
    * kolik jich je a do kterého obydlí šli. Lidé z trhu (markets.md – Rozhodnutí plánu 3, bod 10)

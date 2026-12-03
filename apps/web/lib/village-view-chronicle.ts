@@ -1528,6 +1528,11 @@ export function chronicleText(event: ChronicleEvent, villageName: string, seed?:
       return `${event.son ? 'Syn tesaře přinesl' : 'Tesař přinesl'} kování k vozu.`;
     case 'cart-worn-out':
       return `${CART_NAMES[event.cart]} dosloužil – tesař vyrobí nový.`;
+    // monoxyly od tesaře (boats.md)
+    case 'boat-made':
+      return 'Tesař vydlabal monoxyl.';
+    case 'boat-worn-out':
+      return 'Monoxyl dosloužil – tesař vydlabe nový.';
     case 'rebuild-decided':
       return `Obyvatelé se rozhodli přestavět dožilé obydlí na ${DWELLING_NAMES[event.type].accusative}.`;
     case 'construction-cancelled':

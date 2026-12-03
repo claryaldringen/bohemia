@@ -5,6 +5,7 @@
 import type { Landscape, ObstacleLayer } from '../../landscape';
 import type { CartFleet, HaulPlan, villageCartAccess } from '../crafts/carts';
 import type { CartDemandToday } from '../livestock/draft';
+import type { BoatDemandToday } from '../crafts/boats';
 import type { CartDrives } from '../crafts/cart-jobs';
 import type {
   burnerPlans,
@@ -46,6 +47,8 @@ export interface WorkDay {
   readonly daylight: number;
   /** co by dnes vozy ušetřily (`addCartDemand` – wagons.md, Kolik vozů ves chce) */
   readonly demand: CartDemandToday;
+  /** co by dnes čluny ušetřily (`addBoatDemand` – boats.md, Zbytek podle vozů; jen ves s molem) */
+  readonly boatDemand: BoatDemandToday;
   /** cesty dvoukoláků a čtyřkoláků – spočtou se jednou za den, až je někdo potřebuje */
   readonly drivesOf: () => CartDrives | null;
   readonly drives4Of: () => CartDrives | null;

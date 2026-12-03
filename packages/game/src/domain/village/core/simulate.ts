@@ -4,6 +4,7 @@ import { TOTAL_GAME_DAYS, dateOfDayIndex } from '../../calendar';
 import type { Landscape, ObstacleLayer } from '../../landscape';
 import { abandonmentCheck, abandonmentDay } from '../buildings/abandonment';
 import { retireCarts } from '../crafts/carts';
+import { closeBoatYear, retireBoats } from '../crafts/boats';
 import { updateOrePits } from '../crafts/smith-supply';
 import { finishPurchases } from '../crafts/craft-buying';
 import { cartIronDay } from '../crafts/cart-iron';
@@ -76,6 +77,7 @@ import type { ChronicleEvent, VillageState } from '../types';
 import { rotLogs } from '../forest/wood';
 import { localDisastersDay } from '../disasters/local-disasters';
 import { migrateVillage } from './migrations';
+import { SLAUGHTER_DAY } from './diet';
 import { decideRebuilds, finishConstructions } from './simulate-build';
 import { stockLastsDays } from './food-lasts';
 import { eat, endThreshing, harvest, harvestLateSpring, harvestWinter } from './simulate-food';
@@ -342,6 +344,10 @@ function storesAndHerdsDay(
   state.threshHands = harvestLaborPerDay(state, day, coverage);
   // vozy, které dosloužily – tesař vyrobí nové (wagons.md – Vůz)
   state.chronicle.push(...retireCarts(state, day));
+  // čluny, které dosloužily, a rok člunů – uzavře se s rokem vozů 1. 11. (boats.md – Zbytek podle
+  // vozů)
+  state.chronicle.push(...retireBoats(state, day));
+  if (isOn(dateOfDayIndex(day), SLAUGHTER_DAY)) closeBoatYear(state, day);
   // sady: shnilá jablka, konec péče a stárnutí (1. 3.), začátek a konec sklizně a péče, obnova
   // starých čtverců v oknech výsadby (stavba ze společné práce – dostane práci už dnes); sklizeň
   // jen tolik jablek, kolik ves od dneška do zkažení sní (cíl ovoce – orchard.md, Práce)

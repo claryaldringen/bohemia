@@ -1064,6 +1064,21 @@ describe('tesař a vozy (wagons.md)', () => {
       { kind: 'cart-made', tone: 'info', text: 'Tesař vyrobil vůz' },
     ]);
   });
+
+  it('tesař vydlabal monoxyl a monoxyl dosloužil – krátký fakt z kroniky (boats.md)', () => {
+    const entry = (
+      day: number,
+      kind: 'boat-made' | 'boat-worn-out',
+    ): VillageView['chronicle'][number] => ({ day, kind, dateLabel: '', text: '' });
+    const after = view({
+      dayIndex: 1003,
+      chronicle: [entry(1002, 'boat-made'), entry(1001, 'boat-worn-out')],
+    });
+    expect(newNotices(view({ dayIndex: 1000 }), after)).toEqual([
+      { kind: 'boat-worn-out', tone: 'warn', text: 'Monoxyl dosloužil' },
+      { kind: 'boat-made', tone: 'info', text: 'Tesař vydlabal monoxyl' },
+    ]);
+  });
 });
 
 describe('rýžování (gold.md – Pravidla 1)', () => {

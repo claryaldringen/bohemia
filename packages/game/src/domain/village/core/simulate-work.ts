@@ -484,6 +484,7 @@ function startWorkDay(
     // i práce vsi venku podle délky dne
     daylight: daylightFactor(day),
     demand: { road: 0, other: 0, jobs: [] },
+    boatDemand: { jobs: [] },
     drivesOf: (): CartDrives | null =>
       (drives ??= villageCartDrives(state, day, landscape, obstacles)),
     drives4Of: (): CartDrives | null =>

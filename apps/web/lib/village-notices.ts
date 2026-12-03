@@ -61,6 +61,9 @@ export type NoticeKind =
   | 'carpenter-no-wood'
   | 'cart-made'
   | 'cart-worn-out'
+  /** Tesař vydlabal monoxyl, monoxyl dosloužil (boats.md). */
+  | 'boat-made'
+  | 'boat-worn-out'
   /**
    * Rýžovník vyrýžoval náplav, `placers-exhausted` – poslední (gold.md – Pravidla 1); zvlášť, ať
    * varování nezakryje dřívější zpráva téhož druhu.
@@ -626,6 +629,9 @@ const CHRONICLE_NOTICES: Partial<
   // vozy od tesaře (wagons.md – Vůz)
   'cart-made': () => ({ kind: 'cart-made', tone: 'info', text: 'Tesař vyrobil vůz' }),
   'cart-worn-out': () => ({ kind: 'cart-worn-out', tone: 'warn', text: 'Vůz dosloužil' }),
+  // monoxyly od tesaře (boats.md)
+  'boat-made': () => ({ kind: 'boat-made', tone: 'info', text: 'Tesař vydlabal monoxyl' }),
+  'boat-worn-out': () => ({ kind: 'boat-worn-out', tone: 'warn', text: 'Monoxyl dosloužil' }),
   // rýžovník vyrýžoval náplav (gold.md – Pravidla 1); poslední – zlato na mapě došlo
   'placer-exhausted': (entry) =>
     (entry.left ?? 0) > 0

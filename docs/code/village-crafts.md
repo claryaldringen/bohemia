@@ -258,7 +258,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   rozdělí práci rovným dílem jako `build`; jeho práce jde do staveb a `build` s pokrytím násobí
   práci stavby `constructionLaborFactor` – podíl dřevěné práce `constructionWoodShare` od 1
   k 0,6), pak `workCarpenters` (vůz – `missingCart` nebo na zakázku, `addCart`,
-  kronika `cart-made` –, pak dřevěné nářadí `CraftStocks.woodToolsKg` do zásoby a zakázek; klády `Workshop.timber`
+  kronika `cart-made` –, pak monoxyl ves s molem – `missingBoat`, Monoxyly a molo níž –, pak dřevěné nářadí `CraftStocks.woodToolsKg` do zásoby a zakázek; klády `Workshop.timber`
   z hromady, jinak kácí – `nextTree`; práce × `carpenterWorkFactor` podle nástrojů). `workCrafts`
   tesaře přeskakuje. Dřevěné nářadí: `craftNeeds` / `craftTargets` / `craftCoverage.woodTools?`
   (jen když nějaké je) a `woodToolsLaborFactor` násobí práci vsi s `villageLaborFactor`
@@ -364,6 +364,23 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `boatRoute(net, from, to)` – Dijkstra s cenou `boatRouteS` (metry po proudu ÷ `BOATS.downMps`
   plus proti proudu ÷ `BOATS.upMps`), při shodě jízda po jednom úseku; `BoatRoute.spots` je trasa
   po bodech os, null = nespojeno.
+  **Tesař dělá čluny** (`crafts/boats.ts`, Úloha 7): `workCarpenter` dělá po voze (i když vůz čeká
+  na kování) a před dřevěným nářadím člun, který ves chce (`missingBoat` – `boatsHad` = čluny vsi
+  i na cestě a rozdělané `Workshop.boat` < `boatsWanted`); vezme `BOATS.logs` klád (z hromady,
+  jinak kácí – `nextTree`), práce `BOATS.carveManDays` × `carpenterWorkFactor` ÷ praxe, hotový člun
+  `addBoat` a kronika `boat-made`; `nextProduct` (a tím `restingCarpenters`, `carpentryHelp`)
+  vrací `'boat'`. `retireBoats` (krok dne vedle `retireCarts`, `BOATS.lifespanYears` = 10 let,
+  `boat-worn-out`, `boatCondition`; člun na výpravě – `boatsAway` z `TradeExpedition.boats` –
+  až po návratu). **Kolik člunů ves chce** (`boatsWanted`): bez hotového mola (`builtPiers`) 0;
+  bez uzavřeného roku člunů čluny, které má, aspoň první (návrh Clauda); jinak tolik, kolik jich
+  loni ušetřilo víc než `boatYearCost` (vydlabání a kácení klády ÷ 10 let), nejvýš
+  `BOAT_DEMAND.maxBoats`. **Rok člunů** (`VillageState.boatDemand` – `BoatDemandState`):
+  `addBoatDemand(state, day, today)` – ve vsi s hotovým molem každý den (`craftsDay` v
+  `simulate-work-apply.ts`, i den bez práce rok založí); `today.jobs` (`BoatDemandToday` v
+  kontextu dne `WorkDay.boatDemand`) jsou úspory jednoho člunu na den, k-tý člun dostane k-tou
+  největší a přičte ji do `BoatDemand.saved[k]` (čd na setiny, nestoupá). `closeBoatYear` 1. 11.
+  (`storesAndHerdsDay` v `simulate.ts`) uzavře rok dlouhý aspoň `BOAT_DEMAND.minDays` do
+  `BoatYear.saved` přepočteného na rok. Ves bez mola rok člunů nemá a simuluje beze změny.
 - **Výroba na zakázku** (markets.md – Rozhodnutí plánu 3, bod 6; village-trade.md – Zakázky):
   řemeslník vyrábí do vlastní potřeby plus živé zakázky (`orderTargets`). Kovář – `smithIronDeficit`
   bere `toolNeedKg + zakázky nástrojů` a `smithBarsTargetKg + zakázky hřiven` (tím i `workSmith`,

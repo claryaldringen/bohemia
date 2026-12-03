@@ -180,6 +180,11 @@ export interface TradeExpedition {
    */
   carts?: number[];
   /**
+   * Monoxyly, které plují s výpravou (boats.md – Vozí všechno, co vůz; id) – doma nevozí, dokud se
+   * výprava nevrátí (`boatsAway`). Chybí = výprava bez člunů.
+   */
+  boats?: number[];
+  /**
    * Koně, které výprava přivede (horses.md – Nákup a prodej) – věk a výcvik z nabídky souseda
    * v den odchodu, v pořadí hříbata, klisny, jezdečtí koně. Chybí = žádní.
    */

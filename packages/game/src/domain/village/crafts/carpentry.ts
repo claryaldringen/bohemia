@@ -1,5 +1,6 @@
 import type { ObstacleLayer } from '../../landscape';
 import { cartsHad, cartsWanted, missingCart } from '../livestock/draft';
+import { addBoat, missingBoat } from './boats';
 import { orderTargets } from '../trade/craft-orders';
 import { CART_GOODS, cartGoodKind } from '../trade/goods';
 import {
@@ -14,7 +15,7 @@ import {
 } from './crafts';
 import { fellTrees } from '../core/obstacles';
 import { carpenterWorkFactor, woodworkLabor } from '../core/productivity';
-import { CARPENTRY } from '../rules';
+import { BOATS, CARPENTRY } from '../rules';
 import type {
   CartKind,
   Construction,
@@ -29,7 +30,8 @@ import { availableTrees, isTreeStanding, takeLogs, wholeLogs, woodLogs } from '.
 
 // Tesař (wagons.md – Tesař, Martin 19. 10. 2026): řemeslník v polozemnici s předsazenou střechou.
 // Vyrábí podle potřeby vsi vozy (jeden dvoukolák na spřežení, s hotovou zemskou stezkou čtyřkolák
-// – carts.ts) a dřevěné nářadí (zásoba v kg jako nástroje kováře – crafts.ts) a pomáhá stavbám:
+// – carts.ts), monoxyly (ves s molem – boats.ts, boats.md) a dřevěné nářadí (zásoba v kg jako
+// nástroje kováře – crafts.ts) a pomáhá stavbám:
 // člověkoden tesaře vede CARPENTRY.crew člověkodny dřevěné práce vsi a dřevěná část práce staveb
 // zlevní podle pokrytí tesařem (meze WOODWORK_LABOR). Klády bere z hromady, bez nich si skácí
 // strom sám (jako hrnčíř); nástroje od kováře zrychlí všechnu jeho práci (CARPENTER_TOOLS_WORK).
@@ -98,16 +100,18 @@ function woodToolsTargetKg(state: VillageState, day: number): number {
 }
 
 /**
- * Co tesař vyrobí dál: rozdělaný vůz, chybějící vůz nebo vůz na zakázku (`cartToMake`), nebo
- * dřevěné nářadí do zásoby a zakázek; jinak null. Vůz, který čeká na kování, se nepočítá – tesař
- * mezitím dělá nářadí (wagons.md – Kování vozů).
+ * Co tesař vyrobí dál: rozdělaný vůz, chybějící vůz nebo vůz na zakázku (`cartToMake`), pak
+ * rozdělaný nebo chybějící člun (`missingBoat` – boats.md, návrh Clauda: po voze, před nářadím),
+ * nebo dřevěné nářadí do zásoby a zakázek; jinak null. Vůz, který čeká na kování, se nepočítá –
+ * tesař mezitím dělá člun nebo nářadí (wagons.md – Kování vozů).
  */
 function nextProduct(
   state: VillageState,
   day: number,
   workshop: Workshop,
-): 'cart' | 'tools' | null {
+): 'cart' | 'boat' | 'tools' | null {
   if (workshop.cart ? !cartAwaitingIron(workshop) : cartToMake(state, day)) return 'cart';
+  if (workshop.boat || missingBoat(state)) return 'boat';
   const target = woodToolsTargetKg(state, day);
   return (craftStocks(state).woodToolsKg ?? 0) + EPSILON < target ? 'tools' : null;
 }
@@ -214,9 +218,9 @@ export function carpentryHelp(
 /**
  * Den tesařů (mutuje stav – krok práce po stavbách): každá obývaná dílna tesaře, která neodpočívá,
  * dá po pomoci stavbám (`help`) zbytek práce výrobě – nejdřív rozdělaný, chybějící nebo vůz na
- * zakázku, pak dřevěné nářadí do zásoby a zakázek. Dřevo: klády v dílně, pak celé klády
- * z hromady, jinak skácí nejbližší strom (vyhrazený dílnou, pařez). Vrací, kam práce šla
- * (rozdělení práce dne).
+ * zakázku, pak rozdělaný nebo chybějící člun (boats.md), pak dřevěné nářadí do zásoby a zakázek.
+ * Dřevo: klády v dílně, pak celé klády z hromady, jinak skácí nejbližší strom (vyhrazený dílnou,
+ * pařez). Vrací, kam práce šla (rozdělení práce dne).
  */
 export function workCarpenters(
   state: VillageState,
@@ -288,10 +292,11 @@ interface CarpenterOutput {
 }
 
 /**
- * Den jednoho tesaře (mutuje stav): práce `labor` po pomoci stavbám jde do vozu a nářadí; práce na
- * jednotku podle pokrytí nástroji (CARPENTER_TOOLS_WORK) a praxe (`skill` – crafts.md, Učení
- * řemesla; kácení ne). Vůz s hotovou dřevěnou prací čeká na kování a tesař dělá nářadí – kování
- * přidá a vůz dokončí krok dne `cartIronDay` (wagons.md – Kování vozů).
+ * Den jednoho tesaře (mutuje stav): práce `labor` po pomoci stavbám jde do vozu, člunu a nářadí;
+ * práce na jednotku podle pokrytí nástroji (CARPENTER_TOOLS_WORK) a praxe (`skill` – crafts.md,
+ * Učení řemesla; kácení ne). Vůz s hotovou dřevěnou prací čeká na kování a tesař dělá člun nebo
+ * nářadí – kování přidá a vůz dokončí krok dne `cartIronDay` (wagons.md – Kování vozů). Člun
+ * (BOATS.logs klád, BOATS.carveManDays čd) je hotový hned po vydlabání – kronika `boat-made`.
  */
 function workCarpenter(
   state: VillageState,
@@ -360,7 +365,29 @@ function workCarpenter(
       cart.done += progress;
       left -= progress * factor;
       making += progress * factor;
-      // hotová dřevěná práce – vůz čeká na kování (cartIronDay), tesař pokračuje nářadím
+      // hotová dřevěná práce – vůz čeká na kování (cartIronDay), tesař pokračuje člunem a nářadím
+      continue;
+    }
+    // člun po voze, před nářadím (boats.md – Tesař dělá čluny, návrh Clauda)
+    if (!workshop.boat && missingBoat(state)) {
+      if ((workshop.timber ?? 0) + EPSILON < BOATS.logs) {
+        if (!getLog() && (noWood || left <= EPSILON)) break;
+        continue;
+      }
+      workshop.timber = Math.max(0, (workshop.timber ?? 0) - BOATS.logs);
+      workshop.boat = { startedDay: day, doneManDays: 0 };
+    }
+    const boat = workshop.boat;
+    if (boat) {
+      const progress = Math.min(left / factor, Math.max(0, BOATS.carveManDays - boat.doneManDays));
+      boat.doneManDays += progress;
+      left -= progress * factor;
+      making += progress * factor;
+      if (boat.doneManDays + EPSILON >= BOATS.carveManDays) {
+        workshop.boat = null;
+        addBoat(state, day);
+        state.chronicle.push({ day, kind: 'boat-made' });
+      }
       continue;
     }
     const short = woodToolsTargetKg(state, day) - (stocks.woodToolsKg ?? 0);
