@@ -613,6 +613,7 @@ describe('buildVillageView', () => {
       field: free(100, { perHa: true }),
       cemetery: free(10, { perSquare: true }),
       orchard: free(80, { perHa: true }),
+      vineyard: free(200, { perHa: true }),
       // modla a svatyně chtějí dospělé duby – krajina testu stromy nemá (happiness.md)
       idol: {
         laborManDays: 30,

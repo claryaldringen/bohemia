@@ -19,7 +19,7 @@ import type { Cart, HayState, Horse, Ox, VillageState, WaresState } from '../typ
 /**
  * Zásoby a vybavení vsi, které si celá ves odnese – části stavu mimo jídlo a osivo (`Settlers.food`,
  * `seedKg`), zvířata a vozy: nástroje domácností, rádla, zboží řemesel, kůže, kožešiny, med a vosk,
- * mince a zbroj, seno a sláma, snopy (nesou se nevymlácené, i s prací výmlatu). Jediný seznam – nové zboží sem.
+ * mince a zbroj, seno a sláma, snopy (nesou se nevymlácené, i s prací výmlatu), víno (berou si úplně vše). Jediný seznam – nové zboží sem.
  */
 export const CARRIED_STOCKS = [
   'toolEquipmentKg',
@@ -32,6 +32,7 @@ export const CARRIED_STOCKS = [
   'arms',
   'hay',
   'sheaves',
+  'wineL',
 ] as const satisfies readonly (keyof VillageState)[];
 
 type CarriedStock = (typeof CARRIED_STOCKS)[number];

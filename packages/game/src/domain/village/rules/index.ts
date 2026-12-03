@@ -24,3 +24,4 @@ export * from './rules-names';
 export * from './rules-premium';
 export * from './rules-gold';
 export * from './rules-wares';
+export * from './rules-wine';

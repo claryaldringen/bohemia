@@ -135,6 +135,14 @@ const view = (overrides: Partial<VillageView> = {}): VillageView => ({
       blocked: null,
       affordable: true,
     },
+    vineyard: {
+      laborManDays: 200,
+      perHa: true,
+      perSquare: false,
+      upfront: [],
+      blocked: null,
+      affordable: true,
+    },
     idol: {
       laborManDays: 30,
       perHa: false,

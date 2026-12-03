@@ -10,6 +10,7 @@ import {
   FELLING_MAN_DAYS_PER_TREE,
   HUMNO,
   ORCHARD,
+  VINEYARD,
   SACRED_BUILDINGS,
   workshopBuildLabor,
   workshopCost,
@@ -43,6 +44,7 @@ export type BuildKind =
   | 'field'
   | 'cemetery'
   | 'orchard'
+  | 'vineyard'
   | SacredBuildingKind
   | 'pen'
   | 'pier'
@@ -127,6 +129,7 @@ export const BUILD_COSTS: Record<BuildKind, BuildCost> = {
   field: { laborManDays: foundingCostPerHa('meadow', NO_CRAFTS.tools), perHa: true, upfront: {} },
   cemetery: { laborManDays: CEMETERY.costPerSquare, perHa: false, perSquare: true, upfront: {} },
   orchard: { laborManDays: ORCHARD.plantingPerHa, perHa: true, upfront: {} },
+  vineyard: { laborManDays: VINEYARD.plantingPerHa, perHa: true, upfront: {} },
   idol: {
     laborManDays: SACRED_BUILDINGS.idol.laborManDays,
     perHa: false,

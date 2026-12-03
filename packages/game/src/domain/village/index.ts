@@ -47,6 +47,7 @@ export * from './livestock/herding';
 export { woolCoverage, woolNeedKg, woolSheep, woolUnhappiness } from './livestock/wool';
 export * from './buildings/dwellings';
 export * from './buildings/log-house';
+export * from './buildings/vineyard-year';
 export * from './people/manor';
 export * from './people/lord';
 export { churchCoverage, type ChurchCoverage } from './people/church-life';

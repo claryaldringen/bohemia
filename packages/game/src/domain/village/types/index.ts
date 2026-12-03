@@ -7,6 +7,7 @@ export type * from './types-crafts';
 export type * from './types-boats';
 export type * from './types-masonry';
 export type * from './types-land';
+export type * from './types-wine';
 export type * from './types-construction';
 export type * from './types-chronicle';
 export type * from './types-state';

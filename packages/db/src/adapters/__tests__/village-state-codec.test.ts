@@ -82,6 +82,42 @@ describe('kodek stavu vsi', () => {
     expect(back.piers).toEqual(state.piers);
   });
 
+  it('vinice, práce ve vinici a víno jdou kodekem beze změny (wine.md)', () => {
+    const state = village();
+    state.vineyards = [
+      {
+        id: 1,
+        squares: [
+          {
+            cell: { x: 61, y: 64 },
+            areaM2: 133.5,
+            distanceM: 40.25,
+            plantingCost: 2.67,
+            plantingDone: 2.67,
+            plantedDay: 12,
+            sunny: true,
+          },
+          {
+            cell: { x: 62, y: 64 },
+            areaM2: 133.5,
+            distanceM: 44,
+            plantingCost: 2.67,
+            plantingDone: 0,
+            plantedDay: null,
+          },
+        ],
+        disusedDay: 99,
+      },
+    ];
+    state.vineyardWork = { task: 'vintage', required: 15.5, done: 3.25, yieldL: 120 };
+    state.wineL = 87.5;
+    const back = roundTrip(state);
+    expect(JSON.stringify(back)).toBe(JSON.stringify(state));
+    expect(back.vineyards).toEqual(state.vineyards);
+    expect(back.vineyardWork).toEqual(state.vineyardWork);
+    expect(back.wineL).toBe(87.5);
+  });
+
   it('zlato, kapacita šperkaře a vyrýžované gramy jdou kodekem beze změny (gold.md)', () => {
     const state = village();
     state.gold = 12.75;

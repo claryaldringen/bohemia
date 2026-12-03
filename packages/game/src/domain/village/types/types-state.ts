@@ -40,6 +40,7 @@ import type {
   VillageWood,
   WildTree,
 } from './types-land';
+import type { Vineyard, VineyardWork } from './types-wine';
 import type {
   DietDay,
   FieldFoodYear,
@@ -359,6 +360,12 @@ export interface VillageState {
   orchards?: Orchard[];
   /** Zásoby jablek (kg) – jí se před obilím, 1. 3. shnijí. Chybí = žádná. */
   applesKg?: number;
+  /** Vinice vsi (wine.md) – chybí, dokud ji nikdo nezaložil (ves bez vinice simuluje jako dřív). */
+  vineyards?: Vineyard[];
+  /** Rozběhnutá sezónní práce ve vinicích (péče, vinobraní); chybí nebo null = žádná. */
+  vineyardWork?: VineyardWork | null;
+  /** Zásoba vína (litry = kg) – nekazí se, pije se, jde na trh a pánovi (wine.md). Chybí = žádné. */
+  wineL?: number;
   /**
    * Voli bez ohrady (migration.md – Vůz při odchodu, Co si vezmou): přišli s osadníky do vsi, která
    * ještě nemá ohradu volů – hotové ohrady volů s místem je přijmou (`looseOxenDay`: do všech podle

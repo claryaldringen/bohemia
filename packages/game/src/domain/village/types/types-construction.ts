@@ -19,6 +19,8 @@ export type ConstructionKind =
   | 'field'
   | 'cemetery'
   | 'orchard'
+  /** Vinice (wine.md) – čtverce vysazuje od nejbližšího, stavba nese `vineyardId`. */
+  | 'vineyard'
   /** Dřevěná modla a svatyně (happiness.md) – stavba se polohou v `position`. */
   | SacredBuildingKind
   /** Ohrada s přístřeškem (oxen.md) – čtverec v `penId`. */
@@ -117,6 +119,7 @@ export interface Construction {
   burntObstacles?: number[];
   cemeteryId?: number | null; // cemetery (u starších staveb chybí)
   orchardId?: number | null; // orchard – vysazuje čtverce od nejbližšího (u ostatních chybí)
+  vineyardId?: number | null; // vineyard – vysazuje čtverce od nejbližšího (u ostatních chybí)
   /**
    * Obnova sadu (orchard.md – Obnova sadu): stavbu založili vesničané sami a sází znovu jen
    * čtverce s `OrchardSquare.renewal` = id stavby. U výsadby a ostatních staveb chybí.
