@@ -1,6 +1,7 @@
 // Typy stavu vsi – Stavby, dřevo a roční plán prací.
 // Rozcestník je `types.ts`; tento soubor jen drží část typů.
 
+import type { StoredBoatDrive } from './types-boats';
 import type { ChronicleFortGate } from './types-chronicle';
 import type { Craft } from './types-crafts';
 import type { ChurchSite } from './types-masonry';
@@ -247,6 +248,11 @@ export interface Construction {
    * zásoba): spočítá se při první úvaze o voze a uloží (null = vůz nedojede). Jinak chybí.
    */
   stoneCart?: CartDrive | null;
+  /**
+   * Jízda člunu s kamenem od mola k lomu a zpět (boats.md – Vozí všechno, co vůz; kámen od mola ke
+   * stavbě nesou lidé): uloží se při první úvaze o člunu. Jinak chybí.
+   */
+  stoneBoat?: StoredBoatDrive;
   /** Staveniště kostela (churches.md – Stavba); jen u stavby `church`. */
   church?: ChurchSite;
 }

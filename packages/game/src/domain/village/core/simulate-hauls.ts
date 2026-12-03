@@ -33,6 +33,14 @@ import {
   type WaterCartPlan,
 } from '../crafts/cart-jobs';
 import {
+  boatBeatsCart,
+  kilnBoatOffer,
+  oreBoatOffer,
+  stoneBoatOffer,
+  storedBoatDrive,
+  type BoatsToday,
+} from '../crafts/boat-jobs';
+import {
   basketManDaysPerKg,
   findKiln,
   dugBasketManDaysPerKg,
@@ -262,8 +270,10 @@ export interface CharcoalCartJob {
   /** Kde trasa vozu u milíře končí (m – jízdy do ročního provozu cest). */
   x: number;
   z: number;
-  /** Který vůz jede (čtyřkolák k lesnímu milíři po cestě). */
+  /** Který vůz jede (čtyřkolák k lesnímu milíři po cestě); u člunu dvoukolák (náklad jako on). */
   kind: CartKind;
+  /** Uhlí veze člun místo vozu (boats.md); u vozu chybí. */
+  boat?: true;
 }
 
 /** Vůz se sedlákem pro rudu z rudiště do kovárny (crafts.md – Uhlí a ruda kováře). */
@@ -281,11 +291,13 @@ export interface OreCartJob {
   /** Kde trasa vozu u rudiště končí (m). */
   x: number;
   z: number;
+  /** Rudu (hlínu) veze člun místo vozu (boats.md); u vozu chybí. */
+  boat?: true;
 }
 
-/** Co vozy dnes vozí mimo svoz a klády (wagons.md – Co vozy vozí). */
+/** Co vozy dnes vozí mimo svoz a klády (wagons.md – Co vozy vozí) – i čluny (boats.md). */
 export interface CartJobsDay {
-  /** Kolik vozů jede (uhlí, ruda, osivo, voda). */
+  /** Kolik vozů jede (uhlí, ruda, osivo, voda) – bez člunů. */
   carts: number;
   /** Uhlí od milířů ke kovářům. */
   charcoal: CharcoalCartJob[];
@@ -319,6 +331,10 @@ export const NO_CART_JOBS: CartJobsDay = {
  * domácností, kámen proti nošení v nůších).
  * Uhlí a vodu veze levnější vůz (wagons.md – Co se vozí a na čem): čtyřkolák, když dojede po
  * pevné cestě a za kg stojí míň práce; ruda a osivo jen dvoukolákem.
+ * Čluny doma u mola (`boats` – boats.md, Vozí všechno, co vůz) berou uhlí, rudu, hlínu a kámen,
+ * kde vyjdou levněji než vůz i nošení (při shodě vůz – `boatBeatsCart`); jízda člunu se uloží
+ * u milíře, rudiště a stavby (`storedBoatDrive`). Bez člunů jako dřív; bez `access` (ves bez vozu)
+ * jen čluny.
  */
 export function planCartJobs(
   state: VillageState,
@@ -326,17 +342,23 @@ export function planCartJobs(
     fleet: CartFleet;
     tasks: DayTask[];
     hauls: Map<DayTask, HaulPlan>;
-    access: CartAccess;
+    access: CartAccess | null;
     landscape: Landscape | null;
     drives: () => CartDrives | null;
     drives4: () => CartDrives | null;
     deliveries: readonly CharcoalDelivery[];
     resting: ReadonlyMap<number, WorkshopActivity>;
     water: readonly HouseholdWater[];
+    boats?: BoatsToday;
   },
 ): CartJobsDay {
-  const fleet = input.fleet;
-  const any = (): boolean => fleetCarts(fleet, 'two-wheel') + fleetCarts(fleet, 'four-wheel') > 0;
+  // ves bez vozu (bez dosahu vozů) – jen čluny
+  const fleet = input.access ? input.fleet : { 'two-wheel': 0, 'four-wheel': 0, oxen: 0 };
+  const boats = input.boats ?? { left: 0 };
+  const landscape = input.landscape;
+  const anyCart = (): boolean =>
+    fleetCarts(fleet, 'two-wheel') + fleetCarts(fleet, 'four-wheel') > 0;
+  const any = (): boolean => anyCart() || boats.left > 0;
   if (!any()) return NO_CART_JOBS;
   let used = 0;
   const charcoal: CharcoalCartJob[] = [];
@@ -369,6 +391,30 @@ export function planCartJobs(
         }
         // levnější vůz – méně práce sedláka na kg (při shodě dvoukolák)
         const best = offers.sort((a, b) => a.offer.manDaysPerKg - b.offer.manDaysPerKg)[0];
+        // člun od mola k milíři (boats.md) – uhlí složí u mola, ke kovárně ho donesou
+        const smith =
+          boats.left > 0 && landscape ? state.dwellings.find((x) => x.id === d.smithId) : undefined;
+        if (landscape && smith) {
+          kiln.boat = storedBoatDrive(state, landscape, kiln.boat, d.at, smith.position);
+          const boat = kilnBoatOffer(kiln.boat.drive, footPerKg);
+          if (boat && boatBeatsCart(boat.manDaysPerKg, best?.offer.manDaysPerKg ?? null)) {
+            const kg = Math.min(d.kg, boat.maxKg);
+            charcoal.push({
+              burnerId: d.burnerId,
+              ...(d.kilnId !== undefined ? { kilnId: d.kilnId } : {}),
+              smithId: d.smithId,
+              at: d.at,
+              kg,
+              manDays: kg * boat.manDaysPerKg,
+              x: boat.x,
+              z: boat.z,
+              kind: 'two-wheel',
+              boat: true,
+            });
+            boats.left--;
+            continue;
+          }
+        }
         if (!best) continue;
         const kg = Math.min(d.kg, best.offer.maxKg);
         charcoal.push({
@@ -389,7 +435,8 @@ export function planCartJobs(
       // ruda kovářům a hlína hrnčířům (crafts.md – Uhlí a ruda kováře, Hlína hrnčíře)
       const dwellings = job === 'ore' ? occupiedSmiths(state) : occupiedWorkshops(state, 'potter');
       for (const smith of dwellings) {
-        if (fleetCarts(fleet, 'two-wheel') <= 0) break;
+        const carts = fleetCarts(fleet, 'two-wheel') > 0;
+        if (!carts && boats.left <= 0) break;
         if (input.resting.has(smith.id)) continue;
         const workshop = smith.workshop!;
         const batch = job === 'ore' ? workshop.oreBatch : workshop.clayBatch;
@@ -397,11 +444,22 @@ export function planCartJobs(
         if (!batch?.cart || !site || batch.dug + EPSILON < batch.kg || batch.heap <= EPSILON) {
           continue;
         }
-        const all = input.drives();
-        if (!all) continue;
-        if (site.cart === undefined) site.cart = oreCartDrive(state, site, all, job);
         const footPerKg = dugBasketManDaysPerKg(job, site.walkM);
-        const offer = oreCartOffer(site.cart, footPerKg, job);
+        let cart: SmithCart | null = null;
+        const all = carts ? input.drives() : null;
+        if (all) {
+          if (site.cart === undefined) site.cart = oreCartDrive(state, site, all, job);
+          cart = oreCartOffer(site.cart, footPerKg, job);
+        }
+        // člun od mola k jámě (boats.md) – kovář (hrnčíř) jede s ním jako s vozem
+        let boat: SmithCart | null = null;
+        if (boats.left > 0 && landscape) {
+          site.boat = storedBoatDrive(state, landscape, site.boat, site, smith.position);
+          boat = oreBoatOffer(site.boat.drive, footPerKg, job);
+        }
+        const perKg = (o: SmithCart): number => o.manDaysPerKg + o.riderManDaysPerKg;
+        const byBoat = boat !== null && boatBeatsCart(perKg(boat), cart ? perKg(cart) : null);
+        const offer = byBoat ? boat : cart;
         if (!offer) continue;
         const kg = Math.min(batch.heap, offer.maxKg);
         dug[job].push({
@@ -412,21 +470,19 @@ export function planCartJobs(
           riderManDays: kg * offer.riderManDaysPerKg,
           x: offer.x,
           z: offer.z,
+          ...(byBoat ? { boat: true as const } : {}),
         });
-        takeCart(fleet, 'two-wheel');
-        used++;
+        if (byBoat) {
+          boats.left--;
+        } else {
+          takeCart(fleet, 'two-wheel');
+          used++;
+        }
       }
     } else if (job === 'seed') {
       const two = fleetCarts(fleet, 'two-wheel');
-      if (two <= 0) continue;
-      const left = planSeedHauls(
-        state,
-        input.tasks,
-        input.hauls,
-        two,
-        input.access,
-        input.landscape,
-      );
+      if (two <= 0 || !input.access) continue;
+      const left = planSeedHauls(state, input.tasks, input.hauls, two, input.access, landscape);
       takeCart(fleet, 'two-wheel', two - left);
       used += two - left;
     } else if (job === 'water') {
@@ -436,8 +492,8 @@ export function planCartJobs(
         used += water.carts;
       }
     } else {
-      stone = planStoneCarts(state, fleet, input.drives);
-      used += stone.length;
+      stone = planStoneCarts(state, fleet, input.drives, boats, landscape);
+      used += stone.filter((c) => !c.boat).length;
     }
   }
   return { carts: used, charcoal, ...dug, water, stone };
@@ -493,24 +549,41 @@ function stoneSource(
  * zbývá – jen když posádka stojí méně práce než nošení v nůších (`stoneCartOffer`). Jízda z lomu
  * ke stavbě se spočítá jednou a uloží u stavby (`Construction.stoneCart`). Kolik vůz uveze, se
  * rozhodne až při práci stavby (`invest` – nejvýš to, co se ten den nalámalo).
+ * Člun doma u mola (`boats` – boats.md) veze kámen od lomu k molu, kde vyjde levněji než vůz
+ * i nošení (při shodě vůz); jízda se uloží u stavby (`Construction.stoneBoat`).
  */
 export function planStoneCarts(
   state: VillageState,
   fleet: CartFleet,
   drives: () => CartDrives | null,
+  boats: BoatsToday = { left: 0 },
+  landscape: Landscape | null = null,
 ): StoneCart[] {
   const carts: StoneCart[] = [];
   let masters: ReadonlySet<MasonCraft> | null = null;
   const mastersOf = (): ReadonlySet<MasonCraft> => (masters ??= mastersPresent(state));
   for (const c of state.constructions) {
-    if (fleetCarts(fleet, 'two-wheel') <= 0) break;
+    const cart = fleetCarts(fleet, 'two-wheel') > 0;
+    if (!cart && boats.left <= 0) break;
     const source = stoneSource(state, c, mastersOf);
     if (!source) continue;
-    const all = drives();
-    if (!all) break;
-    if (c.stoneCart === undefined)
-      c.stoneCart = stoneCartDrive(state, source.quarry, source.to, all);
-    const offer = stoneCartOffer(c.stoneCart, source.carryPerM3, source.breakPerM3);
+    const all = cart ? drives() : null;
+    if (cart && !all && boats.left <= 0) break;
+    let offer: ReturnType<typeof stoneCartOffer> = null;
+    if (all) {
+      if (c.stoneCart === undefined)
+        c.stoneCart = stoneCartDrive(state, source.quarry, source.to, all);
+      offer = stoneCartOffer(c.stoneCart, source.carryPerM3, source.breakPerM3);
+    }
+    if (boats.left > 0 && landscape) {
+      c.stoneBoat = storedBoatDrive(state, landscape, c.stoneBoat, source.quarry, source.to);
+      const boat = stoneBoatOffer(c.stoneBoat.drive, source.carryPerM3, source.breakPerM3);
+      if (boat && boatBeatsCart(boat.crewPerM3, offer?.crewPerM3 ?? null)) {
+        carts.push({ constructionId: c.id, outcropId: source.quarry.outcropId, ...boat });
+        boats.left--;
+        continue;
+      }
+    }
     if (!offer) continue;
     carts.push({ constructionId: c.id, outcropId: source.quarry.outcropId, ...offer });
     takeCart(fleet, 'two-wheel');
@@ -799,6 +872,96 @@ export function jobsDemand(
   if (water) {
     const each = (water.saved - water.crew) / water.carts;
     for (let k = 0; k < water.carts; k++) savings.push(each);
+  }
+  return savings;
+}
+
+// --- kolik člunů ves chce ---------------------------------------------------------------------
+
+/** Práce na jednotku bez člunu: nošení, nebo vůz, kam dojede (null = nejede). */
+function withoutBoat(foot: number, cart: number | null): number {
+  return cart === null ? foot : Math.min(foot, cart);
+}
+
+/**
+ * Jízdy pro uhlí a kámen, kdyby člunů bylo dost (boats.md – Zbytek podle vozů, Kolik člunů; jako
+ * `jobsDemand`): uhlí z milířů, odkud ho dnes do kovárny nosí, a kámen z lomu pro stavby, pro
+ * které dnes láme lom – úspora člunu proti tomu, co ves dělá bez něj (nošení, nebo vůz, když ho
+ * ves má a jeho jízdu už zná – uložená jízda vozu se tu nepočítá), po jednom člunu na jízdu (čd).
+ * Jízdy člunu se uloží jako u skutečných člunů.
+ */
+export function boatJobsDemand(
+  state: VillageState,
+  input: { landscape: Landscape; deliveries: readonly CharcoalDelivery[] },
+): number[] {
+  const savings: number[] = [];
+  const { landscape } = input;
+  const carts = (state.carts?.length ?? 0) > 0;
+  for (const d of input.deliveries) {
+    const kiln = findKiln(
+      state.dwellings.find((x) => x.id === d.burnerId),
+      d.kilnId,
+    );
+    const smith = state.dwellings.find((x) => x.id === d.smithId);
+    if (!kiln || !smith) continue;
+    kiln.boat = storedBoatDrive(state, landscape, kiln.boat, d.at, smith.position);
+    const footPerKg = basketManDaysPerKg(d.walkM, SMITH_SUPPLY.basketKg.charcoal);
+    const boat = kilnBoatOffer(kiln.boat.drive, footPerKg);
+    if (!boat) continue;
+    const cart = carts ? kilnCartOffer(kiln.cart ?? null, footPerKg) : null;
+    const perKg = withoutBoat(footPerKg, cart?.manDaysPerKg ?? null) - boat.manDaysPerKg;
+    if (perKg > EPSILON) savings.push(Math.min(d.kg, boat.maxKg) * perKg);
+  }
+  let masters: ReadonlySet<MasonCraft> | null = null;
+  const mastersOf = (): ReadonlySet<MasonCraft> => (masters ??= mastersPresent(state));
+  for (const c of state.constructions) {
+    const source = stoneSource(state, c, mastersOf);
+    if (!source) continue;
+    c.stoneBoat = storedBoatDrive(state, landscape, c.stoneBoat, source.quarry, source.to);
+    const boat = stoneBoatOffer(c.stoneBoat.drive, source.carryPerM3, source.breakPerM3);
+    if (!boat) continue;
+    const cart = carts
+      ? stoneCartOffer(c.stoneCart ?? null, source.carryPerM3, source.breakPerM3)
+      : null;
+    const perM3 = withoutBoat(source.carryPerM3, cart?.crewPerM3 ?? null) - boat.crewPerM3;
+    if (perM3 > EPSILON) savings.push(boat.maxM3 * perM3);
+  }
+  return savings;
+}
+
+/**
+ * Jízdy pro rudu a hlínu, kdyby člunů bylo dost (jako `oreDemand`): ruda a hlína, kterou dnes
+ * dílny odnesly v koších nebo přivezly vozem či člunem (`carried` – jízdy dne), proti člunu od
+ * mola k jámě; úspora proti nošení, nebo vozu, když ho ves má a jeho jízdu zná, po plných dnech
+ * jízd (čd).
+ */
+export function boatOreDemand(
+  state: VillageState,
+  workshops: readonly WorkshopDay[],
+  carried: Pick<SmithCartsDay, 'ore' | 'clay'>,
+  landscape: Landscape,
+): number[] {
+  const savings: number[] = [];
+  const carts = (state.carts?.length ?? 0) > 0;
+  for (const w of workshops) {
+    const material: DugMaterial = w.craft === 'potter' ? 'clay' : 'ore';
+    const fetch = (w.fetch ?? []).filter((f) => f.target.kind === material);
+    if (fetch.length === 0) continue;
+    const smith = state.dwellings.find((d) => d.id === w.dwellingId);
+    const site = material === 'clay' ? smith?.workshop?.claySite : smith?.workshop?.oreSite;
+    if (!smith || !site) continue;
+    site.boat = storedBoatDrive(state, landscape, site.boat, site, smith.position);
+    const footPerKg = dugBasketManDaysPerKg(material, site.walkM);
+    const boat = oreBoatOffer(site.boat.drive, footPerKg, material);
+    if (!boat) continue;
+    const cart = carts ? oreCartOffer(site.cart ?? null, footPerKg, material) : null;
+    let kg = 0;
+    for (const f of fetch) if (!f.cart) kg += f.manDays / footPerKg;
+    for (const o of carried[material]) if (o.smithId === w.dwellingId) kg += o.kg;
+    const total = (o: SmithCart): number => o.manDaysPerKg + o.riderManDaysPerKg;
+    const perKg = withoutBoat(footPerKg, cart ? total(cart) : null) - total(boat);
+    if (perKg <= EPSILON) continue;
+    for (; kg > EPSILON; kg -= boat.maxKg) savings.push(Math.min(kg, boat.maxKg) * perKg);
   }
   return savings;
 }

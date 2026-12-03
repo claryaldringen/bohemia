@@ -477,7 +477,8 @@ export function sceneCarts(
   const idle = idleOf('two-wheel');
   const idleFour = idleOf('four-wheel');
   for (const share of laborReport(state)?.shares ?? []) {
-    if (share.activity !== 'haul') continue;
+    // jízdu člunem (boats.md) vůz nejede – čluny kreslí scéna zvlášť
+    if (share.activity !== 'haul' || share.boat) continue;
     // čtyřkoláky svozu (wagons.md – Co se vozí a na čem), zbytek dvoukoláky
     const four = idleFour.splice(0, share.fourWheel ?? 0);
     const two = idle.splice(0, Math.max(0, (share.carts ?? 1) - four.length));

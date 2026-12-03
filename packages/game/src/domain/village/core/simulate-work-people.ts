@@ -8,6 +8,8 @@ import {
   type HaulPlan,
 } from '../crafts/carts';
 import { charcoalDeliveries } from '../crafts/smith-supply';
+import { boatsToday } from '../crafts/boat-jobs';
+import { builtPiers } from '../boats/pier';
 import { charcoalCarryDay } from '../crafts/charcoal-pole';
 import {
   burnerDraws,
@@ -28,6 +30,7 @@ import { villagersToday } from './morning-water';
 import { householdWater } from './labor';
 import {
   NO_CART_JOBS,
+  boatJobsDemand,
   jobsDemand,
   logHaulCandidates,
   logHaulPlan,
@@ -66,7 +69,9 @@ export function dayCartPlan(ctx: WorkDay, tasks: DayTaskList, afield: boolean): 
   if (access) {
     planTaskHauls(state, dayTasks, hauls, fleet, access, fourAccess, coverage, landscape);
   }
-  return { ploughing, fleet, access, roadAccess, fourAccess, hauls };
+  // čluny doma u mola (boats.md – Vozí všechno, co vůz) – ves bez mola a člunů žádné
+  const boats = boatsToday(state, day, landscape);
+  return { ploughing, fleet, boats, access, roadAccess, fourAccess, hauls };
 }
 
 /**
@@ -163,12 +168,16 @@ export function dayCartJobs(
 ): DayCartJobs {
   const { state, day, obstacles, landscape, demand, drivesOf, drives4Of } = ctx;
   const { dayTasks } = tasks;
-  const { fleet, access, fourAccess, hauls } = carts;
+  const { fleet, boats, access, fourAccess, hauls } = carts;
   const { resting, waterNeeds, deliveries } = people;
   if (access) {
     demand.jobs.push(
       ...jobsDemand(state, { landscape, deliveries, drives: drivesOf, water: waterNeeds }),
     );
+  }
+  // co by dnes ušetřily čluny (boats.md – Kolik člunů) – jen ves s hotovým molem
+  if (landscape && builtPiers(state).length > 0) {
+    ctx.boatDemand.jobs.push(...boatJobsDemand(state, { landscape, deliveries }));
   }
   // klády ke stavbám mají před ostatními jízdami přednost – kolik vozů si vezmou, se ví už teď
   // (náklad až z práce, která zbude po úlohách dne); vozy, které zbudou, jedou pro uhlí, s osivem,
@@ -180,9 +189,10 @@ export function dayCartJobs(
       ? logHaulCandidates(state, day, access, fourAccess, landscape, obstacles)
       : [];
   const logPlan = logs.length > 0 ? logHaulPlan(logs, fleet) : NO_HAUL;
-  // uhlí, ruda, osivo a voda – zbylé vozy (uhlí a vodu i čtyřkolák po cestě – wagons.md)
+  // uhlí, ruda, osivo a voda – zbylé vozy (uhlí a vodu i čtyřkolák po cestě – wagons.md); uhlí,
+  // rudu, hlínu a kámen i čluny doma u mola, kde vyjdou levněji (boats.md)
   const jobs =
-    access && anyCart()
+    (access && anyCart()) || boats.left > 0
       ? planCartJobs(state, {
           fleet,
           tasks: dayTasks,
@@ -194,6 +204,7 @@ export function dayCartJobs(
           deliveries,
           resting,
           water: waterNeeds,
+          boats,
         })
       : NO_CART_JOBS;
   // kovář, který dnes pracuje se vsí (plná zásoba nástrojů), a přesto mu uhlíř vytahal uhlí – když

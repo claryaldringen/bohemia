@@ -1213,6 +1213,11 @@ export interface LaborShare {
   /** Z nich čtyřkoláky (svoz, kam dojedou – wagons.md, Co se vozí a na čem); chybí = žádný. */
   fourWheel?: number;
   /**
+   * Jízda člunem místo vozu (boats.md – Vozí všechno, co vůz): posádka člunu a nošení na březích.
+   * U ostatní práce chybí.
+   */
+  boat?: true;
+  /**
    * Co vůz veze, když nesváží úrodu, seno ani klády (wagons.md – Co vozy vozí): uhlí z milíře,
    * osivo na pole, vodu v sudech. U svozu a ostatní práce chybí.
    */

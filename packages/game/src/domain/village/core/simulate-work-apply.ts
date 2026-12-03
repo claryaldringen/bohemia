@@ -14,6 +14,7 @@ import {
 } from '../crafts/carts';
 import { addCartDemand } from '../livestock/draft';
 import { addBoatDemand } from '../crafts/boats';
+import { oreBoatBatch } from '../crafts/boat-jobs';
 import { builtPiers } from '../boats/pier';
 import { oreCartDrive, oreCartOffer } from '../crafts/cart-jobs';
 import { dugBasketManDaysPerKg, type OreCartToday } from '../crafts/smith-supply';
@@ -52,6 +53,7 @@ import {
 import {
   haulLogs,
   logsDemand,
+  boatOreDemand,
   oreDemand,
   paySmithCarts,
   reachableFelling,
@@ -416,7 +418,8 @@ function buildDay(
   for (const work of constructions) {
     const drive = work.construction.stoneCart;
     const trips = work.quarry?.trips ?? 0;
-    if (drive && trips > EPSILON)
+    // člun s kamenem (boats.md) cesty nevyjíždí
+    if (drive && trips > EPSILON && !work.quarry?.boat)
       ctx.cartLog.push({ x: drive.x, z: drive.z, kind: 'two-wheel', trips });
   }
   if (churchesBefore) {
@@ -618,14 +621,16 @@ export function craftsDay(
         { kg: o.kg, riderManDays: o.riderManDays },
       ]),
     ),
-    // dávka rudy na celý vůz, když ves má vůz doma a jízda k rudišti ušetří práci proti nošení
-    cartBatch: (_dwelling, site, material) => {
-      if (haulCartsToday(state, day, false) <= 0) return null;
-      const all = drivesOf();
-      if (!all) return null;
-      if (site.cart === undefined) site.cart = oreCartDrive(state, site, all, material);
-      const footPerKg = dugBasketManDaysPerKg(material, site.walkM);
-      return oreCartOffer(site.cart, footPerKg, material) ? CARTS.loadKg['two-wheel'] : null;
+    // dávka rudy na celý vůz, když ves má vůz doma a jízda k rudišti ušetří práci proti nošení;
+    // jinak na celý člun, když ho ves má doma u mola a jízda ušetří (boats.md)
+    cartBatch: (dwelling, site, material) => {
+      const all = haulCartsToday(state, day, false) > 0 ? drivesOf() : null;
+      if (all) {
+        if (site.cart === undefined) site.cart = oreCartDrive(state, site, all, material);
+        const footPerKg = dugBasketManDaysPerKg(material, site.walkM);
+        if (oreCartOffer(site.cart, footPerKg, material)) return CARTS.loadKg['two-wheel'];
+      }
+      return oreBoatBatch(state, day, landscape, dwelling.position, site, material);
     },
   };
   const workshops = [
@@ -643,7 +648,12 @@ export function craftsDay(
     addCartDemand(state, day, demand, ploughing);
   }
   // rok člunů běží jen ve vsi s hotovým molem – i den bez práce pro čluny (boats.md)
-  if (builtPiers(state).length > 0) addBoatDemand(state, day, boatDemand);
+  if (builtPiers(state).length > 0) {
+    if (landscape) {
+      boatDemand.jobs.push(...boatOreDemand(state, workshops, smithCarts, landscape));
+    }
+    addBoatDemand(state, day, boatDemand);
+  }
   // praxe řemeslníků a učňů (crafts.md – Učení řemesla): dílny, které dnes pracovaly, a kovárny,
   // jejichž kovář nebo syn nesl s uhlířem uhlí na tyči, i když kovář pracoval se vsí
   const carried = new Set(
@@ -667,11 +677,12 @@ export function smithCartTrips(
   const { cartLog } = ctx;
   for (const c of smithCarts.charcoal) {
     const trips = c.kg / (CART_JOBS.charcoal.loadKg * cartLoadRatio(c.kind));
-    cartLog.push({ x: c.x, z: c.z, kind: c.kind, trips });
+    // člun (boats.md) cesty nevyjíždí – v rozdělení práce je posádka člunu
+    if (!c.boat) cartLog.push({ x: c.x, z: c.z, kind: c.kind, trips });
     haulWork.push({
       job: 'charcoal',
       manDays: c.manDays,
-      carts: 1,
+      ...(c.boat ? { carts: 0, boat: true as const } : { carts: 1 }),
       ...(c.kind === 'four-wheel' ? { four: 1 } : {}),
       target: {
         kind: 'kiln',
@@ -683,11 +694,18 @@ export function smithCartTrips(
   }
   for (const material of ['ore', 'clay'] as const) {
     for (const o of smithCarts[material]) {
-      cartLog.push({ x: o.x, z: o.z, kind: 'two-wheel', trips: o.kg / CARTS.loadKg['two-wheel'] });
+      if (!o.boat) {
+        cartLog.push({
+          x: o.x,
+          z: o.z,
+          kind: 'two-wheel',
+          trips: o.kg / CARTS.loadKg['two-wheel'],
+        });
+      }
       haulWork.push({
         job: material,
         manDays: o.manDays,
-        carts: 1,
+        ...(o.boat ? { carts: 0, boat: true as const } : { carts: 1 }),
         target: { kind: material, id: o.smithId, ...o.site },
       });
     }

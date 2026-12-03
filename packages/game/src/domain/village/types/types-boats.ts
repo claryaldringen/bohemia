@@ -46,3 +46,30 @@ export interface BoatDemandState {
   /** Uzavřený loňský rok člunů. Chybí = ves s hotovým molem chce jen první člun (a ty, které má). */
   lastYear?: BoatYear;
 }
+
+/**
+ * Jízda člunu (plán Monoxyly a molo, Rozhodnutí plánu, body 2–5): od mola `pierId` k místu
+ * přistání u místa nakládky (`x`, `z` – okraj vody, kam se dojde) a zpět – metry po proudu
+ * a proti proudu za celou jízdu tam a zpět (prázdný člun jede jako plný); nošení na březích nad
+ * BOATS.bankReachM – od místa nakládky k přistání (`carryFromM`) a od mola k cíli ve vsi
+ * (`carryToM`), vzdušně (m).
+ */
+export interface BoatDrive {
+  pierId: number;
+  downM: number;
+  upM: number;
+  carryFromM: number;
+  carryToM: number;
+  x: number;
+  z: number;
+}
+
+/**
+ * Uložená jízda člunu (jako uložená jízda vozu): spočítá se při první úvaze o člunu a platí pro
+ * mola v provozu `piers` (id čárkou) – po stavbě nebo opuštění mola se spočítá znovu.
+ * `drive` null = člun k místu nedopluje (místo ani molo nejsou u řeky téže sítě).
+ */
+export interface StoredBoatDrive {
+  piers: string;
+  drive: BoatDrive | null;
+}

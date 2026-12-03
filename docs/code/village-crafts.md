@@ -325,7 +325,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   village-fortifications.md, Lom a kámen – Nošení kamene a vůz. Jízdy vozí `villageCartDrives`
   (vozová síť – cena v m po louce a konec trasy, bez krajiny vzdušně; `from` = jízda z jiného bodu
   než z ohrady – vůz s kamenem), do ročního provozu cest `addRoadCartTrips` (kámen z `buildDay` – `StoneDay.trips`; poptávku po vozech
-  `stoneDemand` v `jobsDemand`). Rozdělení
+  `stoneDemand` v `jobsDemand`). Uhlí, rudu, hlínu a kámen vezou i čluny, kde vyjdou levněji
+  (Monoxyly a molo – Čluny na jízdy). Rozdělení
   práce: `haul` s `LaborShare.job` (`charcoal` / `ore` / `clay` / `seed` / `water` / `stone`),
   cíl milíř (`kiln` i u
   dílny), rudiště (`ore`), hliniště (`clay`), díl pole, sad (jablka – orchard.md, Jablka vozem:
@@ -381,6 +382,29 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   největší a přičte ji do `BoatDemand.saved[k]` (čd na setiny, nestoupá). `closeBoatYear` 1. 11.
   (`storesAndHerdsDay` v `simulate.ts`) uzavře rok dlouhý aspoň `BOAT_DEMAND.minDays` do
   `BoatYear.saved` přepočteného na rok. Ves bez mola rok člunů nemá a simuluje beze změny.
+  **Čluny na jízdy** (`crafts/boat-jobs.ts`, Úloha 8): `boatsToday` – čluny doma (`DayCartPlan.boats`,
+  `BoatsToday.left` se mutuje jako flotila vozů; jen s hotovým molem, krajinou s řekou a bez člunů
+  na výpravě – `boatsAway`). `boatDrive(state, l, target, dest)` – `BoatDrive`: přistání u místa
+  řeky nejblíž cíli, kam se dojde (`riverSpotNear` bez meze vzdálenosti s `landing` –
+  `CLIMB_SLOPE`), od mola nejbližšího cíli ve vsi `dest` (návrh Clauda; při shodě nejrychlejší
+  jízda, pak dřívější molo, molo jiné sítě se přeskočí), metry po proudu a proti proudu tam
+  a zpět (`boatRoute` oběma směry – prázdný jede jako plný, takže jízda tam a zpět stojí stejně ať
+  se veze kterým směrem), nošení na březích nad `BOATS.bankReachM` (`carryFromM` u místa nakládky,
+  `carryToM` od mola k `dest`, vzdušně). Uložená jízda `StoredBoatDrive` (`storedBoatDrive` – klíč
+  mola v provozu, po změně mol přepočet) v `CharcoalKiln.boat`, `OreSite.boat`,
+  `Construction.stoneBoat`. Práce `boatTripManDays` / `boatTripSeconds` / `boatTripsPerDay`
+  (zastávky `CART_JOBS[job].stopS`, nejvýš `CARTS.loadsPerCartDay` jízd), nabídky `kilnBoatOffer`,
+  `oreBoatOffer`, `stoneBoatOffer` (veslař `BOATS.crew` místo sedláka, kovář či hrnčíř jede s ním
+  jako s vozem, nošení na březích v koších či nůších s posádkou). Volba v `planCartJobs` /
+  `planStoneCarts`: člun jen když `boatBeatsCart` (méně práce na jednotku než vůz, při shodě vůz)
+  a nabídka je levnější než nošení; vůz pak zůstane volný pro další jízdu. Ves bez vozu
+  (`access` null) – jen čluny. Dávka rudy na celý člun `oreBoatBatch` (v `cartBatch` po voze).
+  Jízdy člunu nejdou do provozu cest; `CharcoalCartJob.boat`, `OreCartJob.boat`, `StoneCart.boat`,
+  `StoneDay.boat`, `HaulWork.boat` → `LaborShare.boat` (bez `carts`); posádka z práce vsi
+  (`DayAllocation.carting`), u kamene z práce stavby. Rok člunů: `boatJobsDemand` (uhlí, kámen –
+  `dayCartJobs`) a `boatOreDemand` (ruda, hlína – `craftsDay`) – úspora člunu proti nošení, nebo
+  vozu, když ho ves má. Osivo a voda člunem ne: osivo je svoz po dílech (Úloha 9), vodu člun
+  nepřiveze blíž než k nejbližšímu břehu, kam domácnost chodí sama.
 - **Výroba na zakázku** (markets.md – Rozhodnutí plánu 3, bod 6; village-trade.md – Zakázky):
   řemeslník vyrábí do vlastní potřeby plus živé zakázky (`orderTargets`). Kovář – `smithIronDeficit`
   bere `toolNeedKg + zakázky nástrojů` a `smithBarsTargetKg + zakázky hřiven` (tím i `workSmith`,

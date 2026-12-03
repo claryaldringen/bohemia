@@ -350,6 +350,11 @@ export interface StoneCart {
   carryPerM3: number;
   breakPerM3: number;
   loadM3: number;
+  /**
+   * Kámen veze člun místo vozu (boats.md – Vozí všechno, co vůz): posádka na m³ je i nošení na
+   * březích; jízdy nejdou do provozu cest. U vozu chybí.
+   */
+  boat?: true;
 }
 
 /**
@@ -362,6 +367,8 @@ export interface StoneDay {
   crew: number;
   m3: number;
   trips: number;
+  /** Kámen vezl člun (`StoneCart.boat`); u vozu a nošení chybí. */
+  boat?: true;
 }
 
 /**
@@ -409,6 +416,7 @@ export function stoneDayOf(
     crew,
     m3: carted,
     trips: cart && cart.loadM3 > 0 ? carted / cart.loadM3 : 0,
+    ...(cart?.boat ? { boat: true as const } : {}),
   };
 }
 

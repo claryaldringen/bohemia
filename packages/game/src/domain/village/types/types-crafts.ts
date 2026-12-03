@@ -1,6 +1,7 @@
 // Typy stavu vsi – Řemesla, dílny, milíře, rudiště a vozy.
 // Rozcestník je `types.ts`; tento soubor jen drží část typů.
 
+import type { StoredBoatDrive } from './types-boats';
 import type { CartDrive, CartKind } from './types-roads';
 import type { Direction8 } from './types-state';
 
@@ -121,6 +122,11 @@ export interface CharcoalKiln {
    */
   cart4?: CartDrive | null;
   /**
+   * Jízda člunu od mola k milíři (boats.md – Vozí všechno, co vůz; uloží se při první úvaze
+   * o člunu). Bez údaje se ještě nepočítala.
+   */
+  boat?: StoredBoatDrive;
+  /**
    * Kdo z milíře nosí uhlí ke kováři (crafts.md – Uhlí a ruda kováře): kovárna (id obydlí – nejbližší
    * kovář) a vzdálenost chůze od ní k milíři (m po pevných cestách s půdou – paths/walking.ts;
    * bez krajiny vzdušně). Spočítá se při prvním nošení a uloží; jiný kovář = přepočet.
@@ -141,6 +147,8 @@ export interface OreSite {
   day: number;
   walkM: number;
   cart?: CartDrive | null;
+  /** Jízda člunu od mola k rudišti nebo hliništi (boats.md); bez údaje se ještě nepočítala. */
+  boat?: StoredBoatDrive;
   /**
    * Bohaté naleziště prémiové krajiny (premium-landscapes.md – Bohatá železná ruda, Dobrá
    * keramická hlína): méně suroviny na kg výrobku (`dugMaterialFactor`), ložisko se nevyčerpá –

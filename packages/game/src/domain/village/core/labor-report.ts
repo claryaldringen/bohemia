@@ -82,6 +82,8 @@ export interface HaulWork {
   carts: number;
   /** Z vozů čtyřkoláky; chybí = žádný. */
   four?: number;
+  /** Jízda člunem místo vozu (boats.md); `carts` je pak 0. */
+  boat?: true;
   trees?: number[];
   target?: LaborTarget;
 }
@@ -293,6 +295,7 @@ function shareBook(work: DayWork): ShareBook {
             : undefined;
         // posádka vozu pro vodu (denní minimum) a sedláci s vozy pro kováře jsou „za den“
         book.scale = cartJob && cartJob !== 'seed' ? 1 : outdoor;
+        const added = shares.length;
         book.add(
           'haul',
           place ?? { kind: 'village' },
@@ -303,6 +306,8 @@ function shareBook(work: DayWork): ShareBook {
           undefined,
           haul.four,
         );
+        // člun místo vozu (boats.md)
+        if (haul.boat && shares.length > added) shares[added]!.boat = true;
         book.scale = outdoor;
       }
       return total;
@@ -555,6 +560,8 @@ function commonShares(book: ShareBook, state: VillageState, work: DayWork): void
       if (share.churchWork && book.shares.length > n) {
         book.shares[n] = { ...book.shares[n]!, churchWork: share.churchWork };
       }
+      // člun s kamenem (boats.md) – zápis podílu ho nezná
+      if (share.boat && book.shares.length > n) book.shares[n]!.boat = true;
     }
   }
   // výsadba (`allocation.planting`) je mezi stavbami – co z ní zbude, přibylo ke společné práci
@@ -835,7 +842,13 @@ function quarryShares(work: ConstructionWork): { shares: LaborShare[]; rest: Con
   if (quarry > 0) shares.push({ activity: 'quarry', target, manDays: quarry });
   const crew = Math.max(0, Math.min(work.manDays - quarry, q.crew));
   if (crew > 0) {
-    shares.push({ activity: 'haul', target, manDays: crew, carts: 1, job: 'stone' });
+    shares.push({
+      activity: 'haul',
+      target,
+      manDays: crew,
+      ...(q.boat ? { boat: true as const } : { carts: 1 }),
+      job: 'stone',
+    });
   }
   return { shares, rest: { ...work, manDays: Math.max(0, work.manDays - quarry - crew) } };
 }

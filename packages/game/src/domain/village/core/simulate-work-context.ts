@@ -6,6 +6,7 @@ import type { Landscape, ObstacleLayer } from '../../landscape';
 import type { CartFleet, HaulPlan, villageCartAccess } from '../crafts/carts';
 import type { CartDemandToday } from '../livestock/draft';
 import type { BoatDemandToday } from '../crafts/boats';
+import type { BoatsToday } from '../crafts/boat-jobs';
 import type { CartDrives } from '../crafts/cart-jobs';
 import type {
   burnerPlans,
@@ -80,6 +81,8 @@ type CartAccessToday = ReturnType<typeof villageCartAccess>;
 export interface DayCartPlan {
   readonly ploughing: boolean;
   readonly fleet: CartFleet;
+  /** Čluny doma u mola (boats.md) – jízdy je berou po vozech (mutuje se jako flotila). */
+  readonly boats: BoatsToday;
   readonly access: CartAccessToday;
   readonly roadAccess: CartAccessToday;
   readonly fourAccess: CartAccessToday;
