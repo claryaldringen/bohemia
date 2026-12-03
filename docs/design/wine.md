@@ -1,8 +1,7 @@
 # Víno – vinice a jižní svahy
 
-Stav: **návrh – čeká na probrání s Martinem** (3. 12. 2026). Zadání je Martinovo (citace níž),
-všechno ostatní je návrh Clauda; co by bylo pravidlo navíc, je v [Otevřených
-otázkách](#otevřené-otázky). Navazuje na [jabloňový sad](orchard.md) (víceletá výsadba po
+Stav: **schváleno** – Martin 3. 12. 2026 rozhodl otevřené otázky 1–11 po jedné (Rozhodnutí).
+Zadání a rozhodnutí jsou Martinova (citace níž), čísla a podrobnosti návrh Clauda. Navazuje na [jabloňový sad](orchard.md) (víceletá výsadba po
 čtvercích – nejbližší obdoba), [pole](fields.md), [stravu](diet.md), [štěstí](happiness.md),
 [trhy](markets.md), [vazalství](vassalage.md) a [prémiové krajiny](premium-landscapes.md)
 (Kalibrace – teplé jižní svahy, Kalendář světa).
@@ -81,7 +80,7 @@ otázka 5), takže je to zboží na trh a pro pána, ne jen jídlo na zimu.
 ### Kdy víno přijde
 
 - **Kalendář světa** (Martin): vinice jde stavět od určitého herního roku **pro všechny**. Rok
-  návrh Clauda **850** – réva přišla do Čech v 9. století (Rešerše) – otázka 4. Do té doby
+  **850** (Martin 3. 12. 2026: „850“; réva přišla do Čech v 9. století – Rešerše). Do té doby
   vinice v nabídce staveb není. Kdo začne po tomto roce, sází hned.
 - Hodnota mapy ([prémiové krajiny](premium-landscapes.md) – Kalibrace) jižní svahy nepočítá –
   nejsou asset (Martin), vzniknou na každé mapě, kde je kopec.
@@ -91,7 +90,7 @@ otázka 5), takže je to zboží na trh a pro pána, ne jen jídlo na zimu.
 - **Staví hráč** po čtvercích **jako sad** (návrh Clauda – obdoba sadu, Martin u sadu: „Bude se
   stavět stejně, jako pole“): políčka 15 × 15 m, louka i les (vyklučí se za sazbu lesa), na pole
   smí (pole se zmenší), natáčí se, umístění a ovládání jako u sadu ([sad](orchard.md) – Pravidla).
-  Jestli smí vinici zakládat i správce sám, je otázka 8.
+  Vinici zakládá i správce sám – jen na svahu ke slunci a s prací, která zbude po polích (Martin 3. 12. 2026: „ano“).
 - **Čtverec na neprůchodném svahu vinicí být nemůže** – vesničan na něj nevyleze (Martin 2. 12. 2026; bod mřížky sklonu ve čtverci nad `CLIMB_SLOPE`).
 - **Výsadba** (návrh Clauda, odhad – nedohledáno): **200 člověkodní/ha** (jamky pro ≈ 8 000 keřů,
   sazenice, kůly) + překážky jako u pole; sází se **duben–květen**, v pořadí práce jako výsadba
@@ -111,8 +110,8 @@ otázka 5), takže je to zboží na trh a pro pána, ne jen jídlo na zimu.
     [krajina](landscape.md) – Typy půdy a lesa) a pod neprůchodným svahem `CLIMB_SLOPE` (0,30)
     – otázka 3,
   - **jižní** – směr spádu nejvýš **45°** od směru ke slunci (jako dřívější teplé jižní svahy –
-    `SUN_RAYS`) – otázka 2: slunce ve scéně svítí v poledne z jiné strany, než je na mapě jih
-    (sever mapy je +z – `portTile`; slunce svítí od +x, +z – scene.md).
+    `SUN_RAYS`) – svah ke slunci, jak ho hráč vidí ve scéně, ne jih podle mapy (Martin 3. 12. 2026:
+    „ok, tak dáme a, aspoň to bude sedět s ostatní flórou“; slunce svítí od +x, +z – scene.md).
 - Jen dvě hodnoty – ×2, nebo ×1; žádné stupně podle sklonu ani severní svahy horší (Martin řekl
   jen dvojnásobek). Výšky krajiny se po spuštění nemění, takže čtverec zůstane jižní navždy;
   krajina, vrstvy ani zlaté otisky se nemění.
@@ -142,38 +141,60 @@ otázka 5), takže je to zboží na trh a pro pána, ne jen jídlo na zimu.
 
 - **Nedodělaná práce:** péče nic nezhorší (jako u sadu); hrozny, které se nesklidí do konce října,
   zůstanou na keřích – práce na ně nepadla (Martin 22. 11. 2026 u jablek: „Pokud jablka zůstanou
-  na stromech, je to ok“). Pořadí vinobraní a setí ozimu – otázka 7.
+  na stromech, je to ok“). Napřed vinobraní, pak setí ozimu (Martin 3. 12. 2026: „ano“).
 
 ### Zpracování
 
 - Hrozny se nosí do vsi a **šlapou a lisují** v rámci práce lisování; **víno přibude do zásob vsi
-  hned** – kvašení se nepočítá (návrh Clauda). Jestli má být lis nebo sklep stavba – otázka 5.
+  hned** – kvašení se nepočítá (návrh Clauda). Lis ani sklep nejsou stavby – šlape se v kádích u domů
+  (Martin 3. 12. 2026: „Jak navrhuješ“); lis může přijít později jako humno (výhoda, ne podmínka).
 - **Víno se nekazí** (návrh Clauda – v sudech ve sklepě vydrželo; obdoba medu) – hromadí se.
   Jinak by podle Martina nedávalo smysl ho sklízet víc, než ves vypije (práce, která shnije).
 
 ### K čemu víno je
 
-Vše návrh Clauda podle existujících mechanik – otázka 1.
+Martin 3. 12. 2026: „Nějaké malé množství vína je potřeba kvůli přijímání. Pak ať víno pije hlavně
+nobilita a směrem k prostéímu čoověku méně“.
 
-- **Pití:** každý dospělý dostane **pevný příděl 0,25 l denně** (hemína – Rešerše), dokud víno
-  je, jako med ([strava](diet.md) – Med); energie 0,16 kg obilí na litr se počítá do jídla.
-  Štěstí **+2**, dokud lidé víno pijí (jako med – [štěstí](happiness.md)). Ves s 20 dospělými
-  vypije ≈ 1 800 l za rok – úrodu ≈ 3 ha vinice mimo jižní svah nebo ≈ 1,5 ha na jižním svahu.
+- **Přijímání** (Martin): pokřtěná ves s kostelem a knězem ([kostely](churches.md)) spotřebuje
+  na mši a přijímání malé množství vína – návrh Clauda: **≈ 10 l za rok na kostel** (neděle
+  a svátky). Má přednost před pitím. Když ho ves nemá a sehnat nejde, nekoná se přijímání – bez postihu (Martin 3. 12. 2026: „ok“).
+- **Pití podle postavení** (Martin – hlavně šlechta, k prostému člověku méně; čísla návrh Clauda),
+  dokud víno je:
+
+  | kdo                             | příděl na dospělého denně |
+  | ------------------------------- | ------------------------- |
+  | rod vojvody a správce (šlechta) | 0,5 l                     |
+  | ostatní vesničané               | 0,1 l (≈ neděle a svátky) |
+  | otroci                          | 0,05 l                    |
+
+  Když vína nestačí, dostanou napřed kostel, pak šlechta, pak vesničané, nakonec otroci.
+  Energie 0,16 kg obilí na litr se počítá do jídla ([strava](diet.md)). Štěstí **+2** jako med
+  ([štěstí](happiness.md)), dokud víno dostávají i vesničané (návrh Clauda). Vlkov s 20 dospělými,
+  z toho 4 z rodu vojvody, vypije ≈ 1 300 l za rok – úrodu ≈ 1,1 ha vinice na jižním svahu.
+
 - **Zbytek** se hromadí ve vsi (nekazí se) a jde **na trh** ([trhy](markets.md)) jako nové zboží;
   výchozí hodnota **0,5 kg obilí za litr** – den práce ve vinici na jižním svahu pak vydělá ≈ 4,6 kg
   obilí, zhruba jako den tesaře (`TRADE_GOOD_VALUES` – dřevěné nářadí), jinde ≈ 2,6 kg – vinice se
-  vyplatí hlavně na jižním svahu; cenu pak
-  hýbe nabídka a poptávka (Martin). Kupci víno nekupují (Martin je nevyjmenoval) – otázka 9.
-- **Dávky pánovi:** víno není mezi makrokomoditami, které Martin vyjmenoval – otázka 6.
-- **Kostel:** víno nepotřebuje – otázka 10.
+  vyplatí hlavně na jižním svahu; cenu pak hýbe nabídka a poptávka (Martin). **Cizí kupci** na stezce víno
+  kupují i prodávají (Martin 3. 12. 2026: „Obojí. S křesťanstvím je nezbytné alespoň malé množství
+  vína kvůli přijímání“) – pokřtěná ves bez vinice si víno na přijímání koupí od kupců nebo na
+  trhu.
+- **Dávky pánovi:** víno je makrokomodita – vazal ho smí odvádět pánovi jako obilí nebo kámen
+  ([vazalství](vassalage.md); Martin 3. 12. 2026 na otázku „Vazal z vinné vsi chce pánovi místo
+  500 kg obilí posílat 1 000 litrů vína“: „ano“).
 - **Převoz:** víno se nese a veze jako jiné zboží – 1 l ≈ 1 kg (návrh Clauda).
 
 ### Co hráč vidí
 
 Návrh Clauda, jako v 0 A.D. bez popisků:
 
-- Vinice v mřížce staveb vedle sadu (od roku příchodu vína). Při umisťování jsou **čtverce na
-  jižním svahu zvýrazněné** a popisek u kurzoru ukáže dvojnásobnou úrodu (ikona révy ×2).
+- Vinice v mřížce staveb vedle sadu (od roku příchodu vína). **Při umisťování má plocha barvu
+  podle úrody** (Martin 3. 12. 2026: „Při vysazování vinicě chci, aby ta plocha měla žlutou či
+  zelenou barvu podle úrody. Červená samozřejmě bude tam, kde vinice nejde vysadit vůbec“):
+  zelená = svah ke slunci (dvojnásobná úroda), žlutá = jinde (běžná úroda), červená = vinice tam
+  nejde (neprůchodný svah, voda, stavba…). Barví se po čtvercích, jedna vinice může mít zelené
+  i žluté čtverce.
 - Ve scéně řady keřů na kůlech po vrstevnicích, v září hrozny, při vinobraní lidé s putnami.
   Grafika CC0 nebo z 0 A.D. (CLAUDE.md – Scéna).
 - Víno v zásobách jako ikona sudu s litry; klik na čtverec ukáže stáří, úrodu a jižní svah.
@@ -182,38 +203,24 @@ Návrh Clauda, jako v 0 A.D. bez popisků:
 
 Seřazené podle důležitosti; každá samostatně, probírat po jedné.
 
-1. **K čemu víno ve vsi je.** Vlkov sklidí z hektaru vinice na jižním svahu 1 200 litrů. Má
-   ho pít celá ves (každý dospělý čtvrt litru denně, lidé jsou o trochu spokojenější jako s medem)
-   a co zbude, nechat na prodej, nebo má víno pít jen rod vojvody a ves ho jen vyrábí na prodej?
-   **Doporučení:** pije celá ves malý pevný příděl, štěstí +2 jako med, zbytek se hromadí a prodává.
-2. **Odkud svítí slunce na jižní svah.** Ve hře je nejvíc osluněný (sušší tráva, borovice) svah
-   kopce, který podle světových stran mapy – kam se odchází na sever – leží skoro na východ. Má
-   dvojnásobnou úrodu dát svah, na který hráč vidí svítit polední slunce, nebo svah, který je na
-   jihu podle mapy? **Doporučení:** svah ke slunci, jak ho hráč vidí; jinak by se slunce ve hře
-   muselo otočit a krajiny by se změnily (před spuštěním jde).
-3. **Jak strmý musí svah být.** Louka u Vlkova klesá k potoku o 30 cm na 15 m. Je to ještě
-   rovina, nebo už jižní svah s dvojnásobnou úrodou? **Doporučení:** svahem je až klesání aspoň
-   75 cm na 15 m; nahoru až po svah, na který vesničan ještě vyleze (4,5 m na 15 m).
-4. **Kdy víno ve světě přijde.** Hráč začne v roce 520 – smí hned sázet vinici, nebo přijde pro
-   všechny až v určitém roce? **Doporučení:** rok 850 pro všechny (réva přišla do Čech
-   v 9. století); jinak od začátku jako sad, nebo až po křtu rodu.
-5. **Lis a sklep.** Po vinobraní nosí lidé hrozny do vsi. Mají je šlapat v kádích u domů, nebo
-   potřebují postavit lis, a má víno bez sklepa zkysnout? **Doporučení:** bez staveb – šlape se
-   u domů a víno se nekazí; lis může přijít jako humno (s ním méně práce, bez něj se dá šlapat),
-   až bude výrobní řetěz vína vidět.
-6. **Víno pánovi.** Vazal z vinné vsi chce pánovi místo 500 kg obilí posílat 1 000 litrů vína.
-   Má jít víno odvádět jako obilí nebo kámen? **Doporučení:** ano – víno se obchoduje za celou ves
-   a převáží se jako kámen, který přibyl 8. 11.
-7. **Vinobraní, nebo setí.** V říjnu má ves dozrálé hrozny a nezaseté ozimé pole. Kam jdou lidé
-   napřed? **Doporučení:** napřed vinobraní, jako jablka – hrozny nepočkají, ozim dostane zbytek
-   podzimu.
-8. **Sází vinici správce sám.** Ves pod správcem má nad sebou jižní svah. Má na něm správce sám
-   založit vinici? **Doporučení:** ano – smí co hráč a ves vyrábí maximum; jen na jižním svahu
-   a jen s prací, která zbude po polích.
-9. **Kupci a víno.** Mají cizí kupci na stezce víno kupovat nebo prodávat? **Doporučení:** zatím
-   ne – víno se prodává mezi vsemi na trhu; kupce rozšířit, až se bude probírat jejich zboží.
-10. **Víno na mši.** Má kostel s knězem potřebovat víno, jinak bez mše? **Doporučení:** ne –
-    mešního vína je pár litrů ročně a podmínka by jen přidala starost.
+1. ~~**K čemu víno ve vsi je.**~~ – rozhodnuto 3. 12. 2026 (K čemu víno je): malé množství na
+   přijímání, pak pije hlavně šlechta a k prostému člověku méně.
+2. ~~**Odkud svítí slunce na jižní svah.**~~ – rozhodnuto 3. 12. 2026: svah ke slunci, jak ho hráč
+   vidí ve scéně (Jižní svah – dvojnásobná úroda).
+3. ~~**Jak strmý musí svah být.**~~ – rozhodnuto 3. 12. 2026 („ok, jak navrhuješ“): svah od 5 %
+   (75 cm na 15 m) až po `CLIMB_SLOPE`.
+4. ~~**Kdy víno ve světě přijde.**~~ – rozhodnuto 3. 12. 2026: rok 850 pro všechny.
+5. ~~**Lis a sklep.**~~ – rozhodnuto 3. 12. 2026 („Jak navrhuješ“): bez staveb, víno se nekazí.
+6. ~~**Víno pánovi.**~~ – rozhodnuto 3. 12. 2026 („ano“): víno je makrokomodita dávek.
+7. ~~**Vinobraní, nebo setí.**~~ – rozhodnuto 3. 12. 2026 („ano“): napřed vinobraní, jako jablka.
+8. ~~**Sází vinici správce sám.**~~ – rozhodnuto 3. 12. 2026 („ano“): jen na svahu ke slunci a jen
+   s prací, která zbude po polích.
+9. ~~**Kupci a víno.**~~ – rozhodnuto 3. 12. 2026: kupci víno kupují i prodávají („Obojí. S
+   křesťanstvím je nezbytné alespoň malé množství vína kvůli přijímání“).
+10. ~~**Víno na mši.**~~ – rozhodnuto 3. 12. 2026: kostel malé množství na přijímání potřebuje
+    (K čemu víno je).
+11. ~~**Kostel bez vína.**~~ – rozhodnuto 3. 12. 2026 („ok“): bez postihu – kostel si víno koupí,
+    jakmile ho kupci nebo trh nabídnou; do té doby se nekoná přijímání.
 
 ## Navazuje
 
@@ -223,7 +230,7 @@ Seřazené podle důležitosti; každá samostatně, probírat po jedné.
 - [Strava](diet.md) a [štěstí](happiness.md) – pevný příděl a +2 jako med (otázka 1).
 - [Trhy](markets.md) a [obchod](trade.md) – nové zboží `TRADE_GOOD_VALUES`.
 - [Vazalství](vassalage.md) – makrokomodity (otázka 6).
-- [Správce](steward.md) – otázka 8.
+- [Správce](steward.md) – zakládá vinici sám (otázka 8).
 - [Prémiové krajiny](premium-landscapes.md) – jižní svahy nejsou asset; kalendář světa.
 - [Krajina](landscape.md) – `CLIMB_SLOPE`, `SUN_RAYS`; generátor se nemění.
 
@@ -248,12 +255,22 @@ Seřazené podle důležitosti; každá samostatně, probírat po jedné.
 
 ## Rozhodnutí
 
-| Rozhodnutí                                                                                               | Kdo                       |
-| -------------------------------------------------------------------------------------------------------- | ------------------------- |
-| Na jižním svahu dvojnásobný výnos vína; jižní svah není asset, vznikne na mapě sám                       | Martin, 2. 12. 2026       |
-| Udělat víno                                                                                              | Martin, 3. 12. 2026       |
-| Pozdější mechaniky přicházejí podle kalendáře světa pro všechny                                          | Martin, 20. 10. 2026      |
-| Na neprůchodný svah vesničan nevyleze – vinice tam nejde                                                 | Martin, 2. 12. 2026       |
-| Vinice po čtvercích jako sad; výsadba 200 čd/ha, plná úroda od 5. roku, bez dožití                       | návrh Clauda              |
-| 6 hl/ha (jižní svah 12), práce 115 čd/ha za rok (jižní svah 130), víno se nekazí, hodnota 0,5 kg obilí/l | návrh Clauda              |
-| Jižní svah: sklon aspoň 5 % a pod `CLIMB_SLOPE`, spád do 45° od slunce, ×2 nebo ×1                       | návrh Clauda (otázky 2–3) |
+| Rozhodnutí                                                                                                                      | Kdo                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Na jižním svahu dvojnásobný výnos vína; jižní svah není asset, vznikne na mapě sám                                              | Martin, 2. 12. 2026                                 |
+| Malé množství vína na přijímání; pije hlavně šlechta, k prostému člověku méně                                                   | Martin, 3. 12. 2026                                 |
+| „Jižní“ svah = svah ke slunci ve scéně (`SUN_RAYS`), ne jih podle mapy – „ok, tak dáme a, aspoň to bude sedět s ostatní flórou“ | Martin, 3. 12. 2026                                 |
+| Svah od 5 % do `CLIMB_SLOPE` („ok, jak navrhuješ“); při vysazování plocha zelená / žlutá podle úrody, červená kde vinice nejde  | Martin, 3. 12. 2026                                 |
+| Víno přijde ve světě pro všechny v roce 850                                                                                     | Martin, 3. 12. 2026                                 |
+| Lis a sklep nejsou stavby, šlape se u domů, víno se nekazí („Jak navrhuješ“)                                                    | Martin, 3. 12. 2026                                 |
+| Víno je makrokomodita – vazal ho smí odvádět pánovi („ano“)                                                                     | Martin, 3. 12. 2026                                 |
+| Napřed vinobraní, pak setí ozimu – jako jablka („ano“)                                                                          | Martin, 3. 12. 2026                                 |
+| Správce sám zakládá vinici – jen na svahu ke slunci a s prací, která zbude po polích („ano“)                                    | Martin, 3. 12. 2026                                 |
+| Cizí kupci víno kupují i prodávají; s křesťanstvím je nezbytné aspoň malé množství na přijímání                                 | Martin, 3. 12. 2026                                 |
+| Kostel bez vína – bez postihu, jen se nekoná přijímání („ok“)                                                                   | Martin, 3. 12. 2026                                 |
+| Udělat víno                                                                                                                     | Martin, 3. 12. 2026                                 |
+| Pozdější mechaniky přicházejí podle kalendáře světa pro všechny                                                                 | Martin, 20. 10. 2026                                |
+| Na neprůchodný svah vesničan nevyleze – vinice tam nejde                                                                        | Martin, 2. 12. 2026                                 |
+| Vinice po čtvercích jako sad; výsadba 200 čd/ha, plná úroda od 5. roku, bez dožití                                              | návrh Clauda                                        |
+| 6 hl/ha (jižní svah 12), práce 115 čd/ha za rok (jižní svah 130), víno se nekazí, hodnota 0,5 kg obilí/l                        | návrh Clauda                                        |
+| Jižní svah: sklon aspoň 5 % a pod `CLIMB_SLOPE`, spád do 45° od slunce, ×2 nebo ×1                                              | návrh Clauda, otázky 2–3 rozhodl Martin 3. 12. 2026 |
