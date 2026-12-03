@@ -7,6 +7,7 @@ import {
   startNewDwelling,
   startReplacement,
   startSacredBuilding,
+  startPier,
   startThreshingFloor,
   startWorkshop,
 } from '../core/actions';
@@ -38,6 +39,7 @@ import {
   checkSacredBuildingPlacement,
   checkThreshingFloorPlacement,
 } from '../placement/placement-sacred';
+import { checkPierPlacement } from '../placement/placement-pier';
 import { forestEdgeDistanceM, waterDistanceM } from '../placement/placement-squares';
 import { startQuarry } from '../fortification/state/quarry';
 import { churchStartProblem, snapChurchRotation, startChurch } from './church-build';
@@ -203,6 +205,13 @@ export interface ThreshingFloorIntent {
   position: Position;
 }
 
+/** Molo (boats.md – Molo) – bod na břehu řeky, natočení k vodě dopočítá doména. */
+export interface PierIntent {
+  kind: 'pier';
+  /** Pevný konec mola na břehu; natočení se přepíše (míří k vodě). */
+  position: Position;
+}
+
 /** Lom (fortifications.md – Kámen) – jen na skalním výchozu; střed padne na střed výchozu. */
 export interface QuarryIntent {
   kind: 'quarry';
@@ -292,6 +301,7 @@ export type BuildIntent =
   | WorkshopIntent
   | SacredIntent
   | ThreshingFloorIntent
+  | PierIntent
   | QuarryIntent
   | ChurchIntent
   | FieldIntent
@@ -423,6 +433,8 @@ function applyIntent(
       return buildSacred(state, day, landscape, obstacles, intent, place);
     case 'threshing-floor':
       return buildThreshingFloor(state, day, landscape, obstacles, intent, place);
+    case 'pier':
+      return buildPier(state, day, landscape, obstacles, intent, place);
     case 'quarry':
       return startQuarry(state, day, landscape, obstacles, intent.position, place());
     case 'church':
@@ -733,6 +745,41 @@ function buildThreshingFloor(
     return {
       ok: true,
       state: startThreshingFloor(state, day, position, obstacles, {
+        obstacleCost: check.obstacleCost,
+        obstacleIds: check.obstacleIds,
+        clearedTrees: check.clearedTrees,
+        takenLand: check.takenLand,
+        walk: villageRoadWalk(state, landscape),
+      }),
+    };
+  } catch (error) {
+    // stromy nestačí ke kácení (vyhradila je mezitím jiná stavba)
+    if (error instanceof RangeError) return { ok: false, reason: NO_WOOD };
+    throw error;
+  }
+}
+
+/**
+ * Molo (boats.md – Molo) – ves musí mít dřevo předem; natočení k vodě dopočítá kontrola místa.
+ * Stavba vyhradí nejbližší dospělé stromy, překážky na pevné části osadníci odstraní hned.
+ */
+function buildPier(
+  state: VillageState,
+  day: number,
+  landscape: Landscape,
+  obstacles: ObstacleLayer,
+  intent: PierIntent,
+  place: () => PlacementVillage,
+): BuildResult {
+  const { affordable, missing } = buildAffordability(state, 'pier', obstacles);
+  if (!affordable) return { ok: false, reason: missing.wood ? NO_WOOD : CANNOT_AFFORD };
+  const check = checkPierPlacement(landscape, place(), intent.position, obstacles);
+  if (!check.ok || !check.position)
+    return { ok: false, reason: check.reason ?? 'Sem molo nepatří.' };
+  try {
+    return {
+      ok: true,
+      state: startPier(state, day, check.position, obstacles, {
         obstacleCost: check.obstacleCost,
         obstacleIds: check.obstacleIds,
         clearedTrees: check.clearedTrees,

@@ -65,6 +65,14 @@ export {
 } from './placement-sacred';
 export type { ThreshingFloorPlacementCheck } from './placement-sacred';
 export {
+  PIER_NOT_IN_RIVER,
+  PIER_NO_LANDING,
+  PIER_ONLY_AT_RIVER,
+  checkPierPlacement,
+  pierOrientation,
+} from './placement-pier';
+export type { PierPlacementCheck } from './placement-pier';
+export {
   checkFortificationPlacement,
   FORT_BAD_POINTS,
   FORT_CROSSING,

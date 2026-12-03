@@ -529,7 +529,15 @@ export type AbandonedStructure = 'idol' | 'shrine' | 'cemetery-fence' | 'pen';
  * pokřtěný rod (christianity.md – Co křest rodu umožní).
  */
 export type UsableStructure =
-  'dwelling' | 'pen' | 'idol' | 'shrine' | 'threshing-floor' | 'grain-pit' | 'orchard' | 'cemetery';
+  | 'dwelling'
+  | 'pen'
+  | 'idol'
+  | 'shrine'
+  | 'threshing-floor'
+  | 'grain-pit'
+  | 'orchard'
+  | 'cemetery'
+  | 'pier';
 
 /**
  * Chátrání stavby (abandonment.md – Chátrání): stav 0–1 a od kdy je stavba opuštěná. Opuštěná

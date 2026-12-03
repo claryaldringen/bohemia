@@ -573,6 +573,7 @@ function finishedText(event: Extract<ChronicleEvent, { kind: 'construction-finis
   if (kind === 'road') return roadUpgradeText(event);
   if (kind === 'road-apples') return roadApplesText(event.roadEnds);
   if (kind === 'threshing-floor') return 'Humno je dostavěné – dá se na něm mlátit.';
+  if (kind === 'pier') return 'Molo je dostavěné – dá se u něj kotvit.';
   if (kind === 'fortification') return 'Opevnění je dostavěné.';
   if (kind === 'quarry') return 'Lom je otevřený – dá se v něm lámat kámen.';
   if (kind === 'church') return 'Kostel je dostavěný.';
@@ -589,6 +590,7 @@ function cancelledText(kind: ConstructionKind, craft?: Craft, species?: PenSpeci
   if (kind === 'orchard') return 'Výsadba sadu se zrušila.';
   if (kind === 'pen') return `Stavba ohrady${penFor(species)} se zrušila.`;
   if (kind === 'threshing-floor') return 'Stavba humna se zrušila.';
+  if (kind === 'pier') return 'Stavba mola se zrušila.';
   if (kind === 'field') return 'Zakládání pole se zrušilo.';
   if (kind === 'fortification') return 'Stavba opevnění se zrušila – hotové úseky stojí.';
   if (kind === 'quarry') return 'Stavba lomu se zrušila.';
@@ -610,6 +612,7 @@ const LAND_TAKERS: Record<LandTaker, string> = {
   'road-trees': 'stromům u cesty',
   road: 'cestě',
   'threshing-floor': 'humnu',
+  pier: 'molu',
   church: 'kostelu',
   fortification: 'valu',
 };
@@ -1861,6 +1864,7 @@ export function constructionLabel(c: ConstructionSummary): string {
   if (c.kind === 'road') return 'Úprava cesty';
   if (c.kind === 'road-apples') return 'Jabloně u cesty';
   if (c.kind === 'threshing-floor') return 'Humno';
+  if (c.kind === 'pier') return 'Molo';
   if (c.kind === 'fortification') return 'Opevnění';
   if (c.kind === 'demolition') return 'Bourání';
   if (c.kind === 'repair') return `Oprava – ${REPAIR_NAMES[c.repair?.structure ?? 'idol']}`;

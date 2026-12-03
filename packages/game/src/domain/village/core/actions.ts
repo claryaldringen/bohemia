@@ -73,6 +73,7 @@ import {
 import { PAGAN_PLACES_FORBIDDEN, rodBaptized } from '../people/faith';
 import { hasShrine, recordSpared, validateSpared, type SparedSacred } from '../people/sacred';
 import { planThreshingFloorWood, threshingFloorLaborManDays } from '../fields/threshing-floors';
+import { pierLaborManDays, planPierWood } from '../boats/pier';
 import type {
   CemeterySquare,
   Craft,
@@ -1455,6 +1456,62 @@ export function startThreshingFloor(
   (next.threshingFloors ??= []).push({ id, position: { ...position }, builtDay: null });
   // díly polí pod půdorysem se zmenší (fields.md – Pole jako krajina) – po plánu dřeva
   giveWayToBuilding(next, day, site.takenLand ?? [], 'threshing-floor');
+  return next;
+}
+
+/** Staveniště mola – překážky a les na pevné části, pole pod ní a chůze ke stromům. */
+export type PierSiteOptions = ThreshingFloorSiteOptions;
+
+/**
+ * Zahájí stavbu mola (boats.md – Molo) – stavba ze společné práce vsi jako humno. Dřevo
+ * (PIER.trees) jako u ostatních staveb: celé klády z hromady, zbytek vyhradí mezi nejbližšími
+ * dospělými stromy. `position` je pevný konec na břehu s natočením k vodě (`checkPierPlacement`).
+ * Molo vznikne hned (`VillageState.piers`, id = id stavby, `builtDay` null) a zabírá půdorys; po
+ * dostavění dostane den. Konvence dne jako u `startThreshingFloor`. RangeError, když ves nemá
+ * dřevo nebo je vstup neplatný.
+ */
+export function startPier(
+  state: VillageState,
+  day: number,
+  position: Position,
+  obstacles: ObstacleLayer | null,
+  site: PierSiteOptions = {},
+): VillageState {
+  validateActionDay(state, day);
+  validatePosition(position);
+  const obstacleCost = site.obstacleCost ?? 0;
+  const obstacleIds = site.obstacleIds ?? [];
+  validateObstacleCost(obstacleCost);
+  validateObstacleIds(obstacleIds);
+  validateTrees(site.clearedTrees ?? 0);
+  validateTakenLand(site.takenLand ?? []);
+  requireAffordable(state, 'pier', obstacles ?? undefined);
+  const plan = planPierWood(state, position, day, {
+    obstacles,
+    clearedTrees: site.clearedTrees ?? 0,
+    clearedIds: obstacleIds,
+    ...(site.walk ? { walk: site.walk } : {}),
+  });
+  if (plan.missing > 0) throw new RangeError('Na molo ves nemá dřevo – není z čeho kácet.');
+  const next = cloneState(state);
+  payUpfront(next, 'pier');
+  recordClearedObstacles(next, obstacleIds, day);
+  const wood = takeWood(next, plan, position);
+  const id = next.nextId++;
+  next.constructions.push({
+    id,
+    kind: 'pier',
+    startedDay: day,
+    cost: pierLaborManDays(obstacleCost, plan),
+    done: 0,
+    dwellingType: null,
+    position: { ...position },
+    dwellingId: null,
+    fieldId: null,
+    wood,
+  });
+  (next.piers ??= []).push({ id, position: { ...position }, builtDay: null });
+  giveWayToBuilding(next, day, site.takenLand ?? [], 'pier');
   return next;
 }
 

@@ -54,6 +54,7 @@ import { campFootprint } from '../crafts/burner-camp';
 import { workshopSideM } from '../crafts/crafts';
 import { pointsBounds, squareCenter, squareKey } from './square-grid';
 import { threshingFloorFootprint } from '../fields/threshing-floors';
+import { pierFootprint } from '../boats/pier';
 import { quarryAreaFootprint } from '../fortification/state/quarry-area';
 import { churchyardWorld } from './church-plot';
 import {
@@ -153,6 +154,8 @@ export function gateProblem(
   }
   const floors = village.threshingFloors ?? [];
   if (floors.some((f) => hits([threshingFloorFootprint(f.position)]))) return `${what} na humno.`;
+  if ((village.piers ?? []).some((p) => hits([pierFootprint(p.position)])))
+    return `${what} na molo.`;
   const under = new Set(squaresUnder(landscape, village, freeShape(probe)).map((q) => q.kind));
   if (under.has('cemetery')) return `${what} do hřbitova.`;
   if (under.has('pen')) return `${what} do ohrady.`;
@@ -270,6 +273,10 @@ export function checkFootprintFree(
   // humno – mlatová plocha s přístřeškem (production-chains.md – Humno)
   for (const f of village.threshingFloors ?? []) {
     if (overlaps([threshingFloorFootprint(f.position)])) return fail('Překrývá se s humnem.');
+  }
+  // molo – dřevěná paluba od břehu do vody (boats.md – Molo)
+  for (const p of village.piers ?? []) {
+    if (overlaps([pierFootprint(p.position)])) return fail('Překrývá se s molem.');
   }
   // plocha lomu – hotová i rozestavěná (fortifications.md – Kámen, Lom jako plocha u skal)
   for (const q of village.quarries ?? []) {

@@ -54,6 +54,7 @@ export * from './demolish-fortification-section';
 export * from './fortification-gate-use';
 export * from './reroute-fortification-section';
 export * from './place-threshing-floor';
+export * from './place-pier';
 export * from './quarry';
 export * from './invite-lodge';
 export * from './place-church';

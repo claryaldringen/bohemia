@@ -73,6 +73,8 @@ export type LandTaker =
   | 'road'
   /** Humno (production-chains.md – Humno). */
   | 'threshing-floor'
+  /** Molo (boats.md – Molo). */
+  | 'pier'
   /** Val s příkopem (fortifications.md – Obvod: val díl pole nebo sadu pod sebou vezme). */
   | 'fortification'
   /** Kostel s hřbitůvkem (churches.md – Stavba). */

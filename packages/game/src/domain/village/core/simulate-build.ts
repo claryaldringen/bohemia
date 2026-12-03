@@ -37,6 +37,7 @@ import { finishRepair, isRepairFinished, repairNeed, workRepair } from '../build
 import { copyPlot, relocationPlot } from '../buildings/plots';
 import { isManorType, manorTypeOn } from '../buildings/log-house';
 import { finishThreshingFloor } from '../fields/threshing-floors';
+import { finishPier } from '../boats/pier';
 import { finishFortification, workFortification } from '../fortification/state/fortifications';
 import { type ConstructionWork } from './labor-report';
 import { isOrchardPlanted, orchardPlantingNeed, plantOrchard } from '../buildings/orchard';
@@ -577,6 +578,12 @@ export function finishConstructions(
     if (c.kind === 'threshing-floor') {
       // dostavěné humno – mlátí se na něm (production-chains.md – Humno)
       finishThreshingFloor(state, c, day);
+      state.chronicle.push(finishedEvent(day, c, null));
+      continue;
+    }
+    if (c.kind === 'pier') {
+      // dostavěné molo – kotviště člunů (boats.md – Molo)
+      finishPier(state, c, day);
       state.chronicle.push(finishedEvent(day, c, null));
       continue;
     }

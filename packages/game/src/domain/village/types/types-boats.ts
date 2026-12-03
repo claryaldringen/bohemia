@@ -13,7 +13,8 @@ export interface Boat {
 export interface Pier {
   id: number;
   position: Position;
-  builtDay: number;
+  /** Den dokončení; rozestavěné molo (zabírá půdorys) má null. */
+  builtDay: number | null;
   /** Den, od kterého se molo nepoužívá (opuštěné nebo zbourané) – člun u něj stojí. */
   disusedDay?: number;
 }

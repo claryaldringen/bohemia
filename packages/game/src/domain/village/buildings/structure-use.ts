@@ -13,6 +13,7 @@ import { villageOrchards } from './orchard';
 import { clearWildTrees } from './wild-orchard';
 import { villageGrainPits } from '../fields/grain-pits';
 import { villageThreshingFloors } from '../fields/threshing-floors';
+import { villagePiers } from '../boats/pier';
 import { villageCemeteries } from './cemetery';
 import type {
   Cemetery,
@@ -20,6 +21,7 @@ import type {
   GrainPit,
   Orchard,
   Pen,
+  Pier,
   SacredBuilding,
   ThreshingFloor,
   UsableStructure,
@@ -57,6 +59,7 @@ export type Target =
   | { structure: 'pen'; item: Pen }
   | { structure: 'idol' | 'shrine'; item: SacredBuilding }
   | { structure: 'threshing-floor'; item: ThreshingFloor }
+  | { structure: 'pier'; item: Pier }
   | { structure: 'grain-pit'; item: GrainPit }
   | { structure: 'orchard'; item: Orchard }
   | { structure: 'cemetery'; item: Cemetery };
@@ -73,6 +76,10 @@ export function targetOf(state: VillageState, ref: UsableRef): Target | null {
   if (ref.structure === 'threshing-floor') {
     const item = villageThreshingFloors(state).find((f) => f.id === ref.id);
     return item ? { structure: 'threshing-floor', item } : null;
+  }
+  if (ref.structure === 'pier') {
+    const item = villagePiers(state).find((p) => p.id === ref.id);
+    return item ? { structure: 'pier', item } : null;
   }
   if (ref.structure === 'grain-pit') {
     const item = villageGrainPits(state).find((p) => p.id === ref.id);
@@ -127,7 +134,7 @@ export function disuseBlock(
     );
     return extending ? STRUCTURE_BUSY : null;
   }
-  if (target.structure === 'threshing-floor') {
+  if (target.structure === 'threshing-floor' || target.structure === 'pier') {
     return target.item.builtDay === null ? STRUCTURE_UNFINISHED : null;
   }
   if (target.structure === 'orchard') {
@@ -171,6 +178,8 @@ export function beginDisuse(next: VillageState, day: number, ref: UsableRef): vo
     beginFarmDisuse(day, target);
     return;
   }
+  // opuštěné molo jen přestane sloužit – čluny u něj stojí, dřevo chátrá po svém (návrh Clauda)
+  if (target.structure === 'pier') return;
   // bouraný hřbitov jen přestane přijímat mrtvé (`acceptsBurials`), plot chátrá po svém
   if (target.structure === 'cemetery') return;
   cancelRepair(next, { structure: target.structure, id: target.item.id });
@@ -247,7 +256,8 @@ export function restoreStructure(state: VillageState, day: number, ref: UsableRe
     restored.structure !== 'dwelling' &&
     restored.structure !== 'grain-pit' &&
     restored.structure !== 'orchard' &&
-    restored.structure !== 'cemetery'
+    restored.structure !== 'cemetery' &&
+    restored.structure !== 'pier'
   ) {
     const condition = structureCondition(restored.item.wear, restored.structure, day);
     if (condition >= 1) delete restored.item.wear;

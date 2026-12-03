@@ -444,6 +444,31 @@ umístění a dokončení.
      stavby, dřevo a cesty berou jako strom lesa vsi (`isWoodTreeId`). `restoreStructure` a bourání
      sadu volají `clearWildTrees`.
 
+## Molo – stavba ([boats.md](../design/boats.md) – Molo jen u vsi)
+
+Stavba jako humno (`boats/pier.ts`, `placement/placement-pier.ts`): cena `BUILD_COSTS.pier`
+(`PIER.laborManDays`, `PIER.trees` stromů předem), rozestavěné molo vznikne hned
+(`VillageState.piers`, `Pier.builtDay` null) a zabírá půdorys (`pierFootprint`, `PlacementVillage.piers`
+– ostatní stavby ho nepřekryjí), po dostavění (`finishPier` v `finishConstructions`) dostane den
+a je v provozu (`builtPiers` – bez `disusedDay`).
+
+- **Místo** (`checkPierPlacement`, natočení `pierOrientation`): bod na břehu řeky mapy
+  (`riverNetwork` – řeka kostry nebo prémie, **ne potok**) do `PIER.lengthM` od vody; natočení
+  k vodě dopočítá doména (`rotation` ze vstupu se přepíše), pevná část paluby stojí na souši
+  (`checkStructureTerrain`), místo u vody musí být průchozí (`riverSpotNear` s `landing` –
+  `slopeAtWorld` ≤ `CLIMB_SLOPE`, jinak `PIER_NO_LANDING`). Důvody: `PIER_ONLY_AT_RIVER` (mapa
+  bez řeky, potok, daleko od vody), `PIER_NOT_IN_RIVER` (bod ve vodě řeky), ostatní jako humno
+  (jiné stavby, skalní výchoz, posvátná místa); překážky, les a díly polí pod pevnou částí se
+  řeší jako u humna (`obstacleCost`, `takenLand`, `LandTaker` `'pier'`).
+- **Zahájení:** `PierIntent` → `buildPier` v `applyBuildIntent` → `startPier` (dřevo
+  `planPierWood`, práce `pierLaborManDays`); use-case `placePier` (`application/place-pier.ts`),
+  právo `placePier: 'build'`.
+- **Zrušení, opuštění, zbourání:** `cancelConstruction` molo smaže; `UsableStructure` má druh
+  `'pier'` – opustit jde jen hotové molo (`disuseBlock`), opuštěné molo přestane sloužit
+  (`builtPiers`) a nechátrá (návrh Clauda: bez `wear` a opravy), vrátit smaže `disusedDay`;
+  bourání stojí `PIER.laborManDays` × `DEMOLITION.laborShare`, klády 0 (návrh Clauda – jako
+  humno).
+
 ## Nadzemní dům
 
 [log-house.md](../design/log-house.md) – Dům, Dvorec od roku 800 (Martin 12. 11. 2026). Dva nové

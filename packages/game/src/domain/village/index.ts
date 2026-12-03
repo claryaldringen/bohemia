@@ -39,6 +39,7 @@ export * from './buildings/fence-cost';
 export * from './fortification';
 export * from './livestock/draft';
 export * from './boats/river-route';
+export * from './boats/pier';
 export * from './livestock/pens';
 export { breedingCows, herdPlaces, winterHayNeedKg, type HerdPlaces } from './livestock/husbandry';
 export * from './livestock/herding';

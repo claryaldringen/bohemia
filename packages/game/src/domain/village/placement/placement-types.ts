@@ -160,6 +160,8 @@ export interface PlacementVillage {
    * (`threshingFloorFootprint`). Bez údaje žádná.
    */
   readonly threshingFloors?: readonly { readonly position: Position }[];
+  /** Mola i rozestavěná (boats.md – Molo) – zabírají svůj půdorys (`pierFootprint`). Bez údaje žádná. */
+  readonly piers?: readonly { readonly position: Position }[];
   /**
    * Kostely i rozestavěné (churches.md – Stavba) – zabírají obdélník hřbitůvku
    * (`churchyardWorld`). Bez údaje žádné.

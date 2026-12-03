@@ -37,6 +37,8 @@ export function placementVillageOf(state: VillageState, day: number): PlacementV
     ...(state.threshingFloors
       ? { threshingFloors: state.threshingFloors.map((f) => ({ position: f.position })) }
       : {}),
+    // mola i rozestavěná (boats.md – Molo) – zabírají půdorys
+    ...(state.piers ? { piers: state.piers.map((p) => ({ position: p.position })) } : {}),
     // kostely i rozestavěné (churches.md – Stavba) – zabírají hřbitůvek
     ...churchPlots(state),
     // po křtu rodu hřbitov jen u kostela (cemetery.md – Po křtu rodu)

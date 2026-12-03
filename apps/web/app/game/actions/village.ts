@@ -17,6 +17,7 @@ import {
   placeOrchardForPlayer,
   placePenForPlayer,
   placeSacredForPlayer,
+  placePierForPlayer,
   placeThreshingFloorForPlayer,
   placeQuarryForPlayer,
   placeChurchForPlayer,
@@ -185,6 +186,14 @@ export async function placeSacred(input: unknown): Promise<VillageActionResult> 
  */
 export async function placeThreshingFloor(input: unknown): Promise<VillageActionResult> {
   return villageAction(input, parsePlaceThreshingFloorInput, placeThreshingFloorForPlayer);
+}
+
+/**
+ * Stavba mola (boats.md – Molo): `{ villageId, position }` – pevný konec na břehu řeky, natočení
+ * k vodě dopočítá server. Umístění ověří znovu (`checkPierPlacement`).
+ */
+export async function placePier(input: unknown): Promise<VillageActionResult> {
+  return villageAction(input, parsePlaceThreshingFloorInput, placePierForPlayer);
 }
 
 /** Hráč zahájí stavbu lomu na skalním výchozu (fortifications.md – Kámen); server místo ověří. */

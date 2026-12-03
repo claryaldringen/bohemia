@@ -6,7 +6,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `app/game/actions/`, každý soubor má `'use server'` (exporty jen async funkce) – `view.ts`
   (`getVillageView`, `selectVillage`, `getPanelOptions`, `getChronicle`, `getNotices`,
   `chooseLanguageAction`; ořez pohledu o to, co klient zná), `village.ts` (stavby, pole, cesty,
-  osoby, odchody, `foundVillage`, `restartGame`, …), `fortification.ts` (hradby), `army.ts`
+  osoby, odchody, `foundVillage`, `restartGame`, `placePier` – molo na břehu řeky, natočení k vodě
+  dopočítá server, …), `fortification.ts` (hradby), `army.ts`
   (panel vojska, tažení, pokyny, `orderBreakout`), `alarm.ts`, `house.ts` (rod, pozvánky, jednání,
   stížnosti, správce, nováček), `market.ts` (`getMarketOverview`, `sendMarketExpedition`,
   `orderArms`, `offerSlaves` – trh),

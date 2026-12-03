@@ -13,6 +13,7 @@ import {
   DWELLING_TREES,
   GRAIN_PITS,
   HUMNO,
+  PIER,
   ORCHARD,
   SACRED_BUILDINGS,
   workshopCost,
@@ -64,6 +65,7 @@ function buildPrice(target: Target): { laborManDays: number; trees: number } {
   if (target.structure === 'pen') return { laborManDays: PEN.laborManDays, trees: PEN.trees };
   // humno, jáma a sad nedávají klády (Martin 8. 11. 2026: vykácený sad žádné klády – „C“)
   if (target.structure === 'threshing-floor') return { laborManDays: HUMNO.laborManDays, trees: 0 };
+  if (target.structure === 'pier') return { laborManDays: PIER.laborManDays, trees: 0 };
   if (target.structure === 'grain-pit') return { laborManDays: GRAIN_PITS.digManDays, trees: 0 };
   if (target.structure === 'orchard') {
     return {
@@ -87,6 +89,7 @@ function conditionOf(target: Target, day: number): number {
   if (target.structure === 'dwelling') return Math.max(0, Math.min(1, target.item.condition));
   if (
     target.structure === 'threshing-floor' ||
+    target.structure === 'pier' ||
     target.structure === 'grain-pit' ||
     target.structure === 'orchard' ||
     target.structure === 'cemetery'
@@ -234,6 +237,9 @@ export function finishDemolition(
   } else if (target.structure === 'threshing-floor') {
     next.threshingFloors = (next.threshingFloors ?? []).filter((f) => f.id !== ref.id);
     if (next.threshingFloors.length === 0) delete next.threshingFloors;
+  } else if (target.structure === 'pier') {
+    next.piers = (next.piers ?? []).filter((p) => p.id !== ref.id);
+    if (next.piers.length === 0) delete next.piers;
   } else if (target.structure === 'grain-pit') {
     next.grainPits = (next.grainPits ?? []).filter((p) => p.id !== ref.id);
   } else if (target.structure === 'cemetery') {

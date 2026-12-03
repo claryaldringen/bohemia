@@ -9,6 +9,7 @@ import { penChronicleNote, villagePens } from '../livestock/oxen';
 import { returnConstructionWood } from '../people/relocation';
 import { roadUpgradeProgress } from '../roads/road-upgrades';
 import { villageThreshingFloors } from '../fields/threshing-floors';
+import { villagePiers } from '../boats/pier';
 import { STEWARD } from '../rules/rules-steward';
 import type { GridGeometry } from '../placement/square-grid';
 import { isStewardBuilt } from '../steward/steward-state';
@@ -36,6 +37,7 @@ const CANCELLABLE: ReadonlySet<ConstructionKind> = new Set([
   'shrine',
   'pen',
   'threshing-floor',
+  'pier',
   'road',
   'fortification',
   // zrušené bourání: stavba zůstane opuštěná (demolition.md – Bourání)
@@ -80,6 +82,9 @@ function dropSite(next: VillageState, c: Construction): void {
     dropPen(next, c);
   } else if (c.kind === 'threshing-floor') {
     next.threshingFloors = villageThreshingFloors(next).filter((f) => f.id !== c.id);
+  } else if (c.kind === 'pier') {
+    next.piers = villagePiers(next).filter((p) => p.id !== c.id);
+    if (next.piers.length === 0) delete next.piers;
   } else if (c.kind === 'road') {
     if (c.earthwork !== undefined) dropWagonRoad(next, c);
     else dropRoadUpgrade(next, c);

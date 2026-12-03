@@ -68,6 +68,7 @@ export const ACTION_RIGHTS = {
   placeOrchard: 'build',
   placeSacred: 'build',
   placeThreshingFloor: 'build',
+  placePier: 'build',
   placeQuarry: 'build',
   // stavba kostela (churches.md – Stavba)
   placeChurch: 'build',

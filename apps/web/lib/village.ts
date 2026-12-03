@@ -63,6 +63,7 @@ import {
   fillFortificationMoat,
   upgradeFortificationGate,
   placeSacredBuilding,
+  placePier,
   placeThreshingFloor,
   placeQuarry,
   placeChurchForVillage,
@@ -739,6 +740,20 @@ export function placeThreshingFloorForPlayer(
 ): Promise<VillageActionResult> {
   return actOn(playerId, villageId, 'placeThreshingFloor', (ctx) =>
     placeThreshingFloor(
+      { villages: villages() },
+      { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day, ...input },
+    ),
+  );
+}
+
+/** Molo na břehu řeky (boats.md – Molo). */
+export function placePierForPlayer(
+  playerId: string,
+  villageId: string,
+  input: { position: Position },
+): Promise<VillageActionResult> {
+  return actOn(playerId, villageId, 'placePier', (ctx) =>
+    placePier(
       { villages: villages() },
       { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day, ...input },
     ),
