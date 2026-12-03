@@ -23,6 +23,7 @@ import {
   checkDwellingPlacement,
   checkPlotPlacement,
   checkSacredBuildingPlacement,
+  checkPierPlacement,
   checkThreshingFloorPlacement,
   checkWorkshopPlacement,
   dwellingLaborManDays,
@@ -38,6 +39,8 @@ import {
   penSquaresFromCells,
   planDwellingWoodFrom,
   planSacredWood,
+  pierLaborManDays,
+  planPierWoodFrom,
   planThreshingFloorWoodFrom,
   planWoodFrom,
   placementWalk,
@@ -60,6 +63,7 @@ import {
   type SacredBuildingKind,
   type SacredPlacementCheck,
   type SquareGrid,
+  type PierPlacementCheck,
   type ThreshingFloorPlacementCheck,
   type TileCell,
   type Walk,
@@ -281,6 +285,19 @@ export type BuildItem =
       ): FootprintCheck;
     })
   | (BuildItemBase & {
+      /**
+       * Molo (boats.md – Molo jen u vsi) – pevný konec na břehu řeky kostry u kurzoru, natočení
+       * k vodě dopočítá doména (`position` prošlé kontroly); [ a ] nic neotáčejí.
+       */
+      placement: 'pier';
+      check(
+        landscape: Landscape,
+        village: PlacementVillage,
+        position: Position,
+        woodLogs: number,
+      ): FootprintCheck & { position?: Position };
+    })
+  | (BuildItemBase & {
       /** Lom (fortifications.md – Kámen) – jen na skalním výchozu, značka u kurzoru. */
       placement: 'quarry';
       check(landscape: Landscape, village: PlacementVillage, position: Position): FootprintCheck;
@@ -348,7 +365,7 @@ const church = (
 
 /**
  * `KeyboardEvent.code` zkratky: písmeno `KeyX`, číslice `Digit1` (nadzemní dům), `Digit2` (vypletený
- * dům) a `Digit3`–`Digit5` (dílny zlata) – písmena jsou obsazená.
+ * dům), `Digit3`–`Digit5` (dílny zlata) a `Digit6` (molo) – písmena jsou obsazená.
  */
 const hotkeyCode = (label: string): string =>
   /^\d$/.test(label) ? `Digit${label}` : `Key${label}`;
@@ -688,6 +705,64 @@ const THRESHING_FLOOR: BuildItem & { placement: 'threshing-floor' } = {
       cost: check.ok
         ? threshingFloorPlacementCost(landscape, village, position, check, woodLogs, obstacles)
         : null,
+    };
+  },
+};
+
+/**
+ * Cena mola u kurzoru: práce celkem jako při zahájení stavby (`pierLaborManDays` – stavba,
+ * překážky a les pod pevnou částí a kácení) a kolik stromů se skácí, když klády na hromadě
+ * nestačí (`planPierWoodFrom`) – jako humno.
+ */
+export function pierPlacementCost(
+  landscape: Landscape,
+  village: PlacementVillage,
+  position: Position,
+  check: Pick<PierPlacementCheck, 'obstacleCost' | 'obstacleIds' | 'clearedTrees'>,
+  woodLogs: number,
+  obstacles: ObstacleLayer = obstaclesOf(landscape),
+): PlacementCost {
+  const plan = planPierWoodFrom(
+    position,
+    {
+      logs: woodLogs,
+      changes: () => village.obstacleChanges ?? NO_OBSTACLE_CHANGES,
+      claimed: () => new Set(village.reservedTrees ?? []),
+    },
+    {
+      obstacles,
+      clearedTrees: check.clearedTrees,
+      clearedIds: check.obstacleIds,
+      walk: placementWalk(landscape, village),
+    },
+  );
+  return {
+    laborManDays: pierLaborManDays(check.obstacleCost, plan),
+    trees: plan.fell.length,
+  };
+}
+
+/**
+ * Molo (boats.md – Molo jen u vsi) – bod na břehu řeky u kurzoru, zkratka 6. Bez řeky kostry
+ * na mapě je tlačítko zašedlé (`VillageView.build.pier.blocked`).
+ */
+const PIER_ITEM: BuildItem & { placement: 'pier' } = {
+  kind: 'pier',
+  name: 'Molo',
+  icon: 'molo',
+  hotkey: hotkeyCode('6'),
+  hotkeyLabel: '6',
+  placement: 'pier',
+  check: (landscape, village, position, woodLogs) => {
+    const obstacles = obstaclesOf(landscape);
+    const check = checkPierPlacement(landscape, village, position, obstacles);
+    const placed = check.position;
+    return {
+      ...check,
+      cost:
+        check.ok && placed
+          ? pierPlacementCost(landscape, village, placed, check, woodLogs, obstacles)
+          : null,
     };
   },
 };
@@ -1086,6 +1161,7 @@ export const BUILD_ITEMS: readonly BuildItem[] = [
       ),
   },
   THRESHING_FLOOR,
+  PIER_ITEM,
   QUARRY,
   church('church-small', 'small', 'Malý kostel', 'chancel', 'I'),
   church('church-large', 'large', 'Velký kostel', 'basilica', 'Y'),

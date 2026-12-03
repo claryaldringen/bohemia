@@ -331,6 +331,12 @@ export interface SceneVillage {
    */
   threshingFloors?: SceneThreshingFloor[];
   /**
+   * Mola i rozestavěná (boats.md – Molo) – id (= id stavby), pevný konec na břehu s natočením
+   * k vodě a průběh stavby 0–1. Kontrola umístění v prohlížeči podle nich zná půdorys mola;
+   * kreslí je scéna mol. Bez údaje žádná.
+   */
+  piers?: ScenePier[];
+  /**
    * Pokrytí nástroji 0–1 (crafts.md) – kontrola umístění pole v prohlížeči podle něj počítá cenu
    * založení jako server. Bez údaje 0.
    */
@@ -1405,6 +1411,17 @@ export function sceneMound(m: GraveMound, day: number): SceneGraveMound {
     ...(day - m.day < FRESH_MOUND_DAYS ? { fresh: true as const } : {}),
     ...(m.rite ? { rite: m.rite } : {}),
   };
+}
+
+/** Molo pro scénu (boats.md – Molo): pevný konec na břehu, osa míří k vodě. */
+export interface ScenePier {
+  id: number;
+  position: Position;
+  built: boolean;
+  /** Průběh stavby 0–1 (hotové 1). */
+  progress: number;
+  /** Průběh bourání 0–1 (`built` false, `progress` = 1 − průběh, `id` = stavba bourání). */
+  demolition?: number;
 }
 
 /** Humno pro scénu (production-chains.md – Humno). */

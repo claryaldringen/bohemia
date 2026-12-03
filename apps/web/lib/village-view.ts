@@ -41,7 +41,9 @@ import {
   type VillageSummary,
   hasShrine,
   hasOutcrop,
+  PIER_ONLY_AT_RIVER,
   QUARRY_NO_ROCKS,
+  riverNetwork,
   villageCemeteries,
   villageLifespan,
   villageOrchards,
@@ -89,6 +91,7 @@ import {
   penShortOf,
   sacredView,
   threshingOf,
+  piersOf,
   threshingFloorsOf,
 } from './village-view-buildings';
 import { fortificationViews, fortStoneSupply, fortWoodSupply } from './fort-view';
@@ -418,6 +421,8 @@ function buildOptions(
   const stock = villageStock(state, obstacles);
   // lom jen u skal – mapa bez skalního výchozu ho nemá (fortifications.md – Lom jako plocha u skal)
   const noRocks = !hasOutcrop(obstacles);
+  // molo jen u řeky kostry nebo prémie – mapa bez řeky ho nemá (boats.md – Molo jen u vsi)
+  const noRiver = riverNetwork(landscape) === null;
   const entries = BUILD_KINDS.map((kind): [BuildKind, BuildOption] => {
     const base = BUILD_COSTS[kind];
     // založení pole podle pokrytí nástroji (crafts.md – meze produktivity)
@@ -437,11 +442,13 @@ function buildOptions(
         ? SHRINE_LIMIT
         : kind === 'quarry' && noRocks
           ? QUARRY_NO_ROCKS
-          : kind === 'srub' || kind === 'vypleteny'
-            ? dwellingYearReason(kind, day)
-            : isCraft(kind)
-              ? workshopBlocked(state, day, landscape, kind)
-              : null;
+          : kind === 'pier' && noRiver
+            ? PIER_ONLY_AT_RIVER
+            : kind === 'srub' || kind === 'vypleteny'
+              ? dwellingYearReason(kind, day)
+              : isCraft(kind)
+                ? workshopBlocked(state, day, landscape, kind)
+                : null;
     const option: BuildOption = {
       laborManDays: cost.laborManDays,
       perHa: cost.perHa,
@@ -714,6 +721,7 @@ export function buildVillageView(
     ...horsesViewOf(state, day),
     ...threshingOf(state, day),
     ...threshingFloorsOf(state, summary.constructions, day),
+    ...piersOf(state, summary.constructions, day),
     ...churchesOf(state),
     roads: roadViews(state, landscape, day, summary, context.ownMaps ?? {}),
     ...fortificationsOf(state, landscape, day, obstacles),

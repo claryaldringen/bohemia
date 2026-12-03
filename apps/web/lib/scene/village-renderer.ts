@@ -35,6 +35,8 @@ import { WeddingRenderer } from './wedding-renderer';
 import { ChurchSiteRenderer } from './church-site-renderer';
 import { OreSiteRenderer } from './ore-sites';
 import { GrainPitRenderer } from './grain-pits';
+import { PierRenderer } from './pier-renderer';
+import { riverWaterY } from './pier-layout';
 import { ThreshingFloorRenderer } from './threshing-floor-renderer';
 import { CraftYardRenderer } from './craft-yard-renderer';
 import { WaresRenderer } from './wares-renderer';
@@ -268,6 +270,8 @@ export class VillageRenderer {
   private readonly grainPits: GrainPitRenderer;
   /** Humna kromě obtisku mlatu – vytyčení, hromady, klasy, zrno a stoh slámy. */
   private readonly threshing: ThreshingFloorRenderer;
+  /** Mola vsi (boats.md – Molo): kůly, nosníky a paluba podle průběhu stavby. */
+  private readonly piers: PierRenderer;
   /** Dvory kovárny a hrnčíře – redukční pec, houba, hřivny, jáma s hlínou (craft-yard-renderer.ts). */
   private readonly craftYards: CraftYardRenderer;
   private readonly wares: WaresRenderer;
@@ -367,6 +371,10 @@ export class VillageRenderer {
       onAsyncChange: () => context.onAsyncChange(),
       prepareMaterial: prepareDwellingMaterial,
     });
+    this.piers = new PierRenderer(scene, {
+      groundHeight: context.groundHeight,
+      waterY: riverWaterY(context.landscape, (x, z) => context.groundHeight(x, z)),
+    });
     this.craftYards = new CraftYardRenderer(scene, { decalHeight: context.decalHeight });
     this.wares = new WaresRenderer(scene, {
       groundHeight: context.groundHeight,
@@ -455,6 +463,7 @@ export class VillageRenderer {
     // obě části humna se překreslí vždy (ne zkráceným „||“)
     const floorDecals = this.updateThreshingFloors(village.threshingFloors ?? []);
     const floors = this.threshing.update(village.threshingFloors ?? []) || floorDecals;
+    const piers = this.piers.update(village.piers ?? []);
     const quarryGrounds = this.updateQuarryGrounds(village.quarries ?? []);
     const ruins = this.updateRuins(village.ruins ?? []);
     const yards = this.craftYards.update(craftYardViews(village.dwellings));
@@ -503,6 +512,7 @@ export class VillageRenderer {
       kilns ||
       remnants ||
       floors ||
+      piers ||
       quarryGrounds ||
       yards ||
       wares
@@ -1107,6 +1117,7 @@ export class VillageRenderer {
     this.ores.dispose();
     this.grainPits.dispose();
     this.threshing.dispose();
+    this.piers.dispose();
     this.craftYards.dispose();
     this.wares.dispose();
     this.plots.dispose();

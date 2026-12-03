@@ -6,6 +6,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import {
   CRAFT_NAMES,
   HUMNO,
+  PIER,
   STONE,
   SACRED_BUILDINGS,
   WORKSHOP_PORCH_M,
@@ -100,7 +101,7 @@ export interface ActivePlacement {
  */
 type FootprintMode = Extract<
   PlacementMode,
-  { kind: 'dwelling' | 'plot' | 'sacred' | 'workshop' | 'threshing-floor' | 'quarry' }
+  { kind: 'dwelling' | 'plot' | 'sacred' | 'workshop' | 'threshing-floor' | 'pier' | 'quarry' }
 >;
 /** Model ducha: obydlí, dílna nebo milíř uhlíře, modla či svatyně. */
 export type GhostType = DwellingType | SacredBuildingKind | WorkshopModel | ShedModel | 'milir';
@@ -122,6 +123,10 @@ function footprintOf(
     // lom: plocha u skal (fortifications.md – Kámen, Lom jako plocha u skal)
     const half = STONE.quarryArea.sizeM / 2;
     return { minX: -half, maxX: half, minZ: -half, maxZ: half };
+  }
+  if (mode.kind === 'pier') {
+    // molo: od pevného konce na břehu (místní z = 0) k vodě (boats.md – Molo)
+    return { minX: -PIER.widthM / 2, maxX: PIER.widthM / 2, minZ: 0, maxZ: PIER.lengthM };
   }
   if (mode.kind === 'threshing-floor') {
     const x = HUMNO.sizeM.x / 2;
@@ -338,6 +343,11 @@ export class PlacementController implements ActivePlacement {
       return { kind: 'dwelling', type: mode.type, position: check.position, plot };
     }
     const position = this.position(point);
+    if (mode.kind === 'pier') {
+      // natočení k vodě dopočítá kontrola (boats.md – Molo)
+      const check = mode.check(position);
+      return check.ok ? { kind: 'pier', position: check.position ?? position } : null;
+    }
     if (!mode.check(position).ok) return null;
     if (mode.kind === 'workshop') {
       return { kind: 'workshop', craft: mode.craft, type: mode.type, position };
@@ -375,7 +385,7 @@ export class PlacementController implements ActivePlacement {
     const keys = mode.kind === 'workshop' ? workshopModelKeys(mode.craft, mode.type) : null;
     const ghostType: GhostType | null = keys
       ? keys.house
-      : mode.kind === 'threshing-floor' || mode.kind === 'quarry'
+      : mode.kind === 'threshing-floor' || mode.kind === 'quarry' || mode.kind === 'pier'
         ? null
         : mode.type;
     if (ghostType !== null) this.model ??= this.context.ghostModel(ghostType);
@@ -399,9 +409,11 @@ export class PlacementController implements ActivePlacement {
         ? CRAFT_NAMES[mode.craft]
         : mode.kind === 'threshing-floor'
           ? 'Humno'
-          : mode.kind === 'quarry'
-            ? 'Lom'
-            : FOOTPRINT_NAMES[mode.type];
+          : mode.kind === 'pier'
+            ? 'Molo'
+            : mode.kind === 'quarry'
+              ? 'Lom'
+              : FOOTPRINT_NAMES[mode.type];
     if (mode.kind === 'plot') {
       const at = this.plotAt(this.cursor);
       if (!at) {
@@ -427,7 +439,14 @@ export class PlacementController implements ActivePlacement {
       this.addStrip(stripSegments(corners, true, 0.2, 1), look);
     } else {
       position = this.position(this.cursor);
-      check = mode.check(position);
+      if (mode.kind === 'pier') {
+        // molo se natočí k vodě podle kontroly – obrys a ověření stojí na tomto natočení
+        const pierCheck = mode.check(position);
+        check = pierCheck;
+        position = pierCheck.position ?? position;
+      } else {
+        check = mode.check(position);
+      }
     }
     // zásah do cest (paths.md – Stavba přes cestu, Náhled u kurzoru): kusy, které by stavba po
     // postavení opustila, žlutě – stavbě to nebrání, u kurzoru je jen varování
@@ -455,12 +474,14 @@ export class PlacementController implements ActivePlacement {
       this.addFill(corners, look, 0.35);
       this.addStrip(stripSegments(corners, true, 0.2, 1), look);
     }
-    // Šipka před vchodem – kam bude obydlí otevřené (dílna: před přístřeškem).
-    const front = rect.maxZ;
-    const tip = localToWorld(position, 0, front + 1.6);
-    const left = localToWorld(position, -0.7, front + 0.5);
-    const right = localToWorld(position, 0.7, front + 0.5);
-    this.addFill([left, tip, right], look, 0.85, 0.1);
+    // Šipka před vchodem – kam bude obydlí otevřené (dílna: před přístřeškem); molo ji nemá.
+    if (mode.kind !== 'pier') {
+      const front = rect.maxZ;
+      const tip = localToWorld(position, 0, front + 1.6);
+      const left = localToWorld(position, -0.7, front + 0.5);
+      const right = localToWorld(position, 0.7, front + 0.5);
+      this.addFill([left, tip, right], look, 0.85, 0.1);
+    }
     // modla a svatyně: obrys vytyčení (kruh, u svatyně i okvětí příkopu)
     if (mode.kind === 'sacred') {
       for (const line of sacredStakeLines(mode.type)) {
@@ -472,6 +493,7 @@ export class PlacementController implements ActivePlacement {
       this.model &&
       ghostType !== null &&
       mode.kind !== 'threshing-floor' &&
+      mode.kind !== 'pier' &&
       mode.kind !== 'quarry'
     ) {
       // duch má tvar varianty u kurzoru (population.md – Varianty rozměrů)
@@ -570,6 +592,7 @@ function plannedOf(
       return { kind: 'sacred', type: mode.type, position };
     case 'threshing-floor':
       return { kind: 'threshing-floor', position };
+    case 'pier':
     case 'quarry':
       return null;
   }

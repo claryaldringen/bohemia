@@ -3,6 +3,7 @@ import {
   MILIR,
   SACRED_BUILDINGS,
   WORKSHOP_PORCH_M,
+  pierFootprint,
   threshingFloorFootprint,
   churchFootprintWorld,
   type PremiumSiteKind,
@@ -103,6 +104,8 @@ export type VillageTarget =
   | { kind: 'fortification-gate'; id: number; segment: number }
   /** Humno (id humna = id stavby – production-chains.md, Humno): klik na mlatovou plochu. */
   | { kind: 'threshing-floor'; id: number }
+  /** Molo (id mola = id stavby – boats.md, Molo): klik na palubu (hotové i staveniště). */
+  | { kind: 'pier'; id: number }
   /** Lom (id skalního výchozu – fortifications.md, Kámen): klik na výchoz s lomem. */
   | { kind: 'quarry'; id: number }
   /** Hromada klád u cesty (forest.md – Mýcení a hromada klád): `LogStack.id`. */
@@ -325,6 +328,15 @@ export function pickVillageTarget(
     ),
   );
   if (floor) return { kind: 'threshing-floor', id: floor.id };
+  // molo – klik na palubu od břehu do vody (hotové i staveniště)
+  const pier = (village.piers ?? []).find((p) =>
+    pointInPolygon(
+      pierFootprint(p.position).map(([x, z]): Point => [x, z]),
+      ground.x,
+      ground.z,
+    ),
+  );
+  if (pier) return { kind: 'pier', id: pier.id };
   // kostel – klik do vnějšího obrysu lodi, apsid či kněžiště (hotový i staveniště)
   const church = (village.churches ?? []).find((c) =>
     churchFootprintWorld(c.type, c.dims, c.position).some((outline) =>
@@ -612,6 +624,7 @@ export function targetExists(village: SceneVillage, target: VillageTarget): bool
   if (target.kind === 'threshing-floor') {
     return (village.threshingFloors ?? []).some((f) => f.id === target.id);
   }
+  if (target.kind === 'pier') return (village.piers ?? []).some((p) => p.id === target.id);
   if (target.kind === 'fortification' || target.kind === 'fortification-section') {
     return (village.forts ?? []).some((f) => f.id === target.id);
   }

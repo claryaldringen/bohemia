@@ -557,6 +557,21 @@ export function useBuildMode({
       });
       return;
     }
+    if (item.placement === 'pier') {
+      placement.start(
+        {
+          kind: 'pier',
+          check: (position) =>
+            checkWithDesecration(placementScene(), (village) =>
+              item.check(decoded, village, position, viewRef.current?.woodLogs ?? 0),
+            ),
+        },
+        (result) => {
+          if (result.kind === 'pier') sites.buildPier(result.position);
+        },
+      );
+      return;
+    }
     if (item.placement === 'threshing-floor') {
       placement.start(
         {

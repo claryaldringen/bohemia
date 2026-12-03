@@ -2,6 +2,7 @@
 
 import {
   VillageThreshing,
+  VillagePier,
   VillageThreshingFloor,
   VillageOxen,
   VillageSacred,
@@ -201,6 +202,41 @@ export function threshingFloorsOf(
               s.target?.kind === 'threshing-floor' &&
               s.target.id === f.id,
           ),
+      };
+    }),
+  };
+}
+
+/**
+ * Mola pro panel výběru (boats.md – Molo): průběh stavby a tlačítka opustit / zbourat; bourané
+ * molo je staveniště pozpátku pod id stavby bourání (demolition-view.ts).
+ */
+export function piersOf(
+  state: VillageState,
+  constructions: readonly ConstructionSummary[],
+  day: number = state.lastDay,
+): { piers?: VillagePier[] } {
+  const piers = state.piers ?? [];
+  if (piers.length === 0) return {};
+  return {
+    piers: piers.map((p) => {
+      const built = p.builtDay !== null;
+      const use = structureUseOf(
+        state,
+        { constructions: [...constructions] },
+        { structure: 'pier', id: p.id },
+        day,
+      );
+      const demolition = use.use?.demolishing;
+      return {
+        id: demolition ? demolition.constructionId : p.id,
+        built: built && !demolition,
+        progress: demolition
+          ? demolitionSiteProgress(roundDemolition(demolition.progress))
+          : built
+            ? 1
+            : (constructions.find((c) => c.id === p.id)?.buildProgress ?? 0),
+        ...use,
       };
     }),
   };

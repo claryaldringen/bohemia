@@ -199,6 +199,16 @@ export type PlacementMode =
       check(position: Position): PlacementCheck & { cost?: PlacementCost | null };
     }
   | {
+      /**
+       * Molo (boats.md – Molo jen u vsi) – bod na břehu řeky u kurzoru; natočení k vodě dopočítá
+       * kontrola (`position` prošlého umístění), [ a ] nic neotáčejí. Duch je obrys půdorysu.
+       */
+      kind: 'pier';
+      check(
+        position: Position,
+      ): PlacementCheck & { cost?: PlacementCost | null; position?: Position };
+    }
+  | {
       /** Lom (fortifications.md – Kámen) – značka u kurzoru, jen na skalním výchozu. */
       kind: 'quarry';
       check(position: Position): PlacementCheck & { cost?: PlacementCost | null };
@@ -227,6 +237,7 @@ export type PlacementResult =
   | { kind: 'fort-points'; points: [number, number][]; variant: string }
   | { kind: 'workshop'; craft: Craft; type: DwellingType; position: Position }
   | { kind: 'threshing-floor'; position: Position }
+  | { kind: 'pier'; position: Position }
   | { kind: 'quarry'; position: Position }
   | { kind: 'church'; type: ChurchType; dims: ChurchDims; position: Position };
 

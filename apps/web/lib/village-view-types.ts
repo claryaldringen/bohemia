@@ -539,6 +539,8 @@ export interface VillageView {
   threshing?: VillageThreshing;
   /** Humna pro panel výběru (production-chains.md – Humno) – hotová i rozestavěná; bez humna bez údaje. */
   threshingFloors?: VillageThreshingFloor[];
+  /** Mola pro panel výběru (boats.md – Molo) – hotová i rozestavěná; bez mola bez údaje. */
+  piers?: VillagePier[];
   /** Kostely a staveniště kostelů pro panel výběru (churches.md); ves bez kostela bez údaje. */
   churches?: VillageChurch[];
   /** Pevné cesty (roads.md) – úseky pro panel výběru: stupeň, délka, stáří, stromy, vylepšení. */
@@ -1067,6 +1069,20 @@ export interface VillageThreshingFloor {
   /** Dnes se na humně mlátí (rozdělení práce dne). */
   threshingToday: boolean;
   /** Opustit, zbourat, vrátit (demolition.md); rozestavěné humno údaj nemá. */
+  use?: StructureUseView;
+}
+
+/**
+ * Molo pro panel výběru (boats.md – Molo): průběh stavby a opustit / zbourat / vrátit
+ * (demolition.md); rozestavěné molo údaj `use` nemá.
+ */
+export interface VillagePier {
+  /** Id mola (= id stavby) – vybírá se podle něj (`{ kind: 'pier', id }`). */
+  id: number;
+  /** Hotové molo (jinak staveniště). */
+  built: boolean;
+  /** Průběh stavby 0–1 (hotové 1). */
+  progress: number;
   use?: StructureUseView;
 }
 

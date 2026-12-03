@@ -1020,6 +1020,12 @@ Návrh: [fortifications.md – Rozhraní](../design/fortifications.md); jádro a
   `lib/scene/placement-hints.ts`), a k varování u kurzoru připojí „Cesta se přeruší“
   (`ROAD_CUT_WARNING`); stavbu to neblokuje. E2E háček `roadHints`, spec
   `e2e/placement-road-hint.spec.ts`.
+- **Molo v katalogu staveb** (`lib/build-items.ts`, plán Monoxyly a molo – Úloha 5): záznam `pier`
+  (umístění `pier`, ikona `molo`, zkratka **6**) – bod na břehu řeky kostry u kurzoru, natočení k vodě
+  dopočítá `checkPierPlacement` (prošlé umístění nese `position`; [ a ] neotáčejí), cena
+  `pierPlacementCost` (jako humno). Mapa bez řeky má tlačítko zašedlé s důvodem `PIER_ONLY_AT_RIVER`
+  (`buildOptions` ve `village-view.ts`). Umisťování `PlacementMode` `pier`, akce `placePier`
+  (`use-pending-sites.ts`, staveniště s záporným id hned ve scéně).
 - **Katalog staveb** (`lib/build-items.ts`): záznam `fortification` (zkratka **P**, ikona
   `build/opevneni.png`, `placement: 'fort-points'`) je rozcestník druhů `FORT_VARIANTS` (plot,
   palisáda, roštová a komorová hradba, val – ikony `resources/fort-*.png`, roštová a komorová

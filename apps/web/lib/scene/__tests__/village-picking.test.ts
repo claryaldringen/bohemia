@@ -449,6 +449,30 @@ describe('výběr humna (production-chains.md – Humno)', () => {
   });
 });
 
+describe('výběr mola (boats.md – Molo)', () => {
+  // molo od pevného konce (80, 30) k vodě na +z (rotace 0): paluba 1,9 × 8 m
+  const withPier: SceneVillage = {
+    ...village,
+    piers: [{ id: 77, position: { x: 80, z: 30, rotation: 0 }, built: true, progress: 1 }],
+  };
+  const pick = (x: number, z: number): VillageTarget | null =>
+    pickVillageTarget(withPier, rayTo(x, z), { ground: { x, z }, groundHeight: flat, cellOf });
+
+  it('klik na palubu ho vybere podle id, vedle ne', () => {
+    expect(pick(80, 34)).toEqual({ kind: 'pier', id: 77 });
+    expect(pick(86, 34)).toBeNull();
+    expect(targetExists(withPier, { kind: 'pier', id: 77 })).toBe(true);
+    expect(targetExists(village, { kind: 'pier', id: 77 })).toBe(false);
+  });
+
+  it('obrys – uzavřený obdélník půdorysu', () => {
+    const [ring, ...rest] = targetOutline(withPier, { kind: 'pier', id: 77 });
+    expect(rest).toEqual([]);
+    expect(ring).toHaveLength(5);
+    expect(targetOutline(village, { kind: 'pier', id: 77 })).toEqual([]);
+  });
+});
+
 describe('výběr hliniště (crafts.md – Hlína hrnčíře)', () => {
   // rudiště kovárny 12 a hliniště dílny hrnčíře 14 kus od sebe
   const withClay: SceneVillage = {

@@ -53,6 +53,7 @@ import type {
   PartOutlookView,
   StructureUseView,
   VillageFieldPart,
+  VillagePier,
   VillageThreshingFloor,
 } from './village-view-types';
 import { TREE_GROWTH_YEARS } from './orchard-look';
@@ -694,6 +695,10 @@ type SelectionKinds =
        */
       kind: 'threshing-floor';
     } & VillageThreshingFloor)
+  | ({
+      /** Molo (boats.md – Molo): hotové nebo staveniště. */
+      kind: 'pier';
+    } & VillagePier)
   | {
       /**
        * Hromada klád u cesty (forest.md – Mýcení a hromada klád): kolik klád na ní leží.
@@ -922,6 +927,7 @@ const STEWARD_MARKED_KINDS: ReadonlySet<string> = new Set([
   'road',
   'sacred',
   'threshing-floor',
+  'pier',
 ]);
 
 /** Doplní k údajům značku správce a jeho přepínač (jen dvorec). */
@@ -960,6 +966,7 @@ function cancellableConstruction(
     case 'sacred':
       return details.building !== null ? among((c) => c.id === details.id) : undefined;
     case 'threshing-floor':
+    case 'pier':
       return details.built ? undefined : among((c) => c.id === details.id);
     case 'quarry':
       return details.constructionId === undefined
@@ -1201,6 +1208,11 @@ function selectionKinds(
       ...(quarry.constructionId !== undefined ? { constructionId: quarry.constructionId } : {}),
       stoneM3: view?.stoneSupply?.m3 ?? 0,
     };
+  }
+  if (target.kind === 'pier') {
+    if (!scene.piers?.some((p) => p.id === target.id)) return null;
+    const pier = view?.piers?.find((p) => p.id === target.id);
+    return pier ? { kind: 'pier', ...pier } : null;
   }
   if (target.kind === 'threshing-floor') {
     if (!scene.threshingFloors?.some((f) => f.id === target.id)) return null;

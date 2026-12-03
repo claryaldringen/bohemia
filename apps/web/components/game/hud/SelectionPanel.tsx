@@ -50,6 +50,7 @@ import {
   FieldsBody,
 } from './selection/fields';
 import { LogPileBody } from './selection/log-pile';
+import { PierBody } from './selection/pier';
 import { QuarryBody } from './selection/quarry';
 import { WildlifeBody } from './selection/wildlife';
 import { PremiumSiteBody } from './selection/premium';
@@ -251,6 +252,9 @@ export function SelectionPanel({
   } else if (details.kind === 'threshing-floor') {
     portrait = <Portrait icon="humno" name="Humno" />;
     body = <ThreshingFloorBody details={details} />;
+  } else if (details.kind === 'pier') {
+    portrait = <Portrait icon="molo" name="Molo" />;
+    body = <PierBody details={details} />;
   } else if (details.kind === 'church') {
     portrait = <Portrait icon={churchIcon(details.type)} name={CHURCH_TYPE_NAMES[details.type]} />;
     body = <ChurchBody details={details} />;
@@ -445,6 +449,7 @@ export function SelectionPanel({
     details.kind === 'pen' ||
     details.kind === 'sacred' ||
     details.kind === 'threshing-floor' ||
+    details.kind === 'pier' ||
     details.kind === 'grain-pit' ||
     details.kind === 'orchard' ||
     details.kind === 'orchard-square' ||

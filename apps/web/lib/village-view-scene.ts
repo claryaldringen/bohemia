@@ -4,6 +4,7 @@ import { sceneChurches } from './church-view';
 import { pileCorners, stoneStackSite } from './scene/log-pile-layout';
 import { stackRadius } from './scene/stone-pile-layout';
 import {
+  ScenePier,
   SceneThreshingFloor,
   type ScenePlot,
   sceneMound,
@@ -374,6 +375,7 @@ export function sceneVillage(
   const penned = pens.reduce((sum, pen) => sum + pen.cows, 0);
   const herds = summary.livestock.herds;
   const threshingFloors = sceneThreshingFloors(state, constructions, day, demolishing);
+  const piers = scenePiers(state, constructions, demolishing);
   // divoká zvěř (wildlife.md – Ve scéně) – hejna vran podle osetých ha
   const sownHa =
     fields.reduce(
@@ -404,6 +406,7 @@ export function sceneVillage(
     ...(labor ? { labor } : {}),
     ...(sacred ? { sacred } : {}),
     ...(threshingFloors.length > 0 ? { threshingFloors } : {}),
+    ...(piers.length > 0 ? { piers } : {}),
     livestock: { ...herds, cow: Math.max(0, herds.cow - penned) },
     ...(wildlife ? { wildlife } : {}),
     ...(hayMeadows.length > 0 ? { hayMeadows } : {}),
@@ -531,6 +534,33 @@ function sceneThreshingFloors(
       ...(built && straw > 0 ? { straw } : {}),
       ...(threshing ? { threshing: true as const } : {}),
       ...(built && f.disusedDay === undefined && grainKg > 0 ? { grainKg } : {}),
+    };
+  });
+}
+
+/** Mola pro scénu (boats.md – Molo) – rozestavěná s průběhem stavby, bourané pozpátku. */
+function scenePiers(
+  state: VillageState,
+  constructions: readonly ConstructionSummary[],
+  demolishing: ReadonlyMap<string, { site: number; progress: number }> = new Map(),
+): ScenePier[] {
+  return (state.piers ?? []).map((p) => {
+    const demolition = demolishing.get(demolitionKey('pier', p.id));
+    if (demolition) {
+      return {
+        id: demolition.site,
+        position: p.position,
+        built: false,
+        progress: demolitionSiteProgress(demolition.progress),
+        demolition: demolition.progress,
+      };
+    }
+    const built = p.builtDay !== null;
+    return {
+      id: p.id,
+      position: p.position,
+      built,
+      progress: built ? 1 : (constructions.find((c) => c.id === p.id)?.buildProgress ?? 0),
     };
   });
 }
@@ -985,6 +1015,8 @@ function scenePlacementVillage(scene: SceneVillage): PlacementVillage {
     ...(scene.threshingFloors
       ? { threshingFloors: scene.threshingFloors.map((f) => ({ position: f.position })) }
       : {}),
+    // mola i rozestavěná – zabírají půdorys (boats.md – Molo)
+    ...(scene.piers ? { piers: scene.piers.map((p) => ({ position: p.position })) } : {}),
     ...(scene.toolCoverage ? { toolCoverage: scene.toolCoverage } : {}),
     ...(scene.ploughTeam ? { ploughTeam: true } : {}),
     // pokřtěný rod – posvátná místa stavbám hráče nebrání (jako `playerPlacementVillage`)

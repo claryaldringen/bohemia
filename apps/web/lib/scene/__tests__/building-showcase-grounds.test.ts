@@ -147,3 +147,14 @@ describe('humno na ukázce staveb (production-chains.md – Humno)', () => {
     expect(floorAt(1).threshing).toBeUndefined();
   });
 });
+
+describe('molo na ukázce staveb (boats.md – Molo)', () => {
+  it('posuvník: kůly, nosníky, hotová paluba', () => {
+    const pierAt = (p: number) => showcaseGrounds(p).village.piers![0]!;
+    expect(pierAt(0)).toMatchObject({ built: false, progress: 0 });
+    expect(showcaseGrounds(0).labels.pier).toContain('kůly');
+    expect(showcaseGrounds(0.4).labels.pier).toContain('nosníky');
+    expect(showcaseGrounds(0.7).labels.pier).toBe('hotové molo');
+    expect(pierAt(1)).toMatchObject({ built: true, progress: 1 });
+  });
+});

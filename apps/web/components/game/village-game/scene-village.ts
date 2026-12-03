@@ -28,7 +28,8 @@ export type PendingSite =
       craft?: Craft;
     }
   | { kind: 'sacred'; id: number; type: SacredBuildingKind; position: Position }
-  | { kind: 'threshing-floor'; id: number; position: Position };
+  | { kind: 'threshing-floor'; id: number; position: Position }
+  | { kind: 'pier'; id: number; position: Position };
 
 /** Ves pro scénu: stav ze serveru a stavby, které ještě čekají na odpověď serveru. */
 export function withPending(scene: SceneVillage, pending: readonly PendingSite[]): SceneVillage {
@@ -59,9 +60,13 @@ export function withPending(scene: SceneVillage, pending: readonly PendingSite[]
       ? [{ id: d.id, position: d.position, built: false, progress: 0 }]
       : [],
   );
+  const piers = pending.flatMap((d) =>
+    d.kind === 'pier' ? [{ id: d.id, position: d.position, built: false, progress: 0 }] : [],
+  );
   return {
     ...scene,
     dwellings: [...scene.dwellings, ...dwellings],
+    ...(piers.length > 0 ? { piers: [...(scene.piers ?? []), ...piers] } : {}),
     ...(floors.length > 0
       ? { threshingFloors: [...(scene.threshingFloors ?? []), ...floors] }
       : {}),

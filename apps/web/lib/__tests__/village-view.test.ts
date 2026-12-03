@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { panelOptionsOf, parsePanelAsk } from '../panel-options';
 import {
+  PIER_ONLY_AT_RIVER,
   QUARRY_NO_ROCKS,
   currentLord,
   CART_JOBS,
@@ -810,13 +811,13 @@ describe('buildVillageView', () => {
           },
         },
       },
-      // molo (boats.md – Molo jen u vsi) – 30 čd a 4 stromy předem, osadníci ne
+      // molo (boats.md – Molo jen u vsi) – 30 čd a 4 stromy předem; krajina testu nemá řeku kostry
       pier: {
         laborManDays: 30,
         perHa: false,
         perSquare: false,
         upfront: [{ resource: 'wood', amount: 4, missing: 4 }],
-        blocked: null,
+        blocked: PIER_ONLY_AT_RIVER,
         affordable: false,
       },
       // humno (production-chains.md – Humno) – jen mlat, 20 čd bez dřeva, osadníci ne

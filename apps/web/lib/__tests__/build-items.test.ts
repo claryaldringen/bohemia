@@ -10,6 +10,7 @@ import {
   threshingFloorBuildLabor,
   orchardPartsFromCells,
   packObstacles,
+  PIER_ONLY_AT_RIVER,
   penSquaresFromCells,
   type Landscape,
   type ObstaclePlacement,
@@ -386,6 +387,17 @@ describe('humno (production-chains.md – Humno)', () => {
     const over = item.check(landscape, village, { x: 0, z: 0, rotation: 0 }, 10);
     expect(over.ok).toBe(false);
     expect(over.cost).toBeNull();
+  });
+
+  it('molo: zkratka 6 a ikona molo, na mapě bez řeky kostry neprojde s důvodem', () => {
+    expect(buildItemForKey(key('Digit6'))?.kind).toBe('pier');
+    const item = buildItem('pier');
+    if (item.placement !== 'pier') throw new Error('Molo se umisťuje bodem na břehu.');
+    expect(item).toMatchObject({ name: 'Molo', icon: 'molo', hotkeyLabel: '6' });
+    const none = item.check(landscape, village, { x: 60, z: 60, rotation: 0 }, 10);
+    expect(none.ok).toBe(false);
+    expect(none.reason).toBe(PIER_ONLY_AT_RIVER);
+    expect(none.cost).toBeNull();
   });
 });
 

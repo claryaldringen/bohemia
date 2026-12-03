@@ -15,6 +15,7 @@ import {
 import {
   foundVillage,
   placeDwelling,
+  placePier,
   placeQuarry,
   placeSacred,
   placeThreshingFloor,
@@ -44,6 +45,8 @@ export interface PendingSites {
   buildWorkshop: (craft: Craft, position: Position, type?: DwellingType) => void;
   buildSacred: (type: SacredBuildingKind, position: Position) => void;
   buildThreshingFloor: (position: Position) => void;
+  /** Zahájí stavbu mola (boats.md – Molo) – `position` nese natočení k vodě z kontroly. */
+  buildPier: (position: Position) => void;
   buildQuarry: (position: Position) => void;
 }
 
@@ -161,6 +164,17 @@ export function usePendingSites({
     );
   };
 
+  /** Zahájí stavbu mola (boats.md – Molo) – v kontrole umístění hned zabírá půdorys. */
+  const buildPier = (position: Position): void => {
+    const entry: PendingSite = { kind: 'pier', id: -1 - pendingId.current++, position };
+    setPendingList([...pendingRef.current, entry]);
+    const villageId = viewRef.current?.id;
+    if (!villageId) return;
+    void runBuildAction(() => placePier({ villageId, position })).finally(() =>
+      setPendingList(pendingRef.current.filter((d) => d.id !== entry.id)),
+    );
+  };
+
   /** Zahájí stavbu lomu – plochy u skal (fortifications.md – Kámen); server místo ověří. */
   const buildQuarry = (position: Position): void => {
     const villageId = viewRef.current?.id;
@@ -176,6 +190,7 @@ export function usePendingSites({
     buildWorkshop,
     buildSacred,
     buildThreshingFloor,
+    buildPier,
     buildQuarry,
   };
 }

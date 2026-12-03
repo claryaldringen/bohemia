@@ -365,6 +365,25 @@ dx, dz)`: `dx` od stěny ven, `dz` podél ní. S variantou rozměrů se příst�
 - **Zatím ne:** výběr zemnice kliknutím, zemnice v cizí mapě a při nájezdu, noc (uhlíř spí
   v zemnici), keře a kameny pod zemnicí se neskrývají.
 
+## Molo ve scéně (boats.md – Molo; plán Monoxyly a molo – Úloha 5)
+
+- `SceneVillage.piers` (`ScenePier` – id = id stavby, `position` = pevný konec na břehu s natočením
+  k vodě, `built`, `progress`, `demolition`; sestavuje `scenePiers` ve `village-view-scene.ts`,
+  bourané molo je staveniště pozpátku jako humno). Kontrola umístění v prohlížeči podle nich zná
+  půdorys (`PlacementVillage.piers`).
+- `scene/pier-layout.ts` – `pierGeometry` (čistá funkce bez Babylonu: paluba `PIER.lengthM ×
+  PIER.widthM` 0,45 m nad hladinou, kůly sahají pod hladinu, paluba začíná tam, kde břeh klesne k její
+  úrovni), `pierStage` (fáze podle průběhu stavby: kůly → nosníky od 1/3 → paluba od 2/3), `piersKey`,
+  `riverWaterY` (hladina řeky u bodu z `riverNetwork` krát `HEIGHT_SCALE`; bez řeky výška terénu).
+  `scene/pier-renderer.ts` (`PierRenderer`) kreslí všechna mola jednou sítí s barvami vrcholů, přestaví
+  se jen při změně `piersKey`; `VillageRenderer.update` ho volá s `village.piers`.
+- `scene/dugout-geometry.ts` – `addDugout` (vydlabaný člun jako síť s barvami vrcholů, přesunutý
+  z ozdobného přístaviště; kreslit ho bude scéna člunů – Úloha 11).
+- Výběr: klik na půdorys `pierFootprint` (`village-picking.ts`, cíl `{ kind: 'pier', id }`),
+  obrys v `selection-highlight.ts`, panel `PierBody` (`selection/pier.tsx` – průběh stavby; Opustit /
+  Zbourat jako u humna).
+- Ukázka `/dev/buildings` – čtverec Molo (`showcasePier`).
+
 ## Humno ve scéně (production-chains.md – Humno, Obilné jámy; úloha 5 výrobních řetězů)
 
 Humno je jen mlat bez přístřešku (Martin 21. 10. 2026), mlátí se **holemi** – cepy se tehdy

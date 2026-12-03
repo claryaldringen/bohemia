@@ -10,6 +10,7 @@
 // cart-layout.ts).
 import {
   ABANDONMENT,
+  PIER,
   CEMETERY,
   MILIR,
   PLAIN_FRAME,
@@ -33,6 +34,7 @@ import type {
   SceneKilnState,
   SceneLabor,
   SceneRoad,
+  ScenePier,
   SceneThreshingFloor,
   SceneVillage,
 } from '../village-view';
@@ -50,6 +52,7 @@ import { STRUCTURE_STAGE_LABELS } from './structure-decay';
 import { plotHouse } from './homestead-layout';
 import { TREE_GROWTH_YEARS, treeGrowth } from './orchard-layout';
 import { penFacing, type Direction, type PenSquare } from './pen-layout';
+import { pierStage } from './pier-layout';
 import { FLOOR_PHASES, floorPhase } from './threshing-floor-layout';
 import type { ConstructionKind } from './village-construction';
 import { CRAFT_MODEL, shedToWorld, workshopModelKeys } from './workshop-layout';
@@ -440,7 +443,15 @@ const SQUARE_M = 15;
 const GROUND_ORIGIN = { x: -55, z: 18 };
 
 export type ShowcaseGroundId =
-  'field' | 'cemetery' | 'orchard' | 'meadow' | 'plowing' | 'legumes' | 'flax' | 'threshing';
+  | 'field'
+  | 'cemetery'
+  | 'orchard'
+  | 'meadow'
+  | 'plowing'
+  | 'legumes'
+  | 'flax'
+  | 'threshing'
+  | 'pier';
 
 export interface ShowcaseGround {
   id: ShowcaseGroundId;
@@ -493,11 +504,27 @@ export const SHOWCASE_GROUNDS: readonly ShowcaseGround[] = [
   ground('flax', 'Len', 4, 3, 2, 2),
   // vedle lnu ob sloupec – humno (production-chains.md – Humno): mlat 8 × 10 m ve čtverci
   ground('threshing', 'Humno', 7, 3, 1, 1),
+  // vedle humna molo (boats.md – Molo): paluba 8 m ve čtverci, stavba po fázích a hotové
+  ground('pier', 'Molo', 9, 3, 1, 1),
 ];
 
 /** Posuvník humna: do poloviny stavba, pak výmlat (stoh roste), na konci plný stoh. */
 const THRESHING_BUILD_TO = 0.5;
 const THRESHING_THRESH_TO = 0.85;
+
+/** Molo ukázky v průběhu `p` posuvníku (celý posuvník je stavba) a popisek fáze. */
+export function showcasePier(
+  square: { x: number; z: number },
+  p: number,
+): { pier: ScenePier; label: string } {
+  // paluba míří k +z od pevného konce uprostřed čtverce
+  const position = { x: square.x, z: square.z - PIER.lengthM / 2, rotation: 0 };
+  const progress = Math.min(1, p / 0.9);
+  const pier = { id: 9602, position, built: progress >= 1, progress };
+  const stage = pierStage(pier);
+  const label = stage.deck ? 'hotové molo' : stage.beams ? 'stavba – nosníky' : 'stavba – kůly';
+  return { pier, label };
+}
 
 /** Humno ukázky v průběhu `p` posuvníku a popisek fáze (stavba – výmlat – po výmlatu). */
 export function showcaseThreshingFloor(
@@ -940,6 +967,7 @@ export function showcaseGrounds(progress: number): {
         : `seč – řádky sena (${Math.round(hay.mown * 100)} %)`;
 
   const threshing = showcaseThreshingFloor(of('threshing').squares[0]!, p);
+  const pier = showcasePier(of('pier').squares[0]!, p);
   const cemetery = of('cemetery').squares;
   const capacity = cemetery.length * CEMETERY.gravesPerSquare;
   const founding = ramp(p, 0, CEMETERY_FOUNDED_AT);
@@ -1000,6 +1028,7 @@ export function showcaseGrounds(progress: number): {
     village: {
       dwellings: [],
       threshingFloors: [threshing.floor],
+      piers: [pier.pier],
       fields: [
         { id: 1, parts },
         { id: 3, parts: legumes },
@@ -1036,6 +1065,7 @@ export function showcaseGrounds(progress: number): {
       legumes: phaseAt(LEGUME_SHOWCASE_PHASES, p).label,
       flax: phaseAt(FLAX_SHOWCASE_PHASES, p).label,
       threshing: threshing.label,
+      pier: pier.label,
     },
   };
 }

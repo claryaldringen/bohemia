@@ -179,9 +179,15 @@ export function followDemolition(
   const kinds = {
     dwelling: ['dwelling'],
     'threshing-floor': ['threshing-floor'],
+    pier: ['pier'],
     sacred: ['idol', 'shrine'],
   } as const;
-  if (target.kind !== 'dwelling' && target.kind !== 'threshing-floor' && target.kind !== 'sacred') {
+  if (
+    target.kind !== 'dwelling' &&
+    target.kind !== 'threshing-floor' &&
+    target.kind !== 'pier' &&
+    target.kind !== 'sacred'
+  ) {
     return null;
   }
   if (targetExists(village, target)) return null;
