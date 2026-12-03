@@ -9,8 +9,10 @@ import {
   SceneCart,
   ScenePloughLegs,
   SceneVillage,
+  type SceneBoat,
   type SceneCraftYard,
 } from './village-view-scene-types';
+import { boatSlot } from './scene/boat-layout';
 import type { VillageCraftSource, VillageCrafts } from './village-view-types';
 import {
   craftSources,
@@ -26,6 +28,16 @@ import {
   ploughBlockEndPart,
   ploughFrontBand,
   villageCarts,
+  BOATS,
+  boatCondition,
+  boatRoute,
+  boatsAway,
+  builtPiers,
+  riverNetwork,
+  riverSpotNear,
+  villageBoats,
+  type RiverNetwork,
+  type RiverSpot,
   CARTS,
   CART_JOBS,
   expeditionCartLoads,
@@ -117,6 +129,18 @@ export function cartBuildStage(progress: number): 1 | 2 | 3 {
   return progress >= CART_BUILD_STAGES.wheels ? 2 : 1;
 }
 
+/**
+ * Fáze rozdělaného člunu u tesaře podle průběhu vydlabání 0–1 (boats.md – Tesař dělá čluny; návrh
+ * Clauda): napřed hrubý kmen na špalcích, od `hollowed` napůl vydlabaný, s hotovou prací celý člun.
+ */
+export const BOAT_BUILD_STAGES = { hollowed: 0.45 } as const;
+
+/** Fáze stavby člunu 1–3 z průběhu vydlabání 0–1 (`BOAT_BUILD_STAGES`). */
+export function boatBuildStage(progress: number): 1 | 2 | 3 {
+  if (progress >= 1 - 1e-9) return 3;
+  return progress >= BOAT_BUILD_STAGES.hollowed ? 2 : 1;
+}
+
 /** Stupeň zásoby 0–3: kolik hranic `steps` množství `kg` dosáhlo. */
 export function yardStage(kg: number, steps: readonly number[]): number {
   return steps.filter((step) => kg >= step).length;
@@ -139,9 +163,19 @@ export function craftYard(
   if (!w) return null;
   if (w.craft === 'carpenter') {
     // rozdělaný vůz roste se dnem výroby (průběh dřevěné práce – workCarpenter v jádru)
-    if (!w.cart) return null;
-    const progress = w.cart.done / CARPENTRY.cartManDays[w.cart.kind];
-    return { cart: { kind: w.cart.kind, stage: cartBuildStage(progress) } };
+    const cart = w.cart
+      ? {
+          cart: {
+            kind: w.cart.kind,
+            stage: cartBuildStage(w.cart.done / CARPENTRY.cartManDays[w.cart.kind]),
+          },
+        }
+      : {};
+    // rozdělaný člun podobně (boats.md – vydlabání `BOATS.carveManDays`)
+    const boat = w.boat
+      ? { boat: { stage: boatBuildStage(w.boat.doneManDays / BOATS.carveManDays) } }
+      : {};
+    return w.cart || w.boat ? { ...cart, ...boat } : null;
   }
   if (w.craft === 'potter') {
     const clay = yardStage(w.clayKg ?? 0, CRAFT_YARD_STEPS.clayKg);
@@ -507,6 +541,113 @@ export function sceneCarts(
       condition: Math.round(cartCondition(c, day) * 10) / 10,
       job,
       ...(goal ? { goal } : {}),
+    };
+  });
+}
+
+/** Hladina řeky v místě osy (interpolace úrovně dvou bodů osy). */
+function spotLevel(net: RiverNetwork, spot: RiverSpot): number {
+  const a = net.axes[spot.river]?.[spot.segment];
+  const b = net.axes[spot.river]?.[spot.segment + 1];
+  if (!a || !b) return 0;
+  return a.level + (b.level - a.level) * spot.t;
+}
+
+/** Jak daleko od cíle jízdy hledáme řeku, ke které člun přistane (m). */
+const BOAT_LANDING_SEARCH_M = 200;
+
+/**
+ * Trasa člunu po řece od kotviště k místu přistání (`SceneBoat.route`): body os po cestě
+ * (`boatRoute`), poslední bod je okraj vody u cíle. `down[i]` – úsek `i` → `i + 1` jede po proudu
+ * (hladina neklesá nahoru; spojky a kotviště počítám po proudu). Bez řeky u cíle nebo bez cesty
+ * po síti null.
+ */
+function boatTrackTo(
+  net: RiverNetwork,
+  moor: { x: number; z: number },
+  goal: { x: number; z: number },
+): { route: { x: number; z: number }[]; down: boolean[] } | null {
+  const from = riverSpotNear(net, moor.x, moor.z, 40);
+  const to = riverSpotNear(net, goal.x, goal.z, BOAT_LANDING_SEARCH_M);
+  if (!from || !to) return null;
+  const path = boatRoute(net, from, to);
+  if (!path) return null;
+  const route = [{ x: moor.x, z: moor.z }, ...path.spots.map((p) => ({ x: p.x, z: p.z }))];
+  const down = [
+    true,
+    ...path.spots.slice(1).map((p, i) => spotLevel(net, path.spots[i]!) >= spotLevel(net, p)),
+  ];
+  route.push({ x: to.bankX, z: to.bankZ });
+  down.push(true);
+  return { route, down };
+}
+
+/**
+ * Čluny vsi pro scénu (boats.md – Monoxyly; plán Monoxyly a molo, Úloha 11): kotví u mola (u
+ * mol v provozu střídavě – `boatSlot`), čluny na dnešní jízdě (podíl práce `haul` s `boat`)
+ * plují po řece k místu práce (cíl jako u vozu – `cartGoalToday`) a zpět, čluny na výpravě
+ * (`TradeExpedition.boats`) odplují po proudu k okraji mapy. Bez mola nebo člunů prázdné.
+ */
+export function sceneBoats(
+  state: VillageState,
+  day: number,
+  landscape: Landscape,
+  fields: SceneVillage['fields'],
+): SceneBoat[] {
+  const boats = villageBoats(state);
+  const piers = builtPiers(state);
+  if (boats.length === 0 || piers.length === 0) return [];
+  const net = riverNetwork(landscape);
+  const away = boatsAway(state);
+  const sorted = [...boats].sort((a, b) => a.id - b.id);
+  const moors = new Map(
+    sorted.map((b, i) => [
+      b.id,
+      boatSlot(piers[i % piers.length]!.position, Math.floor(i / piers.length)),
+    ]),
+  );
+  // jízdy dne: každý podíl práce člunem veze jeden člun (v pořadí id)
+  const idle = sorted.filter((b) => !away.has(b.id));
+  const today = new Map<number, NonNullable<SceneCart['job']>>();
+  for (const share of laborReport(state)?.shares ?? []) {
+    if (share.activity !== 'haul' || !share.boat) continue;
+    const boat = idle.shift();
+    if (!boat) break;
+    today.set(boat.id, {
+      activity: 'haul',
+      target: share.target,
+      load: haulLoad(state, share),
+      ...(share.job === 'stone' && share.construction !== undefined
+        ? { construction: share.construction }
+        : {}),
+    });
+  }
+  return sorted.map((b): SceneBoat => {
+    const moor = moors.get(b.id)!;
+    const base = { id: b.id, condition: Math.round(boatCondition(b, day) * 10) / 10, moor };
+    if (!net) return { ...base, job: null };
+    if (away.has(b.id)) {
+      // výprava: po proudu od kotviště k okraji osy řeky
+      const from = riverSpotNear(net, moor.x, moor.z, 40);
+      const axis = from ? net.axes[from.river] : undefined;
+      if (!from || !axis) return { ...base, job: { activity: 'trade' } };
+      const tail = axis.slice(from.segment + 1).map((v) => ({ x: v.x, z: v.z }));
+      const route = [{ x: moor.x, z: moor.z }, { x: from.x, z: from.z }, ...tail];
+      return {
+        ...base,
+        job: { activity: 'trade' },
+        ...(route.length >= 2 ? { route, down: route.slice(1).map(() => true) } : {}),
+      };
+    }
+    const job = today.get(b.id);
+    if (!job) return { ...base, job: null };
+    const goal = cartGoalToday(state, landscape, 'two-wheel', job, fields);
+    const at = goal?.from ?? goal?.to ?? goal?.anyOf?.[0];
+    const track = at ? boatTrackTo(net, moor, at) : null;
+    return {
+      ...base,
+      job: { activity: 'haul', load: job.load },
+      ...(track ?? {}),
     };
   });
 }

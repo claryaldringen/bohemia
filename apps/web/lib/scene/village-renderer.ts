@@ -35,6 +35,7 @@ import { WeddingRenderer } from './wedding-renderer';
 import { ChurchSiteRenderer } from './church-site-renderer';
 import { OreSiteRenderer } from './ore-sites';
 import { GrainPitRenderer } from './grain-pits';
+import { BoatRenderer } from './boat-renderer';
 import { PierRenderer } from './pier-renderer';
 import { riverWaterY } from './pier-layout';
 import { ThreshingFloorRenderer } from './threshing-floor-renderer';
@@ -272,6 +273,8 @@ export class VillageRenderer {
   private readonly threshing: ThreshingFloorRenderer;
   /** Mola vsi (boats.md – Molo): kůly, nosníky a paluba podle průběhu stavby. */
   private readonly piers: PierRenderer;
+  /** Čluny u mola a na řece (boats.md – boat-layout.ts). */
+  private readonly boats: BoatRenderer;
   /** Dvory kovárny a hrnčíře – redukční pec, houba, hřivny, jáma s hlínou (craft-yard-renderer.ts). */
   private readonly craftYards: CraftYardRenderer;
   private readonly wares: WaresRenderer;
@@ -375,6 +378,9 @@ export class VillageRenderer {
       groundHeight: context.groundHeight,
       waterY: riverWaterY(context.landscape, (x, z) => context.groundHeight(x, z)),
     });
+    this.boats = new BoatRenderer(scene, {
+      waterY: riverWaterY(context.landscape, (x, z) => context.groundHeight(x, z)),
+    });
     this.craftYards = new CraftYardRenderer(scene, { decalHeight: context.decalHeight });
     this.wares = new WaresRenderer(scene, {
       groundHeight: context.groundHeight,
@@ -464,6 +470,7 @@ export class VillageRenderer {
     const floorDecals = this.updateThreshingFloors(village.threshingFloors ?? []);
     const floors = this.threshing.update(village.threshingFloors ?? []) || floorDecals;
     const piers = this.piers.update(village.piers ?? []);
+    const boats = this.boats.update(village.boats ?? []);
     const quarryGrounds = this.updateQuarryGrounds(village.quarries ?? []);
     const ruins = this.updateRuins(village.ruins ?? []);
     const yards = this.craftYards.update(craftYardViews(village.dwellings));
@@ -513,6 +520,7 @@ export class VillageRenderer {
       remnants ||
       floors ||
       piers ||
+      boats ||
       quarryGrounds ||
       yards ||
       wares
@@ -745,10 +753,12 @@ export class VillageRenderer {
     const animals = this.penAnimals.animate(nowMs, camera, frozen);
     const teams = this.teams.animate(nowMs, camera, frozen);
     const carts = this.carts.animate(nowMs, camera, frozen);
+    // čluny plují ve skutečném čase, překresluje se jen dokud se některý hýbe
+    const boats = this.boats.animate(nowMs, false, frozen);
     // brázda za rádlem přibývá s trasou spřežení (ladicí orba za herní den)
     const furrows =
       this.ploughDay !== null && !frozen && this.fields.setFurrows(this.teams.furrows(nowMs));
-    return animals || teams || carts || furrows;
+    return animals || teams || carts || boats || furrows;
   }
 
   /**
@@ -1118,6 +1128,7 @@ export class VillageRenderer {
     this.grainPits.dispose();
     this.threshing.dispose();
     this.piers.dispose();
+    this.boats.dispose();
     this.craftYards.dispose();
     this.wares.dispose();
     this.plots.dispose();
@@ -2134,7 +2145,8 @@ function carpenterYardViews(dwellings: SceneVillage['dwellings']): CraftYardView
 
 function craftYardViews(dwellings: SceneVillage['dwellings']): CraftYardView[] {
   return dwellings.flatMap((d): CraftYardView[] =>
-    d.built && (d.craft === 'smith' || d.craft === 'potter')
+    d.built &&
+    (d.craft === 'smith' || d.craft === 'potter' || (d.craft === 'carpenter' && d.yard?.boat))
       ? [
           {
             id: d.id,

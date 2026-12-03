@@ -32,6 +32,7 @@ import {
 } from './village-view-roads';
 import {
   plantedSaplingViews,
+  sceneBoats,
   sceneCarts,
   withStoneCartHeaps,
   sceneBurnerCamps,
@@ -296,6 +297,7 @@ export function sceneVillage(
   const forts = sceneFortifications(state, landscape, day);
   const home = wagonHome(state);
   const carts = sceneCarts(state, day, landscape, fields);
+  const boats = sceneBoats(state, day, landscape, fields);
   const ploughLegs = scenePloughLegs(state, fields);
   const hayMeadows = hayMeadowLooks(state, day).map((view): SceneHayMeadow => {
     const center = tileCenterWorld(landscape, view.cell.x, view.cell.y);
@@ -437,6 +439,7 @@ export function sceneVillage(
           }),
         }
       : {}),
+    ...(boats.length > 0 ? { boats } : {}),
     ...(ploughLegs ? { ploughLegs } : {}),
     ...(earthworks.length > 0 ? { earthworks } : {}),
     ...(fortifications.length > 0 ? { fortifications } : {}),

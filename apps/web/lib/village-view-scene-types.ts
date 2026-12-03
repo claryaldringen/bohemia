@@ -465,6 +465,11 @@ export interface SceneVillage {
    */
   carts?: SceneCart[];
   /**
+   * Čluny vsi (boats.md – Monoxyly): kotví u mola, dnešní jízdu plují po řece (`route`), na
+   * výpravě odplují k okraji mapy. Bez mola a bez člunů chybí.
+   */
+  boats?: SceneBoat[];
+  /**
    * Cesty spřežení dne (oxen.md – Spřežení zůstane na poli): výjezd nebo přesun k bloku a návrat
    * do ohrady, jen ve dny, kdy k nim došlo. Bez cest chybí – spřežení je na poli (nebo doma).
    */
@@ -640,6 +645,12 @@ export interface SceneCraftYard {
    * na kování); stupně `CART_BUILD_STAGES` ve village-view-crafts.ts. Bez údaje vůz nevzniká.
    */
   cart?: { kind: CartKind; stage: 1 | 2 | 3 };
+  /**
+   * Tesař: rozdělaný monoxyl u dílny po fázích (boats.md – Tesař dělá čluny) – 1 kmen na špalcích,
+   * 2 napůl vydlabaný, 3 hotový (`boatBuildStage` ve village-view-crafts.ts). Bez údaje člun
+   * nevzniká.
+   */
+  boat?: { stage: 1 | 2 | 3 };
 }
 
 /** Rudiště kováře ve scéně (crafts.md – Uhlí a ruda kováře). */
@@ -660,6 +671,23 @@ export interface SceneOrePit {
   kg: number;
   overgrowth: number;
   clay?: true;
+}
+
+/**
+ * Člun ve scéně (boats.md – Monoxyly; plán Monoxyly a molo, Úloha 11): kotviště u mola (`moor` –
+ * střed člunu a natočení podél mola) a dnešní jízda. Bez `route` stojí u mola. Trasu spočítal
+ * server z uložené sítě řek (`boatRoute`): body od mola k místu přistání, `down[i]` = úsek
+ * `i` → `i + 1` jede po proudu (rychleji). Člun na výpravě (`trade`) pluje jen ven po proudu
+ * k okraji mapy a zmizí.
+ */
+export interface SceneBoat {
+  id: number;
+  /** Stav člunu 0–1 po desetinách (opotřebení – po BOATS.lifespanYears doslouží). */
+  condition: number;
+  moor: { x: number; z: number; rotation: number };
+  job: { activity: 'haul' | 'trade'; load?: CartLoad } | null;
+  route?: { x: number; z: number }[];
+  down?: boolean[];
 }
 
 /** Vůz ve scéně (wagons.md – Vůz). */
@@ -854,6 +882,8 @@ export interface SceneExpedition {
   line?: { x: number; z: number }[];
   porters: number;
   carts: number[];
+  /** Čluny výpravy (`TradeExpedition.boats`) – jede-li člunem, nejdou po stezce nosiči ani vozy. */
+  boats?: number[];
   cartCrew: number;
   /** Kolikrát vozy výpravy jedou tam a zpět; `progress` a `rate` platí pro právě běžící jízdu. */
   trips?: number;

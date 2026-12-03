@@ -9,6 +9,8 @@ import {
 } from '@bohemia/game';
 import type { SceneCraftYard } from '../village-view';
 import type { ColoredGeometry, HeightFn } from './ore-site-layout';
+import { addBox } from './premium-sites-layout';
+import { DUGOUT_COLORS, DUGOUT_SIZE, addDugout } from './dugout-geometry';
 import { localToWorld, shapedToWorld, type Point } from './village-layout';
 import { PORCH_FRONT_M, shedOrigin, type CraftSpot, type WorkshopVent } from './workshop-layout';
 
@@ -71,9 +73,18 @@ export interface CraftYardView {
   yard?: SceneCraftYard;
 }
 
+/**
+ * Rozdělaný člun před dílnou tesaře (boats.md – Tesař dělá čluny; návrh Clauda): střed a směr
+ * podél vchodu (+x) – za rozdělaným vozem (`CARPENTER_CART`), ve vyklízené ploše dílny.
+ */
+export const CARPENTER_BOAT = { lx: 1.5, lz: 10.2, dx: 1, dz: 0 } as const;
+/** Výška špalků pod rozdělaným člunem (m). */
+const BOAT_TRESTLE_M = 0.35;
+
 /** Má dílna dvůr ve scéně? Kovárna vždy (pec stojí), hrnčíř jen s jámou nebo šlapáním. */
 export function hasCraftYard(view: Pick<CraftYardView, 'craft' | 'yard'>): boolean {
   if (view.craft === 'smith') return true;
+  if (view.craft === 'carpenter') return view.yard?.boat !== undefined;
   return view.craft === 'potter' && ((view.yard?.clay ?? 0) > 0 || !!view.yard?.treading);
 }
 
@@ -98,6 +109,7 @@ export function craftYardsKey(views: readonly CraftYardView[]): string {
         y.bloom ?? 0,
         y.bars ?? 0,
         y.clay ?? 0,
+        y.boat?.stage ?? 0,
       ].join(':');
     })
     .join('|');
@@ -381,6 +393,43 @@ function clayPit(out: ColoredGeometry, view: CraftYardView, height: HeightFn): v
   disc(out, c, r - 0.04, base + level, stage > 0 ? CLAY_LIGHT : EARTH_DARK, surface, 16);
 }
 
+/**
+ * Rozdělaný člun tesaře na dvou špalcích: 1 hrubý kmen, 2 kmen s vydlabaným žlabem (tmavý vnitřek
+ * nahoře), 3 hotový člun (`addDugout`).
+ */
+function carpenterBoat(out: ColoredGeometry, view: CraftYardView, height: HeightFn): void {
+  const stage = view.yard?.boat?.stage;
+  if (!stage) return;
+  const [x, z] = at(view, CARPENTER_BOAT.lx, CARPENTER_BOAT.lz);
+  const d = direction(view, CARPENTER_BOAT.dx, CARPENTER_BOAT.dz);
+  const angle = Math.atan2(d.x, d.z);
+  const base = height(x, z);
+  const length = DUGOUT_SIZE.lengthM;
+  for (const k of [-0.3, 0.3]) {
+    addBox(
+      out,
+      x + d.x * length * k,
+      base + BOAT_TRESTLE_M / 2,
+      z + d.z * length * k,
+      0.25,
+      BOAT_TRESTLE_M,
+      1.1,
+      angle + Math.PI / 2,
+      WOOD,
+    );
+  }
+  const y = base + BOAT_TRESTLE_M;
+  if (stage === 3) {
+    addDugout(out, x, y, z, angle);
+    return;
+  }
+  // kmen: hrubý hranol, od druhé fáze s vydlabaným pruhem nahoře
+  addBox(out, x, y + 0.4, z, 0.8, 0.8, length, angle, DUGOUT_COLORS.hull);
+  if (stage === 2) {
+    addBox(out, x, y + 0.78, z, 0.5, 0.06, length * 0.8, angle, DUGOUT_COLORS.inside);
+  }
+}
+
 /** Síť dvorů dílen (kovárny a hrnčíři) – jedna síť s barvami vrcholů. */
 export function craftYardGeometry(
   views: readonly CraftYardView[],
@@ -389,7 +438,9 @@ export function craftYardGeometry(
   const out: ColoredGeometry = { positions: [], colors: [], indices: [] };
   for (const view of views) {
     if (!hasCraftYard(view)) continue;
-    if (view.craft === 'smith') {
+    if (view.craft === 'carpenter') {
+      carpenterBoat(out, view, height);
+    } else if (view.craft === 'smith') {
       bloomery(out, view, height);
       bellows(out, view, height);
       bloomLumps(out, view, height);

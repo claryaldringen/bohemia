@@ -372,17 +372,40 @@ dx, dz)`: `dx` od stěny ven, `dz` podél ní. S variantou rozměrů se příst�
   bourané molo je staveniště pozpátku jako humno). Kontrola umístění v prohlížeči podle nich zná
   půdorys (`PlacementVillage.piers`).
 - `scene/pier-layout.ts` – `pierGeometry` (čistá funkce bez Babylonu: paluba `PIER.lengthM ×
-  PIER.widthM` 0,45 m nad hladinou, kůly sahají pod hladinu, paluba začíná tam, kde břeh klesne k její
+PIER.widthM` 0,45 m nad hladinou, kůly sahají pod hladinu, paluba začíná tam, kde břeh klesne k její
   úrovni), `pierStage` (fáze podle průběhu stavby: kůly → nosníky od 1/3 → paluba od 2/3), `piersKey`,
   `riverWaterY` (hladina řeky u bodu z `riverNetwork` krát `HEIGHT_SCALE`; bez řeky výška terénu).
   `scene/pier-renderer.ts` (`PierRenderer`) kreslí všechna mola jednou sítí s barvami vrcholů, přestaví
   se jen při změně `piersKey`; `VillageRenderer.update` ho volá s `village.piers`.
 - `scene/dugout-geometry.ts` – `addDugout` (vydlabaný člun jako síť s barvami vrcholů, přesunutý
-  z ozdobného přístaviště; kreslit ho bude scéna člunů – Úloha 11).
+  z ozdobného přístaviště; kreslí ho `BoatRenderer` a dílna tesaře – Molo a čluny níž).
 - Výběr: klik na půdorys `pierFootprint` (`village-picking.ts`, cíl `{ kind: 'pier', id }`),
   obrys v `selection-highlight.ts`, panel `PierBody` (`selection/pier.tsx` – průběh stavby; Opustit /
   Zbourat jako u humna).
 - Ukázka `/dev/buildings` – čtverec Molo (`showcasePier`).
+
+### Molo a čluny (boats.md – Monoxyly; plán Monoxyly a molo – Úloha 11)
+
+- `SceneVillage.boats` (`SceneBoat` – `id`, `condition`, `moor` = kotviště, `job` = dnešní jízda,
+  `route` + `down`) sestavuje `sceneBoats` ve `village-view-crafts.ts` (jen ves s hotovým molem a
+  čluny): čluny doma v pořadí id střídavě u mol v provozu (`boatSlot`), podíl práce `haul` s `boat`
+  vezme jeden volný člun, cíl jízdy dává `cartGoalToday` jako u vozu, trasa je `boatRoute` po síti
+  řek (`riverNetwork`) od kotviště k okraji vody u cíle (`down[i]` = úsek `i → i + 1` jede po
+  proudu podle hladiny osy); člun na výpravě (`boatsAway`) pluje po proudu k okraji osy řeky.
+- `scene/boat-layout.ts` – `boatSlot` (kotviště `k`-tého člunu u mola: bokem k palubě před špicí,
+  strany střídavě, další vedle prvních), `boatAt(boat, nowS)` (čistá funkce času: po proudu
+  `BOATS.downMps`, proti `BOATS.upMps` ve skutečném čase; na konci trasy stání `BOAT_DWELL_S`,
+  oběh tam–stání–zpět–stání s posunem podle `id`; člun výpravy po doplutí mimo mapu – null),
+  `boatsMove`, `boatsKey`. `scene/boat-renderer.ts` (`BoatRenderer`) – jedna šablona sítě z
+  `addDugout` a kopie se sdílenou geometrií pro každý člun; `animate` (volá ho `animateOxen`) člun
+  jen posune a natočí na hladinu (`riverWaterY`) a vrací true jen dokud se některý hýbe
+  (`needsRender`); při omezeném pohybu čluny stojí u mola. Síť se přestaví jen při změně `boatsKey`.
+- Rozdělaný člun u tesaře: `SceneCraftYard.boat` (`boatBuildStage` ve `village-view-crafts.ts`: 1
+  kmen na špalcích, od `BOAT_BUILD_STAGES.hollowed` vydlabaný žlab, 3 hotový člun), kreslí ho
+  `craft-yard-layout.ts` (`CARPENTER_BOAT` za rozdělaným vozem, `carpenterBoat`; dvůr tesaře s
+  člunem má `hasCraftYard`).
+- Výprava člunem (`caravan-view.ts`, `SceneExpedition.boats`): karavana nemá nosiče ani vozy a nenese
+  zboží – lidé jedou na člunu, který kreslí `BoatRenderer`.
 
 ## Humno ve scéně (production-chains.md – Humno, Obilné jámy; úloha 5 výrobních řetězů)
 

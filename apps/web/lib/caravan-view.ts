@@ -27,6 +27,14 @@ import {
 import { expeditionToday } from './manor-view';
 import type { SceneExpedition } from './village-view';
 
+/**
+ * Výprava plující člunem (boats.md – Vozí všechno, co vůz): lidé jedou na člunu, který kreslí
+ * scéna čluny (`sceneBoats`), po stezce nejdou nosiči ani vozy – karavana nese jen údaje o cestě.
+ */
+function byBoat(e: Pick<TradeExpedition, 'boats'>): boolean {
+  return (e.boats?.length ?? 0) > 0;
+}
+
 /** Kdo odešel s výpravou (výprava uložená dřív nemá `members` – dospělí střídavě muž a žena). */
 function leavingOf(e: TradeExpedition, day: number): SceneExpedition['leaving'] {
   const give = e.givePeople;
@@ -102,12 +110,13 @@ function marketCaravan(
     id: e.id,
     trailId: null,
     line: purchaseLine(state, purchaseRoute(state, e.destination?.firstStep ?? e.direction, null)),
-    porters: e.porters,
-    carts: [...(e.carts ?? [])],
+    porters: byBoat(e) ? 0 : e.porters,
+    carts: byBoat(e) ? [] : [...(e.carts ?? [])],
+    ...(byBoat(e) ? { boats: [...e.boats!] } : {}),
     cartCrew: CARTS.tradeCrew,
     leaving: [],
     coming: [],
-    carriesOut: carries(e.give),
+    carriesOut: !byBoat(e) && carries(e.give),
     carriesBack: false,
     ...(Object.keys(e.give).some(isCattleGood)
       ? { cattle: { out: herdOf(e.give), back: herdOf({}) } }
@@ -144,16 +153,17 @@ function tradeCaravans(state: VillageState): SceneExpedition[] {
       id: e.id,
       trailId: shipment ? null : e.trailId,
       ...(shipment ? { line: purchaseLine(state, purchaseRoute(state, e.direction, null)) } : {}),
-      porters: e.porters,
-      carts: [...(e.carts ?? [])],
+      porters: byBoat(e) ? 0 : e.porters,
+      carts: byBoat(e) ? [] : [...(e.carts ?? [])],
+      ...(byBoat(e) ? { boats: [...e.boats!] } : {}),
       cartCrew: CARTS.tradeCrew,
       ...(trips > 1 ? { trips } : {}),
-      leaving: trip === 0 ? leavingOf(e, day) : [],
-      coming: (trip === trips - 1 ? coming : []).flatMap((p) =>
+      leaving: trip === 0 && !byBoat(e) ? leavingOf(e, day) : [],
+      coming: (trip === trips - 1 && !byBoat(e) ? coming : []).flatMap((p) =>
         p.members.map((m) => ({ sex: m.sex, age: m.ageYears })),
       ),
-      carriesOut: carries(e.give),
-      carriesBack: shipment ? false : carries(e.get),
+      carriesOut: !byBoat(e) && carries(e.give),
+      carriesBack: shipment || byBoat(e) ? false : carries(e.get),
       // dobytek jde po svých – prodaný tam, koupený zpátky (trade.md – Dobytek ve třech druzích)
       ...(Object.keys({ ...e.give, ...e.get }).some(isCattleGood)
         ? { cattle: { out: herdOf(e.give), back: herdOf(e.get) } }
