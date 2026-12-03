@@ -15,6 +15,7 @@ export * from './rules-roads';
 export * from './rules-livestock';
 export * from './rules-buildings';
 export * from './rules-crafts';
+export * from './rules-boats';
 export * from './rules-trade';
 export * from './rules-market';
 export * from './rules-merchants';

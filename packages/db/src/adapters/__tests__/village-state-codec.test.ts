@@ -65,6 +65,23 @@ describe('kodek stavu vsi', () => {
     ]);
   });
 
+  it('čluny, mola a rozdělaný člun tesaře jdou kodekem beze změny (boats.md)', () => {
+    const state = village();
+    state.boats = [{ id: 1, builtDay: 10 }];
+    state.piers = [
+      { id: 1, position: { x: 3.5, z: -8.25, rotation: 1.1 }, builtDay: 9 },
+      { id: 2, position: { x: 4, z: 2, rotation: 0 }, builtDay: 12, disusedDay: 40 },
+    ];
+    state.crafts = {
+      ...state.crafts,
+      workshops: [{ craft: 'carpenter', boat: { startedDay: 11, doneManDays: 7.5 } }],
+    } as unknown as VillageState['crafts'];
+    const back = roundTrip(state);
+    expect(JSON.stringify(back)).toBe(JSON.stringify(state));
+    expect(back.boats).toEqual(state.boats);
+    expect(back.piers).toEqual(state.piers);
+  });
+
   it('zlato, kapacita šperkaře a vyrýžované gramy jdou kodekem beze změny (gold.md)', () => {
     const state = village();
     state.gold = 12.75;

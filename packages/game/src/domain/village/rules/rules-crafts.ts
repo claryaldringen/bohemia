@@ -376,7 +376,7 @@ export const CARPENTRY = {
     dvorec: 0.6,
     'dvorec-srub': 0.75,
   },
-  woodShare: { pen: 0.4, ard: 1, idol: 0.8, shrine: 0.3, road: 0.3, repair: 0.3 },
+  woodShare: { pen: 0.4, pier: 0.8, ard: 1, idol: 0.8, shrine: 0.3, road: 0.3, repair: 0.3 },
 } as const satisfies {
   cartManDays: Record<CartKind, number>;
   cartLogs: Record<CartKind, number>;

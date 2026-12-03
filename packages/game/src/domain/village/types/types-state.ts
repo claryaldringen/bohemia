@@ -7,6 +7,7 @@ import type {
   LastingNotice,
   LastingNoticeState,
 } from './types-chronicle';
+import type { Boat, Pier } from './types-boats';
 import type { StewardState } from './types-steward';
 import type { WaresState } from './types-wares';
 import type { Church, Lodge } from './types-masonry';
@@ -769,6 +770,10 @@ export interface VillageState {
   orders?: PlacedOrder[];
   /** Vozy vsi (wagons.md – Vůz) – vyrábí je tesař; chybí = žádné. */
   carts?: Cart[];
+  /** Monoxyly vsi (boats.md) – vyrábí je tesař; chybí = žádný. */
+  boats?: Boat[];
+  /** Dostavěná mola (boats.md – Molo jen u vsi); chybí = žádné. */
+  piers?: Pier[];
   /**
    * Nejnižší id, které smí dostat příští vůz (markets.md – Rozhodnutí plánu 3, bod 4): vůz prodaný
    * na trhu své id nepustí zpět. Vzniká prodejem vozu; chybí = největší id + 1.

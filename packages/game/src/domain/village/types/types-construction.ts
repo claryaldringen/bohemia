@@ -22,6 +22,8 @@ export type ConstructionKind =
   | SacredBuildingKind
   /** Ohrada s přístřeškem (oxen.md) – čtverec v `penId`. */
   | 'pen'
+  /** Molo (boats.md – Molo jen u vsi) – stavba se polohou v `position`, dřevo předem. */
+  | 'pier'
   /** Rádlo pro výcvik spřežení v ohradě `penId` (oxen.md – 1 strom a 5 člověkodní). */
   | 'ard'
   /** Vylepšení pevné cesty `roadIds` na stupeň `roadGrade` (roads.md – Vylepšení cesty). */

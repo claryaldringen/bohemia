@@ -810,6 +810,15 @@ describe('buildVillageView', () => {
           },
         },
       },
+      // molo (boats.md – Molo jen u vsi) – 30 čd a 4 stromy předem, osadníci ne
+      pier: {
+        laborManDays: 30,
+        perHa: false,
+        perSquare: false,
+        upfront: [{ resource: 'wood', amount: 4, missing: 4 }],
+        blocked: null,
+        affordable: false,
+      },
       // humno (production-chains.md – Humno) – jen mlat, 20 čd bez dřeva, osadníci ne
       'threshing-floor': {
         laborManDays: 20,

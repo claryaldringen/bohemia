@@ -293,6 +293,11 @@ export interface Workshop {
    */
   cart?: { kind: CartKind; done: number } | null;
   /**
+   * Tesař: rozdělaný monoxyl (boats.md – Tesař dělá čluny, návrh Clauda jako `cart`) – den začátku
+   * a odvedená práce (čd, hotový při BOATS.carveManDays); bez údaje nebo null žádný.
+   */
+  boat?: { startedDay: number; doneManDays: number } | null;
+  /**
    * Tesař: pokrytí dřevěné práce staveb tesaři posledního odsimulovaného dne 0–1 (wagons.md –
    * Tesař, pomoc stavbám) – panel dílny; bez údaje 0.
    */

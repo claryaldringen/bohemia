@@ -166,6 +166,14 @@ const view = (overrides: Partial<VillageView> = {}): VillageView => ({
       blocked: null,
       affordable: true,
     },
+    pier: {
+      laborManDays: 30,
+      perHa: false,
+      perSquare: false,
+      upfront: [{ resource: 'wood', amount: 4, missing: 0 }],
+      blocked: null,
+      affordable: true,
+    },
     'threshing-floor': {
       laborManDays: 75,
       perHa: false,

@@ -342,6 +342,16 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   vítězného plánu z `LaborShare.fourWheel` a jeho uložená jízda `storedWaterCartDrive`) – pěšky pro
   ni chodí méně lidí (Postavy – Provoz na cestách).
 
+- **Monoxyly a molo** ([boats.md](../design/boats.md); plán `docs/superpowers/plans/2026-11-28-boats.md`,
+  Úloha 1 – zatím jen čísla a stav, pravidla přibývají v dalších úlohách): čísla jsou v
+  `rules/rules-boats.ts` – `BOATS` (náklad 400 kg jako dvoukolák, posádka 1, po proudu 1,7 m/s,
+  proti proudu 0,6 m/s, vydlabání 20 čd, 1 kmen, dosah ke břehu `bankReachM` = `CARTS.reachM`),
+  `PIER` (30 čd, 4 stromy předem, 8 × 1,9 m) a `BOAT_DEMAND` (strop 12 člunů, zkouška do 64),
+  podíl dřevěné práce mola `CARPENTRY.woodShare.pier` 0,8. Stav vsi: `VillageState.boats`
+  (`Boat` – `id`, `builtDay`) a `VillageState.piers` (`Pier` – poloha, `builtDay`, `disusedDay`)
+  v `types/types-boats.ts`, obojí volitelné a chybí, dokud ves nemá; rozdělaný člun tesaře je
+  `Workshop.boat` (`startedDay`, `doneManDays`). Molo je stavba `'pier'` (`BuildKind`,
+  `ConstructionKind`, cena `BUILD_COSTS.pier` jako ohrada). Ves bez mola a člunů simuluje beze změny.
 - **Výroba na zakázku** (markets.md – Rozhodnutí plánu 3, bod 6; village-trade.md – Zakázky):
   řemeslník vyrábí do vlastní potřeby plus živé zakázky (`orderTargets`). Kovář – `smithIronDeficit`
   bere `toolNeedKg + zakázky nástrojů` a `smithBarsTargetKg + zakázky hřiven` (tím i `workSmith`,

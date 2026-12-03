@@ -1,5 +1,6 @@
 import type { ObstacleLayer } from '../../landscape';
 import { PEN } from '../livestock/oxen';
+import { PIER } from '../rules/rules-boats';
 import { NO_CRAFTS, foundingCostPerHa } from '../core/productivity';
 import {
   CEMETERY,
@@ -44,6 +45,7 @@ export type BuildKind =
   | 'orchard'
   | SacredBuildingKind
   | 'pen'
+  | 'pier'
   | 'threshing-floor'
   | 'quarry';
 
@@ -137,6 +139,8 @@ export const BUILD_COSTS: Record<BuildKind, BuildCost> = {
   },
   // oxen.md – Ohrada: 40 člověkodní (i s kácením blízkého lesa) a 6 stromů
   pen: { laborManDays: PEN.laborManDays, perHa: false, upfront: { wood: PEN.trees } },
+  // boats.md – Molo (vzor ohrady): dřevo předem, osadníci ne
+  pier: { laborManDays: PIER.laborManDays, perHa: false, upfront: { wood: PIER.trees } },
   // production-chains.md – Humno: jen mlat, 20 člověkodní a žádné dřevo
   'threshing-floor': {
     laborManDays: HUMNO.laborManDays,
