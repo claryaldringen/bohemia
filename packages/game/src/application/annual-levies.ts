@@ -32,7 +32,13 @@ import type { Loan, LoanRepository } from './loans';
 import type { NegotiationRepository } from './negotiations';
 import type { NoticeRepository } from './notices';
 import { playerDays, type PlayerDayOf, type PlayerTimeDeps } from './player-time';
-import { SHIPMENT_RACE, sendCorvee, sendShipment, type ShipmentDeps } from './shipments';
+import {
+  SHIPMENT_RACE,
+  sendCorvee,
+  sendShipment,
+  shipmentRiver,
+  type ShipmentDeps,
+} from './shipments';
 import type { Vassalage, VassalageRepository } from './vassalages';
 
 // Roční Odvody (vassalage.md – Roční dialog 1. 11.): každý herní rok 1. 11. se vazalovi s domluvenou
@@ -385,7 +391,13 @@ async function dialogViews(
     const spares = own.map((village) => ({
       id: village.id,
       spare: houseSpare(
-        [{ state: village.state as never, cell: village.cell }],
+        [
+          {
+            state: village.state as never,
+            cell: village.cell,
+            river: shipmentRiver(deps.shipments, village.cell, targetCell ?? village.cell),
+          },
+        ],
         targetCell ?? village.cell,
         noMacroGoods(),
       ),
@@ -519,7 +531,13 @@ async function repayView(
   const spares = own.map((village) => ({
     id: village.id,
     spare: houseSpare(
-      [{ state: village.state as never, cell: village.cell }],
+      [
+        {
+          state: village.state as never,
+          cell: village.cell,
+          river: shipmentRiver(deps.shipments, village.cell, targetCell ?? village.cell),
+        },
+      ],
       targetCell ?? village.cell,
       noMacroGoods(),
     ),
@@ -575,7 +593,13 @@ async function tradeView(
   const spares = own.map((village) => ({
     id: village.id,
     spare: houseSpare(
-      [{ state: village.state as never, cell: village.cell }],
+      [
+        {
+          state: village.state as never,
+          cell: village.cell,
+          river: shipmentRiver(deps.shipments, village.cell, targetCell ?? village.cell),
+        },
+      ],
       targetCell ?? village.cell,
       noMacroGoods(),
     ),

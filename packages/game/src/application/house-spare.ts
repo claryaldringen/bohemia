@@ -5,6 +5,7 @@ import { houseSpare } from '../domain/vassalage/transport';
 import type { HouseRepository } from './houses';
 import type { SettlementRepository } from './settlements';
 import type { VassalageRepository } from './vassalages';
+import { shipmentRiver } from './shipments';
 import type { VillageRepository } from './villages';
 import type { WorldDirectory } from './world-directory';
 
@@ -17,6 +18,8 @@ export interface HouseSpareDeps {
   villages: Pick<VillageRepository, 'listBySettlement' | 'find'>;
   worldDirectory: Pick<WorldDirectory, 'entriesOf'>;
   vassalages: Pick<VassalageRepository, 'activeOf'>;
+  /** Seed světa – řeka kostry k cíli (člun doveze víc); chybí = po zemi. */
+  worldSeed?: number;
 }
 
 export type HouseSpareResult = { ok: true; spare: MacroSpare } | { ok: false; reason: string };
@@ -54,10 +57,8 @@ export async function houseSpareOutlook(
   for (const settlement of await deps.settlements.listActive(input.playerId)) {
     if (!settlement.worldCell) continue;
     for (const village of await deps.villages.listBySettlement(settlement.id)) {
-      villages.push({
-        state: village.state,
-        cell: { x: settlement.worldCell.x, y: settlement.worldCell.y },
-      });
+      const from = { x: settlement.worldCell.x, y: settlement.worldCell.y };
+      villages.push({ state: village.state, cell: from, river: shipmentRiver(deps, from, cell) });
     }
   }
 

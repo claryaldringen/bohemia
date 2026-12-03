@@ -97,6 +97,7 @@ async function main(): Promise<void> {
   const offsets = createTimeOffsetRepository(db);
   const worldShipments = {
     shipments: gameDeps.shipments,
+    worldSeed: gameDeps.worldSeed,
     villages: gameDeps.villages,
     settlements: gameDeps.settlements,
     locks,
@@ -216,6 +217,7 @@ async function main(): Promise<void> {
             loadVillage: loadDomainVillage,
             shipments: {
               shipments: gameDeps.shipments,
+              worldSeed: gameDeps.worldSeed,
               villages: gameDeps.villages,
               settlements: gameDeps.settlements,
               locks,

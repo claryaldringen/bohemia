@@ -63,6 +63,20 @@ Z dnešních zásob (nejvíc vypovídá 1. 11. po výmlatu) nad pojistku vsi (n�
 
 Funkce nemění vstupní stav (test). Výhled se počítá jen při otevření formuláře nebo dialogu.
 
+**Po řece (boats.md – Vozí všechno, co vůz; plán Monoxyly a molo – úloha 10b).** `transportLimit`
+a `HouseVillage` mají volitelnou řeku `river` (`RiverPath` z `riverBetween`; `shipmentRiver`
+v `application/shipments.ts` ji počítá ze seedu světa `ShipmentDeps.worldSeed`, `houseSpareOutlook`
+a dialogy Odvody ji předávají `houseSpare`). Bez ní bit po bitu jako dosud.
+
+- `boatShipmentDays(cells, river)` – dny cesty člunem (návrh Clauda): chůze `travelDaysPerCell` ×
+  políčka řeky přepočtená rychlostí člunu ve směru (`BOATS.downMps` / `upMps`), `arrive` aspoň den;
+  null, když by člun dorazil později než nosiči, nebo se vrátil později než nosiči pěšky (proti
+  proudu na dlouhou cestu) – pak jede zásilka po zemi.
+- `boatTransportLimit` – čluny doma (`tradeHomeBoats`, molo v provozu) nejvýš tolik, na kolik stačí
+  společná práce vsi za měsíc (veslař na člun po celou cestu tam a zpět), jednou cestou po
+  `BOATS.loadKg`; jen obilí, seno, klády a kámen (dobytek, koně a lidé člunem nejdou). `transportLimit`
+  s řekou = větší z meze po zemi (`landTransportLimit`) a meze člunů u každého zboží.
+
 ## Změřeno (6. 11. 2026)
 
 `villageSpare` na kopii Vlkova z vývojové DB (den 131 860, 25 lidí, 3 MB stavu): **medián 13,4 ms**
@@ -136,6 +150,15 @@ trailId: -1, give, porters, days = 4 × cells, cost = porters × days }` – nos
   stezky po čáře od vsi ke kraji mapy ve směru `destination.firstStep` (`purchaseRoute`,
   `purchaseLine`); lidé a dobytek jdou jen tam, zpět nosiči bez nákladu, bez `trip` (jméno cílové vsi
   scéna nezná).
+
+- **Člunem** (`dispatchShipment` – vstup `river`, `boatRoute` v `shipment.ts`; návrh Clauda): zásilka
+  jede celá člunem, nebo celá po zemi. Člunem, když je zboží jen na kg (`boatKg`), ves má doma
+  na něj čluny (`boatsFor`), cesta po řece nezdrží (`boatShipmentDays`), zásilka se vejde do meze
+  člunů a buď ji po zemi ves nezvládne (mez po zemi), nebo člun ušetří práci (veslaři × dny cesty
+  tam a zpět proti nosičům; při shodě po zemi – zlaté otisky). Výprava (`TradeExpedition.boats`)
+  nese veslaře (`BOATS.crew` na člun) místo nosičů, `days` = cesta tam a zpět člunem, příchod
+  zásilky do schránky podle `arrive` (po proudu dřív); čluny (`boatsAway`) se vrátí s výpravou.
+  Vrácení zásilky odesílateli, robota a muži jdou dál po zemi (`shipmentDays`).
 
 ## Podmínky dohody (`terms.ts`, úloha 4.2)
 

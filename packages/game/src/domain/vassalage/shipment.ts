@@ -26,9 +26,12 @@ import type {
 } from '../village/types';
 import { addLogs, takeLogs, woodLogs } from '../village/forest/wood';
 import { OPPOSITE } from '../village/people/world-grid';
-import { stoneOf, type MacroBundle } from './macro';
+import { stoneOf, type MacroBundle, type MacroGoods } from './macro';
 import { VASSALAGE } from './rules-vassalage';
-import { transportLimit } from './transport';
+import { tradeHomeBoats } from '../village/trade/market-trip';
+import { BOATS } from '../village/rules/rules-boats';
+import type { RiverPath } from '../world/skeleton';
+import { boatShipmentDays, boatsFor, boatTransportLimit, landTransportLimit } from './transport';
 
 // Zásilky mezi vsemi různých hráčů (vassalage.md – Doprava a cílová ves, Lidé a robota; plán
 // 2026-11-03 – rozhodnutí 10). Odesílatel: zboží a lidé ze vsi zmizí hned a ves pošle výpravu
@@ -151,18 +154,53 @@ function shortage(state: VillageState, day: number, bundle: MacroBundle): string
   return null;
 }
 
+/** Zásilka jde člunem jen jako zboží na kg (obilí, seno, klády, kámen) – kg zásilky, jinak null. */
+function boatKg(bundle: MacroBundle): number | null {
+  const t = VASSALAGE.transport;
+  const livestock = CATTLE_GOODS.some((g) => bundle.cattle[g] > 0) || bundle.horses > 0;
+  const people = bundle.people.families + bundle.people.men + bundle.people.women;
+  if (livestock || people > 0) return null;
+  return bundle.grainKg + bundle.hayKg + bundle.logs * t.logKg + stoneOf(bundle) * t.stoneKgPerM3;
+}
+
+/**
+ * Jak zásilka pojede (návrh Clauda – celá člunem, nebo celá po zemi, jako výprava na trh):
+ * člunem, když je zboží do člunů (`boatKg`), ves má doma tolik člunů (`tradeHomeBoats`), cesta
+ * po řece nic nezdrží (`boatShipmentDays`) a zásilka je v mezi člunů (`boatTransportLimit`) – a buď
+ * ji po zemi ves nezvládne (`landLimit`), nebo člun ušetří práci (veslaři × dny proti nosičům).
+ * Při shodě po zemi (zlaté otisky). null – po zemi.
+ */
+function boatRoute(
+  state: VillageState,
+  day: number,
+  bundle: MacroBundle,
+  cells: number,
+  river: RiverPath | null | undefined,
+  landOk: boolean,
+): { ids: number[]; crew: number; arrive: number; roundTrip: number } | null {
+  if (!river) return null;
+  const kg = boatKg(bundle);
+  if (kg === null) return null;
+  const days = boatShipmentDays(cells, river);
+  if (!days) return null;
+  const ids = tradeHomeBoats(state).slice(0, boatsFor(kg));
+  if (ids.length < boatsFor(kg)) return null;
+  if (overTransport(boatTransportLimit(state, day, cells, river), bundle) !== null) return null;
+  const crew = ids.length * BOATS.crew;
+  if (landOk) {
+    const land = shipmentDays(cells);
+    const boatWork = crew * days.roundTrip;
+    if (!(boatWork < carriers(bundle) * land.roundTrip - EPSILON)) return null;
+  }
+  return { ids, crew, ...days };
+}
+
 /**
  * Kontrola meze dopravy (`transportLimit` podle společné práce vsi, dne a vzdálenosti): zásilka
  * nad ni se nepošle. Lidé a robota jdou po svých, mez nemají. Server je jediná autorita – dialog
  * mez jen ukazuje.
  */
-function overTransport(
-  state: VillageState,
-  day: number,
-  cells: number,
-  bundle: MacroBundle,
-): string | null {
-  const limit = transportLimit(state, day, cells);
+function overTransport(limit: MacroGoods, bundle: MacroBundle): string | null {
   if (bundle.grainKg > limit.grainKg + EPSILON) return 'Obilí je víc, než ves unese.';
   if (bundle.hayKg > limit.hayKg + EPSILON) return 'Sena je víc, než ves unese.';
   if (bundle.logs > limit.logs) return 'Klád je víc, než ves odveze.';
@@ -198,13 +236,21 @@ export function dispatchShipment(
     purpose?: string;
     /** Jídlo domény – dobytek se v cíli porazí (`ShipmentBody.domain`). */
     domain?: true;
+    /**
+     * Řeka kostry k cílové vsi (`riverBetween`) – ves s molem a čluny doma pošle zboží člunem, když
+     * to ušetří práci (boats.md – Vozí všechno, co vůz). Bez ní po zemi jako dosud.
+     */
+    river?: RiverPath | null;
   },
 ):
   | { ok: true; state: VillageState; body: ShipmentBody; arrivesDay: number }
   | { ok: false; reason: string } {
   const { bundle } = input;
-  const reason = shortage(state, day, bundle) ?? overTransport(state, day, input.cells, bundle);
-  if (reason !== null) return { ok: false, reason };
+  const missing = shortage(state, day, bundle);
+  if (missing !== null) return { ok: false, reason: missing };
+  const landReason = overTransport(landTransportLimit(state, day, input.cells), bundle);
+  const boat = boatRoute(state, day, bundle, input.cells, input.river, landReason === null);
+  if (landReason !== null && !boat) return { ok: false, reason: landReason };
   const next = cloneState(state);
   const trade = (next.trade ??= { expeditions: [], nextId: 1 });
   const id = trade.nextId++;
@@ -232,8 +278,8 @@ export function dispatchShipment(
     new Set(groups.flatMap((g) => g.people.map((p) => p.id))),
     new Map(groups.flatMap((g) => g.people.map((p) => [p.id, input.firstStep] as const))),
   );
-  const { arrive, roundTrip } = shipmentDays(input.cells);
-  const porters = carriers(bundle);
+  const { arrive, roundTrip } = boat ?? shipmentDays(input.cells);
+  const porters = boat ? boat.crew : carriers(bundle);
   trade.expeditions.push({
     id,
     kind: 'shipment',
@@ -247,6 +293,7 @@ export function dispatchShipment(
     days: roundTrip,
     cost: porters * roundTrip,
     done: 0,
+    ...(boat ? { boats: boat.ids } : {}),
     ...(members.length > 0
       ? {
           givePeople: {

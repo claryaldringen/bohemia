@@ -21,6 +21,9 @@ import type { Direction8 } from '../domain/village';
 import { GRID_STEPS, OPPOSITE } from '../domain/village/people/world-grid';
 import { TOTAL_GAME_DAYS } from '../domain/calendar';
 import { cellDistance } from '../domain/world/placement';
+import type { GridCell } from '../domain/village/people/world-grid';
+import type { RiverPath } from '../domain/world/skeleton';
+import { riverBetween } from './nearby';
 import type { PlayerLock } from './locks';
 import { playerDays, type PlayerTimeDeps } from './player-time';
 import {
@@ -91,10 +94,29 @@ export interface ShipmentRepository {
 
 export interface ShipmentDeps {
   shipments: ShipmentRepository;
+  /**
+   * Seed světa – řeka kostry k cílové vsi (`shipmentRiver`), po které ves s čluny pošle zásilku
+   * člunem. Chybí (testy jádra) – zásilky jdou po zemi jako dosud.
+   */
+  worldSeed?: number;
   villages: VillageRepository;
   settlements: SettlementRepository;
   locks: PlayerLock;
   now: () => Date;
+}
+
+/**
+ * Řeka kostry z mapy `from` do mapy `to` (boats.md – Vozí všechno, co vůz): po proudu nebo proti
+ * proudu téže řeky; null – bez seedu světa (`ShipmentDeps.worldSeed`), v téže mapě nebo bez řeky.
+ */
+export function shipmentRiver(
+  deps: Pick<ShipmentDeps, 'worldSeed'>,
+  from: GridCell,
+  to: GridCell,
+): RiverPath | null {
+  const cells = cellDistance(from, to);
+  if (deps.worldSeed === undefined || cells === 0) return null;
+  return riverBetween(deps.worldSeed, from, to, cells);
 }
 
 export type SendShipmentResult =
@@ -239,9 +261,11 @@ export async function sendShipmentLocked(
       return { ok: false, reason: NEWCOMER_REASONS.isolatedTarget };
     }
     const cells = cellDistance(fromPlace.cell, toPlace.cell);
+    const river = shipmentRiver(deps, fromPlace.cell, toPlace.cell);
     const sent = dispatchShipment(from!.state, input.today, {
       bundle: input.bundle,
       cells,
+      ...(river ? { river } : {}),
       firstStep: stepToward(fromPlace.cell, toPlace.cell),
       toName: to!.name,
       fromName: from!.name,

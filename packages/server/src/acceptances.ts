@@ -17,6 +17,7 @@ import type { GameDeps } from './deps';
 export function shipmentDepsOf(deps: GameDeps): ShipmentDeps {
   return {
     shipments: deps.shipments,
+    worldSeed: deps.worldSeed,
     villages: deps.villages,
     settlements: deps.settlements,
     locks: deps.locks,
