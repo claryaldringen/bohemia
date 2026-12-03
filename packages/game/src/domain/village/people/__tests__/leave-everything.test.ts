@@ -132,6 +132,7 @@ function richVillage(): VillageState {
   };
   // mince a zbroj (markets.md – Rozhodnutí plánu 4, bod 1 a 7)
   s.coins = 37;
+  s.wineL = 120; // víno (wine.md – Zpracování: nekazí se, hromadí se)
   // zlato a kapacita šperkaře (gold.md – Pravidla 2 a 4)
   s.gold = 40.5;
   s.jewelleryG = 20;
