@@ -83,6 +83,11 @@ i prohlížeč). Řeky (Úloha 1), stezky a místa kostry (Úloha 2).
 - **Body na okraji** (`ports.ts`): `sideTowards(from, to)` (sever = +y), `riverPortAt(worldSeed, a, b)`
   – hash hrany (`edgeUnit`, symetrický v a, b, hrana ve sloupci a v řádku má vlastní sůl) →
   `portFromUnit` 24–103.
+- **Cesta člunu mezi mapami** (`river-path.ts`; boats.md, plán Monoxyly a molo – Úloha 2):
+  `riverPath(worldSeed, from, to, maxCells, cache?)` – `down`, když `to` leží na sledu odtoků
+  `drainTargetOf` z mapy `from` s řekou (`riverWidthM` povodí), `up`, když naopak; `cells` = kroků
+  (stejná mapa s řekou `down` 0). Suchá mapa, cesta dolů a nahoru jiným přítokem nebo dál než
+  `maxCells` → null.
 - **Výřez** (`slice.ts`): `skeletonSlice(worldSeed, cell, cache?)` – vtok od souseda s řekou, který
   sem odtéká (sever, východ, západ), výtok do `drainTarget`, když políčkem teče řeka; šířka bodu =
   šířka horního políčka hrany (obě mapy se shodnou, po proudu řeka jen sílí).

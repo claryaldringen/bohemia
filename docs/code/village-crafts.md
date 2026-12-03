@@ -352,6 +352,18 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   v `types/types-boats.ts`, obojí volitelné a chybí, dokud ves nemá; rozdělaný člun tesaře je
   `Workshop.boat` (`startedDay`, `doneManDays`). Molo je stavba `'pier'` (`BuildKind`,
   `ConstructionKind`, cena `BUILD_COSTS.pier` jako ohrada). Ves bez mola a člunů simuluje beze změny.
+  **Cesta po řece** (`boats/river-route.ts`, Úloha 2, deterministická vrstva ESLintu – trasu
+  kreslí i prohlížeč): `riverNetwork(l)` – síť z os řek `riversOf` (řeky kostry i řeka prémie, ne
+  potok; mezipaměť `WeakMap` podle krajiny, bez řeky null). Osa vede od pramene k ústí, takže
+  směr toku = pořadí bodů. Ústí řeky mimo okraj mapy (přítok, slepé rameno) a začátek ramene kolem
+  ostrova se připojí k nejbližšímu místu jiné řeky (do políčka od jejího okraje vody) spojkou
+  `RiverLink` po proudu; bod soutoku se vloží do osy. Horní konec slepého ramene je ucpaný.
+  `riverSpotNear(net, x, z, maxM, landing?)` – nejbližší místo na ose (`RiverSpot`: úsek, `t`,
+  `bankM` = k ose minus poloviční šířka na straně bodu, ve vodě 0, místo přistání `bankX/bankZ`);
+  `landing` smí přistání odmítnout (neprůchodný svah) a vyhraje další nejbližší.
+  `boatRoute(net, from, to)` – Dijkstra s cenou `boatRouteS` (metry po proudu ÷ `BOATS.downMps`
+  plus proti proudu ÷ `BOATS.upMps`), při shodě jízda po jednom úseku; `BoatRoute.spots` je trasa
+  po bodech os, null = nespojeno.
 - **Výroba na zakázku** (markets.md – Rozhodnutí plánu 3, bod 6; village-trade.md – Zakázky):
   řemeslník vyrábí do vlastní potřeby plus živé zakázky (`orderTargets`). Kovář – `smithIronDeficit`
   bere `toolNeedKg + zakázky nástrojů` a `smithBarsTargetKg + zakázky hřiven` (tím i `workSmith`,

@@ -107,6 +107,8 @@ const DETERMINISTIC_LAYER_FILES = [
   'packages/game/src/domain/village/steward/steward-rebuild.ts',
   // hromady klád u cesty (forest.md – Mýcení a hromada klád) – místo se ukládá do stavu vsi
   'packages/game/src/domain/village/forest/log-piles.ts',
+  // cesta člunu po řece (boats.md; plán Monoxyly a molo, Úloha 2) – trasu kreslí i prohlížeč
+  'packages/game/src/domain/village/boats/river-route.ts',
   // kostra světa (world-skeleton.md) – řeky a stezky světa i výřez mapy počítá server i prohlížeč
   'packages/game/src/domain/world/skeleton/**/*.ts',
   'packages/game/src/domain/landscape/skeleton/**/*.ts',

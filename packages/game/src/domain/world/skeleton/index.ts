@@ -8,6 +8,7 @@ export {
   upstreamSize,
 } from './drainage';
 export { riverPortAt, sideTowards, trailPortAt } from './ports';
+export { riverPath, type RiverPath } from './river-path';
 export { trailEdgeExists, trailNode, trailSides } from './trails';
 export {
   settlementMerchantStops,

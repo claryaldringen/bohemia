@@ -38,6 +38,7 @@ export * from './livestock/oxen';
 export * from './buildings/fence-cost';
 export * from './fortification';
 export * from './livestock/draft';
+export * from './boats/river-route';
 export * from './livestock/pens';
 export { breedingCows, herdPlaces, winterHayNeedKg, type HerdPlaces } from './livestock/husbandry';
 export * from './livestock/herding';
