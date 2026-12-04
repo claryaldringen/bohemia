@@ -24,4 +24,12 @@ export {
 } from './route';
 export { caravanFordOpenFrom, decideAtFord, decideAtToll } from './decide';
 export { caravanDepartures } from './departures';
+export {
+  caravanFlow,
+  caravanPairFlows,
+  cellCaravanFlow,
+  type CaravanFlowAt,
+  type CaravanFlowStop,
+  type CaravanPairFlow,
+} from './flow';
 export { trailStreamFords } from './stream-fords';

@@ -1,5 +1,6 @@
 import type { SkeletonSlice } from '../../landscape/skeleton/types';
 import type { GridCell } from '../../village/people/world-grid';
+import { cellCaravanFlow } from '../caravans/flow';
 import { insideWorld, isBorderGate } from './border';
 import { SKELETON } from './rules-skeleton';
 import { isRiverBend, seatSlot, type SeatSlot } from './sites';
@@ -176,7 +177,9 @@ export const TRAIL_DETOUR_NONE = 200;
 
 /**
  * Výřez sídla s objížďkou jeho stezky (`SkeletonSlice.trailDetourMaps`) – generátor z ní odhadne
- * mýto v hodnotě mapy (premium-landscapes.md – Kalibrace). Ukládá se s výřezem sídla, takže
+ * mýto v hodnotě mapy (premium-landscapes.md – Kalibrace) – a s tokem dálkových karavan mapy
+ * (`caravansPerYear`, `caravanDetourMaps` – `cellCaravanFlow`, plán mostů – Rozhodnutí plánu 22:
+ * obchod v hodnotě mapy z toku karavan; mapa za hranicí je nemá). Ukládá se s výřezem sídla, takže
  * krajina uloženého sídla vyjde stejně i po změně okolní sítě. Výřez bez stezky beze změny.
  */
 export function withTrailDetour(
@@ -186,5 +189,14 @@ export function withTrailDetour(
 ): SkeletonSlice | null {
   if (slice === null || slice.trails.length === 0) return slice;
   const detour = cellTrailDetour(worldSeed, cell);
-  return detour === null ? slice : { ...slice, trailDetourMaps: detour };
+  if (detour === null) return slice;
+  const flow = cellCaravanFlow(worldSeed, cell);
+  return flow === null
+    ? { ...slice, trailDetourMaps: detour }
+    : {
+        ...slice,
+        trailDetourMaps: detour,
+        caravansPerYear: flow.caravansPerYear,
+        caravanDetourMaps: flow.detourMaps,
+      };
 }

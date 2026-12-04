@@ -40,6 +40,17 @@ export interface SkeletonSlice {
    */
   readonly trailDetourMaps?: number;
   /**
+   * Očekávaný počet dálkových karavan za rok, které mapou projedou (`withTrailDetour` –
+   * `cellCaravanFlow` ve `world/caravans`, plán mostů – Rozhodnutí plánu 22; jen výřez sídla se
+   * stezkou uvnitř hranice). Chybí = tok neznámý (výřez prázdného políčka, sídla uložená dřív).
+   */
+  readonly caravansPerYear?: number;
+  /**
+   * Σ objížděk těch karavan za rok v mapách – nejvýš tolik dní cesty dají za mýto mapy (jako
+   * `caravansPerYear`). Chybí = tok neznámý.
+   */
+  readonly caravanDetourMaps?: number;
+  /**
    * Roky, kdy mapa sídla pozná novinky, které mění hodnotu assetů – hlubinné zlato a roštovou
    * hradbu (`withSeatDiscoveries` ve `world` – jen výřez sídla; discoveries.md – Kalibrace krajiny).
    * Chybí = prostřední roky (výřez prázdného políčka, vývojová stránka, sídla uložená dřív).
@@ -74,8 +85,13 @@ export function skeletonKey(slice: SkeletonSlice | null): string {
     .join(',');
   // objížďka jen u výřezu sídla – bez ní řetězec jako dřív (zlatý otisk kostry)
   const detour = slice.trailDetourMaps === undefined ? '' : `;d${slice.trailDetourMaps}`;
+  // tok karavan jen u výřezu sídla – bez něj řetězec jako dřív
+  const caravans =
+    slice.caravansPerYear === undefined && slice.caravanDetourMaps === undefined
+      ? ''
+      : `;c${slice.caravansPerYear ?? ''},${slice.caravanDetourMaps ?? ''}`;
   // roky novinek jen u výřezu sídla – bez nich řetězec jako dřív
   const years = slice.discoveryYears;
   const known = years === undefined ? '' : `;y${years.deepGold},${years.cribWall}`;
-  return `w${slice.world};r${rivers};t${trails}${detour}${known}`;
+  return `w${slice.world};r${rivers};t${trails}${detour}${caravans}${known}`;
 }

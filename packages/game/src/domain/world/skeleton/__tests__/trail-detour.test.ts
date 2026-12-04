@@ -17,7 +17,8 @@ import {
   withTrailDetour,
   worldSeatSlot,
 } from '..';
-import type { SkeletonSlice } from '../../../landscape/skeleton/types';
+import { skeletonKey, type SkeletonSlice } from '../../../landscape/skeleton/types';
+import { cellCaravanFlow } from '../../caravans/flow';
 
 // Objížďka úseku stezky (premium-landscapes.md – Kalibrace, Obchod): o kolik map je cesta sítí
 // stezek delší bez zavřeného spojení – čistá funkce seedu světa a spojení.
@@ -75,8 +76,37 @@ describe('cellTrailDetour a withTrailDetour', () => {
       }),
     );
     expect(cellTrailDetour(WORLD, cell)).toBe(expected);
+    // uvnitř hranice nese výřez i tok dálkových karavan mapy (plán mostů – Rozhodnutí plánu 22)
+    expect(insideWorld(cell)).toBe(true);
+    const flow = cellCaravanFlow(WORLD, cell)!;
+    expect(flow).not.toBeNull();
     const slice: SkeletonSlice = { world: 1, rivers: [], trails: [{ side: 'N', at: 60 }] };
-    expect(withTrailDetour(slice, WORLD, cell)).toEqual({ ...slice, trailDetourMaps: expected });
+    const withDetour = withTrailDetour(slice, WORLD, cell);
+    expect(withDetour).toEqual({
+      ...slice,
+      trailDetourMaps: expected,
+      caravansPerYear: flow.caravansPerYear,
+      caravanDetourMaps: flow.detourMaps,
+    });
+    // klíč výřezu tok karavan nese, výřez bez něj má klíč jako dřív
+    expect(skeletonKey(withDetour)).toBe(
+      `${skeletonKey(slice)};d${expected};c${flow.caravansPerYear},${flow.detourMaps}`,
+    );
+    expect(skeletonKey({ ...slice, trailDetourMaps: expected })).toBe(
+      `${skeletonKey(slice)};d${expected}`,
+    );
+  });
+
+  it('za hranicí světa výřez nese jen objížďku – tok karavan tam není', () => {
+    const outside = borderGates(WORLD)[0]!;
+    const path = trailPath(WORLD, outside.connection)!;
+    const cell = path.find((c) => !insideWorld(c))!;
+    expect(cellCaravanFlow(WORLD, cell)).toBeNull();
+    const slice: SkeletonSlice = { world: 1, rivers: [], trails: [{ side: 'N', at: 60 }] };
+    expect(withTrailDetour(slice, WORLD, cell)).toEqual({
+      ...slice,
+      trailDetourMaps: cellTrailDetour(WORLD, cell),
+    });
   });
 
   it('výřez bez stezky a suchá mapa zůstanou beze změny', () => {

@@ -911,7 +911,10 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     pro mapu, kam karavana vjede v den stojící vody. Měření 4. 12. 2026 (seed 500 001, 10 map
     spojení): přechod potoka na všech 10, krajina jedním pokusem ≈ 80 ms + hledání ≈ 60 ms (trasa
     stezky mapy).
-  - Testy `world/caravans/__tests__/` (`route`, `decide`, `departures`, `stream-fords`).
+  - **Tok** (`flow.ts`): `caravanFlow`, `caravanPairFlows`, `cellCaravanFlow` – očekávaný počet
+    karavan za rok a Σ jejich objížděk na mapě bez mýt a povodní (world.md – Kostra světa, Tok
+    karavan); výřez sídla je nese (`withTrailDetour`).
+  - Testy `world/caravans/__tests__/` (`route`, `decide`, `departures`, `stream-fords`, `flow`).
 
 - **Nástroje a dřevěné nářadí** (markets.md – Rozhodnutí plánu 3, bod 4): `TradeGood` += `tools` /
   `woodTools` (`TRADE_GOODS` za keramikou – i pořadí zápočtu), hodnoty v `TRADE_GOOD_VALUES` 60

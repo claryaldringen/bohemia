@@ -121,8 +121,31 @@ a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`)
   vedou (spojení bez objížďky v okně = `none`, výchozí `TRAIL_DETOUR_NONE` 200 map – 98. percentil
   nalezených objížděk), null = bez stezky.
   `withTrailDetour(slice, worldSeed, cell)` přidá výřezu sídla se stezkou `trailDetourMaps`
-  (`seatOnWorld` – ukládá se se sídlem, generátor z ní odhadne mýto v hodnotě mapy);
-  `skeletonKey` ji připojí jen, když ji výřez má (zlatý otisk kostry beze změny).
+  a uvnitř hranice i tok dálkových karavan mapy – `caravansPerYear` a `caravanDetourMaps`
+  (`cellCaravanFlow`, Tok karavan níž; za hranicí chybí) – `seatOnWorld` je ukládá se sídlem;
+  generátor z objížďky odhadne mýto v hodnotě mapy (tok karavan pro obchod z dálkových karavan –
+  plán mostů, Rozhodnutí plánu 22). `skeletonKey` je připojí jen, když je výřez má
+  (`;d…`, `;c<karavan>,<objížďky>`) – zlatý otisk kostry beze změny.
+- **Tok karavan** (`world/caravans/flow.ts`; plán mostů 2026-12-04 – Rozhodnutí plánu 22;
+  markets.md – Mýto a cesty karavan): `caravanFlow(worldSeed)` – očekávaný počet dálkových karavan
+  za rok (`caravansPerYear`) a Σ jejich objížděk v mapách (`detourMaps` – nejvýš tolik dní cesty
+  dají za mýto) na každém kusu grafu karavan (`caravanGraph` – village-trade.md, Karavany kupců):
+  vnitřní spojení a kus spojení brány od přechodu hranice k vnitřnímu uzlu (klíč `bx,by,dir`)
+  a uzel (`bx,by`), i bez karavan (tok 0). Bez mýt, povodní a vozových cest (den na mapu); každá
+  dvojice `gatePairs` stejně často – váha `CARAVANS.perYear` ÷ počet dvojic (tak losuje
+  `caravanDepartures`; ne n × (n − 1) – brány do odříznutých kapes), součet přes brány 2 ×
+  `perYear`. Cesta dvojice je táž jako `planCaravanRoute` bez faktů (Dijkstra se stejnými
+  remízami – uzly očíslované podle klíče); objížďka kusu = nejlevnější cesta dvojice, která jeho
+  mapu objede (jako `avoid` trasy – zavřený kus brány či její vnitřní uzel pustí vjezd a výjezd
+  sousední branou za hranicí, `mapsToNext`), minus přímá; nejméně 0 (sousední brána bývá levnější
+  i bez mýta) a bez jiné cesty `TRAIL_DETOUR_NONE`. Stromy nejkratších cest po vstupních branách
+  a zavřených kusech, ≈ 30–70 ms na seed (měření 4. 12. 2026, seedy 1, 2, 3, 500 001), mezipaměť po
+  seedech (strop 16). `caravanPairFlows(worldSeed)` – cesta každé dvojice (`maps`, kusy `stops`
+  v pořadí jízdy s objížďkou pro tu dvojici). `cellCaravanFlow(worldSeed, cell)` – tok kusu mapy
+  (uzel, vnitřek spojení, kus brány bez uzlu); mapa stezky uvnitř, kudy karavany nejezdí (spojení
+  venku, kus brány za přechodem), tok 0; mimo stezku a za hranicí null. Objížďka dvojice není
+  `trailDetour`: ta hledá i venku a v okně a u uzlu bere nejsnáz objízdné spojení – na části map
+  s tokem (15–18 %) vyjde objížďka na karavanu delší.
 - **Místo průsmyku** (`trail-detour.ts`; world-skeleton.md – Hustota a stejné podmínky):
   `isPassSite(worldSeed, cell)` – objížďka místa (`cellTrailDetour` s `none = Infinity`, bez
   objížďky v okně je nekonečně dlouhá) aspoň `SKELETON.seat.passDetourMaps` = 100 map.
