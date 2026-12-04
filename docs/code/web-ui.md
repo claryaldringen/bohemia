@@ -2018,3 +2018,16 @@ war/alarm-messenger,war/alarm-forest,war/alarm-people,war/alarm-all,war/alarm-re
 - `WaresView` a `VillageSummary.wares` (`summary.ts`, `waresView`): celé kusy a kg (`floor`), `null`, když ves nemá `wares` ani mince a zbroj. Kůže jsou jedno zboží v kusech kůže skotu – malé kůže se přepočtou plochou (`hidesOnHand`, `smallHideRatio` ≈ 0,27); jejich počet nese volitelné `smallHides` pro popisek. Kožešiny jsou ovčí i lovné dohromady, `sheepFurs` z nich ovčí.
 - `VillageView.wares` (`village-view.ts`) → `SelectionDetails` dvorce `wares` (`selection-details.ts`).
 - `WaresStock` (`dwelling.tsx` pod řádkem lovu, jen u dvorce): čtyři `Stat` ikony `hide`, `fur`, `honey`, `wax` s čísly, popisky „Kůže“ (u malých kůží s rozpisem), „Kožešiny – ovčí N“, „Med“, „Vosk“. `null` i samé nuly = nic. Mince a zbroj vedle nich: Mince, kupci a zbroj v rozhraní výš. Test `hud/__tests__/WaresStock.test.tsx`.
+
+## Panel Svět – věty popisu (world-description.md, plán 2026-12-04-world-description – úloha 9, `lib/world-description-text.ts`)
+
+- `worldDescriptionText(description, world)` – z `WorldDescription` (`describeWorld`, `docs/code/world.md` –
+  Popis světa) skládá `WorldTextSection[]` (`heading` „Na sever:“ … „Proti proudu řeky:“ / „Po proudu
+  řeky:“, `text` věty). Čistá funkce bez I/O; rok zastaralé zprávy bere z jejího herního dne
+  (`dateOfDayIndex`), parametr `world` je jen pro volající.
+- Věty: dny cesty slovy do deseti, dál číslem („14 dní cesty“); ves se jménem a pánem („vládne jí …“,
+  opuštěná bez pána); další místo na téže mapě nebo hned za vsí navazuje „Za ní …“ / „Tam …“; brod,
+  soutok, rozcestí (větve „Po jedné větvi: …“), průsmyk a odchod za hranici – hranice se nezmiňuje
+  dvakrát (položka a konec cesty); zastaralá zpráva „(roku 812)“; zpráva kupců začíná „Kupci vyprávějí,
+  že …“ (jednou za sebou jdoucí řadu); pramen u nás „Řeka pramení u nás.“; úsek bez mapy „Nikdo z nás tam
+  nebyl.“, úsek se známými mapami bez jmenovatelného „Něco o těch místech víme, ale nic pozoruhodného.“
