@@ -177,7 +177,7 @@ function goneFromWorld(home: VillageState, states: readonly VillageState[]): voi
 
 describe('cizí kupci kupují otroky (markets.md – Rozhodnutí plánu 5, bod 7)', () => {
   it('seznam kupce a zápis příjezdu mají otroky (MERCHANTS.wants; od plánu 6 i zlato)', () => {
-    const list = { gold: 1_000, honey: 100, wax: 24, furs: 60, slaves: 10 };
+    const list = { gold: 1_000, honey: 100, wine: 300, wax: 24, furs: 60, slaves: 10 };
     expect(MERCHANTS.wants).toEqual(list);
     const s = host();
     const [arrived] = merchantsArrive(s, DAY);
@@ -222,13 +222,20 @@ describe('cizí kupci kupují otroky (markets.md – Rozhodnutí plánu 5, bod 7
     expect([result.sold, result.bought, result.unsold]).toEqual([{ slaves: 5 }, { swords: 1 }, {}]);
     expect(result).not.toHaveProperty('coinsGot');
     expect(result).not.toHaveProperty('coinsPaid');
-    expect(merchant.goods).toEqual({ swords: 1, mailShirts: 1, helmets: 2 });
+    expect(merchant.goods).toEqual({ swords: 1, mailShirts: 1, helmets: 2, wine: 50 });
     expect(merchant.sold).toEqual({ swords: 1 });
     expect(merchant.bought).toEqual({ slaves: 5 });
     expect(merchant.boughtPeople!.flatMap((g) => g.people.map((p) => p.id))).toEqual([
       21, 22, 23, 24, 25,
     ]);
-    expect(merchant.wants).toEqual({ gold: 1_000, honey: 100, wax: 24, furs: 60, slaves: 5 });
+    expect(merchant.wants).toEqual({
+      gold: 1_000,
+      honey: 100,
+      wine: 300,
+      wax: 24,
+      furs: 60,
+      slaves: 5,
+    });
   });
 
   it('pořadí prodávajících: kupci kupují od výprav v pořadí příjezdu, u každé v pořadí zboží', () => {

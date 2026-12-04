@@ -777,8 +777,31 @@ function priceTotals(
   slavesOnMarket: boolean,
   prices: MarketPrices,
 ): { offered: TradeGoods; wanted: TradeGoods } {
-  const offered = totalGoods([stance.offer, ...visitors.map((v) => withoutMoney(v.goods))]);
-  const forSale = TRADE_GOODS.filter((good) => (offered[good] ?? 0) > 0);
+  // co ostatní strany (hostitel, jeho řemeslníci, výpravy) shánějí – kupec, který zboží vozí i shání
+  // (víno), ho sám sobě ani jinému kupci neprodá, takže jeho nabídka cenu pohne, jen když ho někdo
+  // z nich chce (wine.md – Obchod; ves bez vína a bez kostela cenu vína nezapíše)
+  const othersWant = totalGoods([
+    stance.wants,
+    craftWants,
+    ...visitors.filter((v) => !v.merchant).map((v) => withoutMoney(v.wants)),
+  ]);
+  const goodsOf = (v: MarketVisitor): TradeGoods => {
+    const goods = withoutMoney(v.goods);
+    if (!v.merchant) return goods;
+    for (const good of TRADE_GOODS) {
+      if ((goods[good] ?? 0) > 0 && (v.wants[good] ?? 0) > 0 && !((othersWant[good] ?? 0) > 0)) {
+        delete goods[good];
+      }
+    }
+    return goods;
+  };
+  const offered = totalGoods([stance.offer, ...visitors.map(goodsOf)]);
+  // kupec shání, co je na trhu ke koupi – jen od hostitele a výprav, ne od kupců
+  const sellable = totalGoods([
+    stance.offer,
+    ...visitors.filter((v) => !v.merchant).map((v) => withoutMoney(v.goods)),
+  ]);
+  const forSale = TRADE_GOODS.filter((good) => (sellable[good] ?? 0) > 0);
   const lists = visitors.map((v) => merchantWants(v, slavesOnMarket, prices));
   const demand = visitors.map((v, i) => {
     const list = lists[i] ?? v.wants;
@@ -864,6 +887,7 @@ export function marketDay(state: VillageState, day: number): ChronicleEvent[] {
       },
       ...visitors.map((v) => ({
         key: v.key,
+        ...(v.merchant ? { merchant: true as const } : {}),
         offer: withoutMoney(v.goods),
         // strop V = min(nabídka, seznam) – kupec bez otroků v den, kdy je nikdo nenabízí
         wants: withoutMoney(merchantWants(v, slavesOnMarket, prices)),

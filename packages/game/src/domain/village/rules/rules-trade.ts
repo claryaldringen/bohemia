@@ -75,6 +75,9 @@ export const TRADE_GOOD_VALUES = {
   // vosk 30 za kg (z klátu jen ≈ 0,4 kg ročně a svíčky se bez něj nedají), kůže skotu 20 za kus
   // (10 h zpracování, váží ≈ 5 kg), kožešina 8 za kus (1,5–3 h zpracování)
   honey: { valueKg: 6, carryKg: 1 },
+  // víno v litrech (wine.md – Obchod; Rozhodnutí plánu 1, bod 1; návrh Clauda): litr = kg, 0,5 kg
+  // obilí za litr (levnější než med, nekazí se); nosí se jako obilí po kg
+  wine: { valueKg: 0.5, carryKg: 1 },
   wax: { valueKg: 30, carryKg: 1 },
   hides: { valueKg: 20, carryKg: 5 },
   furs: { valueKg: 8, carryKg: 1 },

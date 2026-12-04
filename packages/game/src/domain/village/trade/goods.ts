@@ -103,6 +103,7 @@ export const TRADE_GOODS: readonly TradeGood[] = [
   'stone',
   GOLD_GOOD,
   'honey',
+  'wine',
   'hides',
   'furs',
   'wax',

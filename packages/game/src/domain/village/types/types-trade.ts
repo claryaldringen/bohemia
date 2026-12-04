@@ -69,6 +69,7 @@ export type TradeGood =
   | 'hides'
   | 'furs'
   | 'wax'
+  | 'wine'
   | ArmsGood
   | 'coins'
   | 'gold'

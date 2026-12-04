@@ -22,6 +22,8 @@ export type MarketPrices = Partial<Record<TradeGood, number>>;
  */
 export interface MarketParty {
   key: string;
+  /** Cizí kupec – s jiným kupcem neobchoduje (víno vezou i shánějí oba; wine.md – Obchod). */
+  merchant?: true;
   offer: TradeGoods;
   wants: TradeGoods;
 }

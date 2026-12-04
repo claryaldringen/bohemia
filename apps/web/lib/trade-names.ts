@@ -75,6 +75,8 @@ export const TRADE_GOOD_NAMES: Record<
   stone: { name: 'Kámen', genitive: 'kamene', unit: 'm³', icon: 'stone' },
   // kůže skotu a kožešiny v kusech, med a vosk v kg (hides-honey.md – Obchod)
   honey: { name: 'Med', genitive: 'medu', unit: 'kg', icon: 'honey' },
+  // víno v litrech (litr = kg – wine.md – Obchod); jednotka „l“ a ikonu v panelu dopíše úloha 16
+  wine: { name: 'Víno', genitive: 'vína', unit: 'kg', icon: 'wine' },
   hides: { name: 'Kůže', genitive: 'kůží', unit: 'ks', icon: 'hide' },
   furs: { name: 'Kožešiny', genitive: 'kožešin', unit: 'ks', icon: 'fur' },
   wax: { name: 'Vosk', genitive: 'vosku', unit: 'kg', icon: 'wax' },

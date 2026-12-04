@@ -135,6 +135,8 @@ export function villageGoodStock(
       return Math.floor(charcoalStockKg(state));
     case 'honey':
       return Math.floor((state.wares?.honeyKg ?? 0) + EPSILON);
+    case 'wine':
+      return Math.floor((state.wineL ?? 0) + EPSILON);
     case 'wax':
       return Math.floor((state.wares?.waxKg ?? 0) + EPSILON);
     case 'hides':
@@ -263,6 +265,11 @@ export function addGood(state: VillageState, good: TradeGood, amount: number, da
     case 'honey': {
       const wares = ensureWares(state);
       wares.honeyKg = Math.max(0, wares.honeyKg + amount);
+      return;
+    }
+    case 'wine': {
+      const left = Math.max(0, (state.wineL ?? 0) + amount);
+      if (left > 0 || state.wineL !== undefined) state.wineL = left;
       return;
     }
     case 'wax': {

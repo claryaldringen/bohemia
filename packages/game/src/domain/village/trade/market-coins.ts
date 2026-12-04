@@ -411,7 +411,8 @@ export function coinClearing(
   for (const buyer of buyers) {
     if (meansOf(buyer) < 1 - NOISE) continue; // měšec pod minci nic nekoupí
     for (const seller of ledgers) {
-      if (seller === buyer || (buyer.fromMerchants && !seller.merchant)) continue;
+      if (seller === buyer || (buyer.merchant && seller.merchant)) continue;
+      if (buyer.fromMerchants && !seller.merchant) continue;
       settle(buyer, seller, basketOf(buyer, seller, price), true);
     }
     if (!buyer.exchangesGold) continue;

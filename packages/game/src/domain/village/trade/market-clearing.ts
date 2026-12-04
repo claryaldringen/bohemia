@@ -102,6 +102,7 @@ function tradeCircles(parties: readonly MarketParty[], caps: readonly number[]):
     parties.map(
       (seller, s) =>
         b !== s &&
+        !(buyer.merchant && seller.merchant) &&
         open(b) &&
         open(s) &&
         TRADE_GOODS.some((good) => (buyer.wants[good] ?? 0) > 0 && (seller.offer[good] ?? 0) > 0),

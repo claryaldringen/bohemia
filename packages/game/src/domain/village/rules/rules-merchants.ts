@@ -30,14 +30,17 @@ export const MERCHANTS = {
   passWindowDays: 60,
   /** Dní cesty na políčko spojení. */
   daysPerCell: 1,
-  /** Co kupec prodává (kusy). */
-  goods: { swords: 2, mailShirts: 1, helmets: 2 },
   /**
-   * Co kupec za průjezd shání (zlato g, med a vosk kg, kožešiny a otroci kusy) za výchozí ceny – za
+   * Co kupec prodává: zbroj (kusy) a víno (50 l – wine.md – Obchod; Rozhodnutí plánu vína, bod 8; Martin
+   * 3. 12. 2026: „Obojí“ – kupci víno vezou i shánějí).
+   */
+  goods: { swords: 2, mailShirts: 1, helmets: 2, wine: 50 },
+  /**
+   * Co kupec za průjezd shání (zlato g, med, víno (300 l) a vosk kg, kožešiny a otroci kusy) za výchozí ceny – za
    * dražší méně (`merchantDemand`; markets.md – Měšec kupců bez dna, body 2 a 6); otroci markets.md –
    * Rozhodnutí plánu 5, bod 7, zlato gold.md – Rozhodnutí plánu 6, bod 8.
    */
-  wants: { gold: 1_000, honey: 100, wax: 24, furs: 60, slaves: 10 },
+  wants: { gold: 1_000, honey: 100, wine: 300, wax: 24, furs: 60, slaves: 10 },
   /** Od kolika výprav na trhu kupci zůstanou další den. */
   busyVisitors: 3,
   /** Nejvýš dní na jednom trhu – pravidlo hry (návrh Clauda – Oznámit, bod 5), ne technická mez. */

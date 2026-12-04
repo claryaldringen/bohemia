@@ -661,6 +661,8 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
   (`ensureWares`). Názvy a ikony: `TRADE_GOOD_NAMES` (`trade-names.ts`); kronika je bere
   z `goodsText`.
 
+- **Víno** (wine.md – Obchod; plán vína – Rozhodnutí plánu, bod 8; Martin 3. 12. 2026: „Obojí. S křesťanstvím je nezbytné alespoň malé množství vína kvůli přijímání“): `TradeGood` += `'wine'` (`TRADE_GOODS` za medem, ne `PIECE_GOODS` – litry jsou dělitelné), cena `TRADE_GOOD_VALUES.wine` (0,5 kg obilí za litr, nosí se po kg jako obilí – výprava i člun). Zásoba ve vsi = `wineL` (`villageGoodStock` čte `floor`, `addGood` přičítá a odečítá; ves bez vína klíč `wineL` nezíská). Postoj trhu (`market-stance.ts`): nabízí víno nad roční potřebu (`wineYearNeedL` v `trade/wine-need.ts` – příděly dnešních dospělých a starších podle skupin `WINE.ration` × 365,25 + `communionNeedL` = `WINE.communionLPerYear` na kostel s knězem), shání jen chybějící víno na rok přijímání v kostele s knězem; ves bez vína a bez kostela nic z toho nemá. Cizí kupec víno **vozí** (`MERCHANTS.goods.wine` 50 l) i **shání** (`MERCHANTS.wants.wine` 300 l) – první zboží, které obojí. Sám sobě ani jinému kupci ho neprodá (`MarketParty.merchant` – `tradeCircles`, `coinClearing`); v ceně dne (`priceTotals`) jeho víno nabízí jen tehdy, když ho někdo jiný shání, a jeho poptávka se počítá jen proti nabídce hostitele a výprav – průjezd kupce ves bez vína a kostela cenu vína nezapíše. **Pozor (návrh Clauda):** nákup pod jednu minci se ruší (`basketOf`) a litr stojí 1/180 mince, takže ves s kostelem nekoupí 10 l přijímání od kupce, dokud jí nechybí aspoň ≈ 180 l; kupci přebytek (300 l = 1,67 mince) koupí.
+
 - **Mince a zbroj** (markets.md – Rozhodnutí plánu 4, body 1 a 7): `TradeGood` += `ArmsGood`
   (`swords`, `mailShirts`, `helmets`; `ARMS_GOODS`) a `coins` (`COIN_GOOD`), obojí
   v `TRADE_GOODS` a `PIECE_GOODS` za voskem před lidmi – celé kusy. Stav vsi: `VillageState.coins`
@@ -767,7 +769,7 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
     `merchantVisits(merchantStops, day, day)` založí návštěvníka trhu (trh vznikne, chybí-li):
     `MarketVisitor` s `merchant: true`, klíčem průjezdu, pořadím příjezdu za výpravami dne, pobytem na
     den, bez domovské vsi (`fromVillageId` a `fromName` prázdné), nákladem `MERCHANTS.goods` bez mincí
-    a seznamem `MERCHANTS.wants` (kopie – zlato, med, vosk, kožešiny a otroci). Dva průjezdy téhož dne
+    a seznamem `MERCHANTS.wants` (kopie – zlato, med, víno, vosk, kožešiny a otroci). Dva průjezdy téhož dne
     (křižovatka) jsou dva kupci, každý se svým seznamem; klíč, který na trhu už stojí, se znovu
     nezaloží. Poznámka v `market.arrivals` bez jména a vsi se značkou `merchants` a druhy zbroje
     (posledních `MARKET.report.traders` jako u výprav) a kronika `merchants-arrived` (`sells`, `buys`;

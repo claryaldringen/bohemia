@@ -397,7 +397,7 @@ describe('trh bez zlata: bit po bitu jako po plánu 5 (Rozhodnutí plánu 6, bod
 
 describe('kupci kupují zlato (MERCHANTS.wants.gold – Rozhodnutí plánu 6, bod 8)', () => {
   it('seznam kupce a zápis příjezdu mají zlato, první v pořadí', () => {
-    const list = { gold: 1_000, honey: 100, wax: 24, furs: 60, slaves: 10 };
+    const list = { gold: 1_000, honey: 100, wine: 300, wax: 24, furs: 60, slaves: 10 };
     expect(MERCHANTS.wants).toEqual(list);
     expect(Object.keys(MERCHANTS.wants)[0]).toBe('gold');
     const s = host();

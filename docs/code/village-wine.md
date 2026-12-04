@@ -44,3 +44,10 @@ Mapa kódu – podrobnosti k mechanikám. Pravidla a rozhodnutí: `docs/design/w
 - **Zátěž podzimních oken:** `autumnFruitLoad(state)` (`core/simulate-plan.ts`) = `orchardHarvestLoad` + zbytek vinobraní – `planLoad` v pomoci rodiny vojvody (`lordHelpDay`, `sowingHelpWork`) a ve výhledu polí (`field-outlook.ts`); ves bez vinobraní jen jablka (bit po bitu).
 - **Rozdělení práce** (`core/labor-report.ts`, `vineyardShares`): `'vine-care'` a `'vintage'` s cílem `{ kind: 'vineyard', id }` po vinicích, které se ošetřují, podle práce čtverců (mladá vinice vinobraní nemá); web zatím jen popisuje (`person-activity.ts` – „stará se o vinici“, „sbírá hrozny“), scéna bez místa (úloha 15).
 - **Panel** (`core/summary.ts`): `VillageSummary.vineyards` – `VineyardSummary { id, areaM2, sunnyM2, squares, plantedSquares, ageYears, expectedYieldL }`, čtverce `VineyardSquareSummary { cell, year, expectedYieldL, sunny }` (web je ukáže v úloze 14).
+
+## Trh a cizí kupci
+
+- **Zboží:** `'wine'` v `TradeGood` / `TRADE_GOODS` (za medem), litry jako kg, `TRADE_GOOD_VALUES.wine` `{ valueKg: 0.5, carryKg: 1 }`; zásoba `wineL` (`trade/trade.ts`). Podrobně `docs/code/village-trade.md` – Víno.
+- **Roční potřeba** (`trade/wine-need.ts`): `drinkingNeedL(state, day)` – dospělí a starší × `WINE.ration` podle skupiny (rod vojvody `lordFamily`, otroci, ostatní; děti ne) × 365,25; `communionNeedL(state)` – kostely s knězem × `WINE.communionLPerYear`; `wineYearNeedL` = součet.
+- **Postoj trhu** (`trade/market-stance.ts`): nabízí `wineL − wineYearNeedL` (celé litry), shání `communionNeedL − wineL` (jen s kostelem a knězem).
+- **Kupci** (`rules-merchants.ts`): `goods.wine` 50 l, `wants.wine` 300 l; kupec obchoduje s hostitelem a výpravami, ne s jiným kupcem (`MarketParty.merchant`).

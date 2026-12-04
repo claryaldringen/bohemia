@@ -163,10 +163,12 @@ describe('měšec kupců bez dna – nákup (markets.md – Měšec kupců bez d
     // seznam za průjezd: zlato 1 000 g, med 100 kg, vosk 24 kg, kožešiny 60 a otroci 10; zlato jen
     // po celých mincích: 1 000 ÷ 2,4 = 416,67 → 416 mincí = 998,4 g
     const bought = { gold: 998.4, honey: 100, wax: 24, furs: 60, slaves: 10 };
-    expect({ ...LIST, gold: 998.4 }).toEqual(bought);
+    // víno ves nenabízí, kupec ho ze seznamu nekoupí
+    expect({ ...LIST, gold: 998.4 }).toEqual({ ...bought, wine: 300 });
     expect(merchant.bought).toEqual(bought);
     // na seznamu zbude jen zlato pod minci (1 000 − 998,4 g)
-    expect(Object.keys(merchant.wants)).toEqual(['gold']);
+    expect(Object.keys(merchant.wants)).toEqual(['gold', 'wine']);
+    expect(merchant.wants.wine).toBe(300);
     expect(merchant.wants.gold).toBe(1.6);
     expect(merchant.boughtPeople?.flatMap((g) => g.people)).toHaveLength(10);
     // jedna platba za celý košík od hostitele – součet hodnot v cenách dne nahoru
