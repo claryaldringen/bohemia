@@ -141,6 +141,16 @@ export interface Person {
    */
   woundDeathDay?: number;
   /**
+   * Nemocný morem (disasters.md – Mor; plán 2026-12-04-plagues.md – Rozhodnutí plánu, bod 7): do
+   * tohoto dne (bez něj) nepracuje, necvičí, neloví ani nebojuje, ale jí (`isInjured`). Chybí – zdráv.
+   */
+  plagueUntil?: number;
+  /**
+   * Den, kdy nemocný morem zemře (los ze seedu vsi při onemocnění – Rozhodnutí plánu, bod 7). Chybí
+   * – mor přežije.
+   */
+  plagueDeathDay?: number;
+  /**
    * Pryč jen na čas (plán 2026-11-03 – rozhodnutí 11; vassalage.md – Lidé a robota): robota,
    * služba, tažení, zajetí, ochrana. Zůstává ve stavu domovské vsi, ale doma nepracuje ani nejí
    * (`isAway`); vrátí se v den `untilDay` (`returnHome`). Chybí – doma.
@@ -154,7 +164,9 @@ export interface Person {
  * běží do hradiště a zpět; `journey` – vojvoda a družina na výjezdu (lord-control.md): jedí dál
  * doma, návrat ukončí událost výjezdu `away-ends`; `craft` – kovář šel kovat koně do jiné vsi
  * (markets.md – Rozhodnutí plánu 3, bod 9): jí doma jako nosiči výpravy na trh, jeho kovárna ty dny
- * nekuje, doma je v `untilDay` (návrat výpravy).
+ * nekuje, doma je v `untilDay` (návrat výpravy); `quarantine` – vlastní člověk se vrátil k zavřené
+ * vsi (disasters.md – Mor, Zavřená ves; plán 2026-12-04-plagues.md – Rozhodnutí plánu, bod 11): do
+ * `untilDay` za vsí, jí doma, nepracuje.
  */
 export type AwayKind =
   | 'labor'
@@ -165,7 +177,8 @@ export type AwayKind =
   | 'refuge'
   | 'messenger'
   | 'journey'
-  | 'craft';
+  | 'craft'
+  | 'quarantine';
 
 /** Nepřítomnost na čas: druh, den návratu domů, hostitelská ves a odkaz na důvod (dialog…). */
 export interface PersonAway {

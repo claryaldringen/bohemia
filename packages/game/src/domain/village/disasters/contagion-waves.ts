@@ -9,12 +9,34 @@ import { createRandom, deriveSeed, type Random } from '../../landscape/random';
 import { WORLD_BORDER } from '../../world/rules-world';
 import { GRID_STEPS, type GridCell } from '../people/world-grid';
 import { CATTLE_PLAGUE, LOCUSTS, PLAGUE } from '../rules/rules-contagion';
-import type { CattlePlagueWave, LocustSide, LocustSwarm } from '../types/types-contagion';
+import type {
+  CattlePlagueWave,
+  ContagionMap,
+  LocustSide,
+  LocustSwarm,
+} from '../types/types-contagion';
 
 /** Zamoření mapy – den příchodu vlny (`from`) a první den po zamoření (`until`). */
 export interface InfestedWindow {
   from: number;
   until: number;
+}
+
+/**
+ * Seed nákaz světa (Rozhodnutí plánu, bod 2) – z hlavního seedu světa jako `cellWeatherSeed`, bez
+ * nové tabulky. Jen server – seed světa klient nezná.
+ */
+export function contagionSeed(worldSeed: number): number {
+  return deriveSeed(worldSeed, 'contagion');
+}
+
+/**
+ * Kopie seedu nákaz s políčkem mapy pro ves (`VillageState.contagion` – úložiště ji dá při
+ * načtení, `VillageRepository.contagionOf`). Sídlo bez políčka světa (odříznutý nováček) null –
+ * nákazy ho nezasáhnou, dokud se nepřipojí (newcomers.md – místní mřížka není mapa světa).
+ */
+export function contagionMapAt(worldSeed: number, cell: GridCell | null): ContagionMap | null {
+  return cell === null ? null : { seed: contagionSeed(worldSeed), x: cell.x, y: cell.y };
 }
 
 const R = WORLD_BORDER.radiusMaps;

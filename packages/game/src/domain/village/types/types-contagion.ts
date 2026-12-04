@@ -33,3 +33,82 @@ export interface LocustSwarm {
   side: LocustSide;
   start: number;
 }
+
+/**
+ * Dobytčí mor ve vsi (Rozhodnutí plánu, bod 5): vlna na mapě vsi od `from` do `until` (první den
+ * bez zamoření). Chybí – ves vlnu nemá (konec zamoření klíč smaže).
+ */
+export interface CattlePlagueState {
+  /** Den příchodu vlny na mapu (klíč vlny). */
+  from: number;
+  until: number;
+  /** Ohrada → den nákazy (los při příchodu); chybí = ohrada se nenakazí z pastvy. */
+  infectDay: Record<number, number>;
+  /** Nakažené ohrady: den nákazy a kusy na začátku (krávy podílem, voli po kusech). */
+  sick: { penId: number; since: number; cows: number; oxenIds: number[] }[];
+  /** Uhynulo za vlnu – pro kroniku. */
+  dead: { cows: number; oxen: number };
+}
+
+/**
+ * Odkud mor do vsi přišel (Rozhodnutí plánu, body 7 a 9–11): karavana kupců, výprava na trh (ves
+ * hostitele trhu je `market` taky), kovář souseda, hosté, vojsko, výjezd, osadníci, zajatci, nebo
+ * vynucený v dev módu.
+ */
+export type PlagueSource =
+  | 'caravan'
+  | 'market'
+  | 'smith'
+  | 'guests'
+  | 'army'
+  | 'journey'
+  | 'settlers'
+  | 'captives'
+  | 'forced';
+
+/**
+ * Mor ve vsi (Rozhodnutí plánu, bod 7): od dne `since`, odkud (`source`, `fromName` – jméno vsi
+ * nebo trhu). Chybí – ves mor nemá (konec moru klíč smaže).
+ */
+export interface PlagueState {
+  since: number;
+  source: PlagueSource;
+  fromName?: string;
+  /** Obydlí → den konce nemoci; zdravé obydlí, které už mor prodělalo, je v `done`. */
+  sick: Record<number, number>;
+  done: number[];
+  /** Zemřelo na mor – pro kroniku (`plague-ended`). */
+  dead: number;
+}
+
+/**
+ * Zpráva o moru v cizí vsi do `newsMaps` map (Rozhodnutí plánu, bod 10): ves `villageId` jménem
+ * `name`, `cells` map daleko, mor tam od `since`. Vesničané tam nejezdí, správce podle ní zavírá.
+ */
+export interface PlagueNews {
+  villageId: string;
+  name: string;
+  cells: number;
+  since: number;
+}
+
+/** Zavřená ves (Rozhodnutí plánu, bod 11): od dne `since`, zavřel ji vojvoda, nebo správce. */
+export interface VillageClosed {
+  since: number;
+  by: 'lord' | 'steward';
+}
+
+/**
+ * Sarančata na mapě vsi (Rozhodnutí plánu, body 13 a 14). Chybí – ves sarančata nemá (konec po
+ * `maxYears`, vybitím nebo deštivým létem klíč smaže).
+ */
+export interface LocustState {
+  /** Rok prvního náletu na mapě; konec po `maxYears`. */
+  firstYear: number;
+  /** Den, kdy roj letos sedl (škoda za `eatDays`), nebo null. */
+  landedDay: number | null;
+  /** Podíl roje (1 – nálet světa, méně – co zbylo z líhní). */
+  share: number;
+  /** Líhně letošního jara: potřeba a hotová práce (člověkodny). */
+  hatch?: { need: number; done: number };
+}

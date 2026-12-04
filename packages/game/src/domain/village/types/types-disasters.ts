@@ -162,6 +162,8 @@ export interface PartDisasterLosses {
   flood?: Record<string, number>;
   /** Smršť (disasters.md – Smršť) – polehlá nesklizená úroda dílů v pásu. */
   tornado?: Record<string, number>;
+  /** Sarančata (disasters.md – Sarančata) – sežraná nesklizená úroda dílů. */
+  locusts?: Record<string, number>;
 }
 /** Poslední povodeň, která vsi něco zatopila (pro scénu): den, stupeň a výška vody nad potokem. */
 export interface FloodRecord {
@@ -201,5 +203,14 @@ export interface DisasterState {
     hail?: Record<number, Omit<HailPlan, 'day'>>;
     /** Vynucená smršť: herní den → síla a stopa přes střed vsi (přebije los i ochranu nové vsi). */
     tornado?: Record<number, TornadoOverride>;
+    /**
+     * Vynucený dobytčí mor: herní den → vlna přijde na mapu vsi (zamoření `infestedDays`; přebije
+     * los, i bez `contagion`).
+     */
+    cattlePlague?: Record<number, true>;
+    /** Vynucený mor: herní den → id obydlí, jehož domácnost onemocní (i bez `contagion`). */
+    plague?: Record<number, number>;
+    /** Vynucená sarančata: herní den → roj sedne na mapu vsi (i bez `contagion`). */
+    locusts?: Record<number, true>;
   };
 }

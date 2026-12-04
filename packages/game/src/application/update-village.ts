@@ -15,6 +15,7 @@ import {
   withRoutes,
   nextYearEnd,
   villageYearRow,
+  type ContagionMap,
   type MerchantStop,
   type VillageEvent,
   type VillageState,
@@ -150,8 +151,8 @@ async function withPauses(
  * Starší ves před dopočtem projde převody (`migrateVillage` – seznam `VILLAGE_MIGRATIONS`,
  * village-core.md – Převody starších vsí) i s převody jen pro načtení (den načtení; seed počasí
  * mapy – úložiště bez počasí (null) ji nechá bez něj; zastávky stezek mapy, jen když je ještě
- * nemá; roky novinek mapy, když ves některou ještě nemá – discoveries.md), aby se s nimi už
- * počítalo; pak se uloží.
+ * nemá; roky novinek mapy, když ves některou ještě nemá – discoveries.md; seed nákaz a políčko
+ * mapy – plán 2026-12-04-plagues.md, bod 2), aby se s nimi už počítalo; pak se uloží.
  * Ves se dopočítává s vrstvou překážek a krajinou sídla (přestavby kácí stromy, polozemnice bez
  * pozemku se přestaví na volném políčku). Zbytky jam po zaniklých obydlích pod novou stavbou po
  * změně zmizí (`withoutBuiltOverRuins`), obilné jámy taky – zrno se přendá
@@ -180,6 +181,7 @@ export async function updateVillage(
   let merchantStops: readonly MerchantStop[] | null | undefined;
   let discoveries: DiscoveryYears | null | undefined;
   let caravanStartDay: number | null | undefined;
+  let contagion: ContagionMap | null | undefined;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const record = await villages.find(villageId);
     if (record === null) return { ok: false, reason: NO_VILLAGE };
@@ -212,6 +214,11 @@ export async function updateVillage(
     ) {
       caravanStartDay = await villages.caravanStartDay();
     }
+    // seed nákaz a políčko mapy (plán 2026-12-04-plagues.md – Rozhodnutí plánu, bod 2) – ves se
+    // řídí mapou, takže se ptá každé načtení, ale jen jednou (sídlo se mezi pokusy nemění)
+    if (villages.contagionOf && contagion === undefined) {
+      contagion = await villages.contagionOf(record.settlementId);
+    }
     // převody starších vsí (village-core.md – Převody starších vsí) – před dopočtem, ať se s nimi
     // už počítá; dopočet je projde znovu bez převodů jen pro načtení (už nic nezmění)
     const migrated = migrateVillage(record.state, {
@@ -223,6 +230,7 @@ export async function updateVillage(
         merchantStops,
         discoveries,
         caravanStartDay,
+        contagion,
         landscape,
         obstacles,
       },

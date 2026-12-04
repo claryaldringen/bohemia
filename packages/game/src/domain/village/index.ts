@@ -19,6 +19,7 @@ export * from './disasters/weather';
 export * from './disasters/ford-closure';
 export * from './disasters/disasters';
 export * from './disasters/part-protection';
+export * from './disasters/contagion-waves';
 export { hailZone, type HailZone } from './disasters/hail';
 export {
   cropWeatherOf,

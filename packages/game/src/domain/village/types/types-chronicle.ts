@@ -9,6 +9,7 @@ import type { HerdSpecies, PenSpecies } from './types-livestock';
 import type { AwayKind, DwellingType } from './types-people';
 import type { HuntKills, QuarryKind } from './types-wildlife';
 import type { FloodLevel, SummerWeather, TornadoStrength, WinterWeather } from './types-disasters';
+import type { PlagueSource } from './types-contagion';
 import type { CartJob, CartKind, JunctionShape } from './types-roads';
 import type { Discovery } from '../../world/rules-discoveries';
 import type { OrderGood } from './types-market';
@@ -391,9 +392,10 @@ export type ChronicleEvent = { day: number } & (
       age?: number;
       /**
        * `war` – padl v boji (war.md – Ztráty), `wounds` – zemřel na rány, `beast` – zabila ho šelma
-       * na výjezdu (`by`; lord-control.md – Nebezpečí).
+       * na výjezdu (`by`; lord-control.md – Nebezpečí), `plague` – zemřel na mor (disasters.md –
+       * Mor).
        */
-      cause?: 'hunger' | 'hunt' | 'flood' | 'tornado' | 'war' | 'wounds' | 'beast';
+      cause?: 'hunger' | 'hunt' | 'flood' | 'tornado' | 'war' | 'wounds' | 'beast' | 'plague';
       /** Šelma, která muže zabila na cestě (`cause: 'beast'`). */
       by?: 'bear' | 'wolves';
       /**
@@ -1006,6 +1008,30 @@ export type ChronicleEvent = { day: number } & (
    * ještě má zlato (0 – poslední).
    */
   | { kind: 'placer-exhausted'; left: number }
+  /**
+   * Dobytčí mor (disasters.md – Nákazy a sarančata, Co hráč vidí; plán 2026-12-04-plagues.md –
+   * Rozhodnutí plánu, bod 16): za vlnu, která přišla na mapu v den `from`, uhynulo `cows` krav
+   * a `oxen` volů – jeden zápis za vlnu, kusy se do něj sčítají.
+   */
+  | { kind: 'cattle-plague'; from: number; cows: number; oxen: number }
+  /** Ve vsi vypukl mor (tamtéž): odkud přišel (`source`, `fromName` – jméno vsi nebo trhu). */
+  | { kind: 'plague'; source: PlagueSource; fromName?: string }
+  /** Mor ve vsi skončil: zemřelo `dead` lidí (úmrtí jsou zvlášť – `death`, `cause: 'plague'`). */
+  | { kind: 'plague-ended'; dead: number }
+  /**
+   * Sarančata sedla na mapu (tamtéž): sežrala nesklizené díly `partIds`; `meadowShare` = podíl sena
+   * neposečených luk a otavy, který ubyl, `fruitShare` = podíl letošního ovoce a hroznů (chybí = nic).
+   */
+  | { kind: 'locusts'; partIds: number[]; meadowShare?: number; fruitShare?: number }
+  /**
+   * Líhně sarančat (tamtéž): ves vybila podíl `done` (0–1, hotovo ÷ potřeba), škoda na zeleném obilí,
+   * loukách a pastvě je podíl `loss`.
+   */
+  | { kind: 'locust-hatch'; done: number; loss: number }
+  /** Ves zavřel vojvoda nebo správce (tamtéž; Rozhodnutí plánu, bod 11). */
+  | { kind: 'village-closed'; by: 'lord' | 'steward' }
+  /** Ves otevřel vojvoda nebo správce. */
+  | { kind: 'village-opened'; by: 'lord' | 'steward' }
   | {
       kind: 'cemetery-full';
       cemeteryId: number;

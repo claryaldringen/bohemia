@@ -1,9 +1,11 @@
 import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import {
+  contagionMapAt,
   discoveryYearsAt,
   isCurrentDigest,
   nearbyRefresh,
   settlementMerchantStops,
+  type ContagionMap,
   type DiscoveryYears,
   type MerchantStop,
   type VillageDigestRecord,
@@ -144,7 +146,8 @@ function toStamp(row: Omit<VillageStamp, 'lastDay'> & { lastDay: number | null }
 /**
  * Drizzle adaptér portu VillageRepository – optimistické zamykání přes sloupec version. Sídlo
  * může mít víc vsí; první ves sídla zakládá `create` atomicky (zámek řádku sídla). Ze seedu světa
- * `worldSeed` jsou zastávky stezek (`merchantStopsOf`), roky novinek mapy (`discoveriesOf`) a řeky kostry k sousedům v okolí vsi;
+ * `worldSeed` jsou zastávky stezek (`merchantStopsOf`), roky novinek mapy (`discoveriesOf`), seed
+ * nákaz s políčkem mapy (`contagionOf`) a řeky kostry k sousedům v okolí vsi;
  * den prvního kroku světa karavan (`caravanStartDay`) z `caravan_world`
  * (`nearbyRefresh`) – povinný na všech místech, kde se úložiště zakládá.
  */
@@ -228,6 +231,20 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
       // odříznutý nováček (sídlo bez políčka) zná novinky od roku vzniku (discoveries.md – Šíření)
       const cell = row.x === null || row.y === null ? null : { x: row.x, y: row.y };
       return discoveryYearsAt(worldSeed, cell);
+    },
+
+    async contagionOf(settlementId): Promise<ContagionMap | null> {
+      if (!UUID.test(settlementId)) return null;
+      const [row] = await db
+        .select({ x: settlement.gridX, y: settlement.gridY })
+        .from(settlement)
+        .where(eq(settlement.id, settlementId))
+        .limit(1);
+      if (!row) return null;
+      // odříznutý nováček (sídlo bez políčka světa) nákazy nemá (plán 2026-12-04-plagues.md –
+      // Rozhodnutí plánu, bod 2)
+      const cell = row.x === null || row.y === null ? null : { x: row.x, y: row.y };
+      return contagionMapAt(worldSeed, cell);
     },
 
     async listBySettlement(settlementId): Promise<VillageRecord[]> {

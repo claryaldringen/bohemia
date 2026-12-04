@@ -1168,6 +1168,7 @@ založení (`foundVillage` / `foundedState`), převod ji doplní jen starším v
 | `oak-forest` – `withOakForestLand`                    | lužní les a doubravy mapy nivy (`land.oakForest`)            | ano (`oakForest`)  | krajina                  | ne (`livestockLandAt`)       | oba     |
 | `discoveries` – `withDiscoveries`                     | roky novinek mapy, prožité si nechá (discoveries.md)         | ano                | roky z úložiště          | ne (`withMapDiscoveries`)    | načtení |
 | `merchant-caravans` – `withMerchantCaravans`          | kupci jen z karavan od `merchantsFromInbox` (plán mostů)     | ano                | den startu karavan       | ne                           | načtení |
+| `contagion` – `withContagion`                         | kopie seedu nákaz a políčka mapy (plán nákaz, bod 2)         | ano (při každém)   | mapa z úložiště          | ne (`foundedVillageState`)   | načtení |
 
 „Zakládá novou ves“ = jedná na právě založené vsi; v závorce, kde tu část nová ves dostane při
 založení. „Při každém“ = bez příznaku, hlídá podmínku při každém průchodu (levné).

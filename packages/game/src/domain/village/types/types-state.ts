@@ -78,6 +78,14 @@ import type {
 import type { ArmsGood, CraftPurchase, VillageTrade } from './types-trade';
 import type { WildlifeState } from './types-wildlife';
 import type { DisasterState } from './types-disasters';
+import type {
+  CattlePlagueState,
+  ContagionMap,
+  LocustState,
+  PlagueNews,
+  PlagueState,
+  VillageClosed,
+} from './types-contagion';
 
 /**
  * Hromada klád (forest.md – Mýcení a hromada klád): klády z mýcení složené u cesty nejblíž místu
@@ -488,6 +496,23 @@ export interface VillageState {
   weatherSeed?: number;
   /** Přírodní pohromy vsi (disasters.md); chybí = žádné. */
   disasters?: DisasterState;
+  /**
+   * Kopie seedu nákaz světa a políčka mapy vsi (disasters.md – Nákazy a sarančata; plán
+   * 2026-12-04-plagues.md – Rozhodnutí plánu, bod 2): ves z něj spočítá vlny na své mapě sama. Dá
+   * ho server při načtení (`withContagion`); ves bez něj (testy, kalibrace, odříznutý nováček)
+   * nákazy nemá. Klientovi se nikdy neposílá.
+   */
+  contagion?: ContagionMap;
+  /** Dobytčí mor na mapě vsi (Rozhodnutí plánu, bod 5); chybí – žádný. */
+  cattlePlague?: CattlePlagueState;
+  /** Mor ve vsi (Rozhodnutí plánu, bod 7); chybí – žádný. */
+  plague?: PlagueState;
+  /** Zprávy o moru v cizích vsích do 3 map (Rozhodnutí plánu, bod 10); chybí – žádné. */
+  plagueNews?: PlagueNews[];
+  /** Zavřená ves (Rozhodnutí plánu, bod 11); chybí – otevřená. */
+  closed?: VillageClosed;
+  /** Sarančata na mapě vsi (Rozhodnutí plánu, body 13 a 14); chybí – žádná. */
+  locusts?: LocustState;
   /** Převod na zvěř selhal (zpráva chyby) – ves dostala výchozí krajinu; aplikace chybu zapíše do logu. */
   wildlifeFailed?: string;
   /** Zásoba masa (kg) – uzené a sušené (diet.md), celá i se zásobou z porážky 1. 11. Chybí = žádná. */

@@ -164,6 +164,25 @@ describe('paměť vsí na jeden požadavek (village-cache.ts)', () => {
     expect(asked).toEqual(['mapa']);
   });
 
+  it('seed nákaz a den prvního kroku karavan jdou přímo z úložiště; bez nich je nemá', async () => {
+    const { store } = await world();
+    expect(cachedVillages(store).contagionOf).toBeUndefined();
+    expect(cachedVillages(store).caravanStartDay).toBeUndefined();
+    store.withContagion({ mapa: { seed: 5, x: 1, y: 2 } });
+    store.caravanStartDay = async () => {
+      await Promise.resolve();
+      return 100;
+    };
+    const villages = cachedVillages(store);
+    await withVillageCache(async () => {
+      expect(await villages.contagionOf!('mapa')).toEqual({ seed: 5, x: 1, y: 2 });
+      expect(await villages.contagionOf!('mapa')).toEqual({ seed: 5, x: 1, y: 2 });
+      expect(await villages.caravanStartDay!()).toBe(100);
+    });
+    // paměť je nedrží – každý dotaz jde do úložiště
+    expect(store.contagionQueries).toBe(2);
+  });
+
   it('s pamětí dostane ves zastávky kupců při načtení jen jednou', async () => {
     const { store, settlements, villageId } = await world();
     const asked: string[] = [];

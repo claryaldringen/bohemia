@@ -328,6 +328,8 @@ function deathLine(event: Extract<ChronicleEvent, { kind: 'death' }>): string {
         return ['zemřel', 'na rány'];
       case 'beast':
         return ['zahynul', 'na cestě'];
+      case 'plague':
+        return ['zemřel', 'na mor'];
       default:
         // přirozená smrt: starší stářím (příčinu nepsat), dítě a dospělý na nemoc – Martin
         // 15. 11. 2026 k „Ve věku 31 let zemřel jeden z dospělých.“: „neříkali jsme, že tam dáme
@@ -1073,6 +1075,7 @@ const AWAY_TEXTS: Record<AwayKind, string> = {
   messenger: 's poselstvím',
   journey: 'na cestu',
   craft: 'kovat koně do jiné vsi',
+  quarantine: 'čekat za ves',
 };
 
 /** Odkud se lidé vrátili. */
@@ -1086,6 +1089,7 @@ const AWAY_BACK_TEXTS: Record<AwayKind, string> = {
   messenger: 'z cesty s poselstvím',
   journey: 'z cesty',
   craft: 'z kování koní v jiné vsi',
+  quarantine: 'z čekání za vsí',
 };
 
 /** „1 člověk“, „3 lidé“, „5 lidí“. */
@@ -1863,6 +1867,24 @@ export function chronicleText(event: ChronicleEvent, villageName: string, seed?:
       // staví se jiný hřbitov nebo rozšíření – bude kam pohřbívat
       if (event.othersBuilding) return 'Hřbitov se zaplnil.';
       return 'Hřbitov se zaplnil – mrtvé není kam pohřbívat.';
+    // nákazy a sarančata (plán 2026-12-04-plagues.md – Rozhodnutí plánu, bod 16) – zatím stručně,
+    // texty podle disasters.md – Co hráč vidí doplní Úloha 15
+    case 'cattle-plague':
+      return `Dobytčí mor – uhynulo ${formatInteger(event.cows)} ${plural(event.cows, 'kráva', 'krávy', 'krav')} a ${formatInteger(event.oxen)} ${plural(event.oxen, 'vůl', 'voli', 'volů')}.`;
+    case 'plague':
+      return 'Ve vsi vypukl mor.';
+    case 'plague-ended':
+      return event.dead > 0
+        ? `Mor ve vsi skončil – ${plural(event.dead, 'zemřel', 'zemřeli', 'zemřelo')} ${peopleCountText(event.dead).toLowerCase()}.`
+        : 'Mor ve vsi skončil.';
+    case 'locusts':
+      return 'Sarančata sežrala úrodu.';
+    case 'locust-hatch':
+      return 'Ves vybíjela líhně sarančat.';
+    case 'village-closed':
+      return event.by === 'lord' ? 'Vojvoda zavřel ves.' : 'Správce zavřel ves.';
+    case 'village-opened':
+      return event.by === 'lord' ? 'Vojvoda otevřel ves.' : 'Správce otevřel ves.';
   }
 }
 

@@ -200,6 +200,49 @@ describe('kodek stavu vsi', () => {
     expect(back.news?.[0]?.coinKg).toBe(90);
   });
 
+  it('nákazy, zavřená ves a sarančata jdou kodekem beze změny (plán 2026-12-04-plagues.md)', () => {
+    const state = village();
+    state.contagion = { seed: 123_456_789, x: -3, y: 7 };
+    state.cattlePlague = {
+      from: DAY - 5,
+      until: DAY + 55,
+      infectDay: { 1: DAY + 3, 4: DAY + 20 },
+      sick: [{ penId: 1, since: DAY + 3, cows: 6.5, oxenIds: [2, 5] }],
+      dead: { cows: 1.25, oxen: 1 },
+    };
+    state.plague = {
+      since: DAY - 2,
+      source: 'market',
+      fromName: 'Lhota',
+      sick: { 3: DAY + 12 },
+      done: [1],
+      dead: 2,
+    };
+    state.plagueNews = [{ villageId: 'v-2', name: 'Lipnice', cells: 2, since: DAY - 10 }];
+    state.closed = { since: DAY - 1, by: 'steward' };
+    state.locusts = { firstYear: 502, landedDay: null, share: 0.4, hatch: { need: 12, done: 3.5 } };
+    const [first] = state.people;
+    first!.plagueUntil = DAY + 12;
+    first!.plagueDeathDay = DAY + 9;
+    first!.away = { kind: 'quarantine', untilDay: DAY + 30 };
+    state.disasters = {
+      losses: { year: 503, locusts: { 2: 0.8 } },
+      override: { cattlePlague: { [DAY]: true }, plague: { [DAY]: 3 }, locusts: { [DAY]: true } },
+    };
+    const back = roundTrip(state);
+    expect(JSON.stringify(back)).toBe(JSON.stringify(state));
+    expect(back).toMatchObject({
+      contagion: state.contagion,
+      cattlePlague: state.cattlePlague,
+      plague: state.plague,
+      plagueNews: state.plagueNews,
+      closed: state.closed,
+      locusts: state.locusts,
+      disasters: state.disasters,
+    });
+    expect(back.people[0]).toMatchObject({ plagueUntil: DAY + 12, plagueDeathDay: DAY + 9 });
+  });
+
   it('zem nese jen klíče země a vyjmenované podklíče – i o dvě úrovně níž', () => {
     const state = asState({
       parts: [1],

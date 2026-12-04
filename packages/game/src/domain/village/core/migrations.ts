@@ -47,7 +47,7 @@ import { withSteward } from '../steward/steward-state';
 import { convertSheafWorkByKg, needsSheafWorkByKg, withThreshingGrace } from '../fields/threshing';
 import { withIronBarsTrade, withoutForeignGoods } from '../trade/trade';
 import { withoutFictionalNeighbours } from '../trade/legacy-neighbours';
-import type { MerchantStop, VillageState } from '../types';
+import type { ContagionMap, MerchantStop, VillageState } from '../types';
 import { withWeatherSeed } from '../disasters/weather';
 import { withWildlife } from '../wildlife/wildlife';
 import { partsByIdOf } from './parts-by-id';
@@ -77,6 +77,11 @@ export interface VillageLoadContext {
    * = svět karavan ještě nejede (kupci dál podle jízdního řádu).
    */
   readonly caravanStartDay?: number | null;
+  /**
+   * Seed nákaz světa a políčko mapy vsi (`VillageRepository.contagionOf`); chybí nebo null =
+   * neznámé (ves si nechá, co má).
+   */
+  readonly contagion?: ContagionMap | null;
   readonly landscape: Landscape;
   readonly obstacles: ObstacleLayer;
 }
@@ -299,7 +304,28 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
     loadOnly: true,
     run: (s, ctx) => withMerchantCaravans(s, ctx.caravanStartDay ?? null),
   },
+  // kopie seedu nákaz a políčka mapy (plán 2026-12-04-plagues.md – Rozhodnutí plánu, bod 2) – seed
+  // světa zná jen úložiště; ves bez něj nákazy nemá
+  {
+    id: 'contagion',
+    since: '2026-12-04',
+    loadOnly: true,
+    run: (s, ctx) => withContagion(s, ctx.contagion ?? null),
+  },
 ];
+
+/**
+ * Ves dostane kopii seedu nákaz světa a políčka své mapy (převod při načtení a nová ves – plán
+ * 2026-12-04-plagues.md, Rozhodnutí plánu, bod 2; vzor `withWeatherSeed`). Idempotentní; řídí se
+ * mapou – ves na jiném políčku dostane jeho kopii. Bez mapy (null – testy, kalibrace, odříznutý
+ * nováček, neznámé sídlo) beze změny.
+ */
+export function withContagion(state: VillageState, map: ContagionMap | null): VillageState {
+  if (map === null) return state;
+  const own = state.contagion;
+  if (own && own.seed === map.seed && own.x === map.x && own.y === map.y) return state;
+  return { ...state, contagion: { seed: map.seed, x: map.x, y: map.y } };
+}
 
 /**
  * Ves na nivě (`hasOakForest`) uložená dřív, než ho krajina pro dobytek znala, dostane

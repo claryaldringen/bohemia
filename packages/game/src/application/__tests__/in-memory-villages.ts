@@ -1,6 +1,7 @@
 import type { DiscoveryYears } from '../../domain/world/discoveries';
 import {
   villageDigest,
+  type ContagionMap,
   type MerchantStop,
   type VillageState,
   type VillageYearRow,
@@ -102,6 +103,23 @@ export class InMemoryVillages implements VillageRepository {
    * v DB. Bez něj port chybí jako v kalibraci: kupci dál podle jízdního řádu.
    */
   caravanStartDay?: () => Promise<number | null>;
+  /**
+   * Seed nákaz a políčko mapy (`VillageRepository.contagionOf`) – zapne ho `withContagion(mapy)`
+   * jako úložiště v DB. Bez něj port chybí jako v kalibraci: ves nákazy nemá.
+   */
+  contagionOf?: (settlementId: string) => Promise<ContagionMap | null>;
+  /** Kolikrát se dopočet ptal na seed nákaz (`contagionOf`). */
+  contagionQueries = 0;
+
+  /** Nákazy podle sídla (`contagionOf`) – sídlo, které v `maps` chybí, null (odříznutý nováček). */
+  withContagion(maps: Readonly<Record<string, ContagionMap>>): this {
+    this.contagionOf = async (settlementId) => {
+      await Promise.resolve();
+      this.contagionQueries++;
+      return maps[settlementId] ?? null;
+    };
+    return this;
+  }
   private nextId = 1;
 
   async weatherSeedOf(settlementId: string): Promise<number | null> {

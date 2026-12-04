@@ -2,8 +2,8 @@
 
 Mapa kódu – podrobnosti k mechanikám. Pravidla a rozhodnutí: [disasters.md](../design/disasters.md)
 – Nákazy a sarančata, postup po úlohách v [plánu](../superpowers/plans/2026-12-04-plagues.md).
-Sekce přibývají s úlohami plánu: čísla a vlny (Úloha 1), dobytčí mor ve vsi, mor ve vsi, nositelé
-moru, zpráva o moru, zavřená ves, sarančata, rozhraní a scéna.
+Sekce přibývají s úlohami plánu: čísla a vlny (Úloha 1), stav a seed nákaz (Úloha 2), dobytčí mor
+ve vsi, mor ve vsi, nositelé moru, zpráva o moru, zavřená ves, sarančata, rozhraní a scéna.
 
 ## Čísla
 
@@ -65,3 +65,52 @@ pevné pořadí losů; paměť v modulu (nejvýš 4096 položek, jen zmrazené v
   vlny přes souseda; mor 1 : 100 ± 10 % (10⁶ let), čtvrtina karavan ± 2 %; sarančata do světa
   1 : 50 ± 10 %, na mapu 1 : 150 ± 15 %, přílet v okně; stejný seed = stejné vlny i po vyprázdnění
   paměti; políčko za hranicí nic.
+
+## Stav
+
+Všechny části jsou volitelné a chybí, dokud se nepoužijí (klíč jen s hodnotou, po konci `delete`) –
+ves bez nich simuluje bit po bitu jako dřív. Typy v `types/types-contagion.ts`, rozcestník
+`types/index.ts`.
+
+- **`VillageState.contagion`** (`ContagionMap { seed, x, y }`) – kopie seedu nákaz a políčka mapy
+  (Seed nákaz níž). Klientovi se nikdy neposílá (`buildVillageView` ho nepředává – test
+  `village-view.test.ts`).
+- **`cattlePlague`** (`CattlePlagueState`) – vlna dobytčího moru na mapě: `from`/`until` (den
+  příchodu, první den bez zamoření), `infectDay` (ohrada → den nákazy z pastvy, los při příchodu;
+  klientovi se neposílá), `sick` (nakažené ohrady – den, krávy podílem, voli po kusech), `dead`
+  (uhynulo za vlnu).
+- **`plague`** (`PlagueState`) – mor ve vsi: `since`, `source` (`PlagueSource` – karavana, trh,
+  kovář, hosté, vojsko, výjezd, osadníci, zajatci, vynucený), `fromName`, `sick` (obydlí → den
+  konce nemoci), `done` (obydlí, která mor prodělala), `dead`.
+- **`plagueNews`** (`PlagueNews[]`) – zprávy o moru v cizích vsích do 3 map; **`closed`**
+  (`VillageClosed { since, by }`) – zavřená ves; **`locusts`** (`LocustState`) – sarančata na mapě
+  (`firstYear`, `landedDay`, `share`, `hatch`).
+- **Člověk** – `Person.plagueUntil` (nemocný do dne bez něj), `Person.plagueDeathDay` (den úmrtí ze
+  seedu); `AwayKind` `'quarantine'` (vlastní lidé za zavřenou vsí).
+- **Kronika** – `death.cause` `'plague'`; druhy `cattle-plague` (`from`, `cows`, `oxen` – jeden
+  zápis za vlnu), `plague` (`source`, `fromName`), `plague-ended` (`dead`), `locusts` (`partIds`,
+  `meadowShare`, `fruitShare`), `locust-hatch` (`done`, `loss`), `village-closed` / `village-opened`
+  (`by`). Texty ve webu zatím stručné (`chronicleText`), podle disasters.md je doplní Úloha 15.
+- **Pohromy** – `PartDisasterLosses.locusts` (díl → podíl sežrané úrody), vynucení
+  `DisasterState.override.cattlePlague` (den → vlna na mapě), `.plague` (den → id obydlí),
+  `.locusts` (den → roj sedne) – i bez `contagion`.
+- **Kodek** je obecný JSON – zpáteční cestu všech částí hlídá `village-state-codec.test.ts`.
+
+## Seed nákaz
+
+- **`contagionSeed(worldSeed)`** = `deriveSeed(worldSeed, 'contagion')` (`contagion-waves.ts`,
+  Rozhodnutí plánu, bod 2) – ze seedu světa jako `cellWeatherSeed`, bez nové tabulky; jen server.
+  **`contagionMapAt(worldSeed, cell)`** – kopie pro ves; sídlo bez políčka světa (odříznutý
+  nováček) null.
+- **Port** `VillageRepository.contagionOf?(settlementId)` (`application/villages.ts`) – adaptér DB
+  (`village-repository.ts`) z políčka sídla (`gridX`, `gridY`); neznámé sídlo, ne-UUID
+  a odříznutý nováček null. Paměť vsí (`village-cache.ts`) ho předává bez paměti. In-memory
+  úložiště testů: `InMemoryVillages.withContagion(mapy)`; bez něj (testy jádra, kalibrace) port
+  chybí a ves nákazy nemá.
+- **Načtení** – `updateVillage` se zeptá jednou za načtení (ne za pokus) a převod `contagion` (konec
+  `VILLAGE_MIGRATIONS`, jen načtení) zapíše **`withContagion(state, map)`** (`core/migrations.ts`):
+  idempotentní, ves se řídí mapou (jiné políčko nebo seed přepíše), null nemění nic.
+- **Založení** – `foundVillageForSettlement` se zeptá portu a `foundedVillageState(…, contagion)`
+  dá kopii před dopočtem dne založení (jako `weatherSeed`); první zemnice po cestě
+  (`settleJourney`) si nechá kopii vsi na cestě. Ves synů a osadníků (`settleStewardDepartures`,
+  odchod) ji dostane při prvním načtení.

@@ -144,6 +144,9 @@ export function cachedVillages(inner: VillageRepository): VillageRepository {
     ...(inner.merchantStopsOf ? { merchantStopsOf: inner.merchantStopsOf } : {}),
     // roky novinek mapy – ves si je uloží, paměť je nedrží
     ...(inner.discoveriesOf ? { discoveriesOf: inner.discoveriesOf } : {}),
+    // den prvního kroku světa karavan a seed nákaz mapy – levné dotazy, paměť je nedrží
+    ...(inner.caravanStartDay ? { caravanStartDay: inner.caravanStartDay } : {}),
+    ...(inner.contagionOf ? { contagionOf: inner.contagionOf } : {}),
     // schránka se nepamatuje – zápis zvedá verzi vsi, takže zapamatovaný záznam neprojde otiskem
     inbox: inner.inbox,
     ...(inner.holds ? { holds: inner.holds } : {}),

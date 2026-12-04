@@ -304,6 +304,9 @@ export async function settleJourney(
       },
       undefined,
       state.weatherSeed ?? null,
+      // seed nákaz nové mapy (plán 2026-12-04-plagues.md – Rozhodnutí plánu, bod 2) – ves na cestě
+      // ho má z načtení svého záznamu na nové mapě
+      state.contagion ?? null,
     );
     if (!founded.ok) return founded;
     // kronika cesty zůstane před založením, zastávky kupců nové mapy přejdou jako při příjezdu se

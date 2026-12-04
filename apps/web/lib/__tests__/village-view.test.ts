@@ -190,6 +190,27 @@ describe('buildVillageView – seed počasí kraje (disasters.md – Kraj)', () 
   });
 });
 
+describe('buildVillageView – seed nákaz (plán 2026-12-04-plagues.md – Rozhodnutí plánu, bod 2)', () => {
+  it('klient seed nákaz ani dny nákazy ohrad nikdy nedostane', () => {
+    const s: VillageState = {
+      ...state(),
+      contagion: { seed: 456_789_123, x: 3, y: -2 },
+      cattlePlague: {
+        from: DAY - 5,
+        until: DAY + 55,
+        infectDay: { 1: 123_454_321 },
+        sick: [],
+        dead: { cows: 0, oxen: 0 },
+      },
+    };
+    const json = JSON.stringify(buildVillageView(record(s), landscape, DAY));
+    expect(json).not.toContain('contagion');
+    expect(json).not.toContain('456789123');
+    expect(json).not.toContain('infectDay');
+    expect(json).not.toContain('123454321');
+  });
+});
+
 describe('dvorec – lov už běží (plán 2026-11-22-hunting – Úloha 11)', () => {
   it('huntRunning: tlačítko lovu zašedne s „Lov už běží“ – manorView i buildVillageView', () => {
     // léto mimo hájení – bez běžícího lovu jiný důvod (nebo žádný), s ním `already`

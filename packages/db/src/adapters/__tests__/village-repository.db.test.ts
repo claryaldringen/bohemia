@@ -6,6 +6,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import {
   CURRENT_LAYER_VERSIONS,
   advanceVillage,
+  contagionSeed,
   dayIndexOf,
   foundVillage,
   isVillageAbandoned,
@@ -396,6 +397,32 @@ describe('createVillageRepository', () => {
     it('neznámé sídlo i řetězec, který není UUID, vrátí null', async () => {
       expect(await villages.merchantStopsOf!(UNKNOWN)).toBeNull();
       expect(await villages.merchantStopsOf!('neni-uuid')).toBeNull();
+    });
+  });
+
+  describe('contagionOf – seed nákaz a políčko mapy (plán 2026-12-04-plagues.md, bod 2)', () => {
+    it('seed ze seedu světa stejný pro všechna sídla, políčko podle sídla', async () => {
+      const seed = contagionSeed(WORLD_SEED);
+      expect(await villages.contagionOf!(settlementId)).toEqual({ seed, x: 0, y: 0 });
+      const other = await nextMap(4);
+      expect(await villages.contagionOf!(other)).toEqual({ seed, x: 4, y: 0 });
+      // jiný svět – jiný seed nákaz
+      const otherWorld = createVillageRepository(db, WORLD_SEED + 1);
+      expect((await otherWorld.contagionOf!(other))?.seed).toBe(contagionSeed(WORLD_SEED + 1));
+      expect(contagionSeed(WORLD_SEED + 1)).not.toBe(seed);
+    });
+
+    it('odříznutý nováček (sídlo bez políčka světa), neznámé sídlo a ne-UUID – null', async () => {
+      await db.insert(schema.user).values({ id: 'hrac-2', name: '', email: 'hrac-2@example.com' });
+      const seat = await createSettlementRepository(db).createSeat({
+        ownerId: 'hrac-2',
+        landscapeSeed: 6,
+        layerVersions: CURRENT_LAYER_VERSIONS,
+        localCell: { x: 1, y: 1 },
+      });
+      expect(await villages.contagionOf!(seat!.id)).toBeNull();
+      expect(await villages.contagionOf!(UNKNOWN)).toBeNull();
+      expect(await villages.contagionOf!('neni-uuid')).toBeNull();
     });
   });
 

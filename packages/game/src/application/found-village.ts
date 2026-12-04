@@ -10,6 +10,8 @@ import {
   type Settlers,
   type TileCell,
   type VillageState,
+  type ContagionMap,
+  withContagion,
 } from '../domain/village';
 import { foundedWithDiscoveries } from '../domain/village/core/discoveries';
 import type { SeedSource } from './settlements';
@@ -63,7 +65,8 @@ export async function foundVillageForSettlement(
     return { ok: false, reason: ALREADY_FOUNDED };
   }
   const weatherSeed = await deps.villages.weatherSeedOf(input.settlementId);
-  const founded = foundedVillage(deps.seeds, input, weatherSeed, lord);
+  const contagion = (await deps.villages.contagionOf?.(input.settlementId)) ?? null;
+  const founded = foundedVillage(deps.seeds, input, weatherSeed, lord, contagion);
   if (!founded.ok) return founded;
   const state = await withMapDiscoveries(deps.villages, input.settlementId, founded.state);
   const created = await deps.villages.create(input.settlementId, founded.name, state);
@@ -88,10 +91,11 @@ function foundedVillage(
   input: FoundVillageInput,
   weatherSeed: number | null,
   lord?: Founders,
+  contagion: ContagionMap | null = null,
 ): { ok: true; state: VillageState; name: string } | { ok: false; reason: string } {
   const name = checkVillageName(input.name);
   if (!name.ok) return { ok: false, reason: name.reason ?? 'Neplatné jméno vsi.' };
-  const founded = foundedVillageState(seeds.nextSeed(), input, lord, weatherSeed);
+  const founded = foundedVillageState(seeds.nextSeed(), input, lord, weatherSeed, contagion);
   return founded.ok ? { ...founded, name: normalizeVillageName(input.name) } : founded;
 }
 
@@ -99,19 +103,26 @@ function foundedVillage(
  * Stav nové vsi se seedem `seed` dopočítaný do dneška – první zemnice (a volitelně pole) ověřené
  * podle krajiny, s osadníky, s vojvodou a jeho rodinou (`lord` – lord.md, Zakladatelé), nebo se
  * čtyřmi zakladateli vsi bez rodu; jinak důvod česky. Bez jména vsi (to drží záznam vsi). Se
- * seedem počasí mapy `weatherSeed` (disasters.md – Kraj) má počasí už den založení.
+ * seedem počasí mapy `weatherSeed` (disasters.md – Kraj) má počasí už den založení, s kopií seedu
+ * nákaz a políčka mapy `contagion` (plán 2026-12-04-plagues.md – Rozhodnutí plánu, bod 2) nákazy.
  */
 export function foundedVillageState(
   seed: number,
   input: Omit<FoundVillageInput, 'settlementId' | 'name' | 'lordName'>,
   lord?: Founders,
   weatherSeed: number | null = null,
+  contagion: ContagionMap | null = null,
 ): { ok: true; state: VillageState } | { ok: false; reason: string } {
   const obstacles = obstaclesOf(input.landscape);
   const founded = foundedState(seed, { ...input, obstacles }, lord, weatherSeed);
   if (!founded.ok) return founded;
   return {
     ok: true,
-    state: advanceVillage(founded.state, input.today, obstacles, input.landscape),
+    state: advanceVillage(
+      withContagion(founded.state, contagion),
+      input.today,
+      obstacles,
+      input.landscape,
+    ),
   };
 }

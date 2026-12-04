@@ -1,5 +1,11 @@
 import type { VillageHolds } from './village-holds';
-import type { MerchantStop, VillageDigest, VillageState, VillageYearRow } from '../domain/village';
+import type {
+  ContagionMap,
+  MerchantStop,
+  VillageDigest,
+  VillageState,
+  VillageYearRow,
+} from '../domain/village';
 import type { VillageInbox } from './inbox';
 import type { NearbyRefresh } from './nearby';
 import type { DiscoveryYears } from '../domain/world/discoveries';
@@ -135,6 +141,14 @@ export interface VillageRepository {
    * kupci dál podle jízdního řádu.
    */
   readonly caravanStartDay?: () => Promise<number | null>;
+  /**
+   * Seed nákaz světa a políčko mapy (sídla), na které ves stojí (plán 2026-12-04-plagues.md –
+   * Rozhodnutí plánu, bod 2): `contagionMapAt` ze seedu světa a políčka sídla; odříznutý nováček
+   * (sídlo bez políčka) a neznámé sídlo → null. Ptá se každé načtení vsi jednou (`updateVillage` –
+   * převod `contagion`, ves se řídí mapou) a založení vsi. Chybí (testy jádra, kalibrace) – ves
+   * nákazy nemá. Nese seed nákaz, klientovi se nikdy neposílá.
+   */
+  readonly contagionOf?: (settlementId: string) => Promise<ContagionMap | null>;
   /**
    * Schránka vsí (inbox.ts) – patří k úložišti vsí, protože zápis do ní zvedá verzi vsi a dopočet
    * (`updateVillage`) z ní musí číst vždy; každý dopočet přes úložiště ji tak má.
