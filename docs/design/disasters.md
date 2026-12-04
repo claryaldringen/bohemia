@@ -8,7 +8,7 @@ rádlem](oxen.md) (seno), [obyvatelstvo](population.md) (hlad, hájení), [divok
 (škody na dílech), [obchod](trade.md) (sousedé), [les](forest.md) a [krajinu](landscape.md) (niva
 potoka). Čísla zdůvodňuje [rešerše](research/2026-10-27-disasters.md). Co níž není výslovně
 Martinovo (citace s datem), je návrh Clauda – Martin ho schválil v celku 27. 10. 2026
-(„všechny části“).
+(„všechny části“). **Výjimka:** sekce Nákazy a sarančata níž (dobytčí mor, mor, sarančata) je **návrh Clauda ze 4. 12. 2026, čeká na Martina**.
 
 ## Proč
 
@@ -45,8 +45,9 @@ obchod se sousedy skutečnou zkoušku.
   poli, rozptýlená pole mimo nivu, seno s rezervou, rozestupy domů, obchod. Žádná nová velká
   mechanika.
 - **Cíl:** pohroma je **vidět a vysvětlit** – ve scéně, v kronice, v odhadu úrody dílu.
-- **Ne-cíl (teď):** dobytčí mor (fáze 2 – Martin, 27. 10. 2026), epidemie lidí, sarančata,
-  **pevné historické události** (Martin, 27. 10. 2026: „Ne, pevné historické události zatím
+- **Ne-cíl (teď):** ~~dobytčí mor (fáze 2 – Martin, 27. 10. 2026), epidemie lidí, sarančata~~
+  (Martin, 4. 12. 2026: „Pojďme udělat dobytčí mor, lidský mor i sarančata“ – návrh v sekci
+  Nákazy a sarančata), **pevné historické události** (Martin, 27. 10. 2026: „Ne, pevné historické události zatím
   nebudou“), pozdní mráz v květu sadu, vichřice mimo smršť, požár lesa, myší roky, předpověď
   počasí, změna krajiny povodní.
 - **Anti-cíl:** pohroma, která vyhladí ves za jeden rok; náhoda, kterou nejde vysvětlit; hašení
@@ -65,9 +66,9 @@ obchod se sousedy skutečnou zkoušku.
 | Povodeň potoka                | Kosmas si všímá povodní; seznam povodní od 1118                      | **1**                     |
 | Požár                         | hlad i po požáru zásob (Dvořáčková-Malá 2021)                        | **1** (Martin 27. 10.)    |
 | Smršť (tornádo)               | Kosmas, Vyšehrad 30. 7. 1119 (Brázdil 2020 – F3)                     | **1** (Martin 27. 10.)    |
-| Dobytčí mor                   | 10–14 nákaz 750–950, 809–810 (Newfield); 1319–1320 ≈ 62 % skotu      | **2** (Martin 27. 10.)    |
-| Sarančata                     | v Čechách až od 1338 (Brázdil)                                       | později – ne pevně        |
-| Epidemie lidí                 | Justiniánův mor v Bavorsku (6. st.), v Čechách nedoložen             | později                   |
+| Dobytčí mor                   | 10–14 nákaz 750–950, 809–810 (Newfield); 1319–1320 ≈ 62 % skotu      | návrh 4. 12. – níž        |
+| Sarančata                     | v Čechách až od 1338 (Brázdil), v Evropě 873 (Regino)                | návrh 4. 12. – níž        |
+| Epidemie lidí                 | Justiniánův mor v Bavorsku (6. st.), v Čechách nedoložen             | návrh 4. 12. – níž        |
 | Chladná léta 536 – ≈ 660      | pozdně antická doba ledová (Büntgen 2016)                            | ne – bez pevných událostí |
 
 Martin, 27. 10. 2026: „Pojďme na požár“ (požár v první fázi, dobytčí mor ve druhé). „Přidej
@@ -371,6 +372,237 @@ Martin chce skutečnou pravděpodobnost, i když je velmi vzácná – žádné 
 - **Zemnice** odolá lépe (je zahloubená). Zřícená stavba = zbytek jámy a přestavba jako po
   požáru; **úmrtí jen u F3 a F4** (Brázdil 2020: 108 významných tornád za 900 let, ≥ 8 mrtvých).
 - **Ve hře:** hráči se říká **„Smršť“** (dobové slovo; síla jen v popisku – „Silná smršť“).
+
+## Nákazy a sarančata – dobytčí mor, mor, sarančata (návrh 4. 12. 2026)
+
+Stav: **návrh Clauda, čeká na Martina** (otázky na konci sekce). Martin, 4. 12. 2026: „Pojďme
+udělat dobytčí mor, lidský mor i sarančata“ – dřív odložené (Cíle – ne-cíl). Platí dál: bez
+pevných historických událostí (Martin, 27. 10. 2026) a cíle a anti-cíle výš – ves i hráč se mohou
+připravit, pohroma je vidět a vysvětlit, nevyhladí ves za rok, proti každé jde něco udělat
+a vesničané reagují sami.
+
+### Rešerše (4. 12. 2026)
+
+| Údaj                    | Pramen                                                                                                                                                                                                                                                                 | Zdroj                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Dobytčí mor 750–950     | V kontinentálních textech 10–14 dobytčích nákaz, „v žádném dřívějším období tolik“; skot 801, 809–810, 820, 860, 868–870, 878, 939–942 (možná 842–843, 849); 887 skot i ovce; koně zvlášť 791 a 896. Fuldské letopisy 870: „nesmírný mor volů … nenapravitelná škoda“. | Newfield 2012 [1]                           |
+| 809–810                 | Přišla z východu, celoevropská, za dva roky; „několik set tisíc“ kusů skotu; spíš krátký otřes hospodářství; nejspíš mor skotu.                                                                                                                                        | [1]                                         |
+| 1319–1320               | Anglie a Wales ≈ 62 % skotu; v nakažených stádech skoro úplný úhyn, některá stáda unikla. Méně volů – méně zoráno (přechod na koně), méně mléka. Ze střední Evropy na západ od ≈ 1315.                                                                                 | Slavin 2012 přes Wikipedii [2]              |
+| Justiniánův mor         | 541 – ≈ 750 v 15–18 vlnách (≈ každých 12 let); vlna ≈ 10 % lidí, z nemocných umíralo 60–80 %. Bavorsko (Aschheim) v 6. století, Čechy nedoloženo (rešerše 27. 10., §4). Pak v Evropě mor ≈ 600 let nebyl.                                                              | Wikipedie [3] _z druhé ruky_                |
+| Černá smrt 1347–1352    | Úmrtnost se mezi kraji velmi lišila (pyl – kde ubylo polí); Čechy uvádí studie jako kraj bez přímého dokladu. Tradičně se píše, že Čechy byly 1348–1350 relativně ušetřeny.                                                                                            | Izdebski a kol. 2022 [4]; [5]; [6]          |
+| Pozdější mory v Čechách | 1357–1363, katastrofální 1380 (vylidnil celé kraje – populárně), pak opakovaně v 15. století (např. 1483). Mezník spojuje mor 1380 s příčinami husitství.                                                                                                              | [6]; [7]; [8]; Mezník 1995 [9] _jen název_  |
+| Šíření moru             | S obchodem – rychlost podle vzdálenosti, řeky a moře; mor skákal po obchodních cestách (z Florencie do Bologni a Modeny, 110–160 km, během týchž měsíců).                                                                                                              | Börner a Severgnini [10]                    |
+| Ochrana před morem      | Dubrovník 27. 7. 1377: příchozí z nakažených krajů 30 dní odděleně („trentino“), později 40 dní; mory 1391 a 1397 přesto přišly.                                                                                                                                       | [11]                                        |
+| Sarančata – odkud       | Z Velké uherské nížiny nebo od Černého moře; za sucha a východního větru do západních Uher, odtud severně od Alp do Rakous a Bavor, nebo přes Moravu do Čech a Slezska.                                                                                                | Rohr 2011 [12]                              |
+| Sarančata – kdy         | Většinou v době žní, červenec až srpen: 1338 Bavorsko kolem 7. 8., Zwettl kolem 15. 8., Tyrolsko kolem 24. 8.; 1340 až v září. Škoda podle toho, co už bylo sklizené.                                                                                                  | [12]                                        |
+| Sarančata – co sežerou  | Stojící obilí (Korutany 1338: „oves, který ještě nebyl posečen“), trávu a seno; 1310 v Dolních Rakousích i vinice a sady. Roj až 12 km²; Karel IV. u Pulkavy 1338 – roj 7 mil dlouhý, šířku nedohlédli.                                                                | [12]; Karel IV. [13]                        |
+| Sarančata – kolik let   | Za teplého, ne mokrého počasí kladou vajíčka do země, další rok se líhnou a nájezd pokračuje: 1338–1341 tři roky za sebou, čtvrtý rok zbytky sežrali ptáci (Jan z Viktringu). Silný déšť a chlad je rychle skončí.                                                     | [12]                                        |
+| Sarančata – obrana      | Mladé, ještě nelétavé vybíjeli ohněm a holemi v jámách; bavorské vsi na ně pustily slepice („užitek nemalý“); procesí, hluk; rychle sklidit.                                                                                                                           | [12]                                        |
+| Sarančata – četnost     | Ve střední Evropě v suchých obdobích 5., 9. a 14. – poč. 16. století (14. st.: 1310, 1338–1341, 1364, 1366); 873 roj z východu v srpnu. V Čechách písemně od 14. století: 1338, 1474–1475, 1542–1546, pak 1693, 1712, 1748–1749.                                       | [12]; Regino [14]; Brázdil a kol. 2014 [15] |
+
+**Verdikt:**
+
+- **Dobytčí mor** je doložený po celý raný středověk. Je krajový – v nakaženém stádě vezme skoro
+  všechno, jinde nic; stádo, které se s nakaženým nesetká, unikne.
+- **Mor** přichází zvenčí s obchodem a lidmi. V Čechách před 1347 nedoložen, v Evropě 750–1347
+  nebyl, pak opakovaně do konce 15. století; izolace příchozích pomáhala jen zčásti.
+- **Sarančata** přilétají v době žní ze strany Uher a vracejí se 2–3 roky. V Evropě doložena
+  i v 9. století; v Čechách písemně až od 1338 – starší české prameny jsou řídké (vlastní úsudek).
+- **Měřítko hry:** svět sahá do 100 map od středu, mapa má ≈ 1,9 km – svět je ≈ 380 km napříč,
+  zhruba jako Čechy. Skutečná vlna dobytčího moru nebo sarančat by ho přešla za měsíce, ne za
+  roky (vlastní odhad: dobytčí mor 1315–1319 ze střední Evropy do Anglie ≈ 1–3 km denně,
+  sarančata 1338 z Uher do Bavor za 2–3 týdny ≈ 20 km denně).
+
+### Společné (návrh Clauda)
+
+- **Ne pevným rokem.** Mor má rok vzniku jako novinka – **prostřední rok 1347**, stejná křivka
+  a rozptyl jako novinky ([novinky](discoveries.md) – Pravidla 1), jen bez políčka a šíření po
+  mapách: od roku vzniku smí mor vstoupit do světa s karavanami (Otázka 1). Po schválení dostane
+  řádek v tabulce novinek. Dobytčí mor a sarančata jsou od začátku světa (doložené v 9. století –
+  u sarančat Otázka 5).
+- **Jak se šíří:** dobytčí mor a sarančata jako **vlna přes mapy** – čistá funkce, pro celou mapu
+  stejně jako počasí kraje; mor **jen s lidmi** (karavany, výpravy, návštěvy). Novinky jdou mapou
+  za rok, nákazy rychleji (měřítko výš).
+- **Seed nákaz světa** na serveru (jako seed počasí mapy – ne seed světa, ten je ve veřejném kódu):
+  z něj rok, odkud a kudy vlna jde. Klientovi se nikdy neposílá; hráč vidí jen to, co už je na jeho
+  mapě, nebo co mu řekne zpráva.
+- **Nová ves a hájení:** dobytčí mor a sarančata jsou krajové jako počasí – platí i pro novou ves
+  (pětiletá ochrana je jen pro místní pohromy). Hájení ([populace](population.md) – Hájení:
+  dospělí prvních 30 let neumírají, dětí umírá polovina) platí i pro mor.
+- **Dev mód „Vynutit pohromu“** dostane dobytčí mor na mapě, mor ve vsi a nálet sarančat.
+
+### Dobytčí mor
+
+- **Jen skot** – krávy, telata a voli (Newfield: většinou skot; ovce jen 887, koně mají vlastní
+  nákazy – Otázka 7).
+- **Vlna:** do světa vstoupí z náhodného místa na hranici a šíří se **mapu za den** všemi směry do
+  vzdálenosti, kterou dá seed – některé vlny jsou místní, některé přejdou celý svět jako 809–810.
+  **Cíl: mapa zažije dobytčí mor v průměru jednou za ≈ 40 let** (Newfield – v jádru franské říše
+  7–10 nákaz za 200 let, tedy jednou za 20–30 let; návrh je mírnější – Otázka 4). Kolik vln
+  a jak daleko doladí unit test na četnost.
+- **Mapa je zamořená 60 dní** od příchodu vlny. **Skot se nakazí na pastvě** – ohrada, jejíž
+  kusy se na zamořené mapě pasou, se nakazí (den ze seedu vsi v prvních 30 dnech). Nakažená ohrada
+  nakazí ohrady skotu do 50 m (kusy se dotýkají přes plot) – **stáda v ohradách dál od sebe unikají**.
+- **Úhyn:** v nakažené ohradě uhyne **80 %** kusů během 3 týdnů, rovnoměrně po dnech (Slavin –
+  v nakažených stádech skoro všechno, celkem 62 %, protože část stád unikla). Uhynulý kus se
+  zahrabe – maso ani kůži nedá (Otázka 8).
+- **Vesničané reagují sami:** jakmile je dobytčí mor na jejich nebo sousední mapě (o den dřív, než
+  dorazí), **nechají skot v ohradách na seně** – celé ohrady, napřed voly, pak krávy (pořadí jako
+  u sena – [strava](diet.md), Skladba stáda), dokud seno vydrží. Co se do ohrady nevejde nebo na co
+  seno nezbyde, pase se dál a riskuje. Ze zamořené a sousední mapy skot nekupují. Seno spotřebované
+  v létě chybí v zimě – zimu řeší dnešní porážka a zima bez sena.
+- **Proto rozhoduje roční doba:** na jaře (seno došlo) zasáhne skoro každou ves; po seči 1. 6.
+  ves se senem stádo ochrání za cenu zimního krmení; v zimě stojí skot v ohradách beztak.
+- **Dopad přes existující mechaniky:** méně volů – méně zoráno ([voli](oxen.md)), méně krav – méně
+  mléka a telat na obměnu volů; stádo se obnoví růstem (krávy +40 % ročně), voli výcvikem.
+- **Příprava hráče:** seno s rezervou, dost míst v ohradách skotu, ohrada volů dál od ohrad krav.
+
+### Mor
+
+- **Odkud:** od roku vzniku (Společné) přijde do světa **vlna moru** v průměru jednou za **12 let**
+  (Justiniánův mor – 15–18 vln za ≈ 200 let; Čechy 1357–1363, 1380, 15. století). Vlna trvá rok
+  a **nakažená je každá čtvrtá karavana**, která v tom roce vjede hraničním průsmykem
+  ([obchod](markets.md) – Dálkové karavany; Otázka 3).
+- **Šíří se jen s lidmi.** Skupina lidí – karavana, obchodní výprava, nákup u sousedů, kovář
+  souseda, výjezd vojvody, vojsko, správce, nevěsta, osadníci, zajatci – se **nakazí ve vsi, kde je
+  mor**, a **nese ho 30 dní** (Dubrovník 1377 – tolik stačilo, aby se nákaza ukázala). Kde skupina
+  v té době stojí (tržní den, pobyt, návrat domů), tam mor přinese. Karavana ho tak roznese po vsích
+  podél své trasy a v nakažené vsi se nakazí i zdravá karavana; ves na vedlejší stezce, kam
+  karavany nejezdí, unikne.
+- **Ve vsi:** mor začne v domácnosti, která skupinu hostila (u tržního dne v jedné ze seedu, u
+  návratu výpravy v domácnostech jejích lidí). Z nemocné domácnosti se nakazí každá domácnost do
+  **30 m s šancí 50 %**, ostatní ve vsi s šancí **10 %** (setkání v práci) – **rozestupy domů
+  pomáhají jako u požáru**. V nemocné domácnosti zemře každý se šancí **35 %** bez ohledu na věk;
+  domácnost je nemocná **14 dní** a nepracuje. Mor ve vsi skončí, když už není nemocná žádná
+  domácnost (obvykle za 1–3 měsíce).
+- **Cíl tvrdosti:** ves s domy těsně u sebe ztratí ≈ třetinu lidí, ves s rozptýlenými dvorci
+  ≈ desetinu (Černá smrt 30–50 % tam, kde udeřila; opakované vlny ≈ 10 %). Ověří unit test na
+  testovacích vsích (Otázka 3).
+- **Vesničané reagují sami:** do vsi, o které ze zprávy vědí, že je v ní mor ([obchod](markets.md)
+  – přehled vsí), nejezdí – na trh, pro řemeslníka ani s nevěstou. Karavana, která o moru ve vsi ví
+  z doslechu (jako o mýtu), tam tržní den nedělá. Mrtvé pohřbí na **Hřbitově** – plný hřbitov
+  zvedne úmrtnost jako dnes ([hřbitov](cemetery.md)).
+- **Zavřená ves** (hráč tlačítkem na dvorci, správce sám – Otázka 2): karavana projede bez tržního
+  dne (mýto platí dál – vybírá se na cestě), ves nevysílá výpravy a nikoho nepřijme (cizí výpravy,
+  kovář, sňatky, osadníci). **Vlastní lidé, kteří se vrátí, počkají 30 dní za vsí** – pro ves
+  nepracují, pak vejdou (Dubrovník). Cena: žádný obchod ani nákupy u sousedů. Vojsko nepřítele se
+  zavřenou vsí nezastaví – nakažené vojsko mor přinese.
+- **Dopady přes existující mechaniky:** úmrtí ubírají štěstí (nejvýš −20 – [štěstí](happiness.md)),
+  méně rukou v práci (hlad, nesklizené díly), prázdné domy chátrají, domácnosti se rozpadají jako
+  dnes; přeživším zbyde víc půdy a zásob na hlavu.
+
+### Sarančata
+
+- **Nálet:** v průměru jednou za **≈ 50 let** přiletí sarančata do světa z jedné strany hranice (ze
+  seedu) a táhnou jím **≈ 10 map za den**; na mapu přiletí mezi polovinou července a polovinou září
+  (1338: Bavorsko 7. 8., Tyrolsko 24. 8.; 1340 září). Na každou mapu roj **sedne s šancí 1/3** (ze
+  seedu – jinde přeletí), takže mapa zažije nálet v průměru jednou za ≈ 150 let. Kde sedne, pokryje
+  celou mapu (roj až 12 km², mapa ≈ 3,7 km²) – stejně pro všechny vsi mapy.
+- **Za 2 dny sežere:** nesklizené obilí na dílech **−80 %**, nesklizenou trávu na loukách (seno,
+  otava) **−80 %**, pastvu **−80 %** do konce sezóny (stáda dřív na seno), letošní ovoce sadu
+  a hrozny [vinic](wine.md) **−50 %**. Co je sklizené (snopy ve stohu, zrno v jámě, seno ve stohu),
+  zůstává. Ozim bývá v srpnu sklizený – nejvíc trpí jař, otava a vinice. **Cíl:** nálet je pro ves
+  jako krutý rok – plná pojistka ho pokryje bez úmrtí hladem (Kalibrace – cíl 2).
+- **Líhně:** když léto nebylo deštivé, nechá roj v zemi vajíčka a **další rok v květnu a červnu** se
+  na mapě vylíhnou mladá sarančata – sežerou **−60 %** zeleného obilí, luk a pastvy. **Vesničané je
+  sami vybíjejí** (příkopy, oheň, hole – všichni dospělí jako u hašení): škoda × (1 − odvedená
+  práce ÷ potřebná práce), potřeba ≈ **1 člověkoden na hektar** polí a luk vsi. **Slepice** sezobou
+  líhně na dílech do 100 m od obydlí – tam poloviční škoda (bavorské vsi 1338).
+- **Kolik let:** co se nevybije, v červenci vzlétne a na téže mapě sedne znovu – **nejvýš tři roky
+  za sebou** (1338–1341, Jan z Viktringu); skončí dřív po deštivém létě nebo když ves líhně vybije
+  celé.
+- **Příprava hráče:** pojistka zásob, ozim (sklizený před náletem), slepice, dost lidí na vybíjení;
+  rozptýlená pole nepomohou – roj sedne na celou mapu.
+
+### Co hráč vidí a ve scéně (návrh Clauda)
+
+- **Upozornění:** „Dobytčí mor“ (na mapě – skot zůstává na seně), „Dobytčí mor v ohradě“, „Mor!“,
+  „Mor v Lipnici“ (zpráva o cizí vsi), „Sarančata“, „Líhnou se sarančata“.
+- **Kronika:** „Rok 870 – dobytčí mor, uhynulo 24 krav a 6 volů“, „Rok 1381 – mor, zemřelo
+  14 lidí; přinesla ho výprava z trhu v Lipnici“, „Rok 1338 – sarančata sežrala jař a otavu“,
+  „Rok 1339 – ves vybila líhně sarančat“.
+- **Panel dílu:** řádek „Sarančata −80 %“ jako škoda zvěře. **Dvorec:** tlačítko zavřít / otevřít
+  ves, slova jen v popisku.
+- **Ve scéně:** dobytčí mor – uhynulé kusy v ohradě, zahrabávání; mor – lidé nesou mrtvé na
+  Hřbitov, čerstvé hroby, u nemocných domů nikdo nevychází, tábor vracejících se za vsí;
+  sarančata – tmavý mrak nad mapou, hnědé holé díly a louky, při vybíjení lidé s holemi a ohni
+  v příkopech, slepice na polích. Kreslí se jen při změně, animace jen v den náletu.
+
+### Obrana a příprava – doplněk
+
+| Co                                | Proti čemu                  | Kdo                    | Stav |
+| --------------------------------- | --------------------------- | ---------------------- | ---- |
+| Skot v ohradách na seně           | dobytčí mor                 | ves sama               | nové |
+| Ohrady skotu dál od sebe          | dobytčí mor                 | **hráč** (kde staví)   | nové |
+| Seno s rezervou, místa v ohradách | dobytčí mor                 | ves sama, **hráč**     | je   |
+| Nejezdit tam, kde je mor          | mor                         | ves sama               | nové |
+| Zavřená ves, návrat po 30 dnech   | mor                         | **hráč** (správce sám) | nové |
+| Rozestupy domů                    | mor, požár                  | **hráč** (kde staví)   | je   |
+| Vybíjení líhní, slepice           | sarančata                   | ves sama               | nové |
+| Pojistka zásob, ozim              | sarančata, mor (méně rukou) | ves sama               | je   |
+
+### Otázky pro Martina (podle důležitosti, po jedné)
+
+1. **Odkdy mor?** Příklad: Vlkov v roce 700 – může mu karavana přinést mor? Justiniánův mor
+   (541 – ≈ 750) byl v Bavorsku, v Čechách doložen není; pak 600 let v Evropě mor nebyl a vrátil se 1347. Možnosti: (a) mor jako novinka s prostředním rokem 1347 – před ním nikdy; (b) i raná vlna
+   kolem 541–750 (vznik a zánik jako dvě novinky); (c) mor kdykoli se stejnou četností.
+   **Doporučení: (a)** – drží se dokladů pro Čechy a mladé vsi začátku světa nechá růst.
+2. **Kdo zavře ves?** Příklad: v sousední Lipnici je mor a za týden jede kolem karavana. Zavřít
+   Vlkov – bez trhu a výprav, vlastní lidé 30 dní za vsí – rozhodne hráč, nebo vesničané sami?
+   **Doporučení:** hráč tlačítkem na dvorci, za něj správce, když ví o moru do 3 map; vesničané sami
+   jen nejezdí tam, kde o moru vědí – zavřít ves stojí obchod a to je volba pána.
+3. **Jak tvrdý mor?** Příklad: Vlkov má 45 lidí – s domy u sebe by při moru přišel o ≈ 15,
+   s rozptýlenými dvorci o ≈ 5. Vlna jednou za 12 let, nakažená každá čtvrtá karavana toho roku.
+   **Doporučení:** nechat a ověřit testem; kdyby to bylo moc, ubrat četnost, ne smrtnost.
+4. **Jak často dobytčí mor?** Příklad: Vlkov má 40 krav a 8 volů; mor v květnu, kdy seno došlo,
+   vezme 80 % – zbyde 8 krav a 2 voli. Ve franské říši přišel jednou za 20–30 let, návrh je jednou
+   za ≈ 40 let na mapu. **Doporučení:** 40 let.
+5. **Sarančata od začátku světa?** V Čechách písemně až od 1338, ale v Evropě 873 a v 9. století;
+   české prameny před 1300 jsou řídké. **Doporučení:** od začátku (bez novinky) – do světa jednou
+   za ≈ 50 let, na mapu jednou za ≈ 150 let.
+6. **Sarančata jako krutý rok, až tři roky za sebou?** Příklad: v srpnu sežerou Vlkovu jař
+   a otavu (jako krutý rok), další dva roky se líhnou a vesničané je vybíjejí – čím víc lidí
+   a slepic, tím menší škoda. **Doporučení:** ano.
+7. **Dobytčí mor jen na skot?** Ovce v pramenech jen jednou (887), koně mají vlastní nákazy
+   (791, 896). **Doporučení:** jen skot; ovce a koně později, kdyby chyběly.
+8. **Maso uhynulého skotu?** Ves ho zahrabe, nebo sní? **Doporučení:** zahrabe – maso
+   nakaženého kusu se nejí (že by ho jedli, jsem v pramenech nenašel; _neověřeno_).
+
+### Zdroje (4. 12. 2026)
+
+1. Newfield, T. P.: A Great Carolingian Panzootic. Argos 46, 2012.
+   [dspace.stir.ac.uk](https://dspace.stir.ac.uk/handle/1893/11909),
+   [shrnutí na medievalists.net](https://www.medievalists.net/2013/08/a-great-carolingian-panzootic/)
+2. Wikipedie: [Great Bovine Pestilence](https://en.wikipedia.org/wiki/Great_Bovine_Pestilence)
+   (Slavin 2012, Economic History Review).
+3. Wikipedie: [First plague pandemic](https://en.wikipedia.org/wiki/First_plague_pandemic).
+4. Izdebski, A. a kol.: Palaeoecological data indicates land-use changes across Europe linked to
+   spatial heterogeneity in mortality during the Black Death pandemic. Nature Ecology & Evolution,
+   2022 (DOI 10.1038/s41559-021-01652-4).
+   [mpg.de](https://www.mpg.de/18236353/0210-wisy-black-death-mortality-not-as-widespread-as-long-thought-9347732-x)
+5. Manasová, D.: bakalářská práce, ZČU Plzeň (Čechy ve 14. století relativně ušetřeny).
+   [dspace5.zcu.cz](https://dspace5.zcu.cz/bitstream/11025/7019/1/Manasova_Denisa_Bakalarska_prace.pdf)
+6. Forbes.cz: Zbohatnutí chudých i inovace – co kromě smrti přinesl mor.
+   [forbes.cz](https://forbes.cz/zbohatnuti-chudych-i-inovace-co-krome-smrti-prinesl-mor-o-nemz-se-opet-mluvi/)
+7. Novinky.cz – populární článek o morech v Čechách.
+   [novinky.cz](https://www.novinky.cz/clanek/zena-choroba-horsi-nez-smrt-203051)
+8. Muzeum hlavního města Prahy – text k moru 1347–1352, 1380 a 1483.
+   [muzeumprahy.cz](https://muzeumprahy.cz/download/250)
+9. Mezník, J.: Mor z roku 1380 a příčiny husitské revoluce. Český časopis historický 93, 1995
+   (_jen název z bibliografie, neověřeno_).
+10. Börner, L., Severgnini, B.: Epidemic Trade (šíření černé smrti 1346–1351 jako obraz obchodu).
+    [research.cbs.dk](https://research.cbs.dk/en/publications/epidemic-trade/)
+11. Dubrovník 1377 – 30 dní odděleně (Blažina Tomić, Z., Blažina, V.: Expelling the Plague, 2015).
+    [npr.org](https://www.npr.org/2021/07/06/1012490871/how-a-medieval-city-dealing-with-the-black-death-invented-quarantine)
+12. Rohr, C.: Heuschreckenplagen in Mitteleuropa (vnímání a obrana v pozdním středověku), 2011.
+    [db-thueringen.de](https://www.db-thueringen.de/servlets/MCRFileNodeServlet/dbt_derivate_00023892/Rohr_Heuschreckenplagen.pdf)
+13. Karel IV.: Vita Caroli – roj u Pulkavy 1338.
+    [medievalists.net](https://www.medievalists.net/2015/10/the-emperors-spooky-night/); citováno i u Rohra [12].
+14. Regino z Prümu: Kronika k roku 873 – roj z východu v srpnu (anglický překlad S. MacLeana,
+    _z druhé ruky_).
+15. Brázdil, R. a kol.: Past locust outbreaks in the Czech Lands: do they indicate particular
+    climatic patterns? Theoretical and Applied Climatology 116, 2014 (DOI 10.1007/s00704-013-0950-9).
+    [muni.cz](https://www.muni.cz/en/research/publications/1136033)
 
 ## Dopady na existující mechaniky
 
