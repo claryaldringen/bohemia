@@ -683,3 +683,34 @@ větve a konec (`RouteEnd`).
 - Výkon (seed 20270101, ≈ 3 000 známých políček v kruhu kolem vsi): s novou mezipamětí kostry
   medián 35–55 ms, nejvýš ≈ 100 ms; s použitou 1–7 ms. Brány (`borderGates`) jednou na proces ≈ 40 ms.
 - Testy: `domain/world/description/__tests__/features.test.ts`, `routes.test.ts`.
+
+### Úseky
+
+`describe.ts` – `describeWorld({ worldSeed, home, today, reports })` (`WorldDescription`): popis
+z mapy vsi podle zpráv rodu jako struktura, ne text (věty skládá web). Zprávy se napřed sloučí
+(`mergeCellReports` – výsledek nezávisí na pořadí), známá jsou jen políčka uvnitř hranice;
+kostra jednou na popis (`createSkeletonCache`).
+
+- Úseky (`DescriptionSection` – nadpis `DescriptionHeading`, cesty, `unknown`) v pevném pořadí:
+  strany se stezkou (N, E, S, W – cesta po stezce, za ní místa krajem pod jedním nadpisem), řeka
+  proti proudu a po proudu (má-li mapa vsi řeku kostry), pak ostatní strany. Každá ze čtyř stran
+  je v popisu vždy; `unknown`, když v jejím kvadrantu rod nezná žádnou mapu (kvadrant podle |dx|
+  a |dy|, remíza na sever a jih). Úsek řeky je `unknown`, když rod nezná první mapu proti proudu
+  či po proudu.
+- Cesty (`DescriptionPath`) – po stezce a po řece z `worldTrailRoutes` a `worldRiverRoutes` (napřed
+  stezky, pak řeka – sdílená navštívená množina), krajem (`via` `land`, konec `land`) zbylá známá
+  políčka kvadrantu podle dní cesty (`cellDistance` × `MARKET.daysPerCell`), remíza podle (x, y).
+  Každé políčko se popíše jednou. Mapa vsi je pramenem – úsek proti proudu má jednu prázdnou cestu
+  s koncem `source` (návrh Clauda – plán úsek pro pramen neřešil).
+- Položky (`DescriptionItem` – místo `DescriptionPlace`, dny, `DescriptionVia`, zdroj, den zprávy,
+  `stale` = zpráva starší než `WORLD_DESCRIPTION.staleDays`). Místa políčka v pevném pořadí: vsi
+  ze snímku zprávy (pán ze dne zprávy), brod, soutok, rozcestí, průsmyk, `border` (řeka odtud
+  odtéká za hranici, nebo stezka vede ven jinudy než průsmykem – i jako krok cesty s koncem
+  `border`, aby text znal dny), ráz krajiny jen u map okolí (vzdálenost 1). Mapy bez místa se jen
+  započítají do dní cesty.
+- Soukromí: popis nenese seed světa, id rodu (`houseId` snímku), souřadnice ani nic ze stavu vsí –
+  jen vsi (id, jméno, opuštěná) a pána ze dne zprávy; ves založená po dni zprávy chybí, zaniklá
+  zůstane.
+- Výkon (seed 20270101, ≈ 3 000 známých políček v kruhu r = 31, pod `nice`): 70–175 ms na popis
+  (nová mezipaměť kostry a rysy každého známého políčka).
+- Testy: `domain/world/description/__tests__/describe.test.ts`.

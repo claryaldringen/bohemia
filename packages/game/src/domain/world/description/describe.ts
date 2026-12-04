@@ -1,0 +1,276 @@
+import type { MapSide } from '../../landscape/skeleton/types';
+import type { GridCell } from '../../village/people/world-grid';
+import { MARKET } from '../../village/rules/rules-market';
+import { cellDistance } from '../placement';
+import { insideWorld } from '../skeleton/border';
+import { createSkeletonCache, type SkeletonCache } from '../skeleton/drainage';
+import { type CellFeatures, cellFeatures } from './features';
+import {
+  type CellGist,
+  type CellReport,
+  mergeCellReports,
+  type ReportSource,
+  type ReportVillage,
+} from './report';
+import { type Route, type RouteEnd, worldRiverRoutes, worldTrailRoutes } from './routes';
+import { WORLD_DESCRIPTION } from './rules-description';
+
+// Popis světa po úsecích (world-description.md – Rozhodnutí plánu 6–11): z mapy vsi po stezkách,
+// po řece a krajem ke známým místům. Vrací strukturu (úseky, cesty, položky se dny cesty
+// a zdrojem), ne text – věty skládá web. Čistá funkce seedu světa, mapy vsi, dne a zpráv rodu:
+// výsledek nezávisí na pořadí zpráv. Nese jen to, co rod zjistil (vsi a pána v den zprávy)
+// a kostru známých políček – nikdy seed světa, id rodu, lidi, zásoby ani mýto.
+
+/** Nadpis úseku – strana světa („Na sever:“), nebo řeka proti proudu či po proudu. */
+export type DescriptionHeading =
+  | { readonly kind: 'side'; readonly side: MapSide }
+  | { readonly kind: 'river'; readonly way: 'up' | 'down' };
+
+/**
+ * Co popis jmenuje (Rozhodnutí plánu 9): ves (jméno, pán v den zprávy, opuštěná), brod, rozcestí,
+ * průsmyk na hranici, soutok, místo, kde řeka nebo stezka odchází za hranici světa, a ráz krajiny
+ * map okolí vsi.
+ */
+export type DescriptionPlace =
+  | { readonly kind: 'village'; readonly village: ReportVillage; readonly lordName: string | null }
+  | { readonly kind: 'ford' | 'junction' | 'gate' | 'confluence' | 'border' }
+  | { readonly kind: 'gist'; readonly gist: CellGist };
+
+/** Kudy se k místu jde – po stezce, po řece, nebo krajem. */
+export type DescriptionVia = 'trail' | 'river' | 'land';
+
+export interface DescriptionItem {
+  readonly place: DescriptionPlace;
+  /** Dny cesty od mapy vsi – mapy × `MARKET.daysPerCell` (krajem `cellDistance`). */
+  readonly days: number;
+  readonly via: DescriptionVia;
+  readonly source: ReportSource;
+  readonly reportDay: number;
+  /** Zpráva starší než WORLD_DESCRIPTION.staleDays – text uvede rok. */
+  readonly stale: boolean;
+}
+
+export interface DescriptionPath {
+  readonly via: DescriptionVia;
+  /** Místa v pořadí cesty (krajem podle dní cesty). */
+  readonly items: readonly DescriptionItem[];
+  /** Větve za rozcestím v pořadí stran N, E, S, W (konec `junction`). */
+  readonly branches: readonly DescriptionPath[];
+  /** Jak cesta končí (`RouteEnd`); `land` – místa krajem, bez cesty. */
+  readonly end: RouteEnd | 'land';
+}
+
+export interface DescriptionSection {
+  readonly heading: DescriptionHeading;
+  readonly paths: readonly DescriptionPath[];
+  /** Na téhle straně rod nezná žádnou mapu („Nikdo z nás tam nebyl.“). */
+  readonly unknown: boolean;
+}
+
+export interface WorldDescription {
+  readonly today: number;
+  readonly sections: readonly DescriptionSection[];
+}
+
+const SIDES: readonly MapSide[] = ['N', 'E', 'S', 'W'];
+
+const STEP: Readonly<Record<MapSide, readonly [number, number]>> = {
+  N: [0, 1],
+  E: [1, 0],
+  S: [0, -1],
+  W: [-1, 0],
+};
+
+const keyOf = (cell: GridCell): string => `${cell.x},${cell.y}`;
+
+const neighbour = (cell: GridCell, side: MapSide): GridCell => {
+  const [dx, dy] = STEP[side];
+  return { x: cell.x + dx, y: cell.y + dy };
+};
+
+/** Strana, kam políčko od mapy vsi patří – kvadrant podle |dx| a |dy|, remíza na sever a jih. */
+function quadrantOf(home: GridCell, cell: GridCell): MapSide {
+  const dx = cell.x - home.x;
+  const dy = cell.y - home.y;
+  if (Math.abs(dy) >= Math.abs(dx)) return dy > 0 ? 'N' : 'S';
+  return dx > 0 ? 'E' : 'W';
+}
+
+/** Řeka odtud odtéká za hranici světa, nebo stezka vede za hranici jinudy než průsmykem. */
+function leavesWorld(cell: GridCell, features: CellFeatures): boolean {
+  if (features.river !== null && features.river.downstream === null) return true;
+  if (features.gate) return false;
+  return features.trailSides.some((side) => !insideWorld(neighbour(cell, side)));
+}
+
+/** Místa jednoho políčka v pevném pořadí: vsi (v pořadí založení), kostra, ráz krajiny. */
+function placesOf(
+  report: CellReport,
+  features: CellFeatures,
+  cell: GridCell,
+  nearHome: boolean,
+): DescriptionPlace[] {
+  const places: DescriptionPlace[] = [];
+  const settlement = report.settlement;
+  for (const village of settlement?.villages ?? []) {
+    places.push({ kind: 'village', village, lordName: settlement?.lordName ?? null });
+  }
+  if (features.ford) places.push({ kind: 'ford' });
+  if (features.confluence) places.push({ kind: 'confluence' });
+  if (features.junction) places.push({ kind: 'junction' });
+  if (features.gate) places.push({ kind: 'gate' });
+  if (leavesWorld(cell, features)) places.push({ kind: 'border' });
+  // ráz krajiny jen u map okolí vsi (vzdálenost 1)
+  if (nearHome && report.gist !== undefined) places.push({ kind: 'gist', gist: report.gist });
+  return places;
+}
+
+/** Stav popisu jedné vsi – zprávy, kostra a mapa vsi. */
+interface Describer {
+  readonly worldSeed: number;
+  readonly home: GridCell;
+  readonly today: number;
+  readonly cache: SkeletonCache;
+  /** Sloučené zprávy po políčkách (klíč `x,y`) – jen políčka uvnitř hranice světa. */
+  readonly reports: ReadonlyMap<string, CellReport>;
+}
+
+/** Položky políčka (mapy bez místa nedají nic – jen se započítají do dní cesty). */
+function itemsAt(
+  d: Describer,
+  cell: GridCell,
+  days: number,
+  via: DescriptionVia,
+  features: CellFeatures,
+): DescriptionItem[] {
+  const report = d.reports.get(keyOf(cell));
+  if (report === undefined) return [];
+  const stale = d.today - report.day > WORLD_DESCRIPTION.staleDays;
+  const nearHome = cellDistance(d.home, cell) === 1;
+  return placesOf(report, features, cell, nearHome).map((place) =>
+    Object.freeze({
+      place: Object.freeze(place),
+      days,
+      via,
+      source: report.source,
+      reportDay: report.day,
+      stale,
+    }),
+  );
+}
+
+/** Cesta po stezce nebo po řece jako cesta popisu – položky v pořadí kroků, větve za rozcestím. */
+function routePath(d: Describer, route: Route): DescriptionPath {
+  const via: DescriptionVia = route.via === 'trail' ? 'trail' : 'river';
+  const items = route.steps.flatMap((step) => itemsAt(d, step.cell, step.days, via, step.features));
+  return Object.freeze({
+    via,
+    items: Object.freeze(items),
+    branches: Object.freeze(route.branches.map((branch) => routePath(d, branch))),
+    end: route.end,
+  });
+}
+
+/**
+ * Místa krajem na jedné straně – známá políčka kvadrantu, která žádná cesta nepopsala, podle dní
+ * cesty (`cellDistance`), remíza podle (x, y). Null, když tam nic jmenovat nejde.
+ */
+function landPath(
+  d: Describer,
+  cells: readonly GridCell[],
+  visited: ReadonlySet<string>,
+): DescriptionPath | null {
+  const items = cells
+    .filter((cell) => !visited.has(keyOf(cell)))
+    .map((cell) => ({ cell, days: cellDistance(d.home, cell) * MARKET.daysPerCell }))
+    .sort((a, b) => a.days - b.days || a.cell.x - b.cell.x || a.cell.y - b.cell.y)
+    .flatMap(({ cell, days }) =>
+      itemsAt(d, cell, days, 'land', cellFeatures(d.worldSeed, cell, d.cache)),
+    );
+  if (items.length === 0) return null;
+  return Object.freeze({
+    via: 'land',
+    items: Object.freeze(items),
+    branches: Object.freeze([]),
+    end: 'land',
+  });
+}
+
+/** Úsek řeky; `route` chybí jen proti proudu, když mapa vsi je pramenem (konec `source`). */
+function riverSection(
+  d: Describer,
+  way: 'up' | 'down',
+  route: Route | undefined,
+  first: GridCell | null,
+): DescriptionSection {
+  const path: DescriptionPath =
+    route === undefined
+      ? Object.freeze({
+          via: 'river',
+          items: Object.freeze([]),
+          branches: Object.freeze([]),
+          end: 'source',
+        })
+      : routePath(d, route);
+  return Object.freeze({
+    heading: Object.freeze({ kind: 'river', way }),
+    paths: Object.freeze([path]),
+    // první mapu proti proudu či po proudu rod nezná (za hranicí nikdo nebyl, ale není co znát)
+    unknown: first !== null && insideWorld(first) && !d.reports.has(keyOf(first)),
+  });
+}
+
+/**
+ * Popis světa z mapy vsi `home` podle zpráv rodu (Rozhodnutí plánu 7): napřed strany se stezkou
+ * (N, E, S, W – stezka i místa krajem pod jedním nadpisem), pak řeka proti proudu a po proudu
+ * (má-li mapa vsi řeku kostry), pak ostatní strany. Každá strana je v popisu vždy; `unknown`, když
+ * v jejím kvadrantu rod nezná žádnou mapu. Každé políčko se popíše jednou – napřed stezky, pak
+ * řeka, pak krajem. Stejné zprávy v jiném pořadí dají týž popis.
+ */
+export function describeWorld(input: {
+  worldSeed: number;
+  home: GridCell;
+  today: number;
+  reports: readonly CellReport[];
+}): WorldDescription {
+  const { worldSeed, home, today } = input;
+  const reports = new Map<string, CellReport>();
+  // sloučení po políčkách – seřazené podle (x, y), nezávislé na pořadí zpráv
+  for (const report of mergeCellReports([], input.reports)) {
+    if (insideWorld(report.cell)) reports.set(keyOf(report.cell), report);
+  }
+  const d: Describer = { worldSeed, home, today, cache: createSkeletonCache(worldSeed), reports };
+  const known = new Set(reports.keys());
+  const visited = new Set<string>();
+  const trails = worldTrailRoutes(worldSeed, home, known, visited, d.cache);
+  const rivers = worldRiverRoutes(worldSeed, home, known, visited, d.cache);
+
+  const quadrants: Record<MapSide, GridCell[]> = { N: [], E: [], S: [], W: [] };
+  for (const report of reports.values()) {
+    if (report.cell.x === home.x && report.cell.y === home.y) continue;
+    quadrants[quadrantOf(home, report.cell)].push(report.cell);
+  }
+  const sideSection = (side: MapSide): DescriptionSection => {
+    const paths = trails.filter((r) => r.leaves === side).map((r) => routePath(d, r));
+    const land = landPath(d, quadrants[side], visited);
+    if (land !== null) paths.push(land);
+    return Object.freeze({
+      heading: Object.freeze({ kind: 'side', side }),
+      paths: Object.freeze(paths),
+      unknown: quadrants[side].length === 0,
+    });
+  };
+
+  const trailSides = SIDES.filter((side) => trails.some((r) => r.leaves === side));
+  const sections = trailSides.map(sideSection);
+  const river = cellFeatures(worldSeed, home, d.cache).river;
+  if (river !== null) {
+    const up = rivers.find((r) => r.via === 'river-up');
+    sections.push(riverSection(d, 'up', up, up === undefined ? null : neighbour(home, up.leaves)));
+    // po proudu cesta vede vždy – do dalšího políčka, nebo hned za hranici
+    const down = rivers.find((r) => r.via === 'river-down')!;
+    sections.push(riverSection(d, 'down', down, river.downstream));
+  }
+  for (const side of SIDES) if (!trailSides.includes(side)) sections.push(sideSection(side));
+  return Object.freeze({ today, sections: Object.freeze(sections) });
+}
