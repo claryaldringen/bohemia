@@ -165,3 +165,41 @@ describe('villageDigest – výpravy, které ves ještě řeší (markets.md –
     expect(villageDigest(host).openTrips).toEqual([]);
   });
 });
+
+describe('villageDigest – fakta mapy pro karavany', () => {
+  it('ves bez stezky kostry nemá caravanFacts (souhrn beze změny)', () => {
+    const digest = villageDigest(village(SEP_15));
+    expect('caravanFacts' in digest).toBe(false);
+    expect(digest.v).toBe(VILLAGE_DIGEST_VERSION);
+  });
+
+  it('ves s hotovou stezkou nese čas přejezdu a fordBridges false', () => {
+    const s = village(SEP_15);
+    s.roads = {
+      roads: [
+        {
+          id: 1,
+          points: [
+            { x: 0, z: 0 },
+            { x: 100, z: 0 },
+          ],
+          bornDay: 0,
+          grade: 'wagon',
+          traffic: [],
+          spots: [],
+        },
+      ],
+    } as unknown as VillageState['roads'];
+    s.trails = [
+      {
+        id: 2,
+        direction: 'E',
+        pieces: [{ roadId: 1, grade: 'improved', manDays: 0 }],
+        lengthM: 100,
+        startedDay: 0,
+        builtDay: 0,
+      },
+    ];
+    expect(villageDigest(s).caravanFacts).toEqual({ milliDays: 591, fordBridges: false });
+  });
+});

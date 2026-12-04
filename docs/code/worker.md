@@ -288,7 +288,9 @@ akce do 0,5 s**“ splní malý souhrn vsi ve sloupci `village.digest` (migrace
   pole null); souhrn verze 3 se nepoužije a ves ho dostane při dalším uložení – migrace netřeba.
   Bez změny verze (nepovinné) přibyly výstupy stezek `trailExits`, svobodní `singles` a `openTrips` –
   klíče výprav na trh, které ves ještě řeší (`openTripKeys`; úklid vyřízené pošty `pruneSettledMail` –
-  village-trade.md, Pošta mezi vsemi).
+  village-trade.md, Pošta mezi vsemi) a fakta mapy pro karavany `caravanFacts` (`milliDays` – čas přejezdu
+  stezky kostry přes mapu s vozy, `fordBridges` – do mostů vždy false; `trailCrossingMilliDays`,
+  village-trade.md – Karavany kupců – čas přejezdu; ves bez stezky pole nemá).
   `VILLAGE_DIGEST_VERSION` = tvar; jiný tvar se nepoužije.
 - **Kdo ho píše:** adaptér (`createVillageRepository` – `create`, `add`, `addOnce`, `save`) ze
   stavu přes `villageDigest` (0,01 ms), s `digest_version` = nová `version`. Generovaný sloupec

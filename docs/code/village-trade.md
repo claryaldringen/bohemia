@@ -873,6 +873,16 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
     Výpravy na trhu zůstanou – vrátí je jejich domovské vsi (Pošta mezi vsemi výš). Vsi se sídlem
     v archivu (Začít znovu) se stav nemění a nikdo ji nenačte; `coinsOfWorld` její kupce nepočítá.
 
+- **Karavany kupců – čas přejezdu mapy** (plán mostů 2026-12-04 – Úloha 4, Rozhodnutí plánu 2;
+  Martin 7., 8. a 20. 12. 2026 – karavana s vozy jede na mapě se vsí rychlostmi ve vsi):
+  `trailCrossingMilliDays(state, 'cart' | 'walk')` (`trade/trail-crossing.ts`) – součet času hotových
+  úseků stezek vsi (`Road.grade`, mokřina a brody z `Road.ground`, hať podle stupně, stromy u cesty;
+  vůz brodí vždy za `CART_ROUTES.fordCost` × šířka vozu, pěšky lávka brod ušetří) děleno časem téže
+  osy celé vyšlapané, v tisícinách dne (1000 = vyšlapaná, vozová cesta vozy 591, pěšky 882, upravená
+  ze založení vozy 722); ves bez stezky null. Souhrn vsi ho nese jako `VillageDigest.caravanFacts`
+  (vozy; `fordBridges` je do Úlohy 10 vždy false), čte ho svět karavan (Úloha 5). Nová ves má stezku
+  kostry vyšlapanou, takže 1000 – dnešní celé dny.
+
 - **Karavany kupců – trasa** (markets.md – Mýto a cesty karavan, Dálkové karavany; plán mostů
   2026-12-04 – Rozhodnutí plánu 1–6, 21; `world/caravans/`, čistá doména – svět karavan, který je
   posouvá a píše vsím do schránky, je Úloha 5 plánu). Karavana vjede do světa hraniční branou
