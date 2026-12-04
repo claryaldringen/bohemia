@@ -489,6 +489,11 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   – odříznutý nováček se načte znovu) jedná v rozhraní s výchozím limitem 5 s, napřed počká na
   `sceneSettled` (`e2e/helpers.ts` – připravená scéna a dva snímky prohlížeče). Vzor:
   `multiplayer.spec.ts` – podmínky vazalství.
+- **e2e molo (`boats.spec.ts`):** krajinu sídla před založením vsi přepíše zápis do `settlement`
+  (seed 1, `layer_versions.skeleton` 1 a výřez `skeleton` s rovnou řekou – jinak suchá mapa);
+  na suché mapě je Molo zašedlé („Molo jen na břehu řeky.“), na řece se bod na břehu najde
+  `checkPierPlacement` a potvrdí `confirmPlacement` (háček `use-placement.ts` umí režim `pier`).
+  Stavbu mola, vydlabání člunu ani jízdu pokrývají unit testy a pomalý test dvou let (úloha 14).
 
 - **e2e a `test:db` souběžně z víc pracovních stromů:** port `next start` a testovací databázi
   čtou `playwright.config.ts` (a přes něj e2e pomocníci i worker v e2e) a testy adaptérů

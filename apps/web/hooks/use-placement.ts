@@ -52,6 +52,7 @@ function checkResult(mode: PlacementMode, result: PlacementResult): PlacementChe
   if (mode.kind === 'church' && result.kind === 'church' && result.type === mode.type) {
     return mode.check(result.dims, result.position);
   }
+  if (mode.kind === 'pier' && result.kind === 'pier') return mode.check(result.position);
   return { ok: false, reason: 'Teď se umisťuje něco jiného.' };
 }
 
