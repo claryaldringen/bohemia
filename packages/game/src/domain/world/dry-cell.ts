@@ -1,6 +1,7 @@
 import type { GridCell } from '../village/people/world-grid';
 import { cellDistance, ringCells } from './placement';
 import { WORLD } from './rules-world';
+import { insideWorld } from './skeleton/border';
 import { skeletonContext, type SkeletonCache } from './skeleton/drainage';
 import { isDry, isTrailOnly } from './skeleton/sites';
 import { skeletonSlice } from './skeleton/slice';
@@ -36,7 +37,7 @@ export function nearestCellAround(
         home: cellDistance(cell, from),
         near: squaredDistance(cell, target),
       }))
-      .filter((c) => c.home > 0)
+      .filter((c) => c.home > 0 && insideWorld(c.cell))
       .sort((a, b) => a.home - b.home || a.near - b.near || a.order - b.order);
     for (const { cell } of ring) if (ok(cell)) return cell;
   }

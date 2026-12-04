@@ -10,6 +10,7 @@ import {
   type VillageNews,
 } from '../domain/village';
 import { cellDistance, ringCells } from '../domain/world/placement';
+import { insideWorld } from '../domain/world/skeleton/border';
 import { createSkeletonCache, type RiverPath } from '../domain/world/skeleton';
 import type { GridCell } from '../domain/village/people/world-grid';
 import type { HouseRepository } from './houses';
@@ -168,7 +169,8 @@ async function collect(
     const record = await deps.villages.find(id);
     if (!record) continue;
     const place = await placeOf(deps, record); // archivované sídlo – bez polohy, v přehledu není
-    if (!place || crossesIsolation(homePlace, place)) continue;
+    // mapa za hranicí světa v přehledu není – tam nikdo nedojde (plán mostů, Rozhodnutí 24)
+    if (!place || crossesIsolation(homePlace, place) || !insideWorld(place.cell)) continue;
     const own = place.ownerId === input.playerId;
     // správce: ani zpráva nesmí prozradit druhou ves držitele
     if (steward && own) continue;

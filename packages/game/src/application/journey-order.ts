@@ -1,4 +1,5 @@
 import type { GridCell } from '../domain/village/people/world-grid';
+import { insideWorld } from '../domain/world/skeleton/border';
 import { reachableGoal, type JourneyOrder, type MarchGrid, type Pos } from '../domain/war';
 
 // Ověření rozkazu výjezdu (lord-control.md – Rozkazy), společné pro první rozkaz (`musterExpedition`)
@@ -28,6 +29,8 @@ export function orderAim(
       if (!near || Math.abs(dx) > 1 || Math.abs(dy) > 1 || (dx === 0 && dy === 0)) {
         return 'invalid';
       }
+      // za hranicí světa nikdo nedojde (plán mostů, Rozhodnutí 24)
+      if (!insideWorld(order.cell)) return 'unreachable';
       return { ...order.cell };
     }
     case 'go': {

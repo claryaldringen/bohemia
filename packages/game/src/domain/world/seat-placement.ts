@@ -40,12 +40,14 @@ export interface SeatPlacementInput {
   readonly owned?: PremiumType | null;
   /** Políčka vyřazená předem (typ na nich neprošel pásmem). */
   readonly exclude?: readonly GridCell[];
+  /** Poloměr hranice světa v mapách (výchozí `WORLD_BORDER.radiusMaps`; test plného světa). */
+  readonly radiusMaps?: number;
 }
 
 /**
  * Místo a typ sídla najednou: R0 = první prstenec s volným políčkem (odstup podle žádosti, jako
  * `placeCluster`); kandidáti = volná políčka prstenců R0 … R0 + `SKELETON.seat.slackRings` mimo
- * `exclude`, jejichž místo kostry sídlo hráče připouští a nabízí aspoň jeden typ (suchá mapa ne;
+ * `exclude` a jen uvnitř hranice světa, jejichž místo kostry sídlo hráče připouští a nabízí aspoň jeden typ (suchá mapa ne;
  * žádný → okno o prstenec dál). Typ =
  * `owned`, když ho kandidáti nabízejí, jinak nejméně zastoupený z nabízených
  * (`choosePremiumType`); políčko = první kandidát s tímto typem v pořadí prstenců a cílů.
@@ -60,6 +62,7 @@ export function placeSeat(input: SeatPlacementInput): { cell: GridCell; type: Pr
     input.occupied,
     input.request,
     WORLD.searchRings,
+    input.radiusMaps,
   )) {
     first ??= radius;
     if (radius > last) break;

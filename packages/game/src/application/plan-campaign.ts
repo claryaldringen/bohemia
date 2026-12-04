@@ -1,4 +1,5 @@
 import { TOTAL_GAME_DAYS, type WorldClock } from '../domain/calendar';
+import { insideWorld } from '../domain/world/skeleton/border';
 import type { Landscape } from '../domain/landscape';
 import {
   armyStrength,
@@ -478,6 +479,7 @@ async function loadTarget(
   // odříznutý rod (newcomers.md) na mapě světa není – nikdo ho nenapadne ani po týdnu ochrany
   const cell = settlement.worldCell;
   if (house.placedAt === null || !cell) return fail(NEWCOMER_REASONS.isolatedTarget);
+  if (!insideWorld(cell)) return fail(NEWCOMER_REASONS.beyondBorder);
   const name = await houseName({ villages: deps.villages }, house);
   if (villageProtected(record.state, input.today)) {
     return fail(`${name} má novou ves pod ochranou.`);

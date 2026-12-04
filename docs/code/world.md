@@ -10,6 +10,18 @@ začátku svého dne, zápis zvedá verzi vsi) – `docs/code/village-core.md`, 
 
 - `packages/game/src/domain/world/` – `cellDistance` (Čebyšev: `max(|dx|, |dy|)`), `GridCell`,
   umístění nového hráče (`placement.ts`), seed krajiny políčka (`cell-seed.ts`), čísla v `rules-world.ts`.
+- **Jen uvnitř hranice světa** (plán mostů, Úloha 2b; Rozhodnutí 24 a 25 – Martin 4. 12. 2026:
+  „Zatím a“): `freeCellsByRing` (a tím `placeSeat`, `placeNewPlayer`) i `placeCluster` vynechají
+  políčka za hranicí (`insideWorld`; shluk jen s _všemi_ buňkami uvnitř, polohy se zachovají);
+  strop hledání `coveringRadius` (vzdálenost cíle od středu + poloměr hranice) – pán u hranice
+  dostane políčka dál po prstencích uvnitř, i na druhé straně kruhu; plný svět uvnitř = chyba
+  `Nenalezeno volné políčko…` / `Nenalezeno místo pro sídlo…`. Poslední parametr `radiusMaps`
+  (výchozí `WORLD_BORDER.radiusMaps`) je jen pro test plného světa. `nearestCellAround` (ves syna,
+  stěhování – `sonCellNear`) políčko za hranicí nevybere: ves ve směru za hranici vznikne na
+  nejbližším políčku uvnitř do `WORLD.sonDryRings`, jinak null (tím směrem odejít nejde). Uložená
+  sídla venku (vývojová DB) zůstávají. Cíl za hranicí: `sendShipment` – „Tam nedojde.“
+  (`NEWCOMER_REASONS.beyondBorder`), `collect` přehledu trhu (`market.ts`) mapu za hranicí
+  vynechá, `prepareCampaign` (`loadTarget`) cíl tažení odmítne.
 - Každé sídlo má `grid_x` / `grid_y` v tabulce `settlement`; na políčku leží nejvýš jedna aktivní
   mapa (unikátní index `settlement_grid_idx`). Seed světa: `packages/server/src/world.ts`.
 

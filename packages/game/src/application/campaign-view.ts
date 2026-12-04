@@ -1,4 +1,5 @@
 import type { WorldClock } from '../domain/calendar';
+import { insideWorld } from '../domain/world/skeleton/border';
 import { CELL_SIZE_M, LANDSCAPE_SIZE } from '../domain/landscape';
 import {
   campaignView,
@@ -362,6 +363,7 @@ async function leadIntent(
       const near =
         sameCell(cell, commander.cell) || directionBetween(commander.cell, cell) !== null;
       if (!near && !sameCell(cell, state.target.cell)) return null;
+      if (!insideWorld(cell)) return 'unreachable';
       if (!(await reachable(deps, state, commander.group, target.place))) return 'unreachable';
       return { kind: 'march', to: { cell: { x: cell.x, y: cell.y }, pos: { x: pos.x, z: pos.z } } };
     }

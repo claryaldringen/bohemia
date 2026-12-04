@@ -383,6 +383,10 @@ untilTick, pen }`: vesničan `groomId` (null = nikdo doma), jezdci (id osob), ta
   míří (pro dotaz na válku; `home` = null), nebo `invalid` (neznámý druh rozkazu za běhu, bod mimo mapu, nekonečné číslo,
   `cross` na nesousední políčko) / `unreachable` (`reachableGoal` – skupina tam nedojde). Vyslání
   obojí hlásí jako `unreachable`, pozdější rozkaz `invalid` jako `refused`.
+- **Za hranicí světa** (plán mostů, Úloha 2b; Rozhodnutí 24): `cross` na políčko mimo `insideWorld`
+  je `unreachable` (ne `invalid`; nesousední políčko zůstává `invalid`); tažení: `leadIntent`
+  (`campaign-view.ts`) vrací `unreachable` pro cílové políčko za hranicí, `prepareCampaign` cíl
+  na mapě za hranicí odmítne (`beyondBorder`). Mřížka pochodu na hranici je Úloha 17.
 - **Do dvorce = Domů** (Martin 18. 11. 2026; lord-control.md – Rozkazy) – `homeByManor`
   (`expedition.ts`, v `commandParty` i `musterExpedition` hned po `select`): „Jdi sem“ s bodem
   v dvorci domovské vsi (`manorArea` v `expedition-people.ts` – `dwellingBox` hotového dvorce

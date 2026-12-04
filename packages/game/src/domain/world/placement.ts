@@ -1,6 +1,7 @@
 import type { GridCell } from '../village/people/world-grid';
 import { SEAT_CELL } from '../village/people/world-grid';
-import { WORLD } from './rules-world';
+import { WORLD, WORLD_BORDER } from './rules-world';
+import { insideWorld } from './skeleton/border';
 
 /** Obsazené políčko mřížky světa a hráč, jemuž patří. */
 export interface OccupiedCell {
@@ -61,6 +62,16 @@ function searchLimit(
   return limit;
 }
 
+/**
+ * Prstenec, od kterého už je kolem každého cíle jen svět za hranicí (nebo všechno, co je uvnitř,
+ * už prošlo) – strop hledání, aby cíl u hranice (i za ní) našel políčka na druhé straně kruhu.
+ */
+function coveringRadius(targets: readonly GridCell[], radiusMaps: number): number {
+  let radius = 0;
+  for (const t of targets) radius = Math.max(radius, Math.max(Math.abs(t.x), Math.abs(t.y)));
+  return radius + radiusMaps;
+}
+
 /** Podmínka políčka s pamětí – každé políčko se ověří nejvýš jednou. */
 function memoized(cellOk: (cell: GridCell) => boolean): (x: number, y: number) => boolean {
   const known = new Map<number, boolean>();
@@ -99,13 +110,16 @@ function isBlocked(keys: ReadonlySet<number>, x: number, y: number, gap: number)
  * Nejbližší posun shluku vsí (místní souřadnice, první = sídlo), kde mají všechny buňky shluku
  * odstup aspoň `gap` od cizích políček. Hledá po prstencích kolem cílů (víc cílů = nejblíž
  * kterémukoli) a zachovává vzájemnou polohu buněk (newcomers.md – Odříznutá krajina). S `cellOk`
- * musí podmínku splnit každá buňka shluku (odříznutý shluk jen na suchá políčka kostry).
+ * musí podmínku splnit každá buňka shluku (odříznutý shluk jen na suchá políčka kostry). Všechny
+ * buňky shluku musí být uvnitř hranice světa (`radiusMaps`, world-skeleton.md – Hranice světa);
+ * plný svět = chyba.
  */
 export function placeCluster(
   occupied: readonly OccupiedCell[],
   cluster: readonly GridCell[],
   request: PlacementRequest,
   cellOk?: (cell: GridCell) => boolean,
+  radiusMaps: number = WORLD_BORDER.radiusMaps,
 ): { offset: GridCell; cells: GridCell[] } {
   const first = cluster[0];
   if (!first) throw new Error('Prázdný shluk vsí');
@@ -117,7 +131,10 @@ export function placeCluster(
   // S podmínkou políčka (jen suchá políčka kostry – world-skeleton.md – Hustota a stejné podmínky)
   // může být vhodné až za obsazenými políčky: hledá se dál, nejvýš `WORLD.searchRings` prstenců.
   const ok = cellOk ? memoized(cellOk) : null;
-  const maxRadius = ok ? limit + WORLD.searchRings : limit;
+  const maxRadius = Math.max(
+    ok ? limit + WORLD.searchRings : limit,
+    coveringRadius(targets, radiusMaps) + extent,
+  );
   // Obsazená políčka v množině; zakázané je to do `gap - 1` kroků od obsazeného.
   const keys = occupiedKeys(occupied);
   for (let radius = 0; radius <= maxRadius; radius++) {
@@ -125,6 +142,10 @@ export function placeCluster(
       for (const seat of ringCells(target, radius)) {
         let fits = true;
         for (const l of local) {
+          if (!insideWorld({ x: seat.x + l.x, y: seat.y + l.y }, radiusMaps)) {
+            fits = false;
+            break;
+          }
           if (isBlocked(keys, seat.x + l.x, seat.y + l.y, gap)) {
             fits = false;
             break;
@@ -143,7 +164,7 @@ export function placeCluster(
       }
     }
   }
-  // Bez podmínky nedosažitelné: na prstenci `limit` je vždy volno.
+  // Bez hranice by na prstenci `limit` bylo vždy volno; uvnitř hranice může být svět plný.
   throw new Error('Nenalezeno volné políčko mřížky světa');
 }
 
@@ -156,15 +177,20 @@ export function* freeCellsByRing(
   occupied: readonly OccupiedCell[],
   request: PlacementRequest,
   extraRings: number,
+  radiusMaps: number = WORLD_BORDER.radiusMaps,
 ): Generator<{ cell: GridCell; radius: number }> {
   const targets = placementTargets(request);
   const gap = placementGap(request);
-  const maxRadius = searchLimit(occupied, targets, gap) + extraRings;
+  const maxRadius = Math.max(
+    searchLimit(occupied, targets, gap) + extraRings,
+    coveringRadius(targets, radiusMaps),
+  );
   const keys = occupiedKeys(occupied);
   const seen = new Set<number>();
   for (let radius = 0; radius <= maxRadius; radius++) {
     for (const target of targets) {
       for (const cell of ringCells(target, radius)) {
+        if (!insideWorld(cell, radiusMaps)) continue;
         if (isBlocked(keys, cell.x, cell.y, gap)) continue;
         const key = cellKey(cell.x, cell.y);
         // Políčko blíž jinému cíli už prošlo na menším prstenci.
@@ -180,6 +206,7 @@ export function* freeCellsByRing(
 export function placeNewPlayer(
   occupied: readonly OccupiedCell[],
   request: PlacementRequest,
+  radiusMaps: number = WORLD_BORDER.radiusMaps,
 ): GridCell {
-  return placeCluster(occupied, [{ x: 0, y: 0 }], request).offset;
+  return placeCluster(occupied, [{ x: 0, y: 0 }], request, undefined, radiusMaps).offset;
 }

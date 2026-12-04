@@ -30,7 +30,10 @@ const FROM_PLAYER = 'hrac-od';
 const TO_PLAYER = 'hrac-do';
 const REF = 'levy:1:a';
 
-async function world(toState: VillageState = receiver()): Promise<{
+async function world(
+  toState: VillageState = receiver(),
+  toCell: { x: number; y: number } = { x: 3, y: 1 },
+): Promise<{
   deps: ShipmentDeps;
   villages: InMemoryVillages;
   shipments: InMemoryShipments;
@@ -50,7 +53,7 @@ async function world(toState: VillageState = receiver()): Promise<{
     ownerId: TO_PLAYER,
     landscapeSeed: 12,
     layerVersions: CURRENT_LAYER_VERSIONS,
-    worldCell: { x: 3, y: 1 },
+    worldCell: toCell,
   }))!;
   const from = await villages.add(a.id, 'Dub', sender());
   const to = await villages.add(b.id, 'Lhota', toState);
@@ -122,6 +125,20 @@ describe('sendShipment', () => {
     }
     expect(to.people.filter((p) => p.id >= 2_000)).toHaveLength(4);
     expect(w.shipments.rows[0]!.postedAt).not.toBeNull();
+  });
+
+  it('cíl za hranicí světa: Tam nedojde, nic se nezapíše', async () => {
+    const w = await world(receiver(), { x: 101, y: 0 });
+    const result = await sendShipment(w.deps, {
+      fromVillageId: w.fromId,
+      toVillageId: w.toId,
+      bundle: SMALL,
+      purpose: 'levy',
+      refId: REF,
+      today: DAY,
+    });
+    expect(result).toEqual({ ok: false, reason: 'Tam nedojde.' });
+    expect(await w.villages.inbox.pending(w.toId, 0, DAY + 1000)).toHaveLength(0);
   });
 
   it('jídlo domény: tělo v řádku i ve schránce nese domain, v cíli se dobytek porazí', async () => {

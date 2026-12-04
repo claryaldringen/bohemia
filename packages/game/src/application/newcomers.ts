@@ -43,6 +43,8 @@ export const NEWCOMER_REASONS = {
   onlyAccept: 'Nováček žádá jen o přijetí.',
   /** Odříznutý rod nesmí jednat s cizími rody ani vydat pozvánku (newcomers.md). */
   notPlaced: 'Nejdřív musíš být na mapě světa.',
+  /** Mapa za hranicí světa (world-skeleton.md – Hranice světa; plán mostů, Rozhodnutí 24): nikdo tam nedojde. */
+  beyondBorder: 'Tam nedojde.',
   /** Cíl (jednání, válka, zásilka) je odříznutý rod – nikdo ho nevidí. */
   isolatedTarget: 'Ten rod není na mapě světa.',
   /** Odříznutý nováček zakládá ves až po volbě cesty (newcomers.md – Tři cesty do světa). */
