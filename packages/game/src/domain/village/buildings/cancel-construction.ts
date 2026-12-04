@@ -5,6 +5,7 @@ import { villageCemeteries } from './cemetery';
 import { dropFortificationWork } from '../fortification/state/fortifications';
 import { returnConstructionStone } from '../fortification/state/quarry';
 import { villageOrchards } from './orchard';
+import { villageVineyards } from './vineyard';
 import { penChronicleNote, villagePens } from '../livestock/oxen';
 import { returnConstructionWood } from '../people/relocation';
 import { roadUpgradeProgress } from '../roads/road-upgrades';
@@ -33,6 +34,7 @@ const CANCELLABLE: ReadonlySet<ConstructionKind> = new Set([
   'field',
   'cemetery',
   'orchard',
+  'vineyard',
   'idol',
   'shrine',
   'pen',
@@ -76,6 +78,13 @@ function dropSite(next: VillageState, c: Construction): void {
       }
     }
     next.orchards = orchards.filter((o) => o.squares.length > 0);
+  } else if (c.kind === 'vineyard') {
+    const vineyards = villageVineyards(next);
+    for (const v of vineyards) {
+      if (v.id === c.vineyardId) v.squares = v.squares.filter((s) => s.plantedDay !== null);
+    }
+    next.vineyards = vineyards.filter((v) => v.squares.length > 0);
+    if (next.vineyards.length === 0) delete next.vineyards;
   } else if (c.kind === 'cemetery') {
     dropCemetery(next, c);
   } else if (c.kind === 'pen') {

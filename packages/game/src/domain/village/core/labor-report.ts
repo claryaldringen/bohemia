@@ -878,6 +878,17 @@ function placeShares(work: ConstructionWork, state: VillageState): LaborShare[] 
           },
         ];
   }
+  if (c.kind === 'vineyard') {
+    return c.vineyardId === null || c.vineyardId === undefined
+      ? []
+      : [
+          {
+            activity: 'vine-plant',
+            target: { kind: 'vineyard', id: c.vineyardId },
+            manDays: work.manDays,
+          },
+        ];
+  }
   if (c.kind === 'pen' || c.kind === 'ard') {
     if (c.penId === null || c.penId === undefined) return [];
     return penShares(work, { kind: 'pen', id: c.penId });

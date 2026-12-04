@@ -39,6 +39,7 @@ import { fieldGrids } from '../placement/squares';
 import { giveWayToBuilding, validateTakenLand, type TakenLand } from '../buildings/land-taken';
 import { obstacleChangesAt, recordClearedObstacles } from './obstacles';
 import { orchardPlantingCost, villageOrchards } from '../buildings/orchard';
+import { vineyardPlantingCost, villageVineyards } from '../buildings/vineyard';
 import { copyPlot } from '../buildings/plots';
 import type { Walk } from '../paths/walking';
 import { ageGroup } from '../people/people';
@@ -83,6 +84,7 @@ import type {
   DynastyState,
   FieldSurface,
   OrchardSquare,
+  VineyardSquare,
   Person,
   Position,
   SacredBuildingKind,
@@ -184,6 +186,11 @@ export type OrchardInput = {
   /** Posvátné duby a háje, které vesničané při mýcení nechají stát (happiness.md). */
   sacred?: SparedSacred;
 };
+
+/** Čtverec vysazované vinice – jako čtverec sadu, a zda leží na svahu ke slunci. */
+export type VineyardFoundSquare = OrchardSquareInput & { sunny?: boolean };
+
+export type VineyardInput = Omit<OrchardInput, 'squares'> & { squares: VineyardFoundSquare[] };
 
 /** Den akce musí být celé číslo uvnitř světa; jinak RangeError. */
 function validateDay(day: number): void {
@@ -1296,6 +1303,66 @@ export function foundOrchard(state: VillageState, day: number, input: OrchardInp
     dwellingId: null,
     fieldId: null,
     orchardId,
+  });
+  if (input.sacred) recordSpared(next, input.sacred, day);
+  return next;
+}
+
+/**
+ * Zahájí výsadbu vinice (wine.md – Vinice jako stavba): nová vinice se čtverci, které se teprve
+ * sázejí, a stavba ze společné práce vsi – `VINEYARD.plantingPerHa` člověkodní na hektar +
+ * překážky, jen v dubnu a květnu. Čtverec svahu ke slunci nese `sunny` (dvojnásobná úroda; příznak
+ * se uloží, výšky krajiny se nemění). Rok 850 hlídá `applyBuildIntent` (`vineyardYearReason`).
+ * RangeError při neplatném vstupu, překryvu s jinou vinicí nebo když ves nemá suroviny předem;
+ * ostatní pravidla umístění ověří `vineyardPartsFromCells`. Konvence dne jako `foundOrchard`.
+ */
+export function foundVineyard(
+  state: VillageState,
+  day: number,
+  input: VineyardInput,
+): VillageState {
+  validateActionDay(state, day);
+  validateOrchard(input);
+  validateTakenLand(input.takenLand ?? []);
+  const grid = input.grid ? (normalizeGrid(input.grid) ?? undefined) : undefined;
+  const taken = new Set(
+    villageVineyards(state).flatMap((v) => v.squares.map((s) => squareKey(v.grid, s.cell))),
+  );
+  if (input.squares.some((s) => taken.has(squareKey(grid, s.cell)))) {
+    throw new RangeError('Čtverec už patří vinici.');
+  }
+  requireAffordable(state, 'vineyard');
+  const next = cloneState(state);
+  payUpfront(next, 'vineyard');
+  // čtverce polí pod vinicí z pole zmizí (fields.md – Pole jako krajina)
+  giveWayToBuilding(next, day, input.takenLand ?? [], 'vineyard');
+  const vineyardId = next.nextId++;
+  const squares: VineyardSquare[] = input.squares.map((s) => ({
+    cell: { x: s.cell.x, y: s.cell.y },
+    areaM2: s.areaM2,
+    distanceM: s.distanceM,
+    plantingCost: vineyardPlantingCost(s.areaM2, s.obstacleCost),
+    plantingDone: 0,
+    plantedDay: null,
+    ...(s.obstacleIds?.length ? { obstacles: [...s.obstacleIds] } : {}),
+    ...(s.trees ? { trees: s.trees } : {}),
+    ...(s.sunny ? { sunny: true as const } : {}),
+  }));
+  next.vineyards = [
+    ...villageVineyards(next),
+    { id: vineyardId, squares, ...(grid ? { grid } : {}) },
+  ];
+  next.constructions.push({
+    id: next.nextId++,
+    kind: 'vineyard',
+    startedDay: day,
+    cost: squares.reduce((sum, s) => sum + s.plantingCost, 0),
+    done: 0,
+    dwellingType: null,
+    position: null,
+    dwellingId: null,
+    fieldId: null,
+    vineyardId,
   });
   if (input.sacred) recordSpared(next, input.sacred, day);
   return next;

@@ -85,6 +85,7 @@ export const WOMEN: Record<LaborActivity, number> = {
   fell: 0.05,
   'found-field': 0.2,
   'orchard-plant': 0.3,
+  'vine-plant': 0.3,
   cemetery: 0.2,
   repair: 0.2,
   // řemeslo dělá jen řemeslník a jeho synové (crafts.md – Kdo dělá řemeslo)

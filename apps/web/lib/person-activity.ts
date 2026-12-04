@@ -434,6 +434,8 @@ function shareText(
       return 'stará se o sad';
     case 'orchard-plant':
       return t.kind === 'road' ? 'sází jabloně u cesty' : 'sází jabloně';
+    case 'vine-plant':
+      return 'sází vinici';
     case 'cemetery':
       return 'staví plot hřbitova';
     case 'repair':

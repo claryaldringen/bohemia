@@ -1052,6 +1052,8 @@ export type LaborActivity =
   | 'fell'
   | 'found-field'
   | 'orchard-plant'
+  /** Výsadba vinice (wine.md – Vinice jako stavba). */
+  | 'vine-plant'
   | 'cemetery'
   /** Opravy obydlí (population.md), oprava modly a svatyně (abandonment.md – Oprava). */
   | 'repair'
@@ -1123,6 +1125,8 @@ export type LaborTarget =
   | { kind: 'site'; id: number }
   /** Sad (id) – výsadba, péče, sklizeň. */
   | { kind: 'orchard'; id: number }
+  /** Vinice (id) – výsadba, péče, vinobraní (wine.md). */
+  | { kind: 'vineyard'; id: number }
   /** Hřbitov (id) – zakládání, rozšíření a oprava plotu (abandonment.md – Oprava). */
   | { kind: 'cemetery'; id: number }
   /** Hotová modla nebo svatyně (id stavby) – oprava (abandonment.md – Oprava). */

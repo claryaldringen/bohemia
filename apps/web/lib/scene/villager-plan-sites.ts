@@ -48,6 +48,7 @@ export const CONSTRUCTION_ACTIVITIES: ReadonlySet<LaborActivity> = new Set([
   'fell',
   'found-field',
   'orchard-plant',
+  'vine-plant',
   'cemetery',
   'pen',
 ]);

@@ -3,6 +3,7 @@ import {
   foundCemetery,
   foundField,
   foundOrchard,
+  foundVineyard,
   foundPen,
   startNewDwelling,
   startReplacement,
@@ -33,6 +34,8 @@ import {
   fieldPartsFromCells,
   orchardPartsFromCells,
 } from '../placement/placement-fields';
+import { vineyardPartsFromCells } from '../placement/placement-vineyard';
+import { vineyardYearReason } from './vineyard-year';
 import { canonicalPlot } from '../placement/placement-geometry';
 import { penSquaresFromCells } from '../placement/placement-pens';
 import {
@@ -245,6 +248,15 @@ export interface OrchardIntent {
   grid?: SquareGrid;
 }
 
+/** Vinice ze čtverců (wine.md – staví se jako sad; od roku 850). */
+export interface VineyardIntent {
+  kind: 'vineyard';
+  /** Čtverce vinice – políčka krajiny, u natočené vinice čtverce v její mřížce `grid`. */
+  cells: TileCell[];
+  /** Natočená mřížka vinice (fields.md – Natočené stavby); bez ní mřížka krajiny. */
+  grid?: SquareGrid;
+}
+
 /** Pohřebiště ze čtverců – hráči se vždy říká Hřbitov. */
 export interface CemeteryIntent {
   kind: 'cemetery';
@@ -306,6 +318,7 @@ export type BuildIntent =
   | ChurchIntent
   | FieldIntent
   | OrchardIntent
+  | VineyardIntent
   | CemeteryIntent
   | PenIntent
   | TrailIntent
@@ -443,6 +456,8 @@ function applyIntent(
       return buildField(state, day, landscape, obstacles, intent, place);
     case 'orchard':
       return buildOrchard(state, day, landscape, obstacles, intent, place);
+    case 'vineyard':
+      return buildVineyard(state, day, landscape, obstacles, intent, place);
     case 'cemetery':
       return buildCemetery(state, day, landscape, obstacles, intent, place);
     case 'pen':
@@ -888,6 +903,44 @@ function buildOrchard(
     ...(orchard.grid ? { grid: orchard.grid } : {}),
   };
   return { ok: true, state: foundOrchard(state, day, squares) };
+}
+
+/**
+ * Vinice ze čtverců – od roku 850 (`vineyardYearReason`); osadníci ji vysadí v dubnu a květnu
+ * a překážky na čtvercích odstraní. Čtverec nad `CLIMB_SLOPE` je zakázaný, čtverec svahu ke
+ * slunci si uloží příznak `sunny` (wine.md – Jižní svah).
+ */
+function buildVineyard(
+  state: VillageState,
+  day: number,
+  landscape: Landscape,
+  obstacles: ObstacleLayer,
+  intent: VineyardIntent,
+  place: () => PlacementVillage,
+): BuildResult {
+  const year = vineyardYearReason(day);
+  if (year) return { ok: false, reason: year };
+  if (!buildAffordability(state, 'vineyard').affordable) {
+    return { ok: false, reason: CANNOT_AFFORD };
+  }
+  const vineyard = vineyardPartsFromCells(
+    landscape,
+    place(),
+    intent.cells,
+    villageDwellingPositions(state),
+    obstacles,
+    intent.grid,
+  );
+  if (!vineyard.check.ok) {
+    return { ok: false, reason: vineyard.check.reason ?? 'Sem vinice nepatří.' };
+  }
+  const input = {
+    squares: vineyard.squares,
+    sacred: vineyard.spared,
+    takenLand: vineyard.takenLand,
+    ...(vineyard.grid ? { grid: vineyard.grid } : {}),
+  };
+  return { ok: true, state: foundVineyard(state, day, input) };
 }
 
 /**

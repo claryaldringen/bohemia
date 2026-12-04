@@ -41,6 +41,7 @@ import { finishPier } from '../boats/pier';
 import { finishFortification, workFortification } from '../fortification/state/fortifications';
 import { type ConstructionWork } from './labor-report';
 import { isOrchardPlanted, orchardPlantingNeed, plantOrchard } from '../buildings/orchard';
+import { isVineyardPlanted, plantVineyard, vineyardPlantingNeed } from '../buildings/vineyard';
 import { moveRelocatedHousehold, relocatingHouseholds } from '../people/relocation';
 import { villageManorId } from '../people/manor';
 import { finishTrail } from '../trade/trail';
@@ -126,6 +127,7 @@ export function constructionNeed(
   cart?: StoneCart,
 ): number {
   if (c.kind === 'orchard') return orchardPlantingNeed(state, c, day);
+  if (c.kind === 'vineyard') return vineyardPlantingNeed(state, c, day);
   // jabloně u cesty se sázejí jen v oknech jara a podzimu (roads.md)
   if (c.kind === 'road-apples') return roadApplesNeed(c, day);
   // oprava stavby, která mezitím přestala stát, práci nebere (abandonment.md – Oprava)
@@ -254,6 +256,7 @@ export function fruitPlantingNeed(state: VillageState, day: number): number {
   for (const c of state.constructions) {
     if (c.kind === 'road-apples') need += roadApplesNeed(c, day);
     else if (c.kind === 'orchard') need += orchardPlantingNeed(state, c, day);
+    else if (c.kind === 'vineyard') need += vineyardPlantingNeed(state, c, day);
   }
   return need;
 }
@@ -267,7 +270,9 @@ export function plantFruit(state: VillageState, day: number, labor: number): Con
   if (labor <= 0) return [];
   const roads = build(state, day, labor, 0, 'road-apples');
   const used = roads.reduce((sum, w) => sum + w.manDays, 0);
-  return [...roads, ...build(state, day, labor - used, 0, 'orchard')];
+  const orchards = build(state, day, labor - used, 0, 'orchard');
+  const spent = used + orchards.reduce((sum, w) => sum + w.manDays, 0);
+  return [...roads, ...orchards, ...build(state, day, labor - spent, 0, 'vineyard')];
 }
 
 /**
@@ -321,6 +326,10 @@ export function invest(
 ): StoneDay | null {
   if (c.kind === 'orchard') {
     plantOrchard(state, day, c, amount, completes);
+    return null;
+  }
+  if (c.kind === 'vineyard') {
+    plantVineyard(state, day, c, amount, completes);
     return null;
   }
   if (c.kind === 'road-apples') {
@@ -426,7 +435,7 @@ function inheritStewardMark(state: VillageState, c: Construction): void {
   if (!isStewardBuilt(state, c.id)) return;
   // přestavba a oprava se týkají hráčova domu, rozšíření pole, ohrady a hřbitova hráčova celku
   if (c.kind === 'rebuild' || c.kind === 'repair') return;
-  const entities = c.extends ? [] : [c.fieldId, c.cemeteryId, c.orchardId, c.penId];
+  const entities = c.extends ? [] : [c.fieldId, c.cemeteryId, c.orchardId, c.vineyardId, c.penId];
   const ids = [...entities, ...(c.roadIds ?? [])];
   for (const id of ids) if (id !== null && id !== undefined) markStewardBuilt(state, id);
 }
@@ -434,6 +443,7 @@ function inheritStewardMark(state: VillageState, c: Construction): void {
 export function isFinished(state: VillageState, c: Construction, founding: FoundingIndex): boolean {
   if (c.kind === 'field') return foundingParts(founding, c).length === 0;
   if (c.kind === 'orchard') return isOrchardPlanted(state, c);
+  if (c.kind === 'vineyard') return isVineyardPlanted(state, c);
   if (c.kind === 'repair') return isRepairFinished(state, c);
   if (c.kind === 'demolition') return isDemolitionFinished(state, c);
   if (c.kind === 'church') return isChurchFinished(state, c);
@@ -472,7 +482,7 @@ export function finishConstructions(
       continue;
     }
     inheritStewardMark(state, c);
-    if (c.kind === 'field' || c.kind === 'orchard') {
+    if (c.kind === 'field' || c.kind === 'orchard' || c.kind === 'vineyard') {
       // obnova sadu má zápis v kronice při zahájení (orchard.md – Obnova sadu)
       if (!c.renewal) state.chronicle.push(finishedEvent(day, c, null));
       continue;

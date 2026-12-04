@@ -604,6 +604,7 @@ function cancelledText(kind: ConstructionKind, craft?: Craft, species?: PenSpeci
 const LAND_TAKERS: Record<LandTaker, string> = {
   dwelling: 'stavbě obydlí',
   orchard: 'sadu',
+  vineyard: 'vinici',
   cemetery: 'hřbitovu',
   pen: 'ohradě',
   idol: 'modle',

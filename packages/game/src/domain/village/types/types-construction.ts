@@ -66,6 +66,8 @@ export type ConstructionKind =
 export type LandTaker =
   | 'dwelling'
   | 'orchard'
+  /** Vinice (wine.md – Vinice jako stavba). */
+  | 'vineyard'
   | 'cemetery'
   | 'pen'
   | 'idol'

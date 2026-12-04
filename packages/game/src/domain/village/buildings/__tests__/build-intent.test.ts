@@ -246,6 +246,41 @@ describe('applyBuildIntent – sad', () => {
   });
 });
 
+describe('applyBuildIntent – vinice', () => {
+  const FROM = dayIndexOf({ year: 850, month: 1, day: 1 });
+  const cells = block(10, 6, 2, 2);
+
+  it('do 31. 12. 849 vinice nejde – Od roku 850', () => {
+    const before = dayIndexOf({ year: 849, month: 12, day: 31 });
+    const result = applyBuildIntent(settled(), before, landscape, obstaclesOf(landscape), {
+      kind: 'vineyard',
+      cells,
+    });
+    expect(result).toEqual({ ok: false, reason: 'Od roku 850' });
+  });
+
+  it('od roku 850 založí vinici a stavbu', () => {
+    const result = applyBuildIntent(settled(), FROM, landscape, obstaclesOf(landscape), {
+      kind: 'vineyard',
+      cells,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.state.vineyards?.at(-1)?.squares).toHaveLength(4);
+    expect(result.state.constructions.at(-1)).toMatchObject({ kind: 'vineyard' });
+  });
+
+  it('vinice ve vodě odmítne', () => {
+    const result = applyBuildIntent(settled(), FROM, landscape, obstaclesOf(landscape), {
+      kind: 'vineyard',
+      cells: block(14, 2, 2, 1),
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toMatch(/vod/);
+  });
+});
+
 describe('applyBuildIntent – hřbitov', () => {
   it('založí hřbitov ze čtverců', () => {
     const result = apply(settled(), { kind: 'cemetery', cells: block(9, 9, 2, 1) });

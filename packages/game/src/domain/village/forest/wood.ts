@@ -297,7 +297,7 @@ export function reservedTrees(
  * stavba).
  */
 export function claimedObstacles(
-  state: Pick<VillageState, 'constructions' | 'parts' | 'cemeteries' | 'orchards'> &
+  state: Pick<VillageState, 'constructions' | 'parts' | 'cemeteries' | 'orchards' | 'vineyards'> &
     Partial<Pick<VillageState, 'dwellings'>>,
 ): Set<number> {
   const claimed = reservedTrees(state);
@@ -307,6 +307,9 @@ export function claimedObstacles(
   }
   for (const orchard of state.orchards ?? []) {
     for (const square of orchard.squares) for (const id of square.obstacles ?? []) claimed.add(id);
+  }
+  for (const vineyard of state.vineyards ?? []) {
+    for (const square of vineyard.squares) for (const id of square.obstacles ?? []) claimed.add(id);
   }
   return claimed;
 }
