@@ -21,6 +21,7 @@ import { riverBetween } from './nearby';
 import { crossesIsolation, placeOf, settlementCell, stepToward, sleeps } from './shipments';
 import { updateLivingVillage, VILLAGE_TRAVELLING } from './update-village';
 import { deliverVillageMailSafely, type VillageMailDeps } from './village-mail';
+import { recordTripReports, type TravelReportDeps } from './world-reports';
 import type { VillageRecord } from './villages';
 
 // Přehled vsí a odeslání výpravy na trh (markets.md – Pravidla 2, 3 a 8; Rozhodnutí plánu 2, body
@@ -34,7 +35,7 @@ export const MARKET_GONE = 'Ta ves už nestojí.';
  * Co potřebuje přehled a odeslání – `MarketDeps` skládá web z `gameDeps()`. `worldSeed` – řeky
  * kostry k vsím přehledu (výprava člunem, `MarketTarget.river`); chybí (testy) – jen po zemi.
  */
-export interface MarketDeps extends VillageMailDeps {
+export interface MarketDeps extends VillageMailDeps, TravelReportDeps {
   settlements: Pick<SettlementRepository, 'find' | 'listActive' | 'holderAt'>;
   houses: Pick<HouseRepository, 'activeOf'>;
   knowledge: Pick<KnowledgeRepository, 'knownCellsOf' | 'of'>;
@@ -280,6 +281,7 @@ export async function sendMarketExpedition(
     ...(target.village.river ? { river: { ...target.village.river } } : {}),
   };
   let trip: { arriveDay: number; returnDay: number } | null = null;
+  let sailed = false;
   const result = await updateLivingVillage(
     deps.villages,
     input.villageId,
@@ -289,10 +291,18 @@ export async function sendMarketExpedition(
       const sent = departMarket(state, input.today, input.order, market);
       if (!sent.ok) return sent;
       trip = { arriveDay: sent.trip.arriveDay, returnDay: sent.trip.returnDay };
+      sailed = (sent.state.trade?.expeditions.at(-1)?.boats?.length ?? 0) > 0;
       return { ok: true, state: sent.state };
     },
   );
   if (!result.ok) return result;
   await deliverVillageMailSafely(deps, input.villageId);
+  // rod ví, kudy výprava šla (world-description.md – Odkud rod o světě ví)
+  await recordTripReports(deps, (await deps.houses.activeOf(input.playerId))?.id, {
+    from: homeCell,
+    to: target.cell,
+    day: input.today,
+    river: sailed ? (target.village.river ?? null) : null,
+  });
   return { ok: true, ...trip! };
 }

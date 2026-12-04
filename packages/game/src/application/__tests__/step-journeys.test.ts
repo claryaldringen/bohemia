@@ -26,6 +26,7 @@ import { InMemoryCampaignLock, InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryKnowledge } from './in-memory-knowledge';
+import { InMemoryWorldReports } from './in-memory-world-reports';
 import { InMemoryNotices } from './in-memory-notices';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryVillages } from './in-memory-villages';
@@ -322,6 +323,42 @@ describe('stepJourneys', () => {
       expect(await knowledge.of('h-pb', EAST)).toBeNull();
       expect(await knowledge.cellsOf('h-pb')).toEqual([]);
       expect((await journeys.checkpoint('j1'))?.outbox).toBeNull();
+    });
+
+    it('znalost mapy je i zpráva rodu o mapě (travel) se dnem bodu a snímkem sídla; pád a doručení znovu nic nezmění', async () => {
+      const { deps, journeys } = await setup();
+      const reports = new InMemoryWorldReports();
+      reports.settlements.push({
+        cell: EAST,
+        houseId: 'h-pb',
+        villages: [{ id: 'v-east', name: 'Východov', asleep: false }],
+      });
+      const withReports = {
+        ...deps,
+        worldReports: reports,
+        worldDirectory: { entriesOf: () => Promise.resolve([]) },
+      };
+      await journeys.create(crossing());
+      await rounds(withReports, LAUNCH + 1, END);
+      const written = await reports.ofHouse('h-pa');
+      const east = written.find((r) => r.cell.x === EAST.x && r.cell.y === EAST.y);
+      expect(east).toMatchObject({
+        source: 'travel',
+        settlement: { houseId: 'h-pb', villages: [{ name: 'Východov' }] },
+      });
+      expect(east!.day).toBeGreaterThan(0);
+      expect(await reports.ofHouse('h-pb')).toEqual([]);
+      // totéž doručit podruhé (pád po doručení) – nic se nezmění
+      const before = JSON.stringify(written);
+      await reports.merge('h-pa', written);
+      expect(JSON.stringify(await reports.ofHouse('h-pa'))).toBe(before);
+    });
+
+    it('bez úložiště zpráv se výjezd chová beze změny (znalost se zapíše, zprávy ne)', async () => {
+      const { deps, journeys, knowledge } = await setup();
+      await journeys.create(crossing());
+      await rounds(deps, LAUNCH + 1, END);
+      expect(await knowledge.cellsOf('h-pa')).toEqual([EAST]);
     });
 
     it('na konci výjezdu je v úložišti totéž, co ve stavu výjezdu', async () => {

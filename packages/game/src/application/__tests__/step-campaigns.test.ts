@@ -32,6 +32,7 @@ import {
 import { InMemoryCampaignLock, InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryKnowledge } from './in-memory-knowledge';
+import { InMemoryWorldReports } from './in-memory-world-reports';
 import { InMemoryNotices } from './in-memory-notices';
 import { InMemoryVillages } from './in-memory-villages';
 
@@ -268,6 +269,42 @@ describe('stepCampaigns', () => {
       trail: [],
       parts: [{ key: `dwelling:${target.dwellings[0]!.id}`, pos: { x: -860, z: 30 } }],
     });
+  });
+
+  it('znalost z tažení je i zpráva rodu vůdce (travel) se dnem bodu; bez úložiště zpráv se nic nezapíše', async () => {
+    const houses = {
+      activeOf: (playerId: string): Promise<House | null> =>
+        Promise.resolve(playerId === 'p1' ? ({ id: 'h-p1' } as House) : null),
+    };
+    const setOut = { tick: LAUNCH + 2, byPlayer: 'p1', body: { kind: 'set-out' } } as const;
+    const a = setup();
+    const reports = new InMemoryWorldReports();
+    reports.settlements.push({
+      cell: { x: 1, y: 0 },
+      houseId: 'h-9',
+      villages: [{ id: 'v9', name: 'Dolany', asleep: false }],
+    });
+    await a.campaigns.create(campaign({ liveCommand: false, houseId: 'h-7' }));
+    await a.campaigns.addIntent('c1', setOut);
+    await rounds(
+      {
+        ...a.deps,
+        knowledge: new InMemoryKnowledge(),
+        houses,
+        worldReports: reports,
+        worldDirectory: { entriesOf: () => Promise.resolve([]) },
+      },
+      LAUNCH + 1,
+      END + 40,
+    );
+    const written = await reports.ofHouse('h-7');
+    expect(written.map((r) => `${r.cell.x},${r.cell.y}`)).toEqual(['1,0']);
+    expect(written[0]).toMatchObject({
+      source: 'travel',
+      settlement: { houseId: 'h-9', villages: [{ name: 'Dolany' }] },
+    });
+    expect(written[0]!.day).toBeGreaterThan(0);
+    expect(await reports.ofHouse('h-p1')).toEqual([]);
   });
 
   it('záměr s taktem nejvýš kontrolním bodem úložiště odmítne, teď + 2 použije přesně v něm', async () => {

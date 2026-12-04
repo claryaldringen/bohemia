@@ -3,6 +3,7 @@ import { sameCell, type GridCell } from '../domain/village/people/world-grid';
 import {
   CHECKPOINT_TICKS,
   commandOf,
+  dayOfTick,
   INTENT_LEAD_TICKS,
   journeyFinished,
   stepJourney,
@@ -17,6 +18,7 @@ import { journeyCells, type CampaignLock, type JourneyCells } from './campaigns'
 import type { JourneyRepository } from './journeys';
 import type { KnowledgeRepository } from './knowledge';
 import type { NoticeRepository } from './notices';
+import type { TravelReportDeps } from './world-reports';
 import {
   computeWithLoads,
   deliverOutbox,
@@ -49,6 +51,9 @@ export interface StepJourneysDeps {
   notices: Pick<NoticeRepository, 'post'>;
   /** Znalost rodu – co muži viděli, se z bodu schránkou sloučí do úložiště. */
   knowledge: Pick<KnowledgeRepository, 'merge'>;
+  /** Zprávy rodu o mapách – znalost z výjezdu je i zpráva `travel` (plán 2026-12-04 – Úloha 6). */
+  worldReports?: TravelReportDeps['worldReports'];
+  worldDirectory?: TravelReportDeps['worldDirectory'];
   world: WorldClock;
   /** Je rod hráče ve válce s rodem, kterému patří ves na políčku? */
   atWar(playerId: string, cell: GridCell): Promise<boolean>;
@@ -122,7 +127,11 @@ async function stepOne(
 
   const knowledge = local
     ? []
-    : (step.knowledge ?? []).map((k) => ({ houseId: step.state.houseId, ...k }));
+    : (step.knowledge ?? []).map((k) => ({
+        houseId: step.state.houseId,
+        ...k,
+        day: dayOfTick(step.state.tick, deps.world),
+      }));
   const outbox: CampaignOutbox | null =
     step.villageEvents.length > 0 || step.notices.length > 0 || knowledge.length > 0
       ? {

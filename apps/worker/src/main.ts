@@ -284,6 +284,8 @@ async function main(): Promise<void> {
     passages: gameDeps.passages,
     // znalost z tažení dostane rod vůdce (docs/code/journey.md – Znalost rodu)
     knowledge: gameDeps.knowledge,
+    worldReports: gameDeps.worldReports,
+    worldDirectory: gameDeps.worldDirectory,
     houses: gameDeps.houses,
     // upozornění „Cizí vojsko u …“ a neškodná vojska pána a vazalů (war.md – Obránci)
     watchers: villageWatchers({
@@ -309,6 +311,8 @@ async function main(): Promise<void> {
     villages: campaignVillages,
     notices: gameDeps.notices,
     knowledge: gameDeps.knowledge,
+    worldReports: gameDeps.worldReports,
+    worldDirectory: gameDeps.worldDirectory,
     atWar: gameDeps.atWar,
     memory: newCampaignMemory<JourneyState>(),
   };

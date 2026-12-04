@@ -26,6 +26,8 @@ import type { GridCell } from '../domain/village/people/world-grid';
 import type { RiverPath } from '../domain/world/skeleton';
 import { riverBetween } from './nearby';
 import type { PlayerLock } from './locks';
+import type { HouseRepository } from './houses';
+import { recordTripReports, type TravelReportDeps } from './world-reports';
 import { playerDays, type PlayerTimeDeps } from './player-time';
 import {
   isIsolated,
@@ -93,8 +95,13 @@ export interface ShipmentRepository {
   remove(id: string): Promise<void>;
 }
 
-export interface ShipmentDeps {
+export interface ShipmentDeps extends TravelReportDeps {
   shipments: ShipmentRepository;
+  /**
+   * Rod odesílatele pro zprávy o mapách cesty (plán 2026-12-04 – Úloha 6); bez něj (a bez
+   * `worldReports` a `worldDirectory`) se zprávy nepíšou.
+   */
+  houses?: Pick<HouseRepository, 'activeOf'>;
   /**
    * Seed světa – řeka kostry k cílové vsi (`shipmentRiver`), po které ves s čluny pošle zásilku
    * člunem. Chybí (testy jádra) – zásilky jdou po zemi jako dosud.
@@ -298,6 +305,13 @@ export async function sendShipmentLocked(
     }
     await post(deps, record);
     const boats = expedition?.boats?.length ?? 0;
+    // rod ví, kudy zásilka šla (člunem po řece, jinak po zemi)
+    await recordTripReports(deps, (await deps.houses?.activeOf(fromPlace.ownerId))?.id, {
+      from: fromPlace.cell,
+      to: toPlace.cell,
+      day: input.today,
+      river: boats > 0 ? river : null,
+    });
     return {
       ok: true,
       shipmentId: record.id,

@@ -23,6 +23,7 @@ import { InMemoryShipments } from './in-memory-shipments';
 import { InMemoryTimeOffsets } from './in-memory-time-offsets';
 import { InMemoryVassalages } from './in-memory-vassalages';
 import { InMemoryVillages } from './in-memory-villages';
+import { InMemoryWorldReports } from './in-memory-world-reports';
 
 // Zásilky mezi vsemi hráčů – use-case (vassalage.md – Doprava a cílová ves; plán – Úloha 4.3).
 
@@ -125,6 +126,40 @@ describe('sendShipment', () => {
     }
     expect(to.people.filter((p) => p.id >= 2_000)).toHaveLength(4);
     expect(w.shipments.rows[0]!.postedAt).not.toBeNull();
+  });
+
+  it('rod odesílatele si zapíše mapy cesty (travel) se dnem odeslání; opakované odeslání nic nezdvojí', async () => {
+    const w = await world();
+    const houses = new InMemoryHouses();
+    const house = await houses.create({
+      playerId: FROM_PLAYER,
+      kind: 'player',
+      createdAt: new Date(0),
+    });
+    const reports = new InMemoryWorldReports();
+    const deps: ShipmentDeps = {
+      ...w.deps,
+      houses,
+      worldReports: reports,
+      worldDirectory: { entriesOf: () => Promise.resolve([]) },
+    };
+    const send = (): ReturnType<typeof sendShipment> =>
+      sendShipment(deps, {
+        fromVillageId: w.fromId,
+        toVillageId: w.toId,
+        bundle: SMALL,
+        purpose: 'levy',
+        refId: REF,
+        today: DAY,
+      });
+    expect(await send()).toMatchObject({ ok: true });
+    const written = await reports.ofHouse(house.id);
+    // (0,0) → (3,1): bez výchozí mapy, s cílem
+    expect(written.map((r) => `${r.cell.x},${r.cell.y}`)).toEqual(['1,1', '2,1', '3,1']);
+    expect(written.every((r) => r.source === 'travel' && r.day === DAY)).toBe(true);
+    const before = JSON.stringify(written);
+    await send();
+    expect(JSON.stringify(await reports.ofHouse(house.id))).toBe(before);
   });
 
   it('cíl za hranicí světa: Tam nedojde, nic se nezapíše', async () => {

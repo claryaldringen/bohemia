@@ -1,6 +1,8 @@
 import type { GridCell } from '../../village/people/world-grid';
 import { ringCells } from '../placement';
 import { insideWorld } from '../skeleton/border';
+import { createSkeletonCache, drainTargetOf, type SkeletonCache } from '../skeleton/drainage';
+import type { RiverPath } from '../skeleton/river-path';
 
 // Zprávy rodu o mapách světa (world-description.md – Pravidla: odkud rod o světě ví). Zpráva
 // nese, co rod o jednom políčku zjistil a kdy; kostru (řeky, stezky, brody, průsmyky) nenese –
@@ -162,4 +164,40 @@ export function surroundingCells(cells: readonly GridCell[]): GridCell[] {
     }
   }
   return [...around.values()].sort(byCell);
+}
+
+/**
+ * Mapy cesty po zemi z `from` do `to` krok za krokem (osm směrů, krok = znaménko rozdílu jako
+ * `stepToward`), bez výchozí mapy a s cílem; stejná mapa – nic. Políčka za hranicí světa vynechá.
+ * Zprávy z vlastní cesty (Rozhodnutí plánu 3): rod zná mapy, kterými výprava nebo zásilka šla.
+ */
+export function cellsToward(from: GridCell, to: GridCell): GridCell[] {
+  const cells: GridCell[] = [];
+  let at = { x: from.x, y: from.y };
+  while (at.x !== to.x || at.y !== to.y) {
+    at = { x: at.x + Math.sign(to.x - at.x), y: at.y + Math.sign(to.y - at.y) };
+    if (insideWorld(at)) cells.push(at);
+  }
+  return cells;
+}
+
+/**
+ * Mapy cesty člunem po řece `river` z `from` do `to` (výsledek `riverPath`): po proudu sled odtoků
+ * z `from`, proti proudu sled odtoků z `to` obrácený; bez výchozí mapy, s cílem.
+ */
+export function cellsAlongRiver(
+  worldSeed: number,
+  from: GridCell,
+  to: GridCell,
+  river: RiverPath,
+  cache: SkeletonCache = createSkeletonCache(worldSeed),
+): GridCell[] {
+  const origin = river.direction === 'down' ? from : to;
+  const chain: GridCell[] = [{ x: origin.x, y: origin.y }];
+  for (let i = 0; i < river.cells; i++) {
+    const last = chain[chain.length - 1]!;
+    chain.push(drainTargetOf(cache, last.x, last.y));
+  }
+  const path = river.direction === 'down' ? chain.slice(1) : chain.slice(0, -1).reverse();
+  return path.filter((c) => insideWorld(c));
 }

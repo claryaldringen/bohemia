@@ -6,6 +6,7 @@ import type { GridCell } from '../domain/village/people/world-grid';
 import {
   campaignFinished,
   CHECKPOINT_TICKS,
+  dayOfTick,
   isHarmlessArmy,
   MarchGridMemo,
   stepCampaign,
@@ -32,6 +33,7 @@ import { ledByEndedHouse } from './campaigns';
 import { answerPresence } from './defender-presence';
 import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';
+import { recordTravelReports, type TravelReportDeps } from './world-reports';
 import type { NoticeRepository } from './notices';
 import { passageCovers, type PassageRepository } from './passages';
 import type { PresenceRepository } from './presence';
@@ -83,6 +85,12 @@ export interface StepCampaignsDeps {
    * vůdce. Bez něj se znalost z tažení zahodí (a kvůli ní se bod neukládá dřív).
    */
   knowledge?: Pick<KnowledgeRepository, 'merge'>;
+  /**
+   * Zprávy rodu o mapách světa (plán 2026-12-04 – Úloha 6): každá doručená znalost mapy je i zpráva
+   * `travel`. Bez úložiště zpráv nebo adresáře rodů se nezapíšou.
+   */
+  worldReports?: TravelReportDeps['worldReports'];
+  worldDirectory?: TravelReportDeps['worldDirectory'];
   /** Rod vůdce u kontrolních bodů bez `houseId` (starších než Úloha 11) – podle hráče. */
   houses?: Pick<HouseRepository, 'activeOf'>;
   /**
@@ -449,13 +457,15 @@ async function stepOne(
  * Bez úložiště znalosti nebo bez rodu nic.
  */
 async function leaderKnowledge(
-  deps: Pick<StepCampaignsDeps, 'knowledge' | 'houses'>,
+  deps: Pick<StepCampaignsDeps, 'knowledge' | 'houses' | 'world'>,
   state: CampaignState,
   out: readonly KnowledgeOut[] | undefined,
 ): Promise<NonNullable<CampaignOutbox['knowledge']>> {
   if (!deps.knowledge || !out || out.length === 0) return [];
   const houseId = state.houseId ?? (await deps.houses?.activeOf(state.playerId))?.id;
-  return houseId === undefined ? [] : out.map((k) => ({ houseId, cell: k.cell, seen: k.seen }));
+  if (houseId === undefined) return [];
+  const day = dayOfTick(state.tick, deps.world);
+  return out.map((k) => ({ houseId, cell: k.cell, seen: k.seen, day }));
 }
 
 /**
@@ -737,10 +747,11 @@ function alarmWorld(
  * jen když nějaké upozornění jde vůdci.
  */
 export async function deliverOutbox(
-  deps: Pick<StepCampaignsDeps, 'villages' | 'notices' | 'houses'> & {
-    /** Úložiště znalosti rodu – výjezdy i tažení (Úloha 11); bez něj se znalost nedoručí. */
-    knowledge?: Pick<KnowledgeRepository, 'merge'>;
-  },
+  deps: Pick<StepCampaignsDeps, 'villages' | 'notices' | 'houses'> &
+    TravelReportDeps & {
+      /** Úložiště znalosti rodu – výjezdy i tažení (Úloha 11); bez něj se znalost nedoručí. */
+      knowledge?: Pick<KnowledgeRepository, 'merge'>;
+    },
   outbox: CampaignOutbox,
   leader?: { playerId: string; houseId?: string },
 ): Promise<void> {
@@ -758,6 +769,27 @@ export async function deliverOutbox(
     await deps.notices.post(notice);
   }
   for (const k of outbox.knowledge ?? []) await deps.knowledge?.merge(k.houseId, k.cell, k.seen);
+  await deliverTravelReports(deps, outbox.knowledge ?? []);
+}
+
+/**
+ * Zprávy rodu o mapách z doručené znalosti (Rozhodnutí plánu 3): po rodu a dni bodu jedna dávka.
+ * Schránka bez dne (z doby před zprávami) se přeskočí; doručení po pádu zapíše totéž znovu.
+ */
+async function deliverTravelReports(
+  deps: TravelReportDeps,
+  knowledge: NonNullable<CampaignOutbox['knowledge']>,
+): Promise<void> {
+  if (!deps.worldReports || !deps.worldDirectory) return;
+  const groups = new Map<string, { houseId: string; day: number; cells: GridCell[] }>();
+  for (const k of knowledge) {
+    if (k.day === undefined) continue;
+    const key = `${k.houseId}:${k.day}`;
+    const group = groups.get(key) ?? { houseId: k.houseId, day: k.day, cells: [] };
+    group.cells.push(k.cell);
+    groups.set(key, group);
+  }
+  for (const g of groups.values()) await recordTravelReports(deps, g.houseId, g.cells, g.day);
 }
 
 /**

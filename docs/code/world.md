@@ -752,6 +752,25 @@ Port `WorldReportRepository` (`application/world-reports.ts`), adaptér `createW
   Stejné otevření týž den nic nezmění (sloučení je idempotentní).
 - Popis: `describeWorld` z mapy vsi a z jednoho `ofHouse` (všechny zprávy rodu po sloučení).
 
+### Kdo píše zprávy z vlastních cest
+
+Zpráva `travel` (plán 2026-12-04 – Úloha 6; `recordTravelReports`, `recordTripReports` v
+`application/world-reports.ts`, volitelné závislosti `worldReports` a `worldDirectory` –
+`TravelReportDeps`; bez nich se nic nezapíše, ostatní testy a měření jsou beze změny).
+
+- **Výjezd a tažení:** schránka bodu (`CampaignOutbox.knowledge`) nese u každé znalosti i `day` –
+  den taktu bodu (`dayOfTick`). `deliverOutbox` po `KnowledgeRepository.merge` zapíše rodu vůdce
+  zprávy o týchž mapách (po rodu a dni jedna dávka, snímky sídel přes `snapshotsOn`). Schránka
+  z doby před zprávami (bez `day`) se přeskočí. Doručení po pádu zapíše totéž (sloučení je
+  idempotentní). Výjezd místní mřížky (odříznutý nováček) znalost ani zprávy nepíše.
+- **Výprava na trh a zásilka:** `sendMarketExpedition` a `sendShipment` po úspěšném odeslání zapíšou
+  rodu odesílatele zprávy o mapách cesty se dnem odeslání: po zemi `cellsToward(from, to)` (krok =
+  znaménko rozdílu jako `stepToward`, bez výchozí mapy, s cílem, jen uvnitř hranice), člunem
+  `cellsAlongRiver(worldSeed, from, to, river)` (sled odtoků `drainTargetOf`). Člun se pozná podle
+  člunů výpravy (`expedition.boats`). Chyba zápisu odeslání nerozbije (stav vsi už je uložený).
+  Zásilky z Odvodů, výkupného a domény jdou stejnou cestou (`shipmentDepsOf`, `shipmentDeps`).
+- Zpráva domácí mapy se z cest nepíše – rod ji zapisuje okolí (`near`) při otevření popisu.
+
 ### Mapa světa (vývojový mód)
 
 Grafická mapa celého světa jen pro účet s `devMode` (Martin 4. 12. 2026: celý svět graficky vidí

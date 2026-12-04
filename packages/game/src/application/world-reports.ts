@@ -1,4 +1,11 @@
-import type { CellReport, CellSnapshot, ReportVillage } from '../domain/world';
+import {
+  cellsAlongRiver,
+  cellsToward,
+  type CellReport,
+  type CellSnapshot,
+  type ReportVillage,
+  type RiverPath,
+} from '../domain/world';
 import type { GridCell } from '../domain/village';
 import { publicHouseOf, type WorldDirectory } from './world-directory';
 
@@ -32,7 +39,10 @@ export interface WorldReportRepository {
  * (`publicHouseOf`); políčko bez vsi je `null`. Klíč `x,y`.
  */
 export async function snapshotsOn(
-  deps: { reports: WorldReportRepository; worldDirectory: Pick<WorldDirectory, 'entriesOf'> },
+  deps: {
+    reports: Pick<WorldReportRepository, 'settlementsOn'>;
+    worldDirectory: Pick<WorldDirectory, 'entriesOf'>;
+  },
   cells: readonly GridCell[],
   today: number,
 ): Promise<Map<string, CellSnapshot | null>> {
@@ -60,4 +70,58 @@ export async function snapshotsOn(
     });
   }
   return result;
+}
+
+/** Co potřebuje zápis zpráv z vlastních cest – obojí volitelné, bez nich se nezapíše nic. */
+export interface TravelReportDeps {
+  worldReports?: Pick<WorldReportRepository, 'merge' | 'settlementsOn'>;
+  worldDirectory?: Pick<WorldDirectory, 'entriesOf'>;
+}
+
+/**
+ * Zapíše rodu zprávy `travel` o mapách `cells` ke dni `day` se snímky sídel toho dne (Rozhodnutí
+ * plánu 3): rod mapy prošel, ví tedy, kdo tam bydlí. Jedna dávka; opakování téže zprávy nic nemění
+ * (`mergeCellReports`). Bez úložiště zpráv nebo adresáře rodů nic.
+ */
+export async function recordTravelReports(
+  deps: TravelReportDeps,
+  houseId: string,
+  cells: readonly GridCell[],
+  day: number,
+): Promise<void> {
+  if (!deps.worldReports || !deps.worldDirectory || cells.length === 0) return;
+  const snapshots = await snapshotsOn(
+    { reports: deps.worldReports, worldDirectory: deps.worldDirectory },
+    cells,
+    day,
+  );
+  const reports: CellReport[] = cells.map((cell) => ({
+    cell,
+    day,
+    source: 'travel',
+    settlement: snapshots.get(`${cell.x},${cell.y}`) ?? null,
+  }));
+  await deps.worldReports.merge(houseId, reports);
+}
+
+/**
+ * Zprávy o mapách cesty výpravy na trh nebo zásilky z `from` do `to` (Rozhodnutí plánu 3): po zemi
+ * mapy krok za krokem, člunem (`river` s `worldSeed`) mapy po řece. Zpráva je jen doplněk –
+ * výprava už vyrazila a stav vsi je uložený, proto chyba zápisu odeslání nerozbije.
+ */
+export async function recordTripReports(
+  deps: TravelReportDeps & { worldSeed?: number },
+  houseId: string | undefined,
+  trip: { from: GridCell; to: GridCell; day: number; river?: RiverPath | null },
+): Promise<void> {
+  if (houseId === undefined || !deps.worldReports || !deps.worldDirectory) return;
+  const cells =
+    trip.river && deps.worldSeed !== undefined
+      ? cellsAlongRiver(deps.worldSeed, trip.from, trip.to, trip.river)
+      : cellsToward(trip.from, trip.to);
+  try {
+    await recordTravelReports(deps, houseId, cells, trip.day);
+  } catch {
+    // zpráva rodu je doplněk; příští cesta nebo okolí ji doplní
+  }
 }

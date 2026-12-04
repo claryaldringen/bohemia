@@ -808,6 +808,9 @@ na mapu jako za vojskem (web-ui.md – Cizí mapa ve scéně).
 
 ## Znalost rodu (Úloha 10 – `application/knowledge.ts`, `packages/db`)
 
+Znalost mapy z výjezdu a tažení je i zpráva rodu o mapě světa (`travel`, den bodu) – `world.md`,
+Popis světa: Kdo píše zprávy z vlastních cest.
+
 Co muži za jízdy viděli, se po návratu neztratí: rod si pamatuje znalost po políčkách světa
 (soukromě – čte ji jen rod). Používá ji další výjezd, tažení i známá mapa z domova (další úlohy).
 

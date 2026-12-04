@@ -20,6 +20,9 @@ export function shipmentDepsOf(deps: GameDeps): ShipmentDeps {
     worldSeed: deps.worldSeed,
     villages: deps.villages,
     settlements: deps.settlements,
+    houses: deps.houses,
+    worldReports: deps.worldReports,
+    worldDirectory: deps.worldDirectory,
     locks: deps.locks,
     now: deps.now,
   };

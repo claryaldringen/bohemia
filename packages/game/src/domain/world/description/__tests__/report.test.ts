@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { GridCell } from '../../../village/people/world-grid';
 import { WORLD_BORDER } from '../../rules-world';
 import {
+  cellsAlongRiver,
+  cellsToward,
   mergeCellReport,
   mergeCellReports,
   surroundingCells,
@@ -215,5 +217,41 @@ describe('surroundingCells', () => {
     expect(cells.every((c) => c.x <= WORLD_BORDER.radiusMaps)).toBe(true);
     expect(cells).toContainEqual(edge);
     expect(cells).not.toContainEqual({ x: WORLD_BORDER.radiusMaps + 1, y: 0 });
+  });
+});
+
+describe('cellsToward', () => {
+  it('řetěz kroků k cíli bez výchozí mapy, s cílem (jako stepToward – znaménko rozdílu)', () => {
+    expect(cellsToward({ x: 0, y: 0 }, { x: 3, y: 1 })).toEqual([
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+      { x: 3, y: 1 },
+    ]);
+    expect(cellsToward({ x: 2, y: 2 }, { x: -1, y: 0 })).toEqual([
+      { x: 1, y: 1 },
+      { x: 0, y: 0 },
+      { x: -1, y: 0 },
+    ]);
+  });
+
+  it('stejná mapa nic; mapy za hranicí světa se nezapisují', () => {
+    expect(cellsToward({ x: 1, y: 1 }, { x: 1, y: 1 })).toEqual([]);
+    const edge = WORLD_BORDER.radiusMaps;
+    expect(cellsToward({ x: edge, y: 0 }, { x: edge + 2, y: 0 })).toEqual([]);
+  });
+});
+
+describe('cellsAlongRiver', () => {
+  it('po proudu a proti proudu tytéž mapy opačně; bez výchozí mapy, s cílem', () => {
+    // svět 106: z (0,0) teče řeka kostry po proudu přes (−1,0)
+    const down = cellsAlongRiver(
+      106,
+      { x: 0, y: 0 },
+      { x: -1, y: 0 },
+      { direction: 'down', cells: 1 },
+    );
+    expect(down).toEqual([{ x: -1, y: 0 }]);
+    const up = cellsAlongRiver(106, { x: -1, y: 0 }, { x: 0, y: 0 }, { direction: 'up', cells: 1 });
+    expect(up).toEqual([{ x: 0, y: 0 }]);
   });
 });

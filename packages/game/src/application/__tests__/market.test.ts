@@ -37,6 +37,8 @@ import { InMemoryVillages } from './in-memory-villages';
 // 2 a 7). Hráč `pa` má Vlkov (H, 0,0) a druhou ves Dolní (1,0); cizí Lhota (M, hráč `pb`) je na
 // mapě (-1,0), Horní (hráč `pc`) na (3,0) jen ze znalosti rodu a Daleká (hráč `pd`, 7,0) jen ze zprávy.
 
+import { InMemoryWorldReports } from './in-memory-world-reports';
+
 const NOW = new Date('2027-01-01T00:00:00Z');
 const landscape = makeLandscape({ size: 48 });
 const landscapes: LandscapeSource = { landscapeOf: () => landscape };
@@ -400,6 +402,55 @@ describe('sendMarketExpedition', () => {
     const byCart = (await plain.villages.find(plain.ids.h))!.state.trade!.expeditions[0]!;
     expect(byCart).toMatchObject({ porters: 2, carts: [1] });
     expect(byCart.boats).toBeUndefined();
+  });
+
+  it('rod si zapíše mapy cesty (travel) se dnem odeslání a snímkem sídla; bez úložiště nic', async () => {
+    const w = await world();
+    await seeFar(w);
+    const reports = new InMemoryWorldReports();
+    reports.settlements.push({
+      cell: { x: 3, y: 0 },
+      houseId: 'h-c',
+      villages: [{ id: w.ids.far, name: 'Horní', asleep: false }],
+    });
+    const deps = {
+      ...w.deps,
+      worldReports: reports,
+      worldDirectory: { entriesOf: () => Promise.resolve([]) },
+    };
+    expect(await sendMarketExpedition(deps, input(w, w.ids.far))).toMatchObject({ ok: true });
+    const written = await reports.ofHouse((await w.deps.houses.activeOf('pa'))!.id);
+    // domovská mapa (0,0) ne, cíl a mapy mezi ano
+    expect(written.map((r) => `${r.cell.x},${r.cell.y}`)).toEqual(['1,0', '2,0', '3,0']);
+    expect(written.every((r) => r.source === 'travel' && r.day === D)).toBe(true);
+    expect(written[2]!.settlement).toMatchObject({ villages: [{ name: 'Horní' }] });
+    expect(written[0]!.settlement).toBeNull();
+    // cizí rod nic
+    expect(await reports.ofHouse((await w.deps.houses.activeOf('pb'))!.id)).toEqual([]);
+    // bez úložiště se výprava odešle beze změny
+    const plain = await world();
+    await seeFar(plain);
+    expect(await sendMarketExpedition(plain.deps, input(plain, plain.ids.far))).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it('výprava člunem po řece zapíše mapy řeky (světa 106: Lhota po proudu)', async () => {
+    const home = homeVillage();
+    home.piers = [{ id: 1, position: { x: 10, z: 10, rotation: 0 }, builtDay: D - 100 }];
+    home.boats = [{ id: 1, builtDay: D - 50 }];
+    const w = await world({ home });
+    const reports = new InMemoryWorldReports();
+    const deps = {
+      ...w.deps,
+      worldSeed: 106,
+      worldReports: reports,
+      worldDirectory: { entriesOf: () => Promise.resolve([]) },
+    };
+    const order: MarketOrder = { give: { grain: 300 }, wants: {}, stayDays: 1 };
+    await sendMarketExpedition(deps, { ...input(w), order });
+    const written = await reports.ofHouse((await w.deps.houses.activeOf('pa'))!.id);
+    expect(written.map((r) => `${r.cell.x},${r.cell.y}`)).toEqual(['-1,0']);
   });
 
   it('ves pozadu se napřed dopočte a příjezd padne na den po odeslání', async () => {

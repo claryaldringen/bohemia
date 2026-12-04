@@ -21,6 +21,9 @@ export function shipmentDeps(): LevyDeps['shipments'] {
     worldSeed: deps.worldSeed,
     villages: deps.villages,
     settlements: deps.settlements,
+    houses: deps.houses,
+    worldReports: deps.worldReports,
+    worldDirectory: deps.worldDirectory,
     locks: deps.locks,
     now: deps.now,
   };

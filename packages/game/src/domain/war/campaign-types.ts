@@ -498,7 +498,13 @@ export interface CampaignOutbox {
    * Znalost map pro rod (výjezd – plán 2026-11-13, Úloha 10; tažení – Úloha 11): sloučí se do
    * úložiště znalosti rodu; sloučení je idempotentní, takže doručení po pádu znovu je bezpečné.
    */
-  knowledge?: { houseId: string; cell: GridCell; seen: SeenCell }[];
+  knowledge?: {
+    houseId: string;
+    cell: GridCell;
+    seen: SeenCell;
+    /** Den taktu bodu – zpráva rodu o mapě (`recordTravelReports`); starší schránky ho nemají. */
+    day?: number;
+  }[];
 }
 
 /** Výsledek `stepCampaign`. */
