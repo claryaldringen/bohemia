@@ -169,7 +169,7 @@ test('kupci u stezky – den příjezdu, upozornění a objednávka zbroje', asy
   const inDays = Number((await merchants.textContent()) ?? '');
   // popisek je skrytý, dokud na ikonu hráč nenajede (`getByRole` by ho nenašel)
   const trade =
-    'kupují zlato, med, vosk, kožešiny a otroky, prodávají meče, kroužkové košile a helmy';
+    'kupují zlato, med, víno, vosk, kožešiny a otroky, prodávají meče, kroužkové košile, helmy a víno';
   const tooltip = panel.locator('[role="tooltip"]');
   await expect(tooltip.filter({ hasText: 'Kupci' })).toHaveText(
     new RegExp(`^Kupci přijedou za (${inDays}|${inDays - 1}) (dní|den) – ${trade}$`),

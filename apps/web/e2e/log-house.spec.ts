@@ -34,9 +34,13 @@ test('nadzemní dům – dokud ho ves nezná zašedlý, pak klávesa 1 a umíst�
   const srub = await dwellingVariant(page, 'Srub');
   await expect(srub).toBeDisabled();
   await srub.hover({ force: true });
-  // popisek u kurzoru (Tooltip mimo mřížku) – důvod zašednutí
+  // popisek u kurzoru (Tooltip mimo mřížku) – důvod zašednutí; „Zatím neznámé“ má i vypletený
+  // dům (novinky se šíří po mapách – discoveries.md), proto jen popisek srubu
   await expect(
-    page.getByTestId('build-blocked').filter({ hasText: /^Zatím neznámé$/ }),
+    page
+      .getByRole('tooltip', { name: /^Srub/ })
+      .getByTestId('build-blocked')
+      .filter({ hasText: /^Zatím neznámé$/ }),
   ).toBeVisible();
   await page.mouse.move(640, 360);
 
