@@ -843,8 +843,8 @@ Podrobně [vozy a tesař](wagons.md) (Tesař, Jak je postavené – fáze 1); ta
 - **Vstup:** klády z hromady, bez nich si skácí strom sám (jako hrnčíř); nástroje od kováře –
   všechna jeho práce podle pokrytí nástroji (meze 1,5 → 1).
 - **Podle potřeby a volný čas** jako kovář a hrnčíř: pomáhá stavbám (dřevěná část práce staveb
-  1 → 0,6 podle pokrytí tesařem), vyrábí vozy (dvoukolák na spřežení, se stezkou čtyřkolák)
-  a **dřevěné nářadí** do zásoby (4 kg na pracujícího, 30 % ročně, zásoba × 1,3). Odpočívá, jen
+  1 → 0,6 podle pokrytí tesařem), vyrábí vozy (dvoukolák na spřežení, se stezkou čtyřkolák),
+  **monoxyly** pro dopravu po řece ([boats.md](boats.md)) a **dřevěné nářadí** do zásoby (4 kg na pracujícího, 30 % ročně, zásoba × 1,3). Odpočívá, jen
   když nemá co vyrábět ani komu pomáhat.
 - **Pokrytí dřevěným nářadím** násobí veškerou práci vsi (1 → 0,95) vedle nástrojů kováře.
 - V pořadí výroby dne je tesař poslední – jeho pomoc stavbám se rozdělí už před stavbami dne.

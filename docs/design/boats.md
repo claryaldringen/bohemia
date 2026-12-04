@@ -1,6 +1,6 @@
 # Monoxyly a molo – doprava po řece
 
-Stav: **schváleno** (Martin 28. 11. 2026: „ano“) – čísla rychlostí a ceny mola doplní rešerše.
+Stav: **ve hře** (schváleno Martin 28. 11. 2026: „ano“; čísla rychlostí a ceny mola z rešerše níž, ověřeno na dvou letech vsi 4. 12. 2026).
 
 ## Proč
 
@@ -9,9 +9,9 @@ monoxyly. Monoxyly vyrábí, podobně jako vozy, tesař. Monoxyl stojí jen jede
 stejně nákladu jako vůz, ale je rychlejší a k jeho ovládání stačí jeden člověk. Do staveb je tedy
 zároveň potřeba přidat molo.“
 
-Splavná řeka má dnes v krajině přístaviště jen jako ozdobu (molo na kůlech a vydlabaný člun –
-`premium-sites-layout.ts`, `addLanding`); výhoda „doprava po řece“ je v
-[prémiových krajinách](premium-landscapes.md) vedená jako „později“.
+Splavná řeka měla v krajině přístaviště jen jako ozdobu (molo na kůlech a vydlabaný člun);
+výhoda „doprava po řece“ byla v [prémiových krajinách](premium-landscapes.md) vedená jako „později“.
+Dnes je doprava po řece ve hře a ozdobné přístaviště zmizelo (Rozhodnutí).
 
 ## Pravidla (od Martina)
 
@@ -110,6 +110,29 @@ Ověření našlo dvě mezery, opravené jako **návrh Clauda**:
 Otevřené: výpravy na trh a zásilky pánovi člunem se do roku člunů nepočítají – ves s jedním člunem,
 který odpluje na trh, ho doma postrádá, ale druhý kvůli tomu nechce. Výprava bere jen čluny doma
 a jinak jede po zemi, takže nic nezablokuje; ověření jedné vsi to nezměřilo (nemá sousedy).
+
+## Rozhodnutí plánu (návrh Clauda, 28. 11.–4. 12. 2026)
+
+Drobnosti, které Martin neřekl a návrh je potřeboval doplnit; ve hře jsou tak, jak stojí tady.
+
+1. **Čísla** podle části Čísla (400 kg, 1 člověk, ≈ 1,7 m/s po proudu a ≈ 0,6 m/s proti, 20 čd
+   a 1 kmen na člun, molo 30 čd a 4 stromy); člun slouží 10 let jako vůz.
+2. **Dosah k břehu 9 m** jako u vozu: náklad se naloží nebo složí na břehu do 9 m od cíle, dál
+   ho nesou lidé – daleký břeh člun prodraží, ale nezakáže.
+3. **Člun bez mola stojí;** ves bez hotového mola člun nechce. Molo si ves může postavit víckrát,
+   člun jezdí od nejbližšího (k cíli ve vsi; při shodě nejrychlejší jízda).
+4. **Volba jízdy:** pro každou jízdu se spočítá práce posádky a nošení pro člun, vůz i nošení;
+   vyhraje nejmenší, při shodě nošení, pak vůz, pak člun (dnešní výsledek).
+5. **Prázdný člun jede stejnou rychlostí jako plný** – rozdíl je v rešerši pod rozlišovací
+   schopností.
+6. **Mimo ves:** výprava na trh a zásilka pánovi jede **celá člunem, nebo celá po zemi** (dobytek,
+   koně a lidé na prodej do člunu nejdou); člun jen když ušetří práci a nevrátí se později než
+   vozem. Dny se počítají po řece pro každý směr zvlášť.
+7. **Scéna:** čluny jsou ve scéně jen u mola a na jízdách dne, na výpravě odplují po řece
+   k okraji mapy; vesničan s bidlem na člunu zatím ve scéně není.
+8. **Člun bere jen místa, kam nedojede vůz** (svoz snopů, sena, jablek, klád), pokud ves vozy má.
+9. **Molo a čluny u správce nejsou** – správce je nestaví ani neobjednává; čluny řídí tesař podle
+   potřeby vsi.
 
 ## Rozhodnutí
 

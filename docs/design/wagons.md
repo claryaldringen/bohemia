@@ -36,6 +36,7 @@ serpentiny.“ Vozy vyrábí nový řemeslník **tesař** (Martin).
 
 ## Tesař
 
+- **Čluny:** tesař dělá i monoxyly (jeden kmen, 20 čd) – [boats.md](boats.md).
 - **Dílna** jako ostatní dílny ([řemesla](crafts.md) – Budovy): obydlí + 30 %, bydlí v ní
   domácnost, řemeslo patří budově. Vzhled (návrh): polozemnice s předsazenou střechou, pod ní
   kozlíky, trámy, rozdělaný vůz a kola. Umisťuje se jako dílna, zkratka a ikona v mřížce staveb.
@@ -260,16 +261,17 @@ Návrh Clauda, Martin schválil („Ano, udělej to jak říkáš“) včetně v
 **Čtyřkolák** (2 voli, 800 kg): ~~jen po pevných cestách~~ po louce a strništi kamkoli (níž),
 širší oblouk, dvakrát víc s jednou posádkou. Ves vybere levnější vůz pro každou práci.
 
-| Náklad                             | Dvoukolák | Čtyřkolák                                | Stav                                                                      |
-| ---------------------------------- | --------- | ---------------------------------------- | ------------------------------------------------------------------------- |
-| Snopy ze žní, seno                 | ano       | ano, kam dojede                          | ve hře                                                                    |
-| Klády ke stavbám                   | krátké    | dlouhé, výhodnější                       | ve hře (čtyřkolák ke stromům u pevných cest)                              |
-| Uhlí, osivo, voda                  | ano       | uhlí od milíře v lese po cestě, voda ano | ve hře (uhlí a vodu levnější vůz; osivo dvoukolák)                        |
-| Ruda z rudiště                     | ano       | –                                        | ve hře (crafts.md – Uhlí a ruda kováře)                                   |
-| Výpravy po stezce, nákup u sousedů | ano       | ano, napřed                              | ve hře (nákup u sousedů vozem od 22. 11. 2026 – crafts.md, Vozy)          |
-| **Hlína pro hrnčíře** od potoka    | ano       | –                                        | ve hře (crafts.md – Hlína hrnčíře): hliniště, hrnčíř kope, sedlák s vozem |
-| **Jablka ze sadu** do vsi          | ano       | ano, kam dojede                          | ve hře (orchard.md – Jablka vozem): čtvrtina sklizně jako odnos snopů     |
-| **Stěhování do nové vsi**          | ano       | ano                                      | ve hře (migration.md): volný vůz s voly, víc jídla; celá ves všechny vozy |
+| Náklad                             | Dvoukolák | Čtyřkolák                                | Stav                                                                                        |
+| ---------------------------------- | --------- | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Snopy ze žní, seno                 | ano       | ano, kam dojede                          | ve hře                                                                                      |
+| Klády ke stavbám                   | krátké    | dlouhé, výhodnější                       | ve hře (čtyřkolák ke stromům u pevných cest)                                                |
+| Uhlí, osivo, voda                  | ano       | uhlí od milíře v lese po cestě, voda ano | ve hře (uhlí a vodu levnější vůz; osivo dvoukolák)                                          |
+| Ruda z rudiště                     | ano       | –                                        | ve hře (crafts.md – Uhlí a ruda kováře)                                                     |
+| Výpravy po stezce, nákup u sousedů | ano       | ano, napřed                              | ve hře (nákup u sousedů vozem od 22. 11. 2026 – crafts.md, Vozy)                            |
+| **Monoxyl** (člun) po řece         | –         | –                                        | ve hře (boats.md): tesař dělá, 400 kg a 1 člověk, od mola; nahrazuje vůz tam, kde vede řeka |
+| **Hlína pro hrnčíře** od potoka    | ano       | –                                        | ve hře (crafts.md – Hlína hrnčíře): hliniště, hrnčíř kope, sedlák s vozem                   |
+| **Jablka ze sadu** do vsi          | ano       | ano, kam dojede                          | ve hře (orchard.md – Jablka vozem): čtvrtina sklizně jako odnos snopů                       |
+| **Stěhování do nové vsi**          | ano       | ano                                      | ve hře (migration.md): volný vůz s voly, víc jídla; celá ves všechny vozy                   |
 
 - **Čtyřkolák po strništi a louce kamkoli** (Martin, 20. 10. 2026, na otázku, jestli má
   čtyřkolák smět mimo pevné cesty: „Po strništích a loukách může libovolně“ – mění dřívější
