@@ -85,9 +85,10 @@ function endNote(
 
 /**
  * Odkdy se ke konci cesty chodí (herní den, návrh Clauda): den dostavění stavby (obydlí, hřbitov,
- * ohrada, humno, modla, svatyně), vykopání jámy, první výsadby sadu; přírodní cíl a kraj mapy od
- * založení vsi. Křižovatka a jiná cesta nic neurčují (null) – chodí se po nich k místu na druhém
- * konci. Místo, jehož stáří stav nezná (pole, milíř, rudiště…), undefined – roky chůze nejdou určit.
+ * ohrada, humno, modla, svatyně), vykopání jámy, první výsadby sadu či vinice; přírodní cíl a kraj
+ * mapy od založení vsi. Křižovatka a jiná cesta nic neurčují (null) – chodí se po nich k místu na
+ * druhém konci. Místo, jehož stáří stav nezná (pole, milíř, rudiště…), undefined – roky chůze
+ * nejdou určit.
  */
 function walkedSince(state: VillageState, end: RoadEnd): number | null | undefined {
   if (end.kind === 'junction' || end.kind === 'road') return null;
@@ -118,9 +119,11 @@ function walkedSince(state: VillageState, end: RoadEnd): number | null | undefin
       return state.sacredBuildings?.find((b) => b.id === id)?.builtDay;
     case 'grain-pit':
       return state.grainPits?.find((p) => p.id === id)?.dugDay;
-    case 'orchard': {
+    case 'orchard':
+    case 'vineyard': {
       let first: number | undefined;
-      for (const square of state.orchards?.find((o) => o.id === id)?.squares ?? []) {
+      const stands = prefix === 'orchard' ? state.orchards : state.vineyards;
+      for (const square of stands?.find((o) => o.id === id)?.squares ?? []) {
         if (square.plantedDay !== null && (first === undefined || square.plantedDay < first)) {
           first = square.plantedDay;
         }

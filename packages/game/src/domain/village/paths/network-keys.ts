@@ -71,7 +71,9 @@ function crossingFords(village: PathVillage, landscape: Landscape): PathPoint[] 
   return [...out.keys()];
 }
 
-/** Cíle sítě pro okno (`pathBounds`) – díly, sady, hřbitovy, posvátná místa, ohrady a louky. */
+/**
+ * Cíle sítě pro okno (`pathBounds`) – díly, sady, vinice, hřbitovy, posvátná místa, ohrady a louky.
+ */
 function targetPoints(village: PathVillage): PathPoint[] {
   const out: PathPoint[] = [];
   const add = (x: number, z: number): void => {
@@ -79,6 +81,7 @@ function targetPoints(village: PathVillage): PathPoint[] {
   };
   for (const f of village.fields) for (const p of f.parts) add(p.x, p.z);
   for (const o of village.orchards ?? []) for (const s of o.squares) add(s.x, s.z);
+  for (const o of village.vineyards ?? []) for (const s of o.squares) add(s.x, s.z);
   for (const c of village.cemeteries ?? []) for (const s of c.squares) add(s.x, s.z);
   for (const o of village.sacred?.oaks ?? []) add(o.x, o.z);
   for (const g of village.sacred?.groves ?? []) add(g.x, g.z);
@@ -223,6 +226,14 @@ export function pathNetworkKey(village: PathVillage): string {
           village.earthworks
             .map((e) => `${e.profile.length}:${Math.round(e.reachedM * 10)}`)
             .join(';'),
+        ]
+      : []),
+    // vinice (wine.md) – čtverce jako sad; bez nich klíč beze změny
+    ...((village.vineyards?.length ?? 0) > 0
+      ? [
+          `vineyards:${village
+            .vineyards!.map((o) => `${o.id}:${o.squares.map((s) => squareKeyOf(s)).join(';')}`)
+            .join('|')}`,
         ]
       : []),
   ]);

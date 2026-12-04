@@ -757,6 +757,7 @@ const PLACE_INSTRUMENTAL: Record<string, RoadEndForms> = {
   'grain-pit': { word: 'obilnou jámou', feminine: true, from: 'od obilné jámy' },
   field: { word: 'polem', from: 'od pole' },
   orchard: { word: 'sadem', from: 'od sadu' },
+  vineyard: { word: 'vinicí', feminine: true, from: 'od vinice' },
   oak: { word: 'posvátným dubem', from: 'od posvátného dubu' },
   grove: { word: 'dubovým hájem', from: 'od dubového háje' },
   ore: { word: 'rudištěm', from: 'od rudiště' },

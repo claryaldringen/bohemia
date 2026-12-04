@@ -139,6 +139,20 @@ cesty, půda)`; graf a půda (`walkGroundOf` + `withFieldWalk` – pole v `Villa
     (`gateGuardOf`) do `accessRoads` / `accessDue` / `gateBend`. Scéna (`path-router.ts`) a čáry
     `routePaths` ploty nehlídají. Testy `fence-clearance.test.ts`.
 
+- **Vinice v síti pěšin** ([wine.md](../design/wine.md); plán vína, Úloha 6 – návrh Clauda: vinice
+  jako sad): `pathVillageOf` dá čtverce vinic do `PathVillage.vineyards` (i rozestavěné
+  a opuštěné, jako sad) – ves bez vinice klíč nemá. Chůze přes vinici jako přes sad
+  (`villageGrid` – `ORCHARD_COST`, `Grid.village`), vůz ani vozová cesta neprojde (`cartGrid`,
+  `wagonRoadGrid` – čtverce i okraj), zavedené místo k nejbližší vinici a práce dne
+  (`network-targets.ts` – `standTrips` pro sady i vinice, `BASE_TRIPS.orchard`, cíl
+  `vineyard:<id>`), okno sítě (`targetPoints`), okruh copánku (`ringBuildingPoints`), strom
+  u cesty ve vinici nevyroste (`plantingBlocker`), vinice je významné místo u křižovatky
+  (`junctionLandmark` – `place: 'vineyard'`) a konec cesty od první výsadby (`walkedSince`).
+  Vzdálenost chůze čtverců (`VineyardSquare.walkDistanceM`) měří `refreshWalkDistancesSteps`
+  za sady (bez sítě se smaže). Klíče – `pathNetworkKey`, `routeMapKey`, `walkDistanceKey`
+  (`standKey`), `cartGridKey` – berou vinice jen ve vsi s vinicí, ostatní vsi bit po bitu jako
+  dřív (zlaté otisky v `paths/__tests__/village-vineyard.test.ts`). Web: konec cesty „Vinice“
+  (`road-end-view.ts`, zatím bez výběru) a „u vinice“ v kronice (`PLACE_INSTRUMENTAL`).
 - **Pevné cesty a stromy u nich** ([docs/design/roads.md](../design/roads.md) – fáze 1; výběr,
   vylepšení a chůze podle stupně = fáze 2, jabloně = fáze 3): simulace vsi (server) – modul
   `domain/village/paths/roads.ts` + `roads-<téma>.ts` (deterministická vrstva jako pěšiny), z `simulateDay` jediné
@@ -979,7 +993,8 @@ Návrh `docs/design/paths.md` – Stálé trasy (25. 10. 2026), Úloha A1.
     tiše nepřepočítaly); otisk se den po dni shoduje se starým klíčem (`keycheck.mts` mimo repo –
     Vlkov 20 let a nová ves se správcem 15 let: každá změna starého klíče = změna otisku a naopak).
   - `routeMapKey` – obydlí a staveniště (poloha, natočení, druh, pozemek – bez obyvatel a stáří),
-    díly polí (políčka, bez stadia), sady, hřbitovy, posvátná místa, ohrady (políčka, hotová),
+    díly polí (políčka, bez stadia), sady, vinice (jen ves s vinicí – proud ostatních beze změny),
+    hřbitovy, posvátná místa, ohrady (políčka, hotová),
     les vsi, milíře, humna, pevné cesty
     (`roadsKey` – olemování je součást cesty, v klíči zvlášť není), zemní práce a překážky
     k poslednímu 1. 11. bez stromů u cest (`routeTreesDay`, `routeTreesKey`; síť i `pathVillageOf`
@@ -1004,7 +1019,7 @@ Návrh `docs/design/paths.md` – Stálé trasy (25. 10. 2026), Úloha A1.
     (`villageRouteLines`) a zarostlých dílů: `WALK_VERSION`; obydlí (id, poloha – palivo a voda)
     a rozestavěná obydlí (poloha – `dwellingOrigins`); díly polí s políčkem (id, pole, políčko,
     mřížka pole – `squareCenter` cíle i čtverce `withFieldWalk`); čtverce sadů (id, mřížka,
-    políčka); pevné cesty včetně opuštěných
+    políčka) a vinic (totéž, jen ves s vinicí); pevné cesty včetně opuštěných
     (id, stupeň, hať, všechny body osy, mokřina a brody `Road.ground`, olemování `Road.lined` –
     `roadPieceCost`); opevnění (`fortLayoutKey` – `withFortWalk`). Terén okna (`walkGroundOf`),
     okraj lesa a voda jsou z krajiny. Ves bez otisku (uložená dřív) změří vzdálenosti s nejbližším
@@ -1089,7 +1104,7 @@ prohlížeči – udělej to rovnou“).
   stejně – `CartGround.fords`), úseky objížďky jdou rovně jako dřív. `refreshWalkDistances` Infinity
   do stavu nezapíše (JSON by z něj udělal null): díl dostane `FieldPart.unreachable` (bez
   `walkDistanceM`) a `turnSelection` (`rotation.ts`) ho do práce nebere – zaroste jako každý
-  příloh; čtverec sadu a `forestWalkM` / `waterWalkM` obydlí se smažou. Okno sítě
+  příloh; čtverec sadu či vinice a `forestWalkM` / `waterWalkM` obydlí se smažou. Okno sítě
   (`villagePathBounds` – `crossingFords` v `network-keys.ts`): cíl na jiném břehu než všechna
   obydlí (`landscapeLandAreas(l, false)` – oblasti souše mezi vodou, brod dělí; `landAreaAt`)
   přidá brod s nejmenším součtem vzdáleností od středu obydlí a k cíli – okno k němu sáhne jako
@@ -1144,7 +1159,7 @@ studeným startem každý den; `cart-memo.test.ts`).
   `cartGridKey` – okno terénu (podle cílů), změny překážek dne (`obstacleChangesAt`) a z vsi
   přesně to, co mřížka čte: díly (políčko, poloha, velikost, natočení a ze stadia jen „zarostlý“
   – jinak stálá cena), les vsi, pevné cesty (osa, druh, stupeň, mokřina, olemování), sady,
-  hřbitovy, ohrady, svatyně a modly, obydlí, milíře, humna, zemní práce. Stadia, lidé, práce dne
+  vinice (jen ves s vinicí), hřbitovy, ohrady, svatyně a modly, obydlí, milíře, humna, zemní práce. Stadia, lidé, práce dne
   ani den v klíči nejsou – táž mapa jiný den mřížku najde. „Zarostlý“ po dílech je v klíči zvlášť
   na konci (za `#`): mřížku, která se od mřížky v paměti liší jen jím (orba – díl po zoraném bloku
   přestane být zarostlý), `withPartStages` z ní odvodí – položí znovu jen vrstvu dílů (C3 níž).

@@ -60,6 +60,8 @@ const PLACES: Record<
   'grain-pit': { name: 'Obilná jáma', icon: build('obilna-jama'), target: 'grain-pit' },
   field: { name: 'Pole', icon: build('pole'), target: 'field' },
   orchard: { name: 'Sad', icon: build('sad'), target: 'orchard' },
+  // vinice (wine.md) – bez výběru, dokud vinice nemá panel ve scéně
+  vineyard: { name: 'Vinice', icon: build('vinice') },
   oak: { name: 'Posvátný dub', icon: build('dub'), target: 'sacred-oak' },
   grove: { name: 'Dubový háj', icon: build('haj'), target: 'grove' },
   ore: { name: 'Rudiště', icon: build('rudiste'), target: 'ore-site' },

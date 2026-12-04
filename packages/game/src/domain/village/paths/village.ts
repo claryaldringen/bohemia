@@ -9,6 +9,7 @@ import { HAY_WINTER_MONTHS } from '../livestock/hay';
 import { grazingDemandHa, villageHerds } from '../livestock/livestock';
 import { obstacleChangesAt, type ObstacleChanges } from '../core/obstacles';
 import { villageOrchards } from '../buildings/orchard';
+import { villageVineyards } from '../buildings/vineyard';
 import { herdingCoverage } from '../livestock/herding';
 import { grazedPartIds, isGrazeableFallow } from '../fields/overgrowth';
 import { villageOxen, villagePens } from '../livestock/oxen';
@@ -247,6 +248,11 @@ export function pathVillageOf(state: VillageState, day: number, landscape: Lands
     id: o.id,
     squares: o.squares.map((s) => square(landscape, s.cell, o.grid)),
   }));
+  // vinice jako sad (wine.md) – i rozestavěná a opuštěná (sad taky)
+  const vineyards = villageVineyards(state).map((o) => ({
+    id: o.id,
+    squares: o.squares.map((s) => square(landscape, s.cell, o.grid)),
+  }));
   // hotový hřbitov a rozšíření ve stavbě (`pending`) jako scéna – branka (paths.md – Vchody)
   const cemeteries = villageCemeteries(state).map((c) => ({
     id: c.id,
@@ -395,6 +401,8 @@ export function pathVillageOf(state: VillageState, day: number, landscape: Lands
           })),
         }
       : {}),
+    // vinice (wine.md) – ves bez nich beze změny
+    ...(vineyards.length > 0 ? { vineyards } : {}),
   };
 }
 
@@ -581,8 +589,16 @@ export function gridBlockedAt(
   village: PathVillage,
   terrain: PathTerrain,
 ): (x: number, z: number) => boolean {
-  // pole, sady, les a cesty jen mění cenu průchodných buněk – bez nich táž neprůchodná plocha
-  const fenced: PathVillage = { ...village, fields: [], orchards: [], woods: [], roads: [] };
+  // pole, sady, vinice, les a cesty jen mění cenu průchodných buněk – bez nich táž neprůchodná
+  // plocha
+  const fenced: PathVillage = {
+    ...village,
+    fields: [],
+    orchards: [],
+    woods: [],
+    roads: [],
+    ...(village.vineyards ? { vineyards: [] } : {}),
+  };
   const grid = villageGrid({ village: fenced, terrain }, villageBuildings(village).all);
   return (x, z) => {
     const i = Math.round((x - grid.originX) / grid.cellM);
@@ -681,9 +697,9 @@ function* computeVillageNetworkSteps(
 /**
  * Klíč mapy tras (paths.md – Stálé trasy, pravidlo 5): krajina je dána, mění ho jen to, co mění
  * ceny buněk pro chůzi a vůz – obydlí a staveniště (poloha, natočení, druh, pozemek), díly polí
- * (políčka – bez stadia), sady, hřbitovy, posvátná místa, ohrady, les vsi, milíře a zemnice uhlířů
- * u nich, humna, pevné
- * cesty (osa, druh, stupeň, mokřina – olemování je jejich součást; ne stav kusů, provoz ani opuštění),
+ * (políčka – bez stadia), sady, vinice, hřbitovy, posvátná místa, ohrady, les vsi, milíře a zemnice
+ * uhlířů u nich, humna, pevné cesty (osa, druh, stupeň, mokřina – olemování je jejich součást; ne
+ * stav kusů, provoz ani opuštění),
  * zemní práce (profil, brody, hotové úseky – ne průběh) a pařezy k poslednímu 1. 11.; paseka
  * rozestavěného pole v lese až s dohořením pole (`routeTreesKey`). Neobsahuje stadia dílů, lidi,
  * stáří spojení, stáda, práci dne, den ani obilné jámy – k jámě chodí ves zřídka a pěšina k ní
@@ -717,7 +733,9 @@ export function routeMapKey(state: VillageState, day: number): string {
     // opevnění (fortifications.md – Brány) – proud vsi bez opevnění beze změny
     (fort === null ? '' : text(fort)) +
     // zemnice uhlířů u milířů (workshops.md) – proud vsi bez nich beze změny
-    (k.camps === null ? '' : text(`camps:${k.camps}`));
+    (k.camps === null ? '' : text(`camps:${k.camps}`)) +
+    // vinice (wine.md) – proud vsi bez nich beze změny
+    (k.vineyards === null ? '' : text(`vineyards:${k.vineyards}`));
   const known = mapKeyDigests.get(stream);
   if (known !== undefined) {
     mapKeyDigests.delete(stream);
@@ -833,6 +851,8 @@ interface WalkLayoutParts {
   /** Zemnice uhlířů u milířů (workshops.md); bez nich null. */
   camps: string | null;
   floors: string | null;
+  /** Vinice (wine.md) – čtverce jako sad; bez nich null. */
+  vineyards: string | null;
 }
 
 function walkLayoutParts(state: VillageState): WalkLayoutParts {
@@ -853,9 +873,8 @@ function walkLayoutParts(state: VillageState): WalkLayoutParts {
   );
   // `surface` se po založení lesa nemění (povrch dílu při založení) – do klíče nepatří
   const woods = villageWoods(state).map((w) => `${w.cell.x},${w.cell.y}${turned(w.grid)}`);
-  const orchards = villageOrchards(state).map(
-    (o) => `${o.id}${turned(o.grid)}:${o.squares.map((s) => `${s.cell.x},${s.cell.y}`).join(';')}`,
-  );
+  const orchards = villageOrchards(state).map(standKey);
+  const vineyards = villageVineyards(state).map(standKey);
   const roads = state.roads?.roads ?? [];
   return {
     ...buildingLayoutParts(state),
@@ -863,7 +882,17 @@ function walkLayoutParts(state: VillageState): WalkLayoutParts {
     orchards,
     roads: roads.length > 0 ? roadsKey(roads) : null,
     woods,
+    vineyards: vineyards.length > 0 ? vineyards.join('|') : null,
   };
+}
+
+/** Výsadba po čtvercích (sad, vinice) v klíči: id, mřížka natočené výsadby a políčka čtverců. */
+function standKey(o: {
+  id: number;
+  grid?: SquareGrid;
+  squares: readonly { cell: TileCell }[];
+}): string {
+  return `${o.id}${turned(o.grid)}:${o.squares.map((s) => `${s.cell.x},${s.cell.y}`).join(';')}`;
 }
 
 /** Mřížka natočené stavby v klíči (bez mřížky prázdný text). */
@@ -901,7 +930,7 @@ function fenceLayoutParts(
  */
 function buildingLayoutParts(
   state: VillageState,
-): Omit<WalkLayoutParts, 'parts' | 'orchards' | 'roads' | 'woods'> {
+): Omit<WalkLayoutParts, 'parts' | 'orchards' | 'roads' | 'woods' | 'vineyards'> {
   const at = (p: Position): string => `${p.x},${p.z},${p.rotation}`;
   const sites = state.constructions.flatMap((c) =>
     c.position !== null && (c.kind === 'dwelling' || c.kind === 'idol' || c.kind === 'shrine')
@@ -977,11 +1006,11 @@ function dwellingOrigins(state: VillageState): Position[] {
  * 9. 11. 2026): vše, z čeho se staví graf chůze, půda a cíle v `refreshWalkDistancesSteps`, kromě
  * čar stálých tras (`villageRouteLines`) – verze tras, obydlí (palivo a voda) a rozestavěná obydlí
  * (`dwellingOrigins`), díly polí s políčkem a mřížkou pole (cíle i čtverce `withFieldWalk`), čtverce
- * sadů, pevné cesty (`roadPieceCost` – osa, stupeň, hať, mokřina a brody, olemování) a opevnění
- * (`withFortWalk` – `fortLayoutKey`). Terén okna, okraj lesa a voda jsou z krajiny. Zarostlý díl
- * (rychlost chůze přes díl ve `withFieldWalk`) v otisku není – jako stadium u mapy tras (Martin
- * 9. 11. 2026: „Ano, vynech je“); zarůstání a vyčištění dílu se do vzdáleností promítne s další
- * změnou otisku. Stejný otisk = stejné vzdálenosti až na pěšiny a zarostlé díly.
+ * sadů a vinic, pevné cesty (`roadPieceCost` – osa, stupeň, hať, mokřina a brody, olemování)
+ * a opevnění (`withFortWalk` – `fortLayoutKey`). Terén okna, okraj lesa a voda jsou z krajiny.
+ * Zarostlý díl (rychlost chůze přes díl ve `withFieldWalk`) v otisku není – jako stadium u mapy
+ * tras (Martin 9. 11. 2026: „Ano, vynech je“); zarůstání a vyčištění dílu se do vzdáleností
+ * promítne s další změnou otisku. Stejný otisk = stejné vzdálenosti až na pěšiny a zarostlé díly.
  */
 function walkDistanceKey(state: VillageState): string {
   const at = (p: PathPoint): string => `${p.x},${p.z}`;
@@ -993,9 +1022,8 @@ function walkDistanceKey(state: VillageState): string {
   const parts = state.parts.flatMap((p) =>
     p.cell ? [`${p.id}/${p.fieldId}:${p.cell.x},${p.cell.y}${turned(grids.get(p.fieldId))}`] : [],
   );
-  const orchards = villageOrchards(state).map(
-    (o) => `${o.id}${turned(o.grid)}:${o.squares.map((s) => `${s.cell.x},${s.cell.y}`).join(';')}`,
-  );
+  const orchards = villageOrchards(state).map(standKey);
+  const vineyards = villageVineyards(state).map(standKey);
   const roads = (state.roads?.roads ?? []).map(
     (r) =>
       `${r.id}:${r.grade}${r.unbridged ? 'u' : ''}:${r.points.map(at).join(';')}:${
@@ -1011,6 +1039,8 @@ function walkDistanceKey(state: VillageState): string {
       orchards.join('|'),
       roads.join('|'),
       fortLayoutKey(state) ?? '-',
+      // vinice (wine.md) – otisk vsi bez nich beze změny
+      ...(vineyards.length > 0 ? [`vineyards:${vineyards.join('|')}`] : []),
     ].join('\x1e'),
   );
 }
@@ -1167,16 +1197,17 @@ const WEIGHT_GRIDS = new WeakMap<
 
 /**
  * Vzdálenosti chůze po pěšinách a pevných cestách (mutuje stav – paths.md, roads.md – Rychlejší
- * chůze): díly pole (`FieldPart.walkDistanceM`) a čtverce sadů (`OrchardSquare.walkDistanceM`)
- * z nejbližšího obydlí, palivo z obydlí k nejbližšímu okraji lesa (`Dwelling.forestWalkM`) a voda
- * z obydlí k nejbližší vodě (`Dwelling.waterWalkM` – `waterWalkDistance`). S nimi trasy vsi
- * (`VillageState.routes` – paths.md, Stálé trasy, pravidlo 5):
+ * chůze): díly pole (`FieldPart.walkDistanceM`), čtverce sadů (`OrchardSquare.walkDistanceM`)
+ * a vinic (`VineyardSquare.walkDistanceM`) z nejbližšího obydlí, palivo z obydlí k nejbližšímu
+ * okraji lesa (`Dwelling.forestWalkM`) a voda z obydlí k nejbližší vodě (`Dwelling.waterWalkM` –
+ * `waterWalkDistance`). S nimi trasy vsi (`VillageState.routes` – paths.md, Stálé trasy,
+ * pravidlo 5):
  *
  * - stálé trasy se přepočítají, jen když se změní mapa tras (`routeMapKey` – stavby a pole od
  *   postavení po zánik, pevné cesty, pařezy k 1. 11.; obilné jámy ne – Martin 9. 11. 2026);
  *   obsazenost domácností, ohrad a jam ani stadia dílů nic nehledají (Martin 31. 10. 2026);
  * - vzdálenosti chůze s nimi, jen když se změní i jejich otisk bez pěšin (`walkDistanceKey` –
- *   obydlí, pole, sady, pevné cesty, opevnění; Martin 9. 11. 2026), jinak zůstanou;
+ *   obydlí, pole, sady, vinice, pevné cesty, opevnění; Martin 9. 11. 2026), jinak zůstanou;
  * - změna mapy tras během měsíce se projeví až 1. dne dalšího měsíce – za všechny změny najednou,
  *   do té doby se chodí po staré mapě (Martin 8. 11. 2026); hned jen ves bez platných tras (nová,
  *   starší uložení) a s `now` (oprava a přestavba cest – trasy po nové síti hned);
@@ -1253,6 +1284,7 @@ export function* refreshWalkDistancesSteps(
       delete p.unreachable;
     }
     for (const o of villageOrchards(state)) for (const s of o.squares) delete s.walkDistanceM;
+    for (const o of villageVineyards(state)) for (const s of o.squares) delete s.walkDistanceM;
     for (const d of state.dwellings) {
       delete d.forestWalkM;
       delete d.waterWalkM;
@@ -1277,12 +1309,13 @@ export function* refreshWalkDistancesSteps(
   const rounded = (walk: number): number => Math.floor(walk * WALK_ROUNDING) / WALK_ROUNDING;
   const parts = state.parts.filter((p) => p.cell !== undefined);
   const grids = fieldGrids(state);
-  const orchards = villageOrchards(state);
-  const squares = orchards.flatMap((o) => o.squares);
-  // středy čtverců – natočená pole a sady ve své mřížce (fields.md – Natočené stavby)
+  // sady a za nimi vinice (wine.md) – čtverce jako sad
+  const stands = [...villageOrchards(state), ...villageVineyards(state)];
+  const squares = stands.flatMap((o) => o.squares);
+  // středy čtverců – natočená pole, sady a vinice ve své mřížce (fields.md – Natočené stavby)
   const targets = [
     ...parts.map((p) => squareCenter(landscape, grids.get(p.fieldId), p.cell!)),
-    ...orchards.flatMap((o) => o.squares.map((s) => squareCenter(landscape, o.grid, s.cell))),
+    ...stands.flatMap((o) => o.squares.map((s) => squareCenter(landscape, o.grid, s.cell))),
   ];
   // délky rovně z paměti krajiny – úsečky se mezi přepočty opakují (Trasy v paměti)
   const memo = walkMemoOf(landscape);

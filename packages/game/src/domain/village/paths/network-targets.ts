@@ -164,9 +164,9 @@ function shareWeights(homes: readonly Household[], trips: number, targetAge = 1)
 }
 
 /**
- * Skupiny cest dne do cílů vsi: kroky po druzích cílů v pevném pořadí – pole, sady, hřbitovy,
- * cesty, ohrady, humna, milíře, obilné jámy, pastva, obydlí, louky, stromy, posvátná místa,
- * pochůzky řemeslníků a sousedé; pořadí skupin v seznamu zůstává jako dřív v jedné funkci.
+ * Skupiny cest dne do cílů vsi: kroky po druzích cílů v pevném pořadí – pole, sady, vinice,
+ * hřbitovy, cesty, ohrady, humna, milíře, obilné jámy, pastva, obydlí, louky, stromy, posvátná
+ * místa, pochůzky řemeslníků a sousedé; pořadí skupin v seznamu zůstává jako dřív v jedné funkci.
  */
 export function tripGroups(
   input: PathNetworkInput,
@@ -177,6 +177,7 @@ export function tripGroups(
   const ctx = tripContext(input, grid, homes, buildings);
   fieldTrips(ctx);
   orchardTrips(ctx);
+  vineyardTrips(ctx);
   cemeteryTrips(ctx);
   roadTrips(ctx);
   penTrips(ctx);
@@ -276,26 +277,41 @@ function fieldTrips(ctx: TripContext): void {
 
 /** Sady – zavedené místo k nejbližšímu sadu, práce dne tam, kde se pracuje. */
 function orchardTrips(ctx: TripContext): void {
-  const { v, grid, homes, groups, work, squaresTarget } = ctx;
-  // sad: zavedené místo jen k nejbližšímu sadu, práce dne tam, kde se dnes pracuje
-  const orchards = v.orchards ?? [];
-  const nearestOrchard = nearestOfKind(
+  standTrips(ctx, ctx.v.orchards ?? [], 'orchard');
+}
+
+/** Vinice (wine.md) – jako sady: zavedené místo k nejbližší vinici, práce dne tam, kde se pracuje. */
+function vineyardTrips(ctx: TripContext): void {
+  standTrips(ctx, ctx.v.vineyards ?? [], 'vineyard');
+}
+
+/**
+ * Výsadby po čtvercích (sady, vinice) jednoho druhu `kind`: zavedené místo jen k nejbližší
+ * výsadbě toho druhu (`BASE_TRIPS.orchard` – vinice jako sad), práce dne tam, kde se dnes pracuje.
+ */
+function standTrips(
+  ctx: TripContext,
+  stands: readonly { id: number; squares: readonly Square[] }[],
+  kind: 'orchard' | 'vineyard',
+): void {
+  const { grid, homes, groups, work, squaresTarget } = ctx;
+  const nearest = nearestOfKind(
     homes,
-    orchards.map((o) => o.squares),
+    stands.map((o) => o.squares),
   );
-  orchards.forEach((orchard, k) => {
-    const sources = squaresTarget(orchard.squares);
+  stands.forEach((stand, k) => {
+    const sources = squaresTarget(stand.squares);
     if (sources.length === 0) return;
     const base = shareWeights(homes, BASE_TRIPS.orchard);
-    const builders = shareWeights(homes, work(`orchard:${orchard.id}`));
-    const weights = homes.map((_, i) => builders[i]! + (nearestOrchard[i] === k ? base[i]! : 0));
+    const builders = shareWeights(homes, work(`${kind}:${stand.id}`));
+    const weights = homes.map((_, i) => builders[i]! + (nearest[i] === k ? base[i]! : 0));
     if (weights.every((w) => w < MIN_TRIP)) return;
     groups.push({
-      to: `orchard:${orchard.id}`,
+      to: `${kind}:${stand.id}`,
       purpose: 'work',
       sources,
       weights,
-      baseWeights: homes.map((_, i) => (nearestOrchard[i] === k ? base[i]! : 0)),
+      baseWeights: homes.map((_, i) => (nearest[i] === k ? base[i]! : 0)),
       maxCost: groupReach(grid, sources, homes),
     });
   });

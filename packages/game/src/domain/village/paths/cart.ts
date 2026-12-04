@@ -381,8 +381,9 @@ export function cartGrid(
     cost[c] = Infinity;
     later[c] = 1;
   };
-  // sad (stromy v řadách) – i jeho okraj, okrsek svatyně
-  for (const o of v.orchards ?? []) {
+  // sad (stromy v řadách) a vinice (řady keřů na kůlech – wine.md) – i jejich okraj, okrsek
+  // svatyně
+  for (const o of [...(v.orchards ?? []), ...(v.vineyards ?? [])]) {
     if (o.squares.length === 0) continue;
     const { inside, edge } = squareCells(grid, o.squares);
     for (const c of inside) block(c);

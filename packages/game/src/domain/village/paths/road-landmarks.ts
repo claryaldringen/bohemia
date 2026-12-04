@@ -2,9 +2,9 @@
 // byly vysazeny jabloně – nešly by ty koncové body líp specifikovat? Třeba poblíž kterého
 // významného místa se nacházejí?“). Konec cesty, který je křižovatka nebo rozcestí, se popíše
 // podle nejbližšího významného místa do LANDMARK_M – dvorec, dílna, kostel, hřbitov, humno, ohrada,
-// sad, lom, modla, svatyně, brána, potok či řeka, kraj mapy (soused) –, bez něj podle polohy vůči
-// vsi. Kronika si popis uloží (`chronicleRoadEnds`), panel cesty ho počítá ze stavu. Jen čtení
-// stavu; vzdálenosti se porovnávají ve čtvercích (soubor hlídá ESLint jako síť pěšin).
+// sad, vinice, lom, modla, svatyně, brána, potok či řeka, kraj mapy (soused) –, bez něj podle
+// polohy vůči vsi. Kronika si popis uloží (`chronicleRoadEnds`), panel cesty ho počítá ze stavu.
+// Jen čtení stavu; vzdálenosti se porovnávají ve čtvercích (soubor hlídá ESLint jako síť pěšin).
 
 import {
   CELL_SIZE_M,
@@ -183,6 +183,12 @@ export function junctionLandmark(
     for (const s of o.squares) {
       const c = squareCenter(GEOMETRY, o.grid, s.cell);
       consider(`orchard:${o.id}`, c.x, c.z, place('orchard'));
+    }
+  }
+  for (const o of state.vineyards ?? []) {
+    for (const s of o.squares) {
+      const c = squareCenter(GEOMETRY, o.grid, s.cell);
+      consider(`vineyard:${o.id}`, c.x, c.z, place('vineyard'));
     }
   }
   for (const q of state.quarries ?? []) {

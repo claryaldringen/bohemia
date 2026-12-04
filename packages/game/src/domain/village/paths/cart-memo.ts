@@ -48,7 +48,7 @@ const PART_FLAGS = '#';
 /**
  * Klíč mřížky vozu (`cartGrid`): okno terénu, pokácené a přidané stromy dne a z vsi přesně to, co
  * mřížka čte – díly polí (políčko, poloha, velikost, natočení a ze stadia jen „zarostlý“ – jinak
- * stálá cena), les vsi, pevné cesty (osa, druh, stupeň, mokřina, olemování), sady, hřbitovy,
+ * stálá cena), les vsi, pevné cesty (osa, druh, stupeň, mokřina, olemování), sady, vinice, hřbitovy,
  * ohrady, svatyně a modly, obydlí, milíře a zemnice uhlířů, humna a zemní práce. Stadia, lidé,
  * práce dne ani den
  * v něm nejsou – táž mapa jiný den mřížku najde. „Zarostlý“ po dílech je na konci za
@@ -82,6 +82,8 @@ export function cartGridKey(
     ...(village.fortifications ? [village.fortifications] : []),
     // zemnice uhlířů u milířů (workshops.md) – klíč vsi bez nich beze změny
     ...(village.camps ? [{ camps: village.camps }] : []),
+    // vinice (wine.md) – klíč vsi bez nich beze změny
+    ...(village.vineyards ? [{ vineyards: village.vineyards }] : []),
   ]);
   return `${layout}${PART_FLAGS}${flags}`;
 }

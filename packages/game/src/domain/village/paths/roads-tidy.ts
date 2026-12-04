@@ -333,7 +333,8 @@ function squarePoints(s: { x: number; z: number; size: number }): RoadPoint[] {
 /**
  * Stavby vsi pro okruh copánku (paths.md – Copánek přes křižovatku) – jedna na stavbu: obydlí
  * (střed pozemku, bez něj dům, i rozestavěné), modla a svatyně, humno, milíř a obilná jáma jedním
- * bodem; pozemky – díl pole (všechny díly), sad, hřbitov a ohrada – středy a rohy všech čtverců:
+ * bodem; pozemky – díl pole (všechny díly), sad, vinice, hřbitov a ohrada – středy a rohy všech
+ * čtverců:
  * stavba je uvnitř okruhu, když je uvnitř kterýkoli z těch bodů (návrh Clauda, konzervativně).
  */
 export function ringBuildingPoints(village: PathVillage): RingBuilding[] {
@@ -346,6 +347,9 @@ export function ringBuildingPoints(village: PathVillage): RingBuilding[] {
     if (f.parts.length > 0) out.push(f.parts.flatMap(squarePoints));
   }
   for (const o of village.orchards ?? []) {
+    if (o.squares.length > 0) out.push(o.squares.flatMap(squarePoints));
+  }
+  for (const o of village.vineyards ?? []) {
     if (o.squares.length > 0) out.push(o.squares.flatMap(squarePoints));
   }
   for (const c of village.cemeteries ?? []) {

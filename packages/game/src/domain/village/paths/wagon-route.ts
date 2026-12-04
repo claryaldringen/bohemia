@@ -270,7 +270,8 @@ export function wagonRoadGrid(input: WagonGridInput): WagonGrid {
     blocked[c] = 1;
     seed[c] = 1;
   };
-  for (const o of v.orchards ?? []) {
+  // vinice jako sad (řady keřů na kůlech – wine.md)
+  for (const o of [...(v.orchards ?? []), ...(v.vineyards ?? [])]) {
     if (o.squares.length === 0) continue;
     const { inside, edge } = squareCells(grid, o.squares);
     for (const c of [...inside, ...edge]) block(c);

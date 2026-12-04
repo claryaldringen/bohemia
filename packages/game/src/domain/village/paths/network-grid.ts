@@ -758,7 +758,8 @@ export function villageGrid(input: PathNetworkInput, buildings: readonly Buildin
     }
   }
   if (anyPlain) grid.plain = plain;
-  for (const orchard of v.orchards ?? []) {
+  // vinice jako sad (wine.md – řady keřů na kůlech, okopávka) – ves bez vinice beze změny
+  for (const orchard of [...(v.orchards ?? []), ...(v.vineyards ?? [])]) {
     for (const c of squareCells(grid, orchard.squares).inside) {
       grid.village[c] = 1;
       if (!onRoad(c)) grid.base[c] = grid.base[c]! * ORCHARD_COST;

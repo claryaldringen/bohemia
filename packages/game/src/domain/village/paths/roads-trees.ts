@@ -14,6 +14,7 @@ import { workshopKilns } from '../crafts/charcoal';
 import { giveWayToBuilding, treeTakenLand } from '../buildings/land-taken';
 import { obstacleStatus, type ObstacleChanges } from '../core/obstacles';
 import { villageOrchards } from '../buildings/orchard';
+import { villageVineyards } from '../buildings/vineyard';
 import { villagePens } from '../livestock/oxen';
 import { plotShapes } from '../placement/plot-cells';
 import { plotSquareTile, rotationCosSin, squareCenter } from '../placement/square-grid';
@@ -170,7 +171,7 @@ export function spotsForRoad(
 
 /**
  * Stavby vsi, u kterých strom u cesty nevyroste (roads.md – ne ve vsi, na pozemcích, hřbitově
- * ani v sadu): čtverce sadů, hřbitovů, hájů, ohrad, pozemků a lesa vsi i s okrajem, okolí
+ * ani v sadu): čtverce sadů, vinic, hřbitovů, hájů, ohrad, pozemků a lesa vsi i s okrajem, okolí
  * obydlí, stavenišť a zbytků jam, modly, svatyně a humna, milíře a posvátných dubů. Mimo krajinu
  * taky ne. Na poli ano (fields.md – Pole jako krajina; Martin 18. 10. 2026): strom u cesty i jabloň
  * stojí 2,5–4 m od osy – na mezi podél cesty, kam se neorá, a dílu vezme TAKEN_LAND_TREE_M2.
@@ -208,6 +209,8 @@ export function plantingBlocker(
   };
   for (const c of villageCemeteries(state)) for (const s of c.squares) addSquare(c.grid, s.cell);
   for (const o of villageOrchards(state)) for (const s of o.squares) addSquare(o.grid, s.cell);
+  // vinice jako sad (wine.md)
+  for (const o of villageVineyards(state)) for (const s of o.squares) addSquare(o.grid, s.cell);
   for (const g of state.groves ?? []) for (const cell of g.cells) addTile(cell);
   for (const d of state.dwellings) addPlot(d.plot);
   for (const c of state.constructions) addPlot(c.plot);

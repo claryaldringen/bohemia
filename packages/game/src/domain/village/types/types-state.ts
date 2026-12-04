@@ -611,9 +611,10 @@ export interface VillageState {
   walkLayoutKey?: string;
   /**
    * Otisk vstupů vzdáleností chůze kromě pěšin (`walkDistanceKey` v `paths/village.ts` – obydlí,
-   * pole, sady, pevné cesty, opevnění; paths.md – Obilné jámy a vzdálenosti chůze, Martin 9. 11.
-   * 2026), pro který se naposledy změřily `FieldPart.walkDistanceM`, `OrchardSquare.walkDistanceM`,
-   * `Dwelling.forestWalkM` a `waterWalkM`. Přepočet tras se stejným otiskem vzdálenosti nechá.
+   * pole, sady, vinice, pevné cesty, opevnění; paths.md – Obilné jámy a vzdálenosti chůze, Martin
+   * 9. 11. 2026), pro který se naposledy změřily `FieldPart.walkDistanceM`,
+   * `OrchardSquare.walkDistanceM`, `VineyardSquare.walkDistanceM`, `Dwelling.forestWalkM`
+   * a `waterWalkM`. Přepočet tras se stejným otiskem vzdálenosti nechá.
    * Chybí u vsí uložených dřív (změří je nejbližší přepočet tras) a bez sítě pěšin.
    */
   walkDistanceKey?: string;

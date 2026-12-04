@@ -160,6 +160,11 @@ export interface PathVillage {
   }[];
   orchards?: readonly { id: number; squares: readonly PathSquare[] }[];
   /**
+   * Vinice (wine.md) – čtverce jako sad: chůze pomalejší (`ORCHARD_COST`), vůz neprojede, zavedené
+   * místo a práce dne. Ves bez vinice klíč nemá – síť a její klíče beze změny.
+   */
+  vineyards?: readonly { id: number; squares: readonly PathSquare[] }[];
+  /**
    * Hřbitovy – čtverce (`pending` – rozšíření ve stavbě) a jestli je hřbitov hotový (bez údaje
    * hotový): k hotovému se chodí brankou (entrances.ts – `cemeteryEntrance`).
    */
