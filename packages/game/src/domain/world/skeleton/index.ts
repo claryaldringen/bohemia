@@ -18,6 +18,7 @@ export {
 } from './trail-stops';
 export { isDry, isRiverBend, isTrailOnly, riverCrossings, type SeatSlot, seatSlot } from './sites';
 export { skeletonSlice } from './slice';
+export { trailFords } from './trail-fords';
 export {
   cellTrailDetour,
   isPassSite,

@@ -262,6 +262,17 @@ FLOOD.mudDays` (14 dní – scéna kreslí 3 dny vodu `FLOOD.standDays` a pak ba
   `collapsedDwellingIds`, `meadowShare`, `lostGrainKg`) jen když vsi něco zatopila; poslední
   taková voda v `disasters.flood` (den, stupeň, výška – pro scénu, voda stojí `FLOOD.standDays`, bahno do `FLOOD.mudDays`).
   Texty v `village-view-chronicle.ts` (`FLOOD_LEVEL_NAMES` – „Stoletá voda – 2 m nad hladinou“).
+- **Zavřené brody** (`ford-closure.ts`; markets.md – Mýto a cesty karavan, Martin 2. 12. 2026:
+  „v průběhu jakýchkoliv povodní jsou brody na mapě neprůchodzí“; plán mostů – Rozhodnutí plánu 9):
+  `fordsClosedOn(weatherSeed, day)` – brod je zavřený v dny `[den povodně, den povodně +
+FLOOD.standDays)` povodně kraje (`yearWeather(...).flood`, i malé), i ve vsi v ochraně prvních
+  5 let (voda je, škody ne); seed null nikdy. `fordsOpenFrom(weatherSeed, day)` – první den
+  s otevřeným brodem (`day`, když zavřený není). Obecné `floodWaterStands(floodOf, day)` bere povodeň
+  roku z funkce (ve vsi i vynucenou – `weatherOf`) a projde i loňský rok (voda z konce roku stojí
+  v lednu). Mapa bez sídla má seed z `cellWeatherSeed` (world.md – Kostra). Přepínače
+  `FLOODED_FORDS` (`rules-disasters.ts`, Otázky 6 a 7 plánu mostů): `caravanStreams` (karavaně
+  i brod přes potok – doporučení ne), `footbridges` (lávka a hať pod vodou jako brod – doporučení
+  ano). Testy `__tests__/ford-closure.test.ts`.
 - **Testy** – `__tests__/flood.test.ts`: pásma, četnosti stupňů za 10 000 let, hloubka podle
   terénu (umělý svah u potoka), letní a jarní voda, stavby a zemnice, jámy, naplavenina se stropem
   a koncem roku, jáma ne pod 1,2 m, úmrtí jen od pětisetleté (≈ 2 %), dvě vsi téže mapy, ochrana

@@ -1,4 +1,5 @@
 export * from './cell-seed';
+export * from './cell-weather';
 export * from './placement';
 export * from './seat-placement';
 export * from './rules-world';

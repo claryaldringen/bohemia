@@ -189,7 +189,10 @@ export const FLOOD = {
   pitGrainLoss: 0.25,
   /** Nová jáma se nekope níž než dvacetiletá voda (m nad potokem). */
   pitMinHeightM: 1.2,
-  /** Voda stojí tolik dní (jen scéna). */
+  /**
+   * Voda stojí tolik dní – scéna a zavřené brody (`fordsClosedOn`, `FLOODED_FORDS`; markets.md –
+   * Mýto a cesty karavan).
+   */
   standDays: 3,
   /**
    * Bahno a naplavenina leží na polích a loukách tolik dní po povodni (disasters.md – Co hráč
@@ -197,6 +200,31 @@ export const FLOOD = {
    */
   mudDays: 14,
 } as const;
+
+/** Přepínače zavřených brodů za povodně (`FLOODED_FORDS`). */
+export interface FloodedFordsRule {
+  /**
+   * Zavře povodeň karavaně i brod přes potok? false = karavaně jen brod přes řeku kostry
+   * (`trailFords` – svět o potocích prázdných map neví, dokud mapu negeneruje); true = každé
+   * políčko její stezky (stezka přejde potok skoro na každé mapě). Ves a vojsko na mapě mají
+   * zavřené všechny brody vždy.
+   */
+  readonly caravanStreams: boolean;
+  /** Lávka a hať upravené cesty jsou za povodně pod vodou jako brod (převede jen most). */
+  readonly footbridges: boolean;
+}
+
+/**
+ * Zavřené brody (markets.md – Mýto a cesty karavan; Martin 2. 12. 2026: „v průběhu jakýchkoliv
+ * povodní jsou brody na mapě neprůchodzí“): brod je zavřený, dokud stojí voda povodně kraje –
+ * `FLOOD.standDays` dní od jejího dne (`fordsClosedOn`). Přepínače jsou odpovědi na Otázky 6 a 7
+ * plánu mostů (`docs/superpowers/plans/2026-12-04-bridges-toll-caravans.md`) – bez odpovědi
+ * doporučení (návrh Clauda): karavaně jen brod přes řeku, lávka a hať pod vodou.
+ */
+export const FLOODED_FORDS: FloodedFordsRule = {
+  caravanStreams: false,
+  footbridges: true,
+};
 
 /**
  * Ochrana dílu ze zeleně a vlhkosti (disasters.md – Ochrana dílu; Martin 27. 10. 2026: „Takhle to

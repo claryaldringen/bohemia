@@ -137,6 +137,18 @@ a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`)
   políčkem stezka kostry vede; `[]` má i odříznuté sídlo bez políčka světa (`cell` null). Jinak
   `trailStops(worldSeed, políčko)`; neznámé sídlo null (adaptér). Seed světa je
   proto povinný parametr `createVillageRepository(db, worldSeed)` všude, kde se úložiště zakládá.
+- **Brody stezky** (`trail-fords.ts`; markets.md – Mýto a cesty karavan, plán mostů 4. 12. 2026 –
+  Rozhodnutí plánu 6): `trailFords(worldSeed, connection)` – indexy políček `trailPath`, kde stezka
+  mapy přechází řeku kostry (`riverCrossings` výřezu ≥ 1; brod `seatSlot === 'ford'` vždy),
+  vzestupně, zmrazené; spojení, které není, a spojení bez řeky `[]`. Tam
+  karavana za povodně stojí (`fordsClosedOn` – village-disasters.md, Povodeň). Brod přes potok
+  prázdné mapy svět nezná – přepínač `FLOODED_FORDS.caravanStreams` (`rules-disasters.ts`, Otázka 6
+  plánu; doporučení false = jen řeka, true = každé políčko cesty). Mezipaměť po seedech světa
+  (strop 200 000 spojení, jedna `createSkeletonCache` na spojení) – výsledek nezávisí na pořadí dotazů.
+- **Počasí prázdné mapy** (`world/cell-weather.ts`; plán mostů – Rozhodnutí plánu 9):
+  `cellWeatherSeed(worldSeed, cell)` = `deriveSeed(worldSeed, 'weather:x,y')` – seed počasí mapy bez
+  sídla (povodeň a zavřený brod na cestě karavany); jen server, seed světa klient nezná. Mapa se
+  sídlem bere svůj `settlement.weather_seed` (village-disasters.md – Počasí kraje).
 - **Místa** (`sites.ts`): `riverCrossings(slice)` – obvod 0–511 (S od západu, E od jihu, N od
   východu, W od severu), body řek ho dělí na oblouky, přechody = oblouky s bodem stezky − 1;
   `seatSlot(slice)` = `'dry'` (null), `'river'`, `'trail'`, `'ford'` (1 přechod), jinak null

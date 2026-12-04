@@ -16,6 +16,7 @@ export * from './wildlife/wildlife';
 export * from './rules/rules-disasters';
 export * from './rules/rules-fortifications';
 export * from './disasters/weather';
+export * from './disasters/ford-closure';
 export * from './disasters/disasters';
 export * from './disasters/part-protection';
 export { hailZone, type HailZone } from './disasters/hail';
