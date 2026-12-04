@@ -271,6 +271,7 @@ Návrh Clauda, Martin schválil („Ano, udělej to jak říkáš“) včetně v
 | **Monoxyl** (člun) po řece         | –         | –                                        | ve hře (boats.md): tesař dělá, 400 kg a 1 člověk, od mola; nahrazuje vůz tam, kde vede řeka |
 | **Hlína pro hrnčíře** od potoka    | ano       | –                                        | ve hře (crafts.md – Hlína hrnčíře): hliniště, hrnčíř kope, sedlák s vozem                   |
 | **Jablka ze sadu** do vsi          | ano       | ano, kam dojede                          | ve hře (orchard.md – Jablka vozem): čtvrtina sklizně jako odnos snopů                       |
+| **Hrozny z vinice** do vsi         | ano       | ano, kam dojede                          | ve hře ([víno](wine.md)): čtvrtina vinobraní jako odnos, vůz nebo člun, v koších sadu       |
 | **Stěhování do nové vsi**          | ano       | ano                                      | ve hře (migration.md): volný vůz s voly, víc jídla; celá ves všechny vozy                   |
 
 - **Čtyřkolák po strništi a louce kamkoli** (Martin, 20. 10. 2026, na otázku, jestli má

@@ -246,6 +246,8 @@ Každé místo přidá k cílovému štěstí; posvátná místa dohromady nejv�
 
 ## Navazuje
 
+- [Víno](wine.md) – +2 štěstí každému, kdo dnes pil (po lidech, jako med; ves s dětmi má méně).
+
 - Kněží a obřady, svátky v kalendáři (Kupadla, Koleda), oběti z úrody.
 - Christianizace (od 9. století) – kostel místo svatyně.
 

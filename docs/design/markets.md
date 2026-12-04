@@ -431,6 +431,7 @@ hned po dořešení krajin“. Mýto je část hodnoty mapy pro kalibraci prémi
 
 ## Navazuje
 
+- [Víno](wine.md) – nové zboží v litrech (kupec veze a shání 180 l, ves shání jen víno na přijímání za celé mince podle tržní ceny).
 - [Sousední vsi](neighbours.md) – kdo je soused, sňatky, řemeslníci na zakázku.
 - [Zlato a klenoty](gold.md) – rýžování, šperkař, mincovna od roku 950.
 - [Válka](war.md) – zajatci, užití zbroje (později).

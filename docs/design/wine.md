@@ -1,6 +1,6 @@
 # Víno – vinice a jižní svahy
 
-Stav: **schváleno** – Martin 3. 12. 2026 rozhodl otevřené otázky 1–11 po jedné (Rozhodnutí).
+Stav: **ve hře** – schváleno, Martin 3. 12. 2026 rozhodl otevřené otázky 1–11 po jedné (Rozhodnutí); ověřeno na dvou letech vsi 4. 12. 2026.
 Zadání a rozhodnutí jsou Martinova (citace níž), čísla a podrobnosti návrh Clauda. Navazuje na [jabloňový sad](orchard.md) (víceletá výsadba po
 čtvercích – nejbližší obdoba), [pole](fields.md), [stravu](diet.md), [štěstí](happiness.md),
 [trhy](markets.md), [vazalství](vassalage.md) a [prémiové krajiny](premium-landscapes.md)
@@ -94,6 +94,8 @@ otázka 5), takže je to zboží na trh a pro pána, ne jen jídlo na zimu.
   stavět stejně, jako pole“): políčka 15 × 15 m, louka i les (vyklučí se za sazbu lesa), na pole
   smí (pole se zmenší), natáčí se, umístění a ovládání jako u sadu ([sad](orchard.md) – Pravidla).
   Vinici zakládá i správce sám – jen na svahu ke slunci a s prací, která zbude po polích (Martin 3. 12. 2026: „ano“).
+  Správce ji sází od roku vinic na své mapě, v okně výsadby, jen když ves unese roční práci všech
+  vinic (130 čd/ha) a po volných políčkách (návrh Clauda).
 - **Čtverec na neprůchodném svahu vinicí být nemůže** – vesničan na něj nevyleze (Martin 2. 12. 2026; bod mřížky sklonu ve čtverci nad `CLIMB_SLOPE`).
 - **Výsadba** (návrh Clauda, odhad – nedohledáno): **200 člověkodní/ha** (jamky pro ≈ 8 000 keřů,
   sazenice, kůly) + překážky jako u pole; sází se **duben–květen**, v pořadí práce jako výsadba
@@ -183,6 +185,10 @@ nobilita a směrem k prostéímu čoověku méně“.
   kupují i prodávají (Martin 3. 12. 2026: „Obojí. S křesťanstvím je nezbytné alespoň malé množství
   vína kvůli přijímání“) – pokřtěná ves bez vinice si víno na přijímání koupí od kupců nebo na
   trhu.
+  **Kupec veze 180 l** (celá mince za výchozí cenu) a víno i shání; ves sama shání jen víno na
+  přijímání (k pití nekupuje) a kupuje ho **za celé mince** – Martin 4. 12. 2026 na otázku, jestli
+  koupit aspoň za celou minci, nebo cenu určit tržně: „První. Ale zároveň cena musí být daná
+  tržně.“ Litr tedy stojí podle ceny na trhu vsi, ne podle pevné sazby (návrh Clauda).
 - **Dávky pánovi:** víno je makrokomodita – vazal ho smí odvádět pánovi jako obilí nebo kámen
   ([vazalství](vassalage.md); Martin 3. 12. 2026 na otázku „Vazal z vinné vsi chce pánovi místo
   500 kg obilí posílat 1 000 litrů vína“: „ano“).
@@ -287,6 +293,35 @@ Seřazené podle důležitosti; každá samostatně, probírat po jedné.
   <https://egusphere.copernicus.org/preprints/2025/egusphere-2025-3242/egusphere-2025-3242.pdf>
 - Vídeň 1445: <https://www.geschichtewiki.wien.gv.at/Weinbau>
 - Mladá vinice (obsah učebnice): <https://obalkyknih.cz/file/toc/281460/pdf>
+
+## Rozhodnutí plánu (návrh Clauda, 3.–4. 12. 2026)
+
+Drobnosti, které Martin neřekl a návrh je potřeboval doplnit; ve hře jsou tak, jak stojí tady.
+
+1. **Péče je jedna práce březen–srpen** (řez, kůly, okopávka = 100 čd/ha) a **lisování je součást
+   vinobraní** (září–říjen, 15 čd/ha, na svahu ke slunci dvojnásobek); víno přibývá poměrně
+   k hotové práci vinobraní. Co se do 1. 11. nesklidí, zůstane na keřích.
+2. **Pořadí dne:** vinobraní hned za jablky, před setím ozimu; péče za péčí o sad.
+3. **Svah ke slunci** se čte ze středu čtverce (sklon aspoň 5 %, spád nejvýš 45° od slunce);
+   při umisťování zelená = svah ke slunci, žlutá = jinde, červená = nejde. Barva podle úrody
+   přebije oranžovou výstrahu záboru pole, text výstrahy zůstane u kurzoru.
+4. **Před rokem vinic** je vinice zašedlá s důvodem „Zatím neznámé“ a správce ji nesází; rok určuje
+   novinka ([novinky](discoveries.md)), ne pevných 850.
+5. **Pití:** pijí dospělí a starší, děti ne; při nedostatku napřed přijímání, pak šlechta,
+   vesničané, otroci. Štěstí +2 plně jen tam, kde pijí i vesničané – ves s dětmi má méně (průměr po
+   jedlících, např. +1).
+6. **Trh:** víno se prodává v litrech; ves nabízí víno nad roční potřebu, shání jen na přijímání
+   a za celé mince podle tržní ceny (Martin 4. 12. 2026); kupci vezou i shánějí 180 l.
+7. **Makrokomodita:** víno jde jako dávka pánovi a veze se jako obilí (nosiči, vozy, čluny).
+8. **Hrozny vozí vůz nebo člun** tam, kam dojede – čtvrtina práce vinobraní jako u jablek; hrozny
+   se vezou v koších sadu (bez nového modelu).
+9. **Opuštěná vinice** se neošetřuje ani nesklízí a nezdivočí; vrácená se zase ošetřuje; obydlí
+   smí do vinice.
+10. **Správce** sází jen na svahu ke slunci, nejblíž stávající vinici, jeden čtverec za den; vinici
+    smí i na bloky polí plánu sídla, ale až po volných políčkách; vinici může vetovat hráč.
+11. **Scéna:** řady keřů po vrstevnicích, čtvrtinová hustota pro rozpočet scény, hrozny
+    od 1. 9., vinobraní s košem sadu; bez ročních období keřů.
+12. **Ověření dvou let** (Ověření) nenašlo chybu v pravidlech.
 
 ## Rozhodnutí
 

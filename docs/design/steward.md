@@ -76,6 +76,8 @@ postavit, vylepšit nebo může vesnici úplně vystěhovat a založit jinde.**�
 
 ## Kde správce běží (návrh Clauda)
 
+_Správce zakládá i vinici – po sadu, na svahu ke slunci, s prací, která zbude po polích ([víno](wine.md), Rozhodnutí plánu 10)._
+
 - **Krok simulovaného dne, ne use-case workeru.** Ves se dopočítává zpětně při načtení a akci
   (dopočet po kouscích dělá i worker) a výsledek nesmí záviset na kouscích dopočtu. Správce proto rozhoduje
   uvnitř `simulateDay` (`simulate.ts`) jako vesničané v `decideRebuilds`: krok

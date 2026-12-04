@@ -227,6 +227,8 @@ a pak až sadem“; [správce](steward.md) – Jabloně u cest a sad).
 
 ## Jablka vozem
 
+_Vinice je obdoba sadu – hrozny vozí vůz nebo člun stejně jako jablka ([víno](wine.md), Rozhodnutí plánu 8)._
+
 Martin (20. 10. 2026) k návrhu nových nákladů vozů ([vozy](wagons.md) – Co se vozí a na čem):
 „**Ano, udělej to jak říkáš**“ – jablka ze sadu do vsi vozem, čtyřkolák podél cest. Čísla návrh
 Clauda.

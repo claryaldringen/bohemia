@@ -737,6 +737,7 @@ a keramická hlína**. Do zásoby nepatří:
   po mapách“ – [novinky](discoveries.md)): kalibrace počítá hlubinné zlato a lom (roštová
   hradba) od roku, kdy novinku pozná mapa sídla (výřez sídla nese roky – návrh Clauda); krajina bez místa ve světě
   s prostředními roky.
+  Vinice ([víno](wine.md)) přichází tímtéž způsobem kolem roku 850 a jižní svahy kalibraci nemění (nejsou asset).
   Hodnota se počítá od dne, kdy hráč začíná, do konce světa (1. 1. 1500). Hráč, který začne
   pozdě, má k pozdním výhodám blíž – hra mu velikost prvků krajiny (naleziště, ložiska…) při
   generování přizpůsobí, aby váhovaný součet od jeho startu vyšel stejně jako u ostatních

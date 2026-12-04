@@ -99,6 +99,8 @@ Smyšlení sousedé skončili (markets.md – Rozhodnutí plánu 1); do plánu 2
 
 ## Navazuje
 
+- [Víno](wine.md) – nové zboží v litrech; kupec veze a shání 180 l, ves shání jen víno na přijímání za celé mince.
+
 - **Nákup u sousedů** (Martin 19. 10. 2026 – vesničané si výrobky řemeslníků kupují sami, když se
   jim to vyplatí): [řemesla](crafts.md) – Nákup u sousedů. Sousedé mají řemeslníky podle druhu
   (řemeslníci jistě, ostatní někdy); nákup jde mimo panel obchodu – bez hráče, po stezce nebo

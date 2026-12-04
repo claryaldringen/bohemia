@@ -63,6 +63,8 @@ okruhu jako jeho druhý typ; velký karolinský kostel na našem a slovenském �
 
 ## Co kostel dává
 
+_Přijímání: kostel s živým knězem potřebuje 10 l vína za rok; bez vína se přijímání nekoná, bez postihu ([víno](wine.md) – K čemu víno je)._
+
 - **Kapacita** = plocha lodi ÷ 0,75 m² na člověka (při bohoslužbě se stálo; návrh Clauda); víc
   kostelů ve vsi (Martin) se sčítá.
 - **Pokrytí** = kapacita ÷ lidé ve vsi, nejvýš 1.

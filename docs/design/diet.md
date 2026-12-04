@@ -1670,6 +1670,8 @@ uhlídaný přes rok se počítal i za zimu, kdy se pasou jen prasata).
 
 ## Co hráč vidí
 
+_Víno (od novinky vinic, [víno](wine.md)): pevný příděl šlechtě 0,5 l, vesničanům 0,1 l, otrokům 0,05 l denně; děti nepijí; vypité víno se počítá do energie dne jako pevný příděl, jako med._
+
 - **Obilí v horní liště je bez hromady osiva** (Martin 18. 11. 2026 – volba E z rozboru Vlkova:
   „A, C, E“; návrh Clauda): osivo okna setí i zimní osivo na jař ves nejí – číslo u ikony obilí
   a řádek obilí v rozpisu je bez něj. Osivo má v rozpisu vlastní řádek s číslem, slova jen
