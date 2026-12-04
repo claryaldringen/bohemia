@@ -667,7 +667,16 @@ v `rules/`, rešerše [2026-10-20-production-chains.md](research/2026-10-20-prod
   nepropadá).
 - **Nástroje jsou vybavení domácností** (`toolEquipmentKg`): opotřebí se v užívání 30 % ročně
   jako dřív, pokrytí nástroji = vybavení ÷ potřeba; hřivny pokrytí nedávají. Nákup nástrojů
-  u sousedů je přidá do vybavení. Kování vozu bere hřivny – 1,2 kg na kg kování.
+  u sousedů je přidá do vybavení. Kování vozu bere hřivny – 1,2 kg na kg kování; kove ho jen
+  kovář (ves bez kováře kupuje hotové kování u kováře jiné vsi – [vozy](wagons.md), Kování vozů).
+- **Hřivny jsou polotovar** (Martin 4. 12. 2026: „Hřivna je polotovar. Kování na vůz vyrábí
+  kovář. Akorát se může rozhodnout, že je pro něj výhodnější nakoupit hřivny od jiného kováře nebo
+  od kupce, než si vyrábět vlastní“): kovář, kterému chybí hřivny do zásoby, je 15. 11. koupí
+  výpravou vesničanů u nejbližšího kováře vsi okolí, když ušetřená práce – tavba a překování,
+  pálení uhlí a kopání rudy, ≈ 11,2 čd na kg hřiven – je víc než práce za platbu (obilí za cenu
+  hřiven) a nosiče, jako ostatní nákupy vesničanů. Kovář, který u vsi sám hřivny objednal, se
+  neobchází (dvě kovárny by si tavily navzájem). Návrh Clauda; od kupce na vlastním trhu zatím
+  ne – cizí kupci hřivny nevozí.
 - **Stojí bez uhlí nebo rudy:** „Čeká na uhlí“ (`no-charcoal`), a když musí tavit a nemá rudu ani
   kde ji kopat, „Nemá rudu“ (`no-ore`) – s upozorněním jako dřív. S hřivnami nebo houbou kove
   a překovává i bez rudy.
@@ -947,6 +956,8 @@ Rozhodnutí kontroléru při implementaci (18. 10. 2026) – kde návrh necháva
 | Milíř u skácených buků a rovnováha uhlíř – kovář (podrobně v částech Milíř u skácených buků, Rovnováha)  | Martin (20. 10. 2026)                        |
 | Kovář taví houbu, překove na hřivny, kove nástroje do vybavení; v liště hřivny                           | Martin (20. 10. 2026)                        |
 | Rozdělení ceny kování na tavbu, překování a kování, výtěžky 25 % a 60 %, 1,2 kg hřiven na kg nástrojů    | návrh Clauda (20. 10. 2026)                  |
+| Hřivny jsou polotovar, kování vozu vyrábí kovář; kovář smí koupit hřivny, když je to výhodnější          | Martin (4. 12. 2026)                         |
+| Hřivny kováře 15. 11. výpravou vesničanů, když ušetří víc práce, než stojí (≈ 11,2 čd na kg)             | návrh Clauda (4. 12. 2026)                   |
 | Měchař – dospělý z domácnosti nebo syn 10–13 (nepase), sám kovář polovičním tempem                       | návrh Clauda (20. 10. 2026)                  |
 | Vybavení do potřeby, hřivny na rok obnovy, kovárna jde do dílny až s prací na celý den                   | návrh Clauda (20. 10. 2026)                  |
 | Starší vsi: zásoba nástrojů do vybavení do potřeby, přebytek na hřivny (÷ 1,2)                           | návrh Clauda (20. 10. 2026)                  |

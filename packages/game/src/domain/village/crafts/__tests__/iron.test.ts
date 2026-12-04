@@ -362,12 +362,16 @@ describe('nástroje jako vybavení domácností (production-chains.md)', () => {
 });
 
 describe('kování vozu z hřiven (wagons.md – Kování vozů)', () => {
-  it('vůz čekající na kování vezme 1,2 kg hřiven na kg kování', () => {
+  it('vůz čekající na kování vezme 1,2 kg hřiven na kg kování – kove ho kovář vsi', () => {
     const s = village();
     const carpenter = addWorkshop(s, 'carpenter', 60);
     s.people.push(person(600, 30, 60, s.lastDay, { sex: 'male' }));
     carpenter.workshop!.cart = { kind: 'two-wheel', done: 1_000 };
     s.crafts!.ironBarsKg = 5;
+    // bez kováře hřivny vůz nedokončí (Martin 4. 12. 2026: „Kování na vůz vyrábí kovář“)
+    expect(cartIronDay(s, s.lastDay + 1)).toEqual([]);
+    addWorkshop(s, 'smith', 61);
+    s.people.push(person(601, 35, 61, s.lastDay, { sex: 'male' }));
     const events = cartIronDay(s, s.lastDay + 1);
     expect(events.map((e) => e.kind)).toEqual(['cart-made']);
     expect(s.crafts!.ironBarsKg).toBeCloseTo(5 - 3 * 1.2, 9);

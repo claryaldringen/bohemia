@@ -577,6 +577,12 @@ export interface MarketTrip {
    * přidá do rezervy osiva (`reservedSeedKg`), zbytek jde do zásob. Chybí = žádné.
    */
   seedKg?: number;
+  /**
+   * Kolik kg nástrojů ze seznamu je kování k vozům (výprava vesničanů ke kováři jiné vsi – wagons.md,
+   * Kování vozů; Martin 4. 12. 2026: „Kování na vůz vyrábí kovář“): koupené nástroje do této míry
+   * nejdou do vybavení, ale do hotového kování vsi (`CraftStocks.cartIronKg`). Chybí = žádné.
+   */
+  cartIronKg?: number;
 }
 
 /**

@@ -315,18 +315,20 @@ nemohl jít sám. Buď si musel půjčit vůz nebo muselo jít alespoň 6 lidí,
 Podrobnosti jsou návrh Clauda (čísla `CART_IRON` v `rules.ts`, modul `cart-iron.ts`).
 
 - **Kolik:** vůz má kování – osy, hřeby, obruče a kování nábojů: **dvoukolák 3 kg, čtyřkolák
-  6 kg**. Kování jsou výrobky kováře a berou se **ze zásoby nástrojů** (`crafts.toolsKg`) – žádná
-  nová zásoba: kování je železo od kováře jako nástroje (stejná práce, uhlí a ruda na kg), Martin
-  nechce nové suroviny („Nech jen společné suroviny, nezaváděj nové.“ – trade.md) a nákup
-  u sousedů i obchod nástroje už znají. 3 kg ze zásoby ≈ 50 kg pokrytí nástroji skoro nezmění.
+  6 kg**. **Kování vyrábí kovář** (Martin 4. 12. 2026: „Hřivna je polotovar. Kování na vůz vyrábí
+  kovář. Akorát se může rozhodnout, že je pro něj výhodnější nakoupit hřivny od jiného kováře nebo
+  od kupce, než si vyrábět vlastní“) – vlastní kovář z hřiven vsi (1,2 kg hřiven na kg kování –
+  [výrobní řetězy](production-chains.md), Kovář), cizí kovář ze svých. Na trhu je kování železný
+  výrobek kováře jako **nástroje** (stejná práce, uhlí a hřivny na kg, cena nástrojů) – žádné
+  nové zboží (Martin: „Nech jen společné suroviny, nezaváděj nové.“ – trade.md; návrh Clauda).
 - **Vůz se bez kování nedokončí.** Tesař vůz rozdělá; s hotovou dřevěnou prací vůz čeká na kování
   a tesař mezitím dělá dřevěné nářadí (nebo, má-li ho dost, pracuje se vsí). Kování přidá večer
   krok dne `cartIronDay` – vůz je pak hotový (kronika `cart-made`).
-- **Ves s kovářem:** kování z jeho zásoby nástrojů. Když chybí, kovář ho vyrobí **přednostně jako
-  zakázku** – kove nad zásobu do potřeby vsi, dokud vůz čeká (`smithToolsTarget` = zásoba do
-  potřeby + kování čekajících vozů; i uhlíř podle toho nosí uhlí). „Ves s kovářem“ = obývaná
-  kovárna, která má kde kopat rudu a odkud brát uhlí (bez uhlí jen s uhlířem ve vsi).
-- **Ves bez kováře:** vůz bez hřiven čeká na kování, dokud ves kováře nemá; cesta tesaře do jiné vsi zanikla s obchodem se smyšlenými sousedy a **vrátila se 24. 11. 2026 jako výprava vesničanů na trh** (markets.md – Rozhodnutí plánu 3, bod 7; Martin 20. 10. 2026: „Pokud vesnice nemá kováře, musí tesař (nebo jeho syn, pokud ho má) dojít do nejbližší vesnice, kde kovář je“): tesař jde do nejbližší vsi okolí s kovářem pro hřivny, kovář za ně bere obilí (řemeslník bere obilí vždy – Martin 24. 11. 2026) a vůz se kuje doma (`cartIronDay`). Koupený vůz táhnou domů voli, kteří s výpravou jdou; prodá se nejmladší volný vůz druhu a prodaný vůz nese stáří prodejce, neprodaný se vrátí stejně starý (návrh Clauda). Dřívější text včetně sondy na Vlkově je v [historii](history/wagons-history.md).
+- **Ves s kovářem:** kovář kove kování z hřiven vsi. Když chybí, taví a překovává **přednostně
+  jako zakázku** – drží hřivny i na kování čekajících vozů (`smithBarsTargetKg`; i uhlíř podle
+  toho nosí uhlí). „Ves s kovářem“ = obývaná kovárna. Hřivny smí kovář 15. 11. koupit u kováře
+  vsi okolí, když ho to stojí míň práce než tavba a překování (crafts.md – Kovář).
+- **Ves bez kováře:** cesta tesaře do jiné vsi zanikla s obchodem se smyšlenými sousedy a **vrátila se 24. 11. 2026 jako výprava vesničanů na trh** (markets.md – Rozhodnutí plánu 3, bod 7; Martin 20. 10. 2026: „Pokud vesnice nemá kováře, musí tesař (nebo jeho syn, pokud ho má) dojít do nejbližší vesnice, kde kovář je“): tesař jde do nejbližší vsi okolí s kovářem pro **hotové kování** – kovář ho prodá, nebo vyrobí na zakázku ze svých hřiven, a bere za něj obilí (řemeslník bere obilí vždy – Martin 24. 11. 2026) – a doma ho tesař přidá k vozu (`cartIronDay`). **Hřivny vůz bez kováře nedokončí** a na kování se nekupují (oprava 4. 12. 2026 – do té doby ves bez kováře kupovala hřivny a vůz se z nich doma „kul“ bez kováře); hřivny, které ves má, dál slouží jako platba (osivo – trade.md). Bez okolí vůz čeká, dokud ves kováře nemá. Koupený vůz táhnou domů voli, kteří s výpravou jdou; prodá se nejmladší volný vůz druhu a prodaný vůz nese stáří prodejce, neprodaný se vrátí stejně starý (návrh Clauda). Dřívější text včetně sondy na Vlkově je v [historii](history/wagons-history.md).
 
 ### Rozhodnutí – kování vozů
 
@@ -335,8 +337,10 @@ Podrobnosti jsou návrh Clauda (čísla `CART_IRON` v `rules.ts`, modul `cart-ir
 | Vozy mají železnou složku; ~~ves bez kováře pošle tesaře (nebo syna) do nejbližší vsi s kovářem~~ | Martin (20. 10. 2026) |
 | ~~Cesta je vidět jako karavana – jen jedna postava~~ – nahrazeno: skupina nosičů, nebo vůz        | Martin (20. 10. 2026) |
 | Dvoukolák 3 kg, čtyřkolák 6 kg kování                                                             | návrh Clauda          |
-| Kování ze zásoby nástrojů (žádná nová zásoba)                                                     | rozhodnutí Clauda     |
+| ~~Kování ze zásoby nástrojů (žádná nová zásoba)~~ – nahrazeno: kování z hřiven, kove ho kovář     | rozhodnutí Clauda     |
 | Vůz bez kování čeká, tesař dělá nářadí; kovář kování vyrobí přednostně jako zakázku               | návrh Clauda          |
+| Kování vyrábí kovář, hřivny jsou polotovar – ves bez kováře kupuje hotové kování, ne hřivny       | Martin (4. 12. 2026)  |
+| Kování na trhu jako nástroje (výrobek kováře, cena nástrojů), doma zásoba hotového kování         | návrh Clauda          |
 
 ## Vozová síť a vyjeté cesty
 

@@ -394,8 +394,8 @@ tools)` = s hromadou `pileSowsKg` (osivo, které ves ještě zaseje: `sowingHaPe
     @ b4f8dadc): ves s okolím pro chybějící osivo týž den (hned za `seedReserveDay`) pošle
     výpravu vesničanů na trh nejbližší vsi okolí (`seedTrip` v `trade/villager-trips.ts` –
     village-trade.md, Vesničané na trhu): chybí-li `seedShortKg` od `SEED_RESERVE.minKg`, platí
-    chybějící osivo (nejvýš kolik výprava unese) hřivnami – ne těmi, které čekají na kování vozu
-    (`ironOrderBarsKg`) –, pak krávami nad ty, které ves drží (`surplusCows`, nejvýš
+    chybějící osivo (nejvýš kolik výprava unese) hřivnami – ve vsi s kovářem ne těmi, ze kterých
+    kove kování vozu (`ironOrderBarsKg`) –, pak krávami nad ty, které ves drží (`surplusCows`, nejvýš
     `SEED_RESERVE.maxCows` = 1 – obnovené `SEED_BUYING.maxCows`), do hodnoty osiva cenou cíle;
     kráva jede, jen když obilí za ni výprava unese (kus se na trhu prodá jen celý). Seznam
     `wants.grain` je obilí v hodnotě platby, nejvýš nosnost (přeplatek za kus v obilí jako dřív

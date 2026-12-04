@@ -143,7 +143,7 @@ describe('výrobky dílen na trhu (Rozhodnutí plánu 3, bod 5)', () => {
     );
   });
 
-  it('hřivny: bez kováře shání přesně na vůz čekající na kování, s kovářem ne', () => {
+  it('hřivny: vůz čeká na kování – hřivny neshání ani bez kováře (polotovar kováře – Martin 4. 12. 2026)', () => {
     const s = village(50_000);
     withWorkshop(s, 'carpenter', 700, {
       cart: { kind: 'two-wheel', done: CARPENTRY.cartManDays['two-wheel'] },
@@ -154,7 +154,8 @@ describe('výrobky dílen na trhu (Rozhodnutí plánu 3, bod 5)', () => {
       CART_IRON.kg['two-wheel'] * FORGE.barsKgPerKg,
       9,
     );
-    expect(marketStance(s, day).wants.ironBars).toBe(cartIronBarsKg('two-wheel'));
+    // kování vyrábí kovář – ves bez kováře pro ně posílá vesničany ke kováři (villager-trips.ts)
+    expect(marketStance(s, day).wants.ironBars ?? 0).toBe(0);
     expect(marketStance(s, day).offer.ironBars ?? 0).toBe(0);
     withWorkshop(s, 'smith', 701);
     expect(marketStance(s, day).wants.ironBars ?? 0).toBe(0);

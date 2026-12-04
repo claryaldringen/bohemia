@@ -400,18 +400,19 @@ describe('kovář u koní (serveShoeing)', () => {
     expect(isAway(smith, D + 3)).toBe(false);
   });
 
-  it('A mezitím okovaná: kovář nic nebere, A hřivny nekoupí, i když je shání; K je dostane zpět', () => {
+  it('A mezitím okovaná: kovář nic nebere, A hřivny nekoupí; K je dostane zpět', () => {
     const a = horseHome();
     askSmithDay(a, D);
     const k = smithVillage();
     answerSmithAsk(k, D + 1, askOf(a));
-    // A okoval mezitím vlastní kovář; vůz čeká na kování a hřivny A nemá – shání je
+    // A okoval mezitím vlastní kovář; vůz čeká na kování a hřivny A nemá – neshání je (polotovar
+    // kováře, kování se kupuje hotové – Martin 4. 12. 2026)
     a.shoeing = { lastDay: D + 1 };
     withWorkshop(a, 'carpenter', 710, {
       cart: { kind: 'two-wheel', done: CARPENTRY.cartManDays['two-wheel'] },
     });
     a.crafts = { charcoalKg: 0, potteryKg: 0, ironBarsKg: 0 };
-    expect(marketStance(a, D + 2).wants.ironBars).toBeGreaterThan(0);
+    expect(marketStance(a, D + 2).wants.ironBars ?? 0).toBe(0);
     const storesBefore = a.storesKg;
     expect(joinMarket(a, D + 2, arrivalOf(k)).map((e) => e.kind)).toEqual(['market-arrived']);
     expect(a.storesKg).toBe(storesBefore);

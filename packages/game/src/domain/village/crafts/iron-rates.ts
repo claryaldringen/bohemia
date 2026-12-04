@@ -1,4 +1,4 @@
-import { CRAFT_PRODUCTION, IRON } from '../rules';
+import { CRAFT_PRODUCTION, IRON, SMITH_SUPPLY } from '../rules';
 
 // Ceny kroků řetězu kovárny (production-chains.md – Kovář; IRON v rules.ts): dnešní cena kování
 // – CRAFT_PRODUCTION.toolManDaysPerKg práce a toolCharcoalKgPerKg uhlí na kg nástrojů – rozdělená
@@ -44,3 +44,17 @@ export const ORE_KG_PER_TOOL_KG = BLOOM_PER_TOOL_KG * SMELT.oreKgPerKg;
 export function smeltOreKg(labor: number): number {
   return (Math.max(0, labor) / SMELT.manDaysPerKg) * SMELT.oreKgPerKg;
 }
+
+/**
+ * Práce, kterou ves ušetří na kg koupených hřiven (čd – crafts.md, Kovář – houba, hřivny
+ * a vybavení; Martin 4. 12. 2026: kovář „se může rozhodnout, že je pro něj výhodnější nakoupit
+ * hřivny od jiného kováře nebo od kupce, než si vyrábět vlastní“): tavba houby a její překování
+ * (`SMELT`, `REFINE`), pálení uhlí na ně (`CRAFT_PRODUCTION.charcoalKgPerManDay`) a kopání rudy
+ * (`SMITH_SUPPLY.oreKgPerManDay`) – ≈ 11,2 čd. Měchař (syn od 10 let) se nepočítá.
+ */
+export const BARS_SAVED_MAN_DAYS_PER_KG =
+  SMELT.manDaysPerKg * REFINE.bloomKgPerKg +
+  REFINE.manDaysPerKg +
+  (SMELT.charcoalKgPerKg * REFINE.bloomKgPerKg + REFINE.charcoalKgPerKg) /
+    CRAFT_PRODUCTION.charcoalKgPerManDay +
+  (SMELT.oreKgPerKg * REFINE.bloomKgPerKg) / SMITH_SUPPLY.oreKgPerManDay;

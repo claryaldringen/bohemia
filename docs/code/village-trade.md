@@ -233,8 +233,9 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   nástroje `toolEquipmentKg − toolNeedKg`, keramika a dřevěné nářadí zásoba (`craftStocks`) nad
   `craftTargets`, hřivny `ironBarsKg − smithBarsTargetKg`; shání jen bez vlastního pracujícího
   řemeslníka (`ownCraftsmanWorks` – kovář, hrnčíř, tesař) do potřeby – nástroje
-  `toolNeedKg − toolEquipmentKg`, keramika a dřevěné nářadí `craftTargets − zásoba`, hřivny jen na
-  vozy čekající na kování `ironOrderBarsKg − ironBarsKg`. Vozy po druzích: nabídka volné vozy
+  `toolNeedKg − toolEquipmentKg`, keramika a dřevěné nářadí `craftTargets − zásoba`; hřivny ne –
+  jsou polotovar kováře (Martin 4. 12. 2026), kování vozu ves bez kováře shání výpravou vesničanů
+  (Vesničané na trhu). Vozy po druzích: nabídka volné vozy
   (`idleCartsOf`) nad vozy, které ves chce (`cartsWanted` = `cartTargets[druh]`, `draft.ts`), bez
   vlastního pracujícího tesaře shání jeden vůz druhu `missingCart`. Nabídku výrobků dílen a vozů
   počítá `craftOffer(state, day)` – bez výhledu správce, levně; volá ji i `fillOrders`. Med, vosk a kožešiny (plán 4, Rozhodnutí 6 –
@@ -976,10 +977,26 @@ visitors)` – strany: hostitel a výpravy podle příjezdu, každá nabízí je
     nejbližší vsi okolí za hřivny a krávy; seznam je obilí v hodnotě platby, osivem je z něj
     chybějící osivo (`MarketTrip.seedKg` – výsledek ho zapíše do rezervy osiva;
     village-fields.md – Osivo – nákup na trhu).
-  - **Kdykoli:** vozy čekají na kování (`ironOrderBarsKg` nad hřivnami vsi), ves nemá pracujícího
-    kováře, žádná výprava vesničanů hřivny neveze a nečeká se na zakázku → `wants.ironBars` =
-    rozdíl u nejbližší vsi s kovářem (kromě té, která zakázku nevzala), platba z přebytku;
-    hřivny doma vůz dokončí (`cartIronDay`).
+  - **15. 11. hřivny kováře** (`smithBarsTrip`; Martin 4. 12. 2026: kovář „se může rozhodnout, že
+    je pro něj výhodnější nakoupit hřivny od jiného kováře nebo od kupce“): ve vsi pracuje kovář,
+    chybí mu `smithBarsTargetKg − ironBarsKg` od `CRAFT_BUYING.minKg`, hřivny neveze výprava
+    vesničanů a nečeká se na zakázku hřiven u vsi okolí → `wants.ironBars` u nejbližší vsi
+    s kovářem kromě té, která zakázku nevzala, a té, která u vsi sama hřivny objednala
+    (`liveOrders` – dvě kovárny by si tavily navzájem). Koupí se, co zaplatí přebytek a unese
+    výprava, jen když ušetřená práce `kg × BARS_SAVED_MAN_DAYS_PER_KG` (iron-rates.ts – tavba,
+    překování, uhlí `CRAFT_PRODUCTION.charcoalKgPerManDay`, ruda `SMITH_SUPPLY.oreKgPerManDay`,
+    ≈ 11,2 čd na kg) je víc než práce platby a nosičů. Bez opakování (`villagersRetry` ne).
+  - **Kdykoli kování vozu** (`cartIronTrip`; Martin 4. 12. 2026: „Hřivna je polotovar. Kování na
+    vůz vyrábí kovář“): vozy čekají na kování (`cartIronShortKg` v cart-iron.ts – kování vozů bez
+    `ironTrip` minus hotové kování doma `crafts.cartIronKg` a na cestě `MarketTrip.cartIronKg`),
+    ves nemá pracujícího kováře, žádná výprava vesničanů nástroje neveze a nečeká se na zakázku
+    nástrojů → `wants.tools` = chybějící kování u nejbližší vsi s kovářem (kromě té, která zakázku
+    nevzala), platba z přebytku. Kování je železný výrobek kováře – na trhu jako nástroje (cena
+    nástrojů, zakázka u kováře, který ho vyrobí ze svých hřiven); hřivny se na kování nekupují.
+    Při odjezdu nese každá výprava dne s nástroji napřed chybějící kování (`cartIronKg` v
+    `departMarketInPlace` – jen bez pracujícího kováře, i výprava 15. 11. a vyzvednutí zakázky);
+    výsledek (`applyMarketResult`) dá `min(koupené nástroje, cartIronKg)` do `crafts.cartIronKg`
+    místo do vybavení a vůz dokončí `cartIronDay`.
   - **Mince neutrácejí** (Rozhodnutí plánu 4, bod 4; Martin 25. 11. 2026: „Mince utrácí jen
     vojvoda/správce“): `PaymentPool`, `payValues`, `pay`, `buyWith` ani `seedTrip` mince neznají –
     platí se obilím a luštěninami, osivo hřivnami a krávami, i když má ves mincí dost.
@@ -991,7 +1008,7 @@ visitors)` – strany: hostitel a výpravy podle příjezdu, každá nabízí je
     nosičů a vozů ostatních výprav dne (`marketCarryKg` − co výprava už nese).
   - **Odjezd:** co jde do jedné vsi, jede jednou výpravou (`departMarketInPlace`, pobyt
     `MARKET.minStayDays`, `by: 'villagers'`, osivo `seedKg`), výpravy v pořadí přijetí nákupů
-    (zakázky, výrobky od nejlepšího, osivo, hřivny) – každá další počítá s lidmi a vozy, které
+    (zakázky, výrobky od nejlepšího, hřivny kováře, osivo, kování) – každá další počítá s lidmi a vozy, které
     zbyly. Odmítne-li výpravu `planMarketTrip` (lidé, voli, konec světa), ten den nejede.
   - **Nezbudou-li lidé, vozy ani místo:** nákup s pevným dnem (výrobek a vůz 15. 11., osivo), na
     který nezbylo na nejmenší nákup, protože lidi a vozy mají jiné výpravy dne, výpravy na cestě

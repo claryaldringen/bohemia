@@ -85,8 +85,9 @@ function withCartWanted(s: VillageState): VillageState {
       oxCost: 12,
     },
   };
-  // ves bez kováře má kování z hřiven (wagons.md – Kování vozů)
-  s.crafts = { charcoalKg: 0, potteryKg: 0, ironBarsKg: 20 };
+  // ves bez kováře má hotové kování od kováře jiné vsi (wagons.md – Kování vozů; hřivny bez
+  // kováře vůz nedokončí – Martin 4. 12. 2026)
+  s.crafts = { charcoalKg: 0, potteryKg: 0, cartIronKg: 20 };
   return s;
 }
 

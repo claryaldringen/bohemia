@@ -449,11 +449,14 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   mají železnou složku“; čísla `CART_IRON`): `cart-iron.ts`. Dvoukolák 3 kg, čtyřkolák 6 kg kování
   z hřiven (1,2 kg hřiven na kg). Vůz s hotovou dřevěnou prací čeká (`cartAwaitingIron` v crafts.ts –
   `workCarpenter` ho nedokončí, tesař dělá nářadí, `nextProduct` ho nepočítá); krok dne
-  `cartIronDay(state, day)` (po `finishPurchases`) vezme kování z hřiven vsi (`cartIronBarsKg`)
-  a vůz dokončí (`cart-made`); vlastní kovář ho vyrobí jako zakázku (`ironOrderBarsKg` v
-  `restingCrafters`, `smithsForgeCharcoalKg`, `smithsCharcoalPerYear`). **Ves bez kováře a bez
-  hřiven vůz nedokončí – čeká** (23. 11. 2026 – markets.md, Pravidla 1: cesta tesaře pro kování
-  k sousedovi zrušena, vrátí se se skutečnými sousedy v plánu 3). Cesta uložená ve starší vsi
+  `cartIronDay(state, day)` (po `finishPurchases`) vezme napřed hotové kování od kováře jiné vsi
+  (`CraftStocks.cartIronKg` – přinesla ho výprava vesničanů, village-trade.md – Vesničané na trhu),
+  jinak – jen s obývanou kovárnou (`occupiedWorkshops`; Martin 4. 12. 2026: „Hřivna je polotovar.
+  Kování na vůz vyrábí kovář“) – kování z hřiven vsi (`cartIronBarsKg`), a vůz dokončí
+  (`cart-made`); bez kováře hřivny vůz nedokončí. Vlastní kovář kování vyrobí jako zakázku (`ironOrderBarsKg` v
+  `restingCrafters`, `smithsForgeCharcoalKg`, `smithsCharcoalPerYear`). **Ves bez kováře** si pro
+  kování pošle vesničany ke kováři vsi okolí (`cartIronTrip`, chybí `cartIronShortKg`); bez okolí
+  vůz čeká. Cesta uložená ve starší vsi
   (`Workshop.ironTrip`, `IronTrip`) doběhne: den po dni `done`, po návratu `iron-brought` a vůz
   hotový, kdo zemřel, kování nepřinese. Na cestě chybí v dílně (`workshopLabor` – `away`) i ve vsi
   (`ironTravellers` v `work`); nosiči a sedlák s vozem (`CART_IRON.cartCrew`) chybí v práci vsi
@@ -464,7 +467,9 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
 
 - **Kovář – houba, hřivny a vybavení** ([production-chains.md](../design/production-chains.md) – Kovář): řetěz ruda + uhlí → houba (tavba s měchařem – dospělý z domácnosti nebo syn od 10, sám kovář polovičním tempem) → hřivny → nástroje jako vybavení domácností (kuje se jen z hřiven nad rezervou na příští kování koní – `shoeingBarsKg`, kování má přednost); v liště jen hřivny, v obchodu `ironBars`, na trhu i nástroje rovnou z vybavení a do něj (`tools` – village-trade.md, Nástroje a dřevěné nářadí).
   - **Soubory:** `packages/game/src/domain/village/crafts/iron.ts` (řetěz, měchař, převod vybavení),
-    `iron-rates.ts` (ceny kroků `SMELT`, `REFINE`, `FORGE`, `ORE_KG_PER_TOOL_KG`, `smeltOreKg`),
+    `iron-rates.ts` (ceny kroků `SMELT`, `REFINE`, `FORGE`, `ORE_KG_PER_TOOL_KG`, `smeltOreKg`;
+    `BARS_SAVED_MAN_DAYS_PER_KG` – práce, kterou ušetří kg koupených hřiven: kovář je 15. 11. koupí
+    u kováře vsi okolí, když je to pro něj výhodnější – `smithBarsTrip`, village-trade.md),
     `crafts.ts` (`workSmith`, `smithIronDeficit`, `smithBarsTargetKg`, `ironOrderBarsKg`,
     `cartIronBarsKg`, `smithBellowsToday`, `smithIronSummary`, `SmithIronSummary`), `trade.ts`
     (`withIronBarsTrade`), `cart-iron.ts`, `summary.ts`,

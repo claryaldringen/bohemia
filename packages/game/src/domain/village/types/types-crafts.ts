@@ -485,6 +485,12 @@ export interface CraftStocks {
   ironBarsKg?: number;
   /** Železná houba z tavby, kterou kovář ještě nepřekoval na hřivny. Chybí = 0. */
   bloomKg?: number;
+  /**
+   * Hotové kování k vozům od kováře jiné vsi (kg – wagons.md, Kování vozů; Martin 4. 12. 2026:
+   * „Kování na vůz vyrábí kovář“): přinesla ho výprava vesničanů z trhu (`MarketTrip.cartIronKg`),
+   * vůz, který čeká na kování, ho dostane v kroku dne `cartIronDay`. Chybí = 0.
+   */
+  cartIronKg?: number;
   /** Dřevěné nářadí od tesaře (wagons.md – Tesař); u vsí uložených dřív chybí (= 0). */
   woodToolsKg?: number;
 }

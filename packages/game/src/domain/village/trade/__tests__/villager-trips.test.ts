@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { VillageEvent } from '../../core/inbox';
 import { advanceVillage } from '../../core/simulate';
 import { cartFleetToday } from '../../crafts/carts';
-import { cartIronBarsKg, craftCoverage, craftTargets } from '../../crafts/crafts';
+import { cartIronDay } from '../../crafts/cart-iron';
+import {
+  cartIronBarsKg,
+  craftCoverage,
+  craftTargets,
+  smithBarsTargetKg,
+} from '../../crafts/crafts';
 import { CARPENTRY, CRAFT_BUYING, MARKET, SEED_RESERVE } from '../../rules';
 import { toolEquipmentKg, toolNeedKg } from '../../crafts/iron';
 import { reservedSeedKg } from '../../fields/seed';
@@ -188,7 +194,10 @@ describe('vesničané na trhu – výrobky 15. 11. (Rozhodnutí plánu 3, bod 7)
     withWorkshop(smith, 'smith', 700, { oreKg: 500 });
     smith.crafts = { charcoalKg: 5_000, potteryKg: 0 };
     expect(planVillagerPurchases(smith, NOV15, craftCoverage(smith, NOV15))).toEqual([]);
-    expect(marketTrips(stepped(smith, NOV15))).toEqual([]);
+    // nástroje ne – jen hřivny, které kovář koupí levněji, než by je tavil (Martin 4. 12. 2026)
+    expect(marketTrips(stepped(smith, NOV15)).flatMap((e) => Object.keys(e.market!.wants))).toEqual(
+      ['ironBars'],
+    );
   });
 });
 
@@ -328,15 +337,26 @@ describe('vesničané na trhu – osivo 1. 9. a 1. 3.', () => {
     expect(got690.storesKg - after.storesKg).toBeCloseTo(690, 6);
   });
 
-  it('hřivny, které čekají na kování vozu, osivem neplatí', () => {
+  it('hřivny, ze kterých vlastní kovář kove kování vozu, osivem neplatí', () => {
+    const s = seedVillage(200);
+    withWorkshop(s, 'carpenter', 710, {
+      cart: { kind: 'two-wheel', done: CARPENTRY.cartManDays['two-wheel'] },
+    });
+    withWorkshop(s, 'smith', 711);
+    s.crafts = { charcoalKg: 0, potteryKg: 0, ironBarsKg: cartIronBarsKg('two-wheel') + 1 };
+    const trips = marketTrips(stepped(s, SEP1));
+    expect(trips).toHaveLength(1);
+    expect(trips[0]!.give).toEqual({ cows: 1, ironBars: 1 });
+  });
+
+  it('bez kováře hřivny na kování nedrží – osivem platí (Martin 4. 12. 2026)', () => {
     const s = seedVillage(200);
     withWorkshop(s, 'carpenter', 710, {
       cart: { kind: 'two-wheel', done: CARPENTRY.cartManDays['two-wheel'] },
     });
     s.crafts = { charcoalKg: 0, potteryKg: 0, ironBarsKg: cartIronBarsKg('two-wheel') + 1 };
     const trips = marketTrips(stepped(s, SEP1));
-    expect(trips).toHaveLength(1);
-    expect(trips[0]!.give).toEqual({ cows: 1, ironBars: 1 });
+    expect(trips[0]!.give.ironBars).toBe(4);
   });
 
   it('chybí 3 kg osiva – nic', () => {
@@ -382,7 +402,7 @@ describe('vesničané na trhu – mince neutrácejí (Rozhodnutí plánu 4, bod 
     expect(marketTrips(expectSameWithCoins(poor, NOV15))).toEqual([]);
   });
 
-  it('hotová zakázka, vůz a hřivny na kování: s 30 mincemi totéž', () => {
+  it('hotová zakázka, vůz a kování vozu: s 30 mincemi totéž', () => {
     const ordered = villagers();
     ordered.orders = [
       { villageId: 'm', name: 'Lhota', good: 'tools', amount: 10, day: NOV14, status: 'ready' },
@@ -427,20 +447,99 @@ describe('vesničané na trhu – mince neutrácejí (Rozhodnutí plánu 4, bod 
   });
 });
 
-describe('vesničané na trhu – hřivny na kování vozu (kdykoli)', () => {
-  it('vůz čeká na kování, bez kováře – výprava pro hřivny hned, druhý den znovu ne', () => {
+describe('vesničané na trhu – kování vozu (kdykoli; Martin 4. 12. 2026)', () => {
+  /** Ves bez kováře s dvoukolákem, který čeká na kování; nástrojů nad potřebu. */
+  function waitingCart(): VillageState {
     const s = villagers(['smith']);
     s.toolEquipmentKg = toolNeedKg(s, NOV15) * 2;
     withWorkshop(s, 'carpenter', 710, {
       cart: { kind: 'two-wheel', done: CARPENTRY.cartManDays['two-wheel'] },
     });
+    return s;
+  }
+
+  it('vůz čeká na kování, bez kováře – výprava pro hotové kování od kováře (ne hřivny), druhý den znovu ne', () => {
     const day = NOV14 - 20;
-    const first = stepped(s, day);
+    const first = stepped(waitingCart(), day);
     const trips = marketTrips(first);
     expect(trips).toHaveLength(1);
-    expect(trips[0]!.market!.wants).toEqual({ ironBars: cartIronBarsKg('two-wheel') });
-    expect(trips[0]!.give.grain).toBeCloseTo(cartIronBarsKg('two-wheel') * 45, 6);
+    expect(trips[0]!.market!.wants).toEqual({ tools: 3 });
+    expect(trips[0]!.market!.cartIronKg).toBe(3);
+    expect(trips[0]!.give.grain).toBeCloseTo(3 * 60, 6);
     expect(marketTrips(stepped(first, day + 1))).toHaveLength(1);
+  });
+
+  it('výsledek: koupené kování jde do hotového kování, ne do vybavení – vůz je pak hotový', () => {
+    const after = stepped(waitingCart(), NOV14 - 20);
+    const trip = marketTrips(after)[0]!;
+    const back = trip.market!.returnDay;
+    const equipment = toolEquipmentKg(after);
+    applyMarketResult(after, back, {
+      key: trip.market!.key,
+      sold: { ...trip.give },
+      bought: { tools: 3 },
+      unsold: {},
+      horses: [],
+    });
+    expect(after.crafts!.cartIronKg).toBeCloseTo(3, 9);
+    expect(toolEquipmentKg(after)).toBeCloseTo(equipment, 9);
+    expect(cartIronDay(after, back)).toEqual([{ day: back, kind: 'cart-made', cart: 'two-wheel' }]);
+    expect(after.crafts!.cartIronKg).toBeUndefined();
+  });
+
+  it('15. 11. nástroje do vybavení a kování jedou jednou výpravou – kování napřed', () => {
+    const s = villagers(['smith']);
+    withWorkshop(s, 'carpenter', 710, {
+      cart: { kind: 'two-wheel', done: CARPENTRY.cartManDays['two-wheel'] },
+    });
+    const trips = marketTrips(stepped(s, NOV15));
+    const tools = trips.filter((e) => (e.market!.wants.tools ?? 0) > 0);
+    expect(tools).toHaveLength(1);
+    expect(tools[0]!.market!.cartIronKg).toBe(3);
+    expect(tools[0]!.market!.wants.tools).toBeGreaterThan(3);
+  });
+
+  it('vlastní pracující kovář – pro kování nikam (kove ho z hřiven vsi)', () => {
+    const s = waitingCart();
+    withWorkshop(s, 'smith', 711);
+    expect(marketTrips(stepped(s, NOV14 - 20))).toEqual([]);
+  });
+});
+
+describe('vesničané na trhu – hřivny pro vlastního kováře 15. 11. (Martin 4. 12. 2026)', () => {
+  /** Ves s pracujícím kovářem bez hřiven (uhlí dost), nástrojů nad potřebu; zpráva o kováři Lhoty. */
+  function smithVillage(): VillageState {
+    const s = villagers(['smith']);
+    s.toolEquipmentKg = toolNeedKg(s, NOV15) * 2;
+    withWorkshop(s, 'smith', 711);
+    s.crafts = { charcoalKg: 500, potteryKg: 0, ironBarsKg: 0 };
+    return s;
+  }
+
+  it('kovář má málo hřiven – 15. 11. je koupí u kováře Lhoty (ušetří tavbu, uhlí a rudu), 14. 11. nic', () => {
+    const s = smithVillage();
+    const trips = marketTrips(stepped(s, NOV15));
+    expect(trips).toHaveLength(1);
+    const bars = trips[0]!.market!.wants.ironBars ?? 0;
+    expect(bars).toBeGreaterThan(CRAFT_BUYING.minKg);
+    expect(bars).toBeLessThanOrEqual(smithBarsTargetKg(s, NOV15) + 1e-9);
+    expect((trips[0]!.give.grain ?? 0) + (trips[0]!.give.legumes ?? 0)).toBeGreaterThan(0);
+    expect(marketTrips(stepped(s, NOV14))).toEqual([]);
+  });
+
+  it('hřivny do zásoby má – nekupuje; Lhota u vsi sama hřivny objednala – k ní nejede', () => {
+    const full = smithVillage();
+    full.crafts!.ironBarsKg = smithBarsTargetKg(full, NOV15);
+    expect(marketTrips(stepped(full, NOV15))).toEqual([]);
+    const s = smithVillage();
+    s.market = {
+      prices: {},
+      visitors: [],
+      nextOrder: 1,
+      arrivals: [],
+      orders: [{ villageId: 'm', name: 'Lhota', good: 'ironBars', amount: 5, day: NOV14 }],
+    };
+    expect(marketTrips(stepped(s, NOV15))).toEqual([]);
   });
 });
 

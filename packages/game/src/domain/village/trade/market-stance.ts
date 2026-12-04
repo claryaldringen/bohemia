@@ -14,13 +14,7 @@ import {
 } from '../../vassalage/spare';
 import { idleCartsOf } from '../crafts/carts';
 import { ownCraftsmanWorks } from '../crafts/craft-buying';
-import {
-  craftCoverage,
-  craftStocks,
-  craftTargets,
-  ironOrderBarsKg,
-  smithBarsTargetKg,
-} from '../crafts/crafts';
+import { craftCoverage, craftStocks, craftTargets, smithBarsTargetKg } from '../crafts/crafts';
 import { ironBarsKg, toolEquipmentKg, toolNeedKg } from '../crafts/iron';
 import { cartsWanted, missingCart, oxenTrainingTarget } from '../livestock/draft';
 import { horsesWanted } from '../livestock/horse-breeding';
@@ -92,8 +86,8 @@ export function craftOffer(state: VillageState, day: number): TradeGoods {
  * Co ves v den `day` na trhu nabízí a shání (Rozhodnutí plánu 2, bod 5; Rozhodnutí plánu 3,
  * bod 5). Nabídka je nejvýš `villageGoodStock`, klády a kámen jen nabízí (celá hromada, pojistka na
  * ně není). Výrobky dílen nad vlastní potřebu nabízí (`craftOffer`), do potřeby je shání jen bez
- * vlastního pracujícího řemeslníka (`ownCraftsmanWorks`) – hřivny jen na vozy čekající na kování
- * (`ironOrderBarsKg`), vůz jeden druhu `missingCart`. Lidi nabízí, bez kterých ves pole udrží
+ * vlastního pracujícího řemeslníka (`ownCraftsmanWorks`) – hřivny ne (polotovar kováře – kování
+ * vozu ves bez kováře shání u kováře jiné vsi, `villager-trips.ts`), vůz jeden druhu `missingCart`. Lidi nabízí, bez kterých ves pole udrží
  * (`peopleSpare`), a shání obráceně, když je půdy víc než práce (`peopleWanted` – Rozhodnutí plánu 3,
  * bod 10). Výhled (`stewardOutlook`) se počítá jednou a `villageSpare` celý se nevolá. Otroky
  * nabízí podle nabídky hráče (`slavesForSale`, Rozhodnutí plánu 5, bod 8): `reserved` – otroci
@@ -161,7 +155,6 @@ export function marketStance(
   const woodTools = stocks.woodToolsKg ?? 0;
   if (!ownCraftsmanWorks(state, 'smith')) {
     want('tools', toolNeedKg(state, day) - toolEquipmentKg(state));
-    want('ironBars', ironOrderBarsKg(state) - ironBarsKg(state));
   }
   if (!ownCraftsmanWorks(state, 'potter')) want('pottery', targets.potteryKg - stocks.potteryKg);
   if (!ownCraftsmanWorks(state, 'carpenter')) want('woodTools', targets.woodToolsKg - woodTools);

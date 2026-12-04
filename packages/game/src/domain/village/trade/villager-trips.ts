@@ -10,12 +10,15 @@
 //   stojí platba a nosiči,
 // - 1. 9. a 1. 3. (`SEED_RESERVE.days`) osivo u nejbližší vsi okolí za hřivny a krávy – seznam je
 //   obilí v hodnotě platby, osivem z něj je chybějící osivo (`MarketTrip.seedKg` – ves ho nesní),
-// - kdykoli hřivny na kování vozu u nejbližšího kováře (Martin 20. 10. 2026).
+// - 15. 11. hřivny pro vlastního kováře, když je koupit vyjde levněji než tavit a překovávat
+//   (Martin 4. 12. 2026),
+// - kdykoli hotové kování vozu u nejbližšího kováře (Martin 20. 10. 2026; 4. 12. 2026: „Kování na
+//   vůz vyrábí kovář“) – nástroje od kováře, které výprava nese jako kování (`MarketTrip.cartIronKg`).
 // Volní lidé a dopravní vozy dne se mezi výpravy dělí v pořadí přijetí nákupů (zakázky, výrobky od
-// nejlepšího, osivo, hřivny) a v tom pořadí výpravy odjíždějí. Nákup s pevným dnem (výrobky a vůz,
+// nejlepšího, hřivny kováře, osivo, kování) a v tom pořadí výpravy odjíždějí. Nákup s pevným dnem (výrobky a vůz,
 // osivo), na který nezbyli lidé, vozy ani místo na výpravě (i na výpravě do téže vsi), a zbytek,
 // který výprava neunesla, vesničané zkusí znovu, až se lidé vrátí (`VillageTrade.villagersRetry`)
-// – víc ves koupí příští cestou; zakázka a hřivny se zkoušejí každý den samy. Ves, která zakázku nevzala, vesničané rok vynechají
+// – víc ves koupí příští cestou; zakázka a kování se zkoušejí každý den samy. Ves, která zakázku nevzala, vesničané rok vynechají
 // a jedou k další vsi s řemeslníkem (Rozhodnutí plánu 3, bod 6). Cena je cena trhu cíle ze zprávy na
 // pivo (jinak výchozí) v kg obilí; obilím a luštěninami z přebytku (`paymentPool`) se platí
 // řemeslníkovi, který je bere vždy. Rozhoduje jen ze stavu vsi a dne, takže výsledek nezávisí na
@@ -38,7 +41,15 @@ import {
   type PaymentPool,
 } from '../crafts/craft-buying';
 import { cartOxen, cartsWithOxen, tradeHomeCarts } from '../crafts/carts';
-import { craftTargets, ironOrderBarsKg } from '../crafts/crafts';
+import { cartIronShortKg } from '../crafts/cart-iron';
+import {
+  craftTargets,
+  ironOrderBarsKg,
+  occupiedWorkshops,
+  smithBarsTargetKg,
+} from '../crafts/crafts';
+import { ironBarsKg } from '../crafts/iron';
+import { BARS_SAVED_MAN_DAYS_PER_KG } from '../crafts/iron-rates';
 import { seedShortKg } from '../fields/seed-reserve';
 import { cartYearSaving, missingCart } from '../livestock/draft';
 import { surplusCows } from '../livestock/husbandry';
@@ -57,7 +68,7 @@ import type {
   VillageState,
   VillagerRetry,
 } from '../types';
-import { orderRefused, placedOrder, readyOrders } from './craft-orders';
+import { liveOrders, orderRefused, placedOrder, readyOrders } from './craft-orders';
 import { CART_GOODS, COIN_GOOD, GOLD_GOOD, ORDER_CRAFT, cartGoodKind, isCartGood } from './goods';
 import { goldCoinPrice, priceOf } from './market-prices';
 import {
@@ -687,14 +698,14 @@ function buyWith(
 /**
  * Osivo 1. 9. a 1. 3. (port `buySeed` @ b4f8dadc; fields.md – Osivo pro ves bez zásob): chybí-li
  * aspoň `SEED_RESERVE.minKg`, ves zaplatí chybějící osivo (nejvýš, kolik výprava unese) u nejbližší
- * vsi okolí hřivnami (ne těmi, které čekají na kování vozu – `ironOrderBarsKg`), pak krávami nad
- * ty, které ves drží (`surplusCows`), nejvýš `SEED_RESERVE.maxCows` – kráva jede, jen když obilí za
- * ni výprava unese (kus se na trhu prodá jen celý). Seznam je obilí v hodnotě platby, nejvýš kolik
- * výprava unese (přeplatek za kus je v obilí jako dřív); osivem je z něj chybějící osivo
- * (`seedKg` – ves ho nesní), zbytek jde do zásob. Za méně než `minKg` osiva se nejede. Vzaly-li
- * místo dnešní nákupy, zbytek osiva jede další cestou (`villagersRetry`), ne až v dalším okně
- * setí; výprava, kterou místo omezilo jen nosností vsi, se neopakuje (hostitel ji mohl odmítnout).
- * Veze-li osivo výprava vesničanů na cestě, čeká se na její výsledek.
+ * vsi okolí hřivnami (ne těmi, ze kterých vlastní kovář kove kování vozu – `ironOrderBarsKg`), pak
+ * krávami nad ty, které ves drží (`surplusCows`), nejvýš `SEED_RESERVE.maxCows` – kráva jede, jen
+ * když obilí za ni výprava unese (kus se na trhu prodá jen celý). Seznam je obilí v hodnotě platby,
+ * nejvýš kolik výprava unese (přeplatek za kus je v obilí jako dřív); osivem je z něj chybějící
+ * osivo (`seedKg` – ves ho nesní), zbytek jde do zásob. Za méně než `minKg` osiva se nejede.
+ * Vzaly-li místo dnešní nákupy, zbytek osiva jede další cestou (`villagersRetry`), ne až v dalším
+ * okně setí; výprava, kterou místo omezilo jen nosností vsi, se neopakuje (hostitel ji mohl
+ * odmítnout). Veze-li osivo výprava vesničanů na cestě, čeká se na její výsledek.
  */
 function seedTrip(t: TripDay, again: boolean): void {
   const { state, day } = t;
@@ -716,9 +727,10 @@ function seedTrip(t: TripDay, again: boolean): void {
   const grainPrice = priceKg(state, village.villageId, 'grain');
   const dueKg = Math.min(shortKg, space.roomKg) * grainPrice;
   const barValue = priceKg(state, village.villageId, 'ironBars');
+  // hřivny na kování vozů drží jen ves s kovářem – bez něj z nich kování nebude (Martin 4. 12. 2026)
+  const forCarts = occupiedWorkshops(state, 'smith').length > 0 ? ironOrderBarsKg(state) : 0;
   const barsLeft =
-    Math.floor((state.crafts?.ironBarsKg ?? 0) - ironOrderBarsKg(state) + EPSILON) -
-    (haul?.give.ironBars ?? 0);
+    Math.floor((state.crafts?.ironBarsKg ?? 0) - forCarts + EPSILON) - (haul?.give.ironBars ?? 0);
   const ironBars = Math.max(0, Math.min(barsLeft, Math.ceil(dueKg / barValue - EPSILON)));
   let valueKg = ironBars * barValue;
   const cowValue = priceKg(state, village.villageId, 'cows');
@@ -749,21 +761,85 @@ function seedTrip(t: TripDay, again: boolean): void {
 }
 
 /**
- * Hřivny na kování vozu (kdykoli; wagons.md – Kování vozů, Martin 20. 10. 2026): vozy čekají na
- * kování (`ironOrderBarsKg` nad hřivnami vsi), ves nemá pracujícího kováře, pro hřivny nejde jiná
- * výprava vesničanů a nečeká se na zakázku → seznam je chybějící hřivny u nejbližší vsi okolí
- * s kovářem ze zprávy (kromě té, která zakázku nevzala), platba z přebytku. Hřivny doma vůz dokončí
- * (`cartIronDay`).
+ * Hotové kování vozu (kdykoli; wagons.md – Kování vozů, Martin 20. 10. 2026: „Pokud vesnice nemá
+ * kováře, musí tesař (nebo jeho syn, pokud ho má) dojít do nejbližší vesnice, kde kovář je“;
+ * 4. 12. 2026: „Hřivna je polotovar. Kování na vůz vyrábí kovář.“): vozy čekají na kování
+ * (`cartIronShortKg` – bez kování doma a na cestě), ves nemá pracujícího kováře, žádná výprava
+ * vesničanů nástroje neveze a nečeká se na zakázku nástrojů → seznam je chybějící kování jako
+ * nástroje (železný výrobek kováře za cenu nástrojů) u nejbližší vsi okolí s kovářem ze zprávy
+ * (kromě té, která zakázku nevzala), platba z přebytku. Kovář cizí vsi ho prodá ze zásoby, nebo
+ * vyrobí na zakázku ze svých hřiven; výprava ho nese jako kování (`MarketTrip.cartIronKg` – odjezd
+ * ve `villagerTripsDay`) a doma vůz dokončí `cartIronDay`. Hřivny se na kování nekupují.
  */
-function ironBarsTrip(t: TripDay): void {
+function cartIronTrip(t: TripDay): void {
   const { state, day } = t;
-  const missing = ironOrderBarsKg(state) - (state.crafts?.ironBarsKg ?? 0);
+  const missing = cartIronShortKg(state);
   if (missing <= EPSILON || ownCraftsmanWorks(state, 'smith')) return;
-  if (onTheWay(state, 'ironBars', 'villagers') || placedOrder(state, day, 'ironBars')) return;
-  const village = craftsmanFor(t, 'smith', 'ironBars');
+  if (onTheWay(state, 'tools', 'villagers') || placedOrder(state, day, 'tools')) return;
+  const village = craftsmanFor(t, 'smith', 'tools');
   if (!village) return;
-  const bought = buyWith(t, village, 'ironBars', missing);
+  const bought = buyWith(t, village, 'tools', missing);
   if (bought) addToHaul(t, village, bought);
+}
+
+/**
+ * Hřivny pro vlastního kováře 15. 11. (crafts.md – Kovář – houba, hřivny a vybavení; Martin
+ * 4. 12. 2026: „Hřivna je polotovar. … Akorát se může rozhodnout, že je pro něj výhodnější nakoupit
+ * hřivny od jiného kováře nebo od kupce, než si vyrábět vlastní“): ve vsi pracuje kovář, chybí mu
+ * hřivny do zásoby (`smithBarsTargetKg`) aspoň `CRAFT_BUYING.minKg`, žádná výprava vesničanů hřivny
+ * neveze a nečeká se na zakázku hřiven u vsi okolí. Cíl je nejbližší ves okolí s kovářem ze zprávy,
+ * kromě té, která zakázku nevzala, a té, která u vsi sama hřivny objednala (dvě kovárny by si jinak
+ * tavily navzájem). Koupí se, kolik zaplatí přebytek a unese výprava, jen když práce, kterou hřivny
+ * ušetří (tavba, překování, uhlí a ruda – `BARS_SAVED_MAN_DAYS_PER_KG`), je víc než práce za platbu
+ * a nosiče – jako ostatní nákupy vesničanů (návrh Clauda).
+ */
+function smithBarsTrip(t: TripDay): void {
+  const { state, day } = t;
+  if (!isOn(day, CRAFT_BUYING.day) || !ownCraftsmanWorks(state, 'smith')) return;
+  if (onTheWay(state, 'ironBars', 'villagers') || nearbyOrder(state, day, 'ironBars')) return;
+  const wanted = smithBarsTargetKg(state, day) - ironBarsKg(state);
+  if (wanted < CRAFT_BUYING.minKg) return;
+  const buyers = new Set(
+    liveOrders(state, day)
+      .filter((o) => o.good === 'ironBars')
+      .map((o) => o.villageId),
+  );
+  const village = nearestWith(
+    state,
+    'smith',
+    (v) => buyers.has(v.villageId) || orderRefused(state, day, v.villageId, 'ironBars'),
+  );
+  if (!village) return;
+  const pool = poolOf(t);
+  if (pool.energyKg <= EPSILON || pool.grainKg + pool.legumesKg <= EPSILON) return;
+  const price = priceKg(state, village.villageId, 'ironBars');
+  const space = spaceFor(t, village, 0, true);
+  if (space.roomKg < CRAFT_BUYING.minKg * price) return;
+  const trial = { ...pool };
+  const paid = pay(
+    ctxOf(t),
+    trial,
+    Math.min(wanted * price, space.roomKg),
+    tripDays(village),
+    payValues(state, village.villageId),
+  );
+  const kg = paid.paidKg / price;
+  if (kg < CRAFT_BUYING.minKg) return;
+  const crew = marketTransport(
+    paid.pay,
+    { ironBars: kg },
+    space.carts,
+    tripTo(village, space.boats, space.adults),
+  );
+  const saved = kg * BARS_SAVED_MAN_DAYS_PER_KG;
+  const cost = paid.labor + crew.porters * (crew.travelDays + MARKET.minStayDays + crew.backDays);
+  if (saved <= cost + EPSILON) return;
+  Object.assign(pool, trial);
+  addToHaul(t, village, {
+    give: paid.pay,
+    wants: { ironBars: kg },
+    loadKg: Math.max(paid.weightKg, kg * TRADE_GOOD_VALUES.ironBars.carryKg),
+  });
 }
 
 /** Veze osivo výprava vesničanů na cestě (`MarketTrip.seedKg`)? */
@@ -799,12 +875,15 @@ function retryDay(state: VillageState, day: number): number {
 /**
  * Vesničané na trhu – krok dne (mutuje stav; markets.md – Pravidla 9, Rozhodnutí plánu 3, bod 7),
  * hned za rezervou osiva: bez okolí nic. Napřed hotové zakázky, 15. 11. výrobky a vůz
- * (`planVillagerPurchases` – co se vyplatí), 1. 9. a 1. 3. osivo, kdykoli hřivny na kování vozu;
+ * (`planVillagerPurchases` – co se vyplatí) a hřivny kováře (`smithBarsTrip`), 1. 9. a 1. 3. osivo,
+ * kdykoli hotové kování vozu (`cartIronTrip`); nástroje na výpravách dne nesou napřed chybějící
+ * kování (`cartIronShortKg` – `MarketTrip.cartIronKg`), jen bez pracujícího kováře;
  * nákupy s pevným dnem, na které nezbyli lidé ani vozy nebo místo na výpravě, znovu (`retryDay` –
  * až se lidé vrátí). Co jde do jedné vsi, jede jednou výpravou (pobyt `MARKET.minStayDays`,
  * `by: 'villagers'`); výpravy odjíždějí v pořadí přijetí nákupů a každá počítá s lidmi a vozy,
  * které zbyly. Odmítne-li výpravu `planMarketTrip`, dnes nejede – zakázka a hřivny se zkusí druhý
- * den samy, nákupy s pevným dnem přes `villagersRetry`. Zakázka, pro kterou výprava vyrazila, je
+ * den samy (i kování), nákupy s pevným dnem přes `villagersRetry`. Zakázka, pro kterou výprava
+ * vyrazila, je
  * zase `open` do výsledku.
  */
 export function villagerTripsDay(state: VillageState, day: number, coverage: CraftCoverage): void {
@@ -817,23 +896,29 @@ export function villagerTripsDay(state: VillageState, day: number, coverage: Cra
     ? BUY_ITEMS
     : BUY_ITEMS.filter((item) => again.includes(item));
   if (items.length > 0) choosePurchases(t, poolOf(t), items);
+  smithBarsTrip(t);
   seedTrip(t, again.includes('seed'));
-  ironBarsTrip(t);
+  cartIronTrip(t);
+  // nástroje od kováře nesou napřed kování vozů, které na něj čekají (jen bez pracujícího kováře)
+  let ironShort = cartIronShortKg(state);
+  if (ironShort > EPSILON && ownCraftsmanWorks(state, 'smith')) ironShort = 0;
   for (const haul of t.hauls.values()) {
     const target = nearbyTarget(state, haul.village.villageId);
+    const cartIronKg = Math.max(0, Math.min(haul.wants.tools ?? 0, ironShort));
     const sent = target
       ? departMarketInPlace(
           state,
           day,
           { give: haul.give, wants: haul.wants, stayDays: MARKET.minStayDays },
           target,
-          { by: 'villagers', seedKg: haul.seedKg },
+          { by: 'villagers', seedKg: haul.seedKg, cartIronKg },
         )
       : null;
     if (!sent?.ok) {
       for (const item of haul.dated) t.retry.add(item);
       continue;
     }
+    ironShort -= cartIronKg;
     for (const order of haul.orders) order.status = 'open';
   }
   if (t.retry.size > 0) {

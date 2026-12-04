@@ -4,6 +4,7 @@ import { foundVillage } from '../../core/actions';
 import {
   cartIronDay,
   cartIronKg,
+  cartIronShortKg,
   ironTripHelpers,
   ironTripShares,
   withoutSameMapVillages,
@@ -158,7 +159,70 @@ describe('vůz má kování (wagons.md – Kování vozů)', () => {
     expect(carpenter(s).cart).toBeNull();
   });
 
-  it('v simulaci: tesař dodělá vůz a s kováním z hřiven ho dokončí týž den', () => {
+  it('bez kováře hřivny vůz nedokončí – kování vyrábí kovář (Martin 4. 12. 2026)', () => {
+    const s = withWaitingCart(village());
+    s.crafts = { charcoalKg: 0, potteryKg: 0, ironBarsKg: 10 };
+    expect(cartIronDay(s, DAY + 1)).toEqual([]);
+    expect(carpenter(s).cart).not.toBeNull();
+    expect(s.crafts.ironBarsKg).toBe(10);
+    expect(cartIronShortKg(s)).toBe(3);
+  });
+
+  it('hotové kování od kováře jiné vsi vůz dokončí – zbytek kování zůstane, hřivny nesáhne', () => {
+    const s = withWaitingCart(village());
+    s.crafts = { charcoalKg: 0, potteryKg: 0, ironBarsKg: 10, cartIronKg: 4 };
+    expect(cartIronShortKg(s)).toBe(0);
+    expect(cartIronDay(s, DAY + 1)).toEqual([
+      { day: DAY + 1, kind: 'cart-made', cart: 'two-wheel' },
+    ]);
+    expect(s.crafts!.cartIronKg).toBeCloseTo(1, 9);
+    expect(s.crafts!.ironBarsKg).toBe(10);
+    const exact = withWaitingCart(village());
+    exact.crafts = { charcoalKg: 0, potteryKg: 0, cartIronKg: 3 };
+    cartIronDay(exact, DAY + 1);
+    expect(exact.crafts!.cartIronKg).toBeUndefined();
+  });
+
+  it('chybějící kování: vozy, které čekají, bez kování doma a na cestě s vesničany', () => {
+    const s = withWaitingCart(village());
+    s.crafts = { charcoalKg: 0, potteryKg: 0, cartIronKg: 1 };
+    expect(cartIronShortKg(s)).toBe(2);
+    s.trade = {
+      nextId: 2,
+      expeditions: [
+        {
+          id: 1,
+          by: 'villagers',
+          kind: 'market',
+          direction: 'N',
+          trailId: -1,
+          startedDay: DAY,
+          give: { grain: 120 },
+          get: {},
+          porters: 1,
+          days: 4,
+          cost: 4,
+          done: 0,
+          market: {
+            key: 'market:h:1',
+            villageId: 'm',
+            name: 'Lhota',
+            wants: { tools: 2 },
+            stayDays: 1,
+            travelDays: 1,
+            arriveDay: DAY + 1,
+            returnDay: DAY + 3,
+            cartIronKg: 2,
+          },
+        },
+      ],
+    };
+    expect(cartIronShortKg(s)).toBe(0);
+    carpenter(s).cart = null;
+    expect(cartIronShortKg(s)).toBe(0);
+  });
+
+  it('v simulaci: tesař dodělá vůz a s hotovým kováním ho dokončí týž den', () => {
     const s = withWorkshop(village(), 'carpenter', CARPENTER_ID, CARPENTER);
     s.pens = [
       {
@@ -176,10 +240,12 @@ describe('vůz má kování (wagons.md – Kování vozů)', () => {
       ...s.draft,
       lastYear: { from: DAY - 365, 'two-wheel': [100], 'four-wheel': [], plough: [], oxCost: 12 },
     };
-    s.crafts = { charcoalKg: 0, potteryKg: 0, ironBarsKg: 20 };
+    // ves bez kováře – kování od kováře jiné vsi (hřivny by vůz nedokončily)
+    s.crafts = { charcoalKg: 0, potteryKg: 0, ironBarsKg: 20, cartIronKg: 3 };
     const next = advanceVillage(s, DAY + 90, null);
     expect(next.carts).toHaveLength(1);
-    expect(next.crafts!.ironBarsKg).toBeLessThan(20 - 3.6 + 1e-6);
+    expect(next.crafts!.cartIronKg).toBeUndefined();
+    expect(next.crafts!.ironBarsKg).toBe(20);
     expect(next.chronicle.some((e) => e.kind === 'iron-trip')).toBe(false);
   });
 });

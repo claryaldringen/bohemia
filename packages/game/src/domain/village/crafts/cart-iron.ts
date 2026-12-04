@@ -1,9 +1,10 @@
 import { addCart } from './carts';
-import { NO_STOCKS, cartAwaitingIron, cartIronBarsKg } from './crafts';
+import { NO_STOCKS, cartAwaitingIron, cartIronBarsKg, occupiedWorkshops } from './crafts';
 import { CART_IRON } from '../rules';
 import type {
   CartKind,
   ChronicleEvent,
+  CraftStocks,
   Dwelling,
   IronTrip,
   LaborTarget,
@@ -13,14 +14,16 @@ import type {
 
 // Kování vozů (wagons.md – Kování vozů; Martin 20. 10. 2026: „Ano. A taky přidej tedy pravidlo,
 // že vozy mají železnou složku“; podrobnosti návrh Clauda). Vůz má kování (osy, hřeby, obruče
-// a kování nábojů) – dvoukolák 3 kg, čtyřkolák 6 kg; ve vsi se kove z hřiven (1,2 kg hřiven na kg –
-// production-chains.md, Kovář). Tesař vůz rozdělá; s hotovou dřevěnou prací čeká na kování a dělá
-// zatím dřevěné nářadí. Ves s hřivnami ho má z nich (chybí-li, kovář na zakázku taví a překovává
-// přednostně – `smithBarsTargetKg`); ves bez kováře a bez hřiven vůz nedokončí – čeká, dokud kování
-// nebude (Martin 22. 11. 2026: „Ves by měla být schopná přežít a rozvíjet se dle současných
-// pravidel i bez obchodu“; kování u kováře souseda zrušeno – markets.md – Pravidla 1, vrátí se se
-// skutečnými sousedy). Cesta pro kování, uložená ve starší vsi, doběhne (`cartIronDay` krok 1).
-// Kroky mutují stav (volat na klonu), den po dni, deterministicky.
+// a kování nábojů) – dvoukolák 3 kg, čtyřkolák 6 kg. Kování vyrábí kovář (Martin 4. 12. 2026:
+// „Hřivna je polotovar. Kování na vůz vyrábí kovář.“): vlastní kovář ho kove z hřiven vsi (1,2 kg
+// hřiven na kg – production-chains.md, Kovář; chybí-li, na zakázku taví a překovává přednostně –
+// `smithBarsTargetKg`); ves bez kováře si pro hotové kování pošle vesničany ke kováři jiné vsi
+// okolí (`villager-trips.ts` – nástroje s `MarketTrip.cartIronKg`), hřivny bez kováře vůz
+// nedokončí. Tesař vůz rozdělá; s hotovou dřevěnou prací čeká na kování a dělá zatím dřevěné
+// nářadí. Bez okolí ves bez kováře vůz nedokončí (Martin 22. 11. 2026: „Ves by měla být schopná
+// přežít a rozvíjet se dle současných pravidel i bez obchodu“). Cesta pro kování, uložená ve starší
+// vsi, doběhne (`cartIronDay` krok 1). Kroky mutují stav (volat na klonu), den po dni,
+// deterministicky.
 
 /** Tolerance proti chybám desetinných čísel. */
 const EPSILON = 1e-9;
@@ -86,9 +89,10 @@ function finishCart(state: VillageState, workshop: Workshop, day: number): Chron
  * 1. kdo šel pro kování (cesta uložená ve starší vsi), ujde den – po návratu přinese kování
  *    a vůz je hotový (`iron-brought`, `cart-made`); kdo cestou zemřel nebo z vsi odešel, kování
  *    nepřinese (vůz čeká dál),
- * 2. vůz s hotovou dřevěnou prací vezme kování z hřiven vsi (`cartIronBarsKg` – production-chains.md,
- *    Kovář), když jich je dost – hotový,
- * 3. jinak vůz čeká – nikdo pro kování nechodí.
+ * 2. vůz s hotovou dřevěnou prací vezme hotové kování od kováře jiné vsi (`CraftStocks.cartIronKg`),
+ *    nebo – má-li ves kováře (obývaná kovárna) – kování z hřiven vsi (`cartIronBarsKg` –
+ *    production-chains.md, Kovář), když jich je dost – hotový,
+ * 3. jinak vůz čeká – na kování od vesničanů (`villager-trips.ts`), nebo na hřivny kováře.
  */
 export function cartIronDay(state: VillageState, day: number): ChronicleEvent[] {
   const carpenters = state.dwellings.filter(
@@ -96,6 +100,8 @@ export function cartIronDay(state: VillageState, day: number): ChronicleEvent[] 
   );
   if (carpenters.length === 0) return [];
   const events: ChronicleEvent[] = [];
+  // má ves kováře (obývaná kovárna)? – jen on kove kování z hřiven (počítá se, až je potřeba)
+  let smith: boolean | undefined;
   carpenters.sort((a, b) => a.id - b.id);
   for (const dwelling of carpenters) {
     const workshop = dwelling.workshop!;
@@ -115,15 +121,51 @@ export function cartIronDay(state: VillageState, day: number): ChronicleEvent[] 
       }
     }
     if (!cartAwaitingIron(workshop)) continue;
+    const kind = workshop.cart!.kind;
     const stocks = state.crafts ?? NO_STOCKS;
-    const bars = cartIronBarsKg(workshop.cart!.kind);
-    if ((stocks.ironBarsKg ?? 0) + EPSILON >= bars) {
+    const iron = cartIronKg(kind);
+    if ((stocks.cartIronKg ?? 0) + EPSILON >= iron) {
+      // hotové kování od kováře jiné vsi (výprava vesničanů – Martin 4. 12. 2026)
+      const left = (stocks.cartIronKg ?? 0) - iron;
+      const next: CraftStocks = { ...stocks, cartIronKg: left };
+      if (left <= EPSILON) delete next.cartIronKg;
+      state.crafts = next;
+      events.push(finishCart(state, workshop, day));
+      continue;
+    }
+    const bars = cartIronBarsKg(kind);
+    smith ??= occupiedWorkshops(state, 'smith').length > 0;
+    if (smith && (stocks.ironBarsKg ?? 0) + EPSILON >= bars) {
       // kování z hřiven vsi – od vlastního kováře (production-chains.md – Kovář)
       state.crafts = { ...stocks, ironBarsKg: Math.max(0, (stocks.ironBarsKg ?? 0) - bars) };
       events.push(finishCart(state, workshop, day));
     }
   }
   return events;
+}
+
+/**
+ * Kolik hotového kování ves ještě shání (kg – wagons.md, Kování vozů): kování vozů, které čekají na
+ * kování a pro které nikdo nejde jinam (`ironTrip`), bez hotového kování doma (`cartIronKg`)
+ * a kování, které vezou výpravy vesničanů na cestě (`MarketTrip.cartIronKg`).
+ */
+export function cartIronShortKg(
+  state: Pick<VillageState, 'dwellings' | 'crafts' | 'trade'>,
+): number {
+  let kg = 0;
+  for (const d of state.dwellings) {
+    const workshop = d.workshop;
+    if (workshop?.craft !== 'carpenter' || workshop.ironTrip || !cartAwaitingIron(workshop)) {
+      continue;
+    }
+    kg += cartIronKg(workshop.cart!.kind);
+  }
+  if (kg <= 0) return 0;
+  kg -= state.crafts?.cartIronKg ?? 0;
+  for (const e of state.trade?.expeditions ?? []) {
+    if (e.kind === 'market' && e.by === 'villagers') kg -= e.market?.cartIronKg ?? 0;
+  }
+  return Math.max(0, kg);
 }
 
 /** Kolik dní cesty pro kování ještě zbývá (panel). */

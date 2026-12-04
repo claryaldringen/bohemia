@@ -643,7 +643,8 @@ export function departMarket(
  * `firstStep`) a do kroniky `market-departed` s hostitelem (`villageId`) a `by`. Kapacita šperkaře
  * k mincím a zlatu v nákladu (`tripJewelleryG`) ubude ve vsi a jede v příjezdu (`jewelleryG`). Den
  * jde parametrem – `lastDay` se nemění.
- * `seedKg` – kolik obilí ze seznamu je osivo (výprava vesničanů za osivem, `MarketTrip.seedKg`).
+ * `seedKg` – kolik obilí ze seznamu je osivo (výprava vesničanů za osivem, `MarketTrip.seedKg`),
+ * `cartIronKg` – kolik nástrojů ze seznamu je kování k vozům (`MarketTrip.cartIronKg`).
  * Kovář souseda (Rozhodnutí plánu 3, bod 9): `alone` – jde sám bez nosičů a vozů
  * (`planMarketTrip`), `service` – příjezd nese službu, kvůli které jde (`MarketArrival.service`).
  * Partner za hledajícím (Rozhodnutí plánu 3, bod 11): `kin` – za kým jde (`MarketArrival.kin`),
@@ -671,6 +672,7 @@ export function departMarketInPlace(
 interface DepartOptions {
   by?: TripBy;
   seedKg?: number;
+  cartIronKg?: number;
   alone?: true;
   service?: MarketService;
   kin?: MarketKin;
@@ -698,7 +700,15 @@ function departPlanned(
   order: MarketOrder,
   target: MarketTarget,
   plan: Extract<MarketPlan, { ok: true }>,
-  { by, seedKg = 0, service, kin, people: partners = [], reserved }: DepartOptions = {},
+  {
+    by,
+    seedKg = 0,
+    cartIronKg = 0,
+    service,
+    kin,
+    people: partners = [],
+    reserved,
+  }: DepartOptions = {},
 ): { ok: true; trip: MarketTrip } {
   // zpráva na pivo o vsi před odchodem zboží (jako dřív ze stavu vstupu)
   const report = villageReport(next, day);
@@ -758,6 +768,9 @@ function departPlanned(
     ...(plan.oxen > 0 ? { oxen: plan.oxen } : {}),
     ...(plan.boats ? { boats: plan.boats, backDays } : {}),
     ...(seedKg > 0 && (wants.grain ?? 0) > 0 ? { seedKg: Math.min(seedKg, wants.grain!) } : {}),
+    ...(cartIronKg > 0 && (wants.tools ?? 0) > 0
+      ? { cartIronKg: Math.min(cartIronKg, wants.tools!) }
+      : {}),
   };
   const days = plan.travelDays + order.stayDays + backDays;
   trade.expeditions.push({
@@ -835,7 +848,8 @@ export function marketTripsDay(state: VillageState, day: number): void {
 
 /**
  * Výsledek trhu přišel domů (mutuje stav – událost schránky `market-result`; markets.md – Pravidla
- * 3, Rozhodnutí plánu 2, bod 6): koupené i neprodané zboží do vsi (`addGood`, koně po kusech
+ * 3, Rozhodnutí plánu 2, bod 6): koupené i neprodané zboží do vsi (`addGood`; nástroje, pro které
+ * výprava jela jako kování k vozům – `MarketTrip.cartIronKg` –, do hotového kování; koně po kusech
  * `addHorses`, vozy po kusech se stářím `addMarketCarts` – neprodaný vůz se vrátí stejně starý,
  * koupený má stáří prodejce; neprodaní vlastní lidé s původními id `restorePeople`, koupení
  * s novými `settlePeople` – přišli od hostitele ve směru cesty výpravy, Rozhodnutí plánu 3, bod 10)
@@ -864,9 +878,17 @@ export function applyMarketResult(
   // osiva vzroste o koupené obilí, nejvýš o osivo, pro které výprava jela – zbytek je v zásobách
   const seedKg = Math.min(result.bought.grain ?? 0, trip?.seedKg ?? 0);
   const reservedBefore = reservedSeedKg(state);
+  // kování k vozům od kováře hostitele (wagons.md – Kování vozů): koupené nástroje do míry, pro
+  // kterou výprava jela, nejdou do vybavení, ale do hotového kování vsi (`cartIronDay`)
+  const cartIronKg = Math.min(result.bought.tools ?? 0, trip?.cartIronKg ?? 0);
+  if (cartIronKg > 0) {
+    const crafts = (state.crafts ??= { charcoalKg: 0, potteryKg: 0 });
+    crafts.cartIronKg = (crafts.cartIronKg ?? 0) + cartIronKg;
+  }
   for (const goods of [result.bought, result.unsold]) {
     for (const good of TRADE_GOODS) {
-      const amount = goods[good] ?? 0;
+      const amount =
+        (goods[good] ?? 0) - (good === 'tools' && goods === result.bought ? cartIronKg : 0);
       // koně, vozy a lidé jdou po kusech níž
       if (amount > 0 && !isHorseGood(good) && !isCartGood(good) && !isPeopleGood(good)) {
         addGood(state, good, amount, day);
