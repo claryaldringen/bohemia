@@ -628,3 +628,29 @@ Jednání v panelu Rod a vazalové.
 - `restartGame` (s `negotiations` v `DynastyDeps`) po ukončení rodu ukončí jeho otevřená jednání (`tx.openOf`).
 - Upozornění (`PlayerNoticeKind`): `negotiation-offer` / `-counter` / `-accepted` / `-rejected` / `-withdrawn` a `blocked`; payload `{ negotiationId, houseId, name }` (jen veřejné údaje, žádné id účtů); NPC rod upozornění nedostane. Texty v `apps/web/lib/player-notices.ts`, panel `house`.
 - Kronika (neutrální záznamy, žádné hodnocení): `ChronicleEvent` druhy `negotiation` (`step` offer / counter / rejected / withdrawn), `negotiation-accepted` („Ctibor se stal vazalem Bořivoje.“) a `blocked` („Bořivoj zablokoval Ctibora.“); jména jsou hlavy rodů, bez jména `Rod bez jména`. Zapisuje se do **vlastní vsi obou rodů** (`house.lord.villageId`) přes schránku **až po** úspěšné transakci (jiná tabulka); `ref` = `neg:<jednání>:<počet kol>:<krok>:<ves>`, resp. `block:<blokující>:<blokovaný>:<ms>:<ves>` – opakování je bezpečné, selhání schránky akci nevrací.
+
+## Popis světa
+
+Co rod o světě ví a jak to hráč čte slovy (návrh `docs/design/world-description.md`, plán
+`docs/superpowers/plans/2026-12-04-world-description.md`). Kód v `domain/world/description/`.
+
+### Zprávy o mapách
+
+`report.ts` – `CellReport`: co rod ví o jednom políčku světa – den (`day`), zdroj
+(`ReportSource`: `travel` vlastní cesty, `near` okolí vsí, `merchants` vyprávění kupců), snímek
+sídla v den zprávy (`CellSnapshot` – vsi `ReportVillage` v pořadí založení s příznakem `asleep`,
+id rodu a jméno hlavy rodu toho dne) nebo `null` (nikdo tu nebydlí) a volitelně ráz krajiny
+(`CellGist` – les a výšky). **Kostru zpráva nenese** – řeky, stezky, brody a průsmyky se
+dopočítají ze seedu světa a políčka.
+
+- `mergeCellReport(old, fresh)` – novější den vyhraje celou zprávu, při shodě dne `travel` >
+  `near` > `merchants`, remízu zdroje rozhodne snímek jako řetězec. Ráz zůstane z nejnovější
+  zprávy, která ho má; je-li starší než zpráva, nese sloučení jeho den v `gistDay` (návrh Clauda –
+  bez něj by ráz závisel na pořadí, v jakém zprávy přišly). Komutativní, asociativní
+  a idempotentní, výsledek zmrazená kopie; zprávy o různých mapách vyhodí chybu.
+- `mergeCellReports(old, fresh)` – sloučení po políčkách, výsledek seřazený podle (x, y),
+  zmrazený; nezávisí na pořadí ani na rozdělení vstupu.
+- `surroundingCells(cells)` – okolí: mapy vsí a jejich 8 sousedů (`ringCells`) bez opakování,
+  seřazené podle (x, y), bez políček za hranicí světa (`insideWorld`).
+- Čísla v `rules-description.ts` (`WORLD_DESCRIPTION` – `staleDays`, meze rázu `gist`).
+- Testy: `domain/world/description/__tests__/report.test.ts`.
