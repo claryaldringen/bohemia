@@ -1,0 +1,120 @@
+import type { Landscape } from '../domain/landscape';
+import type { GridCell } from '../domain/village/people/world-grid';
+import type { CaravanPlan, CaravanPoint } from '../domain/world';
+
+// Svět dálkových karavan kupců (markets.md – Mýto a cesty karavan, Dálkové karavany; plán mostů
+// 2026-12-04 – Úloha 5): karavany na cestě, paměť kupců o mýtech a fakta map se sídly. Krok světa
+// (`stepCaravans`) je čte a ukládá přes port `CaravanRepository`.
+
+/** Karavana na cestě světem (`merchant_caravan`). */
+export interface MerchantCaravan {
+  /** `caravan:<rok vjezdu>:<i>` (Rozhodnutí plánu 1) – klíč návštěvníka trhu, i po Novém roce. */
+  key: string;
+  /** Vstupní brána – index `borderGates`. */
+  fromGate: number;
+  /** Výstupní brána – index `borderGates`. */
+  toGate: number;
+  /** Plán cesty od posledního rozhodnutí (vjezd, otočení, objížďka brodu). */
+  plan: CaravanPlan;
+  /** Úsek plánu, na kterém je `at`. */
+  leg: number;
+  /**
+   * Kam karavana vjíždí: mapa spojení (`trail`), nebo brána, od které jede za hranicí (`gate` –
+   * úsek `outside` plánu).
+   */
+  at: CaravanPoint;
+  /** Kdy na `at` vjede – herní den × 1000 + tisíciny dne. */
+  milliDay: number;
+  /** Den, kdy opadne voda u brodu, na který karavana čeká (Rozhodnutí plánu 6). */
+  waitUntil?: number;
+  /**
+   * Právě se otočila a vjíždí zpět na mapu, kterou před chvílí projela – mýto, brod ani zastávku
+   * na ní znovu neřeší (návrh Clauda).
+   */
+  reentry?: boolean;
+}
+
+/** Ves sídla pro karavany – živá či spící a fakta stezky ze souhrnu. */
+export interface CaravanMapVillage {
+  readonly id: string;
+  /** Ves spí – vymřela, nebo ji lidé opustili (`VillageStamp.asleep`). */
+  readonly asleep: boolean;
+  /**
+   * `VillageDigest.caravanFacts` souhrnu uložené verze; ves bez stezky kostry nebo se souhrnem
+   * uloženým dřív (bez pole, starší verze) null.
+   */
+  readonly caravanFacts: { readonly milliDays: number; readonly fordBridges: boolean } | null;
+}
+
+/** Aktivní sídlo na mapě světa – co svět karavan ví o mapě se sídlem. */
+export interface CaravanMapRow {
+  readonly cell: GridCell;
+  readonly settlementId: string;
+  /** Mýto, které si hráč určil (`settlement.toll_coins`). */
+  readonly tollCoins: number;
+  /** Seed počasí kraje mapy (`settlement.weather_seed`); null – sídlo bez počasí (povodeň není). */
+  readonly weatherSeed: number | null;
+  /** Vsi sídla v pořadí založení – nejstarší první. */
+  readonly villages: readonly CaravanMapVillage[];
+}
+
+/** Stav světa karavan (`caravan_world`). */
+export interface CaravanWorldRow {
+  /** Den, do kterého je svět karavan spočtený (včetně). */
+  readonly day: number;
+  /** Den prvního kroku – od něj dostávají vsi kupce ze schránky (Rozhodnutí plánu 11). */
+  readonly startedDay: number;
+}
+
+/** Zápis kroku světa karavan (`CaravanRepository.saveDay`). */
+export interface CaravanDaySave {
+  /**
+   * Den světa karavan při načtení (`world().day`; první krok null). V úložišti jiný = krok mezitím
+   * uložil někdo jiný (souběh) – nic se nezapíše.
+   */
+  readonly fromDay: number | null;
+  /** Nový den světa – spočtený včetně. */
+  readonly day: number;
+  readonly startedDay: number;
+  /** Karavany, které jsou dál na cestě (celé – nahradí uložené). */
+  readonly caravans: readonly MerchantCaravan[];
+  /** Klíče karavan, které svět opustily (smazat). */
+  readonly gone: readonly string[];
+  /** Změněná mýta, jak je kupci znají – klíč `x,y`; 0 = zapomenout (mapa zdarma). */
+  readonly tolls: ReadonlyMap<string, number>;
+}
+
+/**
+ * Port: úložiště světa karavan (`merchant_caravan`, `caravan_world`, `caravan_toll`) a fakta map
+ * se sídly (`settlement` ⋈ `village`).
+ */
+export interface CaravanRepository {
+  /** Stav světa karavan; před prvním krokem null. */
+  world(): Promise<CaravanWorldRow | null>;
+  /** Karavany na cestě, seřazené podle klíče. */
+  active(): Promise<MerchantCaravan[]>;
+  /**
+   * Mýta, jak je kupci znají (Martin 4. 12. 2026: „Ano“ na „všichni kupci si ho řeknou“) – klíč
+   * `x,y` → mince; mapa bez záznamu 0.
+   */
+  knownTolls(): Promise<Map<string, number>>;
+  /** Aktivní sídla na mapě světa (s políčkem) a jejich vsi v pořadí založení. */
+  maps(): Promise<CaravanMapRow[]>;
+  /**
+   * Uloží krok v jedné transakci – den světa, karavany, odjeté a mýta; řádek `caravan_world` je po
+   * dobu zápisu zamčený. false = den v úložišti není `fromDay` (krok uložil souběžně někdo jiný)
+   * a nic se nezapsalo.
+   */
+  saveDay(save: CaravanDaySave): Promise<boolean>;
+}
+
+/**
+ * Krajina mapy pro brody stezky přes potok (Martin 4. 12. 2026 – za povodně zavřené všechny brody
+ * karavany; plán mostů – Martin 22.): sídlo (`settlementId`) – krajina z uloženého seedu a výřezu,
+ * prázdná mapa – krajina políčka světa (`emptyCellTerrain`). Svět karavan se ptá jen na mapu na
+ * trase v den stojící vody a výsledek si pamatuje. null – mapa nejde zjistit (brod přes potok není).
+ */
+export type CellLandscapeLookup = (
+  cell: GridCell,
+  settlementId: string | null,
+) => Promise<Landscape | null>;

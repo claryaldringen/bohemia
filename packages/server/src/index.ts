@@ -6,3 +6,4 @@ export * from './village-cache';
 export * from './world';
 export * from './campaign-cells';
 export * from './acceptances';
+export * from './caravan-landscapes';

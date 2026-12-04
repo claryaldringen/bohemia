@@ -62,14 +62,26 @@ export function emptyCellLandscape(
   versions: LayerVersions = CURRENT_LAYER_VERSIONS,
   cache?: SkeletonCache,
 ): CellLandscape {
+  const accepted = emptyCellTerrain(worldSeed, cell, versions, cache);
+  return { ...accepted, obstacles: obstaclesOf(accepted.landscape) };
+}
+
+/**
+ * Krajina prázdného políčka bez vrstvy překážek (`emptyCellLandscape` bez `obstaclesOf`) – svět
+ * karavan z ní zjistí jen brody stezky přes potok (`trailStreamFords`).
+ */
+export function emptyCellTerrain(
+  worldSeed: number,
+  cell: GridCell,
+  versions: LayerVersions = CURRENT_LAYER_VERSIONS,
+  cache?: SkeletonCache,
+): { seed: number; landscape: Landscape } {
   const slice = skeletonSlice(worldSeed, cell, cache);
   const cellVersions = cellSkeletonVersions(slice, versions);
   const seed = cellLandscapeSeed(worldSeed, cell);
-  const accepted =
-    slice === null
-      ? generateAcceptedLandscape(seed, cellVersions)
-      : acceptedSkeletonLandscape(seed, cellVersions, slice);
-  return { ...accepted, obstacles: obstaclesOf(accepted.landscape) };
+  return slice === null
+    ? generateAcceptedLandscape(seed, cellVersions)
+    : acceptedSkeletonLandscape(seed, cellVersions, slice);
 }
 
 /** Mapa z kostry prázdného políčka – první okno seedů, kde projde pásmem, jinak první pokus. */

@@ -929,6 +929,55 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     karavan); výřez sídla je nese (`withTrailDetour`).
   - Testy `world/caravans/__tests__/` (`route`, `decide`, `departures`, `stream-fords`, `flow`).
 
+- **Karavany kupců – svět** (plán mostů 2026-12-04 – Úloha 5, Rozhodnutí plánu 1, 4–7, 9–11,
+  21–23; `application/step-caravans.ts`, port `application/caravans.ts`). Ves kupce ze schránky
+  zatím jen přeskočí – zdroj kupců se mění až Úlohou 6.
+  - **Krok** `stepCaravans(deps, dnes)` – úloha světa workeru (`runWorldTasks`, vlastní ochrana
+    proti chybě jako schránky účinků, jednou za minutu): den po dni od `caravan_world.day + 1` do
+    dneška včetně – odjezdy dne (`caravanDepartures`, plán od brány podle toho, co kupci vědí),
+    pak vjezdy na mapy v pořadí času (tisíciny dne, `MerchantCaravan.milliDay`) a klíče. Výsledek
+    nezávisí na tom, po kolika dnech se krok pustí (test „po dnech = 30 dní naráz“). Fakta map jsou
+    z okamžiku kroku. Cena dne `CARAVAN_DAY_COINS` = `CARAVAN_DAY_KG` ÷ `MARKET.grainKgPerCoin`.
+  - **Vjezd na mapu**: napřed brod – stojí-li v ten den voda (`fordsClosedOn`; sídlo svým
+    `weather_seed`, prázdná mapa `cellWeatherSeed`) a karavana na mapě brodí řeku kostry
+    (`trailFords` – index spojení) nebo potok (`trailStreamFords` z krajiny přes port
+    `CellLandscapeLookup`, jen v den vody, výsledek v paměti po sídle či políčku –
+    `StepCaravansDeps.streamFords`, worker ji drží mezi koly) bez mostu (`fordBridges`), rozhodne
+    `decideAtFord`: čeká u kraje mapy do opadnutí vody (`waitUntil`), nebo se otočí a objede. Pak
+    mýto – vybírá nejstarší živá ves sídla (`collectorVillageId`; sídlo bez živé vsi zdarma):
+    `decideAtToll` zaplatí (`toll-paid` vybírající vsi), nebo se otočí (`caravan-turned`, nový plán
+    s `avoid` a `turnBack`); obojí si kupci zapamatují (`caravan_toll`, mapa zdarma záznam smaže).
+    Nakonec zastávka – `merchants-arrive` (klíč karavany, `foodDays` – celé dny cesty do vjezdu na
+    další mapu se zastávkou na plánu, bez ní do výstupní brány, nejméně 1) každé živé vsi mapy, jejíž
+    souhrn nese `caravanFacts` (ves se stezkou kostry). Čas mapy `facts.milliDays` (nejrychlejší ves
+    se stezkou, jinak den).
+  - **Návrhy Clauda:** karavana čeká u brodu na kraji mapy (mýto a zastávka až po opadnutí vody);
+    po otočení vjede zpět na mapu, kterou před chvílí projela, bez kontrol (mýto, brod, zastávka);
+    nejvýš 8 otočení za den (pojistka proti přelévání tam a zpět – pak zaplatí či počká); první krok
+    dopočte `CARAVAN_WARMUP_DAYS` (365) dní rozjezdu bez zápisů, mýt a povodní (karavany, které by
+    byly na cestě; svět spuštěný 1. 1. 500 začíná dnem 0).
+  - **Zápisy**: `ref` = `<klíč karavany>:<x,y>:<id vsi>:<druh>` – jedna zastávka, platba či otočení
+    karavany na mapě; zápisy jdou do schránek před uložením světa (pád mezi nimi den zopakuje se
+    stejnými `ref`). Den zápisu = den vjezdu (schránka ho posune na nespočítaný den vsi). Těla
+    `merchants-arrive`, `toll-paid`, `caravan-turned` v `core/inbox.ts` (`applyEvent` je zatím
+    přeskočí – použití Úloha 6).
+  - **Úložiště** (`packages/db/src/schema/merchant-caravan.ts`, migrace 0055, adaptér
+    `createCaravanRepository`): `merchant_caravan` (klíč, celý stav jako jsonb), `caravan_world`
+    (jeden řádek – `day`, `started_day` = den prvního kroku, od něj vsi kupce ze schránky –
+    Rozhodnutí plánu 11), `caravan_toll` (políčko, `coins`, `seen_day`). `saveDay` v jedné transakci
+    se zamčeným řádkem `caravan_world` – krok, který načetl jiný den (souběh dvou workerů), nic
+    nezapíše (`raced`). Fakta map `maps()` jedním dotazem `settlement` ⋈ `village` (aktivní sídla
+    s políčkem; ze souhrnu jen `caravanFacts` uložené verze).
+  - **Krajina pro potok** (`packages/server/src/caravan-landscapes.ts` – `createCaravanLandscapes`):
+    sídlo ze sdílené mezipaměti krajin, prázdná mapa `emptyCellTerrain` (krajina bez vrstvy
+    překážek, `application/cell-landscape.ts`).
+  - **Měření** 4. 12. 2026 (seed 500 001, rok po rozjezdu, prázdný svět, skript ve scratchpadu):
+    rozjezd 70 ms; den bez krajiny medián 1,8 ms (p90 2,4, max 7,8); den s krajinou kvůli potoku
+    60 dní v roce, medián 194 ms, max 703 ms (6 map); 111 krajin prázdných map za rok, ≈ 117 ms na
+    mapu; naráz na cestě 66–69 karavan.
+  - Testy `application/__tests__/step-caravans.test.ts` (svět v paměti `in-memory-caravans.ts`),
+    `packages/db/src/adapters/__tests__/caravan-repository.db.test.ts`.
+
 - **Mýto** (markets.md – Mýto a cesty karavan; Martin 2. 12. 2026: „Ať si ho určí hráč“; plán mostů
   2026-12-04 – Úloha 3, rozhodnutí 3 a 7): `TOLL.defaultCoins` 0 a `CARAVANS` (`people` 8, `animals` 8,
   `perYear` 100) v `rules/rules-merchants.ts`; `PREMIUM_VALUE.caravan` je pryč, `CARAVAN_DAY_KG`

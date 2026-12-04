@@ -376,6 +376,14 @@ export function caravanGatePoint(worldSeed: number, gate: number): CaravanPoint 
   return gateEntryPoint(caravanGraph(worldSeed), gate);
 }
 
+/**
+ * Mapy cesty za hranicí mezi sousedními branami `from` a `to` (`mapsToNext`, Rozhodnutí plánu 21 –
+ * den na mapu); brány, které sousední nejsou, null.
+ */
+export function caravanOutsideMaps(worldSeed: number, from: number, to: number): number | null {
+  return outsideMaps(caravanGraph(worldSeed), from, to);
+}
+
 /** Mapy úseku spojení v pořadí jízdy (bez `from`, s `to`); úsek za hranicí []. */
 export function caravanLegCells(worldSeed: number, leg: CaravanLeg): GridCell[] {
   if (leg.kind === 'outside') return [];

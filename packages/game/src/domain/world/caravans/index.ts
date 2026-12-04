@@ -18,6 +18,7 @@ export {
   CARAVAN_MAP_MILLI_DAYS,
   caravanGatePoint,
   caravanLegCells,
+  caravanOutsideMaps,
   caravanPlanCells,
   caravanPointCell,
   planCaravanRoute,

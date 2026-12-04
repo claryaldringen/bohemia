@@ -1,0 +1,487 @@
+import { dateOfDayIndex } from '../domain/calendar';
+import { CARAVAN_DAY_KG } from '../domain/landscape/premium/value';
+import {
+  FLOODED_FORDS,
+  MARKET,
+  fordsClosedOn,
+  type NewVillageEvent,
+  type VillageEventBody,
+} from '../domain/village';
+import type { GridCell } from '../domain/village/people/world-grid';
+import {
+  CARAVAN_MAP_MILLI_DAYS,
+  caravanDepartures,
+  caravanFordOpenFrom,
+  caravanGraph,
+  caravanOutsideMaps,
+  cellWeatherSeed,
+  decideAtFord,
+  decideAtToll,
+  planCaravanRoute,
+  trailFords,
+  trailStreamFords,
+  type CaravanDeparture,
+  type CaravanLeg,
+  type CaravanMapFacts,
+  type CaravanPlan,
+  type CaravanPoint,
+  type CaravanWorldView,
+} from '../domain/world';
+import type {
+  CaravanMapRow,
+  CaravanRepository,
+  CellLandscapeLookup,
+  MerchantCaravan,
+} from './caravans';
+import type { VillageInbox } from './inbox';
+
+// Krok světa dálkových karavan (markets.md – Mýto a cesty karavan; plán mostů 2026-12-04 –
+// Rozhodnutí plánu 1, 4–7, 9–11, 21–23, Úloha 5): odjezdy roku (`caravanDepartures`), pohyb po
+// mapách v tisícinách dne, mýto a zatopené brody na mapě, kam karavana vjíždí, a zápisy do schránek
+// vsí na trase. Den po dni a v jednom dni podle času vjezdu (a klíče) – výsledek nezávisí na tom,
+// po kolika dnech se krok pustí. Fakta map (mýta, vsi, rychlost) jsou ta z okamžiku kroku.
+
+/** Cena dne cesty karavany v mincích (Rozhodnutí plánu 3): jídlo a krmení dne ÷ kurz obilí. */
+export const CARAVAN_DAY_COINS = CARAVAN_DAY_KG / MARKET.grainKgPerCoin;
+
+/**
+ * První krok světa karavan dopočte tolik dní zpět bez zápisů, mýt a povodní – karavany, které by
+ * v tu chvíli byly na cestě (návrh Clauda; svět spuštěný 1. 1. 500 rozjezd nemá – den 0).
+ */
+export const CARAVAN_WARMUP_DAYS = 365;
+
+/** Kolikrát se karavana smí za den otočit – pojistka proti přelévání tam a zpět (návrh Clauda). */
+const MAX_TURNS_PER_DAY = 8;
+
+/** Strop paměti brodů přes potok (mapy) – pak se vyprázdní. */
+const STREAM_FORD_MEMORY_LIMIT = 50_000;
+
+export interface StepCaravansDeps {
+  readonly caravans: CaravanRepository;
+  readonly inbox: Pick<VillageInbox, 'post'>;
+  readonly worldSeed: number;
+  /** Krajina mapy pro brody přes potok – jen mapa na trase v den stojící vody. */
+  readonly cellLandscape: CellLandscapeLookup;
+  /**
+   * Paměť brodů přes potok mezi kroky (sídlo `s:<id>`, prázdná mapa `c:x,y`) – worker ji drží,
+   * krajina mapy se tak zjišťuje jednou. Chybí – jen na jeden krok.
+   */
+  readonly streamFords?: Map<string, boolean>;
+}
+
+export interface StepCaravansResult {
+  /** Spočtené dny (včetně); nic pozadu null. */
+  readonly days: { readonly from: number; readonly to: number } | null;
+  /** Karavany, které v kroku vjely do světa. */
+  readonly departed: number;
+  /** Karavany, které v kroku svět opustily. */
+  readonly gone: number;
+  /** Karavany na cestě po kroku. */
+  readonly active: number;
+  /** Zápisy do schránek vsí (i ty, které už ve schránce byly – `ref`). */
+  readonly posts: number;
+  /** Krajiny map zjišťované kvůli brodu přes potok. */
+  readonly landscapes: number;
+  /** Krok mezitím uložil někdo jiný – nic se neuložilo. */
+  readonly raced: boolean;
+}
+
+const cellKey = (c: GridCell): string => `${c.x},${c.y}`;
+const edgeKey = (leg: { block: GridCell; dir: 'E' | 'N' }): string =>
+  `${leg.block.x},${leg.block.y},${leg.dir}`;
+
+/** Co svět karavan ví o mapě se sídlem. */
+interface MapInfo {
+  readonly settlementId: string;
+  readonly weatherSeed: number | null;
+  readonly facts: CaravanMapFacts;
+  /** Vsi, kde karavana zastaví – živé se stezkou kostry (`caravanFacts` v souhrnu). */
+  readonly stops: readonly string[];
+}
+
+/**
+ * Fakta map ze sídel: mýto vybírá nejstarší živá ves (Rozhodnutí plánu 7 – sídlo bez živé vsi
+ * zdarma), čas přejezdu nejrychlejší ves se stezkou (Rozhodnutí plánu 2), most přes brody kterákoli.
+ */
+function mapInfos(rows: readonly CaravanMapRow[]): Map<string, MapInfo> {
+  const out = new Map<string, MapInfo>();
+  for (const row of rows) {
+    const live = row.villages.filter((v) => !v.asleep);
+    const collector = live[0]?.id ?? null;
+    const onTrail = live.flatMap((v) => (v.caravanFacts ? [{ id: v.id, ...v.caravanFacts }] : []));
+    const milliDays =
+      onTrail.length === 0
+        ? CARAVAN_MAP_MILLI_DAYS
+        : Math.max(1, Math.round(Math.min(...onTrail.map((v) => v.milliDays))));
+    out.set(cellKey(row.cell), {
+      settlementId: row.settlementId,
+      weatherSeed: row.weatherSeed,
+      facts: {
+        tollCoins: collector === null ? 0 : Math.max(0, Math.floor(row.tollCoins)),
+        collectorVillageId: collector,
+        milliDays,
+        fordBridges: onTrail.some((v) => v.fordBridges),
+      },
+      stops: onTrail.map((v) => v.id),
+    });
+  }
+  return out;
+}
+
+/** První bod úseku – první mapa spojení, nebo brána, od které jede za hranicí. */
+function legStart(leg: CaravanLeg): CaravanPoint {
+  if (leg.kind === 'outside') return { kind: 'gate', gate: leg.fromGate };
+  const forward = leg.to > leg.from;
+  return {
+    kind: 'trail',
+    block: leg.block,
+    dir: leg.dir,
+    index: leg.from + (forward ? 1 : -1),
+    forward,
+  };
+}
+
+/** Výsledek vjezdu na mapu: jede dál, zůstala (čeká, otočila se), nebo opustila svět. */
+type Entry = 'moved' | 'held' | 'gone';
+
+/** Jeden krok – karavany v paměti, zápisy a změny mýt. */
+class CaravanRun {
+  readonly active = new Map<string, MerchantCaravan>();
+  readonly goneKeys: string[] = [];
+  readonly posts: NewVillageEvent[] = [];
+  readonly changedTolls = new Map<string, number>();
+  departed = 0;
+  landscapes = 0;
+  private readonly live: CaravanWorldView;
+  private readonly bare: CaravanWorldView;
+  private readonly years = new Map<number, readonly CaravanDeparture[]>();
+  private readonly turns = new Map<string, number>();
+
+  constructor(
+    private readonly deps: StepCaravansDeps,
+    caravans: readonly MerchantCaravan[],
+    private readonly tolls: Map<string, number>,
+    private readonly maps: ReadonlyMap<string, MapInfo>,
+    private readonly streamFords: Map<string, boolean>,
+  ) {
+    for (const c of caravans) this.active.set(c.key, c);
+    const worldSeed = deps.worldSeed;
+    this.live = {
+      worldSeed,
+      dayCoins: CARAVAN_DAY_COINS,
+      facts: (cell) => maps.get(cellKey(cell))?.facts ?? null,
+      knownToll: (cell) => tolls.get(cellKey(cell)) ?? 0,
+    };
+    this.bare = { worldSeed, dayCoins: CARAVAN_DAY_COINS, facts: () => null, knownToll: () => 0 };
+  }
+
+  /** Den `day`: odjezdy, pak vjezdy na mapy v pořadí času a klíče. `quiet` – rozjezd bez zápisů. */
+  async day(day: number, quiet: boolean): Promise<void> {
+    this.turns.clear();
+    for (const d of this.departuresOn(day)) this.depart(d, quiet);
+    const end = (day + 1) * 1000;
+    for (;;) {
+      let next: MerchantCaravan | null = null;
+      for (const c of this.active.values()) {
+        if (c.milliDay >= end) continue;
+        if (
+          next === null ||
+          c.milliDay < next.milliDay ||
+          (c.milliDay === next.milliDay && c.key < next.key)
+        ) {
+          next = c;
+        }
+      }
+      if (next === null) return;
+      if ((await this.enter(next, quiet)) === 'gone') {
+        this.active.delete(next.key);
+        this.goneKeys.push(next.key);
+      }
+    }
+  }
+
+  private departuresOn(day: number): CaravanDeparture[] {
+    const year = dateOfDayIndex(day).year;
+    let list = this.years.get(year);
+    if (list === undefined) {
+      list = caravanDepartures(this.deps.worldSeed, year);
+      this.years.set(year, list);
+    }
+    return list.filter((d) => d.day === day);
+  }
+
+  /** Karavana vjede do světa – plán od brány podle toho, co kupci vědí (Rozhodnutí plánu 4). */
+  private depart(d: CaravanDeparture, quiet: boolean): void {
+    if (this.active.has(d.key)) return;
+    const plan = planCaravanRoute(
+      quiet ? this.bare : this.live,
+      { kind: 'gate', gate: d.fromGate },
+      d.toGate,
+    );
+    if (plan === null) return;
+    const caravan: MerchantCaravan = {
+      key: d.key,
+      fromGate: d.fromGate,
+      toGate: d.toGate,
+      plan,
+      leg: 0,
+      at: { kind: 'gate', gate: d.fromGate },
+      milliDay: d.day * 1000,
+    };
+    if (!this.startLeg(caravan)) return;
+    this.active.set(d.key, caravan);
+    this.departed++;
+  }
+
+  /** Bod na začátku úseku `leg`; nezbývá-li žádná mapa uvnitř, karavana svět opustila (false). */
+  private startLeg(c: MerchantCaravan): boolean {
+    const legs = c.plan.legs;
+    if (!legs.slice(c.leg).some((l) => l.kind === 'trail')) return false;
+    c.at = legStart(legs[c.leg]!);
+    return true;
+  }
+
+  private pathOf(leg: { block: GridCell; dir: 'E' | 'N' }): readonly GridCell[] {
+    const edge = caravanGraph(this.deps.worldSeed).edges.get(edgeKey(leg));
+    if (edge === undefined) throw new Error(`Spojení ${edgeKey(leg)} není v grafu karavan.`);
+    return edge.path;
+  }
+
+  private outsideMilliDays(leg: Extract<CaravanLeg, { kind: 'outside' }>): number {
+    return (caravanOutsideMaps(this.deps.worldSeed, leg.fromGate, leg.toGate) ?? 0) * 1000;
+  }
+
+  private milliDaysOf(cell: GridCell, quiet: boolean): number {
+    return quiet
+      ? CARAVAN_MAP_MILLI_DAYS
+      : (this.maps.get(cellKey(cell))?.facts.milliDays ?? CARAVAN_MAP_MILLI_DAYS);
+  }
+
+  /** Karavana vjíždí na `at` (mapu, nebo cestu za hranicí). */
+  private async enter(c: MerchantCaravan, quiet: boolean): Promise<Entry> {
+    const leg = c.plan.legs[c.leg]!;
+    delete c.waitUntil;
+    if (leg.kind === 'outside' || c.at.kind !== 'trail') {
+      if (leg.kind === 'outside') c.milliDay += this.outsideMilliDays(leg);
+      c.leg++;
+      return this.startLeg(c) ? 'moved' : 'gone';
+    }
+    const at = c.at;
+    const cell = this.pathOf(at)[at.index]!;
+    const day = Math.floor(c.milliDay / 1000);
+    const reentry = c.reentry === true;
+    delete c.reentry;
+    if (!quiet && !reentry) {
+      const ford = await this.atFord(c, at, cell, day);
+      if (ford !== 'moved') return ford;
+      const toll = this.atToll(c, at, cell, day);
+      if (toll !== 'moved') return toll;
+      this.stop(c, cell, day);
+    }
+    c.milliDay += this.milliDaysOf(cell, quiet);
+    if (at.index !== leg.to) {
+      c.at = { ...at, index: at.index + (leg.to > leg.from ? 1 : -1) };
+      return 'moved';
+    }
+    c.leg++;
+    return this.startLeg(c) ? 'moved' : 'gone';
+  }
+
+  /**
+   * Zatopený brod (Rozhodnutí plánu 6, 9; Martin 22.): brod řeky kostry na spojení (`trailFords`)
+   * nebo stezky přes potok (`trailStreamFords`) v den stojící vody bez mostu – počká do opadnutí,
+   * nebo objede, co je levnější. `moved` – projede.
+   */
+  private async atFord(
+    c: MerchantCaravan,
+    at: Extract<CaravanPoint, { kind: 'trail' }>,
+    cell: GridCell,
+    day: number,
+  ): Promise<Entry> {
+    const info = this.maps.get(cellKey(cell));
+    const weatherSeed = info ? info.weatherSeed : cellWeatherSeed(this.deps.worldSeed, cell);
+    if (!fordsClosedOn(weatherSeed, day) || info?.facts.fordBridges === true) return 'moved';
+    const river = trailFords(this.deps.worldSeed, at).includes(at.index);
+    const hasFord =
+      river || (FLOODED_FORDS.caravanStreams && (await this.streamFord(cell, info ?? null)));
+    const openFrom = caravanFordOpenFrom(this.live, cell, hasFord, weatherSeed, day);
+    if (openFrom <= day) return 'moved';
+    if (this.mayTurn(c)) {
+      const choice = decideAtFord(this.live, at, c.toGate, openFrom, day);
+      if (!choice.wait) return this.replan(c, choice.plan);
+    }
+    c.waitUntil = openFrom;
+    c.milliDay = openFrom * 1000;
+    return 'held';
+  }
+
+  /** Brod přes potok na stezce mapy – z krajiny mapy, jednou na sídlo či políčko. */
+  private async streamFord(cell: GridCell, info: MapInfo | null): Promise<boolean> {
+    const key = info ? `s:${info.settlementId}` : `c:${cellKey(cell)}`;
+    const known = this.streamFords.get(key);
+    if (known !== undefined) return known;
+    const landscape = await this.deps.cellLandscape(cell, info?.settlementId ?? null);
+    this.landscapes++;
+    const has = landscape !== null && trailStreamFords(landscape).length > 0;
+    if (this.streamFords.size >= STREAM_FORD_MEMORY_LIMIT) this.streamFords.clear();
+    this.streamFords.set(key, has);
+    return has;
+  }
+
+  /**
+   * Mýto (Rozhodnutí plánu 5 a 7; Martin 23. a 24.): vybírá nejstarší živá ves sídla. Zaplatí, když
+   * je cesta dál levnější než otočit se a objet, jinak se otočí – obojí ví vybírající ves
+   * a zapamatují si to všichni kupci. Mapa zdarma paměť smaže.
+   */
+  private atToll(
+    c: MerchantCaravan,
+    at: Extract<CaravanPoint, { kind: 'trail' }>,
+    cell: GridCell,
+    day: number,
+  ): Entry {
+    const key = cellKey(cell);
+    const facts = this.maps.get(key)?.facts;
+    const collector = facts?.collectorVillageId ?? null;
+    const toll = collector === null ? 0 : (facts?.tollCoins ?? 0);
+    if (collector === null || toll <= 0) {
+      this.remember(key, 0);
+      return 'moved';
+    }
+    const turn = this.mayTurn(c) && decideAtToll(this.live, at, c.toGate, toll) === 'turn';
+    this.remember(key, toll);
+    const plan = turn ? planCaravanRoute(this.live, at, c.toGate, { cell, turnBack: true }) : null;
+    this.post(collector, day, cell, {
+      kind: plan === null ? 'toll-paid' : 'caravan-turned',
+      key: c.key,
+      coins: toll,
+    });
+    return plan === null ? 'moved' : this.replan(c, plan);
+  }
+
+  /** Zastávka (Martin 15.): tržní den ve všech vsích mapy se stezkou kostry. */
+  private stop(c: MerchantCaravan, cell: GridCell, day: number): void {
+    const stops = this.maps.get(cellKey(cell))?.stops ?? [];
+    if (stops.length === 0) return;
+    const foodDays = this.foodDays(c);
+    for (const villageId of stops) {
+      this.post(villageId, day, cell, { kind: 'merchants-arrive', key: c.key, foodDays });
+    }
+  }
+
+  /**
+   * Dny cesty od vjezdu na mapu `at` do vjezdu na další mapu se zastávkou na plánu, bez další
+   * zastávky do výstupní brány (cesta za hranicí se nepočítá) – celé dny nahoru, nejméně 1
+   * (Rozhodnutí plánu 8 – na tolik kupci chtějí jídlo).
+   */
+  private foodDays(c: MerchantCaravan): number {
+    let milliDays = 0;
+    let first = true;
+    const legs = c.plan.legs;
+    for (let i = c.leg; i < legs.length; i++) {
+      const leg = legs[i]!;
+      if (leg.kind === 'outside') continue;
+      const path = this.pathOf(leg);
+      const step = leg.to > leg.from ? 1 : -1;
+      const start = i === c.leg && c.at.kind === 'trail' ? c.at.index : leg.from + step;
+      for (let j = start; step > 0 ? j <= leg.to : j >= leg.to; j += step) {
+        const cell = path[j]!;
+        if (!first && (this.maps.get(cellKey(cell))?.stops.length ?? 0) > 0) {
+          return Math.max(1, Math.ceil(milliDays / 1000));
+        }
+        first = false;
+        milliDays += this.milliDaysOf(cell, false);
+      }
+    }
+    return Math.max(1, Math.ceil(milliDays / 1000));
+  }
+
+  private mayTurn(c: MerchantCaravan): boolean {
+    return (this.turns.get(c.key) ?? 0) < MAX_TURNS_PER_DAY;
+  }
+
+  /**
+   * Otočení: nový plán od mapy, ze které karavana přijela (vjede na ni zpět bez kontrol), nebo
+   * cestou za hranicí k sousední bráně.
+   */
+  private replan(c: MerchantCaravan, plan: CaravanPlan): Entry {
+    this.turns.set(c.key, (this.turns.get(c.key) ?? 0) + 1);
+    c.plan = plan;
+    c.leg = 0;
+    if (!this.startLeg(c)) return 'gone';
+    if (c.at.kind === 'trail') c.reentry = true;
+    return 'held';
+  }
+
+  /** Mýto, jak ho kupci znají (Martin 23.) – změna se uloží. */
+  private remember(key: string, coins: number): void {
+    if ((this.tolls.get(key) ?? 0) === coins) return;
+    if (coins === 0) this.tolls.delete(key);
+    else this.tolls.set(key, coins);
+    this.changedTolls.set(key, coins);
+  }
+
+  private post(
+    villageId: string,
+    day: number,
+    cell: GridCell,
+    body: Extract<VillageEventBody, { kind: 'merchants-arrive' | 'toll-paid' | 'caravan-turned' }>,
+  ): void {
+    this.posts.push({
+      villageId,
+      day,
+      body,
+      ref: `${body.key}:${cellKey(cell)}:${villageId}:${body.kind}`,
+    });
+  }
+}
+
+/**
+ * Krok světa karavan do dneška (včetně): odjezdy z `caravanDepartures`, pohyb po dnech, mýto
+ * a brody, zápisy do schránek vsí na mapách, kam karavana vjede – `merchants-arrive` (všem vsím mapy
+ * se stezkou kostry), vybírající vsi `toll-paid` / `caravan-turned`. `ref` zápisu = klíč karavany,
+ * mapa, ves a druh – opakovaný krok nic nezdvojí. Zápisy jdou do schránek před uložením světa
+ * (pád mezi nimi zopakuje den s týmiž `ref`); souběžný krok uloží jen jeden (`saveDay`). První krok
+ * pamatuje svůj den (`startedDay` – Rozhodnutí plánu 11) a dopočte rozjezd bez zápisů.
+ */
+export async function stepCaravans(
+  deps: StepCaravansDeps,
+  today: number,
+): Promise<StepCaravansResult> {
+  const world = await deps.caravans.world();
+  if (world !== null && world.day >= today) {
+    return { days: null, departed: 0, gone: 0, active: 0, posts: 0, landscapes: 0, raced: false };
+  }
+  const startedDay = world?.startedDay ?? today;
+  const from = world === null ? Math.max(0, today - CARAVAN_WARMUP_DAYS) : world.day + 1;
+  const [caravans, tolls, rows] = await Promise.all([
+    world === null ? Promise.resolve([]) : deps.caravans.active(),
+    deps.caravans.knownTolls(),
+    deps.caravans.maps(),
+  ]);
+  const run = new CaravanRun(
+    deps,
+    caravans,
+    tolls,
+    mapInfos(rows),
+    deps.streamFords ?? new Map<string, boolean>(),
+  );
+  for (let day = from; day <= today; day++) await run.day(day, day < startedDay);
+  for (const event of run.posts) await deps.inbox.post(event);
+  const saved = await deps.caravans.saveDay({
+    fromDay: world?.day ?? null,
+    day: today,
+    startedDay,
+    caravans: [...run.active.values()],
+    gone: run.goneKeys,
+    tolls: run.changedTolls,
+  });
+  return {
+    days: { from, to: today },
+    departed: run.departed,
+    gone: run.goneKeys.length,
+    active: run.active.size,
+    posts: run.posts.length,
+    landscapes: run.landscapes,
+    raced: !saved,
+  };
+}

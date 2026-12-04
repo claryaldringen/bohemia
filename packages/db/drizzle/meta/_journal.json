@@ -379,6 +379,13 @@
       "when": 1796405693256,
       "tag": "0054_settlement_toll",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796412215151,
+      "tag": "0055_caravans",
+      "breakpoints": true
     }
   ]
 }

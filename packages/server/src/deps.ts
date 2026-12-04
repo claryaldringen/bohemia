@@ -16,6 +16,7 @@ import {
   createWarRepository,
   createCampaignRepository,
   createJourneyRepository,
+  createCaravanRepository,
   createKnowledgeRepository,
   createSuccessionCreditRepository,
   createNegotiationRepository,
@@ -54,6 +55,7 @@ import type {
   WarRepository,
   CampaignRepository,
   JourneyRepository,
+  CaravanRepository,
   KnowledgeRepository,
   DynastyDeps,
   SuccessionCreditRepository,
@@ -155,6 +157,8 @@ export interface GameDeps {
   campaigns: CampaignRepository;
   /** Výjezdy vojvody (`docs/code/journey.md`). */
   journeys: JourneyRepository;
+  /** Svět dálkových karavan kupců (`docs/code/village-trade.md` – Karavany kupců – svět). */
+  caravans: CaravanRepository;
   /** Znalost rodu – co muži při výjezdech viděli (`docs/code/journey.md` – Znalost rodu). */
   knowledge: KnowledgeRepository;
   /**
@@ -230,6 +234,7 @@ export function createGameDeps(
     disputes: createDisputeRepository(db),
     campaigns: createCampaignRepository(db),
     journeys: createJourneyRepository(db),
+    caravans: createCaravanRepository(db),
     knowledge: createKnowledgeRepository(db),
     atWar: (playerId, cell) => houseAtWarOn({ houses, settlements, wars }, playerId, cell),
     ending: {

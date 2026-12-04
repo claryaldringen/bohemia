@@ -306,6 +306,23 @@ export type VillageEventBody =
    */
   | { kind: 'nearby'; nearby: VillageNearby }
   /**
+   * Dálková karavana kupců vjela na mapu vsi (markets.md – Mýto a cesty karavan; plán mostů –
+   * Rozhodnutí plánu 1, 8; zapisuje svět karavan `stepCaravans`): tržní den kupců s klíčem `key`
+   * (`caravan:<rok vjezdu>:<i>`) a `foodDays` dní cesty do další vsi na její trase – na tolik chtějí
+   * obilí a seno. Použití Úloha 6 plánu (do té doby ves zápis jen přeskočí).
+   */
+  | { kind: 'merchants-arrive'; key: string; foodDays: number }
+  /**
+   * Karavana `key` zaplatila mýto `coins` mincí vybírající vsi (Rozhodnutí plánu 5 a 7). Použití
+   * Úloha 6 plánu.
+   */
+  | { kind: 'toll-paid'; key: string; coins: number }
+  /**
+   * Karavana `key` se kvůli mýtu `coins` otočila a jede jinudy (Rozhodnutí plánu 5) – jen pro panel
+   * mýta a kroniku. Použití Úloha 6 plánu.
+   */
+  | { kind: 'caravan-turned'; key: string; coins: number }
+  /**
    * Trh (markets.md – Rozhodnutí plánu 2, bod 6) – zprávy z odchozí schránky jiné vsi
    * (`VillageMail`): výprava přijela na trh vsi (`market-arrive` – `joinMarket`), výsledek trhu
    * pro výpravu, která se vrací domů (`market-result` – `applyMarketResult`), hotová zakázka
@@ -437,6 +454,11 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return receiveStranded(state, day, body);
     case 'nearby':
       return applyNearby(state, day, body.nearby);
+    case 'merchants-arrive':
+    case 'toll-paid':
+    case 'caravan-turned':
+      // svět karavan už zapisuje, ves je použije až s kupci jen z karavan (plán mostů – Úloha 6)
+      return [];
     default:
       return unknownBody(body);
   }

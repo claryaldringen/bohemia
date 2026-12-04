@@ -24,6 +24,7 @@ export {
   createJourneyRepository,
   createKnowledgeRepository,
   createTrailExitSource,
+  createCaravanRepository,
   createCampaignLock,
   CAMPAIGN_LOCK_NAMESPACE,
   createSuccessionCreditRepository,

@@ -33,6 +33,7 @@ import {
   cachedLandscapes,
   computePause,
   createCampaignCells,
+  createCaravanLandscapes,
   createGameDeps,
   createPlayerLocks,
   currentWorld,
@@ -134,6 +135,20 @@ async function main(): Promise<void> {
   // účinky přijatých jednání po pádu webu (audit A2): závislosti skládá `acceptanceDeps` stejně
   // jako přijetí ve webu; schránku, která vyčerpala pokusy, zapíše do logu
   const acceptances = { ...acceptanceDeps(gameDeps), log: (message: string) => log.warn(message) };
+
+  // svět dálkových karavan kupců (docs/code/village-trade.md – Karavany kupců – svět): brody přes
+  // potok si pamatuje mezi koly – krajina mapy se kvůli nim zjišťuje jednou
+  const caravans = {
+    caravans: gameDeps.caravans,
+    inbox: gameDeps.villages.inbox,
+    worldSeed: gameDeps.worldSeed,
+    cellLandscape: createCaravanLandscapes({
+      settlements: gameDeps.settlements,
+      landscapes: gameDeps.landscapes,
+      worldSeed: gameDeps.worldSeed,
+    }),
+    streamFords: new Map<string, boolean>(),
+  };
 
   const loop: LoopDeps = {
     world: currentWorld,
@@ -241,6 +256,7 @@ async function main(): Promise<void> {
             done: christianityMemory,
           },
           acceptances,
+          caravans,
         },
         input,
       ),

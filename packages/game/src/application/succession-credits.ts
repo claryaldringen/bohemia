@@ -9,6 +9,7 @@ import {
 import { expireNegotiations, type ExpireNegotiationsDeps } from './negotiation-expiry';
 import { deliverPendingAcceptances, type PendingAcceptanceDeps } from './negotiate';
 import { advanceChristianity, type ChristianityDeps } from './advance-christianity';
+import { stepCaravans, type StepCaravansDeps } from './step-caravans';
 import type { ActivityRepository } from './activity';
 import type { HouseRepository } from './houses';
 import type { InviteRepository } from './invites';
@@ -111,6 +112,11 @@ export type WorldTaskDeps = SuccessionCreditDeps & {
    * a schránka účinků): pomoc, výkupné, mír, obchod a kronika (`deliverPendingAcceptances`).
    */
   acceptances?: PendingAcceptanceDeps;
+  /**
+   * Svět dálkových karavan kupců (markets.md – Mýto a cesty karavan): krok do dneška
+   * (`stepCaravans`) – zápisy kupců, mýta a otočení do schránek vsí na trase.
+   */
+  caravans?: StepCaravansDeps;
 };
 
 /**
@@ -120,7 +126,8 @@ export type WorldTaskDeps = SuccessionCreditDeps & {
  * ať loňský dialog nenaroste; Svolání před propadnutím s koncem války), vypršení jednání, konec
  * týdne čekání nováčků (`expireNewcomerWaits`), roční los křesťanství (`advanceChristianity`),
  * lidé a mince z výsledků trhu pro zaniklé vsi zpět k hostiteli (`returnStrandedPeople`) a nakonec
- * účinky přijatých jednání po pádu webu (`deliverPendingAcceptances`). Schránky mají
+ * účinky přijatých jednání po pádu webu (`deliverPendingAcceptances`) a krok světa karavan
+ * (`stepCaravans`). Schránky a karavany mají
  * vlastní ochranu: selhání dřívější úlohy jejich doručení nezastaví a naopak – první chyba se
  * vyhodí až na konci (jako chyba jedné schránky nebo vsi v kole). Dřívější úlohy dál jdou za sebou
  * a chyba zastaví ty po ní – na pořadí závisí (jídlo domény po obnově zásilek, Odvody správce před
@@ -139,6 +146,13 @@ export async function runWorldTasks(
   if (deps.acceptances) {
     try {
       await deliverPendingAcceptances(deps.acceptances, input);
+    } catch (error) {
+      failure ??= error;
+    }
+  }
+  if (deps.caravans) {
+    try {
+      await stepCaravans(deps.caravans, input.today);
     } catch (error) {
       failure ??= error;
     }

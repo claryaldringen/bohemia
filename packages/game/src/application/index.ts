@@ -131,3 +131,5 @@ export * from './passages';
 export * from './passage';
 export * from './summons';
 export * from './protection';
+export * from './caravans';
+export * from './step-caravans';
