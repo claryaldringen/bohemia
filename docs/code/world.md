@@ -715,6 +715,27 @@ kostra jednou na popis (`createSkeletonCache`).
   (nová mezipaměť kostry a rysy každého známého políčka).
 - Testy: `domain/world/description/__tests__/describe.test.ts`.
 
+### Úložiště zpráv
+
+Port `WorldReportRepository` (`application/world-reports.ts`), adaptér `createWorldReportRepository`
+(`packages/db/src/adapters/world-report-repository.ts`), tabulka `house_world_report`
+(`packages/db/src/schema/world-report.ts`, migrace `0056_world_report`), v paměti
+`InMemoryWorldReports`; `GameDeps.worldReports`.
+
+- Řádek = zpráva rodu o políčku: `day`, `source`, `settlement` (jsonb snímek, null = nikdo),
+  `gist` (jsonb) a `gist_day` (odchylka úlohy 1 – den zprávy, z níž ráz je, když je starší než
+  `day`; bez něj by sloučení záviselo na pořadí). Klíč (rod, x, y); zánik rodu řádky smaže (cascade).
+  Zprávy jsou soukromé rodu – `ofHouse` čte jen jeho řádky.
+- `merge(houseId, reports)`: jedna transakce – napřed doména sloučí zprávy téže mapy ve vstupu
+  (`mergeCellReports`), řádky se založí (`ON CONFLICT DO NOTHING`), přečtou se `FOR UPDATE` v pevném
+  pořadí (x, y) a zapíšou sloučené dávkově (`ON CONFLICT DO UPDATE`, po 500). Souběžné zápisy téhož
+  rodu se neztratí a nezacyklí. Žádná herní logika v adaptéru.
+- `settlementsOn(cells)` – aktivní (nearchivované) sídla na políčkách s vsí
+  (`asleep`) a živým rodem držitele; `housesOfVillages(ids)` – rod živé vsi (pro kupce a okolí).
+- `snapshotsOn(deps, cells, today)` – snímky políček: vsi z `settlementsOn`, jméno pána přes
+  `entriesOf` + `publicHouseOf` (políčko bez vsi = null). Klíč `x,y`.
+- Testy: `application/__tests__/world-reports.test.ts`, `packages/db/src/adapters/__tests__/world-report-repository.db.test.ts`.
+
 ### Mapa světa (vývojový mód)
 
 Grafická mapa celého světa jen pro účet s `devMode` (Martin 4. 12. 2026: celý svět graficky vidí

@@ -23,6 +23,7 @@ export {
   createCampaignRepository,
   createJourneyRepository,
   createKnowledgeRepository,
+  createWorldReportRepository,
   createTrailExitSource,
   createCaravanRepository,
   createCampaignLock,
