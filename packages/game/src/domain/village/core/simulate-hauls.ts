@@ -49,6 +49,7 @@ import {
 } from '../crafts/cart-jobs';
 import {
   boatBeatsCart,
+  boatPiersKey,
   kilnBoatOffer,
   oreBoatOffer,
   stoneBoatOffer,
@@ -77,6 +78,7 @@ import {
   ORCHARD,
 } from '../rules';
 import type {
+  BoatDrive,
   BoatReach,
   CartKind,
   LogBoatReach,
@@ -86,6 +88,7 @@ import type {
   CraftCoverage,
   MasonCraft,
   Quarry,
+  StoredBoatDrive,
   VillageState,
   WorkshopActivity,
 } from '../types';
@@ -802,6 +805,27 @@ export function logsDemand(
 }
 
 /**
+ * Jízda člunu ke stejnému místu, kterou ves zná (uložená pro tatáž mola v provozu – `boatJobsDemand`,
+ * `boatOreDemand`), když ves čluny má; jinak null (poptávka po vozech jako bez člunů).
+ */
+function knownBoatDrive(
+  state: VillageState,
+  stored: StoredBoatDrive | undefined,
+): BoatDrive | null {
+  if ((state.boats?.length ?? 0) === 0 || !stored) return null;
+  return stored.piers === boatPiersKey(state) ? stored.drive : null;
+}
+
+/**
+ * Práce na jednotku bez vozu (poptávka po vozech): nošení, nebo člun, který ves má a veze levněji
+ * (null = člun nejede) – vůz pak ušetří jen to, co člun ne (boats.md – Zbytek podle vozů; návrh
+ * Clauda, Úloha 14: jinak by ves chtěla vůz na jízdy, které veze člun). Zrcadlo `withoutBoat`.
+ */
+function withoutCart(foot: number, boat: number | null): number {
+  return boat === null ? foot : Math.min(foot, boat);
+}
+
+/**
  * Jízdy pro rudu a hlínu, kdyby vozů bylo dost (wagons.md – Kolik vozů ves chce): ruda a hlína,
  * kterou dnes kovárny a hrnčíři odnesli z rudiště či hliniště v koších nebo přivezli vozem
  * (`workshops` – nošení a jízdy), proti jízdě se sedlákem a řemeslníkem (`oreCartOffer` – jízda
@@ -829,7 +853,12 @@ export function oreDemand(
     for (const f of fetch) {
       kg += f.cart ? f.manDays / offer.riderManDaysPerKg : f.manDays / footPerKg;
     }
-    const perKg = footPerKg - offer.manDaysPerKg - offer.riderManDaysPerKg;
+    const boat = oreBoatOffer(knownBoatDrive(state, site.boat), footPerKg, material);
+    const perKg =
+      withoutCart(footPerKg, boat ? boat.manDaysPerKg + boat.riderManDaysPerKg : null) -
+      offer.manDaysPerKg -
+      offer.riderManDaysPerKg;
+    if (boat && perKg <= EPSILON) continue;
     for (; kg > EPSILON; kg -= offer.maxKg) savings.push(Math.min(kg, offer.maxKg) * perKg);
   }
   return savings;
@@ -853,7 +882,11 @@ export function stoneDemand(state: VillageState, drives: () => CartDrives | null
     if (c.stoneCart === undefined)
       c.stoneCart = stoneCartDrive(state, source.quarry, source.to, all);
     const offer = stoneCartOffer(c.stoneCart, source.carryPerM3, source.breakPerM3);
-    if (offer) savings.push(offer.maxM3 * (offer.carryPerM3 - offer.crewPerM3));
+    if (!offer) continue;
+    const drive = knownBoatDrive(state, c.stoneBoat);
+    const boat = stoneBoatOffer(drive, source.carryPerM3, source.breakPerM3);
+    const perM3 = withoutCart(offer.carryPerM3, boat?.crewPerM3 ?? null) - offer.crewPerM3;
+    if (!boat || perM3 > EPSILON) savings.push(offer.maxM3 * perM3);
   }
   return savings;
 }
@@ -886,7 +919,10 @@ export function jobsDemand(
     if (kiln.cart === undefined) kiln.cart = kilnCartDrive(state, d.at, all);
     const footPerKg = basketManDaysPerKg(d.walkM, SMITH_SUPPLY.basketKg.charcoal);
     const offer = kilnCartOffer(kiln.cart, footPerKg);
-    if (offer) savings.push(Math.min(d.kg, offer.maxKg) * (footPerKg - offer.manDaysPerKg));
+    if (!offer) continue;
+    const boat = kilnBoatOffer(knownBoatDrive(state, kiln.boat), footPerKg);
+    const perKg = withoutCart(footPerKg, boat?.manDaysPerKg ?? null) - offer.manDaysPerKg;
+    if (!boat || perKg > EPSILON) savings.push(Math.min(d.kg, offer.maxKg) * perKg);
   }
   savings.push(...stoneDemand(state, input.drives));
   const origin = cartOrigin(state);
@@ -1058,6 +1094,17 @@ interface TaskBoat {
 }
 
 /**
+ * Dosah vozů, se kterým se počítá dosah člunu (boats.md – Vozí všechno, co vůz; čluny berou, co
+ * vozy nepobraly): jen ve vsi, která vozy má. Ves s ohradou volů, ale bez vozu (dvoukolák nebo
+ * čtyřkolák čeká na kování) veze člunem i tam, kam by vůz dojel – návrh Clauda (Úloha 14: ves
+ * na řece s volským spřežením bez vozu jinak člun skoro nepoužila). Dosah se přepočítá, až ves
+ * první vůz dostane (`BoatReach.carts`).
+ */
+function boatCartAccess(state: VillageState, access: CartAccess | null): CartAccess | null {
+  return (state.carts?.length ?? 0) > 0 ? access : null;
+}
+
+/**
  * Svoz úlohy dne člunem (boats.md – Vozí všechno, co vůz): odnos snopů na humno, seno a jablka ke
  * dvorci, osivo ode dvorce na díly (cíl `logArrivalPoint` – návrh Clauda); dosah se spočítá při
  * první úvaze o člunu a uloží u úlohy (`boatReach`, `seedBoatReach`). Jiná úloha null.
@@ -1066,9 +1113,10 @@ function taskBoat(
   state: VillageState,
   task: DayTask,
   landscape: Landscape,
-  access: CartAccess | null,
+  villageAccess: CartAccess | null,
   coverage: CraftCoverage | null,
 ): TaskBoat | null {
+  const access = boatCartAccess(state, villageAccess);
   const carts = access !== null;
   const stored = (
     old: BoatReach | undefined,
@@ -1237,14 +1285,15 @@ export function logBoatCandidates(
   obstacles: ObstacleLayer | null,
 ): LogHaul[] {
   const founding = foundingIndex(state);
-  const carts = access !== null;
+  const cartAccess = boatCartAccess(state, access);
+  const carts = cartAccess !== null;
   return state.constructions.flatMap((c) => {
     const wood = c.wood;
     if (!wood || c.done + EPSILON >= woodFellingCost(wood)) return [];
     if (constructionNeed(state, c, day, founding) <= 0) return [];
     if (!boatReachValid(state, wood.boatReach, carts)) {
       const dest = c.position ?? logArrivalPoint(state);
-      wood.boatReach = logsBoatReach(state, wood, landscape, obstacles, access, dest);
+      wood.boatReach = logsBoatReach(state, wood, landscape, obstacles, cartAccess, dest);
     }
     const reach = fellingHaulable(c, (wood.boatReach as LogBoatReach).trees);
     const haulable = haulAvailable(

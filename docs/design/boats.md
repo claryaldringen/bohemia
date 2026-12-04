@@ -78,6 +78,39 @@ upravené nebo vozové cestě je vůz rychlejší. Člun tedy šetří hlavně *
 a **voly** a vyhrává na cestách, kde náklad jede po proudu nebo kde vůz nemá cestu. Kdy jet člunem,
 rozhodnou vesničané sami podle práce (Pravidla).
 
+## Ověření (4. 12. 2026)
+
+Dva roky vsi u řeky kostry (`crafts/__tests__/boats-years.test.ts`, pomalé testy): ves, kterou
+12 let řídí správce (13 lidí, 9 polí, ohrada volů), má dvorec 40 m od řeky; dostane dílnu tesaře,
+hřivny na kování vozu, kamenický kostel s lomem na břehu ≈ 600 m po proudu a začne stavět molo.
+
+- **Molo** postavili vesničané za ≈ 10 týdnů (bez kostela a jeho lidí za ≈ 9 měsíců – staví jen
+  muži, co zbude po práci dne). Tesař udělal napřed čtyřkolák, ≈ 3 týdny po dokončení mola
+  **jeden člun**.
+- **Kámen:** vůz k lomu nedojede, bez mola se kámen nosí v nůších 600 m. Člun ho vozil 215 dní
+  ze dvou let; kostel s molem pokročil o ≈ 190 čd práce víc (≈ 26 %) – ušetřená práce šla
+  do vápna a základů. Rok člunů odhadl úsporu prvního člunu na ≈ 630 čd za rok (horní odhad –
+  plné dny člunu), druhého ≈ 1 čd – ves chce jeden člun (cena ≈ 2,2 čd za rok).
+- **Seno a snopy:** člun vozí jen místa, kam vůz nedojede a kde jde naložit u břehu – v sevřené
+  vsi u řeky za necelé dva roky 3 dny sena a 7 dní snopů. Táž ves bez kostela: 4 dny sena, 1 den
+  snopů a rok člunů ≈ 3,3 čd – sotva víc, než člun stojí.
+- **Vozy:** ves s molem chce vozů stejně jako bez mola (jeden čtyřkolák). Dopočet po dnech i po
+  náhodných kouscích přes 1. 11. dá týž stav jako vcelku; nikde NaN ani záporná zásoba; ves bez
+  mola nemá po člunech stopu. Vlkov (bez řeky) se nezměnil – zlatý otisk vsi.
+
+Ověření našlo dvě mezery, opravené jako **návrh Clauda**:
+
+1. Ves s ohradou volů, ale bez vozu (čtyřkolák čeká na kování), nechávala člunu jen místa, kam by
+   vůz dojel – člun stál, i když vůz neexistoval (úspora 1,8 čd za rok, ves člun nechtěla). Teď
+   člun ustoupí vozům, jen když je ves má.
+2. Poptávka po vozech počítala i jízdy, které veze člun levněji (uhlí, ruda, hlína, kámen) – ves
+   by chtěla vůz a voly navíc. Teď vůz ve vsi s čluny ušetří jen to, co ne člun (zrcadlo poptávky
+   po člunech).
+
+Otevřené: výpravy na trh a zásilky pánovi člunem se do roku člunů nepočítají – ves s jedním člunem,
+který odpluje na trh, ho doma postrádá, ale druhý kvůli tomu nechce. Výprava bere jen čluny doma
+a jinak jede po zemi, takže nic nezablokuje; ověření jedné vsi to nezměřilo (nemá sousedy).
+
 ## Rozhodnutí
 
 | Rozhodnutí                                                                                                   | Kdo                                                    |

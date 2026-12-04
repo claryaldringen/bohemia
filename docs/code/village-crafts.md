@@ -403,13 +403,18 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `StoneDay.boat`, `HaulWork.boat` → `LaborShare.boat` (bez `carts`); posádka z práce vsi
   (`DayAllocation.carting`), u kamene z práce stavby. Rok člunů: `boatJobsDemand` (uhlí, kámen –
   `dayCartJobs`) a `boatOreDemand` (ruda, hlína – `craftsDay`) – úspora člunu proti nošení, nebo
-  vozu, když ho ves má. Voda člunem ne – člun ji nepřiveze blíž než k nejbližšímu břehu, kam
-  domácnost chodí sama.
+  vozu, když ho ves má. Zrcadlově poptávka po vozech (`jobsDemand`, `stoneDemand`, `oreDemand`):
+  ve vsi s čluny vůz ušetří jen to, co ne člun (`withoutCart` – nošení, nebo známá jízda člunu
+  `knownBoatDrive` pro tatáž mola v provozu, když je levnější), jinak by ves chtěla vůz na jízdy,
+  které veze člun (návrh Clauda, Úloha 14). Ves bez člunů beze změny. Voda člunem ne – člun ji
+  nepřiveze blíž než k nejbližšímu břehu, kam domácnost chodí sama.
   **Čluny ve svozu** (`crafts/boat-hauls.ts`, Úloha 9): snopy, seno, jablka, osivo a klády –
   po vozech, jen na místa, kam vůz nedojede. `boatReachOf` – `BoatReach` (místa svozu jako u vozu:
   `cropHaulSpots`, `mowingHaulSpots`, `orchardHaulSpots`, stromy `fellingSpots` v `carts.ts`):
   místo do `BOATS.bankReachM` od přistání (klády do `CARTS.dragM`, `logsBoatReach` –
-  `LogBoatReach.trees`), kam vůz nedojede (`cartAccess` do `CARTS.reachM` / `CARTS.dragM`),
+  `LogBoatReach.trees`), kam vůz nedojede (`cartAccess` do `CARTS.reachM` / `CARTS.dragM` – jen
+  ve vsi, která vozy má, `boatCartAccess`; s ohradou volů bez vozu, který čeká na kování, veze
+  člun i tam, kam by vůz dojel – návrh Clauda, Úloha 14),
   kde člun ušetří práci – `boatCarrierManDays` (vůz `CARTS.carrierManDays` × poměr nákladu × poměr
   rychlosti tam a zpět k `TEAM_TRAVEL.speedMps`) proti veslaři a nošení od mola k cíli (díl cesty
   místo – cíl vzdušně, `bankShare`; návrh Clauda). Cíl: snopy na nejbližší humno, bez něj ke

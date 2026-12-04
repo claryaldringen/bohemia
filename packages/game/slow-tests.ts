@@ -19,4 +19,6 @@ export const SLOW_TESTS: readonly string[] = [
   'src/domain/village/trade/__tests__/market-slaves-years.test.ts',
   // zlato po tři roky (rýžovník, šperkař, mincovna od 950, kupci; kontrolní běh bez mincovny)
   'src/domain/village/trade/__tests__/market-gold-years.test.ts',
+  // ves u řeky s molem po dva roky (tesař dělá čluny, člun veze kámen, seno a snopy, po kouscích)
+  'src/domain/village/crafts/__tests__/boats-years.test.ts',
 ];

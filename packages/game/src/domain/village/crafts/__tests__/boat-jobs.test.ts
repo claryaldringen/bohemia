@@ -25,7 +25,7 @@ import { cartTripManDays, kilnCartOffer, type CartDrives } from '../cart-jobs';
 import { basketManDaysPerKg, dugBasketManDaysPerKg } from '../smith-supply';
 import { foundVillage } from '../../core/actions';
 import { advanceVillage } from '../../core/simulate';
-import { planCartJobs, planStoneCarts } from '../../core/simulate-hauls';
+import { planCartJobs, planStoneCarts, stoneDemand } from '../../core/simulate-hauls';
 import { newWorkshop } from '../crafts';
 import type { CartAccess } from '../carts';
 import { startChurch } from '../../buildings/church-build';
@@ -374,6 +374,35 @@ describe('čluny ve volbě jízd (kámen z lomu)', () => {
     const empty = { 'two-wheel': 0, 'four-wheel': 0, oxen: 0 };
     expect(planStoneCarts(s, empty, () => null, { left: 1 }, river)[0]!.boat).toBe(true);
     expect(planStoneCarts(s, empty, () => null, { left: 0 }, river)).toEqual([]);
+  });
+});
+
+describe('poptávka po vozech a čluny (kámen z lomu)', () => {
+  const cost = (s: VillageState): number =>
+    boatDrive(s, river, s.quarries![0]!, s.piers![0]!.position)!.downM;
+  // vůz jede k lomu o polovinu dál než člun – člun je levnější a jízdu veze on
+  const demand = (s: VillageState): number[] => stoneDemand(s, cartDrives(cost(s) * 1.5));
+
+  it('kámen, který veze člun levněji, vůz neušetří – ves kvůli němu vůz nechce (Úloha 14)', () => {
+    const s = churchVillage({ boats: 1 });
+    // jízdu člunu ves zná (uloží ji volba jízd)
+    planStoneCarts(s, fleet(), cartDrives(cost(s) * 1.5), { left: 1 }, river);
+    expect(church(s)!.stoneBoat?.drive).not.toBeNull();
+    expect(demand(s)).toEqual([]);
+  });
+
+  it('bez člunu, bez známé jízdy člunu nebo s molem mimo provoz – jako dřív', () => {
+    const walk = churchVillage({ boats: 0 });
+    const before = demand(walk);
+    expect(before).toHaveLength(1);
+    expect(before[0]!).toBeGreaterThan(0);
+    // člun bez uložené jízdy (první den po stavbě mola) – poptávka jako bez člunu
+    expect(demand(churchVillage({ boats: 1 }))).toEqual(before);
+    // jízda uložená pro jiná mola v provozu neplatí
+    const s = churchVillage({ boats: 1 });
+    planStoneCarts(s, fleet(), cartDrives(cost(s) * 1.5), { left: 1 }, river);
+    church(s)!.stoneBoat!.piers = '2';
+    expect(demand(s)).toEqual(before);
   });
 });
 
