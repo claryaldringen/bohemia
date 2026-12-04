@@ -8,7 +8,9 @@ rádlem](oxen.md) (seno), [obyvatelstvo](population.md) (hlad, hájení), [divok
 (škody na dílech), [obchod](trade.md) (sousedé), [les](forest.md) a [krajinu](landscape.md) (niva
 potoka). Čísla zdůvodňuje [rešerše](research/2026-10-27-disasters.md). Co níž není výslovně
 Martinovo (citace s datem), je návrh Clauda – Martin ho schválil v celku 27. 10. 2026
-(„všechny části“). **Výjimka:** sekce Nákazy a sarančata níž (dobytčí mor, mor, sarančata) je **návrh Clauda ze 4. 12. 2026, čeká na Martina**.
+(„všechny části“). **Výjimka:** sekce Nákazy a sarančata níž (dobytčí mor, mor, sarančata) je
+**schválená Martinem 4. 12. 2026 (otázky 1–5), otázky 6–8 čekají**; plán implementace:
+[2026-12-04-plagues.md](../superpowers/plans/2026-12-04-plagues.md).
 
 ## Proč
 
@@ -66,9 +68,9 @@ obchod se sousedy skutečnou zkoušku.
 | Povodeň potoka                | Kosmas si všímá povodní; seznam povodní od 1118                      | **1**                     |
 | Požár                         | hlad i po požáru zásob (Dvořáčková-Malá 2021)                        | **1** (Martin 27. 10.)    |
 | Smršť (tornádo)               | Kosmas, Vyšehrad 30. 7. 1119 (Brázdil 2020 – F3)                     | **1** (Martin 27. 10.)    |
-| Dobytčí mor                   | 10–14 nákaz 750–950, 809–810 (Newfield); 1319–1320 ≈ 62 % skotu      | návrh 4. 12. – níž        |
-| Sarančata                     | v Čechách až od 1338 (Brázdil), v Evropě 873 (Regino)                | návrh 4. 12. – níž        |
-| Epidemie lidí                 | Justiniánův mor v Bavorsku (6. st.), v Čechách nedoložen             | návrh 4. 12. – níž        |
+| Dobytčí mor                   | 10–14 nákaz 750–950, 809–810 (Newfield); 1319–1320 ≈ 62 % skotu      | **2** (Martin 4. 12.)     |
+| Sarančata                     | v Čechách až od 1338 (Brázdil), v Evropě 873 (Regino)                | **2** (Martin 4. 12.)     |
+| Epidemie lidí (mor)           | Justiniánův mor v Bavorsku (6. st.), v Čechách nedoložen             | **2** (Martin 4. 12.)     |
 | Chladná léta 536 – ≈ 660      | pozdně antická doba ledová (Büntgen 2016)                            | ne – bez pevných událostí |
 
 Martin, 27. 10. 2026: „Pojďme na požár“ (požár v první fázi, dobytčí mor ve druhé). „Přidej
@@ -375,11 +377,13 @@ Martin chce skutečnou pravděpodobnost, i když je velmi vzácná – žádné 
 
 ## Nákazy a sarančata – dobytčí mor, mor, sarančata (návrh 4. 12. 2026)
 
-Stav: **návrh Clauda, čeká na Martina** (otázky na konci sekce). Martin, 4. 12. 2026: „Pojďme
-udělat dobytčí mor, lidský mor i sarančata“ – dřív odložené (Cíle – ne-cíl). Platí dál: bez
-pevných historických událostí (Martin, 27. 10. 2026) a cíle a anti-cíle výš – ves i hráč se mohou
-připravit, pohroma je vidět a vysvětlit, nevyhladí ves za rok, proti každé jde něco udělat
-a vesničané reagují sami.
+Stav: **schváleno Martinem 4. 12. 2026 (otázky 1–5), 6–8 čekají** (Rozhodnutí a otázky na konci
+sekce; kde odpověď chybí, platí doporučení, v textu označené „návrh Clauda – čeká na Martina“).
+Plán implementace: [2026-12-04-plagues.md](../superpowers/plans/2026-12-04-plagues.md).
+Martin, 4. 12. 2026: „Pojďme udělat dobytčí mor, lidský mor i sarančata“ – dřív odložené (Cíle –
+ne-cíl). Platí dál: bez pevných historických událostí (Martin, 27. 10. 2026) a cíle a anti-cíle
+výš – ves i hráč se mohou připravit, pohroma je vidět a vysvětlit, nevyhladí ves za rok, proti
+každé jde něco udělat a vesničané reagují sami.
 
 ### Rešerše (4. 12. 2026)
 
@@ -413,13 +417,13 @@ a vesničané reagují sami.
   roky (vlastní odhad: dobytčí mor 1315–1319 ze střední Evropy do Anglie ≈ 1–3 km denně,
   sarančata 1338 z Uher do Bavor za 2–3 týdny ≈ 20 km denně).
 
-### Společné (návrh Clauda)
+### Společné (návrh Clauda; Martin 4. 12. 2026 – Otázky 1 a 5)
 
-- **Ne pevným rokem.** Mor má rok vzniku jako novinka – **prostřední rok 1347**, stejná křivka
-  a rozptyl jako novinky ([novinky](discoveries.md) – Pravidla 1), jen bez políčka a šíření po
-  mapách: od roku vzniku smí mor vstoupit do světa s karavanami (Otázka 1). Po schválení dostane
-  řádek v tabulce novinek. Dobytčí mor a sarančata jsou od začátku světa (doložené v 9. století –
-  u sarančat Otázka 5).
+- **Od začátku světa, bez novinky** (Martin 4. 12. 2026 – Otázka 1: „Ať je pravděpodonost moru
+  taková, že udeří každých zhruba 100 let“; Otázka 5: „ok“): mor, dobytčí mor i sarančata smějí
+  přijít kdykoli od 1. 1. 500 – žádný rok vzniku, žádný řádek v tabulce
+  [novinek](discoveries.md). Kdy a kudy přijdou, dá jen seed nákaz světa – bez pevných
+  historických událostí (Martin, 27. 10. 2026).
 - **Jak se šíří:** dobytčí mor a sarančata jako **vlna přes mapy** – čistá funkce, pro celou mapu
   stejně jako počasí kraje; mor **jen s lidmi** (karavany, výpravy, návštěvy). Novinky jdou mapou
   za rok, nákazy rychleji (měřítko výš).
@@ -434,18 +438,19 @@ a vesničané reagují sami.
 ### Dobytčí mor
 
 - **Jen skot** – krávy, telata a voli (Newfield: většinou skot; ovce jen 887, koně mají vlastní
-  nákazy – Otázka 7).
+  nákazy) – **návrh Clauda – čeká na Martina** (Otázka 7).
 - **Vlna:** do světa vstoupí z náhodného místa na hranici a šíří se **mapu za den** všemi směry do
   vzdálenosti, kterou dá seed – některé vlny jsou místní, některé přejdou celý svět jako 809–810.
-  **Cíl: mapa zažije dobytčí mor v průměru jednou za ≈ 40 let** (Newfield – v jádru franské říše
-  7–10 nákaz za 200 let, tedy jednou za 20–30 let; návrh je mírnější – Otázka 4). Kolik vln
-  a jak daleko doladí unit test na četnost.
+  **Cíl: mapa zažije dobytčí mor v průměru jednou za ≈ 40 let** (Martin 4. 12. 2026 – Otázka 4:
+  „ok“; Newfield – v jádru franské říše 7–10 nákaz za 200 let, tedy jednou za 20–30 let, hra je
+  mírnější). Kolik vln a jak daleko doladí unit test na četnost.
 - **Mapa je zamořená 60 dní** od příchodu vlny. **Skot se nakazí na pastvě** – ohrada, jejíž
   kusy se na zamořené mapě pasou, se nakazí (den ze seedu vsi v prvních 30 dnech). Nakažená ohrada
   nakazí ohrady skotu do 50 m (kusy se dotýkají přes plot) – **stáda v ohradách dál od sebe unikají**.
-- **Úhyn:** v nakažené ohradě uhyne **80 %** kusů během 3 týdnů, rovnoměrně po dnech (Slavin –
-  v nakažených stádech skoro všechno, celkem 62 %, protože část stád unikla). Uhynulý kus se
-  zahrabe – maso ani kůži nedá (Otázka 8).
+- **Úhyn:** v nakažené ohradě uhyne **80 %** kusů během 3 týdnů, rovnoměrně po dnech
+  (Martin 4. 12. 2026 – Otázka 4: „ok“; Slavin – v nakažených stádech skoro všechno, celkem 62 %, protože
+  část stád unikla). Uhynulý kus se zahrabe – maso ani kůži nedá (**návrh Clauda – čeká na
+  Martina**, Otázka 8).
 - **Vesničané reagují sami:** jakmile je dobytčí mor na jejich nebo sousední mapě (o den dřív, než
   dorazí), **nechají skot v ohradách na seně** – celé ohrady, napřed voly, pak krávy (pořadí jako
   u sena – [strava](diet.md), Skladba stáda), dokud seno vydrží. Co se do ohrady nevejde nebo na co
@@ -459,10 +464,14 @@ a vesničané reagují sami.
 
 ### Mor
 
-- **Odkud:** od roku vzniku (Společné) přijde do světa **vlna moru** v průměru jednou za **12 let**
-  (Justiniánův mor – 15–18 vln za ≈ 200 let; Čechy 1357–1363, 1380, 15. století). Vlna trvá rok
-  a **nakažená je každá čtvrtá karavana**, která v tom roce vjede hraničním průsmykem
-  ([obchod](markets.md) – Dálkové karavany; Otázka 3).
+- **Odkud:** od začátku světa (Společné) přijde **vlna moru do celého světa zhruba jednou za
+  100 let** (Martin 4. 12. 2026 – Otázka 1: „Ať je pravděpodonost moru taková, že udeří každých
+  zhruba 100 let“; na otázku, zda vlna do celého světa, nebo každá ves: „Pro celý svět“) – rok
+  vlny dá seed nákaz světa. Skutečné vlny byly častější (Justiniánův mor ≈ každých 12 let; Čechy
+  1357–1363, 1380, 15. století), hra je mírnější. Vlna trvá rok a **nakažená je každá čtvrtá
+  karavana**, která v tom roce vjede hraničním průsmykem ([obchod](markets.md) – Dálkové karavany;
+  Otázka 3: „ok“). Dál jde jen s lidmi, takže **ves ji chytí jen někdy** – ves na rušné stezce,
+  kudy jezdí víc karavan a výprav, častěji; ves na vedlejší stezce málokdy.
 - **Šíří se jen s lidmi.** Skupina lidí – karavana, obchodní výprava, nákup u sousedů, kovář
   souseda, výjezd vojvody, vojsko, správce, nevěsta, osadníci, zajatci – se **nakazí ve vsi, kde je
   mor**, a **nese ho 30 dní** (Dubrovník 1377 – tolik stačilo, aby se nákaza ukázala). Kde skupina
@@ -476,13 +485,15 @@ a vesničané reagují sami.
   domácnost je nemocná **14 dní** a nepracuje. Mor ve vsi skončí, když už není nemocná žádná
   domácnost (obvykle za 1–3 měsíce).
 - **Cíl tvrdosti:** ves s domy těsně u sebe ztratí ≈ třetinu lidí, ves s rozptýlenými dvorci
-  ≈ desetinu (Černá smrt 30–50 % tam, kde udeřila; opakované vlny ≈ 10 %). Ověří unit test na
-  testovacích vsích (Otázka 3).
-- **Vesničané reagují sami:** do vsi, o které ze zprávy vědí, že je v ní mor ([obchod](markets.md)
+  ≈ desetinu (Černá smrt 30–50 % tam, kde udeřila; opakované vlny ≈ 10 %). Martin 4. 12. 2026 –
+  Otázka 3 (Vlkov se 45 lidmi: domy u sebe ≈ 15 mrtvých, rozptýlené dvorce ≈ 5; ověřit testem):
+  „ok“. Ověří unit test na testovacích vsích.
+- **Vesničané reagují sami** (Otázka 2: „ok“): do vsi, o které ze zprávy vědí, že je v ní mor ([obchod](markets.md)
   – přehled vsí), nejezdí – na trh, pro řemeslníka ani s nevěstou. Karavana, která o moru ve vsi ví
   z doslechu (jako o mýtu), tam tržní den nedělá. Mrtvé pohřbí na **Hřbitově** – plný hřbitov
   zvedne úmrtnost jako dnes ([hřbitov](cemetery.md)).
-- **Zavřená ves** (hráč tlačítkem na dvorci, správce sám – Otázka 2): karavana projede bez tržního
+- **Zavřená ves** (Martin 4. 12. 2026 – Otázka 2: „ok“): zavře ji hráč tlačítkem na dvorci, ve vsi
+  pod správcem správce, když ví o moru do 3 map. Karavana projede bez tržního
   dne (mýto platí dál – vybírá se na cestě), ves nevysílá výpravy a nikoho nepřijme (cizí výpravy,
   kovář, sňatky, osadníci). **Vlastní lidé, kteří se vrátí, počkají 30 dní za vsí** – pro ves
   nepracují, pak vejdou (Dubrovník). Cena: žádný obchod ani nákupy u sousedů. Vojsko nepřítele se
@@ -493,8 +504,8 @@ a vesničané reagují sami.
 
 ### Sarančata
 
-- **Nálet:** v průměru jednou za **≈ 50 let** přiletí sarančata do světa z jedné strany hranice (ze
-  seedu) a táhnou jím **≈ 10 map za den**; na mapu přiletí mezi polovinou července a polovinou září
+- **Nálet:** od začátku světa (Martin 4. 12. 2026 – Otázka 5: „ok“) v průměru jednou za **≈ 50 let**
+  přiletí sarančata do světa z jedné strany hranice (ze seedu) a táhnou jím **≈ 10 map za den**; na mapu přiletí mezi polovinou července a polovinou září
   (1338: Bavorsko 7. 8., Tyrolsko 24. 8.; 1340 září). Na každou mapu roj **sedne s šancí 1/3** (ze
   seedu – jinde přeletí), takže mapa zažije nálet v průměru jednou za ≈ 150 let. Kde sedne, pokryje
   celou mapu (roj až 12 km², mapa ≈ 3,7 km²) – stejně pro všechny vsi mapy.
@@ -502,13 +513,14 @@ a vesničané reagují sami.
   otava) **−80 %**, pastvu **−80 %** do konce sezóny (stáda dřív na seno), letošní ovoce sadu
   a hrozny [vinic](wine.md) **−50 %**. Co je sklizené (snopy ve stohu, zrno v jámě, seno ve stohu),
   zůstává. Ozim bývá v srpnu sklizený – nejvíc trpí jař, otava a vinice. **Cíl:** nálet je pro ves
-  jako krutý rok – plná pojistka ho pokryje bez úmrtí hladem (Kalibrace – cíl 2).
-- **Líhně:** když léto nebylo deštivé, nechá roj v zemi vajíčka a **další rok v květnu a červnu** se
+  jako krutý rok – plná pojistka ho pokryje bez úmrtí hladem (Kalibrace – cíl 2; **návrh Clauda –
+  čeká na Martina**, Otázka 6).
+- **Líhně** (**návrh Clauda – čeká na Martina**, Otázka 6): když léto nebylo deštivé, nechá roj v zemi vajíčka a **další rok v květnu a červnu** se
   na mapě vylíhnou mladá sarančata – sežerou **−60 %** zeleného obilí, luk a pastvy. **Vesničané je
   sami vybíjejí** (příkopy, oheň, hole – všichni dospělí jako u hašení): škoda × (1 − odvedená
   práce ÷ potřebná práce), potřeba ≈ **1 člověkoden na hektar** polí a luk vsi. **Slepice** sezobou
   líhně na dílech do 100 m od obydlí – tam poloviční škoda (bavorské vsi 1338).
-- **Kolik let:** co se nevybije, v červenci vzlétne a na téže mapě sedne znovu – **nejvýš tři roky
+- **Kolik let** (**návrh Clauda – čeká na Martina**, Otázka 6): co se nevybije, v červenci vzlétne a na téže mapě sedne znovu – **nejvýš tři roky
   za sebou** (1338–1341, Jan z Viktringu); skončí dřív po deštivém létě nebo když ves líhně vybije
   celé.
 - **Příprava hráče:** pojistka zásob, ozim (sklizený před náletem), slepice, dost lidí na vybíjení;
@@ -541,25 +553,27 @@ a vesničané reagují sami.
 | Vybíjení líhní, slepice           | sarančata                   | ves sama               | nové |
 | Pojistka zásob, ozim              | sarančata, mor (méně rukou) | ves sama               | je   |
 
+### Rozhodnutí (Martin 4. 12. 2026)
+
+1. **Odkdy mor?** (možnosti: a) novinka s prostředním rokem 1347, b) i raná vlna 541–750,
+   c) kdykoli) – „Ať je pravděpodonost moru taková, že udeří každých zhruba 100 let“ → mor od
+   začátku světa bez novinky, vlna zhruba jednou za 100 let (místo návrhu jednou za 12 let
+   z Otázky 3). Na doplňující otázku, zda jednou za 100 let vlna do celého světa, nebo každá ves:
+   „Pro celý svět“ → vlna moru vjede do světa s karavanou a šíří se, ves ji chytí jen někdy
+   (rušná stezka častěji).
+2. **Kdo zavře ves?** (ves zavírá hráč tlačítkem na dvorci, ve vsi pod správcem správce, když ví
+   o moru do 3 map; vesničané sami jen nejezdí tam, kde o moru vědí) – „ok“.
+3. **Jak tvrdý mor?** (Vlkov 45 lidí – domy u sebe ≈ 15 mrtvých, rozptýlené dvorce ≈ 5; ověřit
+   testem) – „ok“. Četnost vln z této otázky (jednou za 12 let) nahradila Otázka 1.
+4. **Jak často dobytčí mor?** (jednou za ≈ 40 let na mapu, vezme 80 % skotu) – „ok“.
+5. **Sarančata od začátku světa?** (bez novinky, do světa jednou za ≈ 50 let, na mapu jednou za
+   ≈ 150 let) – „ok“.
+
 ### Otázky pro Martina (podle důležitosti, po jedné)
 
-1. **Odkdy mor?** Příklad: Vlkov v roce 700 – může mu karavana přinést mor? Justiniánův mor
-   (541 – ≈ 750) byl v Bavorsku, v Čechách doložen není; pak 600 let v Evropě mor nebyl a vrátil se 1347. Možnosti: (a) mor jako novinka s prostředním rokem 1347 – před ním nikdy; (b) i raná vlna
-   kolem 541–750 (vznik a zánik jako dvě novinky); (c) mor kdykoli se stejnou četností.
-   **Doporučení: (a)** – drží se dokladů pro Čechy a mladé vsi začátku světa nechá růst.
-2. **Kdo zavře ves?** Příklad: v sousední Lipnici je mor a za týden jede kolem karavana. Zavřít
-   Vlkov – bez trhu a výprav, vlastní lidé 30 dní za vsí – rozhodne hráč, nebo vesničané sami?
-   **Doporučení:** hráč tlačítkem na dvorci, za něj správce, když ví o moru do 3 map; vesničané sami
-   jen nejezdí tam, kde o moru vědí – zavřít ves stojí obchod a to je volba pána.
-3. **Jak tvrdý mor?** Příklad: Vlkov má 45 lidí – s domy u sebe by při moru přišel o ≈ 15,
-   s rozptýlenými dvorci o ≈ 5. Vlna jednou za 12 let, nakažená každá čtvrtá karavana toho roku.
-   **Doporučení:** nechat a ověřit testem; kdyby to bylo moc, ubrat četnost, ne smrtnost.
-4. **Jak často dobytčí mor?** Příklad: Vlkov má 40 krav a 8 volů; mor v květnu, kdy seno došlo,
-   vezme 80 % – zbyde 8 krav a 2 voli. Ve franské říši přišel jednou za 20–30 let, návrh je jednou
-   za ≈ 40 let na mapu. **Doporučení:** 40 let.
-5. **Sarančata od začátku světa?** V Čechách písemně až od 1338, ale v Evropě 873 a v 9. století;
-   české prameny před 1300 jsou řídké. **Doporučení:** od začátku (bez novinky) – do světa jednou
-   za ≈ 50 let, na mapu jednou za ≈ 150 let.
+Otázky 1–5 rozhodl Martin 4. 12. 2026 (výš). Do odpovědi platí doporučení – v pravidlech výš
+označené „návrh Clauda – čeká na Martina“.
+
 6. **Sarančata jako krutý rok, až tři roky za sebou?** Příklad: v srpnu sežerou Vlkovu jař
    a otavu (jako krutý rok), další dva roky se líhnou a vesničané je vybíjejí – čím víc lidí
    a slepic, tím menší škoda. **Doporučení:** ano.
@@ -843,6 +857,13 @@ Podrobně v [plánu](../superpowers/plans/2026-10-27-disasters.md).
 | Požár přeskakuje řetězově z každé stavby, která chytí (12 m 40 %, 6 m 70 %, zeleň ½, řetěz s vědry ho zastaví)              | Martin (27. 10. 2026)                                  |
 | Výška povodně společná pro celý kraj (tentýž potok) z počasí kraje; škody a 5letá ochrana po vsích                          | Martin (27. 10. 2026)                                  |
 | Čísla škod povodně a smrště; den povodně v kraji; co je zeleň, solitér, u vody, vyvýšené a svah                             | návrh Clauda                                           |
+| Mor, dobytčí mor a sarančata od začátku světa, bez novinky                                                                  | Martin (4. 12. 2026)                                   |
+| Mor: vlna do celého světa zhruba jednou za 100 let s karavanou (každá čtvrtá karavana roku vlny), dál jen s lidmi           | Martin (4. 12. 2026), čtvrtina karavan návrh Clauda    |
+| Ves zavře hráč tlačítkem na dvorci, pod správcem správce (mor do 3 map); vesničané sami nejezdí, kde o moru vědí            | Martin (4. 12. 2026: „ok“)                             |
+| Mor: Vlkov se 45 lidmi – domy u sebe ≈ 15 mrtvých, rozptýlené dvorce ≈ 5; ověřit testem                                     | Martin (4. 12. 2026: „ok“)                             |
+| Dobytčí mor jednou za ≈ 40 let na mapu, v nakažené ohradě 80 % skotu                                                        | Martin (4. 12. 2026: „ok“)                             |
+| Sarančata do světa jednou za ≈ 50 let, na mapu jednou za ≈ 150 let                                                          | Martin (4. 12. 2026: „ok“)                             |
+| Sarančata jako krutý rok a líhně až tři roky; dobytčí mor jen na skot; uhynulý skot se zahrabe                              | návrh Clauda – čeká na Martina                         |
 
 ## Otázky pro Martina – rozhodnuto 27. 10. 2026
 
