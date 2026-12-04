@@ -396,7 +396,7 @@ describe('advanceVillage – roční plán a sklizeň', () => {
     expect(advanceVillage(threshed, at(600, 11, 1), null).threshingSeason).toBeNull();
   });
 
-  it('1. 9. díl pod 70 % jde do přílohu, od 70 % se osévá dál, připravené čekají na řadě (fields.md – Přílohová soustava do roku 1100)', () => {
+  it('1. 9. díl pod 70 % jde do přílohu, od 70 % se osévá dál, připravené čekají na řadě (fields.md – Přílohová soustava do vzniku trojpolí)', () => {
     const day = at(600, 9, 1);
     const start = found(at(600, 6, 1));
     start.constructions = [];

@@ -19,7 +19,7 @@ import { FERTILITY } from '../../rules';
 import type { FieldPart, VillageState } from '../../types';
 import { createSeason, seasonCrop } from '../../core/year-plan';
 
-// Přílohová soustava do roku 1100 (fields.md, Martin 10. 11. 2026) a setí do konce okna (Osevní
+// Přílohová soustava do vzniku trojpolí (fields.md, Martin 10. 11. 2026) a setí do konce okna (Osevní
 // postup po dílech, 25. 10. 2026): co je na dílu na řadě, plodina dne a výběr dílů – čisté funkce.
 
 const at = (year: number, month: number, day: number): number => dayIndexOf({ year, month, day });

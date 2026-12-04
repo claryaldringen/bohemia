@@ -111,7 +111,7 @@ export const UNWEEDED_YIELD = 0.6; // neopletý díl dá 60 % (návrh Clauda, ka
 // dřív 2,5 %): z 0,59 na 0,95 za 8 let. Nouzově (Nouzový
 // osev) smí ves osít jen příloh aspoň na `emergencyMin` přirozené – Martin 19. 10. 2026: „ves
 // neoseje díly pod 40 % úrodnosti“ (díl na nule by se na 70 % vracel 28 let).
-// Přílohová soustava do roku 1100 (fields.md; Martin 10. 11. 2026): díl se osévá rok po roku, dokud
+// Přílohová soustava do vzniku trojpolí (fields.md; Martin 10. 11. 2026): díl se osévá rok po roku, dokud
 // jeho úrodnost před osevem neklesne pod `sowableMin` (odpočatý 95 → 83 → 71 → 59 % = 3 osevy),
 // pak leží ladem, dokud se neodpočine na `fallowReady` – počet osevů i délku přílohu dávají jen
 // tato čísla (žádný pevný sled plodin).

@@ -38,10 +38,10 @@ export const DISCOVERY_YEARS: Readonly<Record<Discovery, number>> = {
   vineyard: 850,
   // gold.md – Pravidla 3: mincovna
   mint: 950,
-  // fields.md – Přílohová soustava do roku 1100 (Martin 10. 11. 2026: „Od roku 1100 výš bude
+  // fields.md – Přílohová soustava do vzniku trojpolí (Martin 10. 11. 2026: „Od roku 1100 výš bude
   // možnost přejít na trojpolní systém“), christianity.md – Co křest rodu umožní: jen pokřtěný rod;
   // mechanika zatím není
-  threeField: 1100,
+  threeField: 1150,
   // gold.md, premium-landscapes.md (Martin 4. 12. 2026: „Hlubinné zlato dej od roku 1100“) – těžba
   // zatím není, rok jen do kalibrace krajiny
   deepGold: 1100,

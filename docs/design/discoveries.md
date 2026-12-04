@@ -15,6 +15,7 @@ citovaná s datem, ostatní návrh Clauda.
 - Martin 4. 12. 2026: „Udělej šíření po mapách. Nováček podle mě nebude mimo svět tak dlouho, aby
   nějaká novinka měla výrazné zpoždění“.
 - Martin 4. 12. 2026: „Hlubinné zlato dej od roku 1100“.
+- Martin 4. 12. 2026: „Trojpolní systém dej k roku 1150“.
 
 ## Novinky
 
@@ -30,7 +31,7 @@ později. Dřív to byl pevný rok, od kterého věc šla všude.
 | komorová hradba                    | 830            | [opevnění](fortifications.md)                                                      |
 | vinice                             | 850            | [víno](wine.md)                                                                    |
 | mincovna                           | 950            | [zlato](gold.md)                                                                   |
-| trojpolí (jen pokřtěný rod)        | 1100           | [křesťanství](christianity.md) – mechanika zatím není                              |
+| trojpolí (jen pokřtěný rod)        | 1150           | [křesťanství](christianity.md) – mechanika zatím není                              |
 | hlubinné zlato                     | 1100           | [prémiové krajiny](premium-landscapes.md) – těžba zatím není, rok jen do kalibrace |
 | kamenný most                       | 1130           | [mosty](bridges.md) – mechanika mostu zatím není                                   |
 
@@ -106,6 +107,7 @@ novinky)` (návrh Clauda; místa vzniku jsou různá, takže jen rok vzniku by t
 | Novinky jako objev křesťanství (roční los, exponenciální šance)                          | Martin, 4. 12. 2026 |
 | Šíření po mapách: rok na každý prstenec okolních map                                     | Martin, 4. 12. 2026 |
 | Nováček bez výrazného zpoždění – odříznutý zná novinku od vzniku                         | Martin, 4. 12. 2026 |
+| Trojpolí od roku 1150 (dřív 1100)                                                        | Martin, 4. 12. 2026 |
 | Hlubinné zlato od roku 1100                                                              | Martin, 4. 12. 2026 |
 | Dřevěný most 800, kamenný 1130                                                           | Martin, 4. 12. 2026 |
 | Políčko vzniku do 6 políček od středu světa, rok z tabulky − 299 + t                     | návrh Clauda        |

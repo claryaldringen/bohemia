@@ -475,7 +475,7 @@ describe('ves hospodaří podle domů', () => {
       old.map((s) => reachableShare(withCells(s), villageHoldings(withCells(s)))),
     );
     // ves seje všechny díly na řadě (fields.md – Osevní postup po dílech) – víc dílů i dál od domu;
-    // postup dílu (osevy do 70 %, pak příloh – fields.md, Přílohová soustava do roku 1100) nechá
+    // postup dílu (osevy do 70 %, pak příloh – fields.md, Přílohová soustava do vzniku trojpolí) nechá
     // blíž domu úhor (pastvinu), přes který se k osetým dílům dál chodí. Měří se obdělané díly
     // 31. 8. (25. 10. 2026: 0,146 proti 0,083 bez úseků; 0,49 v Úloze 3 měřilo 2. 9. přibrané
     // díly včetně neobdělaných, dřív se osévalo třikrát v řadě – 0,7). Ověření na Vlkově (plán

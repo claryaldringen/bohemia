@@ -1195,7 +1195,7 @@ export function sowingCapacity(
  * řadě v hospodářském roce od `day` (1. 9. po postupu dílů) – celé pořadí, ves chce zorat
  * všechno (návrh Clauda). První osev oběhu (odpočatý příloh, nový díl) se orá v podzimním okně
  * ozimu, díl v osevu kdykoli v oknech orby za rok – na podzim pod ozim nebo jař, na jaře pod jař
- * (fields.md – Přílohová soustava do roku 1100; návrh Clauda – páry jako za pevného sledu); výkon
+ * (fields.md – Přílohová soustava do vzniku trojpolí; návrh Clauda – páry jako za pevného sledu); výkon
  * páru `ploughCapacityPerDay` podle délky brázd dílů (`plannedFurrowEfficiency`); nejvýš tolik párů, kolik ves obslouží lidmi (`staffedPloughPairs`).
  * Přílohy 70–95 % (až po dílech na řadě) a nouzové (jen při nedostatku) nepočítá.
  */

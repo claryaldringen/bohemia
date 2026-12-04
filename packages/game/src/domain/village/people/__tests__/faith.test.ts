@@ -92,13 +92,13 @@ describe('víra', () => {
     expect(rodBaptized({ faith: { rodBaptizedDay: 3, nobles: baptizedNpc } })).toBe(true);
   });
 
-  it('trojpolí vyžaduje rok 1100 a pokřtěný rod', () => {
+  it('trojpolí vyžaduje rok 1150 a pokřtěný rod', () => {
     const jan1 = (year: number): number => dayIndexOf({ year, month: 1, day: 1 });
-    expect(threeFieldAllowed(jan1(1100) - 1, true, {})).toBe(false);
-    expect(threeFieldAllowed(jan1(1100), false, {})).toBe(false);
-    expect(threeFieldAllowed(jan1(1100), true, {})).toBe(true);
+    expect(threeFieldAllowed(jan1(1150) - 1, true, {})).toBe(false);
+    expect(threeFieldAllowed(jan1(1150), false, {})).toBe(false);
+    expect(threeFieldAllowed(jan1(1150), true, {})).toBe(true);
     // ves trojpolí zná podle své mapy (discoveries.md)
-    expect(threeFieldAllowed(jan1(1100), true, { discoveries: { threeField: 1120 } })).toBe(false);
+    expect(threeFieldAllowed(jan1(1170), true, { discoveries: { threeField: 1180 } })).toBe(false);
     expect(threeFieldAllowed(jan1(1090), true, { discoveries: { threeField: 1090 } })).toBe(true);
   });
 });

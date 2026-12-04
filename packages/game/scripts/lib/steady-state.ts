@@ -211,7 +211,7 @@ function lastSeasonIndex(segments: readonly WindowSegment[]): number {
 }
 
 /**
- * Ozim v ustálené přílohové soustavě (fields.md – Přílohová soustava do roku 1100): plodinu dostane
+ * Ozim v ustálené přílohové soustavě (fields.md – Přílohová soustava do vzniku trojpolí): plodinu dostane
  * díl podle prvního okna, ve kterém na něj ves práci dotáhne – žádný pevný sled, ozim smí být celý
  * osev. Kapacita jen omezuje, kolik ozimu ves stihne – díly, které se osévají dál (bez vrácení
  * přílohu), první, pak vrácené

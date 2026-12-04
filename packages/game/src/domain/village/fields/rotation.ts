@@ -18,7 +18,7 @@ import { logsFromClearedTrees } from '../forest/wood';
 import { woodMatureShare, woodTreesOnArea } from '../forest/woods';
 import { lateSpringCrop, seasonCrops, windowEndOf } from '../core/year-plan';
 
-// Přílohová soustava do roku 1100 (fields.md, Martin 10. 11. 2026: „od roku 500 do roku 1100 bude
+// Přílohová soustava do vzniku trojpolí (fields.md, Martin 10. 11. 2026: „od roku 500 do roku 1100 bude
 // přílohový systém“) a setí do konce okna (Osevní postup po dílech, 25. 10. 2026). Ves nemá roční
 // plán: díl se osévá rok po roku, dokud jeho úrodnost neklesne pod 70 %, pak leží ladem, dokud se
 // neodpočine na 95 % (`nextSowing`); plodinu dostane podle prvního okna, ve kterém na něj ves práci
@@ -31,7 +31,7 @@ const EPSILON = 1e-9;
 const KG_EPSILON = 1e-6;
 
 /**
- * Co je na dílu na řadě (fields.md – Přílohová soustava do roku 1100): `first` – první osev oběhu
+ * Co je na dílu na řadě (fields.md – Přílohová soustava do vzniku trojpolí): `first` – první osev oběhu
  * (čerstvě založený díl, příloh odpočatý aspoň na `FERTILITY.fallowReady`), `again` – díl
  * v osevu, který po sklizni smí dál (aspoň `FERTILITY.sowableMin` – osévá se rok po roku), `late`
  * – příloh 70–95 % (jen když běžné díly nestačí), `emergency` – příloh 40–70 % (nouzový osev),
@@ -69,7 +69,7 @@ export function springStartable(day: number): boolean {
 }
 
 /**
- * Obilí, které dnes začne na dílu na řadě (fields.md – Přílohová soustava do roku 1100, Plodina
+ * Obilí, které dnes začne na dílu na řadě (fields.md – Přílohová soustava do vzniku trojpolí, Plodina
  * podle prvního okna): každý díl na řadě (první osev, díl v osevu i po ozimu, příloh 70–95 %
  * a nouzový) ozim, dokud běží okno setí ozimu, potom jař – díl, na kterém setí ozimu do konce
  * října nezačne, se oseje na jaře jaří. Žádný předepsaný sled. Jinak null (okna zavřená, díl
@@ -547,7 +547,7 @@ export function withSowingRotation(state: VillageState): VillageState {
 type SequencedPart = FieldPart & { next?: 'spring' | 'winter' };
 
 /**
- * Převod na přílohovou soustavu (fields.md – Přílohová soustava do roku 1100, Starší vsi – návrh
+ * Převod na přílohovou soustavu (fields.md – Přílohová soustava do vzniku trojpolí, Starší vsi – návrh
  * Clauda): díl uložený s pevným sledem (`next` – po ozimu jař, po jaři ozim) se osévá dál, má-li
  * aspoň `FERTILITY.sowableMin`, a plodinu dostane podle prvního okna jako každý díl v osevu; díl
  * na řadě s menší úrodností jde ode dneška (`lastDay`) do přílohu. Zasetý díl jen ztratí `next`.

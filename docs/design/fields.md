@@ -1,6 +1,6 @@
 # Pole a jídlo vesnice
 
-> **Neplatné sekce** (Kolik ves oseje s podsekcemi Osev podle stravy, Osev podle zásob, Plynulejší osev, Osev podle růstu vsi a Osev navíc, dále přeškrtnuté odrážky o plánu osevu k 1. 9.) jsou přesunuty do [history/fields-history.md](history/fields-history.md). Odkazy „Osev podle …“ a „Kolik ves oseje“ v textu níž míří tam; platí osevní postup po dílech a přílohová soustava do roku 1100.
+> **Neplatné sekce** (Kolik ves oseje s podsekcemi Osev podle stravy, Osev podle zásob, Plynulejší osev, Osev podle růstu vsi a Osev navíc, dále přeškrtnuté odrážky o plánu osevu k 1. 9.) jsou přesunuty do [history/fields-history.md](history/fields-history.md). Odkazy „Osev podle …“ a „Kolik ves oseje“ v textu níž míří tam; platí osevní postup po dílech a přílohová soustava do vzniku trojpolí.
 
 Stav: schváleno 17. 10. 2026 (Martin). Týž den změna (Martin, po prvním prototypu): **pole se
 staví po čtvercích** – políčkách krajiny 15 × 15 m, jak je obvyklé v realtime strategiích – místo
@@ -300,7 +300,7 @@ Clauda**; implementace v `square-grid.ts` a `squares.ts` (jádro), ve scéně `f
   (testy a kalibrace beze změny); dopočet po kouscích dává totéž jako vcelku i s natočenými
   stavbami.
 
-### Přílohová soustava do roku 1100 (Martin 10. 11. 2026)
+### Přílohová soustava do vzniku trojpolí (Martin 10. 11. 2026)
 
 Stav: **Martin, 10. 11. 2026:** „Postupnými úpravami jsme podle mě omylem zavedli trojpolní systém
 místo přílohového“ – „Takže teď máme hybridní systém?“ – „Pojďme to udělat takto: od roku 500 do
@@ -358,8 +358,8 @@ díl se osévá, dokud dává, a pak leží ladem, dokud se neodpočine.
    pevným sledem (`FieldPart.next` – po ozimu jař, po jaři ozim) se osévá dál, má-li aspoň 70 %,
    a plodinu dostane podle prvního okna; díl na řadě pod 70 % jde ode dneška do přílohu. Zasetý
    díl jen ztratí `next`; ves bez `next` se nemění.
-8. **Od roku 1100 možnost trojpolí – návrh se připravuje** (novinka `threeField` s prostředním rokem
-   1100 – ves ji pozná podle své mapy, [novinky](discoveries.md); `threeFieldAllowed` – dnes se podle ní nic
+8. **Od vzniku trojpolí možnost přejít – návrh se připravuje** (novinka `threeField` s prostředním rokem
+   1150; Martin 4. 12. 2026: „Trojpolní systém dej k roku 1150“ – ves ji pozná podle své mapy, [novinky](discoveries.md); `threeFieldAllowed` – dnes se podle ní nic
    nepřepíná). Podmínkou je i pokřtěný rod (Martin 10. 11. 2026: „Také bude podmínkou k přechodu na trojpolní systém“ – [křesťanství](christianity.md)).
 
 **Krátký příloh ve Vlkově (ověřeno 10. 11. 2026):** v měření Vlkova 871–873 šlo ≈ 3 ha ročně
@@ -400,7 +400,7 @@ K otevřené otázce dílu, který nestihl ozim (Martin, 25. 10. 2026): „Jestl
 ozim, ať dostane ozim.“
 Pravidla jsou **návrh Clauda, schválený Martinem 25. 10. 2026**; podrobnosti, které v návrhu
 nebyly, jsou označené jako návrh Clauda. **Od 10. 11. 2026 platí místo pevného sledu na dílu
-(bod 1) [Přílohová soustava do roku 1100](#přílohová-soustava-do-roku-1100-martin-10-11-2026)**;
+(bod 1) [Přílohová soustava do vzniku trojpolí](#přílohová-soustava-do-vzniku-trojpolí-martin-10-11-2026)**;
 setí do konce okna, výběr dílů a ostatní body platí dál. Implementace podle plánu
 [2026-10-25-sowing-rotation](../superpowers/plans/2026-10-25-sowing-rotation.md).
 
@@ -431,7 +431,7 @@ Seno, dvě seče).
 
 1. **Postup dílu – co na něm poroste příště** (stav dílu, žádný roční plán):
    - **První osev oběhu** (od 10. 11. 2026 platí pro každý díl na řadě i díl v osevu –
-     Přílohová soustava do roku 1100, bod 2) – čerstvě založený díl a příloh odpočatý aspoň na
+     Přílohová soustava do vzniku trojpolí, bod 2) – čerstvě založený díl a příloh odpočatý aspoň na
      95 % přirozené (`FERTILITY.fallowReady`, Martin 24. 10. 2026): **ozim**, když na něj práce dojde v okně
      ozimu (vrácení přílohu, kopání nebo orba a setí září–říjen). Díl, na kterém setí ozimu do
      konce okna nezačne, se oseje na jaře **jaří**.
@@ -651,7 +651,7 @@ je v [history/fields-history.md](history/fields-history.md) – Kolik ves oseje.
 
 Výchozí osevní systém je přílohová soustava raných Slovanů (Martin). Pravidla (návrh Clauda):
 
-- **Osev** (platí znovu od 10. 11. 2026 – Přílohová soustava do roku 1100; 25. 10. – 10. 11. 2026
+- **Osev** (platí znovu od 10. 11. 2026 – Přílohová soustava do vzniku trojpolí; 25. 10. – 10. 11. 2026
   místo něj pevný sled ozim, jař, úhor – Osevní postup po dílech, bod 1):
   díl se osévá rok po roku, dokud jeho aktuální úrodnost neklesne pod **70 %**
   přirozené. Osetý rok ji sníží o 12 % přirozené, takže čerstvý díl se oseje **3 roky** po sobě
@@ -660,7 +660,7 @@ Výchozí osevní systém je přílohová soustava raných Slovanů (Martin). Pr
 - **Příloh (od 26. 10. 2026 obnova 5 bodů ročně):** ustálená ves síje odpočatý díl 3 roky
   (úrodnost 95 → 83 → 71 → 59 %, průměr osevu ustálené dráhy 0,85) a pak leží **7–8 let** (z 59–63 %
   na 95–99 %, průměr 7,2): pole **≈ 3,4× osevu** (`ROTATION_FACTOR` z ustálené dráhy 51 let / 15
-  osevů), oseto ≈ 29 % polí (od 10. 11. 2026 – Přílohová soustava do roku 1100, bod 3; 25. 10. – 10. 11. 2026 ozim a jař 95 → 83 → 71 % a 5 let ladem, pole 3,5× osevu; dřív 10 let ladem,
+  osevů), oseto ≈ 29 % polí (od 10. 11. 2026 – Přílohová soustava do vzniku trojpolí, bod 3; 25. 10. – 10. 11. 2026 ozim a jař 95 → 83 → 71 % a 5 let ladem, pole 3,5× osevu; dřív 10 let ladem,
   5,0× a ≈ 1/6). Martin 26. 10. 2026: „Teď si musíme vystačit s dvojpolím a zkalibrovat to,
   aby vesnice za normálních okolností nehladověla, protože až přidáme přírodní katastrofy, bude
   to hukot.“ a „Trojpolí teď řešit nebudeme, mělo by se začít postupně objevovat na konci 12. století.“ Zvolil **variantu 1** („Ok, pojďme do varianty 1“): obnova 0,025 → 0,05 ročně

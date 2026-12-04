@@ -265,7 +265,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
     `fieldPartName` („Zelený / Kvetoucí / Zralý len“, „Trhání lnu“), upozornění „Chybí len na oděv“,
     `/dev/buildings` pole **Len** (`FLAX_SHOWCASE_PHASES`).
 
-- **Přílohová soustava do roku 1100** (fields.md – Přílohová soustava do roku 1100, Martin 10. 11. 2026; nahrazuje pevný sled ozim → jař → úhor z 25. 10. 2026): `rotation.ts` –
+- **Přílohová soustava do vzniku trojpolí** (fields.md – Přílohová soustava do vzniku trojpolí, Martin 10. 11. 2026; nahrazuje pevný sled ozim → jař → úhor z 25. 10. 2026): `rotation.ts` –
   `nextSowing` (`first` čerstvý díl a příloh ≥ `fallowReady`, `again` díl v osevu – `ready`
   s `sownYears` > 0, `late` příloh 70–95 %, `emergency` 40–70 %, `rest`; díl v sezóně null),
   `sowingCropToday` (každý díl na řadě ozim, dokud běží okno setí ozimu, pak jař v oknech kopání

@@ -5,7 +5,7 @@ Stav: **implementováno 10. 11. 2026 (bez kostela – samostatné téma)**; schv
 Plán: [2026-11-10-christianity.md](../superpowers/plans/2026-11-10-christianity.md). Navazuje
 na [štěstí a posvátná místa](happiness.md), [hřbitov](cemetery.md),
 [vojvodovu rodinu](lord.md), [hradiště](hillfort.md), [příbuzenství a sňatky](kinship.md)
-a [pole](fields.md) (trojpolí od roku 1100).
+a [pole](fields.md) (trojpolí od vzniku novinky, prostřední rok 1150).
 
 Martin, 10. 11. 2026:
 
@@ -102,7 +102,7 @@ trojpolí, ale stojí ho vedlejší manželky a nespokojenost pohanů, když jim
   zastavět (bourání jako u ostatních staveb – [bourání](demolition.md)).
 - **Stavby z kamene** (Martin) – v první řadě **kostel**; další kamenné stavby přijdou s vlastními
   mechanikami.
-- **Trojpolí** (Martin): podmínkou přechodu je pokřtěný rod (a rok 1100 – [pole](fields.md)); rok
+- **Trojpolí** (Martin): podmínkou přechodu je pokřtěný rod (a rok novinky, prostřední 1150 – [pole](fields.md)); rok
   je od 4. 12. 2026 prostřední rok novinky – ves trojpolí pozná podle své mapy
   ([novinky](discoveries.md)).
 - **Žádné nové modly a svatyně** (Martin 16. 11. 2026: „po křtu už nelze stavět pohanské svatyně

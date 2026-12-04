@@ -71,7 +71,7 @@ function steadyPath(): SteadyPath {
 const STEADY_PATH = steadyPath();
 
 /**
- * Oběh odpočatého dílu podle přílohové soustavy (fields.md – Přílohová soustava do roku 1100) –
+ * Oběh odpočatého dílu podle přílohové soustavy (fields.md – Přílohová soustava do vzniku trojpolí) –
  * průměr na jeden oběh ustálené dráhy (`steadyPath`): dnes 3 osevy (95 → 83 → 71 → 59 %) a příloh
  * zpět na 95 % 7–8 let (průměr 7,2 při obnově 5 bodů ročně).
  */
