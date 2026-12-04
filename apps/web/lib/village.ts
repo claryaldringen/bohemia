@@ -64,6 +64,7 @@ import {
   fillFortificationMoat,
   upgradeFortificationGate,
   placeSacredBuilding,
+  placeBridge,
   placePier,
   placeThreshingFloor,
   placeQuarry,
@@ -104,6 +105,7 @@ import {
   type VillageState,
   type VillageRepository,
   type VillageResult,
+  type BridgeKind,
   type PenSpecies,
   type FortKind,
   type FortTop,
@@ -770,6 +772,20 @@ export function placePierForPlayer(
 ): Promise<VillageActionResult> {
   return actOn(playerId, villageId, 'placePier', (ctx) =>
     placePier(
+      { villages: villages() },
+      { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day, ...input },
+    ),
+  );
+}
+
+/** Most přes vodní tok (bridges.md). */
+export function placeBridgeForPlayer(
+  playerId: string,
+  villageId: string,
+  input: { bridge: BridgeKind; x: number; z: number; turnDeg: number },
+): Promise<VillageActionResult> {
+  return actOn(playerId, villageId, 'placeBridge', (ctx) =>
+    placeBridge(
       { villages: villages() },
       { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day, ...input },
     ),

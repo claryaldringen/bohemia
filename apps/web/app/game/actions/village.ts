@@ -18,6 +18,7 @@ import {
   placeVineyardForPlayer,
   placePenForPlayer,
   placeSacredForPlayer,
+  placeBridgeForPlayer,
   placePierForPlayer,
   placeThreshingFloorForPlayer,
   placeQuarryForPlayer,
@@ -57,6 +58,7 @@ import {
   parsePlaceVineyardInput,
   parsePlacePenInput,
   parsePlaceSacredInput,
+  parsePlaceBridgeInput,
   parsePlaceThreshingFloorInput,
   parsePlaceChurchInput,
   parseOrderQuarryingInput,
@@ -206,6 +208,14 @@ export async function placeThreshingFloor(input: unknown): Promise<VillageAction
  */
 export async function placePier(input: unknown): Promise<VillageActionResult> {
   return villageAction(input, parsePlaceThreshingFloorInput, placePierForPlayer);
+}
+
+/**
+ * Stavba mostu (bridges.md): `{ villageId, bridge, x, z, turnDeg }` – klik na vodu a natočení;
+ * osu a konce dopočítá server a umístění ověří (`checkBridgePlacement`).
+ */
+export async function placeBridge(input: unknown): Promise<VillageActionResult> {
+  return villageAction(input, parsePlaceBridgeInput, placeBridgeForPlayer);
 }
 
 /** Hráč zahájí stavbu lomu na skalním výchozu (fortifications.md – Kámen); server místo ověří. */

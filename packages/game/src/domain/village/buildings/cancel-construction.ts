@@ -40,6 +40,7 @@ const CANCELLABLE: ReadonlySet<ConstructionKind> = new Set([
   'pen',
   'threshing-floor',
   'pier',
+  'bridge',
   'road',
   'fortification',
   // zrušené bourání: stavba zůstane opuštěná (demolition.md – Bourání)

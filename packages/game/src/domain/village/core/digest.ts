@@ -7,7 +7,7 @@ import { isStewardOn } from '../steward/steward-state';
 import { hungerLevel, type HungerLevel } from './summary';
 import { threshingStatus } from '../fields/threshing';
 import { openTripKeys } from '../trade/market';
-import { trailCrossingMilliDays } from '../trade/trail-crossing';
+import { trailCrossingMilliDays, trailFordsBridged } from '../trade/trail-crossing';
 import { trailExitsOf, type TrailExit } from '../trade/trail-exits';
 import type { ChronicleEvent } from '../types/types-chronicle';
 import type { DisasterState, FloodRecord } from '../types/types-disasters';
@@ -117,7 +117,7 @@ export interface VillageDigest extends LineFacts {
   /**
    * Fakta mapy pro karavany (`trailCrossingMilliDays` vozy – markets.md, plán mostů, mýta a karavan,
    * Úloha 4): čas přejezdu stezky kostry přes mapu v tisícinách dne (1000 = vyšlapaná) a jestli
-   * brody osy stezky stojí pod mostem (`fordBridges` je do mostů – Úloha 10 – vždy false). Chybí =
+   * všechny brody osy stezky stojí pod mostem (`fordBridges` – `trailFordsBridged`, Úloha 10). Chybí =
    * ves bez stezky kostry, nebo souhrn uložený dřív; verze tvaru se nemění.
    */
   caravanFacts?: { milliDays: number; fordBridges: boolean };
@@ -155,7 +155,9 @@ function caravanFactsOf(
   state: VillageState,
 ): { caravanFacts: NonNullable<VillageDigest['caravanFacts']> } | null {
   const milliDays = trailCrossingMilliDays(state, 'cart');
-  return milliDays === null ? null : { caravanFacts: { milliDays, fordBridges: false } };
+  return milliDays === null
+    ? null
+    : { caravanFacts: { milliDays, fordBridges: trailFordsBridged(state) } };
 }
 
 /** Souhrn vsi ze stavu – jen čte stav. */

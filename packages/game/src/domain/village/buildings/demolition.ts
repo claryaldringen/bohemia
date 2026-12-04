@@ -4,6 +4,7 @@ import { cloneState } from '../core/clone';
 import { BUILD_COSTS } from './costs';
 import { demolitionOf } from './disused';
 import { vacateDwelling } from '../people/displaced';
+import { bridgePosition } from '../bridges/bridge';
 import { PEN } from '../livestock/oxen';
 import { occupants } from '../people/people';
 import { returnConstructionWood } from '../people/relocation';
@@ -11,6 +12,8 @@ import { orchardAreaM2, orchardSquareCenter } from './orchard';
 import { vineyardAreaM2 } from './vineyard';
 import {
   DEMOLITION,
+  WOODEN_BRIDGE,
+  bridgeLengthM,
   DWELLING_TREES,
   GRAIN_PITS,
   HUMNO,
@@ -50,7 +53,10 @@ export const ALREADY_DEMOLISHING = 'Stavba se už bourá.';
 export { DEMOLISHING } from './structure-use';
 
 /** Cena stavby z nabídky (člověkodny) a počet stromů, ze kterých je. */
-function buildPrice(target: Target): { laborManDays: number; trees: number } {
+function buildPrice(target: Exclude<Target, { structure: 'bridge' }>): {
+  laborManDays: number;
+  trees: number;
+} {
   if (target.structure === 'dwelling') {
     const d = target.item;
     if (d.workshop) {
@@ -93,7 +99,7 @@ function buildPrice(target: Target): { laborManDays: number; trees: number } {
 }
 
 /** Stav stavby 0–1 v den `day` (obydlí `condition`, ostatní chátrání). */
-function conditionOf(target: Target, day: number): number {
+function conditionOf(target: Exclude<Target, { structure: 'bridge' }>, day: number): number {
   if (target.structure === 'dwelling') return Math.max(0, Math.min(1, target.item.condition));
   if (
     target.structure === 'threshing-floor' ||
@@ -110,6 +116,7 @@ function conditionOf(target: Target, day: number): number {
 
 /** Kde stavba stojí (pro hromadu klád a místo práce). */
 function placeOf(target: Target): { x: number; z: number } {
+  if (target.structure === 'bridge') return bridgePosition(target.item.ends);
   if (target.structure === 'pen' || target.structure === 'grain-pit') {
     return { x: target.item.x, z: target.item.z };
   }
@@ -135,6 +142,14 @@ export function demolitionCost(
 ): { laborManDays: number; logs: number } | null {
   const target = targetOf(state, ref);
   if (!target) return null;
+  // most se strhne za `teardownManDaysPerM` na metr a klády se nevrací (bridges.md – Kdo smí most
+  // zničit; Rozhodnutí plánu 16)
+  if (target.structure === 'bridge') {
+    return {
+      laborManDays: WOODEN_BRIDGE.teardownManDaysPerM * bridgeLengthM(target.item.ends),
+      logs: 0,
+    };
+  }
   const price = buildPrice(target);
   return {
     laborManDays: DEMOLITION.laborShare * price.laborManDays,
@@ -152,6 +167,8 @@ export function demolitionBlock(
   if (!target) return STRUCTURE_MISSING;
   if (demolitionOf(state, ref)) return ALREADY_DEMOLISHING;
   if (isManorTarget(state, target)) return MANOR_STAYS;
+  // most se neopouští – strhne se rovnou, i hotový (bridges.md)
+  if (target.structure === 'bridge') return null;
   // hřbitov zbourá (zaorá) jen pokřtěný rod, a to plný nebo nepoužívaný (christianity.md)
   if (target.structure === 'cemetery') {
     return cemeteryMayGo(state, target.item, day) ? null : CEMETERY_IN_USE;
@@ -168,7 +185,9 @@ export function demolitionBlock(
 export function startDemolition(next: VillageState, day: number, ref: UsableRef): void {
   const target = targetOf(next, ref);
   if (!target || demolitionOf(next, ref)) return;
-  if (target.item.disusedDay === undefined) beginDisuse(next, day, ref);
+  if (target.structure !== 'bridge' && target.item.disusedDay === undefined) {
+    beginDisuse(next, day, ref);
+  }
   const cost = demolitionCost(next, ref, day);
   if (!cost) return;
   const at = placeOf(target);
@@ -227,6 +246,12 @@ export function finishDemolition(
   }
   const logs = demolitionCost(next, ref, day)?.logs ?? 0;
   const at = placeOf(target);
+  if (target.structure === 'bridge') {
+    // stržený most zůstane v seznamu se `goneDay` a `torn` (kronika, účet mostů); klády se nevracejí
+    target.item.goneDay = day;
+    target.item.gone = 'torn';
+    return { day, kind: 'structure-demolished', structure: ref.structure, id: ref.id, logs: 0 };
+  }
   if (target.structure === 'dwelling') {
     // zemnice uhlíře u milíře se nebourá – zůstane opuštěná (workshops.md – Uhlíř – zemnice
     // u milíře)

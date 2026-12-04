@@ -2,6 +2,7 @@ import {
   BAD_YEAR_KINDS,
   FORCED_DISASTER_KINDS,
   type BadYearKind,
+  type BridgeKind,
   type ForcedDisasterKind,
   CRAFTS,
   DIRECTIONS,
@@ -428,6 +429,19 @@ export function parsePlaceThreshingFloorInput(value: unknown): { position: Posit
   return position !== null ? { position } : null;
 }
 
+/** Vstup stavby mostu `{ bridge, x, z, turnDeg }` (bridges.md): druh, klik na vodu a natočení; jinak null. */
+export function parsePlaceBridgeInput(
+  value: unknown,
+): { bridge: BridgeKind; x: number; z: number; turnDeg: number } | null {
+  if (!isRecord(value)) return null;
+  const bridge = value.bridge === 'wood' || value.bridge === 'stone' ? value.bridge : null;
+  const { x, z, turnDeg } = value;
+  if (bridge === null) return null;
+  if (typeof x !== 'number' || typeof z !== 'number' || typeof turnDeg !== 'number') return null;
+  if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(turnDeg)) return null;
+  return { bridge, x, z, turnDeg };
+}
+
 const CHURCH_TYPES: readonly ChurchType[] = ['chancel', 'basilica', 'apse', 'rotunda'];
 
 /** Kladné konečné číslo (m), jinak null. */
@@ -692,6 +706,7 @@ const USABLE_STRUCTURES: readonly UsableStructure[] = [
   'orchard',
   'vineyard',
   'cemetery',
+  'bridge',
 ];
 
 /**

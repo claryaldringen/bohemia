@@ -38,6 +38,7 @@ import { copyPlot, relocationPlot } from '../buildings/plots';
 import { isManorType, manorTypeOn } from '../buildings/log-house';
 import { finishThreshingFloor } from '../fields/threshing-floors';
 import { finishPier } from '../boats/pier';
+import { finishBridge } from '../bridges/bridge';
 import { finishFortification, workFortification } from '../fortification/state/fortifications';
 import { type ConstructionWork } from './labor-report';
 import { isOrchardPlanted, orchardPlantingNeed, plantOrchard } from '../buildings/orchard';
@@ -594,6 +595,12 @@ export function finishConstructions(
     if (c.kind === 'pier') {
       // dostavěné molo – kotviště člunů (boats.md – Molo)
       finishPier(state, c, day);
+      state.chronicle.push(finishedEvent(day, c, null));
+      continue;
+    }
+    if (c.kind === 'bridge') {
+      // dostavěný most – od dne dostavění po něm jde chodit a jezdit (bridges.md)
+      finishBridge(state, c, day);
       state.chronicle.push(finishedEvent(day, c, null));
       continue;
     }

@@ -83,6 +83,8 @@ export type LandTaker =
   | 'threshing-floor'
   /** Molo (boats.md – Molo). */
   | 'pier'
+  /** Most (bridges.md). */
+  | 'bridge'
   /** Val s příkopem (fortifications.md – Obvod: val díl pole nebo sadu pod sebou vezme). */
   | 'fortification'
   /** Kostel s hřbitůvkem (churches.md – Stavba). */

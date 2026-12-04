@@ -75,9 +75,11 @@ import { PAGAN_PLACES_FORBIDDEN, rodBaptized } from '../people/faith';
 import { hasShrine, recordSpared, validateSpared, type SparedSacred } from '../people/sacred';
 import { planThreshingFloorWood, threshingFloorLaborManDays } from '../fields/threshing-floors';
 import { pierLaborManDays, planPierWood } from '../boats/pier';
+import { bridgeCosts, bridgeLaborManDays, bridgePosition, planBridgeWood } from '../bridges/bridge';
 import type {
   CemeterySquare,
   Craft,
+  BridgeSite,
   BuildableDwellingType,
   DwellingPlot,
   DwellingType,
@@ -1580,6 +1582,66 @@ export function startPier(
   });
   (next.piers ??= []).push({ id, position: { ...position }, builtDay: null });
   giveWayToBuilding(next, day, site.takenLand ?? [], 'pier');
+  return next;
+}
+
+/** Staveniště mostu – překážky a les pod pásem mostu, pole pod ním a chůze ke stromům. */
+export type BridgeSiteOptions = ThreshingFloorSiteOptions;
+
+/**
+ * Zahájí stavbu mostu přes vodní tok (bridges.md – Cena; plán Mosty, mýto a karavany – Úloha 10):
+ * stavba ze společné práce vsi jako molo, klády `bridgeCost` předem z hromady, zbytek vyhradí
+ * mezi nejbližšími dospělými stromy. `site` jsou druh a konce mostu (`checkBridgePlacement`).
+ * Rozestavěný most je jen `Construction.bridge` (nikoho nepřevede, zabírá půdorys); záznam
+ * v `VillageState.bridges` vznikne až po dostavění. Konvence dne jako u `startPier`. RangeError,
+ * když ves nemá dřevo nebo je vstup neplatný.
+ */
+export function startBridge(
+  state: VillageState,
+  day: number,
+  site: BridgeSite,
+  obstacles: ObstacleLayer | null,
+  options: BridgeSiteOptions = {},
+): VillageState {
+  validateActionDay(state, day);
+  const obstacleCost = options.obstacleCost ?? 0;
+  const obstacleIds = options.obstacleIds ?? [];
+  validateObstacleCost(obstacleCost);
+  validateObstacleIds(obstacleIds);
+  validateTrees(options.clearedTrees ?? 0);
+  validateTakenLand(options.takenLand ?? []);
+  const costs = bridgeCosts(site);
+  if (!buildAffordability(state, 'bridge', obstacles, costs).affordable) {
+    throw new RangeError('Na most ves nemá dřevo – není z čeho kácet.');
+  }
+  const position = bridgePosition(site.ends);
+  validatePosition(position);
+  const plan = planBridgeWood(state, site, day, {
+    obstacles,
+    clearedTrees: options.clearedTrees ?? 0,
+    clearedIds: obstacleIds,
+    ...(options.walk ? { walk: options.walk } : {}),
+  });
+  if (plan.missing > 0) throw new RangeError('Na most ves nemá dřevo – není z čeho kácet.');
+  const next = cloneState(state);
+  payUpfront(next, 'bridge', costs);
+  recordClearedObstacles(next, obstacleIds, day);
+  const wood = takeWood(next, plan, position);
+  const id = next.nextId++;
+  next.constructions.push({
+    id,
+    kind: 'bridge',
+    startedDay: day,
+    cost: bridgeLaborManDays(site, obstacleCost, plan),
+    done: 0,
+    dwellingType: null,
+    position,
+    dwellingId: null,
+    fieldId: null,
+    wood,
+    bridge: { kind: site.kind, ends: [site.ends[0], site.ends[1]] },
+  });
+  giveWayToBuilding(next, day, options.takenLand ?? [], 'bridge');
   return next;
 }
 

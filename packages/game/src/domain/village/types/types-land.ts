@@ -544,7 +544,9 @@ export type UsableStructure =
   /** Vinice (wine.md – Vinice jako stavba). */
   | 'vineyard'
   | 'cemetery'
-  | 'pier';
+  | 'pier'
+  /** Dřevěný most (bridges.md) – nejde opustit, jen strhnout. */
+  | 'bridge';
 
 /**
  * Chátrání stavby (abandonment.md – Chátrání): stav 0–1 a od kdy je stavba opuštěná. Opuštěná

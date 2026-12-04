@@ -20,6 +20,8 @@ export interface Bridge {
   builtDay: number;
   /** Stav dřeva (chátrání jako ostatní dřevěné stavby – `repair.ts`); chybí = jako nový. */
   condition?: number;
+  /** Nepoužívá se – most se neopouští, jen strhne; pole jen kvůli společnému `Target` (structure-use). */
+  disusedDay?: number;
   /** Den zániku; chybí = stojí. */
   goneDay?: number;
   gone?: BridgeLoss;

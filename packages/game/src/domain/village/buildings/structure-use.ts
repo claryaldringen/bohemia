@@ -15,8 +15,10 @@ import { clearWildTrees } from './wild-orchard';
 import { villageGrainPits } from '../fields/grain-pits';
 import { villageThreshingFloors } from '../fields/threshing-floors';
 import { villagePiers } from '../boats/pier';
+import { standingBridges } from '../bridges/bridge';
 import { villageCemeteries } from './cemetery';
 import type {
+  Bridge,
   Cemetery,
   Dwelling,
   GrainPit,
@@ -55,6 +57,8 @@ export const DEMOLISHING = 'Stavba se bourá – nejdřív bourání zruš.';
 export const NOT_DISUSED = 'Stavba se používá.';
 /** Hřbitov se neopouští – jen zbourá (christianity.md; demolition.md – Hřbitov). */
 const CEMETERY_STAYS = 'Hřbitov opustit nejde – hroby zůstávají.';
+/** Most se neopouští – jen se strhne (bridges.md). */
+const BRIDGE_STAYS = 'Most opustit nejde – jen strhnout.';
 
 export type Target =
   | { structure: 'dwelling'; item: Dwelling }
@@ -62,6 +66,7 @@ export type Target =
   | { structure: 'idol' | 'shrine'; item: SacredBuilding }
   | { structure: 'threshing-floor'; item: ThreshingFloor }
   | { structure: 'pier'; item: Pier }
+  | { structure: 'bridge'; item: Bridge }
   | { structure: 'grain-pit'; item: GrainPit }
   | { structure: 'orchard'; item: Orchard }
   | { structure: 'vineyard'; item: Vineyard }
@@ -83,6 +88,10 @@ export function targetOf(state: VillageState, ref: UsableRef): Target | null {
   if (ref.structure === 'pier') {
     const item = villagePiers(state).find((p) => p.id === ref.id);
     return item ? { structure: 'pier', item } : null;
+  }
+  if (ref.structure === 'bridge') {
+    const item = standingBridges(state).find((b) => b.id === ref.id);
+    return item ? { structure: 'bridge', item } : null;
   }
   if (ref.structure === 'grain-pit') {
     const item = villageGrainPits(state).find((p) => p.id === ref.id);
@@ -128,6 +137,7 @@ export function disuseBlock(
   if (isManorTarget(state, target)) return MANOR_STAYS;
   if (isDisused(target.item)) return ALREADY_DISUSED;
   if (target.structure === 'cemetery') return CEMETERY_STAYS;
+  if (target.structure === 'bridge') return BRIDGE_STAYS;
   if (target.structure === 'dwelling') {
     // obyvatelé se rozejdou do volných míst v ostatních obydlích (displaced.ts)
     const missing = lodgingShortfall(state, target.item.id, day);
@@ -197,6 +207,7 @@ export function beginDisuse(next: VillageState, day: number, ref: UsableRef): vo
   if (target.structure === 'pier') return;
   // bouraný hřbitov jen přestane přijímat mrtvé (`acceptsBurials`), plot chátrá po svém
   if (target.structure === 'cemetery') return;
+  if (target.structure === 'bridge') return;
   cancelRepair(next, { structure: target.structure, id: target.item.id });
   const condition = structureCondition(target.item.wear, target.structure, day);
   target.item.wear = { condition, abandonedDay: day };
@@ -273,7 +284,8 @@ export function restoreStructure(state: VillageState, day: number, ref: UsableRe
     restored.structure !== 'orchard' &&
     restored.structure !== 'vineyard' &&
     restored.structure !== 'cemetery' &&
-    restored.structure !== 'pier'
+    restored.structure !== 'pier' &&
+    restored.structure !== 'bridge'
   ) {
     const condition = structureCondition(restored.item.wear, restored.structure, day);
     if (condition >= 1) delete restored.item.wear;

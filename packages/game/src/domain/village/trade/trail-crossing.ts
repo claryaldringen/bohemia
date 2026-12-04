@@ -6,6 +6,10 @@ import { CART_ROUTES, ROAD_WALK } from '../rules';
 import { cartRoadSpeed } from '../paths/cart';
 import { roadLengthM } from '../paths/roads';
 import { roadTreeSpeed, roadWalkSpeed } from '../paths/walk-speed';
+import { standingBridges } from '../bridges/bridge';
+import { bridgeFootprint } from '../bridges/bridge-footprint';
+import { hitAlongRoad } from '../paths/roads-form';
+import { pointInPolygon } from '../placement/polygon';
 import { roadBridged } from '../types/types-roads';
 import type { Road, RoadGrade, VillageState } from '../types';
 
@@ -68,4 +72,34 @@ export function trailCrossingMilliDays(
   }
   if (base <= 0) return null;
   return Math.round((MILLI * actual) / base);
+}
+
+/**
+ * Stojí každý brod osy stezky kostry na mapě pod stojícím mostem (bridges.md; plán mostů, mýta
+ * a karavan – Úloha 10; Martin 22. 12. 2026 – řeka i potok)? Brod je pod mostem, když jeho bod na
+ * ose leží v půdorysu stojícího mostu. Ves bez hotové stezky, bez brodů na ose nebo bez mostu
+ * false (souhrn beze změny).
+ */
+export function trailFordsBridged(
+  state: Pick<VillageState, 'trails' | 'roads' | 'bridges'>,
+): boolean {
+  const shapes = standingBridges(state).map((b) => bridgeFootprint(b.ends));
+  const roads = state.roads;
+  if (shapes.length === 0 || roads === undefined) return false;
+  const roadIds = new Set<number>();
+  for (const trail of state.trails ?? []) {
+    if (trail.builtDay === null) continue;
+    for (const piece of trail.pieces) roadIds.add(piece.roadId);
+  }
+  let fords = 0;
+  for (const road of roads.roads) {
+    if (!roadIds.has(road.id)) continue;
+    for (const ford of road.ground?.fords ?? []) {
+      fords++;
+      const { point } = hitAlongRoad(roads, road, ford);
+      const at: [number, number] = [point.x, point.z];
+      if (!shapes.some((shape) => pointInPolygon(at, shape))) return false;
+    }
+  }
+  return fords > 0;
 }

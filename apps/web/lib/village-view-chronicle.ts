@@ -590,6 +590,7 @@ function finishedText(event: Extract<ChronicleEvent, { kind: 'construction-finis
   if (kind === 'pier') return 'Molo je dostavěné – dá se u něj kotvit.';
   if (kind === 'fortification') return 'Opevnění je dostavěné.';
   if (kind === 'quarry') return 'Lom je otevřený – dá se v něm lámat kámen.';
+  if (kind === 'bridge') return 'Most je dostavěný.';
   if (kind === 'church') return 'Kostel je dostavěný.';
   if (kind === 'quarrying') return 'Kámen je nalámaný a leží na hromadě u cesty.';
   return 'Pole je založené – dá se osévat.';
@@ -607,6 +608,7 @@ function cancelledText(kind: ConstructionKind, craft?: Craft, species?: PenSpeci
   if (kind === 'pier') return 'Stavba mola se zrušila.';
   if (kind === 'field') return 'Zakládání pole se zrušilo.';
   if (kind === 'fortification') return 'Stavba opevnění se zrušila – hotové úseky stojí.';
+  if (kind === 'bridge') return 'Stavba mostu se zrušila.';
   if (kind === 'quarry') return 'Stavba lomu se zrušila.';
   if (kind === 'church') return 'Stavba kostela se zrušila.';
   if (kind === 'quarrying') return 'Lámání kamene se zrušilo – co se nalámalo, leží na hromadě.';
@@ -630,6 +632,7 @@ const LAND_TAKERS: Record<LandTaker, string> = {
   pier: 'molu',
   church: 'kostelu',
   fortification: 'valu',
+  bridge: 'mostu',
 };
 
 /** Počasí roku kraje, které se právě ukázalo (disasters.md – Léto, Zima). */
@@ -1842,6 +1845,7 @@ export function chronicleText(event: ChronicleEvent, villageName: string, seed?:
         ? `Stavba zbourána – ${formatInteger(event.logs)} ${plural(event.logs, 'kláda', 'klády', 'klád')} na hromadu.`
         : 'Stavba zbourána.';
     case 'weather':
+      if (event.structure === 'bridge') return 'Most je stržený.';
       return weatherText(event.summer, event.winter);
     case 'fire':
       return fireText(
@@ -1923,6 +1927,7 @@ export const HARVEST_GOODS: Record<Crop | 'any', string> = {
   winter: 'obilí',
   spring: 'obilí',
   legume: 'luštěnin',
+  if (c.kind === 'bridge') return 'Most';
   flax: 'lnu',
   any: 'obilí',
 };

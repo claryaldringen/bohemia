@@ -1,6 +1,6 @@
 # Ves – mosty
 
-Mapa kódu – podrobnosti k mechanice. Pravidla a rozhodnutí: `docs/design/bridges.md`, plán `docs/superpowers/plans/2026-12-04-bridges-toll-caravans.md` (úlohy 8–17; hotové úlohy 8 – čísla a stav a 9 – umístění).
+Mapa kódu – podrobnosti k mechanice. Pravidla a rozhodnutí: `docs/design/bridges.md`, plán `docs/superpowers/plans/2026-12-04-bridges-toll-caravans.md` (úlohy 8–17; hotové úlohy 8 – čísla a stav, 9 – umístění a 10 – stavba).
 
 ## Čísla a stav
 
@@ -16,3 +16,14 @@ Mapa kódu – podrobnosti k mechanice. Pravidla a rozhodnutí: `docs/design/bri
 - **Půdorys** `bridges/bridge-footprint.ts`: `bridgeFootprint(ends)` – obdélník od konce ke konci široký `WOODEN_BRIDGE.widthM`; `bridgeFootprintsOf(village)` – stojící mosty (bez `goneDay`) a rozestavěné (`constructions[].bridge`). `PlacementVillage.bridges?` a `constructions[].bridge?` – `checkFootprintFree` odmítne každou stavbu přes most (`OVERLAPS_BRIDGE` „Překrývá se s mostem.“), i molo. Ves bez mostu beze změny.
 - **Determinismus:** `placement-bridge.ts` a `bridge-footprint.ts` jsou v deterministické vrstvě `eslint.config.mjs` (náhled u kurzoru počítá i prohlížeč, konce se ukládají do stavu); `bridgeLengthM` počítá přes `length2`.
 - **Délky** (test `placement/__tests__/placement-bridge.test.ts` na skutečných krajinách): potok průměrné krajiny ≈ 15–28 m (voda ≈ 13–60 m široká, tůně), přítok potoka i pod 10 m, řeka kostry a prémie 32–46 m.
+
+## Stavba
+
+- **Zahájení** (`buildings/build-intent.ts` – `BridgeIntent { bridge, x, z, turnDeg }`, `buildBridge`): napřed novinka (`bridgeYearReason` – „Zatím neznámé“), pak klády předem (`buildAffordability` s `bridgeCosts(site)` – cena podle délky; bez klád důvod jako u mola), `bridgeSpanAt` z kliku a natočení (klient konce neposílá), `checkBridgePlacement`, nakonec `startBridge` (`core/actions.ts`). Kamenný most zatím odmítne `STONE_BRIDGE_NOT_BUILDABLE` (Úloha 14).
+- **Cena a práce** (`bridges/bridge.ts`): `bridgeCosts`, `bridgeBuildLabor` (8 čd na metr bez kácení klád – kácení z plánu dřeva se přičte jako u mola, `bridgeLaborManDays`), `planBridgeWood` / `planBridgeWoodFrom` (klády z hromady, zbytek nejbližší dospělé stromy ke středu mostu). Práce vsi jde na staveniště (`LaborTarget` `site` – jako molo, zvláštní `LaborActivity` není).
+- **Stav:** rozestavěný most je jen `Construction.bridge` (`BridgeSite`, nikoho nepřevede, `bridgeFootprintsOf` ho počítá do půdorysů); `finishBridge` při dostavění přidá `Bridge` do `VillageState.bridges` (id = id stavby), kronika `construction-finished` s `bridge`. `villageBridges` (všechny včetně zaniklých), `standingBridges` (bez `goneDay`).
+- **Zrušení** (`cancel-construction.ts`): `bridge` je rušitelná stavba; nespotřebované klády se vrátí na hromadu jako u ostatních staveb, odvedená práce propadá.
+- **Strhnout** (`buildings/demolition.ts`, `UsableRef` `'bridge'`): hotový most se strhne rovnou, bez opuštění (opustit nejde – `BRIDGE_STAYS`); bourání stojí `WOODEN_BRIDGE.teardownManDaysPerM` na metr, klády se nevrací; po dokončení zůstane `Bridge` se `goneDay` a `gone: 'torn'`, kronika `structure-demolished` bez klád. Do dokončení stojí a slouží.
+- **Souhrn vsi** (`core/digest.ts`, `trade/trail-crossing.ts` – `trailFordsBridged`): `caravanFacts.fordBridges` je true, když každý brod osy hotové stezky (`Road.ground.fords`) leží v půdorysu stojícího mostu (řeka i potok – Martin 22. 12. 2026); bez brodů, bez mostu nebo se zaniklým mostem false. Most se po ose stezky objeví až s Úlohou 11 (síť přes most).
+- **Vstupní bod:** use-case `application/place-bridge.ts` (`placeBridge`, právo `placeBridge: 'build'`), server action `placeBridge` (`apps/web/app/game/actions/village.ts`, `placeBridgeForPlayer` v `lib/village.ts`, vstup `parsePlaceBridgeInput`); Strhnout jde přes `demolishStructure` se strukturou `'bridge'`.
+- **Testy:** `bridges/__tests__/bridge-build.test.ts` (novinka, cena, překryv, dokončení, zrušení, stržení, `trailFordsBridged`), `application/__tests__/place-bridge.test.ts`.
