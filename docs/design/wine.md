@@ -202,6 +202,38 @@ Návrh Clauda, jako v 0 A.D. bez popisků:
   Grafika CC0 nebo z 0 A.D. (CLAUDE.md – Scéna).
 - Víno v zásobách jako ikona sudu s litry; klik na čtverec ukáže stáří, úrodu a jižní svah.
 
+## Ověření (4. 12. 2026)
+
+Dva roky vsi s vinicí (`buildings/__tests__/vineyard-years.test.ts`, pomalé testy): ves na krajině
+s kopcem, kterou 12 let řídil správce (10 lidí, z toho 4 dospělí), dostane od hráče v únoru 857
+starou vinici vysazenou v dubnu 851 – 42 čtverců po 225 m² (0,95 ha), z toho 22 na svahu ke slunci,
+většinou na polích –, novou vinici o 6 čtvercích k výsadbě, kostel s knězem, otroka a dvoukolák.
+
+- **Úroda:** čtverec na svahu ke slunci dá za rok **27 l**, jinde **13,5 l** (12 a 6 hl/ha).
+  Stará vinice vylisovala oba roky **864 l** (594 l ze svahu ke slunci), nová vinice ve 2. roce
+  jen péči, hrozny až od 3. roku.
+- **Práce vinice:** výsadba nové vinice 27 čd (17. 4.–3. 5.), péče 95 čd (2. rok i s novou vinicí
+  109 čd) – až po polích, v květnu a červnu –, vinobraní s lisováním 22 čd za rok; den práce dá na
+  svahu ke slunci ≈ 9 l vína, jinde ≈ 5 l. Vinobraní trvalo 6–7 dní na začátku září, ozim se pak
+  sel do začátku října – během vinobraní seje jen rod vojvody (pomoc se setím, [lord](lord.md)).
+  Dvoukolák první rok převzal odnos hroznů (5,4 čd, čtvrtina vinobraní), druhý rok voli orali pod
+  ozim a vůz stál (vozy táhnou jen voli, kteří neorají).
+- **Pití a přijímání:** do prvního vinobraní víno chybí – přijímání se nekoná, štěstí z vína nic.
+  Pak pije 6 dospělých: vojvoda se ženou 1 l denně, 3 vesničané (i kněz) 0,3 l, otrok 0,05 l –
+  **493 l za rok** a **10 l na přijímání**; od září 857 do poloviny února 859 ves vypila 720 l
+  a na přijímání šlo 15 l. Panel předpoví zítřejší pití a přijímání na litr přesně. Když vína
+  nestačí, dostane napřed přijímání, zbytek šlechta.
+- **Štěstí:** víno přidá +1 (6 pijáků z 12 jedlíků – děti nepijí), po narození dítěte 0,92;
+  plných +2 jen ves bez dětí.
+- **Zásoba a trh:** víno se nekazí – přibývá jen lisováním, ubývá jen pitím a přijímáním. Za dva
+  roky zbylo **994 l**, roční potřeba je 503 l, na trh ves nabízí **490 l** (≈ 245 kg obilí);
+  víno neshání.
+- Dopočet po dnech i po náhodných kouscích (i přes 1. 3., 1. 9. a 1. 11.) dá týž stav jako vcelku;
+  nikde NaN ani záporná zásoba. Táž ves bez vinice (s kostelem a knězem) nemá po víně stopu
+  a znalost vinice sama stav nezmění. Vlkov (bez vinice) se nezměnil – zlatý otisk vsi.
+
+Ověření nenašlo chybu v pravidlech vína.
+
 ## Otevřené otázky
 
 Seřazené podle důležitosti; každá samostatně, probírat po jedné.

@@ -21,4 +21,6 @@ export const SLOW_TESTS: readonly string[] = [
   'src/domain/village/trade/__tests__/market-gold-years.test.ts',
   // ves u řeky s molem po dva roky (tesař dělá čluny, člun veze kámen, seno a snopy, po kouscích)
   'src/domain/village/crafts/__tests__/boats-years.test.ts',
+  // ves s vinicí po dva roky (péče, vinobraní, pití a přijímání, štěstí, trh, po kouscích)
+  'src/domain/village/buildings/__tests__/vineyard-years.test.ts',
 ];

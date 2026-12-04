@@ -81,3 +81,7 @@ Mapa kódu – podrobnosti k mechanikám. Pravidla a rozhodnutí: `docs/design/w
 ## Správce
 
 - **Krok 8b – vinice** (`steward/steward-extras.ts`, wine.md – Vinice jako stavba; Martin 3. 12. 2026: „ano“; plán vína – Rozhodnutí plánu, bod 12): `vineyardStep` za sadem – až ves vinici zná, v okně výsadby, bez rozestavěné vinice a s volnou prací po polích `vineyardSpareWork` (trvalé hrdlo půda), která unese roční práci vinic i s novým čtvercem (`squareFullYearWork` v `buildings/vineyard.ts`); jeden čtverec svahu ke slunci za den správce, mimo pole, sloty plánu a veta (`vetoSites` – `'vineyard'`), bloky polí plánu až po volných políčkách. Podrobnosti: `village-steward.md` – Ostatní stavby.
+
+## Ověření
+
+- **Dva roky vsi s vinicí** (`buildings/__tests__/vineyard-years.test.ts`, pomalé testy – `slow-tests.ts`; wine.md – Ověření): ves po 12 letech správce na krajině s kopcem (`generateLandscape(1)`) dostane od hráče starou vinici (čtverce ke slunci i jinde, vybrané `vineyardSites` a `region` přes `vineyardPartsFromCells`, vysazené 851), novou vinici k výsadbě, kostel s knězem, otroka a dvoukolák. Hlídá péči a vinobraní (celá úroda, nová vinice nic), vinobraní před setím ozimu, víno bez kažení (přibývá jen lisováním, ubývá pitím a přijímáním – předpověď panelu `WineSummary` na litr), příděly a přednost přijímání, štěstí, nabídku na trhu (`marketStance`), dopočet po dnech i po kouscích přes 1. 3., 1. 9. a 1. 11. a ves bez vinice bez stopy po víně.
