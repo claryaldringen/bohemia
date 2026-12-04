@@ -8,6 +8,7 @@ export const LEVY_UNITS: Record<string, string> = {
   horses: 'koní',
   logs: 'klád',
   stoneM3: 'm³ kamene',
+  wineL: 'l vína',
   families: 'rodin',
   men: 'mužů',
   women: 'žen',

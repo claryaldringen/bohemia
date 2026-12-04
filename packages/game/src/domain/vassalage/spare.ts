@@ -25,6 +25,7 @@ import type {
 } from '../village/types';
 import { stoneOnHand } from '../village/fortification/state/stone';
 import { woodLogs } from '../village/forest/wood';
+import { wineYearNeedL } from '../village/trade/wine-need';
 import type { MacroSpare } from './macro';
 import { VASSALAGE } from './rules-vassalage';
 
@@ -230,6 +231,16 @@ function stoneSpare(state: VillageState): number {
 }
 
 /**
+ * Víno: celé litry nad roční potřebu (pití dnešních lidí a přijímání – `wineYearNeedL`; návrh
+ * Clauda, Martin 3. 12. 2026: víno smí vazal odvádět pánovi). Ves bez vína nemá nic.
+ */
+function wineSpare(state: VillageState, day: number): number {
+  const stock = state.wineL ?? 0;
+  if (stock <= 0) return 0;
+  return Math.max(0, Math.floor(stock - wineYearNeedL(state, day) + EPSILON));
+}
+
+/**
  * Kolik ves v den `day` může ročně postrádat, aniž by ji to položilo (vassalage.md – Výhled):
  * obilí, seno, dobytek, koně, klády a kámen (celá hromada – pojistka na ně není) nad pojistku, lidé
  * a robota. Bez dopravy – tu přidá `houseSpare`. Vstupní stav nemění.
@@ -244,6 +255,7 @@ export function villageSpare(state: VillageState, day: number): MacroSpare {
     horses: horsesSpare(state, day),
     logs: Math.max(0, Math.floor(woodLogs(state) + EPSILON)),
     stoneM3: stoneSpare(state),
+    wineL: wineSpare(state, day),
     people: peopleSpare(state, day, outlook),
     laborDays: laborDaysSpare(state),
   };

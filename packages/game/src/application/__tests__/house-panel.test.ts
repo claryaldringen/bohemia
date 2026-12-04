@@ -368,6 +368,7 @@ describe('housePanel', () => {
         laborDays: 0,
         logs: 0,
         stoneM3: 0,
+        wineL: 0,
       },
     });
 

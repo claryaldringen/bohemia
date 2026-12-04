@@ -1022,5 +1022,6 @@ function sentGoods(sent: LevyAmounts): MacroGoods {
     horses: sent.horses,
     logs: sent.logs,
     stoneM3: sent.stoneM3,
+    wineL: sent.wineL,
   };
 }

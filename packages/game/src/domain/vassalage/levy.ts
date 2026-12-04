@@ -1,4 +1,4 @@
-import { stoneOf, type MacroBundle } from './macro';
+import { stoneOf, wineOf, type MacroBundle } from './macro';
 
 // Roční Odvody (vassalage.md – Roční dialog 1. 11.): svazek `MacroBundle` jako ploché řádky pro
 // porovnání „domluveno × odvedeno“, zápis do kroniky a rozdělení po vsích.
@@ -13,6 +13,7 @@ export const LEVY_GOODS = [
   'horses',
   'logs',
   'stoneM3',
+  'wineL',
   'families',
   'men',
   'women',
@@ -48,6 +49,7 @@ export function flattenBundle(b: MacroBundle): LevyAmounts {
     horses: b.horses,
     logs: b.logs,
     stoneM3: stoneOf(b),
+    wineL: wineOf(b),
     families: b.people.families,
     men: b.people.men,
     women: b.people.women,
@@ -64,6 +66,7 @@ export function bundleOfAmounts(a: LevyAmounts): MacroBundle {
     horses: a.horses,
     logs: a.logs,
     stoneM3: a.stoneM3 ?? 0,
+    wineL: a.wineL ?? 0,
     people: { families: a.families, men: a.men, women: a.women },
     laborDays: a.laborDays,
   };

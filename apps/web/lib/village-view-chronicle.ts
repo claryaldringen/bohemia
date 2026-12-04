@@ -1086,6 +1086,7 @@ function shipmentText(goods: ShipmentManifest): string {
       ? `${formatInteger(goods.logs)} ${plural(goods.logs, 'kláda', 'klády', 'klád')}`
       : '',
     (goods.stoneM3 ?? 0) > 0 ? `${formatInteger(goods.stoneM3 ?? 0)} m³ kamene` : '',
+    (goods.wineL ?? 0) > 0 ? `${formatInteger(goods.wineL ?? 0)} l vína` : '',
     cattle > 0 ? `${formatInteger(cattle)} ks dobytka` : '',
     goods.horses > 0
       ? `${formatInteger(goods.horses)} ${plural(goods.horses, 'kůň', 'koně', 'koní')}`

@@ -26,6 +26,7 @@ const NO_BUNDLE = {
   horses: 0,
   logs: 0,
   stoneM3: 0,
+  wineL: 0,
   people: { families: 0, men: 0, women: 0 },
   laborDays: 0,
   hayKg: 0,

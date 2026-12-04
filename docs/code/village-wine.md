@@ -23,7 +23,7 @@ Mapa kódu – podrobnosti k mechanikám. Pravidla a rozhodnutí: `docs/design/w
 - **Slot výsadby** (`core/simulate-build.ts`): `fruitPlantingNeed` počítá i vinice, `plantFruit` dává práci napřed jabloním u cest, pak sadu, pak vinici (`build(…, 'vineyard')`); `constructionNeed`, `invest`, `isFinished` a kronika dokončení (`construction-finished`) znají `'vineyard'`. Ves bez vinice jde stejnou cestou jako dřív.
 - **Zrušení** (`buildings/cancel-construction.ts`): `'vineyard'` je zrušitelná – nevysázené čtverce pryč, prázdná vinice zmizí (`vineyards` bez klíče).
 - **Překážky:** `claimedObstacles` (`forest/wood.ts`) drží i překážky čtverců vinice, dokud se nevysadí.
-- **Práce vsi** (`core/labor-report.ts`): činnost `'vine-plant'` s cílem `{ kind: 'vineyard', id }`; web ji zatím jen popisuje (`person-activity.ts`) – scéna je úloha 15.
+- **Práce vsi** (`core/labor-report.ts`): činnost `'vine-plant'` s cílem `{ kind: 'vineyard', id }`; web ji popisuje (`person-activity.ts`) a scéna ji kreslí (`vineyardPlanting`, `docs/code/scene-village.md` – Vinice).
 
 ## Ovládání a zábor
 
@@ -42,10 +42,17 @@ Mapa kódu – podrobnosti k mechanikám. Pravidla a rozhodnutí: `docs/design/w
 - **Sezóna** (`vineyardSeasonDay(state, day)` v `core/simulate.ts` hned za `orchardSeasonDay`, před prací dne): 1. 3. péče (`VineyardWork.task 'care'`) z vysazených čtverců vinic, které se ošetřují (`tendedSquares` – bez opuštěných; rok výsadby péči nemá, sází se až v dubnu); 1. 9. péče končí a začne vinobraní (`'vintage'`, `required` = Σ `squareVintageWork`, `yieldL` = Σ `squareWineL`); 1. 11. konec vinobraní – nesklizené hrozny zůstanou na keřích, zbytek práce zmizí bez ztráty zásob, kronika `{ kind: 'vintage', wineL }` (vylisované litry – `pressedWineL`, web `village-view-chronicle.ts` „Vinobraní: … l vína.“). Bez potřebné práce se `vineyardWork` nezaloží (ves bez vinice klíč nemá; jinak `null`).
 - **Práce dne:** `vineyardTask(state, day)` (`core/simulate-work.ts`, vzor `orchardTask`) – úloha `'vintage'` / `'vine-care'` (`VINEYARD_TASK_NAMES`, `VineyardTaskName` v `types-construction.ts`, součást `LaborTaskName`) s koncem okna `VINEYARD_WINDOWS`; `dayWorkGroup` – vinobraní skupina `'grapes'` hned za jablky (před pletím, výmlatem na osivo a setím ozimu – Martin 3. 12. 2026: „ano“), péče skupina `'vine-care'` hned za péčí o sad (`DAY_WORK_ORDER`, village-core.md – Pořadí práce dne). `applyDayTasks` (`simulate-work-apply.ts`) volá `workVineyards(state, amount)` – víno přibude do `wineL` poměrně k hotové práci vinobraní (kvašení se nepočítá, víno se nekazí), péče je jen práce. Výsadba (slot výsadby) jde v oknech výsadby za vinobraním a před péčí (`plantingOrder`).
 - **Zátěž podzimních oken:** `autumnFruitLoad(state)` (`core/simulate-plan.ts`) = `orchardHarvestLoad` + zbytek vinobraní – `planLoad` v pomoci rodiny vojvody (`lordHelpDay`, `sowingHelpWork`) a ve výhledu polí (`field-outlook.ts`); ves bez vinobraní jen jablka (bit po bitu).
-- **Rozdělení práce** (`core/labor-report.ts`, `vineyardShares`): `'vine-care'` a `'vintage'` s cílem `{ kind: 'vineyard', id }` po vinicích, které se ošetřují, podle práce čtverců (mladá vinice vinobraní nemá); web zatím jen popisuje (`person-activity.ts` – „stará se o vinici“, „sbírá hrozny“), scéna bez místa (úloha 15).
+- **Rozdělení práce** (`core/labor-report.ts`, `vineyardShares`): `'vine-care'` a `'vintage'` s cílem `{ kind: 'vineyard', id }` po vinicích, které se ošetřují, podle práce čtverců (mladá vinice vinobraní nemá); web je popisuje (`person-activity.ts` – „stará se o vinici“, „sbírá hrozny“) a scéna je kreslí u keřů (`vineyardBushes`, `docs/code/scene-village.md` – Vinice).
 - **Panel** (`core/summary.ts`): `VillageSummary.vineyards` – `VineyardSummary { id, areaM2, sunnyM2, squares, plantedSquares, ageYears, expectedYieldL }`, čtverce `VineyardSquareSummary { cell, year, expectedYieldL, sunny }` (web je ukáže v úloze 14).
 
 ## Trh a cizí kupci
+## Víno pánovi (makrokomodita)
+
+- **`MacroGoods.wineL`** (`vassalage/macro.ts`, vzor `stoneM3`): `wineOf` čte uložené podmínky a jednání bez řádku jako 0; `noMacroGoods`, `combineMacro`, `macroGoodsOf`, `LEVY_GOODS` (`levy.ts`) a `checkBundle` (`terms.ts` – meze v kg, samotné víno není prázdný svazek) ho znají. Hodnota splátky `installmentValue` (`loan.ts`) = litr × `TRADE_GOOD_VALUES.wine.valueKg`.
+- **Výhled** (`spare.ts`, `wineSpare`): celé litry `wineL` nad `wineYearNeedL`; ves bez vína 0.
+- **Doprava** (`transport.ts`): litr = kg, po zemi i člunem (`boatTransportLimit`) jako obilí. **Zásilka** (`shipment.ts`): `ShipmentBody.wineL?`, `ShipmentManifest.wineL?` (kronika „… l vína“), vozí se po celých litrech, nosiči jako u obilí, `boatKg` počítá víno; v cíli `wineL` přibude (`receiveShipment`).
+- **Web:** políčko „Víno“ (ikona `resources/wine`) v `BUNDLE_SLOTS` (`terms-view.ts`), `house-input.ts`, `levy-labels.ts`, kronika zásilky. Test `vassalage/__tests__/wine-commodity.test.ts`.
+
 
 - **Zboží:** `'wine'` v `TradeGood` / `TRADE_GOODS` (za medem), litry jako kg, `TRADE_GOOD_VALUES.wine` `{ valueKg: 0.5, carryKg: 1 }`; zásoba `wineL` (`trade/trade.ts`). Podrobně `docs/code/village-trade.md` – Víno.
 - **Roční potřeba** (`trade/wine-need.ts`): `drinkingNeedL(state, day)` – dospělí a starší × `WINE.ration` podle skupiny (rod vojvody `lordFamily`, otroci, ostatní; děti ne) × 365,25; `communionNeedL(state)` – kostely s knězem × `WINE.communionLPerYear`; `wineYearNeedL` = součet.

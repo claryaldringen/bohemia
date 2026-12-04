@@ -17,6 +17,7 @@ import {
   type MacroSpare,
 } from './macro';
 import { TEAM_TRAVEL } from '../village/rules/rules-roads';
+import { wineOf } from './macro';
 import { VASSALAGE } from './rules-vassalage';
 import { villageSpare } from './spare';
 
@@ -91,6 +92,7 @@ export function boatTransportLimit(
     hayKg: kg,
     logs: Math.floor(kg / t.logKg + EPSILON),
     stoneM3: Math.floor(kg / t.stoneKgPerM3 + EPSILON),
+    wineL: kg,
   };
 }
 
@@ -107,6 +109,7 @@ function maxLimit(a: MacroGoods, b: MacroGoods): MacroGoods {
     horses: Math.max(a.horses, b.horses),
     logs: Math.max(a.logs, b.logs),
     stoneM3: Math.max(a.stoneM3, b.stoneM3),
+    wineL: Math.max(wineOf(a), wineOf(b)),
   };
 }
 
@@ -161,6 +164,8 @@ export function landTransportLimit(state: VillageState, day: number, cells: numb
     logs: cartLogs + Math.floor(porters / t.logCarriers + EPSILON),
     // kámen jen vozem – celé m³ z nákladu všech cest vozů
     stoneM3: Math.floor(cartKg / t.stoneKgPerM3 + EPSILON),
+    // víno jako obilí – po litrech (1 l = 1 kg)
+    wineL: kg,
   };
 }
 

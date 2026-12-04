@@ -215,7 +215,7 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
   např. nástroje a keramiku si nakupuje každý sám.**“ Výčet: „**Makrokomodity – obilí, seno,
   dobytek, koně, klády, lidé, práce.**“
 - **Obilí** a **seno** (kg), **dobytek** (kusy po druzích jako v [obchodě](trade.md) – Dobytek ve
-  třech druzích), **koně** (kusy), **klády** (kusy), **kámen** (m³), **lidé** (muži, ženy, celé rodiny – Lidé
+  třech druzích), **koně** (kusy), **klády** (kusy), **kámen** (m³), **víno** (litry), **lidé** (muži, ženy, celé rodiny – Lidé
   a robota), **práce** (člověkodni – robota).
 - **Kámen** (m³; Martin 8. 11. 2026: „**kámen může být komoditou v obchodě nebo ve vazalském
   tributu**“, [hradby](fortifications.md) – Kámen; podrobnosti návrh Clauda): přebytek vsi je
@@ -225,6 +225,10 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
   listopad se vůz otočí víckrát, takže ves bez vozu kámen nepošle vůbec). Zásilka kámen veze
   vozkou a pomocníkem na každý započatý náklad čtyřkoláku. V cílové vsi se kámen složí na hromadu
   u cesty (`addStone`). Splátka počítá m³ za 60 kg obilí.
+- **Víno** (litry; Martin 3. 12. 2026: víno smí vazal odvádět pánovi jako obilí nebo kámen, „ano“;
+  [víno](wine.md); podrobnosti návrh Clauda): přebytek vsi je víno nad roční potřebu vsi (pití
+  a přijímání), nekazí se. Doprava jako obilí (litr = kg) – nosiči, vozy i čluny. V cílové vsi
+  přibude do zásoby vína. Splátka počítá litr za hodnotu vína v obchodě.
 - **Ne:** luštěniny (Martin: „ne“) ani mikrokomodity – nástroje, keramika, uhlí, ruda, hlína,
   maso, sýr; ani hřivny (nejsou ve výčtu – návrh Clauda).
 - Rozdělení na makro- a mikrokomodity zatím platí pro vazalství a obchod mezi hráči; obchod se

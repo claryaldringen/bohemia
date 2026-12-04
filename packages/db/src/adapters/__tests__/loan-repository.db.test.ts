@@ -26,6 +26,7 @@ const goods = (grainKg: number): NewLoan['principal'] => ({
   horses: 0,
   logs: 0,
   stoneM3: 0,
+  wineL: 0,
 });
 
 beforeAll(async () => {

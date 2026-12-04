@@ -20,7 +20,7 @@ vypovězení) a `panelTreeDepth` (6 pater stromu v panelu).
 ## Makrokomodity (`macro.ts`)
 
 `MacroGoods` – `grainKg`, `hayKg`, `cattle` (`Record<CattleGood>` – krávy, mladí a vycvičení voli
-jako v obchodě), `horses`, `logs`, `stoneM3` (m³ kamene; `stoneOf` čte i uložené svazky bez řádku jako 0); `MacroSpare` přidá `people` (`TradePeople` – rodiny, muži, ženy)
+jako v obchodě), `horses`, `logs`, `stoneM3` (m³ kamene; `stoneOf` čte i uložené svazky bez řádku jako 0), `wineL` (litry vína, 1 l = 1 kg; `wineOf` čte starší svazky bez řádku jako 0); `MacroSpare` přidá `people` (`TradePeople` – rodiny, muži, ženy)
 a `laborDays` (robota, čd za rok). Pomocné: `noMacroGoods` (vždy nový objekt), `combineMacro`,
 `addMacro`, `subtractMacro` (nejméně 0), `minMacro`, `macroGoodsOf` (bez lidí a roboty).
 
@@ -54,7 +54,9 @@ Z dnešních zásob (nejvíc vypovídá 1. 11. po výmlatu) nad pojistku vsi (n�
   stačí práce na vozky; zbytek práce nosiči. Dobytek a koně jen honáci z celé práce. Každý řádek
   platí pro zboží samotné (celá doprava jen na něj) – řádky se nesčítají. Kámen (`stoneM3`) jen vozy:
   `⌊náklad vozů ÷ VASSALAGE.transport.stoneKgPerM3 (2 500)⌋`, nosiči ani honáci ho nevezou; výhled
-  vsi (`spare.ts`) = celé m³ na hromadách kamení (`stoneOnHand`).
+  vsi (`spare.ts`) = celé m³ na hromadách kamení (`stoneOnHand`). Víno (`wineL`) jede jako obilí –
+  mez = `kg` vozů a nosičů (litr = kg), po řece `kg` člunů; výhled vsi (`wineSpare`) = celé litry
+  `wineL` nad roční potřebu `wineYearNeedL` (pití a přijímání), ves bez vína 0.
 - `houseSpare(villages, targetCell, commitments)` – `HouseVillage { state, cell, day? }` (bez `day`
   `state.lastDay`); u každé vsi `min(villageSpare, transportLimit(cellDistance))`, součet přes vsi,
   pak − závazky (`MacroCommitments` – makrokomodity, volitelně lidé a robota), nejméně 0. Závazky
@@ -74,7 +76,7 @@ a dialogy Odvody ji předávají `houseSpare`). Bez ní bit po bitu jako dosud.
   proudu na dlouhou cestu) – pak jede zásilka po zemi.
 - `boatTransportLimit` – čluny doma (`tradeHomeBoats`, molo v provozu) nejvýš tolik, na kolik stačí
   společná práce vsi za měsíc (veslař na člun po celou cestu tam a zpět), jednou cestou po
-  `BOATS.loadKg`; jen obilí, seno, klády a kámen (dobytek, koně a lidé člunem nejdou). `transportLimit`
+  `BOATS.loadKg`; jen obilí, seno, víno, klády a kámen (dobytek, koně a lidé člunem nejdou). `transportLimit`
   s řekou = větší z meze po zemi (`landTransportLimit`) a meze člunů u každého zboží.
 
 ## Změřeno (6. 11. 2026)
@@ -92,7 +94,7 @@ odměny – dialogy a jednání ji jen volají). Návrh: `docs/design/vassalage.
 - **`dispatchShipment(state, day, { bundle, cells, firstStep, … })`** (čistá, stav nemění): zkontroluje,
   že ves svazek má (`Ves tolik obilí nemá.` apod. – dobytek a koně jen co smí do prodeje, lidé
   `emigrantGroups` bez mužů rodu), a vrátí `{ ok: true, state, body, arrivesDay }`. Obilí, seno,
-  klády, dobytek, koně a lidé ze vsi zmizí hned (lidé zůstanou v rodokmenu jako odešlí ve směru
+  víno (`wineL` – jen celé litry, ubývá ze zásoby vsi), klády, dobytek, koně a lidé ze vsi zmizí hned (lidé zůstanou v rodokmenu jako odešlí ve směru
   cesty); ves dostane `TradeExpedition { kind: 'shipment', destination: { cells, firstStep },
 trailId: -1, give, porters, days = 4 × cells, cost = porters × days }` – nosiči, honáci a vozkové
   jdou ze společné práce vsi zdarma (`expeditionLaborToday`), po návratu výprava bez zápisu zmizí

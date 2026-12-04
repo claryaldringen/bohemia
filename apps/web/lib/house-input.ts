@@ -45,6 +45,7 @@ function parseBundle(input: unknown): MacroBundle | null {
     num(raw.horses),
     num(raw.logs),
     num(raw.stoneM3 ?? 0),
+    num(raw.wineL ?? 0),
     num(people.families),
     num(people.men),
     num(people.women),
@@ -60,6 +61,7 @@ function parseBundle(input: unknown): MacroBundle | null {
     horses,
     logs,
     stoneM3,
+    wineL,
     families,
     men,
     women,
@@ -72,6 +74,7 @@ function parseBundle(input: unknown): MacroBundle | null {
     horses: horses!,
     logs: logs!,
     stoneM3: stoneM3!,
+    wineL: wineL!,
     people: { families: families!, men: men!, women: women! },
     laborDays: laborDays!,
   };
@@ -84,6 +87,7 @@ const BUNDLE_KEYS = [
   'horses',
   'logs',
   'stoneM3',
+  'wineL',
   'people',
   'laborDays',
 ] as const;
@@ -288,9 +292,11 @@ function parseGoods(input: unknown): MacroGoods | null {
     num(raw.horses),
     num(raw.logs),
     num(raw.stoneM3 ?? 0),
+    num(raw.wineL ?? 0),
   ];
   if (fields.some((f) => f === null)) return null;
-  const [grainKg, hayKg, cows, youngOxen, trainedOxen, horses, logs, stoneM3] = fields as number[];
+  const [grainKg, hayKg, cows, youngOxen, trainedOxen, horses, logs, stoneM3, wineL] =
+    fields as number[];
   return {
     grainKg: grainKg!,
     hayKg: hayKg!,
@@ -298,6 +304,7 @@ function parseGoods(input: unknown): MacroGoods | null {
     horses: horses!,
     logs: logs!,
     stoneM3: stoneM3!,
+    wineL: wineL!,
   };
 }
 

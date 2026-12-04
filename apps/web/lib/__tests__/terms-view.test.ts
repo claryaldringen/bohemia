@@ -15,6 +15,14 @@ import { termRowLabel } from '../negotiation-view';
 // Podmínky vazalství jako ikony s čísly (vassalage.md – Co hráč vidí).
 
 describe('terms-view', () => {
+  it('víno je políčko svazku s ikonou a litry (Martin 3. 12. 2026: víno pánovi)', () => {
+    const goods = withBundleValue(emptyBundle(), 'wineL', 1000);
+    const entries = bundleEntries(goods);
+    expect(entries.map((e) => e.slot.key)).toEqual(['wineL']);
+    expect(entries[0]!.slot.icon).toEqual({ set: 'resources', name: 'wine' });
+    expect(emptyBundle().wineL).toBe(0);
+  });
+
   it('svazek ukáže jen nenulová políčka s ikonami a čísly', () => {
     let goods = withBundleValue(emptyBundle(), 'grainKg', 12500);
     goods = withBundleValue(goods, 'logs', 4);

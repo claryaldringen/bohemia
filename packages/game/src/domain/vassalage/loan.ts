@@ -1,6 +1,13 @@
 import { CATTLE_GOODS } from '../village/trade/goods';
 import { TRADE_GOOD_VALUES } from '../village/rules/rules-trade';
-import { addMacro, noMacroGoods, stoneOf, type MacroBundle, type MacroGoods } from './macro';
+import {
+  addMacro,
+  noMacroGoods,
+  stoneOf,
+  wineOf,
+  type MacroBundle,
+  type MacroGoods,
+} from './macro';
 import { VASSALAGE } from './rules-vassalage';
 import { checkBundle } from './terms';
 
@@ -60,7 +67,8 @@ export function installmentValue(goods: MacroGoods): number {
     value +
     goods.horses * L.horseValueKg +
     goods.logs * TRADE_GOOD_VALUES.logs.valueKg +
-    stoneOf(goods) * TRADE_GOOD_VALUES.stone.valueKg
+    stoneOf(goods) * TRADE_GOOD_VALUES.stone.valueKg +
+    wineOf(goods) * TRADE_GOOD_VALUES.wine.valueKg
   );
 }
 

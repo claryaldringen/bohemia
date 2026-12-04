@@ -278,6 +278,8 @@ export interface ShipmentManifest {
   people: TradePeople;
   /** Kámen (m³); starší zásilky ho nemají. */
   stoneM3?: number;
+  /** Víno (l); starší zásilky ho nemají. */
+  wineL?: number;
 }
 
 /**
@@ -306,6 +308,8 @@ export interface ShipmentBody {
   logs: number;
   /** Kámen (m³); zásilky z doby před kamenem ho nemají. */
   stoneM3?: number;
+  /** Víno (l); zásilky z doby před vínem ho nemají. */
+  wineL?: number;
   cattle: Record<CattleGood, number>;
   horses: TradedHorse[];
   /** Skupiny lidí s původními údaji (id patří vsi odesílatele). */
