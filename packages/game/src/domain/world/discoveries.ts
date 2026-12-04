@@ -8,7 +8,13 @@ import { createRandom, deriveSeed } from '../landscape/random';
 import type { GridCell } from '../village/people/world-grid';
 import { SEAT_CELL } from '../village/people/world-grid';
 import { cellDistance } from './placement';
-import { DISCOVERIES, DISCOVERY, DISCOVERY_YEARS, type Discovery } from './rules-discoveries';
+import {
+  DISCOVERIES,
+  DISCOVERY,
+  DISCOVERY_PREREQUISITE,
+  DISCOVERY_YEARS,
+  type Discovery,
+} from './rules-discoveries';
 
 /** Rok, od kterého ves novinku zná – pro každou novinku (`VillageState.discoveries`). */
 export type DiscoveryYears = Readonly<Record<Discovery, number>>;
@@ -60,11 +66,17 @@ export function discoveryYearAt(origin: DiscoveryOrigin, cell: GridCell | null):
   return origin.year + cellDistance(origin.cell, cell) * DISCOVERY.yearsPerCell;
 }
 
-/** Roky poznání všech novinek pro mapu na políčku `cell` (null = odříznutý nováček). */
+/**
+ * Roky poznání všech novinek pro mapu na políčku `cell` (null = odříznutý nováček). Návaznost
+ * (discoveries.md – Návaznost): rok novinky je nejméně rok její předchůdkyně na téže mapě, na
+ * každé mapě tedy pokročilejší novinka nepřijde dřív než ta, na kterou navazuje.
+ */
 export function discoveryYearsAt(worldSeed: number, cell: GridCell | null): DiscoveryYears {
   const years = {} as Record<Discovery, number>;
   for (const discovery of DISCOVERIES) {
-    years[discovery] = discoveryYearAt(discoveryOrigin(worldSeed, discovery), cell);
+    const own = discoveryYearAt(discoveryOrigin(worldSeed, discovery), cell);
+    const before = DISCOVERY_PREREQUISITE[discovery];
+    years[discovery] = before === undefined ? own : Math.max(own, years[before]);
   }
   return years;
 }
@@ -80,9 +92,9 @@ export function withSeatDiscoveries(
   cell: GridCell,
 ): SkeletonSlice | null {
   if (slice === null) return null;
-  const yearOf = (d: Discovery): number => discoveryYearAt(discoveryOrigin(worldSeed, d), cell);
+  const years = discoveryYearsAt(worldSeed, cell);
   return {
     ...slice,
-    discoveryYears: { deepGold: yearOf('deepGold'), cribWall: yearOf('cribWall') },
+    discoveryYears: { deepGold: years.deepGold, cribWall: years.cribWall },
   };
 }

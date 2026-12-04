@@ -32,12 +32,23 @@ export function needsDiscoveries(state: KnownDiscoveries): boolean {
   return DISCOVERIES.some((d) => state.discoveries?.[d] === undefined);
 }
 
-/** Nová ves (založení) – roky novinek její mapy (`discoveryYearsAt`); null (bez světa) týž stav. */
+/**
+ * Nová ves (založení) – roky novinek její mapy (`discoveryYearsAt`); null (bez světa) týž stav.
+ * Osadníci si znalost odnesou (Martin 4. 12. 2026: „Ano“): ves, která už roky nese (`discoveries`
+ * z osadníků), zná u každé novinky dřívější z obou roků.
+ */
 export function foundedWithDiscoveries(
   state: VillageState,
   years: DiscoveryYears | null,
 ): VillageState {
-  return years === null ? state : { ...state, discoveries: { ...years } };
+  if (years === null) return state;
+  const brought = state.discoveries;
+  const known: Partial<Record<Discovery, number>> = { ...years };
+  for (const d of DISCOVERIES) {
+    const own = brought?.[d];
+    if (own !== undefined && own < years[d]) known[d] = own;
+  }
+  return { ...state, discoveries: known };
 }
 
 /**

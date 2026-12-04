@@ -56,8 +56,16 @@ později. Dřív to byl pevný rok, od kterého věc šla všude.
 5. **Odříznutý nováček** (mimo mapu světa – [nováčci](newcomers.md)) zná novinku od roku vzniku
    (Martin – bez výrazného zpoždění). **Jednou známou novinku ves neztratí** (návrh Clauda) – ani
    po umístění do světa daleko od místa vzniku.
-6. **Nová ves** zná novinky podle své mapy – ves syna na nové mapě podle té nové mapy (návrh Clauda;
-   osadníci si znalost ze staré vsi nenesou).
+6. **Návaznost** (Martin 4. 12. 2026: „ano“ – na návrh „pokročilejší novinka nevznikne dřív než ta,
+   na kterou navazuje“): srub a dvorec navazují na vypletený dům, komorová hradba na roštovou,
+   kamenný most na dřevěný. Další zjevné páry v tabulce nejsou (vinice, mincovna, trojpolí a
+   hlubinné zlato na ničem nestojí). Platí na **každé mapě**: rok, kdy mapa pozná pokročilou novinku,
+   je nejméně rok, kdy tatáž mapa pozná předchozí – `rok mapy = max(vlastní, rok mapy předchozí
+novinky)` (návrh Clauda; místa vzniku jsou různá, takže jen rok vzniku by to nezaručil).
+7. **Nová ves** (syn, správce, stěhování) zná u každé novinky **dřívější z obou roků** – co znala
+   stará ves a co zná nová mapa (Martin 4. 12. 2026: „Ano“ – na návrh „osadníci si znalost odnesou –
+   nová ves zná vše, co znala stará, plus co zná nová mapa“). Osadníci nesou roky staré vsi
+   (`Settlers.discoveries`).
 
 ## Rozhraní
 
@@ -83,20 +91,27 @@ později. Dřív to byl pevný rok, od kterého věc šla všude.
 
 ## Otevřené otázky
 
-1. Má novinka čekat na jinou? Dnes vznikají nezávisle a rozptyl je široký – srub vznikne dřív než
-   vypletený dům asi v 28 % světů, komorová hradba dřív než roštová asi v 32 % (spočteno z křivky).
-2. Mají osadníci nést znalost ze staré vsi (ves syna zná, co znala mateřská ves)?
-3. Patří do novinek i další věci – kostel, kamenné zdivo, vozy, kování, monoxyly?
+Žádné. Rozhodnuto 4. 12. 2026:
+
+1. Má novinka čekat na jinou? Martin: „ano“ (pravidlo 6).
+2. Mají osadníci nést znalost ze staré vsi? Martin: „Ano“ (pravidlo 7).
+3. Patří do novinek i další věci – kostel, kamenné zdivo, vozy, kování, monoxyly? Na návrh „nic
+   nepřidávat – vozy, kování, monoxyly byly dávno před 500; kostel a zdivo jsou vázané na křest,
+   který přichází postupně“ Martin: „ano“.
 
 ## Rozhodnutí
 
-| Rozhodnutí                                                           | Kdo                 |
-| -------------------------------------------------------------------- | ------------------- |
-| Novinky jako objev křesťanství (roční los, exponenciální šance)      | Martin, 4. 12. 2026 |
-| Šíření po mapách: rok na každý prstenec okolních map                 | Martin, 4. 12. 2026 |
-| Nováček bez výrazného zpoždění – odříznutý zná novinku od vzniku     | Martin, 4. 12. 2026 |
-| Hlubinné zlato od roku 1100                                          | Martin, 4. 12. 2026 |
-| Dřevěný most 800, kamenný 1130                                       | Martin, 4. 12. 2026 |
-| Políčko vzniku do 6 políček od středu světa, rok z tabulky − 299 + t | návrh Clauda        |
-| Důvod „Zatím neznámé“, zápis do kroniky                              | návrh Clauda        |
-| Stará ves si ponechá novinky, jejichž pevný rok prožila              | návrh Clauda        |
+| Rozhodnutí                                                                               | Kdo                 |
+| ---------------------------------------------------------------------------------------- | ------------------- |
+| Novinky jako objev křesťanství (roční los, exponenciální šance)                          | Martin, 4. 12. 2026 |
+| Šíření po mapách: rok na každý prstenec okolních map                                     | Martin, 4. 12. 2026 |
+| Nováček bez výrazného zpoždění – odříznutý zná novinku od vzniku                         | Martin, 4. 12. 2026 |
+| Hlubinné zlato od roku 1100                                                              | Martin, 4. 12. 2026 |
+| Dřevěný most 800, kamenný 1130                                                           | Martin, 4. 12. 2026 |
+| Políčko vzniku do 6 políček od středu světa, rok z tabulky − 299 + t                     | návrh Clauda        |
+| Důvod „Zatím neznámé“, zápis do kroniky                                                  | návrh Clauda        |
+| Návaznost: srub po vypleteném domě, komorová hradba po roštové, kamenný most po dřevěném | Martin, 4. 12. 2026 |
+| Nová ves zná dřívější z obou roků (stará ves, nová mapa)                                 | Martin, 4. 12. 2026 |
+| Další novinky nepřidávat (kostel, zdivo, vozy, kování, monoxyly)                         | Martin, 4. 12. 2026 |
+| Rok mapy = max(vlastní, rok mapy předchozí novinky)                                      | návrh Clauda        |
+| Stará ves si ponechá novinky, jejichž pevný rok prožila                                  | návrh Clauda        |

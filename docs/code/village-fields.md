@@ -275,7 +275,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   dává připravenému dílu se `sownYears` > 0 skupinu 1. Převod starších vsí `withoutRotationNext`
   (v řetězu převodů `advanceVillage` za `withSowingRotation`): smaže `FieldPart.next` (pole z typu
   zmizelo), díl na řadě pod 70 % pošle od `lastDay` do přílohu; bez `next` vrátí tentýž stav.
-  `THREE_FIELD_FROM_YEAR` = 1100 (`rules-fields.ts`) – jen mez pro budoucí trojpolí. Testy
+  Rok trojpolí je novinka světa `threeField` (`DISCOVERY_YEARS`, `docs/code/accounts.md` – Novinky). Testy
   `sowing-rotation.test.ts` (rok po roku do 70 %, ozim po ozimu, příloh do 95 %, převod `next`).
 - **Osevní postup po dílech** (fields.md – Osevní postup po dílech a setí do konce okna, 25. 10.
   2026; plán `2026-10-25-sowing-rotation`, Úloha 1; pevný sled na dílu od 10. 11. 2026 nahradila

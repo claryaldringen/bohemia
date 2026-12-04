@@ -63,6 +63,19 @@ export const DISCOVERIES: readonly Discovery[] = [
   'stoneBridge',
 ];
 
+/**
+ * Návaznost novinek (discoveries.md – Návaznost; Martin 4. 12. 2026: „ano“): pokročilejší novinka
+ * mapě nepřijde dřív než ta, na kterou navazuje. Předchůdce je vždy dřív v `DISCOVERIES`.
+ */
+export const DISCOVERY_PREREQUISITE: Readonly<Partial<Record<Discovery, Discovery>>> = {
+  // srub, nadzemní dílny a dvorec po vypleteném domě (log-house.md)
+  logHouse: 'wattleHouse',
+  // komorová hradba po roštové (fortifications.md)
+  chamberWall: 'cribWall',
+  // kamenný most po dřevěném (bridges.md)
+  stoneBridge: 'woodenBridge',
+};
+
 export const DISCOVERY = {
   /**
    * Roční šance vzniku `p(t) = a × (e^(k × t) − 1)`, t = roky od začátku křivky (discoveries.md –

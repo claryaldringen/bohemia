@@ -62,6 +62,18 @@ describe('převod a založení (discoveries.md – Převod uložených vsí)', (
     expect(foundedWithDiscoveries(village(0), null)).toEqual(village(0));
   });
 
+  it('osadníci si znalost odnesou – dřívější rok z obou (stará ves, nová mapa)', () => {
+    const years = mapYears(30);
+    const parent = { ...village(jan1(900)), discoveries: { wattleHouse: 700, vineyard: 999 } };
+    const s = foundedWithDiscoveries(parent, years);
+    // stará ves znala dřív
+    expect(s.discoveries?.wattleHouse).toBe(700);
+    // nová mapa zná dřív
+    expect(s.discoveries?.vineyard).toBe(years.vineyard);
+    // co stará ves neznala, doplní mapa
+    expect(s.discoveries?.mint).toBe(years.mint);
+  });
+
   it('ves uložená před novinkami si ponechá novinky, jejichž pevný rok už prožila', () => {
     // ves spočítaná do roku 820, mapa pozná všechno o 30 let později
     const s = withDiscoveries(village(jan1(820) + 40), mapYears(30));

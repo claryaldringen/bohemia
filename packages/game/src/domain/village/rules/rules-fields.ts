@@ -122,11 +122,6 @@ export const FERTILITY = {
   emergencyMin: 0.4,
   fallowReady: 0.95,
 } as const;
-// fields.md – Přílohová soustava do roku 1100 (Martin 10. 11. 2026: „od roku 500 do roku 1100 bude
-// přílohový systém. Od roku 1100 výš bude možnost přejít na trojpolní systém, ale bude to mít svá
-// úskalí“): herní rok, od kterého půjde přejít na trojpolí – návrh se teprve připravuje, dnes se
-// podle něj nic nepřepíná (přílohová soustava platí dál).
-export const THREE_FIELD_FROM_YEAR = 1100;
 // fields.md – Úroda (vymýcený les; oprava podle rešerše, bylo +20 na 3 roky): bonus úrodnosti
 // podle sezóny osevu po vymýcení (1. +40, 2. +20, pak 0) a první sezónu se neplete. Bonus platí
 // jen do `windowYears` let od vymýcení – díl, který ves do té doby neoseje, o popel přijde.

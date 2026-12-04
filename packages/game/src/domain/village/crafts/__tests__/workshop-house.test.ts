@@ -148,11 +148,11 @@ describe('stavba nadzemní dílny', () => {
     expect(before.lastDay).toBe(LAST_749);
     expect(build(before, intent('smith', 'vypleteny'))).toEqual({
       ok: false,
-      reason: 'Od roku 750',
+      reason: 'Zatím neznámé',
     });
     expect(build(settled(LAST_799 + 1), intent('smith', 'srub'))).toEqual({
       ok: false,
-      reason: 'Od roku 800',
+      reason: 'Zatím neznámé',
     });
     const bad = build(settled(FIRST_800 + 1), intent('smith', 'dvorec' as HouseType));
     expect(bad.ok).toBe(false);

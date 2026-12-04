@@ -1,4 +1,5 @@
 import { TOTAL_GAME_DAYS } from '../../calendar';
+import type { Discovery } from '../../world/rules-discoveries';
 import { newSteward } from '../steward/steward-state';
 import type { Landscape } from '../../landscape';
 import { cloneState } from '../core/clone';
@@ -141,6 +142,11 @@ export interface Settlers {
    * rodu založená po křtu ho zdědí (plán 2026-11-10 – Review Focus 1). Chybí – rod nepokřtěný.
    */
   rodBaptizedDay?: number;
+  /**
+   * Roky novinek staré vsi (discoveries.md – Kdo novinku zná): osadníci si znalost odnesou, nová ves
+   * zná, co znala stará, plus co zná její mapa. Chybí – stará ves roky nenesla.
+   */
+  discoveries?: Partial<Record<Discovery, number>>;
 }
 
 /**
@@ -681,6 +687,7 @@ export function departLeavers(
         : {}),
       ...(options.stewarded ? { stewarded: true as const } : {}),
       ...settlersFaith(state),
+      ...settlersKnowledge(state),
     },
   };
 }
@@ -689,6 +696,20 @@ export function departLeavers(
 function settlersFaith(state: Pick<VillageState, 'faith'>): { rodBaptizedDay?: number } {
   const day = state.faith?.rodBaptizedDay;
   return day === undefined ? {} : { rodBaptizedDay: day };
+}
+
+/** Roky novinek staré vsi, které si osadníci nesou (`Settlers.discoveries`). */
+function settlersKnowledge(state: Pick<VillageState, 'discoveries'>): {
+  discoveries?: Partial<Record<Discovery, number>>;
+} {
+  return state.discoveries === undefined ? {} : { discoveries: { ...state.discoveries } };
+}
+
+/** Roky novinek nové vsi z osadníků (mapa je pak sníží `foundedWithDiscoveries`). */
+export function knowledgeOfSettlers(settlers: Pick<Settlers, 'discoveries'>): {
+  discoveries?: Partial<Record<Discovery, number>>;
+} {
+  return settlersKnowledge(settlers);
 }
 
 /** Víra nové vsi z osadníků – jen den křtu rodu (zničená posvátná místa patří staré vsi). */
@@ -800,6 +821,7 @@ export function travellingVillage(
     ...(settlers.emigrants.length > 0 ? { emigrants: settlers.emigrants } : {}),
     ...(horses.length > 0 ? { looseHorses: horses } : {}),
     ...faithOfSettlers(settlers),
+    ...knowledgeOfSettlers(settlers),
     // vůdce odchodu ves na cestě drží až do založení (`settlersOf`)
     journey: {
       ...journey,
@@ -867,6 +889,7 @@ export function settlersOf(state: VillageState): Settlers {
       ? { stewarded: true as const }
       : {}),
     ...settlersFaith(state),
+    ...settlersKnowledge(state),
   };
 }
 

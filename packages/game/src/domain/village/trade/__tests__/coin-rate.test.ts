@@ -49,8 +49,12 @@ describe('převod cen v mincích (bod 3)', () => {
     expect(old).toEqual(given);
   });
 
-  it('druhý převod nic nezmění; za převodem jen lužní les a běží v migrateVillage', () => {
-    expect(VILLAGE_MIGRATIONS.slice(-2).map((m) => m.id)).toEqual(['coin-rate', 'oak-forest']);
+  it('druhý převod nic nezmění; za převodem jen lužní les a novinky a běží v migrateVillage', () => {
+    expect(VILLAGE_MIGRATIONS.slice(-3).map((m) => m.id)).toEqual([
+      'coin-rate',
+      'oak-forest',
+      'discoveries',
+    ]);
     const once = migrateVillage(oldVillage(), CTX);
     expect(once.market?.prices.swords).toBe(25);
     const twice = migrateVillage(once, CTX);

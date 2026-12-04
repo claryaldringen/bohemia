@@ -24,7 +24,9 @@ za rok.
   prostřední roky, `DISCOVERY`): `discoveryOrigin(worldSeed, novinka)` místo a rok vzniku (los
   `'discovery:' + jméno`, rok po roku `'year:' + t`, `discoveryChance` s `detExp` – soubor je
   v deterministické vrstvě ESLintu), `discoveryYearAt(origin, cell)` (Čebyševova vzdálenost; `null`
-  = odříznutý nováček → rok vzniku), `discoveryYearsAt(worldSeed, cell)` všechny novinky mapy.
+  = odříznutý nováček → rok vzniku), `discoveryYearsAt(worldSeed, cell)` všechny novinky mapy
+  s návazností (`DISCOVERY_PREREQUISITE`: srub po vypleteném domě, komorová hradba po roštové,
+  kamenný most po dřevěném – rok mapy je nejméně rok její předchůdkyně).
 - **Ves** (`village/core/discoveries.ts`): rok poznání nese `VillageState.discoveries`; chybí =
   prostřední rok (testy, kalibrace, zlaté otisky). `knowsDiscovery(state, novinka, day)` hlídá
   brány – `dwellingYearReason`, `bestHouseTypeOn`, `manorTypeOn` (log-house.ts),
@@ -34,7 +36,8 @@ za rok.
 - **Kde se roky berou:** port `VillageRepository.discoveriesOf(settlementId)` – adaptér
   `discoveryYearsAt(worldSeed, políčko sídla)` (sídlo bez políčka = odříznutý). Nová ves je dostane
   při založení (`withMapDiscoveries` ve found-village.ts; i `leave-village`,
-  `settle-steward-departures`), ves bez nich při načtení – `updateVillage` se ptá jen vsi, které
+  `settle-steward-departures`; osadníci nesou roky staré vsi v `Settlers.discoveries`
+  a `foundedWithDiscoveries` vezme u každé novinky dřívější z obou roků), ves bez nich při načtení – `updateVillage` se ptá jen vsi, které
   některá novinka chybí, převod `discoveries` (`withDiscoveries` – dřívější rok vyhrává, stará ves si
   ponechá pevné roky, které už prožila).
 - **Rozhraní:** zašedlé varianty opevnění počítá server do `VillageView.blockedFortVariants`

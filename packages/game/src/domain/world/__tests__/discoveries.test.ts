@@ -8,7 +8,13 @@ import {
   withSeatDiscoveries,
 } from '../discoveries';
 import { cellDistance } from '../placement';
-import { DISCOVERIES, DISCOVERY, DISCOVERY_YEARS } from '../rules-discoveries';
+import {
+  DISCOVERIES,
+  DISCOVERY,
+  DISCOVERY_PREREQUISITE,
+  DISCOVERY_YEARS,
+  type Discovery,
+} from '../rules-discoveries';
 
 describe('vznik novinky (discoveries.md – Vznik)', () => {
   it('prostřední rok křivky je t = 299 (stejná křivka jako objev křesťanství)', () => {
@@ -87,5 +93,24 @@ describe('výřez sídla s roky novinek (discoveries.md – Kalibrace krajiny)',
       cribWall: years.cribWall,
     });
     expect(withSeatDiscoveries(null, 11, cell)).toBeNull();
+  });
+});
+
+describe('návaznost novinek (discoveries.md – Návaznost)', () => {
+  it('na každé mapě je pokročilá novinka nejdřív v roce své předchůdkyně', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      for (const cell of [SEAT_CELL, { x: SEAT_CELL.x + 9, y: SEAT_CELL.y - 4 }, null]) {
+        const years = discoveryYearsAt(seed, cell);
+        for (const [later, earlier] of Object.entries(DISCOVERY_PREREQUISITE)) {
+          expect(years[later as Discovery]).toBeGreaterThanOrEqual(years[earlier]);
+        }
+      }
+    }
+  });
+
+  it('předchůdce je v tabulce dřív', () => {
+    for (const [later, earlier] of Object.entries(DISCOVERY_PREREQUISITE)) {
+      expect(DISCOVERIES.indexOf(earlier)).toBeLessThan(DISCOVERIES.indexOf(later as Discovery));
+    }
   });
 });
