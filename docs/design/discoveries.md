@@ -16,6 +16,8 @@ citovaná s datem, ostatní návrh Clauda.
   nějaká novinka měla výrazné zpoždění“.
 - Martin 4. 12. 2026: „Hlubinné zlato dej od roku 1100“.
 - Martin 4. 12. 2026: „Trojpolní systém dej k roku 1150“.
+- Martin 4. 12. 2026: „K roku 1250 ať je objev chomoutu a tím pádem možnost zapřáhnout koně - ti
+  budou stačit dva na těžký pluh“.
 
 ## Novinky
 
@@ -31,9 +33,10 @@ později. Dřív to byl pevný rok, od kterého věc šla všude.
 | komorová hradba                    | 830            | [opevnění](fortifications.md)                                                      |
 | vinice                             | 850            | [víno](wine.md)                                                                    |
 | mincovna                           | 950            | [zlato](gold.md)                                                                   |
-| trojpolí (jen pokřtěný rod)        | 1150           | [křesťanství](christianity.md) – mechanika zatím není                              |
+| trojpolí (jen pokřtěný rod)        | 1150           | [pole](fields.md) – Trojpolní soustava (navržena), [křesťanství](christianity.md)  |
 | hlubinné zlato                     | 1100           | [prémiové krajiny](premium-landscapes.md) – těžba zatím není, rok jen do kalibrace |
 | kamenný most                       | 1130           | [mosty](bridges.md) – mechanika mostu zatím není                                   |
+| chomout (koně do těžkého pluhu)    | 1250           | [pole](fields.md) – Trojpolní soustava, Koně v pluhu (navrženo)                    |
 
 ## Pravidla
 
@@ -59,8 +62,9 @@ později. Dřív to byl pevný rok, od kterého věc šla všude.
    po umístění do světa daleko od místa vzniku.
 6. **Návaznost** (Martin 4. 12. 2026: „ano“ – na návrh „pokročilejší novinka nevznikne dřív než ta,
    na kterou navazuje“): srub a dvorec navazují na vypletený dům, komorová hradba na roštovou,
-   kamenný most na dřevěný. Další zjevné páry v tabulce nejsou (vinice, mincovna, trojpolí a
-   hlubinné zlato na ničem nestojí). Platí na **každé mapě**: rok, kdy mapa pozná pokročilou novinku,
+   kamenný most na dřevěný. Další zjevné páry v tabulce nejsou (vinice, mincovna, trojpolí,
+   chomout a hlubinné zlato na ničem nestojí – chomout bez trojpolí jen nic nemění, návrh Clauda).
+   Platí na **každé mapě**: rok, kdy mapa pozná pokročilou novinku,
    je nejméně rok, kdy tatáž mapa pozná předchozí – `rok mapy = max(vlastní, rok mapy předchozí
 novinky)` (návrh Clauda; místa vzniku jsou různá, takže jen rok vzniku by to nezaručil).
 7. **Nová ves** (syn, správce, stěhování) zná u každé novinky **dřívější z obou roků** – co znala
@@ -109,6 +113,7 @@ novinky)` (návrh Clauda; místa vzniku jsou různá, takže jen rok vzniku by t
 | Nováček bez výrazného zpoždění – odříznutý zná novinku od vzniku                         | Martin, 4. 12. 2026 |
 | Trojpolí od roku 1150 (dřív 1100)                                                        | Martin, 4. 12. 2026 |
 | Hlubinné zlato od roku 1100                                                              | Martin, 4. 12. 2026 |
+| Chomout ≈ 1250 – koně do těžkého pluhu                                                   | Martin, 4. 12. 2026 |
 | Dřevěný most 800, kamenný 1130                                                           | Martin, 4. 12. 2026 |
 | Políčko vzniku do 6 políček od středu světa, rok z tabulky − 299 + t                     | návrh Clauda        |
 | Důvod „Zatím neznámé“, zápis do kroniky                                                  | návrh Clauda        |

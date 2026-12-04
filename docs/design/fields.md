@@ -358,7 +358,8 @@ díl se osévá, dokud dává, a pak leží ladem, dokud se neodpočine.
    pevným sledem (`FieldPart.next` – po ozimu jař, po jaři ozim) se osévá dál, má-li aspoň 70 %,
    a plodinu dostane podle prvního okna; díl na řadě pod 70 % jde ode dneška do přílohu. Zasetý
    díl jen ztratí `next`; ves bez `next` se nemění.
-8. **Od vzniku trojpolí možnost přejít – návrh se připravuje** (novinka `threeField` s prostředním rokem
+8. **Od vzniku trojpolí možnost přejít** – návrh viz
+   [Trojpolní soustava](#trojpolní-soustava-martin-4-12-2026) níž (novinka `threeField` s prostředním rokem
    1150; Martin 4. 12. 2026: „Trojpolní systém dej k roku 1150“ – ves ji pozná podle své mapy, [novinky](discoveries.md); `threeFieldAllowed` – dnes se podle ní nic
    nepřepíná). Podmínkou je i pokřtěný rod (Martin 10. 11. 2026: „Také bude podmínkou k přechodu na trojpolní systém“ – [křesťanství](christianity.md)).
 
@@ -389,6 +390,311 @@ po dni bez zásahu hráče, ne kalibrace; pevný sled → přílohová soustava)
   1 508 → 1 633 čd; len 0,1–0,2 ha ročně jako dosud.
 - Ozim po ozimu: v roce 872 dostalo ozim 29 ha (dřív 25 ha) a jař jen 11 ha – díly v osevu po žni
   ozimu stihne ves na podzim osít znovu ozimem.
+
+### Trojpolní soustava (Martin 4. 12. 2026)
+
+Stav: **návrh ke schválení.** Martinova rozhodnutí jsou citovaná, čísla a podrobnosti jsou
+**návrh Clauda**. Navazuje na Přílohovou soustavu do vzniku trojpolí výš (Martin 10. 11. 2026:
+„od roku 500 do roku 1100 bude přílohový systém. Od roku 1100 výš bude možnost přejít na
+trojpolní systém, ale bude to mít svá úskalí“). Martin 4. 12. 2026:
+
+- „Pojďme postupně. Trojpolní systém dej k roku 1150. Systém je závislý na těžkém pluhu, který se
+  špatně otáčí. Nebude se tedy orat do kříže, ale budou se orat dlouhé lány. Takový pluh zároveň
+  musí táhnout 4 voli“
+- „Bude to spolu. K roku 1250 ať je objev chomoutu a tím pádem možnost zapřáhnout koně - ti budou
+  stačit dva na těžký pluh“
+- „Krátké kousky se nebudou obdělávat. Příchod trojpolního systému často znamenal přezaložení
+  celé vesnice“
+- „Ne... stávající pole se začne obhospodařovat v trojpolním systému, přičemž je jedno, jestli
+  daná část pole byla určená k orbě nebo ležela ladem - zoře se to prostě všechno najednou. Pokud
+  jsou políčka nějak nepravidelně rozprostřená, budou se také obdělávat v trojpolním systému, ale
+  samozřejmě to bude daleko složitější, takže to hráče nakonec donutí upravit tvar polí, případně
+  tvar vsi tak, aby to bylo co nejefektivnější“
+- „Ano“ – k návrhu: těžký pluh oře podél nejdelšího směru pole a každé otočení stojí čas; krátká
+  a zubatá pole jsou dražší a kousek s brázdou pod ≈ 30 m se neobdělává.
+- „Spustí to hráč“ (kdo rozhodne o přechodu) a „Ano“ – ve vsi pod správcem smí přejít správce
+  sám, když zná novinku, rod je pokřtěný a ves má těžký pluh a 4 voly.
+- „Jasně, ale 12. století už nejsou staří slované“ – k úhoru: pastva dobytka, dvojí přeorání,
+  úrodnost se ustálí níž podle dobytka a hnůj z chlévů a ohrad se sváží na úhor před podzimní
+  orbou (rozhodnutí 20. 10. 2026 „Hnůj z ohrad na pole - tohle zatím úplně vynecháme“ platí dál
+  jen pro přílohovou soustavu – [vozy](wagons.md)).
+- „Ať se luštěniny v trojpolí vrátí na pole. Bude z nich sklizeň, přidají úrodnost a lidem
+  bílkoviny“
+- „Ano“ – těžký pluh vyrobí tesař, kovář dodá železnou radlici a krojidlo, bez tesaře se koupí
+  jinde jako vůz (čísla návrh Clauda).
+- „ano“ – po chomoutu orají 2 koně z ohrady koní vsi rychleji než 4 voli, asi o třetinu, ale při
+  práci jedí obilí.
+
+**Proč:** přílohová soustava potřebuje pole ≈ 3,4× osevu (bod 3 výš), trojpolí 1,5× – na týchž
+polích se oseje víc než dvakrát tolik. Úskalí (Martin 10. 11. 2026): těžký pluh a čtveřice volů,
+dobytek na úhor, pracný první rok a tvar polí – krátké a zubaté kusy se orají draze nebo vůbec.
+
+#### Novinka a podmínky
+
+- **Trojpolí s těžkým pluhem** je novinka s prostředním rokem **1150** – ves ji pozná podle své
+  mapy ([novinky](discoveries.md)). Těžký pluh není zvláštní novinka (Martin: „Bude to spolu“).
+- **Pokřtěný rod** (Martin 10. 11. 2026 – [křesťanství](christianity.md)).
+- **Chomout** je novinka s prostředním rokem **1250** (Koně v pluhu níž). Ves, která ho zná dřív
+  než trojpolí, z něj nic nemá (návrh Clauda – na nic jiného koně netáhnou).
+
+#### Přechod
+
+1. **Hráč** (Martin: „Spustí to hráč“): tlačítko trojpolí v panelu pole – platí pro všechna pole
+   vsi. Zašedlé je jen bez novinky nebo bez křtu (důvod u kurzoru).
+2. **Cena předem** (zablokovat smí jen cena předem – CLAUDE.md, jako u staveb): **těžký pluh
+   a čtveřice vycvičených volů** (po chomoutu stačí pár koní). Kliknutím se ves začne chystat
+   sama (návrh Clauda): tesař vyrobí pluh, bez tesaře ho vesničané koupí na trhu (Výroba těžkého
+   pluhu níž); ohrada volů vycvičí, co chybí ([voli](oxen.md) – Kolik volů ves chce, se čtveřicí
+   místo páru). Přechod začne **v okně ozimu** (září–říjen) – první den okna, kdy ves pluh
+   a čtveřici má; do té doby běží přílohová soustava beze změny a v panelu pole svítí ikona
+   přípravy.
+3. **Správce** přejde sám (Martin 4. 12. 2026: „Ano“): přípravu začne, jakmile ves zná novinku
+   a rod je pokřtěný, a přejde v okně ozimu s pluhem a čtveřicí jako hráč (návrh Clauda – na týchž
+   polích uživí trojpolí víc lidí a správce zakládá méně polí; [správce](steward.md)).
+4. **Celé pole naráz** (Martin: „zoře se to prostě všechno najednou“): v den přechodu ves rozdělí
+   do honů všechny díly polí – osetý díl, strniště, příloh, louku i zarůstající příloh. Během
+   prvního roku
+   se zorá všechno, každý hon ve svém okně (Tři hony níž): ozimý hon v září–říjnu, jaří po něm a na
+   jaře, úhorový dvakrát v létě. Drn přílohu orá těžký pluh 1,5× déle (Těžký pluh níž), křoviny
+   a mladý les napřed vyklučí lidé (jako dnes – [voli](oxen.md), Jen rádlo). Co spřežení v okně
+   nestihnou, se ten rok neoseje (jako dnes) – díl leží jako úhor a jde dál se svým honem.
+5. **Hony** (návrh Clauda): tři hony o skoro stejné ploše. Pole se dělí **podél brázdy** na tři
+   pruhy vedle sebe, takže každý hon má celou délku brázdy (pole 735 × 735 m dá tři hony
+   735 × 245 m); malé pole, které na tři pruhy nestačí, jde celé do honu, kterému plocha nejvíc
+   chybí. Díl, na kterém letos už vzešel ozim, jde do ozimého honu, díl s nesklizenou jaří do
+   úhorového (po jaři je úhor). Nový díl, který hráč později přidá, jde do honu sousedního dílu
+   ve směru brázdy, jinak do nejmenšího.
+6. **Krátké kusy se neobdělávají** (Martin): díl, jehož pás svého honu má brázdu kratší než
+   **30 m** (jediný díl – 15 m), do honu nejde a leží jako louka – pastva a seno, nezarůstá, když
+   se pase nebo seče (Příloh a pastva, Zarůstání). Když ho hráč prodlouží dalšími čtverci,
+   přidá se.
+7. **Zpět se nepřechází** a ztráta pluhu nebo čtveřice hony nezastaví (návrh Clauda): orbu, na
+   kterou těžký pluh chybí, udělá rádlo křížem s dnešními sazbami, bez spřežení motyka – jako dnes
+   při ztrátě spřežení ([voli](oxen.md) – Jen rádlo).
+8. **Starší vsi** se nepřevádějí – hon na dílu je nová volitelná část stavu, přibude až přechodem.
+
+#### Tři hony a jejich střídání
+
+Každý hon projde za tři roky **ozim → jař s luštěninami → úhor** a hony jsou proti sobě posunuté
+o rok – každý rok je jeden hon v ozimu, jeden v jaři a jeden ladem.
+
+| Hon     | Práce (okno)                                                                           |
+| ------- | -------------------------------------------------------------------------------------- |
+| ozimý   | hnůj zaoraný podzimní orbou, orba a setí ozimu (září–říjen), žeň (červenec–srpen)      |
+| jaří    | strniště po ozimu: orba (po žni ozimu, zbytek březen–duben), setí lnu, luštěnin a jaře |
+| úhorový | strniště po jaři: pastva, přeorání (květen–červen a červenec–srpen), hnůj (srpen–září) |
+
+- **Jaří hon:** len jako dnes (nejúrodnější díly, na tentýž díl nejdřív za 7 let – Len), pak
+  luštěniny (Luštěniny na poli níž), zbytek jař.
+- **Úrodnost osetého dílu** jako dnes: obilí −12 % přirozené, len −18 %, luštěniny +3 %. Meze 70 %
+  a nouzových 40 % v trojpolí neplatí – díl se oseje, když na něj přijde řada honu, a úrodnost
+  vrací úhor (níž). Zarůstání trojpolí nezná – žádný díl neleží ladem déle než rok.
+- **Pořadí práce dne beze změny** (Pořadí důležitosti polních prací): přeorání úhoru a svoz hnoje
+  patří do orby a přípravy půdy (bod 6), ne ve dnech, kdy ves žne. Ves dál obdělá všechno, na co
+  jí stačí lidé a spřežení (Osevní postup po dílech); díl, na který práce nedojde, leží jako úhor.
+- **Pole uživí ≈ N** (Co hráč vidí) počítá v trojpolí s oběhem 1,5 a s úrodností, na které se ves
+  ustálí podle dobytka (Úhor níž).
+
+#### Úhor – pastva, přeorání, hnůj
+
+Martinova rešerše (4. 12. 2026): rok ladem k plnému zotavení nestačí, „i když v dlouhodobém
+horizontu úrodnost stejně pomalu klesala“; úrodnost drží hnůj dobytka na pastvě (nejdůležitější),
+hnůj z chlévů svezený na konci úhoru před podzimní orbou, opakovaná orba úhoru (zaorání plevele
+jako zelené hnojení, provzdušnění a vláha) a luštěniny na jaři.
+
+**Úhor vrátí za rok podíl toho, co dílu do přirozené úrodnosti chybí** (návrh Clauda) – čím
+chudší díl, tím víc se mu vrátí, takže se úrodnost **ustálí** tam, kde úhor vrátí, co vzaly dva
+osevy. Podíl se skládá:
+
+| Co             | Podíl                                     | Proč                                                           |
+| -------------- | ----------------------------------------- | -------------------------------------------------------------- |
+| rok ladem      | 10 %                                      | sám nestačí (rešerše výš)                                      |
+| přeorání úhoru | +5 % za každé ze dvou                     | zelené hnojení a vláha                                         |
+| pastva         | +15 % na kus na hektar úhoru, nejvýš 30 % | kráva, vůl a kůň 1 kus, ovce a koza 0,2 (jako potřeba pastvy)  |
+| hnůj z ohrad   | +3 % na tunu na hektar, nejvýš 30 %       | kus nechá za léto na pastvě ≈ 5 t – 15 % na kus je 3 % na tunu |
+
+- **Pastva:** počítají se všechna stáda vsi, která se pasou, děleno plochou úhorového honu –
+  dobytek se na noc zaháněl na úhor (košárování), takže hnojí, i když se ve dne pase jinde. Pořadí
+  pastvy se nemění ([strava](diet.md) – Pastva a vždy s pasákem).
+- **Hnůj z ohrad:** v zimě (listopad–březen, 151 dní) nechá v ohradě kráva, vůl a kůň ≈ 15 kg
+  hnoje s podestýlkou denně (≈ 2,3 t za zimu), ovce a koza 1,5 kg, prase 3 kg. Ves ho v srpnu
+  a září rozveze rovným dílem po úhoru před podzimní orbou: nakládka a rozhoz 0,5 čd na tunu,
+  doprava vozem, kam vůz dojede, jinak v nůších po 25 kg ([vozy](wagons.md) – jako snopy). Co se
+  nestihne, zůstane v ohradě do dalšího roku – hnůj neshnije.
+- **Kdy:** úhor vrátí úrodnost na konci úhoru, při podzimní orbě, podle pastvy, přeorání a hnoje
+  toho roku.
+
+**Kde se úrodnost ustálí** (podíl přirozené před ozimem a průměr osevu obilí; luštěniny na
+šestině jařího honu):
+
+| Podíl úhoru | Kdy                                                           | Před ozimem | Průměr osevu |
+| ----------- | ------------------------------------------------------------- | ----------- | ------------ |
+| 0,20        | bez dobytka, úhor dvakrát přeoraný                            | 0,14        | 0,09         |
+| 0,34        | Vlkov se dnešními stády (≈ 100 ovcí a 5 krav a volů) na 33 ha | 0,59        | 0,53         |
+| 0,50        | ≈ 1,5 kusu na hektar úhoru a 2,5 t hnoje na hektar            | 0,79        | 0,73         |
+| 0,60        | ≈ 2 kusy na hektar a 3,5 t hnoje                              | 0,86        | 0,80         |
+| 0,80        | nejvýš                                                        | 0,95        | 0,89         |
+
+Přílohová soustava osévá průměrně při 0,85 přirozené (bod 3 výš). Ves, která přejde z přílohové
+soustavy, tak úrodnost během prvních 3–4 oběhů ztrácí (Martinova rešerše – „pomalu klesala“), až
+se ustálí podle dobytka. Úrodu to sníží méně, než vypadá – úroda má základ 40 % i při nulové
+úrodnosti (Úroda): Vlkov (přirozená ≈ 35) při 0,53 sklidí ≈ 390 kg/ha místo ≈ 440 (−12 %).
+
+#### Luštěniny na poli
+
+Martin 4. 12. 2026: „Ať se luštěniny v trojpolí vrátí na pole. Bude z nich sklizeň, přidají
+úrodnost a lidem bílkoviny“. Na poli je 9. 11. 2026 vyřadila pracnost (Luštěniny – zrušeno):
+trhání stálo 68 čd/ha proti 38 u obilí a Vlkov je nestihl sklidit.
+
+- **Kolik** (návrh Clauda – ves vyrábí maximum, co zvládne, a nedělá práci, jejíž výsledek
+  shnije): **šestina jařího honu**, ≈ 8 % osevu – díly, na kterých luštěniny nejdéle nerostly
+  (na tentýž díl nejdřív za 18 let; hrách nesnáší sám sebe, odstup 6–10 let – rešerše
+  [luštěnin](research/2026-10-18-legumes.md)). V Anglii šlo na luštěniny 1300 5 % a 1450 9 % osevu
+  (táž rešerše). Víc ne: luštěniny zrají v červenci spolu s ozimem a šestina přidá červenci ≈ 30 %
+  práce žní ozimu – víc by ves podle zkušenosti z 9. 11. nesklidila. Co se sklidí, se nezkazí –
+  luštěniny se jedí před obilím a skladují jako obilí ([strava](diet.md)).
+- **Čísla** jako Dřívější pravidla luštěnin (Luštěniny): úroda 0,8 obilí, osivo 150 kg/ha, setí
+  březen–duben, pletí 10 / 6, sklizeň v červenci (co nestihne, v srpnu), výmlat 10 / 6, úrodnost
+  dílu +3 %. **Trhání a odnos 41 / 36 čd/ha** – 1,8× dnešní žeň obilí (23 / 20), poměr 68 : 38
+  z 9. 11. 2026. Orba a setí jako jař.
+- **Sklizeň** v pořadí důležitosti hned za obilím a před lnem – luštěniny jsou jídlo.
+- **Přínos:** hektar dá Vlkovu ≈ 160 kg čistých luštěnin (≈ 36 kg bílkovin) místo ≈ 215 kg ječmene
+  (≈ 22 kg) – o čtvrtinu méně energie, o dvě třetiny víc bílkovin; díl má o 15 % přirozené vyšší
+  úrodnost než po ječmeni a část z toho mu zůstane i po úhoru (ozim po něm ≈ +3 % úrody).
+  Šestina jařího honu Vlkova (≈ 4 ha) dá ≈ 150 kg bílkovin ročně, o ≈ 60 kg víc než ječmen – lidé
+  potřebují méně masa ze stád ([strava](diet.md) – Bílkoviny).
+
+#### Těžký pluh – dlouhé lány
+
+- **Táhnou ho 4 voli** (Martin; dva páry za sebou), orá oráč a honáček (2 lidé jako u rádla).
+  **Jeden průchod, bez orby křížem** – krojidlo prořízne zem a odhrnovačka ji obrátí. Brázda vede
+  podél delšího směru bloku a pás orá od jednoho konce ke druhému jako dnes ([voli](oxen.md) –
+  Co nejdelší brázda, tvar brázd z 19. 10. 2026 teď platí s trojpolím).
+- **Kapacita: 0,4 ha za den při brázdě 200 m** – akr, plocha denní orby středověkého spřežení,
+  s brázdou furlong ≈ 200 m (obecně uváděný údaj, v rešerších není). Za průchod pomaleji než rádlo
+  (0,3 ha křížem = 0,6 ha za průchod), ale bez druhého průchodu.
+- **Obrat stojí 2 minuty** (rádlo 45 s – vytáhnout pluh, otočit dva páry v oblouku na souvrati;
+  odhad). Výkon podle délky brázdy jako u rádla – podíl času, kdy pluh ryje, L / (L + v·t), voli
+  0,64 m/s:
+
+  | Brázda                    | 30 m | 50 m | 100 m | 150 m | 200 m | 400 m a víc |
+  | ------------------------- | ---- | ---- | ----- | ----- | ----- | ----------- |
+  | výkon (200 m = 1)         | 0,39 | 0,55 | 0,78  | 0,92  | 1     | 1,15        |
+  | orba za den (ha)          | 0,16 | 0,22 | 0,31  | 0,37  | 0,4   | 0,46        |
+  | lidé na orbu hektaru (čd) | 12,8 | 9,2  | 6,4   | 5,5   | 5     | 4,3         |
+
+- **Práce lidí podle dnů spřežení:** oráč a honáček za každý den orby – krátká brázda stojí víc
+  práce i času (Martin: nepravidelná pole „daleko složitější“). Nástroje kováře orbu těžkým
+  pluhem nezlevní – železo má pluh sám. Setí: jeden rozsévač za spřežením jako dnes (2,5 čd/ha při
+  200 m – Práce).
+- **Drn 1,5×** (rádlo 2,5× – krojidlo drn prořízne; odhad): v prvním roce na přílohu a na novém
+  poli na louce.
+- **Mez 30 m** (Martin „Ano“): pás kratší než 30 m (jediný díl) se neobdělává (Přechod, bod 6).
+  Pás končí na okraji pole, na cestě ([voli](oxen.md) – Brázdy končí na cestě), u stavby a na
+  hranici honu.
+- **Tlak na tvar polí a vsi** (Martin): dlouhá pole s cestami podél, ne napříč, domy mimo pole.
+  Hráč pozná dražší kus u kurzoru a v panelu pole (Co hráč vidí v trojpolí). Správce v trojpolí
+  zakládá pole v pásech podél brázdy – napřed prodlouží pásy honů – místo čtvercových bloků (návrh
+  Clauda – [správce](steward.md), Blok pole).
+- **Na osetý hektar** (návrh Clauda; ozim 3 průchody – dvakrát úhor a setí, jař 1, průměr 2):
+
+  | Soustava                           | Lidé na orbu a setí (čd/ha) | Dny spřežení na ha |
+  | ---------------------------------- | --------------------------- | ------------------ |
+  | přílohová, rádlo (třetina na drnu) | ≈ 14                        | ≈ 5,0 (pár)        |
+  | trojpolí, brázda 200 m             | ≈ 12,5 + hnůj ≈ 0,5         | 5,0 (čtveřice)     |
+  | trojpolí, brázda 50 m              | ≈ 23                        | 9,2 (čtveřice)     |
+  | trojpolí, 2 koně, brázda 200 m     | ≈ 9,4 + 16,5 kg obilí koní  | 3,75 (pár koní)    |
+
+  Žeň, pletí a výmlat se na hektar nemění. Trojpolí tedy práci na hektar neušetří – šetří půdu.
+
+- **Ve scéně** (námět): čtveřice volů s pluhem, brázdy jedním směrem bez mřížky křížem, hony jako
+  tři široké pruhy – ozim, jař a úhor se stády; hromádky hnoje na úhoru v srpnu a září.
+
+#### Výroba těžkého pluhu
+
+- **Tesař** ([vozy a tesař](wagons.md), [řemesla](crafts.md)): **1 kláda a 15 čd** (dvoukolák
+  25 čd a 1 kláda, rádlo 1 strom a 5 čd – [voli](oxen.md), Ohrada volů). **Kovář dodá radlici
+  a krojidlo – 5 kg železa** (Martin „Ano“) stejně jako kování vozu: vlastní kovář z hřiven vsi,
+  ves bez kováře pro hotové železo na trh; bez železa tesař pluh nedokončí ([vozy](wagons.md) –
+  Kování vozů).
+- **Bez tesaře** pluh koupí vesničané na trhu 15. 11. jako vůz (Martin „Ano“ – [řemesla](crafts.md),
+  Nákup u sousedů) – zboží trhu za **≈ 480 kg obilí** (dvoukolák 320 – železo 5 kg za cenu
+  nástrojů a dřevo).
+- **Slouží 10 let** jako vůz, pak dosloužil a tesař vyrobí nový (5 kg železa na 10 let je týž řád
+  jako ≈ 1 kg železa ročně, které usedlost ztratila opotřebením rádla – Karlsson 2015,
+  [řemesla](crafts.md) – Účinek).
+- **Kolik:** ves chce tolik pluhů, kolik má spřežení k orbě (čtveřic volů a párů koní). Rádla
+  zůstávají pro náhradní orbu (Přechod, bod 7).
+
+#### Koně v pluhu (chomout ≈ 1250)
+
+- Martin 4. 12. 2026: „K roku 1250 ať je objev chomoutu a tím pádem možnost zapřáhnout koně - ti
+  budou stačit dva na těžký pluh“ a „ano“ – orají asi o třetinu rychleji než 4 voli, ale při práci
+  jedí obilí.
+- **2 koně místo 4 volů**, o třetinu rychleji: **0,53 ha za den** při brázdě 200 m, obrat a tvar
+  brázdy jako u volů. Lidé na orbu hektaru o čtvrtinu méně.
+- **Kteří koně** (návrh Clauda): z ohrady koní vsi – napřed **chovné klisny** (ves je drží kvůli
+  chovu tak jako tak – [koně](horses.md), Chov), pak koně od 3 let, na kterých nikdo z rodu
+  nejezdí; jezdecké koně rodu ne. Kolik koní ves chová, se nemění.
+- **Obilí: 2,2 kg na koně v den orby** – dávka středověkého tažného koně (Baker 2020 –
+  [koně](horses.md), Krmení); klisna jindy jen seno. Lidé napřed: když ves šetří jídlem, koně
+  obilí nedostanou a orají voli.
+- Ves orá koňmi, když je má (vesničané sami používají, co jim ulehčí práci); voli orají dál.
+
+#### Kolik trojpolí dá – Vlkov, malá a velká ves
+
+Odhad (návrh Clauda) na 100 ha polí s přirozenou úrodností 35 (Vlkov – ≈ 105 ha dílů, medián 35),
+úroda podle vzorce bez počasí a ztrát, luštěniny na šestině jařího honu:
+
+| Varianta                                              | Oseto ha | Úrodnost osevu | Hrubá úroda | Čistá úroda |
+| ----------------------------------------------------- | -------- | -------------- | ----------- | ----------- |
+| přílohová soustava, ustálená                          | 29       | 0,85           | 12,9 t      | 7,8 t       |
+| trojpolí, lidé na celé hony, dnešní stáda Vlkova      | 67       | 0,53           | 25,5 t      | 13,9 t      |
+| trojpolí, lidé na celé hony, ≈ 2 kusy na hektar úhoru | 67       | 0,80           | 28,3 t      | 16,8 t      |
+| trojpolí, lidé jen na 50 ha osevu (Vlkov, ≈ 40 lidí)  | 50       | 0,61           | 19,7 t      | 11,1 t      |
+
+- **Vlkov** dnes oseje 40–45 ha, ustálená přílohová soustava by mu na týchž polích dala ≈ 30 ha.
+  Jeho lidé stačí na ≈ 50 ha osevu (za 3 roky ≈ 1 600 čd nevyužitých) – trojpolí mu na 75 ha polí
+  dá **≈ +40 % čisté úrody** proti ustálené přílohové soustavě a ≈ 25 ha polí zbude na louky (seno
+  a víc dobytka – úhor se pak ustálí výš). S lidmi na celé hony až **+80–115 %** podle dobytka.
+- **Velká ves, které došla půda** (kapacita mapy, pole daleko): vyplatí se nejvíc – na týchž
+  polích ≈ 1,8–2,2× čisté úrody, kratší cesty na pole a nová pole jen 1,5× osevu místo 3,4× (méně
+  klučení lesa).
+- **Malá ves s volnou půdou:** nevyplatí se hned – práce na osetý hektar je stejná, úroda
+  z hektaru o 4–12 % nižší (úrodnost se ustálí níž), navíc pluh, dva voli navíc (≈ 1,8 t sena za
+  zimu) a pracný první rok. Vyplatí se, až půda dojde nebo nová pole stojí les.
+- **První rok je drahý:** Vlkov by na zorání ozimého honu s drnem v září–říjnu potřeboval 2–3
+  čtveřice (8–12 volů – dnes má 2–3); voli jsou z telat jeho krav, takže se na přechod chystá roky.
+  Bez nich oseje v prvním roce jen část honů.
+
+#### Co hráč vidí v trojpolí
+
+UI jako 0 A.D. – ikony s čísly, slova jen v popiscích (návrh Clauda, k potvrzení na náčrtu):
+
+- **Tlačítko trojpolí** v panelu pole – ikona tří pruhů (klasy, hrách, tráva). Zašedlé s důvodem
+  u kurzoru („Zatím neznámé“ jako u novinek, „Rod není pokřtěný“). Po kliknutí ikona přípravy –
+  pluh a voli s počty „0 / 1“ a „2 / 4“ v popisku; v den přechodu ji nahradí ikony honů.
+- **Panel pole:** u dílu ikona honu (ozim, jař, luštěniny, len, úhor) a „Příště“; u úhoru ikona
+  pluhu s přeoráním „1 / 2“ a ikona hnoje s t/ha. Díl mimo hony má ikonu louky a popisek „Brázda
+  kratší než 30 m“.
+- **U kurzoru** při zakládání pole v trojpolní vsi ikona brázdy s délkou nejkratšího nového pásu
+  a červené varování, když vznikne kus pod 30 m.
+- **Kronika:** „Ves přešla na trojpolí“, „Tesař vyrobil těžký pluh“.
+
+#### Otevřené – k Martinově kontrole
+
+1. **Úhor:** podíl obnovy 10 % + 2 × 5 % + pastva 15 % na kus na hektar + hnůj 3 % na tunu – Vlkov
+   se dnešními ovcemi osévá při ≈ 0,53–0,61 přirozené (přílohová 0,85), ves bez dobytka skoro
+   na nule. Není to moc přísné?
+2. **Těžký pluh:** 0,4 ha za den při brázdě 200 m a obrat 2 minuty – kus 30 m stojí na hektar
+   2,5× víc než 200 m; drn 1,5×. Je to dost velký tlak na tvar polí?
+3. **Luštěniny:** šestina jařího honu (≈ 8 % osevu) a trhání 1,8× žně obilí. Víc luštěnin je víc
+   bílkovin a úrodnosti, ale v červenci hrozí, že je ves nestihne sklidit jako 9. 11.
+4. **Koně v pluhu:** péče 1 h denně na koně ([koně](horses.md) – Péče) stojí víc práce, než pár
+   koní ušetří – vyplatí se jen klisny, které ves drží kvůli chovu. Má ves chovat tažné koně navíc,
+   nebo má tažný kůň menší péči?
+5. **Přechod:** kliknutí = příprava (pluh a čtveřice) a přechod v nejbližším okně ozimu; zpět se
+   nepřechází a bez pluhu orá rádlo. Sedí to?
 
 ### Osevní postup po dílech a setí do konce okna (25. 10. 2026)
 
@@ -1479,6 +1785,9 @@ nebrzdí.
   odložené).
 
 ### Luštěniny
+
+**V trojpolí se vracejí na pole** (Martin 4. 12. 2026 – [Trojpolní soustava](#trojpolní-soustava-martin-4-12-2026),
+Luštěniny na poli); v přílohové soustavě platí dál:
 
 **Zrušeno – luštěniny z polí vyřazené.** Martin (9. 11. 2026): „Luštěniny jsou podle mě píčovina.
 Co vím, tak je lidi pěstovali spíš doma na zahrádkách než na velkých polích, přesně protože sice
@@ -2604,7 +2913,7 @@ Ovládání a vzhled jsou **návrh k potvrzení na náčrtech** (obydlí se umis
   historicky měli Slované rádlo nejspíš od 7.–8. století, Nekuda 1985), kosa; **dvojpolní**
   systém (pole trvale v osevu, střídá se osev a úhor – potřeba půdy klesne z ≈ 5,3× na 2× osevu
   a odpadne vracení přílohů), později **trojpolní** (ozim, jař, úhor – 1,5× osevu, hnojení od
-  dobytka). Každý krok uvolní půdu i práci.
+  dobytka – návrh [Trojpolní soustava](#trojpolní-soustava-martin-4-12-2026)). Každý krok uvolní půdu i práci.
 - **Počasí** – dobré a špatné roky úrody (Martin: náhoda až s počasím); hájení se pak rozšíří
   i na neúrodu.
 - **Druhy plodin** (ozim a jař už jsou – viz Ozim a jař; dál žito a pšenice zvlášť, proso
@@ -2782,3 +3091,4 @@ Ovládání a vzhled jsou **návrh k potvrzení na náčrtech** (obydlí se umis
 | Díly jedna fronta (9. 11. 2026): výběr dílů bez stropu a bez potřeby úrody, všechna polní práce před stavbami, muži plejí až po stavbách; na řadě přílohy 70–95 % až po oseté řadě, nouzové jen při nedostatku                                                            | Martin (25. 10. a 9. 11. 2026), na řadě návrh Clauda |
 | Pozdní léto (10. 11. 2026): žeň (ozim, jař) → len → otava → orba, příprava půdy a setí → …; len trhají ženy a děti napřed souběžně s koncem žní; ~~otava až po orbě a setí ozimu~~ (9. 11. 2026)                                                                          | Martin (10. 11. 2026, „Ano“ k návrhu Clauda)         |
 | Zprůměrovaná žeň (10. 11. 2026): snopy zůstávají, sazba průměr žetí pod klasem a vázání snopů – srp a vázání 15 / 12, odnos 8 čd/ha (dřív 20 / 15 + 10)                                                                                                                   | návrh Clauda podle Martina (10. 11. 2026)            |
+| Trojpolí – návrh (4. 12. 2026): novinka ≈ 1150 a pokřtěný rod, přechod spustí hráč (pod správcem správce), celé pole naráz do tří honů, těžký pluh se 4 voly a dlouhé lány, kus pod 30 m se neobdělává, hnůj a luštěniny v trojpolí, chomout ≈ 1250 – 2 koně              | Martin, 4. 12. 2026 (čísla návrh Clauda)             |

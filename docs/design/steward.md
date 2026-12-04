@@ -386,6 +386,10 @@ svého druhu (pole a čtverce po blocích) a všechny čerpají ze stejného roz
    v nouzi); výprava za obilím skončila 23. 11. 2026 s obchodem se smyšlenými sousedy. Každý den
    správce, před stavbami. Nestaví – rozpočet práce nebere.
 3. **Pole** – pole v oběhu pod cílem polí; další blok čtverců z plánu. Louka a křoviny 1. 9. až 28. 2. a 15. 6. až 31. 7. (mimo setí a žně – práce je volná), les 1. 10. až 31. 1.
+   **Trojpolí** (Martin 4. 12. 2026: „Ano“ – správce přechází sám): když ves zná novinku a rod je
+   pokřtěný, správce začne přípravu (těžký pluh, čtveřice volů) a v okně ozimu přejde; v trojpolí
+   zakládá pole v pásech podél brázdy, ne v čtvercových blocích (návrh Clauda – [pole](fields.md),
+   Trojpolní soustava).
 4. **Obydlí nebo dílna** – `waitingHouseholds > 0`: jedna stavba na čekající rodinu; dílna místo
    obydlí, když má vyšší hodnotu (níž). Celý rok.
 5. **Hřbitov** – ves nemá hřbitov s volnými hroby na `STEWARD.graveYears` (≈ 5 let) podle
@@ -468,8 +472,9 @@ Kroky 3 a 4 (`domain/village/steward/steward.ts` – `stewardDay`):
   bloků ostatních hospodářství nejblíž stojícím domům (Pole blízko a podle práce), které má
   aspoň na nejmenší pole (0,1 ha); souvislý výběr od nejbližšího políčka bloku, počet podle chybějících lidí
   a úrodnosti (lidé na hektar jako „Pole uživí“), nejvýš co unese rozpočet. Neprojde-li, první
-  políčko bloku se z plánu zahodí (nejvýš `slotTries` pokusů za den). **Pole spíš čtvercová**
-  (oxen.md – Orba rádlem křížem; Martin 14. 11. 2026: „Dokud Slované neměli těžký pluh, orali
+  políčko bloku se z plánu zahodí (nejvýš `slotTries` pokusů za den). **Pole spíš čtvercová** (do
+  trojpolí – pak v pásech podél brázdy, krok 3; oxen.md – Orba rádlem křížem; Martin 14. 11. 2026:
+  „Dokud Slované neměli těžký pluh, orali
   spíš čtvercová pole a křížem.“): výběr roste v co nejčtvercovějším bloku, ne v pásu – další je
   sousední políčko, které nejméně prodlouží delší stranu obalu bloku, při shodě to, které obal
   nejméně zvětší, pak to nejblíž (návrh Clauda). Počet políček, cena založení i práce stejné.

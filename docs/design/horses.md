@@ -29,6 +29,11 @@ stojí obilí a práci vsi hned, užitek přinese až s lovem a válkou.
 - **Ne-cíl (teď):** lov, válka na koních, tah koněm (vozy, rádlo, brány), sedla a uzdy (podkovy jsou od 26. 10. 2026 cíl – viz Kování)
   jako suroviny, koňská plemena, nemoci, závody.
 - **Anti-cíl:** kůň jako levnější vůl – kůň nic netáhne a jeho užitek je jen v jezdci.
+- **Od chomoutu** (Martin 4. 12. 2026: „K roku 1250 ať je objev chomoutu a tím pádem možnost
+  zapřáhnout koně - ti budou stačit dva na těžký pluh“): ne-cíl a anti-cíl výš platí do chomoutu.
+  Pak táhnou 2 koně z ohrady (napřed chovné klisny) těžký pluh trojpolí místo 4 volů, o třetinu
+  rychleji, a v den orby jedí obilí – návrh [pole](fields.md), Trojpolní soustava – Koně v pluhu.
+  Vozy dál táhnou voli.
 
 ## Kůň ve hře (návrh Clauda)
 
@@ -101,6 +106,9 @@ stojí obilí a práci vsi hned, užitek přinese až s lovem a válkou.
   sklizně tolik obilí navíc, aby vystačilo i koním. Když jeden den nedostanou, dostanou ho znovu až
   s rezervou 30 dní obilí koní navíc – krmení se nepřepíná den po dni. Klisna obilí nedostává nikdy,
   má 6 kg sena; 7 kg má jen jezdecký kůň bez obilí.
+- **Kůň v pluhu** (od chomoutu – [pole](fields.md), Trojpolní soustava – Koně v pluhu; návrh
+  Clauda): v den orby **2,2 kg obilí** – dávka tažného koně (Baker 2020), klisna jindy jen seno.
+  Když ves šetří jídlem, koně obilí nedostanou a orají voli.
 - **Na nouzovou porážku koně nejdou** – stojí v ohradě mimo stáda jako voli ([strava](diet.md) –
   Nouzová porážka).
 

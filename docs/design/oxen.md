@@ -717,9 +717,14 @@ později – přijde to s trojpolním systémem a těžkým pluhem – ten budou
   jako dřív v řádcích, deterministicky podle políčka).
 - **Pole spíš čtvercová** – správce zakládá pole v co nejčtvercovějších blocích, ne v pásech
   (návrh Clauda; jak – steward.md, Blok pole).
-- **Co nejdelší brázda** (níž) platí až s těžkým pluhem (4 voli) a trojpolním systémem – později.
+- **Co nejdelší brázda** (níž) platí až s těžkým pluhem (4 voli) a trojpolním systémem – návrh
+  [pole](fields.md) – Trojpolní soustava (4. 12. 2026).
 
 ## Co nejdelší brázda (19. 10. 2026) – až s těžkým pluhem
+
+**Teď platí s trojpolím** (Martin 4. 12. 2026 – návrh [pole](fields.md), Trojpolní soustava – Těžký
+pluh): těžký pluh se 4 voly orá jedním průchodem podél brázdy bloku, obrat stojí 2 minuty (rádlo
+45 s), pás kratší než 30 m se neobdělává. Tvar brázd, bloky a pásy níž zůstávají.
 
 Stav: **Martin, 19. 10. 2026:** „Volské spřežení chce rýt co nejdelší brázdu – otáčení zabírá
 čas a snižuje produktivitu.“ – „Spřežení by mělo trávit co nejvíce času orbou – takže na místo se

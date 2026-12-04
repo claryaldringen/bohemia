@@ -298,7 +298,8 @@ Návrh Clauda, Martin schválil („Ano, udělej to jak říkáš“) včetně v
 
 **Hnůj a palivové dříví se nevozí.** Hnůj z ohrad na pole se nedělá vůbec – Martin (20. 10. 2026):
 „Hnůj z ohrad na pole - tohle zatím úplně vynecháme, nejsem si jistý, jestli to staří slované tak
-dělali“.
+dělali“. Platí pro přílohovou soustavu; **v trojpolí ano** – Martin (4. 12. 2026): „Jasně, ale 12. století už nejsou staří slované“ – hnůj z ohrad se v srpnu a září sváží na úhor před podzimní
+orbou, vozem jako snopy (návrh [pole](fields.md) – Trojpolní soustava, Úhor).
 
 ## Kování vozů
 

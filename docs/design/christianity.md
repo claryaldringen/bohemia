@@ -44,8 +44,8 @@ trojpolí, ale stojí ho vedlejší manželky a nespokojenost pohanů, když jim
 - **Cíl:** víra lidu se mění pomalu, hlavně díky kostelu (Martin).
 - **Ne-cíl (teď):** kněz jako postava s vlastním rozhodováním, desátky, biskupství, svátky,
   křesťanská jména (první pokřtění Přemyslovci měli slovanská jména – návrh Clauda).
-- **Ne-cíl (teď):** trojpolí samo – jen podmínka (viz [pole](fields.md) – Přílohová soustava do
-  roku 1100).
+- **Ne-cíl (teď):** trojpolí samo – jen podmínka (mechanika: [pole](fields.md) – Trojpolní
+  soustava, návrh 4. 12. 2026).
 - **Anti-cíl:** křest, který obrátí celou ves naráz.
 
 ## Objev křesťanství
