@@ -220,13 +220,18 @@ kdekoli“ → jen na suchých mapách):
   - **Svobodný co nejdál od ostatních** (Martin 4. 12. 2026: „Každý nový svobodný hráč se umístí
     co nejdál od ostatních“; [vstup do světa](newcomers.md) – Svobodný nováček): místo prstenců od
     cíle se volná políčka řadí od **nejvzdálenějšího od nejbližší vsi kteréhokoli hráče**
-    (vzdálenost v mapách jako prstence – návrh Clauda; shodu rozhodne seed hráče). Kandidáti jsou
-    políčka nejvýš **o 1 mapu blíž** ostatním než nejvzdálenější volné (obdoba „o prstenec dál“
-    u pozvaného – návrh Clauda); bez místa pro sídlo v tomto pásu se pás prodlouží k prvnímu
-    kandidátovi. Typ jako výš – nejméně zastoupený z nabízených, políčko nejdál s ním. Prázdný svět:
+    (skutečná vzdálenost vzdušnou čarou – čtverec v celých číslech, bez odmocniny, takže
+    deterministicky; shodu rozhodne seed hráče – návrh Clauda; ~~vzdálenost po prstencích~~ –
+    druhý hráč by skončil vždy na konci osy a úhlopříčka by byla znevýhodněná). Odstup 3 od
+    ostatních map zůstává po prstencích. Kandidáti jsou políčka nejvýš **o 1 mapu blíž** ostatním
+    než nejvzdálenější volné, ve stejné míře (√d ≥ √d_max − 1, porovnané jen celými čísly; obdoba
+    „o prstenec dál“ u pozvaného – návrh Clauda); bez místa pro sídlo v tomto pásu se pás prodlouží
+    k prvnímu kandidátovi (celé mapy blíž, zaokrouhleno nahoru). Typ jako výš – nejméně zastoupený z nabízených, políčko nejdál s ním. Prázdný svět:
     první hráč u středu jako dřív (návrh Clauda).
   - **Simulace plnění světa – svobodný co nejdál** (4. 12. 2026, seedy 500 001, 1, 2, 3; vzdálenost
-    od středu v mapách vzdušnou čarou; plocha pásem 0–33 / 33–67 / 67–100 map je 11 / 33 / 56 %):
+    od středu v mapách vzdušnou čarou; plocha pásem 0–33 / 33–67 / 67–100 map je 11 / 33 / 56 %;
+    čísla níž jsou ještě se vzdáleností po prstencích, skutečná vzdálenost je přeměřená v posledním
+    bodě):
     - **Směs** (každý 4. svobodný, ostatní pozvaní k náhodnému rodu, 4 × 1 000 hráčů): **soutok
       32,6 %, Skalní meandr 32,5 %, niva 32,5 %, průsmyk 2,4 %**; průsmyk v nabídce u 2,4 %
       umístění (97 z 4 000; svobodným 12–19 z 250 na svět). Průsmyků je jen tolik, kolik je bran
@@ -247,6 +252,14 @@ kdekoli“ → jen na suchých mapách):
       zaplněním (780 svobodných, 1 290 ve směsi – ≈ 17 000 políček) 0,23–0,26 s. Výřez kostry se
       počítá jen pro políčka, která můžou nabídnout nový typ (průsmyk jen na bráně – výsledek
       stejný, výřezů o ⅓ méně); mezipaměť přes umístění není potřeba – cíl pod 1 s splněn.
+    - **Přeměřeno se skutečnou vzdáleností** (směs, seedy 500 001 a 1, 2 × 1 000 hráčů): po prstencích
+      seděli první svobodní na hranici **všichni u os** (po 10 hráčích 7 ze 7 ve vnějším pásmu do
+      10 map od osy, po 300 hráčích 77 ze 342), se skutečnou vzdáleností **žádný** (po 10 hráčích
+      0 ze 7, po 50 hráčích 1 z 55, po 300 hráčích 57 z 335 – zhruba podle plochy pásů u os,
+      ≈ 16 %). Vzdálenost od středu skoro beze změny: po 10 hráčích medián 5–6 map, po 50 medián
+      61–93 (dřív 59–96) v pásmech 30–42 / 6–12 / 46–64 %, po 1 000 medián 70–73 v pásmech
+      14–16 / 29–32 / 53–57 %. Typy soutok, meandr a niva po 32,5 %, průsmyk 2,4 % (v nabídce
+      u 2,4 % umístění). Umístění ve studeném procesu 0,05–0,15 s (i těsně před zaplněním).
 - ~~**Průsmyk jen na stezce s dlouhou objížďkou**~~ – **zrušeno 4. 12. 2026, průsmyk jen na hranici** (Martin 4. 12. 2026: „No ale průsmyky mají být jenom na hranici“; na vysvětlení, že průsmyky uvnitř světa mají velmi různé mýto; Hranice světa níž). Níž původní návrh a měření (Martin 2. 12. 2026 na návrh „karavana zaplatí
   nejvýš cenu objížďky … průsmyky by pak generátor dával na místa stezky, kde je objížďka dlouhá“:
   „Jo“; na vysvětlení – průsmyk na úsek stezky, kde je nejbližší jiná cesta daleko nebo žádná:

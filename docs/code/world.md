@@ -34,11 +34,14 @@ začátku svého dne, zápis zvedá verzi vsi) – `docs/code/village-core.md`, 
 - **Svobodný co nejdál od ostatních** (Martin 4. 12. 2026, newcomers.md – Svobodný nováček):
   `independent` ve světě s aspoň jednou vsí (`searchesFarthest`) nehledá po prstencích, ale
   `farthestOffsets(occupied, local, gap, radiusMaps, seed)` – posuny shluku od nejvzdálenějšího:
-  `distanceField` spočte Čebyševovu vzdálenost každého políčka čtverce `|x|, |y| ≤ radiusMaps`
-  k nejbližší vsi dvěma průchody (Rosenfeld–Pfaltz, přesné pro šachovnicovou vzdálenost; vsi za
-  čtvercem vstoupí hodnotami na okraji), posun má vzdálenost = minimum přes buňky shluku, jen posuny
-  se všemi buňkami uvnitř hranice a ≥ gap; po vzdálenostech dolů, shoda `farTieKey(seed, buňka)`
-  (`cellHash`), pak x, y. Poloměr = o kolik map blíž než nejvzdálenější (0 = nejdál). `placeCluster`
+  `squaredDistanceField` spočte čtverec skutečné (eukleidovské) vzdálenosti každého políčka čtverce
+  `|x|, |y| ≤ radiusMaps` k nejbližší vsi (Meijster 2000 – sloupce, pak dolní obálka parabol
+  v řádcích, jen celá čísla; vsi za čtvercem přímo), odstup hlídá `ringDistanceField` (Čebyšev,
+  dva průchody Rosenfeld–Pfaltz; vsi za čtvercem přes okraj). Posun má vzdálenost = minimum přes
+  buňky shluku, jen posuny se všemi buňkami uvnitř hranice a po prstencích ≥ gap; po čtvercích
+  vzdálenosti dolů, shoda `farTieKey(seed, buňka)` (`cellHash`), pak x, y. Poloměr = o kolik celých
+  map blíž než nejvzdálenější, nahoru (`mapsCloser(best2, d2)` – nejmenší k s √d2 + k ≥ √best2,
+  ověřené celými čísly; okno `placeSeat` k ≤ 1); 0 = nejdál. `placeCluster`
   vezme první posun, který splní `cellOk`; `freeCellsByRing` pro svobodného vydá totéž pořadí (jedna
   buňka) a `placeSeat` nad ním počítá okno a typ beze změny. Prázdný svět = střed jako dřív. Cena:
   pole 201 × 201 a třídění jen navštívených vzdáleností – pár ms; test proti hrubé síle
@@ -58,7 +61,7 @@ začátku svého dne, zápis zvedá verzi vsi) – `docs/code/village-core.md`, 
   Hustota a stejné podmínky): `placeSeat({ occupied, request, slotOf, counts, seed, owned?, exclude? })`
   vrátí `{ cell, type }`. Volná políčka dává `freeCellsByRing` (`placement.ts` – pořadí prstenců
   a cílů jako `placeCluster`, každé políčko jednou s poloměrem k nejbližšímu cíli; svobodný
-  `farthestOffsets` – poloměr = o kolik map blíž ostatním než nejvzdálenější). R0 = první
+  `farthestOffsets` – poloměr = `mapsCloser`, o kolik celých map blíž ostatním než nejvzdálenější). R0 = první
   prstenec s volným políčkem (`exclude` R0 neposouvá); kandidáti = volná políčka R0 … R0 +
   `SKELETON.seat.slackRings` mimo `exclude`, jejichž `slotOf` není null a místo nabízí aspoň jeden
   typ (suchá mapa od 2. 12. 2026 žádný – premium-landscapes.md, Kalibrace); žádný → okno

@@ -242,20 +242,19 @@ export function farTieKey(seed: number, cell: GridCell): number {
   return cellHash(seed | 0, FAR_TIE_SALT, cell.x, cell.y);
 }
 
-/** Vzdálenost ke vsím po políčkách čtverce `|x|, |y| ≤ radius` (Čebyševova, v mapách). */
+/** Vzdálenost ke vsím po políčkách čtverce `|x|, |y| ≤ radius`. */
 interface DistanceField {
-  readonly radius: number;
-  /** Vzdálenost políčka k nejbližšímu obsazenému; mimo čtverec −1. */
+  /** Vzdálenost políčka k nejbližšímu obsazenému (u čtverce vzdálenosti jeho čtverec). */
   at(x: number, y: number): number;
 }
 
 /**
- * Vzdálenost každého políčka čtverce kolem středu k nejbližší vsi (Čebyševova – v krocích mřížkou
- * v 8 směrech, jako prstence a cesta). Dva průchody (Rosenfeld–Pfaltz) – pro šachovnicovou
- * vzdálenost přesné; vsi za čtvercem vstoupí hodnotami na jeho okraji (každá nejkratší cesta
- * zvenku okrajem projde). ≈ 40 000 políček při poloměru 100 – pár milisekund.
+ * Vzdálenost po prstencích (Čebyševova – v krocích mřížkou v 8 směrech) každého políčka čtverce
+ * kolem středu k nejbližší vsi – jen pro odstup (`gap`). Dva průchody (Rosenfeld–Pfaltz) – pro
+ * šachovnicovou vzdálenost přesné; vsi za čtvercem vstoupí hodnotami na jeho okraji (každá
+ * nejkratší cesta zvenku okrajem projde). ≈ 40 000 políček při poloměru 100 – pár milisekund.
  */
-function distanceField(occupied: readonly OccupiedCell[], radius: number): DistanceField {
+function ringDistanceField(occupied: readonly OccupiedCell[], radius: number): DistanceField {
   const side = 2 * radius + 1;
   const far = 2 ** 30;
   const dist = new Int32Array(side * side).fill(far);
@@ -295,22 +294,108 @@ function distanceField(occupied: readonly OccupiedCell[], radius: number): Dista
       relax(k, i, j + 1);
       relax(k, i - 1, j + 1);
     }
-  return {
-    radius,
-    at: (x, y) =>
-      Math.abs(x) > radius || Math.abs(y) > radius
-        ? -1
-        : (dist[(y + radius) * side + x + radius] as number),
+  return { at: (x, y) => dist[(y + radius) * side + x + radius] as number };
+}
+
+/**
+ * Čtverec skutečné (eukleidovské) vzdálenosti každého políčka čtverce kolem středu k nejbližší vsi
+ * – jen celá čísla, bez odmocniny (Meijster, Roerdink, Hesselink 2000: sloupce, pak řádky s dolní
+ * obálkou parabol; dělení jen celočíselné). Vsi za čtvercem se dopočtou přímo (bývá jich nula).
+ */
+function squaredDistanceField(occupied: readonly OccupiedCell[], radius: number): DistanceField {
+  const side = 2 * radius + 1;
+  const none = 2 * side; // víc než jakákoli vzdálenost ve sloupci
+  const g = new Float64Array(side * side).fill(none);
+  const outside: GridCell[] = [];
+  let inside = 0;
+  for (const { cell } of occupied) {
+    if (Math.abs(cell.x) <= radius && Math.abs(cell.y) <= radius) {
+      g[(cell.x + radius) * side + cell.y + radius] = 0;
+      inside++;
+    } else outside.push(cell);
+  }
+  const d2 = new Float64Array(side * side).fill(Infinity);
+  if (inside > 0) {
+    // sloupce: vzdálenost k nejbližší vsi ve stejném sloupci (g[i * side + j], i = x, j = y)
+    for (let i = 0; i < side; i++) {
+      const c = i * side;
+      for (let j = 1; j < side; j++)
+        if ((g[c + j] as number) > (g[c + j - 1] as number) + 1)
+          g[c + j] = (g[c + j - 1] as number) + 1;
+      for (let j = side - 2; j >= 0; j--)
+        if ((g[c + j] as number) > (g[c + j + 1] as number) + 1)
+          g[c + j] = (g[c + j + 1] as number) + 1;
+    }
+    // řádky: min přes sloupce i z (x − i)² + g(i)²
+    const s = new Int32Array(side);
+    const t = new Int32Array(side);
+    for (let j = 0; j < side; j++) {
+      const gi = (i: number): number => g[i * side + j] as number;
+      const f = (x: number, i: number): number => (x - i) * (x - i) + gi(i) * gi(i);
+      const sep = (i: number, u: number): number =>
+        Math.floor((u * u - i * i + gi(u) * gi(u) - gi(i) * gi(i)) / (2 * (u - i)));
+      let q = 0;
+      s[0] = 0;
+      t[0] = 0;
+      for (let u = 1; u < side; u++) {
+        while (q >= 0 && f(t[q] as number, s[q] as number) > f(t[q] as number, u)) q--;
+        if (q < 0) {
+          q = 0;
+          s[0] = u;
+        } else {
+          const w = 1 + sep(s[q] as number, u);
+          if (w < side) {
+            q++;
+            s[q] = u;
+            t[q] = w;
+          }
+        }
+      }
+      for (let u = side - 1; u >= 0; u--) {
+        d2[j * side + u] = f(u, s[q] as number);
+        if (u === t[q]) q--;
+      }
+    }
+  }
+  if (outside.length > 0)
+    for (let j = 0; j < side; j++)
+      for (let u = 0; u < side; u++) {
+        let best = d2[j * side + u] as number;
+        for (const o of outside) {
+          const dx = u - radius - o.x;
+          const dy = j - radius - o.y;
+          best = Math.min(best, dx * dx + dy * dy);
+        }
+        d2[j * side + u] = best;
+      }
+  return { at: (x, y) => d2[(y + radius) * side + x + radius] as number };
+}
+
+/**
+ * O kolik celých map je políčko se čtvercem vzdálenosti `d2` blíž ostatním než nejvzdálenější
+ * (`best2`): nejmenší k ≥ 0, pro které √d2 + k ≥ √best2 – zaokrouhleno nahoru, jen celými čísly
+ * ((√d2 + k)² ≥ best2 ⇔ 2k√d2 ≥ best2 − d2 − k², a to umocněné). Okno `placeSeat` „nejvýš o 1 mapu
+ * blíž“ = k ≤ 1.
+ */
+export function mapsCloser(best2: number, d2: number): number {
+  const reaches = (k: number): boolean => {
+    const rest = best2 - d2 - k * k;
+    return rest <= 0 || 4 * k * k * d2 >= rest * rest;
   };
+  let k = Math.max(0, Math.floor(Math.sqrt(best2) - Math.sqrt(d2)) - 1);
+  while (!reaches(k)) k++;
+  while (k > 0 && reaches(k - 1)) k--;
+  return k;
 }
 
 /**
  * Posuny shluku (místní souřadnice, první = (0, 0)) od nejvzdálenějšího od ostatních: vzdálenost
- * posunu = nejmenší vzdálenost jeho buněk k nejbližší vsi (`distanceField`). Jen posuny, kde jsou
- * všechny buňky uvnitř hranice (`radiusMaps`) a aspoň `gap` od cizích políček (odstup jako
- * u hledání po prstencích). Shodu rozhodne `farTieKey` (seed hráče), pak souřadnice. `radius` =
- * o kolik map je posun blíž ostatním než nejvzdálenější (0 = nejdál) – jako prstenec
- * u `freeCellsByRing`. Svět bez vsí nemá „nejdál“ – volající hledá od středu.
+ * posunu = nejmenší skutečná vzdálenost jeho buněk k nejbližší vsi (čtverec v celých číslech –
+ * `squaredDistanceField`). Jen posuny, kde jsou všechny buňky uvnitř hranice (`radiusMaps`)
+ * a aspoň `gap` od cizích políček po prstencích (odstup jako u hledání po prstencích –
+ * `ringDistanceField`). Shodu rozhodne `farTieKey` (seed hráče), pak souřadnice. `radius` =
+ * o kolik celých map je posun blíž ostatním než nejvzdálenější (`mapsCloser`, 0 = nejdál) – jako
+ * prstenec u `freeCellsByRing`. Svět bez vsí nemá „nejdál“ – volající hledá od středu.
  */
 export function* farthestOffsets(
   occupied: readonly OccupiedCell[],
@@ -319,30 +404,33 @@ export function* farthestOffsets(
   radiusMaps: number = WORLD_BORDER.radiusMaps,
   seed = 0,
 ): Generator<{ cell: GridCell; radius: number }> {
-  const field = distanceField(occupied, radiusMaps);
-  const buckets: GridCell[][] = [];
-  let best = -1;
+  const rings = ringDistanceField(occupied, radiusMaps);
+  const squares = squaredDistanceField(occupied, radiusMaps);
+  const buckets = new Map<number, GridCell[]>();
   for (let y = -radiusMaps; y <= radiusMaps; y++)
     for (let x = -radiusMaps; x <= radiusMaps; x++) {
-      let d = Infinity;
+      let d2 = Infinity;
+      let free = true;
       for (const l of local) {
         const c = { x: x + l.x, y: y + l.y };
-        if (!insideWorld(c, radiusMaps)) {
-          d = -1;
+        if (!insideWorld(c, radiusMaps) || rings.at(c.x, c.y) < gap) {
+          free = false;
           break;
         }
-        d = Math.min(d, field.at(c.x, c.y));
-        if (d < gap) break;
+        d2 = Math.min(d2, squares.at(c.x, c.y));
       }
-      if (d < gap) continue;
-      (buckets[d] ??= []).push({ x, y });
-      best = Math.max(best, d);
+      if (!free) continue;
+      const bucket = buckets.get(d2);
+      if (bucket) bucket.push({ x, y });
+      else buckets.set(d2, [{ x, y }]);
     }
-  for (let d = best; d >= gap; d--) {
-    const bucket = buckets[d];
-    if (!bucket) continue;
-    const keyed = bucket.map((cell) => ({ cell, key: farTieKey(seed, cell) }));
+  const order = [...buckets.keys()].sort((a, b) => b - a);
+  const best2 = order[0];
+  if (best2 === undefined) return;
+  for (const d2 of order) {
+    const keyed = (buckets.get(d2) ?? []).map((cell) => ({ cell, key: farTieKey(seed, cell) }));
     keyed.sort((a, b) => a.key - b.key || a.cell.x - b.cell.x || a.cell.y - b.cell.y);
-    for (const { cell } of keyed) yield { cell, radius: best - d };
+    const radius = mapsCloser(best2, d2);
+    for (const { cell } of keyed) yield { cell, radius };
   }
 }

@@ -49,8 +49,9 @@ export function placeClusterReference(
 }
 
 /**
- * Svobodný co nejdál od ostatních hrubou silou: každý posun uvnitř hranice, vzdálenost = nejmenší
- * vzdálenost buněk shluku ke kterékoli vsi; největší vyhrává, shoda `farTieKey`, pak x a y.
+ * Svobodný co nejdál od ostatních hrubou silou: každý posun uvnitř hranice s odstupem po prstencích,
+ * vzdálenost = nejmenší čtverec skutečné vzdálenosti buněk shluku ke kterékoli vsi; největší
+ * vyhrává, shoda `farTieKey`, pak x a y.
  */
 export function placeClusterFarthestReference(
   occupied: readonly OccupiedCell[],
@@ -67,8 +68,13 @@ export function placeClusterFarthestReference(
       const cells = local.map((l) => ({ x: x + l.x, y: y + l.y }));
       if (!cells.every((c) => insideWorld(c, radiusMaps))) continue;
       let d = Infinity;
-      for (const c of cells) for (const o of occupied) d = Math.min(d, cellDistance(c, o.cell));
-      if (d < WORLD.independentGap) continue;
+      let free = true;
+      for (const c of cells)
+        for (const o of occupied) {
+          if (cellDistance(c, o.cell) < WORLD.independentGap) free = false;
+          d = Math.min(d, (c.x - o.cell.x) ** 2 + (c.y - o.cell.y) ** 2);
+        }
+      if (!free) continue;
       const key = farTieKey(seed, { x, y });
       const better =
         best === null ||

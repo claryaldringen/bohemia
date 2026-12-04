@@ -374,8 +374,11 @@ describe('umístění nováčka', () => {
     // co nejdál od všech cizích map (jazyk umístění neovlivní) – vsi rodů jsou u středu, hranice
     // 100 map: nejdál je konec osy (100 map), shluk jen na suchá políčka
     const others = (await s.settlements.occupiedCells()).filter((o) => o.ownerId !== 'player-n');
-    const nearestOther = Math.min(...others.map((o) => cellDistance(seat!.worldCell!, o.cell)));
-    expect(nearestOther).toBeGreaterThanOrEqual(99);
+    const at = seat!.worldCell!;
+    const nearestOther = Math.min(
+      ...others.map((o) => (o.cell.x - at.x) ** 2 + (o.cell.y - at.y) ** 2),
+    );
+    expect(nearestOther).toBeGreaterThanOrEqual(99 * 99);
     // nováček s vsí: shluk jen na suchá políčka kostry, krajina sídla beze změny
     for (const own of await s.settlements.listActive('player-n')) {
       expect(isDry(skeletonSlice(4242, own.worldCell!))).toBe(true);
@@ -424,8 +427,10 @@ describe('svobodný nováček bez vsi (world-skeleton.md)', () => {
     // co nejdál od všech cizích map – ne u rodů svého jazyka (a, c – cs u středu); kandidáti
     // nejvýš o mapu blíž než nejdál (100 map)
     const others = (await s.settlements.occupiedCells()).filter((o) => o.ownerId !== 'player-m');
-    const nearestOther = Math.min(...others.map((o) => cellDistance(cell, o.cell)));
-    expect(nearestOther).toBeGreaterThanOrEqual(99);
+    const nearestOther = Math.min(
+      ...others.map((o) => (o.cell.x - cell.x) ** 2 + (o.cell.y - cell.y) ** 2),
+    );
+    expect(nearestOther).toBeGreaterThanOrEqual(99 * 99);
     expect((await s.houses.activeOf('player-m'))?.placedAt).toEqual(NOW);
   }, 120_000);
 

@@ -130,8 +130,10 @@ odříznutý navždy.
   nejblíž středu světa.~~
 - **Kam** (od 4. 12. 2026): volné políčko uvnitř hranice světa s místem pro sídlo
   ([kostra světa](world-skeleton.md) – Hustota a stejné podmínky), které je **nejdál od nejbližší
-  vsi kteréhokoli hráče**; odstup aspoň 3 políčka platí dál. Vzdálenost v mapách jako prstence
-  a cesta – v krocích mřížkou v 8 směrech (návrh Clauda). Políček stejně daleko bývá víc –
+  vsi kteréhokoli hráče**; odstup aspoň 3 políčka (po prstencích) platí dál. Vzdálenost je
+  skutečná, vzdušnou čarou v mapách – počítá se jako čtverec v celých číslech, deterministicky
+  (návrh Clauda; ~~v krocích mřížkou v 8 směrech~~ – druhý hráč by skončil vždy na konci osy
+  a úhlopříčka by byla znevýhodněná). Políček stejně daleko bývá víc –
   rozhodne seed hráče, deterministicky (návrh Clauda). Typ prémie se vybírá jako u pozvaného:
   kandidáti jsou políčka nejvýš o 1 mapu blíž ostatním než nejvzdálenější (jako u pozvaného
   nejvýš o prstenec dál od pána), z nich nejméně zastoupený typ a nejvzdálenější políčko s ním

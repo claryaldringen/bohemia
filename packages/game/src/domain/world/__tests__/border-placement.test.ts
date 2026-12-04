@@ -35,7 +35,7 @@ describe('umístění uvnitř hranice světa', () => {
     for (const radius of [5, 12, R]) {
       const cell = placeNewPlayer(occupied, { kind: 'independent' }, radius);
       expect(insideWorld(cell, radius)).toBe(true);
-      expect(Math.max(Math.abs(cell.x), Math.abs(cell.y))).toBe(radius);
+      expect(cell.x * cell.x + cell.y * cell.y).toBe(radius * radius);
     }
   });
 

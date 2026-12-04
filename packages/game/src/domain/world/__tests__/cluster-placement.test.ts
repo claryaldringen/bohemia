@@ -41,8 +41,9 @@ describe('placeCluster', () => {
     const occupied = [at(0, 0), at(5, 1, 'b')];
     const r = placeCluster(occupied, cluster, { kind: 'independent' }, undefined, 12);
     expect(r.cells[1]!.x - r.cells[0]!.x).toBe(1);
+    // čtverec skutečné vzdálenosti k nejbližší vsi
     const nearest = (c: { x: number; y: number }): number =>
-      Math.min(...occupied.map((o) => cellDistance(o.cell, c)));
+      Math.min(...occupied.map((o) => (o.cell.x - c.x) ** 2 + (o.cell.y - c.y) ** 2));
     const score = Math.min(...r.cells.map(nearest));
     // nejvzdálenější posun s oběma buňkami uvnitř kruhu o poloměru 12
     let best = 0;
@@ -69,6 +70,6 @@ describe('placeCluster', () => {
       10,
     );
     expect(r.offset).not.toEqual(first);
-    expect(cellDistance(r.offset, { x: 0, y: 0 })).toBe(10);
+    expect(r.offset.x ** 2 + r.offset.y ** 2).toBe(100);
   });
 });
