@@ -1,6 +1,7 @@
 import type { ObstacleLayer } from '../../landscape';
 import { PEN } from '../livestock/oxen';
 import { PIER } from '../rules/rules-boats';
+import { WOODEN_BRIDGE } from '../rules/rules-bridges';
 import { NO_CRAFTS, foundingCostPerHa } from '../core/productivity';
 import {
   CEMETERY,
@@ -48,6 +49,7 @@ export type BuildKind =
   | SacredBuildingKind
   | 'pen'
   | 'pier'
+  | 'bridge'
   | 'threshing-floor'
   | 'quarry';
 
@@ -144,6 +146,13 @@ export const BUILD_COSTS: Record<BuildKind, BuildCost> = {
   pen: { laborManDays: PEN.laborManDays, perHa: false, upfront: { wood: PEN.trees } },
   // boats.md – Molo (vzor ohrady): dřevo předem, osadníci ne
   pier: { laborManDays: PIER.laborManDays, perHa: false, upfront: { wood: PIER.trees } },
+  // bridges.md – Cena: tabulka nese jeden metr dřevěného mostu; skutečnou cenu podle délky a druhu
+  // počítá `bridgeCost`
+  bridge: {
+    laborManDays: WOODEN_BRIDGE.manDaysPerM,
+    perHa: false,
+    upfront: { wood: WOODEN_BRIDGE.logsPerM },
+  },
   // production-chains.md – Humno: jen mlat, 20 člověkodní a žádné dřevo
   'threshing-floor': {
     laborManDays: HUMNO.laborManDays,

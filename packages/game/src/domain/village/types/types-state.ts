@@ -8,6 +8,7 @@ import type {
   LastingNoticeState,
 } from './types-chronicle';
 import type { Boat, BoatDemandState, Pier } from './types-boats';
+import type { Bridge } from './types-bridges';
 import type { Discovery } from '../../world/rules-discoveries';
 import type { StewardState } from './types-steward';
 import type { WaresState } from './types-wares';
@@ -803,6 +804,8 @@ export interface VillageState {
    * Nákupy výrobků řemeslníků u sousedů na cestě (crafts.md – Nákup u sousedů); chybí = žádný.
    */
   purchases?: CraftPurchase[];
+  /** Mosty přes vodní toky (bridges.md); zaniklé mají `goneDay`; chybí = žádné. */
+  bridges?: Bridge[];
   /**
    * Ves je opuštěná (migration.md – Odchod do nové vsi): odešli z ní všichni lidé. Dál se
    * nesimuluje, obydlí se rozpadají podle dne odchodu (`abandonedVillageAt`). Žijící ves ho nemá.

@@ -49,6 +49,7 @@ export { woolCoverage, woolNeedKg, woolSheep, woolUnhappiness } from './livestoc
 export * from './buildings/dwellings';
 export * from './buildings/log-house';
 export * from './buildings/vineyard-year';
+export * from './buildings/bridge-year';
 export * from './people/manor';
 export * from './people/lord';
 export { churchCoverage, type ChurchCoverage } from './people/church-life';

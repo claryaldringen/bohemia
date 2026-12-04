@@ -841,6 +841,15 @@ describe('buildVillageView', () => {
         blocked: PIER_ONLY_AT_RIVER,
         affordable: false,
       },
+      // most (bridges.md) – metr dřevěného mostu, 8 čd a kláda; do roku novinky `woodenBridge` zašedlý
+      bridge: {
+        laborManDays: 8,
+        perHa: false,
+        perSquare: false,
+        upfront: [{ resource: 'wood', amount: 1, missing: 1 }],
+        blocked: 'Zatím neznámé',
+        affordable: false,
+      },
       // humno (production-chains.md – Humno) – jen mlat, 20 čd bez dřeva, osadníci ne
       'threshing-floor': {
         laborManDays: 20,

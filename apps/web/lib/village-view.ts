@@ -23,6 +23,7 @@ import {
   VINEYARD_WINDOWS,
   villageVineyards,
   vineyardYearReason,
+  bridgeYearReason,
   obstaclesOf,
   type ObstacleLayer,
   cartWorldOf,
@@ -458,9 +459,11 @@ function buildOptions(
               ? dwellingYearReason(kind, day, state)
               : kind === 'vineyard'
                 ? vineyardYearReason(day, state)
-                : isCraft(kind)
-                  ? workshopBlocked(state, day, landscape, kind)
-                  : null;
+                : kind === 'bridge'
+                  ? bridgeYearReason('wood', day, state)
+                  : isCraft(kind)
+                    ? workshopBlocked(state, day, landscape, kind)
+                    : null;
     const option: BuildOption = {
       laborManDays: cost.laborManDays,
       perHa: cost.perHa,

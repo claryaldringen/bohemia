@@ -2,6 +2,7 @@
 // Rozcestník je `types.ts`; tento soubor jen drží část typů.
 
 import type { BoatReach, LogBoatReach, StoredBoatDrive } from './types-boats';
+import type { BridgeSite } from './types-bridges';
 import type { ChronicleFortGate } from './types-chronicle';
 import type { Craft } from './types-crafts';
 import type { ChurchSite } from './types-masonry';
@@ -58,7 +59,9 @@ export type ConstructionKind =
   /** Lámání `stoneOrderM3` m³ kamene do zásoby v lomu `quarryOutcrop` (fortifications.md – Kámen). */
   | 'quarrying'
   /** Kostel (churches.md – Stavba) – typ, rozměry a postup v `church`, střed lodi v `position`. */
-  | 'church';
+  | 'church'
+  /** Most přes vodní tok (bridges.md) – druh a konce v `bridge`. */
+  | 'bridge';
 /**
  * Co může vzít půdu poli (fields.md – Pole jako krajina; Martin 18. 10. 2026): obydlí (i dílna),
  * sad, hřbitov, ohrada, modla, svatyně, jabloně u cesty a stromy u cesty – cokoli kromě pole.
@@ -260,6 +263,8 @@ export interface Construction {
   stoneBoat?: StoredBoatDrive;
   /** Staveniště kostela (churches.md – Stavba); jen u stavby `church`. */
   church?: ChurchSite;
+  /** Most (bridges.md); jen u stavby `bridge`. */
+  bridge?: BridgeSite;
 }
 /**
  * Oprava stavby (abandonment.md – Oprava): druh a id stavby (modla a svatyně – id stavby,

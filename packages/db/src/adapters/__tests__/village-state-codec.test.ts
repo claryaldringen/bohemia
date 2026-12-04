@@ -82,6 +82,53 @@ describe('kodek stavu vsi', () => {
     expect(back.piers).toEqual(state.piers);
   });
 
+  it('mosty a rozestavěný most jdou kodekem beze změny (bridges.md)', () => {
+    const state = village();
+    state.bridges = [
+      {
+        id: 1,
+        kind: 'wood',
+        ends: [
+          [3.5, -8.25],
+          [3.5, 21.75],
+        ],
+        builtDay: 40,
+        condition: 0.8,
+      },
+      {
+        id: 2,
+        kind: 'stone',
+        ends: [
+          [10, 0],
+          [10, 12],
+        ],
+        builtDay: 400,
+        goneDay: 900,
+        gone: 'flood',
+      },
+    ];
+    state.constructions = [
+      {
+        id: 7,
+        kind: 'bridge',
+        startedDay: 50,
+        cost: 240,
+        done: 16,
+        bridge: {
+          kind: 'wood',
+          ends: [
+            [0, 0],
+            [0, 30],
+          ],
+        },
+      } as unknown as VillageState['constructions'][number],
+    ];
+    const back = roundTrip(state);
+    expect(JSON.stringify(back)).toBe(JSON.stringify(state));
+    expect(back.bridges).toEqual(state.bridges);
+    expect(back.constructions).toEqual(state.constructions);
+  });
+
   it('vinice, práce ve vinici a víno jdou kodekem beze změny (wine.md)', () => {
     const state = village();
     state.vineyards = [
