@@ -286,9 +286,11 @@ describe('lužní les a doubravy – vrstva překážek říční nivy', () => {
   // Přepsaný 2. 12. 2026 (T2b) – niva dostává vylosovanou směs assetů (Kalibrace – Dorovnání
   // assety); jejich paseky a brtě mění vrstvu překážek. Přepsaný 2. 12. 2026 (T2b2) – lom se na
   // nivě znovu losuje (stěna mimo ostrožnu – `QUARRY_SPUR_CLEAR`) a meze rudy a hlíny 2,5: směs
-  // má lom, jeho skalní stěna a suť mění vrstvu překážek.
+  // má lom, jeho skalní stěna a suť mění vrstvu překážek. Přepsaný 4. 12. 2026 (T2f) – hodnota
+  // assetů od roku, kdy je hra opravdu využívá (premium-landscapes.md – Dorovnání assety): směs
+  // ruda 2,5 a lom 0,5 místo lomu 2, zlata a hlíny – menší stěna lomu a suť mění vrstvu překážek.
   it('zlatý otisk (výřez brod, seed 1)', () => {
-    expect(layerHash(layer)).toBe('66369:362ca64e');
+    expect(layerHash(layer)).toBe('66534:34a7f789');
   });
 
   it('jen duby, jilmy a topoly; u vody hlavně topoly a jilmy, vnitřek lesa duby', () => {

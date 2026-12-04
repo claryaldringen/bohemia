@@ -785,7 +785,12 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // 2. 12. 2026 (T2b2) – lom se na nivě znovu losuje (stěna mimo plošinu, šíji a cestu na plošinu
   // – `QUARRY_SPUR_CLEAR`), meze brtí 40, rudy a hlíny 2,5: směs ruda 2,5, lom 2, zlato, hlína –
   // stěna lomu mění terén (obě části otisku); přijatý pokus beze změny.
-  'river-floodplain@brod1': '2:46337496:a3c8e055',
+  // 4. 12. 2026 (T2f) – hodnota assetů od roku, kdy je hra opravdu využívá (Martin: „Já měl za to,
+  // že hřivny jsou zboží jako každé jiné“, „Hlubinné zlato dej od roku 1100“; premium-landscapes.md
+  // – Dorovnání assety): ruda 1 008, hlína 398, lom 398, hluboké zlato 443 – jiná směs. Niva:
+  // ruda 2,5, lom 0,5 (dřív i zlato a hlína, lom 2) – menší stěna lomu mění terén (obě části
+  // otisku); přijatý pokus beze změny.
+  'river-floodplain@brod1': '2:a42759af:473543dd',
   // Skalní meandr (premium: 2 na výřezu brod, 30. 11. 2026) – průchod 1 nemá;
   // přijatá krajina seedu 1. Před ostrým spuštěním přepsaná týž den – rovina kolem potoka místo
   // bočního údolí (bez vodopádů) a vnější strana ohybů opravdu strmá (`banksAlong`); přijatý pokus 1.
@@ -809,7 +814,10 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // 2. 12. 2026 (T2b2) – meze brtí 40, rudy a hlíny 2,5 (Dorovnání assety): větší ruda, hlína
   // a víc brtí – mění se jen assety (druhá část otisku), lom se tu nevylosoval; přijatý pokus beze
   // změny.
-  'meander-spur@brod1': '3:d5365503:44156896',
+  // 4. 12. 2026 (T2f – hodnota assetů od roku, kdy je hra využívá; viz niva výš): ruda 2,5,
+  // zlato 0,64, brtě 40, hlína 2,5 – mění se jen assety (druhá část otisku); přijatý pokus beze
+  // změny.
+  'meander-spur@brod1': '3:d5365503:41bcf3cb',
   // Soutok dvou toků (premium: 2 na výřezu rovně, 1. 12. 2026 – premium-landscapes.md, Soutok
   // dvou toků) – průchod 1 má vlastní soutok (`confluence` výš, beze změny); přijatá krajina
   // seedu 1. Rovina s loukami u soutoku, údolí do vrchoviny, ostrožna jako masiv Skalního meandru
@@ -833,13 +841,19 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // 2. 12. 2026 (T2b2) – lom se na soutoku znovu losuje (stěna mimo plošinu, šíji a cestu na
   // plošinu – `QUARRY_SPUR_CLEAR`), meze brtí 40, rudy a hlíny 2,5: směs lom 2, brtě, náplavy,
   // hlína 2,5 – stěna lomu mění terén (obě části otisku); přijatý pokus beze změny.
-  'confluence@rovně1': '1:89c7c327:60610b49',
+  // 4. 12. 2026 (T2f – hodnota assetů od roku, kdy je hra využívá; viz niva výš): lom 2, brtě 28,
+  // náplavy 3, hlína 2,5 – lom stejný, mění se jen assety (druhá část otisku); přijatý pokus beze
+  // změny.
+  'confluence@rovně1': '1:89c7c327:c4040197',
   // 2. 12. 2026 (T2d) – niva a Skalní meandr i na řece bez stezky (Martin: „Ano, dejme u nich
   // stezku jako jeden z assetů“): brod jen pro vesničany, bez stezky kostry a obchodu – dorovnají
   // jiné assety. Vrstvy (první část) i přijatý pokus jako na brodu – terén z kostry stezku nečte
   // a výřez testu brodu je bez objížďky (stejný rozdíl k cíli, stejná směs); prvky bez stezky.
-  'river-floodplain@rovně1': '2:46337496:1019ddf1',
-  'meander-spur@rovně1': '3:d5365503:2bc83554',
+  // 4. 12. 2026 (T2f – viz niva na brodu výš): niva na řece jako na brodu (ruda 2,5, lom 0,5 –
+  // obě části otisku); přijatý pokus beze změny.
+  'river-floodplain@rovně1': '2:a42759af:463026c1',
+  // T2f – meandr na řece: jiná směs bez lomu, mění se jen assety (druhá část otisku).
+  'meander-spur@rovně1': '3:d5365503:d2e51661',
 };
 
 /**

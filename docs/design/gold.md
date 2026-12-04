@@ -11,7 +11,8 @@ mít na mapě zlatonosnou řeku nebo potok mohou začít rýžovat zlato - bude 
 přímo vyměnit za mince 1:1 váhově nebo ho může použít jako surovinu klenotník; Klenotník jako surovinu může použít zlato
 nebo mince; Klenoty lze použít k placení místo mincí, proto pokud má hráč klenotníka, vše, co by platil mincemi má o 50%
 levnější“. Prémiové krajiny už počítají s tím, že „zlato z potoka půjde rýžovat“ od začátku, hlubinná ložiska až
-s hornictvím (premium-landscapes.md).
+s hornictvím od roku 1100 (Martin 4. 12. 2026: „Hlubinné zlato dej od roku 1100“; dřív kalibrace počítala s rokem 1000 –
+premium-landscapes.md, Dorovnání assety).
 
 ## Martinova rozhodnutí (22. 11. 2026)
 

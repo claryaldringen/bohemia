@@ -1,12 +1,17 @@
 import {
+  CLAY,
+  CRAFT_PRODUCTION,
   FERTILITY,
   FOOD_NEED_KG_PER_YEAR,
   GOLD,
   HIVES,
+  IRON,
   MARKET,
   MERCHANTS,
   PANNING,
+  PREMIUM_EFFECTS,
   SEED_KG_PER_HA,
+  SMITH_SUPPLY,
   TRADE_GOOD_VALUES,
   VILLAGE_WOOD,
   YIELD_BASE_KG_PER_HA,
@@ -204,12 +209,16 @@ export const CARAVAN_DAY_KG =
 
 // ── Hodnota assetů ───────────────────────────────────────────────────────────────────────────
 
+/** Rok startu světa (calendar.md) – roky hry assetů se počítají od něj (Kalendář světa). */
+const WORLD_FIRST_YEAR = 500;
+
 /**
  * Hodnota assetů a meze velikosti (premium-landscapes.md – Kalibrace, Hodnota assetů; návrh
- * Clauda 2. 12. 2026). Velikost podle `PREMIUM_ASSET_INFO.unit`: brtě a náplavy počet, ložisko
- * zlata podíl, lom, ruda a hlína násobek plánovaného výnosu (místo v krajině se nemění – výnos
- * nastaví pozdější mechanika), honitba místo (hodnota podle jejího lesa), černozem hektary (jen
- * odříznutý nováček).
+ * Clauda 2. 12. 2026; roky podle toho, od kdy asset hra opravdu využívá – T2f 4. 12. 2026).
+ * Velikost podle `PREMIUM_ASSET_INFO.unit`: brtě a náplavy počet, ložisko zlata podíl, lom, ruda
+ * a hlína násobek ročního výnosu na prodej (kámen, hřivny, keramika – místo v krajině se nemění;
+ * velikost dnes ves nečte: rudiště a hliniště assetu se nevyčerpají, lom láme na zakázku),
+ * honitba místo (hodnota podle jejího lesa), černozem hektary (jen odříznutý nováček).
  */
 export const ASSET_VALUE = {
   /** Brtě: med a vosk ročně na strom (`HIVES`, trade.md). */
@@ -219,24 +228,33 @@ export const ASSET_VALUE = {
   /** Náplav vyrýžovaný za tolik let od startu (gold.md – rýžování `PANNING`). */
   placerYears: 5,
   /**
-   * Hluboké zlato: kg zlata v celém ložisku (podíl 1) a rok hry, kdy přijde hornictví (Kalendář
-   * světa – hornictví kolem roku 1000 = 500. rok hry).
+   * Hluboké zlato – plánovaná hodnota (hornictví hra zatím nemá): kg zlata v celém ložisku
+   * (podíl 1) a rok hry, kdy přijde hornictví (Martin 4. 12. 2026: „Hlubinné zlato dej od roku
+   * 1100“ = 600. rok hry).
    */
-  deepGold: { kgAtFullShare: 50, fromYear: 500 },
-  /** Lom: m³ kamene ročně (`TRADE_GOOD_VALUES.stone`) od kamenného zdiva (rok 800 = 300. rok hry). */
-  quarry: { m3PerYear: 30, fromYear: 300 },
+  deepGold: { kgAtFullShare: 50, fromYear: 1100 - WORLD_FIRST_YEAR },
   /**
-   * Bohatá ruda – plánovaná hodnota (návrh Clauda): prodej železa od roku 800 (300. rok hry),
-   * rudiště dá ročně `kgPerYear` železa na prodej navíc, čistě `netKgPerKg` kg obilí na kg (hřivna
-   * `TRADE_GOOD_VALUES.ironBars` 45 − práce a uhlí). Dnes jen polovina kopání rudy (≈ 0).
+   * Lom: m³ kamene ročně (`TRADE_GOOD_VALUES.stone`) od první stavby z kamene – roštové hradby
+   * (`FORTIFICATIONS.wallFromYear.crib`, rok 790 = 290. rok hry). Lom jde stavět od začátku, ale
+   * dřív kámen nikdo nespotřebuje: trh ho jen nabízí (nikdo ho neshání) a kupci ho nechtějí.
    */
-  ironOre: { kgPerYear: 100, netKgPerKg: 20, fromYear: 300 },
+  quarry: {
+    m3PerYear: 30,
+    fromYear: FORTIFICATIONS.wallFromYear.crib - WORLD_FIRST_YEAR,
+  },
   /**
-   * Dobrá hlína – plánovaná hodnota (návrh Clauda): prodej jemné keramiky od roku 600 (100. rok
-   * hry), ročně `kgPerYear` keramiky s příplatkem `premiumKgPerKg` kg obilí na kg proti obyčejné
-   * (`TRADE_GOOD_VALUES.pottery` 3). Dnes jen polovina kopání hlíny (≈ 0).
+   * Bohatá ruda: ročně `barsKgPerYear` hřiven na prodej od začátku – hřivny jsou zboží od začátku
+   * a kupují je kováři a kupci (Martin 4. 12. 2026: „Hřivna je polotovar. … Akorát se může
+   * rozhodnout, že je pro něj výhodnější nakoupit hřivny od jiného kováře nebo od kupce, než si
+   * vyrábět vlastní“); čistě za kg podle pravidel kováře (`IRON_BAR_NET_KG`).
    */
-  clay: { kgPerYear: 500, premiumKgPerKg: 1, fromYear: 100 },
+  ironOre: { barsKgPerYear: 100 },
+  /**
+   * Dobrá hlína: ročně `potteryKgPerYear` keramiky na prodej od začátku (keramika je zboží od
+   * začátku, `TRADE_GOOD_VALUES.pottery`), čistě za kg podle pravidel hrnčíře (`POTTERY_NET_KG`).
+   * Jemnou keramiku s příplatkem hra nemá – hlína assetu dělá obyčejnou keramiku z poloviční hlíny.
+   */
+  clay: { potteryKgPerYear: 500 },
   /** Honitba: typický les honitby (ha) – odhad před položením; po položení skutečný les. */
   huntingHaTypical: 105,
   /**
@@ -273,14 +291,40 @@ const QUARRY_KG = streamFrom(
   ASSET_VALUE.quarry.m3PerYear * (TRADE_GOOD_VALUES.stone.valueKg - KG_PER_MAN_DAY),
   ASSET_VALUE.quarry.fromYear,
 );
-const IRON_KG = streamFrom(
-  ASSET_VALUE.ironOre.kgPerYear * ASSET_VALUE.ironOre.netKgPerKg,
-  ASSET_VALUE.ironOre.fromYear,
-);
-const CLAY_KG = streamFrom(
-  ASSET_VALUE.clay.kgPerYear * ASSET_VALUE.clay.premiumKgPerKg,
-  ASSET_VALUE.clay.fromYear,
-);
+/**
+ * Kg hřiven na prodej čistě v kg obilí podle pravidel kováře (crafts.md – Kovář; `IRON`,
+ * `CRAFT_PRODUCTION`, iron-rates.ts): hřivna (`TRADE_GOOD_VALUES.ironBars` 45) − tavba a překování
+ * (podíly `IRON.labor` kování 10 čd na kg nástrojů, ≈ 7,1 čd na kg hřiven) − uhlí (≈ 39,6 kg po
+ * `TRADE_GOOD_VALUES.charcoal`) − kopání bohaté rudy (`PREMIUM_EFFECTS.richOre` × 6,7 kg na kg
+ * hřiven, `SMITH_SUPPLY.oreKgPerManDay`) ≈ 10 kg. Měchař (syn od 10) se nepočítá.
+ */
+export const IRON_BAR_NET_KG = ((): number => {
+  const bloomPerBar = 1 / IRON.barsPerBloomKg;
+  const toolDays = CRAFT_PRODUCTION.toolManDaysPerKg / IRON.barsPerToolKg;
+  const toolCharcoal = CRAFT_PRODUCTION.toolCharcoalKgPerKg / IRON.barsPerToolKg;
+  const manDays = toolDays * (IRON.labor.smelt + IRON.labor.refine);
+  const charcoalKg = toolCharcoal * (IRON.charcoal.smelt + IRON.charcoal.refine);
+  const oreKg = (bloomPerBar / IRON.bloomPerOreKg) * PREMIUM_EFFECTS.richOre;
+  return (
+    TRADE_GOOD_VALUES.ironBars.valueKg -
+    (manDays + oreKg / SMITH_SUPPLY.oreKgPerManDay) * KG_PER_MAN_DAY -
+    charcoalKg * TRADE_GOOD_VALUES.charcoal.valueKg
+  );
+})();
+/**
+ * Kg keramiky na prodej čistě v kg obilí podle pravidel hrnčíře (crafts.md – Výroba, Hlína
+ * hrnčíře): keramika (`TRADE_GOOD_VALUES.pottery` 3) − práce 1 čd − palivo strom na 500 kg (strom
+ * = kláda `TRADE_GOOD_VALUES.logs`) − kopání poloviční hlíny (`PREMIUM_EFFECTS.fineClay` × 1,5 kg,
+ * `CLAY.kgPerManDay`) ≈ 0,8 kg.
+ */
+export const POTTERY_NET_KG =
+  TRADE_GOOD_VALUES.pottery.valueKg -
+  (CRAFT_PRODUCTION.potteryManDaysPerKg +
+    (CLAY.kgPerPotteryKg * PREMIUM_EFFECTS.fineClay) / CLAY.kgPerManDay) *
+    KG_PER_MAN_DAY -
+  TRADE_GOOD_VALUES.logs.valueKg / CRAFT_PRODUCTION.potteryKgPerTree;
+const IRON_KG = ASSET_VALUE.ironOre.barsKgPerYear * IRON_BAR_NET_KG;
+const CLAY_KG = ASSET_VALUE.clay.potteryKgPerYear * POTTERY_NET_KG;
 
 /** Hodnota jednotky velikosti assetu (kg obilí za rok s vahou času). */
 const UNIT_KG: Readonly<Record<PremiumAsset, number>> = {
