@@ -34,7 +34,13 @@ import { quadTouchesSquare, type FortWalls } from '../fortification/walls';
 import type { Point } from '../placement/polygon';
 import { villageFences } from './fences';
 import { FENCE_CLEARANCE } from '../rules/rules-roads';
-import { PATH_BRIDGE, PATH_WATER, PATH_WETLAND, type PathTerrain } from './terrain';
+import {
+  PATH_BRIDGE,
+  PATH_WATER,
+  PATH_WETLAND,
+  withFordsClosed,
+  type PathTerrain,
+} from './terrain';
 import { isCropPart, partWalkSpeed, roadTreeSpeed, roadWalkSpeed } from './walk-speed';
 import {
   CEMETERY_COST,
@@ -94,15 +100,18 @@ export interface Grid {
 
 /**
  * Terén pěšin a vozů s úpravami terénu vsi (`PathVillage.earthworks` – úvozy a náspy vozových
- * cest) a s mosty (`PathVillage.bridges` – `withBridges`); bez zemních prací a mostů týž objekt.
+ * cest), za povodně bez brodů (`PathVillage.fordsClosed` – `withFordsClosed`) a s mosty
+ * (`PathVillage.bridges` – `withBridges`); bez zemních prací, povodně a mostů týž objekt.
  */
 export function villageTerrain(village: PathVillage, terrain: PathTerrain): PathTerrain {
   const edited =
     !village.earthworks || village.earthworks.length === 0
       ? terrain
       : withTerrainEdits(terrain, terrainEditsFrom(village.earthworks));
+  // za povodně brody pod vodou (Rozhodnutí plánu 18) – most se klade až potom, převede dál
+  const flooded = village.fordsClosed ? withFordsClosed(edited) : edited;
   // stojící mosty (bridges.md) – pás mostu jako vozová cesta; ves bez mostu týž terén
-  return withBridges(edited, village.bridges);
+  return withBridges(flooded, village.bridges);
 }
 
 /** Okno mřížky – rozměry, počátek a krok (terén pěšin, mřížka sítě i vozů). */

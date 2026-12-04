@@ -405,6 +405,32 @@ export function pathTerrainOf(l: Landscape, window: PathWindow): PathTerrain {
   return cropPathTerrain(cached, window);
 }
 
+/** Terén za povodně podle terénu bez ní (`withFordsClosed`) – jen zrychlení, výsledek týž. */
+const closedFordsCache = new WeakMap<PathTerrain, PathTerrain>();
+
+/**
+ * Terén za povodně (plán mostů – Rozhodnutí plánu 18; Martin 2. 12. 2026: „v průběhu jakýchkoliv
+ * povodní jsou brody na mapě neprůchodzí“): buňky brodu jsou hluboká voda – neprůchodné (cena
+ * Infinity) a bez PATH_FORD (chůze rovně je bere jako vodu mimo brod). Most (`withBridges`) se
+ * klade až na tento terén – převede dál. Bez brodu týž objekt.
+ */
+export function withFordsClosed(terrain: PathTerrain): PathTerrain {
+  const known = closedFordsCache.get(terrain);
+  if (known) return known;
+  let cost: Float32Array | null = null;
+  let flags: Uint8Array | null = null;
+  for (let c = 0; c < terrain.flags.length; c++) {
+    if (!(terrain.flags[c]! & PATH_FORD)) continue;
+    cost ??= new Float32Array(terrain.cost);
+    flags ??= new Uint8Array(terrain.flags);
+    cost[c] = Infinity;
+    flags[c] = flags[c]! & ~PATH_FORD;
+  }
+  const closed = cost && flags ? { ...terrain, cost, flags } : terrain;
+  closedFordsCache.set(terrain, closed);
+  return closed;
+}
+
 const fordsCache = new WeakMap<Landscape, readonly { x: number; z: number }[]>();
 
 /**

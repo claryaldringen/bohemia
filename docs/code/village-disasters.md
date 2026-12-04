@@ -276,6 +276,22 @@ FLOOD.standDays)` povodně kraje (`yearWeather(...).flood`, i malé), i ve vsi v
   Karavany kupců – trasa), `footbridges` (lávka a hať pod vodou jako brod – Martin 4. 12. 2026:
   „Ano“). Karavana pozná zavřený brod přes `caravanFordOpenFrom` (most přes brody mapy ji
   převede). Testy `__tests__/ford-closure.test.ts`.
+- **Zavřené brody ve vsi** (plán mostů – Rozhodnutí plánu 18; Martin 4. 12. 2026 – lávka a hať
+  pod vodou, převede jen most): `villageFordsClosed(state, day)` (`ford-closure.ts` – voda kraje
+  i vynucená, `weatherOf`; ves bez `weatherSeed` bez vynucené vody nikdy, i ve vsi v ochraně).
+  Terén za povodně `withFordsClosed` (`paths/terrain.ts` – brod neprůchodný, bez `PATH_FORD`),
+  ves dne `withFloodedFords` (`paths/village.ts` – `PathVillage.fordsClosed`, pevné cesty
+  `withFloodedRoads`: úsek přes brod na ose neprůchodný – `WalkRoad.fordsClosed` v `roadPieceCost`,
+  s `FLOODED_FORDS.footbridges` upravená cesta bez hatě jako `unbridged`). Dostávají ji jen
+  výpočty dne: vzdálenosti chůze (`refreshWalkDistances` – v den, kdy voda přijde a kdy opadne
+  (`floodTurn`), se vzdálenosti změří znovu i s platnými trasami, `measureWalkDistances`; otisk
+  `walkDistanceKey` s částí `fords-closed` – díl za brodem je ty dny `unreachable` a ves ho neoseje),
+  `walkDistancesTo` (seč luk), odhad vozu (`cart-estimate.ts` – `cartGroundOf`) a mřížka vozu
+  (`cartGridOf` v `roads-carts.ts`, `cartWorldOf`; klíče `cartGridKey` a `pathNetworkKey` s povodní).
+  Stálé trasy, pěšiny ani roční síť vozů se kvůli třem dnům vody nemění (návrh Clauda – mapa tras
+  se mění jen 1. dne v měsíci). Mokřina bez cesty zůstává průchozí (návrh Clauda – hať pod vodou =
+  cesta mokřinou jako bez hatě). Vůz, který svoz začne v den vody, si dosah úlohy pamatuje
+  (`CartReach`) – za brod nedojede ani po opadnutí. Testy `paths/__tests__/flood-fords.test.ts`.
 - **Testy** – `__tests__/flood.test.ts`: pásma, četnosti stupňů za 10 000 let, hloubka podle
   terénu (umělý svah u potoka), letní a jarní voda, stavby a zemnice, jámy, naplavenina se stropem
   a koncem roku, jáma ne pod 1,2 m, úmrtí jen od pětisetleté (≈ 2 %), dvě vsi téže mapy, ochrana

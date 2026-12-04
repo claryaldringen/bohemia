@@ -6,6 +6,8 @@
 
 import { dateOfDayIndex, dayIndexOf } from '../../calendar';
 import type { Landscape } from '../../landscape';
+import { createRandom, deriveSeed } from '../../landscape/random';
+import { BRIDGE_FLOOD } from '../rules/rules-bridges';
 import { disasterDeaths } from './disaster-deaths';
 import { inDisasterProtection } from './disaster-schedule';
 import { collapseDwellings } from './fire';
@@ -93,6 +95,8 @@ export function floodDay(
   // vynucená voda (dev, testy) ochranu nové vsi přebije jako vynucené kroupy a požár
   const forced = state.disasters?.override?.weather?.[dateOfDayIndex(day).year]?.flood;
   if (!forced && inDisasterProtection(state.foundedDay, day)) return [];
+  // mosty – každá povodeň mapy (i malá) jeden los na most (bridges.md – Povodeň)
+  const bridgeEvents = floodBridges(state, day);
   const above = streamHeights(landscape);
   // díly polí – hloubka = průměr přes všechny čtverce dílu (nezatopený čtverec 0)
   const samples: { partId: number; depth: number }[] = [];
@@ -142,6 +146,7 @@ export function floodDay(
     );
   }
   const { dwellingIds, collapsedIds } = floodDwellings(state, day, dwellingDepth);
+  events.push(...bridgeEvents);
   if (partDepth.size === 0 && dwellingIds.length === 0 && meadowShare <= 0 && lostGrain <= 0) {
     return events;
   }
@@ -157,6 +162,40 @@ export function floodDay(
     ...(meadowShare > 0 ? { meadowShare } : {}),
     ...(lostGrain > 0 ? { lostGrainKg: Math.round(lostGrain) } : {}),
   });
+  return events;
+}
+
+/**
+ * Povodeň strhává mosty (bridges.md – Povodeň; Martin 4. 12. 2026 na „dřevěný 1 ku 6, kamenný
+ * 1 ku 100“: „Ano“; plán mostů – Rozhodnutí plánu 15): každý stojící most podle id jeden los
+ * z proudu `'flood-bridge:' + den` ze seedu počasí vsi (dvě vsi téže mapy losují stejně; ves jen
+ * s vynucenou vodou ze seedu vsi) – dřevěný padne s šancí `BRIDGE_FLOOD.wood`, kamenný `stone`.
+ * Stržený zůstane v seznamu se `goneDay` a `gone: 'flood'`; rozestavěné stržení mostu zmizí s ním
+ * (návrh Clauda – není co strhnout). Mutuje stav, vrátí zápisy do kroniky.
+ */
+export function floodBridges(state: VillageState, day: number): ChronicleEvent[] {
+  // stojící mosty (`standingBridges`) podle id
+  const standing = (state.bridges ?? [])
+    .filter((b) => b.goneDay === undefined)
+    .sort((a, b) => a.id - b.id);
+  if (standing.length === 0) return [];
+  const random = createRandom(deriveSeed(state.weatherSeed ?? state.seed, 'flood-bridge:' + day));
+  const events: ChronicleEvent[] = [];
+  for (const bridge of standing) {
+    if (random.next() >= BRIDGE_FLOOD[bridge.kind]) continue;
+    bridge.goneDay = day;
+    bridge.gone = 'flood';
+    state.constructions = state.constructions.filter(
+      (c) => !(c.demolition?.structure === 'bridge' && c.demolition.id === bridge.id),
+    );
+    events.push({
+      day,
+      kind: 'bridge-lost',
+      bridgeId: bridge.id,
+      bridge: bridge.kind,
+      cause: 'flood',
+    });
+  }
   return events;
 }
 

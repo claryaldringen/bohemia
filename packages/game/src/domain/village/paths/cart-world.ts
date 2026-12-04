@@ -21,7 +21,8 @@ import { clearingRouteObstacles, withoutHiddenChanges } from './clearing-routes'
 import { pathBounds } from './network';
 import { teamPens } from './roads-carts';
 import { cartObstacleMask, pathTerrainOf, pathWindowFor } from './terrain';
-import { pathVillageOf } from './village';
+import { pathVillageOf, withFloodedFords } from './village';
+import { villageFordsClosed } from '../disasters/ford-closure';
 
 /**
  * Vstup vozových tras vsi v den: ves pro mřížku vozu (`CartVillage` bez částí, které mřížka
@@ -42,7 +43,11 @@ export function cartWorldOf(
   landscape: Landscape,
   obstacles: ObstacleLayer | null,
 ): CartWorld {
-  const full = cartVillageOf(pathVillageOf(state, day, landscape), state.roads?.roads ?? []);
+  // za povodně přes zavřený brod jen mostem (Rozhodnutí plánu 18) – jako `villageCartRoutes`
+  const full = cartVillageOf(
+    withFloodedFords(pathVillageOf(state, day, landscape), villageFordsClosed(state, day)),
+    state.roads?.roads ?? [],
+  );
   const village: CartVillage = { ...full };
   // mřížka vozu je nečte (cartGridKey) – ve vstupu by jen zbytečně měnily otisk
   delete village.labor;

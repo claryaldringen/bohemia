@@ -1,6 +1,7 @@
 // Typy stavu vsi – Kronika a rozdělení práce dne.
 // Rozcestník je `types.ts`; tento soubor jen drží část typů.
 
+import type { BridgeKind, BridgeLoss } from './types-bridges';
 import type { ConstructionKind, LandTaker } from './types-construction';
 import type { Craft } from './types-crafts';
 import type { ChurchWork, MasonCraft } from './types-masonry';
@@ -930,6 +931,11 @@ export type ChronicleEvent = { day: number } & (
    * stavba zmizí bez zříceniny.
    */
   | { kind: 'structure-overgrown'; structure: 'threshing-floor' | 'grain-pit'; id: number }
+  /**
+   * Most zanikl (bridges.md – Povodeň, Kdo smí most zničit): `cause` povodeň (plán mostů –
+   * Rozhodnutí plánu 15), zapálení útočníkem; stržení obráncem je `structure-demolished`.
+   */
+  | { kind: 'bridge-lost'; bridgeId: number; bridge: BridgeKind; cause: BridgeLoss }
   /** Stavba zbourána (demolition.md – Bourání): `logs` klád na hromadě u cesty. */
   | { kind: 'structure-demolished'; structure: UsableStructure; id: number; logs: number }
   /**

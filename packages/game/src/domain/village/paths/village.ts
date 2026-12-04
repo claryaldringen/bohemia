@@ -83,10 +83,14 @@ import {
   walkMemoOf,
   waterWalkDistance,
   withBridgeWalk,
+  withClosedFordsWalk,
   withFieldWalk,
+  withFloodedRoads,
   withFortWalk,
   type Walk,
+  type WalkGround,
 } from './walking';
+import { villageFordsClosed } from '../disasters/ford-closure';
 import { lineRoads } from './road-lining';
 import { roadAnchors } from './road-anchors';
 import { settleRoadCondition, trafficOnRoads } from './road-condition';
@@ -409,6 +413,39 @@ export function pathVillageOf(state: VillageState, day: number, landscape: Lands
     ...(vineyards.length > 0 ? { vineyards } : {}),
     // stojící mosty (bridges.md) – ves bez nich beze změny
     ...(bridges.length > 0 ? { bridges } : {}),
+  };
+}
+
+/**
+ * Půda pro chůzi vsi: za povodně bez brodů (`withClosedFordsWalk`), s mosty, poli a stěnami
+ * opevnění – chodec jimi jde jen branou (fortifications.md – Brány).
+ */
+function villageWalkGround(
+  landscape: Landscape,
+  village: PathVillage,
+  closed: boolean,
+): WalkGround {
+  return withFortWalk(
+    withFieldWalk(
+      withBridgeWalk(withClosedFordsWalk(walkGroundOf(landscape), closed), village.bridges),
+      village.fields,
+    ),
+    village.fortifications,
+  );
+}
+
+/**
+ * Ves dne pro vozy za povodně (plán mostů – Rozhodnutí plánu 18; Martin 4. 12. 2026 – lávka a hať
+ * pod vodou, „Ano“): v dny stojící vody (`villageFordsClosed`) brody zavřené (`fordsClosed` –
+ * `withFordsClosed`), pevné cesty bez hatě a lávky (`withFloodedRoads`). Jindy týž objekt. Stálé
+ * trasy a roční síť vozů ji nedostávají – voda stojí jen tři dny.
+ */
+export function withFloodedFords(village: PathVillage, closed: boolean): PathVillage {
+  if (!closed) return village;
+  return {
+    ...village,
+    fordsClosed: true,
+    ...(village.roads ? { roads: withFloodedRoads(village.roads, true) } : {}),
   };
 }
 
@@ -1029,7 +1066,7 @@ function dwellingOrigins(state: VillageState): Position[] {
  * tras (Martin 9. 11. 2026: „Ano, vynech je“); zarůstání a vyčištění dílu se do vzdáleností
  * promítne s další změnou otisku. Stejný otisk = stejné vzdálenosti až na pěšiny a zarostlé díly.
  */
-function walkDistanceKey(state: VillageState): string {
+function walkDistanceKey(state: VillageState, closed: boolean): string {
   const at = (p: PathPoint): string => `${p.x},${p.z}`;
   const grids = fieldGrids(state);
   const dwellings = state.dwellings.map((d) => `${d.id}:${at(d.position)}`);
@@ -1061,6 +1098,8 @@ function walkDistanceKey(state: VillageState): string {
       ...(vineyards.length > 0 ? [`vineyards:${vineyards.join('|')}`] : []),
       // stojící mosty (bridges.md) – otisk vsi bez nich beze změny
       ...(bridges.length > 0 ? [`bridges:${bridgesKey(bridges)}`] : []),
+      // za povodně zavřené brody (Rozhodnutí plánu 18) – otisk bez povodně beze změny
+      ...(closed ? ['fords-closed'] : []),
     ].join('\x1e'),
   );
 }
@@ -1082,13 +1121,14 @@ export function walkDistancesTo(
   // pěšiny jsou uložené trasy (`villageRouteLines`) – síť pěšin se kvůli nim nepočítá: byla by
   // null právě bez místa vsi a její krok mřížky je krok terénu pěšin krajiny (týž jako u půdy chůze)
   if (!villagePathBounds(village, landscape)) return null;
-  // stěny opevnění – chodec jimi jde jen branou (fortifications.md – Brány)
-  const ground = withFortWalk(
-    withFieldWalk(withBridgeWalk(walkGroundOf(landscape), village.bridges), village.fields),
-    village.fortifications,
-  );
+  // za povodně přes zavřené brody jen mostem (Rozhodnutí plánu 18)
+  const closed = villageFordsClosed(state, day);
+  const ground = villageWalkGround(landscape, village, closed);
   const lines = villageRouteLines(state, ground.terrain.cellM);
-  const graph = walkGraph(lines, { roads: state.roads?.roads ?? [], ground });
+  const graph = walkGraph(lines, {
+    roads: withFloodedRoads(state.roads?.roads ?? [], closed),
+    ground,
+  });
   // délky rovně z paměti krajiny – tytéž (Trasy v paměti)
   const memo = walkMemoOf(landscape);
   return walkingDistances(graph, dwellingOrigins(state), targets, ground, memo).map(
@@ -1277,15 +1317,26 @@ export function* refreshWalkDistancesSteps(
   // platné trasy staré mapy: změna mapy počká na 1. den dalšího měsíce (Martin 8. 11. 2026) – den
   // přepočtu určuje kalendář, ne kousky dopočtu
   const valid = routes !== undefined && routes.key === state.walkLayoutKey;
+  // za povodně zavřené brody (plán mostů – Rozhodnutí plánu 18): stálé trasy se kvůli třem dnům
+  // vody nemění, vzdálenosti chůze k práci ano – v den, kdy voda přijde a kdy opadne
+  const closed = villageFordsClosed(state, day);
+  const floodTurn = closed !== villageFordsClosed(state, day - 1);
   if (routes && valid && ((!monthly && !now) || routes.key === keyOf())) {
     // obsazenost (nastěhování, vyhnání stáda, otevřená jáma) jen převáží – nic se nehledá
     const placesKey = walkLayoutHash(routePlacesKey(state));
     const moved = routes.placesKey !== placesKey;
-    if (!monthly && !moved) return;
-    // vyšlapanost do dneška ještě s dosavadními trasami a vahami (paths.md)
-    settleVillageWear(state, day, landscape);
-    const list = reweighRoutes(state, day, landscape, obstacles, routes.list, keyOf());
-    if (list !== routes.list || moved) state.routes = { ...routes, list, placesKey };
+    if (monthly || moved) {
+      // vyšlapanost do dneška ještě s dosavadními trasami a vahami (paths.md)
+      settleVillageWear(state, day, landscape);
+      const list = reweighRoutes(state, day, landscape, obstacles, routes.list, keyOf());
+      if (list !== routes.list || moved) state.routes = { ...routes, list, placesKey };
+    }
+    if (!floodTurn) return;
+    const village = pathVillageOf(state, day, landscape);
+    // bez místa vsi není síť – vzdálenosti smazal už přepočet tras
+    if (!villagePathBounds(village, landscape)) return;
+    yield;
+    yield* measureWalkDistances(state, landscape, village, pathCellM(landscape), closed);
     return;
   }
   const key = keyOf();
@@ -1312,19 +1363,33 @@ export function* refreshWalkDistancesSteps(
     delete state.walkDistanceKey;
     return;
   }
+  yield* measureWalkDistances(state, landscape, village, network.traffic.cellM, closed);
+}
+
+/**
+ * Vzdálenosti chůze k dílům, sadům, vinicím, lesu a vodě (část `refreshWalkDistances` po trasách):
+ * jen při jiném otisku (`walkDistanceKey`). Za povodně (`closed`) přes zavřené brody jen mostem –
+ * díl za brodem je ty dny `unreachable` a práce dne jde jinam (Rozhodnutí plánu 18).
+ */
+function* measureWalkDistances(
+  state: VillageState,
+  landscape: Landscape,
+  village: PathVillage,
+  cellM: number,
+  closed: boolean,
+): Generator<void, void, void> {
   // vzdálenosti chůze jen při změně obydlí, polí, sadů, pevných cest nebo opevnění (Martin 9. 11.
   // 2026) – nové pěšiny samy ne; ves bez otisku (uložená dřív) je změří a otisk uloží
-  const distanceKey = walkDistanceKey(state);
+  const distanceKey = walkDistanceKey(state, closed);
   if (state.walkDistanceKey === distanceKey) return;
-  // stěny opevnění – chodec jimi jde jen branou (fortifications.md – Brány)
-  const ground = withFortWalk(
-    withFieldWalk(withBridgeWalk(walkGroundOf(landscape), village.bridges), village.fields),
-    village.fortifications,
-  );
+  const ground = villageWalkGround(landscape, village, closed);
   // pěšiny ze stálých tras se silou z vyšlapanosti – tentýž zdroj jako scéna (paths.md – Pěšiny
   // a práce, Stálé trasy, pravidlo 5)
-  const lines = villageRouteLines(state, network.traffic.cellM);
-  const graph = walkGraph(lines, { roads: state.roads?.roads ?? [], ground });
+  const lines = villageRouteLines(state, cellM);
+  const graph = walkGraph(lines, {
+    roads: withFloodedRoads(state.roads?.roads ?? [], closed),
+    ground,
+  });
   const origins = dwellingOrigins(state);
   const rounded = (walk: number): number => Math.floor(walk * WALK_ROUNDING) / WALK_ROUNDING;
   const parts = state.parts.filter((p) => p.cell !== undefined);

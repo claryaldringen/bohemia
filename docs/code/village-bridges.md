@@ -1,6 +1,6 @@
 # Ves – mosty
 
-Mapa kódu – podrobnosti k mechanice. Pravidla a rozhodnutí: `docs/design/bridges.md`, plán `docs/superpowers/plans/2026-12-04-bridges-toll-caravans.md` (úlohy 8–17; hotové úlohy 8 – čísla a stav, 9 – umístění, 10 – stavba a 11 – most v síti).
+Mapa kódu – podrobnosti k mechanice. Pravidla a rozhodnutí: `docs/design/bridges.md`, plán `docs/superpowers/plans/2026-12-04-bridges-toll-caravans.md` (úlohy 8–17; hotové úlohy 8 – čísla a stav, 9 – umístění, 10 – stavba, 11 – most v síti a 12 – povodeň).
 
 ## Čísla a stav
 
@@ -35,3 +35,11 @@ Rozhodnutí plánu 14 – podrobnosti v `village-roads.md` – Most v síti.
 - **Stojící mosty** (`paths/village.ts` – `villagePathBridges`: `VillageState.bridges` bez `goneDay`, jen konce) jdou do `PathVillage.bridges` (`pathVillageOf`); rozestavěný most (`Construction.bridge`) ani stržený nepřevede. Ves bez mostu údaj nemá – síť, klíče a zlaté otisky beze změny.
 - **Pás mostu** (`paths/bridge-terrain.ts` – `withBridges`, příznak `PATH_BRIDGE` v `terrain.ts`): chůze jako vozová cesta (`BRIDGE_WALK_COST` = 1 / `ROAD_WALK.speed.wagon`), vůz `CART_SPEED.road.wagon` (`cartGrid`), vozová cesta přes most bez zemních prací (`wagon-route.ts` – bod mostu jako brod); voda vedle pásu zůstává neprůchodná.
 - **Testy:** `paths/__tests__/bridge-network.test.ts` (řeka kostry bez brodu – chůze, chůze rovně, vůz, vozová cesta; jen stojící most; ves bez mostu beze změny).
+
+## Povodeň
+
+Rozhodnutí plánu 15 a 18 (bridges.md – Povodeň; Martin 4. 12. 2026 na „dřevěný 1 ku 6, kamenný 1 ku 100“: „Ano“). Zavřené brody ve vsi podrobně v `village-disasters.md` – Povodeň (Zavřené brody ve vsi).
+
+- **Most strhne povodeň** (`disasters/flood.ts` – `floodBridges`, volá ho `floodDay`): při každé povodni kraje (i malé) jeden los na stojící most podle id z proudu `'flood-bridge:' + den` ze seedu počasí vsi (ves jen s vynucenou vodou ze seedu vsi) – dřevěný padne s šancí `BRIDGE_FLOOD.wood`, kamenný `BRIDGE_FLOOD.stone`. Stržený zůstane v `VillageState.bridges` se `goneDay` a `gone: 'flood'`, kronika `bridge-lost` (`bridgeId`, `bridge` – druh, `cause`; text „Povodeň strhla dřevěný most.“ v `village-view-chronicle.ts` – `bridgeLostText`). Rozestavěné stržení spadlého mostu zmizí s ním (návrh Clauda – není co strhnout). Ves v ochraně prvních 5 let most neztratí (vynucená voda ochranu přebije jako u ostatních škod), bez krajiny nic.
+- **Most převede i za povodně** – terén za povodně (`withFordsClosed`) se skládá před mosty (`villageTerrain`, `withClosedFordsWalk` před `withBridgeWalk`), takže pás mostu zůstane průchozí a střed mostu je jediný přechod pro objížďku chůze rovně.
+- **Testy:** `disasters/__tests__/flood-bridges.test.ts` (četnost 1/6 a 1/100 z 10 000 povodní, stav a kronika spadlého mostu, ochrana nové vsi, ves bez počasí, po kouscích = vcelku), `paths/__tests__/flood-fords.test.ts` (most drží za povodně).

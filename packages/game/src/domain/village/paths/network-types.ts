@@ -261,6 +261,13 @@ export interface PathVillage {
    */
   bridges?: readonly PathBridge[];
   /**
+   * Za povodně zavřené brody (plán mostů – Rozhodnutí plánu 18, `villageFordsClosed`): brod je
+   * neprůchodný (`withFordsClosed` v `villageTerrain`), převede jen most. Dává ho jen ves dne pro
+   * vozy a chůzi k práci (`withFloodedFords`) – stálé trasy ani roční síť vozů ne. Bez povodně
+   * údaj chybí (síť a klíče beze změny).
+   */
+  fordsClosed?: true;
+  /**
    * Milíře uhlířů (crafts.md – Milíř u skácených buků) – samostatné stavby, střed (m): pěšina kupu
    * obejde, k milíři se chodí za prací dne (uhlíř ze zemnice, pro uhlí z kovárny). Bez údaje žádné.
    */

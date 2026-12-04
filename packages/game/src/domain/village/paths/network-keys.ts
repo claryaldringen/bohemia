@@ -242,6 +242,8 @@ export function pathNetworkKey(village: PathVillage): string {
       : []),
     // stojící mosty (bridges.md) – pás mostu v terénu; bez nich klíč beze změny
     ...((village.bridges?.length ?? 0) > 0 ? [`bridges:${bridgesKey(village.bridges!)}`] : []),
+    // za povodně zavřené brody (Rozhodnutí plánu 18) – bez povodně klíč beze změny
+    ...(village.fordsClosed ? ['fords-closed'] : []),
     // vinice (wine.md) – čtverce jako sad; bez nich klíč beze změny
     ...((village.vineyards?.length ?? 0) > 0
       ? [

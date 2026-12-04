@@ -1,5 +1,6 @@
 import { length2, type Landscape } from '../../landscape';
 import { PATH_WALK, ROAD_WALK } from '../rules';
+import { FLOODED_FORDS } from '../rules/rules-disasters';
 import type { RoadGrade, RoadGround, RoadLining } from '../types';
 import { roadBridged } from '../types/types-roads';
 import type { FortWalls } from '../fortification/walls';
@@ -25,6 +26,7 @@ import {
   landscapeFordSpots,
   pathTerrainOf,
   pathWindowFor,
+  withFordsClosed,
   type PathTerrain,
 } from './terrain';
 import {
@@ -67,6 +69,11 @@ export interface WalkRoad {
   grade: RoadGrade;
   /** Upravená cesta bez hatě a lávky (`Road.unbridged`) – v mokřině i na brodu jako vyšlapaná. */
   unbridged?: boolean | undefined;
+  /**
+   * Za povodně (plán mostů – Rozhodnutí plánu 18 – `withFloodedRoads`): úsek přes brod na ose je
+   * neprůchodný – lávka je pod vodou s brodem. Chybí = brody otevřené.
+   */
+  fordsClosed?: boolean | undefined;
   ground?: RoadGround;
   /** Olemování stromy a jabloněmi (`Road.lined`) – zrychlí chůzi mimo mokřinu; chybí = bez. */
   lined?: RoadLining;
@@ -175,6 +182,37 @@ export function withBridgeWalk(ground: WalkGround, bridges: PathVillage['bridges
   };
   bridgeWalkCache.set(ground.terrain, { key, fords: ground.fords, ground: bridged });
   return { ...ground, ...bridged };
+}
+
+/**
+ * Pevné cesty za povodně (plán mostů – Rozhodnutí plánu 18; Martin 4. 12. 2026 na „za povodně
+ * zmizí pod vodou i lávka přes brod potoka a hať přes mokřad a převede jen most?“: „Ano“): úsek
+ * přes brod neprůchodný (`fordsClosed`) a s `FLOODED_FORDS.footbridges` upravená cesta bez hatě
+ * (`unbridged` – mokřinou jako vyšlapaná). Bez povodně týž seznam.
+ */
+export function withFloodedRoads<R extends object>(
+  roads: readonly R[],
+  closed: boolean,
+): readonly (R & { unbridged?: true; fordsClosed?: true })[] {
+  if (!closed) return roads;
+  return roads.map((r) => ({
+    ...r,
+    fordsClosed: true as const,
+    ...(FLOODED_FORDS.footbridges ? { unbridged: true as const } : {}),
+  }));
+}
+
+/** Brody půdy za povodně – žádné (stálý objekt: paměť půdy s mosty ho porovnává). */
+const NO_FORDS: readonly PathPoint[] = [];
+
+/**
+ * Půda pro chůzi za povodně (plán mostů – Rozhodnutí plánu 18): brody jsou hluboká voda
+ * (`withFordsClosed`) a objížďka úsečky přes vodu brod nenajde – převede jen most (`withBridgeWalk`
+ * se klade až na tuto půdu). Bez povodně (`closed` false) půda beze změny (týž objekt).
+ */
+export function withClosedFordsWalk(ground: WalkGround, closed: boolean): WalkGround {
+  if (!closed) return ground;
+  return { ...ground, terrain: withFordsClosed(ground.terrain), fords: NO_FORDS };
 }
 
 /** Poslední půda s mosty pro terén půdy (`withBridgeWalk`) – klíč mostů a brody půdy. */
@@ -751,6 +789,10 @@ export function fastestWalkShare(
  * + ROAD_WALK.fordExtraM (po lávce – hať a lávka – nic).
  */
 export function roadPieceCost(road: WalkRoad, from: number, to: number): number {
+  // za povodně lávka pod vodou s brodem – úsek přes brod neprůchodný (Rozhodnutí plánu 18)
+  if (road.fordsClosed) {
+    for (const ford of road.ground?.fords ?? []) if (ford >= from && ford < to) return Infinity;
+  }
   const wet = road.ground?.wet ?? [];
   const dry = roadWalkSpeed(road.grade, false, roadTreeSpeed(road.lined));
   let cost = 0;
@@ -876,8 +918,12 @@ export function walkGraph(
         k === 0 || k === road.points.length - 1,
         () => roadPieceCost(road, from, from + length),
         // branou: cena kusu úměrně délce (mokřina a brody úseku rozložené po délce)
-        (_a, _b, piece) =>
-          length > 0 ? (roadPieceCost(road, from, from + length) * piece) / length : piece,
+        (_a, _b, piece) => {
+          if (!(length > 0)) return piece;
+          // za povodně úsek přes brod neprůchodný – i kousek branou (Infinity × 0 by bylo NaN)
+          const cost = roadPieceCost(road, from, from + length);
+          return Number.isFinite(cost) ? (cost * piece) / length : Infinity;
+        },
         0,
       );
       along += length;

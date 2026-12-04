@@ -28,7 +28,8 @@ import {
 import { cartGridKey, memoCartCost, memoCartRoutes, type MakeCartGrid } from './cart-memo';
 import { clearingRouteObstacles, withoutHiddenChanges } from './clearing-routes';
 import { cartObstacleMask, pathTerrainOf, pathWindowFor, type PathTerrain } from './terrain';
-import { pathVillageOf } from './village';
+import { pathVillageOf, withFloodedFords } from './village';
+import { villageFordsClosed } from '../disasters/ford-closure';
 import {
   MATCH_M,
   MIN_ROAD_M,
@@ -209,8 +210,12 @@ function cartGridOf(
   targets: readonly CartTarget[],
   from: { x: number; z: number } | null,
 ): { depots: PathPoint[]; key: string; makeGrid: MakeCartGrid } | null {
-  // mokřina na ose pevných cest (Road.ground) – vůz ji vidí jako chůze
-  const village = cartVillageOf(pathVillageOf(state, day, landscape), state.roads?.roads ?? []);
+  // mokřina na ose pevných cest (Road.ground) – vůz ji vidí jako chůze; za povodně přes zavřený
+  // brod jen mostem (Rozhodnutí plánu 18)
+  const village = cartVillageOf(
+    withFloodedFords(pathVillageOf(state, day, landscape), villageFordsClosed(state, day)),
+    state.roads?.roads ?? [],
+  );
   const pens = cartDepots(village, teamPens(state));
   const depots = from && pens.length > 0 ? [{ x: from.x, z: from.z }] : pens;
   const bounds = pathBounds(village);

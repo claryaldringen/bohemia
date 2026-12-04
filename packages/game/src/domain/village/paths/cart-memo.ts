@@ -86,6 +86,8 @@ export function cartGridKey(
     ...(village.vineyards ? [{ vineyards: village.vineyards }] : []),
     // stojící mosty (bridges.md) – klíč vsi bez nich beze změny
     ...(village.bridges ? [{ bridges: village.bridges }] : []),
+    // za povodně zavřené brody (Rozhodnutí plánu 18) – klíč bez povodně beze změny
+    ...(village.fordsClosed ? [{ fordsClosed: true }] : []),
   ]);
   return `${layout}${PART_FLAGS}${flags}`;
 }

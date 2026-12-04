@@ -7,7 +7,8 @@
 import { dateOfDayIndex, dayIndexOf } from '../../calendar';
 import { FLOOD } from '../rules/rules-disasters';
 import type { RegionFlood } from '../types/types-disasters';
-import { yearWeather } from './weather';
+import type { VillageState } from '../types';
+import { weatherOf, yearWeather } from './weather';
 
 /** Den povodně kraje v roce `year`; null = ten rok voda není. */
 export type FloodOfYear = (year: number) => Pick<RegionFlood, 'month' | 'day'> | null;
@@ -42,4 +43,17 @@ export function fordsOpenFrom(weatherSeed: number | null, day: number): number {
   let open = day;
   while (fordsClosedOn(weatherSeed, open)) open++;
   return open;
+}
+
+/**
+ * Jsou v den `day` ve vsi brody zavřené (Rozhodnutí plánu 18 – voda povodně kraje stojí)? Počasí
+ * vsi i vynucená voda (`weatherOf` – dev, testy); ves bez `weatherSeed` bez vynucené vody nikdy
+ * (zlaté otisky). I ve vsi v ochraně prvních 5 let – voda je, škody ne.
+ */
+export function villageFordsClosed(
+  state: Pick<VillageState, 'weatherSeed' | 'disasters'>,
+  day: number,
+): boolean {
+  if (state.weatherSeed === undefined && !state.disasters?.override?.weather) return false;
+  return floodWaterStands((year) => weatherOf(state, year).flood, day);
 }

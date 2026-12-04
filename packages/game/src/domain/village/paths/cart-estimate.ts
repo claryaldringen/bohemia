@@ -9,7 +9,8 @@ import { fieldCellsOf } from './network-grid';
 import { teamPens } from './roads-carts';
 import { SegmentMemo } from './segment-memo';
 import { PATH_FORD, PATH_FOREST, PATH_WATER, PATH_WETLAND, type PathTerrain } from './terrain';
-import { fordDetour, walkGroundOf, type WalkGround } from './walking';
+import { fordDetour, walkGroundOf, withClosedFordsWalk, type WalkGround } from './walking';
+import { villageFordsClosed } from '../disasters/ford-closure';
 import { roadTreeSpeed } from './walk-speed';
 
 // Odhad jízdy vozu (paths.md – Odhad vzdáleností; Martin 31. 10. 2026: „simulace bude počítat jen
@@ -79,7 +80,9 @@ function baseCost(t: PathTerrain): Float32Array {
 
 /** Půda vozu s poli vsi dne `day` (v paměti podle polí – jen zrychlení). */
 function cartGroundOf(state: VillageState, day: number, landscape: Landscape): CartGround {
-  const t = walkGroundOf(landscape).terrain;
+  // za povodně brody pod vodou – vůz přes vodu nepřejede (plán mostů – Rozhodnutí plánu 18)
+  const walk = withClosedFordsWalk(walkGroundOf(landscape), villageFordsClosed(state, day));
+  const t = walk.terrain;
   const grids = new Map(state.fields.map((f) => [f.id, f.grid]));
   const parts = state.parts.filter((p) => p.cell !== undefined);
   // vstupy půdy po dílech – stejné jako minule (čísla shodná, jako dřív text klíče) = táž půda;
@@ -141,7 +144,7 @@ function cartGroundOf(state: VillageState, day: number, landscape: Landscape): C
     return lastGround.ground;
   }
   // brody celé mapy – vůz přes vodu jen brodem (paths.md – Odhad vzdáleností, Jen brodem)
-  const fords = walkGroundOf(landscape).fords;
+  const fords = walk.fords;
   const ground: CartGround = fords ? { terrain: t, cost, fords } : { terrain: t, cost };
   if (lastGround && lastGround.terrain === t) carryCartSegments(lastGround.ground, ground);
   lastGround = { terrain: t, values, turned, ground };

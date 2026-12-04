@@ -451,6 +451,14 @@ export const FLOOD_LEVEL_NAMES: Record<FloodLevel, string> = {
   thousand: 'Tisíciletá voda',
 };
 
+/** Zaniklý most (bridges.md – Povodeň, Kdo smí most zničit). */
+function bridgeLostText(event: Extract<ChronicleEvent, { kind: 'bridge-lost' }>): string {
+  const bridge = event.bridge === 'stone' ? 'kamenný most' : 'dřevěný most';
+  if (event.cause === 'flood') return `Povodeň strhla ${bridge}.`;
+  if (event.cause === 'burned') return `Útočník zapálil ${bridge}.`;
+  return `${bridge[0]!.toUpperCase()}${bridge.slice(1)} je stržený.`;
+}
+
 /** Povodeň v kronice: stupeň vody, výška nad hladinou a co zatopila. */
 function floodText(event: Extract<ChronicleEvent, { kind: 'flood' }>): string {
   const height = `${String(event.heightM).replace('.', ',')} m nad hladinou`;
@@ -1858,6 +1866,8 @@ export function chronicleText(event: ChronicleEvent, villageName: string, seed?:
       );
     case 'flood':
       return floodText(event);
+    case 'bridge-lost':
+      return bridgeLostText(event);
     case 'tornado':
       return tornadoText(event);
     case 'hail':
