@@ -109,6 +109,12 @@ export interface PlacementVillage {
     readonly areaM2?: number;
   }[];
   /** Pohřebiště – zabírají své čtverce (bez údaje žádná; natočený hřbitov ve své mřížce `grid`). */
+  /** Vinice – zabírají své čtverce (bez údaje žádné; natočená ve své mřížce `grid`). */
+  readonly vineyards?: readonly {
+    readonly id?: number;
+    readonly grid?: SquareGrid;
+    readonly squares: readonly { readonly cell: TileCell; readonly areaM2?: number }[];
+  }[];
   readonly cemeteries?: readonly {
     readonly grid?: SquareGrid;
     readonly squares: readonly { readonly cell: TileCell }[];

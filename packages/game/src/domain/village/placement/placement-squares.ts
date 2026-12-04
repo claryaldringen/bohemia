@@ -89,6 +89,11 @@ export const ORCHARD_KIND: SquaresKind = {
   genitive: 'sadu',
   maxCells: MAX_ORCHARD_CELLS,
 };
+export const VINEYARD_KIND: SquaresKind = {
+  nominative: 'Vinice',
+  genitive: 'vinice',
+  maxCells: MAX_ORCHARD_CELLS,
+};
 export const CEMETERY_KIND: SquaresKind = {
   nominative: 'Hřbitov',
   genitive: 'hřbitova',
@@ -256,6 +261,7 @@ export interface SquareFlags {
   field: boolean;
   cemetery: boolean;
   orchard: boolean;
+  vineyard: boolean;
   pen: boolean;
   sacred: boolean;
   /** Humno i rozestavěné (production-chains.md – Humno). */
@@ -311,6 +317,7 @@ export function squareFlags(
       field: kinds.has('field'),
       cemetery: kinds.has('cemetery'),
       orchard: kinds.has('orchard'),
+      vineyard: kinds.has('vineyard'),
       pen: kinds.has('pen'),
       sacred: sacred.overlapping(square.corners, square.tile).length > 0,
       threshing: floors.overlapping(square.corners, square.tile).length > 0,
@@ -494,6 +501,7 @@ export function buildSquares(
     field: false,
     cemetery: false,
     orchard: false,
+    vineyard: false,
     pen: false,
     sacred: false,
     threshing: false,

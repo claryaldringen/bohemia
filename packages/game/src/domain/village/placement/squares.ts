@@ -15,7 +15,7 @@ import type { SquareGrid, TileCell } from '../types';
 // rovnost políček (jako dřív), jinak přesný překryv mnohoúhelníků.
 
 /** Druh stavby po čtvercích. */
-export type SquareKind = 'field' | 'orchard' | 'cemetery' | 'pen' | 'wood';
+export type SquareKind = 'field' | 'orchard' | 'vineyard' | 'cemetery' | 'pen' | 'wood';
 
 /** Čtverec stavby vsi ve světě. */
 export interface LandSquare {
@@ -45,6 +45,11 @@ export interface SquaresVillage {
     readonly areaM2?: number;
   }[];
   readonly orchards?: readonly {
+    readonly id?: number;
+    readonly grid?: SquareGrid;
+    readonly squares: readonly { readonly cell: TileCell; readonly areaM2?: number }[];
+  }[];
+  readonly vineyards?: readonly {
     readonly id?: number;
     readonly grid?: SquareGrid;
     readonly squares: readonly { readonly cell: TileCell; readonly areaM2?: number }[];
@@ -106,7 +111,7 @@ export function landSquare(
 export function villageLandSquares(
   geo: GridGeometry,
   village: SquaresVillage,
-  kinds: readonly SquareKind[] = ['field', 'orchard', 'cemetery', 'pen', 'wood'],
+  kinds: readonly SquareKind[] = ['field', 'orchard', 'vineyard', 'cemetery', 'pen', 'wood'],
 ): LandSquare[] {
   const want = new Set(kinds);
   const out: LandSquare[] = [];
@@ -128,6 +133,17 @@ export function villageLandSquares(
       for (const s of o.squares) {
         out.push(
           landSquare(geo, 'orchard', o.id ?? index, o.grid, s.cell, {
+            ...(s.areaM2 !== undefined ? { areaM2: s.areaM2 } : {}),
+          }),
+        );
+      }
+    });
+  }
+  if (want.has('vineyard')) {
+    (village.vineyards ?? []).forEach((v, index) => {
+      for (const s of v.squares) {
+        out.push(
+          landSquare(geo, 'vineyard', v.id ?? index, v.grid, s.cell, {
             ...(s.areaM2 !== undefined ? { areaM2: s.areaM2 } : {}),
           }),
         );

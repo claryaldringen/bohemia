@@ -254,6 +254,7 @@ function squareCounts(village: PlacementVillage | null): string {
   return [
     village.parts.length,
     inner(village.orchards),
+    inner(village.vineyards),
     inner(village.cemeteries),
     (village.pens ?? []).map((p) => 1 + (p.extraSquares?.length ?? 0)).join(','),
     village.woods?.length ?? 0,
@@ -277,6 +278,7 @@ export function landIndex(
         village.fields,
         village.parts,
         village.orchards,
+        village.vineyards,
         village.cemeteries,
         village.pens,
         village.woods,

@@ -212,10 +212,16 @@ export function blockedGates(
 interface LandUse {
   fields?: boolean;
   orchards?: boolean;
+  vineyards?: boolean;
   woods?: boolean;
 }
 /** Obydlí smí na pole, do sadu i do lesa vsi. */
-export const DWELLING_LAND: LandUse = { fields: true, orchards: true, woods: true };
+export const DWELLING_LAND: LandUse = {
+  fields: true,
+  orchards: true,
+  vineyards: true,
+  woods: true,
+};
 /** Ostatní stavby na pole (Martin – pole jako krajina) a do lesa vsi. */
 export const FIELD_LAND: LandUse = { fields: true, woods: true };
 
@@ -318,6 +324,7 @@ export function checkFootprintFree(
   if (!land.fields && under.has('field')) return fail('Překrývá se s polem.');
   if (under.has('cemetery')) return fail('Překrývá se s hřbitovem.');
   if (!land.orchards && under.has('orchard')) return fail('Překrývá se se sadem.');
+  if (!land.vineyards && under.has('vineyard')) return fail('Překrývá se s vinicí.');
   if (under.has('pen')) return fail('Překrývá se s ohradou.');
   if (!land.woods && under.has('wood')) return fail('Roste tu les vsi.');
   return OK;

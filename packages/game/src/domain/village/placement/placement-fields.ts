@@ -92,7 +92,7 @@ export function fellingOrder(
 }
 
 /** Stromy dílu nebo čtverce pro klády z mýcení – bez stromů se údaj vynechá. */
-function withTrees(trees: number): { trees?: number } {
+export function withTrees(trees: number): { trees?: number } {
   return trees > 0 ? { trees } : {};
 }
 
@@ -204,6 +204,7 @@ export function fieldPartsFromCells(
     [problems.field, () => 'Pole se překrývá s jiným polem.'],
     [problems.cemetery, () => 'Pole se překrývá s hřbitovem.'],
     [problems.orchard, () => 'Pole se překrývá se sadem.'],
+    [problems.vineyard, () => 'Pole se překrývá s vinicí.'],
     [problems.pen, () => 'Pole se překrývá s ohradou.'],
     [problems.sacred, () => 'Pole se překrývá s posvátným místem.'],
     [problems.threshing, () => 'Pole se překrývá s humnem.'],
@@ -308,6 +309,7 @@ export function orchardPartsFromCells(
     [problems.dwelling, 'Sad se překrývá s obydlím.'],
     [problems.cemetery, 'Sad se překrývá s hřbitovem.'],
     [problems.orchard, 'Sad se překrývá s jiným sadem.'],
+    [problems.vineyard, 'Sad se překrývá s vinicí.'],
     [problems.pen, 'Sad se překrývá s ohradou.'],
     [problems.sacred, 'Sad se překrývá s posvátným místem.'],
     [problems.threshing, 'Sad se překrývá s humnem.'],
@@ -440,6 +442,7 @@ export function cemeteryPartsFromCells(
     field: false,
     cemetery: false,
     orchard: false,
+    vineyard: false,
     pen: false,
     sacred: false,
     threshing: false,
@@ -465,6 +468,7 @@ export function cemeteryPartsFromCells(
       dwelling: raw.dwelling,
       cemetery: raw.cemetery,
       orchard: raw.orchard,
+      vineyard: raw.vineyard,
       pen: raw.pen,
       sacred: raw.sacred,
       threshing: raw.threshing,
@@ -534,6 +538,7 @@ export function cemeteryPartsFromCells(
     [problems.dwelling, 'Hřbitov se překrývá s obydlím.'],
     [problems.cemetery, 'Hřbitov se překrývá s jiným hřbitovem.'],
     [problems.orchard, 'Hřbitov se překrývá se sadem.'],
+    [problems.vineyard, 'Hřbitov se překrývá s vinicí.'],
     [problems.pen, 'Hřbitov se překrývá s ohradou.'],
     [problems.sacred, 'Hřbitov se překrývá s posvátným místem.'],
     [problems.threshing, 'Hřbitov se překrývá s humnem.'],

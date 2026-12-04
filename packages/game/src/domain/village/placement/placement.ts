@@ -58,6 +58,10 @@ export {
   fieldPartsFromCells,
   orchardPartsFromCells,
 } from './placement-fields';
+export { vineyardPartsFromCells, VINEYARD_STEEP } from './placement-vineyard';
+export type { VineyardPreview, VineyardSquareInput } from './placement-vineyard';
+export { vineyardGround } from './vineyard-slope';
+export type { VineyardGround } from './vineyard-slope';
 export {
   checkSacredBuildingPlacement,
   checkThreshingFloorPlacement,

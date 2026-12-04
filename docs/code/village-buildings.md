@@ -316,7 +316,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `fieldPartsFromCells` a `cemeteryPartsFromCells` v `placement.ts` (společné kontroly čtverců;
   u hřbitova navíc `check.warning` a `warningCells`, které neblokují – oranžově). Pole smí na
   louku, do křovin i do lesa – povrch dílu `fieldSquareSurface` (les z krajiny, křoviny = louka
-  s keři za aspoň rozdíl sazeb); sad a hřbitov na louku i do lesa (sazba lesa – Stavba v lese). Obrys výběru při malování
+  s keři za aspoň rozdíl sazeb); sad, vinice (`vineyardPartsFromCells` – navíc svah ke slunci a neprůchodný svah, `village-wine.md` – Umístění) a hřbitov na louku i do lesa (sazba lesa – Stavba v lese). Obrys výběru při malování
   prosvítá přes stromy. Server
   actions dostávají `cells` / `fieldCells` (`{ x, y }[]`). Malování ve scéně
   `lib/scene/field-painting.ts` (`FieldPainter`, režim `squares`, logika výběru ve
