@@ -1,3 +1,10 @@
+import {
+  bridgeCenter,
+  bridgeRepairLaborFull,
+  bridgeRepairLogs,
+  wornBridge,
+} from '../bridges/bridge';
+import { takeLogs, wholeLogs, woodLogs } from '../forest/wood';
 import { readySquares, villageCemeteries } from './cemetery';
 import { sacredBuildLabor } from './costs';
 import { builtPenSquares, penSpecies } from '../livestock/pens';
@@ -47,6 +54,17 @@ function wearSlot(state: VillageState, ref: StructureRef): WearSlot | null {
       },
     };
   }
+  if (ref.structure === 'bridge') {
+    const bridge = wornBridge(state, ref.id);
+    if (!bridge) return null;
+    return {
+      get: () => bridge.wear,
+      set: (wear) => {
+        if (wear) bridge.wear = wear;
+        else delete bridge.wear;
+      },
+    };
+  }
   const target =
     ref.structure === 'pen'
       ? villagePens(state).find((p) => p.id === ref.id)
@@ -77,6 +95,11 @@ export function fullRepairManDays(state: VillageState, ref: StructureRef): numbe
           outerFenceSides(readySquares(c.squares).map((q) => q.cell))) /
           SQUARE_SIDES
       : 0;
+  }
+  if (ref.structure === 'bridge') {
+    // dřevěný most: podíl z práce stavby bez kácení klád (klády oprava bere z hromady předem)
+    const bridge = wornBridge(state, ref.id);
+    return bridge ? bridgeRepairLaborFull(bridge) : 0;
   }
   if (ref.structure === 'pen') {
     // plot a přístřešek po hotových čtvercích (oxen.md – Ohrady podle druhu)
@@ -120,6 +143,15 @@ export function startRepair(
   if (condition >= 1 || repairOf(state, ref)) return;
   const cost = fullRepairManDays(state, ref) * (1 - Math.max(0, condition));
   if (cost <= 0) return;
+  if (ref.structure === 'bridge') {
+    // oprava mostu bere klády z hromady předem (bridges.md – Chátrání a oprava); bez nich se
+    // nezačne a most chátrá dál – příští roční kontrola to zkusí znovu
+    const bridge = wornBridge(state, ref.id);
+    if (!bridge) return;
+    const logs = bridgeRepairLogs(bridge, condition);
+    if (wholeLogs(woodLogs(state)) < logs) return;
+    takeLogs(state, logs, bridgeCenter(bridge));
+  }
   state.constructions.push({
     id: state.nextId++,
     kind: 'repair',
@@ -188,6 +220,8 @@ export function finishRepair(
 ): ChronicleEvent | null {
   const slot = c.repair ? wearSlot(state, c.repair) : null;
   if (!c.repair || !slot) return null;
-  slot.set(undefined);
+  // dřevo hnije dál od dne opravy (most se nepřestává používat – bridges.md)
+  if (c.repair.structure === 'bridge') slot.set({ condition: 1, abandonedDay: day });
+  else slot.set(undefined);
   return { day, kind: 'structure-repaired', structure: c.repair.structure, id: c.repair.id };
 }

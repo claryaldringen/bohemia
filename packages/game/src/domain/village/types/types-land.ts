@@ -527,7 +527,7 @@ export interface SacredBuilding {
  * Stavby, které chátrají, když k nim léta nikdo nechodí (abandonment.md): modla, svatyně, plot
  * hřbitova a ohrada.
  */
-export type AbandonedStructure = 'idol' | 'shrine' | 'cemetery-fence' | 'pen';
+export type AbandonedStructure = 'idol' | 'shrine' | 'cemetery-fence' | 'pen' | 'bridge';
 
 /**
  * Stavby, které jde opustit a vrátit (demolition.md – Opuštění); hřbitov jen zbourat, a to jen

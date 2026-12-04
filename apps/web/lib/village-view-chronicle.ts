@@ -456,6 +456,7 @@ function bridgeLostText(event: Extract<ChronicleEvent, { kind: 'bridge-lost' }>)
   const bridge = event.bridge === 'stone' ? 'kamenný most' : 'dřevěný most';
   if (event.cause === 'flood') return `Povodeň strhla ${bridge}.`;
   if (event.cause === 'burned') return `Útočník zapálil ${bridge}.`;
+  if (event.cause === 'decayed') return 'Zchátralý dřevěný most se zřítil.';
   return `${bridge[0]!.toUpperCase()}${bridge.slice(1)} je stržený.`;
 }
 
@@ -943,6 +944,7 @@ const STRUCTURE_FELL_TEXTS: Record<AbandonedStructure, string> = {
   shrine: 'Opuštěná svatyně se rozpadla – zbyl jen zarůstající příkop.',
   'cemetery-fence': 'Plot hřbitova, kam nikdo nechodí, se rozpadl.',
   pen: 'Opuštěná ohrada se rozpadla.',
+  bridge: 'Zchátralý dřevěný most se zřítil.',
 };
 
 /** Vesničané opravili stavbu, ke které se zase chodí (abandonment.md – Oprava) – kronika. */
@@ -951,6 +953,7 @@ const STRUCTURE_REPAIRED_TEXTS: Record<AbandonedStructure, string> = {
   shrine: 'Vesničané opravili svatyni – v ohništích zase hoří oheň.',
   'cemetery-fence': 'Vesničané opravili plot hřbitova.',
   pen: 'Vesničané opravili ohradu.',
+  bridge: 'Vesničané opravili dřevěný most.',
 };
 
 /** Domácnosti odešly založit novou ves (migration.md) – kronika. */
@@ -1910,6 +1913,7 @@ const REPAIR_NAMES: Record<AbandonedStructure, string> = {
   shrine: 'svatyně',
   'cemetery-fence': 'plot hřbitova',
   pen: 'ohrada',
+  bridge: 'most',
 };
 
 /** Průběh opravy stavby 0–1 (abandonment.md – Oprava); bez opravy null. */

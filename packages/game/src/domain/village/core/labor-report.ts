@@ -1025,6 +1025,10 @@ function repairShare(repair: StructureRepair, manDays: number): LaborShare {
   if (repair.structure === 'pen') {
     return { activity: 'pen', target: { kind: 'pen', id: repair.id }, manDays };
   }
+  if (repair.structure === 'bridge') {
+    // most je staveniště se stejným id jako při stavbě (`Bridge.id` = id stavby)
+    return { activity: 'build', target: { kind: 'site', id: repair.id }, manDays };
+  }
   return { activity: 'repair', target: { kind: 'sacred', id: repair.id }, manDays };
 }
 

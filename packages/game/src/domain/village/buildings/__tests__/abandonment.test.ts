@@ -115,7 +115,13 @@ describe('chátrání opuštěné stavby', () => {
       expect(structureCondition(wear, structure, 1000 + (years / 2) * YEAR)).toBeCloseTo(0.5, 3);
       expect(structureCondition(wear, structure, fall)).toBe(0);
     }
-    expect(ABANDONMENT.fallYears).toEqual({ idol: 20, shrine: 30, 'cemetery-fence': 10, pen: 10 });
+    expect(ABANDONMENT.fallYears).toEqual({
+      idol: 20,
+      shrine: 30,
+      'cemetery-fence': 10,
+      pen: 10,
+      bridge: 15,
+    });
     // navštěvovaná stavba stav drží, bez záznamu je celá
     expect(structureCondition({ condition: 0.4 }, 'idol', 99_999)).toBe(0.4);
     expect(structureCondition(undefined, 'idol', 99_999)).toBe(1);

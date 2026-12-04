@@ -200,9 +200,11 @@ export const DEMOLITION = {
 // opuštěná stavba spadne za `fallYears` let od plného stavu – modla (dubový kůl Ø 0,5 m v zemi)
 // 20, svatyně (kůl ×1,55) 30, pletený plot hřbitova 10, ohrada bez zvířat (přístřešek s došky,
 // pletený plot) 10; zbytek padlé modly leží 10 let, zarostlý příkop svatyně 20 let. Stavba
-// dokončená za poslední rok opuštěná není – lidé k ní chodili stavět.
+// dokončená za poslední rok opuštěná není – lidé k ní chodili stavět. Dřevěný most (bridges.md –
+// Chátrání a oprava; návrh Clauda) hnije od dokončení 15 let jako hať a lávka upravené cesty
+// (`WOODEN_BRIDGE.lifeYears`).
 export const ABANDONMENT = {
-  fallYears: { idol: 20, shrine: 30, 'cemetery-fence': 10, pen: 10 },
+  fallYears: { idol: 20, shrine: 30, 'cemetery-fence': 10, pen: 10, bridge: 15 },
   remnantYears: { idol: 10, shrine: 20 },
   graceDays: 365,
   // demolition.md – Rozhodnutí (Martin 8. 11. 2026): humno zaroste trávou po 10 letech bez výmlatu,
@@ -219,7 +221,13 @@ export const ABANDONMENT = {
 // z poloviny pletený plot a došky, které hnijí (plot 7–8 let, sláma bez údržby 15–20) – sloupy
 // a jesle vydrží (polovina). Dřevo oprava nebere (pruty, sláma a drn nejsou surovina).
 export const STRUCTURE_REPAIR = {
-  share: { idol: 0.25, shrine: 0.25, 'cemetery-fence': 0.3, pen: 0.5 },
+  share: {
+    idol: 0.25,
+    shrine: 0.25,
+    'cemetery-fence': 0.3,
+    pen: 0.5,
+    bridge: 0.5,
+  },
 } as const;
 
 // migration.md – Odchod do nové vsi (návrh Clauda): odejde-li jen část vsi, s sebou jídlo, které

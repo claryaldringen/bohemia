@@ -93,7 +93,7 @@ describe('kodek stavu vsi', () => {
           [3.5, 21.75],
         ],
         builtDay: 40,
-        condition: 0.8,
+        wear: { condition: 0.8, abandonedDay: 40 },
       },
       {
         id: 2,

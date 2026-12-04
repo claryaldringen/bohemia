@@ -12,6 +12,7 @@ import {
 import type { Point } from '../placement/polygon';
 import { FELLING_MAN_DAYS_PER_TREE } from '../rules/rules-buildings';
 import { bridgeCost, bridgeLengthM } from '../rules/rules-bridges';
+import { STRUCTURE_REPAIR } from '../rules/rules-buildings';
 import type { BridgeSite, Bridge, Construction, Position, VillageState } from '../types';
 
 // Most (bridges.md – Cena; plán Mosty, mýto a karavany – Úloha 10): stavba ze společné práce vsi
@@ -108,5 +109,36 @@ export function finishBridge(state: VillageState, c: Construction, day: number):
       [c.bridge.ends[1][0], c.bridge.ends[1][1]],
     ],
     builtDay: day,
+    // dřevo hnije od dokončení (bridges.md – Chátrání a oprava)
+    ...(c.bridge.kind === 'wood' ? { wear: { condition: 1, abandonedDay: day } } : {}),
   });
+}
+
+/** Dřevěný stojící most `id` (kamenný nechátrá, zaniklý nestojí); jinak undefined. */
+export function wornBridge(state: Pick<VillageState, 'bridges'>, id: number): Bridge | undefined {
+  return standingBridges(state).find((b) => b.id === id && b.kind === 'wood');
+}
+
+/** Klády plné opravy mostu ze stavu 0 (bridges.md – Chátrání a oprava) – podíl z klád stavby. */
+export function bridgeRepairLogsFull(bridge: Pick<Bridge, 'kind' | 'ends'>): number {
+  return STRUCTURE_REPAIR.share.bridge * bridgeCost(bridge.kind, bridgeLengthM(bridge.ends)).logs;
+}
+
+/** Člověkodny plné opravy mostu ze stavu 0 – podíl z práce stavby bez kácení klád. */
+export function bridgeRepairLaborFull(bridge: Pick<Bridge, 'kind' | 'ends'>): number {
+  return STRUCTURE_REPAIR.share.bridge * bridgeBuildLabor(bridge);
+}
+
+/**
+ * Klády (celé), které oprava mostu ve stavu `condition` vezme z hromady při zahájení – podíl
+ * plné opravy podle chybějícího stavu, nejméně jedna.
+ */
+export function bridgeRepairLogs(bridge: Pick<Bridge, 'kind' | 'ends'>, condition: number): number {
+  return Math.max(1, Math.ceil(bridgeRepairLogsFull(bridge) * (1 - Math.max(0, condition))));
+}
+
+/** Střed mostu pro výběr nejbližší hromady klád při opravě. */
+export function bridgeCenter(bridge: Pick<Bridge, 'ends'>): { x: number; z: number } {
+  const p = bridgePosition(bridge.ends);
+  return { x: p.x, z: p.z };
 }

@@ -70,6 +70,7 @@ describe('cena opravy (STRUCTURE_REPAIR)', () => {
       shrine: 0.25,
       'cemetery-fence': 0.3,
       pen: 0.5,
+      bridge: 0.5,
     });
     // modla 30 čd − kácení dubu 2, svatyně 400 − 3 duby, ohrada 40 − 6 stromů, plot 10 čd/čtverec
     expect(fullRepairManDays(s, { structure: 'idol', id: 7 })).toBeCloseTo(7, 9);

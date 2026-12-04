@@ -129,7 +129,13 @@ describe('applyBuildIntent – dřevěný most', () => {
     finishConstructions(state, DAY + 5, landscape);
     expect(state.constructions.some((x) => x.kind === 'bridge')).toBe(false);
     expect(standingBridges(state)).toEqual([
-      { id: c.id, kind: 'wood', ends: c.bridge!.ends, builtDay: DAY + 5 },
+      {
+        id: c.id,
+        kind: 'wood',
+        ends: c.bridge!.ends,
+        builtDay: DAY + 5,
+        wear: { condition: 1, abandonedDay: DAY + 5 },
+      },
     ]);
     expect(state.chronicle.at(-1)).toMatchObject({
       kind: 'construction-finished',

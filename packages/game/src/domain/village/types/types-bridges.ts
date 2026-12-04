@@ -1,12 +1,16 @@
 // Mosty (bridges.md) – stav vsi. Rozcestník typů je `types/index.ts`.
 
 import type { Point } from '../placement/polygon';
+import type { StructureWear } from './types-land';
 
 /** Druh mostu: dřevěný od novinky `woodenBridge`, kamenný od `stoneBridge` (bridges.md). */
 export type BridgeKind = 'wood' | 'stone';
 
-/** Jak most zanikl: povodeň, zapálil ho útočník, strhl ho obránce (bridges.md – Kdo smí most zničit). */
-export type BridgeLoss = 'flood' | 'burned' | 'torn';
+/**
+ * Jak most zanikl: povodeň, zapálil ho útočník, strhl ho obránce (bridges.md – Kdo smí most
+ * zničit), nebo se zřítil zchátralý dřevěný (bridges.md – Chátrání a oprava).
+ */
+export type BridgeLoss = 'flood' | 'burned' | 'torn' | 'decayed';
 
 /**
  * Dostavěný most přes vodní tok (bridges.md): konce na prvním suchém bodu obou břehů. Zaniklý most
@@ -18,8 +22,12 @@ export interface Bridge {
   ends: [Point, Point];
   /** Den dokončení. */
   builtDay: number;
-  /** Stav dřeva (chátrání jako ostatní dřevěné stavby – `repair.ts`); chybí = jako nový. */
-  condition?: number;
+  /**
+   * Stav dřeva dřevěného mostu (bridges.md – Chátrání a oprava): `abandonedDay` je zde den, od
+   * kterého dřevo hnije (dokončení, dokončená oprava); bez něj se právě opravuje. Chybí = od dne
+   * dokončení; kamenný most nechátrá.
+   */
+  wear?: StructureWear;
   /** Nepoužívá se – most se neopouští, jen strhne; pole jen kvůli společnému `Target` (structure-use). */
   disusedDay?: number;
   /** Den zániku; chybí = stojí. */

@@ -6,6 +6,7 @@ import { length2 } from '../../landscape';
 import type { Discovery } from '../../world/rules-discoveries';
 import type { Point } from '../placement/polygon';
 import type { BridgeKind } from '../types/types-bridges';
+import { ABANDONMENT, STRUCTURE_REPAIR } from './rules-buildings';
 import { CHURCH, LIME, MORTAR } from './rules-masonry';
 
 export const WOODEN_BRIDGE = {
@@ -15,6 +16,13 @@ export const WOODEN_BRIDGE = {
   manDaysPerM: 8,
   /** Rozhodnutí plánu 12: vozová cesta 3,5 m + zábradlí. */
   widthM: 4,
+  /**
+   * Životnost dřevěného mostu bez oprav, roky od plného stavu (bridges.md – Dál návrh Clauda:
+   * chátrá jako ostatní dřevěné stavby; návrh Clauda – jako hať a lávka upravené cesty, roads.md).
+   */
+  lifeYears: ABANDONMENT.fallYears.bridge,
+  /** Plná oprava ze stavu 0: podíl z práce a klád stavby (mostovka a zábradlí, piloty vydrží déle). */
+  repairShare: STRUCTURE_REPAIR.share.bridge,
   /** Rozhodnutí plánu 16: rozebrání dřevěného mostu, čd na metr. */
   teardownManDaysPerM: 1,
   /** Novinka, od jejíhož roku ves dřevěný most postaví (Martin 4. 12. 2026: „od roku 800“). */

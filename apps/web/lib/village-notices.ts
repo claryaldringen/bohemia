@@ -140,11 +140,13 @@ export type NoticeKind =
   | 'shrine-fell'
   | 'cemetery-fence-fell'
   | 'pen-fell'
+  | 'bridge-fell'
   /** Vesničané opravili stavbu, ke které se zase chodí (abandonment.md – Oprava). */
   | 'idol-repaired'
   | 'shrine-repaired'
   | 'cemetery-fence-repaired'
   | 'pen-repaired'
+  | 'bridge-repaired'
   /** Upozornění z jiné vsi hráče (migration.md – Víc vsí jednoho hráče). */
   | 'other-rationing'
   | 'other-hungry'
@@ -725,6 +727,7 @@ const STRUCTURE_FELL_NOTICES: Record<AbandonedStructure, VillageNotice> = {
     text: 'Plot hřbitova se rozpadl',
   },
   pen: { kind: 'pen-fell', tone: 'warn', text: 'Ohrada se rozpadla' },
+  bridge: { kind: 'bridge-fell', tone: 'warn', text: 'Most se zřítil' },
 };
 
 /** Krátké řádky k opravené stavbě (abandonment.md – Oprava). */
@@ -737,6 +740,7 @@ const STRUCTURE_REPAIRED_NOTICES: Record<AbandonedStructure, VillageNotice> = {
     text: 'Plot hřbitova opraven',
   },
   pen: { kind: 'pen-repaired', tone: 'info', text: 'Ohrada opravena' },
+  bridge: { kind: 'bridge-repaired', tone: 'info', text: 'Most opraven' },
 };
 
 /** Nové události kroniky od předchozího pohledu (den po něm), které se ohlásí jako fakt. */

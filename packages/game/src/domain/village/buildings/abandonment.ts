@@ -1,4 +1,5 @@
 import type { Landscape } from '../../landscape';
+import { standingBridges } from '../bridges/bridge';
 import { villageCemeteries } from './cemetery';
 import { isDisused } from './disused';
 import { dwellingShape, type ShapedDwelling } from './dwelling-shape';
@@ -186,6 +187,14 @@ export function abandonmentCheck(
       f.idleSince ??= Math.max(f.builtDay, day - DAYS_PER_YEAR);
     }
   }
+  // dřevěné mosty (bridges.md – Chátrání a oprava): dřevo hnije od dokončení a most se neopouští –
+  // roční kontrola jen založí opravu (klády z hromady, práce vsi); bez klád se oprava nezačne
+  for (const b of standingBridges(state)) {
+    if (b.kind !== 'wood') continue;
+    b.wear ??= { condition: 1, abandonedDay: b.builtDay };
+    if (b.wear.abandonedDay === undefined) continue; // už se opravuje
+    keepRepaired(state, day, { structure: 'bridge', id: b.id }, b.wear, true);
+  }
   const stocked = stockedPenIds(state);
   for (const p of villagePens(state)) {
     if (p.builtDay === null) continue;
@@ -259,6 +268,19 @@ export function abandonmentDay(
       for (const p of gone)
         events.push({ day, kind: 'structure-fell', structure: 'pen', id: p.id });
     }
+  }
+  // zchátralý dřevěný most se zřítí (stav došel na nulu) – zůstane v seznamu se `goneDay`
+  for (const b of standingBridges(state)) {
+    if (b.kind !== 'wood' || b.wear?.abandonedDay === undefined) continue;
+    if (structureCondition(b.wear, 'bridge', day) > 0) continue;
+    b.goneDay = day;
+    b.gone = 'decayed';
+    state.constructions = state.constructions.filter(
+      (c) =>
+        !(c.demolition?.structure === 'bridge' && c.demolition.id === b.id) &&
+        !(c.repair?.structure === 'bridge' && c.repair.id === b.id),
+    );
+    events.push({ day, kind: 'bridge-lost', bridgeId: b.id, bridge: b.kind, cause: 'decayed' });
   }
   // humno zarostlé trávou a zasypaná jáma zmizí bez zříceniny (demolition.md – Rozhodnutí)
   const overgrown = villageThreshingFloors(state).filter(
