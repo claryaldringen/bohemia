@@ -21,8 +21,8 @@ export {
 } from './disaster-schedule';
 
 /**
- * Ztráty dílů z místních pohrom (kroupy, povodeň) za rok sklizně dne (`disasters.losses`), jen
- * pro díly `partIds`; jiný rok nebo žádný zasažený díl nic.
+ * Ztráty dílů z místních pohrom (kroupy, povodeň, smršť) a sarančat za rok sklizně dne
+ * (`disasters.losses`), jen pro díly `partIds`; jiný rok nebo žádný zasažený díl nic.
  */
 function disasterLossesOf(
   state: Pick<VillageState, 'disasters'>,
@@ -31,18 +31,26 @@ function disasterLossesOf(
 ): ((key: string) => number) | undefined {
   const losses = state.disasters?.losses;
   if (!losses || losses.year !== harvestYearOf(day)) return undefined;
-  const { hail, flood, tornado } = losses;
+  const { hail, flood, tornado, locusts } = losses;
   const hit = (key: string): boolean =>
-    hail?.[key] !== undefined || flood?.[key] !== undefined || tornado?.[key] !== undefined;
+    hail?.[key] !== undefined ||
+    flood?.[key] !== undefined ||
+    tornado?.[key] !== undefined ||
+    locusts?.[key] !== undefined;
   if (!partIds.some((id) => hit(String(id)))) return undefined;
+  // bez sarančat × 1 – výsledek bit po bitu jako dřív (zlaté otisky)
   return (key) =>
-    1 - (1 - (hail?.[key] ?? 0)) * (1 - (flood?.[key] ?? 0)) * (1 - (tornado?.[key] ?? 0));
+    1 -
+    (1 - (hail?.[key] ?? 0)) *
+      (1 - (flood?.[key] ?? 0)) *
+      (1 - (tornado?.[key] ?? 0)) *
+      (1 - (locusts?.[key] ?? 0));
 }
 
 /**
  * Ztráty dílů plodiny dne (disasters.md – Dopady na existující mechaniky, Úroda): hrubá úroda
  * dílu × počasí dílu (s ochranou – `partWeatherFactor`) × (1 − škoda zvěře `base`) × (1 − kroupy)
- * × (1 − povodeň) × (1 − smršť). Při sklizni celé počasí roku sklizně, pro odhad (`estimate`) jen co už je vidět
+ * × (1 − povodeň) × (1 − smršť) × (1 − sarančata). Při sklizni celé počasí roku sklizně, pro odhad (`estimate`) jen co už je vidět
  * (kroupy a voda, které už přišly, vidět jsou). Ves bez počasí a bez pohrom dílů a rok, kdy počasí
  * plodinu nemění, vrací `base` beze změny (bez nového objektu).
  */

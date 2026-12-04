@@ -23,4 +23,6 @@ export const SLOW_TESTS: readonly string[] = [
   'src/domain/village/crafts/__tests__/boats-years.test.ts',
   // ves s vinicí po dva roky (péče, vinobraní, pití a přijímání, štěstí, trh, po kouscích)
   'src/domain/village/buildings/__tests__/vineyard-years.test.ts',
+  // nálet sarančat na ves zlatého otisku – rok bez úmrtí hladem
+  'src/domain/village/disasters/__tests__/locusts-years.test.ts',
 ];

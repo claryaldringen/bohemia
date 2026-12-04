@@ -7,6 +7,7 @@ import { applesSpoiled } from '../core/food';
 import { recordClearedObstacles } from '../core/obstacles';
 import { addLogs, logsFromClearedTrees } from '../forest/wood';
 import { growWildOrchards } from './wild-orchard';
+import { fruitAfterLocusts } from '../disasters/locust-effects';
 import {
   ORCHARD,
   ORCHARD_PLANTING_WINDOWS,
@@ -487,11 +488,13 @@ function startWork(
         sum + (task === 'harvest' ? roadAppleHarvestWork(a, day) : roadAppleCareWork(a, day)),
       0,
     );
-  // kroupy téhož roku potloukly jablka v sadech (disasters.md – Kroupy)
+  // kroupy téhož roku potloukly jablka v sadech (disasters.md – Kroupy), sarančata sežrala
+  // jablka sadů i jabloní u cest – roj pokryje celou mapu (disasters.md – Sarančata); bez náletu × 1
   const fullKg =
     task === 'harvest'
-      ? squares.reduce((s, q) => s + squareYieldKg(q, day), 0) * applesAfterHail(state, day) +
-        apples.reduce((s, a) => s + roadAppleYieldKg(a, day), 0)
+      ? (squares.reduce((s, q) => s + squareYieldKg(q, day), 0) * applesAfterHail(state, day) +
+          apples.reduce((s, a) => s + roadAppleYieldKg(a, day), 0)) *
+        fruitAfterLocusts(state, day)
       : 0;
   const cap = Math.max(0, harvestCapKg);
   const yieldKg = Math.min(fullKg, cap);
@@ -537,6 +540,18 @@ function capHarvest(work: OrchardWork, capKg: number): void {
   work.yieldKg *= kept;
   work.share = (work.share ?? 1) * kept;
   work.required = required;
+}
+
+/**
+ * Sarančata během sklizně (disasters.md – Sarančata; plán nákaz, Úloha 5): z jablek, která ještě
+ * visí na stromech, zbude díl `keep` – zbytek úrody i práce se zkrátí stejným dílem jako
+ * u `capHarvest`, nasbíraná jablka zůstanou (mutuje stav). Mimo sklizeň nic – jablka před
+ * sklizní ubere `fruitAfterLocusts` při jejím začátku.
+ */
+export function locustsOnApples(state: VillageState, keep: number): void {
+  const work = state.orchardWork;
+  if (work?.task !== 'harvest' || work.required <= 0) return;
+  capHarvest(work, work.yieldKg * (1 - Math.min(1, work.done / work.required)) * keep);
 }
 
 /** 1. 3. (v nádobách později): jablka, která se nesnědla, shnila (mutuje stav). */

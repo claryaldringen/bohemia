@@ -174,9 +174,10 @@ Návrh: `docs/design/disasters.md` – Kraj a ochrana nové vsi, Místní pohrom
   vsi a roku – dvě vsi téže mapy mají jiný seed, tedy jiné kroupy. Zatím `hail: HailPlan | null`
   (den, úhel pruhu, posun). Povodeň má vodu z počasí kraje (P6), smršť stopy přes mapu ze seedu
   počasí (`yearTornadoes`, P9).
-- **Ztráty dílů** – `disasters.losses = { year, hail, flood, tornado }` (rok sklizně `harvestYearOf`,
-  podíly hrubé úrody po dílech); `dayPartLosses` je sloučí s počasím a škodou zvěře: zůstane
-  počasí × (1 − zvěř) × (1 − kroupy) × (1 − povodeň) × (1 − smršť). Bez počasí a bez potlučených dílů vrací `base` beze změny (zlaté
+- **Ztráty dílů** – `disasters.losses = { year, hail, flood, tornado, locusts }` (rok sklizně
+  `harvestYearOf`, podíly hrubé úrody po dílech; sarančata – village-contagion.md, Sarančata –
+  nálet); `dayPartLosses` je sloučí s počasím a škodou zvěře: zůstane
+  počasí × (1 − zvěř) × (1 − kroupy) × (1 − povodeň) × (1 − smršť) × (1 − sarančata). Bez počasí a bez potlučených dílů vrací `base` beze změny (zlaté
   otisky). Odhad (`estimate`) kroupy, které už padly, vidí.
 - **Testy** – `__tests__/disasters-protection.test.ts`: ves ve 3. roce bez krupobití, v 6. roce
   s ním; žádná místní pohroma prvních 5 let a po nich všechny druhy rámce (`KINDS` – kroupy,

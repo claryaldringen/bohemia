@@ -11,6 +11,7 @@ import {
 } from './orchard';
 import { recordClearedObstacles } from '../core/obstacles';
 import { addLogs, logsFromClearedTrees } from '../forest/wood';
+import { fruitAfterLocusts } from '../disasters/locust-effects';
 import { ORCHARD_SEASON, VINEYARD, VINEYARD_WINDOWS } from '../rules';
 import type {
   ChronicleEvent,
@@ -314,7 +315,11 @@ function startVineyardWork(state: VillageState, day: number, task: VineyardWork[
     (sum, s) => sum + (task === 'vintage' ? squareVintageWork(s, day) : squareVineCareWork(s)),
     0,
   );
-  const yieldL = task === 'vintage' ? squares.reduce((sum, s) => sum + squareWineL(s, day), 0) : 0;
+  // sarančata sežrala letošní hrozny (disasters.md – Sarančata); bez náletu × 1
+  const yieldL =
+    task === 'vintage'
+      ? squares.reduce((sum, s) => sum + squareWineL(s, day), 0) * fruitAfterLocusts(state, day)
+      : 0;
   if (required > 0) state.vineyardWork = { task, required, done: 0, yieldL };
   else if (state.vineyardWork !== undefined) state.vineyardWork = null;
 }
@@ -340,6 +345,20 @@ export function vineyardSeasonDay(state: VillageState, day: number): ChronicleEv
   if (isOn(date, VINTAGE_SEASON.start)) startVineyardWork(state, day, 'vintage');
   if (isOn(date, CARE_SEASON.start)) startVineyardWork(state, day, 'care');
   return events;
+}
+
+/**
+ * Sarančata během vinobraní (disasters.md – Sarančata; plán nákaz, Úloha 5): z hroznů, které ještě
+ * visí na keřích, zbude díl `keep` – zbytek úrody i práce se zkrátí stejným dílem, vylisované víno
+ * zůstane (mutuje stav; jako `capHarvest` u sadu). Mimo vinobraní nic – hrozny před ním ubere
+ * `fruitAfterLocusts` při jeho začátku.
+ */
+export function locustsOnGrapes(state: VillageState, keep: number): void {
+  const work = state.vineyardWork;
+  if (work?.task !== 'vintage' || work.required <= 0 || work.done >= work.required) return;
+  const required = work.done + (work.required - work.done) * keep;
+  work.yieldL *= required / work.required;
+  work.required = required;
 }
 
 /**

@@ -413,8 +413,8 @@ kroniky`sacred-oak-died`/`sacred-snag-fell`(upozornění přes`CHRONICLE_NOTICES
     souběžné kompilaci; deterministicky ani mimo vitest to vyvolat nešlo. Test proto porovnává
     otisk vcelku pořízený hned po dopočtu. **Riziko:** stav držený v paměti (paměť vsí serveru) by
     se mohl takto změnit dalším dopočtem jiné vsi; krajina zvěře se přepočítá každý 1. 5.
-- **Pořadí dne – pohromy** (plán pohrom – Pořadí dne): `weatherDay` a `partProtectionDay` hned
-  za `wildlifeYearDay`; `famineMemoryDay` před `startSeason`; **`localDisastersDay`** (smršť,
+- **Pořadí dne – pohromy** (plán pohrom – Pořadí dne): `weatherDay`, `locustsDay` (sarančata –
+  village-contagion.md) a `partProtectionDay` hned za `wildlifeYearDay`; `famineMemoryDay` před `startSeason`; **`localDisastersDay`** (smršť,
   kroupy, povodeň, požár – `local-disasters.ts`) po `damageWindowStart`, před `seedReserveDay`
   a `work()` – požár nastaví `disasters.fireFight` a `villagersToday` / `work()` dnes vidí dospělé
   u hašení. Pohromy nedávají nová id

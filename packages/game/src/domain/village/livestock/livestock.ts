@@ -24,6 +24,7 @@ import {
   winterHayKg,
 } from './hay';
 import { snowDaysAhead } from '../disasters/snow';
+import { pastureAfterLocusts } from '../disasters/locust-effects';
 import {
   hasWeather,
   isLongWinterRevealed,
@@ -312,8 +313,10 @@ function naturalMeadowHa(state: VillageState): number {
 export function pastureHa(state: VillageState, day: number): number {
   const meadow = naturalMeadowHa(state);
   const hay = Math.min(meadow, hayPlanNaturalHa(state));
+  // sarančata sežrala pastvu do konce sezóny (disasters.md – Sarančata); bez náletu × 1
   const ha =
-    meadow - hay + hay * PASTURE.aftermathShare + fallowPastureHa(pastureParts(state, day));
+    (meadow - hay + hay * PASTURE.aftermathShare + fallowPastureHa(pastureParts(state, day))) *
+    pastureAfterLocusts(state, day);
   // nosnost pastvy × pastva roku, které je vidět (disasters.md – Léto, Pastva)
   // od 1. 9. je letošní léto minulé – pastva dalšího roku se zatím nezná (násobek 1)
   if (!hasWeather(state) || dateOfDayIndex(day).month >= PLANNING_DAY.month) return ha;

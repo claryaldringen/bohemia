@@ -23,7 +23,8 @@ ve vsi, mor ve vsi, nositelé moru, zpráva o moru, zavřená ves, sarančata, r
     zpráva do `newsMaps` = 3 map, správce otevře po `reopenDays` = 30 dnech.
   - `LOCUSTS` – nálet do světa `worldChance` = 1/50 ročně, na mapu sedne s `landChance` = 1/3,
     táhne `mapsPerDay` = 10 map za den, přílet v okně `arrival` 15. 7. – 15. 9., sežere za
-    `eatDays` = 2 dny (`loss` obilí, louky a pastva 80 %, ovoce a hrozny 50 %); líhně `hatch`
+    `eatDays` = 2 dny (`loss` obilí, louky a pastva 80 %, ovoce a hrozny 50 %; pastva do
+    `pastureUntil` = 31. 10. – Úloha 5); líhně `hatch`
     1. 5. – 30. 6. (škoda 60 %, vybití 1 čd/ha, slepice do 100 m ×0,5), nejvýš `maxYears` = 3.
   - Okna dnů jsou `DayWindow` (`from` / `to` jako `MonthDay`, obě včetně) – ne `WindowSegment`
     (ten je v měsících).
@@ -186,3 +187,38 @@ vynucení (`disasters.override.plague`) nic nepočítá a stav nemění.
   35 % uvnitř nemoci, přeskok do 30 m 50 % a dál 10 %, soused onemocní den po nákaze, uzdravená se
   znovu nenakazí, konec s mrtvými, zavřená ves a vynucení, hájení, lidé pryč, dopočet po kouscích
   = vcelku, ves bez moru beze změny.
+
+## Sarančata – nálet
+
+`disasters/locusts.ts` (disasters.md – Sarančata; Rozhodnutí plánu, bod 13; Úloha 5) a čisté čtení
+`disasters/locust-effects.ts` (zvlášť – seno, stáda, sady a vinice ho čtou a `locusts.ts` je volá;
+cyklus importů). Ves bez `contagion` a bez vynucení (`disasters.override.locusts`) nic nepočítá.
+
+- **`locustsDay(state, day)`** (ráno hned za `weatherDay` – village-core.md, Pořadí dne – pohromy):
+  od 1. 1. po roce náletu klíč `locusts` `delete` (líhně přidá Úloha 12); **sednutí** – vynucené,
+  nebo `locustLanding(seed, mapa, rok) === den` (los jen v měsících okna příletu; dvě vsi mapy týž
+  den), `locusts = { firstYear, landedDay, share: 1 }`, letos už sedl → podruhé ne; za `eatDays`
+  **škody** a kronika `locusts` (`partIds`, `meadowShare`, `fruitShare` – i s prázdnými díly).
+- **Díly** (`eatCrops`) – nesklizené plodiny `state.season` (`harvestedKg` null) do
+  `disasters.losses.locusts` za rok sklizně, sloučí je `dayPartLosses` při žni. Žeň jde po dílech
+  rovnoměrně a škoda se násobí až při svázání do snopů, proto ztráta je obilí × roj × (1 − sklizeno)
+  ÷ (1 − ve snopech) (`workedShare`, `sheavedShare` – `year-plan.ts`): co se sklidilo před náletem,
+  zůstane celé. **Od 1. 9.** (nový hospodářský rok) díly nežere – ozim ještě nevzešel, jař dožínaná
+  v září se nepočítá (návrh Clauda). `locustPartLoss(state, partId, harvestYear)` – podíl dílu pro
+  panel.
+- **Louky** – rozběhnutá otava: `eatUnmownMeadows` (`hay.ts`) – `damageUnmownMeadows` a strop
+  (`wanted`) i nutná práce (`needed`) zbytku otavy ÷ (1 − ubylo), nejvýš celá otava (ves poseče víc
+  luk jako v suchém roce – návrh Clauda). Nálet před otavou (do 31. 7., 1. seč posečená):
+  `planAftermath` dostane `meadowAfterLocusts` – `hailFactor` otavy a cíle ÷ podíl (víc luk).
+- **Pastva** – `pastureHa` × `pastureAfterLocusts` (1 − 0,8 × share) do `pastureUntil` (31. 10.) roku
+  náletu; méně pastvy = menší stádo přes zimu a víc letní porážky (`winterKeepTargets`).
+- **Jablka a hrozny** – `fruitAfterLocusts` (1 − 0,5 × share) při začátku sklizně sadu (sady
+  i jabloně u cest – roj pokryje celou mapu, návrh Clauda; jako kroupy jen úroda, práce stejná)
+  a vinobraní (`yieldL`); nálet během sklizně (září) zkrátí zbytek úrody i práce stejným dílem
+  (`locustsOnApples` – `capHarvest`, `locustsOnGrapes`), nasbírané a vylisované zůstane.
+- **Testy** – `locusts.test.ts`: sednutí a žraní za 2 dny, jař −80 %, sklizený ozim i úroda sklizená
+  a svázaná před náletem celé, září bez dílů, otava rozběhnutá i před plánem, pastva do 31. 10.,
+  jablka a hrozny při začátku i během sklizně, přílet jen v okně (20 seedů × 1000 let), dvě vsi
+  mapy týž den, ves s mapou bez náletu rok bit po bitu, po kouscích = vcelku. Pomalý
+  `locusts-years.test.ts` (`npm run test:slow`): ves zlatého otisku s rojem 15. 7. přežije rok bez
+  úmrtí hladem (cíl – Otázka 6, doporučení).

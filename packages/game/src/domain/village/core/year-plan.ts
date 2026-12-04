@@ -611,6 +611,15 @@ export function workedShare(work: CropWork, task: TaskName): number {
   return workable > 0 ? Math.min(1, work.done[task] / workable) : 1;
 }
 
+/**
+ * Podíl žně plodiny, který už je ve snopech (0–1 – `CropWork.sheaved`, červencová žeň 31. 7.);
+ * na snopy už škoda dílu nedolehne (sarančata – disasters.md, Sarančata).
+ */
+export function sheavedShare(work: CropWork): number {
+  const workable = workableRequired(work, 'harvest');
+  return workable > 0 ? Math.min(1, (work.sheaved?.harvest ?? 0) / workable) : 0;
+}
+
 /** Konec aktuálního úseku okna úlohy plodiny v měsících (viz `windowEndOf`). */
 export function taskWindowEnd(task: TaskName, month: number, crop: Crop = 'spring'): number | null {
   return windowEndOf(CROP_WINDOWS[crop][task], month);

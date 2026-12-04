@@ -21,6 +21,7 @@ import { lodgeLifeDay } from '../people/lodge-life';
 import { husbandryDay } from '../livestock/husbandry';
 import { cattlePlagueDay, keptCattlePens } from '../disasters/cattle-plague';
 import { plagueDay } from '../disasters/plague';
+import { locustsDay } from '../disasters/locusts';
 import { askSmithDay } from '../livestock/smith-visit';
 import { arrangeMarriages } from '../people/marriage';
 import { askKinDay } from '../people/kin-match';
@@ -291,7 +292,7 @@ function* simulateDaySteps(
   harvestAndUpkeepDay(state, day, date, landscape, obstacles);
 }
 
-/** Ráno dne: výcvik rodiny vojvody, roční přepočet zvěře, počasí kraje, ochrana dílů, teplé sady a psi. */
+/** Ráno dne: výcvik rodiny vojvody, roční přepočet zvěře, počasí kraje, sarančata, ochrana dílů, teplé sady a psi. */
 function morningDay(
   state: VillageState,
   day: number,
@@ -306,6 +307,9 @@ function morningDay(
   // počasí kraje: v den, kdy se ukáže zlá zima nebo neobvyklé léto, zápis do kroniky
   // (disasters.md – Léto, Zima, „Kdy je vidět“)
   state.chronicle.push(...weatherDay(state, day));
+  // sarančata (disasters.md – Sarančata): sednutí roje na mapu a za 2 dny škody na nesklizené
+  // úrodě, loukách, ovoci a hroznech – ráno, ať dnešní žeň, seč i sklizeň už vidí, co zbylo
+  state.chronicle.push(...locustsDay(state, day));
   // 1. 4.: ochrana dílů před počasím ze zeleně a vlhkosti (disasters.md – Ochrana dílu)
   partProtectionDay(state, day, landscape, obstacles);
   // psi dvorce 1. 5.: úbytek a štěňata (wildlife.md – Psi)

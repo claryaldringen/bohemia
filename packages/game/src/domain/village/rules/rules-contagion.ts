@@ -87,6 +87,11 @@ export const LOCUSTS = {
   eatDays: 2,
   /** Podíl, který roj sežere: nesklizené obilí, louky (seno, otava), pastva, ovoce a hrozny (tamtéž). */
   loss: { grain: 0.8, meadow: 0.8, pasture: 0.8, fruit: 0.5 },
+  /**
+   * Pastva sežraná „do konce sezóny“ (tamtéž) – do 31. 10. roku náletu, 1. 11. začíná porážka
+   * a zimní krmení senem (plán 2026-12-04-plagues.md – Úloha 5).
+   */
+  pastureUntil: { month: 10, day: 31 } satisfies MonthDay,
   /** Líhně další rok (disasters.md – Sarančata, Líhně – návrh Clauda, čeká na Martina – Otázka 6). */
   hatch: {
     /** Líhnou se v květnu a červnu. */

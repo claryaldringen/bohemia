@@ -15,6 +15,7 @@ import { HAY_CUTS, STRAW } from '../rules';
 import { WEATHER_EFFECTS } from '../rules/rules-disasters';
 import { snowDaysOfYear, snowLies } from '../disasters/snow';
 import { weatherOf } from '../disasters/weather';
+import { meadowAfterLocusts } from '../disasters/locust-effects';
 import {
   hasWeather,
   hayWeatherFactor,
@@ -544,17 +545,26 @@ export function planAftermath(
   const aftermath = { cut: 2 as const };
   const targets = mowingTargets(state, need, day);
   if (targets.cap <= EPSILON) return null;
+  // sarančata, která letos před otavou sežrala trávu luk (disasters.md – Sarančata): otavy je jen
+  // díl `eaten` – ves poseče víc luk, dokud stačí (jako v suchém roce); bez náletu 1 – beze změny
+  const eaten = day === null ? 1 : meadowAfterLocusts(state, day);
   // v seči jsou všechny posečené louky – strop práce `wanted` se zvedne, přibude-li dobytek
   // (`raiseAftermath`)
   const plan = mowingPlan(
     mown,
-    { necessary: targets.necessary, cap: Infinity },
+    { necessary: targets.necessary / eaten, cap: Infinity },
     hayWorkPerHa(toolCoverage) * mowingWorkShare(aftermath),
     mowingYieldPerHa(aftermath),
   );
   if (!plan) return null;
-  const mowing: HayMowing = { ...plan, done: 0, ...aftermath, firstCut };
-  return { ...mowing, wanted: workForYield(mowing, partsById, targets.cap) };
+  const mowing: HayMowing = {
+    ...plan,
+    done: 0,
+    ...aftermath,
+    firstCut,
+    ...(eaten < 1 ? { hailFactor: eaten } : {}),
+  };
+  return { ...mowing, wanted: workForYield(mowing, partsById, targets.cap / eaten) };
 }
 
 /**
@@ -866,6 +876,24 @@ export function damageUnmownMeadows(
   if (lost <= EPSILON) return 0;
   const share = Math.min(1, lost / left);
   mowing.hailFactor = (mowing.hailFactor ?? 1) * (1 - share);
+  return share;
+}
+
+/**
+ * Sarančata na nesečených loukách dnešní seče (disasters.md – Sarančata; plán nákaz, Úloha 5):
+ * tráva ubude o `loss` (`damageUnmownMeadows`) a v otavě ves poseče víc luk, ať zbylá práce dá
+ * seno, které chtěla – strop (`wanted`) i nutná práce (`needed`) se zvednou o sežraný podíl, nejvýš
+ * na celou otavu (jako v suchém roce, dokud louky stačí – návrh Clauda). Vrátí podíl sena zbylé
+ * louky, který ubyl.
+ */
+export function eatUnmownMeadows(state: VillageState, day: number, loss: number): number {
+  const share = damageUnmownMeadows(state, day, () => loss);
+  const mowing = state.hay?.mowing;
+  if (share <= EPSILON || share >= 1 || !mowing || mowingCut(mowing) !== 2) return share;
+  const raise = (work: number): number =>
+    Math.max(work, Math.min(mowing.required, mowing.done + (work - mowing.done) / (1 - share)));
+  if (mowing.wanted !== undefined) mowing.wanted = raise(mowing.wanted);
+  if (mowing.needed !== undefined) mowing.needed = raise(mowing.needed);
   return share;
 }
 
