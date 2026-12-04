@@ -193,6 +193,21 @@ export function squareVintageWork(square: VineyardSquare, day: number): number {
   );
 }
 
+/**
+ * Roční práce čtverce při plné úrodě (člověkodny): péče a vinobraní s lisováním (na svahu ke slunci
+ * dvojnásob), dražší se vzdáleností jako péče – i nevysazeného čtverce; výhled správce, zda volná
+ * práce po polích vinici unese (plán vína – Rozhodnutí plánu, bod 12).
+ */
+export function squareFullYearWork(
+  square: Pick<VineyardSquare, 'areaM2' | 'distanceM' | 'walkDistanceM' | 'sunny'>,
+): number {
+  return (
+    (VINEYARD.carePerHa + VINEYARD.vintagePerHa * sunFactorOf(square)) *
+    (square.areaM2 / M2_PER_HA) *
+    distanceFactor(squareWalkDistance(square))
+  );
+}
+
 const VINTAGE_SEASON = seasonBounds(VINEYARD_WINDOWS.vintage);
 /** Poslední měsíc vinobraní (říjen). */
 const VINTAGE_LAST_MONTH = VINEYARD_WINDOWS.vintage[VINEYARD_WINDOWS.vintage.length - 1]![1];

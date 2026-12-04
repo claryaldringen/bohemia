@@ -1,4 +1,4 @@
-import { tileCenterWorld } from '../../landscape';
+import { SURFACE_CODES, tileCenterWorld, type Landscape } from '../../landscape';
 import type { BuildIntent } from '../buildings/build-intent';
 import { BUILD_COSTS } from '../buildings/costs';
 import { villageCemeteries } from '../buildings/cemetery';
@@ -19,7 +19,7 @@ import { fieldWorkPerHa } from '../core/productivity';
 import { ploughWorkPerHa } from '../livestock/plough';
 import { oxPens, PEN_BY_SPECIES } from '../livestock/oxen';
 import { herdRoom, herdsOverRoom } from '../livestock/pens';
-import { placementVillageOf } from '../placement/placement-village';
+import { placementVillageOf, villageDwellingPositions } from '../placement/placement-village';
 import { penSquaresFromCells } from '../placement/placement-pens';
 import {
   segmentRampart,
@@ -61,14 +61,27 @@ import {
 } from '../rules/rules-people';
 import { usedPlaces } from '../people/burials';
 import { ageGroup, laborPerDay } from '../people/people';
-import { ORCHARD, ORCHARD_PLANTING_WINDOWS, THRESHING } from '../rules/rules-fields';
+import { FIELD_LIMITS, ORCHARD, ORCHARD_PLANTING_WINDOWS, THRESHING } from '../rules/rules-fields';
+import { VINEYARD_WINDOWS } from '../rules/rules-wine';
+import { squareFullYearWork, villageVineyards } from '../buildings/vineyard';
+import { vineyardYearReason } from '../buildings/vineyard-year';
+import { vineyardPartsFromCells } from '../placement/placement-vineyard';
+import { vineyardGround } from '../placement/vineyard-slope';
+import { farmCells } from './steward-plan';
 import { OXEN } from '../rules/rules-livestock';
 import { CART_SPEED, TEAM_TRAVEL, WAGON_ROAD } from '../rules/rules-roads';
 import { STEWARD } from '../rules/rules-steward';
 import { christianShare } from '../people/conversion';
 import { rodBaptized } from '../people/faith';
 import { hasShrine, sacredBuildingHappiness, sacredHappiness } from '../people/sacred';
-import { meadowTilesNearCentre, planCentre, walkDaysPerYear, cellHa } from './steward-land';
+import {
+  meadowTilesNearCentre,
+  planCentre,
+  takenTiles,
+  villageTerritory,
+  walkDaysPerYear,
+  cellHa,
+} from './steward-land';
 import {
   inStewardWindows,
   laborBudget,
@@ -93,7 +106,7 @@ import type {
 } from '../types';
 
 // Kroky 5 až 10 dne správce (steward.md – Rozhodovací pořadí v den správce, Ostatní stavby):
-// hřbitov, humno, ohrady, jabloně u cest a sad, posvátná místa, cesty. Každý krok začne nejvýš
+// hřbitov, humno, ohrady, jabloně u cest a sad, vinice, posvátná místa, cesty. Každý krok začne nejvýš
 // jednu stavbu, jen v režimech `STEWARD.stepModes`, jen v rozpočtu práce sdíleném s poli
 // a obydlími (`laborBudget`; kroky Růstu v Obnově jen jeho část – `fits`) a výhradně přes
 // `startStewardBuild` / `trySlots` (cena předem a kontrola místa jako u hráče). Sloty (hřbitov, sad, ohrada, humno) bere z plánu sídla – ve
@@ -121,6 +134,7 @@ export function extraSteps(state: VillageState, ctx: StewardContext): void {
   // napřed jabloně u cest, pak sad (Martin 22. 11. 2026)
   if (allowed(ctx, 'roadApples')) roadApplesStep(state, ctx);
   if (allowed(ctx, 'orchard')) orchardStep(state, ctx);
+  if (allowed(ctx, 'vineyard')) vineyardStep(state, ctx);
   if (allowed(ctx, 'sacred')) sacredStep(state, ctx);
   if (allowed(ctx, 'fortification')) fortificationStep(state, ctx);
   if (allowed(ctx, 'road')) roadStep(state, ctx);
@@ -456,6 +470,171 @@ export function roadApplesStep(state: VillageState, ctx: StewardContext): void {
     if (!fits(state, ctx, 'roadApples', option.laborManDays)) return;
     if (startStewardBuild(state, ctx, { kind: 'road-apples', roadId: road.id }).ok) return;
     skip(state, ctx, 'road-apples', road.id);
+  }
+}
+
+// --- 8b. vinice --------------------------------------------------------------------------
+
+/**
+ * Volná práce po polích za rok (člověkodny; plán vína – Rozhodnutí plánu, bod 12): osev podle práce
+ * nad osev podle půdy × práce lidí na osetý hektar v oknech setí (`(laborHa − landHa) × workPerHa`).
+ * Trvalé hrdlo práce → 0; ves bez polí v oběhu (nejdřív pole) a bez odhadu práce také 0.
+ */
+export function vineyardSpareWork(ctx: StewardContext): number {
+  const { lasting, laborHa, landHa, workPerHa } = ctx.outlook;
+  if (lasting !== 'land' || landHa <= 0) return 0;
+  const spare = (laborHa - landHa) * workPerHa;
+  return Number.isFinite(spare) && spare > 0 ? spare : 0;
+}
+
+/** Roční práce vinic vsi při plné úrodě (člověkodny) – i nevysazené čtverce, opuštěné vinice ne. */
+function vineyardsYearWork(state: VillageState): number {
+  let sum = 0;
+  for (const vineyard of villageVineyards(state)) {
+    if (vineyard.disusedDay !== undefined) continue;
+    for (const square of vineyard.squares) sum += squareFullYearWork(square);
+  }
+  return sum;
+}
+
+/** Svah ke slunci po políčkách krajiny (0 – nespočteno, 1 – ano, 2 – ne); výšky se nemění. */
+const sunTilesCache = new WeakMap<Landscape, Uint8Array>();
+
+/** Políčko krajiny je svah ke slunci (`vineyardGround` v mřížce krajiny – zeleně při umisťování). */
+function sunTile(landscape: Landscape, tile: number): boolean {
+  let marks = sunTilesCache.get(landscape);
+  if (!marks) {
+    marks = new Uint8Array(landscape.size * landscape.size);
+    sunTilesCache.set(landscape, marks);
+  }
+  if (marks[tile] === 0) {
+    const ground = vineyardGround(landscape, undefined, tileCell(landscape, tile));
+    marks[tile] = ground === 'sun' ? 1 : 2;
+  }
+  return marks[tile] === 1;
+}
+
+/**
+ * Políčka, která plán sídla drží jiným stavbám: 2 – sloty a kandidáti všech druhů a domy
+ * hospodářství s okolím (jako `rankSlots`), vinice tam nejde; 1 – bloky polí hospodářství, vinice
+ * smí (blok o políčko přijde), ale až po volných – jako ostatní sloty plánu (`rankSlots`).
+ */
+function planReserved(state: VillageState, size: number): Uint8Array {
+  const mask = new Uint8Array(size * size);
+  const plan = state.steward?.plan;
+  if (!plan) return mask;
+  for (const farm of plan.farms) for (const t of farmCells(farm, size)) mask[t] = 1;
+  for (const tiles of [...Object.values(plan.slots), ...Object.values(plan.candidates ?? {})]) {
+    for (const t of tiles ?? []) mask[t] = 2;
+  }
+  for (const farm of plan.farms) {
+    const hx = farm.house % size;
+    const hy = Math.floor(farm.house / size);
+    for (let y = Math.max(0, hy - 1); y <= Math.min(size - 1, hy + 1); y++) {
+      for (let x = Math.max(0, hx - 1); x <= Math.min(size - 1, hx + 1); x++) {
+        mask[y * size + x] = 2;
+      }
+    }
+  }
+  return mask;
+}
+
+/** Políčka sousedící stranou se čtverci vinic v mřížce krajiny (natočené vinice ne). */
+function vineyardEdgeTiles(state: VillageState, size: number): Uint8Array {
+  const mask = new Uint8Array(size * size);
+  for (const vineyard of villageVineyards(state)) {
+    if (vineyard.grid) continue;
+    for (const { cell } of vineyard.squares) {
+      for (const [dx, dy] of EDGE_STEPS) {
+        const x = cell.x + dx;
+        const y = cell.y + dy;
+        if (x >= 0 && y >= 0 && x < size && y < size) mask[y * size + x] = 1;
+      }
+    }
+  }
+  return mask;
+}
+
+/**
+ * Políčka pro čtverec vinice správce v pořadí (plán vína – Rozhodnutí plánu, bod 12): území vsi
+ * (`villageTerritory`) do `FIELD_LIMITS.maxDistanceM` od nejbližšího obydlí, ne voda, ne zabraná
+ * (`takenTiles` – pole, sady, vinice, obydlí…), ne na slotu plánu sídla ani u jeho domu, ne pod
+ * vetem vinice ani odložená (`skip`), jen svah ke slunci. Napřed volná políčka, pak bloky polí
+ * plánu (`planReserved`); v obou napřed sousedé stávajících vinic, pak ostatní, od nejbližšího
+ * k obydlím (při shodě nižší index).
+ */
+function vineyardTiles(state: VillageState, ctx: StewardContext): number[] {
+  const { landscape } = ctx;
+  const size = landscape.size;
+  const homes = villageDwellingPositions(state);
+  if (homes.length === 0) return [];
+  const territory = villageTerritory(state, landscape);
+  const taken = takenTiles(state, ctx.day, landscape);
+  const reserved = planReserved(state, size);
+  const edge = vineyardEdgeTiles(state, size);
+  const vetoed = new Set<number>();
+  for (const v of state.steward?.vetoes ?? []) {
+    if (v.kind === 'vineyard' && v.untilDay >= ctx.day) vetoed.add(v.cell.y * size + v.cell.x);
+  }
+  const reach2 = FIELD_LIMITS.maxDistanceM * FIELD_LIMITS.maxDistanceM;
+  const tiles: { tile: number; block: number; next: number; d2: number }[] = [];
+  for (let tile = 0; tile < size * size; tile++) {
+    if (!territory[tile] || taken[tile] || reserved[tile] === 2 || vetoed.has(tile)) continue;
+    if (landscape.surface[tile] === SURFACE_CODES.water) continue;
+    const cell = tileCell(landscape, tile);
+    const c = tileCenterWorld(landscape, cell.x, cell.y);
+    let d2 = Infinity;
+    for (const p of homes) {
+      d2 = Math.min(d2, (p.x - c.x) * (p.x - c.x) + (p.z - c.z) * (p.z - c.z));
+    }
+    if (d2 > reach2 || skipped(state, ctx, 'vineyard', tile)) continue;
+    if (!sunTile(landscape, tile)) continue;
+    tiles.push({ tile, block: reserved[tile]!, next: edge[tile] ? 0 : 1, d2 });
+  }
+  tiles.sort((a, b) => a.block - b.block || a.next - b.next || a.d2 - b.d2 || a.tile - b.tile);
+  return tiles.map((t) => t.tile);
+}
+
+/**
+ * Krok 8b – vinice (wine.md – Vinice jako stavba; Martin 3. 12. 2026: „ano“ – jen na svahu ke
+ * slunci a s prací, která zbude po polích; plán vína – Rozhodnutí plánu, bod 12): až ves vinici
+ * zná (`vineyardYearReason` – stejný důvod jako u hráče), v okně výsadby, bez rozestavěné vinice
+ * a s trvalým hrdlem půda jeden čtverec svahu ke slunci (`vineyardTiles`), když volná práce po
+ * polích (`vineyardSpareWork`) unese roční práci všech vinic i s ním a výsadba se vejde do
+ * rozpočtu práce. Místo i cenu napřed ověří náhled umístění (jako u hráče); políčko, kam vinice
+ * nejde, se odloží (`skip`) – nejvýš `STEWARD.slotTries` náhledů za den.
+ */
+export function vineyardStep(state: VillageState, ctx: StewardContext): void {
+  if (!monthInWindow(VINEYARD_WINDOWS.planting, ctx.date.month)) return;
+  if (vineyardYearReason(ctx.day, state) !== null) return;
+  if (state.constructions.some((c) => c.kind === 'vineyard')) return;
+  const spare = vineyardSpareWork(ctx);
+  if (spare <= 0) return;
+  const { landscape } = ctx;
+  if (!fits(state, ctx, 'vineyard', BUILD_COSTS.vineyard.laborManDays * cellHa(landscape))) return;
+  const used = vineyardsYearWork(state);
+  const village = placementVillageOf(state, ctx.day);
+  const homes = villageDwellingPositions(state);
+  let checks = 0;
+  for (const tile of vineyardTiles(state, ctx)) {
+    if (checks++ >= STEWARD.slotTries) return;
+    const cells = [tileCell(landscape, tile)];
+    const preview = vineyardPartsFromCells(landscape, village, cells, homes, ctx.obstacles);
+    const square = preview.squares[0];
+    if (!preview.check.ok || !square?.sunny) {
+      skip(state, ctx, 'vineyard', tile);
+      continue;
+    }
+    // dál od obydlí je práce dražší – bližší políčko se ještě vejít může
+    const work = squareFullYearWork({
+      areaM2: square.areaM2,
+      distanceM: square.distanceM,
+      sunny: true,
+    });
+    if (used + work > spare) continue;
+    if (!fits(state, ctx, 'vineyard', preview.plantingCost)) continue;
+    if (startStewardBuild(state, ctx, { kind: 'vineyard', cells }).ok) return;
+    skip(state, ctx, 'vineyard', tile);
   }
 }
 

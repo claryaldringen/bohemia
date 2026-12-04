@@ -266,6 +266,18 @@ function vetoSites(
           }
         : null;
     }
+    case 'vineyard': {
+      const v = villageVineyards(state).find((x) => x.id === c.vineyardId);
+      return v
+        ? {
+            kind: 'vineyard',
+            cells: plain(
+              v.squares.filter((s) => s.plantedDay === null),
+              v.grid,
+            ),
+          }
+        : null;
+    }
     case 'cemetery': {
       const x = villageCemeteries(state).find((e) => e.id === c.cemeteryId);
       if (!x) return null;

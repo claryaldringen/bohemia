@@ -162,8 +162,9 @@ export const STEWARD = {
 
   /**
    * Režimy, ve kterých krok smí začít stavbu, a podíl rozpočtu práce, který smí vzít (Nouze: jen
-   * pole, obydlí a první hřbitov). Kroky Růstu (koně, sad, jabloně u cest, cesty) smějí i v Obnově,
-   * ale s nižší předností – jen dokud po nich zbude `1 − podíl` celého rozpočtu polím a obydlím
+   * pole, obydlí a první hřbitov). Kroky Růstu (koně, sad, jabloně u cest, vinice, cesty) smějí
+   * i v Obnově, ale s nižší předností – jen dokud po nich zbude `1 − podíl` celého rozpočtu polím
+   * a obydlím
    * (Ostatní stavby – upřesnění, Režimy; oprava 31. 10. 2026: Růst – plná pojistka – nastává ve
    * zdravé vsi hlavně v srpnu, mimo okna výsadby i cest).
    */
@@ -174,6 +175,8 @@ export const STEWARD = {
     horses: { recovery: 0.5, growth: 1 },
     orchard: { recovery: 0.5, growth: 1 },
     roadApples: { recovery: 0.5, growth: 1 },
+    // vinice jako sad (wine.md – Vinice jako stavba; plán vína – Rozhodnutí plánu, bod 12)
+    vineyard: { recovery: 0.5, growth: 1 },
     sacred: { recovery: 1, growth: 1 },
     fortification: { recovery: 1, growth: 1 },
     road: { recovery: 0.5, growth: 1 },

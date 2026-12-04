@@ -9,8 +9,8 @@ export type StewardTemplate = 'cluster' | 'row' | 'scattered';
 export type StewardSlotKind =
   'dwelling' | 'cemetery' | 'orchard' | 'pen' | 'threshing-floor' | 'workshop';
 
-/** Druh stavby, na kterou se vztahuje veto (slot plánu nebo pole). */
-export type StewardPlanKind = StewardSlotKind | 'field';
+/** Druh stavby, na kterou se vztahuje veto (slot plánu, pole nebo vinice). */
+export type StewardPlanKind = StewardSlotKind | 'field' | 'vineyard';
 
 /**
  * Další etapa výpočtu plánu (steward.md – Výpočetní rozpočet): mapa hodnot a šablony běží v den
