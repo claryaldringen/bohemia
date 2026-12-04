@@ -56,5 +56,15 @@ export const MERCHANTS = {
  * vjede do světa hraniční branou (`caravanDepartures`).
  */
 export const CARAVANS = {
+  /** Lidé karavany (návrh Clauda, nejisté – dřív `PREMIUM_VALUE.caravan`). */
+  people: 8,
+  /** Tažná zvířata vozů (Martin 4. 12. 2026: „Vozy“; markets.md – Karavana jí). */
+  animals: 8,
   perYear: 100,
 } as const;
+
+/**
+ * Mýto sídla (markets.md – Mýto a cesty karavan; Martin 2. 12. 2026: „Ať si ho určí hráč“) –
+ * výchozí mýto nového sídla; bez horní meze (kupec se při dražším mýtu otočí).
+ */
+export const TOLL = { defaultCoins: 0 } as const;

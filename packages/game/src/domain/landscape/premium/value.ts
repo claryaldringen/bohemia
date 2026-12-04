@@ -1,4 +1,5 @@
 import {
+  CARAVANS,
   CLAY,
   CRAFT_PRODUCTION,
   FERTILITY,
@@ -60,8 +61,6 @@ export const PREMIUM_VALUE = {
   horizonYears: 1000,
   /** Klád za rok, které ves spotřebuje – víc dřeva cenu nemá (návrh Clauda, nejisté). */
   woodDemandLogs: 200,
-  /** Karavana (markets.md – Mýto a cesty karavan; návrh Clauda, nejisté): lidé a soumaři. */
-  caravan: { people: 8, animals: 8 },
   /** Brod zavře povodeň (disasters.md – Povodeň potoka): ≈ 57 % let po 3 dny. */
   fordClosedShare: (0.57 * 3) / 365,
   /** Obrana plošiny: okno hledání hradby kolem obrysu plošiny (m). */
@@ -205,8 +204,8 @@ const WALL_KG_PER_M = wallKgPerMYear();
  * vůl (`HAY.dailyKg.ox`).
  */
 export const CARAVAN_DAY_KG =
-  (PREMIUM_VALUE.caravan.people * FOOD_NEED_KG_PER_YEAR.adult) / 365 +
-  PREMIUM_VALUE.caravan.animals * PREMIUM_VALUE.village.oxHayKgPerDay * HAY_IN_GRAIN;
+  (CARAVANS.people * FOOD_NEED_KG_PER_YEAR.adult) / 365 +
+  CARAVANS.animals * PREMIUM_VALUE.village.oxHayKgPerDay * HAY_IN_GRAIN;
 
 // ── Hodnota assetů ───────────────────────────────────────────────────────────────────────────
 

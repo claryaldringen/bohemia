@@ -24,6 +24,7 @@ function toSettlement(row: SettlementRow): Settlement {
     // uložený typ, který zanikl (premium-landscapes.md), se načte jako sídlo bez prémie
     premiumType: premiumTypeOf(row.premiumType),
     skeleton: row.skeleton,
+    tollCoins: row.tollCoins,
     createdAt: row.createdAt,
   };
 }
@@ -264,6 +265,14 @@ export function createSettlementRepository(db: Database): SettlementRepository {
     },
     lastPremiumType(playerId): Promise<PremiumType | null> {
       return lastPremiumTypeOf(db, playerId);
+    },
+    async setToll(settlementId, coins): Promise<boolean> {
+      const rows = await db
+        .update(settlement)
+        .set({ tollCoins: coins })
+        .where(and(eq(settlement.id, settlementId), isNull(settlement.archivedAt)))
+        .returning({ id: settlement.id });
+      return rows.length > 0;
     },
     async assignWorldCell(settlementId, cell): Promise<Settlement | null> {
       // Jen sídlu bez polohy (podmíněný UPDATE) – souběžná volání ho neposunou dvakrát.

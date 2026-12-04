@@ -916,6 +916,20 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     karavan); výřez sídla je nese (`withTrailDetour`).
   - Testy `world/caravans/__tests__/` (`route`, `decide`, `departures`, `stream-fords`, `flow`).
 
+- **Mýto** (markets.md – Mýto a cesty karavan; Martin 2. 12. 2026: „Ať si ho určí hráč“; plán mostů
+  2026-12-04 – Úloha 3, rozhodnutí 3 a 7): `TOLL.defaultCoins` 0 a `CARAVANS` (`people` 8, `animals` 8,
+  `perYear` 100) v `rules/rules-merchants.ts`; `PREMIUM_VALUE.caravan` je pryč, `CARAVAN_DAY_KG`
+  (`landscape/premium/value.ts`) bere lidi a zvířata z `CARAVANS` (hodnota beze změny ≈ 7,9 kg).
+  Mýto drží **sídlo** (`Settlement.tollCoins`, sloupec `settlement.toll_coins`, výchozí 0, bez horní
+  meze), ne ves – platí pro celou mapu i při správci. Port `SettlementRepository.setToll(id, mince)`
+  (adaptér `settlement-repository.ts`, v paměti `InMemorySettlements`). Use-case `setToll`
+  (`application/set-toll.ts`): celé číslo ≥ 0 (`INVALID_TOLL`), ves → sídlo, vrací ves; právo
+  `ACTION_RIGHTS.setToll` = `war` (jen držitel, správce cizí vsi ne – návrh Clauda). Web: server
+  action `setToll { villageId, coins }` (`app/game/actions/village.ts`, `setTollForPlayer`,
+  `parseSetTollInput`). Mýto zatím nic nevybírá – karavany a schránku řeší Úlohy 5 a 6.
+  Testy `rules/__tests__/rules-merchants.test.ts`, `application/__tests__/set-toll.test.ts`,
+  `settlement-repository.db.test.ts`.
+
 - **Nástroje a dřevěné nářadí** (markets.md – Rozhodnutí plánu 3, bod 4): `TradeGood` += `tools` /
   `woodTools` (`TRADE_GOODS` za keramikou – i pořadí zápočtu), hodnoty v `TRADE_GOOD_VALUES` 60
   a 2 kg obilí za kg, nesou se kg za kg (obnovená `CRAFT_BUYING.toolsValueKg` a

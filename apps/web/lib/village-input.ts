@@ -114,6 +114,13 @@ export function parseRenameVillageInput(value: unknown): { name: string } | null
   return name !== null ? { name } : null;
 }
 
+/** Vstup mýta sídla `{ coins }` (celé číslo ≥ 0), jinak null. */
+export function parseSetTollInput(value: unknown): { coins: number } | null {
+  if (!isRecord(value)) return null;
+  const coins = value.coins;
+  return typeof coins === 'number' && Number.isSafeInteger(coins) && coins >= 0 ? { coins } : null;
+}
+
 /** Vstup stavby obydlí `{ type, position }`, jinak null. */
 export function parsePlaceDwellingInput(
   value: unknown,

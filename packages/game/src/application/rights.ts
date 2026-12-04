@@ -120,6 +120,8 @@ export const ACTION_RIGHTS = {
   // řízení vsi, které senior v cizí vsi nemá: lov, jméno vsi, vývojové pohromy
   declareHunt: 'steward',
   renameVillage: 'steward',
+  // mýto sídla (markets.md – Mýto a cesty karavan) – určuje držitel; správce ho nemění (drží sídlo)
+  setToll: 'war',
   forceDevDisaster: 'steward',
   // výprava na trh (markets.md – Pravidla 2) – obchod vsi: právo `trade` (správce ho má)
   sendMarketExpedition: 'trade',

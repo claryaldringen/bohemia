@@ -42,6 +42,11 @@ export interface Settlement {
    * se stezkou, bez řeky (world.md – Ves syna na suché mapě nebo na stezce).
    */
   skeleton?: SkeletonSlice | null;
+  /**
+   * Mýto za průjezd karavany mapou v mincích (markets.md – Mýto a cesty karavan; Martin 2. 12. 2026:
+   * „Ať si ho určí hráč“) – drží ho sídlo; chybí nebo 0 = zdarma.
+   */
+  tollCoins?: number;
   createdAt: Date;
 }
 
@@ -109,6 +114,8 @@ export interface SettlementRepository {
    * políčko – na rozdíl od `occupiedCells` nečte celý svět (výjezdy a válka – `houseAtWarOn`).
    */
   holderAt(cell: WorldCell): Promise<string | null>;
+  /** Nastaví mýto sídla (celé číslo ≥ 0); aktivní sídlo true, neznámé nebo archivované false. */
+  setToll(settlementId: string, coins: number): Promise<boolean>;
   /**
    * Dá sídlu bez polohy políčko mřížky (sídelní sídlo z doby před mřížkou – (0, 0)); sídlo,
    * které polohu už má, nemění. Vrátí sídlo s polohou, neznámé nebo archivované null.

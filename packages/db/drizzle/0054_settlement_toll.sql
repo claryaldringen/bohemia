@@ -1,0 +1,1 @@
+ALTER TABLE "settlement" ADD COLUMN "toll_coins" integer DEFAULT 0 NOT NULL;

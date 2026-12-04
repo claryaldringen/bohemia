@@ -53,6 +53,15 @@ export class InMemorySettlements implements SettlementRepository {
     return out;
   }
 
+  async setToll(settlementId: string, coins: number): Promise<boolean> {
+    await Promise.resolve();
+    const index = this.settlements.findIndex((s) => s.id === settlementId);
+    const s = this.settlements[index];
+    if (!s || this.archived.has(settlementId)) return false;
+    this.settlements[index] = { ...s, tollCoins: coins };
+    return true;
+  }
+
   async listActive(ownerId: string): Promise<Settlement[]> {
     return this.settlements
       .filter((s) => s.ownerId === ownerId && !this.archived.has(s.id) && !this.pending.has(s.id))
