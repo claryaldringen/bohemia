@@ -363,6 +363,7 @@ export const CARGO_LABELS: Record<CartGoal, { icon: string | null; name: string 
   water: { icon: null, name: 'Voda' },
   seed: { icon: 'food', name: 'Osivo' },
   apples: { icon: 'apples', name: 'Jablka' },
+  grapes: { icon: 'wine', name: 'Hrozny' },
   goods: { icon: null, name: 'Zboží' },
   stone: { icon: 'stone', name: 'Kámen' },
 };

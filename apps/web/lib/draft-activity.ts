@@ -79,6 +79,7 @@ export type CartGoal =
   | 'water'
   | 'seed'
   | 'apples'
+  | 'grapes'
   | 'goods'
   | 'stone';
 
@@ -94,6 +95,7 @@ const CART_TEXTS: Record<CartGoal, readonly [string, string, string, string]> = 
   water: ['jede pro vodu', 'nabírá vodu', 'veze vodu', 'rozdává vodu'],
   seed: ['veze osivo na pole', 'skládá osivo', 'vrací se z pole', 'nakládá osivo'],
   apples: ['jede pro jablka', 'nakládá jablka', 'veze jablka', 'skládá jablka'],
+  grapes: ['jede pro hrozny', 'nakládá hrozny', 'veze hrozny', 'skládá hrozny'],
   goods: ['jede pro náklad', 'nakládá', 'veze náklad', 'skládá náklad'],
   // kámen jezdí mezi stavbou a lomem (village-carts.ts – trasa od stavby k lomu): k lomu prázdný,
   // u lomu nakládá, plný na stavbu, tam skládá na hromadu kamene
@@ -104,6 +106,8 @@ const CART_TEXTS: Record<CartGoal, readonly [string, string, string, string]> = 
 export function cartGoal(job: NonNullable<SceneCart['job']>): CartGoal {
   if (job.target.kind === 'kiln') return 'charcoal';
   if (job.outbound) return 'seed';
+  // koše jsou společné (model „apples“), hráč u vinice vidí hrozny (wine.md – Převoz)
+  if (job.target.kind === 'vineyard' && job.load === 'apples') return 'grapes';
   switch (job.load) {
     case 'goods':
       return 'goods';

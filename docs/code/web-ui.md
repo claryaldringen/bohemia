@@ -494,6 +494,12 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   na suché mapě je Molo zašedlé („Molo jen na břehu řeky.“), na řece se bod na břehu najde
   `checkPierPlacement` a potvrdí `confirmPlacement` (háček `use-placement.ts` umí režim `pier`).
   Stavbu mola, vydlabání člunu ani jízdu pokrývají unit testy a pomalý test dvou let (úloha 14).
+- **e2e vinice (`wine.spec.ts`):** rok před poznáním novinky `vineyard` (posun `player_time_offset`
+  jako v `log-house.spec.ts`) tlačítko Vinice v mřížce staveb chybí, v roce poznání je tam a klávesa
+  7 ho vybere; dva sousední čtverce (ke slunci a jinde) najde `vineyardPartsFromCells` / `sunCells`
+  (barvu náhledu na canvasu test nečte), server je uloží se `sunny` jen u prvního a panel
+  `vineyard-square` ukáže `selection-sunny` jen u něj; vinice přepsaná na šestiletou a skok na
+  1. 11. – kronika zapíše `vintage` a v liště je `village-wine`. Hrozny na voze: `CARGO_LABELS.grapes`.
 
 - **e2e a `test:db` souběžně z víc pracovních stromů:** port `next start` a testovací databázi
   čtou `playwright.config.ts` (a přes něj e2e pomocníci i worker v e2e) a testy adaptérů

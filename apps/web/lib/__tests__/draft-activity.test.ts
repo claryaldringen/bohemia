@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   cartActivityText,
+  cartGoal,
   cartPen,
   crewActivityText,
   sameDraftState,
@@ -216,6 +217,10 @@ describe('co dělá spřežení, vůz a lidé u nich', () => {
     expect(
       cartActivityText(job({ activity: 'haul', target: field, load: 'apples' }), 3, 'back'),
     ).toBe('veze jablka');
+    // hrozny z vinice jedou ve stejných koších, hráč ale vidí hrozny (wine.md – Převoz)
+    const grapes = job({ activity: 'haul', target: { kind: 'vineyard', id: 7 }, load: 'apples' });
+    expect(cartActivityText(grapes, 3, 'back')).toBe('veze hrozny');
+    expect(cartGoal(grapes.carts![0]!.job!)).toBe('grapes');
     // kámen: trasa od stavby k lomu – k lomu prázdný, plný na stavbu
     const stone = job({ activity: 'haul', target: { kind: 'quarry', id: 42 }, load: 'stone' });
     expect(cartActivityText(stone, 3, 'out')).toBe('vrací se k lomu');
