@@ -11,7 +11,7 @@ import {
   HUNT_DENIED_TEXT,
   lordFamily,
   marketFreeAdults,
-  nextMerchantVisit,
+  nextScheduledMerchants,
   GOLD,
   JEWELLER,
   oxenHome,
@@ -136,11 +136,12 @@ function merchantsField(
   day: number,
 ): Pick<VillageManor['market'], 'merchantsDay' | 'arms' | 'merchantsArrived'> {
   const stops = state.merchantStops ?? [];
-  const visit = stops.length > 0 ? nextMerchantVisit(stops, day) : null;
+  // kupci jen z karavan (`merchantsFromInbox`) – kdy přijedou, ves předem neví
+  const visitDay = nextScheduledMerchants(state, day);
   const level = state.market?.level ?? 1;
   const arrivals = (state.market?.arrivals ?? []).filter((a) => a.merchants === true);
   return {
-    merchantsDay: visit ? visit.day : null,
+    merchantsDay: visitDay,
     arms:
       stops.length > 0
         ? ARMS_GOODS.map((good) => ({

@@ -12,6 +12,7 @@ import { createDatabase } from '../../client';
 import { testDatabaseUrl } from '../../test-database';
 import { schema } from '../../index';
 import { createCaravanRepository } from '../caravan-repository';
+import { createVillageRepository } from '../village-repository';
 
 // Svět karavan (plán mostů – Úloha 5): stav světa, karavany a paměť mýt v jedné transakci se
 // zamčeným řádkem `caravan_world`; fakta map ze sídel a souhrnů vsí.
@@ -140,6 +141,15 @@ describe('CaravanRepository (Drizzle)', () => {
     expect(await repo.knownTolls()).toEqual(new Map([['-1,2', 7]]));
     const [toll] = await db.select().from(schema.caravanToll);
     expect(toll).toMatchObject({ x: -1, y: 2, coins: 7, seenDay: 130 });
+  });
+
+  it('den prvního kroku zná úložiště vsí (převod kupců jen z karavan – caravanStartDay)', async () => {
+    const villages = createVillageRepository(db, 1);
+    expect(await villages.caravanStartDay!()).toBeNull();
+    expect(await repo.saveDay(save({}))).toBe(true);
+    expect(await villages.caravanStartDay!()).toBe(100);
+    expect(await repo.saveDay(save({ fromDay: 100, day: 130 }))).toBe(true);
+    expect(await villages.caravanStartDay!()).toBe(100);
   });
 
   it('krok, který načetl jiný den, nic nezapíše', async () => {

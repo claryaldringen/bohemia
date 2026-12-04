@@ -238,6 +238,12 @@ export interface MarketVisitor {
    */
   merchant?: true;
   /**
+   * Dny cesty dálkové karavany do další vsi na její trase (`merchants-arrive`; plán mostů –
+   * Rozhodnutí plánu 8) – na tolik dní kupec shání obilí pro lidi karavany (`caravanFoodWants`). Chybí =
+   * kupec z jízdního řádu (jídlo nekupuje).
+   */
+  foodDays?: number;
+  /**
    * Kdo výpravu poslal (`MarketArrival.by` – vesničané, správce `steward`, kovář, ves partnera);
    * chybí = hráč (nebo příjezd z doby před příznakem).
    */
@@ -338,6 +344,17 @@ export interface VillageMarket {
    * v roce, návrh Clauda); chybí = ještě žádný.
    */
   merchantsYear?: number;
+}
+
+/** Mýto vsi za herní rok (`VillageState.toll`). */
+export interface VillageToll {
+  year: number;
+  /** Vybráno mincí. */
+  coins: number;
+  /** Karavan, které zaplatily. */
+  paid: number;
+  /** Karavan, které se kvůli mýtu otočily. */
+  turned: number;
 }
 
 /**

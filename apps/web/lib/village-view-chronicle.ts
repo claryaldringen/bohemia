@@ -1786,6 +1786,11 @@ export function chronicleText(event: ChronicleEvent, villageName: string, seed?:
     case 'merchants-arrived':
       // cizí kupci na stezce (markets.md – Rozhodnutí plánu 4, bod 5)
       return merchantsArrivedText(event);
+    case 'toll-paid':
+      // mýto dálkové karavany (markets.md – Mýto a cesty karavan) – první v roce
+      return `Karavana kupců zaplatila mýto ${coinsText(event.coins)}.`;
+    case 'caravan-turned':
+      return `Karavana kupců se otočila a jela jinudy – mýto ${coinsText(event.coins, 'nominative')} jí bylo moc.`;
     case 'market-held':
       return marketHeldText(event);
     case 'market-departed':

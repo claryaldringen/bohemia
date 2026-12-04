@@ -129,6 +129,13 @@ export interface VillageRepository {
    */
   readonly discoveriesOf?: (settlementId: string) => Promise<DiscoveryYears | null>;
   /**
+   * Den prvního kroku světa dálkových karavan (`caravan_world.started_day` – plán mostů, Rozhodnutí
+   * plánu 11); svět karavan ještě nejede → null. Ptá se ves se zastávkami stezky, která kupce ještě
+   * nemá ze schránky (`updateVillage` – převod `merchant-caravans`). Chybí (testy jádra, kalibrace) –
+   * kupci dál podle jízdního řádu.
+   */
+  readonly caravanStartDay?: () => Promise<number | null>;
+  /**
    * Schránka vsí (inbox.ts) – patří k úložišti vsí, protože zápis do ní zvedá verzi vsi a dopočet
    * (`updateVillage`) z ní musí číst vždy; každý dopočet přes úložiště ji tak má.
    */

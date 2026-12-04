@@ -10,8 +10,12 @@
 // jediný odchod lidí ze světa kromě smrti (markets.md – Rozhodnutí plánu 5, bod 7).
 // Příjezd i pobyt (mutují stav jako kroky dne) počítá jen ze stavu vsi a dne, takže výsledek
 // nezávisí na kouscích dopočtu.
+// Kupci jen z dálkových karavan (plán mostů – Rozhodnutí plánu 11 a 23; Martin 4. 12. 2026: „budou
+// se zastavovat v každé vsi na trase“): od dne `merchantsFromInbox` přijede kupec jen se zápisem
+// schránky `merchants-arrive` (`caravanMerchantsArrive`), dny před ním dál podle jízdního řádu.
+// Mýto zaplacené karavanou přijde zápisem `toll-paid` (`tollPaid`), otočení `caravan-turned`.
 import { dateOfDayIndex } from '../../calendar';
-import { MARKET, MERCHANTS } from '../rules';
+import { CARAVANS, FOOD_NEED_KG_PER_YEAR, MARKET, MERCHANTS } from '../rules';
 import { newMarket } from './coin-rate';
 import type {
   ChronicleEvent,
@@ -19,9 +23,10 @@ import type {
   TradeGoods,
   VillageMarket,
   VillageState,
+  VillageToll,
 } from '../types';
 import { COIN_GOOD, GOLD_GOOD, TRADE_GOODS } from './goods';
-import { merchantVisits } from './merchant-plan';
+import { merchantVisits, nextMerchantVisit } from './merchant-plan';
 import { initialPrice, priceOf } from './market-prices';
 
 /**
@@ -55,52 +60,151 @@ export function merchantDemand(
 }
 
 /**
- * Cizí kupci, kteří dnes přijeli (mutuje stav – krok dne po událostech schránky a před tržním dnem):
- * za každý příjezd plánu `merchantVisits` jeden kupec se zbrojí a seznamem, bez mincí (platí z měšce
- * bez dna – markets.md, Měšec kupců bez dna, bod 1). Trh vznikne, chybí-li; kupec na něm stojí
- * v pořadí příjezdu a má pobyt na den (`extendMerchants`), poznámka jde do paměti příjezdů
- * (posledních `MARKET.report.traders` – technický strop paměti vsi, ne pravidlo hry). Vrací zápis
- * kroniky `merchants-arrived` – jen za první příjezd v herním roce (`VillageMarket.merchantsYear`;
- * návrh Clauda: na křižovatce by kupci kroniku zaplnili). Klíč, který na trhu už stojí, se znovu
- * nezaloží; ves bez zastávek stezky se nezmění.
+ * Kupci z jízdního řádu dnes – jen dny před převodem na karavany (`merchantsFromInbox`; chybí =
+ * vždy jízdní řád).
+ */
+function scheduledToday(state: VillageState, day: number): boolean {
+  return state.merchantsFromInbox === undefined || day < state.merchantsFromInbox;
+}
+
+/**
+ * Cizí kupci, kteří dnes přijeli podle jízdního řádu (mutuje stav – krok dne po událostech schránky
+ * a před tržním dnem): za každý příjezd plánu `merchantVisits` jeden kupec (`addMerchant`) – jen
+ * v dny před převodem na karavany (`merchantsFromInbox`), od něj kupci přijíždějí jen ze schránky
+ * (`caravanMerchantsArrive`). Klíč, který na trhu už stojí, se znovu nezaloží; ves bez zastávek
+ * stezky se nezmění.
  */
 export function merchantsArrive(state: VillageState, day: number): ChronicleEvent[] {
+  if (!scheduledToday(state, day)) return [];
   const events: ChronicleEvent[] = [];
   for (const { key } of merchantVisits(state.merchantStops ?? [], day, day)) {
-    if (state.market?.visitors.some((v) => v.key === key)) continue;
-    const market = (state.market ??= newMarket());
-    const sells: TradeGoods = { ...MERCHANTS.goods };
-    const buys: TradeGoods = { ...MERCHANTS.wants };
-    market.visitors.push({
-      key,
-      fromVillageId: '',
-      fromName: '',
-      order: market.nextOrder++,
-      arrivedDay: day,
-      lastDay: day,
-      travelDays: 0,
-      goods: { ...sells },
-      horses: [],
-      wants: { ...buys },
-      sold: {},
-      bought: {},
-      boughtHorses: [],
-      merchant: true,
-    });
-    market.arrivals.push({
-      name: '',
-      day,
-      goods: TRADE_GOODS.filter((good) => (sells[good] ?? 0) > 0),
-      merchants: true,
-    });
-    const excess = market.arrivals.length - MARKET.report.traders;
-    if (excess > 0) market.arrivals.splice(0, excess);
-    const { year } = dateOfDayIndex(day);
-    if (market.merchantsYear === year) continue;
-    market.merchantsYear = year;
-    events.push({ day, kind: 'merchants-arrived', sells, buys });
+    events.push(...addMerchant(state, day, key));
   }
   return events;
+}
+
+/**
+ * Kupci dálkové karavany `key` vjeli na mapu vsi (zápis schránky `merchants-arrive` – plán mostů,
+ * Rozhodnutí plánu 1, 8 a 23): tržní den jako u kupce z jízdního řádu (`addMerchant`) a k seznamu
+ * obilí pro lidi karavany na `foodDays` dní cesty do další vsi (`caravanFoodWants`). Jen od dne
+ * převodu (`merchantsFromInbox`) – dny před ním mají kupce z jízdního řádu, ať nepřijedou dvakrát;
+ * ves bez převodu zápis přeskočí.
+ */
+export function caravanMerchantsArrive(
+  state: VillageState,
+  day: number,
+  key: string,
+  foodDays: number,
+): ChronicleEvent[] {
+  if (scheduledToday(state, day)) return [];
+  return addMerchant(state, day, key, foodDays);
+}
+
+/**
+ * Obilí, které kupec dálkové karavany shání na `foodDays` dní cesty (markets.md – Karavana jí; plán
+ * mostů – Rozhodnutí plánu 8): lidé karavany (`CARAVANS.people`) jedí jako dospělí ve vsi
+ * (`FOOD_NEED_KG_PER_YEAR.adult`). Seno pro tažná zvířata trh nezná (není zbožím trhu) – mají ho ze
+ * zásob z domova jako všechno, co nekoupí (Rozhodnutí plánu 8). Žádné dny – nic.
+ */
+export function caravanFoodWants(foodDays: number): TradeGoods {
+  const grain = ((CARAVANS.people * FOOD_NEED_KG_PER_YEAR.adult) / 365) * foodDays;
+  return grain > 0 ? { grain } : {};
+}
+
+/**
+ * Jeden cizí kupec na trhu vsi (mutuje stav): se zbrojí a seznamem, bez mincí (platí z měšce bez
+ * dna – markets.md, Měšec kupců bez dna, bod 1); kupec karavany (`foodDays`) shání navíc obilí na
+ * cestu. Trh vznikne, chybí-li; kupec na něm stojí v pořadí příjezdu a má pobyt na den
+ * (`extendMerchants`), poznámka jde do paměti příjezdů (posledních `MARKET.report.traders` –
+ * technický strop paměti vsi, ne pravidlo hry). Vrací zápis kroniky `merchants-arrived` – jen za
+ * první příjezd v herním roce (`VillageMarket.merchantsYear`; návrh Clauda: na křižovatce by kupci
+ * kroniku zaplnili). Klíč, který na trhu už stojí, se znovu nezaloží.
+ */
+function addMerchant(
+  state: VillageState,
+  day: number,
+  key: string,
+  foodDays?: number,
+): ChronicleEvent[] {
+  if (state.market?.visitors.some((v) => v.key === key)) return [];
+  const market = (state.market ??= newMarket());
+  const sells: TradeGoods = { ...MERCHANTS.goods };
+  const buys: TradeGoods = {
+    ...MERCHANTS.wants,
+    ...(foodDays === undefined ? {} : caravanFoodWants(foodDays)),
+  };
+  market.visitors.push({
+    key,
+    fromVillageId: '',
+    fromName: '',
+    order: market.nextOrder++,
+    arrivedDay: day,
+    lastDay: day,
+    travelDays: 0,
+    goods: { ...sells },
+    horses: [],
+    wants: { ...buys },
+    sold: {},
+    bought: {},
+    boughtHorses: [],
+    merchant: true,
+    ...(foodDays === undefined ? {} : { foodDays }),
+  });
+  market.arrivals.push({
+    name: '',
+    day,
+    goods: TRADE_GOODS.filter((good) => (sells[good] ?? 0) > 0),
+    merchants: true,
+  });
+  const excess = market.arrivals.length - MARKET.report.traders;
+  if (excess > 0) market.arrivals.splice(0, excess);
+  const { year } = dateOfDayIndex(day);
+  if (market.merchantsYear === year) return [];
+  market.merchantsYear = year;
+  return [{ day, kind: 'merchants-arrived', sells, buys }];
+}
+
+/** Mýto vsi za rok dne `day` – nový rok začne od nuly (mutuje stav). */
+function tollOfYear(state: VillageState, day: number): VillageToll {
+  const { year } = dateOfDayIndex(day);
+  if (state.toll?.year !== year) state.toll = { year, coins: 0, paid: 0, turned: 0 };
+  return state.toll;
+}
+
+/**
+ * Dálková karavana zaplatila mýto `coins` mincí (zápis schránky `toll-paid` – markets.md, Mýto
+ * a cesty karavan; plán mostů – Rozhodnutí plánu 5 a 7): mince přibudou vsi (vznikají z měšce kupců
+ * bez dna) a mýtu roku (`VillageState.toll`). Kronika `toll-paid` jen za první v herním roce.
+ */
+export function tollPaid(state: VillageState, day: number, coins: number): ChronicleEvent[] {
+  const toll = tollOfYear(state, day);
+  const first = toll.paid === 0;
+  state.toll = { ...toll, coins: toll.coins + coins, paid: toll.paid + 1 };
+  if (coins > 0) state.coins = (state.coins ?? 0) + coins;
+  return first ? [{ day, kind: 'toll-paid', coins }] : [];
+}
+
+/**
+ * Dálková karavana se kvůli mýtu `coins` mincí otočila (zápis schránky `caravan-turned` – plán mostů,
+ * Rozhodnutí plánu 5): jen počet otočených v mýtu roku a kronika `caravan-turned` za první v roce.
+ */
+export function caravanTurned(state: VillageState, day: number, coins: number): ChronicleEvent[] {
+  const toll = tollOfYear(state, day);
+  const first = toll.turned === 0;
+  state.toll = { ...toll, turned: toll.turned + 1 };
+  return first ? [{ day, kind: 'caravan-turned', coins }] : [];
+}
+
+/**
+ * Den příštích kupců z jízdního řádu, který ves zná (zpráva o vsi, panel dvorce): jen příjezd před
+ * převodem na karavany (`merchantsFromInbox`) – kdy přijede karavana, ves předem neví. Ves bez
+ * zastávek nebo bez příjezdu – null.
+ */
+export function nextScheduledMerchants(state: VillageState, day: number): number | null {
+  const stops = state.merchantStops ?? [];
+  if (stops.length === 0 || !scheduledToday(state, day)) return null;
+  const visit = nextMerchantVisit(stops, day);
+  return visit && scheduledToday(state, visit.day) ? visit.day : null;
 }
 
 /**

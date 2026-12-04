@@ -771,6 +771,16 @@ export type ChronicleEvent = { day: number } & (
    * před 27. 11. 2026 mají navíc pole `coins` (60), které nic nečte.
    */
   | { kind: 'merchants-arrived'; sells: TradeGoods; buys: TradeGoods }
+  /**
+   * Dálková karavana zaplatila mýto `coins` mincí (markets.md – Mýto a cesty karavan; plán mostů –
+   * Rozhodnutí plánu 5) – jen první v herním roce (`VillageState.toll`).
+   */
+  | { kind: 'toll-paid'; coins: number }
+  /**
+   * Dálková karavana se kvůli mýtu `coins` mincí otočila a jela jinudy (plán mostů – Rozhodnutí
+   * plánu 5) – jen první v herním roce (`VillageState.toll`).
+   */
+  | { kind: 'caravan-turned'; coins: number }
   /** Tržní den – co ves na svém trhu prodala a koupila (markets.md – Pravidla 3 a 5). */
   | { kind: 'market-held'; sold: TradeGoods; bought: TradeGoods }
   /**

@@ -184,3 +184,115 @@ describe('zastávky kupců při načtení vsi', () => {
     expect(stored(villages, id)).toStrictEqual({ ...before, merchantStops: [STOP] });
   });
 });
+
+/** Úložiště zná den prvního kroku světa karavan `start`; vrací, kolikrát se ptalo. */
+function caravansFrom(villages: InMemoryVillages, start: number | null): { asked: number } {
+  const counter = { asked: 0 };
+  villages.caravanStartDay = async () => {
+    await Promise.resolve();
+    counter.asked++;
+    return start;
+  };
+  return counter;
+}
+
+/** Zápis světa karavan do schránky vsi – kupci karavany `key` vjeli na mapu v den `day`. */
+async function caravanArrives(
+  villages: InMemoryVillages,
+  id: string,
+  day: number,
+  key: string,
+): Promise<void> {
+  await villages.inbox.post({
+    villageId: id,
+    day,
+    ref: `${key}:0,0:${id}:arrive`,
+    body: { kind: 'merchants-arrive', key, foodDays: 2 },
+  });
+}
+
+const merchantKeys = (state: VillageState): string[] =>
+  (state.market?.visitors ?? []).filter((v) => v.merchant).map((v) => v.key);
+
+describe('kupci jen z karavan – převod merchant-caravans při načtení vsi', () => {
+  it('ves pozadu: jízdní řád do dne prvního kroku světa, od něj jen ze schránky – každý kupec jednou', async () => {
+    const { villages, id } = await village();
+    answering(villages, [STOP]);
+    const start = VISIT.day + 1;
+    const counter = caravansFrom(villages, start);
+    // karavana vjela v den prvního kroku a o tři dny později; ves je pořád den před kupci
+    await caravanArrives(villages, id, start, 'caravan:503:1');
+    await caravanArrives(villages, id, start + 3, 'caravan:503:2');
+    const state = await load(villages, id, start + 5);
+    expect(state.merchantsFromInbox).toBe(start);
+    // kupec jízdního řádu (den před převodem) a dva z karavan, žádný dvakrát
+    expect(arrivals(state)).toEqual([VISIT.day]);
+    expect(state.market?.arrivals.filter((a) => a.merchants).map((a) => a.day)).toEqual([
+      VISIT.day,
+      start,
+      start + 3,
+    ]);
+    expect(counter.asked).toBe(1);
+    // převedená ves se už neptá a převod se nemění
+    await load(villages, id, start + 40);
+    expect(counter.asked).toBe(1);
+    expect(stored(villages, id).merchantsFromInbox).toBe(start);
+  });
+
+  it('ves napřed: den převodu je den po jejím posledním dni – jízdní řád už spočítaných dnů platí', async () => {
+    const { villages, id } = await village();
+    answering(villages, [STOP]);
+    await load(villages, id, VISIT.day + 2);
+    caravansFrom(villages, VISIT.day - 30);
+    const state = await load(villages, id, VISIT.day + 2);
+    expect(state.merchantsFromInbox).toBe(VISIT.day + 3);
+    expect(arrivals(state)).toEqual([VISIT.day]);
+    // jízdní řád po převodu nic nepřiveze
+    const later = nextMerchantVisit([STOP], VISIT.day + 3)!;
+    const after = await load(villages, id, later.day + 1);
+    expect(merchantKeys(after)).toEqual([]);
+    expect(after.market?.arrivals.filter((a) => a.merchants).map((a) => a.day)).toEqual([
+      VISIT.day,
+    ]);
+  });
+
+  it('svět karavan ještě nejede (null): jízdní řád dál, ptá se při každém načtení znovu', async () => {
+    const { villages, id } = await village();
+    answering(villages, [STOP]);
+    const counter = caravansFrom(villages, null);
+    const state = await load(villages, id, VISIT.day);
+    expect(state).not.toHaveProperty('merchantsFromInbox');
+    expect(arrivals(state)).toEqual([VISIT.day]);
+    await load(villages, id, VISIT.day + 1);
+    expect(counter.asked).toBe(2);
+  });
+
+  it('ves bez zastávek ani s nezjištěnými se na svět karavan neptá a nepřevede', async () => {
+    for (const answer of [[], null]) {
+      const { villages, id } = await village();
+      answering(villages, answer);
+      const counter = caravansFrom(villages, DAY);
+      expect(await load(villages, id, DAY + 3)).not.toHaveProperty('merchantsFromInbox');
+      expect(counter.asked).toBe(0);
+    }
+  });
+
+  it('dopočet po kouscích přes převod a příjezd karavany = vcelku', async () => {
+    const start = VISIT.day + 1;
+    const run = async (days: readonly number[]): Promise<VillageState> => {
+      const { villages, id } = await village();
+      answering(villages, [STOP]);
+      caravansFrom(villages, start);
+      await caravanArrives(villages, id, start + 2, 'caravan:503:7');
+      let state = stored(villages, id);
+      for (const day of days) state = await load(villages, id, day);
+      return state;
+    };
+    const whole = await run([start + 10]);
+    expect(await run([start, start + 2, start + 10])).toStrictEqual(whole);
+    expect(whole.market?.arrivals.filter((a) => a.merchants).map((a) => a.day)).toEqual([
+      VISIT.day,
+      start + 2,
+    ]);
+  });
+});

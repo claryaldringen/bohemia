@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { InMemoryVillages } from '../../../../application/__tests__/in-memory-villages';
-import { coinsOfWorld } from '../../../../application/__tests__/market-world';
+import {
+  caravanArrivalDays,
+  caravanMerchantEvents,
+  coinsOfWorld,
+} from '../../../../application/__tests__/market-world';
 import { dateOfDayIndex } from '../../../calendar';
 import { trailStops } from '../../../world';
 import { goldenWorld, YEAR } from '../../core/__tests__/village-golden-fixture';
@@ -19,12 +23,12 @@ import type {
 import { ARMS_GOODS, COIN_GOOD, TRADE_GOODS, isPeopleGood } from '../goods';
 import { coinPriceOf, initialPrice } from '../market-prices';
 import { departMarket } from '../market-trip';
-import { merchantVisits } from '../merchant-plan';
 import { addGood, villageGoodStock } from '../trade';
 import { villageReport } from '../village-report';
 
 // Tři roky trhu s cizími kupci a mincemi (markets.md – Co se ověří, plán 4): ves T na kupecké
-// stezce (zastávka kupců z kostry světa jako při načtení vsi – `trailStops`; obilí, med, vosk
+// stezce (zastávka z kostry světa jako při načtení vsi – `trailStops`; kupci jen z dálkových karavan
+// světa v paměti – `caravanMerchantEvents`, plán mostů – Úloha 6; obilí, med, vosk
 // a kožešiny nad potřebou, objednaný meč) a ves S bez stezky s okolím, kde je T sousedem. Obě po
 // dnech, pošta mezi nimi po každém dni jako události schránky (vzor market-neighbours-years). S třikrát
 // do roka pošle výpravu hráče (`departMarket` s kontrolami `checkMarketTrip`) na den kupců v T
@@ -36,9 +40,13 @@ import { villageReport } from '../village-report';
 const DAYS = 3 * YEAR;
 const REFRESH = 30;
 const CHUNK = 90;
-/** Políčko světa 1, kterým vede jedno spojení stezky (jako steward-son.test.ts) – jedna zastávka. */
+/**
+ * Políčko světa 1, kterým vede jedno spojení stezky – jedna zastávka – a jezdí jím dálkové karavany
+ * (≈ 15 ročně; dřívější políčko 7,−1 leží na vedlejší stezce, kudy žádná karavana nejede – plán
+ * mostů, Rozhodnutí plánu 23).
+ */
 const WORLD_SEED = 1;
-const TRAIL_CELL = { x: 7, y: -1 };
+const TRAIL_CELL = { x: -10, y: 0 };
 /** Šum plovoucí čárky u zboží v kg. */
 const EPS = 1e-6;
 const TARGET: MarketTarget = {
@@ -162,6 +170,9 @@ describe('trh s cizími kupci a mincemi po tři roky (markets.md – Co se ově�
     const end = start + DAYS;
     const stops = trailStops(WORLD_SEED, TRAIL_CELL);
     expect(stops).toHaveLength(1);
+    // kupci jen z karavan od prvního dne (převod `merchantsFromInbox`) – zápisy světa karavan
+    const caravanEvents = await caravanMerchantEvents(WORLD_SEED, TRAIL_CELL, 't', start + 1, end);
+    const caravanDays = caravanArrivalDays(caravanEvents);
 
     // T: obilí nad pojistku dvou let (med se prodává jen z obilí nad ní), med, vosk a kožešiny nad
     // potřebou, zastávka kupců a objednaný meč
@@ -171,6 +182,7 @@ describe('trh s cizími kupci a mincemi po tři roky (markets.md – Co se ově�
     addGood(t0, 'wax', 30, start);
     addGood(t0, 'furs', 80, start);
     t0.merchantStops = structuredClone(stops);
+    t0.merchantsFromInbox = start + 1;
     t0.armsOrder = { swords: 1 };
     // S: tatáž zlatá ves s jiným seedem, zásoba na deset výprav a 240 mincí
     const s0 = structuredClone(world.start);
@@ -189,18 +201,26 @@ describe('trh s cizími kupci a mincemi po tři roky (markets.md – Co se ově�
     s0.news = [{ villageId: 't', name: 'Trhovka', report: villageReport(t0, start) }];
 
     // výpravy S: na první tři dny kupců v každém herním roce, odeslané den předem
-    const visits = merchantVisits(stops, start + 2, end - 3);
+    const visits = caravanDays.filter((day) => day >= start + 2 && day <= end - 3);
     const byYear = new Map<number, number[]>();
-    for (const { day } of visits) {
+    for (const day of visits) {
       const { year } = dateOfDayIndex(day);
       byYear.set(year, [...(byYear.get(year) ?? []), day]);
     }
     const departures = new Set(
       [...byYear.values()].flatMap((d) => d.slice(0, 3).map((x) => x - 1)),
     );
-    expect(departures.size).toBe(10);
+    // karavany světa v paměti (14–16 ročně, dřív 4 průjezdy jízdního řádu) – první tři dny kupců
+    // ve čtyřech herních rocích tří let, v posledním jen jeden před koncem (dřív 10)
+    expect(departures.size).toBe(11);
 
-    const t: Side = { id: 't', name: 'Trhovka', state: t0, pending: [], events: [] };
+    const t: Side = {
+      id: 't',
+      name: 'Trhovka',
+      state: t0,
+      pending: [...caravanEvents],
+      events: [...caravanEvents],
+    };
     const s: Side = { id: 's', name: 'Studánka', state: s0, pending: [], events: [] };
     const sides = [t, s];
     const villages = new InMemoryVillages();
@@ -306,7 +326,7 @@ describe('trh s cizími kupci a mincemi po tři roky (markets.md – Co se ově�
         if (JSON.stringify(now) !== JSON.stringify(before)) trading++;
         seen.set(key, now);
       }
-      const arrived = merchantVisits(stops, day, day).length;
+      const arrived = caravanDays.filter((d) => d === day).length;
       arrivals += arrived;
       const before = merchantPurses(tPrev);
       const after = merchantPurses(tNext);
@@ -325,7 +345,8 @@ describe('trh s cizími kupci a mincemi po tři roky (markets.md – Co se ově�
         if (good === COIN_GOOD) continue;
         const out = flow[good] ?? 0;
         const noise = EPS * Math.max(1, gross[good] ?? 0);
-        const merchantsBuy = good in MERCHANTS.wants;
+        // kupci karavan kupují i obilí na cestu (`caravanFoodWants`)
+        const merchantsBuy = good in MERCHANTS.wants || good === 'grain';
         const merchantsSell = (ARMS_GOODS as readonly TradeGood[]).includes(good);
         if (merchantsToday === 0 || (!merchantsBuy && !merchantsSell)) {
           expect(Math.abs(out), `${good} den ${day - start}`).toBeLessThan(noise);
@@ -437,13 +458,13 @@ describe('trh s cizími kupci a mincemi po tři roky (markets.md – Co se ově�
     expect(hostCoinsPaid).toBe(sword?.paid ?? 0);
     expect(t.state.arms ?? {}).toEqual(sword ? { swords: 1 } : {});
     // zbroj ve vsích je jen ta od kupců (všechny výpravy jsou doma)
-    expect(trips.size).toBe(10);
-    expect(tripResults).toHaveLength(10);
+    expect(trips.size).toBe(11);
+    expect(tripResults).toHaveLength(11);
     const armsOf = (x: VillageState): number =>
       ARMS_GOODS.reduce((n, good) => n + (x.arms?.[good] ?? 0), 0);
     expect(armsOf(t.state) + armsOf(s.state)).toBe(armsFromMerchants);
     expect(hungerDeaths).toBe(0);
-    expect(arrivals).toBe(merchantVisits(stops, start + 1, end).length);
+    expect(arrivals).toBe(caravanDays.filter((d) => d > start && d <= end).length);
 
     // dopočet po kouscích: události schránek z denní pošty se přehrají, každá ves po 90 dnech
     // (S i ve dny svých výprav – akce hráče ves dopočítá k dnešku) s uložením a načtením

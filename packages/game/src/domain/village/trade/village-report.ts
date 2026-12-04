@@ -3,7 +3,7 @@
 // Čistá funkce, stav nemění.
 import { ownCraftsmanWorks } from '../crafts/craft-buying';
 import { MARKET } from '../rules';
-import { nextMerchantVisit } from './merchant-plan';
+import { nextScheduledMerchants } from './merchants';
 import type { Craft, VillageReport, VillageState } from '../types';
 
 /** Řemesla ve zprávě v pevném pořadí. */
@@ -24,14 +24,15 @@ export function roughCount(n: number): number {
 export function villageReport(state: VillageState, day: number): VillageReport {
   const arrivals = [...(state.market?.arrivals ?? [])].reverse();
   const traders = arrivals.sort((a, b) => b.day - a.day).slice(0, MARKET.report.traders);
-  // den příštích kupců – ves bez zastávek stezky nebo bez příjezdu do konce světa ho nezná
-  const merchants = state.merchantStops ? nextMerchantVisit(state.merchantStops, day) : null;
+  // den příštích kupců – ves bez zastávek stezky, bez příjezdu do konce světa nebo s kupci jen
+  // z karavan (`merchantsFromInbox` – kdy karavana přijede, ves předem neví) ho nezná
+  const merchants = nextScheduledMerchants(state, day);
   return {
     day,
     people: roughCount(state.people.length),
     houses: roughCount(state.dwellings.filter((d) => d.builtDay <= day).length),
     crafts: REPORT_CRAFTS.filter((craft) => ownCraftsmanWorks(state, craft)),
     traders,
-    ...(merchants ? { merchants: merchants.day } : {}),
+    ...(merchants !== null ? { merchants } : {}),
   };
 }

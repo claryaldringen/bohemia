@@ -150,7 +150,7 @@ describe('VillageInbox (Drizzle)', () => {
     expect(await db.select().from(schema.villageInbox)).toHaveLength(0);
   });
 
-  it('pruneUsed smaže jen snímky okolí a zprávy bez nákladu vsi do dne včetně, verzi nezvedá, ref jde zapsat znovu', async () => {
+  it('pruneUsed smaže jen snímky okolí, zprávy bez nákladu a zápisy karavan vsi do dne včetně, verzi nezvedá, ref jde zapsat znovu', async () => {
     const nearby = (day: number): NewVillageEvent => ({
       villageId,
       day,
@@ -199,12 +199,31 @@ describe('VillageInbox (Drizzle)', () => {
           result: { key: 'market:b:1', sold: {}, bought: {}, unsold: {}, horses: [] },
         },
       },
+      // zápisy světa dálkových karavan (plán mostů – Úloha 6) – uložený den svět znovu nekrokuje
+      {
+        villageId,
+        day: DAY + 40,
+        ref: `caravan:601:1:0,0:${villageId}:arrive`,
+        body: { kind: 'merchants-arrive', key: 'caravan:601:1', foodDays: 2 },
+      },
+      {
+        villageId,
+        day: DAY + 40,
+        ref: `caravan:601:1:0,0:${villageId}:toll`,
+        body: { kind: 'toll-paid', key: 'caravan:601:1', coins: 3 },
+      },
+      {
+        villageId,
+        day: DAY + 50,
+        ref: `caravan:601:2:0,0:${villageId}:turned`,
+        body: { kind: 'caravan-turned', key: 'caravan:601:2', coins: 3 },
+      },
     ];
     for (const day of [DAY + 30, DAY + 60, DAY + 90]) await inbox.post(nearby(day));
     for (const message of messages) await inbox.post(message);
     await inbox.post(event('jina', DAY + 30));
     const version = (await villages.find(villageId))!.version;
-    expect(await inbox.pruneUsed(villageId, DAY + 60)).toBe(4);
+    expect(await inbox.pruneUsed(villageId, DAY + 60)).toBe(7);
     const left = await inbox.pending(villageId, -1, DAY + 365);
     expect(left.map((e) => [e.body.kind, e.day])).toEqual([
       ['market-result', DAY + 20],

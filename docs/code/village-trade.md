@@ -767,6 +767,33 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
     mapy už cestou a do založené vsi je přenese příjezd se správcem (`stewardArrival`) i založení
     hráčem (`settleJourney`) – dopočet přes příjezd po kouscích dá totéž co vcelku. Paměť vsí
     (`cachedVillages`) port předá z úložiště.
+  - **Kupci jen z karavan** (plán mostů 2026-12-04 – Úloha 6, Rozhodnutí plánu 8, 11 a 23; Martin 4. 12. 2026: „budou se zastavovat v každé vsi na trase“): od dne `VillageState.merchantsFromInbox`
+    přijede kupec jen se zápisem schránky `merchants-arrive` (`caravanMerchantsArrive` – klíč karavany,
+    `MarketVisitor.foodDays`), jízdní řád (`merchantVisits` v `merchantsArrive`) platí jen pro dny před
+    ním; ves bez převodu zápis přeskočí (kupce má z jízdního řádu), ves bez `merchantsFromInbox` žije
+    bit po bitu jako dřív. Převod načtení `merchant-caravans` (`withMerchantCaravans`, konec
+    `VILLAGE_MIGRATIONS`): ves se zastávkami (`merchantStops` neprázdné) dostane
+    `merchantsFromInbox = max(lastDay + 1, startDay)`, kde `startDay` je den prvního kroku světa
+    karavan (`caravan_world.started_day`, port `VillageRepository.caravanStartDay` – `updateVillage`
+    se ptá jen vsi se zastávkami bez převodu, jednou za volání; null = svět ještě nejede, jízdní řád
+    dál). Ves pozadu tak dostane kupce přes den převodu právě jednou; ves, která dny od `startDay`
+    spočítala ještě podle jízdního řádu, má převod den po svém posledním dni (zápis karavany pro
+    takový den připadne na nespočítaný den – kupec ten den může přijet dvakrát, jen jednou při
+    převodu). Den příštích kupců (zpráva o vsi, panel dvorce – `nextScheduledMerchants`) zná ves jen
+    z jízdního řádu před převodem – kdy přijede karavana, předem neví.
+    **Jídlo karavany:** kupec karavany shání k `MERCHANTS.wants` obilí pro lidi karavany na `foodDays`
+    dní (`caravanFoodWants` – `CARAVANS.people` × `FOOD_NEED_KG_PER_YEAR.adult` ÷ 365 × dny). Seno
+    zvířat trh nezná (není zbožím trhu) – zvířata ho mají ze zásob z domova jako všechno, co kupec
+    nekoupí (Rozhodnutí plánu 8). Mincovní fáze obchoduje po celých mincích, takže jídlo na krátkou
+    cestu (3 dny ≈ 12 kg obilí – pod minci) kupec nekoupí, na dlouhou (30 dní ≈ 118 kg) ano. **Dopad:** kupci stojí ve vsi tolikrát, kolik
+    karavan mapou projede (tok karavan) – ves na hlavní trase (světa 1 políčko −10,0: 14–16 ročně)
+    častěji než dřív 4×, ves na vedlejší stezce (7,−1: 0) vůbec; nic se nevyrovnává.
+    Zápisy světa karavan (`merchants-arrive`, `toll-paid`, `caravan-turned`) maže po použití úklid
+    schránky (`PRUNED_INBOX_KINDS`, `inbox.pruneUsed` po `NEARBY_KEEP_DAYS`) – svět karavan uložený
+    den znovu nekrokuje, `ref` se tedy znovu nezapíše. Testy `trade/__tests__/market-caravans.test.ts`,
+    `application/__tests__/update-village-merchants.test.ts`; tříleté testy kupců
+    (`market-merchants-years`, `market-slaves-years`, `market-gold-years`) mají kupce ze světa karavan
+    v paměti (`caravanMerchantEvents` v `application/__tests__/market-world.ts`).
   - **Příjezd:** `merchantsArrive(state, day)` – krok dne po událostech schránky a před `marketDay`
     (village-core.md – Pořadí práce dne), takže kupec obchoduje už v den příjezdu. Za každý příjezd
     `merchantVisits(merchantStops, day, day)` založí návštěvníka trhu (trh vznikne, chybí-li):
@@ -930,8 +957,8 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
   - Testy `world/caravans/__tests__/` (`route`, `decide`, `departures`, `stream-fords`, `flow`).
 
 - **Karavany kupců – svět** (plán mostů 2026-12-04 – Úloha 5, Rozhodnutí plánu 1, 4–7, 9–11,
-  21–23; `application/step-caravans.ts`, port `application/caravans.ts`). Ves kupce ze schránky
-  zatím jen přeskočí – zdroj kupců se mění až Úlohou 6.
+  21–23; `application/step-caravans.ts`, port `application/caravans.ts`). Ves zápisy použije od
+  převodu `merchantsFromInbox` (Cizí kupci ve vsi – Kupci jen z karavan).
   - **Krok** `stepCaravans(deps, dnes)` – úloha světa workeru (`runWorldTasks`, vlastní ochrana
     proti chybě jako schránky účinků, jednou za minutu): den po dni od `caravan_world.day + 1` do
     dneška včetně – odjezdy dne (`caravanDepartures`, plán od brány podle toho, co kupci vědí),
@@ -959,8 +986,8 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
   - **Zápisy**: `ref` = `<klíč karavany>:<x,y>:<id vsi>:<druh>` – jedna zastávka, platba či otočení
     karavany na mapě; zápisy jdou do schránek před uložením světa (pád mezi nimi den zopakuje se
     stejnými `ref`). Den zápisu = den vjezdu (schránka ho posune na nespočítaný den vsi). Těla
-    `merchants-arrive`, `toll-paid`, `caravan-turned` v `core/inbox.ts` (`applyEvent` je zatím
-    přeskočí – použití Úloha 6).
+    `merchants-arrive`, `toll-paid`, `caravan-turned` v `core/inbox.ts` (`caravanMerchantsArrive`,
+    `tollPaid`, `caravanTurned` v `trade/merchants.ts`).
   - **Úložiště** (`packages/db/src/schema/merchant-caravan.ts`, migrace 0055, adaptér
     `createCaravanRepository`): `merchant_caravan` (klíč, celý stav jako jsonb), `caravan_world`
     (jeden řádek – `day`, `started_day` = den prvního kroku, od něj vsi kupce ze schránky –
@@ -988,7 +1015,11 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
   (`application/set-toll.ts`): celé číslo ≥ 0 (`INVALID_TOLL`), ves → sídlo, vrací ves; právo
   `ACTION_RIGHTS.setToll` = `war` (jen držitel, správce cizí vsi ne – návrh Clauda). Web: server
   action `setToll { villageId, coins }` (`app/game/actions/village.ts`, `setTollForPlayer`,
-  `parseSetTollInput`). Mýto zatím nic nevybírá – karavany a schránku řeší Úlohy 5 a 6.
+  `parseSetTollInput`). Zaplacené mýto přijde vybírající vsi zápisem schránky `toll-paid`
+  (`tollPaid` v `trade/merchants.ts`): mince přibudou vsi (vznikají – měšec kupců bez dna) a mýtu
+  roku `VillageState.toll` (`{ year, coins, paid, turned }`, nový rok od nuly); otočení
+  `caravan-turned` (`caravanTurned`) jen zvýší `turned`. Kronika `toll-paid` / `caravan-turned`
+  (`coins`) jen za první v herním roce.
   Testy `rules/__tests__/rules-merchants.test.ts`, `application/__tests__/set-toll.test.ts`,
   `settlement-repository.db.test.ts`.
 

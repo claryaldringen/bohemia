@@ -72,6 +72,11 @@ export interface VillageLoadContext {
   readonly merchantStops?: readonly MerchantStop[] | null;
   /** Roky novinek mapy (`VillageRepository.discoveriesOf`); chybí nebo null = neznámé. */
   readonly discoveries?: DiscoveryYears | null;
+  /**
+   * Den prvního kroku světa dálkových karavan (`VillageRepository.caravanStartDay`); chybí nebo null
+   * = svět karavan ještě nejede (kupci dál podle jízdního řádu).
+   */
+  readonly caravanStartDay?: number | null;
   readonly landscape: Landscape;
   readonly obstacles: ObstacleLayer;
 }
@@ -286,6 +291,14 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
     loadOnly: true,
     run: (s, ctx) => withDiscoveries(s, ctx.discoveries ?? null),
   },
+  // kupci jen z dálkových karavan (plán mostů – Rozhodnutí plánu 11 a 23) – den prvního kroku světa
+  // karavan zná úložiště
+  {
+    id: 'merchant-caravans',
+    since: '2026-12-04',
+    loadOnly: true,
+    run: (s, ctx) => withMerchantCaravans(s, ctx.caravanStartDay ?? null),
+  },
 ];
 
 /**
@@ -400,6 +413,19 @@ export function withMerchantStops(
 ): VillageState {
   if (stops === null || state.merchantStops !== undefined) return state;
   return { ...state, merchantStops: stops.map((stop) => ({ ...stop })) };
+}
+
+/**
+ * Kupci jen z dálkových karavan (plán mostů – Rozhodnutí plánu 11): ves se zastávkami stezky dostane
+ * den převodu `merchantsFromInbox = max(lastDay + 1, startDay)` – dny před ním (i už spočítané) mají
+ * kupce z jízdního řádu, od něj jen ze schránky (`merchants-arrive` zapisuje svět karavan od svého
+ * prvního dne `startDay`). Jen jednou; svět karavan neznámý (`null`), ves bez zastávek nebo se
+ * zastávkami ještě nezjištěnými – týž stav.
+ */
+export function withMerchantCaravans(state: VillageState, startDay: number | null): VillageState {
+  if (startDay === null || state.merchantsFromInbox !== undefined) return state;
+  if (!state.merchantStops?.length) return state;
+  return { ...state, merchantsFromInbox: Math.max(state.lastDay + 1, startDay) };
 }
 
 /**

@@ -120,3 +120,13 @@ describe('kronika – kupci a mince', () => {
     ]);
   });
 });
+
+describe('mýto dálkových karavan v kronice (plán mostů – Úloha 6)', () => {
+  it('zaplacené mýto a otočená karavana – první v roce', () => {
+    expect(text({ kind: 'toll-paid', coins: 1 })).toBe('Karavana kupců zaplatila mýto 1 minci.');
+    expect(text({ kind: 'toll-paid', coins: 5 })).toBe('Karavana kupců zaplatila mýto 5 mincí.');
+    expect(text({ kind: 'caravan-turned', coins: 2 })).toBe(
+      'Karavana kupců se otočila a jela jinudy – mýto 2 mince jí bylo moc.',
+    );
+  });
+});

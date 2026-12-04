@@ -38,6 +38,7 @@ import {
 } from '../fortification/state/refugees';
 import { markOrderReady } from '../trade/craft-orders';
 import { joinMarket } from '../trade/market';
+import { caravanMerchantsArrive, caravanTurned, tollPaid } from '../trade/merchants';
 import { receiveStranded } from '../trade/market-people';
 import { applyMarketResult } from '../trade/market-trip';
 import { applyNearby } from '../trade/nearby';
@@ -309,17 +310,18 @@ export type VillageEventBody =
    * Dálková karavana kupců vjela na mapu vsi (markets.md – Mýto a cesty karavan; plán mostů –
    * Rozhodnutí plánu 1, 8; zapisuje svět karavan `stepCaravans`): tržní den kupců s klíčem `key`
    * (`caravan:<rok vjezdu>:<i>`) a `foodDays` dní cesty do další vsi na její trase – na tolik chtějí
-   * obilí a seno. Použití Úloha 6 plánu (do té doby ves zápis jen přeskočí).
+   * obilí (`caravanMerchantsArrive`; ves před převodem `merchantsFromInbox` zápis přeskočí – kupce
+   * má z jízdního řádu).
    */
   | { kind: 'merchants-arrive'; key: string; foodDays: number }
   /**
-   * Karavana `key` zaplatila mýto `coins` mincí vybírající vsi (Rozhodnutí plánu 5 a 7). Použití
-   * Úloha 6 plánu.
+   * Karavana `key` zaplatila mýto `coins` mincí vybírající vsi (Rozhodnutí plánu 5 a 7) – mince
+   * přibudou vsi a mýtu roku (`tollPaid`).
    */
   | { kind: 'toll-paid'; key: string; coins: number }
   /**
    * Karavana `key` se kvůli mýtu `coins` otočila a jede jinudy (Rozhodnutí plánu 5) – jen pro panel
-   * mýta a kroniku. Použití Úloha 6 plánu.
+   * mýta a kroniku (`caravanTurned`).
    */
   | { kind: 'caravan-turned'; key: string; coins: number }
   /**
@@ -455,10 +457,11 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'nearby':
       return applyNearby(state, day, body.nearby);
     case 'merchants-arrive':
+      return caravanMerchantsArrive(state, day, body.key, body.foodDays);
     case 'toll-paid':
+      return tollPaid(state, day, body.coins);
     case 'caravan-turned':
-      // svět karavan už zapisuje, ves je použije až s kupci jen z karavan (plán mostů – Úloha 6)
-      return [];
+      return caravanTurned(state, day, body.coins);
     default:
       return unknownBody(body);
   }

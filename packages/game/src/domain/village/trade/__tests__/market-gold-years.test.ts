@@ -1,6 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { InMemoryVillages } from '../../../../application/__tests__/in-memory-villages';
-import { coinsOfWorld, goldOfWorld } from '../../../../application/__tests__/market-world';
+import {
+  caravanArrivalDays,
+  caravanMerchantEvents,
+  coinsOfWorld,
+  goldOfWorld,
+} from '../../../../application/__tests__/market-world';
 import { dateOfDayIndex, dayIndexOf } from '../../../calendar';
 import {
   CURRENT_LAYER_VERSIONS,
@@ -40,7 +45,6 @@ import { ARMS_GOODS, COIN_GOOD, GOLD_GOOD, TRADE_GOODS, isPeopleGood } from '../
 import { jewelleryMaterialG, jewelleryOf } from '../jewellery';
 import { coinPriceOf } from '../market-prices';
 import { departMarket } from '../market-trip';
-import { merchantVisits } from '../merchant-plan';
 import { villageGoodStock } from '../trade';
 import { villageReport } from '../village-report';
 
@@ -50,7 +54,8 @@ import { villageReport } from '../village-report';
 // 6 náplavů; test to ověří) s vloženou
 // obydlenou dílnou rýžovníka (muž 30 let se synem 14) a šperkaře (muž 35), 1. 1. 950 i mincovny
 // (muž 30) – řemeslníci vyučení (praxe 5 let, syn se učí od 10 let), jako po převodu `withCraftSkill`
-// –, a ves T na kupecké stezce (jedna zastávka z `trailStops`). Obě vyrostly ze stejné vsi
+// –, a ves T na kupecké stezce (jedna zastávka z `trailStops`, kupci jen z dálkových karavan světa
+// v paměti – `caravanMerchantEvents`, plán mostů – Úloha 6). Obě vyrostly ze stejné vsi
 // řízené správcem od 1. 3. 929 do 28. 2. 949 (zlatý přípravek je z roku 523 – mincovna je až od 950).
 // Obě po dnech od 1. 3. 949 do 31. 12. 951, pošta mezi nimi po každém dni jako události schránky
 // (vzor market-neighbours-years). G má T v okolí a na první den kupců každého herního roku pošle do T
@@ -71,7 +76,8 @@ const CHUNK = 90;
 const LANDSCAPE_SEED = 1;
 /** Políčko světa 1, kterým vede jedno spojení stezky (jako market-merchants-years) – jedna zastávka. */
 const WORLD_SEED = 1;
-const TRAIL_CELL = { x: 7, y: -1 };
+// políčko, kudy jezdí dálkové karavany (jako market-merchants-years)
+const TRAIL_CELL = { x: -10, y: 0 };
 /** Šum plovoucí čárky (kg, g). */
 const EPS = 1e-6;
 const YEAR_DAYS = 365.25;
@@ -339,11 +345,15 @@ interface RunSummary {
 async function runWorld(world: World, mint: boolean): Promise<RunSummary> {
   const stops = trailStops(WORLD_SEED, TRAIL_CELL);
   expect(stops).toHaveLength(1);
+  // kupci jen z karavan od prvního dne (převod `merchantsFromInbox`) – zápisy světa karavan
+  const caravanEvents = await caravanMerchantEvents(WORLD_SEED, TRAIL_CELL, 't', START + 1, END);
+  const caravanDays = caravanArrivalDays(caravanEvents);
 
   // T: obilí navíc a zastávka kupců
   const t0 = structuredClone(world.start);
   t0.storesKg += 20_000;
   t0.merchantStops = structuredClone(stops);
+  t0.merchantsFromInbox = START + 1;
   // G: tatáž ves s jiným seedem, obilí navíc, rýžovník se synem a šperkař; T v okolí
   const g0 = structuredClone(world.start);
   g0.seed += 1;
@@ -371,9 +381,9 @@ async function runWorld(world: World, mint: boolean): Promise<RunSummary> {
 
   // výpravy G: první a třetí den kupců každého herního roku, odeslané den předem (na trhu T jsou
   // v den kupců – jako market-merchants-years)
-  const visits = merchantVisits(stops, START + 2, END - 3);
+  const visits = caravanDays.filter((day) => day >= START + 2 && day <= END - 3);
   const byYear = new Map<number, number[]>();
-  for (const { day } of visits) {
+  for (const day of visits) {
     const { year } = dateOfDayIndex(day);
     byYear.set(year, [...(byYear.get(year) ?? []), day]);
   }
@@ -389,8 +399,8 @@ async function runWorld(world: World, mint: boolean): Promise<RunSummary> {
     name: 'Trhovka',
     landscape: world.plain,
     state: t0,
-    pending: [],
-    events: [],
+    pending: [...caravanEvents],
+    events: [...caravanEvents],
   };
   const g: Side = {
     id: 'g',
@@ -558,7 +568,7 @@ async function runWorld(world: World, mint: boolean): Promise<RunSummary> {
       stats.coinsGotByTrips += got;
       seen.set(key, now);
     }
-    const arrived = merchantVisits(stops, day, day).length;
+    const arrived = caravanDays.filter((d) => d === day).length;
     const before = merchantsOn(tPrev);
     const after = merchantsOn(tNext);
     const merchantsToday = before.merchants + arrived;
@@ -585,7 +595,8 @@ async function runWorld(world: World, mint: boolean): Promise<RunSummary> {
       if (good === COIN_GOOD) continue;
       const out = flow[good] ?? 0;
       const noise = EPS * Math.max(1, gross[good] ?? 0);
-      const merchantsBuy = good in MERCHANTS.wants;
+      // kupci karavan kupují i obilí na cestu (`caravanFoodWants`)
+      const merchantsBuy = good in MERCHANTS.wants || good === 'grain';
       const merchantsSell = (ARMS_GOODS as readonly TradeGood[]).includes(good);
       if (merchantsToday === 0 || (!merchantsBuy && !merchantsSell)) {
         expect(Math.abs(out), `${good} ${label}`).toBeLessThan(noise);

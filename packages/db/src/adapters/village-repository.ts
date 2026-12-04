@@ -18,7 +18,7 @@ import { createSettlementRepository } from './settlement-repository';
 import { createVillageHolds } from './village-holds';
 import { encodeVillageState, type EncodedVillageState } from './village-state-codec';
 import { storedVillageState, villageDerivedColumns } from './village-state-row';
-import { settlement, village, villageYear } from '../schema';
+import { caravanWorld, settlement, village, villageYear } from '../schema';
 
 type VillageRow = typeof village.$inferSelect;
 
@@ -144,7 +144,8 @@ function toStamp(row: Omit<VillageStamp, 'lastDay'> & { lastDay: number | null }
 /**
  * Drizzle adaptér portu VillageRepository – optimistické zamykání přes sloupec version. Sídlo
  * může mít víc vsí; první ves sídla zakládá `create` atomicky (zámek řádku sídla). Ze seedu světa
- * `worldSeed` jsou zastávky stezek (`merchantStopsOf`), roky novinek mapy (`discoveriesOf`) a řeky kostry k sousedům v okolí vsi
+ * `worldSeed` jsou zastávky stezek (`merchantStopsOf`), roky novinek mapy (`discoveriesOf`) a řeky kostry k sousedům v okolí vsi;
+ * den prvního kroku světa karavan (`caravanStartDay`) z `caravan_world`
  * (`nearbyRefresh`) – povinný na všech místech, kde se úložiště zakládá.
  */
 export function createVillageRepository(db: Database, worldSeed: number): VillageRepository {
@@ -206,6 +207,14 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
       if (!row) return null;
       const cell = row.x === null || row.y === null ? null : { x: row.x, y: row.y };
       return settlementMerchantStops(worldSeed, cell, row.skeleton);
+    },
+
+    async caravanStartDay(): Promise<number | null> {
+      const [row] = await db
+        .select({ startedDay: caravanWorld.startedDay })
+        .from(caravanWorld)
+        .limit(1);
+      return row?.startedDay ?? null;
     },
 
     async discoveriesOf(settlementId): Promise<DiscoveryYears | null> {

@@ -97,6 +97,11 @@ export class InMemoryVillages implements VillageRepository {
    * port chybí jako v kalibraci: ves zná novinky od prostředního roku.
    */
   discoveriesOf?: (settlementId: string) => Promise<DiscoveryYears | null>;
+  /**
+   * Den prvního kroku světa karavan (`VillageRepository.caravanStartDay`) – test ho dá jako úložiště
+   * v DB. Bez něj port chybí jako v kalibraci: kupci dál podle jízdního řádu.
+   */
+  caravanStartDay?: () => Promise<number | null>;
   private nextId = 1;
 
   async weatherSeedOf(settlementId: string): Promise<number | null> {

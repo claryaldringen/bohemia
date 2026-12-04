@@ -179,6 +179,7 @@ export async function updateVillage(
   let weatherSeed: number | null | undefined;
   let merchantStops: readonly MerchantStop[] | null | undefined;
   let discoveries: DiscoveryYears | null | undefined;
+  let caravanStartDay: number | null | undefined;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const record = await villages.find(villageId);
     if (record === null) return { ok: false, reason: NO_VILLAGE };
@@ -201,12 +202,30 @@ export async function updateVillage(
     if (villages.discoveriesOf && discoveries === undefined && needsDiscoveries(record.state)) {
       discoveries = await villages.discoveriesOf(record.settlementId);
     }
+    // den prvního kroku světa karavan (plán mostů – Rozhodnutí plánu 11) – ptá se jen ves se
+    // zastávkami stezky, která kupce ještě nemá ze schránky, a jednou za načtení
+    if (
+      villages.caravanStartDay &&
+      caravanStartDay === undefined &&
+      record.state.merchantsFromInbox === undefined &&
+      (record.state.merchantStops ?? merchantStops)?.length
+    ) {
+      caravanStartDay = await villages.caravanStartDay();
+    }
     // převody starších vsí (village-core.md – Převody starších vsí) – před dopočtem, ať se s nimi
     // už počítá; dopočet je projde znovu bez převodů jen pro načtení (už nic nezmění)
     const migrated = migrateVillage(record.state, {
       obstacles,
       landscape,
-      load: { today: day, weatherSeed, merchantStops, discoveries, landscape, obstacles },
+      load: {
+        today: day,
+        weatherSeed,
+        merchantStops,
+        discoveries,
+        caravanStartDay,
+        landscape,
+        obstacles,
+      },
     });
     // převod selhal při tomto načtení – ves jde dál, chyba se zapíše do logu
     for (const [key, what] of MIGRATION_FAILURES) {

@@ -25,7 +25,11 @@ import {
   homeVillage,
   marketVillage,
 } from '../../domain/village/trade/__tests__/market-fixtures';
+import type { VillageEvent } from '../../domain/village';
+import type { GridCell } from '../../domain/village/people/world-grid';
 import type { WorldStepDeps } from '../advance-world';
+import { stepCaravans } from '../step-caravans';
+import { CaravanInbox, InMemoryCaravans, caravanRow } from './in-memory-caravans';
 import { loadVillage } from '../load-village';
 import type { LandscapeSource } from '../settlements';
 import { InMemoryPlayerLock } from './in-memory-locks';
@@ -399,4 +403,50 @@ export function returnedOf(state: VillageState): MarketReturned[] {
 /** Krávy vsi. */
 export function cowsOf(state: VillageState): number {
   return state.livestock?.herds.cow ?? 0;
+}
+
+/**
+ * Svět dálkových karavan v paměti pro testy kupců (plán mostů – Úloha 6): jediné sídlo s vsí
+ * `villageId` na políčku `cell` světa `worldSeed` (stezka kostry, bez mýta, bez povodní sídla),
+ * ostatní mapy prázdné. Svět se rozjede v den `fromDay` (`stepCaravans` – první krok dopočte rok
+ * dozadu bez zápisů, ať jsou karavany na cestě jako v běžícím světě) a dojede do `toDay`. Vrací
+ * zápisy do schránky vsi (`merchants-arrive`, mýto) jako události schránky seřazené podle dne
+ * (`seq` záporné – svět karavan zapsal dřív než pošta dne) – den prvního kroku je den převodu vsi
+ * (`merchantsFromInbox`).
+ */
+export async function caravanMerchantEvents(
+  worldSeed: number,
+  cell: GridCell,
+  villageId: string,
+  fromDay: number,
+  toDay: number,
+): Promise<VillageEvent[]> {
+  const caravans = new InMemoryCaravans();
+  const row = caravanRow(cell);
+  caravans.rows = [{ ...row, villages: row.villages.map((v) => ({ ...v, id: villageId })) }];
+  const inbox = new CaravanInbox();
+  const deps = {
+    caravans,
+    inbox,
+    worldSeed,
+    cellLandscape: (): Promise<null> => Promise.resolve(null),
+    streamFords: new Map<string, boolean>(),
+  };
+  await stepCaravans(deps, fromDay);
+  await stepCaravans(deps, toDay);
+  return inbox.events
+    .filter((e) => e.villageId === villageId)
+    .sort((a, b) => a.day - b.day)
+    .map(({ ref, villageId: id, day, body }, i) => ({
+      id: ref,
+      villageId: id,
+      day,
+      seq: i - 1_000_000,
+      body,
+    }));
+}
+
+/** Dny příjezdu kupců karavan ze zápisů `events` (`merchants-arrive`), vzestupně i s opakováním. */
+export function caravanArrivalDays(events: readonly VillageEvent[]): number[] {
+  return events.filter((e) => e.body.kind === 'merchants-arrive').map((e) => e.day);
 }

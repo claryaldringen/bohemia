@@ -73,6 +73,7 @@ import type {
   VillageMarket,
   VillageNearby,
   VillageNews,
+  VillageToll,
 } from './types-market';
 import type { ArmsGood, CraftPurchase, VillageTrade } from './types-trade';
 import type { WildlifeState } from './types-wildlife';
@@ -753,6 +754,19 @@ export interface VillageState {
    */
   merchantStops?: MerchantStop[];
   /**
+   * Den, od kterého kupci přijíždějí jen s dálkovými karavanami (plán mostů – Rozhodnutí plánu 11
+   * a 23; Martin 4. 12. 2026: „budou se zastavovat v každé vsi na trase“) – ze schránky
+   * (`merchants-arrive`); dny před ním podle jízdního řádu zastávek (`merchantVisits`). Převod
+   * načtení `merchant-caravans`. Chybí = vždy jízdní řád (ves bez světa karavan – testy, kalibrace).
+   */
+  merchantsFromInbox?: number;
+  /**
+   * Mýto vsi za herní rok `year` (markets.md – Mýto a cesty karavan; plán mostů – Rozhodnutí plánu
+   * 5 a 7): vybráno `coins` mincí, `paid` karavan zaplatilo, `turned` se otočilo. Nový rok začne
+   * od nuly; chybí = letos ani dřív žádná karavana u mýta.
+   */
+  toll?: VillageToll;
+  /**
    * Rok, od kterého ves novinku zná (discoveries.md – Kdo novinku zná) – z políčka mapy ve světě
    * (`VillageRepository.discoveriesOf`); jednou známou novinku ves neztratí. Chybí (celé nebo
    * novinka) = prostřední rok vzniku `DISCOVERY_YEARS` (testy, kalibrace, ves ještě nenačtená).
@@ -790,6 +804,8 @@ export interface VillageState {
   boats?: Boat[];
   /** Dostavěná mola (boats.md – Molo jen u vsi); chybí = žádné. */
   piers?: Pier[];
+  /** Mosty přes vodní toky (bridges.md); zaniklé mají `goneDay`; chybí = žádné. */
+  bridges?: Bridge[];
   /**
    * Kolik člunů ves chce (boats.md – Zbytek podle vozů, Kolik člunů) – rok provozu člunů, který
    * běží, a loňský; chybí = ves molo dosud neměla.
@@ -804,8 +820,6 @@ export interface VillageState {
    * Nákupy výrobků řemeslníků u sousedů na cestě (crafts.md – Nákup u sousedů); chybí = žádný.
    */
   purchases?: CraftPurchase[];
-  /** Mosty přes vodní toky (bridges.md); zaniklé mají `goneDay`; chybí = žádné. */
-  bridges?: Bridge[];
   /**
    * Ves je opuštěná (migration.md – Odchod do nové vsi): odešli z ní všichni lidé. Dál se
    * nesimuluje, obydlí se rozpadají podle dne odchodu (`abandonedVillageAt`). Žijící ves ho nemá.
