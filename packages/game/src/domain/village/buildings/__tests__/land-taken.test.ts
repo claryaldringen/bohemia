@@ -24,6 +24,8 @@ import { relocationPlot } from '../plots';
 import { HAY_WORK_PER_HA, TAKEN_LAND_MIN_SHARE } from '../../rules';
 import { advanceVillage } from '../../core/simulate';
 import type { ChronicleEvent, CropWork, TileCell, VillageState } from '../../types';
+import { foundVineyard } from '../../core/actions';
+import { villageVineyards } from '../vineyard';
 import { logsFromClearedTrees } from '../../forest/wood';
 import {
   createCropWork,
@@ -561,5 +563,67 @@ describe('kontrola umístění – obydlí na poli a v sadu', () => {
     expect(
       relocationPlot(fielded, landscape, empty, dwelling, 'polozemnice', s.lastDay),
     ).toBeNull();
+  });
+});
+
+describe('giveWayToBuilding – vinice', () => {
+  const base = (): VillageState =>
+    withBuiltFirstDwelling(
+      foundVillage({ seed: 3, day: FOUNDED, dwellingPosition: { x: 0, z: 0, rotation: 0 } }),
+    );
+  const planted = (cells: TileCell[]): VillageState => {
+    const s = foundVineyard(base(), FOUNDED, {
+      squares: cells.map((cell, i) => ({ cell, areaM2: CELL, distanceM: 60 + i, obstacleCost: 0 })),
+    });
+    return s;
+  };
+
+  it('obydlí na čtverci vinici zmenší, na posledním čtverci zanikne i se stavbou; kronika nese by', () => {
+    const s = planted(block(2, 5, 2, 1));
+    const vineyardId = villageVineyards(s)[0]!.id;
+    giveWayToBuilding(s, FOUNDED, [whole({ x: 2, y: 5 })]);
+    expect(villageVineyards(s)[0]!.squares.map((q) => q.cell)).toEqual([{ x: 3, y: 5 }]);
+    const c = s.constructions.find((x) => x.kind === 'vineyard')!;
+    expect(c.cost).toBeCloseTo(villageVineyards(s)[0]!.squares[0]!.plantingCost, 9);
+    giveWayToBuilding(s, FOUNDED, [whole({ x: 3, y: 5 })]);
+    expect(villageVineyards(s)).toEqual([]);
+    expect(s.vineyards).toBeUndefined();
+    expect(s.constructions.some((x) => x.kind === 'vineyard')).toBe(false);
+    expect(landEvents(s)).toEqual([
+      {
+        day: FOUNDED,
+        kind: 'land-taken',
+        land: 'vineyard',
+        id: vineyardId,
+        areaM2: CELL,
+        gone: false,
+        by: 'dwelling',
+      },
+      {
+        day: FOUNDED,
+        kind: 'land-taken',
+        land: 'vineyard',
+        id: vineyardId,
+        areaM2: CELL,
+        gone: true,
+        by: 'dwelling',
+      },
+    ]);
+  });
+
+  it('částečný zábor zmenší čtverec i výsadbu a sezónní práci úměrně; jiná stavba než obydlí nic', () => {
+    const s = planted(block(2, 5, 2, 1));
+    s.vineyardWork = { task: 'vintage', required: 10, done: 5, yieldL: 800 };
+    giveWayToBuilding(s, FOUNDED, [{ cell: { x: 2, y: 5 }, areaM2: CELL / 4, cellAreaM2: CELL }]);
+    const square = villageVineyards(s)[0]!.squares[0]!;
+    expect(square.areaM2).toBeCloseTo(CELL * 0.75, 9);
+    // zabrána osmina plochy obou čtverců (CELL / 4 ze 2 × CELL)
+    expect(s.vineyardWork.required).toBeCloseTo(10 * (1 - 1 / 8), 9);
+    expect(s.vineyardWork.done).toBeCloseTo(5 * (1 - 1 / 8), 9);
+    expect(s.vineyardWork.yieldL).toBeCloseTo(800 * (1 - 1 / 8), 9);
+    const other = planted(block(2, 5, 2, 1));
+    giveWayToBuilding(other, FOUNDED, [whole({ x: 2, y: 5 })], 'pen');
+    expect(villageVineyards(other)[0]!.squares).toHaveLength(2);
+    expect(landEvents(other)).toEqual([]);
   });
 });

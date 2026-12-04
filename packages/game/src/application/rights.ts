@@ -66,6 +66,7 @@ export const ACTION_RIGHTS = {
   placeField: 'build',
   placeCemetery: 'build',
   placeOrchard: 'build',
+  placeVineyard: 'build',
   placeSacred: 'build',
   placeThreshingFloor: 'build',
   placePier: 'build',

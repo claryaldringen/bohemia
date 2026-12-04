@@ -11,6 +11,7 @@ import {
   type SquaresVillage,
 } from '../placement/squares';
 import { orchardSquareCenter, squareCareWork, squareHarvestWork, squareYieldKg } from './orchard';
+import { vineyardAreaM2 } from './vineyard';
 import { partCenter } from '../forest/forest-clearing';
 import { TAKEN_LAND_MIN_SHARE, TAKEN_LAND_TREE_M2 } from '../rules';
 import type {
@@ -19,6 +20,7 @@ import type {
   FieldPart,
   LandTaker,
   OrchardSquare,
+  VineyardSquare,
   SquareGrid,
   TileCell,
   VillageState,
@@ -149,6 +151,10 @@ export function landTakenWarning(
       readonly grid?: SquareGrid;
       readonly squares: readonly { readonly cell: TileCell; readonly areaM2?: number }[];
     }[];
+    readonly vineyards?: readonly {
+      readonly grid?: SquareGrid;
+      readonly squares: readonly { readonly cell: TileCell; readonly areaM2?: number }[];
+    }[];
   },
   taken: readonly TakenLand[],
   cellAreaM2: number,
@@ -184,6 +190,11 @@ export function landTakenWarning(
     if (lefts.every((l) => l === null)) return [];
     return [lefts.some((l) => l === null || l > 0)];
   });
+  const vineyards = (village.vineyards ?? []).flatMap((vineyard) => {
+    const lefts = vineyard.squares.map((s) => leftOf(s.cell, vineyard.grid, s.areaM2));
+    if (lefts.every((l) => l === null)) return [];
+    return [lefts.some((l) => l === null || l > 0)];
+  });
   const lines = [
     hitFields.length > 0 || looseHit
       ? hitFields.some((f) => !f.alive)
@@ -194,6 +205,11 @@ export function landTakenWarning(
       ? orchards.some((alive) => !alive)
         ? 'Sad zanikne'
         : 'Sad se zmenší'
+      : null,
+    vineyards.length > 0
+      ? vineyards.some((alive) => !alive)
+        ? 'Vinice zanikne'
+        : 'Vinice se zmenší'
       : null,
   ].filter((line) => line !== null);
   return lines.length > 0 ? lines.join('\n') : undefined;
@@ -223,6 +239,8 @@ export function giveWayToBuilding(
   // na sad nesmí
   const orchardLoss =
     by === 'dwelling' || by === 'fortification' ? shrinkOrchards(state, day, byCell) : new Map();
+  const vineyardLoss =
+    by === 'dwelling' || by === 'fortification' ? shrinkVineyards(state, day, byCell) : new Map();
   const events: ChronicleEvent[] = [];
   for (const [id, areaM2] of [...fieldLoss].sort((a, b) => a[0] - b[0])) {
     const gone = !state.parts.some((p) => p.fieldId === id);
@@ -232,6 +250,10 @@ export function giveWayToBuilding(
   for (const [id, areaM2] of [...orchardLoss].sort((a, b) => a[0] - b[0])) {
     const gone = !(state.orchards ?? []).some((o) => o.id === id);
     events.push({ day, kind: 'land-taken', land: 'orchard', id, areaM2, gone, by });
+  }
+  for (const [id, areaM2] of [...vineyardLoss].sort((a, b) => a[0] - b[0])) {
+    const gone = !(state.vineyards ?? []).some((v) => v.id === id);
+    events.push({ day, kind: 'land-taken', land: 'vineyard', id, areaM2, gone, by });
   }
   state.chronicle.push(...events);
 }
@@ -706,4 +728,83 @@ function shrinkOrchardWork(
   if (work.task === 'harvest') {
     work.yieldKg = Math.max(0, work.yieldKg - cut * squareYieldKg(square, day));
   }
+}
+
+/**
+ * Čtverce vinic na zabraných políčkách – zmenší je nebo odeberou (výsadba úměrně, sezónní práce
+ * vinic také); vinice bez čtverců zanikne i se stavbou. Vrátí ztrátu plochy po vinicích.
+ */
+function shrinkVineyards(
+  state: VillageState,
+  day: number,
+  byCell: ReadonlyMap<string, TakenLand>,
+): Map<number, number> {
+  const loss = new Map<number, number>();
+  if (!state.vineyards) return loss;
+  // plocha všech vinic před zmenšením – podíl čtverce na sezónní práci (`shrinkVineyardWork`)
+  const totalM2 = state.vineyards.reduce((sum, v) => sum + vineyardAreaM2(v), 0);
+  const base = state.vineyardWork
+    ? { required: state.vineyardWork.required, yieldL: state.vineyardWork.yieldL }
+    : null;
+  for (const vineyard of state.vineyards) {
+    const kept: VineyardSquare[] = [];
+    for (const square of vineyard.squares) {
+      const t = byCell.get(squareKey(vineyard.grid, square.cell));
+      const left = t ? landLeftM2(square.areaM2, t.areaM2, t.cellAreaM2) : square.areaM2;
+      const lost = square.areaM2 - left;
+      if (lost <= EPSILON) {
+        kept.push(square);
+        continue;
+      }
+      if (base) shrinkVineyardWork(state, base, lost / totalM2);
+      loss.set(vineyard.id, (loss.get(vineyard.id) ?? 0) + lost);
+      if (left <= 0) {
+        handOverObstacles(state, square, day, orchardSquareCenter(vineyard, square));
+        continue;
+      }
+      const share = lost / square.areaM2;
+      square.plantingCost -= square.plantingCost * share;
+      square.plantingDone -= square.plantingDone * share;
+      square.areaM2 = left;
+      kept.push(square);
+    }
+    if (!loss.has(vineyard.id)) continue;
+    vineyard.squares = kept;
+    const c = state.constructions.find(
+      (x) => x.kind === 'vineyard' && x.vineyardId === vineyard.id,
+    );
+    if (c) {
+      c.cost = kept.reduce((sum, s) => sum + s.plantingCost, 0);
+      c.done = kept.reduce((sum, s) => sum + s.plantingDone, 0);
+    }
+  }
+  const gone = new Set(state.vineyards.filter((v) => v.squares.length === 0).map((v) => v.id));
+  if (gone.size > 0) {
+    state.vineyards = state.vineyards.filter((v) => !gone.has(v.id));
+    state.constructions = state.constructions.filter(
+      (c) => !(c.kind === 'vineyard' && c.vineyardId != null && gone.has(c.vineyardId)),
+    );
+    if (state.vineyards.length === 0) delete state.vineyards;
+  }
+  return loss;
+}
+
+/**
+ * Rozběhnutá sezónní práce ve vinicích (péče, vinobraní) přijde o podíl zabrané plochy (`cut` =
+ * zabraná plocha ÷ plocha všech vinic před zmenšením) – potřebná práce i úroda vína ubudou
+ * úměrně, hotový podíl zůstane (sklizené víno už je v zásobách). `base` je práce před zmenšením
+ * (více čtverců se odečte aditivně). Podíl dle plochy je přiblížení: `VineyardWork` nenese rozpis
+ * po čtvercích a svah ke slunci se tu neváží (návrh Clauda).
+ */
+function shrinkVineyardWork(
+  state: VillageState,
+  base: { required: number; yieldL: number },
+  cut: number,
+): void {
+  const work = state.vineyardWork;
+  if (!work || work.required <= 0) return;
+  const progress = Math.min(1, work.done / work.required);
+  work.required = Math.max(0, work.required - cut * base.required);
+  work.done = progress * work.required;
+  work.yieldL = Math.max(0, work.yieldL - cut * base.yieldL);
 }

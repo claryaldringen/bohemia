@@ -22,6 +22,11 @@ export function villageWineL(state: Pick<VillageState, 'wineL'>): number {
   return state.wineL ?? 0;
 }
 
+/** Plocha vinice (m²). */
+export function vineyardAreaM2(vineyard: Vineyard): number {
+  return vineyard.squares.reduce((sum, s) => sum + s.areaM2, 0);
+}
+
 /** Cena výsadby čtverce: `VINEYARD.plantingPerHa` člověkodní na hektar + překážky. */
 export function vineyardPlantingCost(areaM2: number, obstacleCost: number): number {
   return VINEYARD.plantingPerHa * (areaM2 / M2_PER_HA) + obstacleCost;

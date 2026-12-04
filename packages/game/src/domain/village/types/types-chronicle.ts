@@ -672,7 +672,7 @@ export type ChronicleEvent = { day: number } & (
    */
   | {
       kind: 'land-taken';
-      land: 'field' | 'orchard';
+      land: 'field' | 'orchard' | 'vineyard';
       id: number;
       areaM2: number;
       gone: boolean;

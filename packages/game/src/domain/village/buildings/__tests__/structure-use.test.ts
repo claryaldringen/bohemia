@@ -18,7 +18,7 @@ import {
   restoreStructure,
   disuseBlock,
 } from '../structure-use';
-import type { Construction, VillageState } from '../../types';
+import type { Construction, Vineyard, VillageState } from '../../types';
 import { Y1, idol, json, pen, village } from '../../__tests__/abandonment-fixtures';
 import { horse } from '../../__tests__/horse-fixtures';
 
@@ -200,5 +200,65 @@ describe('Vrátit', () => {
     const d = back.dwellings.find((x) => x.id === 5)!;
     expect(isDisused(d)).toBe(false);
     expect(d.condition).toBe(0.6);
+  });
+});
+
+/** Vysazená vinice o dvou čtvercích (id 8). */
+const vineyard = (): Vineyard => ({
+  id: 8,
+  squares: [0, 1].map((x) => ({
+    cell: { x, y: 0 },
+    areaM2: 225,
+    distanceM: 60,
+    plantingCost: 4,
+    plantingDone: 4,
+    plantedDay: Y1 - 800,
+  })),
+});
+
+describe('Vinice – opustit a vrátit', () => {
+  it('opuštěná vinice dostane disusedDay, kronika, bez chátrání; vrácená ho ztratí', () => {
+    const s = fixture();
+    s.vineyards = [vineyard()];
+    const before = json(s);
+    const gone = ok(abandonStructure(s, Y1, { structure: 'vineyard', id: 8 }));
+    expect(json(s)).toEqual(before); // vstup se nemění
+    const v = gone.vineyards![0]!;
+    expect(v.disusedDay).toBe(Y1);
+    expect(isDisused(v)).toBe(true);
+    expect(gone.chronicle).toContainEqual({
+      day: Y1,
+      kind: 'structure-abandoned',
+      structure: 'vineyard',
+      id: 8,
+    });
+    const back = ok(restoreStructure(gone, Y1 + 30, { structure: 'vineyard', id: 8 }));
+    expect(back.vineyards![0]!.disusedDay).toBeUndefined();
+    expect(isDisused(back.vineyards![0]!)).toBe(false);
+    expect(back.chronicle).toContainEqual({
+      day: Y1 + 30,
+      kind: 'structure-restored',
+      structure: 'vineyard',
+      id: 8,
+    });
+  });
+
+  it('vinice s běžící výsadbou se nedá opustit; nezná-li ji ves, Taková stavba není', () => {
+    const s = fixture();
+    s.vineyards = [vineyard()];
+    s.constructions.push({
+      id: 77,
+      kind: 'vineyard',
+      startedDay: Y1,
+      cost: 8,
+      done: 4,
+      dwellingType: null,
+      position: null,
+      dwellingId: null,
+      fieldId: null,
+      vineyardId: 8,
+    } as Construction);
+    expect(disuseBlock(s, { structure: 'vineyard', id: 8 })).toBe(STRUCTURE_BUSY);
+    expect(disuseBlock(fixture(), { structure: 'vineyard', id: 8 })).toBe(STRUCTURE_MISSING);
   });
 });

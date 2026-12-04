@@ -541,6 +541,8 @@ export type UsableStructure =
   | 'threshing-floor'
   | 'grain-pit'
   | 'orchard'
+  /** Vinice (wine.md – Vinice jako stavba). */
+  | 'vineyard'
   | 'cemetery'
   | 'pier';
 

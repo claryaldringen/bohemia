@@ -10,6 +10,7 @@ import { oxenOf, penSpecies } from '../livestock/pens';
 import { returnConstructionWood } from '../people/relocation';
 import { cancelRepair, startRepair } from './repair';
 import { villageOrchards } from './orchard';
+import { villageVineyards } from './vineyard';
 import { clearWildTrees } from './wild-orchard';
 import { villageGrainPits } from '../fields/grain-pits';
 import { villageThreshingFloors } from '../fields/threshing-floors';
@@ -25,6 +26,7 @@ import type {
   SacredBuilding,
   ThreshingFloor,
   UsableStructure,
+  Vineyard,
   VillageState,
 } from '../types';
 
@@ -62,6 +64,7 @@ export type Target =
   | { structure: 'pier'; item: Pier }
   | { structure: 'grain-pit'; item: GrainPit }
   | { structure: 'orchard'; item: Orchard }
+  | { structure: 'vineyard'; item: Vineyard }
   | { structure: 'cemetery'; item: Cemetery };
 
 export function targetOf(state: VillageState, ref: UsableRef): Target | null {
@@ -88,6 +91,10 @@ export function targetOf(state: VillageState, ref: UsableRef): Target | null {
   if (ref.structure === 'orchard') {
     const item = villageOrchards(state).find((o) => o.id === ref.id);
     return item ? { structure: 'orchard', item } : null;
+  }
+  if (ref.structure === 'vineyard') {
+    const item = villageVineyards(state).find((v) => v.id === ref.id);
+    return item ? { structure: 'vineyard', item } : null;
   }
   if (ref.structure === 'cemetery') {
     const item = villageCemeteries(state).find((c) => c.id === ref.id);
@@ -144,6 +151,13 @@ export function disuseBlock(
       ? STRUCTURE_BUSY
       : null;
   }
+  if (target.structure === 'vineyard') {
+    // výsadba vinice běží jako stavba – napřed ji dokonči nebo zruš (jako sad)
+    const vineyardId = target.item.id;
+    return state.constructions.some((c) => c.kind === 'vineyard' && c.vineyardId === vineyardId)
+      ? STRUCTURE_BUSY
+      : null;
+  }
   return null;
 }
 
@@ -173,7 +187,8 @@ export function beginDisuse(next: VillageState, day: number, ref: UsableRef): vo
   if (
     target.structure === 'threshing-floor' ||
     target.structure === 'grain-pit' ||
-    target.structure === 'orchard'
+    target.structure === 'orchard' ||
+    target.structure === 'vineyard'
   ) {
     beginFarmDisuse(day, target);
     return;
@@ -189,14 +204,14 @@ export function beginDisuse(next: VillageState, day: number, ref: UsableRef): vo
 }
 
 /**
- * Opuštění humna, jámy a sadu (mutuje stav; `disusedDay` už je zapsané). Humno od pokynu nemlátí
+ * Opuštění humna, jámy, sadu a vinice (mutuje stav; `disusedDay` už je zapsané). Humno od pokynu nemlátí
  * a po ABANDONMENT.overgrowYears letech zaroste (`idleSince`, nejpozději od pokynu); jáma se
  * vyprázdní – zrno je pak mimo jámy, zásoby se nemění (návrh Clauda); sad se přestane ošetřovat
- * a sklízet (obnova a sklizeň ho přeskočí).
+ * a sklízet (obnova a sklizeň ho přeskočí), vinice totéž (bez náletu – wine.md).
  */
 function beginFarmDisuse(
   day: number,
-  target: Extract<Target, { structure: 'threshing-floor' | 'grain-pit' | 'orchard' }>,
+  target: Extract<Target, { structure: 'threshing-floor' | 'grain-pit' | 'orchard' | 'vineyard' }>,
 ): void {
   if (target.structure === 'threshing-floor') {
     target.item.idleSince ??= day;
@@ -256,6 +271,7 @@ export function restoreStructure(state: VillageState, day: number, ref: UsableRe
     restored.structure !== 'dwelling' &&
     restored.structure !== 'grain-pit' &&
     restored.structure !== 'orchard' &&
+    restored.structure !== 'vineyard' &&
     restored.structure !== 'cemetery' &&
     restored.structure !== 'pier'
   ) {

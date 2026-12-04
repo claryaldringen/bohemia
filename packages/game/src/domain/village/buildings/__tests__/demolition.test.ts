@@ -177,3 +177,34 @@ describe('Zbourat – průběh', () => {
     expect(after.logStacks ?? []).toEqual([]);
   });
 });
+
+describe('Zbourat – vinice', () => {
+  it('cena je výsadba bez klád; po dokončení vinice zmizí a klády nepřibudou', () => {
+    const s = fixture();
+    s.vineyards = [
+      {
+        id: 8,
+        squares: [0, 1].map((x) => ({
+          cell: { x, y: 0 },
+          areaM2: 5000,
+          distanceM: 60,
+          plantingCost: 1000,
+          plantingDone: 1000,
+          plantedDay: Y1 - 800,
+        })),
+      },
+    ];
+    const ref = { structure: 'vineyard', id: 8 } as const;
+    const cost = demolitionCost(s, ref, Y1)!;
+    expect(cost.logs).toBe(0);
+    expect(cost.laborManDays).toBeGreaterThan(0);
+    const started = ok(demolishStructure(s, Y1, ref));
+    expect(started.vineyards![0]!.disusedDay).toBe(Y1);
+    const after = advanceVillage(started, Y1 + 400, null);
+    expect(after.vineyards).toBeUndefined();
+    expect(after.constructions.filter((c) => c.kind === 'demolition')).toEqual([]);
+    expect(after.chronicle.filter((e) => e.kind === 'structure-demolished')).toContainEqual(
+      expect.objectContaining({ structure: 'vineyard', id: 8, logs: 0 }),
+    );
+  });
+});

@@ -50,6 +50,7 @@ import {
   placeDwelling,
   placeField,
   placeOrchard,
+  placeVineyard,
   placePen,
   placeFortification,
   upgradeFortification,
@@ -714,6 +715,19 @@ export function placeOrchardForPlayer(
 ): Promise<VillageActionResult> {
   return actOn(playerId, villageId, 'placeOrchard', (ctx) =>
     placeOrchard(
+      { villages: villages() },
+      { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day, ...input },
+    ),
+  );
+}
+
+export function placeVineyardForPlayer(
+  playerId: string,
+  villageId: string,
+  input: { cells: TileCell[]; grid?: SquareGrid },
+): Promise<VillageActionResult> {
+  return actOn(playerId, villageId, 'placeVineyard', (ctx) =>
+    placeVineyard(
       { villages: villages() },
       { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day, ...input },
     ),

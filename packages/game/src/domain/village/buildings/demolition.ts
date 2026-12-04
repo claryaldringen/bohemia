@@ -8,6 +8,7 @@ import { PEN } from '../livestock/oxen';
 import { occupants } from '../people/people';
 import { returnConstructionWood } from '../people/relocation';
 import { orchardAreaM2, orchardSquareCenter } from './orchard';
+import { vineyardAreaM2 } from './vineyard';
 import {
   DEMOLITION,
   DWELLING_TREES,
@@ -15,6 +16,7 @@ import {
   HUMNO,
   PIER,
   ORCHARD,
+  VINEYARD,
   SACRED_BUILDINGS,
   workshopCost,
   workshopTrees,
@@ -73,6 +75,12 @@ function buildPrice(target: Target): { laborManDays: number; trees: number } {
       trees: 0,
     };
   }
+  if (target.structure === 'vineyard') {
+    return {
+      laborManDays: (VINEYARD.plantingPerHa * vineyardAreaM2(target.item)) / 10_000,
+      trees: 0,
+    };
+  }
   // hřbitov: cena založení hotových čtverců, pletený plot klády nedá (návrh Clauda)
   if (target.structure === 'cemetery') {
     return {
@@ -92,6 +100,7 @@ function conditionOf(target: Target, day: number): number {
     target.structure === 'pier' ||
     target.structure === 'grain-pit' ||
     target.structure === 'orchard' ||
+    target.structure === 'vineyard' ||
     target.structure === 'cemetery'
   ) {
     return 1;
@@ -104,7 +113,7 @@ function placeOf(target: Target): { x: number; z: number } {
   if (target.structure === 'pen' || target.structure === 'grain-pit') {
     return { x: target.item.x, z: target.item.z };
   }
-  if (target.structure === 'orchard') {
+  if (target.structure === 'orchard' || target.structure === 'vineyard') {
     const first = target.item.squares[0];
     return first ? orchardSquareCenter(target.item, first) : { x: 0, z: 0 };
   }
@@ -252,6 +261,10 @@ export function finishDemolition(
     clearWildTrees(next, target.item);
     next.orchards = (next.orchards ?? []).filter((o) => o.id !== ref.id);
     if (next.orchards.length === 0) delete next.orchards;
+  } else if (target.structure === 'vineyard') {
+    // vykácená vinice nedá klády (jako sad)
+    next.vineyards = (next.vineyards ?? []).filter((v) => v.id !== ref.id);
+    if (next.vineyards.length === 0) delete next.vineyards;
   } else {
     next.sacredBuildings = (next.sacredBuildings ?? []).filter((b) => b.id !== ref.id);
   }

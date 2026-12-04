@@ -585,7 +585,7 @@ export function sacredCrowned(kind: SacredBuildingKind, position: Position): Poi
   return rectangleCorners(position.x, position.z, size, size, position.rotation);
 }
 
-/** Zabraný kus čtverce pole či sadu `square` – s mřížkou natočené stavby. */
+/** Zabraný kus čtverce pole, sadu či vinice `square` – s mřížkou natočené stavby. */
 function takenOf(square: LandSquare, areaM2: number, cellAreaM2: number): TakenLand {
   return {
     cell: { x: square.cell.x, y: square.cell.y },
@@ -605,7 +605,7 @@ function byTakenOrder(a: LandSquare, b: LandSquare): number {
 }
 
 /**
- * Kusy čtverců polí a sadů pod vyklízenými plochami `clearings` (konvexní mnohoúhelníky jedné
+ * Kusy čtverců polí, sadů a vinic pod vyklízenými plochami `clearings` (konvexní mnohoúhelníky jedné
  * stavby) – průnik s každým čtvercem (i natočeným), dotyk hranou se nepočítá. Po řádcích políček,
  * natočené čtverce nakonec.
  */
@@ -617,7 +617,8 @@ export function takenLandUnder(
   const crops = new Map<string, LandSquare>();
   for (const clearing of clearings) {
     for (const square of squaresUnder(landscape, village, freeShape(clearing))) {
-      if (square.kind !== 'field' && square.kind !== 'orchard') continue;
+      if (square.kind !== 'field' && square.kind !== 'orchard' && square.kind !== 'vineyard')
+        continue;
       crops.set(squareKey(square.grid, square.cell), square);
     }
   }
@@ -638,7 +639,7 @@ export function takenSquareLand(
   landscape: Landscape,
   village: PlacementVillage | null,
   shape: Shape,
-  kinds: readonly ('field' | 'orchard')[] = ['field', 'orchard'],
+  kinds: readonly ('field' | 'orchard' | 'vineyard')[] = ['field', 'orchard', 'vineyard'],
 ): TakenLand[] {
   const cellAreaM2 = landscape.cellSizeM * landscape.cellSizeM;
   return squaresUnder(landscape, village, shape)

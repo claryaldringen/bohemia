@@ -178,6 +178,13 @@ export function parsePlaceOrchardInput(
   return parsePlaceFieldInput(value);
 }
 
+/** Vstup založení vinice `{ cells, grid? }` (čtverce jako u pole), jinak null. */
+export function parsePlaceVineyardInput(
+  value: unknown,
+): { cells: TileCell[]; grid?: SquareGrid } | null {
+  return parsePlaceFieldInput(value);
+}
+
 /**
  * Vstup stavby ohrady `{ cells, species, grid? }` – čtverce po políčkách jako hřbitov (i v natočené
  * mřížce) a druh zvířat (oxen.md – Ohrady podle druhu), jinak null. Víc než 4 čtverce odmítne až
@@ -676,12 +683,13 @@ const USABLE_STRUCTURES: readonly UsableStructure[] = [
   'threshing-floor',
   'grain-pit',
   'orchard',
+  'vineyard',
   'cemetery',
 ];
 
 /**
  * Vstup opuštění, zbourání a vrácení stavby `{ structure, id }` (demolition.md – Opustit
- * a zbourat): druh obydlí / ohrada / modla / svatyně / humno / obilná jáma / sad a kladné id, jinak null.
+ * a zbourat): druh obydlí / ohrada / modla / svatyně / humno / obilná jáma / sad / vinice a kladné id, jinak null.
  */
 export function parseStructureUseInput(
   value: unknown,

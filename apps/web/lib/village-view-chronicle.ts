@@ -639,7 +639,7 @@ function weatherText(summer?: SummerWeather, winter?: WinterWeather): string {
 }
 
 function landTakenText(
-  land: 'field' | 'orchard',
+  land: 'field' | 'orchard' | 'vineyard',
   areaM2: number,
   gone: boolean,
   by: LandTaker = 'dwelling',
@@ -649,6 +649,11 @@ function landTakenText(
     return gone
       ? `Pole ustoupilo ${who} a zaniklo.`
       : `Pole ustoupilo ${who} – zmenšilo se o ${formatInteger(areaM2)} m².`;
+  }
+  if (land === 'vineyard') {
+    return gone
+      ? `Vinice ustoupila ${who} a zanikla.`
+      : `Vinice ustoupila ${who} – zmenšila se o ${formatInteger(areaM2)} m².`;
   }
   return gone
     ? `Sad ustoupil ${who} a zanikl.`

@@ -15,6 +15,7 @@ import {
   placeDwellingForPlayer,
   placeFieldForPlayer,
   placeOrchardForPlayer,
+  placeVineyardForPlayer,
   placePenForPlayer,
   placeSacredForPlayer,
   placePierForPlayer,
@@ -52,6 +53,7 @@ import {
   parsePlaceDwellingInput,
   parsePlaceFieldInput,
   parsePlaceOrchardInput,
+  parsePlaceVineyardInput,
   parsePlacePenInput,
   parsePlaceSacredInput,
   parsePlaceThreshingFloorInput,
@@ -170,6 +172,14 @@ export async function placeCemetery(input: unknown): Promise<VillageActionResult
  */
 export async function placeOrchard(input: unknown): Promise<VillageActionResult> {
   return villageAction(input, parsePlaceOrchardInput, placeOrchardForPlayer);
+}
+
+/**
+ * Založení vinice po čtvercích (políčkách krajiny): `{ villageId, cells }`. Server umístění ověří
+ * znovu (`vineyardPartsFromCells`) i rok (od 850).
+ */
+export async function placeVineyard(input: unknown): Promise<VillageActionResult> {
+  return villageAction(input, parsePlaceVineyardInput, placeVineyardForPlayer);
 }
 
 /**
