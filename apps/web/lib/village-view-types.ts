@@ -356,6 +356,8 @@ export interface VillageWorkshop {
    * vozů); ostatní dílny null.
    */
   carpenter: VillageSummary['crafts']['workshops'][number]['carpenter'];
+  /** Tesař: průběh vydlabání rozdělaného člunu 0–1 (boats.md – Tesař dělá čluny); jinak chybí. */
+  boatProgress?: number;
   /**
    * Kovář (crafts.md – Uhlí a ruda kováře): zásoba rudy (kg), rudiště (vzdálenost chůze, kolik rudy
    * v ložisku zbývá), hromada u jámy a kdo nosí uhlí (synové 10–13, vůz se sedlákem); bez údaje
@@ -378,6 +380,13 @@ export interface VillageWorkshop {
    * { výhoda, kov (g), násobek }, mincovna { zlato (g) }; bez údaje dílna jiného řemesla.
    */
   gold?: NonNullable<VillageSummary['crafts']['workshops'][number]['gold']>;
+}
+
+/** Čluny vsi pro lištu a panel tesaře (boats.md – Monoxyly). */
+export interface VillageBoats {
+  count: number;
+  away: number;
+  wanted: number;
 }
 
 /** Vůz vsi pro lištu a panel (wagons.md – Vůz): druh, stav 0–1 a jestli je s výpravou pryč. */
@@ -408,6 +417,11 @@ export interface VillageCrafts {
   workshops: VillageWorkshop[];
   carts: VillageCart[];
   cartTargets: Readonly<Record<CartKind, number>>;
+  /**
+   * Čluny vsi (boats.md – Monoxyly): kolik jich je, kolik je na cestě (výprava, zásilka) a kolik
+   * jich ves chce (`boatsWanted`); chybí – ves nemá molo ani člun (a žádný nechce).
+   */
+  boats?: VillageBoats;
   /**
    * Kde ves bere nástroje, keramiku a dřevěné nářadí: jen od vlastního pracujícího řemeslníka
    * (nákup u sousedů zrušen – markets.md, Pravidla 1); chybí = neznámo (starší pohledy, testy).
@@ -1083,6 +1097,8 @@ export interface VillagePier {
   built: boolean;
   /** Průběh stavby 0–1 (hotové 1). */
   progress: number;
+  /** Čluny, které u hotového mola kotví (doma, ne na cestě) – boats.md; 0 = žádný. */
+  moored: number;
   use?: StructureUseView;
 }
 

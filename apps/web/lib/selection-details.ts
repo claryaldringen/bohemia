@@ -144,6 +144,9 @@ export interface SelectionWorkshop {
     carts: VillageView['crafts']['carts'];
     cartTargets: VillageView['crafts']['cartTargets'];
     making: { kind: CartKind; progress: number } | null;
+    /** Čluny vsi a rozdělaný člun (boats.md); chybí – ves je nepotřebuje. */
+    boats?: VillageView['crafts']['boats'];
+    boatMaking?: number;
     woodworkCoverage: number;
     iron: NonNullable<VillageView['crafts']['workshops'][number]['carpenter']>['iron'];
   } | null;
@@ -1763,6 +1766,8 @@ function workshopDetails(view: VillageView, dwellingId: number): SelectionWorksh
           carts: view.crafts.carts,
           cartTargets: view.crafts.cartTargets,
           making: carpenter.cart,
+          ...(view.crafts.boats ? { boats: view.crafts.boats } : {}),
+          ...(workshop.boatProgress !== undefined ? { boatMaking: workshop.boatProgress } : {}),
           woodworkCoverage: carpenter.woodworkCoverage,
           iron: carpenter.iron,
         }

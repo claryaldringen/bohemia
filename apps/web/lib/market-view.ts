@@ -7,6 +7,7 @@ import {
   type MarketOrder,
   type MarketTripCheck,
   type MarketTripPeople,
+  type RiverPath,
   type VillageState,
 } from '@bohemia/game';
 import type { VillageManor } from './manor-view';
@@ -51,6 +52,8 @@ export function marketTripViews(state: VillageState, day: number): MarketTripVie
 export interface MarketPreview {
   porters: number;
   carts: number;
+  /** Čluny na výpravě (jede-li člunem – `marketTransport`); vozy pak 0 a dny pryč jsou tam i zpět. */
+  boats: number;
   awayDays: number;
   reason: string | null;
 }
@@ -66,6 +69,7 @@ export function marketPreview(
   market: VillageManor['market'],
   cells: number,
   people: MarketTripPeople | null,
+  river?: RiverPath,
 ): MarketPreview {
   const input: MarketTripCheck = {
     stock: people ? { ...market.stock, ...people.stock } : market.stock,
@@ -74,12 +78,16 @@ export function marketPreview(
     adults: people ? people.adults : market.adults,
     day: market.day,
     cells,
+    ...(market.homeBoats ? { homeBoats: market.homeBoats } : {}),
+    ...(market.hasPier ? { hasPier: true } : {}),
+    ...(river ? { river } : {}),
   };
   const check = checkMarketTrip(order, input);
-  if (!check.ok) return { porters: 0, carts: 0, awayDays: 0, reason: check.reason };
+  if (!check.ok) return { porters: 0, carts: 0, boats: 0, awayDays: 0, reason: check.reason };
   return {
     porters: check.porters,
     carts: check.carts,
+    boats: check.boats ?? 0,
     awayDays: check.returnDay - check.departDay,
     reason: null,
   };

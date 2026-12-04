@@ -425,7 +425,13 @@ export function MarketPanel({
   const peopleReady = people.status === 'none' || people.status === 'ready';
   const preview =
     target && peopleReady
-      ? marketPreview(order, market, target.cells, people.status === 'ready' ? people.people : null)
+      ? marketPreview(
+          order,
+          market,
+          target.cells,
+          people.status === 'ready' ? people.people : null,
+          target.river,
+        )
       : null;
   const showPreview = preview !== null && (hasGoods(give) || hasGoods(wants));
   // zlato dává hráč po celých gramech – zlomek gramu ze zásoby se nenabízí
@@ -537,6 +543,11 @@ export function MarketPanel({
               <Figure icon="people" name="Nosiči">
                 {preview.porters}
               </Figure>
+              {preview.boats > 0 && (
+                <Figure icon="monoxyl" name="Monoxyly – náklad 400 kg, pluje jeden člověk">
+                  {preview.boats}
+                </Figure>
+              )}
               {preview.carts > 0 && (
                 <Figure icon="cart" name="Vozy">
                   {preview.carts}

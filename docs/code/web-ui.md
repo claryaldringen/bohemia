@@ -688,6 +688,18 @@ dřevěné nářadí nikde. Vozy: panel ohrady spřežení (`PenBody`, `oxen.car
 / potřeba, na cestě). Uhlí: `selection-workshop-stock` v panelu dílny uhlíře (a hřivny u kováře).
 Panely dílny keramiky a tesaře zásobu výrobku neukazují; simulace je beze změny.
 
+### Čluny v panelech (boats.md – Monoxyly; plán Monoxyly a molo, Úloha 12)
+
+Jen ikona `monoxyl` a čísla, věty v popiscích. `craftsView` nese `VillageCrafts.boats` (`count`,
+`away`, `wanted` z `boatsWanted`) a `VillageWorkshop.boatProgress` (rozdělaný člun v dílně tesaře);
+`CarpenterStats` ukáže „čluny / potřeba“ (`selection-workshop-boats`) a průběh vydlabání
+(`selection-workshop-boat-making`, v řádku činnosti dílny také). Panel mola (`PierBody`): čluny,
+které u hotového mola kotví (`VillagePier.moored` – střídavě u mol v provozu jako `sceneBoats`, bez
+člunů na cestě). Trh: `manorView` dává `market.homeBoats` a `hasPier`, `marketPreview` bere řeku
+`MarketVillage.river` a vrací `boats` (Figure `monoxyl` v `MarketPanel`; dny pryč tam i zpět počítá
+jádro). Odvody: `sendShipment` / `answerLevy` vrací `boats` (zásilka jede člunem) a `LevyDialog`
+ukáže po odeslání ikonu člunu místo vozu.
+
 ## Výpis výběru do konzole
 
 Martin (24. 10. 2026): „když označím nějaký objekt, chtěl bych vidět v konzoli jeho typ a ID – abych

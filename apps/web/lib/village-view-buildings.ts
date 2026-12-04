@@ -42,6 +42,9 @@ import {
   type SacredRuin,
   herdsOverRoom,
   threshingStatus,
+  boatsAway,
+  builtPiers,
+  villageBoats,
 } from '@bohemia/game';
 import {
   demolitionKey,
@@ -218,8 +221,17 @@ export function piersOf(
 ): { piers?: VillagePier[] } {
   const piers = state.piers ?? [];
   if (piers.length === 0) return {};
+  // čluny kotví střídavě u mol v provozu (jako `sceneBoats`)
+  const inService = builtPiers(state);
+  const away = boatsAway(state);
+  const boats = [...villageBoats(state)].sort((a, b) => a.id - b.id);
   return {
     piers: piers.map((p) => {
+      const slot = inService.findIndex((q) => q.id === p.id);
+      const moored =
+        slot < 0
+          ? 0
+          : boats.filter((b, i) => i % inService.length === slot && !away.has(b.id)).length;
       const built = p.builtDay !== null;
       const use = structureUseOf(
         state,
@@ -236,6 +248,7 @@ export function piersOf(
           : built
             ? 1
             : (constructions.find((c) => c.id === p.id)?.buildProgress ?? 0),
+        moored,
         ...use,
       };
     }),

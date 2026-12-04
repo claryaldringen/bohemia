@@ -637,7 +637,8 @@ async function cellOfVillage(
 }
 
 export type AnswerLevyResult =
-  { ok: true; arrivesDay: number | null; dialog: Dialog } | { ok: false; reason: string };
+  | { ok: true; arrivesDay: number | null; boats?: number; dialog: Dialog }
+  | { ok: false; reason: string };
 
 /**
  * Vazal odpoví na dialog Odvody: `split` = co pošle která ves rodu (id vsi → svazek), `lines` =
@@ -692,6 +693,7 @@ async function answerDialog(
   const { shipping, sent } = checked;
 
   let arrivesDay: number | null = null;
+  let boats = 0;
   if (shipping.length > 0) {
     const targetId = targetOf(v, lord?.lord?.villageId);
     if (!targetId) return { ok: false, reason: LEVY_NO_TARGET };
@@ -710,6 +712,7 @@ async function answerDialog(
         });
         if (!result.ok) return { ok: false, reason: result.reason };
         arrivesDay = Math.max(arrivesDay ?? 0, result.arrivesDay);
+        boats += result.boats ?? 0;
       }
       if (bundle.laborDays > 0) {
         const corvee = await sendCorvee(deps.shipments, {
@@ -766,7 +769,12 @@ async function answerDialog(
       gameDay: input.today,
     });
   }
-  return { ok: true, arrivesDay, dialog: { ...dialog, status: 'answered' } };
+  return {
+    ok: true,
+    arrivesDay,
+    ...(boats > 0 ? { boats } : {}),
+    dialog: { ...dialog, status: 'answered' },
+  };
 }
 
 /** Společná kontrola odpovědi: jen vsi rodu, čísla v mezích, řádky souhlasí se součtem po vsích. */

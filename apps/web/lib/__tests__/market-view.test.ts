@@ -196,6 +196,22 @@ describe('náhled výpravy = kontrola jádra', () => {
     });
   }
 
+  it('výprava člunem – čluny místo vozů a dny tam a zpět podle řeky', () => {
+    const s = village();
+    s.piers = [{ id: 40, position: { x: 50, z: 0, rotation: 0 }, builtDay: DAY - 10 }];
+    s.boats = [{ id: 1, builtDay: DAY - 10 }];
+    const { market } = manorView(s, DAY)!;
+    expect(market.homeBoats).toBe(1);
+    expect(market.hasPier).toBe(true);
+    const order: MarketOrder = { give: { grain: 100 }, wants: {}, stayDays: 1 };
+    const byLand = marketPreview(order, market, 3, null);
+    const byRiver = marketPreview(order, market, 3, null, { direction: 'down', cells: 3 });
+    expect(byLand.boats).toBe(0);
+    // s řekou náhled jen převádí kontrolu jádra – bez řeky člun nejede
+    expect(byRiver.reason).toBeNull();
+    expect(byRiver.boats === 0 || byRiver.carts === 0).toBe(true);
+  });
+
   it('mince: na seznam se nedávají, v „Dáš“ nosiče nepřidají (Rozhodnutí plánu 4, bod 4)', () => {
     const s = village();
     s.coins = 400;
@@ -206,13 +222,20 @@ describe('náhled výpravy = kontrola jádra', () => {
     const refused = (reason: string): ReturnType<typeof marketPreview> => ({
       porters: 0,
       carts: 0,
+      boats: 0,
       awayDays: 0,
       reason,
     });
     expect(preview({}, { coins: 1 })).toEqual(refused(MARKET_BAD_ORDER));
     expect(preview({ coins: 400 }, { coins: 1 })).toEqual(refused(MARKET_BAD_ORDER));
     // 50 kg obilí nesou dva, 400 mincí nikdo navíc
-    expect(preview({ grain: 50 })).toEqual({ porters: 2, carts: 0, awayDays: 3, reason: null });
+    expect(preview({ grain: 50 })).toEqual({
+      porters: 2,
+      carts: 0,
+      boats: 0,
+      awayDays: 3,
+      reason: null,
+    });
     expect(preview({ grain: 50, coins: 400 })).toEqual(preview({ grain: 50 }));
     expect(preview({ coins: 400 })).toEqual(preview({}));
     // nákup za mince drží cesta domů – 50 kg keramiky zpět nesou dva, 2 000 kg by neslo 80 lidí

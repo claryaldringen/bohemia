@@ -19,8 +19,36 @@ describe('mola v pohledu na ves', () => {
       id: 4,
       built: true,
       progress: 1,
+      moored: 0,
       use: expect.objectContaining({ structure: 'pier', id: 4, state: 'in-use' }),
     });
+  });
+
+  it('čluny kotví střídavě u mol v provozu; člun na výpravě nekotví', () => {
+    const s = foundVillage({ seed: 5, day: DAY, dwellingPosition: { x: 0, z: 0, rotation: 0 } });
+    s.piers = [
+      { id: 4, position: AT, builtDay: DAY - 5 },
+      { id: 5, position: { ...AT, x: 60 }, builtDay: DAY - 5 },
+      { id: 6, position: { ...AT, x: 90 }, builtDay: null },
+    ];
+    s.boats = [1, 2, 3].map((id) => ({ id, builtDay: DAY - 2 }));
+    s.trade = {
+      nextId: 2,
+      expeditions: [
+        {
+          id: 1,
+          kind: 'market',
+          boats: [3],
+          days: 2,
+          startedDay: DAY,
+          porters: 1,
+          cost: 2,
+          done: 0,
+        },
+      ] as never,
+    };
+    const moored = piersOf(s, []).piers!.map((p) => p.moored);
+    expect(moored).toEqual([1, 1, 0]);
   });
 
   it('rozestavěné molo je staveniště bez tlačítek stavby v provozu', () => {

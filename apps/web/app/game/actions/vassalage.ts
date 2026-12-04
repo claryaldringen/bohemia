@@ -105,7 +105,7 @@ export async function answerPassage(input: unknown): Promise<{ ok: true } | { er
  */
 export async function answerLevy(
   input: unknown,
-): Promise<{ ok: true; arrivesDay: number | null } | { error: string }> {
+): Promise<{ ok: true; arrivesDay: number | null; boats?: number } | { error: string }> {
   const id = await playerId();
   if (id === null) return { error: NOT_SIGNED_IN };
   const parsed = parseAnswerLevyInput(input);

@@ -78,20 +78,26 @@ export function activityLook(workshop: SelectionWorkshop): {
           name: 'Kove nástroje z hřiven do vybavení domácností',
           value: perDay,
         }
-      : making
+      : !making && workshop.carpenter?.boatMaking !== undefined
         ? {
-            icon: 'cart',
-            name: `Vyrábí vůz – ${CART_NAMES[making.kind].toLowerCase()}`,
-            value: formatPercent(making.progress),
+            icon: 'monoxyl',
+            name: 'Vydlabává člun – monoxyl',
+            value: formatPercent(workshop.carpenter.boatMaking),
           }
-        : !product
-          ? // dílny zlata výrobek v zásobách (kg) nemají – říká se, co řemeslník dělá (plán 6)
-            { icon: 'gold', name: GOLD_WORK[workshop.craft] ?? 'Pracuje', value: '–' }
-          : {
-              icon: product.icon,
-              name: `Vyrábí – ${product.name.toLowerCase()}`,
-              value: perDay,
-            },
+        : making
+          ? {
+              icon: 'cart',
+              name: `Vyrábí vůz – ${CART_NAMES[making.kind].toLowerCase()}`,
+              value: formatPercent(making.progress),
+            }
+          : !product
+            ? // dílny zlata výrobek v zásobách (kg) nemají – říká se, co řemeslník dělá (plán 6)
+              { icon: 'gold', name: GOLD_WORK[workshop.craft] ?? 'Pracuje', value: '–' }
+            : {
+                icon: product.icon,
+                name: `Vyrábí – ${product.name.toLowerCase()}`,
+                value: perDay,
+              },
     helping: {
       icon: 'labor',
       name: 'Pomáhá se stavbami – dřevěné části opracuje rychleji (pokrytí dřevěné práce)',
@@ -614,6 +620,22 @@ export function CarpenterStats({
           </Stat>
         );
       })}
+      {carpenter.boats && (
+        <Stat
+          icon="monoxyl"
+          name={`Monoxyl – náklad 400 kg, pluje jeden člověk (čluny vsi / potřeba${
+            carpenter.boats.away > 0 ? `, ${carpenter.boats.away} na cestě` : ''
+          })`}
+          testId="selection-workshop-boats"
+        >
+          {carpenter.boats.count}/{carpenter.boats.wanted}
+        </Stat>
+      )}
+      {carpenter.boatMaking !== undefined && (
+        <Stat icon="monoxyl" name="Vydlabává člun" testId="selection-workshop-boat-making">
+          {formatPercent(carpenter.boatMaking)}
+        </Stat>
+      )}
       {carpenter.iron && <IronStat iron={carpenter.iron} />}
       <Stat
         src="/icons/build/tesar.png"

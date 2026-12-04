@@ -32,6 +32,7 @@ import {
   boatCondition,
   boatRoute,
   boatsAway,
+  boatsWanted,
   builtPiers,
   riverNetwork,
   riverSpotNear,
@@ -379,6 +380,15 @@ export function productOrder(
   return latest ? { name: latest.name, ready: latest.status === 'ready' } : undefined;
 }
 
+/** Průběh vydlabání člunu v dílně tesaře `dwellingId` (0–1, na setiny); bez člunu nic. */
+function boatProgressOf(state: VillageState, dwellingId: number): { boatProgress?: number } {
+  const boat = state.dwellings.find((d) => d.id === dwellingId)?.workshop?.boat;
+  if (!boat) return {};
+  return {
+    boatProgress: Math.round(Math.min(1, boat.doneManDays / BOATS.carveManDays) * 100) / 100,
+  };
+}
+
 /** Řemesla pro lištu a panel výběru. */
 export function craftsView(state: VillageState, summary: VillageSummary): VillageCrafts {
   const { stocks, needs, coverage, workshops, carts, cartTargets } = summary.crafts;
@@ -392,8 +402,10 @@ export function craftsView(state: VillageState, summary: VillageSummary): Villag
       summary.crafts.equipmentKg >
       0 ||
     carts.length > 0;
+  const boatCount = villageBoats(state).length;
+  const boatWanted = boatsWanted(state);
   return {
-    present,
+    present: present || boatCount > 0,
     stocks,
     equipmentKg: summary.crafts.equipmentKg,
     needs,
@@ -417,6 +429,7 @@ export function craftsView(state: VillageState, summary: VillageSummary): Villag
         })),
       },
       carpenter: w.carpenter,
+      ...boatProgressOf(state, w.dwellingId),
       ...(w.iron
         ? {
             iron: {
@@ -456,6 +469,15 @@ export function craftsView(state: VillageState, summary: VillageSummary): Villag
     })),
     carts: carts.map((c) => ({ ...c, condition: Math.round(c.condition * 100) / 100 })),
     cartTargets,
+    ...(boatCount > 0 || boatWanted > 0
+      ? {
+          boats: {
+            count: boatCount,
+            away: boatsAway(state).size,
+            wanted: boatWanted,
+          },
+        }
+      : {}),
     sources: craftSources(state).map((source) => {
       const order = productOrder(state, source.product, state.lastDay);
       return { product: source.product, own: source.own, ...(order ? { order } : {}) };

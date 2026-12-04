@@ -16,6 +16,7 @@ import {
   JEWELLER,
   oxenHome,
   roundGold,
+  tradeHomeBoats,
   tradeHomeCarts,
   TRADE_GOODS,
   villageGoodStock,
@@ -159,6 +160,7 @@ function marketField(state: VillageState, day: number): VillageManor['market'] {
   const slaves = stock.slaves ?? 0;
   const forSale = state.slavesForSale ?? 0;
   const jewelleryG = roundGold(jewelleryOf(state));
+  const homeBoats = tradeHomeBoats(state).length;
   return {
     stock,
     slaveSale:
@@ -170,6 +172,7 @@ function marketField(state: VillageState, day: number): VillageManor['market'] {
             price: coinPriceOf(state.market?.prices, state.market?.level ?? 1, 'slaves'),
           },
     homeCarts: tradeHomeCarts(state).map((c) => c.kind),
+    ...(homeBoats > 0 ? { homeBoats, hasPier: true } : {}),
     oxenHome: oxenHome(state, day),
     adults: marketFreeAdults(state, day),
     day,

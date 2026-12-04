@@ -1008,6 +1008,7 @@ describe('SelectionPanel – dílna tesaře (wagons.md – Tesař)', () => {
     making: { kind: 'two-wheel'; progress: number } | null,
     iron: Iron | null = null,
     skill: SelectionWorkshop['skill'] = { share: 1, years: 5, apprentices: [] },
+    boats: { boats?: { count: number; away: number; wanted: number }; boatMaking?: number } = {},
   ): SelectionDetails =>
     dwelling({
       type: 'polozemnice',
@@ -1028,9 +1029,23 @@ describe('SelectionPanel – dílna tesaře (wagons.md – Tesař)', () => {
           making,
           woodworkCoverage: 0.45,
           iron,
+          ...boats,
         },
       },
     });
+
+  it('čluny – počet proti potřebě a rozdělaný člun jen ikonou a číslem', () => {
+    const html = render(
+      carpenter('producing', null, null, undefined, {
+        boats: { count: 1, away: 1, wanted: 2 },
+        boatMaking: 0.4,
+      }),
+    );
+    expect(html).toMatch(/data-testid="selection-workshop-boats"[^>]*>1\/2</);
+    expect(html).toContain('/icons/resources/monoxyl.png');
+    expect(html).toMatch(/data-testid="selection-workshop-boat-making"[^>]*>40/);
+    expect(render(carpenter('producing', null))).not.toContain('selection-workshop-boats');
+  });
 
   it('vyrábí vůz – průběh, vozy proti potřebě, dřevěné nářadí a pokrytí staveb', () => {
     const html = render(carpenter('producing', { kind: 'two-wheel', progress: 0.35 }));

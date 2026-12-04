@@ -72,9 +72,15 @@ export async function answerLevyForPlayer(
     split: Record<string, MacroBundle>;
     message: string | null;
   },
-): Promise<{ ok: true; arrivesDay: number | null } | { error: string }> {
+): Promise<{ ok: true; arrivesDay: number | null; boats?: number } | { error: string }> {
   const today = await playerToday(playerId);
   if (!today.ok) return { error: today.error };
   const result = await answerLevy(levyDeps(), { playerId, ...input, today: today.day });
-  return result.ok ? { ok: true, arrivesDay: result.arrivesDay } : { error: result.reason };
+  return result.ok
+    ? {
+        ok: true,
+        arrivesDay: result.arrivesDay,
+        ...(result.boats ? { boats: result.boats } : {}),
+      }
+    : { error: result.reason };
 }

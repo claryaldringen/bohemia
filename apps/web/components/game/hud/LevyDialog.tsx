@@ -140,7 +140,7 @@ function LevyRow({
     lines: { good: BundleKey; amount: number }[];
     split: Split;
     message: string | null;
-  }) => Promise<{ ok: true; arrivesDay: number | null } | { error: string }>;
+  }) => Promise<{ ok: true; arrivesDay: number | null; boats?: number } | { error: string }>;
 }): ReactElement {
   const slots = agreedSlots(dialog);
   const suggested = useRef<Split>(initialSplit(dialog));
@@ -148,7 +148,7 @@ function LevyRow({
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState<{ arrivesDay: number | null } | null>(null);
+  const [sent, setSent] = useState<{ arrivesDay: number | null; boats: number } | null>(null);
   const tooLong = message.length > NEGOTIATION.messageMaxChars;
   const testId = `levy-${dialog.dialogId}`;
 
@@ -167,7 +167,7 @@ function LevyRow({
         message: message.trim() === '' ? null : message,
       });
       if ('error' in result) setError(result.error);
-      else setSent({ arrivesDay: result.arrivesDay });
+      else setSent({ arrivesDay: result.arrivesDay, boats: result.boats ?? 0 });
     } catch {
       setError('Spojení se nezdařilo.');
     } finally {
@@ -177,7 +177,7 @@ function LevyRow({
 
   const arrival =
     sent?.arrivesDay != null
-      ? `Dorazí ${formatGameDate(dateOfDayIndex(sent.arrivesDay))}`
+      ? `Dorazí ${formatGameDate(dateOfDayIndex(sent.arrivesDay))}${sent.boats > 0 ? ' – plují člunem' : ''}`
       : 'Odesláno';
   // čeká víc let; po lhůtě odvede za nepřítomného hráče předvyplněné správce (absence.md)
   const waitTip = [
@@ -250,7 +250,12 @@ function LevyRow({
             data-testid={`${testId}-sent`}
             className="inline-flex items-center gap-1"
           >
-            <img src="/icons/resources/cart.png" alt="" width={24} height={24} />
+            <img
+              src={sent?.boats ? '/icons/resources/monoxyl.png' : '/icons/resources/cart.png'}
+              alt=""
+              width={24}
+              height={24}
+            />
             <span className="text-xs">{arrival}</span>
           </span>
         </Tooltip>
@@ -533,7 +538,7 @@ export function LevyDialog({
     lines: { good: BundleKey; amount: number }[];
     split: Split;
     message: string | null;
-  }) => Promise<{ ok: true; arrivesDay: number | null } | { error: string }>;
+  }) => Promise<{ ok: true; arrivesDay: number | null; boats?: number } | { error: string }>;
   onClose: () => void;
 }): ReactElement {
   useEffect(() => {

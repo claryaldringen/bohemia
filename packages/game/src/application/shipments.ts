@@ -119,8 +119,10 @@ export function shipmentRiver(
   return riverBetween(deps.worldSeed, from, to, cells);
 }
 
+/** `boats` – zásilka jede člunem (kolik člunů; chybí = po zemi). */
 export type SendShipmentResult =
-  { ok: true; shipmentId: string; arrivesDay: number } | { ok: false; reason: string };
+  | { ok: true; shipmentId: string; arrivesDay: number; boats?: number }
+  | { ok: false; reason: string };
 
 /**
  * Ves se nesimuluje – nic neposílá ani nepřijímá (záznam chybí, vymřela, opuštěná). Sdílí ho
@@ -293,7 +295,13 @@ export async function sendShipmentLocked(
       continue;
     }
     await post(deps, record);
-    return { ok: true, shipmentId: record.id, arrivesDay: record.arrivesDay };
+    const boats = expedition?.boats?.length ?? 0;
+    return {
+      ok: true,
+      shipmentId: record.id,
+      arrivesDay: record.arrivesDay,
+      ...(boats > 0 ? { boats } : {}),
+    };
   }
   return { ok: false, reason: SHIPMENT_RACE };
 }
