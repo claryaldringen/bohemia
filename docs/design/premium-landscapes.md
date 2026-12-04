@@ -688,7 +688,7 @@ a keramická hlína**. Do zásoby nepatří:
   (návrh Clauda). Hradba smí končit na neprůchodném svahu nebo u řeky (Martin 2. 12. 2026:
   „Ano, samozřejmě“ – fortifications.md, Opevnění opřené o terén).
 - **Cíl** je stejný pro všechny mapy čtyř typů – **úroveň nivy** (Martin 2. 12. 2026 na otázku,
-  jestli dorovnávat na nejbohatší mapy, nebo níž: „Ideálně na nivu“) – změřeno 25 700 kg obilí
+  jestli dorovnávat na nejbohatší mapy, nebo níž: „Ideálně na nivu“) – změřeno ~~25 700~~ 24 700 kg obilí
   ročně (medián nivy bez assetů, Dorovnání assety níž). Mapa pod cílem dostane losem směs assetů, dokud rozdíl
   nedorovná – každá mapa jinou (Martin 30. 11. 2026: „Spíš by se to mělo nějak náhodně
   nakombinovat – ne na každé mapě se sedlem musí být hlubinné zlato nebo zlatonosný potok. Jde
@@ -810,7 +810,7 @@ hradba přes šíji také.
   8 lidí × 0,49 kg obilí + 8 soumarů × 6 kg sena ≈ 7,9 kg obilí. Karavan za rok dnes
   `MERCHANTS.passesPerYear` = 4. Brod zavře povodeň ≈ 57 % let na 3 dny – ztráta ≈ 0,5 % karavan,
   zanedbatelná. **Od 4. 12. 2026 se počet karavan a objížďka počítají z toku dálkových karavan**
-  (Dálkové karavany níž) – čísla v tomto oddílu platí do přeměření.
+  (Dálkové karavany níž) – přeměřeno 4. 12. 2026 (Změřeno – obchod z toku karavan níž).
 
 **Objížďka – průsmyk proti brodu:** síť stezek kostry neví o řece, takže místa průsmyku i brodu
 mají objížďku stejnou – medián 48 map (10.–90. percentil 32–196, 75. percentil 94–112), ≈ 7 %
@@ -849,12 +849,55 @@ z cizích zemí za hranicí světa vjedou hraničním průsmykem, napříč svě
   dá víc assetů. Uložená sídla mají hodnotu z uloženého výřezu – krajina se jim nemění.
 - **Hraniční průsmyk** projede každá karavana, která tou branou vjíždí nebo vyjíždí, a objet ho
   jde jen sousední branou (otázka pro Martina – [obchod](markets.md), Objížďka hraničního
-  průsmyku) – **může vyjít výrazně nejcennější**. Jen se změří a zapíše jako otázka pro Martina;
+  průsmyku) – ~~**může vyjít výrazně nejcennější**~~ – změřeno 4. 12. 2026: nevyjde, objížďka
+  sousední branou je krátká (Změřeno – obchod z toku karavan níž). Jen se změří a zapíše jako otázka pro Martina;
   nic se nevyrovnává.
-- **Přeměří se** 48 map na typ (průsmyk uvnitř, průsmyk na bráně, niva, Skalní meandr, soutok) a
+- ~~**Přeměří se**~~ **Přeměřeno 4. 12. 2026** (Změřeno – obchod z toku karavan níž; průsmyky uvnitř
+  světa se mezitím zrušily – měří se jen průsmyk na bráně) 48 map na typ (průsmyk uvnitř, průsmyk na bráně, niva, Skalní meandr, soutok) a
   cíl dorovnání (medián nivy bez assetů) – plán
   [2026-12-04-bridges-toll-caravans.md](../superpowers/plans/2026-12-04-bridges-toll-caravans.md),
-  Úloha 4b. Do té doby platí tabulky výš a níž (4 karavany × objížďka úseku).
+  Úloha 4b. ~~Do té doby platí tabulky výš a níž (4 karavany × objížďka úseku).~~
+
+**Změřeno – obchod z toku karavan** (4. 12. 2026, plán mostů – Úloha 4b; návrh Clauda):
+`measure-premium-value.ts 48`, seed světa 500 001, místa jako hra uvnitř hranice (`worldSeatSlot`),
+průsmyk na každé bráně seedu (25 bran, místo průsmyku má 22, jedna pásmem neprošla – 21 map; jeden
+výřez meandru pásmem neprošel). Obchod = Σ objížděk karavan, které mapou ročně projedou, × den
+karavany 7,9 kg (brod mínus dny povodně); v závorce „dřív“ = 4 karavany × objížďka úseku na týchž
+mapách. Kg obilí za rok, medián (10.–90. percentil); dorovnání na nový cíl 24 700:
+
+| Mapa                   | Karavan ročně | Σ objížděk (mapy) | Obchod (dřív)           | Před dorovnáním (dřív)          | Po dorovnání           | Assetů | Map se zlatem |
+| ---------------------- | ------------- | ----------------- | ----------------------- | ------------------------------- | ---------------------- | ------ | ------------- |
+| průsmyk na bráně       | 8,7 (8,7–8,7) | 90 (38–183)       | 713 (303–1 448) (1 709) | 19 565 (18 737–20 850) (20 910) | 24 807 (24 727–24 908) | 5      | 20 z 21       |
+| niva                   | 8,7 (0–16,6)  | 104 (0–1 262)     | 822 (0–9 935) (1 575)   | 24 679 (23 334–34 487) (25 880) | 24 810 (24 687–34 487) | 1      | 6 ze 48       |
+| Skalní meandr          | 8,7 (0–16,6)  | 109 (0–1 262)     | 859 (0–9 935) (1 575)   | 21 991 (20 502–31 540) (23 011) | 24 771 (24 628–31 540) | 4      | 30            |
+| soutok                 | –             | –                 | 0                       | 21 321 (20 711–22 046)          | 24 703 (24 568–24 806) | 4      | 37            |
+| soutok na řece v ohybu | –             | –                 | 0                       | 20 794 (20 153–21 758)          | 24 698 (24 446–24 778) | 4      | 37            |
+| niva na řece           | –             | –                 | 0                       | 23 880 (22 957–24 790)          | 24 722 (24 687–24 866) | 1      | 15            |
+| Skalní meandr na řece  | –             | –                 | 0                       | 20 875 (20 071–21 723)          | 24 737 (24 649–24 796) | 4      | 39            |
+| odříznutý nováček      | –             | –                 | 0                       | 18 882 (18 281–19 777)          | 24 723 (24 578–24 858) | 6      | 46            |
+| průměrná (NPC)         | –             | –                 | 0                       | 19 048 (18 482–19 831)          | beze změny             | 0      | 0             |
+
+- **Cíl:** medián nivy bez assetů s obchodem z toku karavan vyšel 24 679 (na týchž mapách
+  s dřívějším obchodem 25 880; dřív změřeno 25 711) – **cíl 24 700 místo 25 700** (návrh Clauda:
+  pravidlo „Ideálně na nivu“ – Martin 2. 12. 2026 – s novým obchodem). Mapa pod cílem o víc než
+  0,5 t nezůstala žádná (dřív soutok 2 a Skalní meandr na řece 2 ze 48) – menší rozdíl zásoba
+  v mezích dorovná. Hodnoty assetů beze změny.
+- **Niva a Skalní meandr na brodu:** obchod se soustředí na hlavní trasy – medián klesl z 1,6 na
+  0,8 t, karavany nemá ≈ čtvrtina map (13 nivy a 12 meandru ze 48 – vedlejší stezka, kudy žádná
+  nejlevnější cesta mezi branami nevede; další 2 mají karavany s nulovou objížďkou) a ty dostanou
+  víc assetů. Chvost naopak roste: 90. percentil 9,9 t, nejvíc 26 t ročně (Σ objížděk 3 300 map –
+  úsek, který karavany uvnitř světa neobjedou, počítá 200 map na karavanu). Bez assetů nad cílem
+  niva 23 ze 48, meandr 8 – nic se jim nebere.
+- **Průsmyk na bráně:** každou bránou hlavní části světa projede 8,7 karavany ročně (2 × 100 karavan
+  ÷ 23 bran; 2 brány do odříznutých kapes karavany nemají), objížďka sousední branou je krátká
+  (Martin 4. 12. 2026 na „vjede sousedním hraničním průsmykem, cesta za hranicí den na mapu“:
+  „Ano“) – na karavanu medián 10 map (4–21), obchod 0,7 t ročně (0,3–1,4 t, nejvíc 2,7 t), méně než
+  dřív (1,7 t – 4 karavany × objížďka úseku 54 map). Bez assetů 19,6 t – po odříznutém nováčkovi
+  a průměrné mapě nejchudší mapa; **nad cíl nevyjde žádný** (nejvíc 21,8 t). Dorovnání mu dá
+  ≈ 5 assetů (≈ 5 t). Má-li hraniční průsmyk vyjít cennější, rozhodne Martin (plán mostů, Otázka 5).
+- **Obchodní stezka jako asset** nivy a meandru má velikost z toku karavan místa (Σ objížděk
+  karavan za rok, medián 104–109 map); sídla uložená dřív (výřez bez toku) mají obchod i velikost
+  stezky jako dřív – krajina se jim mění jen novým cílem.
 
 **Cíl a co chybí** (kg obilí za rok, medián (10.–90. percentil) toho, co mapě chybí do cíle):
 
@@ -903,8 +946,9 @@ začátku, ruda a hlína se počítají jako jejich prodej od začátku (Dorovn�
 
 Hodnota mapy se počítá při generování (`mapValue`, landscape.md – Hodnota mapy a dorovnání
 assety) stejnými převody jako měření výš; objížďku stezky nese výřez sídla (world.md – Objížďka
-úseku stezky). **Cíl = 25 700 kg obilí ročně** – medián hodnoty nivy bez assetů na 44 mapách
-(25 711). Mapa pod cílem dostane směs assetů: zásoba v náhodném pořadí (vlastní seed pokusu),
+úseku stezky). ~~**Cíl = 25 700 kg obilí ročně** – medián hodnoty nivy bez assetů na 44 mapách
+(25 711).~~ **Cíl = 24 700 kg obilí ročně** od 4. 12. 2026 – medián nivy bez assetů s obchodem
+z toku karavan (Změřeno – obchod z toku karavan výš). Mapa pod cílem dostane směs assetů: zásoba v náhodném pořadí (vlastní seed pokusu),
 každý asset v mezích velikosti tak velký, aby rozdíl co nejvíc zaplnil; asset, jehož nejmenší
 velikost by rozdíl přetáhla o víc než 120 kg, se přeskočí; dorovnává se do 60 kg pod cílem. Asset,
 který se na mapu nevejde, se vyřadí a směs se vylosuje znovu. Mapa nad cílem nic nedostane.
@@ -976,23 +1020,23 @@ který se na mapu nevejde, se vyřadí a směs se vylosuje znovu. Mapa nad cíle
   les a vodu, od místa pro vesnici dál, dokud není velikost assetu; méně roviny – méně hektarů
   (návrh Clauda).
 
-**Změřeno** (`measure-premium-value.ts 48`, místa kostry světa 500 001 jako výš, odříznutý
+~~**Změřeno**~~ (přeškrtnuto 4. 12. 2026 – platí Změřeno – obchod z toku karavan výš; cíl 25 700) (`measure-premium-value.ts 48`, místa kostry světa 500 001 jako výš, odříznutý
 nováček seedy 1 000–1 047; kg obilí za rok, medián (10.–90. percentil)) – T2g 4. 12. 2026: ruda
 jako úspora tavby krevelu (455 za jednotku; T2f 1 008), hlína 398, lom 398, hluboké zlato 443
 (tabulka výš; hodnoty od roku, kdy je hra opravdu využívá – T2f), místa jako hra (`worldSeatSlot`, řeka v ohybu jen soutok); assetů včetně obchodní
 stezky nivy a meandru na brodu; čas generování pod souběžnou zátěží testů:
 
-| Mapa                      | Před dorovnáním        | Po dorovnání           | Assetů | Zlato (kg; map se zlatem) | Generování |
-| ------------------------- | ---------------------- | ---------------------- | ------ | ------------------------- | ---------- |
-| průsmyk                   | 24 525 (22 136–25 738) | 25 734 (25 645–25 941) | 2      | 0 (0–50; 18 ze 48)        | 2,5 s      |
-| niva                      | 25 743 (24 462–29 872) | 25 812 (25 697–29 872) | 1      | 0 (0–31; 6)               | 1,2 s      |
-| Skalní meandr             | 23 067 (21 700–27 424) | 25 726 (25 653–27 424) | 4      | 14 (0–50; 28)             | 2,0 s      |
-| soutok                    | 21 108 (20 678–22 091) | 25 700 (25 402–25 778) | 4      | 50 (5,6–54,5; 44)         | 1,3 s      |
-| soutok na řece v ohybu    | 21 053 (20 152–21 615) | 25 639 (25 466–25 798) | 5      | 37 (4–56; 43)             | 1,3 s      |
-| niva na řece (bez stezky) | 23 549 (22 864–24 563) | 25 702 (25 631–25 811) | 2      | 2 (0–50; 24)              | 1,0 s      |
-| Skalní meandr na řece     | 20 894 (20 173–21 813) | 25 713 (25 425–25 800) | 5      | 50 (6–56; 46)             | 1,6 s      |
-| odříznutý nováček         | 18 882 (18 281–19 777) | 25 715 (25 572–25 844) | 7      | 58 (50–59; 48)            | 0,19 s     |
-| průměrná (NPC)            | 19 048 (18 482–19 831) | beze změny             | 0      | 0                         | 0,04 s     |
+| Mapa                          | Před dorovnáním            | Po dorovnání               | Assetů | Zlato (kg; map se zlatem) | Generování |
+| ----------------------------- | -------------------------- | -------------------------- | ------ | ------------------------- | ---------- |
+| ~~průsmyk~~                   | ~~24 525 (22 136–25 738)~~ | ~~25 734 (25 645–25 941)~~ | ~~2~~  | ~~0 (0–50; 18 ze 48)~~    | ~~2,5 s~~  |
+| ~~niva~~                      | ~~25 743 (24 462–29 872)~~ | ~~25 812 (25 697–29 872)~~ | ~~1~~  | ~~0 (0–31; 6)~~           | ~~1,2 s~~  |
+| ~~Skalní meandr~~             | ~~23 067 (21 700–27 424)~~ | ~~25 726 (25 653–27 424)~~ | ~~4~~  | ~~14 (0–50; 28)~~         | ~~2,0 s~~  |
+| ~~soutok~~                    | ~~21 108 (20 678–22 091)~~ | ~~25 700 (25 402–25 778)~~ | ~~4~~  | ~~50 (5,6–54,5; 44)~~     | ~~1,3 s~~  |
+| ~~soutok na řece v ohybu~~    | ~~21 053 (20 152–21 615)~~ | ~~25 639 (25 466–25 798)~~ | ~~5~~  | ~~37 (4–56; 43)~~         | ~~1,3 s~~  |
+| ~~niva na řece (bez stezky)~~ | ~~23 549 (22 864–24 563)~~ | ~~25 702 (25 631–25 811)~~ | ~~2~~  | ~~2 (0–50; 24)~~          | ~~1,0 s~~  |
+| ~~Skalní meandr na řece~~     | ~~20 894 (20 173–21 813)~~ | ~~25 713 (25 425–25 800)~~ | ~~5~~  | ~~50 (6–56; 46)~~         | ~~1,6 s~~  |
+| ~~odříznutý nováček~~         | ~~18 882 (18 281–19 777)~~ | ~~25 715 (25 572–25 844)~~ | ~~7~~  | ~~58 (50–59; 48)~~        | ~~0,19 s~~ |
+| ~~průměrná (NPC)~~            | ~~19 048 (18 482–19 831)~~ | ~~beze změny~~             | ~~0~~  | ~~0~~                     | ~~0,04 s~~ |
 
 **Předtím** (T2b2 2. 12. 2026 a T2e 3. 12. 2026 – ruda 436, hlína 302, lom 378, hluboké zlato 731;
 niva a meandr na brodu ještě i na řece v ohybu): po dorovnání průsmyk 25 724, niva 25 806 (před
@@ -1001,7 +1045,8 @@ niva a meandr na brodu ještě i na řece v ohybu): po dorovnání průsmyk 25 7
 odříznutý 50 (48). Hodnota mapy před dorovnáním se změnou hodnot assetů nemění (assety do
 `mapValue` nevstupují, niva rudu ani hlínu ze tvaru nemá) – niva i Skalní meandr na řece vyšly
 bit po bitu jako v T2e; niva na brodu 25 743 místo 25 795 jen proto, že od T2e hra (a měření)
-brod v ohybu vynechá – jiná místa. **Cíl 25 700 zůstává.**
+brod v ohybu vynechá – jiná místa. ~~**Cíl 25 700 zůstává.**~~ (od 4. 12. 2026 24 700 – obchod
+z toku karavan)
 
 - **Niva a Skalní meandr na řece bez stezky** (T2d 2. 12. 2026, `--types
 river-floodplain@řeka,meander-spur@řeka`, místa „řeka“ světa 500 001): bez obchodu (na brodu
@@ -1152,7 +1197,9 @@ v práci teprve změří. **Louka do 600 m** = louka do 600 m od místa pro vesn
 - ~~Sdílená mřížka světa a kde začíná nový hráč~~ – hotové (vassalage.md, newcomers.md); otázky
   ke kostře jsou v [world-skeleton.md](world-skeleton.md) – Otevřené otázky.
 - Kdy ve světě přijdou které mechaniky (rok hornictví, lodí, mýta…) – plán pro kalibraci.
-- Hraniční průsmyk – má vyjít cennější než ostatní mapy? Zeptat se nad přeměřením (Kalibrace –
+- Hraniční průsmyk – má vyjít cennější než ostatní mapy? Přeměřeno 4. 12. 2026 – nevyjde, bez
+  assetů je mezi nejchudšími mapami (Kalibrace – Změřeno – obchod z toku karavan); otázka pro
+  Martina zůstává (plán mostů, Otázka 5). Zeptat se nad přeměřením (Kalibrace –
   Dálkové karavany); do té doby nic nevyrovnávat.
 - ~~**Odříznutý nováček**~~ – rozhodnuto 2. 12. 2026 (Kalibrace – Odříznutý nováček): průměrná
   mapa dorovnaná assety na úroveň nivy, mezi jeho assety i úrodná černozem.
@@ -1218,7 +1265,7 @@ algoritmus kostry světa, rozhraní dat – v mezích výše a determinismu kraj
 | Černozem: niva celá, Skalní meandr a soutok na plochých místech (sklon ≤ 5 %) mimo plošinu, průsmyk žádná – +15 bodů úrodnosti                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Martin 2. 12. 2026, čísla návrh Clauda                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Kalibrace: hodnota každé mapy při generování (kg obilí za rok – úrodná půda za celou mapu, louky, les, voda, obrana plošiny, obchod, assety), cíl stejný pro všechny mapy, rozdíl dorovná losovaná směs assetů                                                                                                                                                                                                                                                                                                                                                                                                                                           | Martin 2. 12. 2026: „úrodná půda v dosahu vsi - ne, musí se počítat úrodná půda za celou mapu“; „Ano, mapa s malou plošinou má dostat víc assetů“ (zbytek návrh Clauda)                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Obrana plošiny = jak krátkou hradbou se uzavře; přírodní hradba je neprůchodný svah a řeka bez brodu; hradba smí končit na neprůchodném terénu                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Martin 2. 12. 2026: „Samozřejmě. Sám jsi řekl, že vojsko přes řeku neprojde“; „Ano, samozřejmě“                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Cíl dorovnání = medián nivy bez assetů (25 700 kg obilí ročně); mapa pod cílem dostane losem směs assetů v mezích velikosti, zlato nejvýš 30 % rozdílu, lom se na nivě, meandru a soutoku nelosuje                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Martin 2. 12. 2026: „Ideálně na nivu“ (čísla, strop zlata a lom návrh Clauda)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Cíl dorovnání = medián nivy bez assetů (~~25 700~~ 24 700 kg obilí ročně od 4. 12. 2026 – obchod z toku karavan); mapa pod cílem dostane losem směs assetů v mezích velikosti, zlato nejvýš 30 % rozdílu, lom se na nivě, meandru a soutoku nelosuje                                                                                                                                                                                                                                                                                                                                                                                                     | Martin 2. 12. 2026: „Ideálně na nivu“ (čísla, strop zlata a lom návrh Clauda)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Odříznutý nováček: průměrná mapa dorovnaná assety na úroveň nivy (stejná zásoba, strop zlata, pravidla míst); umístění do světa krajinu nemění                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Martin 2. 12. 2026: „Ok, v tom případě to udělejme jak říkáš, použijme průměrnou mapu dorovnanou assety“                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Úrodná černozem je asset jen odříznutého nováčka (10–80 ha na rovině mimo les); prémiovým typům patří k tvaru                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Martin 2. 12. 2026: „Jinak v tomto případě mezi assety patří i úrodná černozem“ (meze návrh Clauda)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Podíly typů ve světě: průsmyku nejméně, Skalního meandru zhruba jako soutoku                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Martin 2. 12. 2026: „Nejméně by mělo být průsmyku. Skalního meandru by mělo být víceméně stejně jako soutoku“                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |

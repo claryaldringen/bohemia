@@ -36,7 +36,7 @@ export type StockAsset =
  * Asset krajiny: ze zásoby (`StockAsset` – losuje ho dorovnání), nebo z kostry – `trail` obchodní
  * stezka přes mapu na nivě a Skalním meandru na místě „brod“ (Martin 2. 12. 2026: „Ano, dejme
  * u nich stezku jako jeden z assetů“ – `skeletonAssets`); generátor ji nepokládá ani nelosuje,
- * velikost je objížďka stezky v mapách (`SkeletonSlice.trailDetourMaps`).
+ * velikost z toku karavan jejího místa (`skeletonAssets`).
  */
 export type PremiumAsset = StockAsset | 'trail';
 
@@ -68,8 +68,8 @@ export interface PremiumAssetInfo {
    * Jednotka velikosti: `share` podíl ložiska typu Hluboká ložiska zlata (1 = celé), `count`
    * počet (brtí, nejvýš náplavů), `site` jedno místo (honitba – velikost dá les), `yield` násobek
    * plánovaného výnosu (místo v krajině stejné – výnos nastaví pozdější mechanika), `ha` hektary
-   * (černozem), `maps` objížďka stezky v mapách (stezka). Hodnota a meze velikosti: `ASSET_VALUE`
-   * (`value.ts`).
+   * (černozem), `maps` mapy objížďky karavan za rok (stezka – `skeletonAssets`). Hodnota a meze
+   * velikosti: `ASSET_VALUE` (`value.ts`).
    */
   readonly unit: 'share' | 'count' | 'site' | 'yield' | 'ha' | 'maps';
   /** Velikost, se kterou asset dával dřívější typ (návrh Clauda – do kalibrace T2b). */
@@ -85,7 +85,7 @@ export const PREMIUM_ASSET_INFO: Readonly<Record<PremiumAsset, PremiumAssetInfo>
   'hunting-ground': { name: 'Hojná zvěř a kožešiny', unit: 'site', size: 1 },
   quarry: { name: 'Stavební kámen a vápenec', unit: 'yield', size: 1 },
   chernozem: { name: 'Úrodná černozem', unit: 'ha', size: 30 },
-  // velikost dá kostra (objížďka stezky) – výchozí žádná
+  // velikost dá kostra (tok karavan místa) – výchozí žádná
   trail: { name: 'Obchodní stezka', unit: 'maps', size: 0 },
 };
 
@@ -101,16 +101,19 @@ export const TRAIL_ASSET_TYPES: ReadonlySet<PremiumType> = new Set<PremiumType>(
 
 /**
  * Assety z kostry mapy typu `type` (premium-landscapes.md – Kalibrace, Stezka jako asset): niva
- * a Skalní meandr na výřezu se stezkou (místo „brod“) mají obchodní stezku s velikostí objížďky
- * (`trailDetourMaps`; výřez bez objížďky – testy, vývojová stránka – 0); na řece bez stezky ji
- * nemají a hodnotu obchodu dorovnají jiné assety. Ostatní typy a mapy žádné.
+ * a Skalní meandr na výřezu se stezkou (místo „brod“) mají obchodní stezku s velikostí z toku
+ * karavan místa – Σ objížděk karavan za rok v mapách (`caravanDetourMaps`, plán mostů – Rozhodnutí
+ * plánu 22; hodnota = `mapValue.trade`). Výřez bez toku (sídla uložená dřív) má velikost jako dřív
+ * – objížďku úseku (`trailDetourMaps`, obchod `MERCHANTS.passesPerYear`× víc), krajina uložených
+ * sídel se nemění; výřez bez objížďky (testy, vývojová stránka) 0. Na řece bez stezky ji nemají
+ * a hodnotu obchodu dorovnají jiné assety. Ostatní typy a mapy žádné.
  */
 export function skeletonAssets(
   type: PremiumType | undefined,
   slice: SkeletonSlice | null,
 ): PlacedPremiumAsset[] {
   if (type === undefined || !TRAIL_ASSET_TYPES.has(type) || !slice?.trails.length) return [];
-  return [{ asset: 'trail', size: slice.trailDetourMaps ?? 0 }];
+  return [{ asset: 'trail', size: slice.caravanDetourMaps ?? slice.trailDetourMaps ?? 0 }];
 }
 
 /**

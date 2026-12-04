@@ -38,6 +38,7 @@ import { MEANDER_SPUR, ridgeAt } from '../meander-spur';
 import { axisCartCheck } from '../../../village/paths/cart';
 import { PATH_FORD_SHALLOW, trailTerrain } from '../../../village/paths/terrain';
 import { CART_ROUTES } from '../../../village/rules/rules-roads';
+import { MERCHANTS } from '../../../village/rules/rules-merchants';
 import { transferPrecision } from '../../quantize';
 import { CLIFF_WALLS, cliffWallsOf } from '../../cliff-walls';
 import { SLOPE_GRID_PER_TILE, slopeAtGrid, STEEP_SLOPE } from '../../steep';
@@ -794,7 +795,12 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // výtěžnost krevelu byla 30 - 45%“; premium-landscapes.md – Dorovnání assety): jednotka rudy 455 místo
   // 1 008 – rozdíl k cíli doplní další assety. Niva: ruda 2,5, lom 2 (dřív 0,5), hluboké zlato,
   // brtě 8 – větší stěna lomu mění terén (obě části otisku); přijatý pokus beze změny.
-  'river-floodplain@brod1': '2:46337496:e25cc2a6',
+  // 4. 12. 2026 (Úloha 4b plánu mostů – obchod z toku dálkových karavan): cíl dorovnání
+  // 24 700 místo 25 700 – medián nivy bez assetů s obchodem z toku karavan (premium-landscapes.md –
+  // Kalibrace, Změřeno – obchod z toku karavan); výřez testu je bez toku i objížďky (obchod 0), mění
+  // se jen rozdíl k cíli – o 1 000 kg menší. Niva: ruda 2,5, lom 1,32 (dřív lom 2, hluboké zlato,
+  // brtě 8) – menší stěna lomu mění terén (obě části otisku); přijatý pokus beze změny.
+  'river-floodplain@brod1': '2:a42759af:473543dd',
   // Skalní meandr (premium: 2 na výřezu brod, 30. 11. 2026) – průchod 1 nemá;
   // přijatá krajina seedu 1. Před ostrým spuštěním přepsaná týž den – rovina kolem potoka místo
   // bočního údolí (bez vodopádů) a vnější strana ohybů opravdu strmá (`banksAlong`); přijatý pokus 1.
@@ -824,7 +830,12 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // 4. 12. 2026 (T2g – ruda jako úspora tavby krevelu, viz niva výš): ruda 2,5, hluboké zlato 1
   // (dřív 0,64), brtě 40, náplavy 4 (nové), hlína 2,5 – mění se jen assety (druhá část otisku);
   // přijatý pokus beze změny.
-  'meander-spur@brod1': '3:d5365503:44156896',
+  // 4. 12. 2026 (Úloha 4b plánu mostů – obchod z toku dálkových karavan): cíl dorovnání
+  // 24 700 místo 25 700 – medián nivy bez assetů s obchodem z toku karavan (premium-landscapes.md –
+  // Kalibrace, Změřeno – obchod z toku karavan); výřez testu je bez toku i objížďky (obchod 0), mění
+  // se jen rozdíl k cíli – o 1 000 kg menší. Meandr: ruda 2,5, hluboké zlato 1, brtě 40, hlína 2,5 (bez
+  // náplavů) – mění se jen assety (druhá část otisku); přijatý pokus beze změny.
+  'meander-spur@brod1': '3:d5365503:41bcf3cb',
   // Soutok dvou toků (premium: 2 na výřezu rovně, 1. 12. 2026 – premium-landscapes.md, Soutok
   // dvou toků) – průchod 1 má vlastní soutok (`confluence` výš, beze změny); přijatá krajina
   // seedu 1. Rovina s loukami u soutoku, údolí do vrchoviny, ostrožna jako masiv Skalního meandru
@@ -851,7 +862,12 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // 4. 12. 2026 (T2f – hodnota assetů od roku, kdy je hra využívá; viz niva výš): lom 2, brtě 28,
   // náplavy 3, hlína 2,5 – lom stejný, mění se jen assety (druhá část otisku); přijatý pokus beze
   // změny.
-  'confluence@rovně1': '1:89c7c327:c4040197',
+  // 4. 12. 2026 (Úloha 4b plánu mostů – obchod z toku dálkových karavan): cíl dorovnání
+  // 24 700 místo 25 700 – medián nivy bez assetů s obchodem z toku karavan (premium-landscapes.md –
+  // Kalibrace, Změřeno – obchod z toku karavan); výřez testu je bez toku i objížďky (obchod 0), mění
+  // se jen rozdíl k cíli – o 1 000 kg menší. Soutok: lom 2, brtě 8 (dřív 28), náplavy 3, hlína 2,5 –
+  // lom stejný, mění se jen assety (druhá část otisku); přijatý pokus beze změny.
+  'confluence@rovně1': '1:89c7c327:29323d7b',
   // 2. 12. 2026 (T2d) – niva a Skalní meandr i na řece bez stezky (Martin: „Ano, dejme u nich
   // stezku jako jeden z assetů“): brod jen pro vesničany, bez stezky kostry a obchodu – dorovnají
   // jiné assety. Vrstvy (první část) i přijatý pokus jako na brodu – terén z kostry stezku nečte
@@ -860,11 +876,15 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // obě části otisku); přijatý pokus beze změny.
   // 4. 12. 2026 (T2g – viz niva na brodu výš): niva na řece jako na brodu (ruda 2,5, lom 2, hluboké
   // zlato, brtě 8 – obě části otisku); přijatý pokus beze změny.
-  'river-floodplain@rovně1': '2:46337496:a8d31032',
+  // 4. 12. 2026 (Úloha 4b – cíl 24 700, viz niva na brodu výš): niva na řece jako na brodu (ruda
+  // 2,5, lom 1,32 – obě části otisku); přijatý pokus beze změny.
+  'river-floodplain@rovně1': '2:a42759af:463026c1',
   // T2f – meandr na řece: jiná směs bez lomu, mění se jen assety (druhá část otisku).
   // T2g (ruda jako úspora tavby krevelu – viz niva na brodu výš): meandr na řece jako na brodu
   // (ruda 2,5, hluboké zlato 1, brtě 40, náplavy 4, hlína 2,5) – mění se jen assety (druhá část).
-  'meander-spur@rovně1': '3:d5365503:2bc83554',
+  // 4. 12. 2026 (Úloha 4b – cíl 24 700, viz niva na brodu výš): meandr na řece jako na brodu (ruda
+  // 2,5, hluboké zlato 1, brtě 40, hlína 2,5, bez náplavů) – mění se jen assety (druhá část).
+  'meander-spur@rovně1': '3:d5365503:d2e51661',
 };
 
 /**
@@ -1121,7 +1141,9 @@ describe('niva a Skalní meandr na řece bez stezky, stezka jako asset', () => {
         expect(premiumAssetSitesOf(landscape, 'trail')).toEqual([]);
         expect(premiumFeaturesOf(landscape)!.sites.map((s) => s.kind)).toContain('route');
         const value = mapValue(landscape);
-        expect(value.trade).toBeCloseTo(assetValue('trail', 60), 6);
+        // výřez bez toku karavan (sídla uložená dřív): obchod jako dřív – průjezdy × objížďka
+        // úseku (Úloha 4b plánu mostů – tok karavan má hodnotu `caravanDetourMaps`)
+        expect(value.trade).toBeCloseTo(assetValue('trail', 60) * MERCHANTS.passesPerYear, 6);
         // obchod je v hodnotě mapy, asset ho nezapočte podruhé
         const without = { ...landscape, assets: landscape.assets!.slice(1) };
         expect(placedAssetsValue(landscape)).toBe(placedAssetsValue(without));

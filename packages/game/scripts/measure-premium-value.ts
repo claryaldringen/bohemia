@@ -3,9 +3,11 @@
 // – hodnotu mapy v kg obilí za rok po složkách (`mapValue` – úrodná půda za celou mapu, louky,
 // les, voda, obrana plošiny, obchod) před dorovnáním (krajina typu bez assetů) a po něm (krajina
 // generátoru s vylosovanými assety – `placedAssetsValue`), četnost assetů, zlato a čas generování.
-// Výřezy kostry jsou skutečná místa kostry světa (`skeletonSlice` na mřížce světa, typ podle
-// `worldSeatSlot` – průsmyk jen na stezce s dlouhou objížďkou, objížďka stezky
-// `withTrailDetour`), každé jiné. Převody jsou v doméně (`premium/value.ts`). Kód hry nemění.
+// Výřezy kostry jsou skutečná místa kostry světa uvnitř hranice (`skeletonSlice` na mřížce
+// světa, typ podle `worldSeatSlot` – průsmyk jen na bráně světa, každá brána seedu; objížďka
+// stezky a tok dálkových karavan `withTrailDetour`), každé jiné. Obchod z toku karavan (Σ objížděk
+// karavan za rok – plán mostů, Úloha 4b); pro srovnání i dřívější obchod (4 karavany × objížďka
+// úseku) na týchž mapách. Převody jsou v doméně (`premium/value.ts`). Kód hry nemění.
 //
 // npx tsx packages/game/scripts/measure-premium-value.ts [map na typ, výchozí 40] [--json soubor]
 //   [--types river-floodplain,meander-spur@řeka,isolated,average – jen vybrané typy]
@@ -26,6 +28,7 @@ import {
 import { CALIBRATION } from '../src/domain/landscape/premium/calibrate';
 import {
   assetValue,
+  CARAVAN_DAY_KG,
   isGoldAsset,
   mapValue,
   mapValueTotal,
@@ -33,9 +36,12 @@ import {
   PREMIUM_VALUE,
   type MapValue,
 } from '../src/domain/landscape/premium/value';
+import { MERCHANTS } from '../src/domain/village/rules';
 import {
+  borderGates,
   createSkeletonCache,
   skeletonSlice,
+  WORLD_BORDER,
   withTrailDetour,
   worldSeatSlot,
   type SeatSlot,
@@ -74,25 +80,40 @@ interface Place {
   readonly slice: SkeletonSlice;
 }
 
-/** Různé výřezy pro každé místo kostry – procházka mřížkou světa v rozházeném pořadí. */
+/**
+ * Různé výřezy pro každé místo kostry – procházka mřížkou světa uvnitř hranice v rozházeném
+ * pořadí; průsmyk na každé bráně seedu (`borderGates` – jen tam ho hra dá, Martin 4. 12. 2026:
+ * „No ale průsmyky mají být jenom na hranici“).
+ */
 function samplePlaces(perSlot: number): Record<SeatSlot, Place[]> {
   const cache = createSkeletonCache(WORLD_SEED);
   const out: Record<SeatSlot, Place[]> = { dry: [], river: [], bend: [], ford: [], trail: [] };
+  for (const gate of borderGates(WORLD_SEED)) {
+    const slice = skeletonSlice(WORLD_SEED, gate.cell, cache);
+    if (slice && worldSeatSlot(WORLD_SEED, gate.cell, slice) === 'trail') {
+      out.trail.push({ cell: gate.cell, slice });
+    }
+  }
   const seen = new Set<string>();
-  const span = 400;
+  const span = 2 * WORLD_BORDER.radiusMaps + 1;
   for (let i = 0; i < span * span; i++) {
     // rozházené pořadí (multiplikativní hash), ať vzorek není z jednoho kraje
     const k = (i * 2654435761) % (span * span);
-    const cell = { x: (k % span) - span / 2, y: Math.floor(k / span) - span / 2 };
+    const cell = {
+      x: (k % span) - WORLD_BORDER.radiusMaps,
+      y: Math.floor(k / span) - WORLD_BORDER.radiusMaps,
+    };
     const slice = skeletonSlice(WORLD_SEED, cell, cache);
-    // jako hra: průsmyk jen na místo stezky s dlouhou objížďkou (`worldSeatSlot`)
+    // jako hra: jen uvnitř hranice, řeka v ohybu jen soutok (`worldSeatSlot`)
     const slot = worldSeatSlot(WORLD_SEED, cell, slice);
-    if (!slice || !slot || slot === 'dry' || out[slot].length >= perSlot) continue;
+    if (!slice || !slot || slot === 'dry' || slot === 'trail' || out[slot].length >= perSlot) {
+      continue;
+    }
     const key = JSON.stringify(slice);
     if (seen.has(key)) continue;
     seen.add(key);
     out[slot].push({ cell, slice });
-    if ((['river', 'bend', 'ford', 'trail'] as const).every((s) => out[s].length >= perSlot)) break;
+    if ((['river', 'bend', 'ford'] as const).every((s) => out[s].length >= perSlot)) break;
   }
   return out;
 }
@@ -111,6 +132,10 @@ interface Row {
   readonly assetsKg: number;
   readonly goldKg: number;
   readonly detourMaps: number | null;
+  readonly caravansPerYear: number | null;
+  readonly caravanDetourMaps: number | null;
+  /** Dřívější obchod na téže mapě – `MERCHANTS.passesPerYear` karavan × objížďka úseku. */
+  readonly tradeBefore4b: number;
   readonly generateMs: number;
   readonly valueMs: number;
 }
@@ -152,6 +177,18 @@ function measure(
     assetsKg,
     goldKg,
     detourMaps: slice?.trailDetourMaps ?? null,
+    caravansPerYear: slice?.caravansPerYear ?? null,
+    caravanDetourMaps: slice?.caravanDetourMaps ?? null,
+    tradeBefore4b:
+      slice?.trailDetourMaps === undefined
+        ? 0
+        : slice.trailDetourMaps *
+          MERCHANTS.passesPerYear *
+          MERCHANTS.daysPerCell *
+          CARAVAN_DAY_KG *
+          (premium === 'river-floodplain' || premium === 'meander-spur'
+            ? 1 - PREMIUM_VALUE.fordClosedShare
+            : 1),
     generateMs,
     valueMs,
   };
@@ -222,8 +259,18 @@ const COLS: [string, (v: Row) => number][] = [
   ['les', (v) => v.before.forest],
   ['voda', (v) => v.before.water],
   ['obrana', (v) => v.before.defense],
+  ['karavan/rok', (v) => v.caravansPerYear ?? 0],
+  ['Σ objížděk', (v) => v.caravanDetourMaps ?? 0],
+  [
+    'objížďka/kar.',
+    (v) => (v.caravansPerYear ? (v.caravanDetourMaps ?? 0) / v.caravansPerYear : 0),
+  ],
+  ['objížďka úseku', (v) => v.detourMaps ?? 0],
   ['obchod', (v) => v.before.trade],
+  ['obchod dřív', (v) => v.tradeBefore4b],
   ['před', (v) => v.beforeTotal],
+  ['před dřív', (v) => v.beforeTotal - v.before.trade + v.tradeBefore4b],
+  ['chybí do cíle', (v) => Math.max(0, PREMIUM_VALUE.targetKg - v.beforeTotal)],
   ['assety', (v) => v.assetsKg],
   ['po', (v) => v.afterTotal],
   ['zlato', (v) => v.goldKg],
@@ -255,8 +302,24 @@ for (const type of [...TYPES, 'odříznutý', 'průměrná']) {
     `  |po − cíl|     ${cell3(gap)}; pod cílem o víc než 500 kg: ${rows.filter((r) => r.afterTotal < PREMIUM_VALUE.targetKg - 500).length}`,
   );
 }
-const niva = results.filter((r) => r.type === 'river-floodplain').map((r) => r.beforeTotal);
+const nivaRows = results.filter((r) => r.type === 'river-floodplain');
+const niva = nivaRows.map((r) => r.beforeTotal);
+const nivaBefore = nivaRows.map((r) => r.beforeTotal - r.before.trade + r.tradeBefore4b);
 console.log(`\nMedián nivy před dorovnáním (cíl): ${fmt(q(niva, 0.5))} kg obilí za rok`);
+console.log(`Medián nivy před dorovnáním s dřívějším obchodem: ${fmt(q(nivaBefore, 0.5))}`);
+const pass = results.filter((r) => r.type === 'mountain-pass');
+console.log(
+  `Průsmyk na bráně: ${pass.length} map, bez karavan ${pass.filter((r) => !r.caravansPerYear).length}, ` +
+    `nad cílem bez assetů ${pass.filter((r) => r.beforeTotal > PREMIUM_VALUE.targetKg).length}, ` +
+    `nejvýš ${fmt(Math.max(0, ...pass.map((r) => r.beforeTotal)))}`,
+);
+for (const r of pass) {
+  console.log(
+    `  brána ${r.seed}: karavan ${(r.caravansPerYear ?? 0).toFixed(1)}, Σ objížděk ` +
+      `${fmt(r.caravanDetourMaps ?? 0)}, obchod ${fmt(r.before.trade)} (dřív ${fmt(r.tradeBefore4b)}), ` +
+      `před ${fmt(r.beforeTotal)}, po ${fmt(r.afterTotal)}`,
+  );
+}
 console.log(`Výřezy bez přijaté krajiny (přeskočené): ${JSON.stringify(failed)}`);
 console.log(`Hotovo za ${((performance.now() - started) / 1000).toFixed(0)} s.`);
 if (jsonPath) writeFileSync(jsonPath, JSON.stringify(results, null, 1));

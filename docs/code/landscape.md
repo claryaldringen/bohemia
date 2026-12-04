@@ -15,9 +15,11 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   přílohová soustava `fieldKgPerHa`), mokré louky (seno), les (dřevo do spotřeby vsi a lov do
   1 km – `reachLand`, zrcadlo `wildlifeLandAtCenter`, u nivy lužní les), voda (ryby), obrana prémiové plošiny
   (`shortestWall` – nejkratší smyčka kolem obrysu po políčkách, neprůchodný svah a řeka mimo brod
-  zadarmo, proti smyčce bez terénu; × cena valu s palisádou za rok) a obchod
-  (`SkeletonSlice.trailDetourMaps` × den karavany `CARAVAN_DAY_KG` × karavan za rok, brod nivy
-  a meandru mínus dny povodně; bez objížďky ve výřezu 0). Čísla `PREMIUM_VALUE` (cíl `targetKg`
+  zadarmo, proti smyčce bez terénu; × cena valu s palisádou za rok) a obchod z toku dálkových
+  karavan (`tradeDetourMapsPerYear(slice)` – Σ objížděk karavan, které mapou ročně projedou,
+  `SkeletonSlice.caravanDetourMaps` z `withTrailDetour`; výřez bez toku – sídla uložená dřív – jako
+  dřív `MERCHANTS.passesPerYear` × `trailDetourMaps`, bez stezky 0 – × den karavany `CARAVAN_DAY_KG`,
+  brod nivy a meandru mínus dny povodně; plán mostů – Úloha 4b). Čísla `PREMIUM_VALUE` (cíl `targetKg`
   = medián nivy) a `ASSET_VALUE` (hodnota jednotky velikosti assetu a meze velikosti `sizes`;
   roky od startu světa podle toho, od kdy asset hra opravdu využívá – lom od roštové hradby
   `FORTIFICATIONS.wallFromYear.crib`, hluboké zlato od roku 1100, ruda a hlína od začátku: ruda
@@ -50,12 +52,14 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
 - **Obchodní stezka jako asset** (premium-landscapes.md – Kalibrace, Stezka jako asset; Martin 2. 12. 2026: „Ano, dejme u nich stezku jako jeden z assetů“): `PremiumAsset` = `StockAsset`
   (zásoba – `PREMIUM_ASSETS`, jen z ní losuje `assetDrawOrder`; pořadí beze změny) | `'trail'`.
   `skeletonAssets(type, slice)` (`premium/assets.ts`) – niva a Skalní meandr (`TRAIL_ASSET_TYPES`)
-  na výřezu se stezkou dostanou `{ asset: 'trail', size: trailDetourMaps ?? 0 }` jako první asset
+  na výřezu se stezkou dostanou `{ asset: 'trail', size }` jako první asset (velikost z toku karavan
+  místa `caravanDetourMaps`, výřez bez toku dřívější `trailDetourMaps`, bez objížďky 0)
   (přidá ho `assemble` v `generate.ts` – generátor ho nepokládá ani nelosuje); na řece bez stezky
   ho nemají – `mapValue.trade` je 0 a rozdíl dorovná zásoba. Pravidlo místa `TRAIL_ASSET_PASS`
   (`asset-passes.ts`) vlastní prvek nemá – stezka přes brod zůstává prvkem typu `route`, takže
   prvky a otisky map na brodu jsou beze změny; `placedAssetsValue` ho počítá 0 (je v obchodu),
-  `assetValue('trail', mapy)` = obchod mapy na brodu (`UNIT_KG.trail`). Web: prvek `route` nivy
+  `assetValue('trail', mapy)` = obchod mapy na brodu (`UNIT_KG.trail` – mapa objížďky karavany
+  za rok; výřez bez toku má obchod `passesPerYear`× víc). Web: prvek `route` nivy
   a meandru ukáže panel assetu (`premiumSiteSource`, `PREMIUM_ASSET_TEXTS.trail`, portrét
   `premiumSourceSrc` – ikona kupců `icons/resources/merchants.png`, vlastní ikona stezky zatím
   chybí).
@@ -63,9 +67,11 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
 [map na typ] [--json soubor] [--types …]` – pro průsmyk, nivu, Skalní meandr, soutok, nivu
   a meandr na řece bez stezky (`river-floodplain@řeka`, `meander-spur@řeka`), odříznutého
   nováčka a průměrnou mapu změří hodnotu před dorovnáním a po něm, složky, četnost assetů, zlato
-  a čas generování. Výřezy jsou skutečná místa kostry světa (`skeletonSlice` na mřížce světa seedu
-  500 001, místo podle `worldSeatSlot`, objížďka `withTrailDetour`), každý jiný; výřez, na kterém typ
-  pásmem neprojde, se přeskočí. 48 map na typ ≈ 6 min.
+  a čas generování. Výřezy jsou skutečná místa kostry světa uvnitř hranice (`skeletonSlice` na
+  mřížce světa seedu 500 001, místo podle `worldSeatSlot`, průsmyk na každé bráně `borderGates`,
+  objížďka a tok karavan `withTrailDetour`), každý jiný; výřez, na kterém typ pásmem neprojde, se
+  přeskočí. Vedle obchodu z toku karavan ukáže i dřívější obchod (4 karavany × objížďka úseku) na
+  týchž mapách a co mapě chybí do cíle. 48 map na typ ≈ 10–12 min (pod souběžnou zátěží).
 
 - **Verze vrstev:** nová sídla `CURRENT_LAYER_VERSIONS` – terén 2 a překážky 2 (skály u potoka, 20. 10. 2026), vegetace a úrodnost 2 (víc kvalitní louky kolem vsi, 18. 10. 2026); nová sídla do 20. 10. `PREVIOUS_LAYER_VERSIONS` (`{ 1, 2, 2, 1 }`), sídla založená do 18. 10.
   `INITIAL_LAYER_VERSIONS` (vše 1, Vlkov). Staré verze se generují dál beze změny (`vegetationV1`,

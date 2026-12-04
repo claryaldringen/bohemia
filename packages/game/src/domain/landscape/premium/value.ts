@@ -29,6 +29,7 @@ import {
 import { detExp, length2 } from '../det-math';
 import { riversOf } from '../skeleton/rivers';
 import { CLIMB_SLOPE, SLOPE_GRID_PER_TILE, slopeGridHeight } from '../steep';
+import type { SkeletonSlice } from '../skeleton/types';
 import { promontoriesOf, SURFACE_CODES, type Landscape, type Promontory } from '../types';
 import { wetMaskOf } from '../wetlands';
 import { tileCenterWorld } from '../world';
@@ -52,10 +53,11 @@ import { goldPlacerSites } from './water';
 export const PREMIUM_VALUE = {
   /**
    * Cíl dorovnání – medián hodnoty říční nivy bez assetů (Martin 2. 12. 2026: „Ideálně na
-   * nivu“): 25 711 kg na 44 mapách nivy (`measure-premium-value.ts 48`, Kalibrace – Změřeno
-   * 2. 12. 2026 – dorovnání assety), zaokrouhleno.
+   * nivu“): 24 679 kg na 48 mapách nivy s obchodem z toku dálkových karavan
+   * (`measure-premium-value.ts 48`, Kalibrace – Změřeno 4. 12. 2026 – obchod z toku karavan; plán
+   * mostů, Úloha 4b), zaokrouhleno; dřív 25 700 (25 711 – 4 karavany × objížďka úseku).
    */
-  targetKg: 25_700,
+  targetKg: 24_700,
   /** Váha času τ (let) a délka hry od startu (Kalibrace – Váha času). */
   tauYears: 200,
   horizonYears: 1000,
@@ -366,12 +368,9 @@ const UNIT_KG: Readonly<Record<PremiumAsset, number>> = {
   clay: CLAY_KG,
   // černozem: +`CHERNOZEM.bonus` bodů úrodnosti na hektaru pole (přílohová soustava)
   chernozem: fieldKgPerHa(CHERNOZEM.bonus) - fieldKgPerHa(0),
-  // obchodní stezka přes brod: obchod za mapu objížďky (jako `mapValue.trade` nivy a meandru)
-  trail:
-    MERCHANTS.daysPerCell *
-    CARAVAN_DAY_KG *
-    (1 - PREMIUM_VALUE.fordClosedShare) *
-    MERCHANTS.passesPerYear,
+  // obchodní stezka přes brod: obchod za mapu objížďky karavany za rok (velikost z toku karavan
+  // jejího místa – `skeletonAssets`; jako `mapValue.trade` nivy a meandru)
+  trail: MERCHANTS.daysPerCell * CARAVAN_DAY_KG * (1 - PREMIUM_VALUE.fordClosedShare),
 };
 
 /** Zlato – na trhu se mění za mince (Kalibrace – zlata střídmě). */
@@ -418,7 +417,7 @@ function placedAssetValue(l: Landscape, asset: PremiumAsset, size: number): numb
       // je už v úrodnosti krajiny – počítá ji úrodná půda (`mapValue`)
       return 0;
     case 'trail':
-      // obchod stezky kostry počítá hodnota mapy (`mapValue.trade` z objížďky výřezu)
+      // obchod stezky kostry počítá hodnota mapy (`mapValue.trade` z toku karavan výřezu)
       return 0;
     default:
       return assetValue(asset, size, l.skeleton?.discoveryYears);
@@ -448,10 +447,23 @@ export function mapValueTotal(v: MapValue): number {
 }
 
 /**
+ * Mapy objížďky karavan za rok – kolik dní cesty dají karavany mapy dohromady za mýto (plán mostů –
+ * Rozhodnutí plánu 22; premium-landscapes.md – Kalibrace, Dálkové karavany): z toku dálkových
+ * karavan výřezu (`caravanDetourMaps` – Σ objížděk karavan, které mapou ročně projedou). Výřez bez
+ * toku (sídla uložená dřív, mapa za hranicí) počítá jako dřív – `MERCHANTS.passesPerYear` karavan
+ * × objížďka úseku (`trailDetourMaps`), takže krajina uložených sídel vyjde stejně; bez stezky 0.
+ */
+export function tradeDetourMapsPerYear(slice: SkeletonSlice | null | undefined): number {
+  if (slice?.caravanDetourMaps !== undefined) return slice.caravanDetourMaps;
+  const detour = slice?.trailDetourMaps;
+  return detour === undefined ? 0 : detour * MERCHANTS.passesPerYear;
+}
+
+/**
  * Hodnota mapy bez assetů (premium-landscapes.md – Kalibrace – Změřeno 2. 12. 2026): úrodná půda
  * za celou mapu (louka mimo mokřad a neprůchodný svah), mokré louky na seno, les (dřevo do
  * spotřeby vsi a lov do 1 km), voda (ryby do 1 km), obrana prémiové plošiny (ušetřená hradba)
- * a obchod (mýto nejvýš cena objížďky – `SkeletonSlice.trailDetourMaps`, chybí = bez obchodu).
+ * a obchod (mýto nejvýš cena objížďky – `tradeDetourMapsPerYear` z toku karavan výřezu).
  */
 export function mapValue(l: Landscape): MapValue {
   const ha = (l.cellSizeM * l.cellSizeM) / 10_000;
@@ -492,17 +504,16 @@ export function mapValue(l: Landscape): MapValue {
     wallFullM = shortestWall(l, p, null);
     wallM = shortestWall(l, p, barrierMask(l, steep));
   }
-  const detour = l.skeleton?.trailDetourMaps;
   const fordShare = l.premium && FORD_TYPES.has(l.premium) ? PREMIUM_VALUE.fordClosedShare : 0;
-  const perCaravan =
-    detour === undefined ? 0 : detour * MERCHANTS.daysPerCell * CARAVAN_DAY_KG * (1 - fordShare);
+  const trade =
+    tradeDetourMapsPerYear(l.skeleton) * MERCHANTS.daysPerCell * CARAVAN_DAY_KG * (1 - fordShare);
   return {
     land,
     meadows: meadowHa * MEADOW_KG_PER_HA,
     forest: wood + game + oak,
     water: wl.waterHa * FISH_KG_PER_WATER_HA,
     defense: Math.max(0, wallFullM - wallM) * WALL_KG_PER_M,
-    trade: perCaravan * MERCHANTS.passesPerYear,
+    trade,
     fieldHa,
     meanFertility: fieldHa > 0 ? fertSum / fieldHa : 0,
     plateauHa: p?.areaHa ?? 0,
