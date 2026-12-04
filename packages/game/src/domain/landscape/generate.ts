@@ -235,7 +235,7 @@ function calibratedLandscape(
   const maxSize = assetRoom(bare);
   const excluded = new Set<PremiumAsset>(excludedAssets(premium));
   for (;;) {
-    const assets = drawAssets(gap, order, excluded, maxSize);
+    const assets = drawAssets(gap, order, excluded, maxSize, slice?.discoveryYears);
     if (assets.length === 0) return bare;
     const landscape = build(assets);
     const missing = missingPremiumAssets(landscape);

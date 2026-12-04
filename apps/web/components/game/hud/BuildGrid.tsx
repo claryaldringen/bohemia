@@ -61,7 +61,7 @@ function BuildTooltip({
   variant?: SquaresVariant;
   /** Vybraná ohrada tohoto druhu se rozšiřuje – koně se neplatí, platba ani blokace se nezobrazí. */
   extending?: boolean;
-  /** Druh v rozcestníku ještě nejde z jiného důvodu než surovin (roštová hradba až od roku 790). */
+  /** Druh v rozcestníku ještě nejde z jiného důvodu než surovin (roštovou hradbu ves zatím nezná). */
   blocked?: string | null;
 }): ReactElement {
   // druh s vlastní cenou (ohrada koní – obilí předem za koně)
@@ -206,7 +206,7 @@ export function BuildGrid({
   extendingVariant?: string | null;
   /**
    * Druhy otevřeného rozcestníku, které ještě nejdou z jiného důvodu než surovin – id druhu →
-   * důvod (opevnění: roštová hradba až od roku 790, komorová od 830). Zašedlé s důvodem v popisku.
+   * důvod (opevnění: roštová a komorová hradba, dokud je ves nezná). Zašedlé s důvodem v popisku.
    */
   blockedVariants?: Readonly<Record<string, string>>;
   /**
@@ -280,7 +280,7 @@ export function BuildGrid({
                 const option = options[hub.kind] ?? null;
                 const extending = extendingVariant === variant.id;
                 const affordable = isBuildAffordable(option, variant.id, extending);
-                // řemeslná dílna: rok varianty dává nabídka staveb („Od roku 800“)
+                // řemeslná dílna: neznámou variantu dává nabídka staveb („Zatím neznámé“)
                 const blocked =
                   blockedVariants[variant.id] ??
                   (hub.placement === 'workshop'

@@ -1,0 +1,81 @@
+// Novinky ve vsi (docs/design/discoveries.md – Kdo novinku zná) – čisté funkce. Rok, od kterého ves
+// novinku zná, nese stav vsi (`VillageState.discoveries`); spočítá ho use-case z políčka mapy
+// (`discoveryYearsAt`) – ves sama svět nezná.
+
+import { dateOfDayIndex } from '../../calendar';
+import type { DiscoveryYears } from '../../world/discoveries';
+import { DISCOVERIES, DISCOVERY_YEARS, type Discovery } from '../../world/rules-discoveries';
+import type { VillageState } from '../types';
+
+/** Důvod u kurzoru, proč novinka ještě nejde (discoveries.md – Rozhraní; návrh Clauda). */
+export const NOT_YET_KNOWN = 'Zatím neznámé';
+
+/** Co o novinkách ví ves – stačí jejich roky. */
+export type KnownDiscoveries = Pick<VillageState, 'discoveries'>;
+
+/** Rok, od kterého ves novinku zná; bez údaje prostřední rok vzniku (`DISCOVERY_YEARS`). */
+export function discoveryYearOf(known: KnownDiscoveries, discovery: Discovery): number {
+  return known.discoveries?.[discovery] ?? DISCOVERY_YEARS[discovery];
+}
+
+/** Zná ves novinku v den `day` (od 1. 1. roku poznání)? */
+export function knowsDiscovery(
+  known: KnownDiscoveries,
+  discovery: Discovery,
+  day: number,
+): boolean {
+  return dateOfDayIndex(day).year >= discoveryYearOf(known, discovery);
+}
+
+/** Chybí vsi rok některé novinky – má se zeptat úložiště (`VillageRepository.discoveriesOf`)? */
+export function needsDiscoveries(state: KnownDiscoveries): boolean {
+  return DISCOVERIES.some((d) => state.discoveries?.[d] === undefined);
+}
+
+/** Nová ves (založení) – roky novinek její mapy (`discoveryYearsAt`); null (bez světa) týž stav. */
+export function foundedWithDiscoveries(
+  state: VillageState,
+  years: DiscoveryYears | null,
+): VillageState {
+  return years === null ? state : { ...state, discoveries: { ...years } };
+}
+
+/**
+ * Převod při načtení (discoveries.md – Kdo novinku zná, Převod uložených vsí): ves doplní roky
+ * novinek, které ještě nemá, z roků své mapy `years`; uložený rok zůstane, je-li dřívější – jednou
+ * známou novinku ves neztratí (ani odříznutý nováček po umístění do světa). Ves uložená před
+ * novinkami (bez `discoveries`) znala novinku od pevného roku (`DISCOVERY_YEARS`), pokud ho už
+ * prožila (rok `lastDay`) – ten rok si ponechá, je-li dřívější. Na kopii; nic nového nebo
+ * `years` null (neznámé sídlo, úložiště bez světa) – týž stav.
+ */
+export function withDiscoveries(state: VillageState, years: DiscoveryYears | null): VillageState {
+  if (years === null) return state;
+  const stored = state.discoveries;
+  const lived = dateOfDayIndex(Math.max(0, state.lastDay)).year;
+  const next: Partial<Record<Discovery, number>> = { ...stored };
+  let changed = stored === undefined;
+  for (const d of DISCOVERIES) {
+    let year = years[d];
+    if (stored === undefined && DISCOVERY_YEARS[d] <= lived)
+      year = Math.min(year, DISCOVERY_YEARS[d]);
+    const old = stored?.[d];
+    if (old !== undefined && old <= year) continue;
+    next[d] = year;
+    changed = true;
+  }
+  return changed ? { ...state, discoveries: next } : state;
+}
+
+/**
+ * 1. 1. roku, kdy ves novinku pozná (discoveries.md – Rozhraní): zápis do kroniky „Ves poznala …“
+ * (mutuje stav). Jen ves s roky novinek – ves bez nich (testy, kalibrace) kroniku nepíše.
+ */
+export function discoveriesDay(state: VillageState, day: number): void {
+  const known = state.discoveries;
+  if (known === undefined) return;
+  const date = dateOfDayIndex(day);
+  if (date.month !== 1 || date.day !== 1) return;
+  for (const discovery of DISCOVERIES) {
+    if (known[discovery] === date.year) state.chronicle.push({ day, kind: 'discovery', discovery });
+  }
+}

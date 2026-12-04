@@ -114,6 +114,8 @@ const DETERMINISTIC_LAYER_FILES = [
   'packages/game/src/domain/village/boats/river-route.ts',
   // kostra světa (world-skeleton.md) – řeky a stezky světa i výřez mapy počítá server i prohlížeč
   'packages/game/src/domain/world/skeleton/**/*.ts',
+  // novinky světa (discoveries.md) – rok poznání mapy vstupuje do kalibrace krajiny sídla
+  'packages/game/src/domain/world/discoveries.ts',
   'packages/game/src/domain/landscape/skeleton/**/*.ts',
 ];
 

@@ -93,7 +93,7 @@ describe('SelectionPanel – opevnění', () => {
       fort({
         upgrades: [
           { target: 'palisade', option: { cost: COST, blocked: null } },
-          { target: 'crib', option: { cost: COST, blocked: 'Roštová hradba až od roku 790.' } },
+          { target: 'crib', option: { cost: COST, blocked: 'Roštová hradba – zatím neznámá.' } },
         ],
         rampartAdd: { cost: { laborManDays: 360, logs: 0 }, blocked: null },
       }),
@@ -101,7 +101,7 @@ describe('SelectionPanel – opevnění', () => {
     expect(button(html, 'fort-upgrade-all-palisade')).not.toContain('disabled=""');
     expect(html).toContain('aria-label="Vylepšit vše na palisádu"');
     expect(button(html, 'fort-upgrade-all-crib')).toContain('disabled=""');
-    expect(html).toMatch(/data-testid="fort-blocked"[^>]*>Roštová hradba až od roku 790\.</);
+    expect(html).toMatch(/data-testid="fort-blocked"[^>]*>Roštová hradba – zatím neznámá\.</);
     expect(button(html, 'fort-rampart-add')).not.toContain('disabled=""');
     expect(html).toMatch(/data-testid="selection-fort-occupancy"[^>]*>25 %/);
     expect(html).toContain('Obsazení hradby – 12 mužů na 238 m');

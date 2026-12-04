@@ -1,3 +1,4 @@
+import { withSeatDiscoveries } from '../../domain/world/discoveries';
 import { describe, expect, it } from 'vitest';
 import { CURRENT_LAYER_VERSIONS, SKELETON_LAYER_VERSION } from '../../domain/landscape';
 import {
@@ -134,7 +135,7 @@ describe('enterGame s pozvánkou', () => {
     const slot = seatSlot(slice);
     expect(slot).not.toBe('dry');
     expect(SLOT_TYPES[slot!]).toContain(settlement.premiumType);
-    expect(settlement.skeleton).toEqual(slice);
+    expect(settlement.skeleton).toEqual(withSeatDiscoveries(slice, 4242, cell));
     expect(settlement.layerVersions).toEqual({
       ...CURRENT_LAYER_VERSIONS,
       premium: 2,

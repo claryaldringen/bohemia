@@ -545,9 +545,9 @@ describe('buildVillageView', () => {
     const first950 = dayIndexOf({ year: 950, month: 1, day: 1 });
     const before = buildVillageView(record(), landscape, last949).build;
     expect(before.panner.blocked).toBe('Bez zlatonosného náplavu');
-    expect(before.minter.blocked).toBe('Od roku 950');
-    expect(before.minter.variants?.vypleteny?.blocked).toBe('Od roku 950');
-    expect(before.minter.variants?.srub?.blocked).toBe('Od roku 950');
+    expect(before.minter.blocked).toBe('Zatím neznámé');
+    expect(before.minter.variants?.vypleteny?.blocked).toBe('Zatím neznámé');
+    expect(before.minter.variants?.srub?.blocked).toBe('Zatím neznámé');
     expect(before.jeweller.blocked).toBeNull();
     const after = buildVillageView(record(), landscape, first950).build;
     expect(after.minter.blocked).toBeNull();
@@ -598,7 +598,7 @@ describe('buildVillageView', () => {
         perHa: false,
         perSquare: false,
         upfront: [{ resource: 'wood', amount: 14, missing: 14 }],
-        blocked: 'Od roku 750',
+        blocked: 'Zatím neznámé',
         affordable: false,
       },
       // nadzemní dům (log-house.md) – do roku 800 zašedlý (`dwellingYearReason`)
@@ -607,7 +607,7 @@ describe('buildVillageView', () => {
         perHa: false,
         perSquare: false,
         upfront: [{ resource: 'wood', amount: 28, missing: 28 }],
-        blocked: 'Od roku 800',
+        blocked: 'Zatím neznámé',
         affordable: false,
       },
       field: free(100, { perHa: true }),
@@ -643,13 +643,13 @@ describe('buildVillageView', () => {
           vypleteny: {
             laborManDays: 326,
             upfront: [{ resource: 'wood', amount: 19, missing: 19 }],
-            blocked: 'Od roku 750',
+            blocked: 'Zatím neznámé',
             affordable: false,
           },
           srub: {
             laborManDays: 366,
             upfront: [{ resource: 'wood', amount: 33, missing: 33 }],
-            blocked: 'Od roku 800',
+            blocked: 'Zatím neznámé',
             affordable: false,
           },
         },
@@ -665,13 +665,13 @@ describe('buildVillageView', () => {
           vypleteny: {
             laborManDays: 326,
             upfront: [{ resource: 'wood', amount: 19, missing: 19 }],
-            blocked: 'Od roku 750',
+            blocked: 'Zatím neznámé',
             affordable: false,
           },
           srub: {
             laborManDays: 366,
             upfront: [{ resource: 'wood', amount: 33, missing: 33 }],
-            blocked: 'Od roku 800',
+            blocked: 'Zatím neznámé',
             affordable: false,
           },
         },
@@ -688,13 +688,13 @@ describe('buildVillageView', () => {
           vypleteny: {
             laborManDays: 260,
             upfront: [{ resource: 'wood', amount: 14, missing: 14 }],
-            blocked: 'Od roku 750',
+            blocked: 'Zatím neznámé',
             affordable: false,
           },
           srub: {
             laborManDays: 300,
             upfront: [{ resource: 'wood', amount: 28, missing: 28 }],
-            blocked: 'Od roku 800',
+            blocked: 'Zatím neznámé',
             affordable: false,
           },
         },
@@ -711,13 +711,13 @@ describe('buildVillageView', () => {
           vypleteny: {
             laborManDays: 326,
             upfront: [{ resource: 'wood', amount: 19, missing: 19 }],
-            blocked: 'Od roku 750',
+            blocked: 'Zatím neznámé',
             affordable: false,
           },
           srub: {
             laborManDays: 366,
             upfront: [{ resource: 'wood', amount: 33, missing: 33 }],
-            blocked: 'Od roku 800',
+            blocked: 'Zatím neznámé',
             affordable: false,
           },
         },
@@ -757,13 +757,13 @@ describe('buildVillageView', () => {
           vypleteny: {
             laborManDays: 326,
             upfront: [{ resource: 'wood', amount: 19, missing: 19 }],
-            blocked: 'Od roku 750',
+            blocked: 'Zatím neznámé',
             affordable: false,
           },
           srub: {
             laborManDays: 366,
             upfront: [{ resource: 'wood', amount: 33, missing: 33 }],
-            blocked: 'Od roku 800',
+            blocked: 'Zatím neznámé',
             affordable: false,
           },
         },
@@ -774,19 +774,19 @@ describe('buildVillageView', () => {
         perHa: false,
         perSquare: false,
         upfront: [{ resource: 'wood', amount: 23, missing: 23 }],
-        blocked: 'Od roku 950',
+        blocked: 'Zatím neznámé',
         affordable: false,
         variants: {
           vypleteny: {
             laborManDays: 326,
             upfront: [{ resource: 'wood', amount: 19, missing: 19 }],
-            blocked: 'Od roku 950',
+            blocked: 'Zatím neznámé',
             affordable: false,
           },
           srub: {
             laborManDays: 366,
             upfront: [{ resource: 'wood', amount: 33, missing: 33 }],
-            blocked: 'Od roku 950',
+            blocked: 'Zatím neznámé',
             affordable: false,
           },
         },
@@ -942,7 +942,7 @@ describe('buildVillageView', () => {
     const s = settled();
     s.woodLogs = 40;
     const before = buildVillageView(record(s), landscape, DAY).build.srub;
-    expect(before.blocked).toBe('Od roku 800');
+    expect(before.blocked).toBe('Zatím neznámé');
     expect(before.affordable).toBe(false);
     expect(before.upfront).toEqual([{ resource: 'wood', amount: 28, missing: 0 }]);
     const day800 = dayIndexOf({ year: 800, month: 1, day: 1 });
@@ -956,7 +956,7 @@ describe('buildVillageView', () => {
     const s = settled();
     s.woodLogs = 40;
     const before = buildVillageView(record(s), landscape, DAY).build.vypleteny;
-    expect(before.blocked).toBe('Od roku 750');
+    expect(before.blocked).toBe('Zatím neznámé');
     expect(before.affordable).toBe(false);
     expect(before.upfront).toEqual([{ resource: 'wood', amount: 14, missing: 0 }]);
     const day750 = dayIndexOf({ year: 750, month: 1, day: 1 });
@@ -964,7 +964,7 @@ describe('buildVillageView', () => {
     const view = buildVillageView(record(late), landscape, day750).build;
     expect(view.vypleteny.blocked).toBeNull();
     expect(view.vypleteny.affordable).toBe(true);
-    expect(view.srub.blocked).toBe('Od roku 800');
+    expect(view.srub.blocked).toBe('Zatím neznámé');
   });
 
   it('řemeslné dílny mají varianty vypletená a roubená – cena domu s přístřeškem, rok (workshops.md)', () => {
@@ -976,18 +976,18 @@ describe('buildVillageView', () => {
     expect(early.smith.variants?.vypleteny).toMatchObject({
       laborManDays: 326,
       upfront: [{ resource: 'wood', amount: 19, missing: 0 }],
-      blocked: 'Od roku 750',
+      blocked: 'Zatím neznámé',
       affordable: false,
     });
     expect(early.burner.variants?.srub).toMatchObject({
       laborManDays: 300,
-      blocked: 'Od roku 800',
+      blocked: 'Zatím neznámé',
     });
     const day760 = dayIndexOf({ year: 760, month: 1, day: 1 });
     const mid = buildVillageView(record({ ...s, lastDay: day760 }), landscape, day760).build;
     expect(mid.smith.variants?.vypleteny?.blocked).toBeNull();
     expect(mid.smith.variants?.vypleteny?.affordable).toBe(true);
-    expect(mid.smith.variants?.srub?.blocked).toBe('Od roku 800');
+    expect(mid.smith.variants?.srub?.blocked).toBe('Zatím neznámé');
     expect(mid.smith.variants?.srub?.upfront).toEqual([
       { resource: 'wood', amount: 33, missing: 0 },
     ]);

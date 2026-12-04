@@ -25,7 +25,6 @@ import {
   sectionOf,
   fortSections,
   segmentBand,
-  wallYearReason,
   type Fortification,
   type FortKind,
   type Landscape,
@@ -198,8 +197,13 @@ export interface FortRerouteContext {
   segment: number;
   /** Druh z rozcestníku – val mezeru nezastaví (`FORT_GAP_RAMPART`). */
   target: FortKind;
-  /** Dnešní herní den – rok roštové a komorové hradby. */
+  /** Dnešní herní den. */
   day: number;
+  /**
+   * Druhy, které ves ještě nezná (`VillageView.blockedFortVariants` – roštová a komorová hradba,
+   * discoveries.md): id druhu → důvod u kurzoru. Chybí = všechny známé.
+   */
+  blocked?: Readonly<Record<string, string>>;
   woodSupply: number;
   stoneSupply?: FortStoneSupply;
 }
@@ -248,7 +252,7 @@ export function fortReroutePreview(
   const line = Array.from({ length: steps + 1 }, (_, k) =>
     outlinePointAt(outline, span.fromM + (span.lengthM * k) / steps),
   ).map(([x, z]): [number, number] => [x, z]);
-  const year = wallYearReason(target, day);
+  const year = context.blocked?.[target] ?? null;
   if (year) return { ...fail(year), outline: [line] };
   // pás jen dílů nového úseku – mezery cílovou hradbou, díly bran svou šířkou (kus do úseku)
   const inner = sectionOf(next, rerouted.gateSegment)?.segments.slice(1) ?? [];

@@ -389,9 +389,13 @@ describe('zastávky kupců (`merchant-stops` – markets.md, Rozhodnutí plánu 
   /** Ves po všech ostatních převodech, bez zastávek. */
   const loaded = (): VillageState => migrateVillage(founded(), load);
 
-  it('za ním jen kurz mince `coin-rate` a lužní les `oak-forest`, běží jen při načtení', () => {
-    expect(VILLAGE_MIGRATIONS.slice(-2).map((m) => m.id)).toEqual(['coin-rate', 'oak-forest']);
-    const last = VILLAGE_MIGRATIONS.at(-3)!;
+  it('za ním jen kurz mince `coin-rate`, lužní les `oak-forest` a novinky `discoveries`, běží jen při načtení', () => {
+    expect(VILLAGE_MIGRATIONS.slice(-3).map((m) => m.id)).toEqual([
+      'coin-rate',
+      'oak-forest',
+      'discoveries',
+    ]);
+    const last = VILLAGE_MIGRATIONS.at(-4)!;
     expect(last).toMatchObject({ id: 'merchant-stops', since: '2026-11-25', loadOnly: true });
     const s = loaded();
     expect(migrateVillage(s, advance)).toBe(s);

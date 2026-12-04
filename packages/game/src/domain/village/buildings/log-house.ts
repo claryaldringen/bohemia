@@ -1,15 +1,10 @@
-// Nadzemní domy a dvorec od roku 800 (docs/design/log-house.md – Dům, Dům s vypletenými stěnami
-// od roku 750, Dvorec od roku 800). Od 1. 1. 750 jde stavět vypletený dům (`vypleteny`), od 1. 1.
-// 800 roubený srub (`srub`) a dvorec postavený nebo přestavěný od té doby je nadzemní srub
-// (`dvorec-srub`). Čisté funkce bez I/O.
-import { dateOfDayIndex } from '../../calendar';
-import { DWELLING_QUALITY, LOG_HOUSE, WATTLE_HOUSE } from '../rules';
+// Nadzemní domy a dvorec (docs/design/log-house.md – Dům, Dům s vypletenými stěnami, Dvorec).
+// Vypletený dům (`vypleteny`) jde stavět, jakmile ves zná novinku `wattleHouse`, roubený srub
+// (`srub`) s novinkou `logHouse` a dvorec postavený nebo přestavěný od té doby je nadzemní srub
+// (`dvorec-srub`) – rok poznání podle mapy (discoveries.md). Čisté funkce bez I/O.
+import { DWELLING_QUALITY } from '../rules';
 import type { DwellingType } from '../types';
-
-/** Důvod u kurzoru, proč nadzemní dům ještě nejde (log-house.md – Dům: „Od roku 800“). */
-export const LOG_HOUSE_YEAR = `Od roku ${LOG_HOUSE.fromYear}`;
-/** Důvod u kurzoru, proč vypletený dům ještě nejde (log-house.md – Dům s vypletenými stěnami). */
-export const WATTLE_HOUSE_YEAR = `Od roku ${WATTLE_HOUSE.fromYear}`;
+import { knowsDiscovery, NOT_YET_KNOWN, type KnownDiscoveries } from '../core/discoveries';
 
 /** Nadzemní dům, který staví hráč a správce – vypletený nebo roubený (srub). */
 export type HouseType = 'vypleteny' | 'srub';
@@ -23,41 +18,37 @@ export function isHouseType(type: DwellingType): type is HouseType {
   return type === 'vypleteny' || type === 'srub';
 }
 
-/** Je den `day` v roce nadzemních domů (od 1. 1. `LOG_HOUSE.fromYear`)? */
-function logHouseYear(day: number): boolean {
-  return dateOfDayIndex(day).year >= LOG_HOUSE.fromYear;
-}
-
 /**
- * Důvod, proč obydlí `type` v den `day` ještě nejde stavět – vypletený dům do 31. 12. 749
- * (`WATTLE_HOUSE_YEAR`), srub do 31. 12. 799 (`LOG_HOUSE_YEAR`), jinak null. Ostatní obydlí
- * kdykoli.
+ * Důvod, proč obydlí `type` v den `day` ještě nejde stavět – vypletený dům ani srub, dokud je ves
+ * nezná (`NOT_YET_KNOWN` – discoveries.md, Rozhraní), jinak null. Ostatní obydlí kdykoli.
  */
-export function dwellingYearReason(type: DwellingType, day: number): string | null {
-  if (type === 'vypleteny') {
-    return dateOfDayIndex(day).year >= WATTLE_HOUSE.fromYear ? null : WATTLE_HOUSE_YEAR;
-  }
+export function dwellingYearReason(
+  type: DwellingType,
+  day: number,
+  known: KnownDiscoveries,
+): string | null {
+  if (type === 'vypleteny') return knowsDiscovery(known, 'wattleHouse', day) ? null : NOT_YET_KNOWN;
   if (type !== 'srub') return null;
-  return logHouseYear(day) ? null : LOG_HOUSE_YEAR;
+  return knowsDiscovery(known, 'logHouse', day) ? null : NOT_YET_KNOWN;
 }
 
 /**
- * Nejlepší nadzemní dům, který jde v den `day` stavět (správce – log-house.md – Správce): od roku
- * 800 srub, od 750 vypletený dům, dřív žádný (null).
+ * Nejlepší nadzemní dům, který jde v den `day` stavět (správce – log-house.md – Správce): srub, když
+ * ho ves zná, jinak vypletený dům, dřív žádný (null).
  */
-export function bestHouseTypeOn(day: number): HouseType | null {
-  return HOUSE_TYPES_BEST_FIRST.find((t) => dwellingYearReason(t, day) === null) ?? null;
+export function bestHouseTypeOn(day: number, known: KnownDiscoveries): HouseType | null {
+  return HOUSE_TYPES_BEST_FIRST.find((t) => dwellingYearReason(t, day, known) === null) ?? null;
 }
 
-/** Je typ obydlí dvorcem vojvody – `dvorec` (do roku 800), nebo `dvorec-srub` (od roku 800)? */
+/** Je typ obydlí dvorcem vojvody – `dvorec`, nebo nadzemní `dvorec-srub`? */
 export function isManorType(type: DwellingType): type is 'dvorec' | 'dvorec-srub' {
   return type === 'dvorec' || type === 'dvorec-srub';
 }
 
 /**
- * Typ dvorce postaveného nebo přestavěného v den `day` (log-house.md – Dvorec od roku 800):
- * od 1. 1. 800 nadzemní srub, dřív `dvorec`.
+ * Typ dvorce postaveného nebo přestavěného v den `day` (log-house.md – Dvorec): nadzemní srub,
+ * když ves zná roubení (`logHouse`), dřív `dvorec`.
  */
-export function manorTypeOn(day: number): 'dvorec' | 'dvorec-srub' {
-  return logHouseYear(day) ? 'dvorec-srub' : 'dvorec';
+export function manorTypeOn(day: number, known: KnownDiscoveries): 'dvorec' | 'dvorec-srub' {
+  return knowsDiscovery(known, 'logHouse', day) ? 'dvorec-srub' : 'dvorec';
 }

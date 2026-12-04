@@ -36,8 +36,9 @@ Martin 12. 11. 2026:
 - **Nadzemní dům** (v rozhraní „Srub“): srub z kmenů postavený na zemi (ne v jámě),
   sedlová došková střecha, ohniště uvnitř, kouř štítem (rešerše – Palonín, 9.–10. století).
   V rozhraní se jmenuje Srub (Martin 15. 11. 2026: „Nech srub“).
-- **Od roku 800:** tlačítko je do 1. 1. 800 zašedlé a u kurzoru je „Od roku 800“ (jako roštová
-  a komorová hradba od svého roku).
+- **Od roku 800:** tlačítko je zašedlé, dokud ves srub nezná, a u kurzoru je „Zatím neznámé“ (jako
+  roštová a komorová hradba). Od 4. 12. 2026 je rok 800 prostřední rok vzniku novinky – ves ji
+  pozná podle své mapy ([novinky](discoveries.md)).
 - **Staví hráč a správce** (Martin). Vesničané při přestavbě dál zlepšují jen zemnici na
   polozemnici; dosloužilý nadzemní dům se přestaví zase na nadzemní dům.
 - Stojí na **pozemku s plotem** jako polozemnice (návrh Clauda).
@@ -64,8 +65,8 @@ společenského postavení“; čísla níž (návrh Clauda): „Ano“.
 
 - **Dům s vypletenými stěnami** (v rozhraní „Vypletený dům“): kůly zaražené do země, stěny
   z proutěného výpletu omazaného hlínou (mazanice), sedlová došková střecha, ohniště uvnitř. Hlína
-  na mazanici se počítá jen jako práce, ne jako surovina. **Od roku 750** – do 1. 1. 750 zašedlý
-  s důvodem „Od roku 750“.
+  na mazanici se počítá jen jako práce, ne jako surovina. **Od roku 750** – zašedlý s důvodem
+  „Zatím neznámé“, dokud ho ves nezná (prostřední rok novinky – [novinky](discoveries.md)).
 - **Roubený dům** je dnešní nadzemní dům (srub) od roku 800.
 - Staví hráč a správce (jako srub); vesničané sami dál jen zlepšují zemnici na polozemnici. Stojí
   na pozemku s plotem.
@@ -111,9 +112,10 @@ společenského postavení“; čísla níž (návrh Clauda): „Ano“.
 
 ### Dvorec od roku 800
 
-- Dvorec postavený nebo přestavěný od 1. 1. 800 je **nadzemní srub** podle tabulky (Martin).
+- Dvorec postavený nebo přestavěný od 1. 1. 800 je **nadzemní srub** podle tabulky (Martin) – od
+  roku, kdy ves pozná roubení ([novinky](discoveries.md) – od 4. 12. 2026).
   Dnešní dvorce zůstávají, dokud nedoslouží – pak se přestaví na nadzemní (návrh Clauda).
-- Ves založená od roku 800 staví dvorec rovnou nadzemní (návrh Clauda).
+- Ves založená od roku 800 (ves, která roubení zná) staví dvorec rovnou nadzemní (návrh Clauda).
 
 ### Správce
 

@@ -48,8 +48,11 @@ describe('lužní les a doubravy – krajina vsi', () => {
     expect(withOakForestLand(moved, floodplain)).toBe(moved);
   });
 
-  it('převod `oak-forest` je na konci seznamu a běží v migrateVillage', () => {
-    expect(VILLAGE_MIGRATIONS.at(-1)).toMatchObject({ id: 'oak-forest', since: '2026-11-30' });
+  it('převod `oak-forest` je v seznamu za kurzem mince a běží v migrateVillage', () => {
+    expect(VILLAGE_MIGRATIONS.find((m) => m.id === 'oak-forest')).toMatchObject({
+      id: 'oak-forest',
+      since: '2026-11-30',
+    });
     const s = village();
     s.livestock = { ...s.livestock!, land: { meadowHa: 10, forestHa: 20 } };
     const ctx = { obstacles: null, landscape: floodplain };

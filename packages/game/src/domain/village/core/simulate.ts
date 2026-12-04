@@ -1,4 +1,5 @@
 import { waresDay } from '../wares/wares';
+import { discoveriesDay } from './discoveries';
 import { recordFelledSacredOn } from '../people/desecration';
 import { TOTAL_GAME_DAYS, dateOfDayIndex } from '../../calendar';
 import type { Landscape, ObstacleLayer } from '../../landscape';
@@ -304,6 +305,8 @@ function morningDay(
   partProtectionDay(state, day, landscape, obstacles);
   // psi dvorce 1. 5.: úbytek a štěňata (wildlife.md – Psi)
   dogsYear(state, day);
+  // 1. 1.: ves poznala novinku – zápis do kroniky (discoveries.md – Rozhraní)
+  discoveriesDay(state, day);
 }
 
 /** Cesty a vzdálenosti chůze: měsíční kontrola cest, cesty přes pole, brány v opevnění a přepočet tras (se zastávkami). */

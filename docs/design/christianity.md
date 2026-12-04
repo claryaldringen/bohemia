@@ -102,7 +102,9 @@ trojpolí, ale stojí ho vedlejší manželky a nespokojenost pohanů, když jim
   zastavět (bourání jako u ostatních staveb – [bourání](demolition.md)).
 - **Stavby z kamene** (Martin) – v první řadě **kostel**; další kamenné stavby přijdou s vlastními
   mechanikami.
-- **Trojpolí** (Martin): podmínkou přechodu je pokřtěný rod (a rok 1100 – [pole](fields.md)).
+- **Trojpolí** (Martin): podmínkou přechodu je pokřtěný rod (a rok 1100 – [pole](fields.md)); rok
+  je od 4. 12. 2026 prostřední rok novinky – ves trojpolí pozná podle své mapy
+  ([novinky](discoveries.md)).
 - **Žádné nové modly a svatyně** (Martin 16. 11. 2026: „po křtu už nelze stavět pohanské svatyně
   ani modly“): pokřtěný rod je v nabídce staveb nemá a server novou modlu ani svatyni nezaloží.
   Stojící a rozestavěné zůstávají, jak jsou (návrh Clauda – nic víc se nemění).

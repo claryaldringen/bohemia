@@ -250,13 +250,13 @@ describe('applyBuildIntent – vinice', () => {
   const FROM = dayIndexOf({ year: 850, month: 1, day: 1 });
   const cells = block(10, 6, 2, 2);
 
-  it('do 31. 12. 849 vinice nejde – Od roku 850', () => {
+  it('do 31. 12. 849 vinice nejde – Zatím neznámé', () => {
     const before = dayIndexOf({ year: 849, month: 12, day: 31 });
     const result = applyBuildIntent(settled(), before, landscape, obstaclesOf(landscape), {
       kind: 'vineyard',
       cells,
     });
-    expect(result).toEqual({ ok: false, reason: 'Od roku 850' });
+    expect(result).toEqual({ ok: false, reason: 'Zatím neznámé' });
   });
 
   it('od roku 850 založí vinici a stavbu', () => {

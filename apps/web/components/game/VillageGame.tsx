@@ -5,7 +5,6 @@ import { shiftWorldClock, type GridCell, type PlayerNotice, type WorldClock } fr
 import { ArmyActionsContext } from '@/hooks/use-army';
 import { PanelOptionsContext } from '@/hooks/use-panel-options';
 import { usePlacement } from '@/hooks/use-placement';
-import { fortVariantsBlocked } from '@/lib/build-items';
 import { decodeLandscape, type LandscapeTransfer } from '@/lib/landscape-transfer';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import { selectionDetails } from '@/lib/selection-details';
@@ -461,8 +460,8 @@ export function VillageGame({
                 disabled={scene === null || foundingName}
                 group={buildGroup}
                 extendingVariant={build.extendingVariant}
-                {...(view && buildGroup === 'fortification'
-                  ? { blockedVariants: fortVariantsBlocked(view.dayIndex) }
+                {...(view?.blockedFortVariants && buildGroup === 'fortification'
+                  ? { blockedVariants: view.blockedFortVariants }
                   : {})}
                 onBuild={startBuild}
               />

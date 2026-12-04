@@ -11,7 +11,7 @@ mít na mapě zlatonosnou řeku nebo potok mohou začít rýžovat zlato - bude 
 přímo vyměnit za mince 1:1 váhově nebo ho může použít jako surovinu klenotník; Klenotník jako surovinu může použít zlato
 nebo mince; Klenoty lze použít k placení místo mincí, proto pokud má hráč klenotníka, vše, co by platil mincemi má o 50%
 levnější“. Prémiové krajiny už počítají s tím, že „zlato z potoka půjde rýžovat“ od začátku, hlubinná ložiska až
-s hornictvím od roku 1100 (Martin 4. 12. 2026: „Hlubinné zlato dej od roku 1100“; dřív kalibrace počítala s rokem 1000 –
+s hornictvím od roku 1100 (prostřední rok novinky – [novinky](discoveries.md); Martin 4. 12. 2026: „Hlubinné zlato dej od roku 1100“; dřív kalibrace počítala s rokem 1000 –
 premium-landscapes.md, Dorovnání assety).
 
 ## Martinova rozhodnutí (22. 11. 2026)
@@ -140,7 +140,8 @@ Plán 6 přinesl zlato: zboží `gold`, tři dílny (rýžovník, šperkař, min
 4. **Rýžovník:** jen duben–říjen, 1 g na člověkoden vyučeného (učeň půl gramu; herní číslo, ne měření), na nejbližším dosažitelném náplavu s **1 500 g** (nedoplňuje se); mapa se 3–6 náplavy má 4,5–9 kg, rýžovník se synem ji vyrýžuje za 15–30 let. Bez náplavu se zlatem se dílna nepostaví.
 5. **Šperkař:** zpracuje 1,5 g zlata nebo mincí za člověkoden vyučeného do kapacity výhody `JEWELLER.factor` = 1,5 (se šperkařem je prodej zlata o polovinu dráž (1,5 mince za gram) a platba mincemi o třetinu levnější), nejvýš do kovu vsi; šperky nejsou zboží (Martin). Požár beze změny.
 6. **Šperkař na výpravě:** výprava veze kapacitu `min(šperky, mince + zlato v nákladu)`, použije ji a nepoužitou přiveze zpět.
-7. **Mincovna od roku 950** (Martin): razí všechno zlato vsi, **200 g na člověkoden** vyučeného, gram za minci.
+7. **Mincovna od roku 950** (Martin; od 4. 12. 2026 prostřední rok novinky – ves ji pozná podle své mapy,
+   [novinky](discoveries.md)): razí všechno zlato vsi, **200 g na člověkoden** vyučeného, gram za minci.
 8. **Kupci:** `wants` = zlato 1 000 g, med, vosk, kožešiny, otroci; měšec 60 mincí se nemění. **Od 27. 11. 2026 má kupec měšec bez dna** (Martin: „Kupcům neomezuj měšec.“ – [markets.md](markets.md), Měšec kupců bez dna): za průjezd vykoupí až 1 000 g zlata.
 9. **Pošta a odchod:** zlato jde z výsledku pro zaniklou ves hostiteli jako mince; odchod celé vsi bere zlato i kapacitu šperkaře („berou si úplně vše“, Martin 25. 11. 2026), syn a část lidí je nechají.
 10. **Správce** platí obilí v nouzi zlatem až nakonec, na roční výpravu přidá zlato, chybí-li mince; dílny zlata nestaví (`workshopValue` dá 0).

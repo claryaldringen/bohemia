@@ -122,9 +122,9 @@ Dřívější obvod po čtvercích zůstal jen pro převod (`squares-outline.ts`
   (`WallKind`, chybí / null = nové, hradba na valu, přestavba): vyšší stupeň za cenu cílového,
   `palisade → walkway` přístavba (140 čd + 10 klád), stejný či nižší cíl vyhodí chybu; val `from`
   nezná. Nezaokrouhluje – zaokrouhlí až rozhraní.
-- **Rok** – `wallAvailable(kind, day)` (rok `dateOfDayIndex(day).year` ≥ `wallFromYear` – roštová
-  790, komorová 830), `wallYearReason(kind, day)` → `FORT_WALL_YEAR(kind)` („Roštová hradba až od
-  roku 790.“) nebo null. Texty `FORT_WALKWAY_NEW` („Palisáda s ochozem vzniká jen vylepšením
+- **Rok** – `wallAvailable(kind, day, state)` (ves zná novinku `cribWall` / `chamberWall` –
+  prostřední roky 790 a 830, accounts.md – Novinky), `wallYearReason(kind, day, state)` →
+  `FORT_WALL_YEAR(kind)` („Roštová hradba – zatím neznámá.“) nebo null. Texty `FORT_WALKWAY_NEW` („Palisáda s ochozem vzniká jen vylepšením
   palisády.“) a `FORT_NO_STONE(m3)` („Chybí {m3} m³ kamene.“, celé m³ nahoru).
 
 ## Pás (`band.ts`)

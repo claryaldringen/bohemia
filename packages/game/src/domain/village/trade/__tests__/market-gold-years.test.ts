@@ -20,7 +20,8 @@ import { advanceVillage } from '../../core/simulate';
 import { newWorkshop } from '../../crafts/crafts';
 import { villageRoadWalk } from '../../paths/walking';
 import { checkWorkshopPlacement } from '../../placement/placement-dwellings';
-import { CRAFT_BASE, GOLD, MERCHANTS, MINT, PANNING } from '../../rules';
+import { CRAFT_BASE, GOLD, MERCHANTS, PANNING } from '../../rules';
+import { DISCOVERY_YEARS } from '../../../world/rules-discoveries';
 import { newSteward } from '../../steward/steward-state';
 import type {
   ChronicleEvent,
@@ -63,7 +64,7 @@ const FOUNDED = dayIndexOf({ year: 929, month: 3, day: 1 });
 const START = dayIndexOf({ year: 949, month: 2, day: 28 });
 const END = dayIndexOf({ year: 951, month: 12, day: 31 });
 /** Den, kdy se do G vloží obydlená mincovna (gold.md – Pravidla 3: od roku 950); razí od 2. 1. */
-const MINT_DAY = dayIndexOf({ year: MINT.fromYear, month: 1, day: 1 });
+const MINT_DAY = dayIndexOf({ year: DISCOVERY_YEARS.mint, month: 1, day: 1 });
 const REFRESH = 30;
 const CHUNK = 90;
 /** Krajina vsí – seed 1 jako zlatá ves (village-golden-fixture). */

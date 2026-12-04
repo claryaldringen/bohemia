@@ -13,6 +13,37 @@ Pravidla v [docs/design/calendar.md](../design/calendar.md). Hlavní API z `@boh
 Testovací svět: zkopíruj `apps/web/.env.example` do `apps/web/.env.local` a nastav obě
 proměnné – příklady (svět od dneška, zrychlený svět) jsou přímo v souboru.
 
+## Novinky – šíření po mapách
+
+Pravidla v [docs/design/discoveries.md](../design/discoveries.md). Věci, které dřív šly od pevného
+roku (vypletený dům, srub a dvorec, roštová a komorová hradba, vinice, mincovna, trojpolí,
+hlubinné zlato, mosty), jsou novinky: vzniknou na jednom políčku světa a šíří se o prstenec map
+za rok.
+
+- **Doména světa** (`domain/world/discoveries.ts`, čísla `rules-discoveries.ts` – `DISCOVERY_YEARS`
+  prostřední roky, `DISCOVERY`): `discoveryOrigin(worldSeed, novinka)` místo a rok vzniku (los
+  `'discovery:' + jméno`, rok po roku `'year:' + t`, `discoveryChance` s `detExp` – soubor je
+  v deterministické vrstvě ESLintu), `discoveryYearAt(origin, cell)` (Čebyševova vzdálenost; `null`
+  = odříznutý nováček → rok vzniku), `discoveryYearsAt(worldSeed, cell)` všechny novinky mapy.
+- **Ves** (`village/core/discoveries.ts`): rok poznání nese `VillageState.discoveries`; chybí =
+  prostřední rok (testy, kalibrace, zlaté otisky). `knowsDiscovery(state, novinka, day)` hlídá
+  brány – `dwellingYearReason`, `bestHouseTypeOn`, `manorTypeOn` (log-house.ts),
+  `vineyardYearReason`, `workshopBlocked` a `startWorkshop` (mincovna), `wallAvailable` /
+  `wallYearReason` (fortification/cost.ts), `threeFieldAllowed` (faith.ts); důvod `NOT_YET_KNOWN`
+  („Zatím neznámé“).
+- **Kde se roky berou:** port `VillageRepository.discoveriesOf(settlementId)` – adaptér
+  `discoveryYearsAt(worldSeed, políčko sídla)` (sídlo bez políčka = odříznutý). Nová ves je dostane
+  při založení (`withMapDiscoveries` ve found-village.ts; i `leave-village`,
+  `settle-steward-departures`), ves bez nich při načtení – `updateVillage` se ptá jen vsi, které
+  některá novinka chybí, převod `discoveries` (`withDiscoveries` – dřívější rok vyhrává, stará ves si
+  ponechá pevné roky, které už prožila).
+- **Rozhraní:** zašedlé varianty opevnění počítá server do `VillageView.blockedFortVariants`
+  (`fortVariantsBlocked`) – roky novinek klient nedostává; náhled přestavby úseku je bere
+  z `FortRerouteContext.blocked`.
+- **Kalibrace krajiny:** `withSeatDiscoveries` (world-seat.ts – `seatOnWorld`) dá výřezu sídla
+  `SkeletonSlice.discoveryYears` (hlubinné zlato a roštová hradba, v `skeletonKey`); `assetValue`
+  a `drawAssets` podle nich cení hlubinné zlato a lom (`AssetYears`, premium/value.ts).
+
 ## Účty hráčů
 
 Pravidla v [docs/design/accounts.md](../design/accounts.md). Na serveru `getSession()`

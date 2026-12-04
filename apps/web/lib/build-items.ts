@@ -18,6 +18,7 @@ import {
   logsFromClearedTrees,
   type FortKind,
   type FortPlacementCheck,
+  type VillageState,
   PLOT_TYPES,
   cemeteryPartsFromCells,
   checkDwellingPlacement,
@@ -506,7 +507,7 @@ export function workshopPlacementCost(
 /**
  * Druhy řemeslné dílny v rozcestníku (workshops.md): dnešní dílna (polozemnice, u uhlíře zemnice),
  * vypletená a roubená; ikony `build/<model>-<druh>` – model dílny je ikona řemesla (`icon`).
- * Dostupnost a důvod zašednutí („Od roku 750“ / „Od roku 800“) dává nabídka staveb
+ * Dostupnost a důvod zašednutí („Zatím neznámé“) dává nabídka staveb
  * (`BuildOption.variants`).
  */
 export function WORKSHOP_VARIANTS(
@@ -525,10 +526,10 @@ export function WORKSHOP_VARIANTS(
 }
 
 /**
- * Co udělá tlačítko nebo klávesa řemesla (workshops.md): do roku 750, kdy nejde ani vypletená
- * dílna (`option.variants.vypleteny.blocked`), staví rovnou dnešní dílnu – jako rozcestník
- * obydlí s jediným druhem; pak otevře rozcestník (`hub`), druh z rozcestníku spustí umisťování
- * (`start`). Neznámý nebo před svým rokem zašedlý druh (ruční volání) nejde (`denied`).
+ * Co udělá tlačítko nebo klávesa řemesla (workshops.md): dokud ves nezná ani vypletenou dílnu
+ * (`option.variants.vypleteny.blocked`), staví rovnou dnešní dílnu – jako rozcestník obydlí
+ * s jediným druhem; pak otevře rozcestník (`hub`), druh z rozcestníku spustí umisťování
+ * (`start`). Neznámý nebo zašedlý druh (ruční volání) nejde (`denied`).
  */
 export function workshopChoice(
   item: BuildItem & { placement: 'workshop' },
@@ -850,14 +851,17 @@ export const FORT_VARIANTS: readonly (SquaresVariant & { id: FortKind })[] = [
 ];
 
 /**
- * Druhy opevnění, které v den `day` ještě nejdou (roštová od roku 790, komorová od 830 – Martin
- * 8. 11. 2026): id druhu → důvod u kurzoru. Rozhoduje server podle dne vsi; rozcestník je jen
- * zašedne stejným textem (`wallYearReason`).
+ * Druhy opevnění, které ves v den `day` ještě nezná (roštová a komorová hradba – novinky,
+ * discoveries.md): id druhu → důvod u kurzoru. Počítá server do pohledu vsi
+ * (`VillageView.blockedFortVariants`), rozcestník je jen zašedne stejným textem (`wallYearReason`).
  */
-export function fortVariantsBlocked(day: number): Record<string, string> {
+export function fortVariantsBlocked(
+  day: number,
+  known: Pick<VillageState, 'discoveries'>,
+): Record<string, string> {
   const blocked: Record<string, string> = {};
   for (const v of FORT_VARIANTS) {
-    const reason = wallYearReason(v.id, day);
+    const reason = wallYearReason(v.id, day, known);
     if (reason) blocked[v.id] = reason;
   }
   return blocked;
@@ -965,8 +969,8 @@ const NO_HOTKEY = 'None';
 
 /**
  * Druhy obydlí v pořadí rozcestníku mřížky staveb: zemnice, polozemnice, vypletený dům, nadzemní
- * dům – ikony `public/icons/build/`. Dostupnost a důvod zašednutí (vypletený dům až od roku 750,
- * nadzemní dům až od roku 800) dává nabídka staveb (`BuildOption.variants`).
+ * dům – ikony `public/icons/build/`. Dostupnost a důvod zašednutí (vypletený dům a srub, dokud je
+ * ves nezná – „Zatím neznámé“) dává nabídka staveb (`BuildOption.variants`).
  */
 export const DWELLING_VARIANTS: readonly (SquaresVariant & { id: BuildableDwellingType })[] = [
   { id: 'zemnice', icon: 'build/zemnice', name: 'Zemnice' },
@@ -1002,7 +1006,7 @@ export const BUILD_ITEMS: readonly BuildItem[] = [
   // vypletený dům (log-house.md – Dům s vypletenými stěnami): do roku 750 zašedlý – důvod „Od roku
   // 750“ dává server (`VillageView.build.vypleteny.blocked`)
   dwelling('vypleteny', 'Vypletený dům', '2'),
-  // nadzemní dům (log-house.md – Dům): do roku 800 zašedlý – důvod „Od roku 800“ dává server
+  // nadzemní dům (log-house.md – Dům): zašedlý, dokud ho ves nezná – důvod dává server
   // (`VillageView.build.srub.blocked`)
   dwelling('srub', 'Srub', '1'),
   {

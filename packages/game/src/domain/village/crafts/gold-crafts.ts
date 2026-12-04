@@ -1,6 +1,7 @@
 // Dílny zlata (plán 6, issue #13; gold.md – Pravidla 1–4): rýžovník, šperkař a mincíř.
 import { dateOfDayIndex } from '../../calendar';
 import { length2, type Landscape } from '../../landscape';
+import { knowsDiscovery, NOT_YET_KNOWN } from '../core/discoveries';
 import { goldPlacers } from '../core/premium-effects';
 import { distanceFactor } from '../fields/fields';
 import { villageRoadWalk, type Walk } from '../paths/walking';
@@ -25,8 +26,6 @@ export const GOLD_CRAFTS: readonly Craft[] = ['panner', 'jeweller', 'minter'];
 export const PANNER_NO_PLACER = 'Bez zlatonosného náplavu';
 /** Všechny náplavy krajiny jsou vyrýžované (gold.md – Pravidla 1). */
 export const PANNER_PLACERS_EMPTY = 'Náplavy jsou vyrýžované';
-/** Mincovna až od 1. 1. `MINT.fromYear` (gold.md – Pravidla 3). */
-export const MINT_YEAR = `Od roku ${MINT.fromYear}`;
 
 /** Zbývá na náplavu `index` (g) – `PANNING.placerG` − `goldPanned[index]`, nejméně 0. */
 export function placerLeftG(state: Pick<VillageState, 'goldPanned'>, index: number): number {
@@ -47,7 +46,8 @@ export function workshopBlocked(
       ? PANNER_PLACERS_EMPTY
       : null;
   }
-  if (craft === 'minter') return dateOfDayIndex(day).year >= MINT.fromYear ? null : MINT_YEAR;
+  // mincovna, až ji ves zná (gold.md – Pravidla 3; discoveries.md)
+  if (craft === 'minter') return knowsDiscovery(state, 'mint', day) ? null : NOT_YET_KNOWN;
   return null;
 }
 

@@ -5,9 +5,10 @@ import { foundVillage } from '../../core/actions';
 import { NO_PLOT, applyBuildIntent, type BuildIntent } from '../build-intent';
 import { BUILD_COSTS, buildAffordability } from '../costs';
 import { decayEmptyDwelling } from '../dwellings';
+import { NOT_YET_KNOWN } from '../../core/discoveries';
+import { DISCOVERY_YEARS } from '../../../world/rules-discoveries';
 import {
   HOUSE_TYPES_BEST_FIRST,
-  WATTLE_HOUSE_YEAR,
   bestHouseTypeOn,
   dwellingYearReason,
   isHouseType,
@@ -19,7 +20,6 @@ import {
   DWELLING_TREES,
   DWELLINGS,
   PLOT_TYPES,
-  WATTLE_HOUSE,
   dwellingBuildLabor,
 } from '../../rules';
 import type { Dwelling, DwellingPlot, Position, VillageState } from '../../types';
@@ -52,14 +52,15 @@ function build(state: VillageState, intent: BuildIntent): ReturnType<typeof appl
 
 describe('vypletený dům od roku 750', () => {
   it('důvod roku do 31. 12. 749, nejlepší nadzemní dům podle roku', () => {
-    expect(WATTLE_HOUSE.fromYear).toBe(750);
-    expect(WATTLE_HOUSE_YEAR).toBe('Od roku 750');
-    expect(dwellingYearReason('vypleteny', LAST_749)).toBe('Od roku 750');
-    expect(dwellingYearReason('vypleteny', FIRST_750)).toBeNull();
-    expect(dwellingYearReason('srub', FIRST_750)).toBe('Od roku 800');
-    expect(bestHouseTypeOn(LAST_749)).toBeNull();
-    expect(bestHouseTypeOn(FIRST_750)).toBe('vypleteny');
-    expect(bestHouseTypeOn(FIRST_800)).toBe('srub');
+    expect(DISCOVERY_YEARS.wattleHouse).toBe(750);
+    expect(dwellingYearReason('vypleteny', LAST_749, {})).toBe(NOT_YET_KNOWN);
+    expect(dwellingYearReason('vypleteny', FIRST_750, {})).toBeNull();
+    expect(dwellingYearReason('srub', FIRST_750, {})).toBe(NOT_YET_KNOWN);
+    expect(bestHouseTypeOn(LAST_749, {})).toBeNull();
+    expect(bestHouseTypeOn(FIRST_750, {})).toBe('vypleteny');
+    expect(bestHouseTypeOn(FIRST_800, {})).toBe('srub');
+    // roky podle mapy vsi (discoveries.md) – srub dřív než vypletený dům
+    expect(bestHouseTypeOn(LAST_749, { discoveries: { logHouse: 740 } })).toBe('srub');
     expect(HOUSE_TYPES_BEST_FIRST).toEqual(['srub', 'vypleteny']);
     expect(isHouseType('vypleteny')).toBe(true);
     expect(isHouseType('dvorec-srub')).toBe(false);
@@ -98,7 +99,7 @@ describe('vypletený dům od roku 750', () => {
     const before = settled(LAST_749 + 1);
     expect(before.lastDay).toBe(LAST_749);
     expect(buildAffordability(before, 'vypleteny', obstaclesOf(landscape)).affordable).toBe(true);
-    expect(build(before, WATTLE)).toEqual({ ok: false, reason: 'Od roku 750' });
+    expect(build(before, WATTLE)).toEqual({ ok: false, reason: NOT_YET_KNOWN });
     const result = build(settled(FIRST_750 + 1), WATTLE);
     expect(result.ok).toBe(true);
     if (!result.ok) return;

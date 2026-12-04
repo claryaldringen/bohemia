@@ -39,6 +39,12 @@ export interface SkeletonSlice {
    * Chybí = mapa bez obchodu (výřez prázdného políčka, vývojová stránka). Graf kostry nemění.
    */
   readonly trailDetourMaps?: number;
+  /**
+   * Roky, kdy mapa sídla pozná novinky, které mění hodnotu assetů – hlubinné zlato a roštovou
+   * hradbu (`withSeatDiscoveries` ve `world` – jen výřez sídla; discoveries.md – Kalibrace krajiny).
+   * Chybí = prostřední roky (výřez prázdného políčka, vývojová stránka, sídla uložená dřív).
+   */
+  readonly discoveryYears?: { readonly deepGold: number; readonly cribWall: number };
 }
 
 /** Pořadí stran ve výřezu. */
@@ -68,5 +74,8 @@ export function skeletonKey(slice: SkeletonSlice | null): string {
     .join(',');
   // objížďka jen u výřezu sídla – bez ní řetězec jako dřív (zlatý otisk kostry)
   const detour = slice.trailDetourMaps === undefined ? '' : `;d${slice.trailDetourMaps}`;
-  return `w${slice.world};r${rivers};t${trails}${detour}`;
+  // roky novinek jen u výřezu sídla – bez nich řetězec jako dřív
+  const years = slice.discoveryYears;
+  const known = years === undefined ? '' : `;y${years.deepGold},${years.cribWall}`;
+  return `w${slice.world};r${rivers};t${trails}${detour}${known}`;
 }

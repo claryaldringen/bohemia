@@ -493,7 +493,8 @@ Martin 8. 11. 2026 – ceny „**komplet, včetně kácení a odvozu**“: palis
 - **Doplnění valu** stojí cenu valu (150 čd na 100 m), **vodní příkop** strouhu (¼ čd na 1 m).
 - **Implementováno 8. 11. 2026** (plán hradeb, Úloha 5): ceny komplet plotu a palisády, roštová
   a komorová hradba jako nové opevnění (od roku 790 a 830 podle dne vsi, zašedlé v nabídce
-  s důvodem), kámen předem. Návrh Clauda k provedení:
+  s důvodem; od 4. 12. 2026 prostřední roky novinek – ves je pozná podle své mapy, důvod
+  „Roštová hradba – zatím neznámá.“ – [novinky](discoveries.md)), kámen předem. Návrh Clauda k provedení:
   - strom pro opevnění se kácí za **1 čd × příplatek za vzdálenost** (jako ostatní stavby, ale
     1 čd místo 2 čd – kácení je v ceně komplet); kámen, který na hromadách chybí, se láme
     ~~v nejbližším skalním výchozu za 1 čd na m³~~ v **lomu vsi** za 1 čd na m³ × příplatek za

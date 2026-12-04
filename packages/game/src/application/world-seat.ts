@@ -16,6 +16,7 @@ import {
   isDry,
   placeSeat,
   skeletonSlice,
+  withSeatDiscoveries,
   withTrailDetour,
   worldSeatSlot,
   SLOT_TYPES,
@@ -154,8 +155,14 @@ export function seatOnWorld(
       owned: input.owned ?? null,
       exclude,
     });
-    // výřez sídla nese objížďku stezky – mýto v hodnotě mapy (premium-landscapes.md – Kalibrace)
-    const slice = withTrailDetour(input.skeleton.sliceOf(cell), input.skeleton.worldSeed, cell);
+    // výřez sídla nese objížďku stezky – mýto v hodnotě mapy (premium-landscapes.md – Kalibrace) –
+    // a roky novinek políčka – hlubinné zlato a lom (discoveries.md – Kalibrace krajiny)
+    const { worldSeed } = input.skeleton;
+    const slice = withSeatDiscoveries(
+      withTrailDetour(input.skeleton.sliceOf(cell), worldSeed, cell),
+      worldSeed,
+      cell,
+    );
     const layerVersions = cellSkeletonVersions(slice, PREMIUM_SEAT_VERSIONS);
     try {
       const accepted = generate(

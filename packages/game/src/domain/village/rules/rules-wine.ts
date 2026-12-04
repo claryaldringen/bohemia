@@ -4,12 +4,11 @@
 import type { WindowSegment } from './rules-fields';
 
 /**
- * Vinice (wine.md – Pravidla). Od roku 850 si hráč vysadí vinici po čtvercích jako sad; čtverec
- * na svahu ke slunci dá dvojnásobnou úrodu. Roční práce 115 čd/ha (130 na svahu ke slunci).
+ * Vinice (wine.md – Pravidla). Jakmile ves zná novinku `vineyard` (prostřední rok 850 –
+ * discoveries.md, `DISCOVERY_YEARS`), vysadí si hráč vinici po čtvercích jako sad; čtverec na svahu
+ * ke slunci dá dvojnásobnou úrodu. Roční práce 115 čd/ha (130 na svahu ke slunci).
  */
 export const VINEYARD = {
-  /** Martin 3. 12. 2026: „850“ (wine.md – Kdy víno přijde). */
-  fromYear: 850,
   /** Člověkodny na ha výsadby (wine.md – Vinice jako stavba – Výsadba). */
   plantingPerHa: 200,
   /** Péče za rok na ha: řez 15 + kůly 15 + okopávka 70 (Rozhodnutí plánu, bod 2). */

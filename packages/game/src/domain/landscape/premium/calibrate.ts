@@ -6,7 +6,7 @@ import {
   type StockAsset,
 } from './assets';
 import type { PremiumType } from './types';
-import { ASSET_VALUE, assetValue, isGoldAsset } from './value';
+import { ASSET_VALUE, assetValue, isGoldAsset, type AssetYears } from './value';
 
 // Dorovnání prémiové mapy assety (premium-landscapes.md – Kalibrace; Martin 2. 12. 2026: „Ideálně
 // na nivu“, Martin 30. 11. 2026: „Spíš by se to mělo nějak náhodně nakombinovat“): mapě pod cílem
@@ -65,13 +65,16 @@ function roundSize(asset: PremiumAsset, size: number): number {
  * vyřazených (`excluded` – nevešly se); každý v mezích velikosti (`ASSET_VALUE.sizes`, horní mez
  * smí snížit `maxSize` – kolik se ho na mapu vejde) tak velký, aby rozdíl co nejvíc zaplnil, zlato
  * jen do `goldCapShare` rozdílu. Asset, jehož nejmenší velikost by rozdíl přetáhla o víc než
- * `overshootKg`, se přeskočí. Seznam v pevném pořadí assetů (`PREMIUM_ASSETS`).
+ * `overshootKg`, se přeskočí. Hlubinné zlato a lom podle roků novinek mapy sídla `years`
+ * (discoveries.md – Kalibrace krajiny; chybí – prostřední roky). Seznam v pevném pořadí assetů
+ * (`PREMIUM_ASSETS`).
  */
 export function drawAssets(
   gapKg: number,
   order: readonly StockAsset[],
   excluded: ReadonlySet<PremiumAsset> = new Set(),
   maxSize: Partial<Record<PremiumAsset, number>> = {},
+  years?: AssetYears,
 ): PlacedPremiumAsset<StockAsset>[] {
   let left = gapKg;
   let goldLeft = gapKg * CALIBRATION.goldCapShare;
@@ -83,9 +86,9 @@ export function drawAssets(
     const hi = Math.min(bound, maxSize[asset] ?? bound);
     if (hi < lo) continue;
     const room = isGoldAsset(asset) ? Math.min(left, goldLeft) : left;
-    const unit = assetValue(asset, 1);
+    const unit = assetValue(asset, 1, years);
     const size = Math.min(hi, Math.max(lo, roundSize(asset, room / unit)));
-    const value = assetValue(asset, size);
+    const value = assetValue(asset, size, years);
     if (value > room + CALIBRATION.overshootKg) continue;
     chosen.push({ asset, size });
     left -= value;

@@ -36,12 +36,12 @@ export function logHouseCovered(state: VillageState, day: number): number {
 }
 
 /**
- * Krok před obydlím (mutuje stav): od roku 750 začne jeden nadzemní dům (`bestHouseTypeOn` – od
- * 800 srub, dřív vypletený), když z pořadí čeká rodina bez nadzemního domu a žádný nadzemní dům
+ * Krok před obydlím (mutuje stav): jakmile ves zná nadzemní dům, začne jeden (`bestHouseTypeOn` –
+ * srub, dřív vypletený), když z pořadí čeká rodina bez nadzemního domu a žádný nadzemní dům
  * není prázdný ani rozestavěný.
  */
 export function logHouseStep(state: VillageState, ctx: StewardContext): void {
-  const type = bestHouseTypeOn(ctx.day);
+  const type = bestHouseTypeOn(ctx.day, state);
   if (type === null) return;
   if (emptyLogHouses(state) > 0 || buildingLogHouses(state) > 0) return;
   if (logHouseWaiting(state, ctx.day) <= 0) return;

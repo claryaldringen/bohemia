@@ -162,8 +162,8 @@ test('nový hráč založí ves umístěním zemnice, přejmenuje ji a vybere ze
   // krajina má. Hřbitov, sad, modla, svatyně ani ohrada lidi nechtějí taky. Lom je v nabídce
   // vždy (fortifications.md – Kámen; bez dřeva předem) – jde jen u skal, a když krajina skalní
   // výchoz nemá, je zašedlý (Lom jako plocha u skal); kam přesně, řekne kurzor.
-  // obydlí jsou jedno políčko – rozcestník druhů; vypletený dům až od roku 750, nadzemní dům až od
-  // roku 800 (log-house.md – Dům s vypletenými stěnami, Dům)
+  // obydlí jsou jedno políčko – rozcestník druhů; vypletený dům a srub, až je ves zná – svět e2e
+  // začíná v roce 500, novinky vzniknou nejdřív kolem roku 450 + 300 let (discoveries.md)
   await expect(await dwellingVariant(page, 'Zemnice')).toBeEnabled();
   await expect(await dwellingVariant(page, 'Polozemnice')).toBeEnabled();
   await expect(await dwellingVariant(page, 'Vypletený dům')).toBeDisabled();

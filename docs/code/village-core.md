@@ -275,7 +275,12 @@ minimum)` (životní minimum všem, pod ním všem stejně, zbytek po vrstvách 
   a `foodLastsDays` má mléko a vejce napřed – záměrně, množství je dané); co se nevejde do
   přídělů, sní nejnižší vrstva s potřebou (`sink`). Vrstva
   s potřebou 0 (lidé pryč) má energii 1 a nic nesní. `dietHappiness` počítá štěstí z maso +3,
-  ovoce +5 a med +2 po vrstvách a bere průměr přes jedlíky (`HungerSplit.eaters`). `eatDiet`
+  ovoce +5 a med +2 po vrstvách a bere průměr přes jedlíky (`HungerSplit.eaters`). **Víno**
+  (wine.md – K čemu víno je): `eat` napřed pije (`drinkWine` – přijímání, šlechta, vesničané,
+  otroci; `wineL` ubude), energie vypitého jde do jídla dne jako pevný příděl (`DietInput.wineL`,
+  `serveMeal` – ne do výhledu), `tierMeal` dá víno vrstvám podle toho, kdo pil (`wineTakes`),
+  `dietHappiness` +2 pijícím (`DietHappiness.wine`); ves bez vína bit po bitu jako dřív –
+  `docs/code/village-wine.md` – Přijímání a pití. `eatDiet`
   v hladu mírně kloní příděl během sezóny (trvanlivé mimo obilí se jí dřív, nejvýš ≈ 2 p. b.).
   `eat` (`simulate-food.ts`) dělí energii dne
   a příděl do sklizně (`ration` = příděl zbytku vsi; `hungry` a nouzová porážka celé vsi), jen
@@ -1161,6 +1166,7 @@ založení (`foundVillage` / `foundedState`), převod ji doplní jen starším v
 | `plough-rate` – `setPloughRate`                       | sazba orby letošního plánu (25. 11. 2026, oxen.md)           | ano (`perHa`)      | –                        | ne (`createCropWork`)        | oba     |
 | `merchant-stops` – `withMerchantStops`                | zastávky dálkových stezek mapy, i prázdné (markets.md)       | ano                | zastávky z úložiště      | **ano**                      | načtení |
 | `oak-forest` – `withOakForestLand`                    | lužní les a doubravy mapy nivy (`land.oakForest`)            | ano (`oakForest`)  | krajina                  | ne (`livestockLandAt`)       | oba     |
+| `discoveries` – `withDiscoveries`                     | roky novinek mapy, prožité si nechá (discoveries.md)         | ano                | roky z úložiště          | ne (`withMapDiscoveries`)    | načtení |
 
 „Zakládá novou ves“ = jedná na právě založené vsi; v závorce, kde tu část nová ves dostane při
 založení. „Při každém“ = bez příznaku, hlídá podmínku při každém průchodu (levné).

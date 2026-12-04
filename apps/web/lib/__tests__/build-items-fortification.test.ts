@@ -137,12 +137,18 @@ describe('opevnění v katalogu staveb', () => {
 
   it('roštová zašedlá do 31. 12. 789 s důvodem, 1. 1. 790 dostupná; komorová až od 830', () => {
     const eve = dayIndexOf({ year: 789, month: 12, day: 31 });
-    expect(fortVariantsBlocked(eve)).toEqual({
-      crib: 'Roštová hradba až od roku 790.',
-      chamber: 'Komorová hradba až od roku 830.',
+    expect(fortVariantsBlocked(eve, {})).toEqual({
+      crib: 'Roštová hradba – zatím neznámá.',
+      chamber: 'Komorová hradba – zatím neznámá.',
     });
-    expect(fortVariantsBlocked(eve + 1)).toEqual({ chamber: 'Komorová hradba až od roku 830.' });
-    expect(fortVariantsBlocked(dayIndexOf({ year: 830, month: 1, day: 1 }))).toEqual({});
+    expect(fortVariantsBlocked(eve + 1, {})).toEqual({
+      chamber: 'Komorová hradba – zatím neznámá.',
+    });
+    expect(fortVariantsBlocked(dayIndexOf({ year: 830, month: 1, day: 1 }), {})).toEqual({});
+    // ves zná hradby podle své mapy (discoveries.md)
+    expect(fortVariantsBlocked(eve, { discoveries: { cribWall: 780, chamberWall: 789 } })).toEqual(
+      {},
+    );
   });
 
   it('roštová bez kamene a lomu „Chybí N m³ kamene. Ves nemá lom.“; s kamenem či lomem cena i s kamenem', () => {

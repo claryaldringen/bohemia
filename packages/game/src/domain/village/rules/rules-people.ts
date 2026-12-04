@@ -71,12 +71,6 @@ export const DWELLINGS = {
     emptyLifespanYears: 12,
   },
 } as const;
-// log-house.md – Dům (Martin 12. 11. 2026: „měl by být dostupný cca od roku 800“): nadzemní dům
-// jde stavět od 1. 1. 800 a dvorec postavený nebo přestavěný od té doby je nadzemní srub
-export const LOG_HOUSE = { fromYear: 800 } as const;
-// log-house.md – Dům s vypletenými stěnami od roku 750 (Martin 14. 11. 2026: „Nadzemní dům
-// s vypletenými stěnami může být od roku 750“)
-export const WATTLE_HOUSE = { fromYear: 750 } as const;
 // log-house.md – Dům s vypletenými stěnami, Kdo kde bydlí (Martin 14. 11. 2026: „sám pochopíš, jak
 // se domy kvalitativně liší“): pořadí kvality srub > vypletený dům > polozemnice > zemnice – elita
 // se stěhuje do lepšího nadzemního domu. Dvorec se nepočítá (0) – synové vojvody z něj odcházejí

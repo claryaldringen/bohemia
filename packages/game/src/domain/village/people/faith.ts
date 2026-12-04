@@ -3,7 +3,7 @@
 import { dateOfDayIndex, dayIndexOf } from '../../calendar';
 import { createRandom, deriveSeed } from '../../landscape/random';
 import { FAITH } from '../rules/rules-faith';
-import { THREE_FIELD_FROM_YEAR } from '../rules/rules-fields';
+import { knowsDiscovery, type KnownDiscoveries } from '../core/discoveries';
 import type { Person, VillageFaith, VillageState } from '../types';
 
 /** Roční šance, že rod narazí na křesťanství (christianity.md – Objev); v roce 500 nulová. */
@@ -91,7 +91,14 @@ export function withHolderFaith(state: VillageState, baptizedDay: number | null)
   return next;
 }
 
-/** Trojpolí smí od roku 1100 jen pokřtěný rod (christianity.md – Co křest rodu umožní). */
-export function threeFieldAllowed(year: number, baptized: boolean): boolean {
-  return baptized && year >= THREE_FIELD_FROM_YEAR;
+/**
+ * Trojpolí smí jen pokřtěný rod ve vsi, která trojpolí zná (christianity.md – Co křest rodu umožní;
+ * novinka `threeField` – discoveries.md, prostřední rok 1100). Mechanika trojpolí zatím není.
+ */
+export function threeFieldAllowed(
+  day: number,
+  baptized: boolean,
+  known: KnownDiscoveries,
+): boolean {
+  return baptized && knowsDiscovery(known, 'threeField', day);
 }

@@ -519,8 +519,9 @@ function buildDwelling(
   intent: DwellingIntent,
   place: () => PlacementVillage,
 ): BuildResult {
-  // nadzemní dům až od roku 800 (log-house.md – Dům) – i když hráč obejde zašedlé tlačítko
-  const year = dwellingYearReason(intent.type, day);
+  // nadzemní dům, až ho ves zná (log-house.md – Dům; discoveries.md) – i když hráč obejde zašedlé
+  // tlačítko
+  const year = dwellingYearReason(intent.type, day, state);
   if (year !== null) return { ok: false, reason: year };
   const { affordable, missing } = buildAffordability(state, intent.type, obstacles);
   if (!affordable) {
@@ -576,7 +577,7 @@ function buildReplacement(
   intent: ReplacementIntent,
   place: () => PlacementVillage,
 ): BuildResult {
-  const year = dwellingYearReason(intent.type, day);
+  const year = dwellingYearReason(intent.type, day, state);
   if (year !== null) return { ok: false, reason: year };
   const block = relocationBlock(state, intent.dwellingId);
   if (block !== null) return { ok: false, reason: REPLACEMENT_BLOCKED };
@@ -637,13 +638,14 @@ function buildWorkshop(
   place: () => PlacementVillage,
 ): BuildResult {
   if (!CRAFTS.includes(intent.craft)) return { ok: false, reason: UNKNOWN_CRAFT };
-  // zámek dílny zlata (gold.md – Pravidla 1 a 3): bez náplavu, vyrýžováno, mincovna před rokem 950
+  // zámek dílny zlata (gold.md – Pravidla 1 a 3): bez náplavu, vyrýžováno, mincovna neznámá
   const locked = workshopBlocked(state, day, landscape, intent.craft);
   if (locked !== null) return { ok: false, reason: locked };
-  // nadzemní dílna až od roku své varianty (workshops.md) – i když hráč obejde zašedlé tlačítko
+  // nadzemní dílna, až ves zná svou variantu (workshops.md; discoveries.md) – i když hráč obejde
+  // zašedlé tlačítko
   if (intent.type !== undefined) {
     if (!isHouseType(intent.type)) return { ok: false, reason: UNKNOWN_HOUSE_TYPE };
-    const year = dwellingYearReason(intent.type, day);
+    const year = dwellingYearReason(intent.type, day, state);
     if (year !== null) return { ok: false, reason: year };
   }
   const costs = intent.type ? workshopCosts(intent.craft, intent.type) : BUILD_COSTS;
@@ -906,7 +908,7 @@ function buildOrchard(
 }
 
 /**
- * Vinice ze čtverců – od roku 850 (`vineyardYearReason`); osadníci ji vysadí v dubnu a květnu
+ * Vinice ze čtverců – až ji ves zná (`vineyardYearReason`); osadníci ji vysadí v dubnu a květnu
  * a překážky na čtvercích odstraní. Čtverec nad `CLIMB_SLOPE` je zakázaný, čtverec svahu ke
  * slunci si uloží příznak `sunny` (wine.md – Jižní svah).
  */
@@ -918,7 +920,7 @@ function buildVineyard(
   intent: VineyardIntent,
   place: () => PlacementVillage,
 ): BuildResult {
-  const year = vineyardYearReason(day);
+  const year = vineyardYearReason(day, state);
   if (year) return { ok: false, reason: year };
   if (!buildAffordability(state, 'vineyard').affordable) {
     return { ok: false, reason: CANNOT_AFFORD };

@@ -22,7 +22,7 @@ export const PANNING = { months: { from: 4, to: 10 }, gPerManDay: 1, placerG: 1_
 export const JEWELLER = { gPerManDay: 1.5, factor: 1.5 } as const;
 
 /**
- * Mincovna (gold.md – Pravidla 3 a Mince 2,4 g, bod 5; rešerše – ražba): od roku `fromYear`, gramy
- * za muže a den – razí celé mince (200 g = 83 mincí), zbytek zlata počká.
+ * Mincovna (gold.md – Pravidla 3 a Mince 2,4 g, bod 5; rešerše – ražba): ves ji zná od roku novinky
+ * `mint` (discoveries.md); gramy za muže a den – razí celé mince (200 g = 83 mincí), zbytek zlata počká.
  */
-export const MINT = { fromYear: 950, gPerManDay: 200 } as const;
+export const MINT = { gPerManDay: 200 } as const;

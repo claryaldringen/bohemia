@@ -1,3 +1,4 @@
+import { withSeatDiscoveries } from '../../domain/world/discoveries';
 import { describe, expect, it } from 'vitest';
 import { BandFailureError, type Landscape } from '../../domain/landscape';
 import {
@@ -56,14 +57,15 @@ describe('seatOnWorld', () => {
     });
     expect({ cell: seat.cell, type: seat.type }).toEqual(expected);
     const slice = skeletonSlice(WORLD_SEED, seat.cell);
-    expect(seat.skeleton).toEqual(slice);
+    // výřez sídla nese roky novinek políčka (discoveries.md – Kalibrace krajiny)
+    expect(seat.skeleton).toEqual(withSeatDiscoveries(slice, WORLD_SEED, seat.cell));
     expect(SLOT_TYPES[seatSlot(slice)!]).toContain(seat.type);
     expect(seat.layerVersions).toEqual(cellSkeletonVersions(slice, PREMIUM_SEAT_VERSIONS));
     expect(seat.layerVersions.premium).toBe(2);
     expect(calls).toEqual([
       {
         seed: cellLandscapeSeed(WORLD_SEED, seat.cell),
-        skeleton: slice,
+        skeleton: seat.skeleton,
         versions: seat.layerVersions,
       },
     ]);

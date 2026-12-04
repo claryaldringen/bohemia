@@ -2,6 +2,7 @@ import type { VillageHolds } from './village-holds';
 import type { MerchantStop, VillageDigest, VillageState, VillageYearRow } from '../domain/village';
 import type { VillageInbox } from './inbox';
 import type { NearbyRefresh } from './nearby';
+import type { DiscoveryYears } from '../domain/world/discoveries';
 
 /** Uložená ves – stav simulace s verzí pro optimistické zamykání. */
 export interface VillageRecord {
@@ -120,6 +121,13 @@ export interface VillageRepository {
    * zastávky se nezjišťují. Nesou seed stezky, klientovi se nikdy neposílají.
    */
   readonly merchantStopsOf?: (settlementId: string) => Promise<readonly MerchantStop[] | null>;
+  /**
+   * Roky novinek mapy (sídla), na které ves stojí (discoveries.md – Šíření): `discoveryYearsAt` ze
+   * seedu světa a políčka sídla, odříznutý nováček (sídlo bez políčka) roky vzniku; neznámé sídlo →
+   * null. Ptá se ves, které některá novinka chybí (`updateVillage`), a založení vsi. Chybí (testy
+   * jádra, kalibrace) – ves zná novinky od prostředního roku (`DISCOVERY_YEARS`).
+   */
+  readonly discoveriesOf?: (settlementId: string) => Promise<DiscoveryYears | null>;
   /**
    * Schránka vsí (inbox.ts) – patří k úložišti vsí, protože zápis do ní zvedá verzi vsi a dopočet
    * (`updateVillage`) z ní musí číst vždy; každý dopočet přes úložiště ji tak má.

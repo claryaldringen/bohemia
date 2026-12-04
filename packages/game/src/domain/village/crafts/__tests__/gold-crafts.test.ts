@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../../calendar';
+import { NOT_YET_KNOWN } from '../../core/discoveries';
 import {
   defaultAsset,
   generateAcceptedLandscape,
@@ -20,7 +21,6 @@ import { withBuiltFirstDwelling, withoutSmallGame } from '../../__tests__/villag
 import { restingCrafters, newWorkshop } from '../crafts';
 import {
   GOLD_CRAFTS,
-  MINT_YEAR,
   PANNER_NO_PLACER,
   PANNER_PLACERS_EMPTY,
   placerLeftG,
@@ -196,9 +196,8 @@ describe('dílny zlata – zámky (plán 6, úloha 3b)', () => {
   });
 
   it('mincovna až od 1. 1. 950', () => {
-    expect(MINT_YEAR).toBe('Od roku 950');
     const s = fresh(LAST_949);
-    expect(workshopBlocked(s, LAST_949, plain, 'minter')).toBe(MINT_YEAR);
+    expect(workshopBlocked(s, LAST_949, plain, 'minter')).toBe(NOT_YET_KNOWN);
     expect(workshopBlocked(s, FIRST_950, plain, 'minter')).toBeNull();
   });
 
@@ -209,10 +208,8 @@ describe('dílny zlata – zámky (plán 6, úloha 3b)', () => {
       s.storesKg = 50_000;
       return s;
     };
-    expect(() => startWorkshop(rich(LAST_949), LAST_949, 'minter', pos, 0)).toThrow(MINT_YEAR);
-    expect(() => startWorkshop(rich(FIRST_950), FIRST_950, 'minter', pos, 0)).not.toThrow(
-      MINT_YEAR,
-    );
+    expect(() => startWorkshop(rich(LAST_949), LAST_949, 'minter', pos, 0)).toThrow(NOT_YET_KNOWN);
+    expect(() => startWorkshop(rich(FIRST_950), FIRST_950, 'minter', pos, 0)).not.toThrow();
   });
 
   it('applyBuildIntent odmítne mincovnu 31. 12. 949 a rýžovník bez náplavu', () => {
@@ -223,7 +220,7 @@ describe('dílny zlata – zámky (plán 6, úloha 3b)', () => {
       craft: 'minter',
       position: pos,
     });
-    expect(mint).toEqual({ ok: false, reason: MINT_YEAR });
+    expect(mint).toEqual({ ok: false, reason: NOT_YET_KNOWN });
     const panner = applyBuildIntent(s, LAST_949, plain, obstaclesOf(plain), {
       kind: 'workshop',
       craft: 'panner',

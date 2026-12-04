@@ -10,6 +10,7 @@ import type { AwayKind, DwellingType } from './types-people';
 import type { HuntKills, QuarryKind } from './types-wildlife';
 import type { FloodLevel, SummerWeather, TornadoStrength, WinterWeather } from './types-disasters';
 import type { CartJob, CartKind, JunctionShape } from './types-roads';
+import type { Discovery } from '../../world/rules-discoveries';
 import type { OrderGood } from './types-market';
 import type { Direction8 } from './types-state';
 import type {
@@ -330,6 +331,8 @@ export type ChronicleEvent = { day: number } & (
     }
   /** Rod se dozvěděl o křesťanství (christianity.md – Objev křesťanství) – ve vsi vojvody. */
   | { kind: 'christianity-known' }
+  /** Ves poznala novinku (discoveries.md – Rozhraní) – 1. 1. roku poznání. */
+  | { kind: 'discovery'; discovery: Discovery }
   /**
    * Vojvoda se dal pokřtít (christianity.md – Křest rodu); jméno a postavení jako u žen muže rodu
    * (Martin 15. 11. 2026) – starší zápisy je nemají.

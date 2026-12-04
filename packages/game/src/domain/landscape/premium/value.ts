@@ -17,6 +17,7 @@ import {
   YIELD_BASE_KG_PER_HA,
 } from '../../village/rules';
 import { FORTIFICATIONS } from '../../village/rules/rules-fortifications';
+import { DISCOVERY_YEARS } from '../../world/rules-discoveries';
 import {
   HUNT,
   SMALL_GAME,
@@ -229,19 +230,17 @@ export const ASSET_VALUE = {
   placerYears: 5,
   /**
    * Hluboké zlato – plánovaná hodnota (hornictví hra zatím nemá): kg zlata v celém ložisku
-   * (podíl 1) a rok hry, kdy přijde hornictví (Martin 4. 12. 2026: „Hlubinné zlato dej od roku
-   * 1100“ = 600. rok hry).
+   * (podíl 1); přijde s novinkou `deepGold` v roce, kdy ji mapa sídla pozná (discoveries.md –
+   * Kalibrace krajiny; Martin 4. 12. 2026: „Hlubinné zlato dej od roku 1100“ – prostřední rok).
    */
-  deepGold: { kgAtFullShare: 50, fromYear: 1100 - WORLD_FIRST_YEAR },
+  deepGold: { kgAtFullShare: 50 },
   /**
    * Lom: m³ kamene ročně (`TRADE_GOOD_VALUES.stone`) od první stavby z kamene – roštové hradby
-   * (`FORTIFICATIONS.wallFromYear.crib`, rok 790 = 290. rok hry). Lom jde stavět od začátku, ale
-   * dřív kámen nikdo nespotřebuje: trh ho jen nabízí (nikdo ho neshání) a kupci ho nechtějí.
+   * (novinka `cribWall`, prostřední rok 790 = 290. rok hry; rok mapy sídla – discoveries.md). Lom
+   * jde stavět od začátku, ale dřív kámen nikdo nespotřebuje: trh ho jen nabízí (nikdo ho neshání)
+   * a kupci ho nechtějí.
    */
-  quarry: {
-    m3PerYear: 30,
-    fromYear: FORTIFICATIONS.wallFromYear.crib - WORLD_FIRST_YEAR,
-  },
+  quarry: { m3PerYear: 30 },
   /**
    * Bohatá ruda (krevel): ročně `barsKgPerYear` hřiven, které ves sama zpracuje, od začátku – za kg
    * úspora tavby z krevelu proti bahenní rudě (`RICH_ORE_SAVING_KG`). Kg hřiven: vybavení Vlkova
@@ -286,15 +285,42 @@ const PLACER_KG = streamFor(
     ASSET_VALUE.placerYears,
   ASSET_VALUE.placerYears,
 );
-/** Celé hluboké ložisko (podíl 1). */
-const DEEP_GOLD_KG = lumpAt(
-  ASSET_VALUE.deepGold.kgAtFullShare * 1000 * (GOLD_GRAM_KG - KG_PER_MAN_DAY),
-  ASSET_VALUE.deepGold.fromYear,
-);
-const QUARRY_KG = streamFrom(
-  ASSET_VALUE.quarry.m3PerYear * (TRADE_GOOD_VALUES.stone.valueKg - KG_PER_MAN_DAY),
-  ASSET_VALUE.quarry.fromYear,
-);
+/**
+ * Roky novinek mapy sídla, které mění hodnotu assetů (discoveries.md – Kalibrace krajiny): hlubinné
+ * zlato a roštová hradba (první stavba z kamene lomu). Výřez sídla je nese (`SkeletonSlice.
+ * discoveryYears`); chybí – prostřední roky (`DISCOVERY_YEARS`).
+ */
+export interface AssetYears {
+  readonly deepGold: number;
+  readonly cribWall: number;
+}
+
+/** Prostřední roky novinek – krajina bez místa ve světě (testy, vývojová stránka, starší sídla). */
+const MEDIAN_ASSET_YEARS: AssetYears = {
+  deepGold: DISCOVERY_YEARS.deepGold,
+  cribWall: DISCOVERY_YEARS.cribWall,
+};
+
+/** Rok hry (od startu světa) herního roku `year`; dřív než start = 0. */
+function gameYear(year: number): number {
+  return Math.max(0, year - WORLD_FIRST_YEAR);
+}
+
+/** Celé hluboké ložisko (podíl 1), když mapa pozná hlubinné zlato v roce `year`. */
+function deepGoldKg(year: number): number {
+  return lumpAt(
+    ASSET_VALUE.deepGold.kgAtFullShare * 1000 * (GOLD_GRAM_KG - KG_PER_MAN_DAY),
+    gameYear(year),
+  );
+}
+
+/** Lom (podíl 1), když mapa pozná roštovou hradbu v roce `year`. */
+function quarryKg(year: number): number {
+  return streamFrom(
+    ASSET_VALUE.quarry.m3PerYear * (TRADE_GOOD_VALUES.stone.valueKg - KG_PER_MAN_DAY),
+    gameYear(year),
+  );
+}
 /**
  * Úspora vsi s krevelem proti bahenní rudě na kg hřiven v kg obilí (crafts.md – Kovář – houba,
  * hřivny a vybavení; Martin 4. 12. 2026 – bahenní ruda 15 %, krevel 37 %, práce a uhlí tavby podle
@@ -334,9 +360,9 @@ const CLAY_KG = ASSET_VALUE.clay.potteryKgPerYear * POTTERY_NET_KG;
 const UNIT_KG: Readonly<Record<PremiumAsset, number>> = {
   'bee-trees': ASSET_VALUE.beeTreeKg,
   'gold-placers': PLACER_KG,
-  gold: DEEP_GOLD_KG,
+  gold: deepGoldKg(MEDIAN_ASSET_YEARS.deepGold),
   'hunting-ground': HUNT_KG_PER_HA * ASSET_VALUE.huntingHaTypical,
-  quarry: QUARRY_KG,
+  quarry: quarryKg(MEDIAN_ASSET_YEARS.cribWall),
   'iron-ore': IRON_KG,
   clay: CLAY_KG,
   // černozem: +`CHERNOZEM.bonus` bodů úrodnosti na hektaru pole (přílohová soustava)
@@ -354,8 +380,19 @@ export function isGoldAsset(asset: PremiumAsset): boolean {
   return asset === 'gold' || asset === 'gold-placers';
 }
 
-/** Hodnota assetu velikosti `size` před položením (kg obilí za rok s vahou času). */
-export function assetValue(asset: PremiumAsset, size: number): number {
+/**
+ * Hodnota assetu velikosti `size` před položením (kg obilí za rok s vahou času); hlubinné zlato
+ * a lom podle roků novinek mapy sídla `years` (discoveries.md – Kalibrace krajiny).
+ */
+export function assetValue(
+  asset: PremiumAsset,
+  size: number,
+  years: AssetYears = MEDIAN_ASSET_YEARS,
+): number {
+  if (years !== MEDIAN_ASSET_YEARS) {
+    if (asset === 'gold') return deepGoldKg(years.deepGold) * size;
+    if (asset === 'quarry') return quarryKg(years.cribWall) * size;
+  }
   return UNIT_KG[asset] * size;
 }
 
@@ -385,7 +422,7 @@ function placedAssetValue(l: Landscape, asset: PremiumAsset, size: number): numb
       // obchod stezky kostry počítá hodnota mapy (`mapValue.trade` z objížďky výřezu)
       return 0;
     default:
-      return assetValue(asset, size);
+      return assetValue(asset, size, l.skeleton?.discoveryYears);
   }
 }
 

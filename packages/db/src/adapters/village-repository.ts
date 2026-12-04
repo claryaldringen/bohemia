@@ -1,8 +1,10 @@
 import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import {
+  discoveryYearsAt,
   isCurrentDigest,
   nearbyRefresh,
   settlementMerchantStops,
+  type DiscoveryYears,
   type MerchantStop,
   type VillageDigestRecord,
   type VillageRecord,
@@ -142,7 +144,7 @@ function toStamp(row: Omit<VillageStamp, 'lastDay'> & { lastDay: number | null }
 /**
  * Drizzle adaptér portu VillageRepository – optimistické zamykání přes sloupec version. Sídlo
  * může mít víc vsí; první ves sídla zakládá `create` atomicky (zámek řádku sídla). Ze seedu světa
- * `worldSeed` jsou zastávky stezek (`merchantStopsOf`) a řeky kostry k sousedům v okolí vsi
+ * `worldSeed` jsou zastávky stezek (`merchantStopsOf`), roky novinek mapy (`discoveriesOf`) a řeky kostry k sousedům v okolí vsi
  * (`nearbyRefresh`) – povinný na všech místech, kde se úložiště zakládá.
  */
 export function createVillageRepository(db: Database, worldSeed: number): VillageRepository {
@@ -204,6 +206,19 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
       if (!row) return null;
       const cell = row.x === null || row.y === null ? null : { x: row.x, y: row.y };
       return settlementMerchantStops(worldSeed, cell, row.skeleton);
+    },
+
+    async discoveriesOf(settlementId): Promise<DiscoveryYears | null> {
+      if (!UUID.test(settlementId)) return null;
+      const [row] = await db
+        .select({ x: settlement.gridX, y: settlement.gridY })
+        .from(settlement)
+        .where(eq(settlement.id, settlementId))
+        .limit(1);
+      if (!row) return null;
+      // odříznutý nováček (sídlo bez políčka) zná novinky od roku vzniku (discoveries.md – Šíření)
+      const cell = row.x === null || row.y === null ? null : { x: row.x, y: row.y };
+      return discoveryYearsAt(worldSeed, cell);
     },
 
     async listBySettlement(settlementId): Promise<VillageRecord[]> {

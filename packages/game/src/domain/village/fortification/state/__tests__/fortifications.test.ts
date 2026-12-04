@@ -370,7 +370,7 @@ describe('cena komplet a nové druhy (Hradby a obrana – Cena, Druhy)', () => {
         kind: 'crib',
       }),
     ).toEqual({ ok: false, reason: FORT_WALL_YEAR('crib') });
-    expect(FORT_WALL_YEAR('crib')).toBe('Roštová hradba až od roku 790.');
+    expect(FORT_WALL_YEAR('crib')).toBe('Roštová hradba – zatím neznámá.');
     expect(start(withStone(village(1000, ROSTOVA), 500), 'crib').fortifications).toHaveLength(1);
     // komorová až od roku 830
     const chamber = withStone(village(1000, ROSTOVA), 1000);
@@ -379,7 +379,7 @@ describe('cena komplet a nové druhy (Hradby a obrana – Cena, Druhy)', () => {
         points: sq(AREA, 'chamber'),
         kind: 'chamber',
       }),
-    ).toEqual({ ok: false, reason: 'Komorová hradba až od roku 830.' });
+    ).toEqual({ ok: false, reason: 'Komorová hradba – zatím neznámá.' });
   });
 
   it('palisáda s ochozem jako nové opevnění nejde – jen vylepšením palisády', () => {

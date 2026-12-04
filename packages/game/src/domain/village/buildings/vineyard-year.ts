@@ -1,12 +1,9 @@
-// Rok vinice (docs/design/wine.md – Kdy víno přijde; Martin 3. 12. 2026: „850“). Vinice jde
-// založit od 1. 1. `VINEYARD.fromYear`. Čistá funkce bez I/O – vzor `dwellingYearReason`.
-import { dateOfDayIndex } from '../../calendar';
-import { VINEYARD } from '../rules';
+// Kdy jde vinici založit (docs/design/wine.md – Kdy víno přijde): jakmile ves zná novinku
+// `vineyard` – rok poznání podle mapy (discoveries.md; prostřední rok 850, Martin 3. 12. 2026:
+// „850“). Čistá funkce bez I/O – vzor `dwellingYearReason`.
+import { knowsDiscovery, NOT_YET_KNOWN, type KnownDiscoveries } from '../core/discoveries';
 
-/** Důvod u kurzoru, proč vinice ještě nejde (wine.md: „Od roku 850“). */
-export const VINEYARD_YEAR = `Od roku ${VINEYARD.fromYear}`;
-
-/** Důvod, proč vinice v den `day` ještě nejde (do 31. 12. 849), jinak null. */
-export function vineyardYearReason(day: number): string | null {
-  return dateOfDayIndex(day).year >= VINEYARD.fromYear ? null : VINEYARD_YEAR;
+/** Důvod, proč vinice v den `day` ještě nejde (ves vinici nezná – `NOT_YET_KNOWN`), jinak null. */
+export function vineyardYearReason(day: number, known: KnownDiscoveries): string | null {
+  return knowsDiscovery(known, 'vineyard', day) ? null : NOT_YET_KNOWN;
 }

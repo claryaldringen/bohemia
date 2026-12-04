@@ -19,9 +19,10 @@ import {
   villageState,
 } from './village-helpers';
 
-// Srub (log-house.md – Dům; plán 2026-11-12-log-house – Úloha 5): do roku 800 je tlačítko
-// zašedlé s důvodem „Od roku 800“, po posunu času hráče do roku 800 jde umístit klávesou 1.
-test('nadzemní dům – do roku 800 zašedlý, pak klávesa 1 a umístění na pozemku', async ({
+// Srub (log-house.md – Dům; plán 2026-11-12-log-house – Úloha 5): dokud ho ves nezná, je tlačítko
+// zašedlé s důvodem „Zatím neznámé“, po posunu času hráče do roku, kdy ho mapa vsi pozná
+// (discoveries.md – Šíření), jde umístit klávesou 1.
+test('nadzemní dům – dokud ho ves nezná zašedlý, pak klávesa 1 a umístění na pozemku', async ({
   page,
 }) => {
   test.setTimeout(300_000);
@@ -35,14 +36,16 @@ test('nadzemní dům – do roku 800 zašedlý, pak klávesa 1 a umístění na 
   await srub.hover({ force: true });
   // popisek u kurzoru (Tooltip mimo mřížku) – důvod zašednutí
   await expect(
-    page.getByTestId('build-blocked').filter({ hasText: /^Od roku 800$/ }),
+    page.getByTestId('build-blocked').filter({ hasText: /^Zatím neznámé$/ }),
   ).toBeVisible();
   await page.mouse.move(640, 360);
 
-  // posun času hráče do jara roku 800 (player_time_offset jako šipky vývojového režimu); ves se
-  // posune s ním – lidé o stejný kus později narození, ať 300 let nedopočítává
+  // posun času hráče do jara roku, kdy ves srub pozná (player_time_offset jako šipky vývojového
+  // režimu); ves se posune s ním – lidé o stejný kus později narození, ať 300 let nedopočítává
   const before = await villageState(s.settlementId);
-  const target = dayIndexOf({ year: 800, month: 4, day: 15 });
+  const known = before.discoveries?.logHouse;
+  expect(known).toBeDefined();
+  const target = dayIndexOf({ year: known!, month: 4, day: 15 });
   const shift = target - before.lastDay;
   await query(
     `INSERT INTO player_time_offset (player_id, offset_days)

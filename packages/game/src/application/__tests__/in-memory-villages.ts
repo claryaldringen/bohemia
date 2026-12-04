@@ -1,3 +1,4 @@
+import type { DiscoveryYears } from '../../domain/world/discoveries';
 import {
   villageDigest,
   type MerchantStop,
@@ -91,6 +92,11 @@ export class InMemoryVillages implements VillageRepository {
    * nich port chybí jako v kalibraci: dopočet je nezjišťuje (testy jádra simulují jako dřív).
    */
   merchantStopsOf?: (settlementId: string) => Promise<readonly MerchantStop[] | null>;
+  /**
+   * Roky novinek mapy (`VillageRepository.discoveriesOf`) – test je dá jako úložiště v DB. Bez nich
+   * port chybí jako v kalibraci: ves zná novinky od prostředního roku.
+   */
+  discoveriesOf?: (settlementId: string) => Promise<DiscoveryYears | null>;
   private nextId = 1;
 
   async weatherSeedOf(settlementId: string): Promise<number | null> {

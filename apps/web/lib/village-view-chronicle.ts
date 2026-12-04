@@ -1,6 +1,6 @@
 // Texty kroniky a pojmenování staveb pro panel.
 
-import { Crop } from '@bohemia/game';
+import { Crop, type Discovery } from '@bohemia/game';
 import { accusativeOf } from './player-notices';
 import { LEVY_UNITS } from './levy-labels';
 import {
@@ -102,6 +102,20 @@ export const DWELLING_NAMES: Record<DwellingType, { nominative: string; accusati
   srub: { nominative: 'Srub', accusative: 'srub' },
   dvorec: { nominative: 'Dvorec', accusative: 'dvorec' },
   'dvorec-srub': { nominative: 'Dvorec', accusative: 'dvorec' },
+};
+
+/** Novinka v kronice – „Ves poznala …“ (4. pád; discoveries.md – Rozhraní). */
+const DISCOVERY_NAMES: Record<Discovery, string> = {
+  wattleHouse: 'vypletený dům',
+  cribWall: 'roštovou hradbu',
+  logHouse: 'roubený dům',
+  woodenBridge: 'dřevěný most',
+  chamberWall: 'komorovou hradbu',
+  vineyard: 'pěstování révy',
+  mint: 'ražbu mincí',
+  threeField: 'trojpolí',
+  deepGold: 'hlubinné dobývání zlata',
+  stoneBridge: 'kamenný most',
 };
 
 /**
@@ -1451,6 +1465,8 @@ export function chronicleText(event: ChronicleEvent, villageName: string, seed?:
       return raidText(event);
     case 'christianity-known':
       return 'Rod se dozvěděl o novém Bohu.';
+    case 'discovery':
+      return `Ves poznala ${DISCOVERY_NAMES[event.discovery]}.`;
     case 'lord-baptized':
       return `${lordLine(event)} se dal pokřtít.`;
     case 'converted':

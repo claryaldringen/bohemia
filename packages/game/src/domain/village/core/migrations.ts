@@ -53,6 +53,8 @@ import { withWildlife } from '../wildlife/wildlife';
 import { partsByIdOf } from './parts-by-id';
 import { needsPloughRate, setPloughRate, withSeason } from './year-plan';
 import { withPeopleNames } from '../people/people-names';
+import type { DiscoveryYears } from '../../world/discoveries';
+import { withDiscoveries } from './discoveries';
 
 // Převody starších vsí (village-core.md – Převody starších vsí): jeden seřazený seznam, který
 // volá načtení vsi (`updateVillage`) i dopočet (`advanceVillage`) – každý převod jednou, vždy ve
@@ -68,6 +70,8 @@ export interface VillageLoadContext {
   readonly weatherSeed: number | null;
   /** Zastávky dálkových stezek mapy (`VillageRepository.merchantStopsOf`); chybí nebo null = neznámé. */
   readonly merchantStops?: readonly MerchantStop[] | null;
+  /** Roky novinek mapy (`VillageRepository.discoveriesOf`); chybí nebo null = neznámé. */
+  readonly discoveries?: DiscoveryYears | null;
   readonly landscape: Landscape;
   readonly obstacles: ObstacleLayer;
 }
@@ -274,6 +278,14 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
   // lužní les a doubravy nivy (`hasOakForest`, premium-landscapes.md – Říční niva, Les) –
   // prasata vsi potřebují méně lesa (diet.md – prasata)
   { id: 'oak-forest', since: '2026-11-30', run: (s, ctx) => withOakForestLand(s, ctx.landscape) },
+  // novinky se šíří po mapách (discoveries.md – Převod uložených vsí) – roky zná úložiště; ves
+  // uložená dřív si ponechá novinky, jejichž pevný rok už prožila
+  {
+    id: 'discoveries',
+    since: '2026-12-04',
+    loadOnly: true,
+    run: (s, ctx) => withDiscoveries(s, ctx.discoveries ?? null),
+  },
 ];
 
 /**

@@ -198,7 +198,7 @@ export function startSectionUpgrade(
   const plan = upgradePlan(state, landscape, input);
   if ('reason' in plan) return { ok: false, reason: plan.reason };
   const { fort, pieces } = plan;
-  const year = wallYearReason(input.target, day);
+  const year = wallYearReason(input.target, day, state);
   if (year) return { ok: false, reason: year };
   if (pieces.length === 0) return { ok: false, reason: FORT_UPGRADE_NONE };
   // ochoz jen na stojící palisádu (Martin 8. 11. 2026 – „ne – napřed palisáda“)

@@ -142,6 +142,8 @@ export function cachedVillages(inner: VillageRepository): VillageRepository {
     weatherSeedOf: (settlementId) => inner.weatherSeedOf(settlementId),
     // zastávky stezek mapy – ves si je uloží, paměť je nedrží
     ...(inner.merchantStopsOf ? { merchantStopsOf: inner.merchantStopsOf } : {}),
+    // roky novinek mapy – ves si je uloží, paměť je nedrží
+    ...(inner.discoveriesOf ? { discoveriesOf: inner.discoveriesOf } : {}),
     // schránka se nepamatuje – zápis zvedá verzi vsi, takže zapamatovaný záznam neprojde otiskem
     inbox: inner.inbox,
     ...(inner.holds ? { holds: inner.holds } : {}),

@@ -1,3 +1,4 @@
+import { withSeatDiscoveries } from '../../domain/world/discoveries';
 import { describe, expect, it } from 'vitest';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { neighbourCell } from '../../domain/village/people/world-grid';
@@ -412,7 +413,7 @@ describe('svobodný nováček bez vsi (world-skeleton.md)', () => {
     const cell = seat.worldCell!;
     const slice = skeletonSlice(4242, cell);
     expect(SLOT_TYPES[seatSlot(slice)!]).toContain(seat.premiumType);
-    expect(seat.skeleton ?? null).toEqual(slice);
+    expect(seat.skeleton ?? null).toEqual(withSeatDiscoveries(slice, 4242, cell));
     expect(seat.layerVersions).toEqual(cellSkeletonVersions(slice, PREMIUM_SEAT_VERSIONS));
     const drawn = cellLandscapeSeed(4242, cell);
     expect(seat.landscapeSeed - drawn).toBeGreaterThanOrEqual(0);

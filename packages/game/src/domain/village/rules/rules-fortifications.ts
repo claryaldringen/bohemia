@@ -70,11 +70,6 @@ export const FORTIFICATIONS = {
    */
   pileSaves: { logManDays: 1, stoneManDaysPerM3: 1 },
   /**
-   * Od kterého herního roku jde hradba stavět (Hradby a obrana – Druhy): roštová od roku 790,
-   * komorová od roku 830.
-   */
-  wallFromYear: { crib: 790, chamber: 830 },
-  /**
    * Životnost hradby v letech (Životnost a oprava; Martin 3. 11. 2026: plot 15, palisáda 20;
    * Hradby a obrana – Životnost a údržba, návrh Clauda: ochoz s palisádou 20, roštová 30,
    * komorová 50) – val nehnije.

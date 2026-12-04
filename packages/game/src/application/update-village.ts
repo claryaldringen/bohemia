@@ -20,6 +20,8 @@ import {
   type VillageState,
   type VillageYearRow,
 } from '../domain/village';
+import type { DiscoveryYears } from '../domain/world/discoveries';
+import { needsDiscoveries } from '../domain/village/core/discoveries';
 import { heldDay } from './village-holds';
 import type { Pause, VillageRecord, VillageRepository, VillageResult } from './villages';
 
@@ -148,7 +150,8 @@ async function withPauses(
  * Starší ves před dopočtem projde převody (`migrateVillage` – seznam `VILLAGE_MIGRATIONS`,
  * village-core.md – Převody starších vsí) i s převody jen pro načtení (den načtení; seed počasí
  * mapy – úložiště bez počasí (null) ji nechá bez něj; zastávky stezek mapy, jen když je ještě
- * nemá), aby se s nimi už počítalo; pak se uloží.
+ * nemá; roky novinek mapy, když ves některou ještě nemá – discoveries.md), aby se s nimi už
+ * počítalo; pak se uloží.
  * Ves se dopočítává s vrstvou překážek a krajinou sídla (přestavby kácí stromy, polozemnice bez
  * pozemku se přestaví na volném políčku). Zbytky jam po zaniklých obydlích pod novou stavbou po
  * změně zmizí (`withoutBuiltOverRuins`), obilné jámy taky – zrno se přendá
@@ -175,6 +178,7 @@ export async function updateVillage(
   const obstacles = obstaclesOf(landscape);
   let weatherSeed: number | null | undefined;
   let merchantStops: readonly MerchantStop[] | null | undefined;
+  let discoveries: DiscoveryYears | null | undefined;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const record = await villages.find(villageId);
     if (record === null) return { ok: false, reason: NO_VILLAGE };
@@ -193,12 +197,16 @@ export async function updateVillage(
     ) {
       merchantStops = await villages.merchantStopsOf(record.settlementId);
     }
+    // roky novinek mapy (discoveries.md – Šíření) – ptá se jen ves, které některá chybí, a jednou
+    if (villages.discoveriesOf && discoveries === undefined && needsDiscoveries(record.state)) {
+      discoveries = await villages.discoveriesOf(record.settlementId);
+    }
     // převody starších vsí (village-core.md – Převody starších vsí) – před dopočtem, ať se s nimi
     // už počítá; dopočet je projde znovu bez převodů jen pro načtení (už nic nezmění)
     const migrated = migrateVillage(record.state, {
       obstacles,
       landscape,
-      load: { today: day, weatherSeed, merchantStops, landscape, obstacles },
+      load: { today: day, weatherSeed, merchantStops, discoveries, landscape, obstacles },
     });
     // převod selhal při tomto načtení – ves jde dál, chyba se zapíše do logu
     for (const [key, what] of MIGRATION_FAILURES) {

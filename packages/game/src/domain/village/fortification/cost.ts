@@ -1,4 +1,5 @@
-import { dateOfDayIndex } from '../../calendar';
+import type { Discovery } from '../../world/rules-discoveries';
+import { knowsDiscovery, type KnownDiscoveries } from '../core/discoveries';
 import { FORTIFICATIONS, type FortCostPer100M } from '../rules/rules-fortifications';
 import type { FortKind, WallKind } from '../types';
 import { WALL_ORDER } from './life';
@@ -99,25 +100,36 @@ export function fortificationRebuildCost(kind: WallKind, lengthM: number): FortC
   return { laborManDays: labor - saves.logManDays * logs, logs, stoneM3: 0 };
 }
 
+/** Novinka, kterou hradba `kind` potřebuje (discoveries.md – Novinky); ostatní stupně žádnou. */
+const WALL_DISCOVERY: Partial<Record<WallKind, Discovery>> = {
+  crib: 'cribWall',
+  chamber: 'chamberWall',
+};
+
 /**
  * Jde hradbu `kind` v den `day` stavět (Hradby a obrana – Druhy; Martin 8. 11. 2026: „Od 790 je
- * možné stavět roštovou hradbu, od 830 i komorovou.“)? Ostatní stupně kdykoli.
+ * možné stavět roštovou hradbu, od 830 i komorovou.“ – dnes prostřední roky novinek, ves je zná
+ * podle mapy – discoveries.md)? Ostatní stupně kdykoli.
  */
-export function wallAvailable(kind: WallKind, day: number): boolean {
-  const from = kind === 'crib' || kind === 'chamber' ? FORTIFICATIONS.wallFromYear[kind] : null;
-  return from === null || dateOfDayIndex(day).year >= from;
+export function wallAvailable(kind: WallKind, day: number, known: KnownDiscoveries): boolean {
+  const discovery = WALL_DISCOVERY[kind];
+  return discovery === undefined || knowsDiscovery(known, discovery, day);
 }
 
 /** Důvod, proč hradba `kind` ještě nejde (`wallAvailable`) – roštová a komorová. */
 export function FORT_WALL_YEAR(kind: 'crib' | 'chamber'): string {
   const name = kind === 'crib' ? 'Roštová' : 'Komorová';
-  return `${name} hradba až od roku ${FORTIFICATIONS.wallFromYear[kind]}.`;
+  return `${name} hradba – zatím neznámá.`;
 }
 
 /** Důvod, proč opevnění `kind` v den `day` ještě nejde stavět (`wallAvailable`), jinak null. */
-export function wallYearReason(kind: FortKind, day: number): string | null {
+export function wallYearReason(
+  kind: FortKind,
+  day: number,
+  known: KnownDiscoveries,
+): string | null {
   if (kind !== 'crib' && kind !== 'chamber') return null;
-  return wallAvailable(kind, day) ? null : FORT_WALL_YEAR(kind);
+  return wallAvailable(kind, day, known) ? null : FORT_WALL_YEAR(kind);
 }
 
 /** Palisáda s ochozem vzniká jen vylepšením palisády (Hradby a obrana – Druhy; Martin – „A“). */

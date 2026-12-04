@@ -925,13 +925,13 @@ function workshopStep(state: VillageState, ctx: StewardContext): boolean {
 
 /**
  * Začne dílnu řemesla `craft` na slotu plánu: workshops.md – Správce (návrh Clauda): na každém
- * slotu nejlepší typ, který už jde (od 800 roubená, od 750 vypletená), a nakonec dnešní dílna;
+ * slotu nejlepší typ, který už jde (roubená, vypletená – až je ves zná), a nakonec dnešní dílna;
  * postaví první, na kterou má cenu předem a místo. Slot zahodí, jen když se na něj nevejde ani
  * dnešní dílna (`trySlots` – varianty) – plán sloty ověřuje jen pro ni.
  */
 export function startBestWorkshop(state: VillageState, ctx: StewardContext, craft: Craft): boolean {
   const types: (HouseType | undefined)[] = [
-    ...HOUSE_TYPES_BEST_FIRST.filter((t) => dwellingYearReason(t, ctx.day) === null),
+    ...HOUSE_TYPES_BEST_FIRST.filter((t) => dwellingYearReason(t, ctx.day, state) === null),
     undefined,
   ];
   return trySlots(state, ctx, 'workshop', (tile) => {

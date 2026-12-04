@@ -484,8 +484,9 @@ Nové typy vznikají jen novou stavbou nebo přestavbou, převod starších vsí
   (`CARPENTRY.dwellingWoodShare`), `DWELLING_PATH_BOX_M` (`network-grid.ts`) a
   `BUILD_COSTS.srub` (`costs.ts`). Opravy na konci životnosti jako polozemnice (17) a dvorec
   (25,5) – návrh Clauda.
-- **Rok:** `buildings/log-house.ts` – `dwellingYearReason(type, day)` vrací `LOG_HOUSE_YEAR`
-  („Od roku 800“) pro srub do 31. 12. 799, jinak null. Kontroluje ho server v `applyBuildIntent`
+- **Rok:** `buildings/log-house.ts` – `dwellingYearReason(type, day, state)` vrací `NOT_YET_KNOWN`
+  („Zatím neznámé“) pro srub, dokud ho ves nezná (novinka `logHouse` – accounts.md, Novinky), jinak
+  null. Kontroluje ho server v `applyBuildIntent`
   (`buildDwelling` i `buildReplacement` v `build-intent.ts`) – obejití zašedlého tlačítka stavbu
   neprojde.
 - **Přestavba:** `BETTER_DWELLING` – vesničané na srub nepřestavují (polozemnice zůstane
@@ -513,9 +514,10 @@ Nové typy vznikají jen novou stavbou nebo přestavbou, převod starších vsí
   srub, `DWELLING_TREES` 14, `PLOT_TYPES` – na pozemku s plotem, `DWELLING_CLEARING_M` a `frontM`
   jako srub), `rules-crafts.ts` (`dwellingWoodShare` 0,5); `BUILD_COSTS.vypleteny` – předem jen
   dřevo, hlína na mazanici je jen práce.
-- **Od roku 750:** `dwellingYearReason` – „Od roku 750“ (`WATTLE_HOUSE_YEAR`) do 31. 12. 749 –
-  server v `applyBuildIntent`, zašedlé tlačítko z `buildVillageView`. `bestHouseTypeOn(day)` –
-  nejlepší nadzemní dům, který už jde (od 800 srub, od 750 vypletený) – pro správce.
+- **Od roku 750:** `dwellingYearReason` – „Zatím neznámé“ (`NOT_YET_KNOWN`), dokud ves nezná
+  novinku `wattleHouse` – server v `applyBuildIntent`, zašedlé tlačítko z `buildVillageView`.
+  `bestHouseTypeOn(day, state)` – nejlepší nadzemní dům, který už jde (srub, pak vypletený) – pro
+  správce.
 - **Přestavba:** `BETTER_DWELLING.vypleteny` = `vypleteny` – vesničané na něj nepřestavují.
 - **Kdo bydlí:** jako srub jen lidé z pořadí, elita do nejlepšího volného domu – [village-people.md](village-people.md)
   – Domácnosti – nadzemní dům. Správce – [village-steward.md](village-steward.md).

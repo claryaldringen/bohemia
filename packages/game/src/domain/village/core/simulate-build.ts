@@ -750,11 +750,11 @@ export function decideRebuilds(
     // dvorec (trade.md), ostatní podle práce a dřeva
     const craft = d.workshop?.craft;
     // dřevo: klády na hromadě a stromy, které jde skácet – po předchozích přestavbách dne
-    // dvorec od roku 800 jako nadzemní srub (log-house.md – Dvorec od roku 800)
+    // dvorec jako nadzemní srub, když ves zná roubení (log-house.md – Dvorec; discoveries.md)
     const type = craft
       ? d.type
       : d.id === manorId
-        ? manorTypeOn(day)
+        ? manorTypeOn(day, state)
         : rebuildType(d.type, yearlyCommon, woodSupply(state, obstacles, day));
     // obydlí správce na konci životnosti: když se vyplatí, správce ho přestěhuje na lepší slot
     // plánu místo přestavby na místě (steward.md – Přestavba vlastních staveb)

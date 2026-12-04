@@ -732,7 +732,11 @@ a keramická hlína**. Do zásoby nepatří:
   jen dolními mezemi (Generátor).
 - **Kalendář světa** (Martin, 20. 10. 2026: „Kalendář světa“): pozdější mechaniky (hornictví,
   lodě…) přicházejí ve světě v určitém herním roce pro všechny – např. hornictví od roku 1100
-  (Martin 4. 12. 2026: „Hlubinné zlato dej od roku 1100“; dřív kolem roku 1000).
+  (Martin 4. 12. 2026: „Hlubinné zlato dej od roku 1100“; dřív kolem roku 1000). Od 4. 12. 2026
+  je „určitý rok“ prostřední rok vzniku novinky, která se šíří po mapách (Martin: „Udělej šíření
+  po mapách“ – [novinky](discoveries.md)): kalibrace počítá hlubinné zlato a lom (roštová
+  hradba) od roku, kdy novinku pozná mapa sídla (výřez sídla nese roky – návrh Clauda); krajina bez místa ve světě
+  s prostředními roky.
   Hodnota se počítá od dne, kdy hráč začíná, do konce světa (1. 1. 1500). Hráč, který začne
   pozdě, má k pozdním výhodám blíž – hra mu velikost prvků krajiny (naleziště, ložiska…) při
   generování přizpůsobí, aby váhovaný součet od jeho startu vyšel stejně jako u ostatních
@@ -926,17 +930,17 @@ který se na mapu nevejde, se vyřadí a směs se vylosuje znovu. Mapa nad cíle
   vyrábí kovář. Akorát se může rozhodnout, že je pro něj výhodnější nakoupit hřivny od jiného
   kováře nebo od kupce, než si vyrábět vlastní“ – hřivny kupují kováři a kupci od začátku.
 
-  | Asset            | Co z něj ves má (pravidla vsi)                                                                                                                                               | Od kdy                        |
-  | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-  | brtě             | med a vosk (`HIVES`), ves vybírá od 1. 10.; kupci med a vosk chtějí                                                                                                          | od začátku (beze změny)       |
-  | honitba          | lov jelenů a prasat ještě jednou (wildlife.md – Honitba)                                                                                                                     | od začátku (beze změny)       |
-  | zlatonosný potok | rýžování (`PANNING`), zlato za mince s kýmkoli, kdo je má                                                                                                                    | od začátku (beze změny)       |
-  | hluboké zlato    | hornictví hra nemá – **plánováno**                                                                                                                                           | rok 1100 (Martin 4. 12. 2026) |
-  | lom              | lom jde stavět od začátku, kámen je zboží (60 kg/m³), ale nikdo ho neshání ani kupci; spotřebuje ho až roštová hradba (`wallFromYear.crib`), komorová od 830, kostel po křtu | rok 790 (dřív 800)            |
-  | železná ruda     | kovář na rudišti assetu taví krevel – 0,4× rudy, práce a uhlí tavby (`PREMIUM_EFFECTS.richOre`); hřivny jsou zboží (45 kg za kg)                                             | od začátku (dřív 800)         |
-  | keramická hlína  | hrnčíř na hliništi assetu potřebuje poloviční hlínu (`fineClay`); keramika je zboží (3 kg za kg); jemnou keramiku s příplatkem hra nemá                                      | od začátku (dřív 600)         |
-  | černozem         | +15 bodů úrodnosti (v úrodné půdě `mapValue`)                                                                                                                                | od začátku (beze změny)       |
-  | stezka           | obchod karavan (`mapValue.trade`)                                                                                                                                            | od začátku (beze změny)       |
+  | Asset            | Co z něj ves má (pravidla vsi)                                                                                                                                                               | Od kdy                        |
+  | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+  | brtě             | med a vosk (`HIVES`), ves vybírá od 1. 10.; kupci med a vosk chtějí                                                                                                                          | od začátku (beze změny)       |
+  | honitba          | lov jelenů a prasat ještě jednou (wildlife.md – Honitba)                                                                                                                                     | od začátku (beze změny)       |
+  | zlatonosný potok | rýžování (`PANNING`), zlato za mince s kýmkoli, kdo je má                                                                                                                                    | od začátku (beze změny)       |
+  | hluboké zlato    | hornictví hra nemá – **plánováno**                                                                                                                                                           | rok 1100 (Martin 4. 12. 2026) |
+  | lom              | lom jde stavět od začátku, kámen je zboží (60 kg/m³), ale nikdo ho neshání ani kupci; spotřebuje ho až roštová hradba (novinka `cribWall` – rok mapy sídla), komorová od 830, kostel po křtu | rok 790 (dřív 800)            |
+  | železná ruda     | kovář na rudišti assetu taví krevel – 0,4× rudy, práce a uhlí tavby (`PREMIUM_EFFECTS.richOre`); hřivny jsou zboží (45 kg za kg)                                                             | od začátku (dřív 800)         |
+  | keramická hlína  | hrnčíř na hliništi assetu potřebuje poloviční hlínu (`fineClay`); keramika je zboží (3 kg za kg); jemnou keramiku s příplatkem hra nemá                                                      | od začátku (dřív 600)         |
+  | černozem         | +15 bodů úrodnosti (v úrodné půdě `mapValue`)                                                                                                                                                | od začátku (beze změny)       |
+  | stezka           | obchod karavan (`mapValue.trade`)                                                                                                                                                            | od začátku (beze změny)       |
 
 - **Ruda jako úspora tavby** (T2g 4. 12. 2026, návrh Clauda; Martin 4. 12. 2026: „Výtěžnost
   bahenní rudy byla 10 - 20%, výtěžnost krevelu byla 30 - 45%“ – bahenní ruda 15 %, krevel 37 %,

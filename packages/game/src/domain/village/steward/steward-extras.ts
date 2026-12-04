@@ -542,9 +542,9 @@ function planOrder(plan: FortPlan): number {
   );
 }
 
-/** Hradby, které jdou v den `day` postavit (roštová od roku 790, komorová od 830). */
-function wallsOn(day: number): WallKind[] {
-  return WALL_ORDER.filter((w) => wallAvailable(w, day));
+/** Hradby, které jdou v den `day` postavit (roštová a komorová, až je ves zná – discoveries.md). */
+function wallsOn(day: number, state: VillageState): WallKind[] {
+  return WALL_ORDER.filter((w) => wallAvailable(w, day, state));
 }
 
 /**
@@ -605,7 +605,7 @@ export function fortificationStep(state: VillageState, ctx: StewardContext): voi
   if (forts.some((f) => !isStewardBuilt(state, f.id))) return;
   const kg = stewardKgPerManDay(state, ctx.landscape, ctx.obstacles);
   const men = fortDefenders(state, ctx.day);
-  const walls = wallsOn(ctx.day);
+  const walls = wallsOn(ctx.day, state);
   const options: FortOption[] = [];
   const consider = (
     plan: FortPlan,

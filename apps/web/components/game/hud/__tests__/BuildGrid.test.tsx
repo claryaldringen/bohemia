@@ -148,8 +148,8 @@ describe('BuildGrid – rozcestník opevnění (Hradby a obrana – Druhy)', () 
     ]);
     expect(button(open, 'Roštová hradba')).not.toContain('disabled');
     const early = render({
-      crib: 'Roštová hradba až od roku 790.',
-      chamber: 'Komorová hradba až od roku 830.',
+      crib: 'Roštová hradba – zatím neznámá.',
+      chamber: 'Komorová hradba – zatím neznámá.',
     });
     expect(button(early, 'Roštová hradba')).toContain('disabled');
     expect(button(early, 'Komorová hradba')).toContain('disabled');

@@ -93,9 +93,13 @@ describe('víra', () => {
   });
 
   it('trojpolí vyžaduje rok 1100 a pokřtěný rod', () => {
-    expect(threeFieldAllowed(1099, true)).toBe(false);
-    expect(threeFieldAllowed(1100, false)).toBe(false);
-    expect(threeFieldAllowed(1100, true)).toBe(true);
+    const jan1 = (year: number): number => dayIndexOf({ year, month: 1, day: 1 });
+    expect(threeFieldAllowed(jan1(1100) - 1, true, {})).toBe(false);
+    expect(threeFieldAllowed(jan1(1100), false, {})).toBe(false);
+    expect(threeFieldAllowed(jan1(1100), true, {})).toBe(true);
+    // ves trojpolí zná podle své mapy (discoveries.md)
+    expect(threeFieldAllowed(jan1(1100), true, { discoveries: { threeField: 1120 } })).toBe(false);
+    expect(threeFieldAllowed(jan1(1090), true, { discoveries: { threeField: 1090 } })).toBe(true);
   });
 });
 

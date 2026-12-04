@@ -4,7 +4,9 @@ import { obstaclesOf, packObstacles } from '../../../landscape';
 import { foundVillage } from '../../core/actions';
 import { advanceVillage } from '../../core/simulate';
 import { NO_PLOT, applyBuildIntent, type BuildIntent } from '../build-intent';
-import { LOG_HOUSE_YEAR, dwellingYearReason, isManorType, manorTypeOn } from '../log-house';
+import { dwellingYearReason, isManorType, manorTypeOn } from '../log-house';
+import { NOT_YET_KNOWN } from '../../core/discoveries';
+import { DISCOVERY_YEARS } from '../../../world/rules-discoveries';
 import { buildAffordability } from '../costs';
 import { checkPlotPlacement } from '../../placement/placement-dwellings';
 import { villageManor } from '../../people/manor';
@@ -13,7 +15,6 @@ import {
   DWELLING_FOOTPRINT_M,
   DWELLING_TREES,
   DWELLINGS,
-  LOG_HOUSE,
   PLOT_TYPES,
   dwellingBuildLabor,
 } from '../../rules';
@@ -46,13 +47,22 @@ const SRUB: BuildIntent = { kind: 'dwelling', type: 'srub', position: HOME, plot
 
 describe('nadzemní dům od roku 800', () => {
   it('důvod roku jen u srubu do 31. 12. 799', () => {
-    expect(LOG_HOUSE.fromYear).toBe(800);
-    expect(LOG_HOUSE_YEAR).toBe('Od roku 800');
-    expect(dwellingYearReason('srub', LAST_799)).toBe('Od roku 800');
-    expect(dwellingYearReason('srub', FIRST_800)).toBeNull();
-    expect(dwellingYearReason('polozemnice', LAST_799)).toBeNull();
-    expect(dwellingYearReason('polozemnice', FIRST_800)).toBeNull();
-    expect(dwellingYearReason('zemnice', 0)).toBeNull();
+    expect(DISCOVERY_YEARS.logHouse).toBe(800);
+    expect(NOT_YET_KNOWN).toBe('Zatím neznámé');
+    expect(dwellingYearReason('srub', LAST_799, {})).toBe(NOT_YET_KNOWN);
+    expect(dwellingYearReason('srub', FIRST_800, {})).toBeNull();
+    expect(dwellingYearReason('polozemnice', LAST_799, {})).toBeNull();
+    expect(dwellingYearReason('polozemnice', FIRST_800, {})).toBeNull();
+    expect(dwellingYearReason('zemnice', 0, {})).toBeNull();
+  });
+
+  it('ves srub zná podle své mapy (discoveries.md)', () => {
+    const late = { discoveries: { logHouse: 812 } };
+    expect(dwellingYearReason('srub', FIRST_800, late)).toBe(NOT_YET_KNOWN);
+    expect(manorTypeOn(FIRST_800, late)).toBe('dvorec');
+    const early = { discoveries: { logHouse: 790 } };
+    expect(dwellingYearReason('srub', LAST_799, early)).toBeNull();
+    expect(manorTypeOn(LAST_799, early)).toBe('dvorec-srub');
   });
 
   it('čísla podle tabulky návrhu', () => {
@@ -92,7 +102,7 @@ describe('nadzemní dům od roku 800', () => {
     const before = settled(LAST_799 + 1);
     expect(before.lastDay).toBe(LAST_799);
     expect(buildAffordability(before, 'srub', obstaclesOf(landscape)).affordable).toBe(true);
-    expect(build(before, SRUB)).toEqual({ ok: false, reason: 'Od roku 800' });
+    expect(build(before, SRUB)).toEqual({ ok: false, reason: NOT_YET_KNOWN });
     const after = settled(FIRST_800 + 1);
     expect(after.lastDay).toBe(FIRST_800);
     const result = build(after, SRUB);
@@ -117,8 +127,8 @@ describe('nadzemní dům od roku 800', () => {
 
 describe('dvorec od roku 800', () => {
   it('typ dvorce podle dne a co je dvorec', () => {
-    expect(manorTypeOn(LAST_799)).toBe('dvorec');
-    expect(manorTypeOn(FIRST_800)).toBe('dvorec-srub');
+    expect(manorTypeOn(LAST_799, {})).toBe('dvorec');
+    expect(manorTypeOn(FIRST_800, {})).toBe('dvorec-srub');
     expect(isManorType('dvorec')).toBe(true);
     expect(isManorType('dvorec-srub')).toBe(true);
     expect(isManorType('srub')).toBe(false);

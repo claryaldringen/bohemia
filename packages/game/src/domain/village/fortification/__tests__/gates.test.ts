@@ -152,16 +152,19 @@ describe('cena opevnění', () => {
     expect(cost.logs).toBeCloseTo(35.67, 2);
   });
 
-  it('roštová od roku 790, komorová od 830 (Martin 8. 11. 2026)', () => {
+  it('roštová od roku 790, komorová od 830 (prostřední roky novinek – discoveries.md)', () => {
     const last789 = dayIndexOf({ year: 789, month: 12, day: 31 });
-    expect(wallAvailable('crib', last789)).toBe(false);
-    expect(wallYearReason('crib', last789)).toBe('Roštová hradba až od roku 790.');
-    expect(wallAvailable('crib', last789 + 1)).toBe(true);
-    expect(wallYearReason('crib', last789 + 1)).toBeNull();
+    expect(wallAvailable('crib', last789, {})).toBe(false);
+    expect(wallYearReason('crib', last789, {})).toBe('Roštová hradba – zatím neznámá.');
+    expect(wallAvailable('crib', last789 + 1, {})).toBe(true);
+    expect(wallYearReason('crib', last789 + 1, {})).toBeNull();
     const last829 = dayIndexOf({ year: 829, month: 12, day: 31 });
-    expect(wallYearReason('chamber', last829)).toBe('Komorová hradba až od roku 830.');
-    expect(wallAvailable('chamber', last829 + 1)).toBe(true);
-    expect(wallYearReason('palisade', 0)).toBeNull();
-    expect(wallYearReason('rampart', 0)).toBeNull();
+    expect(wallYearReason('chamber', last829, {})).toBe('Komorová hradba – zatím neznámá.');
+    expect(wallAvailable('chamber', last829 + 1, {})).toBe(true);
+    expect(wallYearReason('palisade', 0, {})).toBeNull();
+    expect(wallYearReason('rampart', 0, {})).toBeNull();
+    // ves zná hradbu podle své mapy
+    expect(wallAvailable('crib', last789 + 1, { discoveries: { cribWall: 801 } })).toBe(false);
+    expect(wallAvailable('chamber', last789, { discoveries: { chamberWall: 780 } })).toBe(true);
   });
 });

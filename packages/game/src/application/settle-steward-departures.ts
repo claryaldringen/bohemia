@@ -15,6 +15,7 @@ import {
   OWN_MAP_THERE,
   targetSettlement,
 } from './new-village';
+import { withMapDiscoveries } from './found-village';
 import { findPlayerVillage } from './player-villages';
 import type { Settlement, SettlementRepository } from './settlements';
 import type { VillageRecord, VillageRepository } from './villages';
@@ -134,8 +135,9 @@ async function createVillage(
       departedDay: record.id,
       arrivalDay: record.id + travelDays,
     });
+    const known = await withMapDiscoveries(deps.villages, target.settlement.id, state);
     const village = await deps.villages.addOnce(target.settlement.id, record.name, {
-      ...state,
+      ...known,
       origin,
     });
     if (village) return village;

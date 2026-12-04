@@ -95,6 +95,7 @@ import {
   threshingFloorsOf,
 } from './village-view-buildings';
 import { fortificationViews, fortStoneSupply, fortWoodSupply } from './fort-view';
+import { fortVariantsBlocked } from './build-items';
 import { fieldViews, orchardSquareView, sowingSeedView } from './village-view-fields';
 import { manorView } from './manor-view';
 import { wildlifeView, type VillageWildlife } from './wildlife-view';
@@ -287,20 +288,21 @@ function isCraft(kind: BuildKind): kind is Craft {
 
 /**
  * Nadzemní varianty řemeslné dílny (workshops.md): vypletená a roubená – cena domu toho typu
- * s přístřeškem (`workshopBuildCost`), dostupnost podle surovin předem a roku varianty
- * (`dwellingYearReason` – „Od roku 750“ / „Od roku 800“ u kurzoru). Klíč = typ obydlí.
+ * s přístřeškem (`workshopBuildCost`), dostupnost podle surovin předem a podle toho, zda ves
+ * variantu zná (`dwellingYearReason` – „Zatím neznámé“ u kurzoru, discoveries.md). Klíč = typ obydlí.
  */
 function workshopVariants(
   craft: Craft,
   stock: Record<StockResource, number>,
   day: number,
   locked: string | null,
+  known: Pick<VillageState, 'discoveries'>,
 ): NonNullable<BuildOption['variants']> {
   const variants: NonNullable<BuildOption['variants']> = {};
   for (const type of ['vypleteny', 'srub'] as const) {
     const cost = workshopBuildCost(craft, type);
     const { affordable, missing } = affordability(stock, cost.upfront);
-    const blocked = locked ?? dwellingYearReason(type, day);
+    const blocked = locked ?? dwellingYearReason(type, day, known);
     variants[type] = {
       laborManDays: cost.laborManDays,
       upfront: STOCK_RESOURCES.flatMap((resource) => {
@@ -445,7 +447,7 @@ function buildOptions(
           : kind === 'pier' && noRiver
             ? PIER_ONLY_AT_RIVER
             : kind === 'srub' || kind === 'vypleteny'
-              ? dwellingYearReason(kind, day)
+              ? dwellingYearReason(kind, day, state)
               : isCraft(kind)
                 ? workshopBlocked(state, day, landscape, kind)
                 : null;
@@ -472,6 +474,7 @@ function buildOptions(
         stock,
         day,
         workshopBlocked(state, day, landscape, kind),
+        state,
       );
     return [kind, option];
   });
@@ -577,6 +580,7 @@ export function buildVillageView(
       },
     ],
     dayIndex: day,
+    blockedFortVariants: fortVariantsBlocked(day, state),
     people: summary.people,
     households: summary.households.map((h) => {
       const residents = persons

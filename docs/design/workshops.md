@@ -23,6 +23,8 @@ Martin 14. 11. 2026:
 - Každá dílna ve **dvou variantách** (Martin), jako nadzemní dům:
   - **vypletená** – kůly, proutěný výplet omazaný hlínou, došková střecha, **od roku 750**;
   - **roubená** – srub z kmenů, **od roku 800**.
+  - Od 4. 12. 2026 jsou oba roky prostřední roky novinek – ves variantu pozná podle své mapy,
+    do té doby je zašedlá s důvodem „Zatím neznámé“ ([novinky](discoveries.md)).
 - Dílna zůstává obydlím řemeslníka ([řemesla](crafts.md) – Dílna je zároveň obydlí). Dnešní
   dílny v polozemnici a zemnici zůstávají a dál jdou postavit.
 - **Cena, práce, životnost a dětská úmrtnost** jako u domu stejné varianty ([nadzemní

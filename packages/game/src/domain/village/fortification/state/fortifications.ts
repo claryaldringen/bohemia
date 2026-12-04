@@ -413,7 +413,7 @@ export function startFortification(
   placement?: PlacementVillage,
 ): FortificationResult {
   if (input.kind === 'walkway') return { ok: false, reason: FORT_WALKWAY_NEW };
-  const year = wallYearReason(input.kind, day);
+  const year = wallYearReason(input.kind, day, state);
   if (year) return { ok: false, reason: year };
   const check = checkFortificationPlacement(
     landscape,
@@ -544,9 +544,9 @@ export function startFortificationUpgrade(
     return { ok: false, reason: FORT_RAMPART_UNFINISHED };
   }
   const top = input.top ?? fort.top ?? 'fence';
-  // ochoz jen vylepšením palisády, roštová a komorová až od svého roku (Hradby a obrana – Druhy)
+  // ochoz jen vylepšením palisády, roštová a komorová, až je ves zná (Hradby a obrana – Druhy; discoveries.md)
   if (top === 'walkway') return { ok: false, reason: FORT_WALKWAY_NEW };
-  const year = wallYearReason(top, day);
+  const year = wallYearReason(top, day, state);
   if (year) return { ok: false, reason: year };
   // srovnaný val nástavbu nedostane; díl se zbořenou nástavbou ji dostane znovu
   const todo = new Set(

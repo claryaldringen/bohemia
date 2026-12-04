@@ -64,11 +64,11 @@ test('dílny zlata – zámky rýžovníka a mincovny, šperkař dostupný', asy
     await page.mouse.move(640, 360);
   }
 
-  // mincovna: svět e2e začíná v roce 500, do roku 950 je zašedlá
+  // mincovna: svět e2e začíná v roce 500, ves ji ještě nezná (discoveries.md)
   await expect(minter).toBeDisabled();
   await minter.hover({ force: true });
   await expect(
-    page.getByTestId('build-blocked').filter({ hasText: /^Od roku 950$/ }),
+    page.getByTestId('build-blocked').filter({ hasText: /^Zatím neznámé$/ }),
   ).toBeVisible();
   await page.mouse.move(640, 360);
 

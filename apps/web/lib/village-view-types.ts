@@ -481,6 +481,12 @@ export interface VillageView {
    */
   rights: VillageRightsView;
   dayIndex: number;
+  /**
+   * Druhy opevnění, které ves ještě nezná (roštová a komorová hradba – discoveries.md): id druhu →
+   * důvod u kurzoru (`fortVariantsBlocked`). Počítá server – roky novinek klient nedostává. Chybí =
+   * všechny známé.
+   */
+  blockedFortVariants?: Record<string, string>;
   people: { children: number; adults: number; elders: number };
   households: {
     dwellingId: number;

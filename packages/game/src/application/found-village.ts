@@ -11,6 +11,7 @@ import {
   type TileCell,
   type VillageState,
 } from '../domain/village';
+import { foundedWithDiscoveries } from '../domain/village/core/discoveries';
 import type { SeedSource } from './settlements';
 import type { VillageRepository, VillageResult } from './villages';
 
@@ -64,8 +65,21 @@ export async function foundVillageForSettlement(
   const weatherSeed = await deps.villages.weatherSeedOf(input.settlementId);
   const founded = foundedVillage(deps.seeds, input, weatherSeed, lord);
   if (!founded.ok) return founded;
-  const created = await deps.villages.create(input.settlementId, founded.name, founded.state);
+  const state = await withMapDiscoveries(deps.villages, input.settlementId, founded.state);
+  const created = await deps.villages.create(input.settlementId, founded.name, state);
   return created === null ? { ok: false, reason: ALREADY_FOUNDED } : { ok: true, village: created };
+}
+
+/**
+ * Stav nové vsi s roky novinek její mapy (discoveries.md – Kdo novinku zná) – ves pak nepřevádí
+ * jako uložená před novinkami. Úložiště bez světa (testy) – týž stav.
+ */
+export async function withMapDiscoveries(
+  villages: Pick<VillageRepository, 'discoveriesOf'>,
+  settlementId: string,
+  state: VillageState,
+): Promise<VillageState> {
+  return foundedWithDiscoveries(state, (await villages.discoveriesOf?.(settlementId)) ?? null);
 }
 
 /** Stav nové vsi dopočítaný do dneška a její jméno, nebo důvod odmítnutí česky. */

@@ -8,6 +8,7 @@ import type {
   LastingNoticeState,
 } from './types-chronicle';
 import type { Boat, BoatDemandState, Pier } from './types-boats';
+import type { Discovery } from '../../world/rules-discoveries';
 import type { StewardState } from './types-steward';
 import type { WaresState } from './types-wares';
 import type { Church, Lodge } from './types-masonry';
@@ -750,6 +751,12 @@ export interface VillageState {
    * stezky, klientovi se nikdy neposílá.
    */
   merchantStops?: MerchantStop[];
+  /**
+   * Rok, od kterého ves novinku zná (discoveries.md – Kdo novinku zná) – z políčka mapy ve světě
+   * (`VillageRepository.discoveriesOf`); jednou známou novinku ves neztratí. Chybí (celé nebo
+   * novinka) = prostřední rok vzniku `DISCOVERY_YEARS` (testy, kalibrace, ves ještě nenačtená).
+   */
+  discoveries?: Partial<Record<Discovery, number>>;
   /** Kolik zbroje má ves ještě koupit od cizích kupců (Rozhodnutí plánu 4, bod 15) – celé kusy; chybí = nic. */
   armsOrder?: Partial<Record<ArmsGood, number>>;
   /** Kolik otroků ves nabízí na svém trhu (markets.md – Rozhodnutí plánu 5, bod 8) – celé; chybí = žádní. */

@@ -69,7 +69,7 @@ describe('placeVineyard', () => {
         cells: CELLS,
       },
     );
-    expect(result).toEqual({ ok: false, reason: 'Od roku 850' });
+    expect(result).toEqual({ ok: false, reason: 'Zatím neznámé' });
     expect(villages.records.get('village-1')?.version).toBe(1);
   });
 

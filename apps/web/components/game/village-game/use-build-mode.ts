@@ -30,7 +30,6 @@ import {
   buildItem,
   churchIcon,
   fortVariantKind,
-  fortVariantsBlocked,
   penVariantSpecies,
   workshopChoice,
   type WebBuildKind,
@@ -290,7 +289,7 @@ export function useBuildMode({
     }
     const item = buildItem(kind);
     if (item.placement === 'workshop') {
-      // rozcestník dílny je až od roku 750; do té doby tlačítko i klávesa staví rovnou dnešní dílnu
+      // rozcestník dílny je, až ves zná vypletenou dílnu; do té doby tlačítko i klávesa staví dnešní dílnu
       const choice = workshopChoice(item, options[kind], variant);
       if (choice.kind === 'denied') return;
       if (choice.kind === 'start') variant = choice.type;
@@ -309,13 +308,8 @@ export function useBuildMode({
       setBuildGroup(buildGroup === kind ? null : kind);
       return;
     }
-    // roštová a komorová hradba až od svého roku – zašedlé tlačítko druhu nejde obejít
-    if (
-      kind === 'fortification' &&
-      variant &&
-      view &&
-      fortVariantsBlocked(view.dayIndex)[variant]
-    ) {
+    // roštová a komorová hradba, až je ves zná – zašedlé tlačítko druhu nejde obejít
+    if (kind === 'fortification' && variant && view?.blockedFortVariants?.[variant]) {
       return;
     }
     setBuildGroup(null);
@@ -383,6 +377,9 @@ export function useBuildMode({
                     target: fortKind,
                     day: viewRef.current?.dayIndex ?? 0,
                     woodSupply: viewRef.current?.woodSupply ?? 0,
+                    ...(viewRef.current?.blockedFortVariants
+                      ? { blocked: viewRef.current.blockedFortVariants }
+                      : {}),
                     ...(viewRef.current?.stoneSupply
                       ? { stoneSupply: viewRef.current.stoneSupply }
                       : {}),
