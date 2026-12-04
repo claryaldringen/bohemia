@@ -55,11 +55,14 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
 - **Stezka kostry – každá mapa se stezkou: sídlo hráče, jeho nová ves i ves syna** (premium-landscapes.md
   – Kostra světa; brod, průsmyk, Úloha 14 plánu kostry; vsi synů a nové vsi hráče markets.md –
   Rozhodnutí plánu 4, bod 11): `withSkeletonRoute` (`premium-route.ts`, volá ho `foundedState`) – osa prvku `route` od místa
-  nejblíž vsi k oběma krajům mapy jako pevné cesty (`addTrailRoads`), stupeň hotové stezky
-  (`upgradePieces` – upravená, hať a lávka, i přes brod), průsek lesem bez klád (`cutRoadSwath`)
-  a hotová stezka (`Trail.builtDay` = den založení) ve směru každého konce (`DIRECTION_VECTORS`
-  – nejbližší paprsek) – obchod se sousedy oběma směry hned. Návrh Clauda: upravená cesta místo
-  vyšlapané (vyšlapaná bez provozu zaroste a „hotová zemská stezka“ je upravená).
+  nejblíž vsi k oběma krajům mapy jako **vyšlapané** pevné cesty (`addTrailRoads`; Martin 4. 12. 2026: „není to
+  stezka, ale spíš trasa, respektive vyšlapaná cesta, protože tamtudy chodí karavany od nepaměti“ a „Žádné
+  stávající vsi neexistují“ – Úloha 3b plánu mostů, mýta a karavan) – bez `upgradePieces` (žádná úprava, hať a
+  lávka, brod zůstává brodem) a bez průseku lesem (`cutRoadSwath` vyšlapanou cestu přeskakuje) – a hotová stezka
+  (`Trail.builtDay` = den založení, obchod se sousedy oběma směry hned) ve směru každého konce
+  (`DIRECTION_VECTORS` – nejbližší paprsek). Cílový stupeň úseku (`TrailPiece.grade`) zůstává upravená cesta;
+  hráč ji smí vylepšit, až na vozovou, a karavany tím zrychlí (Martin 4. 12. 2026). Stávající (vývojové) vsi
+  se nepřevádějí.
   Zdroj větví: prvek `route` prémiové krajiny (brod, průsmyk), jinak úseky `skeletonFeaturesOf(l).route`
   mapy se stezkou kostry (od okraje k bodu obejití vsi, obrácené od vsi ven; směr = strana mapy,
   kde úsek končí: průchod 2 směry, křižovatka 3–4, konec stezky 1). Stezku nemá jen ves na

@@ -12,6 +12,7 @@ import {
 import type { SkeletonSlice, SkeletonTrailPort } from '../../../landscape/skeleton/types';
 import { foundedState } from '../../steward/founding';
 import { builtTrail, villageTrails } from '../trail';
+import { roadBridged } from '../../types/types-roads';
 import type { VillageState } from '../../types';
 import { freeVillageSite } from '../../people/village-site';
 
@@ -40,7 +41,7 @@ function found(l: Landscape): VillageState {
 }
 
 describe('stezka kostry světa ve vsi', () => {
-  it('stezka W→E: hotová stezka na obě strany, cesty s průsekem bez klád', () => {
+  it('stezka W→E: hotová stezka na obě strany, cesty vyšlapané (bez úpravy, lávky a průseku)', () => {
     const s = found(withRoute(slice([trail('W', 40), trail('E', 90)])));
     const trails = villageTrails(s);
     expect(trails.map((t) => t.direction).sort()).toEqual(['E', 'W']);
@@ -48,7 +49,12 @@ describe('stezka kostry světa ve vsi', () => {
       expect(builtTrail(s, t.direction)).toBe(t);
       expect(t.builtDay).toBe(WINTER);
       for (const piece of t.pieces) {
-        expect(s.roads!.roads.find((r) => r.id === piece.roadId)!.grade).toBe('improved');
+        const road = s.roads!.roads.find((r) => r.id === piece.roadId)!;
+        expect(road.grade).toBe('trodden');
+        expect(roadBridged(road)).toBe(false);
+        expect(road.swath).toBeFalsy();
+        // cílový stupeň pro pozdější vylepšení hráčem zůstává
+        expect(piece.grade).toBe('improved');
       }
     }
   });

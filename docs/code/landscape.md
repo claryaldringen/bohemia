@@ -505,8 +505,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   (zlaté otisky vsí): bohatá ruda a dobrá hlína (`premiumDugSpot`, `OreSite.rich` – rudiště
   a hliniště na prvku typu, polovina suroviny na kg výrobku – `dugMaterialFactor`, ložisko se
   nevyčerpá; village-crafts.md – assety `iron-ore` a `clay`), stezka
-  kostry brodu a průsmyku (`withSkeletonRoute` ve `foundedState` – osa `route` jako upravené pevné
-  cesty s průsekem lesem bez klád a hotová zemská stezka v obou směrech, kam vede; trade.md),
+  kostry brodu a průsmyku (`withSkeletonRoute` ve `foundedState` – osa `route` jako vyšlapané pevné
+  cesty bez hatě, lávky a průseku a hotová zemská stezka v obou směrech, kam vede; trade.md),
   zlatonosný potok (`goldPlacers` – náplavy v pořadí `goldPlacerSites`; rýžovník na nich rýžuje
   zlato, než se vyčerpají – `workPanner`, `choosePlacer`, jen konečná chůze; village-crafts.md –
   Dílny zlata – asset `gold-placers`). Černozem působí sama přes krajinu. Sad na jižním svahu

@@ -229,8 +229,9 @@ describe('horský průsmyk se stezkou (premium-landscapes.md – Kostra světa)'
       expect(trail.pieces.length).toBeGreaterThan(0);
       for (const piece of trail.pieces) {
         const road = s.roads!.roads.find((r) => r.id === piece.roadId)!;
-        expect(road.grade).toBe('improved');
-        expect(road.swath).toBe(true);
+        // stezka kostry je vyšlapaná cesta (Martin 4. 12. 2026) – bez úpravy, hatě, lávky a průseku
+        expect(road.grade).toBe('trodden');
+        expect(road.swath).toBeFalsy();
       }
     }
     // v krajině bez typu ves stezku nemá

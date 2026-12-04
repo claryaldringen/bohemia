@@ -6,8 +6,7 @@ import { addTrailRoads, roadLengthM } from '../paths/roads';
 import { trailTerrain } from '../paths/terrain';
 import { villageOrigin } from '../placement/placement-squares';
 import { premiumSites } from '../core/premium-effects';
-import { cutRoadSwath } from '../roads/road-swath';
-import { upgradePieces, villageTrails } from './trail';
+import { villageTrails } from './trail';
 import { DIRECTION_VECTORS } from './trail-axis';
 import type { Direction8, RoadPoint, Trail, VillageState } from '../types';
 
@@ -94,14 +93,15 @@ function routeBranches(
 }
 
 /**
- * Stezka kostry pro novou ves (premium-landscapes.md – Kostra světa: „Stezka kostry je hotová
- * dálková cesta od počátku … obchod se sousedy v obou jejích směrech jde hned, jako po hotové
- * zemské stezce – bez stavby“): osa stezky (prvek `route` prémiové krajiny nebo trasa kostry
- * světa na mapě lidského hráče i vsi syna) se uloží jako pevné cesty (`addTrailRoads`), úseky dostanou
- * stupeň hotové zemské stezky (upravená cesta, hať a lávka přes mokřinu a brod) a průsek lesem
- * bez klád (`cutRoadSwath` – stezka nevede pod korunami) a ves má hotovou zemskou stezku v každém
- * směru, kam osa vede (`Trail.builtDay` = den založení). Vrátí kopii; krajina bez stezky nebo ves,
- * která už stezku má, beze změny.
+ * Stezka kostry pro novou ves (markets.md – Mýto a cesty karavan; Martin 4. 12. 2026: „není to
+ * stezka, ale spíš trasa, respektive vyšlapaná cesta, protože tamtudy chodí karavany od
+ * nepaměti“, a „Žádné stávající vsi neexistují“ – bez výjimky): osa stezky (prvek `route`
+ * prémiové krajiny nebo trasa kostry světa na mapě lidského hráče i vsi syna) se uloží jako
+ * **vyšlapané** pevné cesty (`addTrailRoads`) – bez úpravy, hatě a lávky (brod zůstává brodem,
+ * mokřina mokřinou) a bez průseku lesem; obchod se sousedy v obou směrech jde hned (`Trail.builtDay`
+ * = den založení). Cílový stupeň úseku (`piece.grade`) zůstává upravená cesta – hráč ji smí
+ * vylepšit, až na vozovou, a karavany tím zrychlí. Vrátí kopii; krajina bez stezky nebo ves, která
+ * už stezku má, beze změny.
  */
 export function withSkeletonRoute(
   state: VillageState,
@@ -130,14 +130,6 @@ export function withSkeletonRoute(
       builtDay: day,
     };
     (next.trails ??= []).push(trail);
-    upgradePieces(next, trail, trail.pieces.length);
-    if (obstacles) {
-      for (const id of ids) {
-        const road = next.roads?.roads.find((r) => r.id === id);
-        if (road && !road.swath)
-          cutRoadSwath(next, road, day, obstacles, landscape, { logs: false });
-      }
-    }
   }
   return next;
 }
