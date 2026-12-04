@@ -178,8 +178,8 @@ a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`)
   mapy přechází řeku kostry (`riverCrossings` výřezu ≥ 1; brod `seatSlot === 'ford'` vždy),
   vzestupně, zmrazené; spojení, které není, a spojení bez řeky `[]`. Tam
   karavana za povodně stojí (`fordsClosedOn` – village-disasters.md, Povodeň). Brod přes potok
-  prázdné mapy svět nezná – přepínač `FLOODED_FORDS.caravanStreams` (`rules-disasters.ts`, Otázka 6
-  plánu; doporučení false = jen řeka, true = každé políčko cesty). Mezipaměť po seedech světa
+  zná až krajina mapy – `trailStreamFords` (`world/caravans`, village-trade.md – Karavany kupců –
+  trasa; `FLOODED_FORDS.caravanStreams` true – Martin 4. 12. 2026). Mezipaměť po seedech světa
   (strop 200 000 spojení, jedna `createSkeletonCache` na spojení) – výsledek nezávisí na pořadí dotazů.
 - **Počasí prázdné mapy** (`world/cell-weather.ts`; plán mostů – Rozhodnutí plánu 9):
   `cellWeatherSeed(worldSeed, cell)` = `deriveSeed(worldSeed, 'weather:x,y')` – seed počasí mapy bez

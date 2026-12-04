@@ -11,3 +11,4 @@ export * from './skeleton';
 export * from './dry-cell';
 export * from './discoveries';
 export * from './rules-discoveries';
+export * from './caravans';

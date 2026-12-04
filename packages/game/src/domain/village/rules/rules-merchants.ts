@@ -46,3 +46,12 @@ export const MERCHANTS = {
   /** Nejvýš dní na jednom trhu – pravidlo hry (návrh Clauda – Oznámit, bod 5), ne technická mez. */
   maxStayDays: 3,
 } as const;
+
+/**
+ * Dálkové karavany kupců (markets.md – Mýto a cesty karavan, Dálkové karavany; Martin 4. 12. 2026
+ * na „≈ 100 karavan ročně vjede náhodným průsmykem a vyjede jiným“: „Ano“) – kolik karavan ročně
+ * vjede do světa hraniční branou (`caravanDepartures`).
+ */
+export const CARAVANS = {
+  perYear: 100,
+} as const;

@@ -1,4 +1,3 @@
-import { FLOODED_FORDS } from '../../village/rules/rules-disasters';
 import { createSkeletonCache } from './drainage';
 import { riverCrossings } from './sites';
 import { skeletonSlice } from './slice';
@@ -6,8 +5,9 @@ import { trailPath, type TrailConnection } from './trail-stops';
 
 // Brody stezky (markets.md – Mýto a cesty karavan; plán mostů – Rozhodnutí plánu 6): na kterých
 // mapách spojení přechází řeku kostry – tam za povodně stojí karavana (`fordsClosedOn`). Svět
-// zná jen řeky kostry; brod přes potok prázdné mapy nezná, dokud mapu negeneruje
-// (`FLOODED_FORDS.caravanStreams`). Čistá funkce seedu světa a spojení, s mezipamětí.
+// zná jen řeky kostry; brod přes potok mapy zná až její krajina (`trailStreamFords` ve
+// `world/caravans`, `FLOODED_FORDS.caravanStreams`). Čistá funkce seedu světa a spojení,
+// s mezipamětí.
 
 /** Mezipaměť brodů spojení – po seedech světa (spojení se nemění). */
 const fordCache = new Map<string, readonly number[]>();
@@ -18,9 +18,9 @@ const NONE: readonly number[] = Object.freeze([]);
 
 /**
  * Indexy políček `trailPath(connection)`, kde stezka přechází řeku kostry (`riverCrossings`
- * výřezu ≥ 1), vzestupně; spojení, které není, a spojení bez řeky `[]`. S
- * `FLOODED_FORDS.caravanStreams` každé políčko cesty. Vrácené pole je zmrazené a sdílené.
- * Deterministické, s mezipamětí po seedech světa (strop 200 000 spojení).
+ * výřezu ≥ 1), vzestupně; spojení, které není, a spojení bez řeky `[]`. Brody přes potok sem
+ * nepatří (`trailStreamFords`). Vrácené pole je zmrazené a sdílené. Deterministické,
+ * s mezipamětí po seedech světa (strop 200 000 spojení).
  */
 export function trailFords(worldSeed: number, connection: TrailConnection): readonly number[] {
   const { block, dir } = connection;
@@ -33,11 +33,8 @@ export function trailFords(worldSeed: number, connection: TrailConnection): read
     const cache = createSkeletonCache(worldSeed);
     const found: number[] = [];
     path.forEach((cell, i) => {
-      if (FLOODED_FORDS.caravanStreams) found.push(i);
-      else {
-        const slice = skeletonSlice(worldSeed, cell, cache);
-        if (slice !== null && riverCrossings(slice) >= 1) found.push(i);
-      }
+      const slice = skeletonSlice(worldSeed, cell, cache);
+      if (slice !== null && riverCrossings(slice) >= 1) found.push(i);
     });
     if (found.length > 0) fords = Object.freeze(found);
   }

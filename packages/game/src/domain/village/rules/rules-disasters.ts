@@ -205,9 +205,9 @@ export const FLOOD = {
 export interface FloodedFordsRule {
   /**
    * Zavře povodeň karavaně i brod přes potok? false = karavaně jen brod přes řeku kostry
-   * (`trailFords` – svět o potocích prázdných map neví, dokud mapu negeneruje); true = každé
-   * políčko její stezky (stezka přejde potok skoro na každé mapě). Ves a vojsko na mapě mají
-   * zavřené všechny brody vždy.
+   * (`trailFords`); true = i brod přes potok mapy (`trailStreamFords` – z vygenerované krajiny,
+   * až když tam karavana v den stojící vody dojede). Ves a vojsko na mapě mají zavřené všechny
+   * brody vždy.
    */
   readonly caravanStreams: boolean;
   /** Lávka a hať upravené cesty jsou za povodně pod vodou jako brod (převede jen most). */
@@ -217,12 +217,14 @@ export interface FloodedFordsRule {
 /**
  * Zavřené brody (markets.md – Mýto a cesty karavan; Martin 2. 12. 2026: „v průběhu jakýchkoliv
  * povodní jsou brody na mapě neprůchodzí“): brod je zavřený, dokud stojí voda povodně kraje –
- * `FLOOD.standDays` dní od jejího dne (`fordsClosedOn`). Přepínače jsou odpovědi na Otázky 6 a 7
- * plánu mostů (`docs/superpowers/plans/2026-12-04-bridges-toll-caravans.md`) – bez odpovědi
- * doporučení (návrh Clauda): karavaně jen brod přes řeku, lávka a hať pod vodou.
+ * `FLOOD.standDays` dní od jejího dne (`fordsClosedOn`). Karavaně i brod přes potok – Martin
+ * 4. 12. 2026: „Karavana projíždí krajinou bez ohledu na to, jestli na ní něco je. Vodní toky
+ * logicky překonává na brodech, pokud nemá možnost mostu.“ (Otázka 6 plánu mostů
+ * `docs/superpowers/plans/2026-12-04-bridges-toll-caravans.md`, Martinovo rozhodnutí 22); lávka
+ * a hať pod vodou jako brod (Martin 4. 12. 2026: „Ano“ – rozhodnutí 25).
  */
 export const FLOODED_FORDS: FloodedFordsRule = {
-  caravanStreams: false,
+  caravanStreams: true,
   footbridges: true,
 };
 

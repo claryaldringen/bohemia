@@ -870,6 +870,49 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
     Výpravy na trhu zůstanou – vrátí je jejich domovské vsi (Pošta mezi vsemi výš). Vsi se sídlem
     v archivu (Začít znovu) se stav nemění a nikdo ji nenačte; `coinsOfWorld` její kupce nepočítá.
 
+- **Karavany kupců – trasa** (markets.md – Mýto a cesty karavan, Dálkové karavany; plán mostů
+  2026-12-04 – Rozhodnutí plánu 1–6, 21; `world/caravans/`, čistá doména – svět karavan, který je
+  posouvá a píše vsím do schránky, je Úloha 5 plánu). Karavana vjede do světa hraniční branou
+  (`borderGates` – world.md, Hranice světa) a jede po spojeních stezek kostry uvnitř hranice
+  k jiné bráně a ven.
+  - **Graf** (`graph.ts`): `caravanGraph(worldSeed)` – uzly stezek uvnitř hranice (`insideWorld`),
+    vnitřní spojení (i s ohybem venku) a pro každou bránu kus jejího spojení od přechodu hranice
+    k vnitřnímu uzlu (`CaravanGateEdge` – `crossingIndex`, `outsideIndex`, `innerIndex`); `gatePairs`
+    – dvojice bran ve stejné souvislé části sítě (brána do odříznuté kapsy dvojici s ostatními
+    nemá). Jednou na seed světa (mezipaměť, strop 16 seedů).
+  - **Odjezdy** (`departures.ts`): `caravanDepartures(worldSeed, rok)` – `CARAVANS.perYear` (100,
+    `rules-merchants.ts`) karavan, karavana `i` v náhodný den své setiny roku, dvojice bran náhodně
+    stejně často z `gatePairs` (návrh Clauda – karavana nevjede branou, odkud nevede cesta k jiné);
+    klíč `caravan:<rok>:<i>`, los `deriveSeed(worldSeed, 'caravans:' + rok)`.
+  - **Trasa** (`route.ts`): `planCaravanRoute(view, at, toGate, avoid?)` – Dijkstra jako
+    `trailDetour` (lineární výběr minima, remízy podle klíče uzlu); cena = Σ tisícin dne map
+    (`CaravanMapFacts.milliDays`, prázdná mapa `CARAVAN_MAP_MILLI_DAYS` = den) × `dayCoins` ÷ 1000 +
+    Σ známá mýta (`knownToll`) – čas i mýta v celých číslech, cena z nich, remíza do
+    `CARAVAN_COST_EPSILON`. Bod `CaravanPoint`: před branou (`gate`), nebo vjezd na mapu
+    `trailPath(spojení)[index]` ve směru `forward` (i ta mapa je v ceně). Úsek `CaravanLeg`: kus
+    spojení `from` (bez něj) … `to`, nebo `outside` – za hranicí ke sousední bráně (`mapsToNext` map,
+    den na mapu), jen na začátku a na konci cesty a jen když na kusu vlastní brány (od přechodu po
+    vnitřní uzel) stojí známé mýto nebo zakázaná mapa (bez mýta jede vylosovanou branou). Brána,
+    kterou vjela, výstupem není. `avoid` – mapu objede; s `turnBack` se otočí a jede zpět (i mapa,
+    na které stojí, a cesta k uzlu jsou v ceně); otočení na kusu vstupní brány smí ven a jinou
+    branou. `caravanPointCell`, `caravanGatePoint` (vjezd branou jako bod spojení),
+    `caravanLegCells`, `caravanPlanCells` – mapy cesty v pořadí jízdy.
+  - **Rozhodnutí** (`decide.ts`): `decideAtToll(view, at, toGate, mýto)` – zaplatí, když cesta dál
+    s mýtem ≤ otočení a objížďka (při shodě zaplatí); mýto 0 projede vždy. Na kusu brány bývá cesta
+    sousední branou levnější i bez mýta (měření 4. 12. 2026: ≈ 30–40 % karavan roku na vstupní i
+    výstupní bráně) – tam karavana před každým mýtem objede. `decideAtFord(view, at, toGate,
+openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) proti objížďce, při shodě
+    počká. `caravanFordOpenFrom(view, mapa, hasFord, weatherSeed, den)` – první průjezdný den:
+    `fordsOpenFrom` (village-disasters.md – Zavřené brody), most přes brody (`fordBridges`) a mapa
+    bez brodu hned. Karavana pozná povodeň až u brodu, plán ji nezná.
+  - **Brody přes potok** (`stream-fords.ts`; Martin 4. 12. 2026 – plán mostů, rozhodnutí 22):
+    `trailStreamFords(krajina)` – políčka (`y × size + x`), kde osa stezky (`landscapeTrailLines`)
+    přechází potok nebo přítok mapy (průsečík os); řeka kostry ne (`trailFords`). Jen server, líně
+    pro mapu, kam karavana vjede v den stojící vody. Měření 4. 12. 2026 (seed 500 001, 10 map
+    spojení): přechod potoka na všech 10, krajina jedním pokusem ≈ 80 ms + hledání ≈ 60 ms (trasa
+    stezky mapy).
+  - Testy `world/caravans/__tests__/` (`route`, `decide`, `departures`, `stream-fords`).
+
 - **Nástroje a dřevěné nářadí** (markets.md – Rozhodnutí plánu 3, bod 4): `TradeGood` += `tools` /
   `woodTools` (`TRADE_GOODS` za keramikou – i pořadí zápočtu), hodnoty v `TRADE_GOOD_VALUES` 60
   a 2 kg obilí za kg, nesou se kg za kg (obnovená `CRAFT_BUYING.toolsValueKg` a
