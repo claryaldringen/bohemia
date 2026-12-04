@@ -6656,6 +6656,56 @@ BUILD["most-kamenny"] = icon_most_kamenny
 RESOURCES["myto"] = icon_myto
 
 
+# ------------------------------------------------- svitek se světovou růžicí ----
+# Panel Svět (world-description.md): napůl rozvinutý pergamenový svitek s větrnou růžicí.
+
+
+def icon_world():
+    """Svět: rozvinutý svitek s osmicípou větrnou růžicí v kruhu, na koncích svinuté role na dřevěných válcích."""
+    sheet, rolls, wood, red, ink = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    half_x, half_y = 0.95, 0.68
+    box(sheet, (0.0, 0.0, 0.03), (2 * half_x, 2 * half_y, 0.06))
+    for s in (-1, 1):
+        x = s * (half_x + 0.1)
+        cyl(rolls, (x, -half_y - 0.04, 0.2), (x, half_y + 0.04, 0.2), 0.2, 0.2, 20)
+        cyl(wood, (x, -half_y - 0.2, 0.2), (x, half_y + 0.2, 0.2), 0.05, 0.05, 8)
+        for sy in (-1, 1):
+            blob(wood, ((x, sy * (half_y + 0.2), 0.2), (0, 0, 0)), (0.085, 0.085, 0.085), 10, 6)
+    z = 0.068
+    pts = []
+    for k in range(16):  # čtyři dlouhé hlavní cípy, čtyři krátké vedlejší, mezi nimi zářezy
+        a = math.pi / 2 - k * math.pi / 8
+        r = (0.58 if k % 4 == 0 else 0.4) if k % 2 == 0 else 0.13
+        pts.append((r * math.cos(a), r * math.sin(a)))
+    c = red.verts.new((0, 0, z + 0.004))
+    vs = [red.verts.new((x, y, z + 0.004)) for x, y in pts]
+    for i in range(16):
+        red.faces.new((c, vs[(i + 1) % 16], vs[i]))
+    for i in range(0, 16, 2):  # tmavá polovina každého cípu – plastičnost
+        a, b = vs[i], vs[(i + 1) % 16]
+        t = ink.verts.new((0, 0, z + 0.008))
+        ink.faces.new((t, ink.verts.new((a.co.x, a.co.y, z + 0.008)), ink.verts.new((b.co.x, b.co.y, z + 0.008))))
+    seg = 40  # kruh kolem růžice
+    for i in range(seg):
+        a0, a1 = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
+        r0, r1 = 0.62, 0.68
+        q = [ink.verts.new((r * math.cos(a), r * math.sin(a), z + 0.004)) for r, a in ((r0, a0), (r1, a0), (r1, a1), (r0, a1))]
+        ink.faces.new(q[::-1])
+    bmesh.ops.recalc_face_normals(red, faces=red.faces)
+    bmesh.ops.recalc_face_normals(ink, faces=ink.faces)
+    to_obj(sheet, "sheet", parchment_mat(), smooth=False)
+    to_obj(rolls, "rolls", mat("rolled", (0.9, 0.8, 0.6), 0.9, noise=10, bump=0.2))
+    to_obj(wood, "rods", mat("rod", (0.4, 0.24, 0.12), 0.8, noise=20, bump=0.3))
+    to_obj(red, "rose", mat("rose", (0.66, 0.1, 0.06), 0.8), smooth=False)
+    to_obj(ink, "ink", mat("ink", (0.16, 0.1, 0.07), 0.9), smooth=False)
+    hud_light(az=-35, el=55, strength=4.0)
+    camera([Vector((-1.35, -0.9, 0)), Vector((1.35, 0.9, 0)), Vector((0, 0, 0.4))], az=0, el=50, margin=1.02)
+    return True
+
+
+RESOURCES["world"] = icon_world
+
+
 def backdrop(src, dst, size):
     """Tmavě hnědé pozadí s vinětou a zaoblenými rohy (jako portréty 0 A.D.) + scéna přes ně."""
     r = max(6, size // 12)
