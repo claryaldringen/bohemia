@@ -362,7 +362,7 @@ describe('umístění nováčka', () => {
     ).toBe(true);
   });
 
-  it('Svobodný: stáhne žádosti a umístí se k rodům svého jazyka s odstupem 3', async () => {
+  it('Svobodný: stáhne žádosti a umístí se co nejdál od ostatních (Martin 4. 12. 2026)', async () => {
     const s = await setup('de');
     await requestLords(s.deps, { playerId: 'player-n', houseIds: [s.ids.a!], now: NOW, today: 1 });
     expect(await startFree(s.deps, { playerId: 'player-n', now: NOW, today: TODAY })).toEqual({
@@ -371,8 +371,11 @@ describe('umístění nováčka', () => {
     expect(s.negotiations.records.find((r) => r.newcomer)?.status).toBe('withdrawn');
     expect(s.vassalages.vassalages).toHaveLength(0);
     const seat = await s.settlements.findSeat('player-n');
-    // nejblíž rodu `b` (de, x = 10), aspoň 3 políčka od všech cizích map
-    expect(cellDistance(seat!.worldCell!, { x: 10, y: 0 })).toBe(WORLD.independentGap);
+    // co nejdál od všech cizích map (jazyk umístění neovlivní) – vsi rodů jsou u středu, hranice
+    // 100 map: nejdál je konec osy (100 map), shluk jen na suchá políčka
+    const others = (await s.settlements.occupiedCells()).filter((o) => o.ownerId !== 'player-n');
+    const nearestOther = Math.min(...others.map((o) => cellDistance(seat!.worldCell!, o.cell)));
+    expect(nearestOther).toBeGreaterThanOrEqual(99);
     // nováček s vsí: shluk jen na suchá políčka kostry, krajina sídla beze změny
     for (const own of await s.settlements.listActive('player-n')) {
       expect(isDry(skeletonSlice(4242, own.worldCell!))).toBe(true);
@@ -386,7 +389,7 @@ describe('umístění nováčka', () => {
 });
 
 describe('svobodný nováček bez vsi (world-skeleton.md)', () => {
-  it('sídlo dostane místo u jazykové skupiny, typ podle místa a krajinu z políčka světa', async () => {
+  it('sídlo dostane místo co nejdál od ostatních, typ podle místa a krajinu z políčka světa', async () => {
     const s = await setup();
     await s.houses.create({
       playerId: 'player-m',
@@ -418,14 +421,11 @@ describe('svobodný nováček bez vsi (world-skeleton.md)', () => {
     const drawn = cellLandscapeSeed(4242, cell);
     expect(seat.landscapeSeed - drawn).toBeGreaterThanOrEqual(0);
     expect(seat.landscapeSeed - drawn).toBeLessThan(64);
-    // u map rodů svého jazyka (a, c – cs), aspoň 3 políčka od všech cizích map
-    const near = Math.min(cellDistance(cell, { x: 0, y: 0 }), cellDistance(cell, { x: 20, y: 0 }));
-    expect(near).toBeLessThanOrEqual(WORLD.independentGap + 1);
-    for (const o of await s.settlements.occupiedCells()) {
-      if (o.ownerId !== 'player-m') {
-        expect(cellDistance(cell, o.cell)).toBeGreaterThanOrEqual(WORLD.independentGap);
-      }
-    }
+    // co nejdál od všech cizích map – ne u rodů svého jazyka (a, c – cs u středu); kandidáti
+    // nejvýš o mapu blíž než nejdál (100 map)
+    const others = (await s.settlements.occupiedCells()).filter((o) => o.ownerId !== 'player-m');
+    const nearestOther = Math.min(...others.map((o) => cellDistance(cell, o.cell)));
+    expect(nearestOther).toBeGreaterThanOrEqual(99);
     expect((await s.houses.activeOf('player-m'))?.placedAt).toEqual(NOW);
   }, 120_000);
 

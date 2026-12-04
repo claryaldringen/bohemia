@@ -2,15 +2,13 @@
 import type { GridCell } from '../../village/people/world-grid';
 import { SEAT_CELL, sameCell } from '../../village/people/world-grid';
 import type { OccupiedCell, PlacementRequest } from '../placement';
-import { cellDistance, ringCells } from '../placement';
+import { cellDistance, farTieKey, ringCells } from '../placement';
 import { WORLD } from '../rules-world';
+import { insideWorld } from '../skeleton/border';
 
-/** Cílová políčka, od nichž se hledá po prstencích (newcomers.md – Svobodný nováček). */
+/** Cílová políčka, od nichž se hledá po prstencích (pán; svobodný v prázdném světě střed). */
 function placementTargets(request: PlacementRequest): readonly GridCell[] {
-  if (request.kind === 'invited') return [request.lordSeat];
-  return request.sameLanguage && request.sameLanguage.length > 0
-    ? request.sameLanguage
-    : [SEAT_CELL];
+  return request.kind === 'invited' ? [request.lordSeat] : [SEAT_CELL];
 }
 
 /**
@@ -48,4 +46,40 @@ export function placeClusterReference(
   }
   // Nedosažitelné: na prstenci `limit` je vždy volno.
   throw new Error('Nenalezeno volné políčko mřížky světa');
+}
+
+/**
+ * Svobodný co nejdál od ostatních hrubou silou: každý posun uvnitř hranice, vzdálenost = nejmenší
+ * vzdálenost buněk shluku ke kterékoli vsi; největší vyhrává, shoda `farTieKey`, pak x a y.
+ */
+export function placeClusterFarthestReference(
+  occupied: readonly OccupiedCell[],
+  cluster: readonly GridCell[],
+  radiusMaps: number,
+  seed = 0,
+): { offset: GridCell; cells: GridCell[] } {
+  const first = cluster[0];
+  if (!first) throw new Error('Prázdný shluk vsí');
+  const local = cluster.map((c) => ({ x: c.x - first.x, y: c.y - first.y }));
+  let best: { offset: GridCell; d: number; key: number } | null = null;
+  for (let y = -radiusMaps; y <= radiusMaps; y++)
+    for (let x = -radiusMaps; x <= radiusMaps; x++) {
+      const cells = local.map((l) => ({ x: x + l.x, y: y + l.y }));
+      if (!cells.every((c) => insideWorld(c, radiusMaps))) continue;
+      let d = Infinity;
+      for (const c of cells) for (const o of occupied) d = Math.min(d, cellDistance(c, o.cell));
+      if (d < WORLD.independentGap) continue;
+      const key = farTieKey(seed, { x, y });
+      const better =
+        best === null ||
+        d > best.d ||
+        (d === best.d &&
+          (key < best.key ||
+            (key === best.key &&
+              (x < best.offset.x || (x === best.offset.x && y < best.offset.y)))));
+      if (better) best = { offset: { x, y }, d, key };
+    }
+  if (!best) throw new Error('Nenalezeno volné políčko mřížky světa');
+  const { offset } = best;
+  return { offset, cells: local.map((l) => ({ x: offset.x + l.x, y: offset.y + l.y })) };
 }

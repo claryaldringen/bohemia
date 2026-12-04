@@ -28,9 +28,21 @@ začátku svého dne, zápis zvedá verzi vsi) – `docs/code/village-core.md`, 
 - **Umístění shluku** (`domain/world/placement.ts` – `placeCluster`, `cluster-placement.ts`):
   `placeCluster(occupied, cluster, request)` hledá po prstencích od cíle první posun, kde mají
   všechny buňky shluku (místní souřadnice, první = sídlo) odstup ≥ gap od cizích; vzájemná poloha
-  se zachová. `PlacementRequest` `independent` nese volitelné `sameLanguage` (mapy rodů stejného
-  jazyka; prázdné/chybějící = střed světa, hledá se nejblíž kterékoli z nich). `placeNewPlayer` je
-  `placeCluster` s jednou buňkou. Čísla: `WORLD`, `NEWCOMERS` (`rules-world.ts`).
+  se zachová. `PlacementRequest` `independent` (svobodný) nese volitelný `seed` (shoda políček
+  stejně daleko; `sameLanguage` zrušené 4. 12. 2026). `placeNewPlayer` je `placeCluster` s jednou
+  buňkou. Čísla: `WORLD`, `NEWCOMERS` (`rules-world.ts`).
+- **Svobodný co nejdál od ostatních** (Martin 4. 12. 2026, newcomers.md – Svobodný nováček):
+  `independent` ve světě s aspoň jednou vsí (`searchesFarthest`) nehledá po prstencích, ale
+  `farthestOffsets(occupied, local, gap, radiusMaps, seed)` – posuny shluku od nejvzdálenějšího:
+  `distanceField` spočte Čebyševovu vzdálenost každého políčka čtverce `|x|, |y| ≤ radiusMaps`
+  k nejbližší vsi dvěma průchody (Rosenfeld–Pfaltz, přesné pro šachovnicovou vzdálenost; vsi za
+  čtvercem vstoupí hodnotami na okraji), posun má vzdálenost = minimum přes buňky shluku, jen posuny
+  se všemi buňkami uvnitř hranice a ≥ gap; po vzdálenostech dolů, shoda `farTieKey(seed, buňka)`
+  (`cellHash`), pak x, y. Poloměr = o kolik map blíž než nejvzdálenější (0 = nejdál). `placeCluster`
+  vezme první posun, který splní `cellOk`; `freeCellsByRing` pro svobodného vydá totéž pořadí (jedna
+  buňka) a `placeSeat` nad ním počítá okno a typ beze změny. Prázdný svět = střed jako dřív. Cena:
+  pole 201 × 201 a třídění jen navštívených vzdáleností – pár ms; test proti hrubé síle
+  `placeClusterFarthestReference` (`placement-equivalence.test.ts`, i vsi za hranicí).
   Volitelná **podmínka políčka** `placeCluster(…, cellOk)` (odříznutý shluk jen na suchá políčka
   kostry – `isDry(skeletonSlice(…))`, Úloha 13): ověří se až po odstupu všech buněk, s pamětí na
   políčko; vhodné může být až za obsazenými políčky, proto se hledá dál – nejvýš
@@ -45,7 +57,8 @@ začátku svého dne, zápis zvedá verzi vsi) – `docs/code/village-core.md`, 
 - **Místo a typ sídla** (`domain/world/seat-placement.ts` – `placeSeat`, world-skeleton.md –
   Hustota a stejné podmínky): `placeSeat({ occupied, request, slotOf, counts, seed, owned?, exclude? })`
   vrátí `{ cell, type }`. Volná políčka dává `freeCellsByRing` (`placement.ts` – pořadí prstenců
-  a cílů jako `placeCluster`, každé políčko jednou s poloměrem k nejbližšímu cíli). R0 = první
+  a cílů jako `placeCluster`, každé políčko jednou s poloměrem k nejbližšímu cíli; svobodný
+  `farthestOffsets` – poloměr = o kolik map blíž ostatním než nejvzdálenější). R0 = první
   prstenec s volným políčkem (`exclude` R0 neposouvá); kandidáti = volná políčka R0 … R0 +
   `SKELETON.seat.slackRings` mimo `exclude`, jejichž `slotOf` není null a místo nabízí aspoň jeden
   typ (suchá mapa od 2. 12. 2026 žádný – premium-landscapes.md, Kalibrace); žádný → okno
@@ -58,11 +71,16 @@ začátku svého dne, zápis zvedá verzi vsi) – `docs/code/village-core.md`, 
   objížďkou nebo brána světa (hraniční průsmyk bez meze objížďky; za hranicí světa místo není –
   Kostra světa, Hranice a brány), `seatSkeleton.slotOf` = `worldSeatSlot`); `owned` mezi nimi → ten, jinak `choosePremiumType(seed, counts, nabízené)`
   (`allowed` omezí výběr, shoda v pořadí katalogu; bez `allowed` výsledek jako dřív). Políčko =
-  první kandidát s typem. `slotOf` (výřez kostry, ≈ 110 µs) se volá jen pro volná políčka okna.
+  první kandidát s typem. `slotOf` (výřez kostry, ≈ 15–50 µs, první v procesu dráž) se volá jen pro
+  volná políčka okna; s `possibleTypes` (`seatSkeleton.possibleTypes` = `possibleSeatTypes` – průsmyk
+  jen na bráně světa, `isBorderGate`) se políčko, které nic nového nabídnout nemůže, přeskočí bez
+  výřezu – výsledek stejný (test v `seat-placement.test.ts`). Svobodný v hustém světě projde až
+  ≈ 17 000 políček: studený proces 0,03–0,26 s (4. 12. 2026, 10 / 300 / 1 000 hráčů i těsně před
+  zaplněním – world-skeleton.md, Simulace plnění světa – svobodný co nejdál).
   Nikde místo → `RangeError` po `WORLD.searchRings` prstencích za stropem. `SLOT_TYPES` se
   odvozuje ze `SKELETON_PREMIUM_SLOTS` (`landscape/premium/types.ts` – seznam míst každého ze
   4 typů), v pořadí katalogu. Simulace plnění světa (2. 12. 2026, 4 seedy × 300 hráčů): soutok,
-  niva a meandr po ≈ 26 %, průsmyk ≈ 21 % (world-skeleton.md – Hustota a stejné podmínky); od 4. 12. 2026 průsmyk jen na bráně světa: po ≈ 33 % tří typů řeky a průsmyk v nabídce až po ≈ 720–820 hráčích.
+  niva a meandr po ≈ 26 %, průsmyk ≈ 21 % (world-skeleton.md – Hustota a stejné podmínky); od 4. 12. 2026 průsmyk jen na bráně světa: po ≈ 33 % tří typů řeky a průsmyk v nabídce až po ≈ 720–820 hráčích; se svobodným co nejdál (4. 12. 2026) průsmyk od začátku, ale celkem jen ≈ 20–28 na svět (počet bran).
 - **Nabídka pánů** (`domain/world/lord-offer.ts`): `lordOffer(candidates, { language, seed })` –
   jen živé rody hráčů s nejmenším počtem vsí ≥ 2; stejný jazyk první, uvnitř skupiny pořadí
   z `deriveSeed(seed, houseId)`; prázdná nabídka = `[]` (newcomers.md – Nabídka pánů).
@@ -123,8 +141,9 @@ a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`)
   `withTrailDetour(slice, worldSeed, cell)` přidá výřezu sídla se stezkou `trailDetourMaps`
   a uvnitř hranice i tok dálkových karavan mapy – `caravansPerYear` a `caravanDetourMaps`
   (`cellCaravanFlow`, Tok karavan níž; za hranicí chybí) – `seatOnWorld` je ukládá se sídlem;
-  generátor z objížďky odhadne mýto v hodnotě mapy (tok karavan pro obchod z dálkových karavan –
-  plán mostů, Rozhodnutí plánu 22). `skeletonKey` je připojí jen, když je výřez má
+  generátor z toku karavan odhadne mýto v hodnotě mapy (`tradeDetourMapsPerYear` – landscape.md,
+  Hodnota mapy; výřez bez toku z objížďky jako dřív – plán mostů, Rozhodnutí plánu 22, Úloha 4b).
+  `skeletonKey` je připojí jen, když je výřez má
   (`;d…`, `;c<karavan>,<objížďky>`) – zlatý otisk kostry beze změny.
 - **Tok karavan** (`world/caravans/flow.ts`; plán mostů 2026-12-04 – Rozhodnutí plánu 22;
   markets.md – Mýto a cesty karavan): `caravanFlow(worldSeed)` – očekávaný počet dálkových karavan
@@ -289,7 +308,7 @@ hráč)`) a rod s `house.placed_at` null. Pozvaný je na mapě hned (`placed_at`
 - **Umístění** `placeNewcomer(deps, tx, …)` v transakci jednání (`NegotiationTx.placement`, adaptér
   `adapters/newcomer-placement.ts`): advisory zámek umisťování → podmíněné `placed_at IS NULL`
   (prohra = „Nováček už má pána.“) → `placeCluster` celého shluku (vazal u sídla pána, svobodný
-  u map rodů svého jazyka) → `moveIsolated` jedním UPDATE → vazalství `origin` `newcomer` /
+  co nejdál od ostatních – `seed` žádosti = `isolatedLandscapeSeed` hráče) → `moveIsolated` jedním UPDATE → vazalství `origin` `newcomer` /
   `newcomer-lot`; `moveIsolated` bere stejná sídla jako `isolatedCells` (bez `pending_owner_id`).
   Žádost nováčka (`openNegotiation` s `newcomer`) se zapisuje pod zámkem řádku rodu
   (`PlacementTx.lockIsolated`, `FOR UPDATE`): souběžné výběry dohromady nejvýš
@@ -304,7 +323,7 @@ hráč)`) a rod s `house.placed_at` null. Pozvaný je na mapě hned (`placed_at`
   (`placeCluster(…, seatSkeleton.isDryCell)`; seed světa z `NegotiateDeps.worldSeed` – bez něj
   bez podmínky). **Svobodný bez vsi** (`startFree`, stažení žádosti, los bez pána; shluk = jen
   sídlo) se místo přesunu přesídlí (`reseatFree`): `PlacementTx.seatWithoutVillage` → `seatOnWorld`
-  (u map jazykové skupiny, typ podle místa, `lastPremiumType` + `premiumTypeCounts` z transakce) →
+  (co nejdál od ostatních, typ podle místa, `lastPremiumType` + `premiumTypeCounts` z transakce) →
   `PlacementTx.reseatIsolated` – v úložném bodě zamkne řádek sídla `FOR UPDATE` (zakládání vsi
   drží `FOR KEY SHARE` přes cizí klíč) a podmíněně (sídlo odříznuté a bez vsi) přepíše polohu,
   seed, verze, typ a výřez; obsazené políčko nebo mezitím založená ves → false a nové kolo

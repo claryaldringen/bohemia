@@ -1,5 +1,5 @@
 import type { PremiumType } from '../../domain/landscape';
-import type { LanguageGroup, OccupiedCell } from '../../domain/world';
+import type { OccupiedCell } from '../../domain/world';
 import type { IsolatedReseat, PlacementTx } from '../newcomers';
 import type { WorldCell } from '../settlements';
 import { InMemoryHouses } from './in-memory-houses';
@@ -41,23 +41,6 @@ export class InMemoryPlacement implements PlacementTx {
 
   occupiedCells(): Promise<OccupiedCell[]> {
     return this.settlements.occupiedCells();
-  }
-
-  async languageCells(language: LanguageGroup): Promise<WorldCell[]> {
-    const owners = new Set(
-      this.houses.houses
-        .filter(
-          (h) =>
-            h.kind === 'player' &&
-            h.endedAt === null &&
-            h.placedAt !== null &&
-            h.language === language,
-        )
-        .map((h) => h.playerId),
-    );
-    return (await this.settlements.occupiedCells())
-      .filter((o) => owners.has(o.ownerId))
-      .map((o) => o.cell);
   }
 
   async seatCell(ownerId: string): Promise<WorldCell | null> {

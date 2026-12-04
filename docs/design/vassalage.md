@@ -114,8 +114,11 @@ výměna lidí) a [válku](war.md) (vojenská služba, přinucení, rozsudek). H
 - **Pozvaný** začíná na volném políčku **nejblíž mapě vlastní vsi pána**, aspoň **2 políčka** od
   map ostatních hráčů (sousední políčka tak zůstanou [sousedům](trade.md) pro obchod).
   Vzdálenost je počet kroků mřížkou v 8 směrech, při shodě pevné pořadí směrů.
-- **Nezávislý nováček** začíná na volném políčku nejblíž středu světa, aspoň **3 políčka** od map
-  ostatních hráčů – svět se plní od středu ven, kdo přijde později, začíná na okraji osídlení.
+- **Nezávislý nováček** začíná ~~na volném políčku nejblíž středu světa~~ co nejdál od vsí
+  ostatních hráčů (Martin 4. 12. 2026: „Každý nový svobodný hráč se umístí co nejdál od
+  ostatních“; [vstup do světa](newcomers.md) – Svobodný nováček), aspoň **3 políčka** od map
+  ostatních hráčů – ~~svět se plní od středu ven~~ svět se plní rovnoměrně po celé ploše, první
+  v prázdném světě začne ve středu.
 - Nový pán ani vypovězení mapu nemění – kdo se stane vazalem vzdáleného pána, má k němu dlouhou
   cestu a odvede méně (Dávky – Výhled).
 - Typ prémiové krajiny se nemění (premium-landscapes.md). Rozmístění NPC a kostra řek a stezek –

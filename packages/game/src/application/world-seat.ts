@@ -15,6 +15,7 @@ import {
   createSkeletonCache,
   isDry,
   placeSeat,
+  possibleSeatTypes,
   skeletonSlice,
   withSeatDiscoveries,
   withTrailDetour,
@@ -78,8 +79,8 @@ export const acceptedPremiumLandscape: SeatGenerator = (seed, versions, premium,
 };
 
 /**
- * Výřez kostry a místo sídla po políčkách s pamětí – výřez stojí ≈ 110 µs a `placeSeat` se
- * s mnoha cíli (`sameLanguage`) i opakováním (souběh, vyřazené políčko) ptá na stejná políčka.
+ * Výřez kostry a místo sídla po políčkách s pamětí – výřez stojí ≈ 50–300 µs a `placeSeat` se
+ * při opakování (souběh, vyřazené políčko) ptá na stejná políčka.
  * Jedna instance patří jednomu seedu světa a jednomu umisťování.
  */
 export interface SeatSkeleton {
@@ -89,6 +90,8 @@ export interface SeatSkeleton {
   slotOf(cell: GridCell): SeatSlot | null;
   /** Suché políčko kostry – odříznutý shluk se přesune jen na ně. */
   isDryCell(cell: GridCell): boolean;
+  /** Typy, které místo sídla může nabídnout nejvýš – bez výřezu (`possibleSeatTypes`). */
+  possibleTypes(cell: GridCell): readonly PremiumType[];
 }
 
 export function seatSkeleton(worldSeed: number): SeatSkeleton {
@@ -108,6 +111,7 @@ export function seatSkeleton(worldSeed: number): SeatSkeleton {
     sliceOf,
     slotOf: (cell) => worldSeatSlot(worldSeed, cell, sliceOf(cell)),
     isDryCell: (cell) => isDry(sliceOf(cell)),
+    possibleTypes: (cell) => possibleSeatTypes(worldSeed, cell),
   };
 }
 
@@ -150,6 +154,7 @@ export function seatOnWorld(
       occupied: input.occupied,
       request,
       slotOf: input.skeleton.slotOf,
+      possibleTypes: input.skeleton.possibleTypes,
       counts: input.counts,
       seed: input.playerSeed,
       owned: input.owned ?? null,

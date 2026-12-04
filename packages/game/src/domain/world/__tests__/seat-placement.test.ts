@@ -196,6 +196,70 @@ describe('placeSeat', () => {
     for (const o of occupied) expect(cellDistance(seat.cell, o.cell)).toBeGreaterThanOrEqual(3);
   });
 
+  it('svobodný ve světě s hráči: kandidáti do 1 mapy od nejvzdálenějšího, typ nejméně zastoupený', () => {
+    // svět o poloměru 10, ves ve středu – nejdál (10 map) jsou konce os
+    const base = {
+      occupied: [{ cell: { x: 0, y: 0 }, ownerId: 'a' }],
+      request: { kind: 'independent' } as const,
+      seed: 1,
+      radiusMaps: 10,
+    };
+    const counts1 = counts(1, { 'mountain-pass': 0 });
+    // stezka 9 map daleko je v okně – průsmyk (nejméně zastoupený) přednost před řekou o mapu dál
+    const near = slotsOf({ '10,0': 'river', '0,-9': 'trail' });
+    expect(placeSeat({ ...base, slotOf: near, counts: counts1 })).toEqual({
+      cell: { x: 0, y: -9 },
+      type: 'mountain-pass',
+    });
+    // stezka 8 map daleko už v okně není – řeka nejdál
+    const far = slotsOf({ '10,0': 'river', '0,-8': 'trail' });
+    expect(placeSeat({ ...base, slotOf: far, counts: counts1 }).cell).toEqual({ x: 10, y: 0 });
+    // bez místa kostry v okně se okno prodlouží až k prvnímu kandidátovi
+    const only = slotsOf({ '0,-5': 'ford' });
+    expect(placeSeat({ ...base, slotOf: only, counts: {} }).cell).toEqual({ x: 0, y: -5 });
+  });
+
+  it('possibleTypes jen zrychlí – výsledek stejný, výřezů méně', () => {
+    const slots: readonly (SeatSlot | null)[] = [
+      'dry',
+      'dry',
+      'dry',
+      'river',
+      'bend',
+      'ford',
+      null,
+    ];
+    const gates = new Set(['7,-3', '-6,6', '0,8']);
+    for (let w = 0; w < 30; w++) {
+      // náhodná místa kostry, stezka (průsmyk) jen na „branách“
+      const slotOf = (cell: GridCell): SeatSlot | null => {
+        if (gates.has(key(cell))) return 'trail';
+        const h = Math.abs((cell.x * 73856093) ^ (cell.y * 19349663) ^ (w * 83492791));
+        return slots[h % slots.length] ?? null;
+      };
+      const possibleTypes = (cell: GridCell): readonly PremiumType[] =>
+        gates.has(key(cell)) ? PREMIUM_TYPES : SLOT_TYPES.river;
+      const occupied = w % 3 === 0 ? [] : [{ cell: { x: w % 5, y: -(w % 7) }, ownerId: 'a' }];
+      const request =
+        w % 2 === 0
+          ? ({ kind: 'independent', seed: w } as const)
+          : ({ kind: 'invited', lordSeat: { x: 2, y: 1 } } as const);
+      const base = {
+        occupied,
+        request,
+        counts: counts(w % 4, { 'mountain-pass': w % 3 }),
+        seed: w,
+        radiusMaps: 10,
+      };
+      let plain = 0;
+      let fast = 0;
+      const a = placeSeat({ ...base, slotOf: (c) => (plain++, slotOf(c)) });
+      const b = placeSeat({ ...base, slotOf: (c) => (fast++, slotOf(c)), possibleTypes });
+      expect(b).toEqual(a);
+      expect(fast).toBeLessThanOrEqual(plain);
+    }
+  });
+
   it('nikde místo pro sídlo → skončí výjimkou, nezacyklí se', () => {
     expect(() =>
       placeSeat({

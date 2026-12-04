@@ -29,12 +29,14 @@ describe('umístění uvnitř hranice světa', () => {
     }
   });
 
-  it('svobodný u středu bit po bitu jako dnes', () => {
+  it('svobodný: v prázdném světě střed, jinak co nejdál – ale uvnitř hranice', () => {
     expect(placeNewPlayer([], { kind: 'independent' })).toEqual({ x: 0, y: 0 });
     const occupied: OccupiedCell[] = [{ cell: { x: 0, y: 0 }, ownerId: 'a' }];
-    const near = placeNewPlayer(occupied, { kind: 'independent' });
-    const big = placeNewPlayer(occupied, { kind: 'independent' }, 1_000_000);
-    expect(near).toEqual(big);
+    for (const radius of [5, 12, R]) {
+      const cell = placeNewPlayer(occupied, { kind: 'independent' }, radius);
+      expect(insideWorld(cell, radius)).toBe(true);
+      expect(Math.max(Math.abs(cell.x), Math.abs(cell.y))).toBe(radius);
+    }
   });
 
   it('shluk se přesune jen dovnitř se zachovanými polohami', () => {

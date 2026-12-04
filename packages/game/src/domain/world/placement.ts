@@ -1,6 +1,7 @@
 import type { GridCell } from '../village/people/world-grid';
 import { SEAT_CELL } from '../village/people/world-grid';
 import { WORLD, WORLD_BORDER } from './rules-world';
+import { cellHash } from './skeleton/hash';
 import { insideWorld } from './skeleton/border';
 
 /** Obsazené políčko mřížky světa a hráč, jemuž patří. */
@@ -10,12 +11,13 @@ export interface OccupiedCell {
 }
 
 /**
- * Žádost o místo: nezávislý (od středu světa, nebo nejblíž mapám rodů stejného jazyka, když
- * `sameLanguage` není prázdné) nebo pozvaný (nejblíž sídlu pána).
+ * Žádost o místo: svobodný (co nejdál od všech vsí ve světě – `farthestOffsets`; v prázdném světě
+ * střed; shodu políček stejně daleko rozhodne `seed`, výchozí 0) nebo pozvaný (nejblíž sídlu pána).
+ * Martin 4. 12. 2026: „Každý nový svobodný hráč se umístí co nejdál od ostatních“ (newcomers.md –
+ * Svobodný nováček).
  */
 export type PlacementRequest =
-  | { kind: 'independent'; sameLanguage?: readonly GridCell[] }
-  | { kind: 'invited'; lordSeat: GridCell };
+  { kind: 'independent'; seed?: number } | { kind: 'invited'; lordSeat: GridCell };
 
 /** Vzdálenost v krocích mřížkou v 8 směrech (Čebyševova). */
 export function cellDistance(a: GridCell, b: GridCell): number {
@@ -37,12 +39,17 @@ export function ringCells(center: GridCell, radius: number): GridCell[] {
   return offsets.map((o) => ({ x: center.x + o.x, y: center.y + o.y }));
 }
 
-/** Cílová políčka, od nichž se hledá po prstencích (newcomers.md – Svobodný nováček). */
+/**
+ * Cílová políčka, od nichž se hledá po prstencích: sídlo pána, svobodný v prázdném světě střed
+ * (newcomers.md – Svobodný nováček).
+ */
 function placementTargets(request: PlacementRequest): readonly GridCell[] {
-  if (request.kind === 'invited') return [request.lordSeat];
-  return request.sameLanguage && request.sameLanguage.length > 0
-    ? request.sameLanguage
-    : [SEAT_CELL];
+  return request.kind === 'invited' ? [request.lordSeat] : [SEAT_CELL];
+}
+
+/** Hledá se co nejdál od ostatních – svobodný ve světě, kde už někdo je. */
+function searchesFarthest(request: PlacementRequest, occupied: readonly OccupiedCell[]): boolean {
+  return request.kind === 'independent' && occupied.length > 0;
 }
 
 /** Odstup od cizích map podle žádosti (vassalage.md – Místo na mapě světa). */
@@ -123,9 +130,18 @@ export function placeCluster(
 ): { offset: GridCell; cells: GridCell[] } {
   const first = cluster[0];
   if (!first) throw new Error('Prázdný shluk vsí');
-  const targets = placementTargets(request);
   const gap = placementGap(request);
   const local = cluster.map((c) => ({ x: c.x - first.x, y: c.y - first.y }));
+  if (request.kind === 'independent' && searchesFarthest(request, occupied)) {
+    // Svobodný: posun s největší vzdáleností shluku k ostatním, podmínka políčka až v tomto pořadí.
+    const ok = cellOk ? memoized(cellOk) : null;
+    for (const { cell: seat } of farthestOffsets(occupied, local, gap, radiusMaps, request.seed)) {
+      if (ok && !local.every((l) => ok(seat.x + l.x, seat.y + l.y))) continue;
+      return { offset: seat, cells: local.map((l) => ({ x: seat.x + l.x, y: seat.y + l.y })) };
+    }
+    throw new Error('Nenalezeno volné políčko mřížky světa');
+  }
+  const targets = placementTargets(request);
   const extent = local.reduce((m, l) => Math.max(m, cellDistance(l, { x: 0, y: 0 })), 0);
   const limit = searchLimit(occupied, targets, gap) + extent;
   // S podmínkou políčka (jen suchá políčka kostry – world-skeleton.md – Hustota a stejné podmínky)
@@ -169,9 +185,11 @@ export function placeCluster(
 }
 
 /**
- * Volná políčka (odstup podle žádosti) po prstencích kolem cílů žádosti v pořadí `placeCluster`,
- * každé jednou, s poloměrem = vzdálenost k nejbližšímu cíli. Za prstencem, na kterém je vždy
- * volno, pokračuje ještě `extraRings` prstenců (`placeSeat` – políčko musí mít i místo kostry).
+ * Volná políčka (odstup podle žádosti) v pořadí `placeCluster`, každé jednou, s poloměrem =
+ * o kolik je políčko horší než nejlepší: pozvaný (a svobodný v prázdném světě) po prstencích kolem
+ * cílů – poloměr = vzdálenost k nejbližšímu cíli, za prstencem, na kterém je vždy volno, ještě
+ * `extraRings` prstenců (`placeSeat` – políčko musí mít i místo kostry); svobodný od nejvzdálenějších
+ * (`farthestOffsets`) – poloměr = o kolik map je políčko blíž ostatním než nejvzdálenější volné.
  */
 export function* freeCellsByRing(
   occupied: readonly OccupiedCell[],
@@ -179,6 +197,11 @@ export function* freeCellsByRing(
   extraRings: number,
   radiusMaps: number = WORLD_BORDER.radiusMaps,
 ): Generator<{ cell: GridCell; radius: number }> {
+  if (request.kind === 'independent' && searchesFarthest(request, occupied)) {
+    const origin = [{ x: 0, y: 0 }];
+    yield* farthestOffsets(occupied, origin, WORLD.independentGap, radiusMaps, request.seed);
+    return;
+  }
   const targets = placementTargets(request);
   const gap = placementGap(request);
   const maxRadius = Math.max(
@@ -209,4 +232,117 @@ export function placeNewPlayer(
   radiusMaps: number = WORLD_BORDER.radiusMaps,
 ): GridCell {
   return placeCluster(occupied, [{ x: 0, y: 0 }], request, undefined, radiusMaps).offset;
+}
+
+/** Sůl hashe, který mezi políčky stejně daleko od ostatních rozhodne podle seedu hráče. */
+const FAR_TIE_SALT = 0x66617231;
+
+/** Pořadí shody políček stejně daleko od ostatních (svobodný nováček) – menší dřív. */
+export function farTieKey(seed: number, cell: GridCell): number {
+  return cellHash(seed | 0, FAR_TIE_SALT, cell.x, cell.y);
+}
+
+/** Vzdálenost ke vsím po políčkách čtverce `|x|, |y| ≤ radius` (Čebyševova, v mapách). */
+interface DistanceField {
+  readonly radius: number;
+  /** Vzdálenost políčka k nejbližšímu obsazenému; mimo čtverec −1. */
+  at(x: number, y: number): number;
+}
+
+/**
+ * Vzdálenost každého políčka čtverce kolem středu k nejbližší vsi (Čebyševova – v krocích mřížkou
+ * v 8 směrech, jako prstence a cesta). Dva průchody (Rosenfeld–Pfaltz) – pro šachovnicovou
+ * vzdálenost přesné; vsi za čtvercem vstoupí hodnotami na jeho okraji (každá nejkratší cesta
+ * zvenku okrajem projde). ≈ 40 000 políček při poloměru 100 – pár milisekund.
+ */
+function distanceField(occupied: readonly OccupiedCell[], radius: number): DistanceField {
+  const side = 2 * radius + 1;
+  const far = 2 ** 30;
+  const dist = new Int32Array(side * side).fill(far);
+  const outside: GridCell[] = [];
+  for (const { cell } of occupied) {
+    if (Math.abs(cell.x) <= radius && Math.abs(cell.y) <= radius)
+      dist[(cell.y + radius) * side + cell.x + radius] = 0;
+    else outside.push(cell);
+  }
+  if (outside.length > 0)
+    for (let j = 0; j < side; j++)
+      for (let i = 0; i < side; i++) {
+        if (j !== 0 && j !== side - 1 && i !== 0 && i !== side - 1) continue;
+        const here = { x: i - radius, y: j - radius };
+        let d = dist[j * side + i] as number;
+        for (const o of outside) d = Math.min(d, cellDistance(here, o));
+        dist[j * side + i] = d;
+      }
+  const relax = (k: number, i: number, j: number): void => {
+    if (i < 0 || i >= side || j < 0 || j >= side) return;
+    const d = (dist[j * side + i] as number) + 1;
+    if (d < (dist[k] as number)) dist[k] = d;
+  };
+  for (let j = 0; j < side; j++)
+    for (let i = 0; i < side; i++) {
+      const k = j * side + i;
+      relax(k, i - 1, j);
+      relax(k, i - 1, j - 1);
+      relax(k, i, j - 1);
+      relax(k, i + 1, j - 1);
+    }
+  for (let j = side - 1; j >= 0; j--)
+    for (let i = side - 1; i >= 0; i--) {
+      const k = j * side + i;
+      relax(k, i + 1, j);
+      relax(k, i + 1, j + 1);
+      relax(k, i, j + 1);
+      relax(k, i - 1, j + 1);
+    }
+  return {
+    radius,
+    at: (x, y) =>
+      Math.abs(x) > radius || Math.abs(y) > radius
+        ? -1
+        : (dist[(y + radius) * side + x + radius] as number),
+  };
+}
+
+/**
+ * Posuny shluku (místní souřadnice, první = (0, 0)) od nejvzdálenějšího od ostatních: vzdálenost
+ * posunu = nejmenší vzdálenost jeho buněk k nejbližší vsi (`distanceField`). Jen posuny, kde jsou
+ * všechny buňky uvnitř hranice (`radiusMaps`) a aspoň `gap` od cizích políček (odstup jako
+ * u hledání po prstencích). Shodu rozhodne `farTieKey` (seed hráče), pak souřadnice. `radius` =
+ * o kolik map je posun blíž ostatním než nejvzdálenější (0 = nejdál) – jako prstenec
+ * u `freeCellsByRing`. Svět bez vsí nemá „nejdál“ – volající hledá od středu.
+ */
+export function* farthestOffsets(
+  occupied: readonly OccupiedCell[],
+  local: readonly GridCell[],
+  gap: number,
+  radiusMaps: number = WORLD_BORDER.radiusMaps,
+  seed = 0,
+): Generator<{ cell: GridCell; radius: number }> {
+  const field = distanceField(occupied, radiusMaps);
+  const buckets: GridCell[][] = [];
+  let best = -1;
+  for (let y = -radiusMaps; y <= radiusMaps; y++)
+    for (let x = -radiusMaps; x <= radiusMaps; x++) {
+      let d = Infinity;
+      for (const l of local) {
+        const c = { x: x + l.x, y: y + l.y };
+        if (!insideWorld(c, radiusMaps)) {
+          d = -1;
+          break;
+        }
+        d = Math.min(d, field.at(c.x, c.y));
+        if (d < gap) break;
+      }
+      if (d < gap) continue;
+      (buckets[d] ??= []).push({ x, y });
+      best = Math.max(best, d);
+    }
+  for (let d = best; d >= gap; d--) {
+    const bucket = buckets[d];
+    if (!bucket) continue;
+    const keyed = bucket.map((cell) => ({ cell, key: farTieKey(seed, cell) }));
+    keyed.sort((a, b) => a.key - b.key || a.cell.x - b.cell.x || a.cell.y - b.cell.y);
+    for (const { cell } of keyed) yield { cell, radius: best - d };
+  }
 }

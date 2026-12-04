@@ -61,28 +61,6 @@ export function createPlacementTx(db: Executor): PlacementTx {
         r.x === null || r.y === null ? [] : [{ ownerId: r.ownerId, cell: { x: r.x, y: r.y } }],
       );
     },
-    async languageCells(language): Promise<WorldCell[]> {
-      const rows = await db
-        .select({ x: settlement.gridX, y: settlement.gridY })
-        .from(settlement)
-        .innerJoin(
-          house,
-          and(
-            eq(house.playerId, settlement.ownerId),
-            eq(house.kind, 'player'),
-            isNull(house.endedAt),
-            isNotNull(house.placedAt),
-          ),
-        )
-        .where(
-          and(
-            isNull(settlement.archivedAt),
-            isNotNull(settlement.gridX),
-            eq(house.language, language),
-          ),
-        );
-      return rows.flatMap((r) => (r.x === null || r.y === null ? [] : [{ x: r.x, y: r.y }]));
-    },
     async seatCell(ownerId): Promise<WorldCell | null> {
       const [row] = await db
         .select({ x: settlement.gridX, y: settlement.gridY })

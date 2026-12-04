@@ -70,8 +70,6 @@ export interface PlacementTx {
   isolatedCells(ownerId: string): Promise<WorldCell[]>;
   /** Aktivní mapy světa všech hráčů. */
   occupiedCells(): Promise<OccupiedCell[]>;
-  /** Mapy světa živých umístěných rodů hráčů s jazykem `language` (umístění svobodného). */
-  languageCells(language: LanguageGroup): Promise<WorldCell[]>;
   /** Poloha sídelního sídla hráče na mapě světa; null – nemá (odříznutý, bez sídla). */
   seatCell(ownerId: string): Promise<WorldCell | null>;
   /**
@@ -282,7 +280,7 @@ export async function requestLords(
   return { ok: true };
 }
 
-/** Nováček začne svobodný: stáhne žádosti a umístí se k rodům svého jazyka. */
+/** Nováček začne svobodný: stáhne žádosti a umístí se co nejdál od ostatních. */
 export async function startFree(
   deps: Pick<NegotiateDeps, 'houses' | 'villages' | 'negotiations' | 'worldSeed'>,
   input: { playerId: string; now: Date; today: number },
@@ -320,7 +318,7 @@ export async function startFree(
  * Umístí odříznutý rod na mapu světa – uvnitř transakce jednání: podmíněně (`placed_at IS NULL`,
  * z více souběžných volání uspěje jedno, ostatní dostanou „Nováček už má pána.“) přesune celý
  * shluk vsí rodu se zachováním vzájemných poloh – vazal nejblíž sídlu pána (odstup 2), svobodný
- * nejblíž mapám rodů svého jazyka (odstup 3, bez nich u středu světa). Se seedem světa jen na suchá
+ * co nejdál od všech vsí (odstup aspoň 3, v prázdném světě u středu). Se seedem světa jen na suchá
  * políčka kostry (world-skeleton.md – Odříznutý nováček); svobodný, který ještě nezaložil ves,
  * se místo přesunu přesídlí – místo, typ a krajina z políčka světa jako u pozvaného (`seatOnWorld`).
  * U pána založí vazalství (holá přísaha). Ostatní žádosti zavře `closeNewcomerRequests` po transakci.
@@ -351,9 +349,16 @@ export async function placeNewcomer(
 
   const cluster = await tx.placement.isolatedCells(house.playerId);
   if (cluster.length > 0) {
+    // svobodný co nejdál od všech vsí (Martin 4. 12. 2026), shodu rozhodne seed hráče
     const request: PlacementRequest = lordSeat
       ? { kind: 'invited', lordSeat }
-      : { kind: 'independent', sameLanguage: await tx.placement.languageCells(house.language) };
+      : {
+          kind: 'independent',
+          seed:
+            deps.worldSeed === undefined
+              ? 0
+              : isolatedLandscapeSeed(deps.worldSeed, house.playerId),
+        };
     const skeleton = deps.worldSeed === undefined ? null : seatSkeleton(deps.worldSeed);
     const reseated =
       lordSeat === null &&
@@ -421,7 +426,7 @@ async function moveCluster(
 
 /**
  * Svobodný nováček bez vsi (world-skeleton.md – Svobodný nováček bez vsi): odříznutou krajinu jen
- * viděl, a tak sídlo dostane místo a typ jako pozvaný (`seatOnWorld` u map jeho jazykové skupiny)
+ * viděl, a tak sídlo dostane místo a typ jako pozvaný (`seatOnWorld` co nejdál od ostatních)
  * a krajinu z políčka světa. False – sídlo už má ves (pak se přesune celý shluk na suchá políčka).
  */
 async function reseatFree(

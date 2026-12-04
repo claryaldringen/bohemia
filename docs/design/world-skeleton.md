@@ -211,12 +211,42 @@ kdekoli“ → jen na suchých mapách):
   - **Simulace plnění světa** (jako výš): **soutok 27,2 %, Skalní meandr 26,0 %, niva 26,0 %,
     průsmyk 20,8 %** (před opravou 26,4 / 26,5 / 26,4 / 20,7 %) – průsmyku dál nejméně, meandr
     jako soutok.
-- **Místo a typ najednou** (`placeSeat`): hledá se jako dnes – prstenec nejblíž cíli (pán, mapy
-  jazykové skupiny, střed světa), kde je volné políčko s odstupem. Kandidáti jsou volná políčka
-  tohoto prstence **a jednoho dalšího**. Ze všech typů, které kandidáti nabízejí, hra vezme nejméně
-  zastoupený ve světě (dnešní `choosePremiumType`, shoda podle seedu) a z kandidátů s tímto typem
-  ten nejbližší. Hráč tak bude nejvýš o jedno políčko dál, než by byl bez kostry (2 herní dny
-  cesty).
+- **Místo a typ najednou** (`placeSeat`): hledá se jako dnes – prstenec nejblíž cíli (pán,
+  ~~mapy jazykové skupiny~~, střed prázdného světa), kde je volné políčko s odstupem. Kandidáti jsou
+  volná políčka tohoto prstence **a jednoho dalšího**. Ze všech typů, které kandidáti nabízejí, hra
+  vezme nejméně zastoupený ve světě (dnešní `choosePremiumType`, shoda podle seedu) a z kandidátů
+  s tímto typem ten nejbližší. Hráč tak bude nejvýš o jedno políčko dál, než by byl bez kostry
+  (2 herní dny cesty).
+  - **Svobodný co nejdál od ostatních** (Martin 4. 12. 2026: „Každý nový svobodný hráč se umístí
+    co nejdál od ostatních“; [vstup do světa](newcomers.md) – Svobodný nováček): místo prstenců od
+    cíle se volná políčka řadí od **nejvzdálenějšího od nejbližší vsi kteréhokoli hráče**
+    (vzdálenost v mapách jako prstence – návrh Clauda; shodu rozhodne seed hráče). Kandidáti jsou
+    políčka nejvýš **o 1 mapu blíž** ostatním než nejvzdálenější volné (obdoba „o prstenec dál“
+    u pozvaného – návrh Clauda); bez místa pro sídlo v tomto pásu se pás prodlouží k prvnímu
+    kandidátovi. Typ jako výš – nejméně zastoupený z nabízených, políčko nejdál s ním. Prázdný svět:
+    první hráč u středu jako dřív (návrh Clauda).
+  - **Simulace plnění světa – svobodný co nejdál** (4. 12. 2026, seedy 500 001, 1, 2, 3; vzdálenost
+    od středu v mapách vzdušnou čarou; plocha pásem 0–33 / 33–67 / 67–100 map je 11 / 33 / 56 %):
+    - **Směs** (každý 4. svobodný, ostatní pozvaní k náhodnému rodu, 4 × 1 000 hráčů): **soutok
+      32,6 %, Skalní meandr 32,5 %, niva 32,5 %, průsmyk 2,4 %**; průsmyk v nabídce u 2,4 %
+      umístění (97 z 4 000; svobodným 12–19 z 250 na svět). Průsmyků je jen tolik, kolik je bran
+      (20–28 na svět) – dostanou je hned první svobodní u hranice, ne až po ≈ 720 hráčích jako
+      s plněním od středu. Rozložení: po 10 hráčích je první s vazaly u středu a další svobodní
+      na hranici (99–100 map); po 50 hráčích medián 17–96 map; po 300 medián 58–79 map, v pásmech
+      20–36 / 19–21 / 45–61 %; po 1 000 medián 68–74 map (10.–90. percentil 27–97), v pásmech
+      14–16 / 28–35 / 51–58 % – svět se plní zhruba rovnoměrně po ploše (dřív za 300 hráčů nejdál
+      61–72 map).
+      **Místo pro svobodného dojde po 1 296–1 408 hráčích** (324–352 svobodných; 2 seedy).
+    - **Jen svobodní** (2 × do zaplnění): po 10 hráčích 80 % ve vnějším pásmu, po 50 medián 72–74
+      map, po 300 medián 72–76 map v pásmech 11–13 / 28–30 / 57–61 %; soutok 33,6 %, meandr 31,9 %,
+      niva 31,9 %, průsmyk 2,6 % (všech 21–22 bran), v nabídce u 2,9 % umístění. **Místo dojde po
+      785–846 hráčích** – sídlo jen na řece, brodu nebo bráně (≈ 3 900 z 31 400 map, 12 %)
+      a s odstupem 3 se jich využije jen část; mez dává kostra a odstup, ne pravidlo co nejdál.
+    - **Rychlost** (studený proces, nová mezipaměť kostry, stroj vytížený jinými běhy): umístění
+      svobodného při 10 hráčích 0,03–0,07 s, při 300 0,04–0,12 s, při 1 000 0,12–0,26 s, těsně před
+      zaplněním (780 svobodných, 1 290 ve směsi – ≈ 17 000 políček) 0,23–0,26 s. Výřez kostry se
+      počítá jen pro políčka, která můžou nabídnout nový typ (průsmyk jen na bráně – výsledek
+      stejný, výřezů o ⅓ méně); mezipaměť přes umístění není potřeba – cíl pod 1 s splněn.
 - ~~**Průsmyk jen na stezce s dlouhou objížďkou**~~ – **zrušeno 4. 12. 2026, průsmyk jen na hranici** (Martin 4. 12. 2026: „No ale průsmyky mají být jenom na hranici“; na vysvětlení, že průsmyky uvnitř světa mají velmi různé mýto; Hranice světa níž). Níž původní návrh a měření (Martin 2. 12. 2026 na návrh „karavana zaplatí
   nejvýš cenu objížďky … průsmyky by pak generátor dával na místa stezky, kde je objížďka dlouhá“:
   „Jo“; na vysvětlení – průsmyk na úsek stezky, kde je nejbližší jiná cesta daleko nebo žádná:
@@ -260,9 +290,10 @@ kdekoli“ → jen na suchých mapách):
 - **Odříznutý nováček** (čeká na pána – [newcomers.md](newcomers.md)): krajina vzniká dřív než
   místo ve světě, proto je jeho sídlo i vsi synů v odříznuté krajině **suché** – typ jen z 15 bez
   kostry (od 2. 12. 2026 žádný – průměrná krajina, otevřená otázka v premium-landscapes.md). Shluk se při umístění přesune jen na suchá políčka (podmínka políčka v `placeCluster`),
-  hledá se dál po prstencích jako dnes.
+  vazal po prstencích od pána jako dnes, svobodný co nejdál od ostatních (od 4. 12. 2026).
 - **Svobodný nováček bez vsi** (volba Svobodný, nebo týden bez žádosti): ves ještě nezaložil, a tak
-  sídlo dostane místo jako pozvaný – `placeSeat` u map jeho jazykové skupiny – a krajinu znovu
+  sídlo dostane místo a typ jako pozvaný – `placeSeat` ~~u map jeho jazykové skupiny~~ co nejdál
+  od ostatních (Martin 4. 12. 2026) – a krajinu znovu
   z políčka světa; odříznutou krajinu jen viděl. Kdo už v odříznuté krajině ves má (žádal o pána
   a nakonec začne svobodný), se přesune na suchá políčka.
 - **Typ patří hráči** (premium-landscapes.md) zůstává pro typy bez kostry. **Typ kostry patří
@@ -416,7 +447,7 @@ průsmyky cizí země), nebo b) svět pokračuje i za branami?“: „Zatím a�
 roste s hráči“ (Martin 8. 11. 2026) – **zatím**; posunout hranici je nové rozhodnutí.
 
 - **Kde** (návrh Clauda): políčko je uvnitř, když `x² + y² ≤ 100²` (`WORLD_BORDER.radiusMaps`;
-  střed = políčko 0,0, u kterého hra umisťuje hráče bez pána a jazykové skupiny) – kruh, počítaný
+  střed = políčko 0,0, u kterého začne první svobodný hráč prázdného světa) – kruh, počítaný
   jen celými čísly. Uvnitř je ≈ 31 000 map.
 - **Brány – hraniční průsmyky** (Martin 4. 12. 2026: „ale prémiová krajina průsmyk je přesně
   o tomhle. Proto byla navržena“; na „průsmyk na hranici všude, kde stezka kostry hranici

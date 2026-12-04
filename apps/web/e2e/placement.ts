@@ -1,12 +1,12 @@
 import { Client } from 'pg';
-import { placeNewPlayer, type OccupiedCell } from '@bohemia/game';
+import { cellDistance, ringCells, WORLD, type OccupiedCell, type WorldCell } from '@bohemia/game';
 import { TEST_DATABASE_URL } from '../playwright.config';
 
 /**
  * Nováček bez pozvánky začíná v odříznuté krajině (newcomers.md); volbu „Svobodný“ v rozhraní
  * přinese další úloha. Testy, které počítají s nezávislým hráčem na mapě světa, ho umístí zápisem
- * do `bohemia_test` stejně jako dřív vstup do hry (`placeNewPlayer` – nejbližší volné políčko od
- * středu světa s odstupem). Vrací true, když hráče umístil (pozvaný už na mapě je).
+ * do `bohemia_test` na nejbližší volné políčko od středu světa s odstupem svobodného (`nearCenter`).
+ * Vrací true, když hráče umístil (pozvaný už na mapě je).
  */
 export async function placeIsolatedPlayer(email: string): Promise<boolean> {
   const client = new Client({ connectionString: TEST_DATABASE_URL });
@@ -35,7 +35,7 @@ export async function placeIsolatedPlayer(email: string): Promise<boolean> {
       ownerId: r.owner_id,
       cell: { x: r.grid_x, y: r.grid_y },
     }));
-    const cell = placeNewPlayer(occupied, { kind: 'independent' });
+    const cell = nearCenter(occupied);
     await client.query('BEGIN');
     await client.query(
       `UPDATE settlement SET grid_x = local_x + $2, grid_y = local_y + $3, local_x = NULL, local_y = NULL
@@ -52,4 +52,15 @@ export async function placeIsolatedPlayer(email: string): Promise<boolean> {
   } finally {
     await client.end();
   }
+}
+
+/**
+ * Nejbližší volné políčko od středu s odstupem svobodného – jak se svobodný umisťoval do 4. 12. 2026.
+ * Svobodný ve hře jde co nejdál od ostatních (`placeNewPlayer`), testům ale stačí místo u středu:
+ * hráči testů zůstanou blízko sebe jako dřív.
+ */
+function nearCenter(occupied: readonly OccupiedCell[]): WorldCell {
+  for (let radius = 0; ; radius++)
+    for (const cell of ringCells({ x: 0, y: 0 }, radius))
+      if (occupied.every((o) => cellDistance(o.cell, cell) >= WORLD.independentGap)) return cell;
 }

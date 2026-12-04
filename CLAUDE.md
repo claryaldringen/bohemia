@@ -35,8 +35,9 @@ kolem 40 generací – dědictví, sňatky a nástupnictví jsou hlavní mechani
 - Nový hráč **s pozvánkou** (unikátní kód od stávajícího hráče) začíná jako vazal toho, kdo ho
   pozval.
 - Nový hráč **bez pozvánky** začne v odříznuté krajině a vybere si pána z nejmenších rodů nad
-  sebou (první, kdo potvrdí, je pánem; po týdnu los), nebo začne **úplně nezávislý** u své
-  jazykové skupiny – svou nezávislost uhájí, nebo ho jiný hráč donutí stát se vazalem (Martin 2. a 7. 11. 2026, [docs/design/newcomers.md](docs/design/newcomers.md)).
+  sebou (první, kdo potvrdí, je pánem; po týdnu los), nebo začne **úplně nezávislý** co nejdál
+  od ostatních (Martin 4. 12. 2026) – svou nezávislost uhájí, nebo ho jiný hráč donutí stát se
+  vazalem (Martin 2. a 7. 11. 2026, [docs/design/newcomers.md](docs/design/newcomers.md)).
 - **Na vrcholu nestojí nikdo** – hráči jsou si na začátku rovni; kdo chce výš, musí si ostatní
   podrobit (Martin 2. 11. 2026: „V tom ta hra vlastně spočívá“). Vazalem se hráč stane
   pozvánkou nebo dohodou s podmínkami (nabídka i žádost, jednání do shody); vazalství je síť

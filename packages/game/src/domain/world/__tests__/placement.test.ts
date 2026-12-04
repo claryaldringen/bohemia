@@ -25,9 +25,31 @@ describe('placeNewPlayer', () => {
     expect(placeNewPlayer([], { kind: 'independent' })).toEqual({ x: 0, y: 0 });
   });
 
-  it('druhý nezávislý je aspoň 3 od prvního a nejblíž středu (první v pořadí prstence)', () => {
+  it('druhý svobodný co nejdál od prvního – na hranici světa (Martin 4. 12. 2026)', () => {
     const cell = placeNewPlayer([at(0, 0, 'a')], { kind: 'independent' });
-    expect(cell).toEqual({ x: 0, y: 3 });
+    // Čebyševova vzdálenost 100 jen na koncích os (hranice je kruh o poloměru 100)
+    expect(cellDistance(cell, { x: 0, y: 0 })).toBe(100);
+    expect(Math.abs(cell.x) + Math.abs(cell.y)).toBe(100);
+  });
+
+  it('shodu políček stejně daleko rozhodne seed – deterministicky', () => {
+    const occupied = [at(0, 0, 'a')];
+    const cells = new Set<string>();
+    for (let seed = 0; seed < 16; seed++) {
+      const cell = placeNewPlayer(occupied, { kind: 'independent', seed });
+      expect(placeNewPlayer(occupied, { kind: 'independent', seed })).toEqual(cell);
+      cells.add(`${cell.x},${cell.y}`);
+    }
+    expect(cells.size).toBeGreaterThan(1);
+  });
+
+  it('svobodný jde do největší mezery mezi vsmi, ne ke středu', () => {
+    // vsi u hranice na východě a na západě – nejdál od nich je sever nebo jih
+    const occupied = [at(90, 0, 'a'), at(-90, 0, 'b'), at(0, 0, 'c')];
+    const cell = placeNewPlayer(occupied, { kind: 'independent' });
+    expect(Math.abs(cell.y)).toBe(100);
+    const nearest = Math.min(...occupied.map((o) => cellDistance(o.cell, cell)));
+    expect(nearest).toBe(100);
   });
 
   it('nezávislý drží odstup 3 od všech map', () => {

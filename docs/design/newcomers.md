@@ -16,7 +16,9 @@ nebo začít svobodný mezi hráči, se kterými se domluví.
 ## Cíle, ne-cíle, anti-cíle
 
 - **Cíl:** nováček bez pozvánky si sám vybere pána mezi malými rody, nebo začne svobodný.
-- **Cíl:** hráči stejného jazyka žijí na mapě světa blízko sebe.
+- ~~**Cíl:** hráči stejného jazyka žijí na mapě světa blízko sebe.~~ – od 4. 12. 2026 jen přes
+  nabídku pánů: jazyk řadí nabídku, vazal žije u pána; svobodný jde co nejdál od ostatních
+  (Svobodný nováček níž).
 - **Ne-cíl:** překlad hry – jazyk je zatím jen příznak (Martin 7. 11. 2026: „Časem i přeložit,
   ale teď to necháme jen jako příznak“).
 - **Anti-cíl:** nováček, který čeká na pána a mezitím nemůže hrát – staví a hraje hned.
@@ -118,11 +120,29 @@ odříznutý navždy.
 
 ## Svobodný nováček
 
-- Martin 7. 11. 2026: „**Umístí se na mapu světa co nejdřív, ale někam k jeho jazykové
-  skupině**“ – svobodný nováček odříznutou krajinu nemá, je na mapě světa hned.
-- **Kam** (návrh Clauda): volné políčko aspoň 3 políčka od map ostatních hráčů (jako dnes) nejblíž
+- Martin 7. 11. 2026: „**Umístí se na mapu světa co nejdřív, ~~ale někam k jeho jazykové
+  skupině~~**“ – svobodný nováček odříznutou krajinu nemá, je na mapě světa hned.
+- Martin 4. 12. 2026 (nelíbilo se mu, že se svět plní od středu): „**Každý nový svobodný hráč se
+  umístí co nejdál od ostatních**“ – „někam k jeho jazykové skupině“ tím padá, jazyk dál řadí jen
+  nabídku pánů (Jazyková skupina níž).
+- ~~**Kam** (návrh Clauda): volné políčko aspoň 3 políčka od map ostatních hráčů (jako dnes) nejblíž
   mapě kterékoli vsi rodu stejné jazykové skupiny; když v ní ještě nikdo nehraje, jako dnes –
-  nejblíž středu světa. Jen uvnitř hranice světa (Umístění jen uvnitř hranice níž).
+  nejblíž středu světa.~~
+- **Kam** (od 4. 12. 2026): volné políčko uvnitř hranice světa s místem pro sídlo
+  ([kostra světa](world-skeleton.md) – Hustota a stejné podmínky), které je **nejdál od nejbližší
+  vsi kteréhokoli hráče**; odstup aspoň 3 políčka platí dál. Vzdálenost v mapách jako prstence
+  a cesta – v krocích mřížkou v 8 směrech (návrh Clauda). Políček stejně daleko bývá víc –
+  rozhodne seed hráče, deterministicky (návrh Clauda). Typ prémie se vybírá jako u pozvaného:
+  kandidáti jsou políčka nejvýš o 1 mapu blíž ostatním než nejvzdálenější (jako u pozvaného
+  nejvýš o prstenec dál od pána), z nich nejméně zastoupený typ a nejvzdálenější políčko s ním
+  (návrh Clauda).
+- **Prázdný svět** (návrh Clauda): první svobodný hráč jako dřív u středu světa.
+- Kdo už v odříznuté krajině ves má (žádal o pána a nakonec začne svobodný), přesune se celý shluk
+  vsí rodu (suchá políčka, vzájemné polohy) tam, kde je shluk nejdál od ostatních.
+- **Důsledek:** první svobodní hráči skončí u hranice světa, další v největších mezerách mezi vsmi
+  – svět se plní rovnoměrně po celé ploše, ne od středu. Pozvaný dál u pána, nováček po volbě pána
+  u pána, ves syna dál co nejblíž původní vsi. Měření: [kostra světa](world-skeleton.md) – Simulace
+  plnění světa – svobodný co nejdál.
 
 ## Jazyková skupina
 
@@ -131,7 +151,8 @@ odříznutý navždy.
   `es`.
 - Přihlášení přes Google: volba při prvním vstupu do hry (návrh Clauda). Dosavadní účty mají
   `cs`.
-- Jazyk je **veřejný** u rodu (pořadí nabídky, umístění) – v adresáři rodů ikonou jazyka (návrh
+- Jazyk je **veřejný** u rodu (pořadí nabídky; ~~umístění~~ – od 4. 12. 2026 jazyk umístění
+  neovlivní, Svobodný nováček výš) – v adresáři rodů ikonou jazyka (návrh
   Clauda). Rod dostane jazyk účtu hráče při založení a nemění se ani po nástupnictví; zatím ho
   nejde změnit (návrh Clauda).
 - Pozvaný si jazyk volí taky (registrace je stejná); na jeho umístění nemá vliv – patří k pánovi
@@ -146,8 +167,8 @@ průsmyky cizí země), nebo b) svět pokračuje i za branami?“: „Zatím a�
 
 - **Všichni jen uvnitř** (návrh Clauda – plyne z „Zatím a“): pozvaný, nováček po výběru pána,
   svobodný nováček, přesunutý shluk odříznuté krajiny i ves syna nebo nová ves při stěhování
-  dostanou jen políčko uvnitř hranice. Pravidla odstupů, prstenců a jazykové skupiny výš platí beze
-  změny.
+  dostanou jen políčko uvnitř hranice. Pravidla odstupů a prstenců výš platí beze změny
+  (~~jazykové skupiny~~ – svobodný od 4. 12. 2026 co nejdál od ostatních).
 - **Pán u hranice** (návrh Clauda): když kolem pána není volné políčko uvnitř, hledá se dál po
   prstencích jen uvnitř – nováček tak může být o kus dál od pána, za hranici ne. Ves syna ve
   směru za hranici vznikne na nejbližším políčku uvnitř (do 2 prstenců jako dnes), jinak tím
@@ -181,7 +202,7 @@ Návrh Clauda:
   první přijetí vyhraje – podmíněný zápis, souběh dvou pánů hlídá db test.
 - Testy: první potvrzení vyhraje i při souběhu; po týdnu los z nevybraných / neodmítnutých
   deterministicky; odmítnutí všemi → nová nabídka; umístění shluku vsí rodu se zachováním
-  poloh; svobodný k jazykové skupině; ochrana od umístění.
+  poloh; svobodný ~~k jazykové skupině~~ co nejdál od ostatních (4. 12. 2026); ochrana od umístění.
 
 ## Později
 

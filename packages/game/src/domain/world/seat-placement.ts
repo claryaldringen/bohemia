@@ -4,6 +4,7 @@ import { SKELETON_PREMIUM_SLOTS, type PremiumType } from '../landscape/premium/t
 import type { GridCell } from '../village/people/world-grid';
 import { freeCellsByRing, type OccupiedCell, type PlacementRequest } from './placement';
 import { WORLD } from './rules-world';
+import { isBorderGate } from './skeleton/border';
 import { SKELETON } from './skeleton/rules-skeleton';
 import type { SeatSlot } from './skeleton/sites';
 
@@ -42,19 +43,48 @@ export interface SeatPlacementInput {
   readonly exclude?: readonly GridCell[];
   /** Poloměr hranice světa v mapách (výchozí `WORLD_BORDER.radiusMaps`; test plného světa). */
   readonly radiusMaps?: number;
+  /**
+   * Typy, které políčko může nabídnout nejvýš – levný odhad bez výřezu kostry (`possibleSeatTypes`).
+   * Políčko, jehož všechny možné typy už kandidáti nabízejí, se přeskočí bez `slotOf`: typ ani
+   * políčko by nezměnilo (s typem už je dřívější kandidát) – výsledek stejný, jen rychleji.
+   * Výchozí: kterýkoli typ.
+   */
+  readonly possibleTypes?: (cell: GridCell) => readonly PremiumType[];
+}
+
+/** Typy kostry mimo stezku – políčko mimo bránu světa jiné nenabídne (`worldSeatSlot`). */
+const OFF_TRAIL_TYPES: readonly PremiumType[] = PREMIUM_TYPES.filter((type) =>
+  (['dry', 'river', 'bend', 'ford'] as const).some((slot) => SLOT_TYPES[slot].includes(type)),
+);
+
+/** Všechny typy kostry. */
+const ALL_SLOT_TYPES: readonly PremiumType[] = PREMIUM_TYPES.filter((type) =>
+  Object.values(SLOT_TYPES).some((types) => types.includes(type)),
+);
+
+/**
+ * Typy, které místo sídla na políčku může nabídnout nejvýš – bez výřezu kostry: stezku (průsmyk)
+ * dostane jen brána světa (`worldSeatSlot`), jinde jen typy řeky a brodu.
+ */
+export function possibleSeatTypes(worldSeed: number, cell: GridCell): readonly PremiumType[] {
+  return isBorderGate(worldSeed, cell) ? ALL_SLOT_TYPES : OFF_TRAIL_TYPES;
 }
 
 /**
- * Místo a typ sídla najednou: R0 = první prstenec s volným políčkem (odstup podle žádosti, jako
- * `placeCluster`); kandidáti = volná políčka prstenců R0 … R0 + `SKELETON.seat.slackRings` mimo
- * `exclude` a jen uvnitř hranice světa, jejichž místo kostry sídlo hráče připouští a nabízí aspoň jeden typ (suchá mapa ne;
- * žádný → okno o prstenec dál). Typ =
- * `owned`, když ho kandidáti nabízejí, jinak nejméně zastoupený z nabízených
- * (`choosePremiumType`); políčko = první kandidát s tímto typem v pořadí prstenců a cílů.
+ * Místo a typ sídla najednou. Volná políčka (odstup podle žádosti, jen uvnitř hranice světa) jdou
+ * v pořadí `freeCellsByRing`: pozvaný po prstencích od pána, svobodný od nejvzdálenějšího od všech
+ * vsí (Martin 4. 12. 2026: „Každý nový svobodný hráč se umístí co nejdál od ostatních“; v prázdném
+ * světě od středu). R0 = poloměr prvního volného políčka (prstenec, u svobodného 0 = nejdál);
+ * kandidáti = volná políčka s poloměrem R0 … R0 + `SKELETON.seat.slackRings` mimo `exclude`, jejichž
+ * místo kostry sídlo hráče připouští a nabízí aspoň jeden typ (suchá mapa ne; žádný → okno až po
+ * poloměr prvního kandidáta). Typ = `owned`, když ho kandidáti nabízejí, jinak nejméně zastoupený
+ * z nabízených (`choosePremiumType`); políčko = první kandidát s tímto typem v pořadí
+ * `freeCellsByRing` (svobodný: nejdál od ostatních, shoda podle seedu žádosti).
  */
 export function placeSeat(input: SeatPlacementInput): { cell: GridCell; type: PremiumType } {
   const excluded = new Set((input.exclude ?? []).map((c) => `${c.x},${c.y}`));
   const candidates: { cell: GridCell; slot: SeatSlot }[] = [];
+  const offered = new Set<PremiumType>();
   let first: number | null = null;
   // Poslední prstenec okna: R0 + rezerva, nebo prstenec prvního kandidáta, je-li dál.
   let last = Infinity;
@@ -67,14 +97,15 @@ export function placeSeat(input: SeatPlacementInput): { cell: GridCell; type: Pr
     first ??= radius;
     if (radius > last) break;
     if (excluded.has(`${cell.x},${cell.y}`)) continue;
+    // nic nového nabídnout nemůže – výřez kostry (drahý) se nepočítá
+    if (offered.size > 0 && input.possibleTypes?.(cell).every((t) => offered.has(t))) continue;
     const slot = input.slotOf(cell);
     if (slot === null || SLOT_TYPES[slot].length === 0) continue;
     if (candidates.length === 0) last = Math.max(first + SKELETON.seat.slackRings, radius);
     candidates.push({ cell, slot });
+    for (const type of SLOT_TYPES[slot]) offered.add(type);
   }
   if (candidates.length === 0) throw new RangeError('Nenalezeno místo pro sídlo v mřížce světa');
-  const offered = new Set<PremiumType>();
-  for (const c of candidates) for (const type of SLOT_TYPES[c.slot]) offered.add(type);
   const type =
     input.owned && offered.has(input.owned)
       ? input.owned

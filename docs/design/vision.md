@@ -122,8 +122,8 @@ Mechaniky probereme postupně. Zatím nerozhodnuto:
    ([prémiové krajiny](premium-landscapes.md) – Kostra světa;
    [rešerše](research/2026-11-08-world-map.md)).
 10. ~~**Pozdní příchozí**~~ – rozhodnuto 7. 11. 2026 (Martin): začíná stavbou vsi; s pozvánkou
-    vazal, jinak si vybere pána z nejmenších rodů nad sebou, nebo začne svobodný u své jazykové
-    skupiny ([vstup do světa](newcomers.md)).
+    vazal, jinak si vybere pána z nejmenších rodů nad sebou, nebo začne svobodný ~~u své jazykové
+    skupiny~~ co nejdál od ostatních (Martin 4. 12. 2026; [vstup do světa](newcomers.md)).
 11. **Konec světa** – co nastane v roce 1500: vyhodnocení, nový svět?
 12. **Historická věrnost vs. hratelnost** – v roce 500 v Čechách ještě feudální struktury nejsou.
 13. ~~**Křesťanství**~~ – rozhodnuto 10. 11. 2026 (Martin): objev s dobou, křest rodu tlačítkem

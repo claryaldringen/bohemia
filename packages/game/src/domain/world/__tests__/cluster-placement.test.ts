@@ -33,19 +33,42 @@ describe('placeCluster', () => {
       expect(cellDistance(cell, { x: 0, y: 0 })).toBeGreaterThanOrEqual(WORLD.invitedGap);
   });
 
-  it('svobodný se sameLanguage skončí blíž jejich mapě než středu', () => {
-    const lang = { x: 10, y: 10 };
-    const r = placeNewPlayer([at(0, 0), at(10, 10, 'b')], {
-      kind: 'independent',
-      sameLanguage: [lang],
-    });
-    expect(cellDistance(r, lang)).toBeLessThan(cellDistance(r, { x: 0, y: 0 }));
-    expect(cellDistance(r, lang)).toBeGreaterThanOrEqual(WORLD.independentGap);
+  it('svobodný shluk co nejdál od ostatních, celý uvnitř hranice, se zachovanou polohou', () => {
+    const cluster = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+    ];
+    const occupied = [at(0, 0), at(5, 1, 'b')];
+    const r = placeCluster(occupied, cluster, { kind: 'independent' }, undefined, 12);
+    expect(r.cells[1]!.x - r.cells[0]!.x).toBe(1);
+    const nearest = (c: { x: number; y: number }): number =>
+      Math.min(...occupied.map((o) => cellDistance(o.cell, c)));
+    const score = Math.min(...r.cells.map(nearest));
+    // nejvzdálenější posun s oběma buňkami uvnitř kruhu o poloměru 12
+    let best = 0;
+    for (let y = -12; y <= 12; y++)
+      for (let x = -12; x <= 12; x++) {
+        const cells = [
+          { x, y },
+          { x: x + 1, y },
+        ];
+        if (cells.some((c) => c.x * c.x + c.y * c.y > 144)) continue;
+        best = Math.max(best, Math.min(...cells.map(nearest)));
+      }
+    expect(score).toBe(best);
   });
 
-  it('prázdné sameLanguage = jako dnes', () => {
-    expect(placeNewPlayer([at(0, 0)], { kind: 'independent', sameLanguage: [] })).toEqual(
-      placeNewPlayer([at(0, 0)], { kind: 'independent' }),
+  it('svobodný: podmínka políčka vyřadí nejvzdálenější, vezme se další v pořadí', () => {
+    const occupied = [at(0, 0)];
+    const first = placeNewPlayer(occupied, { kind: 'independent' }, 10);
+    const r = placeCluster(
+      occupied,
+      [{ x: 0, y: 0 }],
+      { kind: 'independent' },
+      (c) => c.x !== first.x || c.y !== first.y,
+      10,
     );
+    expect(r.offset).not.toEqual(first);
+    expect(cellDistance(r.offset, { x: 0, y: 0 })).toBe(10);
   });
 });
