@@ -1,6 +1,7 @@
 // Sestavení dat scény vsi, rozdělení práce dne a data pro kontrolu umístění.
 
 import { sceneChurches } from './church-view';
+import { sceneVineyards } from './village-view-scene-vineyards';
 import { pileCorners, stoneStackSite } from './scene/log-pile-layout';
 import { stackRadius } from './scene/stone-pile-layout';
 import {
@@ -272,6 +273,7 @@ export function sceneVillage(
         : square;
     }),
   }));
+  const vineyards = sceneVineyards(state, landscape, day);
   const funerals = sceneFunerals(state, day);
   const weddings = sceneWeddings(state, day, landscape);
   const reserved = [...reservedTrees(state)].sort((a, b) => a - b);
@@ -397,6 +399,7 @@ export function sceneVillage(
     ...(funerals.length > 0 ? { funerals } : {}),
     ...(weddings.length > 0 ? { weddings } : {}),
     ...(orchards.length > 0 ? { orchards } : {}),
+    ...(vineyards.length > 0 ? { vineyards } : {}),
     obstacles,
     ...(reserved.length > 0 ? { reservedTrees: reserved } : {}),
     woodLogs: wholeLogs(pileLogs(state)),
@@ -989,6 +992,12 @@ function scenePlacementVillage(scene: SceneVillage): PlacementVillage {
     orchards: (scene.orchards ?? []).map((o) => ({
       ...(o.grid ? { grid: o.grid } : {}),
       squares: o.squares.map((s) => ({ cell: s.cell, areaM2: s.size * s.size })),
+    })),
+    // vinice zabírají čtverce (obydlí do ní smí a čtverec zmenší – wine.md)
+    vineyards: (scene.vineyards ?? []).map((v) => ({
+      id: v.id,
+      ...(v.grid ? { grid: v.grid } : {}),
+      squares: v.squares.map((s) => ({ cell: s.cell, areaM2: s.size * s.size })),
     })),
     // ohrady po čtvercích s druhem – rozšíření jen ohrady téhož druhu (oxen.md)
     pens: (scene.pens ?? []).map((pen) => ({

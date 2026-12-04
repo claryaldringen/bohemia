@@ -15,6 +15,7 @@ import {
   type WorkFrame,
 } from './field-look';
 import { orchardTreeSpots } from './orchard-layout';
+import { rowAngle, vineSpots } from './vineyard-layout';
 import {
   CLAY_HEAP,
   FLOOR_ENTRANCE,
@@ -727,6 +728,37 @@ export function orchardPlanting(ctx: Context, orchardId: number, count: number):
   if (!orchard) return none;
   const distance = (s: Square): number => Math.hypot(s.x - ctx.center.x, s.z - ctx.center.z);
   const squares = orchard.squares
+    .filter((s) => s.planting < 1)
+    .sort((a, b) => b.planting - a.planting || distance(a) - distance(b));
+  return crewRows(ctx, squares, count, () => 'hoe');
+}
+
+/**
+ * Péče o vinici a vinobraní (wine.md – Co hráč vidí): lidé u keřů vysazených čtverců (střídají se
+ * po dnech); při vinobraní sbírají hrozny do koše jako jablka v sadu (klip `fruit`), při péči
+ * řežou a okopávají u keřů. Místa keřů jsou z rovinného rozložení – mezi keři je dost místa pro
+ * člověka, přesná výška terénu ve scéně plánu není.
+ */
+export function vineyardBushes(ctx: Context, vineyardId: number, count: number): Placer {
+  const vineyard = (ctx.village.vineyards ?? []).find((v) => v.id === vineyardId);
+  if (!vineyard) return none;
+  const bushes = vineyard.squares
+    .filter((s) => s.planting >= 1)
+    .flatMap((s) => vineSpots(s, rowAngle(s, null)));
+  if (bushes.length === 0) return none;
+  const start = Math.floor(ctx.day / CREW_MOVE_DAYS) * count;
+  return (i, who) => {
+    const bush = bushes[(start + i) % bushes.length]!;
+    return atTree(ctx, bush, who, 'fruit', gap(1.3));
+  };
+}
+
+/** Výsadba vinice: čtverce, které se sázejí (rozsázené první, pak od vsi), okopávání v řadách. */
+export function vineyardPlanting(ctx: Context, vineyardId: number, count: number): Placer {
+  const vineyard = (ctx.village.vineyards ?? []).find((v) => v.id === vineyardId);
+  if (!vineyard) return none;
+  const distance = (s: Square): number => Math.hypot(s.x - ctx.center.x, s.z - ctx.center.z);
+  const squares = vineyard.squares
     .filter((s) => s.planting < 1)
     .sort((a, b) => b.planting - a.planting || distance(a) - distance(b));
   return crewRows(ctx, squares, count, () => 'hoe');

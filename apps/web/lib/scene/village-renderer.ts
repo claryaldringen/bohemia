@@ -65,6 +65,7 @@ import { HomesteadRenderer } from './homestead';
 import { plotInward } from './homestead-layout';
 import { loadMergedModel, loadModelParts, type ModelInstance } from './instanced-model';
 import { OrchardRenderer } from './orchard-renderer';
+import { VineyardRenderer } from './vineyard-renderer';
 import { PenAnimals } from './pen-animals';
 import { penAnimalsFor } from './pen-layout';
 import { PenRenderer } from './pen-renderer';
@@ -210,7 +211,7 @@ export type { DraftRenderState } from './village-renderer-shared';
  * jámou se schody, kolem nich vyšlapaná hlína a trsy trávy u okapu, z dýmníku občas dým;
  * staveniště po fázích (village-construction.ts) z dílů modelu a rekvizit v instancích, jáma
  * se prohlubuje s průběhem; pole a louky na seno (field-renderer.ts);
- * pohřebiště s plotem a mohylkami (cemetery-renderer.ts); jabloňové sady (orchard-renderer.ts).
+ * pohřebiště s plotem a mohylkami (cemetery-renderer.ts); jabloňové sady (orchard-renderer.ts); vinice (vineyard-renderer.ts).
  * `update` mění jen to, co se změnilo.
  */
 export class VillageRenderer {
@@ -280,6 +281,7 @@ export class VillageRenderer {
   private readonly wares: WaresRenderer;
   private readonly pegs: StakingPegs;
   private readonly orchards: OrchardRenderer;
+  private readonly vineyards: VineyardRenderer;
   private readonly sacred: SacredRenderer;
   private readonly churches: ChurchRenderer;
   private readonly churchSites: ChurchSiteRenderer;
@@ -389,6 +391,7 @@ export class VillageRenderer {
       prepareMaterial: prepareDwellingMaterial,
     });
     this.orchards = new OrchardRenderer(scene, context);
+    this.vineyards = new VineyardRenderer(scene, context);
     this.plots = new HomesteadRenderer(scene, {
       groundHeight: context.groundHeight,
       decalHeight: context.decalHeight,
@@ -489,6 +492,7 @@ export class VillageRenderer {
       village.orchards ?? [],
       buildingClearings(village.dwellings),
     );
+    const vineyards = this.vineyards.update(village.vineyards ?? []);
     const plots = this.plots.update(plotViews(village.dwellings));
     const forts = this.fortifications.update(village.forts ?? []);
     const sacred = this.sacred.update(village.sacred);
@@ -507,6 +511,7 @@ export class VillageRenderer {
       ores ||
       grainPits ||
       orchards ||
+      vineyards ||
       plots ||
       forts ||
       sacred ||
@@ -930,6 +935,7 @@ export class VillageRenderer {
     shapes.push(...this.fields.hideShapes());
     shapes.push(...this.cemeteries.hideShapes());
     shapes.push(...this.orchards.hideShapes());
+    shapes.push(...this.vineyards.hideShapes());
     shapes.push(...this.sacred.hideShapes());
     return shapes;
   }
@@ -1137,6 +1143,7 @@ export class VillageRenderer {
     this.training.dispose();
     this.fences.dispose();
     this.orchards.dispose();
+    this.vineyards.dispose();
     this.sacred.dispose();
     this.churches.dispose();
     this.churchSites.dispose();

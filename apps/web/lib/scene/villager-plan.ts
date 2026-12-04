@@ -47,6 +47,8 @@ import {
   milkers,
   orchardPlanting,
   orchardTrees,
+  vineyardBushes,
+  vineyardPlanting,
   planting,
   groundWork,
   threshing,
@@ -842,10 +844,10 @@ export function placer(ctx: Context, share: SceneLaborShare, count: number): Pla
       if (t.kind === 'road') return roadApples(ctx, t.id, count, 'planting');
       return t.kind === 'orchard' ? orchardPlanting(ctx, t.id, count) : none;
     case 'vine-plant':
+      return t.kind === 'vineyard' ? vineyardPlanting(ctx, t.id, count) : none;
     case 'vine-care':
     case 'vintage':
-      // scéna vinice (úloha 15 plánu vína) – zatím bez místa výsadby, péče a vinobraní
-      return none;
+      return t.kind === 'vineyard' ? vineyardBushes(ctx, t.id, count) : none;
     case 'cemetery':
       return t.kind === 'cemetery' ? cemeteryFence(ctx, t.id) : none;
     case 'fell':

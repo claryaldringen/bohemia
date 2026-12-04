@@ -193,6 +193,12 @@ export function constructionAnchors(
     for (const sq of (planting.length > 0 ? planting : squares).slice(0, 3)) {
       anchors.push({ at: sq, clip: 'hoe' });
     }
+  } else if (t.kind === 'vineyard') {
+    const squares = (ctx.village.vineyards ?? []).find((v) => v.id === t.id)?.squares ?? [];
+    const planting = squares.filter((s) => s.planting < 1);
+    for (const sq of (planting.length > 0 ? planting : squares).slice(0, 3)) {
+      anchors.push({ at: sq, clip: 'hoe' });
+    }
   } else if (t.kind === 'cemetery') {
     const squares = (ctx.village.cemeteries ?? []).find((c) => c.id === t.id)?.squares ?? [];
     const pending = squares.filter((s) => s.pending);

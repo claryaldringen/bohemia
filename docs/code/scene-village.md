@@ -125,6 +125,19 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `village-view-wild.ts`: místo z jádra, jabloň/jiná dřevina, stáří v letech) kreslí `wild-growth.ts`
   (`wildTreePlants`): jabloně modely `apple-1…4` ve velikosti `treeGrowth(věk)`, jiné dřeviny
   bříza/topol/dub/buk; rozmístění je nepravidelné, mimo řady.
+  **Vinice** (`vineyard-renderer.ts`, bez Babylonu `vineyard-layout.ts`; wine.md – Co hráč vidí):
+  řady keřů révy na kůlech po vrstevnici čtverce (`rowAngle` – kolmo ke spádu z `groundHeight`,
+  na rovině podél osy mřížky; rozestup 3 m × 2,4 m, tj. čtvrtina skutečné hustoty), výsadba
+  kůly → sazenice (`vineyardProgress`), 1. a 2. rok mladé keře (0,45 velikosti), dospělé keře
+  a od 1. 9. do sklizně keře s hrozny. Vzhled (`stage`) a svah (`sunny`) počítá server
+  (`village-view-scene-vineyards.ts`, `lib/vineyard-look.ts` – `vineStage`) do
+  `SceneVillage.vineyards`; hrozny zmizí, když práce vinobraní `vineyardWork` doběhla, a
+  u opuštěné vinice nejsou. Geometrie (kůl, keř, keř s hrozny) je generovaná v kódu, tři
+  nízkopolygonové meshe `decor-vineyard-*` (ořez po čtvercích) v instancích s barvami vrcholů,
+  PBR s `applyGammaFog`; mění se jen při změně klíče čtverců (`update` vrací true jen tehdy).
+  Vesničané: vinobraní a péče u keřů vysazených čtverců (`vineyardBushes`, klip `fruit`),
+  výsadba okopáváním v řadách (`vineyardPlanting`). Ukázka: `/dev/buildings` – Vinice
+  (`VINEYARD_SHOWCASE_PHASES`).
   Dým z dýmníku (`village-smoke.ts`, sprity) podle rozvrhu ohně za herní den (`smoke-schedule.ts`, deterministicky) – hýbe se jen v záběru, ve stejném
   taktu `WATER_FPS` jako voda, při omezeném pohybu stojí.
 

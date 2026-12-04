@@ -134,6 +134,21 @@ describe('pole, hřbitov a sad na vývojové stránce staveb', () => {
   });
 });
 
+describe('vinice na ukázce staveb (wine.md)', () => {
+  const square = (p: number): { planting: number; stage: string } =>
+    showcaseGrounds(p).village.vineyards![0]!.squares[0]!;
+
+  it('kůly, sazenice, mladé keře, dospělé v létě, v září hrozny', () => {
+    expect(square(0.1).planting).toBeLessThan(0.5);
+    expect(square(0.3).planting).toBeGreaterThan(0.5);
+    expect(square(0.3).planting).toBeLessThan(1);
+    expect(square(0.5)).toMatchObject({ planting: 1, stage: 'young' });
+    expect(square(0.7).stage).toBe('adult');
+    expect(square(0.9).stage).toBe('grapes');
+    expect(showcaseGrounds(0.9).labels.vineyard).toMatch(/hrozny/);
+  });
+});
+
 describe('humno na ukázce staveb (production-chains.md – Humno)', () => {
   it('posuvník: stavba po fázích, výmlat se stohem, po výmlatu plný stoh', () => {
     const floorAt = (p: number) => showcaseGrounds(p).village.threshingFloors![0]!;

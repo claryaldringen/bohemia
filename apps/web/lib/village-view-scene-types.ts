@@ -250,6 +250,30 @@ export interface SceneVillage {
     }[];
   }[];
   /**
+   * Vinice po čtvercích (wine.md – Co hráč vidí; střed políčka a strana jako u sadu): průběh
+   * výsadby čtverce 0–1, vzhled keřů (mladé v 1. a 2. roce, dospělé, s hrozny od 1. 9. do
+   * sklizně – vineyard-look.ts) a svah ke slunci. Bez údaje žádné.
+   */
+  vineyards?: {
+    id: number;
+    /** Natočená mřížka vinice (fields.md – Natočené stavby); bez údaje mřížka krajiny. */
+    grid?: SquareGrid;
+    /** Opuštěná vinice – keře stojí, hrozny na nich nejsou. */
+    disused?: true;
+    squares: {
+      cell: TileCell;
+      x: number;
+      z: number;
+      size: number;
+      /** Natočení čtverce natočené vinice (rad); bez údaje 0. */
+      rotation?: number;
+      planting: number;
+      stage: 'young' | 'adult' | 'grapes';
+      /** Svah ke slunci (dvojnásobná úroda). */
+      sunny?: true;
+    }[];
+  }[];
+  /**
    * Stromy, keře a kameny vrstvy překážek, které ves odstranila (pole, obydlí, hřbitovy, sady) nebo
    * pokácela (pařez, později nálet) – id z vrstvy. Bez údaje žádné.
    */

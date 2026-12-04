@@ -446,6 +446,7 @@ export type ShowcaseGroundId =
   | 'field'
   | 'cemetery'
   | 'orchard'
+  | 'vineyard'
   | 'meadow'
   | 'plowing'
   | 'legumes'
@@ -495,6 +496,8 @@ export const SHOWCASE_GROUNDS: readonly ShowcaseGround[] = [
   ground('cemetery', 'Hřbitov', 4, 0, 2, 1),
   ground('orchard', 'Sad', 7, 0, 2, 2),
   ground('meadow', 'Louka na seno', 10, 0, 3, 2),
+  // vinice na svahu ke slunci (wine.md) – za loukou, 3 × 2 čtverce
+  ground('vineyard', 'Vinice', 14, 0, 3, 2),
   // vlevo od pole ob čtverec tři čtverce vedle sebe – spřežení se na souvratích otáčí za
   // okrajem pole a orba jde po čtvercích (řady podél x – z výchozí kamery z boku)
   ground('plowing', 'Orání', -4, 0, 3, 1),
@@ -864,6 +867,15 @@ export const ORCHARD_SHOWCASE_PHASES: readonly ShowcasePhase[] = [
   { label: 'dospělý sad s jablky', from: 0.9, to: 1 },
 ];
 
+/** Vinice: kůly, sazenice, mladé keře (2. rok), dospělé keře v létě, hrozny v září. */
+export const VINEYARD_SHOWCASE_PHASES: readonly ShowcasePhase[] = [
+  { label: 'zatloukání kůlů', from: 0, to: 0.2 },
+  { label: 'sázení révy ke kůlům', from: 0.2, to: 0.4 },
+  { label: 'mladé keře – 2. rok', from: 0.4, to: 0.6 },
+  { label: 'dospělá vinice v létě', from: 0.6, to: 0.8 },
+  { label: 'září – hrozny na keřích', from: 0.8, to: 1 },
+];
+
 function ramp(p: number, from: number, to: number): number {
   return Math.min(1, Math.max(0, (p - from) / (to - from)));
 }
@@ -1005,6 +1017,15 @@ export function showcaseGrounds(progress: number): {
       ? `${growing.label} – ${Math.min(TREE_GROWTH_YEARS, Math.floor(age) + 1)}. rok`
       : orchardPhase.label;
 
+  const vineyardPlanting = p >= VINEYARD_SHOWCASE_PHASES[2]!.from ? 1 : ramp(p, 0, 0.4);
+  const vineyardStage = (
+    p >= VINEYARD_SHOWCASE_PHASES[4]!.from
+      ? 'grapes'
+      : p >= VINEYARD_SHOWCASE_PHASES[3]!.from
+        ? 'adult'
+        : 'young'
+  ) as 'young' | 'adult' | 'grapes';
+
   // pole s luštěninami – osetý hrách prochází rokem jako pole obilí
   const legumeSquares = of('legumes').squares;
   const legumes = legumeSquares.map((square, i): SceneFieldPart => ({
@@ -1055,11 +1076,23 @@ export function showcaseGrounds(progress: number): {
           })),
         },
       ],
+      vineyards: [
+        {
+          id: 1,
+          squares: of('vineyard').squares.map((square) => ({
+            ...square,
+            planting: vineyardPlanting,
+            stage: vineyardStage,
+            sunny: true as const,
+          })),
+        },
+      ],
     },
     labels: {
       field: phaseAt(FIELD_SHOWCASE_PHASES, p).label,
       cemetery: cemeteryLabel,
       orchard: orchardLabel,
+      vineyard: phaseAt(VINEYARD_SHOWCASE_PHASES, p).label,
       meadow: hayLabel,
       plowing: PLOWING_LABEL,
       legumes: phaseAt(LEGUME_SHOWCASE_PHASES, p).label,
