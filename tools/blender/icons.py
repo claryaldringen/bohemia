@@ -6558,6 +6558,104 @@ for _kind in ("chancel", "apse", "rotunda", "basilica"):
     BUILD[f"kostel-{_kind}"] = (lambda k: lambda: icon_church(k))(_kind)
 
 
+# ------------------------------------------------------- mosty a mýto ----
+# Mosty (bridges.md) a mýto (markets.md – Mýto): dřevěný most na pilotách, kamenný klenutý most
+# přes dva oblouky a mince u kupeckého vozu.
+
+
+def river_scene(width=2.6):
+    """Louka s řekou napříč (osa X) – pozadí ikon mostů; most vede po ose Y."""
+    ground(7.6, mat("g", tex=f"{TEX}/grass-dirt.jpg", scale=0.25, tint=(0.8, 0.82, 0.6)), z=-0.02, fade=0.72)
+    water = bmesh.new()
+    box(water, (0.0, 0.0, 0.0), (16.0, width, 0.05))
+    to_obj(water, "water", mat("water", (0.16, 0.30, 0.34), 0.12))
+
+
+def icon_most():
+    """Dřevěný most: mostovka z prken na dvou řadách pilot přes řeku, zábradlí z kůlů a žerdí."""
+    river_scene(2.6)
+    wood, dark = bmesh.new(), bmesh.new()
+    length, width, top = 4.4, 1.15, 0.55
+    n = 18
+    for i in range(n):
+        y = -length / 2 + length * (i + 0.5) / n
+        box(wood, (0.0, y, top), (width, length / n * 0.92, 0.07))
+    for dx in (-width / 2 + 0.07, width / 2 - 0.07):
+        box(dark, (dx, 0.0, top - 0.1), (0.09, length, 0.11))
+        for k in range(5):
+            y = -length / 2 + 0.25 + (length - 0.5) * k / 4
+            cyl(dark, (dx, y, -0.5), (dx, y, top - 0.04), 0.075, 0.065, 8)
+        for k in range(7):
+            y = -length / 2 + 0.1 + (length - 0.2) * k / 6
+            cyl(wood, (dx, y, top), (dx, y, top + 0.5), 0.045, 0.04, 6)
+        box(wood, (dx, 0.0, top + 0.5), (0.07, length, 0.07))
+        box(wood, (dx, 0.0, top + 0.28), (0.05, length, 0.05))
+    for y in (-0.95, 0.95):  # příčné trámy pod mostovkou
+        box(dark, (0.0, y, top - 0.2), (width, 0.09, 0.09))
+    to_obj(wood, "deck", mat("wood", (0.46, 0.31, 0.17), 0.8, noise=60, bump=0.3))
+    to_obj(dark, "piles", mat("piles", (0.3, 0.2, 0.11), 0.85, noise=40, bump=0.4))
+    sun(az=-50, el=46)
+    camera([Vector((-1.2, -2.6, -0.2)), Vector((1.2, 2.6, 1.1))], az=62, el=30, margin=1.0)
+    return True
+
+
+def icon_most_kamenny():
+    """Kamenný most: dva klenuté oblouky na pilíři, líc z kamenných kvádrů, parapet po obou stranách."""
+    river_scene(3.4)
+    rng = random.Random(5)
+    stone = bmesh.new()
+    r, deck, width, half = 0.85, 1.12, 1.1, 2.4
+    arches = (-0.85, 0.85)
+    step = 0.24
+    cols = int(2 * half / step)
+    rows = int(deck / 0.22)
+    for ci in range(cols):
+        yc = -half + step * (ci + 0.5)
+        for ri in range(rows):
+            zc = 0.11 + 0.22 * ri
+            if any((yc - a) ** 2 + zc * zc < (r + 0.02) ** 2 for a in arches):
+                continue
+            for dx in (-width / 2 + 0.06, width / 2 - 0.06):
+                box(stone, (dx, yc + rng.uniform(-0.01, 0.01), zc), (0.12, step * 0.96, 0.2))
+    for a in arches:  # klenba mezi líci
+        m = 13
+        for i in range(m):
+            t = math.pi * (i + 0.5) / m
+            box(stone, (0.0, a + (r + 0.07) * math.cos(t), (r + 0.07) * math.sin(t)),
+                (width - 0.1, 0.3 * 0.9, 0.16), (t - math.pi / 2, 0, 0))
+    box(stone, (0.0, 0.0, deck + 0.04), (width, 2 * half, 0.1))
+    for dx in (-width / 2 + 0.07, width / 2 - 0.07):
+        box(stone, (dx, 0.0, deck + 0.27), (0.14, 2 * half, 0.36))
+    to_obj(stone, "stone", mat("stone", (0.6, 0.57, 0.5), 0.9, noise=50, bump=0.5))
+    road = bmesh.new()
+    box(road, (0.0, 0.0, deck + 0.1), (width - 0.26, 2 * half - 0.1, 0.03))
+    to_obj(road, "road", mat("road", (0.5, 0.42, 0.3), 0.95, noise=40))
+    sun(az=-50, el=46)
+    camera([Vector((-1.2, -2.6, -0.2)), Vector((1.2, 2.6, 1.6))], az=62, el=26, margin=1.0)
+    return True
+
+
+def icon_myto():
+    """Mýto: stříbrný denár stojící před kupeckým dvoukolákem (markets.md – Mýto a cesty karavan)."""
+    wood = bmesh.new()
+    two_wheel_cart(wood)
+    cart = to_obj(wood, "cart", mat("oak", (0.55, 0.37, 0.2), 0.8, noise=24, bump=0.3))
+    sacks = bmesh.new()
+    for x, y in ((-0.35, -0.15), (0.2, 0.2), (0.25, -0.25)):
+        blob(sacks, ((x, y, 1.05), (0, 0, 0)), (0.3, 0.26, 0.24), 12, 8)
+    sack = to_obj(sacks, "sacks", mat("sacks", (0.72, 0.62, 0.42), 0.95, noise=30))
+    coin = move(denar_objs(random.Random(8)), loc=(0.55, -1.15, 0.75), rot=(math.radians(82), 0, math.radians(-18)), scale=0.62)
+    hud_light(az=-45, el=42, strength=3.4)
+    sun(az=60, el=12, strength=1.1, color=(0.8, 0.88, 1.0))
+    camera(world_points([cart, sack] + coin), az=-28, el=22, margin=1.02)
+    return True
+
+
+BUILD["most"] = icon_most
+BUILD["most-kamenny"] = icon_most_kamenny
+RESOURCES["myto"] = icon_myto
+
+
 def backdrop(src, dst, size):
     """Tmavě hnědé pozadí s vinětou a zaoblenými rohy (jako portréty 0 A.D.) + scéna přes ně."""
     r = max(6, size // 12)

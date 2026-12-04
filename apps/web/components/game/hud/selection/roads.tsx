@@ -262,7 +262,7 @@ export function TollRow({
         <span className="flex items-center gap-1" tabIndex={0}>
           {arrow(-1, 'Snížit mýto')}
           <img
-            src="/icons/resources/coin.png"
+            src="/icons/resources/myto.png"
             alt=""
             width={20}
             height={20}
