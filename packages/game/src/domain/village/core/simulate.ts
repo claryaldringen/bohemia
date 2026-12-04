@@ -20,6 +20,7 @@ import { lodgeArrivalsDay } from '../people/lodge';
 import { lodgeLifeDay } from '../people/lodge-life';
 import { husbandryDay } from '../livestock/husbandry';
 import { cattlePlagueDay, keptCattlePens } from '../disasters/cattle-plague';
+import { plagueDay } from '../disasters/plague';
 import { askSmithDay } from '../livestock/smith-visit';
 import { arrangeMarriages } from '../people/marriage';
 import { askKinDay } from '../people/kin-match';
@@ -184,6 +185,9 @@ export function* advanceVillageSteps(
     morning.push(...marketDay(next, day));
     // úmrtí na rány z nájezdu (war.md – Ztráty) – nástupnictví po nich ještě týž den (`dynastyDay`)
     morning.push(...woundDeathsDay(next, day));
+    // mor (disasters.md – Mor): onemocnění, šíření mezi domácnostmi a úmrtí dne – za tržním dnem,
+    // ať se domácnost nakažená dnes rozstoná až zítra; úmrtí ves oplakává jako u pohrom
+    morning.push(...plagueDay(next, day));
     next.chronicle.push(...morning);
     // kdo zahynul na výpravě nebo ve válce a ves se to dozvěděla dnes, oplakává jako každé úmrtí
     // (happiness.md – Úmrtí; Martin 23. 11. 2026) – zajatí a odvedení v kronice `death` nemají

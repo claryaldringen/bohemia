@@ -44,14 +44,19 @@ export function awayFromWork(person: Pick<Person, 'away'>, day: number): boolean
 }
 
 /**
- * Je člověk dnes zraněný na lovu (wildlife.md – Nebezpečí pro lidi), nebo raněný ve válce (war.md
- * – Ztráty)? Nepracuje, necvičí, neloví ani nebojuje.
+ * Je člověk dnes zraněný na lovu (wildlife.md – Nebezpečí pro lidi), raněný ve válce (war.md
+ * – Ztráty), nebo nemocný morem (disasters.md – Mor)? Nepracuje, necvičí, neloví ani nebojuje, ale
+ * jí (`foodNeedPerDay`).
  */
 export function isInjured(
-  person: Pick<Person, 'injuredUntilDay' | 'woundedUntil'>,
+  person: Pick<Person, 'injuredUntilDay' | 'woundedUntil' | 'plagueUntil'>,
   day: number,
 ): boolean {
-  return (person.injuredUntilDay ?? 0) > day || (person.woundedUntil ?? 0) > day;
+  return (
+    (person.injuredUntilDay ?? 0) > day ||
+    (person.woundedUntil ?? 0) > day ||
+    (person.plagueUntil ?? 0) > day
+  );
 }
 
 /**

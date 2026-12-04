@@ -152,3 +152,37 @@ ves bez nich simuluje bit po bitu jako dřív. Typy v `types/types-contagion.ts`
   nic; seno jen na voly; ohrada 40 m od nakažené se nakazí i na seně, 120 m ne; den před příchodem
   drží; voli bez ohrady; vlna ze seedu; trh; v simulaci seno ubývá i v létě, dopočet po kouscích
   = vcelku, ves s mapou bez vlny rok bit po bitu jako ves bez nákaz.
+
+## Mor ve vsi
+
+`disasters/plague.ts` (disasters.md – Mor; Rozhodnutí plánu, body 7 a 8). Ves bez `plague` a bez
+vynucení (`disasters.override.plague`) nic nepočítá a stav nemění.
+
+- **Domácnost = obydlí** (`dwellingId`), ve kterém je dnes aspoň jeden člověk doma; kdo je pryč
+  (`isAway`), mor nechytí ani neroznese (návrh Clauda).
+- **`catchPlague(state, day, dwellingIds, source, fromName?)`** – nákaza skupinou lidí: domácnosti
+  onemocní zítra (`plague.sick[obydlí] = den + 1 + sickDays` – den onemocnění je `until − sickDays`);
+  nemocná ani uzdravená (`plague.done`) v tomtéž moru znovu ne. Ves bez moru dostane `plague`
+  a kroniku `plague` (odkud přišel); **zavřená ves** (`closed`) nic. Volají ji nositelé moru (Úlohy
+  6–11).
+- **`plagueHostDwelling(state, day)`** – hostitel tržního dne: domácnost ze seedu vsi a dne
+  (`'plague-host:' + den`), null bez lidí doma.
+- **`plagueDay(state, day)`** (ráno za `woundDeathsDay` – village-core.md, Pořadí práce dne):
+  vynucený mor dnes (onemocní hned, i v zavřené vsi; bez moru začne se `source: 'forced'`),
+  **uzdravení** (`until` ≤ den → `done`, lidem se smažou `plagueUntil` a `plagueDeathDay`),
+  **onemocnění** domácností s dnešním dnem onemocnění – obyvatelé doma `plagueUntil = until`
+  (nepracují, ale jedí – `isInjured`; village-people.md), každý zemře s šancí `deathChance` (hájení:
+  dospělí a starší 0, děti × `LUCKY_CHILD_DEATH_FACTOR`) v den ze seedu od zítřka do konce nemoci
+  (`plagueDeathDay`; proud `'plague:' + den + ':' + obydlí`, dva losy na člověka podle id), a
+  **šíření** – jeden los na každou zdravou domácnost (vlastní proud každé dvojice
+  `'plague-spread:' + den + ':' + z + ':' + na` – nezávisí na pořadí): středy obydlí do `nearM`
+  `nearChance`, jinak `farChance` (obydlí, které ještě nestojí, je daleko); nakažená onemocní zítra. Pak **úmrtí dne** – kronika `death`
+  s `cause: 'plague'`, pohřeb přes `bury` (kdo je pryč, ne), `plague.dead`; nástupnictví týž den
+  (`dynastyDay`), štěstí přes `morningDeaths`. **Konec**, když žádná domácnost není nemocná ani
+  nečeká na onemocnění – kronika `plague-ended` s mrtvými, klíč `delete`.
+- **Kalibrace** (`plague-calibration.test.ts`, Otázka 3): 9 domácností po 5 lidech (45), 200 seedů,
+  nákaza v hostiteli – mřížka obydlí po 15 m ≈ 15,1 mrtvých, po 60 m ≈ 4,9; `farChance` 0,1 zůstává.
+- **Test** (`plague.test.ts`): onemocnění zítra na 14 dní (nepracuje, jí, výrostek nepase), úmrtí
+  35 % uvnitř nemoci, přeskok do 30 m 50 % a dál 10 %, soused onemocní den po nákaze, uzdravená se
+  znovu nenakazí, konec s mrtvými, zavřená ves a vynucení, hájení, lidé pryč, dopočet po kouscích
+  = vcelku, ves bez moru beze změny.

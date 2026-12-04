@@ -821,6 +821,11 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
 - Kdo je pryč (`isAway`, jakýkoli druh – tažení, výjezd, uprchlík, posel…), se nekreslí doma u rodiny
   ani při práci: `sceneLord` ho vyřadí ze dvorku, cvičiště a jízdy, `ScenePerson.away` ho nechá v panelu a výběru,
   ale `DayRoster` mu doma nedá postavu.
+- **Nemocný morem** (`Person.plagueUntil`, `plagueDeathDay` – village-contagion.md, Mor ve vsi) je
+  pro jádro zraněný: `isInjured` čte i `plagueUntil`, takže nepracuje (`laborPerDay`), necvičí, neloví
+  ani nebojuje, ale jí (`foodNeedPerDay`); nemocný výrostek nepase, nepleje ani nehlídá
+  (`isYoungster`). **Úmrtí na mor** (`plagueDay`) – kronika `death` s `cause: 'plague'`, pohřeb přes
+  `bury` (kdo je pryč, ne), nástupnictví týž den (`dynastyDay`), štěstí přes `morningDeaths`.
 - Zraněný (`isInjured`, lov i válka; D79) zůstává doma stejnou cestou: `scenePersons` mu dá
   `ScenePerson.injured`, `sceneLord` ho vyřadí z rodiny dne (jako `isAway`), `DayRoster` a podkoní
   (`ride-grooms.ts`) ho nevezmou, `sceneDefense` (wildlife-view.ts) ho vyřadí z lovu dne a panel
