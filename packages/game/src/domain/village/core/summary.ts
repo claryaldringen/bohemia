@@ -95,6 +95,14 @@ import {
   villageApplesKg,
   villageOrchards,
 } from '../buildings/orchard';
+import {
+  squareExpectedWineL,
+  vineyardAgeYears,
+  vineyardAreaM2,
+  vineyardExpectedWineL,
+  vineyardYear,
+  villageVineyards,
+} from '../buildings/vineyard';
 import { ownedOxen } from '../people/belongings';
 import { ageGroup, ageYears, foodNeedPerDay, occupants } from '../people/people';
 import {
@@ -137,6 +145,7 @@ import type {
   SquareGrid,
   TileCell,
   VillageState,
+  Vineyard,
   Workshop,
   WorkshopActivity,
   RoadGrade,
@@ -239,6 +248,32 @@ export interface OrchardSummary {
   ageYears: number | null;
   /** Úroda nejbližší sklizně při plné sklizni (kg jablek). */
   expectedYieldKg: number;
+}
+
+/** Čtverec vinice pro panel – rok vinice, úroda nejbližšího vinobraní a svah ke slunci. */
+export interface VineyardSquareSummary {
+  cell: TileCell;
+  /** Rok vinice (1 = rok výsadby); dokud se sází, null. */
+  year: number | null;
+  /** Úroda nejbližšího vinobraní při plné sklizni (l vína). */
+  expectedYieldL: number;
+  /** Svah ke slunci – dvojnásobná úroda (wine.md – Jižní svah). */
+  sunny: boolean;
+}
+
+/** Vinice pro panel – plocha, svah ke slunci, stáří a odhad úrody (wine.md – Co hráč vidí). */
+export interface VineyardSummary {
+  id: number;
+  areaM2: number;
+  /** Plocha čtverců na svahu ke slunci (m²). */
+  sunnyM2: number;
+  squares: VineyardSquareSummary[];
+  /** Kolik čtverců už je vysazeno. */
+  plantedSquares: number;
+  /** Stáří v celých letech od výsadby; dokud se nic nevysadilo, null. */
+  ageYears: number | null;
+  /** Úroda nejbližšího vinobraní při plné sklizni (l vína); opuštěná vinice 0. */
+  expectedYieldL: number;
 }
 
 /**
@@ -566,6 +601,8 @@ export interface VillageSummary {
   deathsPerYear: number;
   /** Jabloňové sady v pořadí založení. */
   orchards: OrchardSummary[];
+  /** Vinice v pořadí založení (wine.md). */
+  vineyards: VineyardSummary[];
   /** Štěstí obyvatel (happiness.md). */
   happiness: HappinessSummary;
   /** Posvátná místa – ušetřené duby a háje, hotové modly a svatyně. */
@@ -1018,9 +1055,29 @@ export function summarizeVillage(
       ageYears: orchardAgeYears(o, day),
       expectedYieldKg: orchardExpectedYieldKg(o, day),
     })),
+    vineyards: villageVineyards(state).map((v) => vineyardSummary(v, day)),
     happiness: happinessSummary(state, day, diet.satiation, dietPoints, obstacles),
     sacred: sacredSummary(state, day, obstacles),
     crafts: craftsSummary(state, day, landscape),
+  };
+}
+
+/** Vinice pro panel – čtverce s rokem, úrodou a svahem ke slunci (wine.md – Co hráč vidí). */
+function vineyardSummary(vineyard: Vineyard, day: number): VineyardSummary {
+  const disused = vineyard.disusedDay !== undefined;
+  return {
+    id: vineyard.id,
+    areaM2: vineyardAreaM2(vineyard),
+    sunnyM2: vineyard.squares.reduce((sum, s) => sum + (s.sunny ? s.areaM2 : 0), 0),
+    squares: vineyard.squares.map((s) => ({
+      cell: s.cell,
+      year: s.plantedDay === null ? null : vineyardYear(s.plantedDay, day),
+      expectedYieldL: disused ? 0 : squareExpectedWineL(s, day),
+      sunny: s.sunny === true,
+    })),
+    plantedSquares: vineyard.squares.filter((s) => s.plantedDay !== null).length,
+    ageYears: vineyardAgeYears(vineyard, day),
+    expectedYieldL: vineyardExpectedWineL(vineyard, day),
   };
 }
 

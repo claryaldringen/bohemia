@@ -842,7 +842,9 @@ export function placer(ctx: Context, share: SceneLaborShare, count: number): Pla
       if (t.kind === 'road') return roadApples(ctx, t.id, count, 'planting');
       return t.kind === 'orchard' ? orchardPlanting(ctx, t.id, count) : none;
     case 'vine-plant':
-      // scéna vinice (úloha 15 plánu vína) – zatím bez místa výsadby
+    case 'vine-care':
+    case 'vintage':
+      // scéna vinice (úloha 15 plánu vína) – zatím bez místa výsadby, péče a vinobraní
       return none;
     case 'cemetery':
       return t.kind === 'cemetery' ? cemeteryFence(ctx, t.id) : none;

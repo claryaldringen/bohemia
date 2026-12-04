@@ -33,6 +33,7 @@ import { threshCrop } from '../fields/threshing';
 import { afterConstructions, type DayAllocation } from './labor';
 import type { HaulWork } from './labor-report';
 import { workOrchards } from '../buildings/orchard';
+import { workVineyards } from '../buildings/vineyard';
 import { guestLaborToday } from '../people/people';
 import { workExpeditions } from '../trade/trade';
 import { CARTS, CART_JOBS } from '../rules';
@@ -222,7 +223,7 @@ function recordTaskHaul(
 /**
  * Úlohy dne podle rozdělení práce (`allocation.taskAmounts`) v pořadí provedení
  * (`taskApplyOrder`): svoz vozy, polní práce s osivem ze zásob, výmlat, seč, porážka, obilné
- * jámy, hlídka polí, dospělý pasák a sady; humna, na kterých se dnes mlátilo, nechátrají.
+ * jámy, hlídka polí, dospělý pasák, vinice a sady; humna, na kterých se dnes mlátilo, nechátrají.
  */
 export function applyDayTasks(
   ctx: WorkDay,
@@ -300,6 +301,8 @@ export function applyDayTasks(
       payWatch(state, day, task.remaining, amount);
     } else if (task.name === 'herding') {
       adultHerded += amount;
+    } else if (task.name === 'vine-care' || task.name === 'vintage') {
+      workVineyards(state, amount);
     } else {
       workOrchards(state, amount);
     }

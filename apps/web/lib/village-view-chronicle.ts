@@ -1575,6 +1575,8 @@ export function chronicleText(event: ChronicleEvent, villageName: string, seed?:
       return `Lnu je na oděv málo – vytrhali ${formatInteger(event.kg)} kg z ${formatInteger(event.neededKg)} kg, které lidé potřebují.`;
     case 'apple-harvest':
       return `Sklizeň ovoce: ${formatInteger(event.kg)} kg.${stockSentence('Jablka', event.stock)}`;
+    case 'vintage':
+      return `Vinobraní: ${formatInteger(event.wineL)} l vína.`;
     case 'garden-harvest':
       // starší zápisy z doby lnu na zahrádkách nesou i len
       return event.flaxKg !== undefined

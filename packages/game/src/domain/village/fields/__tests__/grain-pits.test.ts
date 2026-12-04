@@ -584,6 +584,8 @@ describe('práce na jámách v rozdělení práce', () => {
           herding: 0,
           'orchard-care': 0,
           'orchard-harvest': 0,
+          'vine-care': 0,
+          vintage: 0,
         },
         taskAmounts: [2],
         common: 0,

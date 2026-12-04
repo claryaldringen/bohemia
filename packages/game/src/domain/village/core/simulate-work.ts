@@ -51,6 +51,7 @@ import {
 import { allocateDay, type DayAllocation, householdElders, type LaborTaskName } from './labor';
 import { laborDay, type AsideWork } from './labor-report';
 import { ORCHARD_TASK_NAMES, orchardWorkRemaining } from '../buildings/orchard';
+import { VINEYARD_TASK_NAMES, vineyardWorkRemaining } from '../buildings/vineyard';
 import { laborPerDay } from '../people/people';
 import { expeditionLaborToday } from '../trade/trade';
 import {
@@ -64,6 +65,7 @@ import {
   LABOR_PER_DAY,
   LATE_HARVEST_DAY,
   ORCHARD_WINDOWS,
+  VINEYARD_WINDOWS,
   WEEDING_CHILDREN,
   WINTER_THRESH_WINDOW,
   type DayWorkGroup,
@@ -340,6 +342,10 @@ export function dayWorkGroup(task: DayTask): DayWorkGroup {
       return 'apples';
     case 'orchard-care':
       return 'orchard-care';
+    case 'vintage':
+      return 'grapes';
+    case 'vine-care':
+      return 'vine-care';
     case 'slaughter':
       return 'slaughter';
     case 'watch':
@@ -355,8 +361,9 @@ export function dayWorkGroup(task: DayTask): DayWorkGroup {
  * Pořadí úloh dne v rozdělení práce (fields.md – Pořadí důležitosti polních prací a výmlat do
  * zimy; Martin 9. 11. 2026: „Je lepší za každou cenu sklidit to, co už vyrostlo, než začínat
  * pěstování úplně od začátku“): napřed skupina úlohy (`DAY_WORK_ORDER` – výmlat na dnešní jídlo,
- * žeň obilí, trhání lnu, nutná 1. seč, nutná otava, porážka, jablka, pletí, výmlat na osivo,
- * příprava půdy a setí, péče o sad, hlídka polí, výmlat, obilné jámy, dospělý pasák), v přípravě
+ * žeň obilí, trhání lnu, nutná 1. seč, nutná otava, porážka, jablka, vinobraní, pletí, výmlat na
+ * osivo, příprava půdy a setí, péče o sad, péče o vinici, hlídka polí, výmlat, obilné jámy, dospělý
+ * pasák), v přípravě
  * půdy orba rádlem první (oxen.md – Orba má přednost; Martin 24. 10. 2026: „Co může být
  * přednějšího než orba?“ – spřežení potřebuje jen oráče, jinak voli stojí), pak nejbližší konec
  * okna, přednost (`tie`) a pořadí úloh.
@@ -614,6 +621,13 @@ function villageDayTasks(ctx: WorkDay): DayTask[] {
   if (orchard) {
     const tie = orchard.name === ORCHARD_TASK_NAMES.harvest ? 0 : 2;
     dayTasks.push({ ...orchard, tie, rank: 0 });
+  }
+  // vinice (wine.md – Práce a úroda): vinobraní hned za jablky, před setím ozimu (Martin 3. 12.
+  // 2026: „ano“), péče hned za péčí o sad – vlastní skupiny `DAY_WORK_ORDER`
+  const vineyard = vineyardTask(state, day);
+  if (vineyard) {
+    const tie = vineyard.name === VINEYARD_TASK_NAMES.vintage ? 0 : 2;
+    dayTasks.push({ ...vineyard, tie, rank: 0 });
   }
   // seč (oxen.md – Seno, dvě seče): nutné seno (dnešní stádo) 1. seče i otavy za žní obilí
   // a trháním lnu, před jablky, pletím, orbou a setím i výmlatem (fields.md – Pořadí důležitosti
@@ -1093,4 +1107,17 @@ export function orchardTask(
   const end = windowEndOf(ORCHARD_WINDOWS[work.task], dateOfDayIndex(day).month);
   if (end === null) return null;
   return { name: ORCHARD_TASK_NAMES[work.task], remaining, end };
+}
+
+/** Sezónní práce ve vinicích dnes (péče, nebo vinobraní) s koncem okna pro pořadí; jinak null. */
+export function vineyardTask(
+  state: VillageState,
+  day: number,
+): { name: LaborTaskName; remaining: number; end: number } | null {
+  const work = state.vineyardWork;
+  const remaining = vineyardWorkRemaining(work);
+  if (!work || remaining <= 0) return null;
+  const end = windowEndOf(VINEYARD_WINDOWS[work.task], dateOfDayIndex(day).month);
+  if (end === null) return null;
+  return { name: VINEYARD_TASK_NAMES[work.task], remaining, end };
 }

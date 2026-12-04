@@ -61,6 +61,7 @@ import { dayChores } from './day-chores';
 import { planVillagers } from './morning-water';
 import { daylightFactor, monthDaylight } from './daylight';
 import { orchardWorkRemaining } from '../buildings/orchard';
+import { vineyardWorkRemaining } from '../buildings/vineyard';
 import { laborPerDay } from '../people/people';
 import { dailyMinPerHousehold, woodToolsLaborFactor } from './productivity';
 import {
@@ -741,7 +742,7 @@ export function lordHelpDay(
   if (harvest) {
     // v září žeň jaře, kterou srpen nedosklidil (fields.md – Žeň jaře i v září)
     const load = {
-      ...cropLoadOf(planLoad(season, orchardHarvestLoad(state))),
+      ...cropLoadOf(planLoad(season, autumnFruitLoad(state))),
       september: lateHarvestRemaining(state),
     };
     putShares(season, 'lordHelp', lordHarvestHelp(load, village, withLord));
@@ -798,7 +799,7 @@ function sowingHelpWork(
   teams: SowingCapacity['plough'],
 ): { load: SowingLoad; seedKg: number } {
   const season = state.season;
-  const load = planLoad(season, orchardHarvestLoad(state));
+  const load = planLoad(season, autumnFruitLoad(state));
   let seedKg = 0;
   if (!season) return { load, seedKg };
   const pool = seedForSowingKg(state, day);
@@ -1237,6 +1238,17 @@ export function ploughPairsForRotation(
 export function orchardHarvestLoad(state: VillageState): number {
   const work = state.orchardWork;
   return work?.task === 'harvest' ? orchardWorkRemaining(work) : 0;
+}
+
+/**
+ * Zbývající sklizeň jablek a vinobraní (září–říjen – obojí jde před setím ozimu, wine.md – Práce
+ * a úroda) – zátěž podzimních oken (`planLoad`). Ves bez vinobraní jen jablka.
+ */
+export function autumnFruitLoad(state: VillageState): number {
+  const apples = orchardHarvestLoad(state);
+  const work = state.vineyardWork;
+  const vintage = work?.task === 'vintage' ? vineyardWorkRemaining(work) : 0;
+  return vintage > 0 ? apples + vintage : apples;
 }
 
 /** Do kdy platí okno bonusu úrodnosti lesa vymýceného v den `day`. */

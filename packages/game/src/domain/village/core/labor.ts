@@ -1,7 +1,7 @@
 import { ageGroup } from '../people/people';
 import { dailyMinPerHousehold } from './productivity';
 import { DAY_CHORES, LABOR_PER_DAY, WATER_FETCHING, WEEDING_WOMEN } from '../rules';
-import type { Dwelling, OrchardTaskName, Person, TaskName } from '../types';
+import type { Dwelling, OrchardTaskName, Person, TaskName, VineyardTaskName } from '../types';
 
 /**
  * Skladba denního minima domácností podle období (population.md – Skladba dne podle ročního
@@ -32,13 +32,21 @@ export const HARVEST_CHORES: DayChores = Object.freeze({
 
 /**
  * Sezónní práce v rozdělení práce vsi – polní (fields.md), orba rádlem, seč sena (oxen.md),
- * porážka a uzení (diet.md), v sadech (orchard.md) a ukládání zrna do obilných jam
+ * porážka a uzení (diet.md), v sadech (orchard.md), ve vinicích (wine.md) a ukládání zrna do obilných jam
  * (production-chains.md – Obilné jámy). Práce se zvířaty a domácí výroba jdou bokem
  * (population.md – Práce): dojí a krmí ženy, pasou výrostci, domácí výrobu obstarají ženy. Ves
  * bez výrostků pase dospělým z práce vsi (`herding` – diet.md, Pasáci, Dospělý pasák).
  */
 export type LaborTaskName =
-  TaskName | OrchardTaskName | 'plough' | 'mow' | 'slaughter' | 'grain-pit' | 'watch' | 'herding';
+  | TaskName
+  | OrchardTaskName
+  | VineyardTaskName
+  | 'plough'
+  | 'mow'
+  | 'slaughter'
+  | 'grain-pit'
+  | 'watch'
+  | 'herding';
 
 /**
  * Lehčí polní práce, které smějí dělat i ženy řemeslníků (crafts.md – Kdo dělá řemeslo; Martin
@@ -372,6 +380,8 @@ export function allocateDay(input: DayAllocationInput): DayAllocation {
     herding: 0,
     'orchard-care': 0,
     'orchard-harvest': 0,
+    'vine-care': 0,
+    vintage: 0,
   };
   // lehká práce žen řemeslníků – jen na lehké úlohy, napřed ta, pak obecná kapacita
   let lightLeft = Math.max(0, (input.light ?? 0) * outdoor);

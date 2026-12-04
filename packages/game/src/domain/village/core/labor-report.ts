@@ -5,6 +5,7 @@ import { horsePens, horsesInPlaces, penHorses } from '../livestock/horses';
 import type { GrainPitDay } from '../fields/grain-pits';
 import type { DayAllocation, LaborTaskName } from './labor';
 import { villageOrchards } from '../buildings/orchard';
+import { squareVineCareWork, squareVintageWork, villageVineyards } from '../buildings/vineyard';
 import { NO_CRAFTS, harvestCarryShare } from './productivity';
 import { CHURCH_WORK_CRAFT, ROAD_APPLES, SMITH_SUPPLY } from '../rules';
 import { mowingSquaresWorked } from '../livestock/hay';
@@ -183,7 +184,8 @@ const FIELD_ACTIVITIES: readonly LaborTaskName[] = ['reclaim', 'dig', 'sow', 'we
  * na díly, přes které dnes práce postoupila (čelo práce – field-progress.ts), sečtené po polích
  * s id těch dílů v cíli; sklizeň na žeň a odnos podle sazeb (fields.md), výmlat na hotová humna
  * rovným dílem (nosí se k nim snopy a odnáší zrno – production-chains.md, Humno), nouzový výmlat
- * na udusané zemi u vsi. Sezónní práce v sadech podle plochy vysazených čtverců.
+ * na udusané zemi u vsi. Sezónní práce v sadech podle plochy vysazených čtverců, ve vinicích podle
+ * práce čtverců.
  */
 export function laborDay(state: VillageState, day: number, work: DayWork): LaborDay {
   const book = shareBook(work);
@@ -192,6 +194,7 @@ export function laborDay(state: VillageState, day: number, work: DayWork): Labor
   threshShares(state, work.threshing, allocation.tasks.thresh, book.add);
   pitAndMowShares(book, state, work);
   orchardAndVillageShares(book, state, allocation);
+  vineyardShares(book, state, day, allocation);
   for (const repair of work.repairs) {
     book.add('repair', { kind: 'dwelling', id: repair.dwellingId }, repair.manDays);
   }
@@ -405,6 +408,36 @@ function orchardAndVillageShares(
     .filter((o) => o.target.kind === 'orchard')
     .sort((a, b) => b.share - a.share)[0]?.target;
   book.haulTo('apples', orchardTarget ?? null);
+}
+
+/**
+ * Sezónní práce vinic po vinicích (wine.md – Práce a úroda): péče podle práce péče čtverců,
+ * vinobraní podle práce vinobraní (mladá vinice nesklízí); opuštěná vinice se neošetřuje ani
+ * nesklízí (Rozhodnutí plánu, bod 11). Ves bez vinice nic.
+ */
+function vineyardShares(
+  book: ShareBook,
+  state: VillageState,
+  day: number,
+  allocation: DayWork['allocation'],
+): void {
+  const tended = villageVineyards(state).filter((v) => v.disusedDay === undefined);
+  if (tended.length === 0) return;
+  for (const task of ['vine-care', 'vintage'] as const) {
+    const manDays = allocation.tasks[task];
+    if (manDays <= 0) continue;
+    const weights = tended.map((v) =>
+      v.squares.reduce(
+        (sum, s) => sum + (task === 'vintage' ? squareVintageWork(s, day) : squareVineCareWork(s)),
+        0,
+      ),
+    );
+    const total = weights.reduce((sum, w) => sum + w, 0);
+    if (total <= 0) continue;
+    tended.forEach((v, i) => {
+      book.add(task, { kind: 'vineyard', id: v.id }, (manDays * weights[i]!) / total);
+    });
+  }
 }
 
 /** Denní minimum vsi, domácností dílen a dvorce bez posádky vozu pro vodu; péče o koně a kování. */

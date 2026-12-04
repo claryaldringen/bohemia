@@ -368,7 +368,9 @@ export const CROP_ORDER: readonly Crop[] = ['flax', 'winter', 'legume', 'spring'
  * se nežne ani neseče – tam zůstává hned za výmlatem na jídlo; dřív porážka hned za výmlatem na
  * jídlo i v létě), výmlat na osivo (THRESHING.seedDays – ve snopech zrno na setí není) před
  * přípravou půdy, péče o sad za přípravou půdy, obilné jámy (zrno z výmlatu) a dospělý pasák za
- * výmlatem. Stavby a opravy až po všech úlohách dne (Osevní postup po dílech, bod 3).
+ * výmlatem. Vinobraní hned za jablky – před pletím, výmlatem na osivo a setím ozimu (wine.md – Práce
+ * a úroda; Martin 3. 12. 2026: „ano“), péče o vinici hned za péčí o sad (plán vína, Rozhodnutí
+ * plánu, bod 3). Stavby a opravy až po všech úlohách dne (Osevní postup po dílech, bod 3).
  */
 export const DAY_WORK_ORDER = [
   'food-thresh',
@@ -378,10 +380,12 @@ export const DAY_WORK_ORDER = [
   'aftermath',
   'slaughter',
   'apples',
+  'grapes',
   'weeding',
   'seed-thresh',
   'tillage',
   'orchard-care',
+  'vine-care',
   'watch',
   'thresh',
   'grain-pit',

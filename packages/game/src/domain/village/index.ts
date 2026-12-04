@@ -554,8 +554,18 @@ export { beesFlying } from './wares/wares';
 export {
   isVineyardPlanted,
   plantVineyard,
+  pressedWineL,
+  squareExpectedWineL,
+  squareVineCareWork,
+  squareVintageWork,
+  squareWineL,
   villageVineyards,
   villageWineL,
+  vineyardAgeYears,
+  vineyardExpectedWineL,
   vineyardPlantingCost,
   vineyardPlantingNeed,
+  vineyardWorkRemaining,
+  vineyardYear,
+  vineyardYieldShare,
 } from './buildings/vineyard';

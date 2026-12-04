@@ -208,6 +208,8 @@ describe('práce opravy', () => {
           herding: 0,
           'orchard-care': 0,
           'orchard-harvest': 0,
+          'vine-care': 0,
+          vintage: 0,
         },
         taskAmounts: [],
         dailyMin: 0,

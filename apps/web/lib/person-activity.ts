@@ -436,6 +436,10 @@ function shareText(
       return t.kind === 'road' ? 'sází jabloně u cesty' : 'sází jabloně';
     case 'vine-plant':
       return 'sází vinici';
+    case 'vine-care':
+      return 'stará se o vinici';
+    case 'vintage':
+      return 'sbírá hrozny';
     case 'cemetery':
       return 'staví plot hřbitova';
     case 'repair':

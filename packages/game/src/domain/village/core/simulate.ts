@@ -34,6 +34,7 @@ import { settleSowingSeed } from '../fields/seed';
 import { seedReserveDay } from '../fields/seed-reserve';
 import { sacredOakEvents } from '../people/sacred-life';
 import { orchardSeasonDay } from '../buildings/orchard';
+import { vineyardSeasonDay } from '../buildings/vineyard';
 import { fruitEatenUntilRotKg } from '../buildings/fruit-target';
 import {
   inLuckyYears,
@@ -365,6 +366,8 @@ function storesAndHerdsDay(
     }
     state.chronicle.push(event);
   }
+  // vinice: péče (1. 3.–31. 8.), vinobraní (1. 9.–31. 10.) a jeho konec (wine.md – Práce a úroda)
+  state.chronicle.push(...vineyardSeasonDay(state, day));
   // zarůstání přílohu (1. 11., před porážkou – stáda jsou ještě letní): díly, které se nespásly
   // ani neposekly, zarůstají, les z pole vypadne (fields.md – Zarůstání)
   state.chronicle.push(...overgrowthDay(state, day, obstacles ?? landscape));

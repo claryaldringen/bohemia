@@ -102,6 +102,7 @@ export interface SowingCapacity {
  * a orba).
  */
 export interface SowingLoad {
+  /** Sklizeň jablek a vinobraní na podzim (`autumnFruitLoad`). */
   orchardAutumn: number;
   winter: PartWork;
   spring: PartWork;
@@ -127,7 +128,10 @@ function remaining(work: CropWork | undefined): PartWork {
   return rest;
 }
 
-/** Zátěž z rozběhnutého plánu (zbytek práce ozimu, jaře, luštěnin a lnu) a ze sklizně jablek. */
+/**
+ * Zátěž z rozběhnutého plánu (zbytek práce ozimu, jaře, luštěnin a lnu) a ze sklizně jablek
+ * a vinobraní.
+ */
 export function planLoad(plan: FarmSeason | null, orchardAutumn: number): SowingLoad {
   return {
     orchardAutumn,

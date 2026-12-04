@@ -557,6 +557,8 @@ export type ChronicleEvent = { day: number } & (
   | { kind: 'harvest'; kg: number; crop?: Crop; stock?: HarvestStock }
   /** Konec sklizně jablek (1. 11.) – kolik kg se sklidilo. */
   | { kind: 'apple-harvest'; kg: number; stock?: HarvestStock }
+  /** Konec vinobraní (1. 11.) – kolik litrů vína přibylo (wine.md – Práce a úroda). */
+  | { kind: 'vintage'; wineL: number }
   /**
    * Sklizeň zahrádek u obydlí (31. 7. – fields.md, Zahrádka u obydlí): souhrn za ves – kg čistých
    * luštěnin (do zásoby luštěnin); `flaxKg` – třený len jen v zápisech z doby lnu na zahrádkách
@@ -1045,6 +1047,9 @@ export type LaborActivity =
   /** Sezónní práce v sadech (orchard.md). */
   | 'orchard-care'
   | 'orchard-harvest'
+  /** Sezónní práce ve vinicích – péče a vinobraní s lisováním (wine.md – Práce a úroda). */
+  | 'vine-care'
+  | 'vintage'
   /** Společná práce do staveb: stavba obydlí, kácení jeho dřeva, zakládání pole, výsadba sadu, hřbitov. */
   | 'build'
   /** Stavba ohrady a výroba rádla (oxen.md). */

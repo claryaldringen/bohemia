@@ -11,7 +11,7 @@ import {
   type SquaresVillage,
 } from '../placement/squares';
 import { orchardSquareCenter, squareCareWork, squareHarvestWork, squareYieldKg } from './orchard';
-import { vineyardAreaM2 } from './vineyard';
+import { squareSeasonWork } from './vineyard';
 import { partCenter } from '../forest/forest-clearing';
 import { TAKEN_LAND_MIN_SHARE, TAKEN_LAND_TREE_M2 } from '../rules';
 import type {
@@ -741,11 +741,6 @@ function shrinkVineyards(
 ): Map<number, number> {
   const loss = new Map<number, number>();
   if (!state.vineyards) return loss;
-  // plocha všech vinic před zmenšením – podíl čtverce na sezónní práci (`shrinkVineyardWork`)
-  const totalM2 = state.vineyards.reduce((sum, v) => sum + vineyardAreaM2(v), 0);
-  const base = state.vineyardWork
-    ? { required: state.vineyardWork.required, yieldL: state.vineyardWork.yieldL }
-    : null;
   for (const vineyard of state.vineyards) {
     const kept: VineyardSquare[] = [];
     for (const square of vineyard.squares) {
@@ -756,7 +751,10 @@ function shrinkVineyards(
         kept.push(square);
         continue;
       }
-      if (base) shrinkVineyardWork(state, base, lost / totalM2);
+      // opuštěná vinice se neošetřuje ani nesklízí – v sezónní práci není
+      if (vineyard.disusedDay === undefined) {
+        shrinkVineyardWork(state, square, lost / square.areaM2, day);
+      }
       loss.set(vineyard.id, (loss.get(vineyard.id) ?? 0) + lost);
       if (left <= 0) {
         handOverObstacles(state, square, day, orchardSquareCenter(vineyard, square));
@@ -790,21 +788,21 @@ function shrinkVineyards(
 }
 
 /**
- * Rozběhnutá sezónní práce ve vinicích (péče, vinobraní) přijde o podíl zabrané plochy (`cut` =
- * zabraná plocha ÷ plocha všech vinic před zmenšením) – potřebná práce i úroda vína ubudou
- * úměrně, hotový podíl zůstane (sklizené víno už je v zásobách). `base` je práce před zmenšením
- * (více čtverců se odečte aditivně). Podíl dle plochy je přiblížení: `VineyardWork` nenese rozpis
- * po čtvercích a svah ke slunci se tu neváží (návrh Clauda).
+ * Rozběhnutá sezónní práce ve vinicích (péče, vinobraní) přijde o zabraný podíl čtverce (`share`)
+ * – potřebná práce i úroda vína ubudou o díl čtverce (`squareSeasonWork` – i svah ke slunci a rok
+ * vinice), hotový podíl zůstane (vylisované víno už je v zásobách). Jako sad (`shrinkOrchardWork`).
  */
 function shrinkVineyardWork(
   state: VillageState,
-  base: { required: number; yieldL: number },
-  cut: number,
+  square: VineyardSquare,
+  share: number,
+  day: number,
 ): void {
   const work = state.vineyardWork;
   if (!work || work.required <= 0) return;
+  const part = squareSeasonWork(work, square, day);
   const progress = Math.min(1, work.done / work.required);
-  work.required = Math.max(0, work.required - cut * base.required);
+  work.required = Math.max(0, work.required - share * part.required);
   work.done = progress * work.required;
-  work.yieldL = Math.max(0, work.yieldL - cut * base.yieldL);
+  work.yieldL = Math.max(0, work.yieldL - share * part.yieldL);
 }

@@ -80,6 +80,9 @@ export const WOMEN: Record<LaborActivity, number> = {
   snare: 0.3,
   'orchard-care': 0.3,
   'orchard-harvest': 0.6,
+  // vinice (wine.md) – péče jako sad, vinobraní jako česání jablek
+  'vine-care': 0.3,
+  vintage: 0.6,
   build: 0.15,
   pen: 0.15,
   fell: 0.05,

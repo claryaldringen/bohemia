@@ -25,7 +25,7 @@ import { HAY_WORK_PER_HA, TAKEN_LAND_MIN_SHARE } from '../../rules';
 import { advanceVillage } from '../../core/simulate';
 import type { ChronicleEvent, CropWork, TileCell, VillageState } from '../../types';
 import { foundVineyard } from '../../core/actions';
-import { villageVineyards } from '../vineyard';
+import { squareVintageWork, squareWineL, villageVineyards } from '../vineyard';
 import { logsFromClearedTrees } from '../../forest/wood';
 import {
   createCropWork,
@@ -611,16 +611,26 @@ describe('giveWayToBuilding – vinice', () => {
     ]);
   });
 
-  it('částečný zábor zmenší čtverec i výsadbu a sezónní práci úměrně; jiná stavba než obydlí nic', () => {
+  it('částečný zábor zmenší čtverec i výsadbu a sezónní práci o díl čtverce; jiná stavba než obydlí nic', () => {
     const s = planted(block(2, 5, 2, 1));
-    s.vineyardWork = { task: 'vintage', required: 10, done: 5, yieldL: 800 };
+    // vysazená vinice v plné úrodě, zabíraný čtverec na svahu ke slunci (dvojnásob práce i vína)
+    const squares = villageVineyards(s)[0]!.squares;
+    for (const q of squares) q.plantedDay = FOUNDED - 6 * 366;
+    squares[0]!.sunny = true;
+    const [taken, kept] = [squares[0]!, squares[1]!];
+    const takenWork = squareVintageWork(taken, FOUNDED);
+    const takenWine = squareWineL(taken, FOUNDED);
+    const required = takenWork + squareVintageWork(kept, FOUNDED);
+    const yieldL = takenWine + squareWineL(kept, FOUNDED);
+    expect(takenWine).toBeCloseTo(2 * squareWineL(kept, FOUNDED), 9);
+    s.vineyardWork = { task: 'vintage', required, done: required / 2, yieldL };
     giveWayToBuilding(s, FOUNDED, [{ cell: { x: 2, y: 5 }, areaM2: CELL / 4, cellAreaM2: CELL }]);
     const square = villageVineyards(s)[0]!.squares[0]!;
     expect(square.areaM2).toBeCloseTo(CELL * 0.75, 9);
-    // zabrána osmina plochy obou čtverců (CELL / 4 ze 2 × CELL)
-    expect(s.vineyardWork.required).toBeCloseTo(10 * (1 - 1 / 8), 9);
-    expect(s.vineyardWork.done).toBeCloseTo(5 * (1 - 1 / 8), 9);
-    expect(s.vineyardWork.yieldL).toBeCloseTo(800 * (1 - 1 / 8), 9);
+    // zabrána čtvrtina čtverce – práce i víno ubudou o čtvrtinu jeho dílu, hotový podíl zůstane
+    expect(s.vineyardWork.required).toBeCloseTo(required - takenWork / 4, 9);
+    expect(s.vineyardWork.done).toBeCloseTo((required - takenWork / 4) / 2, 9);
+    expect(s.vineyardWork.yieldL).toBeCloseTo(yieldL - takenWine / 4, 9);
     const other = planted(block(2, 5, 2, 1));
     giveWayToBuilding(other, FOUNDED, [whole({ x: 2, y: 5 })], 'pen');
     expect(villageVineyards(other)[0]!.squares).toHaveLength(2);

@@ -333,6 +333,8 @@ export interface CraftCoverage {
 }
 /** Sezónní práce v sadech (orchard.md) – v rozdělení práce vedle polních prací. */
 export type OrchardTaskName = 'orchard-care' | 'orchard-harvest';
+/** Sezónní práce ve vinicích (wine.md – Práce a úroda) – péče a vinobraní v rozdělení práce. */
+export type VineyardTaskName = 'vine-care' | 'vintage';
 /** Práce jedné plodiny v ročním plánu – díly, potřebné a odvedené člověkodny po úlohách. */
 export interface CropWork {
   /**

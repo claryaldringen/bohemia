@@ -7,7 +7,7 @@ import { dayPartLosses } from '../disasters/disasters';
 import { partYearWork, type PartYearWork } from './field-progress';
 import { effectiveFertility, isWeedFree } from './fields';
 import { CROP_WINDOWS } from '../rules';
-import { orchardHarvestLoad, sowingCapacity } from '../core/simulate-plan';
+import { autumnFruitLoad, sowingCapacity } from '../core/simulate-plan';
 import {
   SOWING_CAPACITY_WINDOWS,
   augustOverflow,
@@ -116,7 +116,7 @@ function seasonShortfalls(
   if (!season) return {};
   // v září i žeň jaře, kterou srpen nedosklidil (fields.md – Žeň jaře i v září)
   const load = {
-    ...cropLoadOf(planLoad(season, orchardHarvestLoad(state))),
+    ...cropLoadOf(planLoad(season, autumnFruitLoad(state))),
     september: lateHarvestRemaining(state),
   };
   // jako `lordHelpDay` – orba jaře; rok bez jaře podle ozimu
