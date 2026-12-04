@@ -30,7 +30,8 @@ import { peopleWanted } from './market-people';
 import { emigrantGroups } from './people-trade';
 import { offeredSlaveIds } from './slaves';
 import { villageGoodStock } from './trade';
-import { communionNeedL, wineYearNeedL } from './wine-need';
+import { coinPriceOf } from './market-prices';
+import { communionPurchaseL, wineYearNeedL } from './wine-need';
 
 /** Tolerance proti chybám desetinných čísel. */
 const EPSILON = 1e-9;
@@ -131,11 +132,13 @@ export function marketStance(
   }
 
   // víno: nad roční potřebu (pití + přijímání) nabízí, shání jen chybějící víno na rok přijímání
-  // v kostele s knězem (wine.md – Obchod; Rozhodnutí plánu, bod 8); ves bez vína a bez kostela
-  // nic z toho nemá
+  // v kostele s knězem (wine.md – Obchod; Rozhodnutí plánu, bod 8) – za celé mince, kolik litrů za
+  // ně dá cena vína na trhu vsi (Martin 4. 12. 2026 – `communionPurchaseL`); ves bez vína a bez
+  // kostela nic z toho nemá
   const wine = state.wineL ?? 0;
   if (wine > 0) give('wine', Math.floor(wine - wineYearNeedL(state, day) + EPSILON));
-  want('wine', Math.ceil(communionNeedL(state) - wine - EPSILON));
+  const market = state.market;
+  want('wine', communionPurchaseL(state, coinPriceOf(market?.prices, market?.level ?? 1, 'wine')));
 
   // dobytek: krávy a voli nad chovné jádro, chybějící krávy a vycvičení voli
   const cattle = cattleSpare(state, day);

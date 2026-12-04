@@ -3,6 +3,7 @@ import { DAIRY } from '../livestock/dairy';
 import { rationShares, type HungerSplit } from '../people/hunger-groups';
 import { HONEY } from '../rules/rules-wares';
 import { HUNGER_PRIORITY } from '../rules/rules-people';
+import { WINE } from '../rules/rules-wine';
 import type { DietDay } from '../types';
 import {
   DIET,
@@ -12,6 +13,7 @@ import {
   meatEnergy,
   meatHappiness,
   nothingEaten,
+  wineEnergy,
   type Eaten,
 } from './diet';
 
@@ -21,8 +23,8 @@ import {
 // (příděl nad životním minimem – `rationShares`; Martin 18. 11. 2026: „Elita sice bude mít víc
 // jídla, ale pouze pokud to neohrozí životní minimum pro poddané“) a čím se příděl naplní – ovoce
 // a pevný příděl medu všem stejně (Martin 18. 11. 2026 „ok“ na doporučení, ať je dostanou všichni
-// stejně, i sytá elita), ostatní jídlo v pořadí napřed vrstva 1, pak 2, 3 a 4. Množství snědeného
-// se tím nemění.
+// stejně, i sytá elita), ostatní jídlo v pořadí napřed vrstva 1, pak 2, 3 a 4. Víno má každá vrstva
+// to, co v ní lidé vypili (`drinkWine` – wine.md, K čemu víno je). Množství snědeného se tím nemění.
 
 /** Jídlo dne po vrstvách (rod vojvody, mistři huti, řemeslníci a učni, zbytek vsi). */
 export interface TierMeal {
@@ -39,6 +41,8 @@ export interface DietHappiness {
   readonly fruit: number;
   readonly meat: number;
   readonly honey: number;
+  /** Víno +2 každému, kdo dnes pil (wine.md – K čemu víno je); chybí = nikdo nepil. */
+  readonly wine?: number;
 }
 
 /** Úroveň jídla – energie snědeného vsi a připsání dílu vrstvě. */
@@ -219,6 +223,29 @@ function levelTakes(
 }
 
 /**
+ * Víno napřed (mutuje vrstvy a `room`): každá vrstva má, co v ní lidé dnes vypili (`wine` – litry
+ * po skupinách z `drinkWine`), ne rovným dílem ani v pořadí; energie vína ubere zbytek přídělu
+ * vrstvy. Bez rozpisu po skupinách celé nejnižší vrstvě s potřebou (`sink`).
+ */
+function wineTakes(
+  eaten: Eaten,
+  wine: readonly number[] | undefined,
+  tiers: Eaten[],
+  room: number[],
+  sink: number,
+): void {
+  const litres = Math.max(0, eaten.wineL ?? 0);
+  const total = (wine ?? []).reduce((sum, l) => sum + Math.max(0, l), 0);
+  tiers.forEach((tier, t) => {
+    const share = total > 0 ? Math.max(0, wine?.[t] ?? 0) / total : t === sink ? 1 : 0;
+    const l = litres * share;
+    if (!(l > 0)) return;
+    tier.wineL = (tier.wineL ?? 0) + l;
+    room[t] = Math.max(0, (room[t] ?? 0) - wineEnergy(l));
+  });
+}
+
+/**
  * Rozdělí snědené vsi `eaten` mezi vrstvy s potřebami `split` (diet.md – Kdo dostane co).
  * 1. Příděl: poměr energie snědeného k potřebě všech vrstev (nad potřebou se ořízne na 1) –
  *    `rationShares`: dosyta všichni, nad životním minimem `minimum` (75 %, v dlouhém hladu příděl
@@ -226,12 +253,14 @@ function levelTakes(
  *    všichni stejný podíl své potřeby.
  * 2. Čím se naplní: úrovně jídla (`LEVELS`) – ovoce a pevný příděl medu všem stejně podle potřeby
  *    (i sytým, nejvýš do přídělu), ostatní po vrstvách 0 → 3 do zbytku přídělu. Vrstva bez potřeby
- *    nic nesní a má plnou energii.
+ *    nic nesní a má plnou energii. Víno napřed – každá vrstva, co v ní lidé vypili (`wine` – litry
+ *    po skupinách, `WineDrink.byGroup`; `wineTakes`).
  */
 export function tierMeal(
   split: Pick<HungerSplit, 'needs' | 'proteinNeeds'>,
   eaten: Eaten,
   minimum: number = HUNGER_PRIORITY.minimumShare,
+  wine?: readonly number[],
 ): TierMeal {
   const needs = split.needs.map((need) => Math.max(0, need));
   const total = needs.reduce((sum, need) => sum + need, 0);
@@ -241,6 +270,7 @@ export function tierMeal(
   let sink = needs.length - 1;
   while (sink > 0 && (needs[sink] ?? 0) <= 0) sink--;
   const tiers = needs.map(() => nothingEaten());
+  if ((eaten.wineL ?? 0) > 0) wineTakes(eaten, wine, tiers, room, sink);
   for (const level of LEVELS) {
     const energy = level.energy(eaten);
     const takes = levelTakes(energy, room, needs, level.even === true, sink);
@@ -262,14 +292,21 @@ export function tierMeal(
  * Štěstí ze stravy průměrem přes jedlíky (diet.md – Spokojenost ze stravy): maso až +3 poměrně
  * k podílu energie z masa vrstvy (`meatHappiness`), ovoce +5 (`DIET.fruitHappiness`) a med +2
  * (`HONEY.happiness`) každému, jehož vrstva je dnes jedla; průměr vážený počtem jedlíků vrstev
- * `eaters` (`HungerSplit.eaters` – lidé, kteří jedí ze zásob vsi, a hosté; ne lidé pryč). Ves bez
+ * `eaters` (`HungerSplit.eaters` – lidé, kteří jedí ze zásob vsi, a hosté; ne lidé pryč). Víno
+ * +2 (`WINE.happiness`) každému, kdo dnes pil (`drinkers` – `WineDrink.drinkers` po skupinách),
+ * průměrem přes jedlíky – plných +2 jen, když pijí všichni (wine.md – K čemu víno je). Ves bez
  * jedlíků 0.
  */
-export function dietHappiness(meal: TierMeal, eaters: readonly number[]): DietHappiness {
+export function dietHappiness(
+  meal: TierMeal,
+  eaters: readonly number[],
+  drinkers?: readonly number[],
+): DietHappiness {
   let people = 0;
   let fruit = 0;
   let meat = 0;
   let honey = 0;
+  let wine = 0;
   meal.diets.forEach((diet, t) => {
     const count = eaters[t] ?? 0;
     if (count <= 0) return;
@@ -277,7 +314,13 @@ export function dietHappiness(meal: TierMeal, eaters: readonly number[]): DietHa
     meat += count * meatHappiness(diet.shares.meat);
     if (diet.shares.fruit > 0) fruit += count * DIET.fruitHappiness;
     if ((diet.shares.honey ?? 0) > 0) honey += count * HONEY.happiness;
+    wine += Math.min(count, Math.max(0, drinkers?.[t] ?? 0)) * WINE.happiness;
   });
   if (people <= 0) return { fruit: 0, meat: 0, honey: 0 };
-  return { fruit: fruit / people, meat: meat / people, honey: honey / people };
+  return {
+    fruit: fruit / people,
+    meat: meat / people,
+    honey: honey / people,
+    ...(wine > 0 ? { wine: wine / people } : {}),
+  };
 }

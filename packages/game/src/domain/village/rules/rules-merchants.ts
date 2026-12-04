@@ -31,10 +31,13 @@ export const MERCHANTS = {
   /** Dní cesty na políčko spojení. */
   daysPerCell: 1,
   /**
-   * Co kupec prodává: zbroj (kusy) a víno (50 l – wine.md – Obchod; Rozhodnutí plánu vína, bod 8; Martin
-   * 3. 12. 2026: „Obojí“ – kupci víno vezou i shánějí).
+   * Co kupec prodává: zbroj (kusy) a víno (wine.md – Obchod; Rozhodnutí plánu vína, bod 8; Martin
+   * 3. 12. 2026: „Obojí“ – kupci víno vezou i shánějí). Víno 180 l – celá mince při výchozí ceně
+   * (90 kg obilí ÷ 0,5 kg za litr): ves ho na přijímání kupuje aspoň za celou minci (Martin
+   * 4. 12. 2026: „První. Ale zároveň cena musí být daná tržně“ – `communionPurchaseL`), s menším
+   * nákladem by od kupce nekoupila nic (návrh Clauda).
    */
-  goods: { swords: 2, mailShirts: 1, helmets: 2, wine: 50 },
+  goods: { swords: 2, mailShirts: 1, helmets: 2, wine: 180 },
   /**
    * Co kupec za průjezd shání (zlato g, med, víno (300 l) a vosk kg, kožešiny a otroci kusy) za výchozí ceny – za
    * dražší méně (`merchantDemand`; markets.md – Měšec kupců bez dna, body 2 a 6); otroci markets.md –

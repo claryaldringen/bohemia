@@ -22,6 +22,7 @@ import {
   spoilMeat,
   villageFoodNeed,
   villageHoneyRationKg,
+  wineEnergy,
   type DietInput,
   type Eaten,
 } from '../diet';
@@ -130,6 +131,29 @@ function cowMilk(milkL: number): Partial<DietInput> {
     milkEnergy: milkL * DAIRY.energyPerL.cow,
   };
 }
+
+describe('eatDiet – víno (wine.md – K čemu víno je)', () => {
+  it('energie vypitého ubere dnešní obilí a nezmění výhled do sklizně', () => {
+    for (const grainKg of [1e6, 0.5 * NEED * 100]) {
+      const dry = eatDiet(input({ grainKg }));
+      const wet = eatDiet(input({ grainKg, wineL: 3 }));
+      expect(wet.outlook).toBe(dry.outlook);
+      expect(wet.eaten.wineL).toBe(3);
+      expect(wet.eaten.grainKg).toBeCloseTo(dry.eaten.grainKg - wineEnergy(3), 9);
+      expect(wet.diet.energy).toBeCloseTo(dry.diet.energy, 9);
+      expect(wet.diet.shares.wine).toBeCloseTo(wineEnergy(3) / NEED, 12);
+      expect(wet.grainKg).toBeCloseTo(dry.grainKg + wineEnergy(3), 9);
+    }
+  });
+
+  it('bez vína (i s nulou) výsledek bit po bitu jako dřív, bez klíče vína', () => {
+    const plain = input({ meatKg: 6, fruitKg: 40, daysToRot: 30, honeyKg: 2, honeyRationKg: 0.1 });
+    const meal = eatDiet(plain);
+    expect(eatDiet({ ...plain, wineL: 0 })).toEqual(meal);
+    expect(meal.eaten).not.toHaveProperty('wineL');
+    expect(meal.diet.shares).not.toHaveProperty('wine');
+  });
+});
 
 describe('eatDiet – pořadí jídla bez stropů (diet.md – Strava po vrstvách; Martin 18. 11. 2026)', () => {
   it('bez stropů – samo maso nasytí energií', () => {

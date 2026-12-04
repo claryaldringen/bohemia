@@ -54,6 +54,7 @@ import { dailyMilk, dairyDams, villageCheeseKg, yearlyMilk } from '../livestock/
 import { meatEnergy, villageMeal, villageMeatKg } from './diet';
 import { dietHappiness, tierMeal, type DietHappiness } from './tier-meal';
 import { hungerSplit, rationMinimum } from '../people/hunger-groups';
+import { communionTodayL, drinkWine, drunkL, type WineDrink } from '../people/wine-drink';
 import { foodLastsDays } from './food-lasts';
 import { villageHayKg } from '../livestock/hay';
 import { horsesInPlaces, villageHorses } from '../livestock/horses';
@@ -519,6 +520,18 @@ export interface WaresView {
   arms?: Partial<Record<ArmsGood, number>>;
 }
 
+/** Víno vsi pro panel jídla (wine.md – K čemu víno je, Co hráč vidí). */
+export interface WineSummary {
+  /** Zásoba vína (l). */
+  stockL: number;
+  /** Kolik lidé příští den vypijí (l – `drinkWine`, bez přijímání). */
+  drunkL: number;
+  /** Víno na přijímání příští den (l). */
+  communionL: number;
+  /** Kostel s knězem bez vína na přijímání – přijímání se nekoná (bez postihu). */
+  communionMissing: boolean;
+}
+
 export interface VillageSummary {
   /** Zásoby zboží; `null`, když ves žádné nemá (`wares` chybí). */
   wares: WaresView | null;
@@ -603,6 +616,8 @@ export interface VillageSummary {
   orchards: OrchardSummary[];
   /** Vinice v pořadí založení (wine.md). */
   vineyards: VineyardSummary[];
+  /** Víno v panelu jídla (`wineSummary`); ves bez vína a bez kostela s knězem – chybí. */
+  wine?: WineSummary;
   /** Štěstí obyvatel (happiness.md). */
   happiness: HappinessSummary;
   /** Posvátná místa – ušetřené duby a háje, hotové modly a svatyně. */
@@ -682,12 +697,18 @@ function households(state: VillageState, day: number): HouseholdSummary[] {
 /**
  * Jídlo příštího dne: příděl ze zásob obilí, masa a ovoce do sklizně, se kterou ves počítá
  * (i červencová sklizeň ozimu – stejně jako jídlo v simulaci; 1. 3. ráno ovoce shnije,
- * v nádobách později – pokrytí nádobami jako simulace příští den), a štěstí z masa, ovoce a medu
- * po lidech podle vrstev jako simulace (`tierMeal`, `dietHappiness` – diet.md, Spokojenost ze
- * stravy).
+ * v nádobách později – pokrytí nádobami jako simulace příští den), a štěstí z masa, ovoce, medu
+ * a vína po lidech podle vrstev jako simulace (`tierMeal`, `dietHappiness` – diet.md, Spokojenost
+ * ze stravy; víno – `drinkWine`, wine.md – K čemu víno je).
  */
-function nextDayDiet(state: VillageState, day: number): { diet: DietDay; points: DietHappiness } {
+function nextDayDiet(
+  state: VillageState,
+  day: number,
+): { diet: DietDay; points: DietHappiness; drink: WineDrink | null } {
   const next = Math.min(day + 1, TOTAL_GAME_DAYS - 1);
+  const split = hungerSplit(state, next);
+  const drink = (state.wineL ?? 0) > 0 ? drinkWine(state, next, split) : null;
+  const wineL = drink ? drunkL(drink) : 0;
   const winter = (): WinterInput => summerWinterInput(state, next);
   // ryby od pozítří do sklizně, nejvýš do kvóty – jako simulace (diet.md – Výhled do sklizně);
   // letní odhad masa rodu je bez nich
@@ -704,12 +725,34 @@ function nextDayDiet(state: VillageState, day: number): { diet: DietDay; points:
     meatAheadEnergy: (daysToHarvest) =>
       freshMeatAheadEnergy(state, next, daysToHarvest, winter, fish(daysToHarvest), freshKg),
     fishAheadEnergy: fish,
+    ...(wineL > 0 ? { wineL } : {}),
   });
-  const split = hungerSplit(state, next);
   const minimum = rationMinimum(state, next, split.needs, split.groupOf, meal.daysToHarvest);
   return {
     diet: meal.diet,
-    points: dietHappiness(tierMeal(split, meal.eaten, minimum), split.eaters),
+    points: dietHappiness(
+      tierMeal(split, meal.eaten, minimum, drink?.byGroup),
+      split.eaters,
+      drink?.drinkers,
+    ),
+    drink,
+  };
+}
+
+/**
+ * Víno pro panel jídla (wine.md – Co hráč vidí): zásoba, kolik lidé příští den vypijí a kolik jde
+ * na přijímání; `communionMissing` – kostel s knězem, na jehož přijímání víno chybí (nekoná se –
+ * bez postihu). Ves bez vína a bez kostela s knězem nic.
+ */
+function wineSummary(state: VillageState, drink: WineDrink | null): WineSummary | undefined {
+  const stockL = Math.max(0, state.wineL ?? 0);
+  const communionL = communionTodayL(state);
+  if (!(stockL > 0) && !(communionL > 0)) return undefined;
+  return {
+    stockL,
+    drunkL: drink ? drunkL(drink) : 0,
+    communionL: drink?.communionL ?? 0,
+    communionMissing: communionL > 0 && (drink?.communionL ?? 0) < communionL,
   };
 }
 
@@ -1005,7 +1048,8 @@ export function summarizeVillage(
   landscape: Landscape | null = null,
 ): VillageSummary {
   const needPerDay = state.people.reduce((sum, p) => sum + foodNeedPerDay(p, day), 0);
-  const { diet, points: dietPoints } = nextDayDiet(state, day);
+  const { diet, points: dietPoints, drink } = nextDayDiet(state, day);
+  const wine = wineSummary(state, drink);
   const history = state.commonLaborHistory;
   const deathsPerYear = recentDeathsPerYear(state, day);
   const starvationDays = state.starvationDays ?? 0;
@@ -1056,6 +1100,7 @@ export function summarizeVillage(
       expectedYieldKg: orchardExpectedYieldKg(o, day),
     })),
     vineyards: villageVineyards(state).map((v) => vineyardSummary(v, day)),
+    ...(wine ? { wine } : {}),
     happiness: happinessSummary(state, day, diet.satiation, dietPoints, obstacles),
     sacred: sacredSummary(state, day, obstacles),
     crafts: craftsSummary(state, day, landscape),

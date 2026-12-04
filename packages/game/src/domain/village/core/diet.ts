@@ -14,7 +14,7 @@ import {
 import { legumeEnergy, legumeStorageLossPerYear, villageLegumesKg } from '../fields/legumes';
 import { ageGroup, foodNeedPerDay, guestFoodNeedPerDay } from '../people/people';
 import { NO_CRAFTS, storageLossPerYear } from './productivity';
-import { APPLE_FOOD_VALUE, LEGUMES } from '../rules';
+import { APPLE_FOOD_VALUE, LEGUMES, WINE } from '../rules';
 import { HONEY } from '../rules/rules-wares';
 import type { ChronicleEvent, DietDay, Person, VillageState } from '../types';
 import { sheavesOutlook } from '../fields/threshing';
@@ -112,6 +112,11 @@ export function honeyEnergy(kg: number): number {
   return kg * HONEY.energyPerKg;
 }
 
+/** Energie vína v kg obilí (`WINE.energyPerL` – wine.md, K čemu víno je). */
+export function wineEnergy(litres: number): number {
+  return litres * WINE.energyPerL;
+}
+
 /** Potřeba bílkovin člověka za den (kg) – 1,6 g na kg tělesné váhy jeho skupiny. */
 export function proteinNeedPerDay(person: Person, day: number): number {
   return (PROTEIN.bodyKg[ageGroup(person, day)] * PROTEIN.gPerKgBody) / 1000;
@@ -157,6 +162,11 @@ export interface Eaten {
    * dostane co); zbytek je med navíc v hladu (Med v hladu – po vrstvách za obilím). Chybí = žádný.
    */
   honeyRationKg?: number;
+  /**
+   * Víno vypité dnes (l – `DietInput.wineL`; pijí ho jen ti, kdo ho dostali – `drinkWine`): jen
+   * energie, bez bílkovin a bez vlivu na kvalitu stravy. Chybí = žádné.
+   */
+  wineL?: number;
 }
 
 const NOTHING: Eaten = {
@@ -195,6 +205,8 @@ export function dietOf(needPerDay: number, proteinNeedKg: number, eaten: Eaten):
   const fresh = eaten.freshMeatKg ?? 0;
   // med jen když se jedl – vsi bez medu podíl nepřibude (převod `withoutForeignGoods`)
   const honey = honeyEnergy(eaten.honeyKg) / needPerDay;
+  // víno jen když se pilo – ves bez vína podíl nemá (wine.md – K čemu víno je)
+  const wine = wineEnergy(eaten.wineL ?? 0) / needPerDay;
   const shares = {
     grain: eaten.grainKg / needPerDay,
     meat: meatEnergy(eaten.meatKg) / needPerDay,
@@ -204,10 +216,18 @@ export function dietOf(needPerDay: number, proteinNeedKg: number, eaten: Eaten):
     fruit: fruitEnergy(eaten.fruitKg) / needPerDay,
     legumes: legumeEnergy(eaten.legumesKg) / needPerDay,
     ...(honey > 0 ? { honey } : {}),
+    ...(wine > 0 ? { wine } : {}),
   };
   const energy = Math.min(
     1,
-    shares.grain + shares.meat + shares.dairy + shares.eggs + shares.fruit + shares.legumes + honey,
+    shares.grain +
+      shares.meat +
+      shares.dairy +
+      shares.eggs +
+      shares.fruit +
+      shares.legumes +
+      honey +
+      wine,
   );
   const proteinKg = proteinKgOf(eaten);
   const protein = proteinNeedKg > 0 ? Math.min(1, proteinKg / proteinNeedKg) : 1;
@@ -291,6 +311,12 @@ export interface DietInput {
    * (`eatDiet`, Med v hladu). Bez údaje žádný.
    */
   honeyRationKg?: number;
+  /**
+   * Víno, které lidé dnes vypili (l – `drinkWine`, bez přijímání): jeho energie jde napřed do
+   * dnešního jídla jako pevný příděl (wine.md – K čemu víno je; Rozhodnutí plánu vína, bod 7) –
+   * jen dnešní energie, výhled do sklizně s ním nepočítá (víno není chléb). Bez údaje žádné.
+   */
+  wineL?: number;
   /** Potřeba energie vsi za den (kg obilí). */
   needPerDay: number;
   /** Potřeba bílkovin vsi za den (kg); bez údaje bílkoviny pokryté. */
@@ -445,6 +471,8 @@ interface DietPlan {
   honeyUntilHarvest: number;
   /** Energie celé zásoby medu – jídlo jako obilí, když jídla do sklizně není dost. */
   honeyAll: number;
+  /** Víno vypité dnes (l – `DietInput.wineL`) – jen jídlo dne, výhled s ním nepočítá. */
+  wine: number;
 }
 
 /**
@@ -574,6 +602,7 @@ function dietPlan(
     honeyEaten,
     honeyUntilHarvest: honeyEnergy(honeyEaten) * Math.min(days, honeyDays),
     honeyAll: honeyEnergy(honey),
+    wine: Math.max(0, input.wineL ?? 0),
   };
 }
 
@@ -857,6 +886,10 @@ function serveMeal(plan: DietPlan, view: HarvestOutlook, grain: number, fruitMos
     legumes: legumeEnergy(legumes),
   };
   const rest = { ...full };
+  // víno vypité dnes napřed – pevný příděl jako med (wine.md – K čemu víno je; Rozhodnutí plánu
+  // vína, bod 7): už je vypité, jeho energie dnes ubere ostatnímu jídlu (obilí)
+  const wineE = wineEnergy(plan.wine);
+  if (wineE > 0) left = Math.max(0, left - wineE);
   /** Sní z jídla `food` nejvýš `most` (energie) – nejvýš, kolik ho je a kolik dnes zbývá. */
   const eat = (food: keyof typeof full, most = Infinity): void => {
     const eaten = Math.min(rest[food], most, Math.max(0, left));
@@ -928,6 +961,7 @@ function serveMeal(plan: DietPlan, view: HarvestOutlook, grain: number, fruitMos
     legumesKg: kgOf('legumes', legumes),
     honeyKg: honeyToday,
     ...(honeyRationKg > 0 ? { honeyRationKg } : {}),
+    ...(wineE > 0 ? { wineL: plan.wine } : {}),
   };
   return {
     eaten,
@@ -1090,6 +1124,8 @@ export function villageMeal(
      * do sklizně (`fishAheadKg`; small-game.ts sem nejde – přes zboží importuje tento soubor).
      */
     fishAheadEnergy?: number | ((daysToHarvest: number) => number);
+    /** Víno, které lidé ten den vypijí (l – `drinkWine`); bez údaje žádné. */
+    wineL?: number;
   } = {
     milk: { liters: 0, proteinKg: 0, energy: 0 },
     eggsKg: 0,
@@ -1133,6 +1169,7 @@ export function villageMeal(
     // med z klátů pevným přídělem, v hladu i zásoba (hides-honey.md – Klát u obydlí, Med v hladu)
     honeyKg: state.wares?.honeyKg ?? 0,
     honeyRationKg: villageHoneyRationKg(state, day),
+    ...((fresh.wineL ?? 0) > 0 ? { wineL: fresh.wineL } : {}),
     needPerDay: need,
     proteinNeedPerDay: villageProteinNeed(state, day),
     // výhled do sklizně s mlékem stád, jako simulace (fields.md – Osev podle stravy), za den nejvýš

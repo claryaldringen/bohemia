@@ -77,6 +77,11 @@ export interface HappinessFactors {
    * a porážka celý rok, Spokojenost ze stravy).
    */
   honey: number;
+  /**
+   * Lidé pijí víno – +2 každému, kdo dnes pil, průměr po lidech (wine.md – K čemu víno je; jako
+   * med); chybí = 0.
+   */
+  wine?: number;
   /** Posvátná místa pohanů – nejvýš +40 (křesťanům 0). */
   sacred: number;
   /** Nespokojenost pohanů se zničenými posvátnými místy (christianity.md), nejvýš 30; chybí = 0. */
@@ -93,7 +98,7 @@ export interface HappinessFactors {
 
 /**
  * Cílové štěstí = vážený průměr cíle pohanů a křesťanů (jedna skupina = její cíl); cíl skupiny =
- * 50 + posvátná místa + zásoby + ovoce + maso + med − hlad − úmrtí − přeplněnost − dřina
+ * 50 + posvátná místa + zásoby + ovoce + maso + med + víno − hlad − úmrtí − přeplněnost − dřina
  * − chybějící vlna a len (0–100).
  */
 export function happinessTarget(f: HappinessFactors): number {
@@ -102,7 +107,8 @@ export function happinessTarget(f: HappinessFactors): number {
     f.stores +
     f.fruit +
     f.meat +
-    f.honey -
+    f.honey +
+    (f.wine ?? 0) -
     f.hunger -
     f.deaths -
     f.crowding -
@@ -207,6 +213,7 @@ export function happinessFactors(
     fruit: diet.fruit,
     meat: diet.meat,
     honey: diet.honey,
+    ...(diet.wine !== undefined && diet.wine > 0 ? { wine: diet.wine } : {}),
     sacred: sacredHappiness(state, day, obstacles),
     ...faithFactors(state),
     wool: woolUnhappiness(state),

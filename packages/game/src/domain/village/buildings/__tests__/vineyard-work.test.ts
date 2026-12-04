@@ -233,9 +233,11 @@ describe('vinice v simulaci', () => {
       (sum, q) => sum + squareWineL(q, at(855, 10, 1)),
       0,
     );
-    // vesnice v září a říjnu vinobraní stihne – víno je celá úroda
-    expect(villageWineL(s2)).toBeCloseTo(full, 6);
+    // vesnice v září a říjnu vinobraní stihne – vylisuje celou úrodu; co se vylisovalo, lidé hned
+    // pijí (wine.md – K čemu víno je), v zásobě zbude zbytek
     expect(vintage[0]).toMatchObject({ kind: 'vintage', wineL: Math.round(full) });
+    expect(villageWineL(s2)).toBeGreaterThan(0);
+    expect(villageWineL(s2)).toBeLessThan(full);
     const labor = s1.labor?.shares ?? [];
     expect(labor.some((x) => x.activity === 'vintage' && x.target.kind === 'vineyard')).toBe(true);
     const summary = summarizeVillage(s2, s2.lastDay);

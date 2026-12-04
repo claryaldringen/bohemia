@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { DIET, dietOf, fruitEnergy, honeyEnergy, meatEnergy, type Eaten } from '../diet';
+import {
+  DIET,
+  dietOf,
+  fruitEnergy,
+  honeyEnergy,
+  meatEnergy,
+  wineEnergy,
+  type Eaten,
+} from '../diet';
 import { dietHappiness, tierMeal, type TierMeal } from '../tier-meal';
 import { villageRationFor } from '../../people/hunger-groups';
-import { APPLE_FOOD_VALUE, LEGUMES } from '../../rules';
+import { APPLE_FOOD_VALUE, LEGUMES, WINE } from '../../rules';
 import { HONEY } from '../../rules/rules-wares';
 import { DAIRY } from '../../livestock/dairy';
 
@@ -24,6 +32,7 @@ const NONE: Record<keyof Required<Eaten>, number> = {
   legumesKg: 0,
   honeyKg: 0,
   honeyRationKg: 0,
+  wineL: 0,
 };
 const FIELDS = Object.keys(NONE) as (keyof Eaten)[];
 /** Rod vojvody (potřeba 2) a zbytek vsi (8), mistři a řemeslníci žádní. */
@@ -261,6 +270,7 @@ describe('jídlo po vrstvách – čím se příděl naplní', () => {
       legumesKg: 0.8,
       honeyKg: 0.05,
       honeyRationKg: 0.03,
+      wineL: 0.6,
     };
     const needs = [1.3, 0.7, 2.1, 9.4];
     // pod minimem, těsně nad ním, nad ním a přes potřebu (nemá nastat – přebytek sní zbytek vsi)
@@ -346,5 +356,41 @@ describe('spokojenost ze stravy po lidech', () => {
     // rod 89 % energie z masa (+3), zbytek vsi 1,22 z 8 = 15,25 % (poměrně)
     const restMeat = (DIET.meatHappiness.max * (1.22 / 8)) / DIET.meatHappiness.fullShare;
     expect(h.meat).toBeCloseTo((2 * DIET.meatHappiness.max + 8 * restMeat) / 10, 12);
+  });
+});
+
+describe('víno po vrstvách (wine.md – K čemu víno je)', () => {
+  it('každá vrstva má víno, které v ní lidé vypili – ne rovným dílem ani v pořadí', () => {
+    const eaten = { ...NONE, grainKg: 9, wineL: 1.5 };
+    const meal = tierMeal(split(NEEDS), eaten, undefined, [1, 0, 0, 0.5]);
+    const [elite, , , rest] = meal.eaten as [Eaten, Eaten, Eaten, Eaten];
+    expect(elite.wineL).toBeCloseTo(1, 12);
+    expect(rest.wineL).toBeCloseTo(0.5, 12);
+    // víno ubere přídělu vrstvy – obilí elity o jeho energii méně
+    expect(elite.grainKg).toBeCloseTo(2 - wineEnergy(1), 12);
+    expect(meal.diets[0]!.shares.wine).toBeCloseTo(wineEnergy(1) / 2, 12);
+  });
+
+  it('bez vína vrstvy klíč vína nemají', () => {
+    const meal = tierMeal(split(NEEDS), { ...NONE, grainKg: 10, wineL: 0 });
+    for (const tier of meal.eaten) expect(tier).not.toHaveProperty('wineL');
+    for (const diet of meal.diets) expect(diet.shares).not.toHaveProperty('wine');
+  });
+
+  it('štěstí z vína +2 každému, kdo pil, průměrem přes jedlíky; bez pijáků bez klíče', () => {
+    const meal = tierMeal(
+      split(NEEDS),
+      { ...NONE, grainKg: 10, wineL: 1.1 },
+      undefined,
+      [1, 0, 0, 0.1],
+    );
+    const eaters = [2, 0, 0, 8];
+    expect(dietHappiness(meal, eaters, [2, 0, 0, 1]).wine).toBeCloseTo(
+      (3 * WINE.happiness) / 10,
+      12,
+    );
+    expect(dietHappiness(meal, eaters, [2, 0, 0, 8]).wine).toBeCloseTo(WINE.happiness, 12);
+    expect(dietHappiness(meal, eaters)).not.toHaveProperty('wine');
+    expect(dietHappiness(meal, eaters, [0, 0, 0, 0])).not.toHaveProperty('wine');
   });
 });

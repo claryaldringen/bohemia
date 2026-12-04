@@ -43,6 +43,7 @@ import {
   type HungerSplit,
 } from '../people/hunger-groups';
 import { dietHappiness, tierMeal, type DietHappiness } from './tier-meal';
+import { drinkWine, drunkL, type WineDrink } from '../people/wine-drink';
 
 /** Jak se dnes najedly skupiny přednosti v hladu (`hunger-groups.ts`). */
 export interface GroupMeal extends HungerSplit {
@@ -272,6 +273,9 @@ function eatsFull(input: DietInput): boolean {
  * stravy), a energii vrstev, když jídla není dost; zapíše začátek a konec hladu. Hlad začíná už
  * tehdy, když příděl energie podle výhledu do sklizně klesne pod plný – i když se dnes jí dosyta
  * ovocem a obilí nevystačí až po 1. 3. Po lidech dostanou obilí jezdečtí koně (`feedHorseGrain`).
+ * Napřed víno (`drinkWine` – wine.md, K čemu víno je): přijímání, šlechta, vesničané, otroci;
+ * zásoba `wineL` ubude o vypité, energie vypitého jde do dnešního jídla (`DietInput.wineL`),
+ * výhled do sklizně s ní nepočítá; vrstvy a štěstí podle toho, kdo pil.
  */
 export function eat(
   state: VillageState,
@@ -300,7 +304,13 @@ export function eat(
   // osivo, které ves nejí (fields.md – Úroda, Osivo ze zásob), zůstane v zásobách
   const seedGrain = state.storesKg - mealInput.grainKg;
   const seedLegumes = villageLegumesKg(state) - (mealInput.legumesKg ?? 0);
-  const meal = eatDiet(mealInput);
+  // skupiny přednosti v hladu (diet.md – Kdo dostane co) – pití vína i jídlo po vrstvách
+  const split = hungerSplit(state, day);
+  // víno napřed – přijímání, šlechta, vesničané, otroci (wine.md – K čemu víno je); ves bez vína
+  // vstup jídla bez klíče `wineL`
+  const drink = drinkDay(state, day, split);
+  const drunk = drink ? drunkL(drink) : 0;
+  const meal = eatDiet(drunk > 0 ? { ...mealInput, wineL: drunk } : mealInput);
   state.storesKg = meal.grainKg + seedGrain;
   // jámy po ztrátách a jídle dne – snědené zrno z otevřené jámy, dosloužilé prázdné se zasypou
   settleGrainPits(state, day, coverage.pottery);
@@ -329,11 +339,10 @@ export function eat(
   const hungry = ration < 1 - SATIATION_EPSILON;
   // jídlo po vrstvách (diet.md – Kdo dostane co): každý den – štěstí ze stravy se počítá po lidech
   // podle toho, co kdo snědl (Spokojenost ze stravy)
-  const split = hungerSplit(state, day);
   // životní minimum přídělu – v dlouhém hladu příděl k přežití zbytku vsi do žní (Martin
   // 22. 11. 2026: „ano“ – rod se uskrovní)
   const minimum = rationMinimum(state, day, split.needs, split.groupOf, mealInput.daysToHarvest);
-  const tiers = tierMeal(split, meal.eaten, minimum);
+  const tiers = tierMeal(split, meal.eaten, minimum, drink?.byGroup);
   // přednost v hladu (population.md – Přednost v hladu): nad životním minimem jedí napřed rod
   // vojvody, mistři huti a řemeslníci; hlad po skupinách se vede jen, když jídla není dost nebo
   // když skupiny mají každá jiný hlad – sytá ves má jediný hlad vsi jako dřív
@@ -365,7 +374,20 @@ export function eat(
   return {
     satiation: meal.diet.satiation,
     energy: meal.diet.energy,
-    diet: dietHappiness(tiers, split.eaters),
+    diet: dietHappiness(tiers, split.eaters, drink?.drinkers),
     groups,
   };
+}
+
+/**
+ * Víno dne (mutuje stav): rozdělí zásobu (`drinkWine` – přijímání, šlechta, vesničané, otroci)
+ * a ubere z ní přijímání i vypité. Ves bez vína (`wineL` chybí nebo 0) nepije – `null`, stav beze
+ * změny.
+ */
+function drinkDay(state: VillageState, day: number, split: HungerSplit): WineDrink | null {
+  const stock = state.wineL ?? 0;
+  if (!(stock > 0)) return null;
+  const drink = drinkWine(state, day, split);
+  state.wineL = Math.max(0, stock - drink.communionL - drunkL(drink));
+  return drink;
 }

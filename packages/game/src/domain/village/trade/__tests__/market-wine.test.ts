@@ -9,7 +9,8 @@ import { joinMarket, marketDay } from '../market';
 import { nextMerchantVisit } from '../merchant-plan';
 import { PIECE_GOODS } from '../goods';
 import { addGood, villageGoodStock } from '../trade';
-import { communionNeedL, drinkingNeedL, wineYearNeedL } from '../wine-need';
+import { coinPriceOf } from '../market-prices';
+import { communionNeedL, communionPurchaseL, drinkingNeedL, wineYearNeedL } from '../wine-need';
 import { D, marketVillage, report } from './market-fixtures';
 
 // Víno na trhu a u cizích kupců (wine.md – Obchod; plán vína – Rozhodnutí plánu, bod 8; Martin
@@ -59,13 +60,18 @@ describe('postoj trhu – víno', () => {
     expect(PIECE_GOODS).not.toContain('wine');
   });
 
-  it('ves s kostelem a knězem bez vína shání přijímání, bez kostela nic', () => {
+  it('ves s kostelem a knězem bez vína shání přijímání za celou minci, bez kostela nic', () => {
     const s = marketVillage(0);
     expect(marketStance(s, D).wants.wine).toBeUndefined();
     withChurch(s);
-    expect(marketStance(s, D).wants.wine).toBe(WINE.communionLPerYear);
+    // celá mince za výchozí cenu – 90 kg obilí ÷ 0,5 kg za litr (Martin 4. 12. 2026: „První“)
+    expect(marketStance(s, D).wants.wine).toBeCloseTo(180, 9);
     s.wineL = 4;
-    expect(marketStance(s, D).wants.wine).toBe(WINE.communionLPerYear - 4);
+    expect(marketStance(s, D).wants.wine).toBeCloseTo(180, 9);
+    // dražší víno na trhu vsi – za minci méně litrů („cena musí být daná tržně“)
+    s.market = { visitors: [], prices: { wine: 2 * coinPriceOf(undefined, 1, 'wine') } } as never;
+    expect(marketStance(s, D).wants.wine).toBeCloseTo(90, 9);
+    delete s.market;
     s.wineL = WINE.communionLPerYear;
     expect(marketStance(s, D).wants.wine).toBeUndefined();
     withChurch(marketVillage(0), false);
@@ -76,6 +82,22 @@ describe('postoj trhu – víno', () => {
     const { offer, wants } = marketStance(marketVillage(0), D);
     expect(offer).not.toHaveProperty('wine');
     expect(wants).not.toHaveProperty('wine');
+  });
+});
+
+describe('víno na přijímání za celé mince', () => {
+  it('chybí-li víno na rok přijímání, celé mince – nejméně jedna – za tržní cenu', () => {
+    const s = withChurch(marketVillage(0));
+    expect(communionPurchaseL(s, 1 / 180)).toBeCloseTo(180, 9);
+    // 20 l za minci: chybí 10 l – jedna mince
+    expect(communionPurchaseL(s, 1 / 20)).toBeCloseTo(20, 9);
+    // 5 l za minci: chybí 10 l – dvě mince
+    expect(communionPurchaseL(s, 1 / 5)).toBeCloseTo(10, 9);
+    s.wineL = 7;
+    expect(communionPurchaseL(s, 1 / 2)).toBeCloseTo(4, 9);
+    s.wineL = WINE.communionLPerYear;
+    expect(communionPurchaseL(s, 1 / 180)).toBe(0);
+    expect(communionPurchaseL(marketVillage(0), 1 / 180)).toBe(0);
   });
 });
 
@@ -125,21 +147,41 @@ describe('cizí kupci a víno', () => {
     return s;
   }
 
-  it('kupec víno veze (50 l) i shání (300 l)', () => {
+  it('kupec víno veze (180 l – celá mince za výchozí cenu) i shání (300 l)', () => {
     const s = host();
     const merchant = s.market!.visitors.find((v) => v.merchant)!;
-    expect(merchant.goods.wine).toBe(50);
+    expect(merchant.goods.wine).toBe(180);
     expect(merchant.wants.wine).toBe(300);
   });
 
-  it('přijímání pod jednu minci (10 l za 0,06 mince) kupec vsi neprodá – nákup pod minci se ruší', () => {
+  it('ves s kostelem bez vína koupí od kupce víno na přijímání za celou minci (Martin 4. 12. 2026)', () => {
     const s = host();
     s.coins = 50;
     const merchant = s.market!.visitors.find((v) => v.merchant)!;
     marketDay(s, VISIT.day);
-    expect(s.wineL ?? 0).toBe(0);
-    expect(s.coins).toBe(50);
-    expect(merchant.goods.wine).toBe(50);
+    expect(s.wineL).toBeCloseTo(180, 9);
+    expect(s.coins).toBe(49);
+    expect(merchant.goods.wine ?? 0).toBeCloseTo(0, 9);
+  });
+
+  it('bez mincí, bez kněze nebo s vínem na rok přijímání ves víno nekupuje', () => {
+    const poor = host();
+    delete poor.coins;
+    marketDay(poor, VISIT.day);
+    expect(poor.wineL ?? 0).toBe(0);
+
+    const noPriest = host();
+    noPriest.coins = 50;
+    noPriest.churches = [{ ...noPriest.churches![0]!, priestId: undefined }];
+    marketDay(noPriest, VISIT.day);
+    expect(noPriest.wineL ?? 0).toBe(0);
+    expect(noPriest.coins).toBe(50);
+
+    const stocked = host();
+    stocked.coins = 50;
+    stocked.wineL = WINE.communionLPerYear;
+    marketDay(stocked, VISIT.day);
+    expect(stocked.coins).toBe(50);
   });
 
   it('kupec koupí přebytek vsi (nad roční potřebu); víno vsi, která ho nemá nad potřebu, ne', () => {
@@ -158,27 +200,40 @@ describe('cizí kupci a víno', () => {
     expect(buyer.bought.wine ?? 0).toBe(0);
   });
 
-  it('výprava s vínem ho prodá kupci (nejvýš jeho seznam), od kupce víno nekoupí', () => {
-    const s = host();
-    joinMarket(s, VISIT.day, {
-      key: 'market:h:1',
-      fromVillageId: 'h',
-      fromName: 'Vlkov',
-      stayDays: 1,
-      travelDays: 0,
-      goods: { wine: 500 },
-      horses: [],
-      wants: { wine: 300 },
-      report,
-    });
-    const merchant = s.market!.visitors.find((v) => v.merchant)!;
-    const tripVisitor = s.market!.visitors.find((v) => v.key === 'market:h:1')!;
-    marketDay(s, VISIT.day);
+  it('výprava s vínem ho prodá kupci (nejvýš jeho seznam); co shání, vymění zápočtem s kupcem', () => {
+    const trip = (wants: TradeGoods): { s: VillageState; key: string } => {
+      const s = host();
+      joinMarket(s, VISIT.day, {
+        key: 'market:h:1',
+        fromVillageId: 'h',
+        fromName: 'Vlkov',
+        stayDays: 1,
+        travelDays: 0,
+        goods: { wine: 500 },
+        horses: [],
+        wants,
+        report,
+      });
+      return { s, key: 'market:h:1' };
+    };
+    // výprava víno neshání – kupec koupí nejvýš svůj seznam (300 l) za mince
+    const sells = trip({});
+    const merchant = sells.s.market!.visitors.find((v) => v.merchant)!;
+    const seller = sells.s.market!.visitors.find((v) => v.key === sells.key)!;
+    marketDay(sells.s, VISIT.day);
     expect(merchant.bought.wine).toBe(300);
-    expect(tripVisitor.sold.wine).toBe(300);
-    // výprava víno shání, tak ho od kupce koupí (50 l), ale kupec sám sobě ne – nic nezmizí ani nevznikne
-    expect(tripVisitor.bought.wine).toBe(50);
-    expect(merchant.sold.wine).toBe(50);
-    expect(merchant.goods.wine ?? 0).toBe(0);
+    expect(seller.sold.wine).toBe(300);
+    expect(merchant.goods.wine).toBe(180);
+    // výprava víno shání – zápočet s kupcem vymění 180 l za 180 l (kupec sám sobě ne – nic
+    // nezmizí ani nevznikne); zbytek seznamu kupce (120 l) je pod minci a za mince se nekoupí
+    const swaps = trip({ wine: 300 });
+    const m = swaps.s.market!.visitors.find((v) => v.merchant)!;
+    const t = swaps.s.market!.visitors.find((v) => v.key === swaps.key)!;
+    marketDay(swaps.s, VISIT.day);
+    expect(m.bought.wine).toBe(180);
+    expect(t.sold.wine).toBe(180);
+    expect(t.bought.wine).toBe(180);
+    expect(m.sold.wine).toBe(180);
+    expect(m.goods.wine ?? 0).toBe(0);
   });
 });

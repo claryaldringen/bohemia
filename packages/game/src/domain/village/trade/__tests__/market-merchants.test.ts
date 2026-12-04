@@ -170,7 +170,7 @@ describe('příjezd cizích kupců (merchantsArrive)', () => {
       {
         day: DAY,
         kind: 'merchants-arrived',
-        sells: { swords: 2, mailShirts: 1, helmets: 2, wine: 50 },
+        sells: { swords: 2, mailShirts: 1, helmets: 2, wine: 180 },
         buys: { gold: 1_000, honey: 100, wine: 300, wax: 24, furs: 60, slaves: 10 },
       },
     ]);
@@ -186,7 +186,7 @@ describe('příjezd cizích kupců (merchantsArrive)', () => {
           arrivedDay: DAY,
           lastDay: DAY,
           travelDays: 0,
-          goods: { swords: 2, mailShirts: 1, helmets: 2, wine: 50 },
+          goods: { swords: 2, mailShirts: 1, helmets: 2, wine: 180 },
           horses: [],
           wants: { gold: 1_000, honey: 100, wine: 300, wax: 24, furs: 60, slaves: 10 },
           sold: {},
@@ -420,7 +420,7 @@ describe('tržní den s kupci (marketDay)', () => {
     expect(result.sold.furs).toBeCloseTo(60, 9);
     expect(result.bought).toEqual({ swords: 1 });
     expect(result.unsold).toEqual({});
-    expect(merchant.goods).toEqual({ swords: 1, mailShirts: 1, helmets: 2, wine: 50 });
+    expect(merchant.goods).toEqual({ swords: 1, mailShirts: 1, helmets: 2, wine: 180 });
     expect(merchant.sold).toEqual({ swords: 1 });
     expect(Object.keys(merchant.bought).sort()).toEqual(['furs', 'honey', 'wax']);
     expect(merchant.wants).toEqual({ gold: 1_000, wine: 300, slaves: 10 }); // zlato ani otroky nikdo nenabízel
@@ -451,7 +451,7 @@ describe('tržní den s kupci (marketDay)', () => {
     const result = resultOf(s, 'market:a:1');
     expect(result.bought).toEqual({ swords: 1 });
     expect(result.unsold).toEqual({ coins: 30 });
-    expect(merchant.goods).toEqual({ swords: 1, mailShirts: 1, helmets: 2, wine: 50 });
+    expect(merchant.goods).toEqual({ swords: 1, mailShirts: 1, helmets: 2, wine: 180 });
     expect(merchant.sold).toEqual({ swords: 1 });
     // mince za meč u kupce zanikly
     expect(allCoins(s)).toBe(30);
@@ -466,7 +466,7 @@ describe('tržní den s kupci (marketDay)', () => {
     const merchant = merchantOf(s);
     marketDay(s, DAY);
     // meč prodal za 20 mincí, kožešiny koupil za 3 (2,67 nahoru) – mince u něj nezůstaly
-    expect(merchant.goods).toEqual({ swords: 1, mailShirts: 1, helmets: 2, wine: 50 });
+    expect(merchant.goods).toEqual({ swords: 1, mailShirts: 1, helmets: 2, wine: 180 });
     expect(merchant.bought).toEqual({ furs: 30 });
     expect(merchant).not.toHaveProperty('coinsPaid');
     expect(merchant).not.toHaveProperty('coinsGot');
@@ -1118,7 +1118,7 @@ describe('pobyt kupců na rušném trhu (extendMerchants)', () => {
     merchantsArrive(s, DAY);
     const merchant = merchantOf(s);
     marketDay(s, DAY);
-    expect(merchant.goods).toEqual({ swords: 1, mailShirts: 1, helmets: 2, wine: 50 });
+    expect(merchant.goods).toEqual({ swords: 1, mailShirts: 1, helmets: 2, wine: 180 });
     expect(resultOf(s, 'market:a:1')).toMatchObject({ bought: { swords: 1 }, coinsPaid: 20 });
     expect(allCoins(s)).toBe(0);
     const honey = 2 * initialPrice('honey');

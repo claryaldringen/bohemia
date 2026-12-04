@@ -310,6 +310,8 @@ export interface DietDay {
      * podíl ze zrušeného zboží zvenku a převod `withoutForeignGoods` ho smaže.
      */
     honey?: number;
+    /** Víno vypité ten den (wine.md – K čemu víno je); chybí = žádné. */
+    wine?: number;
   };
 }
 

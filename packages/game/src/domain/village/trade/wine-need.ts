@@ -49,6 +49,26 @@ export function drinkingNeedL(state: VillageState, day: number): number {
   return perDay * DAYS_PER_YEAR;
 }
 
+/** Technická mez, ne pravidlo: šum plovoucí čárky u celých mincí. */
+const COIN_NOISE = 1e-9;
+
+/**
+ * Víno, které ves shání na přijímání (l – Martin 4. 12. 2026 na „ves koupí víno aspoň za celou
+ * minci (≈ 180 l), víno se nekazí – vystačí na přijímání na roky, zbytek vypije šlechta; nebo
+ * drobné nákupy pod minci platit zbožím?“: „První. Ale zároveň cena musí být daná tržně“): chybí-li
+ * víno na rok přijímání (`communionNeedL` nad zásobou), tolik litrů, kolik dají celé mince –
+ * nejméně jedna – za tržní cenu vína `coinsPerL` (mince za litr – `coinPriceOf`, cena trhu
+ * posunutá nabídkou a poptávkou a hladina); jinak 0. Bez kostela s knězem 0.
+ */
+export function communionPurchaseL(
+  state: Pick<VillageState, 'churches' | 'people' | 'wineL'>,
+  coinsPerL: number,
+): number {
+  const missing = communionNeedL(state) - Math.max(0, state.wineL ?? 0);
+  if (!(missing > COIN_NOISE) || !(coinsPerL > 0)) return 0;
+  return Math.max(1, Math.ceil(missing * coinsPerL - COIN_NOISE)) / coinsPerL;
+}
+
 /** Roční potřeba vína vsi (l): pití dnešních lidí + přijímání. */
 export function wineYearNeedL(state: VillageState, day: number): number {
   return drinkingNeedL(state, day) + communionNeedL(state);
