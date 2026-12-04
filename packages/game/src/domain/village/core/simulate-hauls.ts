@@ -18,6 +18,8 @@ import {
   mowingCartReach,
   orchardCartReach,
   sowingCartReach,
+  vineyardCartReach,
+  vineyardHaulSpots,
   takeCart,
   type CartAccess,
   type CartFleet,
@@ -76,6 +78,7 @@ import {
   CHURCH_WORK_CRAFT,
   SMITH_SUPPLY,
   ORCHARD,
+  VINEYARD,
 } from '../rules';
 import type {
   BoatDrive,
@@ -121,10 +124,10 @@ export function roadShare(
 
 /**
  * Svoz vozy na úlohy dne (wagons.md – Vůz; mutuje `tasks`, `hauls` a flotilu): vozy jedou na úlohy
- * v pořadí dne – odnos snopů (podíl odnosu na sklizni) a svoz sena (CARTS.haulShare.hay) tam, kam
- * dojedou; čtyřkoláky napřed podél pevných cest (`access4`), dvoukoláky na zbytek (`fleetHaulPlan`
- * – levnější vůz pro každou práci). Úloha pak chce o převzaté nošení méně práce a o honáky
- * a nakladače víc.
+ * v pořadí dne – odnos snopů (podíl odnosu na sklizni), svoz sena (CARTS.haulShare.hay), jablek
+ * a hroznů (VINEYARD.vintageCarryShare) tam, kam dojedou; čtyřkoláky napřed podél pevných cest
+ * (`access4`), dvoukoláky na zbytek (`fleetHaulPlan` – levnější vůz pro každou práci). Úloha pak
+ * chce o převzaté nošení méně práce a o honáky a nakladače víc.
  */
 export function planTaskHauls(
   state: VillageState,
@@ -135,6 +138,7 @@ export function planTaskHauls(
   access4: CartAccess | null,
   coverage: CraftCoverage,
   landscape: Landscape | null,
+  day: number,
 ): void {
   const carry = harvestCarryShare(coverage.tools);
   for (const task of tasks) {
@@ -170,6 +174,16 @@ export function planTaskHauls(
       if (four > 0 && access4) {
         apples.cartReach4 ??= orchardCartReach(state, landscape, access4);
         road = available * roadShare(apples.cartReach, apples.cartReach4);
+      }
+    } else if (task.name === 'vintage' && state.vineyardWork?.task === 'vintage') {
+      // hrozny z vinic do vsi (wine.md – Převoz; Rozhodnutí plánu, bod 10) – odnos převezme vůz
+      const grapes = state.vineyardWork;
+      grapes.cartReach ??= vineyardCartReach(state, landscape, access, day);
+      const share = VINEYARD.vintageCarryShare * grapes.cartReach.share;
+      available = haulAvailable(grapes.required, task.remaining, grapes.hauled ?? 0, share);
+      if (four > 0 && access4) {
+        grapes.cartReach4 ??= vineyardCartReach(state, landscape, access4, day);
+        road = available * roadShare(grapes.cartReach, grapes.cartReach4);
       }
     } else {
       continue;
@@ -704,9 +718,9 @@ export function carried(carried: number, road: number): CarriedToday {
 /**
  * Nošení, které dnes na úloze proběhlo (wagons.md – Kolik vozů ves chce): úloha postoupila
  * o `amount` čd a jeho podíl je nošení tam, kam vůz dojede – odnos snopů při sklizni, svoz sena při
- * seči, osivo při setí (jako svoz – `planTaskHauls`, `planSeedHauls`); u sklizně a seče i díl podél
- * pevných cest, kam dojede čtyřkolák (`roadAccess`; osivo jen dvoukolákem). Dosah vozu se u úlohy
- * spočítá a uloží jako při svozu.
+ * seči, jablek a hroznů, osivo při setí (jako svoz – `planTaskHauls`, `planSeedHauls`); kromě osiva
+ * i díl podél pevných cest, kam dojede čtyřkolák (`roadAccess`; osivo jen dvoukolákem). Dosah vozu
+ * se u úlohy spočítá a uloží jako při svozu.
  */
 export function taskCarryDemand(
   state: VillageState,
@@ -716,6 +730,7 @@ export function taskCarryDemand(
   roadAccess: CartAccess | null,
   coverage: CraftCoverage,
   landscape: Landscape | null,
+  day: number,
 ): CarriedToday {
   if (amount <= 1e-9) return { road: 0, other: 0 };
   if (task.field?.name === 'harvest') {
@@ -748,6 +763,15 @@ export function taskCarryDemand(
     return carried(
       amount * ORCHARD.harvestCarryShare * apples.cartReach.share,
       roadAccess ? roadShare(apples.cartReach, apples.cartReach4 ?? null) : 0,
+    );
+  }
+  if (task.name === 'vintage' && state.vineyardWork?.task === 'vintage') {
+    const grapes = state.vineyardWork;
+    grapes.cartReach ??= vineyardCartReach(state, landscape, access, day);
+    if (roadAccess) grapes.cartReach4 ??= vineyardCartReach(state, landscape, roadAccess, day);
+    return carried(
+      amount * VINEYARD.vintageCarryShare * grapes.cartReach.share,
+      roadAccess ? roadShare(grapes.cartReach, grapes.cartReach4 ?? null) : 0,
     );
   }
   return { road: 0, other: 0 };
@@ -1104,17 +1128,24 @@ function boatCartAccess(state: VillageState, access: CartAccess | null): CartAcc
   return (state.carts?.length ?? 0) > 0 ? access : null;
 }
 
+/** Den svozu úloh dne – nářadí (podíl odnosu snopů) a den (práce vinobraní po čtvercích). */
+interface HaulToday {
+  coverage: CraftCoverage;
+  day: number;
+}
+
 /**
- * Svoz úlohy dne člunem (boats.md – Vozí všechno, co vůz): odnos snopů na humno, seno a jablka ke
- * dvorci, osivo ode dvorce na díly (cíl `logArrivalPoint` – návrh Clauda); dosah se spočítá při
- * první úvaze o člunu a uloží u úlohy (`boatReach`, `seedBoatReach`). Jiná úloha null.
+ * Svoz úlohy dne člunem (boats.md – Vozí všechno, co vůz): odnos snopů na humno, seno, jablka
+ * a hrozny ke dvorci, osivo ode dvorce na díly (cíl `logArrivalPoint` – návrh Clauda); dosah se
+ * spočítá při první úvaze o člunu a uloží u úlohy (`boatReach`, `seedBoatReach`). Bez `today`
+ * (osivo s jízdami – `planSeedBoats`) jen setí. Jiná úloha null.
  */
 function taskBoat(
   state: VillageState,
   task: DayTask,
   landscape: Landscape,
   villageAccess: CartAccess | null,
-  coverage: CraftCoverage | null,
+  today: HaulToday | null,
 ): TaskBoat | null {
   const access = boatCartAccess(state, villageAccess);
   const carts = access !== null;
@@ -1134,7 +1165,7 @@ function taskBoat(
     return () => at;
   };
   if (task.field?.name === 'harvest') {
-    if (!coverage) return null;
+    if (!today) return null;
     const work = task.field.work;
     work.boatReach = stored(
       work.boatReach,
@@ -1145,7 +1176,7 @@ function taskBoat(
       reach: work.boatReach,
       required: work.required.harvest,
       hauled: work.boatHauled ?? 0,
-      carry: harvestCarryShare(coverage.tools),
+      carry: harvestCarryShare(today.coverage.tools),
     };
   }
   if (task.field?.name === 'sow') {
@@ -1186,6 +1217,21 @@ function taskBoat(
       carry: ORCHARD.harvestCarryShare,
     };
   }
+  if (today && task.name === 'vintage' && state.vineyardWork?.task === 'vintage') {
+    // hrozny ke dvorci (wine.md – Převoz) – lisují se ve vsi
+    const grapes = state.vineyardWork;
+    grapes.boatReach = stored(
+      grapes.boatReach,
+      () => vineyardHaulSpots(state, landscape, today.day),
+      home(),
+    );
+    return {
+      reach: grapes.boatReach,
+      required: grapes.required,
+      hauled: grapes.boatHauled ?? 0,
+      carry: VINEYARD.vintageCarryShare,
+    };
+  }
   return null;
 }
 
@@ -1213,9 +1259,9 @@ function boatTaskHaul(
 
 /**
  * Čluny ve svozu (boats.md – Vozí všechno, co vůz; po vozech – `planTaskHauls`): čluny doma
- * u mola jedou na odnos snopů, svoz sena a jablek v pořadí dne tam, kam nedojede vůz a kde člun
- * ušetří práci (`boatReachOf`). Úloha pak chce o převzaté nošení méně práce a o veslaře a nošení
- * od mola víc. Osivo až s jízdami (`planSeedBoats`).
+ * u mola jedou na odnos snopů, svoz sena, jablek a hroznů v pořadí dne tam, kam nedojede vůz
+ * a kde člun ušetří práci (`boatReachOf`). Úloha pak chce o převzaté nošení méně práce a o veslaře
+ * a nošení od mola víc. Osivo až s jízdami (`planSeedBoats`).
  */
 export function planTaskBoatHauls(
   state: VillageState,
@@ -1225,11 +1271,12 @@ export function planTaskBoatHauls(
   access: CartAccess | null,
   coverage: CraftCoverage,
   landscape: Landscape,
+  day: number,
 ): void {
   for (const task of tasks) {
     if (boats.left <= 0) break;
     if (task.field?.name === 'sow') continue;
-    const tb = taskBoat(state, task, landscape, access, coverage);
+    const tb = taskBoat(state, task, landscape, access, { coverage, day });
     if (tb) boatTaskHaul(task, hauls, boats, tb);
   }
 }
@@ -1265,9 +1312,10 @@ export function taskBoatDemand(
   access: CartAccess | null,
   coverage: CraftCoverage,
   landscape: Landscape,
+  day: number,
 ): number[] {
   if (amount <= EPSILON) return [];
-  const tb = taskBoat(state, task, landscape, access, coverage);
+  const tb = taskBoat(state, task, landscape, access, { coverage, day });
   if (!tb) return [];
   return boatHaulSavings(amount * tb.carry * tb.reach.share, tb.reach);
 }

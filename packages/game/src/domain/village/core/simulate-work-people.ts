@@ -71,13 +71,14 @@ export function dayCartPlan(ctx: WorkDay, tasks: DayTaskList, afield: boolean): 
   const fourAccess = fleet['four-wheel'] > 0 ? roadAccess : null;
   const hauls = new Map<DayTask, HaulPlan>();
   if (access) {
-    planTaskHauls(state, dayTasks, hauls, fleet, access, fourAccess, coverage, landscape);
+    planTaskHauls(state, dayTasks, hauls, fleet, access, fourAccess, coverage, landscape, day);
   }
   // čluny doma u mola (boats.md – Vozí všechno, co vůz) – ves bez mola a člunů žádné; po vozech
-  // svážejí snopy, seno a jablka tam, kam vůz nedojede (jízdám pak zbydou čluny, které nejely)
+  // svážejí snopy, seno, jablka a hrozny tam, kam vůz nedojede (jízdám pak zbydou čluny, které
+  // nejely)
   const boats = boatsToday(state, day, landscape);
   if (boats.left > 0 && landscape) {
-    planTaskBoatHauls(state, dayTasks, hauls, boats, access, coverage, landscape);
+    planTaskBoatHauls(state, dayTasks, hauls, boats, access, coverage, landscape, day);
   }
   return { ploughing, fleet, boats, access, roadAccess, fourAccess, hauls };
 }

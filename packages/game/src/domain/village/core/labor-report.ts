@@ -78,7 +78,17 @@ export interface FieldTaskWork {
  * před úlohami (`DayAllocation.carting` – crafts.md, Uhlí a ruda kováře), ostatní v práci úlohy.
  */
 export interface HaulWork {
-  job: 'harvest' | 'mow' | 'logs' | 'charcoal' | 'ore' | 'clay' | 'seed' | 'water' | 'apples';
+  job:
+    | 'harvest'
+    | 'mow'
+    | 'logs'
+    | 'charcoal'
+    | 'ore'
+    | 'clay'
+    | 'seed'
+    | 'water'
+    | 'apples'
+    | 'grapes';
   manDays: number;
   carts: number;
   /** Z vozů čtyřkoláky; chybí = žádný. */
@@ -194,7 +204,7 @@ export function laborDay(state: VillageState, day: number, work: DayWork): Labor
   threshShares(state, work.threshing, allocation.tasks.thresh, book.add);
   pitAndMowShares(book, state, work);
   orchardAndVillageShares(book, state, allocation);
-  vineyardShares(book, state, day, allocation);
+  vineyardShares(book, state, day, work);
   for (const repair of work.repairs) {
     book.add('repair', { kind: 'dwelling', id: repair.dwellingId }, repair.manDays);
   }
@@ -413,18 +423,19 @@ function orchardAndVillageShares(
 /**
  * Sezónní práce vinic po vinicích (wine.md – Práce a úroda): péče podle práce péče čtverců,
  * vinobraní podle práce vinobraní (mladá vinice nesklízí); opuštěná vinice se neošetřuje ani
- * nesklízí (Rozhodnutí plánu, bod 11). Ves bez vinice nic.
+ * nesklízí (Rozhodnutí plánu, bod 11). Odnos hroznů vozem a člunem (wine.md – Převoz) – honáci,
+ * nakladači a veslaři u vinice s největším vinobraním, z práce vinobraní ubraní. Ves bez vinice
+ * nic.
  */
-function vineyardShares(
-  book: ShareBook,
-  state: VillageState,
-  day: number,
-  allocation: DayWork['allocation'],
-): void {
+function vineyardShares(book: ShareBook, state: VillageState, day: number, work: DayWork): void {
   const tended = villageVineyards(state).filter((v) => v.disusedDay === undefined);
   if (tended.length === 0) return;
+  const crew = (work.hauls ?? [])
+    .filter((h) => h.job === 'grapes')
+    .reduce((sum, h) => sum + h.manDays, 0);
+  let vintageTarget: { target: LaborTarget; manDays: number } | null = null;
   for (const task of ['vine-care', 'vintage'] as const) {
-    const manDays = allocation.tasks[task];
+    const manDays = work.allocation.tasks[task] - (task === 'vintage' ? crew : 0);
     if (manDays <= 0) continue;
     const weights = tended.map((v) =>
       v.squares.reduce(
@@ -434,10 +445,15 @@ function vineyardShares(
     );
     const total = weights.reduce((sum, w) => sum + w, 0);
     if (total <= 0) continue;
-    tended.forEach((v, i) => {
-      book.add(task, { kind: 'vineyard', id: v.id }, (manDays * weights[i]!) / total);
-    });
+    for (const [i, v] of tended.entries()) {
+      const share = (manDays * weights[i]!) / total;
+      book.add(task, { kind: 'vineyard', id: v.id }, share);
+      if (task === 'vintage' && (!vintageTarget || share > vintageTarget.manDays)) {
+        vintageTarget = { target: { kind: 'vineyard', id: v.id }, manDays: share };
+      }
+    }
   }
+  book.haulTo('grapes', vintageTarget?.target ?? { kind: 'vineyard', id: tended[0]!.id });
 }
 
 /** Denní minimum vsi, domácností dílen a dvorce bez posádky vozu pro vodu; péče o koně a kování. */

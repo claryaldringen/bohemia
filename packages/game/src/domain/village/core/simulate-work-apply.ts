@@ -169,9 +169,11 @@ function recordTaskHaul(
       ? 'mow'
       : task.name === 'orchard-harvest'
         ? 'apples'
-        : seed
-          ? 'seed'
-          : 'harvest';
+        : task.name === 'vintage'
+          ? 'grapes'
+          : seed
+            ? 'seed'
+            : 'harvest';
   // čluny na téže úloze (boats.md): díl posádky a převzatého nošení podle plánu člunů
   const boat = haul.boats ? boatPart(haul, crew, hauledBy(labor, haul)) : null;
   if (haul.carts > 0) {
@@ -196,7 +198,9 @@ function recordTaskHaul(
     ? task.field.work
     : task.name === 'orchard-harvest'
       ? state.orchardWork
-      : state.hay?.mowing;
+      : task.name === 'vintage'
+        ? state.vineyardWork
+        : state.hay?.mowing;
   if (!owner) return;
   if (boat) owner.boatHauled = (owner.boatHauled ?? 0) + boat.hauled;
   if (haul.carts === 0) return;
@@ -253,13 +257,24 @@ export function applyDayTasks(
     const haul = hauls.get(task);
     const amount = haul ? haulProgress(labor, haul) : labor;
     if (access) {
-      const carried = taskCarryDemand(state, task, amount, access, roadAccess, coverage, landscape);
+      const carried = taskCarryDemand(
+        state,
+        task,
+        amount,
+        access,
+        roadAccess,
+        coverage,
+        landscape,
+        day,
+      );
       demand.road += carried.road;
       demand.other += carried.other;
     }
     // co by dnes ušetřily čluny ve svozu (boats.md – Kolik člunů) – jen ves s molem u řeky
     if (boatsOn) {
-      ctx.boatDemand.jobs.push(...taskBoatDemand(state, task, amount, access, coverage, landscape));
+      ctx.boatDemand.jobs.push(
+        ...taskBoatDemand(state, task, amount, access, coverage, landscape, day),
+      );
     }
     const crew = haul ? Math.min(labor, haul.crew) : 0;
     if (haul && crew > 0) recordTaskHaul(ctx, task, labor, crew, haul, haulWork);

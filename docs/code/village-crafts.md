@@ -333,7 +333,9 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   cíl milíř (`kiln` i u
   dílny), rudiště (`ore`), hliniště (`clay`), díl pole, sad (jablka – orchard.md, Jablka vozem:
   `ORCHARD.harvestCarryShare` sklizně, `orchardCartReach`, `OrchardWork.hauled`, náklad
-  `apples` – `wagon{2,4}-apples`), břeh
+  `apples` – `wagon{2,4}-apples`), vinice (hrozny – village-wine.md, Hrozny vozem a člunem:
+  `VINEYARD.vintageCarryShare` vinobraní, `vineyardCartReach`, `VineyardWork.hauled`, náklad
+  `grapes`), břeh
   (`LaborTarget` `{ kind: 'water', x, z }`), lom (`{ kind: 'quarry', id }` – vůz s kamenem); voda
   v práci `domestic` ubere posádku. Vůz s kamenem a lámání u lomu scéna zatím nekreslí. Web:
   `SceneCart.job.load` – uhlí a osivo `goods`, ruda `ore` (hromada `wagon{2,4}-ore`), voda `water`
@@ -410,9 +412,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `knownBoatDrive` pro tatáž mola v provozu, když je levnější), jinak by ves chtěla vůz na jízdy,
   které veze člun (návrh Clauda, Úloha 14). Ves bez člunů beze změny. Voda člunem ne – člun ji
   nepřiveze blíž než k nejbližšímu břehu, kam domácnost chodí sama.
-  **Čluny ve svozu** (`crafts/boat-hauls.ts`, Úloha 9): snopy, seno, jablka, osivo a klády –
-  po vozech, jen na místa, kam vůz nedojede. `boatReachOf` – `BoatReach` (místa svozu jako u vozu:
-  `cropHaulSpots`, `mowingHaulSpots`, `orchardHaulSpots`, stromy `fellingSpots` v `carts.ts`):
+  **Čluny ve svozu** (`crafts/boat-hauls.ts`, Úloha 9): snopy, seno, jablka, hrozny, osivo
+  a klády – po vozech, jen na místa, kam vůz nedojede. `boatReachOf` – `BoatReach` (místa svozu
+  jako u vozu: `cropHaulSpots`, `mowingHaulSpots`, `orchardHaulSpots`, `vineyardHaulSpots`, stromy
+  `fellingSpots` v `carts.ts`):
   místo do `BOATS.bankReachM` od přistání (klády do `CARTS.dragM`, `logsBoatReach` –
   `LogBoatReach.trees`), kam vůz nedojede (`cartAccess` do `CARTS.reachM` / `CARTS.dragM` – jen
   ve vsi, která vozy má, `boatCartAccess`; s ohradou volů bez vozu, který čeká na kování, veze
@@ -420,9 +423,9 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   kde člun ušetří práci – `boatCarrierManDays` (vůz `CARTS.carrierManDays` × poměr nákladu × poměr
   rychlosti tam a zpět k `TEAM_TRAVEL.speedMps`) proti veslaři a nošení od mola k cíli (díl cesty
   místo – cíl vzdušně, `bankShare`; návrh Clauda). Cíl: snopy na nejbližší humno, bez něj ke
-  dvorci; seno, jablka a osivo ke dvorci (`logArrivalPoint`); klády na staveniště. Dosah se uloží
-  u úlohy (`CropWork.boatReach`, `seedBoatReach`, `HayMowing.boatReach`, `OrchardWork.boatReach`,
-  `ConstructionWood.boatReach`) a platí pro tatáž mola a týž ohled na vozy (`boatReachValid`,
+  dvorci; seno, jablka, hrozny a osivo ke dvorci (`logArrivalPoint`); klády na staveniště. Dosah
+  se uloží u úlohy (`CropWork.boatReach`, `seedBoatReach`, `HayMowing.boatReach`,
+  `OrchardWork.boatReach`, `VineyardWork.boatReach`, `ConstructionWood.boatReach`) a platí pro tatáž mola a týž ohled na vozy (`boatReachValid`,
   klíč `boatPiersKey`). `boatHaulPlan` – `HaulPlan.boats` / `boatWork` / `boatCrew` (veslař
   a nošení od mola); s vozy na téže úloze jeden plán (`withBoats`). Den (`simulate-hauls.ts`):
   `planTaskBoatHauls` v `dayCartPlan` po `planTaskHauls` (bere z `DayCartPlan.boats.left`, jízdám

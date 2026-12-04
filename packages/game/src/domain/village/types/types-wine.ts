@@ -1,6 +1,8 @@
 // Typy stavu vsi – Vinice a víno (docs/design/wine.md).
 // Rozcestník je `types.ts`; tento soubor jen drží část typů.
 
+import type { BoatReach } from './types-boats';
+import type { CartReach } from './types-construction';
 import type { SquareGrid, TileCell } from './types-land';
 
 /** Čtverec vinice (wine.md – Vinice jako stavba) – výsadba po čtvercích jako u sadu. */
@@ -43,4 +45,16 @@ export interface VineyardWork {
   done: number;
   /** Vinobraní: litry vína při plné sklizni (péče 0). */
   yieldL: number;
+  /**
+   * Odnos hroznů, který převzaly vozy (wine.md – Převoz; čd vinobraní) – nejvýš
+   * VINEYARD.vintageCarryShare práce vinobraní na čtvercích, kam vůz dojede. Chybí = 0.
+   */
+  hauled?: number;
+  /** Kam vůz při vinobraní dojede (dvoukolák, čtyřkolák – `cartReach4`); chybí = ještě ne. */
+  cartReach?: CartReach;
+  cartReach4?: CartReach;
+  /** Odnos hroznů, který převzaly čluny (boats.md – Vozí všechno, co vůz; čd). Chybí = 0. */
+  boatHauled?: number;
+  /** Kam člun při vinobraní dojede (`BoatReach`); chybí = ještě ne. */
+  boatReach?: BoatReach;
 }

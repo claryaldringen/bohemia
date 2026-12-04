@@ -65,6 +65,7 @@ import {
   saplingGrowth,
   villageOrchards,
   villageQuarries,
+  villageVineyards,
   bloomKg,
   ironBarsKg,
   smithBellows,
@@ -748,15 +749,16 @@ export function scenePloughLegs(
 }
 
 /**
- * Co vůz při svozu veze: klády ke stavbě, seno ze seče (louka, díl úhoru v seči), jinak snopy;
- * mimo svoz (wagons.md – Co vozy vozí) uhlí a osivo jako zboží, vodu v sudech, rudu z rudiště.
+ * Co vůz při svozu veze: klády ke stavbě, seno ze seče (louka, díl úhoru v seči), koše jablek
+ * ze sadu i hroznů z vinice (wine.md – Převoz; tytéž koše – návrh Clauda), jinak snopy; mimo svoz
+ * (wagons.md – Co vozy vozí) uhlí a osivo jako zboží, vodu v sudech, rudu z rudiště.
  */
 function haulLoad(state: VillageState, share: LaborShare): CartLoad {
   if (share.job === 'water') return 'water';
   if (share.job === 'stone') return 'stone';
   if (share.job === 'ore') return 'ore';
   if (share.job === 'clay') return 'clay';
-  if (share.target.kind === 'orchard') return 'apples';
+  if (share.target.kind === 'orchard' || share.target.kind === 'vineyard') return 'apples';
   if (share.job === 'seed' || share.job === 'charcoal') return 'goods';
   const t = share.target;
   if (t.kind === 'meadow') return 'hay';
@@ -860,6 +862,15 @@ function cartGoalToday(
     const squares = (orchard?.squares ?? [])
       .filter((sq) => sq.plantedDay !== null)
       .map((sq) => squareCenter(landscape, orchard!.grid, sq.cell));
+    return squares.length > 0 ? { anyOf: squares.map(xz), reachM: CARTS.reachM } : null;
+  }
+  if (t.kind === 'vineyard') {
+    // hrozny z vinice (wine.md – Převoz) – na kraj vinice k vysazenému čtverci, kam vůz dojede
+    // (do vinice nevjede), jako jablka ze sadu
+    const vineyard = villageVineyards(state).find((v) => v.id === t.id);
+    const squares = (vineyard?.squares ?? [])
+      .filter((sq) => sq.plantedDay !== null)
+      .map((sq) => squareCenter(landscape, vineyard!.grid, sq.cell));
     return squares.length > 0 ? { anyOf: squares.map(xz), reachM: CARTS.reachM } : null;
   }
   // ruda z rudiště a hlína z hliniště (crafts.md – Uhlí a ruda kováře, Hlína hrnčíře) – k hromadě

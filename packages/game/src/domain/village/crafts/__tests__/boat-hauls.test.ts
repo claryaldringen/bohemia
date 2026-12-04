@@ -217,7 +217,7 @@ describe('čluny ve svozu sena', () => {
     const task = mowTask(10);
     const hauls = new Map<DayTask, HaulPlan>();
     const boats = { left: 1 };
-    planTaskBoatHauls(s, [task], hauls, boats, null, NO_CRAFTS, river);
+    planTaskBoatHauls(s, [task], hauls, boats, null, NO_CRAFTS, river, DAY);
     const plan = hauls.get(task)!;
     expect(plan).toMatchObject({ carts: 0, boats: 1 });
     // nejvýš podíl svozu sena ze zbývající práce (CARTS.haulShare.hay)
@@ -234,11 +234,11 @@ describe('čluny ve svozu sena', () => {
     const s = withMowing(riverVillage(1), [{ cell, areaM2: 400, distanceM: 600 }]);
     const task = mowTask(10);
     const hauls = new Map<DayTask, HaulPlan>();
-    planTaskBoatHauls(s, [task], hauls, { left: 1 }, null, NO_CRAFTS, river);
+    planTaskBoatHauls(s, [task], hauls, { left: 1 }, null, NO_CRAFTS, river, DAY);
     expect(hauls.size).toBe(0);
     expect(task.remaining).toBe(10);
     const near = withMowing(riverVillage(1), [bankCell(riverVillage(1), 180)]);
-    planTaskBoatHauls(near, [task], hauls, { left: 0 }, null, NO_CRAFTS, river);
+    planTaskBoatHauls(near, [task], hauls, { left: 0 }, null, NO_CRAFTS, river, DAY);
     expect(hauls.size).toBe(0);
   });
 
@@ -248,7 +248,7 @@ describe('čluny ve svozu sena', () => {
     const cart = haulPlan(1, 1);
     const hauls = new Map<DayTask, HaulPlan>([[task, cart]]);
     task.remaining = 10 - cart.work + cart.crew;
-    planTaskBoatHauls(s, [task], hauls, { left: 2 }, null, NO_CRAFTS, river);
+    planTaskBoatHauls(s, [task], hauls, { left: 2 }, null, NO_CRAFTS, river, DAY);
     const plan = hauls.get(task)!;
     expect(plan).toMatchObject({ carts: cart.carts, boats: 1 });
     // vozy a čluny dohromady nejvýš podíl svozu sena z práce úlohy
@@ -261,7 +261,7 @@ describe('čluny ve svozu sena', () => {
     const run = (): HaulPlan | undefined => {
       const task = mowTask(10);
       const hauls = new Map<DayTask, HaulPlan>();
-      planTaskBoatHauls(s, [task], hauls, { left: 1 }, null, NO_CRAFTS, river);
+      planTaskBoatHauls(s, [task], hauls, { left: 1 }, null, NO_CRAFTS, river, DAY);
       return hauls.get(task);
     };
     run();
@@ -304,7 +304,7 @@ describe('čluny ve svozu snopů', () => {
     const s = riverVillage(1);
     const task = harvest(s, bankCell(s, 180).cell!);
     const hauls = new Map<DayTask, HaulPlan>();
-    planTaskBoatHauls(s, [task], hauls, { left: 1 }, null, NO_CRAFTS, river);
+    planTaskBoatHauls(s, [task], hauls, { left: 1 }, null, NO_CRAFTS, river, DAY);
     const plan = hauls.get(task)!;
     expect(plan).toMatchObject({ carts: 0, boats: 1 });
     expect(plan.work).toBeCloseTo(20 * harvestCarryShare(NO_CRAFTS.tools), 9);
@@ -315,7 +315,7 @@ describe('čluny ve svozu snopů', () => {
     const s = riverVillage(1);
     const task = harvest(s, bankCell(s, 180).cell!, 'sow');
     const hauls = new Map<DayTask, HaulPlan>();
-    planTaskBoatHauls(s, [task], hauls, { left: 1 }, null, NO_CRAFTS, river);
+    planTaskBoatHauls(s, [task], hauls, { left: 1 }, null, NO_CRAFTS, river, DAY);
     expect(hauls.size).toBe(0);
     planSeedBoats(s, [task], hauls, { left: 1 }, null, river);
     expect(hauls.get(task)).toMatchObject({ carts: 0, boats: 1 });
@@ -329,7 +329,7 @@ describe('čluny ve svozu snopů', () => {
     s.threshingFloors = [{ id: 50, position: { x: far.x, z: far.z, rotation: 0 }, builtDay: DAY }];
     const task = harvest(s, bankCell(s, 104).cell!);
     const hauls = new Map<DayTask, HaulPlan>();
-    planTaskBoatHauls(s, [task], hauls, { left: 1 }, null, NO_CRAFTS, river);
+    planTaskBoatHauls(s, [task], hauls, { left: 1 }, null, NO_CRAFTS, river, DAY);
     expect(hauls.size).toBe(0);
     expect(task.field!.work.boatReach?.share).toBe(0);
   });

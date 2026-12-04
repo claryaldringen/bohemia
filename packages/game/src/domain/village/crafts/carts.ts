@@ -15,6 +15,7 @@ import { villageCartEstimates } from '../paths/cart-estimate';
 import { addRoadCartTrips } from '../paths/roads';
 import { CARTS, DRAFT_OXEN } from '../rules';
 import { villageOrchards } from '../buildings/orchard';
+import { squareVintageWork, villageVineyards } from '../buildings/vineyard';
 import { squareCenter } from '../placement/square-grid';
 import { fieldGridOf } from '../placement/squares';
 import type {
@@ -669,6 +670,42 @@ export function orchardHaulSpots(state: VillageState, landscape: Landscape): Hau
       return [{ ...at, weight: sq.areaM2, group: `orchard:${orchard.id}` }];
     }),
   );
+}
+
+/**
+ * Kam vůz při vinobraní dojede (wine.md – Převoz; Rozhodnutí plánu, bod 10): podíl práce vinobraní
+ * čtverců, ke kterým vůz dojede (do CARTS.reachM od středu čtverce – do vinice nevjede, staví na
+ * kraji), a body jízd po vinicích. Bez krajiny všude (body žádné).
+ */
+export function vineyardCartReach(
+  state: VillageState,
+  landscape: Landscape | null,
+  access: CartAccess,
+  day: number,
+): CartReach {
+  if (!landscape) return { share: 1, points: [] };
+  return reachOf(state, vineyardHaulSpots(state, landscape, day), access);
+}
+
+/**
+ * Místa svozu hroznů – čtverce ošetřovaných vinic s vinobraním v hospodářském roce dne `day`,
+ * vážené prací vinobraní čtverce (`squareVintageWork` – mladá vinice nesklízí, svah ke slunci
+ * dvojnásob); opuštěná vinice se nesklízí.
+ */
+export function vineyardHaulSpots(
+  state: VillageState,
+  landscape: Landscape,
+  day: number,
+): HaulSpot[] {
+  return villageVineyards(state).flatMap((vineyard) => {
+    if (vineyard.disusedDay !== undefined) return [];
+    return vineyard.squares.flatMap((sq): HaulSpot[] => {
+      const weight = squareVintageWork(sq, day);
+      if (weight <= 0) return [];
+      const at = squareCenter(landscape, vineyard.grid, sq.cell);
+      return [{ ...at, weight, group: `vineyard:${vineyard.id}` }];
+    });
+  });
 }
 
 /** Polohy stromů ke kácení (v pořadí `fell`) – strom bez polohy nebo mimo vrstvu null. */
