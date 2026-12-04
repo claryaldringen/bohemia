@@ -1,7 +1,7 @@
 'use server';
 
 import { NOT_PLAYER_VILLAGE } from '@bohemia/game';
-import { chooseLanguageForPlayer, gameDeps } from '@/lib/game';
+import { chooseLanguageForPlayer, gameDeps, playerToday } from '@/lib/game';
 import {
   NOTICE_BATCH,
   wantsPlayerNotices,
@@ -10,7 +10,9 @@ import {
 } from '@/lib/player-notices';
 import { trimKnownSceneData, type KnownSceneData } from '@/lib/scene-routes';
 import { packViewPieces } from '@/lib/view-pieces';
-import { withVillageCache } from '@bohemia/server';
+import { currentWorld, withVillageCache } from '@bohemia/server';
+import { worldDescriptionForPlayer } from '@/lib/world-description';
+import type { WorldTextSection } from '@/lib/world-description-text';
 import { parsePanelAsk, type PanelOptions } from '@/lib/panel-options';
 import { parseChronicleAsk, type ChroniclePage } from '@/lib/chronicle-view';
 import { NOTICE_PAGE_SIZE, noticePage, parseNoticeAsk, type NoticePage } from '@/lib/notice-page';
@@ -211,4 +213,35 @@ export async function getNotices(input: unknown): Promise<NoticePage | { error: 
   const ask = parseNoticeAsk(input);
   if (ask === null) return { error: INVALID_INPUT };
   return noticePage(await gameDeps().notices.page(id, ask.before, NOTICE_PAGE_SIZE + 1));
+}
+
+/**
+ * Popis světa z mapy vsi (panel Svět – world-description.md): `{ villageId }`. Zapíše okolí vsí
+ * rodu a složí věty po úsecích ze znalosti rodu; jen vlastní ves hráče (správce cizí vsi popis
+ * nedostane). Deps skládá `gameDeps()` – znalost rodu je soukromá.
+ */
+export async function getWorldDescription(
+  input: unknown,
+): Promise<WorldTextSection[] | { error: string }> {
+  const id = await playerId();
+  if (id === null) return { error: NOT_SIGNED_IN };
+  const villageId = villageIdOf(input);
+  if (villageId === null) return { error: INVALID_INPUT };
+  const today = await playerToday(id);
+  if (!today.ok) return { error: today.error };
+  const game = gameDeps();
+  // znalost rodu je soukromá – deps popisu se skládají z portů hry (use-case `describeWorldFor`)
+  const deps = {
+    worldSeed: game.worldSeed,
+    reports: game.worldReports,
+    worldDirectory: game.worldDirectory,
+    houses: game.houses,
+    settlements: game.settlements,
+    villages: game.villages,
+  };
+  return worldDescriptionForPlayer(deps, currentWorld(), {
+    playerId: id,
+    villageId,
+    today: today.day,
+  });
 }

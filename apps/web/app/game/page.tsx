@@ -38,6 +38,7 @@ export default async function GamePage(): Promise<ReactElement> {
           languageChoice={languageChoice}
           // ves v odříznuté krajině – místní políčko (lov ve výpravě místní mřížky rodu)
           homeCell={homeCellOf(entry.settlement)}
+          worldIsolated={entry.settlement.worldCell === null}
           initialNowMs={Date.now()}
         />
       </ServerEventsProvider>

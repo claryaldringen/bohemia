@@ -352,3 +352,36 @@ describe('víno v liště a v popiscích (wine.md – Co hráč vidí)', () => {
     );
   });
 });
+
+describe('TopBar – ikona Svět (world-description.md)', () => {
+  const bar = (worldText: Parameters<typeof TopBar>[0]['worldText']): string =>
+    renderToStaticMarkup(
+      <TopBar
+        view={null}
+        world={{ startMs: 0, endMs: 1e12 }}
+        initialNowMs={1}
+        menuOpen={false}
+        onToggleMenu={() => {}}
+        onRename={async () => null}
+        devTime={null}
+        worldText={worldText}
+      />,
+    );
+
+  it('bez vsi ikona chybí', () => {
+    expect(bar(null)).not.toContain('world-toggle');
+  });
+
+  it('s vsí je ikona, zašedlá jen v odříznuté krajině', () => {
+    const open = bar({ open: false, onToggle: () => {}, blocked: null });
+    expect(open).toContain('data-testid="world-toggle"');
+    expect(open).toContain('/icons/resources/world.png');
+    expect(open).not.toMatch(/<button[^>]*world-toggle[^>]*\sdisabled=""/);
+    const cut = bar({
+      open: false,
+      onToggle: () => {},
+      blocked: 'Kolem je jen odříznutá krajina.',
+    });
+    expect(cut).toMatch(/<button[^>]*world-toggle[^>]*\sdisabled=""/);
+  });
+});

@@ -42,17 +42,17 @@ describe('worldDescriptionText', () => {
     const result = texts(side('N', [path([item(ves('Hrušov'), 1), item({ kind: 'ford' }, 1)])]));
     expect(result[0]).toEqual({
       heading: 'Na sever:',
-      text: 'Den cesty po stezce leží ves Hrušov, vládne jí Bořivoj. Za ní stezka přechází řeku brodem. Dál jsme nebyli.',
+      text: 'Den cesty odtud po stezce leží ves Hrušov, vládne jí Bořivoj. Za ní stezka přechází řeku brodem. Dál jsme nebyli.',
     });
   });
 
   it('dny slovy do deseti, nad deset číslem', () => {
     const t = (days: number): string => one(side('E', [path([item(ves('Lhota'), days)])]));
-    expect(t(2)).toContain('Dva dny cesty po stezce je ves Lhota');
-    expect(t(3)).toContain('Tři dny cesty');
-    expect(t(5)).toContain('Pět dní cesty');
-    expect(t(10)).toContain('Deset dní cesty');
-    expect(t(14)).toContain('14 dní cesty');
+    expect(t(2)).toContain('Dva dny cesty odtud po stezce je ves Lhota');
+    expect(t(3)).toContain('Tři dny cesty odtud');
+    expect(t(5)).toContain('Pět dní cesty odtud');
+    expect(t(10)).toContain('Deset dní cesty odtud');
+    expect(t(14)).toContain('14 dní cesty odtud');
   });
 
   it('úseky mají nadpisy stran a řeky', () => {
@@ -87,7 +87,7 @@ describe('worldDescriptionText', () => {
   it('ráz krajiny krajem a konec „Dál jsme nebyli.“', () => {
     const gist: Place = { kind: 'gist', gist: { forest: 'dense', relief: 'hills' } };
     const land = path([item(gist, 1, { via: 'land' })], 'land', { via: 'land' });
-    expect(one(side('S', [land]))).toBe('Les a kopce. Dál jsme nebyli.');
+    expect(one(side('S', [land]))).toBe('Lesy a kopce. Dál jsme nebyli.');
   });
 
   it('zastaralá zpráva nese rok, čerstvá ne', () => {
@@ -99,7 +99,7 @@ describe('worldDescriptionText', () => {
   it('zpráva kupců začíná „Kupci vyprávějí, že …“ jen jednou za sebou', () => {
     const m = { source: 'merchants' as const };
     const text = one(side('N', [path([item(ves('Hrušov'), 1, m), item({ kind: 'ford' }, 1, m)])]));
-    expect(text).toContain('Kupci vyprávějí, že den cesty po stezce leží ves Hrušov');
+    expect(text).toContain('Kupci vyprávějí, že den cesty odtud po stezce leží ves Hrušov');
     expect(text.match(/Kupci vyprávějí/g)).toHaveLength(1);
   });
 
@@ -127,7 +127,7 @@ describe('worldDescriptionText', () => {
     const branches = [path([item(ves('A'), 3)]), path([], 'trail-end')];
     const text = one(side('N', [path([item({ kind: 'junction' }, 2)], 'junction', { branches })]));
     expect(text).toBe(
-      'Dva dny cesty odtud se stezka dělí: Po jedné větvi: Tři dny cesty po stezce je ves A, vládne jí Bořivoj. Dál jsme nebyli. Po druhé větvi: Tam stezka končí.',
+      'Dva dny cesty odtud se stezka dělí: po jedné větvi: tři dny cesty odtud po stezce je ves A, vládne jí Bořivoj. Dál jsme nebyli. Po druhé větvi: tam stezka končí.',
     );
   });
 
@@ -145,10 +145,10 @@ describe('worldDescriptionText', () => {
     });
     const rv = { via: 'river' as const };
     const down = texts(river(r([item({ kind: 'border' }, 3, rv)], 'border'), 'down'))[0]!.text;
-    expect(down).toBe('Tři dny cesty řeka odtéká za hranici světa.');
+    expect(down).toBe('Tři dny cesty odtud řeka odtéká za hranici světa.');
     expect(texts(river(r([], 'source'), 'up'))[0]!.text).toBe('Řeka pramení u nás.');
     const up = texts(river(r([item({ kind: 'confluence' }, 2, rv)], 'source'), 'up'))[0]!.text;
-    expect(up).toBe('Dva dny cesty se do řeky vlévá jiná řeka. Tam řeka pramení.');
+    expect(up).toBe('Dva dny cesty odtud se do řeky vlévá jiná řeka. Tam řeka pramení.');
   });
 
   it('žádná dlouhá pomlčka', () => {

@@ -14,6 +14,9 @@ import {
 // dny cesty slovy do deseti, ves a její pán, brod, rozcestí, průsmyk, zastaralá zpráva s rokem,
 // zpráva kupců s „Kupci vyprávějí, že …“. Čistá funkce, žádné I/O.
 
+/** Ves v odříznuté krajině nemá políčko světa, ze kterého by se dalo popisovat okolí. */
+export const WORLD_ISOLATED = 'Kolem je jen odříznutá krajina.';
+
 export interface WorldTextSection {
   readonly heading: string; // „Na sever:“, „Proti proudu řeky:“, „Po proudu řeky:“
   readonly text: string;
@@ -29,20 +32,20 @@ const SIDE_HEADING = {
 const DAY_WORDS = ['', 'Den', 'Dva dny', 'Tři dny', 'Čtyři dny', 'Pět dní', 'Šest dní'] as const;
 const DAY_WORDS_MORE = ['Sedm dní', 'Osm dní', 'Devět dní', 'Deset dní'] as const;
 
-/** „Den cesty“, „Dva dny cesty“ … slovy do deseti, dál číslem („14 dní cesty“). */
+/** „Den cesty odtud“, „Dva dny cesty odtud“ … slovy do deseti, dál číslem („14 dní cesty odtud“). */
 function dayPhrase(days: number): string {
-  if (days >= 1 && days <= 6) return `${DAY_WORDS[days]} cesty`;
-  if (days >= 7 && days <= 10) return `${DAY_WORDS_MORE[days - 7]} cesty`;
-  return `${days} dní cesty`;
+  if (days >= 1 && days <= 6) return `${DAY_WORDS[days]} cesty odtud`;
+  if (days >= 7 && days <= 10) return `${DAY_WORDS_MORE[days - 7]} cesty odtud`;
+  return `${days} dní cesty odtud`;
 }
 
 const GIST_FOREST: Readonly<Record<CellGist['forest'], string>> = {
-  dense: 'les',
+  dense: 'lesy',
   groves: 'háje',
   open: 'louky',
 };
 const GIST_RELIEF: Readonly<Record<CellGist['relief'], string>> = {
-  flat: 'rovina',
+  flat: 'roviny',
   hills: 'kopce',
   mountains: 'hory',
 };
@@ -88,7 +91,7 @@ function placeSentence(item: DescriptionItem, prev: DescriptionItem | undefined)
         ? `${lead2} se do řeky vlévá jiná řeka`
         : `${days} se do řeky vlévá jiná řeka`;
     case 'junction':
-      return lead !== 'full' ? `${lead2} se stezka dělí` : `${days} odtud se stezka dělí`;
+      return lead !== 'full' ? `${lead2} se stezka dělí` : `${days} se stezka dělí`;
     case 'gate':
       return lead !== 'full'
         ? `${lead2 === 'Tam' ? 'Stezka' : 'Za ní stezka'} vede k průsmyku na hranici – za ním jsou cizí země`
@@ -105,7 +108,7 @@ function placeSentence(item: DescriptionItem, prev: DescriptionItem | undefined)
     case 'gist': {
       const gist = `${GIST_FOREST[item.place.gist.forest]} a ${GIST_RELIEF[item.place.gist.relief]}`;
       if (item.via === 'land') return upperFirst(gist);
-      return `Kolem ${trail ? 'stezky' : 'řeky'} je ${gist}`;
+      return `Kolem ${trail ? 'stezky' : 'řeky'} jsou ${gist}`;
     }
     case 'village':
       return villageSentence(item, prev);
@@ -151,7 +154,10 @@ const BRANCH_NAMES = ['Po jedné větvi', 'Po druhé větvi', 'Po třetí větvi
 /** Větev za rozcestím – větve jdou v pořadí stran, text je řadí slovy. */
 function branchSentence(branch: DescriptionPath, index: number): string {
   const text = pathSentences(branch).join(' ');
-  return `${BRANCH_NAMES[index] ?? 'Po další větvi'}: ${text.length > 0 ? text : 'Dál jsme nebyli.'}`;
+  const name = BRANCH_NAMES[index] ?? 'Po další větvi';
+  // první větev navazuje na dvojtečku za „stezka se dělí“ – malé písmeno
+  const lead = index === 0 ? lowerFirst(name) : name;
+  return `${lead}: ${lowerFirst(text.length > 0 ? text : 'Dál jsme nebyli.')}`;
 }
 
 /** Konec cesty; hranici ani průsmyk nezmiňuje podruhé, když je už mezi místy. */

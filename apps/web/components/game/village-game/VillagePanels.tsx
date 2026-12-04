@@ -31,6 +31,8 @@ import type { NoticesControl } from '@/hooks/use-notices';
 import type { VillageListItem } from '@/lib/village-list';
 import type { VillageView } from '@/lib/village-view';
 import { ChroniclePanel } from '../hud/ChroniclePanel';
+import { WorldPanel } from '../hud/WorldPanel';
+import type { WorldDescriptionControl } from '@/hooks/use-world-description';
 import type { DevMenuControl } from '../hud/DevMenu';
 import { EscheatDialog } from '../hud/EscheatDialog';
 import { GameMenu } from '../hud/GameMenu';
@@ -62,6 +64,7 @@ export function VillagePanels({
   house,
   chronicle,
   noticeHistory,
+  world,
   onSelectVillage,
   onSendMarket,
   onOrderArms,
@@ -85,6 +88,7 @@ export function VillagePanels({
   house: House;
   chronicle: ChronicleControl;
   noticeHistory: NoticesControl;
+  world: WorldDescriptionControl;
   onSelectVillage: (village: VillageListItem) => void;
   /** Pošle výpravu na trh; vrátí důvod odmítnutí, nebo null. */
   onSendMarket: (targetVillageId: string, order: MarketOrder) => Promise<string | null>;
@@ -167,6 +171,9 @@ export function VillagePanels({
           onOlder={chronicle.loadOlder}
           onClose={chronicle.close}
         />
+      )}
+      {world.open && !menuShown && (
+        <WorldPanel sections={world.sections} error={world.error} onClose={world.close} />
       )}
       {noticeHistory.open && !menuShown && (
         <NoticesPanel

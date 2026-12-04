@@ -2025,9 +2025,25 @@ war/alarm-messenger,war/alarm-forest,war/alarm-people,war/alarm-all,war/alarm-re
   Popis světa) skládá `WorldTextSection[]` (`heading` „Na sever:“ … „Proti proudu řeky:“ / „Po proudu
   řeky:“, `text` věty). Čistá funkce bez I/O; rok zastaralé zprávy bere z jejího herního dne
   (`dateOfDayIndex`), parametr `world` je jen pro volající.
-- Věty: dny cesty slovy do deseti, dál číslem („14 dní cesty“); ves se jménem a pánem („vládne jí …“,
+- Věty: dny cesty slovy do deseti, dál číslem („Den cesty odtud“, „14 dní cesty odtud“); ves se jménem a pánem („vládne jí …“,
   opuštěná bez pána); další místo na téže mapě nebo hned za vsí navazuje „Za ní …“ / „Tam …“; brod,
-  soutok, rozcestí (větve „Po jedné větvi: …“), průsmyk a odchod za hranici – hranice se nezmiňuje
+  soutok, rozcestí („…se stezka dělí: po jedné větvi: … Po druhé větvi: …“ – za dvojtečkou malé písmeno; kolem stezky nebo řeky „jsou lesy a kopce“, množné číslo shodou s přísudkem), průsmyk a odchod za hranici – hranice se nezmiňuje
   dvakrát (položka a konec cesty); zastaralá zpráva „(roku 812)“; zpráva kupců začíná „Kupci vyprávějí,
   že …“ (jednou za sebou jdoucí řadu); pramen u nás „Řeka pramení u nás.“; úsek bez mapy „Nikdo z nás tam
   nebyl.“, úsek se známými mapami bez jmenovatelného „Něco o těch místech víme, ale nic pozoruhodného.“
+
+## Panel Svět – lišta a panel (plán 2026-12-04-world-description – úloha 10)
+
+- Ikona `world.png` v `hud/TopBar.tsx` vpravo od Kroniky (`worldText` – `{ open, onToggle, blocked }`,
+  `world-toggle`, popisek „Svět“). Bez vsi a u vymřelé vsi chybí jako Kronika; správce cizí vsi ji nemá
+  (`view.rights.reason === STEWARD_ONLY`). Ves v odříznuté krajině (`worldIsolated` z `app/game/page.tsx` –
+  sídlo bez `worldCell`) má ikonu zašedlou s důvodem `WORLD_ISOLATED` v popisku.
+- `getWorldDescription({ villageId })` (`app/game/actions/view.ts`) skládá `WorldDescriptionDeps` z
+  `gameDeps()` (`worldReports`, `worldDirectory`, `houses`, `settlements`, `villages`), den z `playerToday` a volá
+  `worldDescriptionForPlayer` (`lib/world-description.ts` – `describeWorldFor` s `actorId` hráče +
+  `worldDescriptionText`); cizí ves = `NOT_PLAYER_VILLAGE`, odříznutá = `WORLD_ISOLATED`.
+- `hooks/use-world-description.ts` – popis se načte při každém otevření (stará data se neukazují), jiná ves
+  panel zavře. `village-game/use-history-panels.ts` ho střídá s Kronikou, Upozorněními a panely rodu / války
+  (`closeOthers`, `othersOpen`); `VillagePanels` ukazuje `hud/WorldPanel.tsx` (standardní `Dialog`, nadpis
+  úseku tučně v řádku s textem, `select-text`, načítání „…“, chyba `world-error`). Klávesová zkratka není.
+- Testy: `WorldPanel.behavior`, `use-world-description.behavior`, `TopBar`, `lib/__tests__/world-description`.

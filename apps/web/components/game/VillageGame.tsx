@@ -1,13 +1,20 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { shiftWorldClock, type GridCell, type PlayerNotice, type WorldClock } from '@bohemia/game';
+import {
+  shiftWorldClock,
+  STEWARD_ONLY,
+  type GridCell,
+  type PlayerNotice,
+  type WorldClock,
+} from '@bohemia/game';
 import { ArmyActionsContext } from '@/hooks/use-army';
 import { PanelOptionsContext } from '@/hooks/use-panel-options';
 import { usePlacement } from '@/hooks/use-placement';
 import { decodeLandscape, type LandscapeTransfer } from '@/lib/landscape-transfer';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import { selectionDetails } from '@/lib/selection-details';
+import { WORLD_ISOLATED } from '@/lib/world-description-text';
 import { ForeignJourneyScene } from './ForeignJourneyScene';
 import { KnownMapContext } from './hud/KnownMapEye';
 import { ForeignWarScene } from './ForeignWarScene';
@@ -97,6 +104,7 @@ export function VillageGame({
   initialNowMs,
   languageChoice = false,
   homeCell = null,
+  worldIsolated = false,
 }: {
   landscape: LandscapeTransfer;
   /** Seed krajiny sídla – podle něj hra navrhne jméno vsi. */
@@ -118,6 +126,8 @@ export function VillageGame({
   languageChoice?: boolean;
   /** Políčko sídla v mřížce světa (null – odříznuté) – vojsko na něm ukazuje scéna vsi sama. */
   homeCell?: GridCell | null;
+  /** Ves v odříznuté krajině (sídlo bez políčka světa) – panel Svět nemá z čeho popisovat. */
+  worldIsolated?: boolean;
 }): ReactElement {
   const decoded = useMemo(() => decodeLandscape(landscape), [landscape]);
   const [scene, setScene] = useState<LandscapeScene | null>(null);
@@ -188,7 +198,11 @@ export function VillageGame({
   });
   // Po konci hry je přes všechno obrazovka porážky – nabídka se neukáže.
   const menuShown = panels.menuOpen && !gameOver;
-  const { chronicle, noticeHistory } = useHistoryPanels({
+  const {
+    chronicle,
+    noticeHistory,
+    world: worldPanel,
+  } = useHistoryPanels({
     view,
     noticeTick: playerNotices.tick,
     othersOpen: panels.houseOpen || panels.warOpen || menuShown,
@@ -411,6 +425,15 @@ export function VillageGame({
                     ? { open: chronicle.open, onToggle: chronicle.toggle }
                     : null
                 }
+                worldText={
+                  view && !view.extinct && view.rights.reason !== STEWARD_ONLY
+                    ? {
+                        open: worldPanel.open,
+                        onToggle: worldPanel.toggle,
+                        blocked: worldIsolated ? WORLD_ISOLATED : null,
+                      }
+                    : null
+                }
                 notices={{
                   unread: noticeHistory.unread,
                   open: noticeHistory.open,
@@ -541,6 +564,7 @@ export function VillageGame({
                 house={house}
                 chronicle={chronicle}
                 noticeHistory={noticeHistory}
+                world={worldPanel}
                 onSelectVillage={switchVillage}
                 onSendMarket={commands.sendMarket}
                 onOrderArms={commands.orderArms}

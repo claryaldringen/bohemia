@@ -850,6 +850,7 @@ export function TopBar({
   war = null,
   lordAway = null,
   chronicle = null,
+  worldText = null,
   notices = null,
 }: {
   view: VillageView | null;
@@ -879,6 +880,8 @@ export function TopBar({
   /** Vojvoda na výjezdu (lord-control.md): portrét s podkovou v liště; klik ho vybere. */
   lordAway?: { name: string | null; selected: boolean; onSelect: () => void } | null;
   chronicle?: { open: boolean; onToggle: () => void } | null;
+  /** Svitek panelu Svět (world-description.md): vedle Kroniky; `blocked` = důvod, proč je zašedlý (odříznutá krajina). Bez vsi a u cizí vsi null. */
+  worldText?: { open: boolean; onToggle: () => void; blocked: string | null } | null;
   /** Zvonek panelu Upozornění: počet nových (mezi nejnovějšími načtenými) a otevření panelu. */
   notices?: { unread: number; open: boolean; onToggle: () => void } | null;
 }): ReactElement {
@@ -1012,6 +1015,24 @@ export function TopBar({
           >
             <img
               src="/icons/resources/chronicle.png"
+              alt=""
+              width={22}
+              height={22}
+              className="h-[22px] w-[22px]"
+            />
+          </IconButton>
+        )}
+        {worldText && (
+          <IconButton
+            label="Svět"
+            tooltip={worldText.blocked ?? 'Svět'}
+            testId="world-toggle"
+            expanded={worldText.open}
+            disabled={worldText.blocked !== null}
+            onClick={worldText.onToggle}
+          >
+            <img
+              src="/icons/resources/world.png"
               alt=""
               width={22}
               height={22}
