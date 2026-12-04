@@ -141,7 +141,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
      podrost); `CLIMB_SLOPE` 0,30 m/m – neprůchodný svah (Martin 2. 12. 2026) pro pěšiny
      (`buildPathTerrain`, i po zemních pracích – `earthworks.ts`; tím i pevné cesty a vozy)
      a pochod války a výpravy (`march-terrain.ts` – `BASE_STEEP`, tím `marchGrid`, přechod okrajem
-     a `crossesTo` v e2e). Prémiové krajiny na kostře mez čtou jen v nájezdu k brodu (níž);
+     a `crossesTo` v e2e) a čtverec vinice (`maxSlopeIn`). **Svah ke slunci** (wine.md – Jižní
+     svah): `sun-slope.ts` – `sunSlopeAt` (sklon jako `slopeAtGrid` a spád ke slunci z `SUN_RAYS`
+     jako `buildRelief`) a `maxSlopeIn`; jen čte výšky, generátor ho nevolá (víc v
+     `docs/code/village-wine.md`). Prémiové krajiny na kostře mez čtou jen v nájezdu k brodu (níž);
      `premium/relief.ts` zmiňuje `STEEP_SLOPE` jen v popisu skály na čele ostrožny. **Nájezd
      k brodu** (design landscape.md – Nájezd k brodu): `premium/ford-ramp.ts` – `rampFords`
      (průchod s `PremiumPass.fordRamps` – typy na kostře ve `water.ts` a `mountain-pass.ts`;

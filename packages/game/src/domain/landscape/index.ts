@@ -39,7 +39,9 @@ export {
   slopeAtWorld,
   slopeGridHeight,
   STEEP_SLOPE,
+  type SlopeGround,
 } from './steep';
+export { maxSlopeIn, sunSlopeAt, type SunSlope } from './sun-slope';
 export {
   CLIFF_WALLS,
   cliffClearingOf,

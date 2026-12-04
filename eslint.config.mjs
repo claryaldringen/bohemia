@@ -81,6 +81,9 @@ const DETERMINISTIC_LAYER_FILES = [
   'packages/game/src/domain/landscape/cliff-walls.ts',
   // sráz (landscape.md – Sráz je skála) – holá skála ve vrstvě překážek, mez pěšin a pochodu
   'packages/game/src/domain/landscape/steep.ts',
+  // svah ke slunci (wine.md – Jižní svah) – barvu čtverce vinice počítá server i prohlížeč
+  'packages/game/src/domain/landscape/sun-slope.ts',
+  'packages/game/src/domain/village/placement/vineyard-slope.ts',
   // prémiové krajiny – průchody generátoru a prvky typu, které hledá server i prohlížeč
   'packages/game/src/domain/landscape/premium/**/*.ts',
   // vyšlapané pěšiny – síť počítá server (vzdálenost chůze na pole) i prohlížeč (vzhled)
