@@ -59,7 +59,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   z `weatherOf` – jako `dayChores`). **Krmení:** `feedHay(…, snow)` – voli, koně celou zimu;
   krávy, ovce a kozy jen `snow` (husbandryDay – `herdsOnSnow`), napřed `HayState.straw` (2 kg za
   kg sena – `STRAW.perHayKg`, `strawAsHayKg`), pak seno; `winter.herdNeedKg` / `herdEatenKg` jen
-  ve sněhu, sláma v kg sena. **Sláma** (`StrawState` v `HayState.straw` – volitelná, starší ves
+  ve sněhu, sláma v kg sena. **Seno v létě jen při dobytčím moru** (village-contagion.md – Dobytčí
+  mor): `husbandryDay(…, keptPens)` – ohrady držené na seně (`keptCattlePens`) mimo zimu sní
+  `feedKeptCattle` (hay.ts – voli a krávy `HAY.dailyKg`, jen seno, do `winter` se nepočítá),
+  v zimě bez sněhu jen držené krávy; ves bez dobytčího moru v létě senem nekrmí. **Sláma** (`StrawState` v `HayState.straw` – volitelná, starší ves
   bez ní krmí senem a slámu založí první výmlat, převod není): `threshCrop` (threshing.ts) →
   `addStraw` (`STRAW.perGrainKg` 0,75 kg na kg vymláceného zrna, jen obilí) do `kg` a `yearKg`;
   `rotHay` ztrácí jako seno; `spoilOldHay` (25. 5.) – zbytek pryč, `lastYearKg = yearKg`.

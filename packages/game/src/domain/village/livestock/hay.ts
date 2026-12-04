@@ -939,6 +939,19 @@ export function feedHay(
   winter.herdEatenKg = (winter.herdEatenKg ?? 0) + fromStraw + herdEaten;
 }
 
+/**
+ * Krmení skotu drženého na seně při dobytčím moru (disasters.md – Dobytčí mor; plán
+ * 2026-12-04-plagues.md – Rozhodnutí plánu, bod 6): `oxen` volů a `cows` krav z držených ohrad, které
+ * by se jinak pásly, sní dnes svou dávku sena (`HAY.dailyKg`) – i v létě; do zimní bilance
+ * (`winter`) se nepočítá. Bez dobytčího moru se nevolá – ves v létě senem nekrmí.
+ */
+export function feedKeptCattle(state: VillageState, oxen: number, cows: number): void {
+  const need = oxen * HAY.dailyKg.ox + cows * HAY.dailyKg.cow;
+  const hay = state.hay;
+  if (!hay || need <= 0) return;
+  hay.kg = Math.max(0, hay.kg - need);
+}
+
 /** Dní v březnu – zbytek zimy, se kterým počítá pokrytí sena k 1. 3. */
 const MARCH_DAYS = 31;
 

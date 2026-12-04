@@ -7,6 +7,7 @@ import {
   closeMowingSeason,
   expectedStrawKg,
   feedHay,
+  feedKeptCattle,
   HAY,
   HAY_WINTER_DAYS,
   herdsOnSnow,
@@ -41,6 +42,7 @@ import { looseHorsesDay } from './horse-stock';
 import { horseHayDailyKg, horsesInPlaces, villageHorses } from './horses';
 import { HAY_CUTS, HORSES, OXEN } from '../rules';
 import { isLongWinter } from '../disasters/weather-effects';
+import { keptCattleHeads } from '../disasters/cattle-plague';
 import type { Landscape, ObstacleLayer } from '../../landscape';
 import {
   BIRTH_DAY,
@@ -433,7 +435,8 @@ export function herdPlaces(
 
 /**
  * Den hospodářství (mutuje stav); vrací události kroniky. S krajinou seče i přirozené louky,
- * od nejbližší po pěšinách (vrstva překážek zpřesní síť pěšin jako u dílů pole).
+ * od nejbližší po pěšinách (vrstva překážek zpřesní síť pěšin jako u dílů pole). `keptPens` –
+ * ohrady skotu držené dnes na seně při dobytčím moru (`keptCattlePens`) – žerou seno i mimo zimu.
  */
 export function husbandryDay(
   state: VillageState,
@@ -441,6 +444,7 @@ export function husbandryDay(
   toolCoverage: number,
   landscape: Landscape | null = null,
   obstacles: ObstacleLayer | null = null,
+  keptPens: readonly number[] = [],
 ): ChronicleEvent[] {
   const date = dateOfDayIndex(day);
   const livestock = ensureLivestock(state);
@@ -551,13 +555,16 @@ export function husbandryDay(
     });
     if (short) mergeHaySlaughter(state, short, events);
     // krávy, ovce a kozy jen ve sněhu – jinak se pasou v lese a na úhorech (diet.md – Zima bez sena)
-    feedHay(
-      state,
-      hayFedOxen(state),
-      livestock.herds,
-      horsesHayToday(state, day),
-      herdsOnSnow(state, day),
-    );
+    const snow = herdsOnSnow(state, day);
+    feedHay(state, hayFedOxen(state), livestock.herds, horsesHayToday(state, day), snow);
+    // dobytčí mor: krávy držené na seně žerou i bez sněhu (voli seno v zimě žerou beztak)
+    if (!snow && keptPens.length > 0)
+      feedKeptCattle(state, 0, keptCattleHeads(state, keptPens).cows);
+  } else if (keptPens.length > 0) {
+    // dobytčí mor: držené ohrady žerou seno i v létě (disasters.md – Dobytčí mor; plán
+    // 2026-12-04-plagues.md – Rozhodnutí plánu, bod 6)
+    const kept = keptCattleHeads(state, keptPens);
+    feedKeptCattle(state, kept.oxen, kept.cows);
   }
   return events;
 }

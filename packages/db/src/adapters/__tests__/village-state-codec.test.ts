@@ -207,7 +207,7 @@ describe('kodek stavu vsi', () => {
       from: DAY - 5,
       until: DAY + 55,
       infectDay: { 1: DAY + 3, 4: DAY + 20 },
-      sick: [{ penId: 1, since: DAY + 3, cows: 6.5, oxenIds: [2, 5] }],
+      sick: [{ penId: 1, since: DAY + 3, cows: 6.5, oxen: 2 }],
       dead: { cows: 1.25, oxen: 1 },
     };
     state.plague = {

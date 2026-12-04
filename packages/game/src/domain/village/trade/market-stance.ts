@@ -4,7 +4,8 @@
 // výrobky dílen jejich potřeba a zásoba řemeslníků (nástroje, keramika, dřevěné nářadí, hřivny,
 // vozy – Rozhodnutí plánu 3, bod 5) a pro lidi výhled přebytku lidí a jeho obrácení (bod 10);
 // med, vosk a kožešiny nad potřebu domácností jdou i kupcům (Rozhodnutí plánu 4, bod 6), ostatní
-// zboží (jídlo, kůže…) se vyměňuje jen mezi výpravami. Čisté funkce, stav nemění.
+// zboží (jídlo, kůže…) se vyměňuje jen mezi výpravami; s dobytčím morem nablízku skot ne. Čisté
+// funkce, stav nemění.
 import {
   cattleSpare,
   grainOnHandKg,
@@ -13,6 +14,7 @@ import {
   peopleOffer,
 } from '../../vassalage/spare';
 import { idleCartsOf } from '../crafts/carts';
+import { cattlePlagueNearby } from '../disasters/cattle-plague';
 import { ownCraftsmanWorks } from '../crafts/craft-buying';
 import { craftCoverage, craftStocks, craftTargets, smithBarsTargetKg } from '../crafts/crafts';
 import { ironBarsKg, toolEquipmentKg, toolNeedKg } from '../crafts/iron';
@@ -140,14 +142,18 @@ export function marketStance(
   const market = state.market;
   want('wine', communionPurchaseL(state, coinPriceOf(market?.prices, market?.level ?? 1, 'wine')));
 
-  // dobytek: krávy a voli nad chovné jádro, chybějící krávy a vycvičení voli
-  const cattle = cattleSpare(state, day);
-  give('cows', cattle.cows);
-  give('youngOxen', cattle.youngOxen);
-  give('trainedOxen', cattle.trainedOxen);
-  const cows = state.livestock?.herds.cow ?? 0;
-  want('cows', Math.ceil(breedingCows(state) + oxenCalvesWanted(state, day) - cows - EPSILON));
-  want('trainedOxen', oxenTrainingTarget(state) - villageOxen(state) - oxenComing(state));
+  // dobytek: krávy a voli nad chovné jádro, chybějící krávy a vycvičení voli – s dobytčím morem na
+  // mapě vsi nebo sousední mapě skot neprodá ani nekoupí (disasters.md – Dobytčí mor; plán
+  // 2026-12-04-plagues.md – Rozhodnutí plánu, bod 6)
+  if (!cattlePlagueNearby(state, day)) {
+    const cattle = cattleSpare(state, day);
+    give('cows', cattle.cows);
+    give('youngOxen', cattle.youngOxen);
+    give('trainedOxen', cattle.trainedOxen);
+    const cows = state.livestock?.herds.cow ?? 0;
+    want('cows', Math.ceil(breedingCows(state) + oxenCalvesWanted(state, day) - cows - EPSILON));
+    want('trainedOxen', oxenTrainingTarget(state) - villageOxen(state) - oxenComing(state));
+  }
 
   // koně: nad to, co ves chce, prodá volné; chybějící shání
   const horses = horsesWanted(state, day);

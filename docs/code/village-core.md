@@ -379,7 +379,9 @@ kroniky`sacred-oak-died`/`sacred-snag-fell`(upozornění přes`CHRONICLE_NOTICES
   je ze seedu vsi a indexu dne – výsledek nezávisí na tom, po jakých kouscích se ves dopočítá.
   Den (`simulateDaySteps`, 11. 11. 2026 rozložený beze změny výsledku) skládá pojmenované kroky:
   `morningDay` → `routesDaySteps` (zastávky) → `craftCoverage` → `seasonPloughAtTools` (orba plánu
-  při dnešním pokrytí nástroji – village-fields.md) → `storesAndHerdsDay` →
+  při dnešním pokrytí nástroji – village-fields.md) → `storesAndHerdsDay` (v něm ohrady držené na
+  seně `keptCattlePens` jednou za den → `husbandryDay` → hned za ním `cattlePlagueDay` –
+  village-contagion.md, Dobytčí mor) →
   `seasonPlanDay` → `workDayStep` (`work()`) → `afterWorkDay` → `remnantsDay` (obilné jámy pod
   novými stavbami podle `idsBefore`) → `marriagesAndMealDay` (`eat`) → `lordEveningDay` (lov
   správce `npcHuntDay`, úlovek z hlídky, výcvik dne – village-wildlife.md, Lov správce) →

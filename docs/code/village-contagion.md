@@ -77,7 +77,7 @@ ves bez nich simuluje bit po bitu jako dřív. Typy v `types/types-contagion.ts`
   `village-view.test.ts`).
 - **`cattlePlague`** (`CattlePlagueState`) – vlna dobytčího moru na mapě: `from`/`until` (den
   příchodu, první den bez zamoření), `infectDay` (ohrada → den nákazy z pastvy, los při příchodu;
-  klientovi se neposílá), `sick` (nakažené ohrady – den, krávy podílem, voli po kusech), `dead`
+  klientovi se neposílá), `sick` (nakažené ohrady – den nákazy, krávy a voli na začátku), `dead`
   (uhynulo za vlnu).
 - **`plague`** (`PlagueState`) – mor ve vsi: `since`, `source` (`PlagueSource` – karavana, trh,
   kovář, hosté, vojsko, výjezd, osadníci, zajatci, vynucený), `fromName`, `sick` (obydlí → den
@@ -114,3 +114,41 @@ ves bez nich simuluje bit po bitu jako dřív. Typy v `types/types-contagion.ts`
   dá kopii před dopočtem dne založení (jako `weatherSeed`); první zemnice po cestě
   (`settleJourney`) si nechá kopii vsi na cestě. Ves synů a osadníků (`settleStewardDepartures`,
   odchod) ji dostane při prvním načtení.
+
+## Dobytčí mor
+
+`disasters/cattle-plague.ts` (disasters.md – Dobytčí mor; Rozhodnutí plánu, body 5 a 6). Ves bez
+`contagion` a bez vynucení (`disasters.override.cattlePlague`) nic nepočítá a stav nemění.
+
+- **Vlna na mapě** – `cattlePlagueAt` ze seedu nákaz, nebo vynucená (den příchodu → zamoření
+  `infestedDays`). **`cattlePlagueNearby(state, day)`** – okno reakce vesničanů: vlastní mapa od
+  `warnDays` před příchodem, jen sousední mapa po dobu jejího zamoření (`cattlePlagueNear`), spojené
+  s vynucením.
+- **Skot na seně** – **`keptCattlePens(state, day)`**: v okně `cattlePlagueNearby` napřed ohrady
+  spřežení, pak ohrady skotu (podle id), dokud seno vsi (`villageHayKg`) pokryje jejich kusy
+  (`HAY.dailyKg`) na dny do konce okna; první ohrada, na kterou seno nestačí, a všechny za ní se
+  pasou. Počítá se jednou za den v `storesAndHerdsDay` před `husbandryDay` (krmení – `feedKeptCattle`,
+  `keptCattleHeads`; village-livestock.md – Zima bez sena) a týž seznam dostane `cattlePlagueDay`.
+- **Skot bez ohrady** má ve vlně vlastní id: voli bez ohrady `LOOSE_OXEN_PEN` (−1), krávy, které se
+  do ohrad nevejdou (`penOccupancy` – zůstanou u domů), `HOMESTEAD_COWS_PEN` (−2). Pasou se vždy,
+  nemají místo – sousední ohrady nenakazí ani se od nich nenakazí (návrh Clauda).
+- **`cattlePlagueDay(state, day, kept)`** (hned za `husbandryDay`): příchod vlny – `cattlePlague`
+  a každé ohradě skotu a spřežení (i −1 a −2) den nákazy z pastvy `from + ⌊los × infectWithinDays⌋`
+  (`deriveSeed(seed, 'cattle-plague:' + from + ':' + id)`); ohrada postavená za vlny ho nemá. Pak
+  nákaza od ohrad nakažených včera do `penSpreadM` (středy prvních čtverců – `pen.x`, `pen.z`, i na
+  seně), nákaza z pastvy v den nákazy – jen ohrada, která se dnes pase (ne držená; v zimě voli
+  nikdy, krávy jen bez sněhu – `herdsOnSnow`); ohrada bez kusů se nenakazí. **Úhyn** od dne po
+  nákaze `deathDays` dní: krávy `cows × deathShare ÷ deathDays` denně ze stáda (mláďata a kusy na
+  porážku poměrně), voli po kusech – celkem `round(oxen × deathShare)` rovnoměrně, který ze seedu
+  dne (`'cattle-plague-ox:' + den + ':' + id`); kus se zahrabe (bez masa a kůže – Otázka 8).
+  **Konec** na konci posledního dne zamoření (`until − 1`), až dohyne poslední nakažená ohrada –
+  klíč `delete`.
+- **Kronika** – jeden zápis `cattle-plague` za vlnu (`from`), až uhyne první kus; další dny se
+  vymění za nový se sečtenými kusy (krávy zaokrouhleně). Vlna bez úhynu zápis nemá.
+- **Trh** – `marketStance` s dobytčím morem nablízku (`cattlePlagueNearby`) skot (krávy, mladí
+  i vycvičení voli) nenabízí ani neshání.
+- **Test** (`cattle-plague.test.ts`): Vlkov-like 40 krav a 8 volů v květnu bez sena → 8 krav
+  a 2 voli, nákaza do 30 dní, úhyn krav rovnoměrně 21 dní, jeden zápis kroniky; po seči se senem
+  nic; seno jen na voly; ohrada 40 m od nakažené se nakazí i na seně, 120 m ne; den před příchodem
+  drží; voli bez ohrady; vlna ze seedu; trh; v simulaci seno ubývá i v létě, dopočet po kouscích
+  = vcelku, ves s mapou bez vlny rok bit po bitu jako ves bez nákaz.

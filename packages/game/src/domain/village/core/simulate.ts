@@ -19,6 +19,7 @@ import { priestDay } from '../people/church-life';
 import { lodgeArrivalsDay } from '../people/lodge';
 import { lodgeLifeDay } from '../people/lodge-life';
 import { husbandryDay } from '../livestock/husbandry';
+import { cattlePlagueDay, keptCattlePens } from '../disasters/cattle-plague';
 import { askSmithDay } from '../livestock/smith-visit';
 import { arrangeMarriages } from '../people/marriage';
 import { askKinDay } from '../people/kin-match';
@@ -374,8 +375,13 @@ function storesAndHerdsDay(
   // zarůstání přílohu (1. 11., před porážkou – stáda jsou ještě letní): díly, které se nespásly
   // ani neposekly, zarůstají, les z pole vypadne (fields.md – Zarůstání)
   state.chronicle.push(...overgrowthDay(state, day, obstacles ?? landscape));
-  // stáda, seno a ohrady: mláďata, seč, porážka, vejce, zimní krmení, spřežení (diet.md, oxen.md)
-  state.chronicle.push(...husbandryDay(state, day, coverage.tools, landscape, obstacles));
+  // stáda, seno a ohrady: mláďata, seč, porážka, vejce, zimní krmení, spřežení (diet.md, oxen.md);
+  // při dobytčím moru drží ves ohrady na seně – jednou za den, před krmením i nákazou
+  // (disasters.md – Dobytčí mor)
+  const keptPens = keptCattlePens(state, day);
+  state.chronicle.push(...husbandryDay(state, day, coverage.tools, landscape, obstacles, keptPens));
+  // dobytčí mor: příchod vlny, nákaza ohrad z pastvy a od sousedů, úhyn, konec
+  state.chronicle.push(...cattlePlagueDay(state, day, keptPens));
   // zboží vsi: med a vosk z klátů (hides-honey.md)
   waresDay(state, day, landscape);
 }
