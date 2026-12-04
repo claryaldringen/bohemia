@@ -1,6 +1,6 @@
 # Ves – mosty
 
-Mapa kódu – podrobnosti k mechanice. Pravidla a rozhodnutí: `docs/design/bridges.md`, plán `docs/superpowers/plans/2026-12-04-bridges-toll-caravans.md` (úlohy 8–17; hotové úlohy 8 – čísla a stav, 9 – umístění a 10 – stavba).
+Mapa kódu – podrobnosti k mechanice. Pravidla a rozhodnutí: `docs/design/bridges.md`, plán `docs/superpowers/plans/2026-12-04-bridges-toll-caravans.md` (úlohy 8–17; hotové úlohy 8 – čísla a stav, 9 – umístění, 10 – stavba a 11 – most v síti).
 
 ## Čísla a stav
 
@@ -27,3 +27,11 @@ Mapa kódu – podrobnosti k mechanice. Pravidla a rozhodnutí: `docs/design/bri
 - **Souhrn vsi** (`core/digest.ts`, `trade/trail-crossing.ts` – `trailFordsBridged`): `caravanFacts.fordBridges` je true, když každý brod osy hotové stezky (`Road.ground.fords`) leží v půdorysu stojícího mostu (řeka i potok – Martin 22. 12. 2026); bez brodů, bez mostu nebo se zaniklým mostem false. Most se po ose stezky objeví až s Úlohou 11 (síť přes most).
 - **Vstupní bod:** use-case `application/place-bridge.ts` (`placeBridge`, právo `placeBridge: 'build'`), server action `placeBridge` (`apps/web/app/game/actions/village.ts`, `placeBridgeForPlayer` v `lib/village.ts`, vstup `parsePlaceBridgeInput`); Strhnout jde přes `demolishStructure` se strukturou `'bridge'`.
 - **Testy:** `bridges/__tests__/bridge-build.test.ts` (novinka, cena, překryv, dokončení, zrušení, stržení, `trailFordsBridged`), `application/__tests__/place-bridge.test.ts`.
+
+## Most v síti
+
+Rozhodnutí plánu 14 – podrobnosti v `village-roads.md` – Most v síti.
+
+- **Stojící mosty** (`paths/village.ts` – `villagePathBridges`: `VillageState.bridges` bez `goneDay`, jen konce) jdou do `PathVillage.bridges` (`pathVillageOf`); rozestavěný most (`Construction.bridge`) ani stržený nepřevede. Ves bez mostu údaj nemá – síť, klíče a zlaté otisky beze změny.
+- **Pás mostu** (`paths/bridge-terrain.ts` – `withBridges`, příznak `PATH_BRIDGE` v `terrain.ts`): chůze jako vozová cesta (`BRIDGE_WALK_COST` = 1 / `ROAD_WALK.speed.wagon`), vůz `CART_SPEED.road.wagon` (`cartGrid`), vozová cesta přes most bez zemních prací (`wagon-route.ts` – bod mostu jako brod); voda vedle pásu zůstává neprůchodná.
+- **Testy:** `paths/__tests__/bridge-network.test.ts` (řeka kostry bez brodu – chůze, chůze rovně, vůz, vozová cesta; jen stojící most; ves bez mostu beze změny).

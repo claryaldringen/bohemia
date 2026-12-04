@@ -19,6 +19,7 @@ import {
   type TileCell,
 } from '../types';
 import type { FortWalls } from '../fortification/walls';
+import { type PathBridge } from './bridge-terrain';
 import { type EarthworkSpan } from './earthworks';
 import { type PathTerrain } from './terrain';
 import { type WalkPart } from './walk-speed';
@@ -253,6 +254,12 @@ export interface PathVillage {
    * (síť beze změny).
    */
   fortifications?: readonly PathFortification[];
+  /**
+   * Stojící mosty (bridges.md; Rozhodnutí plánu 14) – konce na březích: pás mostu je pro chodce,
+   * vůz i vozovou cestu průchozí jako vozová cesta (`withBridges` v `villageTerrain`). Rozestavěný
+   * ani stržený most tu není. Ves bez mostu údaj nemá (síť a klíče beze změny).
+   */
+  bridges?: readonly PathBridge[];
   /**
    * Milíře uhlířů (crafts.md – Milíř u skácených buků) – samostatné stavby, střed (m): pěšina kupu
    * obejde, k milíři se chodí za prací dne (uhlíř ze zemnice, pro uhlí z kovárny). Bez údaje žádné.

@@ -18,6 +18,7 @@ import {
   type RoadGrade,
   type Position,
 } from '../types';
+import { withBridges } from './bridge-terrain';
 import { terrainEditsFrom, withTerrainEdits } from './earthworks';
 import { nearestPartFinder } from './nearest';
 import {
@@ -33,7 +34,7 @@ import { quadTouchesSquare, type FortWalls } from '../fortification/walls';
 import type { Point } from '../placement/polygon';
 import { villageFences } from './fences';
 import { FENCE_CLEARANCE } from '../rules/rules-roads';
-import { PATH_WATER, PATH_WETLAND, type PathTerrain } from './terrain';
+import { PATH_BRIDGE, PATH_WATER, PATH_WETLAND, type PathTerrain } from './terrain';
 import { isCropPart, partWalkSpeed, roadTreeSpeed, roadWalkSpeed } from './walk-speed';
 import {
   CEMETERY_COST,
@@ -93,11 +94,15 @@ export interface Grid {
 
 /**
  * Terén pěšin a vozů s úpravami terénu vsi (`PathVillage.earthworks` – úvozy a náspy vozových
- * cest); bez zemních prací týž objekt.
+ * cest) a s mosty (`PathVillage.bridges` – `withBridges`); bez zemních prací a mostů týž objekt.
  */
 export function villageTerrain(village: PathVillage, terrain: PathTerrain): PathTerrain {
-  if (!village.earthworks || village.earthworks.length === 0) return terrain;
-  return withTerrainEdits(terrain, terrainEditsFrom(village.earthworks));
+  const edited =
+    !village.earthworks || village.earthworks.length === 0
+      ? terrain
+      : withTerrainEdits(terrain, terrainEditsFrom(village.earthworks));
+  // stojící mosty (bridges.md) – pás mostu jako vozová cesta; ves bez mostu týž terén
+  return withBridges(edited, village.bridges);
 }
 
 /** Okno mřížky – rozměry, počátek a krok (terén pěšin, mřížka sítě i vozů). */
@@ -750,8 +755,22 @@ export function villageGrid(input: PathNetworkInput, buildings: readonly Buildin
     const roads = roadGradeMask(grid, v.roads);
     const dry = roadTreeSpeedMask(grid, v.roads);
     for (let c = 0; c < road.length; c++) {
-      if (road[c] && Number.isFinite(grid.base[c]!) && !(grid.flags[c]! & PATH_WATER)) {
+      // most má cenu vozové cesty sám (`withBridges`) – cesta přes něj ho nezpomalí
+      if (
+        road[c] &&
+        Number.isFinite(grid.base[c]!) &&
+        !(grid.flags[c]! & (PATH_WATER | PATH_BRIDGE))
+      ) {
         grid.base[c] = roadCellCost(ROAD_CLASSES[roads[c]!], grid.flags[c]!, dry?.[c]);
+        plain[c] = 1;
+        anyPlain = true;
+      }
+    }
+  }
+  // most jako pevná cesta – pěšina dne ho nezrychlí (ves bez mostu příznak nemá)
+  if (v.bridges && v.bridges.length > 0) {
+    for (let c = 0; c < all; c++) {
+      if (grid.flags[c]! & PATH_BRIDGE) {
         plain[c] = 1;
         anyPlain = true;
       }

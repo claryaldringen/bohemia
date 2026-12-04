@@ -1505,3 +1505,40 @@ a cesty); opevnění samo: [village-fortifications.md](village-fortifications.md
   Ves bez opevnění: `withFortWalk` vrátí tutéž půdu,
   graf i ceny bit po bitu stejné – `WALK_VERSION` zůstává (scéna počítá trasy za běhu, uložené
   vzdálenosti dílů vsi s opevněním se srovnají při dalším přepočtu tras).
+
+## Most v síti (Úloha 11 plánu mostů, 4. 12. 2026)
+
+Rozhodnutí plánu 14 (`docs/superpowers/plans/2026-12-04-bridges-toll-caravans.md`; bridges.md –
+„Přes hotový most chodí vesničané a jezdí vozy, karavany i vojsko“). Stav a stavba mostu:
+`village-bridges.md`.
+
+- **Ves:** `PathVillage.bridges?` (`PathBridge { ends }` – konce na březích) nese jen stojící mosty
+  (`villagePathBridges` v `pathVillageOf`); ves bez mostu údaj nemá.
+- **Terén** (`bridge-terrain.ts` – `withBridges(terrain, bridges)`, vzor `withTerrainEdits`;
+  deterministická vrstva): buňky se středem do půl šířky od osy (nejméně `WOODEN_BRIDGE.widthM / 2`,
+  u šikmé osy půl kroku mřížky × (|cos| + |sin|), aby byl pás souvislý ve 4-okolí) dostanou cenu
+  `BRIDGE_WALK_COST` a jen příznak `PATH_BRIDGE` (voda, brod, mokřina, les, břeh pro vodu se
+  smažou); mezi konci celý pás, za konci ještě krok mřížky (opěra – placement-bridge.ts,
+  `reachableEnd`) jen voda a neprůchodný sráz. Výška mostovky rovně mezi buňkami opěr (krok za
+  konci). Bez mostů týž objekt. `villageTerrain` (síť pěšin `villageGrid`, vozová síť `cartGrid`)
+  ho volá po zemních pracích.
+- **Síť pěšin** (`network-grid.ts`): most jako pevná cesta – pěšina dne ho nezrychlí (`Grid.plain`),
+  cesta přes most ho nezpomalí (`roadCellCost` se na buňku mostu nepoužije). Okno sítě sáhne
+  i k mostu (`crossingFords` – k cíli za vodou nejbližší brod i nejbližší střed mostu,
+  `bridgeMiddle`). Klíč `pathNetworkKey` (`bridges:` – `bridgesKey`), `routeMapKey`
+  a `walkDistanceKey` jen ve vsi s mostem.
+- **Vůz** (`cart.ts` – `cartGrid`): buňka mostu `1 / CART_SPEED.road.wagon` i přes vodu, sráz
+  opěry a překážky, v `CartGrid.road` (úhlopříčka po mostu jako po cestě); klíč `cartGridKey`.
+- **Chůze rovně** (`walking.ts` – `withBridgeWalk`): půda s mosty (`withBridges`, rychlost buňky
+  `ROAD_WALK.speed.wagon`) a střed mostu jako brod pro objížďku (`fordDetour`); terén s mosty
+  v paměti podle terénu půdy a klíče mostů (paměť chůze rovně drží terén). `walkDistancesTo`
+  a `refreshWalkDistances` ji skládají před poli a opevněním.
+- **Vozová cesta** (`roads/wagon-road.ts` – `planGrid`, `wagon-route.ts`): terén plánu s mosty
+  (`input.village.bridges`); buňka mostu je zdroj meze úprav jako voda (`limit`), bod osy na mostě
+  je jako brod (`axisPoint` – výška mostovky buňky, mez `LIMIT_MIN_M`, v `profile.fords` – zemní
+  práce se tam nepočítají).
+- **Mimo:** území správce (`villageTerritory` – `landscapeLandAreas`), odhad vozu bez trasy
+  (`cart-estimate.ts`), pochod a výjezd (Úloha 17) most zatím nevidí; scéna a pohled vsi
+  (`SceneVillage` v prohlížeči – vozy ve workeru, náhled vozové cesty) potřebují `bridges` z pohledu
+  (Úloha 16).
+- **Testy:** `paths/__tests__/bridge-network.test.ts`.

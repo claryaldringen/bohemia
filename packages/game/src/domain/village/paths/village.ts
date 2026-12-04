@@ -42,7 +42,9 @@ import {
 } from '../fortification/walls';
 import { pincerBlocks } from '../fortification/pincer';
 import { clearingRouteObstacles, withoutHiddenChanges } from './clearing-routes';
+import { type PathBridge } from './bridge-terrain';
 import { earthworkSpansOf } from './earthworks';
+import { bridgesKey } from './network-keys';
 import {
   computeStableNetworkSteps,
   establishedVillage,
@@ -80,6 +82,7 @@ import {
   walkingDistancesSteps,
   walkMemoOf,
   waterWalkDistance,
+  withBridgeWalk,
   withFieldWalk,
   withFortWalk,
   type Walk,
@@ -308,6 +311,7 @@ export function pathVillageOf(state: VillageState, day: number, landscape: Lands
   const stocked = stockedPenIds(state);
   const pits = currentGrainPits(state);
   const fortifications = pathFortificationsOf(state, landscape);
+  const bridges = villagePathBridges(state);
   const pens = villagePens(state).map((p) => ({
     id: p.id,
     cell: { x: p.cell.x, y: p.cell.y },
@@ -403,7 +407,17 @@ export function pathVillageOf(state: VillageState, day: number, landscape: Lands
       : {}),
     // vinice (wine.md) – ves bez nich beze změny
     ...(vineyards.length > 0 ? { vineyards } : {}),
+    // stojící mosty (bridges.md) – ves bez nich beze změny
+    ...(bridges.length > 0 ? { bridges } : {}),
   };
+}
+
+/**
+ * Stojící mosty vsi pro síť cest (bridges.md; Rozhodnutí plánu 14) – jen konce. Rozestavěný most
+ * (`Construction.bridge`) ani stržený (`goneDay`) nepřevede.
+ */
+export function villagePathBridges(state: Pick<VillageState, 'bridges'>): PathBridge[] {
+  return (state.bridges ?? []).flatMap((b) => (b.goneDay === undefined ? [{ ends: b.ends }] : []));
 }
 
 /**
@@ -710,6 +724,7 @@ function* computeVillageNetworkSteps(
 export function routeMapKey(state: VillageState, day: number): string {
   const k = walkLayoutParts(state);
   const fort = fortLayoutKey(state);
+  const bridges = villagePathBridges(state);
   // proud otisku: text + 0x1f, seznam = jeho texty + 0x1e (oddělovače mimo text klíče – různé
   // klíče dají různé proudy); stejný proud jako včera dá stejný otisk bez počítání po znacích
   // (porovnání řetězců je rychlé)
@@ -735,7 +750,9 @@ export function routeMapKey(state: VillageState, day: number): string {
     // zemnice uhlířů u milířů (workshops.md) – proud vsi bez nich beze změny
     (k.camps === null ? '' : text(`camps:${k.camps}`)) +
     // vinice (wine.md) – proud vsi bez nich beze změny
-    (k.vineyards === null ? '' : text(`vineyards:${k.vineyards}`));
+    (k.vineyards === null ? '' : text(`vineyards:${k.vineyards}`)) +
+    // stojící mosty (bridges.md) – proud vsi bez nich beze změny
+    (bridges.length === 0 ? '' : text(`bridges:${bridgesKey(bridges)}`));
   const known = mapKeyDigests.get(stream);
   if (known !== undefined) {
     mapKeyDigests.delete(stream);
@@ -1024,6 +1041,7 @@ function walkDistanceKey(state: VillageState): string {
   );
   const orchards = villageOrchards(state).map(standKey);
   const vineyards = villageVineyards(state).map(standKey);
+  const bridges = villagePathBridges(state);
   const roads = (state.roads?.roads ?? []).map(
     (r) =>
       `${r.id}:${r.grade}${r.unbridged ? 'u' : ''}:${r.points.map(at).join(';')}:${
@@ -1041,6 +1059,8 @@ function walkDistanceKey(state: VillageState): string {
       fortLayoutKey(state) ?? '-',
       // vinice (wine.md) – otisk vsi bez nich beze změny
       ...(vineyards.length > 0 ? [`vineyards:${vineyards.join('|')}`] : []),
+      // stojící mosty (bridges.md) – otisk vsi bez nich beze změny
+      ...(bridges.length > 0 ? [`bridges:${bridgesKey(bridges)}`] : []),
     ].join('\x1e'),
   );
 }
@@ -1064,7 +1084,7 @@ export function walkDistancesTo(
   if (!villagePathBounds(village, landscape)) return null;
   // stěny opevnění – chodec jimi jde jen branou (fortifications.md – Brány)
   const ground = withFortWalk(
-    withFieldWalk(walkGroundOf(landscape), village.fields),
+    withFieldWalk(withBridgeWalk(walkGroundOf(landscape), village.bridges), village.fields),
     village.fortifications,
   );
   const lines = villageRouteLines(state, ground.terrain.cellM);
@@ -1298,7 +1318,7 @@ export function* refreshWalkDistancesSteps(
   if (state.walkDistanceKey === distanceKey) return;
   // stěny opevnění – chodec jimi jde jen branou (fortifications.md – Brány)
   const ground = withFortWalk(
-    withFieldWalk(walkGroundOf(landscape), village.fields),
+    withFieldWalk(withBridgeWalk(walkGroundOf(landscape), village.bridges), village.fields),
     village.fortifications,
   );
   // pěšiny ze stálých tras se silou z vyšlapanosti – tentýž zdroj jako scéna (paths.md – Pěšiny

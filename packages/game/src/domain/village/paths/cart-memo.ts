@@ -84,6 +84,8 @@ export function cartGridKey(
     ...(village.camps ? [{ camps: village.camps }] : []),
     // vinice (wine.md) – klíč vsi bez nich beze změny
     ...(village.vineyards ? [{ vineyards: village.vineyards }] : []),
+    // stojící mosty (bridges.md) – klíč vsi bez nich beze změny
+    ...(village.bridges ? [{ bridges: village.bridges }] : []),
   ]);
   return `${layout}${PART_FLAGS}${flags}`;
 }

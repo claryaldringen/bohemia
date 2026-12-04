@@ -26,7 +26,14 @@ import {
   villageTerrain,
 } from './network';
 import { fieldCellsOf, fortWallCells } from './network-grid';
-import { PATH_FORD, PATH_FOREST, PATH_WATER, PATH_WETLAND, type PathTerrain } from './terrain';
+import {
+  PATH_BRIDGE,
+  PATH_FORD,
+  PATH_FOREST,
+  PATH_WATER,
+  PATH_WETLAND,
+  type PathTerrain,
+} from './terrain';
 import { roadTreeSpeed } from './walk-speed';
 
 // Vozová síť (docs/design/wagons.md – Vozová síť a vyjeté cesty; Martin, 19. 10. 2026: „Vozy
@@ -373,6 +380,18 @@ export function cartGrid(
     for (let c = 0; c < all; c++) {
       if (!roads[c] || !Number.isFinite(t.cost[c]!) || t.flags[c]! & PATH_WATER) continue;
       cost[c] = roads[c]!;
+      grid.road[c] = 1;
+      later[c] = 1;
+    }
+  }
+  // stojící most (bridges.md; Rozhodnutí plánu 14) – pás mostu sjízdný jako vozová cesta i přes
+  // vodu, sráz u opěry a překážky (stavba je vyklidila); úhlopříčka po mostu jako po cestě. Ves bez
+  // mostu beze změny
+  if (v.bridges && v.bridges.length > 0) {
+    for (let c = 0; c < all; c++) {
+      if (!(t.flags[c]! & PATH_BRIDGE)) continue;
+      cost[c] = 1 / CART_SPEED.road.wagon;
+      grid.road ??= new Uint8Array(all);
       grid.road[c] = 1;
       later[c] = 1;
     }

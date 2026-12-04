@@ -3,6 +3,7 @@
 
 import { length2, type Landscape } from '../../landscape';
 import { type Position } from '../types';
+import { type PathBridge } from './bridge-terrain';
 import { landAreaAt, landscapeFordSpots, landscapeLandAreas, nearestWaterTiles } from './terrain';
 import { partWalkSpeed, roadTreeSpeed } from './walk-speed';
 import {
@@ -40,13 +41,15 @@ export function villagePathBounds(
  * Brody k cílům za vodou (paths.md – Odhad vzdáleností, Jen brodem): cíl sítě na jiném břehu než
  * všechna obydlí (`landscapeLandAreas` bez brodů) – brod z celé mapy (`landscapeFordSpots`)
  * s nejmenším součtem vzdáleností od středu obydlí a k cíli (jako `fordDetour`, při shodě první),
- * každý jednou. Okno sítě k němu sáhne jako k vodě – pěšina pak vede přes brod. Bez cílů za vodou
+ * a stejně vybraný střed stojícího mostu (`PathVillage.bridges`), každý jednou. Okno sítě k němu sáhne jako k vodě – pěšina pak vede přes brod. Bez cílů za vodou
  * nebo bez brodu nic.
  */
 function crossingFords(village: PathVillage, landscape: Landscape): PathPoint[] {
   if (village.dwellings.length === 0) return [];
   const fords = landscapeFordSpots(landscape);
-  if (fords.length === 0) return [];
+  // stojící mosty (bridges.md) – střed mostu je přechod jako brod; ves bez mostu beze změny
+  const bridges = (village.bridges ?? []).map(bridgeMiddle);
+  if (fords.length === 0 && bridges.length === 0) return [];
   const banks = landscapeLandAreas(landscape, false);
   const homes = new Set(
     village.dwellings.map((d) => landAreaAt(banks, d.position.x, d.position.z)),
@@ -57,18 +60,27 @@ function crossingFords(village: PathVillage, landscape: Landscape): PathPoint[] 
   for (const p of targetPoints(village)) {
     const bank = landAreaAt(banks, p.x, p.z);
     if (bank < 0 || homes.has(bank)) continue;
-    let best: PathPoint | null = null;
-    let bestD = Infinity;
-    for (const f of fords) {
-      const d = length2(f.x - cx, f.z - cz) + length2(p.x - f.x, p.z - f.z);
-      if (d < bestD) {
-        best = f;
-        bestD = d;
+    // nejbližší brod a nejbližší most zvlášť – okno sáhne k obojímu, trasu vybere hledání
+    for (const crossings of [fords, bridges]) {
+      let best: PathPoint | null = null;
+      let bestD = Infinity;
+      for (const f of crossings) {
+        const d = length2(f.x - cx, f.z - cz) + length2(p.x - f.x, p.z - f.z);
+        if (d < bestD) {
+          best = f;
+          bestD = d;
+        }
       }
+      if (best) out.set(best, true);
     }
-    if (best) out.set(best, true);
   }
   return [...out.keys()];
+}
+
+/** Střed mostu (m) – přechod přes vodu pro okno sítě a objížďku chůze rovně. */
+export function bridgeMiddle(bridge: PathBridge): PathPoint {
+  const [a, b] = bridge.ends;
+  return { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2 };
 }
 
 /**
@@ -228,6 +240,8 @@ export function pathNetworkKey(village: PathVillage): string {
             .join(';'),
         ]
       : []),
+    // stojící mosty (bridges.md) – pás mostu v terénu; bez nich klíč beze změny
+    ...((village.bridges?.length ?? 0) > 0 ? [`bridges:${bridgesKey(village.bridges!)}`] : []),
     // vinice (wine.md) – čtverce jako sad; bez nich klíč beze změny
     ...((village.vineyards?.length ?? 0) > 0
       ? [
@@ -237,6 +251,11 @@ export function pathNetworkKey(village: PathVillage): string {
         ]
       : []),
   ]);
+}
+
+/** Klíč mostů pro síť pěšin a vzdálenosti chůze – konce na cm (jak se ukládají). */
+export function bridgesKey(bridges: readonly PathBridge[]): string {
+  return bridges.map((b) => b.ends.map((p) => `${p[0]},${p[1]}`).join('>')).join(';');
 }
 
 /** Klíč humen pro síť pěšin – id, poloha na decimetry, natočení a jestli stojí. */

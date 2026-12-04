@@ -41,7 +41,7 @@ import {
   type PathPoint,
   type PathVillage,
 } from './network';
-import { PATH_FORD, PATH_WATER, PATH_WOODLAND, type PathTerrain } from './terrain';
+import { PATH_BRIDGE, PATH_FORD, PATH_WATER, PATH_WOODLAND, type PathTerrain } from './terrain';
 import { roadTreeSpeed } from './walk-speed';
 
 // Trasa vozové cesty (roads.md – Vozová cesta; Martin, 20. 10. 2026: „tato cesta spojí dva body,
@@ -251,7 +251,8 @@ export function wagonRoadGrid(input: WagonGridInput): WagonGrid {
   const v = input.village;
   for (let c = 0; c < all; c++) {
     if (!Number.isFinite(t.cost[c]!)) blocked[c] = 1;
-    if (t.flags[c]! & PATH_WATER) seed[c] = 1;
+    // most (bridges.md) – terén pod mostovkou se neupravuje, u něj jen málo jako u vody
+    if (t.flags[c]! & (PATH_WATER | PATH_BRIDGE)) seed[c] = 1;
   }
   // díly polí – osetý díl, křoviny a mladý les ne (pod pevnou cestou ano – pás se neorá)
   const onRoad = roadCells(grid, v.roads);
@@ -753,8 +754,20 @@ function axisPoint(
   z: number,
 ): { natural: number; limit: number; ford: boolean; blocked: boolean; sacred: boolean } {
   const c = cellAt(grid, x, z);
+  // most (bridges.md) jako brod – zemní práce na něm nejsou; výška mostovky buňky (bez míchání
+  // s výškou dna vody vedle pásu)
+  const bridge = c >= 0 && (grid.flags[c]! & PATH_BRIDGE) !== 0;
   const ford = c >= 0 && (grid.flags[c]! & PATH_FORD) !== 0;
   const lim = c >= 0 ? grid.limit[c]! : LIMIT_MIN_M;
+  if (bridge) {
+    return {
+      natural: grid.heights[c]!,
+      limit: LIMIT_MIN_M,
+      ford: true,
+      blocked: grid.blocked[c] === 1,
+      sacred: grid.sacred[c] === 1,
+    };
+  }
   return {
     natural: wagonGridHeight(grid, x, z),
     limit: ford ? LIMIT_MIN_M : Math.min(lim, WAGON_ROAD.maxCutM, WAGON_ROAD.maxFillM),

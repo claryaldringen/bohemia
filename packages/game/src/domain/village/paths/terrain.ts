@@ -43,6 +43,11 @@ export const PATH_WETLAND = 16;
 export const PATH_WATER = 32;
 /** Buňka je v lese (uvnitř hranice lesa) – vůz tudy jede jen po pevné cestě (wagons.md). */
 export const PATH_FOREST = 64;
+/**
+ * Buňka je pás stojícího mostu (bridge-terrain.ts – `withBridges`, bridges.md): průchozí jako
+ * vozová cesta, bez vody, brodu, mokřiny a lesa. Terén krajiny ho nemá – přidá ho až ves s mostem.
+ */
+export const PATH_BRIDGE = 128;
 
 /** Bodů mřížky na políčko (jako síť vykreslení scény – RENDER_SUBDIVISION; mřížka sklonu krajiny). */
 const PATH_GRID_PER_TILE = SLOPE_GRID_PER_TILE;
@@ -132,7 +137,7 @@ export interface PathTerrain {
   cost: Float32Array;
   /**
    * PATH_WATER_SPOT | PATH_FOREST_EDGE | PATH_FORD | PATH_WOODLAND | PATH_WETLAND | PATH_WATER |
-   * PATH_FOREST.
+   * PATH_FOREST | PATH_BRIDGE (jen s mosty vsi – `withBridges`).
    */
   flags: Uint8Array;
   /**

@@ -23,6 +23,7 @@ import {
   withTerrainEdits,
   type EarthworkSpan,
 } from '../paths/earthworks';
+import { withBridges } from '../paths/bridge-terrain';
 import { simplifyPathLine, type PathPoint, type PathVillage } from '../paths/network';
 import { roadChain, type ChainLink } from '../paths/road-chains';
 import { absorbParallelRoads, addWagonRoad } from '../paths/roads';
@@ -332,7 +333,11 @@ function planGrid(
   const landscape = browserLandscape(input.landscape);
   const window = pathTerrainOf(landscape, pathWindowFor(landscape, box));
   const withLayer = input.layer ? withObstacles(window, input.layer, input.changes) : window;
-  const terrain = withTerrainEdits(withLayer, terrainEditsFrom(input.earthworks));
+  // stojící mosty (bridges.md) – vozová cesta smí přes most; ves bez mostu týž terén
+  const terrain = withBridges(
+    withTerrainEdits(withLayer, terrainEditsFrom(input.earthworks)),
+    input.village.bridges,
+  );
   return wagonRoadGrid({
     village: input.village,
     terrain,

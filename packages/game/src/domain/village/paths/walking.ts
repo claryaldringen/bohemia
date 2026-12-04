@@ -11,8 +11,11 @@ import {
   type WalkWalls,
 } from './walk-walls';
 import { PathHeap, type PathLine, type PathPoint, type PathVillage } from './network';
+import { withBridges } from './bridge-terrain';
 import { fieldCellsOf } from './network-grid';
+import { bridgeMiddle, bridgesKey } from './network-keys';
 import {
+  PATH_BRIDGE,
   PATH_FORD,
   PATH_FOREST,
   PATH_FOREST_COST,
@@ -153,6 +156,36 @@ export function withFortWalk(
   const walls = walkWallsOf(fortifications);
   return walls ? { ...ground, walls } : ground;
 }
+
+/**
+ * Půda pro chůzi s mosty vsi (`PathVillage.bridges` – bridges.md; Rozhodnutí plánu 14): pás mostu
+ * je suchý a jde se po něm jako po vozové cestě (`withBridges`), střed mostu je přechod pro
+ * objížďku úsečky přes vodu jako brod (`fordDetour`). Bez mostů půda beze změny (týž objekt).
+ */
+export function withBridgeWalk(ground: WalkGround, bridges: PathVillage['bridges']): WalkGround {
+  if (!bridges || bridges.length === 0) return ground;
+  // týž terén pro tytéž mosty – paměť chůze rovně (`WalkMemo`) a body půdy se drží terénu
+  const key = bridgesKey(bridges);
+  const known = bridgeWalkCache.get(ground.terrain);
+  if (known?.key === key && known.fords === ground.fords) return { ...ground, ...known.ground };
+  const fords = ground.fords ?? [...groundSpots(ground, PATH_FORD)];
+  const bridged = {
+    terrain: withBridges(ground.terrain, bridges),
+    fords: [...fords, ...bridges.map(bridgeMiddle)],
+  };
+  bridgeWalkCache.set(ground.terrain, { key, fords: ground.fords, ground: bridged });
+  return { ...ground, ...bridged };
+}
+
+/** Poslední půda s mosty pro terén půdy (`withBridgeWalk`) – klíč mostů a brody půdy. */
+const bridgeWalkCache = new WeakMap<
+  PathTerrain,
+  {
+    key: string;
+    fords: WalkGround['fords'];
+    ground: { terrain: PathTerrain; fords: readonly PathPoint[] };
+  }
+>();
 
 /**
  * Chůze rovně a → b se stěnami opevnění (`withFortWalk`): úsečka přes stěnu mimo bránu jde
@@ -366,6 +399,8 @@ function walkCellsOf(ground: WalkGround): WalkCells {
     let v = 1;
     if (flags & PATH_WETLAND) v = ROAD_WALK.wetSpeed;
     else if (flags & PATH_FOREST) v = FOREST_WALK_SPEED;
+    // most jako vozová cesta (`withBridgeWalk`) – terén bez mostu příznak nemá
+    else if (flags & PATH_BRIDGE) v = ROAD_WALK.speed.wagon;
     let m = flags & PATH_WATER ? WALK_WATER | (flags & PATH_FORD ? 0 : WALK_DEEP) : 0;
     if (fields) {
       // pole založené v lese je vymýcené – les tam neplatí
