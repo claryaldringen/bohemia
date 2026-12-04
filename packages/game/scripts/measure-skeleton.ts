@@ -5,7 +5,6 @@
 import {
   cellTrailDetour,
   createSkeletonCache,
-  SKELETON,
   seatSlot,
   skeletonSlice,
   type SeatSlot,
@@ -63,8 +62,10 @@ const totals: Counts = {
   ms: 0,
 };
 const ringHits = { river: 0, trail: 0, ford: 0, centers: 0 };
+/** Dřívější mez průsmyku uvnitř světa (zrušena 4. 12. 2026 – průsmyk jen na hranici); měření dál.  */
+const PASS_DETOUR_MAPS = 100;
 /** Meze objížďky průsmyku k porovnání (mapy); `Infinity` = jen spojení bez objížďky v okně. */
-const PASS_LIMITS = [0, 60, 80, 94, SKELETON.seat.passDetourMaps, 150, 200, Infinity];
+const PASS_LIMITS = [0, 60, 80, 94, PASS_DETOUR_MAPS, 150, 200, Infinity];
 /** Objížďky míst stezky (`seatSlot === 'trail'`), bez objížďky v okně = `Infinity`. */
 const trailDetours: number[] = [];
 /** Středy, kolem kterých je v prstencích 3–4 aspoň jedno místo stezky s objížďkou ≥ mez. */
@@ -134,7 +135,7 @@ for (const seed of seeds) {
         const detour = detourOf.get(key);
         if (detour === undefined) continue;
         longest = Math.max(longest, detour);
-        if (detour >= SKELETON.seat.passDetourMaps) passSites++;
+        if (detour >= PASS_DETOUR_MAPS) passSites++;
       }
     }
     PASS_LIMITS.forEach((limit, i) => {
@@ -191,7 +192,7 @@ PASS_LIMITS.forEach((limit, i) => {
   console.log(`  ≥ ${limit}: ${pct(passHits[i]!, ringHits.centers)}`);
 });
 console.log(
-  `  míst průsmyku (≥ ${SKELETON.seat.passDetourMaps}) v prstencích na střed: ` +
+  `  míst průsmyku (≥ ${PASS_DETOUR_MAPS}) v prstencích na střed: ` +
     `${(passSitesInRings / ringHits.centers).toFixed(2)}`,
 );
 console.log(

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BandFailureError, type Landscape } from '../../domain/landscape';
 import {
   cellLandscapeSeed,
-  isPassSite,
+  borderGates,
   placeSeat,
   seatSlot,
   skeletonSlice,
@@ -116,20 +116,20 @@ describe('seatOnWorld', () => {
     }
   });
 
-  it('stezka dá místo sídla jen s dlouhou objížďkou – průsmyk (world-skeleton.md)', () => {
+  it('stezka dá místo sídla jen na bráně světa – průsmyk (world-skeleton.md)', () => {
     const skeleton = seatSkeleton(WORLD_SEED);
-    const seen = { pass: 0, short: 0 };
+    const gates = new Set(borderGates(WORLD_SEED).map((g) => `${g.cell.x},${g.cell.y}`));
+    const seen = { gate: 0, inner: 0 };
     for (let x = -40; x < 40; x++) {
       for (let y = -40; y < 40; y++) {
         const cell = { x, y };
         if (seatSlot(skeleton.sliceOf(cell)) !== 'trail') continue;
-        const pass = isPassSite(WORLD_SEED, cell);
-        expect(skeleton.slotOf(cell)).toBe(pass ? 'trail' : null);
-        seen[pass ? 'pass' : 'short']++;
+        const gate = gates.has(`${x},${y}`);
+        expect(skeleton.slotOf(cell)).toBe(gate ? 'trail' : null);
+        seen[gate ? 'gate' : 'inner']++;
       }
     }
-    expect(seen.pass).toBeGreaterThan(0);
-    expect(seen.short).toBeGreaterThan(0);
+    expect(seen.inner).toBeGreaterThan(0);
   });
 });
 

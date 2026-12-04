@@ -22,7 +22,6 @@ export { type BorderGate, borderGates, insideWorld, isBorderGate } from './borde
 export { trailFords } from './trail-fords';
 export {
   cellTrailDetour,
-  isPassSite,
   TRAIL_DETOUR_NONE,
   TRAIL_DETOUR_WINDOW_BLOCKS,
   trailDetour,

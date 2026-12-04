@@ -640,7 +640,7 @@ kombinaci všech tří“ – železná ruda, stavební kámen i zlato).
   stezka kostry hranici přechází – ≈ 30 bran, kudy do světa vjíždějí a odkud vyjíždějí dálkové
   karavany z cizích zemí (Martin 4. 12. 2026: „Ano“; [kostra světa](world-skeleton.md) – Hranice
   světa, [obchod](markets.md) – Dálkové karavany). Hráč se tam smí usadit jako na jiném průsmyku;
-  průsmyky uvnitř světa (stezka s dlouhou objížďkou) zůstávají. Krajina je stejná, liší se jen
+  průsmyky uvnitř světa (stezka s dlouhou objížďkou) se zrušily (Martin 4. 12. 2026: „No ale průsmyky mají být jenom na hranici“; od 4. 12. 2026 průsmyk jen na hranici, ≈ 30 bran). Krajina je stejná, liší se jen
   obchod (Kalibrace – Dálkové karavany).
 - **Účinky podle mapy, ne podle typu:** ves čte assety podle prvků, které na mapě jsou (rudiště,
   brtě, lom, zlato, honitba, lužní les a doubravy říční nivy) – stejné pravidlo pak platí pro každý typ, který assety dorovnává.
@@ -820,7 +820,7 @@ spojeních nad 75. percentilem (≈ 112 map) má mýto ≈ 3 500 kg ročně při
 v mediánu ≈ 1 500 kg. **Obchod hraje velkou roli jen v chvostu** – objížďky přes 150 map dají
 5–6 t ročně a určují 90. percentil celkem.
 
-**Průsmyk jen na stezce s dlouhou objížďkou – zavedeno 2. 12. 2026** (Martin „Jo“, „ok“; mez
+~~**Průsmyk jen na stezce s dlouhou objížďkou – zavedeno 2. 12. 2026**~~ **– zrušeno 4. 12. 2026, průsmyk jen na hranici** (Martin 4. 12. 2026: „No ale průsmyky mají být jenom na hranici“; místa uvnitř světa mají velmi různé mýto). Níž původní stav (Martin „Jo“, „ok“; mez
 návrh Clauda – [kostra světa](world-skeleton.md), Hustota a stejné podmínky): nové sídlo
 s průsmykem jen na místě stezky s objížďkou aspoň **100 map** (75. percentil míst stezky; bez
 objížďky v okně = nekonečno). Hodnota mapy čte stejnou objížďku (`trailDetourMaps` výřezu sídla):

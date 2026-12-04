@@ -62,7 +62,7 @@ začátku svého dne, zápis zvedá verzi vsi) – `docs/code/village-core.md`, 
   Nikde místo → `RangeError` po `WORLD.searchRings` prstencích za stropem. `SLOT_TYPES` se
   odvozuje ze `SKELETON_PREMIUM_SLOTS` (`landscape/premium/types.ts` – seznam míst každého ze
   4 typů), v pořadí katalogu. Simulace plnění světa (2. 12. 2026, 4 seedy × 300 hráčů): soutok,
-  niva a meandr po ≈ 26 %, průsmyk ≈ 21 % (world-skeleton.md – Hustota a stejné podmínky).
+  niva a meandr po ≈ 26 %, průsmyk ≈ 21 % (world-skeleton.md – Hustota a stejné podmínky); od 4. 12. 2026 průsmyk jen na bráně světa: po ≈ 33 % tří typů řeky a průsmyk v nabídce až po ≈ 720–820 hráčích.
 - **Nabídka pánů** (`domain/world/lord-offer.ts`): `lordOffer(candidates, { language, seed })` –
   jen živé rody hráčů s nejmenším počtem vsí ≥ 2; stejný jazyk první, uvnitř skupiny pořadí
   z `deriveSeed(seed, houseId)`; prázdná nabídka = `[]` (newcomers.md – Nabídka pánů).
@@ -146,12 +146,11 @@ a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`)
   venku, kus brány za přechodem), tok 0; mimo stezku a za hranicí null. Objížďka dvojice není
   `trailDetour`: ta hledá i venku a v okně a u uzlu bere nejsnáz objízdné spojení – na části map
   s tokem (15–18 %) vyjde objížďka na karavanu delší.
-- **Místo průsmyku** (`trail-detour.ts`; world-skeleton.md – Hustota a stejné podmínky):
-  `isPassSite(worldSeed, cell)` – objížďka místa (`cellTrailDetour` s `none = Infinity`, bez
-  objížďky v okně je nekonečně dlouhá) aspoň `SKELETON.seat.passDetourMaps` = 100 map.
-  `worldSeatSlot(worldSeed, cell, slice)` = `seatSlot(slice)`, jen stezka bez `isPassSite` vrátí
-  null – sídlo hráče tam nejde (průsmyk je jediný typ stezky); na bráně světa (`isBorderGate`)
-  `'trail'` bez meze objížďky, za hranicí (`insideWorld` ne) vždy null (Hranice a brány níž). Řeka v ohybu (`isRiverBend` v
+- **Místo sídla** (`trail-detour.ts`; world-skeleton.md – Hranice světa; Martin 4. 12. 2026: „No ale
+  průsmyky mají být jenom na hranici“): `worldSeatSlot(worldSeed, cell, slice)` = `seatSlot(slice)`,
+  jen stezka mimo bránu světa vrátí null – sídlo hráče tam nejde (průsmyk je jediný typ stezky; dřívější
+  pravidlo s mezí objížďky 100 map zrušeno); na bráně světa (`isBorderGate`)
+  `'trail'`, za hranicí (`insideWorld` ne) vždy null (Hranice a brány níž). Řeka v ohybu (`isRiverBend` v
   `sites.ts` – dva body řeky ne na protějších stranách) vrátí `'bend'` (jen soutok), brod v ohybu
   null – tvar nivy a meandru se do ohybu často nevejde a `seatOnWorld` by políčko vyřadil až po
   všech oknech seedů (world-skeleton.md – Řeka v ohybu jen soutok). Volá ji `seatSkeleton.slotOf`

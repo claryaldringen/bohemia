@@ -174,14 +174,14 @@ Martinem, čísla se nemění. Martin 28. 11. 2026 před spuštěním: „ok“ 
 **Místa pro sídlo hráče** – upřesňuje premium-landscapes.md (Jak hra vybírá: „ostatní typy
 kdekoli“ → jen na suchých mapách):
 
-| Výřez mapy                                                                                    | Typy prémie                                                                                                           |
-| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| suchá mapa                                                                                    | ~~11 typů bez kostry~~ žádný (2. 12. 2026)                                                                            |
-| řeka – jeden vtok, jeden výtok, bez stezky                                                    | soutok (řeka a potok mapy – přítok); od 2. 12. 2026 i říční niva a Skalní meandr (brod jen pro vesničany, bez stezky) |
-| řeka v ohybu – vtok a výtok ne na protějších stranách, bez stezky (od 3. 12. 2026)            | soutok                                                                                                                |
-| brod – řeka a stezka (2 body) s jedním přechodem                                              | říční niva, Skalní meandr; brod v ohybu od 3. 12. 2026 žádný – sídlo hráče sem nejde                                  |
-| stezka – dva body, bez řeky, objížďka úseku ≥ 100 map (od 2. 12. 2026)                        | horský průsmyk                                                                                                        |
-| ostatní (pramen, soutok řek, křižovatka, konec stezky, víc brodů, řeka i stezka bez přechodu) | sídlo hráče sem nejde – jen vsi synů a NPC                                                                            |
+| Výřez mapy                                                                                       | Typy prémie                                                                                                           |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| suchá mapa                                                                                       | ~~11 typů bez kostry~~ žádný (2. 12. 2026)                                                                            |
+| řeka – jeden vtok, jeden výtok, bez stezky                                                       | soutok (řeka a potok mapy – přítok); od 2. 12. 2026 i říční niva a Skalní meandr (brod jen pro vesničany, bez stezky) |
+| řeka v ohybu – vtok a výtok ne na protějších stranách, bez stezky (od 3. 12. 2026)               | soutok                                                                                                                |
+| brod – řeka a stezka (2 body) s jedním přechodem                                                 | říční niva, Skalní meandr; brod v ohybu od 3. 12. 2026 žádný – sídlo hráče sem nejde                                  |
+| stezka – dva body, bez řeky, **jen brána světa** (od 4. 12. 2026; dřív objížďka úseku ≥ 100 map) | horský průsmyk                                                                                                        |
+| ostatní (pramen, soutok řek, křižovatka, konec stezky, víc brodů, řeka i stezka bez přechodu)    | sídlo hráče sem nejde – jen vsi synů a NPC                                                                            |
 
 - **Proč typy bez kostry jen na suchých mapách:** sídlo by mělo prémii **a k tomu** řeku nebo
   hotovou stezku – dvojí výhodu. **Od 2. 12. 2026** jsou prémiové jen čtyři typy kostry (Martin:
@@ -217,7 +217,7 @@ kdekoli“ → jen na suchých mapách):
   zastoupený ve světě (dnešní `choosePremiumType`, shoda podle seedu) a z kandidátů s tímto typem
   ten nejbližší. Hráč tak bude nejvýš o jedno políčko dál, než by byl bez kostry (2 herní dny
   cesty).
-- **Průsmyk jen na stezce s dlouhou objížďkou** (Martin 2. 12. 2026 na návrh „karavana zaplatí
+- ~~**Průsmyk jen na stezce s dlouhou objížďkou**~~ – **zrušeno 4. 12. 2026, průsmyk jen na hranici** (Martin 4. 12. 2026: „No ale průsmyky mají být jenom na hranici“; na vysvětlení, že průsmyky uvnitř světa mají velmi různé mýto; Hranice světa níž). Níž původní návrh a měření (Martin 2. 12. 2026 na návrh „karavana zaplatí
   nejvýš cenu objížďky … průsmyky by pak generátor dával na místa stezky, kde je objížďka dlouhá“:
   „Jo“; na vysvětlení – průsmyk na úsek stezky, kde je nejbližší jiná cesta daleko nebo žádná:
   „ok“). Objížďka místa = o kolik map je nejkratší cesta sítí stezek kostry delší, když se úsek
@@ -232,11 +232,18 @@ kdekoli“ → jen na suchých mapách):
     stojí průsmyk bez meze objížďky (Hranice světa). V prstencích 3–4 kolem náhodného středu je místo průsmyku u **21 %**
     středů (stezka bez meze 67 %, brod 23 %), v průměru 1 místo na střed (bývají pohromadě – úsek
     vede několika mapami).
-  - **Průsmyk se nenajde vždy** – zhruba ve 4 z 5 umístění v dosahu není. `placeSeat` pak vybere
-    jiný typ, který kandidáti nabízejí (jako u brodu). Simulace plnění světa (4 seedy × 300 hráčů,
-    80 % pozvaných k náhodnému pánovi, zbytek u map jazykové skupiny): průsmyk **16 %** sídel
-    (bez meze 42 %), soutok 74 % (51 %), niva a Skalní meandr po 5 % (4 %); průsmyk v nabídce
-    u 22 % umístění (56 %); objížďka průsmyků medián 150 map (bez meze 48).
+  - **Simulace plnění světa po zrušení vnitřních průsmyků** (4. 12. 2026, jako výš: 4 seedy × 300 hráčů):
+    **soutok 33,4 %, Skalní meandr 33,3 %, niva 33,3 %, průsmyk 0 %** – průsmyk v nabídce u 0 %
+    umístění. Hráči se rozšíří za 300 hráčů nejdál 61–72 map od středu, za 600 hráčů 84–89 map;
+    brány jsou na hranici (100 map), takže se průsmyk začne nabízet až po ≈ 720–820 hráčích (2 seedy
+    × 1 000 hráčů: průsmyk 0,6 % sídel, v nabídce u 0,6 % umístění). Průsmyk je tedy pozdní typ –
+    hráči u hranice a ti, které k ní zavede pán; objížďka bran medián 52 map (původní vnitřní
+    průsmyky 146).
+- **Průsmyk se nenajde vždy (do 4. 12. 2026)** – zhruba ve 4 z 5 umístění v dosahu není. `placeSeat` pak vybere
+  jiný typ, který kandidáti nabízejí (jako u brodu). Simulace plnění světa (4 seedy × 300 hráčů,
+  80 % pozvaných k náhodnému pánovi, zbytek u map jazykové skupiny): průsmyk **16 %** sídel
+  (bez meze 42 %), soutok 74 % (51 %), niva a Skalní meandr po 5 % (4 %); průsmyk v nabídce
+  u 22 % umístění (56 %); objížďka průsmyků medián 150 map (bez meze 48).
   - **Náhrada nejdelší objížďkou v dosahu – nedoporučuji** (návrh Clauda): průsmyk by byl u 43 %
     sídel, ale objížďka průsmyků by měla medián 54 map – průsmyk by stál na obyčejné stezce
     a pravidlo by ztratilo smysl. Hledat průsmyk o 1–2 prstence dál pomůže málo (17 % sídel)
@@ -416,11 +423,11 @@ roste s hráči“ (Martin 8. 11. 2026) – **zatím**; posunout hranici je nov�
   přechází (≈ 30 míst při hranici 100 map od středu); ≈ 100 karavan ročně vjede náhodným
   průsmykem a vyjede jiným“: „Ano“): brána je na každém spojení stezek s jedním uzlem uvnitř
   a druhým venku – poslední mapa spojení uvnitř hranice (návrh Clauda). Hráč se tam smí usadit
-  jako na jiném prémiovém průsmyku; na bráně průsmyk stojí bez meze objížďky. Padla-li by brána
+  jako na jiném prémiovém průsmyku; na bráně průsmyk stojí a jinde na stezce sídlo hráče nejde. Padla-li by brána
   na brod, posune se po stezce dovnitř na první mapu bez řeky – průsmyk má jen stezku (návrh
   Clauda). Spojení s oběma uzly uvnitř, které hranici přejde jen ohybem, bránu nemá (návrh
-  Clauda). Průsmyky uvnitř světa (stezka s dlouhou objížďkou – Hustota a stejné podmínky)
-  zůstávají. Kolik bran hranice skutečně protne, změří plán
+  Clauda). Průsmyky uvnitř světa (stezka s dlouhou objížďkou) se od 4. 12. 2026 ruší – průsmyk smí stát
+  jen na bráně (Martin 4. 12. 2026: „No ale průsmyky mají být jenom na hranici“; `isPassSite` zrušeno). Kolik bran hranice skutečně protne, změří plán
   ([2026-12-04-bridges-toll-caravans.md](../superpowers/plans/2026-12-04-bridges-toll-caravans.md),
   Úloha 2a).
 - **Graf kostry se nemění:** hranice a brány jsou funkce seedu světa a souřadnic nad kostrou –
@@ -498,6 +505,7 @@ mimo ni (zásilky, tažení), mosty a mýto (mechaniky prémií), plavba po řec
 | Navazují jen řeky a stezky (kostra), zbytek terénu každá mapa vlastní                                                                                       | návrh Clauda, Martin („Ano, takhle bychom to mohli udělat“)                                                                                                      |
 | Vymyšlený svět bez hranic, roste s hráči – zatím ohraničený (níž)                                                                                           | Martin (8. 11. 2026)                                                                                                                                             |
 | Svět zatím ohraničený: hráči uvnitř kruhu ≈ 100 map od středu, za hranicí cizí země bez jmen                                                                | Martin (4. 12. 2026 – „Zatím a“, „Nebudeme to pojmenovávat“)                                                                                                     |
+| Průsmyk jen na hranici světa (uvnitř světa se ruší)                                                                                                         | Martin (4. 12. 2026 – „No ale průsmyky mají být jenom na hranici“)                                                                                               |
 | Hraniční průsmyk (brána) všude, kde stezka kostry hranici přechází (≈ 30), hráč se tam smí usadit; ≈ 100 karavan ročně vjede náhodnou branou a vyjede jinou | Martin (4. 12. 2026 – „prémiová krajina průsmyk je přesně o tomhle“, „Ano“)                                                                                      |
 | Hranice `x² + y² ≤ 100²`; brána na spojení s jedním uzlem venku, na brodu posunutá dovnitř; bez meze objížďky; za hranici nikdo nedojde, kostra pokračuje   | návrh Clauda (4. 12. 2026)                                                                                                                                       |
 | Stezka kostry nové vsi je vyšlapaná cesta, hráč ji smí vylepšit až na vozovou                                                                               | Martin (4. 12. 2026 – „vyšlapaná cesta“, „Žádné stávající vsi neexistují“)                                                                                       |

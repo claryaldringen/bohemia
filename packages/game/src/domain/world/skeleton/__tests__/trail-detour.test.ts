@@ -4,10 +4,8 @@ import {
   cellTrailDetour,
   createSkeletonCache,
   insideWorld,
-  isPassSite,
   isRiverBend,
   seatSlot,
-  SKELETON,
   skeletonSlice,
   TRAIL_DETOUR_NONE,
   trailDetour,
@@ -120,7 +118,7 @@ describe('cellTrailDetour a withTrailDetour', () => {
   });
 });
 
-describe('isPassSite a worldSeatSlot – průsmyk jen na stezce s dlouhou objížďkou', () => {
+describe('worldSeatSlot – průsmyk jen na bráně světa', () => {
   /** Místa kostry v okně 60 × 60 map kolem (0, 0) – výřez, místo sídla a políčko. */
   function sites(): { cell: { x: number; y: number }; slice: SkeletonSlice | null }[] {
     const cache = createSkeletonCache(WORLD);
@@ -132,9 +130,9 @@ describe('isPassSite a worldSeatSlot – průsmyk jen na stezce s dlouhou objí�
     return out;
   }
 
-  it('stezka s objížďkou pod mezí místo sídla nedá, ostatní místa beze změny', () => {
-    let long = 0;
-    let short = 0;
+  it('stezka uvnitř světa místo sídla nedá, jen brána; ostatní místa beze změny', () => {
+    const gates = new Set(borderGates(WORLD).map((g) => `${g.cell.x},${g.cell.y}`));
+    let inner = 0;
     for (const { cell, slice } of sites()) {
       const slot = seatSlot(slice);
       const onWorld = worldSeatSlot(WORLD, cell, slice);
@@ -142,28 +140,11 @@ describe('isPassSite a worldSeatSlot – průsmyk jen na stezce s dlouhou objí�
         if (!isRiverBend(slice)) expect(onWorld).toBe(slot);
         continue;
       }
-      // spojení bez objížďky v okně je nekonečně dlouhé – průsmyk smí
-      const detour = cellTrailDetour(WORLD, cell, Infinity)!;
-      const pass = detour >= SKELETON.seat.passDetourMaps;
-      expect(isPassSite(WORLD, cell)).toBe(pass);
-      expect(onWorld).toBe(pass ? 'trail' : null);
-      if (pass) long++;
-      else short++;
+      expect(onWorld).toBe(gates.has(`${cell.x},${cell.y}`) ? 'trail' : null);
+      if (!gates.has(`${cell.x},${cell.y}`)) inner++;
     }
-    // v okně jsou obě (měření 2. 12. 2026: ≈ 25 % míst stezky má objížďku ≥ mez)
-    expect(long).toBeGreaterThan(0);
-    expect(short).toBeGreaterThan(long);
-  });
-
-  it('bez objížďky v okně: hodnota mapy počítá `TRAIL_DETOUR_NONE`, průsmyk nekonečno', () => {
-    const none = connections().find((c) => trailDetour(WORLD, c) === null);
-    if (!none) return;
-    const path = trailPath(WORLD, none)!;
-    const cell = path[Math.floor(path.length / 2)]!;
-    if (trailStops(WORLD, cell).length !== 1) return;
-    expect(cellTrailDetour(WORLD, cell)).toBe(TRAIL_DETOUR_NONE);
-    expect(cellTrailDetour(WORLD, cell, Infinity)).toBe(Infinity);
-    expect(isPassSite(WORLD, cell)).toBe(true);
+    // v okně jsou místa stezky, která dřív průsmyk dostala (objížďka ≥ 100 map)
+    expect(inner).toBeGreaterThan(0);
   });
 
   it('řeka v ohybu je ohyb (jen soutok), brod v ohybu sídlo nedá; rovná řeka a brod beze změny', () => {
@@ -187,9 +168,9 @@ describe('isPassSite a worldSeatSlot – průsmyk jen na stezce s dlouhou objí�
     expect(Object.values(seen).every((n) => n > 0)).toBe(true);
   });
 
-  it('brána světa je průsmyk bez meze objížďky, za hranicí místo sídla není', () => {
+  it('brána světa je průsmyk, za hranicí místo sídla není', () => {
     const cache = createSkeletonCache(WORLD);
-    let short = 0;
+    let gates = 0;
     for (const gate of borderGates(WORLD)) {
       const slice = skeletonSlice(WORLD, gate.cell, cache);
       const onWorld = worldSeatSlot(WORLD, gate.cell, slice);
@@ -199,15 +180,14 @@ describe('isPassSite a worldSeatSlot – průsmyk jen na stezce s dlouhou objí�
         continue;
       }
       expect(onWorld).toBe('trail');
-      if (!isPassSite(WORLD, gate.cell)) short++;
+      gates++;
       // za přechodem je spojení venku – tam místo sídla není, ani na stezce
       const path = trailPath(WORLD, gate.connection)!;
       for (const cell of path.filter((c) => !insideWorld(c))) {
         expect(worldSeatSlot(WORLD, cell, skeletonSlice(WORLD, cell, cache))).toBeNull();
       }
     }
-    // i brány s krátkou objížďkou (měření 4. 12. 2026: 13 z 22 průchodů na bráně)
-    expect(short).toBeGreaterThan(0);
+    expect(gates).toBeGreaterThan(0);
     expect(worldSeatSlot(WORLD, { x: 100, y: 0 }, null)).toBe('dry');
     expect(worldSeatSlot(WORLD, { x: 101, y: 0 }, null)).toBeNull();
     expect(worldSeatSlot(WORLD, { x: -71, y: -71 }, null)).toBeNull();
@@ -215,6 +195,6 @@ describe('isPassSite a worldSeatSlot – průsmyk jen na stezce s dlouhou objí�
 
   it('políčko bez stezky průsmyk nedostane', () => {
     const dry = sites().find((s) => seatSlot(s.slice) === 'dry')!;
-    expect(isPassSite(WORLD, dry.cell)).toBe(false);
+    expect(worldSeatSlot(WORLD, dry.cell, dry.slice)).toBe('dry');
   });
 });

@@ -2,7 +2,6 @@ import type { SkeletonSlice } from '../../landscape/skeleton/types';
 import type { GridCell } from '../../village/people/world-grid';
 import { cellCaravanFlow } from '../caravans/flow';
 import { insideWorld, isBorderGate } from './border';
-import { SKELETON } from './rules-skeleton';
 import { isRiverBend, seatSlot, type SeatSlot } from './sites';
 import { trailPath, trailStops, type TrailConnection } from './trail-stops';
 import { trailEdgeExists } from './trails';
@@ -111,8 +110,8 @@ function shortestDetour(
 /**
  * Objížďka místa kostry `cell` (mapy, kterou vede stezka): nejkratší z objížděk spojení, která
  * políčkem vedou (karavana objede to nejsnáz objízdné); null = políčkem stezka nevede. Spojení
- * bez objížďky v okně dá `none` – pro hodnotu mapy `TRAIL_DETOUR_NONE`, pro místo průsmyku
- * `Infinity` (`isPassSite`).
+ * bez objížďky v okně dá `none` – pro hodnotu mapy `TRAIL_DETOUR_NONE`, pro porovnání
+ * délky objížďky `Infinity`.
  */
 export function cellTrailDetour(
   worldSeed: number,
@@ -131,22 +130,11 @@ export function cellTrailDetour(
 }
 
 /**
- * Smí na místo stezky `cell` horský průsmyk (world-skeleton.md – Hustota a stejné podmínky;
- * Martin 2. 12. 2026: průsmyk na úsek stezky, kde je nejbližší jiná cesta daleko nebo žádná)?
- * Objížďka aspoň `SKELETON.seat.passDetourMaps` map; spojení bez objížďky v okně je nekonečně
- * dlouhé. Jen pro umístění nového sídla – uložená sídla a výřez (`seatSlot`) beze změny.
- */
-export function isPassSite(worldSeed: number, cell: GridCell): boolean {
-  const detour = cellTrailDetour(worldSeed, cell, Infinity);
-  return detour !== null && detour >= SKELETON.seat.passDetourMaps;
-}
-
-/**
- * Místo sídla hráče na políčku světa: `seatSlot` výřezu, jen stezka s krátkou objížďkou
- * (`isPassSite` ne) sídlo hráče nedostane – průsmyk je její jediný typ; na bráně světa
- * (`isBorderGate`) stojí průsmyk bez meze objížďky a za hranicí světa (`insideWorld`) místo není
- * (world-skeleton.md – Hranice světa; Martin 4. 12. 2026: „ale prémiová krajina průsmyk je
- * přesně o tomhle. Proto byla navržena“). Řeka v ohybu
+ * Místo sídla hráče na políčku světa: `seatSlot` výřezu, jen stezka mimo bránu světa
+ * (`isBorderGate`) sídlo hráče nedostane – průsmyk je její jediný typ a smí stát jen na bráně;
+ * za hranicí světa (`insideWorld`) místo není (world-skeleton.md – Hranice světa; Martin
+ * 4. 12. 2026: „No ale průsmyky mají být jenom na hranici“, dřív na stezce s objížďkou ≥ 100
+ * map). Řeka v ohybu
  * (`isRiverBend`) je ohyb (`'bend'` – jen soutok) a brod v ohybu sídlo nedostane: tvar nivy
  * a Skalního meandru se do ohybu často nevejde a hra by to zjistila až po všech oknech seedů
  * (`seatOnWorld`, návrh Clauda 3. 12. 2026). Jen pro umístění nového sídla – uložená sídla
@@ -160,7 +148,7 @@ export function worldSeatSlot(
   if (!insideWorld(cell)) return null;
   const slot = seatSlot(slice);
   if (slot === 'trail') {
-    return isBorderGate(worldSeed, cell) || isPassSite(worldSeed, cell) ? slot : null;
+    return isBorderGate(worldSeed, cell) ? slot : null;
   }
   if (!isRiverBend(slice)) return slot;
   if (slot === 'river') return 'bend';
