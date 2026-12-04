@@ -1,5 +1,6 @@
 import type { SkeletonSlice } from '../../landscape/skeleton/types';
 import type { GridCell } from '../../village/people/world-grid';
+import { insideWorld, isBorderGate } from './border';
 import { SKELETON } from './rules-skeleton';
 import { isRiverBend, seatSlot, type SeatSlot } from './sites';
 import { trailPath, trailStops, type TrailConnection } from './trail-stops';
@@ -141,7 +142,10 @@ export function isPassSite(worldSeed: number, cell: GridCell): boolean {
 
 /**
  * Místo sídla hráče na políčku světa: `seatSlot` výřezu, jen stezka s krátkou objížďkou
- * (`isPassSite` ne) sídlo hráče nedostane – průsmyk je její jediný typ. Řeka v ohybu
+ * (`isPassSite` ne) sídlo hráče nedostane – průsmyk je její jediný typ; na bráně světa
+ * (`isBorderGate`) stojí průsmyk bez meze objížďky a za hranicí světa (`insideWorld`) místo není
+ * (world-skeleton.md – Hranice světa; Martin 4. 12. 2026: „ale prémiová krajina průsmyk je
+ * přesně o tomhle. Proto byla navržena“). Řeka v ohybu
  * (`isRiverBend`) je ohyb (`'bend'` – jen soutok) a brod v ohybu sídlo nedostane: tvar nivy
  * a Skalního meandru se do ohybu často nevejde a hra by to zjistila až po všech oknech seedů
  * (`seatOnWorld`, návrh Clauda 3. 12. 2026). Jen pro umístění nového sídla – uložená sídla
@@ -152,8 +156,11 @@ export function worldSeatSlot(
   cell: GridCell,
   slice: SkeletonSlice | null,
 ): SeatSlot | null {
+  if (!insideWorld(cell)) return null;
   const slot = seatSlot(slice);
-  if (slot === 'trail') return isPassSite(worldSeed, cell) ? slot : null;
+  if (slot === 'trail') {
+    return isBorderGate(worldSeed, cell) || isPassSite(worldSeed, cell) ? slot : null;
+  }
   if (!isRiverBend(slice)) return slot;
   if (slot === 'river') return 'bend';
   return slot === 'ford' ? null : slot;

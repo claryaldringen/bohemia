@@ -43,7 +43,8 @@ začátku svého dne, zápis zvedá verzi vsi) – `docs/code/village-core.md`, 
   `skeletonAssets`, docs/code/landscape.md), `bend` = soutok (řeka v ohybu – jen z `worldSeatSlot`,
   od 3. 12. 2026), `ford` = říční niva a Skalní meandr – brod po zaniklé
   vyvýšenině nad brodem nezůstal bez typu, `trail` = horský průsmyk – ve hře jen stezka s dlouhou
-  objížďkou, `seatSkeleton.slotOf` = `worldSeatSlot`); `owned` mezi nimi → ten, jinak `choosePremiumType(seed, counts, nabízené)`
+  objížďkou nebo brána světa (hraniční průsmyk bez meze objížďky; za hranicí světa místo není –
+  Kostra světa, Hranice a brány), `seatSkeleton.slotOf` = `worldSeatSlot`); `owned` mezi nimi → ten, jinak `choosePremiumType(seed, counts, nabízené)`
   (`allowed` omezí výběr, shoda v pořadí katalogu; bez `allowed` výsledek jako dřív). Políčko =
   první kandidát s typem. `slotOf` (výřez kostry, ≈ 110 µs) se volá jen pro volná políčka okna.
   Nikde místo → `RangeError` po `WORLD.searchRings` prstencích za stropem. `SLOT_TYPES` se
@@ -114,13 +115,36 @@ a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`)
   `isPassSite(worldSeed, cell)` – objížďka místa (`cellTrailDetour` s `none = Infinity`, bez
   objížďky v okně je nekonečně dlouhá) aspoň `SKELETON.seat.passDetourMaps` = 100 map.
   `worldSeatSlot(worldSeed, cell, slice)` = `seatSlot(slice)`, jen stezka bez `isPassSite` vrátí
-  null – sídlo hráče tam nejde (průsmyk je jediný typ stezky). Řeka v ohybu (`isRiverBend` v
+  null – sídlo hráče tam nejde (průsmyk je jediný typ stezky); na bráně světa (`isBorderGate`)
+  `'trail'` bez meze objížďky, za hranicí (`insideWorld` ne) vždy null (Hranice a brány níž). Řeka v ohybu (`isRiverBend` v
   `sites.ts` – dva body řeky ne na protějších stranách) vrátí `'bend'` (jen soutok), brod v ohybu
   null – tvar nivy a meandru se do ohybu často nevejde a `seatOnWorld` by políčko vyřadil až po
   všech oknech seedů (world-skeleton.md – Řeka v ohybu jen soutok). Volá ji `seatSkeleton.slotOf`
   (`application/world-seat.ts`) pro `placeSeat` a měřicí skript `measure-premium-value` při výběru
   map; `seatSlot` výřezu se nemění (kontrola typu v generátoru, zlatý otisk kostry, uložená sídla).
   Hustotu míst měří `measure-skeleton` (objížďky míst stezky a místa průsmyku v prstencích 3–4).
+- **Hranice a brány** (`border.ts`; world-skeleton.md – Hranice světa, Martin 4. 12. 2026: „Zatím
+  a“; plán mostů – Rozhodnutí plánu 19–21): `insideWorld(cell, radiusMaps?)` – `x² + y² ≤ R²`
+  celočíselně, `WORLD_BORDER.radiusMaps` = 100 (`world/rules-world.ts`; uvnitř ≈ 31 000 map,
+  obvod 564 hraničních políček – uvnitř se sousedem N, E, S, W venku). `borderGates(worldSeed)` –
+  brány (`BorderGate`): spojení stezky (bloky do `⌈R ÷ 20⌉ + 1` od středu, na východ a sever)
+  s právě jedním uzlem uvnitř; cesta (`trailPath`) od vnitřního uzlu (`inner`) k prvnímu políčku
+  venku, `crossing` = poslední políčko uvnitř (hraniční), `cell` = brána – na přechodu, a když
+  má přechod řeku kostry, první průchod (`seatSlot` `'trail'` – jen stezka) dovnitř po spojení;
+  bez průchodu až k uzlu zůstane na přechodu (místo průsmyku tam pak není, jako na uzlu –
+  křižovatce – u hranice). Pořadí `index` kolem hranice proti směru hodin od východu podle
+  polohy `crossing` na obvodu (hraniční políčka seřazená celočíselně – polorovina a vektorový
+  součin, bez úhlů), `mapsToNext` = hraniční políčka k přechodu další brány (součet = obvod) –
+  cesta za hranicí k sousední bráně, den na mapu (karavana, které je mýto brány drahé, vjede
+  sousední branou – Martin 4. 12. 2026: „Ano“; Otázka 1 plánu mostů). Spojení s oběma uzly uvnitř, které hranici přejde jen ohybem,
+  bránu nemá. `isBorderGate(worldSeed, cell)` – políčko je brána. Mezipaměť po seedech světa
+  (strop 64), pole i brány zmrazené; výsledek nezávisí na pořadí dotazů. Graf kostry, výřezy,
+  `seatSlot` ani zlatý otisk se nemění – brána mění jen `worldSeatSlot` (Místo průsmyku výš).
+  **Změřeno 4. 12. 2026** (seedy 1, 2, 3, 500 001): bran 30, 28, 32, 25 (20270101: 29, 4242: 33);
+  `mapsToNext` medián 18–19, nejvýš 46–78, nejméně 0–2 (0 = dvě brány na jednom uzlu); posunuto
+  kvůli řece 4, 3, 2, 1 (nejvýš o 5 map); bez místa průsmyku 3, 1, 0, 3 (křižovatka na uzlu
+  u hranice nebo řeka až k uzlu); vnitřní spojení s ohybem venku 0, 0, 0, 1 (1 mapa; 4242: 1 – 5
+  map), vnější spojení přes vnitřek žádné. Výpočet ≈ 10 ms na seed.
 - **Zastávky stezky** (`trail-stops.ts`; markets.md – Rozhodnutí plánu 4, bod 5):
   `trailPath(worldSeed, connection)` – políčka spojení (`TrailConnection` – uzel bloku a směr `E` nebo
   `N`) od uzlu bloku k druhému uzlu v pořadí cesty, každé jednou (12–39 políček, tvar jako úseky

@@ -21,6 +21,18 @@ export const WORLD = {
   sonDryRings: 2,
 } as const;
 
+/**
+ * Hranice světa (world-skeleton.md – Hranice světa): hráči bydlí uvnitř kruhu kolem políčka
+ * (0, 0), za hranicí jsou cizí země, odkud přijíždějí karavany branami (hraničními průsmyky).
+ * Martin 4. 12. 2026 na „a) brány jsou hranice světa (hráči uvnitř kruhu, ≈ 100 map od středu,
+ * za průsmyky cizí země), nebo b) svět pokračuje i za branami?“: „Zatím a“ – posun hranice je
+ * nové rozhodnutí.
+ */
+export const WORLD_BORDER = {
+  /** Poloměr hranice v mapách – políčko je uvnitř, když `x² + y² ≤ radiusMaps²`. */
+  radiusMaps: 100,
+} as const;
+
 /** Nabídka pánů nováčkovi (newcomers.md – Nabídka pánů). */
 export const NEWCOMERS = {
   /** Kolik rodů smí nováček vybrat. */
