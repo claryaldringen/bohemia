@@ -654,3 +654,32 @@ dopočítají ze seedu světa a políčka.
   seřazené podle (x, y), bez políček za hranicí světa (`insideWorld`).
 - Čísla v `rules-description.ts` (`WORLD_DESCRIPTION` – `staleDays`, meze rázu `gist`).
 - Testy: `domain/world/description/__tests__/report.test.ts`.
+
+### Rysy a cesty
+
+`features.ts` – `cellFeatures(worldSeed, cell, cache)` (`CellFeatures`): co se na políčku dá
+jmenovat – uvnitř hranice (`insideWorld`), strany stezky (`trailSides` – z výřezu), řeka kostry
+(šířka a kam odtéká; `downstream` null = za hranici), brod (`riverCrossings` výřezu ≥ 1), rozcestí
+(≥ 3 strany stezky), průsmyk (`isBorderGate`) a soutok (≥ 2 vtoky řek). Kostru jen čte.
+
+`routes.ts` – cesty z mapy vsi známými políčky (`known` – klíč `x,y`); `visited` sdílí celý popis
+vsi, takže každé políčko se popíše jednou. `Route` – `via` (`RouteVia`), strana mapy vsi či
+rozcestí (`leaves`), kroky (`RouteStep` – políčko, dny = mapy × `MARKET.daysPerCell`, rysy),
+větve a konec (`RouteEnd`).
+
+- `worldTrailRoutes` – cesta na každou stranu stezky mapy vsi (N, E, S, W). Postupuje se po kolech
+  (všechny cesty o mapu naráz – návrh Clauda: políčko dostane cesta, která k němu po stezce dojde
+  nejdřív, dny cesty jsou nejkratší; remíza podle pořadí stran). Konec: `unknown` (další políčko
+  rod nezná), `junction` (rozcestí – větve v pořadí N, E, S, W; návrh Clauda – plán konec rozcestí
+  neměl), `joined` (políčko už popsané – kruh stezek), `gate` (průsmyk), `border` (za hranici jinudy),
+  `trail-end`.
+- `worldRiverRoutes` – proti proudu hlavním přítokem (`upstreamSize` největší, remíza N, E, W;
+  konec `source` – pramen) a po proudu (`drainTarget`; konec `border`, kde řeka odtéká za hranici).
+  Mapa vsi bez řeky – []; mapa vsi je pramenem – jen po proudu. Políčko už popsané stezkou (brod)
+  řeka přejde bez kroku a dny počítá dál (návrh Clauda – řeka se nezacyklí, popis za brodem
+  pokračuje).
+- Předpona `world` u obou jmen (plán je měl bez ní) – `trailRoutes` už exportuje
+  `domain/village/trade/trail.ts` (trasy pěšin na mapě vsi).
+- Výkon (seed 20270101, ≈ 3 000 známých políček v kruhu kolem vsi): s novou mezipamětí kostry
+  medián 35–55 ms, nejvýš ≈ 100 ms; s použitou 1–7 ms. Brány (`borderGates`) jednou na proces ≈ 40 ms.
+- Testy: `domain/world/description/__tests__/features.test.ts`, `routes.test.ts`.

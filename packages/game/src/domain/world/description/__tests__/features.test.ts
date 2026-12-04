@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import type { GridCell } from '../../../village/people/world-grid';
+import { WORLD_BORDER } from '../../rules-world';
+import {
+  borderGates,
+  createSkeletonCache,
+  drainTarget,
+  insideWorld,
+  riverCrossings,
+  riverWidthM,
+  seatSlot,
+  skeletonSlice,
+  trailNode,
+  trailSides,
+  upstreamSize,
+} from '../../skeleton';
+import { cellFeatures } from '../features';
+
+// Rysy kostry políčka pro popis světa (world-description.md – Rozhodnutí plánu 9): jen čtou
+// výřez, odvodnění a brány kostry (world-skeleton.md).
+
+const SEEDS = [20270101, 1];
+/** Okno 40 × 40 políček kolem (0, 0) – i záporné souřadnice. */
+const HALF = 20;
+
+function windowCells(): GridCell[] {
+  const cells: GridCell[] = [];
+  for (let x = -HALF; x < HALF; x++) for (let y = -HALF; y < HALF; y++) cells.push({ x, y });
+  return cells;
+}
+
+/** Soutoky uvnitř hranice nalezené skenem světa (řídké – v okně žádný není). */
+const CONFLUENCES: Readonly<Record<number, GridCell>> = {
+  20270101: { x: -22, y: 32 },
+  1: { x: -9, y: 38 },
+};
+
+describe('cellFeatures', () => {
+  it.each(SEEDS)('stezka, řeka, brod, rozcestí a soutok podle kostry (seed %i)', (seed) => {
+    const cache = createSkeletonCache(seed);
+    let fords = 0;
+    let rivers = 0;
+    for (const cell of windowCells()) {
+      const features = cellFeatures(seed, cell, cache);
+      const slice = skeletonSlice(seed, cell, cache);
+      const inflows = slice?.rivers.filter((p) => p.flow === 'in').length ?? 0;
+      const widthM = riverWidthM(upstreamSize(seed, cell, cache));
+      expect(features.inside).toBe(true);
+      expect(features.trailSides).toEqual(trailSides(seed, cell));
+      expect(features.junction).toBe(features.trailSides.length >= 3);
+      expect(features.river).toEqual(
+        widthM === null ? null : { widthM, downstream: drainTarget(seed, cell) },
+      );
+      expect(features.ford).toBe(slice !== null && riverCrossings(slice) >= 1);
+      expect(features.confluence).toBe(inflows >= 2);
+      expect(features.gate).toBe(false);
+      if (seatSlot(slice) === 'ford') {
+        expect(features.ford).toBe(true);
+        fords++;
+      }
+      if (features.river !== null) rivers++;
+    }
+    expect(fords).toBeGreaterThan(0);
+    expect(rivers).toBeGreaterThan(0);
+  });
+
+  it.each(SEEDS)('uzel bloku se třemi a víc spojeními je rozcestí (seed %i)', (seed) => {
+    const cache = createSkeletonCache(seed);
+    let junctions = 0;
+    for (let bx = -3; bx <= 3; bx++) {
+      for (let by = -3; by <= 3; by++) {
+        const node = trailNode(seed, { x: bx, y: by });
+        const sides = trailSides(seed, node);
+        expect(cellFeatures(seed, node, cache).junction).toBe(sides.length >= 3);
+        if (sides.length >= 3) junctions++;
+      }
+    }
+    expect(junctions).toBeGreaterThan(0);
+  });
+
+  it.each(SEEDS)('soutok – do mapy přitékají dvě řeky (seed %i)', (seed) => {
+    const cell = CONFLUENCES[seed]!;
+    const slice = skeletonSlice(seed, cell);
+    expect(slice?.rivers.filter((p) => p.flow === 'in').length).toBeGreaterThanOrEqual(2);
+    expect(cellFeatures(seed, cell, createSkeletonCache(seed)).confluence).toBe(true);
+  });
+
+  it.each(SEEDS)('brána světa je průsmyk uvnitř hranice (seed %i)', (seed) => {
+    const cache = createSkeletonCache(seed);
+    const gates = borderGates(seed);
+    expect(gates.length).toBeGreaterThan(0);
+    for (const gate of gates) {
+      const features = cellFeatures(seed, gate.cell, cache);
+      expect(features.gate).toBe(true);
+      expect(features.inside).toBe(true);
+      expect(features.trailSides.length).toBeGreaterThanOrEqual(1);
+    }
+    expect(cellFeatures(seed, gates[0]!.inner, cache).gate).toBe(false);
+  });
+
+  it.each(SEEDS)(
+    'za hranicí inside: false, řeka odtékající za hranici bez cíle (seed %i)',
+    (seed) => {
+      const cache = createSkeletonCache(seed);
+      const r = WORLD_BORDER.radiusMaps;
+      const outside = cellFeatures(seed, { x: r + 1, y: 0 }, cache);
+      expect(outside.inside).toBe(false);
+      expect(outside.gate).toBe(false);
+      // řeky tečou k jihu – z jižního okraje hranice některá odtéká ven
+      let leaving = 0;
+      for (let x = -r; x <= r; x++) {
+        for (let y = -r; y <= 0; y++) {
+          const cell = { x, y };
+          if (!insideWorld(cell) || insideWorld({ x, y: y - 1 })) continue;
+          const river = cellFeatures(seed, cell, cache).river;
+          if (river === null) continue;
+          const target = drainTarget(seed, cell);
+          expect(river.downstream).toEqual(insideWorld(target) ? target : null);
+          if (!insideWorld(target)) leaving++;
+        }
+      }
+      expect(leaving).toBeGreaterThan(0);
+    },
+  );
+
+  it('nezávisí na mezipaměti – nová i použitá dá totéž, cizí seed odmítne', () => {
+    const [seed] = SEEDS as [number];
+    const used = createSkeletonCache(seed);
+    for (const cell of windowCells().reverse()) cellFeatures(seed, cell, used);
+    for (const cell of windowCells().slice(0, 200)) {
+      const fresh = cellFeatures(seed, cell, createSkeletonCache(seed));
+      expect(cellFeatures(seed, cell, used)).toEqual(fresh);
+      expect(Object.isFrozen(fresh)).toBe(true);
+    }
+    expect(() => cellFeatures(seed, { x: 0, y: 0 }, createSkeletonCache(seed + 1))).toThrow(
+      RangeError,
+    );
+  });
+});
