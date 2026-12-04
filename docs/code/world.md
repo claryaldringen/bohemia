@@ -736,6 +736,22 @@ Port `WorldReportRepository` (`application/world-reports.ts`), adaptér `createW
   `entriesOf` + `publicHouseOf` (políčko bez vsi = null). Klíč `x,y`.
 - Testy: `application/__tests__/world-reports.test.ts`, `packages/db/src/adapters/__tests__/world-report-repository.db.test.ts`.
 
+### Use-case popisu a okolí
+
+`describeWorldFor(deps, { playerId, villageId, today, actorId? })` (`application/world-description.ts`,
+`WorldDescriptionDeps` – `worldSeed`, `reports`, `worldDirectory`, `houses`, `settlements`,
+`villages`; web je skládá z `gameDeps()`); test `application/__tests__/world-description.test.ts`.
+
+- Ves není hráče, hráč nemá rod nebo jedná správce cizí vsi (`actorId` ≠ `playerId`) –
+  `{ ok: false, reason: 'not-house' }`; ves bez políčka světa (odříznutá krajina) – `isolated`
+  a nic se nezapíše. Jinak `{ ok: true, description }`.
+- **Okolí:** při každém otevření se zapíše zpráva `near` (dnešní den hráče, snímek přes
+  `snapshotsOn`) o mapě každé živé vsi rodu a jejích 8 sousedech (`surroundingCells`, jen uvnitř
+  hranice; odříznutá sídla se přeskočí). Jeden `settlementsOn` a jedna dávka `merge`. Co rod
+  jednou zjistil, zůstane i po zániku vsi – mapa, kterou žádná ves nesousedí, se neobnoví.
+  Stejné otevření týž den nic nezmění (sloučení je idempotentní).
+- Popis: `describeWorld` z mapy vsi a z jednoho `ofHouse` (všechny zprávy rodu po sloučení).
+
 ### Mapa světa (vývojový mód)
 
 Grafická mapa celého světa jen pro účet s `devMode` (Martin 4. 12. 2026: celý svět graficky vidí
