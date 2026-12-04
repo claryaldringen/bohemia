@@ -179,8 +179,9 @@ Koně od souseda se nekupují ani neprodávají; první koně přivede stavba oh
   malého koně, hříbě ≈ 0,6×. Licence CC BY-SA 3.0 (Wildfire Games) – zapsat do `LICENSES.md`.
 - **Bez sedla (návrh Clauda, 24. 10. 2026):** jezdí se na holém koni – sedla jsou ne-cíl (výš),
   Slované v 6. století jezdili bez sedla nebo na pokrývce a třmeny přinesli až Avaři koncem 6. a
-  v 7. století. Sedlo s třmeny může přijít později jako vylepšení; převod rekvizit koně
-  (`props/horse/*`) `fauna_from_0ad.py` zatím neumí.
+  v 7. století. Sedlo s třmeny může přijít později jen jako vzhled – výhodu nedává (Martin 4. 12.
+  2026: „Výhodu v boji na koni to nedává žádnou“); převod rekvizit koně (`props/horse/*`)
+  `fauna_from_0ad.py` zatím neumí.
 - **Jezdec** = postava `man.glb` s novou animací sedu z `art/animation/biped/rider/cavalry/` (stejná
   kostra bipeda) – nový klip v GLB. Poloha a natočení jezdce se odvodí z koně v `animate()` (takt
   `WATER_FPS`); jedoucí jezdec nastaví `needsRender`, stojící ne.
