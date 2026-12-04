@@ -2,6 +2,7 @@
 // později zklalibrujeme“, ostatní čísla návrh Clauda). Kamenný most se staví jako kostel
 // (`CHURCH`, `LIME`, `MORTAR`).
 
+import { length2 } from '../../landscape';
 import type { Discovery } from '../../world/rules-discoveries';
 import type { Point } from '../placement/polygon';
 import type { BridgeKind } from '../types/types-bridges';
@@ -37,16 +38,25 @@ export const BRIDGE_FLOOD = { wood: 1 / 6, stone: 1 / 100 } as const satisfies R
   number
 >;
 
+/**
+ * Rozhodnutí plánu 12 (návrh Clauda): natočení mostu klávesou nejvýš o tolik stupňů od kolmice
+ * k toku – šikmý most je delší.
+ */
+export const BRIDGE_TURN_MAX_DEG = 15;
+
 /** Novinka, kterou druh mostu vyžaduje. */
 export const BRIDGE_DISCOVERY: Readonly<Record<BridgeKind, Discovery>> = {
   wood: WOODEN_BRIDGE.fromDiscovery,
   stone: STONE_BRIDGE.fromDiscovery,
 };
 
-/** Metry mostu: vzdálenost konců nahoru na celé metry, nejméně 1. */
+/**
+ * Metry mostu: vzdálenost konců nahoru na celé metry, nejméně 1 – jen přesná aritmetika (`length2`),
+ * délku počítá i náhled u kurzoru v prohlížeči.
+ */
 export function bridgeLengthM(ends: readonly [Point, Point]): number {
   const [a, b] = ends;
-  return Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) - 1e-9));
+  return Math.max(1, Math.ceil(length2(b[0] - a[0], b[1] - a[1]) - 1e-9));
 }
 
 /**

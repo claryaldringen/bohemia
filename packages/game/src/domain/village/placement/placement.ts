@@ -77,6 +77,15 @@ export {
 } from './placement-pier';
 export type { PierPlacementCheck } from './placement-pier';
 export {
+  BRIDGE_ONLY_OVER_WATER,
+  BRIDGE_STEEP_BANK,
+  BRIDGE_TWO_STREAMS,
+  bridgeSpanAt,
+  checkBridgePlacement,
+} from './placement-bridge';
+export type { BridgeSpan } from './placement-bridge';
+export { bridgeFootprint, bridgeFootprintsOf } from '../bridges/bridge-footprint';
+export {
   checkFortificationPlacement,
   FORT_BAD_POINTS,
   FORT_CROSSING,

@@ -67,12 +67,14 @@ export {
   riverCenterlines,
   streamCenterline,
   streamStations,
+  watercourses,
   watersCenterline,
   type StreamCenterline,
   type StreamCenterPoint,
   type StreamSample,
   type StreamStation,
   type WaterPair,
+  type Watercourse,
 } from './stream-geometry';
 export * from './obstacles';
 export * from './premium/types';

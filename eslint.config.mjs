@@ -112,6 +112,9 @@ const DETERMINISTIC_LAYER_FILES = [
   'packages/game/src/domain/village/forest/log-piles.ts',
   // cesta člunu po řece (boats.md; plán Monoxyly a molo, Úloha 2) – trasu kreslí i prohlížeč
   'packages/game/src/domain/village/boats/river-route.ts',
+  // umístění mostu (bridges.md) – osa a konce u kurzoru i na serveru, ukládají se do stavu vsi
+  'packages/game/src/domain/village/placement/placement-bridge.ts',
+  'packages/game/src/domain/village/bridges/bridge-footprint.ts',
   // kostra světa (world-skeleton.md) – řeky a stezky světa i výřez mapy počítá server i prohlížeč
   'packages/game/src/domain/world/skeleton/**/*.ts',
   // novinky světa (discoveries.md) – rok poznání mapy vstupuje do kalibrace krajiny sídla

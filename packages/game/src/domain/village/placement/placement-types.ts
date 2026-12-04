@@ -22,6 +22,7 @@ import { type ObstacleKind } from '../../landscape';
 import { type SparedSacred } from '../people/sacred';
 import { type TakenLand } from '../buildings/land-taken';
 import { type WalkRoad } from '../paths/walking';
+import type { Point } from './polygon';
 
 /** Výsledek kontroly umístění; důvod je česky pro hráče. */
 export interface PlacementCheck {
@@ -76,6 +77,8 @@ export interface PlacementVillage {
     readonly fortSegments?: readonly { readonly index: number }[];
     /** Stavba lomu (fortifications.md – Kámen) – výchoz lomu; plocha je v `position`. */
     readonly quarryOutcrop?: number;
+    /** Stavba mostu (bridges.md) – konce na březích; pás mostu zabírá místo (`bridgeFootprint`). */
+    readonly bridge?: { readonly ends: readonly [Point, Point] };
   }[];
   /**
    * Lomy vsi (fortifications.md – Kámen, Lom jako plocha u skal) – výchoz a plocha (střed
@@ -168,6 +171,14 @@ export interface PlacementVillage {
   readonly threshingFloors?: readonly { readonly position: Position }[];
   /** Mola i rozestavěná (boats.md – Molo) – zabírají svůj půdorys (`pierFootprint`). Bez údaje žádná. */
   readonly piers?: readonly { readonly position: Position }[];
+  /**
+   * Mosty (bridges.md) – stojící zabírají svůj pás (`bridgeFootprint`), zaniklé (`goneDay`) ne.
+   * Bez údaje žádné.
+   */
+  readonly bridges?: readonly {
+    readonly ends: readonly [Point, Point];
+    readonly goneDay?: number;
+  }[];
   /**
    * Kostely i rozestavěné (churches.md – Stavba) – zabírají obdélník hřbitůvku
    * (`churchyardWorld`). Bez údaje žádné.

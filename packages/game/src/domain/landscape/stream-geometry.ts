@@ -237,6 +237,38 @@ export function riverCenterline(l: Landscape): StreamCenterline | null {
   return river;
 }
 
+/** Jeden vodní tok krajiny (`watercourses`) – potok (i přítok potoka), nebo řeka. */
+export interface Watercourse {
+  kind: 'stream' | 'river';
+  line: StreamCenterline;
+}
+
+const coursesCache = new WeakMap<Landscape, readonly Watercourse[]>();
+
+/**
+ * Vodní toky krajiny každý zvlášť, v pořadí jako `watersCenterline`: potok, přítok potoka (soutok
+ * potoků), pak řeky (`riverCenterlines`). Stejná geometrie – nejbližší místo vody
+ * `watersCenterline` je nejbližší místo z nich (při shodě dřívější). Most (bridges.md) podle nich
+ * pozná, přes který tok vede. Krajina bez toků []. Mezipaměť podle objektu krajiny.
+ */
+export function watercourses(l: Landscape): readonly Watercourse[] {
+  const cached = coursesCache.get(l);
+  if (cached) return cached;
+  const courses: Watercourse[] = [];
+  if (l.stream.length >= 2) {
+    courses.push({ kind: 'stream', line: centerlineOf(l, l.stream, STREAM_COURSE) });
+    if (l.tributary && l.tributary.length >= 2) {
+      courses.push({
+        kind: 'stream',
+        line: centerlineOf(l, l.tributary, STREAM_COURSE, TRIBUTARY_ENDS),
+      });
+    }
+  }
+  for (const line of riverCenterlines(l)) courses.push({ kind: 'river', line });
+  coursesCache.set(l, courses);
+  return courses;
+}
+
 const watersCache = new WeakMap<Landscape, StreamCenterline>();
 
 /**

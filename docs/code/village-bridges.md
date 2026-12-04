@@ -1,9 +1,18 @@
 # Ves – mosty
 
-Mapa kódu – podrobnosti k mechanice. Pravidla a rozhodnutí: `docs/design/bridges.md`, plán `docs/superpowers/plans/2026-12-04-bridges-toll-caravans.md` (úlohy 8–12; zatím hotová jen úloha 8 – čísla a stav).
+Mapa kódu – podrobnosti k mechanice. Pravidla a rozhodnutí: `docs/design/bridges.md`, plán `docs/superpowers/plans/2026-12-04-bridges-toll-caravans.md` (úlohy 8–17; hotové úlohy 8 – čísla a stav a 9 – umístění).
 
 ## Čísla a stav
 
 - **Čísla** jen v `domain/village/rules/rules-bridges.ts`: `WOODEN_BRIDGE` (1 kláda a 8 čd na metr, šířka 4 m, rozebrání 1 čd/m), `STONE_BRIDGE` (10 m³ zdiva 1 kláda a 4 čd skruže na metr), `BRIDGE_FLOOD` (povodeň strhne dřevěný 1/6, kamenný 1/100), `BRIDGE_DISCOVERY` (druh mostu → novinka `woodenBridge` / `stoneBridge`, rok řídí `knowsDiscovery`), `bridgeLengthM`, `bridgeCost(kind, lengthM)`, `stoneBridgeManDaysPerM()` (zdění, opracování, základy a malta jako kostel – `CHURCH.work`, `LIME`, `MORTAR`; test hlídá 8–12× práce dřevěného).
 - **Stav vsi** (`types/types-bridges.ts`, `types/types-state.ts`): `VillageState.bridges?: Bridge[]` (`kind`, `ends`, `builtDay`, `condition?`, `goneDay?`, `gone?` – zaniklý most zůstává se `goneDay`). Volitelné, převod stavu netřeba; kodek (`packages/db`) je obecný JSON.
 - **Stavba:** `ConstructionKind` / `BuildKind` `'bridge'`, `Construction.bridge?: BridgeSite` (druh a konce). `BUILD_COSTS.bridge` nese jen jeden metr dřevěného mostu – skutečnou cenu podle délky a druhu počítá `bridgeCost`.
+
+## Umístění
+
+- **Osa a konce** (`domain/village/placement/placement-bridge.ts`, Rozhodnutí plánu 12): `bridgeSpanAt(landscape, x, z, turnDeg)` – klik na vodu, osa kolmo k toku v místě kliku (směr proudu nejbližšího toku), natočená o `turnDeg` (nejvýš ± `BRIDGE_TURN_MAX_DEG` 15°, víc se ořízne), konce na prvním suchém bodu obou břehů (vzorky po 0,5 m, u břehu půlením, na cm), první konec na levém břehu. Vrací `BridgeSpan` (`ends`, `lengthM` = `bridgeLengthM`, `over` `'stream' | 'river'`); klik mimo vodní tok, neplatný vstup nebo osa, která vyjde z mapy dřív než na břeh → null.
+- **Toky zvlášť:** `watercourses(landscape)` (`landscape/stream-geometry.ts`) – potok, přítok potoka a každá řeka (kostry, prémie, ramena nivy) jako samostatná osa v pořadí `watersCenterline` (voda = nejbližší okraj vody ze všech, stejně jako pěšiny). Podle indexu toku se pozná soutok.
+- **Kontrola** `checkBridgePlacement(landscape, village, span)` → `SacredPlacementCheck` (cena překážek jako u mola): null – `BRIDGE_ONLY_OVER_WATER`; pod osou (vzorky od konce ke konci) žádná voda – totéž; víc souvislých úseků vody nebo víc toků (soutok, tok dvakrát) – `BRIDGE_TWO_STREAMS`; za koncem mostu do kroku mřížky svahu (≈ 3,75 m, opěra – návrh Clauda) žádný bod se sklonem do `CLIMB_SLOPE` mimo vodu a tůňky mokřadu – `BRIDGE_STEEP_BANK` (místo problému = konec). Pak pás mostu (`bridgeFootprint`) přes `checkFootprintFree` s `FIELD_LAND` (stavby, molo, opevnění, jiný most), skalní výchoz a posvátné místo, vyklízení stromů a dílů polí jako u mola.
+- **Půdorys** `bridges/bridge-footprint.ts`: `bridgeFootprint(ends)` – obdélník od konce ke konci široký `WOODEN_BRIDGE.widthM`; `bridgeFootprintsOf(village)` – stojící mosty (bez `goneDay`) a rozestavěné (`constructions[].bridge`). `PlacementVillage.bridges?` a `constructions[].bridge?` – `checkFootprintFree` odmítne každou stavbu přes most (`OVERLAPS_BRIDGE` „Překrývá se s mostem.“), i molo. Ves bez mostu beze změny.
+- **Determinismus:** `placement-bridge.ts` a `bridge-footprint.ts` jsou v deterministické vrstvě `eslint.config.mjs` (náhled u kurzoru počítá i prohlížeč, konce se ukládají do stavu); `bridgeLengthM` počítá přes `length2`.
+- **Délky** (test `placement/__tests__/placement-bridge.test.ts` na skutečných krajinách): potok průměrné krajiny ≈ 15–28 m (voda ≈ 13–60 m široká, tůně), přítok potoka i pod 10 m, řeka kostry a prémie 32–46 m.

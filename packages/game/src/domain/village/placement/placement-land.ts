@@ -55,6 +55,7 @@ import { workshopSideM } from '../crafts/crafts';
 import { pointsBounds, squareCenter, squareKey } from './square-grid';
 import { threshingFloorFootprint } from '../fields/threshing-floors';
 import { pierFootprint } from '../boats/pier';
+import { bridgeFootprintsOf } from '../bridges/bridge-footprint';
 import { quarryAreaFootprint } from '../fortification/state/quarry-area';
 import { churchyardWorld } from './church-plot';
 import {
@@ -231,6 +232,8 @@ export const OVERLAPS_DWELLING = 'Překrývá se s jiným obydlím.';
 export const OVERLAPS_QUARRY = 'Překrývá se s lomem.';
 /** Důvod u kurzoru – stavba přes rozestavěné obydlí. */
 export const OVERLAPS_DWELLING_SITE = 'Překrývá se s rozestavěným obydlím.';
+/** Důvod u kurzoru – stavba přes most, stojící i rozestavěný (bridges.md). */
+export const OVERLAPS_BRIDGE = 'Překrývá se s mostem.';
 /** Důvod u kurzoru – stavba přes pás opevnění (fortifications.md – Obvod). */
 const OVERLAPS_FORTIFICATION = 'Stojí tu opevnění.';
 /** Důvod u kurzoru – stavba přes zemnici uhlíře u milíře (workshops.md). */
@@ -284,6 +287,8 @@ export function checkFootprintFree(
   for (const p of village.piers ?? []) {
     if (overlaps([pierFootprint(p.position)])) return fail('Překrývá se s molem.');
   }
+  // most – stojící i rozestavěný (bridges.md); přes most nestojí ani molo
+  if (overlaps(bridgeFootprintsOf(village))) return fail(OVERLAPS_BRIDGE);
   // plocha lomu – hotová i rozestavěná (fortifications.md – Kámen, Lom jako plocha u skal)
   for (const q of village.quarries ?? []) {
     if (overlaps([quarryAreaFootprint(q)])) return fail(OVERLAPS_QUARRY);
