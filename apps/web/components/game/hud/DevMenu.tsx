@@ -86,6 +86,15 @@ export function DevMenuPanel({
           </button>
         ))}
       </div>
+      <a
+        href="/game/world-map"
+        target="_blank"
+        rel="noreferrer"
+        data-testid="dev-world-map-link"
+        className="hud-button px-3 py-1.5 text-center font-serif text-base"
+      >
+        Mapa světa
+      </a>
     </div>
   );
 }

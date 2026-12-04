@@ -714,3 +714,22 @@ kostra jednou na popis (`createSkeletonCache`).
 - Výkon (seed 20270101, ≈ 3 000 známých políček v kruhu r = 31, pod `nice`): 70–175 ms na popis
   (nová mezipaměť kostry a rysy každého známého políčka).
 - Testy: `domain/world/description/__tests__/describe.test.ts`.
+
+### Mapa světa (vývojový mód)
+
+Grafická mapa celého světa jen pro účet s `devMode` (Martin 4. 12. 2026: celý svět graficky vidí
+jen dev, hráči slovní popis). Stránka `/game/world-map` (`apps/web/app/game/world-map/page.tsx`) –
+bez `devMode` 404; odkaz „Mapa světa“ (`target="_blank"`) je ve Vývojářském menu (`DevMenuPanel`).
+`?x&y&size` = výřez v mapách, `?house=<id>` = znalost cizího rodu.
+
+- `application/dev-world-map.ts` – `devWorldMap(deps, { devMode, playerId, houseId?, worldSeed,
+today })`: sídla (`caravans.maps()` + `snapshotsOn` + `House.kind`), karavany
+  (`caravanPointCell`), zprávy rodu (`worldReports.ofHouse`; výchozí vlastní rod). Bez `devMode`
+  `WORLD_MAP_DEV_ONLY`. Odchylka od plánu (návrh Clauda): vstup nese `worldSeed` a `today`.
+- `apps/web/lib/world-map.ts` – `worldMapDrawing(seed)`: řeky (`upstreamSize` + `drainTarget`),
+  stezky uvnitř hranice po rozích s tokem `caravanFlow`, uzly, brody (`trailFords`), brány
+  (`borderGates`); mezipaměť po seedu (strop 4), první výpočet ≈ 1,4 s. `portPoint` sdílí
+  `/dev/skeleton`.
+- `components/world-map/WorldMapSvg.tsx` – SVG, vrstvy zaškrtávátky (hranice, řeky, stezky, tok
+  karavan, sídla, karavany, znalost rodu), popisky v `title`.
+- Testy: `application/__tests__/dev-world-map.test.ts`, `apps/web/lib/__tests__/world-map.test.ts`.

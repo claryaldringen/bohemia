@@ -8,14 +8,14 @@ import {
   type SkeletonSlice,
 } from '@bohemia/game';
 import { worldSeed } from '@bohemia/server';
+import { portPoint } from '@/lib/world-map';
 
 interface Props {
   searchParams: Promise<{ x?: string; y?: string; size?: string }>;
 }
 
-/** Strana políčka v obrazovkových bodech a strana mapy v políčkách (SkeletonSlice.at je 0–127). */
+/** Strana políčka v obrazovkových bodech. */
 const CELL_PX = 24;
-const MAP_TILES = 128;
 
 const SLOT_FILL: Readonly<Record<SeatSlot, string>> = {
   dry: '#f3f4f6',
@@ -28,21 +28,6 @@ const SLOT_FILL: Readonly<Record<SeatSlot, string>> = {
 function intParam(value: string | undefined, fallback: number, min: number, max: number): number {
   const n = Number.parseInt(value ?? '', 10);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
-}
-
-/** Bod na okraji mapy v souřadnicích políčka (0 – CELL_PX, sever nahoře). */
-function portPoint(side: 'N' | 'E' | 'S' | 'W', at: number): [number, number] {
-  const along = ((at + 0.5) / MAP_TILES) * CELL_PX;
-  switch (side) {
-    case 'N':
-      return [along, 0];
-    case 'S':
-      return [along, CELL_PX];
-    case 'E':
-      return [CELL_PX, CELL_PX - along];
-    case 'W':
-      return [0, CELL_PX - along];
-  }
 }
 
 function label(slice: SkeletonSlice | null, x: number, y: number): string {
@@ -102,7 +87,7 @@ export default async function DevSkeletonPage({ searchParams }: Props): Promise<
       const mid: [number, number] = [CELL_PX / 2, CELL_PX / 2];
       // Řeka: vtok → střed → výtok (stejná tloušťka podle šířky bodu).
       slice.rivers.forEach((p, i) => {
-        const [px, py] = portPoint(p.side, p.at);
+        const [px, py] = portPoint(p.side, p.at, CELL_PX);
         riverLines++;
         rivers.push(
           <line
@@ -119,7 +104,7 @@ export default async function DevSkeletonPage({ searchParams }: Props): Promise<
         );
       });
       slice.trails.forEach((p, i) => {
-        const [px, py] = portPoint(p.side, p.at);
+        const [px, py] = portPoint(p.side, p.at, CELL_PX);
         trails.push(
           <line
             key={`t${key}-${i}`}

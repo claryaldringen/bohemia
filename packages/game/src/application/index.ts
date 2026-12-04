@@ -134,3 +134,4 @@ export * from './summons';
 export * from './protection';
 export * from './caravans';
 export * from './step-caravans';
+export * from './dev-world-map';
