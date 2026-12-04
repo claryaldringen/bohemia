@@ -114,23 +114,34 @@ it('assety testu se na suchou mapu vešly', () => {
 });
 
 describe('bohatá železná ruda (premium-landscapes.md)', () => {
-  it('kovář na bohatém rudišti potřebuje 4 kg rudy na kg nástrojů místo 8', () => {
-    expect(ORE_KG_PER_TOOL_KG * dugMaterialFactor({ rich: true }, 'ore')).toBeCloseTo(4, 12);
-    const run = (rich: boolean): { bloom: number; ore: number } => {
+  it('krevel 37 % (Martin 4. 12. 2026) – do pece 0,4× rudy na kg houby, tavba 0,4× práce a uhlí', () => {
+    expect(PREMIUM_EFFECTS.richOre).toBeCloseTo(0.15 / 0.375, 12);
+    expect(SMELT.oreKgPerKg * PREMIUM_EFFECTS.richOre).toBeCloseTo(1 / 0.375, 12);
+    // na kg nástrojů ≈ 13,3 kg bahenní rudy, z krevelu ≈ 5,3 kg
+    expect(ORE_KG_PER_TOOL_KG * dugMaterialFactor({ rich: true }, 'ore')).toBeCloseTo(16 / 3, 12);
+    const run = (rich: boolean): { bloom: number; ore: number; charcoal: number } => {
       const s = village(WINTER);
       const smith = addWorkshop(s, 'smith', SMITH);
       smith.workshop!.oreKg = 500;
       smith.workshop!.oreSite = site(rich);
+      const charcoal = s.crafts!.charcoalKg;
       s.lastDay += 1;
       workCrafts(s, s.lastDay, null, NO_CRAFTS, 1);
-      return { bloom: s.crafts!.bloomKg!, ore: 500 - smith.workshop!.oreKg! };
+      return {
+        bloom: s.crafts!.bloomKg!,
+        ore: 500 - smith.workshop!.oreKg!,
+        charcoal: charcoal - s.crafts!.charcoalKg,
+      };
     };
     const plain = run(false);
     const rich = run(true);
-    expect(rich.bloom).toBeGreaterThan(0);
-    expect(rich.bloom).toBeCloseTo(plain.bloom, 9);
+    expect(plain.bloom).toBeGreaterThan(0);
     expect(plain.ore).toBeCloseTo(plain.bloom * SMELT.oreKgPerKg, 9);
     expect(rich.ore).toBeCloseTo(rich.bloom * SMELT.oreKgPerKg * PREMIUM_EFFECTS.richOre, 9);
+    // stejný den tavby protaví stejně rudy a spálí stejně uhlí – z krevelu 2,5× houby
+    expect(rich.bloom).toBeCloseTo(plain.bloom / PREMIUM_EFFECTS.richOre, 9);
+    expect(rich.ore).toBeCloseTo(plain.ore, 9);
+    expect(rich.charcoal).toBeCloseTo(plain.charcoal, 9);
   });
 
   it('rudiště je na prvku assetu – bohaté, nevyčerpá se; hlína tu bohatá není', () => {

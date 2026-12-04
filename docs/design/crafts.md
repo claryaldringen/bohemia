@@ -133,8 +133,8 @@ Od roku 750 (vypletená) a 800 (roubená) jde dílnu postavit i nadzemní – vi
   a 50 kg uhlí** celým řetězem – tavba v redukční peci, překování houby na hřivny a kování
   nástrojů (rozdělení v [Kovář – houba, hřivny a vybavení](#kovář--houba-hřivny-a-vybavení)) (oprava podle rešerše, dřív 4 člověkodny a 30 kg: Crew 1991 – ≈ 25 člověkodní
   a ≈ 100 kg uhlí na 1 kg tyčového železa v malé pravěké peci, Salter ≈ 60 kg uhlí; raně
-  středověké pece byly výkonnější). Rudu kope na rudišti v mokřině u potoka – **8 kg rudy na kg
-  nástrojů**, uhlí a rudu nosí jeho synové ([Uhlí a ruda kováře](#uhlí-a-ruda-kováře), od 20. 10. 2026; dřívější přirážka +1 % za 10 m nad 100 m od dílny k potoku u kováře zmizela –
+  středověké pece byly výkonnější). Rudu kope na rudišti v mokřině u potoka – **≈ 13,3 kg bahenní
+  rudy na kg nástrojů** (výtěžek 15 % – Martin 4. 12. 2026; dřív 8 kg), uhlí a rudu nosí jeho synové ([Uhlí a ruda kováře](#uhlí-a-ruda-kováře), od 20. 10. 2026; dřívější přirážka +1 % za 10 m nad 100 m od dílny k potoku u kováře zmizela –
   nahradila ji skutečná cesta na rudiště).
 - **Hrnčíř:** kope hlínu u potoka, tvaruje a vypaluje nádoby. **1 kg keramiky = 1 člověkoden**
   (nedohledáno, návrh Clauda), topí dřevem z lesa: **1 strom na 500 kg** vypálené keramiky
@@ -327,12 +327,14 @@ v `rules/`.
   odhad z práce dávky (vyklizení, kácení, příprava, stavba s přirážkou za chůzi) při dnešní práci
   domácnosti uhlíře + 8 dní pálení.
 - **Uhlíř začne další milíř dřív (1):** jakmile uhlí ve vsi (u kováren, ve vypálených milířích
-  a v milířích, které se teprve chystají) stačí při spotřebě jen na dobu cyklu + **15 dní**
-  rezervy, pustí se do dalšího milíře – i když vypálený ještě stojí. Najednou smí stát **dva
+  a v milířích, které se teprve chystají) stačí při spotřebě jen na dobu cyklu + **20 dní**
+  rezervy (dřív 15 – s bahenní rudou 15 % čekal kovář bez dřevěného nářadí na konci druhého cyklu
+  8 dní: druhý cyklus milíře je o ≈ 26 dní delší než první, z něhož se doba cyklu napřed měří;
+  [trhy](markets.md) – Rozhodnutí plánu 1, bod 7 – návrh Clauda 4. 12. 2026), pustí se do dalšího milíře – i když vypálený ještě stojí. Najednou smí stát **dva
   milíře** (jeden se rozebírá, druhý se připravuje nebo pálí). Když kováři spotřebují méně, uhlíř
   odpočívá a pracuje se vsí.
 - **Kovář si drží zásobu (2):** pro uhlí jde, když mu zásoba v kovárně vystačí jen na cestu pro
-  uhlí + 15 dní (nebo když nestačí na dnešní kování). Donese dávku na **60 dní** spotřeby (místo
+  uhlí + 20 dní (nebo když nestačí na dnešní kování). Donese dávku na **60 dní** spotřeby (místo
   30 dní na plný úvazek – cest není zbytečně moc), nejvýš kolik v milířích je; od nejstaršího
   vypáleného milíře. Uhlíř ji vytahá den po dni, kolik stihne (`charcoalOrderKg`), kovář nosí, co
   je vytahané. Pálící milíř uhlíř hlídá celý den – ten den se nevytahá (rezerva to pokryje).
@@ -375,7 +377,7 @@ dva a tři roky se starým a novým pravidlem:
 | Milířiště je paseka – v kruhu milíře vše, stromy s korunou nad milířem nebo do 6 m kolem po kusech | návrh Clauda          |
 | Místo milíře má přednost tam, kde ho z výchozí kamery (od jihu) nezakryjí stromy – do 60 m         | návrh Clauda          |
 | Spotřeba klouzavě za 365 dní (poptávka i nesplněná), prvních 30 dní odhad; cyklus z 3 posledních   | návrh Clauda          |
-| Další milíř při uhlí na cyklus + 15 dní; kovář pro uhlí při zásobě na cestu + 15 dní, dávka 60 dní | návrh Clauda          |
+| Další milíř při uhlí na cyklus + 20 dní; kovář pro uhlí při zásobě na cestu + 20 dní, dávka 60 dní | návrh Clauda          |
 | Dávku uhlíř vytahá den po dni, kolik stihne; pálící milíř hlídá celý den – ten den nevytahá        | rozhodnutí Clauda     |
 | Dílna uhlíře je jen zemnice a stojí jako zemnice (přirážka 30 % byla za milíř u zemnice)           | návrh Clauda          |
 | Milířiště po rozebraném milíři – černá zem, zaroste za 10 let (jen vzhled)                         | návrh Clauda          |
@@ -436,7 +438,10 @@ nejsou ověřené).
 
 ### Ruda a rudiště
 
-- **Spotřeba:** **8 kg bahenní rudy na kg nástrojů** (rešerše 4–9 kg – odhad). Ruda leží v kovárně
+- **Spotřeba:** **≈ 13,3 kg bahenní rudy na kg nástrojů** (Martin 4. 12. 2026: „Výtěžnost bahenní
+  rudy byla 10 - 20%, výtěžnost krevelu byla 30 - 45%“ – výtěžek houby 15 %; dřív 8 kg podle
+  rešerše 4–9 kg); z krevelu prémiové krajiny ≈ 5,3 kg ([Kovář – houba, hřivny a
+  vybavení](#kovář--houba-hřivny-a-vybavení)). Ruda leží v kovárně
   (`Workshop.oreKg`); **bez rudy kovář nekove** – kove nejvýš kolik dovolí práce, uhlí i ruda.
 - **Kopání, praní a pražení:** **60 kg rudy za člověkoden** (odhad 40–100 kg) a přirážka za chůzi na
   rudiště jako uhlíř k milíři (+1 % za 10 m nad 100 m). Kopou dospělí kovářovy domácnosti a synové
@@ -541,7 +546,7 @@ od něj s vypáleným milířem, dvoukolák a spřežení), dva roky simulace se
 | Kovář nosí uhlí od uhlíře; má-li syny, pošle je; kope rudu na místě, které je vidět na mapě | Martin (20. 10. 2026)                                                         |
 | S vozem přiveze uhlí sedlák (jeho práce se odečte), stejně u rudy – kovář a sedlák s vozem  | Martin (20. 10. 2026)                                                         |
 | Synové nosí uhlí od 10 let, rudu kopou od 14 let, ten den nepasou; kovárnu drží dědic domu  | Martin (20. 10. 2026)                                                         |
-| 8 kg rudy na kg nástrojů, 60 kg rudy za čd + přirážka za chůzi, koš uhlí 15 kg a rudy 25 kg | návrh Clauda (odhad)                                                          |
+| 13,3 kg rudy na kg nástrojů, 60 kg za čd + přirážka za chůzi, koš uhlí 15 kg a rudy 25 kg   | návrh Clauda (odhad)                                                          |
 | Rudiště: mokřina nejblíž kovárně, ložisko 3 t, další aspoň 20 m, jámy zarostou za 10 let    | návrh Clauda (odhad)                                                          |
 | Dávky rudy na 30 dní kování, s vozem na celý dvoukolák (začne dřív, hromada počká 15 dní)   | návrh Clauda                                                                  |
 | Napřed synové 10–13 (mimo práci dílny), pak domácnost – 14letí jsou ve hře dospělí          | návrh Clauda, Martin („Jo, souhlasím s tím, jak jsi to navrhl“, 20. 10. 2026) |
@@ -646,12 +651,19 @@ v `rules/`, rešerše [2026-10-20-production-chains.md](research/2026-10-20-prod
 
 - **Řetěz kovárny** (dnešní cena 10 čd a 50 kg uhlí na kg nástrojů rozdělená – návrh Clauda):
   - **tavba** v redukční peci – 60 % práce a 80 % uhlí: na kg železné houby **3 čd, 20 kg uhlí
-    a 4 kg rudy** (výtěžek 25 % rudy),
+    a 6,67 kg bahenní rudy** (výtěžek 15 %; Martin 4. 12. 2026: „Výtěžnost bahenní rudy byla
+    10 - 20%, výtěžnost krevelu byla 30 - 45%“ – dřív 25 % a 4 kg rudy),
   - **překování houby na hřivny** – 25 % práce a 15 % uhlí: na kg hřiven **2,08 čd, 6,25 kg uhlí
     a 1,67 kg houby** (0,6 kg hřiven z kg houby),
   - **kování nástrojů z hřiven** – 15 % práce a 5 % uhlí: na kg nástrojů **1,5 čd, 2,5 kg uhlí
     a 1,2 kg hřiven**.
-    Celkem jako dřív **8 kg rudy, 10 čd a 50 kg uhlí na kg nástrojů**.
+    Celkem **≈ 13,3 kg bahenní rudy, 10 čd a 50 kg uhlí na kg nástrojů** (dřív 8 kg rudy).
+  - **Krevel** (bohatá ruda prémiové krajiny – kovář kope na rudišti assetu): výtěžek **37 %**
+    (střed 30–45 %), do pece se na kg houby nasype **0,4×** rudy (2,67 kg) a **práce i uhlí
+    tavby jdou podle rudy v peci** – 1,2 čd a 8 kg uhlí na kg houby; na kg nástrojů ≈ 5,3 kg
+    rudy, 6,4 čd a 26 kg uhlí. Bahenní ruda zdraží jen kopání a nošení (víc rudy), práce a uhlí
+    tavby na kg houby zůstaly (Martin 4. 12. 2026 na návrh Clauda: „ano“). Za den tavby se
+    v peci protaví stejně rudy obou druhů – dávky rudy na den práce jsou stejné.
 - **Pořadí dne:** kovář napřed kove nástroje z hřiven do vybavení domácností (do potřeby), pak
   překove houbu na hřivny, pak ruda (kopání a nošení – novou dávku jen, když bude tavit) a zbytek
   práce taví. Houba z tavby se překove až další den („tavba trvá den“).
@@ -673,7 +685,8 @@ v `rules/`, rešerše [2026-10-20-production-chains.md](research/2026-10-20-prod
   kovář. Akorát se může rozhodnout, že je pro něj výhodnější nakoupit hřivny od jiného kováře nebo
   od kupce, než si vyrábět vlastní“): kovář, kterému chybí hřivny do zásoby, je 15. 11. koupí
   výpravou vesničanů u nejbližšího kováře vsi okolí, když ušetřená práce – tavba a překování,
-  pálení uhlí a kopání rudy, ≈ 11,2 čd na kg hřiven – je víc než práce za platbu (obilí za cenu
+  pálení uhlí a kopání rudy, ≈ 11,2 čd na kg hřiven z bahenní rudy, z krevelu ≈ 6,1 čd – je víc
+  než práce za platbu (obilí za cenu
   hřiven) a nosiče, jako ostatní nákupy vesničanů. Kovář, který u vsi sám hřivny objednal, se
   neobchází (dvě kovárny by si tavily navzájem). Návrh Clauda; od kupce na vlastním trhu zatím
   ne – cizí kupci hřivny nevozí.
@@ -958,6 +971,7 @@ Rozhodnutí kontroléru při implementaci (18. 10. 2026) – kde návrh necháva
 | Rozdělení ceny kování na tavbu, překování a kování, výtěžky 25 % a 60 %, 1,2 kg hřiven na kg nástrojů    | návrh Clauda (20. 10. 2026)                  |
 | Hřivny jsou polotovar, kování vozu vyrábí kovář; kovář smí koupit hřivny, když je to výhodnější          | Martin (4. 12. 2026)                         |
 | Hřivny kováře 15. 11. výpravou vesničanů, když ušetří víc práce, než stojí (≈ 11,2 čd na kg)             | návrh Clauda (4. 12. 2026)                   |
+| Výtěžek houby z bahenní rudy 15 %, z krevelu 37 %; práce a uhlí tavby podle rudy v peci (krevel 0,4×)    | Martin (4. 12. 2026)                         |
 | Měchař – dospělý z domácnosti nebo syn 10–13 (nepase), sám kovář polovičním tempem                       | návrh Clauda (20. 10. 2026)                  |
 | Vybavení do potřeby, hřivny na rok obnovy, kovárna jde do dílny až s prací na celý den                   | návrh Clauda (20. 10. 2026)                  |
 | Starší vsi: zásoba nástrojů do vybavení do potřeby, přebytek na hřivny (÷ 1,2)                           | návrh Clauda (20. 10. 2026)                  |

@@ -790,7 +790,11 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // – Dorovnání assety): ruda 1 008, hlína 398, lom 398, hluboké zlato 443 – jiná směs. Niva:
   // ruda 2,5, lom 0,5 (dřív i zlato a hlína, lom 2) – menší stěna lomu mění terén (obě části
   // otisku); přijatý pokus beze změny.
-  'river-floodplain@brod1': '2:a42759af:473543dd',
+  // 4. 12. 2026 (T2g) – ruda jako úspora tavby krevelu (Martin: „Výtěžnost bahenní rudy byla 10 - 20%,
+  // výtěžnost krevelu byla 30 - 45%“; premium-landscapes.md – Dorovnání assety): jednotka rudy 455 místo
+  // 1 008 – rozdíl k cíli doplní další assety. Niva: ruda 2,5, lom 2 (dřív 0,5), hluboké zlato,
+  // brtě 8 – větší stěna lomu mění terén (obě části otisku); přijatý pokus beze změny.
+  'river-floodplain@brod1': '2:46337496:e25cc2a6',
   // Skalní meandr (premium: 2 na výřezu brod, 30. 11. 2026) – průchod 1 nemá;
   // přijatá krajina seedu 1. Před ostrým spuštěním přepsaná týž den – rovina kolem potoka místo
   // bočního údolí (bez vodopádů) a vnější strana ohybů opravdu strmá (`banksAlong`); přijatý pokus 1.
@@ -817,7 +821,10 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // 4. 12. 2026 (T2f – hodnota assetů od roku, kdy je hra využívá; viz niva výš): ruda 2,5,
   // zlato 0,64, brtě 40, hlína 2,5 – mění se jen assety (druhá část otisku); přijatý pokus beze
   // změny.
-  'meander-spur@brod1': '3:d5365503:41bcf3cb',
+  // 4. 12. 2026 (T2g – ruda jako úspora tavby krevelu, viz niva výš): ruda 2,5, hluboké zlato 1
+  // (dřív 0,64), brtě 40, náplavy 4 (nové), hlína 2,5 – mění se jen assety (druhá část otisku);
+  // přijatý pokus beze změny.
+  'meander-spur@brod1': '3:d5365503:44156896',
   // Soutok dvou toků (premium: 2 na výřezu rovně, 1. 12. 2026 – premium-landscapes.md, Soutok
   // dvou toků) – průchod 1 má vlastní soutok (`confluence` výš, beze změny); přijatá krajina
   // seedu 1. Rovina s loukami u soutoku, údolí do vrchoviny, ostrožna jako masiv Skalního meandru
@@ -851,9 +858,13 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // a výřez testu brodu je bez objížďky (stejný rozdíl k cíli, stejná směs); prvky bez stezky.
   // 4. 12. 2026 (T2f – viz niva na brodu výš): niva na řece jako na brodu (ruda 2,5, lom 0,5 –
   // obě části otisku); přijatý pokus beze změny.
-  'river-floodplain@rovně1': '2:a42759af:463026c1',
+  // 4. 12. 2026 (T2g – viz niva na brodu výš): niva na řece jako na brodu (ruda 2,5, lom 2, hluboké
+  // zlato, brtě 8 – obě části otisku); přijatý pokus beze změny.
+  'river-floodplain@rovně1': '2:46337496:a8d31032',
   // T2f – meandr na řece: jiná směs bez lomu, mění se jen assety (druhá část otisku).
-  'meander-spur@rovně1': '3:d5365503:d2e51661',
+  // T2g (ruda jako úspora tavby krevelu – viz niva na brodu výš): meandr na řece jako na brodu
+  // (ruda 2,5, hluboké zlato 1, brtě 40, náplavy 4, hlína 2,5) – mění se jen assety (druhá část).
+  'meander-spur@rovně1': '3:d5365503:2bc83554',
 };
 
 /**

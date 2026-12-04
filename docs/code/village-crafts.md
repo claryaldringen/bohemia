@@ -184,9 +184,11 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   prvek na mapě (`premiumDugSpot` – rudiště `iron-ore` podle assetu krajiny `hasPremiumAsset`, tedy
   i v horském průsmyku, kde je to výchoz horní rudy; hliniště `clay` jen typ Hlína), když tam nekope jiná dílna
   a místo je volné; místo nese `OreSite.rich` – ložisko se nevyčerpá (po `depositKg` kope dál na
-  témž místě, do `oreSitesUsed` nejde), kovář taví se 4 kg rudy na kg nástrojů místo 8 a hrnčíř
-  potřebuje poloviční hlínu na kg keramiky (`dugMaterialFactor`, `PREMIUM_EFFECTS.richOre` /
-  `fineClay` – podle místa, kde dílna dnes kope). Činnosti `digging`, `no-clay` (`restingCrafters`); podíly práce
+  témž místě, do `oreSitesUsed` nejde), kovář taví krevel (výtěžek `PREMIUM_EFFECTS.richOreBloomPerKg`
+  0,375 místo `IRON.bloomPerOreKg` 0,15 – na kg houby 0,4× rudy, práce i uhlí tavby: `smeltStep`
+  `factor`, `ironWorkManDays`, `ironDeficitCharcoalKg`, `smithOreFactor`; dávka rudy na den tavby
+  `smeltOreKg` je stejná) a hrnčíř potřebuje poloviční hlínu na kg keramiky (`dugMaterialFactor`,
+  `PREMIUM_EFFECTS.richOre` / `fineClay` – podle místa, kde dílna dnes kope). Činnosti `digging`, `no-clay` (`restingCrafters`); podíly práce
   `clay` (cíl `{ kind: 'clay', id, x, z }`) a `fetch`; vůz job `clay` (`CART_JOBS.clay`, pořadí po
   rudě). Web: panel `PotterClayStats` (`VillageWorkshop.clay` z `potterClaySummary`), upozornění
   „Hrnčíř nemá hlínu“, scéna jámy a hromada hlíny (`SceneOreSite.clay`, `SceneOrePit.clay` – barvy
@@ -468,8 +470,9 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
 - **Kovář – houba, hřivny a vybavení** ([production-chains.md](../design/production-chains.md) – Kovář): řetěz ruda + uhlí → houba (tavba s měchařem – dospělý z domácnosti nebo syn od 10, sám kovář polovičním tempem) → hřivny → nástroje jako vybavení domácností (kuje se jen z hřiven nad rezervou na příští kování koní – `shoeingBarsKg`, kování má přednost); v liště jen hřivny, v obchodu `ironBars`, na trhu i nástroje rovnou z vybavení a do něj (`tools` – village-trade.md, Nástroje a dřevěné nářadí).
   - **Soubory:** `packages/game/src/domain/village/crafts/iron.ts` (řetěz, měchař, převod vybavení),
     `iron-rates.ts` (ceny kroků `SMELT`, `REFINE`, `FORGE`, `ORE_KG_PER_TOOL_KG`, `smeltOreKg`;
-    `BARS_SAVED_MAN_DAYS_PER_KG` – práce, kterou ušetří kg koupených hřiven: kovář je 15. 11. koupí
-    u kováře vsi okolí, když je to pro něj výhodnější – `smithBarsTrip`, village-trade.md),
+    `barsSavedManDaysPerKg(smeltFactor)` – práce, kterou ušetří kg koupených hřiven podle rudiště
+    kováře, bahenní ruda ≈ 11,2 čd, krevel ≈ 6,1 čd: kovář je 15. 11. koupí u kováře vsi okolí,
+    když je to pro něj výhodnější – `smithBarsTrip`, village-trade.md),
     `crafts.ts` (`workSmith`, `smithIronDeficit`, `smithBarsTargetKg`, `ironOrderBarsKg`,
     `cartIronBarsKg`, `smithBellowsToday`, `smithIronSummary`, `SmithIronSummary`), `trade.ts`
     (`withIronBarsTrade`), `cart-iron.ts`, `summary.ts`,

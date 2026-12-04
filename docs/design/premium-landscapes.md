@@ -136,7 +136,7 @@ a ostatní typy žádné (návrh Clauda – chování beze změny).
 | ----------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------- |
 | **Hluboká ložiska zlata** (Martin 28. 11. 2026: jen zlato, bez stříbra) | shluk zlatých výchozů na volné paseče (jako v 0 A.D.) | nic                                                                                                                                      | hornictví (Martin: „po 500 letech, s rozvojem hornictví“; 4. 12. 2026: „Hlubinné zlato dej od roku 1100“) – hodně kovu | hornické město            |
 | **Zlatonosný potok**                                                    | potok s náplavy zlatonosného písku                    | nic (do rýžování)                                                                                                                        | rýžování hned, jak bude mechanika (Martin: „půjde rýžovat hned“) – málo kovu, ale brzy                                 | trhová ves, později město |
-| **Bohatá železná ruda** (krevel – Brdy, Barrandien)                     | rudiště s bohatou rudou blízko vsi                    | kovář potřebuje méně rudy na kg nástrojů (smith-supply.ts) – levnější nástroje; hřivny na prodej (zboží od začátku – Martin 4. 12. 2026) | –                                                                                                                      | hutnická a kovářská ves   |
+| **Bohatá železná ruda** (krevel – Brdy, Barrandien)                     | rudiště s bohatou rudou blízko vsi                    | krevel 37 % místo bahenní rudy 15 % – kovář potřebuje 0,4× rudy, práce i uhlí na tavbu (Martin 4. 12. 2026) – levnější nástroje a hřivny | –                                                                                                                      | hutnická a kovářská ves   |
 | **Dobrá keramická hlína** (grafitová – jižní Čechy)                     | hliniště s kvalitní hlínou                            | hrnčíř potřebuje méně hlíny a práce (hliniště); keramika na prodej (zboží od začátku)                                                    | –                                                                                                                      | hrnčířská ves             |
 | **Brtě a lesní včely**                                                  | starý les s dutými stromy (brtě)                      | nic                                                                                                                                      | med do jídla, vosk na obchod (hotovo: brtě vybírá ves od 1. 10., hides-honey.md)                                       | –                         |
 | **Hojná zvěř a kožešiny** (bobři, kuny)                                 | hluboké lesy a mokřady                                | honitba: její les uživí jeleny a prasata ještě jednou a přidá lišky (wildlife.md – Honitba) – víc masa, kůží a kožešin z lovu            | kuna a bobr – chybí strop a úlovek                                                                                     | –                         |
@@ -914,7 +914,7 @@ který se na mapu nevejde, se vyřadí a směs se vylosuje znovu. Mapa nad cíle
 | zlatonosný potok | počet náplavů (1,5 kg zlata)    | 3–6      | 264 na náplav    | 1 g = 37,5 kg obilí − 1 čd/g, vyrýžováno za 5 let                                             |
 | hluboké zlato    | podíl ložiska (celé = 50 kg)    | 1/3–1    | 443 za celé      | **plánováno:** hornictví od roku 1100 (600. rok hry, váha 0,05; dřív 1000 – 731)              |
 | lom              | násobek 30 m³ kamene ročně      | 0,5–2    | 398              | kámen 60 kg/m³ − lámání 1 čd, od roštové hradby – rok 790 (290. rok hry, váha 0,23; dřív 378) |
-| železná ruda     | násobek 100 kg hřiven ročně     | 0,5–2,5  | 1 008            | prodej hřiven od začátku, čistě 10,1 kg obilí na kg podle pravidel kováře (dřív 436)          |
+| železná ruda     | násobek 42 kg hřiven ročně      | 0,5–2,5  | 455              | úspora tavby krevelu 10,8 kg obilí na kg hřiven (T2g; T2f prodej 1 008, dřív 436)             |
 | keramická hlína  | násobek 500 kg keramiky ročně   | 0,5–2,5  | 398              | prodej keramiky od začátku, čistě 0,8 kg obilí na kg podle pravidel hrnčíře (dřív 302)        |
 | úrodná černozem  | hektary (jen odříznutý nováček) | 10–80 ha | ≈ 15 na ha       | +15 bodů úrodnosti na rovině bez lesa od vsi dál (přílohová soustava ≈ 1 kg za bod a ha)      |
 
@@ -933,16 +933,23 @@ který se na mapu nevejde, se vyřadí a směs se vylosuje znovu. Mapa nad cíle
   | zlatonosný potok | rýžování (`PANNING`), zlato za mince s kýmkoli, kdo je má                                                                                                                    | od začátku (beze změny)       |
   | hluboké zlato    | hornictví hra nemá – **plánováno**                                                                                                                                           | rok 1100 (Martin 4. 12. 2026) |
   | lom              | lom jde stavět od začátku, kámen je zboží (60 kg/m³), ale nikdo ho neshání ani kupci; spotřebuje ho až roštová hradba (`wallFromYear.crib`), komorová od 830, kostel po křtu | rok 790 (dřív 800)            |
-  | železná ruda     | kovář na rudišti assetu taví se 4 kg rudy místo 8 (`PREMIUM_EFFECTS.richOre`); hřivny jsou zboží (45 kg za kg)                                                               | od začátku (dřív 800)         |
+  | železná ruda     | kovář na rudišti assetu taví krevel – 0,4× rudy, práce a uhlí tavby (`PREMIUM_EFFECTS.richOre`); hřivny jsou zboží (45 kg za kg)                                             | od začátku (dřív 800)         |
   | keramická hlína  | hrnčíř na hliništi assetu potřebuje poloviční hlínu (`fineClay`); keramika je zboží (3 kg za kg); jemnou keramiku s příplatkem hra nemá                                      | od začátku (dřív 600)         |
   | černozem         | +15 bodů úrodnosti (v úrodné půdě `mapValue`)                                                                                                                                | od začátku (beze změny)       |
   | stezka           | obchod karavan (`mapValue.trade`)                                                                                                                                            | od začátku (beze změny)       |
 
-- **Ruda a hlína jako prodej podle pravidel** (návrh Clauda): kg hřiven čistě 45 − tavba
-  a překování (≈ 7,1 čd na kg hřiven × 2,1 kg) − uhlí (≈ 39,6 kg × 0,5) − kopání bohaté rudy
-  (3,3 kg po 60 kg na čd) ≈ **10,1 kg** obilí (měchař – syn od 10 – se nepočítá; dřív odhad 20);
-  kg keramiky 3 − práce 1 čd − palivo (strom na 500 kg = kláda 40) − kopání poloviční hlíny
-  ≈ **0,8 kg**. Velikost assetu je násobek ročního prodeje (100 kg hřiven, 500 kg keramiky, 30 m³
+- **Ruda jako úspora tavby** (T2g 4. 12. 2026, návrh Clauda; Martin 4. 12. 2026: „Výtěžnost
+  bahenní rudy byla 10 - 20%, výtěžnost krevelu byla 30 - 45%“ – bahenní ruda 15 %, krevel 37 %,
+  práce a uhlí tavby podle rudy v peci): kovář na krevelu ušetří proti bahenní rudě na kg hřiven
+  60 % tavby 1,67 kg houby – práce 3 čd, uhlí 20 kg (i jeho pálení, 10 kg za čd) a kopání 6,67 kg
+  rudy (60 kg za čd) na kg houby – ≈ 5,1 čd = **10,8 kg** obilí. Ročně **42 kg hřiven**, které ves
+  sama zpracuje: Vlkov (34 lidí) vykoval ≈ 70 kg nástrojů za dva roky (crafts.md – Vlkov – před
+  a po) × 1,2 kg hřiven; kování vozů je pod 1 kg ročně. Prodej hřiven sousedním kovářům se
+  nepočítá – kovář z bahenní rudy koupí, jen když ušetří víc (≈ 11,2 čd na kg) než platba 45 kg
+  obilí, v typické vsi (≈ 0,47 čd na kg obilí) ≈ 21 čd, tedy jen ves s levným obilím; kovář na
+  krevelu hřivny nekupuje (ušetřil by ≈ 6,1 čd). Dřív (T2f) prodej 100 kg hřiven ročně čistě
+  10,1 kg = 1 008 za jednotku. **Hlína jako prodej podle pravidel** (návrh Clauda): kg keramiky 3 − práce 1 čd − palivo (strom na 500 kg = kláda 40) − kopání poloviční hlíny
+  ≈ **0,8 kg**. Velikost assetu je násobek ročního výnosu (42 kg hřiven, 500 kg keramiky, 30 m³
   kamene) – návrh Clauda; ves velikost dnes nečte (rudiště a hliniště assetu se nevyčerpají, lom
   láme na zakázku), takže výnos v ní závisí na tom, kolik toho hráč vyrobí a prodá. Nejisté –
   rozhodne Martin (níž, 3).
@@ -966,21 +973,21 @@ který se na mapu nevejde, se vyřadí a směs se vylosuje znovu. Mapa nad cíle
   (návrh Clauda).
 
 **Změřeno** (`measure-premium-value.ts 48`, místa kostry světa 500 001 jako výš, odříznutý
-nováček seedy 1 000–1 047; kg obilí za rok, medián (10.–90. percentil)) – T2f 4. 12. 2026: hodnoty
-assetů od roku, kdy je hra opravdu využívá (ruda 1 008, hlína 398, lom 398, hluboké zlato 443 –
-tabulka výš), místa jako hra (`worldSeatSlot`, řeka v ohybu jen soutok); assetů včetně obchodní
+nováček seedy 1 000–1 047; kg obilí za rok, medián (10.–90. percentil)) – T2g 4. 12. 2026: ruda
+jako úspora tavby krevelu (455 za jednotku; T2f 1 008), hlína 398, lom 398, hluboké zlato 443
+(tabulka výš; hodnoty od roku, kdy je hra opravdu využívá – T2f), místa jako hra (`worldSeatSlot`, řeka v ohybu jen soutok); assetů včetně obchodní
 stezky nivy a meandru na brodu; čas generování pod souběžnou zátěží testů:
 
 | Mapa                      | Před dorovnáním        | Po dorovnání           | Assetů | Zlato (kg; map se zlatem) | Generování |
 | ------------------------- | ---------------------- | ---------------------- | ------ | ------------------------- | ---------- |
-| průsmyk                   | 24 525 (22 136–25 738) | 25 734 (25 647–25 907) | 2      | 0 (0–50; 14 ze 48)        | 1,2 s      |
-| niva                      | 25 743 (24 462–29 872) | 25 806 (25 695–29 872) | 1      | 0 (0–31; 5)               | 0,95 s     |
-| Skalní meandr             | 23 067 (21 700–27 424) | 25 715 (25 649–27 424) | 4      | 6 (0–50; 26)              | 1,9 s      |
-| soutok                    | 21 108 (20 678–22 091) | 25 702 (25 569–25 793) | 4      | 28,5 (0–54,5; 36)         | 1,2 s      |
-| soutok na řece v ohybu    | 21 053 (20 152–21 615) | 25 690 (25 490–25 776) | 4      | 24 (0–56; 36)             | 1,2 s      |
-| niva na řece (bez stezky) | 23 549 (22 864–24 563) | 25 701 (25 641–25 816) | 2      | 0 (0–50; 22)              | 0,81 s     |
-| Skalní meandr na řece     | 20 894 (20 173–21 813) | 25 731 (25 521–25 799) | 4      | 42,5 (0–56; 38)           | 1,1 s      |
-| odříznutý nováček         | 18 882 (18 281–19 777) | 25 725 (25 553–25 812) | 6      | 57,5 (9–59; 46)           | 0,17 s     |
+| průsmyk                   | 24 525 (22 136–25 738) | 25 734 (25 645–25 941) | 2      | 0 (0–50; 18 ze 48)        | 2,5 s      |
+| niva                      | 25 743 (24 462–29 872) | 25 812 (25 697–29 872) | 1      | 0 (0–31; 6)               | 1,2 s      |
+| Skalní meandr             | 23 067 (21 700–27 424) | 25 726 (25 653–27 424) | 4      | 14 (0–50; 28)             | 2,0 s      |
+| soutok                    | 21 108 (20 678–22 091) | 25 700 (25 402–25 778) | 4      | 50 (5,6–54,5; 44)         | 1,3 s      |
+| soutok na řece v ohybu    | 21 053 (20 152–21 615) | 25 639 (25 466–25 798) | 5      | 37 (4–56; 43)             | 1,3 s      |
+| niva na řece (bez stezky) | 23 549 (22 864–24 563) | 25 702 (25 631–25 811) | 2      | 2 (0–50; 24)              | 1,0 s      |
+| Skalní meandr na řece     | 20 894 (20 173–21 813) | 25 713 (25 425–25 800) | 5      | 50 (6–56; 46)             | 1,6 s      |
+| odříznutý nováček         | 18 882 (18 281–19 777) | 25 715 (25 572–25 844) | 7      | 58 (50–59; 48)            | 0,19 s     |
 | průměrná (NPC)            | 19 048 (18 482–19 831) | beze změny             | 0      | 0                         | 0,04 s     |
 
 **Předtím** (T2b2 2. 12. 2026 a T2e 3. 12. 2026 – ruda 436, hlína 302, lom 378, hluboké zlato 731;
@@ -1014,21 +1021,23 @@ river-floodplain@řeka,meander-spur@řeka`, místa „řeka“ světa 500 001): 
   proto vyšly výš než v měření T2b; místa všech typů měření vybírá jako hra (`worldSeatSlot`).
   Medián nivy bez assetů vyšel 25 795 v T2b2, 25 743 v T2f (cíl zůstává 25 700); mapy nad cílem
   zůstávají.
-- **Četnost assetů** (ze 48 map, T2f): průsmyk brtě 19, hlína 19, lom 14, zlato 12, ruda 11,
-  honitba 7, náplavy 4; niva (vedle stezky) hlína 7, brtě 6, ruda 5, zlato 5, lom 3; Skalní meandr
-  brtě 23 (40 stromů), zlato 21, ruda 20, hlína 20, náplavy 11, lom 10, honitba 3; soutok brtě 39,
-  ruda 36, hlína 35, zlato 26, náplavy 19, lom 19, honitba 1; soutok v ohybu brtě 38, ruda 38,
-  hlína 37, zlato 29, náplavy 25, honitba 20, lom 10; niva na řece brtě 24, hlína 23, zlato 20,
-  ruda 17, lom 10; Skalní meandr na řece ruda 42, hlína 40, brtě 33, zlato 30, náplavy 26, lom 9,
-  honitba 9; odříznutý nováček skoro celá zásoba (zlato 43, hlína 42, černozem 41, lom 37,
-  honitba 37, brtě 36, náplavy 34, ruda 32). Ruda je teď nejcennější asset (1 008 za jednotku) –
-  menší rozdíl zaplní sama, zlata je méně. Na soutoku a Skalním meandru dostane lom zhruba čtvrtina
+- **Četnost assetů** (ze 48 map, T2g): průsmyk brtě 22, ruda 17, hlína 16, zlato 14, lom 13,
+  honitba 8, náplavy 6; niva (vedle stezky) hlína 7, brtě 6, zlato 6, ruda 5, lom 4; Skalní meandr
+  brtě 32, zlato 24, ruda 21, hlína 20, náplavy 12, lom 8, honitba 3; soutok brtě 45, hlína 43,
+  ruda 37, zlato 31, náplavy 24, lom 18, honitba 2; soutok v ohybu brtě 45, ruda 41, hlína 40,
+  zlato 32, náplavy 31, honitba 26, lom 11; niva na řece hlína 29, brtě 28, zlato 22, ruda 21,
+  lom 14, náplavy 2, honitba 1; Skalní meandr na řece ruda 45, brtě 45, hlína 42, zlato 38,
+  náplavy 34, lom 15, honitba 9; odříznutý nováček skoro celá zásoba (brtě 46, hlína 46, zlato 45,
+  honitba 42, černozem 41, lom 40, náplavy 40, ruda 35). Ruda jako úspora tavby krevelu (455 za
+  jednotku, T2g) vychází skoro vždy v největší velikosti 2,5 a rozdíl k cíli doplní víc dalších
+  assetů – víc zlata (soutok medián 50 kg místo 26, Skalní meandr na řece 50 místo 42,5). Dřív
+  (T2f, ruda 1 008) byla ruda nejcennější asset a menší rozdíl zaplnila sama. Na soutoku a Skalním meandru dostane lom zhruba čtvrtina
   až třetina map – jinde mu brání ostrožna, šíje, cesta na plošinu, nebo by jeho stěnu přerušil
   jiný prvek.
 - **Po dorovnání** je většina map do 0,2 t od cíle; nad cílem zůstanou mapy s velkým obchodem nebo
-  úrodnou nivou (nic se nebere). Pod cílem o víc než 0,5 t (T2f): soutok 2 mapy ze 48 (chybí 1,2
-  a 0,7 t – ruda, lom ani honitba se nevejdou a hluboké zlato od roku 1100 dorovná jen 443 místo
-  731), Skalní meandr na řece 2 (0,7 a 0,5 t), ostatní žádná. **Předtím** (T2b2, T2e): Skalní
+  úrodnou nivou (nic se nebere). Pod cílem o víc než 0,5 t (T2g i T2f – tytéž mapy): soutok 2 mapy
+  ze 48 (chybí 1,2 a 0,7 t – ruda, lom ani honitba se nevejdou a hluboké zlato od roku 1100 dorovná
+  jen 443 místo 731), Skalní meandr na řece 2 (0,7 a 0,5 t), ostatní žádná. **Předtím** (T2b2, T2e): Skalní
   meandr na brodu 3 (0,65–0,74 t), na řece 2 (0,5 a 0,9 t); ještě dřív (lom jen průsmyk
   a odříznutý, meze 32 a 2): soutok 13, Skalní meandr 5, odříznutý 4, průsmyk 2.
 - **Čas:** přijetí prémiové mapy ≈ 1,3× déle než bez dorovnání (krajina typu bez assetů se staví
@@ -1038,12 +1047,12 @@ river-floodplain@řeka,meander-spur@řeka`, místa „řeka“ světa 500 001): 
 **Nejistá čísla – rozhodne Martin:** (1) zásoba s lomem na mapách s ostrožnou a mezemi brtí 40,
 rudy a hlíny 2,5 stačí všem typům kromě 2 map soutoku (chybí 1,2 a 0,7 t) a 2 map Skalního
 meandru na řece ze 48 (T2f); (2) strop zlata 30 % – na soutoku a u odříznutého nováčka to znamená
-často celé hluboké ložisko (50 kg, ale až od roku 1100 – za celé teď jen 443) a náplavy; (3) ruda a hlína jako prodej 100 kg hřiven
-a 500 kg keramiky ročně od začátku (mechanika už je – hřivny i keramika jsou zboží; dřív „plán od
-roku 800 a 600, mechanika je musí splnit“) – proti průměrné mapě ale ruda a hlína ušetří jen kopání
-(≈ 0,06 čd na kg hřiven, 0,003 čd na kg keramiky), hřivny i keramiku vyrobí každá ves s kovářem
-a hrnčířem; ves velikost assetu nečte a výnos záleží na tom, kolik vyrobí a prodá. Návrh Clauda:
-počítat prodej, nebo jen ušetřené kopání (pak ruda a hlína nedorovnají nic) a zvětšit účinek;
+často celé hluboké ložisko (50 kg, ale až od roku 1100 – za celé teď jen 443) a náplavy; (3) ruda jako úspora tavby krevelu (Martin 4. 12. 2026 – bahenní ruda 15 %, krevel 37 %) na 42 kg
+hřiven ročně – vybavení Vlkova; prodej sousedním kovářům se nepočítá, vyplatí se jen vsi s levným
+obilím (T2g, návrh Clauda: počítat i prodej, až ho ukáže deník vsí) – a hlína jako prodej 500 kg
+keramiky ročně od začátku (keramika je zboží; proti průměrné mapě hlína ušetří jen kopání ≈ 0,003 čd
+na kg keramiky, keramiku vyrobí každá ves s hrnčířem; ves velikost assetu nečte a výnos záleží na
+tom, kolik vyrobí a prodá – návrh Clauda: počítat prodej, nebo jen ušetřené kopání a zvětšit účinek);
 (4) cíl bez obchodu karavan nivy by byl ≈ 24,2 t – obchod se teď počítá do cíle i do hodnoty mapy;
 (5) Skalní meandr na řece bez stezky – 2 mapy ze 48 pod cílem o 0,5–0,9 t (T2f 0,5 a 0,7 t; T2d s ohyby 5 map
 o 1,0–1,7 t; návrh Clauda: širší meze rudy a hlíny nebo brtí, nebo nechat); ~~(6) niva a meandr

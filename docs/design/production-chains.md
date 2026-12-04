@@ -85,12 +85,15 @@ práce a 5 % uhlí. Na kg nástrojů ≈ 1,2 kg hřiven (odpad).
 hřivny a vybavení; čísla `IRON` v `rules.ts`, rešerše
 [2026-10-20-production-chains.md](research/2026-10-20-production-chains.md) – Kovář):
 
-- **Výtěžky** (rešerše): z kg pražené bahenní rudy **0,25 kg houby** (pokusy 10–35 %), z kg houby
-  **0,6 kg hřiven** (Sauder a Williams 2002: houba → sochor 63 %) – s 1,2 kg hřiven na kg
-  nástrojů celkem **8 kg rudy na kg nástrojů jako dřív**. Uhlí a práce celkem beze změny (50 kg,
+- **Výtěžky:** z kg pražené bahenní rudy **0,15 kg houby** (Martin 4. 12. 2026: „Výtěžnost bahenní
+  rudy byla 10 - 20%, výtěžnost krevelu byla 30 - 45%“ – střed; dřív 0,25 podle pokusů 10–35 %),
+  z krevelu prémiové krajiny **0,375 kg** (37 %), z kg houby **0,6 kg hřiven** (rešerše – Sauder
+  a Williams 2002: houba → sochor 63 %) – s 1,2 kg hřiven na kg nástrojů celkem **≈ 13,3 kg
+  bahenní rudy na kg nástrojů** (dřív 8 kg), z krevelu ≈ 5,3 kg. Uhlí a práce celkem beze změny (50 kg,
   10 čd); rešerše dává víc (82–100 kg uhlí, 2,3–25 čd na kg hotového železa) – hra zůstává u dnešní
   ceny.
-- Na **kg houby 3 čd, 20 kg uhlí, 4 kg rudy**; na **kg hřiven 2,08 čd, 6,25 kg uhlí, 1,67 kg
+- Na **kg houby 3 čd, 20 kg uhlí, 6,67 kg bahenní rudy** (krevel: 0,4× všeho – 1,2 čd, 8 kg uhlí,
+  2,67 kg rudy; práce a uhlí tavby podle rudy v peci, Martin 4. 12. 2026 na návrh Clauda: „ano“); na **kg hřiven 2,08 čd, 6,25 kg uhlí, 1,67 kg
   houby**; na **kg nástrojů 1,5 čd, 2,5 kg uhlí, 1,2 kg hřiven**.
 - Kovář denně napřed kove nástroje do vybavení, pak překove houbu, pak ruda a tavba; houba
   z tavby se překove další den. Do dílny jde, až má **práci aspoň na celý den** (jinak pracuje se
@@ -345,6 +348,7 @@ postav. Nejdelší snímek se nesmí zhoršit.
 | Obchod s hřivnami, nástroje u sousedů jako dnes; zásoba hřiven na rok obnovy, bez přebytků        | návrh Clauda                              |
 | Měchař u tavby – dospělý nebo syn od 10 let, sám kovář polovičním tempem                          | návrh Clauda                              |
 | Výtěžek houby 25 % rudy, hřiven 60 % houby (rešerše); hřivny 45 kg obilí za kg                    | návrh Clauda                              |
+| Výtěžek houby z bahenní rudy 15 %, z krevelu 37 %; tavba krevelu 0,4× práce a uhlí (podle rudy)   | Martin (4. 12. 2026)                      |
 | Kovář jde do dílny až s prací na celý den; starší vsi nástroje do vybavení, přebytek na hřivny    | návrh Clauda                              |
 | Rozdělení ceny kování na tavbu, překování a nástroje; 1,2 kg hřiven na kg nástrojů                | návrh Clauda                              |
 | Kroky hrnčíře a tesaře, každý přesun mezi místy vidět                                             | návrh Clauda                              |

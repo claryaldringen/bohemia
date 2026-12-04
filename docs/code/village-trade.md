@@ -985,9 +985,10 @@ visitors)` – strany: hostitel a výpravy podle příjezdu, každá nabízí je
     vesničanů a nečeká se na zakázku hřiven u vsi okolí → `wants.ironBars` u nejbližší vsi
     s kovářem kromě té, která zakázku nevzala, a té, která u vsi sama hřivny objednala
     (`liveOrders` – dvě kovárny by si tavily navzájem). Koupí se, co zaplatí přebytek a unese
-    výprava, jen když ušetřená práce `kg × BARS_SAVED_MAN_DAYS_PER_KG` (iron-rates.ts – tavba,
-    překování, uhlí `CRAFT_PRODUCTION.charcoalKgPerManDay`, ruda `SMITH_SUPPLY.oreKgPerManDay`,
-    ≈ 11,2 čd na kg) je víc než práce platby a nosičů. Bez opakování (`villagersRetry` ne).
+    výprava, jen když ušetřená práce `kg × barsSavedManDaysPerKg(smithOreFactor(state))`
+    (iron-rates.ts – tavba, překování, uhlí `CRAFT_PRODUCTION.charcoalKgPerManDay`, ruda
+    `SMITH_SUPPLY.oreKgPerManDay`; bahenní ruda ≈ 11,2 čd na kg, krevel ≈ 6,1 čd – kovář na
+    krevelu tak hřivny nekupuje) je víc než práce platby a nosičů. Bez opakování (`villagersRetry` ne).
   - **Kdykoli kování vozu** (`cartIronTrip`; Martin 4. 12. 2026: „Hřivna je polotovar. Kování na
     vůz vyrábí kovář“): vozy čekají na kování (`cartIronShortKg` v cart-iron.ts – kování vozů bez
     `ironTrip` minus hotové kování doma `crafts.cartIronKg` a na cestě `MarketTrip.cartIronKg`),

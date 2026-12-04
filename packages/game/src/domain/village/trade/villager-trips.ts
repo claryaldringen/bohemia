@@ -47,9 +47,10 @@ import {
   ironOrderBarsKg,
   occupiedWorkshops,
   smithBarsTargetKg,
+  smithOreFactor,
 } from '../crafts/crafts';
 import { ironBarsKg } from '../crafts/iron';
-import { BARS_SAVED_MAN_DAYS_PER_KG } from '../crafts/iron-rates';
+import { barsSavedManDaysPerKg } from '../crafts/iron-rates';
 import { seedShortKg } from '../fields/seed-reserve';
 import { cartYearSaving, missingCart } from '../livestock/draft';
 import { surplusCows } from '../livestock/husbandry';
@@ -790,8 +791,9 @@ function cartIronTrip(t: TripDay): void {
  * neveze a nečeká se na zakázku hřiven u vsi okolí. Cíl je nejbližší ves okolí s kovářem ze zprávy,
  * kromě té, která zakázku nevzala, a té, která u vsi sama hřivny objednala (dvě kovárny by si jinak
  * tavily navzájem). Koupí se, kolik zaplatí přebytek a unese výprava, jen když práce, kterou hřivny
- * ušetří (tavba, překování, uhlí a ruda – `BARS_SAVED_MAN_DAYS_PER_KG`), je víc než práce za platbu
- * a nosiče – jako ostatní nákupy vesničanů (návrh Clauda).
+ * ušetří (tavba, překování, uhlí a ruda – `barsSavedManDaysPerKg` podle rudiště kováře: z bahenní
+ * rudy ≈ 11,2 čd, z krevelu ≈ 6,1 čd na kg), je víc než práce za platbu a nosiče – jako ostatní
+ * nákupy vesničanů (návrh Clauda).
  */
 function smithBarsTrip(t: TripDay): void {
   const { state, day } = t;
@@ -831,7 +833,7 @@ function smithBarsTrip(t: TripDay): void {
     space.carts,
     tripTo(village, space.boats, space.adults),
   );
-  const saved = kg * BARS_SAVED_MAN_DAYS_PER_KG;
+  const saved = kg * barsSavedManDaysPerKg(smithOreFactor(state));
   const cost = paid.labor + crew.porters * (crew.travelDays + MARKET.minStayDays + crew.backDays);
   if (saved <= cost + EPSILON) return;
   Object.assign(pool, trial);

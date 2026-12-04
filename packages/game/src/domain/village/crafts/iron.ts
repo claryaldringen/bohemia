@@ -81,23 +81,29 @@ export function ironDeficit(input: {
 
 /**
  * Práce celého řetězu, který kovárnám chybí (čd): kování, překování a tavba – výkon dílny podle
- * praxe `skill` (crafts.md – Učení řemesla) a tempo tavby `smeltRate` (sám kovář polovina).
+ * praxe `skill` (crafts.md – Učení řemesla), tempo tavby `smeltRate` (sám kovář polovina) a ruda
+ * rudiště `smeltFactor` (krevel – méně rudy v peci na kg houby, `dugMaterialFactor`).
  */
-export function ironWorkManDays(deficit: IronDeficit, skill: number, smeltRate: number): number {
+export function ironWorkManDays(
+  deficit: IronDeficit,
+  skill: number,
+  smeltRate: number,
+  smeltFactor = 1,
+): number {
   const s = Math.max(EPSILON, skill);
   return (
     (deficit.forgeKg * FORGE.manDaysPerKg) / s +
     (deficit.barsKg * REFINE.manDaysPerKg) / s +
-    (deficit.bloomKg * SMELT.manDaysPerKg) / (s * Math.max(EPSILON, smeltRate))
+    (deficit.bloomKg * SMELT.manDaysPerKg * smeltFactor) / (s * Math.max(EPSILON, smeltRate))
   );
 }
 
-/** Uhlí celého řetězu, který kovárnám chybí (kg). */
-export function ironDeficitCharcoalKg(deficit: IronDeficit): number {
+/** Uhlí celého řetězu, který kovárnám chybí (kg; tavba × ruda rudiště `smeltFactor`). */
+export function ironDeficitCharcoalKg(deficit: IronDeficit, smeltFactor = 1): number {
   return (
     deficit.forgeKg * FORGE.charcoalKgPerKg +
     deficit.barsKg * REFINE.charcoalKgPerKg +
-    deficit.bloomKg * SMELT.charcoalKgPerKg
+    deficit.bloomKg * SMELT.charcoalKgPerKg * smeltFactor
   );
 }
 
@@ -215,22 +221,25 @@ export function refineStep(input: IronStepInput & { wantedKg: number; bloomKg: n
 
 /**
  * Tavba v redukční peci (kg houby): nejvýš `wantedKg`, kolik dovolí práce (s měchařem celé tempo,
- * sám kovář `rate` – polovina), ruda a uhlí.
+ * sám kovář `rate` – polovina), ruda a uhlí. Krevel (`factor` – PREMIUM_EFFECTS.richOre) vydá na kg
+ * houby méně rudy v peci a tavba stojí úměrně méně práce a uhlí (production-chains.md – Kovář).
  */
 export function smeltStep(
-  input: IronStepInput & { wantedKg: number; oreKg: number; rate: number },
+  input: IronStepInput & { wantedKg: number; oreKg: number; rate: number; factor?: number },
 ): IronStep {
-  const perKg = SMELT.manDaysPerKg / Math.max(EPSILON, input.skill * input.rate);
+  const factor = input.factor ?? 1;
+  const perKg = (SMELT.manDaysPerKg * factor) / Math.max(EPSILON, input.skill * input.rate);
+  const charcoalPerKg = SMELT.charcoalKgPerKg * factor;
   const kg = Math.max(
     0,
     Math.min(
       input.wantedKg,
       input.labor / perKg,
-      input.oreKg / SMELT.oreKgPerKg,
-      input.charcoalKg / SMELT.charcoalKgPerKg,
+      input.oreKg / (SMELT.oreKgPerKg * factor),
+      input.charcoalKg / charcoalPerKg,
     ),
   );
-  return { kg, labor: kg * perKg, charcoalKg: kg * SMELT.charcoalKgPerKg };
+  return { kg, labor: kg * perKg, charcoalKg: kg * charcoalPerKg };
 }
 
 /** Zásoba nástrojů z doby před hřivnami (crafts.md – zásoba `toolsKg`). */

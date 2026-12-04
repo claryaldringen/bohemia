@@ -20,8 +20,9 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   a meandru mínus dny povodně; bez objížďky ve výřezu 0). Čísla `PREMIUM_VALUE` (cíl `targetKg`
   = medián nivy) a `ASSET_VALUE` (hodnota jednotky velikosti assetu a meze velikosti `sizes`;
   roky od startu světa podle toho, od kdy asset hra opravdu využívá – lom od roštové hradby
-  `FORTIFICATIONS.wallFromYear.crib`, hluboké zlato od roku 1100, ruda a hlína od začátku: hřivny
-  a keramika na prodej čistě podle pravidel kováře a hrnčíře – `IRON_BAR_NET_KG`, `POTTERY_NET_KG`);
+  `FORTIFICATIONS.wallFromYear.crib`, hluboké zlato od roku 1100, ruda a hlína od začátku: ruda
+  jako úspora tavby krevelu proti bahenní rudě na kg hřiven × hřivny, které ves sama zpracuje –
+  `RICH_ORE_SAVING_KG`, keramika na prodej čistě podle pravidel hrnčíře – `POTTERY_NET_KG`);
   `assetValue(asset, size)` před položením, `placedAssetsValue(l)` po něm (brtě a náplavy podle
   skutečně položených, honitba podle lesa honitby `huntForestHa`, černozem je už v půdě, obchodní
   stezka v obchodu `mapValue.trade`). Čísla

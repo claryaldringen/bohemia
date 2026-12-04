@@ -243,12 +243,16 @@ export const ASSET_VALUE = {
     fromYear: FORTIFICATIONS.wallFromYear.crib - WORLD_FIRST_YEAR,
   },
   /**
-   * Bohatá ruda: ročně `barsKgPerYear` hřiven na prodej od začátku – hřivny jsou zboží od začátku
-   * a kupují je kováři a kupci (Martin 4. 12. 2026: „Hřivna je polotovar. … Akorát se může
-   * rozhodnout, že je pro něj výhodnější nakoupit hřivny od jiného kováře nebo od kupce, než si
-   * vyrábět vlastní“); čistě za kg podle pravidel kováře (`IRON_BAR_NET_KG`).
+   * Bohatá ruda (krevel): ročně `barsKgPerYear` hřiven, které ves sama zpracuje, od začátku – za kg
+   * úspora tavby z krevelu proti bahenní rudě (`RICH_ORE_SAVING_KG`). Kg hřiven: vybavení Vlkova
+   * (34 lidí) – kovář vykoval ≈ 70 kg nástrojů za dva roky (crafts.md – Vlkov – před a po) = 35 kg
+   * nástrojů ročně × 1,2 kg hřiven (`IRON.barsPerToolKg`); kování vozů (3 kg na dvoukolák za
+   * 10 let – `CART_IRON`, `CARTS.lifespanYears`) je pod 1 kg. Prodej hřiven sousedním kovářům se
+   * nepočítá: kovář z bahenní rudy koupí, jen když ušetří víc (≈ 11,2 čd na kg – tavba, uhlí, ruda)
+   * než platba 45 kg obilí – v typické vsi (≈ 0,47 čd na kg obilí) ≈ 21 čd, tedy jen ves
+   * s levným obilím (návrh Clauda; T2g 4. 12. 2026).
    */
-  ironOre: { barsKgPerYear: 100 },
+  ironOre: { barsKgPerYear: 42 },
   /**
    * Dobrá hlína: ročně `potteryKgPerYear` keramiky na prodej od začátku (keramika je zboží od
    * začátku, `TRADE_GOOD_VALUES.pottery`), čistě za kg podle pravidel hrnčíře (`POTTERY_NET_KG`).
@@ -292,24 +296,24 @@ const QUARRY_KG = streamFrom(
   ASSET_VALUE.quarry.fromYear,
 );
 /**
- * Kg hřiven na prodej čistě v kg obilí podle pravidel kováře (crafts.md – Kovář; `IRON`,
- * `CRAFT_PRODUCTION`, iron-rates.ts): hřivna (`TRADE_GOOD_VALUES.ironBars` 45) − tavba a překování
- * (podíly `IRON.labor` kování 10 čd na kg nástrojů, ≈ 7,1 čd na kg hřiven) − uhlí (≈ 39,6 kg po
- * `TRADE_GOOD_VALUES.charcoal`) − kopání bohaté rudy (`PREMIUM_EFFECTS.richOre` × 6,7 kg na kg
- * hřiven, `SMITH_SUPPLY.oreKgPerManDay`) ≈ 10 kg. Měchař (syn od 10) se nepočítá.
+ * Úspora vsi s krevelem proti bahenní rudě na kg hřiven v kg obilí (crafts.md – Kovář – houba,
+ * hřivny a vybavení; Martin 4. 12. 2026 – bahenní ruda 15 %, krevel 37 %, práce a uhlí tavby podle
+ * rudy v peci): na kg hřiven 1,67 kg houby, tavba z krevelu ušetří (1 − `PREMIUM_EFFECTS.richOre`)
+ * = 60 % práce tavby (3 čd na kg houby), uhlí (20 kg – pálení `CRAFT_PRODUCTION.charcoalKgPerManDay`)
+ * a kopání rudy (6,67 kg – `SMITH_SUPPLY.oreKgPerManDay`) ≈ 5,1 čd × `KG_PER_MAN_DAY` ≈ 10,8 kg.
+ * Měchař (syn od 10) se nepočítá.
  */
-export const IRON_BAR_NET_KG = ((): number => {
+export const RICH_ORE_SAVING_KG = ((): number => {
   const bloomPerBar = 1 / IRON.barsPerBloomKg;
-  const toolDays = CRAFT_PRODUCTION.toolManDaysPerKg / IRON.barsPerToolKg;
-  const toolCharcoal = CRAFT_PRODUCTION.toolCharcoalKgPerKg / IRON.barsPerToolKg;
-  const manDays = toolDays * (IRON.labor.smelt + IRON.labor.refine);
-  const charcoalKg = toolCharcoal * (IRON.charcoal.smelt + IRON.charcoal.refine);
-  const oreKg = (bloomPerBar / IRON.bloomPerOreKg) * PREMIUM_EFFECTS.richOre;
-  return (
-    TRADE_GOOD_VALUES.ironBars.valueKg -
-    (manDays + oreKg / SMITH_SUPPLY.oreKgPerManDay) * KG_PER_MAN_DAY -
-    charcoalKg * TRADE_GOOD_VALUES.charcoal.valueKg
-  );
+  const bloomPerTool = IRON.barsPerToolKg / IRON.barsPerBloomKg;
+  const smeltDays = (CRAFT_PRODUCTION.toolManDaysPerKg * IRON.labor.smelt) / bloomPerTool;
+  const smeltCharcoal = (CRAFT_PRODUCTION.toolCharcoalKgPerKg * IRON.charcoal.smelt) / bloomPerTool;
+  const oreKg = 1 / IRON.bloomPerOreKg;
+  const perBloomDays =
+    smeltDays +
+    smeltCharcoal / CRAFT_PRODUCTION.charcoalKgPerManDay +
+    oreKg / SMITH_SUPPLY.oreKgPerManDay;
+  return bloomPerBar * (1 - PREMIUM_EFFECTS.richOre) * perBloomDays * KG_PER_MAN_DAY;
 })();
 /**
  * Kg keramiky na prodej čistě v kg obilí podle pravidel hrnčíře (crafts.md – Výroba, Hlína
@@ -323,7 +327,7 @@ export const POTTERY_NET_KG =
     (CLAY.kgPerPotteryKg * PREMIUM_EFFECTS.fineClay) / CLAY.kgPerManDay) *
     KG_PER_MAN_DAY -
   TRADE_GOOD_VALUES.logs.valueKg / CRAFT_PRODUCTION.potteryKgPerTree;
-const IRON_KG = ASSET_VALUE.ironOre.barsKgPerYear * IRON_BAR_NET_KG;
+const IRON_KG = ASSET_VALUE.ironOre.barsKgPerYear * RICH_ORE_SAVING_KG;
 const CLAY_KG = ASSET_VALUE.clay.potteryKgPerYear * POTTERY_NET_KG;
 
 /** Hodnota jednotky velikosti assetu (kg obilí za rok s vahou času). */

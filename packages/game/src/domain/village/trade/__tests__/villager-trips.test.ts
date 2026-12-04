@@ -9,7 +9,8 @@ import {
   craftTargets,
   smithBarsTargetKg,
 } from '../../crafts/crafts';
-import { CARPENTRY, CRAFT_BUYING, MARKET, SEED_RESERVE } from '../../rules';
+import { CARPENTRY, CRAFT_BUYING, MARKET, PREMIUM_EFFECTS, SEED_RESERVE } from '../../rules';
+import { barsSavedManDaysPerKg } from '../../crafts/iron-rates';
 import { toolEquipmentKg, toolNeedKg } from '../../crafts/iron';
 import { reservedSeedKg } from '../../fields/seed';
 import { seedShortKg } from '../../fields/seed-reserve';
@@ -525,6 +526,22 @@ describe('vesničané na trhu – hřivny pro vlastního kováře 15. 11. (Marti
     expect(bars).toBeLessThanOrEqual(smithBarsTargetKg(s, NOV15) + 1e-9);
     expect((trips[0]!.give.grain ?? 0) + (trips[0]!.give.legumes ?? 0)).toBeGreaterThan(0);
     expect(marketTrips(stepped(s, NOV14))).toEqual([]);
+  });
+
+  it('kovář na krevelu hřivny nekupuje – tavba z krevelu ušetří méně než platba (Martin 4. 12. 2026)', () => {
+    // bahenní ruda 15 %: koupí ušetří ≈ 11,2 čd na kg hřiven, krevel 37 %: ≈ 6,1 čd – méně než platba a nosiči
+    expect(barsSavedManDaysPerKg()).toBeCloseTo(11.23, 2);
+    expect(barsSavedManDaysPerKg(PREMIUM_EFFECTS.richOre)).toBeCloseTo(6.12, 2);
+    const s = smithVillage();
+    s.dwellings.find((d) => d.id === 711)!.workshop!.oreSite = {
+      x: 0,
+      z: 0,
+      minedKg: 0,
+      day: NOV14,
+      walkM: 0,
+      rich: true,
+    };
+    expect(marketTrips(stepped(s, NOV15))).toEqual([]);
   });
 
   it('hřivny do zásoby má – nekupuje; Lhota u vsi sama hřivny objednala – k ní nejede', () => {

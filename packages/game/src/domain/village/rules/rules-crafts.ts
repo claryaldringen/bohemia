@@ -87,7 +87,9 @@ export const CHARCOAL_KILN = {
  *   obdobích 30 dní; než se nasbírá rok, doplní ji odhad z opotřebení nástrojů,
  * - `cycles` – doba cyklu milíře uhlíře = průměr posledních 3 cyklů (od výběru buků po vypálení),
  * - `reserveDays` – rezerva: uhlíř začne další milíř, jakmile uhlí v milířích a u kovářů stačí jen
- *   na dobu cyklu + 15 dní; kovář jde pro uhlí, jakmile mu zásoba vystačí jen na cestu + 15 dní,
+ *   na dobu cyklu + 20 dní; kovář jde pro uhlí, jakmile mu zásoba vystačí jen na cestu + 20 dní
+ *   (dřív 15 – s bahenní rudou 15 % kovář bez dřevěného nářadí čekal na konci cyklu 8 dní, druhý
+ *   cyklus milíře je o ≈ 26 dní delší než první; markets.md – Rozhodnutí plánu 1, bod 7),
  * - `fetchDays` – kovář donese uhlí na 60 dní kování (při změřené spotřebě; dřív 30 dní na plný
  *   úvazek – cesty pro uhlí tak nejsou zbytečně časté), nejvýš kolik v milíři je,
  * - `maxKilns` – najednou smí stát dva milíře: jeden se rozebírá, druhý se připravuje nebo pálí,
@@ -98,7 +100,7 @@ export const CHARCOAL_BALANCE = {
   windowDays: 365,
   bucketDays: 30,
   cycles: 3,
-  reserveDays: 15,
+  reserveDays: 20,
   fetchDays: 60,
   maxKilns: 2,
   remnantYears: 10,
@@ -180,8 +182,8 @@ export const CHARCOAL_POLE = { sonFromAge: 12 } as const;
  * syny, pošle pro uhlí jeho/je. Taky musí někam chodit kopat rudu.“; rudu kopou synové od 14 let
  * – Martin; uhlí od 14. 11. 2026 nese uhlíř na tyči – CHARCOAL_POLE; ostatní čísla návrh Clauda
  * podle rešerše research/2026-10-20-bog-ore.md – většinou odhad, primární práce neověřené):
- * - ruda na kg nástrojů (8 kg – odhad 4–9 kg) plyne z řetězu tavby IRON (production-chains.md –
- *   Kovář): ruda → houba → hřivny → nástroje,
+ * - ruda na kg nástrojů (≈ 13,3 kg bahenní rudy, z krevelu ≈ 5,3 kg – dřív 8 kg) plyne z řetězu
+ *   tavby IRON (production-chains.md – Kovář): ruda → houba → hřivny → nástroje,
  * - `oreKgPerManDay` – vykopání, praní a pražení 60 kg rudy za člověkoden (odhad 40–100 kg –
  *   zdroj nenalezen), k tomu přirážka za chůzi na rudiště jako u lesního milíře (DISTANCE),
  * - `basketKg` – koš uhlí 15 kg (≈ 60 l – objem, jako CART_JOBS.charcoal), koš rudy 25 kg (váha,
@@ -213,12 +215,15 @@ export const SMITH_SUPPLY = {
  * rudu. Pak vytaví železnou houbu v redukční peci za pomocí ručního měchadla, houbu překove
  * v železnou hřivnu/hřivny, ze kterých může vyrábět nástroje nebo mohou jít na obchod.“, „V liště
  * jenom hřivny“; čísla návrh Clauda podle rešerše research/2026-10-20-production-chains.md – Kovář):
- * - `bloomPerOreKg` – z kg pražené bahenní rudy 0,25 kg železné houby (pokusy s bahenní rudou
- *   10–35 %, Owens 24 %, Wareham obvykle 25–35 %),
+ * - `bloomPerOreKg` – z kg pražené bahenní rudy 0,15 kg železné houby (Martin 4. 12. 2026:
+ *   „Výtěžnost bahenní rudy byla 10 - 20%, výtěžnost krevelu byla 30 - 45%“ – střed, na návrh Clauda
+ *   „ano“; dřív 0,25 podle pokusů 10–35 %); práce a uhlí tavby na kg houby (`labor.smelt`,
+ *   `charcoal.smelt`) jsou u bahenní rudy beze změny – víc rudy zdraží jen kopání a nošení; krevel
+ *   prémiové krajiny vydá víc a taví se úměrně rudě v peci (PREMIUM_EFFECTS.richOre),
  * - `barsPerBloomKg` – z kg houby 0,6 kg hřiven (struska ven při překování; Sauder a Williams 2002:
  *   houba → sochor 63 %),
- * - `barsPerToolKg` – na kg nástrojů 1,2 kg hřiven (odpad při kování) – celkem 1,2 ÷ 0,6 ÷ 0,25 =
- *   8 kg rudy na kg nástrojů jako dřív (crafts.md – Uhlí a ruda kováře),
+ * - `barsPerToolKg` – na kg nástrojů 1,2 kg hřiven (odpad při kování) – celkem 1,2 ÷ 0,6 ÷ 0,15 ≈
+ *   13,3 kg bahenní rudy na kg nástrojů (crafts.md – Uhlí a ruda kováře; s výtěžkem 0,25 bylo 8),
  * - `labor`, `charcoal` – rozdělení dnešní ceny kování (CRAFT_PRODUCTION – 10 čd a 50 kg uhlí na kg
  *   nástrojů) na tavbu v redukční peci, překování houby na hřivny a kování nástrojů z hřiven,
  * - `aloneRate` – u tavby šlape měch druhý člověk: dospělý z domácnosti kováře, nebo syn od
@@ -227,7 +232,7 @@ export const SMITH_SUPPLY = {
  *   za rok – CRAFT_NEEDS.toolWearPerYear), z ní se prodává; přebytky navíc netaví.
  */
 export const IRON = {
-  bloomPerOreKg: 0.25,
+  bloomPerOreKg: 0.15,
   barsPerBloomKg: 0.6,
   barsPerToolKg: 1.2,
   labor: { smelt: 0.6, refine: 0.25, forge: 0.15 },

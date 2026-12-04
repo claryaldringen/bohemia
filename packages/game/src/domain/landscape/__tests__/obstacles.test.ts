@@ -289,8 +289,11 @@ describe('lužní les a doubravy – vrstva překážek říční nivy', () => {
   // má lom, jeho skalní stěna a suť mění vrstvu překážek. Přepsaný 4. 12. 2026 (T2f) – hodnota
   // assetů od roku, kdy je hra opravdu využívá (premium-landscapes.md – Dorovnání assety): směs
   // ruda 2,5 a lom 0,5 místo lomu 2, zlata a hlíny – menší stěna lomu a suť mění vrstvu překážek.
+  // Přepsaný 4. 12. 2026 (T2g) – ruda jako úspora tavby krevelu (Martin: „Výtěžnost bahenní rudy
+  // byla 10 - 20%, výtěžnost krevelu byla 30 - 45%“), jednotka 455 místo 1 008: směs ruda 2,5,
+  // lom 2, hluboké zlato a brtě 8 – větší stěna lomu, suť a brtě mění vrstvu překážek.
   it('zlatý otisk (výřez brod, seed 1)', () => {
-    expect(layerHash(layer)).toBe('66534:34a7f789');
+    expect(layerHash(layer)).toBe('66352:d060cdb7');
   });
 
   it('jen duby, jilmy a topoly; u vody hlavně topoly a jilmy, vnitřek lesa duby', () => {

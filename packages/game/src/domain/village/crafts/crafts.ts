@@ -424,8 +424,21 @@ function smithRests(
   labor: Pick<WorkshopLabor, 'craft' | 'skill'>,
   deficit: IronDeficit,
 ): boolean {
-  const work = ironWorkManDays(deficit, labor.skill, smeltRate(smithBellows(state, smithId, day)));
+  const rate = smeltRate(smithBellows(state, smithId, day));
+  const work = ironWorkManDays(deficit, labor.skill, rate, smithOreFactor(state, smithId));
   return work <= EPSILON || work + EPSILON < labor.craft;
+}
+
+/**
+ * Ruda rudiště kovárny `smithId` na kg houby proti bahenní rudě (`dugMaterialFactor` – krevel
+ * prémiové krajiny 0,4, jinak 1); bez `smithId` první obývaná kovárna vsi (odhad uhlí vsi).
+ */
+export function smithOreFactor(state: VillageState, smithId?: number): number {
+  const smith =
+    smithId === undefined
+      ? occupiedWorkshops(state, 'smith')[0]
+      : state.dwellings.find((d) => d.id === smithId);
+  return dugMaterialFactor(smith?.workshop?.oreSite, 'ore');
 }
 
 /**
@@ -470,7 +483,7 @@ export function smithsCharcoalPerYear(
     ) * DAYS_PER_YEAR;
   const wearPerYear =
     toolNeedKg(state, day) * CRAFT_NEEDS.toolWearPerYear * CRAFT_PRODUCTION.toolCharcoalKgPerKg;
-  const missing = ironDeficitCharcoalKg(smithIronDeficit(state, day));
+  const missing = ironDeficitCharcoalKg(smithIronDeficit(state, day), smithOreFactor(state));
   return Math.min(fullTime, wearPerYear + missing);
 }
 
@@ -1294,10 +1307,9 @@ function workSmith(
     landscape,
     obstacles,
     batchDays: SMITH_SUPPLY.oreBatchDays,
-    // bohatá ruda prémiové krajiny – méně rudy na kg houby (premium-landscapes.md)
-    needKg: smelting
-      ? (l) => smeltOreKg(l) * rate * dugMaterialFactor(workshop.oreSite, 'ore')
-      : () => 0,
+    // za den se v peci protaví stejně rudy – krevel prémiové krajiny vydá víc houby (tavba podle
+    // rudy v peci – production-chains.md, Kovář)
+    needKg: smelting ? (l) => smeltOreKg(l) * rate : () => 0,
     ...(oreCart ? { cart: oreCart } : {}),
     ...(cartBatch ? { cartBatch: (site: OreSite) => cartBatch(dwelling, site, 'ore') } : {}),
   });
@@ -1308,9 +1320,9 @@ function workSmith(
   fetch.push(...dugFetchEntries(state, dwelling.id, day, 'ore', ore));
   // 4. tavba v redukční peci
   const oreKg = workshop.oreKg ?? 0;
-  // tavba počítá rudu v kg obyčejné rudy – bohatá ruda vydá na kg houby víc
+  // krevel (bohatá ruda) vydá na kg houby 0,4× rudy, práce i uhlí (premium-landscapes.md)
   const oreFactor = dugMaterialFactor(workshop.oreSite, 'ore');
-  const smeltInput = { skill, wantedKg: deficit.bloomKg, oreKg: oreKg / oreFactor, rate };
+  const smeltInput = { skill, wantedKg: deficit.bloomKg, oreKg, rate, factor: oreFactor };
   const smelt = smeltStep({ ...smeltInput, labor: left, charcoalKg: stocks.charcoalKg });
   want.smelt = smeltStep({ ...smeltInput, labor: wantLeft, charcoalKg: Infinity }).charcoalKg;
   if (smelt.kg > EPSILON) {

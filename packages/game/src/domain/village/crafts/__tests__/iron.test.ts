@@ -116,13 +116,14 @@ function craftDay(s: VillageState): void {
 }
 
 describe('ceny kroků řetězu (production-chains.md – Kovář)', () => {
-  it('tavba, překování a kování dají dohromady dnešní cenu kování – 10 čd, 50 kg uhlí, 8 kg rudy', () => {
+  it('tavba, překování a kování dají dohromady dnešní cenu kování – 10 čd, 50 kg uhlí, ≈ 13,3 kg bahenní rudy', () => {
     // na kg nástrojů 1,2 kg hřiven z 2 kg houby
     const bloom = IRON.barsPerToolKg / IRON.barsPerBloomKg;
     expect(bloom).toBe(2);
     expect(SMELT.manDaysPerKg).toBeCloseTo(3, 12);
     expect(SMELT.charcoalKgPerKg).toBeCloseTo(20, 12);
-    expect(SMELT.oreKgPerKg).toBe(4);
+    // bahenní ruda 15 % (Martin 4. 12. 2026: „Výtěžnost bahenní rudy byla 10 - 20%“)
+    expect(SMELT.oreKgPerKg).toBeCloseTo(1 / 0.15, 12);
     expect(REFINE.bloomKgPerKg).toBeCloseTo(1 / 0.6, 12);
     expect(FORGE.barsKgPerKg).toBe(1.2);
     const labor =
@@ -136,7 +137,7 @@ describe('ceny kroků řetězu (production-chains.md – Kovář)', () => {
     // podíly: tavba 60 % práce a 80 % uhlí, překování 25 % a 15 %, kování 15 % a 5 %
     expect((bloom * SMELT.manDaysPerKg) / labor).toBeCloseTo(0.6, 9);
     expect((IRON.barsPerToolKg * REFINE.charcoalKgPerKg) / charcoal).toBeCloseTo(0.15, 9);
-    expect(ORE_KG_PER_TOOL_KG).toBeCloseTo(8, 12);
+    expect(ORE_KG_PER_TOOL_KG).toBeCloseTo(40 / 3, 12);
   });
 });
 
@@ -149,7 +150,7 @@ describe('řetěz kovárny – ruda a uhlí → houba → hřivny → vybavení'
     craftDay(s);
     expect(smithOf(s).activity).toBe('smelting');
     expect(s.crafts!.bloomKg).toBeCloseTo(labor / SMELT.manDaysPerKg, 9);
-    expect(smithOf(s).oreKg).toBeCloseTo(500 - s.crafts!.bloomKg! * 4, 9);
+    expect(smithOf(s).oreKg).toBeCloseTo(500 - s.crafts!.bloomKg! * SMELT.oreKgPerKg, 9);
     expect(s.crafts!.charcoalKg).toBeCloseTo(10_000 - s.crafts!.bloomKg! * 20, 9);
   });
 
