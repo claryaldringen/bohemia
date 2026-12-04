@@ -271,7 +271,8 @@ tokem (tak je to třeba v tom Krumlově). Součástí bude i brod přes řeku (p
 kudy vede obchodní stezka.“ Název: Martin 1. 12. 2026 – „Skalní meandr zní dobře.“ Čísla návrh Clauda. Niva je nížinná podoba (Libice,
 Mikulčice), tohle podoba z pahorkatiny – řeka zaříznutá do hlubokého údolí a hrad na skále v ohybu.
 Typ je na kostře ve stejném místě jako brod pod vyvýšeninou (výřez s řekou a stezkou přes brod).
-Jestli vyvýšeninu nad brodem nahradí: Martin 30. 11. 2026 „Asi ano, ale to dořešíme až později“.
+~~Jestli vyvýšeninu nad brodem nahradí: Martin 30. 11. 2026 „Asi ano, ale to dořešíme až později“.~~
+Vyvýšenina nad brodem jako typ zanikla 2. 12. 2026 (Martin: „Považujme za prémiové ty 4 typy“).
 
 - **Údolí a meandry** – řeka kostry se zařezává do pahorkatiny v údolí 40–80 m hlubokém a stáčí se
   do 3–5 meandrů (zaklesnuté meandry); svahy zalesněné, na vnější straně ohybů vysoké skalní
