@@ -107,7 +107,7 @@ obchodníkům se do hry dostanou mince - obchodníci jimi budou platit za zbož�
 6. **Cizí kupci:** karavany jezdí po dálkových obchodních stezkách kostry světa (world-skeleton.md) několikrát do roka;
    v každé vsi u stezky stojí den, kde se schází víc obchodníků, déle (Martin). Na mapách podél stezky smějí vznikat vsi
    synů i dalších hráčů (Martin „ok“). Kupec je tržní den ve vsi u stezky podle plánu, který je čistá funkce seedu světa,
-   úseku stezky a roku (návrh Clauda) – ne putující karavana, kterou by svět posouval. (S mýtem karavany jezdí po cestách – Mýto a cesty karavan, 2. 12. 2026.) Kupují zlato (přes šperkaře dráž – gold.md; po plánu 6
+   úseku stezky a roku (návrh Clauda) – ne putující karavana, kterou by svět posouval. (S mýtem karavany jezdí po cestách – Mýto a cesty karavan, 2. 12. 2026; od 4. 12. 2026 dálkové karavany z cizích zemí napříč světem a kupci ve vsi jen z karavan, které jí projedou – Mýto a cesty karavan, Dálkové karavany.) Kupují zlato (přes šperkaře dráž – gold.md; po plánu 6
    první v seznamu, 1 000 g, měšec 60 mincí se nemění), med, vosk, kožešiny a pohanské zajatce; prodávají meče, kroužkové košile a helmy (Martin); platí a berou mince.
    **Zlato (plán 6, návrh Clauda – [gold.md](gold.md), Rozhodnutí plánu 6):** zlato se na trhu mění za mince 1:1 i s hostitelem, který mince má (kov za kov, ne útrata); objednanou zbroj hostitel kupcům doplatí napřed mincemi, pak i zlatem; hladina se počítá jen z mincí.
 7. **Otroci:** zajatý pohan je od zajetí veden jako otrok a prodat ho jde kdykoli (Martin); zajatého křesťana jde usadit
@@ -314,15 +314,69 @@ hned po dořešení krajin“. Mýto je část hodnoty mapy pro kalibraci prémi
   týž den, objížďka proto vede přes brod v jiném kraji (Martin 2. 12. 2026: „Přes jiný brod,
   případně časem přes most až je zavedem“); karavana zvolí, co je levnější – počkat, až voda
   opadne, nebo objet (návrh Clauda). Mosty později.
-- **Karavany jezdí po cestách** (návrh Clauda – plyne z pravidel výš): dnešní kupci jsou tržní
-  den ve vsi u stezky podle plánu ze seedu (Pravidla, bod 6); s mýtem karavana jede po síti stezek
-  kostry od kraje světa ke kraji, vybírá nejlevnější cestu (dny a mýta, která zná) a staví na
-  trzích u cesty. Mýto, kvůli kterému se otočila, si pamatuje. Počet karavan, odkud a kam jezdí
-  – čísla návrh Clauda, doplní se.
+- **Karavany jezdí po cestách** (návrh Clauda 2. 12. 2026 – plyne z pravidel výš): s mýtem karavana
+  jede po síti stezek kostry, vybírá nejlevnější cestu (dny a mýta, která zná) a staví na trzích
+  u cesty. Odkud a kam rozhodl Martin 4. 12. 2026 – Dálkové karavany níž.
+- **Mýto z doslechu** (Martin 4. 12. 2026 na doporučení „kupci znají mýto, které na té mapě
+  naposled zaplatili nebo kvůli kterému se otočili (všichni kupci si ho řeknou); změnu pozná až
+  první karavana na místě – ta se může otočit, další jedou objížďkou rovnou“: „Ano“).
+- **Kdo mýto vybírá** (Martin 4. 12. 2026 na doporučení „nejstarší živá ves na mapě; mapa bez
+  živé vsi – karavana projede zdarma jako mapou bez hráče“: „Ano“).
+- **Za povodně se karavaně zavřou všechny brody, i přes potok** – plyne z Martina 4. 12. 2026:
+  „Žádné stávající vsi neexistují. Karavana projíždí krajinou bez ohledu na to, jestli na ní něco
+  je. Vodní toky logicky překonává na brodech, pokud nemá možnost mostu.“ a z 2. 12. 2026 („v
+  průběhu jakýchkoliv povodní jsou brody na mapě neprůchodzí“). Potoky mapy bez hráče hra zjistí
+  z její krajiny, až když tam karavana za povodně dojede (návrh Clauda).
+- **Vyšlapaná cesta a rychlost** (Martin 4. 12. 2026): „není to stezka, ale spíš trasa,
+  repsektive vyšlapaná cesta, protože tamtudy chodí karavany od nepaměti. Bude jen jen na hráči
+  zdali ji na své mapě vylepší až na vozovou cestu, čímž karavany zrychlí“; „Karavana se nijak
+  neliší od lidí a vozů ve vsi“ – přes mapu jede rychlostí vozů ve vsi podle druhu cesty, bez
+  vlastního koeficientu. Karavana jede **s vozy** (Martin 4. 12. 2026 na „jede karavana se soumary,
+  nebo s vozy?“: „Vozy“). Nová ves na stezce začíná vyšlapanou cestou (Martin 4. 12. 2026: „Žádné
+  stávající vsi neexistují…“ – svět začíná prázdný, nic se nepřevádí).
+
 - **Karavana jí** (Martin 2. 12. 2026: „Ještě tam přidej, že karavana a její zvířata musí něco
   jíst“): lidé karavany jedí obilí a zvířata seno a oves jako ve vsi; cena dne cesty (i čekání
   u zatopeného brodu) je jídlo lidí a krmení zvířat. Jídlo a krmení karavana kupuje na trzích
   u cesty – ves u stezky jí prodá obilí a seno (návrh Clauda).
+
+### Dálkové karavany (Martin 4. 12. 2026)
+
+- **Dálkově přes mnoho úseků** (Martin 4. 12. 2026 na „jezdí karavana jen svůj úsek mezi dvěma
+  rozcestími, nebo dálkově přes mnoho úseků?“: „Dálkově přes mnoho úseků“).
+- **Z cizích zemí za hranicí světa** (Martin 4. 12. 2026 na „z rozcestí k náhodným cílům, nebo mezi
+  pevnými velkými tržišti?“: „Druhá - dává to i větší smysl ať už z historického hlediska nebo
+  kvůli průsmykům“; upřesnění: „Představuju si to tak, že karavany budou vyjíždět z nějakých míst
+  mimo kostru světa (jako byly v minulosti třeba Řezno, Norimberk, Salzburk, Vídeň, Prešpurk,
+  jantarová stezka apod.), projedou některým z průsmyků a budou se zastavovat v každé vsi na
+  trase“; na shrnutí – karavana vjede do světa průsmykem, napříč světem jede po stezkách
+  k jinému průsmyku a ven a zastaví v každé vsi na trase: „Ano“).
+- **Bez jmen** (Martin 4. 12. 2026: „Nebudeme to pojmenovávat. Zbytečně by nám to zkomplikovalo
+  mapu světa. Karavana prostě do světa některým z průsmyků vejde a jiným ho upustí“).
+- **Brány jsou hraniční průsmyky** – svět je zatím ohraničený ([kostra světa](world-skeleton.md) –
+  Hranice světa; Martin 4. 12. 2026: „Zatím a“) a průsmyk na hranici je všude, kde stezka kostry
+  hranici přechází, ≈ 30 míst (Martin 4. 12. 2026: „ale prémiová krajina průsmyk je přesně
+  o tomhle. Proto byla navržena“; na návrh „průsmyk na hranici všude, kde stezka kostry hranici
+  přechází (≈ 30 míst při hranici 100 map od středu); ≈ 100 karavan ročně vjede náhodným
+  průsmykem a vyjede jiným“: „Ano“).
+- **≈ 100 karavan ročně** (`CARAVANS.perYear`), každá v náhodný den vjede náhodným hraničním
+  průsmykem a vyjede jiným; los ze seedu světa a roku (návrh Clauda). Jede nejlevnější cestou po
+  stezkách uvnitř hranice – za hranicí ne (návrh Clauda).
+- **Objížďka hraničního průsmyku** (návrh Clauda, otázka pro Martina): karavana, které je mýto
+  hraničního průsmyku drahé, se vrátí a vjede (vyjede) sousedním hraničním průsmykem; cesta za
+  hranicí podél ní se počítá jako vyšlapaná cesta, den na mapu. Mýto tam smí být nejvýš cena
+  téhle cesty.
+- **Kupci ve vsi jen z karavan** (návrh Clauda – plyne z „budou se zastavovat v každé vsi na
+  trase“): dnešní kupci 4× ročně v každé vsi u stezky (Rozhodnutí plánu 4, bod 5) skončí; ves
+  dostane kupce, kdykoli jí projede karavana – tržní den, měšec bez dna, zboží a nákupy jako
+  dnes. **Dopad:** vsi na hlavních trasách napříč světem uvidí kupce častěji, ves na vedlejší
+  stezce (konec stezky, úsek, kudy žádná nejlevnější cesta mezi průsmyky nevede) skoro nikdy –
+  med, vosk, kožešiny, zlato, víno, otroky ani objednanou zbroj tam s kupci neprodá a nekoupí.
+  Nic se nevyrovnává (bylo by to pravidlo navíc); kolik karavan kudy jede, změří plán
+  ([2026-12-04-bridges-toll-caravans.md](../superpowers/plans/2026-12-04-bridges-toll-caravans.md),
+  Úloha 2c).
+- **Mýto v hodnotě mapy** se počítá z toku karavan přes mapu – kolik jich projede a jak dlouhou
+  objížďku by každá měla ([prémiové krajiny](premium-landscapes.md) – Kalibrace, Dálkové karavany).
 
 ## Co se ověří
 

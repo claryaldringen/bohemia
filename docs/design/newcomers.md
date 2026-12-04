@@ -122,7 +122,7 @@ odříznutý navždy.
   skupině**“ – svobodný nováček odříznutou krajinu nemá, je na mapě světa hned.
 - **Kam** (návrh Clauda): volné políčko aspoň 3 políčka od map ostatních hráčů (jako dnes) nejblíž
   mapě kterékoli vsi rodu stejné jazykové skupiny; když v ní ještě nikdo nehraje, jako dnes –
-  nejblíž středu světa.
+  nejblíž středu světa. Jen uvnitř hranice světa (Umístění jen uvnitř hranice níž).
 
 ## Jazyková skupina
 
@@ -137,6 +137,25 @@ odříznutý navždy.
 - Pozvaný si jazyk volí taky (registrace je stejná); na jeho umístění nemá vliv – patří k pánovi
   (návrh Clauda). Když kolem pána není volné políčko, hledá se dál stejným postupem jako dnes.
 - Rozhraní zůstává česky (ne-cíl překlad).
+
+## Umístění jen uvnitř hranice (Martin 4. 12. 2026)
+
+Martin 4. 12. 2026 na „a) brány jsou hranice světa (hráči uvnitř kruhu, ≈ 100 map od středu, za
+průsmyky cizí země), nebo b) svět pokračuje i za branami?“: „Zatím a“ – svět je zatím ohraničený
+([kostra světa](world-skeleton.md) – Hranice světa).
+
+- **Všichni jen uvnitř** (návrh Clauda – plyne z „Zatím a“): pozvaný, nováček po výběru pána,
+  svobodný nováček, přesunutý shluk odříznuté krajiny i ves syna nebo nová ves při stěhování
+  dostanou jen políčko uvnitř hranice. Pravidla odstupů, prstenců a jazykové skupiny výš platí beze
+  změny.
+- **Pán u hranice** (návrh Clauda): když kolem pána není volné políčko uvnitř, hledá se dál po
+  prstencích jen uvnitř – nováček tak může být o kus dál od pána, za hranici ne. Ves syna ve
+  směru za hranici vznikne na nejbližším políčku uvnitř (do 2 prstenců jako dnes), jinak tím
+  směrem odejít nejde.
+- **Hraniční průsmyk:** nováček smí dostat průsmyk na hranici jako jiný prémiový průsmyk (Martin 4. 12. 2026: „ale prémiová krajina průsmyk je přesně o tomhle. Proto byla navržena“) – typ
+  vybírá umístění jako dnes podle zastoupení ve světě.
+- **Plný svět** (návrh Clauda): uvnitř je ≈ 31 000 map; kdyby se nováček nevešel, umístění
+  skončí chybou a hra to ohlásí – posunout hranici je nové rozhodnutí (Martin „Zatím“).
 
 ## Rozhraní (UI jako 0 A.D.)
 
@@ -175,3 +194,4 @@ Návrh Clauda:
 - [Válka](war.md) – ochrana nováčka.
 - [Stěhování](migration.md) – vsi rodu vedle mapy.
 - [Vize](vision.md) – otevřená otázka 10.
+- [Kostra světa](world-skeleton.md) – Hranice světa (umístění jen uvnitř).

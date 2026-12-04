@@ -635,6 +635,13 @@ kombinaci všech tří“ – železná ruda, stavební kámen i zlato).
   než ves v průsmyku má – markets.md, Cizí kupci). Vyrovnat to může mýto za průjezd karavany –
   navrhneme ho hned po dořešení krajin (Martin 30. 11. 2026: „Návrh mýta uděláme hned po dořešení
   krajin“).
+- **Průsmyk jako brána do světa** (Martin 4. 12. 2026: „ale prémiová krajina průsmyk je přesně
+  o tomhle. Proto byla navržena“): svět je zatím ohraničený a průsmyk stojí i na hranici všude, kde
+  stezka kostry hranici přechází – ≈ 30 bran, kudy do světa vjíždějí a odkud vyjíždějí dálkové
+  karavany z cizích zemí (Martin 4. 12. 2026: „Ano“; [kostra světa](world-skeleton.md) – Hranice
+  světa, [obchod](markets.md) – Dálkové karavany). Hráč se tam smí usadit jako na jiném průsmyku;
+  průsmyky uvnitř světa (stezka s dlouhou objížďkou) zůstávají. Krajina je stejná, liší se jen
+  obchod (Kalibrace – Dálkové karavany).
 - **Účinky podle mapy, ne podle typu:** ves čte assety podle prvků, které na mapě jsou (rudiště,
   brtě, lom, zlato, honitba, lužní les a doubravy říční nivy) – stejné pravidlo pak platí pro každý typ, který assety dorovnává.
 
@@ -798,7 +805,8 @@ hradba přes šíji také.
   bez objížďky v okně počítáno 200 map – 98. percentil nalezených objížděk, dřív 40). Den cesty na mapu (`MERCHANTS.daysPerCell`); den karavany
   8 lidí × 0,49 kg obilí + 8 soumarů × 6 kg sena ≈ 7,9 kg obilí. Karavan za rok dnes
   `MERCHANTS.passesPerYear` = 4. Brod zavře povodeň ≈ 57 % let na 3 dny – ztráta ≈ 0,5 % karavan,
-  zanedbatelná.
+  zanedbatelná. **Od 4. 12. 2026 se počet karavan a objížďka počítají z toku dálkových karavan**
+  (Dálkové karavany níž) – čísla v tomto oddílu platí do přeměření.
 
 **Objížďka – průsmyk proti brodu:** síť stezek kostry neví o řece, takže místa průsmyku i brodu
 mají objížďku stejnou – medián 48 map (10.–90. percentil 32–196, 75. percentil 94–112), ≈ 7 %
@@ -819,6 +827,30 @@ mapy, takže průsmyk s delší objížďkou dostane méně assetů; nad cíl u�
 s objížďkou nad ≈ 210 map (≈ 8 % průsmyků, nejdelší nalezená 508 map ≈ 16 t). Čísla průsmyku
 v tabulkách výš i v Dorovnání assety jsou změřená na všech místech stezky (před tímto
 pravidlem); měřicí skript od 2. 12. 2026 bere místa jako hra (`worldSeatSlot`).
+
+**Dálkové karavany – od 4. 12. 2026** (Martin 4. 12. 2026: „Dálkově přes mnoho úseků“; karavany
+z cizích zemí za hranicí světa vjedou hraničním průsmykem, napříč světem jedou k jinému a ven,
+≈ 100 ročně – „Ano“; [obchod](markets.md) – Dálkové karavany). Mění se obchod v hodnotě mapy
+(návrh Clauda – výpočet):
+
+- **Tok karavan přes mapu** ze seedu světa, bez mýt, povodní a vozových cest: všechny dvojice
+  hraničních průsmyků se stejnou vahou (≈ 100 karavan ročně rozdělených mezi ně), každá dvojice
+  nejlevnější cestou po stezkách uvnitř hranice. Mapa ví, kolik karavan ročně jí projede a jak
+  dlouhou objížďku by každá z nich měla (nejlepší jiná cesta mezi jejími branami). Obchod mapy =
+  součet objížděk těch karavan × den karavany (7,9 kg obilí) – místo dnešních 4 karavan × objížďka
+  úseku stezky. Karavana jede s vozy (Martin 4. 12. 2026: „Vozy“), 8 lidí a 8 tažných zvířat –
+  den karavany beze změny.
+- **Dopad:** obchod se soustředí na hlavní trasy napříč světem; mapa na vedlejší stezce (konec
+  stezky, úsek, kudy žádná nejlevnější cesta nevede) má obchod skoro nulový a dorovnání assety jí
+  dá víc assetů. Uložená sídla mají hodnotu z uloženého výřezu – krajina se jim nemění.
+- **Hraniční průsmyk** projede každá karavana, která tou branou vjíždí nebo vyjíždí, a objet ho
+  jde jen sousední branou (otázka pro Martina – [obchod](markets.md), Objížďka hraničního
+  průsmyku) – **může vyjít výrazně nejcennější**. Jen se změří a zapíše jako otázka pro Martina;
+  nic se nevyrovnává.
+- **Přeměří se** 48 map na typ (průsmyk uvnitř, průsmyk na bráně, niva, Skalní meandr, soutok) a
+  cíl dorovnání (medián nivy bez assetů) – plán
+  [2026-12-04-bridges-toll-caravans.md](../superpowers/plans/2026-12-04-bridges-toll-caravans.md),
+  Úloha 4b. Do té doby platí tabulky výš a níž (4 karavany × objížďka úseku).
 
 **Cíl a co chybí** (kg obilí za rok, medián (10.–90. percentil) toho, co mapě chybí do cíle):
 
@@ -858,7 +890,7 @@ pravidlem); měřicí skript od 2. 12. 2026 bere místa jako hra (`worldSeatSlot
 za 40 kg by hradba stála ≈ 4,6 kg na metr ročně a obrana by byla osmkrát větší; (3) hrubá hodnota
 půdy bez práce a les jen jako les, ne budoucí pole; (4) spotřeba dřeva 200 klád ročně (dřevo
 všechny mapy srovná); (5) karavana 8 lidí a 8 soumarů a počet karavan – při 12 ročně (měsíčně)
-se obchod ztrojnásobí; (6) bez objížďky v okně 200 map (dřív 40 – méně než medián objížďky); (7) mokřady a potok vojsko přejde (niva
+se obchod ztrojnásobí – od 4. 12. 2026 s vozy (8 tažných zvířat, Martin: „Vozy“) a ≈ 100 dálkových karavan světa ročně (Dálkové karavany výš); (6) bez objížďky v okně 200 map (dřív 40 – méně než medián objížďky); (7) mokřady a potok vojsko přejde (niva
 chráněná jen řekou); ~~(8) ruda a hlína dnes skoro nic nedorovnají – zvětšit účinek, nebo je
 počítat až s prodejem železa a keramiky~~ – vyřešeno 4. 12. 2026: hřivny a keramika jsou zboží od
 začátku, ruda a hlína se počítají jako jejich prodej od začátku (Dorovnání assety níž).
@@ -1107,6 +1139,8 @@ v práci teprve změří. **Louka do 600 m** = louka do 600 m od místa pro vesn
 - ~~Sdílená mřížka světa a kde začíná nový hráč~~ – hotové (vassalage.md, newcomers.md); otázky
   ke kostře jsou v [world-skeleton.md](world-skeleton.md) – Otevřené otázky.
 - Kdy ve světě přijdou které mechaniky (rok hornictví, lodí, mýta…) – plán pro kalibraci.
+- Hraniční průsmyk – má vyjít cennější než ostatní mapy? Zeptat se nad přeměřením (Kalibrace –
+  Dálkové karavany); do té doby nic nevyrovnávat.
 - ~~**Odříznutý nováček**~~ – rozhodnuto 2. 12. 2026 (Kalibrace – Odříznutý nováček): průměrná
   mapa dorovnaná assety na úroveň nivy, mezi jeho assety i úrodná černozem.
 
