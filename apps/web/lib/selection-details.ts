@@ -596,6 +596,8 @@ type SelectionKinds =
       wagon: VillageRoad['wagon'];
       /** Jabloně podél úseku a „Vysadit jabloně“ (roads.md – Vysazení jabloní). */
       apples: VillageRoad['apples'];
+      /** Mýto na úseku zemské stezky (markets.md – Mýto a cesty karavan); jinde bez údaje. */
+      toll?: VillageRoad['toll'];
     }
   | ({
       /**

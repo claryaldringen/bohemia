@@ -506,6 +506,8 @@ export interface VillageViewContext {
   villages?: VillageListItem[];
   /** Vlastní vsi na sousedních mapách po směrech – tam se neodchází. */
   ownMaps?: Partial<Record<Direction8, string>>;
+  /** Mýto sídla v mincích (`Settlement.tollCoins` – panel úseku zemské stezky); bez údaje 0. */
+  tollCoins?: number;
   /** Proč z téhle mapy na novou mapu odejít nejde (mapa bez polohy v mřížce), nebo null. */
   mapsBlocked?: string | null;
   /** Práva hráče v téhle vsi (`villageAccess`); bez nich všechna (vlastní ves, dev náhled). */
@@ -767,7 +769,7 @@ export function buildVillageView(
     ...threshingFloorsOf(state, summary.constructions, day),
     ...piersOf(state, summary.constructions, day),
     ...churchesOf(state),
-    roads: roadViews(state, landscape, day, summary, context.ownMaps ?? {}),
+    roads: roadViews(state, landscape, day, summary, context.ownMaps ?? {}, context.tollCoins ?? 0),
     ...fortificationsOf(state, landscape, day, obstacles),
     scene: {
       ...sceneWithCartWorld(

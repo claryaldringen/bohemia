@@ -1,6 +1,6 @@
 // Cesty, zemní práce, stromy u cest a jabloně pro scénu a panel.
 
-import { VillageRoad, DAYS_PER_YEAR } from './village-view-types';
+import { VillageRoad, RoadToll, DAYS_PER_YEAR } from './village-view-types';
 import {
   SceneEarthwork,
   SceneOrePit,
@@ -40,6 +40,7 @@ import {
   ROAD_KIND_ORDER,
   type RoadKind,
   villageRoadWalk,
+  villageTrails,
   orePitOvergrowth,
   squareCenter,
   type ConstructionSummary,
@@ -298,6 +299,26 @@ function wagonView(
   };
 }
 
+/** Proč mýto nejde měnit – mapa bez živé vsi (mýto vybírá nejstarší živá ves mapy, ne cizí kupci). */
+export const TOLL_NO_COLLECTOR = 'Mýto vybírá jen ves na mapě.';
+
+/**
+ * Mýto pro panel úseku zemské stezky (markets.md – Mýto a cesty karavan): nastavené mýto sídla,
+ * letošní platby a otočení z `VillageState.toll` (jiný rok = nuly) a důvod, proč ho nejde měnit.
+ */
+export function tollView(state: VillageState, day: number, coins: number): RoadToll {
+  const { year } = dateOfDayIndex(day);
+  const spent = state.toll?.year === year ? state.toll : null;
+  return {
+    coins,
+    blocked:
+      state.extinctDay !== undefined || state.abandonedDay !== undefined ? TOLL_NO_COLLECTOR : null,
+    paid: spent?.paid ?? 0,
+    turned: spent?.turned ?? 0,
+    collected: spent?.coins ?? 0,
+  };
+}
+
 /**
  * Pevné cesty pro panel výběru – cesta hráče = řetěz úseků (roads.md – Cesta pro hráče), i
  * vylepšení, která nabízí (s cenou a důvodem).
@@ -309,6 +330,8 @@ export function roadViews(
   summary: VillageSummary,
   /** Vlastní vsi na sousedních mapách po směrech – konce cest na kraji mapy. */
   ownMaps: Partial<Record<Direction8, string>> = {},
+  /** Mýto sídla v mincích (`Settlement.tollCoins`); bez údaje 0. */
+  tollCoins = 0,
 ): VillageRoad[] {
   const roads = state.roads?.roads ?? [];
   if (roads.length === 0) return [];
@@ -322,6 +345,7 @@ export function roadViews(
   const apples = (state.roads?.apples ?? []).filter((a) => !removed.has(a.id));
   const earthworks = villageWagonEarthworks(state);
   const endsNet = roadEndsNetwork(state, landscape);
+  const trailRoads = new Set(villageTrails(state).flatMap((t) => t.pieces.map((p) => p.roadId)));
   return roadChains(roads).map((chain) => {
     const found = chainEnds(endsNet, chain);
     // křižovatka podle významného místa u ní (D66)
@@ -378,6 +402,9 @@ export function roadViews(
       upgrades: roadUpgradeOptions(state, r.id, day, obstacles, walk, landscape),
       cancelId: cancelRoadWork(state, r.id, work?.id),
       wagon: wagonView(state, r.id, earthworks),
+      ...(members.some((m) => trailRoads.has(m.id))
+        ? { toll: tollView(state, day, tollCoins) }
+        : {}),
       apples: {
         trees: living.length,
         bearing: living.filter((a) => roadAppleBearing(a, day)).length,

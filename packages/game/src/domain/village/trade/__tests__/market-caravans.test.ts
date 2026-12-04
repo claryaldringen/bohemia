@@ -90,6 +90,8 @@ describe('kupci jen z karavan (merchantsFromInbox)', () => {
       wants: { ...MERCHANTS.wants, ...caravanFoodWants(3) },
       goods: { ...MERCHANTS.goods },
     });
+    // zpráva o vsi: kupci karavany shánějí jídlo (panel trhu ukáže ikonu)
+    expect(s.market?.arrivals.at(-1)).toMatchObject({ merchants: true, buysFood: true });
     // týž klíč podruhé ne
     expect(caravanMerchantsArrive(s, DAY, KEY, 3)).toEqual([]);
     expect(merchantsOf(s)).toHaveLength(1);

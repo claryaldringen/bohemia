@@ -150,7 +150,10 @@ describe('přehled vsí', () => {
               people: 40,
               houses: 10,
               crafts: ['smith'],
-              traders: [{ name: 'Dolany', day: 4, goods: ['grain', 'logs'] }],
+              traders: [
+                { name: 'Dolany', day: 4, goods: ['grain', 'logs'] },
+                { name: '', day: 3, goods: ['ironBars'], merchants: true, buysFood: true },
+              ],
             },
             prices: { grain: 1 },
           },
@@ -168,6 +171,9 @@ describe('přehled vsí', () => {
     expect(report.querySelector('img[src="/icons/build/kovar.png"]')).not.toBeNull();
     expect(report.querySelector('img[src="/icons/resources/balance.png"]')).not.toBeNull();
     expect(report.textContent).toMatch(/Zpráva z \d+\. /);
+    const merchants = report.querySelectorAll('[data-testid="market-trader"]')[1]!;
+    expect(merchants.textContent).toContain('Kupci');
+    expect(merchants.querySelector('img[src="/icons/resources/food.png"]')).not.toBeNull();
     await click(buttons[1] ?? null);
     expect(byId(host, 'market-report')!.textContent).toContain('?');
   });

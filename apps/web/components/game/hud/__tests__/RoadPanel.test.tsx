@@ -92,6 +92,7 @@ const render = (details: SelectionDetails | RoadFixture): string => {
         details={details}
         onUpgradeRoad={() => Promise.resolve()}
         onPlantRoadApples={() => Promise.resolve()}
+        onSetToll={() => Promise.resolve()}
       />
     </PanelOptionsContext.Provider>,
   );
@@ -420,5 +421,37 @@ describe('SelectionPanel – vozová cesta (roads.md – Vozová cesta)', () => 
       null,
     );
     expect(wagonButton(built)).toBeUndefined();
+  });
+});
+
+describe('SelectionPanel – mýto na stezce (markets.md – Mýto a cesty karavan)', () => {
+  const tollRoad = (over: Partial<NonNullable<RoadDetails['toll']>> = {}): RoadFixture =>
+    road({
+      toll: { coins: 3, blocked: null, paid: 5, turned: 2, collected: 15, ...over },
+    });
+
+  it('ikona mincí s číslem, šipky a letošní čísla; slova jen v popiscích', () => {
+    const html = render(tollRoad());
+    expect(/data-testid="toll-coins"[^>]*>3</.test(html)).toBe(true);
+    expect(/data-testid="toll-paid"[^>]*>5</.test(html)).toBe(true);
+    expect(/data-testid="toll-turned"[^>]*>2</.test(html)).toBe(true);
+    expect(/data-testid="toll-collected"[^>]*>15</.test(html)).toBe(true);
+    expect(html).not.toMatch(/disabled=""[^>]*data-testid="toll-up"/);
+  });
+
+  it('cesta mimo stezku mýto nemá', () => {
+    expect(render(road())).not.toContain('toll-coins');
+  });
+
+  it('nula: šipka dolů zašedlá, nahoru jde', () => {
+    const html = render(tollRoad({ coins: 0 }));
+    expect(/<button[^>]*data-testid="toll-down"[^>]*>/.exec(html)?.[0]).toContain('disabled=""');
+    expect(/<button[^>]*data-testid="toll-up"[^>]*>/.exec(html)?.[0]).not.toContain('disabled=""');
+  });
+
+  it('mapa bez vybírající vsi: obě šipky zašedlé s důvodem', () => {
+    const html = render(tollRoad({ blocked: 'Mýto vybírá jen ves na mapě.' }));
+    expect(/<button[^>]*data-testid="toll-up"[^>]*>/.exec(html)?.[0]).toContain('disabled=""');
+    expect(/<button[^>]*data-testid="toll-down"[^>]*>/.exec(html)?.[0]).toContain('disabled=""');
   });
 });

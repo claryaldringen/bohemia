@@ -1471,6 +1471,16 @@ plní `manorView` (`stanceOf`), volba jde přes server action `setDefenseStance`
   `e2e/market.spec.ts` (mince v zásobách a výprava s nimi, příjezd kupců, objednávka meče přes obnovení
   stránky; otroci – `manor-slaves` s popiskem, sekce prodeje `market-slaves`, řádek otroků v „Dáš“ a „Dostaneš“,
   nabídka po obnovení stránky a nulou vynulovaná).
+- **Mýto na stezce** (markets.md – Mýto a cesty karavan; Úloha 7): `VillageRoad.toll?` (`RoadToll`, `village-view-types.ts`)
+  mají jen cesty, které jsou úsekem zemské stezky vsi (`villageTrails`); `tollView` v `village-view-roads.ts` bere
+  mýto sídla z `VillageViewContext.tollCoins` (`Settlement.tollCoins` z `viewOf`), letošní platby, otočení a
+  vybrané mince z `VillageState.toll` (jiný rok = nuly) a `TOLL_NO_COLLECTOR` („Mýto vybírá jen ves na mapě.“) pro
+  vymřelou nebo opuštěnou ves. `TollRow` (`selection/roads.tsx`): ikona `coin` s číslem, šipky ▲▼ (±1, Shift ±10,
+  nejméně 0; právo `war` – mění jen držitel), pod nimi `Stat` ikony `cart` (zaplatily), `walk` (otočily se), `coin`
+  (vybráno); zašedlé s důvodem v popisku. Akce `onSetToll` → server action `setToll { villageId, coins }`
+  (`village-commands.ts`). Ikona mýta zatím mince (vlastní ikona je Úloha 15). Kupci z dálkové karavany mají ve
+  zprávě o vsi (`MarketArrivalNote.buysFood`) ikonu `food` „Kupují jídlo na cestu“ (`MarketPanel.tsx`). Testy:
+  `RoadPanel.test.tsx`, `road-toll-view.test.ts`, `MarketPanel.test.tsx`.
 
 ## Rozkaz „Probít se“ (fortifications.md – Obrana bez násobku 3, `hud/BreakoutButton.tsx`)
 

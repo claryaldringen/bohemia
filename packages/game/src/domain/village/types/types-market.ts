@@ -68,6 +68,8 @@ export interface MarketArrivalNote {
    * nemá; jinak chybí.
    */
   merchants?: true;
+  /** Kupci z dálkové karavany shánějí jídlo na cestu (`MarketVisitor.foodDays`); jinak chybí. */
+  buysFood?: true;
 }
 
 /**

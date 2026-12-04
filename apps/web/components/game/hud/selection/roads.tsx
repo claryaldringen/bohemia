@@ -211,11 +211,88 @@ export function WagonTooltip({
   );
 }
 
+/**
+ * Mýto za karavanu na úseku zemské stezky (markets.md – Mýto a cesty karavan): ikona mincí s číslem
+ * a šipky ±1 (Shift ±10, nejméně 0); pod ní za letošní rok ikony s čísly – zaplatily, otočily se,
+ * vybráno mincí. Mapa bez živé vsi: zašedlé s důvodem v popisku. Slova jen v popiscích.
+ */
+export function TollRow({
+  toll,
+  onSetToll,
+}: {
+  toll: NonNullable<Extract<SelectionDetails, { kind: 'road' }>['toll']>;
+  onSetToll?: (coins: number) => Promise<void>;
+}): ReactElement {
+  const [busy, setBusy] = useState(false);
+  const denied = useRightDenied('war');
+  const off = toll.blocked !== null;
+  const set = (delta: number): void => {
+    const coins = Math.max(0, toll.coins + delta);
+    if (!onSetToll || busy || coins === toll.coins) return;
+    setBusy(true);
+    void onSetToll(coins).finally(() => setBusy(false));
+  };
+  const arrow = (delta: 1 | -1, label: string): ReactElement => (
+    <button
+      type="button"
+      data-testid={delta > 0 ? 'toll-up' : 'toll-down'}
+      aria-label={label}
+      disabled={off || busy || !onSetToll || denied !== null || (delta < 0 && toll.coins <= 0)}
+      onClick={(e) => set(delta * (e.shiftKey ? 10 : 1))}
+      className="hud-inset h-6 w-6 rounded text-sm font-bold leading-none disabled:cursor-not-allowed disabled:opacity-45 disabled:grayscale"
+    >
+      {delta > 0 ? '▲' : '▼'}
+    </button>
+  );
+  return (
+    <div className={ROW}>
+      <Tooltip
+        content={
+          off ? (
+            <span data-testid="toll-blocked" className="font-semibold text-red-400">
+              {toll.blocked}
+            </span>
+          ) : (
+            'Mýto za karavanu (Shift ±10)'
+          )
+        }
+        denied={denied}
+        placement="above"
+      >
+        <span className="flex items-center gap-1" tabIndex={0}>
+          {arrow(-1, 'Snížit mýto')}
+          <img
+            src="/icons/resources/coin.png"
+            alt=""
+            width={20}
+            height={20}
+            {...(off ? { className: 'opacity-45 grayscale' } : {})}
+          />
+          <span data-testid="toll-coins" className="text-sm font-semibold tabular-nums">
+            {toll.coins}
+          </span>
+          {arrow(1, 'Zvýšit mýto')}
+        </span>
+      </Tooltip>
+      <Stat icon="cart" name="Letos zaplatily mýto (karavany)" testId="toll-paid">
+        {toll.paid}
+      </Stat>
+      <Stat icon="walk" name="Letos se otočily (karavany)" testId="toll-turned">
+        {toll.turned}
+      </Stat>
+      <Stat icon="coin" name="Letos vybráno (mince)" testId="toll-collected">
+        {toll.collected}
+      </Stat>
+    </div>
+  );
+}
+
 export function RoadBody({
   details,
   onUpgrade,
   onPlantApples,
   onBuildWagon,
+  onSetToll,
   wagonPlan,
   onSelectTarget,
 }: {
@@ -223,6 +300,7 @@ export function RoadBody({
   onUpgrade?: (roadId: number, upgrade: RoadUpgrade) => Promise<void>;
   onPlantApples?: (roadId: number) => Promise<void>;
   onBuildWagon?: (roadId: number) => Promise<void>;
+  onSetToll?: (coins: number) => Promise<void>;
   wagonPlan?: WagonRoadPlan | null;
   onSelectTarget?: ((target: VillageTarget) => void) | undefined;
 }): ReactElement {
@@ -310,6 +388,7 @@ export function RoadBody({
             </Tooltip>
           )}
         </div>
+        {details.toll && <TollRow toll={details.toll} {...(onSetToll ? { onSetToll } : {})} />}
         {details.building && (
           <div className={ROW}>
             <Bar value={details.building.progress} name="Vylepšení" testId="selection-progress" />

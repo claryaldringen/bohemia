@@ -320,6 +320,7 @@ async function viewOf(
     trailContinuations,
     ownMaps: stewarding
       ? {}
+    tollCoins: from?.tollCoins ?? 0,
       : ownMapsAround(status.settlements, status.villages, current.settlementId),
     mapsBlocked:
       !stewarding && from && from.worldCell === null && !from.isSeat && !from.localCell

@@ -205,6 +205,11 @@ function Report({ village, today }: { village: MarketVillage; today: number }): 
                 {t.merchants ? 'Kupci' : t.name || 'Sousední ves'}
               </span>
               <span className="text-[#bfa77a]">{dateText(t.day)}</span>
+              {t.buysFood && (
+                <Figure icon="food" name="Kupují jídlo na cestu">
+                  {''}
+                </Figure>
+              )}
               {t.smith ? (
                 <Figure icon="kovar" folder="build" name="Kovář – přišel kovat koně">
                   {''}

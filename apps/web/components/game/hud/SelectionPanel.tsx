@@ -112,6 +112,7 @@ export function SelectionPanel({
   onUpgradeRoad,
   onPlantRoadApples,
   onBuildWagonRoad,
+  onSetToll,
   wagonPlan,
   onBuildTrail,
   onDeclareHunt,
@@ -170,6 +171,8 @@ export function SelectionPanel({
   onPlantRoadApples?: (roadId: number) => Promise<void>;
   /** Zadá vozovou cestu (server action) – hotovo, až se vrátí (roads.md – Vozová cesta). */
   onBuildWagonRoad?: (roadId: number) => Promise<void>;
+  /** Nastaví mýto sídla na úseku zemské stezky (server action `setToll`; jen držitel – právo `war`). */
+  onSetToll?: (coins: number) => Promise<void>;
   /** Náhled vozové cesty vybrané cesty (`planWagonRoad` ve scéně); null – ještě se hledá. */
   wagonPlan?: WagonRoadPlan | null;
 } & RelocationActions &
@@ -334,6 +337,7 @@ export function SelectionPanel({
         onUpgrade={onUpgradeRoad}
         onPlantApples={onPlantRoadApples}
         onBuildWagon={onBuildWagonRoad}
+        {...(onSetToll ? { onSetToll } : {})}
         wagonPlan={wagonPlan}
         onSelectTarget={onSelectTarget}
       />

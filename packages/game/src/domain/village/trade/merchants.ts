@@ -155,6 +155,7 @@ function addMerchant(
     day,
     goods: TRADE_GOODS.filter((good) => (sells[good] ?? 0) > 0),
     merchants: true,
+    ...(foodDays === undefined ? {} : { buysFood: true as const }),
   });
   const excess = market.arrivals.length - MARKET.report.traders;
   if (excess > 0) market.arrivals.splice(0, excess);
