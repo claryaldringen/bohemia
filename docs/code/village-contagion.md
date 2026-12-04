@@ -1,0 +1,67 @@
+# Ves – nákazy a sarančata
+
+Mapa kódu – podrobnosti k mechanikám. Pravidla a rozhodnutí: [disasters.md](../design/disasters.md)
+– Nákazy a sarančata, postup po úlohách v [plánu](../superpowers/plans/2026-12-04-plagues.md).
+Sekce přibývají s úlohami plánu: čísla a vlny (Úloha 1), dobytčí mor ve vsi, mor ve vsi, nositelé
+moru, zpráva o moru, zavřená ves, sarančata, rozhraní a scéna.
+
+## Čísla
+
+- **`rules-contagion.ts`** – jediné místo čísel nákaz, každé s odkazem na disasters.md, Martinovu
+  odpověď nebo Rozhodnutí plánu (bod 1):
+  - `CATTLE_PLAGUE` – mapa jednou za `mapYears` = 40 let, vlna `mapsPerDay` = 1 mapu za den,
+    zamoření `infestedDays` = 60 dní, nákaza ohrady v prvních `infectWithinDays` = 30 dnech,
+    přes plot do `penSpreadM` = 50 m, úhyn `deathShare` = 80 % za `deathDays` = 21 dní, skot na
+    seně `warnDays` = 1 den předem. **Doladěno testem četnosti** (návrh Clauda): poloměr vlny
+    `radiusMaps` 20–220 map, `radiusSkew` = 2 (poloměr = min + (max − min) × los², malé vlny
+    častěji – jinak by okraj světa zažil mor řidčeji než střed), `wavesPerYear` = 0,0711 (≈ vlna
+    za 14 let, průměrná zamoří ≈ 35 % map uvnitř hranice).
+  - `PLAGUE` – vlna do světa `waveChance` = 1/100 ročně, nakažená `caravanShare` = čtvrtina
+    karavan roku vlny, nositel nese mor `carryDays` = 30 dní; ve vsi `nearM` = 30 m s šancí
+    `nearChance` = 0,5, jinak `farChance` = 0,1 (knoflík kalibrace – Úloha 4), úmrtí
+    `deathChance` = 0,35, nemoc `sickDays` = 14 dní; zavřená ves `quarantineDays` = 30,
+    zpráva do `newsMaps` = 3 map, správce otevře po `reopenDays` = 30 dnech.
+  - `LOCUSTS` – nálet do světa `worldChance` = 1/50 ročně, na mapu sedne s `landChance` = 1/3,
+    táhne `mapsPerDay` = 10 map za den, přílet v okně `arrival` 15. 7. – 15. 9., sežere za
+    `eatDays` = 2 dny (`loss` obilí, louky a pastva 80 %, ovoce a hrozny 50 %); líhně `hatch`
+    1. 5. – 30. 6. (škoda 60 %, vybití 1 čd/ha, slepice do 100 m ×0,5), nejvýš `maxYears` = 3.
+  - Okna dnů jsou `DayWindow` (`from` / `to` jako `MonthDay`, obě včetně) – ne `WindowSegment`
+    (ten je v měsících).
+- **`types-contagion.ts`** – `ContagionMap` (seed nákaz a políčko mapy – kopie ve vsi, stav vsi
+  přidá Úloha 2), `CattlePlagueWave` (`start`, `entry`, `radius`), `LocustSwarm` (`year`, `side`,
+  `start`), `LocustSide`. Zatím se neexportují z `index.ts` (přidá Úloha 2).
+
+## Vlny
+
+`contagion-waves.ts` – čisté funkce seedu nákaz světa a políčka mapy, vzor `yearWeather`
+a `yearTornadoes`. Seed nákaz zná jen server (vzor `cellWeatherSeed`), takže vlny se počítají jen
+tam. Hranice jen přes `WORLD_BORDER` (políčko uvnitř, když x² + y² ≤ 100²) – políčko za hranicí
+nikdy nic nedostane. Mimo roky běhu světa (500–1499) vlny nejsou. Náhoda `createRandom` ze
+`deriveSeed(seed, štítek + rok)` (štítky cattle, plague, plague-caravan, locusts, locust-land),
+pevné pořadí losů; paměť v modulu (nejvýš 4096 položek, jen zmrazené výsledky) pro vlny dobytčího moru a nálety.
+
+- **Dobytčí mor** – `cattlePlagueWaves(seed, year)`: počet vln (celá část `wavesPerYear` jistě,
+  zbytek losem), pak každá vlna den roku, úhel vstupu a poloměr. Vstup = políčko hranice pod
+  úhlem (`detCos`, `detSin`, oříznuté k nule – vždy uvnitř hranice). `cattleWaveWindow(wave, cell)`
+  – mapa ve vzdálenosti `dx² + dy² ≤ r²` je zamořená od `start + ⌊isqrt(dx² + dy²) ÷ mapsPerDay⌋`
+  na `infestedDays` (`InfestedWindow { from, until }`, `until` je první den bez zamoření).
+  `cattlePlagueAt(seed, cell, day)` projde vlny letošní a loňské (vlna přejde svět nejvýš za 200
+  dní + 60 dní zamoření) a vrátí okno, které obsahuje den (při souběhu dřívější).
+  `cattlePlagueNear(seed, cell, day)` – reakce vesničanů: zamoří-li vlna vlastní mapu, okno od
+  `warnDays` před příchodem do konce zamoření vlastní mapy; dosáhne-li jen na sousední mapu
+  (okraj vlny, 8 sousedů `GRID_STEPS`), po dobu zamoření sousedních map. Hledá i ve vlnách
+  příštího roku (vlna 1. 1. – varování 31. 12.).
+- **Mor** – `plagueWaveYear(seed, year)` – rok vlny s šancí `waveChance` (mezery se liší);
+  `isPlagueCaravan(seed, key, year)` – v roce vlny karavana s klíčem `caravan:<rok>:<i>` s šancí
+  `caravanShare` (los podle klíče), jindy nikdy.
+- **Sarančata** – `locustSwarm(seed, year)`: tři losy vždy (nálet, strana, den); `start` tak, aby
+  čelo přeletělo svět (200 map ÷ 10 = 20 dní) uvnitř okna `arrival`.
+  `locustLanding(seed, cell, year)` – přílet `start + ⌊vzdálenost od strany ÷ mapsPerDay⌋`, sedne s šancí `landChance` (los
+  podle roku a políčka), jinak null.
+- **Test** (`contagion-waves.test.ts`, < 1 s): svět běží 1000 let, proto víc seedů po 1000 letech
+  – dobytčí mor přes 4 · 10⁴ let průměr 1 : 40 ± 10 % (součet průniků kruhů vln se světem po
+  sloupcích), 9 vzorových políček (střed, polovina, okraj ve 4 směrech) 1 : 27 – 1 : 60 (vychází
+  střed ≈ 1 : 38, okraj ≈ 1 : 44); vlna mapu za den, zamoření 60 dní, varování den předem, okraj
+  vlny přes souseda; mor 1 : 100 ± 10 % (10⁶ let), čtvrtina karavan ± 2 %; sarančata do světa
+  1 : 50 ± 10 %, na mapu 1 : 150 ± 15 %, přílet v okně; stejný seed = stejné vlny i po vyprázdnění
+  paměti; políčko za hranicí nic.
