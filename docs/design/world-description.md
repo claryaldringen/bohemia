@@ -36,6 +36,10 @@ ostatní návrh Clauda.
   a kopce, nikdo z nás tam nebyl.“ Text se skládá sám z toho, co rod ví, a doplňuje se, jak jeho
   lidé chodí po světě.
 
+- **Kam odejde syn s novou vsí** – Martin 4. 12. 2026 (na návrh, ať hráč vybírá z míst popisu):
+  „Ať se vybere místo automaticky, co nejblíž původní vsi“ – beze změny proti dnešku, popis světa
+  k výběru místa neslouží.
+
 ## Otevřené otázky
 
 (probírají se po jedné)
@@ -48,3 +52,4 @@ ostatní návrh Clauda.
 | Kostra světa má dvě podoby – grafickou (vývojový mód) a textovou (hráči)                      | Martin, 4. 12. 2026                |
 | Rod ví o světě z vlastních cest, z okolí svých vsí a z vyprávění kupců; znalost může zastarat | Martin, 4. 12. 2026 (návrh Clauda) |
 | Popis okolí jako text po směrech v liště vedle Kroniky („Ano, takhle“)                        | Martin, 4. 12. 2026 (návrh Clauda) |
+| Místo pro ves syna se vybere automaticky co nejblíž původní vsi                               | Martin, 4. 12. 2026                |
