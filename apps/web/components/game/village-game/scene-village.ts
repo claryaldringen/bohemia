@@ -106,6 +106,13 @@ export function squareStructures(
       squares: o.squares,
     }));
   }
+  if (kind === 'vineyard') {
+    return (scene.vineyards ?? []).map((v) => ({
+      id: v.id,
+      ...(v.grid ? { grid: v.grid } : {}),
+      squares: v.squares,
+    }));
+  }
   if (kind === 'cemetery') {
     return (scene.cemeteries ?? []).map((c) => ({
       id: c.id,

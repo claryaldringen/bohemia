@@ -1043,6 +1043,12 @@ Návrh: [fortifications.md – Rozhraní](../design/fortifications.md); jádro a
   `pierPlacementCost` (jako humno). Mapa bez řeky má tlačítko zašedlé s důvodem `PIER_ONLY_AT_RIVER`
   (`buildOptions` ve `village-view.ts`). Umisťování `PlacementMode` `pier`, akce `placePier`
   (`use-pending-sites.ts`, staveniště s záporným id hned ve scéně).
+- **Vinice v katalogu staveb** (`lib/build-items.ts`, plán vína – Úloha 14): záznam `vineyard`
+  (po čtvercích jako sad, ikona `vinice`, zkratka **7**, natáčí se), kontrola z `vineyardPartsFromCells`
+  s `SquaresCheck.sunCells`; malíř `field-painting.ts` (`fillLook`) čtverce vyplní podle úrody –
+  zeleně svah ke slunci, žlutě ostatní, červeně zakázané. Do roku 849 (ves vinici nezná) je
+  `buildOptions` `blocked` „Zatím neznámé“ a `use-build-mode.ts` ji z nabídky vynechá. Výběr
+  `vineyard` / `vineyard-square`, panel – `docs/code/village-wine.md` (Rozhraní).
 - **Katalog staveb** (`lib/build-items.ts`): záznam `fortification` (zkratka **P**, ikona
   `build/opevneni.png`, `placement: 'fort-points'`) je rozcestník druhů `FORT_VARIANTS` (plot,
   palisáda, roštová a komorová hradba, val – ikony `resources/fort-*.png`, roštová a komorová

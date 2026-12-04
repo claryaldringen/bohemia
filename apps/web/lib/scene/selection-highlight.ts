@@ -31,6 +31,7 @@ import {
   dugSiteOf,
   selectedFieldPart,
   selectedOrchardSquare,
+  selectedVineyardSquare,
   type VillageTarget,
 } from './village-picking';
 
@@ -56,6 +57,8 @@ const SEE_THROUGH: ReadonlySet<VillageTarget['kind']> = new Set([
   'fields',
   'orchard',
   'orchard-square',
+  'vineyard',
+  'vineyard-square',
   'cemetery',
   'grove',
   'pen',
@@ -336,6 +339,10 @@ export function targetOutline(
     const square = selectedOrchardSquare(village, target);
     return square ? cellsBoundary([cellSquare(square)]) : [];
   }
+  if (target.kind === 'vineyard-square') {
+    const square = selectedVineyardSquare(village, target);
+    return square ? cellsBoundary([cellSquare(square)]) : [];
+  }
   if (target.kind === 'sacred') {
     const building = village.sacred?.buildings.find((b) => b.id === target.id);
     if (!building) return [];
@@ -380,6 +387,10 @@ export function targetOutline(
   if (target.kind === 'cemetery') {
     const cemetery = village.cemeteries?.find((c) => c.id === target.id);
     return cemetery ? cellsBoundary(cemetery.squares) : [];
+  }
+  if (target.kind === 'vineyard') {
+    const vineyard = village.vineyards?.find((v) => v.id === target.id);
+    return vineyard ? cellsBoundary(vineyard.squares) : [];
   }
   if (target.kind === 'orchard') {
     const orchard = village.orchards?.find((o) => o.id === target.id);

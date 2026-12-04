@@ -5,6 +5,7 @@ import {
   selectedFieldPart,
   targetExists,
   selectedOrchardSquare,
+  selectedVineyardSquare,
   wholeTarget,
   type VillageTarget,
 } from './village-picking';
@@ -227,6 +228,9 @@ export function presentTarget(
     }
     if (target.kind === 'orchard-square') {
       return selectedOrchardSquare(village, target) ? target : null;
+    }
+    if (target.kind === 'vineyard-square') {
+      return selectedVineyardSquare(village, target) ? target : null;
     }
     // lidé jiné vsi hráče (`villageId` – člen její výpravy) ve vsi scény nejsou – výběr zůstane
     if ((target.kind === 'person' || target.kind === 'people') && target.villageId) return target;

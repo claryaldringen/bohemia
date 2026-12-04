@@ -554,6 +554,18 @@ describe('buildVillageView', () => {
     expect(after.minter.variants?.srub?.blocked).toBeNull();
   });
 
+  it('vinice: do roku 849 zašedlá se „Zatím neznámé“, od 850 volná (wine.md – Kdy víno přijde)', () => {
+    const last849 = dayIndexOf({ year: 849, month: 12, day: 31 });
+    const first850 = dayIndexOf({ year: 850, month: 1, day: 1 });
+    const before = buildVillageView(record(), landscape, last849).build.vineyard;
+    expect(before.blocked).toBe('Zatím neznámé');
+    expect(before.affordable).toBe(false);
+    const after = buildVillageView(record(), landscape, first850).build.vineyard;
+    expect(after.blocked).toBeNull();
+    expect(after.perHa).toBe(true);
+    expect(buildVillageView(record(), landscape, first850).vineyards).toEqual([]);
+  });
+
   it('čerstvá ves: lidé, zásoby, stavba zemnice zakladatelů a pole', () => {
     const free = (
       laborManDays: number,
@@ -613,7 +625,15 @@ describe('buildVillageView', () => {
       field: free(100, { perHa: true }),
       cemetery: free(10, { perSquare: true }),
       orchard: free(80, { perHa: true }),
-      vineyard: free(200, { perHa: true }),
+      // vinice (wine.md – Kdy víno přijde) – do roku 849 zašedlá (`vineyardYearReason`)
+      vineyard: {
+        laborManDays: 200,
+        perHa: true,
+        perSquare: false,
+        upfront: [],
+        blocked: 'Zatím neznámé',
+        affordable: false,
+      },
       // modla a svatyně chtějí dospělé duby – krajina testu stromy nemá (happiness.md)
       idol: {
         laborManDays: 30,
@@ -858,6 +878,7 @@ describe('buildVillageView', () => {
         fieldId: null,
         cemeteryId: null,
         orchardId: null,
+        vineyardId: null,
         penId: null,
         cancellable: false,
         treesToFell: 7,
@@ -874,6 +895,7 @@ describe('buildVillageView', () => {
         fieldId,
         cemeteryId: null,
         orchardId: null,
+        vineyardId: null,
         penId: null,
         cancellable: true,
         treesToFell: 0,
@@ -1167,6 +1189,7 @@ describe('buildVillageView', () => {
       fieldId: null,
       cemeteryId: null,
       orchardId: null,
+      vineyardId: null,
       penId: null,
       cancellable: true,
       treesToFell: 0,

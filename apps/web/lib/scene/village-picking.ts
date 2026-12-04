@@ -60,6 +60,9 @@ export type VillageTarget =
   | { kind: 'orchard'; id: number }
   /** Čtverec sadu – id sadu a čtverec (v mřížce sadu). */
   | { kind: 'orchard-square'; id: number; cell: TileCell }
+  | { kind: 'vineyard'; id: number }
+  /** Čtverec vinice – id vinice a čtverec (v mřížce vinice). */
+  | { kind: 'vineyard-square'; id: number; cell: TileCell }
   | { kind: 'sacred-oak'; id: number }
   | { kind: 'grove'; id: number }
   | { kind: 'sacred'; id: number }
@@ -403,6 +406,10 @@ export function pickVillageTarget(
     const square = orchard.squares.find(hit);
     if (square) return { kind: 'orchard-square', id: orchard.id, cell: copyCell(square.cell) };
   }
+  for (const vineyard of village.vineyards ?? []) {
+    const square = vineyard.squares.find(hit);
+    if (square) return { kind: 'vineyard-square', id: vineyard.id, cell: copyCell(square.cell) };
+  }
   const grove = (sacred?.groves ?? []).find((g) => g.squares.some(hit));
   return grove ? { kind: 'grove', id: grove.id } : null;
 }
@@ -418,6 +425,7 @@ function copyCell(cell: TileCell): TileCell {
 export function wholeTarget(target: VillageTarget): VillageTarget {
   if (target.kind === 'field-part') return { kind: 'field', id: target.id };
   if (target.kind === 'orchard-square') return { kind: 'orchard', id: target.id };
+  if (target.kind === 'vineyard-square') return { kind: 'vineyard', id: target.id };
   // úsek či brána → celé opevnění včetně bran (Martin 8. 11. 2026 – „tak jak je to u polí“)
   if (target.kind === 'fortification-section' || target.kind === 'fortification-gate') {
     return { kind: 'fortification', id: target.id };
@@ -502,6 +510,16 @@ export function selectedOrchardSquare(
 ): NonNullable<SceneVillage['orchards']>[number]['squares'][number] | undefined {
   return village.orchards
     ?.find((o) => o.id === target.id)
+    ?.squares.find((s) => s.cell.x === target.cell.x && s.cell.y === target.cell.y);
+}
+
+/** Čtverec vinice vybraný ve scéně (v mřížce vinice), nebo undefined. */
+export function selectedVineyardSquare(
+  village: SceneVillage,
+  target: Extract<VillageTarget, { kind: 'vineyard-square' }>,
+): NonNullable<SceneVillage['vineyards']>[number]['squares'][number] | undefined {
+  return village.vineyards
+    ?.find((v) => v.id === target.id)
     ?.squares.find((s) => s.cell.x === target.cell.x && s.cell.y === target.cell.y);
 }
 
@@ -601,6 +619,10 @@ export function targetExists(village: SceneVillage, target: VillageTarget): bool
   if (target.kind === 'orchard') return (village.orchards ?? []).some((o) => o.id === target.id);
   if (target.kind === 'field-part') return selectedFieldPart(village, target) !== undefined;
   if (target.kind === 'orchard-square') return selectedOrchardSquare(village, target) !== undefined;
+  if (target.kind === 'vineyard') return (village.vineyards ?? []).some((v) => v.id === target.id);
+  if (target.kind === 'vineyard-square') {
+    return selectedVineyardSquare(village, target) !== undefined;
+  }
   if (target.kind === 'sacred-oak') {
     return (village.sacred?.oaks ?? []).some((o) => o.id === target.id);
   }

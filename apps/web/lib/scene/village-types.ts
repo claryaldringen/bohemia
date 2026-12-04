@@ -67,6 +67,8 @@ export interface SquaresPreview {
   blockedCells: readonly TileCell[];
   /** Čtverce, kterých se týká varování (`check.warning`) – scéna je zbarví oranžově. */
   warningCells?: readonly TileCell[];
+  /** Čtverce svahu ke slunci (vinice) – zeleně, ostatní povolené žlutě (výplň podle úrody). */
+  sunCells?: readonly TileCell[];
   /**
    * Náhled obrysu (opevnění – fortifications.md, Rozhraní): uzavřené čáry vnějšího okraje a pásu
    * a krátké úsečky bran, které scéna kreslí čarou nad čtverci.
@@ -81,7 +83,7 @@ export interface SquaresPreview {
  * Náhled obvodu opevnění z bodů (fortifications.md – Obvod, Rozhraní): kontrola, cena a čáry –
  * obrys pásu, brány na cestách a místo problému (červeně).
  */
-export type FortPointsPreview = Omit<SquaresPreview, 'blockedCells' | 'warningCells'>;
+export type FortPointsPreview = Omit<SquaresPreview, 'blockedCells' | 'warningCells' | 'sunCells'>;
 
 /**
  * Druh stavby po čtvercích, který hráč vybere v rozcestníku mřížky staveb (ohrada – druh zvířat,

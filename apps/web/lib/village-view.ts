@@ -20,6 +20,9 @@ import {
   dateOfDayIndex,
   monthInWindow,
   ORCHARD_PLANTING_WINDOWS,
+  VINEYARD_WINDOWS,
+  villageVineyards,
+  vineyardYearReason,
   obstaclesOf,
   type ObstacleLayer,
   cartWorldOf,
@@ -96,7 +99,12 @@ import {
 } from './village-view-buildings';
 import { fortificationViews, fortStoneSupply, fortWoodSupply } from './fort-view';
 import { fortVariantsBlocked } from './build-items';
-import { fieldViews, orchardSquareView, sowingSeedView } from './village-view-fields';
+import {
+  fieldViews,
+  orchardSquareView,
+  sowingSeedView,
+  vineyardSquareView,
+} from './village-view-fields';
 import { manorView } from './manor-view';
 import { wildlifeView, type VillageWildlife } from './wildlife-view';
 import { disasterChronicleFields, weatherView, type WeatherView } from './disasters-view';
@@ -448,9 +456,11 @@ function buildOptions(
             ? PIER_ONLY_AT_RIVER
             : kind === 'srub' || kind === 'vypleteny'
               ? dwellingYearReason(kind, day, state)
-              : isCraft(kind)
-                ? workshopBlocked(state, day, landscape, kind)
-                : null;
+              : kind === 'vineyard'
+                ? vineyardYearReason(day, state)
+                : isCraft(kind)
+                  ? workshopBlocked(state, day, landscape, kind)
+                  : null;
     const option: BuildOption = {
       laborManDays: cost.laborManDays,
       perHa: cost.perHa,
@@ -656,6 +666,7 @@ export function buildVillageView(
       fieldId: c.kind === 'field' ? c.fieldId : null,
       cemeteryId: c.cemeteryId,
       orchardId: c.orchardId,
+      vineyardId: state.constructions.find((x) => x.id === c.id)?.vineyardId ?? null,
       treesToFell: c.treesToFell,
     })),
     fields: fieldViews(state, day, summary.crafts.coverage, landscape),
@@ -717,6 +728,30 @@ export function buildVillageView(
         planting: planting ? planting.progress : null,
         plantingWaits: planting !== undefined && waits,
         ...structureUseOf(state, summary, { structure: 'orchard', id: o.id }, day),
+      };
+    }),
+    vineyards: summary.vineyards.map((v) => {
+      const building = state.constructions.find(
+        (c) => c.kind === 'vineyard' && c.vineyardId === v.id,
+      );
+      const planting = summary.constructions.find((c) => c.id === building?.id);
+      const waits = !monthInWindow(VINEYARD_WINDOWS.planting, dateOfDayIndex(day).month);
+      const vineyard = villageVineyards(state).find((x) => x.id === v.id);
+      const squares = new Map(v.squares.map((q) => [`${q.cell.x},${q.cell.y}`, q]));
+      return {
+        id: v.id,
+        areaM2: Math.round(v.areaM2),
+        sunnyM2: Math.round(v.sunnyM2),
+        squares: v.squares.length,
+        cells: (vineyard?.squares ?? []).flatMap((square) => {
+          const q = squares.get(`${square.cell.x},${square.cell.y}`);
+          return q ? [vineyardSquareView(square, q, waits)] : [];
+        }),
+        ageYears: v.ageYears,
+        expectedYieldL: Math.round(v.expectedYieldL),
+        planting: planting ? planting.progress : null,
+        plantingWaits: planting !== undefined && waits,
+        ...structureUseOf(state, summary, { structure: 'vineyard', id: v.id }, day),
       };
     }),
     pens: penViews(state, day, summary),

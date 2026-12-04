@@ -644,6 +644,8 @@ export interface VillageView {
     cemeteryId: number | null;
     /** Vysazovaný sad (orchard), jinak null. */
     orchardId: number | null;
+    /** Vysazovaná vinice (vineyard), jinak null. */
+    vineyardId: number | null;
     /** Stavěná nebo rozšiřovaná ohrada (pen), jinak null. */
     penId: number | null;
     /** Stavbu jde zrušit (cancel-construction.ts) – rozestavěná, kterou začal hráč. */
@@ -692,6 +694,8 @@ export interface VillageView {
   cemeteries: VillageCemetery[];
   /** Jabloňové sady pro panel výběru – plocha, stáří, odhad úrody (orchard.md). */
   orchards: VillageOrchard[];
+  /** Vinice pro panel výběru – plocha, svah ke slunci, stáří, odhad úrody (wine.md). */
+  vineyards: VillageVineyard[];
   /** Ves šetří jídlem nebo hladoví – zásoby nevystačí do sklizně. */
   hungry: boolean;
   /** Lidé umírají hlady – nahromaděný hlad přesáhl práh (population.md – Hlad a vymření). */
@@ -1065,6 +1069,45 @@ export interface VillageOrchard {
   /** Průběh výsadby 0–1; vysazený sad null. */
   planting: number | null;
   /** Výsadba čeká na okno – sází se jen na jaře a na podzim (orchard.md). */
+  plantingWaits: boolean;
+  /** Opustit, zbourat, vrátit (demolition.md). */
+  use?: StructureUseView;
+}
+
+/** Čtverec vinice pro panel vybraného čtverce (klik na vinici – wine.md, Co hráč vidí). */
+export interface VillageVineyardSquare {
+  /** Čtverec v mřížce vinice – podle něj ho najde výběr ve scéně. */
+  cell: TileCell;
+  areaM2: number;
+  /** Rok vinice (1 = rok výsadby); dokud se sází, null. */
+  year: number | null;
+  /** Úroda čtverce nejbližšího vinobraní při plné sklizni (l vína, celé). */
+  expectedYieldL: number;
+  /** Svah ke slunci – dvojnásobná úroda. */
+  sunny: boolean;
+  /** Výsadba čtverce 0–1; vysazený null. */
+  planting: number | null;
+  /** Výsadba čeká na okno – sází se jen v dubnu a květnu. */
+  plantingWaits: boolean;
+  /** Chůze z nejbližšího obydlí (m, celé). */
+  walkM: number;
+}
+
+/** Vinice pro panel výběru – čísla, žádné věty. */
+export interface VillageVineyard {
+  id: number;
+  areaM2: number;
+  /** Plocha čtverců na svahu ke slunci (m²). */
+  sunnyM2: number;
+  squares: number;
+  /** Čtverce vinice pro panel vybraného čtverce. */
+  cells: VillageVineyardSquare[];
+  /** Stáří v celých letech od výsadby; dokud se nic nevysadilo, null. */
+  ageYears: number | null;
+  /** Úroda nejbližšího vinobraní při plné sklizni (l vína); opuštěná 0. */
+  expectedYieldL: number;
+  /** Průběh výsadby 0–1; vysazená vinice null. */
+  planting: number | null;
   plantingWaits: boolean;
   /** Opustit, zbourat, vrátit (demolition.md). */
   use?: StructureUseView;

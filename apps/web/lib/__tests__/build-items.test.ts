@@ -214,6 +214,46 @@ describe('sad', () => {
   });
 });
 
+describe('vinice – náhled po čtvercích', () => {
+  const item = buildItem('vineyard');
+
+  it('záznam: ikona vinice, zkratka 7, maluje se po čtvercích a otáčí', () => {
+    expect(item.icon).toBe('vinice');
+    expect(item.hotkeyLabel).toBe('7');
+    expect(buildItemForKey(key('Digit7'))?.kind).toBe('vineyard');
+    if (item.placement !== 'squares') throw new Error('Vinice se maluje po čtvercích.');
+    expect(item.rotatable).toBe(true);
+  });
+
+  it('rovina: povolené čtverce žluté (bez sunCells), cena z výsadby; čtverec u obydlí ne', () => {
+    const SIZE = 32;
+    const landscape: Landscape = {
+      size: SIZE,
+      cellSizeM: 15,
+      heights: new Float32Array(SIZE * SIZE),
+      surface: new Uint8Array(SIZE * SIZE).fill(2),
+      fertility: new Uint8Array(SIZE * SIZE).fill(50),
+      villageSite: { x: 16, y: 16 },
+      stream: [],
+      obstacleLayer: null,
+    };
+    const village: PlacementVillage = {
+      dwellings: [{ type: 'zemnice', position: { x: 0, z: 0, rotation: 0 } }],
+      constructions: [],
+      parts: [],
+    };
+    if (item.placement !== 'squares') throw new Error('Vinice se maluje po čtvercích.');
+    const flat = item.check(landscape, village, [{ x: 18, y: 18 }]);
+    expect(flat.check.ok).toBe(true);
+    expect(flat.sunCells).toEqual([]);
+    expect(flat.blockedCells).toEqual([]);
+    expect(flat.cost?.laborManDays).toBeGreaterThan(0);
+    expect(item.check(landscape, village, [{ x: 16, y: 16 }]).check.reason).toBe(
+      'Vinice se překrývá s obydlím.',
+    );
+  });
+});
+
 describe('cena u kurzoru', () => {
   const SIZE = 32;
   const landscape: Landscape = {

@@ -34,6 +34,7 @@ import {
   NO_OBSTACLE_CHANGES,
   obstaclesOf,
   orchardPartsFromCells,
+  vineyardPartsFromCells,
   newFenceSides,
   penLaborManDays,
   penTrees,
@@ -103,6 +104,12 @@ export interface SquaresCheck {
   check: PlacementCheck;
   blockedCells: readonly TileCell[];
   warningCells?: readonly TileCell[];
+  /**
+   * Čtverce, které scéna vyplní podle úrody (vinice – wine.md, Co hráč vidí): tyto zeleně
+   * (svah ke slunci), ostatní povolené žlutě, `blockedCells` červeně. Bez údaje se vyplňuje
+   * podle zakázaných a varovaných čtverců.
+   */
+  sunCells?: readonly TileCell[];
   /** Cena prošlé stavby, jinak null. */
   cost: PlacementCost | null;
   /**
@@ -116,7 +123,7 @@ export interface SquaresCheck {
 }
 
 /** Kontrola obvodu opevnění z bodů – jako u stavby po čtvercích, jen bez čtverců. */
-export type FortPointsCheck = Omit<SquaresCheck, 'blockedCells' | 'warningCells'>;
+export type FortPointsCheck = Omit<SquaresCheck, 'blockedCells' | 'warningCells' | 'sunCells'>;
 
 /** Co kontrola stavby po čtvercích ví o vsi navíc – dřevo vsi (klády a stromy ke kácení). */
 export interface SquaresContext {
@@ -1085,6 +1092,37 @@ export const BUILD_ITEMS: readonly BuildItem[] = [
         blockedCells: result.blockedCells,
         // čtverce polí, které sad sebere, oranžově (fields.md – Pole jako krajina) – jen čtverce
         // v mřížce sadu (zabrané kusy natočeného pole do výběru sadu nepatří)
+        warningCells: result.takenLand
+          .filter((t) => sameGrid(t.grid, result.grid))
+          .map((t) => t.cell),
+        cost: squaresCost(result.check, result.plantingCost),
+      };
+    },
+  },
+  {
+    // wine.md – Vinice jako stavba: čtverce jako sad, zeleně svah ke slunci (dvojnásobná úroda),
+    // žlutě ostatní povolené, červeně neprůchodný svah; zkratka 7 (písmena jsou obsazená)
+    kind: 'vineyard',
+    name: 'Vinice',
+    icon: 'vinice',
+    hotkey: hotkeyCode('7'),
+    hotkeyLabel: '7',
+    placement: 'squares',
+    rotatable: true,
+    check: (landscape, village, cells, grid) => {
+      const result = vineyardPartsFromCells(
+        landscape,
+        village,
+        cells,
+        village.dwellings.map((d) => d.position),
+        undefined,
+        grid,
+      );
+      return {
+        check: result.check,
+        blockedCells: result.blockedCells,
+        sunCells: result.sunCells,
+        // čtverce polí, které vinice sebere – text varování u kurzoru (výplň má přednost podle úrody)
         warningCells: result.takenLand
           .filter((t) => sameGrid(t.grid, result.grid))
           .map((t) => t.cell),

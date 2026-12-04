@@ -18,6 +18,7 @@ import {
   placeField,
   placeFortification,
   placeOrchard,
+  placeVineyard,
   placePen,
   rerouteFortificationSection,
   fillFortificationGateGap,
@@ -96,6 +97,14 @@ function withSacredHub(
   return offered ? { ...options, 'sacred-hub': sacredHubOption(options) } : options;
 }
 
+/** Vinice, kterou ves ještě nezná (`blocked`), v nabídce staveb není – klíč chybí (wine.md). */
+function withoutUnknownVineyard(build: VillageView['build']): Partial<VillageView['build']> {
+  if (build.vineyard.blocked === null) return build;
+  const rest: Partial<VillageView['build']> = { ...build };
+  delete rest.vineyard;
+  return rest;
+}
+
 /** Typ kostela tlačítka nabídky (malý / velký okruhu huti); null – ves kostel nenabízí. */
 function churchTypeOf(view: VillageView | null, kind: WebBuildKind): ChurchType | null {
   return view?.churchBuild?.find((c) => c.kind === kind)?.type ?? null;
@@ -122,6 +131,8 @@ const SUBMIT_SQUARES: Partial<
     placeCemetery({ villageId, cells, ...(grid ? { grid } : {}) }),
   orchard: (villageId, cells, grid) =>
     placeOrchard({ villageId, cells, ...(grid ? { grid } : {}) }),
+  vineyard: (villageId, cells, grid) =>
+    placeVineyard({ villageId, cells, ...(grid ? { grid } : {}) }),
   // ohrada podle druhu (oxen.md – Ohrady podle druhu): druh z rozcestníku mřížky staveb
   pen: (villageId, cells, grid, variant) =>
     placePen({
@@ -228,7 +239,8 @@ export function useBuildMode({
           // předem, jen typ okruhu huti a důvod, proč nejde (churches.md – Stavba)
           withSacredHub(
             {
-              ...view.build,
+              // vinice, kterou ves ještě nezná, v nabídce staveb není (wine.md – Kdy víno přijde)
+              ...withoutUnknownVineyard(view.build),
               dwelling: dwellingHubOption(view.build),
               fortification: null,
               ...churchOptions(view),

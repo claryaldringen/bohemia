@@ -70,6 +70,24 @@ const COLORS = {
 } as const satisfies Record<string, readonly [number, number, number]>;
 type Look = keyof typeof COLORS;
 
+/**
+ * Výplň čtverce náhledu: zakázaný červeně; vinice (`sunCells` v náhledu) podle úrody – svah ke
+ * slunci zeleně, ostatní žlutě, i když umístění jinak neprojde (důvod je u kurzoru) a před
+ * oranžovou výstrahou záboru pole (wine.md – Co hráč vidí, Martin 3. 12. 2026); ostatní stavby:
+ * neprošlé žlutě, varované oranžově, jinak zeleně.
+ */
+export function fillLook(input: {
+  blocked: boolean;
+  ok: boolean;
+  warned: boolean;
+  /** Vinice: čtverec je na svahu ke slunci; u ostatních staveb undefined. */
+  sun?: boolean;
+}): Look {
+  if (input.blocked) return 'bad';
+  if (input.sun !== undefined) return input.sun ? 'ok' : 'draw';
+  return !input.ok ? 'draw' : input.warned ? 'warn' : 'ok';
+}
+
 export interface PaintContext {
   scene: Scene;
   canvas: HTMLCanvasElement;
@@ -537,10 +555,18 @@ export class FieldPainter {
     const ok = this.preview?.check.ok ?? false;
     const blocked = new Set((this.preview?.blockedCells ?? []).map((c) => cellKey(c)));
     const warned = new Set((this.preview?.warningCells ?? []).map((c) => cellKey(c)));
+    const sunny = this.preview?.sunCells
+      ? new Set(this.preview.sunCells.map((c) => cellKey(c)))
+      : null;
     const squares = this.candidate.map((cell) => this.square(cell));
     const fills = squares.map((s): { square: CellSquare; look: Look; alpha: number } => {
       const key = cellKey(s.cell);
-      const look: Look = blocked.has(key) ? 'bad' : !ok ? 'draw' : warned.has(key) ? 'warn' : 'ok';
+      const look = fillLook({
+        blocked: blocked.has(key),
+        ok,
+        warned: warned.has(key),
+        ...(sunny ? { sun: sunny.has(key) } : {}),
+      });
       return { square: s, look, alpha: FILL_ALPHA };
     });
     if (stroke?.mode === 'remove') {

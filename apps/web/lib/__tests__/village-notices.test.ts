@@ -203,6 +203,7 @@ const view = (overrides: Partial<VillageView> = {}): VillageView => ({
   fields: [],
   cemeteries: [],
   orchards: [],
+  vineyards: [],
   hungry: false,
   starving: false,
   hunger: 'fed',

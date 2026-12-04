@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ABANDON_FOUNDING } from '@bohemia/game';
 import type { VillageFieldPart } from '../village-view-types';
-import { fieldPartName, orchardSquareName, selectionDetails } from '../selection-details';
+import {
+  fieldPartName,
+  orchardSquareName,
+  selectionDetails,
+  vineyardSquareName,
+} from '../selection-details';
 import type { SceneVillage, VillageView } from '../village-view';
 
 const scene: SceneVillage = {
@@ -1065,5 +1070,89 @@ describe('selectionDetails – víc vybraných lidí', () => {
       expect.objectContaining({ personId: 5, mounted: true, inParty: true, atHomeMap: false }),
       expect.objectContaining({ personId: 6, rider: false, inParty: false }),
     ]);
+  });
+});
+
+describe('selectionDetails – vinice', () => {
+  const vineyardScene = {
+    dwellings: [],
+    fields: [],
+    vineyards: [
+      {
+        id: 7,
+        squares: [
+          { cell: { x: 3, y: 4 }, x: 52.5, z: 67.5, size: 15, planting: 1, stage: 'adult' },
+        ],
+      },
+    ],
+  } as unknown as SceneVillage;
+  const vineyardView = {
+    fields: [],
+    orchards: [],
+    constructions: [],
+    steward: { on: false, built: [] },
+    vineyards: [
+      {
+        id: 7,
+        areaM2: 450,
+        sunnyM2: 225,
+        squares: 2,
+        ageYears: 3,
+        expectedYieldL: 80,
+        planting: null,
+        plantingWaits: false,
+        cells: [
+          {
+            cell: { x: 3, y: 4 },
+            areaM2: 225,
+            year: 3,
+            expectedYieldL: 54,
+            sunny: true,
+            planting: null,
+            plantingWaits: false,
+            walkM: 40,
+          },
+        ],
+      },
+    ],
+  } as unknown as VillageView;
+
+  it('čtverec vinice: rok, úroda v litrech, svah ke slunci, chůze', () => {
+    const target = { kind: 'vineyard-square', id: 7, cell: { x: 3, y: 4 } } as const;
+    expect(selectionDetails(vineyardView, vineyardScene, target)).toEqual({
+      kind: 'vineyard-square',
+      id: 7,
+      cell: { x: 3, y: 4 },
+      areaM2: 225,
+      year: 3,
+      expectedYieldL: 54,
+      sunny: true,
+      planting: null,
+      plantingWaits: false,
+      walkM: 40,
+    });
+    expect(
+      selectionDetails(vineyardView, vineyardScene, { ...target, cell: { x: 9, y: 9 } }),
+    ).toBeNull();
+  });
+
+  it('celá vinice: výměra, svah ke slunci, stáří, úroda', () => {
+    expect(
+      selectionDetails(vineyardView, vineyardScene, { kind: 'vineyard', id: 7 }),
+    ).toMatchObject({
+      kind: 'vineyard',
+      id: 7,
+      areaM2: 450,
+      sunnyM2: 225,
+      ageYears: 3,
+      expectedYieldL: 80,
+      planting: null,
+    });
+  });
+
+  it('název čtverce: výsadba, mladá vinice v 1.–2. roce, jinak vinice', () => {
+    expect(vineyardSquareName({ planting: 0.4, year: null })).toBe('Výsadba vinice');
+    expect(vineyardSquareName({ planting: null, year: 2 })).toBe('Mladá vinice');
+    expect(vineyardSquareName({ planting: null, year: 3 })).toBe('Vinice');
   });
 });

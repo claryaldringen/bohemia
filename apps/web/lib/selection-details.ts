@@ -88,6 +88,7 @@ import {
   nearestRoad,
   selectedFieldPart,
   selectedOrchardSquare,
+  selectedVineyardSquare,
   type VillageTarget,
 } from './scene/village-picking';
 import {
@@ -431,6 +432,41 @@ type SelectionKinds =
       renewal: boolean;
       walkM: number;
       /** Opustit, zbourat, vrátit celý sad (demolition.md). */
+      use?: StructureUseView;
+    }
+  | {
+      kind: 'vineyard';
+      id: number;
+      areaM2: number;
+      /** Plocha na svahu ke slunci (m²). */
+      sunnyM2: number;
+      /** Stáří v celých letech od výsadby; nevysazená null. */
+      ageYears: number | null;
+      /** Úroda nejbližšího vinobraní (l vína). */
+      expectedYieldL: number;
+      /** Výsadba (průběh 0–1); vysazená vinice null. */
+      planting: number | null;
+      /** Výsadba čeká na okno (duben–květen). */
+      plantingWaits: boolean;
+      /** Opustit, zbourat, vrátit (demolition.md). */
+      use?: StructureUseView;
+    }
+  | {
+      /** Čtverec vinice (klik na vinici – wine.md, Co hráč vidí). Id vinice a čtverec. */
+      kind: 'vineyard-square';
+      id: number;
+      cell: TileCell;
+      areaM2: number;
+      /** Rok vinice (1 = rok výsadby); dokud se sází, null. */
+      year: number | null;
+      /** Úroda čtverce nejbližšího vinobraní (l vína). */
+      expectedYieldL: number;
+      /** Svah ke slunci – dvojnásobná úroda. */
+      sunny: boolean;
+      planting: number | null;
+      plantingWaits: boolean;
+      walkM: number;
+      /** Opustit, zbourat, vrátit celou vinici (demolition.md). */
       use?: StructureUseView;
     }
   | {
@@ -897,6 +933,14 @@ export function orchardSquareName(
   return age < TREE_GROWTH_YEARS ? 'Mladé jabloně' : 'Jabloně';
 }
 
+/** Název čtverce vinice pod portrétem: výsadba, mladé keře (rok 1–2), jinak vinice. */
+export function vineyardSquareName(
+  details: Pick<Extract<SelectionDetails, { kind: 'vineyard-square' }>, 'planting' | 'year'>,
+): string {
+  if (details.planting !== null) return 'Výsadba vinice';
+  return (details.year ?? 0) <= 2 ? 'Mladá vinice' : 'Vinice';
+}
+
 /**
  * Údaje o vybraném cíli plus rozestavěná stavba, kterou jde zrušit (`cancelConstructionId`,
  * cancel-construction.ts) – tlačítko Zrušit stavbu v panelu.
@@ -926,6 +970,7 @@ const STEWARD_MARKED_KINDS: ReadonlySet<string> = new Set([
   'field-part',
   'cemetery',
   'orchard',
+  'vineyard',
   'pen',
   'road',
   'sacred',
@@ -986,6 +1031,8 @@ function cancellableConstruction(
       return among((c) => c.kind === 'cemetery' && c.cemeteryId === details.id);
     case 'orchard':
       return among((c) => c.kind === 'orchard' && c.orchardId === details.id);
+    case 'vineyard':
+      return among((c) => c.kind === 'vineyard' && c.vineyardId === details.id);
     case 'pen':
       return among((c) => c.kind === 'pen' && c.penId === details.id);
     case 'road':
@@ -1183,6 +1230,21 @@ function selectionKinds(
         }
       : null;
   }
+  if (target.kind === 'vineyard-square') {
+    if (!selectedVineyardSquare(scene, target)) return null;
+    const vineyard = view?.vineyards.find((v) => v.id === target.id);
+    const square = vineyard?.cells.find(
+      (c) => c.cell.x === target.cell.x && c.cell.y === target.cell.y,
+    );
+    return square
+      ? {
+          kind: 'vineyard-square',
+          id: target.id,
+          ...square,
+          ...(vineyard?.use ? { use: vineyard.use } : {}),
+        }
+      : null;
+  }
   if (target.kind === 'pen') return penDetails(view, target.id);
   if (target.kind === 'kiln') {
     const inScene =
@@ -1266,6 +1328,21 @@ function selectionKinds(
       planting: orchard.planting,
       plantingWaits: orchard.plantingWaits,
       ...(orchard.use ? { use: orchard.use } : {}),
+    };
+  }
+  if (target.kind === 'vineyard') {
+    const vineyard = view?.vineyards.find((v) => v.id === target.id);
+    if (!vineyard) return null;
+    return {
+      kind: 'vineyard',
+      id: vineyard.id,
+      areaM2: vineyard.areaM2,
+      sunnyM2: vineyard.sunnyM2,
+      ageYears: vineyard.ageYears,
+      expectedYieldL: vineyard.expectedYieldL,
+      planting: vineyard.planting,
+      plantingWaits: vineyard.plantingWaits,
+      ...(vineyard.use ? { use: vineyard.use } : {}),
     };
   }
   const field = view?.fields.find((f) => f.id === target.id);

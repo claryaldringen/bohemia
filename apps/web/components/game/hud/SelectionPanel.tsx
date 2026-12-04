@@ -9,7 +9,12 @@ import {
 } from '@bohemia/game';
 import { useOverflowScroll } from '@/hooks/use-overflow-scroll';
 import { VillageTarget } from '@/lib/scene/village-picking';
-import { fieldPartName, orchardSquareName, type SelectionDetails } from '@/lib/selection-details';
+import {
+  fieldPartName,
+  orchardSquareName,
+  vineyardSquareName,
+  type SelectionDetails,
+} from '@/lib/selection-details';
 import { CHURCH_TYPE_NAMES, PEN_NAMES, churchIcon } from '@/lib/build-items';
 import { formatPercent } from '@/lib/village-format';
 import { ROAD_KIND_NAMES, SACRED_BUILDING_NAMES } from '@/lib/village-view';
@@ -42,6 +47,8 @@ import {
   FieldBody,
   FieldPartBody,
   OrchardSquareBody,
+  VineyardSquareBody,
+  VineyardBody,
   CemeteryBody,
   OrchardBody,
   PenBody,
@@ -346,6 +353,12 @@ export function SelectionPanel({
   } else if (details.kind === 'orchard-square') {
     portrait = <Portrait icon="sad" name={orchardSquareName(details)} />;
     body = <OrchardSquareBody details={details} />;
+  } else if (details.kind === 'vineyard-square') {
+    portrait = <Portrait icon="vinice" name={vineyardSquareName(details)} />;
+    body = <VineyardSquareBody details={details} />;
+  } else if (details.kind === 'vineyard') {
+    portrait = <Portrait icon="vinice" name="Vinice" />;
+    body = <VineyardBody details={details} />;
   } else if (details.kind === 'cemetery') {
     portrait = <Portrait icon="hrbitov" name="Hřbitov" />;
     body = <CemeteryBody details={details} />;
@@ -453,6 +466,8 @@ export function SelectionPanel({
     details.kind === 'grain-pit' ||
     details.kind === 'orchard' ||
     details.kind === 'orchard-square' ||
+    details.kind === 'vineyard' ||
+    details.kind === 'vineyard-square' ||
     details.kind === 'cemetery'
       ? details.use
       : undefined;

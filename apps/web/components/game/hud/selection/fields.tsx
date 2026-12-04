@@ -609,6 +609,104 @@ export function OrchardSquareBody({
   );
 }
 
+/**
+ * Čtverec vinice (wine.md – Co hráč vidí): výměra, rok vinice, úroda čtverce v litrech, vlajka
+ * svahu ke slunci a cesta z domu; výsadba průběhem (jen v dubnu a květnu).
+ */
+export function VineyardSquareBody({
+  details,
+}: {
+  details: Extract<SelectionDetails, { kind: 'vineyard-square' }>;
+}): ReactElement {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <div className={ROW}>
+        <Tooltip content="Výměra" placement="above">
+          <span
+            data-testid="selection-area"
+            tabIndex={0}
+            className="text-sm font-semibold tabular-nums"
+          >
+            {formatM2(details.areaM2)}
+          </span>
+        </Tooltip>
+        {details.year !== null && (
+          <Stat icon="date" name="Rok vinice" testId="selection-age">
+            {details.year}
+          </Stat>
+        )}
+        <Stat icon="wine" name="Úroda (l vína)" testId="selection-yield">
+          {formatInteger(details.expectedYieldL)}
+        </Stat>
+        {details.sunny && (
+          <Flag
+            icon="good-summer"
+            name="Svah ke slunci – dvojnásobná úroda"
+            testId="selection-sunny"
+          />
+        )}
+        <Walk meters={details.walkM} />
+      </div>
+      {details.planting !== null && (
+        <div className="flex items-center gap-1.5">
+          <Bar value={details.planting} name="Výsadba" testId="selection-progress" />
+          {details.plantingWaits && (
+            <Flag icon="date" name="Sází se v dubnu a květnu" testId="selection-planting-waits" />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Celá vinice (wine.md – Co hráč vidí): výměra (a z ní svah ke slunci), stáří, úroda, výsadba. */
+export function VineyardBody({
+  details,
+}: {
+  details: Extract<SelectionDetails, { kind: 'vineyard' }>;
+}): ReactElement {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <div className={ROW}>
+        <Tooltip content="Výměra" placement="above">
+          <span
+            data-testid="selection-area"
+            tabIndex={0}
+            className="text-sm font-semibold tabular-nums"
+          >
+            {formatHa(details.areaM2)}
+          </span>
+        </Tooltip>
+        {details.ageYears !== null && (
+          <Stat icon="date" name="Stáří (roky)" testId="selection-age">
+            {details.ageYears}
+          </Stat>
+        )}
+        <Stat icon="wine" name="Úroda (l vína)" testId="selection-yield">
+          {formatInteger(details.expectedYieldL)}
+        </Stat>
+        {details.sunnyM2 > 0 && (
+          <Stat
+            icon="good-summer"
+            name="Svah ke slunci – dvojnásobná úroda (výměra)"
+            testId="selection-sunny"
+          >
+            {formatHa(details.sunnyM2)}
+          </Stat>
+        )}
+      </div>
+      {details.planting !== null && (
+        <div className="flex items-center gap-1.5">
+          <Bar value={details.planting} name="Výsadba" testId="selection-progress" />
+          {details.plantingWaits && (
+            <Flag icon="date" name="Sází se v dubnu a květnu" testId="selection-planting-waits" />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function CemeteryBody({
   details,
 }: {

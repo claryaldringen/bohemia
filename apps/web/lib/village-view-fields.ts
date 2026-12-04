@@ -3,6 +3,7 @@
 import {
   VillageFieldPart,
   VillageOrchardSquare,
+  VillageVineyardSquare,
   PartClearingView,
   VillageView,
   DAYS_PER_YEAR,
@@ -46,6 +47,8 @@ import {
   type FieldSurface,
   type Landscape,
   type OrchardSquare,
+  type VineyardSquare,
+  type VineyardSquareSummary,
   type PartStage,
   type PartRotation,
   type PartYearWork,
@@ -357,5 +360,30 @@ export function orchardSquareView(
     plantingWaits: planting !== null && waits,
     renewal: square.renewal !== undefined,
     walkM: Math.round(squareWalkDistance(square)),
+  };
+}
+
+/**
+ * Čtverec vinice pro panel (wine.md – Co hráč vidí): rok, odhad úrody, svah ke slunci, výsadba.
+ * Rok a úrodu dává `VillageSummary.vineyards` (`summary`), výsadbu a chůzi čtverec ve stavu.
+ */
+export function vineyardSquareView(
+  square: VineyardSquare,
+  summary: Pick<VineyardSquareSummary, 'year' | 'expectedYieldL' | 'sunny'>,
+  waits: boolean,
+): VillageVineyardSquare {
+  const planting =
+    square.plantedDay !== null
+      ? null
+      : hundredths(square.plantingCost > 0 ? square.plantingDone / square.plantingCost : 0);
+  return {
+    cell: { x: square.cell.x, y: square.cell.y },
+    areaM2: Math.round(square.areaM2),
+    year: summary.year,
+    expectedYieldL: Math.round(summary.expectedYieldL),
+    sunny: summary.sunny,
+    planting,
+    plantingWaits: planting !== null && waits,
+    walkM: Math.round(square.walkDistanceM ?? square.distanceM),
   };
 }
