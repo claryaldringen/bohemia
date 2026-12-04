@@ -406,6 +406,9 @@ const DIET_SOURCES: readonly {
   { key: 'fruit', icon: 'apples', name: 'Ovoce' },
 ];
 
+/** Víno v tooltipu nasycení jen vsi, která z něj čerpá energii (wine.md – K čemu víno je). */
+const WINE_SOURCE = { key: 'wine', icon: 'wine', name: 'Víno' } as const;
+
 /**
  * Popisek volné práce (lord.md – Co hráč vidí): u cvičící vojvodovy rodiny řádek s ikonou dvorce
  * a číslem – kolik jich cvičí, při hladu a osevu kolik je jich na poli.
@@ -448,12 +451,14 @@ export function SatiationTooltip({ view }: { view: VillageView }): ReactElement 
         energie {formatPercent(view.diet.energy)} · bílkoviny {formatPercent(view.diet.protein)}
       </span>
       <span className="mt-0.5 flex items-center gap-2">
-        {DIET_SOURCES.map(({ key, icon, name }) => (
-          <span key={key} data-share={key} className="flex items-center gap-0.5 tabular-nums">
-            <img src={`/icons/resources/${icon}.png`} alt={name} width={16} height={16} />
-            {formatPercent(view.diet.shares[key] ?? 0)}
-          </span>
-        ))}
+        {[...DIET_SOURCES, ...((view.diet.shares.wine ?? 0) > 0 ? [WINE_SOURCE] : [])].map(
+          ({ key, icon, name }) => (
+            <span key={key} data-share={key} className="flex items-center gap-0.5 tabular-nums">
+              <img src={`/icons/resources/${icon}.png`} alt={name} width={16} height={16} />
+              {formatPercent(view.diet.shares[key] ?? 0)}
+            </span>
+          ),
+        )}
       </span>
     </span>
   );
@@ -498,6 +503,45 @@ export function showsDairy(view: Pick<VillageView, 'cheeseKg' | 'milkLPerDay'>):
 export function dairyName(view: Pick<VillageView, 'milkLPerDay'>): string {
   const milk = Math.round(view.milkLPerDay);
   return milk > 0 ? `Sýr (kg) – mléko ${formatInteger(milk)} l/den` : 'Sýr (kg)';
+}
+
+/**
+ * Víno v horní liště – když je v zásobě nebo ves pěstuje révu či má kostel s knězem, který na
+ * přijímání víno potřebuje (wine.md – Co hráč vidí); ves bez vína a bez vinice ikonu nemá.
+ */
+export function showsWine(view: Pick<VillageView, 'wineL' | 'wine' | 'vineyards'>): boolean {
+  return view.wineL >= 1 || view.vineyards.length > 0 || view.wine?.communionMissing === true;
+}
+
+/**
+ * Popisek vína (wine.md – Co hráč vidí): zásoba v litrech a pod ní jen ikony s čísly – kolik lidé
+ * příští den vypijí (sud) a kolik jde na přijímání (kříž víry; při chybějícím víně červeně).
+ */
+export function WineTooltip({ view }: { view: Pick<VillageView, 'wineL' | 'wine'> }): ReactElement {
+  const wine = view.wine;
+  const drunk = Math.round(wine?.drunkL ?? 0);
+  const communion = Math.round(wine?.communionL ?? 0);
+  const missing = wine?.communionMissing === true;
+  return (
+    <span className="flex flex-col gap-0.5" data-testid="wine-tooltip">
+      <span>Víno (l)</span>
+      {drunk > 0 && (
+        <span data-testid="wine-drunk" className="flex items-center gap-1 tabular-nums">
+          <img src="/icons/resources/wine.png" alt="Pití" width={16} height={16} />
+          {formatInteger(drunk)} l/den
+        </span>
+      )}
+      {(communion > 0 || missing) && (
+        <span
+          data-testid="wine-communion"
+          className={`flex items-center gap-1 tabular-nums ${missing ? 'text-red-400' : ''}`}
+        >
+          <FaithCross size={16} className="h-4 w-4" />
+          {missing ? 'Víno na přijímání chybí' : `${formatInteger(communion)} l/den`}
+        </span>
+      )}
+    </span>
+  );
 }
 
 /** Seno v horní liště – když ves má hotovou ohradu nebo seno v zásobě (oxen.md). */
@@ -906,6 +950,13 @@ export function TopBar({
           {showsDairy(view) && (
             <Resource icon="cheese" name={dairyName(view)} testId="village-cheese">
               {formatInteger(view.cheeseKg)}
+            </Resource>
+          )}
+          {showsWine(view) && (
+            <Resource icon="wine" name={<WineTooltip view={view} />} testId="village-wine">
+              <span className={view.wine?.communionMissing ? 'text-red-400' : undefined}>
+                {formatInteger(view.wineL)}
+              </span>
             </Resource>
           )}
           {showsHay(view) && (

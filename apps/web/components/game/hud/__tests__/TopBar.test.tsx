@@ -17,6 +17,8 @@ import {
   sheavesName,
   showsDairy,
   showsHay,
+  showsWine,
+  WineTooltip,
 } from '../TopBar';
 
 // Horní lišta (diet.md, oxen.md): barva nasycení podle energie, podíly stravy v tooltipu, seno,
@@ -196,6 +198,8 @@ describe('Lidé a kolik jich pole uživí v jedné ikoně (Martin 24. 10. 2026)'
       cheeseKg: 0,
       milkLPerDay: 0,
       applesKg: 0,
+      wineL: 0,
+      vineyards: [],
       hayKg: 0,
       woodLogs: 0,
       commonLaborPerDay: 1,
@@ -290,5 +294,61 @@ describe('Lidé podle míst k bydlení (D80, Martin 15. 11. 2026)', () => {
   it('tooltip: řádek Bydlení', () => {
     const html = renderToStaticMarkup(<PeopleTooltip view={view(31, 32)} />);
     expect(html).toContain('Bydlení 31 / 32 míst');
+  });
+});
+
+describe('víno v liště a v popiscích (wine.md – Co hráč vidí)', () => {
+  const wineView = (over: Partial<VillageView>): VillageView =>
+    ({ wineL: 0, vineyards: [], ...over }) as VillageView;
+
+  it('ikona vína je jen u vsi s vínem, vinicí nebo chybějícím vínem na přijímání', () => {
+    expect(showsWine(wineView({}))).toBe(false);
+    expect(showsWine(wineView({ wineL: 40 }))).toBe(true);
+    expect(showsWine(wineView({ vineyards: [{}] as VillageView['vineyards'] }))).toBe(true);
+    expect(
+      showsWine(
+        wineView({
+          wine: { stockL: 0, drunkL: 0, communionL: 0, communionMissing: true },
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it('popisek: zásoba v litrech, pití a přijímání jen ikonami s čísly', () => {
+    const html = renderToStaticMarkup(
+      <WineTooltip
+        view={{
+          wineL: 300,
+          wine: { stockL: 300, drunkL: 12.4, communionL: 0.6, communionMissing: false },
+        }}
+      />,
+    );
+    expect(html).toContain('Víno (l)');
+    expect(html).toMatch(/data-testid="wine-drunk".*wine\.png.*12 l\/den/);
+    expect(html).toMatch(/data-testid="wine-communion".*1 l\/den/);
+    expect(html).not.toContain('text-red-400');
+  });
+
+  it('chybějící víno na přijímání se ukáže červeně', () => {
+    const html = renderToStaticMarkup(
+      <WineTooltip
+        view={{ wineL: 0, wine: { stockL: 0, drunkL: 0, communionL: 0, communionMissing: true } }}
+      />,
+    );
+    expect(html).toMatch(/data-testid="wine-communion"[^>]*text-red-400/);
+  });
+
+  it('tooltip nasycení přidá víno, jen když z něj ves čerpá energii', () => {
+    const base = { satiation: 0.9, diet: diet(1) } as VillageView;
+    expect(renderToStaticMarkup(<SatiationTooltip view={base} />)).not.toContain(
+      'data-share="wine"',
+    );
+    const withWine = {
+      ...base,
+      diet: { ...base.diet, shares: { ...base.diet.shares, wine: 0.04 } },
+    } as VillageView;
+    expect(renderToStaticMarkup(<SatiationTooltip view={withWine} />)).toMatch(
+      /data-share="wine".*wine\.png.*4 %/,
+    );
   });
 });

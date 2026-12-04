@@ -65,11 +65,19 @@ const PHASES: Record<MarketTripPhase, { label: string; icon: string }> = {
 
 /**
  * Krok výběru: po 100 kg, zlato po deseti gramech, mince po jedné (mince je 90 kg obilí, meč stojí
- * 20 – gold.md, Mince 2,4 g, bod 8), kusy a m³ po jedné. Poslední krok nahoru doplní do zásoby
+ * 20 – gold.md, Mince 2,4 g, bod 8), víno po deseti litrech, kusy a m³ po jedné. Poslední krok nahoru doplní do zásoby
  * (`Stepper` má `max`), dolů jde k nule.
  */
 const stepOf = (good: TradeGood): number =>
-  good === 'gold' ? 10 : good === COIN_GOOD ? 1 : TRADE_GOOD_NAMES[good].unit === 'kg' ? 100 : 1;
+  good === 'gold'
+    ? 10
+    : good === COIN_GOOD
+      ? 1
+      : TRADE_GOOD_NAMES[good].unit === 'kg'
+        ? 100
+        : TRADE_GOOD_NAMES[good].unit === 'l'
+          ? 10
+          : 1;
 
 /** Ikona zboží s popiskem názvu. */
 function GoodIcon({ good, size = 20 }: { good: TradeGood; size?: number }): ReactElement {

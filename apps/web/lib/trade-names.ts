@@ -18,8 +18,8 @@ export const DIRECTION_NAMES: Record<
   NW: { short: 'SZ', name: 'severozápad', arrow: '↖', from: 'ze severozápadu' },
 };
 
-/** Jednotka zboží v obchodu – kilogramy, kusy, nebo krychlové metry (kámen). */
-export type TradeUnit = 'kg' | 'ks' | 'm³' | 'g';
+/** Jednotka zboží v obchodu – kilogramy, kusy, krychlové metry (kámen), nebo litry (víno). */
+export type TradeUnit = 'kg' | 'ks' | 'm³' | 'g' | 'l';
 
 /**
  * Zboží – název, jednotka (kg, kusy nebo m³) a ikona v `public/icons/resources/`; 2. pád množného
@@ -75,8 +75,8 @@ export const TRADE_GOOD_NAMES: Record<
   stone: { name: 'Kámen', genitive: 'kamene', unit: 'm³', icon: 'stone' },
   // kůže skotu a kožešiny v kusech, med a vosk v kg (hides-honey.md – Obchod)
   honey: { name: 'Med', genitive: 'medu', unit: 'kg', icon: 'honey' },
-  // víno v litrech (litr = kg – wine.md – Obchod); jednotka „l“ a ikonu v panelu dopíše úloha 16
-  wine: { name: 'Víno', genitive: 'vína', unit: 'kg', icon: 'wine' },
+  // víno v litrech (litr = kg – wine.md – Obchod)
+  wine: { name: 'Víno', genitive: 'vína', unit: 'l', icon: 'wine' },
   hides: { name: 'Kůže', genitive: 'kůží', unit: 'ks', icon: 'hide' },
   furs: { name: 'Kožešiny', genitive: 'kožešin', unit: 'ks', icon: 'fur' },
   wax: { name: 'Vosk', genitive: 'vosku', unit: 'kg', icon: 'wax' },
@@ -137,6 +137,7 @@ export function tradeAmountText(n: number, unit: TradeUnit | PeopleKind): string
   switch (unit) {
     case 'kg':
     case 'm³':
+    case 'l':
       return `${count} ${unit}`;
     case 'g':
       return `${formatGrams(n)} g`;

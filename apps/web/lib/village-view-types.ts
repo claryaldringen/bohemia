@@ -48,6 +48,7 @@ import {
   type TileCell,
   type VillageLifespan,
   type VillageSummary,
+  type WineSummary,
   type WorkshopActivity,
   type PenSpecies,
   type HerdPlaces,
@@ -525,6 +526,10 @@ export interface VillageView {
   sowingSeed?: { crop: 'winter' | 'spring'; kg: number; winter: boolean };
   /** Zásoby ovoce – jablek (kg; v rozhraní „ovoce“ – diet.md). */
   applesKg: number;
+  /** Zásoba vína (l, celé litry – wine.md – Co hráč vidí); 0 = ves žádné nemá. */
+  wineL: number;
+  /** Víno v panelu jídla – zásoba, pití a přijímání příštího dne; chybí bez vína a bez kostela s knězem. */
+  wine?: WineSummary;
   /** Zásoba sýra (kg) a mléko dne (l, když se podojí všechny dojné samice – diet.md). */
   cheeseKg: number;
   milkLPerDay: number;

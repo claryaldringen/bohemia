@@ -262,6 +262,19 @@ describe('nové zboží a lidé (plán 3, Úloha 11)', () => {
     expect(give('men').textContent).toContain('2');
   });
 
+  it('víno: ikona sudu, litry a krok po deseti litrech (wine.md – Obchod)', async () => {
+    const host = await mount({ market: market({ stock: { grain: 1000, wine: 25 } }) });
+    const give = byId(host, 'market-give-wine')!;
+    expect(give.querySelector('img[src="/icons/resources/wine.png"]')).not.toBeNull();
+    expect(give.querySelector('[role="tooltip"]')!.textContent).toBe('Víno (l)');
+    await click(byId(host, 'market-give-wine-plus'));
+    expect(byId(host, 'market-give-wine-count')!.textContent).toBe('10');
+    await click(byId(host, 'market-give-wine-plus'));
+    await click(byId(host, 'market-give-wine-plus'));
+    expect(byId(host, 'market-give-wine-count')!.textContent).toBe('25');
+    expect(byId(host, 'market-want-wine')).not.toBeNull();
+  });
+
   it('mince a zbroj: Dáš je ukáže, má-li je ves, Dostaneš mince nenabízí (plán 4, Úloha 1)', async () => {
     const host = await mount({
       market: market({ stock: { grain: 1000, coins: 12, swords: 2 } }),

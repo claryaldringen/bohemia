@@ -79,10 +79,17 @@ describe('jednotky zboží obchodu', () => {
     });
   });
 
-  it('kusové zboží jádra (`isPieceGood`) je právě to, co web nemá v kg', () => {
+  it('kusové zboží jádra (`isPieceGood`) je právě to, co web nemá v kg ani v litrech', () => {
     for (const good of TRADE_GOODS) {
-      expect(isPieceGood(good), good).toBe(TRADE_GOOD_NAMES[good].unit !== 'kg');
+      const { unit } = TRADE_GOOD_NAMES[good];
+      expect(isPieceGood(good), good).toBe(unit !== 'kg' && unit !== 'l');
     }
+  });
+
+  it('víno se měří v litrech (wine.md – Obchod)', () => {
+    expect(TRADE_GOOD_NAMES.wine).toMatchObject({ name: 'Víno', unit: 'l', icon: 'wine' });
+    expect(goodsText({ wine: 180, coins: 1 })).toBe('180 l vína, 1 minci');
+    expect(tradeAmountText(300, 'l')).toBe('300 l');
   });
 });
 
