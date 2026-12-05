@@ -519,14 +519,14 @@ každé jde něco udělat a vesničané reagují sami.
   otava) **−80 %**, pastvu **−80 %** do konce sezóny (stáda dřív na seno), letošní ovoce sadu
   a hrozny [vinic](wine.md) **−50 %**. Co je sklizené (snopy ve stohu, zrno v jámě, seno ve stohu),
   zůstává. Ozim bývá v srpnu sklizený – nejvíc trpí jař, otava a vinice. **Cíl:** nálet je pro ves
-  jako krutý rok – plná pojistka ho pokryje bez úmrtí hladem (Kalibrace – cíl 2; **návrh Clauda –
-  čeká na Martina**, Otázka 6).
-- **Líhně** (**návrh Clauda – čeká na Martina**, Otázka 6): když léto nebylo deštivé, nechá roj v zemi vajíčka a **další rok v květnu a červnu** se
+  jako krutý rok – plná pojistka ho pokryje bez úmrtí hladem (Kalibrace – cíl 2; Otázka 6 –
+  Martin 5. 12. 2026: „ano“).
+- **Líhně** (Otázka 6 – Martin 5. 12. 2026: „ano“): když léto nebylo deštivé, nechá roj v zemi vajíčka a **další rok v květnu a červnu** se
   na mapě vylíhnou mladá sarančata – sežerou **−60 %** zeleného obilí, luk a pastvy. **Vesničané je
   sami vybíjejí** (příkopy, oheň, hole – všichni dospělí jako u hašení): škoda × (1 − odvedená
   práce ÷ potřebná práce), potřeba ≈ **1 člověkoden na hektar** polí a luk vsi. **Slepice** sezobou
   líhně na dílech do 100 m od obydlí – tam poloviční škoda (bavorské vsi 1338).
-- **Kolik let** (**návrh Clauda – čeká na Martina**, Otázka 6): co se nevybije, v červenci vzlétne a na téže mapě sedne znovu – **nejvýš tři roky
+- **Kolik let** (Otázka 6 – Martin 5. 12. 2026: „ano“): co se nevybije, v červenci vzlétne a na téže mapě sedne znovu – **nejvýš tři roky
   za sebou** (1338–1341, Jan z Viktringu); skončí dřív po deštivém létě nebo když ves líhně vybije
   celé.
 - **Příprava hráče:** pojistka zásob, ozim (sklizený před náletem), slepice, dost lidí na vybíjení;
@@ -657,7 +657,7 @@ Doplňky, které Martin neřekl a plán je potřeboval (číslování podle plá
     zavřel sám**, po 30 dnech bez zprávy a bez moru; ves zavřenou hráčem nechá zavřenou.
 13. **Sarančata – nálet:** sednou na mapu 2 dny před škodou; sežerou 80 % nesklizeného obilí,
     luk a pastvy a polovinu ovoce a hroznů; sklizené před náletem zůstane.
-14. **Sarančata – líhně** (Otázka 6 – čeká na Martina, platí doporučení): po létě bez deště se
+14. **Sarančata – líhně** (Otázka 6 – Martin 5. 12. 2026: „ano“): po létě bez deště se
     příští jaro líhnou; **vybíjejí je všichni dospělí napřed před ostatní prací** (jako hašení),
     zbytek roje sedne v červenci znovu jen podílem, nejvýš tři roky za sebou.
 15. **Vývojový mód** umí vynutit dobytčí mor, mor i sarančata.
@@ -668,12 +668,12 @@ Doplňky, které Martin neřekl a plán je potřeboval (číslování podle plá
 
 ### Otázky pro Martina (podle důležitosti, po jedné)
 
-Otázky 1–5 rozhodl Martin 4. 12. 2026 (výš). Do odpovědi platí doporučení – v pravidlech výš
+Otázky 1–5 rozhodl Martin 4. 12. 2026, otázku 6 5. 12. 2026 (výš). Do odpovědi platí doporučení – v pravidlech výš
 označené „návrh Clauda – čeká na Martina“.
 
 6. **Sarančata jako krutý rok, až tři roky za sebou?** Příklad: v srpnu sežerou Vlkovu jař
    a otavu (jako krutý rok), další dva roky se líhnou a vesničané je vybíjejí – čím víc lidí
-   a slepic, tím menší škoda. **Doporučení:** ano.
+   a slepic, tím menší škoda. **Doporučení:** ano. **Rozhodnuto** – Martin 5. 12. 2026: „ano“.
 7. **Dobytčí mor jen na skot?** Ovce v pramenech jen jednou (887), koně mají vlastní nákazy
    (791, 896). **Doporučení:** jen skot; ovce a koně později, kdyby chyběly.
 8. **Maso uhynulého skotu?** Ves ho zahrabe, nebo sní? **Doporučení:** zahrabe – maso
@@ -960,7 +960,8 @@ Podrobně v [plánu](../superpowers/plans/2026-10-27-disasters.md).
 | Mor: Vlkov se 45 lidmi – domy u sebe ≈ 15 mrtvých, rozptýlené dvorce ≈ 5; ověřit testem                                     | Martin (4. 12. 2026: „ok“)                             |
 | Dobytčí mor jednou za ≈ 40 let na mapu, v nakažené ohradě 80 % skotu                                                        | Martin (4. 12. 2026: „ok“)                             |
 | Sarančata do světa jednou za ≈ 50 let, na mapu jednou za ≈ 150 let                                                          | Martin (4. 12. 2026: „ok“)                             |
-| Sarančata jako krutý rok a líhně až tři roky; dobytčí mor jen na skot; uhynulý skot se zahrabe                              | návrh Clauda – čeká na Martina                         |
+| Sarančata jako krutý rok a líhně až tři roky                                                                                | Martin (5. 12. 2026: „ano“)                            |
+| Dobytčí mor jen na skot; uhynulý skot se zahrabe                                                                            | návrh Clauda – čeká na Martina                         |
 
 ## Otázky pro Martina – rozhodnuto 27. 10. 2026
 
