@@ -1424,6 +1424,45 @@ studeným startem každý den; `cart-memo.test.ts`).
   a ploty a je po krajinách (kotvy čtou vodu krajiny – `roadAnchors`). Ve hře totéž hrozilo mezi
   webem a workerem (každý proces má svou paměť) i po restartu. Test `month-routes.test.ts`.
 
+## Zemská stezka v nabídce dvorce (výkon, 5. 12. 2026)
+
+Martin 5. 12. 2026: „kliknu tedy na tlačítko zemská stezka a otevře se pouze velmi malý a prázdný
+panýlek“. Kompas stezek (`getPanelOptions({ panel: 'trails' })` → `panelOptionsOf` →
+`trailOptions`) trval u Soutoku (prémiová krajina Soutok dvou toků, rok ≈ 500) 17 s. Jen zrychlení
+– výsledek je bit po bitu týž (plné `TrailPlan` i se stavem, `startTrail` a `trailOptions` všech
+8 směrů u Soutoku a Suchdolu před i po; otisk `trail-owner-runs.test.ts`).
+
+- **Co bylo drahé:** ne hledání trasy (`trailRoutes` – jedna Dijkstra pro všech 8 směrů, v paměti
+  podle krajiny), ale `addTrailRoads` v `planTrail` každého směru: dělení cest, po kterých trasa
+  jde jen kus (`splitPartlyFollowed`), volá po každém řezu znovu `ownerRuns` – každý bod trasy
+  (po 2 m, u 1,9 km stezky ≈ 960 bodů) × každá cesta sítě × každá úsečka osy (`projectOnRoad`
+  i s `lengthsAlong` pro každý bod). Smyčka dělení navíc běží až do pojistky `TRAIL_SPLIT_LIMIT`
+  (viz níž), takže síť naroste na ≈ 230 cest a `ownerRuns` proběhne 201× na směr – u Soutoku
+  25–125 mil. výpočtů vzdálenosti bodu od úsečky na směr.
+- **Jak:** `ownerRuns` bere blízké body trasy každé cesty z paměti (`nearPointsOf` – `WeakMap`
+  podle pole bodů osy, jedna na volání `addTrailRoads`; `splitRoad` dává rozdělené cestě i novému
+  dílu nová pole, ostatní cesty se mezi průchody nemění) a skládá z nich majitele bodů v pořadí
+  sítě – stejné pořadí, stejné remízy i držení dosavadního majitele. Vzdálenost bodu od osy
+  (`matchDistance`) počítá jen úsečky v rámečku `MATCH_BOX_M` (`TRAIL_MATCH_M` + 1 m rezerva na
+  zaokrouhlení) – vzdálenost do `TRAIL_MATCH_M` vyjde stejné číslo jako přes všechny úsečky
+  (`segmentDistance` = výpočet `toSegment`). `splitPartlyFollowed` počítá `lengthsAlong` jednou
+  na cestu.
+- **Změřeno** (skript mimo repo, stav a krajina z `bohemia_play`, `panelOptionsOf` s teplou pamětí
+  krajiny, překážek a tras; stroj se zátěží 7–26 od souběžných testů): Soutok 25–27 s → 0,10–0,14 s
+  (směr W 8,1 s → 31 ms), Suchdol 3,4–4,8 s → 80–95 ms (SW a W 1,5 s → 10–15 ms). Studený první dotaz
+  přidá `trailTerrain` (≈ 0,2 s) a `trailRoutes` (≈ 0,2 s), krajinu a překážky drží server
+  v paměti.
+- **Nalezená chyba (neopraveno – změnila by výsledek):** když první bod trasy (za branou dvorce)
+  padne k vzdálenějšímu konci krátké cesty (Soutok: cesta 20,4 m, bod v 19,14 m), dělení ji
+  rozdělí v bodě 19,14 m, ale bod dál patří první části (stejná vzdálenost, dřív v síti) – a ta
+  se pak „dělí“ v samém konci: `splitRoad` přidá jednobodovou cestu, cesta zůstane stejná a totéž
+  se opakuje až do pojistky. `planTrail` pak nese ≈ 199 jednobodových cest (Soutok všech 8 směrů,
+  Suchdol SW a W) a `startTrail` je uloží do stavu vsi; ostatní cesty, po kterých trasa jde jen
+  kus, se kvůli tomu nerozdělí vůbec (stezka platí jejich celou délku). Oprava (např. nedělit
+  v konci cesty a pokračovat dalším během) změní úseky i cenu stezek – čeká na rozhodnutí.
+- **Web:** dokud směry nepřijdou, `TrailCompass` s `trails` null kreslí dvorec a 8 zašedlých
+  šipek bez popisku (dřív prázdný panel).
+
 ## Brány opevnění v síti (Ú5.3, 6. 11. 2026)
 
 Pravidla: [fortifications.md](../design/fortifications.md) – Brány, Pro implementaci (Chůze

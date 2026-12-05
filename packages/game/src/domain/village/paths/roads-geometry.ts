@@ -179,7 +179,7 @@ export function toSegment(
 }
 
 /** Vzdálenost bodu od úsečky a–b – týž výpočet jako `toSegment`, bez objektu výsledku. */
-function segmentDistance(x: number, z: number, a: RoadPoint, b: RoadPoint): number {
+export function segmentDistance(x: number, z: number, a: RoadPoint, b: RoadPoint): number {
   const dx = b.x - a.x;
   const dz = b.z - a.z;
   const l2 = dx * dx + dz * dz;

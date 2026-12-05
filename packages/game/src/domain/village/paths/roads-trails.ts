@@ -17,6 +17,7 @@ import {
   resample,
   roadGroundOf,
   roadLengthM,
+  segmentDistance,
   toSegment,
 } from './roads-geometry';
 import {
@@ -48,9 +49,16 @@ const NO_TRAFFIC: PathTraffic = {
   raw: new Float32Array(0),
 };
 
-/** Vzdálenost bodu `(x, z)` od cesty a jeho poloha po ose cesty od začátku (m). */
-function projectOnRoad(road: Road, x: number, z: number): { distance: number; along: number } {
-  const at = lengthsAlong(road.points);
+/**
+ * Vzdálenost bodu `(x, z)` od cesty a jeho poloha po ose cesty od začátku (m); `at` – délky po ose
+ * (`lengthsAlong`), když je volající počítá pro víc bodů jedné cesty jen jednou.
+ */
+function projectOnRoad(
+  road: Road,
+  x: number,
+  z: number,
+  at: readonly number[] = lengthsAlong(road.points),
+): { distance: number; along: number } {
   let best = Infinity;
   let along = 0;
   for (let k = 1; k < road.points.length; k++) {
@@ -81,36 +89,139 @@ interface OwnerRun {
 }
 
 /**
+ * Přesah rámečku nad TRAIL_MATCH_M (m): úsečka cesty, která celá leží dál než tolik od bodu po ose
+ * x nebo z, je od bodu dál než TRAIL_MATCH_M – nepočítá se. Metr navíc, aby o vyřazení nerozhodlo
+ * zaokrouhlení: vzdálenost do TRAIL_MATCH_M vyjde bit po bitu stejně jako přes všechny úsečky.
+ */
+const MATCH_BOX_M = TRAIL_MATCH_M + 1;
+
+/**
+ * Vzdálenost bodu od osy `points` – do TRAIL_MATCH_M stejné číslo jako `projectOnRoad().distance`,
+ * jinak cokoli většího (i Infinity): úsečky dál než MATCH_BOX_M se nepočítají.
+ */
+function matchDistance(points: readonly RoadPoint[], x: number, z: number): number {
+  const x0 = x - MATCH_BOX_M;
+  const x1 = x + MATCH_BOX_M;
+  const z0 = z - MATCH_BOX_M;
+  const z1 = z + MATCH_BOX_M;
+  let best = Infinity;
+  for (let k = 1; k < points.length; k++) {
+    const a = points[k - 1]!;
+    const b = points[k]!;
+    if (
+      (a.x < x0 && b.x < x0) ||
+      (a.x > x1 && b.x > x1) ||
+      (a.z < z0 && b.z < z0) ||
+      (a.z > z1 && b.z > z1)
+    ) {
+      continue;
+    }
+    const distance = segmentDistance(x, z, a, b);
+    if (distance < best) best = distance;
+  }
+  return best;
+}
+
+/** Body trasy do TRAIL_MATCH_M od osy jedné cesty – pořadí bodu a vzdálenost (vzestupně podle bodu). */
+interface NearPoints {
+  index: number[];
+  distance: number[];
+}
+
+/**
+ * Body trasy `run` blízko osy cesty, v mezipaměti podle pole bodů osy: dělení cest (`splitRoad`)
+ * dává rozdělené cestě i novému dílu nová pole, ostatní cesty se mezi průchody `ownerRuns`
+ * nemění. Stezka přes celou mapu má stovky bodů, síť stovky cest a dělení prochází trasu znovu
+ * po každém řezu (village-roads.md – Zemská stezka v nabídce dvorce).
+ */
+type NearOf = (road: Road) => NearPoints;
+
+function nearPointsOf(run: readonly RoadPoint[]): NearOf {
+  const cache = new WeakMap<readonly RoadPoint[], NearPoints>();
+  return (road) => {
+    const cached = cache.get(road.points);
+    if (cached) return cached;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const p of road.points) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.z < minZ) minZ = p.z;
+      if (p.z > maxZ) maxZ = p.z;
+    }
+    minX -= MATCH_BOX_M;
+    maxX += MATCH_BOX_M;
+    minZ -= MATCH_BOX_M;
+    maxZ += MATCH_BOX_M;
+    const near: NearPoints = { index: [], distance: [] };
+    run.forEach((p, i) => {
+      if (p.x < minX || p.x > maxX || p.z < minZ || p.z > maxZ) return;
+      const distance = matchDistance(road.points, p.x, p.z);
+      if (distance > TRAIL_MATCH_M) return;
+      near.index.push(i);
+      near.distance.push(distance);
+    });
+    cache.set(road.points, near);
+    return near;
+  };
+}
+
+/**
  * Majitel každého bodu trasy: nejbližší neopuštěná cesta do TRAIL_MATCH_M (při téměř stejné
  * vzdálenosti zůstane dosavadní majitel), jinak žádný. Souvislé body téhož majitele tvoří běh.
+ * Blízké body cest dává `near` (`nearPointsOf` téže trasy).
  */
 function ownerRuns(
   roads: readonly Road[],
   run: readonly RoadPoint[],
   skip: (road: Road) => boolean,
+  near: NearOf,
 ): OwnerRun[] {
   const runs: OwnerRun[] = [];
+  if (run.length === 0) return runs;
+  // blízké cesty každého bodu v pořadí sítě (spojový seznam po bodech); `skip` se ptá jednou za
+  // cestu jako dřív u prvního bodu trasy
+  const head = new Int32Array(run.length).fill(-1);
+  const tail = new Int32Array(run.length).fill(-1);
+  const nextEntry: number[] = [];
+  const entryRoad: Road[] = [];
+  const entryDistance: number[] = [];
+  for (const road of roads) {
+    if (road.abandoned || road.points.length < 2 || skip(road)) continue;
+    const { index, distance } = near(road);
+    for (let k = 0; k < index.length; k++) {
+      const i = index[k]!;
+      const entry = entryRoad.length;
+      entryRoad.push(road);
+      entryDistance.push(distance[k]!);
+      nextEntry.push(-1);
+      if (tail[i]! < 0) head[i] = entry;
+      else nextEntry[tail[i]!] = entry;
+      tail[i] = entry;
+    }
+  }
   let current: Road | null = null;
-  run.forEach((p, i) => {
+  for (let i = 0; i < run.length; i++) {
     let best: Road | null = null;
     let bestDistance = Infinity;
     let keepDistance = Infinity;
-    for (const road of roads) {
-      if (road.abandoned || road.points.length < 2 || skip(road)) continue;
-      const distance = projectOnRoad(road, p.x, p.z).distance;
-      if (distance > TRAIL_MATCH_M) continue;
+    for (let entry = head[i]!; entry >= 0; entry = nextEntry[entry]!) {
+      const road = entryRoad[entry]!;
+      const distance = entryDistance[entry]!;
       if (road === current) keepDistance = distance;
       if (distance < bestDistance) {
         bestDistance = distance;
         best = road;
       }
     }
-    const owner = current && keepDistance <= bestDistance + 0.3 ? current : best;
+    const owner: Road | null = current && keepDistance <= bestDistance + 0.3 ? current : best;
     const last = runs[runs.length - 1];
     if (owner && last && last.road === owner && last.to === i - 1) last.to = i;
     else if (owner) runs.push({ road: owner, from: i, to: i });
     current = owner;
-  });
+  }
   return runs;
 }
 
@@ -195,10 +306,11 @@ export function addTrailRoads(
     i = j + 1;
   }
   // cesty, po kterých trasa jde jen kus, se rozdělí tam, kde ji trasa opouští
+  const near = nearPointsOf(run);
   for (let guard = 0; guard < TRAIL_SPLIT_LIMIT; guard++) {
-    if (!splitPartlyFollowed(roads, run, context, skip)) break;
+    if (!splitPartlyFollowed(roads, run, context, skip, near)) break;
   }
-  const owned = ownerRuns(roads.roads, run, skip).map((r) => r.road);
+  const owned = ownerRuns(roads.roads, run, skip, near).map((r) => r.road);
   return trailChain(roads, run, owned, skip, (from, to) => {
     const formed = formRoad(
       roads,
@@ -391,12 +503,14 @@ function splitPartlyFollowed(
   run: readonly RoadPoint[],
   context: SpotContext,
   skip: (road: Road) => boolean,
+  near: NearOf,
 ): boolean {
-  for (const owned of ownerRuns(roads.roads, run, skip)) {
+  for (const owned of ownerRuns(roads.roads, run, skip, near)) {
     const { road } = owned;
+    const at = lengthsAlong(road.points);
     const alongs = run
       .slice(owned.from, owned.to + 1)
-      .map((p) => projectOnRoad(road, p.x, p.z).along);
+      .map((p) => projectOnRoad(road, p.x, p.z, at).along);
     const lo = Math.min(...alongs);
     const hi = Math.max(...alongs);
     const length = roadLengthM(road);

@@ -94,16 +94,21 @@ function TrailTooltip({ option }: { option: TrailOption }): ReactElement {
   );
 }
 
+/** Šipka růžice, dokud server směry nespočítá – zašedlá, bez popisku. */
+const WAITING_ARROW =
+  'hud-inset h-10 w-10 overflow-hidden rounded text-xl font-bold text-[#ecdfc4] disabled:cursor-wait disabled:opacity-45 disabled:grayscale';
+
 /**
  * Růžice stezek: 8 šipek kolem dvorce. Hotová stezka zlatě, rozestavěná s průběhem, kam stezka
- * nevede nebo chybí dřevo, zašedlé s důvodem v popisku.
+ * nevede nebo chybí dřevo, zašedlé s důvodem v popisku. Bez směrů (`trails` null – server je ještě
+ * počítá) dvorec a 8 zašedlých šipek bez popisku.
  */
 export function TrailCompass({
   trails,
   busy = false,
   onBuild,
 }: {
-  trails: readonly TrailOption[];
+  trails: readonly TrailOption[] | null;
   busy?: boolean;
   onBuild?: (direction: Direction8) => void;
 }): ReactElement {
@@ -113,6 +118,7 @@ export function TrailCompass({
       data-testid="trail-compass"
       role="group"
       aria-label="Zemská stezka"
+      aria-busy={trails === null}
       className="grid grid-cols-3 gap-1"
     >
       {COMPASS.map((direction, i) => {
@@ -128,9 +134,23 @@ export function TrailCompass({
             />
           );
         }
+        const { arrow, name } = DIRECTION_NAMES[direction];
+        if (trails === null) {
+          return (
+            <button
+              key={i}
+              type="button"
+              data-testid={`trail-${direction}`}
+              aria-label={`Zemská stezka – ${name}`}
+              disabled
+              className={WAITING_ARROW}
+            >
+              {arrow}
+            </button>
+          );
+        }
         const option = trails.find((t) => t.direction === direction);
         if (!option) return <span key={i} />;
-        const { arrow, name } = DIRECTION_NAMES[direction];
         const done = option.status === 'built';
         return (
           <Tooltip
@@ -413,7 +433,7 @@ export function ManorUpgrades({
       )}
       {open === 'trail' && (
         <div className="hud-panel hud-popup p-2" data-hud-block>
-          {trails && <TrailCompass trails={trails} busy={busy} onBuild={build} />}
+          <TrailCompass trails={trails} busy={busy} onBuild={build} />
         </div>
       )}
     </div>

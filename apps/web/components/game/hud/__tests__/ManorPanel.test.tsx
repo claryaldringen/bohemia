@@ -71,6 +71,17 @@ describe('růžice zemských stezek', () => {
     expect(html).toContain('820 m');
   });
 
+  it('než server směry spočítá: dvorec a 8 zašedlých šipek bez popisku', () => {
+    const waiting = renderToStaticMarkup(<TrailCompass trails={null} onBuild={() => undefined} />);
+    expect(waiting).toContain('/icons/build/dvorec.png');
+    expect(waiting).toContain('aria-busy="true"');
+    for (const d of DIRECTIONS) {
+      expect(button(waiting, `trail-${d}`)).toContain('disabled=""');
+      expect(button(waiting, `trail-${d}`)).not.toContain('data-status');
+    }
+    expect(waiting).not.toContain('role="tooltip"');
+  });
+
   it('stezka lesem: v popisku stromy v průseku (roads.md – Průsek lesem)', () => {
     expect(html).not.toContain('data-testid="swath-trees"');
     const forest = renderToStaticMarkup(
