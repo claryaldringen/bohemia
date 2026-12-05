@@ -125,6 +125,7 @@ import { sceneWildlife } from './wildlife-view';
 import { sceneFlood, sceneHail, sceneTornado, sceneWeather } from './weather-view';
 import { sceneFire } from './fire-view';
 import { sceneCattleDead, scenePlague } from './plague-view';
+import { sceneLocusts } from './locust-view';
 import { sceneFortifications } from './fort-view';
 
 /**
@@ -298,6 +299,8 @@ export function sceneVillage(
   // mor a dobytčí mor (disasters.md – Co hráč vidí a ve scéně): nemocné domy, tábor, uhynulý skot
   const plague = scenePlague(state, day);
   const cattleDead = sceneCattleDead(state, day);
+  // sarančata: mrak v den sednutí, sežraná úroda, vybíjení líhní (disasters.md – Sarančata)
+  const locusts = sceneLocusts(state, day);
   const ruins = (state.ruins ?? []).map((r) => sceneRuinOf(r, ruinOvergrowth(r, day), landscape));
   const pens = scenePens(state, landscape, day, summary);
   const earthworks = sceneEarthworks(state, day);
@@ -478,6 +481,7 @@ export function sceneVillage(
     ...(fire ? { fire } : {}),
     ...(plague ? { plague } : {}),
     ...(cattleDead ? { cattleDead } : {}),
+    ...(locusts ? { locusts } : {}),
     ...(tornado ? { tornado } : {}),
   };
 }

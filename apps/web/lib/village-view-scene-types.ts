@@ -48,6 +48,7 @@ import { type SceneGrainPit } from './grain-pit-view';
 
 import { type SceneFuneral } from './funeral-view';
 import { type SceneCattleDead, type ScenePlague } from './plague-view';
+import { type SceneLocusts } from './locust-view';
 
 import { type ScenePerson } from './person-view';
 
@@ -572,6 +573,11 @@ export interface SceneVillage {
   plague?: ScenePlague;
   /** Dobytčí mor (disasters.md – Dobytčí mor, Ve scéně): uhynulý skot v ohradách – leží, nebo zahrabaný. */
   cattleDead?: SceneCattleDead[];
+  /**
+   * Sarančata (disasters.md – Sarančata, Ve scéně): mrak v den sednutí, sežraná úroda a louky
+   * a vybíjení líhní. Jen stav dne, nikdy budoucí rozpis.
+   */
+  locusts?: SceneLocusts;
   /**
    * Smršť (disasters.md – Smršť, Ve scéně) – jen v její den a po něm do konce roku: trychtýř,
    * ztmavení, polehlá pole a rozmetané stohy ve stopě, padlé kmeny. Nikdy budoucí rozpis.

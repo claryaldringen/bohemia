@@ -234,7 +234,7 @@ export function workOrder(
 export interface LookContext {
   dayOfYear: number;
   village: Pick<SceneVillage, 'dwellings'> &
-    Partial<Pick<SceneVillage, 'labor' | 'weather' | 'hail' | 'tornado'>>;
+    Partial<Pick<SceneVillage, 'labor' | 'weather' | 'hail' | 'tornado' | 'locusts'>>;
 }
 
 /**
@@ -254,12 +254,13 @@ export function fieldPartViews(
     cached.weather === context.village.weather &&
     cached.hail === context.village.hail &&
     cached.tornado === context.village.tornado &&
+    cached.locusts === context.village.locusts &&
     cached.day === context.dayOfYear
   ) {
     return cached.views;
   }
-  const views = withTornado(
-    withHail(withWeather(computePartViews(field, context), context), context),
+  const views = withLocusts(
+    withTornado(withHail(withWeather(computePartViews(field, context), context), context), context),
     context,
   );
   viewsCache.set(field.parts, {
@@ -268,6 +269,7 @@ export function fieldPartViews(
     weather: context.village.weather,
     hail: context.village.hail,
     tornado: context.village.tornado,
+    locusts: context.village.locusts,
     day: context.dayOfYear,
     views,
   });
@@ -283,6 +285,7 @@ const viewsCache = new WeakMap<
     weather: LookContext['village']['weather'];
     hail: LookContext['village']['hail'];
     tornado: LookContext['village']['tornado'];
+    locusts: LookContext['village']['locusts'];
     day: number;
     views: PartView[];
   }
@@ -454,6 +457,37 @@ function withTornado(views: PartView[], context: LookContext): PartView[] {
       1 + (TORNADO_CROPS.tint[2] - 1) * w,
     ];
     return { ...view, weather, tint: mergeTint(view.tint ?? null, flattened)! };
+  });
+}
+
+/**
+ * Sežraná úroda a tráva po sarančatech (disasters.md – Sarančata, Ve scéně): nesklizené díly
+ * (osetý díl do žní, louka a pastvina do seče) jsou holé hnědé – nízký řídký zbytek, prosvítá
+ * hlína. Podíl `SceneLocusts.eaten` (po náletu i po nevybitých líhních); sklizený a posečený díl
+ * zůstává, jak je.
+ */
+const LOCUST_CROPS = { height: 0.9, density: 0.95, tint: [0.9, 0.7, 0.48] as Rgb };
+const LOCUST_GRASS: readonly FieldLook[] = ['meadow', 'pasture', 'young-fallow'];
+
+function withLocusts(views: PartView[], context: LookContext): PartView[] {
+  const w = context.village.locusts?.eaten ?? 0;
+  if (w <= 0) return views;
+  return views.map((view) => {
+    const grass = view.look !== null && LOCUST_GRASS.includes(view.look);
+    if (view.part.stage !== 'sown' && !grass) return view;
+    const base = view.weather ?? { height: 1, density: 1, lodged: 0, bare: 0 };
+    const weather: PartWeather = {
+      height: base.height * (1 - LOCUST_CROPS.height * w),
+      density: base.density * (1 - LOCUST_CROPS.density * w),
+      lodged: base.lodged * (1 - w),
+      bare: Math.max(base.bare, w),
+    };
+    const eaten: Rgb = [
+      1 + (LOCUST_CROPS.tint[0] - 1) * w,
+      1 + (LOCUST_CROPS.tint[1] - 1) * w,
+      1 + (LOCUST_CROPS.tint[2] - 1) * w,
+    ];
+    return { ...view, weather, tint: mergeTint(view.tint ?? null, eaten)! };
   });
 }
 

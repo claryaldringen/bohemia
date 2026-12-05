@@ -44,6 +44,7 @@ import { ThreshingFloorRenderer } from './threshing-floor-renderer';
 import { CraftYardRenderer } from './craft-yard-renderer';
 import { WaresRenderer } from './wares-renderer';
 import { PlagueCampRenderer } from './plague-camp-renderer';
+import { LocustRenderer } from './locust-renderer';
 import { smeltVents, type CraftYardView } from './craft-yard-layout';
 import { floorSiteLook } from './threshing-floor-layout';
 import {
@@ -286,6 +287,8 @@ export class VillageRenderer {
   private readonly wares: WaresRenderer;
   /** Tábor karantény, prapory nemocných domů a uhynulý skot (mor a dobytčí mor – plague-camp-renderer.ts). */
   private readonly plague: PlagueCampRenderer;
+  /** Mrak sarančat v den sednutí a vybíjení líhní – příkopy s ohni, slepice (locust-renderer.ts). */
+  private readonly locusts: LocustRenderer;
   private readonly pegs: StakingPegs;
   private readonly orchards: OrchardRenderer;
   private readonly vineyards: VineyardRenderer;
@@ -400,6 +403,10 @@ export class VillageRenderer {
       ...(context.walkable ? { walkable: context.walkable } : {}),
       addShadowCaster: (mesh) => context.addShadowCaster(mesh),
     });
+    this.locusts = new LocustRenderer(scene, {
+      groundHeight: context.groundHeight,
+      addShadowCaster: (mesh) => context.addShadowCaster(mesh),
+    });
     this.wares = new WaresRenderer(scene, {
       groundHeight: context.groundHeight,
       addShadowCaster: (mesh) => context.addShadowCaster(mesh),
@@ -496,6 +503,7 @@ export class VillageRenderer {
     const yards = this.craftYards.update(craftYardViews(village.dwellings));
     const wares = this.wares.update({ dwellings: village.dwellings, wares: village.wares });
     const plague = this.plague.update(village);
+    const locusts = this.locusts.update(village);
     if (dwellings || ruins) this.updatePitCuts();
     // ladicí orba za herní den: dnešní díly orby na začátku dne, zbytek přibývá brázdou za rádlem
     this.ploughDay = this.ploughDayOf(village);
@@ -548,7 +556,8 @@ export class VillageRenderer {
       quarryGrounds ||
       yards ||
       wares ||
-      plague
+      plague ||
+      locusts
     );
   }
 
@@ -809,7 +818,9 @@ export class VillageRenderer {
     const weddings = this.weddings.animate(nowMs, camera);
     // kovárna: žár a jiskry z redukční pece při tavbě
     const furnaces = this.craftYards.animate(nowMs, camera);
-    return smoke || funerals || mounds || weddings || furnaces;
+    // mrak sarančat v den sednutí
+    const swarm = this.locusts.animate(nowMs, camera);
+    return smoke || funerals || mounds || weddings || furnaces || swarm;
   }
 
   /**
@@ -1174,6 +1185,7 @@ export class VillageRenderer {
     this.craftYards.dispose();
     this.wares.dispose();
     this.plague.dispose();
+    this.locusts.dispose();
     this.plots.dispose();
     // ohrady uvolní své ploty – před sdílenými ploty
     this.pens.dispose();

@@ -1316,3 +1316,13 @@ kvádry) bez cizích modelů.
 - **Mrtví** nesou na Hřbitov nosiči pohřbu jako jindy (`funeral-view.ts`), od začátku moru bez
   průvodu (`mourners` prázdné). **Čerstvé hroby** už kreslí `cemetery-renderer.ts` (světlá hlína,
   dokud mohyla nezaroste).
+
+## Sarančata ve scéně (disasters.md – Sarančata, Ve scéně; plán nákaz Úloha 17)
+
+- **Co je vidět:** v den sednutí roje tmavý mrak nad středem vsi (kroužící kusy ve výšce 32–78 m, jen ten den); od 2. dne po sednutí do konce roku holé hnědé díly (osetý díl do žní, louka, pastvina a mladý úhor do seče) a od 1. 7. po nevybitých líhních totéž podle zbytku; v květnu a červnu při vybíjení líhní lidé s holemi na dílech nejblíž vsi, příkopy s ohni po okraji těchto dílů a slepice na dílech do 100 m od obydlí.
+- **Stav dne:** `locust-view.ts` – `sceneLocusts(state, day)` → `SceneLocusts` v `SceneVillage.locusts` (`swarm` jen v `landedDay`, `eaten` 0–1 = 1 − (1 − `loss.grain` × `share`) × (1 − `hatch.loss` × `left`), `hatching` v okně líhní, dokud zbývá práce); nikdy budoucí rozpis. Nasazení v `village-view-scene.ts`.
+- **Díly:** `field-look.ts` – `withLocusts` za `withTornado` (`LookContext.locusts`, klíč mezipaměti): `stage === 'sown'` nebo vzhled `meadow` / `pasture` / `young-fallow` dostane nižší a řidší porost, `bare` a hnědý odstín podle `eaten`; sklizený a posečený díl se nemění.
+- **Rozmístění:** `scene/locust-layout.ts` (čisté) – `hatchParts` (osetá, připravená a lučinatá pole nejblíž středu vsi, nejvýš 6), `trenchesOf` (strana dílu ze seedu dílu, ohně po 3,2 m), `hensOf` (po dvou na díl do `LOCUSTS.hatch.chickenM`, nejvýš 14), `cloudPieces(seed)` (360 kusů).
+- **Kreslení:** `scene/locust-renderer.ts` (`LocustRenderer` ve `village-renderer.ts`) – sloučené meshe (mrak, příkopy, žhavé kužele, slepice), vlastní primitiva bez cizích modelů, přestavba jen při změně (`update` → `false` při stejném vstupu). Hýbe se jen mrak: `animate` ve `VillageRenderer.animateSmoke` (krouží a jemně se zdvihá, po dni mesh zmizí a `animate` vrací `false`).
+- **Lidé:** `scene/villager-plan-locusts.ts` – `locustBeaters` (úloha `locust-hatch` ve `villager-plan.ts`, klip `hoe`, až 3 na díl); postavy jsou jen s podílem práce `locust-hatch`, tedy jen ve dnech vybíjení.
+- **Testy:** `lib/__tests__/locust-view.test.ts`, `scene/__tests__/locusts-scene.test.ts`.

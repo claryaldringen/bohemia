@@ -105,6 +105,7 @@ import { planPhases } from './villager-plan-phases';
 import { personTasks, type PersonTask } from './villager-schedule';
 import { fireChainFigures, fireChainLayout } from './villager-plan-fire';
 import { campFigures } from './villager-plan-plague';
+import { locustBeaters } from './villager-plan-locusts';
 import type { SlaughterPlan } from './slaughter-plan';
 
 // Postavy ve vsi (docs/design/villagers.md): kdo kde je a co dělá, jako čistá funkce vsi pro
@@ -828,9 +829,9 @@ export function placer(ctx: Context, share: SceneLaborShare, count: number): Pla
       // noční hlídka polí (wildlife.md – Obrana polí): ve dne nikdo, ve scéně ji ukazuje oheň (W10)
       return none;
     case 'locust-hatch':
-      // vybíjení líhní sarančat (disasters.md – Sarančata, Líhně) – lidi s holemi a ohni v příkopech
-      // dokreslí scéna sarančat (plán nákaz, Úloha 17)
-      return none;
+      // vybíjení líhní sarančat (disasters.md – Sarančata, Líhně) – lidé s holemi na dílech
+      // nejblíž vsi, kde hoří ohně v příkopech (villager-plan-locusts.ts)
+      return locustBeaters(ctx);
     case 'fish':
       // rybáři na břehu tůně s prutem (wildlife.md – Ve scéně)
       return t.kind === 'pool' ? anglers(ctx, t.index) : none;
