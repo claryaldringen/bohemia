@@ -6706,6 +6706,129 @@ def icon_world():
 RESOURCES["world"] = icon_world
 
 
+# ------------------------------------------------------------- nákazy a zavřená ves ----
+# Mor, dobytčí mor, sarančata a zavření vsi (disasters.md – Mor, Dobytčí mor, Sarančata).
+
+
+def _cross_outline(cx, cz, hx, hz, w):
+    """Obrys rovnoramenného kříže (jeden mnohoúhelník, aby se ramena neprotínala) – půlramena hx, hz, šířka ramene 2w."""
+    return [(cx - w, cz + hz), (cx + w, cz + hz), (cx + w, cz + w), (cx + hx, cz + w), (cx + hx, cz - w),
+            (cx + w, cz - w), (cx + w, cz - hz), (cx - w, cz - hz), (cx - w, cz - w), (cx - hx, cz - w),
+            (cx - hx, cz + w), (cx - w, cz + w)]
+
+
+def icon_plague():
+    """Mor: dřevěná rakev se šestibokým obrysem a rudým křížem na víku."""
+    wood, lid, cross = bmesh.new(), bmesh.new(), bmesh.new()
+    outline = [(-0.42, 1.0), (0.42, 1.0), (0.62, 0.35), (0.42, -1.0), (-0.42, -1.0), (-0.62, 0.35)]
+    flat_plate(wood, [(x * 1.06, z * 1.02) for x, z in outline], 0.0, 0.3)
+    flat_plate(lid, [(x * 0.9, z * 0.93) for x, z in outline], -0.18, 0.1)
+    flat_plate(cross, _cross_outline(0.0, 0.42, 0.35, 0.58, 0.1), -0.26, 0.06)
+    for bm in (wood, lid, cross):
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    to_obj(wood, "coffin", mat("coffin", (0.3, 0.19, 0.1), 0.9, noise=22, bump=0.4), smooth=False)
+    to_obj(lid, "lid", mat("lid", (0.42, 0.27, 0.14), 0.85, noise=26, bump=0.4), smooth=False)
+    to_obj(cross, "cross", mat("cross", (0.72, 0.08, 0.05), 0.7), smooth=False)
+    sun(az=-35, el=50, strength=4.2)
+    camera([Vector((-0.7, -0.4, -1.05)), Vector((0.7, 0.4, 1.05))], az=0, el=12, margin=1.06)
+    return True
+
+
+def icon_cattle_plague():
+    """Dobytčí mor: bílá lebka krávy s dlouhými zahnutými rohy a prázdnými důlky."""
+    bone, horn, dark = bmesh.new(), bmesh.new(), bmesh.new()
+    blob(bone, ((0, 0, 0.35), (0, 0, 0)), (0.5, 0.36, 0.5), 18, 10)
+    blob(bone, ((0, -0.05, -0.38), (0, 0, 0)), (0.27, 0.25, 0.58), 16, 9)
+    for s in (-1, 1):
+        prev = Vector((s * 0.42, 0.0, 0.62))
+        for k in range(1, 8):  # roh: oblouk ven a nahoru, ke špičce se zužuje
+            t = k / 7
+            cur = Vector((s * (0.42 + 0.65 * math.sin(t * 1.25)), 0.0, 0.62 + 0.55 * (1 - math.cos(t * 1.25))))
+            cyl(horn, prev[:], cur[:], 0.15 * (1 - 0.8 * (t - 1 / 7)), 0.15 * (1 - 0.8 * t), 8)
+            prev = cur
+        blob(dark, ((s * 0.2, -0.3, 0.3), (0, 0, 0)), (0.12, 0.1, 0.15), 10, 6)
+        blob(dark, ((s * 0.1, -0.29, -0.78), (0, 0, 0)), (0.06, 0.06, 0.09), 8, 5)
+    to_obj(bone, "skull", mat("bone", (0.92, 0.88, 0.76), 0.8, noise=12, bump=0.3))
+    to_obj(horn, "horns", mat("horn", (0.72, 0.64, 0.46), 0.7, noise=14, bump=0.2))
+    to_obj(dark, "sockets", mat("socket", (0.08, 0.05, 0.04), 0.95))
+    sun(az=-35, el=45, strength=4.2)
+    camera([Vector((-1.15, -0.4, -1.0)), Vector((1.15, 0.4, 1.3))], az=0, el=8, margin=1.04)
+    return True
+
+
+def icon_locusts():
+    """Sarančata: zelenohnědá saranče s dlouhými zadními skoky a pruhovanými křídly, vedle menší."""
+    body, legs, wings, dark = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+
+    def locust(cx, cz, k, flip):
+        f = -1 if flip else 1
+        blob(body, ((cx + f * 0.45 * k, 0, cz + 0.1 * k), (0, 0, 0)), (0.4 * k, 0.17 * k, 0.17 * k), 14, 8)  # tělo
+        blob(body, ((cx - f * 0.1 * k, 0, cz + 0.12 * k), (0, 0, 0)), (0.3 * k, 0.16 * k, 0.16 * k), 12, 8)
+        blob(body, ((cx - f * 0.62 * k, 0, cz + 0.2 * k), (0, 0, 0)), (0.2 * k, 0.15 * k, 0.2 * k), 12, 8)  # hlava
+        blob(dark, ((cx - f * 0.7 * k, -0.1 * k, cz + 0.27 * k), (0, 0, 0)), (0.05 * k, 0.04 * k, 0.05 * k), 8, 5)
+        for dx in (-0.2, 0.2):  # přední nohy
+            cyl(legs, (cx + dx * k, 0, cz), (cx + dx * k * 1.2, -0.08 * k, cz - 0.3 * k), 0.025 * k, 0.02 * k, 6)
+        hip = Vector((cx + f * 0.25 * k, -0.1 * k, cz + 0.05 * k))  # zadní skoky: stehno nahoru, holeň dolů
+        knee = hip + Vector((f * 0.4 * k, -0.05 * k, 0.4 * k))
+        foot = knee + Vector((f * 0.3 * k, 0, -0.65 * k))
+        cyl(legs, hip[:], knee[:], 0.06 * k, 0.04 * k, 6)
+        cyl(legs, knee[:], foot[:], 0.035 * k, 0.025 * k, 6)
+        wing = [(0.0, 0.0), (0.7, 0.18), (1.05, 0.32), (0.85, 0.05), (0.2, -0.1)]
+        flat_plate(wings, [(cx + f * 0.1 * k + f * x * k, cz + 0.26 * k + z * k) for x, z in wing], 0.1 * k, 0.025)
+        for ant in (0.35, 0.18):  # tykadla
+            cyl(legs, (cx - f * 0.78 * k, 0, cz + 0.3 * k), (cx - f * (0.9 + ant) * k, 0, cz + (0.55 + ant) * k), 0.015, 0.01, 5)
+
+    locust(-0.1, -0.1, 1.0, False)
+    locust(0.55, -0.85, 0.45, True)
+    bmesh.ops.recalc_face_normals(wings, faces=wings.faces)
+    to_obj(body, "body", mat("locust", (0.42, 0.5, 0.16), 0.6, noise=25, bump=0.3))
+    to_obj(legs, "legs", mat("legs", (0.3, 0.34, 0.1), 0.7))
+    to_obj(wings, "wings", mat("wing", (0.72, 0.55, 0.25), 0.5, noise=40, bump=0.2), smooth=False)
+    to_obj(dark, "eyes", mat("eye", (0.06, 0.04, 0.03), 0.4))
+    sun(az=-35, el=50, strength=4.2)
+    camera([Vector((-1.25, -0.3, -1.0)), Vector((1.2, 0.3, 0.8))], az=0, el=12, margin=1.06)
+    return True
+
+
+def _village_gate(closed):
+    """Brána vsi mezi dvěma kůly: zavřená má přes ni zasunutou závoru, otevřená má závoru shozenou na zem."""
+    wood, bar, red = bmesh.new(), bmesh.new(), bmesh.new()
+    for s in (-1, 1):
+        cyl(wood, (s * 0.85, 0, -0.95), (s * 0.85, 0, 0.85), 0.16, 0.14, 10)
+        blob(wood, ((s * 0.85, 0, 0.9), (0, 0, 0)), (0.17, 0.17, 0.13), 10, 6)
+        cyl(wood, (s * 0.35, 0, -0.9), (s * 0.35, 0, 0.55), 0.08, 0.07, 8) if closed else None
+    if closed:
+        for z in (-0.55, 0.15):  # dvě vodorovné závory přes celou bránu
+            box(bar, (0.0, -0.14, z), (2.05, 0.12, 0.2))
+        flat_plate(red, _cross_outline(0.0, -0.2, 0.45, 0.45, 0.14), -0.23, 0.03)  # červený kříž – ves je zavřená
+        bmesh.ops.recalc_face_normals(red, faces=red.faces)
+    else:
+        box(bar, (0.45, -0.3, -0.85), (1.4, 0.16, 0.16), rot=(0, 0, 0.15))
+        box(bar, (-0.5, -0.45, -0.85), (0.9, 0.16, 0.16), rot=(0, 0, -0.3))
+    to_obj(wood, "posts", mat("post", (0.4, 0.26, 0.13), 0.9, noise=22, bump=0.4))
+    to_obj(bar, "bars", mat("bar", (0.5, 0.33, 0.17), 0.85, noise=24, bump=0.4))
+    if closed:
+        to_obj(red, "mark", mat("mark", (0.72, 0.08, 0.05), 0.7), smooth=False)
+    sun(az=-35, el=48, strength=4.2)
+    camera([Vector((-1.15, -0.5, -1.0)), Vector((1.15, 0.4, 1.05))], az=0, el=10, margin=1.05)
+    return True
+
+
+def icon_village_closed():
+    return _village_gate(True)
+
+
+def icon_village_open():
+    return _village_gate(False)
+
+
+RESOURCES["plague"] = icon_plague
+RESOURCES["cattle-plague"] = icon_cattle_plague
+RESOURCES["locusts"] = icon_locusts
+RESOURCES["village-closed"] = icon_village_closed
+RESOURCES["village-open"] = icon_village_open
+
+
 def backdrop(src, dst, size):
     """Tmavě hnědé pozadí s vinětou a zaoblenými rohy (jako portréty 0 A.D.) + scéna přes ně."""
     r = max(6, size // 12)
