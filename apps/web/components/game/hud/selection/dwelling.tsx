@@ -40,6 +40,8 @@ export interface ManorActions {
   onDeclareHunt?: () => Promise<string | null | void>;
   /** Nastaví postoj vsi před cizím vojskem (war.md – Obránci) – vrátí důvod odepření, nebo null. */
   onSetStance?: (stance: DefenseStance) => Promise<string | null | void>;
+  /** Zavře / otevře ves (disasters.md – Zavřená ves) – vrátí důvod odepření, nebo null. */
+  onSetClosed?: (closed: boolean) => Promise<string | null | void>;
   onDecidePrisoner?: (id: string, action: PrisonerAction) => Promise<string | null | void>;
   /** Otevře panel Trh (markets.md – Pravidla 9) – otevření a data panelu řeší `usePanels`. */
   onOpenMarket?: () => void;
@@ -64,6 +66,7 @@ export function DwellingBody({
   onBuildTrail,
   onDeclareHunt,
   onSetStance,
+  onSetClosed,
   onDecidePrisoner,
   onOpenMarket,
   alarm,
@@ -135,6 +138,7 @@ export function DwellingBody({
               onBuildTrail={onBuildTrail}
               onDeclareHunt={onDeclareHunt}
               onSetStance={onSetStance}
+              onSetClosed={onSetClosed}
               onDecidePrisoner={onDecidePrisoner}
               {...(onOpenMarket ? { onOpenMarket } : {})}
             />

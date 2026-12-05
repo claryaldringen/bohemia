@@ -118,6 +118,7 @@ export function SelectionPanel({
   onBuildTrail,
   onDeclareHunt,
   onSetStance,
+  onSetClosed,
   onDecidePrisoner,
   onOpenMarket,
   alarm,
@@ -458,6 +459,7 @@ export function SelectionPanel({
         onBuildTrail={onBuildTrail}
         onDeclareHunt={onDeclareHunt}
         onSetStance={onSetStance}
+        onSetClosed={onSetClosed}
         onDecidePrisoner={onDecidePrisoner}
         onOpenMarket={onOpenMarket}
         alarm={alarm}

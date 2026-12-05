@@ -20,6 +20,7 @@ export * from './disasters/ford-closure';
 export * from './disasters/disasters';
 export * from './disasters/part-protection';
 export * from './disasters/contagion-waves';
+export { VILLAGE_CLOSED_REASON, isVillageClosed } from './disasters/village-closed';
 export { hailZone, type HailZone } from './disasters/hail';
 export {
   cropWeatherOf,

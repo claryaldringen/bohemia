@@ -847,6 +847,18 @@ export interface VillageView {
    */
   weather?: WeatherView;
   /**
+   * Zavřená ves (disasters.md – Mor, Zavřená ves): kdo ji zavřel – tlačítko na dvorci je „zmáčknuté“;
+   * otevřená ves – chybí.
+   */
+  closed?: { by: 'lord' | 'steward' };
+  /**
+   * Zprávy o moru v cizích vsích do několika map (disasters.md – Mor; jen jméno a vzdálenost
+   * v mapách, nikdy seed ani den začátku); bez zpráv chybí.
+   */
+  plagueNews?: { name: string; cells: number }[];
+  /** Na mapě vsi zuří vlna dobytčího moru (skot zůstává na seně); jinak chybí. */
+  cattlePlague?: true;
+  /**
    * Rudiště kováren (crafts.md – Uhlí a ruda kováře) pro panel výběru – ložisko, hromada u jámy,
    * zásoba v kovárně, cesta, jámy a kdo tu dnes pracuje; chybí = žádné.
    */

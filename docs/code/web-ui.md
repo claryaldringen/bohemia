@@ -1306,7 +1306,38 @@ plní `manorView` (`stanceOf`), volba jde přes server action `setDefenseStance`
 „Cizí vojsko u vsi Kněžice!“ (`lib/player-notices.ts`, panel války). Test: `ManorStance.behavior.test.tsx`.
 Zavření vsi při moru (village-contagion.md – Zavřená ves): server action `setVillageClosed { villageId,
 closed }` (`app/game/actions/village.ts`, vstup `parseSetVillageClosedInput`) → `setVillageClosedForPlayer`
-(`lib/village.ts`, právo `war` jako postoj); tlačítko na dvorci doplní Úloha 15 plánu nákaz.
+(`lib/village.ts`, právo `war` jako postoj); tlačítko je ve dvorci (viz Nákazy v rozhraní níž).
+
+## Nákazy v rozhraní (disasters.md – Co hráč vidí; plán 2026-12-04-plagues.md – Úloha 15)
+
+Mor, dobytčí mor a sarančata ve webu; scéna je v `scene-village.md` (Mor a dobytčí mor, Sarančata).
+
+- **Pohled** – `VillageView.closed` (`{ by }`, kdo ves zavřel), `plagueNews` (`{ name, cells }` – jen
+  jméno a vzdálenost zprávy o moru, ne ID vsi ani den; `contagionField` v `village-view.ts`),
+  `cattlePlague` (vlna na mapě vsi). Seed nákaz a dny, které nenastaly, v JSONu nejsou (test
+  `village-view.test.ts`). `VillageManor.market.closed` (`manorView`, `isVillageClosed`) jde do `marketPreview`
+  → `checkMarketTrip`: výprava na trh zašedne s důvodem „Ves je zavřená.“ (`VILLAGE_CLOSED_REASON`).
+- **Tlačítko zavřít / otevřít ves** – `ManorUpgrades` (`ManorPanel.tsx`) za postoji vsi: ikona
+  `village-closed.png` / `village-open.png`, `aria-pressed` (zavřeno = stisknuté), `Tooltip` „Zavřít ves“
+  / „Otevřít ves“, právo `war` (zašedne s důvodem). Cesta `onSetClosed` → `villageCommands` →
+  server action `setVillageClosed { villageId, closed }` (`ManorActions` v `selection/dwelling.tsx`,
+  `SelectionPanel.tsx`).
+- **Upozornění** (`village-notices.ts`, `disasters-view.ts`; všechna s ikonou z `public/icons/resources`):
+  trvalá „Dobytčí mor“ (`view.cattlePlague`) a „Líhnou se sarančata“ (`scene.locusts.hatching`), ohlásí se
+  jednou, když vzniknou; z kroniky „Mor!“, „Dobytčí mor v ohradě“ (první uhynulý kus za vlnu),
+  „Sarančata“; „Mor v Lhotě“ (`plagueNews` – za každou ves, když zpráva nově dojde, mimo
+  `villageNotices`).
+- **Kronika** (`village-view-chronicle.ts`): „Dobytčí mor – uhynulo 24 krav a 6 volů.“, „Ve vsi vypukl mor
+  – přinesla ho výprava z trhu v Lhotě.“ (zdroje `PlagueSource`; `forced` bez zdroje), „Mor ve vsi skončil –
+  zemřelo 14 lidí.“, „Sarančata sežrala nesklizené obilí, trávu na loukách a ovoce.“, „Ves vybila 50 %
+  líhní sarančat – škoda na zeleném obilí a loukách 30 %.“, „Vojvoda / Správce zavřel (otevřel) ves.“.
+- **Panel dílu** – řádek „Sarančata −80 %“ (`PartLossesView.locusts` ← `disasters.losses.locusts`, ikona
+  `locusts`), červeně od 10 % jako ostatní škody.
+- **Nemocný morem** – `ScenePerson.sick` (`plagueUntil`); `injured` je u něj taky (roster ho nekreslí), ale
+  panel píše „je nemocný morem“ (`PLAGUE_ACTIVITY`), ne „léčí se ze zranění“.
+- **Dev menu** – `DISASTER_LOOKS` má ikony `plague`, `cattle-plague`, `locusts`.
+- Testy: `village-view-contagion.test.ts`, `disasters-view.test.ts`, `market-view.test.ts`,
+  `ManorStance.behavior.test.tsx`, `village-commands.test.ts`, `village-view.test.ts`.
 
 ## Trh v rozhraní – akce a pohledy (markets.md; plán 2 „Obchod 2“ – Úloha 7)
 

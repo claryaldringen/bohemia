@@ -117,3 +117,31 @@ describe('upozornění na počasí a pohromy', () => {
     expect(disasterNotices(chronicle, 100, 100)).toEqual([]);
   });
 });
+
+describe('nákazy a sarančata v rozhraní (disasters.md – Co hráč vidí)', () => {
+  it('řádek panelu dílu „Sarančata −80 %“ jako škoda zvěře', () => {
+    const state: WeatherState = {
+      disasters: { ...forced.disasters, losses: { year: 503, locusts: { '1': 0.8 } } },
+    };
+    const losses = partLossesView(state, MAY_2, 1, undefined);
+    expect(losses).toEqual({ locusts: 80 });
+    expect(partLossRows(losses!, undefined).map((r) => [r.icon, r.text, r.alert])).toEqual([
+      ['locusts', '−80 %', true],
+    ]);
+  });
+
+  it('upozornění z kroniky: mor, dobytčí mor v ohradě, sarančata – s ikonou', () => {
+    const chronicle = [
+      { day: 100, kind: 'plague' as const },
+      { day: 100, kind: 'cattle-plague' as const },
+      { day: 100, kind: 'locusts' as const },
+      { day: 100, kind: 'locust-hatch' as const },
+    ];
+    expect(disasterNotices(chronicle, 99, 100).map((n) => [n.text, n.icon])).toEqual([
+      ['Sarančata', '/icons/resources/locusts.png'],
+      ['Dobytčí mor v ohradě', '/icons/resources/cattle-plague.png'],
+      ['Mor!', '/icons/resources/plague.png'],
+    ]);
+    expect(disasterNotices(chronicle, 100, 101)).toEqual([]);
+  });
+});

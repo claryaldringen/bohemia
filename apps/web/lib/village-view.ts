@@ -29,6 +29,7 @@ import {
   type ObstacleLayer,
   cartWorldOf,
   isAbandoned,
+  isVillageClosed,
   structureCondition,
   summarizeVillage,
   villageStock,
@@ -796,6 +797,7 @@ export function buildVillageView(
     manor: manorView(state, day, context.huntRunning ?? false),
     ...wildlifeField(state, day),
     ...weatherField(state, day),
+    ...contagionField(state),
     ...dugSitesField(state, day),
     ...kilnsField(state, day),
     ...grainPitsField(state, day, summary),
@@ -873,6 +875,22 @@ function sceneWithCartWorld(
 function weatherField(state: VillageState, day: number): { weather?: WeatherView } {
   const weather = weatherView(state, day);
   return weather ? { weather } : {};
+}
+
+/**
+ * Nákazy pro rozhraní (`closed`, `plagueNews`, `cattlePlague`): jen co hráč smí vědět – kdo ves
+ * zavřel, jméno a vzdálenost vsi se zprávou o moru, vlna dobytčího moru na mapě. Žádný seed nákaz
+ * ani den, který ještě nenastal.
+ */
+function contagionField(
+  state: VillageState,
+): Pick<VillageView, 'closed' | 'plagueNews' | 'cattlePlague'> {
+  const news = state.plagueNews ?? [];
+  return {
+    ...(isVillageClosed(state) && state.closed ? { closed: { by: state.closed.by } } : {}),
+    ...(news.length > 0 ? { plagueNews: news.map((n) => ({ name: n.name, cells: n.cells })) } : {}),
+    ...(state.cattlePlague ? { cattlePlague: true as const } : {}),
+  };
 }
 
 /** Divoká zvěř vsi (`VillageView.wildlife`); ves bez zvěře bez údaje. */

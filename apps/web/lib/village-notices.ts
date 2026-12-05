@@ -7,10 +7,17 @@ import type {
   WorkshopActivity,
 } from '@bohemia/game';
 import { DIRECTION_NAMES, NEWCOMER_TEXTS } from './trade-names';
-import { fromVillage, toVillage } from './village-name-cases';
+import { fromVillage, inVillage, toVillage } from './village-name-cases';
 import { formatAnimals, formatInteger } from './village-format';
 import { ironTripWho, productList, type VillageView } from './village-view';
-import { disasterNotices, weatherNotices, type DisasterNoticeKind } from './disasters-view';
+import {
+  CATTLE_PLAGUE_NOTICE,
+  CONTAGION_ICONS,
+  LOCUST_HATCHING_NOTICE,
+  disasterNotices,
+  weatherNotices,
+  type DisasterNoticeKind,
+} from './disasters-view';
 
 // Upozornění vsi (population.md – Co hráč vidí): rodina čeká na dům, ves šetří jídlem, hladoví,
 // lidé umírají hlady – vždy jen nejvyšší stupeň (Hlad a vymření), stavby stojí, hřbitov je plný (cemetery.md), vesničané ušetřili posvátný dub
@@ -264,6 +271,9 @@ export function villageNotices(view: VillageView): VillageNotice[] {
   const notices: VillageNotice[] = [];
   if (view.extinct) return notices;
   if (view.hunger !== 'fed') notices.push(hungerNotice(view, view.hunger));
+  // dobytčí mor na mapě (skot zůstává na seně) a líhně sarančat (ves je vybíjí) – disasters.md
+  if (view.cattlePlague) notices.push(CATTLE_PLAGUE_NOTICE);
+  if (view.scene.locusts?.hatching) notices.push(LOCUST_HATCHING_NOTICE);
   if (view.constructionsStalled) {
     notices.push({ kind: 'stalled', tone: 'warn', text: 'Stavby stojí' });
   }
@@ -447,6 +457,19 @@ function ownNotices(previous: VillageView, next: VillageView): VillageNotice[] {
     notices.push({ kind: 'marriage', tone: 'info', text: 'Svatba' });
   }
   notices.push(...chronicleNotices(previous, next));
+  // zpráva o moru v cizí vsi – jednou za ves, když nově dojde (disasters.md – Mor)
+  if (!next.extinct) {
+    const known = new Set((previous.plagueNews ?? []).map((n) => n.name));
+    for (const news of next.plagueNews ?? []) {
+      if (known.has(news.name)) continue;
+      notices.push({
+        kind: 'plague-news',
+        tone: 'warn',
+        text: `Mor ${inVillage(news.name)}`,
+        icon: CONTAGION_ICONS.plague,
+      });
+    }
+  }
   // kupci přijeli – za každý den příjezdu, ne jen první v roce jako kronika (markets.md – Rozhodnutí
   // plánu 4, bod 5): den posledního příjezdu v pohledu je novější než v minulém pohledu. Dva příjezdy
   // téhož dne dají jedno upozornění (stejný den, nic novějšího).

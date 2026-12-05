@@ -68,6 +68,7 @@ import {
 import { expeditionPersonState, type ExpeditionPersonState } from './expedition-buttons';
 import {
   INJURED_ACTIVITY,
+  PLAGUE_ACTIVITY,
   journeyActivity,
   personActivity,
   type PersonFigureState,
@@ -1495,9 +1496,11 @@ function personDetails(
     name: person.name ?? null,
     activity: party
       ? journeyActivity(party)
-      : person.injured
-        ? INJURED_ACTIVITY
-        : personActivity(figure, scene, draft),
+      : person.sick
+        ? PLAGUE_ACTIVITY
+        : person.injured
+          ? INJURED_ACTIVITY
+          : personActivity(figure, scene, draft),
     age: person.age,
     home: home ? home.id : null,
     homeIcon: home ? (home.craft ? CRAFT_LOOKS[home.craft].icon : home.type) : null,

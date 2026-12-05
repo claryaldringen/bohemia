@@ -18,6 +18,7 @@ import {
   type AwayKind,
   type ChronicleEstate,
   type ChronicleEvent,
+  type PlagueSource,
   type HarvestStock,
   type ChronicleFortGate,
   type ChroniclePerson,
@@ -1886,25 +1887,84 @@ export function chronicleText(event: ChronicleEvent, villageName: string, seed?:
       // staví se jiný hřbitov nebo rozšíření – bude kam pohřbívat
       if (event.othersBuilding) return 'Hřbitov se zaplnil.';
       return 'Hřbitov se zaplnil – mrtvé není kam pohřbívat.';
-    // nákazy a sarančata (plán 2026-12-04-plagues.md – Rozhodnutí plánu, bod 16) – zatím stručně,
-    // texty podle disasters.md – Co hráč vidí doplní Úloha 15
+    // nákazy a sarančata (disasters.md – Co hráč vidí; plán 2026-12-04-plagues.md – bod 16)
     case 'cattle-plague':
-      return `Dobytčí mor – uhynulo ${formatInteger(event.cows)} ${plural(event.cows, 'kráva', 'krávy', 'krav')} a ${formatInteger(event.oxen)} ${plural(event.oxen, 'vůl', 'voli', 'volů')}.`;
+      return cattlePlagueText(event.cows, event.oxen);
     case 'plague':
-      return 'Ve vsi vypukl mor.';
+      return plagueText(event.source, event.fromName);
     case 'plague-ended':
       return event.dead > 0
         ? `Mor ve vsi skončil – ${plural(event.dead, 'zemřel', 'zemřeli', 'zemřelo')} ${peopleCountText(event.dead).toLowerCase()}.`
         : 'Mor ve vsi skončil.';
     case 'locusts':
-      return 'Sarančata sežrala úrodu.';
+      return locustsText(event.partIds.length > 0, event.meadowShare, event.fruitShare);
     case 'locust-hatch':
-      return 'Ves vybíjela líhně sarančat.';
+      return locustHatchText(event.done, event.loss);
     case 'village-closed':
       return event.by === 'lord' ? 'Vojvoda zavřel ves.' : 'Správce zavřel ves.';
     case 'village-opened':
       return event.by === 'lord' ? 'Vojvoda otevřel ves.' : 'Správce otevřel ves.';
   }
+}
+
+/** „Dobytčí mor – uhynulo 24 krav a 6 volů.“ (disasters.md – Co hráč vidí; jen kusy, které uhynuly). */
+function cattlePlagueText(cows: number, oxen: number): string {
+  const parts = [
+    cows > 0 ? `${formatInteger(cows)} ${plural(cows, 'kráva', 'krávy', 'krav')}` : '',
+    oxen > 0 ? `${formatInteger(oxen)} ${plural(oxen, 'vůl', 'voli', 'volů')}` : '',
+  ].filter((part) => part !== '');
+  const dead = cows + oxen;
+  return parts.length > 0
+    ? `Dobytčí mor – ${plural(dead, 'uhynula', 'uhynuly', 'uhynulo')} ${parts.join(' a ')}.`
+    : 'Dobytčí mor.';
+}
+
+/** Odkud mor přišel – za větou „Ve vsi vypukl mor“ (jméno vsi nebo trhu, je-li známé). */
+function plagueText(source: PlagueSource, fromName: string | undefined): string {
+  const from = fromName === undefined || fromName === '' ? null : fromName;
+  const origin: Record<PlagueSource, string | null> = {
+    caravan: 'přinesli ho kupci s karavanou',
+    market:
+      from === null
+        ? 'přinesla ho výprava z trhu'
+        : `přinesla ho výprava z trhu ${inVillage(from)}`,
+    smith: from === null ? 'přinesl ho kovář od souseda' : `přinesl ho kovář ${fromVillage(from)}`,
+    guests: from === null ? 'přinesli ho hosté' : `přinesli ho hosté ${fromVillage(from)}`,
+    army: from === null ? 'přineslo ho vojsko' : `přineslo ho vojsko ${fromVillage(from)}`,
+    journey: 'přinesli ho lidé z cesty',
+    settlers: 'přinesli ho osadníci',
+    captives: 'přinesl ho propuštěný zajatec',
+    forced: null,
+  };
+  const how = origin[source];
+  return how === null ? 'Ve vsi vypukl mor.' : `Ve vsi vypukl mor – ${how}.`;
+}
+
+/** Co sarančata sežrala: nesklizené obilí, trávu luk a otavy, ovoce (disasters.md – Sarančata). */
+function locustsText(
+  grain: boolean,
+  meadowShare: number | undefined,
+  fruitShare: number | undefined,
+): string {
+  const eaten = [
+    grain ? 'nesklizené obilí' : '',
+    (meadowShare ?? 0) > 0 ? 'trávu na loukách' : '',
+    (fruitShare ?? 0) > 0 ? 'ovoce' : '',
+  ].filter((part) => part !== '');
+  if (eaten.length === 0) return 'Sarančata přeletěla mapu.';
+  const last = eaten.pop();
+  return `Sarančata sežrala ${eaten.length > 0 ? `${eaten.join(', ')} a ` : ''}${last}.`;
+}
+
+/** Líhně sarančat: kolik ves vybila a jaká škoda zbyla (disasters.md – Líhně). */
+function locustHatchText(done: number, loss: number): string {
+  const killed = Math.round(Math.min(1, done) * 100);
+  if (killed >= 100) return 'Ves vybila líhně sarančat.';
+  const damage = Math.round(loss * 100);
+  const damageText = damage > 0 ? ` – škoda na zeleném obilí a loukách ${damage} %` : '';
+  return killed <= 0
+    ? `Líhně sarančat nikdo nevybíjel${damageText}.`
+    : `Ves vybila ${killed} % líhní sarančat${damageText}.`;
 }
 
 /** Názvy posvátných staveb (happiness.md). */

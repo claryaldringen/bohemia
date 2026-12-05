@@ -24,10 +24,9 @@ const DISASTER_LOOKS: Record<ForcedDisasterKind, { icon: string; label: string }
   flood: { icon: 'flood', label: 'Stoletá voda' },
   fire: { icon: 'fire', label: 'Požár' },
   tornado: { icon: 'tornado', label: 'Smršť' },
-  // ikony nákaz dodá úloha 14 (zatím stávající)
-  'cattle-plague': { icon: 'cow', label: 'Dobytčí mor' },
-  plague: { icon: 'dearth', label: 'Mor' },
-  locusts: { icon: 'dearth', label: 'Sarančata' },
+  'cattle-plague': { icon: 'cattle-plague', label: 'Dobytčí mor' },
+  plague: { icon: 'plague', label: 'Mor' },
+  locusts: { icon: 'locusts', label: 'Sarančata' },
 };
 
 /** Vynucení pohromy ve vývojovém režimu – co čeká na server. */

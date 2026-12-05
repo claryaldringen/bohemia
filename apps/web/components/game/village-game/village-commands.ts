@@ -27,6 +27,7 @@ import {
   renameVillage,
   restoreStructure,
   setDefenseStance,
+  setVillageClosed,
   setSteward,
   upgradeFortification,
   upgradeFortificationGate,
@@ -79,6 +80,7 @@ export type SelectionCommands = Required<
     | 'onDeclareHunt'
     | 'onDecidePrisoner'
     | 'onSetStance'
+    | 'onSetClosed'
   >
 >;
 
@@ -310,6 +312,12 @@ export function villageCommands({
       const villageId = viewRef.current?.id;
       return villageId
         ? runAction(() => setDefenseStance({ villageId, stance })).then(reported)
+        : Promise.resolve(null);
+    },
+    onSetClosed: (closed) => {
+      const villageId = viewRef.current?.id;
+      return villageId
+        ? runAction(() => setVillageClosed({ villageId, closed })).then(reported)
         : Promise.resolve(null);
     },
   };

@@ -119,6 +119,8 @@ export interface PartLossesView {
   hail?: number;
   flood?: number;
   tornado?: number;
+  /** Sarančata – sežraná nesklizená úroda dílu (disasters.md – Sarančata). */
+  locusts?: number;
 }
 
 const percent = (share: number | undefined): number => Math.round((share ?? 0) * 100);
@@ -135,7 +137,7 @@ export function partLossesView(
   const result: PartLossesView = {};
   const losses = state.disasters?.losses;
   if (losses && losses.year === harvestYearOf(day)) {
-    for (const kind of ['hail', 'flood', 'tornado'] as const) {
+    for (const kind of ['hail', 'flood', 'tornado', 'locusts'] as const) {
       const lost = percent(losses[kind]?.[key]);
       if (lost > 0) result[kind] = lost;
     }
@@ -200,6 +202,7 @@ export function partLossRows(
   row('hail', 'hail', 'Kroupy – ztráta úrody dílu letos');
   row('flood', 'flood', 'Povodeň – ztráta úrody dílu letos');
   row('tornado', 'tornado', 'Smršť – polehlé obilí dílu letos');
+  row('locusts', 'locusts', 'Sarančata – sežraná úroda dílu letos');
   return rows;
 }
 
@@ -207,13 +210,52 @@ export function partLossRows(
 
 /** Druhy upozornění na počasí a pohromy (disasters.md – Co hráč vidí). */
 export type DisasterNoticeKind =
-  'drought' | 'wet-harvest' | 'black-frost' | 'hail' | 'flood' | 'fire' | 'fire-out' | 'tornado';
+  | 'drought'
+  | 'wet-harvest'
+  | 'black-frost'
+  | 'hail'
+  | 'flood'
+  | 'fire'
+  | 'fire-out'
+  | 'tornado'
+  /** Nákazy a sarančata (disasters.md – Co hráč vidí): dobytčí mor na mapě a v ohradě, mor, zpráva o moru. */
+  | 'cattle-plague'
+  | 'cattle-plague-pen'
+  | 'plague'
+  | 'plague-news'
+  | 'locusts'
+  | 'locust-hatching';
 
 export interface DisasterNotice {
   kind: DisasterNoticeKind;
   tone: 'warn';
   text: string;
+  /** Ikona před textem řádku (nákazy a sarančata); jinak žádná. */
+  icon?: string;
 }
+
+/** Ikony nákaz a sarančat v upozorněních (`public/icons/resources`). */
+export const CONTAGION_ICONS = {
+  plague: '/icons/resources/plague.png',
+  cattle: '/icons/resources/cattle-plague.png',
+  locusts: '/icons/resources/locusts.png',
+} as const;
+
+/** Upozornění na dobytčí mor na mapě – skot zůstává na seně (trvalé, dokud vlna trvá). */
+export const CATTLE_PLAGUE_NOTICE: DisasterNotice = {
+  kind: 'cattle-plague',
+  tone: 'warn',
+  text: 'Dobytčí mor',
+  icon: CONTAGION_ICONS.cattle,
+};
+
+/** Upozornění na líhně sarančat – ves je vybíjí (trvalé, dokud okno líhní běží). */
+export const LOCUST_HATCHING_NOTICE: DisasterNotice = {
+  kind: 'locust-hatching',
+  tone: 'warn',
+  text: 'Líhnou se sarančata',
+  icon: CONTAGION_ICONS.locusts,
+};
 
 /** Upozornění na počasí roku – platí, dokud je počasí vidět; ohlásí se, když nově vznikne. */
 const WEATHER_NOTICES = {
@@ -297,6 +339,18 @@ export function disasterEntryNotice(entry: DisasterChronicleEntry): DisasterNoti
       };
     case 'fire':
       return { kind: 'fire-out', tone: 'warn', text: burnedText(entry.dwellings ?? 1) };
+    // první uhynulý kus (jeden zápis za vlnu), vypuknutí moru ve vsi, sednutí roje
+    case 'cattle-plague':
+      return {
+        kind: 'cattle-plague-pen',
+        tone: 'warn',
+        text: 'Dobytčí mor v ohradě',
+        icon: CONTAGION_ICONS.cattle,
+      };
+    case 'plague':
+      return { kind: 'plague', tone: 'warn', text: 'Mor!', icon: CONTAGION_ICONS.plague };
+    case 'locusts':
+      return { kind: 'locusts', tone: 'warn', text: 'Sarančata', icon: CONTAGION_ICONS.locusts };
     default:
       return null;
   }

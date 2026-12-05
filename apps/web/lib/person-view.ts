@@ -113,6 +113,11 @@ export interface ScenePerson {
    * a nechodí na lov ani na pochůzky, zůstává doma – roster mu postavu nedá, panel píše „léčí se“.
    */
   injured?: true;
+  /**
+   * Dnes nemocný morem (`plagueUntil` – disasters.md – Mor): jako raněný nepracuje a zůstává doma
+   * (`injured` je u něj taky), ale panel píše „nemocný morem“, ne „léčí se ze zranění“.
+   */
+  sick?: true;
   arms?: ArmsView;
   horse?: true;
   /** Smí ho hráč povýšit do šlechtického stavu (vassalage.md): muž od 16 let mimo rod vojvody. */
@@ -193,6 +198,7 @@ export function scenePersons(
   const masons = new Map(state.people.flatMap((p) => (p.mason ? [[p.id, p.mason] as const] : [])));
   const priests = new Set(state.people.flatMap((p) => (p.priest ? [p.id] : [])));
   const away = new Set(state.people.flatMap((p) => (isAway(p, day) ? [p.id] : [])));
+  const sick = new Set(state.people.flatMap((p) => ((p.plagueUntil ?? 0) > day ? [p.id] : [])));
   const injured = new Set(state.people.flatMap((p) => (isInjured(p, day) ? [p.id] : [])));
   const expeditions = new Map(
     village ? state.people.map((p) => [p.id, expeditionOf(village, p, day)] as const) : [],
@@ -207,6 +213,7 @@ export function scenePersons(
       ...(names.has(p.id) ? { name: names.get(p.id)! } : {}),
       ...(away.has(p.id) ? { away: true as const } : {}),
       ...(injured.has(p.id) ? { injured: true as const } : {}),
+      ...(sick.has(p.id) ? { sick: true as const } : {}),
       ...(arms.has(p.id) ? { arms: arms.get(p.id)! } : {}),
       ...(riders.has(p.id) ? { horse: true as const } : {}),
       ...(ennobleable.has(p.id) ? { ennobleable: true as const } : {}),

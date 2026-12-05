@@ -212,6 +212,22 @@ describe('náhled výpravy = kontrola jádra', () => {
     expect(byRiver.boats === 0 || byRiver.carts === 0).toBe(true);
   });
 
+  it('zavřená ves – výprava nejede, důvod „Ves je zavřená.“ (disasters.md – Zavřená ves)', () => {
+    const s = village();
+    s.closed = { since: DAY, by: 'lord' };
+    const { market } = manorView(s, DAY)!;
+    expect(market.closed).toBe(true);
+    const preview = marketPreview(
+      { give: { grain: 100 }, wants: {}, stayDays: 1 },
+      market,
+      3,
+      null,
+    );
+    expect(preview.reason).toBe('Ves je zavřená.');
+    s.closed = undefined;
+    expect(manorView(s, DAY)!.market.closed).toBeUndefined();
+  });
+
   it('mince: na seznam se nedávají, v „Dáš“ nosiče nepřidají (Rozhodnutí plánu 4, bod 4)', () => {
     const s = village();
     s.coins = 400;

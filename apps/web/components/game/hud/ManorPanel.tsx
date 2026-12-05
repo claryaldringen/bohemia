@@ -216,6 +216,7 @@ export function ManorUpgrades({
   onBuildTrail,
   onDeclareHunt,
   onSetStance,
+  onSetClosed,
   onDecidePrisoner,
   onOpenMarket,
 }: {
@@ -223,6 +224,8 @@ export function ManorUpgrades({
   onBuildTrail?: (direction: Direction8) => Promise<void>;
   onDeclareHunt?: () => Promise<string | null | void>;
   onSetStance?: (stance: DefenseStance) => Promise<string | null | void>;
+  /** Zavře / otevře ves (disasters.md – Zavřená ves); vrací důvod odmítnutí. */
+  onSetClosed?: (closed: boolean) => Promise<string | null | void>;
   /** Rozhodnutí o zajatci (držet, propustit, popravit); vrací důvod odmítnutí. */
   onDecidePrisoner?: (id: string, action: PrisonerAction) => Promise<string | null | void>;
   /** Otevře panel Trh (markets.md – Pravidla 9); bez obsluhy je tlačítko zašedlé. */
@@ -244,6 +247,7 @@ export function ManorUpgrades({
   // stezky do 8 směrů server spočítá až pro otevřený kompas (panel-options.ts)
   const asked = usePanelOptions(open === 'trail' ? { panel: 'trails' } : null);
   const trails = asked?.panel === 'trails' ? asked.trails : null;
+  const closed = manor.market.closed === true;
   const toggle = (what: 'trail' | 'army'): void => setOpen((o) => (o === what ? null : what));
   return (
     <div ref={rootRef} data-testid="manor-upgrades" className="flex items-center gap-1.5">
@@ -379,6 +383,31 @@ export function ManorUpgrades({
           </Tooltip>
         ))}
       </div>
+      <Tooltip placement="above" denied={warDenied} content={closed ? 'Otevřít ves' : 'Zavřít ves'}>
+        <button
+          type="button"
+          data-testid="manor-closed"
+          aria-label={closed ? 'Otevřít ves' : 'Zavřít ves'}
+          aria-pressed={closed}
+          disabled={!onSetClosed || busy || warDenied !== null}
+          onClick={() => {
+            if (!onSetClosed || busy) return;
+            setBusy(true);
+            void onSetClosed(!closed).finally(() => setBusy(false));
+          }}
+          className={`${iconButton(busy)} ${closed ? 'ring-2 ring-[#c9a14a]' : ''}`}
+        >
+          <img
+            src={
+              closed ? '/icons/resources/village-closed.png' : '/icons/resources/village-open.png'
+            }
+            alt=""
+            width={40}
+            height={40}
+            className="h-full w-full object-contain p-1"
+          />
+        </button>
+      </Tooltip>
       {manor.prisoners && onDecidePrisoner && (
         <PrisonersPanel prisoners={manor.prisoners} onDecide={onDecidePrisoner} />
       )}

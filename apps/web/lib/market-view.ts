@@ -80,6 +80,7 @@ export function marketPreview(
     cells,
     ...(market.homeBoats ? { homeBoats: market.homeBoats } : {}),
     ...(market.hasPier ? { hasPier: true } : {}),
+    ...(market.closed ? { closed: true as const } : {}),
     ...(river ? { river } : {}),
   };
   const check = checkMarketTrip(order, input);

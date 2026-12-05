@@ -219,6 +219,9 @@ const DWELLING_SITES: Record<string, string> = {
 /** Zraněný zůstává doma (D79; návrh Clauda): místo činnosti se léčí. */
 export const INJURED_ACTIVITY = 'léčí se ze zranění';
 
+/** Nemocný morem zůstává doma (disasters.md – Mor): není to zranění. */
+export const PLAGUE_ACTIVITY = 'je nemocný morem';
+
 /**
  * Věta o tom, co člověk dělá: bez postavy dne „doma“, za krajem mapy „pryč – …“, doma mezi
  * pochůzkami „doma“; jinak podle úlohy a úseku pochůzky („jde pro vodu“ / „nese vodu“). Oráč,

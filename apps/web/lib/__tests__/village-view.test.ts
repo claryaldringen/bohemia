@@ -211,6 +211,22 @@ describe('buildVillageView – seed nákaz (plán 2026-12-04-plagues.md – Rozh
   });
 });
 
+describe('buildVillageView – zavřená ves a zpráva o moru (plán nákaz – Úloha 15)', () => {
+  it('klient dostane jen, kdo ves zavřel, jméno a vzdálenost zprávy – ne ID vsi ani den', () => {
+    const s: VillageState = {
+      ...state(),
+      closed: { since: DAY - 3, by: 'steward', clearSince: DAY - 1 },
+      plagueNews: [{ villageId: 'secret-village-id', name: 'Lhota', cells: 2, since: DAY - 4 }],
+    };
+    const view = buildVillageView(record(s), landscape, DAY);
+    expect(view.closed).toEqual({ by: 'steward' });
+    expect(view.plagueNews).toEqual([{ name: 'Lhota', cells: 2 }]);
+    const json = JSON.stringify(view);
+    expect(json).not.toContain('secret-village-id');
+    expect(json).not.toContain('clearSince');
+  });
+});
+
 describe('dvorec – lov už běží (plán 2026-11-22-hunting – Úloha 11)', () => {
   it('huntRunning: tlačítko lovu zašedne s „Lov už běží“ – manorView i buildVillageView', () => {
     // léto mimo hájení – bez běžícího lovu jiný důvod (nebo žádný), s ním `already`
