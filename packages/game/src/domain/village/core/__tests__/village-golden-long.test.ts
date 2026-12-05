@@ -124,7 +124,9 @@ import { goldenWorld, stateFingerprint, YEAR } from './village-golden-fixture';
 // dřív a6c8ada57cf5f06c a 4c11aa8a2aaf1d39
 // 30. 11. 2026 – skalní stěny v terénu 2 (jako rok 1 v village-golden.test.ts; s `cliffWallsOf`
 // = [] týž otisk jako dřív); dřív cbbdd9a3384c4206 a 0a53a1d4e3417f99
-const EXPECTED_YEAR_2 = 'dad4c9c95c3cf9a9';
+// 5. 12. 2026 – med napřed dětem (jako rok 1 v village-golden.test.ts); dřív dad4c9c95c3cf9a9,
+// rok 3 beze změny
+const EXPECTED_YEAR_2 = '294bdec042a4e63b';
 const EXPECTED_YEAR_3 = 'f7e9dbd6f1732329';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 168010dd35f7c1c7 a a499594da5514b49 (viz
 // village-golden.test.ts)

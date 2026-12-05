@@ -146,7 +146,10 @@ import { advanceChunked, goldenWorld, stateFingerprint, YEAR } from './village-g
 // 30. 11. 2026 – skalní stěny v terénu 2 (landscape.md – Skalní stěny): holé čelo, výchozy na
 // hraně a suť pod čelem ve vrstvě překážek – jiné překážky v dosahu vsi a tím plán správce
 // (s `cliffWallsOf` = [] týž otisk jako dřív); dřív 97e0daae52e0128f
-const EXPECTED_YEAR_1 = '9ac63cbbe3866dbe';
+// 5. 12. 2026 – med napřed dětem (diet.md – Med, Děti napřed; Martin 5. 12. 2026): když medu na den
+// nestačí všem, má +2 štěstí z medu napřed dítě – jiné štěstí a tím práce zlaté vsi s dětmi;
+// dřív 9ac63cbbe3866dbe
+const EXPECTED_YEAR_1 = '346d0be944809e5e';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 82b12dd84c08dd63 (vyšlapaná cesta přes plochu
 // staveb nevznikne a napojení ji obejde – jiné cesty a id; roky chůze nejvýš doba vyšlapání)
 // 18. 11. 2026 – D95 výmlat (Martin: „A, C, E“ – výmlat podle kg snopů, rod v zimě dorovná tempo
