@@ -71,10 +71,14 @@ const M2_PER_HA = 10_000;
 /** Poslední měsíc setí hospodářského roku (jař v dubnu) – do něj osivo brzdí letošní osev. */
 const LAST_SOWING_MONTH = Math.max(...WINDOWS.sow.map(([, to]) => to));
 
-/** 1. 9. hospodářského roku, do kterého den patří. */
+/**
+ * 1. 9. hospodářského roku, do kterého den patří. Před prvním 1. 9. světa (1. 1.–31. 8. 500 –
+ * 1. 9. 499 neexistuje) první 1. 9. světa: výhled je dlouhodobý, počítá celý hospodářský rok.
+ */
 function farmYearStart(day: number): number {
   const date = dateOfDayIndex(day);
-  return dayIndexOf({ year: date.month >= 9 ? date.year : date.year - 1, month: 9, day: 1 });
+  const year = date.month >= 9 ? date.year : date.year - 1;
+  return dayIndexOf({ year: Math.max(year, dateOfDayIndex(0).year), month: 9, day: 1 });
 }
 
 /** Díly v oběhu – zakládané jako by už byly (jako `fieldTarget`). */

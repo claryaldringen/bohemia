@@ -362,11 +362,17 @@ function threshWindowDaysAhead(crop: ThreshedCrop, day: number): number {
   return left > 0 ? left : threshWindowDaysLeft(crop, day + 1);
 }
 
-/** První den posledního okna výmlatu plodiny, které začalo nejpozději v den `day`. */
+/**
+ * První den posledního okna výmlatu plodiny, které začalo nejpozději v den `day`. Před prvním
+ * oknem světa (rok 500 před začátkem okna) den před začátkem světa – žádné okno neproběhlo.
+ */
 function lastWindowStart(crop: ThreshedCrop, day: number): number {
   const { year, month } = dateOfDayIndex(day);
   const start = CROP_WINDOWS[crop].thresh[0]![0];
-  return dayIndexOf({ year: month >= start ? year : year - 1, month: start, day: 1 });
+  if (month >= start) return dayIndexOf({ year, month: start, day: 1 });
+  return dateOfDayIndex(0).year === year
+    ? -1
+    : dayIndexOf({ year: year - 1, month: start, day: 1 });
 }
 
 /**

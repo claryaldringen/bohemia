@@ -818,3 +818,17 @@ describe('převod uložených snopů na práci podle kg (production-chains.md �
     expect(migrateVillage(empty, ctx).sheaves).toEqual({ grainKg: 0, legumesKg: 0 });
   });
 });
+
+describe('threshingStatus – první rok světa', () => {
+  it('snopy v červenci 500 – okno výmlatu z roku 499 neexistuje, humno nemešká', () => {
+    const day = at(500, 7, 20);
+    const s = withSheaves(
+      day,
+      { grainKg: 1000, legumesKg: 0, work: { winter: 20 } },
+      1,
+      undefined,
+      0,
+    );
+    expect(threshingStatus(s, day).floorShort).toBe(false);
+  });
+});

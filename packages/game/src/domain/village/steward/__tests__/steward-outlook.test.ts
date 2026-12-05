@@ -299,3 +299,11 @@ describe('výhled vsi s nástroji (24. 11. 2026 – plán 3, závěrečná kontr
     }
   });
 });
+
+describe('stewardOutlook – první rok světa', () => {
+  it('před prvním 1. 9. světa počítá hospodářský rok od 1. 9. 500 (1. 9. 499 neexistuje)', () => {
+    const march = dayIndexOf({ year: 500, month: 3, day: 1 });
+    const s = foundVillage({ seed: 7, day: march, dwellingPosition: { x: 0, z: 0, rotation: 0 } });
+    expect(() => stewardOutlook(s, march, NO_CRAFTS)).not.toThrow();
+  });
+});
