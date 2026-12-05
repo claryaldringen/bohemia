@@ -17,6 +17,7 @@ import {
 } from '../domain/village';
 import { cloneState } from '../domain/village/core/clone';
 import { isAway } from '../domain/village/people/people';
+import { departsWithPlague } from '../domain/village/disasters/plague-trips';
 import type { Direction8 } from '../domain/village';
 import { GRID_STEPS, OPPOSITE } from '../domain/village/people/world-grid';
 import { TOTAL_GAME_DAYS } from '../domain/calendar';
@@ -523,14 +524,14 @@ async function sendCorveeLocked(
     // už odeslaná robota (opakování) – jen dopsat událost hostiteli
     const already = corveeGuests(from!.state, corvee);
     if (already.length > 0) {
-      await postGuests(deps, to!.id, arrivesDay, from!, input.refId, already);
+      await postGuests(deps, to!.id, arrivesDay, from!, input.refId, already, input.today);
       return { ok: true, arrivesDay };
     }
     const sent = dispatchCorvee(from!.state, input.today, corvee);
     if (!sent.ok) return sent;
     if (sent.guests.length === 0) return { ok: true, arrivesDay };
     if (!(await deps.villages.save(from!.id, sent.state, from!.version))) continue;
-    await postGuests(deps, to!.id, arrivesDay, from!, input.refId, sent.guests);
+    await postGuests(deps, to!.id, arrivesDay, from!, input.refId, sent.guests, input.today);
     return { ok: true, arrivesDay };
   }
   return { ok: false, reason: SHIPMENT_RACE };
@@ -606,7 +607,7 @@ async function sendMenLocked(
     const guestUntil = input.days === null ? FAR_DAY : arrivesDay + input.days;
     const already = menGuests(from!.state, from!.id, input.refId, guestUntil);
     if (already.length > 0) {
-      await postGuests(deps, to!.id, arrivesDay, from!, input.refId, already);
+      await postGuests(deps, to!.id, arrivesDay, from!, input.refId, already, input.today);
       return { ok: true, arrivesDay };
     }
     const people = input.personIds.map((id) => from!.state.people.find((p) => p.id === id));
@@ -633,13 +634,17 @@ async function sendMenLocked(
     }
     if (!(await deps.villages.save(from!.id, next, from!.version))) continue;
     const guests = menGuests(next, from!.id, input.refId, guestUntil);
-    await postGuests(deps, to!.id, arrivesDay, from!, input.refId, guests);
+    await postGuests(deps, to!.id, arrivesDay, from!, input.refId, guests, input.today);
     return { ok: true, arrivesDay };
   }
   return { ok: false, reason: SHIPMENT_RACE };
 }
 
-/** Událost `guests-arrive` do schránky hostitele (druhý zápis téhož `ref` se zahodí). */
+/**
+ * Událost `guests-arrive` do schránky hostitele (druhý zápis téhož `ref` se zahodí). Hosté z vsi
+ * s morem v den odeslání `today`, kteří dojdou dřív, než ho přestanou nést, mají `plague`
+ * (`departsWithPlague` – plán nákaz 2026-12-04, Úloha 9).
+ */
 async function postGuests(
   deps: ShipmentDeps,
   hostVillageId: string,
@@ -647,6 +652,7 @@ async function postGuests(
   from: VillageRecord,
   refId: string,
   guests: CorveeGuests,
+  today: number,
 ): Promise<void> {
   await deps.villages.inbox.post({
     villageId: hostVillageId,
@@ -657,6 +663,7 @@ async function postGuests(
       fromVillageId: from.id,
       fromName: from.name,
       guests: [...guests],
+      ...(departsWithPlague(from.state, today, day) ? { plague: true as const } : {}),
     },
   });
 }

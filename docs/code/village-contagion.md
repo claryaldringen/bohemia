@@ -194,6 +194,31 @@ vynucení (`disasters.override.plague`) nic nepočítá a stav nemění.
 
 Skupina lidí nese mor `PLAGUE.carryDays` (30) dní od nákazy (Rozhodnutí plánu, body 3 a 9).
 
+- **Výprava na trh, kovář souseda, partner a hosté** (Úloha 9; `disasters/plague-trips.ts` nad
+  společnými funkcemi `plague-carriers.ts`):
+  - **tam:** výprava z vsi s morem, která dojde dřív než za `carryDays` od odchodu
+    (`departsWithPlague` v `departPlanned`), má příjezd s `MarketArrival.plague`; `joinMarket` nakazí
+    domácnost, která ji hostí (`arrivalBringsPlague` – partner domácnost hledajícího, jinak
+    `plagueHostDwelling`; kovář souseda zdroj `smith`, ostatní `market`). Zavřená ves výpravu
+    nepustí (`turnAway`) a nenakazí se.
+  - **u hostitele:** ráno po schránce a kupcích, před tržním dnem (`plagueExposureDay` v
+    `simulate.ts`), se ve vsi s morem (`villageHasPlague`) nakazí výpravy na trhu (ne kupci – ty vede
+    svět karavan) a hosté z roboty, služby a ochrany: `MarketVisitor.plagueUntil`,
+    `Guest.plagueUntil` (`plagueCarriedUntil`).
+  - **domů:** výsledek, který dojde před `plagueUntil` (`carriesPlague` v `departVisitors`), má
+    `MarketResult.plague`; `applyMarketResult` nakazí domácnosti lidí výpravy
+    (`tripBringsPlagueHome` – nosiči losem `returningPorters`, vrácení a koupení; výprava kováře
+    nosiče nemá a osobu kováře nevede – domácnost kovárny s mužem, `occupiedWorkshops`; návrh
+    Clauda). Zavřená domovská ves je nechá za vsí (Zavřená ves – Karanténa) a mor nechytí.
+  - **hosté:** `guests-arrive` s `plague` (`postGuests` v `application/shipments.ts` –
+    `departsWithPlague` v den odeslání) nakazí domácnost, která je hostí (`guestsBringPlague`, zdroj
+    `guests`). Odchází-li host s morem (`returnHome`, odvolaná ochrana – `dismissGuests` s dnem),
+    hostitel pošle domovské vsi zprávu `guests-plague` (`guestsLeavePlague`, `ref`
+    `guests-plague:<den>:<id lidí>`); domov ji zapíše k nepřítomnosti (`receiveGuestsPlague` –
+    `PersonAway.plagueUntil`; kdo už je doma, nakazí domácnost hned) a návrat ji přinese domů
+    (`bringPlagueHome` v `returnHome`, zdroj `guests`). Útočiště a nájezd – Úloha 11.
+  - Koupení lidé a nevěsty jdou s výsledkem a příjezdem bez zvláštního příznaku.
+  - Testy `trade/__tests__/market-plague.test.ts`.
 - **Karavana** (Úloha 6; `application/step-caravans.ts`, village-trade.md – Karavany kupců – svět,
   Mor): v roce vlny (`plagueWaveYear`) nese mor karavana, které padne `isPlagueCaravan` (seed nákaz
   světa – `contagionSeed` ze seedu světa kroku), od vjezdu – `MerchantCaravan.plagueUntil` je den
@@ -290,6 +315,10 @@ Martin 4. 12. 2026 – Otázka 2: „ok“). Stav `VillageState.closed = { since
   `closed` zatím nepředává (Úloha 15). Nákupy s pevným dnem vesničané zkusí znovu (`villagersRetry`).
 - **Kovář a sňatek „ne“:** zavřená ves se neptá (`askSmithDay`, `askKinDay`) a posla s dotazem
   nepustí – bez odpovědi i bez zprávy na pivo (`answerSmithAsk`, `answerKinAsk`).
+- **Hosté a lidé zaniklé vsi** (Úloha 9; návrh Clauda): hosty z roboty, služby a ochrany zavřená ves
+  nepřijme (`admitsGuests` v `arriveGuests` – čekají za vsí do návratu, nejedí z jejích zásob
+  a nepracují jí; útočiště a zajetí z války beze změny). Lidé zaniklé vsi (`stranded-people` –
+  `receiveStranded`) nemají kam jít – usadí se, ale čekají za vsí (`quarantineReturn`).
 - **Karanténa** (`quarantineReturn`, `away` druhu `quarantine` do dne návratu + `PLAGUE.quarantineDays`
   – jí doma `foodNeedPerDay`, nepracuje `awayFromWork`; konec v `returnHome` s kronikou `people-back`):
   - výsledek trhu doma v zavřené vsi (`applyMarketResult`): nosiči (`returningPorters` – nosiče ves
@@ -301,8 +330,7 @@ Martin 4. 12. 2026 – Otázka 2: „ok“). Stav `VillageState.closed = { since
     (`applyCaptiveReturns`), výjezd a dezertéři (`awayEnds` – `QUARANTINE_AT_AWAY_END`), útočiště
     a posel (`outsideIfClosed`).
   - Otevření karanténu neukončí. Mor lidé za vsí nepřinesou (nákaza výsledkem – Úloha 9).
-- **Zbývá:** hosté do zavřené vsi (`guests-arrive`, `stranded-people`) – Úloha 9. Osadníci do
-  stojící vsi nepřicházejí (jedna ves, jedna mapa – zakládají vždy novou).
+- Osadníci do stojící vsi nepřicházejí (jedna ves, jedna mapa – zakládají vždy novou).
 - Testy `disasters/__tests__/village-closed.test.ts` (zavřít a otevřít, kupci, výprava hráče, cizí
   výprava od brány i z trhu, karanténa výsledku a návratů, otevření, los nosičů),
   `application/__tests__/set-village-closed.test.ts`, kovář a sňatek v `smith-visit.test.ts`

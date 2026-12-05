@@ -21,6 +21,7 @@ import { lodgeLifeDay } from '../people/lodge-life';
 import { husbandryDay } from '../livestock/husbandry';
 import { cattlePlagueDay, keptCattlePens } from '../disasters/cattle-plague';
 import { plagueDay } from '../disasters/plague';
+import { plagueExposureDay } from '../disasters/plague-trips';
 import { locustsDay } from '../disasters/locusts';
 import { askSmithDay } from '../livestock/smith-visit';
 import { arrangeMarriages } from '../people/marriage';
@@ -181,6 +182,9 @@ export function* advanceVillageSteps(
     // cizí kupci na dálkové stezce (markets.md – Rozhodnutí plánu 4, bod 5) – za výpravami, které
     // dnes přijely, a před tržním dnem, ať obchodují už dnes
     morning.push(...merchantsArrive(next, day));
+    // mor (plán nákaz 2026-12-04 – Úloha 9): výpravy na trhu a hosté ve vsi s morem se nakazí –
+    // před tržním dnem, ať výprava, která dnes odjede, nese mor domů
+    plagueExposureDay(next, day);
     // trh ve vsi (markets.md – Pravidla 3) hned po událostech schránky – výprava, která dnes
     // přijela, obchoduje už dnes; v kronice po zápisu o příjezdu
     morning.push(...marketDay(next, day));

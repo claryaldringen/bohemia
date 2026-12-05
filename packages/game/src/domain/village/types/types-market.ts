@@ -171,6 +171,11 @@ export interface MarketArrival {
    * `tripJewelleryG`): nejvýš kov v nákladu, ve vsi o ni ubylo. Chybí = žádná (i výprava vesničanů).
    */
   jewelleryG?: number;
+  /**
+   * Výprava vyrazila z vsi s morem a v den příjezdu ho ještě nese (`PLAGUE.carryDays` od odchodu;
+   * plán nákaz 2026-12-04 – Úloha 9): hostitel se nakazí (`arrivalBringsPlague`). Chybí – ne.
+   */
+  plague?: true;
 }
 
 /**
@@ -264,6 +269,11 @@ export interface MarketVisitor {
    * zbytek jde domů ve výsledku (`MarketResult.jewelleryG`). Chybí = žádná.
    */
   jewelleryG?: number;
+  /**
+   * Výprava stála na trhu vsi s morem (`plagueExposureDay`; plán nákaz 2026-12-04 – Úloha 9): první
+   * den bez moru. Dojde-li výsledek domů dřív, nese mor (`MarketResult.plague`). Chybí – nenese.
+   */
+  plagueUntil?: number;
 }
 
 /**
@@ -432,6 +442,12 @@ export interface MarketResult {
    * 6, bod 6). Chybí = žádná.
    */
   jewelleryG?: number;
+  /**
+   * Výprava se u hostitele nakazila morem a domů ho ještě nese (`MarketVisitor.plagueUntil` po dni
+   * výsledku; plán nákaz 2026-12-04 – Úloha 9): nakazí domácnosti svých lidí (`tripBringsPlagueHome`)
+   * – zavřená domovská ves místo toho nechá lidi za vsí. Chybí – ne.
+   */
+  plague?: true;
 }
 
 /**
@@ -497,6 +513,9 @@ export interface KinAsk {
  * při začátku a při konci moru (`ended`); v odchozí schránce zná jen `news.since`, odesílatele
  * (`villageId`, `name`) a vzdálenost (`cells`) doplní pošta každému příjemci do `PLAGUE.newsMaps`
  * map (`deliverVillageMail`). Příjemce si ji zapíše do `plagueNews`, konec ji smaže.
+ * `guests-plague` – hosté `personIds` z roboty, služby nebo ochrany odešli z vsi s morem a nesou ho
+ * do dne `until` (první den bez moru; plán nákaz 2026-12-04 – Úloha 9): hostitel ji pošle domovské
+ * vsi v den odchodu (`guestsLeavePlague`), domov ji zapíše k nepřítomnosti (`receiveGuestsPlague`).
  */
 export type MarketMailBody =
   | { kind: 'market-arrive'; arrival: MarketArrival; from?: string }
@@ -514,7 +533,8 @@ export type MarketMailBody =
       gold?: number;
       from: MarketResult['origin'];
     }
-  | { kind: 'plague-news'; news: PlagueNews; ended?: true };
+  | { kind: 'plague-news'; news: PlagueNews; ended?: true }
+  | { kind: 'guests-plague'; personIds: number[]; until: number };
 
 /**
  * Zpráva v odchozí schránce vsi (`VillageState.outbox`) – do schránky vsi `villageId` na den `day`

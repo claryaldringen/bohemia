@@ -18,6 +18,7 @@ import type { RiverPath } from '../../world/skeleton/river-path';
 import { builtPiers } from '../boats/pier';
 import { cloneState } from '../core/clone';
 import { plagueKnownIn } from '../disasters/plague-news';
+import { departsWithPlague, tripBringsPlagueHome } from '../disasters/plague-trips';
 import {
   isVillageClosed,
   quarantineReturn,
@@ -839,6 +840,10 @@ function departPlanned(
         ...(kin ? { kin: { ...kin } } : {}),
         ...(by ? { by } : {}),
         ...(jewelleryG > 0 ? { jewelleryG } : {}),
+        // z vsi s morem ho výprava nese k hostiteli (plán nákaz 2026-12-04, Úloha 9)
+        ...(departsWithPlague(next, plan.departDay, plan.arriveDay)
+          ? { plague: true as const }
+          : {}),
       },
     },
   });
@@ -891,7 +896,9 @@ export function marketTripsDay(state: VillageState, day: number): void {
  * Zavřená domovská ves (plán nákaz 2026-12-04, Rozhodnutí plánu 11): nosiči výpravy
  * (`returningPorters` – `porters` dospělých doma losem), vrácení vlastní lidé i koupení čekají za vsí
  * (`quarantineReturn`). Vrátila-li se výprava od zavřeného hostitele (`result.closed`), má to zápis
- * kroniky (`closed`).
+ * kroniky (`closed`). Výsledek s morem (`result.plague` – Úloha 9 plánu nákaz) nakazí domácnosti lidí
+ * výpravy – nosičů (`returningPorters`), vrácených a koupených, u kováře jeho domácnost
+ * (`tripBringsPlagueHome`, kronika `plague` za návratem); zavřená ves ho nechá za vsí.
  */
 export function applyMarketResult(
   state: VillageState,
@@ -941,8 +948,10 @@ export function applyMarketResult(
     result.horses.map((h) => h.horse),
     day,
   );
-  // zavřená ves: nosiči napřed z lidí, kteří jsou doma – vrácení a koupení mezi nimi nejsou
-  const home = isVillageClosed(state) ? new Set(state.people.map((p) => p.id)) : null;
+  // zavřená ves nebo mor z trhu: nosiči napřed z lidí, kteří jsou doma – vrácení a koupení mezi
+  // nimi nejsou
+  const closed = isVillageClosed(state);
+  const home = closed || result.plague ? new Set(state.people.map((p) => p.id)) : null;
   const porters =
     home && expedition ? returningPorters(state, day, result.key, expedition.porters) : [];
   // lidé (Rozhodnutí plánu 3, bod 10): neprodaní vlastní zpět s původními id, koupení s novými –
@@ -953,10 +962,18 @@ export function applyMarketResult(
     villageName: trip?.name ?? '',
     ...(expedition ? { direction: expedition.direction } : {}),
   });
-  if (home) {
-    const arrived = state.people.filter((p) => !home.has(p.id)).map((p) => p.id);
-    quarantineReturn(state, day, [...porters, ...arrived]);
-  }
+  const arrived = home ? state.people.filter((p) => !home.has(p.id)).map((p) => p.id) : [];
+  if (closed) quarantineReturn(state, day, [...porters, ...arrived]);
+  const plague =
+    result.plague && !closed
+      ? tripBringsPlagueHome(
+          state,
+          day,
+          [...porters, ...arrived],
+          expedition?.by === 'smith',
+          trip?.name ?? '',
+        )
+      : [];
   if (trip) rememberOrders(state, day, trip, result);
   // správcova výprava za obilím bez obilí: ves se zapíše, příště jede jinam (Rozhodnutí plánu 3,
   // bod 8 – rotace cílů; platí jen se stejným `nearby.day`)
@@ -988,6 +1005,7 @@ export function applyMarketResult(
       ...(trip ? { villageId: trip.villageId } : {}),
     },
     ...newcomers,
+    ...plague,
   ];
 }
 

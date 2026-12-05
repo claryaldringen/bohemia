@@ -201,6 +201,12 @@ export interface PersonAway {
    * honec (`reserveBeaters`). Jinak je pryč jako ostatní výprava. Chybí – není na lovu.
    */
   huntId?: number;
+  /**
+   * Host z roboty, služby nebo ochrany se nakazil ve vsi s morem (zpráva hostitele `guests-plague`;
+   * plán nákaz 2026-12-04 – Úloha 9): první den bez moru. Vrátí-li se dřív, nakazí svou domácnost
+   * (`returnHome`). Chybí – nenese.
+   */
+  plagueUntil?: number;
 }
 
 /** Odkaz na osobu napříč vsemi: ves a číslo osoby v jejím stavu (stejný tvar jako u rodů). */
@@ -224,6 +230,11 @@ export interface Guest {
    * Varování, poslové a útěk do hradiště). Chybí – dospělý jako dřív.
    */
   bornDay?: number;
+  /**
+   * Host pobyl ve vsi s morem (`plagueExposureDay`; plán nákaz 2026-12-04 – Úloha 9): první den
+   * bez moru – při odchodu ho hostitel ohlásí domovské vsi (`guests-plague`). Chybí – nenese.
+   */
+  plagueUntil?: number;
 }
 /** Luk, boj a jízda 0–100; `best` je nejvyšší dosažená hodnota (spodní hranice úbytku). */
 export interface ArmsSkills {

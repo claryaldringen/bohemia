@@ -7,6 +7,7 @@
 // Odchod zapíše `removePeople` (do `emigrants` se směrem), příchod do jiné vsi `rehomePeople`
 // (nová místní id – `nextId` vsi vzroste o počet příchozích) a návrat domů vrátí původní id.
 // Nikdo nevznikne ani nezmizí. Funkce, které mění stav, ho mutují jako kroky dne.
+import { isVillageClosed, quarantineReturn } from '../disasters/village-closed';
 import { removePeople } from '../people/kinship';
 import { ageGroup } from '../people/people';
 import { ARRIVAL_HOME, rehomePeople } from '../people/transfer-people';
@@ -225,7 +226,9 @@ export function restorePeople(state: VillageState, groups: readonly MarketPerson
  * - `gold` – zlato výsledku (neprodané i koupené, plán 6, bod 9) stejně jako mince (`gold` v zápisu;
  *   jen zlato = `stranded-coins` s `coins` 0).
  * Bez `from` (starší výsledek bez mincí v `origin`, nebo bez směru cesty – nemá nastat) bez směru
- * a kroniky. Nikdo nevznikne ani nezmizí; vstupní skupiny nemění.
+ * a kroniky. Nikdo nevznikne ani nezmizí; vstupní skupiny nemění. Do zavřené vsi (plán nákaz
+ * 2026-12-04, Rozhodnutí plánu 11 a Úloha 9; návrh Clauda – nemají kam jít) se usadí, ale čekají
+ * za vsí (`quarantineReturn`).
  */
 export function receiveStranded(
   state: VillageState,
@@ -242,6 +245,7 @@ export function receiveStranded(
   if (back.coins) addGood(state, COIN_GOOD, back.coins, day);
   if (back.gold) addGood(state, GOLD_GOOD, back.gold, day);
   const taken = new Set(state.people.map((p) => p.id));
+  const closed = isVillageClosed(state) ? new Set(taken) : null;
   const own: MarketPerson[] = [];
   const settle: MarketPerson[] = [...back.people];
   for (const group of back.own ?? []) {
@@ -292,6 +296,10 @@ export function receiveStranded(
         villageId: back.from.villageId,
       });
     }
+  }
+  if (closed) {
+    const arrived = state.people.filter((p) => !closed.has(p.id)).map((p) => p.id);
+    quarantineReturn(state, day, arrived);
   }
   return events;
 }

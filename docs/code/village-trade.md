@@ -490,6 +490,12 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
     jako v `market-held`: zaplacené (`coinsPaid`) v `sold.coins`, přijaté (`coinsGot`)
     v `bought.coins`, vrácené mezi neprodaným zbožím (`unsold`) nejsou (`withoutCoins`) – zásoba vsi
     dostane celé `unsold` i s nimi. Výsledek přijde nejdřív v `returnDay`.
+  - **Mor** (plán nákaz 2026-12-04 – Úloha 9; village-contagion.md – Nositelé moru): výprava z vsi
+    s morem, která dojde do `PLAGUE.carryDays` od odchodu, má příjezd s `plague` a nakazí hostitele
+    (`arrivalBringsPlague` z `joinMarket`); výprava na trhu vsi s morem se nakazí
+    (`MarketVisitor.plagueUntil` – `plagueExposureDay`) a výsledek, který dojde dřív, má `plague` –
+    `applyMarketResult` nakazí domácnosti nosičů (`returningPorters`), vrácených a koupených, u kováře
+    domácnost kovárny (`tripBringsPlagueHome`). Zavřená domovská ves lidi nechá za vsí a mor nechytí.
 - **Pošta mezi vsemi** (markets.md – Rozhodnutí plánu 2, bod 6; `application/village-mail.ts`,
   odchozí schránka obecně: village-core.md – Schránka vsi). Příjezd i výsledek jdou odchozí
   schránkou (`outbox`) a `deliverVillageMail` je zapíše do schránek cílových vsí – po odeslání

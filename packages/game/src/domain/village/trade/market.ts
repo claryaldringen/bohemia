@@ -20,6 +20,8 @@
 // stav jako kroky dne. Zavřená ves (plán nákaz 2026-12-04, Rozhodnutí plánu 11 – village-closed.ts)
 // trh nemá: příchozí výprava se od brány vrátí se vším (`joinMarket`), kdo na trhu stojí, odjede
 // (`marketDay`).
+import { carriesPlague } from '../disasters/plague-carriers';
+import { arrivalBringsPlague } from '../disasters/plague-trips';
 import { isVillageClosed } from '../disasters/village-closed';
 import { serveShoeing } from '../livestock/smith-visit';
 import { receiveKin } from '../people/kin-match';
@@ -192,7 +194,8 @@ function takeFrom(goods: TradeGoods, good: TradeGood, amount: number): void {
  * příjezdem). Partner za hledajícím (`kin` – Rozhodnutí plánu 3, bod 11) zbožím není: usadí se hned
  * po příjezdu (`receiveKin` – svatba nebo nováček, kronika za příjezdem) a doprovod jen čeká.
  * Zavřená ves (`isVillageClosed`) výpravu nepřijme – od brány se vrátí se vším (`turnAway`), bez
- * zápisu u hostitele.
+ * zápisu u hostitele. Výprava s morem (`MarketArrival.plague` – plán nákaz 2026-12-04, Úloha 9)
+ * nakazí domácnost, která ji hostí (`arrivalBringsPlague`, kronika `plague` za příjezdem).
  */
 export function joinMarket(
   state: VillageState,
@@ -268,6 +271,7 @@ export function joinMarket(
     },
     ...serveShoeing(state, day, visitor),
     ...receiveKin(state, day, visitor),
+    ...arrivalBringsPlague(state, day, arrival),
   ];
 }
 
@@ -317,7 +321,7 @@ export function marketResult(
   from: MarketVisitor | MarketArrival,
   extra: Pick<
     MarketResult,
-    'report' | 'prices' | 'level' | 'returned' | 'closed' | 'ordered' | 'origin'
+    'report' | 'prices' | 'level' | 'returned' | 'closed' | 'ordered' | 'origin' | 'plague'
   > = {},
 ): MarketResult {
   const visitor = 'order' in from ? from : null;
@@ -760,7 +764,9 @@ function coinPhase(
  * nemá (Rozhodnutí plánu 4, bod 5) – odjede bez zakázek a bez pošty a jeho neprodaná zbroj
  * i koupené zboží odejdou ze světa, i koupení otroci (`boughtPeople` – jediný odchod lidí ze světa
  * kromě smrti, Rozhodnutí plánu 5, bod 7). Mince kupec nemá (měšec bez dna – Měšec kupců bez dna,
- * bod 1); které mu zbyly ze starého stavu, odjedou s ním (bod 5).
+ * bod 1); které mu zbyly ze starého stavu, odjedou s ním (bod 5). Výprava, která stála na trhu vsi
+ * s morem a v den výsledku ho ještě nese (`MarketVisitor.plagueUntil`), ho nese domů
+ * (`MarketResult.plague` – plán nákaz 2026-12-04, Úloha 9).
  */
 function departVisitors(
   state: VillageState,
@@ -786,13 +792,16 @@ function departVisitors(
       (visitor.goods[COIN_GOOD] ?? 0) +
       (visitor.goods[GOLD_GOOD] ?? 0) +
       (visitor.bought[GOLD_GOOD] ?? 0);
+    const resultDay = day + 1 + visitor.travelDays;
     outbox.push({
       villageId: visitor.fromVillageId,
-      day: day + 1 + visitor.travelDays,
+      day: resultDay,
       ref: marketResultRef(visitor.key),
       body: {
         kind: 'market-result',
         result: marketResult(visitor, {
+          // mor z trhu domů, dojde-li výsledek dřív, než ho výprava přestane nést (plán nákaz, Úloha 9)
+          ...(carriesPlague(visitor.plagueUntil, resultDay) ? { plague: true as const } : {}),
           report,
           prices: market.prices,
           ...(market.level !== undefined && market.level !== 1 ? { level: market.level } : {}),

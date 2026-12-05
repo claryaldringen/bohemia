@@ -45,6 +45,7 @@ import { caravanMerchantsArrive, caravanTurned, tollPaid } from '../trade/mercha
 import { receiveStranded } from '../trade/market-people';
 import { applyMarketResult } from '../trade/market-trip';
 import { applyNearby } from '../trade/nearby';
+import { admitsGuests, guestsBringPlague, receiveGuestsPlague } from '../disasters/plague-trips';
 import type {
   AwayKind,
   ChronicleEvent,
@@ -105,9 +106,16 @@ export type VillageEventBody =
   /**
    * Hosté z jiné vsi přišli na čas (plán 2026-11-03 – rozhodnutí 11; vassalage.md – Lidé a robota):
    * ves je zapíše do `VillageState.guests` (`hostGuests`) – jedí z jejích zásob a pracují jí, odejdou
-   * v pevný den (`returnHome`). Osoby zůstávají ve stavu domovské vsi `fromVillageId`.
+   * v pevný den (`returnHome`). Osoby zůstávají ve stavu domovské vsi `fromVillageId`. `plague` –
+   * hosté vyrazili z vsi s morem a ještě ho nesou (plán nákaz 2026-12-04 – Úloha 9; `arriveGuests`).
    */
-  | { kind: 'guests-arrive'; fromVillageId: string; fromName: string; guests: Guest[] }
+  | {
+      kind: 'guests-arrive';
+      fromVillageId: string;
+      fromName: string;
+      guests: Guest[];
+      plague?: true;
+    }
   /**
    * Ochrana odvolána (vassalage.md – Ochrana vojskem): hosté `guests` druhu `away` ves opustí
    * na začátku dne (`dismissGuests`).
@@ -457,7 +465,7 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'guests-arrive':
       return arriveGuests(state, day, body);
     case 'guests-leave':
-      dismissGuests(state, body.away, body.guests);
+      dismissGuests(state, body.away, body.guests, day);
       return [];
     case 'away-ends':
       return awayEnds(state, day, body);
@@ -521,6 +529,8 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return receiveStranded(state, day, body);
     case 'plague-news':
       return applyPlagueNews(state, body.news, body.ended === true);
+    case 'guests-plague':
+      return receiveGuestsPlague(state, day, body.personIds, body.until);
     case 'nearby':
       return applyNearby(state, day, body.nearby);
     case 'merchants-arrive':
@@ -534,23 +544,29 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
   }
 }
 
-/** Hosté přišli: zapíše je a do kroniky, kolik jich přišlo (po druzích; nikdo nový – nic). */
+/**
+ * Hosté přišli: zapíše je a do kroniky, kolik jich přišlo (po druzích; nikdo nový – nic). Hosté
+ * s morem (`plague` – plán nákaz 2026-12-04, Úloha 9) nakazí domácnost, která je hostí
+ * (`guestsBringPlague`); zavřená ves hosty nepřijme (`admitsGuests`).
+ */
 function arriveGuests(
   state: VillageState,
   day: number,
   body: Extract<VillageEventBody, { kind: 'guests-arrive' }>,
 ): ChronicleEvent[] {
   const before = state.guests?.length ?? 0;
-  hostGuests(state, day, body.guests);
+  if (admitsGuests(state)) hostGuests(state, day, body.guests);
   const added = (state.guests ?? []).slice(before);
   const kinds = [...new Set(added.map((g) => g.kind))];
-  return kinds.map((kind) => ({
+  const events: ChronicleEvent[] = kinds.map((kind) => ({
     day,
     kind: 'guests-came' as const,
     away: kind,
     people: added.filter((g) => g.kind === kind).length,
     villageName: body.fromName,
   }));
+  if (body.plague && added.length > 0) events.push(...guestsBringPlague(state, day, body.fromName));
+  return events;
 }
 
 /** Zapíše signál hrozby (mutuje stav): válka téhož `day` se doplní o konec, ostatní se přidají. */

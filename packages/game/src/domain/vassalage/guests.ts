@@ -1,4 +1,6 @@
 import { cloneState } from '../village/core/clone';
+import { bringPlagueHome, carriesPlague } from '../village/disasters/plague-carriers';
+import { guestsLeavePlague } from '../village/disasters/plague-trips';
 import { isVillageClosed, quarantineReturn } from '../village/disasters/village-closed';
 import { isDynastyTracked, lineMen } from '../village/people/dynasty';
 import { chroniclePerson } from '../village/people/estate';
@@ -69,10 +71,18 @@ export function sendAway(
  * i kdo (`who` – postavení a jméno, Martin 15. 11. 2026: „Z tažení se vrátil sedlák Bořivoj.“),
  * dezertéři zvlášť (`deserted`). Do zavřené vsi (`isVillageClosed`) se z roboty, služby, ochrany
  * a od koní jiné vsi (`QUARANTINE_ON_RETURN`) nevejde – čeká za vsí (`quarantineReturn`); konec
- * čekání je návrat `quarantine`.
+ * čekání je návrat `quarantine`. Mor (plán nákaz 2026-12-04 – Úloha 9): host, který odchází a mor
+ * nese, ohlásí to hostitel domovské vsi (`guestsLeavePlague`); kdo se vrací s morem
+ * (`PersonAway.plagueUntil`), nakazí svou domácnost (`bringPlagueHome` se zdrojem `guests`, kronika
+ * `plague` za návraty).
  */
 export function returnHome(state: VillageState, day: number): ChronicleEvent[] {
   if (state.guests !== undefined) {
+    guestsLeavePlague(
+      state,
+      day,
+      state.guests.filter((g) => g.untilDay <= day),
+    );
     const staying = state.guests.filter((g) => g.untilDay > day);
     if (staying.length === 0) delete state.guests;
     else if (staying.length !== state.guests.length) state.guests = staying;
@@ -85,10 +95,12 @@ export function returnHome(state: VillageState, day: number): ChronicleEvent[] {
   };
   const closed = isVillageClosed(state);
   let quarantine: number[] | null = null;
+  let plague: number[] | null = null;
   for (const p of state.people) {
     const until = p.away?.untilDay;
     if (until === undefined || until > day) continue;
     const kind = p.away!.kind;
+    if (!closed && carriesPlague(p.away!.plagueUntil, day)) (plague ??= []).push(p.id);
     if (closed && QUARANTINE_ON_RETURN.has(kind)) {
       // k zavřené vsi – za vsí, návrat do kroniky až po karanténě
       delete p.away;
@@ -126,6 +138,7 @@ export function returnHome(state: VillageState, day: number): ChronicleEvent[] {
     const people = back?.get(kind);
     if (people !== undefined) events.push({ day, kind: 'people-back', away: kind, people });
   }
+  if (plague) events.push(...bringPlagueHome(state, day, plague, 'guests'));
   return events;
 }
 
@@ -143,17 +156,21 @@ export function hostGuests(state: VillageState, day: number, guests: readonly Gu
 
 /**
  * Hosté `refs` druhu `kind` ves opustí hned (mutuje stav – odvolaná ochrana); neznámí se přeskočí.
+ * S dnem `day` hostitel ohlásí domovské vsi, kdo z nich nese mor (`guestsLeavePlague` – plán nákaz
+ * 2026-12-04, Úloha 9).
  */
 export function dismissGuests(
   state: VillageState,
   kind: AwayKind,
   refs: readonly { villageId: string; personId: number }[],
+  day?: number,
 ): void {
   if (state.guests === undefined) return;
   const gone = new Set(refs.map((r) => `${r.villageId}:${r.personId}`));
-  const staying = state.guests.filter(
-    (g) => !(g.kind === kind && gone.has(`${g.ref.villageId}:${g.ref.personId}`)),
-  );
+  const leaves = (g: Guest): boolean =>
+    g.kind === kind && gone.has(`${g.ref.villageId}:${g.ref.personId}`);
+  if (day !== undefined) guestsLeavePlague(state, day, state.guests.filter(leaves));
+  const staying = state.guests.filter((g) => !leaves(g));
   if (staying.length === 0) delete state.guests;
   else state.guests = staying;
 }
