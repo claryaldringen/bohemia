@@ -22,6 +22,7 @@ export {
   createWarRepository,
   createCampaignRepository,
   createJourneyRepository,
+  createPatrolRepository,
   createKnowledgeRepository,
   createWorldReportRepository,
   createTrailExitSource,

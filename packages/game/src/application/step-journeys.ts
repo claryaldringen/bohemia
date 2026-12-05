@@ -6,18 +6,21 @@ import {
   dayOfTick,
   INTENT_LEAD_TICKS,
   journeyFinished,
+  patrolPoints,
   stepJourney,
   tickOfMs,
   upgradeJourney,
   type CampaignOutbox,
   type JourneyHunt,
   type JourneyIntent,
+  type JourneyPatrolSpot,
   type JourneyState,
 } from '../domain/war';
 import { journeyCells, type CampaignLock, type JourneyCells } from './campaigns';
 import type { JourneyRepository } from './journeys';
 import type { KnowledgeRepository } from './knowledge';
 import type { NoticeRepository } from './notices';
+import type { PatrolRepository } from './patrols';
 import { gistOf, type TravelReportDeps } from './world-reports';
 import {
   computeWithLoads,
@@ -41,7 +44,8 @@ import type { VillageRepository } from './villages';
 // nevjede). Starší kontrolní bod (jedna skupina) převede `upgradeJourney`. Výprava místní mřížky
 // rodu (`localGrid` – lov odříznutého nováčka; hunting.md – Lov odříznutého nováčka) čte jen mapu
 // domovské vsi (`journeyCells`), válka na ni nesahá a znalost rodu se z ní nezapisuje – její
-// políčko není políčkem světa.
+// políčko není políčkem světa. Po každém uložení bodu kolo srovná registr hlídek (`syncJourney` –
+// plán 2026-12-05-patrols, Úloha 2): hlídka, která se pohnula nebo skončila, z registru hned zmizí.
 
 export interface StepJourneysDeps {
   journeys: JourneyRepository;
@@ -52,6 +56,8 @@ export interface StepJourneysDeps {
   notices: Pick<NoticeRepository, 'post'>;
   /** Znalost rodu – co muži viděli, se z bodu schránkou sloučí do úložiště. */
   knowledge: Pick<KnowledgeRepository, 'merge'>;
+  /** Registr hlídek – body stojících hlídek výjezdu po každém uložení bodu. */
+  patrols: Pick<PatrolRepository, 'syncJourney'>;
   /** Zprávy rodu o mapách – znalost z výjezdu je i zpráva `travel` (plán 2026-12-04 – Úloha 6). */
   worldReports?: TravelReportDeps['worldReports'];
   worldDirectory?: TravelReportDeps['worldDirectory'];
@@ -120,9 +126,13 @@ async function stepOne(
   // výprava místní mřížky rodu: jen mapa domovské vsi, bez války a bez znalosti rodu
   const local = from.localGrid === true;
   const cells = journeyCells(deps.cells, from);
-  const step = await computeWithLoads({ ...deps, cells }, start, (state, world) =>
-    stepJourney(state, toTick, intents, world),
-  );
+  // body hlídek jen z posledního kroku dopočtu (stav, který se uloží)
+  const last: { patrols: JourneyPatrolSpot[] | null } = { patrols: null };
+  const step = await computeWithLoads({ ...deps, cells }, start, (state, world) => {
+    const next = stepJourney(state, toTick, intents, world);
+    last.patrols = next.patrols;
+    return next;
+  });
   if (step.state.tick === from.tick) return 'waiting';
   if (!local) await homeFromWar(deps, start, step.state, intents, toTick);
 
@@ -166,6 +176,12 @@ async function stepOne(
     outbox,
   });
   if (saved === 'stale') return 'stale';
+  // registr hlídek podle uloženého stavu (i prázdný – hlídka odešla, výjezd skončil); null = body
+  // nezjištěné (chybí mapa nebo ves u hlídky) – registr zůstane do dalšího uložení. Chyba registru
+  // = `failed`; nedoručená schránka bodu se doručí v dalším kole.
+  if (last.patrols !== null) {
+    await deps.patrols.syncJourney(journeyId, patrolPoints(step.state, last.patrols));
+  }
   if (outbox) {
     await deliverOutbox(deps, outbox);
     await deps.journeys.clearOutbox(journeyId, step.state.tick);

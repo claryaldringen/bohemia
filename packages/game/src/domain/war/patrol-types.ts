@@ -3,6 +3,9 @@
 // mapa patří (na mapě bez vsi ke středu mapy), ven opačně. Výchozí stav je „jen stojí“ – nastavení
 // bez blokování ve výpravě není (`applyCommand` ho smaže).
 
+import type { GridCell } from '../village/people/world-grid';
+import type { Pos } from './march-grid';
+
 /** Hlídání jednoho směru. */
 export interface PatrolDirection {
   /** Hlídka v tomto směru nepouští zadarmo. */
@@ -63,4 +66,38 @@ export function cleanPatrolSettings(s: PatrolSettings): PatrolSettings {
     ownPass: d.ownPass,
   });
   return { inward: dir(s.inward), outward: dir(s.outward) };
+}
+
+/**
+ * Stojící hlouček hlídky po kroku výpravy (`JourneyStep.patrols` – plán 2026-12-05-patrols,
+ * Rozhodnutí plánu 3 a 4): kde stojí, kam dohlédne (`sightM` – `WAR.sight`, v hustém lese u hlídky
+ * lesní) a cíl směru dovnitř (`target` – branka dvorce nejstarší živé vsi mapy, bez vsi střed mapy).
+ */
+export interface JourneyPatrolSpot {
+  partyId: number;
+  groupId: number;
+  cell: GridCell;
+  pos: Pos;
+  sightM: number;
+  target: Pos;
+  settings: PatrolSettings;
+  /** Hlídku poslal správce (Úloha 7). */
+  bySteward?: true;
+}
+
+/**
+ * Bod registru hlídek (`PatrolRepository`) – stojící hlouček hlídky s výpravou, domovskou vsí,
+ * rodem a hráčem. Klíč `${journeyId}:${groupId}` (`patrolKey`).
+ */
+export interface PatrolPoint extends JourneyPatrolSpot {
+  key: string;
+  journeyId: string;
+  homeVillageId: string;
+  houseId: string;
+  playerId: string;
+}
+
+/** Klíč bodu registru – hlouček `groupId` výpravy `journeyId`. */
+export function patrolKey(journeyId: string, groupId: number): string {
+  return `${journeyId}:${groupId}`;
 }

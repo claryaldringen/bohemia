@@ -426,6 +426,48 @@ ze zásob vsi, návrat i scéna jsou výprava beze změny.
   (záměr s `people`, čištění a neplatné nastavení, s rekrutem odmítne, `PartyView.patrol`
   a `waitDaysLeft`).
 
+### Registr hlídek (Úloha 2 – `domain/war/journey-patrol.ts`, `application/patrols.ts`)
+
+Karavany, výpravy na trh a poutníci (Úlohy 3–11) hledají hlídky podle políček v registru, ne
+v bodech všech výprav.
+
+- **Body v kroku** – `journeyPatrolSpots(s, ctx)`: každý stojící hlouček (`arrived`, s živým
+  členem) skupiny s `patrolBlocks(p.patrol)`, fází `out` a `arrivedTick` ≠ null je jeden
+  `JourneyPatrolSpot` (`partyId`, `groupId`, `cell`, `pos`, `sightM`, `target`, `settings`,
+  `bySteward?`). `sightM` = `WAR.sight.openM`, stojí-li hlouček v buňce `MARCH_FOREST` mřížky
+  `gridOf(cell, day, ctx)`, `WAR.sight.forestM`. `target` (cíl směru dovnitř) = `villageGate`
+  nejstarší živé vsi mapy (`villageIds` jsou podle založení; spící – `isVillageAsleep` – a zaniklá
+  se přeskočí), na mapě bez ní střed mapy `{ x: 0, z: 0 }`. Skončená výprava a výprava místní
+  mřížky (`localGrid`) body nemají. Ves bez hotového dvorce: `villageCentre` (`journeyHome` bere
+  staveniště – rozdíl jen u právě zakládané vsi, návrh Clauda).
+- **`JourneyStep.patrols`** – `stepJourney` je spočte pro vrácený stav (`withPatrols`); chybí-li
+  k nim mapa nebo ves (hlídka stojí na mapě, o kterou se takt neptal), krok vrátí `patrols: null`
+  a v `waiting` to, co chybí – `computeWithLoads` je načte a krok bez taktů body spočte znovu.
+- **Bod registru** – `PatrolPoint` (`patrol-types.ts`; port ho re-exportuje) = spot + `key`
+  (`patrolKey` – `${journeyId}:${groupId}`), `journeyId`, `homeVillageId`, `houseId`, `playerId`;
+  `patrolPoints(s, spots)`.
+- **Port** `PatrolRepository` (`application/patrols.ts`): `syncJourney(journeyId, points)` nahradí
+  body výpravy, `onCells(cells)` a `ofVillage(villageId)` čtou body podle klíče. Kolo výjezdů
+  (`stepJourneys`, `StepJourneysDeps.patrols`) po úspěšném `saveCheckpoint` zavolá `syncJourney`
+  s body uloženého stavu – i prázdnými (rozkaz, odvolání, konec výpravy, zánik domovské vsi);
+  s `patrols: null` registr nechá do dalšího uložení. Chyba registru = výsledek `failed`, bod je
+  uložený a jeho schránka se doručí v dalším kole. Bez uložení (`stale`, nic se nezměnilo) se
+  registr nesrovnává – nastavení i dojetí hlídky jsou změny, které hráč vidí, a bod se uloží hned.
+- **Úložiště** – tabulka `road_patrol` (`schema/road-patrol.ts`, migrace `0058_road_patrol`):
+  `key` PK, `journey_id` FK `journey` (kaskáda), `home_village_id`, `cell_x`, `cell_y`, `point`
+  (`PatrolPointBody` – zbytek bodu), `updated_at`; indexy podle políčka, výpravy a vsi. Adaptér
+  `createPatrolRepository` (`adapters/patrol-repository.ts`): `syncJourney` v transakci zamkne řádek
+  výpravy (`no key update` – záměry s cizím klíčem neblokuje), smaže její body a vloží nové jen
+  u výpravy `active`. `createJourneyRepository` – `end` (Začít znovu) body výpravy smaže v téže
+  transakci – kolo výjezdů skončenou výpravu už nepočítá. Ve workeru `GameDeps.patrols`
+  (`packages/server/src/deps.ts`) → `journeyDeps` (`apps/worker/src/main.ts`).
+- **Testy** – `war/__tests__/journey-patrol.test.ts` (bod s cílem u branky dvorce nejstarší živé
+  vsi, mapa bez vsi – střed, hustý les – `sightM` 50, jedoucí skupina bod nedá, chybějící ves –
+  null a `waiting`), `application/__tests__/step-journeys-patrol.test.ts` (uložený bod srovná
+  registr, rozkaz smaže body, konec výpravy smaže body, chyba registru – `failed`; paměťový port
+  `in-memory-patrols.ts`), `patrol-repository.db.test.ts` (srovnání nahradí, `onCells`, `ofVillage`,
+  `end` smaže a skončená výprava body nedostane, kaskáda při smazání výpravy).
+
 ## Rozkazy a pohled (Úloha 5 – `application/journey-view.ts`, `journey-order.ts`)
 
 - **`orderAim`** (`journey-order.ts`) – jediné ověření rozkazu, společné pro první rozkaz

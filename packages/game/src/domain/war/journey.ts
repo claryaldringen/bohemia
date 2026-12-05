@@ -42,6 +42,7 @@ import type {
   LegacyJourneyState,
 } from './journey-types';
 import { commandOf, upgradeJourney } from './journey-upgrade';
+import { journeyPatrolSpots } from './journey-patrol';
 import { predatorDay, wildlifeOfMap } from './journey-predators';
 import { marchSpeed, type GroupPace } from './march';
 import { MARCH_FOREST, MARCH_GRID_VERSION, marchCellAt, type Pos } from './march-grid';
@@ -169,7 +170,8 @@ export function stepJourney(
     upfront.push({ ...home });
   }
   if (upfront.length > 0) {
-    return { state: start, villageEvents, notices, waiting: { cells: upfront, villageIds: [] } };
+    const waiting = { cells: upfront, villageIds: [] };
+    return withPatrols({ state: start, villageEvents, notices, waiting }, ctx);
   }
   while (current.tick < toTick && !journeyFinished(current)) {
     const tick = current.tick + 1;
@@ -180,20 +182,41 @@ export function stepJourney(
       current = journeyTick(current, tick, pending.slice(next, end), ctx, out);
     } catch (error) {
       if (!(error instanceof MissingData)) throw error;
-      return {
-        state: current,
-        villageEvents,
-        notices,
-        ...withKnowledge(),
-        waiting: { cells: error.cells, villageIds: error.villageIds },
-      };
+      const waiting = { cells: error.cells, villageIds: error.villageIds };
+      return withPatrols(
+        { state: current, villageEvents, notices, ...withKnowledge(), waiting },
+        ctx,
+      );
     }
     next = end;
     villageEvents.push(...out.events);
     notices.push(...stampNotices(out.notices, `journey:${current.id}:${tick}`));
     knowledge.push(...(out.knowledge ?? []));
   }
-  return { state: current, villageEvents, notices, ...withKnowledge(), waiting: null };
+  return withPatrols(
+    { state: current, villageEvents, notices, ...withKnowledge(), waiting: null },
+    ctx,
+  );
+}
+
+/**
+ * Krok s body hlídek svého stavu (`journeyPatrolSpots` – plán 2026-12-05-patrols, Úloha 2). Chybí-li
+ * k nim mapa nebo ves (hlídka stojí na mapě, o kterou se takt neptal), krok na ně čeká – body jsou
+ * null a `waiting` dostane, co chybí; dopočet je načte a krok bez taktů je spočte znovu.
+ */
+function withPatrols(step: Omit<JourneyStep, 'patrols'>, ctx: TickContext): JourneyStep {
+  try {
+    return { ...step, patrols: journeyPatrolSpots(step.state, ctx) };
+  } catch (error) {
+    if (!(error instanceof MissingData)) throw error;
+    const cells = step.waiting?.cells ?? [];
+    const villageIds = step.waiting?.villageIds ?? [];
+    const waiting = {
+      cells: [...cells, ...error.cells.filter((c) => !cells.some((w) => sameCell(w, c)))],
+      villageIds: [...new Set([...villageIds, ...error.villageIds])],
+    };
+    return { ...step, patrols: null, waiting };
+  }
 }
 
 /**

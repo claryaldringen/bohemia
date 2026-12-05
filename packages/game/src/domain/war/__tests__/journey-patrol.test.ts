@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { kin, village } from '../../village/__tests__/kin-fixtures';
+import { SURFACE_CODES } from '../../landscape';
+import { dwellingGatePoint } from '../../village/paths/network-grid';
+import { dwelling, kin, village } from '../../village/__tests__/kin-fixtures';
 import type { VillageState } from '../../village/types';
-import type { CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../campaign-types';
 import { newJourney, stepJourney } from '../journey';
 import type {
   JourneyGroup,
@@ -20,9 +22,9 @@ import {
   type PatrolDirection,
   type PatrolSettings,
 } from '../patrol-types';
-import { JOURNEY } from '../rules-war';
+import { JOURNEY, WAR } from '../rules-war';
 import { hoursPerTick, msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, MEADOW, world as clock } from './campaign-fixtures';
 
 // Hlídka ve výpravě (patrols.md – Pravidla 2 a 3; plán 2026-12-05-patrols – Úloha 1, Rozhodnutí 2):
 // nastavení hlídání na skupině, čekání s blokováním neběží, rozkaz a odvolání nastavení smažou.
@@ -95,14 +97,21 @@ function patrol(
 
 const GRIDS = new MarchGridMemo();
 
-function worldOf(): CampaignWorld {
-  const people = village([1, 2, 3].map((id) => kin({ id, age: 30, sex: 'male' })));
+/** Lhota – obydlí 1 (dvorec) ve středu mapy. */
+const LHOTA = village([1, 2, 3].map((id) => kin({ id, age: 30, sex: 'male' })));
+
+/** Svět z mapy `map` (výchozí louka bez vsí); vsi `others` vedle Lhoty. */
+function worldOf(
+  map: CampaignMap = MEADOW,
+  others: Record<string, VillageState> = {},
+): CampaignWorld {
+  const villages: Record<string, VillageState> = { lhota: LHOTA, ...others };
   return {
     clock,
     grids: GRIDS,
-    landscapeOf: () => MEADOW,
-    villageAt: (id): VillageState | null => (id === 'lhota' ? people : null),
-    villageGone: (id) => id !== 'lhota',
+    landscapeOf: () => map,
+    villageAt: (id): VillageState | null => villages[id] ?? null,
+    villageGone: (id) => villages[id] === undefined,
   };
 }
 
@@ -221,5 +230,64 @@ describe('hlídka ve výpravě', () => {
     const extra = { ...TOLL, inward: { ...TOLL.inward, note: 'x' }, junk: 1 } as PatrolSettings;
     const s = stepJourney(standingAtA(), T, [patrol(T, 1, extra)], worldOf()).state;
     expect(partyOf(s, 1).patrol).toEqual(TOLL);
+  });
+});
+
+describe('body hlídky (Úloha 2)', () => {
+  /** Skupina lidí 1 a 2 hlídá v A (mýto dovnitř) – krok o takt na světě `world`. */
+  function patrolAtA(world: CampaignWorld): ReturnType<typeof stepJourney> {
+    return stepJourney(standingAtA(), T, [patrol(T, 1, TOLL)], world);
+  }
+
+  it('stojící hlídka dá bod s cílem u branky dvorce nejstarší živé vsi mapy', () => {
+    // nejstarší ves mapy vymřela – cílem je dvorec Lhoty, ne její
+    const dead = village([], [{ ...dwelling(1), position: { x: -300, z: 200, rotation: 0 } }], {
+      extinctDay: 1,
+    });
+    const map: CampaignMap = { ...MEADOW, villageIds: ['vymrela', 'lhota'] };
+    const step = patrolAtA(worldOf(map, { vymrela: dead }));
+    const gate = dwellingGatePoint(MEADOW.landscape, dwelling(1));
+    expect(step.patrols).toEqual([
+      {
+        partyId: partyOf(step.state, 1).id,
+        groupId: groupOf(step.state, 1).id,
+        cell: { x: 0, y: 0 },
+        pos: A,
+        sightM: WAR.sight.openM,
+        target: { x: gate.x, z: gate.z },
+        settings: TOLL,
+      },
+    ]);
+  });
+
+  it('na mapě bez vsi cíl ve středu mapy', () => {
+    const step = patrolAtA(worldOf());
+    expect(step.patrols).toEqual([
+      expect.objectContaining({ pos: A, target: { x: 0, z: 0 }, sightM: WAR.sight.openM }),
+    ]);
+  });
+
+  it('hlídka v hustém lese má sightM 50', () => {
+    const landscape = flat();
+    landscape.surface.fill(SURFACE_CODES.forest);
+    const step = patrolAtA(worldOf({ landscape, obstacles: null, villageIds: [] }));
+    expect(step.patrols).toEqual([expect.objectContaining({ pos: A, sightM: WAR.sight.forestM })]);
+    expect(WAR.sight.forestM).toBe(50);
+  });
+
+  it('jedoucí skupina ani stojící bez hlídání bod nedá', () => {
+    const intents = [order(LAUNCH + 1, 0, go(A)), patrol(LAUNCH + 1, 1, TOLL)];
+    const going = stepJourney(start([person(1)]), LAUNCH + 2, intents, worldOf());
+    expect(partyOf(going.state, 1).patrol).toEqual(TOLL);
+    expect(going.patrols).toEqual([]);
+    expect(stepJourney(standingAtA(), T, [], worldOf()).patrols).toEqual([]);
+  });
+
+  it('chybí ves mapy hlídky – krok na ni čeká a body jsou null', () => {
+    const guarding = patrolAtA(worldOf()).state;
+    const map: CampaignMap = { ...MEADOW, villageIds: ['cizi'] };
+    const step = stepJourney(guarding, T, [], { ...worldOf(map), villageGone: () => false });
+    expect(step.patrols).toBeNull();
+    expect(step.waiting).toEqual({ cells: [], villageIds: ['cizi'] });
   });
 });

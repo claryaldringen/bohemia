@@ -113,6 +113,7 @@ export * from './cede-village';
 export * from './surrender-village';
 export * from './campaigns';
 export * from './journeys';
+export * from './patrols';
 export * from './knowledge';
 export * from './known-map';
 export * from './journey-war';

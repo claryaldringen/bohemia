@@ -5,7 +5,7 @@ import type { CampaignGroup, CampaignNotice, CampaignVillage } from './campaign-
 import type { HuntBeaters, HuntStart } from './hunt-beaters';
 import type { HuntFight } from './hunt-fight';
 import type { Pos } from './march-grid';
-import type { PatrolSettings } from './patrol-types';
+import type { JourneyPatrolSpot, PatrolSettings } from './patrol-types';
 import type { KnowledgeOut, SeenCell } from './seen';
 
 // Stav výpravy (expeditions.md; plán 2026-11-14 – Úloha 1; dřív výjezd vojvody – lord-control.md).
@@ -317,4 +317,10 @@ export interface JourneyStep {
   knowledge?: KnowledgeOut[];
   /** Krok se zastavil – chybí tyto mapy a vsi; null = spočteno do `toTick`. */
   waiting: { cells: GridCell[]; villageIds: string[] } | null;
+  /**
+   * Stojící hloučky hlídek ve `state` (`journeyPatrolSpots` – plán 2026-12-05-patrols, Úloha 2);
+   * podle nich kolo workeru po uložení bodu srovná registr hlídek. Null = nezjištěno – chybí mapa
+   * nebo ves u hlídky (krok na ně čeká, `waiting`) a registr zůstane, jak je.
+   */
+  patrols: JourneyPatrolSpot[] | null;
 }

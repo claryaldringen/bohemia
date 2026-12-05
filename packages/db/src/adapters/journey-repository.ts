@@ -9,7 +9,7 @@ import type {
   JourneyState,
 } from '@bohemia/game';
 import type { Database } from '../client';
-import { journey, journeyCheckpoint, journeyIntent } from '../schema';
+import { journey, journeyCheckpoint, journeyIntent, roadPatrol } from '../schema';
 
 /** Verze kontrolního bodu = `xmin` řádku (jako u tažení – `campaign-repository.ts`). */
 const CHECKPOINT_VERSION = sql<string>`${journeyCheckpoint}.xmin::text`;
@@ -184,6 +184,8 @@ export function createJourneyRepository(db: Database): JourneyRepository {
           })
           .where(eq(journeyCheckpoint.journeyId, journeyId));
         await tx.update(journey).set({ status: 'done' }).where(eq(journey.id, journeyId));
+        // skončená výprava nehlídá – kolo výjezdů ji už nepočítá, registr by jinak zůstal
+        await tx.delete(roadPatrol).where(eq(roadPatrol.journeyId, journeyId));
       });
     },
 

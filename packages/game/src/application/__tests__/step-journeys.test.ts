@@ -28,6 +28,7 @@ import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryKnowledge } from './in-memory-knowledge';
 import { InMemoryWorldReports } from './in-memory-world-reports';
 import { InMemoryNotices } from './in-memory-notices';
+import { InMemoryPatrols } from './in-memory-patrols';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryVillages } from './in-memory-villages';
 import { InMemoryWars } from './in-memory-wars';
@@ -185,6 +186,7 @@ async function setup(): Promise<Setup> {
     villages,
     notices,
     knowledge,
+    patrols: new InMemoryPatrols(),
     world,
     atWar: (playerId, cell) => houseAtWarOn({ houses, wars, settlements }, playerId, cell),
   };

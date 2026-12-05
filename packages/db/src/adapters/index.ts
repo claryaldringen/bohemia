@@ -35,6 +35,7 @@ export { createEscheatRepository } from './escheat-repository';
 export { createWarRepository } from './war-repository';
 export { createCampaignRepository } from './campaign-repository';
 export { createJourneyRepository } from './journey-repository';
+export { createPatrolRepository } from './patrol-repository';
 export { createKnowledgeRepository } from './knowledge-repository';
 export { createTrailExitSource } from './trail-exits';
 export { createCaravanRepository } from './caravan-repository';

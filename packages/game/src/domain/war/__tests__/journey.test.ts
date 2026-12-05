@@ -180,13 +180,14 @@ function inChunks(
   world: CampaignWorld,
 ): JourneyStep {
   let current = state;
-  const all: JourneyStep = { state, villageEvents: [], notices: [], waiting: null };
+  const all: JourneyStep = { state, villageEvents: [], notices: [], waiting: null, patrols: [] };
   const knowledge: NonNullable<JourneyStep['knowledge']> = [];
   while (current.tick < toTick && !journeyFinished(current)) {
     const step = stepJourney(current, Math.min(toTick, current.tick + chunk), intents, world);
     expect(step.waiting).toBeNull();
     all.villageEvents.push(...step.villageEvents);
     all.notices.push(...step.notices);
+    all.patrols = step.patrols;
     knowledge.push(...(step.knowledge ?? []));
     current = JSON.parse(JSON.stringify(step.state)) as JourneyState;
   }

@@ -314,6 +314,7 @@ async function main(): Promise<void> {
     villages: campaignVillages,
     notices: gameDeps.notices,
     knowledge: gameDeps.knowledge,
+    patrols: gameDeps.patrols,
     worldReports: gameDeps.worldReports,
     worldDirectory: gameDeps.worldDirectory,
     atWar: gameDeps.atWar,

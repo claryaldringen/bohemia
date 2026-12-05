@@ -130,12 +130,13 @@ function inChunks(
   world: CampaignWorld,
 ): JourneyStep {
   let current = state;
-  const all: JourneyStep = { state, villageEvents: [], notices: [], waiting: null };
+  const all: JourneyStep = { state, villageEvents: [], notices: [], waiting: null, patrols: [] };
   while (current.tick < toTick && !journeyFinished(current)) {
     const step = stepJourney(current, Math.min(toTick, current.tick + chunk), intents, world);
     expect(step.waiting).toBeNull();
     all.villageEvents.push(...step.villageEvents);
     all.notices.push(...step.notices);
+    all.patrols = step.patrols;
     current = JSON.parse(JSON.stringify(step.state)) as JourneyState;
   }
   return { ...all, state: current };

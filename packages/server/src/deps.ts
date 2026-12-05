@@ -16,6 +16,7 @@ import {
   createWarRepository,
   createCampaignRepository,
   createJourneyRepository,
+  createPatrolRepository,
   createCaravanRepository,
   createKnowledgeRepository,
   createWorldReportRepository,
@@ -56,6 +57,7 @@ import type {
   WarRepository,
   CampaignRepository,
   JourneyRepository,
+  PatrolRepository,
   CaravanRepository,
   KnowledgeRepository,
   WorldReportRepository,
@@ -159,6 +161,8 @@ export interface GameDeps {
   campaigns: CampaignRepository;
   /** Výjezdy vojvody (`docs/code/journey.md`). */
   journeys: JourneyRepository;
+  /** Registr hlídek výprav (`docs/code/journey.md` – Hlídky). */
+  patrols: PatrolRepository;
   /** Svět dálkových karavan kupců (`docs/code/village-trade.md` – Karavany kupců – svět). */
   caravans: CaravanRepository;
   /** Znalost rodu – co muži při výjezdech viděli (`docs/code/journey.md` – Znalost rodu). */
@@ -238,6 +242,7 @@ export function createGameDeps(
     disputes: createDisputeRepository(db),
     campaigns: createCampaignRepository(db),
     journeys: createJourneyRepository(db),
+    patrols: createPatrolRepository(db),
     caravans: createCaravanRepository(db),
     knowledge: createKnowledgeRepository(db),
     worldReports: createWorldReportRepository(db),

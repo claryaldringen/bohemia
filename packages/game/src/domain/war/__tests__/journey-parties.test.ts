@@ -496,7 +496,13 @@ describe('determinismus', () => {
       [[3], undefined],
     );
     let current = begin();
-    const parts: JourneyStep = { state: current, villageEvents: [], notices: [], waiting: null };
+    const parts: JourneyStep = {
+      state: current,
+      villageEvents: [],
+      notices: [],
+      waiting: null,
+      patrols: [],
+    };
     while (current.tick < END && !journeyFinished(current)) {
       const step = stepJourney(current, Math.min(END, current.tick + 7), intents, worldOf());
       expect(step.waiting).toBeNull();
