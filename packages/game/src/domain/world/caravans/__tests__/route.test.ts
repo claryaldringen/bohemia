@@ -3,7 +3,12 @@ import { borderGates } from '../../skeleton/border';
 import { trailPath } from '../../skeleton/trail-stops';
 import { caravanDepartures } from '../departures';
 import { caravanGraph } from '../graph';
-import { caravanPlanCells, caravanPointCell, planCaravanRoute } from '../route';
+import {
+  CARAVAN_MAP_MILLI_DAYS,
+  caravanPlanCells,
+  caravanPointCell,
+  planCaravanRoute,
+} from '../route';
 import type { CaravanPlan } from '../types';
 import { caravanView, facts, key, middleStops, planKeys } from './fixtures';
 
@@ -40,9 +45,11 @@ describe('planCaravanRoute – bez faktů', () => {
         const dy = Math.abs(cells[k]!.y - cells[k - 1]!.y);
         expect(Math.max(dx, dy)).toBe(1);
       }
-      expect(plan!.milliDays).toBe(1000 * cells.length);
+      // mapa bez faktů tempem výprav – CARAVAN_MAP_MILLI_DAYS, ne den
+      expect(plan!.milliDays).toBe(CARAVAN_MAP_MILLI_DAYS * cells.length);
       expect(plan!.tollCoins).toBe(0);
-      expect(plan!.cost).toBeCloseTo(cells.length, 9);
+      // cena dne 1 v mincích = dny cesty (mapa tempem výprav, ne den)
+      expect(plan!.cost).toBeCloseTo((CARAVAN_MAP_MILLI_DAYS * cells.length) / 1000, 9);
     }
   });
 
@@ -97,15 +104,19 @@ describe('planCaravanRoute – vozová cesta (milliDays)', () => {
       const otherCells = caravanPlanCells(1, other);
       const fresh = otherCells.filter((c) => !base.has(key(c)));
       // vozovou cestu dostane jen jiná cesta; má-li být levnější, musí ušetřit dost dní
-      if (0.59 * fresh.length + (otherCells.length - fresh.length) >= plan.milliDays / 1000)
+      if (
+        0.59 * fresh.length + (otherCells.length - fresh.length) >=
+        plan.milliDays / CARAVAN_MAP_MILLI_DAYS
+      )
         continue;
       const fast = new Map(fresh.map((c) => [key(c), facts(590)]));
       const view = caravanView(1, { facts: fast });
       const best = planCaravanRoute(view, { kind: 'gate', gate: fromGate }, toGate)!;
       const bestCells = caravanPlanCells(1, best);
       expect(bestCells.some((c) => fast.has(key(c)))).toBe(true);
+      // mapa bez faktů tempem výprav, mapa s fakty si nese vlastní milliDays
       expect(best.milliDays).toBe(
-        bestCells.reduce((sum, c) => sum + (fast.has(key(c)) ? 590 : 1000), 0),
+        bestCells.reduce((sum, c) => sum + (fast.has(key(c)) ? 590 : CARAVAN_MAP_MILLI_DAYS), 0),
       );
       expect(best.milliDays).toBeLessThan(plan.milliDays);
       checked++;
@@ -134,7 +145,10 @@ describe('planCaravanRoute – mýto na bráně', () => {
         expect([1, n - 1]).toContain(step);
         const outside =
           step === 1 ? gates[d.fromGate]!.mapsToNext : gates[first.toGate]!.mapsToNext;
-        expect(plan.milliDays).toBe(1000 * (caravanPlanCells(seed, plan).length + outside));
+        // za hranicí mapsToNext × CARAVAN_MAP_MILLI_DAYS
+        expect(plan.milliDays).toBe(
+          CARAVAN_MAP_MILLI_DAYS * (caravanPlanCells(seed, plan).length + outside),
+        );
         expect(plan.tollCoins).toBe(0);
         // za hranicí jen na začátku (a nejvýš na konci), vždy k sousední bráně
         expect(plan.legs.slice(1, -1).every((leg) => leg.kind === 'trail')).toBe(true);
@@ -229,6 +243,7 @@ describe('planCaravanRoute – otočení uprostřed spojení', () => {
     expect(key(cells[0]!)).toBe(key(path[stop.at.index + (stop.at.forward ? -1 : 1)]!));
     expect(cells.some((c) => key(c) === key(stop.cell))).toBe(false);
     expect(cells.some((c) => key(c) === key(stop.backNode))).toBe(true);
-    expect(back.milliDays).toBe(1000 * cells.length);
+    // mapa bez faktů tempem výprav – CARAVAN_MAP_MILLI_DAYS, ne den
+    expect(back.milliDays).toBe(CARAVAN_MAP_MILLI_DAYS * cells.length);
   });
 });

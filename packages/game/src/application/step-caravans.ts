@@ -15,6 +15,8 @@ import type { GridCell } from '../domain/village/people/world-grid';
 import { caravanMapPath, patrolPasses, patrolVerdict } from '../domain/war';
 import {
   CARAVAN_MAP_MILLI_DAYS,
+  CARAVAN_STOP_MILLI_DAYS,
+  caravanCrossingMilliDays,
   caravanDepartures,
   caravanFordOpenFrom,
   caravanGraph,
@@ -35,6 +37,7 @@ import {
   type CaravanWorldView,
   type CellReport,
   type CellSnapshot,
+  TRAVEL,
 } from '../domain/world';
 import type {
   CaravanMapRow,
@@ -49,8 +52,9 @@ import { snapshotsOn, type WorldReportRepository } from './world-reports';
 
 // Krok světa dálkových karavan (markets.md – Mýto a cesty karavan; plán mostů 2026-12-04 –
 // Rozhodnutí plánu 1, 4–7, 9–11, 21–23, Úloha 5): odjezdy roku (`caravanDepartures`), pohyb po
-// mapách v tisícinách dne, mýto a zatopené brody na mapě, kam karavana vjíždí, a zápisy do schránek
-// vsí na trase. Den po dni a v jednom dni podle času vjezdu (a klíče) – výsledek nezávisí na tom,
+// mapách v tisícinách dne tempem výprav a den ve vsi se zastávkou (markets.md – Dálkové karavany,
+// Tempo výprav a Den ve vsi; Martin 5. 12. 2026), mýto a zatopené brody na mapě, kam karavana
+// vjíždí, a zápisy do schránek vsí na trase. Den po dni a v jednom dni podle času vjezdu (a klíče) – výsledek nezávisí na tom,
 // po kolika dnech se krok pustí. Fakta map (vsi, rychlost, mor) a hlídky jsou ty z okamžiku kroku.
 // Mýto vybírají hlídky (docs/design/patrols.md – Rozhodnutí plánu 6; plán 2026-12-05-patrols –
 // Úloha 4) – registr se čte jednou za krok.
@@ -62,9 +66,11 @@ export const CARAVAN_DAY_COINS = CARAVAN_DAY_KG / MARKET.grainKgPerCoin;
 
 /**
  * První krok světa karavan dopočte tolik dní zpět bez zápisů, mýt a povodní – karavany, které by
- * v tu chvíli byly na cestě (návrh Clauda; svět spuštěný 1. 1. 500 rozjezd nemá – den 0).
+ * v tu chvíli byly na cestě (návrh Clauda; svět spuštěný 1. 1. 500 rozjezd nemá – den 0). Tempem
+ * výprav trvá nejdelší cesta prázdným světem ≈ 5,3 roku (měření 5. 12. 2026, svět 1: 1 927 dní,
+ * medián 1 369) – rozjezd 6 let, ať je svět při prvním kroku plný.
  */
-export const CARAVAN_WARMUP_DAYS = 365;
+export const CARAVAN_WARMUP_DAYS = 6 * 365;
 
 /** Kolikrát se karavana smí za den otočit – pojistka proti přelévání tam a zpět (návrh Clauda). */
 const MAX_TURNS_PER_DAY = 8;
@@ -135,16 +141,28 @@ interface MapInfo {
 }
 
 /**
- * Čas přejezdu mapy se sídlem v tisícinách dne (Rozhodnutí plánu 2): nejrychlejší živá ves se
- * stezkou kostry (`caravanFacts`); bez ní vyšlapaná cesta (`CARAVAN_MAP_MILLI_DAYS`).
+ * Čas přejezdu mapy se sídlem v tisícinách dne (Rozhodnutí plánu 2; markets.md – Dálkové karavany,
+ * Tempo výprav): nejrychlejší živá ves se stezkou kostry (`caravanFacts` – délka stezky `trailM`,
+ * bez ní typická `TRAVEL.mapCrossM`, a poměr k vyšlapané – `caravanCrossingMilliDays`); bez ní
+ * vyšlapaná stezka typické délky (`CARAVAN_MAP_MILLI_DAYS`).
  */
 export function caravanMapMilliDays(row: CaravanMapRow): number {
   const onTrail = row.villages.flatMap((v) =>
-    !v.asleep && v.caravanFacts ? [v.caravanFacts.milliDays] : [],
+    !v.asleep && v.caravanFacts
+      ? [
+          caravanCrossingMilliDays(
+            v.caravanFacts.trailM ?? TRAVEL.mapCrossM,
+            v.caravanFacts.milliDays,
+          ),
+        ]
+      : [],
   );
-  return onTrail.length === 0
-    ? CARAVAN_MAP_MILLI_DAYS
-    : Math.max(1, Math.round(Math.min(...onTrail)));
+  return onTrail.length === 0 ? CARAVAN_MAP_MILLI_DAYS : Math.min(...onTrail);
+}
+
+/** Vsi mapy, kde karavana zastaví – živé se stezkou kostry (`caravanFacts` v souhrnu). */
+export function caravanMapStops(row: CaravanMapRow): string[] {
+  return row.villages.flatMap((v) => (!v.asleep && v.caravanFacts ? [v.id] : []));
 }
 
 /**
@@ -166,7 +184,7 @@ function mapInfos(rows: readonly CaravanMapRow[]): Map<string, MapInfo> {
         milliDays,
         fordBridges: onTrail.some((v) => v.fordBridges),
       },
-      stops: onTrail.map((v) => v.id),
+      stops: caravanMapStops(row),
       sick: new Set(onTrail.filter((v) => v.plague).map((v) => v.id)),
     });
   }
@@ -362,7 +380,10 @@ class CaravanRun {
   }
 
   private outsideMilliDays(leg: Extract<CaravanLeg, { kind: 'outside' }>): number {
-    return (caravanOutsideMaps(this.deps.worldSeed, leg.fromGate, leg.toGate) ?? 0) * 1000;
+    return (
+      (caravanOutsideMaps(this.deps.worldSeed, leg.fromGate, leg.toGate) ?? 0) *
+      CARAVAN_MAP_MILLI_DAYS
+    );
   }
 
   private milliDaysOf(cell: GridCell, quiet: boolean): number {
@@ -390,7 +411,8 @@ class CaravanRun {
       if (ford !== 'moved') return ford;
       const toll = await this.atToll(c, at, cell, day);
       if (toll !== 'moved') return toll;
-      this.stop(c, cell, day);
+      // den ve vsi (Martin 5. 12. 2026) – jen kde karavana udělala tržní den
+      if (this.stop(c, cell, day)) c.milliDay += CARAVAN_STOP_MILLI_DAYS;
     }
     c.milliDay += this.milliDaysOf(cell, quiet);
     if (at.index !== leg.to) {
@@ -545,10 +567,11 @@ class CaravanRun {
    * Rozhodnutí plánu 9): ves, o jejímž moru kupci vědí a mor v ní trvá, tržní den nemá; zapamatovanou
    * ves bez moru kupci zapomenou a zastaví. Nese-li karavana mor, zápis má `plague` (nakazí ves);
    * ve vsi s morem se karavana nakazí (`PLAGUE.carryDays` dní od dneška) a kupci si ves zapamatují.
+   * true – udělala tržní den aspoň v jedné vsi (zdrží se den – `CARAVAN_STOP_MILLI_DAYS`).
    */
-  private stop(c: MerchantCaravan, cell: GridCell, day: number): void {
+  private stop(c: MerchantCaravan, cell: GridCell, day: number): boolean {
     const info = this.maps.get(cellKey(cell));
-    if (info === undefined || info.stops.length === 0) return;
+    if (info === undefined || info.stops.length === 0) return false;
     const foodDays = this.foodDays(c);
     const carries = c.plagueUntil !== undefined && day < c.plagueUntil;
     const traded: string[] = [];
@@ -574,6 +597,7 @@ class CaravanRun {
     }
     if (caught) c.plagueUntil = Math.max(c.plagueUntil ?? 0, day + PLAGUE.carryDays);
     if (this.tell && traded.length > 0) this.narrate(c, traded, day);
+    return traded.length > 0;
   }
 
   /**
@@ -615,11 +639,11 @@ class CaravanRun {
   /**
    * Dny cesty od vjezdu na mapu `at` do vjezdu na další mapu se zastávkou na plánu (ves s morem,
    * o kterém kupci vědí, se nepočítá – `tradesAt`), bez další zastávky do výstupní brány (cesta za
-   * hranicí se nepočítá) – celé dny nahoru, nejméně 1 (Rozhodnutí plánu 8 – na tolik kupci chtějí
-   * jídlo).
+   * hranicí se nepočítá) – s dnem ve vsi (`CARAVAN_STOP_MILLI_DAYS` – i ten den kupci jedí), celé
+   * dny nahoru, nejméně 1 (Rozhodnutí plánu 8 – na tolik kupci chtějí jídlo).
    */
   private foodDays(c: MerchantCaravan): number {
-    let milliDays = 0;
+    let milliDays = CARAVAN_STOP_MILLI_DAYS;
     let first = true;
     const legs = c.plan.legs;
     for (let i = c.leg; i < legs.length; i++) {

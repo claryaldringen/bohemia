@@ -364,12 +364,17 @@ dál podle pravidel níž.
 
 - **Den ve vsi** (Martin 5. 12. 2026: „Karavana je obchodní výprava jako každá jiná, měla by tedy
   jet stejným tempem a ve vsi se den zdržet“): karavana, která ve vsi zastaví (tržní den), pokračuje
-  v cestě až druhý den – zdrží se tam den. Tempo jako obchodní výprava vsi (dnes obě den na mapu –
-  `MARKET.daysPerCell`, `MERCHANTS.daysPerCell`).
+  v cestě až druhý den – zdrží se tam den (`CARAVANS.stopDays` = 1). Tempo jako obchodní
+  výprava vsi (Tempo výprav níž).
 - **Tempo výprav** (Martin 5. 12. 2026: „zpomal je na tempo výprav“ – na otázku, zda karavany
   a obchodní výpravy zpomalit na tempo výpravy, kterou hráč posílá po mapě): karavana jede mapou
   tempem pochodu výpravy ([výjezd vojvody](lord-control.md) – Pohyb; po stezce rychleji jako
-  výprava po cestě) – ≈ 4–6 herních dní na mapu místo dne. Obchodní výprava vsi na trh taky (Martin 5. 12.
+  výprava po cestě) – ≈ 4–6 herních dní na mapu místo dne. Karavana (návrh Clauda; sdílené tempo –
+  [cesty](travel.md) – Pravidla 1, `TRAVEL`): stezka přes mapu
+  ÷ (3,5 m/s × 1,5 vyšlapaná) – mapa bez vsi 1 920 m × 1,22 (průměrná osa stezky přes mapu) =
+  2 342 m ≈ **5,2 dne** (≈ 7,5 min), vozová cesta × 0,88; ves se stezkou svou délkou stezky. Cesta
+  světem trvá ≈ 3,7 roku (nejdelší ≈ 5,3) místo ≈ 9 měsíců. Hodnota map v generátoru krajiny dál
+  počítá den na mapu (krajina se nemění – otázka pro Martina). Obchodní výprava vsi na trh taky (Martin 5. 12.
   2026: „ano“ – na otázku, zda zpomalit i ji, i když to ruší „ráno tam, večer zpět“ k sousedovi
   z Rozhodnutí plánu 2, bod 2): dny cesty tam i zpět podle tempa pochodu výpravy po mapách cesty.
 
@@ -395,8 +400,8 @@ dál podle pravidel níž.
   stezkách uvnitř hranice – za hranicí ne (návrh Clauda).
 - **Objížďka hraničního průsmyku** (návrh Clauda, otázka pro Martina): karavana, které je mýto
   hraničního průsmyku drahé, se vrátí a vjede (vyjede) sousedním hraničním průsmykem; cesta za
-  hranicí podél ní se počítá jako vyšlapaná cesta, den na mapu. Mýto tam smí být nejvýš cena
-  téhle cesty.
+  hranicí podél ní se počítá jako vyšlapaná cesta, mapa bez vsi (≈ 5,2 dne – Tempo výprav). Mýto
+  tam smí být nejvýš cena téhle cesty.
 - **Kupci ve vsi jen z karavan** (návrh Clauda – plyne z „budou se zastavovat v každé vsi na
   trase“): dnešní kupci 4× ročně v každé vsi u stezky (Rozhodnutí plánu 4, bod 5) skončí; ves
   dostane kupce, kdykoli jí projede karavana – tržní den, měšec bez dna, zboží a nákupy jako

@@ -75,6 +75,19 @@ export function trailCrossingMilliDays(
 }
 
 /**
+ * Délka stezky kostry přes mapu vsi (m) pro čas karavany (markets.md – Dálkové karavany, Tempo
+ * výprav; návrh Clauda): karavana vjede po jedné hotové stezce ke dvorci a vyjede po jiné – dvakrát
+ * průměrná délka hotových stezek (`Trail.lengthM`, od dvorce ke kraji mapy), celé metry; ves bez
+ * hotové stezky null.
+ */
+export function trailCrossingLengthM(state: Pick<VillageState, 'trails'>): number | null {
+  const built = (state.trails ?? []).filter((t) => t.builtDay !== null);
+  if (built.length === 0) return null;
+  const sum = built.reduce((total, t) => total + t.lengthM, 0);
+  return Math.round((2 * sum) / built.length);
+}
+
+/**
  * Stojí každý brod osy stezky kostry na mapě pod stojícím mostem (bridges.md; plán mostů, mýta
  * a karavan – Úloha 10; Martin 22. 12. 2026 – řeka i potok)? Brod je pod mostem, když jeho bod na
  * ose leží v půdorysu stojícího mostu. Ves bez hotové stezky, bez brodů na ose nebo bez mostu

@@ -30,7 +30,12 @@ export const MERCHANTS = {
   passSpacingDays: 91,
   /** Průjezd začíná v losovaný den z tolika prvních dnů svého okna. */
   passWindowDays: 60,
-  /** Dní cesty na políčko spojení. */
+  /**
+   * Dní cesty na políčko spojení – plán zastávek vsi (`merchantVisits`) a hodnota map generátoru
+   * krajiny (`landscape/premium/value.ts` – objížďka karavan). Dálková karavana jede od 5. 12. 2026
+   * tempem výprav (`TRAVEL`, travel.md – Pravidla 1); hodnota map zůstává na dni na mapu, aby se
+   * krajina nezměnila (travel.md – Otevřené).
+   */
   daysPerCell: 1,
   /**
    * Co kupec prodává: zbroj (kusy) a víno (wine.md – Obchod; Rozhodnutí plánu vína, bod 8; Martin
@@ -69,4 +74,9 @@ export const CARAVANS = {
    */
   hayKgPerAnimalDay: HORSES.hayKg.horse,
   perYear: 100,
+  /**
+   * Dní, které karavana stojí ve vsi, kde udělá tržní den (markets.md – Dálkové karavany, Den ve vsi;
+   * travel.md – Pravidla 3; Martin 5. 12. 2026: „ve vsi se den zdržet“).
+   */
+  stopDays: 1,
 } as const;

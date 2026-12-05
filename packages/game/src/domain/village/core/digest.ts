@@ -8,7 +8,11 @@ import { isStewardOn } from '../steward/steward-state';
 import { hungerLevel, type HungerLevel } from './summary';
 import { threshingStatus } from '../fields/threshing';
 import { openTripKeys } from '../trade/market';
-import { trailCrossingMilliDays, trailFordsBridged } from '../trade/trail-crossing';
+import {
+  trailCrossingLengthM,
+  trailCrossingMilliDays,
+  trailFordsBridged,
+} from '../trade/trail-crossing';
 import { trailExitsOf, type TrailExit } from '../trade/trail-exits';
 import type { ChronicleEvent } from '../types/types-chronicle';
 import type { DisasterState, FloodRecord } from '../types/types-disasters';
@@ -116,12 +120,14 @@ export interface VillageDigest extends LineFacts {
    */
   openTrips?: string[];
   /**
-   * Fakta mapy pro karavany (`trailCrossingMilliDays` vozy – markets.md, plán mostů, mýta a karavan,
-   * Úloha 4): čas přejezdu stezky kostry přes mapu v tisícinách dne (1000 = vyšlapaná) a jestli
-   * všechny brody osy stezky stojí pod mostem (`fordBridges` – `trailFordsBridged`, Úloha 10). Chybí =
-   * ves bez stezky kostry, nebo souhrn uložený dřív; verze tvaru se nemění.
+   * Fakta mapy pro karavany (markets.md, plán mostů, mýta a karavan, Úloha 4): poměr času stezky
+   * kostry přes mapu k vyšlapané v tisícinách (`trailCrossingMilliDays` pěšky – karavana jede tempem
+   * výprav, markets.md – Dálkové karavany, Tempo výprav; 1000 = vyšlapaná), jestli všechny brody osy
+   * stezky stojí pod mostem (`fordBridges` – `trailFordsBridged`, Úloha 10) a délka stezky přes mapu
+   * v m (`trailM` – `trailCrossingLengthM`; chybí – souhrn uložený před 5. 12. 2026, karavana počítá
+   * s typickou délkou). Chybí = ves bez stezky kostry, nebo souhrn uložený dřív; verze tvaru se nemění.
    */
-  caravanFacts?: { milliDays: number; fordBridges: boolean };
+  caravanFacts?: { milliDays: number; fordBridges: boolean; trailM?: number };
   /**
    * Ve vsi je mor – nemocná domácnost, nebo nakažená, která zítra onemocní (plán nákaz 2026-12-04,
    * Rozhodnutí plánu 9): svět karavan (`stepCaravans`) podle něj nakazí karavanu a kupci si ves
@@ -173,10 +179,17 @@ function nobleHeadOf(
 function caravanFactsOf(
   state: VillageState,
 ): { caravanFacts: NonNullable<VillageDigest['caravanFacts']> } | null {
-  const milliDays = trailCrossingMilliDays(state, 'cart');
+  const milliDays = trailCrossingMilliDays(state, 'walk');
+  const trailM = trailCrossingLengthM(state);
   return milliDays === null
     ? null
-    : { caravanFacts: { milliDays, fordBridges: trailFordsBridged(state) } };
+    : {
+        caravanFacts: {
+          milliDays,
+          fordBridges: trailFordsBridged(state),
+          ...(trailM === null ? {} : { trailM }),
+        },
+      };
 }
 
 /** Souhrn vsi ze stavu – jen čte stav. */

@@ -1,4 +1,6 @@
-import { MERCHANTS } from '../../village/rules/rules-merchants';
+import { CARAVANS } from '../../village/rules/rules-merchants';
+import { TRAVEL } from '../rules-travel';
+import { TRAVEL_MAP_MILLI_DAYS, travelMilliDays } from '../travel-tempo';
 import type { GridCell } from '../../village/people/world-grid';
 import { trailPath } from '../skeleton/trail-stops';
 import { caravanGraph, type CaravanEdge, type CaravanGateEdge, type CaravanGraph } from './graph';
@@ -10,8 +12,28 @@ import type { CaravanLeg, CaravanPlan, CaravanPoint, CaravanWorldView } from './
 // remízy podle klíče uzlu) nad grafem karavan (`caravanGraph`). Čas se sčítá v celých tisícinách
 // dne a mýta v celých mincích – cena z nich vyjde stejně v jakémkoli pořadí sčítání.
 
-/** Tisíciny dne přejezdu mapy bez faktů – vyšlapaná cesta (`MERCHANTS.daysPerCell`, Martin 7.). */
-export const CARAVAN_MAP_MILLI_DAYS = 1000 * MERCHANTS.daysPerCell;
+/**
+ * Tisíciny dne přejezdu mapy karavanou (markets.md – Dálkové karavany, Tempo výprav; travel.md –
+ * Pravidla 1): stezka dlouhá `trailM` metrů tempem výprav po vyšlapané cestě (`travelMilliDays` ×
+ * `TRAVEL.roadPace.trodden`) krát poměr času stezky vsi k vyšlapané (`trodden` – 1000 = vyšlapaná,
+ * `trailCrossingMilliDays` pěšky). Celé tisíciny, nejméně 1.
+ */
+export function caravanCrossingMilliDays(trailM: number, trodden = 1000): number {
+  return travelMilliDays(trailM, (TRAVEL.roadPace.trodden * 1000) / trodden);
+}
+
+/**
+ * Tisíciny dne přejezdu mapy bez faktů – vyšlapaná stezka typické délky (`TRAVEL_MAP_MILLI_DAYS`;
+ * ≈ 5,2 dne). I mapa za hranicí (cesta k sousední bráně).
+ */
+export const CARAVAN_MAP_MILLI_DAYS = TRAVEL_MAP_MILLI_DAYS;
+
+/**
+ * Tisíciny dne, které karavana stojí ve vsi, kde udělá tržní den (markets.md – Dálkové karavany, Den
+ * ve vsi; Martin 5. 12. 2026) – další vjezd o tolik později. Trasa je nepočítá (kupci kvůli obchodu
+ * jedou, ne aby se zastávkám vyhnuli – návrh Clauda).
+ */
+export const CARAVAN_STOP_MILLI_DAYS = 1000 * CARAVANS.stopDays;
 
 /** Shoda cen – rozdíl do této hodnoty (mince) je remíza (plán mostů – Pasti). */
 export const CARAVAN_COST_EPSILON = 1e-9;

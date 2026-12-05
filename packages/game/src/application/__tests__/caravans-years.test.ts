@@ -22,7 +22,12 @@ import {
   type CaravanWorldView,
 } from '../../domain/world';
 import type { CaravanMapRow, MerchantCaravan } from '../caravans';
-import { CARAVAN_DAY_COINS, stepCaravans, type StepCaravansDeps } from '../step-caravans';
+import {
+  CARAVAN_DAY_COINS,
+  caravanMapMilliDays,
+  stepCaravans,
+  type StepCaravansDeps,
+} from '../step-caravans';
 import { InMemoryVillages } from './in-memory-villages';
 import { CaravanInbox, InMemoryCaravans } from './in-memory-caravans';
 import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
@@ -31,10 +36,10 @@ import { coinsOfWorld } from './market-world';
 // Dva roky karavan, mýta a mostu (plán mostů, mýta a karavan 2026-12-04 – Úloha 21; markets.md – Co
 // se ověří): svět 1, tři vsi zlatého otisku po dnech se světem dálkových karavan v paměti a poštou
 // po každém dni (svět karavan zapíše den dřív než vsi). Ves T stojí na brodu řeky kostry (spojení
-// 2,−1,E) a její hlídka na stezce vybírá mýto 3 mince (patrols.md – Rozhodnutí plánu 6), po roce má most přes brod (fakta mapy `fordBridges` jako souhrn
+// 2,−1,E) a její hlídka na stezce vybírá mýto 15 mincí (patrols.md – Rozhodnutí plánu 6), po roce má most přes brod (fakta mapy `fordBridges` jako souhrn
 // vsi – `trailFordsBridged` hlídá bridge-build.test.ts); ves S stojí na témže spojení bez mýta; ves V
 // na vedlejší stezce, kudy žádná nejlevnější cesta mezi branami nevede (tok 0). Seed počasí mapy T
-// (ves i svět karavan) 9 má povodeň 14.–16. 3. 523 a 11.–13. 3. 524 – vynucená voda v prvním roce
+// (ves i svět karavan) 245 má povodeň 17.–19. 6. 523 a 7.–9. 3. 524 – vynucená voda v prvním roce
 // i zkouška mostu ve druhém. Kontrolní běhy jen světa karavan: bez mostu, bez povodně, bez mýta
 // a po kouscích. Pomalý test (`packages/game/slow-tests.ts`).
 
@@ -42,8 +47,12 @@ const WORLD_SEED = 1;
 const T_CELL: GridCell = { x: 54, y: -13 };
 const S_CELL: GridCell = { x: 52, y: -13 };
 const V_CELL: GridCell = { x: 67, y: -13 };
-const TOLL = 3;
-const FLOOD_SEED = 9;
+// mýto ≈ dřívější 3 mince × tempo výprav (mapa ≈ 5,2 dne místo dne – markets.md, Tempo výprav):
+// objížďka je ≈ 5× dražší, s 3 mincemi by se neotočil nikdo
+const TOLL = 15;
+// seed, jehož povodně padnou na příjezdy karavan k T i tempem výprav (dřív 9 – karavany tehdy
+// přijížděly jindy; hledání v obou rocích – skript mimo repo, 5. 12. 2026)
+const FLOOD_SEED = 245;
 const DAYS = 730;
 const CHUNK = 90;
 /** Šum plovoucí čárky u zboží v kg. */
@@ -168,7 +177,8 @@ function freeView(rows: readonly CaravanMapRow[]): CaravanWorldView {
     rows.map((r) => [
       cellKey(r.cell),
       {
-        milliDays: r.villages[0]!.caravanFacts!.milliDays,
+        // čas mapy jako krok – tempem výprav z faktů vsi (`caravanMapMilliDays`), ne poměr
+        milliDays: caravanMapMilliDays(r),
         fordBridges: r.villages[0]!.caravanFacts!.fordBridges,
       },
     ]),

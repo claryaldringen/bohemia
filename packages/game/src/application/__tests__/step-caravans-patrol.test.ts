@@ -11,6 +11,7 @@ import type { PatrolPoint } from '../../domain/war/patrol-types';
 import {
   caravanDepartures,
   caravanGraph,
+  CARAVAN_MAP_MILLI_DAYS,
   caravanPlanCells,
   type CaravanPoint,
 } from '../../domain/world';
@@ -134,7 +135,10 @@ function onTrail(journeyId: string, villageId: string, feeCoins: number, share =
 
 /** Den, po kterém karavana případu mapu mýta určitě projela. */
 const passedDay = (): number =>
-  tollCase().d.day + caravanPlanCells(SEED, tollCase().plan).length + 5;
+  // tempem výprav – mapy bez vsi po CARAVAN_MAP_MILLI_DAYS, mapa se zastávkou + den ve vsi
+  tollCase().d.day +
+  Math.floor((caravanPlanCells(SEED, tollCase().plan).length * CARAVAN_MAP_MILLI_DAYS) / 1000) +
+  5;
 
 /** Zápisy karavany případu druhu `kind`. */
 function postsOf(w: World, kind: string): NewVillageEvent[] {
@@ -288,7 +292,8 @@ describe('stepCaravans – hlídky', () => {
     // hlídky odešly – další karavana na mapě mýto zapomene
     await w.patrols.syncJourney(a.journeyId, []);
     await w.patrols.syncJourney(b.journeyId, []);
-    await stepCaravans(w.deps, START + 365);
+    // tempem výprav – další karavana dojede na mapu mýta až o rok později
+    await stepCaravans(w.deps, passedDay() + 365);
     const later = w.inbox.events.filter(
       (e) => e.body.kind === 'merchants-arrive' && e.day > passedDay(),
     );

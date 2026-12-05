@@ -83,4 +83,21 @@ describe('karavany kupců ve scéně', () => {
     expect(plans.every((p) => p.at(900_000).visible && p.at(900_000).speed === 0)).toBe(true);
     expect(merchantColumnLength()).toBeGreaterThan((MERCHANT_CARTS - 1) * CARAVAN_GAP_M.cart);
   });
+
+  it('den ve vsi: čelo dojede k zastávce, stojí `stayMs` a zbytek osy dojede v čase, co zbývá', () => {
+    // bez krajiny zastávka v půli osy; 100 s na mapě, z toho 40 s ve vsi – jede 60 s
+    const stay = scene({ stayMs: 40_000 });
+    expect(stay.stopS).toBeCloseTo(960);
+    const at = (now: number): { s: number; speed: number } =>
+      merchantHead(stay, 1920, now, stay.stopS);
+    expect(at(1_015_000).s).toBeCloseTo(480);
+    expect(at(1_015_000).speed).toBeCloseTo(32);
+    expect(at(1_030_000)).toEqual({ s: 960, speed: 0 });
+    expect(at(1_069_999)).toEqual({ s: 960, speed: 0 });
+    expect(at(1_085_000).s).toBeCloseTo(1440);
+    const out = merchantFigures([stay], 1_050_000);
+    expect(out.moving).toBe(false);
+    expect(out.figures.every((f) => f.clip === 'idle')).toBe(true);
+    expect(merchantCartPlans([stay]).every((p) => p.at(1_050_000).speed === 0)).toBe(true);
+  });
 });

@@ -173,7 +173,7 @@ describe('villageDigest – fakta mapy pro karavany', () => {
     expect(digest.v).toBe(VILLAGE_DIGEST_VERSION);
   });
 
-  it('ves s hotovou stezkou nese čas přejezdu a fordBridges false', () => {
+  it('ves s hotovou stezkou nese poměr času pěšky, délku stezky přes mapu a fordBridges false', () => {
     const s = village(SEP_15);
     s.roads = {
       roads: [
@@ -200,7 +200,13 @@ describe('villageDigest – fakta mapy pro karavany', () => {
         builtDay: 0,
       },
     ];
-    expect(villageDigest(s).caravanFacts).toEqual({ milliDays: 591, fordBridges: false });
+    // karavana jede tempem výprav (markets.md – Dálkové karavany, Tempo výprav): poměr pěšky –
+    // vozová cesta 1,7 proti vyšlapané 1,5 (dřív vozy 591); délka přes mapu 2 × stezka ke kraji
+    expect(villageDigest(s).caravanFacts).toEqual({
+      milliDays: Math.round((1000 * 1.5) / 1.7),
+      fordBridges: false,
+      trailM: 200,
+    });
   });
 });
 

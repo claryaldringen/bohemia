@@ -7,7 +7,10 @@ import {
   caravanDepartures,
   caravanGraph,
   caravanPairFlows,
+  caravanOutsideMaps,
   caravanPlanCells,
+  CARAVAN_MAP_MILLI_DAYS,
+  CARAVAN_STOP_MILLI_DAYS,
   decideAtFord,
   decideAtToll,
   insideWorld,
@@ -27,7 +30,13 @@ import {
 } from '../../domain/world/caravans/__tests__/fixtures';
 import type { CellLandscapeLookup } from '../caravans';
 import { emptyCellTerrain } from '../cell-landscape';
-import { CARAVAN_DAY_COINS, stepCaravans, type StepCaravansDeps } from '../step-caravans';
+import {
+  CARAVAN_DAY_COINS,
+  caravanMapMilliDays,
+  caravanMapStops,
+  stepCaravans,
+  type StepCaravansDeps,
+} from '../step-caravans';
 import type { DirectoryEntry } from '../world-directory';
 import { CaravanInbox, InMemoryCaravans, caravanRow } from './in-memory-caravans';
 import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
@@ -39,6 +48,15 @@ import { InMemoryWorldReports } from './in-memory-world-reports';
 const YEAR = 600;
 const START = dayIndexOf({ year: YEAR, month: 1, day: 1 });
 const key = (c: GridCell): string => `${c.x},${c.y}`;
+
+/** Mapa bez vsi – tempo výprav (markets.md – Dálkové karavany, Tempo výprav), bez zastávky. */
+const QUIET_MAP = CARAVAN_MAP_MILLI_DAYS;
+/** Mapa s živou vsí – přejezd tempem výprav + den ve vsi (markets.md – Den ve vsi). */
+const STOP_MAP = CARAVAN_MAP_MILLI_DAYS + CARAVAN_STOP_MILLI_DAYS;
+
+/** Den vjezdu na mapu `i` cesty vyjeté ve dni `from`, když každá předchozí mapa trvá `perMap` tisícin dne. */
+const dayAt = (from: number, i: number, perMap: number): number =>
+  from + Math.floor((i * perMap) / 1000);
 
 interface World {
   caravans: InMemoryCaravans;
@@ -120,17 +138,23 @@ describe('stepCaravans – cesta bez mýt, povodní a faktů', () => {
       for (const plan of plans.values()) for (const c of routeOf(seed, plan)) cells.set(key(c), c);
       w.caravans.rows = [...cells.values()].map((c) => caravanRow(c));
       w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
-      await stepCaravans(w.deps, START + 900);
+      // tempem výprav – mapa CARAVAN_MAP_MILLI_DAYS, ves se zastávkou + den ve vsi: dojezd poslední karavany
+      const end = Math.max(
+        ...departures.map((d) => dayAt(d.day, routeOf(seed, plans.get(d.key)!).length, STOP_MAP)),
+      );
+      await stepCaravans(w.deps, end + 2);
       const pairs = new Map(caravanPairFlows(seed).map((p) => [`${p.fromGate}>${p.toGate}`, p]));
       for (const d of departures) {
         const route = routeOf(seed, plans.get(d.key)!).map(key);
         expect(route.length).toBe(pairs.get(`${d.fromGate}>${d.toGate}`)!.maps);
         const arrivals = eventsOf(w.inbox, d.key, 'merchants-arrive');
         expect(arrivals.map((e) => villageCell(e.villageId))).toEqual(route);
-        expect(arrivals.map((e) => e.day)).toEqual(route.map((_, i) => d.day + i));
-        // každá mapa je zastávka – jídlo na den do další vsi
+        // tempem výprav – mapa CARAVAN_MAP_MILLI_DAYS, ves se zastávkou + den ve vsi
+        expect(arrivals.map((e) => e.day)).toEqual(route.map((_, i) => dayAt(d.day, i, STOP_MAP)));
+        // každá mapa je zastávka – jídlo na den ve vsi + přejezd do další vsi
+        const food = Math.ceil(STOP_MAP / 1000);
         expect(
-          arrivals.every((e) => e.body.kind === 'merchants-arrive' && e.body.foodDays === 1),
+          arrivals.every((e) => e.body.kind === 'merchants-arrive' && e.body.foodDays === food),
         ).toBe(true);
       }
       // karavana přes Nový rok dojede s klíčem roku vjezdu a všechny svět opustily
@@ -189,7 +213,8 @@ describe('stepCaravans – mýto', () => {
     ];
     tollAt(w, c.cell, toll);
     w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
-    await stepCaravans(w.deps, c.d.day + routeOf(seed, c.plan).length + 5);
+    // tempem výprav – mapy bez vsi po CARAVAN_MAP_MILLI_DAYS, mapa s mýtem + den ve vsi
+    await stepCaravans(w.deps, dayAt(c.d.day, routeOf(seed, c.plan).length, QUIET_MAP) + 5);
     const paid = eventsOf(w.inbox, c.d.key, 'toll-paid');
     expect(paid).toHaveLength(1);
     expect(paid[0]).toMatchObject({ villageId: `v:${key(c.cell)}`, body: { coins: toll } });
@@ -212,7 +237,12 @@ describe('stepCaravans – mýto', () => {
     ];
     tollAt(w, c.cell, toll);
     w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
-    await stepCaravans(w.deps, START + 900);
+    // tempem výprav – mapa CARAVAN_MAP_MILLI_DAYS: karavana je u mýta po `at` mapách, dojezd i později vyjetých karavan
+    const at = routeOf(seed, c.plan).findIndex((x) => key(x) === key(c.cell));
+    // (mýto se otočí až těsně před koncem roku, takže „pozdější“ karavany jsou z příštího roku)
+    const nextDepartures = caravanDepartures(seed, YEAR + 1);
+    const lastAt = Math.max(...nextDepartures.map((d) => dayAt(d.day, at + 1, QUIET_MAP)));
+    await stepCaravans(w.deps, lastAt + 2);
     const turned = eventsOf(w.inbox, c.d.key, 'caravan-turned');
     expect(turned).toHaveLength(1);
     expect(turned[0]).toMatchObject({ villageId: `v:${key(c.cell)}`, body: { coins: toll } });
@@ -221,7 +251,7 @@ describe('stepCaravans – mýto', () => {
     expect(w.caravans.tolls.get(key(c.cell))).toBe(toll);
     // příští karavany, které by mapou jely a mají objížďku, na mapu s mýtem nevjedou
     const memory = new Map([[key(c.cell), toll]]);
-    const later = caravanDepartures(seed, YEAR).filter((d) => {
+    const later = [...caravanDepartures(seed, YEAR), ...nextDepartures].filter((d) => {
       if (d.day <= turned[0]!.day) return false;
       const through = routeOf(seed, barePlan(seed, d)).some((x) => key(x) === key(c.cell));
       const known = planCaravanRoute(
@@ -250,12 +280,14 @@ describe('stepCaravans – mýto', () => {
     tollAt(w, c.cell, toll);
     w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
     // den, kdy karavana na mapu s mýtem vjíždí – otočí se s novým cílem
-    await stepCaravans(w.deps, c.d.day + c.index);
+    // (tempem výprav – předchozí mapy bez vsi po CARAVAN_MAP_MILLI_DAYS)
+    const entry = dayAt(c.d.day, c.index, QUIET_MAP);
+    await stepCaravans(w.deps, entry);
     const turned = eventsOf(w.inbox, c.d.key, 'caravan-turned');
     expect(turned).toHaveLength(1);
     expect(turned[0]).toMatchObject({
       villageId: `v:${key(c.cell)}`,
-      day: c.d.day + c.index,
+      day: entry,
       body: { coins: toll },
     });
     expect(eventsOf(w.inbox, c.d.key, 'toll-paid')).toEqual([]);
@@ -269,7 +301,8 @@ describe('stepCaravans – mýto', () => {
     const last = caravan.plan.legs[caravan.plan.legs.length - 1]!;
     if (last.kind === 'outside') expect(last.toGate).toBe(c.gate);
     else expect(routeOf(seed, caravan.plan).at(-1)).toEqual(exit.edge.path[exit.crossingIndex]);
-    await stepCaravans(w.deps, START + 900);
+    // nová cesta k jiné bráně: nejdéle ≈ 2 300 dní tempem výprav
+    await stepCaravans(w.deps, entry + 2300);
     expect(w.caravans.caravans.has(c.d.key)).toBe(false);
     expect(eventsOf(w.inbox, c.d.key, 'toll-paid')).toEqual([]);
     expect(w.caravans.tolls.get(key(c.cell))).toBe(toll);
@@ -289,7 +322,8 @@ describe('stepCaravans – mýto', () => {
     ];
     tollAt(w, c.cell, toll);
     w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
-    await stepCaravans(w.deps, c.d.day + c.index);
+    // tempem výprav – předchozí mapy bez vsi po CARAVAN_MAP_MILLI_DAYS
+    await stepCaravans(w.deps, dayAt(c.d.day, c.index, QUIET_MAP));
     expect(eventsOf(w.inbox, c.d.key, 'caravan-turned')).toEqual([]);
     expect(eventsOf(w.inbox, c.d.key, 'toll-paid')).toHaveLength(1);
     expect(w.caravans.caravans.get(c.d.key)!.toGate).toBe(c.d.toGate);
@@ -349,7 +383,8 @@ function fordCase(seed: number, river: boolean): FordCase {
       const step = leg.to > leg.from ? 1 : -1;
       for (let j = leg.from + step; step > 0 ? j <= leg.to : j >= leg.to; j += step, index++) {
         if (index < 3 || fords.includes(j) !== river) continue;
-        const day = d.day + index;
+        // tempem výprav – každá mapa s vsí: CARAVAN_MAP_MILLI_DAYS + den ve vsi
+        const day = dayAt(d.day, index, STOP_MAP);
         const weatherSeed = floodSeedOn(day);
         if (weatherSeed === null) continue;
         const at: CaravanPoint = {
@@ -368,6 +403,17 @@ function fordCase(seed: number, river: boolean): FordCase {
   throw new Error('Žádný brod.');
 }
 
+/**
+ * Dny příjezdů na mapy cesty s brodem: před brodem tempem výprav, po čekání karavana vjede na mapu
+ * brodu celý den (`openFrom`), zastaví a pokračuje tempem výprav (CARAVAN_MAP_MILLI_DAYS + den ve vsi).
+ */
+const ford = (c: FordCase, wait: number, maps: number): number[] =>
+  Array.from({ length: maps }, (_, i) =>
+    i < c.index
+      ? dayAt(c.d.day, i, STOP_MAP)
+      : dayAt(dayAt(c.d.day, c.index, STOP_MAP) + wait, i - c.index, STOP_MAP),
+  );
+
 /** Krajina mapy se stezkou přes potok (seed světa 500 001, spojení −3,2,N – Úloha 2). */
 function streamLandscape(): ReturnType<typeof emptyCellTerrain>['landscape'] {
   const cell = trailPath(500_001, { block: { x: -3, y: 2 }, dir: 'N' })![1]!;
@@ -384,15 +430,13 @@ describe('stepCaravans – povodeň na brodu', () => {
       caravanRow(x, key(x) === key(c.cell) ? { weatherSeed: c.weatherSeed } : {}),
     );
     w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
-    await stepCaravans(w.deps, c.d.day + route.length + 10);
-    const flooded = c.d.day + c.index;
+    const flooded = dayAt(c.d.day, c.index, STOP_MAP);
     const wait = fordsOpenFrom(c.weatherSeed, flooded) - flooded;
+    await stepCaravans(w.deps, dayAt(c.d.day, route.length, STOP_MAP) + wait + 10);
     expect(wait).toBe(FLOOD.standDays);
     const arrivals = eventsOf(w.inbox, c.d.key, 'merchants-arrive');
     expect(arrivals.map((e) => villageCell(e.villageId))).toEqual(route.map(key));
-    expect(arrivals.map((e) => e.day)).toEqual(
-      route.map((_, i) => c.d.day + i + (i >= c.index ? wait : 0)),
-    );
+    expect(arrivals.map((e) => e.day)).toEqual(ford(c, wait, route.length));
     // řeku zná svět – krajina se nezjišťovala
     expect(w.lookups).not.toContain(key(c.cell));
   });
@@ -408,7 +452,7 @@ describe('stepCaravans – povodeň na brodu', () => {
       caravanRow(x, key(x) === key(c.cell) ? { weatherSeed: c.weatherSeed } : {}),
     );
     w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
-    const flooded = c.d.day + c.index;
+    const flooded = dayAt(c.d.day, c.index, STOP_MAP);
     const wait = fordsOpenFrom(c.weatherSeed, flooded) - flooded;
     await stepCaravans(w.deps, flooded - 1);
     expect(w.lookups).not.toContain(key(c.cell));
@@ -418,12 +462,10 @@ describe('stepCaravans – povodeň na brodu', () => {
       const after = w.lookups.filter((k) => k === key(c.cell)).length;
       if (!fordsClosedOn(c.weatherSeed, day)) expect(after).toBe(before);
     }
-    await stepCaravans(w.deps, c.d.day + route.length + 10);
+    await stepCaravans(w.deps, dayAt(c.d.day, route.length, STOP_MAP) + wait + 10);
     expect(w.lookups.filter((k) => k === key(c.cell))).toHaveLength(1);
     const arrivals = eventsOf(w.inbox, c.d.key, 'merchants-arrive');
-    expect(arrivals.map((e) => e.day)).toEqual(
-      route.map((_, i) => c.d.day + i + (i >= c.index ? wait : 0)),
-    );
+    expect(arrivals.map((e) => e.day)).toEqual(ford(c, wait, route.length));
   });
 });
 
@@ -441,14 +483,24 @@ function busyWorld(seed: number): World & { t0: number } {
     }
   }
   cells.delete(key(c.cell));
-  w.caravans.rows = [
-    ...[...cells.values()].map((x) => caravanRow(x, { milliDays: 700 })),
-    caravanRow(c.cell),
-  ];
+  const stops = new Map(
+    [...cells.values()].map((x) => [key(x), caravanRow(x, { milliDays: 700 })]),
+  );
+  w.caravans.rows = [...stops.values(), caravanRow(c.cell)];
   tollAt(w, c.cell, c.turnAt);
   w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
-  const at = routeOf(seed, c.plan).findIndex((x) => key(x) === key(c.cell));
-  return { ...w, t0: c.d.day + at - 15 };
+  // tempem výprav – mapa trvá podle nejrychlejší vsi (CARAVAN_MAP_MILLI_DAYS bez vsi) a ve vsi se
+  // zastaví na den navíc; příjezd k mýtu = součet dob map před ním
+  const route = routeOf(seed, c.plan);
+  const at = route.findIndex((x) => key(x) === key(c.cell));
+  let milli = 0;
+  for (const x of route.slice(0, at)) {
+    const row = stops.get(key(x));
+    milli += row
+      ? caravanMapMilliDays(row) + (caravanMapStops(row).length > 0 ? CARAVAN_STOP_MILLI_DAYS : 0)
+      : CARAVAN_MAP_MILLI_DAYS;
+  }
+  return { ...w, t0: c.d.day + Math.floor(milli / 1000) - 15 };
 }
 
 describe('stepCaravans – kroky', () => {
@@ -623,7 +675,23 @@ describe('stepCaravans – vyprávění kupců (popis světa, Úloha 7)', () => 
   } {
     const d = caravanDepartures(seed, YEAR)[0]!;
     const route = routeOf(seed, barePlan(seed, d));
-    const at = Math.floor(route.length / 2);
+    // tempem výprav míjí cesty karavan jiné mapy v jiné dny – vezmeme mapu uprostřed cesty, na kterou
+    // žádná jiná karavana roku nedorazí dřív (nebo ve stejný den) než ta první
+    const others = caravanDepartures(seed, YEAR)
+      .slice(1)
+      .map((o) => ({ o, cells: routeOf(seed, barePlan(seed, o)).map(key) }));
+    const sooner = (i: number): boolean =>
+      others.some(({ o, cells }) => {
+        const j = cells.indexOf(key(route[i]!));
+        return j >= 0 && dayAt(o.day, j, QUIET_MAP) <= dayAt(d.day, i, QUIET_MAP);
+      });
+    const mid = Math.floor(route.length / 2);
+    const at = Array.from(
+      { length: route.length },
+      (_, k) => mid + (k % 2 ? -1 : 1) * Math.ceil(k / 2),
+    )
+      .filter((i) => i >= 3 && i < route.length - 1)
+      .find((i) => !sooner(i))!;
     const w = world(seed);
     w.caravans.rows = route.map((x, i) =>
       i === at ? caravanRow(x) : caravanRow(x, { village: false }),
@@ -637,7 +705,8 @@ describe('stepCaravans – vyprávění kupců (popis světa, Úloha 7)', () => 
     const c = talesCase(seed);
     const village = `v:${key(c.route[c.at]!)}`;
     const w = withReports(c.w, () => 'h1', [lordEntry('h1', village)]);
-    const arrival = c.d.day + c.at;
+    // tempem výprav – předchozí mapy bez vsi po CARAVAN_MAP_MILLI_DAYS
+    const arrival = dayAt(c.d.day, c.at, QUIET_MAP);
     await stepCaravans(w.deps, arrival - 1);
     expect(await w.reports.ofHouse('h1')).toEqual([]);
     const result = await stepCaravans(w.deps, arrival);
@@ -684,7 +753,8 @@ describe('stepCaravans – vyprávění kupců (popis světa, Úloha 7)', () => 
     };
     const houses: Record<string, string> = { 'v:a': 'h1', 'v:b': 'h1', 'v:sleep': 'h2' };
     const w = withReports(c.w, (id) => houses[id]);
-    await stepCaravans(w.deps, c.d.day + c.at);
+    // tempem výprav – předchozí mapy bez vsi po CARAVAN_MAP_MILLI_DAYS
+    await stepCaravans(w.deps, dayAt(c.d.day, c.at, QUIET_MAP));
     expect(
       w.inbox.events.filter((e) => e.body.kind === 'merchants-arrive').map((e) => e.villageId),
     ).toEqual(['v:a', 'v:b', 'v:alone']);
@@ -717,7 +787,15 @@ describe('stepCaravans – vyprávění kupců (popis světa, Úloha 7)', () => 
     const w = withReports(w0, () => 'h1');
     const arrival = eventsOf(w.inbox, d.key, 'merchants-arrive');
     expect(arrival).toEqual([]);
-    for (let day = d.day + 1; day <= d.day + 60; day++) {
+    // tempem výprav – cesta za hranicí (mapsToNext map po CARAVAN_MAP_MILLI_DAYS) a deset map
+    // do vsi, mapy bez vsi po CARAVAN_MAP_MILLI_DAYS
+    const outside = plan.legs.reduce(
+      (n, l) => n + (l.kind === 'outside' ? caravanOutsideMaps(seed, l.fromGate, l.toGate)! : 0),
+      0,
+    );
+    const arrivalDay = dayAt(d.day, outside + 10, QUIET_MAP);
+    await stepCaravans(w.deps, arrivalDay - 1);
+    for (let day = arrivalDay; day <= arrivalDay + 3; day++) {
       await stepCaravans(w.deps, day);
       if (eventsOf(w.inbox, d.key, 'merchants-arrive').length > 0) break;
     }

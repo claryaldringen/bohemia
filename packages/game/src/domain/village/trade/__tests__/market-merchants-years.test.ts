@@ -211,8 +211,9 @@ describe('trh s cizími kupci a mincemi po tři roky (markets.md – Co se ově�
       [...byYear.values()].flatMap((d) => d.slice(0, 3).map((x) => x - 1)),
     );
     // karavany světa v paměti (14–16 ročně, dřív 4 průjezdy jízdního řádu) – první tři dny kupců
-    // ve čtyřech herních rocích tří let, v posledním jen jeden před koncem (dřív 10)
-    expect(departures.size).toBe(11);
+    // ve čtyřech herních rocích tří let, v posledním jen jeden před koncem (dřív 10); karavany tempem
+    // výprav (markets.md – Tempo výprav) přijíždějí jindy – 9
+    expect(departures.size).toBe(9);
 
     const t: Side = {
       id: 't',
@@ -459,8 +460,9 @@ describe('trh s cizími kupci a mincemi po tři roky (markets.md – Co se ově�
     expect(hostCoinsPaid).toBe(sword?.paid ?? 0);
     expect(t.state.arms ?? {}).toEqual(sword ? { swords: 1 } : {});
     // zbroj ve vsích je jen ta od kupců (všechny výpravy jsou doma)
-    expect(trips.size).toBe(11);
-    expect(tripResults).toHaveLength(11);
+    // výpravy S na dny kupců – tempem výprav 9 (výš `departures`)
+    expect(trips.size).toBe(9);
+    expect(tripResults).toHaveLength(9);
     const armsOf = (x: VillageState): number =>
       ARMS_GOODS.reduce((n, good) => n + (x.arms?.[good] ?? 0), 0);
     expect(armsOf(t.state) + armsOf(s.state)).toBe(armsFromMerchants);

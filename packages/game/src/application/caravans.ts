@@ -47,9 +47,13 @@ export interface CaravanMapVillage {
   readonly asleep: boolean;
   /**
    * `VillageDigest.caravanFacts` souhrnu uložené verze; ves bez stezky kostry nebo se souhrnem
-   * uloženým dřív (bez pole, starší verze) null.
+   * uloženým dřív (bez pole, starší verze) null. `trailM` chybí u souhrnu uloženého před 5. 12. 2026.
    */
-  readonly caravanFacts: { readonly milliDays: number; readonly fordBridges: boolean } | null;
+  readonly caravanFacts: {
+    readonly milliDays: number;
+    readonly fordBridges: boolean;
+    readonly trailM?: number;
+  } | null;
   /**
    * Ve vsi je mor (`VillageDigest.plague` souhrnu uložené verze – plán nákaz, Rozhodnutí plánu 9).
    * Chybí – bez moru.

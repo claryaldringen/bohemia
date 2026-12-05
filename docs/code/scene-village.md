@@ -1338,25 +1338,33 @@ Karavany kupců – svět) jde po zemské stezce přes mapu vsi, i když ve vsi 
   některé karavany), hodiny světa jako worker (`milliDayAt` / `realTimeOfMilliDay` v
   `domain/calendar.ts`). Plán (`plan.legs`) se rozloží na řadu map s předchozí a další mapou
   (na uzlu další spojení, na kraji spojení rovně dál) a časem přejezdu (`caravanMapMilliDays` –
-  totéž jako krok). Krok zpracuje vjezdy celého dne naráz, takže uložený `milliDay` bývá až zítra –
+  totéž jako krok) a dnem ve vsi (`CARAVAN_STOP_MILLI_DAYS` na mapě, kde je ves se zastávkou,
+  o jejímž moru kupci nevědí – `caravanMapStops`, `knownPlague()`; po otočení na mapu vjede bez
+  zastávky). Krok zpracuje vjezdy celého dne naráz, takže uložený `milliDay` bývá až zítra –
   `caravanPlaceAt` jde od `at` po plánu **zpět**, dokud vjezd není ≤ teď; zaostává-li krok (worker
   stál), **dopředu** bez rozhodnutí na mapách. Čeká-li u brodu (`waitUntil`), stojí na kraji mapy
   brodu až do opadnutí vody (dřívější příjezd stav nenese – návrh Clauda); těsně po otočení
   (`reentry`) jela před vjezdem po téže mapě opačně. Za hranicí a před začátkem známého plánu nic.
-  Výsledek `CaravanOnCell` – klíč, `prev` / `next`, `enterMs` / `exitMs`, `waiting`.
+  Výsledek `CaravanOnCell` – klíč, `prev` / `next`, `enterMs` / `exitMs`, `waiting` a `stayMs`
+  (kolik z doby na mapě stojí ve vsi; chybí – projede).
   `caravansOnPlayerVillage` – jen vlastní ves. Test `caravans-on-cell.test.ts` (zpět, rychlá mapa,
   dopředu, brod, otočení, shoda se stavem po dnech kroku).
 - **Web** – `GET /api/caravans?village=` a `useMerchantCaravans` ([web-ui.md](web-ui.md) – Karavany
   kupců na mapě vsi).
 - **Scéna** (`scene/merchant-caravans.ts`, bez Babylonu): `sceneMerchantCaravans` – osa stezky
   `caravanMapPath(landscape, cell, prev, next)` (stejná funkce jako server; `LandscapeScene` ji
-  přepočte s novou krajinou). Karavana jede **s vozy** (markets.md – Dálkové karavany, Martin 4. 12. 2026: „Vozy“): zvířata `CARAVANS.animals` jsou spřežení volů, jeden vůz na spřežení
+  přepočte s novou krajinou) a místo zastávky `stopS` (`merchantStopS` – vrchol osy nejblíž bodu
+  obejití vsi, kde se potkávají úseky stezky kostry `landscapeTrailLines`; prémiová stezka a mapa
+  bez krajiny v půli osy – návrh Clauda). Karavana jede **s vozy** (markets.md – Dálkové karavany, Martin 4. 12. 2026: „Vozy“): zvířata `CARAVANS.animals` jsou spřežení volů, jeden vůz na spřežení
   (`OXEN.teamSize` – `MERCHANT_CARTS` = 4 čtyřkoláky), u každého vozka (kreslí ho vůz) a vlevo
   vedle korby pomocník (`MERCHANT_HELPERS` – zbytek `CARAVANS.people`, `CARTS.tradeCrew`). Čelo na
-  podílu (teď − vjezd) / (výjezd − vjezd) délky osy (`merchantHead`), vozy za ním po
+  podílu (teď − vjezd) / (výjezd − vjezd − `stayMs`) délky osy (`merchantHead`) – den ve vsi
+  (markets.md – Dálkové karavany, Den ve vsi) stojí čelem v `stopS`, vozy a pomocníci stojí, vozy za ním po
   `CARAVAN_GAP_M.cart` jako karavana výpravy (`merchantCartPlans` → `CartCaravan`). Kdo je ještě
-  nebo už za krajem mapy, se nekreslí; u brodu stojí celá karavana u kraje. Mapu přejede za herní
-  den (≈ 86 s) – kola, nohy volů a klip chůze se nad `MAX_STEP_M_S` nezrychlují. Bez popisků, klik
+  nebo už za krajem mapy, se nekreslí; u brodu stojí celá karavana u kraje. Mapu přejede tempem
+  výprav (≈ 5,2 herního dne, ≈ 7,5 min – village-trade.md, Tempo a den ve vsi) ≈ 5 m/s – kola
+  a nohy volů se nad `MAX_STEP_M_S` (pochod po vozové cestě `TRAVEL.marchMetersPerSecond` × `TRAVEL.roadPace.wagon`
+  ≈ 6 m/s) nezrychlují, klip chůze pomocníků nejvýš × 2 jako u výpravy (journey-riders.ts). Bez popisků, klik
   nic nedělá.
 - **Kreslení** – `SceneWarView.setMerchantCaravans`: vozy se spřežením a vozkou vlastní
   `CartRenderer` (cart-renderer.ts, modely vozů a volů vsi), pomocníky

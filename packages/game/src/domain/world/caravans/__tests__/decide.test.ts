@@ -10,7 +10,7 @@ import { trailPath } from '../../skeleton/trail-stops';
 import { caravanFordOpenFrom, decideAtFord, decideAtToll as decideAtTollChoice } from '../decide';
 import { caravanGraph } from '../graph';
 import { caravanDepartures } from '../departures';
-import { caravanPlanCells, planCaravanRoute } from '../route';
+import { CARAVAN_MAP_MILLI_DAYS, caravanPlanCells, planCaravanRoute } from '../route';
 import type { CaravanPlan, CaravanPoint, CaravanWorldView } from '../types';
 import { caravanView, facts, key, middleStops, planKeys, type MiddleStop } from './fixtures';
 
@@ -61,7 +61,8 @@ describe('decideAtToll', () => {
     for (const c of list.slice(0, 12)) {
       const price = c.detour.cost - c.through.cost;
       expect(price).toBeGreaterThan(0);
-      expect(Number.isInteger(price)).toBe(true);
+      // mapa tempem výprav – cena objížďky už není celé číslo mincí (milliDays × dayCoins ÷ 1000)
+      expect(Number.isFinite(price)).toBe(true);
       const view = caravanView(seed);
       expect(decideAtToll(view, c.stop.at, c.toGate, price)).toBe('pay');
       expect(decideAtToll(view, c.stop.at, c.toGate, price + 1)).toBe('turn');
@@ -76,7 +77,8 @@ describe('decideAtToll', () => {
     if (back.kind !== 'trail') return;
     expect(back.from).toBe(c.stop.at.index);
     expect(Math.abs(back.to - back.from)).toBeGreaterThanOrEqual(2);
-    expect(c.detour.milliDays).toBe(1000 * caravanPlanCells(1, c.detour).length);
+    // mapa bez faktů tempem výprav – CARAVAN_MAP_MILLI_DAYS, ne den
+    expect(c.detour.milliDays).toBe(CARAVAN_MAP_MILLI_DAYS * caravanPlanCells(1, c.detour).length);
   });
 
   it('mýto jiného hráče na objížďce se započte', () => {
@@ -164,8 +166,9 @@ describe('decideAtToll – úsek bez objížďky (Martin 5. 12. 2026: „Ano, a�
       expect(list.length).toBeGreaterThan(0);
       for (const c of list) {
         const view = caravanView(seed);
-        const price = c.away.cost; // cena dne 1 – celé dny
-        expect(Number.isInteger(price)).toBe(true);
+        // cena = milliDays × dayCoins ÷ 1000 (mapa tempem výprav, ne celé mince)
+        const price = c.away.cost;
+        expect(Number.isFinite(price)).toBe(true);
         expect(price).toBeGreaterThan(0);
         expect(decideAtTollChoice(view, c.stop.at, c.toGate, price)).toEqual({ pay: true });
         const turn = decideAtTollChoice(view, c.stop.at, c.toGate, price + 1);
@@ -207,7 +210,8 @@ describe('decideAtToll – úsek bez objížďky (Martin 5. 12. 2026: „Ano, a�
         cell: g.edge.path[index]!,
         turnBack: true,
       })!;
-      expect(out.milliDays).toBe(1000);
+      // jedna mapa bez faktů tempem výprav – CARAVAN_MAP_MILLI_DAYS, ne den
+      expect(out.milliDays).toBe(CARAVAN_MAP_MILLI_DAYS);
       expect(out.legs.every((l) => l.kind === 'trail')).toBe(true);
       expect(caravanPlanCells(seed, out).map(key)).toEqual([key(g.edge.path[g.crossingIndex]!)]);
       checked++;

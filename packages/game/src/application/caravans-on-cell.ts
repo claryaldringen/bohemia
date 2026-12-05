@@ -2,6 +2,7 @@ import { milliDayAt, realTimeOfMilliDay, type WorldClock } from '../domain/calen
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
 import {
   CARAVAN_MAP_MILLI_DAYS,
+  CARAVAN_STOP_MILLI_DAYS,
   caravanGraph,
   caravanOutsideMaps,
   caravanPlanCells,
@@ -9,7 +10,7 @@ import {
 } from '../domain/world';
 import type { CaravanRepository, MerchantCaravan } from './caravans';
 import type { SettlementRepository } from './settlements';
-import { caravanMapMilliDays } from './step-caravans';
+import { caravanMapMilliDays, caravanMapStops } from './step-caravans';
 import type { VillageRepository } from './villages';
 
 // Karavany kupců ve scéně vsi (docs/code/scene-village.md – Karavany kupců ve scéně; Martin
@@ -33,10 +34,15 @@ export interface CaravanOnCell {
   exitMs: number;
   /** Stojí u zatopeného brodu na kraji mapy a vjede až v `enterMs`. */
   waiting: boolean;
+  /**
+   * Jak dlouho (ms) z doby na mapě stojí ve vsi, kde dělá tržní den (markets.md – Dálkové karavany,
+   * Den ve vsi); chybí – projede bez zastávky.
+   */
+  stayMs?: number;
 }
 
 export interface CaravansOnCellDeps {
-  caravans: Pick<CaravanRepository, 'active' | 'maps'>;
+  caravans: Pick<CaravanRepository, 'active' | 'maps' | 'knownPlague'>;
   worldSeed: number;
   /** Hodiny světa (jako worker) – ne posun času hráče. */
   world: WorldClock;
@@ -50,8 +56,10 @@ interface Stop {
   readonly cell: GridCell | null;
   readonly prev: GridCell | null;
   readonly next: GridCell | null;
-  /** Tisíciny dne přejezdu. */
+  /** Tisíciny dne na mapě – přejezd a den ve vsi (`stay`). */
   readonly dur: number;
+  /** Tisíciny dne ve vsi se zastávkou (0 – projede). */
+  readonly stay: number;
 }
 
 const cellKey = (c: GridCell): string => `${c.x},${c.y}`;
@@ -61,11 +69,12 @@ function beyond(cell: GridCell, from: GridCell): GridCell {
   return { x: 2 * cell.x - from.x, y: 2 * cell.y - from.y };
 }
 
-/** Plán jako řada kusů v pořadí jízdy; čas přejezdu map podle `milliDays`. */
+/** Plán jako řada kusů v pořadí jízdy; čas přejezdu map podle `milliDays`, den ve vsi `stay`. */
 function stopsOf(
   worldSeed: number,
   plan: CaravanPlan,
   milliDays: (cell: GridCell) => number,
+  stay: (cell: GridCell) => number,
 ): Stop[] {
   const graph = caravanGraph(worldSeed);
   const pathOf = (leg: { block: GridCell; dir: 'E' | 'N' }): readonly GridCell[] =>
@@ -74,7 +83,15 @@ function stopsOf(
   plan.legs.forEach((leg, i) => {
     if (leg.kind === 'outside') {
       const maps = caravanOutsideMaps(worldSeed, leg.fromGate, leg.toGate) ?? 0;
-      stops.push({ leg: i, index: -1, cell: null, prev: null, next: null, dur: maps * 1000 });
+      stops.push({
+        leg: i,
+        index: -1,
+        cell: null,
+        prev: null,
+        next: null,
+        dur: maps * CARAVAN_MAP_MILLI_DAYS,
+        stay: 0,
+      });
       return;
     }
     const path = pathOf(leg);
@@ -90,13 +107,15 @@ function stopsOf(
         const fStep = following.to >= following.from ? 1 : -1;
         next = nextLeg[following.from + fStep] ?? next;
       }
+      const days = stay(cell);
       stops.push({
         leg: i,
         index: j,
         cell,
         prev: path[j - step] ?? null,
         next,
-        dur: milliDays(cell),
+        dur: milliDays(cell) + days,
+        stay: days,
       });
     }
   });
@@ -120,6 +139,8 @@ export interface CaravanPlace {
   readonly enter: number;
   readonly exit: number;
   readonly waiting: boolean;
+  /** Tisíciny dne ve vsi se zastávkou (v `enter` … `exit`; 0 – projede). */
+  readonly stay: number;
 }
 
 /** Mapa kusu s doplněnými sousedy (kraj spojení – rovně dál). */
@@ -129,24 +150,30 @@ function placed(stop: Stop, enter: number, waiting: boolean): CaravanPlace | nul
   const prev = stop.prev ?? (stop.next ? beyond(cell, stop.next) : null);
   const next = stop.next ?? (stop.prev ? beyond(cell, stop.prev) : null);
   if (prev === null || next === null) return null;
-  return { cell, prev, next, enter, exit: enter + stop.dur, waiting };
+  return { cell, prev, next, enter, exit: enter + stop.dur, waiting, stay: stop.stay };
 }
 
 /**
  * Kde je karavana v herním čase `t` (tisíciny dne): mapa, odkud a kam jede, vjezd a výjezd; za
  * hranicí, mimo známý plán nebo už pryč null. Čeká-li u brodu (`waitUntil`), stojí na kraji mapy
  * brodu až do opadnutí vody (dřívější příjezd stav nenese – návrh Clauda). Těsně po otočení
- * (`reentry`) jela před vjezdem zpět po téže mapě opačně.
+ * (`reentry`) jela před vjezdem zpět po téže mapě opačně a na ni vjede bez zastávky (jako krok).
+ * `stay` – tisíciny dne ve vsi mapy (den ve vsi se zastávkou; bez něj 0).
  */
 export function caravanPlaceAt(
   c: MerchantCaravan,
   t: number,
   worldSeed: number,
   milliDays: (cell: GridCell) => number,
+  stay: (cell: GridCell) => number = () => 0,
 ): CaravanPlace | null {
-  const stops = stopsOf(worldSeed, c.plan, milliDays);
+  const stops = stopsOf(worldSeed, c.plan, milliDays, stay);
   let p = currentStop(c, stops);
   if (p < 0) return null;
+  if (c.reentry === true && t >= c.milliDay) {
+    const s = stops[p]!;
+    stops[p] = { ...s, dur: s.dur - s.stay, stay: 0 };
+  }
   let enter = c.milliDay;
   if (c.waitUntil !== undefined && t < enter) return placed(stops[p]!, enter, true);
   if (t >= enter) {
@@ -188,21 +215,32 @@ export async function caravansOnCell(
     caravanPlanCells(deps.worldSeed, c.plan).some((p) => sameCell(p, cell)),
   );
   if (near.length === 0) return [];
-  const rows = await deps.caravans.maps();
+  const [rows, plague] = await Promise.all([deps.caravans.maps(), deps.caravans.knownPlague()]);
   const speeds = new Map(rows.map((r) => [cellKey(r.cell), caravanMapMilliDays(r)]));
   const milliDays = (c: GridCell): number => speeds.get(cellKey(c)) ?? CARAVAN_MAP_MILLI_DAYS;
+  // den ve vsi – mapa, kde je ves se zastávkou, o jejímž moru kupci nevědí (jako krok – `tradesAt`)
+  const trades = new Set(
+    rows
+      .filter((r) => caravanMapStops(r).some((id) => !plague.has(id)))
+      .map((r) => cellKey(r.cell)),
+  );
+  const stay = (c: GridCell): number => (trades.has(cellKey(c)) ? CARAVAN_STOP_MILLI_DAYS : 0);
   const t = milliDayAt(nowMs, deps.world);
   const out: CaravanOnCell[] = [];
   for (const c of near) {
-    const place = caravanPlaceAt(c, t, deps.worldSeed, milliDays);
+    const place = caravanPlaceAt(c, t, deps.worldSeed, milliDays, stay);
     if (place === null || !sameCell(place.cell, cell)) continue;
+    const exitMs = realTimeOfMilliDay(place.exit, deps.world);
     out.push({
       key: c.key,
       prev: place.prev,
       next: place.next,
       enterMs: realTimeOfMilliDay(place.enter, deps.world),
-      exitMs: realTimeOfMilliDay(place.exit, deps.world),
+      exitMs,
       waiting: place.waiting,
+      ...(place.stay > 0
+        ? { stayMs: exitMs - realTimeOfMilliDay(place.exit - place.stay, deps.world) }
+        : {}),
     });
   }
   return out;

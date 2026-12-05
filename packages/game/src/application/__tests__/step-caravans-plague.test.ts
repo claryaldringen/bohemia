@@ -11,6 +11,8 @@ import type { GridCell } from '../../domain/village/people/world-grid';
 import {
   caravanDepartures,
   caravanPlanCells,
+  CARAVAN_MAP_MILLI_DAYS,
+  CARAVAN_STOP_MILLI_DAYS,
   planCaravanRoute,
   type CaravanDeparture,
   type CaravanPlan,
@@ -29,6 +31,8 @@ import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
 const YEAR = 600;
 const START = dayIndexOf({ year: YEAR, month: 1, day: 1 });
 const key = (c: GridCell): string => `${c.x},${c.y}`;
+/** Mapa s živou vsí – přejezd tempem výprav + den ve vsi (markets.md – Tempo výprav, Den ve vsi). */
+const STOP_MAP = CARAVAN_MAP_MILLI_DAYS + CARAVAN_STOP_MILLI_DAYS;
 
 /** První seed světa, jehož seed nákaz má v roce `YEAR` vlnu moru. */
 function waveSeed(): number {
@@ -189,7 +193,8 @@ describe('stepCaravans – ves s morem a paměť kupců', () => {
         cells.set(key(c), c);
         if (i < 3 || i >= route.length - 3) return;
         const list = passes.get(key(c)) ?? [];
-        list.push({ key: d.key, day: d.day + i });
+        // tempem výprav – každá předchozí mapa je zastávka: CARAVAN_MAP_MILLI_DAYS + den ve vsi
+        list.push({ key: d.key, day: d.day + Math.floor((i * STOP_MAP) / 1000) });
         passes.set(key(c), list);
       });
     }
@@ -235,12 +240,14 @@ describe('stepCaravans – ves s morem a paměť kupců', () => {
     const infected = arrivals(w).filter((e) => keyOf(e) === keyOf(first) && e.day > first.day);
     expect(infected.some(carries)).toBe(true);
     for (const e of infected) expect(carries(e)).toBe(e.day < first.day + PLAGUE.carryDays);
-    // ostatní mor nenesou a jídlo shánějí přes X až do další vsi (2 dny)
+    // ostatní mor nenesou a jídlo shánějí přes X až do další vsi: den ve vsi před X a přejezd mapy
+    // před X i mapy X (tempem výprav CARAVAN_MAP_MILLI_DAYS každá)
+    const foodAcrossX = Math.ceil((CARAVAN_STOP_MILLI_DAYS + 2 * CARAVAN_MAP_MILLI_DAYS) / 1000);
     for (const toll of paid) {
       const own = arrivals(w).filter((e) => keyOf(e) === keyOf(toll));
       expect(own.some(carries)).toBe(false);
-      const before = own.find((e) => e.day === toll.day - 1)!;
-      expect(before.body.kind === 'merchants-arrive' && before.body.foodDays).toBe(2);
+      const before = own.filter((e) => e.day < toll.day).at(-1)!;
+      expect(before.body.kind === 'merchants-arrive' && before.body.foodDays).toBe(foodAcrossX);
     }
     expect(w.inbox.events.some((e) => e.body.kind === 'caravan-turned')).toBe(false);
   });

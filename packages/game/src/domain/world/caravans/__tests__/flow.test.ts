@@ -4,7 +4,7 @@ import { borderGates, insideWorld } from '../../skeleton/border';
 import { trailStops } from '../../skeleton/trail-stops';
 import { caravanFlow, caravanPairFlows, cellCaravanFlow } from '../flow';
 import { caravanGraph, type CaravanGraph } from '../graph';
-import { caravanPlanCells, planCaravanRoute } from '../route';
+import { CARAVAN_MAP_MILLI_DAYS, caravanPlanCells, planCaravanRoute } from '../route';
 import type { CaravanPlan, CaravanPoint, CaravanWorldView } from '../types';
 import { caravanView, key } from './fixtures';
 
@@ -76,8 +76,9 @@ function turnAwayMaps(
   for (let gate = 0; gate < graph.gates.length; gate++) {
     if (gate === toGate) continue;
     const plan = planCaravanRoute(view, at, gate, { cell, turnBack: true });
-    if (plan !== null && (best === null || plan.milliDays / 1000 < best)) {
-      best = plan.milliDays / 1000;
+    // tok je v mapách, trasa v tisícinách dne – mapa tempem výprav = CARAVAN_MAP_MILLI_DAYS
+    if (plan !== null && (best === null || plan.milliDays / CARAVAN_MAP_MILLI_DAYS < best)) {
+      best = plan.milliDays / CARAVAN_MAP_MILLI_DAYS;
     }
   }
   return best;
@@ -116,7 +117,8 @@ describe('caravanFlow proti trase karavany', () => {
       for (const pair of pairs) {
         const plan = planCaravanRoute(view, { kind: 'gate', gate: pair.fromGate }, pair.toGate);
         expect(plan).not.toBeNull();
-        expect(plan!.milliDays).toBe(pair.maps * 1000);
+        // tok je v mapách, trasa v tisícinách dne – mapa tempem výprav = CARAVAN_MAP_MILLI_DAYS
+        expect(plan!.milliDays).toBe(pair.maps * CARAVAN_MAP_MILLI_DAYS);
         const units: string[] = [];
         for (const cell of caravanPlanCells(seed, plan!)) {
           const k = key(cell);
@@ -164,7 +166,10 @@ describe('caravanFlow proti trase karavany', () => {
             turnBack: false,
           });
           if (alt !== null) {
-            expect(stop.detourMaps).toBe(Math.max(0, alt.milliDays / 1000 - pair.maps));
+            // převod tisícin dne na mapy tempem výprav
+            expect(stop.detourMaps).toBe(
+              Math.max(0, alt.milliDays / CARAVAN_MAP_MILLI_DAYS - pair.maps),
+            );
           } else {
             // bez objížďky: cesta zpět k jiné bráně z první mapy kusu na cestě
             const first = points.find((x) => units.get(x.cell) === stop.key)!;
@@ -353,7 +358,8 @@ describe('cellCaravanFlow', () => {
           turnBack: false,
         });
         if (alt !== null) {
-          sum += Math.max(0, alt.milliDays / 1000 - pair.maps);
+          // převod tisícin dne na mapy tempem výprav
+          sum += Math.max(0, alt.milliDays / CARAVAN_MAP_MILLI_DAYS - pair.maps);
           return;
         }
         const at = routePoints(graph, plans[p]!).find((x) => x.cell === middle)!;

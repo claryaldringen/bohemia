@@ -2,7 +2,9 @@ import {
   CARAVANS,
   CARTS,
   OXEN,
+  TRAVEL,
   caravanMapPath,
+  landscapeTrailLines,
   type CaravanOnCell,
   type GridCell,
   type Landscape,
@@ -20,12 +22,16 @@ import { CART_TURN_M, cartLength, cartRoute, type CartCaravan } from './cart-lay
 // a vedle pomocník (`CARTS.tradeCrew` – lidé karavany `CARAVANS.people`). Čelo je na podílu
 // (teď − vjezd) / (výjezd − vjezd) délky osy, vozy za ním po `CARAVAN_GAP_M.cart` jako karavana
 // výpravy (caravan.ts). Kdo je ještě nebo už za krajem mapy, se nekreslí; u zatopeného brodu stojí
-// celá karavana na kraji mapy. Bez Babylonu; vozy kreslí CartRenderer, pomocníky army-renderer.ts.
+// celá karavana na kraji mapy. Den ve vsi (markets.md – Dálkové karavany, Den ve vsi; `stayMs`)
+// stojí čelem na stezce u vsi (`merchantStopS`). Bez Babylonu; vozy kreslí CartRenderer, pomocníky
+// army-renderer.ts.
 
 /** Karavana kupců pro scénu – ze serveru a osa stezky na mapě scény. */
 export interface SceneMerchantCaravan extends CaravanOnCell {
   /** Osa cesty po mapě (m, střed mapy 0,0). */
   path: readonly { x: number; z: number }[];
+  /** Kde na ose (m od začátku) čelo stojí den ve vsi (`stayMs`). */
+  stopS: number;
 }
 
 /** Druh vozu karavany – čtyřkolák jezdí jen po stezce, s obchodem (wagons.md). */
@@ -37,16 +43,50 @@ export const MERCHANT_HELPERS = Math.min(
   Math.max(0, CARAVANS.people - MERCHANT_CARTS),
   MERCHANT_CARTS * (CARTS.tradeCrew - 1),
 );
-/** Nad tuto rychlost (m/s) se krok nohou a kola nezrychlují – časosběr mapy je rychlý. */
-const MAX_STEP_M_S = 3;
+/**
+ * Nad tuto rychlost (m/s) se krok nohou a kola nezrychlují: karavana jede tempem výprav (markets.md
+ * – Dálkové karavany, Tempo výprav) – nejrychleji pochodem po vozové cestě (`TRAVEL` –
+ * `marchMetersPerSecond` × `roadPace.wagon`, ≈ 6 m/s); rychlejší bývá jen osa scény delší než stezka světa.
+ */
+const MAX_STEP_M_S = TRAVEL.marchMetersPerSecond * TRAVEL.roadPace.wagon;
 
-/** Osy stezky karavan na mapě `cell` krajiny scény. */
+/** Osy stezky karavan na mapě `cell` krajiny scény a místo zastávky na nich. */
 export function sceneMerchantCaravans(
   list: readonly CaravanOnCell[],
   landscape: Landscape | null,
   cell: GridCell,
 ): SceneMerchantCaravan[] {
-  return list.map((c) => ({ ...c, path: caravanMapPath(landscape, cell, c.prev, c.next) }));
+  return list.map((c) => {
+    const path = caravanMapPath(landscape, cell, c.prev, c.next);
+    return { ...c, path, stopS: merchantStopS(landscape, path) };
+  });
+}
+
+/**
+ * Kde na ose `path` karavana stojí den ve vsi (návrh Clauda): na stezce kostry u vsi – vrchol osy
+ * nejblíž bodu obejití vsi, kde se úseky stezky kostry potkávají (konec úseku
+ * `landscapeTrailLines`); prémiová stezka od kraje ke kraji a mapa bez krajiny v půli délky osy.
+ */
+export function merchantStopS(
+  landscape: Landscape | null,
+  path: readonly { x: number; z: number }[],
+): number {
+  const { segs, total } = lengths(path);
+  const lines = landscape ? landscapeTrailLines(landscape) : [];
+  const site = lines.length >= 2 ? lines[0]![lines[0]!.length - 1] : undefined;
+  if (site === undefined) return total / 2;
+  let best = 0;
+  let bestD = Infinity;
+  let s = 0;
+  path.forEach((p, i) => {
+    if (i > 0) s += segs[i - 1]!;
+    const d = Math.hypot(p.x - site.x, p.z - site.z);
+    if (d < bestD) {
+      bestD = d;
+      best = s;
+    }
+  });
+  return best;
 }
 
 /** Délka karavany (m) – od jha prvního vozu po zadek posledního. */
@@ -91,21 +131,28 @@ export function pointAlong(
 
 /**
  * Čelo karavany v okamžiku `nowMs`: vzdálenost po ose (m; může být za koncem – řada dojde ven)
- * a rychlost (m/s). U brodu stojí s celou řadou uvnitř mapy.
+ * a rychlost (m/s). U brodu stojí s celou řadou uvnitř mapy. Den ve vsi (`stayMs`) stojí čelem
+ * v `stopS` – jede jen zbytek doby na mapě.
  */
 export function merchantHead(
-  c: Pick<CaravanOnCell, 'enterMs' | 'exitMs' | 'waiting'>,
+  c: Pick<CaravanOnCell, 'enterMs' | 'exitMs' | 'waiting' | 'stayMs'>,
   total: number,
   nowMs: number,
+  stopS = total / 2,
 ): { s: number; speed: number } {
-  const span = Math.max(1, c.exitMs - c.enterMs);
+  const stay = Math.max(0, c.stayMs ?? 0);
+  const span = Math.max(1, c.exitMs - c.enterMs - stay);
   const speed = (total / span) * 1000;
-  const s = (total * (nowMs - c.enterMs)) / span;
+  let elapsed = nowMs - c.enterMs;
   if (nowMs < c.enterMs) {
     // čeká u brodu na kraji mapy; jinak ještě nevjela
-    return c.waiting ? { s: Math.min(total, merchantColumnLength()), speed: 0 } : { s, speed };
+    if (c.waiting) return { s: Math.min(total, merchantColumnLength()), speed: 0 };
+  } else if (stay > 0) {
+    const arrive = (span * Math.min(total, Math.max(0, stopS))) / Math.max(1e-9, total);
+    if (elapsed >= arrive && elapsed < arrive + stay) return { s: stopS, speed: 0 };
+    if (elapsed >= arrive + stay) elapsed -= stay;
   }
-  return { s, speed };
+  return { s: (total * elapsed) / span, speed };
 }
 
 /**
@@ -127,7 +174,7 @@ export function merchantCartPlans(list: readonly SceneMerchantCaravan[]): CartCa
         cargo: 'goods',
         routes: { out, back },
         at: (nowMs) => {
-          const head = merchantHead(c, total, nowMs);
+          const head = merchantHead(c, total, nowMs, c.stopS);
           const s = (head.s - k * CARAVAN_GAP_M.cart) * scale;
           const visible = s >= 0 && s <= out.length;
           return {
@@ -157,7 +204,7 @@ export function merchantFigures(
   for (const c of list) {
     if (c.path.length < 2) continue;
     const { segs, total } = lengths(c.path);
-    const head = merchantHead(c, total, nowMs);
+    const head = merchantHead(c, total, nowMs, c.stopS);
     const walking = head.speed > STAND_M_S;
     const step = Math.min(MAX_STEP_M_S, head.speed);
     for (let i = 0; i < MERCHANT_HELPERS; i++) {

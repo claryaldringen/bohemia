@@ -22,9 +22,9 @@ const WORLD_ID = 1;
 /** Fakta stezky ze souhrnu (`VillageDigest.caravanFacts`), jen platný tvar. */
 function factsOf(value: unknown): CaravanMapVillage['caravanFacts'] {
   if (typeof value !== 'object' || value === null) return null;
-  const { milliDays, fordBridges } = value as Record<string, unknown>;
+  const { milliDays, fordBridges, trailM } = value as Record<string, unknown>;
   if (typeof milliDays !== 'number' || typeof fordBridges !== 'boolean') return null;
-  return { milliDays, fordBridges };
+  return { milliDays, fordBridges, ...(typeof trailM === 'number' ? { trailM } : {}) };
 }
 
 /**

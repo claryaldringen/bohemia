@@ -16,6 +16,8 @@ export {
 export {
   CARAVAN_COST_EPSILON,
   CARAVAN_MAP_MILLI_DAYS,
+  CARAVAN_STOP_MILLI_DAYS,
+  caravanCrossingMilliDays,
   caravanGatePoint,
   caravanLegCells,
   caravanOutsideMaps,

@@ -3,6 +3,9 @@ import { OFFICIAL_WORLD, dayIndexOf, milliDayAt, realTimeOfMilliDay } from '../.
 import type { GridCell } from '../../domain/village/people/world-grid';
 import {
   CARAVAN_MAP_MILLI_DAYS,
+  CARAVAN_STOP_MILLI_DAYS,
+  TRAVEL,
+  caravanCrossingMilliDays,
   caravanDepartures,
   caravanPlanCells,
   decideAtToll,
@@ -16,13 +19,15 @@ import {
 } from '../../domain/world/caravans/__tests__/fixtures';
 import type { MerchantCaravan } from '../caravans';
 import { caravanPlaceAt, caravansOnCell, type CaravansOnCellDeps } from '../caravans-on-cell';
-import { stepCaravans, type StepCaravansDeps } from '../step-caravans';
+import { caravanMapMilliDays, stepCaravans, type StepCaravansDeps } from '../step-caravans';
 import { CaravanInbox, InMemoryCaravans, caravanRow } from './in-memory-caravans';
 import { InMemoryPatrols } from './in-memory-patrols';
 
 // Karavany kupců ve scéně vsi (docs/code/scene-village.md – Karavany kupců ve scéně): kde je
 // karavana v okamžiku – zpět po plánu od uloženého vjezdu, dopředu při zaostalém kroku, čekání
-// u brodu, otočení – a shoda s krokem světa po dnech.
+// u brodu, otočení, den ve vsi – a shoda s krokem světa po dnech. Časy map tempem výprav
+// (markets.md – Dálkové karavany, Tempo výprav a Den ve vsi; Martin 5. 12. 2026): mapa bez vsi
+// `CARAVAN_MAP_MILLI_DAYS` (≈ 5,2 dne), ves se zastávkou přejezd podle faktů + den ve vsi.
 
 const SEED = 1;
 const WORLD = OFFICIAL_WORLD;
@@ -91,18 +96,37 @@ describe('caravansOnCell', () => {
     });
   });
 
-  it('rychlá mapa se sídlem – zpět o dvě mapy podle faktů', async () => {
+  it('rychlá mapa se sídlem – zpět o dvě mapy podle faktů a dne ve vsi', async () => {
     const d = deps([caravan(M)], [caravanRow(cells[k - 1]!, { milliDays: 300 })]);
-    const [on] = await caravansOnCell(d, cells[k - 2]!, at(M - 500));
-    expect(on?.enterMs).toBe(at(M - 300 - 1000));
-    expect(on?.exitMs).toBe(at(M - 300));
+    // mapa vsi: přejezd stezkou typické délky s poměrem 300 a den ve vsi
+    const fast = caravanCrossingMilliDays(TRAVEL.mapCrossM, 300) + CARAVAN_STOP_MILLI_DAYS;
+    const [on] = await caravansOnCell(d, cells[k - 2]!, at(M - fast - 500));
+    expect(on?.enterMs).toBe(at(M - fast - CARAVAN_MAP_MILLI_DAYS));
+    expect(on?.exitMs).toBe(at(M - fast));
     expect(on?.next).toEqual(cells[k - 1]);
+    expect(on?.stayMs).toBeUndefined();
+    const [inVillage] = await caravansOnCell(d, cells[k - 1]!, at(M - 500));
+    expect(inVillage?.enterMs).toBe(at(M - fast));
+    expect(inVillage?.stayMs).toBe(at(M) - at(M - CARAVAN_STOP_MILLI_DAYS));
+  });
+
+  it('ves s morem, o kterém kupci vědí – projede bez dne ve vsi', async () => {
+    const d = deps([caravan(M)], [caravanRow(cells[k - 1]!, { milliDays: 300 })]);
+    d.caravans.plague.set(`v:${key(cells[k - 1]!)}`, START);
+    const fast = caravanCrossingMilliDays(TRAVEL.mapCrossM, 300);
+    const [inVillage] = await caravansOnCell(d, cells[k - 1]!, at(M - 500));
+    expect(inVillage?.enterMs).toBe(at(M - fast));
+    expect(inVillage?.stayMs).toBeUndefined();
   });
 
   it('krok zaostává – dopředu po plánu', async () => {
-    const [on] = await caravansOnCell(deps([caravan(M)]), cells[k + 1]!, at(M + 1200));
+    const [on] = await caravansOnCell(
+      deps([caravan(M)]),
+      cells[k + 1]!,
+      at(M + CARAVAN_MAP_MILLI_DAYS + 200),
+    );
     expect(on?.prev).toEqual(cells[k]);
-    expect(on?.enterMs).toBe(at(M + 1000));
+    expect(on?.enterMs).toBe(at(M + CARAVAN_MAP_MILLI_DAYS));
   });
 
   it('čeká u brodu – stojí na kraji mapy brodu do opadnutí vody', async () => {
@@ -173,8 +197,10 @@ describe('caravanPlaceAt – shoda s krokem světa po dnech', () => {
       cellLandscape: () => Promise.resolve(null),
       streamFords: new Map(),
     };
-    const speeds = new Map(store.rows.map((r) => [key(r.cell), r.villages[0]!.caravanFacts!]));
-    const milliDays = (c: GridCell): number => speeds.get(key(c))?.milliDays ?? 1000;
+    // časy jako krok – přejezd podle faktů a den ve vsi (každá mapa cesty má ves se zastávkou)
+    const speeds = new Map(store.rows.map((r) => [key(r.cell), caravanMapMilliDays(r)]));
+    const milliDays = (c: GridCell): number => speeds.get(key(c)) ?? CARAVAN_MAP_MILLI_DAYS;
+    const stay = (c: GridCell): number => (speeds.has(key(c)) ? CARAVAN_STOP_MILLI_DAYS : 0);
     await stepCaravans(stepDeps, START + 40);
     let compared = 0;
     for (let day = START + 41; day <= START + 60; day++) {
@@ -186,8 +212,8 @@ describe('caravanPlaceAt – shoda s krokem světa po dnech', () => {
         if (prior.waitUntil !== undefined || after.waitUntil !== undefined) continue;
         for (const f of [0, 250, 500, 999]) {
           const t = day * 1000 + f;
-          const a = caravanPlaceAt(prior, t, SEED, milliDays);
-          const b = caravanPlaceAt(after, t, SEED, milliDays);
+          const a = caravanPlaceAt(prior, t, SEED, milliDays, stay);
+          const b = caravanPlaceAt(after, t, SEED, milliDays, stay);
           expect(b).toEqual(a);
           if (b !== null) {
             expect(b.enter).toBeLessThanOrEqual(t);

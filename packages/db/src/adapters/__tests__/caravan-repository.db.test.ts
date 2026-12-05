@@ -108,7 +108,7 @@ async function settled(
 }
 
 const digest = (
-  facts?: { milliDays: number; fordBridges: boolean },
+  facts?: { milliDays: number; fordBridges: boolean; trailM?: number },
   plague?: true,
 ): Record<string, unknown> => ({
   v: VILLAGE_DIGEST_VERSION,
@@ -192,7 +192,7 @@ describe('CaravanRepository (Drizzle)', () => {
     const a = await settled(
       'a',
       { x: 2, y: -3 },
-      { villages: [{ digest: digest({ milliDays: 591, fordBridges: true }) }] },
+      { villages: [{ digest: digest({ milliDays: 591, fordBridges: true, trailM: 2_480 }) }] },
     );
     const asleep = await settled(
       'e',
@@ -223,7 +223,8 @@ describe('CaravanRepository (Drizzle)', () => {
       {
         id: a.villageIds[0],
         asleep: false,
-        caravanFacts: { milliDays: 591, fordBridges: true },
+        // délka stezky přes mapu (`trailM`) se přenáší – karavana jede tempem výprav
+        caravanFacts: { milliDays: 591, fordBridges: true, trailM: 2_480 },
         plague: false,
       },
     ]);

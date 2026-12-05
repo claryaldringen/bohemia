@@ -989,12 +989,13 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
     klíč `caravan:<rok>:<i>`, los `deriveSeed(worldSeed, 'caravans:' + rok)`.
   - **Trasa** (`route.ts`): `planCaravanRoute(view, at, toGate, avoid?)` – Dijkstra jako
     `trailDetour` (lineární výběr minima, remízy podle klíče uzlu); cena = Σ tisícin dne map
-    (`CaravanMapFacts.milliDays`, prázdná mapa `CARAVAN_MAP_MILLI_DAYS` = den) × `dayCoins` ÷ 1000 +
+    (`CaravanMapFacts.milliDays`, prázdná mapa `CARAVAN_MAP_MILLI_DAYS` ≈ 5,2 dne – Tempo níž) ×
+    `dayCoins` ÷ 1000 +
     Σ známá mýta (`knownToll`) – čas i mýta v celých číslech, cena z nich, remíza do
     `CARAVAN_COST_EPSILON`. Bod `CaravanPoint`: před branou (`gate`), nebo vjezd na mapu
     `trailPath(spojení)[index]` ve směru `forward` (i ta mapa je v ceně). Úsek `CaravanLeg`: kus
-    spojení `from` (bez něj) … `to`, nebo `outside` – za hranicí ke sousední bráně (`mapsToNext` map,
-    den na mapu), jen na začátku a na konci cesty a jen když na kusu vlastní brány (od přechodu po
+    spojení `from` (bez něj) … `to`, nebo `outside` – za hranicí ke sousední bráně (`mapsToNext` map
+    po `CARAVAN_MAP_MILLI_DAYS`), jen na začátku a na konci cesty a jen když na kusu vlastní brány (od přechodu po
     vnitřní uzel) stojí známé mýto nebo zakázaná mapa (bez mýta jede vylosovanou branou). Brána,
     kterou vjela, výstupem není. `avoid` – mapu objede; s `turnBack` se otočí a jede zpět (i mapa,
     na které stojí, a cesta k uzlu jsou v ceně); otočení na kusu vstupní brány smí ven a jinou
@@ -1049,12 +1050,37 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     Nakonec zastávka – `merchants-arrive` (klíč karavany, `foodDays` – celé dny cesty do vjezdu na
     další mapu se zastávkou na plánu, bez ní do výstupní brány, nejméně 1) každé živé vsi mapy, jejíž
     souhrn nese `caravanFacts` (ves se stezkou kostry), kromě vsi, o jejímž moru kupci vědí (Mor
-    níž). Čas mapy `facts.milliDays` (nejrychlejší ves se stezkou, jinak den).
+    níž). Udělá-li karavana tržní den aspoň v jedné vsi mapy, zdrží se tam den – další vjezd
+    o `CARAVAN_STOP_MILLI_DAYS` později (Tempo níž); `foodDays` ten den počítá. Čas mapy
+    `facts.milliDays` (`caravanMapMilliDays` – nejrychlejší ves se stezkou, jinak
+    `CARAVAN_MAP_MILLI_DAYS`).
+  - **Tempo a den ve vsi** (markets.md – Dálkové karavany, Tempo výprav a Den ve vsi; Martin 5. 12. 2026: „zpomal je na tempo výprav“, „ve vsi se den zdržet“): čas mapy
+    `caravanCrossingMilliDays(trailM, poměr)` (`world/caravans/route.ts`) = sdílené tempo cest mezi
+    vsemi (travel.md – Pravidla 1) `travelMilliDays(lengthM, pace)` (`world/travel-tempo.ts` – délka
+    ÷ (`TRAVEL.marchMetersPerSecond` 3,5 m/s × `pace`) ÷ `SECONDS_PER_GAME_DAY` ≈ 86,3 s ostrého
+    světa; čísla `TRAVEL` v `world/rules-travel.ts`) s `pace` = `TRAVEL.roadPace.trodden` 1,5 ×
+    1000 ÷ poměr – výprava po vyšlapané cestě, vozy krokem pěších.
+    Ves se stezkou: souhrn `caravanFacts` – `trailM` (`trailCrossingLengthM` – 2 × průměr
+    `Trail.lengthM` hotových stezek) a `milliDays` (`trailCrossingMilliDays` **pěšky** – poměr
+    k vyšlapané, vozová cesta bez mokřin a brodů 882, souhrn starší než 5. 12. 2026 bez `trailM` → typická délka).
+    Mapa bez vsi i za hranicí: `TRAVEL.mapCrossM` = 1 920 m × 1,22 (průměrná osa stezky
+    `caravanMapPath` na 200 mapách spojení světa 1, medián 1,18 – návrh Clauda) = 2 342 m →
+    `CARAVAN_MAP_MILLI_DAYS` = `TRAVEL_MAP_MILLI_DAYS` 5 167. Den ve vsi `CARAVANS.stopDays` (1) jen tam, kde karavana
+    udělala tržní den (`stop` → true); trasa (`planCaravanRoute`) zastávky nepočítá. Hodnota map
+    generátoru krajiny dál počítá den na mapu (`MERCHANTS.daysPerCell` – krajina se nemění).
+    Měření 5. 12. 2026 (svět 1, ves na nejrušnější mapě −52,6 s tokem 46/rok, hlídka na −12,6;
+    skript mimo repo): cesta světem medián 265 → 1 369 dní, nejdelší 373 → 1 927; karavan naráz
+    69 → 338; příjezdů na mapu 46/rok beze změny; jediná ves na trase prodá kupcům ≈ 20 t → 145 t
+    obilí ročně (`foodDays` medián 143 → 818 – do výstupní brány); hlídka 30 mincí (≈ 340 dní ×
+    `CARAVAN_DAY_COINS` 0,088) dřív jen otáčela (0 zaplaceno / 14 otočeno za 2 roky), teď 56 / 7,
+    100 mincí 0 / 14 → 6 / 56 (karavany na cestě mají plán z vjezdu, mýto poznají až na místě);
+    mor karavany (`PLAGUE.carryDays` 30 dní) nese ≈ 6 map místo 30; krok světa 3 → 10 ms na den.
   - **Návrhy Clauda:** karavana čeká u brodu na kraji mapy (mýto a zastávka až po opadnutí vody);
     po otočení vjede zpět na mapu, kterou před chvílí projela, bez kontrol (mýto, brod, zastávka);
     nejvýš 8 otočení za den (pojistka proti přelévání tam a zpět – pak zaplatí či počká); první krok
-    dopočte `CARAVAN_WARMUP_DAYS` (365) dní rozjezdu bez zápisů, mýt a povodní (karavany, které by
-    byly na cestě; svět spuštěný 1. 1. 500 začíná dnem 0).
+    dopočte `CARAVAN_WARMUP_DAYS` (6 × 365 – nejdelší cesta prázdným světem 1 ≈ 5,3 roku) dní
+    rozjezdu bez zápisů, mýt, povodní a dnů ve vsi (karavany, které by byly na cestě; svět spuštěný
+    1. 1. 500 začíná dnem 0; rozjezd ≈ 0,4 s).
   - **Zápisy**: `ref` = `<klíč karavany>:<x,y>:<id vsi>:<druh>` – jedna zastávka karavany na mapě;
     platba či otočení `<klíč karavany>:<x,y>:<klíč hlídky>:<druh>` (víc hlídek jedné vsi na mapě); zápisy jdou do schránek před uložením světa (pád mezi nimi den zopakuje se
     stejnými `ref`). Den zápisu = den vjezdu (schránka ho posune na nespočítaný den vsi). Těla
