@@ -1222,7 +1222,20 @@ se vykreslí i v testech bez serveru.
   a počty dobrovolníků a nucených, skupiny, rozkaz ke vzdaným, jídlo; odhad síly a cesty se po
   každé změně ptá serveru (`planCampaign`, odpověď nebo důvod červeně), **Vyslat** je zašedlé bez
   odhadu. Ověření a pravidla jsou na serveru – panel posílá jen plán (`war.md` kód – Ú6.6).
-- Testy: e2e `multiplayer.spec.ts` (vojsko); serverové `action-rights.test.ts` hlídá klíče práv.
+- **Cíl hlídka** (patrols.md – Vojsko proti hlídce; plán 2026-12-05-patrols, Úloha 12c): mezi cíli
+  jsou i cizí hlídky na mapách vsí hráče – `armyPanelForPlayer` sbírá políčka sídel hráče (mapa →
+  jméno první živé vsi), registr hlídek `patrols.onCells`, jen živé cizí rody (`houses.byId`);
+  čistá `patrolTargetViews` (`lib/army-view.ts`) z bodů dělá `ArmyTargetView` s `villageId` =
+  domovská ves hlídky a `patrolKey` = klíč bodu, popis „Hlídka rodu X na mapě Y“ (každé místo
+  hlídání zvlášť, stejný popis s pořadím). Smí-li rod hlídku napadnout, neověřuje panel – odhad
+  vrátí důvod (`CAMPAIGN_REASONS.noPatrol`, `patrolOffMap`, `ownPatrol`, ochrana…). Výběr cíle drží
+  celý `ArmyTargetView` (hodnota `targetKeyOf` – klíč hlídky, nebo id vsi; text `targetLabelOf`),
+  dobrovolníci se počítají k domovské vsi hlídky, plán nese `targetVillageId` a `targetPatrolKey`
+  (parser `parseCampaignPlanInput` – volitelný, neprázdný do 64 znaků). U vybrané hlídky je vedle
+  výběru závora z panelu hlídky (`army-target-patrol`, `village-closed.png`, popis v `Tooltip`).
+  `launchDeps` předává `patrols: deps.patrols` (bez něj `planCampaign` hlídku nenajde).
+- Testy: e2e `multiplayer.spec.ts` (vojsko); serverové `action-rights.test.ts` hlídá klíče práv;
+  `lib/__tests__/army-targets.test.ts` (cíle hlídky, klíč a text cíle, plán s klíčem hlídky).
 
 ## Dotazování na tažení a mapa tažení (úloha 6.14, `hooks/use-campaign.ts`, `hud/CampaignMap.tsx`)
 

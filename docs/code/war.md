@@ -1107,10 +1107,10 @@ výchozí návrh Clauda; tempo, rány, šíp a padlí z `WAR.pace`, `WAR.combat`
   bojuje pěšky, vlk koně nezraní; luk 80 trefí jelena víckrát než luk 10, vesničan nestřílí; šíp
   trefí druhého lovce u zvířete; `fightResult`).
 
-## Vojsko proti hlídce (plán 2026-12-05-patrols – Úlohy 12a a 12b)
+## Vojsko proti hlídce (plán 2026-12-05-patrols – Úlohy 12a až 12c)
 
-patrols.md – Vojsko proti hlídce (návrh Clauda). Doména (12a), vyslání a doručení (12b); web je
-Úloha 12c.
+patrols.md – Vojsko proti hlídce (návrh Clauda). Doména (12a), vyslání a doručení (12b); web
+(12c – cíl v panelu Vojsko) `docs/code/web-ui.md` – Panel Vojsko – Cíl hlídka.
 
 - **Cíl** – `CampaignState.target` je `CampaignTarget` (`CampaignVillage` + `patrol?`):
   `CampaignPatrolTarget { key, journeyId, partyId, houseId, homeVillageId }` – bod registru

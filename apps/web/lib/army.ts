@@ -15,6 +15,7 @@ import {
   type CampaignEstimate,
   type CampaignPlan,
   type GridCell,
+  type House,
   type LaunchDeps,
   type VillageRecord,
   MarchGridMemo,
@@ -22,7 +23,13 @@ import {
 import { currentWorld } from '@bohemia/server';
 import { gameDeps, journeyRecallDeps, playerToday, requireVillageRight } from './game';
 import { launchCampaignActionForPlayer, planCampaignActionForPlayer } from './village';
-import type { ArmyPanelData, ArmyTargetView, ArmyVillageView } from './army-view';
+import {
+  mapKeyOf,
+  patrolTargetViews,
+  type ArmyPanelData,
+  type ArmyTargetView,
+  type ArmyVillageView,
+} from './army-view';
 import { campaignCells } from './campaign';
 
 // Composition root panelu Vojsko (war.md – Velení a příprava tažení): panel čte vsi rodu a cíle
@@ -58,6 +65,8 @@ function launchDeps(): LaunchDeps {
     vassalages: deps.vassalages,
     // přepadení pošle domů výjezd na mapě protivníka (lord-control.md – Pořadí zavedení)
     journeyRecall: journeyRecallDeps(),
+    // cíl hlídka (patrols.md – Vojsko proti hlídce); bez registru odhad hlídku nenajde
+    patrols: deps.patrols,
   };
 }
 
@@ -65,8 +74,9 @@ const alive = (record: VillageRecord): boolean =>
   !isVillageExtinct(record.state) && !isVillageAbandoned(record.state);
 
 /**
- * Panel Vojsko: vsi rodu s muži rodu a vesničany, cíle (vsi rodů ve válce) a – s vybraným cílem –
- * dobrovolníci a ochotní / neochotní po vsích. Jen pro hráče s právem `war` ve vsi `villageId`.
+ * Panel Vojsko: vsi rodu s muži rodu a vesničany, cíle (vsi rodů ve válce a cizí hlídky na mapách
+ * vsí hráče) a – s vybraným cílem (u hlídky její domovská ves) – dobrovolníci a ochotní /
+ * neochotní po vsích. Jen pro hráče s právem `war` ve vsi `villageId`.
  */
 export async function armyPanelForPlayer(
   playerId: string,
@@ -87,15 +97,25 @@ export async function armyPanelForPlayer(
     targetCell = settlement.worldCell ?? ORIGIN;
   }
   const villages: ArmyVillageView[] = [];
+  /** Mapy vsí hráče (políčko → jméno první živé vsi) – cizí hlídky na nich jsou cíle. */
+  const maps = new Map<string, string>();
+  const cells: GridCell[] = [];
   for (const settlement of await deps.settlements.listActive(playerId)) {
     for (const record of await deps.villages.listBySettlement(settlement.id)) {
       if (!alive(record)) continue;
       villages.push(armyVillage(record, settlement.worldCell ?? ORIGIN, targetCell, input));
+      if (settlement.worldCell && !maps.has(mapKeyOf(settlement.worldCell))) {
+        maps.set(mapKeyOf(settlement.worldCell), record.name);
+        cells.push(settlement.worldCell);
+      }
     }
   }
   return {
     villages,
-    targets: await warTargets(deps, house.id),
+    targets: [
+      ...(await warTargets(deps, house.id)),
+      ...(await patrolTargets(deps, house.id, cells, maps)),
+    ],
     lord: house.lord,
   };
 }
@@ -149,17 +169,49 @@ async function warTargets(
     const enemyId = war.houses[0] === houseId ? war.houses[1] : war.houses[0];
     const enemy = await deps.houses.byId(enemyId);
     if (!enemy || enemy.endedAt !== null || enemy.playerId === null) continue;
-    const lordRecord = enemy.lord ? await deps.villages.find(enemy.lord.villageId) : null;
-    const lordName =
-      lordRecord?.state.people.find((p) => p.id === enemy.lord?.personId)?.name ?? null;
+    const lordName = await lordNameOf(deps, enemy);
     for (const settlement of await deps.settlements.listActive(enemy.playerId)) {
       for (const record of await deps.villages.listBySettlement(settlement.id)) {
-        if (alive(record))
-          out.push({ villageId: record.id, houseId: enemyId, name: record.name, lordName });
+        if (alive(record)) {
+          out.push({
+            villageId: record.id,
+            houseId: enemyId,
+            name: record.name,
+            lordName,
+            patrolKey: null,
+          });
+        }
       }
     }
   }
   return out;
+}
+
+/** Jméno hlavy rodu; bez jména null. */
+async function lordNameOf(deps: ReturnType<typeof gameDeps>, house: House): Promise<string | null> {
+  const record = house.lord ? await deps.villages.find(house.lord.villageId) : null;
+  return record?.state.people.find((p) => p.id === house.lord?.personId)?.name ?? null;
+}
+
+/**
+ * Cizí hlídky na mapách vsí hráče (patrols.md – Vojsko proti hlídce, bod 1) – registr hlídek
+ * `onCells`, jen živé cizí rody; smí-li je rod napadnout, ověří až odhad (`planCampaign`).
+ */
+async function patrolTargets(
+  deps: ReturnType<typeof gameDeps>,
+  houseId: string,
+  cells: readonly GridCell[],
+  maps: ReadonlyMap<string, string>,
+): Promise<ArmyTargetView[]> {
+  if (cells.length === 0) return [];
+  const points = await deps.patrols.onCells(cells);
+  const lords = new Map<string, string | null>();
+  for (const id of new Set(points.map((p) => p.houseId))) {
+    if (id === houseId) continue;
+    const house = await deps.houses.byId(id);
+    if (house && house.endedAt === null) lords.set(id, await lordNameOf(deps, house));
+  }
+  return patrolTargetViews({ points, ownHouseId: houseId, maps, lords });
 }
 
 /** Odhad tažení (síla, cesta, zásoby) nebo důvod odmítnutí česky; nic nemění. */

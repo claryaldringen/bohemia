@@ -31,7 +31,11 @@ export function parseArmyPanelInput(
   return { villageId: value.villageId, targetVillageId: target };
 }
 
-/** Plán tažení `{ villageId, plan }` (`villageId` = shromaždiště), jinak null. */
+/**
+ * Plán tažení `{ villageId, plan }` (`villageId` = shromaždiště), jinak null. Volitelný
+ * `targetPatrolKey` – cílem je hlídka (patrols.md – Vojsko proti hlídce), `targetVillageId` je pak
+ * její domovská ves.
+ */
 export function parseCampaignPlanInput(value: unknown): { plan: CampaignPlan } | null {
   if (!isRecord(value) || !isRecord(value.plan)) return null;
   const p = value.plan;
@@ -49,6 +53,8 @@ export function parseCampaignPlanInput(value: unknown): { plan: CampaignPlan } |
     villages.push({ villageId: entry.villageId, lineMen, villagers, forced });
   }
   if (!isId(p.assemblyVillageId) || !isId(p.targetVillageId)) return null;
+  const patrolKey = p.targetPatrolKey ?? null;
+  if (patrolKey !== null && !isId(patrolKey)) return null;
   if (p.groups !== 'together' && p.groups !== 'by-village') return null;
   if (p.surrendered !== 'kill' && p.surrendered !== 'lead' && p.surrendered !== 'leave') {
     return null;
@@ -61,6 +67,7 @@ export function parseCampaignPlanInput(value: unknown): { plan: CampaignPlan } |
       villages,
       assemblyVillageId: p.assemblyVillageId,
       targetVillageId: p.targetVillageId,
+      ...(patrolKey === null ? {} : { targetPatrolKey: patrolKey }),
       groups: p.groups,
       surrendered: p.surrendered,
       food: Math.floor(p.food),

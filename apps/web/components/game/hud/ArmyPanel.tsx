@@ -2,11 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useArmyActions } from '@/hooks/use-army';
-import type {
-  ArmyPanelData,
-  CampaignEstimate,
-  CampaignPlan,
-  SurrenderOrder,
+import {
+  targetKeyOf,
+  targetLabelOf,
+  type ArmyPanelData,
+  type ArmyTargetView,
+  type CampaignEstimate,
+  type CampaignPlan,
+  type SurrenderOrder,
 } from '@/lib/army-view';
 import { formatDecimal, formatInteger } from '@/lib/village-format';
 import type { CampaignSummary } from '@/lib/campaign-view';
@@ -17,7 +20,8 @@ import { Tooltip } from './Tooltip';
 // Panel Vojsko ve dvorci (war.md – Co hráč vidí; Martin 2. 11. 2026: „Tohle by mělo být textové,
 // bez mapy“ – výjimka z pravidla „bez popisků“): cíl, velitel a zástupce, muži rodu a vesničané po
 // vsích (dobrovolníci a nucení), shromaždiště, rozkaz ke vzdaným, jídlo, odhad síly a cesty
-// a tlačítko Vyslat. Server je jediná autorita – panel jen posílá plán a ukazuje odhad.
+// a tlačítko Vyslat. Cílem je ves ve válce nebo cizí hlídka na mapě vsi hráče (patrols.md – Vojsko
+// proti hlídce). Server je jediná autorita – panel jen posílá plán a ukazuje odhad.
 
 const SURRENDER_NAMES: Record<SurrenderOrder, string> = {
   kill: 'Pobít',
@@ -46,7 +50,10 @@ export function ArmyPanel({
   onClose: () => void;
 }): ReactElement {
   useKnownMapList();
-  const [targetId, setTargetId] = useState('');
+  /** Vybraný cíl – drží se, i když z dalšího načtení zmizí (odhad pak řekne proč). */
+  const [target, setTarget] = useState<ArmyTargetView | null>(null);
+  const targetId = target ? targetKeyOf(target) : '';
+  const targetVillageId = target?.villageId ?? null;
   const [data, setData] = useState<ArmyPanelData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [commanderKey, setCommanderKey] = useState('');
@@ -85,7 +92,7 @@ export function ArmyPanel({
     if (!actions) return;
     let live = true;
     void actions
-      .load({ villageId, targetVillageId: targetId === '' ? null : targetId })
+      .load({ villageId, targetVillageId })
       .then((result) => {
         if (!live) return;
         if ('error' in result) {
@@ -106,12 +113,12 @@ export function ArmyPanel({
     return () => {
       live = false;
     };
-  }, [villageId, targetId, actions]);
+  }, [villageId, targetVillageId, actions]);
 
   /** Plán z výběru v panelu; null, dokud chybí cíl nebo velitel. */
   const plan = useMemo((): CampaignPlan | null => {
     const commander = refOf(commanderKey);
-    if (!data || targetId === '' || !commander) return null;
+    if (!data || !target || !commander) return null;
     const deputy = deputyKey === '' ? null : refOf(deputyKey);
     const entries: CampaignPlan['villages'] = [];
     for (const village of data.villages) {
@@ -151,14 +158,15 @@ export function ArmyPanel({
       deputy,
       villages: entries,
       assemblyVillageId: assembly,
-      targetVillageId: targetId,
+      targetVillageId: target.villageId,
+      ...(target.patrolKey === null ? {} : { targetPatrolKey: target.patrolKey }),
       groups,
       surrendered,
       food: Math.max(0, wanted),
     };
   }, [
     data,
-    targetId,
+    target,
     commanderKey,
     deputyKey,
     line,
@@ -279,21 +287,32 @@ export function ArmyPanel({
             data-testid="army-target"
             className={field}
             value={targetId}
-            onChange={(e) => setTargetId(e.target.value)}
+            onChange={(e) =>
+              setTarget(data.targets.find((t) => targetKeyOf(t) === e.target.value) ?? null)
+            }
           >
-            <option value="">– vyber ves ve válce –</option>
+            <option value="">– vyber cíl –</option>
             {data.targets.map((t) => (
-              <option key={t.villageId} value={t.villageId}>
-                {t.name}
-                {t.lordName ? ` (${t.lordName})` : ''}
+              <option key={targetKeyOf(t)} value={targetKeyOf(t)}>
+                {targetLabelOf(t)}
               </option>
             ))}
           </select>
         </label>
-        <KnownMapEye
-          houseId={data.targets.find((t) => t.villageId === targetId)?.houseId ?? null}
-          testId="army-known-map"
-        />
+        {target?.patrolKey != null && (
+          <Tooltip content={target.name}>
+            {/* závora jako v panelu hlídky – cílem je hlídka, ne ves */}
+            <img
+              data-testid="army-target-patrol"
+              src="/icons/resources/village-closed.png"
+              alt={target.name}
+              width={64}
+              height={64}
+              className="h-5 w-5"
+            />
+          </Tooltip>
+        )}
+        <KnownMapEye houseId={target?.houseId ?? null} testId="army-known-map" />
       </div>
       <label className="flex items-center justify-between gap-2">
         Velitel
