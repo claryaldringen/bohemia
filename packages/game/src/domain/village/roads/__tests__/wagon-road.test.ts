@@ -667,16 +667,18 @@ describe('stará cesta zůstane – nepoužívaná zaroste', () => {
     return s;
   }
 
-  it('lidé přejdou na vozovou cestu, klikatá stará cesta po pěti letech zaroste', () => {
+  it('nedržená klikatá stará cesta po pěti letech zaroste, vozová stojí dál', () => {
     const s = village();
     updateRoads(s, NOV1(600), LANDSCAPE, null);
+    // stará cesta odbočí z vozové a končí volně – nevede ke stavbě, nikdo ji nedrží
+    // (building-paths.md – Pravidlo 3; okruh s vozovou by držel – nemá volný konec)
     const meander: Road = {
       id: 500,
       points: [
         { x: 0, z: 10 },
         { x: 40, z: 30 },
         { x: -40, z: 50 },
-        { x: 0, z: 70 },
+        { x: -20, z: 70 },
       ],
       bornDay: NOV1(580),
       grade: 'trodden',
@@ -697,7 +699,7 @@ describe('stará cesta zůstane – nepoužívaná zaroste', () => {
     };
     s.roads!.roads.push(meander, wagon);
     s.roads!.wear ??= { day: NOV1(600), cells: '', labor: [] };
-    // měsíčně bez provozu (paths.md – Zarůstání): vyšlapaná cesta zaroste za pět let (± měsíc)
+    // měsíčně bez držení (paths.md – Zarůstání): vyšlapaná cesta zaroste za pět let (± měsíc)
     const first = (m: number): number =>
       dayIndexOf({ year: 600 + Math.floor((10 + m) / 12), month: 1 + ((10 + m) % 12), day: 1 });
     for (let m = 1; m <= 58; m++) roadsMonth(s, first(m), LANDSCAPE, null);

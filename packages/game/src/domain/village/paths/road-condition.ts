@@ -1,6 +1,6 @@
-// Stav cest po kusech a zarůstání podle druhů (paths.md – Zarůstání; roads.md – Nový systém cest).
-// Deterministická vrstva: stav se sčítá
-// celými čísly (setiny cest za den × dny) po týchž intervalech jako vyšlapanost.
+// Stav cest po kusech a zarůstání podle druhů (paths.md – Zarůstání; roads.md – Nový systém cest;
+// building-paths.md – Pravidlo 3: cestu drží stavba, ne provoz). Deterministická vrstva: stav se
+// sčítá celými čísly (setiny cest za den × dny) po intervalech sčtu cest (`settleVillageRoads`).
 
 import { length2 } from '../../landscape';
 import { ROADS, ROAD_ANCHORS, ROAD_DECAY, ROAD_TRAFFIC } from '../rules';
@@ -14,7 +14,7 @@ import {
   type VillageRoads,
   type VillageState,
 } from '../types';
-import { MEASURE_STEP_M, axisSlice, lengthsAlong, resample } from './roads-geometry';
+import { axisSlice, lengthsAlong } from './roads-geometry';
 import { routeCells } from './routes';
 
 /** Kolik dní má rok ve stavu cest (jako herní rok). */
@@ -167,23 +167,9 @@ function tripsWithLabor(
   });
 }
 
-/** Provoz kusu osy (setiny cest za den): medián provozu po cestě (`RoadTraffic`) po MEASURE_STEP_M. */
-function pieceTraffic(axis: readonly RoadPoint[], traffic: RoadTraffic): number {
-  const values = resample(axis, null, MEASURE_STEP_M)
-    .points.map((p) => traffic(p.x, p.z))
-    .sort((a, b) => a - b);
-  return values.length === 0 ? 0 : values[Math.floor(values.length / 2)]!;
-}
-
 /** Bod u vchodu – do `ROAD_ANCHORS.entranceM` od něj (paths.md – Vchody). */
 export function nearEntrance(e: RoadPoint, entrances: readonly RoadPoint[]): boolean {
   return entrances.some((p) => length2(p.x - e.x, p.z - e.z) <= ROAD_ANCHORS.entranceM);
-}
-
-/** Cesta končí do ROAD_ANCHORS.entranceM od některého vchodu (kotvy `entrance`). */
-function endsAtEntrance(road: Road, entrances: readonly RoadPoint[]): boolean {
-  const ends = [road.points[0]!, road.points[road.points.length - 1]!];
-  return ends.some((e) => nearEntrance(e, entrances));
 }
 
 /** Úseky, které se nemění: ve vylepšení (stavby `road`) a zemské stezky (nezarůstají). */
@@ -198,19 +184,19 @@ export function fixedRoadIds(
 }
 
 /**
- * Stav cest za dny `from`–`to` (mutuje; paths.md – Zarůstání, Martin 23. 10. 2026): každý kus osy
- * (`roadPieces`) přičte (provoz − `keep` druhu) × dny, nejvýš do plného stavu a nejníž na nulu;
- * provoz je medián provozu po cestě po kusu (`trafficOnRoads` – jen trasy, které šly po ní; a jízdy
- * vozů loni). Opuštěný úsek provoz nedostane nikdy – bledne a zmizí. Zemská stezka, cesta ve
- * vylepšení a cesta, která končí ve vchodu (`entrances` – kotvy z tras: ke stavbě se chodí),
- * nezarůstají. Uloží jen kusy pod plným stavem. Jen sčítá – kusy na nule vyřízne `cutDeadRoads`.
+ * Stav cest za dny `from`–`to` (mutuje; building-paths.md – Pravidlo 3, Martin 5. 12. 2026: „ano“ –
+ * „Cesta zůstává, dokud stojí stavba, ke které vede.“): držená cesta (`held` – `heldRoadIds`) je
+ * plná, ostatní kusy osy (`roadPieces`) ztratí udržovací práh druhu (`keep`) × dny, nejníž na nulu –
+ * vyšlapaná zmizí za 5, upravená za 15, vozová za 30 let (`ROAD_DECAY`, paths.md – Zarůstání).
+ * Opuštěný úsek se nedrží nikdy – bledne a zmizí. Zemská stezka a cesta ve vylepšení se nemění.
+ * Provoz tras ani jízdy vozů stav nedrží. Uloží jen kusy pod plným stavem. Jen sčítá – kusy na
+ * nule vyřízne `cutDeadRoads`.
  */
 export function settleRoadCondition(
   roads: VillageRoads,
   constructions: readonly Construction[],
   trails: readonly Trail[] | undefined,
-  traffic: RoadTraffic,
-  entrances: readonly RoadPoint[],
+  held: ReadonlySet<number>,
   from: number,
   to: number,
 ): void {
@@ -219,24 +205,16 @@ export function settleRoadCondition(
   const frozen = fixedRoadIds(constructions, trails);
   for (const road of roads.roads) {
     if (frozen.has(road.id) || road.link || road.points.length < 2) continue;
+    if (!road.abandoned && held.has(road.id)) {
+      delete road.condition;
+      continue;
+    }
     const full = roadFullCondition(road);
     const { keep } = decayOf(road);
-    // opuštěná cesta u vchodu se nedrží – po ní nikdo nechodí, časem zmizí
-    const held = !road.abandoned && endsAtEntrance(road, entrances);
-    // opuštěný úsek provoz nedostane (paths.md – Zarůstání, Martin 25. 10. 2026)
-    const cart = road.abandoned
-      ? 0
-      : Math.round((road.cartTraffic?.[road.cartTraffic.length - 1] ?? 0) * 100);
     const old = road.condition ?? [];
     const next: RoadConditionPiece[] = [];
     for (const piece of roadPieces(road.points)) {
-      const before = conditionOf(old, piece, full);
-      const on = held
-        ? keep
-        : road.abandoned
-          ? 0
-          : Math.max(pieceTraffic(axisSlice(road.points, piece.from, piece.to), traffic), cart);
-      const c = Math.max(0, Math.min(full, before + (on - keep) * days));
+      const c = Math.max(0, conditionOf(old, piece, full) - keep * days);
       if (c < full) next.push({ x: piece.x, z: piece.z, c });
     }
     if (next.length > 0) road.condition = next;

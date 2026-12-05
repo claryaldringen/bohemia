@@ -29,6 +29,7 @@ import type {
   SquareGrid,
   StoredRoute,
   TileCell,
+  VillageRoads,
   VillageRoutes,
   VillageState,
 } from '../types';
@@ -92,21 +93,15 @@ import {
 } from './walking';
 import { villageFordsClosed } from '../disasters/ford-closure';
 import { lineRoads } from './road-lining';
-import { roadAnchors } from './road-anchors';
-import { settleRoadCondition, trafficOnRoads } from './road-condition';
+import { fixedRoadIds, settleRoadCondition } from './road-condition';
+import { standingBuildingKeys, villageEntrances } from './building-entrances';
+import { heldRoadIds } from './held-roads';
 import { routePaths } from './route-paths';
 import { villageGrid } from './network-grid';
 import { villageBuildings } from './network-search';
 import { storedRoutes } from './routes';
 import { roadTreeSpeed } from './walk-speed';
-import {
-  accrueVisits,
-  laborTripsPerDay,
-  settleWear,
-  trafficField,
-  wearMap,
-  wearRevisionKey,
-} from './wear';
+import { accrueVisits, settleWear, trafficField, wearMap, wearRevisionKey } from './wear';
 
 // Pěšiny ze stavu vsi (paths.md – Pěšiny a práce): server skládá ves pro pěšiny stejně jako
 // scéna (village-view.ts – SceneVillage), spočítá stejnou síť a z ní vzdálenosti chůze dílů
@@ -544,29 +539,55 @@ function villageRouteLines(state: VillageState, cellM: number): PathLine[] {
 /**
  * Vyšlapanost do začátku dne `day` (paths.md – Vyšlapanost a vznik cesty; mutuje stav): interval
  * od posledního sčtu s provozním polem uložených tras – volá se 1. dne v měsíci a před přepočtem
- * tras (trasy se v intervalu nemění). Bez vyšlapanosti nic; bez tras jen dorůstá tráva.
+ * tras (trasy se v intervalu nemění), vždy po `settleVillageRoads`. Bez vyšlapanosti nic; bez tras
+ * jen dorůstá tráva.
  */
 export function settleVillageWear(state: VillageState, day: number, landscape: Landscape): void {
   const wear = state.roads?.wear;
   if (!wear || wear.day >= day) return;
-  const routes = state.routes ?? { key: '', list: [] };
-  accrueVisits(state.roads!, routes.list, day - wear.day);
-  const cellM = pathCellM(landscape);
-  const field = trafficField(routes, cellM);
-  const from = wear.day;
-  // práce intervalu po cílech – pro stav cest dřív, než ji sčítání vynuluje
-  const labor = laborTripsPerDay(wear.labor, day - from);
-  settleWear(wear, field, from, day);
-  // stav cest po týchž intervalech (paths.md – Zarůstání)
-  const roads = state.roads!;
-  if (roads.roads.length > 0) {
-    const entrances = roadAnchors(routes.list, landscape).points.filter(
-      (a) => a.kind === 'entrance',
-    );
-    // stav nesou jen trasy, které šly po cestě (paths.md – Zarůstání, Provoz po cestě)
-    const traffic = trafficOnRoads(routes.list, cellM, labor);
-    settleRoadCondition(roads, state.constructions, state.trails, traffic, entrances, from, day);
+  const field = trafficField(state.routes ?? { key: '', list: [] }, pathCellM(landscape));
+  settleWear(wear, field, wear.day, day);
+}
+
+/**
+ * Držené cesty vsi v den `day` (building-paths.md – Pravidlo 3): klíče stojících staveb, stavební
+ * práce, vchody hotových staveb (starší cesty bez `to`) a úseky ve vylepšení a zemské stezky.
+ */
+function villageHeldRoads(
+  state: VillageState,
+  roads: VillageRoads,
+  day: number,
+  landscape: Landscape,
+): Set<number> {
+  return heldRoadIds(roads, {
+    standing: standingBuildingKeys(state),
+    sites: new Set(state.constructions.map((c) => c.id)),
+    entrances: villageEntrances(pathVillageOf(state, day, landscape)).filter((e) => e.built),
+    fixed: fixedRoadIds(state.constructions, state.trails),
+  });
+}
+
+/**
+ * Sčet cest do začátku dne `day` (mutuje stav; building-paths.md – Pravidlo 3): od posledního sčtu
+ * (`settledDay`, u starší vsi den vyšlapanosti) přičte provoz ke stavbám z uložených tras
+ * (`accrueVisits`) a stav cest z držení (`settleRoadCondition` – cesta ke stojící stavbě je plná,
+ * ostatní zarůstá podle druhu); držení se posuzuje dnes za celý interval. Volá se 1. dne v měsíci
+ * a před přepočtem tras, takže dopočet po kouscích dá totéž.
+ */
+export function settleVillageRoads(state: VillageState, day: number, landscape: Landscape): void {
+  const roads = state.roads;
+  if (!roads) return;
+  const from = roads.settledDay ?? roads.wear?.day ?? day;
+  if (from >= day) {
+    roads.settledDay = from;
+    return;
   }
+  accrueVisits(roads, state.routes?.list ?? [], day - from);
+  if (roads.roads.length > 0) {
+    const held = villageHeldRoads(state, roads, day, landscape);
+    settleRoadCondition(roads, state.constructions, state.trails, held, from, day);
+  }
+  roads.settledDay = day;
 }
 
 /**
@@ -1326,7 +1347,8 @@ export function* refreshWalkDistancesSteps(
     const placesKey = walkLayoutHash(routePlacesKey(state));
     const moved = routes.placesKey !== placesKey;
     if (monthly || moved) {
-      // vyšlapanost do dneška ještě s dosavadními trasami a vahami (paths.md)
+      // návštěvy, stav cest a vyšlapanost do dneška ještě s dosavadními trasami a vahami (paths.md)
+      settleVillageRoads(state, day, landscape);
       settleVillageWear(state, day, landscape);
       const list = reweighRoutes(state, day, landscape, obstacles, routes.list, keyOf());
       if (list !== routes.list || moved) state.routes = { ...routes, list, placesKey };
@@ -1341,7 +1363,9 @@ export function* refreshWalkDistancesSteps(
   }
   const key = keyOf();
   state.walkLayoutKey = key;
-  // vyšlapanost do dneška ještě se starými trasami – nové trasy se po ní slévají (paths.md)
+  // návštěvy, stav cest a vyšlapanost do dneška ještě se starými trasami – nové trasy se po
+  // vyšlapanosti slévají (paths.md)
+  settleVillageRoads(state, day, landscape);
   settleVillageWear(state, day, landscape);
   yield;
   const village = pathVillageOf(state, day, landscape);

@@ -72,7 +72,13 @@ import { fenceClearance, villageFences } from './fences';
 import { inBuilding } from './network-grid';
 import { villageBuildings } from './network-search';
 import { type PathVillage } from './network-types';
-import { fenceLayoutKey, pathVillageOf, settleVillageWear, villageBlockedAt } from './village';
+import {
+  fenceLayoutKey,
+  pathVillageOf,
+  settleVillageRoads,
+  settleVillageWear,
+  villageBlockedAt,
+} from './village';
 import { type TrafficField, addCartWear, addWearLabor, trafficField, wearMap } from './wear';
 import { villageCemeteries } from '../buildings/cemetery';
 import { visitKey } from '../buildings/abandonment';
@@ -305,7 +311,8 @@ function annualTermini(
 
 /**
  * Měsíční kontrola pevných cest 1. dne v měsíci (paths.md – Vyšlapanost a vznik cesty; mutuje
- * stav – volá simulace na začátku dne): vyšlapanost do dneška (`settleVillageWear`), z vyšlapaných
+ * stav – volá simulace na začátku dne): návštěvy a stav cest do dneška (`settleVillageRoads`),
+ * vyšlapanost (`settleVillageWear`), z vyšlapaných
  * čar tras nové cesty od kotvy ke kotvě a po vzniku úklid sítě (`formRoadsKept`), kronika
  * `road-formed`; pak měsíční úklid – pahýly a cesty k vchodům (`tidyMonth`), jen když se změnily
  * trasy nebo cesty, a křižovatky (`updateJunctions`). Jiné dny nic; bez změny jen sečte vyšlapanost (kontext míst na stromy se
@@ -382,6 +389,8 @@ function* roadsMonthRunSteps(
   // cesty z vyšlapanosti zvlášť – roky chůze nejvýš doba vyšlapání při 2 cestách denně (D93)
   const chronicleFrom = state.chronicle.length;
   const trodden = new Set<number>();
+  // návštěvy a stav cest z držení (building-paths.md – Pravidlo 3), pak vyšlapanost
+  settleVillageRoads(state, day, landscape);
   settleVillageWear(state, day, landscape);
   yield;
   const roads = state.roads;

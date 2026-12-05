@@ -231,11 +231,16 @@ export interface VillageRoads {
   /**
    * Provoz ke stavbám od `from` (paths.md – Vyšlapanost, chátrání staveb): cesto-dny (cesty za den
    * v setinách × dny) po klíči stavby (`<druh>:<id>`, `visitKey`), sčítá se z uložených tras po
-   * intervalech jako vyšlapanost (`settleVillageWear`). Roční kontrola (1. 11.) z něj rozhodne,
+   * intervalech sčtu cest (`settleVillageRoads`). Roční kontrola (1. 11.) z něj rozhodne,
    * kam se chodilo, a začne znovu. Starší ves ho dostane od dneška (`withVisitsSeed`) a rozhodne
    * se až po roce dat. Chybí = ještě neexistuje.
    */
   visits?: { from: number; byKey: [string, number][] };
+  /**
+   * Den posledního sčtu návštěv a stavu cest (`settleVillageRoads`, building-paths.md – Pravidlo 3):
+   * 1. den v měsíci a před přepočtem tras. Chybí = u starší vsi den vyšlapanosti (`wear.day`).
+   */
+  settledDay?: number;
   /**
    * Stav kusů cest je založený (`Road.condition`, paths.md – Převod starých vsí, bod 2): nová ves
    * ho má od začátku, starší ves ho dostane při načtení z historie provozu (`withRoadCondition`)

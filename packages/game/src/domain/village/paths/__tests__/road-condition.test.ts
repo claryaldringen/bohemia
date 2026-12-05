@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cutDeadRoads, abandonBlockedStretches } from '../roads-overgrow';
 import {
-  NO_ROAD_TRAFFIC,
-  type RoadTraffic,
   roadFullCondition,
   roadPieces,
   settleRoadCondition,
@@ -24,8 +22,13 @@ import type {
   StoredRoute,
 } from '../../types';
 
+// Stav cest z držení, ne z provozu (building-paths.md – Pravidlo 3, Martin 5. 12. 2026: „ano“ –
+// „Cesta zůstává, dokud stojí stavba, ke které vede.“): držená cesta je plná, nedržená zarůstá
+// podle druhu (paths.md – Zarůstání).
+
 const YEAR = 365.25;
-const NO_TRAFFIC: RoadTraffic = NO_ROAD_TRAFFIC;
+/** Žádná držená cesta. */
+const NONE: ReadonlySet<number> = new Set();
 
 function road(id: number, grade: Road['grade'] = 'trodden', x = 0, lengthM = 100): Road {
   return {
@@ -50,17 +53,22 @@ function roadsOf(...list: Road[]): VillageRoads {
   };
 }
 
-/** Provoz po cestě `trips` (setiny cest za den) podél osy x = `x`, z ∈ [0, lengthM]. */
-function trafficAlong(x: number, trips: number, lengthM = 100): RoadTraffic {
-  return (px, pz) => (Math.abs(px - x) <= 1 && pz >= 0 && pz <= lengthM ? trips : 0);
+/** Kusy podle `c` (stav kusu po kusu v pořadí od začátku osy). */
+function withPieces(r: Road, c: (k: number) => number): Road {
+  r.condition = roadPieces(r.points).map((p, k) => ({ x: p.x, z: p.z, c: c(k) }));
+  return r;
 }
 
-/** Po `days` dnech v krocích po 30 dnech (měsíčně): kolik dnů přežije cesta `road`. */
-function survivesDays(grade: Road['grade'], field: RoadTraffic = NO_TRAFFIC): number {
+/** Živé (neopuštěné) cesty – všechny držené. */
+const liveIds = (roads: VillageRoads): Set<number> =>
+  new Set(roads.roads.filter((r) => !r.abandoned).map((r) => r.id));
+
+/** Po `days` dnech v krocích po 30 dnech (měsíčně): kolik dnů přežije nedržená cesta `road`. */
+function survivesDays(grade: Road['grade']): number {
   const roads = roadsOf(road(1, grade));
   let day = 0;
   for (; day < 40 * YEAR; day += 30) {
-    settleRoadCondition(roads, [], undefined, field, [], day, day + 30);
+    settleRoadCondition(roads, [], undefined, NONE, day, day + 30);
     cutDeadRoads(roads, [], undefined, day + 30);
     if (roads.roads.length === 0) return day + 30;
   }
@@ -68,7 +76,7 @@ function survivesDays(grade: Road['grade'], field: RoadTraffic = NO_TRAFFIC): nu
 }
 
 describe('zarůstání podle druhů (paths.md – Zarůstání)', () => {
-  it('bez provozu zmizí vyšlapaná za 5 let, upravená za 15, vozová za 30 (± měsíc)', () => {
+  it('bez držení zmizí vyšlapaná za 5 let, upravená za 15, vozová za 30 (± měsíc)', () => {
     for (const [grade, kind] of [
       ['trodden', ROAD_DECAY.trodden],
       ['improved', ROAD_DECAY.improved],
@@ -79,62 +87,61 @@ describe('zarůstání podle druhů (paths.md – Zarůstání)', () => {
     }
   });
 
-  it('na udržovacím prahu drží, nad ním se stav vrací, pod ním klesá', () => {
-    const roads = roadsOf(road(1));
-    const piece = (): number =>
-      roads.roads[0]!.condition?.[0]?.c ?? roadFullCondition(roads.roads[0]!);
-    settleRoadCondition(roads, [], undefined, NO_TRAFFIC, [], 0, 365);
-    const lowered = piece();
-    expect(lowered).toBeLessThan(roadFullCondition(roads.roads[0]!));
-    // přesně udržovací provoz (setiny cest za den): stav stojí
-    settleRoadCondition(
-      roads,
-      [],
-      undefined,
-      trafficAlong(0, ROAD_DECAY.trodden.keep),
-      [],
-      365,
-      730,
-    );
-    expect(piece()).toBe(lowered);
-    // vrácený provoz cestu oživí až na plný stav
-    settleRoadCondition(
-      roads,
-      [],
-      undefined,
-      trafficAlong(0, 3 * ROAD_DECAY.trodden.keep),
-      [],
-      730,
-      2000,
-    );
-    expect(roads.roads[0]!.condition).toBeUndefined();
+  it.each([
+    ['trodden', 5],
+    ['improved', 15],
+    ['wagon', 30],
+  ] as const)('nedržená %s zmizí za %i let', (grade, years) => {
+    const before = roadsOf(road(1, grade));
+    settleRoadCondition(before, [], undefined, NONE, 0, Math.floor(years * YEAR) - 1);
+    expect(before.roads[0]!.condition!.every((p) => p.c > 0)).toBe(true);
+    const after = roadsOf(road(1, grade));
+    settleRoadCondition(after, [], undefined, NONE, 0, Math.ceil(years * YEAR));
+    expect(after.roads[0]!.condition!.every((p) => p.c === 0)).toBe(true);
   });
 
-  it('zemská stezka, cesta ve vylepšení a cesta k vchodu nezarůstají', () => {
+  it('držená cesta zůstane plná i bez provozu', () => {
+    const r = roadsOf(road(1));
+    const held = r.roads[0]!;
+    settleRoadCondition(r, [], undefined, new Set([held.id]), 0, 3000);
+    expect(held.condition).toBeUndefined();
+  });
+
+  it('zarůstající cesta, kterou znovu drží stavba, je plná', () => {
+    const r = roadsOf(road(1));
+    settleRoadCondition(r, [], undefined, NONE, 0, 365);
+    expect(r.roads[0]!.condition![0]!.c).toBeLessThan(roadFullCondition(r.roads[0]!));
+    settleRoadCondition(r, [], undefined, new Set([1]), 365, 366);
+    expect(r.roads[0]!.condition).toBeUndefined();
+  });
+
+  it('zemská stezka a cesta ve vylepšení se nemění, držená je plná, nedržená zarůstá', () => {
     const roads = roadsOf(
       road(1),
-      road(2, 'trodden', 10),
+      withPieces(road(2, 'trodden', 10), () => 500),
       road(3, 'trodden', 20),
       road(4, 'trodden', 30),
     );
     const trails = [{ pieces: [{ roadId: 1 }] }] as unknown as VillageState['trails'];
     const works = [{ roadIds: [2] }] as unknown as Construction[];
-    // cesta 3 končí u vchodu (kotva z tras), cesta 4 nikde
-    settleRoadCondition(roads, works, trails, NO_TRAFFIC, [{ x: 20, z: 100 }], 0, 3 * YEAR);
+    // cesta 3 je držená (vede ke stavbě), cesta 4 nikam
+    settleRoadCondition(roads, works, trails, new Set([3]), 0, 3 * YEAR);
     const state = (id: number): Road => roads.roads.find((r) => r.id === id)!;
     expect(state(1).condition).toBeUndefined();
-    expect(state(2).condition).toBeUndefined();
+    // úsek ve vylepšení se nemění ani k plnému stavu
+    expect(state(2).condition!.every((p) => p.c === 500)).toBe(true);
     expect(state(3).condition).toBeUndefined();
     expect(state(4).condition).toBeDefined();
   });
 
-  it('po kusech: provoz u jednoho konce drží jen ten kus, tichý konec se oddělí a zbytek žije se starým id', () => {
-    const roads = roadsOf(road(1, 'trodden', 0, 200));
+  it('po kusech: zarostlý konec se oddělí a zbytek žije se starým id', () => {
+    const r = road(1, 'trodden', 0, 200);
+    const full = roadFullCondition(r);
+    // vzdálená půlka (kusy od z = 100) zbývá na měsíc
+    const roads = roadsOf(withPieces(r, (k) => (k < 4 ? full : 30 * ROAD_DECAY.trodden.keep)));
     roads.roads[0]!.spots = [{ id: 1, x: 3, z: 20 }];
-    const field = trafficAlong(0, 300, 100);
-    let day = 0;
-    for (; day < 8 * YEAR; day += 30) {
-      settleRoadCondition(roads, [], undefined, field, [], day, day + 30);
+    for (let day = 0; day < YEAR; day += 30) {
+      settleRoadCondition(roads, [], undefined, NONE, day, day + 30);
       cutDeadRoads(roads, [], undefined, day + 30);
     }
     expect(roads.roads).toHaveLength(1);
@@ -168,14 +175,17 @@ describe('zarůstání podle druhů (paths.md – Zarůstání)', () => {
     ] as const;
     const noteOf = (roadId: number) => ({ chain: [roadId], ends: [...ends] as [never, never] });
     const whole = roadsOf(road(1, 'trodden', 0, 100));
-    const cut = roadsOf(road(1, 'trodden', 0, 200));
-    const field = trafficAlong(0, 300, 100);
+    const long = road(1, 'trodden', 0, 200);
+    const full = roadFullCondition(long);
+    const cut = roadsOf(withPieces(long, (k) => (k < 4 ? full : 30 * ROAD_DECAY.trodden.keep)));
     const events: unknown[] = [];
     const cutEvents: unknown[] = [];
-    for (let day = 0; day < 8 * YEAR; day += 30) {
-      settleRoadCondition(whole, [], undefined, NO_TRAFFIC, [], day, day + 30);
+    for (let day = 0; day < 6 * YEAR; day += 30) {
+      settleRoadCondition(whole, [], undefined, NONE, day, day + 30);
       events.push(...cutDeadRoads(whole, [], undefined, day + 30, noteOf));
-      settleRoadCondition(cut, [], undefined, field, [], day, day + 30);
+    }
+    for (let day = 0; day < YEAR; day += 30) {
+      settleRoadCondition(cut, [], undefined, NONE, day, day + 30);
       cutEvents.push(...cutDeadRoads(cut, [], undefined, day + 30, noteOf));
     }
     expect(events).toEqual([
@@ -189,10 +199,13 @@ describe('zarůstání podle druhů (paths.md – Zarůstání)', () => {
 
   it('dopočet po 1, 7 a 30 dnech dá totéž co najednou (bit po bitu)', () => {
     const run = (step: number): VillageRoads => {
-      const roads = roadsOf(road(1, 'trodden', 0, 150));
-      const field = trafficAlong(0, 40, 60);
+      const long = road(1, 'trodden', 0, 150);
+      const roads = roadsOf(
+        withPieces(long, (k) => (k % 2 === 0 ? roadFullCondition(long) : 20_000 - 3_000 * k)),
+        withPieces(road(2, 'trodden', 20, 60), () => 4_000),
+      );
       for (let d = 0; d < 360; d += step) {
-        settleRoadCondition(roads, [], undefined, field, [], d, Math.min(360, d + step));
+        settleRoadCondition(roads, [], undefined, new Set([2]), d, Math.min(360, d + step));
       }
       return JSON.parse(JSON.stringify(roads)) as VillageRoads;
     };
@@ -307,7 +320,7 @@ describe('opuštěný kus pod stavbou (paths.md – Stavba přes cestu)', () => 
     abandonBlockedStretches(roads, [], undefined, under(-5, 70));
     let day = 0;
     for (; day < 6 * YEAR && roads.roads.length > 0; day += 30) {
-      settleRoadCondition(roads, [], undefined, NO_TRAFFIC, [], day, day + 30);
+      settleRoadCondition(roads, [], undefined, NONE, day, day + 30);
       cutDeadRoads(roads, [], undefined, day + 30);
     }
     expect(roads.roads).toHaveLength(0);
@@ -316,12 +329,6 @@ describe('opuštěný kus pod stavbou (paths.md – Stavba přes cestu)', () => 
 });
 
 describe('zánik kusů – zbytky, jabloně, volné konce', () => {
-  /** Cesta 200 m, kusy podle `c` (stav kusu po kusu v pořadí od začátku osy). */
-  function withPieces(r: Road, c: (k: number) => number): Road {
-    r.condition = roadPieces(r.points).map((p, k) => ({ x: p.x, z: p.z, c: c(k) }));
-    return r;
-  }
-
   it('opuštěný úsek s nestejným stavem kusů zůstane opuštěný – zbytky neoživnou', () => {
     const r = withPieces(road(1, 'trodden', 0, 200), (k) => (k === 4 ? 0 : 30));
     r.abandoned = true;
@@ -378,14 +385,13 @@ describe('zánik kusů – zbytky, jabloně, volné konce', () => {
     expect(b.apples).toEqual([expect.objectContaining({ id: 1, roadId: 2 })]);
   });
 
-  it('opuštěná cesta končící u vchodu se nedrží a zmizí', () => {
+  it('opuštěná cesta se nedrží, ani když je mezi drženými, a zmizí', () => {
     const r = road(1, 'trodden', 0, 60);
     r.abandoned = true;
     const roads = roadsOf(r);
-    const entrance = [{ x: 0, z: 0 }];
     let day = 0;
     for (; day < 6 * YEAR && roads.roads.length > 0; day += 30) {
-      settleRoadCondition(roads, [], undefined, NO_TRAFFIC, entrance, day, day + 30);
+      settleRoadCondition(roads, [], undefined, new Set([1]), day, day + 30);
       cutDeadRoads(roads, [], undefined, day + 30);
     }
     expect(roads.roads).toHaveLength(0);
@@ -453,19 +459,14 @@ describe('provoz po cestě (paths.md – Zarůstání, Martin 25. 10. 2026)', ()
     // dvě trasy po cestě se sčítají, každá jednou
     expect(trafficOnRoads([along, north(1, 80, 50)], CELL_M)(0.6, 50)).toBe(350);
   });
+});
 
-  it('souběžná cesta 5 m vedle trasy zaroste podle druhu', () => {
-    const traffic = trafficOnRoads([north(4, 160, 300)], CELL_M);
-    const days = survivesDays('trodden', traffic);
-    expect(Math.abs(days - ROAD_DECAY.trodden.years * YEAR)).toBeLessThanOrEqual(30);
-  });
-
-  it('opuštěný úsek provoz nedostane – i s trasou po ose bledne a zmizí podle druhu', () => {
+describe('opuštěné úseky – bez držení', () => {
+  it('opuštěný úsek bledne a zmizí podle druhu, i když je mezi drženými', () => {
     const roads = roadsOf({ ...road(1, 'improved'), abandoned: true });
-    const traffic = trafficAlong(0, 1000, 100);
     let day = 0;
     for (; day < 40 * YEAR && roads.roads.length > 0; day += 30) {
-      settleRoadCondition(roads, [], undefined, traffic, [], day, day + 30);
+      settleRoadCondition(roads, [], undefined, new Set([1]), day, day + 30);
       cutDeadRoads(roads, [], undefined, day + 30);
     }
     expect(Math.abs(day - ROAD_DECAY.improved.years * YEAR)).toBeLessThanOrEqual(30);
@@ -478,7 +479,7 @@ describe('provoz po cestě (paths.md – Zarůstání, Martin 25. 10. 2026)', ()
       let day = 0;
       for (; day < 2 * YEAR; day += 30) {
         abandonBlockedStretches(roads, [], undefined, blocked);
-        settleRoadCondition(roads, [], undefined, trafficAlong(0, 1000, 200), [], day, day + 30);
+        settleRoadCondition(roads, [], undefined, liveIds(roads), day, day + 30);
         cutDeadRoads(roads, [], undefined, day + 30);
         if (!roads.roads.some((r) => r.abandoned)) break;
       }

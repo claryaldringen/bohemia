@@ -419,9 +419,10 @@ describe('roadsMonth – měsíční vznik cest z vyšlapanosti', () => {
       expect(s.roads.nextId, `měsíc ${m}`).toBe(50);
       if (m === 5) firstEnds = s.roads.roads.map((r) => r.openEnds);
     }
-    // první měsíční úklid jen určí volné konce (`openEnds`) – osa, id a místa na stromy beze změny
+    // první měsíční úklid jen určí volné konce (`openEnds`) – osa, id a místa na stromy beze změny;
+    // stav cesty k vodě bez stavby klesá (building-paths.md – Pravidlo 3)
     const plain = (list: readonly Road[]): Road[] =>
-      list.map((r) => ({ ...r, openEnds: undefined }));
+      list.map((r) => ({ ...r, openEnds: undefined, condition: undefined }));
     expect(plain(s.roads.roads)).toEqual(plain(before));
     // další měsíce volné konce už nemění
     expect(s.roads.roads.map((r) => r.openEnds)).toEqual(firstEnds);

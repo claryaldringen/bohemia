@@ -149,7 +149,10 @@ import { advanceChunked, goldenWorld, stateFingerprint, YEAR } from './village-g
 // 5. 12. 2026 – med napřed dětem (diet.md – Med, Děti napřed; Martin 5. 12. 2026): když medu na den
 // nestačí všem, má +2 štěstí z medu napřed dítě – jiné štěstí a tím práce zlaté vsi s dětmi;
 // dřív 9ac63cbbe3866dbe
-const EXPECTED_YEAR_1 = '346d0be944809e5e';
+// 5. 12. 2026 – stav cest drží stavby, ne provoz (building-paths.md – Pravidlo 3): cesta, která
+// nevede ke stojící stavbě, zarůstá podle druhu i s provozem – jiný stav cest a tím chůze a práce;
+// dřív 346d0be944809e5e
+const EXPECTED_YEAR_1 = 'f8b2bca43633a37b';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 82b12dd84c08dd63 (vyšlapaná cesta přes plochu
 // staveb nevznikne a napojení ji obejde – jiné cesty a id; roky chůze nejvýš doba vyšlapání)
 // 18. 11. 2026 – D95 výmlat (Martin: „A, C, E“ – výmlat podle kg snopů, rod v zimě dorovná tempo

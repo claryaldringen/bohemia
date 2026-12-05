@@ -87,10 +87,13 @@ describe('dům postavený na starší cestě (Vlkov, úsek 4)', () => {
     expect(pieces[1]).toMatchObject({ grade: 'improved', manDays: 0 });
     expect(byId.get(pieces[0]!.roadId)!.points[0]!.z).toBeLessThan(10);
     expect(byId.get(pieces[1]!.roadId)!.points.at(-1)!.z).toBeGreaterThan(60);
-    // idempotentně – další měsíc nic nemění
-    const before = JSON.stringify([s.roads, s.trails]);
+    // idempotentně – další měsíc síť nemění (opuštěný kus jen dál bledne – building-paths.md,
+    // Pravidlo 3)
+    const shape = (): string =>
+      JSON.stringify([s.roads!.roads.map((r) => ({ ...r, condition: undefined })), s.trails]);
+    const before = shape();
     roadsMonth(s, monthDay(2), LANDSCAPE, null);
-    expect(JSON.stringify([s.roads, s.trails])).toBe(before);
+    expect(shape()).toBe(before);
   }, 60_000);
 
   it('vozová cesta pod polozemnicí se opustí, zemní práce zůstanou', () => {
