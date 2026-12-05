@@ -506,6 +506,14 @@ v květnu (8 / 5 a 10 / 6 čd/ha), ozim vůbec; plejí děti → ženy, muži je
 úlohách dne – v červnu se neplete a nutná seč dostane práci mužů i v posledním květnovém týdnu
 ([fields.md](fields.md) – Pletí jednou a rychle). Plán osevu se nemění.
 
+### Seno při dobytčím moru (ve hře od 5. 12. 2026 – návrh Clauda)
+
+Od příchodu vlny dobytčího moru (den předem varování) do konce zamoření mapy drží ves skot
+v ohradách na seně místo na pastvě – napřed ohrady spřežení, pak krávy – dokud seno stačí na
+zbývající dny; zimu neodkládá (Martin 10. 11. 2026 – zima bez sena řeší porážka). Voli bez
+ohrady a krávy, které se do ohrad nevejdou, se pasou dál. Podrobně [pohromy](disasters.md) –
+Dobytčí mor.
+
 ## Zima bez sena – pastva, sláma a chovné jádro (Martin 10. 11. 2026, schváleno)
 
 Martin, 10. 11. 2026: „**zjistil jsem totiž, že ranní slované neměli kosu a senoseč tak byla cca

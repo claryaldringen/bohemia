@@ -890,6 +890,12 @@ návrh Clauda:
 Zrušeno: ~~seno pro krávy, ovce a kozy celou zimu (listopad–březen)~~ a ~~letnina počítaná jako
 seno~~ (Zimní krmení a zimní úhyn níž, oxen.md – Seno).
 
+#### Seno skotu v létě při dobytčím moru (ve hře od 5. 12. 2026 – návrh Clauda)
+
+Při dobytčím moru krmí ves držený skot (voli, krávy) senem i v létě, aby se nenakazil na pastvě
+([pohromy](disasters.md) – Dobytčí mor, [voli](oxen.md) – Seno při dobytčím moru). Ve zbytku roku
+a pro ovce a kozy se strava nemění.
+
 #### Zimní krmení a zimní úhyn
 
 **Změna (24. 10. 2026, návrh Clauda, schválený Martinem):** zimní úhyn nahradila porážka – když seno během zimy nevystačí do konce března, ves hned porazí tolik koz, ovcí a krav (v tomto pořadí), aby ostatní měli celou dávku; chovný pár zůstane. Martin: „Když se v zimě zjistí, že pro krávy není krmení, tak se dají prodat nebo porazit.“ Prodává jen hráč (oxen.md – Co nejvíc sena a co největší stáda). Odstavec o úhynu níž platil do té doby.

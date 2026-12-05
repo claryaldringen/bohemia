@@ -9,7 +9,7 @@ rádlem](oxen.md) (seno), [obyvatelstvo](population.md) (hlad, hájení), [divok
 potoka). Čísla zdůvodňuje [rešerše](research/2026-10-27-disasters.md). Co níž není výslovně
 Martinovo (citace s datem), je návrh Clauda – Martin ho schválil v celku 27. 10. 2026
 („všechny části“). **Výjimka:** sekce Nákazy a sarančata níž (dobytčí mor, mor, sarančata) je
-**schválená Martinem 4. 12. 2026 (otázky 1–5), otázky 6–8 čekají**; plán implementace:
+**ve hře od 5. 12. 2026** (větev `feat/boats`, kód [village-contagion.md](../code/village-contagion.md)), **schválená Martinem 4. 12. 2026 (otázky 1–5), otázky 6–8 čekají na Martina** (platí doporučení); plán implementace:
 [2026-12-04-plagues.md](../superpowers/plans/2026-12-04-plagues.md).
 
 ## Proč
@@ -383,7 +383,7 @@ Martin chce skutečnou pravděpodobnost, i když je velmi vzácná – žádné 
 
 ## Nákazy a sarančata – dobytčí mor, mor, sarančata (návrh 4. 12. 2026)
 
-Stav: **schváleno Martinem 4. 12. 2026 (otázky 1–5), 6–8 čekají** (Rozhodnutí a otázky na konci
+Stav: **ve hře** (5. 12. 2026); **schváleno Martinem 4. 12. 2026 (otázky 1–5), 6–8 čekají** (Rozhodnutí a otázky na konci
 sekce; kde odpověď chybí, platí doporučení, v textu označené „návrh Clauda – čeká na Martina“).
 Plán implementace: [2026-12-04-plagues.md](../superpowers/plans/2026-12-04-plagues.md).
 Martin, 4. 12. 2026: „Pojďme udělat dobytčí mor, lidský mor i sarančata“ – dřív odložené (Cíle –
@@ -433,7 +433,7 @@ každé jde něco udělat a vesničané reagují sami.
 - **Jak se šíří:** dobytčí mor a sarančata jako **vlna přes mapy** – čistá funkce, pro celou mapu
   stejně jako počasí kraje; mor **jen s lidmi** (karavany, výpravy, návštěvy). Novinky jdou mapou
   za rok, nákazy rychleji (měřítko výš).
-- **Seed nákaz světa** na serveru (jako seed počasí mapy – ne seed světa, ten je ve veřejném kódu):
+- **Seed nákaz** na serveru, odvozený ze seedu světa (návrh Clauda – jako povodeň prázdné mapy; seed světa klient nezná, proto není potřeba nová tabulka; dřívější „ne seed světa“ padlo):
   z něj rok, odkud a kudy vlna jde. Klientovi se nikdy neposílá; hráč vidí jen to, co už je na jeho
   mapě, nebo co mu řekne zpráva.
 - **Nová ves a hájení:** dobytčí mor a sarančata jsou krajové jako počasí – platí i pro novou ves
@@ -622,6 +622,49 @@ nakažené krávy mění se stádem – uhyne 80 % toho, co ze stáda zbylo (Vlk
 4. **Jak často dobytčí mor?** (jednou za ≈ 40 let na mapu, vezme 80 % skotu) – „ok“.
 5. **Sarančata od začátku světa?** (bez novinky, do světa jednou za ≈ 50 let, na mapu jednou za
    ≈ 150 let) – „ok“.
+
+### Rozhodnutí plánu (návrh Clauda, 5. 12. 2026 – ve hře)
+
+Doplňky, které Martin neřekl a plán je potřeboval (číslování podle plánu
+[2026-12-04-plagues.md](../superpowers/plans/2026-12-04-plagues.md)); čísla v `rules-contagion.ts`.
+
+1. **Čísla** podle výš: dobytčí mor 1 : 40 let na mapu, zamoření 60 dní, úhyn 80 % skotu za 21 dní;
+   mor vlna 1 : 100 let, nemoc 14 dní, úmrtnost 35 %, zavření 30 dní; sarančata do světa 1 : 50 let,
+   na mapu 1 : 3 z těch let, nálet mezi 15. 7. a 15. 9.
+2. **Seed nákaz ze seedu světa** na serveru – oprava „ne seed světa“ výš. Odříznutý nováček
+   (sídlo bez políčka světa) nákazy nemá, dokud se nepřipojí ke světu.
+3. **Vlna moru padá náhodně** s šancí 1 : 100 každý rok – mezery se liší, dvě vlny smějí přijít i pár
+   let po sobě. Do světa ji přiveze nakažená karavana.
+4. **Dobytčí mor – vlna** vstoupí z bodu hranice, poloměr ze seedu; četnost se ladí tak, aby každá
+   mapa uvnitř hranice (střed i okraj) vyšla mezi 1 : 27 a 1 : 60 let (změřeno: střed ≈ 1 : 38,
+   okraj ≈ 1 : 44, Vlkov 1 : 53).
+5. **Dobytčí mor ve vsi:** nakazí se ohrada, která se ten den pase; nakažená nakazí ohrady do 50 m;
+   kus se zahrabe (Otázka 8 – doporučení), maso ani kůže se nepoužijí.
+6. **Skot na seně:** od příchodu vlny (den předem varování) drží ves ohrady, dokud seno stačí;
+   **ves na zamořené nebo sousední mapě skot neprodá ani nekoupí** (zjednodušení „ze zamořené
+   a sousední mapy skot nekupují“).
+7. **Mor ve vsi** začíná v domácnosti (hostitel tržního dne, návrat výpravy, kováře nebo hostů);
+   šíří se do domácností do 30 m s šancí 50 %, jinak 10 %; hájení platí (dospělí v prvních letech
+   neumírají, děti méně).
+8. **Šance nákazy vzdálených domácností** (`farChance` 0,1) vyšla z kalibrace beze změny: domy po
+   15 m ≈ 15,1 mrtvých z 45, dvorce po 60 m ≈ 4,9; úmrtnost 35 % zůstala.
+9. **Karavany a mor:** karavana o moru ve vsi ví z doslechu (jako o mýtu) a tržní den tam nedělá;
+   nese-li mor, nakazí ves a sama se nakazí v nakažené vsi.
+10. **Zpráva o moru** dojde poštou do vsí do 3 map hned druhý den – zpráva na pivo mor nenese.
+11. **Zavřená ves:** žádní kupci ani cizí výpravy a hosté, vlastní výpravy nejedou; kdo se vrátí,
+    je 30 dní doma – jí, ale nepracuje (nákazu nepřinese). Mýto karavan platí dál.
+12. **Správce** zavře ves při zprávě o moru do 3 map nebo moru ve vsi a otevře **jen ves, kterou
+    zavřel sám**, po 30 dnech bez zprávy a bez moru; ves zavřenou hráčem nechá zavřenou.
+13. **Sarančata – nálet:** sednou na mapu 2 dny před škodou; sežerou 80 % nesklizeného obilí,
+    luk a pastvy a polovinu ovoce a hroznů; sklizené před náletem zůstane.
+14. **Sarančata – líhně** (Otázka 6 – čeká na Martina, platí doporučení): po létě bez deště se
+    příští jaro líhnou; **vybíjejí je všichni dospělí napřed před ostatní prací** (jako hašení),
+    zbytek roje sedne v červenci znovu jen podílem, nejvýš tři roky za sebou.
+15. **Vývojový mód** umí vynutit dobytčí mor, mor i sarančata.
+16. **Kronika a upozornění** (mapa, dvorec, panel dílu) – bez popisků a průvodce jako 0 A.D.
+17. **Dluhy (5. 12. 2026):** sídlo, které jde do archivu uprostřed moru, rozešle jeho konec
+    sousedům (jinak by ves držela zavřenou navždy); hlouček, který opustí domovskou mapu vsi s morem,
+    mor vynese, a výjezd s morem ho přinese vsi bez moru (zavřená ves ne).
 
 ### Otázky pro Martina (podle důležitosti, po jedné)
 

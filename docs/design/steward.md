@@ -1271,6 +1271,7 @@ kód, který se pak zahřeje, stojí ≈ 3× víc než zahřátý).
   (fáze 4) – hlava rodu nad vsemi vsemi.
 - [Stěhování](migration.md) – odchod do nové vsi, víc vsí jednoho hráče.
 - [Pole](fields.md) – Pole uživí podle dnešní půdy, Hospodaření podle polohy domů, Osevní postup.
+- [Pohromy](disasters.md) – Nákazy: správce zavře ves při zprávě o moru do 3 map a otevře jen ves, kterou zavřel sám (po 30 dnech bez zprávy); ves zavřenou hráčem nechá zavřenou (ve hře od 5. 12. 2026).
 - [Pohromy](disasters.md) – záplavy, požár, pojistka zásob; [opuštěné stavby](abandonment.md).
 - Pozvánky a nástupnictví náhodou (vize) – kdy hráč přejde do vsi správce.
 

@@ -975,6 +975,7 @@ hladu po ≈ 6 letech, osetá plocha ÷ pole a zásoby ÷ potřeba po 20. roce.
 
 - **Jídlo a pole** – [fields.md](fields.md): společná pole, sklizeň podle ročních období,
   zásoby, nasycení a práce na obživu.
+- [Pohromy](disasters.md) – Nákazy (mor): nemocná domácnost, úmrtí na mor se hájením dospělých a dětí; ve hře od 5. 12. 2026.
 - **Les a dřevo**, veřejné projekty (opevnění), rod hráče a sňatky.
 
 ## Na stavitelovi

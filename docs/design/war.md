@@ -1006,6 +1006,7 @@ Z 18. 10. beze změny: skupina domů 40 m, dohled 150 m, nosnost 25 kg, ochota a
   a svolání, ochrana, vypovězení a neplnění, rozsudek pána, přehled o stromu pod sebou.
 - [Vojvodova rodina](lord.md) a [seniorát](seniorate.md) – výcvik a jeho stropy, nástupnictví po
   padlém nebo popraveném.
+- [Pohromy](disasters.md) – Nákazy: vojsko, zajatci a osadníci z nakažené vsi mor přinesou; výjezd s morem ho vynese a přinese vsi bez moru.
 - [Koně](horses.md) – jízda a výcvik koně v síle jezdce, seno.
 - [Divoká zvěř](wildlife.md) – lov rodu a oka vesničanů jako zdroj zkušenosti.
 - [Stěhování](migration.md), [obchod](trade.md), [vozy](wagons.md) – mřížka map, zemská stezka,
