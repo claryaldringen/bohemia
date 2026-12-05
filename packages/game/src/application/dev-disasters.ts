@@ -9,6 +9,7 @@ import {
   type WinterWeather,
 } from '../domain/village';
 import { cloneState } from '../domain/village/core/clone';
+import { plagueHostDwelling } from '../domain/village/disasters/plague';
 import { updateLivingVillage } from './update-village';
 import type { VillageRepository, VillageResult } from './villages';
 
@@ -19,6 +20,9 @@ import type { VillageRepository, VillageResult } from './villages';
 export const DEV_DISASTERS_ONLY = 'Pohromu jde vynutit jen ve vývojovém režimu.';
 /** Požár potřebuje obydlí, které chytí. */
 const NO_DWELLING_TO_BURN = 'Ves nemá obydlí, které by mohlo chytit.';
+
+/** Mor potřebuje domácnost, kde je někdo doma. */
+const NO_HOUSEHOLD_TO_SICKEN = 'Ve vsi není domácnost, která by mohla onemocnět.';
 
 /** Zlý rok, který jde vynutit – léto, nebo zima letošního roku. */
 export type BadYearKind =
@@ -34,12 +38,16 @@ export const BAD_YEAR_KINDS: readonly BadYearKind[] = [
 const WINTER_KINDS: ReadonlySet<BadYearKind> = new Set(['blackFrost', 'long']);
 
 /** Místní pohroma, kterou jde vynutit na zítřek. */
-export type ForcedDisasterKind = 'hail' | 'flood' | 'fire' | 'tornado';
+export type ForcedDisasterKind =
+  'hail' | 'flood' | 'fire' | 'tornado' | 'cattle-plague' | 'plague' | 'locusts';
 export const FORCED_DISASTER_KINDS: readonly ForcedDisasterKind[] = [
   'hail',
   'flood',
   'fire',
   'tornado',
+  'cattle-plague',
+  'plague',
+  'locusts',
 ];
 
 /** Vynucená povodeň – stoletá voda (návrh Clauda: zatopí nivu, stavby nad ní většinou ne). */
@@ -117,6 +125,35 @@ export function forceDisaster(
         return {
           ok: true,
           state: withOverride(state, (o) => ({ ...o, fire: { ...o.fire, [day]: dwelling.id } })),
+        };
+      }
+      // nákazy (disasters.md): dobytčí mor přijde na mapu vsi zítra (i bez `contagion`), mor
+      // postihne domácnost prvního obydlí zítra, roj sedne zítra – přebijí los i zavření vsi
+      if (input.kind === 'cattle-plague') {
+        return {
+          ok: true,
+          state: withOverride(state, (o) => ({
+            ...o,
+            cattlePlague: { ...o.cattlePlague, [day]: true },
+          })),
+        };
+      }
+      if (input.kind === 'plague') {
+        // domácnost, kde je zítra někdo doma (hostitel ze seedu – jako tržní den)
+        const household = plagueHostDwelling(state, day);
+        if (household === null) return { ok: false, reason: NO_HOUSEHOLD_TO_SICKEN };
+        return {
+          ok: true,
+          state: withOverride(state, (o) => ({
+            ...o,
+            plague: { ...o.plague, [day]: household },
+          })),
+        };
+      }
+      if (input.kind === 'locusts') {
+        return {
+          ok: true,
+          state: withOverride(state, (o) => ({ ...o, locusts: { ...o.locusts, [day]: true } })),
         };
       }
       if (input.kind === 'hail') {

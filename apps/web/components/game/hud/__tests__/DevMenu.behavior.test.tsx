@@ -67,6 +67,16 @@ it('tlačítko druhu pohromy volá stejnou akci jako dřív (zlý rok i pohroma)
   expect(onForce).toHaveBeenLastCalledWith({ kind: 'disaster', value: 'fire' });
 });
 
+it('nákazy: dobytčí mor, mor a sarančata jsou v nabídce Vynutit pohromu', () => {
+  const onForce = vi.fn();
+  menu({ pending: false, onForce });
+  act(() => buttonByText('Vývojářské menu')!.click());
+  for (const value of ['cattle-plague', 'plague', 'locusts'] as const) {
+    act(() => q(`dev-force-${value}`)!.click());
+    expect(onForce).toHaveBeenLastCalledWith({ kind: 'disaster', value });
+  }
+});
+
 it('po vynucení se nabídka zavře, až server doběhne', () => {
   const onClose = vi.fn();
   let pending = false;

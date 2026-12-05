@@ -830,7 +830,8 @@ Návrh: [disasters.md – Co hráč vidí](../design/disasters.md). Jádro a č�
   (`otherVillageDisasters` – počasí a poslední místní pohroma) se jménem vsi.
 - **Ikony** – `tools/blender/icons.py` (`drought`, `rain`, `frost`, `good-summer`, `flood`, `hail`,
   `tornado`, `protection`, `dearth`; vlastní, CC0), požár má stávající `fire`.
-- **Vývojový režim** – jedno „Vynutit pohromu“ (zlé roky i pohromy, `hud/DevMenu.tsx`) v nabídce
+- **Vývojový režim** – jedno „Vynutit pohromu“ (zlé roky, pohromy i nákazy – Dobytčí mor, Mor,
+  Sarančata, ikony zatím stávající `cow` a `dearth`; `hud/DevMenu.tsx`) v nabídce
   hry pod položkou „Vývojářské menu“ (`GameMenu`, krok `dev`, jen s `devMode`; po vynucení se nabídka
   zavře, jakmile server doběhne; Martin 14. 11. 2026). Zrychlení času zůstává u data:
   [accounts.md – dev mód](accounts.md).

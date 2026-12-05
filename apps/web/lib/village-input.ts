@@ -538,7 +538,7 @@ export function parseSkipTimeInput(value: unknown): { skip: TimeSkip } | null {
 
 /**
  * Vstup vynucení pohromy (vývojový režim – disasters.md, plán P10): `{ kind: 'year', value: druh
- * zlého roku }` nebo `{ kind: 'disaster', value: 'hail' | 'flood' | 'fire' | 'tornado' }`, jinak null.
+ * zlého roku }` nebo `{ kind: 'disaster', value: 'hail' | 'flood' | 'fire' | 'tornado' | 'cattle-plague' | 'plague' | 'locusts' }`, jinak null.
  */
 export function parseDevDisasterInput(
   value: unknown,

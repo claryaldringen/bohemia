@@ -94,6 +94,9 @@ value }`, `parseDevDisasterInput`) → use-cases `forceBadYear` / `forceDisaster
   do `disasters.override.weather[rok]` (ukáže se, až bude vidět – sucho od 1. 5.), pohroma zítřejší
   kroupy, smršť F2 (pruh a stopa přes střed vsi), stoletou vodu nebo požár prvního obydlí
   (`override.hail`, `.tornado`, `.weather[rok].flood`, `.fire`) – přebijí los i ochranu nové vsi.
+  **Nákazy** (`'cattle-plague' | 'plague' | 'locusts'`, plán nákaz úloha 13): zítřejší vlna dobytčího
+  moru na mapě vsi, mor v domácnosti, kde je zítra někdo doma (`plagueHostDwelling`), a sedící roj
+  (`override.cattlePlague`, `.plague`, `.locusts`) – fungují i ve vsi bez `contagion`.
 - **Posun času v úlohách světa** (Martin, 15. 11. 2026: „Oprav to“): worker pouští úlohy světa
   (`runWorldTasks`) se dnem světa; co patří hráči, počítá úloha v jeho dni – port `offsets`
   (`PlayerTimeDeps`, `Pick<TimeOffsetRepository, 'offsetOf'>`) v závislostech úlohy a `playerDays(deps, today)`
