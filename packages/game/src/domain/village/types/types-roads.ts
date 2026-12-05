@@ -104,6 +104,18 @@ export interface Road {
    */
   link?: true;
   /**
+   * Cesta ke stavbě se vyšlapává (building-paths.md – Pravidlo 1): id stavby (`Construction.id`),
+   * k jejímuž staveništi vede. Dokud stavba trvá, cesta je držená a ve scéně slabá stopa. Chybí =
+   * cesta nevzniká se stavbou.
+   */
+  siteId?: number;
+  /**
+   * Klíč stavby, ke které cesta vede (building-paths.md – Pravidla 1 a 3; `dwelling:<id>`,
+   * `pen:<id>`… – `villageEntrances`): dokud stavba stojí, cesta nezarůstá. Chybí = starší cesta
+   * (drží, končí-li u vchodu hotové stavby) nebo cesta jinam.
+   */
+  to?: string;
+  /**
    * Kolik délky úseku lemují stromy u cesty a jabloně (roads.md – Stromy u cesty zrychlí chůzi)
    * – podle toho je chůze i jízda vozem po úseku rychlejší (`roadTreeSpeed`). Z míst na stromy
    * a jabloní úseku, jak je alej naplánovaná; určí se s postavením nebo vylepšením cesty
