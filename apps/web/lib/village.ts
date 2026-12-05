@@ -321,9 +321,9 @@ async function viewOf(
     ...(access?.pendingDeparture ? { pendingDeparture: access.pendingDeparture } : {}),
     ...(access?.baptizable ? { baptizable: true } : {}),
     trailContinuations,
+    tollCoins: from?.tollCoins ?? 0,
     ownMaps: stewarding
       ? {}
-    tollCoins: from?.tollCoins ?? 0,
       : ownMapsAround(status.settlements, status.villages, current.settlementId),
     mapsBlocked:
       !stewarding && from && from.worldCell === null && !from.isSeat && !from.localCell
