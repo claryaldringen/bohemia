@@ -5,19 +5,16 @@ import { foundVillage } from '../../core/actions';
 import { axisDistance } from '../roads-geometry';
 import * as roadsTidy from '../roads-tidy';
 import { removeBraids, tidyRoads } from '../roads-tidy';
-import { joinedRoadsOf, updateRoads } from '../roads';
+import { joinedRoadsOf } from '../roads';
 import { withRoadsV2 } from '../roads-v2';
 import { ROAD_TREE_ID_BASE } from '../../roads/road-trees';
-import { advanceVillage } from '../../core/simulate';
-import type { Dwelling, Person, Road, RoadGrade, VillageRoads, VillageState } from '../../types';
+import type { Road, RoadGrade, VillageRoads, VillageState } from '../../types';
 import { LANDSCAPE, pathTestTerrain } from '../../__tests__/paths-fixtures';
-import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
 
 // Souběžné pevné cesty (roads.md – Úseky a rozcestí; Martin: „Takovéto cesty by vůbec neměly
 // existovat. Pokud už cesta vede tím směrem, lidé by měli použít tu, ne si prošlapat vlastní
 // souběžnou.“). Krajina testu: louka 300 × 300 m, potok z ∈ (75, 90), les x < −90.
 
-const YEAR = 365.25;
 const NOV1 = (year: number): number => dayIndexOf({ year, month: 11, day: 1 });
 const Y1 = NOV1(600);
 const LAYER = obstaclesOf(LANDSCAPE);
@@ -264,76 +261,6 @@ describe('souběžné pevné cesty se sloučí', () => {
     );
     expect(roads.map((r) => [r.id, r.grade])).toEqual([[2, 'improved']]);
   });
-});
-
-/** Ves čtyř obydlí kolem počátku – každá domácnost se čtyřmi dospělými (jako roads.test.ts). */
-function village(day: number): VillageState {
-  const s = withBuiltFirstDwelling(
-    foundVillage({ seed: 11, day: day - 400, dwellingPosition: { x: 0, z: 0, rotation: 0 } }),
-  );
-  const at = (id: number, x: number, z: number): Dwelling => ({
-    id,
-    type: 'zemnice',
-    builtDay: day - 30 * 365,
-    condition: 1,
-    position: { x, z, rotation: 0 },
-  });
-  s.dwellings = [at(1, 0, 0), at(2, 18, -4), at(3, -18, -4), at(4, 0, -22)];
-  s.people = [1, 2, 3, 4].flatMap((d) =>
-    [30, 28, 22, 20].map((years, k): Person => ({
-      id: d * 10 + k,
-      bornDay: day - Math.ceil(years * YEAR),
-      dwellingId: d,
-    })),
-  );
-  s.nextId = 100;
-  s.constructions = [];
-  s.storesKg = 20_000;
-  s.lastDay = day;
-  return s;
-}
-
-describe('souběžné pevné cesty v roční kontrole', () => {
-  it('výsledek nezávisí na kouscích dopočtu (i s JSON mezi kousky) přes 1. 11.', () => {
-    const start = village(NOV1(601) - 12);
-    updateRoads(start, Y1, LANDSCAPE, null);
-    start.roads!.roads.push(
-      road(500, [
-        [-60, -120],
-        [130, -120],
-      ]),
-      road(
-        501,
-        [
-          [-40, -150],
-          [-20, -128],
-          [110, -128],
-          [130, -150],
-        ],
-        Y1 - 365,
-      ),
-    );
-    start.roads!.labor = { from: Y1, days: 365, shares: [] };
-    const end = NOV1(601) + 9;
-    const whole = advanceVillage(start, end, LAYER, LANDSCAPE);
-    const side = whole.roads!.roads.filter((r) => r.points.every((p) => p.z <= -110));
-    for (const a of side) {
-      for (const b of side) if (a !== b) expect(alongside(a.points, b.points)).toBeLessThan(25);
-    }
-    const steps = [1, 3, 5, 2, 7];
-    let chunked = json(start);
-    for (let i = 0; chunked.lastDay < end; i++) {
-      chunked = json(
-        advanceVillage(
-          chunked,
-          Math.min(end, chunked.lastDay + steps[i % steps.length]!),
-          LAYER,
-          LANDSCAPE,
-        ),
-      );
-    }
-    expect(chunked).toEqual(json(whole));
-  }, 60_000);
 });
 
 describe('vozová cesta se napojí (paths.md – Síť, Martin 25. 10. 2026)', () => {
@@ -772,32 +699,4 @@ describe('copánek přes křižovatku (paths.md – Copánek přes křižovatku)
     weak.points.splice(2, 0, { x: 30, z: -24 }, { x: 30, z: -16 });
     expect(removeBraids(roads, [], () => [])).toBe(false);
   });
-
-  it('výsledek nezávisí na kouscích dopočtu přes 1. 11. (roční úklid)', () => {
-    const start = village(NOV1(601) - 12);
-    updateRoads(start, Y1, LANDSCAPE, null);
-    // vše upravené – úsek bez provozu tak do roka nezaroste, zmizí jen copánek
-    const extra = ring([[30, 8]], -110, 'improved').roads.map((r) => ({ ...r, id: r.id + 600 }));
-    start.roads!.roads.push(...extra);
-    start.roads!.nextId = Math.max(start.roads!.nextId, 700);
-    start.roads!.labor = { from: Y1, days: 365, shares: [] };
-    const end = NOV1(601) + 9;
-    const whole = advanceVillage(start, end, LAYER, LANDSCAPE);
-    const live = whole.roads!.roads.filter((r) => !r.abandoned).map((r) => r.id);
-    expect(live).not.toContain(620);
-    expect(live).toContain(610);
-    const steps = [1, 3, 5, 2, 7];
-    let chunked = json(start);
-    for (let i = 0; chunked.lastDay < end; i++) {
-      chunked = json(
-        advanceVillage(
-          chunked,
-          Math.min(end, chunked.lastDay + steps[i % steps.length]!),
-          LAYER,
-          LANDSCAPE,
-        ),
-      );
-    }
-    expect(chunked).toEqual(json(whole));
-  }, 60_000);
 });

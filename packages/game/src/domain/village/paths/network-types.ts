@@ -310,12 +310,6 @@ export interface PathNetworkInput {
    * dílů; stáda chodí po stálých trasách k polím.
    */
   stable?: boolean;
-  /**
-   * Vyšlapanost (`decodeWear` – wear.ts): síla pěšiny buňky nikdy neklesne pod vyšlapanost / práh
-   * cesty (od viditelné), takže se trasy slévají po vyšlapaných pěšinách (paths.md – Slévání).
-   * Chybí = žádná.
-   */
-  wear?: ReadonlyMap<number, number>;
 }
 
 /**

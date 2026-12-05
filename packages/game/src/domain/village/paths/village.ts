@@ -101,7 +101,7 @@ import { type Grid, villageGrid } from './network-grid';
 import { villageBuildings } from './network-search';
 import { storedRoutes } from './routes';
 import { roadTreeSpeed } from './walk-speed';
-import { accrueVisits, settleWear, trafficField, wearMap, wearRevisionKey } from './wear';
+import { accrueVisits } from './wear';
 
 // Pěšiny ze stavu vsi (paths.md – Pěšiny a práce): server skládá ves pro pěšiny stejně jako
 // scéna (village-view.ts – SceneVillage), spočítá stejnou síť a z ní vzdálenosti chůze dílů
@@ -522,31 +522,13 @@ const lastNetworks = new WeakMap<
   { obstacles: ObstacleLayer | null; input: string; network: PathNetwork | null }
 >();
 
-/** Vyšlapanost vsi, jak ji dopočet právě drží (`wearMap`); bez ní null. */
-function villageWear(state: VillageState): ReadonlyMap<number, number> | null {
-  const wear = state.roads?.wear;
-  return wear ? wearMap(wear) : null;
-}
-
 /**
- * Čáry pěšin vsi ze stálých tras se silou z vyšlapanosti (`routePaths`) – pro chůzi (paths.md –
- * Stálé trasy, pravidlo 5).
+ * Čáry pěšin vsi ze stálých tras (`routePaths`) – pro chůzi (paths.md – Stálé trasy, pravidlo 5).
+ * Síla 0: pěšiny dne nejsou a vyšlapanost se nesčítá (building-paths.md – Pravidlo 2); po cestě
+ * se jde rychleji jen po pevné cestě.
  */
 function villageRouteLines(state: VillageState, cellM: number): PathLine[] {
-  return routePaths(state.routes?.list ?? [], villageWear(state) ?? new Map(), cellM);
-}
-
-/**
- * Vyšlapanost do začátku dne `day` (paths.md – Vyšlapanost a vznik cesty; mutuje stav): interval
- * od posledního sčtu s provozním polem uložených tras – volá se 1. dne v měsíci a před přepočtem
- * tras (trasy se v intervalu nemění), vždy po `settleVillageRoads`. Bez vyšlapanosti nic; bez tras
- * jen dorůstá tráva.
- */
-export function settleVillageWear(state: VillageState, day: number, landscape: Landscape): void {
-  const wear = state.roads?.wear;
-  if (!wear || wear.day >= day) return;
-  const field = trafficField(state.routes ?? { key: '', list: [] }, pathCellM(landscape));
-  settleWear(wear, field, wear.day, day);
+  return routePaths(state.routes?.list ?? [], cellM);
 }
 
 /**
@@ -709,21 +691,11 @@ export function* villagePathNetworkSteps(
   obstacles: ObstacleLayer | null,
   village: PathVillage,
 ): Generator<void, PathNetwork | null, void> {
-  const wear = villageWear(state);
-  // vyšlapanost je vstup sítě (slévání tras) – patří do klíče (bez nového kódování)
-  const stored = state.roads?.wear;
   // obsazenost domácností, ohrad a jam stálé trasy nemění (`establishedVillage`) – ani klíč
-  const input = `${JSON.stringify(establishedVillage(village))}|${stored ? wearRevisionKey(stored) : ''}`;
+  const input = JSON.stringify(establishedVillage(village));
   const last = lastNetworks.get(landscape);
   if (last && last.obstacles === obstacles && last.input === input) return last.network;
-  const network = yield* computeVillageNetworkSteps(
-    state,
-    day,
-    landscape,
-    obstacles,
-    village,
-    wear,
-  );
+  const network = yield* computeVillageNetworkSteps(state, day, landscape, obstacles, village);
   lastNetworks.set(landscape, { obstacles, input, network });
   return network;
 }
@@ -735,7 +707,6 @@ function villageNetworkInput(
   landscape: Landscape,
   obstacles: ObstacleLayer | null,
   village: PathVillage,
-  wear: ReadonlyMap<number, number> | null,
 ): PathNetworkInput | null {
   const bounds = villagePathBounds(village, landscape);
   if (!bounds) return null;
@@ -747,15 +718,14 @@ function villageNetworkInput(
     village,
     terrain,
     keepRoutes: true,
-    ...(wear && wear.size > 0 ? { wear } : {}),
     ...(obstacles ? { tree: (id: number) => obstaclePosition(obstacles, id) } : {}),
   };
 }
 
 /**
  * Mřížka chodců vsi v den `day` (building-paths.md – Pravidlo 1; Chůze po síti): terén s překážkami
- * k poslednímu 1. 11. a stavby vsi jako pro hledání tras (`villageNetworkInput` + `villageGrid`),
- * bez vyšlapanosti – ceny buněk jsou skutečný čas chůze. Vrátí i ves pro pěšiny, ze které vznikla;
+ * k poslednímu 1. 11. a stavby vsi jako pro hledání tras (`villageNetworkInput` + `villageGrid`) –
+ * ceny buněk jsou skutečný čas chůze. Vrátí i ves pro pěšiny, ze které vznikla;
  * bez obydlí null.
  */
 export function villageWalkGrid(
@@ -765,7 +735,7 @@ export function villageWalkGrid(
   obstacles: ObstacleLayer | null,
   village: PathVillage = pathVillageOf(state, day, landscape),
 ): { grid: Grid; village: PathVillage } | null {
-  const input = villageNetworkInput(state, day, landscape, obstacles, village, null);
+  const input = villageNetworkInput(state, day, landscape, obstacles, village);
   if (!input) return null;
   return { grid: villageGrid(input, villageBuildings(village).all), village };
 }
@@ -776,9 +746,8 @@ function* computeVillageNetworkSteps(
   landscape: Landscape,
   obstacles: ObstacleLayer | null,
   village: PathVillage,
-  wear: ReadonlyMap<number, number> | null,
 ): Generator<void, PathNetwork | null, void> {
-  const input = villageNetworkInput(state, day, landscape, obstacles, village, wear);
+  const input = villageNetworkInput(state, day, landscape, obstacles, village);
   yield;
   // stálé trasy posledního kola se ukládají do stavu (`refreshWalkDistances`, `withRoutes`)
   return input ? yield* computeStableNetworkSteps(input) : null;
@@ -1260,7 +1229,7 @@ function reweighedList(
   const cached = known && known.key === key && known.obstacles === obstacles ? known : null;
   const input = cached
     ? { village, terrain: cached.terrain }
-    : villageNetworkInput(state, day, landscape, obstacles, village, null);
+    : villageNetworkInput(state, day, landscape, obstacles, village);
   if (!input) return list;
   const { weights, grid } = stableRouteWeights(input, cached?.grid ?? null);
   if (!cached) WEIGHT_GRIDS.set(landscape, { key, obstacles, terrain: input.terrain, grid });
@@ -1365,9 +1334,8 @@ export function* refreshWalkDistancesSteps(
     const placesKey = walkLayoutHash(routePlacesKey(state));
     const moved = routes.placesKey !== placesKey;
     if (monthly || moved) {
-      // návštěvy, stav cest a vyšlapanost do dneška ještě s dosavadními trasami a vahami (paths.md)
+      // návštěvy a stav cest do dneška ještě s dosavadními trasami a vahami (paths.md)
       settleVillageRoads(state, day, landscape);
-      settleVillageWear(state, day, landscape);
       const list = reweighRoutes(state, day, landscape, obstacles, routes.list, keyOf());
       if (list !== routes.list || moved) state.routes = { ...routes, list, placesKey };
     }
@@ -1381,10 +1349,8 @@ export function* refreshWalkDistancesSteps(
   }
   const key = keyOf();
   state.walkLayoutKey = key;
-  // návštěvy, stav cest a vyšlapanost do dneška ještě se starými trasami – nové trasy se po
-  // vyšlapanosti slévají (paths.md)
+  // návštěvy a stav cest do dneška ještě se starými trasami (paths.md)
   settleVillageRoads(state, day, landscape);
-  settleVillageWear(state, day, landscape);
   yield;
   const village = pathVillageOf(state, day, landscape);
   yield;
@@ -1425,8 +1391,8 @@ function* measureWalkDistances(
   const distanceKey = walkDistanceKey(state, closed);
   if (state.walkDistanceKey === distanceKey) return;
   const ground = villageWalkGround(landscape, village, closed);
-  // pěšiny ze stálých tras se silou z vyšlapanosti – tentýž zdroj jako scéna (paths.md – Pěšiny
-  // a práce, Stálé trasy, pravidlo 5)
+  // pěšiny ze stálých tras – tentýž zdroj jako scéna (paths.md – Pěšiny a práce, Stálé trasy,
+  // pravidlo 5)
   const lines = villageRouteLines(state, cellM);
   const graph = walkGraph(lines, {
     roads: withFloodedRoads(state.roads?.roads ?? [], closed),

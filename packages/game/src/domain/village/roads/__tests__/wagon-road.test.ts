@@ -702,9 +702,9 @@ describe('stará cesta zůstane – nepoužívaná zaroste', () => {
     // měsíčně bez držení (paths.md – Zarůstání): vyšlapaná cesta zaroste za pět let (± měsíc)
     const first = (m: number): number =>
       dayIndexOf({ year: 600 + Math.floor((10 + m) / 12), month: 1 + ((10 + m) % 12), day: 1 });
-    for (let m = 1; m <= 58; m++) roadsMonth(s, first(m), LANDSCAPE, null);
+    for (let m = 1; m <= 58; m++) roadsMonth(s, first(m), LANDSCAPE);
     expect(s.roads!.roads.some((r) => r.id === 500)).toBe(true);
-    for (let m = 59; m <= 64; m++) roadsMonth(s, first(m), LANDSCAPE, null);
+    for (let m = 59; m <= 64; m++) roadsMonth(s, first(m), LANDSCAPE);
     expect(s.chronicle).toContainEqual(expect.objectContaining({ kind: 'road-overgrown' }));
     expect(s.roads!.roads.some((r) => r.id === 500 && r.points.some((p) => p.x > 30))).toBe(false);
     // vozová cesta stojí dál (nezarůstá)

@@ -104,7 +104,7 @@ const GROUND = withFortWalk(PLAIN_GROUND, VILLAGE.fortifications);
 /** Pěšiny stálých tras testovací vsi (síť pěšin s opevněním – trasy jdou branou). */
 function villageLines(): ReturnType<typeof routePaths> {
   const network = computePathNetwork({ village: VILLAGE, terrain: TERRAIN, keepRoutes: true });
-  return routePaths(storedRoutes(network), new Map(), TERRAIN.cellM);
+  return routePaths(storedRoutes(network), TERRAIN.cellM);
 }
 
 /** Opevnění z libovolných čtverců (gates = střed úseku, ke kterému se přidá brána). */

@@ -352,9 +352,9 @@ function takeOverRoads(
 
 /**
  * Vozy převezmou vyšlapanou cestu (mutuje – wagons.md, Vyjeté cesty; Martin, 19. 10. 2026: „Pokud
- * vůz takhle vyjezdí vyšlapanou cestu, tak to vozová cesta přebije.“). Nové cesty vozy už
- * nezakládají – kudy vozy jezdit musí, tam jízdy vyšlapou pěšinu (`addCartWear`) a cesta vznikne
- * měsíčně jako každá jiná. Po bodech letošních úseků vozů nad prahem, které leží i na loňských
+ * vůz takhle vyjezdí vyšlapanou cestu, tak to vozová cesta přebije.“). Nové cesty vozy
+ * nezakládají ani nevyšlapou – cesty vznikají jen se stavbami (building-paths.md – Pravidla 1
+ * a 2; do 5. 12. 2026 jízdy vyšlapaly pěšinu a cesta vznikla měsíčně z vyšlapanosti). Po bodech letošních úseků vozů nad prahem, které leží i na loňských
  * (`CartPoint`): po vyšlapané cestě bez vozů ji převezmou (`takeOverRoads`) – i kratší kus
  * souběžně vedle ní (do PARALLEL_MIN_M).
  */

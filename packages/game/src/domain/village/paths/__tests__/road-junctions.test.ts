@@ -460,7 +460,7 @@ describe('slučování v roční kontrole', () => {
     const s = village(Y1 - 30);
     withBranch(s);
     s.roads!.wear ??= { day: Y1, cells: '', labor: [] };
-    roadsMonth(s, NOV1(601), LANDSCAPE, null);
+    roadsMonth(s, NOV1(601), LANDSCAPE);
     // zápis nese i konce cesty před zánikem (D67)
     expect(s.chronicle).toContainEqual(
       expect.objectContaining({ day: NOV1(601), kind: 'road-overgrown', roadId: 502 }),

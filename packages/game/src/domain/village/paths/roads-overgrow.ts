@@ -45,7 +45,9 @@ function mergeSegments(segments: readonly Segment[]): Segment[] {
  * živý se starým id a dnem vzniku, další s novým id), zmizelé kusy pryč. Místa na stromy a jabloně
  * jdou k nejbližšímu živému zbytku (místa zmizelého a opuštěného kusu pryč – stromy na nich stojí
  * dál), stav kusů a mokřina s brody po kusech. Konce živého zbytku u řezu jsou volné (`openEnds`,
- * `VillageRoads.cutEnds`). Vrátí id zmizelých kusů (nová id – pro kroniku).
+ * `VillageRoads.cutEnds`). Klíč stavby u začátku osy (`to`) a stopa stavby (`siteId`) přejdou na
+ * živý zbytek se začátkem osy, stavba u konce osy (`from`) na živý zbytek s koncem (building-paths.md
+ * – Pravidlo 3); zbytek odříznutý od stavby je nemá. Vrátí id zmizelých kusů (nová id – pro kroniku).
  */
 function reshapeRoad(
   roads: VillageRoads,
@@ -69,6 +71,9 @@ function reshapeRoad(
       s.a > 0 ? true : (road.openEnds?.[0] ?? false),
       s.b < length ? true : (road.openEnds?.[1] ?? false),
     ];
+    // vchod stavby leží u začátku osy, sousední stavba první cesty vsi u konce (`Road.from`)
+    const head = s.kind === 'alive' && s.a === 0;
+    const tail = s.kind === 'alive' && s.b === length;
     return {
       id: k === (heir >= 0 ? heir : 0) ? road.id : roads.nextId++,
       points,
@@ -84,6 +89,9 @@ function reshapeRoad(
       ...(road.unbridged ? { unbridged: true as const } : {}),
       ...(road.swath ? { swath: true as const } : {}),
       ...(road.cartTraffic ? { cartTraffic: [...road.cartTraffic] } : {}),
+      ...(head && road.siteId !== undefined ? { siteId: road.siteId } : {}),
+      ...(head && road.to !== undefined ? { to: road.to } : {}),
+      ...(tail && road.from !== undefined ? { from: road.from } : {}),
     };
   });
   const living = made.filter((r) => !r.abandoned);

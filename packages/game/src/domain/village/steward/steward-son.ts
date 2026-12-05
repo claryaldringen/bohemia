@@ -7,7 +7,6 @@ import { dateOfDayIndex } from '../../calendar';
 import { tileCenterWorld, type Landscape, type ObstacleLayer } from '../../landscape';
 import { deriveSeed } from '../../landscape/random';
 import { craftCoverage } from '../crafts/crafts';
-import { flushWear } from '../paths/wear';
 import { foundVillage } from '../core/actions';
 import {
   settlersOf,
@@ -371,9 +370,7 @@ export function stewardDeparture(
   const name = suggestVillageName(seed);
   const directions = stewardDirections(state, landscape);
   const direction = directions[0]?.direction;
-  // odchod stav klonuje – vyšlapanost cest napřed do stavu (jako `startStewardBuild`); akce běží
-  // na vsi dopočítané do dneška (`lastDay` uprostřed dopočtu drží den jeho začátku)
-  if (state.roads?.wear) flushWear(state.roads.wear);
+  // akce běží na vsi dopočítané do dneška (`lastDay` uprostřed dopočtu drží den jeho začátku)
   const lastDay = state.lastDay;
   // z vsi s morem ho osadníci nesou (disasters.md – Mor; plán nákaz – Úloha 11)
   const plague = villageHasPlague(state);

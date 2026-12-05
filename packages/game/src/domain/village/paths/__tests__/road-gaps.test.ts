@@ -75,38 +75,25 @@ function withGap(s: VillageState): void {
 }
 
 describe('díry mezi úseky pevných cest', () => {
-  it('díra 5 m se v roční kontrole zacelí a úseky se spojí', () => {
+  it('roční kontrola síť neuklízí – díra i odbočka 6 m od osy zůstanou', () => {
+    // do 5. 12. 2026 roční kontrola díru zacelila a odbočku napojila rozcestím (`tidyRoads`);
+    // cesty vznikají jen se stavbami a napojí se při vzniku (building-paths.md – Pravidla 1 a 2)
     const s = village(Y1 - 30);
     updateRoads(s, Y1, LANDSCAPE, null);
     withGap(s);
-    updateRoads(s, NOV1(601), LANDSCAPE, null);
-    const side = s.roads!.roads.filter((r) => r.points.every((p) => p.z === -100));
-    expect(side.map((r) => r.id)).toEqual([500]);
-    expect(side[0]!.points.map((p) => p.x)).toEqual([-60, 0, 5, 100]);
-    // konce v louce bez trasy – pás se tam nevytrácí jako u brány; stav je zkontrolovaný
-    expect(side[0]!.openEnds).toEqual([false, false]);
-  }, 60_000);
-
-  it('napojení na osu jiného úseku ho v bodě rozdělí – vznikne rozcestí', () => {
-    const s = village(Y1 - 30);
-    updateRoads(s, Y1, LANDSCAPE, null);
     s.roads!.roads.push(
-      road(500, [
+      road(502, [
         [-60, -120],
         [130, -120],
       ]),
-      // odbočka k jihu končí 6 m od osy
-      road(501, [
+      road(503, [
         [40, -126],
         [40, -200],
       ]),
     );
+    const before = json(s.roads!.roads.map((r) => ({ id: r.id, points: r.points })));
     updateRoads(s, NOV1(601), LANDSCAPE, null);
-    const roads = s.roads!.roads.filter((r) => r.points.every((p) => p.z <= -120));
-    const node = { x: 40, z: -120 };
-    const ends = roads.flatMap((r) => [r.points[0]!, r.points.at(-1)!]);
-    expect(ends.filter((p) => p.x === node.x && p.z === node.z)).toHaveLength(3);
-    expect(roads.find((r) => r.id === 501)!.points[0]).toEqual(node);
+    expect(s.roads!.roads.map((r) => ({ id: r.id, points: r.points }))).toEqual(before);
   }, 60_000);
 
   it('brána domu zůstane volným koncem, i když jde kolem jiná cesta', () => {
@@ -165,7 +152,8 @@ describe('díry mezi úseky pevných cest', () => {
     start.roads!.labor = { from: Y1, days: 365, shares: [] };
     const end = NOV1(601) + 9;
     const whole = advanceVillage(start, end, LAYER, LANDSCAPE);
-    expect(whole.roads!.roads.some((r) => r.id === 501)).toBe(false);
+    // díra zůstane – roční kontrola síť neuklízí (building-paths.md – Pravidlo 2)
+    expect(whole.roads!.roads.some((r) => r.id === 501)).toBe(true);
     const steps = [1, 3, 5, 2, 7];
     let chunked = json(start);
     for (let i = 0; chunked.lastDay < end; i++) {

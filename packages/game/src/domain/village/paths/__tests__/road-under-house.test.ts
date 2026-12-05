@@ -71,7 +71,7 @@ describe('dům postavený na starší cestě (Vlkov, úsek 4)', () => {
       },
     ];
     expect(livingInHouse(s)).toBeGreaterThan(10);
-    roadsMonth(s, monthDay(1), LANDSCAPE, null);
+    roadsMonth(s, monthDay(1), LANDSCAPE);
     const roads = s.roads!.roads;
     const abandoned = roads.filter((r) => r.abandoned);
     expect(abandoned).toHaveLength(1);
@@ -92,14 +92,14 @@ describe('dům postavený na starší cestě (Vlkov, úsek 4)', () => {
     const shape = (): string =>
       JSON.stringify([s.roads!.roads.map((r) => ({ ...r, condition: undefined })), s.trails]);
     const before = shape();
-    roadsMonth(s, monthDay(2), LANDSCAPE, null);
+    roadsMonth(s, monthDay(2), LANDSCAPE);
     expect(shape()).toBe(before);
   }, 60_000);
 
   it('vozová cesta pod polozemnicí se opustí, zemní práce zůstanou', () => {
     const s = houseOnRoad('polozemnice', 'wagon');
     const earthworks = JSON.stringify(s.roads!.earthworks ?? null);
-    roadsMonth(s, monthDay(1), LANDSCAPE, null);
+    roadsMonth(s, monthDay(1), LANDSCAPE);
     expect(s.roads!.roads.filter((r) => r.abandoned)).toHaveLength(1);
     expect(livingInHouse(s)).toBe(0);
     expect(JSON.stringify(s.roads!.earthworks ?? null)).toBe(earthworks);

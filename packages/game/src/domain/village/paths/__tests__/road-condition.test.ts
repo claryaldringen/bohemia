@@ -247,6 +247,42 @@ describe('opuštěný kus pod stavbou (paths.md – Stavba přes cestu)', () => 
     expect(JSON.stringify(roads)).toBe(before);
   });
 
+  it('rozříznutá cesta ke stavbě: `to` a `siteId` dostane zbytek se začátkem osy, `from` s koncem', () => {
+    // building-paths.md – Pravidlo 3: zbytek u vchodu drží stavba dál, zbytek u sousední stavby
+    // první cesty vsi drží ta (`Road.from`); opuštěný kus pod stavbou klíče nemá
+    const r = road(1, 'trodden', 0, 200);
+    r.to = 'dwelling:7';
+    r.from = 'pen:3';
+    r.siteId = 42;
+    const roads = roadsOf(r);
+    expect(abandonBlockedStretches(roads, [], undefined, under(70, 110))).toBe(true);
+    const at = (z: number): Road =>
+      roads.roads.find((q) => !q.abandoned && q.points.some((p) => p.z === z))!;
+    expect(at(0)).toMatchObject({ id: 1, to: 'dwelling:7', siteId: 42 });
+    expect(at(0).from).toBeUndefined();
+    expect(at(200)).toMatchObject({ from: 'pen:3' });
+    expect(at(200).to).toBeUndefined();
+    expect(at(200).siteId).toBeUndefined();
+    const abandoned = roads.roads.find((q) => q.abandoned)!;
+    expect([abandoned.to, abandoned.from, abandoned.siteId]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('zarostlý začátek cesty: zbytek u konce si nechá jen `from`', () => {
+    const r = road(1, 'trodden', 0, 200);
+    r.to = 'dwelling:7';
+    r.from = 'pen:3';
+    const full = roadFullCondition(r);
+    const roads = roadsOf(withPieces(r, (k) => (k < 4 ? 0 : full)));
+    cutDeadRoads(roads, [], undefined, 30);
+    expect(roads.roads).toHaveLength(1);
+    expect(roads.roads[0]).toMatchObject({ from: 'pen:3' });
+    expect(roads.roads[0]!.to).toBeUndefined();
+  });
+
   it('úsek hotové stezky pod stavbou se opustí, stezka vede po zbytcích ve svém směru; stezka ve stavbě ne', () => {
     // stezka jde od severu (úsek 2, z 100–140) na jih po úseku 1 – proti jeho ose (z 0 → 100)
     const north: Road = {

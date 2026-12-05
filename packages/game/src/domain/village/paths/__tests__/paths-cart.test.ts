@@ -15,7 +15,7 @@ import {
 } from '../cart';
 import { computePathNetwork, type PathVillage } from '../network';
 import { addRoadCartTrips, roadLengthM, updateRoads, villageCartRoutes } from '../roads';
-import { CART_ROUTES, CART_SPEED, WEAR } from '../../rules';
+import { CART_ROUTES, CART_SPEED } from '../../rules';
 import { wearAt, wearMap } from '../wear';
 import { advanceVillage } from '../../core/simulate';
 import type { CartKind, Dwelling, Person, Road, VillageState } from '../../types';
@@ -508,7 +508,7 @@ function withCarts(day = NOV1(600) - 30): VillageState {
 }
 
 describe('vyjeté vozové cesty (roční kontrola)', () => {
-  it('jízdy vozů vyšlapou pěšinu (cesta pak vznikne z vyšlapanosti); bez vozů nic', () => {
+  it('jízdy vozů cestu nezaloží ani nevyšlapou (building-paths.md – Pravidlo 2); bez vozů nic', () => {
     const s = withCarts();
     updateRoads(s, NOV1(600), pathLandscape(), null);
     s.roads!.wear = { day: NOV1(600), cells: '', labor: [] };
@@ -518,14 +518,12 @@ describe('vyjeté vozové cesty (roční kontrola)', () => {
       updateRoads(s, NOV1(year), pathLandscape(), null);
     };
     run(601);
-    // roční síť vozů už nové cesty nezakládá – jízdy jdou do vyšlapanosti (× WEAR.cartWeight)
+    // roční síť vozů nové cesty nezakládá; do 5. 12. 2026 jízdy šly do vyšlapanosti
+    // (× WEAR.cartWeight) – cesty teď vznikají jen se stavbami
     expect(s.roads!.roads.some((r) => r.cart)).toBe(false);
     expect(s.roads!.cartCandidates?.length).toBeGreaterThan(0);
-    const worn = [...wearMap(s.roads!.wear!).values()];
-    expect(worn.length).toBeGreaterThan(0);
-    expect(Math.max(...worn)).toBeGreaterThan(WEAR.visibleFrom);
     run(602);
-    expect(Math.max(...wearMap(s.roads!.wear!).values())).toBeGreaterThan(WEAR.extendFrom);
+    expect(wearMap(s.roads!.wear!).size).toBe(0);
     expect(s.roads!.roads.some((r) => r.cart)).toBe(false);
     // bez vozů (ani ohrady se spřežením) žádná vozová cesta ani stopa ve stavu
     const none = withCarts();
@@ -756,7 +754,7 @@ describe('vyježděná cesta – vůz přebije vyšlapanou', () => {
     expect(longestParallel(roads)).toBeLessThan(25);
   }, 60_000);
 
-  it('vozy objíždějí sad kus vedle vyšlapané cesty – cesty nepřebírají, pěšina se vyšlape po ose vozu', () => {
+  it('vozy objíždějí sad kus vedle vyšlapané cesty – cesty nepřebírají ani nezakládají', () => {
     // vyšlapaná cesta vede sadem (5 čtverců), vůz sadem neprojede – objede ho souběžně kus vedle
     const { state, route } = cartYears(
       [
@@ -785,13 +783,11 @@ describe('vyježděná cesta – vůz přebije vyšlapanou', () => {
     const beside = axisSamples(route).filter((p) => p.x > 55 && p.x < 100);
     expect(beside.length).toBeGreaterThan(5);
     expect(beside.every((p) => Math.abs(p.z + 22.5) > 5 && Math.abs(p.z + 22.5) <= 12)).toBe(true);
-    // vozy novou cestu nezakládají (vznikne z vyšlapanosti), cestu sadem nepřebírají – souběžný
-    // kus je dlouhý; jízdy kus vedle cesty vyšlapou pěšinu po ose vozů
+    // vozy novou cestu nezakládají, cestu sadem nepřebírají – souběžný kus je dlouhý (do 5. 12. 2026
+    // jízdy kus vedle cesty vyšlapaly pěšinu po ose vozů – building-paths.md, Pravidlo 2)
     const roads = state.roads!.roads;
     expect(roads.some((r) => r.cart)).toBe(false);
     expect(roads.map((r) => r.id)).toContain(50);
-    const mid = beside[Math.floor(beside.length / 2)]!;
-    expect(wearAt(wearMap(state.roads!.wear!), mid.x, mid.z)).toBeGreaterThan(0);
     // trasa vozů nezůstala bez cesty: každý její bod leží u cesty (do 12 m) nebo na vyšlapané ploše
     expect(lostRoute(state, route, 55, 100)).toBe(0);
     // vozy nezaložily souběžnou dvojici cest

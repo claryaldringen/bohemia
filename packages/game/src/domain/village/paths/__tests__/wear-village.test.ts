@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { obstaclesOf } from '../../../landscape';
 import { emptyRoads } from '../roads-form';
 import { type GridWindow } from '../network-grid';
-import { routePaths, wearStrengthAt } from '../route-paths';
+import { routePaths } from '../route-paths';
 import { encodeRoute, routeCells } from '../routes';
 import {
   addWearLabor,
@@ -240,64 +240,29 @@ describe('wearStrengths – jen nenulová políčka', () => {
 });
 
 describe('routePaths – pěšiny z tras', () => {
-  it('čáry vedou po trasách, síla je vyšlapanost / práh', () => {
+  it('čáry vedou po trasách, síla 0 (building-paths.md – Pravidlo 2)', () => {
+    // dřív síla vyšlapanost / práh – pěšiny dne nejsou, po cestě se jde rychleji jen po pevné
     const routes = [route(0, 0, 40, 300), route(20, 0, 40, 300, 'v')];
-    const none = routePaths(routes, new Map(), CELL);
-    expect(none.length).toBeGreaterThan(0);
-    for (const line of none) expect(line.strength.every((s) => s === 0)).toBe(true);
-    const wear = new Map<number, number>();
-    for (const [x, z] of routeCells(routes[0]!)) wear.set(wearCellAt(x * CELL, z * CELL), 50_000);
-    const half = routePaths(routes, wear, CELL);
-    const xs = half.flatMap((l) => l.points.map((p) => p.x));
+    const lines = routePaths(routes, CELL);
+    expect(lines.length).toBeGreaterThan(0);
+    const xs = lines.flatMap((l) => l.points.map((p) => p.x));
     expect(Math.min(...xs)).toBeCloseTo(0, 5);
     expect(Math.max(...xs)).toBeCloseTo(40 * CELL, 5);
-    for (const line of half) {
-      line.points.forEach((p, k) => {
-        expect(p.z).toBeCloseTo(0, 5);
-        expect(line.strength[k]).toBe(wearStrengthAt(wear, p.x, p.z));
-        expect(line.strength[k]).toBe(0.5);
-      });
+    for (const line of lines) {
+      line.points.forEach((p) => expect(p.z).toBeCloseTo(0, 5));
+      expect(line.strength.every((s) => s === 0)).toBe(true);
     }
     // pod 0,6 cesty za den čára není (jako u sítě)
-    expect(routePaths([route(0, 0, 40, 40)], wear, CELL)).toEqual([]);
+    expect(routePaths([route(0, 0, 40, 40)], CELL)).toEqual([]);
   });
 });
 
 describe('vyšlapanost v simulaci (s krajinou)', () => {
-  /** Ves se staveništi – práce u nich jde přes `wear.labor` po trasách k cíli. */
-  function start(): VillageState {
-    const s = village(Y1 - 200);
-    s.pens = [pen(1, { builtDay: null })];
-    return s;
-  }
-
-  it('dopočet roku po kouscích dá totéž co najednou (s prací ve vyšlapanosti)', () => {
-    const s = start();
-    const end = s.lastDay + 380;
-    const whole = advanceVillage(s, end, LAYER, LANDSCAPE);
-    const wear = whole.roads!.wear!;
-    expect(decodeWear(wear.cells).size).toBeGreaterThan(0);
-    const steps = [1, 30, 7, 61, 3, 45];
-    let chunked = json(s);
-    let worked = false;
-    for (let i = 0; chunked.lastDay < end; i++) {
-      chunked = json(
-        advanceVillage(
-          chunked,
-          Math.min(end, chunked.lastDay + steps[i % steps.length]!),
-          LAYER,
-          LANDSCAPE,
-        ),
-      );
-      worked ||= (chunked.roads?.wear?.labor.length ?? 0) > 0;
-    }
-    expect(worked).toBe(true);
-    expect(chunked).toEqual(json(whole));
-  }, 120_000);
-
-  it('vzdálenost chůze bere sílu pěšin z vyšlapanosti tras', () => {
-    const base = advanceVillage(start(), Y1 - 140, LAYER, LANDSCAPE);
-    // trasy s provozem nad prahem čáry (ves z fixtur chodí málo)
+  it('vzdálenost chůze vyšlapanost nebere (building-paths.md – Pravidlo 2)', () => {
+    // dřív: vyšlapané trasy zkracovaly chůzi (síla pěšin z vyšlapanosti)
+    const s0 = village(Y1 - 200);
+    s0.pens = [pen(1, { builtDay: null })];
+    const base = advanceVillage(s0, Y1 - 140, LAYER, LANDSCAPE);
     base.routes = { ...base.routes!, list: base.routes!.list.map((r) => ({ ...r, trips: 500 })) };
     const targets = base.routes.list.map((r) => {
       const [x, z] = routeCells(r).at(-1)!;
@@ -308,14 +273,11 @@ describe('vyšlapanost v simulaci (s krajinou)', () => {
       s.roads!.wear = { day: s.lastDay, cells: encodeWear(cells), labor: [] };
       return walkDistancesTo(s, s.lastDay, LANDSCAPE, LAYER, targets)!;
     };
-    const bare = walks(new Map());
     const cells = new Map<number, number>();
     for (const r of base.routes.list) {
       for (const [x, z] of routeCells(r)) cells.set(wearCellAt(x * CELL, z * CELL), WEAR.max);
     }
-    const trodden = walks(cells);
-    trodden.forEach((w, k) => expect(w).toBeLessThanOrEqual(bare[k]!));
-    expect(trodden.some((w, k) => w < bare[k]!)).toBe(true);
+    expect(walks(cells)).toEqual(walks(new Map()));
   }, 60_000);
 });
 

@@ -4,15 +4,14 @@ import { type GridWindow } from '../network-grid';
 import { nearAnchor, roadAnchors } from '../road-anchors';
 import { roadPieces } from '../road-condition';
 import { roadChainEnds, roadEndsNetwork } from '../road-ends';
-import { TIDY_RUNS, roadsMonth } from '../roads';
-import { accessDue } from '../roads-access';
+import { roadsMonth } from '../roads';
 import { emptyRoads, endKey, mergeRoadChains } from '../roads-form';
 import { nearestOnRoads, roadLengthM } from '../roads-geometry';
 import { splitLoops, trimStubs } from '../roads-stubs';
 import { mergeParallelRoads, removeBraids } from '../roads-tidy';
 import { type SpotContext } from '../roads-trees';
 import { encodeRoute } from '../routes';
-import { EDGE_MARGIN_M, pathCellM, trailTerrain } from '../terrain';
+import { EDGE_MARGIN_M, trailTerrain } from '../terrain';
 import { ROAD_STUB } from '../../rules';
 import type {
   Road,
@@ -470,48 +469,6 @@ function cemeteryVillage(): VillageState {
 const monthDay = (m: number): number =>
   dayIndexOf({ year: 601 + Math.floor((3 + m) / 12), month: 1 + ((3 + m) % 12), day: 1 });
 
-describe('cesty k vchodům', () => {
-  it('hřbitov s návštěvami dostane cestu do branky; bez změny tras úklid nic nedělá a nextId neroste', () => {
-    const s = cemeteryVillage();
-    const runs = TIDY_RUNS.count;
-    roadsMonth(s, monthDay(1), LANDSCAPE, null);
-    expect(TIDY_RUNS.count).toBe(runs + 1);
-    const living = s.roads!.roads.filter((r) => !r.abandoned);
-    const gate = { x: 90, z: 37.5 };
-    const access = living.find((r) =>
-      [r.points[0]!, r.points[r.points.length - 1]!].some(
-        (p) => Math.hypot(p.x - gate.x, p.z - gate.z) <= 3,
-      ),
-    );
-    expect(access).toBeDefined();
-    // cesta k brance se napojí na starou cestu rozcestím (stará se rozdělí) – křižovatka Y
-    expect(living.length).toBe(3);
-    expect(s.roads!.junctions?.map((j) => [j.shape, j.arms.length])).toEqual([['y', 3]]);
-    expect(s.chronicle.some((e) => e.kind === 'road-formed' && e.roadId === access!.id)).toBe(true);
-    const isAnchor = anchorsAt([
-      [0, 7.5],
-      [60, 71.25],
-      [90, 37.5],
-    ]);
-    expect(looseEnds(s.roads!.roads, isAnchor)).toEqual([]);
-    // vchod má cestu: `accessDue` není trvale pravdivé (jinak by úklid běžel každý měsíc)
-    expect(accessDue(s.roads!, s.routes!.list, pathCellM(LANDSCAPE))).toBe(false);
-    // 12 měsíců bez změny tras: úklid neběží, id, osy a místa na stromy beze změny
-    const snapshot = json(
-      s.roads!.roads.map((r) => ({ id: r.id, spots: r.spots, points: r.points })),
-    );
-    const nextId = s.roads!.nextId;
-    const junctions = json(s.roads!.junctions);
-    for (let m = 2; m <= 13; m++) roadsMonth(s, monthDay(m), LANDSCAPE, null);
-    expect(TIDY_RUNS.count).toBe(runs + 1);
-    expect(s.roads!.junctions).toEqual(junctions);
-    expect(s.roads!.nextId).toBe(nextId);
-    expect(
-      json(s.roads!.roads.map((r) => ({ id: r.id, spots: r.spots, points: r.points }))),
-    ).toEqual(snapshot);
-  }, 60_000);
-});
-
 describe('křižovatka se zarůstající cestou (Vlkov, Martin 1. 11. 2026)', () => {
   // Vlkov: tři vozové cesty končily v jednom bodě bez křižovatky – po jedné už nikdo nejezdil
   // (provoz pod udržovacím prahem), ramenem nebyla, ale zarůstala roky; cesty se ani nespojily.
@@ -519,7 +476,25 @@ describe('křižovatka se zarůstající cestou (Vlkov, Martin 1. 11. 2026)', ()
   // místa – kombinaci budov a křižovatek.“
   it('rameno bez provozu drží křižovatku, dokud cesta nezaroste; pak se zbylé cesty spojí', () => {
     const s = cemeteryVillage();
-    roadsMonth(s, monthDay(1), LANDSCAPE, null);
+    // cesta do branky hřbitova napojená rozcestím na starou cestu – dřív ji založil měsíční úklid
+    // (cesty k vchodům), teď vzniká se stavbou (building-paths.md – Pravidlo 1)
+    s.roads!.roads = [
+      road(1, [
+        [0, 7.5],
+        [0, 11.25],
+        [60, 11.25],
+        [60, 37.5],
+      ]),
+      road(2, [
+        [60, 37.5],
+        [60, 71.25],
+      ]),
+      road(3, [
+        [60, 37.5],
+        [90, 37.5],
+      ]),
+    ];
+    roadsMonth(s, monthDay(1), LANDSCAPE);
     expect(s.roads!.junctions?.map((j) => [j.shape, j.arms.length])).toEqual([['y', 3]]);
     const water = { x: 60, z: 71.25 };
     const toWater = s.roads!.roads.find((r) =>
@@ -528,14 +503,9 @@ describe('křižovatka se zarůstající cestou (Vlkov, Martin 1. 11. 2026)', ()
       ),
     )!;
     expect(s.roads!.junctions![0]!.arms).toContain(toWater.id);
-    // k vodě se skoro nechodí (0,1 cesty za den – pod udržovacím prahem vyšlapané cesty)
-    s.routes = {
-      ...s.routes!,
-      key: 'test-cemetery-quiet',
-      list: s.routes!.list.map((r) => (r.purpose === 'water' ? { ...r, trips: 10 } : r)),
-    };
-    roadsMonth(s, monthDay(2), LANDSCAPE, null);
-    expect(s.roads!.roads.some((r) => r.id === toWater.id)).toBe(true);
+    // k vodě nevede žádná stavba – cesta zarůstá (building-paths.md – Pravidlo 3), rameno je dál
+    roadsMonth(s, monthDay(2), LANDSCAPE);
+    expect(s.roads!.roads.find((r) => r.id === toWater.id)?.condition).toBeDefined();
     expect(s.roads!.junctions?.map((j) => [j.shape, j.arms.length])).toEqual([['y', 3]]);
     expect(s.roads!.junctions![0]!.arms).toContain(toWater.id);
     // žádná cesta nekončí na jiné cestě bez křižovatky (road-ends.ts, kind 'road')
@@ -546,7 +516,7 @@ describe('křižovatka se zarůstající cestou (Vlkov, Martin 1. 11. 2026)', ()
     // cesta k vodě zarostla (kusy na nule) – zmizí, křižovatka zanikne a zbylé dvě se spojí
     const dying = s.roads!.roads.find((r) => r.id === toWater.id)!;
     dying.condition = roadPieces(dying.points).map((p) => ({ x: p.x, z: p.z, c: 0 }));
-    roadsMonth(s, monthDay(3), LANDSCAPE, null);
+    roadsMonth(s, monthDay(3), LANDSCAPE);
     expect(s.roads!.roads.some((r) => r.id === toWater.id)).toBe(false);
     expect(s.roads!.junctions).toBeUndefined();
     expect(s.roads!.roads.filter((r) => !r.abandoned)).toHaveLength(1);

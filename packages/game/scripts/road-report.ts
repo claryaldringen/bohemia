@@ -7,9 +7,8 @@
 // Ves se načte use-casem `updateVillage` (stejné převody jako ve hře) a dopočte N let (výchozí 1).
 // Výpis: čas generování krajiny, načtení a dopočtu (ms), velikost stavu (kB), cesty po druzích
 // (počet, km), křižovatky (body, kde se potkají ≥ 3 konce úseků), pahýly (krátký úsek s volným
-// koncem), uložené trasy (počet, kB) a vyšlapanost (políčka, kB, čas sčítání `settleWear` a zápisu
-// `encodeWear` za dopočet zvlášť). Další úlohy přidají vlastní řádky. Kopii stavu
-// necommitovat (je jen ve scratchpadu).
+// koncem) a uložené trasy (počet, kB); vyšlapanost se od 5. 12. 2026 nesčítá (building-paths.md –
+// Pravidlo 2). Další úlohy přidají vlastní řádky. Kopii stavu necommitovat (je jen ve scratchpadu).
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
   generateLandscapeAttempt,
@@ -34,7 +33,6 @@ import { ROADS_MONTH_TIMING } from '../src/domain/village/paths/roads';
 import { villageBlockedAt } from '../src/domain/village/paths/village';
 import { pathCellM } from '../src/domain/village/paths/terrain';
 import { updateVillage } from '../src/application/update-village';
-import { WEAR_TIMING, decodeWear } from '../src/domain/village/paths/wear';
 import { SingleVillageRepository } from './lib/memory-villages';
 
 /** Vstup měření – stav vsi a údaje sídla, ze kterých se dá znovu vygenerovat krajina. */
@@ -86,14 +84,6 @@ export interface RoadReport {
   /** Uložené trasy (`VillageState.routes`) – počet a velikost v JSON (kB). */
   routes: number;
   routesKb: number;
-  /** Vyšlapanost (`roads.wear`) – nenulová políčka, velikost v JSON (kB). */
-  wearCells: number;
-  wearKb: number;
-  /** Čas sčítání vyšlapanosti a zápisu do stavu během dopočtu (ms) a kolikrát. */
-  settleMs: number;
-  settles: number;
-  encodeMs: number;
-  encodes: number;
 }
 
 function lengthOf(road: Road): number {
@@ -227,7 +217,6 @@ export async function roadReport(
   let t = performance.now();
   const landscape = generateLandscapeAttempt(input.landscapeSeed, input.layerVersions);
   const landscapeMs = performance.now() - t;
-  WEAR_TIMING.clock = (): number => performance.now();
   ROADS_MONTH_TIMING.clock = (): number => performance.now();
   ROADS_MONTH_TIMING.ms = 0;
   ROADS_MONTH_TIMING.runs = 0;
@@ -251,15 +240,12 @@ export async function roadReport(
   );
   const advanceMs = performance.now() - t;
   if (!done.ok) throw new Error(done.reason);
-  const { settleMs, settles, encodeMs, encodes } = WEAR_TIMING;
-  WEAR_TIMING.clock = null;
   ROADS_MONTH_TIMING.clock = null;
 
   const state = done.village.state;
   onState?.(state);
   const roads = (state.roads?.roads ?? []).filter((r) => !r.abandoned);
   const all = state.roads?.roads ?? [];
-  const wear = state.roads?.wear;
   const byGrade: RoadReport['byGrade'] = {};
   let totalM = 0;
   for (const r of roads) {
@@ -292,12 +278,6 @@ export async function roadReport(
     newIds: (state.roads?.nextId ?? 1) - (input.state.roads?.nextId ?? 1),
     routes: state.routes?.list.length ?? 0,
     routesKb: state.routes ? JSON.stringify(state.routes).length / 1024 : 0,
-    wearCells: wear ? decodeWear(wear.cells).size : 0,
-    wearKb: wear ? JSON.stringify(wear).length / 1024 : 0,
-    settleMs,
-    settles,
-    encodeMs,
-    encodes,
   };
 }
 
@@ -347,9 +327,6 @@ export function formatReport(r: RoadReport): string {
     `roadsMonth ${r.months}× ${r.monthMs.toFixed(0)} ms (Ø ${(r.monthMs / Math.max(1, r.months)).toFixed(1)} ms)`,
     `vzniklo ${r.formed} (nových id ${r.newIds})`,
     `trasy ${r.routes} (${r.routesKb.toFixed(1)} kB)`,
-    `vyšlapanost ${r.wearCells} políček (${r.wearKb.toFixed(1)} kB)`,
-    `settleWear ${r.settles}× ${r.settleMs.toFixed(0)} ms`,
-    `encodeWear ${r.encodes}× ${r.encodeMs.toFixed(0)} ms`,
   ].join(' | ');
 }
 

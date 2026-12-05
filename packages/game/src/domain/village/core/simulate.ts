@@ -31,7 +31,6 @@ import { overgrowthDay } from '../fields/overgrowth';
 import { roadsDay, roadsMonthSteps } from '../paths/roads';
 import { siteRoadsDay } from '../paths/site-roads';
 import { refreshWalkDistancesSteps } from '../paths/village';
-import { flushWear } from '../paths/wear';
 import { roadFieldsDay } from '../roads/road-fields';
 import { villageSacredOaks } from '../people/sacred';
 import { moveGrainFromCoveredPits } from '../fields/grain-pit-site';
@@ -214,8 +213,6 @@ export function* advanceVillageSteps(
   }
   next.lastDay = toDay;
   trimChronicle(next);
-  // vyšlapanost drží dopočet v paměti – do stavu ji zapíše až teď (paths.md – Výkon)
-  if (next.roads?.wear) flushWear(next.roads.wear);
   return next;
 }
 
@@ -333,10 +330,9 @@ function* routesDaySteps(
 ): Generator<void, void, void> {
   // vzdálenosti chůze dílů po pěšinách – jen když se změnilo rozložení vsi (paths.md); bez
   // krajiny (kalibrace, testy) zůstávají přímé vzdálenosti
-  // vyšlapanost a vznik cest (paths.md – Vyšlapanost a vznik cesty): 1. dne v měsíci interval se
-  // stálými trasami a z vyšlapaných čar tras nové cesty; přepočet tras ji sečte sám (před novými
-  // trasami)
-  if (landscape && date.day === 1) yield* roadsMonthSteps(state, day, landscape, obstacles);
+  // měsíční kontrola cest (building-paths.md – Pravidla 2 a 3): 1. dne v měsíci stav cest
+  // z držení, zánik kusů a křižovatky – z chůze cesty nevznikají
+  if (landscape && date.day === 1) yield* roadsMonthSteps(state, day, landscape);
   yield;
   // pevné cesty ubírají polím plochu (roads.md a fields.md – Cesta přes pole) – jen když se od
   // včerejška změnily cesty nebo čtverce polí

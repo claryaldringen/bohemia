@@ -6,6 +6,7 @@ import { villageOxen } from '../../livestock/oxen';
 import type { ChronicleEvent, VillageState } from '../../types';
 import { cattlePlagueNear, contagionMapAt, locustLanding } from '../contagion-waves';
 import { inLuckyYears } from '../../people/population';
+import { keptCattlePens } from '../cattle-plague';
 import { plagueHostDwelling } from '../plague';
 
 // Ověření nákaz na vsi jako Vlkov (plán 2026-12-04-plagues.md, Úloha 19; disasters.md – Nákazy
@@ -145,15 +146,30 @@ describe('nákazy na vsi jako Vlkov', () => {
     ] as const) {
       const forced = withOverride(world.start, { cattlePlague: { [day]: true } });
       const before = run(world.start, day - 1);
+      // den nákazy spřežení z pastvy (los vlny) a jestli ho ves ten den drží na seně – seno dostane
+      // napřed spřežení (`keptCattlePens`), držené se z pastvy nenakazí
+      const team = (before.pens ?? []).find((p) => (p.oxen?.length ?? 0) > 0)!;
+      const arrived = run(forced, day);
+      const teamDay = arrived.cattlePlague!.infectDay[team.id]!;
+      const onHay =
+        teamDay > day && keptCattlePens(run(arrived, teamDay - 1), teamDay).includes(team.id);
       const after = run(forced, day + 60);
       const event = after.chronicle.find((e) => e.kind === 'cattle-plague');
       // 5. 12. 2026: květen (seno 1,9 t) – krávy s mláďaty 7,8 → 1,2, voli 4 → 2 (za uhynulé ves
       // cvičí telata); červenec (seno 4,8 t) – skot na seně, nic neuhyne
+      // 5. 12. 2026 (bez vyšlapanosti – building-paths.md, Pravidlo 2): ves má v květnu víc sena,
+      // spřežení drží v den své nákazy na seně a voli neuhynou (dřív 4 → 2) – úhyn volů se proto
+      // posuzuje podle držení na seně, ne pevně
       if (name === 'květen') {
         expect(event).toBeDefined();
         expect(cows(after)).toBeLessThan(cows(before) * 0.3);
         expect(cows(after)).toBeGreaterThan(0);
-        expect(villageOxen(after)).toBeLessThan(villageOxen(before));
+        if (onHay) {
+          expect(villageOxen(after)).toBe(villageOxen(before));
+          expect(event?.kind === 'cattle-plague' && event.oxen).toBe(0);
+        } else {
+          expect(villageOxen(after)).toBeLessThan(villageOxen(before));
+        }
       } else {
         expect(event).toBeUndefined();
         expect(cows(after)).toBeGreaterThan(cows(before) * 0.95);

@@ -24,7 +24,6 @@ import {
 import { bufferFill, bufferKg, steadyHarvestKg, yearlyFoodNeed } from '../fields/field-food';
 import { expectedYearlyFoodNeed } from '../fields/food-outlook';
 import { waitingHouseholds } from '../people/households';
-import { flushWear } from '../paths/wear';
 import { fieldWorkPerHa } from '../core/productivity';
 import { FIELD_LIMITS, FIELD_STORES, STORAGE_LOSS_PER_YEAR } from '../rules/rules-fields';
 import { DWELLINGS } from '../rules/rules-people';
@@ -374,16 +373,13 @@ function replaceState(target: VillageState, source: VillageState): void {
 /**
  * Stavba správce (mutuje stav): `applyBuildIntent` v den správce – stejná cena předem a kontrola
  * místa jako u hráče – na vsi dopočítané do dne správce (`asOf`) – a značka `markStewardStarted` na
- * každé nové stavbě. Vyšlapanost cest se
- * napřed zapíše do stavu (`flushWear`) – akce stav klonuje a pracovní políčka by se ztratila; je to
- * totéž, co konec dopočtu po kouscích.
+ * každé nové stavbě.
  */
 export function startStewardBuild(
   state: VillageState,
   ctx: Pick<StewardContext, 'day' | 'landscape' | 'obstacles'>,
   intent: BuildIntent,
 ): StewardBuild {
-  if (state.roads?.wear) flushWear(state.roads.wear);
   const before = state.nextId;
   const lastDay = state.lastDay;
   let result;

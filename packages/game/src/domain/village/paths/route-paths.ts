@@ -1,6 +1,7 @@
-// Pěšiny z uložených tras (paths.md – Vyšlapanost a vznik cesty): čáry vedou, kudy trasy chodí,
-// síla je vyšlapanost / práh cesty. Jeden zdroj pro chůzi (`walking.ts`) i scénu – nic se
-// nepočítá znovu, jen se dekódují trasy.
+// Pěšiny z uložených tras (paths.md – Stálé trasy): čáry vedou, kudy trasy chodí, síla 0 – pěšiny
+// dne nejsou a vyšlapanost se nesčítá (building-paths.md – Pravidlo 2; do 5. 12. 2026 síla
+// z vyšlapanosti). Jeden zdroj pro chůzi (`walking.ts`) i scénu – nic se nepočítá znovu, jen se
+// dekódují trasy. Dočasně – s trasami domácností zmizí (plán cest ke stavbám – Úloha 13).
 
 import { WEAR } from '../rules/rules-roads';
 import type { StoredRoute } from '../types';
@@ -22,15 +23,11 @@ export function wearStrengthAt(wear: ReadonlyMap<number, number>, x: number, z: 
 
 /**
  * Čáry pěšin z tras (`VillageState.routes`): provoz tras po hranách buněk (cesty za den) →
- * `extractLines` jako u sítě, začátky tras (brány domů) jsou kotvy. Síla v bodě čáry je
- * vyšlapanost (`wearStrengthAt`), ne provoz – nová pěšina začíná slabě a sílí. Stáří se z tras
- * nezná (0). `cellM` – strana buňky mřížky pěšin, ve které jsou trasy uložené.
+ * `extractLines` jako u sítě, začátky tras (brány domů) jsou kotvy. Síla v každém bodě čáry je 0
+ * (building-paths.md – Pravidlo 2). Stáří se z tras nezná (0). `cellM` – strana buňky mřížky
+ * pěšin, ve které jsou trasy uložené.
  */
-export function routePaths(
-  routes: readonly StoredRoute[],
-  wear: ReadonlyMap<number, number>,
-  cellM: number,
-): PathLine[] {
+export function routePaths(routes: readonly StoredRoute[], cellM: number): PathLine[] {
   const decoded = routes.map((r) => routeCells(r));
   let minX = Infinity;
   let minZ = Infinity;
@@ -67,8 +64,6 @@ export function routePaths(
     }
   });
   const lines = extractLines(grid, { edges, edgeYears: new Float32Array(edges.length) }, anchors);
-  for (const line of lines) {
-    line.strength = line.points.map((p) => wearStrengthAt(wear, p.x, p.z));
-  }
+  for (const line of lines) line.strength = line.points.map(() => 0);
   return lines;
 }

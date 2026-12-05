@@ -301,8 +301,9 @@ export interface VillageRoads {
   /** Oprava skončila chybou – ves zůstala jako dřív a oprava se už nezkouší. Chybí = ne. */
   repairFailed?: 1;
   /**
-   * Otisk sítě po posledním měsíčním úklidu (paths.md – Síť – kotvy, pahýly a úklid): trasy
-   * (`VillageRoutes.key`) a osy úseků – bez změny se úklid nepouští. Chybí = ještě neproběhl.
+   * Otisk sítě (osy, stupně a opuštění úseků) po poslední měsíční kontrole cest (`roadsMonth` –
+   * building-paths.md, Pravidla 2 a 3): bez změny se křižovatky nesrovnávají. Do 5. 12. 2026 otisk
+   * po měsíčním úklidu (paths.md – Síť – kotvy, pahýly a úklid). Chybí = ještě neproběhla.
    */
   tidyKey?: number;
   /**
@@ -330,7 +331,11 @@ export interface VillageRoads {
    * i bez cesty (úvoz je v krajině). Chybí = žádné.
    */
   earthworks?: RoadEarthwork[];
-  /** Vyšlapanost (paths.md – Vyšlapanost a vznik cesty); chybí = ještě se nesčítá. */
+  /**
+   * Vyšlapanost (paths.md – Vyšlapanost a vznik cesty). Od 5. 12. 2026 se v simulaci nesčítá
+   * (building-paths.md – Pravidlo 2) – nová ves ji má prázdnou (den sčtu cest), mění ji jen
+   * jednorázová přestavba sítě. Chybí = starší ves před převodem.
+   */
   wear?: RoadWear;
   /**
    * Křižovatky (paths.md – Křižovatky) – samostatné objekty v uzlech, kde se potkají 3–5 cest. Chybí = žádné (zapojí je Úloha 9b plánu cest v2).

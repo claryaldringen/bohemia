@@ -1,11 +1,11 @@
 // Pevné cesty (docs/design/roads.md – Dvě vrstvy cest, Stromy u pevných cest). Simulace vsi
-// sčítá práci dne po místech a jednou za rok (1. 11.) spočítá stejnou funkcí jako pěšiny dne
-// kontrolu cest (provoz tras, zarůstání, převzetí vozy; síť pěšin se nepočítá). Cesta vzniká
-// měsíčně z vyšlapanosti (`roadsMonth` – paths.md, Vyšlapanost a vznik cesty): uloží se její osa
-// a od té doby se nehýbe – nové trasy se k ní přimknou (sleva v síti). Nepoužívaná vyšlapaná cesta
-// zaroste. U cesty se při vzniku určí místa na stromy; na volném místě se strom uchytí náhodou ze
-// seedu vsi a roku, roste z keře a stojí, dokud neodumře. Vše je deterministické (jen přesná
-// aritmetika – soubor hlídá ESLint jako síť pěšin).
+// sčítá práci dne po místech a jednou za rok (1. 11.) spočítá kontrolu cest (provoz tras,
+// převzetí vozy, stromy; síť pěšin se nepočítá). Cesta vzniká jen se stavbou (`site-roads.ts` –
+// building-paths.md, Pravidlo 1), z chůze ne (Pravidlo 2); měsíční kontrola (`roadsMonth`) sečte
+// stav cest z držení a ukončí zarostlé kusy a kusy pod stavbou (Pravidlo 3). U cesty se při vzniku
+// určí místa na stromy; na volném místě se strom uchytí náhodou ze seedu vsi a roku, roste z keře
+// a stojí, dokud neodumře. Vše je deterministické (jen přesná aritmetika – soubor hlídá ESLint jako
+// síť pěšin).
 
 import { dateOfDayIndex } from '../../calendar';
 import { type Landscape, type ObstacleLayer } from '../../landscape';
@@ -73,14 +73,8 @@ import { inBuilding } from './network-grid';
 import { villageBuildings } from './network-search';
 import { type PathVillage } from './network-types';
 import { villageEntrances } from './building-entrances';
-import {
-  fenceLayoutKey,
-  pathVillageOf,
-  settleVillageRoads,
-  settleVillageWear,
-  villageBlockedAt,
-} from './village';
-import { type TrafficField, addCartWear, addWearLabor, trafficField, wearMap } from './wear';
+import { fenceLayoutKey, pathVillageOf, settleVillageRoads, villageBlockedAt } from './village';
+import { type TrafficField, settleWear, trafficField, wearMap } from './wear';
 import { villageCemeteries } from '../buildings/cemetery';
 import { visitKey } from '../buildings/abandonment';
 
@@ -104,9 +98,10 @@ export function roadsDay(
 ): ReadonlyMap<string, number> | null {
   if (!landscape) return null;
   const roads = (state.roads ??= emptyRoads(day));
-  // vyšlapanost (paths.md – Vyšlapanost a vznik cesty) – nová ves od dneška od nuly, starší ves
-  // ji dostane při načtení (`withWearSeed`)
-  const wear = (roads.wear ??= { day, cells: '', labor: [], cellM: WEAR.cellM });
+  // vyšlapanost se nesčítá (building-paths.md – Pravidlo 2) – prázdná nové vsi drží jen den sčtu
+  // cest (`settleVillageRoads`); bez ní by ji při načtení založil převod `withWearSeed` a dopočet
+  // s načítáním by se lišil od dopočtu vcelku
+  roads.wear ??= { day, cells: '', labor: [], cellM: WEAR.cellM };
   let visits: ReadonlyMap<string, number> | null = null;
   if (isRoadYearDay(day) && roads.labor.from < day) {
     const changes = obstacleChangesAt(state, day);
@@ -116,7 +111,6 @@ export function roadsDay(
     roads.labor = { from: day, days: 0, shares: [] };
   }
   addRoadLabor(roads, state.labor, day);
-  addWearLabor(wear, state.labor, day);
   return visits;
 }
 
@@ -290,66 +284,88 @@ function monthLayoutOf(state: VillageState, landscape: Landscape, day: number): 
   };
 }
 
-/** Konce, kde smí cesta končit (kotvy z tras) – bez tras žádné. */
-function annualTermini(
-  state: VillageState,
-  landscape: Landscape,
-  day: number,
-): (p: RoadPoint) => boolean {
-  const routes = state.routes;
-  if (!routes || routes.list.length === 0) return () => false;
-  return anchorTermini(
-    monthRoutes(
-      routes,
-      landscape,
-      pathCellM(landscape),
-      fencesOf(state, villageOnce(state, day, landscape)),
-    ).anchors,
-  );
-}
-
 /**
- * Měsíční kontrola pevných cest 1. dne v měsíci (paths.md – Vyšlapanost a vznik cesty; mutuje
- * stav – volá simulace na začátku dne): návštěvy a stav cest do dneška (`settleVillageRoads`),
- * vyšlapanost (`settleVillageWear`), z vyšlapaných
- * čar tras nové cesty od kotvy ke kotvě a po vzniku úklid sítě (`formRoadsKept`), kronika
- * `road-formed`; pak měsíční úklid – pahýly a cesty k vchodům (`tidyMonth`), jen když se změnily
- * trasy nebo cesty, a křižovatky (`updateJunctions`). Jiné dny nic; bez změny jen sečte vyšlapanost (kontext míst na stromy se
- * nestaví).
+ * Měsíční kontrola pevných cest 1. dne v měsíci (building-paths.md – Pravidla 2 a 3; mutuje stav –
+ * volá simulace na začátku dne): návštěvy a stav cest do dneška (`settleVillageRoads`), zarostlé
+ * kusy pryč a falešná rozcestí spojená (`cutDeadRoads`, `mergeRoadChains`), kusy pod hotovou stavbou
+ * opuštěné (`abandonBlockedStretches`) a křižovatky (`refreshJunctions`), když se síť od minulé
+ * kontroly změnila (`VillageRoads.tidyKey`). Z chůze cesty nevznikají a síť se neuklízí (dřív
+ * vyšlapanost, vznik cest z ní a měsíční úklid – do 5. 12. 2026). Jiné dny nic.
  */
-export function roadsMonth(
-  state: VillageState,
-  day: number,
-  landscape: Landscape,
-  obstacles: ObstacleLayer | null,
-): void {
-  const steps = roadsMonthSteps(state, day, landscape, obstacles);
+export function roadsMonth(state: VillageState, day: number, landscape: Landscape): void {
+  const steps = roadsMonthSteps(state, day, landscape);
   for (;;) {
     if (steps.next().done) return;
   }
 }
 
 /**
- * `roadsMonth` po krocích: zastaví se mezi sčítáním vyšlapanosti, zánikem cest, vznikem cest
- * a úklidem, aby volající mohl dát přestávku (server – dlouhý dopočet neblokuje ostatní
- * požadavky). Výsledek je týž.
+ * `roadsMonth` po krocích: zastaví se mezi sčtem, zánikem cest a křižovatkami, aby volající mohl
+ * dát přestávku (server – dlouhý dopočet neblokuje ostatní požadavky). Výsledek je týž.
  */
 export function* roadsMonthSteps(
   state: VillageState,
   day: number,
   landscape: Landscape,
-  obstacles: ObstacleLayer | null,
 ): Generator<void, void, void> {
   if (dateOfDayIndex(day).day !== 1) return;
   const clock = ROADS_MONTH_TIMING.clock;
   if (!clock) {
-    yield* roadsMonthRunSteps(state, day, landscape, obstacles);
+    yield* roadsCheckSteps(state, day, landscape);
     return;
   }
   const t0 = clock();
-  yield* roadsMonthRunSteps(state, day, landscape, obstacles);
+  yield* roadsCheckSteps(state, day, landscape);
   ROADS_MONTH_TIMING.ms += clock() - t0;
   ROADS_MONTH_TIMING.runs++;
+}
+
+/** Měsíční kontrola cest (`roadsMonthSteps`) bez ohledu na datum. */
+function* roadsCheckSteps(
+  state: VillageState,
+  day: number,
+  landscape: Landscape,
+): Generator<void, void, void> {
+  // návštěvy a stav cest z držení (building-paths.md – Pravidlo 3)
+  settleVillageRoads(state, day, landscape);
+  yield;
+  const roads = state.roads;
+  if (!roads || roads.roads.length === 0) return;
+  cutRoads(state, roads, day, landscape);
+  yield;
+  // křižovatky jen po změně sítě – cestu mění i hráč (vylepšení), zemská stezka a vozy
+  const key = networkKey(roads);
+  if (roads.tidyKey === key) return;
+  refreshJunctions(state, day, landscape);
+  roads.tidyKey = networkKey(roads);
+}
+
+/**
+ * Zánik kusů cest (mutuje): kusy na nule pryč (kronika – D67) a po nich spojení falešných rozcestí
+ * (odbočka zarostla), kus pod hotovou stavbou opuštěný (paths.md – Stavba přes cestu).
+ */
+function cutRoads(
+  state: VillageState,
+  roads: VillageRoads,
+  day: number,
+  landscape: Landscape,
+): void {
+  // konce zarůstající či opuštěné cesty pro kroniku (D67) – síť konců jen, když je třeba
+  let net: RoadEndsNetwork | null = null;
+  const noteOf = (roadId: number): OvergrownNote =>
+    overgrownRoadNote(state, (net ??= roadEndsNetwork(state, landscape)), roadId);
+  const gone = cutDeadRoads(roads, state.constructions, state.trails, day, noteOf);
+  state.chronicle.push(...gone);
+  // odbočka zarostla – falešné rozcestí se spojí
+  if (gone.length > 0) {
+    mergeRoadChains(roads, state.constructions, state.trails);
+    // slučování může pole úseků nahradit – síť konců pro opuštěné kusy znovu
+    net = null;
+  }
+  if (roads.roads.some((r) => !r.abandoned)) {
+    const blocked = villageBlockedAt(state, day, landscape);
+    if (blocked) abandonBlockedStretches(roads, state.constructions, state.trails, blocked, noteOf);
+  }
 }
 
 /**
@@ -362,13 +378,18 @@ export const ROADS_MONTH_TIMING: { clock: (() => number) | null; ms: number; run
   runs: 0,
 };
 
+/**
+ * Průchod jednorázové přestavby sítě (`rebuildRoadsPass`; paths.md – Jednorázová přestavba sítě):
+ * měsíční kontrola, jak běžela do 5. 12. 2026 – vyšlapanost, vznik cest z ní a měsíční úklid.
+ * Simulace ji nevolá (`roadsMonthSteps`); zmizí s úklidem mrtvého kódu (plán cest ke stavbám –
+ * Úloha 7).
+ */
 function roadsMonthRun(
   state: VillageState,
   day: number,
   landscape: Landscape,
   obstacles: ObstacleLayer | null,
-  /** Jen přestavba sítě (`rebuildRoadsPass`). */
-  rebuild?: RebuildHints,
+  rebuild: RebuildHints,
 ): void {
   const steps = roadsMonthRunSteps(state, day, landscape, obstacles, rebuild);
   for (;;) {
@@ -381,8 +402,7 @@ function* roadsMonthRunSteps(
   day: number,
   landscape: Landscape,
   obstacles: ObstacleLayer | null,
-  /** Jen přestavba sítě (`rebuildRoadsPass`). */
-  rebuild?: RebuildHints,
+  rebuild: RebuildHints,
 ): Generator<void, void, void> {
   // od tohoto zápisu kroniky dostanou vzniklé cesty konce a roky chůze (`noteFormedRoads`);
   // cesty z vyšlapanosti zvlášť – roky chůze nejvýš doba vyšlapání při 2 cestách denně (D93)
@@ -390,31 +410,12 @@ function* roadsMonthRunSteps(
   const trodden = new Set<number>();
   // návštěvy a stav cest z držení (building-paths.md – Pravidlo 3), pak vyšlapanost
   settleVillageRoads(state, day, landscape);
-  settleVillageWear(state, day, landscape);
+  settleRebuildWear(state, day, landscape);
   yield;
   const roads = state.roads;
   // zánik: kusy na nule pryč, kus pod hotovou stavbou opuštěný – napřed, aby souběžnost se starou
   // cestou zmizela dřív, než z vyšlapané objížďky vznikne cesta (paths.md – Stavba přes cestu)
-  if (roads && roads.roads.length > 0) {
-    // konce zarůstající či opuštěné cesty pro kroniku (D67) – síť konců jen, když je třeba
-    let net: RoadEndsNetwork | null = null;
-    const noteOf = (roadId: number): OvergrownNote =>
-      overgrownRoadNote(state, (net ??= roadEndsNetwork(state, landscape)), roadId);
-    const gone = cutDeadRoads(roads, state.constructions, state.trails, day, noteOf);
-    state.chronicle.push(...gone);
-    // odbočka zarostla – falešné rozcestí se spojí
-    if (gone.length > 0) {
-      mergeRoadChains(roads, state.constructions, state.trails);
-      // slučování může pole úseků nahradit – síť konců pro opuštěné kusy znovu
-      net = null;
-    }
-    if (roads.roads.some((r) => !r.abandoned)) {
-      const blocked = villageBlockedAt(state, day, landscape);
-      if (blocked) {
-        abandonBlockedStretches(roads, state.constructions, state.trails, blocked, noteOf);
-      }
-    }
-  }
+  if (roads && roads.roads.length > 0) cutRoads(state, roads, day, landscape);
   yield;
   const routes = state.routes;
   if (!state.roads || !routes || routes.list.length === 0) return;
@@ -491,13 +492,25 @@ function* roadsMonthRunSteps(
       entrances,
       fences: layout.fences.outlines,
       landscape,
-      ...(rebuild ? { rebuild } : {}),
+      rebuild,
     },
     baseOf,
     fieldOf,
   );
   // konce cesty hráče až po úklidu a křižovatkách měsíce – jako je hráč uvidí v panelu cesty
   noteFormedRoads(state, landscape, chronicleFrom, day, trodden);
+}
+
+/**
+ * Vyšlapanost do začátku dne `day` pro přestavbu sítě (paths.md – Vyšlapanost a vznik cesty;
+ * mutuje): interval od posledního sčtu s provozním polem uložených tras, po `settleVillageRoads`.
+ * Bez vyšlapanosti nic. Simulace vyšlapanost nesčítá (building-paths.md – Pravidlo 2).
+ */
+function settleRebuildWear(state: VillageState, day: number, landscape: Landscape): void {
+  const wear = state.roads?.wear;
+  if (!wear || wear.day >= day) return;
+  const field = trafficField(state.routes ?? { key: '', list: [] }, pathCellM(landscape));
+  settleWear(wear, field, wear.day, day);
 }
 
 /**
@@ -1013,7 +1026,7 @@ export function addRoadLabor(roads: VillageRoads, labor: LaborDay | undefined, d
 
 /**
  * Roční kontrola pevných cest v den `day` (1. 11.; mutuje stav): provoz cest za uplynulý rok,
- * zarůstání, vyježděné cesty (cesty pěších vznikají měsíčně – `roadsMonth`) a stromy u cest
+ * vyježděné cesty (cesty pěších vznikají se stavbami – `site-roads.ts`) a stromy u cest
  * (konec pařezů, odstraněné stavbou, uchycení nových). Vrátí události kroniky.
  * `precomputed` – změny překážek, které už volající spočítal ze stejného stavu
  * (`roadsDay`).
@@ -1050,8 +1063,6 @@ export function updateRoads(
       // úseky z doby před mokřinou a brody (fáze 1) si je doplní
       road.ground ??= roadGroundOf(road.points, terrain);
     }
-    // jízdy vozů vyšlapou pěšinu jako chůze (jednou za rok; cesta pak vznikne z vyšlapanosti)
-    if (cart && roads.wear) addCartWear(roads.wear, cart.traffic, Math.max(1, roads.labor.days));
     markCartRoads(roads);
     const layout = monthLayoutOf(state, landscape, day);
     const context: SpotContext = {
@@ -1078,16 +1089,8 @@ export function updateRoads(
     } else {
       delete roads.cartCandidates;
     }
-    // díry: volný konec kus od jiného úseku (ne u brány ani cíle) se k němu napojí; falešná
-    // rozcestí (odbočka zarostla, nová cesta navázala na konec jiné) – úseky se spojí
-    tidyRoads(
-      roads,
-      state.constructions,
-      annualTermini(state, landscape, day),
-      context,
-      undefined,
-      state.trails,
-    );
+    // úklid sítě (díry, falešná rozcestí) a vyšlapání pěšiny jízdami vozů tu byly do 5. 12. 2026 –
+    // cesty vznikají jen se stavbami (building-paths.md – Pravidla 1 a 2)
   }
   // stromy: pařez zmizel, nebo strom odstranila stavba – místo je volné
   const removed = new Set(changes.removed);
