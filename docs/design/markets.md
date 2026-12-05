@@ -369,8 +369,9 @@ dál podle pravidel níž.
 - **Tempo výprav** (Martin 5. 12. 2026: „zpomal je na tempo výprav“ – na otázku, zda karavany
   a obchodní výpravy zpomalit na tempo výpravy, kterou hráč posílá po mapě): karavana jede mapou
   tempem pochodu výpravy ([výjezd vojvody](lord-control.md) – Pohyb; po stezce rychleji jako
-  výprava po cestě) – ≈ 4–6 herních dní na mapu místo dne. Obchodní výprava vsi na trh – čeká na
-  potvrzení, protože ruší „ráno tam, večer zpět“ k sousedovi (Rozhodnutí plánu 2, bod 2).
+  výprava po cestě) – ≈ 4–6 herních dní na mapu místo dne. Obchodní výprava vsi na trh taky (Martin 5. 12.
+  2026: „ano“ – na otázku, zda zpomalit i ji, i když to ruší „ráno tam, večer zpět“ k sousedovi
+  z Rozhodnutí plánu 2, bod 2): dny cesty tam i zpět podle tempa pochodu výpravy po mapách cesty.
 
 - **Dálkově přes mnoho úseků** (Martin 4. 12. 2026 na „jezdí karavana jen svůj úsek mezi dvěma
   rozcestími, nebo dálkově přes mnoho úseků?“: „Dálkově přes mnoho úseků“).
