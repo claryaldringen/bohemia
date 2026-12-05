@@ -12,7 +12,6 @@ import { formatAnimals, formatInteger } from './village-format';
 import { ironTripWho, productList, type VillageView } from './village-view';
 import {
   CATTLE_PLAGUE_NOTICE,
-  CONTAGION_ICONS,
   LOCUST_HATCHING_NOTICE,
   disasterNotices,
   weatherNotices,
@@ -203,8 +202,6 @@ export interface VillageNotice {
   /** info = zpráva, warn = problém. */
   tone: 'info' | 'warn';
   text: string;
-  /** Ikona před textem řádku (kupci, otroci, vyrýžovaný náplav); jinak žádná. */
-  icon?: string;
 }
 
 /**
@@ -466,7 +463,6 @@ function ownNotices(previous: VillageView, next: VillageView): VillageNotice[] {
         kind: 'plague-news',
         tone: 'warn',
         text: `Mor ${inVillage(news.name)}`,
-        icon: CONTAGION_ICONS.plague,
       });
     }
   }
@@ -483,7 +479,6 @@ function ownNotices(previous: VillageView, next: VillageView): VillageNotice[] {
       kind: 'merchants-arrived',
       tone: 'info',
       text: 'Kupci přijeli',
-      icon: '/icons/resources/merchants.png',
     });
   }
   // pohromy z kroniky – kroupy, povodeň, požár (hoří / vyhořel dům), smršť (disasters.md)
@@ -648,7 +643,6 @@ const CHRONICLE_NOTICES: Partial<
           kind: 'led-settled',
           tone: 'info',
           text: `Z tažení přivedli otroky${(entry.free ?? 0) > 0 ? ' a křesťany' : ''}`,
-          icon: '/icons/resources/slave.png',
         }
       : { kind: 'led-settled', tone: 'info', text: 'Z tažení přivedli křesťany' },
   // vozy od tesaře (wagons.md – Vůz)
@@ -664,13 +658,11 @@ const CHRONICLE_NOTICES: Partial<
           kind: 'placer-exhausted',
           tone: 'info',
           text: 'Náplav je vyrýžovaný',
-          icon: '/icons/resources/gold.png',
         }
       : {
           kind: 'placers-exhausted',
           tone: 'warn',
           text: 'Náplavy jsou vyrýžované',
-          icon: '/icons/resources/gold.png',
         },
   // kování vozů (wagons.md) – jen fakt: kdo šel a kam, kdo přinesl
   'iron-trip': (entry) => ({

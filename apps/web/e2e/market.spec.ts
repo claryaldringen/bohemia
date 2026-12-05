@@ -191,10 +191,6 @@ test('kupci u stezky – den příjezdu, upozornění a objednávka zbroje', asy
   await pollVillage(page);
   const notice = page.getByTestId('village-notice').filter({ hasText: 'Kupci přijeli' });
   await expect(notice).toBeVisible({ timeout: 30_000 });
-  await expect(notice.getByTestId('village-notice-icon')).toHaveAttribute(
-    'src',
-    '/icons/resources/merchants.png',
-  );
   await expect(merchants).toHaveText('0');
   await expect(tooltip.filter({ hasText: 'Kupci' })).toHaveText(
     `Kupci jsou dnes ve vsi – ${trade}`,

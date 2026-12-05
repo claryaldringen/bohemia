@@ -831,7 +831,7 @@ Návrh: [disasters.md – Co hráč vidí](../design/disasters.md). Jádro a č�
   povodeň na mapě, dlouhá zima podle sněhu, sucho a holomráz ukáže scéna) – `VillageView.weather`
   (`weatherView`: jen neobvyklé a už vidět, `revealedWeather` – 30. 4. sucho chybí; povodeň,
   dokud ve vsi leží voda a bahno, `FLOOD_SCENE_DAYS`) slouží upozorněním a kronice
-  (`WEATHER_ICONS` – ikony upozornění).
+  (`WEATHER_ICONS` – ikony řádků ztrát dílu; upozornění jsou jen text).
 - **Panel dílu** – `VillageFieldPart.protection` (`partProtectionView`: zeleň po stupních 0–4,
   `water`, `lowland`, `raised`, `slope`; díl bez údaje typická zeleň; ves bez počasí kraje nic)
   → ikona `protection` s číslem, popisek `protectionLabel`. `VillageFieldPart.losses`
@@ -1342,7 +1342,7 @@ Mor, dobytčí mor a sarančata ve webu; scéna je v `scene-village.md` (Mor a d
   / „Otevřít ves“, právo `war` (zašedne s důvodem). Cesta `onSetClosed` → `villageCommands` →
   server action `setVillageClosed { villageId, closed }` (`ManorActions` v `selection/dwelling.tsx`,
   `SelectionPanel.tsx`).
-- **Upozornění** (`village-notices.ts`, `disasters-view.ts`; všechna s ikonou z `public/icons/resources`):
+- **Upozornění** (`village-notices.ts`, `disasters-view.ts`; jen text, bez ikon – Martin 5. 12. 2026):
   trvalá „Dobytčí mor“ (`view.cattlePlague`) a „Líhnou se sarančata“ (`scene.locusts.hatching`), ohlásí se
   jednou, když vzniknou; z kroniky „Mor!“, „Dobytčí mor v ohradě“ (první uhynulý kus za vlnu),
   „Sarančata“; „Mor v Lhotě“ (`plagueNews` – za každou ves, když zpráva nově dojde, mimo
@@ -1517,7 +1517,7 @@ Mor, dobytčí mor a sarančata ve webu; scéna je v `scene-village.md` (Mor a d
   e2e začíná rokem 500), šperkař bez zámku; ves s `gold: 84.5` a `jewelleryG: 30` ukáže `wares-gold` „84,5“
   a `wares-jewellery` „30“ a panel Trh má zlato v „Dáš“ s krokem 10 (`market-give-gold-plus`). Počet
   tlačítek nabídky staveb v `village.spec.ts` je 16 (tři dílny zlata).
-- **Upozornění** „Kupci přijeli“ s ikonou kupců (`VillageNotice.icon`, `lib/village-notices.ts`): za každý
+- **Upozornění** „Kupci přijeli“ (jen text, `lib/village-notices.ts`): za každý
   příjezd – `merchantsArrived` je novější než v minulém pohledu.
 - **Kronika** (`lib/village-view-chronicle.ts`): `merchants-arrived` „Přijeli kupci z daleka – prodávají …,
   kupují …“ (`goodsNames`); v `market-held` a `market-returned` jsou mince zvlášť („zaplatila 4 mince“,
@@ -1662,8 +1662,7 @@ a jediná věta jsou v `lib/premium-view.ts` (`PREMIUM_TEXTS`, `PREMIUM_ASSET_TE
 (`PREMIUM` – ikony assetů jsou ikony dřívějších typů).
 
 - **Představení:** `usePremiumIntro` po připravení scény jednou za načtení pošle `premiumIntroNotice`
-  (sídlo s `landscape.premium`, ves ještě není) do `NoticeLines` – řádek `premium-intro` s ikonou
-  (`NoticeLine.icon`, `village-notice-icon`), mizí po `NOTICE_MS`.
+  (sídlo s `landscape.premium`, ves ještě není) do `NoticeLines` – řádek `premium-intro` (jen text, bez ikony), mizí po `NOTICE_MS`.
 - **Výběr prvku:** cíl `{ kind: 'premium-site', source, site, index }` (`village-picking.ts`) z
   `pickPremiumSite` (`lib/scene/premium-picking.ts` – obrys, osa prvku do `LINE_PICK_M`, bod do
   `POINT_PICK_M`; plochy kolem vsi jen u bodu, brtě u úlů; řeka a stezka ne). `source`

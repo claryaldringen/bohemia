@@ -1118,7 +1118,6 @@ describe('rýžování (gold.md – Pravidla 1)', () => {
         kind: 'placer-exhausted',
         tone: 'info',
         text: 'Náplav je vyrýžovaný',
-        icon: '/icons/resources/gold.png',
       },
     ]);
     // předposlední a poslední náplav v jednom kroku – varování dřívější zpráva nezakryje
@@ -1132,7 +1131,6 @@ describe('rýžování (gold.md – Pravidla 1)', () => {
         kind: 'placers-exhausted',
         tone: 'warn',
         text: 'Náplavy jsou vyrýžované',
-        icon: '/icons/resources/gold.png',
       },
     ]);
     for (const n of [...one, ...last]) expect(n.text).not.toMatch(/\d/);
@@ -1197,7 +1195,6 @@ describe('kupci přijeli (markets.md – Rozhodnutí plánu 4, bod 5)', () => {
     kind: 'merchants-arrived',
     tone: 'info',
     text: 'Kupci přijeli',
-    icon: '/icons/resources/merchants.png',
   };
 
   it('za každý příjezd – nový den posledního příjezdu, i druhý v témže roce', () => {
@@ -1219,13 +1216,12 @@ describe('odvedení z tažení (markets.md – Rozhodnutí plánu 5, bod 1)', ()
       chronicle: [{ day: 1002, kind: 'led-settled', slaves, free, dateLabel: '', text: '' }],
     });
 
-  it('otroci s ikonou otroka (i s křesťany celá věta), jen křesťané bez ikony', () => {
+  it('otroci (i s křesťany celá věta), jen křesťané', () => {
     expect(newNotices(view({ dayIndex: 1000 }), after(2, 0))).toEqual([
       {
         kind: 'led-settled',
         tone: 'info',
         text: 'Z tažení přivedli otroky',
-        icon: '/icons/resources/slave.png',
       },
     ]);
     expect(newNotices(view({ dayIndex: 1000 }), after(2, 1))).toEqual([
@@ -1233,7 +1229,6 @@ describe('odvedení z tažení (markets.md – Rozhodnutí plánu 5, bod 1)', ()
         kind: 'led-settled',
         tone: 'info',
         text: 'Z tažení přivedli otroky a křesťany',
-        icon: '/icons/resources/slave.png',
       },
     ]);
     expect(newNotices(view({ dayIndex: 1000 }), after(0, 2))).toEqual([

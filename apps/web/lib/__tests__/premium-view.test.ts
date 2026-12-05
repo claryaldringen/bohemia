@@ -3,7 +3,6 @@ import { PREMIUM_ASSETS, PREMIUM_TYPES } from '@bohemia/game';
 import {
   PREMIUM_ASSET_TEXTS,
   PREMIUM_TEXTS,
-  premiumIcon,
   premiumIntroNotice,
   premiumIntroText,
   premiumLaterTip,
@@ -16,12 +15,11 @@ import {
 // Co hráč vidí z prémiové krajiny (premium-landscapes.md – Co hráč vidí).
 
 describe('představení prémiové krajiny', () => {
-  it('jedna věta s ikonou typu jen u sídla s typem, dokud ves není založená', () => {
+  it('jedna věta (jen text) jen u sídla s typem, dokud ves není založená', () => {
     expect(premiumIntroNotice('meander-spur', false)).toEqual({
       kind: 'premium-intro',
       tone: 'info',
       text: 'Krajina rodu: Skalní meandr – skalní ostrožna v ohybu řeky nad brodem.',
-      icon: '/icons/premium/meander-spur.png',
     });
     expect(premiumIntroNotice(undefined, false)).toBeNull();
     expect(premiumIntroNotice('meander-spur', true)).toBeNull();
@@ -48,7 +46,6 @@ describe('představení prémiové krajiny', () => {
       const texts = PREMIUM_TEXTS[type];
       expect(texts.short.length).toBeLessThanOrEqual(18);
       expect(texts.now ?? texts.later).not.toBeNull();
-      expect(premiumIcon(type)).toBe(`/icons/premium/${type}.png`);
       expect(premiumSourceIcon({ type })).toBe(type);
       expect(premiumIntroText(type)).toMatch(/^Krajina rodu: .+\.$/);
       expect(premiumIntroText(type)).not.toContain('—');

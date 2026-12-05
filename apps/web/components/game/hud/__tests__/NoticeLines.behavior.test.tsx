@@ -47,9 +47,7 @@ describe('hláška při prvním vstupu do hry', () => {
     expect(line?.textContent).toBe(
       'Krajina rodu: Soutok dvou toků – dvě údolí s loukami, ostrožna.',
     );
-    expect(host.querySelector('[data-testid="village-notice-icon"]')?.getAttribute('src')).toBe(
-      '/icons/premium/confluence.png',
-    );
+    expect(host.querySelector('[data-testid="village-notice-icon"]')).toBeNull();
     act(() => vi.advanceTimersByTime(NOTICE_MS));
     expect(host.querySelector('[data-testid="village-notice"]')).toBeNull();
   });

@@ -13,11 +13,6 @@ import type { NoticeLine } from '@/components/game/hud/NoticeLines';
 // Jediná věta je představení krajiny při prvním vstupu do hry. Prvek assetu (ložisko, rudiště,
 // brtě… – premium-landscapes.md, Kalibrace) ukazuje asset, ne typ mapy.
 
-/** Portrét typu (`tools/blender/icons.py` → `public/icons/premium/<typ>.png`). */
-export function premiumIcon(type: PremiumType): string {
-  return `/icons/premium/${type}.png`;
-}
-
 /** Komu prvek prémiové krajiny patří: typu mapy, nebo assetu. */
 export type PremiumSource = { readonly type: PremiumType } | { readonly asset: PremiumAsset };
 
@@ -165,7 +160,7 @@ export function premiumIntroText(type: PremiumType): string {
 
 /**
  * Představení krajiny při prvním vstupu do hry (sídlo s typem, ves ještě není založená) jako
- * mizející řádek upozornění s ikonou typu; jinak null.
+ * mizející řádek upozornění (jen text); jinak null.
  */
 export function premiumIntroNotice(
   premium: PremiumType | undefined,
@@ -176,6 +171,5 @@ export function premiumIntroNotice(
     kind: 'premium-intro',
     tone: 'info',
     text: premiumIntroText(premium),
-    icon: premiumIcon(premium),
   };
 }

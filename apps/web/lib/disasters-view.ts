@@ -69,7 +69,7 @@ export function signedPercent(factor: number): string {
   return `${change > 0 ? '+' : '−'}${Math.abs(change)} %`;
 }
 
-/** Ikona počasí (upozornění): prasklá zem, mrak s deštěm, klas se sluncem, vločka s mrazem, voda. */
+/** Ikona počasí (řádek ztrát dílu): prasklá zem, mrak s deštěm, klas se sluncem, vločka s mrazem, voda. */
 export const WEATHER_ICONS = {
   good: 'good-summer',
   dry: 'drought',
@@ -230,23 +230,13 @@ export interface DisasterNotice {
   kind: DisasterNoticeKind;
   tone: 'warn';
   text: string;
-  /** Ikona před textem řádku (nákazy a sarančata); jinak žádná. */
-  icon?: string;
 }
-
-/** Ikony nákaz a sarančat v upozorněních (`public/icons/resources`). */
-export const CONTAGION_ICONS = {
-  plague: '/icons/resources/plague.png',
-  cattle: '/icons/resources/cattle-plague.png',
-  locusts: '/icons/resources/locusts.png',
-} as const;
 
 /** Upozornění na dobytčí mor na mapě – skot zůstává na seně (trvalé, dokud vlna trvá). */
 export const CATTLE_PLAGUE_NOTICE: DisasterNotice = {
   kind: 'cattle-plague',
   tone: 'warn',
   text: 'Dobytčí mor',
-  icon: CONTAGION_ICONS.cattle,
 };
 
 /** Upozornění na líhně sarančat – ves je vybíjí (trvalé, dokud okno líhní běží). */
@@ -254,7 +244,6 @@ export const LOCUST_HATCHING_NOTICE: DisasterNotice = {
   kind: 'locust-hatching',
   tone: 'warn',
   text: 'Líhnou se sarančata',
-  icon: CONTAGION_ICONS.locusts,
 };
 
 /** Upozornění na počasí roku – platí, dokud je počasí vidět; ohlásí se, když nově vznikne. */
@@ -345,12 +334,11 @@ export function disasterEntryNotice(entry: DisasterChronicleEntry): DisasterNoti
         kind: 'cattle-plague-pen',
         tone: 'warn',
         text: 'Dobytčí mor v ohradě',
-        icon: CONTAGION_ICONS.cattle,
       };
     case 'plague':
-      return { kind: 'plague', tone: 'warn', text: 'Mor!', icon: CONTAGION_ICONS.plague };
+      return { kind: 'plague', tone: 'warn', text: 'Mor!' };
     case 'locusts':
-      return { kind: 'locusts', tone: 'warn', text: 'Sarančata', icon: CONTAGION_ICONS.locusts };
+      return { kind: 'locusts', tone: 'warn', text: 'Sarančata' };
     default:
       return null;
   }
