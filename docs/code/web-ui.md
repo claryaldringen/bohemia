@@ -533,6 +533,10 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   vyprázdní): test migrace 0013 (`shared-grid-migration.db.test.ts`) je za běhu mění a přerušený běh
   by databázi nechal bez `settlement_grid_idx` – testy „obsazené políčko“ dalšího běhu by spadly.
   Stejně po sobě uklidí i sám test (`afterAll`); běh tak nezávisí na předchozím ani na pořadí souborů.
+  globalSetup e2e vyprázdní i svět karavan kupců (`merchant_caravan`, `caravan_world`,
+  `caravan_toll`, `caravan_plague` – nepatří hráči, `TRUNCATE "user"` je nesmaže) a test adaptéru
+  karavan ho po sobě smaže (`afterAll`): `caravan_world` na dni 100–130 z `test:db` by první
+  worker e2e (herní den ≈ 49 000) dopočítával v jednom kroku – minuty, kdy smyčka tažení stojí.
 
 - **Zrušení rozestavěné stavby** (population.md – Zrušení rozestavěné stavby): server action
   `cancelConstruction({ villageId, constructionId })` → `cancelConstructionForPlayer`

@@ -32,6 +32,9 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
+  // svět karavan na dni 100–130 nenechávat – e2e worker na stejné databázi by ho dopočítával
+  // do dneška (≈ 49 000 dní v jednom kroku – apps/web/e2e/global-setup.ts)
+  await db.execute(sql`TRUNCATE merchant_caravan, caravan_world, caravan_toll, caravan_plague`);
   await db.$client.end();
 });
 

@@ -185,14 +185,18 @@ test('válka dvou hráčů: A přepadne B, B uteče do lesa i s dobytkem, kronik
     [],
   );
   const mapB = { cell: placeB.cell, landscape: seatB.landscape, state: stateB };
-  const freeSides = [
-    { x: -1, y: 0 },
-    { x: 1, y: 0 },
-    { x: 0, y: -1 },
-    { x: 0, y: 1 },
-  ]
-    .map((d) => ({ x: placeB.cell.x + d.x, y: placeB.cell.y + d.y }))
-    .filter((cell) => !occupied.some((r) => r.grid_x === cell.x && r.grid_y === cell.y));
+  const mapAAt = (cell: { x: number; y: number }): CrossingMap => ({
+    cell,
+    landscape: seatA.landscape,
+    state: stateA,
+  });
+  const freeSides = (Object.keys(GRID_STEPS) as Direction8[])
+    .filter((d) => d.length === 1)
+    .map((d) => ({
+      d,
+      cell: { x: placeB.cell.x + GRID_STEPS[d].x, y: placeB.cell.y + GRID_STEPS[d].y },
+    }))
+    .filter(({ cell }) => !occupied.some((r) => r.grid_x === cell.x && r.grid_y === cell.y));
   // místo, kde vojsko stojí, se zkouší v několika vzdálenostech a směrech od obydlí B (zemnice,
   // les nebo voda kolem jednoho bodu často cestu k okraji zavřou) – bere se první dvojice
   // (bod, strana), kde vojsko přejde; první bod je původní (+40 m na ose x)
@@ -209,15 +213,30 @@ test('válka dvou hráčů: A přepadne B, B uteče do lesa i s dobytkem, kronik
   let at = spotsAt[0]!;
   let sideA: { x: number; y: number } | undefined;
   for (const spot of spotsAt) {
-    sideA = freeSides.find((cell) =>
-      crossesTo(mapB, spot, { cell, landscape: seatA.landscape, state: stateA }),
-    );
+    sideA = freeSides.find(({ cell }) => crossesTo(mapB, spot, mapAAt(cell)))?.cell;
     if (sideA) {
       at = spot;
       break;
     }
   }
-  if (!sideA) throw new Error('Mapa A nenavazuje na mapu B z žádné volné strany ani bodu.');
+  // krajiny A i B jsou náhodné (seed nového hráče) a vznikly pro jiná políčka – hustý les na
+  // okrajích obou map dvojici (bod, strana) občas zavře úplně (5. 12. 2026: ani jedno ze 48 míst na
+  // žádnou ze 4 stran). Pak cestu otevře zemská stezka B (Martin 17. 11. 2026 – „Cestu otevře až
+  // stezka“; jako hradiště níž): průsek lesem ke kraji mapy B a pokračování na mapě A (`trailAxes`)
+  for (const { d, cell } of sideA ? [] : freeSides) {
+    const withB = withTrail(stateB, d, seatB.landscape);
+    if (!withB) continue;
+    const from = { ...mapB, state: withB };
+    const axes = trailAxes(from, mapAAt(cell));
+    const spot = spotsAt.find((s) => crossesTo(from, s, mapAAt(cell), undefined, axes));
+    if (spot) {
+      at = spot;
+      sideA = cell;
+      await writeVillageState(seatB.settlementId, withB);
+      break;
+    }
+  }
+  if (!sideA) throw new Error('Mapa A nenavazuje na mapu B z žádné volné strany ani se stezkou.');
   await query(`UPDATE settlement SET grid_x = $2, grid_y = $3 WHERE id = $1`, [
     seatA.settlementId,
     sideA.x,
