@@ -830,7 +830,7 @@ export function DateWithDevTime({
 
 /**
  * Horní lišta jako v 0 A.D.: jméno vsi (přepínač vsí hráče – migration.md; dvojklik nebo tužka =
- * přejmenovat), ikony s čísly – lidé, obilí, maso, mléko a sýr (když je sýr nebo se dojí), ovoce
+ * přejmenovat), ikony s čísly – lidé, obilí, mléko a sýr (když je sýr nebo se dojí), ovoce
  * (když nějaké je, nebo ves má sad – diet.md), seno (když ves má ohradu nebo seno – oxen.md),
  * pole, klády na hromadě, uhlí, nástroje a keramika (jen ves s řemesly – crafts.md), volná práce,
  * nasycení (barva ikony podle energie, v popisku energie, bílkoviny a podíly stravy),
@@ -940,9 +940,6 @@ export function TopBar({
               {formatInteger(view.threshing.sheavesKg)}
             </Resource>
           )}
-          <Resource icon="meat" name="Maso" testId="village-meat">
-            {formatInteger(view.meatKg)}
-          </Resource>
           <StockBreakdown
             icon="cow"
             name="Dobytek"
