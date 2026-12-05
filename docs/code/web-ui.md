@@ -631,7 +631,7 @@ Pravidla: `docs/design/lord.md` – Konec rodu. Základ obrazovky popisuje `docs
 
 ## Pole uživí ≈ N lidí
 
-Horní lišta (`hud/TopBar.tsx`): ikona lidí (`village-people`) ukazuje „lidí / ≈ N“ (`peopleLabel`),
+Horní lišta (`hud/TopBar.tsx`) nemá maso (Martin 5. 12. 2026: „Maso v horní liště asi zruš - předpokládám, že by bylo většinu času na 0 a důležité je stejně obilí“; zásobu masa dál počítá `VillageView.meatKg` – jídlo ve výběru). Ikona lidí (`village-people`) ukazuje „lidí / ≈ N“ (`peopleLabel`),
 tooltip `FieldCapacityTooltip`, část „/ ≈ N“ červeně při `fieldCapacityShort` (lidí víc než N). Číslo lidí
 (`PeopleCount`) se barví zvlášť podle ubytování (`housingState`, D80, Martin 15. 11. 2026): plno
 (lidé = místa) `text-amber-300`, přeplněno `text-red-400`; místa je `view.housingPlaces` z jádra
