@@ -3,7 +3,7 @@
 import { Landscape } from '@bohemia/game';
 import type { SceneChurch } from './church-view';
 import type { CartWorld, LogStack, UsableStructure } from '@bohemia/game';
-import type { Building, PathFortification } from '@bohemia/game';
+import type { Building, PathFortification, Bridge, BridgeKind, BridgeLoss } from '@bohemia/game';
 import type { SceneFortification } from './fort-view';
 import type { CartGoal } from './cart-routes';
 import { GraveMound } from '@bohemia/game';
@@ -360,6 +360,13 @@ export interface SceneVillage {
    * kreslí je scéna mol. Bez údaje žádná.
    */
   piers?: ScenePier[];
+  /**
+   * Mosty (bridges.md) – stojící, rozestavěné i zaniklé zbytky: konce na březích, druh a průběh
+   * stavby. Kontrola umístění v prohlížeči podle nich zná pás mostu (`PlacementVillage.bridges`),
+   * cesty vozů a pěšin v prohlížeči most vidí (`ends` – `PathVillage.bridges`); kreslí je scéna
+   * mostů. Bez údaje žádné.
+   */
+  bridges?: SceneBridge[];
   /**
    * Pokrytí nástroji 0–1 (crafts.md) – kontrola umístění pole v prohlížeči podle něj počítá cenu
    * založení jako server. Bez údaje 0.
@@ -1474,6 +1481,25 @@ export interface ScenePier {
   built: boolean;
   /** Průběh stavby 0–1 (hotové 1). */
   progress: number;
+  /** Průběh bourání 0–1 (`built` false, `progress` = 1 − průběh, `id` = stavba bourání). */
+  demolition?: number;
+}
+
+/**
+ * Most pro scénu (bridges.md): konce na březích (`ends` – tentýž údaj jako `Bridge.ends`), druh
+ * a průběh stavby. Zaniklý most (`gone`) kreslí scéna jen jako zbytky pilot (spálený ohořelé).
+ * Rozestavěný most je `Construction.bridge`, hotový záznam `VillageState.bridges`.
+ */
+export interface SceneBridge {
+  /** Id mostu (= id stavby, která ho postavila); bourání nese id stavby bourání. */
+  id: number;
+  kind: BridgeKind;
+  ends: Bridge['ends'];
+  built: boolean;
+  /** Průběh stavby 0–1 (hotový 1). */
+  progress: number;
+  /** Zaniklý most – jak zanikl (`BridgeLoss`); chybí = stojí. */
+  gone?: BridgeLoss;
   /** Průběh bourání 0–1 (`built` false, `progress` = 1 − průběh, `id` = stavba bourání). */
   demolition?: number;
 }

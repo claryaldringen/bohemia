@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type RefObject } from 'react';
 import {
+  BRIDGE_TURN_MAX_DEG,
   FORTIFICATIONS,
   clampChurchDims,
   isManorType,
@@ -25,6 +26,7 @@ import {
 } from '@/app/game/actions';
 import type { Placement } from '@/hooks/use-placement';
 import {
+  BRIDGE_TURN_STEP_DEG,
   CHURCH_TYPE_NAMES,
   DWELLING_VARIANTS,
   SACRED_VARIANTS,
@@ -80,6 +82,26 @@ function churchOptions(view: VillageView): Partial<Record<WebBuildKind, BuildOpt
       } satisfies BuildOption,
     ]),
   );
+}
+
+/**
+ * Mosty v nabídce staveb (bridges.md): dřevěný (`build.bridge`, novinka `woodenBridge`) a kamenný
+ * (novinka, huť a lom – `VillageView.stoneBridgeBlocked`). Cena není pevná – práce a dřevo
+ * podle délky jsou u kurzoru, proto tlačítko cenu nemá a jde, dokud nic nebrání (`blocked`).
+ */
+function bridgeOptions(view: VillageView): Partial<Record<WebBuildKind, BuildOption>> {
+  const option = (blocked: string | null): BuildOption => ({
+    laborManDays: 0,
+    perHa: false,
+    perSquare: false,
+    upfront: [],
+    blocked,
+    affordable: blocked === null,
+  });
+  return {
+    bridge: option(view.build.bridge.blocked),
+    'stone-bridge': option(view.stoneBridgeBlocked ?? null),
+  };
 }
 
 /** Přidá rozcestník posvátných míst, má-li ves aspoň jedno posvátné místo k nabídnutí. */
@@ -244,6 +266,7 @@ export function useBuildMode({
               dwelling: dwellingHubOption(view.build),
               fortification: null,
               ...churchOptions(view),
+              ...bridgeOptions(view),
             },
             (view.churchBuild ?? []).length > 0,
           )
@@ -577,6 +600,24 @@ export function useBuildMode({
         },
         (result) => {
           if (result.kind === 'pier') sites.buildPier(result.position);
+        },
+      );
+      return;
+    }
+    if (item.placement === 'bridge') {
+      placement.start(
+        {
+          kind: 'bridge',
+          bridge: item.bridge,
+          turnStepDeg: BRIDGE_TURN_STEP_DEG,
+          turnMaxDeg: BRIDGE_TURN_MAX_DEG,
+          check: (x, z, turnDeg) =>
+            checkWithDesecration(placementScene(), (village) =>
+              item.check(decoded, village, x, z, turnDeg, viewRef.current?.woodLogs ?? 0),
+            ),
+        },
+        (result) => {
+          if (result.kind === 'bridge') sites.buildBridge(result);
         },
       );
       return;

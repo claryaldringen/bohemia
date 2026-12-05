@@ -6,6 +6,8 @@
 // Position.rotation = natočení kolem svislé osy v radiánech jako `mesh.rotation.y` v Babylonu:
 // 0 = vchod míří do +Z, π/2 do +X (vchod míří do směru (sin r, cos r) v osách x, z).
 import type {
+  BridgeKind,
+  BridgeSpan,
   ChurchDims,
   ChurchType,
   Craft,
@@ -211,6 +213,22 @@ export type PlacementMode =
       ): PlacementCheck & { cost?: PlacementCost | null; position?: Position };
     }
   | {
+      /**
+       * Most (bridges.md – Umístění): klik na vodní tok, osa kolmo k toku natočená klávesami [ a ]
+       * o `turnStepDeg` (nejvýš `turnMaxDeg` na obě strany); konce na březích dopočítá kontrola
+       * (`span`). Duch je hotový most na místě, obrys pásu zeleně či červeně.
+       */
+      kind: 'bridge';
+      bridge: BridgeKind;
+      turnStepDeg: number;
+      turnMaxDeg: number;
+      check(
+        x: number,
+        z: number,
+        turnDeg: number,
+      ): PlacementCheck & { cost?: PlacementCost | null; span?: BridgeSpan | null };
+    }
+  | {
       /** Lom (fortifications.md – Kámen) – značka u kurzoru, jen na skalním výchozu. */
       kind: 'quarry';
       check(position: Position): PlacementCheck & { cost?: PlacementCost | null };
@@ -240,6 +258,14 @@ export type PlacementResult =
   | { kind: 'workshop'; craft: Craft; type: DwellingType; position: Position }
   | { kind: 'threshing-floor'; position: Position }
   | { kind: 'pier'; position: Position }
+  | {
+      kind: 'bridge';
+      bridge: BridgeKind;
+      x: number;
+      z: number;
+      turnDeg: number;
+      ends: BridgeSpan['ends'];
+    }
   | { kind: 'quarry'; position: Position }
   | { kind: 'church'; type: ChurchType; dims: ChurchDims; position: Position };
 

@@ -16,6 +16,7 @@ import {
   foundVillage,
   placeDwelling,
   placePier,
+  placeBridge,
   placeQuarry,
   placeSacred,
   placeThreshingFloor,
@@ -28,8 +29,12 @@ import {
   type SceneVillage,
   type VillageView,
 } from '@/lib/village-view';
+import type { PlacementResult } from '@/lib/scene/village-types';
 import { EMPTY_SCENE, withPending, type PendingSite } from './scene-village';
 import type { ActionResult } from './village-data';
+
+/** Potvrzený most z umisťování: druh, klik na vodě, natočení a konce, které ukázal duch. */
+export type BridgeBuild = Extract<PlacementResult, { kind: 'bridge' }>;
 
 export interface PendingSites {
   /** Ves pro scénu: stav ze serveru a staveniště, která čekají na odpověď serveru. */
@@ -47,6 +52,8 @@ export interface PendingSites {
   buildThreshingFloor: (position: Position) => void;
   /** Zahájí stavbu mola (boats.md – Molo) – `position` nese natočení k vodě z kontroly. */
   buildPier: (position: Position) => void;
+  /** Zahájí stavbu mostu (bridges.md) – staveniště hned ve scéně; server osu přepočítá. */
+  buildBridge: (result: BridgeBuild) => void;
   buildQuarry: (position: Position) => void;
 }
 
@@ -175,6 +182,28 @@ export function usePendingSites({
     );
   };
 
+  /** Zahájí stavbu mostu (bridges.md) – v kontrole umístění hned zabírá pás, server osu ověří. */
+  const buildBridge = (result: BridgeBuild): void => {
+    const entry: PendingSite = {
+      kind: 'bridge',
+      id: -1 - pendingId.current++,
+      bridge: result.bridge,
+      ends: result.ends,
+    };
+    setPendingList([...pendingRef.current, entry]);
+    const villageId = viewRef.current?.id;
+    if (!villageId) return;
+    void runBuildAction(() =>
+      placeBridge({
+        villageId,
+        bridge: result.bridge,
+        x: result.x,
+        z: result.z,
+        turnDeg: result.turnDeg,
+      }),
+    ).finally(() => setPendingList(pendingRef.current.filter((d) => d.id !== entry.id)));
+  };
+
   /** Zahájí stavbu lomu – plochy u skal (fortifications.md – Kámen); server místo ověří. */
   const buildQuarry = (position: Position): void => {
     const villageId = viewRef.current?.id;
@@ -191,6 +220,7 @@ export function usePendingSites({
     buildSacred,
     buildThreshingFloor,
     buildPier,
+    buildBridge,
     buildQuarry,
   };
 }

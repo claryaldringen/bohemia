@@ -54,6 +54,7 @@ import type {
   StructureUseView,
   VillageFieldPart,
   VillagePier,
+  VillageBridge,
   VillageThreshingFloor,
 } from './village-view-types';
 import { TREE_GROWTH_YEARS } from './orchard-look';
@@ -740,6 +741,10 @@ type SelectionKinds =
       /** Molo (boats.md – Molo): hotové nebo staveniště. */
       kind: 'pier';
     } & VillagePier)
+  | ({
+      /** Most (bridges.md): druh, délka, stav dřeva, průběh stavby a Zbourat. */
+      kind: 'bridge';
+    } & VillageBridge)
   | {
       /**
        * Hromada klád u cesty (forest.md – Mýcení a hromada klád): kolik klád na ní leží.
@@ -1017,6 +1022,7 @@ function cancellableConstruction(
       return details.building !== null ? among((c) => c.id === details.id) : undefined;
     case 'threshing-floor':
     case 'pier':
+    case 'bridge':
       return details.built ? undefined : among((c) => c.id === details.id);
     case 'quarry':
       return details.constructionId === undefined
@@ -1275,6 +1281,11 @@ function selectionKinds(
       ...(quarry.constructionId !== undefined ? { constructionId: quarry.constructionId } : {}),
       stoneM3: view?.stoneSupply?.m3 ?? 0,
     };
+  }
+  if (target.kind === 'bridge') {
+    if (!scene.bridges?.some((b) => b.id === target.id)) return null;
+    const bridge = view?.bridges?.find((b) => b.id === target.id);
+    return bridge ? { kind: 'bridge', ...bridge } : null;
   }
   if (target.kind === 'pier') {
     if (!scene.piers?.some((p) => p.id === target.id)) return null;

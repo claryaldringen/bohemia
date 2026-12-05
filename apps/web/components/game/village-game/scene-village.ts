@@ -1,4 +1,12 @@
-import type { Craft, DwellingType, Position, SacredBuildingKind, SquareGrid } from '@bohemia/game';
+import type {
+  BridgeKind,
+  BridgeSpan,
+  Craft,
+  DwellingType,
+  Position,
+  SacredBuildingKind,
+  SquareGrid,
+} from '@bohemia/game';
 import type { WebBuildKind } from '@/lib/build-items';
 import type { CellSquare } from '@/lib/scene/field-cells';
 import type { wholeTarget } from '@/lib/scene/village-picking';
@@ -29,7 +37,8 @@ export type PendingSite =
     }
   | { kind: 'sacred'; id: number; type: SacredBuildingKind; position: Position }
   | { kind: 'threshing-floor'; id: number; position: Position }
-  | { kind: 'pier'; id: number; position: Position };
+  | { kind: 'pier'; id: number; position: Position }
+  | { kind: 'bridge'; id: number; bridge: BridgeKind; ends: BridgeSpan['ends'] };
 
 /** Ves pro scénu: stav ze serveru a stavby, které ještě čekají na odpověď serveru. */
 export function withPending(scene: SceneVillage, pending: readonly PendingSite[]): SceneVillage {
@@ -63,9 +72,15 @@ export function withPending(scene: SceneVillage, pending: readonly PendingSite[]
   const piers = pending.flatMap((d) =>
     d.kind === 'pier' ? [{ id: d.id, position: d.position, built: false, progress: 0 }] : [],
   );
+  const bridges = pending.flatMap((d) =>
+    d.kind === 'bridge'
+      ? [{ id: d.id, kind: d.bridge, ends: d.ends, built: false, progress: 0 }]
+      : [],
+  );
   return {
     ...scene,
     dwellings: [...scene.dwellings, ...dwellings],
+    ...(bridges.length > 0 ? { bridges: [...(scene.bridges ?? []), ...bridges] } : {}),
     ...(piers.length > 0 ? { piers: [...(scene.piers ?? []), ...piers] } : {}),
     ...(floors.length > 0
       ? { threshingFloors: [...(scene.threshingFloors ?? []), ...floors] }

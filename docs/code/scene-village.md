@@ -420,6 +420,36 @@ PIER.widthM` 0,45 m nad hladinou, kůly sahají pod hladinu, paluba začíná ta
 - Výprava člunem (`caravan-view.ts`, `SceneExpedition.boats`): karavana nemá nosiče ani vozy a nenese
   zboží – lidé jedou na člunu, který kreslí `BoatRenderer`.
 
+## Most ve scéně (bridges.md – Rozhraní; plán Mosty, mýto a karavany – Úloha 16)
+
+- `SceneVillage.bridges` (`SceneBridge` – id = id stavby, `kind`, `ends` = `Bridge.ends`, `built`, `progress`,
+  `gone` (`BridgeLoss`) u zaniklého, `demolition`; sestavuje `sceneBridges` ve `village-view-scene.ts` –
+  hotové a zaniklé z `VillageState.bridges`, rozestavěné z `Construction.bridge`, bourané dřevěné je
+  staveniště pozpátku jako molo). Kontrola umístění v prohlížeči podle nich zná pás mostu
+  (`placementVillageFromScene` – stojící a zaniklé v `PlacementVillage.bridges`, rozestavěné jako
+  `constructions[].bridge`); `ends` je tentýž údaj, který čte `PathVillage.bridges`.
+  Vozové cesty a spřežení v prohlížeči (`cart-routes.ts`) dostanou mosty ze serveru ve `cartWorld.village`
+  (`cartWorldOf` → `pathVillageOf`), jinak je scéna nepočítá.
+- `scene/bridge-layout.ts` – `bridgeGeometry` (čistá funkce bez Babylonu): `bridgeProfile` – vrch mostovky
+  na koncích v terénu, uprostřed nejméně `BRIDGE_CLEARANCE_M` (1,5 m, návrh Clauda – jen scéna, člun
+  pod ním proplouvá) nad hladinou (parabola; hladina = větší z hladiny řeky u středu a dna koryta pod osou).
+  Dřevěný: dvojice pilot po ≈ 4 m (`bridgePileRows`), příčné a podélné nosníky, prkna 4 m široká
+  a zábradlí s kůly. Kamenný: pilíře a opěry, jedna klenba na ≈ 8 m (`bridgeArchCount` – výplň po
+  0,6 m plátcích nad obloukem), mostovka 0,6 m a parapet. `bridgeStage` – fáze podle průběhu stavby
+  (piloty či pilíře → nosníky či klenby od 1/3 → mostovka od 2/3 → zábradlí od 0,9). Zaniklý most
+  zůstane jako pahýly pilot (spálený ohořelé, `gone: 'burned'`) a nízké pilíře kamenného; `bridgesKey`.
+  `scene/bridge-renderer.ts` (`BridgeRenderer`) kreslí všechny mosty jednou sítí s barvami vrcholů
+  (materiál jako molo), přestaví se jen při změně `bridgesKey`; `buildMesh` dává i ducha.
+- Umisťování: `scene/bridge-placer.ts` (`BridgePlacer`, `PlacementMode` `bridge`) – klik na vodu, [ a ]
+  natočí osu po 5° (`BRIDGE_TURN_STEP_DEG`, nejvýš `BRIDGE_TURN_MAX_DEG` 15°), duch je hotový most
+  (`VillageRenderer.bridgeGhost`), obrys pásu (`bridgeFootprint`) zeleně či červeně, důvod a cena v bublině
+  u kurzoru (`mode.check` = `bridgeSpanAt` + `checkBridgePlacement`, stejně jako server). Shift staví dál.
+  Čekající stavba (`PendingSite` `bridge`) je hned staveniště ve scéně.
+- Výběr: klik na pás `bridgeFootprint` (`village-picking.ts`, cíl `{ kind: 'bridge', id }`), obrys
+  v `selection-highlight.ts`, panel `BridgeBody` (`selection/bridge.tsx` – průběh stavby, délka, stav dřeva
+  `Wear`, oprava `RepairBar`); tlačítko jen **Zbourat** (`StructureUseButtons` – most se neopouští; kamenný
+  odmítne server `STONE_BRIDGE_STAYS`, důvod u kurzoru).
+
 ## Humno ve scéně (production-chains.md – Humno, Obilné jámy; úloha 5 výrobních řetězů)
 
 Humno je jen mlat bez přístřešku (Martin 21. 10. 2026), mlátí se **holemi** – cepy se tehdy

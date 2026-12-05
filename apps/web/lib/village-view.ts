@@ -24,6 +24,7 @@ import {
   villageVineyards,
   vineyardYearReason,
   bridgeYearReason,
+  stoneBridgeBlocked,
   obstaclesOf,
   type ObstacleLayer,
   cartWorldOf,
@@ -96,6 +97,7 @@ import {
   sacredView,
   threshingOf,
   piersOf,
+  bridgesOf,
   threshingFloorsOf,
 } from './village-view-buildings';
 import { fortificationViews, fortStoneSupply, fortWoodSupply } from './fort-view';
@@ -768,6 +770,8 @@ export function buildVillageView(
     ...threshingOf(state, day),
     ...threshingFloorsOf(state, summary.constructions, day),
     ...piersOf(state, summary.constructions, day),
+    ...bridgesOf(state, summary, day),
+    stoneBridgeBlocked: stoneBridgeBlocked(state, day),
     ...churchesOf(state),
     roads: roadViews(state, landscape, day, summary, context.ownMaps ?? {}, context.tollCoins ?? 0),
     ...fortificationsOf(state, landscape, day, obstacles),

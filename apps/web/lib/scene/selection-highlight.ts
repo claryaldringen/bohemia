@@ -3,7 +3,13 @@ import type { StandardMaterial } from '@babylonjs/core/Materials/standardMateria
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { SACRED_BUILDINGS, pierFootprint, roadChain, threshingFloorFootprint } from '@bohemia/game';
+import {
+  SACRED_BUILDINGS,
+  bridgeFootprint,
+  pierFootprint,
+  roadChain,
+  threshingFloorFootprint,
+} from '@bohemia/game';
 import type { SceneFortification } from '../fort-view';
 import {
   FORT_GATE_HALF_M,
@@ -422,6 +428,13 @@ export function targetOutline(
     const floor = village.threshingFloors?.find((f) => f.id === target.id);
     if (!floor) return [];
     const corners = threshingFloorFootprint(floor.position).map(([x, z]): Point => [x, z]);
+    return [[...corners, corners[0]!]];
+  }
+  if (target.kind === 'bridge') {
+    // pás mostu (bridges.md) – mostovka od opěry k opěře
+    const bridge = village.bridges?.find((b) => b.id === target.id);
+    if (!bridge) return [];
+    const corners = bridgeFootprint(bridge.ends).map(([x, z]): Point => [x, z]);
     return [[...corners, corners[0]!]];
   }
   if (target.kind === 'pier') {

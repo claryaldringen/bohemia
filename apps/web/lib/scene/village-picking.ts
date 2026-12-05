@@ -4,6 +4,7 @@ import {
   SACRED_BUILDINGS,
   WORKSHOP_PORCH_M,
   pierFootprint,
+  bridgeFootprint,
   threshingFloorFootprint,
   churchFootprintWorld,
   type PremiumSiteKind,
@@ -109,6 +110,8 @@ export type VillageTarget =
   | { kind: 'threshing-floor'; id: number }
   /** Molo (id mola = id stavby – boats.md, Molo): klik na palubu (hotové i staveniště). */
   | { kind: 'pier'; id: number }
+  /** Most (id mostu = id stavby – bridges.md): klik na mostovku (hotový i staveniště). */
+  | { kind: 'bridge'; id: number }
   /** Lom (id skalního výchozu – fortifications.md, Kámen): klik na výchoz s lomem. */
   | { kind: 'quarry'; id: number }
   /** Hromada klád u cesty (forest.md – Mýcení a hromada klád): `LogStack.id`. */
@@ -340,6 +343,17 @@ export function pickVillageTarget(
     ),
   );
   if (pier) return { kind: 'pier', id: pier.id };
+  // most – klik na mostovku (stojící, rozestavěný i bourané staveniště; zbytky zaniklého ne)
+  const bridge = (village.bridges ?? []).find(
+    (b) =>
+      b.gone === undefined &&
+      pointInPolygon(
+        bridgeFootprint(b.ends).map(([x, z]): Point => [x, z]),
+        ground.x,
+        ground.z,
+      ),
+  );
+  if (bridge) return { kind: 'bridge', id: bridge.id };
   // kostel – klik do vnějšího obrysu lodi, apsid či kněžiště (hotový i staveniště)
   const church = (village.churches ?? []).find((c) =>
     churchFootprintWorld(c.type, c.dims, c.position).some((outline) =>
@@ -647,6 +661,9 @@ export function targetExists(village: SceneVillage, target: VillageTarget): bool
     return (village.threshingFloors ?? []).some((f) => f.id === target.id);
   }
   if (target.kind === 'pier') return (village.piers ?? []).some((p) => p.id === target.id);
+  if (target.kind === 'bridge') {
+    return (village.bridges ?? []).some((b) => b.id === target.id && b.gone === undefined);
+  }
   if (target.kind === 'fortification' || target.kind === 'fortification-section') {
     return (village.forts ?? []).some((f) => f.id === target.id);
   }

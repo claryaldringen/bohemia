@@ -63,3 +63,11 @@ Bridges.md – Dál návrh Clauda (dřevěný chátrá a opravuje se jako ostatn
 - **Oprava** (`buildings/repair.ts`, `bridges/bridge.ts` – `wornBridge`, `bridgeRepairLogs`, `bridgeRepairLaborFull`): roční kontrola (1. 11., `abandonmentCheck`) založí každému dřevěnému mostu pod plným stavem opravu jako stavbu ze společné práce – práce = `repairShare` (0,5) z práce stavby bez kácení × chybějící stav, **klády** (podíl z klád stavby × chybějící stav, nejméně jedna) vezme z hromady předem (`takeLogs`); není-li jich dost, oprava se nezačne a most chátrá dál (zkusí se příští rok). Dokončená oprava vrátí stav na 1 a hnití začne znovu od dne opravy; práce jde jako `build` na staveniště s id mostu, kronika `structure-repaired` (`structure: 'bridge'`).
 - **Zřícení:** den, kdy stav dojde na nulu, `abandonmentDay` nastaví `goneDay` a `gone: 'decayed'` (`BridgeLoss`), zruší rozestavěné stržení i opravu a zapíše `bridge-lost` s `cause: 'decayed'` („Zchátralý dřevěný most se zřítil.“). Zřícený most se neopravuje.
 - **Testy:** `bridges/__tests__/bridge-repair.test.ts`.
+
+## Scéna a rozhraní
+
+bridges.md – Rozhraní; plán Mosty, mýto a karavany – Úloha 16 (čísla scény a 1,5 m nad hladinou – návrh Clauda). Podrobnosti – `scene-village.md` (Most ve scéně) a `web-ui.md` (Most v nabídce staveb).
+
+- **Pohled:** `VillageView.bridges` (`VillageBridge` – druh `bridgeKind`, délka, průběh stavby, stav dřeva, oprava, `use` jen s Zbourat; `bridgesOf` ve `village-view-buildings.ts`) a `stoneBridgeBlocked`. `SceneVillage.bridges` (`SceneBridge`) nese `ends` – kontrola umístění v prohlížeči i cesty v prohlížeči mosty vidí.
+- **Scéna:** `scene/bridge-layout.ts` + `bridge-renderer.ts` (dřevěný – piloty, nosníky, prkna, zábradlí; kamenný – pilíře, klenby, parapet; zbytky po zániku), umisťování `scene/bridge-placer.ts`.
+- **Testy:** `lib/scene/__tests__/bridge-layout.test.ts`, `lib/__tests__/bridges-view.test.ts`.

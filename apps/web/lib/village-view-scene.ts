@@ -6,6 +6,7 @@ import { pileCorners, stoneStackSite } from './scene/log-pile-layout';
 import { stackRadius } from './scene/stone-pile-layout';
 import {
   ScenePier,
+  SceneBridge,
   SceneThreshingFloor,
   type ScenePlot,
   sceneMound,
@@ -380,6 +381,7 @@ export function sceneVillage(
   const herds = summary.livestock.herds;
   const threshingFloors = sceneThreshingFloors(state, constructions, day, demolishing);
   const piers = scenePiers(state, constructions, demolishing);
+  const bridges = sceneBridges(state, constructions, demolishing);
   // divoká zvěř (wildlife.md – Ve scéně) – hejna vran podle osetých ha
   const sownHa =
     fields.reduce(
@@ -412,6 +414,7 @@ export function sceneVillage(
     ...(sacred ? { sacred } : {}),
     ...(threshingFloors.length > 0 ? { threshingFloors } : {}),
     ...(piers.length > 0 ? { piers } : {}),
+    ...(bridges.length > 0 ? { bridges } : {}),
     livestock: { ...herds, cow: Math.max(0, herds.cow - penned) },
     ...(wildlife ? { wildlife } : {}),
     ...(hayMeadows.length > 0 ? { hayMeadows } : {}),
@@ -569,6 +572,53 @@ function scenePiers(
       progress: built ? 1 : (constructions.find((c) => c.id === p.id)?.buildProgress ?? 0),
     };
   });
+}
+
+/**
+ * Mosty pro scénu (bridges.md): hotové a zaniklé ze stavu vsi, rozestavěné z `Construction.bridge`
+ * s průběhem stavby; bourané dřevěné je staveniště pozpátku pod id stavby bourání.
+ */
+export function sceneBridges(
+  state: VillageState,
+  constructions: readonly ConstructionSummary[],
+  demolishing: ReadonlyMap<string, { site: number; progress: number }> = new Map(),
+): SceneBridge[] {
+  const built = (state.bridges ?? []).map((b): SceneBridge => {
+    const demolition =
+      b.goneDay === undefined ? demolishing.get(demolitionKey('bridge', b.id)) : undefined;
+    if (demolition) {
+      return {
+        id: demolition.site,
+        kind: b.kind,
+        ends: b.ends,
+        built: false,
+        progress: demolitionSiteProgress(demolition.progress),
+        demolition: demolition.progress,
+      };
+    }
+    return {
+      id: b.id,
+      kind: b.kind,
+      ends: b.ends,
+      built: true,
+      progress: 1,
+      ...(b.goneDay !== undefined ? { gone: b.gone ?? ('flood' as const) } : {}),
+    };
+  });
+  const sites = state.constructions.flatMap((c): SceneBridge[] =>
+    c.bridge && c.kind === 'bridge'
+      ? [
+          {
+            id: c.id,
+            kind: c.bridge.kind,
+            ends: c.bridge.ends,
+            built: false,
+            progress: constructions.find((s) => s.id === c.id)?.buildProgress ?? 0,
+          },
+        ]
+      : [],
+  );
+  return [...built, ...sites];
 }
 
 /** Rozdělení práce posledního dne pro postavy – člověkodny na setiny (drobné podíly 0,01). */
@@ -953,9 +1003,14 @@ function scenePlacementVillage(scene: SceneVillage): PlacementVillage {
         }
       : {}),
     // stavba opevnění zabírá celý obvod (`fortificationBand`) – ostatní stavby ji neznají
-    constructions: (scene.forts ?? [])
-      .filter((f) => f.building)
-      .map((f) => ({ dwellingType: null, position: null, fortificationId: f.id })),
+    constructions: [
+      ...(scene.forts ?? [])
+        .filter((f) => f.building)
+        .map((f) => ({ dwellingType: null, position: null, fortificationId: f.id })),
+      ...(scene.bridges ?? [])
+        .filter((b) => !b.built && b.gone === undefined)
+        .map((b) => ({ dwellingType: null, position: null, bridge: { ends: b.ends } })),
+    ],
     // opevnění vsi – pás zabírá místo jiným stavbám a opevnění se nesmí dotknout jiného
     ...(scene.forts
       ? {
@@ -1029,6 +1084,14 @@ function scenePlacementVillage(scene: SceneVillage): PlacementVillage {
       : {}),
     // mola i rozestavěná – zabírají půdorys (boats.md – Molo)
     ...(scene.piers ? { piers: scene.piers.map((p) => ({ position: p.position })) } : {}),
+    // mosty – stojící i zaniklé; rozestavěné jako stavba s mostem (bridges.md) – zabírají pás
+    ...(scene.bridges
+      ? {
+          bridges: scene.bridges
+            .filter((b) => b.built || b.gone !== undefined)
+            .map((b) => ({ ends: b.ends, ...(b.gone !== undefined ? { goneDay: 0 } : {}) })),
+        }
+      : {}),
     ...(scene.toolCoverage ? { toolCoverage: scene.toolCoverage } : {}),
     ...(scene.ploughTeam ? { ploughTeam: true } : {}),
     // pokřtěný rod – posvátná místa stavbám hráče nebrání (jako `playerPlacementVillage`)

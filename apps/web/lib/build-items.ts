@@ -25,6 +25,14 @@ import {
   checkPlotPlacement,
   checkSacredBuildingPlacement,
   checkPierPlacement,
+  bridgeLengthM,
+  bridgeSpanAt,
+  checkBridgePlacement,
+  bridgeLaborManDays,
+  planBridgeWoodFrom,
+  stoneBridgeManDaysPerM,
+  type BridgeKind,
+  type BridgeSpan,
   checkThreshingFloorPlacement,
   checkWorkshopPlacement,
   dwellingLaborManDays,
@@ -136,6 +144,8 @@ export interface SquaresContext {
 export type FootprintCheck = PlacementCheck & { cost: PlacementCost | null };
 /** Kontrola obydlí na pozemku – navíc poloha domu na něm (null = pozemek neprošel). */
 export type PlotCheck = FootprintCheck & { position: Position | null };
+/** Kontrola mostu: projde? a u prošlého umístění cena a most (konce na březích) pro duch a staveniště. */
+export type BridgeCheck = FootprintCheck & { span: BridgeSpan | null };
 
 /**
  * Druh stavby v katalogu staveb webu – stavby jádra (`BuildKind`, cena v `BUILD_COSTS`) a opevnění,
@@ -143,7 +153,7 @@ export type PlotCheck = FootprintCheck & { position: Position | null };
  * v jádru zůstává beze změny (Ú5.6) a opevnění je jen záznam katalogu s vlastní kontrolou.
  */
 export type WebBuildKind =
-  BuildKind | 'fortification' | 'dwelling' | 'sacred-hub' | ChurchBuildKind;
+  BuildKind | 'fortification' | 'dwelling' | 'sacred-hub' | 'stone-bridge' | ChurchBuildKind;
 
 interface BuildItemBase {
   kind: WebBuildKind;
@@ -304,6 +314,23 @@ export type BuildItem =
         position: Position,
         woodLogs: number,
       ): FootprintCheck & { position?: Position };
+    })
+  | (BuildItemBase & {
+      /**
+       * Most (bridges.md – Umístění): klik na vodní tok, osa kolmo k toku natočená klávesami [ a ]
+       * (nejvýš `BRIDGE_TURN_MAX_DEG`); konce na březích dopočítá `bridgeSpanAt`. Dřevěný
+       * (`bridge`) a kamenný (`stone-bridge`) jsou dvě tlačítka mřížky se zkratkami 8 a 9.
+       */
+      placement: 'bridge';
+      bridge: BridgeKind;
+      check(
+        landscape: Landscape,
+        village: PlacementVillage,
+        x: number,
+        z: number,
+        turnDeg: number,
+        woodLogs: number,
+      ): BridgeCheck;
     })
   | (BuildItemBase & {
       /** Lom (fortifications.md – Kámen) – jen na skalním výchozu, značka u kurzoru. */
@@ -775,6 +802,78 @@ const PIER_ITEM: BuildItem & { placement: 'pier' } = {
   },
 };
 
+/** Krok natočení mostu klávesou [ a ] (stupně) – meze `BRIDGE_TURN_MAX_DEG`. */
+export const BRIDGE_TURN_STEP_DEG = 5;
+
+/**
+ * Cena mostu u kurzoru (bridges.md – Cena): dřevěný – práce jako při zahájení stavby
+ * (`bridgeLaborManDays` – stavba, překážky pod pásem a kácení klád, když na hromadě nestačí)
+ * a stromy ke kácení; kamenný – práce na metr délky (`stoneBridgeManDaysPerM`) a překážky pod
+ * pásem, materiál (zdivo, vápno, skruž) se vozí z lomu a pálí během stavby, bez kácení předem.
+ */
+export function bridgePlacementCost(
+  landscape: Landscape,
+  village: PlacementVillage,
+  kind: BridgeKind,
+  span: BridgeSpan,
+  check: Pick<SacredPlacementCheck, 'obstacleCost' | 'obstacleIds' | 'clearedTrees'>,
+  woodLogs: number,
+  obstacles: ObstacleLayer = obstaclesOf(landscape),
+): PlacementCost {
+  if (kind === 'stone') {
+    return {
+      laborManDays: bridgeLengthM(span.ends) * stoneBridgeManDaysPerM() + check.obstacleCost,
+      trees: 0,
+    };
+  }
+  const site = { kind, ends: span.ends };
+  const plan = planBridgeWoodFrom(
+    site,
+    {
+      logs: woodLogs,
+      changes: () => village.obstacleChanges ?? NO_OBSTACLE_CHANGES,
+      claimed: () => new Set(village.reservedTrees ?? []),
+    },
+    {
+      obstacles,
+      clearedTrees: check.clearedTrees,
+      clearedIds: check.obstacleIds,
+      walk: placementWalk(landscape, village),
+    },
+  );
+  return {
+    laborManDays: bridgeLaborManDays(site, check.obstacleCost, plan),
+    trees: plan.fell.length,
+  };
+}
+
+/** Most druhu `bridge` v mřížce staveb – zkratka 8 (dřevěný) a 9 (kamenný). */
+function bridgeItem(bridge: BridgeKind): BuildItem & { placement: 'bridge' } {
+  const wood = bridge === 'wood';
+  return {
+    kind: wood ? 'bridge' : 'stone-bridge',
+    name: wood ? 'Dřevěný most' : 'Kamenný most',
+    icon: wood ? 'most' : 'most-kamenny',
+    hotkey: hotkeyCode(wood ? '8' : '9'),
+    hotkeyLabel: wood ? '8' : '9',
+    placement: 'bridge',
+    bridge,
+    check: (landscape, village, x, z, turnDeg, woodLogs) => {
+      const obstacles = obstaclesOf(landscape);
+      const span = bridgeSpanAt(landscape, x, z, turnDeg);
+      const check = checkBridgePlacement(landscape, village, span, obstacles);
+      return {
+        ...check,
+        span,
+        cost:
+          check.ok && span
+            ? bridgePlacementCost(landscape, village, bridge, span, check, woodLogs, obstacles)
+            : null,
+      };
+    },
+  };
+}
+
 /**
  * Lom (fortifications.md – Kámen; Martin 8. 11. 2026) – rovná plocha do 50 m od skalního výchozu
  * (Lom jako plocha u skal, Martin 14. 11. 2026), u výchozu jeden; cena u kurzoru je práce stavby
@@ -1204,6 +1303,8 @@ export const BUILD_ITEMS: readonly BuildItem[] = [
   },
   THRESHING_FLOOR,
   PIER_ITEM,
+  bridgeItem('wood'),
+  bridgeItem('stone'),
   QUARRY,
   church('church-small', 'small', 'Malý kostel', 'chancel', 'I'),
   church('church-large', 'large', 'Velký kostel', 'basilica', 'Y'),

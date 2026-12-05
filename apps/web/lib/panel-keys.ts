@@ -1,7 +1,7 @@
 // Klávesové zkratky panelů horní lišty (absence.md – Návrat): J otevře a zavře Kroniku, U panel
 // Upozornění. Martin 9. 11. 2026: „Na písmenech mi nezáleží, takže jo“ (k návrhu Clauda J a U).
-// Ostatní písmena jsou obsazená: stavby Z X C V B N M F G H T K L O P (`BUILD_ITEMS`), kamera
-// W A S D Q E R (`scene/camera.ts`).
+// Ostatní písmena jsou obsazená: stavby Z X C V B N M F G H T K L O P (`BUILD_ITEMS`), číslice 1–9
+// (molo 6, vinice 7, mosty 8 a 9), kamera W A S D Q E R (`scene/camera.ts`).
 
 /** Panel horní lišty se zkratkou. */
 export type PanelHotkey = 'chronicle' | 'notices';

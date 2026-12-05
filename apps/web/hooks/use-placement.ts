@@ -53,6 +53,9 @@ function checkResult(mode: PlacementMode, result: PlacementResult): PlacementChe
     return mode.check(result.dims, result.position);
   }
   if (mode.kind === 'pier' && result.kind === 'pier') return mode.check(result.position);
+  if (mode.kind === 'bridge' && result.kind === 'bridge' && result.bridge === mode.bridge) {
+    return mode.check(result.x, result.z, result.turnDeg);
+  }
   return { ok: false, reason: 'Teď se umisťuje něco jiného.' };
 }
 

@@ -583,6 +583,13 @@ export interface VillageView {
   threshingFloors?: VillageThreshingFloor[];
   /** Mola pro panel výběru (boats.md – Molo) – hotová i rozestavěná; bez mola bez údaje. */
   piers?: VillagePier[];
+  /** Mosty pro panel výběru (bridges.md) – stojící a rozestavěné; bez mostu bez údaje. */
+  bridges?: VillageBridge[];
+  /**
+   * Proč kamenný most v nabídce staveb nejde (novinka, huť, lom – `stoneBridgeBlocked`); null =
+   * jde (`build.bridge` je dřevěný).
+   */
+  stoneBridgeBlocked?: string | null;
   /** Kostely a staveniště kostelů pro panel výběru (churches.md); ves bez kostela bez údaje. */
   churches?: VillageChurch[];
   /** Pevné cesty (roads.md) – úseky pro panel výběru: stupeň, délka, stáří, stromy, vylepšení. */
@@ -1154,6 +1161,28 @@ export interface VillageThreshingFloor {
   /** Dnes se na humně mlátí (rozdělení práce dne). */
   threshingToday: boolean;
   /** Opustit, zbourat, vrátit (demolition.md); rozestavěné humno údaj nemá. */
+  use?: StructureUseView;
+}
+
+/**
+ * Most pro panel výběru (bridges.md): druh, délka, průběh stavby, stav dřeva a Zbourat
+ * (demolition.md; kamenný se nestrhne – důvod v `use.block`); rozestavěný most údaj `use` nemá.
+ */
+export interface VillageBridge {
+  /** Id mostu (= id stavby) – vybírá se podle něj (`{ kind: 'bridge', id }`). */
+  id: number;
+  /** Druh mostu – dřevěný, nebo kamenný. */
+  bridgeKind: 'wood' | 'stone';
+  /** Délka v metrech (celé nahoru – cena). */
+  lengthM: number;
+  /** Hotový most (jinak staveniště). */
+  built: boolean;
+  /** Průběh stavby 0–1 (hotový 1). */
+  progress: number;
+  /** Stav dřeva 0–1 (bridges.md – Chátrání a oprava); chybí = plný. */
+  condition?: number;
+  /** Vesničané most opravují – průběh 0–1; jinak chybí. */
+  repair?: number;
   use?: StructureUseView;
 }
 

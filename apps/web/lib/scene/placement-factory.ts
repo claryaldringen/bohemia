@@ -1,6 +1,7 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { DwellingType, Landscape } from '@bohemia/game';
 import type { SceneRoad } from '../village-view';
+import { BridgePlacer } from './bridge-placer';
 import { ChurchPlacer } from './church-placer';
 import { FieldPainter } from './field-painting';
 import { FortPointsEditor } from './fort-points-editor';
@@ -45,6 +46,20 @@ export function createPlacement(
         canvas,
         pickGround,
         decalHeight: (x, z) => village.decalHeight(x, z),
+        requestRender,
+      },
+      mode,
+      handlers,
+    );
+  }
+  if (mode.kind === 'bridge') {
+    return new BridgePlacer(
+      {
+        scene,
+        canvas,
+        pickGround,
+        decalHeight: (x, z) => village.decalHeight(x, z),
+        ghostBridge: (bridge) => village.bridgeGhost(bridge),
         requestRender,
       },
       mode,

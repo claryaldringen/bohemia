@@ -3,6 +3,7 @@
 import {
   VillageThreshing,
   VillagePier,
+  VillageBridge,
   VillageThreshingFloor,
   VillageOxen,
   VillageSacred,
@@ -44,6 +45,8 @@ import {
   threshingStatus,
   boatsAway,
   builtPiers,
+  bridgeLengthM,
+  standingBridges,
   villageBoats,
 } from '@bohemia/game';
 import {
@@ -560,3 +563,46 @@ export function threshingFloorStraw(builtDay: number | null, day: number): numbe
 export const STRAW_RISE_DAYS = 61;
 /** Kolik stohu zbude do příští žně (podíl plného). */
 export const STRAW_LEFT = 0.3;
+
+/**
+ * Mosty pro panel výběru (bridges.md): stojící s délkou, stavem dřeva a opravou, rozestavěné
+ * s průběhem stavby; bourané je staveniště pozpátku pod id stavby bourání (demolition-view.ts).
+ * Zaniklé zbytky panel nemají.
+ */
+export function bridgesOf(
+  state: VillageState,
+  summary: Pick<VillageSummary, 'constructions'>,
+  day: number = state.lastDay,
+): { bridges?: VillageBridge[] } {
+  const built = standingBridges(state).map((b): VillageBridge => {
+    const use = structureUseOf(state, summary, { structure: 'bridge', id: b.id }, day);
+    const demolition = use.use?.demolishing;
+    const condition = b.kind === 'wood' ? structureCondition(b.wear, 'bridge', day) : 1;
+    const repair = repairProgress(summary.constructions, 'bridge', b.id);
+    return {
+      id: demolition ? demolition.constructionId : b.id,
+      bridgeKind: b.kind,
+      lengthM: bridgeLengthM(b.ends),
+      built: !demolition,
+      progress: demolition ? demolitionSiteProgress(roundDemolition(demolition.progress)) : 1,
+      ...wearOf(condition, 'condition'),
+      ...(repair !== null ? { repair } : {}),
+      ...use,
+    };
+  });
+  const sites = state.constructions.flatMap((c): VillageBridge[] =>
+    c.bridge && c.kind === 'bridge'
+      ? [
+          {
+            id: c.id,
+            bridgeKind: c.bridge.kind,
+            lengthM: bridgeLengthM(c.bridge.ends),
+            built: false,
+            progress: summary.constructions.find((s) => s.id === c.id)?.buildProgress ?? 0,
+          },
+        ]
+      : [],
+  );
+  const bridges = [...built, ...sites];
+  return bridges.length > 0 ? { bridges } : {};
+}

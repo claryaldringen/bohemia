@@ -20,6 +20,7 @@ import {
   type WorldClock,
 } from '@bohemia/game';
 import type {
+  SceneBridge,
   SceneBurnerCamp,
   SceneKiln,
   SceneKilnRemnant,
@@ -37,6 +38,7 @@ import { OreSiteRenderer } from './ore-sites';
 import { GrainPitRenderer } from './grain-pits';
 import { BoatRenderer } from './boat-renderer';
 import { PierRenderer } from './pier-renderer';
+import { BridgeRenderer } from './bridge-renderer';
 import { riverWaterY } from './pier-layout';
 import { ThreshingFloorRenderer } from './threshing-floor-renderer';
 import { CraftYardRenderer } from './craft-yard-renderer';
@@ -274,6 +276,8 @@ export class VillageRenderer {
   private readonly threshing: ThreshingFloorRenderer;
   /** Mola vsi (boats.md – Molo): kůly, nosníky a paluba podle průběhu stavby. */
   private readonly piers: PierRenderer;
+  /** Mosty vsi (bridges.md): piloty, klenby, mostovka podle průběhu stavby, zbytky po zániku. */
+  private readonly bridges: BridgeRenderer;
   /** Čluny u mola a na řece (boats.md – boat-layout.ts). */
   private readonly boats: BoatRenderer;
   /** Dvory kovárny a hrnčíře – redukční pec, houba, hřivny, jáma s hlínou (craft-yard-renderer.ts). */
@@ -380,6 +384,10 @@ export class VillageRenderer {
       groundHeight: context.groundHeight,
       waterY: riverWaterY(context.landscape, (x, z) => context.groundHeight(x, z)),
     });
+    this.bridges = new BridgeRenderer(scene, {
+      groundHeight: context.groundHeight,
+      waterY: riverWaterY(context.landscape, (x, z) => context.groundHeight(x, z)),
+    });
     this.boats = new BoatRenderer(scene, {
       waterY: riverWaterY(context.landscape, (x, z) => context.groundHeight(x, z)),
     });
@@ -473,6 +481,7 @@ export class VillageRenderer {
     const floorDecals = this.updateThreshingFloors(village.threshingFloors ?? []);
     const floors = this.threshing.update(village.threshingFloors ?? []) || floorDecals;
     const piers = this.piers.update(village.piers ?? []);
+    const bridges = this.bridges.update(village.bridges ?? []);
     const boats = this.boats.update(village.boats ?? []);
     const quarryGrounds = this.updateQuarryGrounds(village.quarries ?? []);
     const ruins = this.updateRuins(village.ruins ?? []);
@@ -525,6 +534,7 @@ export class VillageRenderer {
       remnants ||
       floors ||
       piers ||
+      bridges ||
       boats ||
       quarryGrounds ||
       yards ||
@@ -944,6 +954,11 @@ export class VillageRenderer {
    * Průhledný model obydlí, řemeslné dílny, milíře, modly nebo svatyně pro ducha při umisťování
    * (null, dokud se model nenačte).
    */
+  /** Duch mostu u kurzoru (`BridgePlacer`) – hotový most na místě; volající síť uklidí. */
+  bridgeGhost(bridge: SceneBridge): Mesh | null {
+    return this.bridges.buildMesh('bridge-ghost', [bridge]);
+  }
+
   ghostModel(type: ModelKey | SacredBuildingKind): Mesh | null {
     if (type === 'idol' || type === 'shrine') return this.sacred.ghostModel(type);
     if (isCraftModel(type)) void this.loadCraftModels();
@@ -1134,6 +1149,7 @@ export class VillageRenderer {
     this.grainPits.dispose();
     this.threshing.dispose();
     this.piers.dispose();
+    this.bridges.dispose();
     this.boats.dispose();
     this.craftYards.dispose();
     this.wares.dispose();

@@ -108,8 +108,9 @@ export function StructureUseButtons({
     use.demolition ? demolishLabel(use.demolition) : NAMES.demolish,
     use.block,
   );
-  // hřbitov se neopouští – jen Zbourat (zaorat), smí-li zmizet (christianity.md)
-  if (use.structure === 'cemetery') return demolish;
+  // hřbitov se neopouští – jen Zbourat (zaorat), smí-li zmizet (christianity.md); most také
+  // (bridges.md – Kdo smí most zničit: jen Strhnout, kamenný ne)
+  if (use.structure === 'cemetery' || use.structure === 'bridge') return demolish;
   return (
     <>
       {use.state === 'abandoned'

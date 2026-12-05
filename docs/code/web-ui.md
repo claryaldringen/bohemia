@@ -385,6 +385,7 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   k roku 500, `OAK_AGE`) + herní roky do dneška hráče, ve `VillageSacred` jako `ageYears`;
   uschlý dub (`snag`) má portrét posvátné souše (`icons/build/sous.png`).
 
+- **Most v nabídce staveb** (bridges.md; plán Mosty, mýto a karavany – Úloha 16): dvě tlačítka mřížky – dřevěný (`kind` `bridge`, ikona `most`, zkratka **8**, zašedlý do roku novinky `woodenBridge` – `build.bridge.blocked`) a kamenný (`stone-bridge`, ikona `most-kamenny`, zkratka **9**, `VillageView.stoneBridgeBlocked` – novinka, huť, lom); `placement: 'bridge'` v `build-items.ts` (`bridgeItem`, `bridgePlacementCost` – dřevěný práce a klády podle délky jako molo, kamenný práce na metr). Cena není na tlačítku (závisí na délce), je u kurzoru; `useBuildMode` posílá potvrzení přes `sites.buildBridge` na server action `placeBridge`. Umisťování `BridgePlacer` (scene-village.md – Most ve scéně).
 - **Ovládání (jako 0 A.D., hraje se i na trackpadu):** výběr `village-picking.ts` (rámeček
   `selection-highlight.ts`, výběr víc obydlí `village-selection.ts` – `VillageTarget`
   `dwellings`), kamera `camera.ts` (čisté funkce `camera-input.ts`,
