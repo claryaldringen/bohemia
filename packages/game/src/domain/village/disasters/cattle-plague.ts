@@ -215,6 +215,21 @@ function pensNear(state: VillageState, from: Pen): Pen[] {
   });
 }
 
+/**
+ * Stádo krav se od včerejšího kroku moru změnilo jinak než úhynem (telata do výcviku volů,
+ * porážka, dospělá mláďata) – nakažené krávy ohrad se změní stejným podílem, takže uhyne
+ * `deathShare` toho, co ze stáda zbylo, ne kusů na začátku (Vlkov 10. 5. 924: ves cvičila za
+ * uhynulé voly telata ze stáda a úhyn počítaný z kusů na začátku vybral stádo i s mláďaty celé).
+ * Bez jiné změny stáda (`herd` sedí) se nic nepřepočítává.
+ */
+function followHerd(state: VillageState, plague: CattlePlagueState): void {
+  const before = plague.herd;
+  const now = state.livestock?.herds.cow ?? 0;
+  if (before === undefined || now === before) return;
+  const ratio = before > EPSILON ? now / before : 0;
+  for (const sick of plague.sick) sick.cows *= ratio;
+}
+
 /** Kolik volů ohrady uhyne k `k`. dni úhynu (1…deathDays) – celkem ⌊podíl × kusy⌉ rovnoměrně. */
 function oxenDeadBy(oxen: number, k: number): number {
   const total = Math.round(oxen * CATTLE_PLAGUE.deathShare);
@@ -296,6 +311,7 @@ export function cattlePlagueDay(
     if (!window) return [];
     plague = state.cattlePlague = arrive(state, window);
   }
+  followHerd(state, plague);
   const heads = cattleHeads(state);
   // nakažená ohrada nakazí sousední ohrady druhý den – kusy se dotýkají přes plot
   for (const sick of plague.sick.filter((s) => s.since === day - 1)) {
@@ -321,6 +337,7 @@ export function cattlePlagueDay(
     const oxen = oxenDeadBy(sick.oxen, k) - oxenDeadBy(sick.oxen, k - 1);
     plague.dead.oxen += oxenDie(state, day, sick.penId, oxen);
   }
+  plague.herd = state.livestock?.herds.cow ?? 0;
   const events = chronicleDeaths(state, plague, day);
   // konec: mapa už není zamořená a poslední nakažená ohrada dohynula
   if (

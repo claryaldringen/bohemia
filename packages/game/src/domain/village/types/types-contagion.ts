@@ -46,12 +46,17 @@ export interface CattlePlagueState {
   infectDay: Record<number, number>;
   /**
    * Nakažené ohrady: den nákazy a kusy na začátku (krávy podílem, voli po kusech – které uhynou,
-   * rozhodne los v den úhynu). Skot bez ohrady má vlastní id (`LOOSE_OXEN_PEN`,
-   * `HOMESTEAD_COWS_PEN`).
+   * rozhodne los v den úhynu). Krávy se mění se stádem, když ze stáda ubude nebo přibude jinak než
+   * morem (`herd`). Skot bez ohrady má vlastní id (`LOOSE_OXEN_PEN`, `HOMESTEAD_COWS_PEN`).
    */
   sick: { penId: number; since: number; cows: number; oxen: number }[];
   /** Uhynulo za vlnu – pro kroniku. */
   dead: { cows: number; oxen: number };
+  /**
+   * Krávy stáda vsi po včerejším kroku moru – jiná změna stáda do dalšího kroku změní nakažené
+   * krávy ohrad stejným podílem (chybí = ještě nebyl krok).
+   */
+  herd?: number;
 }
 
 /**

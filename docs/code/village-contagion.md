@@ -141,7 +141,10 @@ ves bez nich simuluje bit po bitu jako dřív. Typy v `types/types-contagion.ts`
   seně), nákaza z pastvy v den nákazy – jen ohrada, která se dnes pase (ne držená; v zimě voli
   nikdy, krávy jen bez sněhu – `herdsOnSnow`); ohrada bez kusů se nenakazí. **Úhyn** od dne po
   nákaze `deathDays` dní: krávy `cows × deathShare ÷ deathDays` denně ze stáda (mláďata a kusy na
-  porážku poměrně), voli po kusech – celkem `round(oxen × deathShare)` rovnoměrně, který ze seedu
+  porážku poměrně); co ze stáda ubude nebo přibude jinak než morem (telata do výcviku volů,
+  porážka, dospělá mláďata), změní nakažené krávy ohrad stejným podílem – `followHerd` podle
+  `CattlePlagueState.herd` (krávy po včerejším kroku), takže uhyne 80 % toho, co ze stáda zbylo
+  (Úloha 19 – Vlkov), voli po kusech – celkem `round(oxen × deathShare)` rovnoměrně, který ze seedu
   dne (`'cattle-plague-ox:' + den + ':' + id`); kus se zahrabe (bez masa a kůže – Otázka 8).
   **Konec** na konci posledního dne zamoření (`until − 1`), až dohyne poslední nakažená ohrada –
   klíč `delete`.
@@ -150,8 +153,9 @@ ves bez nich simuluje bit po bitu jako dřív. Typy v `types/types-contagion.ts`
 - **Trh** – `marketStance` s dobytčím morem nablízku (`cattlePlagueNearby`) skot (krávy, mladí
   i vycvičení voli) nenabízí ani neshání.
 - **Test** (`cattle-plague.test.ts`): Vlkov-like 40 krav a 8 volů v květnu bez sena → 8 krav
-  a 2 voli, nákaza do 30 dní, úhyn krav rovnoměrně 21 dní, jeden zápis kroniky; po seči se senem
-  nic; seno jen na voly; ohrada 40 m od nakažené se nakazí i na seně, 120 m ne; den před příchodem
+  a 2 voli, nákaza do 30 dní, úhyn krav rovnoměrně 21 dní, úhyn podílem stáda (20 krav do
+  výcviku 5. den – zbude 20 % zbytku, mláďata 20 %), jeden zápis kroniky; po seči se senem nic;
+  seno jen na voly; ohrada 40 m od nakažené se nakazí i na seně, 120 m ne; den před příchodem
   drží; voli bez ohrady; vlna ze seedu; trh; v simulaci seno ubývá i v létě, dopočet po kouscích
   = vcelku, ves s mapou bez vlny rok bit po bitu jako ves bez nákaz.
 

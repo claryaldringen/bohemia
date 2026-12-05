@@ -131,6 +131,30 @@ describe('dobytčí mor ve vsi', () => {
     for (const d of drops.filter((x) => x > 1e-9)) expect(d).toBeCloseTo(32 / 21, 9);
   });
 
+  it('úhyn je podíl stáda – co ze stáda ubude jinak (výcvik volů, porážka), už neuhyne', () => {
+    // Vlkov 10. 5. 924 (Úloha 19): ves za uhynulé voly cvičí telata ze stáda krav – s úhynem
+    // počítaným z kusů na začátku vymřelo celé stádo i s mláďaty (10,9 → 0), kronika psala 5 krav
+    const k = at(600, 5, 1);
+    const s = village(k - 1);
+    s.livestock!.young.cow = 10;
+    forceWave(s, k);
+    let since: number | null = null;
+    for (let d = k - 1; d <= k + 90; d++) {
+      s.chronicle.push(...cattlePlagueDay(s, d));
+      since ??= s.cattlePlague?.sick.find((x) => x.penId === CATTLE)?.since ?? null;
+      // po 5. dni úhynu odejde 20 krav (telata do výcviku)
+      if (since !== null && d === since + 5) s.livestock!.herds.cow -= 20;
+    }
+    const alive = 1 - (CATTLE_PLAGUE.deathShare * 5) / CATTLE_PLAGUE.deathDays;
+    const left = ((40 * alive - 20) * (1 - CATTLE_PLAGUE.deathShare)) / alive;
+    expect(s.livestock!.herds.cow).toBeCloseTo(left, 9);
+    // mláďata uhynou stejným podílem jako krávy (z odchodu telat do výcviku nic)
+    expect(s.livestock!.young.cow).toBeCloseTo(10 * (1 - CATTLE_PLAGUE.deathShare), 9);
+    // kronika: uhynulé krávy = 40 − 20 do výcviku − zbylé
+    const entry = s.chronicle.find((e) => e.kind === 'cattle-plague');
+    expect(entry?.kind === 'cattle-plague' && entry.cows).toBe(Math.round(20 - left));
+  });
+
   it('po seči se senem stojí voli i krávy v ohradách na seně a z pastvy se nenakazí', () => {
     const k = at(600, 7, 1);
     const s = village(k - 1, { hayKg: 30_000 });
