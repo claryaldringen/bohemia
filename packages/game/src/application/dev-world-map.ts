@@ -12,7 +12,7 @@ import type { WorldDirectory } from './world-directory';
 export const WORLD_MAP_DEV_ONLY = 'Mapa světa je jen pro vývojový režim.';
 
 export interface DevWorldMapDeps {
-  caravans: Pick<CaravanRepository, 'maps' | 'active'>;
+  caravans: Pick<CaravanRepository, 'maps' | 'active' | 'knownTolls'>;
   houses: Pick<HouseRepository, 'activeOf' | 'byId'>;
   worldReports: WorldReportRepository;
   worldDirectory: Pick<WorldDirectory, 'entriesOf'>;
@@ -26,6 +26,10 @@ export interface DevWorldMap {
     readonly npc: boolean;
     readonly villages: readonly ReportVillage[];
     readonly lordName: string | null;
+    /**
+     * Mýto mapy, jak ho znají kupci (`knownTolls` – součet poplatků hlídek naposled; plán
+     * 2026-12-05-patrols, Úloha 4); 0 neznámé.
+     */
     readonly tollCoins: number;
   }[];
   readonly caravans: readonly { readonly key: string; readonly cell: GridCell | null }[];
@@ -48,7 +52,11 @@ export async function devWorldMap(
   },
 ): Promise<{ ok: true; map: DevWorldMap } | { ok: false; reason: string }> {
   if (!input.devMode) return { ok: false, reason: WORLD_MAP_DEV_ONLY };
-  const [rows, caravans] = await Promise.all([deps.caravans.maps(), deps.caravans.active()]);
+  const [rows, caravans, tolls] = await Promise.all([
+    deps.caravans.maps(),
+    deps.caravans.active(),
+    deps.caravans.knownTolls(),
+  ]);
   const snapshots = await snapshotsOn(
     { reports: deps.worldReports, worldDirectory: deps.worldDirectory },
     rows.map((r) => r.cell),
@@ -70,7 +78,7 @@ export async function devWorldMap(
       npc: snap?.houseId != null && npcs.has(snap.houseId),
       villages: snap?.villages ?? [],
       lordName: snap?.lordName ?? null,
-      tollCoins: row.tollCoins,
+      tollCoins: tolls.get(`${row.cell.x},${row.cell.y}`) ?? 0,
     };
   });
   const knowledgeHouse = input.houseId ?? (await deps.houses.activeOf(input.playerId))?.id ?? null;

@@ -80,7 +80,6 @@ export function caravanRow(
   cell: GridCell,
   options: {
     village?: boolean;
-    tollCoins?: number;
     weatherSeed?: number | null;
     milliDays?: number;
     plague?: boolean;
@@ -90,7 +89,6 @@ export function caravanRow(
   return {
     cell,
     settlementId: `s:${key}`,
-    tollCoins: options.tollCoins ?? 0,
     weatherSeed: options.weatherSeed ?? null,
     villages:
       options.village === false

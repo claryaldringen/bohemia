@@ -456,7 +456,8 @@ v bodech všech výprav.
 - **Úložiště** – tabulka `road_patrol` (`schema/road-patrol.ts`, migrace `0058_road_patrol`):
   `key` PK, `journey_id` FK `journey` (kaskáda), `home_village_id`, `cell_x`, `cell_y`, `point`
   (`PatrolPointBody` – zbytek bodu), `updated_at`; indexy podle políčka, výpravy a vsi. Adaptér
-  `createPatrolRepository` (`adapters/patrol-repository.ts`): `syncJourney` v transakci zamkne řádek
+  `createPatrolRepository` (`adapters/patrol-repository.ts`; `onCells` políčka jako dvě pole přes
+  `unnest` – svět karavan se ptá na ≈ 3 000 map naráz): `syncJourney` v transakci zamkne řádek
   výpravy (`no key update` – záměry s cizím klíčem neblokuje), smaže její body a vloží nové jen
   u výpravy `active`. `createJourneyRepository` – `end` (Začít znovu) body výpravy smaže v téže
   transakci – kolo výjezdů skončenou výpravu už nepočítá. Ve workeru `GameDeps.patrols`
@@ -492,11 +493,18 @@ v bodech všech výprav.
   pro šikmo (jako `routeRiverSteps`), strany na ±960 m (`LANDSCAPE_SIZE` × `CELL_SIZE_M` / 2),
   sever = +y = +z; táž mapa střed `{ x: 0, z: 0 }`. `straightMapPath(cell, from, to)` – dva body:
   `Pos` (branka dvorce) zůstane, `GridCell` (předchozí či další mapa) → `mapEdgePoint`.
+- **Cesta karavany** (Rozhodnutí plánu 6, Úloha 4) – `caravanMapPath(landscape, cell, prev, next)`:
+  osa stezky `landscapeTrailLines` od strany k `prev` ke straně k `next` – osa od kraje ke kraji
+  (prémiová krajina) otočená podle stran, nebo úsek stezky kostry od strany `prev` k bodu obejití
+  vsi a úsek od něj ke straně `next` (strana konce osy = bod do 0,5 m od okraje). Bez krajiny, bez
+  stezky k některé straně, krok šikmo nebo táž strana → `straightMapPath`. Volá ji svět karavan
+  (village-trade.md – Mýto).
 - **Testy** – `war/__tests__/patrol-encounter.test.ts` (100 m potká a 200 m ne, `sightM` 50 – 80 m
   nepotká, jiná mapa, lomená cesta, dvě hlídky v pořadí cesty, ke dvorci a od dvorce, hlídka na
   cíli = dovnitř po půl metru posunu, mapa bez vsi, cizí platí, poplatek 0 je volno, vlastní
   s `ownPass` a bez, neblokovaný směr), `patrol-path.test.ts` (8 směrů, vzdálená a táž mapa, od
-  branky k okraji, přes mapu, k brance hostitele).
+  branky k okraji, přes mapu, k brance hostitele); `caravanMapPath` v
+  `application/__tests__/step-caravans-patrol.test.ts` (krajina prázdné mapy z `emptyCellTerrain`).
 
 ## Rozkazy a pohled (Úloha 5 – `application/journey-view.ts`, `journey-order.ts`)
 

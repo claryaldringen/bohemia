@@ -68,7 +68,6 @@ export function createCaravanRepository(db: Database): CaravanRepository {
           settlementId: settlement.id,
           gridX: settlement.gridX,
           gridY: settlement.gridY,
-          tollCoins: settlement.tollCoins,
           weatherSeed: settlement.weatherSeed,
           villageId: village.id,
           asleep: village.asleep,
@@ -96,7 +95,6 @@ export function createCaravanRepository(db: Database): CaravanRepository {
           map = {
             cell: { x: row.gridX, y: row.gridY },
             settlementId: row.settlementId,
-            tollCoins: row.tollCoins,
             weatherSeed: row.weatherSeed,
             villages: [],
           };

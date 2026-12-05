@@ -99,20 +99,23 @@ describe('createPatrolRepository', () => {
   it('onCells – body na políčkách podle klíče; bez políček nic', async () => {
     await journeys.create(state(ID, 'a', 'v1'), NOW);
     await journeys.create(state(ID2, 'b', 'v2'), NOW);
-    const [p0, p1, p2] = [
+    const [p0, p1, p2, p3] = [
       point(ID, 0, { x: 3, y: 1 }),
       point(ID, 1, { x: 4, y: 1 }),
       point(ID, 2, { x: 9, y: 9 }),
+      point(ID, 3, { x: -2, y: -5 }),
     ];
     const q = point(ID2, 0, { x: 4, y: 1 }, 'v2');
-    await patrols.syncJourney(ID, [p2, p1, p0]);
+    await patrols.syncJourney(ID, [p3, p2, p1, p0]);
     await patrols.syncJourney(ID2, [q]);
     expect(
       await patrols.onCells([
         { x: 4, y: 1 },
         { x: 3, y: 1 },
+        { x: -2, y: -5 },
+        { x: -5, y: -2 },
       ]),
-    ).toEqual([p0, p1, q]);
+    ).toEqual([p0, p1, p3, q]);
     expect(await patrols.onCells([{ x: 1, y: 3 }])).toEqual([]);
     expect(await patrols.onCells([])).toEqual([]);
     expect(await patrols.ofVillage('v2')).toEqual([q]);

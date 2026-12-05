@@ -1,4 +1,5 @@
 import { dateOfDayIndex } from '../domain/calendar';
+import type { Landscape } from '../domain/landscape';
 import { CARAVAN_DAY_KG } from '../domain/landscape/premium/value';
 import {
   FLOODED_FORDS,
@@ -11,6 +12,7 @@ import {
   type VillageEventBody,
 } from '../domain/village';
 import type { GridCell } from '../domain/village/people/world-grid';
+import { caravanMapPath, patrolPasses, patrolVerdict } from '../domain/war';
 import {
   CARAVAN_MAP_MILLI_DAYS,
   caravanDepartures,
@@ -41,6 +43,7 @@ import type {
   MerchantCaravan,
 } from './caravans';
 import type { VillageInbox } from './inbox';
+import type { PatrolPoint, PatrolRepository } from './patrols';
 import type { WorldDirectory } from './world-directory';
 import { snapshotsOn, type WorldReportRepository } from './world-reports';
 
@@ -48,7 +51,9 @@ import { snapshotsOn, type WorldReportRepository } from './world-reports';
 // Rozhodnutí plánu 1, 4–7, 9–11, 21–23, Úloha 5): odjezdy roku (`caravanDepartures`), pohyb po
 // mapách v tisícinách dne, mýto a zatopené brody na mapě, kam karavana vjíždí, a zápisy do schránek
 // vsí na trase. Den po dni a v jednom dni podle času vjezdu (a klíče) – výsledek nezávisí na tom,
-// po kolika dnech se krok pustí. Fakta map (mýta, vsi, rychlost, mor) jsou ta z okamžiku kroku.
+// po kolika dnech se krok pustí. Fakta map (vsi, rychlost, mor) a hlídky jsou ty z okamžiku kroku.
+// Mýto vybírají hlídky (docs/design/patrols.md – Rozhodnutí plánu 6; plán 2026-12-05-patrols –
+// Úloha 4) – registr se čte jednou za krok.
 // Mor (plán nákaz 2026-12-04 – Rozhodnutí plánu 3 a 9, Úloha 6): karavana roku vlny ho nese od
 // vjezdu, nakazí se ve vsi s morem a kupci si takovou ves pamatují – tržní den v ní nedělají.
 
@@ -71,8 +76,13 @@ export interface StepCaravansDeps {
   readonly caravans: CaravanRepository;
   readonly inbox: Pick<VillageInbox, 'post'>;
   readonly worldSeed: number;
-  /** Krajina mapy pro brody přes potok – jen mapa na trase v den stojící vody. */
+  /**
+   * Krajina mapy pro brody přes potok (jen mapa na trase v den stojící vody) a pro osu stezky u
+   * hlídek (jen mapa s hlídkou, která chce poplatek, když na ni karavana vjíždí).
+   */
   readonly cellLandscape: CellLandscapeLookup;
+  /** Registr hlídek – body na mapách spojení grafu karavan se čtou jednou za krok. */
+  readonly patrols: Pick<PatrolRepository, 'onCells'>;
   /**
    * Paměť brodů přes potok mezi kroky (sídlo `s:<id>`, prázdná mapa `c:x,y`) – worker ji drží,
    * krajina mapy se tak zjišťuje jednou. Chybí – jen na jeden krok.
@@ -101,7 +111,7 @@ export interface StepCaravansResult {
   readonly active: number;
   /** Zápisy do schránek vsí (i ty, které už ve schránce byly – `ref`). */
   readonly posts: number;
-  /** Krajiny map zjišťované kvůli brodu přes potok. */
+  /** Krajiny map zjišťované kvůli brodu přes potok a ose stezky u hlídek. */
   readonly landscapes: number;
   /** Krok mezitím uložil někdo jiný – nic se neuložilo. */
   readonly raced: boolean;
@@ -125,14 +135,13 @@ interface MapInfo {
 }
 
 /**
- * Fakta map ze sídel: mýto vybírá nejstarší živá ves (Rozhodnutí plánu 7 – sídlo bez živé vsi
- * zdarma), čas přejezdu nejrychlejší ves se stezkou (Rozhodnutí plánu 2), most přes brody kterákoli.
+ * Fakta map ze sídel: čas přejezdu nejrychlejší živá ves se stezkou (Rozhodnutí plánu 2), most přes
+ * brody kterákoli. Mýto vybírají hlídky (`CaravanRun.atToll`), ne sídlo.
  */
 function mapInfos(rows: readonly CaravanMapRow[]): Map<string, MapInfo> {
   const out = new Map<string, MapInfo>();
   for (const row of rows) {
     const live = row.villages.filter((v) => !v.asleep);
-    const collector = live[0]?.id ?? null;
     const onTrail = live.flatMap((v) =>
       v.caravanFacts ? [{ id: v.id, plague: v.plague === true, ...v.caravanFacts }] : [],
     );
@@ -144,8 +153,6 @@ function mapInfos(rows: readonly CaravanMapRow[]): Map<string, MapInfo> {
       settlementId: row.settlementId,
       weatherSeed: row.weatherSeed,
       facts: {
-        tollCoins: collector === null ? 0 : Math.max(0, Math.floor(row.tollCoins)),
-        collectorVillageId: collector,
         milliDays,
         fordBridges: onTrail.some((v) => v.fordBridges),
       },
@@ -154,6 +161,51 @@ function mapInfos(rows: readonly CaravanMapRow[]): Map<string, MapInfo> {
     });
   }
   return out;
+}
+
+/** Mapy spojení grafu karavan podle seedu světa (graf je pro seed pevný). */
+const roadCellsBySeed = new Map<number, readonly GridCell[]>();
+
+/**
+ * Mapy spojení grafu karavan (i kusy bran za hranicí) – jen na nich karavana hlídku potká; registr
+ * hlídek se na ně ptá jednou za krok. Jednou na seed.
+ */
+function caravanRoadCells(worldSeed: number): readonly GridCell[] {
+  const known = roadCellsBySeed.get(worldSeed);
+  if (known !== undefined) return known;
+  const cells = new Map<string, GridCell>();
+  for (const edge of caravanGraph(worldSeed).edges.values()) {
+    for (const cell of edge.path) cells.set(cellKey(cell), cell);
+  }
+  const list = [...cells.values()];
+  roadCellsBySeed.set(worldSeed, list);
+  return list;
+}
+
+/**
+ * Hlídky podle mapy – jen ty, které karavanu někde zastaví: blokovaný směr s poplatkem (karavana
+ * je cizí všem – `patrolVerdict` s null; poplatek 0 pustí). Ostatní kvůli karavanám krajinu
+ * nepotřebují.
+ */
+function tollPatrols(points: readonly PatrolPoint[]): Map<string, PatrolPoint[]> {
+  const out = new Map<string, PatrolPoint[]>();
+  for (const point of points) {
+    const { inward, outward } = point.settings;
+    if (!(inward.blocked && inward.feeCoins > 0) && !(outward.blocked && outward.feeCoins > 0)) {
+      continue;
+    }
+    const key = cellKey(point.cell);
+    const list = out.get(key);
+    if (list === undefined) out.set(key, [point]);
+    else list.push(point);
+  }
+  return out;
+}
+
+/** Poplatek jedné hlídky karavaně na mapě. */
+interface PatrolFee {
+  readonly point: PatrolPoint;
+  readonly coins: number;
 }
 
 /** První bod úseku – první mapa spojení, nebo brána, od které jede za hranicí. */
@@ -191,6 +243,8 @@ class CaravanRun {
   private readonly bare: CaravanWorldView;
   private readonly years = new Map<number, readonly CaravanDeparture[]>();
   private readonly turns = new Map<string, number>();
+  /** Krajiny map s hlídkou zjištěné v kroku (osa stezky – `caravanMapPath`). */
+  private readonly patrolLandscapes = new Map<string, Landscape | null>();
   /** Seed nákaz světa (`contagionSeed`) – vlna moru a nakažené karavany. */
   private readonly contagion: number;
 
@@ -201,6 +255,8 @@ class CaravanRun {
     /** Vsi, o jejichž moru kupci vědí – id vsi → den, kdy ho poznali. */
     private readonly plague: Map<string, number>,
     private readonly maps: ReadonlyMap<string, MapInfo>,
+    /** Hlídky s poplatkem podle mapy (`tollPatrols`). */
+    private readonly patrols: ReadonlyMap<string, readonly PatrolPoint[]>,
     private readonly streamFords: Map<string, boolean>,
     private readonly tell: boolean,
   ) {
@@ -322,7 +378,7 @@ class CaravanRun {
     if (!quiet && !reentry) {
       const ford = await this.atFord(c, at, cell, day);
       if (ford !== 'moved') return ford;
-      const toll = this.atToll(c, at, cell, day);
+      const toll = await this.atToll(c, at, cell, day);
       if (toll !== 'moved') return toll;
       this.stop(c, cell, day);
     }
@@ -377,38 +433,101 @@ class CaravanRun {
   }
 
   /**
-   * Mýto (Rozhodnutí plánu 5 a 7; Martin 23. a 24.): vybírá nejstarší živá ves sídla. Zaplatí, když
-   * je cesta dál levnější než otočit se a objet, jinak se otočí – obojí ví vybírající ves
-   * a zapamatují si to všichni kupci. Bez objížďky k cílové bráně se za mýto dražší než cesta zpět
-   * k jiné bráně otočí a vyjede tou branou (`decideAtToll`; Martin 5. 12. 2026). Mapa zdarma paměť
-   * smaže.
+   * Mýto (plán mostů – Rozhodnutí plánu 5; Martin 23. a 24.; patrols.md – Rozhodnutí plánu 6):
+   * vybírají ho hlídky, které karavanu na její cestě po mapě zastaví (`patrolFees`) – mýto mapy je
+   * součet jejich poplatků. Zaplatí, když je cesta dál levnější než otočit se a objet, jinak se
+   * otočí – zaplacený poplatek (`toll-paid`) i otočení (`caravan-turned`) dostane ves každé z nich
+   * a mýto si zapamatují všichni kupci. Bez objížďky k cílové bráně se za mýto dražší než cesta
+   * zpět k jiné bráně otočí a vyjede tou branou (`decideAtToll`; Martin 5. 12. 2026). Mapa zdarma
+   * paměť smaže.
    */
-  private atToll(
+  private async atToll(
     c: MerchantCaravan,
     at: Extract<CaravanPoint, { kind: 'trail' }>,
     cell: GridCell,
     day: number,
-  ): Entry {
+  ): Promise<Entry> {
     const key = cellKey(cell);
-    const facts = this.maps.get(key)?.facts;
-    const collector = facts?.collectorVillageId ?? null;
-    const toll = collector === null ? 0 : (facts?.tollCoins ?? 0);
-    if (collector === null || toll <= 0) {
+    const fees = await this.patrolFees(c, at, cell);
+    const toll = fees.reduce((sum, fee) => sum + fee.coins, 0);
+    if (toll <= 0) {
       this.remember(key, 0);
       return 'moved';
     }
     const choice = this.mayTurn(c) ? decideAtToll(this.live, at, c.toGate, toll) : null;
     this.remember(key, toll);
-    const turned = choice !== null && !choice.pay;
-    this.post(collector, day, cell, {
-      kind: turned ? 'caravan-turned' : 'toll-paid',
-      key: c.key,
-      coins: toll,
-    });
+    const kind = choice !== null && !choice.pay ? 'caravan-turned' : 'toll-paid';
+    for (const fee of fees) {
+      this.post(
+        fee.point.homeVillageId,
+        day,
+        cell,
+        { kind, key: c.key, coins: fee.coins },
+        fee.point.key,
+      );
+    }
     if (choice === null || choice.pay) return 'moved';
     // bez objížďky k cílové bráně vyjede jinou branou (Martin 5. 12. 2026) – nový cíl
     c.toGate = choice.toGate;
     return this.replan(c, choice.plan);
+  }
+
+  /**
+   * Poplatky hlídek mapy, které karavanu zastaví, v pořadí cesty (patrols.md – Rozhodnutí plánu 6):
+   * cesta po mapě je osa stezky od strany předchozí mapy ke straně další (`caravanMapPath`; krajina
+   * jen pro mapu s hlídkou), karavana je cizí všem (`patrolVerdict` s null).
+   */
+  private async patrolFees(
+    c: MerchantCaravan,
+    at: Extract<CaravanPoint, { kind: 'trail' }>,
+    cell: GridCell,
+  ): Promise<PatrolFee[]> {
+    const points = this.patrols.get(cellKey(cell));
+    if (points === undefined) return [];
+    const { prev, next } = this.neighbours(c, at);
+    const path = caravanMapPath(await this.patrolLandscape(cell), cell, prev, next);
+    const fees: PatrolFee[] = [];
+    for (const pass of patrolPasses(points, cell, path)) {
+      const verdict = patrolVerdict(pass, null);
+      if (verdict.kind === 'fee') fees.push({ point: pass.point, coins: verdict.coins });
+    }
+    return fees;
+  }
+
+  /**
+   * Předchozí a další mapa karavany, která vjíždí na mapu `at`: sousední mapy spojení podle směru
+   * jízdy, na konci úseku první mapa dalšího úseku plánu. Kde spojení končí, pokračuje přímo dál.
+   */
+  private neighbours(
+    c: MerchantCaravan,
+    at: Extract<CaravanPoint, { kind: 'trail' }>,
+  ): { prev: GridCell; next: GridCell } {
+    const path = this.pathOf(at);
+    const step = at.forward ? 1 : -1;
+    const cell = path[at.index]!;
+    const leg = c.plan.legs[c.leg];
+    let next: GridCell | undefined;
+    const following = c.plan.legs[c.leg + 1];
+    if (leg?.kind === 'trail' && at.index === leg.to && following?.kind === 'trail') {
+      const start = legStart(following);
+      if (start.kind === 'trail') next = this.pathOf(start)[start.index];
+    }
+    next ??= path[at.index + step];
+    const prev = path[at.index - step];
+    const beyond = (from: GridCell | undefined): GridCell =>
+      from ? { x: 2 * cell.x - from.x, y: 2 * cell.y - from.y } : cell;
+    return { prev: prev ?? beyond(next), next: next ?? beyond(prev) };
+  }
+
+  /** Krajina mapy s hlídkou – jednou za krok na mapu. */
+  private async patrolLandscape(cell: GridCell): Promise<Landscape | null> {
+    const key = cellKey(cell);
+    const known = this.patrolLandscapes.get(key);
+    if (known !== undefined) return known;
+    const landscape = await this.deps.cellLandscape(cell, this.maps.get(key)?.settlementId ?? null);
+    this.landscapes++;
+    this.patrolLandscapes.set(key, landscape);
+    return landscape;
   }
 
   /**
@@ -536,17 +655,22 @@ class CaravanRun {
     this.changedTolls.set(key, coins);
   }
 
+  /**
+   * Zápis do schránky vsi `villageId`; `ref` = klíč karavany, mapa, `by` (klíč hlídky – mýto a
+   * otočení; jinak id vsi) a druh.
+   */
   private post(
     villageId: string,
     day: number,
     cell: GridCell,
     body: Extract<VillageEventBody, { kind: 'merchants-arrive' | 'toll-paid' | 'caravan-turned' }>,
+    by: string = villageId,
   ): void {
     this.posts.push({
       villageId,
       day,
       body,
-      ref: `${body.key}:${cellKey(cell)}:${villageId}:${body.kind}`,
+      ref: `${body.key}:${cellKey(cell)}:${by}:${body.kind}`,
     });
   }
 }
@@ -555,8 +679,9 @@ class CaravanRun {
  * Krok světa karavan do dneška (včetně): odjezdy z `caravanDepartures`, pohyb po dnech, mýto
  * a brody, zápisy do schránek vsí na mapách, kam karavana vjede – `merchants-arrive` (všem vsím mapy
  * se stezkou kostry kromě vsí, o jejichž moru kupci vědí; s `plague`, nese-li karavana mor),
- * vybírající vsi `toll-paid` / `caravan-turned`. `ref` zápisu = klíč karavany,
- * mapa, ves a druh – opakovaný krok nic nezdvojí. Zápisy jdou do schránek před uložením světa
+ * vsi každé hlídky, která karavanu zastavila, `toll-paid` / `caravan-turned`. `ref` zápisu = klíč
+ * karavany, mapa, ves (u mýta klíč hlídky) a druh – opakovaný krok nic nezdvojí. Hlídky z registru
+ * jednou za krok (`onCells` map grafu karavan). Zápisy jdou do schránek před uložením světa
  * (pád mezi nimi zopakuje den s týmiž `ref`); souběžný krok uloží jen jeden (`saveDay`). První krok
  * pamatuje svůj den (`startedDay` – Rozhodnutí plánu 11) a dopočte rozjezd bez zápisů. Po uložení
  * světa zapíše rodům vsí se zastávkou vyprávění kupců (`recordMerchantTales`) – zápisy do schránek
@@ -581,11 +706,12 @@ export async function stepCaravans(
   }
   const startedDay = world?.startedDay ?? today;
   const from = world === null ? Math.max(0, today - CARAVAN_WARMUP_DAYS) : world.day + 1;
-  const [caravans, tolls, plague, rows] = await Promise.all([
+  const [caravans, tolls, plague, rows, patrols] = await Promise.all([
     world === null ? Promise.resolve([]) : deps.caravans.active(),
     deps.caravans.knownTolls(),
     deps.caravans.knownPlague(),
     deps.caravans.maps(),
+    deps.patrols.onCells(caravanRoadCells(deps.worldSeed)),
   ]);
   const run = new CaravanRun(
     deps,
@@ -593,6 +719,7 @@ export async function stepCaravans(
     tolls,
     plague,
     mapInfos(rows),
+    tollPatrols(patrols),
     deps.streamFords ?? new Map<string, boolean>(),
     deps.worldReports !== undefined && deps.worldDirectory !== undefined,
   );

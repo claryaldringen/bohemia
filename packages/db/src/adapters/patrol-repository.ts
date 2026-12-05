@@ -1,4 +1,4 @@
-import { and, asc, eq, or } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import type { GridCell, PatrolPoint, PatrolRepository } from '@bohemia/game';
 import type { Database } from '../client';
 import { journey, roadPatrol, type PatrolPointBody } from '../schema';
@@ -44,10 +44,16 @@ export function createPatrolRepository(db: Database): PatrolRepository {
 
     async onCells(cells: readonly GridCell[]): Promise<PatrolPoint[]> {
       if (cells.length === 0) return [];
+      // políčka jako dvě pole (`unnest`) – dva parametry i pro tisíce políček (svět karavan se ptá
+      // na všechny mapy grafu karavan jednou za krok; řetěz `or` by na ně padl ≈ 60 ms)
+      const xs = `{${cells.map((c) => c.x).join(',')}}`;
+      const ys = `{${cells.map((c) => c.y).join(',')}}`;
       const rows = await db
         .select()
         .from(roadPatrol)
-        .where(or(...cells.map((c) => and(eq(roadPatrol.cellX, c.x), eq(roadPatrol.cellY, c.y)))))
+        .where(
+          sql`(${roadPatrol.cellX}, ${roadPatrol.cellY}) IN (SELECT * FROM unnest(${xs}::int[], ${ys}::int[]))`,
+        )
         .orderBy(asc(roadPatrol.key));
       return rows.map(toPoint);
     },

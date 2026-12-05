@@ -1023,10 +1023,11 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     `CellLandscapeLookup`, jen v den vody, výsledek v paměti po sídle či políčku –
     `StepCaravansDeps.streamFords`, worker ji drží mezi koly) bez mostu (`fordBridges`), rozhodne
     `decideAtFord`: čeká u kraje mapy do opadnutí vody (`waitUntil`), nebo se otočí a objede. Pak
-    mýto – vybírá nejstarší živá ves sídla (`collectorVillageId`; sídlo bez živé vsi zdarma):
-    `decideAtToll` zaplatí (`toll-paid` vybírající vsi), nebo se otočí (`caravan-turned`, nový plán
-    s `avoid` a `turnBack`; bez objížďky k cílové bráně nový cíl `MerchantCaravan.toGate` – jiná
-    brána, uloží se s karavanou); obojí si kupci zapamatují (`caravan_toll`, mapa zdarma záznam smaže).
+    mýto – vybírají ho **hlídky** (Mýto níž): mýto mapy je součet poplatků hlídek, které karavanu
+    zastaví; `decideAtToll` zaplatí (`toll-paid` vsi každé hlídky s jejím poplatkem), nebo se otočí
+    (`caravan-turned` vsi každé hlídky; nový plán s `avoid` a `turnBack`; bez objížďky k cílové
+    bráně nový cíl `MerchantCaravan.toGate` – jiná brána, uloží se s karavanou); obojí si kupci
+    zapamatují (`caravan_toll` = součet, mapa zdarma záznam smaže).
     Nakonec zastávka – `merchants-arrive` (klíč karavany, `foodDays` – celé dny cesty do vjezdu na
     další mapu se zastávkou na plánu, bez ní do výstupní brány, nejméně 1) každé živé vsi mapy, jejíž
     souhrn nese `caravanFacts` (ves se stezkou kostry), kromě vsi, o jejímž moru kupci vědí (Mor
@@ -1036,8 +1037,8 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     nejvýš 8 otočení za den (pojistka proti přelévání tam a zpět – pak zaplatí či počká); první krok
     dopočte `CARAVAN_WARMUP_DAYS` (365) dní rozjezdu bez zápisů, mýt a povodní (karavany, které by
     byly na cestě; svět spuštěný 1. 1. 500 začíná dnem 0).
-  - **Zápisy**: `ref` = `<klíč karavany>:<x,y>:<id vsi>:<druh>` – jedna zastávka, platba či otočení
-    karavany na mapě; zápisy jdou do schránek před uložením světa (pád mezi nimi den zopakuje se
+  - **Zápisy**: `ref` = `<klíč karavany>:<x,y>:<id vsi>:<druh>` – jedna zastávka karavany na mapě;
+    platba či otočení `<klíč karavany>:<x,y>:<klíč hlídky>:<druh>` (víc hlídek jedné vsi na mapě); zápisy jdou do schránek před uložením světa (pád mezi nimi den zopakuje se
     stejnými `ref`). Den zápisu = den vjezdu (schránka ho posune na nespočítaný den vsi). Těla
     `merchants-arrive`, `toll-paid`, `caravan-turned` v `core/inbox.ts` (`caravanMerchantsArrive`,
     `tollPaid`, `caravanTurned` v `trade/merchants.ts`).
@@ -1050,7 +1051,7 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     se zamčeným řádkem `caravan_world` – krok, který načetl jiný den (souběh dvou workerů), nic
     nezapíše (`raced`). Fakta map `maps()` jedním dotazem `settlement` ⋈ `village` (aktivní sídla
     s políčkem; ze souhrnu jen `caravanFacts` a `plague` uložené verze).
-  - **Krajina pro potok** (`packages/server/src/caravan-landscapes.ts` – `createCaravanLandscapes`):
+  - **Krajina pro potok a hlídky** (`packages/server/src/caravan-landscapes.ts` – `createCaravanLandscapes`):
     sídlo ze sdílené mezipaměti krajin, prázdná mapa `emptyCellTerrain` (krajina bez vrstvy
     překážek, `application/cell-landscape.ts`).
   - **Vyprávění kupců** – zastávka zapíše rodům vsí zprávy o mapách cesty karavany až po uložení
@@ -1064,14 +1065,35 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
   - **Měření** 4. 12. 2026 (seed 500 001, rok po rozjezdu, prázdný svět, skript ve scratchpadu):
     rozjezd 70 ms; den bez krajiny medián 1,8 ms (p90 2,4, max 7,8); den s krajinou kvůli potoku
     60 dní v roce, medián 194 ms, max 703 ms (6 map); 111 krajin prázdných map za rok, ≈ 117 ms na
-    mapu; naráz na cestě 66–69 karavan.
+    mapu; naráz na cestě 66–69 karavan. **S hlídkami** 5. 12. 2026 (týž svět, rok po dnech, stará
+    a nová verze střídavě): den bez krajiny bez hlídek 2,0–2,1 ms jako dřív (p90 ≈ 2,7);
+    s jednou hlídkou (poplatek 1) na nejrušnější mapě uprostřed spojení (30 karavan za rok) den
+    bez krajiny 2,0 ms, navíc 22 dní s krajinou prázdné mapy hlídky (medián ≈ 130 ms – krajina
+    a osa stezky jednou za krok), 28 zaplacených mýt. Registr v DB (`onCells` ≈ 3 000 map grafu,
+    prázdná tabulka) ≈ 2 ms (řetěz `or` byl ≈ 60 ms – proto `unnest`).
   - Testy `application/__tests__/step-caravans.test.ts` a `step-caravans-plague.test.ts` (svět
-    v paměti `in-memory-caravans.ts`), `packages/db/src/adapters/__tests__/caravan-repository.db.test.ts`;
-    pomalý `caravans-years.test.ts` – tři vsi zlatého otisku po dva roky se světem karavan a poštou po
-    každém dni (mýto, otočení, povodeň u brodu a most, mince světa, po kouscích – markets.md, Co se ověří).
+    v paměti `in-memory-caravans.ts`, mýto hlídkou přes celou mapu – `testPatrol` v
+    `in-memory-patrols.ts`), `step-caravans-patrol.test.ts` (osa stezky `caravanMapPath`, hlídka
+    na stezce vybere poplatek, drahá hlídka – otočení, mimo dohled nic, dvě hlídky – každá svůj
+    poplatek a rozhoduje součet, poplatek 0 nic, paměť součtu a zapomenutí po odchodu hlídek),
+    `packages/db/src/adapters/__tests__/caravan-repository.db.test.ts`; pomalý
+    `caravans-years.test.ts` – tři vsi zlatého otisku po dva roky se světem karavan a poštou po
+    každém dni (mýto hlídky vsi T, otočení, povodeň u brodu a most, mince světa, po kouscích –
+    markets.md, Co se ověří).
 
 - **Mýto** (markets.md – Mýto a cesty karavan; Martin 2. 12. 2026: „Ať si ho určí hráč“; plán mostů
-  2026-12-04 – Úloha 3, rozhodnutí 3 a 7): `TOLL.defaultCoins` 0 a `CARAVANS` (`people` 8, `animals` 8,
+  2026-12-04 – Úloha 3, rozhodnutí 3 a 7; patrols.md – Rozhodnutí plánu 6, plán 2026-12-05-patrols –
+  Úloha 4). **Vybírají ho hlídky** (journey.md – Hlídky): krok světa karavan (`stepCaravans`,
+  `StepCaravansDeps.patrols`) přečte jednou za krok registr na mapách spojení grafu karavan
+  (`onCells` – `caravanRoadCells`, jednou na seed) a nechá jen hlídky s poplatkem v blokovaném směru
+  (`tollPatrols`). Na mapě s nimi karavana jede po ose stezky od strany předchozí mapy ke straně
+  další (`caravanMapPath` v `domain/war/patrol-path.ts`; předchozí a další mapa podle plánu –
+  `CaravanRun.neighbours`; krajina přes `cellLandscape` jen pro mapu s hlídkou, jednou za krok –
+  počítá se do `landscapes`), hlídky v dohledu najde `patrolPasses` a poplatek dá
+  `patrolVerdict(pass, null)` (karavana je cizí všem). Fakta map (`CaravanMapFacts`, `CaravanMapRow`,
+  `maps()`) mýto ani vybírající ves nenesou; trasa zná mýto jen z paměti kupců (`knownToll`).
+  Mapa světa pro dev (`devWorldMap`) ukazuje mýto, jak ho znají kupci (`knownTolls`). Mýto sídla
+  níž karavany nečtou – sloupec a `setToll` ruší Úloha 5. `TOLL.defaultCoins` 0 a `CARAVANS` (`people` 8, `animals` 8,
   `perYear` 100) v `rules/rules-merchants.ts`; `PREMIUM_VALUE.caravan` je pryč, `CARAVAN_DAY_KG`
   (`landscape/premium/value.ts`) bere lidi a zvířata z `CARAVANS` (hodnota beze změny ≈ 7,9 kg).
   Mýto drží **sídlo** (`Settlement.tollCoins`, sloupec `settlement.toll_coins`, výchozí 0, bez horní
@@ -1080,7 +1102,7 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
   (`application/set-toll.ts`): celé číslo ≥ 0 (`INVALID_TOLL`), ves → sídlo, vrací ves; právo
   `ACTION_RIGHTS.setToll` = `war` (jen držitel, správce cizí vsi ne – návrh Clauda). Web: server
   action `setToll { villageId, coins }` (`app/game/actions/village.ts`, `setTollForPlayer`,
-  `parseSetTollInput`). Zaplacené mýto přijde vybírající vsi zápisem schránky `toll-paid`
+  `parseSetTollInput`). Zaplacené mýto přijde vsi hlídky zápisem schránky `toll-paid`
   (`tollPaid` v `trade/merchants.ts`): mince přibudou vsi (vznikají – měšec kupců bez dna) a mýtu
   roku `VillageState.toll` (`{ year, coins, paid, turned }`, nový rok od nuly); otočení
   `caravan-turned` (`caravanTurned`) jen zvýší `turned`. Kronika `toll-paid` / `caravan-turned`

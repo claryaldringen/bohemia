@@ -19,9 +19,10 @@ function setup(): {
 } {
   const caravans = new InMemoryCaravans();
   caravans.rows = [
-    { cell: { x: 1, y: 2 }, settlementId: 's1', tollCoins: 3, weatherSeed: null, villages: [] },
-    { cell: { x: 4, y: 5 }, settlementId: 's2', tollCoins: 0, weatherSeed: null, villages: [] },
+    { cell: { x: 1, y: 2 }, settlementId: 's1', weatherSeed: null, villages: [] },
+    { cell: { x: 4, y: 5 }, settlementId: 's2', weatherSeed: null, villages: [] },
   ];
+  caravans.tolls.set('1,2', 3);
   const reports = new InMemoryWorldReports();
   reports.settlements.push(
     {

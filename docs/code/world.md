@@ -858,7 +858,8 @@ bez `devMode` 404; odkaz „Mapa světa“ (`target="_blank"`) je ve Vývojářs
 `?x&y&size` = výřez v mapách, `?house=<id>` = znalost cizího rodu.
 
 - `application/dev-world-map.ts` – `devWorldMap(deps, { devMode, playerId, houseId?, worldSeed,
-today })`: sídla (`caravans.maps()` + `snapshotsOn` + `House.kind`), karavany
+today })`: sídla (`caravans.maps()` + `snapshotsOn` + `House.kind`; mýto `tollCoins`, jak ho znají
+  kupci – `caravans.knownTolls()`, plán 2026-12-05-patrols – Úloha 4), karavany
   (`caravanPointCell`), zprávy rodu (`worldReports.ofHouse`; výchozí vlastní rod). Bez `devMode`
   `WORLD_MAP_DEV_ONLY`. Odchylka od plánu (návrh Clauda): vstup nese `worldSeed` a `today`.
 - `apps/web/lib/world-map.ts` – `worldMapDrawing(seed)`: řeky (`upstreamSize` + `drainTarget`),

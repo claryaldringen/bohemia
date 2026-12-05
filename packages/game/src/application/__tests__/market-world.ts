@@ -33,6 +33,7 @@ import { CaravanInbox, InMemoryCaravans, caravanRow } from './in-memory-caravans
 import { loadVillage } from '../load-village';
 import type { LandscapeSource } from '../settlements';
 import { InMemoryPlayerLock } from './in-memory-locks';
+import { InMemoryPatrols } from './in-memory-patrols';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryTimeOffsets } from './in-memory-time-offsets';
 import { InMemoryVillages } from './in-memory-villages';
@@ -428,6 +429,7 @@ export async function caravanMerchantEvents(
   const deps = {
     caravans,
     inbox,
+    patrols: new InMemoryPatrols(),
     worldSeed,
     cellLandscape: (): Promise<null> => Promise.resolve(null),
     streamFords: new Map<string, boolean>(),

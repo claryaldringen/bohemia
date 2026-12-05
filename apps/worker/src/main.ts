@@ -137,11 +137,13 @@ async function main(): Promise<void> {
   const acceptances = { ...acceptanceDeps(gameDeps), log: (message: string) => log.warn(message) };
 
   // svět dálkových karavan kupců (docs/code/village-trade.md – Karavany kupců – svět): brody přes
-  // potok si pamatuje mezi koly – krajina mapy se kvůli nim zjišťuje jednou; zastávky zapíší rodům
-  // vsí vyprávění kupců (docs/code/world.md – Popis světa, Vyprávění kupců)
+  // potok si pamatuje mezi koly – krajina mapy se kvůli nim zjišťuje jednou; mýto vybírají hlídky
+  // z registru (docs/code/village-trade.md – Mýto); zastávky zapíší rodům vsí vyprávění kupců
+  // (docs/code/world.md – Popis světa, Vyprávění kupců)
   const caravans = {
     caravans: gameDeps.caravans,
     inbox: gameDeps.villages.inbox,
+    patrols: gameDeps.patrols,
     worldSeed: gameDeps.worldSeed,
     cellLandscape: createCaravanLandscapes({
       settlements: gameDeps.settlements,

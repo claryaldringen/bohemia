@@ -22,6 +22,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { InMemoryCaravans, CaravanInbox } from '../src/application/__tests__/in-memory-caravans';
+import { InMemoryPatrols } from '../src/application/__tests__/in-memory-patrols';
 import { emptyCellTerrain } from '../src/application/cell-landscape';
 import { stepCaravans } from '../src/application/step-caravans';
 import { dayIndexOf } from '../src/domain/calendar';
@@ -105,8 +106,6 @@ function spread(values: readonly number[], digits = 0): string {
 // ---------------------------------------------------------------------------------------------
 
 const WAGON_FACTS: CaravanMapFacts = {
-  tollCoins: 0,
-  collectorVillageId: null,
   milliDays: WAGON_MILLI_DAYS,
   fordBridges: false,
 };
@@ -410,6 +409,7 @@ async function measureFloods(worldSeed: number): Promise<FloodSummary> {
   const deps = {
     caravans,
     inbox: new CaravanInbox(),
+    patrols: new InMemoryPatrols(),
     worldSeed,
     streamFords: new Map<string, boolean>(),
     cellLandscape: (cell: GridCell): Promise<ReturnType<typeof emptyCellTerrain>['landscape']> => {

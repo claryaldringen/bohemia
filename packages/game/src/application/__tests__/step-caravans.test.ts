@@ -20,12 +20,17 @@ import {
   type CaravanPoint,
   type CellReport,
 } from '../../domain/world';
-import { caravanView, middleStops } from '../../domain/world/caravans/__tests__/fixtures';
+import {
+  caravanView,
+  middleStops,
+  tollTurnCase,
+} from '../../domain/world/caravans/__tests__/fixtures';
 import type { CellLandscapeLookup } from '../caravans';
 import { emptyCellTerrain } from '../cell-landscape';
 import { CARAVAN_DAY_COINS, stepCaravans, type StepCaravansDeps } from '../step-caravans';
 import type { DirectoryEntry } from '../world-directory';
 import { CaravanInbox, InMemoryCaravans, caravanRow } from './in-memory-caravans';
+import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
 import { InMemoryWorldReports } from './in-memory-world-reports';
 
 // Svět dálkových karavan (plán mostů – Úloha 5; markets.md – Mýto a cesty karavan): odjezdy roku,
@@ -38,6 +43,7 @@ const key = (c: GridCell): string => `${c.x},${c.y}`;
 interface World {
   caravans: InMemoryCaravans;
   inbox: CaravanInbox;
+  patrols: InMemoryPatrols;
   deps: StepCaravansDeps;
   /** Políčka, na jejichž krajinu se krok ptal. */
   lookups: string[];
@@ -46,10 +52,12 @@ interface World {
 function world(seed: number, lookup?: CellLandscapeLookup): World {
   const caravans = new InMemoryCaravans();
   const inbox = new CaravanInbox();
+  const patrols = new InMemoryPatrols();
   const lookups: string[] = [];
   const deps: StepCaravansDeps = {
     caravans,
     inbox,
+    patrols,
     worldSeed: seed,
     cellLandscape: (cell, settlementId) => {
       lookups.push(key(cell));
@@ -57,7 +65,22 @@ function world(seed: number, lookup?: CellLandscapeLookup): World {
     },
     streamFords: new Map(),
   };
-  return { caravans, inbox, deps, lookups };
+  return { caravans, inbox, patrols, deps, lookups };
+}
+
+/**
+ * Mýto mapy `cell` – hlídka její vsi (`v:x,y`) uprostřed mapy, která vidí celou mapu a v obou
+ * směrech chce `coins` (patrols.md – Rozhodnutí plánu 6; geometrii cesty hlídá
+ * `step-caravans-patrol.test.ts`).
+ */
+function tollAt(w: Pick<World, 'patrols'>, cell: GridCell, coins: number): void {
+  const p = testPatrol({
+    journeyId: `mýto-${key(cell)}`,
+    homeVillageId: `v:${key(cell)}`,
+    cell,
+    feeCoins: coins,
+  });
+  w.patrols.rows.set(p.key, JSON.stringify(p));
 }
 
 const bareView = (
@@ -132,24 +155,7 @@ interface TollCase {
 
 /** První karavana roku a mapa uprostřed spojení její cesty, kde se dá otočit a objet. */
 function tollCase(seed: number): TollCase {
-  const view = bareView(seed);
-  for (const d of caravanDepartures(seed, YEAR)) {
-    const plan = barePlan(seed, d);
-    for (const stop of middleStops(seed, plan)) {
-      // otočí se a objede k téže bráně (otočení k jiné bráně – `awayCase`)
-      const far = decideAtToll(view, stop.at, d.toGate, 1_000_000);
-      if (far.pay || far.toGate !== d.toGate) continue;
-      let lo = 1;
-      let hi = 1_000_000;
-      while (lo < hi) {
-        const mid = Math.floor((lo + hi) / 2);
-        if (!decideAtToll(view, stop.at, d.toGate, mid).pay) hi = mid;
-        else lo = mid + 1;
-      }
-      if (lo >= 2) return { d, plan, cell: stop.cell, turnAt: lo };
-    }
-  }
-  throw new Error('Žádná mapa s objížďkou.');
+  return tollTurnCase(bareView(seed), caravanDepartures(seed, YEAR));
 }
 
 /**
@@ -179,8 +185,9 @@ describe('stepCaravans – mýto', () => {
     const toll = c.turnAt - 1;
     w.caravans.rows = [
       ...quietRows(routeOf(seed, c.plan).filter((x) => key(x) !== key(c.cell))),
-      caravanRow(c.cell, { tollCoins: toll }),
+      caravanRow(c.cell),
     ];
+    tollAt(w, c.cell, toll);
     w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
     await stepCaravans(w.deps, c.d.day + routeOf(seed, c.plan).length + 5);
     const paid = eventsOf(w.inbox, c.d.key, 'toll-paid');
@@ -201,8 +208,9 @@ describe('stepCaravans – mýto', () => {
     const toll = 1_000_000;
     w.caravans.rows = [
       ...quietRows(routeOf(seed, c.plan).filter((x) => key(x) !== key(c.cell))),
-      caravanRow(c.cell, { tollCoins: toll }),
+      caravanRow(c.cell),
     ];
+    tollAt(w, c.cell, toll);
     w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
     await stepCaravans(w.deps, START + 900);
     const turned = eventsOf(w.inbox, c.d.key, 'caravan-turned');
@@ -237,8 +245,9 @@ describe('stepCaravans – mýto', () => {
     const toll = 1_000_000;
     w.caravans.rows = [
       ...quietRows(routeOf(seed, c.plan).filter((x) => key(x) !== key(c.cell))),
-      caravanRow(c.cell, { tollCoins: toll }),
+      caravanRow(c.cell),
     ];
+    tollAt(w, c.cell, toll);
     w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
     // den, kdy karavana na mapu s mýtem vjíždí – otočí se s novým cílem
     await stepCaravans(w.deps, c.d.day + c.index);
@@ -276,8 +285,9 @@ describe('stepCaravans – mýto', () => {
     const w = world(seed);
     w.caravans.rows = [
       ...quietRows(routeOf(seed, c.plan).filter((x) => key(x) !== key(c.cell))),
-      caravanRow(c.cell, { tollCoins: toll }),
+      caravanRow(c.cell),
     ];
+    tollAt(w, c.cell, toll);
     w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
     await stepCaravans(w.deps, c.d.day + c.index);
     expect(eventsOf(w.inbox, c.d.key, 'caravan-turned')).toEqual([]);
@@ -295,7 +305,8 @@ describe('stepCaravans – mýto', () => {
     const gate = graph.gates[d.fromGate]!;
     const crossing = gate.edge.path[gate.crossingIndex]!;
     const w = world(seed);
-    w.caravans.rows = [caravanRow(crossing, { tollCoins: 1_000_000 })];
+    w.caravans.rows = [caravanRow(crossing)];
+    tollAt(w, crossing, 1_000_000);
     w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
     await stepCaravans(w.deps, d.day);
     const caravan = w.caravans.caravans.get(d.key)!;
@@ -432,8 +443,9 @@ function busyWorld(seed: number): World & { t0: number } {
   cells.delete(key(c.cell));
   w.caravans.rows = [
     ...[...cells.values()].map((x) => caravanRow(x, { milliDays: 700 })),
-    caravanRow(c.cell, { tollCoins: c.turnAt }),
+    caravanRow(c.cell),
   ];
+  tollAt(w, c.cell, c.turnAt);
   w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
   const at = routeOf(seed, c.plan).findIndex((x) => key(x) === key(c.cell));
   return { ...w, t0: c.d.day + at - 15 };
@@ -692,7 +704,8 @@ describe('stepCaravans – vyprávění kupců (popis světa, Úloha 7)', () => 
     })!;
     const gate = graph.gates[d.fromGate]!;
     const w0 = world(seed);
-    w0.caravans.rows = [caravanRow(gate.edge.path[gate.crossingIndex]!, { tollCoins: 1_000_000 })];
+    w0.caravans.rows = [caravanRow(gate.edge.path[gate.crossingIndex]!)];
+    tollAt(w0, gate.edge.path[gate.crossingIndex]!, 1_000_000);
     w0.caravans.worldRow = { day: d.day - 1, startedDay: d.day - 1 };
     await stepCaravans(w0.deps, d.day);
     const plan = w0.caravans.caravans.get(d.key)!.plan;

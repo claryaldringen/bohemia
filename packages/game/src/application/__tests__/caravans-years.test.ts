@@ -8,6 +8,8 @@ import { COIN_GOOD, TRADE_GOODS, isPeopleGood } from '../../domain/village/trade
 import { villageGoodStock } from '../../domain/village/trade/trade';
 import type { ChronicleEvent, VillageMail, VillageState } from '../../domain/village/types';
 import type { GridCell } from '../../domain/village/people/world-grid';
+import { straightMapPath } from '../../domain/war/patrol-path';
+import type { PatrolPoint } from '../../domain/war/patrol-types';
 import {
   CARAVAN_COST_EPSILON,
   caravanGraph,
@@ -23,12 +25,13 @@ import type { CaravanMapRow, MerchantCaravan } from '../caravans';
 import { CARAVAN_DAY_COINS, stepCaravans, type StepCaravansDeps } from '../step-caravans';
 import { InMemoryVillages } from './in-memory-villages';
 import { CaravanInbox, InMemoryCaravans } from './in-memory-caravans';
+import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
 import { coinsOfWorld } from './market-world';
 
 // Dva roky karavan, mýta a mostu (plán mostů, mýta a karavan 2026-12-04 – Úloha 21; markets.md – Co
 // se ověří): svět 1, tři vsi zlatého otisku po dnech se světem dálkových karavan v paměti a poštou
 // po každém dni (svět karavan zapíše den dřív než vsi). Ves T stojí na brodu řeky kostry (spojení
-// 2,−1,E) a vybírá mýto 3 mince, po roce má most přes brod (fakta mapy `fordBridges` jako souhrn
+// 2,−1,E) a její hlídka na stezce vybírá mýto 3 mince (patrols.md – Rozhodnutí plánu 6), po roce má most přes brod (fakta mapy `fordBridges` jako souhrn
 // vsi – `trailFordsBridged` hlídá bridge-build.test.ts); ves S stojí na témže spojení bez mýta; ves V
 // na vedlejší stezce, kudy žádná nejlevnější cesta mezi branami nevede (tok 0). Seed počasí mapy T
 // (ves i svět karavan) 9 má povodeň 14.–16. 3. 523 a 11.–13. 3. 524 – vynucená voda v prvním roce
@@ -73,7 +76,6 @@ function rowsOn(c: CaravanCase, day: number): CaravanMapRow[] {
   const row = (id: Id, cell: GridCell, extra: Partial<CaravanMapRow> = {}): CaravanMapRow => ({
     cell,
     settlementId: `sídlo-${id}`,
-    tollCoins: 0,
     weatherSeed: null,
     villages: [
       {
@@ -84,11 +86,26 @@ function rowsOn(c: CaravanCase, day: number): CaravanMapRow[] {
     ],
     ...extra,
   });
-  return [
-    row('t', T_CELL, { tollCoins: c.toll, weatherSeed: c.weatherSeed }),
-    row('s', S_CELL),
-    row('v', V_CELL),
-  ];
+  return [row('t', T_CELL, { weatherSeed: c.weatherSeed }), row('s', S_CELL), row('v', V_CELL)];
+}
+
+/**
+ * Hlídka vsi T s poplatkem `toll` v obou směrech uprostřed cesty karavan po mapě T (krajina se tu
+ * nezjišťuje – cesta je úsečka mezi stranami k sousedním mapám spojení), dohled v otevřené krajině.
+ */
+function tPatrol(toll: number): PatrolPoint {
+  const edge = [...caravanGraph(WORLD_SEED).edges.values()].find((e) =>
+    e.path.some((c) => cellKey(c) === T_KEY),
+  )!;
+  const i = edge.path.findIndex((c) => cellKey(c) === T_KEY);
+  const [a, b] = straightMapPath(T_CELL, edge.path[i - 1]!, edge.path[i + 1]!);
+  return testPatrol({
+    journeyId: 'hlídka-t',
+    homeVillageId: 't',
+    cell: T_CELL,
+    feeCoins: toll,
+    pos: { x: (a!.x + b!.x) / 2, z: (a!.z + b!.z) / 2 },
+  });
 }
 
 interface CaravanRun {
@@ -97,12 +114,19 @@ interface CaravanRun {
   deps: StepCaravansDeps;
 }
 
-function caravanRun(): CaravanRun {
+/** Svět karavan v paměti; mýto mapy T vybírá hlídka vsi T (`tPatrol`), je-li `c.toll` > 0. */
+function caravanRun(c: CaravanCase): CaravanRun {
   const caravans = new InMemoryCaravans();
   const inbox = new CaravanInbox();
+  const patrols = new InMemoryPatrols();
+  if (c.toll > 0) {
+    const patrol = tPatrol(c.toll);
+    patrols.rows.set(patrol.key, JSON.stringify(patrol));
+  }
   const deps: StepCaravansDeps = {
     caravans,
     inbox,
+    patrols,
     worldSeed: WORLD_SEED,
     cellLandscape: () => Promise.resolve(null),
     streamFords: new Map(),
@@ -112,7 +136,7 @@ function caravanRun(): CaravanRun {
 
 /** Svět karavan bez vsí – kroky v dny `steps` (fakta mapy podle dne kroku). */
 async function caravansOnly(c: CaravanCase, steps: readonly number[]): Promise<CaravanRun> {
-  const run = caravanRun();
+  const run = caravanRun(c);
   for (const day of steps) {
     run.caravans.rows = rowsOn(c, day);
     await stepCaravans(run.deps, day);
@@ -144,8 +168,6 @@ function freeView(rows: readonly CaravanMapRow[]): CaravanWorldView {
     rows.map((r) => [
       cellKey(r.cell),
       {
-        tollCoins: 0,
-        collectorVillageId: r.villages[0]!.id,
         milliDays: r.villages[0]!.caravanFacts!.milliDays,
         fordBridges: r.villages[0]!.caravanFacts!.fordBridges,
       },
@@ -277,7 +299,7 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     };
     sides.forEach(store);
 
-    const run = caravanRun();
+    const run = caravanRun(main);
     let posted = 0;
     let seq = 0;
     const deliver = (side: Side, event: Omit<VillageEvent, 'seq'>): void => {

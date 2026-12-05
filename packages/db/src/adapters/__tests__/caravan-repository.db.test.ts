@@ -74,7 +74,6 @@ async function settled(
   cell: { x: number; y: number } | null,
   options: {
     archived?: boolean;
-    tollCoins?: number;
     villages?: { digest: Record<string, unknown> | null; asleep?: boolean; stale?: boolean }[];
   } = {},
 ): Promise<{ settlementId: string; villageIds: string[] }> {
@@ -85,7 +84,6 @@ async function settled(
       ownerId: id,
       landscapeSeed: 1,
       layerVersions: CURRENT_LAYER_VERSIONS,
-      tollCoins: options.tollCoins ?? 0,
       ...(cell ? { gridX: cell.x, gridY: cell.y } : {}),
       ...(options.archived ? { archivedAt: new Date() } : {}),
     })
@@ -194,10 +192,7 @@ describe('CaravanRepository (Drizzle)', () => {
     const a = await settled(
       'a',
       { x: 2, y: -3 },
-      {
-        tollCoins: 9,
-        villages: [{ digest: digest({ milliDays: 591, fordBridges: true }) }],
-      },
+      { villages: [{ digest: digest({ milliDays: 591, fordBridges: true }) }] },
     );
     const asleep = await settled(
       'e',
@@ -220,7 +215,9 @@ describe('CaravanRepository (Drizzle)', () => {
     const maps = new Map((await repo.maps()).map((m) => [m.settlementId, m]));
     expect(maps.size).toBe(5);
     const mapA = maps.get(a.settlementId)!;
-    expect(mapA).toMatchObject({ cell: { x: 2, y: -3 }, tollCoins: 9 });
+    expect(mapA).toMatchObject({ cell: { x: 2, y: -3 } });
+    // mýto vybírají hlídky (plán 2026-12-05-patrols – Úloha 4) – fakta map ho nenesou
+    expect('tollCoins' in mapA).toBe(false);
     expect(typeof mapA.weatherSeed).toBe('number');
     expect(mapA.villages).toEqual([
       {

@@ -19,6 +19,7 @@ import { caravanView } from '../../domain/world/caravans/__tests__/fixtures';
 import type { CaravanDaySave } from '../caravans';
 import { CARAVAN_DAY_COINS, stepCaravans, type StepCaravansDeps } from '../step-caravans';
 import { CaravanInbox, InMemoryCaravans, caravanRow } from './in-memory-caravans';
+import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
 
 // Mor s karavanami (plán nákaz 2026-12-04 – Rozhodnutí plánu 3 a 9, Úloha 6; Martin 4. 12. 2026:
 // vlna moru do celého světa zhruba jednou za 100 let, vjede s karavanou): v roce vlny nese čtvrtina
@@ -40,6 +41,7 @@ const CALM_SEED = 1;
 interface World {
   caravans: InMemoryCaravans;
   inbox: CaravanInbox;
+  patrols: InMemoryPatrols;
   deps: StepCaravansDeps;
   saves: CaravanDaySave[];
 }
@@ -53,15 +55,17 @@ function world(seed: number): World {
     saves.push(s);
     return save(s);
   };
+  const patrols = new InMemoryPatrols();
   const deps: StepCaravansDeps = {
     caravans,
     inbox,
+    patrols,
     worldSeed: seed,
     cellLandscape: () => Promise.resolve(null),
     streamFords: new Map(),
   };
   caravans.worldRow = { day: START - 1, startedDay: START - 1 };
-  return { caravans, inbox, deps, saves };
+  return { caravans, inbox, patrols, deps, saves };
 }
 
 function barePlan(seed: number, d: CaravanDeparture): CaravanPlan {
@@ -170,7 +174,8 @@ describe('stepCaravans – ves s morem a paměť kupců', () => {
 
   /**
    * Všechny mapy cest karavan roku jsou zastávky (každá na den); mapa X uprostřed cest, kterou
-   * projede nejvíc karavan v různé dny, má ves s morem a mýto `tollCoins`.
+   * projede nejvíc karavan v různé dny, má ves s morem a mýto `tollCoins` (hlídka vsi, která vidí
+   * celou mapu).
    */
   function plagueCase(
     seed: number,
@@ -196,8 +201,15 @@ describe('stepCaravans – ves s morem a paměť kupců', () => {
     const cell = cells.get(x)!;
     const w = world(seed);
     w.caravans.rows = [...cells.values()].map((c) =>
-      key(c) === x ? caravanRow(c, { plague: true, tollCoins }) : caravanRow(c),
+      key(c) === x ? caravanRow(c, { plague: true }) : caravanRow(c),
     );
+    const patrol = testPatrol({
+      journeyId: 'mýto',
+      homeVillageId: `v:${x}`,
+      cell: cells.get(x)!,
+      feeCoins: tollCoins,
+    });
+    if (tollCoins > 0) w.patrols.rows.set(patrol.key, JSON.stringify(patrol));
     const sorted = [...list].sort((a, b) => a.day - b.day || (a.key < b.key ? -1 : 1));
     return { w, passes: sorted, cell, village: `v:${x}` };
   }

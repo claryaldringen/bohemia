@@ -61,8 +61,6 @@ export interface CaravanMapVillage {
 export interface CaravanMapRow {
   readonly cell: GridCell;
   readonly settlementId: string;
-  /** Mýto, které si hráč určil (`settlement.toll_coins`). */
-  readonly tollCoins: number;
   /** Seed počasí kraje mapy (`settlement.weather_seed`); null – sídlo bez počasí (povodeň není). */
   readonly weatherSeed: number | null;
   /** Vsi sídla v pořadí založení – nejstarší první. */

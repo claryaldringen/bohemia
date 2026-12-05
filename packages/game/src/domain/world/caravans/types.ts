@@ -5,12 +5,11 @@ import type { GridCell } from '../../village/people/world-grid';
 // spojeních stezek kostry uvnitř hranice nejlevnější cestou k jiné bráně a ven. Typy trasy –
 // čistá doména bez stavu; svět karavan (krok, úložiště, schránky vsí) je jinde.
 
-/** Co svět ví o mapě se sídlem (z `settlement` a souhrnu vsí); prázdná mapa nemá nic (null). */
+/**
+ * Co svět ví o mapě se sídlem (ze souhrnu vsí); prázdná mapa nemá nic (null). Mýto vybírají hlídky
+ * (docs/design/patrols.md – Rozhodnutí plánu 6) – trasa ho zná jen z paměti kupců (`knownToll`).
+ */
 export interface CaravanMapFacts {
-  /** Mýto, které na mapě vybírá ves; 0 bez vybírající vsi (plán mostů – Rozhodnutí plánu 7). */
-  readonly tollCoins: number;
-  /** Ves, která mýto vybírá (nejstarší živá ves sídla), nebo null. */
-  readonly collectorVillageId: string | null;
   /** Čas přejezdu mapy v tisícinách dne (1000 = den – vyšlapaná cesta; Rozhodnutí plánu 2). */
   readonly milliDays: number;
   /** Mají všechny brody stezky na mapě (řeka i potok) stojící most – karavana za povodně projede? */
