@@ -23,6 +23,7 @@ import {
   VINEYARD_WINDOWS,
   villageVineyards,
   vineyardYearReason,
+  NOT_YET_KNOWN,
   bridgeYearReason,
   stoneBridgeBlocked,
   obstaclesOf,
@@ -341,6 +342,30 @@ export function isBuildAffordable(
   const own = variant ? option.variants?.[variant] : undefined;
   if (!own) return option.affordable;
   return extending ? (own.extendAffordable ?? own.affordable) : own.affordable;
+}
+
+/**
+ * Nabídka staveb jen z toho, co ves zná (Martin 5. 12. 2026: „Pokud ještě nějaká stavba není
+ * známá, vůbec jí nedávej do nabídky“; discoveries.md): stavba, která čeká na novinku
+ * (`NOT_YET_KNOWN`), chybí celá – klíč i druhy dílny (vypletená, roubená). Zašednutí z jiných
+ * důvodů (suroviny, huť, lom…) zůstává.
+ */
+export function knownBuildOptions<T extends Partial<Record<string, BuildOption | null>>>(
+  build: T,
+): Partial<T> {
+  const known: Partial<Record<string, BuildOption | null>> = {};
+  for (const [kind, option] of Object.entries(build)) {
+    if (option?.blocked === NOT_YET_KNOWN) continue;
+    if (option?.variants) {
+      const variants = Object.fromEntries(
+        Object.entries(option.variants).filter(([, v]) => v.blocked !== NOT_YET_KNOWN),
+      );
+      known[kind] = { ...option, variants };
+    } else {
+      known[kind] = option;
+    }
+  }
+  return known as Partial<T>;
 }
 
 /** Druhy obydlí rozcestníku od nejlepšího – ikonu tlačítka dává první, který ves postaví. */

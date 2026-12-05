@@ -230,7 +230,15 @@ export function BuildGrid({
         hub.placement === 'sacred-hub' ||
         hub.placement === 'bridge-hub'
         ? hub.variants.filter((v) => v.id in options)
-        : hub.variants
+        : // dílna: jen druhy, které ves zná (základní dílna vždy); opevnění: bez neznámých hradeb
+          // (Martin 5. 12. 2026: neznámá stavba v nabídce vůbec není)
+          hub.placement === 'workshop'
+          ? hub.variants.filter(
+              (v) => v.id === hub.variants[0]!.id || options[hub.kind]?.variants?.[v.id],
+            )
+          : hub.placement === 'fort-points'
+            ? hub.variants.filter((v) => !(v.id in blockedVariants))
+            : hub.variants
       : undefined;
   // druhy rozcestníku (zemnice…) vlastní tlačítko nemají – jen zkratku; druhy mostů ho mají,
   // dokud rozcestník mostů v nabídce není (kamenný most ves nezná)

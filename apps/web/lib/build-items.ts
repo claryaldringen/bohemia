@@ -583,13 +583,17 @@ export function workshopChoice(
   option: { variants?: BuildOption['variants'] } | null | undefined,
   variant?: string,
 ): { kind: 'hub' } | { kind: 'start'; type: BuildableDwellingType } | { kind: 'denied' } {
-  const overground = option?.variants?.vypleteny;
-  const hubOpen = overground !== undefined && overground.blocked === null;
+  // nadzemní druhy, které ves zná (neznámé nabídka staveb vynechá – Martin 5. 12. 2026); bez nich
+  // je dílna jediný druh a tlačítko i klávesa staví rovnou
+  const known = Object.values(option?.variants ?? {});
+  const hubOpen = known.some((v) => v.blocked === null);
   if (variant === undefined) {
     return hubOpen ? { kind: 'hub' } : { kind: 'start', type: item.variants[0]!.id };
   }
   const chosen = item.variants.find((v) => v.id === variant);
-  if (!chosen || option?.variants?.[variant]?.blocked) return { kind: 'denied' };
+  const own = option?.variants?.[variant];
+  const base = variant === item.variants[0]!.id;
+  if (!chosen || (!base && (!own || own.blocked))) return { kind: 'denied' };
   return { kind: 'start', type: chosen.id };
 }
 

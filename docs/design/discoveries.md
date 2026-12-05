@@ -74,8 +74,12 @@ novinky)` (návrh Clauda; místa vzniku jsou různá, takže jen rok vzniku by t
 
 ## Rozhraní
 
-- Tlačítko novinky, kterou ves ještě nezná, je zašedlé s důvodem u kurzoru **„Zatím neznámé“**
-  (u hradby „Roštová hradba – zatím neznámá.“) – rok už nejde říct dopředu (návrh Clauda).
+- Stavba (druh obydlí, druh dílny, druh hradby, most, vinice, mincovna), kterou ves ještě nezná,
+  **v nabídce staveb vůbec není** – ani zašedlé tlačítko, ani druh v rozcestníku, ani zkratka
+  (Martin 5. 12. 2026: „Prosím tě, pokud ještě nějaká stavba není známá, vůbec jí nedávej do
+  nabídky“). Rozcestník s jediným známým druhem staví rovnou ten druh. Server neznámou stavbu dál
+  odmítne s důvodem „Zatím neznámé“ (u hradby „Roštová hradba – zatím neznámá.“). Zašednutí z jiných
+  důvodů (suroviny, huť, lom) zůstává. Dřív bylo tlačítko zašedlé s důvodem u kurzoru (návrh Clauda).
 - **Kronika vsi:** 1. 1. roku, kdy ves novinku pozná, zápis „Ves poznala …“ (návrh Clauda) – jen
   ves, která roky novinek zná (ne testovací ani kalibrační ves).
 

@@ -3,6 +3,7 @@
 import { useEffect, useState, type RefObject } from 'react';
 import {
   BRIDGE_TURN_MAX_DEG,
+  NOT_YET_KNOWN,
   FORTIFICATIONS,
   clampChurchDims,
   isManorType,
@@ -54,6 +55,7 @@ import {
   dwellingHubOption,
   sacredHubOption,
   bridgeHubOption,
+  knownBuildOptions,
   isBuildAffordable,
   type BuildOption,
   type SceneVillage,
@@ -99,11 +101,13 @@ function bridgeOptions(view: VillageView): Partial<Record<WebBuildKind, BuildOpt
     blocked,
     affordable: blocked === null,
   });
+  // most, který ves nezná, se neukazuje vůbec (Martin 5. 12. 2026); s oběma je z mostů
+  // rozcestník, se známým jediným je ten most tlačítko sám
+  const woodKnown = view.build.bridge.blocked !== NOT_YET_KNOWN;
   const wood = option(view.build.bridge.blocked);
-  // kamenný most se neukazuje vůbec, dokud ves nezná novinku (Martin 5. 12. 2026); s ním je
-  // z mostů rozcestník, bez něj je dřevěný most tlačítko sám
-  if (!view.stoneBridgeKnown) return { bridge: wood };
   const stone = option(view.stoneBridgeBlocked ?? null);
+  if (!view.stoneBridgeKnown) return woodKnown ? { bridge: wood } : {};
+  if (!woodKnown) return { 'stone-bridge': stone };
   return {
     'bridge-hub': bridgeHubOption({ bridge: wood, 'stone-bridge': stone }),
     bridge: wood,
@@ -124,14 +128,6 @@ function withSacredHub(
   }
   const offered = SACRED_VARIANTS.some((v) => options[v.id as WebBuildKind]);
   return offered ? { ...options, 'sacred-hub': sacredHubOption(options) } : options;
-}
-
-/** Vinice, kterou ves ještě nezná (`blocked`), v nabídce staveb není – klíč chybí (wine.md). */
-function withoutUnknownVineyard(build: VillageView['build']): Partial<VillageView['build']> {
-  if (build.vineyard.blocked === null) return build;
-  const rest: Partial<VillageView['build']> = { ...build };
-  delete rest.vineyard;
-  return rest;
 }
 
 /** Typ kostela tlačítka nabídky (malý / velký okruhu huti); null – ves kostel nenabízí. */
@@ -268,9 +264,10 @@ export function useBuildMode({
           // předem, jen typ okruhu huti a důvod, proč nejde (churches.md – Stavba)
           withSacredHub(
             {
-              // vinice, kterou ves ještě nezná, v nabídce staveb není (wine.md – Kdy víno přijde)
-              ...withoutUnknownVineyard(view.build),
-              dwelling: dwellingHubOption(view.build),
+              // stavba, kterou ves ještě nezná (vinice, vypletený dům, mincovna…), v nabídce
+              // staveb není (Martin 5. 12. 2026; discoveries.md, wine.md – Kdy víno přijde)
+              ...knownBuildOptions(view.build),
+              dwelling: dwellingHubOption(knownBuildOptions(view.build)),
               fortification: null,
               ...churchOptions(view),
               ...bridgeOptions(view),

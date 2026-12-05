@@ -20,7 +20,7 @@ import {
 } from './village-helpers';
 
 // Srub (log-house.md – Dům; plán 2026-11-12-log-house – Úloha 5): dokud ho ves nezná, je tlačítko
-// zašedlé s důvodem „Zatím neznámé“, po posunu času hráče do roku, kdy ho mapa vsi pozná
+// v rozcestníku obydlí vůbec není, po posunu času hráče do roku, kdy ho mapa vsi pozná
 // (discoveries.md – Šíření), jde umístit klávesou 1.
 test('nadzemní dům – dokud ho ves nezná zašedlý, pak klávesa 1 a umístění na pozemku', async ({
   page,
@@ -32,17 +32,8 @@ test('nadzemní dům – dokud ho ves nezná zašedlý, pak klávesa 1 a umíst�
 
   const grid = page.getByTestId('build-grid');
   const srub = await dwellingVariant(page, 'Srub');
-  await expect(srub).toBeDisabled();
-  await srub.hover({ force: true });
-  // popisek u kurzoru (Tooltip mimo mřížku) – důvod zašednutí; „Zatím neznámé“ má i vypletený
-  // dům (novinky se šíří po mapách – discoveries.md), proto jen popisek srubu
-  await expect(
-    page
-      .getByRole('tooltip', { name: /^Srub/ })
-      .getByTestId('build-blocked')
-      .filter({ hasText: /^Zatím neznámé$/ }),
-  ).toBeVisible();
-  await page.mouse.move(640, 360);
+  // neznámý druh v rozcestníku obydlí vůbec není (Martin 5. 12. 2026)
+  await expect(srub).toHaveCount(0);
 
   // posun času hráče do jara roku, kdy ves srub pozná (player_time_offset jako šipky vývojového
   // režimu); ves se posune s ním – lidé o stejný kus později narození, ať 300 let nedopočítává

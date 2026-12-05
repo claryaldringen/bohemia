@@ -28,7 +28,7 @@ import {
 } from './village-helpers';
 
 // Most (bridges.md; plán Mosty, mýto a karavany – Úlohy 16 a 19): dokud ves novinku `woodenBridge`
-// nezná, je Dřevěný most zašedlý se „Zatím neznámé“; po poznání jde klávesou 8 postavit přes řeku
+// nezná, Dřevěný most v nabídce vůbec není; po poznání jde klávesou 8 postavit přes řeku
 // (klik na vodu – server osu a konce dopočítá znovu), hotový most má panel s délkou a stavem. Kamenný
 // most (klávesa 9) pokrývají unit testy – tady se jen zapíše hotový a ukáže se jeho panel a snímek.
 // Snímky: `E2E_SHOTS_DIR` (jinak se nepořizují).
@@ -150,17 +150,9 @@ test('dřevěný most – před novinkou zašedlý, pak klávesa 8, stavba přes
   await expect(grid.getByRole('button', { name: 'Kamenný most' })).toHaveCount(0);
   await expect(grid.getByRole('button', { name: 'Mosty' })).toHaveCount(0);
 
-  // rok před novinkou: tlačítko je, ale zašedlé s důvodem
+  // rok před novinkou: tlačítko v nabídce vůbec není (Martin 5. 12. 2026)
   await shiftTo(page, email, s.settlementId, known! - 1);
-  await expect(bridge).toBeDisabled({ timeout: 60_000 });
-  await bridge.hover({ force: true });
-  await expect(
-    page
-      .getByRole('tooltip', { name: /^Dřevěný most/ })
-      .getByTestId('build-blocked')
-      .filter({ hasText: /^Zatím neznámé$/ }),
-  ).toBeVisible();
-  await page.mouse.move(640, 360);
+  await expect(bridge).toHaveCount(0, { timeout: 60_000 });
 
   // rok novinky: klávesa 8 vybere most, klik na vodu zahájí stavbu
   await shiftTo(page, email, s.settlementId, known!);

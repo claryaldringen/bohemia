@@ -342,6 +342,13 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   `public/icons/build/` a `public/icons/resources/`. Panely, nad kterými se krajina neposouvá
   okrajem okna, mají `data-hud-block`.
 
+- **Nabídka jen ze známých staveb** (Martin 5. 12. 2026: „Prosím tě, pokud ještě nějaká stavba není
+  známá, vůbec jí nedávej do nabídky“; discoveries.md): `knownBuildOptions` (`village-view.ts`) vynechá
+  z `VillageView.build` stavbu s důvodem `NOT_YET_KNOWN` (vinice, mincovna, vypletený dům, srub) a u dílen
+  druhy s tímto důvodem; `useBuildMode` z ní skládá `options`, takže chybí tlačítko, druh v rozcestníku
+  i zkratka. Roštová a komorová hradba se z rozcestníku opevnění skryjí (`BuildGrid` podle
+  `blockedVariants`). Zašednutí z jiných důvodů (suroviny, huť, lom, křest, stavbyvedoucí) zůstává.
+  Rozcestník s jediným známým druhem staví rovnou ten druh.
 - **Katalog staveb** `lib/build-items.ts` (název, ikona, zkratka, umístění `footprint` /
   `plot` / `squares` / `sacred` / `workshop` / `threshing-floor`, kontrola) – nová stavba = záznam tam, cena v `BUILD_COSTS` a server action
   v `SUBMIT_SQUARES` (`village-game/use-build-mode.ts`); mřížka, zkratky i malování po čtvercích se nemění. Stavba
@@ -352,14 +359,15 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   zkratek), druh spustí malování (`startBuild(kind, variant)`), Esc rozcestník zavře; u kurzoru
   ikona druhu (`PlacementPreview.variant`). **Obydlí** (Martin 14. 11. 2026) jsou jedno políčko –
   rozcestník `dwelling` (`placement: 'dwellings'`, `DWELLING_VARIANTS`: zemnice, polozemnice,
-  vypletený dům, srub; ikony `build/…`, `variantIconSrc` v `BuildGrid`); zemnice, polozemnice, vypletený dům a srub zůstávají
+  vypletený dům, srub – ty jen, když je ves zná; ikony `build/…`, `variantIconSrc` v `BuildGrid`); zemnice, polozemnice, vypletený dům a srub zůstávají
   záznamy katalogu s `hubOf: 'dwelling'` (kontrola, cena, zkratky), ale bez vlastního tlačítka.
   **Řemeslné dílny** (workshops.md, Rozhodnutí 7): tlačítko F / G / H / T je od roku 750 rozcestník
   (`placement: 'workshop'`, `WORKSHOP_VARIANTS(craft)` – dnešní dílna, Vypletená, Roubená; ikony
-  `build/<model>[-vypleteny|-srub]`, popisek „Kovář – Vypletená“); zašedlý druh nese důvod
-  z `BuildOption.variants[typ].blocked` („Od roku 800“), tlačítko řemesla je dostupné, když ves
-  zaplatí aspoň jeden druh. Do roku 750 `workshopChoice` (`build-items.ts`) přeskočí rozcestník
-  a klik i klávesa staví rovnou dnešní dílnu; zašedlý nebo neznámý druh nejde. Druh jde v
+  `build/<model>[-vypleteny|-srub]`, popisek „Kovář – Vypletená“); neznámý druh v rozcestníku
+  není (`knownBuildOptions`), zašedlý z jiného důvodu nese důvod z `BuildOption.variants[typ].blocked`,
+  tlačítko řemesla je dostupné, když ves zaplatí aspoň jeden druh. Dokud ves nezná žádný nadzemní druh,
+  `workshopChoice` (`build-items.ts`) přeskočí rozcestník a klik i klávesa staví rovnou dnešní dílnu;
+  neznámý nebo zašedlý druh nejde. Druh jde v
   `PlacementMode.type` a ve `PlacementResult` do `buildWorkshop(craft, position, type)` →
   `placeWorkshop({ …, type })`; cena u kurzoru `workshopPlacementCost(…, type)`.
   **Posvátná místa** (Martin 16. 11. 2026: „sluč sakrální stavby do jedné ikony, jako je třeba
@@ -385,7 +393,7 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   k roku 500, `OAK_AGE`) + herní roky do dneška hráče, ve `VillageSacred` jako `ageYears`;
   uschlý dub (`snag`) má portrét posvátné souše (`icons/build/sous.png`).
 
-- **Most v nabídce staveb** (bridges.md; plán Mosty, mýto a karavany – Úloha 16; Martin 5. 12. 2026): jeden rozcestník **Mosty** jako u obydlí a posvátných míst – `kind` `bridge-hub`, `placement: 'bridge-hub'`, `BRIDGE_VARIANTS`, `bridgeHubOption` ve `village-view.ts` (ikona tlačítka = kamenný most, je-li dostupný, jinak dřevěný). Druhy jsou dřevěný (`kind` `bridge`, ikona `most`, zkratka **8**, zašedlý do roku novinky `woodenBridge` – `build.bridge.blocked`) a kamenný (`stone-bridge`, ikona `most-kamenny`, zkratka **9**, `VillageView.stoneBridgeBlocked` – huť, lom); oba mají `hubOf: 'bridge-hub'`, zkratka vybere druh rovnou (`startBuild`), druh z rozcestníku spustí umisťování `bridge` / `stone-bridge`. **Kamenný most se neukazuje vůbec** (ani v rozcestníku, ani zkratkou 9), dokud ves nezná novinku `stoneBridge` (`VillageView.stoneBridgeKnown`); do té doby rozcestník v nabídce není (`bridgeOptions` v `use-build-mode.ts`) a dřevěný most je tlačítko sám (`BuildGrid` ukáže druh rozcestníku, který rozcestník v `options` nemá) – klik i **8** umisťují rovnou. Po novince a chybí-li huť nebo lom, je kamenný druh zašedlý s důvodem. Umisťování `placement: 'bridge'` v `build-items.ts` (`bridgeItem`, `bridgePlacementCost` – dřevěný práce a klády podle délky jako molo, kamenný práce na metr). Cena není na tlačítku (závisí na délce), je u kurzoru; `useBuildMode` posílá potvrzení přes `sites.buildBridge` na server action `placeBridge` (ta kamenný most bez novinky dál odmítne). Umisťování `BridgePlacer` (scene-village.md – Most ve scéně).
+- **Most v nabídce staveb** (bridges.md; plán Mosty, mýto a karavany – Úloha 16; Martin 5. 12. 2026): jeden rozcestník **Mosty** jako u obydlí a posvátných míst – `kind` `bridge-hub`, `placement: 'bridge-hub'`, `BRIDGE_VARIANTS`, `bridgeHubOption` ve `village-view.ts` (ikona tlačítka = kamenný most, je-li dostupný, jinak dřevěný). Druhy jsou dřevěný (`kind` `bridge`, ikona `most`, zkratka **8**, zašedlý do roku novinky `woodenBridge` – `build.bridge.blocked`) a kamenný (`stone-bridge`, ikona `most-kamenny`, zkratka **9**, `VillageView.stoneBridgeBlocked` – huť, lom); oba mají `hubOf: 'bridge-hub'`, zkratka vybere druh rovnou (`startBuild`), druh z rozcestníku spustí umisťování `bridge` / `stone-bridge`. **Neznámý most se neukazuje vůbec** (ani v rozcestníku, ani zkratkou 8 / 9): kamenný, dokud ves nezná novinku `stoneBridge` (`VillageView.stoneBridgeKnown`), dřevěný, dokud nezná `woodenBridge` (`build.bridge.blocked`); se známým jediným druhem rozcestník v nabídce není (`bridgeOptions` v `use-build-mode.ts`), druh je tlačítko sám, s žádným mosty chybí (`BuildGrid` ukáže druh rozcestníku, který rozcestník v `options` nemá) – klik i **8** umisťují rovnou. Po novince a chybí-li huť nebo lom, je kamenný druh zašedlý s důvodem. Umisťování `placement: 'bridge'` v `build-items.ts` (`bridgeItem`, `bridgePlacementCost` – dřevěný práce a klády podle délky jako molo, kamenný práce na metr). Cena není na tlačítku (závisí na délce), je u kurzoru; `useBuildMode` posílá potvrzení přes `sites.buildBridge` na server action `placeBridge` (ta kamenný most bez novinky dál odmítne). Umisťování `BridgePlacer` (scene-village.md – Most ve scéně).
 - **Ovládání (jako 0 A.D., hraje se i na trackpadu):** výběr `village-picking.ts` (rámeček
   `selection-highlight.ts`, výběr víc obydlí `village-selection.ts` – `VillageTarget`
   `dwellings`), kamera `camera.ts` (čisté funkce `camera-input.ts`,
@@ -496,7 +504,7 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   `checkPierPlacement` a potvrdí `confirmPlacement` (háček `use-placement.ts` umí režim `pier`).
   Stavbu mola, vydlabání člunu ani jízdu pokrývají unit testy a pomalý test dvou let (úloha 14).
 - **e2e most a mýto (`bridges.spec.ts`, `toll.spec.ts`):** mapa s řekou jako u mola; rok před novinkou
-  `woodenBridge` je Dřevěný most zašedlý se „Zatím neznámé“, v roce novinky ho vybere klávesa 8, bod
+  `woodenBridge` Dřevěný most v nabídce vůbec není, v roce novinky ho vybere klávesa 8, bod
   na řece najdou `bridgeSpanAt` / `checkBridgePlacement` a `confirmPlacement` (`kind: 'bridge'`) zahájí
   stavbu se stejnými konci jako server; hotový most (zápis `finishBridge`, kamenný přímo do `bridges`)
   vybere háček `selectBridge` a panel ukáže délku. Mýto: ves s dvorcem a stezkou (`withTrail`), háček
@@ -1075,15 +1083,15 @@ Návrh: [fortifications.md – Rozhraní](../design/fortifications.md); jádro a
   (po čtvercích jako sad, ikona `vinice`, zkratka **7**, natáčí se), kontrola z `vineyardPartsFromCells`
   s `SquaresCheck.sunCells`; malíř `field-painting.ts` (`fillLook`) čtverce vyplní podle úrody –
   zeleně svah ke slunci, žlutě ostatní, červeně zakázané. Do roku 849 (ves vinici nezná) je
-  `buildOptions` `blocked` „Zatím neznámé“ a `use-build-mode.ts` ji z nabídky vynechá. Výběr
+  `buildOptions` `blocked` „Zatím neznámé“ a `knownBuildOptions` ji z nabídky vynechá. Výběr
   `vineyard` / `vineyard-square`, panel – `docs/code/village-wine.md` (Rozhraní).
 - **Katalog staveb** (`lib/build-items.ts`): záznam `fortification` (zkratka **P**, ikona
   `build/opevneni.png`, `placement: 'fort-points'`) je rozcestník druhů `FORT_VARIANTS` (plot,
   palisáda, roštová a komorová hradba, val – ikony `resources/fort-*.png`, roštová a komorová
   zatím ikonou palisády) jako ohrady. Palisáda s ochozem v rozcestníku není (jen vylepšením).
-  Roštová a komorová před svým rokem zašedlé s důvodem v popisku: `fortVariantsBlocked(day)` (id
+  Roštová a komorová před svým rokem v rozcestníku nejsou: `fortVariantsBlocked(day)` (id
   → `wallYearReason`, den `view.dayIndex`) → `BuildGrid` prop `blockedVariants` (jen otevřený
-  rozcestník opevnění); `startBuild` zašedlý druh nespustí. Rozhoduje server podle `state.lastDay`. `BuildKind` v jádru **zůstává beze
+  rozcestník opevnění) druh vynechá; `startBuild` neznámý druh nespustí. Rozhoduje server podle `state.lastDay`. `BuildKind` v jádru **zůstává beze
   změny** (cena opevnění není pevná, počítá se podle délky – `fortificationCost`), proto má web
   vlastní `WebBuildKind = BuildKind | 'fortification'`; nabídka (`options`) má pro opevnění `null`.
   `propose` volá `proposeFortificationIn` z jádra (stejný návrh jako server, nad `PlacementVillage`

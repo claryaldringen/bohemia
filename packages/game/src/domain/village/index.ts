@@ -157,6 +157,8 @@ export * from './core/simulate';
 // převody starších vsí – jeden seznam pro načtení i dopočet (village-core.md – Převody starších vsí)
 export * from './core/migrations';
 export * from './core/inbox';
+// důvod „Zatím neznámé“ – stavba čekající na novinku se v nabídce staveb neukazuje (discoveries.md)
+export { NOT_YET_KNOWN } from './core/discoveries';
 export * from './people/appoint-lord';
 export * from './people/lodge';
 export * from './people/lodge-life';

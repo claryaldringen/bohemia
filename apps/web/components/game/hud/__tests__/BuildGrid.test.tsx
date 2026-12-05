@@ -136,7 +136,7 @@ describe('BuildGrid – rozcestník opevnění (Hradby a obrana – Druhy)', () 
       />,
     );
 
-  it('druhy plot, palisáda, roštová, komorová a val; roštová před rokem 790 zašedlá', () => {
+  it('druhy plot, palisáda, roštová, komorová a val; neznámá roštová a komorová v rozcestníku nejsou (Martin 5. 12. 2026)', () => {
     const open = render();
     expect(labels(open)).toEqual([
       'Opevnění',
@@ -151,8 +151,7 @@ describe('BuildGrid – rozcestník opevnění (Hradby a obrana – Druhy)', () 
       crib: 'Roštová hradba – zatím neznámá.',
       chamber: 'Komorová hradba – zatím neznámá.',
     });
-    expect(button(early, 'Roštová hradba')).toContain('disabled');
-    expect(button(early, 'Komorová hradba')).toContain('disabled');
+    expect(labels(early)).toEqual(['Opevnění', 'Polský plot', 'Palisáda', 'Val s příkopem']);
     expect(button(early, 'Palisáda')).not.toContain('disabled');
   });
 });
