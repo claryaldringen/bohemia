@@ -383,8 +383,8 @@ Martin chce skutečnou pravděpodobnost, i když je velmi vzácná – žádné 
 
 ## Nákazy a sarančata – dobytčí mor, mor, sarančata (návrh 4. 12. 2026)
 
-Stav: **ve hře** (5. 12. 2026); **schváleno Martinem 4. 12. 2026 (otázky 1–5), 6–8 čekají** (Rozhodnutí a otázky na konci
-sekce; kde odpověď chybí, platí doporučení, v textu označené „návrh Clauda – čeká na Martina“).
+Stav: **ve hře** (5. 12. 2026); **schváleno Martinem 4. 12. 2026 (otázky 1–5) a 5. 12. 2026 (otázky 6–8)** (Rozhodnutí
+a otázky na konci sekce).
 Plán implementace: [2026-12-04-plagues.md](../superpowers/plans/2026-12-04-plagues.md).
 Martin, 4. 12. 2026: „Pojďme udělat dobytčí mor, lidský mor i sarančata“ – dřív odložené (Cíle –
 ne-cíl). Platí dál: bez pevných historických událostí (Martin, 27. 10. 2026) a cíle a anti-cíle
@@ -455,8 +455,7 @@ každé jde něco udělat a vesničané reagují sami.
   nakazí ohrady skotu do 50 m (kusy se dotýkají přes plot) – **stáda v ohradách dál od sebe unikají**.
 - **Úhyn:** v nakažené ohradě uhyne **80 %** kusů během 3 týdnů, rovnoměrně po dnech
   (Martin 4. 12. 2026 – Otázka 4: „ok“; Slavin – v nakažených stádech skoro všechno, celkem 62 %, protože
-  část stád unikla). Uhynulý kus se zahrabe – maso ani kůži nedá (**návrh Clauda – čeká na
-  Martina**, Otázka 8).
+  část stád unikla). Uhynulý kus se zahrabe – maso ani kůži nedá (Otázka 8 – Martin 5. 12. 2026: „ano“).
 - **Vesničané reagují sami:** jakmile je dobytčí mor na jejich nebo sousední mapě (o den dřív, než
   dorazí), **nechají skot v ohradách na seně** – celé ohrady, napřed voly, pak krávy (pořadí jako
   u sena – [strava](diet.md), Skladba stáda), dokud seno vydrží. Co se do ohrady nevejde nebo na co
@@ -639,7 +638,7 @@ Doplňky, které Martin neřekl a plán je potřeboval (číslování podle plá
    mapa uvnitř hranice (střed i okraj) vyšla mezi 1 : 27 a 1 : 60 let (změřeno: střed ≈ 1 : 38,
    okraj ≈ 1 : 44, Vlkov 1 : 53).
 5. **Dobytčí mor ve vsi:** nakazí se ohrada, která se ten den pase; nakažená nakazí ohrady do 50 m;
-   kus se zahrabe (Otázka 8 – doporučení), maso ani kůže se nepoužijí.
+   kus se zahrabe (Otázka 8 – Martin 5. 12. 2026: „ano“), maso ani kůže se nepoužijí.
 6. **Skot na seně:** od příchodu vlny (den předem varování) drží ves ohrady, dokud seno stačí;
    **ves na zamořené nebo sousední mapě skot neprodá ani nekoupí** (zjednodušení „ze zamořené
    a sousední mapy skot nekupují“).
@@ -668,8 +667,7 @@ Doplňky, které Martin neřekl a plán je potřeboval (číslování podle plá
 
 ### Otázky pro Martina (podle důležitosti, po jedné)
 
-Otázky 1–5 rozhodl Martin 4. 12. 2026, otázky 6 a 7 5. 12. 2026 (výš). Do odpovědi platí doporučení – v pravidlech výš
-označené „návrh Clauda – čeká na Martina“.
+Otázky 1–5 rozhodl Martin 4. 12. 2026, otázky 6–8 5. 12. 2026 (výš).
 
 6. **Sarančata jako krutý rok, až tři roky za sebou?** Příklad: v srpnu sežerou Vlkovu jař
    a otavu (jako krutý rok), další dva roky se líhnou a vesničané je vybíjejí – čím víc lidí
@@ -678,7 +676,8 @@ označené „návrh Clauda – čeká na Martina“.
    (791, 896). **Doporučení:** jen skot; ovce a koně později, kdyby chyběly. **Rozhodnuto** –
    Martin 5. 12. 2026: „ano“.
 8. **Maso uhynulého skotu?** Ves ho zahrabe, nebo sní? **Doporučení:** zahrabe – maso
-   nakaženého kusu se nejí (že by ho jedli, jsem v pramenech nenašel; _neověřeno_).
+   nakaženého kusu se nejí (že by ho jedli, jsem v pramenech nenašel; _neověřeno_). **Rozhodnuto**
+   – Martin 5. 12. 2026: „ano“.
 
 ### Zdroje (4. 12. 2026)
 
@@ -963,7 +962,7 @@ Podrobně v [plánu](../superpowers/plans/2026-10-27-disasters.md).
 | Sarančata do světa jednou za ≈ 50 let, na mapu jednou za ≈ 150 let                                                          | Martin (4. 12. 2026: „ok“)                             |
 | Sarančata jako krutý rok a líhně až tři roky                                                                                | Martin (5. 12. 2026: „ano“)                            |
 | Dobytčí mor jen na skot                                                                                                     | Martin (5. 12. 2026: „ano“)                            |
-| Uhynulý skot se zahrabe                                                                                                     | návrh Clauda – čeká na Martina                         |
+| Uhynulý skot se zahrabe                                                                                                     | Martin (5. 12. 2026: „ano“)                            |
 
 ## Otázky pro Martina – rozhodnuto 27. 10. 2026
 
