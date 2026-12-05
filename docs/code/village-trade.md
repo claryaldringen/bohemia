@@ -1036,7 +1036,9 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     60 dní v roce, medián 194 ms, max 703 ms (6 map); 111 krajin prázdných map za rok, ≈ 117 ms na
     mapu; naráz na cestě 66–69 karavan.
   - Testy `application/__tests__/step-caravans.test.ts` a `step-caravans-plague.test.ts` (svět
-    v paměti `in-memory-caravans.ts`), `packages/db/src/adapters/__tests__/caravan-repository.db.test.ts`.
+    v paměti `in-memory-caravans.ts`), `packages/db/src/adapters/__tests__/caravan-repository.db.test.ts`;
+    pomalý `caravans-years.test.ts` – tři vsi zlatého otisku po dva roky se světem karavan a poštou po
+    každém dni (mýto, otočení, povodeň u brodu a most, mince světa, po kouscích – markets.md, Co se ověří).
 
 - **Mýto** (markets.md – Mýto a cesty karavan; Martin 2. 12. 2026: „Ať si ho určí hráč“; plán mostů
   2026-12-04 – Úloha 3, rozhodnutí 3 a 7): `TOLL.defaultCoins` 0 a `CARAVANS` (`people` 8, `animals` 8,
