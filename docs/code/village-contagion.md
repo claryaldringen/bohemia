@@ -425,3 +425,14 @@ cyklus importů). Ves bez `contagion` a bez vynucení (`disasters.override.locus
   žně konec, nejvýš 3 roky, vybití všeho konec, škoda 1. 7. a slepice, pastva a otava, sednutí
   zbytku v červenci (různé dny vsí), rozdělení práce napřed, simulace po kouscích = vcelku;
   `day-work-order.test.ts` (skupina `locusts` první).
+
+## Ověření na Vlkově
+
+- **Přepočet Vlkova** (Úloha 19, 5. 12. 2026) – kopie stavu z vývojové DB jen čtením, dopočet
+  v paměti dnešním kódem (skripty mimo repo); výsledky a postřehy v disasters.md – Nákazy
+  a sarančata – Ověření na Vlkově.
+- **Test** `disasters/__tests__/contagion-years.test.ts` (`npm run test:slow`): ves zlatého otisku
+  s vynuceným morem (15. 6.), dobytčím morem v květnu a v červenci a rojem 15. 7. s normálními léty
+  (líhně) – bez úmrtí hladem, bez `null`, `NaN` a záporných zásob a stád, dopočet po kouscích
+  (náhodné kousky, samostatně klíčové dny – nákaza, úmrtí, nálet, 1. 5., 30. 6., 1. 7.) = vcelku;
+  ves s mapou nákaz bez vlny (`contagionMapAt(500001, 48, 0)` – mapa Vlkova) = zlatý stav.

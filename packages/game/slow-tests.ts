@@ -25,4 +25,6 @@ export const SLOW_TESTS: readonly string[] = [
   'src/domain/village/buildings/__tests__/vineyard-years.test.ts',
   // nálet sarančat na ves zlatého otisku – rok bez úmrtí hladem
   'src/domain/village/disasters/__tests__/locusts-years.test.ts',
+  // mor, dobytčí mor v květnu a v červenci a sarančata s líhněmi na vsi zlatého otisku (po kouscích)
+  'src/domain/village/disasters/__tests__/contagion-years.test.ts',
 ];

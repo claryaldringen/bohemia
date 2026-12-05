@@ -553,6 +553,54 @@ každé jde něco udělat a vesničané reagují sami.
 | Vybíjení líhní, slepice           | sarančata                   | ves sama               | nové |
 | Pojistka zásob, ozim              | sarančata, mor (méně rukou) | ves sama               | je   |
 
+### Ověření na Vlkově (5. 12. 2026)
+
+Přepočet Vlkova místo měření na víc vsích (Martin 18. 11. 2026: „na to máme vlkov“; plán
+2026-12-04-plagues.md – Úloha 19). Kopie stavu z vývojové DB jen čtením (9. 6. 923: 25 lidí
+v 5 domácnostech, 8,5 krávy a 2,4 mláděte, 9 volů, 54 ovcí, zásoby obilí 40 t, seno 4,9 t), mapa
+Vlkova se seedem nákaz světa, dopočet v paměti dnešním kódem; srovnání s tímtéž Vlkovem bez
+vynucení. Léta 923 a 924 normální.
+
+- **Mor** – vynucený na 20 různých dnů (po týdnu od 15. 6. do 26. 10. 923, pokaždé jiný los):
+  průměrně **3,75 mrtvých z 25 (15 %)**, od 0 do 12; mor skončí za 14–17 dní. Vlkov má dvě dvojice domů do 30 m (30 m a 26 m) a jeden dům stranou – leží mezi
+  „domy u sebe“ (třetina, u 45 lidí ≈ 15) a „rozptýlenými dvorci“ (desetina, ≈ 5) z Otázky 3;
+  zapsáno, neladěno. Mor 15. 6. 923: 5 mrtvých (3 děti, 2 dospělí), nikdo neumře hlady, 31. 8.
+  924 má ves 23 lidí (bez moru 27).
+- **Dobytčí mor v červenci** (vlna 15. 7. 923, po 1. seči, seno 11,2 t): ves drží celý skot
+  60 dní na seně (o 4,2 t sena méně než bez moru), žádná ohrada se nenakazí, nic neuhyne.
+- **Dobytčí mor v květnu** (vlna 10. 5. 924, seno 3,4 t): seno stačí jen na voly, krávy se pasou;
+  ohrada krav se nakazí 22. 5., voli od ní (do 50 m) den nato. Uhynou 4 krávy (s mláďaty podílem)
+  a 7 z 9 volů; za uhynulé voly ves cvičí telata ze stáda (3 krávy). Na konci 1,7 krávy
+  s mláďaty (bez moru 10,8) a 5 volů, z toho 3 ve výcviku. Nikdo nehladoví, sklizeň beze změny.
+- **Sarančata** (roj 15. 7. 923): sežerou nesklizenou úrodu 1 456 dílů, 80 % sena neposečených
+  luk a otavy a polovinu jablek – sklizeň 923/924 **23,0 t místo 31,5 t (−27 %)**. Líhně 924 ves
+  vybije 11. 5. celé (škoda 0), druhý rok líhní tak nenastal. Nikdo neumře hlady ani nehladoví;
+  zásoby obilí 31. 8. 925 33,4 t (bez náletu 40,6 t). Nejvíc to odnesou stáda: pastva a otava
+  −80 % a z menšího výmlatu méně slámy (5,0 t místo 9,1 t) – 1. 11. porážka 12 ovcí a 2 krav,
+  v únoru porážka pro seno 33 ovcí a 2 krav (ovce 52 → 2,5); 31. 8. 925 má ves 6 ovcí a 5,7 krávy
+  (bez náletu 67 a 14).
+- **Dopočet po kouscích** (náhodné kousky 1–25 dní, samostatně den nákazy a dny úmrtí, příchod
+  vlny a nákaza ohrady, nálet, 1. 5., 30. 6. a 1. 7.) dá ve všech čtyřech bězích stav bit po bitu
+  jako vcelku; zásoby ani stáda nejsou záporné ani `null`. Vlkov bez nákaz a Vlkov
+  s mapou nákaz simulují do 31. 8. 924 bit po bitu stejně.
+- **Četnost na mapě Vlkova** (seed světa vývojové DB): dobytčí mor 19× za 1000 let (1 : 53;
+  naposled 922, příště 932), sarančata 7× (1 : 143; naposled 851, pak už nikdy), vlna moru do
+  světa 9× (1 : 111).
+
+**Nalezená chyba (opraveno, `fix(game)`):** úhyn krav se počítal z kusů ohrady na začátku nákazy
+– co ze stáda mezitím ubylo jinak (telata do výcviku za uhynulé voly, porážka), mor vzal znovu.
+Vlkov v květnu přišel o celé stádo i s mláďaty (10,9 → 0) a kronika psala 5 krav. Nově se
+nakažené krávy mění se stádem – uhyne 80 % toho, co ze stáda zbylo (Vlkov 10,9 → 1,7).
+
+**Postřehy k rozhodnutí** (pravidla neměněna):
+
+1. V květnu drží ves na seně jen tolik skotu, kolik dnešní seno pokryje na celé zbývající
+   zamoření – nepočítá s tím, že loňský zbytek se při plánu seče stejně zkazí a přibude nové seno.
+   Vlkov tak nechal krávy na pastvě (a o ně přišel), ačkoli seno by na ně stačilo.
+2. Za uhynulé voly ves cvičí telata ze stáda i v době, kdy mor v ohradě volů ještě běží.
+3. Porážka 1. 11. počítá se slámou podle loňského výmlatu – po náletu (i po suchu nebo kroupách)
+   je slámy méně a v únoru přijde velká porážka pro seno místo menší v listopadu.
+
 ### Rozhodnutí (Martin 4. 12. 2026)
 
 1. **Odkdy mor?** (možnosti: a) novinka s prostředním rokem 1347, b) i raná vlna 541–750,
