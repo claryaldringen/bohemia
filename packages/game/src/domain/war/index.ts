@@ -16,6 +16,8 @@ export * from './campaign-knowledge';
 export * from './journey-types';
 export * from './patrol-types';
 export { journeyPatrolSpots, patrolPoints } from './journey-patrol';
+export * from './patrol-encounter';
+export * from './patrol-path';
 export * from './journey';
 export { commandOf, upgradeJourney } from './journey-upgrade';
 export {

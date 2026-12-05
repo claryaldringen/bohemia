@@ -418,7 +418,7 @@ ze zásob vsi, návrat i scéna jsou výprava beze změny.
   jen členům výpravy – `commandParty` s lidmi ze vsi vrátí `recruits` a `musterExpedition` pak
   `nobody` (`verify`; i neplatné nastavení); záměr `{ kind: 'patrol', people, settings }` nese
   nastavení přes `cleanPatrolSettings`. Pohled `PartyView.patrol`.
-- **Čísla** – `ROAD_PATROL` v `rules-war.ts`: `sampleM` 10 (krok vzorkování cesty poutníka),
+- **Čísla** – `ROAD_PATROL` v `rules-war.ts`: `sampleM` 10 (body cesty před a za bodem nejblíž hlídce – směr; Setkání),
   `stewardGuardM` 150 (správce staví hlídače od branky dvorce); dohled z `WAR.sight`.
 - **Testy** – `war/__tests__/journey-patrol.test.ts` (typy, s blokováním nečeká, bez blokování se
   vrací, `go`, `recall` a `null` nastavení smažou, nastavení na jedoucí skupině, celá skupina bez
@@ -467,6 +467,36 @@ v bodech všech výprav.
   registr, rozkaz smaže body, konec výpravy smaže body, chyba registru – `failed`; paměťový port
   `in-memory-patrols.ts`), `patrol-repository.db.test.ts` (srovnání nahradí, `onCells`, `ofVillage`,
   `end` smaže a skončená výprava body nedostane, kaskáda při smazání výpravy).
+
+### Setkání (Úloha 3 – `domain/war/patrol-encounter.ts`, `patrol-path.ts`)
+
+Čisté funkce bez krajiny – karavany (Úloha 4), výpravy bez chůze (Úloha 10) a chůze výprav
+(Úloha 11) je volají se svou cestou po jedné mapě (lomená čára `Pos[]` v metrech mapy).
+
+- **Kdo potká** – `patrolPasses(points, cell, path)`: body registru na mapě `cell`, od kterých má
+  cesta nejbližší bod (přesný průmět na úsečky, ne vzorky) nejvýš `sightM` (včetně). Každá hlídka
+  nejvýš jednou (bod nejblíž, při shodě první po cestě); výsledek `PatrolPass { point, way, at }`
+  seřazený podle `at` (délka cesty k bodu nejblíž, m; při shodě podle `key`).
+- **Směr** (Rozhodnutí plánu 4) – vzdálenost k `target` v bodech cesty `ROAD_PATROL.sampleM` před
+  a za bodem nejblíž (na koncích cesty konec sám): klesá nebo je stejná (rozdíl do `TIE_M`) →
+  `inward`, jinak `outward`. Hlídka přesně na cíli směru: míjí-li ji cesta, vzdálenost před a za je
+  stejná → dovnitř v kterémkoli místě; cesta do branky dovnitř, z branky ven. Přesný bod místo
+  vzorků po 10 m – u vzorků by výrok u hlídky na cíli závisel na tom, kam padne vzorek (návrh
+  Clauda).
+- **Výrok** (Rozhodnutí plánu 5) – `patrolVerdict(pass, travellerVillageId)` →
+  `PatrolVerdict`: neblokovaný směr `free`; vlastní lidé (`travellerVillageId` =
+  `homeVillageId` bodu) `free` s `ownPass`, jinak `blocked`; cizí (i karavana – `null`)
+  `{ kind: 'fee', coins }`, poplatek 0 `free`.
+- **Úsečky výprav bez chůze** (Rozhodnutí plánu 7) – `mapEdgePoint(cell, toward)`: bod okraje mapy
+  ve směru znaménka rozdílu políček (krok jako `cellsToward`) – střed strany pro krok rovně, roh
+  pro šikmo (jako `routeRiverSteps`), strany na ±960 m (`LANDSCAPE_SIZE` × `CELL_SIZE_M` / 2),
+  sever = +y = +z; táž mapa střed `{ x: 0, z: 0 }`. `straightMapPath(cell, from, to)` – dva body:
+  `Pos` (branka dvorce) zůstane, `GridCell` (předchozí či další mapa) → `mapEdgePoint`.
+- **Testy** – `war/__tests__/patrol-encounter.test.ts` (100 m potká a 200 m ne, `sightM` 50 – 80 m
+  nepotká, jiná mapa, lomená cesta, dvě hlídky v pořadí cesty, ke dvorci a od dvorce, hlídka na
+  cíli = dovnitř po půl metru posunu, mapa bez vsi, cizí platí, poplatek 0 je volno, vlastní
+  s `ownPass` a bez, neblokovaný směr), `patrol-path.test.ts` (8 směrů, vzdálená a táž mapa, od
+  branky k okraji, přes mapu, k brance hostitele).
 
 ## Rozkazy a pohled (Úloha 5 – `application/journey-view.ts`, `journey-order.ts`)
 

@@ -268,7 +268,10 @@ export const JOURNEY = {
  * návrh Clauda). Změna čísla = i text v návrhu. Dohled hlídky bere z `WAR.sight` (jako vojsko).
  */
 export const ROAD_PATROL = {
-  /** patrols.md – Pravidla 5: krok vzorkování cesty poutníka při hledání hlídky v dohledu (m). */
+  /**
+   * patrols.md – Rozhodnutí plánu 4: o kolik metrů před a za bodem cesty nejblíž hlídce se měří
+   * vzdálenost poutníka k cíli směru – klesá-li, jde dovnitř (`patrolPasses`).
+   */
   sampleM: 10,
   /** patrols.md – Pravidla 10: správce při moru staví hlídače tolik metrů od branky dvorce (m). */
   stewardGuardM: 150,
