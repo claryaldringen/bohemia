@@ -444,7 +444,7 @@ každé jde něco udělat a vesničané reagují sami.
 ### Dobytčí mor
 
 - **Jen skot** – krávy, telata a voli (Newfield: většinou skot; ovce jen 887, koně mají vlastní
-  nákazy) – **návrh Clauda – čeká na Martina** (Otázka 7).
+  nákazy) – Otázka 7 – Martin 5. 12. 2026: „ano“.
 - **Vlna:** do světa vstoupí z náhodného místa na hranici a šíří se **mapu za den** všemi směry do
   vzdálenosti, kterou dá seed – některé vlny jsou místní, některé přejdou celý svět jako 809–810.
   **Cíl: mapa zažije dobytčí mor v průměru jednou za ≈ 40 let** (Martin 4. 12. 2026 – Otázka 4:
@@ -668,14 +668,15 @@ Doplňky, které Martin neřekl a plán je potřeboval (číslování podle plá
 
 ### Otázky pro Martina (podle důležitosti, po jedné)
 
-Otázky 1–5 rozhodl Martin 4. 12. 2026, otázku 6 5. 12. 2026 (výš). Do odpovědi platí doporučení – v pravidlech výš
+Otázky 1–5 rozhodl Martin 4. 12. 2026, otázky 6 a 7 5. 12. 2026 (výš). Do odpovědi platí doporučení – v pravidlech výš
 označené „návrh Clauda – čeká na Martina“.
 
 6. **Sarančata jako krutý rok, až tři roky za sebou?** Příklad: v srpnu sežerou Vlkovu jař
    a otavu (jako krutý rok), další dva roky se líhnou a vesničané je vybíjejí – čím víc lidí
    a slepic, tím menší škoda. **Doporučení:** ano. **Rozhodnuto** – Martin 5. 12. 2026: „ano“.
 7. **Dobytčí mor jen na skot?** Ovce v pramenech jen jednou (887), koně mají vlastní nákazy
-   (791, 896). **Doporučení:** jen skot; ovce a koně později, kdyby chyběly.
+   (791, 896). **Doporučení:** jen skot; ovce a koně později, kdyby chyběly. **Rozhodnuto** –
+   Martin 5. 12. 2026: „ano“.
 8. **Maso uhynulého skotu?** Ves ho zahrabe, nebo sní? **Doporučení:** zahrabe – maso
    nakaženého kusu se nejí (že by ho jedli, jsem v pramenech nenašel; _neověřeno_).
 
@@ -961,7 +962,8 @@ Podrobně v [plánu](../superpowers/plans/2026-10-27-disasters.md).
 | Dobytčí mor jednou za ≈ 40 let na mapu, v nakažené ohradě 80 % skotu                                                        | Martin (4. 12. 2026: „ok“)                             |
 | Sarančata do světa jednou za ≈ 50 let, na mapu jednou za ≈ 150 let                                                          | Martin (4. 12. 2026: „ok“)                             |
 | Sarančata jako krutý rok a líhně až tři roky                                                                                | Martin (5. 12. 2026: „ano“)                            |
-| Dobytčí mor jen na skot; uhynulý skot se zahrabe                                                                            | návrh Clauda – čeká na Martina                         |
+| Dobytčí mor jen na skot                                                                                                     | Martin (5. 12. 2026: „ano“)                            |
+| Uhynulý skot se zahrabe                                                                                                     | návrh Clauda – čeká na Martina                         |
 
 ## Otázky pro Martina – rozhodnuto 27. 10. 2026
 
