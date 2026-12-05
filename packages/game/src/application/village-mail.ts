@@ -12,6 +12,7 @@ import {
   type VillageMail,
   type VillageState,
 } from '../domain/village';
+import { plagueNewsMail } from '../domain/village/disasters/plague-news';
 import { sameCell } from '../domain/village/people/world-grid';
 import { ringCells } from '../domain/world/placement';
 import type { SettledMail } from './inbox';
@@ -32,7 +33,8 @@ import type { VillageRecord, VillageRepository, VillageStamp } from './villages'
 // bod 13, a plánu 4, bod 9). Vyřízené příjezdy a výsledky ze schránek maže `pruneSettledMail`
 // (Rozhodnutí plánu 4, bod 10) – jen ty, které odesílatel už nemůže poslat znovu. Zprávu o moru
 // (`plague-news`, plán nákaz 2026-12-04, Rozhodnutí plánu 10) pošta rozešle do všech živých vsí do
-// `PLAGUE.newsMaps` map (`newsRecipients`).
+// `PLAGUE.newsMaps` map (`newsRecipients`); konec moru vsi, jejíž sídlo jde do archivu, rozešle
+// hned před archivem (`announcePlagueEnd`).
 
 /**
  * Kolikrát se zkusí smazat doručené z odchozí schránky při souběžné změně vsi – technická mez, ne
@@ -213,13 +215,22 @@ function withSender(mail: VillageMail, sender: string): VillageMail {
 }
 
 /** Zapíše zprávu do schránky cílové vsi; true = zapsaná (ne duplicita téhož `ref`). */
-async function post(deps: VillageMailDeps, mail: VillageMail): Promise<boolean> {
+async function post(
+  deps: { villages: Pick<VillageRepository, 'inbox'> },
+  mail: VillageMail,
+): Promise<boolean> {
   return (await deps.villages.inbox.post(mail)) !== null;
 }
 
 /** Zpráva bez cíle (prázdné `villageId`) – zprávu o moru pošta rozešle (`newsRecipients`). */
 function isBroadcast(mail: VillageMail): boolean {
   return mail.villageId === '' && mail.body.kind === 'plague-news';
+}
+
+/** Co rozeslání zprávy o moru potřebuje (`newsRecipients`, `broadcastPlagueNews`). */
+export interface PlagueNewsDeps {
+  villages: Pick<VillageRepository, 'stampsOf' | 'inbox'>;
+  settlements: Pick<SettlementRepository, 'find' | 'holderAt' | 'listActive'>;
 }
 
 /** Příjemce zprávy o moru – ves a kolik map je od odesílatele. */
@@ -237,7 +248,7 @@ interface NewsRecipient {
  * (odříznutý rod, sídlo v archivu nebo chybí) – nikdo.
  */
 async function newsRecipients(
-  deps: VillageMailDeps,
+  deps: PlagueNewsDeps,
   sender: VillageRecord,
 ): Promise<NewsRecipient[]> {
   const settlement = await deps.settlements.find(sender.settlementId);
@@ -273,7 +284,7 @@ async function newsRecipients(
  * `plague-news:<ves>:<začátek moru>:<cíl>:start|end` – druhý zápis se zahodí. Vrací počet zapsaných.
  */
 async function broadcastPlagueNews(
-  deps: VillageMailDeps,
+  deps: PlagueNewsDeps,
   sender: VillageRecord,
   mail: VillageMail,
   recipients: readonly NewsRecipient[],
@@ -294,6 +305,32 @@ async function broadcastPlagueNews(
     };
     if (await post(deps, sent)) written++;
   }
+  return written;
+}
+
+/**
+ * Sídlo vsi jde do archivu (Začít znovu, mapa vzdaná rodu, který skončil – plán nákaz 2026-12-04,
+ * Dluhy): archivovaná ves se už nedopočítá a její zprávy nikdo nerozešle (sídlo v archivu příjemce
+ * nemá – `newsRecipients`). Konec moru proto rozešle hned, před archivem, jako `endVillage`
+ * (`plagueNewsOnEnd`) – jinak by sousedé ves drželi v `plagueNews` navždy a správce by jejich ves
+ * neotevřel. Ves s morem (`plague`) pošle konec na svůj `lastDay`, nedoručené konce z odchozí
+ * schránky (ves vymřela nebo byla opuštěna těsně před archivem) jdou se svým dnem. Začátky
+ * z odchozí schránky ne – mor ves archivem končí. `ref` jako pošta, opakování (pád před archivem)
+ * nic nezdvojí. Vrací počet zapsaných.
+ */
+export async function announcePlagueEnd(
+  deps: PlagueNewsDeps,
+  village: VillageRecord,
+): Promise<number> {
+  const { state } = village;
+  const ends = (state.outbox ?? []).filter(
+    (m) => isBroadcast(m) && m.body.kind === 'plague-news' && m.body.ended === true,
+  );
+  if (state.plague) ends.push(plagueNewsMail(state.lastDay, state.plague.since, true));
+  if (ends.length === 0) return 0;
+  const recipients = await newsRecipients(deps, village);
+  let written = 0;
+  for (const mail of ends) written += await broadcastPlagueNews(deps, village, mail, recipients);
   return written;
 }
 

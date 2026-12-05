@@ -230,8 +230,29 @@ function journeyTick(
     if (p.phase === 'out' && p.arrivedTick !== null && tick - p.arrivedTick > wait) turnHome(s, p);
   }
   huntStep(s, tick, ctx, out);
+  const atHome = s.groups.filter((g) => sameCell(g.cell, s.home.cell)).map((g) => g.id);
   moveGroups(s, ctx, out);
+  leaveHome(s, atHome, ctx);
   return s;
+}
+
+/**
+ * Hlouček odešel z domovské mapy (`atHome` – hloučky, které na ní stály před pohybem) a domovská ves
+ * má mor (`villageHasPlague`): výjezd ho vynese (`plagueUntil` od dneška – plán nákaz 2026-12-04,
+ * Dluhy; jako vojsko při vyslání). Lov na domovské mapě ani návrat domů nic. Ves bez spočteného dne
+ * krok zastaví (`MissingData`), zaniklou domovskou ves řeší `homeDay`.
+ */
+function leaveHome(s: JourneyState, atHome: readonly number[], ctx: TickContext): void {
+  if (journeyFinished(s)) return;
+  const left = s.groups.some((g) => atHome.includes(g.id) && !sameCell(g.cell, s.home.cell));
+  if (!left) return;
+  const home = s.home.villageId;
+  const village = ctx.world.villageAt(home, s.day);
+  if (village === null) {
+    if (ctx.world.villageGone?.(home)) return;
+    throw new MissingData([], [home]);
+  }
+  if (villageHasPlague(village)) s.plagueUntil = plagueCarriedUntil(s.plagueUntil, s.day);
 }
 
 /**
@@ -501,7 +522,7 @@ function moveGroups(s: JourneyState, ctx: TickContext, out: TickOut): void {
       p.arrivedTick = s.tick;
     }
   }
-  discover(s, ctx);
+  discover(s, ctx, out);
   const shared = new Set<string>();
   // i hlouček, který při dojetí splynul s jiným – stojí na téže mapě
   for (const g of stopped) {
@@ -525,9 +546,10 @@ function sameGoal(a: JourneyGroup, b: JourneyGroup): boolean {
  * mapě se čte jako při pohybu (`gridOf`, `villageAt` pro den taktu) – ves bez spočteného dne krok
  * zastaví (`MissingData`). Jiná ves na mapě (stará zanikla, novou založil nováček) – stavby staré
  * vsi k ní nepatří, zůstane jen stopa. Stojí-li na mapě vsi s morem hlouček skupiny, která je venku
- * (pobyt), výjezd mor nese (`plagueUntil`).
+ * (pobyt), výjezd mor nese (`plagueUntil`); nese-li ho výjezd a ves na mapě mor nemá, přinese jí ho
+ * – událost `journey-plague` jednou za výjezd (`plagueTo`; plán nákaz 2026-12-04, Dluhy).
  */
-function discover(s: JourneyState, ctx: TickContext): void {
+function discover(s: JourneyState, ctx: TickContext, out: TickOut): void {
   if (journeyFinished(s)) return;
   const parties = new Map(s.parties.map((p) => [p.id, p]));
   const maps = new Map<string, { cell: GridCell; eyes: Pos[]; stays: boolean }>();
@@ -547,10 +569,33 @@ function discover(s: JourneyState, ctx: TickContext): void {
     // pobyt na mapě vsi s morem – výjezd ho nese domů (disasters.md – Mor; plán nákaz – Úloha 11)
     if (stays && village !== null && villageHasPlague(village)) {
       s.plagueUntil = plagueCarriedUntil(s.plagueUntil, s.day);
+    } else if (stays && villageId !== undefined && carriesPlague(s.plagueUntil, s.day)) {
+      bringPlague(s, villageId, out);
     }
     const prev = s.seen?.[key];
     const next = lookOnMap(prev, { villageId, village, eyes, grid, day: s.day });
     if (next !== prev) s.seen = { ...s.seen, [key]: next };
+  });
+}
+
+/**
+ * Výjezd s morem stojí na mapě cizí vsi `villageId` (pobyt): ves dostane `journey-plague` s domovskou
+ * vsí výjezdu (`journeyBringsPlague` – domácnost ze seedu vsi a dne, zavřená ves nic). Každá ves
+ * nejvýš jednou za výjezd (`plagueTo`; `ref` `journey:<id>:plague:<ves>` – opakování po pádu
+ * schránka zahodí).
+ */
+function bringPlague(s: JourneyState, villageId: string, out: TickOut): void {
+  if (s.plagueTo?.includes(villageId)) return;
+  s.plagueTo = [...(s.plagueTo ?? []), villageId];
+  out.events.push({
+    villageId,
+    day: s.day,
+    ref: `journey:${s.id}:plague:${villageId}`,
+    body: {
+      kind: 'journey-plague',
+      journeyId: s.id,
+      ...(s.home.name === undefined ? {} : { fromName: s.home.name }),
+    },
   });
 }
 

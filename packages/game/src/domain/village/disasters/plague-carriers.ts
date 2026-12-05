@@ -1,8 +1,8 @@
 // Nositelé moru – skupiny lidí mimo trh (disasters.md – Mor: „Skupina lidí … se nakazí ve vsi, kde
 // je mor, a nese ho 30 dní. Kde skupina v té době stojí …, tam mor přinese.“; plán
 // 2026-12-04-plagues.md – Úloha 11): vojsko, výjezd vojvody, zajatci a osadníci. Skupina si pamatuje
-// první den bez moru (`plagueUntil`); kam dojde dřív, nakazí domácnosti svých lidí. Ves bez moru
-// a skupina bez příznaku nic z toho nemají.
+// první den bez moru (`plagueUntil`); kam dojde dřív, nakazí domácnosti svých lidí, vojsko
+// a výjezd i cizí ves. Ves bez moru a skupina bez příznaku nic z toho nemají.
 
 import { PLAGUE } from '../rules/rules-contagion';
 import { catchPlague, catchPlagueEvenClosed, plagueHostDwelling } from './plague';
@@ -67,6 +67,21 @@ export function armyBringsPlague(
 ): ChronicleEvent[] {
   const host = plagueHostDwelling(state, day);
   return host === null ? [] : catchPlagueEvenClosed(state, day, [host], 'army', fromName);
+}
+
+/**
+ * Výjezd vojvody s morem stojí na mapě vsi (mutuje stav – událost `journey-plague`; plán nákaz
+ * 2026-12-04, Dluhy): nakazí se domácnost ze seedu vsi a dne (`plagueHostDwelling` – jako hostitel
+ * tržního dne). Zavřená ves nic – cizí lidé do ní nesmějí (`catchPlague`; vojsko se zavřenou vsí
+ * nezastaví – `armyBringsPlague`). `fromName` – domovská ves výjezdu.
+ */
+export function journeyBringsPlague(
+  state: VillageState,
+  day: number,
+  fromName?: string,
+): ChronicleEvent[] {
+  const host = plagueHostDwelling(state, day);
+  return host === null ? [] : catchPlague(state, day, [host], 'journey', fromName);
 }
 
 /**

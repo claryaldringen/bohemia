@@ -384,8 +384,14 @@ ne), výjezd dostane `JourneyState.plagueUntil` (`plagueCarriedUntil`). Návrh C
 mapě vsi (jedna ves, jedna mapa), ne u obydlí. `away-ends` domů (`finishGroup`, `everyoneHome`)
 nese `plague`, je-li den návratu před `plagueUntil` (`carriesPlague`); ves nakazí domácnosti těch, kdo
 se vracejí (`awayEnds` v `core/inbox.ts` → `bringPlagueHome`, zdroj `journey`), zavřená ves je nechá
-čekat za vsí. **Zbývá:** výjezd s morem cizí ves nenakazí a z domova s morem mor nevynese (nová
-událost schránky – později). Test `war/__tests__/journey-plague.test.ts`.
+čekat za vsí. Dluhy (návrh Clauda): hlouček, který v taktu opustil domovskou mapu vsi s morem
+(`leaveHome` v `journeyTick` – hloučky na domovské mapě před pohybem; lov na ní ani návrat nic), mor
+vynese (`plagueUntil` od toho dne – jako vojsko při vyslání). Výjezd s morem, jehož hlouček stojí
+(pobyt) na mapě cizí vsi bez moru, jí ho přinese: `discover` → `bringPlague` – událost
+`journey-plague` (`ref` `journey:<id>:plague:<ves>`, `fromName` domovské vsi) jednou za výjezd
+(`JourneyState.plagueTo`); ves ji vyřídí `journeyBringsPlague` (`plague-carriers.ts` – domácnost ze
+seedu vsi a dne, zavřená ves nic; kronika „přinesla ho družina vojvody z …“). Test
+`war/__tests__/journey-plague.test.ts`.
 
 ## Rozkazy a pohled (Úloha 5 – `application/journey-view.ts`, `journey-order.ts`)
 

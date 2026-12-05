@@ -33,6 +33,7 @@ import { surrenderNoticeRef } from './surrender-village';
 import type { WarRepository } from './wars';
 import { updateVillage } from './update-village';
 import type { Vassalage, VassalageRepository } from './vassalages';
+import { announcePlagueEnd } from './village-mail';
 import type { VillageRecord, VillageRepository, VillageStamp } from './villages';
 
 // Konec rodu a odúmrť (vassalage.md – Vymření rodu – odúmrť; lord.md – Konec rodu). `endHouse` je
@@ -309,10 +310,13 @@ const FAITH_SAVE_ATTEMPTS = 5;
 
 /** Závislosti převzetí sídel (`acceptHolderTransfers`). */
 export interface AcceptTransfersDeps {
-  /** `archive` – vzdaná mapa pro rod, který mezitím skončil (bez něj se převezme). */
-  settlements: Pick<SettlementRepository, 'acceptTransfers'> &
+  /**
+   * `archive` – vzdaná mapa pro rod, který mezitím skončil (bez něj se převezme); `find`, `holderAt`,
+   * `listActive` a u vsí `stampsOf`, `inbox` – konec moru sousedům před archivem (`announcePlagueEnd`).
+   */
+  settlements: Pick<SettlementRepository, 'acceptTransfers' | 'find' | 'holderAt' | 'listActive'> &
     Partial<Pick<SettlementRepository, 'archive'>>;
-  villages: Pick<VillageRepository, 'listBySettlement' | 'find' | 'save'>;
+  villages: Pick<VillageRepository, 'listBySettlement' | 'find' | 'save' | 'stampsOf' | 'inbox'>;
   /** Rod nového držitele – bez něj se víra vsí nepřepočte (testy bez rodů). */
   houses?: Pick<HouseRepository, 'activeOf'>;
   /** Upozornění „ves se vzdala“ vůdci (opakované po pádu obránce – týž klíč); bez něj ne. */
@@ -328,7 +332,8 @@ export interface AcceptTransfersDeps {
  * místa zůstanou. Vzdaná ves (`VillageState.surrender` pro hráče) se dovzdá (`surrenderVillage` –
  * po pádu obránce po převodu) a vůdce dostane upozornění; mapa vzdaná rodu, který mezitím skončil
  * (vítěz dal Začít znovu), jde do archivu – nová hra ji nedostane (war.md – Začít znovu během
- * nájezdu). Zápis je verzovaný. Vrací převzatá sídla (bez archivovaných).
+ * nájezdu); ves s morem před tím pošle sousedům konec moru (`announcePlagueEnd`). Zápis je
+ * verzovaný. Vrací převzatá sídla (bez archivovaných).
  */
 export async function acceptHolderTransfers(
   deps: AcceptTransfersDeps,
@@ -346,6 +351,7 @@ export async function acceptHolderTransfers(
       deps.settlements.archive &&
       villages.some((v) => surrenderedToEnded(v.state.surrender, playerId, house))
     ) {
+      for (const village of villages) await announcePlagueEnd(deps, village);
       await deps.settlements.archive(settlement.id);
       continue;
     }
@@ -403,8 +409,11 @@ export interface EscheatDeps {
   loans: Pick<LoanRepository, 'moveCredits'>;
   dialogs: Pick<DialogRepository, 'dropFor'>;
   negotiations: NegotiationRepository;
-  settlements: Pick<SettlementRepository, 'find' | 'transferHolder' | 'acceptTransfers'>;
-  villages: Pick<VillageRepository, 'find' | 'listBySettlement' | 'save'>;
+  settlements: Pick<
+    SettlementRepository,
+    'find' | 'transferHolder' | 'acceptTransfers' | 'holderAt' | 'listActive'
+  >;
+  villages: Pick<VillageRepository, 'find' | 'listBySettlement' | 'save' | 'stampsOf' | 'inbox'>;
   /** Zámky hráčů – převod jde postupně pod zámkem starého a pak nového držitele, nikdy naráz. */
   locks: PlayerLock;
 }

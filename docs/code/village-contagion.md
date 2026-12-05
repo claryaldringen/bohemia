@@ -246,7 +246,10 @@ Skupina lidí nese mor `PLAGUE.carryDays` (30) dní od nákazy (Rozhodnutí plá
   - **vojsko** (`CampaignState.plagueUntil`): nakazí se při vyslání z vsi s morem a při nájezdu na
     ves s morem; vyplenenou ves nakazí i zavřenou (`armyBringsPlague` – `catchPlagueEvenClosed`),
     domů přinese mor mužům a odvedeným (`CampaignReturn.plague`);
-  - **výjezd** (`JourneyState.plagueUntil`): pobyt na mapě vsi s morem, domů `away-ends` s `plague`;
+  - **výjezd** (`JourneyState.plagueUntil`): pobyt na mapě vsi s morem nebo odchod z domovské mapy
+    vsi s morem (`leaveHome`), domů `away-ends` s `plague`; cizí ves bez moru, na jejíž mapě stojí,
+    nakazí událostí `journey-plague` jednou za výjezd (`plagueTo`, `journeyBringsPlague` – zavřená
+    ves ne);
   - **zajatci**: propuštěný z vsi věznitele s morem (`CaptiveReturns.plague`);
   - **osadníci** (`VillageJourney.plagueUntil`, u odchodu syna se správcem
     `StewardDeparture.plague`): odešli z vsi s morem; založí-li ves (`settleJourney`,
@@ -265,7 +268,14 @@ vesničané sami jen nejezdí tam, kde o moru vědí). Ves bez zpráv o moru –
   do odchozí schránky zprávu **bez cíle** (`VillageMail.villageId` prázdné) na den nákazy, `ref`
   `plague-news:<začátek>:start`; konec moru (`plagueDay`) a konec vsi s morem (`endVillage` –
   `plagueNewsOnEnd`, vymřelá nebo opuštěná ves by jinak zprávu u sousedů nechala navždy) zprávu
-  o konci (`ended`, `…:end`). V odchozí schránce zná ves jen začátek moru (`news.since`).
+  o konci (`ended`, `…:end`; `plagueNewsMail`). V odchozí schránce zná ves jen začátek moru
+  (`news.since`).
+- **Archiv** (Dluhy, návrh Clauda): sídlo, které jde do archivu (Začít znovu – `restartGame`, mapa
+  vzdaná skončenému rodu – `acceptHolderTransfers`), už nic nerozešle – sídlo v archivu příjemce
+  nemá. Každá jeho ves proto před archivem rozešle konec moru (`announcePlagueEnd` ve
+  `village-mail.ts`): ves s `plague` na svůj `lastDay`, nedoručené konce z odchozí schránky se svým
+  dnem, začátky ne; `ref` jako pošta. Pojistka vypršením zprávy není potřeba (mor nemá pevnou
+  nejdelší délku – nové domácnosti, další nákazy zvenku).
 - **Pošta** (`application/village-mail.ts` – `deliverVillageMail`, village-trade.md – Pošta mezi
   vsemi): zprávu bez cíle rozešle do živých vsí sídel do `PLAGUE.newsMaps` (3) map – prstence
   políček kolem sídla odesílatele (`newsRecipients` – `holderAt`, `listActive`, otisky `stampsOf`;
@@ -287,7 +297,8 @@ vesničané sami jen nejezdí tam, kde o moru vědí). Ves bez zpráv o moru –
 - Testy `disasters/__tests__/plague-news.test.ts` (odeslání, konec vsi, příjem, `travelNearby`,
   vesničané, osivo bez krav, správce, pojistka, kovář, sňatky) a `application/__tests__/plague-news.test.ts`
   (rozeslání do 3 map, i ves téhož hráče, ne do 4 map ani do spící vsi; opakované doručení; konec
-  moru zprávu smaže; odříznutá ves).
+  moru zprávu smaže; konec před archivem – `announcePlagueEnd`; odříznutá ves), `restart-game.test.ts`
+  (Začít znovu s morem – soused dostane konec).
 
 ## Zavřená ves
 

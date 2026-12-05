@@ -215,10 +215,15 @@ export interface JourneyState {
   hunt?: JourneyHunt;
   /**
    * Výjezd nese mor (disasters.md – Mor; plán nákaz 2026-12-04 – Úloha 11): první den bez moru –
-   * hlouček stál na cizí mapě vsi s morem, nese ho `PLAGUE.carryDays` a přinese ho domů. Chybí –
-   * nenese.
+   * hlouček stál na cizí mapě vsi s morem nebo odešel z domova s morem, nese ho `PLAGUE.carryDays`
+   * a přinese ho domů i do cizí vsi, na jejíž mapě stojí. Chybí – nenese.
    */
   plagueUntil?: number;
+  /**
+   * Vsi, kterým výjezd s morem už mor přinesl (`journey-plague` – plán nákaz 2026-12-04, Dluhy) –
+   * každé jednou za výjezd. Chybí – žádné.
+   */
+  plagueTo?: string[];
 }
 
 /**

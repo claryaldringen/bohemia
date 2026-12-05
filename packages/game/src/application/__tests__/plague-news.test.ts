@@ -3,7 +3,7 @@ import { TOTAL_GAME_DAYS } from '../../domain/calendar';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import type { VillageEvent, VillageMail, VillageState } from '../../domain/village';
 import { D, homeVillage } from '../../domain/village/trade/__tests__/market-fixtures';
-import { deliverVillageMail } from '../village-mail';
+import { announcePlagueEnd, deliverVillageMail } from '../village-mail';
 import { MarketWorld } from './market-world';
 
 // Zpráva o moru (plán 2026-12-04-plagues.md – Rozhodnutí plánu, bod 10): ves A s morem pošle zprávu
@@ -126,6 +126,60 @@ describe('zpráva o moru – pošta', () => {
     await w.load(world.b, D + 201);
     expect(w.state(world.b).plagueNews).toBeUndefined();
     expect('plagueNews' in w.state(world.b)).toBe(false);
+  });
+
+  // plán nákaz – Dluhy (návrh Clauda): archivovaná ves se už nedoručí – konec moru jde před archivem
+  it('před archivem: ves s morem pošle konec, opakování nic nezdvojí, ves bez moru nic', async () => {
+    const world = await newsWorld();
+    const { w } = world;
+    forcePlague(world, D + 1);
+    await w.load(world.a, D + 2);
+    expect(await deliverVillageMail(w.deps, world.a)).toBe(3);
+    await w.load(world.b, D + 3);
+    expect(w.state(world.b).plagueNews).toHaveLength(1);
+    const record = (await w.villages.find(world.a))!;
+    expect(record.state.plague).toBeDefined();
+    expect(await announcePlagueEnd(w.deps, record)).toBe(3);
+    expect(await announcePlagueEnd(w.deps, record)).toBe(0);
+    const [, end] = await newsEvents(w, world.b);
+    // den konce = poslední den vsi A; B má spočtený D + 3 – schránka ho posune na první nespočtený
+    expect(end).toMatchObject({
+      day: Math.max(record.state.lastDay, D + 4),
+      body: { kind: 'plague-news', news: { villageId: world.a, since: D + 1 }, ended: true },
+    });
+    await w.load(world.b, D + 10);
+    expect(w.state(world.b).plagueNews).toBeUndefined();
+    expect(await announcePlagueEnd(w.deps, (await w.villages.find(world.b))!)).toBe(0);
+  });
+
+  it('před archivem: nedoručený konec z odchozí schránky jde se svým dnem, začátek ne', async () => {
+    const world = await newsWorld();
+    const { w } = world;
+    w.villages.edit(world.a, (s) => {
+      s.outbox = [
+        {
+          villageId: '',
+          day: D,
+          ref: `plague-news:${D - 5}:start`,
+          body: { kind: 'plague-news', news: { villageId: '', name: '', cells: 0, since: D - 5 } },
+        },
+        {
+          villageId: '',
+          day: D + 1,
+          ref: `plague-news:${D - 5}:end`,
+          body: {
+            kind: 'plague-news',
+            news: { villageId: '', name: '', cells: 0, since: D - 5 },
+            ended: true,
+          },
+        },
+      ];
+    });
+    expect(await announcePlagueEnd(w.deps, (await w.villages.find(world.a))!)).toBe(3);
+    const events = await newsEvents(w, world.b);
+    expect(events).toEqual([
+      expect.objectContaining({ day: D + 1, body: expect.objectContaining({ ended: true }) }),
+    ]);
   });
 
   it('odříznutá ves zprávu nikomu nedá – zpráva se jen smaže z odchozí schránky', async () => {

@@ -28,9 +28,9 @@ export interface CedeDeps {
   houses: Pick<HouseRepository, 'byId' | 'activeOf'>;
   settlements: Pick<
     SettlementRepository,
-    'find' | 'listActive' | 'transferHolder' | 'acceptTransfers' | 'archive'
+    'find' | 'listActive' | 'transferHolder' | 'acceptTransfers' | 'archive' | 'holderAt'
   >;
-  villages: Pick<VillageRepository, 'find' | 'listBySettlement' | 'save' | 'inbox'>;
+  villages: Pick<VillageRepository, 'find' | 'listBySettlement' | 'save' | 'inbox' | 'stampsOf'>;
   locks: PlayerLock;
 }
 

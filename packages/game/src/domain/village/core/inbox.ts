@@ -7,7 +7,7 @@ import { settleAppointee, type AppointeeParty } from '../people/appoint-lord';
 import { baptizeVillage, type RodBaptism } from '../people/baptism';
 import { cloneState } from './clone';
 import { applyPlagueNews } from '../disasters/plague-news';
-import { bringPlagueHome } from '../disasters/plague-carriers';
+import { bringPlagueHome, journeyBringsPlague } from '../disasters/plague-carriers';
 import { isVillageClosed, quarantineReturn } from '../disasters/village-closed';
 import { settleNoble } from '../../vassalage/ennoble';
 import { dismissGuests, endAway, hostGuests } from '../../vassalage/guests';
@@ -148,6 +148,11 @@ export type VillageEventBody =
       outcome: 'wounded' | 'dead';
       by: 'bear' | 'wolves';
     }
+  /**
+   * Výjezd vojvody s morem stojí na mapě vsi (plán nákaz 2026-12-04 – Dluhy; `journeyBringsPlague`):
+   * nakazí se domácnost ze seedu vsi a dne, zavřená ves nic. `fromName` – domovská ves výjezdu.
+   */
+  | { kind: 'journey-plague'; journeyId: string; fromName?: string }
   /**
    * Kůň jezdce na výpravě (expeditions.md – Kůň; `applyJourneyHorse`): jezdec s `away` výpravy
    * `journeyId` jede na koni `horseId` z ohrady (kůň je venku – chov a porážka ho přeskočí);
@@ -473,6 +478,8 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return applyJourneyCasualty(state, day, body);
     case 'journey-horse':
       return applyJourneyHorse(state, day, body);
+    case 'journey-plague':
+      return journeyBringsPlague(state, day, body.fromName);
     case 'hunt-result':
       return applyHuntResult(state, day, structuredClone(body.result));
     case 'hunt-leave':

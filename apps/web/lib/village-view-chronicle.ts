@@ -1931,7 +1931,11 @@ function plagueText(source: PlagueSource, fromName: string | undefined): string 
     smith: from === null ? 'přinesl ho kovář od souseda' : `přinesl ho kovář ${fromVillage(from)}`,
     guests: from === null ? 'přinesli ho hosté' : `přinesli ho hosté ${fromVillage(from)}`,
     army: from === null ? 'přineslo ho vojsko' : `přineslo ho vojsko ${fromVillage(from)}`,
-    journey: 'přinesli ho lidé z cesty',
+    // s jménem vsi – cizí výjezd s morem stál na mapě vsi (plán nákaz 2026-12-04, Dluhy)
+    journey:
+      from === null
+        ? 'přinesli ho lidé z cesty'
+        : `přinesla ho družina vojvody ${fromVillage(from)}`,
     settlers: 'přinesli ho osadníci',
     captives: 'přinesl ho propuštěný zajatec',
     forced: null,

@@ -28,6 +28,12 @@ describe('kronika nákaz a sarančat', () => {
     expect(text({ day: 1, kind: 'plague', source: 'army', fromName: 'Lhota' })).toBe(
       'Ve vsi vypukl mor – přineslo ho vojsko z Lhoty.',
     );
+    expect(text({ day: 1, kind: 'plague', source: 'journey' })).toBe(
+      'Ve vsi vypukl mor – přinesli ho lidé z cesty.',
+    );
+    expect(text({ day: 1, kind: 'plague', source: 'journey', fromName: 'Lhota' })).toBe(
+      'Ve vsi vypukl mor – přinesla ho družina vojvody z Lhoty.',
+    );
     expect(text({ day: 1, kind: 'plague', source: 'forced' })).toBe('Ve vsi vypukl mor.');
     expect(text({ day: 1, kind: 'plague-ended', dead: 14 })).toBe(
       'Mor ve vsi skončil – zemřelo 14 lidí.',

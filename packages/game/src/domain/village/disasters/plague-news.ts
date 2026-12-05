@@ -16,17 +16,11 @@ export function plagueNewsRef(since: number, ended: boolean): string {
 }
 
 /**
- * Zpráva o moru do odchozí schránky vsi (mutuje): začátek (den nákazy `since` – zároveň den zprávy),
- * nebo konec (`ended`, den konce `day`). Bez cíle – rozešle ji pošta; odesílatele a vzdálenost
- * doplní pošta každému příjemci zvlášť.
+ * Zpráva o moru se začátkem `since` v den `day` – začátek, nebo konec (`ended`). Bez cíle – rozešle ji
+ * pošta; odesílatele a vzdálenost doplní pošta každému příjemci zvlášť.
  */
-export function sendPlagueNews(
-  state: VillageState,
-  day: number,
-  since: number,
-  ended: boolean,
-): void {
-  const mail: VillageMail = {
+export function plagueNewsMail(day: number, since: number, ended: boolean): VillageMail {
+  return {
     villageId: '',
     day,
     ref: plagueNewsRef(since, ended),
@@ -36,7 +30,19 @@ export function sendPlagueNews(
       ...(ended ? { ended: true as const } : {}),
     },
   };
-  (state.outbox ??= []).push(mail);
+}
+
+/**
+ * Zpráva o moru do odchozí schránky vsi (mutuje): začátek (den nákazy `since` – zároveň den zprávy),
+ * nebo konec (`ended`, den konce `day`) – `plagueNewsMail`.
+ */
+export function sendPlagueNews(
+  state: VillageState,
+  day: number,
+  since: number,
+  ended: boolean,
+): void {
+  (state.outbox ??= []).push(plagueNewsMail(day, since, ended));
 }
 
 /**

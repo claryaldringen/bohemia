@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dayIndexOf } from '../../domain/calendar';
+import { dayIndexOf, TOTAL_GAME_DAYS } from '../../domain/calendar';
 import { CURRENT_LAYER_VERSIONS, type PremiumType } from '../../domain/landscape';
 import { departAppointee, isLineMan, type Position, type VillageState } from '../../domain/village';
 import { removePeople } from '../../domain/village/people/kinship';
@@ -445,6 +445,46 @@ describe('restartGame s abandon (nabídka hry)', () => {
       { playerId: PLAYER, today: TODAY },
     );
     expect(after).toMatchObject({ villages: [], gameOver: false });
+  }, 30_000);
+
+  it('ves s morem pošle před archivem sousedům konec moru (plán nákaz – Dluhy)', async () => {
+    const { settlements, villages, villageId } = await playerWithVillage(false);
+    await dynastyStatus({ settlements, villages, landscapes }, { playerId: PLAYER, today: TODAY });
+    const near = await settlements.createSeat({
+      ownerId: 'soused',
+      landscapeSeed: 12,
+      layerVersions: CURRENT_LAYER_VERSIONS,
+      worldCell: { x: 1, y: 0 },
+    });
+    const healthy = structuredClone(villages.records.get(villageId)!.state);
+    const neighbour = (await villages.add(near!.id, 'Lhota', healthy)).id;
+    const since = TODAY - 3;
+    villages.edit(villageId, (s) => {
+      const sick = { [s.people[0]!.dwellingId]: TODAY + 10 };
+      s.plague = { since, source: 'caravan', sick, done: [], dead: 0 };
+    });
+    const result = await restartGame(
+      {
+        settlements,
+        villages,
+        landscapes,
+        worldSeed: 4242,
+        houses: new InMemoryHouses(),
+        ...noArmies(),
+        now: () => NOW,
+      },
+      { playerId: PLAYER, today: TODAY, abandon: true },
+    );
+    expect(result.ok).toBe(true);
+    const news = (await villages.inbox.pending(neighbour, -1, TOTAL_GAME_DAYS)).filter(
+      (e) => e.body.kind === 'plague-news',
+    );
+    expect(news).toHaveLength(1);
+    expect(news[0]!.body).toMatchObject({
+      kind: 'plague-news',
+      news: { villageId, name: 'Libice', cells: 1, since },
+      ended: true,
+    });
   }, 30_000);
 
   it('bez abandon (i s abandon: false) se živou vsí dál odmítne', async () => {
