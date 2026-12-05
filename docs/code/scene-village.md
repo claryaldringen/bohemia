@@ -1326,3 +1326,37 @@ kvádry) bez cizích modelů.
 - **Kreslení:** `scene/locust-renderer.ts` (`LocustRenderer` ve `village-renderer.ts`) – sloučené meshe (mrak, příkopy, žhavé kužele, slepice), vlastní primitiva bez cizích modelů, přestavba jen při změně (`update` → `false` při stejném vstupu). Hýbe se jen mrak: `animate` ve `VillageRenderer.animateSmoke` (krouží a jemně se zdvihá, po dni mesh zmizí a `animate` vrací `false`).
 - **Lidé:** `scene/villager-plan-locusts.ts` – `locustBeaters` (úloha `locust-hatch` ve `villager-plan.ts`, klip `hoe`, až 3 na díl); postavy jsou jen s podílem práce `locust-hatch`, tedy jen ve dnech vybíjení.
 - **Testy:** `lib/__tests__/locust-view.test.ts`, `scene/__tests__/locusts-scene.test.ts`.
+
+## Karavany kupců ve scéně
+
+Martin 5. 12. 2026: „čekal bych, že v průsmyku uvidím chodit karavany“ a „Chci, aby se karavany
+reálně zobrazovaly“. Dálková karavana světa karavan ([village-trade.md](village-trade.md) –
+Karavany kupců – svět) jde po zemské stezce přes mapu vsi, i když ve vsi nezastaví.
+
+- **Kde je teď** (`application/caravans-on-cell.ts`): `caravansOnCell(deps, cell, nowMs)` – čistě
+  z uloženého stavu (`CaravanRepository.active()`, fakta map `maps()` jen když přes mapu vede plán
+  některé karavany), hodiny světa jako worker (`milliDayAt` / `realTimeOfMilliDay` v
+  `domain/calendar.ts`). Plán (`plan.legs`) se rozloží na řadu map s předchozí a další mapou
+  (na uzlu další spojení, na kraji spojení rovně dál) a časem přejezdu (`caravanMapMilliDays` –
+  totéž jako krok). Krok zpracuje vjezdy celého dne naráz, takže uložený `milliDay` bývá až zítra –
+  `caravanPlaceAt` jde od `at` po plánu **zpět**, dokud vjezd není ≤ teď; zaostává-li krok (worker
+  stál), **dopředu** bez rozhodnutí na mapách. Čeká-li u brodu (`waitUntil`), stojí na kraji mapy
+  brodu až do opadnutí vody (dřívější příjezd stav nenese – návrh Clauda); těsně po otočení
+  (`reentry`) jela před vjezdem po téže mapě opačně. Za hranicí a před začátkem známého plánu nic.
+  Výsledek `CaravanOnCell` – klíč, `prev` / `next`, `enterMs` / `exitMs`, `waiting`.
+  `caravansOnPlayerVillage` – jen vlastní ves. Test `caravans-on-cell.test.ts` (zpět, rychlá mapa,
+  dopředu, brod, otočení, shoda se stavem po dnech kroku).
+- **Web** – `GET /api/caravans?village=` a `useMerchantCaravans` ([web-ui.md](web-ui.md) – Karavany
+  kupců na mapě vsi).
+- **Scéna** (`scene/merchant-caravans.ts`, bez Babylonu): `sceneMerchantCaravans` – osa stezky
+  `caravanMapPath(landscape, cell, prev, next)` (stejná funkce jako server; `LandscapeScene` ji
+  přepočte s novou krajinou). Čelo na podílu (teď − vjezd) / (výjezd − vjezd) délky osy
+  (`merchantHead`), za ním v řadě po `MERCHANT_GAP_M` kupci (`CARAVANS.people`, postava `man`,
+  vzhled `ARMY_LOOKS.folk`) a vpravo vedle každého soumar – kůň (`CARAVANS.animals`, jako vedený kůň
+  výjezdu `LED_HORSE_SIDE_M`; návrh Clauda). Kdo je ještě nebo už za krajem mapy, se nekreslí;
+  u brodu stojí celá řada u kraje. Mapu přejde za herní den (≈ 86 s) – klip chůze a krok koně se
+  nad `MAX_STEP_M_S` nezrychlují. Bez popisků, klik nic nedělá.
+- **Kreslení** – `ArmyRenderer.setMerchantCaravans` (přes `SceneWarView`): postavy a koně
+  vojska (VAT, 8 vertex bufferů beze změny). Pohyb v `animate()` v taktu animací, `needsRender`
+  jen když je některá karavana na mapě (a jednou po zmizení poslední); při omezeném pohybu stojí.
+- **Testy:** `scene/__tests__/merchant-caravans.test.ts`.

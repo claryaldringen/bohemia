@@ -89,6 +89,27 @@ function dayIndexAt(nowMs: number, world: WorldClock): number {
   return Number((elapsed * BigInt(TOTAL_GAME_DAYS)) / duration);
 }
 
+/**
+ * Herní čas v tisícinách dne (index dne × 1000 + tisíciny – jako `MerchantCaravan.milliDay`)
+ * ve skutečném okamžiku `nowMs`, dolů. Mimo běh světa vyjde záporný či za koncem – volající hlídá.
+ */
+export function milliDayAt(nowMs: number, world: WorldClock): number {
+  const elapsed = BigInt(Math.floor(nowMs - world.startMs));
+  const duration = BigInt(world.endMs - world.startMs);
+  const scaled = elapsed * BigInt(TOTAL_GAME_DAYS) * 1000n;
+  // BigInt dělení jde k nule – před startem dolů ručně
+  const q = scaled / duration;
+  return Number(scaled < 0n && q * duration !== scaled ? q - 1n : q);
+}
+
+/** Skutečný okamžik (ms), kdy nastane herní čas `milliDay` (index dne × 1000 + tisíciny). */
+export function realTimeOfMilliDay(milliDay: number, world: WorldClock): number {
+  const duration = BigInt(world.endMs - world.startMs);
+  const total = BigInt(TOTAL_GAME_DAYS) * 1000n;
+  // nahoru na první celou ms, která už k času patří – `milliDayAt` zaokrouhluje dolů (jako `realTimeOf`)
+  return world.startMs + Number((BigInt(Math.round(milliDay)) * duration + total - 1n) / total);
+}
+
 export function getWorldState(nowMs: number, world: WorldClock): WorldState {
   if (nowMs < world.startMs) return { status: 'not-started' };
   if (nowMs >= world.endMs) return { status: 'ended' };

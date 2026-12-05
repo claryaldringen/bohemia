@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from 'react';
 import type { GridCell } from '@bohemia/game';
 import { useJourneyVisitors } from '@/hooks/use-journey-visitors';
+import { useMerchantCaravans } from '@/hooks/use-merchant-caravans';
 import { setE2EHook, type E2EHooks } from '@/lib/e2e-hooks';
 import { sceneHuntOf, sceneJourneysOf, type ExpeditionView } from '@/lib/journey-view';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
@@ -34,6 +35,17 @@ export function useJourneyScene({
   useEffect(() => {
     scene?.setJourneys(journeys);
   }, [scene, journeys]);
+
+  // karavany kupců na mapě vsi (docs/code/scene-village.md – Karavany kupců ve scéně)
+  const caravans = useMerchantCaravans(villageId, scene !== null && cell !== null);
+  const cx = cell?.x;
+  const cy = cell?.y;
+  useEffect(() => {
+    if (cx !== undefined && cy !== undefined)
+      scene?.setMerchantCaravans(caravans, { x: cx, y: cy });
+  }, [scene, caravans, cx, cy]);
+  // karavany ze scény zmizí s odpojením hooku nebo výměnou scény
+  useEffect(() => () => scene?.setMerchantCaravans([], { x: 0, y: 0 }), [scene]);
 
   // lov vsi scény (honci, vyhnané zvíře a psi) vedle výprav – scéna kreslí jen lov své vsi; nový
   // pohled každý takt lovu se jen předá – úklid `setHunt(null)` mezi takty by zahodil plynulý

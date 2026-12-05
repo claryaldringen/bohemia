@@ -135,6 +135,19 @@ interface MapInfo {
 }
 
 /**
+ * Čas přejezdu mapy se sídlem v tisícinách dne (Rozhodnutí plánu 2): nejrychlejší živá ves se
+ * stezkou kostry (`caravanFacts`); bez ní vyšlapaná cesta (`CARAVAN_MAP_MILLI_DAYS`).
+ */
+export function caravanMapMilliDays(row: CaravanMapRow): number {
+  const onTrail = row.villages.flatMap((v) =>
+    !v.asleep && v.caravanFacts ? [v.caravanFacts.milliDays] : [],
+  );
+  return onTrail.length === 0
+    ? CARAVAN_MAP_MILLI_DAYS
+    : Math.max(1, Math.round(Math.min(...onTrail)));
+}
+
+/**
  * Fakta map ze sídel: čas přejezdu nejrychlejší živá ves se stezkou (Rozhodnutí plánu 2), most přes
  * brody kterákoli. Mýto vybírají hlídky (`CaravanRun.atToll`), ne sídlo.
  */
@@ -145,10 +158,7 @@ function mapInfos(rows: readonly CaravanMapRow[]): Map<string, MapInfo> {
     const onTrail = live.flatMap((v) =>
       v.caravanFacts ? [{ id: v.id, plague: v.plague === true, ...v.caravanFacts }] : [],
     );
-    const milliDays =
-      onTrail.length === 0
-        ? CARAVAN_MAP_MILLI_DAYS
-        : Math.max(1, Math.round(Math.min(...onTrail.map((v) => v.milliDays))));
+    const milliDays = caravanMapMilliDays(row);
     out.set(cellKey(row.cell), {
       settlementId: row.settlementId,
       weatherSeed: row.weatherSeed,

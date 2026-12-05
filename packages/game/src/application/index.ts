@@ -134,6 +134,7 @@ export * from './passage';
 export * from './summons';
 export * from './protection';
 export * from './caravans';
+export * from './caravans-on-cell';
 export * from './step-caravans';
 export * from './world-reports';
 export * from './world-description';

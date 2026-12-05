@@ -14,7 +14,9 @@ import { Scene } from '@babylonjs/core/scene';
 import {
   NO_OBSTACLE_CHANGES,
   OFFICIAL_WORLD,
+  type CaravanOnCell,
   type ChurchDims,
+  type GridCell,
   type Landscape,
   type ObstacleLayer,
   type WorldClock,
@@ -82,6 +84,7 @@ import { SceneSelection, type DraftListener, type PersonListener } from './scene
 import { SceneWarView } from './scene-war';
 import { withoutMen } from './expedition-choreo';
 import { journeyHorseIds, type SceneJourney } from './journey-riders';
+import { sceneMerchantCaravans } from './merchant-caravans';
 import { HUNT_DOGS_MAX, withoutHuntDogs } from './hunt-scene';
 import type { HuntStats } from './hunt-renderer';
 import type { SceneHunt } from '../journey-view';
@@ -176,6 +179,8 @@ export class LandscapeScene {
   /** Klidová smyčka – kreslí jen při změně (`requestRender`), takt animací (scene-loop.ts). */
   private readonly loop: SceneLoop;
   private landscape: Landscape | null = null;
+  /** Karavany kupců ze serveru a mapa vsi – osy stezky se přepočtou s novou krajinou. */
+  private merchantCaravans: { list: readonly CaravanOnCell[]; cell: GridCell } | null = null;
   private terrain: Mesh | null = null;
   /** Terén s přepočtem ztmavení pod vykácenými stromy. */
   private terrainGround: TerrainMesh | null = null;
@@ -514,6 +519,11 @@ export class LandscapeScene {
     this.clearingFire?.dispose();
     this.atmosphere.buildRainAndStorm(landscape, decalHeight);
     this.war.build(landscape, decalHeight);
+    // osy stezky karavan kupců z nové krajiny
+    if (this.merchantCaravans) {
+      const { list, cell } = this.merchantCaravans;
+      this.war.setMerchantCaravans(sceneMerchantCaravans(list, landscape, cell));
+    }
     this.atmosphere.buildTornado(decalHeight);
     this.clearingFire = new ClearingFireRenderer(this.scene, { groundHeight });
     if (this.worldClock) this.clearingFire.setWorldClock(this.worldClock);
@@ -733,6 +743,15 @@ export class LandscapeScene {
     this.journeyList = list;
     this.journeyHorses = journeyHorseIds(this.villageState, list);
     this.war.setJourneys(list);
+  }
+
+  /**
+   * Karavany kupců na mapě vsi `cell` (docs/code/scene-village.md – Karavany kupců ve scéně): osa
+   * stezky z krajiny scény (`caravanMapPath`), pohyb kreslí vojsko (army-renderer.ts).
+   */
+  setMerchantCaravans(list: readonly CaravanOnCell[], cell: GridCell): void {
+    this.merchantCaravans = list.length > 0 ? { list, cell } : null;
+    this.war.setMerchantCaravans(sceneMerchantCaravans(list, this.landscape, cell));
   }
 
   /**

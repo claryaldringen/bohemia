@@ -1281,6 +1281,18 @@ se vykreslí i v testech bez serveru.
 Server action `commandExpedition` (`app/game/actions/journey.ts`), `GET /api/journey` (`{ views }`, `?map=`, `?visitors=`) a `useExpeditions(running)` (`hooks/use-journey.ts`, od plánu 2026-11-15 z událostí serveru) –
 podrobně v [journey.md](journey.md) – Web. Rozhraní ve scéně staví Úlohy 8 a 9.
 
+## Karavany kupců na mapě vsi – `GET /api/caravans` (`hooks/use-merchant-caravans.ts`)
+
+`GET /api/caravans?village=<id>` → `{ caravans: CaravanOnCell[] }` (`app/api/caravans/route.ts`,
+composition root `lib/merchant-caravans.ts` – `caravansOnPlayerVillage` s hodinami světa
+`currentWorld()`, ne posunem času hráče; typy `lib/merchant-caravans-view.ts`). Jen vlastní ves
+(kontrola jako `expeditionVisitorsOn` – vlastník sídla); cizí, neexistující i neplatné id = prázdný
+seznam, nepřihlášený 401. Route Handler, ne server action – dotaz nečeká za rozkazy hráče.
+`useMerchantCaravans(villageId, enabled)` se ptá při zapnutí (scéna je), změně vsi a pak každých
+`MERCHANT_CARAVANS_POLL_MS` (30 s, návrh Clauda); nový seznam jen při změně
+(`merchantCaravansKey`). Volá ho `useJourneyScene` a předá scéně `setMerchantCaravans(list, cell)` –
+[scene-village.md](scene-village.md) – Karavany kupců ve scéně.
+
 ## Cizí mapa ve scéně (`ForeignWarScene.tsx`, `hooks/use-army.ts`, `lib/war-scene-view.ts`)
 
 War.md – Ve scéně – cizí mapa. Útočník (vůdce i vazal ve službě) sleduje své vojsko ve 3D na mapě,

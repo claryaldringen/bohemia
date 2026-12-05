@@ -14,6 +14,7 @@ import {
   type JourneyMarks,
 } from './journey-marker';
 import type { RiderPose, SceneJourney } from './journey-riders';
+import type { SceneMerchantCaravan } from './merchant-caravans';
 import type { Project } from './villager-pick';
 
 /** Vstupy války ve scéně. */
@@ -36,6 +37,8 @@ export class SceneWarView {
   private war: SceneWar | null = null;
   /** Výjezdy vojvody na mapě (vlastní i návštěvníci – journey-riders.ts). */
   private journeys: readonly SceneJourney[] = [];
+  /** Karavany kupců na mapě (merchant-caravans.ts). */
+  private merchants: readonly SceneMerchantCaravan[] = [];
   /** Praporek cíle vlastního výjezdu (journey-marker.ts). */
   private marker: JourneyMarker | null = null;
   /** Místa dvorce pro odjezd a příjezd výjezdu (expedition-choreo.ts). */
@@ -90,6 +93,9 @@ export class SceneWarView {
       this.army.setJourneys(this.journeys, Date.now(), this.deps.reducedMotion(), null);
       this.marker.set(this.marks());
     }
+    if (this.merchants.length > 0) {
+      this.army.setMerchantCaravans(this.merchants, Date.now(), this.deps.reducedMotion(), null);
+    }
     if (this.trail) this.army.setJourneyFog(this.trail);
     if (this.lit) this.army.setLitBands(this.lit.bands, this.lit.key);
   }
@@ -128,6 +134,21 @@ export class SceneWarView {
     );
     const marks = this.marker?.set(this.marks());
     if (army || marks) this.deps.requestRender();
+  }
+
+  /**
+   * Karavany kupců na mapě vsi (docs/code/scene-village.md – Karavany kupců ve scéně) – kupci
+   * s koňmi po ose stezky; prázdný seznam – nic. Drží se i přes novou krajinu.
+   */
+  setMerchantCaravans(list: readonly SceneMerchantCaravan[]): void {
+    this.merchants = list;
+    const army = this.army?.setMerchantCaravans(
+      list,
+      Date.now(),
+      this.deps.reducedMotion(),
+      this.deps.camera(),
+    );
+    if (army) this.deps.requestRender();
   }
 
   /** Praporek jen u vybrané skupiny (journey-marker.ts). */

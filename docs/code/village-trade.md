@@ -1098,6 +1098,8 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     `caravans-years.test.ts` – tři vsi zlatého otisku po dva roky se světem karavan a poštou po
     každém dni (mýto hlídky vsi T, otočení, povodeň u brodu a most, mince světa, po kouscích –
     markets.md, Co se ověří).
+  - **Ve scéně** – kde karavana teď je (`caravansOnCell`, `application/caravans-on-cell.ts`) a jak
+    jde po mapě vsi: [scene-village.md](scene-village.md) – Karavany kupců ve scéně.
 
 - **Mýto** (markets.md – Mýto a cesty karavan; plán mostů 2026-12-04 – Úloha 3, rozhodnutí 3 a 7;
   patrols.md – Rozhodnutí plánu 6, plán 2026-12-05-patrols – Úlohy 4 a 5). **Vybírají ho jen

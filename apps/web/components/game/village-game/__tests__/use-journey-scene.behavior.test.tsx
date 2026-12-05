@@ -11,6 +11,7 @@ import { useJourneyScene } from '../use-journey-scene';
 // zvířete a prach zásahu a ves by se přestavěla. Lov ze scény zmizí až s odpojením.
 
 vi.mock('@/hooks/use-journey-visitors', () => ({ useJourneyVisitors: (): unknown[] => [] }));
+vi.mock('@/hooks/use-merchant-caravans', () => ({ useMerchantCaravans: (): unknown[] => [] }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -18,6 +19,7 @@ const setHunt = vi.fn();
 const scene = {
   setJourneys: vi.fn(),
   setHunt,
+  setMerchantCaravans: vi.fn(),
   journeyStats: vi.fn(),
 } as unknown as LandscapeScene;
 let root: Root;

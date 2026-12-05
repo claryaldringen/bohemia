@@ -85,6 +85,7 @@ import {
   type RiderPose,
   type SceneJourney,
 } from './journey-riders';
+import { merchantFigures, type SceneMerchantCaravan } from './merchant-caravans';
 import { RING_SIZE_M, SelectionRing } from './selection-ring';
 import type { Project } from './villager-pick';
 import { loadBakedModel } from './villagers';
@@ -225,6 +226,9 @@ export class ArmyRenderer {
     null;
   /** Výjezdy na mapě z posledního `setJourneys` – dohled vlastních jezdců v mlze výjezdu. */
   private journeyList: readonly SceneJourney[] = [];
+  /** Karavany kupců na mapě (merchant-caravans.ts) a zda je naposled bylo co kreslit. */
+  private merchants: readonly SceneMerchantCaravan[] = [];
+  private merchantsShown = false;
   /** Pásy cest, které závoj nekryje (pokračování stezky na mapě rodu a vazala; `setLitBands`). */
   private litBands: { bands: readonly LitBand[]; key: string } | null = null;
   private lit: Uint8Array | null = null;
@@ -310,7 +314,7 @@ export class ArmyRenderer {
       this.dropFog();
       this.fire.set([], 'none');
       this.fire.animate(nowMs, camera);
-      if (!this.journeys.active() && !this.leave.active()) {
+      if (!this.journeys.active() && !this.leave.active() && this.merchants.length === 0) {
         this.hideAll();
         return had;
       }
@@ -344,7 +348,12 @@ export class ArmyRenderer {
     if (!this.journeys.set(list, perf, frozen) && !left) return false;
     // mlha cizí mapy výjezdu: dohled jde s jezdci (nový stav ze serveru)
     if (this.trailFog && !this.war?.fog) this.updateFog();
-    if (!this.journeys.active() && !this.leave.active() && !this.war) {
+    if (
+      !this.journeys.active() &&
+      !this.leave.active() &&
+      !this.war &&
+      this.merchants.length === 0
+    ) {
       this.riders = [];
       this.hideAll();
       return had || this.trailFog !== null;
@@ -352,6 +361,27 @@ export class ArmyRenderer {
     void this.load();
     this.write(nowMs, frozen, camera);
     return true;
+  }
+
+  /**
+   * Karavany kupců na mapě vsi (merchant-caravans.ts): kupci s koňmi jdou po ose stezky podle času
+   * vjezdu a výjezdu, v `animate()` plynule. Vrátí true, když je co překreslit.
+   */
+  setMerchantCaravans(
+    list: readonly SceneMerchantCaravan[],
+    nowMs: number,
+    frozen: boolean,
+    camera: Camera | null,
+  ): boolean {
+    const had = this.merchantsShown;
+    this.merchants = list;
+    if (list.length === 0 && !this.war && !this.journeys.active() && !this.leave.active()) {
+      this.merchantsShown = false;
+      this.hideAll();
+      return had;
+    }
+    void this.load();
+    return this.write(nowMs, frozen, camera) || had;
   }
 
   /**
@@ -460,7 +490,14 @@ export class ArmyRenderer {
 
   /** Posun v čase – true, když se něco hnulo (boj běží, letí šíp, lidé utíkají). */
   animate(nowMs: number, camera: Camera | null): boolean {
-    if (!this.war && !this.journeys.active() && !this.leave.active()) return false;
+    if (
+      !this.war &&
+      !this.journeys.active() &&
+      !this.leave.active() &&
+      this.merchants.length === 0
+    ) {
+      return false;
+    }
     const fire = this.fire.animate(nowMs, camera);
     return this.write(nowMs, false, camera) || fire;
   }
@@ -583,7 +620,14 @@ export class ArmyRenderer {
 
   /** Zapíše postavy, zvířata, šípy, prach a ikony v okamžiku `nowMs`. True – něco se hýbe. */
   private write(nowMs: number, frozen: boolean, camera: Camera | null): boolean {
-    if (!this.war && !this.journeys.active() && !this.leave.active()) return false;
+    if (
+      !this.war &&
+      !this.journeys.active() &&
+      !this.leave.active() &&
+      this.merchants.length === 0
+    ) {
+      return false;
+    }
     const war = this.war ?? NO_WAR;
     const t = villagerSeconds(nowMs);
     const figures: ArmyFigure[] = [];
@@ -660,6 +704,15 @@ export class ArmyRenderer {
       figures.push(...out.figures);
       animals.push(...out.animals);
       moving ||= glide.moving || journey.moving;
+    }
+    // karavany kupců po ose stezky (merchant-caravans.ts); zmizí-li poslední, ještě jeden snímek
+    if (this.merchants.length > 0 || this.merchantsShown) {
+      const out = merchantFigures(this.merchants, nowMs);
+      figures.push(...out.figures);
+      animals.push(...out.animals);
+      const shown = out.figures.length + out.animals.length > 0;
+      moving ||= (out.moving && !frozen) || shown !== this.merchantsShown;
+      this.merchantsShown = shown;
     }
     const icons = orderIcons(battle, march);
     this.writeFigures(figures, t, frozen);
@@ -1131,7 +1184,7 @@ export class ArmyRenderer {
       }
       for (const k of this.figures.values()) k.mesh.setEnabled(false);
       for (const a of this.animals.values()) a.mesh.setEnabled(false);
-      if (this.war) this.write(Date.now(), false, null);
+      if (this.war || this.merchants.length > 0) this.write(Date.now(), false, null);
       this.env.onLoaded();
     })();
     return this.loading;
