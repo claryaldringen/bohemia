@@ -111,6 +111,12 @@ přes sousední – návrh Clauda 16. 11. 2026). Každou mapou se jede.
 - **Brány** jsou v míru otevřené – zavírají se až při nájezdu ([opevnění](fortifications.md) – Ve
   scéně). Družina jimi projede jako místní (návrh Clauda).
 - **Sníh** zpomaluje jako vojsko – v zimě × 0,75 ([válka](war.md) – Roční doba a zima).
+- **Cesta jako zkratka** (Martin 5. 12. 2026: „Zkusme cestu jako zkratku“ – k otázce, zda má
+  hledání trasy zohlednit cesty): k dnešní nejkratší průchozí trase se spočítá druhá – k nejbližší
+  cestě, po síti cest (pevné cesty vsi, zemská stezka, mosty) a od cesty k cíli; skupina jde tou,
+  po které dojde dřív (čas podle tempa buněk). Při shodě přímá trasa. Platí pro výpravy i vojsko
+  ([válka](war.md) – Pohyb). Bažinu kus vedle cesty takové hledání neobejde (návrh Clauda –
+  hledání s váhou buněk by bylo ≈ 5–10× pomalejší).
 
 **Příklad:** Bořivoj jede ze Lhoty do sousedních Kněžic (1,9 km) se dvěma syny, všichni na koních.
 Cesta ≈ 4 herní dny (≈ 6 min), u Kněžic postojí 3 dny, zpět 4 dny – **≈ 11 herních dní, ≈ 16 min**.
