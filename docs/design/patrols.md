@@ -135,6 +135,29 @@ Podrobnosti k pravidlům výš z implementačního plánu
 12. **Hlídka na cizí mapě** vybírá stejně. Vlastník mapy na ni pošle vojsko: útok na hlídku je
     první útok války (přepadení); hlídka s vojskem v dohledu bojuje jako malé vojsko.
 
+## Vojsko proti hlídce (návrh Clauda)
+
+Upřesnění Pravidel 9 a Rozhodnutí plánu 12 (plán 2026-12-05-patrols, Úloha 12).
+
+1. **Cíl.** V panelu Vojsko jsou mezi cíli i cizí hlídky stojící na mapách, kde má rod hráče ves
+   (vlastník mapy = držitel vsi na ní) – každé místo hlídání zvlášť. Hlídka na prázdné mapě nebo na
+   mapě jiného rodu cílem není. Ověření jako u vsi: rod, se kterým smí válčit, mimo ochranu, cesta
+   ze shromaždiště k místu hlídky vede.
+2. **Pochod.** Vojsko jde k místu, kde hlídka stála při vyslání. Na její mapě začne boj, jakmile
+   kterýkoli muž vojska stojí v dohledu některého hloučku napadené hlídky (dohled hlídky – Pravidla
+   5). Hlídka, která mezitím odešla z dohledu, boj nezačne – vojsko u místa zastaví a vrátí se domů.
+3. **Válka vznikne bojem** – zapíše se jako přepadení v den boje (běží-li válka, jen střet).
+   Odvolání výjezdů při vzniku války tak hlídku nestáhne dřív, než boj proběhne; po boji pošle domů
+   i přeživší hlídky jako každý výjezd na mapě protivníka.
+4. **Boj** jako nájezd bez vsi: muži hlídky stojí u svých hloučků a brání se jako obránci vsi (síla
+   mužů jako ve válce – vesničan, muž rodu s lukem), bez domů, kořisti a útěku do útočiště. Padlí
+   zemřou jako na výpravě (kronika domovské vsi, nástupnictví); ranění jdou se zbytkem domů; zajetí
+   hlídky zatím není. Konec boje: hlídka pobitá nebo na útěku – přeživší i vojsko domů; vojsko
+   poražené – domů jako po prohraném nájezdu, hlídka stojí dál (domů ji pošle jen odvolání při
+   vzniku války).
+5. **Jiná vojska** hlídky dál nevidí a neplatí (Rozhodnutí plánu 9) – i vojsko ve válce s rodem
+   hlídky, které ji nemá za cíl; boj s nepřátelskou hlídkou cestou (Pravidla 6) přibude zvlášť.
+
 ## Navazuje
 
 - [Obchod](markets.md) – Mýto a cesty karavan (mýto se přesouvá na hlídky).
