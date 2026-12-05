@@ -5,20 +5,26 @@ import {
   bundleOfAmounts,
   checkAidBundle,
   checkBundle,
+  coinFirstSplit,
   corveeWorkers,
   dueGoods,
   flattenBundle,
-  installmentValue,
+  levyCoinPrices,
+  levyParts,
+  levyShort,
   overdueDebt,
   houseSpare,
   isEmptyBundle,
   noMacroGoods,
+  repaidValue,
   scaleBundle,
   spareSplit,
   suggestSplit,
   sumBundles,
   type LevyAmounts,
   type LevyAnswerLine,
+  type LevyCoinPrices,
+  type LevyCoinSender,
   type LevyPart,
   type MacroBundle,
   type MacroGoods,
@@ -329,7 +335,17 @@ export interface LevyDialogView {
    * Vsi rodu s předvyplněným dílem podle přebytku; `corveeHands` = kolik lidí může ves poslat na
    * robotu (`corveeWorkers` – dospělí od 16 let, ne muži rodu), podle toho dialog ukáže lidi × dny.
    */
-  villages: { villageId: string; name: string; suggested: MacroBundle; corveeHands: number }[];
+  villages: {
+    villageId: string;
+    name: string;
+    suggested: MacroBundle;
+    corveeHands: number;
+    /**
+     * Ceny řádků v mincích na trhu vsi (vassalage.md – Napřed mince) – jen u dávky a splátky;
+     * dialog z nich ukáže, kolik zboží zaplatí mince (`settleLevy` jako server).
+     */
+    coinPrices?: LevyCoinPrices;
+  }[];
   /** Herní den, kdy za hráče odvede předvyplněné správce (absence.md); bez něj dialog čeká. */
   stewardDay?: number;
 }
@@ -353,10 +369,17 @@ function withSteward(view: LevyDialogView, dialog: Dialog): LevyDialogView {
  * Otevřené dialogy Odvody hráče s předvyplněným rozdělením po vsích (počítá se jen na vyžádání –
  * načítá stavy vsí rodu): u každé vsi menší z přebytku a z dopravy do pánovy cílové vsi.
  */
-export function levyDialogs(
+export async function levyDialogs(
   deps: LevyDeps,
-  input: { playerId: string },
+  input: { playerId: string; today?: number },
 ): Promise<LevyDialogView[]> {
+  if (input.today !== undefined) {
+    // přebytek i ceny trhu (napřed mince) dne, kdy hráč odpoví – jako odpověď a správce
+    const today = input.today;
+    for (const village of await houseVillages(deps.shipments, input.playerId)) {
+      await deps.prepareVillage(village.id, today);
+    }
+  }
   return dialogViews(deps, input.playerId, suggestSplit);
 }
 
@@ -390,6 +413,7 @@ async function dialogViews(
     const agreed = scaleBundle(v.terms.tribute, dialog.years);
     const spares = own.map((village) => ({
       id: village.id,
+      prices: pricesOf(village.state),
       spare: houseSpare(
         [
           {
@@ -402,7 +426,7 @@ async function dialogViews(
         noMacroGoods(),
       ),
     }));
-    const split = splitOf(agreed, spares);
+    const split = coinFirstSplit(agreed, spares, splitOf);
     const view: LevyDialogView = {
       dialogId: dialog.id,
       kind: 'levy',
@@ -416,6 +440,7 @@ async function dialogViews(
         name: village.name,
         suggested: split[village.id] ?? bundleOfAmounts(sumBundles([])),
         corveeHands: corveeHandsOf(village.state),
+        coinPrices: pricesOf(village.state),
       })),
     };
     out.push(withSteward(view, dialog));
@@ -482,19 +507,15 @@ export async function answerAbsentLevies(
         if (!result.ok && result.reason !== DIALOG_CLOSED) await deps.dialogs.lapse(dialog.id);
       }
       if (!result.ok) continue;
-      const sent = sumBundles(Object.values(split));
       answered++;
-      const agreed = flattenBundle(view.agreed);
-      const parts: LevyPart[] = LEVY_GOODS.filter((g) => agreed[g] > 0 || sent[g] > 0).map(
-        (good) => ({ good, sent: sent[good], agreed: agreed[good] }),
-      );
       await deps.notices.post({
         playerId,
         kind: 'levy-steward',
         payload: {
           lordName: view.lordName,
           kind: dialog.kind,
-          parts,
+          parts: result.parts,
+          short: result.short,
           arrivesDay: result.arrivesDay,
         },
         gameDay: today,
@@ -522,14 +543,10 @@ async function repayView(
   const owedKg = overdueDebt(loan.schedule, loan.paidKg, dialog.year);
   const creditor = await deps.houses.byId(loan.creditorHouseId);
   const targetCell = await cellOfVillage(deps.shipments, loan.creditorVillageId);
-  // domluvené zboží splátek; po částečné splátce jen dluh přepočtený na obilí
-  const agreed = bundleOfGoods(
-    loan.paidKg === 0
-      ? dueGoods(loan.schedule, dialog.year)
-      : { ...noMacroGoods(), grainKg: owedKg },
-  );
+  const agreed = bundleOfGoods(repayAgreed(loan, dialog.year));
   const spares = own.map((village) => ({
     id: village.id,
+    prices: pricesOf(village.state),
     spare: houseSpare(
       [
         {
@@ -542,7 +559,7 @@ async function repayView(
       noMacroGoods(),
     ),
   }));
-  const split = splitOf(agreed, spares);
+  const split = coinFirstSplit(agreed, spares, splitOf);
   return {
     dialogId: dialog.id,
     kind: 'repay',
@@ -558,8 +575,39 @@ async function repayView(
       name: village.name,
       suggested: split[village.id] ?? bundleOfAmounts(sumBundles([])),
       corveeHands: 0,
+      coinPrices: pricesOf(village.state),
     })),
   };
+}
+
+/** Domluvené zboží splátek do roku `year`; po částečné splátce jen dluh přepočtený na obilí. */
+function repayAgreed(loan: Loan, year: number): MacroGoods {
+  return loan.paidKg === 0
+    ? dueGoods(loan.schedule, year)
+    : { ...noMacroGoods(), grainKg: overdueDebt(loan.schedule, loan.paidKg, year) };
+}
+
+/** Ceny řádků Odvodů v mincích na trhu vsi (napřed mince – cena dne posledního dopočtu vsi). */
+function pricesOf(state: unknown): LevyCoinPrices {
+  return levyCoinPrices((state as VillageState).market);
+}
+
+/**
+ * Vsi rodu, které odeslaly, v pořadí rodu (jako předvyplnění) s cenami trhu – stav po dopočtu do
+ * dneška a odeslání zásilky (ceny se zásilkou nemění).
+ */
+async function coinSenders(
+  deps: LevyDeps,
+  playerId: string,
+  shipping: readonly [string, MacroBundle][],
+): Promise<LevyCoinSender[]> {
+  const sent = new Map(shipping);
+  const out: LevyCoinSender[] = [];
+  for (const village of await houseVillages(deps.shipments, playerId)) {
+    const bundle = sent.get(village.id);
+    if (bundle) out.push({ id: village.id, bundle, prices: pricesOf(village.state) });
+  }
+  return out;
 }
 
 /** Body dialogu obchodu (`openTradeDialogs` v `negotiate.ts`). */
@@ -636,8 +684,19 @@ async function cellOfVillage(
   return settlement?.worldCell ? { x: settlement.worldCell.x, y: settlement.worldCell.y } : null;
 }
 
+/**
+ * Výsledek odpovědi: `parts` – odvedeno z domluveného po řádcích (napřed mince – `levyParts`),
+ * `short` – míň, než bylo domluveno (u splátky hodnota pod dluhem po splatnosti).
+ */
 export type AnswerLevyResult =
-  | { ok: true; arrivesDay: number | null; boats?: number; dialog: Dialog }
+  | {
+      ok: true;
+      arrivesDay: number | null;
+      boats?: number;
+      dialog: Dialog;
+      parts: LevyPart[];
+      short: boolean;
+    }
   | { ok: false; reason: string };
 
 /**
@@ -690,7 +749,7 @@ async function answerDialog(
 
   const checked = await checkAnswer(deps, input);
   if (!checked.ok) return checked;
-  const { shipping, sent } = checked;
+  const { shipping } = checked;
 
   let arrivesDay: number | null = null;
   let boats = 0;
@@ -733,15 +792,11 @@ async function answerDialog(
     return { ok: false, reason: DIALOG_CLOSED };
   }
 
-  const agreed = flattenBundle(scaleBundle(v.terms.tribute, dialog.years));
-  const parts: LevyPart[] = LEVY_GOODS.filter((g) => agreed[g] > 0 || sent[g] > 0).map((good) => ({
-    good,
-    sent: sent[good],
-    agreed: agreed[good],
-  }));
-  if (LEVY_GOODS.some((g) => sent[g] < agreed[g])) {
-    await deps.vassalages.addBreach(v.id, 'levy', input.today);
-  }
+  // napřed mince: řádek zboží splní i mince za cenu trhu vsi (vassalage.md – Napřed mince)
+  const senders = await coinSenders(deps, input.playerId, shipping);
+  const parts = levyParts(scaleBundle(v.terms.tribute, dialog.years), senders);
+  const short = levyShort(parts);
+  if (short) await deps.vassalages.addBreach(v.id, 'levy', input.today);
   const lordName = lord ? await houseName(deps, lord) : '';
   const vassalName = await houseName(deps, vassal);
   const sides = [lord, vassal].filter((h) => h !== null);
@@ -774,6 +829,8 @@ async function answerDialog(
     arrivesDay,
     ...(boats > 0 ? { boats } : {}),
     dialog: { ...dialog, status: 'answered' },
+    parts,
+    short,
   };
 }
 
@@ -811,8 +868,9 @@ async function checkAnswer(
 
 /**
  * Odpověď na řádek splátky půjčky: pošle zboží z vsí rodu dlužníka do věřitelovy vsi (klíč
- * `repay:<dialog>:<ves>`), zapíše zaplacenou hodnotu (jiné zboží platí podle hodnoty –
- * `installmentValue`) a míň než dluh po splatnosti je neplnění (půjčka i vazalství, pokud trvá).
+ * `repay:<dialog>:<ves>`), zapíše zaplacenou hodnotu (jiné zboží platí podle hodnoty, mince napřed
+ * za cenu trhu vsi – `repaidValue`) a míň než dluh po splatnosti je neplnění (půjčka i vazalství,
+ * pokud trvá).
  * Půjčka je samostatná dohoda: odpovědět lze i po vypovězení vazalství.
  */
 async function answerRepay(
@@ -854,9 +912,14 @@ async function answerRepay(
     return { ok: false, reason: DIALOG_CLOSED };
   }
 
-  const paidKg = installmentValue(bundleOfGoods(sentGoods(sent)));
+  // napřed mince za cenu trhu vsi (vassalage.md – Napřed mince: splátky stejně jako dávky)
+  const agreed = repayAgreed(loan, dialog.year);
+  const senders = await coinSenders(deps, input.playerId, shipping);
+  const paidKg = repaidValue(agreed, senders);
   await deps.loans?.pay(loan.id, paidKg, deps.shipments.now());
-  if (paidKg + REPAY_EPSILON < owedKg) await repayBreach(deps, loan, input.today);
+  const short = paidKg + REPAY_EPSILON < owedKg;
+  if (short) await repayBreach(deps, loan, input.today);
+  const settled = levyParts(bundleOfGoods(agreed), senders);
   const creditor = await deps.houses.byId(loan.creditorHouseId);
   if (creditor?.playerId) {
     const parts: LevyPart[] = LEVY_GOODS.filter((g) => sent[g] > 0).map((good) => ({
@@ -879,7 +942,7 @@ async function answerRepay(
       gameDay: input.today,
     });
   }
-  return { ok: true, arrivesDay, dialog: { ...dialog, status: 'answered' } };
+  return { ok: true, arrivesDay, dialog: { ...dialog, status: 'answered' }, parts: settled, short };
 }
 
 /**
@@ -967,7 +1030,7 @@ async function answerTrade(
       gameDay: input.today,
     });
   }
-  return { ok: true, arrivesDay, dialog: { ...dialog, status: 'answered' } };
+  return { ok: true, arrivesDay, dialog: { ...dialog, status: 'answered' }, parts, short };
 }
 
 /**
@@ -1011,20 +1074,4 @@ async function tributeBreach(
     payer: await houseName(deps, payer),
     recipient: await houseName(deps, recipient),
   });
-}
-
-/** Odvedené řádky jako zboží (lidé a robota u splátek nejsou). */
-function sentGoods(sent: LevyAmounts): MacroGoods {
-  return {
-    grainKg: sent.grainKg,
-    hayKg: sent.hayKg,
-    cattle: { cows: sent.cows, youngOxen: sent.youngOxen, trainedOxen: sent.trainedOxen },
-    horses: sent.horses,
-    logs: sent.logs,
-    stoneM3: sent.stoneM3,
-    wineL: sent.wineL,
-    coins: sent.coins,
-    goldG: sent.goldG,
-    ironBarsKg: sent.ironBarsKg,
-  };
 }

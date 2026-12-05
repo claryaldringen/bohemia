@@ -58,12 +58,16 @@ export function levyDeps(): LevyDeps {
 
 /**
  * Otevřené dialogy Odvody hráče s předvyplněným rozdělením po vsích. Počítá se jen na vyžádání
- * (načítá stavy vsí rodu), proto není součástí dotazu na ves.
+ * (dopočítá a načte vsi rodu do dneška – přebytek a ceny trhu pro napřed mince), proto není
+ * součástí dotazu na ves.
  */
 export async function levyDialogsForPlayer(
   playerId: string,
 ): Promise<{ dialogs: LevyDialogView[] } | { error: string }> {
-  return { dialogs: await levyDialogs(levyDeps(), { playerId }) };
+  // svět ještě neběží – dialogy bez dopočtu (jako dřív)
+  const today = await playerToday(playerId);
+  const input = today.ok ? { playerId, today: today.day } : { playerId };
+  return { dialogs: await levyDialogs(levyDeps(), input) };
 }
 
 /** Hráč odpoví na dialog Odvody (pošle zásilky z vsí rodu). */

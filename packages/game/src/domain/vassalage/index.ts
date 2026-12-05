@@ -7,6 +7,7 @@ export * from './tree';
 export * from './terms';
 export * from './shipment';
 export * from './levy';
+export * from './coin-levy';
 export * from './loan';
 export * from './guests';
 export * from './ennoble';

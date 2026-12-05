@@ -331,6 +331,36 @@ describe('splátky půjčky v Odvodech', () => {
     expect(w.shipments.rows.at(-1)).toMatchObject({ toVillageId: w.v.lord });
   });
 
+  it('splátka napřed mincemi za cenu trhu vsi (vassalage.md – Napřed mince)', async () => {
+    const w = await loaned();
+    // ves s 30 mincemi na trhu s hladinou 30: obilí za ⅓ mince – 100 kg = 34 mincí, 30 = 90 kg
+    const state = w.villages.records.get(w.v.vassalOut)!.state;
+    state.coins = 30;
+    state.market = { prices: {}, level: 30, visitors: [], nextOrder: 0, arrivals: [] };
+    await openAnnualDialogs(w.deps, { today: NOV_1 });
+    const view = await repayView(w);
+    const suggested = view!.villages.find((v) => v.villageId === w.v.vassalOut)!.suggested;
+    expect(suggested).toMatchObject({ coins: 30 });
+    const grain = view!.villages.reduce((sum, v) => sum + v.suggested.grainKg, 0);
+    expect(grain).toBeCloseTo(10);
+    // obilí pošle ves, která ho unese (předvyplnění dalo zbytek vsi s největším přebytkem)
+    const split = { [w.v.vassalOut]: bundle({ grainKg: grain, coins: 30 }) };
+    const result = await answerLevy(w.deps, {
+      playerId: VASSAL,
+      dialogId: view!.dialogId,
+      lines: [
+        { good: 'grainKg', amount: grain },
+        { good: 'coins', amount: 30 },
+      ],
+      split,
+      message: null,
+      today: NOV_1,
+    });
+    expect(result).toMatchObject({ ok: true, short: false });
+    expect(w.loans.loans[0]!.paidKg).toBeCloseTo(100);
+    expect(w.loans.loans[0]!.breaches).toBe(0);
+  });
+
   it('míň než dluh je neplnění (půjčka i trvající vazalství)', async () => {
     const w = await loaned();
     await openAnnualDialogs(w.deps, { today: NOV_1 });

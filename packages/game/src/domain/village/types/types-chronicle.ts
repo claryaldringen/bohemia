@@ -350,14 +350,15 @@ export type ChronicleEvent = { day: number } & (
   | { kind: 'vassalage-renounced'; lord: string; vassal: string }
   /**
    * Roční Odvody (vassalage.md – Roční dialog 1. 11.): vazal `vassal` odvedl pánovi `lord` řádky
-   * `parts` (odvedeno z domluveného; `good` je řádek Odvodů – `LevyGood`, `years` – za kolik let).
+   * `parts` (odvedeno z domluveného; `good` je řádek Odvodů – `LevyGood`, `years` – za kolik let;
+   * řádek zaplacený zčásti napřed mincemi nese `coins` a zaplacené zboží `byCoins` – `LevyPart`).
    */
   | {
       kind: 'levy';
       lord: string;
       vassal: string;
       years: number;
-      parts: { good: string; sent: number; agreed: number }[];
+      parts: { good: string; sent: number; agreed: number; coins?: number; byCoins?: number }[];
     }
   /**
    * Rod `name` neposlechl pána: nesplnil rozsudek, nebo rozpoutal válku přes rozsudek „mír“

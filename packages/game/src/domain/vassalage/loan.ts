@@ -2,8 +2,11 @@ import { CATTLE_GOODS } from '../village/trade/goods';
 import { TRADE_GOOD_VALUES } from '../village/rules/rules-trade';
 import { MARKET } from '../village/rules/rules-market';
 import { goldCoinPrice } from '../village/trade/market-prices';
+import { COIN_PAID_GOODS, settleLevy, type LevyCoinSender } from './coin-levy';
+import { LEVY_GOODS, bundleOfAmounts, flattenBundle } from './levy';
 import {
   addMacro,
+  macroGoodsOf,
   noMacroGoods,
   coinsOf,
   goldOf,
@@ -63,7 +66,11 @@ export const AID_REASONS = {
   noTarget: 'Příjemce nemá kam zásilku poslat.',
 } as const;
 
-/** Cena splátky v kg obilí: obilí 1, seno `hayValueKg`, dobytek, kůň a kláda podle ceny obchodu. */
+/**
+ * Cena splátky v kg obilí: obilí 1, seno `hayValueKg`, dobytek, kůň a kláda podle ceny obchodu.
+ * Mince tu mají pevný kurz `grainKgPerCoin` – je to cena kalendáře splátek (smlouva bez trhu);
+ * odeslanou splátku počítá `repaidValue` napřed mincemi za cenu dne na trhu vsi.
+ */
 export function installmentValue(goods: MacroGoods): number {
   const L = VASSALAGE.loan;
   let value = goods.grainKg + goods.hayKg * L.hayValueKg;
@@ -79,6 +86,31 @@ export function installmentValue(goods: MacroGoods): number {
     coinsOf(goods) * MARKET.grainKgPerCoin +
     goldOf(goods) * goldCoinPrice() * MARKET.grainKgPerCoin
   );
+}
+
+/**
+ * Zaplacená hodnota odeslané splátky v kg obilí (vassalage.md – Napřed mince: splátky stejně jako
+ * dávky): zboží podle `installmentValue` (bez mincí); mince napřed zaplatí domluvené mince a pak
+ * chybějící zboží splátky `agreed` za ceny trhu vsi (`settleLevy`) – to se započte hodnotou toho
+ * zboží; mince navíc za cenu obilí na trhu vsi (kolik obilí za ně ves koupí). Předvyplněná splátka
+ * (`coinFirstSplit`) tak dá vždy celou hodnotu `agreed`.
+ */
+export function repaidValue(agreed: MacroGoods, senders: readonly LevyCoinSender[]): number {
+  const bundle = { ...agreed, people: { families: 0, men: 0, women: 0 }, laborDays: 0 };
+  const { payment } = settleLevy(bundle, senders);
+  const sent = senders.reduce((sum, s) => addMacro(sum, macroGoodsOf(s.bundle)), noMacroGoods());
+  // díly splátky zaplacené mincemi a domluvené mince – hodnotou kalendáře
+  const covered = flattenBundle(bundle);
+  for (const good of LEVY_GOODS) covered[good] = 0;
+  for (const good of COIN_PAID_GOODS) covered[good] = payment.rows[good]?.units ?? 0;
+  covered.coins = Object.values(payment.coinRow).reduce((a, b) => a + b, 0);
+  let value = installmentValue({ ...sent, coins: 0 }) + installmentValue(bundleOfAmounts(covered));
+  for (const sender of senders) {
+    const left = payment.left[sender.id] ?? 0;
+    const grainPrice = sender.prices.grainKg ?? 0;
+    value += left * (grainPrice > 0 ? 1 / grainPrice : MARKET.grainKgPerCoin);
+  }
+  return value;
 }
 
 /** Hodnota všech splátek kalendáře. */

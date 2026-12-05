@@ -6,6 +6,7 @@ import {
   VASSALAGE,
   corveeStints,
   dateOfDayIndex,
+  levyParts,
   NEGOTIATION,
   type LevyDialogView,
   type MacroBundle,
@@ -37,11 +38,46 @@ type Split = Record<string, MacroBundle>;
 /** Kolikrát domluvené číslo smí posuvník dosáhnout (víc než domluveno je dobrovolné). */
 const SLIDER_FACTOR = 2;
 
-/** Řádky dialogu: zboží, které je v dávce domluveno. */
-function agreedSlots(dialog: LevyDialogView): BundleSlot[] {
+/**
+ * Řádky dialogu: zboží, které je v dávce domluveno, a předvyplněné navíc – mince, kterými ves platí
+ * napřed (vassalage.md – Napřed mince).
+ */
+export function agreedSlots(dialog: LevyDialogView): BundleSlot[] {
   // splátku půjčky lze zaplatit i jiným zbožím (platí podle hodnoty) – nabídne všechno zboží
   if (dialog.kind === 'repay') return [...GOODS_SLOTS];
-  return BUNDLE_SLOTS.filter((slot) => bundleValue(dialog.agreed, slot.key) > 0);
+  return BUNDLE_SLOTS.filter(
+    (slot) =>
+      bundleValue(dialog.agreed, slot.key) > 0 ||
+      dialog.villages.some((v) => bundleValue(v.suggested, slot.key) > 0),
+  );
+}
+
+/** Díl řádku zaplacený mincemi: kolik mincí a kolik zboží. */
+export interface CoinCover {
+  coins: number;
+  units: number;
+}
+
+/**
+ * Kolik zboží řádků zaplatí odeslané mince (napřed mince – `levyParts` jako server, za ceny trhu
+ * vsí `coinPrices`). Dialogy bez cen (obchod, mír) mincemi nic neplatí.
+ */
+export function coinCover(
+  dialog: LevyDialogView,
+  split: Split,
+): Partial<Record<BundleKey, CoinCover>> {
+  if (!dialog.villages.some((v) => v.coinPrices !== undefined)) return {};
+  const senders = dialog.villages.map((v) => ({
+    id: v.villageId,
+    bundle: split[v.villageId] ?? emptyBundle(),
+    prices: v.coinPrices ?? {},
+  }));
+  const out: Partial<Record<BundleKey, CoinCover>> = {};
+  for (const part of levyParts(dialog.agreed, senders)) {
+    if ((part.coins ?? 0) > 0)
+      out[part.good] = { coins: part.coins ?? 0, units: part.byCoins ?? 0 };
+  }
+  return out;
 }
 
 /** Předvyplněné rozdělení: návrh serveru po vsích rodu. */
@@ -151,6 +187,7 @@ function LevyRow({
   const [sent, setSent] = useState<{ arrivesDay: number | null; boats: number } | null>(null);
   const tooLong = message.length > NEGOTIATION.messageMaxChars;
   const testId = `levy-${dialog.dialogId}`;
+  const covers = coinCover(dialog, split);
 
   const send = async (): Promise<void> => {
     setBusy(true);
@@ -272,39 +309,48 @@ function LevyRow({
             );
             return (
               <div key={slot.key} className="flex flex-col gap-0.5">
-                <Tooltip content={slot.label}>
-                  <label className="flex items-center gap-1.5">
-                    <TermIconImg icon={slot.icon} size={22} />
-                    <input
-                      type="range"
-                      min={0}
-                      max={max}
-                      step={1}
-                      value={total}
-                      aria-label={slot.label}
-                      data-testid={`${testId}-slider-${slot.key}`}
-                      onChange={(event) =>
-                        setSplit((current) =>
-                          redistribute(
-                            current,
-                            suggested.current,
-                            slot.key,
-                            Number(event.target.value),
-                          ),
-                        )
-                      }
-                      className="w-28 accent-[#d8b25c]"
+                <div className="flex items-center gap-1">
+                  <Tooltip content={slot.label}>
+                    <label className="flex items-center gap-1.5">
+                      <TermIconImg icon={slot.icon} size={22} />
+                      <input
+                        type="range"
+                        min={0}
+                        max={max}
+                        step={1}
+                        value={total}
+                        aria-label={slot.label}
+                        data-testid={`${testId}-slider-${slot.key}`}
+                        onChange={(event) =>
+                          setSplit((current) =>
+                            redistribute(
+                              current,
+                              suggested.current,
+                              slot.key,
+                              Number(event.target.value),
+                            ),
+                          )
+                        }
+                        className="w-28 accent-[#d8b25c]"
+                      />
+                      <span
+                        data-testid={`${testId}-total-${slot.key}`}
+                        className="min-w-20 text-right text-xs whitespace-nowrap tabular-nums"
+                      >
+                        {formatAmount(total)}
+                        <span className="opacity-60"> / {formatAmount(agreed)}</span>
+                        {slot.unit !== '' && <span className="opacity-60"> {slot.unit}</span>}
+                      </span>
+                    </label>
+                  </Tooltip>
+                  {covers[slot.key] && (
+                    <CoinCoverChip
+                      testId={`${testId}-coins-${slot.key}`}
+                      cover={covers[slot.key]!}
+                      unit={slot.unit}
                     />
-                    <span
-                      data-testid={`${testId}-total-${slot.key}`}
-                      className="min-w-20 text-right text-xs whitespace-nowrap tabular-nums"
-                    >
-                      {formatAmount(total)}
-                      <span className="opacity-60"> / {formatAmount(agreed)}</span>
-                      {slot.unit !== '' && <span className="opacity-60"> {slot.unit}</span>}
-                    </span>
-                  </label>
-                </Tooltip>
+                  )}
+                </div>
                 {slot.key === 'laborDays' && (
                   <CorveePlan testId={testId} dialog={dialog} split={split} />
                 )}
@@ -369,6 +415,33 @@ function LevyRow({
         </>
       )}
     </div>
+  );
+}
+
+/** Díl řádku zaplacený mincemi: ikona mince a „+90“, v popisku kolik mincí. */
+function CoinCoverChip({
+  testId,
+  cover,
+  unit,
+}: {
+  testId: string;
+  cover: CoinCover;
+  unit: string;
+}): ReactElement {
+  const coins = `${cover.coins} ${plural(cover.coins, 'mince', 'mince', 'mincí')}`;
+  const tip = `Mincemi: ${formatAmount(cover.units)}${unit === '' ? '' : ` ${unit}`} za ${coins}`;
+  return (
+    <Tooltip content={tip}>
+      <span
+        tabIndex={0}
+        aria-label={tip}
+        data-testid={testId}
+        className="inline-flex items-center gap-0.5 text-xs whitespace-nowrap tabular-nums"
+      >
+        <TermIconImg icon={{ set: 'resources', name: 'coin' }} size={14} />+
+        {formatAmount(cover.units)}
+      </span>
+    </Tooltip>
   );
 }
 

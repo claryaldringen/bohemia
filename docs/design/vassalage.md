@@ -252,7 +252,13 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
   jako dávky. Dialog Odvody je tak předvyplní a vazal smí rozdělení změnit (víc zboží, míň mincí);
   formální správce za nepřítomného odvede stejně. Splněno je, když mince a zboží dají dohromady
   domluvenou hodnotu; pánovi přibudou mince do pokladny cílové vsi. Kronika: „Pánovi odvedeno 150
-  kg obilí – 40 mincí a 30 kg obilí“.
+  kg obilí – 40 mincí a 30 kg obilí“. Tvar při zavedení (návrh Clauda): domluvené mince mají
+  přednost, pak řádky zboží; víc vsí rodu platí mincemi v pořadí rodu, každá za ceny svého trhu;
+  mince platí celé díly (obilí po desetinách kg, ostatní po kusu) a zaokrouhlí se nahoru, takže ves
+  přeplatí nejvýš minci na řádek; kůň má cenu chovné klisny (jako u splátek); u splátky se mince
+  navíc započtou za cenu obilí na trhu vsi, kalendář splátek dál cení mince pevně (90 kg). Obchod,
+  poplatek, tribut z míru a rozsudek se platí dál jen domluveným zbožím. Kronika: „Ctibor odvedl
+  pánu Bořivoj: 150 z 150 kg obilí (40 mincí a 30 kg obilí)“.
 - **Ne:** luštěniny (Martin: „ne“) ani mikrokomodity – nástroje, keramika, uhlí, ruda, hlína,
   maso, sýr.
 - Rozdělení na makro- a mikrokomodity zatím platí pro vazalství a obchod mezi hráči; obchod se

@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LevyDialogView } from '@bohemia/game';
 import { emptyBundle, withBundleValue } from '@/lib/terms-view';
-import { LevyDialog, redistribute, splitTotal } from '../LevyDialog';
+import { LevyDialog, coinCover, redistribute, splitTotal } from '../LevyDialog';
 
 // Dialog Odvody: posuvník mění číslo a přerozdělí ves, součet hlídaný, Odeslat pošle lines i split.
 
@@ -130,6 +130,48 @@ describe('LevyDialog', () => {
     await act(async () => el('levy-d-1-send').click());
     expect(el('levy-d-1-error').textContent).toBe('Nemáš dost obilí.');
     expect(host.querySelector('[data-testid="levy-d-1-send"]')).not.toBeNull();
+  });
+});
+
+describe('napřed mince (vassalage.md – Makrokomodity, Napřed mince)', () => {
+  // ves zaplatí 120 kg obilí 40 mincemi (⅓ mince za kg), zbytek 30 kg obilím
+  const coinsAndGrain = withBundleValue(grain(30), 'coins', 40);
+  const COINS: LevyDialogView = {
+    ...DIALOG,
+    villages: [
+      {
+        villageId: 'v-a',
+        name: 'Dub',
+        suggested: coinsAndGrain,
+        corveeHands: 0,
+        coinPrices: { grainKg: 1 / 3 },
+      },
+    ],
+  };
+
+  it('ukáže řádek mincí, i když mince domluvené nejsou, a u obilí díl zaplacený mincemi', () => {
+    render(undefined, COINS);
+    expect(el('levy-d-1-total-coins').textContent).toContain('40');
+    expect(el('levy-d-1-total-grainKg').textContent).toContain('30');
+    expect(el('levy-d-1-coins-grainKg').textContent).toContain('+120');
+    expect(el('levy-d-1-coins-grainKg').getAttribute('aria-label')).toBe(
+      'Mincemi: 120 kg za 40 mincí',
+    );
+    // míň mincí – mince zaplatí míň obilí
+    setValue(el<HTMLInputElement>('levy-d-1-slider-coins'), '10');
+    expect(el('levy-d-1-coins-grainKg').textContent).toContain('+30');
+  });
+
+  it('coinCover počítá jako server; bez cen (obchod) mince zboží neplatí', () => {
+    expect(coinCover(COINS, { 'v-a': coinsAndGrain })).toEqual({
+      grainKg: { coins: 40, units: 120 },
+    });
+    const trade: LevyDialogView = {
+      ...COINS,
+      kind: 'trade-send',
+      villages: [{ villageId: 'v-a', name: 'Dub', suggested: coinsAndGrain, corveeHands: 0 }],
+    };
+    expect(coinCover(trade, { 'v-a': coinsAndGrain })).toEqual({});
   });
 });
 

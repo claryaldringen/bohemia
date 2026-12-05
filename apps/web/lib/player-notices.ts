@@ -301,7 +301,12 @@ function textOf(n: PlayerNotice): string {
           : n.payload.kind === 'tribute-send'
             ? 'zboží z míru'
             : 'odvod';
-      const short = parts.some((p) => p.sent < p.agreed) ? ' Míň, než bylo domluveno.' : '';
+      // `short` spočítal server (napřed mince – řádek splní i mince); starší upozornění ho nemají
+      const isShort =
+        typeof n.payload.short === 'boolean'
+          ? n.payload.short
+          : parts.some((p) => p.sent < p.agreed);
+      const short = isShort ? ' Míň, než bylo domluveno.' : '';
       return `Správce za tebe poslal ${noun} – ${lord}${what === '' ? ': tentokrát nic' : `: ${what}`}.${short}`;
     }
     case 'christianity-known':

@@ -417,7 +417,8 @@ test('Odvody 1. 11.: vazal ubere obilí a odešle, pán dostane upozornění a p
   await panelB2.getByTestId('house-levy-open').click();
   const dialog = b.getByRole('dialog', { name: 'Odvody' });
   await expect(dialog).toBeVisible();
-  await dialog.locator('input[type="range"]').fill('2');
+  // posuvník obilí podle testId – má-li ves mince, je v dialogu i řádek mincí (napřed mince)
+  await dialog.locator('[data-testid$="-slider-grainKg"]').fill('2');
   await dialog.locator('textarea').fill('Tuhá zima');
   await b.mouse.move(0, 400);
   if (LEVY_SCREENSHOT) await b.screenshot({ path: LEVY_SCREENSHOT });

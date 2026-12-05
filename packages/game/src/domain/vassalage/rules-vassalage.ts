@@ -76,6 +76,27 @@ export const VASSALAGE = {
    * `TRADE_GOOD_VALUES`; seno má cenu čtvrtiny obilí (krmivo, ne jídlo), kůň (jednoho druhu pro
    * účty splátek) cenu chovné klisny. Nejvýš 40 splátek v kalendáři, rok splátky v rozumných mezích.
    */
+  /**
+   * Napřed mince (Makrokomodity – Napřed mince; Martin 5. 12. 2026 „b“, podrobnosti návrh Clauda):
+   * řádky Odvodů, které ves zaplatí napřed mincemi, a zboží trhu vsi, jehož cenou v mincích se platí
+   * (kůň za cenu chovné klisny jako u splátek); seno, lidé a robota mincemi ne. Mince platí celé
+   * díly řádku – obilí po `grainStepKg` (jako předvyplnění dialogu), ostatní po kusu (kg, l, m³, g).
+   */
+  coinFirst: {
+    goods: {
+      grainKg: 'grain',
+      cows: 'cows',
+      youngOxen: 'youngOxen',
+      trainedOxen: 'trainedOxen',
+      horses: 'mares',
+      logs: 'logs',
+      stoneM3: 'stone',
+      wineL: 'wine',
+      goldG: 'gold',
+      ironBarsKg: 'ironBars',
+    },
+    grainStepKg: 0.1,
+  },
   loan: {
     hayValueKg: 0.25,
     horseValueKg: TRADE_GOOD_VALUES.mares.valueKg,

@@ -61,7 +61,8 @@ Z dnešních zásob (nejvíc vypovídá 1. 11. po výmlatu) nad pojistku vsi (n�
   nad `smithBarsTargetKg` (tutéž zásobu kováře bere nabídka hřiven na trhu). Hřivny jedou jako obilí
   (mez = `kg`), mince a zlato unese jeden nosič – `purseLimit(kg)` = `termLimits.maxKg`, když doveze
   cokoli, jinak 0; `installmentValue` je cení mincí `MARKET.grainKgPerCoin` kg, zlatem 2,4 g za
-  minci a hřivnami `TRADE_GOOD_VALUES.ironBars`.
+  minci a hřivnami `TRADE_GOOD_VALUES.ironBars` – pevný kurz je cena kalendáře splátek (smlouva bez trhu); odeslanou
+  splátku a dávku počítají napřed mince za cenu dne na trhu vsi (Roční Odvody – Napřed mince).
 - `houseSpare(villages, targetCell, commitments)` – `HouseVillage { state, cell, day? }` (bez `day`
   `state.lastDay`); u každé vsi `min(villageSpare, transportLimit(cellDistance))`, součet přes vsi,
   pak − závazky (`MacroCommitments` – makrokomodity, volitelně lidé a robota), nejméně 0. Závazky
@@ -253,12 +254,28 @@ Pravidla: [vassalage.md](../design/vassalage.md) – „Roční dialog 1. 11.“
   zapíše kroniku obou rodů (`ChronicleEvent` `levy`: „Ctibor odvedl pánu Bořivoj: 100 z 150 kg obilí.“), upozornění
   pánovi `levy-sent` (`vassalName`, `parts`, `arrivesDay`, `years`, `message?`; bez id účtů) a méně než domluveno =
   `addBreach`. Domluveno = roční dávka × `years`. Posílat víc smí. Cíl = `terms.targetVillageId`, jinak sídelní ves pána.
+  Výsledek `{ ok: true, arrivesDay, boats?, dialog, parts, short }` (i u splátky a obchodu).
+- **Napřed mince** (`domain/vassalage/coin-levy.ts`; vassalage.md – Makrokomodity, Napřed mince): řádky
+  `VASSALAGE.coinFirst.goods` (obilí, dobytek, koně za cenu klisny, klády, kámen, víno, zlato, hřivny – ne seno, lidé,
+  robota) ves platí napřed mincemi za cenu dne na trhu vsi – `levyCoinPrices(state.market)` = `coinPriceOf` (cena ×
+  hladina; trh bez zápisu výchozí ceny). `payWithCoins(mince domluvené, chybějící řádky, vsi)`: mince vsí v pořadí rodu
+  (`houseVillages`) nejdřív na domluvený řádek mincí, zbytek platí řádky v pořadí `LEVY_GOODS` celými díly (obilí
+  po `grainStepKg` 0,1 kg, ostatní po kusu), mincí nahoru (ves nikdy nedá víc, než má). Předvyplnění
+  `coinFirstSplit(agreed, vsi s cenami, suggestSplit | spareSplit)` – mince z výhledu (`spare.coins` = všechny), zbytek
+  zboží rozdělí `splitOf` jako dosud; ves bez mincí odvede jako dosud. Kontrola po odeslání `settleLevy` / `levyParts`
+  (chybějící zboží proti odeslaným mincím, stejný výpočet → předvyplněné je vždy splněné), `levyShort(parts)` = neplnění.
+  `LevyPart` u řádku zaplaceného mincemi nese `coins` a `byCoins` (kronika „150 z 150 kg obilí (40 mincí a 30 kg
+  obilí)“; řádek mincí ukáže jen mince, které nešly za zboží). Ceny pro kontrolu `coinSenders` – stav vsí po dopočtu
+  a zásilce (`pricesOf`). `levyDialogs({ playerId, today? })` s `today` vsi rodu nejdřív dopočítá (web posílá den
+  hráče – ceny a přebytek jako při odpovědi). Platí pro `levy` a `repay`; obchod, poplatek, tribut z míru a rozsudek ne.
 - **Vypovězení:** `renounceVassalage` volá `deps.dialogs?.dropFor(vazalství)` – dialog zmizí. (Háček `onVassalageEnded` je
   globální registr, ale `gameDeps()` vzniká na každý požadavek, proto se čistí přímo v use-casu.)
 - **Data pro rozhraní:** server action `levyDialogs()` → `{ dialogs: LevyDialogView[] }` (`dialogId`, `vassalageId`,
   `lordHouseId`, `lordName`, `years`, `agreed: MacroBundle`, `villages: { villageId, name, suggested: MacroBundle,
-corveeHands }[]`);
-  předvyplnění `suggestSplit` podle přebytku (menší z přebytku a dopravy, `houseSpare`), počítá se jen na vyžádání.
+corveeHands, coinPrices? }[]`);
+  předvyplnění `coinFirstSplit` + `suggestSplit` podle přebytku (menší z přebytku a dopravy, `houseSpare`), počítá se
+  jen na vyžádání. Dialog ukáže řádek mincí, i když domluvený není (`agreedSlots`), a u řádku zboží díl zaplacený
+  mincemi (`coinCover` → `levyParts` jako server; `levy-<dialog>-coins-<řádek>`, popisek „Mincemi: 120 kg za 40 mincí“).
   `answerLevy({ dialogId, lines: [{ good, amount }], split: { <villageId>: MacroBundle }, message? })` →
   `{ ok: true, arrivesDay } | { error }`. Kód: `apps/web/lib/levies.ts`, vstup `lib/house-input.ts`
   (`parseAnswerLevyInput`), texty `lib/levy-labels.ts`, `lib/player-notices.ts`.
@@ -282,7 +299,9 @@ nenaroste), Svolání správce **před** `lapseSummons`, pak `expireNegotiations
   (`dialogViews` se `spareSplit` – jako `suggestSplit`, ale z každého zboží nejvýš součet přebytků
   vsí, `domain/vassalage/levy.ts`) a odpověď `answerDialog(..., steward = true)` – stejná cesta
   jako `answerLevy` (zásilky, kronika, neplnění při míň). Pánovi jde `levy-sent` se `steward: true`,
-  vazalovi `levy-steward` (`lordName`, `kind`, `parts`, `arrivesDay`). `LevyDialogView.stewardDay` →
+  vazalovi `levy-steward` (`lordName`, `kind`, `parts`, `short`, `arrivesDay`; `short` z výsledku odpovědi – napřed
+  mince, starší upozornění bez něj čte web po řádcích). Správce platí napřed mincemi stejně (`coinFirstSplit` se
+  `spareSplit`). `LevyDialogView.stewardDay` →
   přesýpací hodiny v `LevyDialog` (`levy-<dialog>-wait`) s datem.
   Selže-li odeslání chybou, která se sama nespraví (vše kromě `SHIPMENT_RACE` z `shipments.ts`
   a už uzavřeného dialogu), odpoví správce prázdně – „nic neodvedl“ = neplnění; dohoda, která už
@@ -415,7 +434,9 @@ splátkami, nebo odmítne. Půjčka je samostatná dohoda – trvá i po vypově
   `repay:<půjčka>:<rok>`, `refId` = id půjčky; jen půjčka starší než 1. 11., s dluhem po splatnosti); čekající dialog naroste
   a každý zmeškaný rok zapíše neplnění (`repayBreach`). `levyDialogs` vrací `LevyDialogView.kind = 'repay'` (`owedKg`,
   `loanId`), `answerLevy` odpověď předá `answerRepay`: zásilky do vsi věřitele (`purpose: 'repay'`), zaplacená hodnota
-  `installmentValue(odesláno)` → `loans.pay` (jiné zboží platí podle hodnoty), míň než dluh = `repayBreach`
+  `repaidValue(domluvené, odesílatelé)` → `loans.pay` (jiné zboží platí podle hodnoty `installmentValue`; mince napřed
+  zaplatí chybějící zboží splátky za ceny trhu vsi a započtou se jeho hodnotou, mince navíc za cenu obilí na trhu vsi;
+  domluvené zboží `repayAgreed` = splatné splátky, po částečné splátce dluh v obilí), míň než dluh = `repayBreach`
   (`loans.addBreach` + `addBreach(id, 'repay', den)` u vazalství, **jen pokud mezi rody trvá**). Upozornění pánu = `levy-sent`
   s `loan: true` (kronika splátky se nepíše – odchylka). Vstup hráče do dialogu je upozornění `levy-pending` (`loan: true`).
 - **Vymření dlužníka** (háček pro 4.10): `onHouseEnded(deps, houseId, at)` v `loan-house-ended.ts` – rod **bez pána** →

@@ -343,6 +343,77 @@ describe('roční dialog Odvody', () => {
   });
 });
 
+/** Ves vazala s mincemi na trhu s hladinou 30 – obilí za ⅓ mince (vassalage.md – Napřed mince). */
+function withCoins(w: Awaited<ReturnType<typeof world>>, coins: number, level = 30): void {
+  const state = w.villages.records.get(w.vassalVillage)!.state;
+  state.coins = coins;
+  state.market = { prices: {}, level, visitors: [], nextOrder: 0, arrivals: [] };
+}
+
+describe('napřed mince (vassalage.md – Makrokomodity, Napřed mince)', () => {
+  it('dávka 150 kg obilí, ves 40 mincí: předvyplní 40 mincí a 30 kg; odeslání je splněné', async () => {
+    const w = await world();
+    withCoins(w, 40);
+    await openAnnualDialogs(w.deps, { today: NOV_1 });
+    const [view] = await levyDialogs(w.deps, { playerId: VASSAL, today: DAY });
+    const suggested = view!.villages[0]!.suggested;
+    expect(suggested).toMatchObject({ coins: 40, grainKg: 30 });
+    expect(view!.villages[0]!.coinPrices?.grainKg).toBeCloseTo(1 / 3);
+
+    const result = await answerLevy(w.deps, {
+      playerId: VASSAL,
+      dialogId: view!.dialogId,
+      lines: [
+        { good: 'grainKg', amount: 30 },
+        { good: 'coins', amount: 40 },
+      ],
+      split: { [w.vassalVillage]: suggested },
+      message: null,
+      today: DAY,
+    });
+    expect(result).toMatchObject({ ok: true, short: false });
+    expect(w.vassalages.breachLog).toEqual([]);
+    const chronicle = w.villages.inbox.events.find((e) => e.body.kind === 'chronicle')!;
+    expect(chronicle.body).toMatchObject({
+      event: {
+        kind: 'levy',
+        parts: [
+          { good: 'grainKg', sent: 30, agreed: 150, coins: 40, byCoins: 120 },
+          { good: 'coins', sent: 40, agreed: 0 },
+        ],
+      },
+    });
+  });
+
+  it('vazal smí rozdělení změnit: víc obilí a míň mincí je také splněné, míň obojího neplnění', async () => {
+    const w = await world();
+    withCoins(w, 40);
+    await openAnnualDialogs(w.deps, { today: NOV_1 });
+    const dialog = w.dialogs.rows[0]!;
+    const split = (grainKg: number, coins: number) => ({
+      playerId: VASSAL,
+      dialogId: dialog.id,
+      lines: [
+        { good: 'grainKg' as const, amount: grainKg },
+        { good: 'coins' as const, amount: coins },
+      ],
+      split: { [w.vassalVillage]: bundle({ grainKg, coins }) },
+      message: null,
+      today: DAY,
+    });
+    expect(await answerLevy(w.deps, split(90, 20))).toMatchObject({ ok: true, short: false });
+    expect(w.vassalages.breachLog).toEqual([]);
+
+    const w2 = await world();
+    withCoins(w2, 40);
+    await openAnnualDialogs(w2.deps, { today: NOV_1 });
+    const short = { ...split(20, 30), dialogId: w2.dialogs.rows[0]!.id };
+    short.split = { [w2.vassalVillage]: bundle({ grainKg: 20, coins: 30 }) };
+    expect(await answerLevy(w2.deps, short)).toMatchObject({ ok: true, short: true });
+    expect(w2.vassalages.breachLog).toHaveLength(1);
+  });
+});
+
 describe('správce za nepřítomného vazala (absence.md)', () => {
   const due = NOV_1 + ABSENT_VASSAL.levyAnswerDays;
 
@@ -376,6 +447,23 @@ describe('správce za nepřítomného vazala (absence.md)', () => {
     expect(await openAnnualDialogs(w.deps, { today: NOV_1_NEXT })).toBe(1);
     expect(w.dialogs.rows[1]).toMatchObject({ year: 504, years: 1, status: 'open' });
     expect(w.vassalages.breachLog).toEqual([]);
+  });
+
+  it('správce odvede napřed mincemi: 10 klád za 5 mincí, bez neplnění', async () => {
+    const w = await world();
+    w.vassalages.vassalages[0]!.terms = { tribute: bundle({ logs: 10 }) };
+    // výchozí ceny: kláda 40 ÷ 90 mince, 10 klád = 4,4 → 5 mincí
+    withCoins(w, 100, 1);
+    await openAnnualDialogs(w.deps, { today: NOV_1 });
+    expect(await answerAbsentLevies(w.deps, { today: due })).toBe(1);
+    expect(w.vassalages.breachLog).toEqual([]);
+    expect(w.notices.notices.find((n) => n.kind === 'levy-steward')!.payload).toMatchObject({
+      short: false,
+      parts: [
+        { good: 'logs', sent: 0, agreed: 10, coins: 5, byCoins: 10 },
+        { good: 'coins', sent: 5, agreed: 0 },
+      ],
+    });
   });
 
   it('nemá-li na to ves, odvede, co může – míň než domluveno je neplnění', async () => {

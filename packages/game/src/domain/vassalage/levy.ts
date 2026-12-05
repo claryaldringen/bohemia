@@ -34,11 +34,17 @@ export interface LevyAnswerLine {
   amount: number;
 }
 
-/** Řádek Odvodů pro kroniku a upozornění: odvedeno z domluveného. */
+/**
+ * Řádek Odvodů pro kroniku a upozornění: odvedeno z domluveného. `sent` je odeslané zboží (u řádku
+ * mincí všechny odeslané mince); řádek zboží zaplacený zčásti napřed mincemi (`coin-levy.ts`) nese
+ * `coins` – kolik mincí za něj ves dala – a `byCoins` – kolik zboží (kg, kusů…) tím zaplatila.
+ */
 export interface LevyPart {
   good: LevyGood;
   sent: number;
   agreed: number;
+  coins?: number;
+  byCoins?: number;
 }
 
 /** Svazek rozložený na ploché řádky. */

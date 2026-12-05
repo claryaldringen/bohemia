@@ -2062,12 +2062,30 @@ function ledSettledText(event: Extract<ChronicleEvent, { kind: 'led-settled' }>)
   return `Z tažení přivedli ${parts.join(' a ')}.`;
 }
 
-/** Věta kroniky o ročních Odvodech: „Ctibor odvedl pánu Bořivoji 100 z 150 kg obilí.“ */
+/**
+ * Věta kroniky o ročních Odvodech: „Ctibor odvedl pánu Bořivoji 100 z 150 kg obilí.“ Řádek zaplacený
+ * napřed mincemi (vassalage.md – Napřed mince): „150 z 150 kg obilí (2 mince a 60 kg obilí)“; řádek
+ * mincí ukáže jen mince, které nešly za zboží.
+ */
 function levyLine(event: Extract<ChronicleEvent, { kind: 'levy' }>): string {
+  const forGoods = event.parts.reduce((sum, p) => sum + (p.coins ?? 0), 0);
   const parts = event.parts
-    .filter((p) => p.agreed > 0 || p.sent > 0)
-    .map((p) => `${p.sent} z ${p.agreed} ${LEVY_UNITS[p.good] ?? p.good}`);
+    .map((p) => (p.good === 'coins' ? { ...p, sent: p.sent - forGoods } : p))
+    .filter((p) => p.agreed > 0 || p.sent > 0 || (p.coins ?? 0) > 0)
+    .map((p) => {
+      const unit = LEVY_UNITS[p.good] ?? p.good;
+      const coins = p.coins ?? 0;
+      if (coins <= 0) return `${p.sent} z ${p.agreed} ${unit}`;
+      const paid = formatLevyAmount(p.sent + (p.byCoins ?? 0));
+      const goods = p.sent > 0 ? ` a ${formatLevyAmount(p.sent)} ${unit}` : '';
+      return `${paid} z ${p.agreed} ${unit} (${coins} ${plural(coins, 'mince', 'mince', 'mincí')}${goods})`;
+    });
   const what = parts.length === 0 ? 'nic' : parts.join(', ');
   const years = event.years > 1 ? ` (za ${event.years} roky)` : '';
   return `${event.vassal} odvedl pánu ${event.lord}${years}: ${what}.`;
+}
+
+/** Množství řádku Odvodů bez šumu plovoucí čárky (obilí po desetinách kg). */
+function formatLevyAmount(amount: number): number {
+  return Math.round(amount * 10) / 10;
 }
