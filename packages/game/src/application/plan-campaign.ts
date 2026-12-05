@@ -15,6 +15,7 @@ import {
   villagerStrength,
   WAR,
   type CampaignPlace,
+  type CampaignTarget,
   type CampaignVillage,
   type SupplyPlan,
   type SurrenderOrder,
@@ -38,6 +39,7 @@ import type { CampaignCells } from './campaigns';
 import type { House, HouseRepository } from './houses';
 import { NO_HOUSE } from './negotiate';
 import { NEWCOMER_REASONS } from './newcomers';
+import type { PatrolRepository } from './patrols';
 import { houseName } from './negotiation-chronicle';
 import { findPlayerVillage, NOT_PLAYER_VILLAGE, type PlayerVillage } from './player-villages';
 import { settlementLandscape } from './enter-game';
@@ -57,7 +59,13 @@ export interface CampaignPlan {
   /** Vsi rodu a kdo z nich jde: muži rodu, přihlášení vesničané (dobrovolníci) a nucení. */
   villages: { villageId: string; lineMen: number[]; villagers: number[]; forced: number[] }[];
   assemblyVillageId: string;
+  /** Cílová ves; s `targetPatrolKey` domovská ves napadené hlídky. */
   targetVillageId: string;
+  /**
+   * Cíl hlídka (patrols.md – Vojsko proti hlídce; plán 2026-12-05-patrols, Úloha 12b): klíč bodu
+   * registru (`patrolKey`) cizí hlídky na mapě vsi hráče; bez něj je cílem ves.
+   */
+  targetPatrolKey?: string;
   /** Jedna skupina, nebo skupina na ves. */
   groups: 'together' | 'by-village';
   surrendered: SurrenderOrder;
@@ -107,7 +115,8 @@ export interface PreparedCampaign {
   ambush: boolean;
   villages: PreparedVillage[];
   assembly: CampaignVillage;
-  targetPlace: CampaignVillage;
+  /** Cíl tažení – ves, nebo místo hlídky s `patrol`. */
+  targetPlace: CampaignTarget;
   liveCommand: boolean;
   estimate: CampaignEstimate;
 }
@@ -123,6 +132,8 @@ export interface PlanDeps {
   cells: CampaignCells;
   /** Mřížky pochodu napříč dotazy (panel se ptá při každé změně plánu); chybí – v každém znovu. */
   grids?: MarchGridMemo;
+  /** Registr hlídek – cíl hlídka (`targetPatrolKey`); bez něj hlídka cílem není. */
+  patrols?: Pick<PatrolRepository, 'byKey'>;
 }
 
 const fail = (reason: string): string => reason;
@@ -144,6 +155,10 @@ export const CAMPAIGN_REASONS = {
   // odříznuté shromaždiště nebo cíl (návrh Clauda – plyne z „Nesmí do tažení“ a „Cestu otevře
   // až stezka“; jinak by vojsko stálo u okraje navždy)
   noTargetRoute: 'K cíli cesta nevede – otevře ji až zemská stezka.',
+  // cíl hlídka (patrols.md – Vojsko proti hlídce, bod 1; texty návrh Clauda)
+  noPatrol: 'Ta hlídka už tam nestojí.',
+  patrolOffMap: 'Napadnout jde jen hlídku na mapě vlastní vsi.',
+  ownPatrol: 'Vlastní hlídku napadnout nejde.',
 } as const;
 
 /** Kolikrát se nejvýš načítají chybějící mapy a vsi, než ověření cesty vzdá (jako pohled varování). */
@@ -309,7 +324,10 @@ export async function prepareCampaign(
   if (plan.villages.length === 0) return fail(CAMPAIGN_REASONS.noMen);
   if (!Number.isFinite(plan.food) || plan.food < 0) return fail(CAMPAIGN_REASONS.badFood);
 
-  const target = await loadTarget(deps, house, plan.targetVillageId, input);
+  const target =
+    plan.targetPatrolKey === undefined
+      ? await loadTarget(deps, house, plan.targetVillageId, input)
+      : await loadPatrolTarget(deps, house, plan, plan.targetPatrolKey, input);
   if (typeof target === 'string') return target;
 
   const assemblyVillage = await findPlayerVillage(deps, {
@@ -331,7 +349,8 @@ export async function prepareCampaign(
   routes.know(target.record.id, target.record.state);
   // ze shromaždiště k cíli – odříznuté shromaždiště i odříznutý cíl (návrh Clauda k „Nesmí do
   // tažení“); napřed, ať odříznuté shromaždiště neohlásí každá ves plánu jako svou cestu
-  const targetPlace = villageStandingPlace(target.cell, target.landscape, target.record.state);
+  const targetPlace =
+    target.patrol?.spot ?? villageStandingPlace(target.cell, target.landscape, target.record.state);
   if (!(await routeLeads(routes, assemblyPlace, targetPlace, input.today))) {
     return fail(CAMPAIGN_REASONS.noTargetRoute);
   }
@@ -382,11 +401,12 @@ export async function prepareCampaign(
     cell: assemblyPlace.cell,
     pos: assemblyPlace.pos,
   };
-  const targetVillage: CampaignVillage = {
+  const targetVillage: CampaignTarget = {
     villageId: target.record.id,
     name: target.record.name,
     cell: targetPlace.cell,
     pos: targetPlace.pos,
+    ...(target.patrol ? { patrol: target.patrol.target } : {}),
   };
 
   if (plan.food > stockOf(assemblyVillage.village.state)) return fail(CAMPAIGN_REASONS.noFood);
@@ -452,23 +472,26 @@ function travelDaysOf(
   return meters / WAR.pace.metersPerSecond / secondsPerDay;
 }
 
+/** Ověřený cíl: ves (u hlídky její domovská – síla, příbuzní) a u hlídky místo a bod registru. */
+interface LoadedTarget {
+  record: PlayerVillage['village'];
+  settlement: PlayerVillage['settlement'];
+  house: House;
+  /** Mapa vsi (u hlídky domovské) – příbuzní v cíli (`kinInTarget`). */
+  cell: GridCell;
+  landscape: Landscape;
+  ambush: boolean;
+  /** Cíl hlídka: místo, kde stojí napadený hlouček, a napadená hlídka. */
+  patrol?: { spot: CampaignPlace; target: NonNullable<CampaignTarget['patrol']> };
+}
+
 /** Cílová ves: existuje, žije, patří cizímu rodu a rod ani ves nejsou v ochraně. */
 async function loadTarget(
   deps: PlanDeps,
   own: House,
   villageId: string,
   input: { today: number; now: Date },
-): Promise<
-  | string
-  | {
-      record: PlayerVillage['village'];
-      settlement: PlayerVillage['settlement'];
-      house: House;
-      cell: GridCell;
-      landscape: Landscape;
-      ambush: boolean;
-    }
-> {
+): Promise<string | LoadedTarget> {
   const record = await deps.villages.find(villageId);
   if (!record) return fail(CAMPAIGN_REASONS.asleep);
   const settlement = await deps.settlements.find(record.settlementId);
@@ -499,6 +522,45 @@ async function loadTarget(
     cell,
     landscape: settlementLandscape(settlement, deps.landscapes),
     ambush: war === null,
+  };
+}
+
+/**
+ * Cílová hlídka (patrols.md – Vojsko proti hlídce, bod 1): bod registru `key` stojí, patří domovské
+ * vsi plánu (`targetVillageId`) a mapě, kterou drží hráč; domovská ves a rod hlídky projdou týmž
+ * ověřením jako cílová ves (`loadTarget` – cizí živý rod mimo ochranu). Místo cíle = místo hlídky.
+ */
+async function loadPatrolTarget(
+  deps: PlanDeps,
+  own: House,
+  plan: CampaignPlan,
+  key: string,
+  input: { playerId: string; today: number; now: Date },
+): Promise<string | LoadedTarget> {
+  const point = (await deps.patrols?.byKey(key)) ?? null;
+  if (!point || point.homeVillageId !== plan.targetVillageId) {
+    return fail(CAMPAIGN_REASONS.noPatrol);
+  }
+  if ((await deps.settlements.holderAt(point.cell)) !== input.playerId) {
+    return fail(CAMPAIGN_REASONS.patrolOffMap);
+  }
+  if (point.houseId === own.id) return fail(CAMPAIGN_REASONS.ownPatrol);
+  const home = await loadTarget(deps, own, point.homeVillageId, input);
+  if (typeof home === 'string') return home;
+  // hlídka rodu, který ves už nedrží (výprava správce, předaná ves) – cíl je jen hlídka rodu vsi
+  if (home.house.id !== point.houseId) return fail(CAMPAIGN_REASONS.noPatrol);
+  return {
+    ...home,
+    patrol: {
+      spot: { cell: { x: point.cell.x, y: point.cell.y }, pos: { x: point.pos.x, z: point.pos.z } },
+      target: {
+        key: point.key,
+        journeyId: point.journeyId,
+        partyId: point.partyId,
+        houseId: point.houseId,
+        homeVillageId: point.homeVillageId,
+      },
+    },
   };
 }
 

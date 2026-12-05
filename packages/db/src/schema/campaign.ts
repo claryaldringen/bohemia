@@ -12,9 +12,9 @@ export const campaign = pgTable(
   'campaign',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    warId: uuid('war_id')
-      .notNull()
-      .references(() => war.id, { onDelete: 'cascade' }),
+    // tažení na hlídku bez běžící války null – válka vznikne až bojem (patrols.md – Vojsko proti
+    // hlídce, bod 3; plán 2026-12-05-patrols, Úloha 12b)
+    warId: uuid('war_id').references(() => war.id, { onDelete: 'cascade' }),
     playerId: text('player_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),

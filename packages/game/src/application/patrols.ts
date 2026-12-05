@@ -16,4 +16,9 @@ export interface PatrolRepository {
   onCells(cells: readonly GridCell[]): Promise<PatrolPoint[]>;
   /** Body hlídek vsi `villageId` (`homeVillageId`), podle klíče. */
   ofVillage(villageId: string): Promise<PatrolPoint[]>;
+  /**
+   * Bod hlídky podle klíče (`patrolKey`); hlídka, která už nestojí, null – cíl tažení (patrols.md –
+   * Vojsko proti hlídce; plán 2026-12-05-patrols, Úloha 12b).
+   */
+  byKey(key: string): Promise<PatrolPoint | null>;
 }

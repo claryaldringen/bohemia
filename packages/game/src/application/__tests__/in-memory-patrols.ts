@@ -25,6 +25,11 @@ export class InMemoryPatrols implements PatrolRepository {
     return Promise.resolve(this.where((p) => p.homeVillageId === villageId));
   }
 
+  byKey(key: string): Promise<PatrolPoint | null> {
+    const row = this.rows.get(key);
+    return Promise.resolve(row === undefined ? null : (JSON.parse(row) as PatrolPoint));
+  }
+
   private where(keep: (p: PatrolPoint) => boolean): PatrolPoint[] {
     return [...this.rows.keys()]
       .sort()

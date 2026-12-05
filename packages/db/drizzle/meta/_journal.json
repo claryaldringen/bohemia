@@ -414,6 +414,13 @@
       "when": 1796483375477,
       "tag": "0059_drop_settlement_toll",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796505303362,
+      "tag": "0060_campaign_patrol_war",
+      "breakpoints": true
     }
   ]
 }

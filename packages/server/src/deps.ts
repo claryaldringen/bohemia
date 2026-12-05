@@ -41,6 +41,9 @@ import {
   type CedeHooks,
   type GridCell,
   type LanguageGroup,
+  type PatrolFightDeps,
+  type WarDeps,
+  type WorldClock,
 } from '@bohemia/game';
 import type {
   ActivityRepository,
@@ -274,4 +277,34 @@ export function createGameDeps(
     locks: options.locks,
     queue: createWorldQueue(db),
   };
+}
+
+/**
+ * Vznik války útokem mimo web (`WarDeps` – `startWarByAttack`): rody, války, kronika, rozsudky pána,
+ * průchody a odvolání výjezdů na mapě protivníka (`recallJourneysAtWar`) v čase světa `world`.
+ */
+export function warDepsOf(deps: GameDeps, world: WorldClock): WarDeps {
+  return {
+    houses: deps.houses,
+    wars: deps.wars,
+    notices: deps.notices,
+    villages: deps.villages,
+    disputes: deps.disputes,
+    vassalages: deps.vassalages,
+    passages: deps.passages,
+    journeyRecall: {
+      houses: deps.houses,
+      settlements: deps.settlements,
+      journeys: deps.journeys,
+      world,
+    },
+  };
+}
+
+/**
+ * Doručení konce boje tažení s hlídkou (`StepCampaignsDeps.patrolFight`; patrols.md – Vojsko proti
+ * hlídce, body 3 a 4): ztráty jako záměr výpravy a útok, kterým vzniká válka.
+ */
+export function patrolFightDeps(deps: GameDeps, world: WorldClock): PatrolFightDeps {
+  return { journeys: deps.journeys, war: warDepsOf(deps, world) };
 }

@@ -24,6 +24,7 @@ import { InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryDisputes } from './in-memory-disputes';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryNotices } from './in-memory-notices';
+import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryVillages } from './in-memory-villages';
 import { InMemoryVassalages } from './in-memory-vassalages';
@@ -629,5 +630,74 @@ describe('vyslání tažení (launchCampaign)', () => {
     expect(home.people.some((p) => p.away !== undefined)).toBe(false);
     expect(home.storesKg).toBe(stores);
     expect(w.campaigns.rows.size).toBe(0);
+  });
+});
+
+describe('cíl hlídka (patrols.md – Vojsko proti hlídce; Úloha 12b)', () => {
+  /** Svět s registrem: hlídka Kněžic (rod pb) stojí na mapě `cell` (výchozí Lhota hráče pa). */
+  async function patrolWorld(
+    o: { cell?: { x: number; y: number }; own?: boolean } = {},
+  ): Promise<{ w: Awaited<ReturnType<typeof world>>; plan: CampaignPlan; key: string }> {
+    const w = await world();
+    const owner = (await w.houses.activeOf(o.own ? 'pa' : 'pb'))!;
+    const patrols = new InMemoryPatrols();
+    const point = {
+      ...testPatrol({
+        journeyId: 'j9',
+        homeVillageId: o.own ? w.ids.home : w.ids.target,
+        cell: o.cell ?? { x: 0, y: 0 },
+        feeCoins: 5,
+        groupId: 3,
+        pos: { x: 120, z: -60 },
+      }),
+      houseId: owner.id,
+      playerId: owner.playerId!,
+      partyId: 2,
+    };
+    await patrols.syncJourney('j9', [point]);
+    w.deps.patrols = patrols;
+    const plan = { ...w.plan, targetVillageId: point.homeVillageId, targetPatrolKey: point.key };
+    return { w, plan, key: point.key };
+  }
+
+  it('vojsko míří na místo hlídky, válka vyslání nezačne – vznikne až bojem', async () => {
+    const { w, plan, key } = await patrolWorld();
+    const result = await launchCampaign(w.deps, input(plan));
+    expect(result).toMatchObject({ ok: true, warId: null });
+    expect(w.wars.all).toHaveLength(0);
+    const state = (await w.campaigns.checkpoint('camp-1'))!.state;
+    const b = (await w.houses.activeOf('pb'))!;
+    expect(state.warId).toBeNull();
+    expect(state.target).toEqual({
+      villageId: w.ids.target,
+      name: 'Kněžice',
+      cell: { x: 0, y: 0 },
+      pos: { x: 120, z: -60 },
+      patrol: { key, journeyId: 'j9', partyId: 2, houseId: b.id, homeVillageId: w.ids.target },
+    });
+    expect(state.ambush).toBe(true);
+  });
+
+  it('s běžící válkou nese tažení tu válku a útok není přepadení', async () => {
+    const { w, plan } = await patrolWorld();
+    await declareWarBetween(w);
+    const result = await launchCampaign(w.deps, input(plan));
+    expect(result).toMatchObject({ ok: true, warId: w.wars.all[0]!.id });
+    expect((await w.campaigns.checkpoint('camp-1'))!.state.ambush).toBeFalsy();
+  });
+
+  it('hlídka, která nestojí, jiné vsi, na cizí mapě nebo vlastní cílem není', async () => {
+    const gone = await patrolWorld();
+    gone.w.deps.patrols = new InMemoryPatrols();
+    expect(await planCampaign(gone.w.deps, input(gone.plan))).toBe(CAMPAIGN_REASONS.noPatrol);
+    const other = await patrolWorld();
+    const wrongHome = { ...other.plan, targetVillageId: other.w.ids.foreign };
+    expect(await planCampaign(other.w.deps, input(wrongHome))).toBe(CAMPAIGN_REASONS.noPatrol);
+    // hlídka na mapě cílové vsi (rod pb) – mapu drží cizí rod
+    const away = await patrolWorld({ cell: { x: 1, y: 0 } });
+    expect(await planCampaign(away.w.deps, input(away.plan))).toBe(CAMPAIGN_REASONS.patrolOffMap);
+    const own = await patrolWorld({ own: true });
+    expect(await planCampaign(own.w.deps, input(own.plan))).toBe(CAMPAIGN_REASONS.ownPatrol);
+    expect(gone.w.campaigns.rows.size + away.w.campaigns.rows.size).toBe(0);
   });
 });

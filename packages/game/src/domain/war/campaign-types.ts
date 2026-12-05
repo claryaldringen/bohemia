@@ -251,7 +251,11 @@ export interface CampaignGuard {
 
 export interface CampaignState {
   id: string;
-  warId: string;
+  /**
+   * Válka, ve které tažení jde; tažení na hlídku bez běžící války null – válka vznikne až bojem
+   * (`CampaignAttack`; patrols.md – Vojsko proti hlídce, bod 3).
+   */
+  warId: string | null;
   /** Seed tažení – náhoda taktu jen z něj a čísla taktu (`tickRandom`). */
   seed: number;
   /** Poslední spočtený takt (stav na jeho konci). */

@@ -121,6 +121,15 @@ describe('createPatrolRepository', () => {
     expect(await patrols.ofVillage('v2')).toEqual([q]);
   });
 
+  it('byKey – bod podle klíče (cíl tažení), hlídka, která nestojí, null', async () => {
+    await journeys.create(state(ID, 'a', 'v1'), NOW);
+    const p1 = point(ID, 1, { x: 4, y: 1 });
+    await patrols.syncJourney(ID, [point(ID, 0, { x: 3, y: 1 }), p1]);
+    expect(await patrols.byKey(p1.key)).toEqual(p1);
+    await patrols.syncJourney(ID, []);
+    expect(await patrols.byKey(p1.key)).toBeNull();
+  });
+
   it('konec výpravy body smaže a skončená výprava nové nedostane', async () => {
     await journeys.create(state(ID, 'a', 'v1'), NOW);
     await patrols.syncJourney(ID, [point(ID, 0, { x: 3, y: 1 })]);

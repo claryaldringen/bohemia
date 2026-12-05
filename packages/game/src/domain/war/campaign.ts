@@ -150,7 +150,8 @@ import {
 /** Vstup nového tažení (vyslání – Ú6.6): muži stojí ve shromaždišti, skupiny podle `member.group`. */
 export interface NewCampaign {
   id: string;
-  warId: string;
+  /** Válka tažení; na hlídku bez běžící války null (`CampaignState.warId`). */
+  warId: string | null;
   seed: number;
   /** Takt vyslání – tažení se počítá od dalšího. */
   tick: number;

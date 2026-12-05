@@ -1,0 +1,1 @@
+ALTER TABLE "campaign" ALTER COLUMN "war_id" DROP NOT NULL;

@@ -454,7 +454,8 @@ v bodech všech výprav.
   (`patrolKey` – `${journeyId}:${groupId}`), `journeyId`, `homeVillageId`, `houseId`, `playerId`;
   `patrolPoints(s, spots)`.
 - **Port** `PatrolRepository` (`application/patrols.ts`): `syncJourney(journeyId, points)` nahradí
-  body výpravy, `onCells(cells)` a `ofVillage(villageId)` čtou body podle klíče. Kolo výjezdů
+  body výpravy, `onCells(cells)` a `ofVillage(villageId)` čtou body podle klíče, `byKey(key)` jeden
+  bod (cíl tažení – war.md – Vojsko proti hlídce). Kolo výjezdů
   (`stepJourneys`, `StepJourneysDeps.patrols`) po úspěšném `saveCheckpoint` zavolá `syncJourney`
   s body uloženého stavu – i prázdnými (rozkaz, odvolání, konec výpravy, zánik domovské vsi);
   s `patrols: null` registr nechá do dalšího uložení. Chyba registru = výsledek `failed`, bod je
@@ -478,7 +479,7 @@ v bodech všech výprav.
   null a `waiting`), `application/__tests__/step-journeys-patrol.test.ts` (uložený bod srovná
   registr, rozkaz smaže body, konec výpravy smaže body, chyba registru – `failed`; paměťový port
   `in-memory-patrols.ts`), `patrol-repository.db.test.ts` (srovnání nahradí, `onCells`, `ofVillage`,
-  `end` smaže a skončená výprava body nedostane, kaskáda při smazání výpravy).
+  `byKey`, `end` smaže a skončená výprava body nedostane, kaskáda při smazání výpravy).
 
 ### Setkání (Úloha 3 – `domain/war/patrol-encounter.ts`, `patrol-path.ts`)
 

@@ -1107,10 +1107,10 @@ výchozí návrh Clauda; tempo, rány, šíp a padlí z `WAR.pace`, `WAR.combat`
   bojuje pěšky, vlk koně nezraní; luk 80 trefí jelena víckrát než luk 10, vesničan nestřílí; šíp
   trefí druhého lovce u zvířete; `fightResult`).
 
-## Vojsko proti hlídce (plán 2026-12-05-patrols – Úloha 12a)
+## Vojsko proti hlídce (plán 2026-12-05-patrols – Úlohy 12a a 12b)
 
-patrols.md – Vojsko proti hlídce (návrh Clauda). Doména; vyslání, doručení a web jsou Úlohy 12b
-a 12c.
+patrols.md – Vojsko proti hlídce (návrh Clauda). Doména (12a), vyslání a doručení (12b); web je
+Úloha 12c.
 
 - **Cíl** – `CampaignState.target` je `CampaignTarget` (`CampaignVillage` + `patrol?`):
   `CampaignPatrolTarget { key, journeyId, partyId, houseId, homeVillageId }` – bod registru
@@ -1139,9 +1139,34 @@ army-losses }` – padlí `killed`, ranění ležící obránci, `turnHome` jen 
   (`CampaignAttack { defenderHouseId, day }` – válka koncem boje jako přepadení, `startWarByAttack`).
   Obojí i po ústupu (`withdrawn`). Výprava ztráty převezme – `docs/code/journey.md` – Vojsko proti
   hlídce. `CampaignOutbox` má pro doručení pole `journeyCommands?` a `attacks?` (plní Úloha 12b).
+- **Vyslání** (12b – `plan-campaign.ts`, `launch-campaign.ts`) – `CampaignPlan.targetPatrolKey`
+  (klíč bodu registru) s `targetVillageId` = domovská ves hlídky; `PlanDeps.patrols`
+  (`PatrolRepository.byKey`). `loadPatrolTarget`: bod stojí a patří té vsi (`noPatrol`), mapu
+  hlídky drží hráč (`settlements.holderAt` – `patrolOffMap`), rod hlídky není vlastní (`ownPatrol`),
+  domovská ves a rod jako cílová ves (`loadTarget` – živý cizí rod mimo ochranu, rod hlídky = rod
+  vsi); příbuzní (`kinInTarget`) podle mapy domovské vsi, cesta ze shromaždiště k místu hlídky
+  (`routeLeads`). `targetPlace` = `CampaignTarget` s `patrol`, `cell`/`pos` = místo hlídky.
+  `launchCampaign` na hlídku válku nezačne – tažení nese běžící válku (`wars.activeBetween`),
+  nebo `warId` null (`CampaignState.warId`, `LaunchResult.warId`; sloupec `campaign.war_id` bez
+  `NOT NULL` – migrace `0060_campaign_patrol_war`).
+- **Smyčka** (12b – `step-campaigns.ts`) – `StepCampaignsDeps.patrols` dostane jen tažení s cílem
+  hlídka a jen mapu cíle (`computeCampaign` filtruje políčka `onCells`); domovskou ves si takt
+  vyžádá sám (`MissingData`). `computeWithLoads` slučuje `journeyCommands` a `attacks` přes kola,
+  `stepOne` je dá do `CampaignOutbox` (bod se uloží hned). `deliverPatrolFight` po
+  `deliverOutbox` a před `clearOutbox` (i při doručení po pádu): ztráty `queueArmyLosses` –
+  `journeys.addIntent` za hráče výpravy s taktem boje, nebo prvním za jejím bodem; záměr se stejným
+  tělem od taktu boje (`intentsAfter`) se nezapíše podruhé, skončená výprava nic. Útoky
+  `startWarByAttack` rodem tažení (`state.houseId`, starší bod `houses.activeOf`) v den boje –
+  běžící válka jen střet. Porty `StepCampaignsDeps.patrolFight` (`PatrolFightDeps` – `journeys`,
+  `war`: `WarDeps`); bez nich se schránka zahodí. Worker: `patrols: gameDeps.patrols`
+  a `patrolFightDeps(gameDeps, world)` (`packages/server` – `warDepsOf`, odvolání výjezdů
+  `journeyRecall`).
 - **Testy** – `war/__tests__/patrol-campaign.test.ts` (vojsko u hlídky zahájí boj, po boji ztráty
   a útok, hlídka odešla → domů, tažení bez cíle hlídka se registru neptá, po kouscích = vcelku,
-  `applyArmyCasualty`).
+  `applyArmyCasualty`); `application/__tests__/launch-campaign.test.ts` – cíl hlídka (místo hlídky,
+  válka nezačne, s běžící válkou ji nese, odmítnutí); `step-campaigns-patrol.test.ts` (ztráty
+  a přepadení jednou i po pádu před smazáním schránky, výprava za taktem boje, registr jen mapy
+  cíle, tažení na ves se neptá); `patrol-repository.db.test.ts` (`byKey`).
 
 ## Bariéra dopočtu a dny nájezdu (Ú6.7)
 

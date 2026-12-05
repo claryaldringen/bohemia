@@ -39,6 +39,7 @@ import {
   createGameDeps,
   createPlayerLocks,
   currentWorld,
+  patrolFightDeps,
   worldDayOf,
 } from '@bohemia/server';
 import { readConfig, redactedUrl } from './config';
@@ -336,6 +337,8 @@ async function main(): Promise<void> {
     presence: createPresenceRepository(db),
     // poslední spočtený stav tažení napříč koly (docs/code/worker.md – Výkon – Tažení)
     memory: newCampaignMemory(),
+    // tažení na hlídku čte registr mapy cíle (docs/code/war.md – Vojsko proti hlídce)
+    patrols: gameDeps.patrols,
   };
   // výjezdy vojvody: zámek, mapy políček a vsi jako tažení, ale vlastní paměť – konec kola zapomene,
   // co mezi jeho id není, sdílená paměť by zahodila záznamy druhé smyčky (docs/code/journey.md)
@@ -357,7 +360,12 @@ async function main(): Promise<void> {
       // mezipaměť prázdných map pojme všechny mapy, které tažení a výjezdy čtou (docs/code/worker.md
       // – Výkon) – krajina mapy se skupinou se mezi koly negeneruje znovu, ať je skupin kolik chce
       campaignDeps.cells.reserve(cellsInNeed(campaignDeps.memory, journeyDeps.memory));
-      return stepCampaigns({ ...campaignDeps, world: currentWorld() }, input);
+      const world = currentWorld();
+      // konec boje s hlídkou: ztráty výpravě a válka útokem (docs/code/war.md – Vojsko proti hlídce)
+      return stepCampaigns(
+        { ...campaignDeps, world, patrolFight: patrolFightDeps(gameDeps, world) },
+        input,
+      );
     },
     journeys: (input) => stepJourneys({ ...journeyDeps, world: currentWorld() }, input),
     now: () => Date.now(),

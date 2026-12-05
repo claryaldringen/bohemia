@@ -66,5 +66,10 @@ export function createPatrolRepository(db: Database): PatrolRepository {
         .orderBy(asc(roadPatrol.key));
       return rows.map(toPoint);
     },
+
+    async byKey(key: string): Promise<PatrolPoint | null> {
+      const [row] = await db.select().from(roadPatrol).where(eq(roadPatrol.key, key));
+      return row ? toPoint(row) : null;
+    },
   };
 }

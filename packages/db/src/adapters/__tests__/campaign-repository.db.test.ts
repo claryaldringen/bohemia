@@ -102,6 +102,13 @@ describe('campaign repository', () => {
     expect(await campaigns.activeAgainst('v')).toEqual([]);
   });
 
+  it('tažení na hlídku bez běžící války – válka žádná (patrols.md – Vojsko proti hlídce)', async () => {
+    const patrol = state(100, { warId: null });
+    await campaigns.create(patrol, NOW);
+    expect((await campaigns.checkpoint(ID))?.state).toStrictEqual(patrol);
+    expect(await campaigns.active()).toEqual([ID]);
+  });
+
   it('tažení, ve kterém jdou muži vazala, je i jeho (panel Vojsko – Ú6.17)', async () => {
     // v bodu záleží jen na hráči muže – zbytek muže test nepotřebuje
     const member = (playerId: string): CampaignState['members'][number] =>

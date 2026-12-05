@@ -1,6 +1,7 @@
 import type { WorldClock } from '../domain/calendar';
 import { landscapeGist, type CellGist } from '../domain/world';
 import { isVillageExtinct } from '../domain/village/core/extinction';
+import { sameCell } from '../domain/village/people/world-grid';
 import { isVillageAbandoned } from '../domain/village/people/departure';
 import type { VillageState } from '../domain/village/types';
 import type { GridCell } from '../domain/village/people/world-grid';
@@ -31,8 +32,10 @@ import type {
   VillageCell,
 } from './campaigns';
 import { ledByEndedHouse } from './campaigns';
+import { startWarByAttack, type WarDeps } from './declare-war';
 import { answerPresence } from './defender-presence';
 import type { HouseRepository } from './houses';
+import type { JourneyRepository } from './journeys';
 import type { KnowledgeRepository } from './knowledge';
 import { gistOf, recordTravelReports, type TravelReportDeps } from './world-reports';
 import type { NoticeRepository } from './notices';
@@ -100,6 +103,22 @@ export interface StepCampaignsDeps {
    * počítá od kontrolního bodu, s ní od posledního spočteného stavu se stejným výsledkem.
    */
   memory?: CampaignMemory;
+  /**
+   * Registr hlídek – jen tažení s cílem hlídka a jen mapa cíle (patrols.md – Vojsko proti hlídce;
+   * plán 2026-12-05-patrols, Úloha 12b). Bez něj takt tažení na hlídku čeká na registr.
+   */
+  patrols?: Pick<PatrolRepository, 'onCells'>;
+  /**
+   * Doručení konce boje s hlídkou (Úloha 12b): ztráty jako záměr výpravy (`journeys`) a útok, kterým
+   * vzniká válka (`war` – `startWarByAttack`). Bez něj se ze schránky zahodí.
+   */
+  patrolFight?: PatrolFightDeps;
+}
+
+/** Porty doručení konce boje s hlídkou (`StepCampaignsDeps.patrolFight`). */
+export interface PatrolFightDeps {
+  journeys: Pick<JourneyRepository, 'checkpoint' | 'intentsAfter' | 'addIntent'>;
+  war: WarDeps;
 }
 
 /**
@@ -389,6 +408,7 @@ async function stepOne(
   const from = checkpoint.state;
   if (checkpoint.outbox) {
     await deliverOutbox(deps, checkpoint.outbox, from);
+    await deliverPatrolFight(deps, checkpoint.outbox, from, nowMs);
     await deps.campaigns.clearOutbox(campaignId, from.tick);
     // zápis bodu mění jeho verzi – další kolo ho přečte celý
     deps.memory?.points.delete(campaignId);
@@ -408,12 +428,20 @@ async function stepOne(
   if (step.state.tick === from.tick) return 'waiting';
 
   const knowledge = await leaderKnowledge(deps, step.state, step.knowledge);
+  const journeyCommands = step.journeyCommands ?? [];
+  const attacks = step.attacks ?? [];
   const outbox: CampaignOutbox | null =
-    step.villageEvents.length > 0 || step.notices.length > 0 || knowledge.length > 0
+    step.villageEvents.length > 0 ||
+    step.notices.length > 0 ||
+    knowledge.length > 0 ||
+    journeyCommands.length > 0 ||
+    attacks.length > 0
       ? {
           villageEvents: step.villageEvents,
           notices: step.notices,
           ...(knowledge.length > 0 ? { knowledge } : {}),
+          ...(journeyCommands.length > 0 ? { journeyCommands } : {}),
+          ...(attacks.length > 0 ? { attacks } : {}),
         }
       : null;
   // tažení čeká na ves (bariéra Ú6.7) – bod se uloží hned, ať mez vsi povyroste a ves smí
@@ -447,6 +475,7 @@ async function stepOne(
   await endPassages(deps, step.state, nowMs);
   if (outbox) {
     await deliverOutbox(deps, outbox, step.state);
+    await deliverPatrolFight(deps, outbox, step.state, nowMs);
     await deps.campaigns.clearOutbox(campaignId, step.state.tick);
   }
   await answerPresence(deps, { campaignId, state: step.state, intents });
@@ -498,14 +527,22 @@ export async function gistsOfKnown(
 export async function computeCampaign(
   deps: Pick<
     StepCampaignsDeps,
-    'cells' | 'villages' | 'world' | 'watchers' | 'alarmOwners' | 'memory'
+    'cells' | 'villages' | 'world' | 'watchers' | 'alarmOwners' | 'memory' | 'patrols'
   >,
   state: CampaignState,
   toTick: number,
   intents: readonly CampaignIntent[],
 ): Promise<CampaignStep> {
+  // registr hlídek jen tažení na hlídku a jen mapa cíle (Rozhodnutí plánu 9 – jiná vojska hlídky
+  // nevidí); domovskou ves hlídky si takt vyžádá sám (`patrolDefenders` – `MissingData`)
+  const target = state.target;
+  const { patrols: port, ...rest } = deps;
+  const patrols: Pick<PatrolRepository, 'onCells'> | null =
+    target.patrol && port
+      ? { onCells: (cells) => port.onCells(cells.filter((c) => sameCell(c, target.cell))) }
+      : null;
   return computeWithLoads(
-    deps,
+    patrols ? { ...rest, patrols } : rest,
     state,
     (current, world) => stepCampaign(current, toTick, intents, world, { pauseOnAsk: true }),
     { archivedFinal: true, toTick },
@@ -527,7 +564,8 @@ export type LoadingDeps = Pick<
   memory?: CampaignMemory<unknown>;
   /**
    * Registr hlídek – svět výjezdu dá hlídky map, na které se takt ptá (`patrolsOn`; plán
-   * 2026-12-05-patrols, Úloha 11). Tažení ho nemá – hlídky nevidí (Rozhodnutí plánu 9).
+   * 2026-12-05-patrols, Úloha 11). Tažení jen s cílem hlídka a jen mapu cíle (`computeCampaign`,
+   * Úloha 12b) – jiná vojska hlídky nevidí (Rozhodnutí plánu 9).
    */
   patrols?: Pick<PatrolRepository, 'onCells'>;
 };
@@ -682,6 +720,8 @@ export async function computeWithLoads<S extends { id: string; playerId: string 
     result.villageEvents.push(...next.villageEvents);
     result.notices.push(...next.notices);
     if (next.knowledge) (result.knowledge ??= []).push(...next.knowledge);
+    if (next.journeyCommands) (result.journeyCommands ??= []).push(...next.journeyCommands);
+    if (next.attacks) (result.attacks ??= []).push(...next.attacks);
     result.waiting = next.waiting;
     // dotaz na přítomnost (`waiting.presence`) nic nenačítá – kolo končí
     if (!next.waiting || next.waiting.presence || round === MAX_LOADS) break;
@@ -832,6 +872,68 @@ export async function deliverOutbox(
   }
   for (const k of outbox.knowledge ?? []) await deps.knowledge?.merge(k.houseId, k.cell, k.seen);
   await deliverTravelReports(deps, outbox.knowledge ?? []);
+}
+
+/**
+ * Konec boje s hlídkou ze schránky bodu tažení (patrols.md – Vojsko proti hlídce, body 3 a 4; plán
+ * 2026-12-05-patrols, Úloha 12b) – po událostech do vsí, před smazáním schránky:
+ * - **ztráty** (`journeyCommands`) jako záměr výpravy za jejího hráče, s taktem boje; výprava,
+ *   která už takt spočetla (bod je za ním), ho dostane v prvním taktu za bodem. Záměr se stejným
+ *   tělem od taktu boje už zapsaný (doručení po pádu) se nezapíše znovu – raněný by dostal rány
+ *   dvakrát. Skončená výprava nic.
+ * - **útok** (`attacks`) – `startWarByAttack` rodem tažení (u bodu bez `houseId` aktivní rod hráče)
+ *   v den boje; běží-li válka, jen střet (opakované doručení tak válku nezdvojí). Napřed ztráty –
+ *   odvolání výjezdů při vzniku války (`recallJourneys`) přijde po nich.
+ */
+async function deliverPatrolFight(
+  deps: Pick<StepCampaignsDeps, 'patrolFight' | 'houses'>,
+  outbox: CampaignOutbox,
+  state: CampaignState,
+  nowMs: number,
+): Promise<void> {
+  const fight = deps.patrolFight;
+  if (!fight) return;
+  for (const command of outbox.journeyCommands ?? []) {
+    await queueArmyLosses(fight.journeys, command);
+  }
+  const attacks = outbox.attacks ?? [];
+  if (attacks.length === 0) return;
+  const attackerId = state.houseId ?? (await deps.houses?.activeOf(state.playerId))?.id;
+  if (attackerId === undefined) return;
+  for (const attack of attacks) {
+    // chráněný nebo zaniklý rod – válka nevznikne, boj už proběhl (vyslání ochranu ověřilo)
+    await startWarByAttack(fight.war, {
+      attackerId,
+      defenderId: attack.defenderHouseId,
+      now: new Date(nowMs),
+      today: attack.day,
+    });
+  }
+}
+
+/** Kolikrát se zkusí zapsat ztráty výpravě, které mezitím posunul bod souběžný worker. */
+const LOSSES_TRIES = 3;
+
+/** Ztráty hlídky jako záměr výpravy (`deliverPatrolFight`), nejvýš jednou. */
+async function queueArmyLosses(
+  journeys: PatrolFightDeps['journeys'],
+  command: NonNullable<CampaignOutbox['journeyCommands']>[number],
+): Promise<void> {
+  const body = JSON.stringify(command.body);
+  const earlier = await journeys.intentsAfter(command.journeyId, command.tick - 1);
+  if (earlier.some((i) => i.body.kind === 'army-losses' && JSON.stringify(i.body) === body)) {
+    return;
+  }
+  for (let attempt = 0; attempt < LOSSES_TRIES; attempt++) {
+    const point = await journeys.checkpoint(command.journeyId);
+    if (!point || point.state.phase === 'done') return;
+    const queued = await journeys.addIntent(command.journeyId, {
+      tick: Math.max(command.tick, point.state.tick + 1),
+      byPlayer: point.state.playerId,
+      body: command.body,
+    });
+    if (queued) return;
+  }
 }
 
 /**

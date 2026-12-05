@@ -36,8 +36,9 @@ export interface LaunchDeps extends PlanDeps, WarDeps {
   newId: () => string;
 }
 
+/** `warId` null – tažení na hlídku bez běžící války (válka vznikne bojem). */
 export type LaunchResult =
-  { ok: true; campaignId: string; warId: string } | { ok: false; reason: string };
+  { ok: true; campaignId: string; warId: string | null } | { ok: false; reason: string };
 
 const CHANGED = 'Ves se mezitím změnila, zkus to znovu.';
 
@@ -45,7 +46,9 @@ const CHANGED = 'Ves se mezitím změnila, zkus to znovu.';
  * Hráč vyšle tažení: ověří plán (volající drží zámek hráče – web `guardedAction`, ve vsích i worker
  * jinak mění stav), přepadení bez opovědi rozpoutá válku
  * (`startWarByAttack`), pošle muže pryč, odečte jídlo a založí tažení. Selže-li uložení vsi,
- * muži a jídlo se vrátí (válka, která už začala, zůstává).
+ * muži a jídlo se vrátí (válka, která už začala, zůstává). Na hlídku (`plan.targetPatrolKey`)
+ * válka vyslání nezačne – vznikne až bojem (patrols.md – Vojsko proti hlídce, bod 3; doručí ji
+ * `stepCampaigns`), tažení nese běžící válku, nebo žádnou.
  */
 export async function launchCampaign(
   deps: LaunchDeps,
@@ -53,12 +56,18 @@ export async function launchCampaign(
 ): Promise<LaunchResult> {
   const prepared = await prepareCampaign(deps, input);
   if (typeof prepared === 'string') return { ok: false, reason: prepared };
-  const war = await startWarByAttack(deps, {
-    attackerId: prepared.house.id,
-    defenderId: prepared.target.house.id,
-    now: input.now,
-    today: input.today,
-  });
+  const war = prepared.targetPlace.patrol
+    ? {
+        ok: true as const,
+        warId:
+          (await deps.wars.activeBetween(prepared.house.id, prepared.target.house.id))?.id ?? null,
+      }
+    : await startWarByAttack(deps, {
+        attackerId: prepared.house.id,
+        defenderId: prepared.target.house.id,
+        now: input.now,
+        today: input.today,
+      });
   if (!war.ok) return { ok: false, reason: war.reason };
   const campaignId = deps.newId();
   const done: PreparedVillage[] = [];
