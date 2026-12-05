@@ -238,14 +238,21 @@ export function TollRow({
       data-testid={delta > 0 ? 'toll-up' : 'toll-down'}
       aria-label={label}
       disabled={off || busy || !onSetToll || denied !== null || (delta < 0 && toll.coins <= 0)}
-      onClick={(e) => set(delta * (e.shiftKey ? 10 : 1))}
-      className="hud-inset h-6 w-6 rounded text-sm font-bold leading-none disabled:cursor-not-allowed disabled:opacity-45 disabled:grayscale"
+      onClick={(e) => {
+        set(delta * (e.shiftKey ? 10 : 1));
+        // fokus po kliknutí by držel popisek otevřený nad letošními čísly
+        e.currentTarget.blur();
+      }}
+      className="hud-icon-button flex h-6 w-6 items-center justify-center text-[#f3dfb0]"
     >
-      {delta > 0 ? '▲' : '▼'}
+      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" fill="currentColor">
+        <path d={delta > 0 ? 'M5 1 9 8H1Z' : 'M5 9 1 2h8Z'} />
+      </svg>
     </button>
   );
   return (
     <div className={ROW}>
+      {arrow(-1, 'Snížit mýto')}
       <Tooltip
         content={
           off ? (
@@ -259,8 +266,7 @@ export function TollRow({
         denied={denied}
         placement="above"
       >
-        <span className="flex items-center gap-1" tabIndex={0}>
-          {arrow(-1, 'Snížit mýto')}
+        <span className="flex shrink-0 items-center gap-1 whitespace-nowrap" tabIndex={0}>
           <img
             src="/icons/resources/myto.png"
             alt=""
@@ -271,9 +277,9 @@ export function TollRow({
           <span data-testid="toll-coins" className="text-sm font-semibold tabular-nums">
             {toll.coins}
           </span>
-          {arrow(1, 'Zvýšit mýto')}
         </span>
       </Tooltip>
+      {arrow(1, 'Zvýšit mýto')}
       <Stat icon="cart" name="Letos zaplatily mýto (karavany)" testId="toll-paid">
         {toll.paid}
       </Stat>

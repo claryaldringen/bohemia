@@ -288,7 +288,9 @@ export class SelectionHighlight {
     const lines = targetOutline(village, target, logPiles);
     this.lines = lines;
     if (lines.length === 0) return;
-    const segments = lines.flatMap((line) => stripSegments(line, false, 0.35, 1.5));
+    // úzký most a molo dostanou tenčí obrys, ať neleží přes celou mostovku
+    const ringWidth = target.kind === 'bridge' || target.kind === 'pier' ? 0.2 : 0.35;
+    const segments = lines.flatMap((line) => stripSegments(line, false, ringWidth, 1.5));
     const mesh = createStripMesh(this.scene, 'selection-ring', segments, this.height, 0.15);
     mesh.material = this.material;
     mesh.receiveShadows = false;

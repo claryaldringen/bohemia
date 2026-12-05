@@ -24,6 +24,9 @@ const STONE = {
   parapet: [0.66, 0.64, 0.59],
   arch: [0.52, 0.5, 0.46],
   pier: [0.47, 0.45, 0.42],
+  /** Klenák a boky oblouku – světlejší než výplň, ať je oblouk vidět. */
+  voussoir: [0.74, 0.71, 0.64],
+  cutwater: [0.55, 0.53, 0.49],
 } as const satisfies Record<string, Rgb>;
 
 /** Mostovka nad hladinou (m) – člun pod ní proplouvá (návrh Clauda, jen scéna). */
@@ -36,6 +39,11 @@ const PILE_SPACING_M = 4;
 const ARCH_SPAN_M = 8;
 /** Délka pilíře podél mostu (m). */
 const PIER_LENGTH_M = 1.6;
+/** Délka nájezdu na každém konci mostu (m) – mostovka sbíhá až na suchý terén. */
+const RAMP_M = 3;
+/** Pilota dřevěného mostu a kůl zábradlí (m) – dost silné, ať jsou vidět z výšky. */
+const PILE_SIZE_M = 0.42;
+const RAIL_POST_SIZE_M = 0.22;
 /** Hranice průběhu stavby, od které je vidět nosníky / klenby a mostovka. */
 export const BRIDGE_BEAMS_FROM = 1 / 3;
 export const BRIDGE_DECK_FROM = 2 / 3;
@@ -187,6 +195,46 @@ function addSlab(
   }
 }
 
+/** Barva zesvětlená / ztmavená o `k` (kvádry kamene se liší odstínem). */
+function shade(color: Rgb, k: number): Rgb {
+  return [color[0] * k, color[1] * k, color[2] * k];
+}
+
+/** Nájezdy na obou koncích hotové mostovky: sbíhají z konce mostu k terénu za ním. */
+function addRamps(
+  out: ColoredGeometry,
+  f: Frame,
+  profile: BridgeProfile,
+  height: HeightFn,
+  thickness: number,
+  color: Rgb,
+  stone: boolean,
+): void {
+  const r = RAMP_M / f.length;
+  const parts = 3;
+  for (const dir of [-1, 1] as const) {
+    const t0 = dir < 0 ? 0 : 1;
+    const [ex, ez] = pointAt(f, t0 + dir * r);
+    const yEnd = Math.max(height(ex, ez) + 0.02, 0);
+    const yStart = profile.at(t0);
+    for (let i = 0; i < parts; i++) {
+      const u0 = i / parts;
+      const u1 = (i + 1) / parts;
+      const [x0, z0] = pointAt(f, t0 + dir * r * u0);
+      const [x1, z1] = pointAt(f, t0 + dir * r * u1);
+      const k = stone && i % 2 === 1 ? 0.93 : 1;
+      addSlab(
+        out,
+        [x0, yStart + (yEnd - yStart) * u0, z0],
+        [x1, yStart + (yEnd - yStart) * u1, z1],
+        BRIDGE_DECK_WIDTH_M,
+        thickness + 0.3,
+        shade(color, k),
+      );
+    }
+  }
+}
+
 /** Čtyřboký sloup (pilota, kůl zábradlí) od `bottom` po `top`. */
 function addPost(
   out: ColoredGeometry,
@@ -239,9 +287,10 @@ function woodBridge(
     for (let r = 0; r < rows; r++) {
       const t = r / (rows - 1);
       for (const side of [-1, 1]) {
-        const [x, z] = pointAt(f, t, side * (half - 0.35));
+        // piloty stojí i těsně vně mostovky, ať jsou vidět z výšky
+        const [x, z] = pointAt(f, t, side * (half + 0.05));
         const bottom = Math.min(height(x, z), profile.level) - 0.6;
-        addPost(out, x, z, bottom, profile.at(t) - 0.2, 0.28, WOOD.post);
+        addPost(out, x, z, bottom, profile.at(t) - 0.1, PILE_SIZE_M, WOOD.post);
       }
     }
   }
@@ -283,30 +332,34 @@ function woodBridge(
         [x1, profile.at(t1), z1],
         BRIDGE_DECK_WIDTH_M,
         0.14,
-        WOOD.plank,
+        s % 2 === 0 ? WOOD.plank : shade(WOOD.plank, 0.88),
       );
     }
+    addRamps(out, f, profile, height, 0.14, WOOD.plank, false);
   }
   if (stage.rails && stage.deck) {
     for (const side of [-1, 1]) {
       for (let s = 0; s <= segs; s++) {
         const t = s / segs;
         const [x, z] = pointAt(f, t, side * (half - 0.1));
-        if (s % 2 === 0) addPost(out, x, z, profile.at(t), profile.at(t) + 1, 0.12, WOOD.post);
+        if (s % 2 === 0)
+          addPost(out, x, z, profile.at(t), profile.at(t) + 1.1, RAIL_POST_SIZE_M, WOOD.post);
       }
       for (let s = 0; s < segs; s++) {
         const t0 = s / segs;
         const t1 = (s + 1) / segs;
         const [x0, z0] = pointAt(f, t0, side * (half - 0.1));
         const [x1, z1] = pointAt(f, t1, side * (half - 0.1));
-        addSlab(
-          out,
-          [x0, profile.at(t0) + 1, z0],
-          [x1, profile.at(t1) + 1, z1],
-          0.1,
-          0.1,
-          WOOD.rail,
-        );
+        for (const h of [1.05, 0.55]) {
+          addSlab(
+            out,
+            [x0, profile.at(t0) + h, z0],
+            [x1, profile.at(t1) + h, z1],
+            0.16,
+            0.14,
+            WOOD.rail,
+          );
+        }
       }
     }
   }
@@ -343,6 +396,23 @@ function stoneBridge(
         angle,
         STONE.pier,
       );
+      // rozrážeče ledu a vody – hranol natočený o 45° na obou bocích pilíře
+      if (k > 0 && k < arches) {
+        for (const side of [-1, 1]) {
+          const [cx, cz] = pointAt(f, t, side * (half + 0.2));
+          addBox(
+            out,
+            cx,
+            (bottom + top) / 2 - 0.2,
+            cz,
+            1.3,
+            Math.max(0.2, top - bottom - 0.4),
+            1.3,
+            angle + Math.PI / 4,
+            STONE.cutwater,
+          );
+        }
+      }
     }
   }
   const slice = 0.6;
@@ -371,8 +441,23 @@ function stoneBridge(
           deckBottom - archTop,
           (span / n) * 1.02,
           angle,
-          STONE.arch,
+          shade(STONE.arch, i % 2 === 0 ? 1 : 0.92),
         );
+        // kamenný věnec oblouku na obou čelech – střídavě světlé a tmavé klenáky
+        for (const side of [-1, 1]) {
+          const [vx, vz] = pointAt(f, t, side * (half + 0.05));
+          addBox(
+            out,
+            vx,
+            archTop - 0.1,
+            vz,
+            0.3,
+            0.5,
+            (span / n) * 1.02,
+            angle,
+            shade(STONE.voussoir, i % 2 === 0 ? 1 : 0.82),
+          );
+        }
       }
     }
   }
@@ -389,9 +474,10 @@ function stoneBridge(
         [x1, profile.at(t1), z1],
         BRIDGE_DECK_WIDTH_M,
         deckThick,
-        STONE.deck,
+        s % 2 === 0 ? STONE.deck : shade(STONE.deck, 0.9),
       );
     }
+    addRamps(out, f, profile, height, deckThick, STONE.deck, true);
   }
   if (stage.rails && stage.deck) {
     for (const side of [-1, 1]) {
@@ -406,7 +492,7 @@ function stoneBridge(
           [x1, profile.at(t1) + 0.9, z1],
           0.4,
           0.9,
-          STONE.parapet,
+          s % 2 === 0 ? STONE.parapet : shade(STONE.parapet, 0.88),
         );
       }
     }

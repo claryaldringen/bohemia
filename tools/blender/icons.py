@@ -6644,7 +6644,7 @@ def icon_myto():
     for x, y in ((-0.35, -0.15), (0.2, 0.2), (0.25, -0.25)):
         blob(sacks, ((x, y, 1.05), (0, 0, 0)), (0.3, 0.26, 0.24), 12, 8)
     sack = to_obj(sacks, "sacks", mat("sacks", (0.72, 0.62, 0.42), 0.95, noise=30))
-    coin = move(denar_objs(random.Random(8)), loc=(0.55, -1.15, 0.75), rot=(math.radians(82), 0, math.radians(-18)), scale=0.62)
+    coin = move(denar_objs(random.Random(8)), loc=(0.35, -1.25, 0.95), rot=(math.radians(82), 0, math.radians(-18)), scale=1.0)
     hud_light(az=-45, el=42, strength=3.4)
     sun(az=60, el=12, strength=1.1, color=(0.8, 0.88, 1.0))
     camera(world_points([cart, sack] + coin), az=-28, el=22, margin=1.02)
