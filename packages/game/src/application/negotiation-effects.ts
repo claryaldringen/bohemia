@@ -10,7 +10,7 @@ import {
   termLinesOf,
   type TermItem,
 } from '../domain/negotiation';
-import { stoneOf, wineOf } from '../domain/vassalage/macro';
+import { coinsOf, goldOf, ironBarsOf, stoneOf, wineOf } from '../domain/vassalage/macro';
 import { AID_REASONS, checkAidLine, type AidLine } from '../domain/vassalage/loan';
 import {
   checkTermLine,
@@ -225,6 +225,9 @@ const NEGOTIATION_EFFECTS: { [K in TermItem['kind']]: NegotiationEffect<K> } = {
           logs: item.bundle.logs,
           stoneM3: stoneOf(item.bundle),
           wineL: wineOf(item.bundle),
+          coins: coinsOf(item.bundle),
+          goldG: goldOf(item.bundle),
+          ironBarsKg: ironBarsOf(item.bundle),
         },
         schedule: item.schedule,
         sinceAt: ctx.now,

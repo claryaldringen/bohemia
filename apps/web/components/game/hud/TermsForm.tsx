@@ -335,6 +335,9 @@ function goodsOf(bundle: MacroBundle): MacroGoods {
     logs: bundle.logs,
     stoneM3: bundle.stoneM3,
     wineL: bundle.wineL,
+    coins: bundle.coins,
+    goldG: bundle.goldG,
+    ironBarsKg: bundle.ironBarsKg,
   };
 }
 

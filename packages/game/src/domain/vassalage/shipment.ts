@@ -26,7 +26,16 @@ import type {
 } from '../village/types';
 import { addLogs, takeLogs, woodLogs } from '../village/forest/wood';
 import { OPPOSITE } from '../village/people/world-grid';
-import { stoneOf, wineOf, type MacroBundle, type MacroGoods } from './macro';
+import {
+  coinsOf,
+  goldOf,
+  ironBarsOf,
+  stoneOf,
+  wineOf,
+  type MacroBundle,
+  type MacroGoods,
+} from './macro';
+import { addGood, villageGoodStock } from '../village/trade/trade';
 import { VASSALAGE } from './rules-vassalage';
 import { tradeHomeBoats } from '../village/trade/market-trip';
 import { BOATS } from '../village/rules/rules-boats';
@@ -64,6 +73,9 @@ function manifestOf(bundle: MacroBundle): ShipmentManifest {
     logs: bundle.logs,
     ...(stoneOf(bundle) > 0 ? { stoneM3: stoneOf(bundle) } : {}),
     ...(wineOf(bundle) > 0 ? { wineL: wineOf(bundle) } : {}),
+    ...(coinsOf(bundle) > 0 ? { coins: coinsOf(bundle) } : {}),
+    ...(goldOf(bundle) > 0 ? { goldG: goldOf(bundle) } : {}),
+    ...(ironBarsOf(bundle) > 0 ? { ironBarsKg: ironBarsOf(bundle) } : {}),
     cattle: { ...bundle.cattle },
     horses: bundle.horses,
     people: { ...bundle.people },
@@ -78,6 +90,9 @@ function manifestOfBody(body: ShipmentBody): ShipmentManifest {
     logs: body.logs,
     ...((body.stoneM3 ?? 0) > 0 ? { stoneM3: body.stoneM3 } : {}),
     ...((body.wineL ?? 0) > 0 ? { wineL: body.wineL } : {}),
+    ...((body.coins ?? 0) > 0 ? { coins: body.coins } : {}),
+    ...((body.goldG ?? 0) > 0 ? { goldG: body.goldG } : {}),
+    ...((body.ironBarsKg ?? 0) > 0 ? { ironBarsKg: body.ironBarsKg } : {}),
     cattle: { ...body.cattle },
     horses: body.horses.length,
     people: {
@@ -91,7 +106,9 @@ function manifestOfBody(body: ShipmentBody): ShipmentManifest {
 /** Nosiči a honáci zásilky (jako v dopravě `transportLimit`): 25 kg na nosiče, kláda dva nosiči. */
 function carriers(bundle: MacroBundle): number {
   const t = VASSALAGE.transport;
-  const kg = Math.ceil((bundle.grainKg + bundle.hayKg + wineOf(bundle)) / t.porterKg - EPSILON);
+  const kg = Math.ceil(
+    (bundle.grainKg + bundle.hayKg + wineOf(bundle) + ironBarsOf(bundle)) / t.porterKg - EPSILON,
+  );
   const logs = bundle.logs * t.logCarriers;
   // kámen jede vozem: na každý započatý náklad největšího vozu vozka a pomocník (`cartCrew`)
   const stoneLoads = Math.ceil(
@@ -112,6 +129,9 @@ function sceneGoods(bundle: MacroBundle): TradeGoods {
   if (bundle.logs > 0) out.logs = bundle.logs;
   if (stoneOf(bundle) > 0) out.stone = stoneOf(bundle);
   if (wineOf(bundle) > 0) out.wine = wineOf(bundle);
+  if (coinsOf(bundle) > 0) out.coins = coinsOf(bundle);
+  if (goldOf(bundle) > 0) out.gold = goldOf(bundle);
+  if (ironBarsOf(bundle) > 0) out.ironBars = ironBarsOf(bundle);
   for (const g of CATTLE_GOODS) if (bundle.cattle[g] > 0) out[g] = bundle.cattle[g];
   return out;
 }
@@ -129,6 +149,9 @@ function shortage(state: VillageState, day: number, bundle: MacroBundle): string
     bundle.logs,
     stoneOf(bundle),
     wineOf(bundle),
+    coinsOf(bundle),
+    goldOf(bundle),
+    ironBarsOf(bundle),
     bundle.horses,
     bundle.people.families,
     bundle.people.men,
@@ -140,11 +163,19 @@ function shortage(state: VillageState, day: number, bundle: MacroBundle): string
   if (bundle.logs !== Math.floor(bundle.logs)) return 'Klády se vezou po celých kusech.';
   if (stoneOf(bundle) !== Math.floor(stoneOf(bundle))) return 'Kámen se vozí po celých m³.';
   if (wineOf(bundle) !== Math.floor(wineOf(bundle))) return 'Víno se vozí po celých litrech.';
+  if (coinsOf(bundle) !== Math.floor(coinsOf(bundle))) return 'Mince se vozí po celých kusech.';
+  if (goldOf(bundle) !== Math.floor(goldOf(bundle))) return 'Zlato se vozí po celých gramech.';
   if (bundle.grainKg > state.storesKg + EPSILON) return 'Ves tolik obilí nemá.';
   if (bundle.hayKg > villageHayKg(state) + EPSILON) return 'Ves tolik sena nemá.';
   if (bundle.logs > woodLogs(state) + EPSILON) return 'Ves tolik klád nemá.';
   if (stoneOf(bundle) > stoneOnHand(state) + EPSILON) return 'Ves tolik kamene nemá.';
   if (wineOf(bundle) > (state.wineL ?? 0) + EPSILON) return 'Ves tolik vína nemá.';
+  if (coinsOf(bundle) > villageGoodStock(state, 'coins', day)) return 'Ves tolik mincí nemá.';
+  if (goldOf(bundle) > villageGoodStock(state, 'gold', day) + EPSILON)
+    return 'Ves tolik zlata nemá.';
+  if (ironBarsOf(bundle) > villageGoodStock(state, 'ironBars', day) + EPSILON) {
+    return 'Ves tolik hřiven nemá.';
+  }
   for (const good of CATTLE_GOODS) {
     if (bundle.cattle[good] > haveCattle(state, good, day)) return 'Ves tolik dobytka nedá.';
   }
@@ -171,6 +202,7 @@ function boatKg(bundle: MacroBundle): number | null {
     bundle.grainKg +
     bundle.hayKg +
     wineOf(bundle) +
+    ironBarsOf(bundle) +
     bundle.logs * t.logKg +
     stoneOf(bundle) * t.stoneKgPerM3
   );
@@ -217,6 +249,9 @@ function overTransport(limit: MacroGoods, bundle: MacroBundle): string | null {
   if (bundle.grainKg > limit.grainKg + EPSILON) return 'Obilí je víc, než ves unese.';
   if (bundle.hayKg > limit.hayKg + EPSILON) return 'Sena je víc, než ves unese.';
   if (wineOf(bundle) > limit.wineL + EPSILON) return 'Vína je víc, než ves unese.';
+  if (ironBarsOf(bundle) > ironBarsOf(limit) + EPSILON) return 'Hřiven je víc, než ves unese.';
+  if (coinsOf(bundle) > coinsOf(limit)) return 'Mincí je víc, než ves odnese.';
+  if (goldOf(bundle) > goldOf(limit)) return 'Zlata je víc, než ves odnese.';
   if (bundle.logs > limit.logs) return 'Klád je víc, než ves odveze.';
   if (stoneOf(bundle) > limit.stoneM3) return 'Kamene je víc, než ves odveze.';
   if (CATTLE_GOODS.some((g) => bundle.cattle[g] > limit.cattle[g])) {
@@ -280,6 +315,9 @@ export function dispatchShipment(
   if (bundle.logs > 0) takeLogs(next, bundle.logs);
   if (stoneOf(bundle) > 0) takeStone(next, stoneOf(bundle), logArrivalPoint(next));
   if (wineOf(bundle) > 0) next.wineL = Math.max(0, (next.wineL ?? 0) - wineOf(bundle));
+  if (coinsOf(bundle) > 0) addGood(next, 'coins', -coinsOf(bundle), day);
+  if (goldOf(bundle) > 0) addGood(next, 'gold', -goldOf(bundle), day);
+  if (ironBarsOf(bundle) > 0) addGood(next, 'ironBars', -ironBarsOf(bundle), day);
   for (const good of CATTLE_GOODS) removeCattle(next, good, bundle.cattle[good], day);
   // koně: kdo je v prodeji, v pořadí druhů (hříbata, klisny, jezdečtí koně)
   const horses: TradedHorse[] = [];
@@ -353,6 +391,9 @@ export function dispatchShipment(
     logs: bundle.logs,
     ...(stoneOf(bundle) > 0 ? { stoneM3: stoneOf(bundle) } : {}),
     ...(wineOf(bundle) > 0 ? { wineL: wineOf(bundle) } : {}),
+    ...(coinsOf(bundle) > 0 ? { coins: coinsOf(bundle) } : {}),
+    ...(goldOf(bundle) > 0 ? { goldG: goldOf(bundle) } : {}),
+    ...(ironBarsOf(bundle) > 0 ? { ironBarsKg: ironBarsOf(bundle) } : {}),
     cattle: { ...bundle.cattle },
     horses,
     groups: groups.map((g) => ({ kind: g.kind, people: structuredClone(g.people) })),
@@ -380,6 +421,9 @@ export function receiveShipment(
   addLogs(state, body.logs, null);
   addStone(state, body.stoneM3 ?? 0, null);
   if ((body.wineL ?? 0) > 0) state.wineL = (state.wineL ?? 0) + (body.wineL ?? 0);
+  if ((body.coins ?? 0) > 0) addGood(state, 'coins', body.coins ?? 0, day);
+  if ((body.goldG ?? 0) > 0) addGood(state, 'gold', body.goldG ?? 0, day);
+  if ((body.ironBarsKg ?? 0) > 0) addGood(state, 'ironBars', body.ironBarsKg ?? 0, day);
   if (body.domain) {
     // jídlo domény: dobytek je hned poražen a snězen (jako na dobytčích trzích), do stád nejde
     const heads = CATTLE_GOODS.reduce((n, g) => n + body.cattle[g], 0);

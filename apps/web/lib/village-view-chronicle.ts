@@ -1126,6 +1126,11 @@ function shipmentText(goods: ShipmentManifest): string {
       : '',
     (goods.stoneM3 ?? 0) > 0 ? `${formatInteger(goods.stoneM3 ?? 0)} m³ kamene` : '',
     (goods.wineL ?? 0) > 0 ? `${formatInteger(goods.wineL ?? 0)} l vína` : '',
+    (goods.coins ?? 0) > 0
+      ? `${formatInteger(goods.coins ?? 0)} ${plural(goods.coins ?? 0, 'mince', 'mince', 'mincí')}`
+      : '',
+    (goods.goldG ?? 0) > 0 ? `${formatInteger(goods.goldG ?? 0)} g zlata` : '',
+    (goods.ironBarsKg ?? 0) > 0 ? `${formatInteger(goods.ironBarsKg ?? 0)} kg hřiven` : '',
     cattle > 0 ? `${formatInteger(cattle)} ks dobytka` : '',
     goods.horses > 0
       ? `${formatInteger(goods.horses)} ${plural(goods.horses, 'kůň', 'koně', 'koní')}`

@@ -20,7 +20,7 @@ vypovězení) a `panelTreeDepth` (6 pater stromu v panelu).
 ## Makrokomodity (`macro.ts`)
 
 `MacroGoods` – `grainKg`, `hayKg`, `cattle` (`Record<CattleGood>` – krávy, mladí a vycvičení voli
-jako v obchodě), `horses`, `logs`, `stoneM3` (m³ kamene; `stoneOf` čte i uložené svazky bez řádku jako 0), `wineL` (litry vína, 1 l = 1 kg; `wineOf` čte starší svazky bez řádku jako 0); `MacroSpare` přidá `people` (`TradePeople` – rodiny, muži, ženy)
+jako v obchodě), `horses`, `logs`, `stoneM3` (m³ kamene; `stoneOf` čte i uložené svazky bez řádku jako 0), `wineL` (litry vína, 1 l = 1 kg; `wineOf` čte starší svazky bez řádku jako 0), `coins` (kusy mincí), `goldG` (celé gramy zlata) a `ironBarsKg` (železné hřivny; `coinsOf`, `goldOf`, `ironBarsOf` čtou starší svazky bez řádku jako 0); `MacroSpare` přidá `people` (`TradePeople` – rodiny, muži, ženy)
 a `laborDays` (robota, čd za rok). Pomocné: `noMacroGoods` (vždy nový objekt), `combineMacro`,
 `addMacro`, `subtractMacro` (nejméně 0), `minMacro`, `macroGoodsOf` (bez lidí a roboty).
 
@@ -56,7 +56,12 @@ Z dnešních zásob (nejvíc vypovídá 1. 11. po výmlatu) nad pojistku vsi (n�
   `⌊náklad vozů ÷ VASSALAGE.transport.stoneKgPerM3 (2 500)⌋`, nosiči ani honáci ho nevezou; výhled
   vsi (`spare.ts`) = celé m³ na hromadách kamení (`stoneOnHand`). Víno (`wineL`) jede jako obilí –
   mez = `kg` vozů a nosičů (litr = kg), po řece `kg` člunů; výhled vsi (`wineSpare`) = celé litry
-  `wineL` nad roční potřebu `wineYearNeedL` (pití a přijímání), ves bez vína 0.
+  `wineL` nad roční potřebu `wineYearNeedL` (pití a přijímání), ves bez vína 0. Mince, zlato a hřivny (Martin 5. 12. 2026): výhled `coinsSpare` = všechny mince
+  (`state.coins`), `goldSpare` = celé gramy zlata (`state.gold`), `ironBarsSpare` = celá kg hřiven
+  nad `smithBarsTargetKg` (tutéž zásobu kováře bere nabídka hřiven na trhu). Hřivny jedou jako obilí
+  (mez = `kg`), mince a zlato unese jeden nosič – `purseLimit(kg)` = `termLimits.maxKg`, když doveze
+  cokoli, jinak 0; `installmentValue` je cení mincí `MARKET.grainKgPerCoin` kg, zlatem 2,4 g za
+  minci a hřivnami `TRADE_GOOD_VALUES.ironBars`.
 - `houseSpare(villages, targetCell, commitments)` – `HouseVillage { state, cell, day? }` (bez `day`
   `state.lastDay`); u každé vsi `min(villageSpare, transportLimit(cellDistance))`, součet přes vsi,
   pak − závazky (`MacroCommitments` – makrokomodity, volitelně lidé a robota), nejméně 0. Závazky
@@ -94,7 +99,7 @@ odměny – dialogy a jednání ji jen volají). Návrh: `docs/design/vassalage.
 - **`dispatchShipment(state, day, { bundle, cells, firstStep, … })`** (čistá, stav nemění): zkontroluje,
   že ves svazek má (`Ves tolik obilí nemá.` apod. – dobytek a koně jen co smí do prodeje, lidé
   `emigrantGroups` bez mužů rodu), a vrátí `{ ok: true, state, body, arrivesDay }`. Obilí, seno,
-  víno (`wineL` – jen celé litry, ubývá ze zásoby vsi), klády, dobytek, koně a lidé ze vsi zmizí hned (lidé zůstanou v rodokmenu jako odešlí ve směru
+  víno (`wineL` – jen celé litry, ubývá ze zásoby vsi), mince (`coins`), zlato (`goldG` – celé gramy) a hřivny (`ironBarsKg`) – ubývají a v cíli přibývají přes `addGood` (mince, zásoba zlata, zásoba hřiven kovárny; kronika `shipment-received` je vypíše), klády, dobytek, koně a lidé ze vsi zmizí hned (lidé zůstanou v rodokmenu jako odešlí ve směru
   cesty); ves dostane `TradeExpedition { kind: 'shipment', destination: { cells, firstStep },
 trailId: -1, give, porters, days = 4 × cells, cost = porters × days }` – nosiči, honáci a vozkové
   jdou ze společné práce vsi zdarma (`expeditionLaborToday`), po návratu výprava bez zápisu zmizí

@@ -17,7 +17,7 @@ import {
   type MacroSpare,
 } from './macro';
 import { TEAM_TRAVEL } from '../village/rules/rules-roads';
-import { wineOf } from './macro';
+import { coinsOf, goldOf, ironBarsOf, wineOf } from './macro';
 import { VASSALAGE } from './rules-vassalage';
 import { villageSpare } from './spare';
 
@@ -59,6 +59,14 @@ export function boatShipmentDays(
   return { arrive: there, roundTrip: there + back };
 }
 
+/**
+ * Mez dopravy mincí a zlata (Martin 5. 12. 2026: mince a zlato unese jeden nosič, váha se
+ * nepočítá – návrh Clauda): kdo něco doveze (`kg` > 0), doveze všechno, co podmínky připustí.
+ */
+function purseLimit(kg: number): number {
+  return kg > 0 ? VASSALAGE.termLimits.maxKg : 0;
+}
+
 /** Kolik člunů unese zásilka o `kg` (každý `BOATS.loadKg`). */
 export function boatsFor(kg: number): number {
   return Math.max(1, Math.ceil(kg / BOATS.loadKg - EPSILON));
@@ -93,6 +101,9 @@ export function boatTransportLimit(
     logs: Math.floor(kg / t.logKg + EPSILON),
     stoneM3: Math.floor(kg / t.stoneKgPerM3 + EPSILON),
     wineL: kg,
+    ironBarsKg: kg,
+    coins: purseLimit(kg),
+    goldG: purseLimit(kg),
   };
 }
 
@@ -110,6 +121,9 @@ function maxLimit(a: MacroGoods, b: MacroGoods): MacroGoods {
     logs: Math.max(a.logs, b.logs),
     stoneM3: Math.max(a.stoneM3, b.stoneM3),
     wineL: Math.max(wineOf(a), wineOf(b)),
+    ironBarsKg: Math.max(ironBarsOf(a), ironBarsOf(b)),
+    coins: Math.max(coinsOf(a), coinsOf(b)),
+    goldG: Math.max(goldOf(a), goldOf(b)),
   };
 }
 
@@ -166,6 +180,10 @@ export function landTransportLimit(state: VillageState, day: number, cells: numb
     stoneM3: Math.floor(cartKg / t.stoneKgPerM3 + EPSILON),
     // víno jako obilí – po litrech (1 l = 1 kg)
     wineL: kg,
+    ironBarsKg: kg,
+    // mince a zlato unese jeden nosič, váha se nepočítá – kdo něco veze, veze všechno
+    coins: purseLimit(kg),
+    goldG: purseLimit(kg),
   };
 }
 

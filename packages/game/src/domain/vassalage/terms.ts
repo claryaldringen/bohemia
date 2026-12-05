@@ -1,5 +1,5 @@
 import { CATTLE_GOODS } from '../village/trade/goods';
-import { stoneOf, wineOf, type MacroBundle } from './macro';
+import { coinsOf, goldOf, ironBarsOf, stoneOf, wineOf, type MacroBundle } from './macro';
 import { VASSALAGE } from './rules-vassalage';
 
 /**
@@ -43,12 +43,15 @@ export function checkBundle(b: MacroBundle): string | null {
     inRange(b.grainKg, L.maxKg) &&
     inRange(b.hayKg, L.maxKg) &&
     inRange(wineOf(b), L.maxKg) &&
+    inRange(ironBarsOf(b), L.maxKg) &&
+    isCount(coinsOf(b), L.maxKg) &&
+    isCount(goldOf(b), L.maxKg) &&
     heads.every((n) => isCount(n, L.maxHeads)) &&
     people.every((n) => isCount(n, L.maxPeople)) &&
     isCount(b.laborDays, L.maxLaborDays);
   if (!ok) return TERM_REASONS.badAmount;
   const empty =
-    b.grainKg + b.hayKg + wineOf(b) + b.laborDays === 0 &&
+    b.grainKg + b.hayKg + wineOf(b) + ironBarsOf(b) + coinsOf(b) + goldOf(b) + b.laborDays === 0 &&
     [...heads, ...people].every((n) => n === 0);
   return empty ? TERM_REASONS.emptyGoods : null;
 }

@@ -1,8 +1,13 @@
 import { CATTLE_GOODS } from '../village/trade/goods';
 import { TRADE_GOOD_VALUES } from '../village/rules/rules-trade';
+import { MARKET } from '../village/rules/rules-market';
+import { goldCoinPrice } from '../village/trade/market-prices';
 import {
   addMacro,
   noMacroGoods,
+  coinsOf,
+  goldOf,
+  ironBarsOf,
   stoneOf,
   wineOf,
   type MacroBundle,
@@ -68,7 +73,11 @@ export function installmentValue(goods: MacroGoods): number {
     goods.horses * L.horseValueKg +
     goods.logs * TRADE_GOOD_VALUES.logs.valueKg +
     stoneOf(goods) * TRADE_GOOD_VALUES.stone.valueKg +
-    wineOf(goods) * TRADE_GOOD_VALUES.wine.valueKg
+    wineOf(goods) * TRADE_GOOD_VALUES.wine.valueKg +
+    ironBarsOf(goods) * TRADE_GOOD_VALUES.ironBars.valueKg +
+    // mince a zlato: mince má cenu `grainKgPerCoin` kg obilí, gram zlata 1 ÷ 2,4 mince (gold.md)
+    coinsOf(goods) * MARKET.grainKgPerCoin +
+    goldOf(goods) * goldCoinPrice() * MARKET.grainKgPerCoin
   );
 }
 

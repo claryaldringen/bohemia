@@ -26,6 +26,9 @@ import type {
 import { stoneOnHand } from '../village/fortification/state/stone';
 import { woodLogs } from '../village/forest/wood';
 import { wineYearNeedL } from '../village/trade/wine-need';
+import { roundGold } from '../village/trade/market-prices';
+import { ironBarsKg } from '../village/crafts/iron';
+import { smithBarsTargetKg } from '../village/crafts/crafts';
 import type { MacroSpare } from './macro';
 import { VASSALAGE } from './rules-vassalage';
 
@@ -240,6 +243,24 @@ function wineSpare(state: VillageState, day: number): number {
   return Math.max(0, Math.floor(stock - wineYearNeedL(state, day) + EPSILON));
 }
 
+/** Mince: všechny, které ves má (celé kusy; Martin 5. 12. 2026: „Ať se odvádějí i mince“). */
+function coinsSpare(state: VillageState): number {
+  return Math.max(0, Math.floor(state.coins ?? 0));
+}
+
+/** Zlato: všechno v zásobě v celých gramech (zlomek pod gram zůstane vsi; gold.md). */
+function goldSpare(state: VillageState): number {
+  return Math.max(0, Math.floor(roundGold(state.gold ?? 0)));
+}
+
+/**
+ * Železné hřivny: celá kg nad zásobu, kterou kovář drží (`smithBarsTargetKg` – rok obnovy
+ * vybavení a zakázky kování; tutéž míru bere nabídka hřiven na trhu, `marketStance`).
+ */
+function ironBarsSpare(state: VillageState, day: number): number {
+  return Math.max(0, Math.floor(ironBarsKg(state) - smithBarsTargetKg(state, day) + EPSILON));
+}
+
 /**
  * Kolik ves v den `day` může ročně postrádat, aniž by ji to položilo (vassalage.md – Výhled):
  * obilí, seno, dobytek, koně, klády a kámen (celá hromada – pojistka na ně není) nad pojistku, lidé
@@ -256,6 +277,9 @@ export function villageSpare(state: VillageState, day: number): MacroSpare {
     logs: Math.max(0, Math.floor(woodLogs(state) + EPSILON)),
     stoneM3: stoneSpare(state),
     wineL: wineSpare(state, day),
+    coins: coinsSpare(state),
+    goldG: goldSpare(state),
+    ironBarsKg: ironBarsSpare(state, day),
     people: peopleSpare(state, day, outlook),
     laborDays: laborDaysSpare(state),
   };

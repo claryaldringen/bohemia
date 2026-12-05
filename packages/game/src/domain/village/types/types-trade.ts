@@ -280,6 +280,10 @@ export interface ShipmentManifest {
   stoneM3?: number;
   /** Víno (l); starší zásilky ho nemají. */
   wineL?: number;
+  /** Mince (kusy), zlato (g) a železné hřivny (kg); starší zásilky je nemají. */
+  coins?: number;
+  goldG?: number;
+  ironBarsKg?: number;
 }
 
 /**
@@ -310,6 +314,10 @@ export interface ShipmentBody {
   stoneM3?: number;
   /** Víno (l); zásilky z doby před vínem ho nemají. */
   wineL?: number;
+  /** Mince (kusy), zlato (g) a železné hřivny (kg); starší zásilky je nemají. */
+  coins?: number;
+  goldG?: number;
+  ironBarsKg?: number;
   cattle: Record<CattleGood, number>;
   horses: TradedHorse[];
   /** Skupiny lidí s původními údaji (id patří vsi odesílatele). */

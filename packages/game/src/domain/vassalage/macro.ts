@@ -6,7 +6,8 @@ import type { CattleGood, TradePeople } from '../village/types';
  * 2. 11. 2026: „Makrokomodity – obilí, seno, dobytek, koně, klády, lidé, práce.“): obilí a seno
  * (kg), dobytek po druzích jako v obchodě (kusy – krávy, mladí a vycvičení voli), koně (kusy)
  * a klády (kusy), kámen (m³ – Martin 8. 11. 2026: „kámen může být komoditou v obchodě nebo ve vazalském tributu“)
- * a víno (litry – Martin 3. 12. 2026: víno smí vazal odvádět pánovi jako obilí nebo kámen, „ano“). Lidé a práce jdou po svých – jsou zvlášť (`MacroSpare`).
+ * víno (litry – Martin 3. 12. 2026: víno smí vazal odvádět pánovi jako obilí nebo kámen, „ano“)
+ * a mince (kusy), zlato (gramy) a železné hřivny (kg – Martin 5. 12. 2026: „Ať se odvádějí i mince a hřivny“, „přidej tam mince, zlato, i hřivny“). Lidé a práce jdou po svých – jsou zvlášť (`MacroSpare`).
  */
 export interface MacroGoods {
   grainKg: number;
@@ -18,6 +19,12 @@ export interface MacroGoods {
   stoneM3: number;
   /** Víno v litrech (1 l = 1 kg, nekazí se; doprava jako obilí). */
   wineL: number;
+  /** Mince v kusech (celé; váha se nepočítá – jeden nosič unese vše). */
+  coins: number;
+  /** Zlato v gramech (celé; váha se nepočítá – jeden nosič unese vše). */
+  goldG: number;
+  /** Železné hřivny v kg (doprava jako obilí). */
+  ironBarsKg: number;
 }
 
 /**
@@ -32,6 +39,23 @@ export function stoneOf(goods: Pick<MacroGoods, 'stoneM3'>): number {
  */
 export function wineOf(goods: Pick<MacroGoods, 'wineL'>): number {
   return (goods as { wineL?: number }).wineL ?? 0;
+}
+
+/**
+ * Mince svazku; uložené podmínky a jednání z doby před mincemi řádek nemají (čtou se jako 0).
+ */
+export function coinsOf(goods: Pick<MacroGoods, 'coins'>): number {
+  return (goods as { coins?: number }).coins ?? 0;
+}
+
+/** Zlato svazku (g); starší podmínky řádek nemají (čtou se jako 0). */
+export function goldOf(goods: Pick<MacroGoods, 'goldG'>): number {
+  return (goods as { goldG?: number }).goldG ?? 0;
+}
+
+/** Železné hřivny svazku (kg); starší podmínky řádek nemají (čtou se jako 0). */
+export function ironBarsOf(goods: Pick<MacroGoods, 'ironBarsKg'>): number {
+  return (goods as { ironBarsKg?: number }).ironBarsKg ?? 0;
 }
 
 /**
@@ -59,6 +83,9 @@ export function noMacroGoods(): MacroGoods {
     logs: 0,
     stoneM3: 0,
     wineL: 0,
+    coins: 0,
+    goldG: 0,
+    ironBarsKg: 0,
   };
 }
 
@@ -78,6 +105,9 @@ export function combineMacro(
     logs: f(a.logs, b.logs),
     stoneM3: f(stoneOf(a), stoneOf(b)),
     wineL: f(wineOf(a), wineOf(b)),
+    coins: f(coinsOf(a), coinsOf(b)),
+    goldG: f(goldOf(a), goldOf(b)),
+    ironBarsKg: f(ironBarsOf(a), ironBarsOf(b)),
   };
 }
 
@@ -106,5 +136,8 @@ export function macroGoodsOf(goods: MacroGoods): MacroGoods {
     logs: goods.logs,
     stoneM3: stoneOf(goods),
     wineL: wineOf(goods),
+    coins: coinsOf(goods),
+    goldG: goldOf(goods),
+    ironBarsKg: ironBarsOf(goods),
   };
 }

@@ -369,6 +369,9 @@ describe('housePanel', () => {
         logs: 0,
         stoneM3: 0,
         wineL: 0,
+        coins: 0,
+        goldG: 0,
+        ironBarsKg: 0,
       },
     });
 

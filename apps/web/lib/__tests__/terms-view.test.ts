@@ -84,3 +84,16 @@ describe('terms-view', () => {
     );
   });
 });
+
+describe('mince, zlato a hřivny v podmínkách (Martin 5. 12. 2026)', () => {
+  it('jsou políčka svazku s existujícími ikonami', () => {
+    const goods = withBundleValue(
+      withBundleValue(withBundleValue(emptyBundle(), 'coins', 10), 'goldG', 5),
+      'ironBarsKg',
+      20,
+    );
+    const entries = bundleEntries(goods);
+    expect(entries.map((e) => e.slot.key)).toEqual(['coins', 'goldG', 'ironBarsKg']);
+    expect(entries.map((e) => e.slot.icon.name)).toEqual(['coin', 'gold', 'iron-bars']);
+  });
+});

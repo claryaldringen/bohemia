@@ -30,6 +30,9 @@ export type BundleKey =
   | 'logs'
   | 'stoneM3'
   | 'wineL'
+  | 'coins'
+  | 'goldG'
+  | 'ironBarsKg'
   | 'men'
   | 'women'
   | 'families'
@@ -56,6 +59,14 @@ export const BUNDLE_SLOTS: readonly BundleSlot[] = [
   { key: 'logs', icon: { set: 'house', name: 'log' }, unit: '', label: 'Klády' },
   { key: 'stoneM3', icon: { set: 'resources', name: 'stone' }, unit: '', label: 'Kámen (m³)' },
   { key: 'wineL', icon: { set: 'resources', name: 'wine' }, unit: 'l', label: 'Víno' },
+  { key: 'coins', icon: { set: 'resources', name: 'coin' }, unit: '', label: 'Mince' },
+  { key: 'goldG', icon: { set: 'resources', name: 'gold' }, unit: 'g', label: 'Zlato' },
+  {
+    key: 'ironBarsKg',
+    icon: { set: 'resources', name: 'iron-bars' },
+    unit: 'kg',
+    label: 'Železné hřivny',
+  },
   { key: 'men', icon: { set: 'resources', name: 'man' }, unit: '', label: 'Muži' },
   { key: 'women', icon: { set: 'resources', name: 'woman' }, unit: '', label: 'Ženy' },
   { key: 'families', icon: { set: 'resources', name: 'family' }, unit: '', label: 'Rodiny' },
@@ -71,6 +82,9 @@ export function bundleValue(bundle: MacroBundle, key: BundleKey): number {
     case 'logs':
     case 'stoneM3':
     case 'wineL':
+    case 'coins':
+    case 'goldG':
+    case 'ironBarsKg':
     case 'laborDays':
       return bundle[key];
     case 'cows':
@@ -93,6 +107,9 @@ export function withBundleValue(bundle: MacroBundle, key: BundleKey, value: numb
     case 'logs':
     case 'stoneM3':
     case 'wineL':
+    case 'coins':
+    case 'goldG':
+    case 'ironBarsKg':
     case 'laborDays':
       return { ...bundle, [key]: value };
     case 'cows':
@@ -116,6 +133,9 @@ export function emptyBundle(): MacroBundle {
     logs: 0,
     stoneM3: 0,
     wineL: 0,
+    coins: 0,
+    goldG: 0,
+    ironBarsKg: 0,
     people: { families: 0, men: 0, women: 0 },
     laborDays: 0,
   };
