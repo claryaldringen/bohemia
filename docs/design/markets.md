@@ -106,8 +106,8 @@ obchodníkům se do hry dostanou mince - obchodníci jimi budou platit za zbož�
    hodnotu si vezme jiné zboží, i od někoho jiného (Martin: „ANo, přesně tak“).
 6. **Cizí kupci:** karavany jezdí po dálkových obchodních stezkách kostry světa (world-skeleton.md) několikrát do roka;
    v každé vsi u stezky stojí den, kde se schází víc obchodníků, déle (Martin). Na mapách podél stezky smějí vznikat vsi
-   synů i dalších hráčů (Martin „ok“). Kupec je tržní den ve vsi u stezky podle plánu, který je čistá funkce seedu světa,
-   úseku stezky a roku (návrh Clauda) – ne putující karavana, kterou by svět posouval. (S mýtem karavany jezdí po cestách – Mýto a cesty karavan, 2. 12. 2026; od 4. 12. 2026 dálkové karavany z cizích zemí napříč světem a kupci ve vsi jen z karavan, které jí projedou – Mýto a cesty karavan, Dálkové karavany.) Kupují zlato (přes šperkaře dráž – gold.md; po plánu 6
+   synů i dalších hráčů (Martin „ok“). ~~Kupec je tržní den ve vsi u stezky podle plánu, který je čistá funkce seedu světa,
+   úseku stezky a roku – ne putující karavana, kterou by svět posouval.~~ **Od 5. 12. 2026 je kupec karavana** (svět dálkových karavan, Rozhodnutí plánu mostů a karavan níž). (S mýtem karavany jezdí po cestách – Mýto a cesty karavan, 2. 12. 2026; od 4. 12. 2026 dálkové karavany z cizích zemí napříč světem a kupci ve vsi jen z karavan, které jí projedou – Mýto a cesty karavan, Dálkové karavany.) Kupují zlato (přes šperkaře dráž – gold.md; po plánu 6
    první v seznamu, 1 000 g, měšec 60 mincí se nemění), med, vosk, kožešiny a pohanské zajatce; prodávají meče, kroužkové košile a helmy (Martin); platí a berou mince.
    **Zlato (plán 6, návrh Clauda – [gold.md](gold.md), Rozhodnutí plánu 6):** zlato se na trhu mění za mince 1:1 i s hostitelem, který mince má (kov za kov, ne útrata); objednanou zbroj hostitel kupcům doplatí napřed mincemi, pak i zlatem; hladina se počítá jen z mincí.
 7. **Otroci:** zajatý pohan je od zajetí veden jako otrok a prodat ho jde kdykoli (Martin); zajatého křesťana jde usadit
@@ -377,6 +377,52 @@ hned po dořešení krajin“. Mýto je část hodnoty mapy pro kalibraci prémi
   Úloha 2c).
 - **Mýto v hodnotě mapy** se počítá z toku karavan přes mapu – kolik jich projede a jak dlouhou
   objížďku by každá měla ([prémiové krajiny](premium-landscapes.md) – Kalibrace, Dálkové karavany).
+
+### Rozhodnutí plánu mostů, mýta a karavan (návrh Clauda, 5. 12. 2026 – ve hře)
+
+Stav: **ve hře** (větev `feat/boats`); plán
+[2026-12-04-bridges-toll-caravans.md](../superpowers/plans/2026-12-04-bridges-toll-caravans.md),
+kód v [village-trade.md](../code/village-trade.md), [world.md](../code/world.md). Co řekl Martin, je
+výš s datem; níž jsou jen doplňky, které plán potřeboval.
+
+1. **Karavana jede dálkově z brány do brány** – ≈ 100 karavan ročně (`CARAVANS.perYear`), každá
+   vjede vylosovanou branou a vyjede jinou, nejlevnější cestou po stezkách uvnitř hranice
+   (cena = dny × cena dne + známá mýta). Odjezdy jen mezi branami, mezi kterými vede cesta uvnitř
+   (část bran leží v odříznutých kapsách). Změřeno: cesta brána–brána medián ≈ 250 dní.
+2. **Čas na mapě** podle druhu cesty jako lidé a vozy ve vsi (Martin 4. 12. 2026: „Karavana se nijak
+   neliší od lidí a vozů ve vsi“); prázdná mapa 1 den; bez vylepšení přesně dnešní celé dny.
+3. **Cena dne** karavany = 8 lidí a 8 zvířat ≈ 7,9 kg obilí ≈ 0,088 mince; mýto je celé číslo
+   mincí bez horní meze, výchozí 0 (hráč nastaví v panelu stezky).
+4. **Volba trasy a mýto:** nejlevnější cesta; na mapě s mýtem karavana zaplatí, když mýto plus zbytek
+   cesty nepřekročí nejlepší objížďku, jinak se otočí; obojí si kupci pamatují (Martin 4. 12.:
+   „Ano“). Karavana zaplatí mýto i uprostřed spojení – když už k mapě dojela, je cesta zpět dražší.
+   Mince z mýta vznikají (měšec bez dna) – vysoké mýto zvedne cenovou hladinu trhu vsi.
+5. **U zatopeného brodu** (řeka i potok) počká do opadnutí vody, nebo objede, co je levnější; při
+   shodě počká. Povodeň pozná až u brodu.
+6. **Jídlo:** na každém trhu u cesty chce obilí a seno na dny do další vsi s trhem – ves u stezky
+   prodá víc obilí; co nekoupí, má z domova a hlady nezemře.
+7. **Kdo vybírá mýto:** nejstarší živá ves majitele sídla na mapě (Martin 4. 12.: „Ano“); mapa bez
+   živé vsi je zdarma.
+8. **Povodeň prázdné mapy** z odvozeného seedu světa; brod je zavřený i ve vsi v ochraně prvních
+   5 let (voda je, škody ne), most v ochraně povodeň nestrhne.
+9. **Kupci jen z karavan:** od převodu dostane ves kupce jen ze schránky; jízdní řád 4× ročně platí
+   jen pro dny před převodem. Ves na vedlejší stezce (kudy žádná nejlevnější cesta mezi branami
+   nevede) kupce skoro neuvidí; nic se nevyrovnává. Změřeno: ves na hlavní stezce 14–16 příjezdů
+   za rok (dřív 4).
+10. **Hranice je kruh** `x² + y² ≤ 100²` kolem políčka 0,0 (≈ 31 000 map, ≈ 20–30 bran); brána, která
+    by padla na brod, se posune dovnitř na políčko bez řeky; spojení, které hranici přejde jen
+    ohybem, bránu nemá. Na bráně smí sídlo s průsmykem bez meze objížďky, **jinde průsmyk nestojí**
+    (Martin 4. 12. 2026: „No ale průsmyky mají být jenom na hranici“) – hned první svobodní u hranice
+    ho dostanou, protože se umisťují **co nejdál od ostatních** (Martin 4. 12. 2026: „Každý nový
+    svobodný hráč se umístí co nejdál od ostatních“; [nováčci](newcomers.md)).
+11. **Za hranicí nikdo nedojde** – pochod, výjezd, výprava, zásilka, odchod syna ani stěhování
+    („Tam nedojde.“); karavana za hranicí jen ke sousední bráně (objížďka brány, Martin 4. 12.:
+    „Ano“ na doporučení).
+12. **Obchod v hodnotě mapy z toku karavan:** průsmyky a brody na hlavních trasách dostanou méně
+    assetů, na vedlejších víc; cíl hodnoty mapy 24 700 kg (dřív 25 700); uložená vývojová sídla
+    beze změny ([prémiové krajiny](premium-landscapes.md) – Změřeno).
+13. **Převod kupců:** svět karavan si pamatuje den prvního kroku; ves se zastávkami přechází na
+    kupce ze schránky dnem `max(poslední den + 1, první krok)`.
 
 ## Co se ověří
 

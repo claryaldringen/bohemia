@@ -133,6 +133,8 @@ Drobnosti, které Martin neřekl a návrh je potřeboval doplnit; ve hře jsou t
 8. **Člun bere jen místa, kam nedojede vůz** (svoz snopů, sena, jablek, klád), pokud ves vozy má.
 9. **Molo a čluny u správce nejsou** – správce je nestaví ani neobjednává; čluny řídí tesař podle
    potřeby vsi.
+10. **Člun pod mostem** (plán mostů, 4. 12. 2026 – návrh Clauda): lodě proplují pod mostem, síť řek
+    se mostem nemění; molo a most se nepřekrývají ([mosty](bridges.md)).
 
 ## Rozhodnutí
 

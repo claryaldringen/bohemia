@@ -1,7 +1,8 @@
 # Mosty
 
-Stav: **návrh – probírá se s Martinem po bodech** (4. 12. 2026). Martinova slova citovaná s datem,
-ostatní návrh Clauda.
+Stav: **ve hře** (5. 12. 2026, větev `feat/boats`; kód: [village-bridges.md](../code/village-bridges.md),
+plán: [2026-12-04-bridges-toll-caravans.md](../superpowers/plans/2026-12-04-bridges-toll-caravans.md)).
+Martinova slova citovaná s datem, ostatní návrh Clauda.
 
 ## Zadání
 
@@ -28,7 +29,8 @@ ostatní návrh Clauda.
   most stál 1172–1342) – Martin 4. 12. 2026: „Ano“.
 - **Cena** (návrh Clauda; Martin 4. 12. 2026: „Zkusme to tak, kdyžtak to později zklalibrujeme“):
   dřevěný most **1 kláda a 8 člověkodní na metr délky** (řeka kostry 25–45 m – most přes 30 m
-  řeku 30 klád a 240 čd, ≈ 8× molo; přes potok pár klád); kamenný most se staví jako kostel
+  řeku 30 klád a 240 čd, ≈ 8× molo; potok průměrné krajiny bývá 13–60 m široký, most přes něj
+  ≈ 15–28 m, tedy ≈ 20 klád a 160 čd, jen přítok potoka pod 10 m); kamenný most se staví jako kostel
   (stavební huť, kámen, vápno – [kamenné zdivo](stone-masonry.md)), ≈ 10× práce dřevěného.
 - **Dál návrh Clauda** (bez otázky – jako ostatní stavby): dřevěný most chátrá a opravuje se jako
   ostatní dřevěné stavby; most jde postavit jen tam, kam se na obou březích dojde (pod
@@ -36,9 +38,29 @@ ostatní návrh Clauda.
 - **Kamenný most** zničí povodeň jen výjimečně – „nesrovnatelně těžší než v případě dřevěného
   mostu“ (Martin).
 
+## Čísla ve hře (návrh Clauda)
+
+Všechna v `rules-bridges.ts` a `rules-war.ts`; Martin 4. 12. 2026 řekl jen „Zkusme to tak, kdyžtak to
+později zklalibrujeme“, ostatní je návrh Clauda.
+
+- **Dřevěný most:** 1 kláda a 8 čd na metr, šířka 4 m, rozebrání 1 čd na metr (klády se nevrací),
+  životnost 15 let jako hať a lávka, oprava polovina práce i klád.
+- **Kamenný most:** 10 m³ zdiva na metr (⅓ základy), skruž 1 kláda a 4 čd na metr; stavba jako
+  kostel (huť, lom, vápno, malta). Změřeno: potok 6 m ≈ 532 čd (11× dřevěného), řeka 30 m
+  ≈ 2 580 čd (10,75×); bez pece a nošení 8,7×.
+- **Povodeň:** dřevěný 1 ku 6, kamenný 1 ku 100 při každé povodni kraje (i malé); ves v ochraně
+  prvních 5 let o most nepřijde.
+- **Zapálení** (`WAR.bridge`): útočník zapálí dřevěný most, když u něj stojí muži do 10 m od konce
+  mostu (`reachM`) a do 30 m od osy mostu (`guardM`) není obránce; otepi 16 člověkohodin
+  (`fuelManHours`, × vzdálenost lesa či dříví jako u palisády), hoří 8 hodin (`burnHours`) se dvěma
+  přikládajícími. Kamenný zapálit nejde.
+- **Natočení** nejvýš ± 15° od kolmice k toku; opěra – za koncem mostu do kroku mřížky svahu
+  (≈ 3,75 m) musí být bod se sklonem do `CLIMB_SLOPE`.
+
 ## Otevřené otázky
 
-(probírají se po jedné)
+Žádné. Doporučení Clauda bez odpovědi Martina platí: obránce strhne most jen předem příkazem vsi
+(v boji ho jen brání) a vojsko jde po mostě tempem vozové cesty.
 
 ## Rozhodnutí
 
@@ -49,3 +71,29 @@ ostatní návrh Clauda.
 | Dřevěný most smí strhnout obránce i zapálit útočník („Obojí“); kamenný jen povodeň (návrh Clauda)  | Martin, 4. 12. 2026                      |
 | Povodeň strhne dřevěný most s šancí 1 ku 6, kamenný 1 ku 100 („Ano“)                               | Martin, 4. 12. 2026                      |
 | Cena: dřevěný 1 kláda a 8 čd na metr, kamenný jako kostel ≈ 10× práce – zkusit, kalibrovat později | Martin, 4. 12. 2026 (čísla návrh Clauda) |
+| Lávka a hať jsou za povodně pod vodou jako brod, převede jen most                                  | Martin, 4. 12. 2026 („Ano“)              |
+| Tempo vojska a výjezdu podle druhu cesty (vyšlapaná 1,5, upravená a vozová 1,7)                    | Martin, 4. 12. 2026 („ano“)              |
+
+## Rozhodnutí plánu (návrh Clauda)
+
+Drobnosti, které Martin neřekl a plán je potřeboval doplnit; ve hře jsou tak, jak stojí tady
+(číslování podle plánu mostů, mýta a karavan).
+
+12. **Tvar:** jeden klik na vodu, osa kolmo k toku (potok i řeky), konce na prvním suchém bodu obou
+    břehů, délka v celých metrech nahoru, šířka 4 m. Odmítnuto: bez vody pod osou, víc toků pod
+    osou (soutok), konec na neprůchodném svahu, přes jinou stavbu, molo, hradbu nebo most.
+13. **Cena a stavba:** dřevěný 1 kláda a 8 čd na metr + překážky; kamenný jako kostel. Rozestavěný
+    most nikoho nepřevede.
+14. **Most v síti:** pás mostu je terén chůze i vozů jako vozová cesta, pochodu průchozí přes vodu;
+    voda pod mostem je průchozí jen po ose mostu. **Lodě proplují pod mostem** (síť řek se nemění),
+    molo a most se nepřekrývají.
+15. **Povodeň a most:** los po mostech podle id při každé povodni kraje (1 ku 6 a 1 ku 100); stržený
+    most zůstane v kronice vsi.
+16. **Ve válce:** útočník dřevěný most zapálí (čísla výš), obránce ho strhne příkazem **Strhnout**
+    předem – v boji ne (doporučení u Otevřených otázek).
+17. **Chátrání:** dřevěný most hnije od dokončení a ves ho opraví každý 1. 11., dokud má klády;
+    kamenný nechátrá.
+18. **Brody za povodně:** v dny, kdy voda stojí (3 dny), jsou brody, lávky a hatě neprůchodné pro
+    vesničany, vozy i vojsko; práce dne jde jinam; ves bez počasí (sídlo bez vsi, mapa bez živé
+    vsi) nic. Výpravy na trh a zásilky u zatopeného brodu počkají (nejvýš 3 dny), přes most přes
+    řeku projdou bez čekání.

@@ -274,6 +274,12 @@ dvousetleté … pětisetleté … tisícileté vody. Naplavenina by měla hnoji
 - **Naplavenina hnojí:** úrodnost zatopeného dílu **+10 / +20 / +30 %** přirozené podle hloubky,
   **nejvýš 130 % přirozené**. Ubývá osevem jako jiná úrodnost (návrh Clauda).
 - **Pole v nivě** jsou úrodnější a ohroženější – volba hráče.
+- **Brody a mosty** (Martin 2. 12. 2026: „v průběhu jakýchkoliv povodní jsou brody na mapě
+  neprůchodzí“; ve hře od 5. 12. 2026, [mosty](bridges.md), [obchod](markets.md) – Mýto a cesty
+  karavan): po 3 dny, kdy voda stojí, neprojde brodem vesničan, vůz, vojsko ani karavana – ani ve vsi
+  v ochraně prvních 5 let (voda je, škody ne); lávka a hať jsou pod vodou jako brod (Martin 4. 12. 2026: „Ano“), převede jen most. Mapa bez sídla má povodeň z odvozeného seedu světa
+  (stejně jako mapa hráče). Povodeň strhne dřevěný most s šancí 1 ku 6, kamenný 1 ku 100 (ves
+  v ochraně o most nepřijde).
 
 ### Požár
 

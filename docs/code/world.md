@@ -70,8 +70,8 @@ začátku svého dne, zápis zvedá verzi vsi) – `docs/code/village-core.md`, 
   i na řece bez stezky (brod jen pro vesničany, obchodní stezka je u nich asset `trail` –
   `skeletonAssets`, docs/code/landscape.md), `bend` = soutok (řeka v ohybu – jen z `worldSeatSlot`,
   od 3. 12. 2026), `ford` = říční niva a Skalní meandr – brod po zaniklé
-  vyvýšenině nad brodem nezůstal bez typu, `trail` = horský průsmyk – ve hře jen stezka s dlouhou
-  objížďkou nebo brána světa (hraniční průsmyk bez meze objížďky; za hranicí světa místo není –
+  vyvýšenině nad brodem nezůstal bez typu, `trail` = horský průsmyk – ve hře jen brána světa
+  (hraniční průsmyk bez meze objížďky; průsmyk uvnitř světa od 4. 12. 2026 ne; za hranicí světa místo není –
   Kostra světa, Hranice a brány), `seatSkeleton.slotOf` = `worldSeatSlot`); `owned` mezi nimi → ten, jinak `choosePremiumType(seed, counts, nabízené)`
   (`allowed` omezí výběr, shoda v pořadí katalogu; bez `allowed` výsledek jako dřív). Políčko =
   první kandidát s typem. `slotOf` (výřez kostry, ≈ 15–50 µs, první v procesu dráž) se volá jen pro

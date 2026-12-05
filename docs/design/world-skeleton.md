@@ -36,7 +36,7 @@ přijíždějí karavany (Martin 4. 12. 2026: „Zatím a“ – Hranice světa 
 **Ne-cíle (teď)**
 
 - Navázání ostatního terénu (výšky, potoky, lesy) přes okraje – švy zůstávají.
-- Mapa světa pro hráče, mosty, rychlejší cesta po stezce – Později. (Plavba po řece už je ve hře – čluny a molo, [boats.md](boats.md).)
+- Mapa světa pro hráče (ve hře jako slovní popis – [popis světa](world-description.md)); mosty a mýto jsou ve hře ([mosty](bridges.md), [obchod](markets.md) – Mýto a cesty karavan). (Plavba po řece už je ve hře – čluny a molo, [boats.md](boats.md).)
 - Jezera, do kterých ústí řeka, a moře – ne: kostra se po spuštění nemění (Martin 28. 11. 2026:
   „Zatím bez jezer a moří“). Samostatné jezero bez řeky půjde později jen jako nový typ mapy na
   nových políčkách (návrh Clauda).
@@ -520,7 +520,7 @@ roste s hráči“ (Martin 8. 11. 2026) – **zatím**; posunout hranici je nov�
 ## Později
 
 Mapa světa s kostrou (pohled pro hráče, volba směru odchodu syna), cesta po stezce rychlejší než
-mimo ni (zásilky, tažení), mosty a mýto (mechaniky prémií), povodně řek
+mimo ni (zásilky) – vojsko a výjezd už jdou po druhu cesty ([mosty](bridges.md)) –, povodně řek
 ([katastrofy](disasters.md)), samostatná jezera bez řeky (jen na nových políčkách).
 
 ## Otevřené otázky

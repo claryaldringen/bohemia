@@ -1020,8 +1020,8 @@ rozhodl sám při stavbě, je v tabulce na konci.
 - **Nový stupeň pevné cesty** `wagon` – „Vozová cesta“: pás 3,5 m udusané hlíny s kolejemi
   vyztuženými kamenem a štěrkem, po 1 m krajnice – pláň 5,5 m.
 - **Rychlost:** vůz **2,2** (upravená 1,8, vyježděná 1,6), pěšky **1,7** jako upravená. V mokřině
-  drží rychlost jako hať (zpevněná) – chůze i vůz. Brod zůstává brodem (most je samostatné
-  vylepšení později). Stromy a jabloně u cesty přidají jako u ostatních cest.
+  drží rychlost jako hať (zpevněná) – chůze i vůz. Brod zůstává brodem (most je samostatná stavba –
+  [mosty](bridges.md)). Stromy a jabloně u cesty přidají jako u ostatních cest.
 - **Vlastní trasa** mezi konci vybrané cesty hráče (rozcestí nebo volné konce –
   [Cesta pro hráče](#cesta-pro-hráče)) – nevede po ose staré cesty, ale co nejpříměji, kudy vůz
   projede.
