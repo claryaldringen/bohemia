@@ -1,0 +1,57 @@
+# Cesty ke stavbám – vyšlapané při stavbě
+
+Stav: **schváleno** – Martin 5. 12. 2026 bod po bodu (tabulka níž). Nahrazuje v [pěšinách](paths.md)
+vznik cest z vyšlapanosti, úklid souběžných cest a pěšiny dne.
+
+## Proč
+
+Martin 5. 12. 2026 (ke dvěma souběžným pěšinám vedle sebe ve vsi): „Pojďme znova upravit systém
+cest - dálkové trasy alá vyšlapaná pěšina jsou jasné. Ale furt zlobí prošlapávání“ a „Pojďme ty
+cesty navrhnout úplně jinak - když se postaví nová stavba, vyšlape se už během stavby k této nové
+stavbě cesta. Tím pádem můžeme úplně zrušit pěšiny dne a podle mě tím získáme navíc spoustu
+výkonu“.
+
+Dnes cesta vzniká z vyšlapanosti podél tras, po kterých se chodí (paths.md – Vyšlapanost a vznik
+cesty), a měsíční úklid sítě slučuje souběžné kusy a pahýly. Z toho plynou souběžné pěšiny, pahýly
+a cesty, které vznikají pořád znovu.
+
+## Rozhodnutí Martina
+
+| Rozhodnutí                                                                                                                                                                                                                                           | Kdo a kdy                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Cesta k nové stavbě se vyšlape už během její stavby; pěšiny dne zmizí                                                                                                                                                                                | Martin 5. 12. 2026 (citát výš)                                                            |
+| Cesty vedou jen ke stavbám – na pole, do lesa a na louky se chodí bez cesty; k sousedům jen zemská stezka, kterou staví hráč                                                                                                                         | Martin 5. 12. 2026: „Ano, cesty jen ke stavbám“                                           |
+| Cesta k nové stavbě se napojí na nejbližší cestu sítě (kudy je to pěšky nejrychleji) odbočkou s křižovatkou – síť roste od dvorce jako strom                                                                                                         | Martin 5. 12. 2026: „ano, od nejbližší cesty“                                             |
+| Cesta se objeví prvním dnem práce na staveništi jako slabá stopa, s postupem stavby tmavne, s hotovou stavbou je to plná vyšlapaná cesta; rychlejší chůze od prvního dne, žádná práce navíc (vyšlapou ji stavitelé)                                  | Martin 5. 12. 2026: „Ano“ (návrh Clauda)                                                  |
+| Cesta zůstává, dokud stojí stavba, ke které vede (i když se tam chodí málo); se zánikem stavby (stržení, rozpad) začne zarůstat kus, který vedl jen k ní – vyšlapaná za 5, upravená za 15, vozová za 30 let jako dnes; kusy k jiným stavbám zůstanou | Martin 5. 12. 2026: „ano“ (návrh Clauda)                                                  |
+| Stávající vsi: dnešní cesty zůstanou, vyšlapávání se zastaví, cesty bez stavby zarůstají; stavbám bez cesty ji převod nedostaví; testovací svět se založí znovu                                                                                      | Martin 5. 12. 2026: „Vlkov už není, už máme přece tu novou mapu“, pak „ok“ (návrh Clauda) |
+
+## Zůstává
+
+- Kudy lidé chodí, dál počítá simulace – nejrychlejší cestou, po cestě rychleji (paths.md –
+  Pravidla 1 a 2); z délky chůze se počítá čas práce. Mění se jen, jak cesty vznikají.
+- Druhy cest, vylepšení hráčem, vozová cesta a zemská stezka ([cesty](roads.md)).
+
+## Pravidla
+
+1. **Cesta ke stavbě.** Ke každé stavbě, kam se chodí (dnešní vchody staveb – paths.md, Vchody), vede
+   cesta. Vznikne při stavbě: první den práce na staveništi se od nejbližší cesty sítě (kudy je to
+   pěšky nejrychleji) objeví slabá stopa a s postupem stavby tmavne; s hotovou stavbou je to plná
+   vyšlapaná cesta. Odbočka se na síť napojí křižovatkou (paths.md – Křižovatky). Chodí se po ní
+   rychleji od prvního dne; práci navíc nestojí.
+2. **Jinam cesty nevedou.** Na pole, do lesa, na louky a k vodě se chodí bez cesty; k sousedům vede
+   jen zemská stezka, kterou staví hráč. Kudy lidé chodí, dál počítá simulace (nejrychlejší cestou,
+   po cestě rychleji) – jen z chůze už cesty nevznikají a pěšiny dne nejsou.
+3. **Zánik.** Cesta zůstává, dokud stojí stavba, ke které vede. Zanikne-li stavba (stržení, rozpad),
+   začne zarůstat kus, který vedl jen k ní – vyšlapaná za 5, upravená za 15, vozová za 30 let.
+4. **Vylepšení** cest hráčem (upravená, vozová), zemská stezka a mosty zůstávají
+   ([cesty](roads.md)).
+5. **Stávající vsi.** Převod nechá dnešní cesty, zastaví vyšlapávání; cesty, které nevedou k žádné
+   stavbě, začnou zarůstat podle druhu. Stavbám bez cesty ji převod nedostaví. Testovací svět se po
+   změně založí znovu (`npm run db:seed-test-world -- --reset`).
+
+## Výkon
+
+Odpadne denní sčítání vyšlapanosti (buňky 3,75 m), měsíční vznik cest z ní, úklid souběžných cest
+a ve scéně stopy pěšin dne. Hledání tras zůstává – z délky chůze se počítá čas práce. Zisk se změří
+před a po na vsích testovacího světa (návrh Clauda).
