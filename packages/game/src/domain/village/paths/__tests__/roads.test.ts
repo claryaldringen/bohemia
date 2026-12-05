@@ -404,6 +404,8 @@ describe('pevné cesty v simulaci', () => {
   it('staré vsi bez pevných cest se načtou a začnou sčítat práci', () => {
     const old = json(village(Y1 - 5));
     delete old.roads;
+    // domy čerstvé – přestavba by k nim vyšlapala cestu ke stavbě (building-paths.md – Pravidlo 1)
+    for (const d of old.dwellings) d.builtDay = old.lastDay - 365;
     expect(obstacleChangesAt(old, old.lastDay)).not.toHaveProperty('added');
     const s = advanceVillage(old, Y1 + 3, LAYER, LANDSCAPE);
     expect(s.roads).toBeDefined();

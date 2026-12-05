@@ -801,6 +801,42 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   za 40 let 373 intervalů celkem 36 ms, `encodeWear` jednou; vyšlapanost po roce 698 políček
   (4,6 kB), po 40 letech 326 políček (1,7 kB).
 
+- **Cesta ke stavbě** (building-paths.md – Pravidlo 1; Martin 5. 12. 2026: „když se postaví nová
+  stavba, vyšlape se už během stavby k této nové stavbě cesta“, „ano, od nejbližší cesty“;
+  `paths/site-roads.ts`). `siteRoadsDay` volá `afterWorkDay` těsně **před**
+  `finishConstructions`, takže cestu má i stavba hotová za jediný den. Stavba se vchodem
+  (`SITE_ROAD_KINDS` – obydlí, `rebuild`, hřbitov, ohrada, humno, modla, svatyně) s prvním dnem
+  práce (`done > 0`) se zkusí **jednou** (`Construction.siteRoadDone`): vchod staveniště ve
+  `villageEntrances` podle `siteKeyOf` (`site:<id stavby>`, `dwelling:<id>` u přestavby na místě,
+  jinak klíč stavby); přestavba na novém pozemku (`plot` a `position`) bere bránu budoucího domu
+  (`builtDwellingBuilding`, `gateOf`). Vede-li do `ROAD_ANCHORS.entranceM` od vchodu živá cesta,
+  nic. Jinak `siteRoadAxis` – Dijkstra z průchodných buněk do `ENTRANCE_REACH_M` od vchodu (žádná –
+  nejbližší průchodná, `passableNear`) po 8-okolí s cenou kroku jako hledání tras
+  (`stepCostBetween` z `network-search.ts`, ceny `grid.base` – skutečný čas chůze bez zvyku
+  a vyšlapanosti; úhlopříčně jen kolem průchodných rohů; remíza předchůdce i cíle – nižší index)
+  k první buňce masky živých cest (`roadMask`, bez opuštěných). Mřížka `villageWalkGrid`
+  (`paths/village.ts` – `villageNetworkInput` + `villageGrid` bez vyšlapanosti) jen, když je co
+  hledat. Z osy (vchod + středy buněk) vznikne `formRoad` bez napojení začátku, konec do
+  `ATTACH_M` (rozdělí cestu sítě), nejméně `ROAD_ACCESS.minM`, bez provozu; nová cesta dostane
+  `Road.siteId`, pak `refreshJunctions` (`roads.ts` – `updateJunctions` s kotvami u vchodů
+  z `villageEntrances`, plochou vsi a ohybem ramene; měsíční `tidyMonth` ji volá s kotvami tras
+  jako dřív). Ves bez cesty (Otázka 2 plánu): cíl jsou buňky u vchodů stojících staveb a osa končí
+  ve vchodu nejbližší z nich (bez napojení); první stavba vsi cestu nemá. Nedosažitelný vchod (za
+  vodou bez brodu) – žádná cesta a žádný další pokus. Kronika `road-formed` se nepíše. Úklid
+  pahýlů stopu rozestavěné stavby nebere (`untouchable` v `roads-stubs.ts` – trasy k staveništi
+  ještě nevedou). **Dokončení** (`finishConstructions`): `finishSiteRoad` – cesta dostane klíč
+  stavby (`builtSiteKey`: nové obydlí `dwelling:<id nového obydlí>`, jinak jako `siteKeyOf`)
+  a `siteId` zmizí; přestavba na novém pozemku (`moved`) vezme klíč dřívějším cestám ke starému
+  domu – zarůstají jako cesta ke stržené stavbě. **Zrušení** (`dropSite` v
+  `cancel-construction.ts`): `releaseSiteRoad` s postupem `done / cost` – `siteId` zmizí a všechny
+  kusy mají stav plný × postup, nejméně `SITE_ROAD.minShare` (0,2 – Otázka 3 plánu: stavba
+  v pětině → stopa zaroste za rok). Cesty s různým `siteId` / `to` `mergeRoadChains` (`chainPair`)
+  nespojí. Nová ves (`emptyRoads`) má příznaky převodů olemování a průseku (`liningPlanned`,
+  `swathChecked`) – jinak by je načtení provedlo, až ves dostane první cestu, a dopočet
+  s načítáním by se lišil od dopočtu vcelku. Testy `site-roads.test.ts`,
+  `site-roads-village.test.ts` (křižovatka, jeden pokus, hotová za den, zrušení, vcelku i po
+  kouscích).
+
 - **Stav cest a zarůstání podle druhů** (plán cest v2, Úloha 7; paths.md – Zarůstání, Stavba přes
   cestu; Martin 23. 10. 2026: „Cesta, po které se nechodí, postupně zaroste a zmizí. Platí to pro
   každou cestu, i upravenou a vozovou, jen pro ty pomaleji.“). `Road.condition` – stav kusů osy ≈ 25 m

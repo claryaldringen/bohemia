@@ -1,0 +1,338 @@
+// Cesta ke stavbě se vyšlape během stavby (building-paths.md – Pravidlo 1; Martin 5. 12. 2026:
+// „když se postaví nová stavba, vyšlape se už během stavby k této nové stavbě cesta“ a „ano, od
+// nejbližší cesty“). Prvním dnem práce na stavbě se vchodem se od vchodu staveniště najde
+// nejrychlejší chůze k nejbližší živé cestě sítě (Dijkstra na mřížce chodců – tytéž ceny kroku
+// jako hledání tras) a z ní vznikne vyšlapaná cesta s odbočkou a křižovatkou. Cesta nese id stavby
+// (`Road.siteId`), s dokončením klíč stavby (`Road.to`). Deterministická vrstva (jen přesná
+// aritmetika – soubor hlídá ESLint jako síť pěšin).
+
+import { length2, type Landscape, type ObstacleLayer } from '../../landscape';
+import { obstacleChangesAt } from '../core/obstacles';
+import { ROAD_ACCESS, ROAD_ANCHORS, SITE_ROAD } from '../rules';
+import type {
+  Construction,
+  ConstructionKind,
+  RoadPoint,
+  VillageRoads,
+  VillageState,
+} from '../types';
+import { type BuildingEntrance, villageEntrances } from './building-entrances';
+import {
+  type Grid,
+  builtDwellingBuilding,
+  cellX,
+  cellZ,
+  cellsIn,
+  gateOf,
+  passableNear,
+  roadMask,
+} from './network-grid';
+import { NEIGHBOURS_8, PathHeap, stepCostBetween } from './network-search';
+import { ENTRANCE_REACH_M, type PathVillage } from './network-types';
+import { roadFullCondition, roadPieces } from './road-condition';
+import { refreshJunctions } from './roads';
+import { emptyRoads, formRoad, splitRoadWork, splitTrailPieces } from './roads-form';
+import { ATTACH_M, axisDistance } from './roads-geometry';
+import { plantingBlocker, type SpotContext } from './roads-trees';
+import { trailTerrain } from './terrain';
+import { pathVillageOf, villageWalkGrid } from './village';
+
+/**
+ * Stavby, ke kterým se vyšlape cesta (building-paths.md – Pravidlo 1: „Ke každé stavbě, kam se
+ * chodí (dnešní vchody staveb – paths.md, Vchody), vede cesta.“): obydlí (i dílna a dvorec)
+ * a jeho přestavba, hřbitov, ohrada, humno, modla a svatyně.
+ */
+export const SITE_ROAD_KINDS: ReadonlySet<ConstructionKind> = new Set<ConstructionKind>([
+  'dwelling',
+  'rebuild',
+  'cemetery',
+  'pen',
+  'threshing-floor',
+  'idol',
+  'shrine',
+]);
+
+/**
+ * Klíč vchodu staveniště ve `villageEntrances`: nové obydlí `site:<id stavby>`, přestavba
+ * `dwelling:<id obydlí>`, hřbitov a ohrada (i rozšíření) klíčem své stavby, humno, modla
+ * a svatyně `<druh>:<id stavby>`; jiná stavba (nebo bez id) null.
+ */
+export function siteKeyOf(c: Construction): string | null {
+  switch (c.kind) {
+    case 'dwelling':
+      return `site:${c.id}`;
+    case 'rebuild':
+      return c.dwellingId === null ? null : `dwelling:${c.dwellingId}`;
+    case 'cemetery':
+      return c.cemeteryId === null || c.cemeteryId === undefined
+        ? null
+        : `cemetery:${c.cemeteryId}`;
+    case 'pen':
+      return c.penId === null || c.penId === undefined ? null : `pen:${c.penId}`;
+    case 'threshing-floor':
+    case 'idol':
+    case 'shrine':
+      return `${c.kind}:${c.id}`;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Klíč dostavěné stavby, ke které cesta stavby vede (`Road.to`): nové obydlí `dwelling:<id nového
+ * obydlí>` (`dwellingId`), jinak jako vchod staveniště (`siteKeyOf`); stavba bez cesty null.
+ */
+export function builtSiteKey(c: Construction, dwellingId: number | null): string | null {
+  if (c.kind === 'dwelling') return dwellingId === null ? null : `dwelling:${dwellingId}`;
+  return siteKeyOf(c);
+}
+
+/**
+ * Nejrychlejší chůze od vchodu k cíli (building-paths.md – Pravidlo 1): Dijkstra z buněk `from`
+ * (cena 0) po 8-okolí s cenou kroku jako hledání tras (`stepCostBetween` z ceny buněk `grid.base` –
+ * skutečný čas chůze; úhlopříčně jen kolem průchodných rohů) k nejbližší buňce s `goal[c] = 1`.
+ * Remízy: ze stejně drahých předchůdců i cílů vyhraje nižší index buňky. Vrátí středy buněk od
+ * vchodu k cíli, nedosažitelný cíl null. Nic nemění.
+ */
+export function siteRoadAxis(
+  grid: Grid,
+  from: readonly number[],
+  goal: Uint8Array,
+): RoadPoint[] | null {
+  const w = grid.width;
+  const h = grid.height;
+  const all = w * h;
+  const cost = grid.base;
+  const open = (c: number): boolean => cost[c]! !== Infinity;
+  const dist = new Float64Array(all).fill(Infinity);
+  const parent = new Int32Array(all).fill(-1);
+  const heap = new PathHeap();
+  for (const c of from) {
+    if (c < 0 || c >= all || !open(c) || dist[c] === 0) continue;
+    dist[c] = 0;
+    heap.push(c, 0);
+  }
+  let found = -1;
+  let foundAt = Infinity;
+  while (heap.size > 0) {
+    const c = heap.pop();
+    const d = heap.topKey;
+    if (d > dist[c]!) continue;
+    // stejně daleké cíle se dobírají – vyhraje nižší index
+    if (d > foundAt) break;
+    if (goal[c] === 1) {
+      if (found < 0 || c < found) {
+        found = c;
+        foundAt = d;
+      }
+      continue;
+    }
+    const i = c % w;
+    const j = (c - i) / w;
+    for (const [di, dj] of NEIGHBOURS_8) {
+      const ii = i + di;
+      const jj = j + dj;
+      if (ii < 0 || jj < 0 || ii >= w || jj >= h) continue;
+      const n = jj * w + ii;
+      if (!open(n)) continue;
+      if (di !== 0 && dj !== 0 && (!open(j * w + ii) || !open(jj * w + i))) continue;
+      const nd = d + stepCostBetween(grid, cost, c, n);
+      if (nd < dist[n]!) {
+        dist[n] = nd;
+        parent[n] = c;
+        heap.push(n, nd);
+      } else if (nd === dist[n]! && c < parent[n]!) {
+        // remíza – stejně drazí předchůdci se rozbalí dřív než buňka, pravidlo nezávisí na haldě
+        parent[n] = c;
+      }
+    }
+  }
+  if (found < 0) return null;
+  const cells: number[] = [];
+  for (let c = found; c >= 0; c = parent[c]!) cells.push(c);
+  cells.reverse();
+  return cells.map((c) => ({ x: cellX(grid, c), z: cellZ(grid, c) }));
+}
+
+/**
+ * Buňky vchodu: průchodné se středem do `ENTRANCE_REACH_M` od bodu vchodu (vzestupně); žádná –
+ * nejbližší průchodná do dvou buněk (`passableNear`, jako brána domácnosti v hledání tras).
+ */
+function cellsAround(grid: Grid, at: RoadPoint): number[] {
+  const out: number[] = [];
+  const r = ENTRANCE_REACH_M;
+  cellsIn(grid, at.x - r, at.z - r, at.x + r, at.z + r, (c, x, z) => {
+    if (grid.base[c]! !== Infinity && length2(x - at.x, z - at.z) <= r) out.push(c);
+  });
+  if (out.length > 0) return out;
+  const near = passableNear(grid, at.x, at.z, 2);
+  return near < 0 ? [] : [near];
+}
+
+/**
+ * Brána přestavby na novém pozemku (`rebuild` s `plot` a `position` – polozemnice bez pozemku se
+ * přestaví jinde): dům tam ještě nestojí ani jako staveniště sítě, brána z obdélníku budoucího
+ * obydlí (`builtDwellingBuilding`, `gateOf`). Jiná stavba null.
+ */
+function movedRebuildGate(landscape: Landscape, c: Construction): RoadPoint | null {
+  if (c.kind !== 'rebuild' || !c.plot || !c.position || c.dwellingType === null) return null;
+  return gateOf(
+    builtDwellingBuilding(landscape, {
+      type: c.dwellingType,
+      position: c.position,
+      plot: c.plot,
+      ...(c.plainShape ? { plainShape: true } : {}),
+    }),
+  );
+}
+
+/** Maska buněk kolem vchodů `targets` (`cellsAround`). */
+function entranceMask(grid: Grid, targets: readonly RoadPoint[]): Uint8Array {
+  const mask = new Uint8Array(grid.width * grid.height);
+  for (const t of targets) for (const c of cellsAround(grid, t)) mask[c] = 1;
+  return mask;
+}
+
+/** Vchod z `targets` nejbližší bodu `p` (při shodě první). */
+function nearestEntrance(targets: readonly BuildingEntrance[], p: RoadPoint): BuildingEntrance {
+  let best = targets[0]!;
+  let bestD = Infinity;
+  for (const t of targets) {
+    const d = length2(t.x - p.x, t.z - p.z);
+    if (d < bestD) {
+      best = t;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * Cesty ke stavbám dne `day` (building-paths.md – Pravidlo 1; mutuje – volá simulace večer dne
+ * před dokončením staveb, takže cestu má i stavba hotová za jediný den): každá stavba se vchodem
+ * (`SITE_ROAD_KINDS`) s prvním dnem práce (`done > 0`) se zkusí jednou (`siteRoadDone`). Vede-li
+ * do `ROAD_ANCHORS.entranceM` od vchodu staveniště živá cesta, nic. Jinak nejrychlejší chůze
+ * (`siteRoadAxis`) od vchodu k nejbližší živé cestě (maska `roadMask`, bez opuštěných) – z ní
+ * vyšlapaná cesta napojená do `ATTACH_M` (rozdělí cestu sítě) se `siteId`. Ves bez cesty: cíl je
+ * vchod nejbližší stojící stavby (Otázka 2 plánu – první stavba vsi cestu nemá). Nedosažitelný
+ * vchod (za vodou bez brodu, v ohradě) nebo osa kratší než `ROAD_ACCESS.minM` – žádná cesta.
+ * Nakonec křižovatky (`refreshJunctions`). Mřížka chodců jen, když je co hledat. Bez krajiny nic.
+ */
+export function siteRoadsDay(
+  state: VillageState,
+  day: number,
+  landscape: Landscape | null,
+  obstacles: ObstacleLayer | null,
+): void {
+  if (!landscape) return;
+  const due = state.constructions.filter(
+    (c) => c.siteRoadDone !== true && c.done > 0 && SITE_ROAD_KINDS.has(c.kind),
+  );
+  if (due.length === 0) return;
+  for (const c of due) c.siteRoadDone = true;
+  let village: PathVillage | null = null;
+  let walk: ReturnType<typeof villageWalkGrid> | undefined;
+  let context: SpotContext | null = null;
+  let formed = false;
+  for (const c of due) {
+    const key = siteKeyOf(c);
+    if (key === null) continue;
+    village ??= pathVillageOf(state, day, landscape);
+    const entrances = villageEntrances(village);
+    const at = movedRebuildGate(landscape, c) ?? entrances.find((e) => e.key === key);
+    if (!at) continue;
+    const live = (state.roads?.roads ?? []).filter((r) => !r.abandoned && r.points.length >= 2);
+    if (live.length > 0) {
+      const near = axisDistance(live.map((r) => r.points));
+      if (near(at.x, at.z) <= ROAD_ANCHORS.entranceM) continue;
+    }
+    // dokud ves cestu nemá, vede cesta k vchodu nejbližší stojící stavby (Otázka 2 plánu)
+    const targets = live.length > 0 ? [] : entrances.filter((e) => e.built && e.key !== key);
+    if (live.length === 0 && targets.length === 0) continue;
+    if (walk === undefined) walk = villageWalkGrid(state, day, landscape, obstacles, village);
+    if (!walk) break;
+    const { grid } = walk;
+    const goal =
+      live.length > 0
+        ? (roadMask(grid, live) ?? new Uint8Array(grid.width * grid.height))
+        : entranceMask(grid, targets);
+    const axis = siteRoadAxis(grid, cellsAround(grid, at), goal);
+    if (!axis) continue;
+    const points: RoadPoint[] = [{ x: at.x, z: at.z }, ...axis];
+    if (live.length === 0) {
+      const end = nearestEntrance(targets, axis[axis.length - 1]!);
+      points.push({ x: end.x, z: end.z });
+    }
+    const roads = (state.roads ??= emptyRoads(day));
+    context ??= {
+      terrain: trailTerrain(landscape, obstacles),
+      blocked: plantingBlocker(state, landscape),
+      layer: obstacles,
+      changes: obstacleChangesAt(state, day),
+      seed: state.seed,
+      split: (from, to) => {
+        splitRoadWork(state.constructions, from, to);
+        splitTrailPieces(state.trails, from, to);
+      },
+    };
+    const road = formRoad(
+      roads,
+      points,
+      false,
+      live.length > 0 ? ATTACH_M : false,
+      day,
+      () => 0,
+      context,
+      ROAD_ACCESS.minM,
+    );
+    if (!road) continue;
+    road.siteId = c.id;
+    formed = true;
+  }
+  if (formed) refreshJunctions(state, day, landscape);
+}
+
+/**
+ * Dostavěná stavba (building-paths.md – Pravidla 1 a 3; mutuje): cesta stavby `constructionId`
+ * dostane klíč stavby `to` a přestane být stopou (`siteId` zmizí) – drží ji stojící stavba.
+ * `moved` – obydlí se přestavbou přestěhovalo na nový pozemek a starý dům se zbořil: dřívější
+ * cesty k němu klíč ztratí a zarůstají jako cesta ke stržené stavbě.
+ */
+export function finishSiteRoad(
+  roads: VillageRoads | undefined,
+  constructionId: number,
+  to: string,
+  moved = false,
+): void {
+  if (moved) {
+    for (const road of roads?.roads ?? []) if (road.to === to) delete road.to;
+  }
+  for (const road of roads?.roads ?? []) {
+    if (road.siteId !== constructionId) continue;
+    road.to = to;
+    delete road.siteId;
+  }
+}
+
+/**
+ * Zrušená stavba (building-paths.md – Pravidlo 3, Otázka 3 plánu podle doporučení; mutuje): stopa
+ * stavby `constructionId` přestane být držená (`siteId` zmizí) a zaroste za tolik, kolik jí stavba
+ * dala – všechny kusy mají stav plný × postup stavby `progress` (0–1), nejméně
+ * `SITE_ROAD.minShare`; dál bledne jako každá nedržená cesta.
+ */
+export function releaseSiteRoad(
+  roads: VillageRoads | undefined,
+  constructionId: number,
+  progress: number,
+): void {
+  for (const road of roads?.roads ?? []) {
+    if (road.siteId !== constructionId) continue;
+    delete road.siteId;
+    if (road.points.length < 2) continue;
+    const full = roadFullCondition(road);
+    const share = Math.min(1, Math.max(SITE_ROAD.minShare, progress));
+    const c = Math.round(full * share);
+    if (c >= full) continue;
+    road.condition = roadPieces(road.points).map((p) => ({ x: p.x, z: p.z, c }));
+  }
+}

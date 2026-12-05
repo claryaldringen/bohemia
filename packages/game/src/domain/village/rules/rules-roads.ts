@@ -201,6 +201,10 @@ export const ROAD_WALKED = { share: 0.6 } as const;
 // do `ROAD_ANCHORS.entranceM` od něj končí nebo vede pevná cesta; cesta k vchodu je nejméně
 // `minM` dlouhá (krátká spojka k cestě, která jde kolem)
 export const ROAD_ACCESS = { minM: 3 } as const;
+// building-paths.md – Rozhodnutí Martina (Otázka 3 plánu podle doporučení; Martin 5. 12. 2026:
+// „Zadej to subagentovi“): stopa zrušené stavby zaroste za tolik, kolik jí stavba dala – stav kusů
+// plný × postup stavby, nejméně `minShare` (stavba v pětině → vyšlapaná stopa zaroste za rok)
+export const SITE_ROAD = { minShare: 0.2 } as const;
 // paths.md – Křižovatky (Martin, #6, pravidlo 9; návrh Clauda, Úloha 9a): vchod `entranceWidths`
 // (1,5) × šířka nejširší přicházející cesty od středu; posledních `bendM` (12 m) osy se ohne do
 // vchodu obloukem s body po `bendStepM` (1 m); natočení a rozevření Y po `rotationStepDeg` (5°),

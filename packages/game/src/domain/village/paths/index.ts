@@ -26,3 +26,6 @@ export * from './wear';
 export * from './route-paths';
 export * from './junctions';
 export * from './planned-blocked';
+export * from './site-roads';
+export { stepCostBetween } from './network-search';
+export { formRoad } from './roads-form';

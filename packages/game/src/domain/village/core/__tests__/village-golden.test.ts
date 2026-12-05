@@ -152,7 +152,10 @@ import { advanceChunked, goldenWorld, stateFingerprint, YEAR } from './village-g
 // 5. 12. 2026 – stav cest drží stavby, ne provoz (building-paths.md – Pravidlo 3): cesta, která
 // nevede ke stojící stavbě, zarůstá podle druhu i s provozem – jiný stav cest a tím chůze a práce;
 // dřív 346d0be944809e5e
-const EXPECTED_YEAR_1 = 'f8b2bca43633a37b';
+// 5. 12. 2026 – cesty ke stavbám (building-paths.md – Pravidlo 1): k nové stavbě se se dnem práce
+// vyšlape odbočka z nejbližší cesty – jiné cesty a tím chůze a práce; nová ves má příznaky převodů
+// olemování a průseku v `emptyRoads`; dřív f8b2bca43633a37b
+const EXPECTED_YEAR_1 = '9698b758b8e29831';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 82b12dd84c08dd63 (vyšlapaná cesta přes plochu
 // staveb nevznikne a napojení ji obejde – jiné cesty a id; roky chůze nejvýš doba vyšlapání)
 // 18. 11. 2026 – D95 výmlat (Martin: „A, C, E“ – výmlat podle kg snopů, rod v zimě dorovná tempo
@@ -173,8 +176,10 @@ describe('zlatý otisk vsi', () => {
     // 23. 11. 2026 – konec smyšlených sousedů (markets.md – Pravidla 1), úloha 3: ves bez kováře už
     // nekupuje nástroje u sousedů – pokrytí nástroji 0, polní práce dražší a cíl polí menší; po 20
     // letech ≈ 24,4 ha; dřív aspoň 30
+    // 5. 12. 2026 – cesty ke stavbám (building-paths.md – Pravidlo 1) berou polím kus plochy – po 20
+    // letech ≈ 22,0 ha; dřív aspoň 22
     const fieldHa = s.parts.reduce((sum, p) => sum + p.areaM2, 0) / 10_000;
-    expect(fieldHa).toBeGreaterThanOrEqual(22);
+    expect(fieldHa).toBeGreaterThanOrEqual(21);
     expect(s.livestock?.herds).toBeDefined();
     expect(s.crafts).toBeDefined();
     expect(s.people.length).toBeGreaterThanOrEqual(10);

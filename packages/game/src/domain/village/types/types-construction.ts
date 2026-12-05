@@ -119,6 +119,12 @@ export interface Construction {
   dwellingId: number | null;
   fieldId: number | null; // field – zakládá díly od nejbližšího
   /**
+   * Cesta ke stavbě už se zkoušela (building-paths.md – Pravidlo 1): prvním dnem práce na stavbě se
+   * vchodem se jednou hledá odbočka z nejbližší cesty (`siteRoadsDay`) – našla-li se, nebo ne,
+   * znovu se nehledá. Chybí = ještě ne (nebo stavba bez vchodu).
+   */
+  siteRoadDone?: true;
+  /**
    * Pole v lese (forest.md – Klučení lesa pro pole – trasy): překážky dílů, které už dohořely – pro
    * trasy chodců a vozů stojí dál jako les, dokud stavba pole neskončí (`clearingRouteObstacles`).
    * U ostatních staveb a polí bez dohořelého dílu chybí.

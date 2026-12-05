@@ -29,6 +29,7 @@ import { askKinDay } from '../people/kin-match';
 import { bufferFill } from '../fields/field-food';
 import { overgrowthDay } from '../fields/overgrowth';
 import { roadsDay, roadsMonthSteps } from '../paths/roads';
+import { siteRoadsDay } from '../paths/site-roads';
 import { refreshWalkDistancesSteps } from '../paths/village';
 import { flushWear } from '../paths/wear';
 import { roadFieldsDay } from '../roads/road-fields';
@@ -493,6 +494,9 @@ function afterWorkDay(
   // kování vozů (wagons.md – Kování vozů): vůz s hotovou dřevěnou prací vezme kování z hřiven vsi;
   // kdo se vrátil z cesty uložené ve starší vsi, vůz dokončí
   state.chronicle.push(...cartIronDay(state, day));
+  // cesta ke stavbě s prvním dnem práce – před dokončením, ať ji má i stavba hotová za den
+  // (building-paths.md – Pravidlo 1)
+  siteRoadsDay(state, day, landscape, obstacles);
   finishConstructions(state, day, landscape ?? undefined);
   // dvorec vojvody – po zániku dvorce nejstarší obydlí, starší ves dvorec dostane (trade.md)
   keepManor(state);

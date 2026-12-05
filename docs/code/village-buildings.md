@@ -336,7 +336,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   nevysázené čtverce sadu (prázdný sad zmizí), čtverce rozšíření hřbitova či ohrady podle
   `constructionId` (základ nehotového hřbitova či ohrady, `builtDay` null, zmizí celý i
   s navazujícími rozšířeními, `dropLinked`; hotový hřbitov či ohrada se nikdy nemaže), rozestavěné humno. Dřevo: `returnConstructionWood`
-  (`relocation.ts`) vrací `fromPile + felled − floor(trees × done / cost)` klád. Kronika:
+  (`relocation.ts`) vrací `fromPile + felled − floor(trees × done / cost)` klád. Stopa cesty ke
+  stavbě (`Road.siteId`) zaroste poměrně k postupu stavby (`releaseSiteRoad` – village-roads.md,
+  Cesta ke stavbě); dokončená stavba dá své cestě klíč (`finishSiteRoad` ve `finishConstructions`).
+  Kronika:
   `construction-cancelled` (stěhování dál `relocation-cancelled`). Use-case:
   `application/cancel-construction.ts`.
 

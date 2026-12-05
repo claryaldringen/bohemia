@@ -62,6 +62,10 @@ export function emptyRoads(day: number): VillageRoads {
     v2: true,
     rebuilt: ROAD_REBUILD.version,
     repaired: 1,
+    // nová ves převody olemování a průseku nepotřebuje – bez příznaků by je načtení provedlo, až
+    // ves dostane první cestu, a dopočet s načítáním by se lišil od dopočtu vcelku
+    liningPlanned: true,
+    swathChecked: true,
   };
 }
 
@@ -649,7 +653,9 @@ function upgradesOf(constructions: readonly Construction[], roadId: number): str
  * stromy, jabloně, mokřina a brody, provoz (vážený délkou), den vzniku staršího a jeho id – úsek
  * vznikl dřív. Různý stupeň zůstane rozdělený (skutečná hranice vylepšení), stejně tak úseky, kde
  * se vylepšuje jen jeden z nich (nebo každý jinou stavbou) – po dokončení se spojí, mají-li
- * stejný stupeň. Stavby na úsecích (výsadba jabloní, společné vylepšení) přejdou na spojený
+ * stejný stupeň. Cesty k různým stavbám (`Road.to`) a stopa stavby (`siteId`) s cizím kusem se
+ * nespojí (building-paths.md – Pravidla 1 a 3). Stavby na úsecích (výsadba jabloní, společné
+ * vylepšení) přejdou na spojený
  * úsek, zemské stezky (`trails`) také – zmizelé id v nich nahradí ponechaný úsek (paths.md –
  * Stavba přes cestu). Uzavřený okruh z jednoho úseku zůstane, dva úseky mezi stejnými uzly se do
  * okruhu nespojí. Vrátí, jestli něco spojil.
@@ -742,6 +748,9 @@ function chainPair(
       // vozová a pěší cesta zůstanou dva úseky (wagons.md – Vyjeté cesty)
       if (!!a.road.cart !== !!b.road.cart) continue;
       if (!!a.road.unbridged !== !!b.road.unbridged) continue;
+      // cesty k různým stavbám (nebo stopa stavby a cizí kus) zůstanou dva úseky – jinak by stopa
+      // či držení přešlo na cizí kus (building-paths.md – Pravidla 1 a 3)
+      if (a.road.siteId !== b.road.siteId || a.road.to !== b.road.to) continue;
       // dva úseky mezi stejnými uzly (dvě trasy) se nespojí do okruhu – copánek řeší
       // `removeBraids`, vzdálené trasy zůstanou dvě
       if (endKey(endOf(a.road, !a.atStart)) === endKey(endOf(b.road, !b.atStart))) continue;

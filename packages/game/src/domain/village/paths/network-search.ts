@@ -13,7 +13,14 @@ import {
   SQRT2,
 } from './network-types';
 import { pathStrength } from './network-keys';
-import { type Building, type Grid, cellX, cellZ, dwellingBox } from './network-grid';
+import {
+  type Building,
+  type Grid,
+  type GridWindow,
+  cellX,
+  cellZ,
+  dwellingBox,
+} from './network-grid';
 import { type Household, type TripGroup } from './network-targets';
 
 // --- hledání ---------------------------------------------------------------------------------
@@ -91,7 +98,8 @@ export function quantizedStep(cost: number): number {
   return Math.max(1, Math.round(cost * STEP_QUANTUM)) / STEP_QUANTUM;
 }
 
-const NEIGHBOURS_8: readonly [number, number, number][] = [
+/** Osm sousedů buňky – posun sloupce, řádku a délka kroku v buňkách. */
+export const NEIGHBOURS_8: readonly [number, number, number][] = [
   [1, 0, 1],
   [-1, 0, 1],
   [0, 1, 1],
@@ -646,8 +654,16 @@ function errandTrail(all: number): ErrandTrail {
   };
 }
 
-/** Cena kroku mezi sousedními buňkami (jako v hledání, po kvantech). */
-function stepCost(grid: Grid, cost: Float32Array, a: number, b: number): number {
+/**
+ * Cena kroku mezi sousedními buňkami `a` a `b` (jako v hledání – průměr cen obou buněk × délka
+ * kroku, po kvantech `quantizedStep`); průchodnost a rohy neověřuje.
+ */
+export function stepCostBetween(
+  grid: GridWindow,
+  cost: Float32Array,
+  a: number,
+  b: number,
+): number {
   const d = Math.abs(a - b);
   const diagonal = d !== 1 && d !== grid.width;
   return quantizedStep(((cost[a]! + cost[b]!) / 2) * (diagonal ? SQRT2 : 1) * grid.cellM);
@@ -698,7 +714,7 @@ function addErrand(
   for (let guard = 0; guard < traffic.cells.length; guard++) {
     const p = state.parent[child]!;
     if (p < 0) break;
-    rest += stepCost(grid, costs.cost, p, child);
+    rest += stepCostBetween(grid, costs.cost, p, child);
     if (trail.next[p]! < 0 || rest < trail.rest[p]!) {
       trail.next[p] = child;
       trail.rest[p] = rest;

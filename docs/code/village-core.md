@@ -392,6 +392,9 @@ kroniky`sacred-oak-died`/`sacred-snag-fell`(upozornění přes`CHRONICLE_NOTICES
   novými stavbami podle `idsBefore`) → `marriagesAndMealDay` (`eat`) → `lordEveningDay` (lov
   správce `npcHuntDay`, úlovek z hlídky, výcvik dne – village-wildlife.md, Lov správce) →
   `peopleDay` (vymřelá ves končí) → `harvestAndUpkeepDay`; zastávky (`yield`) mezi kroky zůstaly.
+  V `afterWorkDay` vznikají cesty ke stavbám (`siteRoadsDay`) těsně před dokončením staveb
+  (`finishConstructions`) – stavba hotová za den má cestu rovnou plnou (village-roads.md – Cesta ke
+  stavbě).
   - **Zlatý otisk celé vsi** (`village-golden.test.ts`, `village-golden-fixture.ts`): ves ze seedu
     4242 v krajině seedu 1, od založení pod správcem, po 20 letech (10 polí, stáda, uhlíř, hrnčíř,
     kovář, 14 lidí, rod) se dopočte o rok; otisk (cyrb53 z `JSON.stringify` stavu) musí sedět

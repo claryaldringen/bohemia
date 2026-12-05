@@ -72,6 +72,7 @@ import { fenceClearance, villageFences } from './fences';
 import { inBuilding } from './network-grid';
 import { villageBuildings } from './network-search';
 import { type PathVillage } from './network-types';
+import { villageEntrances } from './building-entrances';
 import {
   fenceLayoutKey,
   pathVillageOf,
@@ -277,7 +278,6 @@ interface MonthLayout {
   fences: FenceSource;
   buildings: () => readonly RingBuilding[];
   entrances: () => readonly RoadPoint[];
-  footprint: () => (x: number, z: number) => boolean;
 }
 
 function monthLayoutOf(state: VillageState, landscape: Landscape, day: number): MonthLayout {
@@ -287,7 +287,6 @@ function monthLayoutOf(state: VillageState, landscape: Landscape, day: number): 
     fences,
     buildings: ringBuildingsOf(village),
     entrances: entrancesOf(state, landscape, fences),
-    footprint: footprintOf(village, fences),
   };
 }
 
@@ -491,7 +490,7 @@ function* roadsMonthRunSteps(
       buildings,
       entrances,
       fences: layout.fences.outlines,
-      footprint: layout.footprint,
+      landscape,
       ...(rebuild ? { rebuild } : {}),
     },
     baseOf,
@@ -545,7 +544,7 @@ export function tidyRoadsNow(
         buildings,
         entrances,
         fences: layout.fences.outlines,
-        footprint: layout.footprint,
+        landscape,
       },
       baseOf,
       fieldOf,
@@ -674,11 +673,59 @@ function entrancesOf(
 }
 
 /**
+ * Křižovatky sítě vsi v den `day` (paths.md – Křižovatky; mutuje): `updateJunctions` s ramenem
+ * z každé neopuštěné cesty (i zarůstající – `junctionArm`); zemské stezky a úseky ve vylepšení se
+ * neohýbají, uzel u vchodu stavby (`entrances`, chybí – `villageEntrances`) se při rozestupu nehýbe, nový střed
+ * křižovatky ani ohyb ramene nevede do domu, plotu či zemních prací a kusy jedné cesty se po
+ * přitažení napojení spojí (`mergeRoadChains`). Volá měsíční úklid (`tidyMonth`) a cesta ke stavbě
+ * (`siteRoadsDay`, building-paths.md – Pravidlo 1). Ves, stavby a ploty se spočtou líně, jen když
+ * se křižovatka posouvá. Vrátí, jestli se něco změnilo.
+ */
+export function refreshJunctions(
+  state: VillageState,
+  day: number,
+  landscape: Landscape,
+  options: {
+    /** Jen přestavba sítě (`RebuildHints`). */
+    rebuild?: RebuildHints | undefined;
+    /** Vchody staveb – kotvy uzlů; chybí = `villageEntrances` (měsíční úklid dává kotvy tras). */
+    entrances?: () => readonly RoadPoint[];
+  } = {},
+): boolean {
+  const roads = state.roads;
+  if (!roads) return false;
+  const village = villageOnce(state, day, landscape);
+  const footprintAt = footprintOf(village, fencesOf(state, village));
+  const hints = rebuildJunctionHints(options.rebuild, state.trails);
+  const entrancesOf =
+    options.entrances ??
+    ((): readonly RoadPoint[] => villageEntrances(village()).map((e) => ({ x: e.x, z: e.z })));
+  let entrances: readonly RoadPoint[] | null = null;
+  let walkable: ((x: number, z: number) => boolean) | null | undefined;
+  let footprint: ((x: number, z: number) => boolean) | undefined;
+  return updateJunctions(roads, day, state.seed, {
+    fixed: fixedRoadIds(state.constructions, state.trails),
+    ...(hints.loose ? { loose: hints.loose } : {}),
+    // uzel u vchodu se při rozestupu křižovatek nehýbe – vchod by přišel o cestu
+    anchor: (p) => nearEntrance(p, (entrances ??= entrancesOf())),
+    // nový střed křižovatky nesmí do domu, plotu ani zemních prací
+    blocked: (p) => (walkable ??= villageBlockedAt(state, day, landscape))?.(p.x, p.z) ?? false,
+    // ohyb ramene ne přes stavbu ani plot (paths.md – Křižovatky, Ohyb ramene)
+    footprint: (p) => (footprint ??= footprintAt())(p.x, p.z),
+    ...(hints.width ? { width: hints.width } : {}),
+    // po přitažení napojení do křižovatky se kusy jedné cesty spojí (paths.md – Křižovatky)
+    chain: () => {
+      mergeRoadChains(roads, state.constructions, state.trails);
+    },
+  });
+}
+
+/**
  * Měsíční úklid sítě (paths.md – Síť – kotvy, pahýly a úklid; mutuje): okruhy, souběžné cesty,
  * copánky, díry, spojení a pahýly (`tidyRoads` s kotvami a čarami tras), pak cesty k vchodům
  * (`accessRoads`, kronika `road-formed`). Jen když se od posledního úklidu změnily trasy nebo
  * cesty (`VillageRoads.tidyKey`) – jinak nic, ani kontext míst na stromy. Nakonec (krok 6)
- * křižovatky (`updateJunctions`) – vždy, ramena určuje provoz tras; beze změny nic.
+ * křižovatky (`refreshJunctions`) – vždy; beze změny nic.
  */
 function tidyMonth(
   state: VillageState,
@@ -698,8 +745,8 @@ function tidyMonth(
     entrances: () => readonly RoadPoint[];
     /** Ploty vsi – osa cesty k vchodu drží odstup (`fencesOf`). */
     fences: () => readonly FenceOutline[];
-    /** Stavby a ploty přesně – ohyb ramene ke křižovatce přes ně nevede (`footprintOf`). */
-    footprint: () => (x: number, z: number) => boolean;
+    /** Krajina sídla – křižovatky (`refreshJunctions`). */
+    landscape: Landscape;
   },
   base: () => Omit<SpotContext, 'split'>,
   field: () => TrafficField,
@@ -722,30 +769,15 @@ function tidyMonth(
       () => base().terrain,
       month.fences,
     );
-  // křižovatky (krok 6) – ramena ze všech neopuštěných cest (i zarůstajících – `junctionArm`); i bez
-  // úklidu: starší ves se tak srovná v prvním měsíci, kotvy u vchodů a plocha vsi se mění se stavbami
-  const junctions = (): boolean => {
-    const frozen = fixedRoadIds(state.constructions, state.trails);
-    const entrances = month.anchors.points.filter((a) => a.kind === 'entrance');
-    const hints = rebuildJunctionHints(month.rebuild, state.trails);
-    let walkable: ReturnType<typeof month.walk> | undefined;
-    let footprint: ReturnType<typeof month.footprint> | undefined;
-    return updateJunctions(roads, month.day, state.seed, {
-      fixed: frozen,
-      ...(hints.loose ? { loose: hints.loose } : {}),
-      // uzel u vchodu se při rozestupu křižovatek nehýbe – vchod by přišel o cestu
-      anchor: (p) => nearEntrance(p, entrances),
-      // nový střed křižovatky nesmí do domu, plotu ani zemních prací
-      blocked: (p) => (walkable ??= month.walk())?.(p.x, p.z) ?? false,
-      // ohyb ramene ne přes stavbu ani plot (paths.md – Křižovatky, Ohyb ramene)
-      footprint: (p) => (footprint ??= month.footprint())(p.x, p.z),
-      ...(hints.width ? { width: hints.width } : {}),
-      // po přitažení napojení do křižovatky se kusy jedné cesty spojí (paths.md – Křižovatky)
-      chain: () => {
-        mergeRoadChains(roads, state.constructions, state.trails);
-      },
+  // křižovatky (krok 6) – i bez úklidu: starší ves se tak srovná v prvním měsíci
+  // kotvy uzlů z vchodů tras jako dosud (měsíční úklid zmizí s Úlohou 4 plánu cest ke stavbám)
+  const routeEntrances = (): RoadPoint[] =>
+    month.anchors.points.filter((a) => a.kind === 'entrance');
+  const junctions = (): boolean =>
+    refreshJunctions(state, month.day, month.landscape, {
+      rebuild: month.rebuild,
+      entrances: routeEntrances,
     });
-  };
   // cesty beze změny: úklid jen, když nové kotvy a trasy dají práci (pahýl, díra, okruh, vchod)
   if (
     roads.tidyKey === networkKey(roads) &&

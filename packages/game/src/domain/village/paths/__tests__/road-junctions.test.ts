@@ -472,6 +472,9 @@ describe('slučování v roční kontrole', () => {
 
   it('výsledek nezávisí na kouscích dopočtu (i s JSON mezi kousky) přes 1. 11.', () => {
     const start = village(NOV1(601) - 12);
+    // domy čerstvé – přestavba by k nim vyšlapala cesty ke stavbě (building-paths.md – Pravidlo 1)
+    // a ty by se k úsekům testu napojily křižovatkou
+    for (const d of start.dwellings) d.builtDay = start.lastDay - 365;
     withBranch(start);
     start.roads!.labor = { from: Y1, days: 365, shares: [] };
     const end = NOV1(601) + 9;

@@ -35,7 +35,8 @@ function liveEnds(roads: readonly Road[]): Map<string, number> {
 
 /**
  * Úseky, které úklid nemění: ve stavbě a zemské stezky; okruhy navíc nedělí vozové cesty (zemní
- * práce). Zbytek vozové cesty jako pahýl ano (`stubAction`).
+ * práce). Zbytek vozové cesty jako pahýl ano (`stubAction`). Stopa rozestavěné stavby (`siteId` –
+ * building-paths.md, Pravidlo 1) končí u staveniště, ke kterému trasy ještě nevedou – není pahýl.
  */
 function untouchable(
   roads: VillageRoads,
@@ -59,6 +60,7 @@ function untouchable(
   return (road) =>
     road.abandoned === true ||
     road.points.length < 2 ||
+    road.siteId !== undefined ||
     (wagon && road.grade === 'wagon') ||
     fixed.has(road.id) ||
     (road.grade === 'wagon' && inWork(road));

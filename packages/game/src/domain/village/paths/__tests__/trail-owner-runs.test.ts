@@ -163,6 +163,8 @@ describe('addTrailRoads – majitelé bodů trasy', () => {
         out.push({ ids, roads: state.roads });
       });
     }
-    expect(fnv(JSON.stringify(out))).toBe('7d7d34d6');
+    // 5. 12. 2026 – nové cesty vsi mají příznaky převodů olemování a průseku (`emptyRoads` –
+    // building-paths.md, cesta ke stavbě vzniká hned v nové vsi); dřív 7d7d34d6 – úseky beze změny
+    expect(fnv(JSON.stringify(out))).toBe('621fbcd9');
   });
 });

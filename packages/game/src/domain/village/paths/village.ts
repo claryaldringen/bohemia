@@ -97,7 +97,7 @@ import { fixedRoadIds, settleRoadCondition } from './road-condition';
 import { standingBuildingKeys, villageEntrances } from './building-entrances';
 import { heldRoadIds } from './held-roads';
 import { routePaths } from './route-paths';
-import { villageGrid } from './network-grid';
+import { type Grid, villageGrid } from './network-grid';
 import { villageBuildings } from './network-search';
 import { storedRoutes } from './routes';
 import { roadTreeSpeed } from './walk-speed';
@@ -750,6 +750,24 @@ function villageNetworkInput(
     ...(wear && wear.size > 0 ? { wear } : {}),
     ...(obstacles ? { tree: (id: number) => obstaclePosition(obstacles, id) } : {}),
   };
+}
+
+/**
+ * Mřížka chodců vsi v den `day` (building-paths.md – Pravidlo 1; Chůze po síti): terén s překážkami
+ * k poslednímu 1. 11. a stavby vsi jako pro hledání tras (`villageNetworkInput` + `villageGrid`),
+ * bez vyšlapanosti – ceny buněk jsou skutečný čas chůze. Vrátí i ves pro pěšiny, ze které vznikla;
+ * bez obydlí null.
+ */
+export function villageWalkGrid(
+  state: VillageState,
+  day: number,
+  landscape: Landscape,
+  obstacles: ObstacleLayer | null,
+  village: PathVillage = pathVillageOf(state, day, landscape),
+): { grid: Grid; village: PathVillage } | null {
+  const input = villageNetworkInput(state, day, landscape, obstacles, village, null);
+  if (!input) return null;
+  return { grid: villageGrid(input, villageBuildings(village).all), village };
 }
 
 function* computeVillageNetworkSteps(

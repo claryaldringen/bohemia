@@ -21,6 +21,7 @@ import {
 import { finishArd, finishPen, penChronicleNote } from '../livestock/oxen';
 import { recordClearedObstacles } from './obstacles';
 import { mergeRoadChains } from '../paths/roads';
+import { builtSiteKey, finishSiteRoad } from '../paths/site-roads';
 import { currentLord } from '../people/dynasty';
 import { chronicleRoadEnds } from '../paths/road-chronicle';
 import { roadEndsNetwork } from '../paths/road-ends';
@@ -489,6 +490,12 @@ export function finishConstructions(
       continue;
     }
     inheritStewardMark(state, c);
+    // cesta stavby vede k dostavěné stavbě – drží ji, dokud stojí (building-paths.md – Pravidla 1
+    // a 3); nové obydlí až s id níž
+    const builtKey = c.kind === 'dwelling' ? null : builtSiteKey(c, null);
+    // přestavba na novém pozemku – dřívější cesta ke starému domu zarůstá
+    const moved = c.kind === 'rebuild' && !!c.plot && !!c.position;
+    if (builtKey !== null) finishSiteRoad(state.roads, c.id, builtKey, moved);
     if (c.kind === 'field' || c.kind === 'orchard' || c.kind === 'vineyard') {
       // obnova sadu má zápis v kronice při zahájení (orchard.md – Obnova sadu)
       if (!c.renewal) state.chronicle.push(finishedEvent(day, c, null));
@@ -661,6 +668,7 @@ export function finishConstructions(
         : {}),
     };
     state.dwellings.push(dwelling);
+    finishSiteRoad(state.roads, c.id, `dwelling:${dwelling.id}`);
     if (isStewardBuilt(state, c.id)) markStewardBuilt(state, dwelling.id);
     state.chronicle.push(finishedEvent(day, c, dwelling.id));
     // nový dům domácnosti: domácnost se přestěhuje do nového domu (migration.md); náhrada správce

@@ -1,4 +1,5 @@
 import { returnChurchStone } from './church-build';
+import { releaseSiteRoad } from '../paths/site-roads';
 import { validateActionDay } from '../core/actions';
 import { refundHorsePen } from '../livestock/horse-pen-payment';
 import { villageCemeteries } from './cemetery';
@@ -69,6 +70,8 @@ export function isCancellable(c: Construction): boolean {
 
 /** Odstraní z klonu stavu vše, co vytýčení stavby `c` zabíralo (bez dřeva a stavby samotné). */
 function dropSite(next: VillageState, c: Construction): void {
+  // stopa cesty ke stavbě zaroste za tolik, kolik jí stavba dala (building-paths.md – Pravidlo 3)
+  releaseSiteRoad(next.roads, c.id, c.cost > 0 ? c.done / c.cost : 0);
   if (c.kind === 'field') {
     next.parts = next.parts.filter((p) => !(p.fieldId === c.fieldId && p.state === 'founding'));
   } else if (c.kind === 'orchard') {
