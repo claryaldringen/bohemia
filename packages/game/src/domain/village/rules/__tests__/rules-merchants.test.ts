@@ -8,7 +8,14 @@ import { CARAVANS } from '../rules-merchants';
 describe('CARAVANS', () => {
   it('karavana: 8 lidí, 8 tažných zvířat (Martin 4. 12. 2026: vozy), 100 ročně', () => {
     // seno zvířete na den stání ve vsi jako kůň doma (markets.md – Rozhodnutí plánu mostů, bod 6)
-    expect(CARAVANS).toEqual({ people: 8, animals: 8, hayKgPerAnimalDay: 6, perYear: 100 });
+    expect(CARAVANS).toEqual({
+      people: 8,
+      animals: 8,
+      hayKgPerAnimalDay: 6,
+      perYear: 100,
+      // den ve vsi – travel.md, Pravidla 3 (Martin 5. 12. 2026)
+      stopDays: 1,
+    });
   });
 
   it('CARAVAN_DAY_KG ze CARAVANS má hodnotu jako dřív z PREMIUM_VALUE.caravan (≈ 7,9 kg)', () => {
