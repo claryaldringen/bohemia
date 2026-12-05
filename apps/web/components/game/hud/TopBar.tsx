@@ -20,7 +20,7 @@ import {
 import { dayHourAt } from '@/lib/scene/day-light';
 import { MENU_HOTKEY } from '@/lib/game-menu';
 import { PANEL_HOTKEYS } from '@/lib/panel-keys';
-import { formatDecimal, formatInteger, formatPercent, plural } from '@/lib/village-format';
+import { formatDecimal, formatInteger, formatPercent } from '@/lib/village-format';
 import type { VillageListItem } from '@/lib/village-list';
 import type { VillageView } from '@/lib/village-view';
 import { FaithCross } from './BaptizeButton';
@@ -615,21 +615,6 @@ const TIME_SKIP_BUTTONS: readonly { skip: TimeSkip; label: string; icon: string 
   { skip: 'decade', label: '+10 let', icon: 'M2.5 6v12l7.5-6zM10 6v12l7.5-6zM18.5 6h2.5v12h-2.5z' },
 ];
 
-/** Popisek tlačítek skoku během přepočtu – procenta a dny všech vsí rodu (před první odpovědí 0 %). */
-function SkipProgressTip({ progress }: { progress: ComputeProgress | null }): ReactElement {
-  return (
-    <span className="block whitespace-nowrap">
-      Přepočet {skipPercent(progress)} %
-      {progress !== null && progress.totalDays > 0 && (
-        <span className="block opacity-75">
-          {formatInteger(progress.doneDays)} / {formatInteger(progress.totalDays)}{' '}
-          {plural(progress.totalDays, 'den', 'dny', 'dní')}
-        </span>
-      )}
-    </span>
-  );
-}
-
 /** Kolik procent přepočtu je hotovo – dolů na celá, 100 % až po posledním dni. */
 function skipPercent(progress: ComputeProgress | null): number {
   if (progress === null || progress.totalDays <= 0) return 0;
@@ -639,7 +624,8 @@ function skipPercent(progress: ComputeProgress | null): number {
 /**
  * Vývojový režim: tři šipky vedle data – ▶ přeskočí měsíc (30 herních dní), ⏩ rok, ⏭ 10 let.
  * Dokud server přeskočení nedokončí (`pending`), všechna tlačítka čekají a pod nimi běží tenký
- * ukazatel přepočtu (průběh se čte z `/api/dev/skip-progress`, procenta a dny v popisku tlačítek).
+ * ukazatel přepočtu (průběh se čte z `/api/dev/skip-progress`); popisek průběhu nemá – Martin 5. 12. 2026:
+ * „jen zruš ten popisek o těch dnech, je matoucí. Necháme jenom progressbar“.
  */
 export function DevTimeButtons({
   pending,
@@ -657,13 +643,7 @@ export function DevTimeButtons({
         <IconButton
           key={skip}
           label={label}
-          tooltip={
-            pending === null ? (
-              <span className="whitespace-nowrap">{label}</span>
-            ) : (
-              <SkipProgressTip progress={progress} />
-            )
-          }
+          tooltip={<span className="whitespace-nowrap">{label}</span>}
           testId={`dev-skip-${skip}`}
           disabled={pending !== null}
           busy={pending === skip}

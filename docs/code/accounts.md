@@ -158,7 +158,7 @@ value }`, `parseDevDisasterInput`) → use-cases `forceBadYear` / `forceDisaster
   actions jednoho klienta za sebe a dotaz by čekal za přeskokem. `DevTimeButtons` během skoku
   dostává průběh jako událost serveru `skip` (`useSkipProgress` – jeden dotaz při zapnutí a po
   obnovení spojení, jinak jen události; server-events.md – Přeskok času) a pod šipkami běží tenký ukazatel
-  (`dev-skip-progress`, `role="progressbar"`) bez textu – „Přepočet 40 %“ a dny jsou v popisku šipek.
+  (`dev-skip-progress`, `role="progressbar"`) bez textu; popisek šipek je i během skoku jen „+1 měsíc“ atd. (Martin 5. 12. 2026: „jen zruš ten popisek o těch dnech, je matoucí. Necháme jenom progressbar“).
   Skok o rok Vlkova (paměťové repozitáře, `computePause`): ≈ 4,1 s s hlášením i bez něj (rozdíl
   v šumu, studený start ≈ 6,2 s).
 - **Hlášky Better Auth** se překládají v `lib/auth-errors.ts` – nové chybové kódy doplnit tam.

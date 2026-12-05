@@ -78,9 +78,9 @@ it('během přeskoku ukazuje průběh ze serveru, po konci ukazatel zmizí a nic
   skip({ doneDays: 146, totalDays: 365 });
   expect(bar()?.getAttribute('aria-valuenow')).toBe('40');
   expect(bar()?.querySelector('span')?.style.width).toBe('40%');
-  // bez textu – procenta a dny jen v popisku
+  // bez textu – ani v popisku (Martin 5. 12. 2026: „Necháme jenom progressbar“)
   expect(bar()?.textContent).toBe('');
-  expect(tips()[1]).toBe('Přepočet 40 %146 / 365 dní');
+  expect(tips()).toEqual(['+1 měsíc', '+1 rok', '+10 let']);
 
   render(null);
   expect(bar()).toBeNull();
@@ -97,7 +97,6 @@ it('další přeskok začíná od nuly – průběh minulého se neukáže', asy
   render(null);
   render('month');
   expect(bar()?.getAttribute('aria-valuenow')).toBe('0');
-  expect(tips()[0]).toBe('Přepočet 0 %');
 });
 
 it('nesmyslnou odpověď (chyba, špatná čísla) ignoruje', async () => {
