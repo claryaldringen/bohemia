@@ -869,6 +869,8 @@ describe('ceny v den kupců (marketDay)', () => {
     const s = host();
     s.livestock!.herds.cow = 1;
     s.storesKg = 0;
+    // ani seno nad zimu stád (markets.md – Rozhodnutí plánu mostů, bod 6)
+    s.hay = { kg: 0, mowing: null };
     const stored: MarketPrices = { honey: 5, wax: 10, furs: 20, tools: 12, cows: 90, grain: 0.2 };
     s.market = { prices: { ...stored }, visitors: [], nextOrder: 1, arrivals: [] };
     for (const day of visitDays(100)) {

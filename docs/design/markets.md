@@ -414,6 +414,12 @@ výš s datem; níž jsou jen doplňky, které plán potřeboval.
    pasou. Podrobnosti návrh Clauda: denní dávka zvířete jako doma ([koně](horses.md) – 6 kg);
    ves prodá jen seno nad zimní potřebu svých stád; cenu má seno na trhu jako ostatní zboží
    (výchozí hodnota z hodnoty sena v obchodě se sousedy) a kupit ho smí i výpravy jiných vsí.
+   Tvar ve hře (návrh Clauda, 5. 12. 2026): obchod se sousedy hodnotu sena neměl – výchozí cena je
+   hodnota sena mezi vsemi, kterou už mají splátky půjčky, **0,25 kg obilí za kg** (360 kg za minci).
+   Na den stání chce karavana 8 × 6 = 48 kg sena (≈ 0,13 mince); co nekoupí, zůstane jí na seznamu
+   na další den pobytu. Nákup pod minci se ruší jako u ostatního zboží, takže seno samo za den
+   nekoupí – jen spolu s jiným nákupem od téže vsi (den příjezdu obilí na cestu, med, víno…).
+   Roční výprava správce seno na cizí trh neveze (shánějí ho tam jen kupci karavan); hráč smí.
 7. **Kdo vybírá mýto:** nejstarší živá ves majitele sídla na mapě (Martin 4. 12.: „Ano“); mapa bez
    živé vsi je zdarma.
 8. **Povodeň prázdné mapy** z odvozeného seedu světa; brod je zavřený i ve vsi v ochraně prvních

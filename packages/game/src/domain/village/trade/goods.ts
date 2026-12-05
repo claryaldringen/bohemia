@@ -82,15 +82,17 @@ export const PEOPLE_GROUP: Readonly<Record<PeopleGood, NewcomerGroup>> = {
 };
 
 /**
- * Zboží obchodu v pořadí panelu a zápočtu (obilí a jídlo, dobytek, koně a dřevo, výrobky řemesel –
- * nástroje, dřevěné nářadí a vozy za keramikou, markets.md – Rozhodnutí plánu 3, bod 4; lidé na
- * konci – bod 10).
+ * Zboží obchodu v pořadí panelu a zápočtu (obilí a jídlo, seno, dobytek, koně a dřevo, výrobky
+ * řemesel – nástroje, dřevěné nářadí a vozy za keramikou, markets.md – Rozhodnutí plánu 3, bod 4;
+ * lidé na konci – bod 10). Seno za jídlem (markets.md – Rozhodnutí plánu mostů, bod 6, Seno je zboží
+ * trhu – Martin 5. 12. 2026).
  */
 export const TRADE_GOODS: readonly TradeGood[] = [
   'grain',
   'legumes',
   'meat',
   'cheese',
+  'hay',
   ...CATTLE_GOODS,
   ...HORSE_GOODS,
   'logs',

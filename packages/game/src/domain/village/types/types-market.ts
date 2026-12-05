@@ -248,8 +248,9 @@ export interface MarketVisitor {
   merchant?: true;
   /**
    * Dny cesty dálkové karavany do další vsi na její trase (`merchants-arrive`; plán mostů –
-   * Rozhodnutí plánu 8) – na tolik dní kupec shání obilí pro lidi karavany (`caravanFoodWants`). Chybí =
-   * kupec z jízdního řádu (jídlo nekupuje).
+   * Rozhodnutí plánu 8) – na tolik dní kupec shání obilí pro lidi karavany (`caravanFoodWants`); seno
+   * zvířat shání na každý den pobytu (`caravanHayWants` – markets.md, Rozhodnutí plánu mostů, bod 6).
+   * Chybí = kupec z jízdního řádu (jídlo ani seno nekupuje).
    */
   foodDays?: number;
   /**

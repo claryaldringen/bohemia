@@ -55,6 +55,7 @@ export type TradeGood =
   | 'meat'
   | 'cheese'
   | 'legumes'
+  | 'hay'
   | CattleGood
   | HorseGood
   | 'logs'

@@ -245,6 +245,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   jen `state.wares`, nikdy ve wants, vždy celé dolů): vosk celá zásoba `waxKg`, kožešiny
   `sheepFurs + wildFurs − yearlyNeed(…).furs` (`wares/hides.ts`), med `honeyKg − HONEY.kgPerPersonYear ×
 lidé` a jen s obilím nad pojistkou (`grainSpareKg > 0`; výhled `outlook` už ve `marketStance` je).
+  Seno (Seno na trhu níž): nabídka `haySpareKg` (`vassalage/spare.ts` – zásoba nad zimní potřebu
+  stád, volů a koní, táž jako výhled dávek), nikdy ve wants.
   Nabídku berou i cizí kupci (`trade/merchants.ts`) a vozí ji roční výprava správce, drahé napřed
   (`fitToCrew` – village-steward.md, Správce na trhu). Jídlo (maso, sýr, luštěniny), kůže
   a uhlí hostitel nenabízí ani neshání. Lidi nabízí, bez kterých ves pole udrží
@@ -689,6 +691,24 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
 
 - **Víno** (wine.md – Obchod; plán vína – Rozhodnutí plánu, bod 8; Martin 3. 12. 2026: „Obojí. S křesťanstvím je nezbytné alespoň malé množství vína kvůli přijímání“): `TradeGood` += `'wine'` (`TRADE_GOODS` za medem, ne `PIECE_GOODS` – litry jsou dělitelné), cena `TRADE_GOOD_VALUES.wine` (0,5 kg obilí za litr, nosí se po kg jako obilí – výprava i člun). Zásoba ve vsi = `wineL` (`villageGoodStock` čte `floor`, `addGood` přičítá a odečítá; ves bez vína klíč `wineL` nezíská). Postoj trhu (`market-stance.ts`): nabízí víno nad roční potřebu (`wineYearNeedL` v `trade/wine-need.ts` – příděly dnešních dospělých a starších podle skupin `WINE.ration` × 365,25 + `communionNeedL` = `WINE.communionLPerYear` na kostel s knězem), shání jen chybějící víno na rok přijímání v kostele s knězem; ves bez vína a bez kostela nic z toho nemá. Cizí kupec víno **vozí** (`MERCHANTS.goods.wine` 180 l – celá mince za výchozí cenu) i **shání** (`MERCHANTS.wants.wine` 300 l) – první zboží, které obojí. Sám sobě ani jinému kupci ho neprodá (`MarketParty.merchant` – `tradeCircles`, `coinClearing`); v ceně dne (`priceTotals`) jeho víno nabízí jen tehdy, když ho někdo jiný shání, a jeho poptávka se počítá jen proti nabídce hostitele a výprav – průjezd kupce ves bez vína a kostela cenu vína nezapíše. **Víno na přijímání za celou minci** (Martin 4. 12. 2026: „První. Ale zároveň cena musí být daná tržně“): nákup pod jednu minci se ruší (`basketOf`, `settle`), takže ves s kostelem bez vína shání tolik litrů, kolik dají celé mince za cenu vína na trhu (`communionPurchaseL` – za výchozí cenu 180 l), a co zápočty nesehnaly, koupí za své mince v mincovní fázi (`coinPhase` – `hostWants`; jediný nákup hostitele za mince mimo objednanou zbroj). Podrobně `docs/code/village-wine.md` – Trh a cizí kupci.
 
+- **Seno na trhu** (markets.md – Rozhodnutí plánu mostů, bod 6, Seno je zboží trhu; Martin 5. 12. 2026:
+  „pokud karavana zůstává stát v nějakém sídle, tak si chce nakoupit seno pro zvířata“; podrobnosti
+  návrh Clauda): `TradeGood` += `'hay'` (`TRADE_GOODS` za sýrem – jídlo, seno, dobytek; v kg, ne
+  `PIECE_GOODS`), cena `TRADE_GOOD_VALUES.hay` 0,25 kg obilí za kg (hodnota sena mezi vsemi jako
+  splátky půjčky `VASSALAGE.loan.hayValueKg`; 360 kg za minci), nosí se kg za kg. Zásoba ve vsi =
+  `hay.kg` (`villageGoodStock` čte `floor`, `addGood` přičítá do stohu – ves bez sena dostane
+  `{ kg, mowing: null }` – a ubírá). Hostitel nabízí `haySpareKg` (Trh – co ves nabízí a shání),
+  nikdy neshání. Kupec karavany shání `caravanHayWants(dny)` = `CARAVANS.animals` ×
+  `CARAVANS.hayKgPerAnimalDay` (6 kg jako kůň doma – `HORSES.hayKg.horse`) – den příjezdu
+  v `addMerchant` (i v kronice `merchants-arrived.buys`), každý další den pobytu `extendMerchants`;
+  na cestě se zvířata pasou, `caravanFoodWants` zůstává jen obilí. Kupec z jízdního řádu seno
+  neshání. Výpravy jiných vsí ho koupí, mají-li ho na seznamu (panel Trh – seznam ze `TRADE_GOODS`);
+  hráč ho smí vézt i na cizí trh, roční výprava správce ho nenakládá
+  (`stewardMarketStep` vyřadí seno z nabídky – na cizím trhu ho shánějí jen kupci karavan). **Mincovní fáze:** seno na den (48 kg ≈
+  0,13 mince) je samo pod minci (`settle` – nákup pod minci se ruší), kupec ho tedy koupí jen v košíku
+  s jiným nákupem od téže strany (den příjezdu obilí na cestu, med, víno…); nekoupené mu zůstane na
+  seznamu. Testy `trade/__tests__/market-caravans.test.ts` (seno je zboží trhu).
+
 - **Mince a zbroj** (markets.md – Rozhodnutí plánu 4, body 1 a 7): `TradeGood` += `ArmsGood`
   (`swords`, `mailShirts`, `helmets`; `ARMS_GOODS`) a `coins` (`COIN_GOOD`), obojí
   v `TRADE_GOODS` a `PIECE_GOODS` za voskem před lidmi – celé kusy. Stav vsi: `VillageState.coins`
@@ -805,9 +825,9 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
     převodu). Den příštích kupců (zpráva o vsi, panel dvorce – `nextScheduledMerchants`) zná ves jen
     z jízdního řádu před převodem – kdy přijede karavana, předem neví.
     **Jídlo karavany:** kupec karavany shání k `MERCHANTS.wants` obilí pro lidi karavany na `foodDays`
-    dní (`caravanFoodWants` – `CARAVANS.people` × `FOOD_NEED_KG_PER_YEAR.adult` ÷ 365 × dny). Seno
-    zvířat trh nezná (není zbožím trhu) – zvířata ho mají ze zásob z domova jako všechno, co kupec
-    nekoupí (Rozhodnutí plánu 8). Mincovní fáze obchoduje po celých mincích, takže jídlo na krátkou
+    dní (`caravanFoodWants` – `CARAVANS.people` × `FOOD_NEED_KG_PER_YEAR.adult` ÷ 365 × dny) a seno
+    zvířat na den příjezdu (`caravanHayWants(1)`, další dny pobytu `extendMerchants` – Seno na trhu);
+    co kupec nekoupí, má ze zásob z domova (Rozhodnutí plánu 8). Mincovní fáze obchoduje po celých mincích, takže jídlo na krátkou
     cestu (3 dny ≈ 12 kg obilí – pod minci) kupec nekoupí, na dlouhou (30 dní ≈ 118 kg) ano. **Dopad:** kupci stojí ve vsi tolikrát, kolik
     karavan mapou projede (tok karavan) – ves na hlavní trase (světa 1 políčko −10,0: 14–16 ročně)
     častěji než dřív 4×, ves na vedlejší stezce (7,−1: 0) vůbec; nic se nevyrovnává.
@@ -910,7 +930,9 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
     a zbroj v rozhraní.
   - **Pobyt:** `extendMerchants(market, day)` v `marketDay` před odjezdy – kupec, kterému pobyt dnes
     končí, zůstane další den, když je na trhu aspoň `MERCHANTS.busyVisitors` výprav (bez kupců, kováře
-    souseda a doprovodu partnera), nejvýš `MERCHANTS.maxStayDays` dní.
+    souseda a doprovodu partnera), nejvýš `MERCHANTS.maxStayDays` dní. Kupec karavany (`foodDays`)
+    přidá na seznam seno na další den (`caravanHayWants(1)` – Seno na trhu); nekoupené seno z dřívějších
+    dní na seznamu zůstane.
   - **Odjezd:** `departVisitors` kupce odebere bez zakázek (`recordOrders`) a bez zprávy do odchozí
     schránky – neprodaná zbroj a koupené zboží odejdou ze světa (mince kupec nemá). Zbroj vzniká jen
     příjezdem kupců a zaniká jejich odjezdem; mince vznikají jen platbou kupce a zanikají jen platbou

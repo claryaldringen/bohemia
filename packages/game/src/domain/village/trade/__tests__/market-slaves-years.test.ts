@@ -451,8 +451,9 @@ describe('trh s otroky a cizími kupci po tři roky (markets.md – Co se ověř
         if (good === COIN_GOOD) continue;
         const out = flow[good] ?? 0;
         const noise = EPS * Math.max(1, gross[good] ?? 0);
-        // kupci karavan kupují i obilí na cestu (`caravanFoodWants`)
-        const merchantsBuy = good in MERCHANTS.wants || good === 'grain';
+        // kupci karavan kupují i obilí na cestu (`caravanFoodWants`) a seno pro zvířata na dny
+        // pobytu (`caravanHayWants` – markets.md, Rozhodnutí plánu mostů, bod 6)
+        const merchantsBuy = good in MERCHANTS.wants || good === 'grain' || good === 'hay';
         const merchantsSell = (ARMS_GOODS as readonly TradeGood[]).includes(good);
         if (merchantsToday === 0 || (!merchantsBuy && !merchantsSell)) {
           expect(Math.abs(out), `${good} ${at}`).toBeLessThan(noise);

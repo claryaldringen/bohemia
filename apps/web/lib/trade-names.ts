@@ -33,6 +33,8 @@ export const TRADE_GOOD_NAMES: Record<
   meat: { name: 'Maso', genitive: 'masa', unit: 'kg', icon: 'meat' },
   cheese: { name: 'Sýr', genitive: 'sýra', unit: 'kg', icon: 'cheese' },
   legumes: { name: 'Luštěniny', genitive: 'luštěnin', unit: 'kg', icon: 'legumes' },
+  // seno v kg (markets.md – Rozhodnutí plánu mostů, bod 6, Seno je zboží trhu)
+  hay: { name: 'Seno', genitive: 'sena', unit: 'kg', icon: 'hay' },
   // dobytek ve třech druzích (trade.md – Dobytek ve třech druzích)
   cows: { name: 'Krávy', genitive: 'krav', unit: 'ks', icon: 'cow' },
   youngOxen: {

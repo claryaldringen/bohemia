@@ -3,7 +3,8 @@
 // `vassalage/spare.ts`) existuje pro makrokomodity – obilí, dobytek, koně, klády a kámen – a pro
 // výrobky dílen jejich potřeba a zásoba řemeslníků (nástroje, keramika, dřevěné nářadí, hřivny,
 // vozy – Rozhodnutí plánu 3, bod 5) a pro lidi výhled přebytku lidí a jeho obrácení (bod 10);
-// med, vosk a kožešiny nad potřebu domácností jdou i kupcům (Rozhodnutí plánu 4, bod 6), ostatní
+// med, vosk a kožešiny nad potřebu domácností jdou i kupcům (Rozhodnutí plánu 4, bod 6), seno nad
+// zimní potřebu stád kupcům karavan i výpravám (Rozhodnutí plánu mostů, bod 6), ostatní
 // zboží (jídlo, kůže…) se vyměňuje jen mezi výpravami; s dobytčím morem nablízku skot ne. Čisté
 // funkce, stav nemění.
 import {
@@ -11,6 +12,7 @@ import {
   grainOnHandKg,
   grainReserveKg,
   grainSpareKg,
+  haySpareKg,
   peopleOffer,
 } from '../../vassalage/spare';
 import { idleCartsOf } from '../crafts/carts';
@@ -110,11 +112,15 @@ export function marketStance(
     if (amount > EPSILON) wants[good] = amount;
   };
 
-  const outlook = stewardOutlook(state, day, craftCoverage(state, day));
+  const coverage = craftCoverage(state, day);
+  const outlook = stewardOutlook(state, day, coverage);
   // obilí: nad pojistku nabízí, pod pojistkou shání
   const grainSpare = grainSpareKg(state, day, outlook);
   give('grain', grainSpare);
   want('grain', grainReserveKg(state, day, outlook) - grainOnHandKg(state));
+  // seno: nad zimní potřebu stád, volů a koní nabízí (`haySpareKg` jako výhled dávek), nikdy ve
+  // wants (markets.md – Rozhodnutí plánu mostů, bod 6, Seno je zboží trhu – Martin 5. 12. 2026)
+  give('hay', haySpareKg(state, day, coverage));
 
   // vosk celý, kožešiny nad roční potřebu domácností a med nad roční příděl – ten jen s obilím nad
   // pojistkou (jinak je celá zásoba jídlo); nic z toho ve wants (Rozhodnutí plánu 4, bod 6)

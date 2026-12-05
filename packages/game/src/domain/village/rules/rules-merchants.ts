@@ -1,6 +1,8 @@
 // Cizí kupci na dálkových stezkách – průjezdy, zboží, seznam a pobyt (část rozdělených pravidel,
 // rozcestník je rules.ts).
 
+import { HORSES } from './rules-livestock';
+
 /**
  * markets.md – Rozhodnutí plánu 4, bod 5 (čísla návrh Clauda; na doporučení Clauda, že karavana jede
  * po stezce několikrát do roka a v každé vsi u stezky se zastaví na den, kde je víc obchodníků déle,
@@ -60,6 +62,12 @@ export const CARAVANS = {
   people: 8,
   /** Tažná zvířata vozů (Martin 4. 12. 2026: „Vozy“; markets.md – Karavana jí). */
   animals: 8,
+  /**
+   * Seno zvířete karavany na den, kdy karavana ve vsi stojí (markets.md – Rozhodnutí plánu mostů,
+   * bod 6, Seno je zboží trhu – Martin 5. 12. 2026; dávka návrh Clauda): jako kůň doma
+   * (`HORSES.hayKg.horse` – horses.md, Krmení, 6 kg); na cestě se zvířata pasou.
+   */
+  hayKgPerAnimalDay: HORSES.hayKg.horse,
   perYear: 100,
 } as const;
 

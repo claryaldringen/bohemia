@@ -3,12 +3,21 @@ import { dayIndexOf, dateOfDayIndex } from '../../../calendar';
 import type { VillageEvent, VillageEventBody } from '../../core/inbox';
 import { withMerchantCaravans } from '../../core/migrations';
 import { advanceVillage } from '../../core/simulate';
-import { CARAVANS, FOOD_NEED_KG_PER_YEAR, MERCHANTS } from '../../rules';
-import type { MarketVisitor, MerchantStop, VillageState } from '../../types';
+import { CARAVANS, FOOD_NEED_KG_PER_YEAR, HORSES, MARKET, MERCHANTS } from '../../rules';
+import type {
+  MarketArrival,
+  MarketVisitor,
+  MerchantStop,
+  TradeGoods,
+  VillageState,
+} from '../../types';
+import { joinMarket, marketDay } from '../market';
+import { initialPrice } from '../market-prices';
 import { marketStance } from '../market-stance';
 import { nextMerchantVisit } from '../merchant-plan';
 import {
   caravanFoodWants,
+  caravanHayWants,
   caravanMerchantsArrive,
   caravanTurned,
   merchantsArrive,
@@ -16,7 +25,7 @@ import {
   tollPaid,
 } from '../merchants';
 import { villageReport } from '../village-report';
-import { D, marketVillage } from './market-fixtures';
+import { D, marketVillage, report } from './market-fixtures';
 
 // Kupci jen z dálkových karavan, mýto a jídlo karavany (plán mostů – Úloha 6, Rozhodnutí plánu 5, 8,
 // 11 a 23; Martin 4. 12. 2026: „budou se zastavovat v každé vsi na trase“): od dne převodu
@@ -58,11 +67,107 @@ const arrivalDays = (s: VillageState): number[] =>
   (s.market?.arrivals ?? []).filter((a) => a.merchants).map((a) => a.day);
 
 describe('jídlo karavany (caravanFoodWants)', () => {
-  it('obilí lidí karavany na dny cesty – seno trh nezná', () => {
+  it('obilí lidí karavany na dny cesty – seno zvlášť (caravanHayWants)', () => {
     const perDay = (CARAVANS.people * FOOD_NEED_KG_PER_YEAR.adult) / 365;
     expect(caravanFoodWants(1)).toEqual({ grain: perDay });
     expect(caravanFoodWants(4).grain).toBeCloseTo(4 * perDay, 9);
     expect(caravanFoodWants(0)).toEqual({});
+  });
+});
+
+describe('seno je zboží trhu – zvířata karavany (caravanHayWants)', () => {
+  // markets.md – Rozhodnutí plánu mostů, bod 6, Seno je zboží trhu (Martin 5. 12. 2026): kupec
+  // karavany koupí seno pro zvířata na každý den, kdy karavana ve vsi stojí; ves prodá jen seno nad
+  // zimní potřebu svých stád; výchozí cena z hodnoty sena mezi vsemi; koupit ho smí i výpravy.
+  const PER_DAY = CARAVANS.animals * HORSES.hayKg.horse;
+
+  /** Lhota se stohem: seno `spareKg` nad zimní potřebu stád (`haySpareKg`). */
+  function hayHost(grainSpareKg: number, spareKg: number): VillageState {
+    const s = host(grainSpareKg, DAY);
+    s.hay = { kg: 0, mowing: null };
+    s.hay.kg = 100_000;
+    // zásoba = zimní potřeba (nabídka nad ní) + `spareKg`
+    s.hay.kg += spareKg - (marketStance(s, DAY).offer.hay ?? 0);
+    return s;
+  }
+
+  /** Výprava jiné vsi na trhu – `stayDays` dní, se zbožím `goods` a seznamem `wants`. */
+  function trip(
+    key: string,
+    stayDays: number,
+    goods: TradeGoods = {},
+    wants: TradeGoods = {},
+  ): MarketArrival {
+    const from = key.split(':')[1]!;
+    return {
+      key,
+      fromVillageId: from,
+      fromName: 'Vlkov',
+      stayDays,
+      travelDays: 0,
+      goods,
+      horses: [],
+      wants,
+      report,
+    };
+  }
+
+  it('8 zvířat po 6 kg (jako kůň doma) na den pobytu; žádné dny – nic', () => {
+    expect(PER_DAY).toBe(48);
+    expect(caravanHayWants(1)).toEqual({ hay: PER_DAY });
+    expect(caravanHayWants(2)).toEqual({ hay: 2 * PER_DAY });
+    expect(caravanHayWants(0)).toEqual({});
+  });
+
+  it('cena: 0,25 kg obilí za kg sena – 360 kg za minci', () => {
+    expect(initialPrice('hay')).toBeCloseTo(0.25 / MARKET.grainKgPerCoin, 12);
+    expect(360 * initialPrice('hay')).toBeCloseTo(1, 12);
+  });
+
+  it('ves nabízí jen seno nad zimní potřebu stád, nikdy ho neshání', () => {
+    expect(marketStance(hayHost(0, 500), DAY).offer.hay).toBe(500);
+    expect(marketStance(hayHost(0, 0), DAY).offer).not.toHaveProperty('hay');
+    expect(marketStance(hayHost(0, 0), DAY).wants).not.toHaveProperty('hay');
+  });
+
+  it('kupec karavany stojící 2 dny koupí seno na 2 dny × 8 zvířat', () => {
+    // obilí na 100 dní cesty (394 kg) – první den ho ves má jen 150 kg nad pojistku, druhý den víc
+    // (zásilka): seno na den samo je pod minci (48 kg ≈ 0,13 mince) a samo by se neprodalo
+    const s = hayHost(150, 1_000);
+    // tři výpravy na den příjezdu – rušný trh, kupec zůstane ještě den (`extendMerchants`)
+    for (let i = 0; i < MERCHANTS.busyVisitors; i++) joinMarket(s, DAY, trip(`market:p${i}:1`, 1));
+    caravanMerchantsArrive(s, DAY, KEY, 100);
+    const hay0 = s.hay!.kg;
+    marketDay(s, DAY);
+    expect(hay0 - s.hay!.kg).toBeCloseTo(PER_DAY, 9);
+    // pobyt na další den přidá seno na ten den
+    expect(merchantsOf(s)[0]).toMatchObject({ lastDay: DAY + 1, wants: { hay: PER_DAY } });
+    s.storesKg += 1_000;
+    marketDay(s, DAY + 1);
+    expect(hay0 - s.hay!.kg).toBeCloseTo(2 * PER_DAY, 9);
+    // odjel
+    expect(merchantsOf(s)).toEqual([]);
+  });
+
+  it('ves bez přebytku sena kupci seno neprodá – obilí ano', () => {
+    const s = hayHost(1_000, 0);
+    caravanMerchantsArrive(s, DAY, KEY, 30);
+    const hay0 = s.hay!.kg;
+    const stores0 = s.storesKg;
+    const held = marketDay(s, DAY).find((e) => e.kind === 'market-held');
+    expect(held).toMatchObject({ sold: { grain: caravanFoodWants(30).grain } });
+    expect(s.hay!.kg).toBe(hay0);
+    expect(stores0 - s.storesKg).toBeCloseTo(caravanFoodWants(30).grain!, 9);
+  });
+
+  it('výprava jiné vsi koupí seno na trhu za mince', () => {
+    const s = hayHost(0, 1_000);
+    joinMarket(s, DAY, trip('market:p0:1', 1, { coins: 2 }, { hay: 400 }));
+    const hay0 = s.hay!.kg;
+    marketDay(s, DAY);
+    // po celých mincích dolů: za minci 360 kg (400 kg by bylo 1,1 mince)
+    expect(hay0 - s.hay!.kg).toBeCloseTo(360, 9);
+    expect(s.coins).toBe(1);
   });
 });
 
@@ -77,7 +182,7 @@ describe('kupci jen z karavan (merchantsFromInbox)', () => {
         day: DAY,
         kind: 'merchants-arrived',
         sells: { ...MERCHANTS.goods },
-        buys: { ...MERCHANTS.wants, ...caravanFoodWants(3) },
+        buys: { ...MERCHANTS.wants, ...caravanFoodWants(3), ...caravanHayWants(1) },
       },
     ]);
     const [merchant, ...others] = merchantsOf(s);
@@ -87,7 +192,7 @@ describe('kupci jen z karavan (merchantsFromInbox)', () => {
       arrivedDay: DAY,
       lastDay: DAY,
       foodDays: 3,
-      wants: { ...MERCHANTS.wants, ...caravanFoodWants(3) },
+      wants: { ...MERCHANTS.wants, ...caravanFoodWants(3), ...caravanHayWants(1) },
       goods: { ...MERCHANTS.goods },
     });
     // zpráva o vsi: kupci karavany shánějí jídlo (panel trhu ukáže ikonu)

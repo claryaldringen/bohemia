@@ -315,17 +315,17 @@ describe('otroci na prodej ve vlastní vsi (marketStance – Rozhodnutí plánu 
     s.fields = [{ id: 1 }];
     s.parts = [sownPart(100)];
     s.pens = (s.pens ?? []).filter((p) => p.team === undefined || p.team === null);
-    expect(marketStance(s, D).offer).toEqual({ fourWheelCarts: 1, families: 1, men: 2 });
+    expect(marketStance(s, D).offer).toEqual({ hay: 40, fourWheelCarts: 1, families: 1, men: 2 });
     s.slavesForSale = 2;
     // otrokyně 10 z nabídky drží dítě 16 v domě rodiny 2 ∞ 3 – rodina by ho nechala samotné
-    expect(marketStance(s, D).offer).toEqual({ fourWheelCarts: 1, slaves: 2, men: 1 });
+    expect(marketStance(s, D).offer).toEqual({ hay: 40, fourWheelCarts: 1, slaves: 2, men: 1 });
   });
 
   it('rozpočet lidí na 1 rodinu (2 dospělí): s nabídkou 2 dospělých otroků rodinu nenabídne', () => {
     const s = slaveFamilyHome(165);
     expect(budgetOf(s)).toBe(2);
-    expect(marketStance(s, D).offer).toEqual({ fourWheelCarts: 1, families: 1 });
+    expect(marketStance(s, D).offer).toEqual({ hay: 40, fourWheelCarts: 1, families: 1 });
     s.slavesForSale = 2;
-    expect(marketStance(s, D).offer).toEqual({ fourWheelCarts: 1, slaves: 2 });
+    expect(marketStance(s, D).offer).toEqual({ hay: 40, fourWheelCarts: 1, slaves: 2 });
   });
 });

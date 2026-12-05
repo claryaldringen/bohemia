@@ -39,6 +39,10 @@ export const TRADE_GOOD_VALUES = {
   legumes: { valueKg: 1, carryKg: 1 },
   meat: { valueKg: 3, carryKg: 1 },
   cheese: { valueKg: 4, carryKg: 1 },
+  // seno (markets.md – Rozhodnutí plánu mostů, bod 6, Seno je zboží trhu – Martin 5. 12. 2026;
+  // hodnota návrh Clauda): 0,25 kg obilí za kg – hodnota sena mezi vsemi, jak ji už mají splátky
+  // půjčky (`VASSALAGE.loan.hayValueKg` – krmivo, ne jídlo); nosí se kg za kg
+  hay: { valueKg: 0.25, carryKg: 1 },
   pottery: { valueKg: 3, carryKg: 1 },
   // nástroje a dřevěné nářadí (markets.md – Rozhodnutí plánu 3, bod 4): obnovená čísla dřívějšího
   // nákupu u sousedů `CRAFT_BUYING.toolsValueKg` a `woodToolsValueKg` @ b4f8dadc (crafts.md –

@@ -18,6 +18,7 @@ import { addHorses, horsesForSale, removeHorses } from './horse-trade';
 import { logArrivalPoint } from '../forest/log-piles';
 import { addStone, stoneOnHand, takeStone } from '../fortification/state/stone';
 import { addLogs, takeLogs, woodLogs } from '../forest/wood';
+import { villageHayKg } from '../livestock/hay';
 import {
   TRADE_GOODS,
   cartGoodKind,
@@ -83,7 +84,7 @@ export function hidesOnHand(state: VillageState): number {
 
 /**
  * Kolik zboží ves má k obchodu v den `day` (celé kusy a kg): obilí, maso, sýr a luštěniny ze
- * zásob, dobytek (`cattleForSale` – krávy bez chovného páru, mladí voli ve výcviku, vycvičení voli
+ * zásob, seno ze stohu, dobytek (`cattleForSale` – krávy bez chovného páru, mladí voli ve výcviku, vycvičení voli
  * doma mimo posledních let služby), celé klády z hromady a výrobky řemesel – nástroje celé
  * vybavení domácností (`toolEquipmentKg`), vozy volné vozy druhu (`idleCartsOf`). Lidé: kolik
  * skupin druhu ves smí dát (`emigrantGroups` jen s tím druhem – markets.md, Rozhodnutí plánu 3,
@@ -109,6 +110,9 @@ export function villageGoodStock(
       return Math.floor(state.cheeseKg ?? 0);
     case 'legumes':
       return Math.floor(state.legumesKg ?? 0);
+    case 'hay':
+      // seno ze stohu (markets.md – Rozhodnutí plánu mostů, bod 6, Seno je zboží trhu)
+      return Math.floor(villageHayKg(state) + EPSILON);
     case 'logs':
       return Math.floor(woodLogs(state));
     case 'stone':
@@ -214,6 +218,12 @@ export function addGood(state: VillageState, good: TradeGood, amount: number, da
     case 'legumes':
       state.legumesKg = Math.max(0, (state.legumesKg ?? 0) + amount);
       return;
+    case 'hay': {
+      // koupené seno do stohu, prodané ze stohu (ves bez sena dostane stoh bez seče)
+      const hay = (state.hay ??= { kg: 0, mowing: null });
+      hay.kg = Math.max(0, hay.kg + amount);
+      return;
+    }
     case 'logs':
       if (amount > 0) addLogs(state, amount, null);
       else takeLogs(state, -amount);

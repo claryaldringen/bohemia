@@ -116,12 +116,24 @@ export function caravanMerchantsArrive(
 /**
  * Obilí, které kupec dálkové karavany shání na `foodDays` dní cesty (markets.md – Karavana jí; plán
  * mostů – Rozhodnutí plánu 8): lidé karavany (`CARAVANS.people`) jedí jako dospělí ve vsi
- * (`FOOD_NEED_KG_PER_YEAR.adult`). Seno pro tažná zvířata trh nezná (není zbožím trhu) – mají ho ze
- * zásob z domova jako všechno, co nekoupí (Rozhodnutí plánu 8). Žádné dny – nic.
+ * (`FOOD_NEED_KG_PER_YEAR.adult`). Seno zvířat je zvlášť – jen na dny, kdy karavana ve vsi stojí
+ * (`caravanHayWants`); co kupec nekoupí, má ze zásob z domova. Žádné dny – nic.
  */
 export function caravanFoodWants(foodDays: number): TradeGoods {
   const grain = ((CARAVANS.people * FOOD_NEED_KG_PER_YEAR.adult) / 365) * foodDays;
   return grain > 0 ? { grain } : {};
+}
+
+/**
+ * Seno, které kupec dálkové karavany shání pro zvířata karavany na `days` dní, kdy karavana ve vsi
+ * stojí (markets.md – Rozhodnutí plánu mostů, bod 6, Seno je zboží trhu – Martin 5. 12. 2026:
+ * „pokud karavana zůstává stát v nějakém sídle, tak si chce nakoupit seno pro zvířata“; dávka návrh
+ * Clauda): `CARAVANS.animals` × `CARAVANS.hayKgPerAnimalDay` na den – na cestě se zvířata pasou.
+ * Žádné dny – nic.
+ */
+export function caravanHayWants(days: number): TradeGoods {
+  const hay = CARAVANS.animals * CARAVANS.hayKgPerAnimalDay * days;
+  return hay > 0 ? { hay } : {};
 }
 
 /**
@@ -142,9 +154,10 @@ function addMerchant(
   if (state.market?.visitors.some((v) => v.key === key)) return [];
   const market = (state.market ??= newMarket());
   const sells: TradeGoods = { ...MERCHANTS.goods };
+  // kupec karavany: obilí na cestu a seno na den příjezdu (každý další den pobytu `extendMerchants`)
   const buys: TradeGoods = {
     ...MERCHANTS.wants,
-    ...(foodDays === undefined ? {} : caravanFoodWants(foodDays)),
+    ...(foodDays === undefined ? {} : { ...caravanFoodWants(foodDays), ...caravanHayWants(1) }),
   };
   market.visitors.push({
     key,
@@ -237,7 +250,9 @@ export function merchantsLeave(state: VillageState): void {
 /**
  * Na rušném trhu kupci zůstanou další den (mutuje návštěvníky – `marketDay` před odjezdy): kupec,
  * kterému pobyt dnes končí, když je na trhu aspoň `MERCHANTS.busyVisitors` výprav (bez kupců, kováře
- * souseda a doprovodu partnera) a stojí tu méně než `MERCHANTS.maxStayDays` dní.
+ * souseda a doprovodu partnera) a stojí tu méně než `MERCHANTS.maxStayDays` dní. Kupec karavany
+ * (`foodDays`) přidá na seznam seno na další den pobytu (`caravanHayWants` – markets.md, Rozhodnutí
+ * plánu mostů, bod 6); co z dřívějších dní nekoupil, na seznamu zůstane.
  */
 export function extendMerchants(market: VillageMarket, day: number): void {
   const trips = market.visitors.filter((v) => !v.merchant && !v.service && !v.kin);
@@ -245,6 +260,10 @@ export function extendMerchants(market: VillageMarket, day: number): void {
   for (const visitor of market.visitors) {
     if (!visitor.merchant || visitor.lastDay !== day) continue;
     const stayed = day - visitor.arrivedDay + 1;
-    if (stayed < MERCHANTS.maxStayDays) visitor.lastDay += 1;
+    if (stayed >= MERCHANTS.maxStayDays) continue;
+    visitor.lastDay += 1;
+    if (visitor.foodDays === undefined) continue;
+    const hay = caravanHayWants(1).hay ?? 0;
+    if (hay > 0) visitor.wants.hay = (visitor.wants.hay ?? 0) + hay;
   }
 }

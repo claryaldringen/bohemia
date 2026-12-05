@@ -201,10 +201,10 @@ describe('rezervace otroků z nabídky na trhu vsi (Rozhodnutí plánu 5, bod 8)
     expect(leavingGroups(h, D, { men: 1 }).men.map((g) => g.people.map((p) => p.id))).toEqual([
       [12],
     ]);
-    expect(marketStance(h, D).offer).toEqual({ fourWheelCarts: 1, families: 1, men: 2 });
+    expect(marketStance(h, D).offer).toEqual({ hay: 40, fourWheelCarts: 1, families: 1, men: 2 });
     setSlavesForSale(h, 2);
     expect([...offeredSlaveIds(h, D)]).toEqual([10, 12]);
-    expect(marketStance(h, D).offer).toEqual({ fourWheelCarts: 1, slaves: 2, men: 1 });
+    expect(marketStance(h, D).offer).toEqual({ hay: 40, fourWheelCarts: 1, slaves: 2, men: 1 });
   });
 
   it('zápočet: výprava koupí za obilí 1 muže – odejde svobodný muž 11, otroci z nabídky zůstanou', () => {
@@ -293,7 +293,7 @@ describe('manžel otroka z nabídky není svobodný (Rozhodnutí plánu 5, bod 8
     const s = couple();
     const reserved = offeredSlaveIds(s, D);
     const offer = marketStance(s, D, reserved).offer;
-    expect(offer).toEqual({ fourWheelCarts: 1, slaves: 1, families: 1, women: 1 });
+    expect(offer).toEqual({ hay: 40, fourWheelCarts: 1, slaves: 1, families: 1, women: 1 });
     expect(
       leavingGroups(s, D, offer, reserved).women.map((g) => g.people.map((p) => p.id)),
     ).toEqual([[92]]);

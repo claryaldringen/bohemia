@@ -66,9 +66,10 @@ export function grainSpareKg(state: VillageState, day: number, outlook: StewardO
 
 /**
  * Seno nad zimu stád (kg): zásoba bez sena, které ves na zimu potřebuje (`winterHayNeedKg` –
- * stáda, voli a koně), navýšeného o ztráty ve stohu (`winterHayAvailable`).
+ * stáda, voli a koně), navýšeného o ztráty ve stohu (`winterHayAvailable`). Totéž seno nabízí ves
+ * na trhu (`marketStance` – markets.md, Rozhodnutí plánu mostů, bod 6, Seno je zboží trhu).
  */
-function haySpareKg(state: VillageState, day: number, coverage: CraftCoverage): number {
+export function haySpareKg(state: VillageState, day: number, coverage: CraftCoverage): number {
   const keep = winterHayAvailable(1);
   const need = keep > 0 ? winterHayNeedKg(state, day, coverage.tools) / keep : Infinity;
   return Math.max(0, Math.floor(villageHayKg(state) - need + EPSILON));

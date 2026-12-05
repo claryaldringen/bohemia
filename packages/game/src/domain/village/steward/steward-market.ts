@@ -238,7 +238,8 @@ export function stewardGrainStep(state: VillageState, ctx: NeedContext, shortKg:
  * Otroky správce zatím neprodává ani nekupuje (markets.md – Rozhodnutí plánu 5, bod 8 – návrh
  * Clauda): z nabídky vsi je vyřadí a otroci z nabídky hráče (`offeredSlaveIds`, spočtená jednou
  * před výpravou) zůstanou doma – jako rodina, muž ani žena neodejdou (`leavingGroups`
- * i `departMarketInPlace` s `reserved`). Nabídku `slavesForSale` nezadává ani nemění.
+ * i `departMarketInPlace` s `reserved`). Nabídku `slavesForSale` nezadává ani nemění. Seno z nabídky
+ * nenakládá (kupují ho kupci karavan ve vsi – markets.md, Rozhodnutí plánu mostů, bod 6).
  */
 export function stewardMarketStep(state: VillageState, ctx: NeedContext): boolean {
   const villages = travelNearby(state);
@@ -249,9 +250,12 @@ export function stewardMarketStep(state: VillageState, ctx: NeedContext): boolea
   const reserved = offeredSlaveIds(state, day);
   const stance = marketStance(state, day, reserved);
   if (Object.keys(stance.wants).length === 0) return false;
-  // otroky správce neprodává – z nabídky dřív, než se počítají nosiči a náklad
+  // otroky správce neprodává – z nabídky dřív, než se počítají nosiči a náklad; seno na cizí trh
+  // neveze – kupují ho kupci karavan, kteří stojí ve vsi (markets.md – Rozhodnutí plánu mostů, bod 6,
+  // návrh Clauda), na cestě by bralo nosiče
   const offer = { ...stance.offer };
   delete offer.slaves;
+  delete offer.hay;
   const carts = { homeCarts: tradeHomeCarts(state).map((c) => c.kind), oxen: oxenHome(state, day) };
   // nosiči jen z lidí, kteří zůstávají – lidé z nabídky odejdou jako zboží (Rozhodnutí plánu 3,
   // bod 10; stejně počítá `planMarketTrip`)
