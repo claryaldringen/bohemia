@@ -1,5 +1,6 @@
 import { TOTAL_GAME_DAYS } from '../domain/calendar';
 import {
+  PLAGUE,
   isVillageAsleep,
   marketArrivalRef,
   marketResult,
@@ -11,8 +12,10 @@ import {
   type VillageMail,
   type VillageState,
 } from '../domain/village';
+import { sameCell } from '../domain/village/people/world-grid';
+import { ringCells } from '../domain/world/placement';
 import type { SettledMail } from './inbox';
-import type { SettlementRepository } from './settlements';
+import type { Settlement, SettlementRepository } from './settlements';
 import { placeOf, sleeps } from './shipments';
 import type { VillageRecord, VillageRepository, VillageStamp } from './villages';
 
@@ -27,7 +30,9 @@ import type { VillageRecord, VillageRepository, VillageStamp } from './villages'
 // ji vrátí. Každá zpráva výpravy má pevný `ref`, takže domů přijde nejvýš jeden výsledek. Lidé
 // a mince výsledku se zaniklou domovskou vsí nezmizí – jdou zpět k hostiteli (Rozhodnutí plánu 3,
 // bod 13, a plánu 4, bod 9). Vyřízené příjezdy a výsledky ze schránek maže `pruneSettledMail`
-// (Rozhodnutí plánu 4, bod 10) – jen ty, které odesílatel už nemůže poslat znovu.
+// (Rozhodnutí plánu 4, bod 10) – jen ty, které odesílatel už nemůže poslat znovu. Zprávu o moru
+// (`plague-news`, plán nákaz 2026-12-04, Rozhodnutí plánu 10) pošta rozešle do všech živých vsí do
+// `PLAGUE.newsMaps` map (`newsRecipients`).
 
 /**
  * Kolikrát se zkusí smazat doručené z odchozí schránky při souběžné změně vsi – technická mez, ne
@@ -47,10 +52,13 @@ export const MAIL_KEEP_DAYS = 365;
  */
 export const MAIL_PRUNE_ROWS = 500;
 
-/** Co doručení potřebuje: vsi (i schránku) a sídla – zaniklý hostitel (sídlo v archivu). */
+/**
+ * Co doručení potřebuje: vsi (i schránku) a sídla – zaniklý hostitel (sídlo v archivu), příjemci
+ * zprávy o moru (`holderAt`, `listActive`).
+ */
 export interface VillageMailDeps {
   villages: VillageRepository;
-  settlements: Pick<SettlementRepository, 'find'>;
+  settlements: Pick<SettlementRepository, 'find' | 'holderAt' | 'listActive'>;
 }
 
 /**
@@ -209,6 +217,86 @@ async function post(deps: VillageMailDeps, mail: VillageMail): Promise<boolean> 
   return (await deps.villages.inbox.post(mail)) !== null;
 }
 
+/** Zpráva bez cíle (prázdné `villageId`) – zprávu o moru pošta rozešle (`newsRecipients`). */
+function isBroadcast(mail: VillageMail): boolean {
+  return mail.villageId === '' && mail.body.kind === 'plague-news';
+}
+
+/** Příjemce zprávy o moru – ves a kolik map je od odesílatele. */
+interface NewsRecipient {
+  villageId: string;
+  cells: number;
+}
+
+/**
+ * Příjemci zprávy o moru ze vsi `sender` (plán nákaz 2026-12-04, Rozhodnutí plánu 10): živé vsi
+ * sídel na prstencích 0 až `PLAGUE.newsMaps` kolem políčka sídla odesílatele (`ringCells`,
+ * držitelé políček `holderAt`, jejich sídla `listActive` – archivované sídlo ani sídlo s čekajícím
+ * převodem mezi nimi není; otisky `stampsOf` – spící ves ne), i vsi téhož hráče, kromě
+ * odesílatele; `cells` = prstenec. Pořadí podle prstenců. Odesílatel bez políčka mapy světa
+ * (odříznutý rod, sídlo v archivu nebo chybí) – nikdo.
+ */
+async function newsRecipients(
+  deps: VillageMailDeps,
+  sender: VillageRecord,
+): Promise<NewsRecipient[]> {
+  const settlement = await deps.settlements.find(sender.settlementId);
+  const center = settlement?.worldCell ?? null;
+  if (!center) return [];
+  const ringOf = new Map<string, number>();
+  const activeOf = new Map<string, Settlement[]>();
+  for (let ring = 0; ring <= PLAGUE.newsMaps; ring++) {
+    for (const cell of ringCells(center, ring)) {
+      const holder = await deps.settlements.holderAt(cell);
+      if (holder === null) continue;
+      let active = activeOf.get(holder);
+      if (!active) {
+        active = await deps.settlements.listActive(holder);
+        activeOf.set(holder, active);
+      }
+      for (const s of active) {
+        if (s.worldCell && sameCell(s.worldCell, cell)) ringOf.set(s.id, ring);
+      }
+    }
+  }
+  if (ringOf.size === 0) return [];
+  const stamps = await deps.villages.stampsOf([...ringOf.keys()]);
+  return stamps
+    .filter((s) => !s.asleep && s.id !== sender.id && ringOf.has(s.settlementId))
+    .map((s) => ({ villageId: s.id, cells: ringOf.get(s.settlementId)! }))
+    .sort((a, b) => a.cells - b.cells);
+}
+
+/**
+ * Zpráva o moru `mail` z odchozí schránky vsi `sender` do schránek příjemců (`newsRecipients`):
+ * každému s odesílatelem (`news.villageId`, `name`) a vzdáleností (`cells`), `ref`
+ * `plague-news:<ves>:<začátek moru>:<cíl>:start|end` – druhý zápis se zahodí. Vrací počet zapsaných.
+ */
+async function broadcastPlagueNews(
+  deps: VillageMailDeps,
+  sender: VillageRecord,
+  mail: VillageMail,
+  recipients: readonly NewsRecipient[],
+): Promise<number> {
+  if (mail.body.kind !== 'plague-news') return 0;
+  const { news, ended } = mail.body;
+  let written = 0;
+  for (const { villageId, cells } of recipients) {
+    const sent: VillageMail = {
+      villageId,
+      day: mail.day,
+      ref: `plague-news:${sender.id}:${news.since}:${villageId}:${ended ? 'end' : 'start'}`,
+      body: {
+        kind: 'plague-news',
+        news: { villageId: sender.id, name: sender.name, cells, since: news.since },
+        ...(ended ? { ended: true as const } : {}),
+      },
+    };
+    if (await post(deps, sent)) written++;
+  }
+  return written;
+}
+
 /**
  * Doručí odchozí schránku vsi a vyřeší její výpravy na trh po termínu (Rozhodnutí 6). Vrací počet
  * zapsaných zpráv.
@@ -226,7 +314,9 @@ async function post(deps: VillageMailDeps, mail: VillageMail): Promise<boolean> 
  *      který domovská ves už použila (výprava není v jejím stavu – opakované doručení po pádu), se
  *      zahodí;
  *    - dotaz a ohlášení bez nákladu (`kin-ask`, `smith-ask`, `order-ready`) do zaniklé vsi se
- *      zahodí – nikdo nikam nejde.
+ *      zahodí – nikdo nikam nejde;
+ *    - zpráva o moru bez cíle (`plague-news`) jde všem příjemcům do `PLAGUE.newsMaps` map
+ *      (`newsRecipients`, `broadcastPlagueNews`) – i zpráva spící vsi (konec moru vymřelé vsi).
  *    Příjezd do spící vsi nebo do vsi se sídlem v archivu se zapíše jako dřív – vrátí ho krok 3.
  *    Příjezd a výsledek dostanou při zápisu (i v kroku 3) pole `from` – ves, která je vydala: ta, jejíž
  *    `outbox` zprávu nese, u vrácené výpravy domovská ves.
@@ -253,12 +343,20 @@ export async function deliverVillageMail(
   if (outbox.length > 0) {
     // existence cílových vsí jedním levným dotazem (otisky bez stavu)
     const stamps = await deps.villages.stampsOfVillages([
-      ...new Set(outbox.map((m) => m.villageId)),
+      ...new Set(outbox.filter((m) => !isBroadcast(m)).map((m) => m.villageId)),
     ]);
     const known = new Set(stamps.map((s) => s.id));
     const gone = await goneTargets(deps, outbox, stamps);
+    let recipients: NewsRecipient[] | undefined;
     for (const mail of outbox) {
-      if (mail.body.kind === 'market-result' && mustReturn(mail) && gone.has(mail.villageId)) {
+      if (isBroadcast(mail)) {
+        recipients ??= await newsRecipients(deps, village);
+        written += await broadcastPlagueNews(deps, village, mail, recipients);
+      } else if (
+        mail.body.kind === 'market-result' &&
+        mustReturn(mail) &&
+        gone.has(mail.villageId)
+      ) {
         // lidé a mince nesmí zmizet – zpět k hostiteli; spí-li i on, jsou obě vsi pryč; výsledek,
         // který domov už použil (opakované doručení po pádu), se nevrací
         const { result } = mail.body;

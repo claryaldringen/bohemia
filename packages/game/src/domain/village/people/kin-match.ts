@@ -32,6 +32,8 @@ import { LORD, MARKET, MARRIAGE } from '../rules';
 import { rememberNews } from '../trade/market';
 import { sendPeople, settlePeople } from '../trade/market-people';
 import { departMarketInPlace, marketTravelDays, planMarketTrip } from '../trade/market-trip';
+import { travelNearby } from '../trade/nearby';
+import { plagueKnownIn } from '../disasters/plague-news';
 import { villageReport } from '../trade/village-report';
 import type {
   ChronicleEvent,
@@ -137,8 +139,8 @@ function suits(village: NearbyVillage, seeker: KinSeeker, day: number): boolean 
  *   manželka), s domem (`extraWifeHome`; přeplnění nevadí – lord.md) – z `extraWifePerYear`.
  * Pod pojistkou zásob (`storesFill()` < 1) navíc druhý los pod `weddingChancePerDay` (čekání jako
  * svatba ve vsi); `storesFill` se volá, jen když je dotaz na řadě. Cílová ves je los
- * `floor(los × počet)` jen mezi vsemi okolí, které mají vhodný protějšek (`suits`); žádná – dnes se
- * neptá. Do odchozí schránky jde `kin-ask` (klíč `kin:<ves>:<den>:<id>`, `ref` `…:ask`) na den
+ * `floor(los × počet)` jen mezi vsemi okolí, kam lidé sami jdou (`travelNearby` – ne do vsi, o jejímž
+ * moru ves ví), které mají vhodný protějšek (`suits`); žádná – dnes se neptá. Do odchozí schránky jde `kin-ask` (klíč `kin:<ves>:<den>:<id>`, `ref` `…:ask`) na den
  * dotazu = dnes + 1 + dny cesty. Hledající odpověď neeviduje – bez odpovědi se může zeptat znovu.
  */
 export function askKinDay(state: VillageState, day: number, storesFill: () => number): void {
@@ -183,7 +185,7 @@ export function askKinDay(state: VillageState, day: number, storesFill: () => nu
       widowed: !extraWife && (parents ?? parentIds(state)).has(p.id),
       ...(extraWife ? { extraWife: true as const } : {}),
     };
-    const targets = nearby.villages.filter((v) => suits(v, seeker, day));
+    const targets = travelNearby(state).filter((v) => suits(v, seeker, day));
     const target = targets[Math.min(targets.length - 1, Math.floor(pick * targets.length))];
     if (!target) continue;
     const key = `kin:${nearby.self.villageId}:${day}:${p.id}`;
@@ -236,7 +238,9 @@ function kinPartner(state: VillageState, day: number, seeker: KinSeeker): Person
 /**
  * Ves partnera dostala dotaz `kin-ask` (mutuje – událost schránky ráno, před vlastními sňatky;
  * Rozhodnutí plánu 3, bod 11). Ves bez okolí (nezná své id) nic. Posel „zašel na pivo“ – zpráva
- * o vsi, která se ptá, do `news`. Partner (`kinPartner`) jde výpravou `kin` k hledajícímu – pořadí
+ * o vsi, která se ptá, do `news`. Do vsi, o jejímž moru ves ví (`plagueKnownIn` – plán nákaz
+ * 2026-12-04, Rozhodnutí plánu 10), partner nejde. Partner (`kinPartner`) jde výpravou `kin`
+ * k hledajícímu – pořadí
  * tak, aby nikdo nezmizel při odmítnuté výpravě: 1. výběr partnera, 2. kontrola výpravy nad vsí
  * bez něj (`planMarketTrip` – nosičem není on; odmítnutí → nikdo neodejde, nic se nezmění),
  * 3. partner odejde ze vsi (`sendPeople` – `removePeople` se směrem k hledajícímu do `emigrants`),
@@ -249,6 +253,7 @@ export function answerKinAsk(state: VillageState, day: number, ask: KinAsk): Chr
   const self = state.nearby?.self;
   if (!self) return [];
   rememberNews(state, { villageId: ask.fromVillageId, name: ask.fromName, report: ask.report });
+  if (plagueKnownIn(state, ask.fromVillageId)) return [];
   const partner = kinPartner(state, day, ask.seeker);
   if (!partner) return [];
   const order: MarketOrder = { give: {}, wants: {}, stayDays: MARKET.minStayDays };

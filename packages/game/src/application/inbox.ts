@@ -3,8 +3,9 @@ import type { NewVillageEvent, VillageEvent } from '../domain/village';
 /**
  * Druhy událostí, které úklid schránky po použití maže (`VillageInbox.pruneUsed`): snímky okolí
  * a zprávy bez nákladu plánu 3 – dotaz na partnera (`kin-ask`), dotaz na kováře (`smith-ask`)
- * a ohlášení hotové zakázky (`order-ready`) – a zápisy světa karavan (`merchants-arrive`, `toll-paid`,
- * `caravan-turned` – plán mostů, Úloha 6). Jejich `ref` je ze dne a id a po dni použití se znovu
+ * a ohlášení hotové zakázky (`order-ready`) –, zápisy světa karavan (`merchants-arrive`, `toll-paid`,
+ * `caravan-turned` – plán mostů, Úloha 6) a zprávy o moru (`plague-news` – plán nákaz 2026-12-04,
+ * Rozhodnutí plánu 10). Jejich `ref` je ze dne a id a po dni použití se znovu
  * nezapisuje (snímek obnova okolí, zprávu krok dne, který je odeslal – jen jednou; svět karavan den,
  * který uložil, znovu nekrokuje – `stepCaravans`); ostatní
  * události (zboží, lidé, nájezdy) drží `ref` proti dvojímu zápisu, proto zůstávají – vyřízené příjezdy
@@ -18,6 +19,7 @@ export const PRUNED_INBOX_KINDS = [
   'merchants-arrive',
   'toll-paid',
   'caravan-turned',
+  'plague-news',
 ] as const;
 
 /**

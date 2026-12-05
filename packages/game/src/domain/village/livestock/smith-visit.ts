@@ -3,6 +3,7 @@ import { paymentPool, workingWorkshops } from '../crafts/craft-buying';
 import { isAway, laborPerDay } from '../people/people';
 import { OPPOSITE } from '../people/world-grid';
 import { CARPENTRY, HORSE_SHOEING, MARKET, TRADE_GOOD_VALUES } from '../rules';
+import { plagueKnownIn } from '../disasters/plague-news';
 import { rememberNews } from '../trade/market';
 import { departMarketInPlace, marketTravelDays } from '../trade/market-trip';
 import { nearestWith } from '../trade/nearby';
@@ -131,7 +132,8 @@ function smithAtHome(state: VillageState, day: number): Person | null {
 /**
  * Ves kováře dostala dotaz `smith-ask` (mutuje – událost schránky; Rozhodnutí plánu 3, bod 9). Ves
  * bez okolí (nezná své id) nic. Posel „zašel na pivo“ – zpráva o vsi, která se ptá, do `news`
- * (`rememberNews`). Kovář (`smithAtHome`) vyrazí, když hřivny vsi stačí na koně
+ * (`rememberNews`). Do vsi, o jejímž moru ves ví (`plagueKnownIn` – plán nákaz 2026-12-04,
+ * Rozhodnutí plánu 10), kovář nejde. Kovář (`smithAtHome`) vyrazí, když hřivny vsi stačí na koně
  * (`HORSE_SHOEING.ironBarsKg` na koně) nad její rezervu na vlastní kování (`shoeingBarsKg`): výprava
  * na trh k té vsi (`departMarketInPlace` – `by: 'smith'`, sám bez nosičů a vozů `alone`, hřivny
  * v `give`, služba `service`, pobyt `MARKET.minStayDays`, první krok opačně než dotaz). Kovář je
@@ -142,7 +144,7 @@ export function answerSmithAsk(state: VillageState, day: number, ask: SmithAsk):
   const self = state.nearby?.self;
   if (!self) return [];
   rememberNews(state, { villageId: ask.fromVillageId, name: ask.fromName, report: ask.report });
-  if (!(ask.horses >= 1)) return [];
+  if (!(ask.horses >= 1) || plagueKnownIn(state, ask.fromVillageId)) return [];
   const smith = smithAtHome(state, day);
   if (!smith) return [];
   const barsKg = ask.horses * HORSE_SHOEING.ironBarsKg;

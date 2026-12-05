@@ -9,7 +9,7 @@ import { leavingGroups, withoutGroups } from '../trade/market-people';
 import { departMarketInPlace, marketCrew, marketFreeAdults, tripCarts } from '../trade/market-trip';
 import { emigrantList } from '../trade/people-trade';
 import { offeredSlaveIds } from '../trade/slaves';
-import { nearbyTarget } from '../trade/nearby';
+import { nearbyTarget, travelNearby } from '../trade/nearby';
 import { villageGoodStock } from '../trade/trade';
 import { coinsGold, goldCoins } from '../trade/market-prices';
 import { priceKg } from '../trade/villager-trips';
@@ -59,16 +59,17 @@ const LOAD_ORDER: readonly TradeGood[] = [
 const FIT_TRIES = 4;
 
 /**
- * Cíl výpravy za obilím (stav nemění; Rozhodnutí plánu 3, bod 8 – rotace cílů): nejbližší ves okolí
- * mimo ty, odkud se správcova výprava vrátila bez obilí (`trade.grainMisses`, platí jen se stejným
- * `nearby.day`). Všechny vyzkoušené nebo bez okolí → null.
+ * Cíl výpravy za obilím (stav nemění; Rozhodnutí plánu 3, bod 8 – rotace cílů): nejbližší ves okolí,
+ * kam lidé sami jdou (`travelNearby` – ne do vsi, o jejímž moru ves ví), mimo ty, odkud se správcova
+ * výprava vrátila bez obilí (`trade.grainMisses`, platí jen se stejným `nearby.day`). Všechny
+ * vyzkoušené nebo bez okolí → null.
  */
 export function stewardGrainTarget(state: VillageState): NearbyVillage | null {
   const nearby = state.nearby;
   if (!nearby) return null;
   const misses = state.trade?.grainMisses;
   const tried = misses?.nearbyDay === nearby.day ? misses.villageIds : [];
-  return nearby.villages.find((v) => !tried.includes(v.villageId)) ?? null;
+  return travelNearby(state).find((v) => !tried.includes(v.villageId)) ?? null;
 }
 
 /**
@@ -227,8 +228,9 @@ export function stewardGrainStep(state: VillageState, ctx: NeedContext, shortKg:
 
 /**
  * Krok dne správce 15. 11. (`CRAFT_BUYING.day` – jako vesničané), mutuje stav: výprava s nabídkou
- * a sháňkou vsi (`marketStance`) do vsi okolí `nearby.villages[rok % počet]` (okolí řazené podle
- * `cells`, pak `villageId`), ať správce okolí pozná; jen shání-li ves něco. Návrh Clauda (Martin
+ * a sháňkou vsi (`marketStance`) do vsi okolí `travelNearby[rok % počet]` (okolí řazené podle
+ * `cells`, pak `villageId`, bez vsí, o jejichž moru ves ví), ať správce okolí pozná; jen shání-li
+ * ves něco. Návrh Clauda (Martin
  * 22. 11. 2026: „Správce je vlastně NPC hráč, takže by měl mít možnost dělat téměř vše, co skutečný
  * hráč“; pravidlo 9 – správce sestavuje výpravy jako hráč). Seznam zkrátí na to, co lidé a vozy
  * unesou domů, náklad na to, co unesou tam (`fitToCrew`), a přidá mince na seznam, chybí-li, i zlato (`moneyFor` –
@@ -239,8 +241,8 @@ export function stewardGrainStep(state: VillageState, ctx: NeedContext, shortKg:
  * i `departMarketInPlace` s `reserved`). Nabídku `slavesForSale` nezadává ani nemění.
  */
 export function stewardMarketStep(state: VillageState, ctx: NeedContext): boolean {
-  const villages = state.nearby?.villages;
-  if (!isStewardOn(state) || !villages || villages.length === 0) return false;
+  const villages = travelNearby(state);
+  if (!isStewardOn(state) || villages.length === 0) return false;
   const { day } = ctx;
   const date = dateOfDayIndex(day);
   if (date.month !== CRAFT_BUYING.day.month || date.day !== CRAFT_BUYING.day.day) return false;

@@ -6,6 +6,7 @@
 import { settleAppointee, type AppointeeParty } from '../people/appoint-lord';
 import { baptizeVillage, type RodBaptism } from '../people/baptism';
 import { cloneState } from './clone';
+import { applyPlagueNews } from '../disasters/plague-news';
 import { settleNoble } from '../../vassalage/ennoble';
 import { dismissGuests, endAway, hostGuests } from '../../vassalage/guests';
 import { receiveShipment } from '../../vassalage/shipment';
@@ -333,7 +334,8 @@ export type VillageEventBody =
    * – `answerSmithAsk`, Rozhodnutí plánu 3, bod 9), dotaz na partnera (`kin-ask` – `answerKinAsk`,
    * Rozhodnutí plánu 3, bod 11) a lidé a mince z výsledku pro zaniklou domovskou ves zpět
    * u hostitele (`stranded-people` – `receiveStranded`, Rozhodnutí plánu 3, bod 13, a plánu 4,
-   * bod 9).
+   * bod 9) a zpráva o moru v cizí vsi (`plague-news` – `applyPlagueNews`, plán nákaz 2026-12-04,
+   * Rozhodnutí plánu 10).
    */
   | MarketMailBody;
 
@@ -455,6 +457,8 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return answerKinAsk(state, day, body.ask);
     case 'stranded-people':
       return receiveStranded(state, day, body);
+    case 'plague-news':
+      return applyPlagueNews(state, body.news, body.ended === true);
     case 'nearby':
       return applyNearby(state, day, body.nearby);
     case 'merchants-arrive':

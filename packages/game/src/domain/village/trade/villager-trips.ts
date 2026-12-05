@@ -52,6 +52,7 @@ import {
 import { ironBarsKg } from '../crafts/iron';
 import { barsSavedManDaysPerKg } from '../crafts/iron-rates';
 import { seedShortKg } from '../fields/seed-reserve';
+import { cattlePlagueNearby } from '../disasters/cattle-plague';
 import { cartYearSaving, missingCart } from '../livestock/draft';
 import { surplusCows } from '../livestock/husbandry';
 import { oxenHome } from '../livestock/oxen';
@@ -85,7 +86,7 @@ import {
   tradeHomeBoats,
   type TransportTrip,
 } from './market-trip';
-import { nearbyTarget, nearestNearby, nearestWith } from './nearby';
+import { nearbyTarget, nearestNearby, nearestWith, travelNearby } from './nearby';
 import { expeditionLaborNeed, villageGoodStock } from './trade';
 
 /** Tolerance proti chybám desetinných čísel. */
@@ -653,10 +654,13 @@ export function planVillagerPurchases(
   return choosePurchases(t, { ...poolOf(t) }, BUY_ITEMS);
 }
 
-/** Hotové zakázky: výprava pro ně týž den, platba z přebytku cenou cíle. */
+/**
+ * Hotové zakázky: výprava pro ně týž den, platba z přebytku cenou cíle. Do vsi, o jejímž moru ves ví
+ * (`travelNearby`), se nejde – zakázka počká.
+ */
 function readyTrips(t: TripDay): void {
   for (const order of readyOrders(t.state, t.day)) {
-    const village = t.state.nearby?.villages.find((v) => v.villageId === order.villageId);
+    const village = travelNearby(t.state).find((v) => v.villageId === order.villageId);
     if (!village) continue;
     const bought = buyWith(t, village, order.good, order.amount);
     if (bought) addToHaul(t, village, { ...bought, order });
@@ -701,7 +705,9 @@ function buyWith(
  * aspoň `SEED_RESERVE.minKg`, ves zaplatí chybějící osivo (nejvýš, kolik výprava unese) u nejbližší
  * vsi okolí hřivnami (ne těmi, ze kterých vlastní kovář kove kování vozu – `ironOrderBarsKg`), pak
  * krávami nad ty, které ves drží (`surplusCows`), nejvýš `SEED_RESERVE.maxCows` – kráva jede, jen
- * když obilí za ni výprava unese (kus se na trhu prodá jen celý). Seznam je obilí v hodnotě platby,
+ * když obilí za ni výprava unese (kus se na trhu prodá jen celý); s dobytčím morem na mapě vsi nebo
+ * sousední (`cattlePlagueNearby` – plán nákaz 2026-12-04, Rozhodnutí plánu 6: skot neprodá) bez
+ * krav. Seznam je obilí v hodnotě platby,
  * nejvýš kolik výprava unese (přeplatek za kus je v obilí jako dřív); osivem je z něj chybějící
  * osivo (`seedKg` – ves ho nesní), zbytek jde do zásob. Za méně než `minKg` osiva se nejede.
  * Vzaly-li místo dnešní nákupy, zbytek osiva jede další cestou (`villagersRetry`), ne až v dalším
@@ -738,7 +744,7 @@ function seedTrip(t: TripDay, again: boolean): void {
   const cows = Math.max(
     0,
     Math.min(
-      surplusCows(state, day),
+      cattlePlagueNearby(state, day) ? 0 : surplusCows(state, day),
       villageGoodStock(state, 'cows', day) - (haul?.give.cows ?? 0),
       SEED_RESERVE.maxCows,
       Math.ceil((dueKg - valueKg) / cowValue - EPSILON),

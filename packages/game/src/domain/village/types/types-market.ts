@@ -3,6 +3,7 @@
 // tento soubor jen drží část typů.
 
 import type { RiverPath } from '../../world/skeleton/river-path';
+import type { PlagueNews } from './types-contagion';
 import type { Craft } from './types-crafts';
 import type { TradedHorse } from './types-livestock';
 import type { Person, Sex } from './types-people';
@@ -486,6 +487,11 @@ export interface KinAsk {
  * `from` id vsi, která zprávu vydala (Rozhodnutí plánu 4, bod 10) – doplní ho pošta při zápisu do
  * schránky, v odchozí schránce a u starších řádků chybí; úklid schránky podle něj pozná, kdo by zprávu
  * mohl poslat znovu (`pruneSettledMail`).
+ * `plague-news` – zpráva o moru (plán nákaz 2026-12-04, Rozhodnutí plánu 10): ves, ve které mor
+ * vypukl, ji zapíše do odchozí schránky bez cíle (`VillageMail.villageId` prázdné – rozeslat)
+ * při začátku a při konci moru (`ended`); v odchozí schránce zná jen `news.since`, odesílatele
+ * (`villageId`, `name`) a vzdálenost (`cells`) doplní pošta každému příjemci do `PLAGUE.newsMaps`
+ * map (`deliverVillageMail`). Příjemce si ji zapíše do `plagueNews`, konec ji smaže.
  */
 export type MarketMailBody =
   | { kind: 'market-arrive'; arrival: MarketArrival; from?: string }
@@ -502,11 +508,13 @@ export type MarketMailBody =
       /** Zlato (g) výsledku: neprodané i koupené (`unsold.gold + bought.gold`); chybí = žádné. */
       gold?: number;
       from: MarketResult['origin'];
-    };
+    }
+  | { kind: 'plague-news'; news: PlagueNews; ended?: true };
 
 /**
  * Zpráva v odchozí schránce vsi (`VillageState.outbox`) – do schránky vsi `villageId` na den `day`
- * s jedinečným `ref` (stejný tvar jako nová událost schránky, `NewVillageEvent`).
+ * s jedinečným `ref` (stejný tvar jako nová událost schránky, `NewVillageEvent`). Prázdné
+ * `villageId` – rozeslat (zpráva o moru `plague-news` – pošta ji zapíše každému příjemci zvlášť).
  */
 export interface VillageMail {
   villageId: string;

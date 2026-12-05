@@ -2,7 +2,10 @@
 // událostí schránky `nearby` v pevné dny (zapíše ho dopočet – `application/nearby.ts`), další
 // ho celý nahradí. Simulace nezná ostatní vsi ani své id – cíle výprav vesničanů a správce bere jen
 // odsud, takže rozhodnutí zůstane uvnitř dne a nezávisí na kouscích dopočtu. O řemeslech sousedů
-// ví ves jen ze zpráv na pivo (`news` – Rozhodnutí plánu 3, bod 2).
+// ví ves jen ze zpráv na pivo (`news` – Rozhodnutí plánu 3, bod 2). Do vsí, o jejichž moru ves ví
+// (`plagueNews`), lidé sami nejdou – cíle berou z `travelNearby` (plán nákaz 2026-12-04,
+// Rozhodnutí plánu 10).
+import { plagueKnownIn } from '../disasters/plague-news';
 import type {
   ChronicleEvent,
   Craft,
@@ -44,15 +47,28 @@ export function nearbyTarget(state: VillageState, villageId: string): MarketTarg
   };
 }
 
-/** Nejbližší ves okolí (první v pořadí okolí); bez okolí null. */
+/**
+ * Vsi okolí, kam lidé vsi sami jdou (vesničané, kovář, sňatky, správce; plán nákaz 2026-12-04,
+ * Rozhodnutí plánu 10; Martin 4. 12. 2026 – Otázka 2: „ok“ – vesničané sami jen nejezdí tam, kde
+ * o moru vědí): okolí bez vsí ze zpráv o moru (`plagueNews`), v pořadí okolí. Ves bez zpráv – týž
+ * seznam okolí; bez okolí prázdný.
+ */
+export function travelNearby(state: VillageState): readonly NearbyVillage[] {
+  const villages = state.nearby?.villages ?? [];
+  if (!state.plagueNews) return villages;
+  return villages.filter((v) => !plagueKnownIn(state, v.villageId));
+}
+
+/** Nejbližší ves okolí, kam lidé sami jdou (první z `travelNearby`); bez okolí null. */
 export function nearestNearby(state: VillageState): NearbyVillage | null {
-  return state.nearby?.villages[0] ?? null;
+  return travelNearby(state)[0] ?? null;
 }
 
 /**
- * Nejbližší ves okolí, o jejímž řemeslníkovi `craft` ves ví ze zprávy na pivo (`news`,
- * `report.crafts`), kromě vsí, které `skip` vynechá (vesničané – ves, která zakázku nevzala, a jde se
- * k další; Rozhodnutí plánu 3, bod 6); bez okolí nebo bez takové zprávy null.
+ * Nejbližší ves okolí, kam lidé sami jdou (`travelNearby`), o jejímž řemeslníkovi `craft` ves ví ze
+ * zprávy na pivo (`news`, `report.crafts`), kromě vsí, které `skip` vynechá (vesničané – ves, která
+ * zakázku nevzala, a jde se k další; Rozhodnutí plánu 3, bod 6); bez okolí nebo bez takové zprávy
+ * null.
  */
 export function nearestWith(
   state: VillageState,
@@ -63,5 +79,5 @@ export function nearestWith(
   const known = (village: NearbyVillage): boolean =>
     !skip?.(village) &&
     news.some((n) => n.villageId === village.villageId && n.report.crafts.includes(craft));
-  return state.nearby?.villages.find(known) ?? null;
+  return travelNearby(state).find(known) ?? null;
 }

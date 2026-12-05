@@ -181,7 +181,8 @@ vynucení (`disasters.override.plague`) nic nepočítá a stav nemění.
   `nearChance`, jinak `farChance` (obydlí, které ještě nestojí, je daleko); nakažená onemocní zítra. Pak **úmrtí dne** – kronika `death`
   s `cause: 'plague'`, pohřeb přes `bury` (kdo je pryč, ne), `plague.dead`; nástupnictví týž den
   (`dynastyDay`), štěstí přes `morningDeaths`. **Konec**, když žádná domácnost není nemocná ani
-  nečeká na onemocnění – kronika `plague-ended` s mrtvými, klíč `delete`.
+  nečeká na onemocnění – kronika `plague-ended` s mrtvými, zpráva o konci (Zpráva o moru níž), klíč
+  `delete`.
 - **Kalibrace** (`plague-calibration.test.ts`, Otázka 3): 9 domácností po 5 lidech (45), 200 seedů,
   nákaza v hostiteli – mřížka obydlí po 15 m ≈ 15,1 mrtvých, po 60 m ≈ 4,9; `farChance` 0,1 zůstává.
 - **Test** (`plague.test.ts`): onemocnění zítra na 14 dní (nepracuje, jí, výrostek nepase), úmrtí
@@ -211,6 +212,39 @@ Skupina lidí nese mor `PLAGUE.carryDays` (30) dní od nákazy (Rozhodnutí plá
 - Testy `application/__tests__/step-caravans-plague.test.ts` (rok vlny, paměť kupců, kroky po dnech
   = naráz, svět bez vlny), `trade/__tests__/merchants-plague.test.ts`, `core/__tests__/digest.test.ts`,
   db `caravan-repository.db.test.ts`.
+
+## Zpráva o moru
+
+`disasters/plague-news.ts` (Rozhodnutí plánu, bod 10; Martin 4. 12. 2026 – Otázka 2: „ok“ –
+vesničané sami jen nejezdí tam, kde o moru vědí). Ves bez zpráv o moru – cesty bit po bitu jako dřív.
+
+- **Odeslání** (`sendPlagueNews`): nový mor (`startPlague` v `plague.ts` – nákaza i vynucení) zapíše
+  do odchozí schránky zprávu **bez cíle** (`VillageMail.villageId` prázdné) na den nákazy, `ref`
+  `plague-news:<začátek>:start`; konec moru (`plagueDay`) a konec vsi s morem (`endVillage` –
+  `plagueNewsOnEnd`, vymřelá nebo opuštěná ves by jinak zprávu u sousedů nechala navždy) zprávu
+  o konci (`ended`, `…:end`). V odchozí schránce zná ves jen začátek moru (`news.since`).
+- **Pošta** (`application/village-mail.ts` – `deliverVillageMail`, village-trade.md – Pošta mezi
+  vsemi): zprávu bez cíle rozešle do živých vsí sídel do `PLAGUE.newsMaps` (3) map – prstence
+  políček kolem sídla odesílatele (`newsRecipients` – `holderAt`, `listActive`, otisky `stampsOf`;
+  spící ves ani sídlo v archivu ne; i vsi téhož hráče) – každé s odesílatelem, jménem a vzdáleností
+  (`news.cells`), `ref` `plague-news:<ves>:<začátek>:<cíl>:start|end` (opakované doručení nic
+  nezdvojí). Odříznutý rod zprávu nikomu nedá. Zprávu na pivo (`news`) mor nenese.
+- **Příjem** (`applyPlagueNews` – událost schránky `plague-news`): začátek do `plagueNews` (táž ves
+  jednou, novější mor tétéž vsi nahradí starý), konec smaže zprávu téhož moru; prázdný seznam klíč
+  `delete`. Kronika nic. Úklid schránky ji maže jako zprávy bez nákladu (`PRUNED_INBOX_KINDS`).
+- **Kam lidé sami nejdou** (`trade/nearby.ts` – `travelNearby`, `plagueKnownIn`): okolí bez vsí ze
+  `plagueNews` – nejbližší ves (`nearestNearby` – osivo vesničanů) a ves s řemeslníkem (`nearestWith`
+  – výrobky a hřivny vesničanů, dotaz na kováře), hotová zakázka (`readyTrips` – počká), dotaz na
+  sňatek (`askKinDay`), cíl správce (`stewardGrainTarget`, `stewardMarketStep`). Kovář a partner na
+  dotaz do vsi s morem nejdou (`answerSmithAsk`, `answerKinAsk` – posel jen „zašel na pivo“).
+  Pojistka: výprava s `by` (vesničané, správce, kovář, partner) do vsi ze zpráv neodjede
+  (`departMarketInPlace` – `PLAGUE_NEWS_REASON`); výprava hráče jede.
+- **Dobytčí mor a osivo** (návrh Clauda – Rozhodnutí plánu, bod 6): s dobytčím morem nablízku
+  (`cattlePlagueNearby`) platí vesničané osivo bez krav (`villager-trips.ts` – `seedTrip`).
+- Testy `disasters/__tests__/plague-news.test.ts` (odeslání, konec vsi, příjem, `travelNearby`,
+  vesničané, osivo bez krav, správce, pojistka, kovář, sňatky) a `application/__tests__/plague-news.test.ts`
+  (rozeslání do 3 map, i ves téhož hráče, ne do 4 map ani do spící vsi; opakované doručení; konec
+  moru zprávu smaže; odříznutá ves).
 
 ## Sarančata – nálet
 

@@ -17,6 +17,7 @@ import { TOTAL_GAME_DAYS } from '../../calendar';
 import type { RiverPath } from '../../world/skeleton/river-path';
 import { builtPiers } from '../boats/pier';
 import { cloneState } from '../core/clone';
+import { plagueKnownIn } from '../disasters/plague-news';
 import { boatsAway, villageBoats } from '../crafts/boats';
 import { cartOxen, cartsWithOxen, tradeHomeCarts } from '../crafts/carts';
 import { ironTripHelpers } from '../crafts/cart-iron';
@@ -613,6 +614,9 @@ export function marketCarryKg(adults: number, carts: readonly CartKind[]): numbe
   return best;
 }
 
+/** Důvod, proč výprava vesničanů, správce, kováře ani partnera nejede (`departMarketInPlace`). */
+export const PLAGUE_NEWS_REASON = 'V té vsi je mor.';
+
 /**
  * Výprava vyrazí na trh (markets.md – Pravidla 2 a 3; stav vstupu nemění – kopie
  * a `departMarketInPlace`).
@@ -650,6 +654,9 @@ export function departMarket(
  * Partner za hledajícím (Rozhodnutí plánu 3, bod 11): `kin` – za kým jde (`MarketArrival.kin`),
  * `people` – lidé, kteří už odešli ze vsi (`removePeople` volajícího) a jdou s výpravou mimo zboží
  * (v příjezdu `people` za lidmi z `give`, ve zboží ani v `give` výpravy nejsou).
+ * Výprava, kterou neposlal hráč (`by` – vesničané, správce, kovář, partner), do vsi, o jejímž moru
+ * ves ví (`plagueKnownIn` – plán nákaz 2026-12-04, Rozhodnutí plánu 10), nejede
+ * (`PLAGUE_NEWS_REASON`); cíle tak vybírají už sami volající (`travelNearby`) – tohle je pojistka.
  */
 export function departMarketInPlace(
   state: VillageState,
@@ -658,6 +665,9 @@ export function departMarketInPlace(
   target: MarketTarget,
   options: DepartOptions = {},
 ): { ok: true; trip: MarketTrip } | { ok: false; reason: string } {
+  if (options.by !== undefined && plagueKnownIn(state, target.villageId)) {
+    return { ok: false, reason: PLAGUE_NEWS_REASON };
+  }
   const plan = planMarketTrip(state, day, order, target, options);
   if (!plan.ok) return plan;
   return departPlanned(state, day, order, target, plan, options);

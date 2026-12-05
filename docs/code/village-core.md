@@ -476,7 +476,8 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
     `max(day, lastDay + 1)`, zápis zvedne verzi vsi, `null` = `ref` už zapsaný;
     `pending(villageId, afterDay, toDay)` – události `afterDay < day ≤ toDay` podle dne a `seq`;
     `pruneUsed(villageId, upToDay)` – smaže použité události druhů `PRUNED_INBOX_KINDS` (snímky
-    okolí `nearby` a zprávy bez nákladu `kin-ask`, `smith-ask`, `order-ready`) do dne včetně, verzi
+    okolí `nearby`, zprávy bez nákladu `kin-ask`, `smith-ask`, `order-ready`, zápisy světa karavan
+    a zprávy o moru `plague-news`) do dne včetně, verzi
     nemění (úklid schránky; village-trade.md – Okolí vsi); `settledMail(villageId, upToDay)` – použité
     příjezdy a výsledky výprav (`SETTLED_MAIL_KINDS`) do dne včetně jako lehké řádky bez těl
     (`SettledMail` – `id`, `ref`, den, druh a odesílatel `senderOfMail`: `from`, u staršího příjezdu

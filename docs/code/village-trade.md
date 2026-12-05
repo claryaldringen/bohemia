@@ -498,6 +498,11 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
   (`stamp.lastDay ≥ cíl` – worker.md, Pošta mezi vsemi), takže pád webu mezi uložením vsi
   a doručením dožene příští kolo. Každá zpráva výpravy má pevný `ref` (`…:in`, `…:out`) – domů
   přijde nejvýš jeden výsledek, i když ho zapíše hostitel i domovská ves.
+  - **Zpráva o moru** (plán nákaz 2026-12-04, Rozhodnutí plánu 10; village-contagion.md – Zpráva
+    o moru): zprávu bez cíle (`villageId` prázdné, `plague-news`) pošta rozešle do živých vsí do
+    `PLAGUE.newsMaps` map (`newsRecipients`, `broadcastPlagueNews` – každé s odesílatelem a
+    vzdáleností, `ref` na příjemce), i zprávu spící vsi; port sídel proto potřebuje i `holderAt`
+    a `listActive` (`VillageMailDeps`).
   - **Zaniklé vsi a zprávy plánu 3** (markets.md – Rozhodnutí plánu 3, bod 13; krok 1
     `deliverVillageMail`): ves je zaniklá, když chybí, spí (`asleep` v otisku – vymřela, opuštěná)
     nebo má sídlo v archivu (Začít znovu – `archivedOf`; jako zaniklý hostitel výpravy po termínu,
@@ -1434,7 +1439,8 @@ Počasí kraje mění hodnotu zboží od 1. 11. – [village-disasters.md](villa
     a jedno načtení vsi navíc (nový pokus); dopočet bez dne obnovy nic navíc.
   - **Úklid schránky** (Úloha 10 plánu 3): když `post` snímek zapsal, smaže použité snímky vsi se
     dnem ≤ `afterDay − NEARBY_KEEP_DAYS` a se snímky i použité zprávy bez nákladu (`inbox.pruneUsed`
-    – jen druhy `PRUNED_INBOX_KINDS`: `nearby`, `kin-ask`, `smith-ask`, `order-ready`; jejich `ref`
+    – jen druhy `PRUNED_INBOX_KINDS`: `nearby`, `kin-ask`, `smith-ask`, `order-ready`, zápisy světa
+    karavan a zpráva o moru `plague-news`; jejich `ref`
     je ze dne a po dni použití se znovu nezapisuje; verzi vsi nemění – plán 3, závěrečná kontrola
     I2). `NEARBY_KEEP_DAYS` = 365 – technická mez, ne pravidlo: použitý snímek už nic nečte, ale
     řádek drží `ref` proti dalšímu zápisu téhož dne (dopočet se starším stavem vsi při souběhu webu
