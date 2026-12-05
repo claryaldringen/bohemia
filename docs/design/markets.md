@@ -409,6 +409,11 @@ výš s datem; níž jsou jen doplňky, které plán potřeboval.
    shodě počká. Povodeň pozná až u brodu.
 6. **Jídlo:** na každém trhu u cesty chce obilí a seno na dny do další vsi s trhem – ves u stezky
    prodá víc obilí; co nekoupí, má z domova a hlady nezemře.
+   **Seno je zboží trhu** (Martin 5. 12. 2026 na otázku, zda nechat seno mimo trh: „No ale pokud karavana zůstává stát v nějakém sídle, tak si chce nakoupit seno pro zvířata. Stejně tak, když je o nějakého sídla shromaždiště vojenské výpravy, tak všechna zvířata konzumují místní seno“): kupec karavany koupí seno pro zvířata karavany na každý den,
+   kdy karavana ve vsi stojí (tržní den i prodloužený pobyt na rušném trhu); na cestě se zvířata
+   pasou. Podrobnosti návrh Clauda: denní dávka zvířete jako doma ([koně](horses.md) – 6 kg);
+   ves prodá jen seno nad zimní potřebu svých stád; cenu má seno na trhu jako ostatní zboží
+   (výchozí hodnota z hodnoty sena v obchodě se sousedy) a kupit ho smí i výpravy jiných vsí.
 7. **Kdo vybírá mýto:** nejstarší živá ves majitele sídla na mapě (Martin 4. 12.: „Ano“); mapa bez
    živé vsi je zdarma.
 8. **Povodeň prázdné mapy** z odvozeného seedu světa; brod je zavřený i ve vsi v ochraně prvních
