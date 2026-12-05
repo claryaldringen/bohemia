@@ -8,7 +8,9 @@ import { OBSTACLE_KINDS, SURFACE_CODES, tileCenterWorld, type Landscape } from '
 import type { ObstacleLayer } from '../../landscape';
 import type { PartInput } from '../core/actions';
 import { villageCentre } from '../people/departure';
+import { landscapeLandAreasWithBridges } from '../paths/bridge-terrain';
 import { landAreaAt, landscapeLandAreas } from '../paths/terrain';
+import { villagePathBridges } from '../paths/village';
 import { ROTATION } from '../fields/field-capacity';
 import { distanceFactor, grossYieldPerHa } from '../fields/fields';
 import { waterFetchingLabor } from '../core/labor';
@@ -345,7 +347,7 @@ export function planCentre(state: VillageState): { x: number; z: number } | null
 
 /**
  * Území vsi – políčka (1 v masce) do `FIELD_LIMITS.maxDistanceM` od středu vsi (`planCentre`),
- * kam se ze středu dojde: přes vodu jen brodem (`landscapeLandAreas` – paths.md, Odhad
+ * kam se ze středu dojde: přes vodu jen brodem a stojícím mostem (`landscapeLandAreas` – paths.md, Odhad
  * vzdáleností, Jen brodem; Martin 14. 11. 2026). Jedna ves, jedna mapa (Martin 1. 11. 2026) –
  * území nedělí jiná ves. Ves bez středu nemá území (samé 0).
  */
@@ -355,7 +357,12 @@ export function villageTerritory(state: VillageState, landscape: Landscape): Uin
   const centre = planCentre(state);
   if (!centre) return mask;
   const reach2 = FIELD_LIMITS.maxDistanceM * FIELD_LIMITS.maxDistanceM;
-  const areas = landscapeLandAreas(landscape, true);
+  // stojící most převádí přes vodu jako brod (bridges.md); ves bez mostu jde jako dřív
+  const bridges = villagePathBridges(state);
+  const areas =
+    bridges.length > 0
+      ? landscapeLandAreasWithBridges(landscape, bridges)
+      : landscapeLandAreas(landscape, true);
   const home = landAreaAt(areas, centre.x, centre.z);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {

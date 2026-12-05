@@ -148,4 +148,27 @@ describe('území vsi – jen kam se dojde (paths.md – Odhad vzdáleností, Je
     expect(withFord[at(30, 25)]).toBe(1);
     expect(withFord[at(30, 40)]).toBe(1);
   });
+  it('stojící most převádí přes potok jako brod; stržený ne', () => {
+    const dry = streamLand(null);
+    const village = foundVillage({ seed: 1, day: DAY, dwellingPosition: position(dry, 30, 20) });
+    const a = tileCenterWorld(dry, 30, 29);
+    const b = tileCenterWorld(dry, 30, 35);
+    const bridge = {
+      id: 1,
+      kind: 'wood' as const,
+      ends: [
+        [a.x, a.z],
+        [b.x, b.z],
+      ] as [[number, number], [number, number]],
+      builtDay: DAY,
+    };
+    const stands = villageTerritory({ ...village, bridges: [bridge] }, dry);
+    expect(stands[at(30, 25)]).toBe(1);
+    expect(stands[at(30, 40)]).toBe(1);
+    const gone = villageTerritory(
+      { ...village, bridges: [{ ...bridge, goneDay: DAY + 1, gone: 'torn' }] },
+      dry,
+    );
+    expect(gone[at(30, 40)]).toBe(0);
+  });
 });

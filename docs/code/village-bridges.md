@@ -34,6 +34,9 @@ Rozhodnutí plánu 14 – podrobnosti v `village-roads.md` – Most v síti.
 
 - **Stojící mosty** (`paths/village.ts` – `villagePathBridges`: `VillageState.bridges` bez `goneDay`, jen konce) jdou do `PathVillage.bridges` (`pathVillageOf`); rozestavěný most (`Construction.bridge`) ani stržený nepřevede. Ves bez mostu údaj nemá – síť, klíče a zlaté otisky beze změny.
 - **Pás mostu** (`paths/bridge-terrain.ts` – `withBridges`, příznak `PATH_BRIDGE` v `terrain.ts`): chůze jako vozová cesta (`BRIDGE_WALK_COST` = 1 / `ROAD_WALK.speed.wagon`), vůz `CART_SPEED.road.wagon` (`cartGrid`), vozová cesta přes most bez zemních prací (`wagon-route.ts` – bod mostu jako brod); voda vedle pásu zůstává neprůchodná.
+- **Území správce** (`steward/steward-land.ts` – `villageTerritory`): dojde se i po stojícím mostě (`bridge-terrain.ts` – `landscapeLandAreasWithBridges` = `landAreasOfTerrain` nad `withBridges(fullPathTerrainOf)`, paměť podle krajiny a konců mostů); ves bez mostu jde jako dřív (`landscapeLandAreas`).
+- **Odhad cesty vozu** (`cart-estimate.ts`): půda vozu je s mosty (`withBridgeWalk` – terén, brody zůstávají brody), buňka mostu stojí `1 / CART_SPEED.road.wagon` (`baseCost`), úsečka přes vodu jede i objížďkou po mostě (`bridgeDetour`: konec mostu, osa, druhý konec; `CartGround.bridges`) – nejlevnější z brodu a mostů.
+- **Cesta vyšlapaná provozem** (`roads-form.ts` – `annualTerrain`): terén roční kontroly je s mosty (`withBridges` po překážkách), takže pás mostu není voda ani brod a pevná cesta přes most vznikne jako přes souš.
 - **Testy:** `paths/__tests__/bridge-network.test.ts` (řeka kostry bez brodu – chůze, chůze rovně, vůz, vozová cesta; jen stojící most; ves bez mostu beze změny).
 
 ## Povodeň
@@ -65,6 +68,7 @@ v boji).
   a do `WAR.bridge.guardM` není obránce; kamenný ne. Ves ho ztratí výsledkem nájezdu
   (`gone: 'burned'`). **Obránce** most strhne jen předem příkazem Strhnout (Stavba), v boji ho jen
   brání.
+- **Tlačítko „Zapálit most“** (`CampaignMap.tsx`, 🔥 u rozkazů skupiny; jen v boji a jen při živém vedení): pohled na tažení nese `CampaignView.bridges` (`campaign-view.ts` – `targetBridges`: stojící dřevěné mosty cílové vsi bez už zapálených, mezipaměť `bridges` po dnech) → server action `burnBridge` → `parseBurnBridgeInput` (`campaign-input.ts`) → záměr `burn-bridge`.
 - **Testy:** `war/__tests__/march-bridges.test.ts`.
 
 ## Kamenný most

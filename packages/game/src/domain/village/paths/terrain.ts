@@ -466,21 +466,17 @@ export interface LandAreas {
   readonly area: Int32Array;
 }
 
-const areasCache = new WeakMap<Landscape, { reach?: LandAreas; banks?: LandAreas }>();
+/** Terén pěšin celé krajiny (jedno okno přes celou mřížku). */
+export function fullPathTerrainOf(l: Landscape): PathTerrain {
+  const { n } = gridOf(l);
+  return pathTerrainOf(l, { i0: 0, j0: 0, i1: n - 1, j1: n - 1 });
+}
 
 /**
- * Souvislé oblasti souše celé krajiny (paths.md – Odhad vzdáleností, Jen brodem): buňky mřížky
- * pěšin ve 4-okolí mimo vodu a mimo pás u okraje krajiny (EDGE_MARGIN_M – tudy se potok neobejde).
- * `crossFords` – brod je souš (kam se dojde, i přes brod); jinak dělí i brod (břehy – co leží
- * za vodou). Sráz ani les oblasti nedělí – chůze rovně je jen zpomalí. Mezipaměť podle krajiny.
+ * Oblasti souše z terénu `t` celé krajiny `l` (viz `landscapeLandAreas`) – terén může být i s mosty
+ * (`withBridges`, paths/bridge-terrain.ts: buňka mostu není voda, takže oblasti spojí).
  */
-export function landscapeLandAreas(l: Landscape, crossFords: boolean): LandAreas {
-  const entry = areasCache.get(l) ?? {};
-  areasCache.set(l, entry);
-  const cached = crossFords ? entry.reach : entry.banks;
-  if (cached) return cached;
-  const { n } = gridOf(l);
-  const t = pathTerrainOf(l, { i0: 0, j0: 0, i1: n - 1, j1: n - 1 });
+export function landAreasOfTerrain(l: Landscape, t: PathTerrain, crossFords: boolean): LandAreas {
   const w = t.width;
   const all = w * t.height;
   const edge = (l.size * l.cellSizeM) / 2 - EDGE_MARGIN_M;
@@ -523,6 +519,25 @@ export function landscapeLandAreas(l: Landscape, crossFords: boolean): LandAreas
     cellM: t.cellM,
     area,
   };
+  return out;
+}
+
+const areasCache = new WeakMap<Landscape, { reach?: LandAreas; banks?: LandAreas }>();
+
+/**
+ * Souvislé oblasti souše celé krajiny (paths.md – Odhad vzdáleností, Jen brodem): buňky mřížky
+ * pěšin ve 4-okolí mimo vodu a mimo pás u okraje krajiny (EDGE_MARGIN_M – tudy se potok neobejde).
+ * `crossFords` – brod je souš (kam se dojde, i přes brod); jinak dělí i brod (břehy – co leží
+ * za vodou). Sráz ani les oblasti nedělí – chůze rovně je jen zpomalí. Mezipaměť podle krajiny.
+ */
+export function landscapeLandAreas(l: Landscape, crossFords: boolean): LandAreas {
+  const entry = areasCache.get(l) ?? {};
+  areasCache.set(l, entry);
+  const cached = crossFords ? entry.reach : entry.banks;
+  if (cached) return cached;
+  const { n } = gridOf(l);
+  const t = pathTerrainOf(l, { i0: 0, j0: 0, i1: n - 1, j1: n - 1 });
+  const out = landAreasOfTerrain(l, t, crossFords);
   if (crossFords) entry.reach = out;
   else entry.banks = out;
   return out;

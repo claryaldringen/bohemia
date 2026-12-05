@@ -8,8 +8,23 @@ import { PathHeap, type PathPoint } from './network';
 import { fieldCellsOf } from './network-grid';
 import { teamPens } from './roads-carts';
 import { SegmentMemo } from './segment-memo';
-import { PATH_FORD, PATH_FOREST, PATH_WATER, PATH_WETLAND, type PathTerrain } from './terrain';
-import { fordDetour, walkGroundOf, withClosedFordsWalk, type WalkGround } from './walking';
+import {
+  PATH_BRIDGE,
+  PATH_FORD,
+  PATH_FOREST,
+  PATH_WATER,
+  PATH_WETLAND,
+  type PathTerrain,
+} from './terrain';
+import {
+  fordDetour,
+  walkGroundOf,
+  withBridgeWalk,
+  withClosedFordsWalk,
+  type WalkGround,
+} from './walking';
+import type { PathBridge } from './bridge-terrain';
+import { villagePathBridges } from './village';
 import { villageFordsClosed } from '../disasters/ford-closure';
 import { roadTreeSpeed } from './walk-speed';
 
@@ -48,6 +63,8 @@ export interface CartGround {
   cost: Float32Array;
   /** Brody celé mapy (`WalkGround.fords` – objížďka jen brodem); bez údaje brody okna. */
   fords?: readonly PathPoint[];
+  /** Stojící mosty vsi (terén je s nimi – `withBridgeWalk`); chybí – ves bez mostu. */
+  bridges?: readonly PathBridge[];
 }
 
 const baseCache = new WeakMap<PathTerrain, Float32Array>();
@@ -68,7 +85,9 @@ function baseCost(t: PathTerrain): Float32Array {
   const cost = new Float32Array(t.width * t.height);
   for (let c = 0; c < cost.length; c++) {
     const flags = t.flags[c]!;
-    if (!Number.isFinite(t.cost[c]!) && !(flags & PATH_WATER)) cost[c] = Infinity;
+    // pás stojícího mostu sjízdný jako vozová cesta i přes vodu (jako `cartGrid` – bridges.md)
+    if (flags & PATH_BRIDGE) cost[c] = 1 / CART_SPEED.road.wagon;
+    else if (!Number.isFinite(t.cost[c]!) && !(flags & PATH_WATER)) cost[c] = Infinity;
     else if (flags & PATH_WATER) cost[c] = flags & PATH_FORD ? CART_ROUTES.fordCost : DEEP;
     else if (flags & PATH_FOREST) cost[c] = Infinity;
     else if (flags & PATH_WETLAND) cost[c] = 1 / CART_SPEED.wet;
@@ -82,7 +101,10 @@ function baseCost(t: PathTerrain): Float32Array {
 function cartGroundOf(state: VillageState, day: number, landscape: Landscape): CartGround {
   // za povodně brody pod vodou – vůz přes vodu nepřejede (plán mostů – Rozhodnutí plánu 18)
   const walk = withClosedFordsWalk(walkGroundOf(landscape), villageFordsClosed(state, day));
-  const t = walk.terrain;
+  // stojící most (bridges.md): terén s pásem mostu; přes vodu jede vůz po ose mostu (objížďka
+  // úsečky přes konce mostu – `bridgeDetour`), brody zůstávají brody; ves bez mostu týž terén
+  const bridges = villagePathBridges(state);
+  const t = withBridgeWalk(walk, bridges).terrain;
   const grids = new Map(state.fields.map((f) => [f.id, f.grid]));
   const parts = state.parts.filter((p) => p.cell !== undefined);
   // vstupy půdy po dílech – stejné jako minule (čísla shodná, jako dřív text klíče) = táž půda;
@@ -145,7 +167,12 @@ function cartGroundOf(state: VillageState, day: number, landscape: Landscape): C
   }
   // brody celé mapy – vůz přes vodu jen brodem (paths.md – Odhad vzdáleností, Jen brodem)
   const fords = walk.fords;
-  const ground: CartGround = fords ? { terrain: t, cost, fords } : { terrain: t, cost };
+  const ground: CartGround = {
+    terrain: t,
+    cost,
+    ...(fords ? { fords } : {}),
+    ...(bridges.length > 0 ? { bridges } : {}),
+  };
   if (lastGround && lastGround.terrain === t) carryCartSegments(lastGround.ground, ground);
   lastGround = { terrain: t, values, turned, ground };
   return ground;
@@ -344,6 +371,26 @@ function straightCartCost(g: CartGround, a: PathPoint, b: PathPoint): number {
   return total;
 }
 
+/**
+ * Objížďka úsečky přes vodu po stojícím mostě: z `a` ke konci mostu, po ose mostu a od druhého konce
+ * do `b` – nejlevnější z mostů a obou směrů (Infinity = žádný most nevede).
+ */
+function bridgeDetour(g: CartGround, a: PathPoint, b: PathPoint): number {
+  let best = Infinity;
+  for (const { ends } of g.bridges ?? []) {
+    const [p, q] = ends.map(([x, z]) => ({ x, z }));
+    for (const [e1, e2] of [
+      [p!, q!],
+      [q!, p!],
+    ] as const) {
+      const cost =
+        straightCartCost(g, a, e1) + straightCartCost(g, e1, e2) + straightCartCost(g, e2, b);
+      if (cost < best) best = cost;
+    }
+  }
+  return best;
+}
+
 /** Cena vozu rovně z `a` do `b`; přes potok mimo brod objížďkou přes nejbližší brod. */
 function cartSegment(g: CartGround, ground: WalkGround, a: PathPoint, b: PathPoint): number {
   let memo = segmentMemo.get(g);
@@ -354,15 +401,16 @@ function cartSegment(g: CartGround, ground: WalkGround, a: PathPoint, b: PathPoi
   const known = memo.get(a.x, a.z, b.x, b.z);
   if (known !== undefined) return known;
   let detours = detourMemo.get(g);
-  const viaFord = detours?.get(a.x, a.z, b.x, b.z);
-  if (viaFord !== undefined) return viaFord;
+  const detoured = detours?.get(a.x, a.z, b.x, b.z);
+  if (detoured !== undefined) return detoured;
   const value = straightCartCost(g, a, b);
   if (!crossedDeep) {
     memo.set(a.x, a.z, b.x, b.z, value);
     return value;
   }
   const ford = fordDetour(ground, a, b);
-  const cost = ford ? straightCartCost(g, a, ford) + straightCartCost(g, ford, b) : Infinity;
+  const viaFord = ford ? straightCartCost(g, a, ford) + straightCartCost(g, ford, b) : Infinity;
+  const cost = Math.min(viaFord, bridgeDetour(g, a, b));
   if (!detours) {
     detours = new SegmentMemo();
     detourMemo.set(g, detours);

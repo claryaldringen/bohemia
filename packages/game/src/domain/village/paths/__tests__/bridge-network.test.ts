@@ -25,6 +25,9 @@ import { findWagonRoute, wagonProfile, wagonRoadGrid } from '../wagon-route';
 import { groundWalkLength, walkGroundOf, withBridgeWalk } from '../walking';
 import { computePathNetwork, pathNetworkKey, type PathPoint, type PathVillage } from '../network';
 import { villagePathBridges } from '../village';
+import { annualTerrain } from '../roads-form';
+import { foundVillage } from '../../core/actions';
+import { dayIndexOf } from '../../../calendar';
 import { house, pathTestTerrain } from '../../__tests__/paths-fixtures';
 
 // Most v síti pěšin, vozů a vozové cesty (bridges.md; plán Mosty, mýto a karavany – Úloha 11,
@@ -186,5 +189,42 @@ describe('ves bez mostu beze změny', () => {
       terrain: base,
     });
     expect(after.lines).toEqual(before.lines);
+  });
+});
+
+describe('terén roční kontroly cest – most (vyšlapaná cesta přes most)', () => {
+  const day = dayIndexOf({ year: 503, month: 4, day: 12 });
+  const village = foundVillage({
+    seed: 1,
+    day,
+    dwellingPosition: { x: A.x, z: A.z, rotation: 0 },
+  });
+  const middle = { x: (ea[0] + eb[0]) / 2, z: (ea[1] + eb[1]) / 2 };
+
+  it('stojící most je v terénu suchý a průchozí; bez mostu řeka zůstane vodou', () => {
+    const plain = annualTerrain(village, day, river, null)!;
+    expect(plain.flags[cell(plain, middle)]! & PATH_WATER).toBeTruthy();
+    const bridged = annualTerrain(
+      { ...village, bridges: [{ id: 1, kind: 'wood', ends: span.ends, builtDay: day }] },
+      day,
+      river,
+      null,
+    )!;
+    const c = cell(bridged, middle);
+    expect(bridged.flags[c]! & PATH_BRIDGE).toBeTruthy();
+    expect(bridged.flags[c]! & PATH_WATER).toBe(0);
+    // stržený most terén nemění
+    const gone = annualTerrain(
+      {
+        ...village,
+        bridges: [
+          { id: 1, kind: 'wood', ends: span.ends, builtDay: day, goneDay: day, gone: 'torn' },
+        ],
+      },
+      day,
+      river,
+      null,
+    )!;
+    expect(gone.flags[cell(gone, middle)]! & PATH_WATER).toBeTruthy();
   });
 });

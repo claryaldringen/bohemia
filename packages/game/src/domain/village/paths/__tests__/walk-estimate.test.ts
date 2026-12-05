@@ -7,7 +7,7 @@ import {
   villageCartEstimates,
   type CartGround,
 } from '../cart-estimate';
-import { PATH_FORD, PATH_FOREST, PATH_WATER, type PathTerrain } from '../terrain';
+import { PATH_BRIDGE, PATH_FORD, PATH_FOREST, PATH_WATER, type PathTerrain } from '../terrain';
 import { fordDetour, groundWalkLength, type WalkGround } from '../walking';
 import { ROAD_WALK } from '../../rules';
 import { advanceVillage } from '../../core/simulate';
@@ -217,6 +217,42 @@ describe('odhad jízdy vozu', () => {
     expect(ford.cost).toBeGreaterThan(40);
     // jízda končí reachM před cílem
     expect(ford.end.x).toBeCloseTo(78, 6);
+  });
+});
+
+describe('odhad jízdy vozu – most', () => {
+  /** Potok bez brodu, v řádku 10 (z = 20) stojící most: buňka pásu bez vody, jízda po ose. */
+  const bridged = (): CartGround => {
+    const g = streamGround(null);
+    const flags = new Uint8Array(g.terrain.flags);
+    const cost = new Float32Array(W * W).fill(1);
+    for (let j = 0; j < W; j++) cost[j * W + 30] = -1;
+    flags[10 * W + 30] = PATH_BRIDGE;
+    cost[10 * W + 30] = 0.5;
+    return {
+      terrain: { ...g.terrain, flags },
+      cost,
+      bridges: [
+        {
+          ends: [
+            [56, 20],
+            [64, 20],
+          ],
+        },
+      ],
+    };
+  };
+  const from = [{ x: 40, z: 40 }];
+  const to = [{ x: 80, z: 40, reachM: 2 }];
+
+  it('přes potok bez brodu jede vůz přes most; bez mostu nedojede', () => {
+    const dry = bridged();
+    expect(cartEstimates({ ...dry, bridges: undefined }, [], from, to)[0]!.reached).toBe(false);
+    const over = cartEstimates(dry, [], from, to)[0]!;
+    expect(over.reached).toBe(true);
+    // z (40, 40) k mostu (56, 20), po mostu 8 m a od (64, 20) k cíli – delší než vzdušnou čarou
+    expect(over.cost).toBeGreaterThan(40);
+    expect(over.cost).toBeLessThan(80);
   });
 });
 

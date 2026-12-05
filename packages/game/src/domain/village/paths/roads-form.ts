@@ -15,6 +15,7 @@ import {
   type VillageState,
 } from '../types';
 import { villagePathBounds, simplifyPathLine, type PathTraffic } from './network';
+import { withBridges } from './bridge-terrain';
 import { pathTerrainOf, pathWindowFor, withObstacles, type PathTerrain } from './terrain';
 import { pathVillageOf } from './village';
 import {
@@ -80,7 +81,10 @@ export function annualTerrain(
   const bounds = villagePathBounds(village, landscape);
   if (!bounds) return null;
   const window = pathTerrainOf(landscape, pathWindowFor(landscape, bounds));
-  return obstacles ? withObstacles(window, obstacles, changes) : window;
+  const ground = obstacles ? withObstacles(window, obstacles, changes) : window;
+  // stojící most (bridges.md) – pás mostu je suchý a průchozí: cesta vyšlapaná provozem přes most
+  // vznikne jako přes souš (bez brodu na ose); ves bez mostu týž terén jako dřív
+  return withBridges(ground, village.bridges);
 }
 
 /** Úseky, které se právě vylepšují (stavby `road` – roads.md). */

@@ -3,11 +3,18 @@
 // Počítá server i prohlížeč (síť pěšin, vozová síť, náhled vozové cesty) – jen přesná aritmetika
 // (det-math, hlídá ESLint).
 
-import { length2 } from '../../landscape';
+import { length2, type Landscape } from '../../landscape';
 import type { Point } from '../placement/polygon';
 import { WOODEN_BRIDGE } from '../rules/rules-bridges';
 import { ROAD_WALK } from '../rules/rules-roads';
-import { PATH_BRIDGE, PATH_WATER, type PathTerrain } from './terrain';
+import {
+  PATH_BRIDGE,
+  PATH_WATER,
+  landAreasOfTerrain,
+  fullPathTerrainOf,
+  type LandAreas,
+  type PathTerrain,
+} from './terrain';
 
 /** Stojící most pro síť cest – konce na březích (m; `Bridge.ends`). */
 export interface PathBridge {
@@ -90,4 +97,23 @@ function layBridge(
       if (heights) heights[c] = from + ((to - from) * (along + reach)) / span;
     }
   }
+}
+
+const bridgedAreas = new WeakMap<Landscape, { key: string; areas: LandAreas }>();
+
+/**
+ * Oblasti souše celé krajiny, kam se dojde přes brod i po stojícím mostě (`landscapeLandAreas`
+ * s `crossFords` + `withBridges`) – území správce. Mezipaměť podle krajiny a konců mostů (poslední
+ * sada); bez mostů volající bere `landscapeLandAreas`.
+ */
+export function landscapeLandAreasWithBridges(
+  l: Landscape,
+  bridges: readonly PathBridge[],
+): LandAreas {
+  const key = bridges.map((b) => b.ends.map((p) => `${p[0]},${p[1]}`).join('>')).join(';');
+  const cached = bridgedAreas.get(l);
+  if (cached?.key === key) return cached.areas;
+  const areas = landAreasOfTerrain(l, withBridges(fullPathTerrainOf(l), bridges), true);
+  bridgedAreas.set(l, { key, areas });
+  return areas;
 }
