@@ -1,5 +1,10 @@
 import type { WorldClock } from '../calendar';
 import { cloneData } from '../village/core/clone';
+import {
+  carriesPlague,
+  plagueCarriedUntil,
+  villageHasPlague,
+} from '../village/disasters/plague-carriers';
 import type { NewVillageEvent } from '../village/core/inbox';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import {
@@ -345,7 +350,12 @@ function everyoneHome(s: JourneyState, out: TickOut): void {
     villageId: s.home.villageId,
     day,
     ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
-    body: { kind: 'away-ends', refId: s.id, untilDay: day },
+    body: {
+      kind: 'away-ends',
+      refId: s.id,
+      untilDay: day,
+      ...(carriesPlague(s.plagueUntil, day) ? { plague: true as const } : {}),
+    },
   });
 }
 
@@ -514,23 +524,30 @@ function sameGoal(a: JourneyGroup, b: JourneyGroup): boolean {
  * polohy všech hloučků na té mapě; vlastní mapu hráč zná celou – domovská mapa se neukládá. Ves na
  * mapě se čte jako při pohybu (`gridOf`, `villageAt` pro den taktu) – ves bez spočteného dne krok
  * zastaví (`MissingData`). Jiná ves na mapě (stará zanikla, novou založil nováček) – stavby staré
- * vsi k ní nepatří, zůstane jen stopa.
+ * vsi k ní nepatří, zůstane jen stopa. Stojí-li na mapě vsi s morem hlouček skupiny, která je venku
+ * (pobyt), výjezd mor nese (`plagueUntil`).
  */
 function discover(s: JourneyState, ctx: TickContext): void {
   if (journeyFinished(s)) return;
-  const maps = new Map<string, { cell: GridCell; eyes: Pos[] }>();
+  const parties = new Map(s.parties.map((p) => [p.id, p]));
+  const maps = new Map<string, { cell: GridCell; eyes: Pos[]; stays: boolean }>();
   for (const g of s.groups) {
     if (sameCell(g.cell, s.home.cell)) continue;
     const key = cellKey(g.cell);
-    const map = maps.get(key) ?? { cell: g.cell, eyes: [] };
+    const map = maps.get(key) ?? { cell: g.cell, eyes: [], stays: false };
     map.eyes.push(g.pos);
+    map.stays ||= g.arrived && parties.get(g.party)?.phase === 'out';
     maps.set(key, map);
   }
-  gatherMissing(maps.entries(), ([key, { cell, eyes }]) => {
+  gatherMissing(maps.entries(), ([key, { cell, eyes, stays }]) => {
     const grid = gridOf(cell, s.day, ctx);
     const villageId = ctx.world.landscapeOf(cell)?.villageIds[0];
     const village = villageId === undefined ? null : ctx.world.villageAt(villageId, s.day);
     if (villageId !== undefined && village === null) throw new MissingData([], [villageId]);
+    // pobyt na mapě vsi s morem – výjezd ho nese domů (disasters.md – Mor; plán nákaz – Úloha 11)
+    if (stays && village !== null && villageHasPlague(village)) {
+      s.plagueUntil = plagueCarriedUntil(s.plagueUntil, s.day);
+    }
     const prev = s.seen?.[key];
     const next = lookOnMap(prev, { villageId, village, eyes, grid, day: s.day });
     if (next !== prev) s.seen = { ...s.seen, [key]: next };
@@ -563,6 +580,7 @@ function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out:
         refId: s.id,
         untilDay: day,
         personIds: living.map((m) => m.ref.personId),
+        ...(carriesPlague(s.plagueUntil, day) ? { plague: true as const } : {}),
       },
     });
   }

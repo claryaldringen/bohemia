@@ -213,6 +213,12 @@ export interface JourneyState {
   seen?: Record<string, SeenCell>;
   /** Lov vsi (plán 2026-11-22-hunting – Úloha 6); chybí – žádný neběží (i starší body). */
   hunt?: JourneyHunt;
+  /**
+   * Výjezd nese mor (disasters.md – Mor; plán nákaz 2026-12-04 – Úloha 11): první den bez moru –
+   * hlouček stál na cizí mapě vsi s morem, nese ho `PLAGUE.carryDays` a přinese ho domů. Chybí –
+   * nenese.
+   */
+  plagueUntil?: number;
 }
 
 /**

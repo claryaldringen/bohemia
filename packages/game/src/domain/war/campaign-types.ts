@@ -240,6 +240,12 @@ export interface CampaignState {
   ambush?: true;
   /** Den, kdy tažení poslalo výsledek nájezdu do vsí (`raid-result`) – jen jednou; chybí – ještě ne. */
   raidDay?: number;
+  /**
+   * Vojsko nese mor (disasters.md – Mor; plán nákaz 2026-12-04 – Úloha 11): první den bez moru –
+   * nakazilo se ve vsi s morem (shromáždění mužů, nájezd), nese ho `PLAGUE.carryDays`. Chybí –
+   * nenese.
+   */
+  plagueUntil?: number;
   /** Objevené stavby cílové vsi (Ú6.14 – mlha války). */
   discovered: number[];
   /**

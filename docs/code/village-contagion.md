@@ -213,6 +213,23 @@ Skupina lidí nese mor `PLAGUE.carryDays` (30) dní od nákazy (Rozhodnutí plá
 - Testy `application/__tests__/step-caravans-plague.test.ts` (rok vlny, paměť kupců, kroky po dnech
   = naráz, svět bez vlny), `trade/__tests__/merchants-plague.test.ts`, `core/__tests__/digest.test.ts`,
   db `caravan-repository.db.test.ts`.
+- **Vojsko, výjezd, zajatci a osadníci** (Úloha 11; `disasters/plague-carriers.ts`): skupina si
+  pamatuje první den bez moru (`plagueCarriedUntil` – den styku + `carryDays`, delší zůstane;
+  `carriesPlague`), ves s morem = `villageHasPlague` (jako souhrn vsi). Domů ji přinese
+  `bringPlagueHome` (domácnosti jejích lidí – `dwellingsOfPeople`, `catchPlague`). Podrobnosti
+  war.md – Mor s vojskem a zajatci, journey.md – Mor.
+  - **vojsko** (`CampaignState.plagueUntil`): nakazí se při vyslání z vsi s morem a při nájezdu na
+    ves s morem; vyplenenou ves nakazí i zavřenou (`armyBringsPlague` – `catchPlagueEvenClosed`),
+    domů přinese mor mužům a odvedeným (`CampaignReturn.plague`);
+  - **výjezd** (`JourneyState.plagueUntil`): pobyt na mapě vsi s morem, domů `away-ends` s `plague`;
+  - **zajatci**: propuštěný z vsi věznitele s morem (`CaptiveReturns.plague`);
+  - **osadníci** (`VillageJourney.plagueUntil`, u odchodu syna se správcem
+    `StewardDeparture.plague`): odešli z vsi s morem; založí-li ves (`settleJourney`,
+    `stewardArrival`) před `plagueUntil`, nakazí se všechny domácnosti (`settlersBringPlague`,
+    zdroj `settlers`).
+  - Testy `war/__tests__/raid-plague.test.ts`, `journey-plague.test.ts`,
+    `application/__tests__/leave-village-plague.test.ts`, `launch-campaign.test.ts`,
+    `prisoners.test.ts`.
 
 ## Zpráva o moru
 
@@ -279,9 +296,13 @@ Martin 4. 12. 2026 – Otázka 2: „ok“). Stav `VillageState.closed = { since
     jako osoby neeviduje, `porters` dospělých doma losem `'porters:' + klíč` ze seedu vsi; návrh
     Clauda), vrácení vlastní lidé (`restorePeople`) i koupení (`settlePeople`);
   - návrat v pevný den (`returnHome` – `QUARANTINE_ON_RETURN`; návrh Clauda): kovář od koní jiné vsi
-    (`craft`), robota, služba a ochrana. Tažení, zajetí, výjezd, útočiště a posel – Úloha 11.
+    (`craft`), robota, služba a ochrana;
+  - návrat událostí (Úloha 11): tažení (`applyCampaignReturn` – muži i odvedení), zajetí
+    (`applyCaptiveReturns`), výjezd a dezertéři (`awayEnds` – `QUARANTINE_AT_AWAY_END`), útočiště
+    a posel (`outsideIfClosed`).
   - Otevření karanténu neukončí. Mor lidé za vsí nepřinesou (nákaza výsledkem – Úloha 9).
-- **Zbývá:** osadníci a hosté do zavřené vsi (`guests-arrive`, `stranded-people`) – Úlohy 9 a 11.
+- **Zbývá:** hosté do zavřené vsi (`guests-arrive`, `stranded-people`) – Úloha 9. Osadníci do
+  stojící vsi nepřicházejí (jedna ves, jedna mapa – zakládají vždy novou).
 - Testy `disasters/__tests__/village-closed.test.ts` (zavřít a otevřít, kupci, výprava hráče, cizí
   výprava od brány i z trhu, karanténa výsledku a návratů, otevření, los nosičů),
   `application/__tests__/set-village-closed.test.ts`, kovář a sňatek v `smith-visit.test.ts`

@@ -1,5 +1,10 @@
 import type { Prisoner } from '../domain/village';
 import { cellDistance } from '../domain/world/placement';
+import {
+  carriesPlague,
+  plagueCarriedUntil,
+  villageHasPlague,
+} from '../domain/village/disasters/plague-carriers';
 import type { RansomHooks } from './negotiate';
 import type { HouseRepository } from './houses';
 import { runUnderLocks, type PlayerLock } from './locks';
@@ -133,11 +138,22 @@ async function conclude(
     await captorEvent();
     return { ok: true };
   }
+  const homeDay = today + (await travelDays(deps, captor, home));
+  // z vsi věznitele s morem ho propuštěný nese domů, dojde-li tam do `PLAGUE.carryDays` (plán nákaz
+  // – Úloha 11)
+  const plague =
+    villageHasPlague(captor.state) && carriesPlague(plagueCarriedUntil(undefined, today), homeDay);
   await deps.villages.inbox.post({
     villageId: home.id,
-    day: today + (await travelDays(deps, captor, home)),
+    day: homeDay,
     ref: `captive:${prisoner.id}:home`,
-    body: { kind: 'captive-returns', role: 'home', prisonerId: prisoner.id, personId },
+    body: {
+      kind: 'captive-returns',
+      role: 'home',
+      prisonerId: prisoner.id,
+      personId,
+      ...(plague ? { plague: true as const } : {}),
+    },
   });
   await captorEvent();
   return { ok: true };

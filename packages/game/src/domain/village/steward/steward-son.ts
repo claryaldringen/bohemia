@@ -41,6 +41,7 @@ import { isStewardOn, pruneStewardBuilt } from './steward-state';
 import { DIRECTIONS, builtTrail } from '../trade/trail';
 import type { Person, StewardDeparture, StewardDirection, VillageState } from '../types';
 import { freeVillageSite } from '../people/village-site';
+import { settlersBringPlague, villageHasPlague } from '../disasters/plague-carriers';
 
 /** Bod ve světě (m). */
 interface Point {
@@ -374,6 +375,8 @@ export function stewardDeparture(
   // na vsi dopočítané do dneška (`lastDay` uprostřed dopočtu drží den jeho začátku)
   if (state.roads?.wear) flushWear(state.roads.wear);
   const lastDay = state.lastDay;
+  // z vsi s morem ho osadníci nesou (disasters.md – Mor; plán nákaz – Úloha 11)
+  const plague = villageHasPlague(state);
   const departed = departWithSon({ ...state, lastDay: day }, day, son.id, {
     ...(direction ? { direction } : {}),
     villageName: name,
@@ -387,6 +390,7 @@ export function stewardDeparture(
     name,
     directions,
     settlers: departed.settlers,
+    ...(plague ? { plague: true as const } : {}),
   };
   if (state.steward) {
     state.steward.departures = [...(state.steward.departures ?? []), record];
@@ -482,6 +486,8 @@ export function stewardArrival(
     state.weatherSeed ?? null,
   );
   if (!founded.ok) return null;
+  // osadníci s morem nakazí novou ves (plán nákaz – Úloha 11)
+  founded.state.chronicle.push(...settlersBringPlague(founded.state, day, journey));
   return {
     ...founded.state,
     chronicle: [...state.chronicle, ...founded.state.chronicle],

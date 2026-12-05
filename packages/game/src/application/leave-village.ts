@@ -1,6 +1,11 @@
 import { obstaclesOf, type Landscape } from '../domain/landscape';
 import { cloneState } from '../domain/village/core/clone';
 import {
+  plagueCarriedUntil,
+  settlersBringPlague,
+  villageHasPlague,
+} from '../domain/village/disasters/plague-carriers';
+import {
   DIRECTIONS,
   builtTrail,
   checkDwellingPlacement,
@@ -157,6 +162,7 @@ export async function leaveVillage(
           direction: destination.direction,
           departedDay: departed.day,
           arrivalDay: departed.day + departed.travelDays,
+          ...(departed.plague ? { plagueUntil: plagueCarriedUntil(undefined, departed.day) } : {}),
         },
         input.afterFuneral?.stewardOnTheWay ?? false,
       ),
@@ -195,10 +201,19 @@ async function depart(
   direction: Direction8,
   villageName?: string,
 ): Promise<
-  | { ok: true; from: VillageRecord; settlers: Settlers; day: number; travelDays: number }
+  | {
+      ok: true;
+      from: VillageRecord;
+      settlers: Settlers;
+      day: number;
+      travelDays: number;
+      plague: boolean;
+    }
   | { ok: false; reason: string }
 > {
-  const captured: { outcome: { settlers: Settlers; day: number; travelDays: number } | null } = {
+  const captured: {
+    outcome: { settlers: Settlers; day: number; travelDays: number; plague: boolean } | null;
+  } = {
     outcome: null,
   };
   const result = await updateLivingVillage(
@@ -241,7 +256,9 @@ async function depart(
               ...(villageName === undefined ? {} : { villageName }),
               ...(fatherId === undefined ? {} : { fatherId }),
             });
-      captured.outcome = { settlers: departed.settlers, day, travelDays: days };
+      // z vsi s morem ho osadníci nesou (disasters.md – Mor; plán nákaz – Úloha 11)
+      const plague = villageHasPlague(state);
+      captured.outcome = { settlers: departed.settlers, day, travelDays: days, plague };
       if (!afterFuneral) return { ok: true, state: departed.state };
       // mateřská ves dál s nástupcem jako NPC vojvodou a správcem (seniorate.md, bod 4)
       const mother = cloneState(departed.state);
@@ -252,8 +269,8 @@ async function depart(
   if (!result.ok) return result;
   const { outcome } = captured;
   if (outcome === null) throw new Error('Odchod se nezapsal.');
-  const { settlers, day, travelDays: days } = outcome;
-  return { ok: true, from: result.village, settlers, day, travelDays: days };
+  const { settlers, day, travelDays: days, plague } = outcome;
+  return { ok: true, from: result.village, settlers, day, travelDays: days, plague };
 }
 
 export interface SettleJourneyInput {
@@ -309,6 +326,10 @@ export async function settleJourney(
       state.contagion ?? null,
     );
     if (!founded.ok) return founded;
+    // osadníci s morem nakazí novou ves (plán nákaz – Úloha 11)
+    founded.state.chronicle.push(
+      ...settlersBringPlague(founded.state, founded.state.lastDay, state.journey),
+    );
     // kronika cesty zůstane před založením, zastávky kupců nové mapy přejdou jako při příjezdu se
     // správcem (markets.md – Rozhodnutí plánu 4, bod 5)
     return {

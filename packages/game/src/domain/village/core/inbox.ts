@@ -7,6 +7,8 @@ import { settleAppointee, type AppointeeParty } from '../people/appoint-lord';
 import { baptizeVillage, type RodBaptism } from '../people/baptism';
 import { cloneState } from './clone';
 import { applyPlagueNews } from '../disasters/plague-news';
+import { bringPlagueHome } from '../disasters/plague-carriers';
+import { isVillageClosed, quarantineReturn } from '../disasters/village-closed';
 import { settleNoble } from '../../vassalage/ennoble';
 import { dismissGuests, endAway, hostGuests } from '../../vassalage/guests';
 import { receiveShipment } from '../../vassalage/shipment';
@@ -117,6 +119,7 @@ export type VillageEventBody =
    * vrací lidi po hloučcích – `personIds` jsou id lidí hloučku, který došel domů (`endAway`
    * je vrátí, ostatní s týmž `refId` zůstávají pryč); chybí = všichni s `refId` (ochrana, starší
    * události). `deserted` – dezertéři z tažení (war.md – Dezerce; kronika „Z tažení utekl domů…“).
+   * `plague` – výjezd nese mor (plán nákaz 2026-12-04 – Úloha 11; `awayEnds`).
    */
   | {
       kind: 'away-ends';
@@ -124,6 +127,7 @@ export type VillageEventBody =
       untilDay: number;
       personIds?: number[];
       deserted?: true;
+      plague?: true;
     }
   /**
    * Šelma napadla muže výjezdu v hustém lese (lord-control.md – Nebezpečí; `applyJourneyCasualty`):
@@ -371,6 +375,65 @@ export function applyInboxDay(
   return chronicle;
 }
 
+/** Nepřítomnosti, které končí událostí `away-ends` a k zavřené vsi čekají za vsí už v ní. */
+const QUARANTINE_AT_AWAY_END: ReadonlySet<string> = new Set(['journey', 'campaign']);
+
+/**
+ * Konec nepřítomnosti s odkazem `refId` (`endAway` – návrat na začátku dne `untilDay`). Plán nákaz
+ * 2026-12-04 – Úloha 11: k zavřené vsi výjezd a dezertéři z tažení čekají `PLAGUE.quarantineDays`
+ * za vsí (`quarantineReturn` – kronika až po karanténě; robotu, službu, ochranu a koně jiné vsi řeší
+ * `returnHome`). Jinak výjezd s morem (`plague`) nakazí domácnosti lidí, kteří se vracejí – onemocní
+ * zítra, kdy jsou doma.
+ */
+function awayEnds(
+  state: VillageState,
+  day: number,
+  body: Extract<VillageEventBody, { kind: 'away-ends' }>,
+): ChronicleEvent[] {
+  const only = body.personIds === undefined ? undefined : new Set(body.personIds);
+  const coming = state.people.filter(
+    (p) => p.away?.refId === body.refId && (only === undefined || only.has(p.id)),
+  );
+  if (isVillageClosed(state)) {
+    const waiting = coming.filter(
+      (p) => p.away!.untilDay === undefined && QUARANTINE_AT_AWAY_END.has(p.away!.kind),
+    );
+    for (const p of waiting) delete p.away;
+    quarantineReturn(
+      state,
+      day,
+      waiting.map((p) => p.id),
+    );
+  }
+  endAway(state, body.refId, Math.max(day, body.untilDay), body.personIds, body.deserted);
+  if (!body.plague) return [];
+  return bringPlagueHome(
+    state,
+    day,
+    coming.map((p) => p.id),
+    'journey',
+  );
+}
+
+/**
+ * Návrat lidí událostí (`apply`) k zavřené vsi (plán nákaz – Úloha 11; útočiště a posel): kdo se
+ * vrátil (`away` zmizelo), čeká za vsí (`quarantineReturn`) a kronika návratu (`people-back`) přijde
+ * až po karanténě. Otevřená ves – `apply` beze změny.
+ */
+function outsideIfClosed(
+  state: VillageState,
+  day: number,
+  apply: () => ChronicleEvent[],
+): ChronicleEvent[] {
+  if (!isVillageClosed(state)) return apply();
+  const away = new Set(state.people.filter((p) => p.away !== undefined).map((p) => p.id));
+  const events = apply();
+  const back = state.people.filter((p) => away.has(p.id) && p.away === undefined).map((p) => p.id);
+  if (back.length === 0) return events;
+  quarantineReturn(state, day, back);
+  return events.filter((e) => e.kind !== 'people-back');
+}
+
 /** Jedna událost – každý druh těla má svou větev (nový druh bez větve = chyba překladu). */
 function applyEvent(state: VillageState, day: number, body: VillageEventBody): ChronicleEvent[] {
   switch (body.kind) {
@@ -397,8 +460,7 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       dismissGuests(state, body.away, body.guests);
       return [];
     case 'away-ends':
-      endAway(state, body.refId, Math.max(day, body.untilDay), body.personIds, body.deserted);
-      return [];
+      return awayEnds(state, day, body);
     case 'journey-casualty':
       return applyJourneyCasualty(state, day, body);
     case 'journey-horse':
@@ -430,7 +492,7 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'messenger-out':
       return applyMessengerOut(state, day, body);
     case 'messenger-back':
-      return applyMessengerBack(state, day, body);
+      return outsideIfClosed(state, day, () => applyMessengerBack(state, day, body));
     case 'messenger-caught':
       return applyMessengerCaught(state, day, body);
     case 'refuge-depart':
@@ -442,7 +504,7 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'refuge-arrive':
       return applyRefugeArrive(state, day, body);
     case 'refuge-back':
-      return applyRefugeBack(state, day, body);
+      return outsideIfClosed(state, day, () => applyRefugeBack(state, day, body));
     case 'rod-baptized':
       return baptizeVillage(state, day, body);
     case 'market-arrive':

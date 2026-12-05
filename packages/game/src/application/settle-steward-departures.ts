@@ -7,6 +7,7 @@ import {
   type StewardDeparture,
   type VillageState,
 } from '../domain/village';
+import { plagueCarriedUntil } from '../domain/village/disasters/plague-carriers';
 import type { HouseRepository } from './houses';
 import { followPlayerLord } from './player-lord';
 import {
@@ -134,6 +135,8 @@ async function createVillage(
       direction,
       departedDay: record.id,
       arrivalDay: record.id + travelDays,
+      // syn odešel z vsi s morem (plán nákaz – Úloha 11)
+      ...(record.plague ? { plagueUntil: plagueCarriedUntil(undefined, record.id) } : {}),
     });
     const known = await withMapDiscoveries(deps.villages, target.settlement.id, state);
     const village = await deps.villages.addOnce(target.settlement.id, record.name, {

@@ -1003,6 +1003,12 @@ export interface VillageJourney {
    * a vybavení, všechny vozy a koně. Chybí = jen část lidí (i vsi na cestě z doby před 25. 11. 2026).
    */
   whole?: true;
+  /**
+   * Osadníci odešli z vsi s morem a nesou ho (disasters.md – Mor; plán nákaz 2026-12-04 – Úloha 11):
+   * první den bez moru. Založí-li ves dřív, nakazí se všechny domácnosti (`settlersBringPlague`).
+   * Chybí – nenesou.
+   */
+  plagueUntil?: number;
 }
 
 // --- dvorec, zemská stezka a obchod (trade.md) ----------------------------------------------

@@ -112,6 +112,11 @@ export interface StewardDeparture {
   villageId?: string;
   /** Kolikrát se vybavení nezdařilo (nikam nešlo) – po `STEWARD.departureAttempts` se nezkouší. */
   attempts?: number;
+  /**
+   * Syn odešel z vsi s morem – osadníci ho nesou (plán nákaz 2026-12-04 – Úloha 11;
+   * `VillageJourney.plagueUntil` od dne odchodu `id`). Chybí – nenesou.
+   */
+  plague?: true;
 }
 
 export interface StewardState {

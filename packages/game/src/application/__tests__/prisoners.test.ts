@@ -139,6 +139,23 @@ describe('rozhodnutí o zajatci', () => {
     expect(after.people.find((p) => p.id === 38)?.away).toBeUndefined();
   });
 
+  it('propuštěný z vsi s morem ho přinese domů (plán nákaz – Úloha 11)', async () => {
+    const w = await world();
+    w.villages.records.get(w.captorId)!.state.plague = {
+      since: TODAY - 3,
+      source: 'caravan',
+      sick: { 1: TODAY + 10 },
+      done: [],
+      dead: 0,
+    };
+    expect(await decision(w.deps, 'release')).toEqual({ ok: true });
+    const home = await atDay(w, w.homeId, TODAY + 6);
+    const man = home.people.find((p) => p.id === 38)!;
+    expect(man.away).toBeUndefined();
+    expect(home.plague).toMatchObject({ source: 'captives', since: TODAY + 6 });
+    expect(home.plague?.sick[man.dwellingId]).toBe(TODAY + 7 + 14);
+  });
+
   it('poprava zabije muže rodu (nástupnictví jako po každém padlém)', async () => {
     const w = await world();
     expect(await decision(w.deps, 'execute')).toEqual({ ok: true });

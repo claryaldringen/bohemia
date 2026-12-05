@@ -34,6 +34,11 @@ import {
 } from './battle';
 import { defenderRoster, type Defender, type GuardGuest } from './defenders';
 import { ageYears, isAway } from '../village/people/people';
+import {
+  carriesPlague,
+  plagueCarriedUntil,
+  villageHasPlague,
+} from '../village/disasters/plague-carriers';
 import { stanceOf } from './flight';
 import { refugeRout, slipAway } from './rout';
 import { planDefense, type RefugeLoad } from './stance';
@@ -631,6 +636,8 @@ function yieldLord(s: CampaignState, lordId: number, ctx: TickContext, out: Tick
     pitsFound: [],
   };
   s.raidDay = s.day;
+  // zajatý vojvoda z vsi s morem – vojsko mor nese (bez boje ves nevyplenilo – nákaza jen k nim)
+  if (villageHasPlague(village)) s.plagueUntil = plagueCarriedUntil(s.plagueUntil, s.day);
   post(s, out, s.target.villageId, { kind: 'raid-result', result });
   post(s, out, s.assembly.villageId, {
     kind: 'chronicle',
@@ -1254,7 +1261,7 @@ function post(s: CampaignState, out: TickOut, villageId: string, body: VillageEv
 
 /**
  * Návrat do vsi `villageId`: její muži zpět (ne zajatí; ne dezertéři, kteří šli domů hned –
- * `homeDay`, `sendHome`), ranění, padlí vesničané, kořist.
+ * `homeDay`, `sendHome`), ranění, padlí vesničané, kořist; nese-li vojsko mor, i příznak `plague`.
  */
 function returnOf(s: CampaignState, villageId: string): CampaignReturn {
   const mine = s.members.filter((m) => m.ref.villageId === villageId);
@@ -1271,6 +1278,8 @@ function returnOf(s: CampaignState, villageId: string): CampaignReturn {
     ...(home && s.loot.detail ? { loot: structuredClone(s.loot.detail) } : {}),
     ...(home && s.loot.people?.length ? { people: structuredClone(s.loot.people) } : {}),
     ...(home && s.loot.prisoners?.length ? { prisoners: structuredClone(s.loot.prisoners) } : {}),
+    // vojsko s morem ho přinese domů v den návratu (`post` – následující den)
+    ...(carriesPlague(s.plagueUntil, s.day + 1) ? { plague: true as const } : {}),
   };
 }
 
@@ -1307,6 +1316,10 @@ function reportRaid(s: CampaignState, ctx: TickContext, out: TickOut): void {
   }
   // mosty zapálené v boji (bridges.md – Kdo smí most zničit) ztratí napadená ves
   if (b.bridgesBurned?.length) result.bridgesBurned = [...b.bridgesBurned];
+  // mor (disasters.md – Mor; plán nákaz – Úloha 11): nakažené vojsko ho přinese do vyplenené vsi
+  // (i zavřené), ves s morem nakazí vojsko – kořist, odvedení a zajatci jdou s ním
+  if (carriesPlague(s.plagueUntil, s.day)) result.plague = true;
+  if (villageHasPlague(village)) s.plagueUntil = plagueCarriedUntil(s.plagueUntil, s.day);
   post(s, out, s.target.villageId, { kind: 'raid-result', result });
   const guardCaptured = reportGuards(s, out, full, guards);
   for (const [fortificationId, report] of breachesOf(b, village)) {

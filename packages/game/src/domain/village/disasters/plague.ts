@@ -81,7 +81,22 @@ export function catchPlague(
   source: PlagueSource,
   fromName?: string,
 ): ChronicleEvent[] {
-  if (state.closed || dwellingIds.length === 0) return [];
+  if (state.closed) return [];
+  return catchPlagueEvenClosed(state, day, dwellingIds, source, fromName);
+}
+
+/**
+ * Nákaza jako `catchPlague`, ale i do zavřené vsi – vojsko nepřítele se zavřenou vsí nezastaví
+ * (disasters.md – Zavřená ves: „nakažené vojsko mor přinese“; Rozhodnutí plánu, bod 11).
+ */
+export function catchPlagueEvenClosed(
+  state: VillageState,
+  day: number,
+  dwellingIds: readonly number[],
+  source: PlagueSource,
+  fromName?: string,
+): ChronicleEvent[] {
+  if (dwellingIds.length === 0) return [];
   const events: ChronicleEvent[] = [];
   let plague = state.plague;
   if (!plague) {

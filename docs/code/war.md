@@ -1755,6 +1755,38 @@ today })` (`hold` / `release` / `execute`, zajatec se hledá ve vsích hráče, 
 - Testy: `war/__tests__/surrender.test.ts`, `captives-campaign.test.ts` (zajetí přes `stepCampaign`),
   `application/__tests__/prisoners.test.ts`, `ransom-negotiation.test.ts`, db test výše.
 
+## Mor s vojskem a zajatci (plán nákaz 2026-12-04 – Úloha 11)
+
+disasters.md – Mor („Skupina lidí … se nakazí ve vsi, kde je mor, a nese ho 30 dní“); pomocné funkce
+`domain/village/disasters/plague-carriers.ts` (village-contagion.md – Nositelé moru).
+
+- **Vojsko se nakazí** (`CampaignState.plagueUntil` = první den bez moru, `plagueCarriedUntil` – den
+  styku + `PLAGUE.carryDays`, delší zůstane): při vyslání, má-li některá ves mužů mor
+  (`villageHasPlague` – nemocná nebo nakažená domácnost; `launch-campaign.ts`, den odchodu = `lastDay`
+  vsi), a při výsledku nájezdu ve vsi s morem (`reportRaid`; vzdání vojvody bez boje taky –
+  `yieldLord`). Ves čte tažení stejně jako dřív (`villageAt` cíle), žádné další čekání.
+- **Vojsko mor přinese** (`carriesPlague`): do vyplenené vsi `RaidResult.plague` – `applyRaidResult`
+  nakazí domácnost ze seedu (`armyBringsPlague` → `plagueHostDwelling`, `catchPlagueEvenClosed` –
+  i do zavřené vsi, zdroj `army`, odkud = ves útočníka); domů `CampaignReturn.plague` (den návratu
+  < `plagueUntil`) – `applyCampaignReturn` nakazí domácnosti vrácených mužů a usazených odvedených
+  (`plagueWithArmy` → `bringPlagueHome`); nevrátil-li se nikdo, ale přišli zajatci, domácnost ze
+  seedu (zdroj `captives`). Kořist (zboží) mor nenese.
+- **Zavřená domovská ves** (village-contagion.md – Zavřená ves): vrácení muži i usazení odvedení
+  čekají `PLAGUE.quarantineDays` za vsí (`quarantineReturn`), kronika návratu až po karanténě; mor
+  nepřinesou. Dezertéři (`away-ends` s `deserted`) taky – v `awayEnds` (`core/inbox.ts`) hned
+  při události, karanténa od ní (návrh Clauda – den příchodu dezertéra ves nezná). Uprchlíci
+  z útočiště (`refuge-back`) a posel (`messenger-back`) přes `outsideIfClosed`.
+- **Zajatci:** propuštěný z vsi věznitele s morem (`conclude` v `application/prisoners.ts` – stav
+  věznitele při rozhodnutí) nese mor domů, dojde-li tam do `carryDays` – `CaptiveReturns.plague`,
+  `applyCaptiveReturns` nakazí jeho domácnost (zdroj `captives`); do zavřené vsi čeká za vsí.
+- **Mimo** (návrh Clauda): stání vojska u vsi bez boje (`raid-day`) mor nepřenáší – styk je až
+  výsledek nájezdu; dezertér mor nenese (událost jde den po útěku, domů dojde později); hosté
+  z ochrany a uprchlíci v hradišti mor nenesou.
+- Testy `war/__tests__/raid-plague.test.ts` (nájezd na ves s morem – vojsko nese 30 dní, návrat
+  nakazí muže i odvedené; nakažené vojsko nakazí i zavřenou ves; po 30 dnech tažení beze změny;
+  zavřená ves – karanténa; zajatci; výjezd; útočiště a posel), `launch-campaign.test.ts` (muži z vsi
+  s morem), `prisoners.test.ts` (propuštěný z vsi s morem).
+
 ## NPC velitel, zástupce a rozpad (Ú6.12)
 
 Spec: [war.md](../design/war.md) – Velení a příprava tažení (NPC velitel, Hráč odejde od tažení,

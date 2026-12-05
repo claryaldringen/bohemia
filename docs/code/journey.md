@@ -375,6 +375,18 @@ untilTick, pen }`: vesničan `groomId` (null = nikdo doma), jezdci (id osob), ta
   další útok už ne; `settlement-repository.db.test.ts` – `holderAt`;
   `apps/worker/src/__tests__/campaign-loop.test.ts` – výjezdy v kole.
 
+## Mor (plán nákaz 2026-12-04 – Úloha 11)
+
+disasters.md – Mor: výjezd vojvody je skupina, která se nakazí ve vsi s morem a nese ho 30 dní.
+`discover` (po pohybu, ves na mapě se čte stejně jako dřív): stojí-li na cizí mapě vsi s morem
+(`villageHasPlague`) hlouček skupiny, která je venku (`arrived`, fáze `out` – pobyt; za pochodu
+ne), výjezd dostane `JourneyState.plagueUntil` (`plagueCarriedUntil`). Návrh Clauda: pobyt = stát na
+mapě vsi (jedna ves, jedna mapa), ne u obydlí. `away-ends` domů (`finishGroup`, `everyoneHome`)
+nese `plague`, je-li den návratu před `plagueUntil` (`carriesPlague`); ves nakazí domácnosti těch, kdo
+se vracejí (`awayEnds` v `core/inbox.ts` → `bringPlagueHome`, zdroj `journey`), zavřená ves je nechá
+čekat za vsí. **Zbývá:** výjezd s morem cizí ves nenakazí a z domova s morem mor nevynese (nová
+událost schránky – později). Test `war/__tests__/journey-plague.test.ts`.
+
 ## Rozkazy a pohled (Úloha 5 – `application/journey-view.ts`, `journey-order.ts`)
 
 - **`orderAim`** (`journey-order.ts`) – jediné ověření rozkazu, společné pro první rozkaz

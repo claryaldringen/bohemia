@@ -453,6 +453,29 @@ describe('vyslání tažení (launchCampaign)', () => {
     expect(w.campaigns.intents[0]!.body).toEqual({ kind: 'set-out' });
   });
 
+  it('muži z vsi s morem ho nesou s vojskem 30 dní (plán nákaz – Úloha 11)', async () => {
+    const w = await world();
+    await declareWarBetween(w);
+    w.villages.edit(w.ids.second, (s) => {
+      s.plague = {
+        since: s.lastDay,
+        source: 'caravan',
+        sick: { 1: s.lastDay + 9 },
+        done: [],
+        dead: 0,
+      };
+    });
+    expect((await launchCampaign(w.deps, input(w.plan))).ok).toBe(true);
+    const second = (await w.villages.find(w.ids.second))!.state;
+    const state = JSON.parse(w.campaigns.rows.get('camp-1')!.state) as { plagueUntil?: number };
+    expect(state.plagueUntil).toBe(second.lastDay + 30);
+    // bez moru ve vsích mužů vojsko nic nenese
+    const clean = await world();
+    await declareWarBetween(clean);
+    expect((await launchCampaign(clean.deps, input(clean.plan))).ok).toBe(true);
+    expect(JSON.parse(clean.campaigns.rows.get('camp-1')!.state)).not.toHaveProperty('plagueUntil');
+  });
+
   it('shromaždiště, cíl i domovy leží u dvorce vsí, ne ve středu místa pro ves (war.md – Plán tažení)', async () => {
     const w = await world();
     await declareWarBetween(w);

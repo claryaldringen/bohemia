@@ -1,6 +1,7 @@
 import { villageHappiness } from '../domain/village/people/happiness';
 import { sendAway } from '../domain/vassalage';
 import { isAway } from '../domain/village/people/people';
+import { plagueCarriedUntil, villageHasPlague } from '../domain/village/disasters/plague-carriers';
 import type { VillageState } from '../domain/village/types';
 import { bowSkillOf, newCampaign, tickOfMs, WAR, type CampaignMember } from '../domain/war';
 import { houseName } from './negotiation-chronicle';
@@ -61,11 +62,18 @@ export async function launchCampaign(
   if (!war.ok) return { ok: false, reason: war.reason };
   const campaignId = deps.newId();
   const done: PreparedVillage[] = [];
+  // muži z vsi s morem ho nesou s vojskem (disasters.md – Mor; plán nákaz – Úloha 11): ves → den
+  // odchodu (opakovaný pokus uložení ho přepíše)
+  const plagueFrom = new Map<string, number>();
   for (const village of prepared.villages) {
     const failed = await editVillage(
       deps.villages,
       village.player.village.id,
-      (state) => send(state, village, campaignId, input.plan),
+      (state) => {
+        if (villageHasPlague(state)) plagueFrom.set(village.player.village.id, state.lastDay);
+        else plagueFrom.delete(village.player.village.id);
+        return send(state, village, campaignId, input.plan);
+      },
       CHANGED,
     );
     if (failed !== null) {
@@ -98,6 +106,9 @@ export async function launchCampaign(
     deps.world,
   );
   state.surrendered = input.plan.surrendered;
+  for (const day of plagueFrom.values()) {
+    state.plagueUntil = plagueCarriedUntil(state.plagueUntil, day);
+  }
   try {
     await deps.campaigns.create(state, input.now);
     await deps.passages?.bindToCampaign(prepared.house.id, campaignId);

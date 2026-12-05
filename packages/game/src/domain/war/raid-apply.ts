@@ -12,6 +12,13 @@ import { segmentBuilt } from '../village/fortification';
 import { setStewardOn } from '../village/steward/steward-state';
 import { rehomePeople } from '../village/people/transfer-people';
 import { enslaveLed } from '../village/people/slaves';
+import {
+  armyBringsPlague,
+  bringPlagueHome,
+  dwellingsOfPeople,
+} from '../village/disasters/plague-carriers';
+import { catchPlague, plagueHostDwelling } from '../village/disasters/plague';
+import { isVillageClosed, quarantineReturn } from '../village/disasters/village-closed';
 import type {
   ChronicleEvent,
   ChroniclePerson,
@@ -65,6 +72,11 @@ export interface RaidResult {
    * – ves je ztratí (`gone: 'burned'`). Chybí = žádný.
    */
   bridgesBurned?: number[];
+  /**
+   * Vojsko neslo mor (`CampaignState.plagueUntil` – disasters.md, Mor; plán nákaz – Úloha 11):
+   * vyplenená ves se nakazí i zavřená. Chybí = nenese.
+   */
+  plague?: true;
 }
 
 /** Návrat tažení do vsi útočníka (tělo schránky `campaign-return`). Id lidí patří této vsi. */
@@ -82,6 +94,11 @@ export interface CampaignReturn {
   people?: Person[];
   /** Zajatci z nájezdu (war.md – Vzdaní, zajetí a výkupné) – přibudou do `VillageState.prisoners`. */
   prisoners?: Prisoner[];
+  /**
+   * Vojsko nese mor (plán nákaz – Úloha 11): domácnosti vrácených mužů a odvedených se nakazí
+   * (zavřená ves – všichni čekají za vsí). Chybí = nenese.
+   */
+  plague?: true;
 }
 
 /** Kořist bez ničeho. */
@@ -263,7 +280,8 @@ export function woundDeathsDay(state: VillageState, day: number): ChronicleEvent
  * Výsledek nájezdu v napadené vsi (mutuje stav): padlí zemřou a pohřbí se, ranění 60 dní
  * nepracují ani necvičí (1 z 5 do 30 dní zemře), odvedení odejdou, kořist ubude ze zásob a stád
  * (nejvýš co ves má) a nalezené jámy se vyprázdní. Kronika: věcný zápis nájezdu s tím, co se
- * opravdu stalo, a smrti padlých. Kdo už ve vsi není, se přeskočí.
+ * opravdu stalo, a smrti padlých. Kdo už ve vsi není, se přeskočí. Nakažené vojsko (`plague`)
+ * přinese mor i do zavřené vsi (`armyBringsPlague`).
  */
 export function applyRaidResult(
   state: VillageState,
@@ -291,7 +309,12 @@ export function applyRaidResult(
   const captured = captureMen(state, day, body);
   const loot = takeLoot(state, body.loot, body.pitsFound);
   const counts = { fallen: dead.size, wounded, led: led.size + captured, loot };
-  return [raidChronicle(day, body, counts), ...deaths, ...burnBridges(state, day, body)];
+  return [
+    raidChronicle(day, body, counts),
+    ...deaths,
+    ...burnBridges(state, day, body),
+    ...(body.plague ? armyBringsPlague(state, day, body.from) : []),
+  ];
 }
 
 /**
@@ -531,6 +554,8 @@ export function applyLineManFell(
  * „Z tažení se vrátil…“ – `people-back` s lidmi),
  * ranění 60 dní od zranění nepracují (los smrti jako u obránců), padlí vesničané zemřou (bez
  * pohřbu), kořist přibude do zásob a stád a odvedení přijdou jako noví vesničané s novými id.
+ * Zavřená ves: vrácení muži i odvedení čekají `PLAGUE.quarantineDays` za vsí (`quarantineReturn`);
+ * jinak vojsko s morem (`plague`) nakazí jejich domácnosti (`plagueWithArmy`).
  */
 export function applyCampaignReturn(
   state: VillageState,
@@ -547,13 +572,17 @@ export function applyCampaignReturn(
     dead.add(id);
   }
   // kdo se vrátil – do kroniky jménem a postavením (Martin 15. 11. 2026: „Z tažení se vrátil
-  // sedlák Bořivoj.“), v pořadí návratu
+  // sedlák Bořivoj.“), v pořadí návratu; k zavřené vsi čekají za vsí – do kroniky až po karanténě
+  // (`quarantineReturn`, plán nákaz – Rozhodnutí plánu 11)
+  const closed = isVillageClosed(state);
   const who: ChroniclePerson[] = [];
+  const arrived: number[] = [];
   for (const id of body.back) {
     const p = byId.get(id);
     if (!p || dead.has(id)) continue;
     if (p.away?.kind === 'campaign' && p.away.refId === body.campaignId) {
-      who.push(chroniclePerson(state, p, day));
+      if (!closed) who.push(chroniclePerson(state, p, day));
+      arrived.push(p.id);
       delete p.away;
     }
   }
@@ -568,11 +597,33 @@ export function applyCampaignReturn(
   if (body.loot) addLoot(state, body.loot);
   if (body.people && body.people.length > 0) {
     // odvedení pohané jsou otroci (markets.md – Rozhodnutí plánu 5, bod 1)
+    const before = new Set(state.people.map((p) => p.id));
     const { slaves, free } = settleLed(state, body.people);
     if (slaves + free > 0) events.push({ day, kind: 'led-settled', slaves, free });
+    for (const p of state.people) if (!before.has(p.id)) arrived.push(p.id);
   }
   for (const pr of body.prisoners ?? []) holdPrisoner(state, day, pr);
+  if (closed) quarantineReturn(state, day, arrived);
+  else if (body.plague) events.push(...plagueWithArmy(state, day, arrived, body));
   return events;
+}
+
+/**
+ * Vojsko s morem doma (plán nákaz – Úloha 11): domácnosti vrácených mužů a usazených odvedených;
+ * nevrátil-li se do vsi nikdo, ale přišli zajatci, domácnost ze seedu (jako hostitel trhu).
+ */
+function plagueWithArmy(
+  state: VillageState,
+  day: number,
+  arrived: readonly number[],
+  body: CampaignReturn,
+): ChronicleEvent[] {
+  if (dwellingsOfPeople(state, arrived).length > 0) {
+    return bringPlagueHome(state, day, arrived, 'army');
+  }
+  if (!body.prisoners?.length) return [];
+  const host = plagueHostDwelling(state, day);
+  return host === null ? [] : catchPlague(state, day, [host], 'captives');
 }
 
 /** Zajatec dorazil do vsi věznitele: zapíše se a jí z jeho zásob (host druhu `captive`). */
