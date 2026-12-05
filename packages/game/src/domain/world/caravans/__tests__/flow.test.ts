@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CARAVANS } from '../../../village/rules/rules-merchants';
 import { borderGates, insideWorld } from '../../skeleton/border';
-import { TRAIL_DETOUR_NONE } from '../../skeleton/trail-detour';
 import { trailStops } from '../../skeleton/trail-stops';
 import { caravanFlow, caravanPairFlows, cellCaravanFlow } from '../flow';
 import { caravanGraph, type CaravanGraph } from '../graph';
 import { caravanPlanCells, planCaravanRoute } from '../route';
+import type { CaravanPlan, CaravanPoint, CaravanWorldView } from '../types';
 import { caravanView, key } from './fixtures';
 
 // Tok karavan (plán mostů – Rozhodnutí plánu 22): očekávaný počet karavan za rok na mapě stezky
@@ -42,6 +42,51 @@ function unitCell(graph: CaravanGraph, unit: string): { x: number; y: number } |
   }
   return graph.edges.get(unit)!.path[1]!;
 }
+
+/** Body cesty v pořadí jízdy – vjezd na každou mapu uvnitř plánu. */
+function routePoints(
+  graph: CaravanGraph,
+  plan: CaravanPlan,
+): { readonly at: Extract<CaravanPoint, { kind: 'trail' }>; readonly cell: string }[] {
+  const out: { at: Extract<CaravanPoint, { kind: 'trail' }>; cell: string }[] = [];
+  for (const leg of plan.legs) {
+    if (leg.kind !== 'trail') continue;
+    const path = graph.edges.get(`${leg.block.x},${leg.block.y},${leg.dir}`)!.path;
+    const step = leg.to > leg.from ? 1 : -1;
+    for (let i = leg.from + step; step > 0 ? i <= leg.to : i >= leg.to; i += step) {
+      const at = { kind: 'trail', block: leg.block, dir: leg.dir, index: i, forward: step > 0 };
+      out.push({ at: at as Extract<CaravanPoint, { kind: 'trail' }>, cell: key(path[i]!) });
+    }
+  }
+  return out;
+}
+
+/**
+ * Cesta otočené karavany z bodu `at` bez mapy `cell` k jiné bráně než `toGate` v mapách (jako
+ * `decideAtToll` bez objížďky – Martin 5. 12. 2026); bez cesty null.
+ */
+function turnAwayMaps(
+  view: CaravanWorldView,
+  graph: CaravanGraph,
+  at: CaravanPoint,
+  toGate: number,
+  cell: { x: number; y: number },
+): number | null {
+  let best: number | null = null;
+  for (let gate = 0; gate < graph.gates.length; gate++) {
+    if (gate === toGate) continue;
+    const plan = planCaravanRoute(view, at, gate, { cell, turnBack: true });
+    if (plan !== null && (best === null || plan.milliDays / 1000 < best)) {
+      best = plan.milliDays / 1000;
+    }
+  }
+  return best;
+}
+
+const cellOf = (k: string): { x: number; y: number } => {
+  const [x, y] = k.split(',').map(Number) as [number, number];
+  return { x, y };
+};
 
 describe('caravanFlow – součty', () => {
   it.each(SEEDS)('seed %i: přes brány projede 2 × CARAVANS.perYear karavan za rok', (seed) => {
@@ -104,9 +149,13 @@ describe('caravanFlow proti trase karavany', () => {
       const graph = caravanGraph(seed);
       const view = caravanView(seed);
       const pairs = caravanPairFlows(seed);
+      const units = unitCells(graph);
       let checked = 0;
+      let away = 0;
       for (let p = 0; p < pairs.length; p += 29) {
         const pair = pairs[p]!;
+        const plan = planCaravanRoute(view, { kind: 'gate', gate: pair.fromGate }, pair.toGate)!;
+        const points = routePoints(graph, plan);
         for (const stop of pair.stops) {
           const cell = unitCell(graph, stop.key);
           if (cell === null) continue;
@@ -114,13 +163,21 @@ describe('caravanFlow proti trase karavany', () => {
             cell,
             turnBack: false,
           });
-          const expected =
-            alt === null ? TRAIL_DETOUR_NONE : Math.max(0, alt.milliDays / 1000 - pair.maps);
-          expect(stop.detourMaps).toBe(expected);
+          if (alt !== null) {
+            expect(stop.detourMaps).toBe(Math.max(0, alt.milliDays / 1000 - pair.maps));
+          } else {
+            // bez objížďky: cesta zpět k jiné bráně z první mapy kusu na cestě
+            const first = points.find((x) => units.get(x.cell) === stop.key)!;
+            expect(stop.detourMaps).toBe(
+              turnAwayMaps(view, graph, first.at, pair.toGate, cellOf(first.cell)),
+            );
+            away++;
+          }
           checked++;
         }
       }
       expect(checked).toBeGreaterThan(200);
+      expect(away).toBeGreaterThan(0);
     },
   );
 });
@@ -149,7 +206,8 @@ describe('objížďky', () => {
         const inside = maps.get(`${entry}>${j}`);
         if (entry !== j && inside !== undefined) alt = Math.min(alt, outside + inside);
       }
-      const expected = alt === Infinity ? TRAIL_DETOUR_NONE : Math.max(0, alt - pair.maps);
+      // bez objížďky se na přechodu otočí a vyjede toutéž branou – zpět nic nestojí
+      const expected = alt === Infinity ? 0 : Math.max(0, alt - pair.maps);
       expect(pair.stops[0]!.key).toBe(g.edge.key);
       expect(pair.stops[0]!.detourMaps).toBe(expected);
       if (alt !== Infinity) around++;
@@ -190,7 +248,8 @@ describe('objížďky', () => {
           if (graph.gateByEdge.has(stop.key)) continue;
           if (!bound.has(stop.key)) bound.set(stop.key, insideDetour(stop.key));
           const limit = bound.get(stop.key)!;
-          if (limit === null) expect(stop.detourMaps).toBe(TRAIL_DETOUR_NONE);
+          // bez objížďky cesta zpět k jiné bráně – aspoň mapa zpět
+          if (limit === null) expect(stop.detourMaps).toBeGreaterThanOrEqual(1);
           else expect(stop.detourMaps).toBeLessThanOrEqual(limit);
           checked++;
         }
@@ -252,4 +311,58 @@ describe('cellCaravanFlow', () => {
     expect(backward.reverse()).toEqual(forward);
     expect(caravanFlow(seed)).toBe(flow);
   });
+  it.each([1, 500_001])(
+    'seed %i: mapa uprostřed kusu bez objížďky – cesta zpět k jiné bráně právě z ní',
+    (seed) => {
+      const graph = caravanGraph(seed);
+      const view = caravanView(seed);
+      const units = unitCells(graph);
+      const pairs = caravanPairFlows(seed);
+      const plans = pairs.map((pair) =>
+        planCaravanRoute(view, { kind: 'gate', gate: pair.fromGate }, pair.toGate)!,
+      );
+      // spojení, které některá dvojice neobjede, a jeho mapa uprostřed
+      let found: string | null = null;
+      for (let p = 0; p < pairs.length && found === null; p++) {
+        for (const stop of pairs[p]!.stops) {
+          const edge = graph.edges.get(stop.key);
+          if (!edge || graph.gateByEdge.has(stop.key) || edge.path.length < 5) continue;
+          const alt = planCaravanRoute(
+            view,
+            { kind: 'gate', gate: pairs[p]!.fromGate },
+            pairs[p]!.toGate,
+            {
+              cell: edge.path[1]!,
+              turnBack: false,
+            },
+          );
+          if (alt === null) {
+            found = stop.key;
+            break;
+          }
+        }
+      }
+      expect(found).not.toBeNull();
+      const edge = graph.edges.get(found!)!;
+      const middle = key(edge.path[Math.floor(edge.path.length / 2)]!);
+      let sum = 0;
+      pairs.forEach((pair, p) => {
+        if (!pair.stops.some((s) => s.key === found)) return;
+        const alt = planCaravanRoute(view, { kind: 'gate', gate: pair.fromGate }, pair.toGate, {
+          cell: cellOf(middle),
+          turnBack: false,
+        });
+        if (alt !== null) {
+          sum += Math.max(0, alt.milliDays / 1000 - pair.maps);
+          return;
+        }
+        const at = routePoints(graph, plans[p]!).find((x) => x.cell === middle)!;
+        expect(units.get(at.cell)).toBe(found);
+        sum += turnAwayMaps(view, graph, at.at, pair.toGate, cellOf(middle))!;
+      });
+      const flow = cellCaravanFlow(seed, cellOf(middle))!;
+      expect(flow.detourMaps).toBeCloseTo((sum * CARAVANS.perYear) / pairs.length, 9);
+      expect(flow.detourMaps).toBeGreaterThan(caravanFlow(seed).get(found!)!.detourMaps);
+    },
+  );
 });

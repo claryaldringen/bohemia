@@ -286,9 +286,11 @@ function fromTrail(
   const leg = beyond ? { legs: [], cost: ZERO } : span(ctx, edge, index - step, gate.crossingIndex);
   if (leg === null) return null;
   const out = join(prefix, leg);
+  // ven výstupní branou – i brána, kterou vjela, když je cílem otočené karavany (markets.md –
+  // Mýto a cesty karavan, Martin 5. 12. 2026: „Ano, ať se otočí a vyjede jinou branou“)
+  if (gate.gate.index === toGate) return out;
   // otočila se na kusu brány, kterou vjela – ještě je na začátku cesty, smí jinou branou
   if (entering) return fromOutside(ctx, gate.gate.index, toGate, out);
-  if (gate.gate.index === toGate) return out;
   if (outsideMaps(ctx.graph, gate.gate.index, toGate) === null) return null;
   return join(out, outsideLeg(ctx.graph, gate.gate.index, toGate));
 }

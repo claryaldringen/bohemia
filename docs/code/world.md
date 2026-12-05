@@ -160,11 +160,17 @@ a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`)
   remízami – uzly očíslované podle klíče); objížďka kusu = nejlevnější cesta dvojice, která jeho
   mapu objede (jako `avoid` trasy – zavřený kus brány či její vnitřní uzel pustí vjezd a výjezd
   sousední branou za hranicí, `mapsToNext`), minus přímá; nejméně 0 (sousední brána bývá levnější
-  i bez mýta) a bez jiné cesty `TRAIL_DETOUR_NONE`. Stromy nejkratších cest po vstupních branách
+  i bez mýta). Kus, který dvojice neobjede (`turnAway`; markets.md – Mýto a cesty karavan, Martin 5. 12. 2026), má místo objížďky cestu zpět k jiné bráně než výstupní (i vstupní) bez kusu, jako
+  `decideAtToll`: z první mapy kusu na cestě (vstupní brána 0 – na přechodu je ještě za hranicí;
+  vnitřní uzel vstupní brány `exitMaps`; spojení a výstupní brána mapa zpět k předchozímu uzlu +
+  nejkratší cesta odtud; uzel celé předchozí spojení zpět); mapa dál v kusu přičte mapy zpět
+  k první (`Anchor` – kotva a karavany za rok). Bez jakékoli cesty `TRAIL_DETOUR_NONE` (nemá
+  nastat). Stromy nejkratších cest po vstupních branách
   a zavřených kusech, ≈ 30–70 ms na seed (měření 4. 12. 2026, seedy 1, 2, 3, 500 001), mezipaměť po
   seedech (strop 16). `caravanPairFlows(worldSeed)` – cesta každé dvojice (`maps`, kusy `stops`
   v pořadí jízdy s objížďkou pro tu dvojici). `cellCaravanFlow(worldSeed, cell)` – tok kusu mapy
-  (uzel, vnitřek spojení, kus brány bez uzlu); mapa stezky uvnitř, kudy karavany nejezdí (spojení
+  (uzel, vnitřek spojení, kus brány bez uzlu; bez objížďky s cestou zpět právě z této mapy –
+  shodné s Σ `decideAtToll` dvojic, test `flow.test.ts`); mapa stezky uvnitř, kudy karavany nejezdí (spojení
   venku, kus brány za přechodem), tok 0; mimo stezku a za hranicí null. Objížďka dvojice není
   `trailDetour`: ta hledá i venku a v okně a u uzlu bere nejsnáz objízdné spojení – na části map
   s tokem (15–18 %) vyjde objížďka na karavanu delší.

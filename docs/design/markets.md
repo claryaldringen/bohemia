@@ -308,6 +308,14 @@ hned po dořešení krajin“. Mýto je část hodnoty mapy pro kalibraci prémi
   otočí a jede objížďkou (Martin 2. 12. 2026: „Jo“). Brodů je hodně a objížďka bývá krátká, průsmyk
   objet nejde nebo jen daleko – ~~generátor dává průsmyky na místa stezky, kde je objížďka dlouhá~~
   (Martin 2. 12. 2026: „Jo“); **od 4. 12. 2026 jsou průsmyky jen na hranici světa** (Martin 4. 12. 2026: „No ale průsmyky mají být jenom na hranici“). Mapou bez vsi hráče projede karavana bez mýta (návrh Clauda).
+- **Úsek, který karavana neobjede** (Martin 5. 12. 2026 na návrh „karavana se otočí a vyjede
+  sousední branou světa, kdykoli je mýto dražší než tahle cesta zpět“: „Ano, ať se otočí a vyjede
+  jinou branou“): karavana, která mapu s mýtem k cílové bráně objet nemá jak, zaplatí nejvýš cenu
+  cesty zpět k jiné bráně světa – nejlevnější cesty bez té mapy k bráně, kterou má nejblíž (i té,
+  kterou vjela; otočit se zpět jde vždy). Za dražší mýto se otočí a vyjede tou branou – hráč tam
+  být nemusí. Při shodě zaplatí. Dřív zaplatila jakékoli mýto (ves na takovém úseku s mýtem
+  100 mincí a 8 karavanami ročně = 800 mincí ročně). Brod zavřený povodní se tak neřeší – voda
+  za pár dní opadne a karavana počká.
 - **Povodeň zavře brody** (Martin 2. 12. 2026: „v průběhu jakýchkoliv povodní jsou brody na mapě
   neprůchodzí“) – po celou dobu každé povodně (i malé; voda stojí 3 dny – disasters.md, Povodeň
   potoka) brodem neprojde karavana, vojsko, výprava ani vesničan. Povodeň je stejná pro celý kraj

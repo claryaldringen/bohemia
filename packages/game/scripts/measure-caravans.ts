@@ -67,7 +67,7 @@ const DAY_COINS = CARAVAN_DAY_KG / MARKET.grainKgPerCoin;
 const WAGON_MILLI_DAYS = 591;
 /** Každá kolikátá mapa stezky (mimo bránu a brod) jde do vzorku ostatních map. */
 const TRAIL_SAMPLE_EVERY = 6;
-/** Mapy bez jiné cesty – objížďka jako `TRAIL_DETOUR_NONE` (dny). */
+/** Mapy bez jakékoli cesty (ani zpět k jiné bráně – nemá nastat) – objížďka 200 dní. */
 const NO_DETOUR_DAYS = 200;
 
 const cellKey = (c: GridCell): string => `${c.x},${c.y}`;
@@ -121,6 +121,27 @@ function viewOf(
 const gatePoint = (gate: number): CaravanPoint => ({ kind: 'gate', gate });
 
 /** Bod, kde cesta `plan` vjíždí na mapu `cell` (jen úsek spojení), nebo null. */
+/**
+ * Bez objížďky k cílové bráně (Martin 5. 12. 2026: „Ano, ať se otočí a vyjede jinou branou“):
+ * karavana zaplatí nejvýš cenu cesty zpět z mapy k jiné bráně (`decideAtToll`); bez cesty Infinity.
+ */
+function turnAwayCoins(
+  worldSeed: number,
+  view: CaravanWorldView,
+  point: CaravanPoint | null,
+  toGate: number,
+  cell: GridCell,
+): number {
+  if (point === null) return Infinity;
+  let best = Infinity;
+  for (let gate = 0; gate < caravanGraph(worldSeed).gates.length; gate++) {
+    if (gate === toGate) continue;
+    const plan = planCaravanRoute(view, point, gate, { cell, turnBack: true });
+    if (plan !== null) best = Math.min(best, plan.cost);
+  }
+  return best;
+}
+
 function entryPoint(worldSeed: number, plan: CaravanPlan, cell: GridCell): CaravanPoint | null {
   for (const leg of plan.legs) {
     if (leg.kind !== 'trail') continue;
@@ -164,7 +185,7 @@ interface TollResult {
   readonly coins: number;
   /** Výnos, kdyby každá karavana zaplatila právě svou objížďku (= horní mez, mince). */
   readonly ceilingCoins: number;
-  /** Karavany bez jiné cesty (zaplatí cokoli) – za rok. */
+  /** Karavany bez jakékoli cesty – ani zpět k jiné bráně (od 5. 12. 2026 nemá nastat) – za rok. */
   readonly captive: number;
 }
 
@@ -287,7 +308,10 @@ function measureSeed(worldSeed: number): { sites: SiteRow[]; summary: Record<str
           if (point === null) return { coins: Infinity, weight };
           const pay = planCaravanRoute(view, point, r.to);
           const turn = planCaravanRoute(view, point, r.to, { cell: site.cell, turnBack: true });
-          if (pay === null || turn === null) return { coins: Infinity, weight };
+          if (pay === null) return { coins: Infinity, weight };
+          if (turn === null) {
+            return { coins: turnAwayCoins(worldSeed, view, point, r.to, site.cell), weight };
+          }
           return { coins: turn.cost - pay.cost, weight };
         }
         const base = view === bare ? r.plan : planCaravanRoute(view, gatePoint(r.from), r.to);
@@ -295,7 +319,12 @@ function measureSeed(worldSeed: number): { sites: SiteRow[]; summary: Record<str
           cell: site.cell,
           turnBack: false,
         });
-        if (base === null || detour === null) return { coins: Infinity, weight };
+        if (base === null) return { coins: Infinity, weight };
+        if (detour === null) {
+          // mýto znají předem, ale otočí se až na mapě – cesta zpět odtud k jiné bráně
+          const point = entryPoint(worldSeed, base, site.cell);
+          return { coins: turnAwayCoins(worldSeed, view, point, r.to, site.cell), weight };
+        }
         return { coins: detour.cost - base.cost, weight };
       });
     const toll = bestToll(limitsIn(bare, false));

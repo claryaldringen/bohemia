@@ -963,7 +963,13 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
   - **Rozhodnutí** (`decide.ts`): `decideAtToll(view, at, toGate, mýto)` – zaplatí, když cesta dál
     s mýtem ≤ otočení a objížďka (při shodě zaplatí); mýto 0 projede vždy. Na kusu brány bývá cesta
     sousední branou levnější i bez mýta (měření 4. 12. 2026: ≈ 30–40 % karavan roku na vstupní i
-    výstupní bráně) – tam karavana před každým mýtem objede. `decideAtFord(view, at, toGate,
+    výstupní bráně) – tam karavana před každým mýtem objede. Vrací `CaravanTollChoice` – zaplatí
+    (`pay: true`), nebo se otočí (`pay: false`, `toGate`, `plan` od otočení). Bez objížďky k cílové bráně
+    (Martin 5. 12. 2026: „Ano, ať se otočí a vyjede jinou branou“) zaplatí nejvýš cenu cesty zpět
+    k jiné bráně (`turnAway` – nejlevnější `planCaravanRoute` s `turnBack` ke každé bráně kromě
+    cílové, i ke vstupní; při shodě menší index); za dražší mýto se otočí a cíl je ta brána. Otočená
+    na kusu vstupní brány s cílem tou branou z ní rovnou vyjede (`fromTrail`). Brod
+    (`decideAtFord`) beze změny – bez objížďky počká, voda opadne. `decideAtFord(view, at, toGate,
 openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) proti objížďce, při shodě
     počká. `caravanFordOpenFrom(view, mapa, hasFord, weatherSeed, den)` – první průjezdný den:
     `fordsOpenFrom` (village-disasters.md – Zavřené brody), most přes brody (`fordBridges`) a mapa
@@ -975,8 +981,9 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     spojení): přechod potoka na všech 10, krajina jedním pokusem ≈ 80 ms + hledání ≈ 60 ms (trasa
     stezky mapy).
   - **Tok** (`flow.ts`): `caravanFlow`, `caravanPairFlows`, `cellCaravanFlow` – očekávaný počet
-    karavan za rok a Σ jejich objížděk na mapě bez mýt a povodní (world.md – Kostra světa, Tok
-    karavan); výřez sídla je nese (`withTrailDetour`).
+    karavan za rok a Σ jejich objížděk na mapě bez mýt a povodní – bez objížďky cesta zpět k jiné
+    bráně jako `decideAtToll` (world.md – Kostra světa, Tok karavan); výřez sídla je nese
+    (`withTrailDetour`).
   - Testy `world/caravans/__tests__/` (`route`, `decide`, `departures`, `stream-fords`, `flow`).
 
 - **Karavany kupců – svět** (plán mostů 2026-12-04 – Úloha 5, Rozhodnutí plánu 1, 4–7, 9–11,
@@ -996,7 +1003,8 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     `decideAtFord`: čeká u kraje mapy do opadnutí vody (`waitUntil`), nebo se otočí a objede. Pak
     mýto – vybírá nejstarší živá ves sídla (`collectorVillageId`; sídlo bez živé vsi zdarma):
     `decideAtToll` zaplatí (`toll-paid` vybírající vsi), nebo se otočí (`caravan-turned`, nový plán
-    s `avoid` a `turnBack`); obojí si kupci zapamatují (`caravan_toll`, mapa zdarma záznam smaže).
+    s `avoid` a `turnBack`; bez objížďky k cílové bráně nový cíl `MerchantCaravan.toGate` – jiná
+    brána, uloží se s karavanou); obojí si kupci zapamatují (`caravan_toll`, mapa zdarma záznam smaže).
     Nakonec zastávka – `merchants-arrive` (klíč karavany, `foodDays` – celé dny cesty do vjezdu na
     další mapu se zastávkou na plánu, bez ní do výstupní brány, nejméně 1) každé živé vsi mapy, jejíž
     souhrn nese `caravanFacts` (ves se stezkou kostry), kromě vsi, o jejímž moru kupci vědí (Mor

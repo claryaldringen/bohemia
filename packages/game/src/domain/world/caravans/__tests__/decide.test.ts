@@ -7,10 +7,11 @@ import { MARKET } from '../../../village/rules/rules-market';
 import { borderGates } from '../../skeleton/border';
 import { trailFords } from '../../skeleton/trail-fords';
 import { trailPath } from '../../skeleton/trail-stops';
-import { caravanFordOpenFrom, decideAtFord, decideAtToll } from '../decide';
+import { caravanFordOpenFrom, decideAtFord, decideAtToll as decideAtTollChoice } from '../decide';
+import { caravanGraph } from '../graph';
 import { caravanDepartures } from '../departures';
 import { caravanPlanCells, planCaravanRoute } from '../route';
-import type { CaravanPlan, CaravanWorldView } from '../types';
+import type { CaravanPlan, CaravanPoint, CaravanWorldView } from '../types';
 import { caravanView, facts, key, middleStops, planKeys, type MiddleStop } from './fixtures';
 
 // Rozhodnutí karavany (plán mostů – Rozhodnutí plánu 5 a 6): mýto zaplatí nejvýš za cenu
@@ -40,6 +41,17 @@ function cases(seed: number, view: CaravanWorldView = caravanView(seed)): Case[]
     }
   }
   return out;
+}
+
+/** Rozhodnutí u mýta jako slovo – k cílové bráně (otočení k jiné bráně testy níž). */
+function decideAtToll(
+  view: CaravanWorldView,
+  at: CaravanPoint,
+  toGate: number,
+  toll: number,
+): 'pay' | 'turn' | 'away' {
+  const choice = decideAtTollChoice(view, at, toGate, toll);
+  return choice.pay ? 'pay' : choice.toGate === toGate ? 'turn' : 'away';
 }
 
 describe('decideAtToll', () => {
@@ -100,6 +112,107 @@ describe('decideAtToll', () => {
     const price = c.detour.cost - c.through.cost;
     expect(decideAtToll(view, c.stop.at, c.toGate, Math.floor(price))).toBe('pay');
     expect(decideAtToll(view, c.stop.at, c.toGate, Math.floor(price) + 1)).toBe('turn');
+  });
+});
+
+interface AwayCase {
+  readonly seed: number;
+  readonly fromGate: number;
+  readonly toGate: number;
+  readonly stop: MiddleStop;
+  /** Nejlevnější cesta zpět bez mapy k jiné bráně a ta brána. */
+  readonly away: CaravanPlan;
+  readonly gate: number;
+}
+
+/** Místa uprostřed spojení cest karavan roku, která karavana k cílové bráně neobjede. */
+function awayCases(seed: number): AwayCase[] {
+  const view = caravanView(seed);
+  const gates = caravanGraph(seed).gates.length;
+  const out: AwayCase[] = [];
+  for (const d of caravanDepartures(seed, YEAR)) {
+    const plan = planCaravanRoute(view, { kind: 'gate', gate: d.fromGate }, d.toGate)!;
+    for (const stop of middleStops(seed, plan)) {
+      const avoid = { cell: stop.cell, turnBack: true };
+      if (planCaravanRoute(view, stop.at, d.toGate, avoid) !== null) continue;
+      let best: { plan: CaravanPlan; gate: number } | null = null;
+      for (let gate = 0; gate < gates; gate++) {
+        if (gate === d.toGate) continue;
+        const p = planCaravanRoute(view, stop.at, gate, avoid);
+        if (p !== null && (best === null || p.cost < best.plan.cost)) best = { plan: p, gate };
+      }
+      if (best === null) continue;
+      out.push({
+        seed,
+        fromGate: d.fromGate,
+        toGate: d.toGate,
+        stop,
+        away: best.plan,
+        gate: best.gate,
+      });
+    }
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
+describe('decideAtToll – úsek bez objížďky (Martin 5. 12. 2026: „Ano, ať se otočí a vyjede jinou branou“)', () => {
+  it.each([1, 2, 3])(
+    'seed %i: mýto do ceny cesty zpět k jiné bráně zaplatí, dražší – otočí se a vyjede tou branou',
+    (seed) => {
+      const list = awayCases(seed);
+      expect(list.length).toBeGreaterThan(0);
+      for (const c of list) {
+        const view = caravanView(seed);
+        const price = c.away.cost; // cena dne 1 – celé dny
+        expect(Number.isInteger(price)).toBe(true);
+        expect(price).toBeGreaterThan(0);
+        expect(decideAtTollChoice(view, c.stop.at, c.toGate, price)).toEqual({ pay: true });
+        const turn = decideAtTollChoice(view, c.stop.at, c.toGate, price + 1);
+        expect(turn).toEqual({ pay: false, toGate: c.gate, plan: c.away });
+        expect(c.gate).not.toBe(c.toGate);
+        // cesta zpět vede přes mapu, ze které karavana přijela, a mapě s mýtem se vyhne
+        expect(planKeys(seed, c.away).has(key(c.stop.cell))).toBe(false);
+        expect(planKeys(seed, c.away).has(key(c.stop.backNode))).toBe(true);
+      }
+    },
+  );
+
+  it('otočit se zpět ke vstupní bráně jde vždy – i na kusu brány, kterou karavana vjela', () => {
+    const seed = 1;
+    const view = caravanView(seed);
+    let checked = 0;
+    for (const d of caravanDepartures(seed, YEAR).slice(0, 30)) {
+      const plan = planCaravanRoute(view, { kind: 'gate', gate: d.fromGate }, d.toGate)!;
+      for (const stop of middleStops(seed, plan).slice(0, 3)) {
+        const back = planCaravanRoute(view, stop.at, d.fromGate, {
+          cell: stop.cell,
+          turnBack: true,
+        });
+        expect(back).not.toBeNull();
+      }
+      const g = caravanGraph(seed).gates[d.fromGate]!;
+      const step = g.innerIndex > g.crossingIndex ? 1 : -1;
+      if (Math.abs(g.innerIndex - g.crossingIndex) < 2) continue;
+      // vjíždí na druhou mapu za přechodem: zpět jen přes přechod a ven toutéž branou
+      const index = g.crossingIndex + step;
+      const at: CaravanPoint = {
+        kind: 'trail',
+        block: g.edge.connection.block,
+        dir: g.edge.connection.dir,
+        index,
+        forward: step > 0,
+      };
+      const out = planCaravanRoute(view, at, d.fromGate, {
+        cell: g.edge.path[index]!,
+        turnBack: true,
+      })!;
+      expect(out.milliDays).toBe(1000);
+      expect(out.legs.every((l) => l.kind === 'trail')).toBe(true);
+      expect(caravanPlanCells(seed, out).map(key)).toEqual([key(g.edge.path[g.crossingIndex]!)]);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 });
 

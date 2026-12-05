@@ -1,5 +1,6 @@
 import { fordsOpenFrom } from '../../village/disasters/ford-closure';
 import type { GridCell } from '../../village/people/world-grid';
+import { caravanGraph } from './graph';
 import {
   CARAVAN_COST_EPSILON,
   caravanGatePoint,
@@ -27,29 +28,67 @@ function withToll(view: CaravanWorldView, cell: GridCell, toll: number): Caravan
   };
 }
 
+/** Rozhodnutí u mýta (`decideAtToll`): zaplatí, nebo se otočí – plán od otočení a cílová brána. */
+export type CaravanTollChoice =
+  | { readonly pay: true }
+  | { readonly pay: false; readonly toGate: number; readonly plan: CaravanPlan };
+
+const PAY: CaravanTollChoice = Object.freeze({ pay: true });
+
+/**
+ * Nejlevnější cesta otočené karavany z bodu `at` bez mapy `cell` k jiné bráně než `toGate` –
+ * kterékoli, i té, kterou vjela (otočit se zpět jde vždy); při shodě brána s menším indexem.
+ */
+function turnAway(
+  view: CaravanWorldView,
+  at: CaravanPoint,
+  toGate: number,
+  cell: GridCell,
+): { readonly toGate: number; readonly plan: CaravanPlan } | null {
+  const gates = caravanGraph(view.worldSeed).gates.length;
+  let best: { readonly toGate: number; readonly plan: CaravanPlan } | null = null;
+  for (let gate = 0; gate < gates; gate++) {
+    if (gate === toGate) continue;
+    const plan = planCaravanRoute(view, at, gate, { cell, turnBack: true });
+    if (plan === null) continue;
+    if (best === null || plan.cost < best.plan.cost - CARAVAN_COST_EPSILON) {
+      best = { toGate: gate, plan };
+    }
+  }
+  return best;
+}
+
 /**
  * Karavana vjíždí na mapu bodu `at`, kde ves chce mýto `toll` (Rozhodnutí plánu 5; Martin
  * 2. 12. 2026: „Pokud ho karavana nebude chtí zaplatit, tak se otočí“): zaplatí, když mýto + cena
  * zbytku cesty odsud ≤ cena nejlepší jiné cesty – otočit se (i cesta zpět) a objet, na bráně
- * sousední branou; při shodě zaplatí. Bez mýta a bez jiné cesty projede. Na kusu brány může být
- * cesta sousední branou levnější i bez mýta (za hranicí karavana jede jen kvůli mýtu) – tam se
- * otočí před každým mýtem (návrh Clauda).
+ * sousední branou; při shodě zaplatí. Na kusu brány může být cesta sousední branou levnější i bez
+ * mýta (za hranicí karavana jede jen kvůli mýtu) – tam se otočí před každým mýtem (návrh Clauda).
+ * Bez objížďky k cílové bráně (markets.md – Mýto a cesty karavan; Martin 5. 12. 2026: „Ano, ať se
+ * otočí a vyjede jinou branou“) zaplatí nejvýš cenu cesty zpět k jiné bráně – nejlevnější bez
+ * mapy s mýtem; za dražší mýto se otočí a vyjede tou branou (nový cíl). Bez mýta a bez jakékoli
+ * jiné cesty projede.
  */
 export function decideAtToll(
   view: CaravanWorldView,
   at: CaravanPoint,
   toGate: number,
   toll: number,
-): 'pay' | 'turn' {
-  if (toll <= 0) return 'pay';
+): CaravanTollChoice {
+  if (toll <= 0) return PAY;
   const point = throughPoint(view, at);
   const cell = point && caravanPointCell(view.worldSeed, point);
-  if (!point || !cell) return 'pay';
+  if (!point || !cell) return PAY;
   const tolled = withToll(view, cell, toll);
-  const pay = planCaravanRoute(tolled, point, toGate);
   const turn = planCaravanRoute(tolled, point, toGate, { cell, turnBack: true });
-  if (turn === null || pay === null) return turn === null ? 'pay' : 'turn';
-  return pay.cost <= turn.cost + CARAVAN_COST_EPSILON ? 'pay' : 'turn';
+  if (turn !== null) {
+    const pay = planCaravanRoute(tolled, point, toGate);
+    if (pay !== null && pay.cost <= turn.cost + CARAVAN_COST_EPSILON) return PAY;
+    return { pay: false, toGate, plan: turn };
+  }
+  const away = turnAway(tolled, point, toGate, cell);
+  if (away === null || toll <= away.plan.cost + CARAVAN_COST_EPSILON) return PAY;
+  return { pay: false, toGate: away.toGate, plan: away.plan };
 }
 
 /**

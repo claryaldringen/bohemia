@@ -887,7 +887,9 @@ mapách. Kg obilí za rok, medián (10.–90. percentil); dorovnání na nový c
   0,8 t, karavany nemá ≈ čtvrtina map (13 nivy a 12 meandru ze 48 – vedlejší stezka, kudy žádná
   nejlevnější cesta mezi branami nevede; další 2 mají karavany s nulovou objížďkou) a ty dostanou
   víc assetů. Chvost naopak roste: 90. percentil 9,9 t, nejvíc 26 t ročně (Σ objížděk 3 300 map –
-  úsek, který karavany uvnitř světa neobjedou, počítá 200 map na karavanu). Bez assetů nad cílem
+  úsek, který karavany uvnitř světa neobjedou, počítá 200 map na karavanu; od 5. 12. 2026 cestu
+  zpět k jiné bráně – Změřeno – mýto karavan, otázka 3: na brodech seedu 500 001 90. percentil
+  4,3 t, nejvíc 16 t). Bez assetů nad cílem
   niva 23 ze 48, meandr 8 – nic se jim nebere.
 - **Průsmyk na bráně:** každou bránou hlavní části světa projede 8,7 karavany ročně (2 × 100 karavan
   ÷ 23 bran; 2 brány do odříznutých kapes karavany nemají), objížďka sousední branou je krátká
@@ -926,7 +928,8 @@ shodný na 1,00). Medián (10.–90. percentil) přes mapy s karavanami:
 - **Karavany bez jiné cesty:** 13 % brodů (19 % map stezky) leží na úseku, který některé dvojice
   bran uvnitř světa neobjedou (medián 7,7 karavany ročně) – ty zaplatí jakékoli mýto (otočit se
   nemají kam); obchod mapy jim počítá 200 dní objížďky (≈ 17 mincí na karavanu). Na branách jen
-  0,3 karavany ročně.
+  0,3 karavany ročně. **Od 5. 12. 2026 neplatí** – karavana se otočí a vyjede jinou branou
+  (otázka 3 níž, přeměřeno tamtéž).
 - **Karavana, která o mýtu neví** a už na mapu vjíždí (cesta zpět je v ceně – Rozhodnutí plánu 5),
   zaplatí víc: nejvýnosnější mýto 5 mincí, výnos 2,7–3,1× (jen první karavany po zvýšení mýta).
 - **Vozová cesta:** obě sousední mapy na cestě vozové – nejvyšší mýto beze změny (× 1,00, ušetří
@@ -961,10 +964,26 @@ shodný na 1,00). Medián (10.–90. percentil) přes mapy s karavanami:
    obilí nad pojistku dvou let (17 t za 200 mincí) – na dávky a horší roky nezbude nic. Možnosti:
    a) nechat – ves prodá, co má nad pojistku, a s dalšími vsemi na trase nákup sám klesne; b) kupec
    kupuje jen na pár dní cesty (zbytek veze z domova).
-3. **Co udělá karavana, která mýto objet nemůže?** Příklad: tvoje ves leží na úseku stezky, který
-   karavany jedoucí mezi dvěma branami uvnitř světa nemají jak objet (13 % brodů). Nastavíš mýto
-   100 mincí a ty karavany ho zaplatí – 8 karavan ročně = 800 mincí. Možnosti: a) zaplatí cokoli;
-   b) nad nějakou mez se vrátí a vyjede sousední branou jako na hranici.
+3. ~~**Co udělá karavana, která mýto objet nemůže?**~~ **Rozhodnuto 5. 12. 2026** (Martin na návrh
+   „karavana se otočí a vyjede sousední branou světa, kdykoli je mýto dražší než tahle cesta
+   zpět“: „Ano, ať se otočí a vyjede jinou branou“ – [obchod](markets.md), Mýto a cesty karavan).
+   Příklad: tvoje ves leží na úseku stezky, který karavany jedoucí mezi dvěma branami uvnitř světa
+   nemají jak objet (13 % brodů). Nastavíš mýto 100 mincí – dřív ho ty karavany zaplatily (8 karavan
+   ročně = 800 mincí), teď zaplatí nejvýš cenu cesty zpět z tvé mapy k nejbližší jiné bráně a za
+   víc se otočí. Hodnota mapy počítá totéž (tok karavan – úsek bez objížďky má místo 200 dní cestu
+   zpět k jiné bráně právě z té mapy).
+
+   **Přeměřeno 5. 12. 2026** (návrh Clauda): `measure-caravans.ts` na seedech 1 a 500 001 –
+   brod řeky: mýto 3 (0–8) mince, výnos 8 (0–35) mincí ročně = 745 (0–3 130) kg, obchod mapy
+   1 072 (174–4 279) kg (dřív na seedech 1, 2, 3 a 20 270 101 mýto 3 (0–17), výnos 538
+   (0–10 200) kg, obchod 1 027 (116–12 003) kg); výnos ÷ obchod 0,63, strop ÷ obchod 1,00 (obchod
+   mapy = Σ cen, které karavany nejvýš zaplatí, i bez objížďky), karavany bez jiné cesty 0 %.
+   Obchod z toku na všech brodech stezky s karavanami (kg ročně, seed 500 001 / 1 / 2 / 3): změnil
+   se na 15 / 11 / 20 / 22 % brodů – z mediánu 13,8 / 10,5 / 12,6 / 12,1 t na 2,9 / 4,0 / 2,5 /
+   3,0 t; medián všech brodů 1 251 / 826 / 1 196 kg beze změny (seed 3 1 814 → 1 264), 90. percentil
+   13,8 / 10,5 / 12,6 / 16,1 t → 4,3 / 4,0 / 7,2 / 8,4 t, nejvíc 26 / 30 / 76 / 51 t → 16 / 17 /
+   23 / 31 t. Cíl dorovnání (medián nivy bez assetů, seed 500 001) se nemění – změna je jen
+   v chvostu.
 
 **Cíl a co chybí** (kg obilí za rok, medián (10.–90. percentil) toho, co mapě chybí do cíle):
 
@@ -1004,7 +1023,7 @@ shodný na 1,00). Medián (10.–90. percentil) přes mapy s karavanami:
 za 40 kg by hradba stála ≈ 4,6 kg na metr ročně a obrana by byla osmkrát větší; (3) hrubá hodnota
 půdy bez práce a les jen jako les, ne budoucí pole; (4) spotřeba dřeva 200 klád ročně (dřevo
 všechny mapy srovná); (5) karavana 8 lidí a 8 soumarů a počet karavan – při 12 ročně (měsíčně)
-se obchod ztrojnásobí – od 4. 12. 2026 s vozy (8 tažných zvířat, Martin: „Vozy“) a ≈ 100 dálkových karavan světa ročně (Dálkové karavany výš); (6) bez objížďky v okně 200 map (dřív 40 – méně než medián objížďky) – změřeno 5. 12. 2026: karavanu bez jiné cesty má 13 % brodů a ta zaplatí jakékoli mýto (Změřeno – mýto karavan, otázka 3); (7) mokřady a potok vojsko přejde (niva
+se obchod ztrojnásobí – od 4. 12. 2026 s vozy (8 tažných zvířat, Martin: „Vozy“) a ≈ 100 dálkových karavan světa ročně (Dálkové karavany výš); (6) bez objížďky v okně 200 map (dřív 40 – méně než medián objížďky) – změřeno 5. 12. 2026: karavanu bez jiné cesty má 13 % brodů a ta zaplatí jakékoli mýto (Změřeno – mýto karavan, otázka 3) – od 5. 12. 2026 se otočí a vyjede jinou branou, mýto i obchod mapy nejvýš cesta zpět k ní (Martin: „Ano, ať se otočí a vyjede jinou branou“); (7) mokřady a potok vojsko přejde (niva
 chráněná jen řekou); ~~(8) ruda a hlína dnes skoro nic nedorovnají – zvětšit účinek, nebo je
 počítat až s prodejem železa a keramiky~~ – vyřešeno 4. 12. 2026: hřivny a keramika jsou zboží od
 začátku, ruda a hlína se počítají jako jejich prodej od začátku (Dorovnání assety níž).

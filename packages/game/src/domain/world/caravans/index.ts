@@ -23,7 +23,7 @@ export {
   caravanPointCell,
   planCaravanRoute,
 } from './route';
-export { caravanFordOpenFrom, decideAtFord, decideAtToll } from './decide';
+export { caravanFordOpenFrom, decideAtFord, decideAtToll, type CaravanTollChoice } from './decide';
 export { caravanDepartures } from './departures';
 export {
   caravanFlow,

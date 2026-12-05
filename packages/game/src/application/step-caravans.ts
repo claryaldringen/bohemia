@@ -381,7 +381,9 @@ class CaravanRun {
   /**
    * Mýto (Rozhodnutí plánu 5 a 7; Martin 23. a 24.): vybírá nejstarší živá ves sídla. Zaplatí, když
    * je cesta dál levnější než otočit se a objet, jinak se otočí – obojí ví vybírající ves
-   * a zapamatují si to všichni kupci. Mapa zdarma paměť smaže.
+   * a zapamatují si to všichni kupci. Bez objížďky k cílové bráně se za mýto dražší než cesta zpět
+   * k jiné bráně otočí a vyjede tou branou (`decideAtToll`; Martin 5. 12. 2026). Mapa zdarma paměť
+   * smaže.
    */
   private atToll(
     c: MerchantCaravan,
@@ -397,15 +399,18 @@ class CaravanRun {
       this.remember(key, 0);
       return 'moved';
     }
-    const turn = this.mayTurn(c) && decideAtToll(this.live, at, c.toGate, toll) === 'turn';
+    const choice = this.mayTurn(c) ? decideAtToll(this.live, at, c.toGate, toll) : null;
     this.remember(key, toll);
-    const plan = turn ? planCaravanRoute(this.live, at, c.toGate, { cell, turnBack: true }) : null;
+    const turned = choice !== null && !choice.pay;
     this.post(collector, day, cell, {
-      kind: plan === null ? 'toll-paid' : 'caravan-turned',
+      kind: turned ? 'caravan-turned' : 'toll-paid',
       key: c.key,
       coins: toll,
     });
-    return plan === null ? 'moved' : this.replan(c, plan);
+    if (choice === null || choice.pay) return 'moved';
+    // bez objížďky k cílové bráně vyjede jinou branou (Martin 5. 12. 2026) – nový cíl
+    c.toGate = choice.toGate;
+    return this.replan(c, choice.plan);
   }
 
   /**

@@ -12,7 +12,8 @@ import { caravanGraph, type CaravanGraph } from './graph';
 // uvnitř (`CaravanGraph.gatePairs` – tak losuje `caravanDepartures`), stejně často: očekávání, ne
 // los konkrétního roku. Cesta dvojice je táž jako `planCaravanRoute` bez faktů (stejné remízy),
 // objížďka mapy je cena nejlepší cesty dvojice, která mapu objede (jako `avoid` trasy), minus cena
-// přímé. Čistá funkce seedu světa – jednou na seed, s mezipamětí.
+// přímé; kus bez objížďky – cena cesty zpět k jiné bráně (`decideAtToll`; Martin 5. 12. 2026: „Ano,
+// ať se otočí a vyjede jinou branou“). Čistá funkce seedu světa – jednou na seed, s mezipamětí.
 
 /** Tok karavan na mapě (`caravanFlow`). */
 export interface CaravanFlowAt {
@@ -20,7 +21,8 @@ export interface CaravanFlowAt {
   readonly caravansPerYear: number;
   /**
    * Σ objížděk těch karavan za rok v mapách – kolik dní cesty by dohromady dala za mýto (cena
-   * jiné cesty dvojice bran minus cena přímé, nejméně 0; bez jiné cesty `TRAIL_DETOUR_NONE`).
+   * jiné cesty dvojice bran minus cena přímé, nejméně 0; bez jiné cesty k její bráně cesta zpět
+   * k jiné bráně – od první mapy kusu, mapa dál v kusu `cellCaravanFlow`).
    */
   readonly detourMaps: number;
 }
@@ -29,7 +31,10 @@ export interface CaravanFlowAt {
 export interface CaravanFlowStop {
   /** Klíč kusu – spojení `bx,by,dir` (u brány kus od přechodu k vnitřnímu uzlu), nebo uzel `bx,by`. */
   readonly key: string;
-  /** Objížďka kusu pro tuto dvojici v mapách (bez jiné cesty `TRAIL_DETOUR_NONE`). */
+  /**
+   * Objížďka kusu pro tuto dvojici v mapách (bez jiné cesty cesta zpět k jiné bráně od první mapy
+   * kusu na cestě – `turnAway`).
+   */
   readonly detourMaps: number;
 }
 
@@ -81,11 +86,30 @@ interface Tree {
   readonly arc: Int32Array;
 }
 
+/**
+ * Kotva otočení bez objížďky na kusu: otočená karavana jede zpět k mapě `index` spojení kusu – mapa
+ * kusu s indexem k má cestu zpět o |k − index| − `first` map delší než první mapa kusu.
+ */
+interface Anchor {
+  readonly index: number;
+  readonly first: number;
+}
+
+/** Mapa kusu sítě – klíč kusu a index mapy ve spojení (uzel −1). */
+interface UnitCell {
+  readonly unit: string;
+  readonly index: number;
+}
+
 interface Computed {
   readonly flow: ReadonlyMap<string, CaravanFlowAt>;
   readonly pairs: readonly CaravanPairFlow[];
   /** Kus sítě mapy podle klíče `x,y` – mapy uvnitř, kudy karavana jezdí. */
-  readonly cells: ReadonlyMap<string, string>;
+  readonly cells: ReadonlyMap<string, UnitCell>;
+  /** Kotvy otočení bez objížďky po kusech – kotva a kolik dvojic bran se k ní otočí. */
+  readonly anchors: ReadonlyMap<string, readonly (Anchor & { readonly count: number })[]>;
+  /** Počet dvojic bran – váha dvojice je `CARAVANS.perYear` ÷ `pairs`. */
+  readonly pairCount: number;
 }
 
 /** Mezipaměť po seedech světa (graf kostry se nemění). */
@@ -239,9 +263,56 @@ function altMaps(trees: Trees, from: number, to: number, unit: Unit): number {
   return best;
 }
 
-/** Objížďka kusu pro dvojici – nejméně 0 (sousední brána bývá levnější – měření Úlohy 2). */
-function detourOf(direct: number, alt: number): number {
-  return alt === Infinity ? TRAIL_DETOUR_NONE : Math.max(0, alt - direct);
+/**
+ * Kus bez objížďky (markets.md – Mýto a cesty karavan; Martin 5. 12. 2026: „Ano, ať se otočí
+ * a vyjede jinou branou“): karavana, která na první mapu kusu `units[i]` vjíždí, se otočí a jede
+ * nejkratší cestou bez kusu k jiné bráně než `to` – i té, kterou vjela – jako `decideAtToll`. Mapy
+ * té cesty (i zpět k předchozímu uzlu) a kotva pro mapy dál v kusu (`Anchor`); bez cesty
+ * `TRAIL_DETOUR_NONE` (nemá nastat – zpět ke vstupní bráně jde vždy).
+ */
+function turnAway(
+  trees: Trees,
+  from: number,
+  to: number,
+  units: readonly Unit[],
+  i: number,
+): { readonly maps: number; readonly anchor: Anchor | null } {
+  const { net } = trees;
+  const unit = units[i]!;
+  // kus vstupní brány – na přechodu je ještě za hranicí, zpět nic nestojí
+  if (i === 0)
+    return { maps: 0, anchor: { index: net.graph.gates[from]!.crossingIndex, first: 0 } };
+  // vnitřní uzel vstupní brány – zpět po kusu brány ven
+  if (i === 1) return { maps: net.exitMaps[from]!, anchor: null };
+  const prev = units[i - 1]!;
+  let node: number;
+  let back: number;
+  let anchor: Anchor | null = null;
+  if (unit.kind === 'edge' && prev.kind === 'node') {
+    const edge = net.graph.edges.get(net.edgeKeys[unit.edge]!)!;
+    node = prev.node;
+    back = 1;
+    anchor = { index: net.nodeKeys[node] === edge.a ? 0 : edge.path.length - 1, first: 1 };
+  } else if (unit.kind === 'node' && prev.kind === 'edge' && units[i - 2]?.kind === 'node') {
+    node = (units[i - 2] as Extract<Unit, { kind: 'node' }>).node;
+    back = net.graph.edges.get(net.edgeKeys[prev.edge]!)!.path.length - 1;
+  } else if (unit.kind === 'gate' && prev.kind === 'node') {
+    node = prev.node;
+    back = 1;
+    anchor = { index: net.graph.gates[to]!.innerIndex, first: 1 };
+  } else {
+    return { maps: TRAIL_DETOUR_NONE, anchor: null };
+  }
+  const tree = treeOf(trees, node, unit);
+  let best = Infinity;
+  for (let gate = 0; gate < net.gateInner.length; gate++) {
+    if (gate === to) continue;
+    const inside = tree.dist[net.gateInner[gate]!]!;
+    if (inside < Infinity) best = Math.min(best, inside + net.exitMaps[gate]!);
+  }
+  return best === Infinity
+    ? { maps: TRAIL_DETOUR_NONE, anchor: null }
+    : { maps: back + best, anchor };
 }
 
 function compute(worldSeed: number): Computed {
@@ -256,6 +327,7 @@ function compute(worldSeed: number): Computed {
         : gateKey(unit.gate);
   const counts = new Map<string, number>();
   const detours = new Map<string, number>();
+  const anchorCounts = new Map<string, Map<string, Anchor & { count: number }>>();
   // všechny kusy sítě – i ty, kudy žádná karavana nejede (tok 0)
   for (const key of [...net.nodeKeys, ...net.edgeKeys, ...graph.gates.map((_, g) => gateKey(g))]) {
     counts.set(key, 0);
@@ -281,9 +353,19 @@ function compute(worldSeed: number): Computed {
       back.push({ kind: 'edge', edge: tree.arc[at]! }, { kind: 'node', node: tree.via[at]! });
     }
     back.push({ kind: 'gate', gate: from });
-    const stops = back.reverse().map((unit): CaravanFlowStop => {
+    const units = back.reverse();
+    const stops = units.map((unit, i): CaravanFlowStop => {
       const key = keyOf(unit);
-      const detourMaps = detourOf(direct, altMaps(trees, from, to, unit));
+      const alt = altMaps(trees, from, to, unit);
+      let detourMaps: number;
+      if (alt < Infinity) {
+        // nejméně 0 – sousední brána bývá levnější (měření Úlohy 2)
+        detourMaps = Math.max(0, alt - direct);
+      } else {
+        const away = turnAway(trees, from, to, units, i);
+        detourMaps = away.maps;
+        if (away.anchor !== null) addAnchor(anchorCounts, key, away.anchor);
+      }
       counts.set(key, counts.get(key)! + 1);
       detours.set(key, detours.get(key)! + detourMaps);
       return { key, detourMaps };
@@ -304,21 +386,41 @@ function compute(worldSeed: number): Computed {
           }),
     );
   }
-  return { flow, pairs, cells: unitCells(net) };
+  const anchors = new Map<string, (Anchor & { count: number })[]>();
+  for (const [key, list] of anchorCounts) anchors.set(key, [...list.values()]);
+  return { flow, pairs, cells: unitCells(net), anchors, pairCount: total };
+}
+
+function addAnchor(
+  anchors: Map<string, Map<string, Anchor & { count: number }>>,
+  key: string,
+  anchor: Anchor,
+): void {
+  let list = anchors.get(key);
+  if (list === undefined) {
+    list = new Map();
+    anchors.set(key, list);
+  }
+  const id = `${anchor.index}:${anchor.first}`;
+  const known = list.get(id);
+  if (known === undefined) list.set(id, { ...anchor, count: 1 });
+  else known.count++;
 }
 
 /** Mapy kusů sítě: uzly, vnitřek vnitřních spojení a kus brány od přechodu bez vnitřního uzlu. */
-function unitCells(net: Net): Map<string, string> {
-  const cells = new Map<string, string>();
-  for (const key of net.nodeKeys) cells.set(cellKey(net.graph.nodes.get(key)!), key);
+function unitCells(net: Net): Map<string, UnitCell> {
+  const cells = new Map<string, UnitCell>();
+  for (const key of net.nodeKeys) {
+    cells.set(cellKey(net.graph.nodes.get(key)!), { unit: key, index: -1 });
+  }
   for (const key of net.edgeKeys) {
     const path = net.graph.edges.get(key)!.path;
-    for (let i = 1; i < path.length - 1; i++) cells.set(cellKey(path[i]!), key);
+    for (let i = 1; i < path.length - 1; i++) cells.set(cellKey(path[i]!), { unit: key, index: i });
   }
   for (const gate of net.graph.gates) {
     const step = gate.innerIndex > gate.crossingIndex ? 1 : -1;
     for (let i = gate.crossingIndex; i !== gate.innerIndex; i += step) {
-      cells.set(cellKey(gate.edge.path[i]!), gate.edge.key);
+      cells.set(cellKey(gate.edge.path[i]!), { unit: gate.edge.key, index: i });
     }
   }
   return cells;
@@ -352,14 +454,27 @@ export function caravanPairFlows(worldSeed: number): readonly CaravanPairFlow[] 
 }
 
 /**
- * Tok mapy (Rozhodnutí plánu 22): mapa na spojení, na kusu brány nebo uzel – tok toho kusu; mapa
- * stezky uvnitř, kudy karavany nejezdí (spojení venku, kus brány za přechodem), tok 0; mapa mimo
- * stezku nebo za hranicí null.
+ * Tok mapy (Rozhodnutí plánu 22): mapa na spojení, na kusu brány nebo uzel – tok toho kusu
+ * (karavany, které kus neobjedou, platí nejvýš cestu zpět k jiné bráně právě z této mapy –
+ * `Anchor`); mapa stezky uvnitř, kudy karavany nejezdí (spojení venku, kus brány za přechodem),
+ * tok 0; mapa mimo stezku nebo za hranicí null.
  */
 export function cellCaravanFlow(worldSeed: number, cell: GridCell): CaravanFlowAt | null {
   if (!insideWorld(cell)) return null;
   const computed = computedOf(worldSeed);
-  const unit = computed.cells.get(cellKey(cell));
-  if (unit !== undefined) return computed.flow.get(unit) ?? ZERO_FLOW;
-  return trailStops(worldSeed, cell).length > 0 ? ZERO_FLOW : null;
+  const at = computed.cells.get(cellKey(cell));
+  if (at === undefined) return trailStops(worldSeed, cell).length > 0 ? ZERO_FLOW : null;
+  const flow = computed.flow.get(at.unit) ?? ZERO_FLOW;
+  // bez objížďky: mapa dál v kusu má cestu zpět k jiné bráně delší než první mapa kusu
+  // mapy navíc sčítá v celých číslech, dělí jednou (jako tok)
+  let extra = 0;
+  for (const a of computed.anchors.get(at.unit) ?? []) {
+    extra += a.count * (Math.abs(at.index - a.index) - a.first);
+  }
+  return extra === 0
+    ? flow
+    : {
+        caravansPerYear: flow.caravansPerYear,
+        detourMaps: flow.detourMaps + (extra * CARAVANS.perYear) / computed.pairCount,
+      };
 }
