@@ -36,6 +36,7 @@ export interface CampaignActions {
   lead: (input: { campaignId: string; target: LeaderTarget }) => Result;
   order: (input: { campaignId: string; group: number; order: GroupOrder; at?: Pos }) => Result;
   surrendered: (input: { campaignId: string; group: number; choice: SurrenderOrder }) => Result;
+  burnBridge: (input: { campaignId: string; group: number; bridge: number }) => Result;
 }
 
 /** Půl strany mapy (m) – mapa má 128 × 15 m. */
@@ -266,6 +267,24 @@ export function CampaignMap({
                 className="hud-inset rounded px-1.5 disabled:opacity-45 disabled:grayscale"
               >
                 {c.icon}
+              </button>
+            </Tooltip>
+          ))}
+        {group &&
+          view.battle &&
+          view.bridges?.map((b) => (
+            <Tooltip key={b.id} content="Zapálit most" denied={denied}>
+              <button
+                type="button"
+                data-testid={`campaign-burn-bridge-${b.id}`}
+                aria-label="Zapálit most"
+                disabled={!live}
+                onClick={() =>
+                  send(actions.burnBridge({ campaignId, group: group.id, bridge: b.id }))
+                }
+                className="hud-inset rounded px-1.5 disabled:opacity-45 disabled:grayscale"
+              >
+                🔥
               </button>
             </Tooltip>
           ))}

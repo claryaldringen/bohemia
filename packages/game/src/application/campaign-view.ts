@@ -7,6 +7,7 @@ import {
   knownTarget,
   leadsLive,
   mapFordsClosed,
+  marchBridgesOf,
   marchGrid,
   reachableGoal,
   targetSeenOf,
@@ -20,7 +21,7 @@ import {
   type SeenCell,
   type SurrenderOrder,
 } from '../domain/war';
-import type { DwellingType } from '../domain/village/types';
+import type { Bridge, DwellingType } from '../domain/village/types';
 import { directionBetween, sameCell, type GridCell } from '../domain/village/people/world-grid';
 import {
   mayHandleCampaign,
@@ -61,6 +62,12 @@ export interface TargetDwellingsCache {
   set(key: string, dwellings: readonly TargetDwelling[]): void;
 }
 
+/** Mezipaměť stojících mostů cílových vsi po herních dnech (`villageId@den`) – jako `targets`. */
+export interface TargetBridgesCache {
+  get(key: string): readonly Bridge[] | undefined;
+  set(key: string, bridges: readonly Bridge[]): void;
+}
+
 export interface CampaignViewDeps extends KnowledgeOfTargetDeps {
   campaigns: Pick<CampaignRepository, 'checkpoint'>;
   cells: CampaignCells;
@@ -70,6 +77,7 @@ export interface CampaignViewDeps extends KnowledgeOfTargetDeps {
   settlements?: Partial<Pick<SettlementRepository, 'listActive'>>;
   grids?: SightGridCache;
   targets?: TargetDwellingsCache;
+  bridges?: TargetBridgesCache;
 }
 
 /** Porty znalosti rodu pro pohled útočníka na mapu cíle (plán 2026-11-13 – Úloha 11). */
@@ -101,16 +109,43 @@ async function viewOf(
   // cizí bojovníci a objevené stavby jsou jen na mapě cíle – mřížku a obydlí vsi načte, jen když
   // jsou; obydlí i kvůli známým stavbám, na jejichž místo už muži tažení mohli dohlédnout (stopa na
   // mapě cíle – Úloha 11). Obydlí z mezipaměti po dnech; dotazy na sobě nezávisí – běží souběžně.
+  // obydlí i mosty jsou ve stavu téže vsi – ten se v jednom dotazu čte nejvýš jednou
+  let loading: ReturnType<VillageRepository['find']> | null = null;
+  const once = {
+    ...deps,
+    villages: { ...deps.villages, find: (id: string) => (loading ??= deps.villages.find(id)) },
+  };
   const defenders = state.battle?.fighters.some((f) => f.side === 'defend') ?? false;
   const looked = (targetSeenOf(state)?.trail.length ?? 0) > 0;
-  const [known, grid, dwellings] = await Promise.all([
+  const [known, grid, dwellings, bridges] = await Promise.all([
     knowledgeOfTarget(deps, state, playerId),
     defenders ? sightGrid(deps, state) : null,
-    state.discovered.length > 0 || looked ? targetDwellings(deps, state) : null,
+    state.discovered.length > 0 || looked ? targetDwellings(once, state) : null,
+    state.battle ? targetBridges(once, state) : null,
   ]);
-  const view = campaignView(state, { playerId, sinceTick, grid, buildings: dwellings ?? [] });
+  const view = campaignView(state, {
+    playerId,
+    sinceTick,
+    grid,
+    buildings: dwellings ?? [],
+    ...(bridges ? { bridges } : {}),
+  });
   const seen = view && knownTarget(state, known, { dwellings, grid });
   return view && seen ? { ...view, known: seen } : view;
+}
+
+/** Stojící mosty cílové vsi v den tažení (jen v boji – tlačítko „Zapálit most“). */
+async function targetBridges(
+  deps: Pick<CampaignViewDeps, 'villages' | 'bridges'>,
+  state: CampaignState,
+): Promise<readonly Bridge[]> {
+  const key = `${state.target.villageId}@${state.day}`;
+  const cached = deps.bridges?.get(key);
+  if (cached) return cached;
+  const village = await deps.villages.find(state.target.villageId);
+  const bridges = village ? marchBridgesOf(village.state, state.day) : [];
+  deps.bridges?.set(key, bridges);
+  return bridges;
 }
 
 /** Obydlí cílové vsi v den tažení – z mezipaměti `targets`, jinak jednou ze stavu vsi. */

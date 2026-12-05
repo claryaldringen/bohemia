@@ -1,4 +1,4 @@
-import type { DwellingType } from '../village/types';
+import type { BridgeKind, DwellingType } from '../village/types';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import type { BattleOutcome, Fighter, FighterState } from './battle';
 import type {
@@ -69,6 +69,15 @@ export interface CampaignViewBuilding {
   pos: Pos;
 }
 
+/**
+ * Dřevěný stojící most cílové vsi, který lze v boji zapálit (bridges.md – Kdo smí most zničit;
+ * záměr `burn-bridge`): číslo mostu a střed.
+ */
+export interface CampaignViewBridge {
+  id: number;
+  pos: Pos;
+}
+
 /** Skupina vojska – poloha, rozkaz a cíl. */
 export interface CampaignViewGroup {
   id: number;
@@ -126,6 +135,8 @@ export interface CampaignView {
    */
   flights?: CampaignViewFlight[];
   discovered: CampaignViewBuilding[];
+  /** Dřevěné mosty cílové vsi k zapálení (jen v boji, bez už zapálených). Chybí – žádné. */
+  bridges?: CampaignViewBridge[];
   /**
    * Co rod hráče ví o mapě cíle (plán 2026-11-13 – Úloha 11, `knownTarget`): stopa k odkrytí mlhy
    * (znalost rodu i stopa tažení) a stavby naposled viděné – bez objevených obydlí (`discovered`)
@@ -146,6 +157,12 @@ export interface CampaignViewInput {
   grid: MarchGrid | null;
   /** Stavby cílové vsi – do pohledu jdou jen objevené (`discovered`). */
   buildings: readonly { id: number; type: DwellingType; position: Pos }[];
+  /** Stojící mosty cílové vsi v den tažení (`marchBridgesOf`); do pohledu jdou jen v boji. */
+  bridges?: readonly {
+    id: number;
+    kind: BridgeKind;
+    ends: readonly [readonly [number, number], readonly [number, number]];
+  }[];
 }
 
 /** Je hráč účastníkem tažení – vůdce, nebo má ve vojsku vlastního muže? */
@@ -241,6 +258,15 @@ export function campaignView(state: CampaignState, input: CampaignViewInput): Ca
   const discovered = input.buildings
     .filter((b) => known.has(b.id))
     .map((b) => ({ id: b.id, type: b.type, pos: { x: b.position.x, z: b.position.z } }));
+  const burned = new Set(state.battle?.bridgesBurned ?? []);
+  const burnable: CampaignViewBridge[] = state.battle
+    ? (input.bridges ?? [])
+        .filter((b) => b.kind === 'wood' && !burned.has(b.id))
+        .map((b) => ({
+          id: b.id,
+          pos: { x: (b.ends[0][0] + b.ends[1][0]) / 2, z: (b.ends[0][1] + b.ends[1][1]) / 2 },
+        }))
+    : [];
   const ownGroups = new Set(men.map((m) => m.group));
   return {
     id: state.id,
@@ -268,6 +294,7 @@ export function campaignView(state: CampaignState, input: CampaignViewInput): Ca
     foreign,
     ...(flights.length > 0 ? { flights } : {}),
     discovered,
+    ...(burnable.length > 0 ? { bridges: burnable } : {}),
     surrendered: state.surrendered ?? null,
     battle: state.battle ? { outcome: state.battle.outcome } : null,
     returnReason: state.returnReason,

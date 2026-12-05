@@ -83,3 +83,15 @@ export function parseSurrenderedInput(
     command: { kind: 'surrendered', group: value.group, choice: value.choice as SurrenderOrder },
   };
 }
+
+/** `{ campaignId, group, bridge }` – „Zapálit most“ (`burn-bridge`), jinak null. */
+export function parseBurnBridgeInput(
+  value: unknown,
+): { campaignId: string; command: CampaignCommand } | null {
+  if (!isRecord(value) || !isCampaignId(value.campaignId)) return null;
+  if (!isInt(value.group) || !isInt(value.bridge)) return null;
+  return {
+    campaignId: value.campaignId,
+    command: { kind: 'burn-bridge', group: value.group, bridge: value.bridge },
+  };
+}

@@ -11,6 +11,7 @@ import { type CampaignSummary } from '@/lib/campaign-view';
 import {
   parseGroupOrderInput,
   parseLeaderInput,
+  parseBurnBridgeInput,
   parseSurrenderedInput,
 } from '@/lib/campaign-input';
 import { NOT_SIGNED_IN, INVALID_INPUT, isId, isRecord, playerId } from './_shared';
@@ -94,6 +95,11 @@ export async function setGroupOrder(input: unknown): Promise<CampaignCommandRepl
 /** Volba ke vzdaným `{ campaignId, group, choice }` – pobít / odvést / nechat (war.md – Velení). */
 export async function chooseSurrendered(input: unknown): Promise<CampaignCommandReply> {
   return campaignCommand(input, parseSurrenderedInput);
+}
+
+/** „Zapálit most“ `{ campaignId, group, bridge }` – dřevěný most cílové vsi v boji (bridges.md). */
+export async function burnBridge(input: unknown): Promise<CampaignCommandReply> {
+  return campaignCommand(input, parseBurnBridgeInput);
 }
 
 /**

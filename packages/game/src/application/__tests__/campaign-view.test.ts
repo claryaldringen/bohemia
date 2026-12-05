@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { StreamPoint } from '../../domain/landscape';
-import type { CampaignMap, CampaignState, SeenCell, SeenData, SeenPart } from '../../domain/war';
+import type {
+  CampaignMap,
+  CampaignState,
+  CampaignView,
+  SeenCell,
+  SeenData,
+  SeenPart,
+} from '../../domain/war';
 import { marchGrid, tickOfMs } from '../../domain/war';
-import type { Dwelling } from '../../domain/village/types';
+import type { Bridge, Dwelling } from '../../domain/village/types';
 import { attacker, battle, defender, land } from '../../domain/war/__tests__/battle-fixtures';
 import { campaign, member, world } from '../../domain/war/__tests__/campaign-fixtures';
 import {
@@ -256,9 +263,12 @@ describe('znalost rodu v pohledu na tažení (plán 2026-11-13 – Úloha 11)', 
       },
     };
     const targets = new Map<string, readonly TargetDwelling[]>();
+    const bridges = new Map<string, readonly Bridge[]>();
     const query = { playerId: 'p1', campaignId: 'c1', sinceTick: 0 };
-    const first = await campaignViewFor({ ...deps, villages, targets }, query);
-    for (let i = 0; i < 3; i++) await campaignViewFor({ ...deps, villages, targets }, query);
+    const first = await campaignViewFor({ ...deps, villages, targets, bridges }, query);
+    for (let i = 0; i < 3; i++) {
+      await campaignViewFor({ ...deps, villages, targets, bridges }, query);
+    }
     expect(loads).toBe(1);
     expect([...targets.keys()]).toEqual([`knezice@${state.day}`]);
     expect(first!.discovered.map((b) => b.id)).toEqual([7]);
@@ -372,6 +382,43 @@ describe('staré vojsko po Začít znovu – pohled i pokyny (war.md – Začít
       nowMs: w.nowMs,
     });
     expect(queued.queued).toBe(true);
+  });
+
+  it('pohled v boji nese stojící dřevěné mosty cílové vsi; kamenný, zapálený a mimo boj ne', async () => {
+    const bridge = (id: number, kind: 'wood' | 'stone', x: number): unknown => ({
+      id,
+      kind,
+      ends: [
+        [x, 10],
+        [x, 30],
+      ],
+      builtDay: 0,
+    });
+    const withBridges = async (state: CampaignState): Promise<CampaignView | null> => {
+      const { deps } = await setup(state);
+      const villages = {
+        find: (id: string): Promise<VillageRecord | null> =>
+          Promise.resolve({
+            id,
+            state: {
+              dwellings: [],
+              bridges: [bridge(3, 'wood', 40), bridge(4, 'stone', 80), bridge(5, 'wood', 120)],
+            },
+          } as unknown as VillageRecord),
+      };
+      return campaignViewFor(
+        { ...deps, villages },
+        { playerId: 'p1', campaignId: state.id, sinceTick: 0 },
+      );
+    };
+    const base = raiding();
+    const v = await withBridges({
+      ...base,
+      battle: { ...base.battle!, bridgesBurned: [5] },
+    });
+    expect(v!.bridges).toEqual([{ id: 3, pos: { x: 40, z: 20 } }]);
+    const idle = await withBridges({ ...base, battle: undefined, phase: 'marching' });
+    expect(idle?.bridges).toBeUndefined();
   });
 
   it('„Zapálit most“ – záměr do boje (plán mostů, Úloha 17); neznámá skupina ne', async () => {

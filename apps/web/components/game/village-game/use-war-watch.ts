@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { GridCell, WorldClock } from '@bohemia/game';
 import {
+  burnBridge,
   chooseSurrendered,
   commandLeader,
   getArmyPanel,
@@ -104,6 +105,7 @@ export function useWarWatch({
         lead: (input) => commandLeader(input),
         order: (input) => setGroupOrder(input),
         surrendered: (input) => chooseSurrendered(input),
+        burnBridge: (input) => burnBridge(input),
       },
       scene: sceneWatch,
     }),

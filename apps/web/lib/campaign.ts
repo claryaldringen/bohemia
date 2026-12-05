@@ -8,6 +8,7 @@ import {
   type CampaignCommandResult,
   type JourneyCells,
   type MarchGrid,
+  type Bridge,
   type TargetDwelling,
 } from '@bohemia/game';
 import { createTrailExitSource } from '@bohemia/db';
@@ -27,6 +28,8 @@ import type { CampaignSummary, CampaignView } from './campaign-view';
 const SIGHT_GRIDS = new LruCache<string, MarchGrid>(4);
 /** Obydlí cílových vsí po herních dnech – celý stav vsi se nečte při každém dotazu pohledu. */
 const TARGETS = new LruCache<string, readonly TargetDwelling[]>(16);
+/** Stojící mosty cílových vsi po herních dnech (tlačítko „Zapálit most“). */
+const TARGET_BRIDGES = new LruCache<string, readonly Bridge[]>(16);
 let cells: JourneyCells | null = null;
 
 /**
@@ -57,6 +60,7 @@ function commandDeps(): CampaignCommandDeps {
     settlements: deps.settlements,
     grids: SIGHT_GRIDS,
     targets: TARGETS,
+    bridges: TARGET_BRIDGES,
     world: currentWorld(),
     // co rod hráče ví o mapě cíle (docs/code/war.md – Živé vedení a pohled)
     knowledge: deps.knowledge,
