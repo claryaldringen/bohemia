@@ -1452,14 +1452,19 @@ panýlek“. Kompas stezek (`getPanelOptions({ panel: 'trails' })` → `panelOpt
   (směr W 8,1 s → 31 ms), Suchdol 3,4–4,8 s → 80–95 ms (SW a W 1,5 s → 10–15 ms). Studený první dotaz
   přidá `trailTerrain` (≈ 0,2 s) a `trailRoutes` (≈ 0,2 s), krajinu a překážky drží server
   v paměti.
-- **Nalezená chyba (neopraveno – změnila by výsledek):** když první bod trasy (za branou dvorce)
-  padne k vzdálenějšímu konci krátké cesty (Soutok: cesta 20,4 m, bod v 19,14 m), dělení ji
-  rozdělí v bodě 19,14 m, ale bod dál patří první části (stejná vzdálenost, dřív v síti) – a ta
-  se pak „dělí“ v samém konci: `splitRoad` přidá jednobodovou cestu, cesta zůstane stejná a totéž
-  se opakuje až do pojistky. `planTrail` pak nese ≈ 199 jednobodových cest (Soutok všech 8 směrů,
-  Suchdol SW a W) a `startTrail` je uloží do stavu vsi; ostatní cesty, po kterých trasa jde jen
-  kus, se kvůli tomu nerozdělí vůbec (stezka platí jejich celou délku). Oprava (např. nedělit
-  v konci cesty a pokračovat dalším během) změní úseky i cenu stezek – čeká na rozhodnutí.
+- **Dělení v konci cesty (chyba, opraveno 5. 12. 2026):** když první bod trasy (za branou dvorce)
+  padl k vzdálenějšímu konci krátké cesty (Soutok: cesta 20,4 m, bod v 19,14 m), dělení ji
+  rozdělilo v bodě 19,14 m, ale bod dál patřil první části (stejná vzdálenost, dřív v síti) – a ta
+  se pak „dělila“ v samém konci: `splitRoad` přidal jednobodovou cestu, cesta zůstala stejná a totéž
+  se opakovalo až do pojistky `TRAIL_SPLIT_LIMIT`. `planTrail` pak nesl ≈ 199 jednobodových cest
+  (Soutok všech 8 směrů, Suchdol SW a W), `startTrail` je uložil do stavu vsi (Cestice v `bohemia`
+  i `bohemia_play` jich má 200) a další cesty, po kterých trasa jde jen kus, se nerozdělily vůbec
+  – stezka platila jejich celou délku (trade.md – Osa a úseky: stezce patří jen kus, po kterém
+  trasa jde). Teď `splitPartlyFollowed` v konci cesty (`TRAIL_SPLIT_END_M` = 1 m) nedělí
+  a pokračuje dalším během. Nabídka Soutoku a Suchdolu (práce, průsek, délka) zůstala stejná – jen
+  bez jednobodových cest; otisk `trail-owner-runs.test.ts` se změnil, testy
+  `road-trail-series.test.ts` a `trail.test.ts` (síť jako u Soutoku). Uložené jednobodové cesty
+  starších vsí převod zatím neuklízí.
 - **Web:** dokud směry nepřijdou, `TrailCompass` s `trails` null kreslí dvorec a 8 zašedlých
   šipek bez popisku (dřív prázdný panel).
 

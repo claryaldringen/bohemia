@@ -8,8 +8,9 @@ import { LANDSCAPE } from '../../__tests__/paths-fixtures';
 
 // Majitelé bodů trasy stezky (`ownerRuns` v roads-trails.ts) se počítají jen z úseček u bodu
 // a z mezipaměti podle os cest (village-roads.md – Zemská stezka v nabídce dvorce). Otisk drží
-// výsledek původního výpočtu přes všechny úsečky všech cest bit po bitu: změna otisku = změna
-// výsledku stezky, ne jen výkonu.
+// výsledek výpočtu přes všechny úsečky všech cest bit po bitu: změna otisku = změna výsledku
+// stezky, ne jen výkonu. Otisk `eb5dda98` (zrychlení i výpočet před ním) se změnil opravou
+// dělení v konci cesty (`TRAIL_SPLIT_END_M` – dřív jednobodové cesty až do pojistky dělení).
 
 const DAY = 200_000;
 
@@ -158,9 +159,10 @@ describe('addTrailRoads – majitelé bodů trasy', () => {
           null,
           trailTerrain(LANDSCAPE, null),
         );
+        expect(state.roads.roads.filter((r) => r.points.length < 2)).toEqual([]);
         out.push({ ids, roads: state.roads });
       });
     }
-    expect(fnv(JSON.stringify(out))).toBe('eb5dda98');
+    expect(fnv(JSON.stringify(out))).toBe('7d7d34d6');
   });
 });

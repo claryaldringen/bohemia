@@ -78,6 +78,11 @@ function projectOnRoad(
 const TRAIL_SPLIT_M = ATTACH_M;
 /** Nejvýš tolik rozdělení jedné stezky (pojistka proti nekonečné smyčce). */
 const TRAIL_SPLIT_LIMIT = 200;
+/**
+ * V konci cesty (blíž než tolik metrů) se cesta nedělí – dělení by dalo kousek cesty bez délky
+ * (jednobodovou cestu) a cesta by zůstala stejná. Místní geometrická konstanta, ne pravidlo hry.
+ */
+const TRAIL_SPLIT_END_M = 1;
 /** Nejkratší nová vyšlapaná cesta stezky (m) – kratší mezera mezi pevnými cestami se taky zaplní. */
 const TRAIL_MIN_ROAD_M = 2;
 
@@ -497,7 +502,13 @@ function shortestChain(
   return { chain: chain.reverse(), reached };
 }
 
-/** Rozdělí první cestu, po které trasa jde jen kus (jen kus delší než TRAIL_SPLIT_M); jinak false. */
+/**
+ * Rozdělí první cestu, po které trasa jde jen kus (jen kus delší než TRAIL_SPLIT_M); jinak false.
+ * V konci cesty (TRAIL_SPLIT_END_M) se nedělí a pokračuje se dalším během: když bod trasy leží
+ * stejně daleko od konce první části rozdělené cesty i od začátku druhé, patří první (dřív v síti)
+ * – dělení „v jejím konci“ by přidávalo jednobodové cesty až do pojistky a další cesty po trase
+ * by se nerozdělily vůbec (village-roads.md – Zemská stezka v nabídce dvorce).
+ */
 function splitPartlyFollowed(
   roads: VillageRoads,
   run: readonly RoadPoint[],
@@ -514,11 +525,11 @@ function splitPartlyFollowed(
     const lo = Math.min(...alongs);
     const hi = Math.max(...alongs);
     const length = roadLengthM(road);
-    if (hi < length - TRAIL_SPLIT_M) {
+    if (hi < length - TRAIL_SPLIT_M && hi >= TRAIL_SPLIT_END_M) {
       splitRoad(roads, hitAlongRoad(roads, road, hi), context);
       return true;
     }
-    if (lo > TRAIL_SPLIT_M) {
+    if (lo > TRAIL_SPLIT_M && lo <= length - TRAIL_SPLIT_END_M) {
       splitRoad(roads, hitAlongRoad(roads, road, lo), context);
       return true;
     }

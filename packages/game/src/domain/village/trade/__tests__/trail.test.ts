@@ -14,10 +14,13 @@ import {
   startTrail,
   trailOptions,
   trailRoutes,
+  trailStart,
   trailTripDays,
   trailWorkFront,
 } from '../trail';
-import type { VillageState } from '../../types';
+import { emptyRoads } from '../../paths/roads-form';
+import { villageManor } from '../../people/manor';
+import type { Road, RoadPoint, VillageState } from '../../types';
 import { LANDSCAPE } from '../../__tests__/paths-fixtures';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
 
@@ -78,6 +81,37 @@ describe('trasa stezky ke kraji mapy', () => {
 });
 
 describe('stavba stezky', () => {
+  it('stezka od konce krátké cesty za branou neuloží jednobodovou cestu', () => {
+    // Soutok (5. 12. 2026): začátek trasy 3 m od cesty napříč (v 19,14 m z 20,4 m), dál trasa
+    // vede po souběžné cestě 3 m vedle – dělení „v konci“ cesty dřív přidalo ≈ 199 cest o 1 bodu
+    const s = village();
+    const start = trailStart(LANDSCAPE, villageManor(s)!);
+    const route = trailRoutes(LANDSCAPE, null, start, [])['S']!;
+    const length = Math.hypot(route[1]!.x - route[0]!.x, route[1]!.z - route[0]!.z);
+    const d = { x: (route[1]!.x - route[0]!.x) / length, z: (route[1]!.z - route[0]!.z) / length };
+    const at = (along: number, side: number): RoadPoint => ({
+      x: Math.round((start.x + d.x * along - d.z * side) * 100) / 100,
+      z: Math.round((start.z + d.z * along + d.x * side) * 100) / 100,
+    });
+    const road = (id: number, points: RoadPoint[]): Road => ({
+      id,
+      points,
+      bornDay: DAY - 1000,
+      grade: 'trodden',
+      traffic: [3],
+      spots: [],
+      ground: { wet: [], fords: [] },
+    });
+    s.roads = {
+      ...emptyRoads(DAY),
+      nextId: 100,
+      roads: [road(1, [at(-3, -19.14), at(-3, 1.26)]), road(2, [at(4, 3), at(length, 3)])],
+    };
+    const next = startTrail(s, DAY, 'S', LANDSCAPE, null);
+    expect(next.trails).toHaveLength(1);
+    expect(next.roads!.roads.filter((r) => r.points.length < 2)).toEqual([]);
+  });
+
   it('osa se uloží jako pevné cesty, cena = upravená cesta po celé délce', () => {
     const s = village();
     const plan = planTrail(s, 'S', DAY, LANDSCAPE, null);

@@ -73,6 +73,38 @@ function chained(state: VillageState, ids: number[]): boolean {
 }
 
 describe('addTrailRoads – spojitá řada úseků', () => {
+  it('trasa od konce krátké cesty: cesta se v konci nedělí, další cesta po trase ano', () => {
+    // první bod trasy (0, −20) je 3 m od cesty 1 v 19,14 m z 20,4 m; dál trasa vede po cestě 2,
+    // která pokračuje 40 m za konec trasy (Soutok, 5. 12. 2026 – dřív ≈ 199 jednobodových cest
+    // a cesta 2 nerozdělená, stezka platila celou)
+    const state = stateWith([
+      road(1, [
+        [-19.14, -23],
+        [1.26, -23],
+      ]),
+      road(2, [
+        [3, -16],
+        [3, 60],
+        [3, 100],
+      ]),
+    ]);
+    const ids = addTrailRoads(
+      state,
+      line(0, -20, 0, 60),
+      DAY,
+      LANDSCAPE,
+      null,
+      trailTerrain(LANDSCAPE, null),
+    );
+    const roads = state.roads!.roads;
+    expect(roads.filter((r) => r.points.length < 2)).toEqual([]);
+    // cesta 2 rozdělená tam, kde ji trasa opouští – zbytek za koncem trasy do stezky nepatří
+    const rest = roads.find((r) => r.points.some((p) => p.z === 100))!;
+    expect(ids).not.toContain(rest.id);
+    expect(roadLengthM(rest)).toBeGreaterThan(30);
+    expect(chained(state, ids)).toBe(true);
+  });
+
   it('podél opuštěné cesty vznikne vlastní úsek stezky', () => {
     const state = stateWith([
       road(
