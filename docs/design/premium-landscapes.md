@@ -963,7 +963,8 @@ shodný na 1,00). Medián (10.–90. percentil) přes mapy s karavanami:
    celou zbývající cestu, ≈ 400–900 kg; vsi s 13 lidmi tak za dva a půl roku vykoupí všechno
    obilí nad pojistku dvou let (17 t za 200 mincí) – na dávky a horší roky nezbude nic. Možnosti:
    a) nechat – ves prodá, co má nad pojistku, a s dalšími vsemi na trase nákup sám klesne; b) kupec
-   kupuje jen na pár dní cesty (zbytek veze z domova).
+   kupuje jen na pár dní cesty (zbytek veze z domova). **Rozhodnuto 5. 12. 2026** – Martin: „a“ (nechat; dávky
+   jde od téhož dne platit i mincemi – [vazalství](vassalage.md) – Makrokomodity).
 3. ~~**Co udělá karavana, která mýto objet nemůže?**~~ **Rozhodnuto 5. 12. 2026** (Martin na návrh
    „karavana se otočí a vyjede sousední branou světa, kdykoli je mýto dražší než tahle cesta
    zpět“: „Ano, ať se otočí a vyjede jinou branou“ – [obchod](markets.md), Mýto a cesty karavan).
