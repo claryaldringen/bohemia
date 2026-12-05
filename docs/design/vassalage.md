@@ -232,8 +232,29 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
   [víno](wine.md); podrobnosti návrh Clauda): přebytek vsi je víno nad roční potřebu vsi (pití
   a přijímání), nekazí se. Doprava jako obilí (litr = kg) – nosiči, vozy i čluny. V cílové vsi
   přibude do zásoby vína. Splátka počítá litr za hodnotu vína v obchodě.
+- **Mince, zlato a železné hřivny** (Martin 5. 12. 2026 na otázku, zda odvádět pánovi i mince –
+  ves prodá obilí karavanám a pánovi zaplatí penězi: „Ať se odvádějí i mince a hřivny, přičemž
+  pokud ve může odvést mince, ať odvádí primárně ty. Peníze jsou univerzální nositel hodnoty
+  a vyždycky byla snaha vybrat spíš finance než komodity“; na upozornění, že hřivny jsou železné
+  hřivny kováře, a návrh mince a zlato bez hřiven: „Ne, přidej tam mince, zlato, i hřivny“).
+  Podrobnosti návrh Clauda: **mince** (kusy) – výhled všechny mince vsi; **zlato** (gramy) –
+  všechno zlato v zásobě vsi; **železné hřivny** (kg) – nad zásobu kováře na rok obnovy nástrojů
+  ([řemesla](crafts.md) – Kovář – houba, hřivny a vybavení). Doprava: mince a zlato unese jeden
+  nosič (váha se nepočítá), hřivny jako obilí (kg). V cílové vsi přibudou do mincí, zásoby zlata
+  a zásoby hřiven kovárny.
+- **Napřed mince** (Martin 5. 12. 2026 na volbu a) dávka dál po zboží, mince jen první v nabídce;
+  b) domluvená dávka je hodnota – 1. 11. ji ves zaplatí napřed mincemi podle ceny na trhu, zbytek
+  zbožím: „b“): domluvený řádek dávky ze zboží je **hodnota** – ves ho 1. 11. zaplatí napřed
+  mincemi podle ceny toho zboží v mincích na trhu vsi (cena dne, [trh](markets.md) – Cena
+  v mincích), dokud mince stačí, a zbytek zbožím. Podrobnosti návrh Clauda: mincemi jde zaplatit
+  jen zboží, které má na trhu vsi cenu v mincích (ostatní – např. seno – jen zbožím); lidé a robota
+  mincemi ne; při nedostatku mincí jdou napřed řádky v pořadí dialogu Odvody; splátky půjček stejně
+  jako dávky. Dialog Odvody je tak předvyplní a vazal smí rozdělení změnit (víc zboží, míň mincí);
+  formální správce za nepřítomného odvede stejně. Splněno je, když mince a zboží dají dohromady
+  domluvenou hodnotu; pánovi přibudou mince do pokladny cílové vsi. Kronika: „Pánovi odvedeno 150
+  kg obilí – 40 mincí a 30 kg obilí“.
 - **Ne:** luštěniny (Martin: „ne“) ani mikrokomodity – nástroje, keramika, uhlí, ruda, hlína,
-  maso, sýr; ani hřivny (nejsou ve výčtu – návrh Clauda).
+  maso, sýr.
 - Rozdělení na makro- a mikrokomodity zatím platí pro vazalství a obchod mezi hráči; obchod se
   sousedy a horní lišta beze změny (návrh Clauda).
 
