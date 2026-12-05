@@ -131,7 +131,7 @@ export function startStoneBridge(
     dwellingId: null,
     fieldId: null,
     ...(wood.trees > 0 ? { wood } : {}),
-    bridge: { kind: 'stone', ends },
+    bridge: { kind: 'stone', ends, ...(site.over ? { over: site.over } : {}) },
     stoneBridge: masonry,
   });
   giveWayToBuilding(next, day, options.takenLand ?? [], 'bridge');

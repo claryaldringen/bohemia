@@ -15,6 +15,7 @@
 // Rozhodnutí plánu 6, bod 6) jde s kovem v nákladu (`tripJewelleryG`) a nepoužitá se vrátí s výsledkem.
 import { TOTAL_GAME_DAYS } from '../../calendar';
 import type { RiverPath } from '../../world/skeleton/river-path';
+import { tripFloodWaits, type RouteFord } from '../../world/route-floods';
 import { builtPiers } from '../boats/pier';
 import { cloneState } from '../core/clone';
 import { plagueKnownIn } from '../disasters/plague-news';
@@ -400,6 +401,12 @@ export interface MarketTripCheck {
   hasPier?: boolean;
   /** Řeka kostry k hostiteli (`MarketTarget.river`); chybí – jen po zemi. */
   river?: RiverPath;
+  /**
+   * Brody řek kostry na cestě bez mostu (`MarketTarget.fords` – plán mostů, Úloha 18): po zemi
+   * výprava za povodně u brodu počká (`tripFloodWaits`) – dny čekání jsou v `travelDays`
+   * a `backDays`. Chybí = bez čekání.
+   */
+  fords?: readonly RouteFord[];
   /** Dnešek – den odeslání (dnešek vsi je už spočtený). */
   day: number;
   /**
@@ -422,14 +429,15 @@ export type MarketCheck =
       carts: number;
       /** Voli bez vozu, kteří jdou s výpravou pro koupené vozy (`oxenForCarts(wants)`). */
       oxen: number;
-      /** Dní cesty tam. */
+      /** Dní cesty tam (i s čekáním u zatopeného brodu). */
       travelDays: number;
       departDay: number;
       arriveDay: number;
       returnDay: number;
       /**
        * Výprava jede člunem (`marketTransport`): kolik člunů a dní cesty domů (liší se od cesty tam
-       * – po proudu a proti němu). Chybí = po zemi, domů jako tam.
+       * – po proudu a proti němu; po zemi jen jiným čekáním u zatopeného brodu). Chybí = po zemi,
+       * domů jako tam.
        */
       boats?: number;
       backDays?: number;
@@ -485,9 +493,19 @@ export function checkMarketTrip(order: MarketOrder, input: MarketTripCheck): Mar
           adults: input.adults,
         },
       );
-  const { porters, carts, boats, travelDays, backDays } = transport;
+  const { porters, carts, boats } = transport;
   if (!input.alone && porters > input.adults) return { ok: false, reason: MARKET_NO_PEOPLE };
   const departDay = input.day + 1;
+  // po zemi výprava u zatopeného brodu počká, až voda opadne (plán mostů, Úloha 18); člun pluje
+  // po řece a brod nepřechází
+  const wait = tripFloodWaits(boats > 0 ? undefined : input.fords, input.cells, {
+    departDay,
+    thereDays: transport.travelDays,
+    stayDays: order.stayDays,
+    backDays: transport.backDays,
+  });
+  const travelDays = transport.travelDays + wait.there;
+  const backDays = transport.backDays + wait.back;
   const arriveDay = departDay + travelDays;
   const returnDay = arriveDay + order.stayDays + backDays;
   if (returnDay >= TOTAL_GAME_DAYS) return { ok: false, reason: MARKET_WORLD_END };
@@ -500,7 +518,7 @@ export function checkMarketTrip(order: MarketOrder, input: MarketTripCheck): Mar
     departDay,
     arriveDay,
     returnDay,
-    ...(boats > 0 ? { boats, backDays } : {}),
+    ...(boats > 0 ? { boats, backDays } : backDays !== travelDays ? { backDays } : {}),
   };
 }
 
@@ -595,6 +613,7 @@ export function planMarketTrip(
     homeBoats: homeBoats.length,
     hasPier: builtPiers(state).length > 0,
     ...(target.river ? { river: target.river } : {}),
+    ...(target.fords ? { fords: target.fords } : {}),
     day,
     ...(alone ? { alone } : {}),
     ...(isVillageClosed(state) ? { closed: true as const } : {}),
@@ -792,7 +811,11 @@ function departPlanned(
     returnDay: plan.returnDay,
     // voli pro koupené vozy jdou s výpravou (pryč do `returnDay` – `oxenAway`)
     ...(plan.oxen > 0 ? { oxen: plan.oxen } : {}),
-    ...(plan.boats ? { boats: plan.boats, backDays } : {}),
+    ...(plan.boats
+      ? { boats: plan.boats, backDays }
+      : backDays !== plan.travelDays
+        ? { backDays }
+        : {}),
     ...(seedKg > 0 && (wants.grain ?? 0) > 0 ? { seedKg: Math.min(seedKg, wants.grain!) } : {}),
     ...(cartIronKg > 0 && (wants.tools ?? 0) > 0
       ? { cartIronKg: Math.min(cartIronKg, wants.tools!) }

@@ -373,6 +373,18 @@ ves>:<id výpravy>`, `stayDays`, `travelDays`, zboží `goods` – koně i tady 
     zpět. Výprava vyrazí ráno dne po odeslání (`departDay` = dnešek + 1 – dnešek vsi je spočtený),
     `arriveDay` = `departDay` + cesta, tržní dny `arriveDay` … `arriveDay` + pobyt − 1,
     `returnDay` = `arriveDay` + pobyt + cesta je první den doma.
+  - **Za povodně** (plán mostů, mýta a karavan – Úloha 18; Martin 4. 12. 2026 na „výprava na trh
+    (i zásilka) u zatopené řeky počká, až voda opadne (nejvýš 3 dny), jinou cestu nehledá, přes most
+    projde“: „Ano“): `MarketTarget.fords` – brody řek kostry na mapách mezi domovem a hostitelem
+    (`routeFloodFords` v `application/nearby.ts` při odeslání hráčem, `world/route-floods.ts` –
+    `routeRiverSteps`); kontrola (`checkMarketTrip`, vstup `fords`) po zemi přičte čekání
+    `tripFloodWaits` – tam do `travelDays`, zpět do `backDays` (na výpravě po zemi jen, když se
+    liší od cesty tam; hostitel výsledek pošle za `travelDays` příjezdu = `backDays`). Člun brod
+    nepřechází. Domovská mapa a mapa hostitele se nepočítají (brody ve vsi zavírá ves sama), takže
+    výpravy vesničanů, správce a kováře na sousední mapy nečekají nikdy (návrh Clauda). Přehled
+    trhu (`MarketVillage.travelDays`) a náhled ve webu čekání neukazují – den určí server při
+    odeslání. Testy `trade/__tests__/market-trip-floods.test.ts`, `application/__tests__/market.test.ts`
+    (výprava přes mapu s povodní).
   - **Lidé:** `marketCrew(give, wants, carts)` – jedna jízda: vozy (`tradeCarts`, v jeho pořadí)
     vezou kg zboží a celé klády, s každým `CARTS.tradeCrew` lidí; co se nevejde, nesou nosiči
     (`TRADE.porterKg`), klády po `TRADE.logCarriers`, dobytek a koně ženou honáci; kámen se

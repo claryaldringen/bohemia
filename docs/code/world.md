@@ -229,6 +229,16 @@ a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`)
   `cellWeatherSeed(worldSeed, cell)` = `deriveSeed(worldSeed, 'weather:x,y')` – seed počasí mapy bez
   sídla (povodeň a zavřený brod na cestě karavany); jen server, seed světa klient nezná. Mapa se
   sídlem bere svůj `settlement.weather_seed` (village-disasters.md – Počasí kraje).
+- **Brody na cestě výpravy** (`world/route-floods.ts`; plán mostů – Úloha 18): `routeRiverSteps(worldSeed,
+from, to)` – mapy cesty krokem k cíli (jako `cellsToward`) mezi domovem a cílem, kde vstup od
+  předchozí mapy a odchod k další leží na různých obloucích obvodu mezi body řek výřezu
+  (`perimeterPosition` ze `sites.ts`; střed strany pro krok rovně, roh pro šikmý). `RouteFord`
+  { `step`, `weatherSeed` } dá use-case `routeFloodFords` (`application/nearby.ts` – políčko bez
+  sídla `cellWeatherSeed`, mapa sídla seed počasí ze souhrnu jeho vsi, sídlo bez vsi nebo s mostem
+  přes řeku – `riverBridge` v souhrnu – brod nemá). `floodWaitDays(fords, cells, startDay, days,
+back)` – brod k-té mapy v den `startDay + ⌊(2k − 1) · days / (2 · cells)⌋` + dosavadní čekání,
+  za stojící vody čeká do `fordsOpenFrom`; `tripFloodWaits` tam a zpět (village-trade.md – Výprava
+  na trh, vassalage.md – Zásilky).
 - **Místa** (`sites.ts`): `riverCrossings(slice)` – obvod 0–511 (S od západu, E od jihu, N od
   východu, W od severu), body řek ho dělí na oblouky, přechody = oblouky s bodem stezky − 1;
   `seatSlot(slice)` = `'dry'` (null), `'river'`, `'trail'`, `'ford'` (1 přechod), jinak null

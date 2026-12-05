@@ -104,6 +104,12 @@ trailId: -1, give, porters, days = 4 × cells, cost = porters × days }` – nos
   a výhled (`houseSpare`), jinak by test s chudou vsí odmítal i malou zásilku.
 - **Doba cesty** (`shipmentDays`): příjezd za `2 × cells` dní (`VASSALAGE.travelDaysPerCell`), uvnitř
   políčka polovina nejkratší cesty k sousedovi (aspoň den), nosiči se vrátí za dvojnásobek.
+- **Za povodně** (plán mostů, mýta a karavan – Úloha 18): `sendShipment` dá do `dispatchShipment`
+  vstup `fords` (`routeFloodFords` – brody řek kostry na mapách mezi vsemi bez mostu přes řeku;
+  odříznutý rod a bez seedu světa žádné); po zemi zásilka u brodu počká, až voda opadne
+  (`tripFloodWaits`): `arrivesDay` o čekání tam později, nosiči (`days`) i o čekání zpět. Člun brod
+  nepřechází. Robota a muži (`sendCorvee`, `sendMen`) čekání nemají (návrh Clauda – plán je
+  nejmenuje). Test `vassalage/__tests__/shipment-floods.test.ts`.
 - **`receiveShipment(state, day, body)`** (mutuje, volá ji `applyInboxDay` pro tělo
   `{ kind: 'shipment', shipment }`): zásoby, seno (`hay.kg`), klády (`addLogs`), dobytek
   (`addCattle` – do ohrad, kdo se nevejde, jde volně), koně (`addHorses`; bez ohrady koní je ves

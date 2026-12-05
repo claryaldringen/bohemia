@@ -44,6 +44,14 @@ Rozhodnutí plánu 15 a 18 (bridges.md – Povodeň; Martin 4. 12. 2026 na „d�
 - **Most převede i za povodně** – terén za povodně (`withFordsClosed`) se skládá před mosty (`villageTerrain`, `withClosedFordsWalk` před `withBridgeWalk`), takže pás mostu zůstane průchozí a střed mostu je jediný přechod pro objížďku chůze rovně.
 - **Testy:** `disasters/__tests__/flood-bridges.test.ts` (četnost 1/6 a 1/100 z 10 000 povodní, stav a kronika spadlého mostu, ochrana nové vsi, ves bez počasí, po kouscích = vcelku), `paths/__tests__/flood-fords.test.ts` (most drží za povodně).
 
+## Výpravy a zásilky mezi mapami
+
+Plán mostů – Úloha 18 (podrobně `village-trade.md` – Výprava na trh, `vassalage.md` – Zásilky,
+`world.md` – Brody na cestě výpravy). Most si pamatuje, přes jaký tok vede (`Bridge.over` /
+`BridgeSite.over` – `BridgeWater` z `bridgeSpanAt`; most bez něj – postavený dřív – jako přes
+potok). Souhrn vsi nese `riverBridge`, stojí-li na mapě most přes řeku – mapa s ním výpravě ani
+zásilce brod nedá (`routeFloodFords`), za povodně tudy projdou bez čekání.
+
 ## Válka a výjezd
 
 Rozhodnutí plánu 14, 16, 18 (plán mostů – Úloha 17; podrobně code/war.md – Mřížka, Zapálení mostu

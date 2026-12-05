@@ -1639,7 +1639,11 @@ export function startBridge(
     dwellingId: null,
     fieldId: null,
     wood,
-    bridge: { kind: site.kind, ends: [site.ends[0], site.ends[1]] },
+    bridge: {
+      kind: site.kind,
+      ends: [site.ends[0], site.ends[1]],
+      ...(site.over ? { over: site.over } : {}),
+    },
   });
   giveWayToBuilding(next, day, options.takenLand ?? [], 'bridge');
   return next;

@@ -13,6 +13,13 @@ export type BridgeKind = 'wood' | 'stone';
 export type BridgeLoss = 'flood' | 'burned' | 'torn' | 'decayed';
 
 /**
+ * Přes jaký tok most vede (`bridgeSpanAt` – druh toku v místě kliku): potok (i přítok), nebo řeka
+ * (kostry i prémie). Most přes řeku nahradí brod výpravám mezi mapami (`riverBridge` v souhrnu vsi
+ * – plán mostů, Úloha 18).
+ */
+export type BridgeWater = 'stream' | 'river';
+
+/**
  * Dostavěný most přes vodní tok (bridges.md): konce na prvním suchém bodu obou břehů. Zaniklý most
  * zůstává v seznamu s `goneDay` (kronika, ruiny, účet povodní); stojí jen ten bez `goneDay`.
  */
@@ -20,6 +27,8 @@ export interface Bridge {
   id: number;
   kind: BridgeKind;
   ends: [Point, Point];
+  /** Přes jaký tok vede; chybí = neznámo (most postavený před 5. 12. 2026) – jako přes potok. */
+  over?: BridgeWater;
   /** Den dokončení. */
   builtDay: number;
   /**
@@ -39,4 +48,6 @@ export interface Bridge {
 export interface BridgeSite {
   kind: BridgeKind;
   ends: [Point, Point];
+  /** Přes jaký tok (`BridgeSpan.over`); chybí = neznámo. */
+  over?: BridgeWater;
 }

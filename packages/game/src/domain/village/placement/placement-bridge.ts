@@ -37,6 +37,7 @@ import { freeShape, ownedLand } from './placement-geometry';
 import { sacredUnder, unreservedTrees } from './placement-dwellings';
 import { withWarning } from './placement-fields';
 import type { Point } from './polygon';
+import type { BridgeWater } from '../types/types-bridges';
 
 /** Důvod u kurzoru – pod bodem ani pod osou mostu není vodní tok (potok nebo řeka). */
 export const BRIDGE_ONLY_OVER_WATER = 'Most jen přes vodní tok.';
@@ -49,7 +50,7 @@ export const BRIDGE_STEEP_BANK = 'Na tento břeh se nedá dojít.';
 export interface BridgeSpan {
   ends: [Point, Point];
   lengthM: number;
-  over: 'stream' | 'river';
+  over: BridgeWater;
 }
 
 /** Krok vzorkování osy mostu (m). */

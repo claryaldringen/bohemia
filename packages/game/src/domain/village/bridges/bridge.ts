@@ -108,6 +108,7 @@ export function finishBridge(state: VillageState, c: Construction, day: number):
       [c.bridge.ends[0][0], c.bridge.ends[0][1]],
       [c.bridge.ends[1][0], c.bridge.ends[1][1]],
     ],
+    ...(c.bridge.over ? { over: c.bridge.over } : {}),
     builtDay: day,
     // dřevo hnije od dokončení (bridges.md – Chátrání a oprava)
     ...(c.bridge.kind === 'wood' ? { wear: { condition: 1, abandonedDay: day } } : {}),

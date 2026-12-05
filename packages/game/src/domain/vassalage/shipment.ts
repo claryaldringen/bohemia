@@ -31,6 +31,7 @@ import { VASSALAGE } from './rules-vassalage';
 import { tradeHomeBoats } from '../village/trade/market-trip';
 import { BOATS } from '../village/rules/rules-boats';
 import type { RiverPath } from '../world/skeleton';
+import { tripFloodWaits, type RouteFord } from '../world/route-floods';
 import { boatShipmentDays, boatsFor, boatTransportLimit, landTransportLimit } from './transport';
 
 // Zásilky mezi vsemi různých hráčů (vassalage.md – Doprava a cílová ves, Lidé a robota; plán
@@ -233,7 +234,9 @@ function overTransport(limit: MacroGoods, bundle: MacroBundle): string | null {
  * kraji mapy ve směru `firstStep` a vrátí se za `4 × cells` dní bez zboží (práce zdarma ze
  * společné práce vsi). `body` je to, co dojde do schránky cílové vsi v den `day + 2 × cells`
  * (`ShipmentBody`), `state` ves po odeslání. Robota (`laborDays`) se tu neposílá. Nedostatek →
- * `{ ok: false, reason }`; zásilka nad mez dopravy (`transportLimit`) se odmítne.
+ * `{ ok: false, reason }`; zásilka nad mez dopravy (`transportLimit`) se odmítne. Po zemi
+ * zásilka za povodně počká u brodu na cestě (`fords` – `tripFloodWaits`, plán mostů, Úloha 18):
+ * dojde o čekání tam později a nosiči se vrátí i o čekání zpět; člun brod nepřechází.
  */
 export function dispatchShipment(
   state: VillageState,
@@ -254,6 +257,11 @@ export function dispatchShipment(
      * to ušetří práci (boats.md – Vozí všechno, co vůz). Bez ní po zemi jako dosud.
      */
     river?: RiverPath | null;
+    /**
+     * Brody řek kostry na cestě bez mostu (`routeFloodFords`): po zemi zásilka za povodně počká,
+     * až voda opadne. Chybí = bez čekání.
+     */
+    fords?: readonly RouteFord[];
   },
 ):
   | { ok: true; state: VillageState; body: ShipmentBody; arrivesDay: number }
@@ -292,7 +300,15 @@ export function dispatchShipment(
     new Set(groups.flatMap((g) => g.people.map((p) => p.id))),
     new Map(groups.flatMap((g) => g.people.map((p) => [p.id, input.firstStep] as const))),
   );
-  const { arrive, roundTrip } = boat ?? shipmentDays(input.cells);
+  const days = boat ?? shipmentDays(input.cells);
+  const wait = tripFloodWaits(boat ? undefined : input.fords, input.cells, {
+    departDay: day,
+    thereDays: days.arrive,
+    stayDays: 0,
+    backDays: days.arrive,
+  });
+  const arrive = days.arrive + wait.there;
+  const roundTrip = days.roundTrip + wait.there + wait.back;
   const porters = boat ? boat.crew : carriers(bundle);
   trade.expeditions.push({
     id,

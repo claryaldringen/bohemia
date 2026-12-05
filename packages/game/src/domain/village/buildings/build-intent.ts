@@ -860,7 +860,7 @@ function buildBridge(
   if (lodge) return { ok: false, reason: lodge };
   const span = bridgeSpanAt(landscape, intent.x, intent.z, intent.turnDeg);
   if (!span) return { ok: false, reason: BRIDGE_ONLY_OVER_WATER };
-  const site = { kind: intent.bridge, ends: span.ends };
+  const site = { kind: intent.bridge, ends: span.ends, over: span.over };
   if (intent.bridge === 'stone') {
     const check = checkBridgePlacement(landscape, place(), span, obstacles);
     if (!check.ok) return { ok: false, reason: check.reason ?? 'Sem most nepatří.' };

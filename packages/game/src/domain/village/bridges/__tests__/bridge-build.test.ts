@@ -17,6 +17,7 @@ import { abandonStructure } from '../../buildings/structure-use';
 import { foundVillage } from '../../core/actions';
 import { NOT_YET_KNOWN } from '../../core/discoveries';
 import { advanceVillage } from '../../core/simulate';
+import { villageDigest } from '../../core/digest';
 import { finishConstructions } from '../../core/simulate-build';
 import { bridgeSpanAt, checkBridgePlacement } from '../../placement/placement-bridge';
 import { WOODEN_BRIDGE, bridgeCost, bridgeLengthM } from '../../rules/rules-bridges';
@@ -95,7 +96,11 @@ describe('applyBuildIntent – dřevěný most', () => {
     const state = started();
     const c = state.constructions.at(-1)!;
     const span = bridgeSpanAt(landscape, click().x, click().z, 0)!;
-    expect(c).toMatchObject({ kind: 'bridge', done: 0, bridge: { kind: 'wood', ends: span.ends } });
+    expect(c).toMatchObject({
+      kind: 'bridge',
+      done: 0,
+      bridge: { kind: 'wood', ends: span.ends, over: span.over },
+    });
     expect(c.cost).toBeGreaterThan(0);
     // práce nejvýš cena mostu (8 čd na metr) a překážky pod pásem
     expect(c.cost).toBeLessThanOrEqual(bridgeCost('wood', span.lengthM).laborManDays + 400);
@@ -129,11 +134,13 @@ describe('applyBuildIntent – dřevěný most', () => {
     c.done = c.cost;
     finishConstructions(state, DAY + 5, landscape);
     expect(state.constructions.some((x) => x.kind === 'bridge')).toBe(false);
+    expect(c.bridge!.over).toBe('stream');
     expect(standingBridges(state)).toEqual([
       {
         id: c.id,
         kind: 'wood',
         ends: c.bridge!.ends,
+        over: 'stream',
         builtDay: DAY + 5,
         wear: { condition: 1, abandonedDay: DAY + 5 },
       },
@@ -142,6 +149,13 @@ describe('applyBuildIntent – dřevěný most', () => {
       kind: 'construction-finished',
       constructionKind: 'bridge',
     });
+    // souhrn vsi: most přes potok výpravám mezi mapami brod řeky nenahradí, stojící most přes
+    // řeku ano (plán mostů, Úloha 18)
+    expect(villageDigest(state).riverBridge).toBeUndefined();
+    state.bridges![0]!.over = 'river';
+    expect(villageDigest(state).riverBridge).toBe(true);
+    state.bridges![0]!.goneDay = DAY + 6;
+    expect(villageDigest(state).riverBridge).toBeUndefined();
   });
 
   it('stavba po kouscích dní = vcelku (dostaví se ve vsi sama)', () => {

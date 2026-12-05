@@ -25,7 +25,8 @@ import { cellDistance } from '../domain/world/placement';
 import { insideWorld } from '../domain/world/skeleton/border';
 import type { GridCell } from '../domain/village/people/world-grid';
 import type { RiverPath } from '../domain/world/skeleton';
-import { riverBetween } from './nearby';
+import type { RouteFord } from '../domain/world/route-floods';
+import { riverBetween, routeFloodFords } from './nearby';
 import type { PlayerLock } from './locks';
 import type { HouseRepository } from './houses';
 import { recordTripReports, type TravelReportDeps } from './world-reports';
@@ -126,6 +127,19 @@ export function shipmentRiver(
   const cells = cellDistance(from, to);
   if (deps.worldSeed === undefined || cells === 0) return null;
   return riverBetween(deps.worldSeed, from, to, cells);
+}
+
+/**
+ * Brody řek kostry na cestě zásilky (`routeFloodFords` – plán mostů, Úloha 18): za povodně zásilka
+ * po zemi počká, až voda opadne. Bez seedu světa a v místní mřížce odříznutého rodu žádné.
+ */
+async function shipmentFords(
+  deps: Pick<ShipmentDeps, 'worldSeed' | 'villages' | 'settlements'>,
+  from: ShipmentPlace,
+  to: ShipmentPlace,
+): Promise<RouteFord[]> {
+  if (deps.worldSeed === undefined || from.isolated || to.isolated) return [];
+  return routeFloodFords(deps, deps.worldSeed, from.cell, to.cell);
 }
 
 /** `boats` – zásilka jede člunem (kolik člunů; chybí = po zemi). */
@@ -274,10 +288,12 @@ export async function sendShipmentLocked(
     }
     const cells = cellDistance(fromPlace.cell, toPlace.cell);
     const river = shipmentRiver(deps, fromPlace.cell, toPlace.cell);
+    const fords = await shipmentFords(deps, fromPlace, toPlace);
     const sent = dispatchShipment(from!.state, input.today, {
       bundle: input.bundle,
       cells,
       ...(river ? { river } : {}),
+      ...(fords.length > 0 ? { fords } : {}),
       firstStep: stepToward(fromPlace.cell, toPlace.cell),
       toName: to!.name,
       fromName: from!.name,

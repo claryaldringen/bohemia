@@ -17,7 +17,11 @@ import {
   report,
 } from '../../domain/village/trade/__tests__/market-fixtures';
 import type { SeenCell, SeenPart } from '../../domain/war';
+import { cellWeatherSeed } from '../../domain/world/cell-weather';
+import { routeRiverSteps } from '../../domain/world/route-floods';
+import { FLOOD } from '../../domain/village/rules/rules-disasters';
 import { loadVillage } from '../load-village';
+import { routeFloodFords } from '../nearby';
 import {
   MARKET_GONE,
   MARKET_UNKNOWN,
@@ -552,5 +556,94 @@ describe('sendMarketExpedition', () => {
     expect((await w.villages.find(w.ids.h))!.state.coins).toBe(400);
     expect(await send(w, coinOrder, { actorId: 'ps' })).toMatchObject({ ok: true });
     expect((await w.villages.find(w.ids.h))!.state).not.toHaveProperty('coins');
+  });
+});
+
+describe('výprava přes mapu s povodní (plán mostů, mýta a karavan – Úloha 18)', () => {
+  // svět 106: cesta z Vlkova (0,0) do Brodku (−4,0) přechází řeku kostry na mapě Zátoky (−2,0);
+  // počasí Zátoky (seed 105) tam pustí povodeň D + 2 … D + 4
+  async function floodWorld(bridge?: 'river' | 'stream'): Promise<{ w: World; target: string }> {
+    const w = await world();
+    const far = (await w.settlements.create(place('pa', -4)))!;
+    const target = (await w.villages.add(far.id, 'Brodek', plain())).id;
+    const mid = (await w.settlements.create(place('pc', -2)))!;
+    await w.villages.add(mid.id, 'Zátoka', {
+      ...plain(),
+      weatherSeed: 105,
+      ...(bridge
+        ? {
+            bridges: [
+              {
+                id: 1,
+                kind: 'wood' as const,
+                ends: [
+                  [0, 0],
+                  [0, 10],
+                ],
+                over: bridge,
+                builtDay: D - 10,
+              },
+            ],
+          }
+        : {}),
+    });
+    return { w, target };
+  }
+
+  it('brod Zátoky leží na cestě, sousední mapa brod nemá', async () => {
+    const { w } = await floodWorld();
+    expect(routeRiverSteps(106, { x: 0, y: 0 }, { x: -4, y: 0 })).toEqual([
+      { step: 2, cell: { x: -2, y: 0 } },
+    ]);
+    expect(await routeFloodFords(w.deps, 106, { x: 0, y: 0 }, { x: -4, y: 0 })).toEqual([
+      { step: 2, weatherSeed: 105 },
+    ]);
+    expect(await routeFloodFords(w.deps, 106, { x: 0, y: 0 }, { x: -1, y: 0 })).toEqual([]);
+  });
+
+  it('mapa bez sídla bere počasí políčka, sídlo bez počasí povodeň nemá', async () => {
+    const { w } = await floodWorld();
+    const from = { x: -12, y: 9 };
+    const to = { x: 12, y: 9 };
+    const steps = routeRiverSteps(106, from, to);
+    expect(steps.length).toBeGreaterThan(0);
+    expect(await routeFloodFords(w.deps, 106, from, to)).toEqual(
+      steps.map((s) => ({ step: s.step, weatherSeed: cellWeatherSeed(106, s.cell) })),
+    );
+    // Lhota (−1,0) leží na cestě z jihu na sever přes řeku, souhrn bez seedu počasí – brod bez povodně
+    const lhota = routeRiverSteps(106, { x: -1, y: -1 }, { x: -1, y: 1 });
+    expect(lhota).toEqual([{ step: 1, cell: { x: -1, y: 0 } }]);
+    expect(await routeFloodFords(w.deps, 106, { x: -1, y: -1 }, { x: -1, y: 1 })).toEqual([]);
+  });
+
+  it('za povodně počká u brodu a vrátí se později; bez seedu světa jako dřív', async () => {
+    const { w, target } = await floodWorld();
+    const sent = await sendMarketExpedition({ ...w.deps, worldSeed: 106 }, input(w, target));
+    // 4 mapy = 3 dny cesty; brod 2. mapy v den D + 2 – čeká, než voda opadne
+    expect(sent).toEqual({
+      ok: true,
+      arriveDay: D + 4 + FLOOD.standDays,
+      returnDay: D + 8 + FLOOD.standDays,
+    });
+    const dry = await floodWorld();
+    expect(await sendMarketExpedition(dry.w.deps, input(dry.w, dry.target))).toEqual({
+      ok: true,
+      arriveDay: D + 4,
+      returnDay: D + 8,
+    });
+  });
+
+  it('most přes řeku na mapě brodu – projde; most přes potok ne', async () => {
+    const river = await floodWorld('river');
+    expect(
+      await sendMarketExpedition({ ...river.w.deps, worldSeed: 106 }, input(river.w, river.target)),
+    ).toEqual({ ok: true, arriveDay: D + 4, returnDay: D + 8 });
+    const stream = await floodWorld('stream');
+    expect(
+      await sendMarketExpedition(
+        { ...stream.w.deps, worldSeed: 106 },
+        input(stream.w, stream.target),
+      ),
+    ).toMatchObject({ ok: true, returnDay: D + 8 + FLOOD.standDays });
   });
 });

@@ -1,4 +1,5 @@
 import { domainFoodReadyYear, villageFoodBalance } from '../../vassalage/domain-food';
+import { standingBridges } from '../bridges/bridge';
 import { isVillageTravelling } from '../people/departure';
 import { lineMen } from '../people/dynasty';
 import { kinSingles } from '../people/kin-match';
@@ -127,6 +128,12 @@ export interface VillageDigest extends LineFacts {
    * zapamatují. Chybí = bez moru, nebo souhrn uložený dřív; verze tvaru se nemění.
    */
   plague?: true;
+  /**
+   * Na mapě stojí most přes řeku (`Bridge.over` – plán mostů, Úloha 18): výprava a zásilka mezi
+   * mapami tudy za povodně projde a u brodu nečeká (`routeFloodFords`). Chybí = žádný, nebo souhrn
+   * uložený dřív; verze tvaru se nemění.
+   */
+  riverBridge?: true;
 }
 
 /** Poslední místní pohroma v kronice; žádná – undefined. */
@@ -198,6 +205,9 @@ export function villageDigest(state: VillageState): VillageDigest {
     openTrips: openTripKeys(state),
     ...caravanFactsOf(state),
     ...(hasPlague(state) ? { plague: true as const } : {}),
+    ...(standingBridges(state).some((b) => b.over === 'river')
+      ? { riverBridge: true as const }
+      : {}),
   };
 }
 

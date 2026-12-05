@@ -77,7 +77,9 @@ describe('placeBridge', () => {
     expect(result.village.id).toBe(villageId);
     const state = villages.records.get(villageId)!.state;
     const c = state.constructions.find((x) => x.kind === 'bridge')!;
-    expect(c.bridge).toEqual({ kind: 'wood', ends: bridgeSpanAt(landscape, at.x, at.z, 0)!.ends });
+    const span = bridgeSpanAt(landscape, at.x, at.z, 0)!;
+    // most si pamatuje, přes jaký tok vede (plán mostů, Úloha 18 – most přes řeku nahradí brod)
+    expect(c.bridge).toEqual({ kind: 'wood', ends: span.ends, over: span.over });
     expect(villageBridges(state)).toEqual([]);
   });
 

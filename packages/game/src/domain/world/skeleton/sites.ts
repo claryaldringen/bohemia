@@ -17,8 +17,11 @@ const SIDE_OFFSET: Readonly<Record<MapSide, number>> = {
   W: 3 * LANDSCAPE_SIZE,
 };
 
-/** Poloha bodu na obvodu 0–511: S od západu, E od jihu, N od východu, W od severu. */
-function perimeterPosition(side: MapSide, at: number): number {
+/**
+ * Poloha bodu na obvodu 0–511: S od západu, E od jihu, N od východu, W od severu (proti směru
+ * hodinových ručiček od jihozápadního rohu). Sdílí ji brod cesty výpravy (`routeRiverSteps`).
+ */
+export function perimeterPosition(side: MapSide, at: number): number {
   const reversed = side === 'N' || side === 'W';
   return SIDE_OFFSET[side] + (reversed ? LANDSCAPE_SIZE - 1 - at : at);
 }

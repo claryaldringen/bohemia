@@ -15,9 +15,9 @@ import { createSkeletonCache, type RiverPath } from '../domain/world/skeleton';
 import type { GridCell } from '../domain/village/people/world-grid';
 import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';
-import type { LandscapeSource, SettlementRepository } from './settlements';
+import { isIsolated, type LandscapeSource, type SettlementRepository } from './settlements';
 import { settlementLandscape } from './enter-game';
-import { riverBetween } from './nearby';
+import { riverBetween, routeFloodFords } from './nearby';
 import { crossesIsolation, placeOf, settlementCell, stepToward, sleeps } from './shipments';
 import { updateLivingVillage, VILLAGE_TRAVELLING } from './update-village';
 import { deliverVillageMailSafely, type VillageMailDeps } from './village-mail';
@@ -271,6 +271,11 @@ export async function sendMarketExpedition(
   const home = (await deps.villages.find(input.villageId))!;
   const settlement = (await deps.settlements.find(home.settlementId))!;
   const homeCell = settlementCell(settlement);
+  // brody řek na mapách cesty – za povodně výprava u brodu počká (plán mostů, Úloha 18)
+  const fords =
+    deps.worldSeed === undefined || isIsolated(settlement)
+      ? []
+      : await routeFloodFords(deps, deps.worldSeed, homeCell, target.cell);
   const market: MarketTarget = {
     villageId: input.targetVillageId,
     name: target.village.name,
@@ -279,6 +284,7 @@ export async function sendMarketExpedition(
     homeVillageId: input.villageId,
     homeName: home.name,
     ...(target.village.river ? { river: { ...target.village.river } } : {}),
+    ...(fords.length > 0 ? { fords } : {}),
   };
   let trip: { arriveDay: number; returnDay: number } | null = null;
   let sailed = false;

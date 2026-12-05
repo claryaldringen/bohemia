@@ -3,6 +3,7 @@
 // tento soubor jen drží část typů.
 
 import type { RiverPath } from '../../world/skeleton/river-path';
+import type { RouteFord } from '../../world/route-floods';
 import type { PlagueNews } from './types-contagion';
 import type { Craft } from './types-crafts';
 import type { TradedHorse } from './types-livestock';
@@ -595,6 +596,12 @@ export interface MarketTarget {
    * na téže řece neleží (výprava jen po zemi).
    */
   river?: RiverPath;
+  /**
+   * Brody řek kostry na mapách mezi domovem a hostitelem bez mostu (`routeFloodFords` – plán mostů,
+   * Úloha 18): za povodně té mapy výprava u brodu počká (`tripFloodWaits`). Chybí = cesta bez
+   * brodu (sousední mapa, bez seedu světa) – výprava jde jako dřív.
+   */
+  fords?: RouteFord[];
 }
 
 /**
@@ -621,7 +628,8 @@ export interface MarketTrip {
   /**
    * Výprava jede člunem (boats.md – Vozí všechno, co vůz; `marketTransport`): kolik člunů pluje
    * (id v `TradeExpedition.boats`) a dní cesty domů – po proudu a proti němu se liší od cesty tam
-   * (`travelDays`). Chybí = výprava po zemi, domů jako tam.
+   * (`travelDays`); po zemi `backDays` jen s jiným čekáním u zatopeného brodu než cestou tam
+   * (plán mostů, Úloha 18). Chybí = výprava po zemi, domů jako tam.
    */
   boats?: number;
   backDays?: number;

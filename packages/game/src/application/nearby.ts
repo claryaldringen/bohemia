@@ -5,7 +5,9 @@ import {
   type VillageNearby,
 } from '../domain/village';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
+import { cellWeatherSeed } from '../domain/world/cell-weather';
 import { cellDistance, ringCells } from '../domain/world/placement';
+import { routeRiverSteps, type RouteFord } from '../domain/world/route-floods';
 import {
   createSkeletonCache,
   riverPath,
@@ -75,6 +77,55 @@ export function riverBetween(
   cache?: SkeletonCache,
 ): RiverPath | null {
   return riverPath(worldSeed, from, to, 2 * cells, cache);
+}
+
+/** Co potřebují brody cesty (`routeFloodFords`): sídla na mapách cesty a souhrny jejich vsí. */
+export interface RouteFloodDeps {
+  villages: Pick<VillageRepository, 'stampsOf' | 'digestsOf'>;
+  settlements: Pick<SettlementRepository, 'holderAt' | 'listActive'>;
+}
+
+/**
+ * Brody řek kostry na cestě výpravy nebo zásilky z `from` do `to` (plán mostů, mýta a karavan –
+ * Úloha 18; Martin 4. 12. 2026 – „přes most projde“): mapy mezi domovem a cílem, kde trasa
+ * přechází řeku (`routeRiverSteps`), s jejich počasím – políčko bez sídla `cellWeatherSeed`,
+ * mapa sídla počasí jeho vsi (souhrn `weatherSeed`; sídlo bez vsi nebo bez počasí povodeň nemá,
+ * jako mřížka pochodu). Mapa, kde některá ves sídla má stojící most přes řeku (`riverBridge`), brod
+ * nemá. Čte jen sídla a souhrny map s řekou na cestě – sousední mapa nic.
+ */
+export async function routeFloodFords(
+  deps: RouteFloodDeps,
+  worldSeed: number,
+  from: GridCell,
+  to: GridCell,
+  cache?: SkeletonCache,
+): Promise<RouteFord[]> {
+  const fords: RouteFord[] = [];
+  for (const { step, cell } of routeRiverSteps(worldSeed, from, to, cache)) {
+    const weatherSeed = await mapWeatherSeed(deps, worldSeed, cell);
+    if (weatherSeed !== null) fords.push({ step, weatherSeed });
+  }
+  return fords;
+}
+
+/** Seed počasí mapy pro brod cesty; null – mapa bez povodně nebo s mostem přes řeku. */
+async function mapWeatherSeed(
+  deps: RouteFloodDeps,
+  worldSeed: number,
+  cell: GridCell,
+): Promise<number | null> {
+  const holder = await deps.settlements.holderAt(cell);
+  const settlement =
+    holder === null
+      ? undefined
+      : (await deps.settlements.listActive(holder)).find(
+          (s) => s.worldCell !== null && sameCell(s.worldCell, cell),
+        );
+  if (!settlement) return cellWeatherSeed(worldSeed, cell);
+  const stamps = await deps.villages.stampsOf([settlement.id]);
+  const digests = (await deps.villages.digestsOf(stamps.map((s) => s.id))).map((d) => d.digest);
+  if (digests.some((d) => d.riverBridge === true)) return null;
+  return digests.find((d) => d.weatherSeed !== undefined)?.weatherSeed ?? null;
 }
 
 /** Pořadí id vsí podle kódů znaků – nezávisí na jazyku prostředí (na rozdíl od `localeCompare`). */
