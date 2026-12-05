@@ -19,6 +19,7 @@ import { applyJourneyCasualty } from '../wildlife/beast-casualty';
 import { applyHuntResult, endHuntAway } from '../wildlife/hunt';
 import { pruneThreats } from '../fortification/threat';
 import {
+  applyArmyCasualty,
   applyCampaignReturn,
   applyFortificationBreach,
   applyGuardLosses,
@@ -139,14 +140,15 @@ export type VillageEventBody =
     }
   /**
    * Šelma napadla muže výjezdu v hustém lese (lord-control.md – Nebezpečí; `applyJourneyCasualty`):
-   * zraněný 60 dní nepracuje jako po lovu, zabitý zemře a nástupnictví běží běžnou cestou.
+   * zraněný 60 dní nepracuje jako po lovu, zabitý zemře a nástupnictví běží běžnou cestou. `army` –
+   * člověk hlídky v boji s vojskem (patrols.md – Vojsko proti hlídce; `applyArmyCasualty`).
    */
   | {
       kind: 'journey-casualty';
       journeyId: string;
       personId: number;
       outcome: 'wounded' | 'dead';
-      by: 'bear' | 'wolves';
+      by: 'bear' | 'wolves' | 'army';
     }
   /**
    * Výjezd vojvody s morem stojí na mapě vsi (plán nákaz 2026-12-04 – Dluhy; `journeyBringsPlague`):
@@ -485,7 +487,9 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'away-ends':
       return awayEnds(state, day, body);
     case 'journey-casualty':
-      return applyJourneyCasualty(state, day, body);
+      return body.by === 'army'
+        ? applyArmyCasualty(state, day, body)
+        : applyJourneyCasualty(state, day, { ...body, by: body.by });
     case 'journey-horse':
       return applyJourneyHorse(state, day, body);
     case 'journey-plague':

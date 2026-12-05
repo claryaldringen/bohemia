@@ -550,6 +550,23 @@ export function applyLineManFell(
 }
 
 /**
+ * Člověk hlídky padl nebo byl raněn v boji s vojskem (patrols.md – Vojsko proti hlídce, bod 4;
+ * `journey-casualty` s `by: 'army'`): padlý zemře jako padlý muž rodu (`applyLineManFell` – bez
+ * pohřbu, nástupnictví týž den), raněný 60 dní nepracuje s losem smrti jako po nájezdu. Kdo ve vsi
+ * není, se přeskočí – idempotentní. Mutuje stav.
+ */
+export function applyArmyCasualty(
+  state: VillageState,
+  day: number,
+  body: { personId: number; outcome: 'wounded' | 'dead' },
+): ChronicleEvent[] {
+  if (body.outcome === 'dead') return applyLineManFell(state, day, body);
+  const p = state.people.find((x) => x.id === body.personId);
+  if (p) wound(p, state.seed, day, day);
+  return [];
+}
+
+/**
  * Návrat tažení do vsi útočníka (mutuje stav): muži jsou zase doma (`away` tažení se zruší, kronika
  * „Z tažení se vrátil…“ – `people-back` s lidmi),
  * ranění 60 dní od zranění nepracují (los smrti jako u obránců), padlí vesničané zemřou (bez

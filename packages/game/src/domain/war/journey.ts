@@ -246,7 +246,15 @@ function journeyTick(
     if (journeyFinished(s)) return s;
   }
   finishHorseWork(s, out);
-  for (const intent of intents) applyCommand(s, commandOf(intent.body), ctx, out);
+  let losses = false;
+  for (const intent of intents) {
+    const command = commandOf(intent.body);
+    applyCommand(s, command, ctx, out);
+    if (command.kind === 'army-losses') losses = true;
+  }
+  // ztráty hlídky v boji s vojskem (Úloha 12): hloučky bez živých zmizí, bez vojvody domů
+  if (losses) afterLosses(s, out);
+  if (journeyFinished(s)) return s;
   const wait = waitTicks(ctx.world.clock);
   for (const p of s.parties) {
     // při práci s koňmi lhůta neběží – po ní začne znovu (`finishHorseWork`); při útoku na zvíře

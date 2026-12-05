@@ -53,8 +53,9 @@ function leads(a: JourneyMember, b: JourneyMember): boolean {
 /**
  * Příkaz v taktu (`stepJourney` ho volá pro každý záměr v pořadí `seq`): rozkaz lidem (`order`),
  * odvolání domů (`recall`), Osedlat (`saddle`), Sesednout (`dismount`), lov vsi (`hunt` –
- * `startHunt`, honci vyjdou v tomto taktu; běží-li jiný lov, nic), útok na zvíře (`strike`)
- * a nastavení hlídání (`patrol` – `setPatrol`). Rozkazy hráče platí jen pro skupiny bez
+ * `startHunt`, honci vyjdou v tomto taktu; běží-li jiný lov, nic), útok na zvíře (`strike`),
+ * nastavení hlídání (`patrol` – `setPatrol`) a ztráty hlídky v boji s vojskem (`army-losses` –
+ * `armyLosses`). Rozkazy hráče platí jen pro skupiny bez
  * `leaderless`, `recall` pro všechny. `ctx` je svět taktu pro příkazy, které čtou ves (koně
  * a vesničan); `out` dostane znalost map hloučků, které příkaz zastavil (zastavení je dojetí),
  * a události do vsi (`journey-horse`, `hunt-leave`).
@@ -87,7 +88,50 @@ export function applyCommand(
     case 'patrol':
       setPatrol(s, command);
       break;
+    case 'army-losses':
+      armyLosses(s, command, out);
+      break;
   }
+}
+
+/**
+ * Ztráty hlídky v boji s vojskem (patrols.md – Vojsko proti hlídce, bod 4; plán 2026-12-05-patrols,
+ * Úloha 12): padlí jsou `fallen`, ranění `wounded` (zpomalí návrat), domovská ves dostane
+ * `journey-casualty` s `by: 'army'` (smrt s nástupnictvím, rány jako ve válce); s `turnHome` jde
+ * skupina `party` domů – i ranění se zbytkem. Kdo už na výpravě není nebo nežije, se přeskočí;
+ * hloučky bez živých smaže krok (`afterLosses`).
+ */
+function armyLosses(
+  s: JourneyState,
+  command: Extract<JourneyCommand, { kind: 'army-losses' }>,
+  out: TickOut,
+): void {
+  const fallen = new Set(command.fallen);
+  const wounded = new Set(command.wounded);
+  for (const m of s.members) {
+    const id = m.ref.personId;
+    if (m.status !== 'active' || (!fallen.has(id) && !wounded.has(id))) continue;
+    const dead = fallen.has(id);
+    if (dead) m.status = 'fallen';
+    else {
+      m.wounded = true;
+      m.woundedDay ??= s.day;
+    }
+    out.events.push({
+      villageId: s.home.villageId,
+      day: s.day,
+      ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
+      body: {
+        kind: 'journey-casualty',
+        journeyId: s.id,
+        personId: id,
+        outcome: dead ? 'dead' : 'wounded',
+        by: 'army',
+      },
+    });
+  }
+  const party = s.parties.find((p) => p.id === command.party);
+  if (command.turnHome && party?.phase === 'out') turnHome(s, party);
 }
 
 /**

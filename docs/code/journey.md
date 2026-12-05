@@ -440,7 +440,8 @@ v bodech všech výprav.
 - **Body v kroku** – `journeyPatrolSpots(s, ctx)`: každý stojící hlouček (`arrived`, s živým
   členem) skupiny s `patrolBlocks(p.patrol)`, fází `out` a `arrivedTick` ≠ null je jeden
   `JourneyPatrolSpot` (`partyId`, `groupId`, `cell`, `pos`, `sightM`, `target`, `settings`,
-  `bySteward?`). `sightM` = `WAR.sight.openM`, stojí-li hlouček v buňce `MARCH_FOREST` mřížky
+  `bySteward?`, `members` – id živých lidí hloučku pro boj s vojskem, Úloha 12; bod uložený dřív
+  je nemá – v JSONB `road_patrol.point` bez migrace). `sightM` = `WAR.sight.openM`, stojí-li hlouček v buňce `MARCH_FOREST` mřížky
   `gridOf(cell, day, ctx)`, `WAR.sight.forestM`. `target` (cíl směru dovnitř) = `villageGate`
   nejstarší živé vsi mapy (`villageIds` jsou podle založení; spící – `isVillageAsleep` – a zaniklá
   se přeskočí), na mapě bez ní střed mapy `{ x: 0, z: 0 }`. Skončená výprava a výprava místní
@@ -581,6 +582,24 @@ plánu 8); vojsko hlídky nevidí (Rozhodnutí plánu 9).
   otevření dojde, hlídka téže výpravy, bez hlídek beze změny, po kouscích = vcelku),
   `application/__tests__/step-journeys-patrol.test.ts` (hlídka z registru – zápisy obou vsí),
   `apps/web/lib/__tests__/player-notices.test.ts`.
+
+### Vojsko proti hlídce (Úloha 12a – `journey-parties.ts`)
+
+Boj počítá tažení (`docs/code/war.md` – Vojsko proti hlídce); výprava jen převezme ztráty.
+
+- **Příkaz** – `JourneyCommand` `{ kind: 'army-losses', party, fallen, wounded, turnHome }` posílá
+  jen tažení (`CampaignStep.journeyCommands`; hráč ho poslat nemůže – `bodyOf` v `expedition.ts`
+  ho nestaví). `applyCommand` → `armyLosses`: živý člen z `fallen` je `fallen`, z `wounded`
+  `wounded` a `woundedDay`; domovská ves dostane za každého `journey-casualty` s `by: 'army'` (den
+  taktu, `ref` jako u šelem). S `turnHome` jde skupina `party` (je-li venku) domů – `turnHome`
+  smaže hlídání. Po záměrech taktu `journeyTick` zavolá `afterLosses` (hlouček bez živých zmizí,
+  padlý vojvoda – `leaderless` a domů, výprava bez skupin skončí).
+- **Ves** – `inbox.ts`: `journey-casualty` s `by: 'army'` → `applyArmyCasualty`
+  (`war/raid-apply.ts`): padlý jako `applyLineManFell` (kronika `death` s `cause: 'war'`, bez
+  pohřbu, nástupnictví týž den), raněný `wound` (`WAR.wounded.days`, los smrti na rány).
+- **Testy** – `war/__tests__/journey-patrol.test.ts` (ztráty a návrat, poražené vojsko – hlídka
+  stojí, padli všichni – výprava skončí), `war/__tests__/patrol-campaign.test.ts`
+  (`applyArmyCasualty`).
 
 ## Rozkazy a pohled (Úloha 5 – `application/journey-view.ts`, `journey-order.ts`)
 

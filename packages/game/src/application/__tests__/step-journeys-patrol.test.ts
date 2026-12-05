@@ -157,6 +157,7 @@ describe('registr hlídek v kole výjezdů', () => {
       sightM: WAR.sight.openM,
       target: { x: 0, z: 0 },
       settings: TOLL,
+      members: [1, 2],
     };
     expect(state.parties[0]!.patrol).toEqual(TOLL);
     expect(await s.patrols.onCells([HOME.cell])).toEqual([point]);

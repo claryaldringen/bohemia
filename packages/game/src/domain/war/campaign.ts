@@ -8,9 +8,12 @@ import { createRandom, deriveSeed } from '../landscape/random';
 import { surrenders } from './surrender';
 import type { GridCell } from '../village/people/world-grid';
 import type {
+  CampaignAttack,
   CampaignGroup,
   CampaignGuard,
   CampaignIntent,
+  CampaignJourneyCommand,
+  CampaignMap,
   CampaignMember,
   CampaignNotice,
   CampaignPlace,
@@ -18,9 +21,17 @@ import type {
   IntentBody,
   CampaignState,
   CampaignStep,
+  CampaignTarget,
   CampaignVillage,
   CampaignWorld,
 } from './campaign-types';
+import {
+  meetsPatrol,
+  patrolDefenders,
+  patrolFightEnd,
+  patrolInSight,
+  targetPatrolSpots,
+} from './patrol-fight';
 import { deserterHomeDay, deserters, starving } from './desertion';
 import {
   battleForts,
@@ -29,8 +40,10 @@ import {
   formationSpot,
   openBattle,
   settleFighters,
+  type BattleAttacker,
   type BattleField,
   type BattleState,
+  type NewBattle,
 } from './battle';
 import { defenderRoster, type Defender, type GuardGuest } from './defenders';
 import { ageYears, isAway } from '../village/people/people';
@@ -146,7 +159,8 @@ export interface NewCampaign {
   commander: PersonRef;
   deputy: PersonRef | null;
   assembly: CampaignVillage;
-  target: CampaignVillage;
+  /** Ves, nebo hlídka (`patrol` – plán 2026-12-05-patrols, Úloha 12). */
+  target: CampaignTarget;
   members: CampaignMember[];
   foodKg: number;
   liveCommand: boolean;
@@ -239,8 +253,13 @@ export function stepCampaign(
   const villageEvents: NewVillageEvent[] = [];
   const notices: CampaignNotice[] = [];
   const knowledge: KnowledgeOut[] = [];
-  const withKnowledge = (): { knowledge?: KnowledgeOut[] } =>
-    knowledge.length > 0 ? { knowledge } : {};
+  const journeyCommands: CampaignJourneyCommand[] = [];
+  const attacks: CampaignAttack[] = [];
+  const withKnowledge = (): Pick<CampaignStep, 'knowledge' | 'journeyCommands' | 'attacks'> => ({
+    ...(knowledge.length > 0 ? { knowledge } : {}),
+    ...(journeyCommands.length > 0 ? { journeyCommands } : {}),
+    ...(attacks.length > 0 ? { attacks } : {}),
+  });
   let current = state;
   let next = 0;
   const upfront = missingMaps(state, world);
@@ -268,6 +287,8 @@ export function stepCampaign(
     villageEvents.push(...out.events);
     notices.push(...stampNotices(out.notices, `camp:${current.id}:${tick}`));
     knowledge.push(...(out.knowledge ?? []));
+    journeyCommands.push(...(out.journeyCommands ?? []));
+    attacks.push(...(out.attacks ?? []));
     if (options.pauseOnAsk && tick < toTick && asksIn(current, tick)) {
       return {
         state: current,
@@ -336,7 +357,8 @@ function campaignTick(
       break;
     case 'marching':
       moveGroups(s, ctx);
-      if (allArrived(s) && s.groups.some((g) => sameCell(g.cell, s.target.cell))) {
+      if (s.target.patrol) patrolMarch(s, ctx);
+      else if (allArrived(s) && s.groups.some((g) => sameCell(g.cell, s.target.cell))) {
         s.phase = 'raiding';
       }
       break;
@@ -386,7 +408,7 @@ function shareTarget(s: CampaignState, ctx: TickContext, out: TickOut): void {
 function discoveredOnTarget(s: CampaignState, ctx: TickContext): SeenCell {
   const map = ctx.world.landscapeOf(s.target.cell);
   if (map === null) throw new MissingData([{ ...s.target.cell }], []);
-  const here = map.villageIds.includes(s.target.villageId) && s.discovered.length > 0;
+  const here = targetOnMap(s, map) && s.discovered.length > 0;
   const village = here ? ctx.world.villageAt(s.target.villageId, s.day) : null;
   if (here && village === null) throw new MissingData([], [s.target.villageId]);
   return discoveredSeen(s, village);
@@ -412,7 +434,8 @@ function watchVillages(s: CampaignState, ctx: TickContext, out: TickOut): void {
     for (const villageId of map.villageIds) {
       if (ctx.world.villageAt(villageId, s.day) === null) throw new MissingData([], [villageId]);
       if (ctx.world.harmless?.(villageId, s.playerId)) continue;
-      const fighting = s.phase === 'raiding' && villageId === s.target.villageId;
+      const fighting =
+        s.phase === 'raiding' && !s.target.patrol && villageId === s.target.villageId;
       if (!fighting && !isWarned(s, villageId, s.tick)) continue;
       const days = (s.raidDays ??= {});
       if (days[villageId] !== s.day) {
@@ -855,12 +878,25 @@ function turnBack(s: CampaignState, reason: CampaignReturnReason): void {
 }
 
 /**
+ * Pochod na hlídku (patrols.md – Vojsko proti hlídce, bod 2): boj začne, jakmile kterýkoli muž
+ * vojska stojí v dohledu některého hloučku napadené hlídky (`meetsPatrol`) – i před dojitím všech
+ * skupin; došlo-li vojsko na místo a hlídku nevidí (odešla), vrátí se domů.
+ */
+function patrolMarch(s: CampaignState, ctx: TickContext): void {
+  if (meetsPatrol(s, ctx)) s.phase = 'raiding';
+  else if (allArrived(s) && s.groups.some((g) => sameCell(g.cell, s.target.cell))) {
+    turnBack(s, 'arrived');
+  }
+}
+
+/**
  * Takt na mapě cíle – boj muž po muži (war.md – Boj; Ú6.8). První takt postaví bojiště: obránce
  * vsi ve výchozím postoji u domů (`defenderRoster`; postoje, včasný útěk a skryté jámy – Ú6.9)
  * a muže tažení u jejich skupin; každý takt pak `battleTick` s náhodou taktu.
  * Konec boje: útočníci drží bojiště → kořist a škody ve vsi (Ú6.10), zajetí raněných mužů rodu
  * a vzdaných (Ú6.11), pak domů; útočníci poraženi → domů (rozpad po hloučcích, prchající domů
- * a rozhodnutí NPC velitele – Ú6.12; raněné na bojišti zajme obránce – Ú6.11).
+ * a rozhodnutí NPC velitele – Ú6.12; raněné na bojišti zajme obránce – Ú6.11). Cíl hlídka
+ * (Úloha 12): obránci jsou muži hlídky (`patrolBattle`); odešla-li z dohledu, vojsko jde domů.
  */
 function raidTick(s: CampaignState, tick: number, ctx: TickContext, out: TickOut): void {
   // vlastní vojska a vojska pána a vazalů jsou neškodná – nikdo neútočí ani neutíká
@@ -870,10 +906,15 @@ function raidTick(s: CampaignState, tick: number, ctx: TickContext, out: TickOut
   }
   const field = battleFieldOf(s, ctx);
   if (!s.battle) {
-    s.battle = campaignBattle(s, ctx, field);
+    const battle = s.target.patrol ? patrolBattle(s, ctx, field) : campaignBattle(s, ctx, field);
+    if (battle === null) {
+      turnBack(s, 'arrived');
+      return;
+    }
+    s.battle = battle;
     s.battle.openTick = tick;
     // přítomný hráč se dozví, že u vsi stojí cizí vojsko (war.md – Obránci: Přítomný hráč)
-    const watcher = ctx.world.watcherOf?.(s.target.villageId);
+    const watcher = s.target.patrol ? null : ctx.world.watcherOf?.(s.target.villageId);
     if (watcher && watcher.playerId !== s.playerId) {
       out.notices.push({
         playerId: watcher.playerId,
@@ -917,7 +958,8 @@ function discover(
   field: BattleField,
   ctx: TickContext,
 ): void {
-  if (!ctx.world.landscapeOf(s.target.cell)?.villageIds.includes(s.target.villageId)) return;
+  const map = ctx.world.landscapeOf(s.target.cell);
+  if (!map || !targetOnMap(s, map)) return;
   const village = ctx.world.villageAt(s.target.villageId, s.day);
   if (village === null) throw new MissingData([], [s.target.villageId]);
   s.discovered = discoverBuildings(s.discovered, village.dwellings, attackEyes(battle), field.grid);
@@ -956,8 +998,8 @@ function battleFieldOf(s: CampaignState, ctx: TickContext): BattleField {
           mapFordsClosed(map, ctx.world.villageAt(s.target.villageId, s.day), s.day),
         );
   const key = `${s.target.villageId}@${s.day}`;
-  let forts = ctx.forts.get(key);
-  if (!forts && !map.villageIds.includes(s.target.villageId)) forts = [];
+  const onMap = targetOnMap(s, map);
+  let forts = onMap ? ctx.forts.get(key) : [];
   if (!forts) {
     const village = ctx.world.villageAt(s.target.villageId, s.day);
     if (village === null) throw new MissingData([], [s.target.villageId]);
@@ -965,7 +1007,7 @@ function battleFieldOf(s: CampaignState, ctx: TickContext): BattleField {
     ctx.forts.set(key, forts);
     ctx.fuel.set(key, forts.length > 0 ? fuelOf(village) : []);
   }
-  const fuel = ctx.fuel.get(key) ?? [];
+  const fuel = onMap ? (ctx.fuel.get(key) ?? []) : [];
   return {
     grid,
     geo: map.landscape,
@@ -977,10 +1019,18 @@ function battleFieldOf(s: CampaignState, ctx: TickContext): BattleField {
   };
 }
 
+/**
+ * Je cílová ves na mapě cíle? Cíl hlídka (Úloha 12) nikdy – boj bez vsi, i když tam stojí ves
+ * hlídky.
+ */
+function targetOnMap(s: CampaignState, map: CampaignMap): boolean {
+  return s.target.patrol === undefined && map.villageIds.includes(s.target.villageId);
+}
+
 /** Stojící mosty cílové vsi v den `s.day` (`marchBridgesOf`); ves na mapě cíle není – žádné. */
 function targetBridges(s: CampaignState, ctx: TickContext): BattleBridge[] {
   const map = ctx.world.landscapeOf(s.target.cell);
-  if (!map?.villageIds.includes(s.target.villageId)) return [];
+  if (!map || !targetOnMap(s, map)) return [];
   const village = ctx.world.villageAt(s.target.villageId, s.day);
   if (village === null) throw new MissingData([], [s.target.villageId]);
   return marchBridgesOf(village, s.day).map((b) => ({ id: b.id, kind: b.kind, ends: b.ends }));
@@ -994,23 +1044,20 @@ function fuelOf(village: VillageState): Pos[] {
   return (village.logStacks ?? []).filter((x) => x.logs > 0).map((x) => ({ x: x.x, z: x.z }));
 }
 
-/** Výchozí boj: muži tažení na mapě cíle, kteří stojí na nohou, a obránci vsi. */
-function campaignBattle(s: CampaignState, ctx: TickContext, field: BattleField): BattleState {
-  // ves na mapě cíle už není (zanikla, odešla) – nikdo nebrání
-  const onMap = ctx.world.landscapeOf(s.target.cell)?.villageIds.includes(s.target.villageId);
-  const village = onMap ? ctx.world.villageAt(s.target.villageId, s.day) : null;
-  if (onMap && village === null) throw new MissingData([], [s.target.villageId]);
+/**
+ * Muži tažení do boje – kdo stojí na nohou na mapě cíle; šik po skupinách – pět v řadě po 2 m, ať
+ * muži nestojí v jednom bodě; místo, kam boj nevstoupí (hustý les u průseku, voda, sráz, skála),
+ * nahradí nejbližší průchodná buňka téže oblasti jako skupina (`formationSpot`).
+ */
+function battleAttackers(s: CampaignState, field: BattleField): BattleAttacker[] {
   const groups = new Map(s.groups.map((g) => [g.id, g]));
   const attackers = s.members.flatMap((m, member) => {
     const g = groups.get(m.group);
     if (m.status !== 'active' || m.wounded || !g || !sameCell(g.cell, s.target.cell)) return [];
     return [{ member, group: m.group, m, g }];
   });
-  // šik po skupinách – pět v řadě po 2 m, ať muži nestojí v jednom bodě; místo, kam boj nevstoupí
-  // (hustý les u průseku, voda, sráz, skála), nahradí nejbližší průchodná buňka téže oblasti jako
-  // skupina (`formationSpot`)
   const rank = new Map<number, number>();
-  const fighters = attackers.map(({ member, group, m, g }) => {
+  return attackers.map(({ member, group, m, g }) => {
     const k = rank.get(group) ?? 0;
     rank.set(group, k + 1);
     return {
@@ -1028,6 +1075,46 @@ function campaignBattle(s: CampaignState, ctx: TickContext, field: BattleField):
       ),
     };
   });
+}
+
+/** Skupiny tažení do boje – rozkaz, místo držení a způsob prolomení. */
+function battleGroups(s: CampaignState): NewBattle['groups'] {
+  return s.groups.map((g) => ({
+    id: g.id,
+    order: g.order,
+    holdAt: g.holdAt ?? null,
+    ...(g.assault ? { assault: g.assault } : {}),
+  }));
+}
+
+/**
+ * Výchozí boj s hlídkou (patrols.md – Vojsko proti hlídce, bod 4): muži tažení na mapě cíle proti
+ * mužům všech hloučků napadené hlídky (`patrolDefenders` – síla ze stavu domovské vsi). Hlídka,
+ * kterou žádný muž vojska nevidí (odešla z dohledu), boj nezačne – null.
+ */
+function patrolBattle(s: CampaignState, ctx: TickContext, field: BattleField): BattleState | null {
+  const spots = targetPatrolSpots(s, ctx);
+  if (!patrolInSight(s, spots)) return null;
+  const homeId = s.target.patrol!.homeVillageId;
+  const home = ctx.world.villageAt(homeId, s.day);
+  if (home === null) throw new MissingData([], [homeId]);
+  return openBattle({
+    attackers: battleAttackers(s, field),
+    defenders: patrolDefenders(home, spots, s.day),
+    groups: battleGroups(s),
+    commander: indexOf(s, s.commander),
+    deputy: s.deputy ? indexOf(s, s.deputy) : null,
+    liveCommand: s.liveCommand,
+  });
+}
+
+/** Výchozí boj: muži tažení na mapě cíle, kteří stojí na nohou, a obránci vsi. */
+function campaignBattle(s: CampaignState, ctx: TickContext, field: BattleField): BattleState {
+  // ves na mapě cíle už není (zanikla, odešla) – nikdo nebrání
+  const onMap = ctx.world.landscapeOf(s.target.cell)?.villageIds.includes(s.target.villageId);
+  const village = onMap ? ctx.world.villageAt(s.target.villageId, s.day) : null;
+  if (onMap && village === null) throw new MissingData([], [s.target.villageId]);
+  const fighters = battleAttackers(s, field);
   // Ú6.10 / aplikace: muži rodu v jiných vsích hráče (`lineMenElsewhere`) – zatím jen tato ves.
   // Ves se podle postoje rozdělí dřív, než dojde na boj (útěk, útočiště, vzdání – Ú6.9).
   // hosté z ochrany pánem se brání se vsí podle jejího postoje (vassalage.md – Ochrana vojskem);
@@ -1064,12 +1151,7 @@ function campaignBattle(s: CampaignState, ctx: TickContext, field: BattleField):
     attackers: fighters,
     ...(plan ? { shelter: plan.shelter } : {}),
     defenders: plan ? plan.fighters : [],
-    groups: s.groups.map((g) => ({
-      id: g.id,
-      order: g.order,
-      holdAt: g.holdAt ?? null,
-      ...(g.assault ? { assault: g.assault } : {}),
-    })),
+    groups: battleGroups(s),
     commander: indexOf(s, s.commander),
     deputy: s.deputy ? indexOf(s, s.deputy) : null,
     liveCommand: s.liveCommand,
@@ -1292,6 +1374,14 @@ function returnOf(s: CampaignState, villageId: string): CampaignReturn {
 function reportRaid(s: CampaignState, ctx: TickContext, out: TickOut): void {
   const b = s.battle;
   if (!b || b.outcome === 'ongoing' || s.raidDay !== undefined) return;
+  if (s.target.patrol) {
+    // boj s hlídkou (Úloha 12): ztráty výpravě a útok, kterým vzniká válka – bez vsi a kořisti
+    s.raidDay = s.day;
+    const { command, attack } = patrolFightEnd(s, b);
+    (out.journeyCommands ??= []).push(command);
+    (out.attacks ??= []).push(attack);
+    return;
+  }
   const map = ctx.world.landscapeOf(s.target.cell);
   if (map === null) throw new MissingData([{ ...s.target.cell }], []);
   let village: VillageState | null = null;

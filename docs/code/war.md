@@ -418,7 +418,7 @@ Plán 2026-11-03 – rozhodnutí 12; Review bod 5. Čísla ve `WAR.campaign`.
 - **Stav** – `domain/war/campaign-types.ts`: `CampaignState` (JSON; `tick` = poslední spočtený
   takt, `day` = jeho herní den; `phase` `assembling` → `marching` → `raiding` → `returning` → `done`,
   `disbanded` pro rozpad Ú6.12; vůdce `playerId` / `leaderName`, `commander`, `deputy`, `assembly`
-  a `target` (`CampaignVillage` – ves, políčko, bod), `members` (`CampaignMember` – osoba
+  a `target` (`CampaignTarget` – ves, políčko, bod; hlídka `patrol` – Vojsko proti hlídce), `members` (`CampaignMember` – osoba
   `PersonRef`, hráč, muž rodu, kůň, nucený, síla, zdraví, `vigor`, raněný, skupina, `status`),
   `groups` (`CampaignGroup` – rozkaz, políčko a poloha, cíl, `route` = zbývající políčka světa,
   `leg` = úsek po mapě `{ points, meadowM, walkedM }`, `stuckDay` – den uvíznutí, `crossings` –
@@ -1106,6 +1106,42 @@ výchozí návrh Clauda; tempo, rány, šíp a padlí z `WAR.pace`, `WAR.combat`
   lovec proti medvědovi padne, tři muži boj 70 ho složí; vlka boj 40 zabije; kůň padne a jezdec
   bojuje pěšky, vlk koně nezraní; luk 80 trefí jelena víckrát než luk 10, vesničan nestřílí; šíp
   trefí druhého lovce u zvířete; `fightResult`).
+
+## Vojsko proti hlídce (plán 2026-12-05-patrols – Úloha 12a)
+
+patrols.md – Vojsko proti hlídce (návrh Clauda). Doména; vyslání, doručení a web jsou Úlohy 12b
+a 12c.
+
+- **Cíl** – `CampaignState.target` je `CampaignTarget` (`CampaignVillage` + `patrol?`):
+  `CampaignPatrolTarget { key, journeyId, partyId, houseId, homeVillageId }` – bod registru
+  (`patrolKey`), výprava a její skupina (hlídka – boj se týká všech jejích hloučků na mapě cíle),
+  rod hlídky a domovská ves. `villageId` cíle = domovská ves hlídky (`harmless` – hlídka vlastní,
+  pána či vazala → domů), `cell` a `pos` = místo hlídky při vyslání. `targetOnMap` – cíl hlídka
+  nikdy nemá ves na mapě (bojiště bez opevnění, mostů, dříví, objevování a výsledku nájezdu, i když
+  tam ves hlídky stojí); `watchVillages` jí `raid-day` nepošle, `foreign-army` nejde.
+- **Pochod** – `patrolMarch` (fáze `marching` po `moveGroups`): `meetsPatrol` (`patrol-fight.ts`) –
+  registr (`CampaignWorld.patrolsOn` mapy cíle; null → `MissingData` s políčkem) se čte jen, stojí-li
+  skupina s živými muži na mapě cíle; `targetPatrolSpots` = body téže výpravy a skupiny na mapě
+  cíle v pořadí hloučků, `patrolInSight` = poloha skupiny do `sightM` hloučku. Ano → `raiding`
+  (i před dojitím všech skupin – kdo není na mapě cíle, v boji nestojí); všichni došli a hlídku
+  nevidí → `turnBack('arrived')`. Tažení bez cíle hlídka se registru neptá (Rozhodnutí plánu 9).
+- **Boj** – `raidTick` první takt: `patrolBattle` – hlídka odešla z dohledu → null a domů; jinak
+  `openBattle` s muži tažení (`battleAttackers`, `battleGroups` – společné s `campaignBattle`)
+  a muži hlídky `patrolDefenders(home, spots, day)`: lidé `members` hloučků ze stavu domovské vsi
+  (`villageAt(homeVillageId, day)`, null → čeká), zraněný a kdo ve vsi není chybí; síla jako
+  `defenderRoster` (muž rodu `lineManStrength` s lukem, muž 16–44 vesničan, ostatní
+  `defenderOther`), skupina domů = pořadí hloučku, „dům“ = místo hloučku (`defenderPlan` – vodítko
+  `houseGroupM`), `atHouseOnly` ani `lastLine` ne. Dál `battleTick` jako nájezd – padlý muž rodu
+  tažení `line-man-fell`, výsledek `attackers` / `defenders` → domů.
+- **Konec boje** – `reportRaid` u cíle hlídka jen zapíše `raidDay` a `patrolFightEnd`: do
+  `TickOut` / `CampaignStep` jde `journeyCommands` (`CampaignJourneyCommand { journeyId, tick, body:
+army-losses }` – padlí `killed`, ranění ležící obránci, `turnHome` jen při `attackers`) a `attacks`
+  (`CampaignAttack { defenderHouseId, day }` – válka koncem boje jako přepadení, `startWarByAttack`).
+  Obojí i po ústupu (`withdrawn`). Výprava ztráty převezme – `docs/code/journey.md` – Vojsko proti
+  hlídce. `CampaignOutbox` má pro doručení pole `journeyCommands?` a `attacks?` (plní Úloha 12b).
+- **Testy** – `war/__tests__/patrol-campaign.test.ts` (vojsko u hlídky zahájí boj, po boji ztráty
+  a útok, hlídka odešla → domů, tažení bez cíle hlídka se registru neptá, po kouscích = vcelku,
+  `applyArmyCasualty`).
 
 ## Bariéra dopočtu a dny nájezdu (Ú6.7)
 

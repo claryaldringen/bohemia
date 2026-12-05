@@ -304,6 +304,7 @@ describe('body hlídky (Úloha 2)', () => {
         sightM: WAR.sight.openM,
         target: { x: gate.x, z: gate.z },
         settings: TOLL,
+        members: [1, 2],
       },
     ]);
   });
@@ -337,5 +338,65 @@ describe('body hlídky (Úloha 2)', () => {
     const step = stepJourney(guarding, T, [], { ...worldOf(map), villageGone: () => false });
     expect(step.patrols).toBeNull();
     expect(step.waiting).toEqual({ cells: [], villageIds: ['cizi'] });
+  });
+});
+
+describe('ztráty hlídky v boji s vojskem (army-losses – Úloha 12)', () => {
+  /** Skupina lidí 1 a 2 hlídá v A (mýto dovnitř). */
+  function guardingAtA(): JourneyState {
+    return stepJourney(standingAtA(), T, [patrol(T, 1, TOLL)], worldOf()).state;
+  }
+
+  function losses(
+    party: number,
+    fallen: number[],
+    wounded: number[],
+    turnHome: boolean,
+  ): JourneyIntent {
+    return {
+      tick: T + 1,
+      seq: 5,
+      byPlayer: 'p1',
+      body: { kind: 'army-losses', party, fallen, wounded, turnHome },
+    };
+  }
+
+  it('padlý padne, raněný je raněný, ves dostane journey-casualty s by army a pobitá hlídka jde domů', () => {
+    const guarding = guardingAtA();
+    const party = partyOf(guarding, 1).id;
+    const step = stepJourney(guarding, T + 1, [losses(party, [2], [1], true)], worldOf());
+    expect(memberOf(step.state, 2).status).toBe('fallen');
+    expect(memberOf(step.state, 1)).toMatchObject({ status: 'active', wounded: true });
+    expect(partyOf(step.state, 1).phase).toBe('returning');
+    expect(partyOf(step.state, 1).patrol).toBeUndefined();
+    expect(step.patrols).toEqual([]);
+    const casualties = step.villageEvents.filter((e) => e.body.kind === 'journey-casualty');
+    expect(casualties.map((e) => [e.villageId, e.body])).toEqual([
+      [
+        'lhota',
+        { kind: 'journey-casualty', journeyId: 'j1', personId: 1, outcome: 'wounded', by: 'army' },
+      ],
+      [
+        'lhota',
+        { kind: 'journey-casualty', journeyId: 'j1', personId: 2, outcome: 'dead', by: 'army' },
+      ],
+    ]);
+  });
+
+  it('vojsko poražené – hlídka stojí dál a hlídá, padlí padlí', () => {
+    const guarding = guardingAtA();
+    const party = partyOf(guarding, 1).id;
+    const step = stepJourney(guarding, T + 1, [losses(party, [2], [], false)], worldOf());
+    expect(memberOf(step.state, 2).status).toBe('fallen');
+    expect(partyOf(step.state, 1)).toMatchObject({ phase: 'out', patrol: TOLL });
+    expect(step.patrols).toEqual([expect.objectContaining({ pos: A, members: [1] })]);
+  });
+
+  it('padli všichni – hlouček zmizí a výprava skončí', () => {
+    const guarding = guardingAtA();
+    const party = partyOf(guarding, 1).id;
+    const step = stepJourney(guarding, T + 1, [losses(party, [1, 2], [], true)], worldOf());
+    expect(step.state.phase).toBe('done');
+    expect(step.villageEvents.map((e) => e.body.kind)).toContain('away-ends');
   });
 });

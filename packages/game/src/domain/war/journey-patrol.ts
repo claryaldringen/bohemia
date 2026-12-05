@@ -9,8 +9,9 @@ import { WAR } from './rules-war';
 // Body hlídek výpravy (patrols.md – Pravidla 3 a 4; plán 2026-12-05-patrols – Úloha 2, Rozhodnutí
 // plánu 1, 3 a 4): každý stojící hlouček skupiny, která hlídá (`patrolBlocks`) a jejíž hloučky
 // všechny stojí (`arrivedTick`), je jeden bod. Bod nese dohled (`WAR.sight` – v hustém lese pod
-// hlídkou lesní) a cíl směru dovnitř: branku dvorce nejstarší živé vsi mapy (`villageGate` – totéž
-// místo, odkud vyjíždí výprava a tažení), na mapě bez živé vsi střed mapy. Skončená výprava
+// hlídkou lesní), cíl směru dovnitř: branku dvorce nejstarší živé vsi mapy (`villageGate` – totéž
+// místo, odkud vyjíždí výprava a tažení), na mapě bez živé vsi střed mapy, a osoby hloučku
+// (`members` – boj s vojskem, Úloha 12). Skončená výprava
 // a výprava místní mřížky rodu (`localGrid` – její políčko není políčkem světa) nehlídají.
 
 /**
@@ -25,7 +26,8 @@ export function journeyPatrolSpots(s: JourneyState, ctx: TickContext): JourneyPa
       .map((p) => [p.id, p]),
   );
   if (parties.size === 0) return [];
-  const manned = new Set(s.members.filter((m) => m.status === 'active').map((m) => m.group));
+  const active = s.members.filter((m) => m.status === 'active');
+  const manned = new Set(active.map((m) => m.group));
   const targets = new Map<string, Pos>();
   const spots: JourneyPatrolSpot[] = [];
   gatherMissing(
@@ -46,6 +48,7 @@ export function journeyPatrolSpots(s: JourneyState, ctx: TickContext): JourneyPa
         target,
         settings: party.patrol!,
         ...(party.bySteward ? { bySteward: true as const } : {}),
+        members: active.filter((m) => m.group === g.id).map((m) => m.ref.personId),
       });
     },
   );

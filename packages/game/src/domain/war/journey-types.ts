@@ -300,7 +300,9 @@ export type JourneyRecruit = Pick<
  * (`journey-horses.ts`), lov vsi (`hunt` – `startHunt`; běží-li jiný, zahodí se), útok lidí
  * `people` a nových lidí `recruits` na vyhnané zvíře (`strike` – `journey-parties.ts`), nebo
  * nastavení hlídání skupinám lidí `people` (`patrol` – null nebo bez blokování smaže; neplatné se
- * zahodí – plán 2026-12-05-patrols, Úloha 1; `bySteward` – hlídku posílá správce, Úloha 7).
+ * zahodí – plán 2026-12-05-patrols, Úloha 1; `bySteward` – hlídku posílá správce, Úloha 7), nebo
+ * ztráty hlídky v boji s vojskem (`army-losses` – posílá jen tažení, Úloha 12: padlí `fallen`
+ * a ranění `wounded` – id lidí domovské vsi; `turnHome` – skupina `party` jde pak domů).
  */
 export type JourneyCommand =
   | { kind: 'order'; order: JourneyOrder; people?: number[]; recruits?: JourneyRecruit[] }
@@ -309,7 +311,14 @@ export type JourneyCommand =
   | { kind: 'dismount'; people?: number[] }
   | { kind: 'hunt'; start: HuntStart }
   | { kind: 'strike'; people?: number[]; recruits?: JourneyRecruit[] }
-  | { kind: 'patrol'; people?: number[]; settings: PatrolSettings | null; bySteward?: true };
+  | { kind: 'patrol'; people?: number[]; settings: PatrolSettings | null; bySteward?: true }
+  | {
+      kind: 'army-losses';
+      party: number;
+      fallen: number[];
+      wounded: number[];
+      turnHome: boolean;
+    };
 
 /** Tělo záměru – příkaz, nebo starý záměr (rozkaz bez lidí = všem; čte ho `commandOf`). */
 export type JourneyIntentBody = JourneyCommand | JourneyOrder;

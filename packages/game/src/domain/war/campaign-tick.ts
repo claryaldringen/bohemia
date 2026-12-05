@@ -3,7 +3,13 @@ import { villageGate } from '../village/people/departure';
 import type { GridCell } from '../village/people/world-grid';
 import type { VillageState } from '../village/types';
 import type { BattleFort } from './battle';
-import type { CampaignNotice, CampaignState, CampaignWorld } from './campaign-types';
+import type {
+  CampaignAttack,
+  CampaignJourneyCommand,
+  CampaignNotice,
+  CampaignState,
+  CampaignWorld,
+} from './campaign-types';
 import { mapFordsClosed, marchGrid, type MarchGrid, type Pos } from './march-grid';
 import type { Lookout } from './lookouts';
 import type { KnowledgeOut } from './seen';
@@ -47,6 +53,9 @@ export interface TickOut {
   notices: CampaignNotice[];
   /** Znalost mapy pro rod (`JourneyStep.knowledge`, `CampaignStep.knowledge`). */
   knowledge?: KnowledgeOut[];
+  /** Záměry výpravám a útoky z boje s hlídkou (`CampaignStep` – Úloha 12). */
+  journeyCommands?: CampaignJourneyCommand[];
+  attacks?: CampaignAttack[];
 }
 
 /** Mřížky pochodu jednoho volání (políčko a den; napříč voláními `world.grids`). */

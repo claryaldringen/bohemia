@@ -15,6 +15,7 @@ import type { FlightMode } from '../village/types';
 import type { GridCell } from '../village/people/world-grid';
 import type { AlarmOwner, CampaignAlarm } from './alarm-types';
 import type { BattleState } from './battle';
+import type { JourneyCommand } from './journey-types';
 import type { MarchGridMemo, Pos } from './march-grid';
 import type { PatrolPoint } from './patrol-types';
 import type { KnowledgeOut, SeenCell } from './seen';
@@ -95,6 +96,49 @@ export interface CampaignVillage extends CampaignPlace {
   villageId: string;
   /** Jméno vsi do kroniky nájezdu (Ú6.10); u starších stavů chybí. */
   name?: string;
+}
+
+/**
+ * Napadená hlídka (patrols.md – Vojsko proti hlídce; plán 2026-12-05-patrols, Úloha 12): bod
+ * registru, na který hráč ukázal (`key` – `patrolKey`), výprava a její skupina (`partyId` – hlídka;
+ * boj se týká všech jejích hloučků na mapě cíle), rod hlídky (s ním vznikne válka –
+ * `CampaignAttack`) a domovská ves (síla mužů a ztráty).
+ */
+export interface CampaignPatrolTarget {
+  key: string;
+  journeyId: string;
+  partyId: number;
+  houseId: string;
+  homeVillageId: string;
+}
+
+/**
+ * Cíl tažení – ves, nebo hlídka (`patrol`): pak `villageId` = domovská ves hlídky (neškodnost
+ * `harmless`, kronika), `cell` a `pos` = místo hlídky při vyslání. Na mapě cíle tažení hlídka
+ * nebojuje jako ves – bez domů, opevnění, mostů a kořisti, i když tam její ves stojí.
+ */
+export interface CampaignTarget extends CampaignVillage {
+  patrol?: CampaignPatrolTarget;
+}
+
+/**
+ * Záměr tažení výpravě (plán 2026-12-05-patrols, Úloha 12): ztráty hlídky z boje s vojskem
+ * (`army-losses`) – aplikace ho zařadí výpravě `journeyId`; `tick` = takt tažení, kdy boj skončil.
+ */
+export interface CampaignJourneyCommand {
+  journeyId: string;
+  tick: number;
+  body: Extract<JourneyCommand, { kind: 'army-losses' }>;
+}
+
+/**
+ * Útok vojska na rod `defenderHouseId` (patrols.md – Vojsko proti hlídce, bod 3): válka vznikne
+ * koncem boje jako přepadení v den `day` (`startWarByAttack`); běží-li, jen střet. Útočník je rod
+ * tažení.
+ */
+export interface CampaignAttack {
+  defenderHouseId: string;
+  day: number;
 }
 
 /**
@@ -221,7 +265,7 @@ export interface CampaignState {
   commander: PersonRef;
   deputy: PersonRef | null;
   assembly: CampaignVillage;
-  target: CampaignVillage;
+  target: CampaignTarget;
   members: CampaignMember[];
   groups: CampaignGroup[];
   /**
@@ -478,8 +522,8 @@ export interface CampaignWorld {
   villageNameOf?(villageId: string): string | null;
   /**
    * Hlídky na mapě `cell` (body registru – `PatrolRepository.onCells`; plán 2026-12-05-patrols,
-   * Úloha 11): výprava pěšky se u nich rozhodne (`patrolStep`), tažení se neptá (Rozhodnutí plánu
-   * 9). `null` = svět je ještě nenačetl (takt čeká – `MissingData` s políčkem, dopočet je načte);
+   * Úloha 11): výprava pěšky se u nich rozhodne (`patrolStep`); tažení se ptá jen s cílem hlídka
+   * na mapu cíle (`meetsPatrol` – Úloha 12), jinak hlídky nevidí (Rozhodnutí plánu 9). `null` = svět je ještě nenačetl (takt čeká – `MissingData` s políčkem, dopočet je načte);
    * bez dotazu žádné hlídky.
    */
   patrolsOn?(cell: GridCell): readonly PatrolPoint[] | null;
@@ -535,6 +579,10 @@ export interface CampaignOutbox {
     /** Ráz krajiny mapy (`landscapeGist`) – z mapy, kterou bod načetl; starší schránky ho nemají. */
     gist?: CellGist;
   }[];
+  /** Záměry výpravám – ztráty hlídky z boje (Úloha 12); doručení zařadí záměr výpravy. */
+  journeyCommands?: CampaignJourneyCommand[];
+  /** Útoky, kterými vzniká válka (Úloha 12 – boj s hlídkou); `startWarByAttack`. */
+  attacks?: CampaignAttack[];
 }
 
 /** Výsledek `stepCampaign`. */
@@ -548,6 +596,10 @@ export interface CampaignStep {
    * skončí, a stopy všech cizích map na konci tažení; bez vydání chybí.
    */
   knowledge?: KnowledgeOut[];
+  /** Ztráty hlídky z boje pro výpravu (Úloha 12); bez boje s hlídkou chybí. */
+  journeyCommands?: CampaignJourneyCommand[];
+  /** Útoky, kterými vzniká válka (Úloha 12); bez boje s hlídkou chybí. */
+  attacks?: CampaignAttack[];
   /**
    * Takt se zastavil – chybí tyto mapy a vsi, nebo (`presence`, seznamy prázdné) varovaná ves se
    * v posledním spočteném taktu zeptala na přítomnost hráče a tažení čeká na odpověď
