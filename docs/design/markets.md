@@ -487,6 +487,7 @@ výš s datem; níž jsou jen doplňky, které plán potřeboval.
 - [Víno](wine.md) – nové zboží v litrech (kupec veze a shání 180 l, ves shání jen víno na přijímání za celé mince podle tržní ceny).
 - [Sousední vsi](neighbours.md) – kdo je soused, sňatky, řemeslníci na zakázku.
 - [Zlato a klenoty](gold.md) – rýžování, šperkař, mincovna od roku 950.
+- [Pohromy](disasters.md) – Nákazy: karavana mor roznáší a o moru ve vsi ví z doslechu (tržní den tam nedělá, mýto platí dál); zavřená ves nemá kupce ani cizí výpravy; zpráva o moru jde poštou mezi vsemi do 3 map (ve hře od 5. 12. 2026).
 - [Válka](war.md) – zajatci, užití zbroje (později).
 
 ## Nechává se na stavitele
@@ -494,5 +495,4 @@ výš s datem; níž jsou jen doplňky, které plán potřeboval.
 Model ceny (o kolik se posune, meze), oběh mincí mezi vsemi, kterými se dopočítávají zvlášť (schránka vsi), plán cest
 kupců, rozhraní (přehled vsí, panel výpravy, trh), převod stavu, pořadí úloh.
 
-- [Pohromy](disasters.md) – Nákazy: karavana mor roznáší a o moru ve vsi ví z doslechu (tržní den tam nedělá, mýto platí dál); zavřená ves nemá kupce ani cizí výpravy; zpráva o moru jde poštou mezi vsemi do 3 map (ve hře od 5. 12. 2026).
 **Splněno:** plán 4 splnil vše výše (Co se ověří – dvě vsi a kupci, přepočet Vlkova); zbývá jen otevřené jmenované v Rozhodnutích plánu 4. Plán 5 splnil otroky (Co se ověří – dvě vsi, otroci a kupci, přepočet Vlkova); Plán 6 splnil zlato (Co se ověří v [gold.md](gold.md) – dvě vsi, zlato a kupci, přepočet Vlkova; Rozhodnutí plánu 6).
