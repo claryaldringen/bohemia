@@ -1,4 +1,4 @@
-import type { ExpeditionCommand } from '@bohemia/game';
+import { cleanPatrolSettings, validPatrolSettings, type ExpeditionCommand } from '@bohemia/game';
 import { parseJourneyOrder } from './journey-input';
 import { villageIdOf } from './village-input';
 
@@ -23,11 +23,21 @@ function parsePeople(value: unknown): number[] | null {
   return new Set(ids).size === ids.length ? ids : null;
 }
 
-/** Příkaz: Jdi sem (i s mapou `cell`), Přes okraj, Domů, Osedlat, Sesednout, Útok na zvíře; jinak null. */
+/**
+ * Příkaz: Jdi sem (i s mapou `cell`), Přes okraj, Domů, Osedlat, Sesednout, Útok na zvíře,
+ * nastavení hlídky (`patrol` – platné `PatrolSettings` jen s poli tvaru, nebo null); jinak null.
+ */
 function parseCommand(value: unknown): ExpeditionCommand | null {
   if (!isRecord(value)) return null;
   if (value.kind === 'saddle' || value.kind === 'dismount' || value.kind === 'strike') {
     return Object.keys(value).length === 1 ? { kind: value.kind } : null;
+  }
+  if (value.kind === 'patrol') {
+    if (Object.keys(value).length !== 2 || !('settings' in value)) return null;
+    if (value.settings === null) return { kind: 'patrol', settings: null };
+    return validPatrolSettings(value.settings)
+      ? { kind: 'patrol', settings: cleanPatrolSettings(value.settings) }
+      : null;
   }
   if (value.kind === 'go' && 'cell' in value) {
     const { cell, ...rest } = value;
@@ -45,7 +55,8 @@ function parseCommand(value: unknown): ExpeditionCommand | null {
 
 /**
  * `{ villageId, people, command }` – příkaz vybraným lidem vsi. `command` je rozkaz jako
- * u `parseJourneyOrder` (`go` smí mít navíc `cell`), nebo `{ kind: 'saddle' | 'dismount' | 'strike' }`.
+ * u `parseJourneyOrder` (`go` smí mít navíc `cell`), `{ kind: 'saddle' | 'dismount' | 'strike' }`,
+ * nebo `{ kind: 'patrol', settings }` (patrols.md – Co hráč vidí).
  */
 export function parseExpeditionInput(
   raw: unknown,

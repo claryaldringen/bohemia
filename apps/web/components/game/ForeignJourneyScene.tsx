@@ -21,6 +21,7 @@ import { GameView } from './GameView';
 import { LordAwayBadge } from './hud/LordAwayBadge';
 import { ExpeditionButtons } from './hud/ExpeditionButtons';
 import { JourneyCursorNote } from './hud/JourneyCursorNote';
+import { PatrolSection } from './hud/selection/patrol';
 import { Tooltip } from './hud/Tooltip';
 import { journeySceneHook } from './village-game/use-journey-scene';
 import type { ExpeditionOrders } from './village-game/use-expedition-orders';
@@ -234,6 +235,12 @@ export function ForeignJourneyScene({
           <ExpeditionButtons people={orders.buttons} command={orders.command} placement="below" />
         )}
       </div>
+      {/* hlídka vybrané stojící skupiny (patrols.md – Co hráč vidí) i na cizí mapě */}
+      {orders?.patrol && (
+        <div className="hud-panel fixed top-14 left-2 z-30 rounded px-2 py-1.5" data-hud-block>
+          <PatrolSection patrol={orders.patrol} />
+        </div>
+      )}
       {orders && <JourneyCursorNote note={orders.note} />}
     </div>
   );

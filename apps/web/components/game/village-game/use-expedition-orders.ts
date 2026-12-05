@@ -4,15 +4,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   SEAT_CELL,
   inManorArea,
+  patrolBlocks,
   type ExpeditionCommand,
   type ExpeditionView,
   type GridCell,
+  type PatrolSettings,
   type Pos,
 } from '@bohemia/game';
 import { commandExpedition } from '@/app/game/actions/journey';
 import { useExpeditions, type ExpeditionsHandle } from '@/hooks/use-journey';
 import { foreignJourneySelection, watchedJourneyCell } from '@/lib/journey-scene-view';
-import { expeditionPersonState, type ExpeditionPersonState } from '@/lib/expedition-buttons';
+import {
+  expeditionPersonState,
+  patrolPanelState,
+  type ExpeditionPersonState,
+  type PatrolPanel,
+} from '@/lib/expedition-buttons';
 import {
   expeditionReason,
   lordJourneyViewOf,
@@ -22,6 +29,7 @@ import {
 } from '@/lib/journey-view';
 import type { JourneyView } from '@/lib/journey-view';
 import type { ScenePerson } from '@/lib/person-view';
+import type { VillageTollView } from '@/lib/village-view-types';
 import { edgeDirection, orderClick, orderFromClick } from '@/lib/scene/journey-orders';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import { FORBIDDEN_CURSOR, cursorBlocked } from '@/lib/scene/march-cursor';
@@ -91,6 +99,8 @@ export interface ExpeditionOrders {
   buttons: ExpeditionPersonState[];
   /** Příkaz vybraným lidem (Domů, Osedlat, Sesednout…); důvod odmítnutí u `screen` (místo kliknutí). */
   command: (c: ExpeditionCommand, screen?: { x: number; y: number }) => void;
+  /** Panel hlídky vybrané stojící skupiny (patrols.md – Co hráč vidí); jinak null. */
+  patrol: PatrolPanel | null;
 }
 
 /** Vojvoda vsi pro horní lištu: id, jméno a jestli je pryč. */
@@ -100,10 +110,18 @@ export interface LordAway {
   away: boolean;
 }
 
-/** Rozkaz jako vstup server action (`parseExpeditionInput`): plochý rozkaz, nebo saddle / dismount. */
+/**
+ * Rozkaz jako vstup server action (`parseExpeditionInput`): plochý rozkaz, nastavení hlídky, nebo
+ * saddle / dismount / strike.
+ */
 function inputOf(c: ExpeditionCommand): unknown {
-  return c.kind === 'order' ? c.order : { kind: c.kind };
+  if (c.kind === 'order') return c.order;
+  if (c.kind === 'patrol') return { kind: 'patrol', settings: c.settings };
+  return { kind: c.kind };
 }
+
+/** Letos bez mýta – panel hlídky ukáže nuly. */
+const NO_TOLL: VillageTollView = { paid: 0, turned: 0, coins: 0 };
 
 /**
  * Dotazování na výpravy: běží, dokud ves ví o lidech venku (`expeditionsAway`) nebo právě vyjeli
@@ -147,6 +165,7 @@ export function useExpeditionOrders({
   mapSizeM,
   refresh,
   onCommanded,
+  toll = null,
 }: {
   /** Ves scény – domovská ves vybraných lidí doma. */
   villageId: string | null;
@@ -167,6 +186,8 @@ export function useExpeditionOrders({
   refresh: () => void;
   /** Rozkaz vyšel – ves se obnoví (lidé odešli ze vsi). */
   onCommanded?: () => void;
+  /** Letošní mýto vsi scény (`VillageView.toll`) pro panel hlídky jejích lidí. */
+  toll?: VillageTollView | null;
 }): ExpeditionOrders {
   const [bound, bindForeign] = useState<ForeignLordScene | null>(null);
   const foreign = foreignProp ?? bound;
@@ -262,31 +283,41 @@ export function useExpeditionOrders({
   useEffect(() => {
     idsRef.current = ids;
   }, [ids]);
+  // `done` – rozkaz doběhl (true – server ho přijal); vrací, jestli se rozkaz poslal
   const send = useCallback(
-    (c: ExpeditionCommand, screen: { x: number; y: number }): void => {
+    (
+      c: ExpeditionCommand,
+      screen: { x: number; y: number },
+      done?: (ok: boolean) => void,
+    ): boolean => {
       const people = idsRef.current;
       const village = homeRef.current;
-      if (people.length === 0 || village === null || sending.current) return;
+      if (people.length === 0 || village === null || sending.current) return false;
       sending.current = true;
+      let ok = false;
       void commandExpedition({ villageId: village, people, command: inputOf(c) })
         .then((result) => {
           if ('error' in result) {
             showError(result.error, screen);
             return;
           }
+          ok = true;
           onCommanded?.();
           refresh();
         })
         .catch(() => showError('Rozkaz se nepodařilo odeslat.', screen))
         .finally(() => {
           sending.current = false;
+          done?.(ok);
         });
+      return true;
     },
     [showError, onCommanded, refresh],
   );
   const command = useCallback(
-    (c: ExpeditionCommand, screen?: { x: number; y: number }): void =>
-      send(c, screen ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 }),
+    (c: ExpeditionCommand, screen?: { x: number; y: number }): void => {
+      send(c, screen ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    },
     [send],
   );
 
@@ -401,6 +432,50 @@ export function useExpeditionOrders({
     });
   }, [ids, homeViews, home, chosenVillage, persons, homeCell]);
 
+  // Panel hlídky (patrols.md – Co hráč vidí): stojící skupina vybraných lidí. Nastavení platí až
+  // krokem výpravy (worker) – do té doby panel ukáže odeslanou změnu (`pending`), dokud se pohled
+  // ze serveru nezmění nebo server rozkaz neodmítne.
+  const patrolState = useMemo(
+    () => patrolPanelState(partiesOf(homeViews, home), ids),
+    [homeViews, home, ids],
+  );
+  const patrolKey = patrolState ? `${ids.join(',')}|${JSON.stringify(patrolState.settings)}` : null;
+  const [pending, setPending] = useState<{ key: string; settings: PatrolSettings } | null>(null);
+  const [patrolBusy, setPatrolBusy] = useState(false);
+  useEffect(() => {
+    if (pending !== null && pending.key !== patrolKey) setPending(null);
+  }, [pending, patrolKey]);
+  const setPatrol = useCallback(
+    (settings: PatrolSettings, screen: { x: number; y: number }): void => {
+      if (patrolKey === null) return;
+      // bez blokování skupina jen stojí – nastavení se smaže (jádro: `null` i bez blokování)
+      const c: ExpeditionCommand = {
+        kind: 'patrol',
+        settings: patrolBlocks(settings) ? settings : null,
+      };
+      const started = send(c, screen, (ok) => {
+        setPatrolBusy(false);
+        if (!ok) setPending(null);
+      });
+      if (!started) return;
+      setPatrolBusy(true);
+      setPending({ key: patrolKey, settings });
+    },
+    [send, patrolKey],
+  );
+  const patrolToll = home !== null && home === villageId ? (toll ?? NO_TOLL) : null;
+  const patrol = useMemo((): PatrolPanel | null => {
+    if (!patrolState) return null;
+    const shown = pending?.key === patrolKey ? pending.settings : patrolState.settings;
+    return {
+      settings: shown,
+      people: patrolState.people,
+      toll: patrolToll,
+      busy: patrolBusy,
+      set: setPatrol,
+    };
+  }, [patrolState, pending, patrolKey, patrolToll, patrolBusy, setPatrol]);
+
   // Odznak vojvody (D1): stráž konce jako dřív u výjezdu – skupina vojvody z pohledů zmizela
   // (došel domů), ves to ale potvrdí až další den (`away.untilDay`); odznak do té doby nesvítí
   const lordOut = useMemo(
@@ -451,6 +526,7 @@ export function useExpeditionOrders({
     away,
     buttons,
     command,
+    patrol,
     partyOf,
   };
 }

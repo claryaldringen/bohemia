@@ -1,25 +1,30 @@
 import type { ReactElement } from 'react';
 import type { ExpeditionCommand } from '@bohemia/game';
+import type { PatrolPanel } from '@/lib/expedition-buttons';
 import type { SelectionDetails } from '@/lib/selection-details';
 import { formatInteger } from '@/lib/village-format';
 import type { VillageTarget } from '@/lib/scene/village-picking';
 import { ExpeditionButtons } from '../ExpeditionButtons';
 import { Tooltip } from '../Tooltip';
+import { PatrolSection } from './patrol';
 
 /**
  * Panel víc vybraných lidí (expeditions.md – Co hráč vidí): řada portrétů (klik vybere jen toho
- * člověka), meč se součtem síly a tlačítka Osedlat, Sesednout a Domů. Jako v 0 A.D. – ikony,
- * slova jen v popiscích.
+ * člověka), meč se součtem síly a tlačítka Osedlat, Sesednout a Domů; stojí-li jejich skupina,
+ * pod tím panel hlídky (patrols.md – Co hráč vidí). Jako v 0 A.D. – ikony, slova jen v popiscích.
  */
 export function GroupBody({
   details,
   onSelectTarget,
   expeditionCommand,
+  patrol,
 }: {
   details: Extract<SelectionDetails, { kind: 'people' }>;
   onSelectTarget?: ((target: VillageTarget) => void) | undefined;
   expeditionCommand?:
     ((c: ExpeditionCommand, screen?: { x: number; y: number }) => void) | undefined;
+  /** Panel hlídky stojící skupiny (`useExpeditionOrders`); jinak null nebo chybí. */
+  patrol?: PatrolPanel | null | undefined;
 }): ReactElement {
   return (
     <div className="flex min-w-0 flex-col justify-center gap-1.5" data-testid="selection-people">
@@ -57,6 +62,7 @@ export function GroupBody({
           <ExpeditionButtons people={details.states} command={expeditionCommand} />
         )}
       </div>
+      {patrol && <PatrolSection patrol={patrol} />}
     </div>
   );
 }

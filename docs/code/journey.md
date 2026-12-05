@@ -418,6 +418,8 @@ ze zásob vsi, návrat i scéna jsou výprava beze změny.
   jen členům výpravy – `commandParty` s lidmi ze vsi vrátí `recruits` a `musterExpedition` pak
   `nobody` (`verify`; i neplatné nastavení); záměr `{ kind: 'patrol', people, settings }` nese
   nastavení přes `cleanPatrolSettings`. Pohled `PartyView.patrol`.
+- **Rozhraní** (Úloha 8) – panel hlídky stojící skupiny (`PatrolSection`, `patrolPanelState`,
+  `useExpeditionOrders` `patrol`) a letošní mýto vsi `VillageView.toll` – web-ui.md, Panel hlídky.
 - **Čísla** – `ROAD_PATROL` v `rules-war.ts`: `sampleM` 10 (body cesty před a za bodem nejblíž hlídce – směr; Setkání),
   `stewardGuardM` 150 (správce staví hlídače od branky dvorce); dohled z `WAR.sight`.
 - **Testy** – `war/__tests__/journey-patrol.test.ts` (typy, s blokováním nečeká, bez blokování se
@@ -665,8 +667,9 @@ false`, bez stohu sena), zásoby a stohy, cesty a pěšiny (`since`), průběh r
 - **Vstup** `lib/journey-input.ts` – `parseJourneyOrder` (vojvoda);
   **`lib/expedition-input.ts`** – `parseExpeditionInput` → `{ villageId, people, command }`:
   `people` 1–200 nezáporných celých čísel bez duplicit, `command` = rozkaz (`go` smí mít navíc
-  `cell` s celými čísly, `cross`, `home`) nebo `saddle` / `dismount`; vrací `ExpeditionCommand`
-  (rozkaz zabalený do `{ kind: 'order', order }`). Význam ověřují use-casy.
+  `cell` s celými čísly, `cross`, `home`), `saddle` / `dismount` / `strike`, nebo nastavení
+  hlídky `patrol` (`settings` platné jen s poli tvaru, nebo null – web-ui.md, Panel hlídky); vrací
+  `ExpeditionCommand` (rozkaz zabalený do `{ kind: 'order', order }`). Význam ověřují use-casy.
 - **Server actions** `app/game/actions/journey.ts` – **`commandExpedition(input)`** → `{ ok: true }` nebo `{ error }`
   s textem `expeditionReason`. Rozkaz lidem, kteří už jsou ve výpravě, zámek vsi nebere (jen záměr).
 - **Cesta API** `GET /api/journey` (session povinná, `no-store`): bez parametru

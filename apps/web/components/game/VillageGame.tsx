@@ -269,6 +269,7 @@ export function VillageGame({
           },
     homeCell,
     mapSizeM: decoded.size * decoded.cellSizeM,
+    toll: view?.toll ?? null,
     refresh: expeditions.refresh,
     onCommanded: () => {
       markSent();
@@ -461,6 +462,7 @@ export function VillageGame({
                   homeCell,
                 )}
                 expeditionCommand={orders.command}
+                patrol={orders.patrol}
                 alarm={alarmActions}
                 ennoble={{
                   targets: (view?.villages ?? []).filter(

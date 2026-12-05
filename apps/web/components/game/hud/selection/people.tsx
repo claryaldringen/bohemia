@@ -10,9 +10,11 @@ import { BaptizeButton, FaithCross } from '../BaptizeButton';
 import { LodgeActions, MasonBadge, PriestBadge } from '../LodgeButtons';
 import { useRightDenied } from '../rights';
 import type { ExpeditionCommand } from '@bohemia/game';
+import type { PatrolPanel } from '@/lib/expedition-buttons';
 import { ExpeditionButtons } from '../ExpeditionButtons';
 import { Tooltip } from '../Tooltip';
 import { TargetButton, Stat, ROW, Flag } from './parts';
+import { PatrolSection } from './patrol';
 
 /**
  * Portrét z ikon surovin (`public/icons/resources/`): člověk (villagers.md – Výběr postavy) – muž,
@@ -155,11 +157,14 @@ export function PersonBody({
   onInviteLodge,
   onInviteMaster,
   expeditionCommand,
+  patrol,
 }: {
   details: Extract<SelectionDetails, { kind: 'person' }>;
   /** Příkaz vybranému člověku – tlačítka Osedlat, Sesednout a Domů (`useExpeditionOrders`). */
   expeditionCommand?:
     ((c: ExpeditionCommand, screen?: { x: number; y: number }) => void) | undefined;
+  /** Panel hlídky jeho stojící skupiny (`useExpeditionOrders`); jinak null nebo chybí. */
+  patrol?: PatrolPanel | null | undefined;
   onSelectTarget?: ((target: VillageTarget) => void) | undefined;
   ennoble?: EnnobleActions | undefined;
   /** Křest vojvody (server action) – vrací důvod odmítnutí, nebo null. */
@@ -286,6 +291,7 @@ export function PersonBody({
       {expeditionCommand && details.expedition && (
         <ExpeditionButtons people={[details.expedition]} command={expeditionCommand} />
       )}
+      {patrol && <PatrolSection patrol={patrol} />}
     </div>
   );
 }

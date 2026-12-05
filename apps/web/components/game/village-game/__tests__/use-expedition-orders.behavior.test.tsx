@@ -347,3 +347,70 @@ describe('useExpeditionOrders – kurzor nad místem, kam se nedá dojít', () =
     expect(home.mode()?.hover({ x: 102, z: 97 }, { x: 1, y: 1 })).toBe('');
   });
 });
+
+describe('useExpeditionOrders – panel hlídky (patrols.md – Co hráč vidí)', () => {
+  const blocked = { blocked: true, feeCoins: 2, ownPass: true };
+  const open = { blocked: false, feeCoins: 0, ownPass: true };
+
+  it('stojící skupina: panel s volnými směry a počtem lidí celé skupiny', () => {
+    mount({ kind: 'person', id: 7 }, [person(7, 30)], { views: [expedition('v1', 'j1', [7, 8])] });
+    expect(latest?.patrol?.settings).toEqual({ inward: open, outward: open });
+    expect(latest?.patrol?.people).toBe(2);
+    expect(latest?.patrol?.toll).toEqual({ paid: 0, turned: 0, coins: 0 });
+  });
+
+  it('jedoucí skupina, skupina bez vojvody a člověk doma panel nemají', () => {
+    const view = expedition('v1', 'j1', [7]);
+    const party = view.parties[0]!;
+    const moving = {
+      ...view,
+      parties: [{ ...party, groups: [{ ...party.groups[0]!, arrived: false }] }],
+    };
+    mount({ kind: 'person', id: 7 }, [person(7, 30)], { views: [moving] });
+    expect(latest?.patrol).toBeNull();
+    const lost = { ...view, parties: [{ ...party, controllable: false }] };
+    mount({ kind: 'person', id: 7 }, [person(7, 30)], { views: [lost] });
+    expect(latest?.patrol).toBeNull();
+    mount({ kind: 'people', ids: [7, 9] }, [person(7, 30), person(9, 30)], { views: [view] });
+    expect(latest?.patrol).toBeNull();
+  });
+
+  it('změna pošle příkaz patrol a panel ji ukáže hned; bez blokování pošle null', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    mount({ kind: 'person', id: 7 }, [person(7, 30)], { views: [expedition('v1', 'j1', [7])] });
+    const next = { inward: blocked, outward: open };
+    await act(async () => latest?.patrol?.set(next, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenLastCalledWith({
+      villageId: 'v1',
+      people: [7],
+      command: { kind: 'patrol', settings: next },
+    });
+    expect(latest?.patrol?.settings).toEqual(next);
+    await act(async () => latest?.patrol?.set({ inward: open, outward: open }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenLastCalledWith(
+      expect.objectContaining({ command: { kind: 'patrol', settings: null } }),
+    );
+  });
+
+  it('odmítnutí serverem vrátí panel na nastavení ze serveru', async () => {
+    commandExpedition.mockResolvedValue({ error: 'Je pryč.' });
+    mount({ kind: 'person', id: 7 }, [person(7, 30)], { views: [expedition('v1', 'j1', [7])] });
+    await act(async () => latest?.patrol?.set({ inward: blocked, outward: open }, { x: 5, y: 6 }));
+    await flush();
+    expect(latest?.patrol?.settings.inward).toEqual(open);
+    expect(latest?.patrol?.busy).toBe(false);
+    expect(latest?.note).toEqual({ text: 'Je pryč.', tone: 'error', screen: { x: 5, y: 6 } });
+  });
+
+  it('nastavení ze serveru (PartyView.patrol) a lidé jiné vsi bez mýta vsi scény', () => {
+    const view = expedition('v2', 'j2', [7]);
+    const party = { ...view.parties[0]!, patrol: { inward: blocked, outward: open } };
+    mount({ kind: 'person', id: 7, villageId: 'v2' }, [person(7, 30)], {
+      views: [{ ...view, parties: [party] }],
+    });
+    expect(latest?.patrol?.settings.inward).toEqual(blocked);
+    expect(latest?.patrol?.toll).toBeNull();
+  });
+});

@@ -839,6 +839,11 @@ export interface VillageView {
    */
   closed?: { by: 'lord' | 'steward' };
   /**
+   * Letošní mýto vsi (patrols.md – Co hráč vidí; `VillageState.toll` letošního roku) – panel
+   * hlídky; letos nic nevybrala ani nikoho neotočila – chybí.
+   */
+  toll?: VillageTollView;
+  /**
    * Zprávy o moru v cizích vsích do několika map (disasters.md – Mor; jen jméno a vzdálenost
    * v mapách, nikdy seed ani den začátku); bez zpráv chybí.
    */
@@ -1257,4 +1262,11 @@ export interface DepartingSon {
   cart: CartKind | null;
   /** Syn si vezme jezdeckého koně. */
   horse: boolean;
+}
+
+/** Letošní mýto vsi (`VillageView.toll`): zaplatili, otočili se a vybráno mincí. */
+export interface VillageTollView {
+  paid: number;
+  turned: number;
+  coins: number;
 }

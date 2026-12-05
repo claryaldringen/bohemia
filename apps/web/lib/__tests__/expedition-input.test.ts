@@ -65,4 +65,23 @@ describe('parseExpeditionInput', () => {
     expect(parseExpeditionInput({ ...(input() as object), extra: 1 })).toBeNull();
     expect(parseExpeditionInput(null)).toBeNull();
   });
+
+  it('nastavení hlídky: platné jen s poli tvaru, null smaže, neplatné a pole navíc ne', () => {
+    const dir = { blocked: true, feeCoins: 3, ownPass: false };
+    const open = { blocked: false, feeCoins: 0, ownPass: true };
+    const command = (settings: unknown): unknown =>
+      parseExpeditionInput(input({ command: { kind: 'patrol', settings } }))?.command ?? null;
+    expect(command({ inward: { ...dir, x: 1 }, outward: open, y: 2 })).toEqual({
+      kind: 'patrol',
+      settings: { inward: dir, outward: open },
+    });
+    expect(command(null)).toEqual({ kind: 'patrol', settings: null });
+    expect(command({ inward: { ...dir, feeCoins: -1 }, outward: open })).toBeNull();
+    expect(command({ inward: { ...dir, feeCoins: 1.5 }, outward: open })).toBeNull();
+    expect(command({ inward: dir })).toBeNull();
+    expect(parseExpeditionInput(input({ command: { kind: 'patrol' } }))).toBeNull();
+    expect(
+      parseExpeditionInput(input({ command: { kind: 'patrol', settings: null, x: 1 } })),
+    ).toBeNull();
+  });
 });
