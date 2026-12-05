@@ -124,6 +124,7 @@ function retargetQuarry(state: VillageState, from: number, to: number): void {
     if (c.quarryOutcrop === from) c.quarryOutcrop = to;
     if (c.fortStone?.outcropId === from) c.fortStone.outcropId = to;
     if (c.church?.quarryId === from) c.church = { ...c.church, quarryId: to };
+    if (c.stoneBridge?.quarryId === from) c.stoneBridge = { ...c.stoneBridge, quarryId: to };
   }
 }
 
@@ -131,7 +132,8 @@ function retargetQuarry(state: VillageState, from: number, to: number): void {
 function forgetStoneCarts(state: VillageState, outcropId: number): void {
   for (const c of state.constructions) {
     if (c.stoneCart === undefined) continue;
-    const from = c.church?.quarryId ?? c.fortStone?.outcropId ?? c.quarryOutcrop;
+    const from =
+      c.church?.quarryId ?? c.stoneBridge?.quarryId ?? c.fortStone?.outcropId ?? c.quarryOutcrop;
     if (from === outcropId) delete c.stoneCart;
   }
 }

@@ -26,6 +26,7 @@ import {
 } from '../rules';
 import {
   MANOR_STAYS,
+  STONE_BRIDGE_STAYS,
   STRUCTURE_MISSING,
   beginDisuse,
   disuseBlock,
@@ -167,8 +168,10 @@ export function demolitionBlock(
   if (!target) return STRUCTURE_MISSING;
   if (demolitionOf(state, ref)) return ALREADY_DEMOLISHING;
   if (isManorTarget(state, target)) return MANOR_STAYS;
-  // most se neopouští – strhne se rovnou, i hotový (bridges.md)
-  if (target.structure === 'bridge') return null;
+  // most se neopouští – strhne se rovnou, i hotový; kamenný jen povodeň (bridges.md – Kdo smí
+  // most zničit)
+  if (target.structure === 'bridge')
+    return target.item.kind === 'stone' ? STONE_BRIDGE_STAYS : null;
   // hřbitov zbourá (zaorá) jen pokřtěný rod, a to plný nebo nepoužívaný (christianity.md)
   if (target.structure === 'cemetery') {
     return cemeteryMayGo(state, target.item, day) ? null : CEMETERY_IN_USE;

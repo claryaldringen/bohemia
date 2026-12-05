@@ -24,6 +24,7 @@ import { trailFordsBridged } from '../../trade/trail-crossing';
 import type { VillageState } from '../../types';
 import { bridgeFootprint } from '../bridge-footprint';
 import { standingBridges, villageBridges } from '../bridge';
+import { STONE_BRIDGE_NO_LODGE } from '../stone-bridge';
 
 // Stavba a stržení dřevěného mostu (bridges.md; plán Mosty, mýto a karavany – Úloha 10) jako stavba
 // mola: novinka předem, klády předem, rozestavěný most zabírá půdorys, dostavěný je v `bridges`.
@@ -113,12 +114,12 @@ describe('applyBuildIntent – dřevěný most', () => {
     expect(second).toEqual({ ok: false, reason: 'Překrývá se s mostem.' });
   });
 
-  it('kamenný most zatím nejde postavit', () => {
+  it('kamenný most bez stavební huti nejde postavit (stone-bridge.test.ts)', () => {
     const state = settled();
     state.discoveries = { woodenBridge: 800, stoneBridge: 1130 };
     state.lastDay = dayIndexOf({ year: 1131, month: 1, day: 1 });
     const result = apply(state, { kind: 'bridge', bridge: 'stone', ...click(), turnDeg: 0 });
-    expect(result.ok).toBe(false);
+    expect(result).toEqual({ ok: false, reason: STONE_BRIDGE_NO_LODGE });
   });
 
   it('po práci stavby je most hotový v `bridges`; rozestavěný nic nepřevede', () => {

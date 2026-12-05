@@ -59,6 +59,8 @@ export const NOT_DISUSED = 'Stavba se používá.';
 const CEMETERY_STAYS = 'Hřbitov opustit nejde – hroby zůstávají.';
 /** Most se neopouští – jen se strhne (bridges.md). */
 const BRIDGE_STAYS = 'Most opustit nejde – jen strhnout.';
+/** Kamenný most se nestrhne – zničí ho jen povodeň (bridges.md – Kdo smí most zničit). */
+export const STONE_BRIDGE_STAYS = 'Kamenný most strhnout nejde.';
 
 export type Target =
   | { structure: 'dwelling'; item: Dwelling }

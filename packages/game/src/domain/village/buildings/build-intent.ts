@@ -39,6 +39,7 @@ import { vineyardPartsFromCells } from '../placement/placement-vineyard';
 import { vineyardYearReason } from './vineyard-year';
 import { bridgeYearReason } from './bridge-year';
 import { bridgeCosts } from '../bridges/bridge';
+import { startStoneBridge, stoneBridgeStartProblem } from '../bridges/stone-bridge';
 import {
   BRIDGE_ONLY_OVER_WATER,
   bridgeSpanAt,
@@ -838,13 +839,12 @@ function buildPier(
   }
 }
 
-/** Důvod odmítnutí kamenného mostu, dokud ho ves neumí stavět (Úloha 14). */
-export const STONE_BRIDGE_NOT_BUILDABLE = 'Kamenný most zatím nejde postavit.';
-
 /**
- * Dřevěný most (bridges.md): jen od novinky `woodenBridge`, ves musí mít klády předem. Osu a konce
- * dá `bridgeSpanAt` z kliku a natočení, místo ověří `checkBridgePlacement`; stavba vyhradí
- * nejbližší dospělé stromy a překážky pod pásem mostu osadníci odstraní.
+ * Most (bridges.md): jen od novinky druhu (`woodenBridge`, `stoneBridge`). Dřevěný potřebuje klády
+ * předem; kamenný se staví jako kostel – bez ceny předem, jen se stavbyvedoucím huti a lomem
+ * (`stoneBridgeStartProblem`). Osu a konce dá `bridgeSpanAt` z kliku a natočení, místo ověří
+ * `checkBridgePlacement`; stavba vyhradí nejbližší dospělé stromy a překážky pod pásem mostu
+ * osadníci odstraní.
  */
 function buildBridge(
   state: VillageState,
@@ -856,10 +856,22 @@ function buildBridge(
 ): BuildResult {
   const year = bridgeYearReason(intent.bridge, day, state);
   if (year) return { ok: false, reason: year };
-  if (intent.bridge !== 'wood') return { ok: false, reason: STONE_BRIDGE_NOT_BUILDABLE };
+  const lodge = intent.bridge === 'stone' ? stoneBridgeStartProblem(state) : null;
+  if (lodge) return { ok: false, reason: lodge };
   const span = bridgeSpanAt(landscape, intent.x, intent.z, intent.turnDeg);
   if (!span) return { ok: false, reason: BRIDGE_ONLY_OVER_WATER };
   const site = { kind: intent.bridge, ends: span.ends };
+  if (intent.bridge === 'stone') {
+    const check = checkBridgePlacement(landscape, place(), span, obstacles);
+    if (!check.ok) return { ok: false, reason: check.reason ?? 'Sem most nepatří.' };
+    return startStoneBridge(state, day, landscape, obstacles, site, {
+      obstacleCost: check.obstacleCost,
+      obstacleIds: check.obstacleIds,
+      clearedTrees: check.clearedTrees,
+      takenLand: check.takenLand,
+      walk: villageRoadWalk(state, landscape),
+    });
+  }
   const { affordable, missing } = buildAffordability(state, 'bridge', obstacles, bridgeCosts(site));
   if (!affordable) return { ok: false, reason: missing.wood ? NO_WOOD : CANNOT_AFFORD };
   const check = checkBridgePlacement(landscape, place(), span, obstacles);

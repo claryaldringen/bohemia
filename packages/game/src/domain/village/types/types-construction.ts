@@ -5,7 +5,7 @@ import type { BoatReach, LogBoatReach, StoredBoatDrive } from './types-boats';
 import type { BridgeSite } from './types-bridges';
 import type { ChronicleFortGate } from './types-chronicle';
 import type { Craft } from './types-crafts';
-import type { ChurchSite } from './types-masonry';
+import type { ChurchSite, MasonrySite } from './types-masonry';
 import type { FortBuildWork, FortSegmentWork } from '../fortification/types';
 import type { WallKind } from './types-fortifications';
 import type { AbandonedStructure, Crop, UsableStructure } from './types-land';
@@ -267,6 +267,11 @@ export interface Construction {
   church?: ChurchSite;
   /** Most (bridges.md); jen u stavby `bridge`. */
   bridge?: BridgeSite;
+  /**
+   * Staveniště huti kamenného mostu (bridges.md – kamenný most se staví jako kostel); jen u stavby
+   * `bridge` druhu `stone`.
+   */
+  stoneBridge?: MasonrySite;
 }
 /**
  * Oprava stavby (abandonment.md – Oprava): druh a id stavby (modla a svatyně – id stavby,

@@ -101,8 +101,9 @@ function dropSite(next: VillageState, c: Construction): void {
   } else if (c.kind === 'fortification') {
     // hotové úseky stojí, nehotové zmizí (fortifications.md – Cena a stavba)
     dropFortificationWork(next, c);
-  } else if (c.kind === 'church') {
-    // nezazděný kámen staveniště se složí na hromadu (churches.md – Stavba; návrh Clauda)
+  } else if (c.kind === 'church' || c.stoneBridge) {
+    // nezazděný kámen staveniště se složí na hromadu (churches.md – Stavba; kamenný most jako
+    // kostel – bridges.md; návrh Clauda)
     returnChurchStone(next, c);
   }
 }

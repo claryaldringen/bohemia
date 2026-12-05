@@ -31,15 +31,25 @@ import {
 import { type Walk } from '../paths/walking';
 import { ROTATION_STEP } from '../placement/square-grid';
 import { ageYears, isAdult } from '../people/people';
-import { CHURCH, CHURCH_WORK_CRAFT, LIME, LODGE, MASON_CRAFTS } from '../rules';
+import {
+  CHURCH,
+  CHURCH_WORK_CRAFT,
+  LIME,
+  LODGE,
+  MASON_CRAFTS,
+  bridgeLengthM,
+  stoneBridgeCost,
+} from '../rules';
 import type {
   Church,
+  ChurchCost,
   ChurchDims,
   ChurchSite,
   ChurchType,
   ChurchWork,
   Construction,
   MasonCraft,
+  MasonrySite,
   Person,
   Position,
   VillageState,
@@ -110,9 +120,36 @@ export function playerChurchStartProblem(
   return churchStartProblem(state, type);
 }
 
+// --- zděná stavba huti ----------------------------------------------------------------------
+
+/**
+ * Zděná stavba huti na staveništi – stav staveniště a cena (kostel – `churchCost`; kamenný most –
+ * `stoneBridgeCost`, bridges.md: „kamenný most se staví jako kostel“). Práce dne, pec, materiál
+ * a zkušenost pomocníků jsou pro obě stavby tytéž.
+ */
+export interface MasonryJob {
+  readonly site: MasonrySite;
+  readonly cost: ChurchCost;
+}
+
+/** Zděná stavba huti `c` (kostel, kamenný most); jiná stavba null. */
+export function masonryJobOf(
+  c: Pick<Construction, 'church' | 'stoneBridge' | 'bridge'>,
+): MasonryJob | null {
+  if (c.church) return churchJob(c.church);
+  if (c.stoneBridge && c.bridge) {
+    return { site: c.stoneBridge, cost: stoneBridgeCost(bridgeLengthM(c.bridge.ends)) };
+  }
+  return null;
+}
+
+function churchJob(site: ChurchSite): MasonryJob {
+  return { site, cost: churchCost(site.type, site.dims) };
+}
+
 // --- součty stavby --------------------------------------------------------------------------
 
-/** Součty staveniště z ceny kostela a vzdálenosti lomu (čd, m³, t). */
+/** Součty staveniště z ceny stavby a vzdálenosti lomu (čd, m³, t). */
 interface ChurchTotals {
   readonly work: Readonly<Record<ChurchWork, number>>;
   readonly masonryM3: number;
@@ -121,19 +158,19 @@ interface ChurchTotals {
   readonly stoneM3: number;
   readonly limeT: number;
   readonly limestoneT: number;
+  readonly sandM3: number;
 }
 
-/** Kolik kamene a vápence (m³) se pro kostel láme – kámen bez toho z hromad, vápenec celý. */
-function quarriedM3Of(site: Pick<ChurchSite, 'type' | 'dims' | 'stoneFromPileM3'>): number {
-  const cost = churchCost(site.type, site.dims);
+/** Kolik kamene a vápence (m³) se pro stavbu láme – kámen bez toho z hromad, vápenec celý. */
+function quarriedM3Of(site: Pick<MasonrySite, 'stoneFromPileM3'>, cost: ChurchCost): number {
   return Math.max(0, cost.stoneM3 - site.stoneFromPileM3) + cost.limestoneT / LIME.limestoneTPerM3;
 }
 
-function churchTotals(site: ChurchSite): ChurchTotals {
-  const cost = churchCost(site.type, site.dims);
+function churchTotals(job: MasonryJob): ChurchTotals {
+  const { site, cost } = job;
   const w = CHURCH.work;
   const wallsM3 = cost.work.walls / (w.wallsManDaysPerM3 + w.dressingManDaysPerM3);
-  const quarriedM3 = quarriedM3Of(site);
+  const quarriedM3 = quarriedM3Of(site, cost);
   return {
     // lámání a nošení podle vzdálenosti lomu (cena kostela ji nezná)
     work: {
@@ -146,6 +183,7 @@ function churchTotals(site: ChurchSite): ChurchTotals {
     stoneM3: cost.stoneM3,
     limeT: cost.limeT,
     limestoneT: cost.limestoneT,
+    sandM3: cost.sandM3,
   };
 }
 
@@ -163,13 +201,13 @@ export interface ChurchMaterials {
 }
 
 function materialsOf(
-  site: ChurchSite,
+  site: MasonrySite,
   totals: ChurchTotals,
-  done: ChurchSite['done'],
+  done: MasonrySite['done'],
 ): ChurchMaterials {
   const q = share(done.quarry, totals.work.quarry);
   const pile = Math.min(site.stoneFromPileM3, totals.stoneM3);
-  const sand = churchCost(site.type, site.dims).sandM3;
+  const sand = totals.sandM3;
   return {
     stoneM3: pile + q * (totals.stoneM3 - pile),
     limestoneT: q * totals.limestoneT,
@@ -183,7 +221,12 @@ function materialsOf(
 
 /** Dodaný a zazděný materiál staveniště (pro panel kostela). */
 export function churchMaterials(site: ChurchSite): ChurchMaterials {
-  return materialsOf(site, churchTotals(site), site.done);
+  return masonryMaterials(churchJob(site));
+}
+
+/** Dodaný a zazděný materiál zděné stavby huti (kostel, kamenný most). */
+export function masonryMaterials(job: MasonryJob): ChurchMaterials {
+  return materialsOf(job.site, churchTotals(job), job.site.done);
 }
 
 /**
@@ -191,7 +234,13 @@ export function churchMaterials(site: ChurchSite): ChurchMaterials {
  * lomu, pálení vápna i se stavbou pece.
  */
 export function churchWorkProgress(site: ChurchSite): Record<ChurchWork, number> {
-  const { work } = churchTotals(site);
+  return masonryWorkProgress(churchJob(site));
+}
+
+/** Postup zděné stavby huti 0–1 po druzích práce (kostel, kamenný most). */
+export function masonryWorkProgress(job: MasonryJob): Record<ChurchWork, number> {
+  const { site } = job;
+  const { work } = churchTotals(job);
   const out = {} as Record<ChurchWork, number>;
   for (const kind of Object.keys(work) as ChurchWork[])
     out[kind] = share(site.done[kind], work[kind]);
@@ -205,7 +254,7 @@ export function churchProgress(site: ChurchSite): {
   roof: number;
   decor: number;
 } {
-  const { work } = churchTotals(site);
+  const { work } = churchTotals(churchJob(site));
   return {
     foundation: share(site.done.foundation, work.foundation),
     walls: share(site.done.walls, work.walls),
@@ -214,9 +263,9 @@ export function churchProgress(site: ChurchSite): {
   };
 }
 
-/** Celková práce kostela (čd) bez přípravy staveniště – výzdoba i bez štukatéra. */
-function stagesTotal(site: ChurchSite): number {
-  const { work } = churchTotals(site);
+/** Celková práce zděné stavby (čd) bez přípravy staveniště – výzdoba i bez štukatéra. */
+export function masonryStagesTotal(job: MasonryJob): number {
+  const { work } = churchTotals(job);
   return Object.values(work).reduce((sum, w) => sum + w, 0);
 }
 
@@ -242,7 +291,12 @@ export interface ChurchWorkResult {
 
 /** Kolik lámání kostelu zbývá (čd postupu – lámání a nošení kamene a vápence). */
 export function churchQuarryLeft(site: ChurchSite): number {
-  return Math.max(0, churchTotals(site).work.quarry - (site.done.quarry ?? 0));
+  return masonryQuarryLeft(churchJob(site));
+}
+
+/** Kolik lámání zděné stavbě huti zbývá (kostel, kamenný most – plán vozu s kamenem). */
+export function masonryQuarryLeft(job: MasonryJob): number {
+  return Math.max(0, churchTotals(job).work.quarry - (job.site.done.quarry ?? 0));
 }
 
 /**
@@ -255,7 +309,7 @@ export function churchQuarryLeft(site: ChurchSite): number {
  * a vůz) stojí lámání méně práce (`stoneCartLabor`).
  */
 function allocate(
-  site: ChurchSite,
+  job: MasonryJob,
   masters: ReadonlySet<MasonCraft>,
   day: number,
   budget: number,
@@ -264,7 +318,8 @@ function allocate(
 ): ChurchWorkResult {
   const byWork: Partial<Record<ChurchWork, number>> = {};
   if (!masters.has('builder') || !(budget > 0)) return { used: 0, byWork };
-  const totals = churchTotals(site);
+  const { site } = job;
+  const totals = churchTotals(job);
   const { work } = totals;
   const done = { ...site.done };
   let kilnDone = site.kilnDone;
@@ -331,11 +386,10 @@ function allocate(
   // 5. základy a zdi – jen v sezóně, zdivo nejvýš podle dodaného materiálu
   if (season && masters.has(CHURCH_WORK_CRAFT.walls)) {
     const m = materialsOf(site, totals, done);
-    const cost = churchCost(site.type, site.dims);
     const cap = Math.min(
       share(m.stoneM3, totals.stoneM3),
       share(m.limeT, totals.limeT),
-      share(m.sandM3, cost.sandM3),
+      share(m.sandM3, totals.sandM3),
     );
     let allowM3 = cap * totals.masonryM3 - m.builtM3;
     const fRate = totals.foundationM3 > EPS ? work.foundation / totals.foundationM3 : 0;
@@ -366,15 +420,16 @@ function allocate(
 }
 
 /**
- * Ráno staveniště kostelů (mutuje): vypálená dávka přibude k vápnu a dávka, která čeká naložená,
- * jde v sezóně do volné pece. Pálení běží dál i mimo sezónu a i v den bez práce na kostele –
- * výsledek nezávisí na tom, kolik práce stavba ten den dostala.
+ * Ráno staveniště zděných staveb huti – kostelů a kamenných mostů (mutuje): vypálená dávka přibude
+ * k vápnu a dávka, která čeká naložená, jde v sezóně do volné pece. Pálení běží dál i mimo sezónu
+ * a i v den bez práce na stavbě – výsledek nezávisí na tom, kolik práce stavba ten den dostala.
  */
 export function churchMorning(state: VillageState, day: number): void {
   const masters = mastersPresent(state);
   for (const c of state.constructions) {
-    const site = c.church;
-    if (!site) continue;
+    const job = masonryJobOf(c);
+    if (!job) continue;
+    const { site } = job;
     if (site.burnUntilDay !== undefined && day >= site.burnUntilDay) {
       site.limeT += site.burnT ?? 0;
       delete site.burnT;
@@ -382,7 +437,7 @@ export function churchMorning(state: VillageState, day: number): void {
     }
     if (site.burnT !== undefined || !churchSeason(day)) continue;
     if (!masters.has(CHURCH_WORK_CRAFT.lime)) continue;
-    const batch = Math.min(LIME.kilnBatchLimeT, churchTotals(site).limeT - site.limeT);
+    const batch = Math.min(LIME.kilnBatchLimeT, job.cost.limeT - site.limeT);
     const loading = (site.done.lime ?? 0) - site.kilnDone - site.limeT * LIME.manDaysPerLimeT;
     if (batch > EPS && loading >= batch * LIME.manDaysPerLimeT - EPS) {
       site.burnT = batch;
@@ -392,8 +447,8 @@ export function churchMorning(state: VillageState, day: number): void {
 }
 
 /**
- * Kolik práce kostel dnes vezme: zbytek přípravy staveniště a co stihnou mistři, kteří jsou ve vsi
- * (s vozem s kamenem `cart` lámání levněji).
+ * Kolik práce zděná stavba huti (kostel, kamenný most) dnes vezme: zbytek přípravy staveniště a co
+ * stihnou mistři, kteří jsou ve vsi (s vozem s kamenem `cart` lámání levněji).
  */
 export function churchNeedToday(
   state: VillageState,
@@ -401,18 +456,19 @@ export function churchNeedToday(
   day: number,
   cart?: StoneCart,
 ): number {
-  const site = c.church;
-  if (!site) return 0;
+  const job = masonryJobOf(c);
+  if (!job) return 0;
   const masters = mastersPresent(state);
   if (!masters.has('builder')) return 0;
-  const prep = Math.max(0, site.prepManDays - c.done);
-  return prep + allocate(site, masters, day, Infinity, false, cart).used;
+  const prep = Math.max(0, job.site.prepManDays - c.done);
+  return prep + allocate(job, masters, day, Infinity, false, cart).used;
 }
 
 /**
- * Vloží `manDays` čd do kostela (mutuje): napřed příprava staveniště (kácení dřeva – `fellAsWorked`
- * volá `invest`, a překážky), pak práce mistrů (`allocate`, s vozem s kamenem `cart`). Vrátí, kolik
- * šlo do kterého druhu; `c.done` roste o postup (s vozem víc než o práci).
+ * Vloží `manDays` čd do zděné stavby huti – kostela nebo kamenného mostu (mutuje): napřed příprava
+ * staveniště (kácení dřeva – `fellAsWorked` volá `invest`, překážky, u mostu skruž), pak práce
+ * mistrů (`allocate`, s vozem s kamenem `cart`). Vrátí, kolik šlo do kterého druhu; `c.done` roste
+ * o postup (s vozem víc než o práci).
  */
 export function churchWorkDay(
   state: VillageState,
@@ -421,14 +477,14 @@ export function churchWorkDay(
   day: number,
   cart?: StoneCart,
 ): ChurchWorkResult {
-  const site = c.church;
-  if (!site) return { used: 0, byWork: {} };
+  const job = masonryJobOf(c);
+  if (!job) return { used: 0, byWork: {} };
   const masters = mastersPresent(state);
   if (!masters.has('builder')) return { used: 0, byWork: {} };
-  const prep = Math.min(manDays, Math.max(0, site.prepManDays - c.done));
+  const prep = Math.min(manDays, Math.max(0, job.site.prepManDays - c.done));
   c.done += prep;
-  if (c.done < site.prepManDays - EPS) return { used: prep, byWork: {} };
-  const r = allocate(site, masters, day, manDays - prep, true, cart);
+  if (c.done < job.site.prepManDays - EPS) return { used: prep, byWork: {} };
+  const r = allocate(job, masters, day, manDays - prep, true, cart);
   c.done = Math.min(c.cost, c.done + r.used + (r.bonus ?? 0));
   return { ...r, used: prep + r.used };
 }
@@ -438,9 +494,15 @@ export function churchWorkDay(
  * práce, jehož práce ještě zbývá a mistr chybí; jinak null. Zima a čekání na pálení nejsou důvod.
  */
 export function churchBlocked(state: VillageState, site: ChurchSite): MasonCraft | null {
+  return masonryBlocked(state, churchJob(site));
+}
+
+/** Proč zděná stavba huti stojí (kostel, kamenný most) – jako `churchBlocked`. */
+export function masonryBlocked(state: VillageState, job: MasonryJob): MasonCraft | null {
+  const { site } = job;
   const masters = mastersPresent(state);
   if (!masters.has('builder')) return 'builder';
-  const { work } = churchTotals(site);
+  const { work } = churchTotals(job);
   const order: readonly ChurchWork[] = [
     'quarry',
     'sand',
@@ -501,13 +563,26 @@ export function finishChurch(state: VillageState, c: Construction, day: number):
 }
 
 /**
- * Zrušené staveniště (mutuje klon): dodaný a nezazděný kámen (z hromad i vylámaný) se složí na
- * hromadu u kostela (návrh Clauda); vápno a písek propadnou.
+ * Zrušené staveniště zděné stavby huti – kostela nebo kamenného mostu (mutuje klon): dodaný
+ * a nezazděný kámen (z hromad i vylámaný) se složí na hromadu u stavby (návrh Clauda); vápno
+ * a písek propadnou.
  */
 export function returnChurchStone(state: VillageState, c: Construction): void {
-  if (!c.church) return;
-  const m = churchMaterials(c.church);
+  const job = masonryJobOf(c);
+  if (!job) return;
+  const m = masonryMaterials(job);
   addStone(state, Math.max(0, m.stoneM3 - m.builtM3), c.position);
+}
+
+/**
+ * Jsou zdi a základy zděné stavby huti hotové (postup 1)? Kamenný most je tím dostavěný (nemá
+ * střechu ani výzdobu); jiná stavba false.
+ */
+export function masonryWalled(c: Pick<Construction, 'church' | 'stoneBridge' | 'bridge'>): boolean {
+  const job = masonryJobOf(c);
+  if (!job) return false;
+  const progress = masonryWorkProgress(job);
+  return progress.foundation >= 1 - EPS && progress.walls >= 1 - EPS;
 }
 
 // --- zahájení -------------------------------------------------------------------------------
@@ -607,7 +682,7 @@ export function startChurch(
     id: next.nextId++,
     kind: 'church',
     startedDay: day,
-    cost: church.prepManDays + stagesTotal(church),
+    cost: church.prepManDays + masonryStagesTotal(churchJob(church)),
     done: 0,
     dwellingType: null,
     position,
@@ -650,7 +725,7 @@ export function withChurchQuarryDistance(state: VillageState): VillageState {
         : (nearestQuarry(next, at)?.distanceM ?? 0)
       : 0;
     const site: ChurchSite = { ...rest, quarryDistanceM: distanceM, done: { ...old.done } };
-    const m3 = quarriedM3Of(site);
+    const m3 = quarriedM3Of(site, churchCost(site.type, site.dims));
     const before = m3 * perM3;
     const after = m3 * quarryManDaysPerM3(distanceM);
     const doneBefore = site.done.quarry ?? 0;
@@ -719,16 +794,20 @@ export function gainMasonryXp(
   }
 }
 
-/** Čd práce kostelů dne po oborech z rozdílu hotové práce (`before` = `done` ráno podle id stavby). */
+/**
+ * Čd práce zděných staveb huti dne (kostely, kamenné mosty) po oborech z rozdílu hotové práce
+ * (`before` = `done` ráno podle id stavby).
+ */
 export function churchCraftWork(
   state: VillageState,
-  before: ReadonlyMap<number, ChurchSite['done']>,
+  before: ReadonlyMap<number, MasonrySite['done']>,
 ): Partial<Record<MasonCraft, number>> {
   const out: Partial<Record<MasonCraft, number>> = {};
   for (const c of state.constructions) {
-    if (!c.church) continue;
+    const site = masonryJobOf(c)?.site;
+    if (!site) continue;
     const was = before.get(c.id) ?? {};
-    for (const [kind, now] of Object.entries(c.church.done) as [ChurchWork, number][]) {
+    for (const [kind, now] of Object.entries(site.done) as [ChurchWork, number][]) {
       const delta = now - (was[kind] ?? 0);
       if (delta <= EPS) continue;
       const craft = CHURCH_WORK_CRAFT[kind];

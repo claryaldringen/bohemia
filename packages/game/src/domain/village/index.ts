@@ -160,6 +160,7 @@ export * from './people/appoint-lord';
 export * from './people/lodge';
 export * from './people/lodge-life';
 export * from './buildings/church-build';
+export * from './bridges/stone-bridge';
 export {
   checkChurchPlacement,
   churchyardWorld,

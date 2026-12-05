@@ -82,6 +82,7 @@ import {
   finishChurch,
   finishChurchRoof,
   isChurchFinished,
+  masonryWalled,
 } from '../buildings/church-build';
 import { fieldGridOf } from '../placement/squares';
 import { stewardReplace } from '../steward/steward-rebuild';
@@ -138,6 +139,8 @@ export function constructionNeed(
   // kostel – co dnes stihnou mistři, kteří jsou ve vsi (churches.md – Stavba); s vozem s kamenem
   // stojí lámání méně práce (fortifications.md – Kámen, Nošení kamene a vůz)
   if (c.kind === 'church') return churchNeedToday(state, c, day, cart);
+  // kamenný most se staví jako kostel (bridges.md – Cena)
+  if (c.stoneBridge) return churchNeedToday(state, c, day, cart);
   if (c.kind !== 'field') {
     const stone = cart ? constructionStoneWork(c) : null;
     return stone ? stoneWorkNeed(c, stone, cart) : Math.max(0, c.cost - c.done);
@@ -342,8 +345,9 @@ export function invest(
     workRepair(state, c, amount, completes);
     return null;
   }
-  if (c.kind === 'church') {
-    // příprava staveniště (kácení napřed – forest.md), pak práce mistrů po druzích
+  if (c.kind === 'church' || c.stoneBridge) {
+    // příprava staveniště (kácení napřed – forest.md), pak práce mistrů po druzích; kamenný most
+    // jako kostel (bridges.md – Cena)
     const work = churchWorkDay(state, c, amount, day, cart);
     fellAsWorked(state, c, day);
     return work.stone ?? null;
@@ -448,6 +452,8 @@ export function isFinished(state: VillageState, c: Construction, founding: Found
   if (c.kind === 'repair') return isRepairFinished(state, c);
   if (c.kind === 'demolition') return isDemolitionFinished(state, c);
   if (c.kind === 'church') return isChurchFinished(state, c);
+  // kamenný most je dostavěný se zdmi (bez střechy a výzdoby)
+  if (c.stoneBridge) return masonryWalled(c);
   return c.done >= c.cost;
 }
 

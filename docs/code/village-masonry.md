@@ -84,6 +84,14 @@ Typy: `types/types-masonry.ts` (`ChurchType`, `ChurchDims`, `ChurchCost`, `Churc
 Doména `buildings/church-build.ts` (testy `buildings/__tests__/church-build.test.ts`), umístění
 `placement/placement-church.ts` a `placement/church-plot.ts`, use-case `application/place-church.ts`.
 
+- **Zděná stavba huti obecně** (kostel i kamenný most – `village-bridges.md`, Kamenný most):
+  staveniště je `MasonrySite` (`ChurchSite` = `MasonrySite` + typ a rozměry; most
+  `Construction.stoneBridge`), `masonryJobOf(c)` dá staveniště a cenu (`churchCost` /
+  `stoneBridgeCost`). Přes něj jdou `churchNeedToday`, `churchWorkDay`, `churchMorning`,
+  `churchCraftWork`, `returnChurchStone`, vůz s kamenem (`masonryQuarryLeft` ve
+  `simulate-hauls.ts`) a přesun lomu (`quarry-move.ts`); `masonryMaterials`, `masonryWorkProgress`,
+  `masonryBlocked`, `masonryStagesTotal`, `masonryWalled` (zdi a základy hotové – konec mostu).
+
 - **Stav:** `ConstructionKind` `'church'`, `Construction.church` (`ChurchSite` v
   `types/types-masonry.ts`): typ, rozměry, `done` po druzích `ChurchWork`, vypálené vápno `limeT`,
   pec (`kilnDone`, dávka `burnT` do `burnUntilDay`), poloha pece (`kiln`, západní roh pásu

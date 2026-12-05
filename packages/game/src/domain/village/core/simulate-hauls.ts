@@ -95,7 +95,7 @@ import type {
   VillageState,
   WorkshopActivity,
 } from '../types';
-import { churchQuarryLeft, mastersPresent } from '../buildings/church-build';
+import { masonryJobOf, masonryQuarryLeft, mastersPresent } from '../buildings/church-build';
 import {
   constructionStoneBreak,
   constructionStoneCarry,
@@ -565,11 +565,13 @@ function stoneSource(
 } | null {
   const quarryOf = (id: number): Quarry | null =>
     villageQuarries(state).find((q) => q.outcropId === id) ?? null;
-  if (c.church) {
-    const site = c.church;
+  // kostel a kamenný most (zděné stavby huti – bridges.md, Cena)
+  const job = masonryJobOf(c);
+  if (job) {
+    const { site } = job;
     const m = masters();
     if (!c.position || !m.has('builder') || !m.has(CHURCH_WORK_CRAFT.quarry)) return null;
-    if (churchQuarryLeft(site) <= EPSILON) return null;
+    if (masonryQuarryLeft(job) <= EPSILON) return null;
     const quarry = quarryOf(site.quarryId);
     return quarry
       ? {

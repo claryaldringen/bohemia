@@ -38,11 +38,17 @@ import { guestLaborToday } from '../people/people';
 import { workExpeditions } from '../trade/trade';
 import { CARTS, CART_JOBS } from '../rules';
 import type { ChurchWork, Construction, CropWork } from '../types';
-import { churchCraftWork, churchMorning, gainMasonryXp } from '../buildings/church-build';
+import {
+  churchCraftWork,
+  churchMorning,
+  gainMasonryXp,
+  masonryJobOf,
+} from '../buildings/church-build';
 import { seedKeepKg, takeSeed } from '../fields/seed';
 import { addCropTaskWork, cropTaskDone, cropTaskRemaining, type CropTask } from './year-plan';
 import { tillableRemaining } from '../fields/field-progress';
 import { payWatch } from '../wildlife/wildlife-damage';
+import { workLocustHatch } from '../disasters/locust-effects';
 import { fortUpkeep } from '../fortification/decay';
 import {
   build,
@@ -316,6 +322,8 @@ export function applyDayTasks(
       payWatch(state, day, task.remaining, amount);
     } else if (task.name === 'herding') {
       adultHerded += amount;
+    } else if (task.name === 'locust-hatch') {
+      workLocustHatch(state, amount);
     } else if (task.name === 'vine-care' || task.name === 'vintage') {
       workVineyards(state, amount);
     } else {
@@ -520,10 +528,14 @@ function churchSitesBefore(
   state: WorkDay['state'],
   day: number,
 ): Map<number, Partial<Record<ChurchWork, number>>> | null {
-  if (!state.constructions.some((c) => c.church)) return null;
+  // kamenný most se staví jako kostel (bridges.md – Cena)
+  if (!state.constructions.some((c) => c.church || c.stoneBridge)) return null;
   churchMorning(state, day);
   const before = new Map<number, Partial<Record<ChurchWork, number>>>();
-  for (const c of state.constructions) if (c.church) before.set(c.id, { ...c.church.done });
+  for (const c of state.constructions) {
+    const site = masonryJobOf(c)?.site;
+    if (site) before.set(c.id, { ...site.done });
+  }
   return before;
 }
 
