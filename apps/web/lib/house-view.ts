@@ -169,8 +169,6 @@ export interface HouseView {
   fellows: FellowView[];
   /** Jídlo domény; null – řada se neukáže. */
   domainFood: DomainFoodView | null;
-  /** Zbývající dny ochrany nového rodu (štít s hodinami); null – rod chráněn není. */
-  protectionDaysLeft: number | null;
   /** Čekající věci (jednání, kde je hráč na tahu, a Odvody pánům) – pečeť v liště. */
   waiting: number;
   /** Rod je odříznutý nováček – ještě není na mapě světa (newcomers.md). */
@@ -364,10 +362,6 @@ export function houseView(data: HousePanelData, nowMs: number): HouseView {
           totalKg: data.domainFood.totalKg,
         }
       : null,
-    protectionDaysLeft:
-      data.protectedUntil === null
-        ? null
-        : Math.max(1, Math.ceil((data.protectedUntil.getTime() - nowMs) / DAY_MS)),
     waiting:
       negotiations.filter((n) => n.myTurn).length +
       data.disputes.filter((d) => d.canJudge || d.canAnswer).length +

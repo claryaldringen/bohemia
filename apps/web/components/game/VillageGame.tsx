@@ -415,7 +415,6 @@ export function VillageGame({
                 }}
                 war={{
                   wars: house.view?.wars.length ?? 0,
-                  protectionDaysLeft: house.view?.protectionDaysLeft ?? null,
                   open: panels.warOpen,
                   onToggle: () => (panels.warOpen ? panels.closeWar() : panels.openWar()),
                 }}

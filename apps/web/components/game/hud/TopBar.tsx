@@ -870,10 +870,9 @@ export function TopBar({
   devTime: { pending: TimeSkip | null; onSkip: (skip: TimeSkip) => void } | null;
   /** Prapor panelu „Rod a vazalové“: počet vazalů, čekající věci (pečeť) a otevření panelu. */
   house?: { vassals: number; waiting: number; open: boolean; onToggle: () => void } | null;
-  /** Zkřížené oštěpy (počet válek) a štít s hodinami (ochrana nového rodu, zbývající dny). */
+  /** Zkřížené oštěpy (počet válek). */
   war?: {
     wars: number;
-    protectionDaysLeft: number | null;
     open: boolean;
     onToggle: () => void;
   } | null;
@@ -1123,30 +1122,6 @@ export function TopBar({
               <span className="text-xs font-semibold tabular-nums">{war.wars}</span>
             </span>
           </IconButton>
-        )}
-        {war && war.protectionDaysLeft !== null && (
-          <Tooltip
-            content={`Ochrana nového rodu – ještě ${war.protectionDaysLeft} ${
-              war.protectionDaysLeft === 1 ? 'den' : war.protectionDaysLeft < 5 ? 'dny' : 'dní'
-            }`}
-          >
-            <span
-              tabIndex={0}
-              data-testid="protection-shield"
-              data-days={war.protectionDaysLeft}
-              aria-label={`Ochrana nového rodu – ještě ${war.protectionDaysLeft} dní`}
-              className="flex h-6 items-center gap-0.5"
-            >
-              <img
-                src="/icons/house/shield-hourglass.png"
-                alt=""
-                width={22}
-                height={22}
-                className="h-[22px] w-[22px]"
-              />
-              <span className="text-xs font-semibold tabular-nums">{war.protectionDaysLeft}</span>
-            </span>
-          </Tooltip>
         )}
         <IconButton
           label="Nabídka"

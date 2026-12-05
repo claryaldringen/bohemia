@@ -31,7 +31,6 @@ const VIEW: HouseView = {
   inviteReason: null,
   stewardships: [],
   wars: [],
-  protectionDaysLeft: null,
   disputes: [],
   fellows: [],
   domainFood: null,

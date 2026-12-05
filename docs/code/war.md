@@ -51,11 +51,11 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
   „Válka s Bořivojem utichla.“. **`notifyProtectionEnding`** – upozornění `protection-ending`. Obě
   úlohy jedou v `runWorldTasks` (`deps.wars`, worker je zapojuje). `endHouse` ukončí války vymřelého
   rodu (`extinct`).
-- **Web:** horní lišta – zkřížené oštěpy s počtem válek (`war-toggle`, `war-count`) a štít s hodinami
-  se zbývajícími dny (`protection-shield`); `WarPanel.tsx` – textový přehled válek (z `HouseView.wars`);
+- **Web:** horní lišta – zkřížené oštěpy s počtem válek (`war-toggle`, `war-count`; štít s hodinami
+  ochrany nového rodu zrušil Martin 5. 12. 2026); `WarPanel.tsx` – textový přehled válek (z `HouseView.wars`);
   `HousePanel` – tlačítko opovědi (`house-war`, zašedlé s důvodem z `actions.war`), formulář `TermsForm`
-  s volitelným požadavkem vazalství a vzkazem; server action `declareWarOnHouse`. Ikony
-  `house/spears.png`, `house/shield-hourglass.png`.
+  s volitelným požadavkem vazalství a vzkazem; server action `declareWarOnHouse`. Ikona
+  `house/spears.png`.
 
 ## Mírové jednání (Ú6.3)
 

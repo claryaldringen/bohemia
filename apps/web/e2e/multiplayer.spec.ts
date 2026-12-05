@@ -807,8 +807,7 @@ test('válka: nový rod je pod ochranou, po jejím vypršení A opoví válku C 
   await found(c, villageSpots(seatC.landscape).dwelling, 'Dalibor');
   const idC = await houseIdOf(emailC);
 
-  // čerstvý rod je chráněn: štít s hodinami v liště, opověď zašedlá s důvodem
-  await expect(c.getByTestId('protection-shield')).toBeVisible();
+  // čerstvý rod je chráněn: opověď zašedlá s důvodem
   const panelA = await openHousePanel(a);
   const bar = await pickPlayer(panelA, idC);
   await expect(bar.getByTestId('house-war')).toBeDisabled();
