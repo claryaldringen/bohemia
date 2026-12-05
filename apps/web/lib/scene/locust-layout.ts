@@ -20,7 +20,7 @@ const TRENCH_INSET_M = 2;
 /** Kolik postav s holemi nejvýš (míst je tolik, co dílů × 3). */
 export const BEATERS_PER_PART = 3;
 /** Mrak: počet kusů, poloměr (m) a výška nad zemí (m od – do). */
-export const CLOUD = { pieces: 360, radiusM: 130, lowM: 32, highM: 78 } as const;
+export const CLOUD = { pieces: 1600, radiusM: 120, lowM: 8, highM: 46 } as const;
 
 /** Díly, na kterých se líhně hledají: osetá a připravená pole a louky (ne sklizená, ne zakládaná). */
 function isHatchPart(part: SceneFieldPart): boolean {
@@ -150,12 +150,12 @@ export interface CloudPiece {
 export function cloudPieces(seed: number): CloudPiece[] {
   return Array.from({ length: CLOUD.pieces }, (_, i) => {
     const angle = hash01(seed, i, 61) * Math.PI * 2;
-    const r = Math.sqrt(hash01(seed, i, 62)) * CLOUD.radiusM;
+    const r = hash01(seed, i, 62) * CLOUD.radiusM; // hustší uprostřed
     return {
       x: Math.cos(angle) * r,
       z: Math.sin(angle) * r,
       y: CLOUD.lowM + hash01(seed, i, 63) * (CLOUD.highM - CLOUD.lowM),
-      size: 0.8 + hash01(seed, i, 64) * 1.2,
+      size: 0.5 + hash01(seed, i, 64) * 0.9,
       rotation: hash01(seed, i, 65) * Math.PI,
     };
   });

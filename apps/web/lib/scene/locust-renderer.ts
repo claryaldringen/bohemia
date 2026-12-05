@@ -2,24 +2,25 @@
 // sednutí roje a při vybíjení líhní příkopy s ohni po okrajích dílů a slepice na polích u obydlí.
 // Vlastní jednoduché meshe (kvádry, kužely – žádné cizí modely, takže bez licence), každý druh
 // jeden sloučený mesh; přestavuje se jen při změně (`update` pozná stejný vstup a vrátí false).
-// Hýbe se jen mrak – pomalu krouží nad vsí a jen v den sednutí (`animate`, volá se v taktu
-// ostatních animací vsi a po konci dne vrátí false, takže nic nenutí překreslovat). Lidi s holemi
-// kreslí plán postav (villager-plan-locusts.ts).
-import type { Camera } from '@babylonjs/core/Cameras/camera';
+// Roj je několik set drobných tmavých čtverečků (instance jednoho meshe), hustších uprostřed; každý
+// krouží kolem středu vsi vlastní rychlostí a lehce se vlní, takže se roj přelévá a víří (`animate`,
+// volá se v taktu ostatních animací vsi; bez roje vrátí false, takže nic nenutí překreslovat).
+// Lidi s holemi kreslí plán postav (villager-plan-locusts.ts).
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import '@babylonjs/core/Meshes/thinInstanceMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { SceneVillage } from '../village-view';
 import { applyGammaFog } from './gamma-fog';
-import { cloudPieces, hatchKey, hatchParts, hensOf, trenchesOf } from './locust-layout';
+import { CLOUD, cloudPieces, hatchKey, hatchParts, hensOf, trenchesOf } from './locust-layout';
 
 type HeightFn = (x: number, z: number) => number;
 type Part = 'cloud' | 'trench' | 'embers' | 'hen' | 'comb';
 const COLORS: Record<Part, { albedo: Color3; emissive?: Color3; roughness: number }> = {
-  cloud: { albedo: new Color3(0.17, 0.12, 0.07), roughness: 1 },
+  cloud: { albedo: new Color3(0.1, 0.07, 0.04), roughness: 1 },
   trench: { albedo: new Color3(0.14, 0.09, 0.05), roughness: 1 },
   embers: {
     albedo: new Color3(0.2, 0.08, 0.04),
@@ -29,9 +30,21 @@ const COLORS: Record<Part, { albedo: Color3; emissive?: Color3; roughness: numbe
   hen: { albedo: new Color3(0.55, 0.36, 0.2), roughness: 0.95 },
   comb: { albedo: new Color3(0.72, 0.12, 0.1), roughness: 0.9 },
 };
-/** Mrak krouží kolem středu vsi: otáček za sekundu a rozkmit výšky (m). */
-const CLOUD_TURNS_PER_S = 0.012;
-const CLOUD_BOB_M = 3;
+/** Roj: průsvitnost kobylek, rychlost oběhu u středu (rad/s), vlnění (m) a rozměr čtverečku (m). */
+const CLOUD_ALPHA = 0.72;
+const CLOUD_SPEED = 0.07;
+const CLOUD_WANDER_M = 5;
+const CLOUD_DOT_M = 0.6;
+
+/** Jedna kobylka roje: dráha kolem středu, výška a fáze vlnění. */
+interface Locust {
+  radius: number;
+  angle: number;
+  speed: number;
+  y: number;
+  phase: number;
+  size: number;
+}
 
 export interface LocustEnvironment {
   groundHeight: HeightFn;
@@ -44,7 +57,9 @@ export class LocustRenderer {
   private hatchSeen = '';
   private cloudSeen = -1;
   private cloud: Mesh | null = null;
-  private cloudGround = 0;
+  private cloudLocusts: Locust[] = [];
+  private cloudBuffer: Float32Array = new Float32Array(0);
+  private cloudCentre = { x: 0, y: 0, z: 0 };
   private readonly hatch: Mesh[] = [];
   private readonly materials = new Map<Part, PBRMaterial>();
   private disposed = false;
@@ -62,14 +77,12 @@ export class LocustRenderer {
     return a || b;
   }
 
-  /** Posune mrak na okamžik `nowMs`; vrátí true, dokud mrak existuje (je co překreslit). */
-  animate(nowMs: number, camera: Camera | null): boolean {
+  /** Rozvíří roj na okamžik `nowMs`; vrátí true, dokud roj existuje (je co překreslit). */
+  animate(nowMs: number): boolean {
     const mesh = this.cloud;
     if (!mesh || this.disposed) return false;
-    if (camera && !camera.isInFrustum(mesh)) return false;
-    const t = nowMs / 1000;
-    mesh.rotation.y = t * CLOUD_TURNS_PER_S * Math.PI * 2;
-    mesh.position.y = this.cloudGround + Math.sin(t * 0.35) * CLOUD_BOB_M;
+    this.writeCloud(nowMs / 1000);
+    mesh.thinInstanceBufferUpdated('matrix');
     return true;
   }
 
@@ -93,30 +106,51 @@ export class LocustRenderer {
     const cx = homes.length ? homes.reduce((s, p) => s + p.x, 0) / homes.length : 0;
     const cz = homes.length ? homes.reduce((s, p) => s + p.z, 0) / homes.length : 0;
     const ground = this.env.groundHeight(cx, cz);
-    // kusy mraku leží kolem počátku meshe, ten se otáčí na místě nad středem vsi
-    const parts = cloudPieces(seed).map((p, i) => {
-      const box = CreateBox(
-        `locust-cloud-${i}`,
-        { width: 1.5, height: 0.35, depth: 0.7 },
-        this.scene,
-      );
-      box.scaling.setAll(p.size);
-      box.rotation.y = p.rotation;
-      box.position.set(p.x, p.y, p.z);
-      box.computeWorldMatrix(true);
-      return box;
-    });
-    const merged = Mesh.MergeMeshes(parts, true, true);
-    if (!merged) return true;
-    merged.name = 'village-locust-cloud';
-    merged.material = this.material('cloud');
-    merged.isPickable = false;
-    merged.alwaysSelectAsActiveMesh = true;
-    // kusy leží kolem počátku meshe, ten stojí nad středem vsi a otáčí se na místě
-    merged.position.set(cx, ground, cz);
-    this.cloudGround = ground;
-    this.cloud = merged;
+    const pieces = cloudPieces(seed);
+    this.cloudLocusts = pieces.map((p) => ({
+      radius: Math.hypot(p.x, p.z),
+      angle: Math.atan2(p.z, p.x),
+      // blíž ke středu se krouží rychleji, směr i rychlost se mírně liší
+      speed:
+        CLOUD_SPEED *
+        (0.4 + 0.9 * (1 - Math.hypot(p.x, p.z) / CLOUD.radiusM)) *
+        (p.rotation > 1.6 ? -0.5 : 1),
+      y: p.y,
+      phase: p.rotation * 4,
+      size: p.size,
+    }));
+    this.cloudBuffer = new Float32Array(pieces.length * 16);
+    this.cloudCentre = { x: cx, y: ground, z: cz };
+    const dot = CreateBox('village-locust-cloud', { size: CLOUD_DOT_M }, this.scene);
+    dot.material = this.material('cloud');
+    dot.isPickable = false;
+    dot.alwaysSelectAsActiveMesh = true;
+    dot.thinInstanceSetBuffer('matrix', this.cloudBuffer, 16, false);
+    this.cloud = dot;
+    this.writeCloud(Date.now() / 1000);
+    dot.thinInstanceBufferUpdated('matrix');
     return true;
+  }
+
+  /** Zapíše polohy kobylek v čase `t` (s) do bufferu matic. */
+  private writeCloud(t: number): void {
+    const buffer = this.cloudBuffer;
+    const c = this.cloudCentre;
+    this.cloudLocusts.forEach((l, i) => {
+      const a = l.angle + t * l.speed;
+      const x = c.x + Math.cos(a) * l.radius + Math.sin(t * 0.6 + l.phase) * CLOUD_WANDER_M;
+      const z = c.z + Math.sin(a) * l.radius + Math.cos(t * 0.5 + l.phase * 1.3) * CLOUD_WANDER_M;
+      const y = c.y + l.y + Math.sin(t * 0.8 + l.phase * 2) * 2.5;
+      const o = i * 16;
+      buffer.fill(0, o, o + 16);
+      buffer[o] = l.size;
+      buffer[o + 5] = l.size * 0.35;
+      buffer[o + 10] = l.size;
+      buffer[o + 12] = x;
+      buffer[o + 13] = y;
+      buffer[o + 14] = z;
+      buffer[o + 15] = 1;
+    });
   }
 
   private updateHatch(village: Pick<SceneVillage, 'locusts' | 'fields' | 'dwellings'>): boolean {
@@ -203,6 +237,10 @@ export class LocustRenderer {
       if (look.emissive) material.emissiveColor = look.emissive;
       material.metallic = 0;
       material.roughness = look.roughness;
+      if (part === 'cloud') {
+        material.alpha = CLOUD_ALPHA;
+        material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      }
       applyGammaFog(material);
       this.materials.set(part, material);
     }

@@ -29,9 +29,13 @@ type HeightFn = (x: number, z: number) => number;
 /** Druhy dílů – každý jedním sloučeným meshem s vlastní barvou. */
 type Part = 'tent' | 'wood' | 'flag' | 'stone' | 'embers' | 'carcass' | 'mound';
 const COLORS: Record<Part, { albedo: Color3; emissive?: Color3; roughness: number }> = {
-  tent: { albedo: new Color3(0.74, 0.68, 0.54), roughness: 0.98 },
+  tent: { albedo: new Color3(0.62, 0.5, 0.32), roughness: 0.98 },
   wood: { albedo: new Color3(0.34, 0.23, 0.13), roughness: 0.95 },
-  flag: { albedo: new Color3(0.86, 0.7, 0.1), roughness: 0.9 },
+  flag: {
+    albedo: new Color3(0.95, 0.76, 0.05),
+    emissive: new Color3(0.35, 0.26, 0),
+    roughness: 0.9,
+  },
   stone: { albedo: new Color3(0.42, 0.41, 0.38), roughness: 0.95 },
   embers: {
     albedo: new Color3(0.2, 0.08, 0.04),
@@ -127,18 +131,25 @@ export class PlagueCampRenderer {
     this.materials.clear();
   }
 
-  /** Prapor na tyči: žlutá látka na vrcholu (znamení moru). */
+  /** Prapor na vysoké tyči: sytě žlutá látka (se zvlněnou špičkou) na vrcholu, vidět i z dálky. */
   private flag(at: Point, add: (part: Part, piece: Piece) => void): void {
     const y = this.env.groundHeight(at.x, at.z);
     add('wood', (scene, name) => {
-      const pole = CreateCylinder(name, { height: 3.4, diameter: 0.09, tessellation: 6 }, scene);
-      pole.position.set(at.x, y + 1.7, at.z);
+      const pole = CreateCylinder(name, { height: 7, diameter: 0.14, tessellation: 6 }, scene);
+      pole.position.set(at.x, y + 3.5, at.z);
       return pole;
     });
+    // látka ze dvou dílů, druhý lehce natočený – vlaje
     add('flag', (scene, name) => {
-      const cloth = CreateBox(name, { width: 0.95, height: 0.62, depth: 0.03 }, scene);
-      cloth.position.set(at.x + 0.5, y + 3.0, at.z);
+      const cloth = CreateBox(name, { width: 1.7, height: 1.3, depth: 0.05 }, scene);
+      cloth.position.set(at.x + 0.9, y + 6.2, at.z);
       return cloth;
+    });
+    add('flag', (scene, name) => {
+      const tip = CreateBox(name, { width: 0.9, height: 0.9, depth: 0.05 }, scene);
+      tip.rotation.y = 0.35;
+      tip.position.set(at.x + 2.1, y + 6.1, at.z + 0.15);
+      return tip;
     });
   }
 
@@ -150,19 +161,20 @@ export class PlagueCampRenderer {
   ): void {
     const ground = (x: number, z: number): number => this.env.groundHeight(x, z);
     const y = ground(site.x, site.z);
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2;
+    // kameny kolem ohně
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
       add('stone', (scene, name) => {
-        const stone = CreateSphere(name, { diameter: 0.42, segments: 5 }, scene);
-        stone.scaling.y = 0.6;
-        stone.position.set(site.x + Math.cos(a) * 0.6, y + 0.1, site.z + Math.sin(a) * 0.6);
+        const stone = CreateSphere(name, { diameter: 0.55, segments: 5 }, scene);
+        stone.scaling.y = 0.65;
+        stone.position.set(site.x + Math.cos(a) * 0.85, y + 0.14, site.z + Math.sin(a) * 0.85);
         return stone;
       });
     }
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI;
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI;
       add('wood', (scene, name) => {
-        const log = CreateCylinder(name, { height: 1.0, diameter: 0.14, tessellation: 6 }, scene);
+        const log = CreateCylinder(name, { height: 1.2, diameter: 0.17, tessellation: 6 }, scene);
         log.rotation.z = Math.PI / 2;
         log.rotation.y = a;
         log.position.set(site.x, y + 0.2, site.z);
@@ -170,30 +182,38 @@ export class PlagueCampRenderer {
       });
     }
     add('embers', (scene, name) => {
-      const heap = CreateCylinder(
+      const flame = CreateCylinder(
         name,
-        { height: 0.34, diameterTop: 0.1, diameterBottom: 0.8, tessellation: 7 },
+        { height: 0.9, diameterTop: 0.05, diameterBottom: 0.8, tessellation: 7 },
         scene,
       );
-      heap.position.set(site.x, y + 0.3, site.z);
-      return heap;
+      flame.position.set(site.x, y + 0.5, site.z);
+      return flame;
     });
+    // stany: stříška ze dvou plátěných stěn nad hřebenovou tyčí, hřeben míří k ohni
+    const half = 1.4;
+    const rise = 1.9;
+    const tilt = Math.atan2(half, rise);
+    const slope = Math.hypot(half, rise);
     for (const tent of campTents(site, people)) {
       const ty = ground(tent.x, tent.z);
-      add('tent', (scene, name) => {
-        const cloth = CreateCylinder(
-          name,
-          { height: 2.0, diameterTop: 0, diameterBottom: 3.4, tessellation: 4 },
-          scene,
-        );
-        cloth.rotation.y = tent.rotation + Math.PI / 4;
-        cloth.position.set(tent.x, ty + 1.0, tent.z);
-        return cloth;
-      });
+      const cos = Math.cos(tent.rotation);
+      const sin = Math.sin(tent.rotation);
+      for (const side of [-1, 1]) {
+        add('tent', (scene, name) => {
+          const panel = CreateBox(name, { width: 0.07, height: slope, depth: 3.4 }, scene);
+          panel.rotation.set(0, tent.rotation, side * tilt);
+          const ox = (side * half) / 2;
+          panel.position.set(tent.x + ox * cos, ty + rise / 2, tent.z - ox * sin);
+          return panel;
+        });
+      }
       add('wood', (scene, name) => {
-        const pole = CreateCylinder(name, { height: 2.4, diameter: 0.07, tessellation: 5 }, scene);
-        pole.position.set(tent.x, ty + 1.2, tent.z);
-        return pole;
+        const ridge = CreateCylinder(name, { height: 3.8, diameter: 0.1, tessellation: 5 }, scene);
+        ridge.rotation.x = Math.PI / 2;
+        ridge.rotation.y = tent.rotation;
+        ridge.position.set(tent.x, ty + rise, tent.z);
+        return ridge;
       });
     }
   }

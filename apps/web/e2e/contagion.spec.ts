@@ -208,11 +208,11 @@ test('snímky scény s nákazami (jen s CONTAGION_SHOTS)', async ({ page }) => {
   const set = async (change: (st: VillageState) => VillageState, name: string): Promise<void> => {
     await changeVillageState(s.settlementId, change);
     await pollVillage(page);
-    await page.waitForTimeout(6000);
+    await page.waitForTimeout(10_000);
     await shot(page, name);
   };
   // mor: nemocný dům (žlutý prapor), zavřená ves a tábor lidí za vsí
-  await set((raw) => {
+  const plagueState = (raw: VillageState): VillageState => {
     const st = withBuiltFirstDwelling(raw);
     const people = st.people.slice(0, 3).map((p) => ({
       ...p,
@@ -230,7 +230,10 @@ test('snímky scény s nákazami (jen s CONTAGION_SHOTS)', async ({ page }) => {
       },
       closed: { since: st.lastDay, by: 'lord' },
     };
-  }, 'plague-prapor-tabor');
+  };
+  // dvakrát: napoprvé se ve hře teprve načtou modely postav, snímek je až z druhého průchodu
+  await set(plagueState, 'plague-warmup');
+  await set(plagueState, 'plague-prapor-tabor');
   // dobytčí mor na mapě
   await set(
     (st) => ({

@@ -1328,6 +1328,8 @@ function villageKey(village: SceneVillage, draft: DraftCrews): string {
     obstacles,
     // řetěz s vědry v den požáru (disasters.md – Hašení)
     village.fire?.chain ?? null,
+    // tábor karantény za zavřenou vsí – lidé u ohně se objeví hned s táborem (mor)
+    village.plague?.camp ?? null,
   ]);
 }
 

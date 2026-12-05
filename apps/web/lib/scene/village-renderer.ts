@@ -819,7 +819,7 @@ export class VillageRenderer {
     // kovárna: žár a jiskry z redukční pece při tavbě
     const furnaces = this.craftYards.animate(nowMs, camera);
     // mrak sarančat v den sednutí
-    const swarm = this.locusts.animate(nowMs, camera);
+    const swarm = this.locusts.animate(nowMs);
     return smoke || funerals || mounds || weddings || furnaces || swarm;
   }
 
