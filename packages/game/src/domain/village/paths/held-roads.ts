@@ -38,11 +38,13 @@ function atEntrance(p: RoadPoint, entrances: readonly RoadPoint[]): boolean {
 
 /**
  * Připnutá cesta: zemská stezka nebo úsek ve vylepšení, stopa rozestavěné stavby (`siteId`),
- * cesta ke stojící stavbě (`to`), nebo starší cesta bez `to`, která končí u vchodu hotové stavby.
+ * první cesta vsi se stojící stavbou na druhém konci (`from`), cesta ke stojící stavbě (`to`),
+ * nebo starší cesta bez `to`, která končí u vchodu hotové stavby.
  */
 function pinned(road: Road, ctx: HeldContext): boolean {
   if (ctx.fixed.has(road.id)) return true;
   if (road.siteId !== undefined && ctx.sites.has(road.siteId)) return true;
+  if (road.from !== undefined && ctx.standing.has(road.from)) return true;
   if (road.to !== undefined) return ctx.standing.has(road.to);
   return endsOf(road).some((p) => atEntrance(p, ctx.entrances));
 }

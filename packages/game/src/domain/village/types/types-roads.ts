@@ -116,6 +116,14 @@ export interface Road {
    */
   to?: string;
   /**
+   * Klíč stavby na druhém konci první cesty vsi (building-paths.md – Pravidlo 1, Otázka 2 plánu;
+   * návrh Clauda): ves bez cesty vede cestu k nové stavbě od vchodu nejbližší stojící stavby – tu
+   * cestu drží obě, dokud stojí aspoň jedna (i zrušená či zbořená nová stavba ji sousední nevezme).
+   * Leží u konce osy (`to` u začátku); po rozdělení cesty přejde na kus s koncem. Chybí = cestu
+   * drží jen `to`.
+   */
+  from?: string;
+  /**
    * Kolik délky úseku lemují stromy u cesty a jabloně (roads.md – Stromy u cesty zrychlí chůzi)
    * – podle toho je chůze i jízda vozem po úseku rychlejší (`roadTreeSpeed`). Z míst na stromy
    * a jabloní úseku, jak je alej naplánovaná; určí se s postavením nebo vylepšením cesty

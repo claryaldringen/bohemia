@@ -216,6 +216,7 @@ function nearestEntrance(targets: readonly BuildingEntrance[], p: RoadPoint): Bu
  * vyšlapaná cesta napojená do `ATTACH_M` (rozdělí cestu sítě) se `siteId`. Ves bez cesty: cíl je
  * vchod nejbližší stojící stavby (Otázka 2 plánu – první stavba vsi cestu nemá). Nedosažitelný
  * vchod (za vodou bez brodu, v ohradě) nebo osa kratší než `ROAD_ACCESS.minM` – žádná cesta.
+ * První cesta vsi nese klíč sousední stavby (`Road.from`) – drží ji obě stavby (návrh Clauda).
  * Nakonec křižovatky (`refreshJunctions`). Mřížka chodců jen, když je co hledat. Bez krajiny nic.
  */
 export function siteRoadsDay(
@@ -259,10 +260,8 @@ export function siteRoadsDay(
     const axis = siteRoadAxis(grid, cellsAround(grid, at), goal);
     if (!axis) continue;
     const points: RoadPoint[] = [{ x: at.x, z: at.z }, ...axis];
-    if (live.length === 0) {
-      const end = nearestEntrance(targets, axis[axis.length - 1]!);
-      points.push({ x: end.x, z: end.z });
-    }
+    const end = live.length === 0 ? nearestEntrance(targets, axis[axis.length - 1]!) : null;
+    if (end) points.push({ x: end.x, z: end.z });
     const roads = (state.roads ??= emptyRoads(day));
     context ??= {
       terrain: trailTerrain(landscape, obstacles),
@@ -287,6 +286,9 @@ export function siteRoadsDay(
     );
     if (!road) continue;
     road.siteId = c.id;
+    // první cestu vsi drží i stavba, od jejíhož vchodu vede (návrh Clauda) – jinak by se zánikem
+    // nové stavby zarostla a sousední stavba by o cestu přišla
+    if (end) road.from = end.key;
     formed = true;
   }
   if (formed) refreshJunctions(state, day, landscape);
@@ -296,7 +298,8 @@ export function siteRoadsDay(
  * Dostavěná stavba (building-paths.md – Pravidla 1 a 3; mutuje): cesta stavby `constructionId`
  * dostane klíč stavby `to` a přestane být stopou (`siteId` zmizí) – drží ji stojící stavba.
  * `moved` – obydlí se přestavbou přestěhovalo na nový pozemek a starý dům se zbořil: dřívější
- * cesty k němu klíč ztratí a zarůstají jako cesta ke stržené stavbě.
+ * cesty k němu klíč ztratí (i první cesta vsi, kterou držel – `from`) a zarůstají jako cesta ke
+ * stržené stavbě.
  */
 export function finishSiteRoad(
   roads: VillageRoads | undefined,
@@ -305,7 +308,10 @@ export function finishSiteRoad(
   moved = false,
 ): void {
   if (moved) {
-    for (const road of roads?.roads ?? []) if (road.to === to) delete road.to;
+    for (const road of roads?.roads ?? []) {
+      if (road.to === to) delete road.to;
+      if (road.from === to) delete road.from;
+    }
   }
   for (const road of roads?.roads ?? []) {
     if (road.siteId !== constructionId) continue;

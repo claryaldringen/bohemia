@@ -821,21 +821,25 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   `Road.siteId`, pak `refreshJunctions` (`roads.ts` – `updateJunctions` s kotvami u vchodů
   z `villageEntrances`, plochou vsi a ohybem ramene; měsíční `tidyMonth` ji volá s kotvami tras
   jako dřív). Ves bez cesty (Otázka 2 plánu): cíl jsou buňky u vchodů stojících staveb a osa končí
-  ve vchodu nejbližší z nich (bez napojení); první stavba vsi cestu nemá. Nedosažitelný vchod (za
+  ve vchodu nejbližší z nich (bez napojení); první stavba vsi cestu nemá. Tuto první cestu drží
+  **obě stavby** (návrh Clauda): nese i klíč sousední stavby `Road.from` (`heldRoadIds` – `pinned`
+  ji drží, dokud stojí `to` nebo `from`), takže se zánikem nové stavby (stržení, rozpad, zrušení)
+  sousední o cestu nepřijde; `splitRoad` dá `from` kusu s koncem osy (u sousední stavby), `to`
+  zůstane kusu se začátkem. Nedosažitelný vchod (za
   vodou bez brodu) – žádná cesta a žádný další pokus. Kronika `road-formed` se nepíše. Úklid
   pahýlů stopu rozestavěné stavby nebere (`untouchable` v `roads-stubs.ts` – trasy k staveništi
   ještě nevedou). **Dokončení** (`finishConstructions`): `finishSiteRoad` – cesta dostane klíč
   stavby (`builtSiteKey`: nové obydlí `dwelling:<id nového obydlí>`, jinak jako `siteKeyOf`)
   a `siteId` zmizí; přestavba na novém pozemku (`moved`) vezme klíč dřívějším cestám ke starému
-  domu – zarůstají jako cesta ke stržené stavbě. **Zrušení** (`dropSite` v
+  domu (`to` i `from`) – zarůstají jako cesta ke stržené stavbě. **Zrušení** (`dropSite` v
   `cancel-construction.ts`): `releaseSiteRoad` s postupem `done / cost` – `siteId` zmizí a všechny
   kusy mají stav plný × postup, nejméně `SITE_ROAD.minShare` (0,2 – Otázka 3 plánu: stavba
-  v pětině → stopa zaroste za rok). Cesty s různým `siteId` / `to` `mergeRoadChains` (`chainPair`)
-  nespojí. Nová ves (`emptyRoads`) má příznaky převodů olemování a průseku (`liningPlanned`,
+  v pětině → stopa zaroste za rok). Cesty s různým `siteId` / `to` / `from` `mergeRoadChains`
+  (`chainPair`) nespojí. Nová ves (`emptyRoads`) má příznaky převodů olemování a průseku (`liningPlanned`,
   `swathChecked`) – jinak by je načtení provedlo, až ves dostane první cestu, a dopočet
   s načítáním by se lišil od dopočtu vcelku. Testy `site-roads.test.ts`,
-  `site-roads-village.test.ts` (křižovatka, jeden pokus, hotová za den, zrušení, vcelku i po
-  kouscích).
+  `site-roads-village.test.ts` (křižovatka, jeden pokus, hotová za den, zrušení, první cesta vsi
+  drží obě stavby, přestavba na novém pozemku, vcelku i po kouscích).
 
 - **Stav cest a zarůstání podle druhů** (plán cest v2, Úloha 7; paths.md – Zarůstání, Stavba přes
   cestu; Martin 23. 10. 2026: „Cesta, po které se nechodí, postupně zaroste a zmizí. Platí to pro

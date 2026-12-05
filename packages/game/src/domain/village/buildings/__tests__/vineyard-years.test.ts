@@ -266,7 +266,10 @@ interface DayLog {
   /** Vypito a na přijímání dnes (l) – zásoba včera + vylisováno − zásoba dnes. */
   usedL: number;
   work: VineyardWork | null | undefined;
-  /** Člověkodny dne: vinobraní a polní práce (příprava půdy a setí). */
+  /**
+   * Člověkodny dne: vinobraní (sběr s lisováním i posádka vozu s hrozny – `haul` do vinice; obojí
+   * je práce vinobraní, `vineyardShares`) a polní práce (příprava půdy a setí).
+   */
   vintageMd: number;
   tillageMd: number;
   /** Pomoc rodu vojvody se setím (podíl dne, `FarmSeason.lordSowing`). */
@@ -316,7 +319,16 @@ beforeAll(() => {
     let tillageMd = 0;
     const vineMd: Record<string, number> = {};
     for (const share of daily.labor?.shares ?? []) {
-      if (share.activity === 'vintage') vintageMd += share.manDays;
+      // posádka vozu s hrozny je díl práce vinobraní – s větší vinicí převezme vůz víc nošení
+      // a sběr sám jeden den klesne pod setí rodu (5. 12. 2026: cesty ke stavbám změnily ves –
+      // stará vinice má 40 čtverců ke slunci místo 22, 2. 9. 857 sběr 1,34 + vůz 1,61 čd proti
+      // setí rodu 1,88; building-paths.md – Pravidlo 1)
+      if (
+        share.activity === 'vintage' ||
+        (share.activity === 'haul' && share.target.kind === 'vineyard')
+      ) {
+        vintageMd += share.manDays;
+      }
       if (TILLAGE.has(share.activity)) tillageMd += share.manDays;
       if (share.target.kind === 'vineyard') {
         vineMd[share.activity] = (vineMd[share.activity] ?? 0) + share.manDays;

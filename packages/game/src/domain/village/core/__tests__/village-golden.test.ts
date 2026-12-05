@@ -155,7 +155,10 @@ import { advanceChunked, goldenWorld, stateFingerprint, YEAR } from './village-g
 // 5. 12. 2026 – cesty ke stavbám (building-paths.md – Pravidlo 1): k nové stavbě se se dnem práce
 // vyšlape odbočka z nejbližší cesty – jiné cesty a tím chůze a práce; nová ves má příznaky převodů
 // olemování a průseku v `emptyRoads`; dřív f8b2bca43633a37b
-const EXPECTED_YEAR_1 = '9698b758b8e29831';
+// 5. 12. 2026 – první cestu vsi drží i sousední stavba (`Road.from`, building-paths.md – Pravidlo 1,
+// návrh Clauda): chování beze změny, ve stavu navíc `from` u kusu první cesty (bez něj tentýž
+// otisk); dřív 9698b758b8e29831
+const EXPECTED_YEAR_1 = '7015a605bb537ad2';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 82b12dd84c08dd63 (vyšlapaná cesta přes plochu
 // staveb nevznikne a napojení ji obejde – jiné cesty a id; roky chůze nejvýš doba vyšlapání)
 // 18. 11. 2026 – D95 výmlat (Martin: „A, C, E“ – výmlat podle kg snopů, rod v zimě dorovná tempo

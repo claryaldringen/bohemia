@@ -541,7 +541,10 @@ export function splitRoad(roads: VillageRoads, hit: RoadHit, context: SpotContex
     ...(road.unbridged ? { unbridged: true as const } : {}),
     ...(road.swath ? { swath: true as const } : {}),
     ...(road.cartTraffic ? { cartTraffic: [...road.cartTraffic] } : {}),
+    // stavba na druhém konci první cesty vsi drží kus s koncem osy (`Road.from`)
+    ...(road.from !== undefined ? { from: road.from } : {}),
   };
+  delete road.from;
   road.spots = road.spots.filter((s) => secondAxis(s.x, s.z) >= firstAxis(s.x, s.z));
   // stav kusů podle polohy (paths.md – Zarůstání)
   if (road.condition) {
@@ -653,10 +656,9 @@ function upgradesOf(constructions: readonly Construction[], roadId: number): str
  * stromy, jabloně, mokřina a brody, provoz (vážený délkou), den vzniku staršího a jeho id – úsek
  * vznikl dřív. Různý stupeň zůstane rozdělený (skutečná hranice vylepšení), stejně tak úseky, kde
  * se vylepšuje jen jeden z nich (nebo každý jinou stavbou) – po dokončení se spojí, mají-li
- * stejný stupeň. Cesty k různým stavbám (`Road.to`) a stopa stavby (`siteId`) s cizím kusem se
- * nespojí (building-paths.md – Pravidla 1 a 3). Stavby na úsecích (výsadba jabloní, společné
- * vylepšení) přejdou na spojený
- * úsek, zemské stezky (`trails`) také – zmizelé id v nich nahradí ponechaný úsek (paths.md –
+ * stejný stupeň. Cesty k různým stavbám (`Road.to`, `Road.from`) a stopa stavby (`siteId`)
+ * s cizím kusem se nespojí (building-paths.md – Pravidla 1 a 3). Stavby na úsecích (výsadba
+ * jabloní, společné vylepšení) přejdou na spojený úsek, zemské stezky (`trails`) také – zmizelé id v nich nahradí ponechaný úsek (paths.md –
  * Stavba přes cestu). Uzavřený okruh z jednoho úseku zůstane, dva úseky mezi stejnými uzly se do
  * okruhu nespojí. Vrátí, jestli něco spojil.
  */
@@ -751,6 +753,7 @@ function chainPair(
       // cesty k různým stavbám (nebo stopa stavby a cizí kus) zůstanou dva úseky – jinak by stopa
       // či držení přešlo na cizí kus (building-paths.md – Pravidla 1 a 3)
       if (a.road.siteId !== b.road.siteId || a.road.to !== b.road.to) continue;
+      if (a.road.from !== b.road.from) continue;
       // dva úseky mezi stejnými uzly (dvě trasy) se nespojí do okruhu – copánek řeší
       // `removeBraids`, vzdálené trasy zůstanou dvě
       if (endKey(endOf(a.road, !a.atStart)) === endKey(endOf(b.road, !b.atStart))) continue;

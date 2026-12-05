@@ -5,6 +5,7 @@ import { goldenWorld, type GoldenWorld } from '../../core/__tests__/village-gold
 import { villageOxen } from '../../livestock/oxen';
 import type { ChronicleEvent, VillageState } from '../../types';
 import { cattlePlagueNear, contagionMapAt, locustLanding } from '../contagion-waves';
+import { inLuckyYears } from '../../people/population';
 import { plagueHostDwelling } from '../plague';
 
 // Ověření nákaz na vsi jako Vlkov (plán 2026-12-04-plagues.md, Úloha 19; disasters.md – Nákazy
@@ -100,16 +101,35 @@ describe('nákazy na vsi jako Vlkov', () => {
   const END = at(524, 8, 31);
   const plain = run(world.start, END);
 
-  it('mor – zemře asi třetina nemocných, mor skončí, ves žije dál bez hladu; po kouscích = vcelku', () => {
-    const day = at(523, 6, 15);
-    const host = plagueHostDwelling(world.start, day);
+  it('mor – nemocní umírají (v hájení jen děti), mor skončí, ves žije dál bez hladu; po kouscích = vcelku', () => {
+    // Ves zlatého otisku je v hájení (20 let od založení, `LUCKY_YEARS` 30): dospělí morem
+    // neumírají, děti s šancí `deathChance` × `LUCKY_CHILD_DEATH_FACTOR` (0,175) – mor jednoho dne
+    // tak nemusí zabít nikoho (los podle id domácnosti a dne). Den moru je proto první po týdnech
+    // od 15. 6. 523, kdy los v den onemocnění někoho odsoudí (`plagueDeathDay`), ne pevné datum.
+    // 5. 12. 2026: cesty ke stavbám změnily 20 let vsi – mor 15. 6. 523 dostal domácnost 472
+    // místo 466 (5 dětí) a nikoho nezabil, dřív jedno dítě (building-paths.md – Pravidlo 1).
+    let day = -1;
+    let host: number | null = null;
+    let before = run(world.start, at(523, 6, 14));
+    for (let d = at(523, 6, 15); d <= at(523, 9, 30) && host === null; d += 7) {
+      if (before.lastDay < d - 1) before = run(before, d - 1);
+      const h = plagueHostDwelling(before, d);
+      if (h === null) continue;
+      const sick = run(withOverride(before, { plague: { [d]: h } }), d);
+      if (sick.people.some((p) => p.plagueDeathDay !== undefined)) {
+        day = d;
+        host = h;
+      }
+    }
     expect(host).not.toBeNull();
+    expect(inLuckyYears(world.start.foundedDay, day)).toBe(true);
     const forced = withOverride(world.start, { plague: { [day]: host! } });
     const whole = run(forced, END);
     const dead = deathsOf(whole, 'plague', day);
     const ended = whole.chronicle.find((e) => e.kind === 'plague-ended');
-    // 5. 12. 2026: 13 lidí ve 3 domácnostech, mor 15. 6. 523 vezme jednoho (Vlkov – disasters.md)
     expect(dead.length).toBeGreaterThan(0);
+    // hájení: morem umírají jen děti
+    expect(dead.every((e) => e.kind === 'death' && e.group === 'child')).toBe(true);
     expect(ended?.kind === 'plague-ended' && ended.dead).toBe(dead.length);
     expect(whole.plague).toBeUndefined();
     expect(deathsOf(whole, 'hunger', day)).toEqual([]);
