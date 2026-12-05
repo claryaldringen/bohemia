@@ -501,6 +501,14 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   (barvu náhledu na canvasu test nečte), server je uloží se `sunny` jen u prvního a panel
   `vineyard-square` ukáže `selection-sunny` jen u něj; vinice přepsaná na šestiletou a skok na
   1. 11. – kronika zapíše `vintage` a v liště je `village-wine`. Hrozny na voze: `CARGO_LABELS.grapes`.
+- **e2e nákazy (`contagion.spec.ts`):** dev mód (`UPDATE "user" SET dev_mode`), vynucení v Vývojářském
+  menu (`dev-force-plague` / `cattle-plague` / `locusts`) a skok `dev-skip-month`. Mor: kronika má zápis
+  `plague` (za měsíc už doznívá, upozornění „Mor!“ je přechodné a skokem se přeskočí – hlídá ho
+  `village-view-contagion.test.ts`), tlačítko `manor-closed` (`aria-pressed`) ves zavře a otevře,
+  v Obchodu je `market-send` zašedlé s důvodem „Ves je zavřená.“. Dobytčí mor a sarančata: stav vsi;
+  ztrátu sarančat do dílu zapíše test sám (`disasters.losses`) a panel dílu ukáže `selection-loss-locusts`
+  „−80 %“. Třetí test (jen s `CONTAGION_SHOTS=<složka>`) píše přímo stav (mor, zavřená ves, tábor,
+  dobytčí mor, sarančata) a ukládá snímky scény s modely.
 
 - **e2e a `test:db` souběžně z víc pracovních stromů:** port `next start` a testovací databázi
   čtou `playwright.config.ts` (a přes něj e2e pomocníci i worker v e2e) a testy adaptérů
