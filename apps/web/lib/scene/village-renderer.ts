@@ -43,6 +43,7 @@ import { riverWaterY } from './pier-layout';
 import { ThreshingFloorRenderer } from './threshing-floor-renderer';
 import { CraftYardRenderer } from './craft-yard-renderer';
 import { WaresRenderer } from './wares-renderer';
+import { PlagueCampRenderer } from './plague-camp-renderer';
 import { smeltVents, type CraftYardView } from './craft-yard-layout';
 import { floorSiteLook } from './threshing-floor-layout';
 import {
@@ -283,6 +284,8 @@ export class VillageRenderer {
   /** Dvory kovárny a hrnčíře – redukční pec, houba, hřivny, jáma s hlínou (craft-yard-renderer.ts). */
   private readonly craftYards: CraftYardRenderer;
   private readonly wares: WaresRenderer;
+  /** Tábor karantény, prapory nemocných domů a uhynulý skot (mor a dobytčí mor – plague-camp-renderer.ts). */
+  private readonly plague: PlagueCampRenderer;
   private readonly pegs: StakingPegs;
   private readonly orchards: OrchardRenderer;
   private readonly vineyards: VineyardRenderer;
@@ -392,6 +395,11 @@ export class VillageRenderer {
       waterY: riverWaterY(context.landscape, (x, z) => context.groundHeight(x, z)),
     });
     this.craftYards = new CraftYardRenderer(scene, { decalHeight: context.decalHeight });
+    this.plague = new PlagueCampRenderer(scene, {
+      groundHeight: context.groundHeight,
+      ...(context.walkable ? { walkable: context.walkable } : {}),
+      addShadowCaster: (mesh) => context.addShadowCaster(mesh),
+    });
     this.wares = new WaresRenderer(scene, {
       groundHeight: context.groundHeight,
       addShadowCaster: (mesh) => context.addShadowCaster(mesh),
@@ -487,6 +495,7 @@ export class VillageRenderer {
     const ruins = this.updateRuins(village.ruins ?? []);
     const yards = this.craftYards.update(craftYardViews(village.dwellings));
     const wares = this.wares.update({ dwellings: village.dwellings, wares: village.wares });
+    const plague = this.plague.update(village);
     if (dwellings || ruins) this.updatePitCuts();
     // ladicí orba za herní den: dnešní díly orby na začátku dne, zbytek přibývá brázdou za rádlem
     this.ploughDay = this.ploughDayOf(village);
@@ -538,7 +547,8 @@ export class VillageRenderer {
       boats ||
       quarryGrounds ||
       yards ||
-      wares
+      wares ||
+      plague
     );
   }
 
@@ -546,12 +556,22 @@ export class VillageRenderer {
   private applyPenHerds(): boolean {
     if (!this.penInput) return false;
     const herds = penHerds(this.penInput.village, this.penInput.oxenOut, this.ridingHorses);
-    return this.penAnimals.set(
-      this.pens.builtPens().flatMap(({ id, layout }) => {
+    const built = this.pens.builtPens();
+    // uhynulý skot dobytčího moru leží na posledních místech ohrady (plague-layout.ts)
+    const dead = new Map((this.penInput.village.cattleDead ?? []).map((d) => [d.penId, d]));
+    const carcasses = this.plague.setCarcasses(
+      built.flatMap(({ id, layout }) => {
+        const d = dead.get(id);
+        return d ? [{ penId: id, spots: layout.spots, lying: d.lying, buried: d.buried }] : [];
+      }),
+    );
+    const animals = this.penAnimals.set(
+      built.flatMap(({ id, layout }) => {
         const herd = herds.get(id);
         return herd ? penAnimalsFor(layout, herd) : [];
       }),
     );
+    return animals || carcasses;
   }
 
   /**
@@ -1153,6 +1173,7 @@ export class VillageRenderer {
     this.boats.dispose();
     this.craftYards.dispose();
     this.wares.dispose();
+    this.plague.dispose();
     this.plots.dispose();
     // ohrady uvolní své ploty – před sdílenými ploty
     this.pens.dispose();

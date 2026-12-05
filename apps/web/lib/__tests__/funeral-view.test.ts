@@ -96,6 +96,16 @@ describe('pohřby do scény (sceneFunerals)', () => {
     expect(funeral!.z).toBeCloseTo(center.z, 2);
   });
 
+  it('za moru jdou za márami jen nosiči – průvod nikdo nedoprovází', () => {
+    const plague = { since: DAY - 2, source: 'forced' as const, sick: {}, done: [], dead: 1 };
+    const mounds = [mound(0, DAY - 5, { from: 2 }), mound(1, DAY, { from: 2 })];
+    const state = { people: PEOPLE, cemeteries: [cemetery(mounds)], plague };
+    const [before, during] = sceneFunerals(state, DAY);
+    // pohřeb před začátkem moru má průvod jako dřív
+    expect(before!.mourners.length).toBeGreaterThan(0);
+    expect(during!.mourners).toEqual([]);
+  });
+
   it('mohyla uložená dřív (bez domácnosti) – průvod bez domácnosti zemřelého', () => {
     const [funeral] = sceneFunerals(
       { people: PEOPLE, cemeteries: [cemetery([mound(0, DAY)])] },

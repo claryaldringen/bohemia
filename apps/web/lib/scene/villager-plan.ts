@@ -104,6 +104,7 @@ import { villagerSeconds, type Route } from './villager-motion';
 import { planPhases } from './villager-plan-phases';
 import { personTasks, type PersonTask } from './villager-schedule';
 import { fireChainFigures, fireChainLayout } from './villager-plan-fire';
+import { campFigures } from './villager-plan-plague';
 import type { SlaughterPlan } from './slaughter-plan';
 
 // Postavy ve vsi (docs/design/villagers.md): kdo kde je a co dělá, jako čistá funkce vsi pro
@@ -389,6 +390,8 @@ export function planVillagersWithCrew(
   people.push(...shoeing.people);
   people.push(...slaughter.people);
   people.push(...firefighters);
+  // lidé tábora karantény za zavřenou vsí (mor – villager-plan-plague.ts)
+  people.push(...campFigures(ctx));
   people.push(...priests);
   people.push(...masters);
   people.push(...quarrying);

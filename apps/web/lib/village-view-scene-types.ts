@@ -47,6 +47,7 @@ import {
 import { type SceneGrainPit } from './grain-pit-view';
 
 import { type SceneFuneral } from './funeral-view';
+import { type SceneCattleDead, type ScenePlague } from './plague-view';
 
 import { type ScenePerson } from './person-view';
 
@@ -564,6 +565,13 @@ export interface SceneVillage {
    * stavby a řetěz s vědry. Nikdy budoucí rozpis.
    */
   fire?: SceneFire;
+  /**
+   * Mor (disasters.md – Mor, Ve scéně): nemocné domy (žlutý prapor, nikdo nevychází) a tábor
+   * lidí čekajících za zavřenou vsí. Jen stav dne, nikdy budoucí rozpis.
+   */
+  plague?: ScenePlague;
+  /** Dobytčí mor (disasters.md – Dobytčí mor, Ve scéně): uhynulý skot v ohradách – leží, nebo zahrabaný. */
+  cattleDead?: SceneCattleDead[];
   /**
    * Smršť (disasters.md – Smršť, Ve scéně) – jen v její den a po něm do konce roku: trychtýř,
    * ztmavení, polehlá pole a rozmetané stohy ve stopě, padlé kmeny. Nikdy budoucí rozpis.

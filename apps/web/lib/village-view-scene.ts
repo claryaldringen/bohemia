@@ -124,6 +124,7 @@ import { sceneWeddings } from './wedding-view';
 import { sceneWildlife } from './wildlife-view';
 import { sceneFlood, sceneHail, sceneTornado, sceneWeather } from './weather-view';
 import { sceneFire } from './fire-view';
+import { sceneCattleDead, scenePlague } from './plague-view';
 import { sceneFortifications } from './fort-view';
 
 /**
@@ -294,6 +295,9 @@ export function sceneVillage(
   const { oreSites, orePits } = sceneOre(state, day);
   // požár jen v jeho den (disasters.md – Požár, Ve scéně), shořelé zbytky jam ohořelé
   const fire = sceneFire(state, day);
+  // mor a dobytčí mor (disasters.md – Co hráč vidí a ve scéně): nemocné domy, tábor, uhynulý skot
+  const plague = scenePlague(state, day);
+  const cattleDead = sceneCattleDead(state, day);
   const ruins = (state.ruins ?? []).map((r) => sceneRuinOf(r, ruinOvergrowth(r, day), landscape));
   const pens = scenePens(state, landscape, day, summary);
   const earthworks = sceneEarthworks(state, day);
@@ -472,6 +476,8 @@ export function sceneVillage(
     ...(hail ? { hail } : {}),
     ...(flood ? { flood } : {}),
     ...(fire ? { fire } : {}),
+    ...(plague ? { plague } : {}),
+    ...(cattleDead ? { cattleDead } : {}),
     ...(tornado ? { tornado } : {}),
   };
 }

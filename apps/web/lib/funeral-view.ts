@@ -106,10 +106,11 @@ export function funeralMourners(
 
 /**
  * Pohřby posledních FUNERAL_VIEW_DAYS herních dnů (včetně dneška `day`) pro scénu – z mohyl
- * hřbitovů vsi; mohyla ve čtverci, který se ještě ohrazuje, se nepočítá (nekreslí se).
+ * hřbitovů vsi; mohyla ve čtverci, který se ještě ohrazuje, se nepočítá (nekreslí se). Za moru
+ * (`plague`) jdou za márami jen nosiči – mrtvé nesou na Hřbitov bez průvodu.
  */
 export function sceneFunerals(
-  state: Pick<VillageState, 'people' | 'cemeteries'>,
+  state: Pick<VillageState, 'people' | 'cemeteries'> & Partial<Pick<VillageState, 'plague'>>,
   day: number,
 ): SceneFuneral[] {
   const out: SceneFuneral[] = [];
@@ -142,7 +143,12 @@ export function sceneFunerals(
         z: Math.round(center.z * 100) / 100,
         ...(m.from !== undefined ? { from: m.from } : {}),
         ...(m.rite ? { rite: m.rite } : {}),
-        mourners: funeralMourners(state.people, m, day, seed),
+        // za moru nese mrtvého jen čtveřice nosičů – nikdo další k nemocným a mrtvým nechodí
+        // (disasters.md – Mor, Ve scéně)
+        mourners:
+          state.plague && m.day >= state.plague.since
+            ? []
+            : funeralMourners(state.people, m, day, seed),
       });
     }
   }
