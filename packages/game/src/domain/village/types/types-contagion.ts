@@ -100,6 +100,8 @@ export interface PlagueNews {
 export interface VillageClosed {
   since: number;
   by: 'lord' | 'steward';
+  /** Zavřel-li ji správce: první den bez hrozby (zpráva o moru, mor ve vsi); po `reopenDays` ji otevře. */
+  clearSince?: number;
 }
 
 /**

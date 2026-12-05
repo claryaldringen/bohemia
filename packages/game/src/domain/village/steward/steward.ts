@@ -11,6 +11,7 @@ import {
   NO_WOOD,
   type BuildIntent,
 } from '../buildings/build-intent';
+import { plagueGateStep } from './steward-plague';
 import { HORSE_PEN_NO_SURPLUS } from '../livestock/horse-pen-payment';
 import { buildAffordability } from '../buildings/costs';
 import { craftCoverage } from '../crafts/crafts';
@@ -113,6 +114,8 @@ export function stewardDay(
 ): void {
   if (!landscape || !obstacles || !isStewardOn(state)) return;
   if (state.people.length === 0) return;
+  // zavření a otevření vsi při moru (steward-plague.ts) – levná kontrola každý den
+  plagueGateStep(state, day);
   // roční výprava na trh (steward-market.ts) jede každý rok, i když 15. 11. není den správce
   if (day % STEWARD.everyDays !== 0) {
     stewardMarketStep(state, { day, coverage: craftCoverage(state, day) });

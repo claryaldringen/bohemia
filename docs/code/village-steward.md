@@ -42,3 +42,15 @@ opevnění, lom a kostel NPC rodu hlídají `state.constructions` na začátku k
 `founding` díly (`fieldTarget`), obydlí rozestavěná obydlí (`availableSettlers`, `logHouseCovered`)
 a dílny `hasCraft` (i `constructions.craft`). Test: `steward-extras.test.ts` – „rozestavěnou stavbu
 hráče správce započte“.
+
+## Zavírání vsi při moru (Martin 4. 12. 2026 – Otázka 2: „ok“; Rozhodnutí plánu, bod 12)
+
+`steward/steward-plague.ts`: `plagueGateStep(state, day)` běží v `stewardDay` každý den (i mimo den
+správce) hned po kontrole, že je správce zapnutý. `plagueThreat` – zpráva o moru (`plagueNews`) do
+`PLAGUE.newsMaps` map, nebo mor ve vsi (`state.plague`). Hrozba a ves otevřená → `closeVillage(…,
+'steward')` týž den (kronika `village-closed` s `by: 'steward'`). Otevírá jen ves zavřenou správcem
+(`closed.by === 'steward'`; ves zavřenou hráčem zůstane zavřená): první den bez hrozby si zapíše
+`closed.clearSince`, nová hrozba ho smaže, po `PLAGUE.reopenDays` (30) dnech `openVillage`
+(návrh Clauda – plán čítač neurčuje). Vypnutý správce nic. Test `steward-plague.test.ts`. Zbývá:
+sousední ves archivovaná (Začít znovu) uprostřed moru konec zprávy nepošle (Úloha 7) – správce
+by držel ves zavřenou dál.
