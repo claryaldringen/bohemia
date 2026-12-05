@@ -1,6 +1,6 @@
 # Hlídky na cestách – mýto a zavření vsi
 
-Stav: **návrh** (5. 12. 2026) – rozhodnutí Martina níž, podrobnosti návrh Clauda. Nahrazuje mýto
+Stav: **schváleno** (Martin 5. 12. 2026: „Ano, schvaluji“) – rozhodnutí Martina níž, podrobnosti návrh Clauda. Nahrazuje mýto
 nastavované v panelu stezky ([obchod](markets.md) – Mýto a cesty karavan) a tlačítko Zavřít ves
 na dvorci ([pohromy](disasters.md) – Zavřená ves).
 
