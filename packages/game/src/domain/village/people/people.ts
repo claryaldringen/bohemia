@@ -87,12 +87,19 @@ export function hidesInForest(person: Pick<Person, 'away'>): boolean {
 /**
  * Potřeba jídla na den v kg podle věkové skupiny; kdo je pryč na čas, jí jinde (0) – kromě
  * uprchlíků ukrytých v lese (`hidesInForest`), mužů na výjezdu (lord-control.md – Výjezd neveze
- * zásoby) a kováře u koní jiné vsi (`craft` – jako nosiči výpravy na trh, návrh Clauda; markets.md –
- * Rozhodnutí plánu 3, bod 9), ti jedí ze zásob vsi.
+ * zásoby), kováře u koní jiné vsi (`craft` – jako nosiči výpravy na trh, návrh Clauda; markets.md –
+ * Rozhodnutí plánu 3, bod 9) a lidí za zavřenou vsí (`quarantine` – plán nákaz 2026-12-04,
+ * Rozhodnutí plánu 11), ti jedí ze zásob vsi.
  */
 export function foodNeedPerDay(person: Person, day: number): number {
   const kind = person.away?.kind;
-  if (isAway(person, day) && !hidesInForest(person) && kind !== 'journey' && kind !== 'craft') {
+  if (
+    isAway(person, day) &&
+    !hidesInForest(person) &&
+    kind !== 'journey' &&
+    kind !== 'craft' &&
+    kind !== 'quarantine'
+  ) {
     return 0;
   }
   return FOOD_NEED_KG_PER_YEAR[ageGroup(person, day)] / FOOD_DAYS_PER_YEAR;

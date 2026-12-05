@@ -1059,6 +1059,12 @@ function merchantsArrivedText(
  */
 function marketReturnedText(event: Extract<ChronicleEvent, { kind: 'market-returned' }>): string {
   const exchange = exchangeParts(event.sold, event.bought);
+  // hostitel měl zavřeno (disasters.md – Mor, Zavřená ves) – výprava se vrátila od brány
+  if (event.closed) {
+    return event.villageName
+      ? `Výprava se vrátila ze vsi ${event.villageName} se vším, co vezla – ves byla zavřená.`
+      : 'Výprava se vrátila se vším, co vezla – ves byla zavřená.';
+  }
   if (event.returned) {
     // výprava už na trhu obchodovala, než ves zanikla – vezla zpět jen to, co jí zbylo
     if (exchange.length > 0) {

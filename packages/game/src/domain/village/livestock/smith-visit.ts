@@ -4,6 +4,7 @@ import { isAway, laborPerDay } from '../people/people';
 import { OPPOSITE } from '../people/world-grid';
 import { CARPENTRY, HORSE_SHOEING, MARKET, TRADE_GOOD_VALUES } from '../rules';
 import { plagueKnownIn } from '../disasters/plague-news';
+import { isVillageClosed } from '../disasters/village-closed';
 import { rememberNews } from '../trade/market';
 import { departMarketInPlace, marketTravelDays } from '../trade/market-trip';
 import { nearestWith } from '../trade/nearby';
@@ -69,10 +70,12 @@ function smithAskRef(key: string): string {
  * vyzkoušené všechny → další dotaz až s novým okolím. Do odchozí schránky jde `smith-ask` (klíč
  * `smith:<ves>:<den>`, `ref` `…:ask`) na den dotazu = dnes + 1 + dny cesty, `asked` čeká do dne,
  * kdy by kovář dorazil, kdyby vyrazil hned (den dotazu + 1 + dny cesty), + `MARKET.minStayDays`.
+ * Zavřená ves (`isVillageClosed` – plán nákaz 2026-12-04, Rozhodnutí plánu 11) se neptá – kováře by
+ * nepustila dovnitř.
  */
 export function askSmithDay(state: VillageState, day: number): void {
   const nearby = state.nearby;
-  if (!nearby || nearby.villages.length === 0) return;
+  if (!nearby || nearby.villages.length === 0 || isVillageClosed(state)) return;
   if (!state.shoeing || !shoeingDue(state, day)) return;
   const asked = state.shoeing.asked;
   if (asked && day <= asked.untilDay) return;
@@ -138,11 +141,13 @@ function smithAtHome(state: VillageState, day: number): Person | null {
  * na trh k té vsi (`departMarketInPlace` – `by: 'smith'`, sám bez nosičů a vozů `alone`, hřivny
  * v `give`, služba `service`, pobyt `MARKET.minStayDays`, první krok opačně než dotaz). Kovář je
  * pryč (`away` `'craft'`) do `returnDay` výpravy. Kroniku `market-departed` zapíše
- * `departMarketInPlace` sám (jako u vesničanů a správce), proto vrací prázdný seznam.
+ * `departMarketInPlace` sám (jako u vesničanů a správce), proto vrací prázdný seznam. Zavřená ves
+ * (`isVillageClosed` – plán nákaz 2026-12-04, Rozhodnutí plánu 11) posla nepustí dovnitř – „ne“, bez
+ * zprávy na pivo.
  */
 export function answerSmithAsk(state: VillageState, day: number, ask: SmithAsk): ChronicleEvent[] {
   const self = state.nearby?.self;
-  if (!self) return [];
+  if (!self || isVillageClosed(state)) return [];
   rememberNews(state, { villageId: ask.fromVillageId, name: ask.fromName, report: ask.report });
   if (!(ask.horses >= 1) || plagueKnownIn(state, ask.fromVillageId)) return [];
   const smith = smithAtHome(state, day);

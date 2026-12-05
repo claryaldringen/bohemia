@@ -815,6 +815,8 @@ export type ChronicleEvent = { day: number } & (
       bought: TradeGoods;
       unsold: TradeGoods;
       returned?: true;
+      /** Hostitel měl zavřeno – výprava se vrátila se vším (`MarketResult.closed`). Chybí – ne. */
+      closed?: true;
       /** Kdo výpravu poslal (`TripBy`); chybí = hráč. */
       by?: TripBy;
       /** Hostitel (Rozhodnutí plánu 3, bod 15); chybí = zápis z doby před ním nebo bez výpravy. */

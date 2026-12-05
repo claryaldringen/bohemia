@@ -208,7 +208,8 @@ Skupina lidí nese mor `PLAGUE.carryDays` (30) dní od nákazy (Rozhodnutí plá
 - **Ve vsi** (`trade/merchants.ts` – `caravanMerchantsArrive`): zápis s `plague` nakazí domácnost,
   která tržní den hostila (`plagueHostDwelling`, `catchPlague` se zdrojem `caravan`) – jen když kupci
   na trh opravdu přijeli (ves po převodu `merchantsFromInbox`, klíč ještě na trhu nestojí); zavřená
-  ves mor nechytí (`catchPlague`).
+  ves zápis přeskočí – bez tržního dne mor nechytí (Zavřená ves; `catchPlague` zavřenou ves taky
+  vynechá).
 - Testy `application/__tests__/step-caravans-plague.test.ts` (rok vlny, paměť kupců, kroky po dnech
   = naráz, svět bez vlny), `trade/__tests__/merchants-plague.test.ts`, `core/__tests__/digest.test.ts`,
   db `caravan-repository.db.test.ts`.
@@ -245,6 +246,46 @@ vesničané sami jen nejezdí tam, kde o moru vědí). Ves bez zpráv o moru –
   vesničané, osivo bez krav, správce, pojistka, kovář, sňatky) a `application/__tests__/plague-news.test.ts`
   (rozeslání do 3 map, i ves téhož hráče, ne do 4 map ani do spící vsi; opakované doručení; konec
   moru zprávu smaže; odříznutá ves).
+
+## Zavřená ves
+
+`disasters/village-closed.ts` (disasters.md – Mor, Zavřená ves; Rozhodnutí plánu, bod 11;
+Martin 4. 12. 2026 – Otázka 2: „ok“). Stav `VillageState.closed = { since, by }` (`by` vojvoda
+`lord`, nebo správce `steward`) – chybí = otevřená; ves nezavřená simuluje bit po bitu jako dřív.
+
+- **Zavřít a otevřít:** `isVillageClosed`, `closeVillage` (kronika `village-closed`; zavřenou ves
+  nic nepřepíše), `openVillage` (klíč `delete`, kronika `village-opened`; karanténa doběhne). Hráč
+  use-casem `setVillageClosedInVillage` (`application/set-village-closed.ts`, `by: 'lord'`; právo
+  `ACTION_RIGHTS.setVillageClosed` = `war` jako postoj vsi – jen držitel; web server action
+  `setVillageClosed { villageId, closed }` → `setVillageClosedForPlayer`, vstup
+  `parseSetVillageClosedInput`). Správce zavírá sám (Úloha 10).
+- **Kupci** (`trade/merchants.ts`): `merchantsArrive` i `caravanMerchantsArrive` v zavřené vsi nic –
+  kupci projedou bez tržního dne, zboží ani mince se nehnou; mýto (`tollPaid`) platí dál.
+- **Trh** (`trade/market.ts`): cizí výprava u zavřené vsi nevstoupí (`joinMarket` → `turnAway`) –
+  výsledek bez obchodu se vším, co vezla (`marketResult` příjezdu, příznak `MarketResult.closed`,
+  `origin` s lidmi a mincemi), jde domů jako po dni pobytu (den + 1 + dny cesty), u hostitele bez
+  zápisu a zprávy na pivo; doma kronika `market-returned` s `closed` („ves byla zavřená“). Kdo na
+  trhu stojí, když ves zavře, odjede příští tržní den s tím, co drží (`marketDay` – výsledek
+  `departVisitors` bez zakázek, kupci bez pošty).
+- **Výpravy ven nejedou** (`trade/market-trip.ts`): `planMarketTrip` předá kontrole `closed` a
+  `checkMarketTrip` odmítne napřed (`VILLAGE_CLOSED_REASON` „Ves je zavřená.“) – hráč, vesničané,
+  správce, kovář i partner (všichni přes `departMarketInPlace` / `departMarket`). Náhled ve webu
+  `closed` zatím nepředává (Úloha 15). Nákupy s pevným dnem vesničané zkusí znovu (`villagersRetry`).
+- **Kovář a sňatek „ne“:** zavřená ves se neptá (`askSmithDay`, `askKinDay`) a posla s dotazem
+  nepustí – bez odpovědi i bez zprávy na pivo (`answerSmithAsk`, `answerKinAsk`).
+- **Karanténa** (`quarantineReturn`, `away` druhu `quarantine` do dne návratu + `PLAGUE.quarantineDays`
+  – jí doma `foodNeedPerDay`, nepracuje `awayFromWork`; konec v `returnHome` s kronikou `people-back`):
+  - výsledek trhu doma v zavřené vsi (`applyMarketResult`): nosiči (`returningPorters` – nosiče ves
+    jako osoby neeviduje, `porters` dospělých doma losem `'porters:' + klíč` ze seedu vsi; návrh
+    Clauda), vrácení vlastní lidé (`restorePeople`) i koupení (`settlePeople`);
+  - návrat v pevný den (`returnHome` – `QUARANTINE_ON_RETURN`; návrh Clauda): kovář od koní jiné vsi
+    (`craft`), robota, služba a ochrana. Tažení, zajetí, výjezd, útočiště a posel – Úloha 11.
+  - Otevření karanténu neukončí. Mor lidé za vsí nepřinesou (nákaza výsledkem – Úloha 9).
+- **Zbývá:** osadníci a hosté do zavřené vsi (`guests-arrive`, `stranded-people`) – Úlohy 9 a 11.
+- Testy `disasters/__tests__/village-closed.test.ts` (zavřít a otevřít, kupci, výprava hráče, cizí
+  výprava od brány i z trhu, karanténa výsledku a návratů, otevření, los nosičů),
+  `application/__tests__/set-village-closed.test.ts`, kovář a sňatek v `smith-visit.test.ts`
+  a `kin-match.test.ts`, `merchants-plague.test.ts`.
 
 ## Sarančata – nálet
 

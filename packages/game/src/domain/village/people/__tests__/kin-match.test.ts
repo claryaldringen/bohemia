@@ -96,6 +96,8 @@ describe('kdo se ptá – askKinDay', () => {
     const roll = createRandom(deriveSeed(s.seed, 'kin:' + day)).next();
     expect(roll).toBeLessThan(perDay(MARRIAGE.neighbours.bridePerYear));
     expect(asksOf({ ...s, hungry: true })).toEqual([]);
+    // zavřená ves (plán nákaz 2026-12-04, Rozhodnutí plánu 11) se neptá – partnera by nepustila
+    expect(asksOf({ ...s, closed: { since: s.lastDay, by: 'lord' } })).toEqual([]);
   });
 
   it('cíl losem jen mezi vsemi okolí s vhodnou ženou; bez ní se neptá', () => {
@@ -299,6 +301,14 @@ describe('kdo přijde – answerKinAsk', () => {
     ]);
     // posel „zašel na pivo“ – zpráva o Lhotě
     expect(b.news).toEqual([expect.objectContaining({ villageId: 'a', name: 'Lhota' })]);
+  });
+
+  it('zavřená ves posla nepustí – „ne“, nikdo neodejde, bez zprávy na pivo', () => {
+    const b = brideVillage();
+    b.closed = { since: DAY, by: 'steward' };
+    const before = structuredClone(b);
+    expect(answerKinAsk(b, DAY + 1, groomAsk())).toEqual([]);
+    expect(b).toStrictEqual(before);
   });
 
   // výluka `favouredBride` v `kinCandidates` sama o sobě – bez dětí do 16 let a bez rozpadu domácnosti

@@ -18,6 +18,12 @@ import type { RiverPath } from '../../world/skeleton/river-path';
 import { builtPiers } from '../boats/pier';
 import { cloneState } from '../core/clone';
 import { plagueKnownIn } from '../disasters/plague-news';
+import {
+  isVillageClosed,
+  quarantineReturn,
+  returningPorters,
+  VILLAGE_CLOSED_REASON,
+} from '../disasters/village-closed';
 import { boatsAway, villageBoats } from '../crafts/boats';
 import { cartOxen, cartsWithOxen, tradeHomeCarts } from '../crafts/carts';
 import { ironTripHelpers } from '../crafts/cart-iron';
@@ -401,6 +407,11 @@ export interface MarketTripCheck {
    * Chybí = výprava s posádkou (`marketCrew`).
    */
   alone?: true;
+  /**
+   * Ves je zavřená (`isVillageClosed` – plán nákaz 2026-12-04, Rozhodnutí plánu 11): výprava nejede
+   * (`VILLAGE_CLOSED_REASON`). Chybí = otevřená.
+   */
+  closed?: true;
 }
 
 export type MarketCheck =
@@ -438,8 +449,10 @@ export type MarketCheck =
  * který jde sám (`alone`), nebere nosiče ani vozy a volné dospělé se nekontroluje (Rozhodnutí
  * plánu 3, bod 9). Data: výprava vyrazí ráno dne po odeslání (`departDay`), na trh přijde po dnech
  * cesty (`arriveDay`), tržní dny `arriveDay` … `arriveDay` + pobyt − 1, `returnDay` je první den doma.
+ * Ze zavřené vsi (`closed`) nejede žádná výprava – důvod napřed (`VILLAGE_CLOSED_REASON`).
  */
 export function checkMarketTrip(order: MarketOrder, input: MarketTripCheck): MarketCheck {
+  if (input.closed) return { ok: false, reason: VILLAGE_CLOSED_REASON };
   if (!orderShapeOk(order)) return { ok: false, reason: MARKET_BAD_ORDER };
   if (!Number.isInteger(order.stayDays) || order.stayDays < MARKET.minStayDays) {
     return { ok: false, reason: MARKET_STAY };
@@ -554,6 +567,7 @@ export function marketTripPeople(
  * (`withoutSoldCarts`), které po prodeji voli utáhnou. Lidé na prodej (markets.md – Rozhodnutí
  * plánu 3, bod 10) a volní dospělí bez nich z `marketTripPeople` – na totéž se ptá náhled ve webu.
  * `reserved` – otroci z nabídky vsi, kteří jako rodina, muž ani žena neodejdou (výprava správce).
+ * Zavřená ves (`isVillageClosed`) jde do kontroly jako `closed` – nejede nikdo.
  */
 export function planMarketTrip(
   state: VillageState,
@@ -582,6 +596,7 @@ export function planMarketTrip(
     ...(target.river ? { river: target.river } : {}),
     day,
     ...(alone ? { alone } : {}),
+    ...(isVillageClosed(state) ? { closed: true as const } : {}),
   });
   if (!check.ok) return check;
   // rezervace volů pro koupené vozy je z kontroly (`check.oxen`) – plán a kontrola se nerozejdou
@@ -873,6 +888,10 @@ export function marketTripsDay(state: VillageState, day: number): void {
  * v `sold.coins` a přijaté v `bought.coins`, vrácené mezi neprodaným zbožím nejsou. Nepoužitá
  * kapacita šperkaře (`jewelleryG`; gold.md – Pravidla 4) přibude až po vráceném a koupeném zboží
  * (`addJewellery` – uloženou ořízne na kov vsi, který už výprava přivezla).
+ * Zavřená domovská ves (plán nákaz 2026-12-04, Rozhodnutí plánu 11): nosiči výpravy
+ * (`returningPorters` – `porters` dospělých doma losem), vrácení vlastní lidé i koupení čekají za vsí
+ * (`quarantineReturn`). Vrátila-li se výprava od zavřeného hostitele (`result.closed`), má to zápis
+ * kroniky (`closed`).
  */
 export function applyMarketResult(
   state: VillageState,
@@ -922,6 +941,10 @@ export function applyMarketResult(
     result.horses.map((h) => h.horse),
     day,
   );
+  // zavřená ves: nosiči napřed z lidí, kteří jsou doma – vrácení a koupení mezi nimi nejsou
+  const home = isVillageClosed(state) ? new Set(state.people.map((p) => p.id)) : null;
+  const porters =
+    home && expedition ? returningPorters(state, day, result.key, expedition.porters) : [];
   // lidé (Rozhodnutí plánu 3, bod 10): neprodaní vlastní zpět s původními id, koupení s novými –
   // přišli od hostitele, ze směru cesty výpravy
   restorePeople(state, result.people ?? []);
@@ -930,6 +953,10 @@ export function applyMarketResult(
     villageName: trip?.name ?? '',
     ...(expedition ? { direction: expedition.direction } : {}),
   });
+  if (home) {
+    const arrived = state.people.filter((p) => !home.has(p.id)).map((p) => p.id);
+    quarantineReturn(state, day, [...porters, ...arrived]);
+  }
   if (trip) rememberOrders(state, day, trip, result);
   // správcova výprava za obilím bez obilí: ves se zapíše, příště jede jinam (Rozhodnutí plánu 3,
   // bod 8 – rotace cílů; platí jen se stejným `nearby.day`)
@@ -956,6 +983,7 @@ export function applyMarketResult(
       bought: positiveGoods({ ...result.bought, [COIN_GOOD]: result.coinsGot }),
       unsold: withoutCoins(result.unsold),
       ...(result.returned ? { returned: true as const } : {}),
+      ...(result.closed ? { closed: true as const } : {}),
       ...(expedition?.by ? { by: expedition.by } : {}),
       ...(trip ? { villageId: trip.villageId } : {}),
     },

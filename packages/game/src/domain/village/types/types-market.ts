@@ -401,6 +401,11 @@ export interface MarketResult {
   /** Hostitel zanikl – výprava se vrátila se vším, co drží. */
   returned?: true;
   /**
+   * Hostitel měl zavřeno (plán nákaz 2026-12-04, Rozhodnutí plánu 11) – výprava se od brány vrátila
+   * se vším, co vezla (`joinMarket`). Chybí – ne.
+   */
+  closed?: true;
+  /**
    * Zakázky, které hostitel při odjezdu výpravy zapsal (markets.md – Rozhodnutí plánu 3, bod 6);
    * chybí = žádné.
    */

@@ -1,4 +1,5 @@
 import { cloneState } from '../village/core/clone';
+import { isVillageClosed, quarantineReturn } from '../village/disasters/village-closed';
 import { isDynastyTracked, lineMen } from '../village/people/dynasty';
 import { chroniclePerson } from '../village/people/estate';
 import { villageManorId } from '../village/people/manor';
@@ -30,7 +31,21 @@ const AWAY_KINDS: readonly AwayKind[] = [
   'refuge',
   'messenger',
   'journey',
+  'quarantine',
 ];
+
+/**
+ * Kdo se v pevný den vrací z jiné vsi a k zavřené vsi počká za vsí (`quarantineReturn` – plán nákaz
+ * 2026-12-04, Rozhodnutí plánu 11; návrh Clauda – disasters.md: „Vlastní lidé, kteří se vrátí,
+ * počkají 30 dní za vsí“): robota, služba, ochrana a kovář od koní jiné vsi. Tažení, zajetí, výjezd,
+ * útočiště a posel končí událostmi schránky (Úloha 11 plánu nákaz).
+ */
+const QUARANTINE_ON_RETURN: ReadonlySet<AwayKind> = new Set<AwayKind>([
+  'labor',
+  'service',
+  'protection',
+  'craft',
+]);
 
 /**
  * Pošle lidi `ids` pryč na čas (mutuje stav): dostanou `away` a zůstanou ve stavu vsi. Kdo je
@@ -52,7 +67,9 @@ export function sendAway(
  * Začátek dne `day` (mutuje stav): kdo měl návrat do dneška, je zase doma (`away` zmizí) a hosté
  * s odchodem do dneška odejdou. Vrací zápis do kroniky – kolik lidí se vrátilo, po druzích; z tažení
  * i kdo (`who` – postavení a jméno, Martin 15. 11. 2026: „Z tažení se vrátil sedlák Bořivoj.“),
- * dezertéři zvlášť (`deserted`).
+ * dezertéři zvlášť (`deserted`). Do zavřené vsi (`isVillageClosed`) se z roboty, služby, ochrany
+ * a od koní jiné vsi (`QUARANTINE_ON_RETURN`) nevejde – čeká za vsí (`quarantineReturn`); konec
+ * čekání je návrat `quarantine`.
  */
 export function returnHome(state: VillageState, day: number): ChronicleEvent[] {
   if (state.guests !== undefined) {
@@ -66,10 +83,18 @@ export function returnHome(state: VillageState, day: number): ChronicleEvent[] {
     home: [],
     deserted: [],
   };
+  const closed = isVillageClosed(state);
+  let quarantine: number[] | null = null;
   for (const p of state.people) {
     const until = p.away?.untilDay;
     if (until === undefined || until > day) continue;
     const kind = p.away!.kind;
+    if (closed && QUARANTINE_ON_RETURN.has(kind)) {
+      // k zavřené vsi – za vsí, návrat do kroniky až po karanténě
+      delete p.away;
+      (quarantine ??= []).push(p.id);
+      continue;
+    }
     if (kind === 'campaign') {
       const who = chroniclePerson(state, p, day);
       (p.away!.deserted ? campaign.deserted : campaign.home).push(who);
@@ -80,6 +105,7 @@ export function returnHome(state: VillageState, day: number): ChronicleEvent[] {
     back.set(kind, (back.get(kind) ?? 0) + 1);
     delete p.away;
   }
+  if (quarantine) quarantineReturn(state, day, quarantine);
   const events: ChronicleEvent[] = [];
   for (const kind of AWAY_KINDS) {
     if (kind === 'campaign') {

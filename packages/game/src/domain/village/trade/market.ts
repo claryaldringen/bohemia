@@ -17,7 +17,10 @@
 // Lidé jdou zápočtem jako kusy, ale po skupinách jako skuteční lidé: prodaní hostitelem odejdou
 // k výpravě, koupení hostitelem se u něj hned usadí (market-people.ts – bod 10). Trh počítá jen ze
 // stavu hostitele a událostí schránky toho dne, takže výsledek nezávisí na kouscích dopočtu. Mutuje
-// stav jako kroky dne.
+// stav jako kroky dne. Zavřená ves (plán nákaz 2026-12-04, Rozhodnutí plánu 11 – village-closed.ts)
+// trh nemá: příchozí výprava se od brány vrátí se vším (`joinMarket`), kdo na trhu stojí, odjede
+// (`marketDay`).
+import { isVillageClosed } from '../disasters/village-closed';
 import { serveShoeing } from '../livestock/smith-visit';
 import { receiveKin } from '../people/kin-match';
 import { OPPOSITE } from '../people/world-grid';
@@ -188,6 +191,8 @@ function takeFrom(goods: TradeGoods, good: TradeGood, amount: number): void {
  * plánu 3, bod 9) si službu nese a kuje hned po příjezdu (`serveShoeing`, kronika `horses-shod` za
  * příjezdem). Partner za hledajícím (`kin` – Rozhodnutí plánu 3, bod 11) zbožím není: usadí se hned
  * po příjezdu (`receiveKin` – svatba nebo nováček, kronika za příjezdem) a doprovod jen čeká.
+ * Zavřená ves (`isVillageClosed`) výpravu nepřijme – od brány se vrátí se vším (`turnAway`), bez
+ * zápisu u hostitele.
  */
 export function joinMarket(
   state: VillageState,
@@ -198,6 +203,10 @@ export function joinMarket(
     (state.market?.visitors.some((v) => v.key === arrival.key) ?? false) ||
     (state.outbox?.some((mail) => mail.ref === marketResultRef(arrival.key)) ?? false);
   if (known) return [];
+  if (isVillageClosed(state)) {
+    turnAway(state, day, arrival);
+    return [];
+  }
   const market = (state.market ??= newMarket());
   const pieceCounts: TradeGoods = {};
   for (const good of HORSE_GOODS) {
@@ -263,6 +272,39 @@ export function joinMarket(
 }
 
 /**
+ * Výprava `arrival` přišla k zavřené vsi (mutuje – odchozí schránka; plán nákaz 2026-12-04,
+ * Rozhodnutí plánu 11): na trh nevstoupí, výsledek bez obchodu (`marketResult` příjezdu – domů jde
+ * vše, co vezla, i lidé) s příznakem `closed` jde domů jako po dni pobytu (`day` + 1 + dny cesty,
+ * jako `departVisitors`). Lidé, mince nebo zlato a směr cesty – i `origin` (zanikne-li domovská ves,
+ * vrátí se k hostiteli jako u výsledku trhu).
+ */
+function turnAway(state: VillageState, day: number, arrival: MarketArrival): void {
+  const direction = arrival.firstStep ? OPPOSITE[arrival.firstStep] : undefined;
+  const people = arrival.people?.length ?? 0;
+  const money = (arrival.goods[COIN_GOOD] ?? 0) + (arrival.goods[GOLD_GOOD] ?? 0);
+  (state.outbox ??= []).push({
+    villageId: arrival.fromVillageId,
+    day: day + 1 + arrival.travelDays,
+    ref: marketResultRef(arrival.key),
+    body: {
+      kind: 'market-result',
+      result: marketResult(arrival, {
+        closed: true,
+        ...((people > 0 || money > 0) && direction !== undefined
+          ? {
+              origin: {
+                villageId: arrival.fromVillageId,
+                villageName: arrival.fromName,
+                direction,
+              },
+            }
+          : {}),
+      }),
+    },
+  });
+}
+
+/**
  * Výsledek trhu pro domovskou ves výpravy – jediné místo, kde vzniká (odjezd v `marketDay`, zaniklý
  * hostitel). Návštěvník: co prodal a koupil, `unsold` = co mu zbylo (i mince v měšci), koně domů =
  * neprodaní a koupení, lidé – neprodaní vlastní (`people`) a koupení (`newcomers`), zaplacené
@@ -273,7 +315,10 @@ export function joinMarket(
  */
 export function marketResult(
   from: MarketVisitor | MarketArrival,
-  extra: Pick<MarketResult, 'report' | 'prices' | 'level' | 'returned' | 'ordered' | 'origin'> = {},
+  extra: Pick<
+    MarketResult,
+    'report' | 'prices' | 'level' | 'returned' | 'closed' | 'ordered' | 'origin'
+  > = {},
 ): MarketResult {
   const visitor = 'order' in from ? from : null;
   const carts = visitor
@@ -730,8 +775,10 @@ function departVisitors(
   if (trips.length === 0) return;
   const report = villageReport(state, day);
   const outbox = (state.outbox ??= []);
+  // zavřená ves zakázky nebere – nikoho nepřijme (plán nákaz, Rozhodnutí plánu 11)
+  const closed = isVillageClosed(state);
   for (const visitor of trips) {
-    const ordered = recordOrders(state, day, visitor, hostWants);
+    const ordered = closed ? {} : recordOrders(state, day, visitor, hostWants);
     const direction = homeward(visitor);
     const people = (visitor.people?.length ?? 0) + (visitor.boughtPeople?.length ?? 0);
     // kov domů – měšec a zlato v nákladu i koupené (zlato je mezi vsemi jako mince)
@@ -851,10 +898,17 @@ function priceTotals(
  * i mince). Bez výprav a kupců na trhu nic – stav se nezmění. Kovář souseda (výprava se `service` –
  * Rozhodnutí plánu 3, bod 9) a doprovod partnera (`kin` – bod 11) neobchodují, jen v poslední den
  * odjedou; jsou-li na trhu jen oni, tržní den není (ceny stojí).
+ * Zavřená ves (`isVillageClosed` – plán nákaz 2026-12-04, Rozhodnutí plánu 11) tržní den nemá: kdo
+ * na trhu stojí, dnes odjede s tím, co drží (výpravy s výsledkem bez zakázek, kupci bez pošty).
  */
 export function marketDay(state: VillageState, day: number): ChronicleEvent[] {
   const market = state.market;
   if (!market || market.visitors.length === 0) return [];
+  if (isVillageClosed(state)) {
+    for (const visitor of market.visitors) visitor.lastDay = Math.min(visitor.lastDay, day);
+    departVisitors(state, market, day, {});
+    return [];
+  }
   const visitors = market.visitors
     .filter((v) => !v.service && !v.kin)
     .sort((a, b) => a.order - b.order);

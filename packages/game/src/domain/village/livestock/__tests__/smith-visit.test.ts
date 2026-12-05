@@ -218,6 +218,22 @@ describe('dotaz vsi s koňmi (askSmithDay)', () => {
 });
 
 describe('ves kováře na dotaz (answerSmithAsk)', () => {
+  it('zavřená ves (plán nákaz 2026-12-04, Rozhodnutí plánu 11): kovář nejde, posla nepustí', () => {
+    const a = horseHome();
+    askSmithDay(a, D);
+    const k = smithVillage();
+    k.closed = { since: D - 1, by: 'lord' };
+    const before = structuredClone(k);
+    expect(answerSmithAsk(k, D + 1, askOf(a))).toEqual([]);
+    expect(k).toStrictEqual(before);
+    // zavřená ves se na kováře neptá – nepustila by ho dovnitř
+    const shut = horseHome();
+    shut.closed = { since: D - 1, by: 'lord' };
+    askSmithDay(shut, D);
+    expect(shut).not.toHaveProperty('outbox');
+    expect(shut.shoeing).not.toHaveProperty('asked');
+  });
+
   it('kovář doma s hřivnami vyrazí sám: bez nosičů, hřivny na koně, `service`, pryč do návratu', () => {
     const a = horseHome();
     askSmithDay(a, D);

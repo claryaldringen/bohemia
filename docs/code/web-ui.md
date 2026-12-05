@@ -1304,6 +1304,9 @@ na které stojí.
 plní `manorView` (`stanceOf`), volba jde přes server action `setDefenseStance` → `setDefenseStanceForPlayer`
 (`lib/village.ts`, právo `war` – bez něj tlačítka zašednou s důvodem). Upozornění `foreign-army` →
 „Cizí vojsko u vsi Kněžice!“ (`lib/player-notices.ts`, panel války). Test: `ManorStance.behavior.test.tsx`.
+Zavření vsi při moru (village-contagion.md – Zavřená ves): server action `setVillageClosed { villageId,
+closed }` (`app/game/actions/village.ts`, vstup `parseSetVillageClosedInput`) → `setVillageClosedForPlayer`
+(`lib/village.ts`, právo `war` jako postoj); tlačítko na dvorci doplní Úloha 15 plánu nákaz.
 
 ## Trh v rozhraní – akce a pohledy (markets.md; plán 2 „Obchod 2“ – Úloha 7)
 

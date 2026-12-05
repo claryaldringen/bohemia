@@ -11,7 +11,7 @@ import { D, marketVillage } from './market-fixtures';
 
 // Mor s karavanami ve vsi (plán nákaz 2026-12-04 – Rozhodnutí plánu 7 a 9, Úloha 6): zápis
 // `merchants-arrive` s `plague` – karavana nese mor – nakazí tržním dnem domácnost, která kupce
-// hostila; bez tržního dne (ves před převodem, klíč na trhu) nic, zavřená ves nic.
+// hostila; bez tržního dne (ves před převodem, klíč na trhu, zavřená ves) nic.
 
 const STOP: MerchantStop = { key: '0,0,E', seed: 7, index: 0, length: 1 };
 const DAY = nextMerchantVisit([STOP], D)!.day;
@@ -75,12 +75,12 @@ describe('kupci karavany s morem (caravanMerchantsArrive)', () => {
     expect(s).not.toHaveProperty('plague');
   });
 
-  it('zavřená ves mor nechytí – kupci přijedou', () => {
+  it('zavřená ves mor nechytí – kupci bez tržního dne projedou (Úloha 8)', () => {
     const s = host();
     s.closed = { since: DAY - 3, by: 'lord' };
-    const events = caravanMerchantsArrive(s, DAY, KEY, 3, true);
-    expect(events.map((e) => e.kind)).toEqual(['merchants-arrived']);
-    expect(s).not.toHaveProperty('plague');
+    const before = structuredClone(s);
+    expect(caravanMerchantsArrive(s, DAY, KEY, 3, true)).toEqual([]);
+    expect(s).toStrictEqual(before);
   });
 
   it('dopočet: hostitelé zítra onemocní; po kouscích = vcelku; bez příznaku bez moru', () => {

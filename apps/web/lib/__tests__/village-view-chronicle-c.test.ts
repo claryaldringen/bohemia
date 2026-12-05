@@ -407,5 +407,12 @@ describe('kronika – výprava na trh (markets.md – Pravidla 2 a 3)', () => {
     expect(returned({ villageName: '', returned: true })).toBe(
       'Výprava se vrátila se vším, co vezla – ves už nestojí.',
     );
+    // hostitel měl zavřeno (disasters.md – Mor, Zavřená ves)
+    expect(returned({ unsold: { grain: 600 }, closed: true })).toBe(
+      'Výprava se vrátila ze vsi Lhota se vším, co vezla – ves byla zavřená.',
+    );
+    expect(returned({ villageName: '', closed: true })).toBe(
+      'Výprava se vrátila se vším, co vezla – ves byla zavřená.',
+    );
   });
 });

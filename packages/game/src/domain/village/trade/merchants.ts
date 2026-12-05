@@ -15,9 +15,11 @@
 // schránky `merchants-arrive` (`caravanMerchantsArrive`), dny před ním dál podle jízdního řádu.
 // Mýto zaplacené karavanou přijde zápisem `toll-paid` (`tollPaid`), otočení `caravan-turned`.
 // Karavana s morem (plán nákaz 2026-12-04 – Rozhodnutí plánu 9) nakazí tržním dnem domácnost, která
-// kupce hostila (`catchPlague` – zavřená ves nic).
+// kupce hostila (`catchPlague` – zavřená ves nic). Zavřená ves (Rozhodnutí plánu 11 –
+// village-closed.ts) tržní den s kupci nemá – kupci projedou (mýto platí dál, `tollPaid`).
 import { dateOfDayIndex } from '../../calendar';
 import { catchPlague, plagueHostDwelling } from '../disasters/plague';
+import { isVillageClosed } from '../disasters/village-closed';
 import { CARAVANS, FOOD_NEED_KG_PER_YEAR, MARKET, MERCHANTS } from '../rules';
 import { newMarket } from './coin-rate';
 import type {
@@ -75,10 +77,10 @@ function scheduledToday(state: VillageState, day: number): boolean {
  * a před tržním dnem): za každý příjezd plánu `merchantVisits` jeden kupec (`addMerchant`) – jen
  * v dny před převodem na karavany (`merchantsFromInbox`), od něj kupci přijíždějí jen ze schránky
  * (`caravanMerchantsArrive`). Klíč, který na trhu už stojí, se znovu nezaloží; ves bez zastávek
- * stezky se nezmění.
+ * stezky ani zavřená ves (`isVillageClosed`) se nezmění.
  */
 export function merchantsArrive(state: VillageState, day: number): ChronicleEvent[] {
-  if (!scheduledToday(state, day)) return [];
+  if (!scheduledToday(state, day) || isVillageClosed(state)) return [];
   const events: ChronicleEvent[] = [];
   for (const { key } of merchantVisits(state.merchantStops ?? [], day, day)) {
     events.push(...addMerchant(state, day, key));
@@ -93,7 +95,8 @@ export function merchantsArrive(state: VillageState, day: number): ChronicleEven
  * převodu (`merchantsFromInbox`) – dny před ním mají kupce z jízdního řádu, ať nepřijedou dvakrát;
  * ves bez převodu zápis přeskočí. Karavana s morem (`plague` – plán nákaz, Rozhodnutí plánu 9)
  * nakazí domácnost, která tržní den hostila (`plagueHostDwelling`, `catchPlague` se zdrojem
- * `caravan`) – jen když kupci na trh opravdu přijeli (klíč, který na trhu už stojí, nic).
+ * `caravan`) – jen když kupci na trh opravdu přijeli (klíč, který na trhu už stojí, nic). Zavřená
+ * ves (`isVillageClosed` – plán nákaz, Rozhodnutí plánu 11) zápis přeskočí – kupci projedou.
  */
 export function caravanMerchantsArrive(
   state: VillageState,
@@ -102,7 +105,7 @@ export function caravanMerchantsArrive(
   foodDays: number,
   plague = false,
 ): ChronicleEvent[] {
-  if (scheduledToday(state, day)) return [];
+  if (scheduledToday(state, day) || isVillageClosed(state)) return [];
   const fresh = !state.market?.visitors.some((v) => v.key === key);
   const events = addMerchant(state, day, key, foodDays);
   if (!plague || !fresh) return events;

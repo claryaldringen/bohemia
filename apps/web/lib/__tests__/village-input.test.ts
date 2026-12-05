@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   parseSetDefenseStanceInput,
+  parseSetVillageClosedInput,
   parseBaptizeInput,
   parseDemolishFortificationSectionInput,
   parseFoundVillageInput,
@@ -406,6 +407,16 @@ describe('parseSetDefenseStanceInput (war.md – Obránci)', () => {
     expect(parseSetDefenseStanceInput({ stance: 'defend' })).toEqual({ stance: 'defend' });
     expect(parseSetDefenseStanceInput({ stance: 'flee' })).toEqual({ stance: 'flee' });
     expect(parseSetDefenseStanceInput({ stance: 'surrender' })).toBeNull();
+  });
+});
+
+describe('parseSetVillageClosedInput (disasters.md – Mor, Zavřená ves)', () => {
+  it('přijme zavřít i otevřít, jiné hodnoty odmítne', () => {
+    expect(parseSetVillageClosedInput({ closed: true })).toEqual({ closed: true });
+    expect(parseSetVillageClosedInput({ closed: false })).toEqual({ closed: false });
+    expect(parseSetVillageClosedInput({ closed: 'yes' })).toBeNull();
+    expect(parseSetVillageClosedInput({})).toBeNull();
+    expect(parseSetVillageClosedInput(null)).toBeNull();
   });
 });
 

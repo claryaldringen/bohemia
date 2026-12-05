@@ -34,6 +34,7 @@ import { sendPeople, settlePeople } from '../trade/market-people';
 import { departMarketInPlace, marketTravelDays, planMarketTrip } from '../trade/market-trip';
 import { travelNearby } from '../trade/nearby';
 import { plagueKnownIn } from '../disasters/plague-news';
+import { isVillageClosed } from '../disasters/village-closed';
 import { villageReport } from '../trade/village-report';
 import type {
   ChronicleEvent,
@@ -142,10 +143,12 @@ function suits(village: NearbyVillage, seeker: KinSeeker, day: number): boolean 
  * `floor(los × počet)` jen mezi vsemi okolí, kam lidé sami jdou (`travelNearby` – ne do vsi, o jejímž
  * moru ves ví), které mají vhodný protějšek (`suits`); žádná – dnes se neptá. Do odchozí schránky jde `kin-ask` (klíč `kin:<ves>:<den>:<id>`, `ref` `…:ask`) na den
  * dotazu = dnes + 1 + dny cesty. Hledající odpověď neeviduje – bez odpovědi se může zeptat znovu.
+ * Zavřená ves (`isVillageClosed` – plán nákaz 2026-12-04, Rozhodnutí plánu 11) se neptá – partnera
+ * by nepustila dovnitř.
  */
 export function askKinDay(state: VillageState, day: number, storesFill: () => number): void {
   const nearby = state.nearby;
-  if (!nearby || nearby.villages.length === 0 || state.hungry) return;
+  if (!nearby || nearby.villages.length === 0 || state.hungry || isVillageClosed(state)) return;
   const { fromAge, bridePerYear, favouredGroomPerYear, extraWifePerYear } = MARRIAGE.neighbours;
   const wives = isDynastyTracked(state) && !rodBaptized(state) ? wifeCounts(state) : null;
   let random: ReturnType<typeof createRandom> | undefined;
@@ -247,11 +250,12 @@ function kinPartner(state: VillageState, day: number, seeker: KinSeeker): Person
  * 4. výprava (`departMarketInPlace` – `by: 'kin'`, `kin`, partner v `people`, `give` / `wants`
  * prázdné, pobyt `MARKET.minStayDays`, první krok opačně než dotaz) – kontrola dá týž výsledek jako
  * krok 2, jinak je to chyba programu. Kroniku `market-departed` zapíše výprava sama, vrací
- * `married-away` (u muže `groom`) s vsí hledajícího.
+ * `married-away` (u muže `groom`) s vsí hledajícího. Zavřená ves (`isVillageClosed` – plán nákaz
+ * 2026-12-04, Rozhodnutí plánu 11) posla nepustí dovnitř – „ne“, bez zprávy na pivo.
  */
 export function answerKinAsk(state: VillageState, day: number, ask: KinAsk): ChronicleEvent[] {
   const self = state.nearby?.self;
-  if (!self) return [];
+  if (!self || isVillageClosed(state)) return [];
   rememberNews(state, { villageId: ask.fromVillageId, name: ask.fromName, report: ask.report });
   if (plagueKnownIn(state, ask.fromVillageId)) return [];
   const partner = kinPartner(state, day, ask.seeker);
