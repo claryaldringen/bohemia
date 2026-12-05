@@ -19,8 +19,8 @@ ve vsi, mor ve vsi, nositelé moru, zpráva o moru, zavřená ves, sarančata, r
   - `PLAGUE` – vlna do světa `waveChance` = 1/100 ročně, nakažená `caravanShare` = čtvrtina
     karavan roku vlny, nositel nese mor `carryDays` = 30 dní; ve vsi `nearM` = 30 m s šancí
     `nearChance` = 0,5, jinak `farChance` = 0,1 (knoflík kalibrace – Úloha 4), úmrtí
-    `deathChance` = 0,35, nemoc `sickDays` = 14 dní; zavřená ves `quarantineDays` = 30,
-    zpráva do `newsMaps` = 3 map, správce otevře po `reopenDays` = 30 dnech.
+    `deathChance` = 0,35, nemoc `sickDays` = 14 dní (karanténa zavřené vsi trvá do otevření – plán
+    hlídek, Úloha 6), zpráva do `newsMaps` = 3 map, správce otevře po `reopenDays` = 30 dnech.
   - `LOCUSTS` – nálet do světa `worldChance` = 1/50 ročně, na mapu sedne s `landChance` = 1/3,
     táhne `mapsPerDay` = 10 map za den, přílet v okně `arrival` 15. 7. – 15. 9., sežere za
     `eatDays` = 2 dny (`loss` obilí, louky a pastva 80 %, ovoce a hrozny 50 %; pastva do
@@ -307,15 +307,28 @@ vesničané sami jen nejezdí tam, kde o moru vědí). Ves bez zpráv o moru –
 ## Zavřená ves
 
 `disasters/village-closed.ts` (disasters.md – Mor, Zavřená ves; Rozhodnutí plánu, bod 11;
-Martin 4. 12. 2026 – Otázka 2: „ok“). Stav `VillageState.closed = { since, by }` (`by` vojvoda
-`lord`, nebo správce `steward`) – chybí = otevřená; ves nezavřená simuluje bit po bitu jako dřív.
+Martin 4. 12. 2026 – Otázka 2: „ok“; ves zavírají hlídky – patrols.md, Rozhodnutí plánu 10, plán
+2026-12-05-patrols – Úloha 6). Stav `VillageState.closed = { since, by, patrol? }` (`by` vojvoda
+`lord`, nebo správce `steward`; `patrol` – zavřely ji hlídky) – chybí = otevřená; ves nezavřená
+simuluje bit po bitu jako dřív.
 
 - **Zavřít a otevřít:** `isVillageClosed`, `closeVillage` (kronika `village-closed`; zavřenou ves
-  nic nepřepíše), `openVillage` (klíč `delete`, kronika `village-opened`; karanténa doběhne). Hráč
-  use-casem `setVillageClosedInVillage` (`application/set-village-closed.ts`, `by: 'lord'`; právo
-  `ACTION_RIGHTS.setVillageClosed` = `war` jako postoj vsi – jen držitel; web server action
-  `setVillageClosed { villageId, closed }` → `setVillageClosedForPlayer`, vstup
-  `parseSetVillageClosedInput`). Správce zavírá sám (Úloha 10).
+  nic nepřepíše), `openVillage` (klíč `delete`, kronika `village-opened`; lidé za vsí vejdou den po
+  otevření – `untilDay` = den + 1). Správce bez hlídek zavírá sám (`plagueGateStep`, do Úlohy 7
+  plánu hlídek; ves zavřenou hlídkami neotevře).
+- **Hlídky** (Úloha 6): úplné uzavření = na mapě vsi stojí její hlídka s blokovaným směrem dovnitř
+  i ven a vypnutým průchodem vlastních lidí v obou (`fullClosure`, `villageClosure` v
+  `war/patrol-types.ts` – `by` správce, poslal-li všechny takové hlídky správce). Kolo výjezdů
+  (`stepJourneys` → `syncPatrols`, journey.md – Hlídky) po uložení bodu výpravy, jejíž skupina
+  v bodě před ním nebo po něm úplně uzavírá, porovná uzavření domovské vsi z registru
+  (`PatrolRepository.ofVillage`) před srovnáním a po něm a změnu zapíše do schránky vsi ještě před
+  `syncJourney`: `{ kind: 'patrol-closure', closed, by }`, `ref` `patrol-closure:<id vsi>:<takt>`,
+  den = den taktu bodu. Ves zápis použije `patrolClosure`: zavření otevřené vsi s kronikou
+  (`patrol: true`), ves zavřenou správcem bez hlídek hlídky převezmou bez kroniky (`by`, `patrol`),
+  otevření jen vsi zavřené hlídkami; stejný stav nic nemění. Ves se tak otevře, ať hlídka odejde
+  jakkoli (odvolání, rozkaz, válka – `recall`, smrt hlídačů, konec výpravy). Tlačítko Zavřít ves na
+  dvorci zaniklo; převod `button-closure` (`withoutButtonClosure`, `VILLAGE_MIGRATIONS`) otevře ves
+  zavřenou vojvodou bez hlídek (bez kroniky) a lidé za vsí vejdou den po posledním dopočítaném dni.
 - **Kupci** (`trade/merchants.ts`): `merchantsArrive` i `caravanMerchantsArrive` v zavřené vsi nic –
   kupci projedou bez tržního dne, zboží ani mince se nehnou; mýto (`tollPaid`) platí dál.
 - **Trh** (`trade/market.ts`): cizí výprava u zavřené vsi nevstoupí (`joinMarket` → `turnAway`) –
@@ -334,8 +347,9 @@ Martin 4. 12. 2026 – Otázka 2: „ok“). Stav `VillageState.closed = { since
   nepřijme (`admitsGuests` v `arriveGuests` – čekají za vsí do návratu, nejedí z jejích zásob
   a nepracují jí; útočiště a zajetí z války beze změny). Lidé zaniklé vsi (`stranded-people` –
   `receiveStranded`) nemají kam jít – usadí se, ale čekají za vsí (`quarantineReturn`).
-- **Karanténa** (`quarantineReturn`, `away` druhu `quarantine` do dne návratu + `PLAGUE.quarantineDays`
-  – jí doma `foodNeedPerDay`, nepracuje `awayFromWork`; konec v `returnHome` s kronikou `people-back`):
+- **Karanténa** (`quarantineReturn`, `away` druhu `quarantine` bez dne návratu – čeká do otevření,
+  otevření dá `untilDay` den po něm; jí doma `foodNeedPerDay`, nepracuje `awayFromWork`; konec
+  v `returnHome` s kronikou `people-back`; vsi zavřené před Úlohou 6 mají `untilDay` + 30 dní):
   - výsledek trhu doma v zavřené vsi (`applyMarketResult`): nosiči (`returningPorters` – nosiče ves
     jako osoby neeviduje, `porters` dospělých doma losem `'porters:' + klíč` ze seedu vsi; návrh
     Clauda), vrácení vlastní lidé (`restorePeople`) i koupení (`settlePeople`);
@@ -344,12 +358,13 @@ Martin 4. 12. 2026 – Otázka 2: „ok“). Stav `VillageState.closed = { since
   - návrat událostí (Úloha 11): tažení (`applyCampaignReturn` – muži i odvedení), zajetí
     (`applyCaptiveReturns`), výjezd a dezertéři (`awayEnds` – `QUARANTINE_AT_AWAY_END`), útočiště
     a posel (`outsideIfClosed`).
-  - Otevření karanténu neukončí. Mor lidé za vsí nepřinesou (nákaza výsledkem – Úloha 9).
+  - Otevření karanténu ukončí den po něm. Mor lidé za vsí nepřinesou (nákaza výsledkem – Úloha 9).
 - Osadníci do stojící vsi nepřicházejí (jedna ves, jedna mapa – zakládají vždy novou).
-- Testy `disasters/__tests__/village-closed.test.ts` (zavřít a otevřít, kupci, výprava hráče, cizí
-  výprava od brány i z trhu, karanténa výsledku a návratů, otevření, los nosičů),
-  `application/__tests__/set-village-closed.test.ts`, kovář a sňatek v `smith-visit.test.ts`
-  a `kin-match.test.ts`, `merchants-plague.test.ts`.
+- Testy `disasters/__tests__/village-closed.test.ts` (zavřít a otevřít, hlídky – zápis
+  `patrol-closure`, převzetí od správce, převod, kupci, výprava hráče, cizí výprava od brány i z trhu,
+  karanténa do otevření a návratů, los nosičů), `application/__tests__/step-journeys-patrol.test.ts`
+  (úplné uzavření na mapě vsi zavře, na cizí mapě ne, odvolání a válka otevřou, druhá hlídka drží),
+  kovář a sňatek v `smith-visit.test.ts` a `kin-match.test.ts`, `merchants-plague.test.ts`.
 
 ## Sarančata – nálet
 

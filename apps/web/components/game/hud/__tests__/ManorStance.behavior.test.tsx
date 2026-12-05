@@ -71,47 +71,16 @@ describe('postoj vsi ve dvorci', () => {
   });
 });
 
-describe('zavření vsi ve dvorci (disasters.md – Zavřená ves)', () => {
-  const closedButton = (host: HTMLElement): HTMLButtonElement =>
-    host.querySelector<HTMLButtonElement>('[data-testid="manor-closed"]')!;
-
-  async function mountClosed(closed: boolean, onSetClosed?: (c: boolean) => Promise<null>) {
+describe('zavření vsi ve dvorci není (patrols.md – Pravidla 10)', () => {
+  it('tlačítko Zavřít ves zmizelo – ves zavírají hlídky, i zavřená ves ho nemá', async () => {
     const host = document.createElement('div');
     document.body.append(host);
     const root = createRoot(host);
     const base = manor('defend');
     await act(async () => {
-      root.render(
-        <ManorUpgrades
-          manor={{ ...base, market: { ...base.market, ...(closed ? { closed: true } : {}) } }}
-          {...(onSetClosed ? { onSetClosed } : {})}
-        />,
-      );
+      root.render(<ManorUpgrades manor={{ ...base, market: { ...base.market, closed: true } }} />);
     });
-    return { host, root };
-  }
-
-  it('otevřená ves se zavře, zavřená otevře; stisknuté je zavřeno', async () => {
-    const onSetClosed = vi.fn(() => Promise.resolve(null));
-    const open = await mountClosed(false, onSetClosed);
-    expect(closedButton(open.host).getAttribute('aria-pressed')).toBe('false');
-    expect(closedButton(open.host).getAttribute('aria-label')).toBe('Zavřít ves');
-    await act(async () => closedButton(open.host).click());
-    expect(onSetClosed).toHaveBeenLastCalledWith(true);
-    await act(async () => open.root.unmount());
-    open.host.remove();
-    const shut = await mountClosed(true, onSetClosed);
-    expect(closedButton(shut.host).getAttribute('aria-pressed')).toBe('true');
-    expect(closedButton(shut.host).getAttribute('aria-label')).toBe('Otevřít ves');
-    await act(async () => closedButton(shut.host).click());
-    expect(onSetClosed).toHaveBeenLastCalledWith(false);
-    await act(async () => shut.root.unmount());
-    shut.host.remove();
-  });
-
-  it('bez obsluhy je tlačítko zašedlé', async () => {
-    const { host, root } = await mountClosed(false);
-    expect(closedButton(host).disabled).toBe(true);
+    expect(host.querySelector('[data-testid="manor-closed"]')).toBeNull();
     await act(async () => root.unmount());
     host.remove();
   });

@@ -497,12 +497,15 @@ každé jde něco udělat a vesničané reagují sami.
   – přehled vsí), nejezdí – na trh, pro řemeslníka ani s nevěstou. Karavana, která o moru ve vsi ví
   z doslechu (jako o mýtu), tam tržní den nedělá. Mrtvé pohřbí na **Hřbitově** – plný hřbitov
   zvedne úmrtnost jako dnes ([hřbitov](cemetery.md)).
-- **Zavřená ves** (Martin 4. 12. 2026 – Otázka 2: „ok“): zavře ji hráč tlačítkem na dvorci, ve vsi
-  pod správcem správce, když ví o moru do 3 map. Karavana projede bez tržního
-  dne (mýto platí dál – vybírá se na cestě), ves nevysílá výpravy a nikoho nepřijme (cizí výpravy,
-  kovář, sňatky, osadníci). **Vlastní lidé, kteří se vrátí, počkají 30 dní za vsí** – pro ves
-  nepracují, pak vejdou (Dubrovník). Cena: žádný obchod ani nákupy u sousedů. Vojsko nepřítele se
-  zavřenou vsí nezastaví – nakažené vojsko mor přinese.
+- **Zavřená ves** (Martin 4. 12. 2026 – Otázka 2: „ok“; od 5. 12. 2026 [hlídky](patrols.md) –
+  Pravidla 10): ves zavřou **hlídky** – stojí-li na mapě vsi její hlídka, která nepouští dovnitř ani
+  ven a nepustí ani vlastní lidi (úplné uzavření, patrols.md – Rozhodnutí plánu 10); tlačítko na
+  dvorci zmizelo. Ve vsi pod správcem zavírá správce, když ví o moru do 3 map. Karavana projede bez
+  tržního dne (mýto platí dál – vybírá se na cestě), ves nevysílá výpravy a nikoho nepřijme (cizí
+  výpravy, kovář, sňatky, osadníci). **Vlastní lidé, kteří se vrátí, počkají za vsí do otevření**
+  (vrátí se den po něm; dřív 30 dní – Dubrovník) – pro ves nepracují. Cena: žádný obchod ani nákupy
+  u sousedů a lidé na cestách. Vojsko nepřítele se zavřenou vsí nezastaví – nakažené vojsko mor
+  přinese.
 - **Dopady přes existující mechaniky:** úmrtí ubírají štěstí (nejvýš −20 – [štěstí](happiness.md)),
   méně rukou v práci (hlad, nesklizené díly), prázdné domy chátrají, domácnosti se rozpadají jako
   dnes; přeživším zbyde víc půdy a zásob na hlavu.
@@ -538,8 +541,8 @@ každé jde něco udělat a vesničané reagují sami.
 - **Kronika:** „Rok 870 – dobytčí mor, uhynulo 24 krav a 6 volů“, „Rok 1381 – mor, zemřelo
   14 lidí; přinesla ho výprava z trhu v Lipnici“, „Rok 1338 – sarančata sežrala jař a otavu“,
   „Rok 1339 – ves vybila líhně sarančat“.
-- **Panel dílu:** řádek „Sarančata −80 %“ jako škoda zvěře. **Dvorec:** tlačítko zavřít / otevřít
-  ves, slova jen v popisku.
+- **Panel dílu:** řádek „Sarančata −80 %“ jako škoda zvěře. **Zavření vsi:** hlídky na cestách
+  (panel hlídky – [hlídky](patrols.md)); tlačítko na dvorci není.
 - **Ve scéně:** dobytčí mor – uhynulé kusy v ohradě, zahrabávání; mor – lidé nesou mrtvé na
   Hřbitov, čerstvé hroby, u nemocných domů nikdo nevychází, tábor vracejících se za vsí;
   sarančata – tmavý mrak nad mapou, hnědé holé díly a louky, při vybíjení lidé s holemi a ohni
@@ -553,7 +556,7 @@ každé jde něco udělat a vesničané reagují sami.
 | Ohrady skotu dál od sebe          | dobytčí mor                 | **hráč** (kde staví)   | nové |
 | Seno s rezervou, místa v ohradách | dobytčí mor                 | ves sama, **hráč**     | je   |
 | Nejezdit tam, kde je mor          | mor                         | ves sama               | nové |
-| Zavřená ves, návrat po 30 dnech   | mor                         | **hráč** (správce sám) | nové |
+| Zavřená ves, návrat po otevření   | mor                         | **hráč** (správce sám) | nové |
 | Rozestupy domů                    | mor, požár                  | **hráč** (kde staví)   | je   |
 | Vybíjení líhní, slepice           | sarančata                   | ves sama               | nové |
 | Pojistka zásob, ozim              | sarančata, mor (méně rukou) | ves sama               | je   |
@@ -651,7 +654,8 @@ Doplňky, které Martin neřekl a plán je potřeboval (číslování podle plá
    nese-li mor, nakazí ves a sama se nakazí v nakažené vsi.
 10. **Zpráva o moru** dojde poštou do vsí do 3 map hned druhý den – zpráva na pivo mor nenese.
 11. **Zavřená ves:** žádní kupci ani cizí výpravy a hosté, vlastní výpravy nejedou; kdo se vrátí,
-    je 30 dní doma – jí, ale nepracuje (nákazu nepřinese). Mýto karavan platí dál.
+    čeká za vsí – jí, ale nepracuje (nákazu nepřinese). Mýto karavan platí dál. Od 5. 12. 2026 ves
+    zavírají hlídky a čeká se do otevření, ne 30 dní ([hlídky](patrols.md) – Rozhodnutí plánu 10).
 12. **Správce** zavře ves při zprávě o moru do 3 map nebo moru ve vsi a otevře **jen ves, kterou
     zavřel sám**, po 30 dnech bez zprávy a bez moru; ves zavřenou hráčem nechá zavřenou.
 13. **Sarančata – nálet:** sednou na mapu 2 dny před škodou; sežerou 80 % nesklizeného obilí,
@@ -956,7 +960,7 @@ Podrobně v [plánu](../superpowers/plans/2026-10-27-disasters.md).
 | Čísla škod povodně a smrště; den povodně v kraji; co je zeleň, solitér, u vody, vyvýšené a svah                             | návrh Clauda                                           |
 | Mor, dobytčí mor a sarančata od začátku světa, bez novinky                                                                  | Martin (4. 12. 2026)                                   |
 | Mor: vlna do celého světa zhruba jednou za 100 let s karavanou (každá čtvrtá karavana roku vlny), dál jen s lidmi           | Martin (4. 12. 2026), čtvrtina karavan návrh Clauda    |
-| Ves zavře hráč tlačítkem na dvorci, pod správcem správce (mor do 3 map); vesničané sami nejezdí, kde o moru vědí            | Martin (4. 12. 2026: „ok“)                             |
+| Ves zavře hráč (od 5. 12. 2026 hlídkami), pod správcem správce (mor do 3 map); vesničané nejezdí, kde o moru vědí           | Martin (4. 12. 2026: „ok“)                             |
 | Mor: Vlkov se 45 lidmi – domy u sebe ≈ 15 mrtvých, rozptýlené dvorce ≈ 5; ověřit testem                                     | Martin (4. 12. 2026: „ok“)                             |
 | Dobytčí mor jednou za ≈ 40 let na mapu, v nakažené ohradě 80 % skotu                                                        | Martin (4. 12. 2026: „ok“)                             |
 | Sarančata do světa jednou za ≈ 50 let, na mapu jednou za ≈ 150 let                                                          | Martin (4. 12. 2026: „ok“)                             |

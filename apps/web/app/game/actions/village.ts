@@ -33,7 +33,6 @@ import {
   plantRoadApplesForPlayer,
   declareHuntForPlayer,
   setDefenseStanceForPlayer,
-  setVillageClosedForPlayer,
   nameLineManForPlayer,
   baptizeLordForPlayer,
   ennobleVillagerForPlayer,
@@ -69,7 +68,6 @@ import {
   parsePlantRoadApplesInput,
   parseDeclareHuntInput,
   parseSetDefenseStanceInput,
-  parseSetVillageClosedInput,
   parseNameLineManInput,
   parseBaptizeInput,
   parseInviteLodgeInput,
@@ -357,16 +355,6 @@ function huntRefusalText(reason: DeclareHuntRefusal): string {
 export async function setDefenseStance(input: unknown): Promise<VillageActionResult> {
   return villageAction(input, parseSetDefenseStanceInput, (id, villageId, parsed) =>
     setDefenseStanceForPlayer(id, villageId, parsed.stance),
-  );
-}
-
-/**
- * Zavření a otevření vsi (disasters.md – Mor, Zavřená ves): `{ villageId, closed }` – jen parsování
- * a volání, pravidla jsou v jádře.
- */
-export async function setVillageClosed(input: unknown): Promise<VillageActionResult> {
-  return villageAction(input, parseSetVillageClosedInput, (id, villageId, parsed) =>
-    setVillageClosedForPlayer(id, villageId, parsed.closed),
   );
 }
 

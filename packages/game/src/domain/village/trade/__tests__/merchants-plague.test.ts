@@ -77,7 +77,7 @@ describe('kupci karavany s morem (caravanMerchantsArrive)', () => {
 
   it('zavřená ves mor nechytí – kupci bez tržního dne projedou (Úloha 8)', () => {
     const s = host();
-    s.closed = { since: DAY - 3, by: 'lord' };
+    s.closed = { since: DAY - 3, by: 'lord', patrol: true };
     const before = structuredClone(s);
     expect(caravanMerchantsArrive(s, DAY, KEY, 3, true)).toEqual([]);
     expect(s).toStrictEqual(before);

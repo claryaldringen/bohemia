@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { returnHome } from '../../../vassalage/guests';
+import { applyInboxDay, type VillageEvent } from '../../core/inbox';
+import { migrateVillage } from '../../core/migrations';
 import { advanceVillage } from '../../core/simulate';
 import { foodNeedPerDay, laborPerDay } from '../../people/people';
 import { PLAGUE } from '../../rules';
+import { newSteward } from '../../steward/steward-state';
+import { plagueGateStep } from '../../steward/steward-plague';
 import type { ChronicleEvent, MarketResult, MerchantStop, VillageState } from '../../types';
 import { marketResultRef } from '../../trade/market';
 import { applyMarketResult, checkMarketTrip, departMarket } from '../../trade/market-trip';
@@ -22,17 +26,20 @@ import {
   closeVillage,
   isVillageClosed,
   openVillage,
+  patrolClosure,
   quarantineReturn,
   returningPorters,
   VILLAGE_CLOSED_REASON,
+  withoutButtonClosure,
 } from '../village-closed';
 
 // Zavřená ves (disasters.md – Mor, Zavřená ves; plán 2026-12-04-plagues.md – Rozhodnutí plánu,
 // bod 11; Martin 4. 12. 2026 – Otázka 2: „ok“): kupci bez tržního dne, výpravy nejedou, cizí
-// výprava se vrátí se vším, vlastní lidé počkají 30 dní za vsí. Kovář a sňatek „ne“ ověřují
-// smith-visit.test.ts a kin-match.test.ts.
+// výprava se vrátí se vším, vlastní lidé počkají za vsí do otevření. Ves zavírají hlídky
+// (patrols.md – Rozhodnutí plánu 10; plán 2026-12-05-patrols – Úloha 6). Kovář a sňatek „ne“
+// ověřují smith-visit.test.ts a kin-match.test.ts.
 
-const CLOSED = { since: D - 5, by: 'lord' as const };
+const CLOSED = { since: D - 5, by: 'lord' as const, patrol: true as const };
 
 /** Rodina na prodej z domu 500 (`familyHome` – manželé 62 a 63 s dětmi 64 a 65). */
 const FAMILY = [62, 63, 64, 65];
@@ -67,6 +74,83 @@ describe('zavřít a otevřít (closeVillage, openVillage)', () => {
     const before = structuredClone(s);
     expect(openVillage(s, D + 3, 'steward')).toEqual([]);
     expect(s).toStrictEqual(before);
+  });
+});
+
+describe('hlídky zavírají ves (patrol-closure – patrols.md, Rozhodnutí plánu 10)', () => {
+  let seq = 0;
+  /** Zápis schránky `patrol-closure` na den `day`. */
+  function closure(day: number, closed: boolean, by: 'lord' | 'steward' = 'lord'): VillageEvent {
+    seq++;
+    return {
+      id: `c${seq}`,
+      villageId: 'v',
+      day,
+      seq,
+      body: { kind: 'patrol-closure', closed, by },
+    };
+  }
+
+  it('hlídka ves zavře a otevře s kronikou; zápis stejného stavu nic nemění', () => {
+    const s = homeVillage();
+    expect(applyInboxDay(s, D, [closure(D, true)])).toEqual([
+      { day: D, kind: 'village-closed', by: 'lord' },
+    ]);
+    expect(s.closed).toEqual({ since: D, by: 'lord', patrol: true });
+    const shut = structuredClone(s);
+    expect(applyInboxDay(s, D + 1, [closure(D + 1, true)])).toEqual([]);
+    expect(s).toStrictEqual(shut);
+    expect(applyInboxDay(s, D + 2, [closure(D + 2, false)])).toEqual([
+      { day: D + 2, kind: 'village-opened', by: 'lord' },
+    ]);
+    expect(s).not.toHaveProperty('closed');
+    const open = structuredClone(s);
+    expect(applyInboxDay(s, D + 3, [closure(D + 3, false)])).toEqual([]);
+    expect(s).toStrictEqual(open);
+  });
+
+  it('hlídka převezme ves zavřenou správcem bez hlídek; správce hlídkou zavřenou ves neotevře', () => {
+    const s = homeVillage();
+    s.steward = newSteward(D, true);
+    s.closed = { since: D - 50, by: 'steward', clearSince: D - 40 };
+    expect(patrolClosure(s, D, true, 'lord')).toEqual([]);
+    expect(s.closed).toEqual({ since: D - 50, by: 'lord', patrol: true });
+    // ani hlídka správce (Úloha 7) – otevře ji jen odchod hlídky
+    s.closed = { since: D - 50, by: 'steward', patrol: true };
+    plagueGateStep(s, D + 1);
+    plagueGateStep(s, D + 1 + 2 * PLAGUE.reopenDays);
+    expect(s.closed).toEqual({ since: D - 50, by: 'steward', patrol: true });
+    // otevření z hlídky ves zavřenou bez hlídek (správce do Úlohy 7) nechá
+    s.closed = { since: D - 50, by: 'steward' };
+    expect(patrolClosure(s, D + 2, false, 'lord')).toEqual([]);
+    expect(s.closed).toEqual({ since: D - 50, by: 'steward' });
+  });
+
+  it('převod otevře ves zavřenou tlačítkem; lidé za vsí se vrátí den po převodu', () => {
+    const s = homeVillage();
+    s.closed = { since: D - 5, by: 'lord' };
+    const [a, b] = s.people.filter((p) => p.dwellingId !== s.manorId);
+    a!.away = { kind: 'quarantine', untilDay: s.lastDay + 20 };
+    b!.away = { kind: 'labor', untilDay: s.lastDay + 20 };
+    const before = structuredClone(s);
+    const opened = withoutButtonClosure(s);
+    expect(s).toStrictEqual(before);
+    expect(opened).not.toHaveProperty('closed');
+    expect(opened.people.find((p) => p.id === a!.id)!.away).toEqual({
+      kind: 'quarantine',
+      untilDay: s.lastDay + 1,
+    });
+    expect(opened.people.find((p) => p.id === b!.id)!.away).toEqual(b!.away);
+    expect(withoutButtonClosure(opened)).toBe(opened);
+    expect(migrateVillage(s, { obstacles: null, landscape: null })).not.toHaveProperty('closed');
+    // hlídkou nebo správcem zavřenou ves převod nechá
+    for (const closed of [
+      { since: D - 5, by: 'lord' as const, patrol: true as const },
+      { since: D - 5, by: 'steward' as const },
+    ]) {
+      const kept = { ...homeVillage(), closed };
+      expect(withoutButtonClosure(kept)).toBe(kept);
+    }
   });
 });
 
@@ -195,7 +279,7 @@ describe('cizí výprava u zavřené vsi', () => {
     const { arriveDay, key, travelDays } = sent.trip;
     const m1 = advanceVillage(marketVillage(), arriveDay, null, null, asEvents(sent.state.outbox!));
     expect(m1.market!.visitors.map((v) => v.key)).toEqual([key]);
-    m1.closed = { since: arriveDay, by: 'lord' };
+    m1.closed = { since: arriveDay, by: 'lord', patrol: true };
     const m2 = advanceVillage(m1, arriveDay + 1, null, null, []);
     expect(m2.market!.visitors).toEqual([]);
     expect(m2.chronicle.filter((e) => e.day === arriveDay + 1 && e.kind === 'market-held')).toEqual(
@@ -230,7 +314,7 @@ describe('karanténa – vlastní lidé se vrátí k zavřené vsi', () => {
       body: { ...mail.body, result: { ...mail.body.result, plague: true } as MarketResult },
     };
     const home = withoutOutbox(sent.state);
-    home.closed = { since: D + 1, by: 'lord' };
+    home.closed = { since: D + 1, by: 'lord', patrol: true };
     const porters = sent.state.trade!.expeditions.find(
       (e) => e.market?.key === sent.trip.key,
     )!.porters;
@@ -241,7 +325,7 @@ describe('karanténa – vlastní lidé se vrátí k zavřené vsi', () => {
     };
   }
 
-  it('rodina a nosiči čekají 30 dní za vsí – jedí, nepracují, mor nepřinesou', () => {
+  it('rodina a nosiči čekají za vsí do otevření – jedí, nepracují, mor nepřinesou', () => {
     const { home, day, porters } = familyBack();
     const waiting = home.people.filter((p) => p.away?.kind === 'quarantine');
     // rodina z domu 500 (vrátila se s původními id) a nosiči výpravy
@@ -249,7 +333,7 @@ describe('karanténa – vlastní lidé se vrátí k zavřené vsi', () => {
     expect(waiting.map((p) => p.id)).toEqual(expect.arrayContaining(FAMILY));
     expect(waiting.length).toBe(FAMILY.length + porters);
     for (const p of waiting) {
-      expect(p.away).toEqual({ kind: 'quarantine', untilDay: day + PLAGUE.quarantineDays });
+      expect(p.away).toEqual({ kind: 'quarantine' });
       expect(laborPerDay(p, day)).toBe(0);
       expect(foodNeedPerDay(p, day)).toBeGreaterThan(0);
     }
@@ -257,22 +341,48 @@ describe('karanténa – vlastní lidé se vrátí k zavřené vsi', () => {
     expect(home.people.some((p) => p.plagueUntil !== undefined)).toBe(false);
   });
 
-  it('po 30 dnech vejdou (kronika návratu); otevřením karanténa doběhne', () => {
+  it('karanténa trvá do otevření a skončí den po něm (kronika návratu)', () => {
     const { home, day, porters } = familyBack();
-    // otevřít hned – lidé čekají dál
-    openVillage(home, day, 'lord');
-    const later = advanceVillage(home, day + PLAGUE.quarantineDays - 1, null, null, []);
+    // zavřená ves – za vsí čekají i po 60 dnech
+    const later = advanceVillage(home, day + 60, null, null, []);
     expect(later.people.filter((p) => p.away?.kind === 'quarantine').length).toBe(
       FAMILY.length + porters,
     );
-    const back = advanceVillage(later, day + PLAGUE.quarantineDays, null, null, []);
+    // hlídka ves otevře (`patrol-closure` dne `open`) – den po otevření vejdou
+    const open = day + 61;
+    const events: VillageEvent[] = [
+      {
+        id: 'o',
+        villageId: 'v',
+        day: open,
+        seq: 1,
+        body: { kind: 'patrol-closure', closed: false, by: 'lord' },
+      },
+    ];
+    const opened = advanceVillage(later, open, null, null, events);
+    expect(opened).not.toHaveProperty('closed');
+    for (const p of opened.people.filter((q) => q.away?.kind === 'quarantine')) {
+      expect(p.away).toEqual({ kind: 'quarantine', untilDay: open + 1 });
+    }
+    expect(opened.people.filter((p) => p.away?.kind === 'quarantine').length).toBe(
+      FAMILY.length + porters,
+    );
+    const back = advanceVillage(opened, open + 1, null, null, []);
     expect(back.people.some((p) => p.away?.kind === 'quarantine')).toBe(false);
     expect(back.chronicle).toContainEqual({
-      day: day + PLAGUE.quarantineDays,
+      day: open + 1,
       kind: 'people-back',
       away: 'quarantine',
       people: FAMILY.length + porters,
     });
+  });
+
+  it('otevření správcem (openVillage) pustí lidi za vsí den po něm', () => {
+    const { home, day } = familyBack();
+    openVillage(home, day + 3, 'steward');
+    const waiting = home.people.filter((p) => p.away?.kind === 'quarantine');
+    expect(waiting.length).toBeGreaterThan(0);
+    for (const p of waiting) expect(p.away).toEqual({ kind: 'quarantine', untilDay: day + 4 });
   });
 
   it('kovář od koní, robota a služba k zavřené vsi čekají; otevřená ves je pustí', () => {
@@ -284,9 +394,8 @@ describe('karanténa – vlastní lidé se vrátí k zavřené vsi', () => {
     const open = structuredClone({ ...s, closed: undefined });
     delete open.closed;
     const events = returnHome(s, D + 3);
-    const until = D + 3 + PLAGUE.quarantineDays;
-    expect(a!.away).toEqual({ kind: 'quarantine', untilDay: until });
-    expect(b!.away).toEqual({ kind: 'quarantine', untilDay: until });
+    expect(a!.away).toEqual({ kind: 'quarantine' });
+    expect(b!.away).toEqual({ kind: 'quarantine' });
     // tažení řeší události schránky (Úloha 11) – tady se vrátí jako dřív
     expect(c).not.toHaveProperty('away');
     expect(events.map((e) => e.kind === 'people-back' && e.away)).toEqual(['campaign']);

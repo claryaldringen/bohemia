@@ -7,6 +7,7 @@ import {
   newJourney,
   WAR,
   type JourneyIntentBody,
+  type JourneyOrder,
   type JourneyState,
   type PatrolSettings,
 } from '../../domain/war';
@@ -17,11 +18,12 @@ import { InMemoryCampaignLock } from './in-memory-campaigns';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryKnowledge } from './in-memory-knowledge';
 import { InMemoryNotices } from './in-memory-notices';
-import { InMemoryPatrols } from './in-memory-patrols';
+import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
 import { InMemoryVillages } from './in-memory-villages';
 
 // Registr hlídek v kole workeru (plán 2026-12-05-patrols – Úloha 2, Review Focus 1): uložený bod
-// výjezdu srovná registr – hlídka, která se pohne nebo skončí, z registru hned zmizí.
+// výjezdu srovná registr – hlídka, která se pohne nebo skončí, z registru hned zmizí. Úplné
+// uzavření domovské vsi hlídkami (Úloha 6, Review Focus 5) – změna jde do schránky vsi.
 
 const HOME = { villageId: 'lhota', name: 'Lhota', cell: { x: 0, y: 0 }, pos: { x: 5, z: 5 } };
 /** Místo hlídky na domovské mapě. */
@@ -30,6 +32,11 @@ const SPOT = { x: 105, z: 5 };
 const TOLL: PatrolSettings = {
   inward: { blocked: true, feeCoins: 5, ownPass: true },
   outward: { blocked: false, feeCoins: 0, ownPass: true },
+};
+/** Úplné uzavření – oba směry blokované, vlastní neprojdou (Rozhodnutí plánu 10). */
+const SHUT: PatrolSettings = {
+  inward: { blocked: true, feeCoins: 1000, ownPass: false },
+  outward: { blocked: true, feeCoins: 1000, ownPass: false },
 };
 /** Takt, kdy skupina dávno stojí v SPOT. */
 const THERE = LAUNCH + 200;
@@ -76,7 +83,7 @@ function setup(): Setup {
   return { deps, journeys, villages, patrols };
 }
 
-function journey(): JourneyState {
+function journey(order: JourneyOrder = { kind: 'go', pos: SPOT }): JourneyState {
   return newJourney(
     {
       id: 'j1',
@@ -91,7 +98,7 @@ function journey(): JourneyState {
         fight: 50,
       })),
       startMs: msOfTick(LAUNCH, world),
-      order: { kind: 'go', pos: SPOT },
+      order,
     },
     world,
   );
@@ -113,13 +120,22 @@ async function intent(s: Setup, tick: number, body: JourneyIntentBody): Promise<
   expect(await s.journeys.addIntent('j1', { tick, byPlayer: 'pa', body })).not.toBeNull();
 }
 
-/** Výjezd stojí v SPOT a od taktu THERE + lead hlídá s mýtem; kola do `THERE + 40`. */
-async function guarding(s: Setup): Promise<void> {
+/** Výjezd stojí v SPOT a od taktu THERE + lead hlídá (výchozí s mýtem); kola do `THERE + 40`. */
+async function guarding(s: Setup, settings: PatrolSettings = TOLL): Promise<void> {
   await s.journeys.create(journey());
   await rounds(s.deps, LAUNCH + 1, THERE);
   expect(await s.patrols.onCells([HOME.cell])).toEqual([]);
-  await intent(s, THERE + INTENT_LEAD_TICKS, { kind: 'patrol', settings: TOLL });
+  await intent(s, THERE + INTENT_LEAD_TICKS, { kind: 'patrol', settings });
   await rounds(s.deps, THERE + 4, THERE + 40);
+}
+
+/** Zápisy úplného uzavření ve schránce Lhoty (`patrol-closure`) v pořadí zápisu. */
+function closures(s: Setup): { closed: boolean; by: string }[] {
+  return s.villages.inbox.events.flatMap((e) =>
+    e.villageId === 'lhota' && e.body.kind === 'patrol-closure'
+      ? [{ closed: e.body.closed, by: e.body.by }]
+      : [],
+  );
 }
 
 describe('registr hlídek v kole výjezdů', () => {
@@ -186,5 +202,80 @@ describe('registr hlídek v kole výjezdů', () => {
     const outcomes = await rounds(s.deps, THERE + 4, THERE + 8);
     expect(outcomes).toContain('failed');
     expect((await s.journeys.checkpoint('j1'))!.state.parties[0]!.patrol).toEqual(TOLL);
+  });
+});
+
+describe('úplné uzavření vsi hlídkou (Úloha 6)', () => {
+  it('hlídka s úplným uzavřením na mapě vsi ves zavře – jeden zápis', async () => {
+    const s = setup();
+    await guarding(s, SHUT);
+    expect(closures(s)).toEqual([{ closed: true, by: 'lord' }]);
+    const event = s.villages.inbox.events.find((e) => e.body.kind === 'patrol-closure')!;
+    const state = (await s.journeys.checkpoint('j1'))!.state;
+    // den taktu bodu – ves je dopočítaná dál, zápis připadne na její první nespočítaný den
+    expect(state.day).toBeLessThan(HOME_STATE.lastDay);
+    expect(event.day).toBe(HOME_STATE.lastDay + 1);
+  });
+
+  it('mýto ani nastavení bez blokování ves nezavře', async () => {
+    const s = setup();
+    await guarding(s);
+    expect(closures(s)).toEqual([]);
+  });
+
+  it('hlídka na cizí mapě ves nezavře', async () => {
+    const s = setup();
+    await s.journeys.create(journey({ kind: 'go', pos: { x: -655, z: 5 }, cell: { x: 1, y: 0 } }));
+    let tick = LAUNCH + 1;
+    for (; tick < LAUNCH + 6000; tick += 40) {
+      await stepJourneys(s.deps, { nowMs: msOfTick(tick, world) });
+      const group = (await s.journeys.checkpoint('j1'))!.state.groups[0]!;
+      if (group.cell.x === 1 && group.arrived) break;
+    }
+    await intent(s, tick + INTENT_LEAD_TICKS, { kind: 'patrol', settings: SHUT });
+    await rounds(s.deps, tick + 4, tick + 40);
+    expect(await s.patrols.onCells([{ x: 1, y: 0 }])).toHaveLength(1);
+    expect(closures(s)).toEqual([]);
+  });
+
+  it('odvolaná hlídka ves otevře', async () => {
+    const s = setup();
+    await guarding(s, SHUT);
+    await intent(s, THERE + 44 + INTENT_LEAD_TICKS, { kind: 'order', order: { kind: 'home' } });
+    await rounds(s.deps, THERE + 44, THERE + 60);
+    expect(await s.patrols.ofVillage('lhota')).toEqual([]);
+    expect(closures(s)).toEqual([
+      { closed: true, by: 'lord' },
+      { closed: false, by: 'lord' },
+    ]);
+  });
+
+  it('hlídka odvolaná válkou ves otevře (Review Focus 5)', async () => {
+    const s = setup();
+    await guarding(s, SHUT);
+    await intent(s, THERE + 44 + INTENT_LEAD_TICKS, { kind: 'recall', cells: [HOME.cell] });
+    await rounds(s.deps, THERE + 44, THERE + 60);
+    expect(closures(s)).toEqual([
+      { closed: true, by: 'lord' },
+      { closed: false, by: 'lord' },
+    ]);
+  });
+
+  it('druhá hlídka vsi drží ves zavřenou – příchod ani odchod další nic nepíše', async () => {
+    const s = setup();
+    await s.journeys.create(journey());
+    await rounds(s.deps, LAUNCH + 1, THERE);
+    await s.patrols.syncJourney('j0', [
+      {
+        ...testPatrol({ journeyId: 'j0', homeVillageId: 'lhota', cell: HOME.cell, feeCoins: 9 }),
+        settings: SHUT,
+      },
+    ]);
+    await intent(s, THERE + INTENT_LEAD_TICKS, { kind: 'patrol', settings: SHUT });
+    await rounds(s.deps, THERE + 4, THERE + 40);
+    expect(await s.patrols.ofVillage('lhota')).toHaveLength(2);
+    await intent(s, THERE + 44 + INTENT_LEAD_TICKS, { kind: 'order', order: { kind: 'home' } });
+    await rounds(s.deps, THERE + 44, THERE + 60);
+    expect(closures(s)).toEqual([]);
   });
 });

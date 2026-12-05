@@ -39,7 +39,6 @@ import {
   huntRunningIn,
   type DeclareHuntResult,
   setDefenseStanceInVillage,
-  setVillageClosedInVillage,
   forceBadYear,
   forceDisaster,
   type BadYearKind,
@@ -1116,20 +1115,6 @@ export function setDefenseStanceForPlayer(
     setDefenseStanceInVillage(
       { villages: villages() },
       { villageId: ctx.villageId, stance, today: ctx.day, landscape: ctx.landscape },
-    ),
-  );
-}
-
-/** Zavření a otevření vsi hráčem (disasters.md – Mor, Zavřená ves) – jen držitel vsi. */
-export function setVillageClosedForPlayer(
-  playerId: string,
-  villageId: string,
-  closed: boolean,
-): Promise<VillageActionResult> {
-  return actOn(playerId, villageId, 'setVillageClosed', (ctx) =>
-    setVillageClosedInVillage(
-      { villages: villages() },
-      { villageId: ctx.villageId, closed, today: ctx.day, landscape: ctx.landscape },
     ),
   );
 }

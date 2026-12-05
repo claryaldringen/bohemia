@@ -519,8 +519,9 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
 - **e2e nákazy (`contagion.spec.ts`):** dev mód (`UPDATE "user" SET dev_mode`), vynucení v Vývojářském
   menu (`dev-force-plague` / `cattle-plague` / `locusts`) a skok `dev-skip-month`. Mor: kronika má zápis
   `plague` (za měsíc už doznívá, upozornění „Mor!“ je přechodné a skokem se přeskočí – hlídá ho
-  `village-view-contagion.test.ts`), tlačítko `manor-closed` (`aria-pressed`) ves zavře a otevře,
-  v Obchodu je `market-send` zašedlé s důvodem „Ves je zavřená.“. Dobytčí mor a sarančata: stav vsi;
+  `village-view-contagion.test.ts`), ves zavřená stavem jako po zápisu `patrol-closure` (`closed`
+  s `patrol` – tlačítko `manor-closed` ve dvorci není a převod ji při načtení neotevře), v Obchodu je
+  `market-send` zašedlé s důvodem „Ves je zavřená.“. Dobytčí mor a sarančata: stav vsi;
   ztrátu sarančat do dílu zapíše test sám (`disasters.losses`) a panel dílu ukáže `selection-loss-locusts`
   „−80 %“. Třetí test (jen s `CONTAGION_SHOTS=<složka>`) píše přímo stav (mor, zavřená ves, tábor,
   dobytčí mor, sarančata) a ukládá snímky scény s modely.
@@ -1343,9 +1344,8 @@ na které stojí.
 plní `manorView` (`stanceOf`), volba jde přes server action `setDefenseStance` → `setDefenseStanceForPlayer`
 (`lib/village.ts`, právo `war` – bez něj tlačítka zašednou s důvodem). Upozornění `foreign-army` →
 „Cizí vojsko u vsi Kněžice!“ (`lib/player-notices.ts`, panel války). Test: `ManorStance.behavior.test.tsx`.
-Zavření vsi při moru (village-contagion.md – Zavřená ves): server action `setVillageClosed { villageId,
-closed }` (`app/game/actions/village.ts`, vstup `parseSetVillageClosedInput`) → `setVillageClosedForPlayer`
-(`lib/village.ts`, právo `war` jako postoj); tlačítko je ve dvorci (viz Nákazy v rozhraní níž).
+Zavření vsi tlačítkem ve dvorci zaniklo – ves zavírají hlídky (village-contagion.md – Zavřená ves;
+plán 2026-12-05-patrols – Úloha 6).
 
 ## Nákazy v rozhraní (disasters.md – Co hráč vidí; plán 2026-12-04-plagues.md – Úloha 15)
 
@@ -1356,11 +1356,9 @@ Mor, dobytčí mor a sarančata ve webu; scéna je v `scene-village.md` (Mor a d
   `cattlePlague` (vlna na mapě vsi). Seed nákaz a dny, které nenastaly, v JSONu nejsou (test
   `village-view.test.ts`). `VillageManor.market.closed` (`manorView`, `isVillageClosed`) jde do `marketPreview`
   → `checkMarketTrip`: výprava na trh zašedne s důvodem „Ves je zavřená.“ (`VILLAGE_CLOSED_REASON`).
-- **Tlačítko zavřít / otevřít ves** – `ManorUpgrades` (`ManorPanel.tsx`) za postoji vsi: ikona
-  `village-closed.png` / `village-open.png`, `aria-pressed` (zavřeno = stisknuté), `Tooltip` „Zavřít ves“
-  / „Otevřít ves“, právo `war` (zašedne s důvodem). Cesta `onSetClosed` → `villageCommands` →
-  server action `setVillageClosed { villageId, closed }` (`ManorActions` v `selection/dwelling.tsx`,
-  `SelectionPanel.tsx`).
+- **Zavření vsi** – tlačítko ve dvorci není (plán 2026-12-05-patrols – Úloha 6; test
+  `ManorStance.behavior.test.tsx`); ves zavírají hlídky (panel hlídky – Úloha 8). Ikony
+  `village-closed.png` / `village-open.png` zůstaly v `public/icons/resources/`.
 - **Upozornění** (`village-notices.ts`, `disasters-view.ts`; jen text, bez ikon – Martin 5. 12. 2026):
   trvalá „Dobytčí mor“ (`view.cattlePlague`) a „Líhnou se sarančata“ (`scene.locusts.hatching`), ohlásí se
   jednou, když vzniknou; z kroniky „Mor!“, „Dobytčí mor v ohradě“ (první uhynulý kus za vlnu),

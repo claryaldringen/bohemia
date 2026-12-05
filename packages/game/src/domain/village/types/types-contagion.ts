@@ -101,10 +101,20 @@ export interface PlagueNews {
   since: number;
 }
 
-/** Zavřená ves (Rozhodnutí plánu, bod 11): od dne `since`, zavřel ji vojvoda, nebo správce. */
+/**
+ * Zavřená ves (Rozhodnutí plánu, bod 11): od dne `since`, zavřel ji vojvoda, nebo správce. Zavírají ji
+ * hlídky (patrols.md – Rozhodnutí plánu 10; plán 2026-12-05-patrols – Úloha 6): stojí-li na mapě vsi
+ * její hlídka s úplným uzavřením, `by` správce, poslal-li hlídku správce.
+ */
 export interface VillageClosed {
   since: number;
   by: 'lord' | 'steward';
+  /**
+   * Zavřely ji hlídky (zápis schránky `patrol-closure`) – otevře ji jen jejich odchod. Chybí – zavřel
+   * ji správce bez hlídek (`plagueGateStep`, do Úlohy 7), nebo tlačítko dvorce (převod
+   * `withoutButtonClosure` ji otevře).
+   */
+  patrol?: true;
   /** Zavřel-li ji správce: první den bez hrozby (zpráva o moru, mor ve vsi); po `reopenDays` ji otevře. */
   clearSince?: number;
 }

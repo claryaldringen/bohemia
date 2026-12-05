@@ -554,7 +554,7 @@ export function applyLineManFell(
  * „Z tažení se vrátil…“ – `people-back` s lidmi),
  * ranění 60 dní od zranění nepracují (los smrti jako u obránců), padlí vesničané zemřou (bez
  * pohřbu), kořist přibude do zásob a stád a odvedení přijdou jako noví vesničané s novými id.
- * Zavřená ves: vrácení muži i odvedení čekají `PLAGUE.quarantineDays` za vsí (`quarantineReturn`);
+ * Zavřená ves: vrácení muži i odvedení čekají za vsí do otevření (`quarantineReturn`);
  * jinak vojsko s morem (`plague`) nakazí jejich domácnosti (`plagueWithArmy`).
  */
 export function applyCampaignReturn(

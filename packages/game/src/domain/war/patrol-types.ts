@@ -3,7 +3,7 @@
 // mapa patří (na mapě bez vsi ke středu mapy), ven opačně. Výchozí stav je „jen stojí“ – nastavení
 // bez blokování ve výpravě není (`applyCommand` ho smaže).
 
-import type { GridCell } from '../village/people/world-grid';
+import { sameCell, type GridCell } from '../village/people/world-grid';
 import type { Pos } from './march-grid';
 
 /** Hlídání jednoho směru. */
@@ -35,6 +35,28 @@ export const OPEN_DIRECTION: PatrolDirection = Object.freeze({
 /** Blokuje hlídka některý směr? Bez nastavení ne – skupina jen stojí a čeká (`JOURNEY.waitDays`). */
 export function patrolBlocks(s: PatrolSettings | undefined): boolean {
   return s !== undefined && (s.inward.blocked || s.outward.blocked);
+}
+
+/**
+ * Úplné uzavření (plán 2026-12-05-patrols – Rozhodnutí plánu 10): oba směry blokované a vlastní lidé
+ * neprojdou ani jedním – stojí-li taková hlídka vsi na mapě vsi, ves je zavřená (`villageClosure`).
+ */
+export function fullClosure(s: PatrolSettings): boolean {
+  return s.inward.blocked && s.outward.blocked && !s.inward.ownPass && !s.outward.ownPass;
+}
+
+/**
+ * Zavírají ves body hlídek vsi `points` (`PatrolRepository.ofVillage`)? Ano, stojí-li některý
+ * s úplným uzavřením (`fullClosure`) na mapě vsi `cell` – pak `by`: `'steward'`, poslal-li všechny
+ * takové hlídky správce (`bySteward`), jinak `'lord'` (hlídku vojvody správce neodvolá); jinak null.
+ */
+export function villageClosure(
+  points: readonly Pick<JourneyPatrolSpot, 'cell' | 'settings' | 'bySteward'>[],
+  cell: GridCell,
+): 'lord' | 'steward' | null {
+  const closing = points.filter((p) => sameCell(p.cell, cell) && fullClosure(p.settings));
+  if (closing.length === 0) return null;
+  return closing.every((p) => p.bySteward === true) ? 'steward' : 'lord';
 }
 
 /**

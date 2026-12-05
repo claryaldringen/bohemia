@@ -222,13 +222,13 @@ describe('ves kováře na dotaz (answerSmithAsk)', () => {
     const a = horseHome();
     askSmithDay(a, D);
     const k = smithVillage();
-    k.closed = { since: D - 1, by: 'lord' };
+    k.closed = { since: D - 1, by: 'lord', patrol: true };
     const before = structuredClone(k);
     expect(answerSmithAsk(k, D + 1, askOf(a))).toEqual([]);
     expect(k).toStrictEqual(before);
     // zavřená ves se na kováře neptá – nepustila by ho dovnitř
     const shut = horseHome();
-    shut.closed = { since: D - 1, by: 'lord' };
+    shut.closed = { since: D - 1, by: 'lord', patrol: true };
     askSmithDay(shut, D);
     expect(shut).not.toHaveProperty('outbox');
     expect(shut.shoeing).not.toHaveProperty('asked');

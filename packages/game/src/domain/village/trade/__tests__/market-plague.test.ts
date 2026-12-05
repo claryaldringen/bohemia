@@ -235,7 +235,10 @@ describe('hosté', () => {
   });
 
   it('zavřená ves hosty nepřijme', () => {
-    const closed = { ...marketVillage(), closed: { since: D - 2, by: 'lord' as const } };
+    const closed = {
+      ...marketVillage(),
+      closed: { since: D - 2, by: 'lord' as const, patrol: true as const },
+    };
     const m1 = advanceVillage(closed, D, null, null, [arrive(true)]);
     expect(m1).not.toHaveProperty('guests');
     expect(m1).not.toHaveProperty('plague');
@@ -268,7 +271,10 @@ describe('hosté', () => {
     expect(Object.keys(h1.plague!.sick).map(Number)).toEqual([dwelling]);
 
     // zavřený domov – za vsí, mor nepřinese
-    const closed = { ...home(), closed: { since: D - 2, by: 'lord' as const } };
+    const closed = {
+      ...home(),
+      closed: { since: D - 2, by: 'lord' as const, patrol: true as const },
+    };
     const h2 = advanceVillage(closed, D + 4, null, null, asEvents([mail]));
     expect(h2).not.toHaveProperty('plague');
     expect(h2.people.find((p) => p.id === GUEST)!.away).toMatchObject({ kind: 'quarantine' });
@@ -289,7 +295,10 @@ describe('hosté', () => {
 
 describe('lidé zaniklé vsi u zavřeného hostitele', () => {
   it('usadí se, ale čekají za vsí', () => {
-    const s = { ...marketVillage(), closed: { since: D - 2, by: 'lord' as const } };
+    const s = {
+      ...marketVillage(),
+      closed: { since: D - 2, by: 'lord' as const, patrol: true as const },
+    };
     const sent = departMarket(
       homeVillage(),
       D,
@@ -307,7 +316,7 @@ describe('lidé zaniklé vsi u zavřeného hostitele', () => {
     const arrived = s.people.filter((p) => !before.has(p.id));
     expect(arrived).toHaveLength(2);
     for (const p of arrived) {
-      expect(p.away).toEqual({ kind: 'quarantine', untilDay: D + PLAGUE.quarantineDays });
+      expect(p.away).toEqual({ kind: 'quarantine' });
     }
   });
 });

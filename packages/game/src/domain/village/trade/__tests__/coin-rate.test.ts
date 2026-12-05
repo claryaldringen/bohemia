@@ -49,13 +49,14 @@ describe('převod cen v mincích (bod 3)', () => {
     expect(old).toEqual(given);
   });
 
-  it('druhý převod nic nezmění; za převodem jen lužní les, novinky, kupci z karavan a seed nákaz a běží v migrateVillage', () => {
-    expect(VILLAGE_MIGRATIONS.slice(-5).map((m) => m.id)).toEqual([
+  it('druhý převod nic nezmění; za převodem jen lužní les, novinky, kupci z karavan, seed nákaz a zavření tlačítkem a běží v migrateVillage', () => {
+    expect(VILLAGE_MIGRATIONS.slice(-6).map((m) => m.id)).toEqual([
       'coin-rate',
       'oak-forest',
       'discoveries',
       'merchant-caravans',
       'contagion',
+      'button-closure',
     ]);
     const once = migrateVillage(oldVillage(), CTX);
     expect(once.market?.prices.swords).toBe(25);

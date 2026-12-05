@@ -16,9 +16,11 @@ import type {
 } from '../journey-types';
 import { MarchGridMemo, type Pos } from '../march-grid';
 import {
+  fullClosure,
   OPEN_DIRECTION,
   patrolBlocks,
   validPatrolSettings,
+  villageClosure,
   type PatrolDirection,
   type PatrolSettings,
 } from '../patrol-types';
@@ -153,6 +155,31 @@ describe('patrol-types', () => {
       validPatrolSettings({ inward: { blocked: 1, feeCoins: 0, ownPass: true }, outward: OPEN }),
     ).toBe(false);
     expect(validPatrolSettings(null)).toBe(false);
+  });
+
+  it('fullClosure – oba směry blokované a vlastní neprojdou (Úloha 6)', () => {
+    const shut = dir(true, 0, false);
+    expect(fullClosure({ inward: shut, outward: shut })).toBe(true);
+    expect(fullClosure({ inward: shut, outward: dir(true, 0, true) })).toBe(false);
+    expect(fullClosure({ inward: dir(false, 0, false), outward: shut })).toBe(false);
+    expect(fullClosure(TOLL)).toBe(false);
+  });
+
+  it('villageClosure – hlídka vsi s úplným uzavřením na mapě vsi; správce jen bez hlídky vojvody', () => {
+    const shut: PatrolSettings = { inward: dir(true, 9, false), outward: dir(true, 9, false) };
+    const at = (cell: { x: number; y: number }, settings: PatrolSettings, bySteward = false) => ({
+      cell,
+      settings,
+      ...(bySteward ? { bySteward: true as const } : {}),
+    });
+    const home = { x: 0, y: 0 };
+    expect(villageClosure([], home)).toBeNull();
+    expect(villageClosure([at(home, TOLL)], home)).toBeNull();
+    // na cizí mapě ves nezavře
+    expect(villageClosure([at({ x: 1, y: 0 }, shut)], home)).toBeNull();
+    expect(villageClosure([at(home, shut)], home)).toBe('lord');
+    expect(villageClosure([at(home, shut, true)], home)).toBe('steward');
+    expect(villageClosure([at(home, shut, true), at(home, shut)], home)).toBe('lord');
   });
 });
 

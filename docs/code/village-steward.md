@@ -49,7 +49,8 @@ hráče správce započte“.
 správce) hned po kontrole, že je správce zapnutý. `plagueThreat` – zpráva o moru (`plagueNews`) do
 `PLAGUE.newsMaps` map, nebo mor ve vsi (`state.plague`). Hrozba a ves otevřená → `closeVillage(…,
 'steward')` týž den (kronika `village-closed` s `by: 'steward'`). Otevírá jen ves zavřenou správcem
-(`closed.by === 'steward'`; ves zavřenou hráčem zůstane zavřená): první den bez hrozby si zapíše
+(`closed.by === 'steward'` bez `closed.patrol`; ves zavřenou hlídkami – i hlídkami správce – otevře
+jen odchod hlídek, village-contagion.md – Zavřená ves): první den bez hrozby si zapíše
 `closed.clearSince`, nová hrozba ho smaže, po `PLAGUE.reopenDays` (30) dnech `openVillage`
 (návrh Clauda – plán čítač neurčuje). Vypnutý správce nic. Test `steward-plague.test.ts`. Sousední
 ves, jejíž sídlo jde uprostřed moru do archivu, pošle konec zprávy před archivem

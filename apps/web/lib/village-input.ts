@@ -682,16 +682,6 @@ export function parseSetDefenseStanceInput(value: unknown): { stance: 'defend' |
   return stance === 'defend' || stance === 'flee' ? { stance } : null;
 }
 
-/**
- * Vstup zavření a otevření vsi `{ closed }` (disasters.md – Mor, Zavřená ves): jen true / false,
- * jinak null.
- */
-export function parseSetVillageClosedInput(value: unknown): { closed: boolean } | null {
-  if (!isRecord(value)) return null;
-  const { closed } = value;
-  return typeof closed === 'boolean' ? { closed } : null;
-}
-
 /** Vstup zrušení rozestavěné stavby `{ constructionId }`, jinak null. */
 export function parseCancelConstructionInput(value: unknown): { constructionId: number } | null {
   if (!isRecord(value)) return null;

@@ -17,7 +17,8 @@ import {
 
 // Nákazy a sarančata (disasters.md – Co hráč vidí; plán 2026-12-04-plagues – Úloha 18): ve vývojovém
 // režimu se vynutí mor, dobytčí mor a sarančata (Vývojářské menu) a po skoku o měsíc se ověří
-// upozornění, zavření vsi tlačítkem ve dvorci (aria-pressed, výprava na trh zašedlá s důvodem)
+// upozornění, zavřená ves (výprava na trh zašedlá s důvodem; ves zavírají hlídky – plán
+// 2026-12-05-patrols, Úloha 6 – stav jako po zápisu `patrol-closure`, tlačítko ve dvorci není)
 // a řádek sarančat v panelu dílu. Snímky scény: `CONTAGION_SHOTS=<složka>`.
 
 test.beforeEach(async ({ context, page }) => {
@@ -83,7 +84,7 @@ async function openManor(page: Page, manor: Position): Promise<Locator> {
   return panel;
 }
 
-test('mor – upozornění, zavření vsi ve dvorci a zašedlá výprava na trh', async ({ page }) => {
+test('mor – upozornění, zavřená ves a zašedlá výprava na trh', async ({ page }) => {
   const { email, seat: s } = await newPlayer(page, 'mor');
   const spots = villageSpots(s.landscape);
   await found(page, spots.dwelling);
@@ -107,13 +108,14 @@ test('mor – upozornění, zavření vsi ve dvorci a zašedlá výprava na trh'
   expect(state.chronicle.some((e) => e.kind === 'plague')).toBe(true);
   await expect(page.locator('[data-testid="village-notice"][data-kind="error"]')).toHaveCount(0);
 
-  // zavřít ves ve dvorci – tlačítko je zmáčknuté a ves je zavřená i na serveru
+  // ves zavřená hlídkou (jako po zápisu schránky `patrol-closure`) – tlačítko ve dvorci není
+  await changeVillageState(s.settlementId, (st) => ({
+    ...st,
+    closed: { since: st.lastDay, by: 'lord', patrol: true },
+  }));
+  await pollVillage(page);
   const panel = await openManor(page, spots.dwelling);
-  const closeButton = panel.getByTestId('manor-closed');
-  await expect(closeButton).toHaveAttribute('aria-pressed', 'false');
-  await closeButton.click();
-  await expect(closeButton).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
-  await expect.poll(async () => (await villageState(s.settlementId)).closed).toBeTruthy();
+  await expect(panel.getByTestId('manor-closed')).toHaveCount(0);
 
   // výprava na trh je zašedlá a tooltip říká proč
   await panel.getByTestId('manor-market').click();
@@ -129,15 +131,8 @@ test('mor – upozornění, zavření vsi ve dvorci a zašedlá výprava na trh'
   await send.hover({ force: true });
   await expect(page.getByText('Ves je zavřená.')).toBeVisible();
   await shot(page, 'plague-closed-market');
-
-  // znovu otevřít – tlačítko se odmáčkne a výprava jde vyslat
-  await page.keyboard.press('Escape');
-  const reopened = await openManor(page, spots.dwelling);
-  const toggle = reopened.getByTestId('manor-closed');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
-  await expect.poll(async () => (await villageState(s.settlementId)).closed).toBeFalsy();
+  // hlídkou zavřenou ves převod při načtení neotevře
+  expect((await villageState(s.settlementId)).closed).toMatchObject({ patrol: true });
 });
 
 test('dobytčí mor a sarančata – upozornění a řádek sarančat v panelu dílu', async ({ page }) => {
@@ -228,7 +223,7 @@ test('snímky scény s nákazami (jen s CONTAGION_SHOTS)', async ({ page }) => {
         done: [],
         dead: 0,
       },
-      closed: { since: st.lastDay, by: 'lord' },
+      closed: { since: st.lastDay, by: 'lord', patrol: true },
     };
   };
   // dvakrát: napoprvé se ve hře teprve načtou modely postav, snímek je až z druhého průchodu

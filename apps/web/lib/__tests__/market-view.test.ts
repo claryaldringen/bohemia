@@ -214,7 +214,7 @@ describe('náhled výpravy = kontrola jádra', () => {
 
   it('zavřená ves – výprava nejede, důvod „Ves je zavřená.“ (disasters.md – Zavřená ves)', () => {
     const s = village();
-    s.closed = { since: DAY, by: 'lord' };
+    s.closed = { since: DAY, by: 'lord', patrol: true };
     const { market } = manorView(s, DAY)!;
     expect(market.closed).toBe(true);
     const preview = marketPreview(

@@ -9,6 +9,7 @@ import { withCattleKinds } from '../trade/cattle-trade';
 import { withCoinRate } from '../trade/coin-rate';
 import { cloneState } from './clone';
 import { withCraftSkill } from '../crafts/craft-skill';
+import { withoutButtonClosure } from '../disasters/village-closed';
 import { withDynasty } from '../people/dynasty';
 import { withoutFieldLegumes } from '../fields/field-legumes';
 import { withMergedFields } from '../fields/fields';
@@ -312,6 +313,9 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
     loadOnly: true,
     run: (s, ctx) => withContagion(s, ctx.contagion ?? null),
   },
+  // tlačítko Zavřít ves zaniklo – ves zavírají hlídky (patrols.md – Rozhodnutí plánu 10; plán
+  // 2026-12-05-patrols – Úloha 6): ves zavřená vojvodou bez hlídek se otevře
+  { id: 'button-closure', since: '2026-12-05', run: withoutButtonClosure },
 ];
 
 /**

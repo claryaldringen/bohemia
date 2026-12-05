@@ -97,7 +97,7 @@ describe('kdo se ptá – askKinDay', () => {
     expect(roll).toBeLessThan(perDay(MARRIAGE.neighbours.bridePerYear));
     expect(asksOf({ ...s, hungry: true })).toEqual([]);
     // zavřená ves (plán nákaz 2026-12-04, Rozhodnutí plánu 11) se neptá – partnera by nepustila
-    expect(asksOf({ ...s, closed: { since: s.lastDay, by: 'lord' } })).toEqual([]);
+    expect(asksOf({ ...s, closed: { since: s.lastDay, by: 'lord', patrol: true } })).toEqual([]);
   });
 
   it('cíl losem jen mezi vsemi okolí s vhodnou ženou; bez ní se neptá', () => {

@@ -8,7 +8,7 @@ import { baptizeVillage, type RodBaptism } from '../people/baptism';
 import { cloneState } from './clone';
 import { applyPlagueNews } from '../disasters/plague-news';
 import { bringPlagueHome, journeyBringsPlague } from '../disasters/plague-carriers';
-import { isVillageClosed, quarantineReturn } from '../disasters/village-closed';
+import { isVillageClosed, patrolClosure, quarantineReturn } from '../disasters/village-closed';
 import { settleNoble } from '../../vassalage/ennoble';
 import { dismissGuests, endAway, hostGuests } from '../../vassalage/guests';
 import { receiveShipment } from '../../vassalage/shipment';
@@ -339,6 +339,13 @@ export type VillageEventBody =
    */
   | { kind: 'caravan-turned'; key: string; coins: number }
   /**
+   * Úplné uzavření vsi hlídkami se změnilo (patrols.md – Rozhodnutí plánu 10; plán
+   * 2026-12-05-patrols – Úloha 6; zapisuje kolo výjezdů `stepJourneys` s `ref`
+   * `patrol-closure:<id vsi>:<takt>`): na mapě vsi stojí její hlídka s úplným uzavřením (`closed`),
+   * nebo už žádná; `by` správce, poslal-li všechny takové hlídky správce (`patrolClosure`).
+   */
+  | { kind: 'patrol-closure'; closed: boolean; by: 'lord' | 'steward' }
+  /**
    * Trh (markets.md – Rozhodnutí plánu 2, bod 6) – zprávy z odchozí schránky jiné vsi
    * (`VillageMail`): výprava přijela na trh vsi (`market-arrive` – `joinMarket`), výsledek trhu
    * pro výpravu, která se vrací domů (`market-result` – `applyMarketResult`), hotová zakázka
@@ -389,8 +396,8 @@ const QUARANTINE_AT_AWAY_END: ReadonlySet<string> = new Set(['journey', 'campaig
 
 /**
  * Konec nepřítomnosti s odkazem `refId` (`endAway` – návrat na začátku dne `untilDay`). Plán nákaz
- * 2026-12-04 – Úloha 11: k zavřené vsi výjezd a dezertéři z tažení čekají `PLAGUE.quarantineDays`
- * za vsí (`quarantineReturn` – kronika až po karanténě; robotu, službu, ochranu a koně jiné vsi řeší
+ * 2026-12-04 – Úloha 11: k zavřené vsi výjezd a dezertéři z tažení čekají za vsí do otevření
+ * (`quarantineReturn` – kronika až po karanténě; robotu, službu, ochranu a koně jiné vsi řeší
  * `returnHome`). Jinak výjezd s morem (`plague`) nakazí domácnosti lidí, kteří se vracejí – onemocní
  * zítra, kdy jsou doma.
  */
@@ -542,6 +549,8 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return tollPaid(state, day, body.coins);
     case 'caravan-turned':
       return caravanTurned(state, day, body.coins);
+    case 'patrol-closure':
+      return patrolClosure(state, day, body.closed, body.by);
     default:
       return unknownBody(body);
   }

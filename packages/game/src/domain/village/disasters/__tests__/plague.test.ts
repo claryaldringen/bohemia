@@ -193,7 +193,7 @@ describe('mor ve vsi', () => {
 
   it('zavřená ves mor nechytí; vynucený mor dnes onemocní i tak', () => {
     const s = village([[0, 0]]);
-    s.closed = { since: DAY - 10, by: 'lord' };
+    s.closed = { since: DAY - 10, by: 'lord', patrol: true };
     expect(catchPlague(s, DAY, [101], 'caravan')).toEqual([]);
     expect(s.plague).toBeUndefined();
     s.disasters = {

@@ -4,7 +4,8 @@
 // (i mimo den správce): zpráva o moru do 3 map (`plagueNews`) nebo mor ve vsi → ves se zavře týž
 // den (`by: 'steward'`). Otevře jen ves, kterou zavřel sám, po `PLAGUE.reopenDays` dnech bez
 // zprávy a bez moru (první čistý den si ves zapíše do `closed.clearSince`; návrh Clauda). Ves
-// zavřenou hráčem správce nechá zavřenou.
+// zavřenou hlídkami (`closed.patrol` – patrols.md, Rozhodnutí plánu 10) správce nechá – otevře ji jen
+// odchod hlídek.
 
 import { PLAGUE } from '../rules/rules-contagion';
 import { closeVillage, isVillageClosed, openVillage } from '../disasters/village-closed';
@@ -25,7 +26,7 @@ export function plagueGateStep(state: VillageState, day: number): void {
     return;
   }
   const closed = state.closed;
-  if (closed?.by !== 'steward') return;
+  if (closed?.by !== 'steward' || closed.patrol === true) return;
   if (threat) {
     delete closed.clearSince;
     return;

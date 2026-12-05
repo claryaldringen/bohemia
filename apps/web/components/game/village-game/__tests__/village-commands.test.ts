@@ -6,10 +6,8 @@ import { villageCommands } from '../village-commands';
 // Obsluha objednávky zbroje (plán 4): akce dostane id zobrazené vsi, zboží a počet.
 
 const orderArms = vi.hoisted(() => vi.fn());
-const setVillageClosed = vi.hoisted(() => vi.fn());
 vi.mock('@/app/game/actions', () => ({
   orderArms,
-  setVillageClosed,
   // ostatní akce modul `village-commands` jen importuje
   ...Object.fromEntries(
     [
@@ -76,22 +74,5 @@ describe('villageCommands.orderArms', () => {
     });
     expect(await commands.orderArms('swords', 1)).toBeNull();
     expect(runAction).not.toHaveBeenCalled();
-  });
-});
-
-describe('villageCommands.onSetClosed', () => {
-  it('akce dostane villageId zobrazené vsi a, zda se má zavřít', async () => {
-    const runAction = vi.fn((action: () => Promise<unknown>) => action().then(() => null));
-    const commands = villageCommands({
-      scene: null,
-      viewRef: { current: { id: 'v-7' } } as unknown as RefObject<VillageView | null>,
-      runAction: runAction as never,
-      runBuildAction: vi.fn(),
-      pushNotice: vi.fn(),
-      setSelected: vi.fn(),
-    });
-    setVillageClosed.mockResolvedValue({});
-    await commands.selection.onSetClosed(true);
-    expect(setVillageClosed).toHaveBeenCalledWith({ villageId: 'v-7', closed: true });
   });
 });

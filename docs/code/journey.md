@@ -453,6 +453,10 @@ v bodech všech výprav.
   s `patrols: null` registr nechá do dalšího uložení. Chyba registru = výsledek `failed`, bod je
   uložený a jeho schránka se doručí v dalším kole. Bez uložení (`stale`, nic se nezměnilo) se
   registr nesrovnává – nastavení i dojetí hlídky jsou změny, které hráč vidí, a bod se uloží hned.
+- **Zavřená ves** (Úloha 6) – `syncPatrols` v `stepJourneys`: před `syncJourney` porovná úplné
+  uzavření domovské vsi (`villageClosure` bodů `ofVillage` na její mapě) před srovnáním a po něm
+  a změnu zapíše do schránky vsi (`patrol-closure`); ptá se jen výprava, jejíž skupina v bodě před
+  uložením nebo po něm úplně uzavírá (`fullClosure`). Podrobnosti: village-contagion.md – Zavřená ves.
 - **Úložiště** – tabulka `road_patrol` (`schema/road-patrol.ts`, migrace `0058_road_patrol`):
   `key` PK, `journey_id` FK `journey` (kaskáda), `home_village_id`, `cell_x`, `cell_y`, `point`
   (`PatrolPointBody` – zbytek bodu), `updated_at`; indexy podle políčka, výpravy a vsi. Adaptér

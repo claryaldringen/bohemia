@@ -131,7 +131,7 @@ describe('vojsko a mor', () => {
     expect(raid.plague).toBe(true);
     expect(bodyOf(step, 'lhota', 'campaign-return').result.plague).toBe(true);
     const target = knezice();
-    target.closed = { since: SUMMER - 3, by: 'lord' };
+    target.closed = { since: SUMMER - 3, by: 'lord', patrol: true };
     const day = SUMMER + 4;
     const chronicle = applyRaidResult(target, day, { ...raid, led: [], fallen: [], wounded: [] });
     expect(target.plague).toMatchObject({ source: 'army', fromName: 'Lhota', since: day });
@@ -166,7 +166,7 @@ describe('vojsko a mor', () => {
     expect(home.plague).toBeUndefined();
     expect(chronicle.filter((e) => e.kind === 'people-back')).toEqual([]);
     for (const p of home.people.slice(0, 2)) {
-      expect(p.away).toEqual({ kind: 'quarantine', untilDay: day + PLAGUE.quarantineDays });
+      expect(p.away).toEqual({ kind: 'quarantine' });
     }
     expect(home.people[2]!.away).toBeUndefined();
   });
@@ -199,14 +199,11 @@ describe('zajatci a mor', () => {
 
   it('do zavřené vsi čeká za vsí – mor nepřinese', () => {
     const home = captiveHome();
-    home.closed = { since: SUMMER, by: 'lord' };
+    home.closed = { since: SUMMER, by: 'lord', patrol: true };
     const day = SUMMER + 10;
     expect(applyCaptiveReturns(home, day, { ...BACK, plague: true })).toEqual([]);
     expect(home.plague).toBeUndefined();
-    expect(home.people[0]!.away).toEqual({
-      kind: 'quarantine',
-      untilDay: day + PLAGUE.quarantineDays,
-    });
+    expect(home.people[0]!.away).toEqual({ kind: 'quarantine' });
   });
 });
 
@@ -241,12 +238,12 @@ describe('výjezd – konec nepřítomnosti (`away-ends`)', () => {
   it('zavřená ves: výjezd čeká za vsí, mor nepřinese; ochrana jde přes `returnHome`', () => {
     const home = journeyHome();
     home.people[2]!.away = { kind: 'protection', refId: 'j1' };
-    home.closed = { since: SUMMER, by: 'lord' };
+    home.closed = { since: SUMMER, by: 'lord', patrol: true };
     const day = SUMMER + 6;
     inbox(home, day, event(day, { plague: true } as Partial<VillageEventBody>));
     expect(home.plague).toBeUndefined();
     for (const p of home.people.slice(0, 2)) {
-      expect(p.away).toEqual({ kind: 'quarantine', untilDay: day + PLAGUE.quarantineDays });
+      expect(p.away).toEqual({ kind: 'quarantine' });
     }
     expect(home.people[2]!.away).toEqual({ kind: 'protection', refId: 'j1', untilDay: day });
   });
@@ -276,7 +273,7 @@ describe('útočiště a posel k zavřené vsi', () => {
     const closed = setup(true);
     expect(apply(closed)).toEqual([]);
     for (const p of closed.people) {
-      expect(p.away).toEqual({ kind: 'quarantine', untilDay: day + PLAGUE.quarantineDays });
+      expect(p.away).toEqual({ kind: 'quarantine' });
     }
     const open = setup(false);
     expect(apply(open)).toEqual([

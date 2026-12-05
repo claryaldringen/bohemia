@@ -138,9 +138,6 @@ export const ACTION_RIGHTS = {
   requestProtection: 'war',
   // postoj vsi před cizím vojskem (war.md – Obránci) – obrana je válka: jen držitel vsi
   setDefenseStance: 'war',
-  // zavřená ves při moru (disasters.md – Mor, Zavřená ves; plán nákaz 2026-12-04, Rozhodnutí
-  // plánu 11) – jako postoj vsi jen držitel; ve vsi pod správcem zavírá správce sám
-  setVillageClosed: 'war',
   // varování, posel a útěk do hradiště, návrat (war.md – Varování, poslové a útěk do hradiště) –
   // obrana je válka: jen držitel vsi
   commandAlarm: 'war',

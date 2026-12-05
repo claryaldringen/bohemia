@@ -65,8 +65,6 @@ export const PLAGUE = {
   deathChance: 0.35,
   /** Domácnost je nemocná tolik dní a nepracuje (tamtéž). */
   sickDays: 14,
-  /** Vlastní lidé se před zavřenou vsí vracejí po tolika dnech za vsí (disasters.md – Zavřená ves). */
-  quarantineDays: 30,
   /** Zpráva o moru dojde do vsí do tolika map (Martin 4. 12. 2026 – Otázka 2: „ok“). */
   newsMaps: 3,
   /** Správce otevře ves, kterou zavřel, po tolika dnech bez zprávy a bez moru (Rozhodnutí plánu, bod 12). */

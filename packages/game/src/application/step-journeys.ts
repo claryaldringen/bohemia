@@ -4,6 +4,7 @@ import {
   CHECKPOINT_TICKS,
   commandOf,
   dayOfTick,
+  fullClosure,
   INTENT_LEAD_TICKS,
   journeyFinished,
   patrolPoints,
@@ -15,6 +16,7 @@ import {
   type JourneyIntent,
   type JourneyPatrolSpot,
   type JourneyState,
+  villageClosure,
 } from '../domain/war';
 import { journeyCells, type CampaignLock, type JourneyCells } from './campaigns';
 import type { JourneyRepository } from './journeys';
@@ -46,6 +48,8 @@ import type { VillageRepository } from './villages';
 // domovské vsi (`journeyCells`), válka na ni nesahá a znalost rodu se z ní nezapisuje – její
 // políčko není políčkem světa. Po každém uložení bodu kolo srovná registr hlídek (`syncJourney` –
 // plán 2026-12-05-patrols, Úloha 2): hlídka, která se pohnula nebo skončila, z registru hned zmizí.
+// Změní-li se tím úplné uzavření domovské vsi hlídkami, kolo to zapíše do její schránky
+// (`patrol-closure` – Úloha 6, patrols.md – Rozhodnutí plánu 10).
 
 export interface StepJourneysDeps {
   journeys: JourneyRepository;
@@ -56,8 +60,11 @@ export interface StepJourneysDeps {
   notices: Pick<NoticeRepository, 'post'>;
   /** Znalost rodu – co muži viděli, se z bodu schránkou sloučí do úložiště. */
   knowledge: Pick<KnowledgeRepository, 'merge'>;
-  /** Registr hlídek – body stojících hlídek výjezdu po každém uložení bodu. */
-  patrols: Pick<PatrolRepository, 'syncJourney'>;
+  /**
+   * Registr hlídek – body stojících hlídek výjezdu po každém uložení bodu; body vsi (`ofVillage`)
+   * pro úplné uzavření domovské vsi.
+   */
+  patrols: Pick<PatrolRepository, 'syncJourney' | 'ofVillage'>;
   /** Zprávy rodu o mapách – znalost z výjezdu je i zpráva `travel` (plán 2026-12-04 – Úloha 6). */
   worldReports?: TravelReportDeps['worldReports'];
   worldDirectory?: TravelReportDeps['worldDirectory'];
@@ -179,14 +186,53 @@ async function stepOne(
   // registr hlídek podle uloženého stavu (i prázdný – hlídka odešla, výjezd skončil); null = body
   // nezjištěné (chybí mapa nebo ves u hlídky) – registr zůstane do dalšího uložení. Chyba registru
   // = `failed`; nedoručená schránka bodu se doručí v dalším kole.
-  if (last.patrols !== null) {
-    await deps.patrols.syncJourney(journeyId, patrolPoints(step.state, last.patrols));
-  }
+  if (last.patrols !== null) await syncPatrols(deps, from, step.state, last.patrols);
   if (outbox) {
     await deliverOutbox(deps, outbox);
     await deps.journeys.clearOutbox(journeyId, step.state.tick);
   }
   return 'saved';
+}
+
+/**
+ * Srovná registr hlídek s body uloženého stavu `state` (`syncJourney`) a změnu úplného uzavření
+ * domovské vsi (`villageClosure` jejích bodů na její mapě před srovnáním a po něm, i s hlídkami
+ * jiných výprav vsi) zapíše do její schránky (`patrol-closure`, `ref` s taktem bodu). Ptá se jen
+ * výprava, jejíž skupina v bodě `from` nebo `state` úplně uzavírá (`fullClosure`) – jinak se uzavření
+ * jejím uložením změnit nemůže. Zápis jde před srovnání: pád mezi nimi zápis v dalším uložení
+ * zopakuje (stejný stav ves nezmění), po srovnání by se změna ztratila. Zaniklé vsi se nepíše.
+ */
+async function syncPatrols(
+  deps: Pick<StepJourneysDeps, 'patrols' | 'villages' | 'world'>,
+  from: JourneyState,
+  state: JourneyState,
+  spots: readonly JourneyPatrolSpot[],
+): Promise<void> {
+  const points = patrolPoints(state, spots);
+  if (closes(from) || closes(state)) {
+    const { villageId, cell } = state.home;
+    const before = await deps.patrols.ofVillage(villageId);
+    const was = villageClosure(before, cell);
+    const now = villageClosure(
+      [...before.filter((p) => p.journeyId !== state.id), ...points],
+      cell,
+    );
+    const [exists] = was === now ? [] : await deps.villages.stampsOfVillages([villageId]);
+    if (exists) {
+      await deps.villages.inbox.post({
+        villageId,
+        day: dayOfTick(state.tick, deps.world),
+        ref: `patrol-closure:${villageId}:${state.tick}`,
+        body: { kind: 'patrol-closure', closed: now !== null, by: now ?? was ?? 'lord' },
+      });
+    }
+  }
+  await deps.patrols.syncJourney(state.id, points);
+}
+
+/** Úplně uzavírá některá skupina výpravy (`fullClosure`; výprava místní mřížky nikdy)? */
+function closes(s: JourneyState): boolean {
+  return !s.localGrid && s.parties.some((p) => p.patrol !== undefined && fullClosure(p.patrol));
 }
 
 /**
