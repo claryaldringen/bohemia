@@ -99,6 +99,9 @@ async function main(): Promise<void> {
   const worldShipments = {
     shipments: gameDeps.shipments,
     worldSeed: gameDeps.worldSeed,
+    // hlídky na cestě zásilky (patrols.md – Rozhodnutí plánu 7)
+    patrols: gameDeps.patrols,
+    landscapes: gameDeps.landscapes,
     villages: gameDeps.villages,
     settlements: gameDeps.settlements,
     locks,
@@ -238,6 +241,8 @@ async function main(): Promise<void> {
             shipments: {
               shipments: gameDeps.shipments,
               worldSeed: gameDeps.worldSeed,
+              patrols: gameDeps.patrols,
+              landscapes: gameDeps.landscapes,
               villages: gameDeps.villages,
               settlements: gameDeps.settlements,
               locks,

@@ -18,6 +18,7 @@ export * from './patrol-types';
 export { journeyPatrolSpots, patrolPoints } from './journey-patrol';
 export * from './patrol-encounter';
 export * from './patrol-path';
+export * from './patrol-route';
 export * from './journey';
 export { commandOf, upgradeJourney } from './journey-upgrade';
 export {

@@ -4,6 +4,9 @@ import {
   type VillageEvent,
   type VillageNearby,
 } from '../domain/village';
+import { villageGate } from '../domain/village/people/departure';
+import type { Pos } from '../domain/war/march-grid';
+import { routeMaps, routePatrols, type RoutePatrols } from '../domain/war/patrol-route';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
 import { cellWeatherSeed } from '../domain/world/cell-weather';
 import { cellDistance, ringCells } from '../domain/world/placement';
@@ -14,7 +17,14 @@ import {
   type RiverPath,
   type SkeletonCache,
 } from '../domain/world/skeleton';
-import { isIsolated, type Settlement, type SettlementRepository } from './settlements';
+import { settlementLandscape } from './enter-game';
+import type { PatrolRepository } from './patrols';
+import {
+  isIsolated,
+  type LandscapeSource,
+  type Settlement,
+  type SettlementRepository,
+} from './settlements';
 import { settlementCell, stepToward } from './shipments';
 import { pruneSettledMail } from './village-mail';
 import type { VillageRecord, VillageRepository } from './villages';
@@ -126,6 +136,55 @@ async function mapWeatherSeed(
   const digests = (await deps.villages.digestsOf(stamps.map((s) => s.id))).map((d) => d.digest);
   if (digests.some((d) => d.riverBridge === true)) return null;
   return digests.find((d) => d.weatherSeed !== undefined)?.weatherSeed ?? null;
+}
+
+/**
+ * Co potřebují hlídky na cestě (`routePatrolsOf`): registr hlídek (chybí – testy jádra, cesta bez
+ * hlídek) a krajiny sídel pro branky dvorců (chybí – generovaná krajina).
+ */
+export interface RoutePatrolDeps {
+  patrols?: Pick<PatrolRepository, 'onCells'>;
+  landscapes?: LandscapeSource;
+}
+
+/**
+ * Hlídky na cestě výpravy bez chůze (trh, zásilka – docs/design/patrols.md, Rozhodnutí plánu 7)
+ * vsi `travellerVillageId` z `from` do `to` tam i zpět, jak stojí v registru teď: body na mapách
+ * cesty (`routeMaps` – jeden dotaz `onCells`) a výroky (`routePatrols`). Branku dvorce konce cesty
+ * (`gateOf`) zjistí, jen stojí-li na jeho mapě hlídka. Bez registru nebo bez potkané hlídky
+ * undefined – výprava jede jako dřív.
+ */
+export async function routePatrolsOf(
+  deps: RoutePatrolDeps,
+  route: { from: GridCell; to: GridCell; travellerVillageId: string },
+  gateOf: (end: 'from' | 'to') => Promise<Pos>,
+): Promise<RoutePatrols | undefined> {
+  if (!deps.patrols) return undefined;
+  const maps = routeMaps(route.from, route.to);
+  const points = await deps.patrols.onCells(maps);
+  if (points.length === 0) return undefined;
+  const gate = async (end: 'from' | 'to'): Promise<Pos | null> =>
+    points.some((p) => sameCell(p.cell, route[end])) ? gateOf(end) : null;
+  const met = routePatrols(
+    points,
+    maps,
+    { from: await gate('from'), to: await gate('to') },
+    route.travellerVillageId,
+  );
+  return met.length > 0 ? { lastMap: maps.length - 1, met } : undefined;
+}
+
+/**
+ * Branka dvorce vsi `village` (`villageGate`) v krajině jejího sídla – konec cesty výpravy u hlídek;
+ * sídlo neznámé – střed mapy.
+ */
+export async function villageGateOf(
+  deps: RoutePatrolDeps & { settlements: Pick<SettlementRepository, 'find'> },
+  village: Pick<VillageRecord, 'state' | 'settlementId'>,
+): Promise<Pos> {
+  const settlement = await deps.settlements.find(village.settlementId);
+  if (!settlement) return { x: 0, z: 0 };
+  return villageGate(village.state, settlementLandscape(settlement, deps.landscapes));
 }
 
 /** Pořadí id vsí podle kódů znaků – nezávisí na jazyku prostředí (na rozdíl od `localeCompare`). */

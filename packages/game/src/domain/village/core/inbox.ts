@@ -334,11 +334,6 @@ export type VillageEventBody =
    */
   | { kind: 'merchants-arrive'; key: string; foodDays: number; plague?: true }
   /**
-   * Karavana `key` zaplatila mýto `coins` mincí vybírající vsi (Rozhodnutí plánu 5 a 7) – mince
-   * přibudou vsi a mýtu roku (`tollPaid`).
-   */
-  | { kind: 'toll-paid'; key: string; coins: number }
-  /**
    * Karavana `key` se kvůli mýtu `coins` otočila a jede jinudy (Rozhodnutí plánu 5) – jen pro panel
    * mýta a kroniku (`caravanTurned`).
    */
@@ -351,8 +346,9 @@ export type VillageEventBody =
    * – `answerSmithAsk`, Rozhodnutí plánu 3, bod 9), dotaz na partnera (`kin-ask` – `answerKinAsk`,
    * Rozhodnutí plánu 3, bod 11) a lidé a mince z výsledku pro zaniklou domovskou ves zpět
    * u hostitele (`stranded-people` – `receiveStranded`, Rozhodnutí plánu 3, bod 13, a plánu 4,
-   * bod 9) a zpráva o moru v cizí vsi (`plague-news` – `applyPlagueNews`, plán nákaz 2026-12-04,
-   * Rozhodnutí plánu 10).
+   * bod 9), zpráva o moru v cizí vsi (`plague-news` – `applyPlagueNews`, plán nákaz 2026-12-04,
+   * Rozhodnutí plánu 10) a mýto hlídce vsi (`toll-paid` – `tollPaid`; zapíše ho i svět karavan,
+   * plán mostů – Rozhodnutí plánu 5 a 7, patrols.md – Rozhodnutí plánu 6 a 7).
    */
   | MarketMailBody;
 

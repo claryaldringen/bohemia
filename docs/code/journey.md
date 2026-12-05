@@ -506,6 +506,35 @@ v bodech všech výprav.
   branky k okraji, přes mapu, k brance hostitele); `caravanMapPath` v
   `application/__tests__/step-caravans-patrol.test.ts` (krajina prázdné mapy z `emptyCellTerrain`).
 
+### Cesta výpravy bez chůze (Úloha 10 – `domain/war/patrol-route.ts`)
+
+Výprava na trh a zásilka (village-trade.md – Výprava na trh, U hlídek; vassalage.md – Zásilky,
+U hlídek) rozhodují u hlídek při odeslání pro cestu tam i zpět podle registru v tu chvíli
+(Rozhodnutí plánu 7).
+
+- **Mapy a úsečky** – `routeMaps(from, to)`: výchozí mapa a `cellsToward` (index 0 = domov,
+  poslední = cíl). `routePatrols(points, maps, gates, traveller)`: na každé mapě `straightMapPath`
+  – doma od branky `gates.from`, u cíle k brance `gates.to` (null – střed mapy), jinak mezi body
+  obvodu k sousedním mapám cesty; cesta zpět táž úsečka pozpátku. Pro každé `patrolPasses` výrok
+  `patrolVerdict` → `RoutePatrol { key, villageId, leg, mapIndex, verdict }` v pořadí cesty (tam
+  od domova, zpět od cíle); `RoutePatrols { lastMap, met }`.
+- **Rozhodnutí** – `routeTolls(route, { coins, dayCoins, detourDays })`: některý výrok `blocked`
+  → `PATROL_BLOCKED_REASON`; poplatky sečtené po mapách a cestách; domovská a cílová mapa se platí
+  vždy – nemá-li na ně ves mince, `PATROL_TOLL_REASON`; mapu mezi nimi (v pořadí cesty) zaplatí,
+  je-li součet nejvýš `detourDays` × `dayCoins` (při shodě zaplatí jako karavana – návrh Clauda)
+  a zbývají mince, jinak objede (`detourThere` / `detourBack` + `detourDays`). `tollPaid` – táž
+  hlídka tam i zpět jednou se součtem. Cena dne `tripDayCoins(lidé)` = lidé ×
+  `FOOD_NEED_KG_PER_YEAR.adult` ÷ 365 ÷ `MARKET.grainKgPerCoin` (≈ 0,005 mince na člověka – mapu
+  mezi domovem a cílem s mýtem aspoň 1 mince tak výprava skoro vždy objede).
+- **Use-case** – `routePatrolsOf(deps, { from, to, travellerVillageId }, gateOf)`
+  (`application/nearby.ts`): jeden dotaz `onCells` na mapy cesty, branku dvorce (`villageGateOf`
+  – `villageGate` v krajině sídla) zjistí jen pro konec, na jehož mapě hlídka stojí; bez registru
+  nebo bez potkané hlídky undefined – výprava jede jako dřív.
+- **Testy** – `war/__tests__/patrol-route.test.ts` (mapy cesty, mezimapa tam i zpět a mimo dohled,
+  doma od branky ven a zpět dovnitř s vlastní hlídkou bez průchodu, pořadí cesty zpět; cena dne,
+  zastavení, platba na koncích se součtem za hlídku, bez mincí, objížďka, levná mezimapa a došlé
+  mince, dvě hlídky na mapě, volno).
+
 ## Rozkazy a pohled (Úloha 5 – `application/journey-view.ts`, `journey-order.ts`)
 
 - **`orderAim`** (`journey-order.ts`) – jediné ověření rozkazu, společné pro první rozkaz

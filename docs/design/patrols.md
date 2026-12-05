@@ -100,6 +100,14 @@ Podrobnosti k pravidlům výš z implementačního plánu
    chvíli: zastavení vlastní hlídkou → nejede; poplatky zaplatí ves hned při odjezdu, je-li to
    levnější než objížďka; mapu mimo domov a cíl jinak objede (+ den cesty za mapu); na domovské či
    cílové mapě nebo bez mincí nejede.
+   Upřesnění z implementace (Úloha 10, návrh Clauda): na domovské a cílové mapě se platí vždy, má-li
+   ves mince mimo náklad – objet je nejde; při shodě poplatku a objížďky ves zaplatí (jako
+   karavana); den cesty výpravy v mincích = lidé × denní obilí ÷ kurz mince, takže mapu mezi
+   domovem a cílem s mýtem aspoň 1 mince výprava skoro vždy objede; objížďka zásilky je den cesty
+   zásilky za mapu (2 dny); člun platí jako výprava po zemi; táž hlídka dostane za cestu tam i zpět
+   jedno mýto se součtem. **Výpravy vesničanů, správce, kováře a partnera zatím hlídky nevidí** –
+   cíl berou ze snímku okolí vsi (obnova po 30 dnech, bez brodů) a simulace vsi registr hlídek
+   v den odjezdu přečíst nemůže; hlídky jim přibudou, až se rozhodne, zda je nést ve snímku okolí.
 8. **Výprava pěšky** (výjezd vojvody, skupiny výprav): vstoupí-li hlouček do dohledu cizí hlídky
    v blokovaném směru, zaplatí z mincí domovské vsi, má-li jich dost, jinak zastaví na posledním
    místě mimo dohled a stojí (hráč ji může vést oklikou mimo dohled, jinak se po 3 dnech vrátí).

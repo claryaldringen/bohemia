@@ -387,6 +387,24 @@ ves>:<id výpravy>`, `stayDays`, `travelDays`, zboží `goods` – koně i tady 
     trhu (`MarketVillage.travelDays`) a náhled ve webu čekání neukazují – den určí server při
     odeslání. Testy `trade/__tests__/market-trip-floods.test.ts`, `application/__tests__/market.test.ts`
     (výprava přes mapu s povodní).
+  - **U hlídek** (docs/design/patrols.md – Rozhodnutí plánu 7; plán 2026-12-05-patrols – Úloha 10):
+    `sendMarketExpedition` vedle brodů přečte registr hlídek na mapách cesty (`routePatrolsOf`
+    v `application/nearby.ts`, `MarketDeps.patrols`; branky dvorců domova a hostitele
+    `villageGateOf` jen pro mapu s hlídkou; odříznutý rod žádné) → `MarketTarget.patrols`
+    (`RoutePatrols` – výroky na cestě tam i zpět, journey.md – Hlídky, Cesta výpravy bez chůze).
+    Kontrola (`checkMarketTrip`, vstupy `patrols` a `coins` – `planMarketTrip` dá mince vsi) po
+    nosičích rozhodne `routeTolls`: vlastní hlídka bez průchodu → „Hlídka na cestě výpravu
+    nepustí.“ (`PATROL_BLOCKED_REASON`); mýto na domovské či cílové mapě nad mince mimo `give` →
+    „Na mýto na cestě ves nemá.“ (`PATROL_TOLL_REASON`); mapu mezi nimi s mýtem dražším než den
+    cesty lidí výpravy (`tripDayCoins` – kovář sám jeden) objede – `MARKET.daysPerCell` dní navíc
+    do `travelDays` / `backDays` (před čekáním u brodu). Výsledek `tollCoins` a `tollPaid` (komu
+    kolik, tam i zpět jednou); `departPlanned` je zaplatí (`payRouteTolls`): mince ubudou vsi
+    a do odchozí schránky jde `toll-paid` vsi každé hlídky na `departDay` (`ref`
+    `toll:<klíč výpravy>:<hlídka>`), use-case ji hned doručí. Výpravy vesničanů, správce, kováře
+    a partnera (`departMarketInPlace`) berou cíle ze snímku okolí (`nearbyTarget`) bez hlídek –
+    simulace vsi registr nečte (jako brody). Přehled trhu a náhled ve webu hlídky neukazují; důvod
+    odmítnutí vrátí server. Testy `trade/__tests__/market-trip-patrol.test.ts`,
+    `application/__tests__/market-patrol.test.ts`.
   - **Lidé:** `marketCrew(give, wants, carts)` – jedna jízda: vozy (`tradeCarts`, v jeho pořadí)
     vezou kg zboží a celé klády, s každým `CARTS.tradeCrew` lidí; co se nevejde, nesou nosiči
     (`TRADE.porterKg`), klády po `TRADE.logCarriers`, dobytek a koně ženou honáci; kámen se
@@ -1102,7 +1120,9 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
   (`tollPaid` v `trade/merchants.ts`): mince přibudou vsi (vznikají – měšec kupců bez dna) a mýtu
   roku `VillageState.toll` (`{ year, coins, paid, turned }`, nový rok od nuly); otočení
   `caravan-turned` (`caravanTurned`) jen zvýší `turned`. Kronika `toll-paid` / `caravan-turned`
-  (`coins`) jen za první v herním roce.
+  (`coins`) jen za první v herním roce. Týž zápis `toll-paid` (tělo pošty `MarketMailBody`) posílá
+  z odchozí schránky výprava na trh a zásilka, které hlídce zaplatily (Výprava na trh – U hlídek;
+  vassalage.md – Zásilky, U hlídek).
   Letošní mýto vsi (`VillageState.toll`) se v rozhraní zatím neukazuje – řádek mýta v panelu úseku
   stezky zmizel s mýtem sídla, statistiku roku převezme panel hlídky (plán 2026-12-05-patrols –
   Úloha 8). Testy `rules/__tests__/rules-merchants.test.ts`, `caravans-years.test.ts`.

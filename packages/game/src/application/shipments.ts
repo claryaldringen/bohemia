@@ -26,13 +26,17 @@ import { insideWorld } from '../domain/world/skeleton/border';
 import type { GridCell } from '../domain/village/people/world-grid';
 import type { RiverPath } from '../domain/world/skeleton';
 import type { RouteFord } from '../domain/world/route-floods';
-import { riverBetween, routeFloodFords } from './nearby';
+import type { RoutePatrols } from '../domain/war/patrol-route';
+import { riverBetween, routeFloodFords, routePatrolsOf, villageGateOf } from './nearby';
+import type { PatrolRepository } from './patrols';
+import { deliverVillageMailSafely } from './village-mail';
 import type { PlayerLock } from './locks';
 import type { HouseRepository } from './houses';
 import { recordTripReports, type TravelReportDeps } from './world-reports';
 import { playerDays, type PlayerTimeDeps } from './player-time';
 import {
   isIsolated,
+  type LandscapeSource,
   type Settlement,
   type SettlementRepository,
   type WorldCell,
@@ -109,6 +113,13 @@ export interface ShipmentDeps extends TravelReportDeps {
    * člunem. Chybí (testy jádra) – zásilky jdou po zemi jako dosud.
    */
   worldSeed?: number;
+  /**
+   * Registr hlídek – zásilka u hlídek na cestě (`routePatrolsOf`; docs/design/patrols.md,
+   * Rozhodnutí plánu 7) – a krajiny sídel pro branky dvorců (chybí – generovaná krajina). Bez
+   * registru (testy jádra) cesta bez hlídek.
+   */
+  patrols?: Pick<PatrolRepository, 'onCells'>;
+  landscapes?: LandscapeSource;
   villages: VillageRepository;
   settlements: SettlementRepository;
   locks: PlayerLock;
@@ -140,6 +151,23 @@ async function shipmentFords(
 ): Promise<RouteFord[]> {
   if (deps.worldSeed === undefined || from.isolated || to.isolated) return [];
   return routeFloodFords(deps, deps.worldSeed, from.cell, to.cell);
+}
+
+/**
+ * Hlídky na cestě zásilky z `from` do `to` tam i zpět (`routePatrolsOf`): konce úseček u branek
+ * dvorců odesílatele a příjemce. V místní mřížce odříznutého rodu žádné.
+ */
+async function shipmentPatrols(
+  deps: ShipmentDeps,
+  from: { place: ShipmentPlace; village: VillageRecord },
+  to: { place: ShipmentPlace; village: VillageRecord },
+): Promise<RoutePatrols | undefined> {
+  if (from.place.isolated || to.place.isolated) return undefined;
+  return routePatrolsOf(
+    deps,
+    { from: from.place.cell, to: to.place.cell, travellerVillageId: from.village.id },
+    (end) => villageGateOf(deps, end === 'from' ? from.village : to.village),
+  );
 }
 
 /** `boats` – zásilka jede člunem (kolik člunů; chybí = po zemi). */
@@ -289,11 +317,17 @@ export async function sendShipmentLocked(
     const cells = cellDistance(fromPlace.cell, toPlace.cell);
     const river = shipmentRiver(deps, fromPlace.cell, toPlace.cell);
     const fords = await shipmentFords(deps, fromPlace, toPlace);
+    const patrols = await shipmentPatrols(
+      deps,
+      { place: fromPlace, village: from! },
+      { place: toPlace, village: to! },
+    );
     const sent = dispatchShipment(from!.state, input.today, {
       bundle: input.bundle,
       cells,
       ...(river ? { river } : {}),
       ...(fords.length > 0 ? { fords } : {}),
+      ...(patrols ? { patrols } : {}),
       firstStep: stepToward(fromPlace.cell, toPlace.cell),
       toName: to!.name,
       fromName: from!.name,
@@ -321,6 +355,10 @@ export async function sendShipmentLocked(
       continue;
     }
     await post(deps, record);
+    // mýto hlídkám (`toll-paid`) z odchozí schránky hned; po pádu ho doručí worker
+    if (sent.state.outbox?.some((m) => m.body.kind === 'toll-paid')) {
+      await deliverVillageMailSafely(deps, from!.id);
+    }
     const boats = expedition?.boats?.length ?? 0;
     // rod ví, kudy zásilka šla (člunem po řece, jinak po zemi)
     await recordTripReports(deps, (await deps.houses?.activeOf(fromPlace.ownerId))?.id, {

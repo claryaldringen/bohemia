@@ -4,6 +4,7 @@
 
 import type { RiverPath } from '../../world/skeleton/river-path';
 import type { RouteFord } from '../../world/route-floods';
+import type { RoutePatrols } from '../../war/patrol-route';
 import type { PlagueNews } from './types-contagion';
 import type { Craft } from './types-crafts';
 import type { TradedHorse } from './types-livestock';
@@ -536,7 +537,13 @@ export type MarketMailBody =
       from: MarketResult['origin'];
     }
   | { kind: 'plague-news'; news: PlagueNews; ended?: true }
-  | { kind: 'guests-plague'; personIds: number[]; until: number };
+  | { kind: 'guests-plague'; personIds: number[]; until: number }
+  /**
+   * Mýto hlídce vsi (`tollPaid`): karavana `key` (svět karavan – `stepCaravans`), nebo výprava na
+   * trh či zásilka `key` z odchozí schránky (`payRouteTolls` – patrols.md, Rozhodnutí plánu 7) –
+   * `coins` mincí přibude vsi a mýtu roku.
+   */
+  | { kind: 'toll-paid'; key: string; coins: number };
 
 /**
  * Zpráva v odchozí schránce vsi (`VillageState.outbox`) – do schránky vsi `villageId` na den `day`
@@ -603,6 +610,13 @@ export interface MarketTarget {
    * brodu (sousední mapa, bez seedu světa) – výprava jde jako dřív.
    */
   fords?: RouteFord[];
+  /**
+   * Hlídky na cestě tam i zpět podle registru v den odeslání (`routePatrolsOf` – docs/design/
+   * patrols.md, Rozhodnutí plánu 7): výprava u nich zaplatí mýto při odjezdu, objede mapu, nebo
+   * nejede (`routeTolls`). Chybí = cestou žádnou hlídku nepotká (i výpravy vesničanů a správce –
+   * cíle z okolí vsi hlídky nemají).
+   */
+  patrols?: RoutePatrols;
 }
 
 /**

@@ -16,6 +16,12 @@
 import { TOTAL_GAME_DAYS } from '../../calendar';
 import type { RiverPath } from '../../world/skeleton/river-path';
 import { tripFloodWaits, type RouteFord } from '../../world/route-floods';
+import {
+  routeTolls,
+  tripDayCoins,
+  type RoutePatrols,
+  type RouteTollPaid,
+} from '../../war/patrol-route';
 import { builtPiers } from '../boats/pier';
 import { cloneState } from '../core/clone';
 import { plagueKnownIn } from '../disasters/plague-news';
@@ -407,6 +413,14 @@ export interface MarketTripCheck {
    * a `backDays`. Chybí = bez čekání.
    */
   fords?: readonly RouteFord[];
+  /**
+   * Hlídky na cestě tam i zpět (`MarketTarget.patrols` – docs/design/patrols.md, Rozhodnutí plánu
+   * 7): výprava zaplatí mýto při odjezdu, objede mapu (dny v `travelDays` a `backDays`), nebo nejede
+   * (`routeTolls`). Chybí = cestou žádná hlídka.
+   */
+  patrols?: RoutePatrols;
+  /** Mince vsi (`villageGoodStock`) – na mýto hlídkám jdou ty, které nejedou v `give`. Chybí = 0. */
+  coins?: number;
   /** Dnešek – den odeslání (dnešek vsi je už spočtený). */
   day: number;
   /**
@@ -441,6 +455,12 @@ export type MarketCheck =
        */
       boats?: number;
       backDays?: number;
+      /**
+       * Mýto hlídkám na cestě tam i zpět (`routeTolls`), které ves zaplatí při odjezdu – mince
+       * celkem a komu kolik. Chybí = výprava nic neplatí.
+       */
+      tollCoins?: number;
+      tollPaid?: RouteTollPaid[];
     }
   | { ok: false; reason: string };
 
@@ -459,6 +479,11 @@ export type MarketCheck =
  * plánu 3, bod 9). Data: výprava vyrazí ráno dne po odeslání (`departDay`), na trh přijde po dnech
  * cesty (`arriveDay`), tržní dny `arriveDay` … `arriveDay` + pobyt − 1, `returnDay` je první den doma.
  * Ze zavřené vsi (`closed`) nejede žádná výprava – důvod napřed (`VILLAGE_CLOSED_REASON`).
+ * Hlídky na cestě (`patrols` – docs/design/patrols.md, Rozhodnutí plánu 7) po nosičích: zastaví-li
+ * výpravu vlastní hlídka, nejede (`PATROL_BLOCKED_REASON`); mýto na domovské a cílové mapě platí
+ * z mincí mimo `give`, bez nich nejede (`PATROL_TOLL_REASON`); mapu mezi nimi zaplatí, je-li mýto
+ * nejvýš den cesty lidí výpravy (`tripDayCoins` – kovář sám je jeden člověk) × `MARKET.daysPerCell`,
+ * jinak ji objede – `MARKET.daysPerCell` dní navíc na té cestě (před čekáním u brodu).
  */
 export function checkMarketTrip(order: MarketOrder, input: MarketTripCheck): MarketCheck {
   if (input.closed) return { ok: false, reason: VILLAGE_CLOSED_REASON };
@@ -495,17 +520,28 @@ export function checkMarketTrip(order: MarketOrder, input: MarketTripCheck): Mar
       );
   const { porters, carts, boats } = transport;
   if (!input.alone && porters > input.adults) return { ok: false, reason: MARKET_NO_PEOPLE };
+  // hlídky na cestě: mýto z mincí mimo náklad, objížďka den cesty za mapu (patrols.md)
+  const toll = input.patrols
+    ? routeTolls(input.patrols, {
+        coins: (input.coins ?? 0) - (order.give[COIN_GOOD] ?? 0),
+        dayCoins: tripDayCoins(input.alone ? 1 : porters),
+        detourDays: MARKET.daysPerCell,
+      })
+    : null;
+  if (toll && !toll.ok) return toll;
+  const thereDays = transport.travelDays + (toll?.detourThere ?? 0);
+  const homeDays = transport.backDays + (toll?.detourBack ?? 0);
   const departDay = input.day + 1;
   // po zemi výprava u zatopeného brodu počká, až voda opadne (plán mostů, Úloha 18); člun pluje
   // po řece a brod nepřechází
   const wait = tripFloodWaits(boats > 0 ? undefined : input.fords, input.cells, {
     departDay,
-    thereDays: transport.travelDays,
+    thereDays,
     stayDays: order.stayDays,
-    backDays: transport.backDays,
+    backDays: homeDays,
   });
-  const travelDays = transport.travelDays + wait.there;
-  const backDays = transport.backDays + wait.back;
+  const travelDays = thereDays + wait.there;
+  const backDays = homeDays + wait.back;
   const arriveDay = departDay + travelDays;
   const returnDay = arriveDay + order.stayDays + backDays;
   if (returnDay >= TOTAL_GAME_DAYS) return { ok: false, reason: MARKET_WORLD_END };
@@ -519,6 +555,7 @@ export function checkMarketTrip(order: MarketOrder, input: MarketTripCheck): Mar
     arriveDay,
     returnDay,
     ...(boats > 0 ? { boats, backDays } : backDays !== travelDays ? { backDays } : {}),
+    ...(toll && toll.tollCoins > 0 ? { tollCoins: toll.tollCoins, tollPaid: toll.tollPaid } : {}),
   };
 }
 
@@ -614,6 +651,9 @@ export function planMarketTrip(
     hasPier: builtPiers(state).length > 0,
     ...(target.river ? { river: target.river } : {}),
     ...(target.fords ? { fords: target.fords } : {}),
+    ...(target.patrols
+      ? { patrols: target.patrols, coins: villageGoodStock(state, COIN_GOOD, day) }
+      : {}),
     day,
     ...(alone ? { alone } : {}),
     ...(isVillageClosed(state) ? { closed: true as const } : {}),
@@ -870,6 +910,8 @@ function departPlanned(
       },
     },
   });
+  // mýto hlídkám na cestě tam i zpět zaplatí ves při odjezdu (patrols.md – Rozhodnutí plánu 7)
+  payRouteTolls(next, key, plan.departDay, plan.tollPaid ?? []);
   next.chronicle.push({
     day,
     kind: 'market-departed',
@@ -881,6 +923,32 @@ function departPlanned(
     villageId: target.villageId,
   });
   return { ok: true, trip: { ...trip, wants: { ...wants } } };
+}
+
+/**
+ * Výprava nebo zásilka `key` zaplatí mýto hlídkám na cestě (`MarketCheck.tollPaid` – docs/design/
+ * patrols.md, Rozhodnutí plánu 7; mutuje stav): mince ubudou vsi a do odchozí schránky jde vsi
+ * každé hlídky `toll-paid` na den `day` (`ref` `toll:<výprava>:<hlídka>` – jednou za výpravu).
+ * Bez mýta nic.
+ */
+export function payRouteTolls(
+  state: VillageState,
+  key: string,
+  day: number,
+  paid: readonly RouteTollPaid[],
+): void {
+  const coins = paid.reduce((sum, t) => sum + t.coins, 0);
+  if (coins <= 0) return;
+  addGood(state, COIN_GOOD, -coins, day);
+  const outbox = (state.outbox ??= []);
+  for (const t of paid) {
+    outbox.push({
+      villageId: t.villageId,
+      day,
+      ref: `toll:${key}:${t.key}`,
+      body: { kind: 'toll-paid', key, coins: t.coins },
+    });
+  }
 }
 
 /**

@@ -17,7 +17,8 @@ import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';
 import { isIsolated, type LandscapeSource, type SettlementRepository } from './settlements';
 import { settlementLandscape } from './enter-game';
-import { riverBetween, routeFloodFords } from './nearby';
+import { riverBetween, routeFloodFords, routePatrolsOf, villageGateOf } from './nearby';
+import type { PatrolRepository } from './patrols';
 import { crossesIsolation, placeOf, settlementCell, stepToward, sleeps } from './shipments';
 import { updateLivingVillage, VILLAGE_TRAVELLING } from './update-village';
 import { deliverVillageMailSafely, type VillageMailDeps } from './village-mail';
@@ -41,6 +42,11 @@ export interface MarketDeps extends VillageMailDeps, TravelReportDeps {
   knowledge: Pick<KnowledgeRepository, 'knownCellsOf' | 'of'>;
   landscapes: LandscapeSource;
   worldSeed?: number;
+  /**
+   * Registr hlídek – výprava u hlídek na cestě (`routePatrolsOf`; docs/design/patrols.md,
+   * Rozhodnutí plánu 7). Chybí (testy) – cesta bez hlídek.
+   */
+  patrols?: Pick<PatrolRepository, 'onCells'>;
 }
 
 /** Ves v přehledu trhu. */
@@ -276,6 +282,18 @@ export async function sendMarketExpedition(
     deps.worldSeed === undefined || isIsolated(settlement)
       ? []
       : await routeFloodFords(deps, deps.worldSeed, homeCell, target.cell);
+  // hlídky na cestě tam i zpět, jak stojí teď (patrols.md – Rozhodnutí plánu 7); odříznutý rod
+  // mapu světa nemá
+  const patrols = isIsolated(settlement)
+    ? undefined
+    : await routePatrolsOf(
+        deps,
+        { from: homeCell, to: target.cell, travellerVillageId: input.villageId },
+        async (end) => {
+          const village = end === 'from' ? home : await deps.villages.find(input.targetVillageId);
+          return village ? villageGateOf(deps, village) : { x: 0, z: 0 };
+        },
+      );
   const market: MarketTarget = {
     villageId: input.targetVillageId,
     name: target.village.name,
@@ -285,6 +303,7 @@ export async function sendMarketExpedition(
     homeName: home.name,
     ...(target.village.river ? { river: { ...target.village.river } } : {}),
     ...(fords.length > 0 ? { fords } : {}),
+    ...(patrols ? { patrols } : {}),
   };
   let trip: { arriveDay: number; returnDay: number } | null = null;
   let sailed = false;

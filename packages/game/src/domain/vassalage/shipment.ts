@@ -37,10 +37,11 @@ import {
 } from './macro';
 import { addGood, villageGoodStock } from '../village/trade/trade';
 import { VASSALAGE } from './rules-vassalage';
-import { tradeHomeBoats } from '../village/trade/market-trip';
+import { payRouteTolls, tradeHomeBoats } from '../village/trade/market-trip';
 import { BOATS } from '../village/rules/rules-boats';
 import type { RiverPath } from '../world/skeleton';
 import { tripFloodWaits, type RouteFord } from '../world/route-floods';
+import { routeTolls, tripDayCoins, type RoutePatrols } from '../war/patrol-route';
 import { boatShipmentDays, boatsFor, boatTransportLimit, landTransportLimit } from './transport';
 
 // Zásilky mezi vsemi různých hráčů (vassalage.md – Doprava a cílová ves, Lidé a robota; plán
@@ -272,6 +273,11 @@ function overTransport(limit: MacroGoods, bundle: MacroBundle): string | null {
  * `{ ok: false, reason }`; zásilka nad mez dopravy (`transportLimit`) se odmítne. Po zemi
  * zásilka za povodně počká u brodu na cestě (`fords` – `tripFloodWaits`, plán mostů, Úloha 18):
  * dojde o čekání tam později a nosiči se vrátí i o čekání zpět; člun brod nepřechází.
+ * Hlídky na cestě (`patrols` – docs/design/patrols.md, Rozhodnutí plánu 7) jako u výpravy na trh
+ * (`routeTolls`): vlastní hlídka bez průchodu zásilku nepustí, mýto zaplatí ves z mincí mimo svazek
+ * hned při odeslání (`payRouteTolls` – `toll-paid` vsím hlídek), mapu mezi domovem a cílem s mýtem
+ * dražším než den cesty nosičů × `VASSALAGE.travelDaysPerCell` objede – o tolik dní tam nebo
+ * zpět déle (před čekáním u brodu).
  */
 export function dispatchShipment(
   state: VillageState,
@@ -297,6 +303,11 @@ export function dispatchShipment(
      * až voda opadne. Chybí = bez čekání.
      */
     fords?: readonly RouteFord[];
+    /**
+     * Hlídky na cestě tam i zpět podle registru v den odeslání (`routePatrolsOf`). Chybí = cestou
+     * žádná hlídka.
+     */
+    patrols?: RoutePatrols;
   },
 ):
   | { ok: true; state: VillageState; body: ShipmentBody; arrivesDay: number }
@@ -307,6 +318,16 @@ export function dispatchShipment(
   const landReason = overTransport(landTransportLimit(state, day, input.cells), bundle);
   const boat = boatRoute(state, day, bundle, input.cells, input.river, landReason === null);
   if (landReason !== null && !boat) return { ok: false, reason: landReason };
+  const porters = boat ? boat.crew : carriers(bundle);
+  // hlídky na cestě: mýto z mincí mimo svazek, objížďka den cesty za mapu (patrols.md)
+  const toll = input.patrols
+    ? routeTolls(input.patrols, {
+        coins: villageGoodStock(state, 'coins', day) - coinsOf(bundle),
+        dayCoins: tripDayCoins(porters),
+        detourDays: VASSALAGE.travelDaysPerCell,
+      })
+    : null;
+  if (toll && !toll.ok) return toll;
   const next = cloneState(state);
   const trade = (next.trade ??= { expeditions: [], nextId: 1 });
   const id = trade.nextId++;
@@ -339,15 +360,16 @@ export function dispatchShipment(
     new Map(groups.flatMap((g) => g.people.map((p) => [p.id, input.firstStep] as const))),
   );
   const days = boat ?? shipmentDays(input.cells);
+  const detourThere = toll?.detourThere ?? 0;
+  const detourBack = toll?.detourBack ?? 0;
   const wait = tripFloodWaits(boat ? undefined : input.fords, input.cells, {
     departDay: day,
-    thereDays: days.arrive,
+    thereDays: days.arrive + detourThere,
     stayDays: 0,
-    backDays: days.arrive,
+    backDays: days.arrive + detourBack,
   });
-  const arrive = days.arrive + wait.there;
-  const roundTrip = days.roundTrip + wait.there + wait.back;
-  const porters = boat ? boat.crew : carriers(bundle);
+  const arrive = days.arrive + detourThere + wait.there;
+  const roundTrip = days.roundTrip + detourThere + detourBack + wait.there + wait.back;
   trade.expeditions.push({
     id,
     kind: 'shipment',
@@ -398,6 +420,8 @@ export function dispatchShipment(
     horses,
     groups: groups.map((g) => ({ kind: g.kind, people: structuredClone(g.people) })),
   };
+  // mýto hlídkám na cestě tam i zpět zaplatí ves při odeslání (patrols.md – Rozhodnutí plánu 7)
+  payRouteTolls(next, body.key, day, toll?.tollPaid ?? []);
   return { ok: true, state: next, body, arrivesDay: day + arrive };
 }
 

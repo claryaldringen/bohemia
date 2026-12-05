@@ -116,6 +116,20 @@ trailId: -1, give, porters, days = 4 × cells, cost = porters × days }` – nos
   (`tripFloodWaits`): `arrivesDay` o čekání tam později, nosiči (`days`) i o čekání zpět. Člun brod
   nepřechází. Robota a muži (`sendCorvee`, `sendMen`) čekání nemají (návrh Clauda – plán je
   nejmenuje). Test `vassalage/__tests__/shipment-floods.test.ts`.
+- **U hlídek** (docs/design/patrols.md – Rozhodnutí plánu 7; plán 2026-12-05-patrols – Úloha 10):
+  `sendShipmentLocked` přečte registr hlídek na mapách cesty (`shipmentPatrols` → `routePatrolsOf`
+  v `application/nearby.ts`, `ShipmentDeps.patrols` a `landscapes` – branky dvorců odesílatele
+  a příjemce `villageGateOf`; odříznutý rod žádné) a dá je do `dispatchShipment` jako vstup
+  `patrols` (`RoutePatrols`). Rozhodnutí `routeTolls` (journey.md – Hlídky, Cesta výpravy bez
+  chůze) s mincemi vsi mimo svazek a dnem cesty nosičů (`tripDayCoins`): vlastní hlídka bez průchodu
+  → `PATROL_BLOCKED_REASON`, mýto na domovské či cílové mapě bez mincí → `PATROL_TOLL_REASON`;
+  objetá mapa přidá `VASSALAGE.travelDaysPerCell` dní tam (`arrivesDay`) nebo zpět (nosiči – `days`),
+  před čekáním u brodu (návrh Clauda – den cesty za mapu je u zásilky 2 dny). Zaplacené mýto
+  (`payRouteTolls` z `trade/market-trip.ts`) ubude vsi v den odeslání a do odchozí schránky jde
+  `toll-paid` vsi každé hlídky (`ref` `toll:<klíč zásilky>:<hlídka>`); use-case ji po uložení
+  doručí (`deliverVillageMailSafely`), po pádu worker. Bez hlídek na cestě vstup chybí a zásilka jde
+  bit po bitu jako dřív. Testy `vassalage/__tests__/shipment-patrol.test.ts`,
+  `application/__tests__/market-patrol.test.ts` (zásilka).
 - **`receiveShipment(state, day, body)`** (mutuje, volá ji `applyInboxDay` pro tělo
   `{ kind: 'shipment', shipment }`): zásoby, seno (`hay.kg`), klády (`addLogs`), dobytek
   (`addCattle` – do ohrad, kdo se nevejde, jde volně), koně (`addHorses`; bez ohrady koní je ves

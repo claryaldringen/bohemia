@@ -24,6 +24,9 @@ export function shipmentDeps(): LevyDeps['shipments'] {
     houses: deps.houses,
     worldReports: deps.worldReports,
     worldDirectory: deps.worldDirectory,
+    // hlídky na cestě zásilky (patrols.md – Rozhodnutí plánu 7)
+    patrols: deps.patrols,
+    landscapes: deps.landscapes,
     locks: deps.locks,
     now: deps.now,
   };
