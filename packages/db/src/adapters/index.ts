@@ -38,6 +38,7 @@ export { createJourneyRepository } from './journey-repository';
 export { createPatrolRepository } from './patrol-repository';
 export { createKnowledgeRepository } from './knowledge-repository';
 export { createTrailExitSource } from './trail-exits';
+export { createStewardGuardVillages } from './steward-guard-villages';
 export { createCaravanRepository } from './caravan-repository';
 export { CAMPAIGN_LOCK_NAMESPACE, createCampaignLock } from './campaign-lock';
 export { listenChanges, type ChangeHandlers, type ChangeListener } from './change-listener';

@@ -500,7 +500,8 @@ každé jde něco udělat a vesničané reagují sami.
 - **Zavřená ves** (Martin 4. 12. 2026 – Otázka 2: „ok“; od 5. 12. 2026 [hlídky](patrols.md) –
   Pravidla 10): ves zavřou **hlídky** – stojí-li na mapě vsi její hlídka, která nepouští dovnitř ani
   ven a nepustí ani vlastní lidi (úplné uzavření, patrols.md – Rozhodnutí plánu 10); tlačítko na
-  dvorci zmizelo. Ve vsi pod správcem zavírá správce, když ví o moru do 3 map. Karavana projede bez
+  dvorci zmizelo. Ve vsi pod správcem pošle správce hlídky na každou cestu ke kraji mapy, když ví
+  o moru do 3 map, a po 30 dnech bez moru je odvolá (patrols.md – Pravidla 10). Karavana projede bez
   tržního dne (mýto platí dál – vybírá se na cestě), ves nevysílá výpravy a nikoho nepřijme (cizí
   výpravy, kovář, sňatky, osadníci). **Vlastní lidé, kteří se vrátí, počkají za vsí do otevření**
   (vrátí se den po něm; dřív 30 dní – Dubrovník) – pro ves nepracují. Cena: žádný obchod ani nákupy
@@ -657,7 +658,9 @@ Doplňky, které Martin neřekl a plán je potřeboval (číslování podle plá
     čeká za vsí – jí, ale nepracuje (nákazu nepřinese). Mýto karavan platí dál. Od 5. 12. 2026 ves
     zavírají hlídky a čeká se do otevření, ne 30 dní ([hlídky](patrols.md) – Rozhodnutí plánu 10).
 12. **Správce** zavře ves při zprávě o moru do 3 map nebo moru ve vsi a otevře **jen ves, kterou
-    zavřel sám**, po 30 dnech bez zprávy a bez moru; ves zavřenou hráčem nechá zavřenou.
+    zavřel sám**, po 30 dnech bez zprávy a bez moru; ves zavřenou hráčem nechá zavřenou. Od 5. 12.
+    2026 zavírá hlídkami – pošle je a po 30 dnech odvolá; hlídky hráče nechá
+    ([hlídky](patrols.md) – Rozhodnutí plánu 11).
 13. **Sarančata – nálet:** sednou na mapu 2 dny před škodou; sežerou 80 % nesklizeného obilí,
     luk a pastvy a polovinu ovoce a hroznů; sklizené před náletem zůstane.
 14. **Sarančata – líhně** (Otázka 6 – Martin 5. 12. 2026: „ano“): po létě bez deště se

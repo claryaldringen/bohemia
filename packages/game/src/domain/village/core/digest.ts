@@ -129,6 +129,12 @@ export interface VillageDigest extends LineFacts {
    */
   plague?: true;
   /**
+   * Správce chce hlídky, nebo je odvolává (`VillageState.stewardGuards` se zapnutým správcem – plán
+   * 2026-12-05-patrols, Úloha 7): úloha světa `stepStewardGuards` načte jen takové vsi. Chybí =
+   * nic, nebo souhrn uložený dřív (5. 12. 2026); verze tvaru se nemění.
+   */
+  stewardGuards?: true;
+  /**
    * Na mapě stojí most přes řeku (`Bridge.over` – plán mostů, Úloha 18): výprava a zásilka mezi
    * mapami tudy za povodně projde a u brodu nečeká (`routeFloodFords`). Chybí = žádný, nebo souhrn
    * uložený dřív; verze tvaru se nemění.
@@ -205,6 +211,7 @@ export function villageDigest(state: VillageState): VillageDigest {
     openTrips: openTripKeys(state),
     ...caravanFactsOf(state),
     ...(hasPlague(state) ? { plague: true as const } : {}),
+    ...(state.stewardGuards && isStewardOn(state) ? { stewardGuards: true as const } : {}),
     ...(standingBridges(state).some((b) => b.over === 'river')
       ? { riverBridge: true as const }
       : {}),

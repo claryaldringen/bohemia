@@ -234,6 +234,27 @@ describe('hlídka ve výpravě', () => {
     expect(partyOf(s, 1)).toMatchObject({ phase: 'out', arrivedTick: at, patrol: TOLL });
   });
 
+  it('patrol správce (bySteward) označí skupinu; nastavení hráče, rozkaz i recall značku smažou', () => {
+    const steward: JourneyIntent = {
+      ...patrol(T, 1, TOLL),
+      body: { kind: 'patrol', settings: TOLL, bySteward: true },
+    };
+    const s = stepJourney(standingAtA(), T, [steward], worldOf()).state;
+    expect(partyOf(s, 1)).toMatchObject({ patrol: TOLL, bySteward: true });
+    const byLord = stepJourney(s, T + 5, [patrol(T + 5, 2, TOLL)], worldOf()).state;
+    expect(partyOf(byLord, 1).bySteward).toBeUndefined();
+    const moved = stepJourney(s, T + 5, [order(T + 5, 2, go(B))], worldOf()).state;
+    expect(partyOf(moved, 1)).toEqual({ id: 0, phase: 'out', arrivedTick: null });
+    const recall: JourneyIntent = {
+      tick: T + 5,
+      seq: 2,
+      byPlayer: 'p1',
+      body: { kind: 'recall', cells: [HOME.cell] },
+    };
+    const back = stepJourney(s, T + 5, [recall], worldOf()).state;
+    expect(partyOf(back, 1)).toEqual({ id: 0, phase: 'returning', arrivedTick: null });
+  });
+
   it('výběr části skupiny nastaví celou skupinu, bez dělení', () => {
     const s = stepJourney(standingAtA(), T, [patrol(T, 1, TOLL, [2])], worldOf()).state;
     expect(s.parties).toHaveLength(1);

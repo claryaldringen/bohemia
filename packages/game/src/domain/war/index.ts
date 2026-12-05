@@ -15,6 +15,7 @@ export * from './campaign';
 export * from './campaign-knowledge';
 export * from './journey-types';
 export * from './patrol-types';
+export { STEWARD_CLOSURE, stewardGuardSpots, villageExits } from './patrol-steward';
 export { journeyPatrolSpots, patrolPoints } from './journey-patrol';
 export * from './patrol-encounter';
 export * from './patrol-path';

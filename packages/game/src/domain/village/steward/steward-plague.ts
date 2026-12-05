@@ -1,14 +1,14 @@
-// Správce zavírá a otevírá ves při moru (disasters.md – Mor, Zavřená ves; plán
-// 2026-12-04-plagues.md – Rozhodnutí plánu, bod 12; Martin 4. 12. 2026 – Otázka 2: „ok“ – za hráče
-// zavírá správce, když ví o moru do `PLAGUE.newsMaps` map). Kontrola je levná, běží každý den
-// (i mimo den správce): zpráva o moru do 3 map (`plagueNews`) nebo mor ve vsi → ves se zavře týž
-// den (`by: 'steward'`). Otevře jen ves, kterou zavřel sám, po `PLAGUE.reopenDays` dnech bez
-// zprávy a bez moru (první čistý den si ves zapíše do `closed.clearSince`; návrh Clauda). Ves
-// zavřenou hlídkami (`closed.patrol` – patrols.md, Rozhodnutí plánu 10) správce nechá – otevře ji jen
-// odchod hlídek.
+// Správce při moru chce hlídky (disasters.md – Mor, Zavřená ves; patrols.md – Pravidla 10,
+// Rozhodnutí plánu 11; plán 2026-12-05-patrols – Úloha 7; Martin 4. 12. 2026 – Otázka 2: „ok“ – za
+// hráče zavírá správce, když ví o moru do `PLAGUE.newsMaps` map). Kontrola je levná, běží každý den
+// (i mimo den správce): zpráva o moru do 3 map (`plagueNews`) nebo mor ve vsi → správce týž den chce
+// hlídky (`stewardGuards.wanted`); po `PLAGUE.reopenDays` dnech bez zprávy a bez moru (první čistý
+// den `clearSince`; návrh Clauda) je odvolává. Hlídky posílá a odvolává úloha světa
+// (`stepStewardGuards`) a ves zavře a otevře teprve hlídka (`patrol-closure` – village-closed.ts).
+// Odvolání skončí, až ves nezavírají hlídky správce – pak `stewardGuards` zmizí.
 
 import { PLAGUE } from '../rules/rules-contagion';
-import { closeVillage, isVillageClosed, openVillage } from '../disasters/village-closed';
+import { openVillage } from '../disasters/village-closed';
 import type { VillageState } from '../types';
 
 /** Hrozí ves mor: zpráva o moru do `newsMaps` map, nebo mor ve vsi? */
@@ -20,19 +20,40 @@ export function plagueThreat(state: Pick<VillageState, 'plague' | 'plagueNews'>)
 /** Denní kontrola správce (mutuje stav, kroniku doplní); ves s vypnutým správcem se nemění. */
 export function plagueGateStep(state: VillageState, day: number): void {
   if (state.steward?.on !== true) return;
-  const threat = plagueThreat(state);
-  if (!isVillageClosed(state)) {
-    if (threat) state.chronicle.push(...closeVillage(state, day, 'steward'));
+  adoptLoneClosure(state);
+  const guards = state.stewardGuards;
+  if (plagueThreat(state)) {
+    if (guards?.wanted === true) delete guards.clearSince;
+    else state.stewardGuards = { wanted: true, since: day };
+    return;
+  }
+  if (guards === undefined) return;
+  if (guards.wanted) {
+    guards.clearSince ??= day;
+    if (day - guards.clearSince >= PLAGUE.reopenDays) {
+      state.stewardGuards = { wanted: false, since: day };
+    }
     return;
   }
   const closed = state.closed;
-  if (closed?.by !== 'steward' || closed.patrol === true) return;
-  if (threat) {
-    delete closed.clearSince;
-    return;
-  }
-  closed.clearSince ??= day;
-  if (day - closed.clearSince >= PLAGUE.reopenDays) {
-    state.chronicle.push(...openVillage(state, day, 'steward'));
-  }
+  if (closed?.by === 'steward' && closed.patrol === true) return; // hlídky správce ještě stojí
+  // ves zavřenou správcem bez hlídek (před Úlohou 7) otevře správce sám
+  if (closed?.by === 'steward') state.chronicle.push(...openVillage(state, day, 'steward'));
+  delete state.stewardGuards;
+}
+
+/**
+ * Ves zavřená správcem bez hlídek (`plagueGateStep` před Úlohou 7): odpočet otevření převezmou hlídky
+ * správce – chce je od zavření, s prvním čistým dnem zavření. Jinak nic.
+ */
+function adoptLoneClosure(state: VillageState): void {
+  const closed = state.closed;
+  if (closed?.by !== 'steward' || closed.patrol === true || state.stewardGuards) return;
+  const { clearSince } = closed;
+  delete closed.clearSince;
+  state.stewardGuards = {
+    wanted: true,
+    since: closed.since,
+    ...(clearSince !== undefined ? { clearSince } : {}),
+  };
 }

@@ -122,6 +122,16 @@ Podrobnosti k pravidlům výš z implementačního plánu
 11. **Správce při moru** pošle po jednom člověku na každou cestu z vsi k okraji mapy (výstupy
     stezky a pěšin k okraji), na místo ≈ 150 m od branky dvorce směrem k výstupu, s úplným
     uzavřením; po konci moru je odvolá.
+    Upřesnění z implementace (Úloha 7, návrh Clauda): výprava hlídačů patří **držiteli vsi** – i ve
+    vsi, kterou spravuje jiný hráč (správce cizí vsi jen řídí, výprava je držitelova jako každá akce
+    ve vsi). Správce chce hlídky od první zprávy o moru do 3 map (nebo moru ve vsi) a odvolá je po
+    30 dnech bez hrozby. Hlídači jsou dospělí, kteří smějí na výpravu, bez vojvody – muži napřed,
+    vesničané před muži rodu. Místo leží na úsečce od branky k výstupu; pěšina ke straně, kterou
+    opouští stezka, a druhá pěšina tímtéž směrem hlídače navíc nemají; místo, kam nikdo nedojde,
+    zůstane bez hlídače. Poplatek hlídky správce je 1 000 000 mincí v obou směrech („nesmyslně
+    vysoký“ – Pravidla 10). Správce posílá znovu, jen když venku nemá žádného svého hlídače (ani na
+    cestě); nastavení hlídky hráčem, rozkaz nebo odvolání z ní udělá hlídku hráče – správce ji pak
+    nepočítá ani neodvolá, a chce-li hlídky dál a svou žádnou venku nemá, pošle nové.
 12. **Hlídka na cizí mapě** vybírá stejně. Vlastník mapy na ni pošle vojsko: útok na hlídku je
     první útok války (přepadení); hlídka s vojskem v dohledu bojuje jako malé vojsko.
 

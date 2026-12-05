@@ -1,8 +1,8 @@
 // Zavřená ves (disasters.md – Mor, Zavřená ves; plán 2026-12-04-plagues.md – Rozhodnutí plánu,
 // bod 11; Martin 4. 12. 2026 – Otázka 2: „ok“). Ves zavírají hlídky (patrols.md – Pravidla 10,
 // Rozhodnutí plánu 10; plán 2026-12-05-patrols – Úloha 6): stojí-li na mapě vsi její hlídka
-// s úplným uzavřením, worker zapíše do schránky `patrol-closure` (`patrolClosure`); ve vsi pod
-// správcem do Úlohy 7 zavírá i správce sám (steward-plague.ts). Kupci karavan bez tržního dne (mýto
+// s úplným uzavřením, worker zapíše do schránky `patrol-closure` (`patrolClosure`); správce při moru
+// hlídky pošle (steward-plague.ts, application/steward-guards.ts – Úloha 7). Kupci karavan bez tržního dne (mýto
 // platí dál – vybírá se na cestě), výpravy ven nejedou (hráč, vesničané, správce, kovář, partner –
 // „Ves je zavřená.“), cizí výprava na trh se vrátí s celým nákladem, dotaz na kováře a sňatek odpoví
 // „ne“. Vlastní lidé, kteří se vrátí, počkají za vsí do otevření (`away` druhu `quarantine` bez dne
@@ -55,7 +55,7 @@ export function openVillage(state: VillageState, day: number, by: VillageGateBy)
 /**
  * Zápis schránky `patrol-closure` (patrols.md – Rozhodnutí plánu 10): hlídky vsi ji úplně uzavřely
  * (`closed`), nebo odešly. Zavření: otevřená ves se zavře (`closeVillage` – kronika), ves zavřenou
- * bez hlídek (správce do Úlohy 7) hlídky převezmou bez kroniky – `by` a příznak `patrol`, správce ji
+ * bez hlídek (správce před Úlohou 7) hlídky převezmou bez kroniky – `by` a příznak `patrol`, správce ji
  * pak sám neotevře. Otevření: jen ves zavřenou hlídkami (`openVillage`). Stejný stav nic nemění.
  */
 export function patrolClosure(

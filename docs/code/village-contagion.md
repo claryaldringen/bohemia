@@ -314,8 +314,9 @@ simuluje bit po bitu jako dřív.
 
 - **Zavřít a otevřít:** `isVillageClosed`, `closeVillage` (kronika `village-closed`; zavřenou ves
   nic nepřepíše), `openVillage` (klíč `delete`, kronika `village-opened`; lidé za vsí vejdou den po
-  otevření – `untilDay` = den + 1). Správce bez hlídek zavírá sám (`plagueGateStep`, do Úlohy 7
-  plánu hlídek; ves zavřenou hlídkami neotevře).
+  otevření – `untilDay` = den + 1). Správce zavírá hlídkami (`plagueGateStep` → `stewardGuards`,
+  `stepStewardGuards` – village-steward.md, Hlídky při moru); ves zavřenou správcem bez hlídek
+  (před Úlohou 7) otevře sám po odvolání hlídek.
 - **Hlídky** (Úloha 6): úplné uzavření = na mapě vsi stojí její hlídka s blokovaným směrem dovnitř
   i ven a vypnutým průchodem vlastních lidí v obou (`fullClosure`, `villageClosure` v
   `war/patrol-types.ts` – `by` správce, poslal-li všechny takové hlídky správce). Kolo výjezdů

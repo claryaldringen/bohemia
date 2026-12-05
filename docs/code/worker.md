@@ -32,7 +32,10 @@ Zápisy workeru (stav vsi, bod výpravy a tažení, upozornění) oznamují trig
   domény po žních `sendDomainFood` – `vassalage.md`, Jídlo domény – krok světa; člen `domainFood`
   skládá `main.ts`: `loadVillage` s dopočtem do dneška a uložením, `gameDeps.domainFood`, mapa
   pokusů `attempts` drží proces; návrat uprchlíků za správce a NPC rody `returnStewardRefugees` –
-  člen `refugees`, `war.md` – Varování: návrat; nakonec účinky přijatých jednání, po kterých web
+  člen `refugees`, `war.md` – Varování: návrat; hlídky správce při moru `stepStewardGuards` – člen
+  `stewardGuards` (poslední z úloh za sebou; `main.ts`: deps výpravy jako web – vlastní
+  `createCampaignCells` s výstupy stezek, `randomUUID`, `createStewardGuardVillages`, zámek hráče
+  `tryRun`), `village-steward.md` – Hlídky při moru; nakonec účinky přijatých jednání, po kterých web
   spadl – člen `acceptances` (`acceptanceDeps` z `packages/server` jako přijetí ve webu: pomoc,
   dar odúmrti, výkupné, postoupení, dialogy; `log` pro vyčerpané schránky),
   `deliverPendingAcceptances`, `vassalage.md` – Přijetí jednání a schránka účinků; krok světa

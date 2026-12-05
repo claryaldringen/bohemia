@@ -111,11 +111,27 @@ export interface VillageClosed {
   by: 'lord' | 'steward';
   /**
    * Zavřely ji hlídky (zápis schránky `patrol-closure`) – otevře ji jen jejich odchod. Chybí – zavřel
-   * ji správce bez hlídek (`plagueGateStep`, do Úlohy 7), nebo tlačítko dvorce (převod
-   * `withoutButtonClosure` ji otevře).
+   * ji správce bez hlídek (`plagueGateStep` před Úlohou 7 – odpočet převezme `stewardGuards`), nebo
+   * tlačítko dvorce (převod `withoutButtonClosure` ji otevře).
    */
   patrol?: true;
-  /** Zavřel-li ji správce: první den bez hrozby (zpráva o moru, mor ve vsi); po `reopenDays` ji otevře. */
+  /**
+   * Zavřel-li ji správce bez hlídek (před Úlohou 7): první den bez hrozby; `plagueGateStep` ho
+   * převezme do `StewardGuards.clearSince`.
+   */
+  clearSince?: number;
+}
+
+/**
+ * Hlídky správce při moru (patrols.md – Pravidla 10, Rozhodnutí plánu 11; plán 2026-12-05-patrols –
+ * Úloha 7): správce je chce (`wanted` – hrozí mor), nebo odvolává (po `PLAGUE.reopenDays` bez
+ * hrozby) – ode dne `since`. Hlídky posílá a odvolává úloha světa (`stepStewardGuards`), ves zavře
+ * teprve hlídka (`patrol-closure`). Chybí – správce žádné hlídky nemá ani neodvolává.
+ */
+export interface StewardGuards {
+  wanted: boolean;
+  since: number;
+  /** Chce-li je: první den bez hrozby (zpráva o moru do `newsMaps` map, mor ve vsi). */
   clearSince?: number;
 }
 

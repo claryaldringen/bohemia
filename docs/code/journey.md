@@ -405,12 +405,13 @@ ze zásob vsi, návrat i scéna jsou výprava beze změny.
   blokuje; `validPatrolSettings(s)` – oba směry, přepínače boolean, `feeCoins` celé nezáporné
   bezpečné číslo; `cleanPatrolSettings(s)` – kopie jen s poli tvaru (do záměru i bodu).
 - **Stav** – `JourneyParty.patrol?` (vždy s blokováním; bez něj skupina jen stojí nebo jde)
-  a `JourneyParty.bySteward?` (hlídku poslal správce – Úloha 7).
-- **Příkaz** `{ kind: 'patrol', people?, settings }` (`applyCommand` → `setPatrol`): platí celým
+  a `JourneyParty.bySteward?` (hlídku poslal správce – Úloha 7; jen s `patrol`).
+- **Příkaz** `{ kind: 'patrol', people?, settings, bySteward? }` (`applyCommand` → `setPatrol`;
+  `bySteward` posílá jen úloha správce `stepStewardGuards` – nastavení bez něj značku smaže): platí celým
   skupinám vybraných lidí (`chosenMembers` – bez dělení, bez `leaderless`) ve fázi `out`; neplatné
   nastavení se zahodí, `null` i nastavení bez blokování pole smaže. Stojící skupině lhůta začne znovu
   od taktu příkazu, jedoucí platí nastavení až od zastavení (návrh Clauda). Rozkaz (`orderParty` –
-  `go`, `cross`, `home`) i `turnHome` (čekání, `recall`, ztráta vojvody, konec lovu) pole smažou;
+  `go`, `cross`, `home`) i `turnHome` (čekání, `recall`, ztráta vojvody, konec lovu) pole i `bySteward` smažou;
   zbytek skupiny po rozdělení (`stopRest`) hlídá dál.
 - **Čekání** – `journeyTick` přeskočí skupinu s `patrolBlocks(p.patrol)`: stojí, dokud ji hráč
   neodvolá; `waitDaysLeft` (`journey-view.ts`) je pro ni null.

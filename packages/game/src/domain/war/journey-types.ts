@@ -120,7 +120,10 @@ export interface JourneyParty {
    * skupina jen stojí (nebo jde).
    */
   patrol?: PatrolSettings;
-  /** Hlídku poslal správce vsi (plán 2026-12-05-patrols – Úloha 7); chybí – hráč. */
+  /**
+   * Hlídku poslal správce vsi (plán 2026-12-05-patrols – Úloha 7 – záměr `patrol` s `bySteward`);
+   * chybí – hráč. Jen s `patrol`: nastavení hráče, rozkaz i odvolání značku smažou.
+   */
   bySteward?: true;
 }
 
@@ -280,7 +283,7 @@ export type JourneyRecruit = Pick<
  * (`journey-horses.ts`), lov vsi (`hunt` – `startHunt`; běží-li jiný, zahodí se), útok lidí
  * `people` a nových lidí `recruits` na vyhnané zvíře (`strike` – `journey-parties.ts`), nebo
  * nastavení hlídání skupinám lidí `people` (`patrol` – null nebo bez blokování smaže; neplatné se
- * zahodí – plán 2026-12-05-patrols, Úloha 1).
+ * zahodí – plán 2026-12-05-patrols, Úloha 1; `bySteward` – hlídku posílá správce, Úloha 7).
  */
 export type JourneyCommand =
   | { kind: 'order'; order: JourneyOrder; people?: number[]; recruits?: JourneyRecruit[] }
@@ -289,7 +292,7 @@ export type JourneyCommand =
   | { kind: 'dismount'; people?: number[] }
   | { kind: 'hunt'; start: HuntStart }
   | { kind: 'strike'; people?: number[]; recruits?: JourneyRecruit[] }
-  | { kind: 'patrol'; people?: number[]; settings: PatrolSettings | null };
+  | { kind: 'patrol'; people?: number[]; settings: PatrolSettings | null; bySteward?: true };
 
 /** Tělo záměru – příkaz, nebo starý záměr (rozkaz bez lidí = všem; čte ho `commandOf`). */
 export type JourneyIntentBody = JourneyCommand | JourneyOrder;

@@ -275,4 +275,9 @@ export const ROAD_PATROL = {
   sampleM: 10,
   /** patrols.md – Pravidla 10: správce při moru staví hlídače tolik metrů od branky dvorce (m). */
   stewardGuardM: 150,
+  /**
+   * patrols.md – Pravidla 10: „nesmyslně vysoký poplatek“ hlídky správce v obou směrech (mince) –
+   * tolik mincí žádná karavana ani ves nemá (návrh Clauda).
+   */
+  stewardFeeCoins: 1_000_000,
 } as const;

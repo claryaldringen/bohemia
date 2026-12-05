@@ -26,6 +26,7 @@ export {
   createKnowledgeRepository,
   createWorldReportRepository,
   createTrailExitSource,
+  createStewardGuardVillages,
   createCaravanRepository,
   createCampaignLock,
   CAMPAIGN_LOCK_NAMESPACE,

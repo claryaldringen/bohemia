@@ -1,5 +1,6 @@
 // Worker: samostatný proces, který průběžně dopočítává svět (vsi hráčů), i když nikdo není online.
 // Composition root jako web – spojí adaptéry s use-casem `advanceWorldStep`; žádná herní logika.
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -9,6 +10,7 @@ import {
   createDatabase,
   createLockPool,
   createPresenceRepository,
+  createStewardGuardVillages,
   createTimeOffsetRepository,
   createTrailExitSource,
   createVillageRepository,
@@ -158,6 +160,28 @@ async function main(): Promise<void> {
     worldDirectory: gameDeps.worldDirectory,
   };
 
+  // hlídky správce při moru (docs/code/village-steward.md – Hlídky při moru): výprava držitele vsi
+  // jako z webu – mapy políček s osami pokračování stezek sousedních vsí, souhrny vsí se správcem
+  const stewardGuardDeps = {
+    settlements: gameDeps.settlements,
+    villages: gameDeps.villages,
+    campaigns: gameDeps.campaigns,
+    journeys: gameDeps.journeys,
+    houses: gameDeps.houses,
+    cells: createCampaignCells({
+      settlements: gameDeps.settlements,
+      villages: gameDeps.villages,
+      landscapes: gameDeps.landscapes,
+      worldSeed: gameDeps.worldSeed,
+      trailExits: createTrailExitSource(db),
+    }),
+    seeds: gameDeps.seeds,
+    newId: randomUUID,
+    atWar: gameDeps.atWar,
+    guardVillages: createStewardGuardVillages(db),
+    locks,
+  };
+
   const loop: LoopDeps = {
     world: currentWorld,
     worldDay: (nowMs, world) => {
@@ -267,6 +291,7 @@ async function main(): Promise<void> {
           },
           acceptances,
           caravans,
+          stewardGuards: { ...stewardGuardDeps, world: currentWorld() },
         },
         input,
       ),

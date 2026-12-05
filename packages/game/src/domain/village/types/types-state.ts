@@ -84,6 +84,7 @@ import type {
   LocustState,
   PlagueNews,
   PlagueState,
+  StewardGuards,
   VillageClosed,
 } from './types-contagion';
 
@@ -511,6 +512,8 @@ export interface VillageState {
   plagueNews?: PlagueNews[];
   /** Zavřená ves (Rozhodnutí plánu, bod 11); chybí – otevřená. */
   closed?: VillageClosed;
+  /** Hlídky správce při moru (plán 2026-12-05-patrols – Úloha 7); chybí – žádné. */
+  stewardGuards?: StewardGuards;
   /** Sarančata na mapě vsi (Rozhodnutí plánu, body 13 a 14); chybí – žádná. */
   locusts?: LocustState;
   /** Převod na zvěř selhal (zpráva chyby) – ves dostala výchozí krajinu; aplikace chybu zapíše do logu. */

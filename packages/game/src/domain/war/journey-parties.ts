@@ -96,7 +96,8 @@ export function applyCommand(
  * jsou venku – vracející se skupina nehlídá (návrh Clauda). Neplatné nastavení se zahodí; null
  * i nastavení bez blokování pole smaže – skupina jen stojí, pohled i registr ji vidí bez hlídání.
  * Jedoucí skupině platí až od zastavení; stojící skupině lhůta (`waitDays`) začne znovu od tohoto
- * taktu – nastavení je rozkaz (návrh Clauda).
+ * taktu – nastavení je rozkaz (návrh Clauda). Hlídku správce značí `bySteward` (Úloha 7) – nastavení
+ * hráče z ní udělá hlídku hráče.
  */
 function setPatrol(s: JourneyState, command: Extract<JourneyCommand, { kind: 'patrol' }>): void {
   const { settings } = command;
@@ -105,8 +106,14 @@ function setPatrol(s: JourneyState, command: Extract<JourneyCommand, { kind: 'pa
   const chosen = new Set(chosenMembers(s, command.people).map((m) => partyOfGroup.get(m.group)));
   for (const p of s.parties) {
     if (!chosen.has(p.id) || p.phase !== 'out') continue;
-    if (settings !== null && patrolBlocks(settings)) p.patrol = cleanPatrolSettings(settings);
-    else delete p.patrol;
+    if (settings !== null && patrolBlocks(settings)) {
+      p.patrol = cleanPatrolSettings(settings);
+      if (command.bySteward === true) p.bySteward = true;
+      else delete p.bySteward;
+    } else {
+      delete p.patrol;
+      delete p.bySteward;
+    }
     if (p.arrivedTick !== null) p.arrivedTick = s.tick;
   }
 }
@@ -627,7 +634,7 @@ function stopRest(s: JourneyState, p: JourneyParty, out: TickOut): void {
  * Rozkaz skupině `party` – dostanou ho všechny její hloučky; `from` je místo vůdce. „Jdi sem“ míří
  * na místo `pos` na mapě `order.cell` (chybí = mapa vůdce), „Přes okraj“ na místo naproti na okraji
  * sousední mapy (`edgeCrossing` od vůdce; nesousední políčko se zahodí beze změny), „Domů“ do
- * domovské vsi. Nový rozkaz nahradí starý, zruší čekání i hlídání (`patrol` – plán
+ * domovské vsi. Nový rozkaz nahradí starý, zruší čekání i hlídání (`patrol`, `bySteward` – plán
  * 2026-12-05-patrols, Rozhodnutí 2); „Jdi sem“ a „Přes okraj“ vrátí i skupinu, která se vrací.
  */
 export function orderParty(
@@ -663,6 +670,7 @@ export function orderParty(
   }
   party.arrivedTick = null;
   delete party.patrol;
+  delete party.bySteward;
 }
 
 /**
@@ -696,7 +704,7 @@ function recall(s: JourneyState, cells: readonly GridCell[]): void {
 
 /**
  * Skupina jde domů bez rozkazu hráče – po čekání, ztrátě vojvody, odvolání nebo konci lovu; skupina,
- * která útočí na zvíře, napřed lov opustí (`leaveHunt`). Hlídání (`patrol`) skončí.
+ * která útočí na zvíře, napřed lov opustí (`leaveHunt`). Hlídání (`patrol`, `bySteward`) skončí.
  */
 export function turnHome(s: JourneyState, party: JourneyParty): void {
   leaveHunt(s, party.id);
@@ -704,6 +712,7 @@ export function turnHome(s: JourneyState, party: JourneyParty): void {
   party.arrivedTick = null;
   delete party.crossing;
   delete party.patrol;
+  delete party.bySteward;
   for (const g of s.groups) if (g.party === party.id) sendGroup(g, s.home);
 }
 

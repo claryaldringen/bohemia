@@ -23,6 +23,7 @@ import {
 } from './declare-war';
 import { sendDomainFood, type DomainFoodDeps } from './domain-food';
 import { returnStewardRefugees, type StewardRefugeDeps } from './refuge-return';
+import { stepStewardGuards, type StewardGuardsDeps } from './steward-guards';
 import { reconcileShipments, type ShipmentDeps } from './shipments';
 import { answerAbsentSummons, lapseSummons, type SummonsDeps } from './summons';
 import { returnStrandedPeople, type VillageMailDeps } from './village-mail';
@@ -117,6 +118,11 @@ export type WorldTaskDeps = SuccessionCreditDeps & {
    * (`stepCaravans`) – zápisy kupců, mýta a otočení do schránek vsí na trase.
    */
   caravans?: StepCaravansDeps;
+  /**
+   * Hlídky správce při moru (patrols.md – Pravidla 10; plán 2026-12-05-patrols – Úloha 7): vyslání
+   * hlídačů k výstupům vsi a jejich odvolání (`stepStewardGuards`).
+   */
+  stewardGuards?: StewardGuardsDeps;
 };
 
 /**
@@ -125,7 +131,8 @@ export type WorldTaskDeps = SuccessionCreditDeps & {
  * zásilek, ať vidí, co je na cestě), správce za nepřítomné (Odvody před otevřením nového roku,
  * ať loňský dialog nenaroste; Svolání před propadnutím s koncem války), vypršení jednání, konec
  * týdne čekání nováčků (`expireNewcomerWaits`), roční los křesťanství (`advanceChristianity`),
- * lidé a mince z výsledků trhu pro zaniklé vsi zpět k hostiteli (`returnStrandedPeople`) a nakonec
+ * lidé a mince z výsledků trhu pro zaniklé vsi zpět k hostiteli (`returnStrandedPeople`), hlídky
+ * správce při moru (`stepStewardGuards`) a nakonec
  * účinky přijatých jednání po pádu webu (`deliverPendingAcceptances`) a krok světa karavan
  * (`stepCaravans`). Schránky a karavany mají
  * vlastní ochranu: selhání dřívější úlohy jejich doručení nezastaví a naopak – první chyba se
@@ -181,4 +188,7 @@ async function runOrderedTasks(
   if (deps.newcomers) await expireNewcomerWaits(deps.newcomers, input);
   if (deps.christianity) await advanceChristianity(deps.christianity, input.today);
   if (deps.villageMail) await returnStrandedPeople(deps.villageMail);
+  if (deps.stewardGuards) {
+    await stepStewardGuards(deps.stewardGuards, { nowMs: input.now.getTime() });
+  }
 }

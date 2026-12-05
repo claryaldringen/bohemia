@@ -43,15 +43,32 @@ opevnění, lom a kostel NPC rodu hlídají `state.constructions` na začátku k
 a dílny `hasCraft` (i `constructions.craft`). Test: `steward-extras.test.ts` – „rozestavěnou stavbu
 hráče správce započte“.
 
-## Zavírání vsi při moru (Martin 4. 12. 2026 – Otázka 2: „ok“; Rozhodnutí plánu, bod 12)
+## Hlídky při moru (Martin 4. 12. 2026 – Otázka 2: „ok“; patrols.md – Pravidla 10, Rozhodnutí plánu 11; plán 2026-12-05-patrols – Úloha 7)
 
-`steward/steward-plague.ts`: `plagueGateStep(state, day)` běží v `stewardDay` každý den (i mimo den
-správce) hned po kontrole, že je správce zapnutý. `plagueThreat` – zpráva o moru (`plagueNews`) do
-`PLAGUE.newsMaps` map, nebo mor ve vsi (`state.plague`). Hrozba a ves otevřená → `closeVillage(…,
-'steward')` týž den (kronika `village-closed` s `by: 'steward'`). Otevírá jen ves zavřenou správcem
-(`closed.by === 'steward'` bez `closed.patrol`; ves zavřenou hlídkami – i hlídkami správce – otevře
-jen odchod hlídek, village-contagion.md – Zavřená ves): první den bez hrozby si zapíše
-`closed.clearSince`, nová hrozba ho smaže, po `PLAGUE.reopenDays` (30) dnech `openVillage`
-(návrh Clauda – plán čítač neurčuje). Vypnutý správce nic. Test `steward-plague.test.ts`. Sousední
+**Simulace** – `steward/steward-plague.ts`: `plagueGateStep(state, day)` běží v `stewardDay` každý
+den (i mimo den správce) hned po kontrole, že je správce zapnutý. `plagueThreat` – zpráva o moru
+(`plagueNews`) do `PLAGUE.newsMaps` map, nebo mor ve vsi (`state.plague`). Ves sám nezavírá: hrozba →
+`VillageState.stewardGuards = { wanted: true, since }` týž den; první den bez hrozby `clearSince`,
+nová hrozba ho smaže, po `PLAGUE.reopenDays` (30) dnech `{ wanted: false, since }` (návrh Clauda).
+Odvolání trvá, dokud ves zavírají hlídky správce (`closed.by === 'steward'` s `closed.patrol`),
+pak `stewardGuards` zmizí. Ves zavřenou správcem bez hlídek (před Úlohou 7) převezme
+`adoptLoneClosure` – hlídky chce od zavření, odpočet z `closed.clearSince` – a po odvolání ji správce
+otevře sám (`openVillage`). Ves zavřenou vojvodou nemění. Vypnutý správce nic. Souhrn vsi nese
+`stewardGuards: true` (`digest.ts` – jen se zapnutým správcem). Test `steward-plague.test.ts`.
+
+**Úloha světa** – `application/steward-guards.ts`: `stepStewardGuards(deps, { nowMs })`
+(`runWorldTasks`, worker.md) projde vsi ze souhrnů (`StewardGuardVillages.list` – adaptér
+`db/adapters/steward-guard-villages.ts`) pod zámkem držitele (`locks.tryRun` – zamčený příští
+kolo). Výprava je držitelova (`settlement.ownerId`; správce cizí vsi jen řídí – návrh Clauda).
+Hlídači venku (`stewardPosted`): živí lidé skupin s `bySteward` ve fázi `out` v bodu výpravy
+a čekající záměr `patrol` s `bySteward`. Chce-li a nikoho venku nemá: místa
+`stewardGuardSpots` (`war/patrol-steward.ts` – výstupy `villageExits`: hotové stezky `trailExitsOf`
+a kotvy `edge:*` tras `roadAnchors`, jedna na směr, ne ke straně se stezkou; bod
+`ROAD_PATROL.stewardGuardM` od branky `journeyHome` na úsečce k výstupu), na každé jeden člověk
+`guardCandidates` (dospělí `expeditionRecruit` bez vojvody; muži, vesničané před muži rodu, id)
+– `musterExpedition` s „Jdi sem“ a `queuePatrol` (záměr `patrol` se `STEWARD_CLOSURE` – úplné
+uzavření s `ROAD_PATROL.stewardFeeCoins` – a `bySteward`, takt po rozkazu). Nechce-li: hlídačům
+venku `commandParty` Domů. Test `application/__tests__/steward-guards.test.ts`,
+`db/adapters/__tests__/steward-guard-villages.db.test.ts`. Sousední
 ves, jejíž sídlo jde uprostřed moru do archivu, pošle konec zprávy před archivem
 (`announcePlagueEnd` – village-contagion.md, Zpráva o moru).
