@@ -183,7 +183,9 @@ přítomný hráč velí obraně sám; mřížka map s přechodem okrajem.
   přijdou ke **shromaždišti**, velí jim vůdce; na tažení jedí z jeho zásob, ve vsi je živí ves,
   kde slouží (návrh Clauda). **Zvířata ve shromaždišti jedí seno té vsi** (Martin 5. 12. 2026 na otázku, zda nechat seno mimo trh: „No ale pokud karavana zůstává stát v nějakém sídle, tak si chce nakoupit seno pro zvířata. Stejně tak, když je o nějakého sídla shromaždiště vojenské výpravy, tak všechna zvířata konzumují místní seno“): koně
   a tažná zvířata vojska, dokud čekají ve shromaždišti, dostávají denní dávku sena ze zásoby vsi
-  shromaždiště (jako doma – [koně](horses.md)); když seno dojde, pasou se (návrh Clauda).
+  shromaždiště (jako doma – [koně](horses.md)); když seno dojde, pasou se (návrh Clauda). **Zatím bez účinku** (5. 12. 2026): tažení vede jen muže – koně
+  zůstávají doma a krmí je domovská ves, vozy ani tažná zvířata v tažení nejsou a vojsko ze
+  shromaždiště vyrazí hned; pravidlo začne platit se zvířaty ve vojsku a čekáním ve shromaždišti.
 - **Výzbroj** – Martin 2. 11. 2026: „**Zatím jen koeficient. Reálné věci budeme řešit někdy
   později vlastní mechanikou**“ – co muži mají, vystihuje **kovárna** (Síla). Meče, kroužkové košile a helmy od cizích kupců (plán 4 obchodu, 26. 11. 2026 – [obchod](markets.md), Rozhodnutí plánu 4, bod 7) jsou zatím **jen zboží** bez účinku v boji; jejich užití přijde vlastní mechanikou s tímto návrhem.
 - **Doma:** ves bez mužů ztratí jejich práci úměrně (Martin 18. 10.).
