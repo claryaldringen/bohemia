@@ -51,7 +51,7 @@ Raně středověká strava nebyla jen obilí. Plné nasycení potřebuje kombina
   přidával do sladkého pečiva nebo se z něj dělala medovina – samotného medu totiž člověk moc
   nesní.“ Návrh Clauda: **pevný příděl 0,5 kg na člověka za rok** (každý, kdo jí ze zásob vsi,
   i hosté), denně rovným dílem z toho, co je; zbytek se hromadí a nekazí se. Med dá energii a od 18. 11. 2026
-  i štěstí +2, bez bílkovin a bez vlivu na kvalitu stravy (dřívější „bez stropu, bez štěstí“: [history](history/diet-history.md)). Jí se každý den všem stejně (Strava po vrstvách a porážka celý rok). Když jídla do sklizně dost
+  i štěstí +2, bez bílkovin a bez vlivu na kvalitu stravy (dřívější „bez stropu, bez štěstí“: [history](history/diet-history.md)). Jí se každý den všem stejně (Strava po vrstvách a porážka celý rok). **Děti napřed** (Martin 5. 12. 2026 na otázku, zda víno přidá štěstí jen tomu, kdo pil (ves s dětmi pak plných +2 z vína nemá): „Ano, ale u dětí by to mělo jít dorovnat jinak - děti např. upřednostňují med“; podrobnosti návrh Clauda): když medu na den nestačí na příděl všem, dostanou napřed plný příděl děti (kdo ještě nepije víno – [víno](wine.md) – Pití), zbytek rovným dílem ostatní. Když jídla do sklizně dost
   není, je celá zásoba medu jídlo jako obilí – Martin 15. 11. 2026: „Ano – jsou to kalorie jako
   každé jiné.“ Výhled do sklizně s ní počítá celou a ves ji jí s obilím jedním přídělem, kolik je
   potřeba k doplnění přídělu, nejvýš celou ([kůže, kožešiny, med a vosk](hides-honey.md) – Med

@@ -231,6 +231,8 @@ většinou na polích –, novou vinici o 6 čtvercích k výsadbě, kostel s kn
   nestačí, dostane napřed přijímání, zbytek šlechta.
 - **Štěstí:** víno přidá +1 (6 pijáků z 12 jedlíků – děti nepijí), po narození dítěte 0,92;
   plných +2 jen ves bez dětí.
+  Štěstí z vína zůstává po pijácích (Martin 5. 12. 2026 na otázku, zda víno přidá štěstí jen tomu, kdo pil (ves s dětmi pak plných +2 z vína nemá): „Ano, ale u dětí by to mělo jít dorovnat jinak - děti např. upřednostňují med“); děti dorovná med – když medu není dost pro
+  všechny, dostanou ho napřed děti ([strava](diet.md) – Med).
 - **Zásoba a trh:** víno se nekazí – přibývá jen lisováním, ubývá jen pitím a přijímáním. Za dva
   roky zbylo **994 l**, roční potřeba je 503 l, na trh ves nabízí **490 l** (≈ 245 kg obilí);
   víno neshání.
