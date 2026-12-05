@@ -365,8 +365,12 @@ dál podle pravidel níž.
 - **Den ve vsi** (Martin 5. 12. 2026: „Karavana je obchodní výprava jako každá jiná, měla by tedy
   jet stejným tempem a ve vsi se den zdržet“): karavana, která ve vsi zastaví (tržní den), pokračuje
   v cestě až druhý den – zdrží se tam den. Tempo jako obchodní výprava vsi (dnes obě den na mapu –
-  `MARKET.daysPerCell`, `MERCHANTS.daysPerCell`); otázka, zda tempo sjednotit s výpravou, kterou
-  hráč posílá po mapě (≈ 4–6 dní na mapu – [výjezd vojvody](lord-control.md) – Pohyb), je otevřená.
+  `MARKET.daysPerCell`, `MERCHANTS.daysPerCell`).
+- **Tempo výprav** (Martin 5. 12. 2026: „zpomal je na tempo výprav“ – na otázku, zda karavany
+  a obchodní výpravy zpomalit na tempo výpravy, kterou hráč posílá po mapě): karavana jede mapou
+  tempem pochodu výpravy ([výjezd vojvody](lord-control.md) – Pohyb; po stezce rychleji jako
+  výprava po cestě) – ≈ 4–6 herních dní na mapu místo dne. Obchodní výprava vsi na trh – čeká na
+  potvrzení, protože ruší „ráno tam, večer zpět“ k sousedovi (Rozhodnutí plánu 2, bod 2).
 
 - **Dálkově přes mnoho úseků** (Martin 4. 12. 2026 na „jezdí karavana jen svůj úsek mezi dvěma
   rozcestími, nebo dálkově přes mnoho úseků?“: „Dálkově přes mnoho úseků“).
