@@ -35,6 +35,11 @@ export interface HungerSplit {
    * ne lidé pryč (štěstí ze stravy – `dietHappiness`).
    */
   readonly eaters: readonly number[];
+  /**
+   * Kolik z jedlíků skupin jsou děti (`ageGroup` dítě – ještě nepijí víno; med jim jde napřed,
+   * diet.md – Med, Děti napřed).
+   */
+  readonly children: readonly number[];
 }
 
 /**
@@ -77,6 +82,7 @@ export function hungerSplit(state: VillageState, day: number): HungerSplit {
   const proteinNeeds = new Array<number>(HUNGER_GROUPS).fill(0);
   const counts = new Array<number>(HUNGER_GROUPS).fill(0);
   const eaters = new Array<number>(HUNGER_GROUPS).fill(0);
+  const children = new Array<number>(HUNGER_GROUPS).fill(0);
   for (const p of state.people) {
     const group = groupOf.get(p.id) ?? REST;
     const need = foodNeedPerDay(p, day);
@@ -84,6 +90,7 @@ export function hungerSplit(state: VillageState, day: number): HungerSplit {
     proteinNeeds[group] = (proteinNeeds[group] ?? 0) + proteinNeedPerDay(p, day);
     counts[group] = (counts[group] ?? 0) + 1;
     if (need > 0) eaters[group] = (eaters[group] ?? 0) + 1;
+    if (need > 0 && ageGroup(p, day) === 'child') children[group] = (children[group] ?? 0) + 1;
   }
   if (state.guests !== undefined) {
     needs[REST] = (needs[REST] ?? 0) + guestFoodNeedPerDay(state, day);
@@ -91,7 +98,7 @@ export function hungerSplit(state: VillageState, day: number): HungerSplit {
     counts[REST] = (counts[REST] ?? 0) + guests;
     eaters[REST] = (eaters[REST] ?? 0) + guests;
   }
-  return { groupOf, needs, proteinNeeds, counts, eaters };
+  return { groupOf, needs, proteinNeeds, counts, eaters, children };
 }
 
 /**

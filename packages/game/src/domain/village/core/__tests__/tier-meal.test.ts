@@ -12,6 +12,7 @@ import { dietHappiness, tierMeal, type TierMeal } from '../tier-meal';
 import { villageRationFor } from '../../people/hunger-groups';
 import { APPLE_FOOD_VALUE, LEGUMES, WINE } from '../../rules';
 import { HONEY } from '../../rules/rules-wares';
+import { HONEY_RATION_PER_DAY_KG } from '../diet';
 import { DAIRY } from '../../livestock/dairy';
 
 // Jídlo po vrstvách (diet.md – Strava po vrstvách a porážka celý rok – Kdo dostane co, Spokojenost
@@ -328,6 +329,48 @@ describe('spokojenost ze stravy po lidech', () => {
     expect(h.meat).toBeCloseTo((DIET.meatHappiness.max / 2) * (1 / 4), 12);
     expect(h.fruit).toBeCloseTo(DIET.fruitHappiness * (3 / 4), 12);
     expect(h.honey).toBe(0);
+  });
+
+  describe('med napřed dětem (diet.md – Med)', () => {
+    // rod 2 dospělí, zbytek 8 lidí z toho 3 děti; příděl na osobu a den r, plný příděl vsi 10 r
+    const r = HONEY_RATION_PER_DAY_KG;
+    const eaters = [2, 0, 0, 8];
+    const children = [0, 0, 0, 3];
+    const happy = (honey: number): number => {
+      const meal = tierMeal(split(NEEDS), {
+        ...NONE,
+        grainKg: 9,
+        honeyKg: honey,
+        honeyRationKg: 10 * r,
+      });
+      return dietHappiness(meal, eaters, undefined, children).honey;
+    };
+
+    it('medu míň než dětem: děti plné +2, dospělí nic', () => {
+      expect(happy(2 * r)).toBeCloseTo((HONEY.happiness * 3) / 10, 12);
+    });
+
+    it('medu po dětech zbude: +2 dostanou i dospělí', () => {
+      expect(happy(6 * r)).toBeCloseTo(HONEY.happiness, 12);
+    });
+
+    it('medu dost pro všechny: beze změny, s dětmi i bez nich', () => {
+      const meal = tierMeal(split(NEEDS), {
+        ...NONE,
+        grainKg: 9,
+        honeyKg: 10 * r,
+        honeyRationKg: 10 * r,
+      });
+      expect(dietHappiness(meal, eaters, undefined, children).honey).toBeCloseTo(
+        HONEY.happiness,
+        12,
+      );
+      expect(dietHappiness(meal, eaters).honey).toBeCloseTo(HONEY.happiness, 12);
+    });
+
+    it('bez medu nikdo nemá štěstí z medu', () => {
+      expect(happy(0)).toBe(0);
+    });
   });
 
   it('ves bez jedlíků nemá štěstí ze stravy', () => {

@@ -374,7 +374,7 @@ export function eat(
   return {
     satiation: meal.diet.satiation,
     energy: meal.diet.energy,
-    diet: dietHappiness(tiers, split.eaters, drink?.drinkers),
+    diet: dietHappiness(tiers, split.eaters, drink?.drinkers, split.children),
     groups,
   };
 }

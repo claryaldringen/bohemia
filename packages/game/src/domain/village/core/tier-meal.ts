@@ -8,6 +8,7 @@ import type { DietDay } from '../types';
 import {
   DIET,
   dietOf,
+  HONEY_RATION_PER_DAY_KG,
   fruitEnergy,
   honeyEnergy,
   meatEnergy,
@@ -301,7 +302,16 @@ export function dietHappiness(
   meal: TierMeal,
   eaters: readonly number[],
   drinkers?: readonly number[],
+  children?: readonly number[],
 ): DietHappiness {
+  // med při nedostatku: děti napřed (diet.md – Med, Děti napřed) – dospělí mají med jen, když
+  // zbyl po plném přídělu dětí; dost medu pro všechny = beze změny (každý, jehož vrstva jedla med)
+  const eatenRation = meal.eaten.reduce((sum, e) => sum + Math.max(0, e.honeyRationKg ?? 0), 0);
+  const rationEach = HONEY_RATION_PER_DAY_KG;
+  const allEaters = eaters.reduce((sum, n) => sum + Math.max(0, n), 0);
+  const allChildren = (children ?? []).reduce((sum, n) => sum + Math.max(0, n), 0);
+  const scarce = children !== undefined && eatenRation < allEaters * rationEach * (1 - 1e-9);
+  const adultsHaveHoney = !scarce || eatenRation > allChildren * rationEach * (1 + 1e-9);
   let people = 0;
   let fruit = 0;
   let meat = 0;
@@ -313,7 +323,12 @@ export function dietHappiness(
     people += count;
     meat += count * meatHappiness(diet.shares.meat);
     if (diet.shares.fruit > 0) fruit += count * DIET.fruitHappiness;
-    if ((diet.shares.honey ?? 0) > 0) honey += count * HONEY.happiness;
+    if (scarce) {
+      if (eatenRation > 0) {
+        const kids = Math.min(count, Math.max(0, children?.[t] ?? 0));
+        honey += (adultsHaveHoney ? count : kids) * HONEY.happiness;
+      }
+    } else if ((diet.shares.honey ?? 0) > 0) honey += count * HONEY.happiness;
     wine += Math.min(count, Math.max(0, drinkers?.[t] ?? 0)) * WINE.happiness;
   });
   if (people <= 0) return { fruit: 0, meat: 0, honey: 0 };

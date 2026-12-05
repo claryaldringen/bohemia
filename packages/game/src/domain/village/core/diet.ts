@@ -1060,6 +1060,9 @@ export function villageFoodNeed(
   return state.guests === undefined ? home : home + guestFoodNeedPerDay(state, day);
 }
 
+/** Pevný příděl medu jednoho jedlíka za den (kg – `HONEY.kgPerPersonYear` rovným dílem po dnech). */
+export const HONEY_RATION_PER_DAY_KG = HONEY.kgPerPersonYear / COMMON_YEAR_DAYS;
+
 /**
  * Pevný příděl medu vsi za den (kg – hides-honey.md, Klát u obydlí): HONEY.kgPerPersonYear za rok
  * na každého, kdo dnes jí ze zásob vsi – lidé doma a hosté jako `villageFoodNeed` (návrh Clauda) –,
@@ -1072,7 +1075,7 @@ export function villageHoneyRationKg(
   let eaters = 0;
   for (const person of state.people) if (foodNeedPerDay(person, day) > 0) eaters++;
   for (const guest of state.guests ?? []) if (guest.untilDay > day) eaters++;
-  return (eaters * HONEY.kgPerPersonYear) / COMMON_YEAR_DAYS;
+  return eaters * HONEY_RATION_PER_DAY_KG;
 }
 
 /** Potřeba bílkovin vsi za den (kg). */

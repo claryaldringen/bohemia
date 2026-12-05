@@ -276,7 +276,12 @@ minimum)` (životní minimum všem, pod ním všem stejně, zbytek po vrstvách 
   a `foodLastsDays` má mléko a vejce napřed – záměrně, množství je dané); co se nevejde do
   přídělů, sní nejnižší vrstva s potřebou (`sink`). Vrstva
   s potřebou 0 (lidé pryč) má energii 1 a nic nesní. `dietHappiness` počítá štěstí z maso +3,
-  ovoce +5 a med +2 po vrstvách a bere průměr přes jedlíky (`HungerSplit.eaters`). **Víno**
+  ovoce +5 a med +2 po vrstvách a bere průměr přes jedlíky (`HungerSplit.eaters`). **Med napřed
+  dětem** (diet.md – Med, Děti napřed): když snědený pevný příděl medu nestačí všem (součet
+  `honeyRationKg` < jedlíci × `HONEY_RATION_PER_DAY_KG`), mají +2 z medu napřed děti (`HungerSplit.children`
+  – `ageGroup` dítě, stejná hranice jako pití vína v `wine-drink.ts`), dospělí jen když po plném
+  přídělu dětí med zbyl; energie medu se mezi vrstvy dělí dál rovným dílem (je zanedbatelná), mění se
+  jen štěstí; dost medu = beze změny. **Víno**
   (wine.md – K čemu víno je): `eat` napřed pije (`drinkWine` – přijímání, šlechta, vesničané,
   otroci; `wineL` ubude), energie vypitého jde do jídla dne jako pevný příděl (`DietInput.wineL`,
   `serveMeal` – ne do výhledu), `tierMeal` dá víno vrstvám podle toho, kdo pil (`wineTakes`),

@@ -734,6 +734,7 @@ function nextDayDiet(
       tierMeal(split, meal.eaten, minimum, drink?.byGroup),
       split.eaters,
       drink?.drinkers,
+      split.children,
     ),
     drink,
   };
