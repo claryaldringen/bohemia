@@ -365,9 +365,13 @@ export const CROP_ORDER: readonly Crop[] = ['flax', 'winter', 'legume', 'spring'
  * přípravou půdy, péče o sad za přípravou půdy, obilné jámy (zrno z výmlatu) a dospělý pasák za
  * výmlatem. Vinobraní hned za jablky – před pletím, výmlatem na osivo a setím ozimu (wine.md – Práce
  * a úroda; Martin 3. 12. 2026: „ano“), péče o vinici hned za péčí o sad (plán vína, Rozhodnutí
- * plánu, bod 3). Stavby a opravy až po všech úlohách dne (Osevní postup po dílech, bod 3).
+ * plánu, bod 3). Stavby a opravy až po všech úlohách dne (Osevní postup po dílech, bod 3). Vybíjení
+ * líhní sarančat (`locusts`) před všemi ostatními úlohami – vybíjejí všichni dospělí napřed jako
+ * u hašení (disasters.md – Sarančata, Líhně; plán 2026-12-04-plagues.md – Rozhodnutí plánu, bod 14;
+ * návrh Clauda – čeká na Martina, Otázka 6).
  */
 export const DAY_WORK_ORDER = [
+  'locusts',
   'food-thresh',
   'grain-harvest',
   'flax-harvest',

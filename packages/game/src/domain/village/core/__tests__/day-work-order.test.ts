@@ -55,7 +55,9 @@ describe('pořadí práce dne – vinice', () => {
   });
 
   it('pořadí ostatních skupin beze změny', () => {
-    expect(DAY_WORK_ORDER.filter((g) => g !== 'grapes' && g !== 'vine-care')).toEqual([
+    expect(
+      DAY_WORK_ORDER.filter((g) => g !== 'grapes' && g !== 'vine-care' && g !== 'locusts'),
+    ).toEqual([
       'food-thresh',
       'grain-harvest',
       'flax-harvest',
@@ -72,5 +74,21 @@ describe('pořadí práce dne – vinice', () => {
       'grain-pit',
       'herding',
     ]);
+  });
+});
+
+// Líhně sarančat (disasters.md – Sarančata, Líhně; plán 2026-12-04-plagues.md – Úloha 12): vlastní
+// skupina `locusts` před všemi ostatními úlohami dne.
+describe('pořadí práce dne – líhně sarančat', () => {
+  it('vybíjení líhní je skupina locusts, první v pořadí', () => {
+    const hatch = task('locust-hatch', Infinity, { tie: 0 });
+    expect(dayWorkGroup(hatch)).toBe('locusts');
+    expect(DAY_WORK_ORDER[0]).toBe('locusts');
+    const urgent = task('thresh', 1, {
+      tie: 0,
+      thresh: { crop: 'winter', remaining: 1, floor: 1, end: 1, overdue: false, urgent: true },
+    });
+    const ordered = [hatch, urgent, task('harvest', 1), task('weed', 1), task('plough', 1)];
+    expect([...ordered].reverse().sort(dayTaskOrder)[0]).toBe(hatch);
   });
 });

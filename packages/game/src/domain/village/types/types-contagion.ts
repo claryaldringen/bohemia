@@ -113,6 +113,9 @@ export interface LocustState {
   landedDay: number | null;
   /** Podíl roje (1 – nálet světa, méně – co zbylo z líhní). */
   share: number;
-  /** Líhně letošního jara: potřeba a hotová práce (člověkodny). */
-  hatch?: { need: number; done: number };
+  /**
+   * Líhně jara roku `year` (od 1. 5.): potřeba a hotová práce vybíjení (člověkodny) a po konci
+   * okna (1. 7.) podíl roje, který zbyl nevybitý (`left` – škoda a sednutí v červenci × `left`).
+   */
+  hatch?: { year: number; need: number; done: number; left?: number };
 }

@@ -396,7 +396,7 @@ function pitAndMowShares(book: ShareBook, state: VillageState, work: DayWork): v
   book.haulTo('clay', null);
 }
 
-/** Porážka, noční hlídka polí, dospělý pasák, sady a jablka vozem. */
+/** Porážka, noční hlídka polí, dospělý pasák, vybíjení líhní, sady a jablka vozem. */
 function orchardAndVillageShares(
   book: ShareBook,
   state: VillageState,
@@ -407,6 +407,8 @@ function orchardAndVillageShares(
   book.add('watch', { kind: 'village' }, allocation.tasks.watch);
   // dospělý pasák ve vsi bez výrostků (diet.md – Pasáci, Dospělý pasák) – stojí u stád s dětmi
   book.add('herding', { kind: 'village' }, allocation.tasks.herding);
+  // vybíjení líhní sarančat (disasters.md – Sarančata, Líhně) – po polích a lukách vsi
+  book.add('locust-hatch', { kind: 'village' }, allocation.tasks['locust-hatch']);
   const orchards = orchardAreas(state);
   for (const task of ['orchard-care', 'orchard-harvest'] as const) {
     for (const { target, share } of orchards) {

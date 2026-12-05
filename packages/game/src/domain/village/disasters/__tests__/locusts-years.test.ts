@@ -45,10 +45,15 @@ describe('sarančata na vsi jako Vlkov', () => {
     expect(hungerDeaths(plain, LAND)).toEqual([]);
     // 5. 12. 2026: roj 15. 7. 523 – ozim 3422 → 2064 kg (půlka sklizená před náletem), jař
     // 264 → 53 kg, jablka 146 → 73 kg, otava a pastva −80 %, 1. 11. víc ovcí na maso; zásoby
-    // obilí ≈ 19 t – nikdo neumře hlady. Další rok bez náletu (líhně – Úloha 12)
+    // obilí ≈ 19 t – nikdo neumře hlady. Po létě bez deště se další rok líhnou – ves je v květnu
+    // vybije celé (Úloha 12), po deštivém létě vajíčka nejsou; tak či tak 1. 9. 524 konec
     const after = harvests(eaten, LAND, at(523, 9, 30));
     const afterPlain = harvests(plain, LAND, at(523, 9, 30));
     expect(after).toBeLessThan(afterPlain);
+    const hatch = eaten.chronicle.filter((e) => e.kind === 'locust-hatch');
+    expect(hatch.every((e) => e.kind === 'locust-hatch' && e.done === 1 && e.loss === 0)).toBe(
+      true,
+    );
     expect(eaten.locusts).toBeUndefined();
   });
 });

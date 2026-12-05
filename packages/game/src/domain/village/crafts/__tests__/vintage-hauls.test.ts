@@ -326,6 +326,7 @@ describe('hrozny vozem', () => {
           'orchard-harvest': 0,
           'vine-care': 0,
           vintage: 5,
+          'locust-hatch': 0,
         },
         taskAmounts: [],
         dailyMin: 0,

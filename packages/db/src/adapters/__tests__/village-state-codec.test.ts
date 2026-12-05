@@ -220,7 +220,12 @@ describe('kodek stavu vsi', () => {
     };
     state.plagueNews = [{ villageId: 'v-2', name: 'Lipnice', cells: 2, since: DAY - 10 }];
     state.closed = { since: DAY - 1, by: 'steward' };
-    state.locusts = { firstYear: 502, landedDay: null, share: 0.4, hatch: { need: 12, done: 3.5 } };
+    state.locusts = {
+      firstYear: 502,
+      landedDay: null,
+      share: 0.4,
+      hatch: { year: 503, need: 12, done: 3.5, left: 0.3 },
+    };
     const [first] = state.people;
     first!.plagueUntil = DAY + 12;
     first!.plagueDeathDay = DAY + 9;

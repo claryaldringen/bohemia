@@ -76,6 +76,9 @@ export const WOMEN: Record<LaborActivity, number> = {
   // rybáři a oka na zajíce (wildlife.md – Drobná zvěř a ryby) – scéna je dokreslí až s W11
   // noční hlídka polí – ve dne nikdo, v noci vesničané spí v domech
   watch: 0,
+  // vybíjení líhní sarančat (disasters.md – Sarančata, Líhně) – všichni dospělí, scéna je dokreslí
+  // s plánem nákaz (Úloha 17)
+  'locust-hatch': 0.5,
   fish: 0.2,
   snare: 0.3,
   'orchard-care': 0.3,

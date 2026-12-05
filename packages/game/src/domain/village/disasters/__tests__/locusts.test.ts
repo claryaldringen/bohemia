@@ -120,11 +120,12 @@ describe('nálet – sednutí a žraní', () => {
     expect(losses?.['1']?.share).toBeCloseTo(1 - 0.5 * 0.2, 12);
     expect(losses?.['4']?.share).toBeCloseTo(0, 12);
     expect(dayPartLosses(s, at(511, 8, 31), 'spring', [1], undefined)).toBeUndefined();
-    // další dny nic; 1. 1. příštího roku roj na mapě není
+    // další dny nic; 1. 1. příštího roku po létě bez deště zůstanou v zemi vajíčka (líhně –
+    // locust-hatch.test.ts)
     expect(run(s, EAT + 1, at(510, 12, 31))).toEqual([]);
     expect(s.locusts).toBeDefined();
     run(s, at(511, 1, 1), at(511, 1, 1));
-    expect(s.locusts).toBeUndefined();
+    expect(s.locusts).toEqual({ firstYear: 510, landedDay: null, share: 1 });
   });
 
   it('co se sklidilo před náletem, zůstane celé – i to, co už je ve snopech', () => {
@@ -451,7 +452,8 @@ describe('simulace', () => {
     expect(JSON.stringify(chunked)).toBe(JSON.stringify(whole));
     const event = whole.chronicle.find((e) => e.kind === 'locusts');
     expect(event?.day).toBe(land + LOCUSTS.eatDays);
-    expect(whole.locusts).toBeUndefined();
+    // 1. 3. příštího roku čekají v zemi vajíčka (ves bez počasí kraje – léto bez deště)
+    expect(whole.locusts).toEqual({ firstYear: 510, landedDay: null, share: 1 });
     expect(event?.kind === 'locusts' && event.partIds.length).toBeGreaterThan(0);
     // táž ves bez náletu sklidí víc jaře
     const plain = advanceVillage(

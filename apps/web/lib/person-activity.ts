@@ -422,6 +422,8 @@ function shareText(
       return 'pase';
     case 'watch':
       return 'hlídá pole';
+    case 'locust-hatch':
+      return 'vybíjí sarančata';
     case 'fish':
       return 'chytá ryby';
     case 'snare':

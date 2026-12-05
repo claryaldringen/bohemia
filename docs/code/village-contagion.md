@@ -25,7 +25,8 @@ ve vsi, mor ve vsi, nositelé moru, zpráva o moru, zavřená ves, sarančata, r
     táhne `mapsPerDay` = 10 map za den, přílet v okně `arrival` 15. 7. – 15. 9., sežere za
     `eatDays` = 2 dny (`loss` obilí, louky a pastva 80 %, ovoce a hrozny 50 %; pastva do
     `pastureUntil` = 31. 10. – Úloha 5); líhně `hatch`
-    1. 5. – 30. 6. (škoda 60 %, vybití 1 čd/ha, slepice do 100 m ×0,5), nejvýš `maxYears` = 3.
+    1. 5. – 30. 6. (škoda 60 %, vybití 1 čd/ha, slepice do 100 m ×0,5, zbytek sedne znovu
+       v okně `relaunch` 1. – 31. 7. – Úloha 12), nejvýš `maxYears` = 3.
   - Okna dnů jsou `DayWindow` (`from` / `to` jako `MonthDay`, obě včetně) – ne `WindowSegment`
     (ten je v měsících).
 - **`types-contagion.ts`** – `ContagionMap` (seed nákaz a políčko mapy – kopie ve vsi, stav vsi
@@ -195,9 +196,10 @@ vynucení (`disasters.override.plague`) nic nepočítá a stav nemění.
 cyklus importů). Ves bez `contagion` a bez vynucení (`disasters.override.locusts`) nic nepočítá.
 
 - **`locustsDay(state, day)`** (ráno hned za `weatherDay` – village-core.md, Pořadí dne – pohromy):
-  od 1. 1. po roce náletu klíč `locusts` `delete` (líhně přidá Úloha 12); **sednutí** – vynucené,
+  napřed rok sarančat (`locustYearDay` – Líhně níž); **sednutí** – vynucené,
   nebo `locustLanding(seed, mapa, rok) === den` (los jen v měsících okna příletu; dvě vsi mapy týž
-  den), `locusts = { firstYear, landedDay, share: 1 }`, letos už sedl → podruhé ne; za `eatDays`
+  den), `locusts = { firstYear, landedDay, share: 1 }` (letošní `hatch` zůstane), letos už sedl →
+  podruhé ne; v červenci roku líhní sedne zbytek (`share` = `hatch.left`); za `eatDays`
   **škody** a kronika `locusts` (`partIds`, `meadowShare`, `fruitShare` – i s prázdnými díly).
 - **Díly** (`eatCrops`) – nesklizené plodiny `state.season` (`harvestedKg` null) do
   `disasters.losses.locusts` za rok sklizně, sloučí je `dayPartLosses` při žni. Žeň jde po dílech
@@ -222,3 +224,42 @@ cyklus importů). Ves bez `contagion` a bez vynucení (`disasters.override.locus
   mapy týž den, ves s mapou bez náletu rok bit po bitu, po kouscích = vcelku. Pomalý
   `locusts-years.test.ts` (`npm run test:slow`): ves zlatého otisku s rojem 15. 7. přežije rok bez
   úmrtí hladem (cíl – Otázka 6, doporučení).
+
+## Sarančata – líhně
+
+`disasters/locusts.ts` a `disasters/locust-effects.ts` (disasters.md – Sarančata, Líhně a Kolik let
+– **návrh Clauda, čeká na Martina**, Otázka 6; Rozhodnutí plánu, bod 14; Úloha 12). Bez
+`state.locusts` nic – `DAY_WORK_ORDER` i rok vsi beze změny.
+
+- **`locustYearDay(state, day)`** (v `locustsDay` před sednutím): **nový rok** (`locustNewYear`) –
+  roj, který loni sedl, po létě bez deště (`weatherOf` – ne `wet` ani `wetHarvest`) nechá vajíčka:
+  `locusts = { firstYear, landedDay: null, share }` (`share` roje, který je nakladl), jen dokud rok −
+  `firstYear` < `maxYears` (nejvýš 3 roky za sebou); jinak `delete`. **1. 5.** (`hatchStarts`) –
+  `hatch = { year, need, done: 0 }`, `need` = `workPerHa` × ha osetých a připravených dílů a luk
+  přílohu (`isHayMeadow`; přirozené louky mimo pole ne – návrh Clauda). **Vybito** (`hatchCleared`)
+  – ráno po dni, kdy `done` ≥ `need`: kronika `locust-hatch { done: 1, loss: 0 }` a `delete`
+  (konec). **1. 7.** (`hatchDamage`, po práci 30. 6.) – `left` = `share` × (1 − `done` ÷ `need`),
+  škoda `hatch.loss` × `left`: nesklizené díly (`eatCrops` – díly do `chickenM` od obydlí
+  domácnosti × `chickenFactor`, `chickenPartIds` – střed čtverce dílu `partCenter`), neposečené louky
+  dnešní seče (`eatUnmownMeadows`), kronika `locust-hatch { done, loss }`.
+- **Červen → červenec** – zbytek vzlétne a sedne znovu v den `relaunchDay` (okno `hatch.relaunch`,
+  los `'locust-relaunch:' + rok` ze seedu vsi – každá ves mapy svou cestou) podílem `left`; dál jako
+  nálet (za `eatDays` díly, louky, ovoce × `left`) a po létě bez deště další vajíčka.
+- **Pastva a otava** – `hatchEatenShare` (`left` od 1. 7. roku líhní): `pastureAfterLocusts`
+  a `meadowAfterLocusts` navíc × (1 − `hatch.loss` × `left`) – mladá sarančata žerou i louky po
+  1. seči (otava 1. 8.); pastva do `pastureUntil`.
+- **Vybíjení – práce dne:** `locustHatchWanted(state, day)` (zbývá `need` − `done` v okně líhní)
+  → úloha `locust-hatch` ve `villageDayTasks` (simulate-work.ts), skupina **`locusts` první
+  v `DAY_WORK_ORDER`**; `allocateDay` (labor.ts) jí dá práci vsi napřed – po denním minimu,
+  koních, kování, výpravách a vozech pro kováře, před pletím žen, lnem i ostatními úlohami
+  (všichni dospělí vsi jako u hašení; řemeslníci v dílnách a žňové ruce ne – návrh Clauda);
+  `applyDayTasks` (simulate-work-apply.ts) → `workLocustHatch`. Postavy: `LaborActivity`
+  `'locust-hatch'` na `{ kind: 'village' }` (`orchardAndVillageShares` v labor-report.ts; scéna je
+  dokreslí v Úloze 17 – zatím `none`, popis „vybíjí sarančata“).
+- **Příklad** (simulace, 4 dospělí): ves s 1,7 ha vybije líhně 1. 5. za den; potřeba 34 čd (≈ ves
+  s 34 ha polí a luk) do 10. 5., 150 čd do 5. 6.; teprve 300 čd nestihne – vybije 91 %, škoda 5 %.
+  Líhně tak ves stojí hlavně práci v květnu, škoda přijde jen tam, kde je na plochu málo lidí.
+- **Testy** – `locust-hatch.test.ts`: vajíčka po suchém létě, potřeba 1. 5., deštivé léto a mokré
+  žně konec, nejvýš 3 roky, vybití všeho konec, škoda 1. 7. a slepice, pastva a otava, sednutí
+  zbytku v červenci (různé dny vsí), rozdělení práce napřed, simulace po kouscích = vcelku;
+  `day-work-order.test.ts` (skupina `locusts` první).

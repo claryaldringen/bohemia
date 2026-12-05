@@ -104,6 +104,7 @@ import { DayTask, EPSILON, FieldTaskEntry, householdCount } from './simulate-pla
 import { fruitPlantingNeed } from './simulate-build';
 import { WEATHER_EFFECTS } from '../rules/rules-disasters';
 import { springSowingExtended, springSowingHeld } from '../disasters/weather-effects';
+import { locustHatchWanted } from '../disasters/locust-effects';
 import { partsByIdOf } from './parts-by-id';
 import type {
   DayCartJobs,
@@ -354,6 +355,8 @@ export function dayWorkGroup(task: DayTask): DayWorkGroup {
       return 'grain-pit';
     case 'herding':
       return 'herding';
+    case 'locust-hatch':
+      return 'locusts';
   }
 }
 
@@ -597,6 +600,12 @@ function grainPitDay(ctx: WorkDay): {
 function villageDayTasks(ctx: WorkDay): DayTask[] {
   const { state, day, month } = ctx;
   const dayTasks: DayTask[] = [];
+  // líhně sarančat (disasters.md – Sarančata, Líhně): vybíjení před všemi úlohami dne (skupina
+  // `locusts` – `DAY_WORK_ORDER`; dospělí je odvedou napřed – `allocateDay`)
+  const hatch = locustHatchWanted(state, day);
+  if (hatch > EPSILON) {
+    dayTasks.push({ name: 'locust-hatch', remaining: hatch, end: Infinity, tie: 0, rank: 0 });
+  }
   // noční hlídka polí (wildlife.md – Noční hlídka vesničanů, 2. stupeň): dospělí z práce vsi za
   // sklizní, nutnou sečí, pletím a přípravou půdy, před výmlatem, stavbami a rybami (fields.md –
   // Pořadí důležitosti polních prací a výmlat do zimy)

@@ -824,6 +824,10 @@ export function placer(ctx: Context, share: SceneLaborShare, count: number): Pla
     case 'watch':
       // noční hlídka polí (wildlife.md – Obrana polí): ve dne nikdo, ve scéně ji ukazuje oheň (W10)
       return none;
+    case 'locust-hatch':
+      // vybíjení líhní sarančat (disasters.md – Sarančata, Líhně) – lidi s holemi a ohni v příkopech
+      // dokreslí scéna sarančat (plán nákaz, Úloha 17)
+      return none;
     case 'fish':
       // rybáři na břehu tůně s prutem (wildlife.md – Ve scéně)
       return t.kind === 'pool' ? anglers(ctx, t.index) : none;

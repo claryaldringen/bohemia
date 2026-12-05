@@ -46,7 +46,9 @@ export type LaborTaskName =
   | 'slaughter'
   | 'grain-pit'
   | 'watch'
-  | 'herding';
+  | 'herding'
+  /** Vybíjení líhní sarančat (disasters.md – Sarančata, Líhně) – dospělí vsi napřed. */
+  | 'locust-hatch';
 
 /**
  * Lehčí polní práce, které smějí dělat i ženy řemeslníků (crafts.md – Kdo dělá řemeslo; Martin
@@ -382,6 +384,7 @@ export function allocateDay(input: DayAllocationInput): DayAllocation {
     'orchard-harvest': 0,
     'vine-care': 0,
     vintage: 0,
+    'locust-hatch': 0,
   };
   // lehká práce žen řemeslníků – jen na lehké úlohy, napřed ta, pak obecná kapacita
   let lightLeft = Math.max(0, (input.light ?? 0) * outdoor);
@@ -400,6 +403,11 @@ export function allocateDay(input: DayAllocationInput): DayAllocation {
   let harvestLeft = harvestHelp * outdoor;
   let sowingLeft = sowingHelp * outdoor;
   const taskAmounts = input.tasks.map(() => 0);
+  // líhně sarančat (disasters.md – Sarančata, Líhně): vybíjejí všichni dospělí vsi napřed – po
+  // denním minimu a pracích „za den“, před pletím, lnem i ostatními úlohami dne (jako hašení)
+  input.tasks.forEach((task, i) => {
+    if (task.name === 'locust-hatch') taskAmounts[i] = take(task.remaining);
+  });
   // pletí napřed (fields.md – Pletí jednou a rychle): děti, ženy řemeslníků, pak ženy vsi – jejich
   // práce nad jejich díl denního minima domácností
   let womenLeft = Math.min(
@@ -516,7 +524,7 @@ export function allocateDay(input: DayAllocationInput): DayAllocation {
   order.forEach((i, k) => {
     if (planting && k === planting.slot) plantingLabor = take(planting.manDays);
     const task = input.tasks[i];
-    if (task && task.name !== 'weed') allot(task, i);
+    if (task && task.name !== 'weed' && task.name !== 'locust-hatch') allot(task, i);
   });
   if (planting && planting.slot >= order.length) plantingLabor = take(planting.manDays);
   input.tasks.forEach((task, i) => {

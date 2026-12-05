@@ -1087,6 +1087,11 @@ export type LaborActivity =
   | 'fish'
   /** Noční hlídka polí dospělými (wildlife.md – Obrana polí; `allocation.tasks.watch`). */
   | 'watch'
+  /**
+   * Vybíjení líhní sarančat – příkopy, oheň a hole po polích a lukách (disasters.md – Sarančata,
+   * Líhně; `allocation.tasks['locust-hatch']`).
+   */
+  | 'locust-hatch'
   /** Oka na zajíce v zimě (wildlife.md – Drobná zvěř a ryby). */
   | 'snare'
   /** Sezónní práce v sadech (orchard.md). */

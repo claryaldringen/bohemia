@@ -104,6 +104,11 @@ export const LOCUSTS = {
     chickenM: 100,
     /** Tam násobek škody – poloviční. */
     chickenFactor: 0.5,
+    /**
+     * Co se nevybije, v červenci vzlétne a na téže mapě sedne znovu (disasters.md – Sarančata, Kolik
+     * let) – den sednutí ze seedu vsi (každá ves mapy svou cestou – Rozhodnutí plánu, bod 14).
+     */
+    relaunch: { from: { month: 7, day: 1 }, to: { month: 7, day: 31 } } satisfies DayWindow,
   },
   /** Nejvýš tolik let za sebou od prvního náletu (1338–1341 – Otázka 6, čeká na Martina). */
   maxYears: 3,
