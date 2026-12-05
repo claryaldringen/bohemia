@@ -115,10 +115,12 @@ export function useSelection({
     setE2EHook('selectPerson', (id) => setSelected({ kind: 'person', id }));
     setE2EHook('selectPeople', (ids) => setSelected(peopleTarget(ids)));
     setE2EHook('selectRoad', (id) => setSelected({ kind: 'road', id }));
+    setE2EHook('selectBridge', (id) => setSelected({ kind: 'bridge', id }));
     return () => {
       setE2EHook('selectPerson', undefined);
       setE2EHook('selectPeople', undefined);
       setE2EHook('selectRoad', undefined);
+      setE2EHook('selectBridge', undefined);
     };
   }, []);
 

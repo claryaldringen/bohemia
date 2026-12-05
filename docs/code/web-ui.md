@@ -495,6 +495,14 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   na suché mapě je Molo zašedlé („Molo jen na břehu řeky.“), na řece se bod na břehu najde
   `checkPierPlacement` a potvrdí `confirmPlacement` (háček `use-placement.ts` umí režim `pier`).
   Stavbu mola, vydlabání člunu ani jízdu pokrývají unit testy a pomalý test dvou let (úloha 14).
+- **e2e most a mýto (`bridges.spec.ts`, `toll.spec.ts`):** mapa s řekou jako u mola; rok před novinkou
+  `woodenBridge` je Dřevěný most zašedlý se „Zatím neznámé“, v roce novinky ho vybere klávesa 8, bod
+  na řece najdou `bridgeSpanAt` / `checkBridgePlacement` a `confirmPlacement` (`kind: 'bridge'`) zahájí
+  stavbu se stejnými konci jako server; hotový most (zápis `finishBridge`, kamenný přímo do `bridges`)
+  vybere háček `selectBridge` a panel ukáže délku. Mýto: ves s dvorcem a stezkou (`withTrail`), háček
+  `selectRoad` na úsek stezky, ▲ / Shift ▲ / ▼ mění `settlement.toll_coins`, čísla roku z `VillageState.toll`;
+  úsek bez stezky řádek mýta nemá. Snímky do `E2E_SHOTS_DIR` (jinak se nepořizují). Kamenný most
+  přes tlačítko (klávesa 9: huť, lom) pokrývají unit testy.
 - **e2e vinice (`wine.spec.ts`):** rok před poznáním novinky `vineyard` (posun `player_time_offset`
   jako v `log-house.spec.ts`) tlačítko Vinice v mřížce staveb chybí, v roce poznání je tam a klávesa
   7 ho vybere; dva sousední čtverce (ke slunci a jinde) najde `vineyardPartsFromCells` / `sunCells`

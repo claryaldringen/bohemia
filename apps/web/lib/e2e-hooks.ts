@@ -106,6 +106,8 @@ export interface E2EHooks {
   personOnScreen?: (id: number) => { x: number; y: number } | null;
   /** Vybere cestu hráče (id kteréhokoli úseku) – úzký pás cesty se v softwarovém kreslení špatně trefuje. */
   selectRoad?: (id: number) => void;
+  /** Vybere most vsi (id = id stavby) – tenký pás mostu se v softwarovém kreslení špatně trefuje. */
+  selectBridge?: (id: number) => void;
   /** Lomené čáry zvýraznění výběru na zemi (x, z) – co scéna právě kreslí; nic nevybráno – []. */
   selectionOutline?: () => (readonly [number, number])[][];
 }
