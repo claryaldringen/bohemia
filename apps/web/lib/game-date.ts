@@ -133,15 +133,3 @@ export function clockHandAngle(hour: number): number {
   const turn = ((((hour - 12) / 24) % 1) + 1) % 1;
   return turn * 360;
 }
-
-/** Denní doba slovy pro popisek ciferníku (hodina 0–24). */
-export function dayPartLabel(hour: number): string {
-  const h = ((hour % 24) + 24) % 24;
-  if (h < 5) return 'Noc';
-  if (h < 9) return 'Ráno';
-  if (h < 11) return 'Dopoledne';
-  if (h < 13) return 'Poledne';
-  if (h < 17) return 'Odpoledne';
-  if (h < 21) return 'Večer';
-  return 'Noc';
-}

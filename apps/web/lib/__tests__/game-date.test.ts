@@ -10,7 +10,6 @@ import {
 import {
   DATE_REFRESH_MS,
   clockHandAngle,
-  dayPartLabel,
   dateRefreshDelay,
   formatDayMonth,
   formatGameDuration,
@@ -114,15 +113,6 @@ describe('ciferník denní doby', () => {
     expect(clockHandAngle(0)).toBe(180);
     expect(clockHandAngle(6)).toBe(270);
     expect(clockHandAngle(24)).toBe(180);
-  });
-
-  it('denní doba slovy', () => {
-    expect(dayPartLabel(0)).toBe('Noc');
-    expect(dayPartLabel(6)).toBe('Ráno');
-    expect(dayPartLabel(12)).toBe('Poledne');
-    expect(dayPartLabel(15)).toBe('Odpoledne');
-    expect(dayPartLabel(18)).toBe('Večer');
-    expect(dayPartLabel(23)).toBe('Noc');
   });
 });
 

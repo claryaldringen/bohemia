@@ -13,7 +13,6 @@ import { useSkipProgress } from '@/hooks/use-skip-progress';
 import {
   clockHandAngle,
   dateRefreshDelay,
-  dayPartLabel,
   formatGameDate,
   formatGameDuration,
   formatWorldState,
@@ -795,7 +794,9 @@ export function DateWithDevTime({
     <Resource
       icon="date"
       iconNode={hour !== null ? <DayDial hour={hour} /> : undefined}
-      name={hour !== null ? `Herní datum – ${dayPartLabel(hour)}` : 'Herní datum'}
+      name="Herní datum"
+      // datum bez bublinové nápovědy – Martin 5. 12. 2026 (překrývala panel zrychlení času)
+      tooltipOff
       testId="game-date"
     >
       <span className="font-serif font-normal">{date}</span>
