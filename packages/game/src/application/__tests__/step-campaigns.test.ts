@@ -1,3 +1,4 @@
+import { landscapeGist } from '../../domain/world';
 import { describe, expect, it } from 'vitest';
 import { kin, village } from '../../domain/village/__tests__/kin-fixtures';
 import type { GridCell } from '../../domain/village/people/world-grid';
@@ -304,6 +305,8 @@ describe('stepCampaigns', () => {
       settlement: { houseId: 'h-9', villages: [{ name: 'Dolany' }] },
     });
     expect(written[0]!.day).toBeGreaterThan(0);
+    // ráz krajiny je z mapy, kterou tažení načetlo (nic se negeneruje navíc)
+    expect(written[0]!.gist).toEqual(landscapeGist(MEADOW.landscape));
     expect(await reports.ofHouse('h-p1')).toEqual([]);
   });
 

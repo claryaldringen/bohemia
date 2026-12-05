@@ -802,6 +802,34 @@ karavan beze změny; worker je předává z `gameDeps()`).
   nejvýš 1,9 s) – zápis řádků je dražší než krok sám. Obnova jen po 30 / 90 / 180 dnech by zápisy
   snížila o 34 / 57 / 68 % (neprovedeno – mění pravidlo).
 
+### Ráz krajiny
+
+Plán 2026-12-04 – Úloha 12; příklad návrhu „Les a kopce“. `landscapeGist(landscape): CellGist`
+(`domain/world/description/gist.ts` – odchylka od plánu, návrh Clauda: soubor je u popisu světa,
+ne v `landscape/`, aby krajina nezávisela na světě) = les (`dense` / `groves` / `open`) a výšky
+(`mountains` / `hills` / `flat`); `landscapeMeasures` dává surová čísla – podíl lesních políček
+a rozpětí výšek suchých políček (voda se nepočítá). Meze jsou `WORLD_DESCRIPTION.gist`.
+
+- **Meze podle měření** (seedy 1, 2, 3, 20270101 × 200 map z kostry světa, 800 map): generátor
+  drží podíl lesa v pásmu ≈ 58–66 % a rozpětí výšek ≈ 17–32 m, proto jsou meze úzké – les `dense`
+  od 63,5 %, `groves` od 59,5 %, jinak `open` (louky); výšky `mountains` od 25,5 m, `hills` od
+  21 m, jinak `flat`. Rozdělení: louky 19,6 %, háje 51,6 %, les 28,7 %; rovina 22,5 %, kopce
+  51,7 %, hory 25,8 % (každá třída ≥ 10 %). Prémiové krajiny výšky přesahují.
+- **Kdo ráz zapisuje:** (1) tažení a výjezdy – `gistsOfKnown` (`step-campaigns.ts`) vezme krajinu
+  z `CampaignCells.mapOf` (mapa, kterou bod načetl a mezipaměť krajin drží; nic se negeneruje
+  navíc), ráz jde ve schránce bodu (`CampaignOutbox.knowledge[].gist`) a `deliverOutbox` ho vloží
+  do zprávy `travel` (`recordTravelReports`, parametr `gists`). Bez úložiště zpráv se krajina ani
+  nečte. (2) Okolí při otevření popisu – `describeWorldFor` dohledá jen sousední políčka, jejichž
+  zpráva ráz nemá (jeden `ofHouse` předem), krajinu vezme z volitelného `deps.cellLandscape`
+  (`CellLandscapeLookup` – sídlo z `settlementsOn.settlementId`, prázdná mapa `emptyCellTerrain`;
+  web `worldLandscapes` v `lib/world-description.ts` přes `createCaravanLandscapes`) a ráz zapíše do
+  zprávy `near`; vlastní mapy vsí rodu se přeskočí. Druhé otevření krajinu nezjišťuje (zpráva ráz
+  už má; v mezipaměti nic nezůstává). Výprava na trh a zásilka ráz nenesou (krajinu nečtou).
+- **Čas:** první otevření popisu s 8 novými sousedy ≈ 8 × 70–105 ms generování krajiny (stroj pod
+  zátěží) ≈ 0,6–0,9 s, tedy pod 1 s.
+- Testy: `domain/world/description/__tests__/gist.test.ts`, `application/__tests__/world-description.test.ts`
+  (ráz jednou, druhé otevření nic nezjišťuje), `step-campaigns.test.ts` (ráz ve zprávě z tažení).
+
 ### Mapa světa (vývojový mód)
 
 Grafická mapa celého světa jen pro účet s `devMode` (Martin 4. 12. 2026: celý svět graficky vidí

@@ -1,4 +1,5 @@
 import type { WorldClock } from '../calendar';
+import type { CellGist } from '../world/description/report';
 import type { Landscape, ObstacleLayer } from '../landscape';
 import type { AssaultMethod } from '../village/fortification/assault';
 import type { NewVillageEvent } from '../village/core/inbox';
@@ -504,6 +505,8 @@ export interface CampaignOutbox {
     seen: SeenCell;
     /** Den taktu bodu – zpráva rodu o mapě (`recordTravelReports`); starší schránky ho nemají. */
     day?: number;
+    /** Ráz krajiny mapy (`landscapeGist`) – z mapy, kterou bod načetl; starší schránky ho nemají. */
+    gist?: CellGist;
   }[];
 }
 

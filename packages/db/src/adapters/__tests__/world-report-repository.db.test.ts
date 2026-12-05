@@ -161,11 +161,13 @@ describe('WorldReportRepository', () => {
     expect(await reports.settlementsOn(cells)).toEqual([
       {
         cell: { x: 3, y: 0 },
+        settlementId: held!.id,
         houseId: houseB,
         villages: [{ id: first.id, name: 'Budeč', asleep: false }],
       },
       {
         cell: { x: 5, y: 0 },
+        settlementId: other!.id,
         houseId: houseB,
         villages: [{ id: second.id, name: 'Libice', asleep: true }],
       },

@@ -1,6 +1,7 @@
 import {
   cellsAlongRiver,
   cellsToward,
+  type CellGist,
   type CellReport,
   type CellSnapshot,
   type ReportVillage,
@@ -16,6 +17,8 @@ import { publicHouseOf, type WorldDirectory } from './world-directory';
 /** Kdo teď sídlí na políčku – řádek `WorldReportRepository.settlementsOn`. */
 export interface CellSettlementRow {
   readonly cell: GridCell;
+  /** Sídlo na políčku – jeho krajina se bere z uloženého seedu (ráz krajiny); chybí = neznámé. */
+  readonly settlementId?: string;
   /** Živý rod hráče, který sídlo drží; null – nikdo (hráč bez rodu). */
   readonly houseId: string | null;
   /** Vsi sídla v pořadí založení (archivovaná sídla se nevrací). */
@@ -46,7 +49,16 @@ export async function snapshotsOn(
   cells: readonly GridCell[],
   today: number,
 ): Promise<Map<string, CellSnapshot | null>> {
-  const rows = await deps.reports.settlementsOn(cells);
+  return snapshotsOfRows(deps, await deps.reports.settlementsOn(cells), cells, today);
+}
+
+/** Snímky políček z řádků `settlementsOn` (volající je už má – nedotazuje se podruhé). */
+export async function snapshotsOfRows(
+  deps: { worldDirectory: Pick<WorldDirectory, 'entriesOf'> },
+  rows: readonly CellSettlementRow[],
+  cells: readonly GridCell[],
+  today: number,
+): Promise<Map<string, CellSnapshot | null>> {
   const houseIds = [...new Set(rows.flatMap((r) => (r.houseId === null ? [] : [r.houseId])))];
   const entries = houseIds.length === 0 ? [] : await deps.worldDirectory.entriesOf(houseIds);
   const lordNames = new Map<string, string | null>();
@@ -72,6 +84,15 @@ export async function snapshotsOn(
   return result;
 }
 
+/** Ráz mapy do zprávy, má-li se (`{}` jinak). */
+export function gistOf(
+  gists: ReadonlyMap<string, CellGist> | undefined,
+  cell: GridCell,
+): { gist?: CellGist } {
+  const gist = gists?.get(`${cell.x},${cell.y}`);
+  return gist === undefined ? {} : { gist };
+}
+
 /** Co potřebuje zápis zpráv z vlastních cest – obojí volitelné, bez nich se nezapíše nic. */
 export interface TravelReportDeps {
   worldReports?: Pick<WorldReportRepository, 'merge' | 'settlementsOn'>;
@@ -88,6 +109,8 @@ export async function recordTravelReports(
   houseId: string,
   cells: readonly GridCell[],
   day: number,
+  /** Ráz krajiny map, které cesta už viděla (klíč `x,y`) – z krajiny, kterou bod načetl. */
+  gists?: ReadonlyMap<string, CellGist>,
 ): Promise<void> {
   if (!deps.worldReports || !deps.worldDirectory || cells.length === 0) return;
   const snapshots = await snapshotsOn(
@@ -100,6 +123,7 @@ export async function recordTravelReports(
     day,
     source: 'travel',
     settlement: snapshots.get(`${cell.x},${cell.y}`) ?? null,
+    ...gistOf(gists, cell),
   }));
   await deps.worldReports.merge(houseId, reports);
 }

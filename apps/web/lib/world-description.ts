@@ -1,5 +1,7 @@
+import { createCaravanLandscapes, type GameDeps } from '@bohemia/server';
 import {
   describeWorldFor,
+  type CellLandscapeLookup,
   NOT_PLAYER_VILLAGE,
   type WorldDescriptionDeps,
   type WorldClock,
@@ -24,4 +26,24 @@ export async function worldDescriptionForPlayer(
   if (!result.ok)
     return { error: result.reason === 'isolated' ? WORLD_ISOLATED : NOT_PLAYER_VILLAGE };
   return worldDescriptionText(result.description, world);
+}
+
+let landscapes: { deps: GameDeps; lookup: CellLandscapeLookup } | null = null;
+
+/**
+ * Krajina mapy pro ráz krajiny okolí (Úloha 12) – jedna na proces (kostra světa s vlastní
+ * mezipamětí); krajina se zjišťuje jen okolí bez rázu, výsledek zůstane ve zprávě rodu.
+ */
+export function worldLandscapes(game: GameDeps): CellLandscapeLookup {
+  if (landscapes?.deps !== game) {
+    landscapes = {
+      deps: game,
+      lookup: createCaravanLandscapes({
+        settlements: game.settlements,
+        landscapes: game.landscapes,
+        worldSeed: game.worldSeed,
+      }),
+    };
+  }
+  return landscapes.lookup;
 }

@@ -11,7 +11,7 @@ import {
 import { trimKnownSceneData, type KnownSceneData } from '@/lib/scene-routes';
 import { packViewPieces } from '@/lib/view-pieces';
 import { currentWorld, withVillageCache } from '@bohemia/server';
-import { worldDescriptionForPlayer } from '@/lib/world-description';
+import { worldDescriptionForPlayer, worldLandscapes } from '@/lib/world-description';
 import type { WorldTextSection } from '@/lib/world-description-text';
 import { parsePanelAsk, type PanelOptions } from '@/lib/panel-options';
 import { parseChronicleAsk, type ChroniclePage } from '@/lib/chronicle-view';
@@ -238,6 +238,7 @@ export async function getWorldDescription(
     houses: game.houses,
     settlements: game.settlements,
     villages: game.villages,
+    cellLandscape: worldLandscapes(game),
   };
   return worldDescriptionForPlayer(deps, currentWorld(), {
     playerId: id,

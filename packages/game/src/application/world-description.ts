@@ -1,10 +1,17 @@
-import { describeWorld, surroundingCells } from '../domain/world';
-import type { CellReport, WorldDescription } from '../domain/world';
+import { describeWorld, landscapeGist, surroundingCells } from '../domain/world';
+import type { CellGist, CellReport, WorldDescription } from '../domain/world';
+import type { CellLandscapeLookup } from './caravans';
+import type { GridCell } from '../domain/village';
 import type { HouseRepository } from './houses';
 import type { SettlementRepository } from './settlements';
 import type { VillageRepository } from './villages';
 import type { WorldDirectory } from './world-directory';
-import { snapshotsOn, type WorldReportRepository } from './world-reports';
+import {
+  gistOf,
+  snapshotsOfRows,
+  type CellSettlementRow,
+  type WorldReportRepository,
+} from './world-reports';
 
 // Popis světa pro hráče (world-description.md; plán 2026-12-04 – Úloha 5): při každém otevření
 // se zapíše okolí živých vsí rodu (zprávy `near`) a z mapy vsi a znalosti celého rodu se složí
@@ -17,6 +24,11 @@ export interface WorldDescriptionDeps {
   readonly houses: Pick<HouseRepository, 'activeOf'>;
   readonly settlements: Pick<SettlementRepository, 'find' | 'listActive'>;
   readonly villages: Pick<VillageRepository, 'find'>;
+  /**
+   * Krajina mapy pro ráz krajiny okolí (Úloha 12) – jen políčkům, jejichž zpráva ho ještě nemá;
+   * krajina se nikde nedrží (ráz se zapíše do zprávy). Bez něj okolí ráz nenese.
+   */
+  readonly cellLandscape?: CellLandscapeLookup;
 }
 
 export type WorldDescriptionResult =
@@ -47,12 +59,15 @@ export async function describeWorldFor(
     s.worldCell === null ? [] : [{ x: s.worldCell.x, y: s.worldCell.y }],
   );
   const cells = surroundingCells([...own, { x: home.worldCell.x, y: home.worldCell.y }]);
-  const snapshots = await snapshotsOn(deps, cells, input.today);
+  const rows = await deps.reports.settlementsOn(cells);
+  const snapshots = await snapshotsOfRows(deps, rows, cells, input.today);
+  const gists = await missingGists(deps, house.id, cells, own, rows);
   const near: CellReport[] = cells.map((cell) => ({
     cell,
     day: input.today,
     source: 'near',
     settlement: snapshots.get(`${cell.x},${cell.y}`) ?? null,
+    ...gistOf(gists, cell),
   }));
   await deps.reports.merge(house.id, near);
 
@@ -63,4 +78,35 @@ export async function describeWorldFor(
     reports: await deps.reports.ofHouse(house.id),
   });
   return { ok: true, description };
+}
+
+/**
+ * Ráz krajiny políček okolí, jejichž zpráva ho nemá (Úloha 12): krajina přes `cellLandscape`
+ * (mapa se sídlem z uloženého seedu, prázdná z kostry světa), vlastní mapy vsí rodu se přeskočí –
+ * ráz se píše jen o sousedech. Druhé otevření už krajinu nezjišťuje.
+ */
+async function missingGists(
+  deps: Pick<WorldDescriptionDeps, 'reports' | 'cellLandscape'>,
+  houseId: string,
+  cells: readonly GridCell[],
+  own: readonly GridCell[],
+  rows: readonly CellSettlementRow[],
+): Promise<Map<string, CellGist>> {
+  const gists = new Map<string, CellGist>();
+  const lookup = deps.cellLandscape;
+  if (lookup === undefined) return gists;
+  const known = new Set(
+    (await deps.reports.ofHouse(houseId)).flatMap((r) =>
+      r.gist === undefined ? [] : [`${r.cell.x},${r.cell.y}`],
+    ),
+  );
+  const ownKeys = new Set(own.map((c) => `${c.x},${c.y}`));
+  const settlementIds = new Map(rows.map((r) => [`${r.cell.x},${r.cell.y}`, r.settlementId]));
+  for (const cell of cells) {
+    const key = `${cell.x},${cell.y}`;
+    if (known.has(key) || ownKeys.has(key)) continue;
+    const landscape = await lookup(cell, settlementIds.get(key) ?? null);
+    if (landscape !== null) gists.set(key, landscapeGist(landscape));
+  }
+  return gists;
 }

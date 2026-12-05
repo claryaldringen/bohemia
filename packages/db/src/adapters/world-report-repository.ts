@@ -126,6 +126,7 @@ export function createWorldReportRepository(db: Database): WorldReportRepository
             villageName: village.name,
             asleep: village.asleep,
             houseId: house.id,
+            settlementId: settlement.id,
           })
           .from(settlement)
           .innerJoin(village, eq(village.settlementId, settlement.id))
@@ -151,14 +152,24 @@ export function createWorldReportRepository(db: Database): WorldReportRepository
           );
         const byCell = new Map<
           string,
-          { cell: GridCell; houseId: string | null; villages: ReportVillage[] }
+          {
+            cell: GridCell;
+            settlementId: string;
+            houseId: string | null;
+            villages: ReportVillage[];
+          }
         >();
         for (const row of rows) {
           if (row.x === null || row.y === null) continue;
           const key = `${row.x},${row.y}`;
           let entry = byCell.get(key);
           if (entry === undefined) {
-            entry = { cell: { x: row.x, y: row.y }, houseId: row.houseId, villages: [] };
+            entry = {
+              cell: { x: row.x, y: row.y },
+              settlementId: row.settlementId,
+              houseId: row.houseId,
+              villages: [],
+            };
             byCell.set(key, entry);
           }
           entry.villages.push({ id: row.villageId, name: row.villageName, asleep: row.asleep });

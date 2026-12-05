@@ -3,6 +3,7 @@ import { describeWorld, surroundingCells } from '../../domain/world';
 import type { CellReport } from '../../domain/world';
 import type { DirectoryEntry } from '../world-directory';
 import { describeWorldFor, type WorldDescriptionDeps } from '../world-description';
+import type { Landscape } from '../../domain/landscape';
 import { InMemoryWorldReports } from './in-memory-world-reports';
 
 // Use-case popisu světa a okolí vsí (plán 2026-12-04 – Úloha 5), porty v paměti.
@@ -140,5 +141,40 @@ describe('describeWorldFor', () => {
     expect(await reports.ofHouse('h1')).toEqual(stored);
     expect(second).toEqual(first);
     expect(JSON.stringify(first)).not.toContain('Cizí');
+  });
+
+  it('ráz krajiny sousedů se zjistí jednou – druhé otevření krajinu negeneruje', async () => {
+    const { deps, reports } = setup();
+    const asked: string[] = [];
+    // sousední mapy: hustý les a hory; vlastní mapa se nezjišťuje
+    const landscape = {
+      size: 2,
+      surface: new Uint8Array([1, 1, 1, 1]),
+      heights: new Float32Array([0, 0, 100, 100]),
+    } as unknown as Landscape;
+    const withLookup = {
+      ...deps,
+      cellLandscape: async (cell: { x: number; y: number }) => {
+        asked.push(`${cell.x},${cell.y}`);
+        return landscape;
+      },
+    };
+    await describeWorldFor(withLookup, input);
+    const stored = await reports.ofHouse('h1');
+    expect(asked).toHaveLength(8);
+    expect(asked).not.toContain('0,0');
+    expect(stored.find((r) => r.cell.x === 0 && r.cell.y === 0)?.gist).toBeUndefined();
+    expect(stored.find((r) => r.cell.x === 1 && r.cell.y === 0)?.gist).toEqual({
+      forest: 'dense',
+      relief: 'mountains',
+    });
+    await describeWorldFor(withLookup, { ...input, today: TODAY + 1 });
+    expect(asked).toHaveLength(8);
+  });
+
+  it('bez portu krajiny okolí ráz nenese', async () => {
+    const { deps, reports } = setup();
+    await describeWorldFor(deps, input);
+    expect((await reports.ofHouse('h1')).every((r) => r.gist === undefined)).toBe(true);
   });
 });

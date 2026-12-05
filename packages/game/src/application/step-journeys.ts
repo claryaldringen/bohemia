@@ -18,10 +18,11 @@ import { journeyCells, type CampaignLock, type JourneyCells } from './campaigns'
 import type { JourneyRepository } from './journeys';
 import type { KnowledgeRepository } from './knowledge';
 import type { NoticeRepository } from './notices';
-import type { TravelReportDeps } from './world-reports';
+import { gistOf, type TravelReportDeps } from './world-reports';
 import {
   computeWithLoads,
   deliverOutbox,
+  gistsOfKnown,
   forgetEnded,
   memoIntentsKey,
   roundStart,
@@ -125,12 +126,14 @@ async function stepOne(
   if (step.state.tick === from.tick) return 'waiting';
   if (!local) await homeFromWar(deps, start, step.state, intents, toTick);
 
+  const gists = local ? new Map() : await gistsOfKnown(deps, step.knowledge ?? []);
   const knowledge = local
     ? []
     : (step.knowledge ?? []).map((k) => ({
         houseId: step.state.houseId,
         ...k,
         day: dayOfTick(step.state.tick, deps.world),
+        ...gistOf(gists, k.cell),
       }));
   const outbox: CampaignOutbox | null =
     step.villageEvents.length > 0 || step.notices.length > 0 || knowledge.length > 0

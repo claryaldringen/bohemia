@@ -1,4 +1,5 @@
 import type { WorldClock } from '../domain/calendar';
+import { landscapeGist, type CellGist } from '../domain/world';
 import { isVillageExtinct } from '../domain/village/core/extinction';
 import { isVillageAbandoned } from '../domain/village/people/departure';
 import type { VillageState } from '../domain/village/types';
@@ -33,7 +34,7 @@ import { ledByEndedHouse } from './campaigns';
 import { answerPresence } from './defender-presence';
 import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';
-import { recordTravelReports, type TravelReportDeps } from './world-reports';
+import { gistOf, recordTravelReports, type TravelReportDeps } from './world-reports';
 import type { NoticeRepository } from './notices';
 import { passageCovers, type PassageRepository } from './passages';
 import type { PresenceRepository } from './presence';
@@ -457,7 +458,7 @@ async function stepOne(
  * Bez úložiště znalosti nebo bez rodu nic.
  */
 async function leaderKnowledge(
-  deps: Pick<StepCampaignsDeps, 'knowledge' | 'houses' | 'world'>,
+  deps: Pick<StepCampaignsDeps, 'knowledge' | 'houses' | 'world' | 'cells'> & TravelReportDeps,
   state: CampaignState,
   out: readonly KnowledgeOut[] | undefined,
 ): Promise<NonNullable<CampaignOutbox['knowledge']>> {
@@ -465,7 +466,26 @@ async function leaderKnowledge(
   const houseId = state.houseId ?? (await deps.houses?.activeOf(state.playerId))?.id;
   if (houseId === undefined) return [];
   const day = dayOfTick(state.tick, deps.world);
-  return out.map((k) => ({ houseId, cell: k.cell, seen: k.seen, day }));
+  const gists = await gistsOfKnown(deps, out);
+  return out.map((k) => ({ houseId, cell: k.cell, seen: k.seen, day, ...gistOf(gists, k.cell) }));
+}
+
+/**
+ * Ráz krajiny map z `out` (plán 2026-12-04 – Úloha 12): z krajiny, kterou bod už načetl
+ * (`CampaignCells.mapOf` – mezipaměť krajin, nic se negeneruje navíc). Bez úložiště zpráv nic.
+ */
+export async function gistsOfKnown(
+  deps: Pick<StepCampaignsDeps, 'cells'> & TravelReportDeps,
+  out: readonly KnowledgeOut[],
+): Promise<Map<string, CellGist>> {
+  const gists = new Map<string, CellGist>();
+  if (!deps.worldReports || !deps.worldDirectory) return gists;
+  for (const k of out) {
+    const key = `${k.cell.x},${k.cell.y}`;
+    if (gists.has(key)) continue;
+    gists.set(key, landscapeGist((await deps.cells.mapOf(k.cell)).landscape));
+  }
+  return gists;
 }
 
 /**
@@ -781,15 +801,25 @@ async function deliverTravelReports(
   knowledge: NonNullable<CampaignOutbox['knowledge']>,
 ): Promise<void> {
   if (!deps.worldReports || !deps.worldDirectory) return;
-  const groups = new Map<string, { houseId: string; day: number; cells: GridCell[] }>();
+  const groups = new Map<
+    string,
+    { houseId: string; day: number; cells: GridCell[]; gists: Map<string, CellGist> }
+  >();
   for (const k of knowledge) {
     if (k.day === undefined) continue;
     const key = `${k.houseId}:${k.day}`;
-    const group = groups.get(key) ?? { houseId: k.houseId, day: k.day, cells: [] };
+    const group = groups.get(key) ?? {
+      houseId: k.houseId,
+      day: k.day,
+      cells: [] as GridCell[],
+      gists: new Map<string, CellGist>(),
+    };
     group.cells.push(k.cell);
+    if (k.gist !== undefined) group.gists.set(`${k.cell.x},${k.cell.y}`, k.gist);
     groups.set(key, group);
   }
-  for (const g of groups.values()) await recordTravelReports(deps, g.houseId, g.cells, g.day);
+  for (const g of groups.values())
+    await recordTravelReports(deps, g.houseId, g.cells, g.day, g.gists);
 }
 
 /**
