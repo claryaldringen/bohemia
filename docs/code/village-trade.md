@@ -976,8 +976,8 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     s `avoid` a `turnBack`); obojí si kupci zapamatují (`caravan_toll`, mapa zdarma záznam smaže).
     Nakonec zastávka – `merchants-arrive` (klíč karavany, `foodDays` – celé dny cesty do vjezdu na
     další mapu se zastávkou na plánu, bez ní do výstupní brány, nejméně 1) každé živé vsi mapy, jejíž
-    souhrn nese `caravanFacts` (ves se stezkou kostry). Čas mapy `facts.milliDays` (nejrychlejší ves
-    se stezkou, jinak den).
+    souhrn nese `caravanFacts` (ves se stezkou kostry), kromě vsi, o jejímž moru kupci vědí (Mor
+    níž). Čas mapy `facts.milliDays` (nejrychlejší ves se stezkou, jinak den).
   - **Návrhy Clauda:** karavana čeká u brodu na kraji mapy (mýto a zastávka až po opadnutí vody);
     po otočení vjede zpět na mapu, kterou před chvílí projela, bez kontrol (mýto, brod, zastávka);
     nejvýš 8 otočení za den (pojistka proti přelévání tam a zpět – pak zaplatí či počká); první krok
@@ -991,21 +991,29 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
   - **Úložiště** (`packages/db/src/schema/merchant-caravan.ts`, migrace 0055, adaptér
     `createCaravanRepository`): `merchant_caravan` (klíč, celý stav jako jsonb), `caravan_world`
     (jeden řádek – `day`, `started_day` = den prvního kroku, od něj vsi kupce ze schránky –
-    Rozhodnutí plánu 11), `caravan_toll` (políčko, `coins`, `seen_day`). `saveDay` v jedné transakci
+    Rozhodnutí plánu 11), `caravan_toll` (políčko, `coins`, `seen_day`), `caravan_plague` (ves
+    s morem, jak ji kupci znají – `village_id`, `seen_day`; migrace 0057, zanikne se vsí). `saveDay`
+    v jedné transakci
     se zamčeným řádkem `caravan_world` – krok, který načetl jiný den (souběh dvou workerů), nic
     nezapíše (`raced`). Fakta map `maps()` jedním dotazem `settlement` ⋈ `village` (aktivní sídla
-    s políčkem; ze souhrnu jen `caravanFacts` uložené verze).
+    s políčkem; ze souhrnu jen `caravanFacts` a `plague` uložené verze).
   - **Krajina pro potok** (`packages/server/src/caravan-landscapes.ts` – `createCaravanLandscapes`):
     sídlo ze sdílené mezipaměti krajin, prázdná mapa `emptyCellTerrain` (krajina bez vrstvy
     překážek, `application/cell-landscape.ts`).
   - **Vyprávění kupců** – zastávka zapíše rodům vsí zprávy o mapách cesty karavany až po uložení
     světa (`recordMerchantTales`; world.md – Popis světa, Vyprávění kupců).
+  - **Mor** (plán nákaz 2026-12-04 – Rozhodnutí plánu 3 a 9, Úloha 6; village-contagion.md –
+    Nositelé moru): v roce vlny nese čtvrtina karavan mor 30 dní od vjezdu
+    (`MerchantCaravan.plagueUntil`, zápis `merchants-arrive` s `plague`); ve vsi s morem (souhrn
+    `VillageDigest.plague`, `CaravanMapVillage.plague`) se karavana nakazí a kupci si ves zapamatují
+    (`knownPlague`, `CaravanDaySave.plague`) – další karavany v ní tržní den nedělají (ani nevyprávějí)
+    a mýto platí dál; zapamatovanou ves bez moru první karavana zapomene a zastaví.
   - **Měření** 4. 12. 2026 (seed 500 001, rok po rozjezdu, prázdný svět, skript ve scratchpadu):
     rozjezd 70 ms; den bez krajiny medián 1,8 ms (p90 2,4, max 7,8); den s krajinou kvůli potoku
     60 dní v roce, medián 194 ms, max 703 ms (6 map); 111 krajin prázdných map za rok, ≈ 117 ms na
     mapu; naráz na cestě 66–69 karavan.
-  - Testy `application/__tests__/step-caravans.test.ts` (svět v paměti `in-memory-caravans.ts`),
-    `packages/db/src/adapters/__tests__/caravan-repository.db.test.ts`.
+  - Testy `application/__tests__/step-caravans.test.ts` a `step-caravans-plague.test.ts` (svět
+    v paměti `in-memory-caravans.ts`), `packages/db/src/adapters/__tests__/caravan-repository.db.test.ts`.
 
 - **Mýto** (markets.md – Mýto a cesty karavan; Martin 2. 12. 2026: „Ať si ho určí hráč“; plán mostů
   2026-12-04 – Úloha 3, rozhodnutí 3 a 7): `TOLL.defaultCoins` 0 a `CARAVANS` (`people` 8, `animals` 8,

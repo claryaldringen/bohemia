@@ -311,9 +311,10 @@ export type VillageEventBody =
    * Rozhodnutí plánu 1, 8; zapisuje svět karavan `stepCaravans`): tržní den kupců s klíčem `key`
    * (`caravan:<rok vjezdu>:<i>`) a `foodDays` dní cesty do další vsi na její trase – na tolik chtějí
    * obilí (`caravanMerchantsArrive`; ves před převodem `merchantsFromInbox` zápis přeskočí – kupce
-   * má z jízdního řádu).
+   * má z jízdního řádu). `plague` – karavana nese mor (plán nákaz 2026-12-04, Rozhodnutí plánu 9):
+   * tržní den nakazí domácnost, která kupce hostila.
    */
-  | { kind: 'merchants-arrive'; key: string; foodDays: number }
+  | { kind: 'merchants-arrive'; key: string; foodDays: number; plague?: true }
   /**
    * Karavana `key` zaplatila mýto `coins` mincí vybírající vsi (Rozhodnutí plánu 5 a 7) – mince
    * přibudou vsi a mýtu roku (`tollPaid`).
@@ -457,7 +458,7 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'nearby':
       return applyNearby(state, day, body.nearby);
     case 'merchants-arrive':
-      return caravanMerchantsArrive(state, day, body.key, body.foodDays);
+      return caravanMerchantsArrive(state, day, body.key, body.foodDays, body.plague === true);
     case 'toll-paid':
       return tollPaid(state, day, body.coins);
     case 'caravan-turned':

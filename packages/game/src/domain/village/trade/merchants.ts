@@ -14,7 +14,10 @@
 // se zastavovat v každé vsi na trase“): od dne `merchantsFromInbox` přijede kupec jen se zápisem
 // schránky `merchants-arrive` (`caravanMerchantsArrive`), dny před ním dál podle jízdního řádu.
 // Mýto zaplacené karavanou přijde zápisem `toll-paid` (`tollPaid`), otočení `caravan-turned`.
+// Karavana s morem (plán nákaz 2026-12-04 – Rozhodnutí plánu 9) nakazí tržním dnem domácnost, která
+// kupce hostila (`catchPlague` – zavřená ves nic).
 import { dateOfDayIndex } from '../../calendar';
+import { catchPlague, plagueHostDwelling } from '../disasters/plague';
 import { CARAVANS, FOOD_NEED_KG_PER_YEAR, MARKET, MERCHANTS } from '../rules';
 import { newMarket } from './coin-rate';
 import type {
@@ -88,16 +91,23 @@ export function merchantsArrive(state: VillageState, day: number): ChronicleEven
  * Rozhodnutí plánu 1, 8 a 23): tržní den jako u kupce z jízdního řádu (`addMerchant`) a k seznamu
  * obilí pro lidi karavany na `foodDays` dní cesty do další vsi (`caravanFoodWants`). Jen od dne
  * převodu (`merchantsFromInbox`) – dny před ním mají kupce z jízdního řádu, ať nepřijedou dvakrát;
- * ves bez převodu zápis přeskočí.
+ * ves bez převodu zápis přeskočí. Karavana s morem (`plague` – plán nákaz, Rozhodnutí plánu 9)
+ * nakazí domácnost, která tržní den hostila (`plagueHostDwelling`, `catchPlague` se zdrojem
+ * `caravan`) – jen když kupci na trh opravdu přijeli (klíč, který na trhu už stojí, nic).
  */
 export function caravanMerchantsArrive(
   state: VillageState,
   day: number,
   key: string,
   foodDays: number,
+  plague = false,
 ): ChronicleEvent[] {
   if (scheduledToday(state, day)) return [];
-  return addMerchant(state, day, key, foodDays);
+  const fresh = !state.market?.visitors.some((v) => v.key === key);
+  const events = addMerchant(state, day, key, foodDays);
+  if (!plague || !fresh) return events;
+  const host = plagueHostDwelling(state, day);
+  return host === null ? events : [...events, ...catchPlague(state, day, [host], 'caravan')];
 }
 
 /**

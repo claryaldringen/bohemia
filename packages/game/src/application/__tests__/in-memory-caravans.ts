@@ -10,12 +10,14 @@ import type {
 import type { VillageInbox } from '../inbox';
 
 // Svět karavan v paměti pro testy kroku (`stepCaravans`) – chová se jako adaptér DB: uložení jen
-// z dne, který byl načten (souběh), karavany a mýta jako kopie.
+// z dne, který byl načten (souběh), karavany, mýta a paměť moru jako kopie.
 
 export class InMemoryCaravans implements CaravanRepository {
   worldRow: CaravanWorldRow | null = null;
   readonly caravans = new Map<string, MerchantCaravan>();
   readonly tolls = new Map<string, number>();
+  /** Paměť kupců o moru – id vsi → den, kdy ho karavana poznala. */
+  readonly plague = new Map<string, number>();
   rows: CaravanMapRow[] = [];
   /** Uložení spadne (pád mezi zápisy do schránek a uložením světa). */
   failSave = false;
@@ -33,6 +35,10 @@ export class InMemoryCaravans implements CaravanRepository {
     return Promise.resolve(new Map(this.tolls));
   }
 
+  knownPlague(): Promise<Map<string, number>> {
+    return Promise.resolve(new Map(this.plague));
+  }
+
   maps(): Promise<CaravanMapRow[]> {
     return Promise.resolve(this.rows);
   }
@@ -46,6 +52,10 @@ export class InMemoryCaravans implements CaravanRepository {
     for (const [key, coins] of save.tolls) {
       if (coins === 0) this.tolls.delete(key);
       else this.tolls.set(key, coins);
+    }
+    for (const [villageId, seenDay] of save.plague) {
+      if (seenDay === null) this.plague.delete(villageId);
+      else this.plague.set(villageId, seenDay);
     }
     return Promise.resolve(true);
   }
@@ -65,7 +75,7 @@ export class CaravanInbox implements Pick<VillageInbox, 'post'> {
   }
 }
 
-/** Sídlo na mapě: jedna ves se stezkou kostry (zastávka), nebo bez vsi; bez povodní. */
+/** Sídlo na mapě: jedna ves se stezkou kostry (zastávka, s morem `plague`), nebo bez vsi; bez povodní. */
 export function caravanRow(
   cell: GridCell,
   options: {
@@ -73,6 +83,7 @@ export function caravanRow(
     tollCoins?: number;
     weatherSeed?: number | null;
     milliDays?: number;
+    plague?: boolean;
   } = {},
 ): CaravanMapRow {
   const key = `${cell.x},${cell.y}`;
@@ -89,6 +100,7 @@ export function caravanRow(
               id: `v:${key}`,
               asleep: false,
               caravanFacts: { milliDays: options.milliDays ?? 1000, fordBridges: false },
+              ...(options.plague ? { plague: true } : {}),
             },
           ],
   };

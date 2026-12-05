@@ -7,7 +7,14 @@ import {
   type MerchantCaravan,
 } from '@bohemia/game';
 import type { Database } from '../client';
-import { caravanToll, caravanWorld, merchantCaravan, settlement, village } from '../schema';
+import {
+  caravanPlague,
+  caravanToll,
+  caravanWorld,
+  merchantCaravan,
+  settlement,
+  village,
+} from '../schema';
 
 /** Jediný řádek `caravan_world`. */
 const WORLD_ID = 1;
@@ -22,9 +29,10 @@ function factsOf(value: unknown): CaravanMapVillage['caravanFacts'] {
 
 /**
  * Drizzle adaptér portu CaravanRepository (markets.md – Mýto a cesty karavan; plán mostů –
- * Úloha 5): karavany jako jsonb po klíči, jeden řádek stavu světa a paměť mýt po políčkách. Fakta
- * map jedním dotazem `settlement` ⋈ `village` – ze souhrnu jen verze tvaru a pole `caravanFacts`
- * (stav vsi se nepřenáší); souhrn starší verze stavu nebo jiného tvaru → fakta null.
+ * Úloha 5): karavany jako jsonb po klíči, jeden řádek stavu světa, paměť mýt po políčkách a paměť
+ * moru po vsích (plán nákaz – Úloha 6). Fakta map jedním dotazem `settlement` ⋈ `village` – ze
+ * souhrnu jen verze tvaru a pole `caravanFacts` a `plague` (stav vsi se nepřenáší); souhrn starší
+ * verze stavu nebo jiného tvaru → fakta null a bez moru.
  */
 export function createCaravanRepository(db: Database): CaravanRepository {
   return {
@@ -49,6 +57,11 @@ export function createCaravanRepository(db: Database): CaravanRepository {
       return new Map(rows.map((r) => [`${r.x},${r.y}`, r.coins]));
     },
 
+    async knownPlague(): Promise<Map<string, number>> {
+      const rows = await db.select().from(caravanPlague);
+      return new Map(rows.map((r) => [r.villageId, r.seenDay]));
+    },
+
     async maps(): Promise<CaravanMapRow[]> {
       const rows = await db
         .select({
@@ -63,6 +76,7 @@ export function createCaravanRepository(db: Database): CaravanRepository {
           digestVersion: village.digestVersion,
           shape: sql<number | null>`(${village.digest}->>'v')::int`,
           facts: sql<unknown>`${village.digest}->'caravanFacts'`,
+          plague: sql<unknown>`${village.digest}->'plague'`,
         })
         .from(settlement)
         .leftJoin(village, eq(village.settlementId, settlement.id))
@@ -94,6 +108,7 @@ export function createCaravanRepository(db: Database): CaravanRepository {
           id: row.villageId,
           asleep: row.asleep ?? false,
           caravanFacts: current ? factsOf(row.facts) : null,
+          plague: current && row.plague === true,
         });
       }
       return [...out.values()];
@@ -151,6 +166,24 @@ export function createCaravanRepository(db: Database): CaravanRepository {
             .where(
               or(...forgotten.map((c) => and(eq(caravanToll.x, c.x), eq(caravanToll.y, c.y)))),
             );
+        }
+        const sick: { villageId: string; seenDay: number }[] = [];
+        const healed: string[] = [];
+        for (const [villageId, seenDay] of save.plague) {
+          if (seenDay === null) healed.push(villageId);
+          else sick.push({ villageId, seenDay });
+        }
+        if (sick.length > 0) {
+          await tx
+            .insert(caravanPlague)
+            .values(sick)
+            .onConflictDoUpdate({
+              target: caravanPlague.villageId,
+              set: { seenDay: sql`excluded.seen_day` },
+            });
+        }
+        if (healed.length > 0) {
+          await tx.delete(caravanPlague).where(inArray(caravanPlague.villageId, healed));
         }
         return true;
       });

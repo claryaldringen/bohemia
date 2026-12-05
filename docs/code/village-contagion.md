@@ -189,6 +189,29 @@ vynucení (`disasters.override.plague`) nic nepočítá a stav nemění.
   znovu nenakazí, konec s mrtvými, zavřená ves a vynucení, hájení, lidé pryč, dopočet po kouscích
   = vcelku, ves bez moru beze změny.
 
+## Nositelé moru
+
+Skupina lidí nese mor `PLAGUE.carryDays` (30) dní od nákazy (Rozhodnutí plánu, body 3 a 9).
+
+- **Karavana** (Úloha 6; `application/step-caravans.ts`, village-trade.md – Karavany kupců – svět,
+  Mor): v roce vlny (`plagueWaveYear`) nese mor karavana, které padne `isPlagueCaravan` (seed nákaz
+  světa – `contagionSeed` ze seedu světa kroku), od vjezdu – `MerchantCaravan.plagueUntil` je den
+  vjezdu a `carryDays` (i v rozjezdu prvního kroku). Na zastávce, dokud je den před `plagueUntil`,
+  má zápis `merchants-arrive` příznak `plague`. Ves s morem (souhrn `VillageDigest.plague` – nemocná nebo
+  nakažená domácnost, verze souhrnu se nemění; adaptér čte jen souhrn uložené verze) karavanu nakazí
+  (`plagueUntil` = nejvýš z dosavadního a den + `carryDays`) a kupci si ji zapamatují
+  (`caravan_plague`, port `knownPlague`, změny `CaravanDaySave.plague` v transakci `saveDay`).
+  Zapamatovaná ves s morem tržní den nemá (žádný zápis ani vyprávění kupců), mýto platí dál;
+  zapamatovanou ves bez moru první karavana zapomene a zastaví. Jídlo na cestu (`foodDays`) shánějí
+  kupci jen do vsi, kde zastaví – zapamatovanou ves přeskočí (návrh Clauda).
+- **Ve vsi** (`trade/merchants.ts` – `caravanMerchantsArrive`): zápis s `plague` nakazí domácnost,
+  která tržní den hostila (`plagueHostDwelling`, `catchPlague` se zdrojem `caravan`) – jen když kupci
+  na trh opravdu přijeli (ves po převodu `merchantsFromInbox`, klíč ještě na trhu nestojí); zavřená
+  ves mor nechytí (`catchPlague`).
+- Testy `application/__tests__/step-caravans-plague.test.ts` (rok vlny, paměť kupců, kroky po dnech
+  = naráz, svět bez vlny), `trade/__tests__/merchants-plague.test.ts`, `core/__tests__/digest.test.ts`,
+  db `caravan-repository.db.test.ts`.
+
 ## Sarančata – nálet
 
 `disasters/locusts.ts` (disasters.md – Sarančata; Rozhodnutí plánu, bod 13; Úloha 5) a čisté čtení

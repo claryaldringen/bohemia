@@ -32,6 +32,12 @@ export interface MerchantCaravan {
    * na ní znovu neřeší (návrh Clauda).
    */
   reentry?: boolean;
+  /**
+   * Karavana nese mor do tohoto dne (bez něj – plán nákaz 2026-12-04, Rozhodnutí plánu 3 a 9):
+   * nakažená při vjezdu v roce vlny moru (`isPlagueCaravan`), nebo od vsi s morem, kde udělala tržní
+   * den – vždy na `PLAGUE.carryDays` dní. Chybí – nikdy mor nenesla.
+   */
+  plagueUntil?: number;
 }
 
 /** Ves sídla pro karavany – živá či spící a fakta stezky ze souhrnu. */
@@ -44,6 +50,11 @@ export interface CaravanMapVillage {
    * uloženým dřív (bez pole, starší verze) null.
    */
   readonly caravanFacts: { readonly milliDays: number; readonly fordBridges: boolean } | null;
+  /**
+   * Ve vsi je mor (`VillageDigest.plague` souhrnu uložené verze – plán nákaz, Rozhodnutí plánu 9).
+   * Chybí – bez moru.
+   */
+  readonly plague?: boolean;
 }
 
 /** Aktivní sídlo na mapě světa – co svět karavan ví o mapě se sídlem. */
@@ -82,10 +93,16 @@ export interface CaravanDaySave {
   readonly gone: readonly string[];
   /** Změněná mýta, jak je kupci znají – klíč `x,y`; 0 = zapomenout (mapa zdarma). */
   readonly tolls: ReadonlyMap<string, number>;
+  /**
+   * Změněná paměť kupců o moru ve vsích – id vsi → den, kdy ho karavana ve vsi poznala; null =
+   * zapomenout (karavana tam mor už nenašla).
+   */
+  readonly plague: ReadonlyMap<string, number | null>;
 }
 
 /**
- * Port: úložiště světa karavan (`merchant_caravan`, `caravan_world`, `caravan_toll`) a fakta map
+ * Port: úložiště světa karavan (`merchant_caravan`, `caravan_world`, `caravan_toll`,
+ * `caravan_plague`) a fakta map
  * se sídly (`settlement` ⋈ `village`).
  */
 export interface CaravanRepository {
@@ -98,10 +115,15 @@ export interface CaravanRepository {
    * `x,y` → mince; mapa bez záznamu 0.
    */
   knownTolls(): Promise<Map<string, number>>;
+  /**
+   * Vsi, o jejichž moru kupci vědí (plán nákaz, Rozhodnutí plánu 9 – vzor paměti mýt): id vsi → den,
+   * kdy ho karavana poznala. Ves bez záznamu – o moru nevědí.
+   */
+  knownPlague(): Promise<Map<string, number>>;
   /** Aktivní sídla na mapě světa (s políčkem) a jejich vsi v pořadí založení. */
   maps(): Promise<CaravanMapRow[]>;
   /**
-   * Uloží krok v jedné transakci – den světa, karavany, odjeté a mýta; řádek `caravan_world` je po
+   * Uloží krok v jedné transakci – den světa, karavany, odjeté, mýta a paměť moru; řádek `caravan_world` je po
    * dobu zápisu zamčený. false = den v úložišti není `fromDay` (krok uložil souběžně někdo jiný)
    * a nic se nezapsalo.
    */

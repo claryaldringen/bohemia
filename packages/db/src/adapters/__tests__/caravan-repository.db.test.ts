@@ -15,7 +15,8 @@ import { createCaravanRepository } from '../caravan-repository';
 import { createVillageRepository } from '../village-repository';
 
 // Svět karavan (plán mostů – Úloha 5): stav světa, karavany a paměť mýt v jedné transakci se
-// zamčeným řádkem `caravan_world`; fakta map ze sídel a souhrnů vsí.
+// zamčeným řádkem `caravan_world`; fakta map ze sídel a souhrnů vsí. Paměť moru po vsích (plán
+// nákaz – Úloha 6) v téže transakci, mor vsi ze souhrnu.
 
 const db = createDatabase(testDatabaseUrl());
 const repo = createCaravanRepository(db);
@@ -25,7 +26,9 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await db.execute(sql`TRUNCATE "user", merchant_caravan, caravan_world, caravan_toll CASCADE`);
+  await db.execute(
+    sql`TRUNCATE "user", merchant_caravan, caravan_world, caravan_toll, caravan_plague CASCADE`,
+  );
 });
 
 afterAll(async () => {
@@ -57,6 +60,7 @@ function save(overrides: Partial<CaravanDaySave>): CaravanDaySave {
     caravans: [],
     gone: [],
     tolls: new Map(),
+    plague: new Map(),
     ...overrides,
   };
 }
@@ -102,10 +106,14 @@ async function settled(
   return { settlementId: s!.id, villageIds };
 }
 
-const digest = (facts?: { milliDays: number; fordBridges: boolean }): Record<string, unknown> => ({
+const digest = (
+  facts?: { milliDays: number; fordBridges: boolean },
+  plague?: true,
+): Record<string, unknown> => ({
   v: VILLAGE_DIGEST_VERSION,
   publicLineMen: [],
   ...(facts ? { caravanFacts: facts } : {}),
+  ...(plague ? { plague } : {}),
 });
 
 describe('CaravanRepository (Drizzle)', () => {
@@ -212,17 +220,74 @@ describe('CaravanRepository (Drizzle)', () => {
     expect(mapA).toMatchObject({ cell: { x: 2, y: -3 }, tollCoins: 9 });
     expect(typeof mapA.weatherSeed).toBe('number');
     expect(mapA.villages).toEqual([
-      { id: a.villageIds[0], asleep: false, caravanFacts: { milliDays: 591, fordBridges: true } },
+      {
+        id: a.villageIds[0],
+        asleep: false,
+        caravanFacts: { milliDays: 591, fordBridges: true },
+        plague: false,
+      },
     ]);
     expect(maps.get(asleep.settlementId)!.villages).toEqual([
       {
         id: asleep.villageIds[0],
         asleep: true,
         caravanFacts: { milliDays: 722, fordBridges: false },
+        plague: false,
       },
     ]);
     expect(maps.get(stale.settlementId)!.villages[0]!.caravanFacts).toBeNull();
     expect(maps.get(bare.settlementId)!.villages[0]!.caravanFacts).toBeNull();
     expect(maps.get(empty.settlementId)!.villages).toEqual([]);
+  });
+
+  it('mor ve vsi jen ze souhrnu uložené verze', async () => {
+    const facts = { milliDays: 1000, fordBridges: false };
+    const sick = await settled(
+      'h',
+      { x: 7, y: 0 },
+      { villages: [{ digest: digest(facts, true) }] },
+    );
+    const stale = await settled(
+      'i',
+      { x: 8, y: 0 },
+      { villages: [{ digest: digest(facts, true), stale: true }] },
+    );
+    const healthy = await settled('j', { x: 9, y: 0 }, { villages: [{ digest: digest(facts) }] });
+    const maps = new Map((await repo.maps()).map((m) => [m.settlementId, m]));
+    expect(maps.get(sick.settlementId)!.villages[0]!.plague).toBe(true);
+    expect(maps.get(stale.settlementId)!.villages[0]!.plague).toBe(false);
+    expect(maps.get(healthy.settlementId)!.villages[0]!.plague).toBe(false);
+  });
+
+  it('paměť moru: uloží se s krokem, zapomenutá se smaže, souběh nic nezapíše, zanikne se vsí', async () => {
+    const a = (await settled('k', { x: 1, y: 0 }, { villages: [{ digest: digest() }] }))
+      .villageIds[0]!;
+    const b = (await settled('l', { x: 2, y: 0 }, { villages: [{ digest: digest() }] }))
+      .villageIds[0]!;
+    expect(await repo.knownPlague()).toEqual(new Map());
+    expect(await repo.saveDay(save({ plague: new Map([[a, 97]]) }))).toBe(true);
+    expect(await repo.knownPlague()).toEqual(new Map([[a, 97]]));
+    // krok, který prohrál souběh, paměť nezmění
+    expect(await repo.saveDay(save({ fromDay: 90, day: 140, plague: new Map([[b, 120]]) }))).toBe(
+      false,
+    );
+    expect(await repo.knownPlague()).toEqual(new Map([[a, 97]]));
+    const next = save({
+      fromDay: 100,
+      day: 130,
+      plague: new Map<string, number | null>([
+        [a, null],
+        [b, 125],
+      ]),
+    });
+    expect(await repo.saveDay(next)).toBe(true);
+    expect(await repo.knownPlague()).toEqual(new Map([[b, 125]]));
+    // znovu nakažená ves – den se přepíše
+    expect(await repo.saveDay(save({ fromDay: 130, day: 140, plague: new Map([[b, 139]]) }))).toBe(
+      true,
+    );
+    expect(await repo.knownPlague()).toEqual(new Map([[b, 139]]));
+    await db.delete(schema.village).where(sql`${schema.village.id} = ${b}`);
+    expect(await repo.knownPlague()).toEqual(new Map());
   });
 });

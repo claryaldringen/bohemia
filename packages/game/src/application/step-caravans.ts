@@ -3,7 +3,10 @@ import { CARAVAN_DAY_KG } from '../domain/landscape/premium/value';
 import {
   FLOODED_FORDS,
   MARKET,
+  PLAGUE,
+  contagionSeed,
   fordsClosedOn,
+  isPlagueCaravan,
   type NewVillageEvent,
   type VillageEventBody,
 } from '../domain/village';
@@ -45,7 +48,9 @@ import { snapshotsOn, type WorldReportRepository } from './world-reports';
 // Rozhodnutí plánu 1, 4–7, 9–11, 21–23, Úloha 5): odjezdy roku (`caravanDepartures`), pohyb po
 // mapách v tisícinách dne, mýto a zatopené brody na mapě, kam karavana vjíždí, a zápisy do schránek
 // vsí na trase. Den po dni a v jednom dni podle času vjezdu (a klíče) – výsledek nezávisí na tom,
-// po kolika dnech se krok pustí. Fakta map (mýta, vsi, rychlost) jsou ta z okamžiku kroku.
+// po kolika dnech se krok pustí. Fakta map (mýta, vsi, rychlost, mor) jsou ta z okamžiku kroku.
+// Mor (plán nákaz 2026-12-04 – Rozhodnutí plánu 3 a 9, Úloha 6): karavana roku vlny ho nese od
+// vjezdu, nakazí se ve vsi s morem a kupci si takovou ves pamatují – tržní den v ní nedělají.
 
 /** Cena dne cesty karavany v mincích (Rozhodnutí plánu 3): jídlo a krmení dne ÷ kurz obilí. */
 export const CARAVAN_DAY_COINS = CARAVAN_DAY_KG / MARKET.grainKgPerCoin;
@@ -115,6 +120,8 @@ interface MapInfo {
   readonly facts: CaravanMapFacts;
   /** Vsi, kde karavana zastaví – živé se stezkou kostry (`caravanFacts` v souhrnu). */
   readonly stops: readonly string[];
+  /** Vsi ze `stops`, v nichž je mor (`plague` v souhrnu). */
+  readonly sick: ReadonlySet<string>;
 }
 
 /**
@@ -126,7 +133,9 @@ function mapInfos(rows: readonly CaravanMapRow[]): Map<string, MapInfo> {
   for (const row of rows) {
     const live = row.villages.filter((v) => !v.asleep);
     const collector = live[0]?.id ?? null;
-    const onTrail = live.flatMap((v) => (v.caravanFacts ? [{ id: v.id, ...v.caravanFacts }] : []));
+    const onTrail = live.flatMap((v) =>
+      v.caravanFacts ? [{ id: v.id, plague: v.plague === true, ...v.caravanFacts }] : [],
+    );
     const milliDays =
       onTrail.length === 0
         ? CARAVAN_MAP_MILLI_DAYS
@@ -141,6 +150,7 @@ function mapInfos(rows: readonly CaravanMapRow[]): Map<string, MapInfo> {
         fordBridges: onTrail.some((v) => v.fordBridges),
       },
       stops: onTrail.map((v) => v.id),
+      sick: new Set(onTrail.filter((v) => v.plague).map((v) => v.id)),
     });
   }
   return out;
@@ -171,6 +181,8 @@ class CaravanRun {
   readonly goneKeys: string[] = [];
   readonly posts: NewVillageEvent[] = [];
   readonly changedTolls = new Map<string, number>();
+  /** Změny paměti moru – ves → den, kdy ho karavana poznala; null zapomenout. */
+  readonly changedPlague = new Map<string, number | null>();
   /** Vyprávění kupců po vsích (jen s úložištěm zpráv) – ves → co slyšela. */
   readonly tales = new Map<string, Tales>();
   departed = 0;
@@ -181,17 +193,22 @@ class CaravanRun {
   private readonly turns = new Map<string, number>();
   /** Mapy plánu uvnitř hranice – jednou na plán (plán se mění jen otočením či objížďkou). */
   private readonly planCells = new WeakMap<CaravanPlan, readonly GridCell[]>();
+  /** Seed nákaz světa (`contagionSeed`) – vlna moru a nakažené karavany. */
+  private readonly contagion: number;
 
   constructor(
     private readonly deps: StepCaravansDeps,
     caravans: readonly MerchantCaravan[],
     private readonly tolls: Map<string, number>,
+    /** Vsi, o jejichž moru kupci vědí – id vsi → den, kdy ho poznali. */
+    private readonly plague: Map<string, number>,
     private readonly maps: ReadonlyMap<string, MapInfo>,
     private readonly streamFords: Map<string, boolean>,
     private readonly tell: boolean,
   ) {
     for (const c of caravans) this.active.set(c.key, c);
     const worldSeed = deps.worldSeed;
+    this.contagion = contagionSeed(worldSeed);
     this.live = {
       worldSeed,
       dayCoins: CARAVAN_DAY_COINS,
@@ -236,7 +253,11 @@ class CaravanRun {
     return list.filter((d) => d.day === day);
   }
 
-  /** Karavana vjede do světa – plán od brány podle toho, co kupci vědí (Rozhodnutí plánu 4). */
+  /**
+   * Karavana vjede do světa – plán od brány podle toho, co kupci vědí (Rozhodnutí plánu 4). V roce
+   * vlny moru nese nakažená karavana (`isPlagueCaravan`) mor `PLAGUE.carryDays` dní od vjezdu (plán
+   * nákaz – Rozhodnutí plánu 3).
+   */
   private depart(d: CaravanDeparture, quiet: boolean): void {
     if (this.active.has(d.key)) return;
     const plan = planCaravanRoute(
@@ -254,6 +275,9 @@ class CaravanRun {
       at: { kind: 'gate', gate: d.fromGate },
       milliDay: d.day * 1000,
     };
+    if (isPlagueCaravan(this.contagion, d.key, dateOfDayIndex(d.day).year)) {
+      caravan.plagueUntil = d.day + PLAGUE.carryDays;
+    }
     if (!this.startLeg(caravan)) return;
     this.active.set(d.key, caravan);
     this.departed++;
@@ -384,15 +408,49 @@ class CaravanRun {
     return plan === null ? 'moved' : this.replan(c, plan);
   }
 
-  /** Zastávka (Martin 15.): tržní den ve všech vsích mapy se stezkou kostry. */
+  /**
+   * Zastávka (Martin 15.): tržní den ve všech vsích mapy se stezkou kostry. Mor (plán nákaz –
+   * Rozhodnutí plánu 9): ves, o jejímž moru kupci vědí a mor v ní trvá, tržní den nemá; zapamatovanou
+   * ves bez moru kupci zapomenou a zastaví. Nese-li karavana mor, zápis má `plague` (nakazí ves);
+   * ve vsi s morem se karavana nakazí (`PLAGUE.carryDays` dní od dneška) a kupci si ves zapamatují.
+   */
   private stop(c: MerchantCaravan, cell: GridCell, day: number): void {
-    const stops = this.maps.get(cellKey(cell))?.stops ?? [];
-    if (stops.length === 0) return;
+    const info = this.maps.get(cellKey(cell));
+    if (info === undefined || info.stops.length === 0) return;
     const foodDays = this.foodDays(c);
-    for (const villageId of stops) {
-      this.post(villageId, day, cell, { kind: 'merchants-arrive', key: c.key, foodDays });
+    const carries = c.plagueUntil !== undefined && day < c.plagueUntil;
+    const traded: string[] = [];
+    let caught = false;
+    for (const villageId of info.stops) {
+      const sick = info.sick.has(villageId);
+      if (this.plague.has(villageId)) {
+        if (sick) continue;
+        this.plague.delete(villageId);
+        this.changedPlague.set(villageId, null);
+      } else if (sick) {
+        this.plague.set(villageId, day);
+        this.changedPlague.set(villageId, day);
+      }
+      if (sick) caught = true;
+      traded.push(villageId);
+      this.post(villageId, day, cell, {
+        kind: 'merchants-arrive',
+        key: c.key,
+        foodDays,
+        ...(carries ? { plague: true as const } : {}),
+      });
     }
-    if (this.tell) this.narrate(c.plan, stops, day);
+    if (caught) c.plagueUntil = Math.max(c.plagueUntil ?? 0, day + PLAGUE.carryDays);
+    if (this.tell && traded.length > 0) this.narrate(c.plan, traded, day);
+  }
+
+  /**
+   * Udělá karavana na mapě tržní den? Ano, je-li tu ves se stezkou kostry, o jejímž moru kupci
+   * nevědí (návrh Clauda – jídlo na cestu shánějí jen do vsi, kde zastaví).
+   */
+  private tradesAt(cell: GridCell): boolean {
+    const stops = this.maps.get(cellKey(cell))?.stops ?? [];
+    return stops.some((id) => !this.plague.has(id));
   }
 
   /**
@@ -422,9 +480,10 @@ class CaravanRun {
   }
 
   /**
-   * Dny cesty od vjezdu na mapu `at` do vjezdu na další mapu se zastávkou na plánu, bez další
-   * zastávky do výstupní brány (cesta za hranicí se nepočítá) – celé dny nahoru, nejméně 1
-   * (Rozhodnutí plánu 8 – na tolik kupci chtějí jídlo).
+   * Dny cesty od vjezdu na mapu `at` do vjezdu na další mapu se zastávkou na plánu (ves s morem,
+   * o kterém kupci vědí, se nepočítá – `tradesAt`), bez další zastávky do výstupní brány (cesta za
+   * hranicí se nepočítá) – celé dny nahoru, nejméně 1 (Rozhodnutí plánu 8 – na tolik kupci chtějí
+   * jídlo).
    */
   private foodDays(c: MerchantCaravan): number {
     let milliDays = 0;
@@ -438,7 +497,7 @@ class CaravanRun {
       const start = i === c.leg && c.at.kind === 'trail' ? c.at.index : leg.from + step;
       for (let j = start; step > 0 ? j <= leg.to : j >= leg.to; j += step) {
         const cell = path[j]!;
-        if (!first && (this.maps.get(cellKey(cell))?.stops.length ?? 0) > 0) {
+        if (!first && this.tradesAt(cell)) {
           return Math.max(1, Math.ceil(milliDays / 1000));
         }
         first = false;
@@ -491,7 +550,8 @@ class CaravanRun {
 /**
  * Krok světa karavan do dneška (včetně): odjezdy z `caravanDepartures`, pohyb po dnech, mýto
  * a brody, zápisy do schránek vsí na mapách, kam karavana vjede – `merchants-arrive` (všem vsím mapy
- * se stezkou kostry), vybírající vsi `toll-paid` / `caravan-turned`. `ref` zápisu = klíč karavany,
+ * se stezkou kostry kromě vsí, o jejichž moru kupci vědí; s `plague`, nese-li karavana mor),
+ * vybírající vsi `toll-paid` / `caravan-turned`. `ref` zápisu = klíč karavany,
  * mapa, ves a druh – opakovaný krok nic nezdvojí. Zápisy jdou do schránek před uložením světa
  * (pád mezi nimi zopakuje den s týmiž `ref`); souběžný krok uloží jen jeden (`saveDay`). První krok
  * pamatuje svůj den (`startedDay` – Rozhodnutí plánu 11) a dopočte rozjezd bez zápisů. Po uložení
@@ -517,15 +577,17 @@ export async function stepCaravans(
   }
   const startedDay = world?.startedDay ?? today;
   const from = world === null ? Math.max(0, today - CARAVAN_WARMUP_DAYS) : world.day + 1;
-  const [caravans, tolls, rows] = await Promise.all([
+  const [caravans, tolls, plague, rows] = await Promise.all([
     world === null ? Promise.resolve([]) : deps.caravans.active(),
     deps.caravans.knownTolls(),
+    deps.caravans.knownPlague(),
     deps.caravans.maps(),
   ]);
   const run = new CaravanRun(
     deps,
     caravans,
     tolls,
+    plague,
     mapInfos(rows),
     deps.streamFords ?? new Map<string, boolean>(),
     deps.worldReports !== undefined && deps.worldDirectory !== undefined,
@@ -539,6 +601,7 @@ export async function stepCaravans(
     caravans: [...run.active.values()],
     gone: run.goneKeys,
     tolls: run.changedTolls,
+    plague: run.changedPlague,
   });
   const reports = saved ? await recordMerchantTales(deps, run.tales, rows, today) : 0;
   return {

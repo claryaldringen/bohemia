@@ -121,6 +121,12 @@ export interface VillageDigest extends LineFacts {
    * ves bez stezky kostry, nebo souhrn uložený dřív; verze tvaru se nemění.
    */
   caravanFacts?: { milliDays: number; fordBridges: boolean };
+  /**
+   * Ve vsi je mor – nemocná domácnost, nebo nakažená, která zítra onemocní (plán nákaz 2026-12-04,
+   * Rozhodnutí plánu 9): svět karavan (`stepCaravans`) podle něj nakazí karavanu a kupci si ves
+   * zapamatují. Chybí = bez moru, nebo souhrn uložený dřív; verze tvaru se nemění.
+   */
+  plague?: true;
 }
 
 /** Poslední místní pohroma v kronice; žádná – undefined. */
@@ -191,7 +197,13 @@ export function villageDigest(state: VillageState): VillageDigest {
     ...singlesOf(state),
     openTrips: openTripKeys(state),
     ...caravanFactsOf(state),
+    ...(hasPlague(state) ? { plague: true as const } : {}),
   };
+}
+
+/** Je ve vsi mor – aspoň jedna domácnost nemocná nebo nakažená (`plague.sick`)? */
+function hasPlague(state: VillageState): boolean {
+  return state.plague !== undefined && Object.keys(state.plague.sick).length > 0;
 }
 
 /** Svobodní pro okolí ze stavu ve dni vsi; nikdo – nic. */

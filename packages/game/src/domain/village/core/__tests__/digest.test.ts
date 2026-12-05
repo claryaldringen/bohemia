@@ -203,3 +203,15 @@ describe('villageDigest – fakta mapy pro karavany', () => {
     expect(villageDigest(s).caravanFacts).toEqual({ milliDays: 591, fordBridges: false });
   });
 });
+
+describe('villageDigest – mor pro svět karavan (plán nákaz, Úloha 6)', () => {
+  it('ves bez moru pole nemá; s nemocnou nebo nakaženou domácností plague, bez nich ne', () => {
+    const s = village(SEP_15);
+    expect('plague' in villageDigest(s)).toBe(false);
+    s.plague = { since: SEP_15, source: 'caravan', sick: { 3: SEP_15 + 15 }, done: [], dead: 0 };
+    expect(villageDigest(s).plague).toBe(true);
+    expect(villageDigest(s).v).toBe(VILLAGE_DIGEST_VERSION);
+    s.plague = { ...s.plague, sick: {}, done: [3] };
+    expect('plague' in villageDigest(s)).toBe(false);
+  });
+});
