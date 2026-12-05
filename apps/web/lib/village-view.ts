@@ -679,6 +679,7 @@ export function buildVillageView(
     meatKg: summary.meatKg,
     legumesKg: summary.legumesKg,
     cheeseKg: summary.cheeseKg,
+    coins: Math.floor(state.coins ?? 0),
     milkLPerDay: summary.livestock.milkLPerDay,
     hayKg: summary.hayKg,
     diet: {

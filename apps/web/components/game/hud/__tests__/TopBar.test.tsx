@@ -12,10 +12,8 @@ import {
   PeopleTooltip,
   peopleLabel,
   TopBar,
-  dairyName,
   satiationState,
   sheavesName,
-  showsDairy,
   showsHay,
   showsWine,
   WineTooltip,
@@ -121,16 +119,6 @@ describe('showsHay', () => {
   });
 });
 
-describe('mléko a sýr v liště', () => {
-  it('ukáže se se sýrem v zásobě nebo v době dojení, v popisku mléko za den', () => {
-    expect(showsDairy({ cheeseKg: 0, milkLPerDay: 0 })).toBe(false);
-    expect(showsDairy({ cheeseKg: 12, milkLPerDay: 0 })).toBe(true);
-    expect(showsDairy({ cheeseKg: 0, milkLPerDay: 3.2 })).toBe(true);
-    expect(dairyName({ milkLPerDay: 12.4 })).toBe('Sýr (kg) – mléko 12 l/den');
-    expect(dairyName({ milkLPerDay: 0 })).toBe('Sýr (kg)');
-  });
-});
-
 describe('snopy v liště (production-chains.md – Humno)', () => {
   it('popisek: nevymláceno (i bez humna se mlátí nouzově)', () => {
     expect(sheavesName()).toBe('Snopy – nevymláceno (kg zrna)');
@@ -181,7 +169,7 @@ describe('Lidé a kolik jich pole uživí v jedné ikoně (Martin 24. 10. 2026)'
     expect(peopleLabel({ people, fieldCapacity: null })).toBe('31');
   });
 
-  it('lišta má jednu ikonu lidí a nemá rozlohu polí, uhlí, keramiku, nářadí ani vozy', () => {
+  it('lišta má jednu ikonu lidí a mince, nemá rozlohu polí, uhlí, keramiku, nářadí, vozy, maso ani sýr', () => {
     const view = {
       id: 1,
       name: 'Ves',
@@ -195,8 +183,9 @@ describe('Lidé a kolik jich pole uživí v jedné ikoně (Martin 24. 10. 2026)'
       livestock: { herds: { sheep: 0, goat: 0, pig: 0, cow: 0 }, oxen: 0 },
       legumesKg: 0,
       meatKg: 0,
-      cheeseKg: 0,
-      milkLPerDay: 0,
+      cheeseKg: 40,
+      milkLPerDay: 3,
+      coins: 17,
       applesKg: 0,
       wineL: 0,
       vineyards: [],
@@ -235,9 +224,13 @@ describe('Lidé a kolik jich pole uživí v jedné ikoně (Martin 24. 10. 2026)'
       'village-pottery',
       'village-wood-tools',
       'village-carts',
+      'village-meat',
+      'village-cheese',
     ]) {
       expect(html).not.toContain(`data-testid="${id}"`);
     }
+    // mince – Martin 5. 12. 2026: „časem se z nich stane nejdůležitější artikl“
+    expect(html).toMatch(/data-testid="village-coins"[^>]*>17</);
     expect(html).toContain('data-testid="village-iron-bars"');
   });
 });

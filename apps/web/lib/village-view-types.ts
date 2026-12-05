@@ -530,6 +530,8 @@ export interface VillageView {
   wineL: number;
   /** Víno v panelu jídla – zásoba, pití a přijímání příštího dne; chybí bez vína a bez kostela s knězem. */
   wine?: WineSummary;
+  /** Mince vsi – celé kusy (`VillageState.coins`; markets.md – Rozhodnutí plánu 4, bod 1). */
+  coins: number;
   /** Zásoba sýra (kg) a mléko dne (l, když se podojí všechny dojné samice – diet.md). */
   cheeseKg: number;
   milkLPerDay: number;

@@ -493,17 +493,6 @@ export function HappinessTooltip({
   );
 }
 
-/** Mléko a sýr v horní liště – když je sýr v zásobě nebo se dojí (diet.md – Mléko a sýr). */
-export function showsDairy(view: Pick<VillageView, 'cheeseKg' | 'milkLPerDay'>): boolean {
-  return view.cheeseKg >= 1 || view.milkLPerDay > 0;
-}
-
-/** Popisek mléka a sýra: zásoba v kg, v době dojení i mléko za den. */
-export function dairyName(view: Pick<VillageView, 'milkLPerDay'>): string {
-  const milk = Math.round(view.milkLPerDay);
-  return milk > 0 ? `Sýr (kg) – mléko ${formatInteger(milk)} l/den` : 'Sýr (kg)';
-}
-
 /**
  * Víno v horní liště – když je v zásobě nebo ves pěstuje révu či má kostel s knězem, který na
  * přijímání víno potřebuje (wine.md – Co hráč vidí); ves bez vína a bez vinice ikonu nemá.
@@ -830,7 +819,7 @@ export function DateWithDevTime({
 
 /**
  * Horní lišta jako v 0 A.D.: jméno vsi (přepínač vsí hráče – migration.md; dvojklik nebo tužka =
- * přejmenovat), ikony s čísly – lidé, obilí, mléko a sýr (když je sýr nebo se dojí), ovoce
+ * přejmenovat), ikony s čísly – lidé, obilí, mince, ovoce
  * (když nějaké je, nebo ves má sad – diet.md), seno (když ves má ohradu nebo seno – oxen.md),
  * pole, klády na hromadě, uhlí, nástroje a keramika (jen ves s řemesly – crafts.md), volná práce,
  * nasycení (barva ikony podle energie, v popisku energie, bílkoviny a podíly stravy),
@@ -947,11 +936,9 @@ export function TopBar({
             rows={livestockRows(view)}
             testId="village-livestock"
           />
-          {showsDairy(view) && (
-            <Resource icon="cheese" name={dairyName(view)} testId="village-cheese">
-              {formatInteger(view.cheeseKg)}
-            </Resource>
-          )}
+          <Resource icon="coin" name="Mince" testId="village-coins">
+            {formatInteger(view.coins)}
+          </Resource>
           {showsWine(view) && (
             <Resource icon="wine" name={<WineTooltip view={view} />} testId="village-wine">
               <span className={view.wine?.communionMissing ? 'text-red-400' : undefined}>

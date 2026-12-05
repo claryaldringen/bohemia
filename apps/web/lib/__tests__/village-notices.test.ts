@@ -44,6 +44,7 @@ const view = (overrides: Partial<VillageView> = {}): VillageView => ({
   meatKg: 0,
   legumesKg: 0,
   cheeseKg: 0,
+  coins: 0,
   milkLPerDay: 0,
   hayKg: 0,
   diet: {
