@@ -34,7 +34,8 @@ tempem a být vidět ve scéně: „2, stejné tempo a vidět je ve scéně“.
    (návrh Clauda).
 2. **Kdo.** Karavany kupců ([obchod](markets.md) – Dálkové karavany), obchodní výpravy vsí na trh
    (vlastní i cizí, vesničané, správce, kovář, partner), zásilky dávek a darů
-   ([vazalství](vassalage.md) – Doprava a cílová ves) a stěhování ([odchod](migration.md)).
+   ([vazalství](vassalage.md) – Doprava a cílová ves) a stěhování ([odchod](migration.md)); lidé na robotu, ve službě, na ochranu a pomoc (dnes
+   `WORLD.travelDaysPerCell` 2 dny na mapu – Martin 5. 12. 2026: „ano, zpomal i je“).
 3. **Zastávka karavany.** Ve vsi, kde karavana zastaví (tržní den), pokračuje až druhý den.
 4. **Scéna.** Na mapě, kterou hráč právě vidí, se kreslí všechny tyto cesty, které mapou právě
    jdou – po cestě či stezce v čase podle výpočtu (vjezd a výjezd z mapy), bez popisků. Jako
@@ -42,8 +43,6 @@ tempem a být vidět ve scéně: „2, stejné tempo a vidět je ve scéně“.
 
 ## Otevřené
 
-- Lidé na robotu, ve službě, na ochranu a pomoc jdou dnes stejnými 2 dny na mapu jako zásilka
-  (`WORLD.travelDaysPerCell`) – zda zpomalit i je, se Martin zatím nevyjádřil.
 - Hodnota prémiové krajiny v generátoru počítá i s obchodem karavan – zda ji přepočítat na nové
   tempo, rozhodne Martin podle měření (karavany tempem výprav).
 
