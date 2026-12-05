@@ -155,11 +155,12 @@ test('nový hráč založí ves umístěním zemnice, přejmenuje ji a vybere ze
   await found(page, spots.dwelling);
   const name = page.getByTestId('village-name');
   await expect(name).toHaveText(suggestVillageName(s.seed));
-  // 19 tlačítek (tři dílny zlata – plán 6; modla a svatyně jsou jedno – Posvátná místa; Molo –
-  // boats.md, bez řeky zašedlé; dřevěný a kamenný most – bridges.md, zatím neznámé): nový rod ještě není pokřtěný, takže oba kostely okruhu huti
+  // 18 tlačítek (tři dílny zlata – plán 6; modla a svatyně jsou jedno – Posvátná místa; Molo –
+  // boats.md, bez řeky zašedlé; dřevěný most – bridges.md, zatím neznámý; kamenný most se bez
+  // novinky neukazuje vůbec a rozcestník Mosty je, až ho ves zná – Martin 5. 12. 2026): nový rod ještě není pokřtěný, takže oba kostely okruhu huti
   // v nabídce vůbec nejsou (Martin 14. 11. 2026 – kostel až po křtu rodu) a vinice chybí, dokud ji
   // ves nezná (wine.md)
-  await expect(grid.getByRole('button')).toHaveCount(19);
+  await expect(grid.getByRole('button')).toHaveCount(18);
   // Obydlí ani dílny lidi k osídlení nechtějí (demolition.md) – stavba stojí jen dřevo a stromy
   // krajina má. Hřbitov, sad, modla, svatyně ani ohrada lidi nechtějí taky. Lom je v nabídce
   // vždy (fortifications.md – Kámen; bez dřeva předem) – jde jen u skal, a když krajina skalní

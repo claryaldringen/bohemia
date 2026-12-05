@@ -221,16 +221,22 @@ export function BuildGrid({
       hub?.placement === 'fort-points' ||
       hub?.placement === 'dwellings' ||
       hub?.placement === 'sacred-hub' ||
+      hub?.placement === 'bridge-hub' ||
       hub?.placement === 'workshop') &&
     hub.kind in options
       ? // obydlí a posvátná místa: jen druhy, které ves nabízí (první zemnici zakládají zakladatelé,
         // kostely jsou až po křtu)
-        hub.placement === 'dwellings' || hub.placement === 'sacred-hub'
+        hub.placement === 'dwellings' ||
+        hub.placement === 'sacred-hub' ||
+        hub.placement === 'bridge-hub'
         ? hub.variants.filter((v) => v.id in options)
         : hub.variants
       : undefined;
-  // druhy rozcestníku (zemnice…) vlastní tlačítko nemají – jen zkratku
-  const items = BUILD_ITEMS.filter((item) => item.kind in options && !item.hubOf);
+  // druhy rozcestníku (zemnice…) vlastní tlačítko nemají – jen zkratku; druhy mostů ho mají,
+  // dokud rozcestník mostů v nabídce není (kamenný most ves nezná)
+  const items = BUILD_ITEMS.filter(
+    (item) => item.kind in options && (!item.hubOf || !(item.hubOf in options)),
+  );
   const slots = hub && hubVariants ? 1 + hubVariants.length : items.length;
   const empty = Math.max(0, GRID_SLOTS - slots);
   return (
@@ -255,7 +261,7 @@ export function BuildGrid({
                 onClick={() => onBuild(hub.kind)}
               />,
               ...hubVariants.map((variant) => {
-                if (hub.placement === 'sacred-hub') {
+                if (hub.placement === 'sacred-hub' || hub.placement === 'bridge-hub') {
                   // druh posvátného místa je samostatná stavba s vlastní nabídkou, ikonou a zkratkou
                   const kind = variant.id as BuildItem['kind'];
                   const sacredItem = BUILD_ITEMS.find((i) => i.kind === kind);

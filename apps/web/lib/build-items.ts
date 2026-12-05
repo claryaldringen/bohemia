@@ -153,7 +153,13 @@ export type BridgeCheck = FootprintCheck & { span: BridgeSpan | null };
  * v jádru zůstává beze změny (Ú5.6) a opevnění je jen záznam katalogu s vlastní kontrolou.
  */
 export type WebBuildKind =
-  BuildKind | 'fortification' | 'dwelling' | 'sacred-hub' | 'stone-bridge' | ChurchBuildKind;
+  | BuildKind
+  | 'fortification'
+  | 'dwelling'
+  | 'sacred-hub'
+  | 'bridge-hub'
+  | 'stone-bridge'
+  | ChurchBuildKind;
 
 interface BuildItemBase {
   kind: WebBuildKind;
@@ -162,7 +168,7 @@ interface BuildItemBase {
    * rozcestníku `dwelling`; modla, svatyně a kostely jsou druhy rozcestníku `sacred-hub`) – v mřížce
    * staveb nemá vlastní tlačítko, zkratka ale vybere druh rovnou.
    */
-  hubOf?: 'dwelling' | 'sacred-hub';
+  hubOf?: 'dwelling' | 'sacred-hub' | 'bridge-hub';
   name: string;
   /** Soubor v `public/icons/build/` bez přípony. */
   icon: string;
@@ -316,10 +322,17 @@ export type BuildItem =
       ): FootprintCheck & { position?: Position };
     })
   | (BuildItemBase & {
+      /** Rozcestník mostů (Martin 5. 12. 2026): druhy dřevěný a kamenný (`BRIDGE_VARIANTS`). */
+      placement: 'bridge-hub';
+      variants: readonly SquaresVariant[];
+    })
+  | (BuildItemBase & {
       /**
        * Most (bridges.md – Umístění): klik na vodní tok, osa kolmo k toku natočená klávesami [ a ]
        * (nejvýš `BRIDGE_TURN_MAX_DEG`); konce na březích dopočítá `bridgeSpanAt`. Dřevěný
-       * (`bridge`) a kamenný (`stone-bridge`) jsou dvě tlačítka mřížky se zkratkami 8 a 9.
+       * (`bridge`) a kamenný (`stone-bridge`) jsou druhy rozcestníku `bridge-hub` (zkratky 8 a 9
+       * vybírají druh rovnou); dokud ves kamenný most nezná, rozcestník v nabídce není a dřevěný
+       * most je tlačítko sám.
        */
       placement: 'bridge';
       bridge: BridgeKind;
@@ -847,11 +860,12 @@ export function bridgePlacementCost(
   };
 }
 
-/** Most druhu `bridge` v mřížce staveb – zkratka 8 (dřevěný) a 9 (kamenný). */
+/** Most druhu `bridge` – druh rozcestníku mostů, zkratka 8 (dřevěný) a 9 (kamenný). */
 function bridgeItem(bridge: BridgeKind): BuildItem & { placement: 'bridge' } {
   const wood = bridge === 'wood';
   return {
     kind: wood ? 'bridge' : 'stone-bridge',
+    hubOf: 'bridge-hub',
     name: wood ? 'Dřevěný most' : 'Kamenný most',
     icon: wood ? 'most' : 'most-kamenny',
     hotkey: hotkeyCode(wood ? '8' : '9'),
@@ -1097,6 +1111,12 @@ export const SACRED_VARIANTS: readonly SquaresVariant[] = [
   { id: 'church-large', icon: `build/${churchIcon('basilica')}`, name: 'Velký kostel' },
 ];
 
+/** Druhy rozcestníku mostů v pořadí mřížky: dřevěný, kamenný (ten jen po novince `stoneBridge`). */
+export const BRIDGE_VARIANTS: readonly SquaresVariant[] = [
+  { id: 'bridge', icon: 'build/most', name: 'Dřevěný most' },
+  { id: 'stone-bridge', icon: 'build/most-kamenny', name: 'Kamenný most' },
+];
+
 export const BUILD_ITEMS: readonly BuildItem[] = [
   {
     kind: 'dwelling',
@@ -1303,6 +1323,15 @@ export const BUILD_ITEMS: readonly BuildItem[] = [
   },
   THRESHING_FLOOR,
   PIER_ITEM,
+  {
+    kind: 'bridge-hub',
+    name: 'Mosty',
+    icon: 'most',
+    hotkey: NO_HOTKEY,
+    hotkeyLabel: '8 / 9',
+    placement: 'bridge-hub',
+    variants: BRIDGE_VARIANTS,
+  },
   bridgeItem('wood'),
   bridgeItem('stone'),
   QUARRY,

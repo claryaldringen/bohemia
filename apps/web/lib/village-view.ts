@@ -412,6 +412,28 @@ export function sacredHubOption(build: Partial<Record<string, BuildOption | null
 }
 
 /**
+ * Nabídka rozcestníku mostů (dřevěný, kamenný; Martin 5. 12. 2026): dostupný, pokud ves začne
+ * aspoň jeden druh; jinak nese důvod prvního nabízeného druhu (rozcestník otevřít nejde).
+ * Ikona tlačítka je nejlepší dostupný druh (kamenný, jinak dřevěný).
+ */
+export function bridgeHubOption(build: Partial<Record<string, BuildOption | null>>): BuildOption {
+  const offered = (['stone-bridge', 'bridge'] as const).filter((kind) => build[kind]);
+  const best = offered.find((kind) => build[kind]?.affordable) ?? offered[0] ?? 'bridge';
+  const affordable = offered.some((kind) => build[kind]?.affordable);
+  return {
+    laborManDays: 0,
+    perHa: false,
+    perSquare: false,
+    upfront: [],
+    blocked: affordable
+      ? null
+      : (offered.map((kind) => build[kind]?.blocked ?? null).find((r) => r !== null) ?? null),
+    affordable,
+    look: { icon: best === 'stone-bridge' ? 'most-kamenny' : 'most', name: 'Mosty' },
+  };
+}
+
+/**
  * Rozcestník obydlí při zakládání vsi: nabízí se jen zemnice (první zemnici osídlí zakladatelé),
  * tlačítko je proto rovnou zemnice a jeden klik spustí umisťování.
  */
@@ -773,6 +795,7 @@ export function buildVillageView(
     ...piersOf(state, summary.constructions, day),
     ...bridgesOf(state, summary, day),
     stoneBridgeBlocked: stoneBridgeBlocked(state, day),
+    stoneBridgeKnown: bridgeYearReason('stone', day, state) === null,
     ...churchesOf(state),
     roads: roadViews(state, landscape, day, summary, context.ownMaps ?? {}, context.tollCoins ?? 0),
     ...fortificationsOf(state, landscape, day, obstacles),

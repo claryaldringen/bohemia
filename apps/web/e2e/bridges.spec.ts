@@ -146,6 +146,10 @@ test('dřevěný most – před novinkou zašedlý, pak klávesa 8, stavba přes
   const grid = page.getByTestId('build-grid');
   const bridge = grid.getByRole('button', { name: 'Dřevěný most', exact: true });
 
+  // kamenný most ves nezná – nikde není a dřevěný most je tlačítko sám, bez rozcestníku Mosty
+  await expect(grid.getByRole('button', { name: 'Kamenný most' })).toHaveCount(0);
+  await expect(grid.getByRole('button', { name: 'Mosty' })).toHaveCount(0);
+
   // rok před novinkou: tlačítko je, ale zašedlé s důvodem
   await shiftTo(page, email, s.settlementId, known! - 1);
   await expect(bridge).toBeDisabled({ timeout: 60_000 });

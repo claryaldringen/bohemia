@@ -590,6 +590,8 @@ export interface VillageView {
    * jde (`build.bridge` je dřevěný).
    */
   stoneBridgeBlocked?: string | null;
+  /** Ves zná novinku kamenného mostu; dřív se kamenný most v nabídce staveb vůbec neukazuje. */
+  stoneBridgeKnown?: boolean;
   /** Kostely a staveniště kostelů pro panel výběru (churches.md); ves bez kostela bez údaje. */
   churches?: VillageChurch[];
   /** Pevné cesty (roads.md) – úseky pro panel výběru: stupeň, délka, stáří, stromy, vylepšení. */

@@ -74,6 +74,18 @@ později zklalibrujeme“, ostatní je návrh Clauda.
 | Lávka a hať jsou za povodně pod vodou jako brod, převede jen most                                  | Martin, 4. 12. 2026 („Ano“)              |
 | Tempo vojska a výjezdu podle druhu cesty (vyšlapaná 1,5, upravená a vozová 1,7)                    | Martin, 4. 12. 2026 („ano“)              |
 
+## Rozhraní
+
+Martin 5. 12. 2026: „Mosty sjednoť do jedné ikonky podobně jako obydlí. Kamenný most zatím vůbec
+nezobrazuj – objeví se až po objevu práce s kamenem.“
+
+- V mřížce staveb je jedno tlačítko **Mosty** (rozcestník jako Obydlí); otevře druhy dřevěný a
+  kamenný, druh spustí umisťování. Ikona tlačítka je nejlepší dostupný druh (kamenný, jinak
+  dřevěný). Zkratky 8 a 9 vyberou druh rovnou. Cena je dál u kurzoru.
+- „Práce s kamenem“ je novinka kamenného mostu (návrh Clauda – samostatná novinka kamenictví ve
+  hře není). Dokud ji ves nezná, kamenný most se neukazuje vůbec (ani zkratkou 9) a dřevěný most
+  je tlačítko sám bez rozcestníku. Po novince je kamenný druh zašedlý, dokud chybí huť nebo lom.
+
 ## Rozhodnutí plánu (návrh Clauda)
 
 Drobnosti, které Martin neřekl a plán je potřeboval doplnit; ve hře jsou tak, jak stojí tady
