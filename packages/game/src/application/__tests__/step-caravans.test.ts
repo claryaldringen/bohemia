@@ -10,6 +10,7 @@ import {
   caravanPlanCells,
   decideAtFord,
   decideAtToll,
+  insideWorld,
   planCaravanRoute,
   trailFords,
   trailPath,
@@ -17,12 +18,15 @@ import {
   type CaravanDeparture,
   type CaravanPlan,
   type CaravanPoint,
+  type CellReport,
 } from '../../domain/world';
 import { caravanView, middleStops } from '../../domain/world/caravans/__tests__/fixtures';
 import type { CellLandscapeLookup } from '../caravans';
 import { emptyCellTerrain } from '../cell-landscape';
 import { CARAVAN_DAY_COINS, stepCaravans, type StepCaravansDeps } from '../step-caravans';
+import type { DirectoryEntry } from '../world-directory';
 import { CaravanInbox, InMemoryCaravans, caravanRow } from './in-memory-caravans';
+import { InMemoryWorldReports } from './in-memory-world-reports';
 
 // Svět dálkových karavan (plán mostů – Úloha 5; markets.md – Mýto a cesty karavan): odjezdy roku,
 // pohyb po mapách, mýto, zatopené brody a zápisy do schránek vsí na trase.
@@ -453,5 +457,240 @@ describe('stepCaravans – kroky', () => {
       .sort((a, b) => a.day - b.day);
     expect(arrivals.length).toBeGreaterThan(0);
     expect(arrivals[0]!.day).toBeGreaterThan(founded);
+  });
+});
+
+/** Úložiště zpráv, které počítá dávky `merge` po rodech. */
+class CountingReports extends InMemoryWorldReports {
+  readonly merges: { houseId: string; count: number }[] = [];
+
+  override async merge(houseId: string, reports: readonly CellReport[]): Promise<void> {
+    this.merges.push({ houseId, count: reports.length });
+    await super.merge(houseId, reports);
+  }
+}
+
+/** Záznam adresáře rodu `houseId` s hlavou rodu Bořivojem ve vsi `villageId`. */
+function lordEntry(houseId: string, villageId: string): DirectoryEntry {
+  return {
+    house: { id: houseId, lord: { villageId, personId: 7 } },
+    seat: { x: 0, y: 0 },
+    digests: [
+      {
+        id: villageId,
+        settlementId: 's',
+        name: 'Hrušov',
+        version: 1,
+        digest: { publicLineMen: [{ id: 7, name: 'Bořivoj', bornDay: -9000 }] },
+      },
+    ],
+  } as unknown as DirectoryEntry;
+}
+
+/**
+ * Svět se zprávami rodů: vsi z řádků sídel (`rows`) dostanou rod podle `houseOf` (undefined – bez
+ * rodu), snímky z týchž řádků; adresář zná jen rody z `lords`.
+ */
+function withReports<W extends World>(
+  w: W,
+  houseOf: (villageId: string, i: number) => string | undefined,
+  lords: readonly DirectoryEntry[] = [],
+): W & { reports: CountingReports } {
+  const reports = new CountingReports();
+  let i = 0;
+  for (const row of w.caravans.rows) {
+    const villages = row.villages.map((v) => ({ id: v.id, name: v.id, asleep: v.asleep }));
+    let rowHouse: string | null = null;
+    for (const v of row.villages) {
+      const houseId = houseOf(v.id, i++);
+      if (houseId === undefined) continue;
+      rowHouse ??= houseId;
+      if (!v.asleep) reports.villageHouses.set(v.id, houseId);
+    }
+    if (villages.length > 0)
+      reports.settlements.push({ cell: row.cell, houseId: rowHouse, villages });
+  }
+  const worldDirectory = {
+    entriesOf: (ids: string[]): Promise<DirectoryEntry[]> =>
+      Promise.resolve(lords.filter((e) => ids.includes(e.house.id))),
+  };
+  return { ...w, reports, deps: { ...w.deps, worldReports: reports, worldDirectory } };
+}
+
+/** Zprávy všech rodů jako seřazený seznam `[rod, zprávy]`. */
+async function allReports(reports: InMemoryWorldReports): Promise<[string, CellReport[]][]> {
+  const houses = [...reports.reports.keys()].sort();
+  return Promise.all(
+    houses.map(async (h) => [h, await reports.ofHouse(h)] as [string, CellReport[]]),
+  );
+}
+
+describe('stepCaravans – vyprávění kupců (popis světa, Úloha 7)', () => {
+  /** První karavana roku a ves uprostřed její cesty; ostatní mapy cesty bez vsí a bez povodní. */
+  function talesCase(seed: number): {
+    w: World;
+    d: CaravanDeparture;
+    route: GridCell[];
+    at: number;
+  } {
+    const d = caravanDepartures(seed, YEAR)[0]!;
+    const route = routeOf(seed, barePlan(seed, d));
+    const at = Math.floor(route.length / 2);
+    const w = world(seed);
+    w.caravans.rows = route.map((x, i) =>
+      i === at ? caravanRow(x) : caravanRow(x, { village: false }),
+    );
+    w.caravans.worldRow = { day: d.day - 1, startedDay: d.day - 1 };
+    return { w, d, route, at };
+  }
+
+  it('zastávka zapíše rodu vsi zprávy o všech mapách cesty – odkud karavana přijela i kam jede', async () => {
+    const seed = 1;
+    const c = talesCase(seed);
+    const village = `v:${key(c.route[c.at]!)}`;
+    const w = withReports(c.w, () => 'h1', [lordEntry('h1', village)]);
+    const arrival = c.d.day + c.at;
+    await stepCaravans(w.deps, arrival - 1);
+    expect(await w.reports.ofHouse('h1')).toEqual([]);
+    const result = await stepCaravans(w.deps, arrival);
+    expect(eventsOf(w.inbox, c.d.key, 'merchants-arrive').map((e) => e.day)).toEqual([arrival]);
+    expect(w.inbox.events.filter((e) => e.body.kind === 'merchants-arrive')).toHaveLength(1);
+    const reports = await w.reports.ofHouse('h1');
+    const inside = c.route.filter((x) => insideWorld(x));
+    expect(reports.map((r) => key(r.cell)).sort()).toEqual([...new Set(inside.map(key))].sort());
+    expect(result.reports).toBe(reports.length);
+    expect(reports.every((r) => r.day === arrival && r.source === 'merchants')).toBe(true);
+    // cesta před zastávkou i za ní – od vstupní brány po výstupní
+    for (const x of [c.route[0]!, c.route[c.at - 1]!, c.route[c.at + 1]!, c.route.at(-1)!]) {
+      expect(reports.some((r) => key(r.cell) === key(x))).toBe(true);
+    }
+    // ves na mapě zastávky se snímkem toho dne, ostatní mapy cesty nikdo
+    const home = reports.find((r) => key(r.cell) === key(c.route[c.at]!))!;
+    expect(home.settlement).toEqual({
+      villages: [{ id: village, name: village, asleep: false }],
+      houseId: 'h1',
+      lordName: 'Bořivoj',
+    });
+    expect(reports.filter((r) => r.settlement !== null)).toHaveLength(1);
+    expect(w.reports.merges).toEqual([{ houseId: 'h1', count: reports.length }]);
+  });
+
+  it('spící ves ani ves bez rodu nic; dvě vsi téhož rodu na mapě – jedna dávka', async () => {
+    const seed = 1;
+    const c = talesCase(seed);
+    const cell = c.route[c.at]!;
+    const facts = { milliDays: 1000, fordBridges: false };
+    const row = c.w.caravans.rows[c.at]!;
+    c.w.caravans.rows[c.at] = {
+      ...row,
+      villages: [
+        { id: 'v:a', asleep: false, caravanFacts: facts },
+        { id: 'v:b', asleep: false, caravanFacts: facts },
+        { id: 'v:sleep', asleep: true, caravanFacts: facts },
+        { id: 'v:alone', asleep: false, caravanFacts: facts },
+      ],
+    };
+    const houses: Record<string, string> = { 'v:a': 'h1', 'v:b': 'h1', 'v:sleep': 'h2' };
+    const w = withReports(c.w, (id) => houses[id]);
+    await stepCaravans(w.deps, c.d.day + c.at);
+    expect(
+      w.inbox.events.filter((e) => e.body.kind === 'merchants-arrive').map((e) => e.villageId),
+    ).toEqual(['v:a', 'v:b', 'v:alone']);
+    expect(w.reports.merges.map((m) => m.houseId)).toEqual(['h1']);
+    const reports = await w.reports.ofHouse('h1');
+    expect(new Set(reports.map((r) => key(r.cell))).size).toBe(reports.length);
+    expect(reports.find((r) => key(r.cell) === key(cell))?.settlement?.villages).toHaveLength(4);
+    expect(await w.reports.ofHouse('h2')).toEqual([]);
+  });
+
+  it('karavana otočená na bráně vypráví jen o cestě od otočení a nic za hranicí', async () => {
+    const seed = 2;
+    const graph = caravanGraph(seed);
+    const d = caravanDepartures(seed, YEAR).find((x) => {
+      const g = graph.gates[x.fromGate]!;
+      return g.crossingIndex !== g.innerIndex;
+    })!;
+    const gate = graph.gates[d.fromGate]!;
+    const w0 = world(seed);
+    w0.caravans.rows = [caravanRow(gate.edge.path[gate.crossingIndex]!, { tollCoins: 1_000_000 })];
+    w0.caravans.worldRow = { day: d.day - 1, startedDay: d.day - 1 };
+    await stepCaravans(w0.deps, d.day);
+    const plan = w0.caravans.caravans.get(d.key)!.plan;
+    expect(plan.legs.some((l) => l.kind === 'outside')).toBe(true);
+    const route = routeOf(seed, plan);
+    // ves na desáté mapě nové cesty
+    const cell = route[10]!;
+    w0.caravans.rows.push(caravanRow(cell));
+    const w = withReports(w0, () => 'h1');
+    const arrival = eventsOf(w.inbox, d.key, 'merchants-arrive');
+    expect(arrival).toEqual([]);
+    for (let day = d.day + 1; day <= d.day + 60; day++) {
+      await stepCaravans(w.deps, day);
+      if (eventsOf(w.inbox, d.key, 'merchants-arrive').length > 0) break;
+    }
+    const stops = w.inbox.events.filter((e) => e.body.kind === 'merchants-arrive');
+    expect(stops.map((e) => 'key' in e.body && e.body.key)).toEqual([d.key]);
+    const reports = await w.reports.ofHouse('h1');
+    expect(reports.every((r) => insideWorld(r.cell))).toBe(true);
+    expect(reports.map((r) => key(r.cell)).sort()).toEqual(
+      [...new Set(route.filter((x) => insideWorld(x)).map(key))].sort(),
+    );
+    // mapa s mýtem, na které se otočila, v nové cestě není
+    expect(reports.some((r) => key(r.cell) === key(gate.edge.path[gate.crossingIndex]!))).toBe(
+      false,
+    );
+  });
+
+  it('zápisy do schránek a stav karavan s vyprávěním i bez něj stejné', async () => {
+    const plain = busyWorld(2);
+    const told = withReports(busyWorld(2), (_, i) => `h${i % 4}`);
+    for (const w of [plain, told]) {
+      await stepCaravans(w.deps, w.t0);
+      for (let day = w.t0 + 1; day <= w.t0 + 30; day++) await stepCaravans(w.deps, day);
+    }
+    expect(told.reports.merges.length).toBeGreaterThan(0);
+    expect(told.inbox.events).toEqual(plain.inbox.events);
+    expect(told.caravans.worldRow).toEqual(plain.caravans.worldRow);
+    expect([...told.caravans.caravans]).toEqual([...plain.caravans.caravans]);
+    expect([...told.caravans.tolls]).toEqual([...plain.caravans.tolls]);
+  });
+
+  it('krok po dnech = jeden krok přes 30 dní (tytéž zprávy)', async () => {
+    const a = withReports(busyWorld(2), (_, i) => `h${i % 4}`);
+    const b = withReports(busyWorld(2), (_, i) => `h${i % 4}`);
+    await stepCaravans(a.deps, a.t0);
+    await stepCaravans(b.deps, b.t0);
+    for (let day = a.t0 + 1; day <= a.t0 + 30; day++) await stepCaravans(a.deps, day);
+    await stepCaravans(b.deps, b.t0 + 30);
+    const reports = await allReports(a.reports);
+    expect(reports.length).toBeGreaterThan(1);
+    expect(reports.every(([, list]) => list.every((r) => r.source === 'merchants'))).toBe(true);
+    expect(await allReports(b.reports)).toEqual(reports);
+  });
+
+  it('krok, který prohraje souběh nebo spadne při uložení, nezapíše nic', async () => {
+    const w = withReports(busyWorld(3), (_, i) => `h${i % 4}`);
+    await stepCaravans(w.deps, w.t0);
+    const stale = { ...w.caravans.worldRow! };
+    await stepCaravans(w.deps, w.t0 + 20);
+    const saved = w.caravans.worldRow;
+    const before = await allReports(w.reports);
+    const merges = w.reports.merges.length;
+    expect(merges).toBeGreaterThan(0);
+    w.caravans.worldRow = stale;
+    const world2 = w.caravans.world.bind(w.caravans);
+    w.caravans.world = () => {
+      const row = world2();
+      w.caravans.worldRow = saved;
+      return row;
+    };
+    const result = await stepCaravans(w.deps, w.t0 + 21);
+    expect(result.raced).toBe(true);
+    expect(result.reports).toBe(0);
+    w.caravans.world = world2;
+    w.caravans.failSave = true;
+    await expect(stepCaravans(w.deps, w.t0 + 40)).rejects.toThrow();
+    expect(w.reports.merges).toHaveLength(merges);
+    expect(await allReports(w.reports)).toEqual(before);
   });
 });

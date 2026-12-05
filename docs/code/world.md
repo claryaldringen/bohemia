@@ -771,6 +771,37 @@ Zpráva `travel` (plán 2026-12-04 – Úloha 6; `recordTravelReports`, `recordT
   Zásilky z Odvodů, výkupného a domény jdou stejnou cestou (`shipmentDepsOf`, `shipmentDeps`).
 - Zpráva domácí mapy se z cest nepíše – rod ji zapisuje okolí (`near`) při otevření popisu.
 
+### Vyprávění kupců
+
+Zpráva `merchants` (plán 2026-12-04 – Úloha 7, Rozhodnutí plánu 5; `application/step-caravans.ts`,
+volitelné závislosti `StepCaravansDeps.worldReports` a `worldDirectory` – bez nich krok světa
+karavan beze změny; worker je předává z `gameDeps()`).
+
+- **Kdo a o čem:** zastávka karavany (`merchants-arrive`) – každá živá ves mapy se stezkou kostry
+  – slyší o všech mapách plánu karavany (`caravanPlanCells`, jen uvnitř hranice `insideWorld`):
+  od posledního rozhodnutí (vjezd branou, otočení, objížďka brodu), tedy odkud přijela, po
+  výstupní průsmyk, kam jede. Úsek za hranicí (`outside`) nic; otočená karavana vypráví jen o cestě
+  od otočení. Den zprávy = den zastávky. Rozjezd prvního kroku a návrat na mapu po otočení
+  (`reentry`) nezastavují, nevyprávějí tedy nic.
+- **Zápis po uložení světa:** krok sbírá vyprávění v paměti (ves → mapa → poslední den) a zapíše ho
+  až po úspěšném `saveDay` (`recordMerchantTales`) – krok, který prohrál souběh nebo spadl při
+  uložení, nezapíše nic; pád mezi uložením a zápisem zprávy ztratí (doplní je další karavana).
+  Vsi na rody jedním `housesOfVillages` (ves bez živého rodu nic), rod a mapa jednou za krok
+  s posledním dnem, po rodu jedna dávka `merge` (dvě vsi téhož rodu – jedna dávka). Snímky sídel
+  jednou za krok (`snapshotsOn`) jen map se sídlem podle faktů kroku (`maps()`), ostatní mapy
+  „nikdo tu nebydlí“ – jako fakta karavan jsou z okamžiku kroku. Chyba zápisu jednoho rodu
+  nezastaví ostatní a vyhodí se na konci (worker ji zaloguje, svět karavan je už uložený).
+- **Beze změny simulace:** zápisy do schránek vsí, karavany a mýta jsou s vyprávěním i bez něj
+  stejné; krok po dnech = naráz (tytéž zprávy). `StepCaravansResult.reports` = zapsané zprávy.
+  Testy: `application/__tests__/step-caravans.test.ts` (vyprávění kupců).
+- **Měření** (seed 20270101, rok 600, 20 vsí na hlavních stezkách, každá jiný rod, 48–72 karavan
+  přes mapu za 2 roky): ≈ 142 000 zpráv za rok v 530 dávkách (≈ 270 na dávku, nejvýš 621), rod zná
+  po roce 1 300–1 560 map. Krok v paměti +37–40 % (rok 0,95–1,04 s → 1,32–1,45 s, den medián
+  1,9 → 2,5 ms). Proti skutečné DB (přehrání týchž uložení a dávek, stroj pod zátěží jiných běhů)
+  zprávy přidají ≈ 93 s za herní rok proti ≈ 29 s kroku bez nich (den se zprávami medián 240 ms,
+  nejvýš 1,9 s) – zápis řádků je dražší než krok sám. Obnova jen po 30 / 90 / 180 dnech by zápisy
+  snížila o 34 / 57 / 68 % (neprovedeno – mění pravidlo).
+
 ### Mapa světa (vývojový mód)
 
 Grafická mapa celého světa jen pro účet s `devMode` (Martin 4. 12. 2026: celý svět graficky vidí

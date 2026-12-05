@@ -14,9 +14,11 @@ import {
   caravanFordOpenFrom,
   caravanGraph,
   caravanOutsideMaps,
+  caravanPlanCells,
   cellWeatherSeed,
   decideAtFord,
   decideAtToll,
+  insideWorld,
   planCaravanRoute,
   trailFords,
   trailStreamFords,
@@ -26,6 +28,8 @@ import {
   type CaravanPlan,
   type CaravanPoint,
   type CaravanWorldView,
+  type CellReport,
+  type CellSnapshot,
 } from '../domain/world';
 import type {
   CaravanMapRow,
@@ -34,6 +38,8 @@ import type {
   MerchantCaravan,
 } from './caravans';
 import type { VillageInbox } from './inbox';
+import type { WorldDirectory } from './world-directory';
+import { snapshotsOn, type WorldReportRepository } from './world-reports';
 
 // Krok světa dálkových karavan (markets.md – Mýto a cesty karavan; plán mostů 2026-12-04 –
 // Rozhodnutí plánu 1, 4–7, 9–11, 21–23, Úloha 5): odjezdy roku (`caravanDepartures`), pohyb po
@@ -67,6 +73,16 @@ export interface StepCaravansDeps {
    * krajina mapy se tak zjišťuje jednou. Chybí – jen na jeden krok.
    */
   readonly streamFords?: Map<string, boolean>;
+  /**
+   * Vyprávění kupců (world-description.md – Odkud rod o světě ví; plán popisu světa 2026-12-04 –
+   * Rozhodnutí plánu 5, Úloha 7): zastávka zapíše rodům vsí zprávy `merchants` o mapách cesty
+   * karavany. Bez úložiště zpráv nebo adresáře rodů se nezapíše nic a krok je beze změny.
+   */
+  readonly worldReports?: Pick<
+    WorldReportRepository,
+    'merge' | 'settlementsOn' | 'housesOfVillages'
+  >;
+  readonly worldDirectory?: Pick<WorldDirectory, 'entriesOf'>;
 }
 
 export interface StepCaravansResult {
@@ -84,6 +100,8 @@ export interface StepCaravansResult {
   readonly landscapes: number;
   /** Krok mezitím uložil někdo jiný – nic se neuložilo. */
   readonly raced: boolean;
+  /** Zprávy kupců zapsané rodům (po sloučení v kroku – rod a mapa nejvýš jednou). */
+  readonly reports: number;
 }
 
 const cellKey = (c: GridCell): string => `${c.x},${c.y}`;
@@ -144,18 +162,25 @@ function legStart(leg: CaravanLeg): CaravanPoint {
 /** Výsledek vjezdu na mapu: jede dál, zůstala (čeká, otočila se), nebo opustila svět. */
 type Entry = 'moved' | 'held' | 'gone';
 
+/** Co se ves od kupců dozvěděla – mapa `x,y` → mapa a den poslední zastávky, která o ní vyprávěla. */
+type Tales = Map<string, { readonly cell: GridCell; day: number }>;
+
 /** Jeden krok – karavany v paměti, zápisy a změny mýt. */
 class CaravanRun {
   readonly active = new Map<string, MerchantCaravan>();
   readonly goneKeys: string[] = [];
   readonly posts: NewVillageEvent[] = [];
   readonly changedTolls = new Map<string, number>();
+  /** Vyprávění kupců po vsích (jen s úložištěm zpráv) – ves → co slyšela. */
+  readonly tales = new Map<string, Tales>();
   departed = 0;
   landscapes = 0;
   private readonly live: CaravanWorldView;
   private readonly bare: CaravanWorldView;
   private readonly years = new Map<number, readonly CaravanDeparture[]>();
   private readonly turns = new Map<string, number>();
+  /** Mapy plánu uvnitř hranice – jednou na plán (plán se mění jen otočením či objížďkou). */
+  private readonly planCells = new WeakMap<CaravanPlan, readonly GridCell[]>();
 
   constructor(
     private readonly deps: StepCaravansDeps,
@@ -163,6 +188,7 @@ class CaravanRun {
     private readonly tolls: Map<string, number>,
     private readonly maps: ReadonlyMap<string, MapInfo>,
     private readonly streamFords: Map<string, boolean>,
+    private readonly tell: boolean,
   ) {
     for (const c of caravans) this.active.set(c.key, c);
     const worldSeed = deps.worldSeed;
@@ -366,6 +392,33 @@ class CaravanRun {
     for (const villageId of stops) {
       this.post(villageId, day, cell, { kind: 'merchants-arrive', key: c.key, foodDays });
     }
+    if (this.tell) this.narrate(c.plan, stops, day);
+  }
+
+  /**
+   * Kupci vyprávějí o své cestě (Rozhodnutí plánu 5; Martin 4. 12. 2026): o všech mapách plánu
+   * uvnitř hranice – odkud od posledního rozhodnutí přijeli i kam jedou (otočená karavana jen od
+   * otočení). Mapa slyšená víckrát si pamatuje poslední den.
+   */
+  private narrate(plan: CaravanPlan, villageIds: readonly string[], day: number): void {
+    let cells = this.planCells.get(plan);
+    if (cells === undefined) {
+      cells = caravanPlanCells(this.deps.worldSeed, plan).filter((x) => insideWorld(x));
+      this.planCells.set(plan, cells);
+    }
+    for (const villageId of villageIds) {
+      let tales = this.tales.get(villageId);
+      if (tales === undefined) {
+        tales = new Map();
+        this.tales.set(villageId, tales);
+      }
+      for (const cell of cells) {
+        const key = cellKey(cell);
+        const known = tales.get(key);
+        if (known === undefined) tales.set(key, { cell, day });
+        else if (known.day < day) known.day = day;
+      }
+    }
   }
 
   /**
@@ -441,7 +494,9 @@ class CaravanRun {
  * se stezkou kostry), vybírající vsi `toll-paid` / `caravan-turned`. `ref` zápisu = klíč karavany,
  * mapa, ves a druh – opakovaný krok nic nezdvojí. Zápisy jdou do schránek před uložením světa
  * (pád mezi nimi zopakuje den s týmiž `ref`); souběžný krok uloží jen jeden (`saveDay`). První krok
- * pamatuje svůj den (`startedDay` – Rozhodnutí plánu 11) a dopočte rozjezd bez zápisů.
+ * pamatuje svůj den (`startedDay` – Rozhodnutí plánu 11) a dopočte rozjezd bez zápisů. Po uložení
+ * světa zapíše rodům vsí se zastávkou vyprávění kupců (`recordMerchantTales`) – zápisy do schránek
+ * ani stav karavan na tom nezávisí.
  */
 export async function stepCaravans(
   deps: StepCaravansDeps,
@@ -449,7 +504,16 @@ export async function stepCaravans(
 ): Promise<StepCaravansResult> {
   const world = await deps.caravans.world();
   if (world !== null && world.day >= today) {
-    return { days: null, departed: 0, gone: 0, active: 0, posts: 0, landscapes: 0, raced: false };
+    return {
+      days: null,
+      departed: 0,
+      gone: 0,
+      active: 0,
+      posts: 0,
+      landscapes: 0,
+      raced: false,
+      reports: 0,
+    };
   }
   const startedDay = world?.startedDay ?? today;
   const from = world === null ? Math.max(0, today - CARAVAN_WARMUP_DAYS) : world.day + 1;
@@ -464,6 +528,7 @@ export async function stepCaravans(
     tolls,
     mapInfos(rows),
     deps.streamFords ?? new Map<string, boolean>(),
+    deps.worldReports !== undefined && deps.worldDirectory !== undefined,
   );
   for (let day = from; day <= today; day++) await run.day(day, day < startedDay);
   for (const event of run.posts) await deps.inbox.post(event);
@@ -475,6 +540,7 @@ export async function stepCaravans(
     gone: run.goneKeys,
     tolls: run.changedTolls,
   });
+  const reports = saved ? await recordMerchantTales(deps, run.tales, rows, today) : 0;
   return {
     days: { from, to: today },
     departed: run.departed,
@@ -483,5 +549,68 @@ export async function stepCaravans(
     posts: run.posts.length,
     landscapes: run.landscapes,
     raced: !saved,
+    reports,
   };
+}
+
+/**
+ * Zapíše rodům vsí, kde karavany v kroku zastavily, zprávy `merchants` (Rozhodnutí plánu 5) – až po
+ * uložení světa karavan (krok, který prohrál souběh, nezapíše nic). Ves bez živého rodu nic. Rod
+ * a mapa jednou za krok s posledním dnem; snímky sídel jednou za krok (`snapshotsOn`) jen map se
+ * sídlem podle faktů kroku (`maps()`), ostatní „nikdo tu nebydlí“. Po rodu jedna dávka `merge` –
+ * opakování nic nezmění; chyba jednoho rodu nezastaví ostatní a vyhodí se na konci.
+ */
+async function recordMerchantTales(
+  deps: StepCaravansDeps,
+  tales: ReadonlyMap<string, Tales>,
+  rows: readonly CaravanMapRow[],
+  today: number,
+): Promise<number> {
+  const { worldReports, worldDirectory } = deps;
+  if (!worldReports || !worldDirectory || tales.size === 0) return 0;
+  const houses = await worldReports.housesOfVillages([...tales.keys()].sort());
+  const byHouse = new Map<string, Tales>();
+  for (const [villageId, heard] of tales) {
+    const houseId = houses.get(villageId);
+    if (houseId === undefined) continue;
+    let known = byHouse.get(houseId);
+    if (known === undefined) {
+      known = new Map();
+      byHouse.set(houseId, known);
+    }
+    for (const [key, tale] of heard) {
+      const had = known.get(key);
+      if (had === undefined || had.day < tale.day) {
+        known.set(key, { cell: tale.cell, day: tale.day });
+      }
+    }
+  }
+  if (byHouse.size === 0) return 0;
+  const settled = new Set(rows.filter((r) => r.villages.length > 0).map((r) => cellKey(r.cell)));
+  const cells = new Map<string, GridCell>();
+  for (const known of byHouse.values()) {
+    for (const [key, tale] of known) if (settled.has(key)) cells.set(key, tale.cell);
+  }
+  const snapshots =
+    cells.size === 0
+      ? new Map<string, CellSnapshot | null>()
+      : await snapshotsOn({ reports: worldReports, worldDirectory }, [...cells.values()], today);
+  let written = 0;
+  let failure: unknown = null;
+  for (const houseId of [...byHouse.keys()].sort()) {
+    const reports: CellReport[] = [...byHouse.get(houseId)!.values()].map((tale) => ({
+      cell: tale.cell,
+      day: tale.day,
+      source: 'merchants',
+      settlement: snapshots.get(cellKey(tale.cell)) ?? null,
+    }));
+    try {
+      await worldReports.merge(houseId, reports);
+      written += reports.length;
+    } catch (error) {
+      failure ??= error;
+    }
+  }
+  if (failure !== null) throw failure;
+  return written;
 }

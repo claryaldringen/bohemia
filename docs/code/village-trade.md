@@ -998,6 +998,8 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
   - **Krajina pro potok** (`packages/server/src/caravan-landscapes.ts` – `createCaravanLandscapes`):
     sídlo ze sdílené mezipaměti krajin, prázdná mapa `emptyCellTerrain` (krajina bez vrstvy
     překážek, `application/cell-landscape.ts`).
+  - **Vyprávění kupců** – zastávka zapíše rodům vsí zprávy o mapách cesty karavany až po uložení
+    světa (`recordMerchantTales`; world.md – Popis světa, Vyprávění kupců).
   - **Měření** 4. 12. 2026 (seed 500 001, rok po rozjezdu, prázdný svět, skript ve scratchpadu):
     rozjezd 70 ms; den bez krajiny medián 1,8 ms (p90 2,4, max 7,8); den s krajinou kvůli potoku
     60 dní v roce, medián 194 ms, max 703 ms (6 map); 111 krajin prázdných map za rok, ≈ 117 ms na
