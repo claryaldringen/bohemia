@@ -1,20 +1,26 @@
 import {
   CARAVANS,
+  CARTS,
+  OXEN,
   caravanMapPath,
   type CaravanOnCell,
   type GridCell,
   type Landscape,
 } from '@bohemia/game';
 import { ARMY_LOOKS, STAND_M_S, WALK_M_S, type ArmyAnimal, type ArmyFigure } from './army';
-import { LED_HORSE_SIDE_M } from './journey-riders';
+import { CARAVAN_GAP_M, CART_HELPER_SIDE_M } from './caravan';
+import { CART_TURN_M, cartLength, cartRoute, type CartCaravan } from './cart-layout';
 
 // Karavany kupců ve scéně vsi (docs/code/scene-village.md – Karavany kupců ve scéně; Martin
 // 5. 12. 2026: „čekal bych, že v průsmyku uvidím chodit karavany“): dálková karavana světa karavan
-// jde po ose zemské stezky mapy (`caravanMapPath` – stejná funkce jako server) od strany
-// předchozí mapy ke straně další. Čelo je na podílu (teď − vjezd) / (výjezd − vjezd) délky osy;
-// za ním v řadě kupci (`CARAVANS.people`) a každý vede soumara – koně (`CARAVANS.animals`) vpravo
-// vedle sebe (návrh Clauda). Kdo je ještě za krajem mapy nebo už za ním, se nekreslí. Karavana
-// u zatopeného brodu stojí celá na kraji mapy. Bez Babylonu; kreslí army-renderer.ts.
+// jede po ose zemské stezky mapy (`caravanMapPath` – stejná funkce jako server) od strany
+// předchozí mapy ke straně další. Karavana jede s vozy (markets.md – Dálkové karavany, Martin
+// 4. 12. 2026: „Vozy“): zvířata karavany (`CARAVANS.animals`) jsou spřežení volů, jeden vůz na
+// spřežení (`OXEN.teamSize`, wagons.md), čtyřkoláky (obchod po stezce); u každého vozu vozka
+// a vedle pomocník (`CARTS.tradeCrew` – lidé karavany `CARAVANS.people`). Čelo je na podílu
+// (teď − vjezd) / (výjezd − vjezd) délky osy, vozy za ním po `CARAVAN_GAP_M.cart` jako karavana
+// výpravy (caravan.ts). Kdo je ještě nebo už za krajem mapy, se nekreslí; u zatopeného brodu stojí
+// celá karavana na kraji mapy. Bez Babylonu; vozy kreslí CartRenderer, pomocníky army-renderer.ts.
 
 /** Karavana kupců pro scénu – ze serveru a osa stezky na mapě scény. */
 export interface SceneMerchantCaravan extends CaravanOnCell {
@@ -22,9 +28,16 @@ export interface SceneMerchantCaravan extends CaravanOnCell {
   path: readonly { x: number; z: number }[];
 }
 
-/** Rozestup kupců v řadě (m) – kupec s koněm vedle sebe (návrh Clauda). */
-export const MERCHANT_GAP_M = 4;
-/** Nad tuto rychlost (m/s) se krok nohou a klip chůze nezrychlují – časosběr mapy je rychlý. */
+/** Druh vozu karavany – čtyřkolák jezdí jen po stezce, s obchodem (wagons.md). */
+export const MERCHANT_CART_KIND = 'four-wheel';
+/** Vozy karavany – jeden na spřežení (`CARAVANS.animals` ÷ `OXEN.teamSize`). */
+export const MERCHANT_CARTS = Math.max(1, Math.floor(CARAVANS.animals / OXEN.teamSize));
+/** Pomocníci u vozů – lidé karavany bez vozků (vozku kreslí vůz), nejvýš `CARTS.tradeCrew − 1` na vůz. */
+export const MERCHANT_HELPERS = Math.min(
+  Math.max(0, CARAVANS.people - MERCHANT_CARTS),
+  MERCHANT_CARTS * (CARTS.tradeCrew - 1),
+);
+/** Nad tuto rychlost (m/s) se krok nohou a kola nezrychlují – časosběr mapy je rychlý. */
 const MAX_STEP_M_S = 3;
 
 /** Osy stezky karavan na mapě `cell` krajiny scény. */
@@ -36,9 +49,9 @@ export function sceneMerchantCaravans(
   return list.map((c) => ({ ...c, path: caravanMapPath(landscape, cell, c.prev, c.next) }));
 }
 
-/** Délka řady karavany (m) – od čela po posledního. */
+/** Délka karavany (m) – od jha prvního vozu po zadek posledního. */
 export function merchantColumnLength(): number {
-  return (Math.max(CARAVANS.people, CARAVANS.animals) - 1) * MERCHANT_GAP_M;
+  return (MERCHANT_CARTS - 1) * CARAVAN_GAP_M.cart + cartLength(MERCHANT_CART_KIND);
 }
 
 /** Délky úseků osy a celková délka. */
@@ -96,57 +109,79 @@ export function merchantHead(
 }
 
 /**
- * Lidé a koně karavan v okamžiku `nowMs` (army-renderer.ts): kupci v řadě po ose, kůň vedle
- * každého. `moving` – některá karavana je na mapě a jde; `shown` – je co kreslit.
+ * Vozy karavan pro CartRenderer – vůz `k` jede jhem `k × CARAVAN_GAP_M.cart` za čelem po ose
+ * stezky; za krajem mapy skrytý. Rychlost pro kola a nohy volů nejvýš `MAX_STEP_M_S`.
+ */
+export function merchantCartPlans(list: readonly SceneMerchantCaravan[]): CartCaravan[] {
+  const plans: CartCaravan[] = [];
+  for (const c of list) {
+    if (c.path.length < 2) continue;
+    const { total } = lengths(c.path);
+    const turnRadius = CART_TURN_M[MERCHANT_CART_KIND];
+    const out = cartRoute(c.path, { closed: false, turnRadius });
+    const back = cartRoute([...c.path].reverse(), { closed: false, turnRadius });
+    const scale = total > 0 ? out.length / total : 1;
+    for (let k = 0; k < MERCHANT_CARTS; k++) {
+      plans.push({
+        kind: MERCHANT_CART_KIND,
+        cargo: 'goods',
+        routes: { out, back },
+        at: (nowMs) => {
+          const head = merchantHead(c, total, nowMs);
+          const s = (head.s - k * CARAVAN_GAP_M.cart) * scale;
+          const visible = s >= 0 && s <= out.length;
+          return {
+            leg: 'out',
+            s: Math.min(out.length, Math.max(0, s)),
+            speed: visible ? Math.min(MAX_STEP_M_S, head.speed) : 0,
+            visible,
+          };
+        },
+      });
+    }
+  }
+  return plans;
+}
+
+/**
+ * Pomocníci karavan v okamžiku `nowMs` (army-renderer.ts): vlevo vedle korby svého vozu, jdou
+ * s ním. `moving` – některý jde.
  */
 export function merchantFigures(
   list: readonly SceneMerchantCaravan[],
   nowMs: number,
 ): { figures: ArmyFigure[]; animals: ArmyAnimal[]; moving: boolean } {
   const figures: ArmyFigure[] = [];
-  const animals: ArmyAnimal[] = [];
   let moving = false;
-  const count = Math.max(CARAVANS.people, CARAVANS.animals);
+  const body = cartLength(MERCHANT_CART_KIND) / 2;
   for (const c of list) {
     if (c.path.length < 2) continue;
     const { segs, total } = lengths(c.path);
     const head = merchantHead(c, total, nowMs);
     const walking = head.speed > STAND_M_S;
     const step = Math.min(MAX_STEP_M_S, head.speed);
-    for (let i = 0; i < count; i++) {
-      const s = head.s - i * MERCHANT_GAP_M;
+    for (let i = 0; i < MERCHANT_HELPERS; i++) {
+      const k = i % MERCHANT_CARTS;
+      const s = head.s - k * CARAVAN_GAP_M.cart - body - Math.floor(i / MERCHANT_CARTS) * 1.5;
       if (s < 0 || s > total) continue;
       const p = pointAlong(c.path, segs, s);
       if (walking) moving = true;
-      if (i < CARAVANS.people) {
-        figures.push({
-          key: `mc:${c.key}:${i}`,
-          kind: 'man',
-          x: p.x,
-          z: p.z,
-          hx: p.hx,
-          hz: p.hz,
-          clip: walking ? 'walk' : 'idle',
-          pace: walking ? Math.min(2, Math.max(0.5, step / WALK_M_S)) : 1,
-          lift: 0,
-          lying: false,
-          side: 'folk',
-          look: ARMY_LOOKS.folk,
-        });
-      }
-      if (i < CARAVANS.animals) {
-        // soumar vpravo vedle kupce (jako vedený kůň výjezdu – journey-riders.ts)
-        animals.push({
-          key: `mh:${c.key}:${i}`,
-          species: 'horse',
-          x: p.x + p.hz * LED_HORSE_SIDE_M,
-          z: p.z - p.hx * LED_HORSE_SIDE_M,
-          hx: p.hx,
-          hz: p.hz,
-          speed: walking ? step : 0,
-        });
-      }
+      figures.push({
+        key: `mc:${c.key}:${i}`,
+        kind: 'man',
+        // vlevo od osy (jako pomocník u vozu výpravy – caravan.ts)
+        x: p.x - p.hz * CART_HELPER_SIDE_M,
+        z: p.z + p.hx * CART_HELPER_SIDE_M,
+        hx: p.hx,
+        hz: p.hz,
+        clip: walking ? 'walk' : 'idle',
+        pace: walking ? Math.min(2, Math.max(0.5, step / WALK_M_S)) : 1,
+        lift: 0,
+        lying: false,
+        side: 'folk',
+        look: ARMY_LOOKS.folk,
+      });
     }
   }
-  return { figures, animals, moving };
+  return { figures, animals: [], moving };
 }

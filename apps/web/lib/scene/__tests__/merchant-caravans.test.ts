@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { CARAVANS, type CaravanOnCell } from '@bohemia/game';
+import { CARAVANS, OXEN, type CaravanOnCell } from '@bohemia/game';
+import { CARAVAN_GAP_M } from '../caravan';
 import {
-  MERCHANT_GAP_M,
+  MERCHANT_CARTS,
+  MERCHANT_HELPERS,
+  merchantCartPlans,
   merchantColumnLength,
   merchantFigures,
   merchantHead,
@@ -39,30 +42,45 @@ describe('karavany kupců ve scéně', () => {
     expect(head.speed).toBeCloseTo(19.2);
   });
 
-  it('v polovině cesty celá řada – kupci a koně, čelo uprostřed mapy směrem na východ', () => {
+  it('vozy: jeden na spřežení zvířat karavany, vozka na voze a pomocník vedle', () => {
+    expect(MERCHANT_CARTS).toBe(CARAVANS.animals / OXEN.teamSize);
+    expect(MERCHANT_CARTS + MERCHANT_HELPERS).toBe(CARAVANS.people);
+    const plans = merchantCartPlans([scene()]);
+    expect(plans).toHaveLength(MERCHANT_CARTS);
+    const at = plans.map((p) => p.at(1_050_000));
+    expect(at.every((a) => a.visible && a.leg === 'out')).toBe(true);
+    // vozy za sebou po rozestupu karavany výpravy
+    expect(at[0]!.s - at[1]!.s).toBeCloseTo(CARAVAN_GAP_M.cart, 0);
+    expect(at[0]!.s).toBeCloseTo(plans[0]!.routes.out.length / 2, -1);
+  });
+
+  it('pomocníci jdou vlevo vedle korby svého vozu (sever při jízdě na východ)', () => {
     const out = merchantFigures([scene()], 1_050_000);
-    expect(out.figures).toHaveLength(CARAVANS.people);
-    expect(out.animals).toHaveLength(CARAVANS.animals);
+    expect(out.figures).toHaveLength(MERCHANT_HELPERS);
+    expect(out.animals).toHaveLength(0);
     expect(out.moving).toBe(true);
-    const lead = out.figures[0]!;
-    expect(lead.x).toBeCloseTo(0);
-    expect(lead.hx).toBeCloseTo(1);
-    expect(out.figures[1]!.x).toBeCloseTo(-MERCHANT_GAP_M);
-    // kůň vpravo od kupce (jih při chůzi na východ)
-    expect(out.animals[0]!.z).toBeLessThan(0);
+    expect(out.figures[0]!.z).toBeGreaterThan(0);
+    expect(out.figures[0]!.x).toBeLessThan(0);
+    expect(out.figures[0]!.hx).toBeCloseTo(1);
   });
 
-  it('před vjezdem a po výjezdu celé řady nic; těsně po vjezdu jen čelo', () => {
-    expect(merchantFigures([scene()], 999_000).figures).toHaveLength(0);
-    expect(merchantFigures([scene()], 1_100_000 + 60_000).figures).toHaveLength(0);
-    expect(merchantFigures([scene()], 1_000_100).figures).toHaveLength(1);
+  it('před vjezdem a po výjezdu celé karavany nic; těsně po vjezdu jen první vůz', () => {
+    const visible = (now: number): number =>
+      merchantCartPlans([scene()]).filter((p) => p.at(now).visible).length;
+    expect(visible(999_000)).toBe(0);
+    expect(visible(1_100_000 + 60_000)).toBe(0);
+    expect(visible(1_000_100)).toBe(1);
+    expect(merchantFigures([scene()], 1_000_100).figures).toHaveLength(0);
   });
 
-  it('u zatopeného brodu stojí celá řada na kraji mapy', () => {
-    const out = merchantFigures([scene({ waiting: true })], 900_000);
-    expect(out.figures).toHaveLength(CARAVANS.people);
+  it('u zatopeného brodu stojí celá karavana na kraji mapy', () => {
+    const waiting = scene({ waiting: true });
+    const out = merchantFigures([waiting], 900_000);
+    expect(out.figures).toHaveLength(MERCHANT_HELPERS);
     expect(out.moving).toBe(false);
     expect(out.figures.every((f) => f.clip === 'idle')).toBe(true);
-    expect(out.figures[0]!.x).toBeCloseTo(-960 + merchantColumnLength());
+    const plans = merchantCartPlans([waiting]);
+    expect(plans.every((p) => p.at(900_000).visible && p.at(900_000).speed === 0)).toBe(true);
+    expect(merchantColumnLength()).toBeGreaterThan((MERCHANT_CARTS - 1) * CARAVAN_GAP_M.cart);
   });
 });

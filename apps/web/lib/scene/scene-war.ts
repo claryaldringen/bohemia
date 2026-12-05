@@ -14,7 +14,10 @@ import {
   type JourneyMarks,
 } from './journey-marker';
 import type { RiderPose, SceneJourney } from './journey-riders';
-import type { SceneMerchantCaravan } from './merchant-caravans';
+import { CartRenderer } from './cart-renderer';
+import type { CartCaravan } from './cart-layout';
+import { merchantCartPlans, type SceneMerchantCaravan } from './merchant-caravans';
+import { prepareDwellingMaterial } from './village-renderer-shared';
 import type { Project } from './villager-pick';
 
 /** Vstupy války ve scéně. */
@@ -39,6 +42,11 @@ export class SceneWarView {
   private journeys: readonly SceneJourney[] = [];
   /** Karavany kupců na mapě (merchant-caravans.ts). */
   private merchants: readonly SceneMerchantCaravan[] = [];
+  /** Vozy karavan kupců se spřežením a vozkou (cart-renderer.ts) a jejich plány. */
+  private merchantCarts: CartRenderer | null = null;
+  private merchantPlans: CartCaravan[] = [];
+  /** Byl naposled některý vůz karavan na mapě – po odjezdu posledního ještě jeden snímek. */
+  private merchantCartsShown = false;
   /** Praporek cíle vlastního výjezdu (journey-marker.ts). */
   private marker: JourneyMarker | null = null;
   /** Místa dvorce pro odjezd a příjezd výjezdu (expedition-choreo.ts). */
@@ -75,6 +83,15 @@ export class SceneWarView {
         this.deps.requestRender();
       },
     });
+    this.merchantCarts?.dispose();
+    this.merchantCarts = new CartRenderer(this.deps.scene, {
+      baseUrl: '/models/',
+      groundHeight: decalHeight,
+      prepareMaterial: prepareDwellingMaterial,
+      onLoaded: () => {
+        this.deps.requestRender();
+      },
+    });
     this.marker?.dispose();
     this.marker = new JourneyMarker(this.deps.scene, decalHeight);
     this.hunt?.dispose();
@@ -95,6 +112,7 @@ export class SceneWarView {
     }
     if (this.merchants.length > 0) {
       this.army.setMerchantCaravans(this.merchants, Date.now(), this.deps.reducedMotion(), null);
+      this.merchantCarts.setCarts(this.merchantPlans, Date.now());
     }
     if (this.trail) this.army.setJourneyFog(this.trail);
     if (this.lit) this.army.setLitBands(this.lit.bands, this.lit.key);
@@ -142,13 +160,33 @@ export class SceneWarView {
    */
   setMerchantCaravans(list: readonly SceneMerchantCaravan[]): void {
     this.merchants = list;
+    this.merchantPlans = merchantCartPlans(list);
+    const nowMs = Date.now();
+    this.merchantCarts?.setCarts(this.merchantPlans, nowMs);
     const army = this.army?.setMerchantCaravans(
       list,
-      Date.now(),
+      nowMs,
       this.deps.reducedMotion(),
       this.deps.camera(),
     );
-    if (army) this.deps.requestRender();
+    if (army || this.merchantPlans.length > 0 || this.merchantCartsShown) {
+      this.deps.requestRender();
+    }
+  }
+
+  /**
+   * Vozy karavan kupců v okamžiku `nowMs` – jen když je některý na mapě (a jednou po odjezdu
+   * posledního); true = překreslit.
+   */
+  private animateMerchantCarts(nowMs: number, camera: Camera): boolean {
+    if (!this.merchantCarts || this.merchantPlans.length === 0) return false;
+    const shown = this.merchantPlans.some((p) => p.at(nowMs).visible);
+    const was = this.merchantCartsShown;
+    this.merchantCartsShown = shown;
+    if (!shown && !was) return false;
+    // poslední snímek po odjezdu zapíše skryté vozy i mimo záběr
+    const moved = this.merchantCarts.animate(nowMs, shown ? camera : null);
+    return moved || shown !== was;
   }
 
   /** Praporek jen u vybrané skupiny (journey-marker.ts). */
@@ -273,12 +311,14 @@ export class SceneWarView {
   animate(epochMs: number, camera: Camera): boolean {
     const army = this.army?.animate(epochMs, camera) ?? false;
     const hunt = this.hunt?.animate(epochMs, camera) ?? false;
-    return army || hunt;
+    const carts = this.animateMerchantCarts(epochMs, camera);
+    return army || hunt || carts;
   }
 
   dispose(): void {
     this.army?.dispose();
     this.marker?.dispose();
     this.hunt?.dispose();
+    this.merchantCarts?.dispose();
   }
 }

@@ -1350,13 +1350,17 @@ Karavany kupců – svět) jde po zemské stezce přes mapu vsi, i když ve vsi 
   kupců na mapě vsi).
 - **Scéna** (`scene/merchant-caravans.ts`, bez Babylonu): `sceneMerchantCaravans` – osa stezky
   `caravanMapPath(landscape, cell, prev, next)` (stejná funkce jako server; `LandscapeScene` ji
-  přepočte s novou krajinou). Čelo na podílu (teď − vjezd) / (výjezd − vjezd) délky osy
-  (`merchantHead`), za ním v řadě po `MERCHANT_GAP_M` kupci (`CARAVANS.people`, postava `man`,
-  vzhled `ARMY_LOOKS.folk`) a vpravo vedle každého soumar – kůň (`CARAVANS.animals`, jako vedený kůň
-  výjezdu `LED_HORSE_SIDE_M`; návrh Clauda). Kdo je ještě nebo už za krajem mapy, se nekreslí;
-  u brodu stojí celá řada u kraje. Mapu přejde za herní den (≈ 86 s) – klip chůze a krok koně se
-  nad `MAX_STEP_M_S` nezrychlují. Bez popisků, klik nic nedělá.
-- **Kreslení** – `ArmyRenderer.setMerchantCaravans` (přes `SceneWarView`): postavy a koně
-  vojska (VAT, 8 vertex bufferů beze změny). Pohyb v `animate()` v taktu animací, `needsRender`
-  jen když je některá karavana na mapě (a jednou po zmizení poslední); při omezeném pohybu stojí.
+  přepočte s novou krajinou). Karavana jede **s vozy** (markets.md – Dálkové karavany, Martin 4. 12. 2026: „Vozy“): zvířata `CARAVANS.animals` jsou spřežení volů, jeden vůz na spřežení
+  (`OXEN.teamSize` – `MERCHANT_CARTS` = 4 čtyřkoláky), u každého vozka (kreslí ho vůz) a vlevo
+  vedle korby pomocník (`MERCHANT_HELPERS` – zbytek `CARAVANS.people`, `CARTS.tradeCrew`). Čelo na
+  podílu (teď − vjezd) / (výjezd − vjezd) délky osy (`merchantHead`), vozy za ním po
+  `CARAVAN_GAP_M.cart` jako karavana výpravy (`merchantCartPlans` → `CartCaravan`). Kdo je ještě
+  nebo už za krajem mapy, se nekreslí; u brodu stojí celá karavana u kraje. Mapu přejede za herní
+  den (≈ 86 s) – kola, nohy volů a klip chůze se nad `MAX_STEP_M_S` nezrychlují. Bez popisků, klik
+  nic nedělá.
+- **Kreslení** – `SceneWarView.setMerchantCaravans`: vozy se spřežením a vozkou vlastní
+  `CartRenderer` (cart-renderer.ts, modely vozů a volů vsi), pomocníky
+  `ArmyRenderer.setMerchantCaravans` (postavy vojska; 8 vertex bufferů beze změny). Pohyb
+  v `animate()` v taktu animací, `needsRender` jen když je některý vůz na mapě (a jednou po
+  odjezdu posledního); při omezeném pohybu stojí.
 - **Testy:** `scene/__tests__/merchant-caravans.test.ts`.
