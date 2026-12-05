@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Cesta ve vsi vzniká jen ke stavbě se vchodem – vyšlape se už během její stavby (odbočka z nejbližší cesty sítě s křižovatkou) a zarůstá jen se zánikem stavby; vyšlapanost, měsíční vznik cest z ní, úklid souběžných cest a pěšiny dne zmizí.
+**Goal:** Cesta ve vsi vzniká jen ke stavbě se vchodem – vyšlape se už během její stavby (odbočka z nejbližší cesty sítě s křižovatkou) a zarůstá jen se zánikem stavby; vyšlapanost, měsíční vznik cest z ní, úklid souběžných cest a pěšiny dne zmizí. Lidé pak chodí po síti cest a mimo ni jen poslední kus k cíli; vzdálenosti práce i postavy ve scéně se počítají ze sítě a hledání tras pro každou domácnost zmizí (Úlohy 8–14).
 
 **Architecture:**
 
@@ -11,10 +11,14 @@
 - **Slabá stopa je jen vzhled:** pohled (`village-view-roads.ts`) dá cestě se `siteId` krytí podle postupu stavby přes existující `SceneRoad.fade` – scéna se nemění, chodí se po ní rychleji od prvního dne (je to pevná vyšlapaná cesta).
 - **Měsíční kontrola** zůstane jen: sčet návštěv a stavu cest (`settleVillageRoads`), zánik kusů na nule (`cutDeadRoads`), kusy pod stavbou (`abandonBlockedStretches`) a křižovatky. Vyšlapanost (`roads.wear`), vznik cest z ní, úklid sítě (souběžné cesty, copánky, pahýly, cesty k vchodům) a pěšiny dne (pohled i scéna) se smažou. Trasy a čas chůze zůstávají.
 - **Převod** `building-paths` na konci `VILLAGE_MIGRATIONS`: smaže data vyšlapanosti, cestám končícím u vchodu hotové stavby dá `to`, rozestavěným stavbám `siteRoadDone` – cesty bez stavby pak zarůstají podle druhu.
+- **Místa bez stavění** (`paths/village-places.ts`, Úloha 9 – Martin 5. 12. 2026): místo pro vodu a lesní místo (neviditelné stavby) a rudiště kováře jsou stavby s cestou – klíče `water:<id>`, `forest:<id>`, `ore:<id obydlí kováře>@<den>` ve `villageEntrances` a `standingBuildingKeys`; cesta k nim vznikne hned plná (nic se nestaví). Lesní místo se posune, když les ustoupí (práh `FOREST_PLACE.moveM`), stará odbočka zarůstá jako ke stržené stavbě. K poli, sadu a vinici dál od vsi vede cesta k nejbližšímu okraji (`paths/field-roads.ts`, Úloha 10).
+- **Chůze po síti** (`paths/last-legs.ts`, `paths/network-walk.ts`, Úlohy 8 a 11 – pravidla 6 a 7): **mapa posledních kusů** = jedna Dijkstra po mřížce chodců (táž jako hledání tras – voda bez brodu, svah nad `CLIMB_SLOPE`, ploty, domy, překážky; skutečné rychlosti, bez zvyku) ze všech buněk živých pevných cest najednou; cena kroku je souměrná (průměr buněk), takže hledání od sítě ven je hledání od každého cíle k síti – každá buňka okna zná cenu posledního kusu, směr k síti a buňku sítě, kam dojde. Cíl z víc buněk (pole, sad a vinice jako celek – paths.md, Stálé trasy, pravidlo 2; kraj mapy; okraj lesa) bere buňku s nejkratším kusem. Chůze = od dveří po grafu os živých cest (Dijkstra – `walkGraph` jen s cestami) k napojení cíle + poslední kus (+ po poli ke středu dílu). Mapa a síť jsou v paměti podle otisku `walkLayoutKey`, nic z toho se neukládá.
+- **Uložené trasy zmizí** (Úloha 13): síť je ve stavu (`roads`), poslední kusy se dají kdykoli spočítat z mapy, proto `VillageState.routes.list` (trasa každé domácnosti ke každému cíli) odpadne i se sléváním tras, pořadím domácností, dvěma koly a zvykem 1,25. Ve stavu zůstane otisk a den přepočtu, otisk obsazenosti a návštěvy staveb za den (`visits` – chátrání, abandonment.md) a vzdálenosti jako dnes (`walkDistanceM`, `waterWalkM`, `forestWalkM`, `OreSite.walkM`).
+- **Scéna** (Úloha 12): pohled pošle se změnou otisku směry k síti po buňkách okna (kódované, ne trasy) a vstupní buňky polí, sadů a vinic; prohlížeč najde cestu po grafu os od dveří k napojení (týmiž funkcemi jádra) a dál jde po směrech posledního kusu – jedno rozhodnutí (paths.md, pravidlo 2) zůstává: mapu počítá server.
 
 **Tech Stack:** TypeScript 6 (strict), `packages/game` (doména, deterministická vrstva `paths/`, Vitest), `apps/web` (pohled, scéna Babylon.js – jen ubírání kódu), Playwright e2e.
 
-**Spec:** `docs/design/building-paths.md` (schváleno Martinem 5. 12. 2026). Kontext: `docs/design/paths.md` (Pravidla, Vyšlapanost a vznik cesty, Zarůstání, Síť – kotvy, pahýly a úklid, Křižovatky, Vchody, Stavba přes cestu), mapa kódu `docs/code/village-roads.md`, `docs/code/village-core.md` (Převody starších vsí, Zlatý otisk), `docs/code/web-ui.md` (Trasy a vyšlapanost se doručují jen při změně), `docs/code/scene.md`.
+**Spec:** `docs/design/building-paths.md` (schváleno Martinem 5. 12. 2026; Chůze po síti – pravidla 6 a 7, rozhodnutí o rudišti, místě pro vodu, okraji pole, sadu a vinice a lesním místě). Kontext: `docs/design/paths.md` (Pravidla, Vyšlapanost a vznik cesty, Zarůstání, Síť – kotvy, pahýly a úklid, Křižovatky, Vchody, Stavba přes cestu), mapa kódu `docs/code/village-roads.md`, `docs/code/village-core.md` (Převody starších vsí, Zlatý otisk), `docs/code/web-ui.md` (Trasy a vyšlapanost se doručují jen při změně), `docs/code/scene.md`.
 
 ## Výchozí měření (5. 12. 2026)
 
@@ -33,43 +37,63 @@ Sedm vsí testovacího světa z `bohemia_play` (den ≈ 3 747, 15–22 lidí) �
 
 ¹ Měsíční kontrola a denní práce do vyšlapanosti bez toho, co zůstává (zánik `cutDeadRoads`, kusy pod stavbou, křižovatky, stav cest, návštěvy); rozpětí podle toho, kolik sčtu `settleVillageWear` běží v měsíční kontrole a kolik před přepočtem tras. ² `trafficField` + `settleWear` + `trafficOnRoads`. ³ `refreshWalkDistancesSteps` – přepočet tras a vzdáleností chůze, zůstává (nepřímo se změní: síť už nebere vyšlapanost). ⁴ Za každé přestavění v prohlížeči: `routeLinesOf` + `dayPathRibbons` ×2 + `dayPathTrack` (čistý TS, bez stavby meshů v Babylonu) / velikost `wear.cells` v pohledu vsi.
 
-Závěr: vyšlapávání a úklid sítě berou ≈ 14–16 % dopočtu roku vsi (7–22 % podle vsi; nejvíc tam, kde je hodně úseků), pěšiny dne ve scéně 2–10 ms na přestavění a 2–10 kB pohledu. Nově přibude hledání odbočky – jedna mřížka a Dijkstra na stavbu se vchodem (pár za rok). Největší zbývající část je přepočet tras a chůze (46 %).
+Závěr: vyšlapávání a úklid sítě berou ≈ 14–16 % dopočtu roku vsi (7–22 % podle vsi; nejvíc tam, kde je hodně úseků), pěšiny dne ve scéně 2–10 ms na přestavění a 2–10 kB pohledu. Nově přibude hledání odbočky – jedna mřížka a Dijkstra na stavbu se vchodem (pár za rok). Největší zbývající část je přepočet tras a chůze (46 %) – ten s chůzí po síti (Úlohy 8–14) nahradí jedna mapa posledních kusů a hledání po grafu os cest se změnou mapy. Vzdálenosti „před“ pro srovnání jsou ve výpisech vsí (`paths-perf/data/*.json` – `walkDistanceM`, `waterWalkM`, `forestWalkM` ze 5. 12. 2026).
 
 ## Otázky pro Martina
 
 Každá úloha, kterou otázka mění, platí bez odpovědi podle sloupce „Bez odpovědi“ (doslovný návrh nebo doporučení); odpověď jen přidá podmíněnou úlohu nebo jeden krok.
 
-| #   | Otázka                                                                                                                                                                              | Doporučení                                                                                                                                                                                                              | Bez odpovědi                                                   | Úloha          |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | -------------- |
-| 1   | Kostel, molo, lom a most dnes vchod nemají (vchod mají obydlí a dílny, dvorec, hřbitov, ohrada, humno, modla, svatyně) – mají dostat cestu ke stavbě? A milíř v lese a obilné jámy? | Kostel, molo a lom ano (chodí se k nim – dostanou vchod: kostel průčelím, molo koncem na břehu, lom okrajem výchozu u vsi), most cestou k bližšímu konci; milíř a jámy ne (milíř je dočasný v lese, jámy leží u obydlí) | jen dnešní vchody (návrh: „dnešní vchody staveb“)              | 8              |
-| 2   | Nová ves nemá žádnou cestu – kam se napojí stavby, než nějaká vznikne?                                                                                                              | První stavba vsi cestu nemá; další se napojí na nejbližší cestu, a dokud žádná není, na vchod nejbližší stojící stavby (tak vznikne první kus sítě)                                                                     | doporučení                                                     | 3              |
-| 3   | Hráč zruší rozestavěnou stavbu se slabou stopou – zaroste stopa za plných 5 let jako vyšlapaná cesta?                                                                               | Ne – za tolik, kolik jí stavba dala (stavba v pětině → stopa zaroste za rok); plynule bledne dál z té síly, jakou měla                                                                                                  | 5 let (doslovně pravidlo 3)                                    | 3 (jeden krok) |
-| 4   | Stavba postavená přes cestu: kus pod ní dnes zmizí do roka a objížďku vyšlapali lidé chůzí – to teď nebude. Má vzniknout objížďka?                                                  | Ano – objížďka kolem staveniště se vyšlape během stavby jako cesta ke stavbě (od jednoho konce přerušené cesty k druhému); bez ní zůstane cesta přerušená                                                               | cesta zůstane přerušená, oba kusy drží stavby, ke kterým vedou | 9              |
+**Otázky 1–4 rozhodl Martin 5. 12. 2026 podle doporučení** („Zadej to subagentovi“ – building-paths.md, Rozhodnutí Martina): Úlohy 15 a 16 platí bez podmínky, Úloha 3 bere doporučení Otázek 2 a 3. Otevřené jsou Otázky 5–10 (chůze po síti a místa bez stavění).
+
+| #   | Otázka                                                                                                                                                                                                                           | Doporučení                                                                                                                                                                                                                                                                                                                                           | Bez odpovědi                                                   | Úloha                                     |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------- |
+| 1   | Kostel, molo, lom a most dnes vchod nemají (vchod mají obydlí a dílny, dvorec, hřbitov, ohrada, humno, modla, svatyně) – mají dostat cestu ke stavbě? A milíř v lese a obilné jámy?                                              | Kostel, molo a lom ano (chodí se k nim – dostanou vchod: kostel průčelím, molo koncem na břehu, lom okrajem výchozu u vsi), most cestou k bližšímu konci; milíř a jámy ne (milíř je dočasný v lese, jámy leží u obydlí)                                                                                                                              | jen dnešní vchody (návrh: „dnešní vchody staveb“)              | 15                                        |
+| 2   | Nová ves nemá žádnou cestu – kam se napojí stavby, než nějaká vznikne?                                                                                                                                                           | První stavba vsi cestu nemá; další se napojí na nejbližší cestu, a dokud žádná není, na vchod nejbližší stojící stavby (tak vznikne první kus sítě)                                                                                                                                                                                                  | doporučení                                                     | 3                                         |
+| 3   | Hráč zruší rozestavěnou stavbu se slabou stopou – zaroste stopa za plných 5 let jako vyšlapaná cesta?                                                                                                                            | Ne – za tolik, kolik jí stavba dala (stavba v pětině → stopa zaroste za rok); plynule bledne dál z té síly, jakou měla                                                                                                                                                                                                                               | 5 let (doslovně pravidlo 3)                                    | 3 (jeden krok)                            |
+| 4   | Stavba postavená přes cestu: kus pod ní dnes zmizí do roka a objížďku vyšlapali lidé chůzí – to teď nebude. Má vzniknout objížďka?                                                                                               | Ano – objížďka kolem staveniště se vyšlape během stavby jako cesta ke stavbě (od jednoho konce přerušené cesty k druhému); bez ní zůstane cesta přerušená                                                                                                                                                                                            | cesta zůstane přerušená, oba kusy drží stavby, ke kterým vedou | 16                                        |
+| 5   | Pole, sad a vinice „dál od vsi“ dostanou cestu k nejbližšímu okraji (Martin 5. 12. 2026) – od kolika metrů je to „dál“ a kdy cesta vznikne? Příklad: pole za humny 20 m od cesty ke stodole, a pole za potokem 300 m od vsi      | Cesta, když je poslední kus od sítě k nejbližšímu okraji delší než 50 m (`FIELD_ROAD.minM` v `rules-roads.ts` – blíž je pole „za humny“ a cesta by byla jen pahýl); vede k okraji, kam je od sítě nejblíž, a vyšlape se prvním dnem práce na zakládání pole (sad a vinice prvním dnem výsadby); zrušením pole zaroste jako cesta ke stržené stavbě   | doporučení                                                     | 10                                        |
+| 6   | Místo pro vodu (neviditelná stavba – Martin 5. 12. 2026) – kolik jich ves má a kde? Příklad: dlouhá ves podél potoka, dům na jejím konci má potok 40 m za humny, místo pro vodu je u dvorce 250 m po cestě                       | Jedno pro ves, u vody nejblíž vsi (nejkratší poslední kus od sítě – jako lesní místo); založí se, jakmile ves má první stojící stavbu, a nehýbe se (voda neustupuje) – i dům na konci vsi chodí k němu. Jiná možnost: další místo pro dům, kterému je jiná voda o víc než 30 % blíž (jako dnes pochůzka – `GOAL_SLACK`) – víc cest k vodě vedle sebe | doporučení                                                     | 9                                         |
+| 7   | Hliniště hrnčíře – je stavba s cestou jako rudiště?                                                                                                                                                                              | Ano – hliniště je týž druh místa jako rudiště (`OreSite`, u vody či mokřiny, kope se tam stejně)                                                                                                                                                                                                                                                     | jen rudiště (doslovně)                                         | 9                                         |
+| 8   | Dům bez cesty – odkud se chodí? (první stavba nové vsi – Otázka 2; vchod, ke kterému se cesta nenašla – za vodou bez brodu; stavby bez cesty ve starých vsích – pravidlo 5)                                                      | Od dveří bez cesty k nejbližší cestě (týmž hledáním jako poslední kus), dál po síti a posledním kusem; dokud ves žádnou cestu nemá, od dveří rovnou k cíli                                                                                                                                                                                           | doporučení                                                     | 11                                        |
+| 9   | Kdy se chůze přepočítá po změně staveb, polí a cest – hned, nebo dál 1. den dalšího měsíce (Martin 8. 11. 2026 „a“)? Příklad: dokončí se cesta k novému domu 3. května – chodí po ní rodina rychleji hned, nebo až od 1. června? | Hned v den změny – měsíční čekání šetřilo hledání tras všech domácností, to s chůzí po síti odpadne; pravidlo 7 „ne každý měsíc“                                                                                                                                                                                                                     | 1. den dalšího měsíce jako dnes                                | 11                                        |
+| 10  | Mají i vozy jezdit jen po cestách a mimo ně jen posledním kusem?                                                                                                                                                                 | Ne, beze změny – odhad vozu v simulaci už jede po pevných cestách a rovně (`villageCartEstimates`), přesná trasa vozu ve scéně po mřížce vozu (svah, zatáčení, vozová cesta), roční síť vozů 1. 11. dál určuje příznak vozové cesty; pravidlo 6 mluví o lidech                                                                                       | beze změny                                                     | – (úloha se dopíše jen po odpovědi „ano“) |
 
 Rozhodnutí bez dopadu na pravidla – **návrh Clauda** (zapsat do `building-paths.md`, sekce Implementace):
 
-- Cesta vznikne ve večer prvního dne práce (`afterWorkDay`, před dokončením staveb), takže ji má i stavba hotová za jediný den. Rychlejší chůze po ní se do vzdáleností práce promítne s přepočtem tras jako u každé změny cest – 1. den dalšího měsíce (Martin 8. 11. 2026 – změna mapy tras počká na nový měsíc).
+- Cesta vznikne ve večer prvního dne práce (`afterWorkDay`, před dokončením staveb), takže ji má i stavba hotová za jediný den. Rychlejší chůze po ní se do vzdáleností práce promítne s přepočtem tras jako u každé změny cest – 1. den dalšího měsíce (Martin 8. 11. 2026 – změna mapy tras počká na nový měsíc; s odpovědí „hned“ na Otázku 9 od Úlohy 11 v den změny).
 - Stopa: krytí = postup stavby (`done / cost`) po desetinách, nejméně 0,2; s ostatním blednutím (`fade`) se bere menší.
 - Kam se odbočka napojí: k buňce kterékoli živé pevné cesty (i zemské stezky a vozové); vede-li cesta už do `ROAD_ANCHORS.entranceM` od vchodu, nic nevznikne. Kratší než `ROAD_ACCESS.minM` nevznikne. Nenajde-li se chůze (vchod za vodou bez brodu, v ohradě), cesta nevznikne a stavba se nezkouší znovu.
 - Držení cesty se posuzuje při sčtu (1. den v měsíci a před přepočtem tras) za celý interval – stavba spadlá uprostřed měsíce zarůstá od jeho začátku (rozdíl ≤ 30 dní z 5 let). Okruhy mezi křižovatkami zůstávají (nemají volný konec).
 - Spojování cest v uzlu (`mergeRoadChains`) nespojí cesty s různým `siteId` / `to` – jinak by stopa nebo držení přešlo na cizí kus.
 - Provoz tras ani jízdy vozů už stav cesty nedrží (pravidla 2, 3 a 5 návrhu). Příznak vozové cesty z jízd (`markCartRoads`) a čísla jízd zůstávají.
-- Slévání tras uvnitř jednoho hledání (`addTrip` – čerstvě vyšlapané buňky zlevní) zůstává – je to výpočet tras; uložená vyšlapanost do hledání ani do chůze nevstupuje (čáry tras mají sílu pěšiny 0).
+- Slévání tras uvnitř jednoho hledání (`addTrip` – čerstvě vyšlapané buňky zlevní) zůstává – je to výpočet tras; uložená vyšlapanost do hledání ani do chůze nevstupuje (čáry tras mají sílu pěšiny 0). Zůstává jen do Úlohy 13 – s chůzí po síti zmizí celé hledání tras domácností (pravidlo 7).
 - Kronika: vyšlapaná cesta z chůze ani cesta k vchodu už nevzniká – nové zápisy `road-formed` nebudou (typ zůstane kvůli starým zápisům); zápisy zarůstání zůstanou.
 - Rozestavěné stavby při převodu cestu nedostanou (pravidlo 5: „Stavbám bez cesty ji převod nedostaví“).
 - Jednorázové přestavby sítě starých vsí (`withRoadsRebuiltSteps`, `withRoadsRepairedSteps`) a úklid ve `withRoadsV2` zmizí – stojí na vyšlapanosti a úklidu; převod nastaví jejich příznaky a cesty nechá, jak jsou.
+
+Chůze po síti a místa bez stavění – **návrh Clauda** (technické, bez dopadu na pravidla; zapsat do `building-paths.md`, sekce Implementace):
+
+- **Poslední kus jedním hledáním:** mapa posledních kusů je Dijkstra ze všech buněk živých pevných cest (bez opuštěných) po mřížce chodců – protože cena kroku je souměrná (`stepCost` = průměr ceny obou buněk), je to totéž jako hledat od každého cíle k síti (pravidlo 7: „jednou pro každý cíl“ – tady dokonce jednou pro všechny cíle). Remíza – nižší index předchůdce (jako `siteRoadAxis`). Mřížka i ceny jako hledání tras dnes (`villageGrid`), jen bez zvyku (`ROUTE_HABIT`) a bez síly pěšin – čas chůze je skutečný.
+- **Napojení cíle** = buňka sítě, kam poslední kus dojde, a na ní nejbližší bod osy živé cesty (`RoadAttach` – id cesty a vzdálenost po ose, remíza nižší id). Cíl z víc buněk (pole, sad, vinice, kraj mapy, okraj lesa) bere buňku s nejkratším kusem – pro všechny domy stejné místo napojení (pravidlo 6 „k místu nejbližšímu cíli“).
+- **Dveře:** obydlí a stavby na síti stojí na konci své cesty (vchod do `ROAD_ANCHORS.entranceM`) – chůze začíná v napojení dveří, úsek od vchodu ke konci cesty se přičte rovně. Vzdálenosti dílů, čtverců a luk se měří od nejbližších dveří (jedna Dijkstra po grafu os ze všech dveří najednou – jako dnes „z nejbližšího obydlí“); vzdálenosti k místu pro vodu, lesnímu místu a rudišti po obydlích jedna Dijkstra od místa.
+- **Díl pole, čtverec sadu a vinice:** síť k napojení celku + poslední kus k jeho vstupní buňce + rovně po poli (stálá cena pole, `groundWalkLength`) ke středu dílu či čtverce; sad a vinice jako celek jako pole (paths.md, Stálé trasy, pravidlo 2). Pole s cestou k okraji (Úloha 10) – vstup je konec té cesty.
+- **Palivo a klády:** `forestWalkM` = chůze po síti k lesnímu místu (palivo se bere u okraje – jako dnes k okraji lesa); klády pro stavbu, když hromady nestačí – nejbližší dospělé stromy k lesnímu místu, chůze po síti k místu a od místa ke stromu posledním kusem (Martin 5. 12. 2026 – lesní místo i pro klády; Úloha 14). Stromy na pozemku stavby a poli (kácení při zakládání) zůstávají na místě.
+- **Lesní místo** = buňka okraje lesa (`PATH_FOREST_EDGE` půdy chůze) s nejkratším posledním kusem od sítě; posoudí se jen se změnou otisku mapy (překážky k 1. 11. a pole v lese v otisku jsou) a posune se, když je ten nejbližší okraj dál než `FOREST_PLACE.moveM` = **50 m** od místa – les ustoupil nebo zarostl; menší posun nic nedělá, aby z každého pokáceného kusu lesa nevznikala nová odbočka vedle staré (`rules-roads.ts`, odkaz na building-paths.md). Místa pro vodu, lesní místo a rudiště nemají stavbu – cesta k nim je od prvního dne plná vyšlapaná s `to`.
+- **Klíče a stav:** `VillageState.places?: VillagePlace[]` (místo pro vodu, lesní místo – id, druh, bod, den založení); rudiště bez nového stavu – klíč z `Workshop.oreSite` dílny kováře (`ore:<id obydlí>@<den výběru>`), vyčerpané ložisko klíč ztratí a jeho odbočka zarůstá. Pole, sad, vinice s cestou: `Field.roadDone?`, `Orchard.roadDone?`, `Vineyard.roadDone?` (zkouší se jednou jako stavba) a klíč `field:<id>` / `orchard:<id>` / `vineyard:<id>` drží, dokud celek stojí.
+- **Jeden otisk:** `walkDistanceKey` zmizí – pěšiny do chůze nevstupují, vzdálenosti závisejí na témž co mapa (stavby, pole, sady, vinice, cesty, místa, opevnění, mosty, překážky k 1. 11.); `walkLayoutKey` je tedy otisk mapy i vzdáleností (`WALK_VERSION` `routes-v14`). Obilné jámy dál mimo otisk (poslední kus k jámě je jen dotaz do mapy). Obsazenost (`routePlacesKey`) přepočítá jen návštěvy, nic nehledá. Za povodně druhá mapa se zavřenými brody jako dnes v den, kdy voda přijde a opadne.
+- **Scéna:** směry k síti jako 4 bity na buňku (8 směrů, buňka sítě, nedosažitelná), po řádcích okna, opakování zkrácená (RLE) a base64 – posílá se jen se změnou otisku (jako dnes `routesKey`); cíl měření ≤ 20 kB na vsích testovacího světa (dnes trasy 10–20 kB + vyšlapanost 2–10 kB). Bod mimo okno mapy (výjezd vojvody, cizí mapa) – dnešní odhad po pevných cestách a rovně.
 
 ## Global Constraints
 
 - Soubory v `packages/game/src/domain/village/paths/` jsou deterministická vrstva – jen `det-math.ts`, žádné `Math.sin/cos/atan2/hypot/log` ani `**` (hlídá ESLint); žádné `Date.now()`, `Math.random()`.
 - Hexagon: doména neimportuje use-casy ani infrastrukturu; web jen zobrazuje (server je jediná autorita).
-- Stav vsi: nové části volitelné (`Road.siteId?`, `Road.to?`, `VillageRoads.settledDay?`, `Construction.siteRoadDone?`); převod jen položkou **na konec** `VILLAGE_MIGRATIONS`, jednorázový, idempotentní, vstup nemění.
+- Stav vsi: nové části volitelné (`Road.siteId?`, `Road.to?`, `VillageRoads.settledDay?`, `Construction.siteRoadDone?`, `VillageState.places?`, `VillageState.placesKey?`, `Field/Orchard/Vineyard.roadDone?`, `VillageRoutes.visits?`); převod jen položkou **na konec** `VILLAGE_MIGRATIONS`, jednorázový, idempotentní, vstup nemění (každá úloha svou položkou – starší položku po sloučení neměnit).
 - Determinismus: výsledek nezávisí na kouscích dopočtu (zlatý otisk „vcelku i po 37 dnech“).
 - Čísla pravidel jen v `rules*.ts` s odkazem na sekci návrhu – zarůstání `ROAD_DECAY` (5 / 15 / 30 let) se nemění; vzhledová čísla stopy patří do pohledu.
-- Zlaté otisky vsi (`village-golden.test.ts` `EXPECTED_YEAR_1`, `village-golden-long.test.ts` `EXPECTED_YEAR_2/3`) se smějí přepsat jen v úlohách, které mění chování (2, 3, 4, podmíněně 8 a 9) – do 1. 1. 2027 smíme (krajina se nemění); zlaté otisky krajiny, překážek a kostry světa se měnit nesmějí; úklid (Úloha 7) otisk nemění.
+- Zlaté otisky vsi (`village-golden.test.ts` `EXPECTED_YEAR_1`, `village-golden-long.test.ts` `EXPECTED_YEAR_2/3`) se smějí přepsat jen v úlohách, které mění chování (2, 3, 4, 9, 10, 11, 13, 14, 15, 16) – do 1. 1. 2027 smíme (krajina se nemění); vždy s příčinou v komentáři testu a v těle commitu. Zlaté otisky krajiny, překážek a kostry světa se měnit nesmějí; úklid (Úloha 7), čisté funkce (Úloha 8) a scéna (Úloha 12) otisk nemění.
 - Nepřidávat pravidla, o která Martin nežádal; v dokumentech Martinova slova s datem, vlastní rozhodnutí „návrh Clauda“.
 - Komentáře a dokumenty česky, identifikátory anglicky, krátká pomlčka „–“; Conventional Commits česky s `Co-Authored-By`.
-- Před commitem `npm run typecheck`, `npm run lint`, `npm run test`, `npm run format:check`, `npm run check:docs`; u změn simulace (Úlohy 2–5, 7–9) i `npm run test:slow`; u změn pohledu a scény (Úloha 6) i `npm run test:e2e`. Měřit a pouštět e2e / pomalé testy jen, když neběží testy jiných agentů (`pgrep -f "^node .*\.bin/[v]itest"`, `pgrep -f "^node .*\.bin/[t]urbo (test|run)"`, `pgrep -f "node_modules/.bin/[p]laywright test"`).
+- Před commitem `npm run typecheck`, `npm run lint`, `npm run test`, `npm run format:check`, `npm run check:docs`; u změn simulace (Úlohy 2–5, 7, 9–11, 13–16) i `npm run test:slow`; u změn pohledu a scény (Úlohy 6, 12, 13) i `npm run test:e2e`. Měřit a pouštět e2e / pomalé testy jen, když neběží testy jiných agentů (`pgrep -f "^node .*\.bin/[v]itest"`, `pgrep -f "^node .*\.bin/[t]urbo (test|run)"`, `pgrep -f "node_modules/.bin/[p]laywright test"`).
 - Scéna: Babylon jen z konkrétních modulů, kreslí se jen při změně.
 - Výstupy příkazů ořezávat (`| tail`), z `docs/code/` číst jen potřebnou sekci (`grep -n`).
 
@@ -80,21 +104,32 @@ Rozhodnutí bez dopadu na pravidla – **návrh Clauda** (zapsat do `building-pa
 - **Stavba bez dosažitelné cesty** (za vodou bez brodu, uvnitř ohrady) – žádná cesta, žádné denní hledání znovu, žádná výjimka (Úloha 3, test `nedosažitelný vchod – bez cesty a jen jeden pokus`).
 - **Dopočet po kouscích** – cesta ke stavbě, křižovatka i stav cest stejné vcelku i po kouscích (Úloha 3, test `cesta ke stavbě vcelku i po kouscích`; zlatý otisk po 37 dnech).
 - **Zánik stavby na rameni křižovatky** – odbočka zarůstá, kmen a ostatní odbočky ne, křižovatka zůstane, dokud zarůstající rameno leží, a uzel se pak nespojí přes cizí `to` (Úloha 2, test `zbořené obydlí – zarůstá jen jeho odbočka`; Úloha 3, test `spojení v uzlu nespojí různé stavby`).
+- **Mapa posledních kusů je deterministická** – remízy, kvantované kroky, nezávislost na pořadí cest v seznamu a na kouscích dopočtu (Úloha 8, testy `remíza – nižší index`, `výsledek nezávisí na pořadí cest`; zlatý otisk po 37 dnech v Úlohách 11 a 13).
+- **Pole jako celek** – vzdálenost dílu nezávisí na stadiu dílů a napojení pole je pro všechny domy stejné (Úloha 11, test `díl pole: síť + poslední kus k poli + přes pole`).
+- **Nedosažitelné** – díl za vodou bez brodu dál `unreachable`, dům bez cesty podle Otázky 8, cíl mimo okno mapy rovně (Úlohy 8, 11, 12).
+- **Lesní místo se nehoupe** – malé ustoupení lesa místo neposune, velké jednou (Úloha 9, testy `lesní místo – malé ustoupení lesa místo neposune`, `les ustoupil o 80 m – nové místo, nová odbočka, stará zarůstá`).
+- **Scéna = simulace** – postava jde po téže síti a témže posledním kusu, délka chůze v rozvrhu z téže trasy (Úloha 12, test `legWalker: dveře → síť → poslední kus`).
 
 ---
 
 ## Struktura souborů
 
-| Soubor                                                                                                                                  | Co v něm bude                                                                                      |
-| --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `packages/game/src/domain/village/paths/building-entrances.ts` (nový)                                                                   | vchody staveb a stavenišť ze `PathVillage`, klíče stojících staveb                                 |
-| `packages/game/src/domain/village/paths/held-roads.ts` (nový)                                                                           | držené cesty – připnutí a oklešťování od volných konců                                             |
-| `packages/game/src/domain/village/paths/site-roads.ts` (nový)                                                                           | hledání osy odbočky, den cest ke stavbám, dokončení a zrušení stavby                               |
-| `packages/game/src/domain/village/paths/visits.ts` (nový, Úloha 7)                                                                      | `accrueVisits`, `withVisitsSeed` přesunuté z `wear.ts`                                             |
-| `paths/road-condition.ts`, `paths/village.ts`, `paths/roads.ts`, `paths/roads-form.ts`                                                  | stav cest z držení, sčet bez vyšlapanosti, měsíční kontrola bez vzniku a úklidu, `mergeRoadChains` |
-| `core/simulate.ts`, `core/simulate-build.ts`, `buildings/cancel-construction.ts`, `core/migrations.ts`                                  | volání dne, dokončení a zrušení stavby, převod                                                     |
-| `types/types-roads.ts`, `types/types-construction.ts`                                                                                   | nová volitelná pole, smazání `RoadWear` a spol. (Úloha 7)                                          |
-| `apps/web/lib/village-view-roads.ts`, `village-view-scene*.ts`, `scene-routes.ts`, `scene/path-renderer.ts`, `scene/landscape-scene.ts` | stopa v pohledu, pryč vyšlapanost a pěšiny dne                                                     |
+| Soubor                                                                                                                                            | Co v něm bude                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `packages/game/src/domain/village/paths/building-entrances.ts` (nový)                                                                             | vchody staveb a stavenišť ze `PathVillage`, klíče stojících staveb                                   |
+| `packages/game/src/domain/village/paths/held-roads.ts` (nový)                                                                                     | držené cesty – připnutí a oklešťování od volných konců                                               |
+| `packages/game/src/domain/village/paths/site-roads.ts` (nový)                                                                                     | hledání osy odbočky, den cest ke stavbám, dokončení a zrušení stavby                                 |
+| `packages/game/src/domain/village/paths/visits.ts` (nový, Úloha 7)                                                                                | `accrueVisits`, `withVisitsSeed` přesunuté z `wear.ts`                                               |
+| `paths/road-condition.ts`, `paths/village.ts`, `paths/roads.ts`, `paths/roads-form.ts`                                                            | stav cest z držení, sčet bez vyšlapanosti, měsíční kontrola bez vzniku a úklidu, `mergeRoadChains`   |
+| `core/simulate.ts`, `core/simulate-build.ts`, `buildings/cancel-construction.ts`, `core/migrations.ts`                                            | volání dne, dokončení a zrušení stavby, převod                                                       |
+| `types/types-roads.ts`, `types/types-construction.ts`                                                                                             | nová volitelná pole, smazání `RoadWear` a spol. (Úloha 7)                                            |
+| `apps/web/lib/village-view-roads.ts`, `village-view-scene*.ts`, `scene-routes.ts`, `scene/path-renderer.ts`, `scene/landscape-scene.ts`           | stopa v pohledu, pryč vyšlapanost a pěšiny dne                                                       |
+| `packages/game/src/domain/village/paths/last-legs.ts` (nový, Úloha 8)                                                                             | mapa posledních kusů, poslední kus cíle, napojení na osu cesty, kódování směrů pro scénu (Úloha 12)  |
+| `packages/game/src/domain/village/paths/network-walk.ts` (nový, Úloha 8)                                                                          | chůze po grafu os živých cest od dveří, vzdálenost = síť + poslední kus                              |
+| `packages/game/src/domain/village/paths/village-places.ts` (nový, Úloha 9)                                                                        | místo pro vodu, lesní místo, rudiště (hliniště) – výběr, posun, cesta, převod                        |
+| `packages/game/src/domain/village/paths/field-roads.ts` (nový, Úloha 10)                                                                          | cesta k okraji vzdáleného pole, sadu a vinice                                                        |
+| `paths/village.ts`, `paths/walking.ts`, `paths/network*.ts`, `paths/routes.ts`, `paths/route-paths.ts`, `types/types-routes.ts`, `forest/wood.ts` | vzdálenosti ze sítě (Úloha 11), pryč trasy domácností (Úloha 13), kácení přes lesní místo (Úloha 14) |
+| `apps/web/lib/scene/path-router.ts`, `scene/villager-plan-geometry.ts`, `village-view-scene*.ts`, `scene-routes.ts`                               | postavy po síti a posledním kusem (Úloha 12)                                                         |
 
 ---
 
@@ -232,6 +267,7 @@ it('zbořené obydlí – zarůstá jen jeho odbočka', () => {
   - `releaseSiteRoad(roads: VillageRoads | undefined, constructionId: number, progress: number): void` – zrušení (`dropSite`): smaže `siteId`; s odpovědí „ano“ na Otázku 3 navíc stav všech kusů `roadFullCondition × max(0,2; progress)`.
   - `mergeRoadChains` nespojí dvě cesty, které se liší v `siteId` nebo `to`.
 - Pořadí dne: `siteRoadsDay` v `afterWorkDay` těsně před `finishConstructions`.
+- Dál použijí: `villageWalkGrid` a `stepCostBetween` mapa posledních kusů (Úloha 8), `siteRoadAxis` a `formRoad` s `to` cesty k místům bez stavění a k okrajům polí (Úlohy 9, 10) – exportuj je z `paths/index.ts`.
 
 - [ ] **Step 1: Napiš padající testy**
 
@@ -280,7 +316,7 @@ it('cesta ke stavbě vcelku i po kouscích', () => {
 **Interfaces:**
 
 - Consumes: `settleVillageRoads` (Úloha 2), `refreshJunctions` (Úloha 3).
-- Produces: `roadsMonthSteps(state, day, landscape, obstacles)` – 1. den v měsíci: `settleVillageRoads` → `cutDeadRoads` (+ `mergeRoadChains`) → `abandonBlockedStretches` → `refreshJunctions`, když se cesty změnily. `routePaths(routes: readonly StoredRoute[], cellM: number): PathLine[]`. Jednorázová přestavba (`roadsMonthRun` s `rebuild`) zůstane beze změny do Úlohy 7.
+- Produces: `roadsMonthSteps(state, day, landscape, obstacles)` – 1. den v měsíci: `settleVillageRoads` → `cutDeadRoads` (+ `mergeRoadChains`) → `abandonBlockedStretches` → `refreshJunctions`, když se cesty změnily. `routePaths(routes: readonly StoredRoute[], cellM: number): PathLine[]` (dočasně – s trasami zmizí v Úloze 13). Jednorázová přestavba (`roadsMonthRun` s `rebuild`) zůstane beze změny do Úlohy 7.
 
 - [ ] **Step 1: Napiš padající test**
 
@@ -310,7 +346,7 @@ it('měsíční kontrola nezaloží cestu z chůze', () => {
 - Consumes: `villageEntrances`, `standingBuildingKeys`, `SITE_ROAD_KINDS`.
 - Produces: `withBuildingPaths(state: VillageState, landscape: Landscape): VillageState` a položka `{ id: 'building-paths', since: '2026-12-05', loadOnly: true, run }` (potřebuje krajinu – `pathVillageOf`). Kopie stavu: smaže `roads.wear`, `roads.lostRuns`, `roads.tidyKey`; `settledDay = wear.day` (bez vyšlapanosti `lastDay + 1`); živá cesta bez `to`, jejíž konec leží do `ROAD_ANCHORS.entranceM` od vchodu hotové stavby, dostane `to` (víc vchodů → nejbližší, shoda → menší klíč); stavby z `SITE_ROAD_KINDS` dostanou `siteRoadDone`. Ves bez `roads` a ves už převedená (`roads.settledDay !== undefined && !roads.wear`) → týž objekt.
 
-- [ ] **Step 1: Napiš padající testy** – `převod smaže vyšlapanost a dá cestám u vchodu klíč stavby`, `převod je idempotentní (týž objekt)`, `cesta k vodě po převodu za 5 let zaroste` (dopočet 5 × 365 dní, cesta pryč), `rozestavěná stavba po převodu cestu nedostane`; v `migrations.test.ts` poslední id `building-paths`.
+- [ ] **Step 1: Napiš padající testy** – `převod smaže vyšlapanost a dá cestám u vchodu klíč stavby`, `převod je idempotentní (týž objekt)`, `slepá cesta bez stavby po převodu za 5 let zaroste` (dopočet 5 × 365 dní, cesta pryč – ne cesta k vodě: tu od Úlohy 9 drží místo pro vodu, cesty k lesu, rudišti a vzdáleným polím převedou Úlohy 9 a 10 svými položkami), `rozestavěná stavba po převodu cestu nedostane`; v `migrations.test.ts` poslední id `building-paths`.
 - [ ] **Step 2:** testy – FAIL.
 - [ ] **Step 3: Implementuj.**
 - [ ] **Step 4:** testy – PASS; `npm run test` (`| tail -20`); `npm run test:slow` (otisky se nemění – zlatá ves převodem neprochází).
@@ -327,7 +363,7 @@ it('měsíční kontrola nezaloží cestu z chůze', () => {
 **Interfaces:**
 
 - Consumes: `Road.siteId` (Úloha 3), `routePaths(routes, cellM)` (Úloha 4).
-- Produces: `SceneRoad.fade` pro cestu se `siteId` rozestavěné stavby = všechny body krytí `max(SITE_TRACE_MIN, round(10 × done / cost) / 10)`, `SITE_TRACE_MIN = 0.2` (konstanta v `village-view-roads.ts`, jen vzhled), s blednutím ze stavu menší z obou; `routeLinesOf(scene, cellM)` bez vyšlapanosti (čáry tras síly 0 pro chodce).
+- Produces: `SceneRoad.fade` pro cestu se `siteId` rozestavěné stavby = všechny body krytí `max(SITE_TRACE_MIN, round(10 × done / cost) / 10)`, `SITE_TRACE_MIN = 0.2` (konstanta v `village-view-roads.ts`, jen vzhled), s blednutím ze stavu menší z obou; `routeLinesOf(scene, cellM)` bez vyšlapanosti (čáry tras síly 0 pro chodce) – dočasně, chodce po síti přinese Úloha 12 a trasy smaže Úloha 13.
 
 - [ ] **Step 1: Napiš padající testy** – `stopa rozestavěné stavby má krytí podle postupu` (done/cost 0,05 → 0,2; 0,46 → 0,5; hotová → bez fade), `pohled vsi neobsahuje vyšlapanost`, `známá data dotazu bez wearDay` (scene-routes, village-input).
 - [ ] **Step 2:** `npx vitest run apps/web/lib/__tests__/village-view.test.ts apps/web/lib/__tests__/scene-routes.test.ts apps/web/lib/__tests__/village-input.test.ts` – FAIL.
@@ -346,14 +382,222 @@ it('měsíční kontrola nezaloží cestu z chůze', () => {
 
 **Interfaces:**
 
-- Consumes: vše výš. Produces: nic nového – jen méně kódu.
+- Consumes: vše výš. Produces: nic nového – jen méně kódu. `paths/visits.ts` (`accrueVisits` ze `StoredRoute.visit`) dočasně – Úloha 13 ho přepne na `VillageRoutes.visits`.
 
 - [ ] **Step 1:** smaž podle Files; `npm run typecheck` vede, co ještě zbylo (`| head -40`).
 - [ ] **Step 2:** `npm run test`, `npm run test:slow` – PASS a **zlaté otisky beze změny** (jinak úklid něco změnil – najdi a vrať).
 - [ ] **Step 3:** `npm run lint`, `npm run format:check`, `npm run check:docs` – PASS; jména v `docs/code`, která zmizela, oprav nebo přesuň do historie.
 - [ ] **Step 4: Commit** `refactor(game): pryč vyšlapanost a úklid sítě` – v těle počet smazaných řádků (`git diff --stat HEAD~1 | tail -1`).
 
-### Task 8: Cesty ke kostelu, molu, lomu a mostu (jen podle odpovědi na Otázku 1)
+### Task 8: Mapa posledních kusů a chůze po síti (čisté funkce)
+
+Pravidla 6 a 7 (building-paths.md – Chůze po síti). Nic je zatím nevolá – otisky se nemění.
+
+**Files:**
+
+- Create: `packages/game/src/domain/village/paths/last-legs.ts`, `packages/game/src/domain/village/paths/network-walk.ts`, export v `paths/index.ts`
+- Test: `paths/__tests__/last-legs.test.ts`, `paths/__tests__/network-walk.test.ts`
+
+**Interfaces:**
+
+- Consumes: `villageWalkGrid`, `stepCostBetween` (Úloha 3), `roadMask` (bez opuštěných), `walkGraph([], { roads, ground })`, `roadPieceCost`, `quantizedStep`, `PathHeap`.
+- Produces:
+  - `interface LastLegMap { grid: Grid; cost: Float64Array; toward: Int8Array; attach: Int32Array }` – `cost[c]` m chůze (součet `quantizedStep`, skutečné rychlosti, bez `ROUTE_HABIT`) od buňky `c` k nejbližší buňce sítě; `toward[c]` směr 0–7 (`NEIGHBOURS_8`) k další buňce k síti, −1 buňka sítě, −2 nedosažitelná (`Infinity`); `attach[c]` buňka sítě, kam poslední kus z `c` dojde.
+  - `lastLegMap(grid: Grid, network: Uint8Array): LastLegMap` – Dijkstra ze všech buněk s `network[c] = 1` najednou (8-okolí, `stepCostBetween`; remíza → nižší index předchůdce). Mřížka jako hledání tras (`villageWalkGrid` – voda bez brodu, svah nad `CLIMB_SLOPE`, ploty, domy, překážky s `OBSTACLE_COST`). Bez sítě (`network` samé nuly) → všechny buňky −2.
+  - `interface RoadAttach { roadId: number; along: number; x: number; z: number }`, `interface LastLeg { from: number; cells: number[]; costM: number; attach: RoadAttach }`.
+  - `lastLegOf(map: LastLegMap, roads: readonly WalkRoad[], cells: readonly number[]): LastLeg | null` – cíl z víc buněk: buňka s nejmenším `cost` (remíza nižší index), buňky po `toward` až k síti, napojení = nejbližší bod osy živé cesty ke středu buňky `attach` (remíza nižší `roadId`); nedosažitelný null.
+  - `networkFrom(graph: WalkGraph, starts: readonly RoadAttach[], roads: readonly WalkRoad[]): Float64Array` – Dijkstra po grafu os z jednoho nebo víc napojení (víc dveří najednou = vzdálenost od nejbližších), kvantované jako `walkingDistances`.
+  - `walkAt(graph: WalkGraph, dist: Float64Array, attach: RoadAttach, roads: readonly WalkRoad[]): number` – vzdálenost po síti do bodu napojení (mezi dvěma uzly řetězu cesty `roadId`, po ceně kusu `roadPieceCost`).
+- Paměť: mapa v `WeakMap` podle mřížky (jen zrychlení, výsledek týž).
+
+- [ ] **Step 1: Napiš padající testy**
+
+```ts
+// last-legs.test.ts (mřížka 30×30, cena 1, síť = sloupec 5)
+it('poslední kus obejde plot a vodu bez brodu', () => {
+  /* plot mezi cílem a sítí → cesta kolem, costM > vzdušná čára */
+});
+it('svah nad 0,30 je neprůchodný', () => {});
+it('pole jako celek – napojení u nejbližšího okraje, stejné pro všechny buňky pole', () => {});
+it('remíza – nižší index', () => {});
+it('nedosažitelný cíl → null; bez sítě všechno −2', () => {});
+it('výsledek nezávisí na pořadí cest v seznamu', () => {});
+// network-walk.test.ts
+it('síť od dveří – dvoje dveře, vzdálenost od bližších', () => {});
+it('napojení uprostřed úseku – po ose, ne k uzlu', () => {});
+it('upravená cesta je rychlejší než vyšlapaná (roadPieceCost)', () => {});
+```
+
+- [ ] **Step 2:** `npx vitest run packages/game/src/domain/village/paths/__tests__/last-legs.test.ts packages/game/src/domain/village/paths/__tests__/network-walk.test.ts` – FAIL.
+- [ ] **Step 3: Implementuj** (deterministická vrstva – jen `det-math.ts`, žádné `Math.*` mimo něj).
+- [ ] **Step 4:** testy – PASS; `npm run test` (`| tail -20`) – otisky beze změny.
+- [ ] **Step 5: Docs** – `docs/code/village-roads.md`, nová sekce „Chůze po síti (building-paths.md – pravidla 6, 7)“: mapa posledních kusů, napojení, síť od dveří.
+- [ ] **Step 6: Commit** `feat(game): mapa posledních kusů a chůze po síti`.
+
+### Task 9: Místo pro vodu, lesní místo a rudiště – stavby s cestou
+
+Martin 5. 12. 2026 (building-paths.md – Rozhodnutí): rudiště u vody a místo pro vodu jsou stavby (místo pro vodu neviditelné), lesní místo u okraje lesa nejblíž vsi je neviditelná stavba a posouvá se s okrajem lesa. Kolik míst pro vodu – Otázka 6, hliniště – Otázka 7.
+
+**Files:**
+
+- Create: `paths/village-places.ts`
+- Modify: `types/types-state.ts` (`VillageState.places?`, `VillageState.placesKey?`), `paths/building-entrances.ts` (`villageEntrances`, `standingBuildingKeys` – klíče `water:<id>`, `forest:<id>`, `ore:<id obydlí>@<den>`, podle Otázky 7 `clay:<id obydlí>@<den>`), `rules/rules-roads.ts` (`FOREST_PLACE`), `core/simulate.ts` (`afterWorkDay` – `placesDay` vedle `siteRoadsDay`), `core/migrations.ts` (`village-places` na konec)
+- Test: `paths/__tests__/village-places.test.ts`, `paths/__tests__/village-places-village.test.ts`, `core/__tests__/migrations.test.ts`
+
+**Interfaces:**
+
+- Consumes: `lastLegMap`, `lastLegOf` (Úloha 8), `siteRoadAxis`, `formRoad`, `refreshJunctions`, `villageWalkGrid` (Úloha 3), držení přes `standingBuildingKeys` (Úlohy 1, 2).
+- Produces:
+  - `interface VillagePlace { id: number; kind: 'water' | 'forest'; x: number; z: number; day: number }`, `VillageState.places?: VillagePlace[]` (id = nejvyšší + 1).
+  - `FOREST_PLACE = { moveM: 50 }` (návrh Clauda – odkaz na building-paths.md).
+  - `placeSpot(map: LastLegMap, roads, ground: WalkGround, flag: number): LastLeg | null` – buňka s příznakem (`PATH_WATER_SPOT` suchý břeh, `PATH_FOREST_EDGE` okraj lesa) s nejkratším posledním kusem od sítě (`lastLegOf` nad buňkami příznaku v okně); ves bez cesty – od vchodu první stojící stavby (Otázka 2).
+  - `placesDay(state, day, landscape, obstacles): void` – jakmile ves má stojící stavbu: chybí-li místo pro vodu nebo lesní místo, založí je (`placeSpot`; počet míst pro vodu podle Otázky 6); lesní místo posoudí, jen když se `state.walkLayoutKey` liší od otisku posledního posouzení (`VillageState.placesKey?` – jinak nic nehledá), a posune ho (nové id, starý záznam pryč), je-li nový `placeSpot` dál než `FOREST_PLACE.moveM` od místa. K místu, k rudišti (`Workshop.oreSite` dílny kováře – klíč `ore:<id obydlí kováře>@<oreSite.day>`) a podle Otázky 7 k hliništi bez živé cesty do `ROAD_ANCHORS.entranceM` → `siteRoadAxis` od bodu místa k síti → `formRoad` vyšlapaná, rovnou s `to` (nic se nestaví – plná od prvního dne) → `refreshJunctions`. Nedosažitelné místo – bez cesty, zkusí se znovu až s jiným otiskem.
+  - Zánik: posunuté lesní místo, vyčerpané rudiště (`Workshop.oreSitesUsed`) a zrušené místo ve `standingBuildingKeys` nejsou → jejich odbočka zarůstá (Úloha 2, pravidlo 3).
+  - `withVillagePlaces(state: VillageState, landscape: Landscape): VillageState` + položka `{ id: 'village-places', since: '2026-12-05', loadOnly: true, run }`: místo pro vodu a lesní místo na konci živé cesty, který leží do `ROAD_ANCHORS.goalM` od suchého břehu / okraje lesa (víc takových → nejkratší poslední kus, remíza nižší id cesty), ta cesta dostane `to`; bez takové cesty místo podle `placeSpot` bez cesty (pravidlo 5 – převod cestu nedostaví); cesta končící u rudiště (hliniště) dostane jeho klíč. Ves už převedená (`places` existuje) → týž objekt.
+
+- [ ] **Step 1: Napiš padající testy** – `místo pro vodu se založí u vody nejblíž síti a vede k němu cesta s to`, `lesní místo – malé ustoupení lesa místo neposune`, `les ustoupil o 80 m – nové místo, nová odbočka, stará zarůstá`, `rudiště dostane cestu prvním dnem kopání a po vyčerpání zarůstá`, `převod – cesta k vodě dostane klíč místa a nezarůstá`, `převod je idempotentní`, `místa a cesty vcelku i po kouscích` (60 dní vcelku × po 7 dnech – JSON `places` a `roads` shodný).
+- [ ] **Step 2:** `npx vitest run packages/game/src/domain/village/paths/__tests__/village-places.test.ts packages/game/src/domain/village/paths/__tests__/village-places-village.test.ts` – FAIL.
+- [ ] **Step 3: Implementuj** podle Interfaces.
+- [ ] **Step 4:** testy – PASS; `npm run test` (`| tail -20`).
+- [ ] **Step 5: Zlaté otisky** jako Úloha 2, krok 5 – řádek „místo pro vodu, lesní místo a rudiště jsou stavby s cestou (building-paths.md – Martin 5. 12. 2026)“.
+- [ ] **Step 6: Docs** – `docs/code/village-roads.md` (sekce Chůze po síti – místa bez stavění), `docs/code/village-crafts.md` (rudiště má cestu), `docs/code/village-core.md` (tabulka převodů – `village-places`).
+- [ ] **Step 7: Commit** `feat(game): místo pro vodu, lesní místo a rudiště s cestou`.
+
+### Task 10: Cesta k okraji vzdáleného pole, sadu a vinice
+
+Martin 5. 12. 2026: „Pokud bude pole, sad či vinice dál od vsi, ať vede cesta k nejbližšímu okraji takového pole.“ Práh a okamžik vzniku – Otázka 5 (bez odpovědi doporučení: poslední kus nad 50 m, prvním dnem práce na zakládání).
+
+**Files:**
+
+- Create: `paths/field-roads.ts`
+- Modify: `types/types-land.ts` (`Field.roadDone?`, `Orchard.roadDone?`), `types/types-wine.ts` (`Vineyard.roadDone?`), `paths/building-entrances.ts` (`standingBuildingKeys` – `field:<id>`, `orchard:<id>`, `vineyard:<id>` jen u celků s `roadDone`), `rules/rules-roads.ts` (`FIELD_ROAD`), `core/simulate.ts` (`afterWorkDay` – `fieldRoadsDay` vedle `siteRoadsDay`), `core/migrations.ts` (`field-roads` na konec)
+- Test: `paths/__tests__/field-roads.test.ts`
+
+**Interfaces:**
+
+- Consumes: `lastLegMap`, `lastLegOf` (Úloha 8), `formRoad`, `refreshJunctions` (Úloha 3).
+- Produces:
+  - `FIELD_ROAD = { minM: 50 }` (Otázka 5).
+  - `fieldRoadsDay(state, day, landscape, obstacles): void` – pole (díly s `fieldId`), sad a vinice bez `roadDone`, na kterých se ten den poprvé pracovalo (zakládání dílu; sad a vinice výsadba – najdi místo, kde práce dne zakládá díl a sází): nastaví `roadDone`; `lastLegOf(map, buňky celku)` – když `costM > FIELD_ROAD.minM`, osa = buňky posledního kusu (od okraje k síti), `formRoad` vyšlapaná s `to` (`field:<id>` …), `refreshJunctions`. Bližší celek ani nedosažitelný cestu nedostane.
+  - Zrušení pole, sadu či vinice → klíč zmizí → cesta zarůstá (pravidlo 3).
+  - `withFieldRoads(state, landscape)` + položka `{ id: 'field-roads', … }`: celky s `roadDone`; živá cesta končící do `ROAD_ANCHORS.goalM` od buňky celku dostane jeho klíč (pravidlo 5 – novou cestu nedostaví).
+
+- [ ] **Step 1: Napiš padající testy** – `pole 300 m od vsi dostane cestu k nejbližšímu okraji prvním dnem zakládání`, `pole za humny (poslední kus ≤ 50 m) cestu nedostane`, `zrušené pole – cesta zarůstá`, `převod – cesta k vzdálenému poli dostane klíč`, `vcelku i po kouscích`.
+- [ ] **Step 2:** `npx vitest run packages/game/src/domain/village/paths/__tests__/field-roads.test.ts` – FAIL.
+- [ ] **Step 3: Implementuj.**
+- [ ] **Step 4:** testy – PASS; `npm run test` (`| tail -20`).
+- [ ] **Step 5: Zlaté otisky** – řádek „cesta k okraji vzdáleného pole (building-paths.md – Martin 5. 12. 2026, Otázka 5)“; `npm run test:slow`.
+- [ ] **Step 6: Docs** – `docs/code/village-roads.md`, `docs/code/village-fields.md` (zakládání pole – cesta k okraji).
+- [ ] **Step 7: Commit** `feat(game): cesta k okraji vzdáleného pole, sadu a vinice`.
+
+### Task 11: Vzdálenosti práce ze sítě cest
+
+Pravidlo 7. Trasy domácností se v této úloze ještě hledají (scéna a návštěvy je čtou), vzdálenosti už z nich nejsou; pryč je dá Úloha 13.
+
+**Files:**
+
+- Modify: `paths/village.ts` (`refreshWalkDistancesSteps`, `measureWalkDistances`, `walkDistanceKey` pryč, `walkDistancesTo`, `dwellingOrigins` → dveře), `paths/network-walk.ts` (`villageWalkNet`), `crafts/` výběr rudiště a hliniště (`OreSite.walkM` po síti), `livestock/hay.ts` (komentář – seč po síti, podpis `MeadowWalk` beze změny)
+- Test: `paths/__tests__/network-walk-village.test.ts` (nový), `paths/__tests__/routes.test.ts` (otisk vzdáleností → jeden otisk), `paths/__tests__/paths-walking.test.ts` (měření přes síť)
+
+**Interfaces:**
+
+- Consumes: Úlohy 8–10, `withFloodedRoads`, `villageFordsClosed`.
+- Produces:
+  - `villageWalkNet(state, day, landscape, obstacles, closed: boolean): VillageWalkNet | null` – v paměti podle `walkLayoutKey` + `closed`: mřížka (`villageWalkGrid`), `LastLegMap`, graf os živých cest (`walkGraph([], { roads: withFloodedRoads(…) })`), napojení dveří obydlí a rozestavěných obydlí (konec jejich cesty u vchodu; dům bez cesty podle Otázky 8 – od dveří posledním kusem k síti), `fromDoors = networkFrom(…všechny dveře)`. Bez krajiny null (kalibrace dál vzdušnou čarou).
+  - `FieldPart.walkDistanceM` = `walkAt(fromDoors, napojení pole)` + poslední kus k vstupní buňce pole (`lastLegOf` nad buňkami pole; pole s cestou k okraji – konec té cesty) + `groundWalkLength` po poli ke středu dílu; nedosažitelné → `unreachable` jako dnes. Čtverce sadu a vinice stejně (celek jako pole).
+  - `Dwelling.waterWalkM` – po síti od dveří k místu pro vodu (jedna `networkFrom` od místa pro všechna obydlí); `Dwelling.forestWalkM` – k lesnímu místu; `OreSite.walkM` – k rudišti (hliništi). Bez místa jako dnes (smaže se).
+  - `walkDistancesTo(state, day, landscape, obstacles, targets)` (seč luk) – `fromDoors` + poslední kus každého bodu z mapy (žádné hledání navíc).
+  - `walkLayoutKey` = otisk `routeMapKey` + místa (`places`, rudiště, hliniště) + opevnění (`fortLayoutKey`) + mosty + `WALK_VERSION` `routes-v14`; `walkDistanceKey` zmizí (jeden otisk – návrh Clauda).
+  - Kdy: podle Otázky 9 – bez odpovědi 1. den dalšího měsíce jako dnes (větev `valid` / `monthly`); s „hned“ se otisk počítá denně a jiný otisk přepočítá v týž den (větev `valid` / `monthly` zmizí, `routeMapKey` se počítá líně jen jednou za den). Obsazenost přepočte jen převážení (dnes `reweighRoutes`). Povodeň: v den, kdy voda přijde a opadne, vzdálenosti s `closed` jako dnes.
+
+- [ ] **Step 1: Napiš padající testy**
+
+```ts
+// network-walk-village.test.ts (ves z fixture s obydlími, cestami, polem 150 m za vsí, místem pro vodu)
+it('díl pole: síť + poslední kus k poli + přes pole', () => {});
+it('vzdálenost dílu je od nejbližších dveří a nezávisí na stadiu dílů', () => {});
+it('voda – po síti k místu pro vodu', () => {});
+it('palivo – po síti k lesnímu místu', () => {});
+it('nová cesta ke stavbě zkrátí chůzi s přepočtem (Otázka 9)', () => {});
+it('nastěhování do domu nic nepřepočítá', () => {});
+it('za povodně díl za zavřeným brodem unreachable', () => {});
+it('seč luk – walkDistancesTo po síti', () => {});
+it('vzdálenosti vcelku i po kouscích', () => {});
+```
+
+- [ ] **Step 2:** `npx vitest run packages/game/src/domain/village/paths/__tests__/network-walk-village.test.ts` – FAIL.
+- [ ] **Step 3: Implementuj** podle Interfaces; `walkingDistances` a čáry tras (`villageRouteLines`) simulace už nevolá (zůstanou pro scénu do Úloh 12–13).
+- [ ] **Step 4:** testy – PASS; `npm run test` (`| tail -20`), `npm run typecheck`.
+- [ ] **Step 5: Zlaté otisky** – řádek „vzdálenosti práce po síti cest a posledním kusem (building-paths.md – pravidla 6, 7)“; `npm run test:slow` (simulace vsi, správce – zakládání polí podle vzdáleností).
+- [ ] **Step 6: Docs** – `docs/code/village-roads.md` (Stálé trasy – Mapa tras a klíč: jeden otisk, Odhad vzdáleností – chodec po síti), `docs/code/village-core.md` (pořadí dne – přepočet chůze), `docs/code/village-fields.md` (vzdálenost dílu).
+- [ ] **Step 7: Commit** `feat(game): vzdálenosti práce po síti cest` – v těle příčina změny otisků.
+
+### Task 12: Postavy ve scéně po síti a posledním kusem
+
+Pravidlo 7 („trasy postav ve scéně se počítají ze sítě cest a posledního kusu“) a paths.md – Jedno rozhodnutí: server počítá mapu, prohlížeč jen skládá trasu.
+
+**Files:**
+
+- Modify: `paths/last-legs.ts` (`encodeLegField`, `decodeLegField`), `apps/web/lib/village-view-scene.ts` + `village-view-scene-types.ts` (`SceneVillage.walkNet`), `apps/web/lib/scene-routes.ts` (`KnownSceneData.walkNetKey` vedle `routesKey`), `apps/web/lib/village-input.ts`, `apps/web/app/game/actions/village.ts`, `apps/web/lib/scene/path-router.ts` (`legWalker` místo `routeWalker`), `apps/web/lib/scene/villager-plan-geometry.ts` (`walkRoute` – pryč `STORED_ROUTE_SLACK` a výběr uložené trasy), `apps/web/lib/scene/path-renderer.ts` (staví chodce při změně `walkNet.key` nebo `roadsKey`)
+- Test: `paths/__tests__/last-legs.test.ts` (kódování), `apps/web/lib/scene/__tests__/path-router.test.ts`, `apps/web/lib/__tests__/scene-routes.test.ts`, `apps/web/lib/__tests__/village-view.test.ts`
+
+**Interfaces:**
+
+- Server (pohled vsi): `SceneVillage.walkNet?: { key: string; window: GridWindow; cellM: number; field: string; entries: [string, number][] }` – `field` = `encodeLegField(map)` (4 bity na buňku – 8 směrů, síť, nedosažitelná; po řádcích okna, opakování zkrácená, base64), `entries` = vstupní buňka celku (`field:<id>`, `orchard:<id>`, `vineyard:<id>`) z `lastLegOf`; z mapy `villageWalkNet` (Úloha 11 – v paměti procesu webu podle otisku). Posílá se jen se změnou `walkLayoutKey` (známá data `walkNetKey` jako dnes `routesKey`).
+- Prohlížeč: `legWalker(walkNet, roads: readonly WalkRoad[], ground: () => WalkGround | null): VillagerPaths` – `route(a, b)`: z `a` (dveře – napojení konce jejich cesty; bod mimo síť – první kus po směrech z `field`) po grafu os (`walkGraph([], { roads })`, `networkFrom`) k napojení `b` a dál buňky posledního kusu obráceně (od sítě k `b`); `b` v poli, sadu, vinici přes vstupní buňku celku a dál `fieldPath` jako dnes; bod mimo okno mapy → dnešní `walkingRoute` jen po pevných cestách a rovně. `walkLength` z téže trasy, tempo jako dnes (`PATH_WALK`, nejvýš `WALK_PACE_MAX`). Krátké pohyby beze změny (paths.md – Jedno rozhodnutí).
+- Uložené trasy scéna od této úlohy nečte (`SceneVillage.routes` zůstane do Úlohy 13 jen kvůli vývojové stránce).
+
+- [ ] **Step 1: Napiš padající testy** – `kódování směrů – dekódování týž výsledek`, `legWalker: dveře → síť → poslední kus`, `cíl na poli přes vstupní buňku pole a dál přes pole`, `bod mimo okno – po cestách a rovně`, `známá data – walkNet se pošle jen se změnou otisku`.
+- [ ] **Step 2:** `npx vitest run apps/web/lib/scene/__tests__/path-router.test.ts apps/web/lib/__tests__/scene-routes.test.ts packages/game/src/domain/village/paths/__tests__/last-legs.test.ts` – FAIL.
+- [ ] **Step 3: Implementuj**; scéna nesmí kreslit mimo změnu.
+- [ ] **Step 4:** `npm run test`, `npm run typecheck`, `npm run lint` – PASS; `npm run test:e2e` (`| tail -30`). Změř velikost `walkNet.field` na vsích testovacího světa (cíl ≤ 20 kB; nad – pošli jen `entries` a poslední kusy k cílům se vstupem, zbytek krátkým pohybem, a zapiš do docs).
+- [ ] **Step 5: Ruční kontrola** – `npm run dev`, ves testovacího světa: postava jde ode dveří po cestě, z ní posledním kusem na pole, k vodě po cestě k místu pro vodu; jeden menší snímek.
+- [ ] **Step 6: Docs** – `docs/code/village-roads.md` (scéna – postavy po síti), `docs/code/web-ui.md` (doručování `walkNet`), `docs/code/scene.md`.
+- [ ] **Step 7: Commit** `feat(web): postavy chodí po síti cest a posledním kusem`.
+
+### Task 13: Pryč trasy domácností a jejich uložení
+
+Pravidlo 7 („poslední kus jednou pro každý cíl, ne pro každou domácnost“) a paths.md – Cena chůze (zvyk 1,25) a Slévání (pořadí domácností, dvě kola) – nahrazeno.
+
+**Files:**
+
+- Delete / Modify: `paths/network.ts`, `paths/network-search.ts` (`householdOrder`, `routeAllSteps`, `routeHome`, `addTrip`, `addErrand`, `ErrandTrail`, `trodden` a sleva pěšin), `paths/network-types.ts` (`GOAL_SLACK`, `ERRAND_REACH`, `ERRAND_NEAR_COST` – co nic nevolá), `paths/network-targets.ts` (skupiny cest → jen návštěvy staveb), `paths/village.ts` (`routesOf`, `reweighRoutes`, `reweighedList`, `WEIGHT_GRIDS`, `withRoutes`, `villageRouteLines`, `villagePathNetwork*`, `computeStableNetwork`), `paths/routes.ts` (řetězový kód – zůstane jen, co potřebuje `encodeLegField`), `paths/route-paths.ts`, `paths/walking.ts` (`walkGraph` bez čar pěšin, `walkingRoute` a `walkingDistances` – co nic nevolá), `paths/visits.ts` (`accrueVisits`), `rules/rules-roads.ts` (`ROUTE_HABIT`), `types/types-routes.ts` (`StoredRoute` pryč, `VillageRoutes` bez `list`, s `visits`), `application/update-village.ts` (bez `withRoutes`), `core/migrations.ts` (`walk-network` na konec), `war/patrol-steward.ts` (`villageExits`), web (`SceneVillage.routes`, `routeLinesOf`, `routeWalker`, vývojová stránka krajiny – teplotní mapa sítě z `walkNet`)
+- Test: smazat testy hledání tras a slévání (`stable-routes.test.ts`, části `routes.test.ts`, `paths-network.test.ts`, …), přepsat `abandonment` testy návštěv, test hlídek (`villageExits`)
+
+**Interfaces:**
+
+- `VillageRoutes = { day: number; key: string; placesKey?: string; visits?: [string, number][] }` – `visits` = cesty za den po klíči stavby (setiny) ze skupin s `visit` (`tripGroups` bez buněk: součet vah domácností, jejichž dveře jsou s vchodem stavby v souvislé síti nebo k ní mají konečný poslední kus); obsazenost přepočte jen `visits`. Jméno `routes` zůstane (méně změn – návrh Clauda).
+- `accrueVisits(roads: VillageRoads, visits: readonly [string, number][], days: number): void` – čísla beze změny.
+- `villageExits(state, landscape)` – zemské stezky, pak pro každý směr kraje mapy, kam se chodí k sousedům bez stezky, konec posledního kusu ke kraji (`lastLegOf` nad buňkami kraje okna na té straně). `war/patrol-steward.ts` je rozdělaná práce jiného agenta (hlídky) – sáhnout až po jejím sloučení a ověřit testem hlídek.
+- Převod `walk-network`: smaže `routes.list` a `walkDistanceKey`; `visits` dopočte první přepočet (jiná `WALK_VERSION` → přepočet hned při dalším dni). Idempotentní.
+
+- [ ] **Step 1:** smaž podle Files; `npm run typecheck` vede, co zbylo (`| head -40`).
+- [ ] **Step 2: Testy** – `návštěvy hřbitova bez tras`, `výstupy vsi bez tras`, `převod walk-network je idempotentní`; `npm run test` – PASS.
+- [ ] **Step 3: Zlaté otisky** – řádek „trasy domácností zmizely, návštěvy staveb z vah (building-paths.md – pravidlo 7)“ (mění se tvar stavu; čísla simulace jen kvůli návštěvám – jinak najdi a vrať); `npm run test:slow`, `npm run test:e2e`.
+- [ ] **Step 4:** `npm run lint`, `npm run format:check`, `npm run check:docs` – jména v `docs/code`, která zmizela, oprav nebo přesuň do historie.
+- [ ] **Step 5: Docs** – `docs/code/village-roads.md` (Stálé trasy, Trasy v paměti – co platí dál), `docs/code/village-core.md` (tabulka převodů – `walk-network`), `docs/code/web-ui.md`.
+- [ ] **Step 6: Commit** `refactor(game): pryč hledání tras domácností` – v těle počet smazaných řádků.
+
+### Task 14: Kácení a ostatní odhady chůze po síti
+
+Pravidlo 6 („kácení“ – poslední kus) a lesní místo i pro klády (Martin 5. 12. 2026).
+
+**Files:**
+
+- Modify: `paths/walking.ts` (`villageRoadWalk` → `villageNetWalk`), `forest/wood.ts` (`planWoodFrom`, `fellingsOf`), volající `Walk` (`buildings/build-intent.ts`, `application/*fortification*.ts`, `livestock/oxen.ts`, `crafts/gold-crafts.ts`, `trade/trail.ts`, `core/actions.ts` – podpis `Walk` beze změny)
+- Test: `forest/__tests__/wood.test.ts`, `paths/__tests__/network-walk-village.test.ts`
+
+**Interfaces:**
+
+- `villageNetWalk(state, day, landscape, obstacles): Walk` – z bodu na síti (dveře, staveniště s cestou) po síti, z bodu mimo síť (cena u kurzoru před umístěním) napřed kus k síti z mapy (jako Otázka 8); k cíli síť + poslední kus z mapy; bod mimo okno mapy rovně (`groundWalkLength`).
+- `planWoodFrom` – klády, které hromady nedají: nejbližší dospělé stromy k lesnímu místu (`nearestMatureTrees(…, lesní místo, …)`), vzdálenost = síť od staveniště k lesnímu místu + chůze od místa ke stromu (hledání od lesního místa do lesa jednou pro místo, v paměti podle otisku); ves bez lesního místa jako dnes.
+
+- [ ] **Step 1: Napiš padající testy** – `klády pro stavbu od lesního místa`, `cena u kurzoru – kus k síti, síť a poslední kus`, `kácení na pozemku stavby beze změny`.
+- [ ] **Step 2:** FAIL. **Step 3:** implementuj. **Step 4:** PASS; `npm run test`, `npm run test:slow` – zlaté otisky s řádkem „klády od lesního místa a odhady chůze po síti (building-paths.md – Martin 5. 12. 2026)“.
+- [ ] **Step 5: Docs** – `docs/code/village-roads.md` (Odhad vzdáleností – kdo ho volá), `docs/code/village-crafts.md` nebo `village-buildings.md` (dřevo stavby).
+- [ ] **Step 6: Commit** `feat(game): kácení a odhady chůze po síti`.
+
+### Task 15: Cesty ke kostelu, molu, lomu a mostu (Otázka 1 – rozhodnuto podle doporučení)
 
 **Files:**
 
@@ -362,13 +606,13 @@ it('měsíční kontrola nezaloží cestu z chůze', () => {
 
 **Interfaces:**
 
-- Produces: klíče `church:<id>`, `pier:<id>`, `quarry:<id>`, `bridge:<id>` ve `villageEntrances` a `standingBuildingKeys` – jen schválené druhy; vchod: kostel před středem průčelí lodi (osa lodi z `Church`), molo konec na břehu, lom bod výchozu nejblíž dvorci, most bližší konec k dvorci (`ends`).
+- Produces: klíče `church:<id>`, `pier:<id>`, `quarry:<id>`, `bridge:<id>` ve `villageEntrances` a `standingBuildingKeys` (Martin 5. 12. 2026 podle doporučení – milíř a obilné jámy ne); vchod: kostel před středem průčelí lodi (osa lodi z `Church`), molo konec na břehu, lom bod výchozu nejblíž dvorci, most bližší konec k dvorci (`ends`).
 
-- [ ] **Step 1:** padající testy – `kostel dostane cestu k průčelí`, (dále jen schválené druhy) a `spadlý most cestu nedrží`.
+- [ ] **Step 1:** padající testy – `kostel dostane cestu k průčelí`, `molo dostane cestu ke konci na břehu`, `lom dostane cestu k výchozu`, `most – cesta k bližšímu konci` a `spadlý most cestu nedrží`.
 - [ ] **Step 2:** FAIL. **Step 3:** implementuj. **Step 4:** PASS + `npm run test:slow` (otisky se mění jen, staví-li zlatá ves daný druh – pak přepsat s příčinou).
 - [ ] **Step 5: Commit** `feat(game): cesty ke kostelu a dalším stavbám`.
 
-### Task 9: Objížďka stavby přes cestu (jen podle odpovědi „ano“ na Otázku 4)
+### Task 16: Objížďka stavby přes cestu (Otázka 4 – rozhodnuto „ano“ podle doporučení)
 
 **Files:**
 
@@ -383,15 +627,16 @@ it('měsíční kontrola nezaloží cestu z chůze', () => {
 - [ ] **Step 2:** FAIL. **Step 3:** implementuj. **Step 4:** PASS + `npm run test:slow` (přepsat otisky s příčinou, pokud se změní).
 - [ ] **Step 5: Commit** `feat(game): objížďka stavby přes cestu`.
 
-### Task 10: Měření po a dokumenty
+### Task 17: Měření po a dokumenty
 
 **Files:**
 
-- Modify: `docs/design/paths.md` (pravidla 3, 4, 10, 11 a sekce Vyšlapanost a vznik cesty, Síť – kotvy, pahýly a úklid, Vchody – Cesta k vchodu, Stavba přes cestu: přesunout do `docs/design/history/` s odkazem „nahrazeno building-paths.md 5. 12. 2026“, v paths.md nechat odkaz a co platí dál – Trasy, Stálé trasy, Cena chůze, Křižovatky, Zarůstání bez provozu), `docs/design/building-paths.md` (sekce Implementace: rozhodnutí „návrh Clauda“ z tohoto plánu a odpovědi Martina; Výkon – čísla před a po), `docs/design/roads.md` (odkaz na building-paths.md tam, kde popisuje vznik cest)
+- Modify: `docs/design/paths.md` (pravidla 3, 4, 10, 11 a sekce Vyšlapanost a vznik cesty, Síť – kotvy, pahýly a úklid, Vchody – Cesta k vchodu, Stavba přes cestu: přesunout do `docs/design/history/` s odkazem „nahrazeno building-paths.md 5. 12. 2026“, v paths.md nechat odkaz a co platí dál – Trasy, Stálé trasy, Cena chůze, Křižovatky, Zarůstání bez provozu; s chůzí po síti navíc do historie pravidlo 1 „přes louku, když je výrazně rychleji“, Cena chůze – Zvyk 1,25 a Slévání, Kdy se trasy počítají a co se ukládá (uložené trasy), Jedno rozhodnutí (postavy po uložené trase), Odhad vzdáleností – napojení v nejbližším bodě a kudy chodí postavy, Pochůzky pro vodu – Kam a Cesta (místo pro vodu), Pěšiny a práce – s odkazem „nahrazeno building-paths.md – Chůze po síti, 5. 12. 2026“), `docs/design/building-paths.md` (sekce Implementace: rozhodnutí „návrh Clauda“ z tohoto plánu a odpovědi Martina na Otázky 5–10; Výkon – čísla před a po), `docs/design/roads.md` (odkaz na building-paths.md tam, kde popisuje vznik cest), `docs/design/crafts.md` (rudiště a hliniště s cestou)
 - Test: žádný nový
 
-- [ ] **Step 1: Měření po** – skript `/private/tmp/claude-503/-Users-martin-pracovni-Projects-Bohemia/fc5ddc04-bbd0-4d55-80a1-f5ea926c05e2/scratchpad/paths-perf/measure.mts` (chybí-li, napiš znovu: načtení `updateVillage` + dopočet roku vcelku bez profileru a s profilerem `node:inspector`, inkluzivní čas po jménech funkcí) na týchž výpisech vsí (`paths-perf/data/*.json` – výpis z `bohemia_play` jen čtením, `dump.ts`); v seznamu funkcí `settleVillageRoads`, `siteRoadsDay`, `roadsMonthSteps`. Jen když neběží testy jiných agentů; zapiš zátěž (`uptime`).
-- [ ] **Step 2:** zapiš čísla před a po do `building-paths.md` – Výkon.
+- [ ] **Step 1: Měření po** – skript `/private/tmp/claude-503/-Users-martin-pracovni-Projects-Bohemia/fc5ddc04-bbd0-4d55-80a1-f5ea926c05e2/scratchpad/paths-perf/measure.mts` (chybí-li, napiš znovu: načtení `updateVillage` + dopočet roku vcelku bez profileru a s profilerem `node:inspector`, inkluzivní čas po jménech funkcí) na týchž výpisech vsí (`paths-perf/data/*.json` – výpis z `bohemia_play` jen čtením, `dump.ts`); v seznamu funkcí `settleVillageRoads`, `siteRoadsDay`, `roadsMonthSteps` a za chůzi po síti `refreshWalkDistancesSteps`, `lastLegMap`, `networkFrom`, `placesDay`, `fieldRoadsDay` (místo dnešních 46 % přepočtu tras a chůze); navíc počet přepočtů chůze za rok (dnes 1. den měsíce – po Otázce 9 podle odpovědi). Jen když neběží testy jiných agentů; zapiš zátěž (`uptime`).
+- [ ] **Step 1b: Vzdálenosti před a po** – z týchž výpisů: „před“ = uložené `walkDistanceM` dílů, `waterWalkM` a `forestWalkM` obydlí (stav 5. 12. 2026), „po“ = po převodech a přepočtu; medián, p90 a největší změna (m a %) po vsích, počet dílů `unreachable` před a po; velikost pohledu `walkNet` proti dnešním `routes` + `wear` (kB). Výrazné prodloužení (p90 nad +25 %) ukázat Martinovi na příkladu domu a pole, ne opravovat potichu.
+- [ ] **Step 2:** zapiš čísla před a po do `building-paths.md` – Výkon (dopočet roku na konci; podíl úloh 2–7 a 8–14 zvlášť, jde-li změřit commit Úlohy 7 v pracovním stromu – jinak jen celkem; vzdálenosti; velikost pohledu).
 - [ ] **Step 3:** dokumenty podle Files; `npm run check:docs`, `npm run format:check`.
 - [ ] **Step 4: Commit** `docs(paths): cesty ke stavbám – výsledky a nahrazená pravidla`.
 - [ ] **Step 5 (koordinátor, po sloučení):** `npm run db:migrate` jen při změně schématu (žádná se nečeká); testovací svět znovu `npm run db:seed-test-world -- --reset` (Martin 5. 12. 2026 – building-paths.md, Pravidlo 5).
