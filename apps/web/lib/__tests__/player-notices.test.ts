@@ -106,6 +106,15 @@ describe('playerNoticeLine', () => {
     expect(noticePanel('journey-returned')).toBeNull();
   });
 
+  it('hlídka nepustila výpravu pěšky – vůdce hloučku, panel zatím žádný', () => {
+    const line = (payload: Record<string, unknown>): string =>
+      playerNoticeLine(notice({ kind: 'patrol-stopped', payload })).text;
+    expect(line({ journeyId: 'j1', leader: 'Bořivoj' })).toBe('Bořivoj neprošel přes hlídku.');
+    expect(line({ leader: 'Dobrava', female: true })).toBe('Dobrava neprošla přes hlídku.');
+    expect(line({ journeyId: 'j1' })).toBe('Výprava neprošla přes hlídku.');
+    expect(noticePanel('patrol-stopped')).toBeNull();
+  });
+
   it('x, panel války', () => {
     const alert = notice({ kind: 'foreign-army', payload: { villageId: 'v-1', name: 'Kněžice' } });
     expect(playerNoticeLine(alert).text).toBe('Cizí vojsko u vsi Kněžice!');

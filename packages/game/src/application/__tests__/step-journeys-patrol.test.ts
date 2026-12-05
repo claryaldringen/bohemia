@@ -279,3 +279,39 @@ describe('úplné uzavření vsi hlídkou (Úloha 6)', () => {
     expect(closures(s)).toEqual([]);
   });
 });
+
+describe('výprava pěšky u hlídky z registru (Úloha 11)', () => {
+  it('hlouček zaplatí cizí hlídce na cestě – mince z domova, mýto vsi hlídky', async () => {
+    const s = setup();
+    const rich: VillageState = { ...HOME_STATE, coins: 20 };
+    s.villages.records.set('lhota', { ...s.villages.records.get('lhota')!, state: rich });
+    s.villages.records.set('brod', {
+      id: 'brod',
+      settlementId: 's-brod',
+      name: 'Brod',
+      state: HOME_STATE,
+      version: 1,
+    });
+    const toll = testPatrol({
+      journeyId: 'j9',
+      homeVillageId: 'brod',
+      cell: HOME.cell,
+      feeCoins: 5,
+      pos: { x: 155, z: 5 },
+    });
+    await s.patrols.syncJourney('j9', [toll]);
+    await s.journeys.create(journey({ kind: 'go', pos: { x: 405, z: 5 } }));
+    await rounds(s.deps, LAUNCH + 1, LAUNCH + 500);
+    const tolls = s.villages.inbox.events.flatMap((e) =>
+      e.body.kind === 'toll-paid' || e.body.kind === 'toll-spent'
+        ? [{ villageId: e.villageId, body: e.body }]
+        : [],
+    );
+    expect(tolls).toEqual([
+      { villageId: 'lhota', body: { kind: 'toll-spent', key: toll.key, coins: 5 } },
+      { villageId: 'brod', body: { kind: 'toll-paid', key: 'journey:j1', coins: 5 } },
+    ]);
+    const state = (await s.journeys.checkpoint('j1'))!.state;
+    expect(state.groups[0]).toMatchObject({ pos: { x: 405, z: 5 }, arrived: true });
+  });
+});

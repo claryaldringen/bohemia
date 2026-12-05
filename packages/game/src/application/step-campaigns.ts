@@ -37,6 +37,7 @@ import type { KnowledgeRepository } from './knowledge';
 import { gistOf, recordTravelReports, type TravelReportDeps } from './world-reports';
 import type { NoticeRepository } from './notices';
 import { passageCovers, type PassageRepository } from './passages';
+import type { PatrolPoint, PatrolRepository } from './patrols';
 import type { PresenceRepository } from './presence';
 import type { SettlementRepository } from './settlements';
 import type { VassalageRepository } from './vassalages';
@@ -522,7 +523,14 @@ export type LoadedStep<S> = Omit<CampaignStep, 'state'> & {
 export type LoadingDeps = Pick<
   StepCampaignsDeps,
   'cells' | 'villages' | 'world' | 'watchers' | 'alarmOwners'
-> & { memory?: CampaignMemory<unknown> };
+> & {
+  memory?: CampaignMemory<unknown>;
+  /**
+   * Registr hlídek – svět výjezdu dá hlídky map, na které se takt ptá (`patrolsOn`; plán
+   * 2026-12-05-patrols, Úloha 11). Tažení ho nemá – hlídky nevidí (Rozhodnutí plánu 9).
+   */
+  patrols?: Pick<PatrolRepository, 'onCells'>;
+};
 
 /**
  * Dopočet s načítáním dat pro tažení i výjezd: `step` posune stav do cíle (`stepCampaign`,
@@ -566,6 +574,7 @@ export async function computeWithLoads<S extends { id: string; playerId: string 
       ? { owners: deps.memory.owners, tick: options.toTick }
       : null;
   const alarms = deps.alarmOwners ? alarmWorld(deps.alarmOwners, kept) : null;
+  const patrols = deps.patrols ? patrolWorld(deps.patrols) : null;
   const key = (c: GridCell): string => `${c.x},${c.y}`;
   const world: CampaignWorld = {
     clock: deps.world,
@@ -609,6 +618,7 @@ export async function computeWithLoads<S extends { id: string; playerId: string 
     harmless: (villageId: string): boolean => harmlessTo.get(villageId) ?? false,
     villageNameOf: (villageId: string): string | null => names.get(villageId) ?? null,
     ...(alarms ? alarms.world : {}),
+    ...(patrols ? { patrolsOn: patrols.on } : {}),
     ...(deps.memory ? { grids: deps.memory.grids } : {}),
   };
 
@@ -677,6 +687,7 @@ export async function computeWithLoads<S extends { id: string; playerId: string 
     if (!next.waiting || next.waiting.presence || round === MAX_LOADS) break;
     let loaded = await load(next.waiting.cells, next.waiting.villageIds);
     if (alarms && (await alarms.load())) loaded = true;
+    if (patrols && (await patrols.load())) loaded = true;
     if (!loaded) break;
   }
   // co takty četly (i ves, která neexistuje) – mapa nebo ves, na kterou se už neptají, vypadne
@@ -688,6 +699,37 @@ export async function computeWithLoads<S extends { id: string; playerId: string 
     ],
   });
   return result;
+}
+
+/**
+ * Hlídky map pro synchronní svět výjezdu (`CampaignWorld.patrolsOn`; plán 2026-12-05-patrols,
+ * Úloha 11): mapa, na kterou se takt ptal poprvé, vrátí null a zapamatuje se (takt čeká); `load` pak
+ * načte všechny takové mapy jedním dotazem `onCells`. Načtené hlídky platí do konce dopočtu – registr
+ * se v kole čte jednou na mapu, jen pro mapy, kde jde některý hlouček.
+ */
+function patrolWorld(port: Pick<PatrolRepository, 'onCells'>): {
+  on: (cell: GridCell) => readonly PatrolPoint[] | null;
+  load: () => Promise<boolean>;
+} {
+  const known = new Map<string, PatrolPoint[]>();
+  const asked = new Map<string, GridCell>();
+  const key = (c: GridCell): string => `${c.x},${c.y}`;
+  return {
+    on: (cell) => {
+      const points = known.get(key(cell));
+      if (points) return points;
+      asked.set(key(cell), { x: cell.x, y: cell.y });
+      return null;
+    },
+    load: async () => {
+      if (asked.size === 0) return false;
+      const cells = [...asked.values()];
+      asked.clear();
+      for (const cell of cells) known.set(key(cell), []);
+      for (const point of await port.onCells(cells)) known.get(key(point.cell))?.push(point);
+      return true;
+    },
+  };
 }
 
 /** Odpovědi portu varování pro synchronní svět tažení a jejich dočtení, když na ně takt čeká. */

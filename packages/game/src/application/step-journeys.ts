@@ -33,6 +33,7 @@ import {
   roundStart,
   type CampaignMemory,
   type CampaignOutcome,
+  type LoadingDeps,
 } from './step-campaigns';
 import type { VillageRepository } from './villages';
 
@@ -46,10 +47,11 @@ import type { VillageRepository } from './villages';
 // nevjede). Starší kontrolní bod (jedna skupina) převede `upgradeJourney`. Výprava místní mřížky
 // rodu (`localGrid` – lov odříznutého nováčka; hunting.md – Lov odříznutého nováčka) čte jen mapu
 // domovské vsi (`journeyCells`), válka na ni nesahá a znalost rodu se z ní nezapisuje – její
-// políčko není políčkem světa. Po každém uložení bodu kolo srovná registr hlídek (`syncJourney` –
-// plán 2026-12-05-patrols, Úloha 2): hlídka, která se pohnula nebo skončila, z registru hned zmizí.
-// Změní-li se tím úplné uzavření domovské vsi hlídkami, kolo to zapíše do její schránky
-// (`patrol-closure` – Úloha 6, patrols.md – Rozhodnutí plánu 10).
+// políčko není políčkem světa. Hloučky ve světě platí hlídkám na cestě (`patrolStep`) – svět dopočtu
+// jim dá hlídky map z registru (`patrolsOn` – Úloha 11). Po každém uložení bodu kolo srovná registr
+// hlídek (`syncJourney` – plán 2026-12-05-patrols, Úloha 2): hlídka, která se pohnula nebo skončila,
+// z registru hned zmizí. Změní-li se tím úplné uzavření domovské vsi hlídkami, kolo to zapíše do
+// její schránky (`patrol-closure` – Úloha 6, patrols.md – Rozhodnutí plánu 10).
 
 export interface StepJourneysDeps {
   journeys: JourneyRepository;
@@ -62,9 +64,10 @@ export interface StepJourneysDeps {
   knowledge: Pick<KnowledgeRepository, 'merge'>;
   /**
    * Registr hlídek – body stojících hlídek výjezdu po každém uložení bodu; body vsi (`ofVillage`)
-   * pro úplné uzavření domovské vsi.
+   * pro úplné uzavření domovské vsi; hlídky map, kudy jdou hloučky (`onCells` – svět dopočtu,
+   * Úloha 11).
    */
-  patrols: Pick<PatrolRepository, 'syncJourney' | 'ofVillage'>;
+  patrols: Pick<PatrolRepository, 'syncJourney' | 'ofVillage' | 'onCells'>;
   /** Zprávy rodu o mapách – znalost z výjezdu je i zpráva `travel` (plán 2026-12-04 – Úloha 6). */
   worldReports?: TravelReportDeps['worldReports'];
   worldDirectory?: TravelReportDeps['worldDirectory'];
@@ -135,7 +138,10 @@ async function stepOne(
   const cells = journeyCells(deps.cells, from);
   // body hlídek jen z posledního kroku dopočtu (stav, který se uloží)
   const last: { patrols: JourneyPatrolSpot[] | null } = { patrols: null };
-  const step = await computeWithLoads({ ...deps, cells }, start, (state, world) => {
+  // hlídky map (`patrolsOn`) jen ve světě – políčko místní mřížky není políčkem registru
+  const loading: LoadingDeps = { ...deps, cells };
+  if (local) delete loading.patrols;
+  const step = await computeWithLoads(loading, start, (state, world) => {
     const next = stepJourney(state, toTick, intents, world);
     last.patrols = next.patrols;
     return next;

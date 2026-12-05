@@ -43,6 +43,7 @@ import type {
 } from './journey-types';
 import { commandOf, upgradeJourney } from './journey-upgrade';
 import { journeyPatrolSpots } from './journey-patrol';
+import { patrolStep, stepStart } from './journey-patrol-pass';
 import { predatorDay, wildlifeOfMap } from './journey-predators';
 import { marchSpeed, type GroupPace } from './march';
 import { MARCH_FOREST, MARCH_GRID_VERSION, marchCellAt, type Pos } from './march-grid';
@@ -503,7 +504,10 @@ export function groupSetOut(s: JourneyState, g: JourneyGroup): { tick: number; p
  * skupiny, které stojí na stejném místě se shodným cílem; skupina, jejíž hloučky všechny stojí,
  * začne čekat (`arrivedTick`). Znalost map jde rodu při přechodu okrajem (mapa, kterou hlouček opouští) a po dojetí (mapa, na
  * které stojí – po rozhlédnutí). Hloučky skupiny, která pracuje s koňmi (`horseWork`), stojí –
- * rozkaz má cíl zapsaný a vyrazí po ní.
+ * rozkaz má cíl zapsaný a vyrazí po ní. Krok, který vede do dohledu hlídky (`patrolStep` –
+ * patrols.md, Rozhodnutí plánu 8), hlouček zaplatí, nebo se vrátí: venku bez mincí stojí jako po
+ * dojetí, jinak (vlastní lidé, návrat) stojí do dalšího dne (`patrolHeld`) a čekání skupiny venku
+ * běží i s ním.
  */
 function moveGroups(s: JourneyState, ctx: TickContext, out: TickOut): void {
   const speeds = new Map<number, number>();
@@ -515,9 +519,12 @@ function moveGroups(s: JourneyState, ctx: TickContext, out: TickOut): void {
     if (g.arrived || g.goal === null) continue;
     const party = parties.get(g.party)!;
     if (party.horseWork !== undefined) continue;
+    // hlouček zastavený hlídkou to zkusí znovu až další den (`patrolStep`)
+    if (g.patrolHeld === s.day) continue;
     const returning = party.phase === 'returning';
     if (!returning) settleGoal(g, s.day, ctx);
     const before = g.cell;
+    const start = stepStart(g);
     const speed = speeds.get(party.id)!;
     let step = stepMover(g, g.goal.pos, speed, s.day, ctx);
     if (step === 'stuck' && returning && retraceCrossings(g, g.goal)) {
@@ -525,6 +532,14 @@ function moveGroups(s: JourneyState, ctx: TickContext, out: TickOut): void {
     }
     // uvízlý návrat stojí, ale nedošel – výprava běží dál
     if (step === 'stuck' && returning) continue;
+    // hlídky na cestě kroku: zaplatí, nebo zůstane, kde stál (patrols.md – Rozhodnutí plánu 8)
+    const patrol = step === 'stuck' ? 'pass' : patrolStep(s, g, party, start, ctx, out);
+    if (patrol === 'held') continue;
+    if (patrol === 'stopped') {
+      g.arrived = true;
+      stopped.push(g);
+      continue;
+    }
     if (step === 'crossed') left.push(before);
     // ven vede přes okraj jen „Přes okraj“ – hlouček zastaví na mapě cíle; jinak se jde dál
     const across =
@@ -543,7 +558,10 @@ function moveGroups(s: JourneyState, ctx: TickContext, out: TickOut): void {
     mergeGroups(s, p.id, (a, b) => a.arrived && b.arrived && samePlace(a, b) && sameGoal(a, b));
   }
   for (const p of s.parties) {
-    if (p.arrivedTick === null && s.groups.every((g) => g.party !== p.id || g.arrived)) {
+    // hlouček venku zastavený hlídkou stojí – čekání běží i s ním (`patrolHeld`)
+    const stands = (g: JourneyGroup): boolean =>
+      g.arrived || (p.phase === 'out' && g.patrolHeld !== undefined);
+    if (p.arrivedTick === null && s.groups.every((g) => g.party !== p.id || stands(g))) {
       p.arrivedTick = s.tick;
     }
   }

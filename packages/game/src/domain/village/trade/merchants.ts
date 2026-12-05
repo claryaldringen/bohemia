@@ -212,6 +212,18 @@ export function tollPaid(state: VillageState, day: number, coins: number): Chron
 }
 
 /**
+ * Výprava vsi pěšky zaplatila mýto `coins` mincí hlídce (zápis schránky `toll-spent` – patrols.md,
+ * Rozhodnutí plánu 8; plán 2026-12-05-patrols – Úloha 11): mince vsi ubudou, nejvýš na 0 – výprava
+ * platila podle stavu vsi z doby placení a ves je mezitím mohla utratit (celé kusy jako `addGood`).
+ */
+export function tollSpent(state: VillageState, coins: number): ChronicleEvent[] {
+  const next = Math.max(0, (state.coins ?? 0) - coins);
+  if (next > 0) state.coins = next;
+  else delete state.coins;
+  return [];
+}
+
+/**
  * Dálková karavana se kvůli mýtu `coins` mincí otočila (zápis schránky `caravan-turned` – plán mostů,
  * Rozhodnutí plánu 5): jen počet otočených v mýtu roku a kronika `caravan-turned` za první v roce.
  */

@@ -41,7 +41,7 @@ import {
 } from '../fortification/state/refugees';
 import { markOrderReady } from '../trade/craft-orders';
 import { joinMarket } from '../trade/market';
-import { caravanMerchantsArrive, caravanTurned, tollPaid } from '../trade/merchants';
+import { caravanMerchantsArrive, caravanTurned, tollPaid, tollSpent } from '../trade/merchants';
 import { receiveStranded } from '../trade/market-people';
 import { applyMarketResult } from '../trade/market-trip';
 import { applyNearby } from '../trade/nearby';
@@ -346,6 +346,13 @@ export type VillageEventBody =
    */
   | { kind: 'patrol-closure'; closed: boolean; by: 'lord' | 'steward' }
   /**
+   * Výprava vsi pěšky zaplatila mýto hlídce `key` (`patrolKey`; patrols.md – Rozhodnutí plánu 8;
+   * plán 2026-12-05-patrols – Úloha 11; zapisuje krok výpravy `patrolStep` s `ref`
+   * `journey:<id>:<takt>:spent:<hlouček>:<klíč hlídky>`): `coins` mincí ubude, nejvýš na 0
+   * (`tollSpent`). Mince přibudou vsi hlídky zápisem `toll-paid`.
+   */
+  | { kind: 'toll-spent'; key: string; coins: number }
+  /**
    * Trh (markets.md – Rozhodnutí plánu 2, bod 6) – zprávy z odchozí schránky jiné vsi
    * (`VillageMail`): výprava přijela na trh vsi (`market-arrive` – `joinMarket`), výsledek trhu
    * pro výpravu, která se vrací domů (`market-result` – `applyMarketResult`), hotová zakázka
@@ -547,6 +554,8 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return caravanMerchantsArrive(state, day, body.key, body.foodDays, body.plague === true);
     case 'toll-paid':
       return tollPaid(state, day, body.coins);
+    case 'toll-spent':
+      return tollSpent(state, body.coins);
     case 'caravan-turned':
       return caravanTurned(state, day, body.coins);
     case 'patrol-closure':

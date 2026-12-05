@@ -16,6 +16,7 @@ import type { GridCell } from '../village/people/world-grid';
 import type { AlarmOwner, CampaignAlarm } from './alarm-types';
 import type { BattleState } from './battle';
 import type { MarchGridMemo, Pos } from './march-grid';
+import type { PatrolPoint } from './patrol-types';
 import type { KnowledgeOut, SeenCell } from './seen';
 
 // Stav tažení (war.md – Velení a příprava tažení, Pohyb; plán 2026-11-03 – Úloha 6.5). Stav je
@@ -476,6 +477,13 @@ export interface CampaignWorld {
    */
   villageNameOf?(villageId: string): string | null;
   /**
+   * Hlídky na mapě `cell` (body registru – `PatrolRepository.onCells`; plán 2026-12-05-patrols,
+   * Úloha 11): výprava pěšky se u nich rozhodne (`patrolStep`), tažení se neptá (Rozhodnutí plánu
+   * 9). `null` = svět je ještě nenačetl (takt čeká – `MissingData` s políčkem, dopočet je načte);
+   * bez dotazu žádné hlídky.
+   */
+  patrolsOn?(cell: GridCell): readonly PatrolPoint[] | null;
+  /**
    * Mřížky pochodu napříč voláními (worker) – jen zrychlení; bez ní se mřížka staví jednou na
    * volání.
    */
@@ -493,7 +501,9 @@ export type CampaignNoticeKind =
   | 'refuge-caught'
   | 'messenger-caught'
   /** Výjezd vojvody (lord-control.md – Na místě a návrat): vojvoda se vrátil domů (`stepJourney`). */
-  | 'journey-returned';
+  | 'journey-returned'
+  /** Hlídka na cestě nepustila hlouček výpravy dál (patrols.md – Rozhodnutí plánu 8; `patrolStep`). */
+  | 'patrol-stopped';
 
 /** Upozornění pro hráče z taktu tažení nebo výjezdu. */
 export interface CampaignNotice {

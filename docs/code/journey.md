@@ -545,6 +545,43 @@ U hlídek) rozhodují u hlídek při odeslání pro cestu tam i zpět podle regi
   zastavení, platba na koncích se součtem za hlídku, bez mincí, objížďka, levná mezimapa a došlé
   mince, dvě hlídky na mapě, volno).
 
+### Chůze (Úloha 11 – `domain/war/journey-patrol-pass.ts`)
+
+Výjezd vojvody a skupiny výprav pěšky rozhodují u hlídek za chůze, krok po kroku (Rozhodnutí
+plánu 8); vojsko hlídky nevidí (Rozhodnutí plánu 9).
+
+- **Svět** – `CampaignWorld.patrolsOn(cell)`: body registru na mapě; null = nenačtené – takt čeká
+  (`MissingData` s políčkem). V kole workeru `computeWithLoads` (`patrolWorld`): mapu, na kterou se
+  takt ptá poprvé, si zapamatuje a `load` načte všechny jedním `onCells` – jen mapy, kde jde
+  hlouček. Registr dostane jen výjezd (`LoadingDeps.patrols` ← `StepJourneysDeps.patrols`; výprava
+  místní mřížky bez něj), tažení ne.
+- **Krok** – `moveGroups` před krokem uloží místo (`stepStart`), po kroku (kromě `stuck`)
+  `patrolStep`: cesta kroku je úsečka od místa před krokem k místu po něm (krok za takt je pod 2 m);
+  po přechodu okrajem úsečka k okraji staré mapy (`edgeCrossing` zpět) a táž úsečka končící v místě
+  vstupu na nové. `patrolPasses` s body mapy bez hlídek vlastní výpravy (`journeyId`), výrok
+  `patrolVerdict` za domovskou ves.
+- **Placení** – hlídky, kterým hlouček ještě nezaplatil (`JourneyGroup.paidPatrols`), s poplatkem:
+  součet z mincí domovské vsi (`villageAt` dne, celé kusy, bez dnešního `JourneyState.tollSpent` –
+  stav vsi ho zná až od zápisu). Stačí-li, zaplatí všem najednou: domovu `toll-spent` (mince −,
+  nejvýš na 0 – `tollSpent` v `trade/merchants.ts`), vsi hlídky `toll-paid` (`key`
+  `journey:<id>`); `ref` `journey:<id>:<takt>:spent|paid:<hlouček>:<klíč hlídky>` (víc hloučků
+  v taktu, `ref` schránky je jedinečný napříč vsemi). `paidPatrols` drží hlídky, které cesta kroku
+  ještě potkala, a nově zaplacené – kdo z dohledu odejde a vrátí se, platí znovu.
+- **Zastavení** – výrok `blocked` (vlastní lidé bez průchodu), nebo mince nestačí: krok se vrátí
+  (`start`, úsek se spočte znovu) – hlouček stojí na posledním místě mimo dohled. Venku bez mincí
+  stojí jako po dojetí (`arrived`, po `waitDays` domů); jinak (vlastní lidé, návrat domů)
+  `JourneyGroup.patrolHeld` = den: `moveGroups` ho do konce dne přeskočí a další den zkusí krok
+  znovu; skupina venku s ním čeká (`arrivedTick` – po `waitDays` domů), vracející se nečeká. Průchod
+  `patrolHeld` smaže (skupina venku zase jde – `arrivedTick` null), rozkaz taky (`orderParty`,
+  `turnHome`, `stopRest`). Při prvním zastavení upozornění `patrol-stopped` – `journeyId`, vůdce
+  hloučku `leader` a `female` (`partyLeader`; bez vojvody skupiny bez jména); web „Bořivoj neprošel
+  přes hlídku.“ (4. pád jmen nejde odvodit – návrh Clauda).
+- **Testy** – `war/__tests__/journey-patrol-pass.test.ts` (zaplatí jednou, bez mincí zastaví mimo
+  dohled, po `waitDays` domů, vlastní lidé stojí a zkoušejí to další den, návrat nečeká a po
+  otevření dojde, hlídka téže výpravy, bez hlídek beze změny, po kouscích = vcelku),
+  `application/__tests__/step-journeys-patrol.test.ts` (hlídka z registru – zápisy obou vsí),
+  `apps/web/lib/__tests__/player-notices.test.ts`.
+
 ## Rozkazy a pohled (Úloha 5 – `application/journey-view.ts`, `journey-order.ts`)
 
 - **`orderAim`** (`journey-order.ts`) – jediné ověření rozkazu, společné pro první rozkaz

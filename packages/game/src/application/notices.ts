@@ -102,7 +102,9 @@ export type PlayerNoticeKind =
   /**
    * Tažení (`stepCampaigns`): `campaign-returned` – vojsko se vrátilo domů, payload
    * `{ campaignId, reason }` (`CampaignReturnReason`). Výjezd vojvody (`stepJourney`):
-   * `journey-returned` – vojvoda se vrátil domů, payload `{ journeyId, leader }` (jméno vojvody).
+   * `journey-returned` – vojvoda se vrátil domů, payload `{ journeyId, leader }` (jméno vojvody);
+   * `patrol-stopped` – hlídka na cestě nepustila hlouček výpravy dál, payload `{ journeyId, leader?,
+   * female? }` (vůdce hloučku; plán 2026-12-05-patrols, Úloha 11).
    */
   | CampaignNoticeKind;
 

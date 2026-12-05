@@ -68,6 +68,7 @@ export function noticePanel(kind: PlayerNoticeKind): NoticePanel | null {
     case 'christianity-known':
     // výprava (expeditions.md) – panel výpravy zatím není
     case 'journey-returned':
+    case 'patrol-stopped':
       return null;
   }
 }
@@ -236,6 +237,13 @@ function textOf(n: PlayerNotice): string {
       const leader = stringOf(n.payload.leader);
       if (!leader) return 'Výprava se vrátila.';
       return `${leader} se ${n.payload.female === true ? 'vrátila' : 'vrátil'}.`;
+    }
+    case 'patrol-stopped': {
+      // výprava pěšky u hlídky (patrols.md – Rozhodnutí plánu 8): vůdce hloučku v 1. pádě jako
+      // u návratu – 4. pád jmen („nepustila Bořivoje“) nejde spolehlivě odvodit (návrh Clauda)
+      const leader = stringOf(n.payload.leader);
+      if (!leader) return 'Výprava neprošla přes hlídku.';
+      return `${leader} ${n.payload.female === true ? 'neprošla' : 'neprošel'} přes hlídku.`;
     }
     case 'foreign-army':
       // jméno vsi se neskloňuje (2. pád jmen vsí nejde spolehlivě odvodit) – „u vsi Kněžice“

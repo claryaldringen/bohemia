@@ -1124,7 +1124,8 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
   `caravan-turned` (`caravanTurned`) jen zvýší `turned`. Kronika `toll-paid` / `caravan-turned`
   (`coins`) jen za první v herním roce. Týž zápis `toll-paid` (tělo pošty `MarketMailBody`) posílá
   z odchozí schránky výprava na trh a zásilka, které hlídce zaplatily (Výprava na trh – U hlídek;
-  vassalage.md – Zásilky, U hlídek).
+  vassalage.md – Zásilky, U hlídek), a výprava pěšky (journey.md – Hlídky, Chůze) – ta domovské
+  vsi mince ubere zápisem `toll-spent` (`tollSpent`, nejvýš na 0).
   Letošní mýto vsi (`VillageState.toll`) se v rozhraní zatím neukazuje – řádek mýta v panelu úseku
   stezky zmizel s mýtem sídla, statistiku roku převezme panel hlídky (plán 2026-12-05-patrols –
   Úloha 8). Testy `rules/__tests__/rules-merchants.test.ts`, `caravans-years.test.ts`.
@@ -1531,7 +1532,8 @@ Počasí kraje mění hodnotu zboží od 1. 11. – [village-disasters.md](villa
   - **Úklid schránky** (Úloha 10 plánu 3): když `post` snímek zapsal, smaže použité snímky vsi se
     dnem ≤ `afterDay − NEARBY_KEEP_DAYS` a se snímky i použité zprávy bez nákladu (`inbox.pruneUsed`
     – jen druhy `PRUNED_INBOX_KINDS`: `nearby`, `kin-ask`, `smith-ask`, `order-ready`, zápisy světa
-    karavan, zpráva o moru `plague-news` a uzavření vsi hlídkami `patrol-closure`; jejich `ref`
+    karavan, zpráva o moru `plague-news`, uzavření vsi hlídkami `patrol-closure` a mýto výpravy
+    pěšky `toll-spent`; jejich `ref`
     je ze dne a po dni použití se znovu nezapisuje; verzi vsi nemění – plán 3, závěrečná kontrola
     I2). `NEARBY_KEEP_DAYS` = 365 – technická mez, ne pravidlo: použitý snímek už nic nečte, ale
     řádek drží `ref` proti dalšímu zápisu téhož dne (dopočet se starším stavem vsi při souběhu webu

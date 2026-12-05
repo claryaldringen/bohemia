@@ -82,6 +82,17 @@ export interface JourneyMember {
 export interface JourneyGroup extends CampaignGroup {
   /** Skupina hráče (`JourneyParty.id`), ke které hlouček patří. */
   party: number;
+  /**
+   * Hlídky (klíče bodů registru – `patrolKey`), kterým hlouček zaplatil a z jejichž dohledu ještě
+   * neodešel (patrols.md – Rozhodnutí plánu 8; `patrolStep`) – znovu jim neplatí. Chybí – žádné.
+   */
+  paidPatrols?: string[];
+  /**
+   * Herní den, kdy hlouček naposled zastavila hlídka (`patrolStep`): stojí na posledním místě mimo
+   * dohled a další den to zkusí znovu (vlastní lidé u vlastní hlídky, návrat domů). Smaže ho
+   * průchod a nový rozkaz. Chybí – nikdo ho nedrží.
+   */
+  patrolHeld?: number;
 }
 
 /**
@@ -237,6 +248,12 @@ export interface JourneyState {
    * každé jednou za výjezd. Chybí – žádné.
    */
   plagueTo?: string[];
+  /**
+   * Mýto zaplacené hlídkám v den `day` (`patrolStep` – patrols.md, Rozhodnutí plánu 8): stav
+   * domovské vsi téhož dne ho ještě nezná (`toll-spent` platí od dne zápisu), takže se odečte od
+   * jejích mincí. Chybí – výprava nic neplatila.
+   */
+  tollSpent?: { day: number; coins: number };
 }
 
 /**

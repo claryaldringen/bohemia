@@ -624,6 +624,7 @@ function stopRest(s: JourneyState, p: JourneyParty, out: TickOut): void {
     g.route = [];
     g.leg = null;
     g.arrived = true;
+    delete g.patrolHeld;
   }
   p.phase = 'out';
   p.arrivedTick = s.tick;
@@ -671,6 +672,8 @@ export function orderParty(
   party.arrivedTick = null;
   delete party.patrol;
   delete party.bySteward;
+  // nový rozkaz platí hned i u hloučku, který zastavila hlídka (`patrolStep`)
+  for (const g of groups) delete g.patrolHeld;
 }
 
 /**
@@ -713,7 +716,11 @@ export function turnHome(s: JourneyState, party: JourneyParty): void {
   delete party.crossing;
   delete party.patrol;
   delete party.bySteward;
-  for (const g of s.groups) if (g.party === party.id) sendGroup(g, s.home);
+  for (const g of s.groups) {
+    if (g.party !== party.id) continue;
+    sendGroup(g, s.home);
+    delete g.patrolHeld;
+  }
 }
 
 /**
