@@ -18,7 +18,6 @@ export default async function HomePage(): Promise<ReactElement> {
         Feudální strategie v prohlížeči. Buduj vesnice, hradiště, tvrze a hrady, rozšiřuj rodový
         majetek a prestiž a udrž svůj rod naživu – tisíc let za jediný rok.
       </p>
-      <p className="font-serif text-xl">Spuštění 1. 1. 2027</p>
       <nav className="flex gap-3">
         {session ? (
           <Link href="/game" className={buttonClass}>
