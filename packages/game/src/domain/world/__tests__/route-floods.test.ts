@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../calendar';
 import { FLOOD } from '../../village/rules/rules-disasters';
 import { yearWeather } from '../../village/disasters/weather';
-import { floodWaitDays, routeRiverSteps, tripFloodWaits, type RouteFord } from '../route-floods';
+import { fordsOpenFrom } from '../../village/disasters/ford-closure';
+import {
+  floodWaitDays,
+  legFloodWaits,
+  routeRiverSteps,
+  tripFloodWaits,
+  type RouteFord,
+} from '../route-floods';
+import { TRAVEL_MAP_MILLI_DAYS } from '../travel-tempo';
 import { skeletonSlice } from '../skeleton/slice';
 
 // Brody na cestě výpravy mezi mapami za povodně (plán mostů, mýta a karavan – Úloha 18).
@@ -108,5 +116,52 @@ describe('floodWaitDays – čekání u zatopeného brodu', () => {
     expect(
       tripFloodWaits(ford, 2, { departDay: FLOOD_DAY - 3, thereDays: 1, stayDays: 2, backDays: 1 }),
     ).toEqual({ there: 0, back: FLOOD.standDays });
+  });
+});
+
+describe('legFloodWaits – brod v den průchodu svou mapou (plán 2026-12-05-travel-tempo – Úloha 1)', () => {
+  const S = WEATHER;
+  const flooded = FLOOD_DAY;
+  const stand = fordsOpenFrom(S, flooded) - flooded;
+
+  it('legFloodWaits – brod v den průchodu svou mapou, zpět pozpátku', () => {
+    const stages = [2500, 5000, 5000, 2500]; // brod na mapě 1 (routeMaps)
+    // tam: střed mapy 1 = D + ⌊(2500 + 2500) / 1000⌋ = D + 5; zpět: úsek 2 → D + ⌊(2500 + 5000 + 2500) / 1000⌋ = D + 10
+    expect(legFloodWaits([{ step: 1, weatherSeed: S }], { stages }, flooded - 5)).toEqual([
+      0,
+      stand,
+      0,
+      0,
+    ]);
+    expect(legFloodWaits([{ step: 1, weatherSeed: S }], { stages }, flooded - 10, true)).toEqual([
+      0,
+      0,
+      stand,
+      0,
+    ]);
+    expect(legFloodWaits(undefined, { stages }, 0)).toEqual([0, 0, 0, 0]);
+    expect(stand).toBe(FLOOD.standDays);
+  });
+
+  it('o den dřív u brodu suchou nohou', () => {
+    const stages = [2500, 5000, 5000, 2500];
+    expect(legFloodWaits([{ step: 1, weatherSeed: S }], { stages }, flooded - 6)).toEqual([
+      0, 0, 0, 0,
+    ]);
+  });
+
+  it('čekání a objížďka posunou den u dalšího brodu', () => {
+    const stages = [2500, 5000, 5000, 2500];
+    // objížďka mapy 1: střed mapy 2 = D + ⌊(2500 + 5000 + TRAVEL_MAP_MILLI_DAYS + 2500) / 1000⌋
+    const at = Math.floor((10000 + TRAVEL_MAP_MILLI_DAYS) / 1000);
+    const ford: RouteFord[] = [{ step: 2, weatherSeed: S }];
+    expect(legFloodWaits(ford, { stages, detours: [1] }, flooded - at)).toEqual([0, 0, stand, 0]);
+    expect(legFloodWaits(ford, { stages }, flooded - at)).toEqual([0, 0, 0, 0]);
+    // dva brody s touž povodní: u prvního čeká celou vodu, ke druhému dojde po opadnutí
+    const two: RouteFord[] = [
+      { step: 2, weatherSeed: S },
+      { step: 1, weatherSeed: S },
+    ];
+    expect(legFloodWaits(two, { stages }, flooded - 5)).toEqual([0, stand, 0, 0]);
   });
 });

@@ -8,11 +8,7 @@ import { isStewardOn } from '../steward/steward-state';
 import { hungerLevel, type HungerLevel } from './summary';
 import { threshingStatus } from '../fields/threshing';
 import { openTripKeys } from '../trade/market';
-import {
-  trailCrossingLengthM,
-  trailCrossingMilliDays,
-  trailFordsBridged,
-} from '../trade/trail-crossing';
+import { trailFordsBridged, villageTravelFacts } from '../trade/trail-crossing';
 import { trailExitsOf, type TrailExit } from '../trade/trail-exits';
 import type { ChronicleEvent } from '../types/types-chronicle';
 import type { DisasterState, FloodRecord } from '../types/types-disasters';
@@ -175,19 +171,21 @@ function nobleHeadOf(
   };
 }
 
-/** Fakta mapy pro karavany; ves bez stezky kostry – nic (souhrn beze změny). */
+/**
+ * Fakta mapy pro karavany a cesty mezi vsemi (`villageTravelFacts`) a most přes brody; ves bez
+ * stezky kostry – nic (souhrn beze změny).
+ */
 function caravanFactsOf(
   state: VillageState,
 ): { caravanFacts: NonNullable<VillageDigest['caravanFacts']> } | null {
-  const milliDays = trailCrossingMilliDays(state, 'walk');
-  const trailM = trailCrossingLengthM(state);
-  return milliDays === null
+  const facts = villageTravelFacts(state);
+  return facts === null
     ? null
     : {
         caravanFacts: {
-          milliDays,
+          milliDays: facts.milliDays,
           fordBridges: trailFordsBridged(state),
-          ...(trailM === null ? {} : { trailM }),
+          ...(facts.trailM === undefined ? {} : { trailM: facts.trailM }),
         },
       };
 }

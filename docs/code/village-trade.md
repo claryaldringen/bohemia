@@ -1055,7 +1055,9 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     `facts.milliDays` (`caravanMapMilliDays` – nejrychlejší ves se stezkou, jinak
     `CARAVAN_MAP_MILLI_DAYS`).
   - **Tempo a den ve vsi** (markets.md – Dálkové karavany, Tempo výprav a Den ve vsi; Martin 5. 12. 2026: „zpomal je na tempo výprav“, „ve vsi se den zdržet“): čas mapy
-    `caravanCrossingMilliDays(trailM, poměr)` (`world/caravans/route.ts`) = sdílené tempo cest mezi
+    `caravanCrossingMilliDays(trailM, poměr)` (`world/caravans/route.ts`) = přejezd mapy všech cest
+    mezi vsemi `villageCrossingMilliDays(facts)` (world.md – Tempo cest mezi vsemi; `caravanMapMilliDays`
+    ji volá s `caravanFacts`) = sdílené tempo cest mezi
     vsemi (travel.md – Pravidla 1) `travelMilliDays(lengthM, pace)` (`world/travel-tempo.ts` – délka
     ÷ (`TRAVEL.marchMetersPerSecond` 3,5 m/s × `pace`) ÷ `SECONDS_PER_GAME_DAY` ≈ 86,3 s ostrého
     světa; čísla `TRAVEL` v `world/rules-travel.ts`) s `pace` = `TRAVEL.roadPace.trodden` 1,5 ×

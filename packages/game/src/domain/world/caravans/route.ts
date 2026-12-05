@@ -1,6 +1,5 @@
 import { CARAVANS } from '../../village/rules/rules-merchants';
-import { TRAVEL } from '../rules-travel';
-import { TRAVEL_MAP_MILLI_DAYS, travelMilliDays } from '../travel-tempo';
+import { TRAVEL_MAP_MILLI_DAYS, villageCrossingMilliDays } from '../travel-tempo';
 import type { GridCell } from '../../village/people/world-grid';
 import { trailPath } from '../skeleton/trail-stops';
 import { caravanGraph, type CaravanEdge, type CaravanGateEdge, type CaravanGraph } from './graph';
@@ -14,12 +13,12 @@ import type { CaravanLeg, CaravanPlan, CaravanPoint, CaravanWorldView } from './
 
 /**
  * Tisíciny dne přejezdu mapy karavanou (markets.md – Dálkové karavany, Tempo výprav; travel.md –
- * Pravidla 1): stezka dlouhá `trailM` metrů tempem výprav po vyšlapané cestě (`travelMilliDays` ×
- * `TRAVEL.roadPace.trodden`) krát poměr času stezky vsi k vyšlapané (`trodden` – 1000 = vyšlapaná,
- * `trailCrossingMilliDays` pěšky). Celé tisíciny, nejméně 1.
+ * Pravidla 1): stezka dlouhá `trailM` metrů tempem výprav po vyšlapané cestě krát poměr času stezky
+ * vsi k vyšlapané (`trodden` – 1000 = vyšlapaná, `trailCrossingMilliDays` pěšky) – přejezd mapy
+ * pro všechny cesty mezi vsemi (`villageCrossingMilliDays`). Celé tisíciny, nejméně 1.
  */
 export function caravanCrossingMilliDays(trailM: number, trodden = 1000): number {
-  return travelMilliDays(trailM, (TRAVEL.roadPace.trodden * 1000) / trodden);
+  return villageCrossingMilliDays({ milliDays: trodden, trailM });
 }
 
 /**

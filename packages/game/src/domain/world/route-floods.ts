@@ -4,6 +4,7 @@ import type { GridCell } from '../village/people/world-grid';
 import { createSkeletonCache, type SkeletonCache } from './skeleton/drainage';
 import { perimeterPosition } from './skeleton/sites';
 import { skeletonSlice } from './skeleton/slice';
+import { stageOnMapMilliDays, type TravelLeg } from './travel-tempo';
 
 // Výpravy a zásilky mezi mapami za povodně (plán mostů, mýta a karavan – Úloha 18; Martin
 // 2. 12. 2026: „v průběhu jakýchkoliv povodní jsou brody na mapě neprůchodzí“; Martin 4. 12. 2026
@@ -124,4 +125,37 @@ export function tripFloodWaits(
   const there = floodWaitDays(fords, cells, trip.departDay, trip.thereDays);
   const backStart = trip.departDay + trip.thereDays + there + trip.stayDays;
   return { there, back: floodWaitDays(fords, cells, backStart, trip.backDays, true) };
+}
+
+/**
+ * Dny čekání u zatopených brodů před každým úsekem jedné cesty (plán 2026-12-05-travel-tempo –
+ * Návrh Clauda 5; délka = `leg.stages.length`, v pořadí cesty). Brod mapy `step` (index `routeMaps`)
+ * je tam na úseku `step`, zpět (`back`) na úseku `stages.length − 1 − step`. Den průchodu = den, kdy
+ * výprava dojde doprostřed té mapy: `startDay + ⌊(úseky před ní + objížďky + čekání + půlka pobytu
+ * na mapě) ÷ 1000⌋` – pobyt na objeté mapě je úsek + `TRAVEL_MAP_MILLI_DAYS` (návrh Clauda). Stojí-li
+ * ten den voda (`fordsOpenFrom`), výprava čeká na kraji mapy, než na ni vstoupí – čekání posune
+ * další mapy. Bez brodů samé nuly.
+ */
+export function legFloodWaits(
+  fords: readonly RouteFord[] | undefined,
+  leg: Pick<TravelLeg, 'stages' | 'detours'>,
+  startDay: number,
+  back = false,
+): number[] {
+  const n = leg.stages.length;
+  if (!fords || fords.length === 0) return new Array<number>(n).fill(0);
+  const waits: number[] = [];
+  let elapsed = 0;
+  for (let i = 0; i < n; i++) {
+    const onMap = stageOnMapMilliDays(leg, i);
+    let wait = 0;
+    for (const ford of fords) {
+      if ((back ? n - 1 - ford.step : ford.step) !== i) continue;
+      const day = startDay + Math.floor((elapsed + 1000 * wait + onMap / 2) / 1000);
+      wait += fordsOpenFrom(ford.weatherSeed, day) - day;
+    }
+    waits.push(wait);
+    elapsed += 1000 * wait + onMap;
+  }
+  return waits;
 }

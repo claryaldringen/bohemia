@@ -400,7 +400,8 @@ export {
 } from './roads/wagon-road';
 export * from './trade/trail';
 export { TRAIL_END_BAND_M, trailExitsOf, type TrailExit } from './trade/trail-exits';
-export { trailCrossingMilliDays } from './trade/trail-crossing';
+export { trailCrossingMilliDays, villageTravelFacts } from './trade/trail-crossing';
+export { boatLegDays, homeTravelStages } from './trade/travel-stages';
 export { landscapeTrailLines } from './trade/premium-route';
 export * from './trade/goods';
 // trh – ceny v mincovní míře a zápočet tržního dne (markets.md – Rozhodnutí plánu 2, body 3 a 4),

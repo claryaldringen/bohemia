@@ -71,6 +71,12 @@ export type RouteTolls =
       /** Dní objížďky na cestě tam a zpět. */
       detourThere: number;
       detourBack: number;
+      /**
+       * Objeté mapy – indexy `routeMaps` (0 = domov) v pořadí cesty, tam a zpět (plán
+       * 2026-12-05-travel-tempo – Úloha 1). Pro `TravelLeg.detours` cesty zpět přepočítá volající
+       * index na úsek `maps.length − 1 − i`.
+       */
+      detourMaps: { there: number[]; back: number[] };
     }
   | { ok: false; reason: string };
 
@@ -169,6 +175,7 @@ export function routeTolls(route: RoutePatrols, budget: RouteTollBudget): RouteT
   const paid: MapFees['fees'] = [];
   let detourThere = 0;
   let detourBack = 0;
+  const detourMaps: { there: number[]; back: number[] } = { there: [], back: [] };
   for (const map of maps) {
     if (atEnd(map)) {
       paid.push(...map.fees);
@@ -177,8 +184,10 @@ export function routeTolls(route: RoutePatrols, budget: RouteTollBudget): RouteT
       paid.push(...map.fees);
     } else if (map.leg === 'there') {
       detourThere += budget.detourDays;
+      detourMaps.there.push(map.mapIndex);
     } else {
       detourBack += budget.detourDays;
+      detourMaps.back.push(map.mapIndex);
     }
   }
   const tollPaid: RouteTollPaid[] = [];
@@ -193,5 +202,6 @@ export function routeTolls(route: RoutePatrols, budget: RouteTollBudget): RouteT
     tollPaid,
     detourThere,
     detourBack,
+    detourMaps,
   };
 }

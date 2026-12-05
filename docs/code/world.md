@@ -244,7 +244,8 @@ from, to)` – mapy cesty krokem k cíli (jako `cellsToward`) mezi domovem a cí
   přes řeku – `riverBridge` v souhrnu – brod nemá). `floodWaitDays(fords, cells, startDay, days,
 back)` – brod k-té mapy v den `startDay + ⌊(2k − 1) · days / (2 · cells)⌋` + dosavadní čekání,
   za stojící vody čeká do `fordsOpenFrom`; `tripFloodWaits` tam a zpět (village-trade.md – Výprava
-  na trh, vassalage.md – Zásilky).
+  na trh, vassalage.md – Zásilky); den průchodu podle úseků map `legFloodWaits` – Tempo cest mezi
+  vsemi níž.
 - **Místa** (`sites.ts`): `riverCrossings(slice)` – obvod 0–511 (S od západu, E od jihu, N od
   východu, W od severu), body řek ho dělí na oblouky, přechody = oblouky s bodem stezky − 1;
   `seatSlot(slice)` = `'dry'` (null), `'river'`, `'trail'`, `'ford'` (1 přechod), jinak null
@@ -644,6 +645,49 @@ Jednání v panelu Rod a vazalové.
 - `restartGame` (s `negotiations` v `DynastyDeps`) po ukončení rodu ukončí jeho otevřená jednání (`tx.openOf`).
 - Upozornění (`PlayerNoticeKind`): `negotiation-offer` / `-counter` / `-accepted` / `-rejected` / `-withdrawn` a `blocked`; payload `{ negotiationId, houseId, name }` (jen veřejné údaje, žádné id účtů); NPC rod upozornění nedostane. Texty v `apps/web/lib/player-notices.ts`, panel `house`.
 - Kronika (neutrální záznamy, žádné hodnocení): `ChronicleEvent` druhy `negotiation` (`step` offer / counter / rejected / withdrawn), `negotiation-accepted` („Ctibor se stal vazalem Bořivoje.“) a `blocked` („Bořivoj zablokoval Ctibora.“); jména jsou hlavy rodů, bez jména `Rod bez jména`. Zapisuje se do **vlastní vsi obou rodů** (`house.lord.villageId`) přes schránku **až po** úspěšné transakci (jiná tabulka); `ref` = `neg:<jednání>:<počet kol>:<krok>:<ves>`, resp. `block:<blokující>:<blokovaný>:<ms>:<ves>` – opakování je bezpečné, selhání schránky akci nevrací.
+
+## Tempo cest mezi vsemi
+
+Návrh `docs/design/travel.md` (schválil Martin 5. 12. 2026: „zpomal je na tempo výprav“), plán
+`docs/superpowers/plans/2026-12-05-travel-tempo.md`. Čisté funkce času cesty po mapách – výpravy
+na trh, zásilky, lidé ve službě a stěhování je přebírají v dalších úlohách plánu (zatím je volají
+jen karavany přes `villageCrossingMilliDays`).
+
+- **Čísla a tempo** – `TRAVEL` (`world/rules-travel.ts`), `travelMilliDays(lengthM, pace)`
+  a `TRAVEL_MAP_MILLI_DAYS` 5 167 (`world/travel-tempo.ts`; village-trade.md – Karavany kupců,
+  Tempo a den ve vsi).
+- **Fakta mapy** – `MapTravelFacts` { `milliDays`, `trailM?` } = `VillageDigest.caravanFacts` bez
+  `fordBridges`. Domovská ves je počítá ze stavu: `villageTravelFacts(state)`
+  (`village/trade/trail-crossing.ts` – `trailCrossingMilliDays(state, 'walk')`
+  a `trailCrossingLengthM`; ves bez hotové stezky null); souhrn vsi je ukládá týmž voláním
+  (`caravanFactsOf` v `core/digest.ts`).
+- **Přejezd mapy** – `villageCrossingMilliDays(facts)`: bez faktů `TRAVEL_MAP_MILLI_DAYS`, jinak
+  `travelMilliDays(trailM ?? TRAVEL.mapCrossM, roadPace.trodden × 1000 ÷ milliDays)` – jedno
+  zaokrouhlení; `caravanCrossingMilliDays` (`world/caravans/route.ts`) a `caravanMapMilliDays`
+  (`application/step-caravans.ts`) ji volají, karavany se nezměnily.
+- **Úseky** – `travelStages(crossings)`: první (domovská) a poslední (cílová) mapa polovinou
+  přejezdu (dvorec je uprostřed), mapy mezi nimi celé, cesta uvnitř mapy jednou polovinou, každý
+  úsek nejméně 1 (Návrh Clauda 1). `homeTravelStages(state, crossings)`
+  (`village/trade/travel-stages.ts`) – domovská mapa ze stezky vsi, `crossings` další mapy cesty.
+- **Noha a dny** – `TravelLeg` { `stages`, `waitDays?` (dny čekání před úsekem), `detours?`
+  (indexy úseků s objížďkou, každý + `TRAVEL_MAP_MILLI_DAYS`) }; `stageOnMapMilliDays(leg, i)` –
+  pobyt na mapě úseku bez čekání (úsek + objížďka); `travelLegMilliDays(leg)`,
+  `travelLegDays(leg)` – ⌈tisíciny ÷ 1000⌉, nejméně den (Návrh Clauda 3).
+- **Okna map** – `travelWindows(startMilli, leg)` → `TravelWindow` { `enter`, `exit`,
+  `waitFrom?`, `detour?` } v absolutních tisícinách dne; okna navazují, konec posledního =
+  `startMilli + travelLegMilliDays(leg)`.
+- **Člun** – `boatLegDays(riverCells, mps)` (`travel-stages.ts`): chůze přes mapy řeky
+  (`TRAVEL_MAP_MILLI_DAYS` na mapu) v metrech `TEAM_TRAVEL.speedMps` ÷ rychlost člunu, nahoru na
+  dny, nejméně 1 (Návrh Clauda 4) – jedno místo pro výpravu i zásilku.
+- **Brody v den průchodu** – `legFloodWaits(fords, leg, startDay, back)` (`world/route-floods.ts`):
+  čekání před každým úsekem; brod mapy `step` (index `routeMaps`) je tam na úseku `step`, zpět na
+  `stages.length − 1 − step`; den průchodu = `startDay` + ⌊(úseky, objížďky a čekání před mapou +
+  půlka pobytu na mapě) ÷ 1000⌋, pobyt na objeté mapě je úsek + `TRAVEL_MAP_MILLI_DAYS` (návrh
+  Clauda); za vody čeká na kraji mapy do `fordsOpenFrom` (Návrh Clauda 5). `floodWaitDays`
+  a `tripFloodWaits` zůstávají do Úlohy 4 plánu.
+- **Objeté mapy** – `routeTolls` (`war/patrol-route.ts`) vrací i `detourMaps` { `there`, `back` }
+  – indexy `routeMaps` objetých mezimap v pořadí cesty; pro `TravelLeg.detours` cesty zpět
+  přepočte volající index na `maps.length − 1 − i`.
 
 ## Popis světa
 

@@ -24,3 +24,106 @@ export function travelMilliDays(lengthM: number, pace: number): number {
  * – ≈ 5,2 dne; mapa, o jejíž cestě se nic neví.
  */
 export const TRAVEL_MAP_MILLI_DAYS = travelMilliDays(TRAVEL.mapCrossM, TRAVEL.roadPace.trodden);
+
+// Čas cesty po mapách (travel.md – Pravidla 1; plán 2026-12-05-travel-tempo – Návrh Clauda 1–3):
+// přejezd mapy z faktů jejího souhrnu, cesta = úseky map (domov a cíl polovinou – dvorec je
+// uprostřed, mapy mezi nimi celé), dny nahoru na celé a okna map v tisícinách dne.
+
+/** Fakta mapy pro čas cesty – tvar `VillageDigest.caravanFacts` bez `fordBridges`. */
+export interface MapTravelFacts {
+  /** Čas stezky kostry přes mapu pěšky k vyšlapané v tisícinách (1000 = vyšlapaná). */
+  readonly milliDays: number;
+  /** Délka stezky kostry přes mapu (m); chybí – typická `TRAVEL.mapCrossM`. */
+  readonly trailM?: number;
+}
+
+/**
+ * Tisíciny dne přejezdu mapy (travel.md – Pravidla 1): stezka `trailM` (bez ní typická
+ * `TRAVEL.mapCrossM`) tempem výprav po vyšlapané cestě krát poměr času stezky vsi k vyšlapané
+ * (`milliDays`) – týž výpočet jako karavana (`caravanCrossingMilliDays` volá tuto funkci). Bez faktů
+ * (mapa bez sídla, ves bez stezky kostry) vyšlapaná stezka typické délky – `TRAVEL_MAP_MILLI_DAYS`.
+ */
+export function villageCrossingMilliDays(facts: MapTravelFacts | null | undefined): number {
+  if (!facts) return TRAVEL_MAP_MILLI_DAYS;
+  return travelMilliDays(
+    facts.trailM ?? TRAVEL.mapCrossM,
+    (TRAVEL.roadPace.trodden * 1000) / facts.milliDays,
+  );
+}
+
+/**
+ * Úseky cesty v tisícinách dne z přejezdů map `crossings` v pořadí cesty (Návrh Clauda 1): první
+ * (domovská) a poslední (cílová) mapa polovinou přejezdu – od dvorce ke kraji –, mapy mezi nimi
+ * celé; cesta uvnitř jedné mapy jednou polovinou. Každý úsek nejméně tisícina.
+ */
+export function travelStages(crossings: readonly number[]): number[] {
+  const last = crossings.length - 1;
+  return crossings.map((c, i) => Math.max(1, i === 0 || i === last ? Math.round(c / 2) : c));
+}
+
+/** Jedna cesta (noha tam, nebo zpět) po úsecích map. */
+export interface TravelLeg {
+  /** Úseky map v pořadí cesty (tisíciny dne – `travelStages`). */
+  readonly stages: readonly number[];
+  /** Dny čekání na kraji mapy před úsekem `i` (zatopený brod – `legFloodWaits`). */
+  readonly waitDays?: readonly number[];
+  /** Indexy úseků v pořadí cesty, které výprava objede (mýto hlídky) – každý + `TRAVEL_MAP_MILLI_DAYS`. */
+  readonly detours?: readonly number[];
+}
+
+/** Tisíciny dne pobytu na mapě úseku `i` bez čekání – úsek a objížďka (+ `TRAVEL_MAP_MILLI_DAYS`). */
+export function stageOnMapMilliDays(leg: Pick<TravelLeg, 'stages' | 'detours'>, i: number): number {
+  let detours = 0;
+  for (const d of leg.detours ?? []) if (d === i) detours++;
+  return (leg.stages[i] ?? 0) + detours * TRAVEL_MAP_MILLI_DAYS;
+}
+
+/** Tisíciny dne cesty – úseky, objížďky a čekání. */
+export function travelLegMilliDays(leg: TravelLeg): number {
+  let total = 0;
+  for (let i = 0; i < leg.stages.length; i++) {
+    total += 1000 * (leg.waitDays?.[i] ?? 0) + stageOnMapMilliDays(leg, i);
+  }
+  return total;
+}
+
+/** Dny cesty (Návrh Clauda 3): tisíciny nahoru na celé dny, nejméně 1. */
+export function travelLegDays(leg: TravelLeg): number {
+  return Math.max(1, Math.ceil(travelLegMilliDays(leg) / 1000 - 1e-9));
+}
+
+/** Kdy je cesta na mapě úseku – absolutní tisíciny dne. */
+export interface TravelWindow {
+  /** Vstup na mapu (po čekání). */
+  readonly enter: number;
+  /** Odchod z mapy (s objížďkou). */
+  readonly exit: number;
+  /** Začátek čekání na kraji mapy – jen když výprava čeká. */
+  readonly waitFrom?: number;
+  /** Výprava mapu objíždí. */
+  readonly detour?: true;
+}
+
+/**
+ * Okna map cesty od `startMilli` (absolutní tisíciny dne): každý úsek začíná, kde skončil předchozí;
+ * čekání před úsekem posune vstup (`waitFrom` – od kdy čeká), objížďka prodlouží pobyt na mapě. Konec
+ * posledního okna = `startMilli + travelLegMilliDays(leg)`.
+ */
+export function travelWindows(startMilli: number, leg: TravelLeg): TravelWindow[] {
+  const out: TravelWindow[] = [];
+  let at = startMilli;
+  for (let i = 0; i < leg.stages.length; i++) {
+    const wait = leg.waitDays?.[i] ?? 0;
+    const enter = at + 1000 * wait;
+    const onMap = stageOnMapMilliDays(leg, i);
+    const exit = enter + onMap;
+    out.push({
+      ...(wait > 0 ? { waitFrom: at } : {}),
+      enter,
+      exit,
+      ...(onMap > leg.stages[i]! ? { detour: true as const } : {}),
+    });
+    at = exit;
+  }
+  return out;
+}

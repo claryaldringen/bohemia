@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { caravanCrossingMilliDays } from '../caravans/route';
+import {
+  TRAVEL_MAP_MILLI_DAYS,
+  travelLegDays,
+  travelLegMilliDays,
+  travelStages,
+  travelWindows,
+  villageCrossingMilliDays,
+} from '../travel-tempo';
+
+// Čas cesty po mapách (travel.md – Pravidla 1; plán 2026-12-05-travel-tempo – Úloha 1, Návrh
+// Clauda 1–3): přejezd mapy z faktů, úseky domov – mapy mezi – cíl, dny nahoru a okna map.
+
+describe('travelStages', () => {
+  it('travelStages – domov a cíl polovinou, mapy mezi celé', () => {
+    expect(travelStages([5000, 4000, 6000])).toEqual([2500, 4000, 3000]);
+    expect(travelStages([5000, 3001])).toEqual([2500, 1501]);
+    expect(travelStages([5000])).toEqual([2500]);
+    expect(travelStages([])).toEqual([]);
+  });
+
+  it('travelStages – nejméně tisícina', () => expect(travelStages([1, 1])).toEqual([1, 1]));
+});
+
+describe('travelLegDays', () => {
+  it('travelLegDays – nahoru na celé dny, čekání a objížďka', () => {
+    expect(travelLegDays({ stages: [2500, 1500] })).toBe(4);
+    expect(travelLegDays({ stages: [2500, 1501] })).toBe(5);
+    expect(travelLegDays({ stages: [1] })).toBe(1);
+    expect(travelLegDays({ stages: [2500, 1500], waitDays: [0, 2] })).toBe(6);
+    expect(travelLegDays({ stages: [2500, 4000, 2500], detours: [1] })).toBe(
+      Math.ceil((9000 + TRAVEL_MAP_MILLI_DAYS) / 1000),
+    );
+  });
+
+  it('prázdná noha je aspoň den', () => {
+    expect(travelLegMilliDays({ stages: [] })).toBe(0);
+    expect(travelLegDays({ stages: [] })).toBe(1);
+  });
+});
+
+describe('travelWindows', () => {
+  it('okna s čekáním a objížďkou navazují', () => {
+    const leg = { stages: [2500, 4000, 1500], waitDays: [0, 0, 2], detours: [1] };
+    const w = travelWindows(7000, leg);
+    expect(w[0]).toEqual({ enter: 7000, exit: 9500 });
+    expect(w[1]).toEqual({ enter: 9500, exit: 13500 + TRAVEL_MAP_MILLI_DAYS, detour: true });
+    expect(w[2]).toEqual({
+      waitFrom: w[1]!.exit,
+      enter: w[1]!.exit + 2000,
+      exit: w[1]!.exit + 3500,
+    });
+    expect(w[2]!.exit).toBe(7000 + travelLegMilliDays(leg));
+  });
+});
+
+describe('villageCrossingMilliDays', () => {
+  it('villageCrossingMilliDays – bez faktů typická mapa, jinak jako karavana', () => {
+    expect(villageCrossingMilliDays(null)).toBe(TRAVEL_MAP_MILLI_DAYS);
+    expect(villageCrossingMilliDays(undefined)).toBe(TRAVEL_MAP_MILLI_DAYS);
+    expect(villageCrossingMilliDays({ milliDays: 1000 })).toBe(TRAVEL_MAP_MILLI_DAYS);
+    for (const f of [
+      { milliDays: 800, trailM: 2000 },
+      { milliDays: 1300, trailM: 3100 },
+    ]) {
+      expect(villageCrossingMilliDays(f)).toBe(caravanCrossingMilliDays(f.trailM, f.milliDays));
+    }
+  });
+});

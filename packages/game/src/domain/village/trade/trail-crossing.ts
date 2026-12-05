@@ -12,6 +12,7 @@ import { hitAlongRoad } from '../paths/roads-form';
 import { pointInPolygon } from '../placement/polygon';
 import { roadBridged } from '../types/types-roads';
 import type { Road, RoadGrade, VillageState } from '../types';
+import type { MapTravelFacts } from '../../world/travel-tempo';
 
 /** Tisícin dne na vyšlapané cestě (celý den na políčko). */
 const MILLI = 1000;
@@ -85,6 +86,21 @@ export function trailCrossingLengthM(state: Pick<VillageState, 'trails'>): numbe
   if (built.length === 0) return null;
   const sum = built.reduce((total, t) => total + t.lengthM, 0);
   return Math.round((2 * sum) / built.length);
+}
+
+/**
+ * Fakta domovské mapy vsi pro čas cesty (travel.md – Pravidla 1; plán 2026-12-05-travel-tempo –
+ * Úloha 1): čas stezky kostry pěšky k vyšlapané (`trailCrossingMilliDays` – `walk`) a délka stezky
+ * přes mapu (`trailCrossingLengthM`). Ves bez hotové stezky kostry null – přejezd mapy pak
+ * typický (`villageCrossingMilliDays`). Totéž nese souhrn vsi v `caravanFacts`.
+ */
+export function villageTravelFacts(
+  state: Pick<VillageState, 'trails' | 'roads'>,
+): MapTravelFacts | null {
+  const milliDays = trailCrossingMilliDays(state, 'walk');
+  if (milliDays === null) return null;
+  const trailM = trailCrossingLengthM(state);
+  return trailM === null ? { milliDays } : { milliDays, trailM };
 }
 
 /**

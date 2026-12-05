@@ -16,7 +16,6 @@ import { caravanMapPath, patrolPasses, patrolVerdict } from '../domain/war';
 import {
   CARAVAN_MAP_MILLI_DAYS,
   CARAVAN_STOP_MILLI_DAYS,
-  caravanCrossingMilliDays,
   caravanDepartures,
   caravanFordOpenFrom,
   caravanGraph,
@@ -37,7 +36,7 @@ import {
   type CaravanWorldView,
   type CellReport,
   type CellSnapshot,
-  TRAVEL,
+  villageCrossingMilliDays,
 } from '../domain/world';
 import type {
   CaravanMapRow,
@@ -142,20 +141,13 @@ interface MapInfo {
 
 /**
  * Čas přejezdu mapy se sídlem v tisícinách dne (Rozhodnutí plánu 2; markets.md – Dálkové karavany,
- * Tempo výprav): nejrychlejší živá ves se stezkou kostry (`caravanFacts` – délka stezky `trailM`,
- * bez ní typická `TRAVEL.mapCrossM`, a poměr k vyšlapané – `caravanCrossingMilliDays`); bez ní
- * vyšlapaná stezka typické délky (`CARAVAN_MAP_MILLI_DAYS`).
+ * Tempo výprav): nejrychlejší živá ves se stezkou kostry (`caravanFacts` – přejezd mapy
+ * `villageCrossingMilliDays`, týž výpočet pro všechny cesty mezi vsemi); bez ní vyšlapaná stezka
+ * typické délky (`CARAVAN_MAP_MILLI_DAYS`).
  */
 export function caravanMapMilliDays(row: CaravanMapRow): number {
   const onTrail = row.villages.flatMap((v) =>
-    !v.asleep && v.caravanFacts
-      ? [
-          caravanCrossingMilliDays(
-            v.caravanFacts.trailM ?? TRAVEL.mapCrossM,
-            v.caravanFacts.milliDays,
-          ),
-        ]
-      : [],
+    !v.asleep && v.caravanFacts ? [villageCrossingMilliDays(v.caravanFacts)] : [],
   );
   return onTrail.length === 0 ? CARAVAN_MAP_MILLI_DAYS : Math.min(...onTrail);
 }
