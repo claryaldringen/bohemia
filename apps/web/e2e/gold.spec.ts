@@ -67,8 +67,12 @@ test('dílny zlata – zámky rýžovníka a mincovny, šperkař dostupný', asy
   // mincovna: svět e2e začíná v roce 500, ves ji ještě nezná (discoveries.md)
   await expect(minter).toBeDisabled();
   await minter.hover({ force: true });
+  // „Zatím neznámé“ mají i mosty (bridges.md) – hledáme jen v popisku mincovny
   await expect(
-    page.getByTestId('build-blocked').filter({ hasText: /^Zatím neznámé$/ }),
+    page
+      .getByRole('tooltip', { name: /^Mincovna/ })
+      .getByTestId('build-blocked')
+      .filter({ hasText: /^Zatím neznámé$/ }),
   ).toBeVisible();
   await page.mouse.move(640, 360);
 

@@ -152,9 +152,12 @@ test('kupci u stezky – den příjezdu, upozornění a objednávka zbroje', asy
   const spots = villageSpots(s.landscape);
   await found(page, spots.dwelling);
   await twoHouseholds(s, spots.dwelling);
-  // ves u stezky, kam kupci přijedou za 12 dní, s mincemi a zbrojí
+  // ves u stezky, kam kupci přijedou za 12 dní, s mincemi a zbrojí – ves ještě před převodem na
+  // karavany (`merchantsFromInbox` daleko v budoucnu), jinak kupci jezdí jen ze schránky a den
+  // příjezdu ves předem nezná (markets.md – Mýto a cesty karavan)
   await changeVillageState(s.settlementId, (st) => ({
     ...st,
+    merchantsFromInbox: st.lastDay + 100_000,
     coins: 50,
     arms: { swords: 2, helmets: 1 },
     merchantStops: [stopWithVisit(st.lastDay, st.lastDay + 12)],
