@@ -7,6 +7,7 @@ import type { Person, VillageState } from '../domain/village/types';
 import { moveHuntAway, reserveBeaters } from '../domain/village/wildlife/hunt';
 import { sendAway } from '../domain/vassalage';
 import {
+  cleanPatrolSettings,
   continuationsOf,
   expeditionRecruit,
   huntRecruit,
@@ -23,6 +24,7 @@ import {
   strikeRefusal,
   tickOfMs,
   upgradeJourney,
+  validPatrolSettings,
   type CampaignMap,
   type CampaignPlace,
   type CampaignVillage,
@@ -33,6 +35,7 @@ import {
   type JourneyRecruit,
   type JourneyState,
   type MarchGrid,
+  type PatrolSettings,
   type Pos,
 } from '../domain/war';
 import { recruitMember } from '../domain/war/journey-parties';
@@ -62,14 +65,16 @@ import type { VillageRepository } from './villages';
 // a se značkou lovu a ves zaplatí jeden den jejich práce jako honců.
 
 /**
- * Příkaz hráče vybraným lidem: rozkaz (Jdi sem, Přes okraj, Domů), Osedlat, Sesednout a útok na
- * vyhnané zvíře lovu (`strike`).
+ * Příkaz hráče vybraným lidem: rozkaz (Jdi sem, Přes okraj, Domů), Osedlat, Sesednout, útok na
+ * vyhnané zvíře lovu (`strike`) a nastavení hlídání (`patrol` – jen členům výpravy, null smaže;
+ * patrols.md, plán 2026-12-05-patrols – Úloha 1).
  */
 export type ExpeditionCommand =
   | { kind: 'order'; order: JourneyOrder }
   | { kind: 'saddle' }
   | { kind: 'dismount' }
-  | { kind: 'strike' };
+  | { kind: 'strike' }
+  | { kind: 'patrol'; settings: PatrolSettings | null };
 
 /**
  * Proč příkaz nejde: důvod člověka (`ExpeditionPersonRefusal`; na zvíře i žena – `woman` – nikdo
@@ -402,9 +407,9 @@ function commandable(s: JourneyState): Map<number, JourneyMember> {
 }
 
 /**
- * Kdo příkaz dostane: rozkaz a útok na zvíře – všichni; Osedlat – členové skupin, které s koňmi
- * nepracují, a ze vsi jen jezdci (návrh Clauda – ostatní pracují dál, přidá je až rozkaz);
- * Sesednout – jen členové skupin bez práce s koňmi (lidé ze vsi na koni nesedí). Skupina s prací
+ * Kdo příkaz dostane: rozkaz, útok na zvíře a hlídání – všichni (hlídání s lidmi ze vsi pak
+ * odmítne `verify`); Osedlat – členové skupin, které s koňmi nepracují, a ze vsi jen jezdci (návrh
+ * Clauda – ostatní pracují dál, přidá je až rozkaz); Sesednout – jen členové skupin bez práce s koňmi (lidé ze vsi na koni nesedí). Skupina s prací
  * s koňmi Osedlat ani Sesednout nevidí (`journey-parties.ts`).
  */
 function chooseFor(
@@ -412,7 +417,7 @@ function chooseFor(
   split: Chosen,
   journey: JourneyState | null,
 ): Chosen {
-  if (command.kind === 'order' || command.kind === 'strike') {
+  if (command.kind === 'order' || command.kind === 'strike' || command.kind === 'patrol') {
     return { members: split.members, recruits: split.recruits };
   }
   const busy = new Set(journey?.parties.filter((p) => p.horseWork).map((p) => p.id) ?? []);
@@ -426,7 +431,8 @@ function chooseFor(
  * Ověření příkazu (null = jde): s rekruty napřed cizí vojsko na mapě vsi (`activeAgainst` →
  * `village-attacked`); rozkaz přes `orderAim` z hloučku vůdce výběru (rekruti stojí doma) –
  * `go.cell` musí být políčko někoho z výběru; Osedlat a Sesednout podle koní; útok na zvíře ověřil
- * už výběr (`no-quarry`, důvody lidí).
+ * už výběr (`no-quarry`, důvody lidí); hlídání jen členům výpravy (s lidmi ze vsi – `nobody`; dojde
+ * sem jen `musterExpedition`, `commandParty` vrátí napřed `recruits`) a s platným nastavením.
  */
 async function verify(
   deps: ExpeditionDeps,
@@ -449,6 +455,11 @@ async function verify(
       return chosen.members.some((m) => m.horse === 'ridden') ? null : 'nobody';
     case 'strike':
       return null;
+    case 'patrol': {
+      const { settings } = input.command;
+      const valid = settings === null || validPatrolSettings(settings);
+      return chosen.recruits.length === 0 && valid ? null : 'nobody';
+    }
     default:
       // typy druh vyčerpaly, za běhu přijde cokoli od klienta
       input.command satisfies never;
@@ -691,6 +702,10 @@ function bodyOf(
       return { kind: 'dismount', people };
     case 'strike':
       return { kind: 'strike', people, ...fresh };
+    case 'patrol': {
+      const { settings } = command;
+      return { kind: 'patrol', people, settings: settings && cleanPatrolSettings(settings) };
+    }
   }
 }
 

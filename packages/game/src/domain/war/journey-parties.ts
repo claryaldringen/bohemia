@@ -19,6 +19,7 @@ import type {
   JourneyState,
 } from './journey-types';
 import { sendGroup } from './movement';
+import { cleanPatrolSettings, patrolBlocks, validPatrolSettings } from './patrol-types';
 import { WAR } from './rules-war';
 import { edgeCrossing } from './world-route';
 
@@ -52,10 +53,11 @@ function leads(a: JourneyMember, b: JourneyMember): boolean {
 /**
  * Příkaz v taktu (`stepJourney` ho volá pro každý záměr v pořadí `seq`): rozkaz lidem (`order`),
  * odvolání domů (`recall`), Osedlat (`saddle`), Sesednout (`dismount`), lov vsi (`hunt` –
- * `startHunt`, honci vyjdou v tomto taktu; běží-li jiný lov, nic) a útok na zvíře (`strike`).
- * Rozkazy hráče platí jen pro skupiny bez `leaderless`, `recall` pro všechny. `ctx` je svět taktu
- * pro příkazy, které čtou ves (koně a vesničan); `out` dostane znalost map hloučků, které příkaz
- * zastavil (zastavení je dojetí), a události do vsi (`journey-horse`, `hunt-leave`).
+ * `startHunt`, honci vyjdou v tomto taktu; běží-li jiný lov, nic), útok na zvíře (`strike`)
+ * a nastavení hlídání (`patrol` – `setPatrol`). Rozkazy hráče platí jen pro skupiny bez
+ * `leaderless`, `recall` pro všechny. `ctx` je svět taktu pro příkazy, které čtou ves (koně
+ * a vesničan); `out` dostane znalost map hloučků, které příkaz zastavil (zastavení je dojetí),
+ * a události do vsi (`journey-horse`, `hunt-leave`).
  */
 export function applyCommand(
   s: JourneyState,
@@ -82,6 +84,30 @@ export function applyCommand(
     case 'strike':
       strike(s, command, out);
       break;
+    case 'patrol':
+      setPatrol(s, command);
+      break;
+  }
+}
+
+/**
+ * Nastavení hlídání (patrols.md – Pravidla 2 a 3; plán 2026-12-05-patrols – Úloha 1, Rozhodnutí 1
+ * a 2): platí celým skupinám vybraných lidí (`chosenMembers` – bez dělení, bez `leaderless`), které
+ * jsou venku – vracející se skupina nehlídá (návrh Clauda). Neplatné nastavení se zahodí; null
+ * i nastavení bez blokování pole smaže – skupina jen stojí, pohled i registr ji vidí bez hlídání.
+ * Jedoucí skupině platí až od zastavení; stojící skupině lhůta (`waitDays`) začne znovu od tohoto
+ * taktu – nastavení je rozkaz (návrh Clauda).
+ */
+function setPatrol(s: JourneyState, command: Extract<JourneyCommand, { kind: 'patrol' }>): void {
+  const { settings } = command;
+  if (settings !== null && !validPatrolSettings(settings)) return;
+  const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
+  const chosen = new Set(chosenMembers(s, command.people).map((m) => partyOfGroup.get(m.group)));
+  for (const p of s.parties) {
+    if (!chosen.has(p.id) || p.phase !== 'out') continue;
+    if (settings !== null && patrolBlocks(settings)) p.patrol = cleanPatrolSettings(settings);
+    else delete p.patrol;
+    if (p.arrivedTick !== null) p.arrivedTick = s.tick;
   }
 }
 
@@ -601,8 +627,8 @@ function stopRest(s: JourneyState, p: JourneyParty, out: TickOut): void {
  * Rozkaz skupině `party` – dostanou ho všechny její hloučky; `from` je místo vůdce. „Jdi sem“ míří
  * na místo `pos` na mapě `order.cell` (chybí = mapa vůdce), „Přes okraj“ na místo naproti na okraji
  * sousední mapy (`edgeCrossing` od vůdce; nesousední políčko se zahodí beze změny), „Domů“ do
- * domovské vsi. Nový rozkaz nahradí starý a zruší čekání; „Jdi sem“ a „Přes okraj“ vrátí i skupinu,
- * která se vrací.
+ * domovské vsi. Nový rozkaz nahradí starý, zruší čekání i hlídání (`patrol` – plán
+ * 2026-12-05-patrols, Rozhodnutí 2); „Jdi sem“ a „Přes okraj“ vrátí i skupinu, která se vrací.
  */
 export function orderParty(
   s: JourneyState,
@@ -636,6 +662,7 @@ export function orderParty(
       break;
   }
   party.arrivedTick = null;
+  delete party.patrol;
 }
 
 /**
@@ -669,13 +696,14 @@ function recall(s: JourneyState, cells: readonly GridCell[]): void {
 
 /**
  * Skupina jde domů bez rozkazu hráče – po čekání, ztrátě vojvody, odvolání nebo konci lovu; skupina,
- * která útočí na zvíře, napřed lov opustí (`leaveHunt`).
+ * která útočí na zvíře, napřed lov opustí (`leaveHunt`). Hlídání (`patrol`) skončí.
  */
 export function turnHome(s: JourneyState, party: JourneyParty): void {
   leaveHunt(s, party.id);
   party.phase = 'returning';
   party.arrivedTick = null;
   delete party.crossing;
+  delete party.patrol;
   for (const g of s.groups) if (g.party === party.id) sendGroup(g, s.home);
 }
 

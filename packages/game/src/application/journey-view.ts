@@ -7,6 +7,7 @@ import {
   inSight,
   JOURNEY,
   partyLeader,
+  patrolBlocks,
   upgradeJourney,
   type CampaignPlace,
   type JourneyParty,
@@ -85,6 +86,8 @@ export function waitDaysLeft(
   world: WorldClock,
 ): number | null {
   if (state.phase !== 'out' || party.phase !== 'out' || party.arrivedTick === null) return null;
+  // hlídka s blokováním stojí, dokud ji hráč neodvolá (plán 2026-12-05-patrols – Úloha 1)
+  if (patrolBlocks(party.patrol)) return null;
   const elapsedDays = ((state.tick - party.arrivedTick) * hoursPerTick(world)) / 24;
   return Math.max(1, Math.ceil(JOURNEY.waitDays - elapsedDays));
 }

@@ -14,6 +14,7 @@ export * from './campaign-types';
 export * from './campaign';
 export * from './campaign-knowledge';
 export * from './journey-types';
+export * from './patrol-types';
 export * from './journey';
 export { commandOf, upgradeJourney } from './journey-upgrade';
 export {

@@ -17,6 +17,7 @@ import {
   type JourneyParty,
   type JourneyState,
   type MemberHorse,
+  type PatrolSettings,
   type Pos,
   type QuarryState,
   type SeenCell,
@@ -38,10 +39,15 @@ export interface PartyView {
   controllable: boolean;
   /** Vůdce skupiny (nejstarší živý – `partyLeader`); null = nikdo nežije. */
   leaderId: number | null;
-  /** Celé dny do automatického návratu (3, 2, 1), jen když skupina stojí na místě. */
+  /**
+   * Celé dny do automatického návratu (3, 2, 1), jen když skupina stojí na místě; hlídka
+   * s blokováním se sama nevrací – null.
+   */
   waitDaysLeft: number | null;
   /** Probíhající osedlání nebo sesednutí. */
   horseWork: HorseWork | null;
+  /** Nastavení hlídání (plán 2026-12-05-patrols – Úloha 1); chybí – skupina jen stojí nebo jde. */
+  patrol?: PatrolSettings;
   groups: {
     id: number;
     cell: GridCell;
@@ -234,6 +240,7 @@ function partyView(deps: JourneyReadDeps, state: JourneyState, party: JourneyPar
     leaderId: partyLeader(people)?.ref.personId ?? null,
     waitDaysLeft: waitDaysLeft(state, party, deps.world),
     horseWork: party.horseWork ? structuredClone(party.horseWork) : null,
+    ...(party.patrol ? { patrol: structuredClone(party.patrol) } : {}),
     groups: groups.map((g) => {
       const setOut = groupSetOut(state, g);
       return {

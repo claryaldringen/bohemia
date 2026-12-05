@@ -80,7 +80,8 @@ intents, world)` → `JourneyStep { state, villageEvents, notices, knowledge?, w
   `CampaignWorld.villageGone`), výpravu ukončí bez událostí. Den vyslání se nekontroluje.
 - **Čekání** – skupina, jejíž hloučky všechny stojí, dostane `arrivedTick` (jen když je null); po
   `JOURNEY.waitDays` (3) herních dnech bez rozkazu (`waitTicks` – takty jako `absentTicks` tažení)
-  jde domů celá. Každý rozkaz lhůtu ruší, dojetí ji počítá znovu.
+  jde domů celá. Každý rozkaz lhůtu ruší, dojetí ji počítá znovu. Hlídka s blokováním (`patrol`) nečeká
+  – Hlídky níž.
 - **Pohyb** – `moveGroups` jako vojsko: každý hlouček `settleGoal` (cíl v neprůchodné buňce –
   hustý les, voda bez brodu, svah nad `CLIMB_SLOPE` 0,30, skála, stavba; mřížka pochodu
   code/war.md – Mřížka – na nejbližší dosažitelné místo) a `stepMover` tempem `marchSpeed` ze všech živých své skupiny na
@@ -393,6 +394,38 @@ vynese (`plagueUntil` od toho dne – jako vojsko při vyslání). Výjezd s mor
 seedu vsi a dne, zavřená ves nic; kronika „přinesla ho družina vojvody z …“). Test
 `war/__tests__/journey-plague.test.ts`.
 
+## Hlídky (plán 2026-12-05-patrols – Úloha 1 – `domain/war/patrol-types.ts`)
+
+docs/design/patrols.md: hlídka je stojící skupina výpravy s nastavením hlídání – vyslání, jídlo
+ze zásob vsi, návrat i scéna jsou výprava beze změny.
+
+- **Typy** – `patrol-types.ts`: `PatrolSettings { inward, outward }` (dovnitř = ke dvorci vsi
+  mapy, ven opačně), směr `PatrolDirection { blocked, feeCoins, ownPass }`, `PatrolWay`
+  (`'inward' | 'outward'`), `OPEN_DIRECTION` (nic neblokuje). `patrolBlocks(s)` – některý směr
+  blokuje; `validPatrolSettings(s)` – oba směry, přepínače boolean, `feeCoins` celé nezáporné
+  bezpečné číslo; `cleanPatrolSettings(s)` – kopie jen s poli tvaru (do záměru i bodu).
+- **Stav** – `JourneyParty.patrol?` (vždy s blokováním; bez něj skupina jen stojí nebo jde)
+  a `JourneyParty.bySteward?` (hlídku poslal správce – Úloha 7).
+- **Příkaz** `{ kind: 'patrol', people?, settings }` (`applyCommand` → `setPatrol`): platí celým
+  skupinám vybraných lidí (`chosenMembers` – bez dělení, bez `leaderless`) ve fázi `out`; neplatné
+  nastavení se zahodí, `null` i nastavení bez blokování pole smaže. Stojící skupině lhůta začne znovu
+  od taktu příkazu, jedoucí platí nastavení až od zastavení (návrh Clauda). Rozkaz (`orderParty` –
+  `go`, `cross`, `home`) i `turnHome` (čekání, `recall`, ztráta vojvody, konec lovu) pole smažou;
+  zbytek skupiny po rozdělení (`stopRest`) hlídá dál.
+- **Čekání** – `journeyTick` přeskočí skupinu s `patrolBlocks(p.patrol)`: stojí, dokud ji hráč
+  neodvolá; `waitDaysLeft` (`journey-view.ts`) je pro ni null.
+- **Use-case** – `ExpeditionCommand` `{ kind: 'patrol', settings }` (`application/expedition.ts`):
+  jen členům výpravy – `commandParty` s lidmi ze vsi vrátí `recruits` a `musterExpedition` pak
+  `nobody` (`verify`; i neplatné nastavení); záměr `{ kind: 'patrol', people, settings }` nese
+  nastavení přes `cleanPatrolSettings`. Pohled `PartyView.patrol`.
+- **Čísla** – `ROAD_PATROL` v `rules-war.ts`: `sampleM` 10 (krok vzorkování cesty poutníka),
+  `stewardGuardM` 150 (správce staví hlídače od branky dvorce); dohled z `WAR.sight`.
+- **Testy** – `war/__tests__/journey-patrol.test.ts` (typy, s blokováním nečeká, bez blokování se
+  vrací, `go`, `recall` a `null` nastavení smažou, nastavení na jedoucí skupině, celá skupina bez
+  dělení, neplatné se zahodí, pole navíc), `application/__tests__/expedition-patrol.test.ts`
+  (záměr s `people`, čištění a neplatné nastavení, s rekrutem odmítne, `PartyView.patrol`
+  a `waitDaysLeft`).
+
 ## Rozkazy a pohled (Úloha 5 – `application/journey-view.ts`, `journey-order.ts`)
 
 - **`orderAim`** (`journey-order.ts`) – jediné ověření rozkazu, společné pro první rozkaz
@@ -418,8 +451,8 @@ seedu vsi a dne, zavřená ves nic; kronika „přinesla ho družina vojvody z �
 - **`expeditionViewsFor(deps, { playerId })`** (`expedition-view.ts`) – pohledy hráče na **všechny**
   jeho běžící výpravy (`activeOfPlayer`, jedna za domovskou ves; bod převede `upgradeJourney`,
   skončená a cizí výprava prázdno). `ExpeditionView` nese `villageId`, takt, den, domov a `homePos`,
-  `parties[]` (`PartyView`: fáze, `controllable`, `leaderId` = `partyLeader` živých, `waitDaysLeft`,
-  `horseWork`, hloučky `groups[]` – u jdoucího hloučku i `setOut` (`groupSetOut` v `journey.ts`: začátek
+  `parties[]` (`PartyView`: fáze, `controllable`, `leaderId` = `partyLeader` živých, `waitDaysLeft`
+  – hlídka s blokováním null –, `horseWork`, nastavení hlídky `patrol` – Hlídky –, hloučky `groups[]` – u jdoucího hloučku i `setOut` (`groupSetOut` v `journey.ts`: začátek
   současného úseku `leg.points[0]` a poslední takt, kdy tam stál – takt bodu bez taktů chůze, ušlé
   metry louky ÷ krok skupiny `partyStepM`; scéna podle něj ví, kdy se stojící hlouček rozjel –
   Scéna vsi) – a lidé `people[]` s hloučkem, jezdcem, koněm, `strength` – na koni

@@ -262,3 +262,14 @@ export const JOURNEY = {
    */
   mountWaitS: 10,
 } as const;
+
+/**
+ * Čísla hlídek na cestách (docs/design/patrols.md; plán 2026-12-05-patrols – Global Constraints,
+ * návrh Clauda). Změna čísla = i text v návrhu. Dohled hlídky bere z `WAR.sight` (jako vojsko).
+ */
+export const ROAD_PATROL = {
+  /** patrols.md – Pravidla 5: krok vzorkování cesty poutníka při hledání hlídky v dohledu (m). */
+  sampleM: 10,
+  /** patrols.md – Pravidla 10: správce při moru staví hlídače tolik metrů od branky dvorce (m). */
+  stewardGuardM: 150,
+} as const;

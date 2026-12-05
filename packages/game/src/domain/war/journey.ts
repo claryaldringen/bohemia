@@ -46,6 +46,7 @@ import { predatorDay, wildlifeOfMap } from './journey-predators';
 import { marchSpeed, type GroupPace } from './march';
 import { MARCH_FOREST, MARCH_GRID_VERSION, marchCellAt, type Pos } from './march-grid';
 import { missingMaps, retraceCrossings, settleGoal, stepMover } from './movement';
+import { patrolBlocks } from './patrol-types';
 import { JOURNEY } from './rules-war';
 import { lookOnMap, type KnowledgeOut } from './seen';
 import { dayOfTick, hoursPerTick, TICKS_PER_SECOND, tickOfMs } from './ticks';
@@ -225,8 +226,9 @@ function journeyTick(
   const wait = waitTicks(ctx.world.clock);
   for (const p of s.parties) {
     // při práci s koňmi lhůta neběží – po ní začne znovu (`finishHorseWork`); při útoku na zvíře
-    // taky – po lovu jde skupina domů s honci (`huntStep`)
-    if (p.horseWork !== undefined || p.hunting) continue;
+    // taky – po lovu jde skupina domů s honci (`huntStep`); hlídka s blokováním stojí, dokud ji hráč
+    // neodvolá (patrols.md – Pravidla 3)
+    if (p.horseWork !== undefined || p.hunting || patrolBlocks(p.patrol)) continue;
     if (p.phase === 'out' && p.arrivedTick !== null && tick - p.arrivedTick > wait) turnHome(s, p);
   }
   huntStep(s, tick, ctx, out);

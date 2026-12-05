@@ -72,6 +72,51 @@ Mýto i zavření vsi tak stojí lidi – kdo stojí na cestě, nepracuje na pol
   lidí jako přepínač; počet lidí hlídky; slova jen v popiscích (jako 0 A.D.).
 - Kronika vsi hlídky: první zaplacené mýto v roce a otočení karavan jako dnes.
 
+## Rozhodnutí plánu (návrh Clauda)
+
+Podrobnosti k pravidlům výš z implementačního plánu
+([plán 2026-12-05-patrols](../superpowers/plans/2026-12-05-patrols.md)) – návrh Clauda.
+
+1. **Hlídat smí každá stojící skupina**, kdekoli stojí – nemusí stát přesně na ose cesty; zastaví,
+   koho uvidí. Panel hlídání má skupina, jejíž hloučky všechny stojí.
+2. **Rozkaz ruší hlídání** – Jdi sem, Přes okraj, Domů i odvolání (válka) hlídání zruší, stejně jako
+   zrušení nastavení. Nastavení na jedoucí skupině platí až od zastavení (správce tak pošle
+   a nastaví jedním záměrem). Nastavení stojící skupině je rozkaz – lhůta 3 dnů běží znovu od něj.
+3. **Každý stojící hlouček hlídky je jedno místo hlídání** (víc hlídačů na víc místech = víc míst
+   se stejným nastavením). Místo nese dohled (150 m, v hustém lese u hlídky 50 m – [válka](war.md),
+   Mlha války) a cíl směru.
+4. **Směr:** v bodě cesty nejblíž hlídce se poutník blíží k cíli směru (vzdálenost klesá, při shodě
+   dovnitř) = dovnitř, jinak ven. Cíl směru = branka dvorce nejstarší živé vsi mapy, na mapě bez
+   vsi střed mapy.
+5. **Vlastní lidé** = poutníci domovské vsi hlídky. Blokovaný směr: vlastní projdou zdarma
+   (přepínač), nebo jsou zastaveni; cizí platí poplatek (0 = projdou). Neblokovaný směr: volno.
+6. **Karavana:** cesta po mapě = osa stezky od strany předchozí mapy ke straně další; mýto mapy =
+   součet poplatků hlídek, které ji zastaví; rozhodnutí jako dnes u mýta
+   ([obchod](markets.md) – Mýto a cesty karavan). Zaplatí-li, každá hlídka dostane svůj poplatek,
+   otočí-li se, dozví se to každá.
+7. **Výpravy bez chůze** (trh, zásilka; vlastní i cizí – příjezd cizí výpravy je její cesta tam):
+   cesta po mapě = úsečka mezi body obvodu k předchozí a další mapě, doma od branky dvorce,
+   u hostitele k jeho brance. Rozhodují **při odeslání** pro cestu tam i zpět podle hlídek v tu
+   chvíli: zastavení vlastní hlídkou → nejede; poplatky zaplatí ves hned při odjezdu, je-li to
+   levnější než objížďka; mapu mimo domov a cíl jinak objede (+ den cesty za mapu); na domovské či
+   cílové mapě nebo bez mincí nejede.
+8. **Výprava pěšky** (výjezd vojvody, skupiny výprav): vstoupí-li hlouček do dohledu cizí hlídky
+   v blokovaném směru, zaplatí z mincí domovské vsi, má-li jich dost, jinak zastaví na posledním
+   místě mimo dohled a stojí (hráč ji může vést oklikou mimo dohled, jinak se po 3 dnech vrátí).
+   Vlastní lidé zastavení vlastní hlídkou stojí a zkoušejí to každý den znovu (vracející se skupina
+   nečeká 3 dny – počká, dokud ji hráč nepustí). Za jednu hlídku hlouček platí jednou, dokud
+   z dohledu neodejde.
+9. **Vojsko** (tažení) hlídky nevidí a neplatí.
+10. **Úplné uzavření vsi** = na mapě vsi stojí její hlídka s blokovaným směrem dovnitř i ven
+    a vypnutým průchodem vlastních lidí v obou. Ves je pak zavřená jako dnes se všemi účinky
+    ([pohromy](disasters.md) – Zavřená ves); ví se, zda hlídku poslal správce, nebo vojvoda.
+    Návraty čekají za vsí do otevření (vrátí se den po otevření), 30 dní karantény zaniká.
+11. **Správce při moru** pošle po jednom člověku na každou cestu z vsi k okraji mapy (výstupy
+    stezky a pěšin k okraji), na místo ≈ 150 m od branky dvorce směrem k výstupu, s úplným
+    uzavřením; po konci moru je odvolá.
+12. **Hlídka na cizí mapě** vybírá stejně. Vlastník mapy na ni pošle vojsko: útok na hlídku je
+    první útok války (přepadení); hlídka s vojskem v dohledu bojuje jako malé vojsko.
+
 ## Navazuje
 
 - [Obchod](markets.md) – Mýto a cesty karavan (mýto se přesouvá na hlídky).

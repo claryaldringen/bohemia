@@ -5,6 +5,7 @@ import type { CampaignGroup, CampaignNotice, CampaignVillage } from './campaign-
 import type { HuntBeaters, HuntStart } from './hunt-beaters';
 import type { HuntFight } from './hunt-fight';
 import type { Pos } from './march-grid';
+import type { PatrolSettings } from './patrol-types';
 import type { KnowledgeOut, SeenCell } from './seen';
 
 // Stav výpravy (expeditions.md; plán 2026-11-14 – Úloha 1; dřív výjezd vojvody – lord-control.md).
@@ -112,6 +113,15 @@ export interface JourneyParty {
    * lovu jde skupina domů s honci; jiný rozkaz lov opustí (`leaveHunt`). Chybí – neloví.
    */
   hunting?: true;
+  /**
+   * Hlídka na cestě (patrols.md; plán 2026-12-05-patrols – Úloha 1): nastavení hlídání, vždy
+   * s blokováním některého směru – skupina pak nečeká `waitDays` a stojí, dokud ji hráč neodvolá.
+   * Platí, až skupina stojí; rozkaz (`go`, `cross`, `home`) i odvolání (`recall`) ho smažou. Chybí –
+   * skupina jen stojí (nebo jde).
+   */
+  patrol?: PatrolSettings;
+  /** Hlídku poslal správce vsi (plán 2026-12-05-patrols – Úloha 7); chybí – hráč. */
+  bySteward?: true;
 }
 
 /**
@@ -267,8 +277,10 @@ export type JourneyRecruit = Pick<
  * Příkaz kroku výpravy: rozkaz lidem `people` (id osob; chybí = všem, koho hráč řídí) s novými lidmi
  * ze vsi `recruits`, odvolání domů (`recall` – worker a válka) skupin na políčkách `cells`,
  * Osedlat (`saddle` – noví lidé stojí doma v nové skupině) a Sesednout (`dismount`) lidem `people`
- * (`journey-horses.ts`), lov vsi (`hunt` – `startHunt`; běží-li jiný, zahodí se), nebo útok lidí
- * `people` a nových lidí `recruits` na vyhnané zvíře (`strike` – `journey-parties.ts`).
+ * (`journey-horses.ts`), lov vsi (`hunt` – `startHunt`; běží-li jiný, zahodí se), útok lidí
+ * `people` a nových lidí `recruits` na vyhnané zvíře (`strike` – `journey-parties.ts`), nebo
+ * nastavení hlídání skupinám lidí `people` (`patrol` – null nebo bez blokování smaže; neplatné se
+ * zahodí – plán 2026-12-05-patrols, Úloha 1).
  */
 export type JourneyCommand =
   | { kind: 'order'; order: JourneyOrder; people?: number[]; recruits?: JourneyRecruit[] }
@@ -276,7 +288,8 @@ export type JourneyCommand =
   | { kind: 'saddle'; people?: number[]; recruits?: JourneyRecruit[] }
   | { kind: 'dismount'; people?: number[] }
   | { kind: 'hunt'; start: HuntStart }
-  | { kind: 'strike'; people?: number[]; recruits?: JourneyRecruit[] };
+  | { kind: 'strike'; people?: number[]; recruits?: JourneyRecruit[] }
+  | { kind: 'patrol'; people?: number[]; settings: PatrolSettings | null };
 
 /** Tělo záměru – příkaz, nebo starý záměr (rozkaz bez lidí = všem; čte ho `commandOf`). */
 export type JourneyIntentBody = JourneyCommand | JourneyOrder;
