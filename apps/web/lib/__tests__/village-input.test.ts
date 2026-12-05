@@ -12,7 +12,6 @@ import {
   parsePlaceThreshingFloorInput,
   parsePlaceWorkshopInput,
   parseRenameVillageInput,
-  parseSetTollInput,
   parseRestartGameInput,
   parsePosition,
   parseSkipTimeInput,
@@ -533,17 +532,5 @@ describe('vstup nabídky otroků (plán 5, Úloha 6b)', () => {
       expect(parseSlaveOfferInput({ villageId: 'v', count })).toBeNull();
     }
     expect(parseSlaveOfferInput(null)).toBeNull();
-  });
-});
-
-describe('parseSetTollInput', () => {
-  it('přijme celé číslo ≥ 0, ostatní odmítne', () => {
-    expect(parseSetTollInput({ coins: 0 })).toEqual({ coins: 0 });
-    expect(parseSetTollInput({ coins: 25 })).toEqual({ coins: 25 });
-    expect(parseSetTollInput({ coins: -1 })).toBeNull();
-    expect(parseSetTollInput({ coins: 1.5 })).toBeNull();
-    expect(parseSetTollInput({ coins: '3' })).toBeNull();
-    expect(parseSetTollInput({})).toBeNull();
-    expect(parseSetTollInput(null)).toBeNull();
   });
 });

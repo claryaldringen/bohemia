@@ -6,7 +6,6 @@ import {
   addFortificationRampart,
   baptizeLord,
   buildTrail,
-  setToll,
   buildWagonRoad,
   cancelConstruction,
   choosePlayerDeparture,
@@ -75,7 +74,6 @@ export type SelectionCommands = Required<
     | 'onUpgradeRoad'
     | 'onPlantRoadApples'
     | 'onBuildWagonRoad'
-    | 'onSetToll'
     | 'onBuildTrail'
     | 'onDeclareHunt'
     | 'onDecidePrisoner'
@@ -291,7 +289,6 @@ export function villageCommands({
       build((villageId) => upgradeRoad({ villageId, roadId, upgrade })),
     onPlantRoadApples: (roadId) => build((villageId) => plantRoadApples({ villageId, roadId })),
     onBuildWagonRoad: (roadId) => build((villageId) => buildWagonRoad({ villageId, roadId })),
-    onSetToll: (coins) => build((villageId) => setToll({ villageId, coins })),
     onBuildTrail: (direction) => build((villageId) => buildTrail({ villageId, direction })),
     onDeclareHunt: () => {
       const villageId = viewRef.current?.id;

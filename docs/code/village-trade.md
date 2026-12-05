@@ -1081,9 +1081,9 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     každém dni (mýto hlídky vsi T, otočení, povodeň u brodu a most, mince světa, po kouscích –
     markets.md, Co se ověří).
 
-- **Mýto** (markets.md – Mýto a cesty karavan; Martin 2. 12. 2026: „Ať si ho určí hráč“; plán mostů
-  2026-12-04 – Úloha 3, rozhodnutí 3 a 7; patrols.md – Rozhodnutí plánu 6, plán 2026-12-05-patrols –
-  Úloha 4). **Vybírají ho hlídky** (journey.md – Hlídky): krok světa karavan (`stepCaravans`,
+- **Mýto** (markets.md – Mýto a cesty karavan; plán mostů 2026-12-04 – Úloha 3, rozhodnutí 3 a 7;
+  patrols.md – Rozhodnutí plánu 6, plán 2026-12-05-patrols – Úlohy 4 a 5). **Vybírají ho jen
+  hlídky** (journey.md – Hlídky): krok světa karavan (`stepCaravans`,
   `StepCaravansDeps.patrols`) přečte jednou za krok registr na mapách spojení grafu karavan
   (`onCells` – `caravanRoadCells`, jednou na seed) a nechá jen hlídky s poplatkem v blokovaném směru
   (`tollPatrols`). Na mapě s nimi karavana jede po ose stezky od strany předchozí mapy ke straně
@@ -1093,22 +1093,19 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
   `patrolVerdict(pass, null)` (karavana je cizí všem). Fakta map (`CaravanMapFacts`, `CaravanMapRow`,
   `maps()`) mýto ani vybírající ves nenesou; trasa zná mýto jen z paměti kupců (`knownToll`).
   Mapa světa pro dev (`devWorldMap`) ukazuje mýto, jak ho znají kupci (`knownTolls`). Mýto sídla
-  níž karavany nečtou – sloupec a `setToll` ruší Úloha 5. `TOLL.defaultCoins` 0 a `CARAVANS` (`people` 8, `animals` 8,
-  `perYear` 100) v `rules/rules-merchants.ts`; `PREMIUM_VALUE.caravan` je pryč, `CARAVAN_DAY_KG`
-  (`landscape/premium/value.ts`) bere lidi a zvířata z `CARAVANS` (hodnota beze změny ≈ 7,9 kg).
-  Mýto drží **sídlo** (`Settlement.tollCoins`, sloupec `settlement.toll_coins`, výchozí 0, bez horní
-  meze), ne ves – platí pro celou mapu i při správci. Port `SettlementRepository.setToll(id, mince)`
-  (adaptér `settlement-repository.ts`, v paměti `InMemorySettlements`). Use-case `setToll`
-  (`application/set-toll.ts`): celé číslo ≥ 0 (`INVALID_TOLL`), ves → sídlo, vrací ves; právo
-  `ACTION_RIGHTS.setToll` = `war` (jen držitel, správce cizí vsi ne – návrh Clauda). Web: server
-  action `setToll { villageId, coins }` (`app/game/actions/village.ts`, `setTollForPlayer`,
-  `parseSetTollInput`). Zaplacené mýto přijde vsi hlídky zápisem schránky `toll-paid`
+  (sloupec settlement.toll_coins, které hráč nastavoval šipkami v panelu úseku stezky) zrušila
+  Úloha 5 – migrace `0059_drop_settlement_toll.sql`; mýto už určuje jen poplatek hlídky.
+  `CARAVANS` (`people` 8, `animals` 8, `perYear` 100) v `rules/rules-merchants.ts`;
+  `PREMIUM_VALUE.caravan` je pryč, `CARAVAN_DAY_KG` (`landscape/premium/value.ts`) bere lidi
+  a zvířata z `CARAVANS` (hodnota beze změny ≈ 7,9 kg).
+  Zaplacené mýto přijde vsi hlídky zápisem schránky `toll-paid`
   (`tollPaid` v `trade/merchants.ts`): mince přibudou vsi (vznikají – měšec kupců bez dna) a mýtu
   roku `VillageState.toll` (`{ year, coins, paid, turned }`, nový rok od nuly); otočení
   `caravan-turned` (`caravanTurned`) jen zvýší `turned`. Kronika `toll-paid` / `caravan-turned`
   (`coins`) jen za první v herním roce.
-  Testy `rules/__tests__/rules-merchants.test.ts`, `application/__tests__/set-toll.test.ts`,
-  `settlement-repository.db.test.ts`.
+  Letošní mýto vsi (`VillageState.toll`) se v rozhraní zatím neukazuje – řádek mýta v panelu úseku
+  stezky zmizel s mýtem sídla, statistiku roku převezme panel hlídky (plán 2026-12-05-patrols –
+  Úloha 8). Testy `rules/__tests__/rules-merchants.test.ts`, `caravans-years.test.ts`.
 
 - **Nástroje a dřevěné nářadí** (markets.md – Rozhodnutí plánu 3, bod 4): `TradeGood` += `tools` /
   `woodTools` (`TRADE_GOODS` za keramikou – i pořadí zápočtu), hodnoty v `TRADE_GOOD_VALUES` 60

@@ -75,7 +75,6 @@ export * from './village-holds';
 export * from './advance-world';
 export * from './player-villages';
 export * from './rights';
-export * from './set-toll';
 export * from './player-time';
 export * from './invites';
 export * from './vassalages';

@@ -407,6 +407,13 @@
       "when": 1796477579775,
       "tag": "0058_road_patrol",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796483375477,
+      "tag": "0059_drop_settlement_toll",
+      "breakpoints": true
     }
   ]
 }

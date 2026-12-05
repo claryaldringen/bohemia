@@ -308,23 +308,6 @@ export interface VillageRoad {
     /** Rozestavěná výsadba; `waits` – mimo okna výsadby (sází se na jaře a na podzim). */
     planting: { trees: number; progress: number; waits: boolean } | null;
   };
-  /**
-   * Mýto za průjezd karavany mapou (markets.md – Mýto a cesty karavan): jen cesta, která je úsekem
-   * zemské stezky vsi; ostatní cesty bez údaje.
-   */
-  toll?: RoadToll;
-}
-
-/** Mýto na úseku zemské stezky a letošní karavany (`VillageState.toll`, letošní rok vsi). */
-export interface RoadToll {
-  /** Mýto za karavanu v mincích (`Settlement.tollCoins`); 0 = zdarma. */
-  coins: number;
-  /** Proč mýto nejde měnit (mapa bez vybírající vsi), nebo null. */
-  blocked: string | null;
-  /** Letos: karavan, které zaplatily, karavan, které se otočily, a vybráno mincí. */
-  paid: number;
-  turned: number;
-  collected: number;
 }
 
 /** Názvy druhů cesty (roads.md – Druhy cest, Vylepšení cesty; wagons.md – Vyježděná cesta). */

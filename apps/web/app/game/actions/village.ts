@@ -39,7 +39,6 @@ import {
   ennobleVillagerForPlayer,
   setStewardForPlayer,
   renameVillageForPlayer,
-  setTollForPlayer,
   upgradeRoadForPlayer,
   type DeclareHuntRefusal,
   type VillageActionResult,
@@ -78,7 +77,6 @@ import {
   parseEnnobleInput,
   parseSetStewardInput,
   parseRenameVillageInput,
-  parseSetTollInput,
   parseRestartGameInput,
   parseUpgradeRoadInput,
 } from '@/lib/village-input';
@@ -375,11 +373,6 @@ export async function setVillageClosed(input: unknown): Promise<VillageActionRes
 /** Přejmenování vsi: `{ villageId, name }`. */
 export async function renameVillage(input: unknown): Promise<VillageActionResult> {
   return villageAction(input, parseRenameVillageInput, renameVillageForPlayer);
-}
-
-/** Mýto sídla: `{ villageId, coins }` – mince za průjezd karavany mapou (jen držitel). */
-export async function setToll(input: unknown): Promise<VillageActionResult> {
-  return villageAction(input, parseSetTollInput, setTollForPlayer);
 }
 
 /**

@@ -274,17 +274,6 @@ describe('createSettlementRepository', () => {
     ]);
   });
 
-  it('setToll zapíše mýto sídla, výchozí je 0; neznámé a archivované sídlo false', async () => {
-    const created = await createdSeat();
-    expect(created.tollCoins).toBe(0);
-    expect(await repository.setToll(created.id, 7)).toBe(true);
-    expect((await repository.find(created.id))?.tollCoins).toBe(7);
-    expect((await repository.findSeat('hrac-1'))?.tollCoins).toBe(7);
-    expect(await repository.setToll('00000000-0000-4000-8000-000000000000', 3)).toBe(false);
-    await repository.archive(created.id);
-    expect(await repository.setToll(created.id, 9)).toBe(false);
-  });
-
   it('ownersWithManyActive: držitel s 1, 2 a archivovaným sídlem, čekající převod nepočítá', async () => {
     for (const id of ['hrac-2', 'hrac-3', 'pan']) await addPlayer(id);
     // hrac-1: dvě aktivní; hrac-2: jedna; hrac-3: dvě, jedno archivované

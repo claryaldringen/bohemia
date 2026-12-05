@@ -299,15 +299,26 @@ vyrovnat. Brodů je v česku spousta, důležitých historických průsmyků jen
 hned po dořešení krajin“. Mýto je část hodnoty mapy pro kalibraci prémiových krajin
 ([premium-landscapes.md](premium-landscapes.md) – Kalibrace).
 
-- **Výši mýta určí hráč** (Martin 2. 12. 2026: „Ať si ho určí hráč. Pokud ho karavana nebude chtí
+**Od 5. 12. 2026 mýto vybírá jen hlídka** ([hlídky na cestách](patrols.md)). Martin 5. 12. 2026:
+„Pojďme to udělat jinak a bude se to hodit i pro výběr mýta - hráč vezme nějakého člověka a pošle
+ho na cestu. Když člověk na tu cestu dojde a bude na ní stát, bude mít ve svém panelu různé
+možnosti hlídání cesty - nepouštět dovnitř (směrem do obce) a nepouštět ven (směrem z obce). Pokud
+se hlídači nastaví toto chování, vybírá se za jaký poplatek se bude pouštět směrem dovnitř nebo
+ven - to bude ono mýto.“ Mýto mapy = součet poplatků hlídek, které karavanu zastaví; každá hlídka
+dostane svůj poplatek (patrols.md – Rozhodnutí plánu 6). Mýto sídla nastavované v panelu úseku
+stezky je pryč (plán 2026-12-05-patrols – Úloha 5); co karavana zaplatí nebo kdy se otočí, platí
+dál podle pravidel níž.
+
+- ~~**Výši mýta určí hráč** (Martin 2. 12. 2026: „Ať si ho určí hráč. Pokud ho karavana nebude chtí
   zaplatit, tak se otočí a odjede zpátky - zkusí třeba projet mapou jiného hráče, kde je mýto
   niží“) – mince za průjezd karavany jeho mapou. Ves, kterou hráč přenechá správci, vybírá mýto
   tak, jak ho hráč nastavil (Martin 2. 12. 2026: „mýto, které určil hráč a pak ves přenechal
-  správci, tam mýto zůstane tak jak bylo nastavené“).
+  správci, tam mýto zůstane tak jak bylo nastavené“).~~ Od 5. 12. 2026 určí hráč poplatek hlídky
+  (patrols.md); hlídka správcem spravované vsi stojí, jak ji hráč nastavil.
 - **Karavana zaplatí nejvýš cenu objížďky** – dny cesty navíc a mýta na objízdné cestě; za víc se
   otočí a jede objížďkou (Martin 2. 12. 2026: „Jo“). Brodů je hodně a objížďka bývá krátká, průsmyk
   objet nejde nebo jen daleko – ~~generátor dává průsmyky na místa stezky, kde je objížďka dlouhá~~
-  (Martin 2. 12. 2026: „Jo“); **od 4. 12. 2026 jsou průsmyky jen na hranici světa** (Martin 4. 12. 2026: „No ale průsmyky mají být jenom na hranici“). Mapou bez vsi hráče projede karavana bez mýta (návrh Clauda).
+  (Martin 2. 12. 2026: „Jo“); **od 4. 12. 2026 jsou průsmyky jen na hranici světa** (Martin 4. 12. 2026: „No ale průsmyky mají být jenom na hranici“). ~~Mapou bez vsi hráče projede karavana bez mýta (návrh Clauda).~~ Od 5. 12. 2026 projede bez mýta mapou bez hlídky; hlídka na cizí nebo prázdné mapě vybírá taky – je to přepad (patrols.md).
 - **Úsek, který karavana neobjede** (Martin 5. 12. 2026 na návrh „karavana se otočí a vyjede
   sousední branou světa, kdykoli je mýto dražší než tahle cesta zpět“: „Ano, ať se otočí a vyjede
   jinou branou“): karavana, která mapu s mýtem k cílové bráně objet nemá jak, zaplatí nejvýš cenu
@@ -328,8 +339,9 @@ hned po dořešení krajin“. Mýto je část hodnoty mapy pro kalibraci prémi
 - **Mýto z doslechu** (Martin 4. 12. 2026 na doporučení „kupci znají mýto, které na té mapě
   naposled zaplatili nebo kvůli kterému se otočili (všichni kupci si ho řeknou); změnu pozná až
   první karavana na místě – ta se může otočit, další jedou objížďkou rovnou“: „Ano“).
-- **Kdo mýto vybírá** (Martin 4. 12. 2026 na doporučení „nejstarší živá ves na mapě; mapa bez
-  živé vsi – karavana projede zdarma jako mapou bez hráče“: „Ano“).
+- ~~**Kdo mýto vybírá** (Martin 4. 12. 2026 na doporučení „nejstarší živá ves na mapě; mapa bez
+  živé vsi – karavana projede zdarma jako mapou bez hráče“: „Ano“).~~ Od 5. 12. 2026 vybírá
+  ves každé hlídky, která karavanu zastaví (patrols.md – Rozhodnutí plánu 6).
 - **Za povodně se karavaně zavřou všechny brody, i přes potok** – plyne z Martina 4. 12. 2026:
   „Žádné stávající vsi neexistují. Karavana projíždí krajinou bez ohledu na to, jestli na ní něco
   je. Vodní toky logicky překonává na brodech, pokud nemá možnost mostu.“ a z 2. 12. 2026 („v
@@ -420,8 +432,8 @@ výš s datem; níž jsou jen doplňky, které plán potřeboval.
    na další den pobytu. Nákup pod minci se ruší jako u ostatního zboží, takže seno samo za den
    nekoupí – jen spolu s jiným nákupem od téže vsi (den příjezdu obilí na cestu, med, víno…).
    Roční výprava správce seno na cizí trh neveze (shánějí ho tam jen kupci karavan); hráč smí.
-7. **Kdo vybírá mýto:** nejstarší živá ves majitele sídla na mapě (Martin 4. 12.: „Ano“); mapa bez
-   živé vsi je zdarma.
+7. ~~**Kdo vybírá mýto:** nejstarší živá ves majitele sídla na mapě (Martin 4. 12.: „Ano“); mapa bez
+   živé vsi je zdarma.~~ Od 5. 12. 2026 ves hlídky (patrols.md – Rozhodnutí plánu 6).
 8. **Povodeň prázdné mapy** z odvozeného seedu světa; brod je zavřený i ve vsi v ochraně prvních
    5 let (voda je, škody ne), most v ochraně povodeň nestrhne.
 9. **Kupci jen z karavan:** od převodu dostane ves kupce jen ze schránky; jízdní řád 4× ročně platí

@@ -35,9 +35,6 @@ export const settlement = pgTable(
     weatherSeed: integer('weather_seed')
       .notNull()
       .default(sql`floor(random() * 2147483647)::integer`),
-    // Mýto za průjezd karavany mapou (markets.md – Mýto a cesty karavan): mince, které hráč určil;
-    // drží ho sídlo (ne ves) – i spravované správcem; 0 = zdarma
-    tollCoins: integer('toll_coins').notNull().default(0),
     layerVersions: jsonb('layer_versions').$type<LayerVersions>().notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     archivedAt: timestamp('archived_at', { withTimezone: true }),

@@ -70,9 +70,3 @@ export const CARAVANS = {
   hayKgPerAnimalDay: HORSES.hayKg.horse,
   perYear: 100,
 } as const;
-
-/**
- * Mýto sídla (markets.md – Mýto a cesty karavan; Martin 2. 12. 2026: „Ať si ho určí hráč“) –
- * výchozí mýto nového sídla; bez horní meze (kupec se při dražším mýtu otočí).
- */
-export const TOLL = { defaultCoins: 0 } as const;

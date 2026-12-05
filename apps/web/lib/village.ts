@@ -75,7 +75,6 @@ import {
   inviteMasterForVillage,
   placeWorkshop,
   renameVillage,
-  setToll,
   plantApplesAlongRoad,
   buildWagonRoad,
   upgradeRoad,
@@ -321,7 +320,6 @@ async function viewOf(
     ...(access?.pendingDeparture ? { pendingDeparture: access.pendingDeparture } : {}),
     ...(access?.baptizable ? { baptizable: true } : {}),
     trailContinuations,
-    tollCoins: from?.tollCoins ?? 0,
     ownMaps: stewarding
       ? {}
       : ownMapsAround(status.settlements, status.villages, current.settlementId),
@@ -1163,20 +1161,6 @@ export function renameVillageForPlayer(
     renameVillage(
       { villages: villages() },
       { villageId: ctx.villageId, today: ctx.day, name: input.name, landscape: ctx.landscape },
-    ),
-  );
-}
-
-/** Mýto sídla vsi (markets.md – Mýto a cesty karavan): jen držitel, celé číslo mincí ≥ 0. */
-export function setTollForPlayer(
-  playerId: string,
-  villageId: string,
-  input: { coins: number },
-): Promise<VillageActionResult> {
-  return actOn(playerId, villageId, 'setToll', (ctx) =>
-    setToll(
-      { villages: villages(), settlements: createSettlementRepository(getDatabase()) },
-      { villageId: ctx.villageId, coins: input.coins },
     ),
   );
 }

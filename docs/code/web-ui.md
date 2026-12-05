@@ -503,14 +503,13 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   na suché mapě je Molo zašedlé („Molo jen na břehu řeky.“), na řece se bod na břehu najde
   `checkPierPlacement` a potvrdí `confirmPlacement` (háček `use-placement.ts` umí režim `pier`).
   Stavbu mola, vydlabání člunu ani jízdu pokrývají unit testy a pomalý test dvou let (úloha 14).
-- **e2e most a mýto (`bridges.spec.ts`, `toll.spec.ts`):** mapa s řekou jako u mola; rok před novinkou
+- **e2e most (`bridges.spec.ts`):** mapa s řekou jako u mola; rok před novinkou
   `woodenBridge` Dřevěný most v nabídce vůbec není, v roce novinky ho vybere klávesa 8, bod
   na řece najdou `bridgeSpanAt` / `checkBridgePlacement` a `confirmPlacement` (`kind: 'bridge'`) zahájí
   stavbu se stejnými konci jako server; hotový most (zápis `finishBridge`, kamenný přímo do `bridges`)
-  vybere háček `selectBridge` a panel ukáže délku. Mýto: ves s dvorcem a stezkou (`withTrail`), háček
-  `selectRoad` na úsek stezky, ▲ / Shift ▲ / ▼ mění `settlement.toll_coins`, čísla roku z `VillageState.toll`;
-  úsek bez stezky řádek mýta nemá. Snímky do `E2E_SHOTS_DIR` (jinak se nepořizují). Kamenný most
-  přes tlačítko (klávesa 9: huť, lom) pokrývají unit testy.
+  vybere háček `selectBridge` a panel ukáže délku. Snímky do `E2E_SHOTS_DIR` (jinak se nepořizují).
+  Kamenný most přes tlačítko (klávesa 9: huť, lom) pokrývají unit testy. Mýto sídla na úseku stezky
+  i jeho e2e zrušila Úloha 5 plánu 2026-12-05-patrols (mýto vybírá jen hlídka).
 - **e2e vinice (`wine.spec.ts`):** rok před poznáním novinky `vineyard` (posun `player_time_offset`
   jako v `log-house.spec.ts`) tlačítko Vinice v mřížce staveb chybí, v roce poznání je tam a klávesa
   7 ho vybere; dva sousední čtverce (ke slunci a jinde) najde `vineyardPartsFromCells` / `sunCells`
@@ -1535,16 +1534,12 @@ Mor, dobytčí mor a sarančata ve webu; scéna je v `scene-village.md` (Mor a d
   `e2e/market.spec.ts` (mince v zásobách a výprava s nimi, příjezd kupců, objednávka meče přes obnovení
   stránky; otroci – `manor-slaves` s popiskem, sekce prodeje `market-slaves`, řádek otroků v „Dáš“ a „Dostaneš“,
   nabídka po obnovení stránky a nulou vynulovaná).
-- **Mýto na stezce** (markets.md – Mýto a cesty karavan; Úloha 7): `VillageRoad.toll?` (`RoadToll`, `village-view-types.ts`)
-  mají jen cesty, které jsou úsekem zemské stezky vsi (`villageTrails`); `tollView` v `village-view-roads.ts` bere
-  mýto sídla z `VillageViewContext.tollCoins` (`Settlement.tollCoins` z `viewOf`), letošní platby, otočení a
-  vybrané mince z `VillageState.toll` (jiný rok = nuly) a `TOLL_NO_COLLECTOR` („Mýto vybírá jen ves na mapě.“) pro
-  vymřelou nebo opuštěnou ves. `TollRow` (`selection/roads.tsx`): ikona `coin` s číslem, šipky ▲▼ (±1, Shift ±10,
-  nejméně 0; právo `war` – mění jen držitel), pod nimi `Stat` ikony `cart` (zaplatily), `walk` (otočily se), `coin`
-  (vybráno); zašedlé s důvodem v popisku. Akce `onSetToll` → server action `setToll { villageId, coins }`
-  (`village-commands.ts`). Ikona mýta zatím mince (vlastní ikona je Úloha 15). Kupci z dálkové karavany mají ve
-  zprávě o vsi (`MarketArrivalNote.buysFood`) ikonu `food` „Kupují jídlo na cestu“ (`MarketPanel.tsx`). Testy:
-  `RoadPanel.test.tsx`, `road-toll-view.test.ts`, `MarketPanel.test.tsx`.
+- **Mýto na stezce** (markets.md – Mýto a cesty karavan): řádek mýta sídla v panelu úseku zemské
+  stezky (šipky, letošní čísla) zrušila Úloha 5 plánu 2026-12-05-patrols – mýto vybírá jen hlídka
+  (patrols.md). Letošní mýto vsi (`VillageState.toll` – zaplatily, otočily se, vybráno) se v rozhraní
+  zatím neukazuje; převezme ho panel hlídky (Úloha 8), ikona mýta `icons/resources/myto.png` zůstává.
+  Kupci z dálkové karavany mají ve zprávě o vsi (`MarketArrivalNote.buysFood`) ikonu `food` „Kupují
+  jídlo na cestu“ (`MarketPanel.tsx`). Testy: `MarketPanel.test.tsx`.
 
 ## Rozkaz „Probít se“ (fortifications.md – Obrana bez násobku 3, `hud/BreakoutButton.tsx`)
 

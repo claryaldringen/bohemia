@@ -37,7 +37,6 @@ vi.mock('@/app/game/actions', () => ({
       'restoreStructure',
       'setDefenseStance',
       'setSteward',
-      'setToll',
       'upgradeFortification',
       'upgradeFortificationGate',
       'abandonFortificationGate',
