@@ -374,6 +374,20 @@ describe('staré vojsko po Začít znovu – pohled i pokyny (war.md – Začít
     expect(queued.queued).toBe(true);
   });
 
+  it('„Zapálit most“ – záměr do boje (plán mostů, Úloha 17); neznámá skupina ne', async () => {
+    const w = await restarted();
+    await w.campaigns.create({ ...raiding(), id: 'c2', houseId: w.fresh.id });
+    const send = (command: CampaignCommand) =>
+      commandCampaignResult(w.all, { playerId: 'p1', campaignId: 'c2', command, nowMs: w.nowMs });
+    expect((await send({ kind: 'burn-bridge', group: 0, bridge: 3 })).queued).toBe(true);
+    expect((await send({ kind: 'burn-bridge', group: 9, bridge: 3 })).queued).toBe(false);
+    expect(w.campaigns.intents.map((i) => i.body)).toContainEqual({
+      kind: 'burn-bridge',
+      group: 0,
+      bridge: 3,
+    });
+  });
+
   it('muži vazala ze vsi, kterou už nedrží (archiv i vzdaná ves mimo archiv), v cizím tažení nevidí; jinak ano', async () => {
     const live = await restarted();
     expect(

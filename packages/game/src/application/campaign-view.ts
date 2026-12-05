@@ -6,6 +6,7 @@ import {
   continuationsOf,
   knownTarget,
   leadsLive,
+  mapFordsClosed,
   marchGrid,
   reachableGoal,
   targetSeenOf,
@@ -186,6 +187,7 @@ export async function mapGrid(
   const grid = marchGrid(map.landscape, map.obstacles, state, {
     day,
     trailContinuations: continuationsOf(map, state, day),
+    fordsClosed: mapFordsClosed(map, state, day),
   });
   deps.grids?.set(key, grid);
   return grid;
@@ -246,6 +248,8 @@ export type CampaignCommand =
   | { kind: 'lead'; target: LeaderTarget }
   | { kind: 'order'; group: number; order: GroupOrder; at?: Pos }
   | { kind: 'surrendered'; group: number; choice: SurrenderOrder }
+  /** „Zapálit most“ (bridges.md – Kdo smí most zničit) – most `bridge` cílové vsi; jen v boji. */
+  | { kind: 'burn-bridge'; group: number; bridge: number }
   | { kind: 'presence' };
 
 export interface CampaignCommandDeps extends CampaignViewDeps {
@@ -321,6 +325,11 @@ async function intentOf(
     case 'surrendered':
       if (!hasGroup(command.group) || !SURRENDER_ORDERS.includes(command.choice)) return null;
       return { kind: 'choose-surrendered', group: command.group, choice: command.choice };
+    case 'burn-bridge':
+      // most a otepi ověří takt boje (`startBridgeBurns`) – mimo boj se záměr zahodí
+      if (!hasGroup(command.group) || !Number.isInteger(command.bridge)) return null;
+      if (state.phase !== 'raiding') return null;
+      return { kind: 'burn-bridge', group: command.group, bridge: command.bridge };
     case 'lead':
       return leadIntent(deps, state, playerId, command.target);
   }

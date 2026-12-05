@@ -114,7 +114,7 @@ export function orderHeard(b: BattleState, groupId: number): boolean {
 }
 
 /** Těžiště bojujících mužů skupiny (bez nich null). */
-function groupCenter(b: BattleState, groupId: number): Pos | null {
+export function groupCenter(b: BattleState, groupId: number): Pos | null {
   let x = 0;
   let z = 0;
   let n = 0;

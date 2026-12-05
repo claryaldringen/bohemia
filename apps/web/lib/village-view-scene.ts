@@ -111,6 +111,7 @@ import {
   beesFlying,
   villageCemeteries,
   villageOrchards,
+  villageFordsClosed,
   pathFortificationsOf,
   type DwellingPlot,
   type DwellingRuin,
@@ -415,6 +416,8 @@ export function sceneVillage(
     ...(threshingFloors.length > 0 ? { threshingFloors } : {}),
     ...(piers.length > 0 ? { piers } : {}),
     ...(bridges.length > 0 ? { bridges } : {}),
+    // voda povodně stojí – brody zavřené (kurzor pochodu – march-cursor.ts; plán mostů, Úloha 17)
+    ...(villageFordsClosed(state, day) ? { fordsClosed: true as const } : {}),
     livestock: { ...herds, cow: Math.max(0, herds.cow - penned) },
     ...(wildlife ? { wildlife } : {}),
     ...(hayMeadows.length > 0 ? { hayMeadows } : {}),

@@ -97,7 +97,7 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
 `WAR.march`, `WAR.snowPace`, `WAR.frost` a `rampartPace(výška)` (`fortification/assault.ts`).
 
 - **Mřížka** (plán 2026-11-16-dense-forest – Rozhodnutí 1–4, Úloha 4) – `domain/war/march-grid.ts`:
-  `marchGrid(landscape, obstacles, village, { day, closedGates })` → `MarchGrid` (buňky
+  `marchGrid(landscape, obstacles, village, { day, closedGates, fordsClosed, bridges })` → `MarchGrid` (buňky
   `WAR.march.cellM` = 2,5 m přes celou mapu 1 920 m, 768 × 768 – brána měření; `pace` = násobek
   tempa, 0 neprůchodná; `flags` `MARCH_*`). Hledání zná jen průchozí a neprůchozí, tempo buňky
   platí jen pro chůzi. Pořadí skládání:
@@ -129,7 +129,10 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
      a vždy buňka, ve které překážka stojí – i poloměr 1,25–1,77 m, kdy středy okolních buněk leží
      za ním; `marchRocks` jednou na terén a vrstvu); kámen, který ves odstranila
      (`obstacleChangesAt`), neblokuje;
-  4. **průseky** (`MARCH_ROAD`, tempo `WAR.pace.road` × 1,5) – stezka krajiny z terénu a pevné
+  4. **průseky** (`MARCH_ROAD`, tempo podle druhu cesty jako chůze ve vsi – `ROAD_WALK.speed`:
+     vyšlapaná, stezka krajiny, kusy ke kraji a pokračování × 1,5 (`WAR.pace.road`), upravená
+     a vozová × 1,7; Martin 4. 12. 2026 „ano“ na „vojsko a výjezd podle druhu cesty jako lidé ve
+     vsi“; víc cest přes buňku – nejrychlejší) – stezka krajiny z terénu a pevné
      cesty vsi (`village.roads.roads`, i úseky zemské stezky): pás `ROAD_SWATH.halfM` (3,5 m) kolem
      osy (`swathCells`) je průchodný i hustým lesem a `MARCH_FOREST` na něm zůstává (dohled 50 m,
      šelmy); vodu, sráz a skálu ruší jen buňky osy (`supercover` – po stranách souvislé, rohem obě
@@ -149,7 +152,19 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
      skládají `gridOf` (`campaign-tick.ts`), `mapGrid` (`campaign-view.ts`) a `gridOn`
      (`expedition.ts`); `MarchGridMemo.gridOf(…, day, continuations = NO_CONTINUATIONS)` má další
      úroveň `WeakMap` podle identity pole os (paměť `trailContinuations` vrací pro tentýž vstup
-     tentýž objekt);
+     tentýž objekt), a povodní (`fordsClosed` – u mapy bez vsi klíč místo dne);
+     **Povodeň** (plán mostů – Úloha 17, Rozhodnutí plánu 18; `fordsClosed` – voda povodně stojí,
+     `mapFordsClosed(map, ves, den)`: mapa se vsí `villageFordsClosed`, mapa bez vsi
+     `fordsClosedOn(CampaignMap.weatherSeed)` – prázdné mapě ho dá `createCampaignCells` z
+     `cellWeatherSeed`): buňka brodu nese `MARCH_FORD` s tempem 0 a osa průseku přes vodu či brod
+     se neotevře (lávka i brod pod vodou – Martin 25.); vojsko objede jiným brodem nebo mostem, jinak
+     stojí. Bez povodně mřížka beze změny (otisky `march.test.ts`);
+     4b. **mosty** (`MARCH_BRIDGE` + `MARCH_ROAD`, tempo × 1,7 jako vozová cesta) – stojící mosty vsi
+     v den mřížky (`marchBridgesOf` – `builtDay ≤ den < goneDay`) a `options.bridges` (prohlížeč –
+     `cursorWater` v `march-cursor.ts`): osa (supercover) a pás do půl šířky mostovky
+     (`bridgeCells`) průchodné přes vodu, sráz i skálu, i za povodně. Most zapálený v boji zavře
+     `withoutBridges(grid, krajina, mosty, povodeň)` – nová mřížka (paměť podle mřížky a mostů),
+     buňky nad vodou a srázem zase neprůchodné, nad brodem brod. `MARCH_GRID_VERSION` = 3;
   5. **stavby vsi** (`blockBuildings`, `MARCH_BUILDING`, tempo 0) – obdélníky `villageBuildings`
      jako u pěšin (obydlí s pozemkem, dvorec, dílna s dvorem, staveniště, milíř, modla, humno):
      buňka se středem do `WAR.march.buildingClearanceM` (1 m) od obdélníku – mezera mezi domy
@@ -266,8 +281,8 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
   dojetí) a další den plánuje znovu (`stuckDay`; návrh Clauda – tažení na návratu rozkaz nemá).
   Nový rozkaz (`sendGroup`) `retrace` smaže, paměť zůstane. Testy `journey-retrace.test.ts`,
   `movement.test.ts` – Paměť cesty.
-- **Rozjeté úseky** (Rozhodnutí 9) – `MARCH_GRID_VERSION` (`march-grid.ts`) = 2 – jemná mřížka
-  s hustým lesem. Bod tažení nebo výpravy bez `marchGridVersion` (uložený dřív) zahodí úseky
+- **Rozjeté úseky** (Rozhodnutí 9) – `MARCH_GRID_VERSION` (`march-grid.ts`) = 3 – jemná mřížka
+  s hustým lesem (2), most a zatopené brody (3 – plán mostů, Úloha 17). Bod tažení nebo výpravy bez `marchGridVersion` (uložený dřív) zahodí úseky
   `replanLegs(state, extra)` (`movement.ts` – `leg = null` u skupin a `extra`, tj. uprchlíků
   a poslů tažení, úhlopříčné kroky tras světa na dva kolmé – `sideBySide`; nastaví verzi): tažení na kopii taktu (`campaignTick`), výprava při čtení
   (`upgradeJourney`). Další takt úseky spočte z uložené polohy (únik z lesa) a cíl na mapě cíle
@@ -685,6 +700,31 @@ null)` v `orders.ts` – před bitvou kdykoli, v boji na doslech velitele jako `
   žebřík, brána sekání; bez lesa prolamuje; rozkaz `cut` a `ladder`; lezec na půl síly a každá rána
   obránce padne; shození 1 : 3, pád −20 k patě; 1 m mezi žebříky; únava 0,85 → za 120 taktů
   zpět; bitva se žebříky po 1 / 7 / 40 přes JSON = vcelku); přípravky `fortOf`, `forestSouth`.
+
+## Zapálení mostu v boji (plán mostů – Úloha 17)
+
+bridges.md – Kdo smí most zničit (Martin 4. 12. 2026 na „obránce strhne, útočník zapálí?“:
+„Obojí“; na „obránce strhne most jen předem příkazem Strhnout, v boji ho jen brání“: „ano“) –
+`domain/war/bridge-burn.ts`, čísla `WAR.bridge` (`guardM` 30, `reachM` 10, `fuelManHours` 16,
+`burnHours` 8 – návrh Clauda jako palisáda ohněm).
+
+- **Rozkaz** – záměr `burn-bridge { group, bridge }` (jen vůdce, fáze `raiding`, boj běží) se
+  zapíše do `BattleState.bridgeOrders`; takt boje (`raidTick`) před `battleTick` volá
+  `startBridgeBurns(s, field)`: dřevěný stojící most cílové vsi (`BattleField.bridges` –
+  `targetBridges` = `marchBridgesOf` cílové vsi v den boje), skupina v boji na doslech velitele
+  (`setGroupOrder`), otepi v dosahu (`fuelDistanceM` – les nebo hromada klád, jinak nic) – skupina
+  drží místo (`hold-place`) u bližšího konce mostu a vznikne `BridgeBurn` (otepi
+  `fuelManHours` × max(1, vzdálenost ÷ `A.burn.fuelM`), hoření `burnHours` × 2 přikládající).
+  Kamenný most zapálit nejde. Jeden most zapaluje jedna skupina (nová převezme rozdělanou práci).
+- **Práce** – `bridgeBurnStep(b, field)` po `battleTick`: muži skupiny v boji do `reachM` od konce,
+  žádný obránce v boji do `guardM` od osy mostu – otepi nejvýš 4 muži, hoří s nejvýš 2
+  přikládajícími; hotovo → `BattleState.bridgesBurned`. Bojiště (`battleFieldOf`) má pak mřížku
+  `withoutBridges` – most v boji nepřevede.
+- **Ves** – `reportRaid` přidá `RaidResult.bridgesBurned`; `applyRaidResult` (`raid-apply.ts` –
+  `burnBridges`) zapíše `goneDay`, `gone: 'burned'`, zruší rozestavěné stržení, kronika
+  `bridge-lost` s `cause: 'burned'` (scéna – ohořelé piloty).
+- **Dluh** – tlačítko rozkazu v rozhraní tažení zatím není (záměr umí jádro).
+- **Testy:** `__tests__/march-bridges.test.ts`.
 
 ## Prolomení v boji – oheň, sekání, kopání, podkop, zasypání (hradby Ú14)
 

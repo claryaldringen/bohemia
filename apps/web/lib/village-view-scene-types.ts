@@ -368,6 +368,11 @@ export interface SceneVillage {
    */
   bridges?: SceneBridge[];
   /**
+   * Stojí voda povodně – brody zavřené (`villageFordsClosed` – plán mostů, Rozhodnutí plánu 18):
+   * kurzor pochodu ukáže zákaz na zatopeném brodu (march-cursor.ts). Chybí = brody otevřené.
+   */
+  fordsClosed?: true;
+  /**
    * Pokrytí nástroji 0–1 (crafts.md) – kontrola umístění pole v prohlížeči podle něj počítá cenu
    * založení jako server. Bez údaje 0.
    */

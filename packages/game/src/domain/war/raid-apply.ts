@@ -60,6 +60,11 @@ export interface RaidResult {
   loot: RaidLoot;
   /** Zapečetěné jámy, které útočník našel (`pitFound`) – jejich zrno je v `loot.grainKg`. */
   pitsFound: number[];
+  /**
+   * Mosty vsi (id), které útočník v boji zapálil (bridges.md – Kdo smí most zničit; `bridge-burn.ts`)
+   * – ves je ztratí (`gone: 'burned'`). Chybí = žádný.
+   */
+  bridgesBurned?: number[];
 }
 
 /** Návrat tažení do vsi útočníka (tělo schránky `campaign-return`). Id lidí patří této vsi. */
@@ -286,7 +291,33 @@ export function applyRaidResult(
   const captured = captureMen(state, day, body);
   const loot = takeLoot(state, body.loot, body.pitsFound);
   const counts = { fallen: dead.size, wounded, led: led.size + captured, loot };
-  return [raidChronicle(day, body, counts), ...deaths];
+  return [raidChronicle(day, body, counts), ...deaths, ...burnBridges(state, day, body)];
+}
+
+/**
+ * Mosty zapálené útočníkem (`RaidResult.bridgesBurned`): stojící most zůstane v seznamu se
+ * `goneDay` a `gone: 'burned'` (scéna – ohořelé piloty), rozestavěné stržení zmizí s ním (jako
+ * u povodně – `floodBridges`); kronika `bridge-lost`. Most, který mezitím zanikl, se přeskočí.
+ */
+function burnBridges(state: VillageState, day: number, body: RaidResult): ChronicleEvent[] {
+  const events: ChronicleEvent[] = [];
+  for (const id of new Set(body.bridgesBurned ?? [])) {
+    const bridge = state.bridges?.find((b) => b.id === id);
+    if (!bridge || bridge.goneDay !== undefined || bridge.kind !== 'wood') continue;
+    bridge.goneDay = day;
+    bridge.gone = 'burned';
+    state.constructions = state.constructions.filter(
+      (c) => !(c.demolition?.structure === 'bridge' && c.demolition.id === bridge.id),
+    );
+    events.push({
+      day,
+      kind: 'bridge-lost',
+      bridgeId: bridge.id,
+      bridge: bridge.kind,
+      cause: 'burned',
+    });
+  }
+  return events;
 }
 
 /** Klíč zajetí osoby `personId` z tažení `campaignId`. */

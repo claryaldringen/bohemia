@@ -324,6 +324,11 @@ export type IntentBody =
   | { kind: 'turn-back'; reason?: CampaignReturnReason; restart?: true; surrender?: true }
   /** Rozkaz skupině (war.md – Změna rozkazu); `at` = místo pro „držet místo“. */
   | { kind: 'set-order'; group: number; order: GroupOrder; at?: Pos }
+  /**
+   * „Zapálit most“ (bridges.md – Kdo smí most zničit): skupina útočníků jde ke konci dřevěného
+   * mostu `bridge` cílové vsi a zapálí ho, když u mostu není obránce (`bridge-burn.ts`). Jen v boji.
+   */
+  | { kind: 'burn-bridge'; group: number; bridge: number }
   /** Velitel v boji napadne muže (id bojovníka – `Fighter.id`). */
   | { kind: 'strike'; target: string }
   /**
@@ -394,6 +399,12 @@ export interface CampaignMap {
    * Chybí = žádné.
    */
   trailEntries?: readonly TrailEntry[];
+  /**
+   * Seed počasí mapy bez vsi (plán mostů – Úloha 17): sídla (`settlement.weather_seed`), prázdné
+   * mapy `cellWeatherSeed` – povodeň zavře brody (`mapFordsClosed`). Mapa se vsí bere počasí vsi.
+   * Chybí nebo null = povodeň není (testy, mapy bez počasí).
+   */
+  weatherSeed?: number | null;
 }
 
 /**

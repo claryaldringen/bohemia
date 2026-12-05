@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MARCH_BRIDGE,
+  MARCH_FORD,
   MARCH_FOREST,
   SURFACE_CODES,
+  marchCellAt,
   generateLandscape,
   marchCellCenter,
   obstaclesOf,
@@ -14,8 +17,10 @@ import {
   browserMarchGrid,
   cursorBlocked,
   cursorRoads,
+  cursorWater,
   edgeReachable,
   roadsKey,
+  waterKey,
 } from '../march-cursor';
 
 // Kurzor nad místem, kam skupina nedojde (march-cursor.ts): dosažitelnost z oblastí mřížky pochodu.
@@ -151,5 +156,46 @@ describe('cursorRoads – kusy hotových stezek ke kraji', () => {
     const b = cursorRoads({ roads: [{ ...road, points: road.points.map((p) => ({ ...p })) }] });
     expect(roadsKey(a)).toBe(roadsKey(b));
     expect(roadsKey(a)).not.toBe(roadsKey(cursorRoads(null)));
+  });
+});
+
+describe('most a povodeň v mřížce kurzoru (plán mostů – Úloha 17)', () => {
+  const ends: [[number, number], [number, number]] = [
+    [0, 0],
+    [20, 0],
+  ];
+  const bridge = { id: 1, kind: 'wood' as const, ends, built: true, progress: 1 };
+
+  it('stojí jen hotový nebo bouraný most, ne rozestavěný ani zaniklý; povodeň ze scény', () => {
+    const water = cursorWater({
+      bridges: [
+        bridge,
+        { ...bridge, id: 2, built: false, progress: 0.4 },
+        { ...bridge, id: 3, gone: 'burned' },
+        { ...bridge, id: 4, built: false, progress: 0.5, demolition: 0.5 },
+      ],
+      fordsClosed: true,
+    });
+    expect(water.bridges).toHaveLength(2);
+    expect(water.fordsClosed).toBe(true);
+    expect(cursorWater(null)).toEqual({ bridges: [], fordsClosed: false });
+    expect(waterKey(water)).not.toBe(waterKey({ ...water, fordsClosed: false }));
+    expect(waterKey(water)).not.toBe(waterKey(cursorWater(null)));
+  });
+
+  it('zatopený brod je zákaz, most převede', () => {
+    const landscape = generateLandscape(1);
+    const open = browserMarchGrid(landscape, null, null, []);
+    const ford = open.flags.findIndex((f) => (f & MARCH_FORD) !== 0);
+    expect(ford).toBeGreaterThanOrEqual(0);
+    expect(open.pace[ford]).toBeGreaterThan(0);
+    const flooded = browserMarchGrid(landscape, null, null, [], {
+      bridges: [{ ends }],
+      fordsClosed: true,
+    });
+    expect(flooded.pace[ford]).toBe(0);
+    const mid = marchCellAt(flooded, { x: 10, z: 0 });
+    expect(flooded.flags[mid]! & MARCH_BRIDGE).toBe(MARCH_BRIDGE);
+    expect(flooded.pace[mid]).toBeGreaterThan(0);
   });
 });

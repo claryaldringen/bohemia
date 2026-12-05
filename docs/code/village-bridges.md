@@ -44,6 +44,21 @@ Rozhodnutí plánu 15 a 18 (bridges.md – Povodeň; Martin 4. 12. 2026 na „d�
 - **Most převede i za povodně** – terén za povodně (`withFordsClosed`) se skládá před mosty (`villageTerrain`, `withClosedFordsWalk` před `withBridgeWalk`), takže pás mostu zůstane průchozí a střed mostu je jediný přechod pro objížďku chůze rovně.
 - **Testy:** `disasters/__tests__/flood-bridges.test.ts` (četnost 1/6 a 1/100 z 10 000 povodní, stav a kronika spadlého mostu, ochrana nové vsi, ves bez počasí, po kouscích = vcelku), `paths/__tests__/flood-fords.test.ts` (most drží za povodně).
 
+## Válka a výjezd
+
+Rozhodnutí plánu 14, 16, 18 (plán mostů – Úloha 17; podrobně code/war.md – Mřížka, Zapálení mostu
+v boji).
+
+- **Mřížka pochodu** – stojící most (`marchBridgesOf`) je `MARCH_BRIDGE` průchozí přes vodu tempem
+  vozové cesty; za povodně mapy (`mapFordsClosed`) jsou brody a lávky na ose cest neprůchodné, most
+  převede. Prohlížeč (kurzor zákazu – `march-cursor.ts`, `cursorWater`) bere mosty a povodeň ze
+  scény vsi (`SceneVillage.bridges`, `SceneVillage.fordsClosed`).
+- **Útočník zapálí** dřevěný most rozkazem „Zapálit most“ (`bridge-burn.ts`), když u něj stojí
+  a do `WAR.bridge.guardM` není obránce; kamenný ne. Ves ho ztratí výsledkem nájezdu
+  (`gone: 'burned'`). **Obránce** most strhne jen předem příkazem Strhnout (Stavba), v boji ho jen
+  brání.
+- **Testy:** `war/__tests__/march-bridges.test.ts`.
+
 ## Kamenný most
 
 bridges.md – Cena (Martin 4. 12. 2026: „Zkusme to tak“ – kamenný most se staví jako kostel, ≈ 10× práce dřevěného); stone-masonry.md. Podíl základů a skruž v přípravě – návrh Clauda.

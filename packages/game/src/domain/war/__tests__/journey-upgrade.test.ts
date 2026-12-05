@@ -165,7 +165,7 @@ describe('upgradeJourney', () => {
     }
   });
 
-  it('bod bez marchGridVersion: úseky hloučků zahodí, verze 2; vstup nemění (Rozhodnutí 9)', () => {
+  it('bod bez marchGridVersion: úseky hloučků zahodí, verze 3; vstup nemění (Rozhodnutí 9)', () => {
     const leg = {
       points: [
         { x: 40, z: 5 },
@@ -183,7 +183,7 @@ describe('upgradeJourney', () => {
     for (const old of [legacy, fresh]) {
       const frozen = JSON.stringify(old);
       const s = upgradeJourney(old);
-      expect(s.marchGridVersion).toBe(2);
+      expect(s.marchGridVersion).toBe(3);
       expect(s.groups.length).toBeGreaterThan(0);
       for (const g of s.groups) expect(g.leg).toBeNull();
       expect(JSON.stringify(old)).toBe(frozen);

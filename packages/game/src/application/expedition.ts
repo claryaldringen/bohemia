@@ -14,6 +14,7 @@ import {
   INTENT_LEAD_TICKS,
   leavesLocalMap,
   manorArea,
+  mapFordsClosed,
   marchGrid,
   newJourney,
   partyLeader,
@@ -540,6 +541,7 @@ async function gridOn(deps: ExpeditionDeps, plan: Plan, cell: GridCell): Promise
   return marchGrid(map.landscape, map.obstacles, own.village.state, {
     day,
     trailContinuations: continuationsOf(map, own.village.state, day),
+    fordsClosed: mapFordsClosed(map, own.village.state, day),
   });
 }
 

@@ -44,7 +44,7 @@ import {
   villageClearedForest,
   type ClearedForest,
 } from './cleared-forest';
-import { browserMarchGrid, cursorRoads, roadsKey } from './march-cursor';
+import { browserMarchGrid, cursorRoads, cursorWater, roadsKey, waterKey } from './march-cursor';
 import { createForestCanopy, type ForestCanopy } from './forest-canopy';
 import type { ScenePerfStats } from './perf-stats';
 import { ScenePerf } from './scene-perf';
@@ -1092,14 +1092,16 @@ export class LandscapeScene {
       known.obstacles === this.obstacles &&
       known.cleared === this.cleared;
     if (same && known.village === village) return known.grid;
-    // každá aktualizace vsi je nové pole z JSON – mřížka se staví znovu jen se změnou os cest
+    // každá aktualizace vsi je nové pole z JSON – mřížka se staví znovu jen se změnou os cest,
+    // mostů nebo povodně
     const roads = cursorRoads(village);
-    const key = roadsKey(roads);
+    const water = cursorWater(village);
+    const key = `${roadsKey(roads)}#${waterKey(water)}`;
     if (same && known.key === key) {
       known.village = village;
       return known.grid;
     }
-    const grid = browserMarchGrid(landscape, this.obstacles, this.cleared, roads);
+    const grid = browserMarchGrid(landscape, this.obstacles, this.cleared, roads, water);
     this.cursorGrid = {
       landscape,
       obstacles: this.obstacles,

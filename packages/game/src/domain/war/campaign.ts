@@ -49,7 +49,14 @@ import {
   type CampaignReturn,
   type RaidResult,
 } from './raid-apply';
-import { MARCH_GRID_VERSION, type Pos } from './march-grid';
+import {
+  MARCH_GRID_VERSION,
+  mapFordsClosed,
+  marchBridgesOf,
+  withoutBridges,
+  type Pos,
+} from './march-grid';
+import { bridgeBurnStep, startBridgeBurns, type BattleBridge } from './bridge-burn';
 import { marchSpeed, type GroupPace } from './march';
 import {
   missingMaps,
@@ -685,6 +692,14 @@ function applyBody(
       if (s.phase === 'done' || s.phase === 'disbanded') return;
       setGroupOrder(s, body.group, body.order, body.at ?? null);
       return;
+    case 'burn-bridge':
+      // bojiště (mosty, otepi) zná až takt boje – `startBridgeBurns`
+      if (!leads || s.phase !== 'raiding' || s.battle?.outcome !== 'ongoing') return;
+      s.battle.bridgeOrders = [
+        ...(s.battle.bridgeOrders ?? []),
+        { group: body.group, bridge: body.bridge },
+      ];
+      return;
     case 'strike':
       if (s.phase === 'raiding' && s.battle && leads) {
         commandFighter(s.battle, leaderFighter(s, npc), { strike: body.target });
@@ -862,7 +877,9 @@ function raidTick(s: CampaignState, tick: number, ctx: TickContext, out: TickOut
     }
   }
   syncControl(s);
+  startBridgeBurns(s, field);
   battleTick(s.battle, field, tickRandom(s.seed, tick, 'battle'));
+  bridgeBurnStep(s.battle, field);
   discover(s, s.battle, field, ctx);
   lookAtTarget(s, attackEyes(s.battle), ctx);
   const fallenBefore = new Set(s.members.flatMap((m, i) => (m.status === 'fallen' ? [i] : [])));
@@ -913,11 +930,24 @@ function commanderFighter(s: CampaignState): string {
 const sameRef = (a: PersonRef, b: PersonRef): boolean =>
   a.villageId === b.villageId && a.personId === b.personId;
 
-/** Bojiště v den `s.day`: mřížka mapy cíle a opevnění cílové vsi. */
+/**
+ * Bojiště v den `s.day`: mřížka mapy cíle (bez mostů zapálených v boji – `withoutBridges`),
+ * opevnění a stojící mosty cílové vsi.
+ */
 function battleFieldOf(s: CampaignState, ctx: TickContext): BattleField {
-  const grid = gridOf(s.target.cell, s.day, ctx);
   const map = ctx.world.landscapeOf(s.target.cell);
   if (map === null) throw new MissingData([{ ...s.target.cell }], []);
+  const bridges = targetBridges(s, ctx);
+  const burned = s.battle?.bridgesBurned ?? [];
+  const grid =
+    burned.length === 0
+      ? gridOf(s.target.cell, s.day, ctx)
+      : withoutBridges(
+          gridOf(s.target.cell, s.day, ctx),
+          map.landscape,
+          bridges.filter((b) => burned.includes(b.id)),
+          mapFordsClosed(map, ctx.world.villageAt(s.target.villageId, s.day), s.day),
+        );
   const key = `${s.target.villageId}@${s.day}`;
   let forts = ctx.forts.get(key);
   if (!forts && !map.villageIds.includes(s.target.villageId)) forts = [];
@@ -936,7 +966,17 @@ function battleFieldOf(s: CampaignState, ctx: TickContext): BattleField {
     day: s.day,
     hoursPerTick: hoursPerTick(ctx.world.clock),
     ...(fuel.length > 0 ? { fuel } : {}),
+    ...(bridges.length > 0 ? { bridges } : {}),
   };
+}
+
+/** Stojící mosty cílové vsi v den `s.day` (`marchBridgesOf`); ves na mapě cíle není – žádné. */
+function targetBridges(s: CampaignState, ctx: TickContext): BattleBridge[] {
+  const map = ctx.world.landscapeOf(s.target.cell);
+  if (!map?.villageIds.includes(s.target.villageId)) return [];
+  const village = ctx.world.villageAt(s.target.villageId, s.day);
+  if (village === null) throw new MissingData([], [s.target.villageId]);
+  return marchBridgesOf(village, s.day).map((b) => ({ id: b.id, kind: b.kind, ends: b.ends }));
 }
 
 /**
@@ -1265,6 +1305,8 @@ function reportRaid(s: CampaignState, ctx: TickContext, out: TickOut): void {
     delete result.captured;
     delete result.captorVillageId;
   }
+  // mosty zapálené v boji (bridges.md – Kdo smí most zničit) ztratí napadená ves
+  if (b.bridgesBurned?.length) result.bridgesBurned = [...b.bridgesBurned];
   post(s, out, s.target.villageId, { kind: 'raid-result', result });
   const guardCaptured = reportGuards(s, out, full, guards);
   for (const [fortificationId, report] of breachesOf(b, village)) {

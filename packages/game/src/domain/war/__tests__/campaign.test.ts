@@ -345,7 +345,7 @@ describe('rozjeté úseky po změně mřížky (plán 2026-11-16-dense-forest �
     expect(grid.pace[marchCellAt(grid, point.groups[0]!.pos)]).toBe(0);
     const one = stepCampaign(point, point.tick + 1, LIVE, woodsWorld);
     expect(one.waiting).toBeNull();
-    expect(one.state.marchGridVersion).toBe(2);
+    expect(one.state.marchGridVersion).toBe(3);
     expect(point.marchGridVersion).toBeUndefined();
     for (const g of one.state.groups) {
       const leg = g.leg!;
@@ -391,7 +391,7 @@ describe('rozjeté úseky po změně mřížky (plán 2026-11-16-dense-forest �
     expect(grid.pace[marchCellAt(grid, inWoods.pos)]).toBe(0);
     const one = stepCampaign(point, point.tick + 1, LIVE, targetWoods);
     expect(one.waiting).toBeNull();
-    expect(one.state.marchGridVersion).toBe(2);
+    expect(one.state.marchGridVersion).toBe(3);
     const moved = one.state.battle!.fighters.find((f) => f.id === inWoods.id)!;
     expect(grid.pace[marchCellAt(grid, moved.pos)]!).toBeGreaterThan(0);
     // nejbližší průchodná buňka je u západního kraje hustého lesa (x ≈ 205 m)

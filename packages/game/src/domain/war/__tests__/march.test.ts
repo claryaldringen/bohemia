@@ -559,7 +559,7 @@ describe('do opevněné vsi (fortifications.md – Obrana, Prolomení)', () => {
 });
 
 describe('pevné cesty a zemská stezka vsi (war.md – Pohyb – Terén)', () => {
-  it('po cestě × 1,5, i lesem', () => {
+  it('po upravené cestě × 1,7 (jako chůze ve vsi – Martin 4. 12. 2026), i lesem', () => {
     const road: Road = {
       id: 1,
       points: [
@@ -581,7 +581,7 @@ describe('pevné cesty a zemská stezka vsi (war.md – Pohyb – Terén)', () =
     );
     const path = marchPath(grid, { x: -500, z: 100 }, { x: 500, z: 100 })!;
     expect(flagged(grid, path, MARCH_ROAD)).toBe(crossed(grid, path).length);
-    expect(Math.abs(meadowOf(path) - 1000 / 1.5)).toBeLessThan(5);
+    expect(Math.abs(meadowOf(path) - 1000 / 1.7)).toBeLessThan(5);
   });
 });
 

@@ -16,6 +16,7 @@ import {
   continuationsOf,
   huntStartOf,
   INTENT_LEAD_TICKS,
+  mapFordsClosed,
   marchGrid,
   newJourney,
   tickOfMs,
@@ -140,6 +141,7 @@ export async function declareHuntInVillage(
       const grid = marchGrid(map.landscape, map.obstacles, state, {
         day,
         trailContinuations: continuationsOf(map, state, day),
+        fordsClosed: mapFordsClosed(map, state, day),
       });
       const start = huntStartOf(grid, home.pos, { quarry, day, dogs: huntingDogs(state) });
       if (start === null) return 'no-game';

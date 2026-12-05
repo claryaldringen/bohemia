@@ -1,4 +1,5 @@
 import {
+  cellWeatherSeed,
   createSkeletonCache,
   CURRENT_LAYER_VERSIONS,
   emptyCellLandscape,
@@ -129,7 +130,15 @@ export function createCampaignCells(deps: {
       CURRENT_LAYER_VERSIONS,
       skeleton,
     );
-    const map: CampaignMap = { landscape, obstacles, villageIds: [], trailEntries: [] };
+    // povodeň prázdné mapy (zavřené brody pochodu – plán mostů, Úloha 17) ze seedu světa a políčka;
+    // mapa sídla bere počasí své vsi (`mapFordsClosed`)
+    const map: CampaignMap = {
+      landscape,
+      obstacles,
+      villageIds: [],
+      trailEntries: [],
+      weatherSeed: cellWeatherSeed(deps.worldSeed, cell),
+    };
     empty.set(key, map);
     return map;
   }

@@ -15,6 +15,7 @@ import {
   type Landscape,
   type MarchGrid,
   type ObstacleLayer,
+  type MarchGridOptions,
   type Pos,
 } from '@bohemia/game';
 import type { SceneVillage } from '../village-view';
@@ -26,8 +27,9 @@ import { roadsWithContinuations } from './swath-bands';
 // vypadal“): hustý les, voda bez brodu, místo bez spojení s polohou skupiny, okraj mapy bez
 // průchodu. Prohlížeč pozná dosažitelnost z téže jemné mřížky a jejích souvislých oblastí
 // (`marchAreas`, jen deterministická matematika) – jen vizuální nápověda, rozkaz ověří server.
-// Prohlížeč nemá stav vsi, proto mřížka nese krajinu, vrstvu překážek, vymýcený les vsi
-// a průseky cest (i kusy hotových stezek ke kraji ze scény vsi); stavby a opevnění v ní nejsou
+// Prohlížeč nemá stav vsi, proto mřížka nese krajinu, vrstvu překážek, vymýcený les vsi,
+// průseky cest (i kusy hotových stezek ke kraji ze scény vsi), stojící mosty a povodeň (zatopený
+// brod – zákaz; plán mostů, Úloha 17 – `cursorWater`); stavby a opevnění v ní nejsou
 // (server cíl ve stavbě přesouvá k nejbližší volné buňce, takže stavba nápovědu nemění). Čistý
 // modul bez Babylonu.
 
@@ -48,6 +50,32 @@ export function cursorRoads(
   ];
 }
 
+/** Voda mřížky kurzoru: stojící mosty (konce) a zavřené brody. */
+export interface CursorWater {
+  bridges: NonNullable<MarchGridOptions['bridges']>;
+  fordsClosed: boolean;
+}
+
+/**
+ * Voda mřížky kurzoru ze scény vsi: stojící mosty – hotové i bourané (stojí, dokud se nestrhnou),
+ * ne rozestavěné ani zaniklé – a povodeň (`SceneVillage.fordsClosed`). Bez vsi nic.
+ */
+export function cursorWater(
+  village: Pick<SceneVillage, 'bridges' | 'fordsClosed'> | null,
+): CursorWater {
+  const bridges = (village?.bridges ?? [])
+    .filter((b) => !b.gone && (b.built || b.demolition !== undefined))
+    .map((b) => ({ ends: b.ends }));
+  return { bridges, fordsClosed: village?.fordsClosed === true };
+}
+
+/** Klíč vody kurzoru – mřížka se staví znovu jen při změně mostů nebo povodně. */
+export function waterKey(water: CursorWater): string {
+  return (
+    water.bridges.map((b) => b.ends.flat().join(',')).join('|') + (water.fordsClosed ? '!' : '')
+  );
+}
+
 /** Klíč obsahu os (body na decimetry) – mřížka kurzoru se staví znovu jen při jeho změně. */
 export function roadsKey(roads: readonly (readonly Pos[])[]): string {
   return roads
@@ -57,15 +85,21 @@ export function roadsKey(roads: readonly (readonly Pos[])[]): string {
 
 /**
  * Mřížka pochodu mapy pro kurzor: `marchGrid` bez vsi s `roads` (pevné cesty vsi a pokračování
- * stezek – průseky) a hustý les bez vymýceného lesa vsi `clearing` (paseky, pole, pás opevnění).
+ * stezek – průseky), mosty a povodní `water` a hustý les bez vymýceného lesa vsi `clearing`
+ * (paseky, pole, pás opevnění).
  */
 export function browserMarchGrid(
   landscape: Landscape,
   obstacles: ObstacleLayer | null,
   clearing: ClearedForest | null,
   roads: readonly (readonly Pos[])[],
+  water: CursorWater = { bridges: [], fordsClosed: false },
 ): MarchGrid {
-  const grid = marchGrid(landscape, obstacles, null, { trailContinuations: roads });
+  const grid = marchGrid(landscape, obstacles, null, {
+    trailContinuations: roads,
+    ...(water.bridges.length > 0 ? { bridges: water.bridges } : {}),
+    ...(water.fordsClosed ? { fordsClosed: true } : {}),
+  });
   if (!obstacles || !clearing) return grid;
   const dense = withoutClearings(forestInterior(landscape, grid), grid, clearing);
   for (let c = 0; c < grid.flags.length; c++) {

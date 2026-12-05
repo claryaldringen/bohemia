@@ -4,7 +4,7 @@ import type { GridCell } from '../village/people/world-grid';
 import type { VillageState } from '../village/types';
 import type { BattleFort } from './battle';
 import type { CampaignNotice, CampaignState, CampaignWorld } from './campaign-types';
-import { marchGrid, type MarchGrid, type Pos } from './march-grid';
+import { mapFordsClosed, marchGrid, type MarchGrid, type Pos } from './march-grid';
 import type { Lookout } from './lookouts';
 import type { KnowledgeOut } from './seen';
 import { continuationsOf } from './trail-continuation';
@@ -109,8 +109,9 @@ export function villageStart(state: VillageState, cell: GridCell, ctx: TickConte
 }
 
 /**
- * Mřížka pochodu mapy políčka v den `day` – krajina, překážky, první ves na mapě a osy pokračování
- * zemských stezek sousedních vsí dostavěných před tím dnem (`continuationsOf`).
+ * Mřížka pochodu mapy políčka v den `day` – krajina, překážky, první ves na mapě, osy pokračování
+ * zemských stezek sousedních vsí dostavěných před tím dnem (`continuationsOf`) a povodeň mapy
+ * (`mapFordsClosed` – brody zavřené, most převede).
  */
 export function gridOf(cell: GridCell, day: number, ctx: TickContext): MarchGrid {
   const key = `${cellKey(cell)}@${day}`;
@@ -125,11 +126,13 @@ export function gridOf(cell: GridCell, day: number, ctx: TickContext): MarchGrid
     if (village === null) throw new MissingData([], [villageId]);
   }
   const continuations = continuationsOf(map, village, day);
+  const fordsClosed = mapFordsClosed(map, village, day);
   const grid = ctx.world.grids
-    ? ctx.world.grids.gridOf(map.landscape, map.obstacles, village, day, continuations)
+    ? ctx.world.grids.gridOf(map.landscape, map.obstacles, village, day, continuations, fordsClosed)
     : marchGrid(map.landscape, map.obstacles, village, {
         day,
         trailContinuations: continuations,
+        ...(fordsClosed ? { fordsClosed } : {}),
       });
   ctx.grids.set(key, grid);
   return grid;

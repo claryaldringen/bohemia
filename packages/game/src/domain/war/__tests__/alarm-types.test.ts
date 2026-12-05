@@ -123,8 +123,9 @@ describe('Ú1 – tažení bez varování', () => {
     // Úloha 2; bylo '3792:a97e1365'), jemná mřížka 2,5 m – jiné body tras (Úloha 4; bylo
     // '3792:62ea2890'), stav nese verzi mřížky `marchGridVersion` (Úloha 5; bez ní týž otisk
     // '3792:918c63d9') a skupiny paměť cesty `crossings` (Úloha 8c; bez ní týž otisk
-    // '3813:4c132d0a').
-    expect(fingerprint(whole)).toBe('4125:068c8900');
+    // '3813:4c132d0a'); verze mřížky 3 – most a zatopené brody (plán mostů, Úloha 17; s verzí 2
+    // týž otisk '4125:068c8900').
+    expect(fingerprint(whole)).toBe('4125:7e3ca403');
     // Bod uložený uprostřed (bez `alarm`) a načtený z JSON pokračuje stejně.
     const half = stepCampaign(campaign(), LAUNCH + 300, LIVE, worldOf());
     const rest = stepCampaign(viaJson(half.state), END, LIVE, worldOf());

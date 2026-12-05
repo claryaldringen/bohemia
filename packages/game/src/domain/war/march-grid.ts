@@ -1,6 +1,7 @@
 import type { Landscape, ObstacleLayer } from '../landscape';
 import { villageClearings } from '../village/core/cleared-forest';
 import { NO_OBSTACLE_CHANGES, obstacleChangesAt, obstacleStatus } from '../village/core/obstacles';
+import { fordsClosedOn, villageFordsClosed } from '../village/disasters/ford-closure';
 import {
   fortPincerArms,
   fortWalls,
@@ -28,10 +29,12 @@ import { penPathSquares } from '../village/paths/network-keys';
 import { villageBuildings } from '../village/paths/network-search';
 import { pathVillageOf } from '../village/paths/village';
 import { PEN_FENCE_INSET_M } from '../village/rules';
+import type { PathBridge } from '../village/paths/bridge-terrain';
+import { WOODEN_BRIDGE } from '../village/rules/rules-bridges';
 import { FORTIFICATIONS } from '../village/rules/rules-fortifications';
-import { ROAD_SWATH } from '../village/rules/rules-roads';
+import { ROAD_SWATH, ROAD_WALK } from '../village/rules/rules-roads';
 import { trailExitsOf } from '../village/trade/trail-exits';
-import type { RoadPoint, VillageState } from '../village/types';
+import type { Bridge, RoadGrade, RoadPoint, VillageState } from '../village/types';
 import { forestInterior, withoutClearings } from './dense-forest';
 import {
   BASE_AXIS,
@@ -49,14 +52,17 @@ import { WAR } from './rules-war';
 // 2026-11-16-dense-forest – Rozhodnutí 1–4): buňky `WAR.march.cellM` (2,5 m) přes celou mapu.
 // Hledání zná jen průchozí a neprůchozí (`pace` > 0) – neprůchozí je hustý les, voda mimo brody,
 // sráz, skály, stavby s odstupem a hotové úseky plotu a palisády kromě bran a mezer (`fortGaps`).
-// Tempo buňky platí jen pro chůzi: louka 1, průsek pevné cesty a zemské stezky × 1,5 (i hustým
-// lesem), val podle výšky. Tažení počítá server i prohlížeč – jen det-math.
+// Tempo buňky platí jen pro chůzi: louka 1, průsek podle druhu cesty jako chůze ve vsi – vyšlapaná
+// a zemská stezka × 1,5, upravená a vozová × 1,7 (i hustým lesem; Martin 4. 12. 2026 „ano“ na
+// „vojsko a výjezd podle druhu cesty jako lidé ve vsi“), most × 1,7, val podle výšky. Za povodně
+// (`fordsClosed`) jsou brody i lávky a brody na ose cest neprůchodné, most převede (bridges.md –
+// Most a válka). Tažení počítá server i prohlížeč – jen det-math.
 
 /** Buňka je hustý les (vnitřek lesa bez pasek vsi – forest.md – Hustý les); bez `MARCH_ROAD` neprůchodná. */
 export const MARCH_FOREST = 1;
 /** Buňka je brod – voda, kterou vojsko přejde. */
 export const MARCH_FORD = 2;
-/** Buňka je průsek pevné cesty nebo stezky (× 1,5, průchodná i hustým lesem). */
+/** Buňka je průsek pevné cesty nebo stezky (× 1,5–1,7 podle druhu, průchodná i hustým lesem). */
 export const MARCH_ROAD = 4;
 /** Buňka je pás valu – přechod čtvrtinovým tempem. */
 export const MARCH_RAMPART = 8;
@@ -73,14 +79,20 @@ export const MARCH_WALL = 128;
 export const MARCH_BUILDING = 256;
 /** Buňka je skála – balvan nebo skalní výchoz vrstvy překážek (neprůchodná; Rozhodnutí 4). */
 export const MARCH_ROCK = 512;
+/**
+ * Buňka je stojící most (bridges.md – Most a válka; plán mostů – Rozhodnutí plánu 14): průchodná
+ * přes vodu tempem vozové cesty; cíl rozkazu „Zapálit most“.
+ */
+export const MARCH_BRIDGE = 1024;
 
 /**
  * Verze mřížky pochodu (plán 2026-11-16-dense-forest – Rozhodnutí 9): 2 = jemná mřížka s hustým
- * lesem. Tažení a výprava bez ní (`marchGridVersion` ve stavu) při prvním taktu zahodí rozjeté úseky
- * (`replanLegs`) – vedly by buňkami, které jsou dnes neprůchozí. Nová změna průchodnosti, se kterou
- * by uložené úseky neplatily, verzi zvýší.
+ * lesem, 3 = most a zatopené brody (plán mostů – Úloha 17). Tažení a výprava bez ní
+ * (`marchGridVersion` ve stavu) při prvním taktu zahodí rozjeté úseky (`replanLegs`) – vedly by
+ * buňkami, které jsou dnes neprůchozí. Nová změna průchodnosti, se kterou by uložené úseky
+ * neplatily, verzi zvýší.
  */
-export const MARCH_GRID_VERSION = 2;
+export const MARCH_GRID_VERSION = 3;
 
 /** Mřížka pochodu jedné mapy: buňka (i, j) má index `j * width + i`. */
 export interface MarchGrid {
@@ -114,6 +126,30 @@ export interface MarchGridOptions {
   day?: number;
   closedGates?: ReadonlySet<number>;
   trailContinuations?: readonly (readonly RoadPoint[])[];
+  /**
+   * Stojí voda povodně (`mapFordsClosed` – plán mostů, Rozhodnutí plánu 18): brody a osy cest přes
+   * vodu (brod, lávka) jsou neprůchodné – buňka brodu nese `MARCH_FORD` s tempem 0. Chybí = ne.
+   */
+  fordsClosed?: boolean;
+  /**
+   * Mosty navíc ke stojícím mostům vsi (`marchBridgesOf`) – prohlížeč stav vsi nemá, dostane je ze
+   * scény vsi.
+   */
+  bridges?: readonly PathBridge[];
+}
+
+/**
+ * Stojí v den `day` na mapě voda povodně – brody zavřené (plán mostů – Rozhodnutí plánu 18)? Mapa
+ * se vsí podle vsi (`villageFordsClosed` – počasí vsi i vynucená voda), mapa bez vsi podle seedu
+ * počasí mapy (`CampaignMap.weatherSeed` – sídla nebo `cellWeatherSeed`). Bez seedu nikdy.
+ */
+export function mapFordsClosed(
+  map: { readonly weatherSeed?: number | null },
+  village: Pick<VillageState, 'weatherSeed' | 'disasters'> | null,
+  day: number,
+): boolean {
+  if (village) return villageFordsClosed(village, day);
+  return fordsClosedOn(map.weatherSeed ?? null, day);
 }
 
 /** Žádné osy pokračování – prázdné a zmrazené, jeden objekt (klíč paměti mřížek). */
@@ -313,28 +349,138 @@ function blockBuildings(
 /** Neprůchozí příznaky, které ruší jen osa průseku (Rozhodnutí 2). */
 const AXIS_CLEARS = MARCH_WATER | MARCH_STEEP | MARCH_ROCK;
 
-/** Buňka osy průseku: průchodná × 1,5 i přes vodu (lávka, hať, brod), sráz a skálu. */
-function openAxis(grid: MarchGrid, c: number): void {
-  grid.pace[c] = WAR.pace.road;
+/** Tempo průseku buňky: víc cest přes buňku – nejrychlejší. */
+function roadPace(grid: MarchGrid, c: number, pace: number): number {
+  return (grid.flags[c]! & MARCH_ROAD) !== 0 ? Math.max(grid.pace[c]!, pace) : pace;
+}
+
+/**
+ * Buňka osy průseku: průchodná tempem `pace` i přes vodu (lávka, hať, brod), sráz a skálu. Za
+ * povodně (`flooded` – buňka vody či brodu ve dny zavřených brodů) osa vodu neotevře – lávka i brod
+ * jsou pod vodou (Martin 25.).
+ */
+function openAxis(grid: MarchGrid, c: number, pace: number, flooded = false): void {
+  if (flooded) return;
+  grid.pace[c] = roadPace(grid, c, pace);
   grid.flags[c] = (grid.flags[c]! & ~AXIS_CLEARS) | MARCH_ROAD;
 }
 
-/** Buňka pásu průseku: hustým lesem průchodná × 1,5; voda, sráz a skála zůstanou. */
-function openSwath(grid: MarchGrid, c: number): void {
+/** Buňka pásu průseku: hustým lesem průchodná tempem `pace`; voda, sráz a skála zůstanou. */
+function openSwath(grid: MarchGrid, c: number, pace: number): void {
   if ((grid.flags[c]! & AXIS_CLEARS) !== 0) return;
-  grid.pace[c] = WAR.pace.road;
+  // zavřený brod (tempo 0) pás neotevře
+  if ((grid.flags[c]! & MARCH_FORD) !== 0 && grid.pace[c] === 0) return;
+  grid.pace[c] = roadPace(grid, c, pace);
   grid.flags[c] = grid.flags[c]! | MARCH_ROAD;
 }
 
-/** Průsek podél lomené čáry: pás `ROAD_SWATH.halfM`, osa (supercover) ruší vodu, sráz a skálu. */
-function openLine(grid: MarchGrid, points: readonly Pos[]): void {
+/**
+ * Průsek podél lomené čáry tempem `pace`: pás `ROAD_SWATH.halfM`, osa (supercover) ruší vodu, sráz
+ * a skálu; za povodně (`base` terénu a `fordsClosed`) ne vodu a brod.
+ */
+function openLine(
+  grid: MarchGrid,
+  points: readonly Pos[],
+  pace: number,
+  flood: Uint8Array | null,
+): void {
   for (let k = 0; k + 1 < points.length; k++) {
     const a = points[k]!;
     const b = points[k + 1]!;
-    swathCells(grid, a, b, ROAD_SWATH.halfM, (c) => openSwath(grid, c));
-    supercover(grid, a, b, (c) => openAxis(grid, c));
+    swathCells(grid, a, b, ROAD_SWATH.halfM, (c) => openSwath(grid, c, pace));
+    supercover(grid, a, b, (c) => openAxis(grid, c, pace, flood !== null && wet(flood, c)));
   }
 }
+
+/** Buňka terénu je voda nebo brod (`BASE_WATER`, `BASE_FORD`). */
+function wet(base: Uint8Array, c: number): boolean {
+  return (base[c]! & (BASE_WATER | BASE_FORD)) !== 0;
+}
+
+/** Tempo průseku pevné cesty podle stupně – jako chůze ve vsi (`ROAD_WALK.speed`). */
+function gradePace(grade: RoadGrade): number {
+  return ROAD_WALK.speed[grade];
+}
+
+/** Tempo na mostě – jako vozová cesta (plán mostů – Rozhodnutí plánu 14). */
+const BRIDGE_PACE = ROAD_WALK.speed.wagon;
+
+/**
+ * Buňky mostu (konce `ends`): osa (supercover – souvislá) a pás do půl šířky mostovky
+ * (`WOODEN_BRIDGE.widthM` – kamenný stejně široký). Na buňky mřížky `geo`.
+ */
+export function bridgeCells(
+  geo: MarchGeometry,
+  ends: PathBridge['ends'],
+  visit: (c: number) => void,
+): void {
+  const a = { x: ends[0][0], z: ends[0][1] };
+  const b = { x: ends[1][0], z: ends[1][1] };
+  swathCells(geo, a, b, WOODEN_BRIDGE.widthM / 2, visit);
+  supercover(geo, a, b, visit);
+}
+
+/** Most převede přes vodu, sráz i skálu tempem vozové cesty (`MARCH_BRIDGE` + `MARCH_ROAD`). */
+function openBridge(grid: MarchGrid, c: number): void {
+  grid.pace[c] = roadPace(grid, c, BRIDGE_PACE);
+  grid.flags[c] = (grid.flags[c]! & ~AXIS_CLEARS) | MARCH_ROAD | MARCH_BRIDGE;
+}
+
+/**
+ * Mosty vsi stojící v den `day` (bridges.md; `Bridge.goneDay` – most zanikl ten den): dostavěné
+ * před dnem nebo v něm, nezaniklé. Rozestavěný most nepřevede nikoho.
+ */
+export function marchBridgesOf(state: Pick<VillageState, 'bridges'>, day: number): Bridge[] {
+  return (state.bridges ?? []).filter(
+    (b) => b.builtDay <= day && (b.goneDay === undefined || day < b.goneDay),
+  );
+}
+
+/**
+ * Mřížka bez mostů `burned` (zapálených v boji – `BattleState.bridgesBurned`): buňky mostu nad vodou
+ * či srázem jsou zase neprůchodné, nad brodem brod (za povodně zavřený). Nová mřížka – vstup se
+ * nemění; paměť podle mřížky a klíče mostů.
+ */
+export function withoutBridges(
+  grid: MarchGrid,
+  landscape: Landscape,
+  burned: readonly PathBridge[],
+  fordsClosed = false,
+): MarchGrid {
+  if (burned.length === 0) return grid;
+  const key = burned.map((b) => b.ends.flat().join(',')).join('|') + (fordsClosed ? '!' : '');
+  let byKey = burnedMemo.get(grid);
+  if (!byKey) {
+    byKey = new Map();
+    burnedMemo.set(grid, byKey);
+  }
+  const known = byKey.get(key);
+  if (known) return known;
+  const base = marchTerrain(landscape).base;
+  const out: MarchGrid = { ...grid, pace: grid.pace.slice(), flags: grid.flags.slice() };
+  for (const bridge of burned) {
+    bridgeCells(out, bridge.ends, (c) => {
+      if ((out.flags[c]! & MARCH_BRIDGE) === 0) return;
+      const b = base[c]!;
+      const keep = out.flags[c]! & ~(MARCH_BRIDGE | MARCH_ROAD);
+      if ((b & BASE_WATER) !== 0) {
+        out.pace[c] = 0;
+        out.flags[c] = keep | MARCH_WATER;
+      } else if ((b & BASE_STEEP) !== 0) {
+        out.pace[c] = 0;
+        out.flags[c] = keep | MARCH_STEEP;
+      } else if ((b & BASE_FORD) !== 0) {
+        out.pace[c] = fordsClosed ? 0 : 1;
+        out.flags[c] = keep | MARCH_FORD;
+      }
+    });
+  }
+  byKey.set(key, out);
+  return out;
+}
+
+/** Mřížky bez zapálených mostů podle mřížky a klíče mostů. */
+const burnedMemo = new WeakMap<MarchGrid, Map<string, MarchGrid>>();
 
 /**
  * Kusy hotových stezek vsi ke kraji mapy (Rozhodnutí 13): úsečka konec osy → bod okraje každého
@@ -356,11 +502,15 @@ function edgePieces(village: VillageState, day: number): Pos[][] {
  *    (`villageClearings` – i pás opevnění; jen s vrstvou překážek a vsí, bez vrstvy celý vnitřek
  *    krajiny); voda, brod a sráz v něm mají tempo podle terénu a `MARCH_FOREST` navíc;
  * 3. skály vrstvy překážek (`MARCH_ROCK`) kromě těch, které ves odstranila;
- * 4. průseky (`MARCH_ROAD`, × 1,5): stezka krajiny (`landscapeTrailLines` – i na mapě bez vsi),
+ * 4. průseky (`MARCH_ROAD`, × 1,5 vyšlapaná, × 1,7 upravená a vozová): stezka krajiny
+ *    (`landscapeTrailLines` – i na mapě bez vsi),
  *    pevné cesty vsi (i úseky zemské stezky), kusy hotových stezek vsi ke kraji (`edgePieces`)
  *    a osy pokračování stezek sousedních vsí (`options.trailContinuations` – i na mapě bez vsi;
  *    Rozhodnutí 13) – pás `ROAD_SWATH.halfM` kolem osy je průchodný i hustým lesem, vodu, sráz
- *    a skálu ruší jen buňky osy (supercover); `MARCH_FOREST` zůstává;
+ *    a skálu ruší jen buňky osy (supercover); `MARCH_FOREST` zůstává; za povodně
+ *    (`fordsClosed`) brody a osy přes vodu neprůchodné;
+ *    4b. mosty (`MARCH_BRIDGE`) – stojící mosty vsi (`marchBridgesOf`) a `options.bridges`: osa
+ *    a pás mostovky průchodné × 1,7 přes vodu, sráz i skálu;
  * 5. stavby vsi s odstupem `buildingClearanceM` (`MARCH_BUILDING`);
  * 6. opevnění (val, stěny, brány a mezery, vodní příkop) – val tempo buňky hustého lesa
  *    bez průseku nemění.
@@ -394,13 +544,15 @@ export function marchGrid(
     obstacles && village
       ? withoutClearings(interior, grid, villageClearings(landscape, obstacles, village, day))
       : interior;
+  // za povodně brod stojí pod vodou – `MARCH_FORD` s tempem 0 (kurzor pozná zatopený brod)
+  const fordPace = options.fordsClosed === true ? 0 : 1;
   for (let c = 0; c < all; c++) {
     const b = base[c]!;
     const forest = dense[c] === 1 ? MARCH_FOREST : 0;
     if ((b & BASE_WATER) !== 0) flags[c] = MARCH_WATER | forest;
     else if ((b & BASE_STEEP) !== 0) flags[c] = MARCH_STEEP | forest;
     else if ((b & BASE_FORD) !== 0) {
-      pace[c] = 1;
+      pace[c] = fordPace;
       flags[c] = MARCH_FORD | forest;
     } else if (forest !== 0) flags[c] = MARCH_FOREST;
     else pace[c] = 1;
@@ -419,16 +571,26 @@ export function marchGrid(
     }
   }
   // 4. průseky – stezka krajiny z terénu, pak pevné cesty vsi, kusy stezek ke kraji a osy
-  // pokračování (pořadí výsledek nemění – osa ruší, pás nepřepisuje)
+  // pokračování (pořadí výsledek nemění – osa ruší, pás nepřepisuje, víc cest – nejrychlejší);
+  // stezka krajiny, kusy ke kraji a pokračování jsou vyšlapané, pevná cesta podle stupně
+  const flood = options.fordsClosed === true ? base : null;
+  const trodden = gradePace('trodden');
   for (const c of t.trail) {
-    if ((base[c]! & BASE_AXIS) !== 0) openAxis(grid, c);
-    else openSwath(grid, c);
+    if ((base[c]! & BASE_AXIS) !== 0) openAxis(grid, c, trodden, flood !== null && wet(flood, c));
+    else openSwath(grid, c, trodden);
   }
   if (village) {
-    for (const road of village.roads?.roads ?? []) openLine(grid, road.points);
-    for (const piece of edgePieces(village, day)) openLine(grid, piece);
+    for (const road of village.roads?.roads ?? []) {
+      openLine(grid, road.points, gradePace(road.grade), flood);
+    }
+    for (const piece of edgePieces(village, day)) openLine(grid, piece, trodden, flood);
   }
-  for (const axis of options.trailContinuations ?? NO_CONTINUATIONS) openLine(grid, axis);
+  for (const axis of options.trailContinuations ?? NO_CONTINUATIONS) {
+    openLine(grid, axis, trodden, flood);
+  }
+  // 4b. mosty – stojící mosty vsi v den mřížky a mosty z voleb (prohlížeč)
+  const bridges = [...(village ? marchBridgesOf(village, day) : []), ...(options.bridges ?? [])];
+  for (const bridge of bridges) bridgeCells(grid, bridge.ends, (c) => openBridge(grid, c));
   if (!village) return grid;
   // 5. stavby, 6. opevnění
   blockBuildings(grid, landscape, village, day);
@@ -486,9 +648,11 @@ export class MarchGridMemo {
   >();
 
   /**
-   * Mřížka jako `marchGrid(landscape, obstacles, village, { day, trailContinuations })` – z paměti,
-   * je-li tam. Osy pokračování jsou další úroveň klíče podle identity pole: paměť
-   * `trailContinuations` vrací pro tentýž vstup tentýž objekt, bez os `NO_CONTINUATIONS`.
+   * Mřížka jako `marchGrid(landscape, obstacles, village, { day, trailContinuations,
+   * fordsClosed })` – z paměti, je-li tam. Osy pokračování jsou další úroveň klíče podle identity
+   * pole: paměť `trailContinuations` vrací pro tentýž vstup tentýž objekt, bez os
+   * `NO_CONTINUATIONS`. Povodeň (`fordsClosed`) je u mapy se vsí funkcí vsi a dne, u mapy bez vsi
+   * část klíče místo dne.
    */
   gridOf(
     landscape: Landscape,
@@ -496,6 +660,7 @@ export class MarchGridMemo {
     village: VillageState | null,
     day: number,
     continuations: readonly (readonly RoadPoint[])[] = NO_CONTINUATIONS,
+    fordsClosed = false,
   ): MarchGrid {
     let byObstacles = this.grids.get(landscape);
     if (!byObstacles) {
@@ -517,8 +682,8 @@ export class MarchGridMemo {
       byDay = new Map();
       byAxes.set(continuations, byDay);
     }
-    // mapa bez vsi – mřížka na dni nezávisí (viz výše)
-    const dayKey = village === null ? 0 : day;
+    // mapa bez vsi – mřížka na dni nezávisí (viz výše), jen na povodni
+    const dayKey = village !== null ? day : fordsClosed ? -1 : 0;
     const known = byDay.get(dayKey);
     if (known) {
       // použitý den na konec pořadí vkládání – první v pořadí je pak nejdéle nepoužitý
@@ -529,6 +694,7 @@ export class MarchGridMemo {
     const grid = marchGrid(landscape, obstacles, village, {
       day,
       trailContinuations: continuations,
+      ...(fordsClosed ? { fordsClosed } : {}),
     });
     byDay.set(dayKey, grid);
     if (byDay.size > MEMO_DAYS) {
