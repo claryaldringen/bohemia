@@ -75,10 +75,11 @@ Doplňky, které Martin neřekl a plán je potřeboval (číslování podle plá
    a zásilka znají cestu už při odeslání** (cíl rod zná z přehledu trhu).
 4. **Okolí = mapa vsi a 8 sousedních map** každé živé vsi rodu; zapíše se při otevření popisu,
    po zániku vsi zůstane, jak bylo naposled.
-5. **Kupci vyprávějí o celé své cestě** – od průsmyku, kterým vjeli (nebo od místa, kde se otočili),
-   po průsmyk, kterým vyjedou; ves na hlavní stezce tak za pár let zná velký kus sítě stezek
-   a popis je dlouhý (panel se posouvá, nezkracuje se – žádná mez navíc). Stav vsí na trase
-   vědí z doby zastávky.
+5. **Kupci vyprávějí o všem, čím prošli** (Martin 5. 12. 2026 na návrh omezit vyprávění na mapy do
+   30 dní cesty: „Ať vypráví o všem, čím prošli“) – od průsmyku, kterým vjeli (nebo od místa, kde
+   se otočili), po mapu zastávky; kam teprve jedou, nevyprávějí. Ves na hlavní stezce tak za pár
+   let zná velký kus sítě stezek a popis je dlouhý (panel se posouvá, nezkracuje se – žádná mez
+   navíc). Stav vsí na trase vědí z doby zastávky.
 6. **Správce cizí vsi popis nevidí** – znalost rodu je soukromá; ves v odříznuté krajině má
    ikonu zašedlou („Kolem je jen odříznutá krajina.“).
 7. **Úseky** v pevném pořadí: stezky z mapy vsi podle strany (sever, východ, jih, západ), řeka

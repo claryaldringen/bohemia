@@ -398,6 +398,28 @@ export function caravanLegCells(worldSeed: number, leg: CaravanLeg): GridCell[] 
   return cells;
 }
 
+/**
+ * Mapy plánu, kterými karavana už projela, v pořadí jízdy (popis světa – kupci vyprávějí o všem,
+ * čím prošli; Martin 5. 12. 2026): úseky před `leg` celé a z úseku `leg` mapy po bod `index` cesty
+ * včetně. Úsek za hranicí nic nepřidá.
+ */
+export function caravanTraversedCells(
+  worldSeed: number,
+  plan: CaravanPlan,
+  leg: number,
+  index: number,
+): GridCell[] {
+  const cells: GridCell[] = [];
+  for (let i = 0; i < leg && i < plan.legs.length; i++) {
+    cells.push(...caravanLegCells(worldSeed, plan.legs[i]!));
+  }
+  const current = plan.legs[leg];
+  if (current === undefined || current.kind === 'outside') return cells;
+  const done = Math.abs(index - current.from);
+  cells.push(...caravanLegCells(worldSeed, current).slice(0, done));
+  return cells;
+}
+
 /** Mapy celé cesty uvnitř v pořadí jízdy (úseky za hranicí nic nepřidají). */
 export function caravanPlanCells(worldSeed: number, plan: CaravanPlan): GridCell[] {
   return plan.legs.flatMap((leg) => caravanLegCells(worldSeed, leg));

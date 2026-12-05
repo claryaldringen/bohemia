@@ -620,7 +620,7 @@ describe('stepCaravans – vyprávění kupců (popis světa, Úloha 7)', () => 
     return { w, d, route, at };
   }
 
-  it('zastávka zapíše rodu vsi zprávy o všech mapách cesty – odkud karavana přijela i kam jede', async () => {
+  it('zastávka zapíše rodu vsi zprávy o mapách, kterými karavana prošla – kam jede, ne', async () => {
     const seed = 1;
     const c = talesCase(seed);
     const village = `v:${key(c.route[c.at]!)}`;
@@ -632,13 +632,17 @@ describe('stepCaravans – vyprávění kupců (popis světa, Úloha 7)', () => 
     expect(eventsOf(w.inbox, c.d.key, 'merchants-arrive').map((e) => e.day)).toEqual([arrival]);
     expect(w.inbox.events.filter((e) => e.body.kind === 'merchants-arrive')).toHaveLength(1);
     const reports = await w.reports.ofHouse('h1');
-    const inside = c.route.filter((x) => insideWorld(x));
+    // Martin 5. 12. 2026: „Ať vypráví o všem, čím prošli“ – od vstupní brány po mapu zastávky
+    const inside = c.route.slice(0, c.at + 1).filter((x) => insideWorld(x));
     expect(reports.map((r) => key(r.cell)).sort()).toEqual([...new Set(inside.map(key))].sort());
     expect(result.reports).toBe(reports.length);
     expect(reports.every((r) => r.day === arrival && r.source === 'merchants')).toBe(true);
-    // cesta před zastávkou i za ní – od vstupní brány po výstupní
-    for (const x of [c.route[0]!, c.route[c.at - 1]!, c.route[c.at + 1]!, c.route.at(-1)!]) {
+    // cesta před zastávkou ano, za ní ne
+    for (const x of [c.route[0]!, c.route[c.at - 1]!]) {
       expect(reports.some((r) => key(r.cell) === key(x))).toBe(true);
+    }
+    for (const x of [c.route[c.at + 1]!, c.route.at(-1)!]) {
+      expect(reports.some((r) => key(r.cell) === key(x))).toBe(false);
     }
     // ves na mapě zastávky se snímkem toho dne, ostatní mapy cesty nikdo
     const home = reports.find((r) => key(r.cell) === key(c.route[c.at]!))!;
@@ -708,8 +712,16 @@ describe('stepCaravans – vyprávění kupců (popis světa, Úloha 7)', () => 
     expect(stops.map((e) => 'key' in e.body && e.body.key)).toEqual([d.key]);
     const reports = await w.reports.ofHouse('h1');
     expect(reports.every((r) => insideWorld(r.cell))).toBe(true);
+    // jen cesta od otočení po zastávku (route[10]) – kam jede dál, ne
     expect(reports.map((r) => key(r.cell)).sort()).toEqual(
-      [...new Set(route.filter((x) => insideWorld(x)).map(key))].sort(),
+      [
+        ...new Set(
+          route
+            .slice(0, 11)
+            .filter((x) => insideWorld(x))
+            .map(key),
+        ),
+      ].sort(),
     );
     // mapa s mýtem, na které se otočila, v nové cestě není
     expect(reports.some((r) => key(r.cell) === key(gate.edge.path[gate.crossingIndex]!))).toBe(

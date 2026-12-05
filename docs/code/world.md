@@ -798,10 +798,10 @@ volitelné závislosti `StepCaravansDeps.worldReports` a `worldDirectory` – be
 karavan beze změny; worker je předává z `gameDeps()`).
 
 - **Kdo a o čem:** zastávka karavany (`merchants-arrive`) – každá živá ves mapy se stezkou kostry
-  – slyší o všech mapách plánu karavany (`caravanPlanCells`, jen uvnitř hranice `insideWorld`):
-  od posledního rozhodnutí (vjezd branou, otočení, objížďka brodu), tedy odkud přijela, po
-  výstupní průsmyk, kam jede. Úsek za hranicí (`outside`) nic; otočená karavana vypráví jen o cestě
-  od otočení. Den zprávy = den zastávky. Rozjezd prvního kroku a návrat na mapu po otočení
+  – slyší o mapách plánu, kterými karavana prošla (`caravanTraversedCells`, jen uvnitř hranice
+  `insideWorld`; Martin 5. 12. 2026: „Ať vypráví o všem, čím prošli“): od posledního rozhodnutí
+  (vjezd branou, otočení, objížďka brodu) po mapu zastávky včetně – kam jede, ne. Úsek za hranicí
+  (`outside`) nic; otočená karavana vypráví jen o cestě od otočení. Den zprávy = den zastávky. Rozjezd prvního kroku a návrat na mapu po otočení
   (`reentry`) nezastavují, nevyprávějí tedy nic.
 - **Zápis po uložení světa:** krok sbírá vyprávění v paměti (ves → mapa → poslední den) a zapíše ho
   až po úspěšném `saveDay` (`recordMerchantTales`) – krok, který prohrál souběh nebo spadl při

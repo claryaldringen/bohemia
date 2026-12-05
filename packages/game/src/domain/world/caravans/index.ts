@@ -20,6 +20,7 @@ export {
   caravanLegCells,
   caravanOutsideMaps,
   caravanPlanCells,
+  caravanTraversedCells,
   caravanPointCell,
   planCaravanRoute,
 } from './route';

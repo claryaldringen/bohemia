@@ -17,7 +17,7 @@ import {
   caravanFordOpenFrom,
   caravanGraph,
   caravanOutsideMaps,
-  caravanPlanCells,
+  caravanTraversedCells,
   cellWeatherSeed,
   decideAtFord,
   decideAtToll,
@@ -191,8 +191,6 @@ class CaravanRun {
   private readonly bare: CaravanWorldView;
   private readonly years = new Map<number, readonly CaravanDeparture[]>();
   private readonly turns = new Map<string, number>();
-  /** Mapy plánu uvnitř hranice – jednou na plán (plán se mění jen otočením či objížďkou). */
-  private readonly planCells = new WeakMap<CaravanPlan, readonly GridCell[]>();
   /** Seed nákaz světa (`contagionSeed`) – vlna moru a nakažené karavany. */
   private readonly contagion: number;
 
@@ -446,7 +444,7 @@ class CaravanRun {
       });
     }
     if (caught) c.plagueUntil = Math.max(c.plagueUntil ?? 0, day + PLAGUE.carryDays);
-    if (this.tell && traded.length > 0) this.narrate(c.plan, traded, day);
+    if (this.tell && traded.length > 0) this.narrate(c, traded, day);
   }
 
   /**
@@ -459,16 +457,17 @@ class CaravanRun {
   }
 
   /**
-   * Kupci vyprávějí o své cestě (Rozhodnutí plánu 5; Martin 4. 12. 2026): o všech mapách plánu
-   * uvnitř hranice – odkud od posledního rozhodnutí přijeli i kam jedou (otočená karavana jen od
-   * otočení). Mapa slyšená víckrát si pamatuje poslední den.
+   * Kupci vyprávějí o své cestě (Rozhodnutí plánu 5; Martin 5. 12. 2026: „Ať vypráví o všem, čím
+   * prošli“): o mapách plánu uvnitř hranice, kterými od posledního rozhodnutí projeli – od vstupní
+   * brány (otočená karavana od otočení) po mapu zastávky včetně; kam teprve jedou, nevyprávějí.
+   * Mapa slyšená víckrát si pamatuje poslední den.
    */
-  private narrate(plan: CaravanPlan, villageIds: readonly string[], day: number): void {
-    let cells = this.planCells.get(plan);
-    if (cells === undefined) {
-      cells = caravanPlanCells(this.deps.worldSeed, plan).filter((x) => insideWorld(x));
-      this.planCells.set(plan, cells);
-    }
+  private narrate(c: MerchantCaravan, villageIds: readonly string[], day: number): void {
+    const at = c.at;
+    if (at.kind !== 'trail') return;
+    const cells = caravanTraversedCells(this.deps.worldSeed, c.plan, c.leg, at.index).filter((x) =>
+      insideWorld(x),
+    );
     for (const villageId of villageIds) {
       let tales = this.tales.get(villageId);
       if (tales === undefined) {
