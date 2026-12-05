@@ -24,6 +24,7 @@
     "village-log": "npm run village-log -w @bohemia/db --",
     "skeleton-check": "npm run skeleton-check -w @bohemia/server",
     "db:seed-dev": "npm run seed:dev -w @bohemia/web",
+    "db:seed-test-world": "npm run seed:test-world -w @bohemia/web --",
     "test:db": "npm run test:db -w @bohemia/db && npm run test:db -w @bohemia/server",
     "test:db:create": "npm run test:db:create -w @bohemia/db",
     "knip": "npx --yes knip@5.88.1"

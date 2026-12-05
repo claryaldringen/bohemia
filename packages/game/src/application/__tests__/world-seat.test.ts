@@ -15,6 +15,7 @@ import { cellSkeletonVersions } from '../cell-landscape';
 import {
   isolatedSeatType,
   PREMIUM_SEAT_VERSIONS,
+  seatAt,
   seatOnWorld,
   seatSkeleton,
   type SeatGenerator,
@@ -130,6 +131,25 @@ describe('seatOnWorld', () => {
       }
     }
     expect(seen.inner).toBeGreaterThan(0);
+  });
+});
+
+describe('seatAt', () => {
+  it('sídlo na daném políčku je totéž, co z něj udělá seatOnWorld', () => {
+    const skeleton = seatSkeleton(WORLD_SEED);
+    const input = { skeleton, occupied: OCCUPIED, counts: {}, playerSeed: 7 };
+    const placed = seatOnWorld(input, REQUEST, fakeGenerator(0).generate);
+    const { generate, calls } = fakeGenerator(0);
+    expect(seatAt(skeleton, placed.cell, placed.type, generate)).toEqual(placed);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('typ, který neprojde pásmem, vyhodí BandFailureError – vybírá volající', () => {
+    const skeleton = seatSkeleton(WORLD_SEED);
+    const { generate } = fakeGenerator(Infinity);
+    expect(() => seatAt(skeleton, { x: 2, y: 1 }, 'confluence', generate)).toThrow(
+      BandFailureError,
+    );
   });
 });
 

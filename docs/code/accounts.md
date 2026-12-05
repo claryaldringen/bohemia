@@ -74,11 +74,20 @@ Auth vzniká líně přes `getAuth()` – `next build` stránky jen importuje a 
 - **E-maily** se zatím jen vypisují do terminálu dev serveru (ověřovací odkaz se zkopíruje
   odtamtud). V produkci bez nastaveného odesílání `sendMail` záměrně spadne.
 - **Vývojový účet** bez registrace: `npm run db:seed-dev` založí (nebo obnoví) ověřený účet
-  v lokální DB `bohemia`, přihlašovací údaje jsou na začátku `apps/web/scripts/seed-dev-user.ts`.
-  Ve vývoji jde přihlásit i samotným jménem (`lib/dev-login.ts` doplní `@bohemia.test`).
+  v lokální DB `bohemia` (`ensureDevAccount` v `apps/web/scripts/dev-account.ts`, tam je i heslo
+  vývojových účtů). Ve vývoji jde přihlásit i samotným jménem (`lib/dev-login.ts` doplní
+  `@bohemia.test`).
+- **Testovací svět:** `npm run db:seed-test-world` (`apps/web/scripts/seed-test-world.ts`) založí
+  vývojové účty Krok, Lumír, Záboj a Slavoj s rody na mapě světa: Krok drží u brány světa všechny
+  čtyři prémiové krajiny (každou na jiné mapě, nesousedí spolu) a mezi nimi průměrné mapy (suchá,
+  s řekou bez typu, se stezkou) – na každé ves, ostatní vsi se správcem (`ensurePlayerLord`); Lumír
+  sídlí hned vedle panství, Záboj a Slavoj o 2–4 mapy dál, cizí vsi mají zapnutého správce a všichni
+  aktivní den (worker – Uspání nečinných). Rody a vsi zakládají porty a use-casy hry, prémiovou mapu
+  `seatAt` (`world-seat.ts`), průměrnou `emptyCellTerrain`; opakované spuštění nic nezdvojí,
+  `-- --reset` rody zruší přes `restartGame` a založí znovu, `-- --dry-run` jen vypíše výběr.
 - **Mapa světa v dev módu:** `/game/world-map`, odkaz ve Vývojářském menu – `docs/code/world.md` – Mapa světa (vývojový mód).
 - **Vývojový režim (dev mód):** příznak účtu `devMode` (`user.dev_mode`, Better Auth pole
-  s `input: false` – klient ho nenastaví; zapíná ho jen `db:seed-dev`, dnes jen Jarmil). Vedle
+  s `input: false` – klient ho nenastaví; zapíná ho jen `db:seed-dev` a `db:seed-test-world`). Vedle
   data v liště jsou tři šipky – ▶ +1 měsíc (30 dní), ⏩ +1 rok (365 dní), ⏭ +10 let (3 650 dní). Server action
   `skipTime` → use-case `skipTime` (bez `devMode` odmítne) zvětší **posun času hráče**
   (tabulka `player_time_offset`, port `TimeOffsetRepository`) a dopočítá jeho vsi. Dnešní den

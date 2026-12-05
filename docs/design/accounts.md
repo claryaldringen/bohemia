@@ -44,7 +44,8 @@ Registrace má být co nejkratší.
 > testování hry nemusel čekat, až se vesnice rozroste atd.“
 
 - **Kdo:** účty s příznakem vývojového režimu. Hráč si ho zapnout nemůže, v rozhraní se
-  nepřepíná – nastavuje ho jen skript vývojového účtu (`npm run db:seed-dev`, dnes jen Jarmil).
+  nepřepíná – nastavuje ho jen skript vývojového účtu (`npm run db:seed-dev` – Jarmil)
+  a testovacího světa (`npm run db:seed-test-world` – Krok, Lumír, Záboj, Slavoj).
 - **Šipky vedle data v liště:** ▶ přeskočí **měsíc** (30 herních dní), ⏩ **rok** (365 dní),
   ⏭ **10 let** (3 650 dní – Martin, 18. 10. 2026). Dokud server přeskočení nedokončí, všechny
   šipky čekají.
