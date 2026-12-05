@@ -665,7 +665,8 @@ jmenovat – uvnitř hranice (`insideWorld`), strany stezky (`trailSides` – z 
 `routes.ts` – cesty z mapy vsi známými políčky (`known` – klíč `x,y`); `visited` sdílí celý popis
 vsi, takže každé políčko se popíše jednou. `Route` – `via` (`RouteVia`), strana mapy vsi či
 rozcestí (`leaves`), kroky (`RouteStep` – políčko, dny = mapy × `MARKET.daysPerCell`, rysy),
-větve a konec (`RouteEnd`).
+větve, konec (`RouteEnd`) a `reach` – dny cesty k poslední známé mapě cesty (i bez kroku; text
+podle něj řekne, kde je pramen nebo kam až cestu známe).
 
 - `worldTrailRoutes` – cesta na každou stranu stezky mapy vsi (N, E, S, W). Postupuje se po kolech
   (všechny cesty o mapu naráz – návrh Clauda: políčko dostane cesta, která k němu po stezce dojde
@@ -702,8 +703,11 @@ kostra jednou na popis (`createSkeletonCache`).
   políčka kvadrantu podle dní cesty (`cellDistance` × `MARKET.daysPerCell`), remíza podle (x, y).
   Každé políčko se popíše jednou. Mapa vsi je pramenem – úsek proti proudu má jednu prázdnou cestu
   s koncem `source` (návrh Clauda – plán úsek pro pramen neřešil).
+  Cesta nese `reach` (z `Route.reach`, krajem dny nejvzdálenějšího místa) a `toward` – stranu, kam
+  z mapy vsi či z rozcestí vede (krajem null); text podle ní pojmenuje větve.
 - Položky (`DescriptionItem` – místo `DescriptionPlace`, dny, `DescriptionVia`, zdroj, den zprávy,
-  `stale` = zpráva starší než `WORLD_DESCRIPTION.staleDays`). Místa políčka v pevném pořadí: vsi
+  `stale` = zpráva starší než `WORLD_DESCRIPTION.staleDays`; místa krajem `bearing` – osm stran
+  od mapy vsi, `bearingOf`: přímo na stranu do odchylky 2 : 5, jinak úhlopříčně). Místa políčka v pevném pořadí: vsi
   ze snímku zprávy (pán ze dne zprávy), brod, soutok, rozcestí, průsmyk, `border` (řeka odtud
   odtéká za hranici, nebo stezka vede ven jinudy než průsmykem – i jako krok cesty s koncem
   `border`, aby text znal dny), ráz krajiny jen u map okolí (vzdálenost 1). Mapy bez místa se jen

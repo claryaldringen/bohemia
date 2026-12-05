@@ -46,6 +46,11 @@ export interface Route {
   /** Rozcestí – větve v pořadí stran N, E, S, W (každé políčko jen jednou v celém popisu). */
   readonly branches: readonly Route[];
   readonly end: RouteEnd;
+  /**
+   * Dny cesty od mapy vsi k poslední známé mapě cesty (tam cesta končí, je pramen, rozcestí…) –
+   * i když na ní není krok (políčko popsané jinou cestou); bez známé mapy dny začátku cesty.
+   */
+  readonly reach: number;
 }
 
 const STEP: Readonly<Record<MapSide, readonly [number, number]>> = {
@@ -89,6 +94,7 @@ function finish(w: Walker): Route {
     steps: Object.freeze(w.steps.map((s) => Object.freeze(s))),
     branches: Object.freeze(w.branches.map(finish)),
     end: w.end ?? 'unknown',
+    reach: w.days,
   });
 }
 
@@ -191,6 +197,7 @@ function riverRoute(
   let end: RouteEnd;
   let cell = first;
   let days = 0;
+  let reach = 0;
   for (;;) {
     days += MARKET.daysPerCell;
     const key = keyOf(cell);
@@ -202,6 +209,7 @@ function riverRoute(
       end = 'unknown';
       break;
     }
+    reach = days;
     const features = cellFeatures(worldSeed, cell, ctx);
     // políčko popsané jinou cestou (brod stezky) řeka přejde bez kroku – sama se nezacyklí
     if (!visited.has(key)) {
@@ -231,6 +239,7 @@ function riverRoute(
     steps: Object.freeze(steps),
     branches: Object.freeze([]),
     end,
+    reach,
   });
 }
 

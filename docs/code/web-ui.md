@@ -2027,12 +2027,36 @@ war/alarm-messenger,war/alarm-forest,war/alarm-people,war/alarm-all,war/alarm-re
   Popis světa) skládá `WorldTextSection[]` (`heading` „Na sever:“ … „Proti proudu řeky:“ / „Po proudu
   řeky:“, `text` věty). Čistá funkce bez I/O; rok zastaralé zprávy bere z jejího herního dne
   (`dateOfDayIndex`), parametr `world` je jen pro volající.
-- Věty: dny cesty slovy do deseti, dál číslem („Den cesty odtud“, „14 dní cesty odtud“); ves se jménem a pánem („vládne jí …“,
-  opuštěná bez pána); další místo na téže mapě nebo hned za vsí navazuje „Za ní …“ / „Tam …“; brod,
-  soutok, rozcestí („…se stezka dělí: po jedné větvi: … Po druhé větvi: …“ – za dvojtečkou malé písmeno; kolem stezky nebo řeky „jsou lesy a kopce“, množné číslo shodou s přísudkem), průsmyk a odchod za hranici – hranice se nezmiňuje
-  dvakrát (položka a konec cesty); zastaralá zpráva „(roku 812)“; zpráva kupců začíná „Kupci vyprávějí,
-  že …“ (jednou za sebou jdoucí řadu); pramen u nás „Řeka pramení u nás.“; úsek bez mapy „Nikdo z nás tam
-  nebyl.“, úsek se známými mapami bez jmenovatelného „Něco o těch místech víme, ale nic pozoruhodného.“
+- Vyprávění (návrh Clauda – oprava úlohy 9/10, holé výčty „Háje a kopce. Lesy a roviny.“ nebyly
+  poznat jako další mapy): každá věta o další mapě řekne, jak je daleko – první místo cesty od nás
+  („Den cesty po stezce leží ves …“, „Dva dny cesty od nás se stezka dělí“, u větve „po ní“ / „od
+  rozcestí“), další od předchozího místa (`stepLead` – „O dva dny dál …“, totéž hned znovu „Ještě
+  o den dál …“), totéž místo „Tam …“, za vsí „Hned za vsí …“, druhá ves „Hned vedle je i ves …“;
+  dny slovy do deseti, dál číslem. Sloveso vsi a věta o pánovi se střídají („leží / je / stojí“,
+  „vládne jí … / jejím pánem je …“), opuštěná ves bez pána, rok jen u zastaralé zprávy o vsi
+  („(tak to bylo roku 612)“ – kostra se nemění).
+- Ráz krajiny: na cestě „Hned za námi vede stezka (teče řeka) krajem hájů a kopců.“ a další věta
+  stezku jako podmět neopakuje (`withoutSubject`, ne u zprávy kupců); u větve v úvodu („Jedna větev
+  vede k severu krajem lesů a rovin – …“). Krajem po směrech `bearing` (`gistSentence`): „Hned za
+  námi je k severozápadu kraj hájů a kopců, k severu se terén srovnává a k severovýchodu háje
+  houstnou v lesy.“ – stejný ráz se sloučí („k severozápadu i k severu“), návrat „je zase kraj …“,
+  za stezkou „Stranou od stezky je …“.
+- Rozcestí: „…se stezka dělí.“ a větve se stranou (`DescriptionPath.toward`) – „Jedna větev vede
+  k severu – den cesty po ní …“, „Druhá vede k východu, tou jsme nešli.“, „Třetí … a končí den cesty
+  za rozcestím.“ (žádná dvojtečka).
+- Konec cesty podle `reach` (dny k poslední známé mapě): „Dál jsme nebyli.“ / „Dál proti proudu
+  (po proudu, po ní) jsme nebyli.“, za posledním místem ještě známé mapy „Stezku pak známe ještě dva
+  dny cesty.“; pramen jen tam, kde je („Tam řeka pramení.“, „Kousek nad vsí …“, „O tři dny dál …“,
+  bez míst „Řeka pramení tři dny cesty od nás.“ / „…u nás.“); „Tam stezka končí.“; hranice ani
+  průsmyk se neříkají dvakrát; `border` místo je „odchází stezka / odtéká řeka za hranici světa“ jen
+  na konci cesty `border`, jinde „je hranice světa“.
+- Místa krajem se směrem a vzdáleností od nás („Tři dny cesty k severovýchodu leží ves …“, stejná
+  vzdálenost „Stejně daleko k jihu …“, za stezkou „Mimo stezku …“); druhý brod či soutok „je další
+  brod“. „Dál jsme nebyli.“ jednou na konci úseku.
+- Kupci: první zpráva „Kupci vyprávějí, že …“ (příklonka „se“ / „ji“ hned za „že“), další za sebou
+  „… prý …“. Úsek bez mapy „Nikdo z nás tam nebyl.“, se známými mapami bez jmenovatelného „Něco
+  o těch místech víme, ale nic pozoruhodného.“
+- Test: `lib/__tests__/world-description-text.test.ts` – vzorek vsi na stezce s řekou (celý popis).
 
 ## Panel Svět – lišta a panel (plán 2026-12-04-world-description – úloha 10)
 

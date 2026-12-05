@@ -14,6 +14,7 @@ import {
   type DescriptionItem,
   type DescriptionPath,
   type DescriptionSection,
+  bearingOf,
   describeWorld,
   type WorldDescription,
 } from '../describe';
@@ -310,6 +311,7 @@ describe('describeWorld – úseky', () => {
         source: 'near',
         reportDay: TODAY - 5,
         stale: false,
+        bearing: 'NE',
       },
     ]);
   });
@@ -334,7 +336,7 @@ describe('describeWorld – řeka', () => {
     );
     expect(up).toEqual({
       heading: { kind: 'river', way: 'up' },
-      paths: [{ via: 'river', items: [], branches: [], end: 'source' }],
+      paths: [{ via: 'river', items: [], branches: [], end: 'source', reach: 0, toward: null }],
       unknown: false,
     });
   });
@@ -462,5 +464,25 @@ describe('describeWorld – čistá funkce a soukromí', () => {
     const homeIndex = reports.findIndex((r) => key(r.cell) === key(home));
     expect(ids).not.toContain(`v${homeIndex}`);
     expect(ids).toHaveLength(reports.length - 1);
+  });
+});
+
+describe('bearingOf', () => {
+  it('osm stran – přímo do odchylky 2 : 5, jinak úhlopříčně', () => {
+    const home = { x: 10, y: 10 };
+    const at = (dx: number, dy: number): string => bearingOf(home, { x: 10 + dx, y: 10 + dy });
+    expect([at(0, 1), at(1, 1), at(1, 0), at(1, -1), at(0, -1), at(-1, -1), at(-1, 0)]).toEqual([
+      'N',
+      'NE',
+      'E',
+      'SE',
+      'S',
+      'SW',
+      'W',
+    ]);
+    expect(at(-1, 1)).toBe('NW');
+    expect(at(1, 3)).toBe('N');
+    expect(at(1, 2)).toBe('NE');
+    expect(at(-5, 2)).toBe('W');
   });
 });

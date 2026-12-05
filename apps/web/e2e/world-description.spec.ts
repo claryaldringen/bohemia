@@ -43,7 +43,7 @@ test('panel Svět: otevření, okolí ve větách, zavření Esc a Kronikou', as
   ).toBe(true);
   const text = (await page.getByTestId('world-text').allTextContents()).join(' ');
   expect(text).toMatch(
-    /Nikdo z nás tam nebyl|lesy|háje|louky|rovin|kopce|hory|Dál jsme nebyli|ves /,
+    /Nikdo z nás tam nebyl|Hned za námi|kraj (lesů|hájů|luk)|Dál jsme nebyli|ves /,
   );
   await snap(page, 'panel-svet');
 

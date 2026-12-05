@@ -39,6 +39,9 @@ export type DescriptionPlace =
 /** Kudy se k místu jde – po stezce, po řece, nebo krajem. */
 export type DescriptionVia = 'trail' | 'river' | 'land';
 
+/** Směr od mapy vsi k místu krajem – osm stran větrné růžice. */
+export type DescriptionBearing = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
+
 export interface DescriptionItem {
   readonly place: DescriptionPlace;
   /** Dny cesty od mapy vsi – mapy × `MARKET.daysPerCell` (krajem `cellDistance`). */
@@ -48,6 +51,8 @@ export interface DescriptionItem {
   readonly reportDay: number;
   /** Zpráva starší než WORLD_DESCRIPTION.staleDays – text uvede rok. */
   readonly stale: boolean;
+  /** Jen místa krajem: kterým směrem od mapy vsi leží (`bearingOf`). */
+  readonly bearing?: DescriptionBearing;
 }
 
 export interface DescriptionPath {
@@ -58,6 +63,10 @@ export interface DescriptionPath {
   readonly branches: readonly DescriptionPath[];
   /** Jak cesta končí (`RouteEnd`); `land` – místa krajem, bez cesty. */
   readonly end: RouteEnd | 'land';
+  /** Dny cesty k poslední známé mapě cesty (`Route.reach`), krajem k nejvzdálenějšímu místu. */
+  readonly reach: number;
+  /** Kam cesta z mapy vsi (větev z rozcestí) vede; krajem a u pramene na mapě vsi null. */
+  readonly toward: MapSide | null;
 }
 
 export interface DescriptionSection {
@@ -135,6 +144,20 @@ interface Describer {
   readonly reports: ReadonlyMap<string, CellReport>;
 }
 
+/**
+ * Směr od mapy vsi k políčku (osm stran): přímo na stranu, když odchylka od ní je nejvýš 2 : 5
+ * (≈ 22°), jinak úhlopříčně. Jen celočíselné porovnání.
+ */
+export function bearingOf(home: GridCell, cell: GridCell): DescriptionBearing {
+  const dx = cell.x - home.x;
+  const dy = cell.y - home.y;
+  const ns = dy > 0 ? 'N' : 'S';
+  const ew = dx > 0 ? 'E' : 'W';
+  if (5 * Math.abs(dx) <= 2 * Math.abs(dy)) return ns;
+  if (5 * Math.abs(dy) <= 2 * Math.abs(dx)) return ew;
+  return `${ns}${ew}`;
+}
+
 /** Položky políčka (mapy bez místa nedají nic – jen se započítají do dní cesty). */
 function itemsAt(
   d: Describer,
@@ -147,6 +170,7 @@ function itemsAt(
   if (report === undefined) return [];
   const stale = d.today - report.day > WORLD_DESCRIPTION.staleDays;
   const nearHome = cellDistance(d.home, cell) === 1;
+  const bearing = via === 'land' ? { bearing: bearingOf(d.home, cell) } : {};
   return placesOf(report, features, cell, nearHome).map((place) =>
     Object.freeze({
       place: Object.freeze(place),
@@ -155,6 +179,7 @@ function itemsAt(
       source: report.source,
       reportDay: report.day,
       stale,
+      ...bearing,
     }),
   );
 }
@@ -168,6 +193,8 @@ function routePath(d: Describer, route: Route): DescriptionPath {
     items: Object.freeze(items),
     branches: Object.freeze(route.branches.map((branch) => routePath(d, branch))),
     end: route.end,
+    reach: route.reach,
+    toward: route.leaves,
   });
 }
 
@@ -193,6 +220,8 @@ function landPath(
     items: Object.freeze(items),
     branches: Object.freeze([]),
     end: 'land',
+    reach: items[items.length - 1]!.days,
+    toward: null,
   });
 }
 
@@ -210,6 +239,8 @@ function riverSection(
           items: Object.freeze([]),
           branches: Object.freeze([]),
           end: 'source',
+          reach: 0,
+          toward: null,
         })
       : routePath(d, route);
   return Object.freeze({

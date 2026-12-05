@@ -118,6 +118,8 @@ function checkTrail(seed: number, route: Route, from: GridCell, fromDays: number
     at = step.cell;
   });
   if (route.end !== 'junction') expect(route.branches).toEqual([]);
+  // dny k poslední známé mapě – poslední krok, bez kroku začátek cesty
+  expect(route.reach).toBe(route.steps.at(-1)?.days ?? fromDays);
   const next = add(at, heading);
   if (route.end === 'joined') joinedTo.push(next);
   if (route.end === 'border') expect(insideWorld(next)).toBe(false);
@@ -309,6 +311,7 @@ describe('worldRiverRoutes', () => {
     expect(up!.via).toBe('river-up');
     expect(up!.steps.map((s) => s.cell)).toEqual([source]);
     expect(up!.end).toBe('source');
+    expect(up!.reach).toBe(days(1));
   });
 
   it.each(SEEDS)('mapa vsi je pramenem – cesta proti proudu chybí (seed %i)', (seed) => {
