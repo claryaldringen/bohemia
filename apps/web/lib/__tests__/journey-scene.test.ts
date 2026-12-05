@@ -215,6 +215,35 @@ describe('sceneJourneysOf', () => {
     expect([...selectedPartyKeys(list, [7], 'v2')]).toEqual(['j3:0']);
   });
 
+  it('stojící hlouček hlídky nese bod hlídky (závory) – vlastní i cizí; ostatní ne', () => {
+    const spot = { target: { x: 5, z: 60 }, inward: true, outward: false };
+    const guard = view();
+    guard.parties[0]!.groups[0]!.patrol = spot;
+    guard.parties[0]!.groups.push({
+      id: 1,
+      cell: HOME,
+      pos: { x: 9, z: 9 },
+      goal: null,
+      arrived: true,
+    });
+    guard.parties[0]!.people.push(person(8, 1));
+    const foreign = visitor();
+    foreign.groups[0]!.patrol = { ...spot, outward: true };
+    const list = sceneJourneysOf({
+      own: [guard],
+      visitors: [foreign],
+      cell: HOME,
+      villageId: 'v1',
+    });
+    expect(list.map((j) => [j.journeyId, j.patrol])).toEqual([
+      ['j1:0', spot],
+      ['j1:1', undefined],
+      ['j2:0', { ...spot, outward: true }],
+    ]);
+    // kopie – scéna nesdílí objekt pohledu
+    expect(list[0]!.patrol).not.toBe(spot);
+  });
+
   it('hlouček na jiné mapě se nekreslí, cíl na jiné mapě je null', () => {
     const away = view();
     away.parties[0]!.groups[0]!.cell = { x: 4, y: 4 };

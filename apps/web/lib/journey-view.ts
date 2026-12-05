@@ -308,6 +308,8 @@ export const sceneManKey = (journeyId: string, personId: number): string =>
  * a rod vlastní skupiny dodá její záznam mezi návštěvníky. Vlastní skupina jiné vsi než `villageId`
  * (ves scény, jejíž výběr se drží) nese svou ves (`SceneJourney.villageId` – id lidí platí jen v ní).
  * `home` (odjezd a příjezd s postavami vsi) má jen skupina vsi scény na své domovské mapě.
+ * Stojící hlouček hlídky (`patrol` – bod registru hlídek, vlastní i cizí) ho nese dál – scéna u něj
+ * kreslí závory.
  */
 export function sceneJourneysOf(input: {
   own: readonly ExpeditionView[];
@@ -364,6 +366,7 @@ export function sceneJourneysOf(input: {
           ...(g.setOut
             ? { setOut: { tick: g.setOut.tick, pos: { x: g.setOut.pos.x, z: g.setOut.pos.z } } }
             : {}),
+          ...(g.patrol ? { patrol: structuredClone(g.patrol) } : {}),
         });
       }
     }
@@ -399,6 +402,7 @@ export function sceneJourneysOf(input: {
         phase: null,
         waitDaysLeft: null,
         home: null,
+        ...(g.patrol ? { patrol: structuredClone(g.patrol) } : {}),
       });
     }
   }

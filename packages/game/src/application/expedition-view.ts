@@ -7,6 +7,8 @@ import {
   groupSetOut,
   mergeKnowledge,
   partyLeader,
+  patrolBlocks,
+  patrolKey,
   upgradeJourney,
   type CampaignPlace,
   type HorseWork,
@@ -23,7 +25,14 @@ import {
   type SeenCell,
 } from '../domain/war';
 import { cellKey } from '../domain/war/campaign-tick';
-import { controllable, membersOf, waitDaysLeft, type JourneyReadDeps } from './journey-view';
+import {
+  controllable,
+  membersOf,
+  patrolSpotViews,
+  waitDaysLeft,
+  type JourneyReadDeps,
+  type PatrolSpotView,
+} from './journey-view';
 import type { JourneyRepository } from './journeys';
 
 // Pohled hráče na jeho výpravy (expeditions.md – Výběr a skupina, Ve scéně; plán 2026-11-14 –
@@ -59,6 +68,8 @@ export interface PartyView {
      * scéna podle něj ví, kdy se stojící hlouček rozjel; stojí – chybí.
      */
     setOut?: { tick: number; pos: Pos };
+    /** Hlouček stojí a hlídá – bod registru hlídek (závora ve scéně); jinak chybí. */
+    patrol?: PatrolSpotView;
   }[];
   people: {
     personId: number;
@@ -186,6 +197,11 @@ export async function expeditionViewsFor(
     const point = await deps.journeys.checkpoint(id);
     const state = point ? upgradeJourney(point.state) : null;
     if (!state || state.playerId !== input.playerId || state.phase === 'done') continue;
+    // body hlídek jen u výpravy, která hlídá (jeden dotaz na domovskou ves)
+    const spots =
+      deps.patrols && state.parties.some((p) => patrolBlocks(p.patrol))
+        ? patrolSpotViews(await deps.patrols.ofVillage(state.home.villageId))
+        : null;
     views.push({
       journeyId: state.id,
       villageId: state.home.villageId,
@@ -194,7 +210,7 @@ export async function expeditionViewsFor(
       home: { ...state.home.cell },
       ...(state.localGrid ? { localGrid: true as const } : {}),
       homePos: { ...state.home.pos },
-      parties: state.parties.map((party) => partyView(deps, state, party)),
+      parties: state.parties.map((party) => partyView(deps, state, party, spots)),
       seen: await seenOnMaps(deps, state),
       hunt: state.hunt ? huntView(state.hunt) : null,
     });
@@ -230,7 +246,12 @@ function huntView(hunt: JourneyHunt): HuntView {
   };
 }
 
-function partyView(deps: JourneyReadDeps, state: JourneyState, party: JourneyParty): PartyView {
+function partyView(
+  deps: JourneyReadDeps,
+  state: JourneyState,
+  party: JourneyParty,
+  spots: ReadonlyMap<string, PatrolSpotView> | null,
+): PartyView {
   const groups = state.groups.filter((g) => g.party === party.id);
   const people = membersOf(state, party.id).filter((m) => m.status === 'active');
   return {
@@ -243,6 +264,7 @@ function partyView(deps: JourneyReadDeps, state: JourneyState, party: JourneyPar
     ...(party.patrol ? { patrol: structuredClone(party.patrol) } : {}),
     groups: groups.map((g) => {
       const setOut = groupSetOut(state, g);
+      const patrol = spots?.get(patrolKey(state.id, g.id));
       return {
         id: g.id,
         cell: { ...g.cell },
@@ -250,6 +272,7 @@ function partyView(deps: JourneyReadDeps, state: JourneyState, party: JourneyPar
         goal: g.goal ? structuredClone(g.goal) : null,
         arrived: g.arrived,
         ...(setOut ? { setOut } : {}),
+        ...(patrol ? { patrol } : {}),
       };
     }),
     people: people.map((m) => personView(m, state.day)),

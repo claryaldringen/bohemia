@@ -421,6 +421,9 @@ ze zásob vsi, návrat i scéna jsou výprava beze změny.
   nastavení přes `cleanPatrolSettings`. Pohled `PartyView.patrol`.
 - **Rozhraní** (Úloha 8) – panel hlídky stojící skupiny (`PatrolSection`, `patrolPanelState`,
   `useExpeditionOrders` `patrol`) a letošní mýto vsi `VillageView.toll` – web-ui.md, Panel hlídky.
+- **Scéna** (Úloha 9) – stojící hlouček hlídky nese v pohledu bod registru (`PatrolSpotView` –
+  `PartyView.groups[].patrol`, `ExpeditionVisitor.groups[].patrol`) a scéna u něj kreslí závory –
+  scene-village.md, Závora hlídky ve scéně.
 - **Čísla** – `ROAD_PATROL` v `rules-war.ts`: `sampleM` 10 (body cesty před a za bodem nejblíž hlídce – směr; Setkání),
   `stewardGuardM` 150 (správce staví hlídače od branky dvorce); dohled z `WAR.sight`.
 - **Testy** – `war/__tests__/journey-patrol.test.ts` (typy, s blokováním nečeká, bez blokování se

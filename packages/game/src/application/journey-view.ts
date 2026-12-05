@@ -8,6 +8,7 @@ import {
   JOURNEY,
   partyLeader,
   patrolBlocks,
+  patrolKey,
   upgradeJourney,
   type CampaignPlace,
   type JourneyParty,
@@ -22,6 +23,7 @@ import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';
 import type { JourneyRepository } from './journeys';
 import { houseName } from './negotiation-chronicle';
+import type { PatrolPoint, PatrolRepository } from './patrols';
 import { findPlayerVillage, type PlayerVillagesDeps } from './player-villages';
 
 // Rozkazy a pohled na výjezd vojvody (lord-control.md – Rozkazy, Na místě a návrat, Soused; plán
@@ -65,6 +67,36 @@ export interface JourneyReadDeps {
    * `seen` výjezdu. Stav výjezdu znalost rodu nenese – kontrolní body nerostou.
    */
   knowledge?: Pick<KnowledgeRepository, 'of'>;
+  /**
+   * Registr hlídek – stojící hloučky hlídek domovské vsi (`PatrolSpotView`, závora ve scéně); bez
+   * něj pohled hlídky nenese. Čte se jen u výpravy, která hlídá.
+   */
+  patrols?: Pick<PatrolRepository, 'ofVillage'>;
+}
+
+/**
+ * Stojící hlouček hlídky, jak ho kreslí scéna (patrols.md – Co hráč vidí; plán 2026-12-05-patrols –
+ * Úloha 9): bod registru hlídek – cíl směru dovnitř (`JourneyPatrolSpot.target`) a které směry
+ * blokuje (u každého závora). Poplatky ani vlastní lidé do scény nejdou.
+ */
+export interface PatrolSpotView {
+  target: Pos;
+  inward: boolean;
+  outward: boolean;
+}
+
+/** Hloučky hlídek v bodech registru `points` podle klíče (`patrolKey`) – pohled scény. */
+export function patrolSpotViews(points: readonly PatrolPoint[]): Map<string, PatrolSpotView> {
+  return new Map(
+    points.map((p) => [
+      p.key,
+      {
+        target: { x: p.target.x, z: p.target.z },
+        inward: p.settings.inward.blocked,
+        outward: p.settings.outward.blocked,
+      },
+    ]),
+  );
 }
 
 /** Lidé skupiny `party` (ze všech jejích hloučků). */
@@ -112,6 +144,8 @@ export interface VisitorsDeps extends PlayerVillagesDeps {
   houses: Pick<HouseRepository, 'byId'>;
   cells: CampaignCells;
   grids?: SightGridCache;
+  /** Registr hlídek – závora u stojícího hloučku hlídky na mapě (`PatrolSpotView`). */
+  patrols?: Pick<PatrolRepository, 'onCells'>;
 }
 
 /** Skupina výpravy na mapě vsi – co o ní hostitel smí vědět (expeditions.md – Soused). */
@@ -126,8 +160,11 @@ export interface ExpeditionVisitor {
   /** Jméno rodu (jako v panelu Rod). */
   houseName: string;
   tick: number;
-  /** Hloučky skupiny na této mapě (cíl jen u vlastní skupiny). */
-  groups: { id: number; pos: Pos; goal: Pos | null }[];
+  /**
+   * Hloučky skupiny na této mapě (cíl jen u vlastní skupiny); `patrol` – hlouček stojí a hlídá
+   * (bod registru hlídek – závora ve scéně je vidět i u cizí hlídky).
+   */
+  groups: { id: number; pos: Pos; goal: Pos | null; patrol?: PatrolSpotView }[];
   people: {
     /** Id osoby v její vsi – jen u vlastní skupiny; cizí id hostitel nezná (null). */
     personId: number | null;
@@ -170,6 +207,10 @@ export async function expeditionVisitorsOn(
     ? own.village.state.dwellings.map((d) => ({ x: d.position.x, z: d.position.z }))
     : [];
   const grid = own ? await mapGrid(deps, cell, own.village.state.lastDay) : null;
+  // hlídky na mapě jen, stojí-li tu některá skupina, která hlídá
+  const patrolling = states.some((s) => s.parties.some((p) => patrolBlocks(p.patrol)));
+  const spots =
+    patrolling && deps.patrols ? patrolSpotViews(await deps.patrols.onCells([cell])) : null;
   const visitors: ExpeditionVisitor[] = [];
   for (const state of states) {
     const mine = state.playerId === input.playerId;
@@ -193,12 +234,16 @@ export async function expeditionVisitorsOn(
         leaderName,
         houseName: house ? await houseName(deps, house) : (leaderName ?? ''),
         tick: state.tick,
-        groups: seen.map((g) => ({
-          id: g.id,
-          pos: { ...g.pos },
-          // cíl jen u vlastní skupiny – o cizí smí hostitel znát jen jméno a rod
-          goal: mine && g.goal && sameCell(g.goal.cell, cell) ? { ...g.goal.pos } : null,
-        })),
+        groups: seen.map((g) => {
+          const patrol = spots?.get(patrolKey(state.id, g.id));
+          return {
+            id: g.id,
+            pos: { ...g.pos },
+            // cíl jen u vlastní skupiny – o cizí smí hostitel znát jen jméno a rod
+            goal: mine && g.goal && sameCell(g.goal.cell, cell) ? { ...g.goal.pos } : null,
+            ...(patrol ? { patrol } : {}),
+          };
+        }),
         people: active
           .filter((m) => ids.has(m.group))
           .map((m) => ({

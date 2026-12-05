@@ -1364,3 +1364,32 @@ Karavany kupců – svět) jde po zemské stezce přes mapu vsi, i když ve vsi 
   v `animate()` v taktu animací, `needsRender` jen když je některý vůz na mapě (a jednou po
   odjezdu posledního); při omezeném pohybu stojí.
 - **Testy:** `scene/__tests__/merchant-caravans.test.ts`.
+
+## Závora hlídky ve scéně (patrols.md – Co hráč vidí; plán 2026-12-05-patrols – Úloha 9)
+
+Hlídka stojí ve scéně jako hlouček výpravy; u každého blokovaného směru má závoru – dva kůly
+a břevno napříč směrem k cíli `target` bodu registru (branka dvorce vsi mapy, journey.md –
+Registr hlídek). Vlastní i cizí hlídka v dohledu, hlouček bez blokování ani jedoucí skupina ji
+nemá.
+
+- **Data** – pohled nese bod registru u hloučku: `PartyView.groups[].patrol` (`expeditionViewsFor`
+  – `JourneyReadDeps.patrols`, `ofVillage` domovské vsi) a `ExpeditionVisitor.groups[].patrol`
+  (`expeditionVisitorsOn` – `VisitorsDeps.patrols`, `onCells` mapy vsi); obojí `PatrolSpotView`
+  (`target`, `inward`, `outward` – jen blokování, ne poplatky) z `patrolSpotViews`. Registr se čte
+  jen, hlídá-li některá skupina (`patrolBlocks`). Web předá `patrols` v `lib/journey.ts`,
+  `sceneJourneysOf` kopii do `SceneJourney.patrol`.
+- **Rozmístění** (`scene/patrol-barrier.ts`, bez Babylonu): `patrolBarriers(j, spot)` – za každý
+  blokovaný směr jedna `PatrolBarrier { pos, facing }`: proti cestě dovnitř na straně od cíle,
+  proti cestě ven na straně k cíli (hlouček mezi nimi), krajní muž hloučku (`journeyFormation`,
+  jezdec + `horseM`) + `clearM` od středu; `facing` – osa +Z k cíli, břevno podél místní X.
+  `barrierInstances` – kůly po `postGapM` (pata na zemi, `scaleY` do výšky nad břevnem) a břevno
+  vodorovně `beamM` nad patou vyššího kůlu; rozměry `PATROL_BARRIER` (jen vzhled, návrh Clauda).
+- **Kreslení** – `ArmyRenderer.setJourneys` → `setBarriers`: nehybné instance
+  (`setStaticInstances`) dvou válců `patrol-barrier-post` a `patrol-barrier-beam`, dřevo jako molo
+  (`PIER_WOOD`, StandardMaterial se sněhem `applySeasonRelief`); přestaví se jen při změně
+  `barriersKey`, jinak nic nekreslí. Postavy beze změny (8 vertex bufferů). Po načtení modelů
+  vojska (`load`) se zapíšou i výjezdy – stojící hlouček (hlídka) dřív zůstal neviditelný až do
+  dalšího stavu ze serveru.
+- **Testy:** `scene/__tests__/patrol-barrier.test.ts`, `lib/__tests__/journey-scene.test.ts`
+  (bod hlídky vlastní i cizí), `application/__tests__/expedition-patrol.test.ts` a
+  `journey-view.test.ts` (bod z registru, bez hlídání se registr nečte).

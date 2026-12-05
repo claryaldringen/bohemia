@@ -9,8 +9,8 @@ import type { ScenePier } from '../village-view';
 // funkce bez Babylonu (testy), kreslí `PierRenderer`. Rozestavěné molo roste po fázích podle
 // `progress`: kůly, pak nosníky, nakonec paluba.
 
-/** Barvy dřeva mola (RGB 0–1). */
-const PIER_WOOD = {
+/** Barvy dřeva mola (RGB 0–1) – i závora hlídky (army-renderer.ts). */
+export const PIER_WOOD = {
   plank: [0.46, 0.36, 0.25],
   post: [0.33, 0.25, 0.17],
   beam: [0.4, 0.3, 0.2],

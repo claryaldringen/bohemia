@@ -58,6 +58,8 @@ function visitorsDeps(): VisitorsDeps {
     houses: deps.houses,
     cells: campaignCells(),
     grids: GRIDS,
+    // závora u stojící hlídky na mapě (scene-village.md – Hlídka ve scéně)
+    patrols: deps.patrols,
   };
 }
 
@@ -82,7 +84,12 @@ export async function commandExpeditionForPlayer(
 export function expeditionViewsForPlayer(playerId: string): Promise<ExpeditionView[]> {
   const deps = gameDeps();
   return expeditionViewsFor(
-    { journeys: deps.journeys, world: currentWorld(), knowledge: deps.knowledge },
+    {
+      journeys: deps.journeys,
+      world: currentWorld(),
+      knowledge: deps.knowledge,
+      patrols: deps.patrols,
+    },
     { playerId },
   );
 }

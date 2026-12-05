@@ -4,7 +4,14 @@
 // plynule ze své nakreslené polohy na nové místo v hloučku, ne jen střed skupiny – hlouček se při
 // zatáčce neotočí skokem. Bez Babylonu; kreslí army-renderer.ts.
 import { TICK_MS } from '@bohemia/game';
-import type { HorseWork, JourneyPhase, JourneyView, JourneyVisitor, Pos } from '@bohemia/game';
+import type {
+  HorseWork,
+  JourneyPhase,
+  JourneyView,
+  JourneyVisitor,
+  PatrolSpotView,
+  Pos,
+} from '@bohemia/game';
 import {
   ARMY_LOOKS,
   HUDDLE_SPACING_M,
@@ -81,6 +88,11 @@ export interface SceneJourney extends Pick<
    * vlastní skupina, která jde); stojící hlouček a návštěvník – chybí.
    */
   setOut?: { tick: number; pos: Pos };
+  /**
+   * Hlouček stojí a hlídá (bod registru hlídek – cíl směru a blokované směry); scéna u něj kreslí
+   * závory (patrol-barrier.ts – `patrolBarriers`). Hlouček, který nehlídá, – chybí.
+   */
+  patrol?: PatrolSpotView;
 }
 
 /** Muž výjezdu nakreslený ve scéně – poloha, směr a rychlost. */

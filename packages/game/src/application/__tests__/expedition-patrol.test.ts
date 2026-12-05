@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { OFFICIAL_WORLD } from '../../domain/calendar';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { horse, horseVillage } from '../../domain/village/__tests__/horse-fixtures';
@@ -23,6 +23,7 @@ import { expeditionViewsFor } from '../expedition-view';
 import { InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
+import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryVillages } from './in-memory-villages';
 
@@ -146,7 +147,7 @@ describe('commandParty – hlídání', () => {
 
 describe('pohled – hlídka', () => {
   /** Výprava se skupinou 0 stojící doma (bez rozkazu) a s nastavením `patrol`. */
-  async function viewOf(patrol?: PatrolSettings) {
+  async function viewOf(patrol?: PatrolSettings, patrols?: InMemoryPatrols) {
     const s: JourneyState = newJourney(
       {
         id: 'j1',
@@ -164,7 +165,8 @@ describe('pohled – hlídka', () => {
     if (patrol) s.parties[0]!.patrol = patrol;
     const journeys = new InMemoryJourneys();
     await journeys.create(s);
-    return (await expeditionViewsFor({ journeys, world }, { playerId: 'pa' }))[0]!.parties[0]!;
+    return (await expeditionViewsFor({ journeys, world, patrols }, { playerId: 'pa' }))[0]!
+      .parties[0]!;
   }
 
   it('PartyView.patrol a waitDaysLeft null při blokování', async () => {
@@ -172,5 +174,34 @@ describe('pohled – hlídka', () => {
     const plain = await viewOf();
     expect(plain.waitDaysLeft).toBe(3);
     expect(plain).not.toHaveProperty('patrol');
+  });
+
+  it('hlouček v registru hlídek nese cíl a blokované směry (závora ve scéně), jiný ne', async () => {
+    const patrols = new InMemoryPatrols();
+    const point = testPatrol({
+      journeyId: 'j1',
+      homeVillageId: 'lhota',
+      cell: { x: 0, y: 0 },
+      feeCoins: 5,
+    });
+    await patrols.syncJourney('j1', [
+      { ...point, key: 'j1:0', groupId: 0, target: { x: 30, z: -4 } },
+      // bod jiné výpravy téže vsi se stejným hloučkem – nepatří sem
+      { ...point, key: 'j9:0', journeyId: 'j9', groupId: 0 },
+    ]);
+    const party = await viewOf(
+      { ...TOLL, outward: { blocked: true, feeCoins: 0, ownPass: false } },
+      patrols,
+    );
+    expect(party.groups[0]!.patrol).toEqual({
+      target: { x: 30, z: -4 },
+      inward: true,
+      outward: true,
+    });
+    // výprava, která nehlídá, registr ani nečte
+    const quiet = new InMemoryPatrols();
+    const ofVillage = vi.spyOn(quiet, 'ofVillage');
+    expect((await viewOf(undefined, quiet)).groups[0]).not.toHaveProperty('patrol');
+    expect(ofVillage).not.toHaveBeenCalled();
   });
 });

@@ -10,6 +10,7 @@ import { expeditionVisitorsOn, type VisitorsDeps } from '../journey-view';
 import { InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
+import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryVillages } from './in-memory-villages';
 
@@ -170,6 +171,46 @@ describe('expeditionVisitorsOn', () => {
     expect(await expeditionVisitorsOn(w.deps, { playerId: 'pa', villageId: w.hostId })).toEqual([]);
     expect(await expeditionVisitorsOn(w.deps, { playerId: 'pb', villageId: w.homeId })).toEqual([]);
     expect(await expeditionVisitorsOn(w.deps, { playerId: 'pb', villageId: 'nic' })).toEqual([]);
+  });
+
+  it('hlídka v dohledu nese bod registru (závora ve scéně) – hostitel ji vidí i u cizí', async () => {
+    const w = await twoParties();
+    const patrols = new InMemoryPatrols();
+    const point = testPatrol({
+      journeyId: w.id,
+      homeVillageId: w.homeId,
+      cell: { x: 1, y: 0 },
+      feeCoins: 2,
+    });
+    await patrols.syncJourney(w.id, [
+      {
+        ...point,
+        key: `${w.id}:0`,
+        groupId: 0,
+        target: { x: 0, z: 0 },
+        settings: { ...point.settings, outward: { ...point.settings.outward, blocked: false } },
+      },
+    ]);
+    const onCells = vi.spyOn(patrols, 'onCells');
+    const deps = { ...w.deps, patrols };
+    // nikdo nehlídá – registr se nečte
+    expect(
+      (await expeditionVisitorsOn(deps, { playerId: 'pb', villageId: w.hostId }))[0]!.groups[0],
+    ).not.toHaveProperty('patrol');
+    expect(onCells).not.toHaveBeenCalled();
+    patch(w.journeys, w.id, (s) => {
+      s.parties[0]!.patrol = point.settings;
+    });
+    const r = await expeditionVisitorsOn(deps, { playerId: 'pb', villageId: w.hostId });
+    expect(r[0]!.groups).toEqual([
+      {
+        id: 0,
+        pos: { x: 40, z: 0 },
+        goal: null,
+        patrol: { target: { x: 0, z: 0 }, inward: true, outward: false },
+      },
+    ]);
+    expect(onCells).toHaveBeenCalledWith([{ x: 1, y: 0 }]);
   });
 
   it('bez jezdců na mapě stav vsi vůbec nenačte', async () => {

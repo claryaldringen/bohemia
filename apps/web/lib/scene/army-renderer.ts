@@ -14,9 +14,11 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import type { Scene } from '@babylonjs/core/scene';
 import { FORTIFICATIONS, TICK_MS, type BattleSide, type GroupOrder, type Pos } from '@bohemia/game';
 import {
@@ -52,7 +54,12 @@ import {
 import { heapFireShape, type HeapFire } from './clearing-fire';
 import { ClearingFireRenderer, type FireKind } from './clearing-fire-renderer';
 import { applyGammaFog } from './gamma-fog';
-import { instanceMatrices, loadModelParts, type ModelInstance } from './instanced-model';
+import {
+  instanceMatrices,
+  loadModelParts,
+  setStaticInstances,
+  type ModelInstance,
+} from './instanced-model';
 import { loadGeometry } from './fauna';
 import {
   createFog,
@@ -86,6 +93,9 @@ import {
   type SceneJourney,
 } from './journey-riders';
 import { merchantFigures, type SceneMerchantCaravan } from './merchant-caravans';
+import { barrierInstances, barriersKey, patrolBarriers, PATROL_BARRIER } from './patrol-barrier';
+import { PIER_WOOD } from './pier-layout';
+import { applySeasonRelief } from './season-materials';
 import { RING_SIZE_M, SelectionRing } from './selection-ring';
 import type { Project } from './villager-pick';
 import { loadBakedModel } from './villagers';
@@ -253,6 +263,9 @@ export class ArmyRenderer {
   private rings: SelectionRing[] = [];
   /** Kde kroužek výběru jezdce právě leží (e2e); null – schovaný. */
   private ringAt: { x: number; z: number } | null = null;
+  /** Závory stojících hlídek (patrol-barrier.ts): klíč nakreslených a meshe kůlů a břeven. */
+  private barrierKey = '';
+  private barriers: { post: Mesh; beam: Mesh } | null = null;
 
   constructor(
     private readonly scene: Scene,
@@ -332,9 +345,79 @@ export class ArmyRenderer {
 
   /**
    * Výjezdy vojvody na mapě (journey-riders.ts): muži jdou mezi stavy plynule, jezdci na koních
-   * jako muži rodu ve vojsku. Vrátí true, když je co překreslit.
+   * jako muži rodu ve vojsku; u stojících hlídek závory. Vrátí true, když je co překreslit.
    */
   setJourneys(
+    list: readonly SceneJourney[],
+    nowMs: number,
+    frozen: boolean,
+    camera: Camera | null,
+  ): boolean {
+    const barriers = this.setBarriers(list);
+    return this.writeJourneys(list, nowMs, frozen, camera) || barriers;
+  }
+
+  /**
+   * Závory stojících hloučků hlídek (patrol-barrier.ts – `patrolBarriers`): nehybné instance kůlů
+   * a břeven, přestaví se jen při změně (`barriersKey`). True – změna.
+   */
+  private setBarriers(list: readonly SceneJourney[]): boolean {
+    const barriers = list.flatMap((j) => (j.patrol ? patrolBarriers(j, j.patrol) : []));
+    const key = barriersKey(barriers);
+    if (key === this.barrierKey) return false;
+    this.barrierKey = key;
+    // bez závor jen schovat – prázdný buffer instancí se nezapisuje
+    if (barriers.length === 0) {
+      this.barriers?.post.setEnabled(false);
+      this.barriers?.beam.setEnabled(false);
+      return this.barriers !== null;
+    }
+    const meshes = (this.barriers ??= this.createBarriers());
+    const parts = barrierInstances(barriers, (x, z) => this.env.groundHeight(x, z));
+    setStaticInstances(meshes.post, instanceMatrices(parts.posts));
+    setStaticInstances(meshes.beam, instanceMatrices(parts.beams));
+    meshes.post.setEnabled(true);
+    meshes.beam.setEnabled(true);
+    return true;
+  }
+
+  /** Kůl (pata v počátku, výška 1 m – `scaleY`) a břevno (podél místní X) – dřevo jako molo. */
+  private createBarriers(): { post: Mesh; beam: Mesh } {
+    const wood = (name: string, rgb: readonly number[]): StandardMaterial => {
+      const m = new StandardMaterial(name, this.scene);
+      m.diffuseColor = new Color3(rgb[0], rgb[1], rgb[2]);
+      m.specularColor = Color3.Black();
+      applySeasonRelief(m);
+      return m;
+    };
+    const post = CreateCylinder(
+      'patrol-barrier-post',
+      { height: 1, diameter: PATROL_BARRIER.postDiameterM, tessellation: 7 },
+      this.scene,
+    );
+    post.bakeTransformIntoVertices(Matrix.Translation(0, 0.5, 0));
+    post.material = wood('patrol-barrier-post', PIER_WOOD.post);
+    const beam = CreateCylinder(
+      'patrol-barrier-beam',
+      {
+        height: PATROL_BARRIER.beamLengthM,
+        diameter: PATROL_BARRIER.beamDiameterM,
+        tessellation: 7,
+      },
+      this.scene,
+    );
+    beam.bakeTransformIntoVertices(Matrix.RotationZ(Math.PI / 2));
+    beam.material = wood('patrol-barrier-beam', PIER_WOOD.beam);
+    for (const mesh of [post, beam]) {
+      mesh.isPickable = false;
+      mesh.receiveShadows = true;
+      // závory po mapě – obal instancí se nepřepočítává (jako ostatní meshe vojska)
+      mesh.alwaysSelectAsActiveMesh = true;
+    }
+    return { post, beam };
+  }
+
+  private writeJourneys(
     list: readonly SceneJourney[],
     nowMs: number,
     frozen: boolean,
@@ -537,6 +620,10 @@ export class ArmyRenderer {
     for (const mesh of this.siege.values()) {
       mesh.material?.dispose(true, true);
       mesh.dispose();
+    }
+    for (const mesh of [this.barriers?.post, this.barriers?.beam]) {
+      mesh?.material?.dispose();
+      mesh?.dispose();
     }
     this.fire.dispose();
     this.veil?.texture.dispose();
@@ -1184,7 +1271,10 @@ export class ArmyRenderer {
       }
       for (const k of this.figures.values()) k.mesh.setEnabled(false);
       for (const a of this.animals.values()) a.mesh.setEnabled(false);
-      if (this.war || this.merchants.length > 0) this.write(Date.now(), false, null);
+      // i výjezdy – stojící hlouček (hlídka) by jinak zůstal neviditelný do dalšího stavu ze serveru
+      if (this.war || this.merchants.length > 0 || this.journeys.active() || this.leave.active()) {
+        this.write(Date.now(), false, null);
+      }
       this.env.onLoaded();
     })();
     return this.loading;
