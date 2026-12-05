@@ -104,9 +104,20 @@ const samePos = (a: Pos, b: Pos): boolean => a.x === b.x && a.z === b.z;
  * a cíl; dopředný hladový tah – od kotvy ke kandidátům po řadě, dokud jsou na dohled
  * (`lineOfSight`), a bod je poslední viděný. Když z přesného bodu kotvy na další kandidát dohled
  * není, jde trasa přes střed buňky kotvy – odtud vede k dalšímu zlomu rovný úsek řetězu, tedy
- * dohled vždy; nevidí-li ani střed na přesný cíl, jde přes střed cílové buňky.
+ * dohled vždy; nevidí-li ani střed na přesný cíl, jde přes střed cílové buňky. `ok` zúží dohled
+ * na buňky, pro které platí (úsek po síti cest – `lineClear` jen buňkami sítě, war.md – Cesta jako
+ * zkratka); chybí = průchodné buňky (`lineOfSight`).
  */
-export function smoothCells(grid: MarchGrid, cells: readonly number[], from: Pos, to: Pos): Pos[] {
+export function smoothCells(
+  grid: MarchGrid,
+  cells: readonly number[],
+  from: Pos,
+  to: Pos,
+  ok?: (c: number) => boolean,
+): Pos[] {
+  const sees = ok
+    ? (a: Pos, b: Pos): boolean => lineClear(grid, a, b, ok)
+    : (a: Pos, b: Pos): boolean => lineOfSight(grid, a, b);
   const n = cells.length;
   const points: Pos[] = [{ x: from.x, z: from.z }];
   if (n <= 1) {
@@ -135,7 +146,7 @@ export function smoothCells(grid: MarchGrid, cells: readonly number[], from: Pos
     let seen: Pos | null = null;
     for (let q = next; q < turns.length; q++) {
       const p = pointOf(q);
-      if (!lineOfSight(grid, anchor, p)) break;
+      if (!sees(anchor, p)) break;
       best = q;
       seen = p;
     }

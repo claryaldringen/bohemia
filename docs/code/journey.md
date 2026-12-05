@@ -558,6 +558,9 @@ U hlídek) rozhodují u hlídek při odeslání pro cestu tam i zpět podle regi
   `gridOn` v `expedition.ts`, `declare-hunt.ts`): po mostě přes řeku × 1,7, za povodně mapy
   (`mapFordsClosed`) brodem ne – objede jiným brodem nebo mostem, jinak hlouček stojí; po cestě
   tempem podle jejího druhu (code/war.md – Mřížka).
+- **Cesta jako zkratka** (Martin 5. 12. 2026) – hlouček jde po síti cest (stezka, cesty vsi,
+  mosty), když tam dojde dřív než přímou trasou; při shodě přímo (code/war.md – Trasa – Cesta jako
+  zkratka).
 - **Do dvorce = Domů** (Martin 18. 11. 2026; lord-control.md – Rozkazy) – `homeByManor`
   (`expedition.ts`, v `commandParty` i `musterExpedition` hned po `select`): „Jdi sem“ s bodem
   v dvorci domovské vsi (`manorArea` v `expedition-people.ts` – `dwellingBox` hotového dvorce

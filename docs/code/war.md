@@ -100,7 +100,7 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
   `marchGrid(landscape, obstacles, village, { day, closedGates, fordsClosed, bridges })` → `MarchGrid` (buňky
   `WAR.march.cellM` = 2,5 m přes celou mapu 1 920 m, 768 × 768 – brána měření; `pace` = násobek
   tempa, 0 neprůchodná; `flags` `MARCH_*`). Hledání zná jen průchozí a neprůchozí, tempo buňky
-  platí jen pro chůzi. Pořadí skládání:
+  platí pro chůzi a pro síť cest (Trasa – Cesta jako zkratka). Pořadí skládání:
   1. **terén krajiny** – `march-terrain.ts` `marchTerrain` (jednou na krajinu, `WeakMap`): buňka do
      půl úhlopříčky od vody (potok a všechny řeky – řeka prémiové krajiny i řeky kostry světa,
      soutok; `watersCenterline`, landscape.md – Osa vod víc řek) je voda – krok mezi středy ji
@@ -188,9 +188,9 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
   - **hledání** `gridSearch(grid, start, goal, toward)` v `march-search.ts` – rovnoměrná cena:
     krok rovně `STEP_STRAIGHT` (1000), úhlopříčně `STEP_DIAGONAL` (1414 tisícin buňky), odhad
     `octileCost`; průchodná je buňka s `pace` > 0, start vždy; úhlopříčně jen kolem průchodných
-    rohů. Tempo buňky se pro hledání nepočítá – trasa les ani val neobchází a cesty sama
-    nevyhledává. JPS bez řezání rohů (brána po Úloze 1 – stejná cena jako A*, přes mapu ≈ 3,4×
-    rychlejší); skoky se rozvinou na souvislý řetěz buněk. Klíč haldy f × 2²² + (2²² − 1 − g) –
+    rohů. Tempo buňky se pro hledání nepočítá – trasa les ani val neobchází; cestu přidá druhá
+    kandidátní trasa (Cesta jako zkratka níž). JPS bez řezání rohů (brána po Úloze 1 – stejná
+    cena jako A*, přes mapu ≈ 3,4× rychlejší); skoky se rozvinou na souvislý řetěz buněk. Klíč haldy f × 2²² + (2²² − 1 − g) –
     při stejném f dřív hlubší uzel; ze stejně drahých předchůdců vyšší index. Průchodnost = štítky
     oblastí s okrajem (`marchAreas` – bez kontroly mezí mapy), pracovní pole jedna na proces
     s razítkem běhu;
@@ -201,6 +201,45 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
   - **úseky podle tempa** `pathAlong(grid, points)` – na hranici změny tempa přibude bod, `meadowM`
     je součet `quantizedStep(délka ÷ tempo)` po kouscích, takže `marchProgress` je přesný;
     neprůchodná buňka (únik, vstup do stavby) tempem louky 1.
+
+  **Cesta jako zkratka** (Martin 5. 12. 2026: „Zkusme cestu jako zkratku“ – design/lord-control.md
+  – Pohyb; `byRoad` v `march.ts`, síť v `march-roads.ts`): k přímé trasě se spočítá druhá
+  kandidátní – ze startu na síť cest, po ní a ze sítě k cíli – a platí ta s menším součtem metrů
+  louky (`meadowM` – délka ÷ tempo buněk po trase, jak skupina opravdu jde; čas = metry louky ÷
+  `marchSpeed`), **při shodě přímá**. Platí pro `marchPath` (tažení, výprava, obchůzka útočníka
+  v boji a lovce – `detourPoints`, doběh vesničana `runTicks`) i `marchPathToEdge` (úsek k okraji).
+  - **síť** `roadNet(grid)` (paměť po mřížce – `WeakMap` jako `marchAreas`) = buňky `MARCH_ROAD`
+    s tempem > 0 – stezka krajiny, pevné cesty vsi i zemská stezka, kusy ke kraji, pokračování
+    stezek a mosty, tytéž průseky jako mřížka (Mřížka – bod 4 a 4b). Graf se skládá **z buněk
+    mřížky, ne z os cest** (návrh Clauda): mřížka už zná povodeň (osa přes brod se neotevře),
+    zavřené brány, stavby, spálené mosty (`withoutBridges` – nová mřížka, nová síť) a val pod
+    cestou, takže trasa po síti vede jen buňkami, kudy skupina projde. Sousedé po 8 směrech,
+    úhlopříčně jen kolem buněk sítě; cena kroku = 1000 / 1414 tisícin buňky ÷ tempo, průměr obou
+    buněk, celé číslo (tempo podle druhu cesty – `ROAD_WALK.speed`: vyšlapaná × 1,5, upravená,
+    vozová a most × 1,7); souvislé části sítě (`part`) zaplavením. Mapa bez průseků = prázdná síť
+    a trasa přesně jako dřív (bit po bitu);
+  - **vstup a výstup** (návrh Clauda) – `nearestRoad`: vstup = buňka sítě nejblíž buňce, odkud
+    skupina vyráží (po úniku), ve stejné souvislé oblasti; výstup = buňka téže části sítě nejblíž
+    cíli (u okraje nejblíž okraji – osa podél okraje se nepočítá, roh mapy obě). Patří-li buňka sítě
+    nejblíž cíli do jiné části, zkusí se i ona se vstupem nejblíž startu ve své části (kousek
+    pěšiny u startu nesmí zavřít cestu k dlouhé stezce). Vstup = výstup – bez kandidáta.
+    Čtverec vzdálenosti v buňkách, remíza nižší index;
+  - **úseky** – start → vstup a výstup → cíl dnešním `gridSearch` (JPS), nebo rovně, vidí-li bod
+    na bod (`lineOfSight` – kratší být nemůže, krátké hledání JPS na volné louce by stálo skoky
+    přes ni); po síti `roadSearch` – A* s celočíselnou cenou a odhadem octile po nejvyšším tempu
+    sítě, klíč haldy a remízy předchůdců jako `gridSearch`. Každý úsek se vyhladí zvlášť
+    (`smoothCells` – úsek po síti s dohledem jen buňkami sítě, `ok` → `lineClear`), body se
+    spojí (únik ze startu a vstup do stavby cíle jako `routeOf`) a `pathAlong` je rozdělí podle
+    tempa – výsledek je obyčejná `MarchPath`, `planMoverLeg` / `moveGroups` ji projdou beze změny;
+  - **dolní odhad** – kandidát se nehledá, když (přímky start → vstup → výstup + odhad výstup → cíl
+    − 2 buňky) ÷ nejvyšší tempo − 1 m (kvantování) nestačí na dosud nejlepší metry louky.
+  - Bažinu ani les kus vedle cesty hledání neobejde (lord-control.md – návrh Clauda: hledání
+    s váhou buněk by bylo ≈ 5–10× pomalejší). Výkon (Apple M1 Pro, seedy 1–3, medián z 10 běhů
+    po 3 zahřívacích; mapa bez vsi a mapa se vsí a třemi cestami 420–700 m; 5. 12. 2026): přes mapu
+    (okraj → okraj, roh → roh) na mapě se vsí medián 4,6 → 9,7 ms, nejhorší 19 → 24 ms; mapa bez
+    cest beze změny (5,3 ms); ve vsi (branka → 40–80 m) 0,06 → 0,10 ms; k okraji nejhorší
+    28 → 57 ms; síť jednou na mřížku 1–4 ms. Kontrola na seedech 1–5 (700 tras): 148 rychlejších,
+    žádná pomalejší, žádný úsek přes neprůchodnou buňku.
 
   **Dosažitelnost předem:** `marchAreas(grid)` – jedno pole štítků s okrajem jedné buňky na
   mřížku (WeakMap): štítek > 0 = průchodná buňka a číslo její souvislé oblasti (oblasti po indexech

@@ -8,15 +8,17 @@ import {
   type MarchGrid,
   type Pos,
 } from './march-grid';
+import { isRoadCell, nearestRoad, roadNet, roadSearch, type RoadNet } from './march-roads';
 import { marchAreaOf, gridSearch, marchArea, marchAreas, octileCost } from './march-search';
-import { pathAlong, smoothCells } from './march-smooth';
+import { lineOfSight, pathAlong, smoothCells } from './march-smooth';
 import { WAR } from './rules-war';
 import { isMarchWinter } from './season';
 
 // Pochod vojska po mapě (war.md – Pohyb – mapu po mapě, Terén; plán 2026-11-16-dense-forest –
 // Rozhodnutí 5–7): nejkratší průchozí trasa po mřížce pochodu (`marchGrid`) s rovnoměrnou cenou
 // (`gridSearch`), vyhlazená na dohled a rozdělená podle tempa buněk (`smoothCells`, `pathAlong`);
-// čas = metry louky (délka ÷ násobek tempa) ÷ tempo skupiny ve skutečném čase. Jen det-math –
+// čas = metry louky (délka ÷ násobek tempa) ÷ tempo skupiny ve skutečném čase; dojde-li se po síti
+// cest dřív, trasa vede po ní (`byRoad` – Cesta jako zkratka, Martin 5. 12. 2026). Jen det-math –
 // tažení počítá server i prohlížeč a musí jim vyjít stejně.
 
 /** Trasa pochodu: start, body zlomu a hranice tempa, cíl. */
@@ -182,6 +184,135 @@ function routeOf(grid: MarchGrid, cells: readonly number[], from: Pos, to: Pos):
   return pathAlong(grid, points);
 }
 
+/** Cíl trasy pro kandidáta po síti cest (`byRoad`) – `marchPath` bod, `marchPathToEdge` okraj. */
+interface RoadGoal {
+  /**
+   * Buňka (`i`, `j`), ke které se měří, kde trasa síť opouští (`nearestRoad` – nejblíž, remíza nižší
+   * index); osa s vahou `wi` / `wj` 0 se nepočítá (okraj mapy).
+   */
+  i: number;
+  j: number;
+  wi: number;
+  wj: number;
+  /** Dolní odhad metrů ze středu buňky `c` do konce trasy. */
+  rest(c: number): number;
+  /**
+   * Řetěz buněk z buňky `x` (výstup ze sítě) do cílové buňky – `gridSearch`, nebo jen [x, cíl], vidí-li
+   * střed `x` rovně na konec; null = nevede.
+   */
+  finish(x: number): number[] | null;
+  /** Přesný konec trasy, jejíž řetěz končí buňkou `last`. */
+  end(last: number): Pos;
+}
+
+const meadowOf = (path: MarchPath): number => path.meadowM[path.meadowM.length - 1]!;
+
+const distance = (a: Pos, b: Pos): number => {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  return Math.sqrt(dx * dx + dz * dz);
+};
+
+/**
+ * Cesta jako zkratka (war.md – Pohyb – Trasa; Martin 5. 12. 2026: „Zkusme cestu jako zkratku“):
+ * k přímé trasě `direct` druhá kandidátní – ze startu (buňka `start` v oblasti `area`) na síť cest
+ * (`roadNet`), po ní nejrychleji (`roadSearch`) a ze sítě k cíli – a platí ta s menším součtem metrů
+ * louky (`meadowM` – délka ÷ tempo buněk, jak skupina opravdu jde), při shodě přímá. Vstup na síť je
+ * buňka sítě nejblíž startu, výstup buňka téže části sítě nejblíž cíli (návrh Clauda); patří-li
+ * buňka sítě nejblíž cíli do jiné části, zkusí se i ta s vlastním vstupem nejblíž startu. Mapa bez
+ * cest – přímá beze změny.
+ */
+function byRoad(
+  grid: MarchGrid,
+  direct: MarchPath,
+  from: Pos,
+  start: number,
+  area: number,
+  goal: RoadGoal,
+): MarchPath {
+  const net = roadNet(grid);
+  if (net.cells.length === 0) return direct;
+  const w = grid.width;
+  const si = start % w;
+  const sj = (start - si) / w;
+  const entry = nearestRoad(net, si, sj, 1, 1, area, -1);
+  if (entry < 0) return direct;
+  const pairs: [number, number][] = [
+    [entry, nearestRoad(net, goal.i, goal.j, goal.wi, goal.wj, area, net.part[entry]!)],
+  ];
+  const exit = nearestRoad(net, goal.i, goal.j, goal.wi, goal.wj, area, -1);
+  if (net.part[exit] !== net.part[entry]) {
+    pairs.push([nearestRoad(net, si, sj, 1, 1, area, net.part[exit]!), exit]);
+  }
+  let best = direct;
+  for (const [e, x] of pairs) {
+    if (e === x) continue;
+    const route = roadRoute(grid, net, from, start, e, x, goal, meadowOf(best));
+    if (route && meadowOf(route) < meadowOf(best)) best = route;
+  }
+  return best;
+}
+
+/**
+ * Trasa přes síť cest: ze startu do buňky sítě `e` (`gridSearch`), po síti do buňky sítě `x`
+ * (`roadSearch`, vyhlazení jen buňkami sítě) a k cíli (`goal.finish`); každý úsek se vyhladí zvlášť
+ * a úseky rozdělí `pathAlong` podle tempa jako přímou trasu. Únik ze startu a vstup do stavby cíle
+ * jako `routeOf`. Null – dolní odhad (přímky přes vstup a výstup nejvyšším tempem) nestačí na
+ * `bound` metrů louky, nebo úsek nevede.
+ */
+function roadRoute(
+  grid: MarchGrid,
+  net: RoadNet,
+  from: Pos,
+  start: number,
+  e: number,
+  x: number,
+  goal: RoadGoal,
+  bound: number,
+): MarchPath | null {
+  const ce = net.cells[e]!;
+  const cx = net.cells[x]!;
+  const escape = marchCellAt(grid, from) !== start;
+  const p0 = escape ? marchCellCenter(grid, start) : from;
+  const j1 = ce === start ? p0 : marchCellCenter(grid, ce);
+  const exitCentre = marchCellCenter(grid, cx);
+  // rezerva: konec v buňce výstupu nemusí být její střed (2 buňky), kvantování metrů louky (1 m)
+  const lower =
+    (distance(from, j1) + distance(j1, exitCentre) + goal.rest(cx) - 2 * grid.cellM) /
+      Math.max(1, net.maxPace) -
+    1;
+  if (lower >= bound) return null;
+  const w = grid.width;
+  const ei = ce % w;
+  const ej = (ce - ei) / w;
+  // na dohled rovně (kratší být nemůže) – krátké hledání JPS na volné louce stojí skoky přes ni
+  const toRoad =
+    ce === start
+      ? [start]
+      : lineOfSight(grid, p0, j1)
+        ? [start, ce]
+        : gridSearch(
+            grid,
+            start,
+            (c) => c === ce,
+            (i, j) => octileCost(i - ei, j - ej),
+          );
+  const along = toRoad && roadSearch(grid, net, e, x);
+  const fromRoad = along && goal.finish(cx);
+  if (!toRoad || !along || !fromRoad) return null;
+  const last = fromRoad[fromRoad.length - 1]!;
+  const end = goal.end(last);
+  const enter = marchCellAt(grid, end) !== last;
+  const pEnd = enter ? marchCellCenter(grid, last) : end;
+  const j2 = fromRoad.length === 1 ? pEnd : exitCentre;
+  const points: Pos[] = escape ? [{ x: from.x, z: from.z }] : [];
+  points.push(...(toRoad.length > 1 ? smoothCells(grid, toRoad, p0, j1) : [p0]));
+  points.push(...smoothCells(grid, along, j1, j2, (c) => isRoadCell(grid, c)).slice(1));
+  if (fromRoad.length > 1) points.push(...smoothCells(grid, fromRoad, j2, pEnd).slice(1));
+  if (enter) points.push({ x: end.x, z: end.z });
+  return pathAlong(grid, points);
+}
+
 /**
  * Dojde skupina z bodu `from` do bodu `to` (war.md – Pohyb – Cíl v neprůchodné buňce)? Bez
  * hledání – ze souvislých oblastí (`marchAreas`): cíl ve stejné buňce ano; jinak cílová buňka
@@ -202,8 +333,9 @@ export function marchReachable(grid: MarchGrid, from: Pos, to: Pos): boolean {
  * na dohled a rozdělená podle tempa (`march-smooth.ts`) – voda jen přes brod, do opevněné vsi
  * branou, mezerou nebo přes val. Start v neprůchodné buňce nejdřív unikne rovně do nejbližší
  * průchodné buňky oblasti cíle (Rozhodnutí 7, `departureOf`), cíl ve stavbě se přesune vedle ní
- * (`outOfBuilding`). Cíl ve stejné buňce – rovně. Neprůchodný nebo nedosažitelný cíl null – pozná
- * se předem ze souvislých oblastí, bez hledání.
+ * (`outOfBuilding`). Cíl ve stejné buňce – rovně. Dojde-li se po síti cest dřív, vede trasa po ní
+ * (`byRoad` – war.md – Cesta jako zkratka). Neprůchodný nebo nedosažitelný cíl null – pozná se
+ * předem ze souvislých oblastí, bez hledání.
  */
 export function marchPath(grid: MarchGrid, from: Pos, to: Pos): MarchPath | null {
   const end = marchCellAt(grid, to);
@@ -214,13 +346,24 @@ export function marchPath(grid: MarchGrid, from: Pos, to: Pos): MarchPath | null
   const w = grid.width;
   const ti = target % w;
   const tj = (target - ti) / w;
-  const cells = gridSearch(
-    grid,
-    start,
-    (c) => c === target,
-    (i, j) => octileCost(i - ti, j - tj),
-  );
-  return cells ? routeOf(grid, cells, from, to) : null;
+  const toward = (i: number, j: number): number => octileCost(i - ti, j - tj);
+  const cells = gridSearch(grid, start, (c) => c === target, toward);
+  if (!cells) return null;
+  return byRoad(grid, routeOf(grid, cells, from, to), from, start, area, {
+    i: ti,
+    j: tj,
+    wi: 1,
+    wj: 1,
+    rest: (c) => distance(marchCellCenter(grid, c), to),
+    finish: (x) => {
+      if (x === target) return [x];
+      // na dohled rovně jako vstup na síť (`roadRoute`) – konec je `to`, nebo střed buňky cíle
+      const end = marchCellAt(grid, to) === target ? to : marchCellCenter(grid, target);
+      if (lineOfSight(grid, marchCellCenter(grid, x), end)) return [x, target];
+      return gridSearch(grid, x, (c) => c === target, toward);
+    },
+    end: () => to,
+  });
 }
 
 /**
@@ -309,8 +452,8 @@ export function crossingAreas(
  * – Rozhodnutí 8: protějšek na sousední mapě je průchozí; chybí = každá); úhlopříčný směr vede do
  * rohu mapy. Konec trasy je střed okrajové buňky – odtud `edgeCrossing` převede vojsko na sousední
  * mapu. Stojí-li skupina v takové buňce okraje, jde rovně do jejího středu; jinak jako `marchPath`
- * (únik do oblasti s přechodem, hledání, vyhlazení). Nedosažitelný přechod null – pozná se předem ze
- * souvislých oblastí, bez hledání.
+ * (únik do oblasti s přechodem, hledání, vyhlazení, síť cest – `byRoad`). Nedosažitelný přechod
+ * null – pozná se předem ze souvislých oblastí, bez hledání.
  */
 export function marchPathToEdge(
   grid: MarchGrid,
@@ -335,11 +478,27 @@ export function marchPathToEdge(
   if (open.size === 0) return null;
   const start = departureOf(grid, at, (a) => open.has(a));
   if (start < 0 || !open.has(marchArea(grid, start))) return null;
-  const cells = gridSearch(grid, start, crossing, (i, j) =>
-    octileCost(step.x === 0 ? 0 : i - gi, step.y === 0 ? 0 : j - gj),
-  );
+  const toward = (i: number, j: number): number =>
+    octileCost(step.x === 0 ? 0 : i - gi, step.y === 0 ? 0 : j - gj);
+  const cells = gridSearch(grid, start, crossing, toward);
   if (!cells) return null;
-  return routeOf(grid, cells, from, marchCellCenter(grid, cells[cells.length - 1]!));
+  const centre = (c: number): Pos => marchCellCenter(grid, c);
+  const direct = routeOf(grid, cells, from, centre(cells[cells.length - 1]!));
+  return byRoad(grid, direct, from, start, marchArea(grid, start), {
+    i: gi,
+    j: gj,
+    wi: step.x === 0 ? 0 : 1,
+    wj: step.y === 0 ? 0 : 1,
+    rest: (c) => {
+      const i = c % w;
+      const j = (c - i) / w;
+      const di = step.x === 0 ? 0 : gi - i;
+      const dj = step.y === 0 ? 0 : gj - j;
+      return Math.sqrt(di * di + dj * dj) * grid.cellM;
+    },
+    finish: (x) => (crossing(x) ? [x] : gridSearch(grid, x, crossing, toward)),
+    end: centre,
+  });
 }
 
 /** Skutečné sekundy pochodu celé trasy tempem `speed` (m/s – `marchSpeed`). */
