@@ -19,6 +19,10 @@ import {
   type ShipmentDeps,
 } from '../shipments';
 import { routeStages } from '../nearby';
+import { sendGuardsHome } from '../protection';
+import { legEndMilli, legStartMilli, type TravelLegRecord } from '../travel-legs';
+import { routeMaps } from '../../domain/war/patrol-route';
+import { InMemoryTravel } from './in-memory-travel';
 import { homeTravelStages } from '../../domain/village/trade/travel-stages';
 import { TRAVEL_MAP_MILLI_DAYS, travelLegDays } from '../../domain/world/travel-tempo';
 import { InMemoryCaravans, caravanRow } from './in-memory-caravans';
@@ -465,6 +469,176 @@ describe('zásilky a lidé ve službě tempem výprav (travel.md – Pravidla 1)
     expect(result).toMatchObject({ ok: true, arrivesDay: DAY + days });
     const from = (await w.villages.find(w.fromId))!.state;
     expect(from.trade!.expeditions.at(-1)).toMatchObject({ days: 2 * days, homeMilli: stages[0] });
+  });
+
+  // registr cest (plán 2026-12-05-travel-tempo – Úloha 6): zásilky a lidé zapíší nohy při odeslání
+  const ROUTE = routeMaps({ x: 0, y: 0 }, { x: 3, y: 1 });
+  const cellsOf = (leg: TravelLegRecord): { x: number; y: number }[] => leg.maps.map((m) => m.cell);
+
+  it('sendShipment – registr dostane nohu tam i zpět nosičů', async () => {
+    const w = await tempoWorld();
+    const travel = new InMemoryTravel();
+    const stages = await stagesOf(w);
+    const result = await sendShipment(
+      { ...w.deps, travel },
+      {
+        fromVillageId: w.fromId,
+        toVillageId: w.toId,
+        bundle: bundle({ grainKg: 100, cattle: { cows: 2, youngOxen: 0, trainedOxen: 0 } }),
+        purpose: 'levy',
+        refId: 'tempo:1',
+        today: DAY,
+      },
+    );
+    if (!result.ok) throw new Error(result.reason);
+    const e = (await w.villages.find(w.fromId))!.state.trade!.expeditions.at(-1)!;
+    expect([...travel.legs.keys()].sort()).toEqual(['ship:tempo:1:back', 'ship:tempo:1:there']);
+    const there = travel.legs.get('ship:tempo:1:there')!;
+    expect(there).toMatchObject({ kind: 'shipment', homeVillageId: w.fromId });
+    expect(cellsOf(there)).toEqual(ROUTE);
+    expect(there.maps.map((m) => m.exit - m.enter)).toEqual(stages);
+    expect(legStartMilli(there)).toBe(DAY * 1000);
+    expect(legEndMilli(there)).toBeLessThanOrEqual(result.arrivesDay * 1000);
+    expect(there.party).toEqual({ people: e.porters, carts: 0, cattle: 2, horses: 0 });
+    const back = travel.legs.get('ship:tempo:1:back')!;
+    expect(cellsOf(back)).toEqual([...ROUTE].reverse());
+    expect(legEndMilli(back)).toBe((DAY + e.days) * 1000);
+    expect(back.party).toEqual({ people: e.porters, carts: 0, cattle: 0, horses: 0 });
+    // opakované odeslání nic nezdvojí
+    await sendShipment(
+      { ...w.deps, travel },
+      {
+        fromVillageId: w.fromId,
+        toVillageId: w.toId,
+        bundle: bundle({ grainKg: 100 }),
+        purpose: 'levy',
+        refId: 'tempo:1',
+        today: DAY,
+      },
+    );
+    expect(travel.legs.size).toBe(2);
+  });
+
+  it('sendCorvee – noha lidí tam a zpět k homeUntil', async () => {
+    const w = await tempoWorld();
+    const travel = new InMemoryTravel();
+    const stages = await stagesOf(w);
+    // 61 dní roboty – tři lidé po 21, 20 a 20 dnech: dva dny návratu, dvě nohy zpět
+    const result = await sendCorvee(
+      { ...w.deps, travel },
+      {
+        fromVillageId: w.fromId,
+        toVillageId: w.toId,
+        laborDays: 61,
+        refId: 'corvee:1',
+        today: DAY,
+      },
+    );
+    if (!result.ok) throw new Error(result.reason);
+    const away = (await w.villages.find(w.fromId))!.state.people.filter(
+      (p) => p.away?.refId === 'corvee:1',
+    );
+    const homeDays = [...new Set(away.map((p) => p.away!.untilDay!))].sort((a, b) => a - b);
+    expect(homeDays.length).toBeGreaterThan(1);
+    const there = travel.legs.get(`corvee:1:${w.fromId}:there`)!;
+    expect(there).toMatchObject({ kind: 'people', homeVillageId: w.fromId });
+    expect(cellsOf(there)).toEqual(ROUTE);
+    expect(there.maps.map((m) => m.exit - m.enter)).toEqual(stages);
+    expect(legStartMilli(there)).toBe(DAY * 1000);
+    expect(legEndMilli(there)).toBeLessThanOrEqual(result.arrivesDay * 1000);
+    expect(there.party).toEqual({ people: away.length, carts: 0, cattle: 0, horses: 0 });
+    const backs = homeDays.map((day) => travel.legs.get(`corvee:1:${w.fromId}:back:${day}`)!);
+    expect(backs.map(legEndMilli)).toEqual(homeDays.map((day) => day * 1000));
+    expect(cellsOf(backs[0]!)).toEqual([...ROUTE].reverse());
+    expect(backs.reduce((n, leg) => n + leg.party.people, 0)).toBe(away.length);
+    expect(travel.legs.size).toBe(1 + homeDays.length);
+  });
+
+  it('sendMen – služba tam a zpět, ochrana jen tam', async () => {
+    const w = await tempoWorld();
+    const travel = new InMemoryTravel();
+    const men = (await w.villages.find(w.fromId))!.state.people.filter(
+      (p) => p.sex === 'male' && DAY - p.bornDay > 20 * 365,
+    );
+    const send = (kind: 'service' | 'protection', id: number): ReturnType<typeof sendMen> =>
+      sendMen(
+        { ...w.deps, travel },
+        {
+          fromVillageId: w.fromId,
+          toVillageId: w.toId,
+          personIds: [id],
+          kind,
+          days: kind === 'service' ? 20 : null,
+          refId: `${kind}:1`,
+          today: DAY,
+        },
+      );
+    expect((await send('service', men[0]!.id)).ok).toBe(true);
+    expect((await send('protection', men[1]!.id)).ok).toBe(true);
+    const until = (await w.villages.find(w.fromId))!.state.people.find((p) => p.id === men[0]!.id)!
+      .away!.untilDay!;
+    expect(legEndMilli(travel.legs.get(`service:1:${w.fromId}:back:${until}`)!)).toBe(until * 1000);
+    expect(travel.legs.get(`protection:1:${w.fromId}:there`)!.party.people).toBe(1);
+    expect([...travel.legs.keys()].filter((k) => k.startsWith('protection:'))).toHaveLength(1);
+  });
+
+  it('sendGuardsHome – noha zpět končí v away-ends', async () => {
+    const villages = new InMemoryVillages();
+    const travel = new InMemoryTravel();
+    const stages = typicalStages(2);
+    const host = await villages.add('s-host', 'Dub', receiver());
+    const home = await villages.add('s-home', 'Lhota', sender());
+    await sendGuardsHome(
+      { villages, travel },
+      {
+        hostId: host.id,
+        homeId: home.id,
+        personIds: [1, 2],
+        refId: 'protection:v:host',
+        route: { home: { x: 0, y: 0 }, host: { x: 2, y: 0 }, stages },
+        today: DAY,
+        refs: { leave: 'leave', home: 'home' },
+      },
+    );
+    const ends = villages.inbox.events.find((e) => e.body.kind === 'away-ends')!.body;
+    if (ends.kind !== 'away-ends') throw new Error('čekal se návrat');
+    expect(ends.untilDay).toBe(DAY + travelLegDays({ stages }));
+    const leg = travel.legs.get(`protection:v:host:${home.id}:back:${ends.untilDay}`)!;
+    expect(legEndMilli(leg)).toBe(ends.untilDay * 1000);
+    expect(cellsOf(leg)).toEqual([
+      { x: 2, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 0 },
+    ]);
+    expect(leg.party).toEqual({ people: 2, carts: 0, cattle: 0, horses: 0 });
+  });
+
+  it('krok světa – prune smaže skončené nohy', async () => {
+    const travel = new InMemoryTravel();
+    const leg = (key: string, exit: number): TravelLegRecord => ({
+      key,
+      kind: 'people',
+      homeVillageId: 'h',
+      maps: [{ cell: { x: 0, y: 0 }, enter: exit - 500, exit }],
+      party: { people: 1, carts: 0, cattle: 0, horses: 0 },
+    });
+    await travel.record([
+      leg('old', DAY * 1000 - 1001),
+      leg('yesterday', DAY * 1000 - 1000),
+      leg('today', DAY * 1000 + 200),
+    ]);
+    await runWorldTasks(
+      {
+        invites: new InMemoryInvites(),
+        activity: new InMemoryActivity(),
+        credits: new InMemoryCredits(),
+        notices: new InMemoryNotices(),
+        houses: new InMemoryHouses(),
+        travel,
+      },
+      { now: new Date(0), today: DAY },
+    );
+    expect([...travel.legs.keys()].sort()).toEqual(['today', 'yesterday']);
   });
 });
 

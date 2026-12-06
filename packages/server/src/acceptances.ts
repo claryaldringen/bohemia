@@ -28,6 +28,8 @@ export function shipmentDepsOf(deps: GameDeps): ShipmentDeps {
     // hlídky na cestě zásilky (patrols.md – Rozhodnutí plánu 7)
     patrols: deps.patrols,
     landscapes: deps.landscapes,
+    // nohy zásilek a lidí do registru cest (docs/code/world.md – Registr cest)
+    travel: deps.travel,
     locks: deps.locks,
     now: deps.now,
   };

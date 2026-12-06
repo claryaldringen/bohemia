@@ -10,6 +10,7 @@ export * from './levy';
 export * from './coin-levy';
 export * from './loan';
 export * from './guests';
+export * from './people-legs';
 export * from './ennoble';
 export * from './escheat';
 export * from './domain-food';

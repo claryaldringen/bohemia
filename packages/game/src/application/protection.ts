@@ -1,4 +1,4 @@
-import { shipmentDays } from '../domain/vassalage';
+import { guardsLegPlan, shipmentDays } from '../domain/vassalage';
 import type { PersonRef } from '../domain/village';
 import { lineCandidates } from '../domain/war';
 import { NEGOTIATION } from '../domain/negotiation';
@@ -10,6 +10,8 @@ import { routeStages } from './nearby';
 import { findPlayerVillage } from './player-villages';
 import type { SettlementRepository } from './settlements';
 import { sendMen, type ShipmentDeps } from './shipments';
+import { recordTravelLegs, type TravelRepository } from './travel-legs';
+import type { WorldCell } from './settlements';
 import type { VassalageRepository } from './vassalages';
 import type { VillageRepository } from './villages';
 
@@ -172,22 +174,28 @@ export async function sendProtection(
 
 /**
  * Muži pána z ochrany `refId` ze vsi `homeId` odejdou z chráněné vsi `hostId` domů: ta je dnes
- * propustí (`guests-leave`) a doma jsou za `travelDays` dní cesty (`away-ends`). Cesta odvolání
- * pánem (`recallProtection`) i konce ochrany při vzdání vsi (Začít znovu obránce –
- * `surrenderRaidedVillages`); `refs` – klíče obou událostí (opakování nic nezdvojí).
+ * propustí (`guests-leave`) a doma jsou za dny cesty tempem výprav (`away-ends` – `shipmentDays`
+ * úseků `route.stages` od domova k chráněné vsi; bez trasy – sídlo bez mapy světa – hned). Cesta
+ * odvolání pánem (`recallProtection`) i konce ochrany při vzdání vsi (Začít znovu obránce –
+ * `surrenderRaidedVillages`); `refs` – klíče obou událostí (opakování nic nezdvojí). Noha zpět jde do
+ * registru cest (`guardsLegPlan`; plán 2026-12-05-travel-tempo – Úloha 6), končí v den `away-ends`.
  */
 export async function sendGuardsHome(
-  deps: { villages: Pick<VillageRepository, 'inbox'> },
+  deps: {
+    villages: Pick<VillageRepository, 'inbox'>;
+    travel?: Pick<TravelRepository, 'record'>;
+  },
   input: {
     hostId: string;
     homeId: string;
     personIds: readonly number[];
     refId: string;
-    travelDays: number;
+    route: { home: WorldCell; host: WorldCell; stages: readonly number[] } | null;
     today: number;
     refs: { leave: string; home: string };
   },
 ): Promise<void> {
+  const untilDay = input.today + (input.route ? shipmentDays(input.route.stages).arrive : 0);
   await deps.villages.inbox.post({
     villageId: input.hostId,
     day: input.today,
@@ -202,7 +210,22 @@ export async function sendGuardsHome(
     villageId: input.homeId,
     day: input.today,
     ref: input.refs.home,
-    body: { kind: 'away-ends', refId: input.refId, untilDay: input.today + input.travelDays },
+    body: { kind: 'away-ends', refId: input.refId, untilDay },
+  });
+  if (!input.route) return;
+  await recordTravelLegs(deps, {
+    homeVillageId: input.homeId,
+    from: input.route.home,
+    to: input.route.host,
+    plans: [
+      guardsLegPlan({
+        refId: input.refId,
+        homeVillageId: input.homeId,
+        homeDay: untilDay,
+        stages: input.route.stages,
+        people: input.personIds.length,
+      }),
+    ],
   });
 }
 
@@ -229,25 +252,30 @@ export async function recallProtection(
       );
       if (away.length === 0 || !settlement.worldCell) continue;
       men += away.length;
-      await sendGuardsHome(deps, {
-        hostId: input.villageId,
-        homeId: village.id,
-        personIds: away.map((p) => p.id),
-        refId,
-        travelDays: shipmentDays(
-          await routeStages(deps.shipments, {
-            from: settlement.worldCell,
-            to: hostPlace.worldCell,
-            targetVillageId: input.villageId,
-            home: village.state,
-          }),
-        ).arrive,
-        today: input.today,
-        refs: {
-          leave: `recall:${refId}:${village.id}:${input.today}`,
-          home: `recall-home:${refId}:${input.today}`,
+      await sendGuardsHome(
+        { villages: deps.villages, travel: deps.shipments.travel },
+        {
+          hostId: input.villageId,
+          homeId: village.id,
+          personIds: away.map((p) => p.id),
+          refId,
+          route: {
+            home: settlement.worldCell,
+            host: hostPlace.worldCell,
+            stages: await routeStages(deps.shipments, {
+              from: settlement.worldCell,
+              to: hostPlace.worldCell,
+              targetVillageId: input.villageId,
+              home: village.state,
+            }),
+          },
+          today: input.today,
+          refs: {
+            leave: `recall:${refId}:${village.id}:${input.today}`,
+            home: `recall-home:${refId}:${input.today}`,
+          },
         },
-      });
+      );
     }
   }
   if (men === 0) return fail(PROTECTION_REASONS.nobody);

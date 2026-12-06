@@ -119,6 +119,13 @@ trailId: -1, give, porters, days = cesta tam a zpět, cost = porters × days, ho
   mapy jeden úsek – polovina přejezdu (3 dny). Po zemi `dispatchShipment` vrátí nohy `legs`
   (`TravelLeg` tam a pozpátku zpět, s objížďkami a čekáním) a výprava nese `homeMilli = stages[0]`
   (čas na domovské mapě – scéna, Úloha 9); `days` = noha tam + noha zpět.
+- **Registr cest** (plán 2026-12-05-travel-tempo – Úloha 6; world.md – Registr cest): po zemi
+  `dispatchShipment` vrátí i posádku nohou `party` { `there`, `back` } (`TravelParty`) – tam nosiči
+  a honáci (`carriers`) s lidmi svazku, vozy s kamenem (`stoneCarts`), dobytkem a koňmi svazku, zpět
+  nosiči a vozy. `sendShipmentLocked` po zápisu do schránky zapíše (`ShipmentDeps.travel`,
+  `recordPlaceLegs` – odříznutý rod ne) nohu tam `ship:<refId>:there` od začátku dne odeslání
+  (`outboundLegPlan`) a nosičů zpět `ship:<refId>:back` končící na začátku dne návratu
+  `arrivesDay + travelLegDays(legs.back)` (`returnLegPlan`). Člun nic (Návrh Clauda 8).
 - **Za povodně** (plán mostů, mýta a karavan – Úloha 18): `sendShipment` dá do `dispatchShipment`
   vstup `fords` (`routeFloodFords` – brody řek kostry na mapách mezi vsemi bez mostu přes řeku;
   odříznutý rod a bez seedu světa žádné); po zemi zásilka počká na kraji mapy s brodem, kterou
@@ -378,6 +385,17 @@ hostName, refId })` (vstupní stav nemění): `sendAway` s `away = { kind: 'labo
   (verzovaně, 5 pokusů) a zapíše `guests-arrive` do schránky pána v den příchodu (`ref` =
   `guests:<refId>`). Opakování (pád mezi uložením a zápisem, dvojklik) lidi znovu nepošle, jen dopíše
   událost. Bez řádku v `shipment` – když cíl zanikne, lidé se vrátí sami v den `untilDay`.
+- **Registr cest** (plán 2026-12-05-travel-tempo – Úloha 6; world.md – Registr cest):
+  `peopleLegPlans(state, { refId, homeVillageId, departDay, stages })`
+  (`domain/vassalage/people-legs.ts`) – z lidí s `away.refId`: noha tam `<refId>:<ves>:there`, zpět
+  po skupinách podle `away.untilDay` `<refId>:<ves>:back:<den>` (robota vrací lidi ve dvou dnech –
+  zbytek dní prvním), končí na začátku dne návratu; bez `untilDay` (ochrana) jen tam. Posádka
+  `peopleParty` – lidé a koně, na kterých jedou (`away.horseId`). `sendCorvee` i `sendMen` je zapíší
+  po zápisu `guests-arrive` (i při opakování). Ochrana a stráž zpět až s propuštěním:
+  `sendGuardsHome(deps, { …, route })` (`route` { `home`, `host`, `stages` } – úseky od domova
+  k chráněné vsi; null = sídlo bez mapy světa, doma hned) spočte `away-ends` ze `shipmentDays`
+  a zapíše `guardsLegPlan` (`<refId>:<ves>:back:<den>`); volá ho `recallProtection` (registr
+  z `ProtectionDeps.shipments.travel`) i vzdání vsi (`SurrenderDeps.travel`).
 - **Odvody** – `answerLevy` pošle u každé vsi zboží a lidi zásilkou (svazek bez `laborDays`; prázdný
   se neposílá) a robotu `sendCorvee` s `refId` `levy:<dialog>:<ves>:corvee`; `arrivesDay` = nejpozdější
   příchod. `LevyDialogView.villages[].corveeHands` = kolik lidí může ves poslat (`corveeWorkers` v den

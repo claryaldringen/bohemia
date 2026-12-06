@@ -107,6 +107,8 @@ async function main(): Promise<void> {
     // hlídky na cestě zásilky (patrols.md – Rozhodnutí plánu 7)
     patrols: gameDeps.patrols,
     landscapes: gameDeps.landscapes,
+    // nohy zásilek a lidí do registru cest (docs/code/world.md – Registr cest)
+    travel: gameDeps.travel,
     villages: gameDeps.villages,
     settlements: gameDeps.settlements,
     locks,
@@ -270,6 +272,7 @@ async function main(): Promise<void> {
               worldSeed: gameDeps.worldSeed,
               patrols: gameDeps.patrols,
               landscapes: gameDeps.landscapes,
+              travel: gameDeps.travel,
               villages: gameDeps.villages,
               settlements: gameDeps.settlements,
               locks,
@@ -294,6 +297,8 @@ async function main(): Promise<void> {
           },
           acceptances,
           caravans,
+          // úklid registru cest – nohy skončené před včerejškem (docs/code/world.md – Registr cest)
+          travel: gameDeps.travel,
           stewardGuards: { ...stewardGuardDeps, world: currentWorld() },
         },
         input,

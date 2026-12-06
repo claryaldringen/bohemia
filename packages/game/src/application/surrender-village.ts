@@ -1,6 +1,5 @@
 import type { WorldClock } from '../domain/calendar';
 import { isVillageAsleep, type VillageState, type VillageSurrender } from '../domain/village';
-import { shipmentDays } from '../domain/vassalage';
 import { surrenderVillage } from '../domain/vassalage/escheat';
 import type { CampaignState, IntentBody } from '../domain/war';
 import { queueIntentPastPoint, type CampaignRepository } from './campaigns';
@@ -9,6 +8,7 @@ import type { HouseRepository } from './houses';
 import { routeStages, type RouteMapDeps } from './nearby';
 import type { NoticeRepository } from './notices';
 import { sendGuardsHome } from './protection';
+import type { TravelRepository } from './travel-legs';
 import { departFromHost } from './refuge-return';
 import type { LandscapeSource, Settlement, SettlementRepository } from './settlements';
 import { updateVillage } from './update-village';
@@ -21,8 +21,12 @@ import type { Pause, VillageRecord, VillageRepository } from './villages';
 // a řídí ji správce nového držitele – jako ves z odúmrti (`escheatVillage`). Nájezdy se obrátí
 // domů a vůdce dostane upozornění.
 
-/** `caravans` – fakta map cesty stráže domů (`routeStages`); chybí – typické mapy. */
+/**
+ * `caravans` – fakta map cesty stráže domů (`routeStages`); chybí – typické mapy. `travel` – registr
+ * cest pro nohu stráže domů (`sendGuardsHome`); chybí – nic se nezapisuje.
+ */
 export interface SurrenderDeps extends RouteMapDeps {
+  travel?: Pick<TravelRepository, 'record'>;
   settlements: Pick<SettlementRepository, 'find' | 'transferHolder'>;
   villages: VillageRepository;
   landscapes?: LandscapeSource;
@@ -280,24 +284,26 @@ async function guestsLeave(
     const refId = home?.state.people.find((p) => personIds.includes(p.id) && p.away)?.away?.refId;
     if (!home || refId === undefined) continue;
     const place = await deps.settlements.find(home.settlementId);
-    // stráž jde domů tempem výprav – tytéž dny jako cesta k chráněné vsi (`shipmentDays`)
-    const travelDays =
+    // stráž jde domů tempem výprav – tytéž úseky jako cesta k chráněné vsi (`routeStages`)
+    const route =
       place?.worldCell && hostSettlement.worldCell
-        ? shipmentDays(
-            await routeStages(deps, {
+        ? {
+            home: place.worldCell,
+            host: hostSettlement.worldCell,
+            stages: await routeStages(deps, {
               from: place.worldCell,
               to: hostSettlement.worldCell,
               targetVillageId: host.id,
               home: home.state,
             }),
-          ).arrive
-        : 0;
+          }
+        : null;
     await sendGuardsHome(deps, {
       hostId: host.id,
       homeId,
       personIds,
       refId,
-      travelDays,
+      route,
       today: input.today,
       refs: {
         leave: `restart-guard:${host.id}:${homeId}`,

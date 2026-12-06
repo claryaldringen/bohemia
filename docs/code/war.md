@@ -2014,8 +2014,9 @@ vassalageId, villageId, message, today })` (vazal, vlastní ves – upozornění
 today })` (pán, jen muži rodu schopní služby z vlastních vsí, do vsi vazala – `sendMen` druhu
   `protection` do odvolání: doma `away` bez `untilDay`, host do konce světa; `protection-sent`),
   `recallProtection(deps, { playerId, vassalageId, villageId, today })` – schránka chráněné vsi
-  `guests-leave` (dnes, `dismissGuests`), domovské vsi `away-ends` (`endAway` – návrat za 2 dny na
-  políčko); `protection-recalled`. Odkaz `protectionRef` = `protection:<dohoda>:<ves>`.
+  `guests-leave` (dnes, `dismissGuests`), domovské vsi `away-ends` (`endAway` – návrat za dny cesty
+  tempem výprav, `sendGuardsHome`; noha zpět do registru cest – world.md, Registr cest);
+  `protection-recalled`. Odkaz `protectionRef` = `protection:<dohoda>:<ves>`.
 - **Hosté z ochrany a ze svolání v boji** – `campaignBattle` → `guardGuestsOf`: hosté cílové vsi
   druhu `protection` i `service` (svolání; `CampaignGuard.kind = 'service'`, `guests-leave` se pošle
   zvlášť pro každý druh; muž, který odešel s tažením, má `away.kind = 'campaign'` a nebrání), jejichž osoba (stav domovské vsi ke dni `d − 1` přes `villageAt`, jinak

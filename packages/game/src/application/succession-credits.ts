@@ -10,6 +10,7 @@ import { expireNegotiations, type ExpireNegotiationsDeps } from './negotiation-e
 import { deliverPendingAcceptances, type PendingAcceptanceDeps } from './negotiate';
 import { advanceChristianity, type ChristianityDeps } from './advance-christianity';
 import { stepCaravans, type StepCaravansDeps } from './step-caravans';
+import type { TravelRepository } from './travel-legs';
 import type { ActivityRepository } from './activity';
 import type { HouseRepository } from './houses';
 import type { InviteRepository } from './invites';
@@ -119,6 +120,11 @@ export type WorldTaskDeps = SuccessionCreditDeps & {
    */
   caravans?: StepCaravansDeps;
   /**
+   * Registr cest (plán 2026-12-05-travel-tempo – Úloha 6): úklid nohou, které skončily před
+   * včerejškem (`prune(today × 1000 − 1000)`) – scéna se na ně už neptá.
+   */
+  travel?: Pick<TravelRepository, 'prune'>;
+  /**
    * Hlídky správce při moru (patrols.md – Pravidla 10; plán 2026-12-05-patrols – Úloha 7): vyslání
    * hlídačů k výstupům vsi a jejich odvolání (`stepStewardGuards`).
    */
@@ -133,8 +139,8 @@ export type WorldTaskDeps = SuccessionCreditDeps & {
  * týdne čekání nováčků (`expireNewcomerWaits`), roční los křesťanství (`advanceChristianity`),
  * lidé a mince z výsledků trhu pro zaniklé vsi zpět k hostiteli (`returnStrandedPeople`), hlídky
  * správce při moru (`stepStewardGuards`) a nakonec
- * účinky přijatých jednání po pádu webu (`deliverPendingAcceptances`) a krok světa karavan
- * (`stepCaravans`). Schránky a karavany mají
+ * účinky přijatých jednání po pádu webu (`deliverPendingAcceptances`), krok světa karavan
+ * (`stepCaravans`) a úklid registru cest (`TravelRepository.prune`). Schránky, karavany a registr mají
  * vlastní ochranu: selhání dřívější úlohy jejich doručení nezastaví a naopak – první chyba se
  * vyhodí až na konci (jako chyba jedné schránky nebo vsi v kole). Dřívější úlohy dál jdou za sebou
  * a chyba zastaví ty po ní – na pořadí závisí (jídlo domény po obnově zásilek, Odvody správce před
@@ -160,6 +166,13 @@ export async function runWorldTasks(
   if (deps.caravans) {
     try {
       await stepCaravans(deps.caravans, input.today);
+    } catch (error) {
+      failure ??= error;
+    }
+  }
+  if (deps.travel) {
+    try {
+      await deps.travel.prune(input.today * 1000 - 1000);
     } catch (error) {
       failure ??= error;
     }

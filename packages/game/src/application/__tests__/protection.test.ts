@@ -15,6 +15,7 @@ import { InMemoryPlayerLock } from './in-memory-locks';
 import { InMemoryNotices } from './in-memory-notices';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryShipments } from './in-memory-shipments';
+import { InMemoryTravel } from './in-memory-travel';
 import { InMemoryVassalages } from './in-memory-vassalages';
 import { InMemoryVillages } from './in-memory-villages';
 
@@ -46,6 +47,7 @@ describe('ochrana pánem', () => {
     const houses = new InMemoryHouses();
     const vassalages = new InMemoryVassalages();
     const notices = new InMemoryNotices();
+    const travel = new InMemoryTravel();
     const seat = async (ownerId: string, x: number): Promise<string> =>
       (await settlements.create({
         ownerId,
@@ -85,6 +87,7 @@ describe('ochrana pánem', () => {
         shipments: new InMemoryShipments(),
         villages,
         settlements,
+        travel,
         locks: new InMemoryPlayerLock(),
         now: () => NOW,
       },
@@ -115,6 +118,9 @@ describe('ochrana pánem', () => {
     const home = (await villages.find(lordVillage.id))!.state;
     expect(home.people.filter((p) => p.away?.kind === 'protection')).toHaveLength(2);
     expect(home.people.find((p) => p.id === 901)?.away?.untilDay).toBeUndefined();
+    // registr cest: noha tam hned, zpět až s odvoláním (plán 2026-12-05-travel-tempo – Úloha 6)
+    const ref = `protection:${v.id}:${vassalVillage.id}:${lordVillage.id}`;
+    expect([...travel.legs.keys()]).toEqual([`${ref}:there`]);
 
     // hosté přijdou do chráněné vsi a zůstanou do odvolání
     const arrive = sent.ok ? sent.arrivesDay! : 0;
@@ -135,6 +141,9 @@ describe('ochrana pánem', () => {
     applyInboxDay(homeState, arrive + 10, inbox(lordVillage.id));
     const back = arrive + 10 + (arrive - DAY);
     expect(homeState.people.find((p) => p.id === 901)?.away?.untilDay).toBe(back);
+    const legBack = travel.legs.get(`${ref}:back:${back}`)!;
+    expect(legBack.maps.at(-1)).toMatchObject({ cell: { x: 0, y: 0 }, exit: back * 1000 });
+    expect(legBack.party.people).toBe(2);
     returnHome(homeState, back);
     expect(homeState.people.some((p) => p.away !== undefined)).toBe(false);
     expect(notices.notices.map((n) => n.kind)).toEqual([

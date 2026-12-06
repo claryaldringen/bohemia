@@ -167,6 +167,21 @@ describe('zásilka (dispatchShipment, receiveShipment)', () => {
     expect(e.give).toEqual({ grain: 100 });
   });
 
+  it('posádka nohou do registru cest – tam nosiči s lidmi, dobytkem a koňmi, zpět jen nosiči', () => {
+    const sent = dispatchShipment(sender(), DAY, {
+      bundle: FULL,
+      cells: 1,
+      stages: stagesOf(1),
+      firstStep: 'E',
+    });
+    if (!sent.ok) throw new Error('čekalo se odeslání');
+    const { porters } = sent.state.trade!.expeditions[0]!;
+    expect(sent.party).toEqual({
+      there: { people: porters + 6, carts: 0, cattle: 5, horses: 2 },
+      back: { people: porters, carts: 0, cattle: 0, horses: 0 },
+    });
+  });
+
   it('zásilka z vsi bez obchodu založí jen výpravy a další id (markets.md – Pravidla 10)', () => {
     const from = sender();
     delete from.trade;

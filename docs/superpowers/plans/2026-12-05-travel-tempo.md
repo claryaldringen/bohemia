@@ -472,15 +472,16 @@ it('onCell vrací nohu jen v jejím okně, record je idempotentní, prune maže 
 
 - Consumes: Úloha 4 (`dispatchShipment` → `legs`, `homeMilli`, `routeStages`), Úloha 5 (`TravelLegPlan`, `recordTravelLegs`, `TravelRepository.prune`).
 - Produces: nohy `kind: 'shipment'` (klíč `ship:<refId>:there|back`; posádka tam = nosiči + honáci, vozy, dobytek a koně svazku, zpět jen nosiči a vozy) a `kind: 'people'` (klíč `<refId>:<ves>:there|back`; lidé, koně, na kterých jedou). Zpět se zapíše, až je den návratu známý (robota hned, služba se dny hned, ochrana a stráž při propuštění). Čluny nic (Návrh Clauda 8).
+- Při provedení (návrh Clauda): klíč nohy lidí zpět nese den návratu – `<refId>:<ves>:back:<den>` – robota vrací lidi ve dvou dnech (zbytek dní prvním) a ochranu téže dohody smí pán poslat znovu; posádka zásilky tam i s lidmi svazku; `sendGuardsHome` bere místo `travelDays` trasu (`route` – mapy a úseky).
 
-- [ ] **Step 1: Napiš padající testy** (in-memory `TravelRepository`):
+- [x] **Step 1: Napiš padající testy** (in-memory `TravelRepository`):
   - `sendShipment – registr dostane nohu tam i zpět nosičů`: klíče `ship:<refId>:there|back`, `maps` = `legMaps` po `routeMaps(odesílatel, cíl)`, konec nohy tam = začátek dne `arrivesDay` nebo dřív, noha zpět končí na začátku dne návratu nosičů, `party.people` zpět = nosiči;
   - `sendCorvee – noha lidí tam a zpět k homeUntil`: noha zpět končí `homeUntil × 1000`;
   - `sendGuardsHome – noha zpět končí v away-ends`: konec = `untilDay × 1000` zprávy `away-ends`;
   - `krok světa – prune smaže skončené nohy`: po kroku dne `today` zůstanou jen nohy s koncem ≥ `today × 1000 − 1000`.
-- [ ] **Step 2:** → FAIL. **Step 3:** implementuj. **Step 4:** PASS, `npm run test:db`, kontroly.
-- [ ] **Step 5: Docs** – `docs/code/vassalage.md` (Zásilky, Robota, Ochrana – registr cest), `docs/code/world.md` (úklid registru).
-- [ ] **Step 6: Commit** `feat(game): zásilky a lidé ve službě v registru cest`.
+- [x] **Step 2:** → FAIL. **Step 3:** implementuj. **Step 4:** PASS, `npm run test:db`, kontroly.
+- [x] **Step 5: Docs** – `docs/code/vassalage.md` (Zásilky, Robota, Ochrana – registr cest), `docs/code/world.md` (úklid registru).
+- [x] **Step 6: Commit** `feat(game): zásilky a lidé ve službě v registru cest`.
 
 ### Task 7: Stěhování tempem výprav
 

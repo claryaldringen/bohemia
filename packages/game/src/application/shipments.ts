@@ -3,10 +3,13 @@ import {
   dispatchCorvee,
   sendAway,
   dispatchShipment,
+  peopleLegPlans,
   shipmentDays,
   type CorveeInput,
   type MacroBundle,
 } from '../domain/vassalage';
+import { outboundLegPlan, returnLegPlan, type TravelLegPlan } from '../domain/world/travel-legs';
+import { travelLegDays } from '../domain/world/travel-tempo';
 import { NEWCOMER_REASONS } from './newcomers';
 import {
   isVillageAbandoned,
@@ -41,6 +44,7 @@ import type { PlayerLock } from './locks';
 import type { HouseRepository } from './houses';
 import { recordTripReports, type TravelReportDeps } from './world-reports';
 import { playerDays, type PlayerTimeDeps } from './player-time';
+import { recordTravelLegs, type TravelRepository } from './travel-legs';
 import {
   isIsolated,
   type LandscapeSource,
@@ -127,6 +131,11 @@ export interface ShipmentDeps extends TravelReportDeps, RouteMapDeps {
    */
   patrols?: Pick<PatrolRepository, 'onCells'>;
   landscapes?: LandscapeSource;
+  /**
+   * Registr cest – nohy zásilek a lidí po zemi pro scénu mapy (plán 2026-12-05-travel-tempo –
+   * Úloha 6). Chybí (testy jádra) – nic se nezapisuje.
+   */
+  travel?: Pick<TravelRepository, 'record'>;
   villages: VillageRepository;
   settlements: SettlementRepository;
   locks: PlayerLock;
@@ -271,12 +280,28 @@ export function crossesIsolation(a: ShipmentPlace, b: ShipmentPlace): boolean {
 }
 
 /**
+ * Nohy `plans` cesty vsi `homeVillageId` z `from` do `to` do registru cest (`recordTravelLegs`).
+ * Odříznutý rod (místní mřížka – newcomers.md) ne – scéna mapy světa ho nemá kde ukázat.
+ */
+async function recordPlaceLegs(
+  deps: Pick<ShipmentDeps, 'travel'>,
+  homeVillageId: string,
+  from: ShipmentPlace,
+  to: ShipmentPlace,
+  plans: readonly TravelLegPlan[],
+): Promise<void> {
+  if (from.isolated || to.isolated || plans.length === 0) return;
+  await recordTravelLegs(deps, { homeVillageId, from: from.cell, to: to.cell, plans });
+}
+
+/**
  * Pošle zásilku z vsi `fromVillageId` do vsi `toVillageId` (jiného hráče, může být i téhož rodu):
  * zboží a lidé ze svazku `bundle` odejdou hned, dojdou za dny cesty tempem výprav
  * (`shipmentStages`) od `today`.
  * Ves odesílatele se napřed dopočítá volající (stav v den `today`); mez dopravy (`transportLimit`)
  * hlídá dialog. Opakované volání se stejným `refId` nic nezdvojí. Nedostatek nebo zaniklý cíl
- * → `{ ok: false, reason }`.
+ * → `{ ok: false, reason }`. Po zemi zapíše do registru cest (`ShipmentDeps.travel`) nohu tam
+ * a nosičů zpět (`ship:<refId>:there|back`); člun ne.
  */
 export async function sendShipment(
   deps: ShipmentDeps,
@@ -386,6 +411,27 @@ export async function sendShipmentLocked(
       continue;
     }
     await post(deps, record);
+    // nohy nosičů po zemi do registru cest – tam od dneška, zpět do dne návratu (člun ne)
+    if (sent.legs && sent.party) {
+      const legs = sent.legs;
+      const common = { kind: 'shipment' as const };
+      await recordPlaceLegs(deps, from!.id, fromPlace, toPlace, [
+        outboundLegPlan({
+          ...common,
+          key: `ship:${input.refId}:there`,
+          departDay: input.today,
+          leg: legs.there,
+          party: sent.party.there,
+        }),
+        returnLegPlan({
+          ...common,
+          key: `ship:${input.refId}:back`,
+          homeDay: sent.arrivesDay + travelLegDays(legs.back),
+          leg: legs.back,
+          party: sent.party.back,
+        }),
+      ]);
+    }
     // mýto hlídkám (`toll-paid`) z odchozí schránky hned; po pádu ho doručí worker
     if (sent.state.outbox?.some((m) => m.body.kind === 'toll-paid')) {
       await deliverVillageMailSafely(deps, from!.id);
@@ -556,7 +602,8 @@ async function underLock(
  * `guests-arrive` v den příchodu (`ref` = `guests:<refId>`, druhý zápis se zahodí). Ves odesílatele
  * se napřed dopočítá volající (stav v den `today`). Pod zámkem držitele odesílatele; opakování se
  * stejným `refId` (po pádu mezi uložením vsi a zápisem do schránky, dvojklik) lidi znovu nepošle,
- * jen dopíše událost. Vrací den příchodu do pánovy vsi.
+ * jen dopíše událost (a nohy do registru cest – `peopleLegPlans`: tam a zpět po dnech návratu).
+ * Vrací den příchodu do pánovy vsi.
  */
 export async function sendCorvee(
   deps: ShipmentDeps,
@@ -609,9 +656,23 @@ async function sendCorveeLocked(
     };
     const arrivesDay = input.today + travelDays;
     // už odeslaná robota (opakování) – jen dopsat událost hostiteli
+    const legs = (state: VillageState): Promise<void> =>
+      recordPlaceLegs(
+        deps,
+        from!.id,
+        fromPlace,
+        toPlace,
+        peopleLegPlans(state, {
+          refId: input.refId,
+          homeVillageId: from!.id,
+          departDay: input.today,
+          stages,
+        }),
+      );
     const already = corveeGuests(from!.state, corvee);
     if (already.length > 0) {
       await postGuests(deps, to!.id, arrivesDay, from!, input.refId, already, input.today);
+      await legs(from!.state);
       return { ok: true, arrivesDay };
     }
     const sent = dispatchCorvee(from!.state, input.today, corvee);
@@ -619,6 +680,7 @@ async function sendCorveeLocked(
     if (sent.guests.length === 0) return { ok: true, arrivesDay };
     if (!(await deps.villages.save(from!.id, sent.state, from!.version))) continue;
     await postGuests(deps, to!.id, arrivesDay, from!, input.refId, sent.guests, input.today);
+    await legs(sent.state);
     return { ok: true, arrivesDay };
   }
   return { ok: false, reason: SHIPMENT_RACE };
@@ -630,7 +692,8 @@ async function sendCorveeLocked(
  * (`days` null – vrátí je odvolání) (vassalage.md – Svolání, Ochrana vojskem). Zůstanou ve stavu domovské vsi s `away`, hostitel
  * dostane `guests-arrive` v den příchodu. Pod zámkem držitele odesílatele, ves napřed dopočítá
  * volající; opakování se stejným `refId` muže znovu nepošle, jen dopíše událost. Kdo už je pryč
- * nebo ve vsi není, se odmítne.
+ * nebo ve vsi není, se odmítne. Do registru cest noha tam, služba i zpět (`peopleLegPlans`);
+ * ochrana zpět až s propuštěním (`sendGuardsHome`).
  */
 export async function sendMen(
   deps: ShipmentDeps,
@@ -693,9 +756,24 @@ async function sendMenLocked(
     const arrivesDay = input.today + travelDays;
     // ochrana trvá do odvolání – host do konce světa, doma bez dne návratu
     const guestUntil = input.days === null ? FAR_DAY : arrivesDay + input.days;
+    // nohy mužů do registru cest – tam, ve službě i zpět (ochrana zpět až s propuštěním)
+    const legs = (state: VillageState): Promise<void> =>
+      recordPlaceLegs(
+        deps,
+        from!.id,
+        fromPlace,
+        toPlace,
+        peopleLegPlans(state, {
+          refId: input.refId,
+          homeVillageId: from!.id,
+          departDay: input.today,
+          stages,
+        }),
+      );
     const already = menGuests(from!.state, from!.id, input.refId, guestUntil);
     if (already.length > 0) {
       await postGuests(deps, to!.id, arrivesDay, from!, input.refId, already, input.today);
+      await legs(from!.state);
       return { ok: true, arrivesDay };
     }
     const people = input.personIds.map((id) => from!.state.people.find((p) => p.id === id));
@@ -723,6 +801,7 @@ async function sendMenLocked(
     if (!(await deps.villages.save(from!.id, next, from!.version))) continue;
     const guests = menGuests(next, from!.id, input.refId, guestUntil);
     await postGuests(deps, to!.id, arrivesDay, from!, input.refId, guests, input.today);
+    await legs(next);
     return { ok: true, arrivesDay };
   }
   return { ok: false, reason: SHIPMENT_RACE };

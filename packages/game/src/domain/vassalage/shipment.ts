@@ -42,6 +42,7 @@ import { BOATS } from '../village/rules/rules-boats';
 import type { RiverPath } from '../world/skeleton';
 import type { RouteFord } from '../world/route-floods';
 import { TRAVEL_MAP_MILLI_DAYS, travelLegDays, type TravelLeg } from '../world/travel-tempo';
+import type { TravelParty } from '../world/travel-legs';
 import { routeTolls, tripDayCoins, type RoutePatrols } from '../war/patrol-route';
 import { boatShipmentDays, boatsFor, boatTransportLimit, landTransportLimit } from './transport';
 
@@ -112,15 +113,21 @@ function carriers(bundle: MacroBundle): number {
   );
   const logs = bundle.logs * t.logCarriers;
   // kámen jede vozem: na každý započatý náklad největšího vozu vozka a pomocník (`cartCrew`)
-  const stoneLoads = Math.ceil(
-    (stoneOf(bundle) * t.stoneKgPerM3) / t.cartKg['four-wheel'] - EPSILON,
-  );
-  const stone = stoneLoads * t.cartCrew;
+  const stone = stoneCarts(bundle) * t.cartCrew;
   const heads = CATTLE_GOODS.reduce((n, g) => n + bundle.cattle[g], 0);
   const drovers =
     Math.ceil(heads / t.headsPerDrover - EPSILON) +
     Math.ceil(bundle.horses / t.horsesPerDrover - EPSILON);
   return Math.max(1, kg + logs + stone + drovers);
+}
+
+/** Vozy s kamenem zásilky – započaté náklady největšího vozu (`carriers`). */
+function stoneCarts(bundle: MacroBundle): number {
+  const t = VASSALAGE.transport;
+  return Math.max(
+    0,
+    Math.ceil((stoneOf(bundle) * t.stoneKgPerM3) / t.cartKg['four-wheel'] - EPSILON),
+  );
 }
 
 /** Zboží zásilky v tvaru obchodu (scéna: co karavana nese a kolik dobytka žene). */
@@ -325,6 +332,11 @@ export function dispatchShipment(
       arrivesDay: number;
       /** Nohy cesty nosičů tam a zpět po zemi (chybí – zásilka jede člunem). */
       legs?: { there: TravelLeg; back: TravelLeg };
+      /**
+       * Posádka nohou po zemi pro registr cest (plán 2026-12-05-travel-tempo – Úloha 6): tam nosiči
+       * a honáci s lidmi, vozy s kamenem, dobytkem a koňmi svazku; zpět nosiči a vozy. Chybí s `legs`.
+       */
+      party?: { there: TravelParty; back: TravelParty };
     }
   | { ok: false; reason: string } {
   const { bundle } = input;
@@ -446,7 +458,18 @@ export function dispatchShipment(
   };
   // mýto hlídkám na cestě tam i zpět zaplatí ves při odeslání (patrols.md – Rozhodnutí plánu 7)
   payRouteTolls(next, body.key, day, toll?.tollPaid ?? []);
-  return { ok: true, state: next, body, arrivesDay: day + arrive, ...(legs ? { legs } : {}) };
+  if (!legs) return { ok: true, state: next, body, arrivesDay: day + arrive };
+  const carts = stoneCarts(bundle);
+  const party = {
+    there: {
+      people: porters + members.length,
+      carts,
+      cattle: CATTLE_GOODS.reduce((n, g) => n + bundle.cattle[g], 0),
+      horses: horses.length,
+    },
+    back: { people: porters, carts, cattle: 0, horses: 0 },
+  };
+  return { ok: true, state: next, body, arrivesDay: day + arrive, legs, party };
 }
 
 /**

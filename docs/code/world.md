@@ -710,7 +710,8 @@ ptá jen registru (a světa karavan), kdo mapou právě jde. Čluny se nezapisuj
   (`TravelLeg` v pořadí nohy – zpět pozpátku), `party`, `expeditionId?` }. `legMaps(plan, route)`
   → `TravelLegMap` { `cell`, `enter`, `exit`, `waitFrom?`, `detour?` }: `route` = `routeMaps(domov,
 cíl)`, zpět pozpátku, okna `travelWindows(plan.startMilli, plan.leg)`; nesedí-li počet map
-  s úseky, `[]`.
+  s úseky, `[]`. `outboundLegPlan({ …, departDay })` – noha tam od začátku dne odjezdu,
+  `returnLegPlan({ …, homeDay })` – noha zpět končící na začátku dne návratu (Návrh Clauda 3).
 - **Port** (`application/travel-legs.ts`) – `TravelLegRecord` { `key`, `kind`, `homeVillageId`,
   `expeditionId?`, `maps`, `party` }; `TravelRepository` { `record` (podle klíče jednou – první
   zápis platí), `onCell(cell, milliDay)`, `prune(beforeMilliDay)` (smaže nohy s koncem dřív) }.
@@ -724,6 +725,13 @@ from, to, plans })` – trasa `routeMaps(from, to)` (`travelLegRecord`), bez `de
   domova = sídlo vsi schránky, cíl = sídlo `villageId` (`settlementCell`). Bez registru, k zaniklé
   vsi, k sídlu v archivu nebo s odříznutým rodem (`isIsolated` – místní mřížka) se zpráva zahodí;
   do schránky cílové vsi nejde nikdy (schránka by ji jen přeskočila – `applyEvent`).
+- **Zásilky a lidé** (Úloha 6) – use-casy zapíší nohy samy (`ShipmentDeps.travel`): zásilka
+  `ship:<refId>:there|back`, robota, služba a ochrana `<refId>:<ves>:there` a
+  `<refId>:<ves>:back:<den návratu>`, stráž z ochrany zpět až s propuštěním (`sendGuardsHome`) –
+  vassalage.md, Zásilky mezi vsemi hráčů a Lidé a robota. Odříznutý rod a čluny ne.
+- **Úklid** – `runWorldTasks` (worker, každé kolo; `WorldTaskDeps.travel`) po kroku karavan
+  `travel.prune(today × 1000 − 1000)` – smaže nohy, které skončily před včerejškem; chyba úklidu
+  ostatní úlohy nezastaví (vyhodí se na konci).
 - **Tabulka** `travel_leg` (`packages/db/src/schema/travel-leg.ts`, migrace
   `0061_travel_leg.sql`, adaptér `createTravelRepository`) – `key` PK, `kind`,
   `home_village_id` → `village.id` (cascade – noha zanikne s domovskou vsí), `expedition_id`,

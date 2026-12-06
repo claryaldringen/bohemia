@@ -16,13 +16,13 @@
 import { TOTAL_GAME_DAYS } from '../../calendar';
 import type { RiverPath } from '../../world/skeleton/river-path';
 import { legFloodWaits, type RouteFord } from '../../world/route-floods';
-import type { TravelLegPlan, TravelParty } from '../../world/travel-legs';
 import {
-  TRAVEL_MAP_MILLI_DAYS,
-  travelLegDays,
-  travelLegMilliDays,
-  type TravelLeg,
-} from '../../world/travel-tempo';
+  outboundLegPlan,
+  returnLegPlan,
+  type TravelLegPlan,
+  type TravelParty,
+} from '../../world/travel-legs';
+import { TRAVEL_MAP_MILLI_DAYS, travelLegDays, type TravelLeg } from '../../world/travel-tempo';
 import {
   routeTolls,
   tripDayCoins,
@@ -1048,25 +1048,22 @@ function marketLegPlans(
   there: TravelParty,
   back: TravelParty,
 ): TravelLegPlan[] {
+  const common = { kind: 'market' as const, expeditionId };
   return [
-    {
+    outboundLegPlan({
+      ...common,
       key: `${key}:there`,
-      kind: 'market',
-      back: false,
-      startMilli: plan.departDay * 1000,
+      departDay: plan.departDay,
       leg: legs.there,
       party: there,
-      expeditionId,
-    },
-    {
+    }),
+    returnLegPlan({
+      ...common,
       key: `${key}:back`,
-      kind: 'market',
-      back: true,
-      startMilli: plan.returnDay * 1000 - travelLegMilliDays(legs.back),
+      homeDay: plan.returnDay,
       leg: legs.back,
       party: back,
-      expeditionId,
-    },
+    }),
   ];
 }
 
