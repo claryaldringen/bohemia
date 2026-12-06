@@ -21,7 +21,8 @@ import { cellWeatherSeed } from '../../domain/world/cell-weather';
 import { routeRiverSteps } from '../../domain/world/route-floods';
 import { FLOOD } from '../../domain/village/rules/rules-disasters';
 import { loadVillage } from '../load-village';
-import { routeFloodFords } from '../nearby';
+import { travelLegDays } from '../../domain/world/travel-tempo';
+import { routeFloodFords, routeStages } from '../nearby';
 import {
   MARKET_GONE,
   MARKET_UNKNOWN,
@@ -32,6 +33,7 @@ import {
 import type { LandscapeSource } from '../settlements';
 import { VILLAGE_TRAVELLING } from '../update-village';
 import { deliverVillageMail } from '../village-mail';
+import { InMemoryCaravans, caravanRow } from './in-memory-caravans';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryKnowledge } from './in-memory-knowledge';
 import { InMemorySettlements } from './in-memory-settlements';
@@ -561,6 +563,84 @@ describe('sendMarketExpedition', () => {
     expect((await w.villages.find(w.ids.h))!.state.coins).toBe(400);
     expect(await send(w, coinOrder, { actorId: 'ps' })).toMatchObject({ ok: true });
     expect((await w.villages.find(w.ids.h))!.state).not.toHaveProperty('coins');
+  });
+});
+
+/**
+ * Fakta map cesty (`caravans.mapsOn` – travel.md, Pravidla 1): Dolní (1,0) se stezkou rychlejší než
+ * typická mapa, Horní (3,0) s vlastní stezkou a na téže mapě rychlejší ves U; (2,0) bez sídla.
+ */
+function withMaps(w: World): InMemoryCaravans {
+  const caravans = new InMemoryCaravans();
+  const dolni = caravanRow({ x: 1, y: 0 }, { milliDays: 700 });
+  caravans.rows = [
+    { ...dolni, villages: dolni.villages.map((v) => ({ ...v, id: w.ids.own })) },
+    {
+      ...caravanRow({ x: 3, y: 0 }),
+      villages: [
+        {
+          id: w.ids.far,
+          asleep: false,
+          caravanFacts: { milliDays: 900, fordBridges: false, trailM: 3_000 },
+        },
+        { id: 'U', asleep: false, caravanFacts: { milliDays: 500, fordBridges: false } },
+      ],
+    },
+  ];
+  w.deps.caravans = caravans;
+  return caravans;
+}
+
+describe('výprava na trh – dny z map cesty (travel.md – Pravidla 1)', () => {
+  it('přehled – úseky z map cesty jedním dotazem, odříznutý rod bez dotazu', async () => {
+    const w = await world();
+    await seeFar(w);
+    const caravans = withMaps(w);
+    const overview = (await marketOverview(w.deps, { playerId: 'pa', villageId: w.ids.h }))!;
+    expect(caravans.mapsOnQueries).toHaveLength(1);
+    const home = (await w.villages.find(w.ids.h))!;
+    const horni = overview.find((v) => v.villageId === w.ids.far)!;
+    expect(horni.stages).toEqual(
+      await routeStages(
+        { caravans },
+        { from: { x: 0, y: 0 }, to: { x: 3, y: 0 }, targetVillageId: w.ids.far, home: home.state },
+      ),
+    );
+    // typicky 3 mapy 15,502 dne → 16; Dolní na mapě mezi je rychlejší, Horní má delší stezku
+    expect(horni.travelDays).toBe(travelLegDays({ stages: horni.stages }));
+    expect(horni.travelDays).toBe(15);
+    // Lhota (-1,0) mapu se sídlem v registru nemá – typická
+    expect(overview.find((v) => v.villageId === w.ids.m)!.travelDays).toBe(6);
+
+    const isolated = await world({ isolatedHome: true });
+    const none = withMaps(isolated);
+    expect(
+      await marketOverview(isolated.deps, { playerId: 'pa', villageId: isolated.ids.h }),
+    ).not.toBeNull();
+    expect(none.mapsOnQueries).toHaveLength(0);
+  });
+
+  it('sendMarketExpedition – dny cesty z map cesty', async () => {
+    const w = await world();
+    await seeFar(w);
+    const caravans = withMaps(w);
+    const home = (await w.villages.find(w.ids.h))!;
+    const from = { x: 0, y: 0 };
+    const to = { x: 3, y: 0 };
+    const targetVillageId = w.ids.far;
+    const stages = await routeStages(
+      { caravans },
+      {
+        from,
+        to,
+        targetVillageId,
+        home: home.state,
+      },
+    );
+    const today = D;
+    const result = await sendMarketExpedition(w.deps, input(w, targetVillageId));
+    expect(result).toMatchObject({ ok: true, arriveDay: today + 1 + travelLegDays({ stages }) });
+    expect(travelLegDays({ stages })).toBe(15);
   });
 });
 

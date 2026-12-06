@@ -1,8 +1,10 @@
 import {
+  homeTravelStages,
   isVillageAsleep,
   type NearbyVillage,
   type VillageEvent,
   type VillageNearby,
+  type VillageState,
 } from '../domain/village';
 import { villageGate } from '../domain/village/people/departure';
 import type { Pos } from '../domain/war/march-grid';
@@ -17,6 +19,8 @@ import {
   type RiverPath,
   type SkeletonCache,
 } from '../domain/world/skeleton';
+import { TRAVEL_MAP_MILLI_DAYS, villageCrossingMilliDays } from '../domain/world/travel-tempo';
+import type { CaravanMapRow, CaravanRepository } from './caravans';
 import { settlementLandscape } from './enter-game';
 import type { PatrolRepository } from './patrols';
 import {
@@ -26,6 +30,7 @@ import {
   type SettlementRepository,
 } from './settlements';
 import { settlementCell, stepToward } from './shipments';
+import { caravanMapMilliDays } from './step-caravans';
 import { pruneSettledMail } from './village-mail';
 import type { VillageRecord, VillageRepository } from './villages';
 
@@ -139,6 +144,97 @@ async function mapWeatherSeed(
 }
 
 /**
+ * Co potřebují přejezdy map cesty (`routeCrossings`): fakta map se sídly (`mapsOn` úložiště světa
+ * karavan). Chybí (odříznutý rod, testy jádra) – každá mapa typická (`TRAVEL_MAP_MILLI_DAYS`).
+ */
+export interface RouteMapDeps {
+  caravans?: Pick<CaravanRepository, 'mapsOn'>;
+}
+
+/** Cesta po mapách světa z `from` do `to` k vsi `targetVillageId` (chybí – jen k mapě). */
+export interface RouteEnds {
+  from: GridCell;
+  to: GridCell;
+  targetVillageId?: string;
+}
+
+/**
+ * Mapy cesty za domovem v pořadí cesty – kroky jako `routeMaps` (nejdřív šikmo, pak rovně), ale
+ * i mapy za hranicí světa (sídlo tam není – typické), aby jich bylo právě `cellDistance` jako úseků
+ * výpravy (`marketTargetStages`).
+ */
+function mapsAfterHome(route: RouteEnds): GridCell[] {
+  const maps: GridCell[] = [];
+  let at = { x: route.from.x, y: route.from.y };
+  while (at.x !== route.to.x || at.y !== route.to.y) {
+    at = { x: at.x + Math.sign(route.to.x - at.x), y: at.y + Math.sign(route.to.y - at.y) };
+    maps.push(at);
+  }
+  return maps;
+}
+
+/** Klíč mapy `x,y`. */
+const mapKey = (cell: GridCell): string => `${cell.x},${cell.y}`;
+
+/**
+ * Přejezdy map víc cest jedním dotazem `mapsOn` (přehled trhu) – pro každou cestu jako
+ * `routeCrossings`. Bez úložiště nebo bez map se na nic neptá.
+ */
+export async function crossingsOfRoutes(
+  deps: RouteMapDeps,
+  routes: readonly RouteEnds[],
+): Promise<number[][]> {
+  const mapsOf = routes.map(mapsAfterHome);
+  const cells = new Map<string, GridCell>();
+  for (const maps of mapsOf) for (const cell of maps) cells.set(mapKey(cell), cell);
+  const rows =
+    deps.caravans && cells.size > 0 ? await deps.caravans.mapsOn([...cells.values()]) : [];
+  const rowsOn = new Map<string, CaravanMapRow[]>();
+  for (const row of rows)
+    rowsOn.set(mapKey(row.cell), [...(rowsOn.get(mapKey(row.cell)) ?? []), row]);
+  return routes.map((route, r) => {
+    const maps = mapsOf[r]!;
+    return maps.map((cell, i) => {
+      const onMap = rowsOn.get(mapKey(cell)) ?? [];
+      if (i === maps.length - 1 && route.targetVillageId !== undefined) {
+        // k cíli jde výprava po stezce cílové vsi – spí-li nebo je bez faktů, typická mapa
+        const target = onMap
+          .flatMap((row) => row.villages)
+          .find((v) => v.id === route.targetVillageId);
+        return target && !target.asleep
+          ? villageCrossingMilliDays(target.caravanFacts)
+          : TRAVEL_MAP_MILLI_DAYS;
+      }
+      return onMap.length === 0
+        ? TRAVEL_MAP_MILLI_DAYS
+        : Math.min(...onMap.map(caravanMapMilliDays));
+    });
+  });
+}
+
+/**
+ * Přejezdy map cesty za domovem v tisícinách dne (travel.md – Pravidla 1; plán
+ * 2026-12-05-travel-tempo – Návrh Clauda 2): `cellDistance(from, to)` map, prvek `i` = mapa
+ * `routeMaps(from, to)[i + 1]`. Cílová mapa podle faktů cílové vsi (spí-li nebo je bez faktů –
+ * typická), ostatní nejrychlejší živá ves se stezkou (`caravanMapMilliDays`), mapa bez sídla nebo
+ * bez úložiště (`deps.caravans`) typická (`TRAVEL_MAP_MILLI_DAYS`). Jeden dotaz `mapsOn`.
+ */
+export async function routeCrossings(deps: RouteMapDeps, route: RouteEnds): Promise<number[]> {
+  return (await crossingsOfRoutes(deps, [route]))[0]!;
+}
+
+/**
+ * Úseky cesty od domovské vsi (`homeTravelStages`): domovská mapa ze stezky vsi `home`, další mapy
+ * z `routeCrossings`.
+ */
+export async function routeStages(
+  deps: RouteMapDeps,
+  route: RouteEnds & { home: Pick<VillageState, 'trails' | 'roads'> },
+): Promise<number[]> {
+  return homeTravelStages(route.home, await routeCrossings(deps, route));
+}
+
+/**
  * Co potřebují hlídky na cestě (`routePatrolsOf`): registr hlídek (chybí – testy jádra, cesta bez
  * hlídek) a krajiny sídel pro branky dvorců (chybí – generovaná krajina).
  */
@@ -199,9 +295,10 @@ function compareIds(a: string, b: string): number {
  * a souhrny (`digestsOf` – svobodní `singles`, markets.md – Rozhodnutí plánu 3, bod 11; souhrn bez
  * nich nebo ves bez souhrnu současné verze = nikdo). Ves na cestě (`travelling` v souhrnu – lidé jdou
  * na novou mapu a ves dny cesty nesimuluje) chybí; ves bez souhrnu současné verze se bere, jako by na
- * cestě nebyla (uvázlou výpravu vrátí krok 3 pošty). `cells` a `firstStep` jako přehled trhu
- * a výprava; řazeno podle `cells`, pak `villageId`. Odříznutý rod (newcomers.md – místní mřížka
- * není mapa světa) a archivované sídlo – prázdné.
+ * cestě nebyla (uvázlou výpravu vrátí krok 3 pošty). Přejezd mapy (`crossing`) z faktů souhrnu
+ * (`caravanFacts`; bez nich typická mapa). `cells` a `firstStep` jako přehled trhu a výprava;
+ * řazeno podle `cells`, pak `villageId`. Odříznutý rod (newcomers.md – místní mřížka není mapa
+ * světa) a archivované sídlo – prázdné.
  */
 export async function nearbyVillages(
   deps: NearbyDeps,
@@ -250,6 +347,8 @@ export async function nearbyVillages(
       name: stamp.name,
       cells,
       firstStep: stepToward(center, cell),
+      // přejezd mapy souseda z jeho souhrnu – bez souhrnu nebo stezky typická mapa
+      crossing: villageCrossingMilliDays(digest?.caravanFacts ?? null),
       ...(singles && singles.length > 0 ? { singles: structuredClone(singles) } : {}),
       ...(river ? { river } : {}),
     });

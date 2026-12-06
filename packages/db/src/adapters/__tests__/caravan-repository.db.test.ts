@@ -241,6 +241,31 @@ describe('CaravanRepository (Drizzle)', () => {
     expect(maps.get(empty.settlementId)!.villages).toEqual([]);
   });
 
+  it('mapsOn – jen sídla na zadaných mapách, archivované ne', async () => {
+    const facts = { milliDays: 591, fordBridges: true, trailM: 2_480 };
+    const a = await settled('a', { x: 2, y: -3 }, { villages: [{ digest: digest(facts) }] });
+    const empty = await settled('b', { x: 3, y: -3 });
+    await settled('c', { x: 4, y: -3 }, { archived: true, villages: [{ digest: digest(facts) }] });
+    await settled('d', { x: 9, y: 9 }, { villages: [{ digest: digest(facts) }] });
+    await settled('e', null, { villages: [{ digest: digest(facts) }] });
+    const all = new Map((await repo.maps()).map((m) => [m.settlementId, m]));
+    const on = await repo.mapsOn([
+      { x: 2, y: -3 },
+      { x: 3, y: -3 },
+      { x: 4, y: -3 },
+      { x: 5, y: -3 },
+    ]);
+    // tvar jako maps() – týž řádek sídla
+    expect(on.map((m) => m.settlementId).sort()).toEqual(
+      [a.settlementId, empty.settlementId].sort(),
+    );
+    for (const row of on) expect(row).toEqual(all.get(row.settlementId));
+    expect(on.find((m) => m.settlementId === a.settlementId)!.villages[0]!.caravanFacts).toEqual(
+      facts,
+    );
+    expect(await repo.mapsOn([])).toEqual([]);
+  });
+
   it('mor ve vsi jen ze souhrnu uložené verze', async () => {
     const facts = { milliDays: 1000, fordBridges: false };
     const sick = await settled(

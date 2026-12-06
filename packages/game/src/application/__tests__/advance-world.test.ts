@@ -14,6 +14,7 @@ import { DAY, trackedVillage, type KinSpec } from '../../domain/village/__tests_
 import { makeLandscape } from '../../domain/village/__tests__/placement-fixtures';
 import { D } from '../../domain/village/trade/__tests__/market-fixtures';
 import { TOTAL_GAME_DAYS } from '../../domain/calendar';
+import { TRAVEL_MAP_MILLI_DAYS } from '../../domain/world/travel-tempo';
 import {
   advancePlayer,
   advanceWorldStep,
@@ -654,7 +655,16 @@ describe('okolí vsi v pevné dny (nearby.ts; markets.md – Rozhodnutí plánu 
   const firstNearby = (ids: string[]): VillageState['nearby'] => ({
     day: REFRESH,
     self: { villageId: ids[0]!, name: 'Ves 0' },
-    villages: [{ villageId: ids[1]!, name: 'Ves 1', cells: 1, firstStep: 'E' }],
+    // ves bez stezky kostry – přejezd její mapy typický (travel.md – Pravidla 1)
+    villages: [
+      {
+        villageId: ids[1]!,
+        name: 'Ves 1',
+        cells: 1,
+        firstStep: 'E',
+        crossing: TRAVEL_MAP_MILLI_DAYS,
+      },
+    ],
   });
 
   /** Dny událostí `nearby` ve schránce vsi. */
@@ -707,7 +717,15 @@ describe('okolí vsi v pevné dny (nearby.ts; markets.md – Rozhodnutí plánu 
       expect(whole.world.state(second!).nearby).toEqual({
         day: REFRESH,
         self: { villageId: second!, name: 'Ves 1' },
-        villages: [{ villageId: first!, name: 'Ves 0', cells: 1, firstStep: 'W' }],
+        villages: [
+          {
+            villageId: first!,
+            name: 'Ves 0',
+            cells: 1,
+            firstStep: 'W',
+            crossing: TRAVEL_MAP_MILLI_DAYS,
+          },
+        ],
       });
 
       const worker = await pair();

@@ -43,6 +43,15 @@ export class InMemoryCaravans implements CaravanRepository {
     return Promise.resolve(this.rows);
   }
 
+  /** Dotazy `mapsOn` – mapy každého dotazu (test počítá, že přehled a cesta se ptají jednou). */
+  readonly mapsOnQueries: GridCell[][] = [];
+
+  mapsOn(cells: readonly GridCell[]): Promise<CaravanMapRow[]> {
+    this.mapsOnQueries.push(cells.map((c) => ({ x: c.x, y: c.y })));
+    const keys = new Set(cells.map((c) => `${c.x},${c.y}`));
+    return Promise.resolve(this.rows.filter((r) => keys.has(`${r.cell.x},${r.cell.y}`)));
+  }
+
   saveDay(save: CaravanDaySave): Promise<boolean> {
     if (this.failSave) return Promise.reject(new Error('Uložení světa karavan spadlo.'));
     if ((this.worldRow?.day ?? null) !== save.fromDay) return Promise.resolve(false);

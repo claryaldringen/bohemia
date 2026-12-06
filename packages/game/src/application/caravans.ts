@@ -125,6 +125,11 @@ export interface CaravanRepository {
   /** Aktivní sídla na mapě světa (s políčkem) a jejich vsi v pořadí založení. */
   maps(): Promise<CaravanMapRow[]>;
   /**
+   * Řádky jako `maps()`, jen aktivní sídla na mapách `cells` – fakta map cesty výpravy
+   * (`routeCrossings`; travel.md – Pravidla 1). Bez map prázdné.
+   */
+  mapsOn(cells: readonly GridCell[]): Promise<CaravanMapRow[]>;
+  /**
    * Uloží krok v jedné transakci – den světa, karavany, odjeté, mýta a paměť moru; řádek `caravan_world` je po
    * dobu zápisu zamčený. false = den v úložišti není `fromDay` (krok uložil souběžně někdo jiný)
    * a nic se nezapsalo.

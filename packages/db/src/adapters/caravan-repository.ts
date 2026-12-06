@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import {
   isCurrentDigest,
   type CaravanMapRow,
@@ -25,6 +25,61 @@ function factsOf(value: unknown): CaravanMapVillage['caravanFacts'] {
   const { milliDays, fordBridges, trailM } = value as Record<string, unknown>;
   if (typeof milliDays !== 'number' || typeof fordBridges !== 'boolean') return null;
   return { milliDays, fordBridges, ...(typeof trailM === 'number' ? { trailM } : {}) };
+}
+
+/**
+ * Fakta map jedním dotazem `settlement` ⋈ `village` – aktivní sídla s políčkem (`onCells` – jen na
+ * zadaných mapách) a jejich vsi v pořadí založení.
+ */
+async function mapRows(db: Database, onCells?: SQL): Promise<CaravanMapRow[]> {
+  const rows = await db
+    .select({
+      settlementId: settlement.id,
+      gridX: settlement.gridX,
+      gridY: settlement.gridY,
+      weatherSeed: settlement.weatherSeed,
+      villageId: village.id,
+      asleep: village.asleep,
+      version: village.version,
+      digestVersion: village.digestVersion,
+      shape: sql<number | null>`(${village.digest}->>'v')::int`,
+      facts: sql<unknown>`${village.digest}->'caravanFacts'`,
+      plague: sql<unknown>`${village.digest}->'plague'`,
+    })
+    .from(settlement)
+    .leftJoin(village, eq(village.settlementId, settlement.id))
+    .where(
+      and(
+        isNull(settlement.archivedAt),
+        isNotNull(settlement.gridX),
+        isNotNull(settlement.gridY),
+        onCells,
+      ),
+    )
+    .orderBy(asc(settlement.id), asc(village.createdAt), asc(village.id));
+  const out = new Map<string, CaravanMapRow & { villages: CaravanMapVillage[] }>();
+  for (const row of rows) {
+    if (row.gridX === null || row.gridY === null) continue;
+    let map = out.get(row.settlementId);
+    if (!map) {
+      map = {
+        cell: { x: row.gridX, y: row.gridY },
+        settlementId: row.settlementId,
+        weatherSeed: row.weatherSeed,
+        villages: [],
+      };
+      out.set(row.settlementId, map);
+    }
+    if (row.villageId === null) continue;
+    const current = row.digestVersion === row.version && isCurrentDigest({ v: row.shape });
+    map.villages.push({
+      id: row.villageId,
+      asleep: row.asleep ?? false,
+      caravanFacts: current ? factsOf(row.facts) : null,
+      plague: current && row.plague === true,
+    });
+  }
+  return [...out.values()];
 }
 
 /**
@@ -62,54 +117,16 @@ export function createCaravanRepository(db: Database): CaravanRepository {
       return new Map(rows.map((r) => [r.villageId, r.seenDay]));
     },
 
-    async maps(): Promise<CaravanMapRow[]> {
-      const rows = await db
-        .select({
-          settlementId: settlement.id,
-          gridX: settlement.gridX,
-          gridY: settlement.gridY,
-          weatherSeed: settlement.weatherSeed,
-          villageId: village.id,
-          asleep: village.asleep,
-          version: village.version,
-          digestVersion: village.digestVersion,
-          shape: sql<number | null>`(${village.digest}->>'v')::int`,
-          facts: sql<unknown>`${village.digest}->'caravanFacts'`,
-          plague: sql<unknown>`${village.digest}->'plague'`,
-        })
-        .from(settlement)
-        .leftJoin(village, eq(village.settlementId, settlement.id))
-        .where(
-          and(
-            isNull(settlement.archivedAt),
-            isNotNull(settlement.gridX),
-            isNotNull(settlement.gridY),
-          ),
-        )
-        .orderBy(asc(settlement.id), asc(village.createdAt), asc(village.id));
-      const out = new Map<string, CaravanMapRow & { villages: CaravanMapVillage[] }>();
-      for (const row of rows) {
-        if (row.gridX === null || row.gridY === null) continue;
-        let map = out.get(row.settlementId);
-        if (!map) {
-          map = {
-            cell: { x: row.gridX, y: row.gridY },
-            settlementId: row.settlementId,
-            weatherSeed: row.weatherSeed,
-            villages: [],
-          };
-          out.set(row.settlementId, map);
-        }
-        if (row.villageId === null) continue;
-        const current = row.digestVersion === row.version && isCurrentDigest({ v: row.shape });
-        map.villages.push({
-          id: row.villageId,
-          asleep: row.asleep ?? false,
-          caravanFacts: current ? factsOf(row.facts) : null,
-          plague: current && row.plague === true,
-        });
-      }
-      return [...out.values()];
+    maps(): Promise<CaravanMapRow[]> {
+      return mapRows(db);
+    },
+
+    async mapsOn(cells): Promise<CaravanMapRow[]> {
+      if (cells.length === 0) return [];
+      return mapRows(
+        db,
+        or(...cells.map((c) => and(eq(settlement.gridX, c.x), eq(settlement.gridY, c.y)))),
+      );
     },
 
     async saveDay(save): Promise<boolean> {

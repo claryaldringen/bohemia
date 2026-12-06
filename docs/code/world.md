@@ -650,8 +650,8 @@ Jednání v panelu Rod a vazalové.
 
 Návrh `docs/design/travel.md` (schválil Martin 5. 12. 2026: „zpomal je na tempo výprav“), plán
 `docs/superpowers/plans/2026-12-05-travel-tempo.md`. Čisté funkce času cesty po mapách – výpravy
-na trh, zásilky, lidé ve službě a stěhování je přebírají v dalších úlohách plánu (zatím je volají
-jen karavany přes `villageCrossingMilliDays`).
+na trh (Úlohy 2 a 3 plánu), zásilky, lidé ve službě a stěhování je přebírají v dalších úlohách
+plánu; karavany volají `villageCrossingMilliDays`.
 
 - **Čísla a tempo** – `TRAVEL` (`world/rules-travel.ts`), `travelMilliDays(lengthM, pace)`
   a `TRAVEL_MAP_MILLI_DAYS` 5 167 (`world/travel-tempo.ts`; village-trade.md – Karavany kupců,
@@ -688,6 +688,16 @@ jen karavany přes `villageCrossingMilliDays`).
 - **Objeté mapy** – `routeTolls` (`war/patrol-route.ts`) vrací i `detourMaps` { `there`, `back` }
   – indexy `routeMaps` objetých mezimap v pořadí cesty; pro `TravelLeg.detours` cesty zpět
   přepočte volající index na `maps.length − 1 − i`.
+- **Fakta map cesty** – `routeCrossings(deps, { from, to, targetVillageId? })`
+  (`application/nearby.ts`, `RouteMapDeps` { `caravans?` }): přejezdy `cellDistance(from, to)` map
+  za domovem, prvek `i` = mapa `routeMaps(from, to)[i + 1]` (i mapa za hranicí světa – typická).
+  Cílová mapa podle faktů cílové vsi (spí-li nebo je bez faktů – typická), ostatní nejrychlejší živá
+  ves se stezkou (`caravanMapMilliDays`), mapa bez sídla a bez `deps.caravans` (odříznutý rod,
+  testy jádra) `TRAVEL_MAP_MILLI_DAYS` (Návrh Clauda 2). Jeden dotaz
+  `CaravanRepository.mapsOn(cells)` – řádky jako `maps()`, jen aktivní sídla na zadaných mapách
+  (adaptér `mapRows` s podmínkou na `grid_x`, `grid_y`). `crossingsOfRoutes(deps, routes)` – víc
+  cest jedním dotazem (přehled trhu); `routeStages(deps, { …, home })` =
+  `homeTravelStages(home, routeCrossings)`.
 
 ## Popis světa
 

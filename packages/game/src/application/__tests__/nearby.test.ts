@@ -1,11 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TOTAL_GAME_DAYS } from '../../domain/calendar';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
-import type { NearbyVillage } from '../../domain/village';
+import { villageDigest, type NearbyVillage } from '../../domain/village';
 import { dwelling, kin } from '../../domain/village/__tests__/kin-fixtures';
 import { kinSingles } from '../../domain/village/people/kin-match';
 import { D, homeVillage } from '../../domain/village/trade/__tests__/market-fixtures';
-import { NEARBY_KEEP_DAYS, NEARBY_REFRESH_DAYS, nearbyDays, nearbyVillages } from '../nearby';
+import type { Road, Trail } from '../../domain/village/types';
+import { TRAVEL_MAP_MILLI_DAYS, villageCrossingMilliDays } from '../../domain/world/travel-tempo';
+import {
+  NEARBY_KEEP_DAYS,
+  NEARBY_REFRESH_DAYS,
+  nearbyDays,
+  nearbyVillages,
+  routeCrossings,
+} from '../nearby';
+import { caravanMapMilliDays } from '../step-caravans';
+import { InMemoryCaravans, caravanRow } from './in-memory-caravans';
 import { updateVillage } from '../update-village';
 import { MAIL_KEEP_DAYS, returnStrandedPeople } from '../village-mail';
 import { H_PLAYER, landscape, marketWorld, type MarketWorld } from './market-world';
@@ -17,7 +27,14 @@ import { H_PLAYER, landscape, marketWorld, type MarketWorld } from './market-wor
 /** První den obnovy okolí po D – den kalendáře dělitelný `NEARBY_REFRESH_DAYS`. */
 const K = D + 24;
 
-const LHOTA: NearbyVillage = { villageId: 'village-2', name: 'Lhota', cells: 1, firstStep: 'E' };
+const LHOTA: NearbyVillage = {
+  villageId: 'village-2',
+  name: 'Lhota',
+  cells: 1,
+  firstStep: 'E',
+  // Lhota nemá stezku kostry – typická mapa (travel.md – Pravidla 1)
+  crossing: TRAVEL_MAP_MILLI_DAYS,
+};
 
 /** Svět H a M s okolím (`villages.nearby` jako úložiště v DB). */
 async function nearbyWorld(): Promise<MarketWorld> {
@@ -85,7 +102,7 @@ describe('nearbyVillages – vsi na 8 sousedních mapách bez načtení stavů',
     const stamps = w.villages.stampQueries;
     expect(await around(w, w.h)).toEqual([LHOTA]);
     expect(await around(w, w.m)).toEqual([
-      { villageId: w.h, name: 'Vlkov', cells: 1, firstStep: 'W' },
+      { villageId: w.h, name: 'Vlkov', cells: 1, firstStep: 'W', crossing: TRAVEL_MAP_MILLI_DAYS },
     ]);
     expect(w.villages.finds).toBe(finds);
     expect(w.villages.stampQueries - stamps).toBe(2);
@@ -100,8 +117,14 @@ describe('nearbyVillages – vsi na 8 sousedních mapách bez načtení stavů',
     expect([w.m, own, other]).toEqual(['village-2', 'village-3', 'village-4']);
     expect(await around(w, w.h)).toEqual([
       LHOTA,
-      { villageId: own, name: 'Dolní', cells: 1, firstStep: 'N' },
-      { villageId: other, name: 'Hora', cells: 1, firstStep: 'SW' },
+      { villageId: own, name: 'Dolní', cells: 1, firstStep: 'N', crossing: TRAVEL_MAP_MILLI_DAYS },
+      {
+        villageId: other,
+        name: 'Hora',
+        cells: 1,
+        firstStep: 'SW',
+        crossing: TRAVEL_MAP_MILLI_DAYS,
+      },
     ]);
   });
 
@@ -178,6 +201,7 @@ describe('nearbyVillages – řeka kostry k sousedům (boats.md – Vozí všech
       name: 'Ústí',
       cells: 1,
       firstStep: 'E',
+      crossing: TRAVEL_MAP_MILLI_DAYS,
       river: { direction: 'down', cells: 1 },
     });
     expect(fromBrod.find((v) => v.villageId === w.h)).not.toHaveProperty('river');
@@ -189,7 +213,7 @@ describe('nearbyVillages – řeka kostry k sousedům (boats.md – Vozí všech
     // H (0,0) na řece neleží – okolí beze změny
     expect(await around(w, w.h)).toEqual([
       LHOTA,
-      { villageId: brod, name: 'Brod', cells: 1, firstStep: 'NE' },
+      { villageId: brod, name: 'Brod', cells: 1, firstStep: 'NE', crossing: TRAVEL_MAP_MILLI_DAYS },
     ]);
   });
 
@@ -201,6 +225,103 @@ describe('nearbyVillages – řeka kostry k sousedům (boats.md – Vozí všech
     const villages = await nearbyVillages(deps, w.villages.records.get(brod)!);
     expect(villages).toHaveLength(3);
     expect(villages.some((v) => v.river !== undefined)).toBe(false);
+  });
+});
+
+describe('nearbyVillages – přejezd mapy souseda (travel.md – Pravidla 1)', () => {
+  it('nearbyVillages – crossing ze souhrnu souseda', async () => {
+    const w = await marketWorld();
+    // Lhota s hotovou stezkou kostry (dva úseky vozové cesty) – souhrn nese fakta mapy
+    const roads: Road[] = [1, 2].map((id) => ({
+      id,
+      points: [
+        { x: 0, z: id * 1000 },
+        { x: 100, z: id * 1000 },
+      ],
+      bornDay: 0,
+      grade: 'wagon',
+      traffic: [],
+      spots: [],
+    }));
+    const trail = {
+      id: 1,
+      direction: 'E',
+      pieces: roads.map((r) => ({ roadId: r.id, grade: 'improved', manDays: 0 })),
+      lengthM: 200,
+      startedDay: 0,
+      builtDay: 0,
+    } as unknown as Trail;
+    w.villages.edit(w.m, (s) => {
+      s.trails = [trail];
+      s.roads = { nextId: 3, roads, trees: [], labor: { from: 0, days: 0, shares: [] } };
+    });
+    const digest = villageDigest(w.state(w.m));
+    expect(digest.caravanFacts).toBeDefined();
+    const villages = await around(w, w.h);
+    expect(villages[0]!.crossing).toBe(villageCrossingMilliDays(digest.caravanFacts));
+    expect(villages[0]!.crossing).not.toBe(TRAVEL_MAP_MILLI_DAYS);
+  });
+});
+
+describe('routeCrossings – přejezdy map cesty (travel.md – Pravidla 1)', () => {
+  // cíl T (3,0) má vlastní stezku; na téže mapě je rychlejší ves U – výprava jde k T, ne přes U
+  const factsT = { milliDays: 900, fordBridges: false, trailM: 3_000 };
+  const rowA = caravanRow({ x: 1, y: 0 }, { milliDays: 700 });
+  const rowT = {
+    ...caravanRow({ x: 3, y: 0 }),
+    villages: [
+      { id: 'T', asleep: false, caravanFacts: factsT },
+      { id: 'U', asleep: false, caravanFacts: { milliDays: 500, fordBridges: false } },
+    ],
+  };
+
+  it('routeCrossings – mapa mezi se vsí, cíl z cílové vsi, prázdná mapa typická', async () => {
+    const caravans = new InMemoryCaravans();
+    caravans.rows = [rowA, rowT, caravanRow({ x: 5, y: 5 })];
+    expect(caravanMapMilliDays(rowA)).not.toBe(TRAVEL_MAP_MILLI_DAYS);
+    expect(caravanMapMilliDays(rowT)).not.toBe(villageCrossingMilliDays(factsT));
+    expect(
+      await routeCrossings(
+        { caravans },
+        { from: { x: 0, y: 0 }, to: { x: 3, y: 0 }, targetVillageId: 'T' },
+      ),
+    ).toEqual([caravanMapMilliDays(rowA), TRAVEL_MAP_MILLI_DAYS, villageCrossingMilliDays(factsT)]);
+    // jeden dotaz na mapy cesty (bez domovské)
+    expect(caravans.mapsOnQueries).toEqual([
+      [
+        { x: 1, y: 0 },
+        { x: 2, y: 0 },
+        { x: 3, y: 0 },
+      ],
+    ]);
+  });
+
+  it('routeCrossings – spící cílová ves a cíl bez faktů typická mapa, bez cílové vsi nejrychlejší', async () => {
+    const caravans = new InMemoryCaravans();
+    const asleep = {
+      ...rowT,
+      villages: [{ ...rowT.villages[0]!, asleep: true }, rowT.villages[1]!],
+    };
+    caravans.rows = [asleep];
+    const route = { from: { x: 2, y: 0 }, to: { x: 3, y: 0 } };
+    expect(await routeCrossings({ caravans }, { ...route, targetVillageId: 'T' })).toEqual([
+      TRAVEL_MAP_MILLI_DAYS,
+    ]);
+    expect(await routeCrossings({ caravans }, { ...route, targetVillageId: 'X' })).toEqual([
+      TRAVEL_MAP_MILLI_DAYS,
+    ]);
+    expect(await routeCrossings({ caravans }, route)).toEqual([caravanMapMilliDays(asleep)]);
+    // cesta uvnitř mapy – žádná další mapa, žádný dotaz
+    const queries = caravans.mapsOnQueries.length;
+    expect(await routeCrossings({ caravans }, { from: route.to, to: route.to })).toEqual([]);
+    expect(caravans.mapsOnQueries).toHaveLength(queries);
+  });
+
+  it('routeCrossings – odříznutý rod a mapa bez sídla', async () => {
+    expect(await routeCrossings({}, { from: { x: 0, y: 0 }, to: { x: 2, y: 1 } })).toEqual([
+      TRAVEL_MAP_MILLI_DAYS,
+      TRAVEL_MAP_MILLI_DAYS,
+    ]);
   });
 });
 

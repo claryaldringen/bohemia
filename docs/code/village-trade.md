@@ -382,8 +382,11 @@ ves>:<id výpravy>`, `stayDays`, `travelDays`, zboží `goods` – koně i tady 
     (`departDay` = dnešek + 1 – dnešek vsi je spočtený), `arriveDay` = `departDay` + cesta, tržní
     dny `arriveDay` … `arriveDay` + pobyt − 1, `returnDay` = `arriveDay` + pobyt + cesta zpět je
     první den doma. Cíle z okolí (`nearbyTarget`) nesou `crossings` z `NearbyVillage.crossing`
-    (`nearbyLeg`; fakta map dodá Úloha 3 plánu). Přehled trhu (`MarketVillage.stages`,
-    `travelDays`) zatím bez přejezdů map za domovem; náhled ve webu předá `stages` kontrole jádra.
+    (`nearbyLeg`). **Fakta map** (plán 2026-12-05-travel-tempo – Úloha 3): přehled trhu
+    (`MarketVillage.stages`, `travelDays`) i `sendMarketExpedition` (`MarketTarget.crossings`) berou
+    přejezdy map cesty z `crossingsOfRoutes` (world.md – Tempo cest mezi vsemi – `routeCrossings`;
+    jeden dotaz `mapsOn` přes mapy všech cest přehledu, `MarketDeps.caravans`); odříznutý rod bez
+    dotazu (typické mapy). Náhled ve webu předá `stages` kontrole jádra.
   - **Posel** (`messengerDays(cells)` – dosavadní vzorec max(0, políčka − `dayTripCells`) ×
     `daysPerCell`, k sousedovi týž den): dotaz na kováře (`smith-ask`), dotaz na partnera
     (`kin-ask`) a zpráva o hotové zakázce (`order-ready`) – zda i posel půjde tempem výprav,
@@ -1537,7 +1540,10 @@ Počasí kraje mění hodnotu zboží od 1. 11. – [village-disasters.md](villa
   `application/nearby.ts`). Simulace nezná ostatní vsi ani své id, a vesničané se přitom musí
   rozhodovat uvnitř dne – proto ves dostává snímek okolí do stavu: `VillageState.nearby`
   (`VillageNearby` – `day`, `self` { `villageId`, `name` }, `villages`: `NearbyVillage` {
-  `villageId`, `name`, `cells`, `firstStep` }), řazený podle `cells`, pak `villageId`. Chybí = ves
+  `villageId`, `name`, `cells`, `firstStep`, `crossing?` }), řazený podle `cells`, pak `villageId`.
+  `NearbyVillage.crossing` – přejezd mapy souseda `villageCrossingMilliDays(digest.caravanFacts)`
+  ze souhrnu (bez souhrnu nebo stezky typická mapa; chybí u okolí zapsaného dřív) – výpravy
+  vesničanů, správce, kováře a partnera z něj berou dny (`nearbyLeg`). Chybí = ves
   okolí nezná; převod ani kodek se nemění. `NearbyVillage.singles` (`NearbySingle` – pohlaví a věk po
   5 letech) – svobodní, kteří by šli za partnerem odjinud (Rozhodnutí plánu 3, bod 11; village-people.md
   – Sňatky – se sousedy); chybí = nikdo.

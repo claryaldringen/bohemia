@@ -304,7 +304,7 @@ it('výprava vesničanů – dny vcelku i po kouscích', () => {
   - `nearbyVillages` – `NearbyVillage.crossing = villageCrossingMilliDays(digest?.caravanFacts ?? null)`.
   - přehled trhu a `sendMarketExpedition`: `MarketTarget.crossings` / `MarketVillage.stages` z `routeCrossings` (přehled jedním `mapsOn` přes mapy všech cest); odříznutý rod bez dotazu (typické mapy).
 
-- [ ] **Step 1: Napiš padající testy**
+- [x] **Step 1: Napiš padající testy**
 
 ```ts
 // nearby.test.ts
@@ -334,11 +334,11 @@ it('mapsOn – jen sídla na zadaných mapách, archivované ne', async () => {
 });
 ```
 
-- [ ] **Step 2:** testy → FAIL.
-- [ ] **Step 3: Implementuj** podle Interfaces; web předá `caravans` do `MarketDeps` (composition root).
-- [ ] **Step 4:** testy PASS, `npm run test:db`, kontroly.
-- [ ] **Step 5: Docs** – `docs/code/village-trade.md` (Výprava na trh – Dny: fakta map; Okolí vsi – `crossing`), `docs/code/world.md` (Tempo cest – `routeCrossings`, `mapsOn`).
-- [ ] **Step 6: Commit** `feat(game): dny výprav na trh z map cesty`.
+- [x] **Step 2:** testy → FAIL.
+- [x] **Step 3: Implementuj** podle Interfaces; web předá `caravans` do `MarketDeps` (composition root).
+- [x] **Step 4:** testy PASS, `npm run test:db`, kontroly.
+- [x] **Step 5: Docs** – `docs/code/village-trade.md` (Výprava na trh – Dny: fakta map; Okolí vsi – `crossing`), `docs/code/world.md` (Tempo cest – `routeCrossings`, `mapsOn`).
+- [x] **Step 6: Commit** `feat(game): dny výprav na trh z map cesty`.
 
 ### Task 4: Zásilky dávek a darů a lidé ve službě tempem výprav
 

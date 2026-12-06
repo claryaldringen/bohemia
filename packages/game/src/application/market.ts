@@ -18,7 +18,14 @@ import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';
 import { isIsolated, type LandscapeSource, type SettlementRepository } from './settlements';
 import { settlementLandscape } from './enter-game';
-import { riverBetween, routeFloodFords, routePatrolsOf, villageGateOf } from './nearby';
+import {
+  crossingsOfRoutes,
+  riverBetween,
+  routeFloodFords,
+  routePatrolsOf,
+  villageGateOf,
+  type RouteMapDeps,
+} from './nearby';
 import type { PatrolRepository } from './patrols';
 import { crossesIsolation, placeOf, settlementCell, stepToward, sleeps } from './shipments';
 import { updateLivingVillage, VILLAGE_TRAVELLING } from './update-village';
@@ -36,8 +43,10 @@ export const MARKET_GONE = 'Ta ves už nestojí.';
 /**
  * Co potřebuje přehled a odeslání – `MarketDeps` skládá web z `gameDeps()`. `worldSeed` – řeky
  * kostry k vsím přehledu (výprava člunem, `MarketTarget.river`); chybí (testy) – jen po zemi.
+ * `caravans` – fakta map cesty (`crossingsOfRoutes` – travel.md, Pravidla 1); chybí (testy) –
+ * typické mapy.
  */
-export interface MarketDeps extends VillageMailDeps, TravelReportDeps {
+export interface MarketDeps extends VillageMailDeps, TravelReportDeps, RouteMapDeps {
   settlements: Pick<SettlementRepository, 'find' | 'listActive' | 'holderAt'>;
   houses: Pick<HouseRepository, 'activeOf'>;
   knowledge: Pick<KnowledgeRepository, 'knownCellsOf' | 'of'>;
@@ -58,8 +67,8 @@ export interface MarketVillage {
   own: boolean;
   cells: number;
   /**
-   * Úseky cesty po mapách (`marketTargetStages` – travel.md, Pravidla 1; zatím bez přejezdů map za
-   * domovem – typické mapy) – náhled výpravy ve webu je předá kontrole jádra.
+   * Úseky cesty po mapách (`marketTargetStages` – travel.md, Pravidla 1): domov ze stezky vsi, další
+   * mapy z faktů map cesty (`crossingsOfRoutes`) – náhled výpravy ve webu je předá kontrole jádra.
    */
   stages: number[];
   /** Dny cesty tam po zemi (`travelLegDays` úseků). */
@@ -77,10 +86,12 @@ export interface MarketVillage {
   river?: RiverPath;
 }
 
-/** Ves přehledu s polohou – pro odeslání (`firstStep`). */
+/** Ves přehledu s polohou – pro odeslání (`firstStep`, `MarketTarget.crossings`). */
 interface Candidate {
   village: MarketVillage;
   cell: GridCell;
+  /** Přejezdy map cesty za domovem (`crossingsOfRoutes`); odříznutý rod – chybí (typické mapy). */
+  crossings?: number[];
 }
 
 /** Zpráva domovské vsi o vsi `villageId`. */
@@ -175,10 +186,16 @@ async function collect(
   // 4. vsi, o kterých má ves zprávu
   for (const news of home.state.news ?? []) add(news.villageId, null);
 
-  const out: Candidate[] = [];
+  const found: {
+    id: string;
+    record: VillageRecord;
+    cell: GridCell;
+    /** Jméno rodu držitele sídla (`houseNameOf`); vlastní ves null. */
+    houseName: string | null;
+    own: boolean;
+    seen: MarketVillage['seen'];
+  }[] = [];
   const names = new Map<string, string | null>();
-  const skeleton =
-    deps.worldSeed === undefined || homePlace.isolated ? null : createSkeletonCache(deps.worldSeed);
   for (const [id, seen] of ids) {
     const record = await deps.villages.find(id);
     if (!record) continue;
@@ -191,18 +208,44 @@ async function collect(
     if (!names.has(place.ownerId)) {
       names.set(place.ownerId, own ? null : await houseNameOf(deps, place.ownerId));
     }
-    const cells = cellDistance(homePlace.cell, place.cell);
-    const stages = marketTargetStages(home.state, { cells });
+    found.push({
+      id,
+      record,
+      cell: place.cell,
+      houseName: names.get(place.ownerId) ?? null,
+      own,
+      seen,
+    });
+  }
+  // přejezdy map všech cest jedním dotazem (travel.md – Pravidla 1); odříznutý rod mapu světa
+  // nemá – typické mapy bez dotazu
+  const crossings = homePlace.isolated
+    ? null
+    : await crossingsOfRoutes(
+        deps,
+        found.map((f) => ({ from: homePlace.cell, to: f.cell, targetVillageId: f.id })),
+      );
+  const out: Candidate[] = [];
+  const skeleton =
+    deps.worldSeed === undefined || homePlace.isolated ? null : createSkeletonCache(deps.worldSeed);
+  for (const [i, { id, record, cell, houseName, own, seen }] of found.entries()) {
+    const cells = cellDistance(homePlace.cell, cell);
+    const route = crossings?.[i];
+    const stages = marketTargetStages(home.state, {
+      cells,
+      ...(route ? { crossings: route } : {}),
+    });
     const river =
       skeleton && cells > 0
-        ? riverBetween(skeleton.worldSeed, homePlace.cell, place.cell, cells, skeleton)
+        ? riverBetween(skeleton.worldSeed, homePlace.cell, cell, cells, skeleton)
         : null;
     out.push({
-      cell: place.cell,
+      cell,
+      ...(route && route.length > 0 ? { crossings: route } : {}),
       village: {
         villageId: id,
         name: record.name,
-        houseName: names.get(place.ownerId) ?? null,
+        houseName,
         own,
         cells,
         stages,
@@ -310,6 +353,8 @@ export async function sendMarketExpedition(
     firstStep: stepToward(homeCell, target.cell),
     homeVillageId: input.villageId,
     homeName: home.name,
+    // přejezdy map cesty z přehledu – dny výpravy z nich spočte jádro (`marketTargetStages`)
+    ...(target.crossings ? { crossings: [...target.crossings] } : {}),
     ...(target.village.river ? { river: { ...target.village.river } } : {}),
     ...(fords.length > 0 ? { fords } : {}),
     ...(patrols ? { patrols } : {}),
