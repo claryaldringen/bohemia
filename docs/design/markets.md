@@ -324,7 +324,10 @@ Z toho (návrh Clauda, k doladění po bodech):
    provozování kostela. Stejně tak může prodávat i nakupovat cokoliv, dokud neopustí svět - je to jen otázkou
    preferencí“. Kupec cestou kupuje tam, kde je zboží levné, a prodává, kde je drahé; co veze ven ze světa, určují jeho
    preference (zboží drahé vůči váze – zlato, šperky, vosk, med, víno, otroci); zbroj do světa veze dál.
-6. Otevřené: vlastní potřeba vsi v ceně (dnes jen obilí).
+6. **Vlastní potřeba vsi v ceně u všeho zboží** – Martin 6. 12. 2026: „Ano, počítej vlastní potřebu vsi u všeho
+   zboží“. Do poptávky ceny dne jde i to, co ves sama potřebuje (maso a sýr do příští zabíjačky, med na příděl, víno na
+   rok a na přijímání…), do nabídky celá její zásoba; zboží, kterého má ves málo vůči vlastní potřebě, zdraží a kupci ho
+   koupí méně (za levnější jídlo – Karavana jí).
 
 ## Mýto a cesty karavan (Martin 2. 12. 2026)
 
