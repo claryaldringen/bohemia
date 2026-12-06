@@ -1503,3 +1503,44 @@ neviditelná stavba a posouvá se s okrajem lesa; ves má jedno místo pro vodu,
   remíza, stavby vsi; `movedForestSpot` – malé a velké ustoupení, rovnocenné okraje),
   `paths/__tests__/village-places-village.test.ts` (založení s cestou, nehýbe se, lesní místo
   30 a 80 m, rudiště a hliniště, převod, idempotence, vcelku i po kouscích).
+- **Sdílené s cestami k polím** (`field-roads.ts`): `legOf` (poslední kus z buněk cíle), `legRoad`
+  (vyšlapaná cesta po posledním kusu s klíčem `to`, ves bez cesty k vchodu nejbližší stavby
+  s `from`), `liveRoads`, `networkOf`, `isPlaceKey`.
+
+### Cesta k okraji vzdáleného pole, sadu a vinice (Úloha 10, 6. 12. 2026)
+
+Martin 5. 12. 2026 (building-paths.md – Rozhodnutí): „Pokud bude pole, sad či vinice dál od vsi,
+ať vede cesta k nejbližšímu okraji takového pole“; „ano, 50 m“ – celek je „dál od vsi“, když je
+poslední kus chůze od sítě k jeho nejbližšímu okraji delší než `FIELD_ROAD.minM` (50 m,
+`rules-roads.ts`). Kód `paths/field-roads.ts`.
+
+- **Stav:** `Field.roadDone?`, `Orchard.roadDone?`, `Vineyard.roadDone?` (`true`) – celek už se
+  posoudil (jednou). Klíče `field:<id>`, `orchard:<id>`, `vineyard:<id>` (`fieldRoadKeys`
+  v `building-entrances.ts`) jsou ve `standingBuildingKeys` jen u celků s `roadDone`, pole jen
+  s aspoň jedním dílem – zrušené založení (`dropSite` smaže díly `founding`), pole, ze kterého díly
+  vypadly, a zbouraný či vrácený sad nebo vinice klíč nemají a cesta k nim zarůstá (Pravidlo 3).
+  Místa (`hasStandingBuilding`) celky nepočítají.
+- **Den** (`fieldRoadsDay`, `afterWorkDay` hned po `siteRoadsDay`, před `finishConstructions` –
+  cestu má i pole založené za den): celek bez `roadDone`, jehož stavba (`field` – `fieldId`,
+  `orchard` – `orchardId`, `vineyard` – `vineyardId`) má `done > 0`, dostane `roadDone`. Mapa
+  posledních kusů (`lastLegMap`) ze živých cest, ves bez cesty z vchodů stojících staveb (jako
+  místa); buňky celku `squareCellsOf` (uvnitř i na hraně) → `legOf` – buňka s nejmenší cenou je
+  nejbližší okraj. `costM > FIELD_ROAD.minM` → `legRoad` od okraje po buňkách kusu k síti
+  (napojení do `ATTACH_M`), `to` = klíč celku, rovnou plná. Bližší a nedosažitelný celek ani ves
+  bez cesty a stojící stavby cestu nedostane. Po každé nové cestě se mapa přepočítá, nakonec
+  `refreshJunctions`.
+- **Sloučení polí** (`mergeFields`): `roadDone` sloučeného pole a klíč jeho cesty přejdou na pole
+  `into` – cesta vede dál k témuž poli.
+- **Převod** `field-roads` (`withFieldRoads`, jen při načtení): celky, na kterých se už pracovalo
+  (díl ne `founding` nebo s `foundingDone`, čtverec vysazený nebo sázený), dostanou `roadDone` –
+  cestu převod nedostaví (pravidlo 5); celek bez práce ji dostane prvním dnem zakládání. Živá
+  cesta (ne stopa stavby) končící do `ROAD_ANCHORS.goalM` od buňky celku dostane jeho klíč
+  (nejbližší konec, remíza nižší id; začátek osy `to`, konec `from`, jen do volného pole), když je
+  celek i bez té cesty dál než `FIELD_ROAD.minM` od sítě (návrh Clauda – k poli za humny nová
+  pravidla cestu nevedou, stará cesta k němu zarůstá). Ves bez celku s prací bez `roadDone` – týž
+  objekt.
+- **Na vsích testovacího světa** (výpisy 5. 12. 2026, 7 vsí): převod dal klíč 13 stávajícím cestám
+  k polím (0–4 na ves), za rok dopočtu 2 nové cesty k nově zakládaným polím (189 a 231 m).
+- **Testy:** `paths/__tests__/field-roads.test.ts` (vzdálené pole prvním dnem zakládání, pole za
+  humny, zrušené pole zarůstá, sad prvním dnem výsadby, sloučení polí, převod s klíčem a bez,
+  vcelku i po kouscích).

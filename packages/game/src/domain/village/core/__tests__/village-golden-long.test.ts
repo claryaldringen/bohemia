@@ -139,8 +139,10 @@ import { goldenWorld, stateFingerprint, YEAR } from './village-golden-fixture';
 // 4299983c98fc3b18 a 331775e7b8e91e6e
 // 6. 12. 2026 – místo pro vodu, lesní místo, rudiště a hliniště jsou stavby s cestou (jako rok 1
 // v village-golden.test.ts); dřív b2f96a61d65d7c9c a cb1b22cadb1363c3
-const EXPECTED_YEAR_2 = '7c1bfeb24c5d18f3';
-const EXPECTED_YEAR_3 = 'f3650d288259347c';
+// 6. 12. 2026 – cesta k okraji vzdáleného pole, sadu a vinice (jako rok 1 v village-golden.test.ts);
+// dřív 7c1bfeb24c5d18f3 a f3650d288259347c
+const EXPECTED_YEAR_2 = 'cd6dd6cc208a88fa';
+const EXPECTED_YEAR_3 = 'd1122110d1017bb6';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 168010dd35f7c1c7 a a499594da5514b49 (viz
 // village-golden.test.ts)
 // 18. 11. 2026 – D95 výmlat (výmlat podle kg snopů, rod v zimě dorovná tempo okna – viz

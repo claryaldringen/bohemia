@@ -329,6 +329,15 @@ export function fieldsTouching(
 export function mergeFields(state: VillageState, into: number, others: readonly number[]): void {
   const merged = new Set(others);
   for (const part of state.parts) if (merged.has(part.fieldId)) part.fieldId = into;
+  // cesta k okraji sloučeného pole vede dál k témuž poli (building-paths.md – Rozhodnutí Martina,
+  // 5. 12. 2026) – příznak i klíč cesty přejdou na `into`
+  const target = state.fields.find((f) => f.id === into);
+  if (target && state.fields.some((f) => merged.has(f.id) && f.roadDone)) target.roadDone = true;
+  const keys = new Set(others.map((id) => `field:${id}`));
+  for (const road of state.roads?.roads ?? []) {
+    if (road.to !== undefined && keys.has(road.to)) road.to = `field:${into}`;
+    if (road.from !== undefined && keys.has(road.from)) road.from = `field:${into}`;
+  }
   state.fields = state.fields.filter((f) => !merged.has(f.id));
   const founding = state.constructions
     .filter(

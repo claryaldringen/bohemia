@@ -35,6 +35,12 @@ export interface Vineyard {
   grid?: SquareGrid;
   /** Den pokynu „Opustit“: vinice se neošetřuje ani nesklízí. Chybí = používá se. */
   disusedDay?: number;
+  /**
+   * Cesta k okraji vinice už se posoudila (building-paths.md – Rozhodnutí Martina, 5. 12. 2026) –
+   * prvním dnem výsadby (`fieldRoadsDay`), u starších vsí převodem; drží cestu `vineyard:<id>`.
+   * Chybí = vinice se ještě nesází.
+   */
+  roadDone?: true;
 }
 
 /** Sezónní práce ve vinicích celé vsi – péče (březen–srpen), nebo vinobraní (září–říjen). */

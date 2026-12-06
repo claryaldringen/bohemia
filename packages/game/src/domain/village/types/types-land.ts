@@ -188,6 +188,13 @@ export interface Field {
   grid?: SquareGrid;
   /** @deprecated Obrys z prvního prototypu (pole se kreslila volným obrysem) – jen staré vsi. */
   outline?: [number, number][];
+  /**
+   * Cesta k okraji pole už se posoudila (building-paths.md – Rozhodnutí Martina, 5. 12. 2026:
+   * „Pokud bude pole, sad či vinice dál od vsi, ať vede cesta k nejbližšímu okraji“) – prvním dnem
+   * zakládání (`fieldRoadsDay`), u starších vsí převodem. Jen pole s příznakem drží cestu
+   * (`field:<id>`). Chybí = na poli se ještě nepracovalo.
+   */
+  roadDone?: true;
 }
 /** Čtverec pohřebiště – políčko krajiny, jeho střed ve světě (m) a vzdálenost od vody. */
 export interface CemeterySquare {
@@ -355,6 +362,12 @@ export interface Orchard {
    * stromy dožijí stářím. Chybí = používá se.
    */
   disusedDay?: number;
+  /**
+   * Cesta k okraji sadu už se posoudila (building-paths.md – Rozhodnutí Martina, 5. 12. 2026) –
+   * prvním dnem výsadby (`fieldRoadsDay`), u starších vsí převodem; drží cestu `orchard:<id>`.
+   * Chybí = sad se ještě nesází.
+   */
+  roadDone?: true;
 }
 /** Sezónní práce v sadech celé vsi – sklizeň (září–říjen), nebo péče (prosinec–únor). */
 export interface OrchardWork {

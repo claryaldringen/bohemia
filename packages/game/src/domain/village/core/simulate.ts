@@ -32,6 +32,7 @@ import { roadsDay, roadsMonthSteps } from '../paths/roads';
 import { siteRoadsDay } from '../paths/site-roads';
 import { refreshWalkDistancesSteps } from '../paths/village';
 import { placesDay } from '../paths/village-places';
+import { fieldRoadsDay } from '../paths/field-roads';
 import { roadFieldsDay } from '../roads/road-fields';
 import { villageSacredOaks } from '../people/sacred';
 import { moveGrainFromCoveredPits } from '../fields/grain-pit-site';
@@ -494,6 +495,9 @@ function afterWorkDay(
   // cesta ke stavbě s prvním dnem práce – před dokončením, ať ji má i stavba hotová za den
   // (building-paths.md – Pravidlo 1)
   siteRoadsDay(state, day, landscape, obstacles);
+  // cesta k okraji vzdáleného pole, sadu a vinice prvním dnem zakládání – před dokončením, ať ji má
+  // i pole založené za den (building-paths.md – Rozhodnutí Martina, 5. 12. 2026)
+  fieldRoadsDay(state, day, landscape, obstacles);
   finishConstructions(state, day, landscape ?? undefined);
   // místo pro vodu, lesní místo, rudiště a hliniště s cestou – po dokončení staveb, ať je ves má
   // hned s první stojící stavbou a rudiště prvním dnem kopání (building-paths.md – Rozhodnutí

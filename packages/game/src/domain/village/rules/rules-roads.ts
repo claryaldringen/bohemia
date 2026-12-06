@@ -142,6 +142,11 @@ export const SITE_ROAD = { minShare: 0.2 } as const;
 // Clauda): lesní místo se posune, až když je nejbližší okraj lesa od sítě dál než `moveM` (50 m)
 // od místa – menší ustoupení lesa nedělá z každého pokáceného kusu novou odbočku
 export const FOREST_PLACE = { moveM: 50 } as const;
+// building-paths.md – Rozhodnutí Martina (Martin 5. 12. 2026: „Pokud bude pole, sad či vinice dál
+// od vsi, ať vede cesta k nejbližšímu okraji takového pole“; „ano, 50 m“): pole, sad a vinice jsou
+// „dál od vsi“, když je poslední kus chůze od sítě cest k jejich nejbližšímu okraji delší než
+// `minM` (50 m) – bližší pole je „za humny“ a cesta by byla jen pahýl
+export const FIELD_ROAD = { minM: 50 } as const;
 // paths.md – Křižovatky (Martin, #6, pravidlo 9; návrh Clauda, Úloha 9a): vchod `entranceWidths`
 // (1,5) × šířka nejširší přicházející cesty od středu; posledních `bendM` (12 m) osy se ohne do
 // vchodu obloukem s body po `bendStepM` (1 m); natočení a rozevření Y po `rotationStepDeg` (5°),

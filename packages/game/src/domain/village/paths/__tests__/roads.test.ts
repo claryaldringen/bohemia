@@ -338,7 +338,11 @@ describe('strom u cesty jako překážka stavby', () => {
     const part = later.parts.find((p) => p.cell?.x === 9 && p.cell.y === 3)!;
     expect(part.state).not.toBe('founding');
     expect(later.clearedObstacles!.map((c) => c.id)).toContain(tree.id);
-    expect(obstacleChangesAt(later, later.lastDay).added ?? []).toEqual([]);
+    // strom pole se mezi přidanými překážkami nevrátí (keř na místě nové cesty k okraji pole je jiná
+    // překážka – building-paths.md, Martin 5. 12. 2026)
+    const added = obstacleChangesAt(later, later.lastDay).added ?? [];
+    expect(added.map((o) => o.id)).not.toContain(tree.id);
+    expect(added.every((o) => o.kind === 'shrub')).toBe(true);
     // kláda na hromadě (jiné stromy na poli nejsou, nic jiného se nestaví, hnije jen trochu)
     expect(s.woodLogs ?? 0).toBe(0);
     expect(later.woodLogs).toBeGreaterThan(0.99);

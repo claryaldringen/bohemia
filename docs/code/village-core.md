@@ -1181,6 +1181,7 @@ založení (`foundVillage` / `foundedState`), převod ji doplní jen starším v
 | `contagion` – `withContagion`                         | kopie seedu nákaz a políčka mapy (plán nákaz, bod 2)         | ano (při každém)   | mapa z úložiště          | ne (`foundedVillageState`)   | načtení |
 | `building-paths` – `withBuildingPaths`                | cesty ke stavbám: pryč vyšlapanost, klíče cest u vchodů      | ano (`settledDay`) | krajina                  | ne                           | načtení |
 | `village-places` – `withVillagePlaces`                | místo pro vodu a lesní místo, klíče cest k místům a jamám    | ano (`places`)     | krajina, překážky        | ne (`placesDay`)             | načtení |
+| `field-roads` – `withFieldRoads`                      | `roadDone` celkům s prací, klíč cesty k vzdálenému celku     | ano (`roadDone`)   | krajina, překážky        | ne (`fieldRoadsDay`)         | načtení |
 
 „Zakládá novou ves“ = jedná na právě založené vsi; v závorce, kde tu část nová ves dostane při
 založení. „Při každém“ = bez příznaku, hlídá podmínku při každém průchodu (levné).

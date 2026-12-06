@@ -297,6 +297,9 @@ function withField(): VillageState {
   // ves už má místo pro vodu a lesní místo s cestami (building-paths.md – Martin 5. 12. 2026) – jinak
   // je založí první den a mapa tras se změní 1. dne dalšího měsíce
   placesDay(out, DAY, LANDSCAPE, null);
+  // pole už je posouzené (cesta k okraji vzdáleného pole – building-paths.md, Martin 5. 12. 2026) –
+  // jinak by k němu prvním dnem zakládání vznikla cesta a mapa tras se změnila 1. dne dalšího měsíce
+  for (const f of out.fields) f.roadDone = true;
   return out;
 }
 

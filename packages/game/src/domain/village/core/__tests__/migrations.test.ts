@@ -389,8 +389,8 @@ describe('zastávky kupců (`merchant-stops` – markets.md, Rozhodnutí plánu 
   /** Ves po všech ostatních převodech, bez zastávek. */
   const loaded = (): VillageState => migrateVillage(founded(), load);
 
-  it('za ním jen kurz mince `coin-rate`, lužní les `oak-forest`, novinky `discoveries`, kupci z karavan `merchant-caravans` a seed nákaz `contagion` (jen při načtení), zavření tlačítkem `button-closure`, cesty ke stavbám `building-paths` a místa s cestou `village-places` (jen při načtení)', () => {
-    expect(VILLAGE_MIGRATIONS.slice(-8).map((m) => m.id)).toEqual([
+  it('za ním jen kurz mince `coin-rate`, lužní les `oak-forest`, novinky `discoveries`, kupci z karavan `merchant-caravans` a seed nákaz `contagion` (jen při načtení), zavření tlačítkem `button-closure`, cesty ke stavbám `building-paths`, místa s cestou `village-places` a cesty k polím `field-roads` (jen při načtení)', () => {
+    expect(VILLAGE_MIGRATIONS.slice(-9).map((m) => m.id)).toEqual([
       'coin-rate',
       'oak-forest',
       'discoveries',
@@ -399,13 +399,15 @@ describe('zastávky kupců (`merchant-stops` – markets.md, Rozhodnutí plánu 
       'button-closure',
       'building-paths',
       'village-places',
+      'field-roads',
     ]);
-    expect(VILLAGE_MIGRATIONS.at(-4)).toMatchObject({ since: '2026-12-04', loadOnly: true });
-    expect(VILLAGE_MIGRATIONS.at(-3)).toMatchObject({ since: '2026-12-05' });
-    expect(VILLAGE_MIGRATIONS.at(-3)!.loadOnly).toBeFalsy();
+    expect(VILLAGE_MIGRATIONS.at(-5)).toMatchObject({ since: '2026-12-04', loadOnly: true });
+    expect(VILLAGE_MIGRATIONS.at(-4)).toMatchObject({ since: '2026-12-05' });
+    expect(VILLAGE_MIGRATIONS.at(-4)!.loadOnly).toBeFalsy();
+    expect(VILLAGE_MIGRATIONS.at(-3)).toMatchObject({ since: '2026-12-05', loadOnly: true });
     expect(VILLAGE_MIGRATIONS.at(-2)).toMatchObject({ since: '2026-12-05', loadOnly: true });
     expect(VILLAGE_MIGRATIONS.at(-1)).toMatchObject({ since: '2026-12-05', loadOnly: true });
-    const last = VILLAGE_MIGRATIONS.at(-9)!;
+    const last = VILLAGE_MIGRATIONS.at(-10)!;
     expect(last).toMatchObject({ id: 'merchant-stops', since: '2026-11-25', loadOnly: true });
     const s = loaded();
     expect(migrateVillage(s, advance)).toBe(s);

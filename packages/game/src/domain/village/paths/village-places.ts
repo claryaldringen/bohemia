@@ -44,7 +44,7 @@ export interface PlaceLeg {
  * Poslední kus z buněk `cells` (cíl z víc buněk): buňka s nejmenší cenou mapy (remíza nižší
  * index) a buňky po `toward` až k síti. Nedosažitelný null.
  */
-function legOf(map: LastLegMap, cells: Iterable<number>): PlaceLeg | null {
+export function legOf(map: LastLegMap, cells: Iterable<number>): PlaceLeg | null {
   const { grid, cost, toward } = map;
   let from = -1;
   for (const c of cells) {
@@ -119,13 +119,14 @@ function placesKeyOf(state: VillageState): string {
   return `${state.walkLayoutKey ?? ''}|${dug.join(',')}`;
 }
 
-/** Ves má stojící stavbu (místa bez stavění se nepočítají). */
+/** Ves má stojící stavbu (místa bez stavění, pole, sady a vinice se nepočítají). */
 function hasStandingBuilding(state: VillageState): boolean {
-  return standingBuildingKeys({ ...state, places: [] }).size > 0;
+  const without = { ...state, places: [], fields: [], orchards: [], vineyards: [] };
+  return standingBuildingKeys(without).size > 0;
 }
 
 /** Živé cesty sítě (ne opuštěné, aspoň dva body). */
-function liveRoads(state: VillageState): Road[] {
+export function liveRoads(state: VillageState): Road[] {
   return (state.roads?.roads ?? []).filter((r) => !r.abandoned && r.points.length >= 2);
 }
 
@@ -133,7 +134,7 @@ function liveRoads(state: VillageState): Road[] {
  * Síť pro poslední kusy: buňky živých cest; ves bez cesty – buňky kolem vchodů stojících staveb
  * (Otázka 2 plánu – „dokud žádná není, na vchod nejbližší stojící stavby“; místa se nepočítají).
  */
-function networkOf(
+export function networkOf(
   grid: Grid,
   live: readonly Road[],
   buildings: readonly BuildingEntrance[],
@@ -161,11 +162,34 @@ function placeRoad(
   const grid = map.grid;
   const leg = legOf(map, cellsAround(grid, place));
   if (!leg) return null;
-  const points: RoadPoint[] = [{ x: place.x, z: place.z }];
+  const at = { x: place.x, z: place.z };
+  return legRoad(state, day, landscape, obstacles, grid, at, leg, buildings, live, place.key);
+}
+
+/**
+ * Vyšlapaná cesta po posledním kusu `leg` (mutuje): od bodu `start` (bez něj od první buňky kusu)
+ * po středech buněk kusu k síti, napojená do `ATTACH_M` (rozdělí cestu sítě), rovnou s klíčem
+ * `to` – nic se nestaví, cesta je plná od prvního dne. `live` false – ves bez cesty: kus končí
+ * u vchodů stojících staveb (`buildings`) a cesta vede k vchodu nejbližší z nich, která ji drží
+ * taky (`from`). Kratší než `ROAD_ACCESS.minM` – null.
+ */
+export function legRoad(
+  state: VillageState,
+  day: number,
+  landscape: Landscape,
+  obstacles: ObstacleLayer | null,
+  grid: Grid,
+  start: RoadPoint | null,
+  leg: PlaceLeg,
+  buildings: readonly BuildingEntrance[],
+  live: boolean,
+  to: string,
+): Road | null {
+  const points: RoadPoint[] = start ? [start] : [];
   for (const c of leg.cells) {
     const p = { x: cellX(grid, c), z: cellZ(grid, c) };
-    const last = points[points.length - 1]!;
-    if (p.x !== last.x || p.z !== last.z) points.push(p);
+    const last = points[points.length - 1];
+    if (!last || p.x !== last.x || p.z !== last.z) points.push(p);
   }
   const end = live ? null : nearestEntrance(buildings, points[points.length - 1]!);
   if (end) points.push({ x: end.x, z: end.z });
@@ -181,7 +205,7 @@ function placeRoad(
     ROAD_ACCESS.minM,
   );
   if (!road) return null;
-  road.to = place.key;
+  road.to = to;
   if (end) road.from = end.key;
   return road;
 }
@@ -263,7 +287,7 @@ export function placesDay(
 }
 
 /** Klíč místa bez stavění (`water:`, `forest:`, `ore:`, `clay:`). */
-function isPlaceKey(key: string): boolean {
+export function isPlaceKey(key: string): boolean {
   return /^(water|forest|ore|clay):/.test(key);
 }
 

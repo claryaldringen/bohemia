@@ -503,6 +503,15 @@ tools)` = s hromadou `pileSowsKg` (osivo, které ves ještě zaseje: `sowingHaPe
   s navazujícím polem. **Stará navazující pole** (založená samostatně dřív) sloučí při načtení
   vsi `withMergedFields` v `updateVillage` (souvislé skupiny stranou do nejmenšího id, pole
   z obrysu ne; Martin) – stejným `mergeFields`, bez příznaku „převedeno“ (idempotentní a levné).
+  Sloučené pole předá `into` příznak `roadDone` a klíč cesty k okraji (`field:<id>`).
+
+- **Cesta k okraji vzdáleného pole** (building-paths.md – Rozhodnutí Martina, 5. 12. 2026: „Pokud
+  bude pole, sad či vinice dál od vsi, ať vede cesta k nejbližšímu okraji takového pole“; „ano,
+  50 m“): prvním dnem zakládání pole (sad a vinice prvním dnem výsadby – stavba s `done > 0`)
+  `fieldRoadsDay` posoudí celek jednou (`Field.roadDone`, `Orchard.roadDone`,
+  `Vineyard.roadDone`) – je-li poslední kus od sítě cest k nejbližšímu okraji delší než
+  `FIELD_ROAD.minM`, vyšlape se po něm plná cesta s klíčem celku; zrušením pole zaroste.
+  Podrobnosti `docs/code/village-roads.md` – Cesta k okraji vzdáleného pole, sadu a vinice.
 
 - **Zarůstání přílohu** (fields.md – Zarůstání, Les vsi; Martin 18. 10. 2026: „Ano udělej to
   tak“ – nepasený a nesečený příloh zarůstá, les z pole vypadne; čísla návrh Clauda podle rešerše

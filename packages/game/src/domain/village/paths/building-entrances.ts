@@ -102,15 +102,43 @@ export function villagePlacePoints(
 }
 
 /**
+ * Klíče polí, sadů a vinic s cestou k okraji (building-paths.md – Rozhodnutí Martina, 5. 12. 2026:
+ * „Pokud bude pole, sad či vinice dál od vsi, ať vede cesta k nejbližšímu okraji takového pole“):
+ * celek s příznakem `roadDone` (`field:<id>`, `orchard:<id>`, `vineyard:<id>`), pole jen s aspoň
+ * jedním dílem – zrušené založení nebo pole, ze kterého všechny díly vypadly, klíč nemá a jeho cesta
+ * zarůstá (Pravidlo 3). Pořadí: pole, sady, vinice.
+ */
+export function fieldRoadKeys(
+  state: Pick<VillageState, 'fields' | 'parts' | 'orchards' | 'vineyards'>,
+): string[] {
+  const withParts = new Set(state.parts.map((p) => p.fieldId));
+  const out: string[] = [];
+  for (const f of state.fields) if (f.roadDone && withParts.has(f.id)) out.push(`field:${f.id}`);
+  for (const o of state.orchards ?? []) if (o.roadDone) out.push(`orchard:${o.id}`);
+  for (const v of state.vineyards ?? []) if (v.roadDone) out.push(`vineyard:${v.id}`);
+  return out;
+}
+
+/**
  * Klíče hotových stojících staveb (building-paths.md – Pravidlo 3: „Cesta zůstává, dokud stojí
  * stavba, ke které vede.“): obydlí (i dílny a dvorec), hřbitovy, ohrady, humna a posvátné stavby,
  * které stav drží – spadlé a zbořené ve stavu nejsou; rozestavěné drží cestu `Road.siteId`. Navíc
- * místa bez stavění (`villagePlacePoints` – místo pro vodu, lesní místo, rudiště, hliniště).
+ * místa bez stavění (`villagePlacePoints` – místo pro vodu, lesní místo, rudiště, hliniště)
+ * a pole, sady a vinice s cestou k okraji (`fieldRoadKeys`).
  */
 export function standingBuildingKeys(
   state: Pick<
     VillageState,
-    'dwellings' | 'cemeteries' | 'pens' | 'threshingFloors' | 'sacredBuildings' | 'places'
+    | 'dwellings'
+    | 'cemeteries'
+    | 'pens'
+    | 'threshingFloors'
+    | 'sacredBuildings'
+    | 'places'
+    | 'fields'
+    | 'parts'
+    | 'orchards'
+    | 'vineyards'
   >,
 ): Set<string> {
   const keys = new Set<string>();
@@ -122,5 +150,6 @@ export function standingBuildingKeys(
   }
   for (const b of state.sacredBuildings ?? []) keys.add(`${b.kind}:${b.id}`);
   for (const p of villagePlacePoints(state)) keys.add(p.key);
+  for (const k of fieldRoadKeys(state)) keys.add(k);
   return keys;
 }

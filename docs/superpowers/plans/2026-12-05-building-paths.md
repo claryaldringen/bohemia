@@ -486,13 +486,15 @@ Martin 5. 12. 2026: „Pokud bude pole, sad či vinice dál od vsi, ať vede ces
   - Zrušení pole, sadu či vinice → klíč zmizí → cesta zarůstá (pravidlo 3).
   - `withFieldRoads(state, landscape)` + položka `{ id: 'field-roads', … }`: celky s `roadDone`; živá cesta končící do `ROAD_ANCHORS.goalM` od buňky celku dostane jeho klíč (pravidlo 5 – novou cestu nedostaví).
 
-- [ ] **Step 1: Napiš padající testy** – `pole 300 m od vsi dostane cestu k nejbližšímu okraji prvním dnem zakládání`, `pole za humny (poslední kus ≤ 50 m) cestu nedostane`, `zrušené pole – cesta zarůstá`, `převod – cesta k vzdálenému poli dostane klíč`, `vcelku i po kouscích`.
-- [ ] **Step 2:** `npx vitest run packages/game/src/domain/village/paths/__tests__/field-roads.test.ts` – FAIL.
-- [ ] **Step 3: Implementuj.**
-- [ ] **Step 4:** testy – PASS; `npm run test` (`| tail -20`).
-- [ ] **Step 5: Zlaté otisky** – řádek „cesta k okraji vzdáleného pole (building-paths.md – Martin 5. 12. 2026, Otázka 5)“; `npm run test:slow`.
-- [ ] **Step 6: Docs** – `docs/code/village-roads.md`, `docs/code/village-fields.md` (zakládání pole – cesta k okraji).
-- [ ] **Step 7: Commit** `feat(game): cesta k okraji vzdáleného pole, sadu a vinice`.
+- [x] **Step 1: Napiš padající testy** – `pole 300 m od vsi dostane cestu k nejbližšímu okraji prvním dnem zakládání`, `pole za humny (poslední kus ≤ 50 m) cestu nedostane`, `zrušené pole – cesta zarůstá`, `převod – cesta k vzdálenému poli dostane klíč`, `vcelku i po kouscích`.
+- [x] **Step 2:** `npx vitest run packages/game/src/domain/village/paths/__tests__/field-roads.test.ts` – FAIL.
+- [x] **Step 3: Implementuj.**
+- [x] **Step 4:** testy – PASS; `npm run test` (`| tail -20`).
+- [x] **Step 5: Zlaté otisky** – řádek „cesta k okraji vzdáleného pole (building-paths.md – Martin 5. 12. 2026, Otázka 5)“; `npm run test:slow`.
+- [x] **Step 6: Docs** – `docs/code/village-roads.md`, `docs/code/village-fields.md` (zakládání pole – cesta k okraji).
+- [x] **Step 7: Commit** `feat(game): cesta k okraji vzdáleného pole, sadu a vinice`.
+
+> **Hotovo 6. 12. 2026 – odchylky:** první den práce se pozná podle stavby celku (`field` / `orchard` / `vineyard` s `done > 0`, jako `siteRoadsDay`), ne podle dílů – pole a sady hotové už ve fixturách tak cestu nedostanou; `fieldRoadsDay` běží hned po `siteRoadsDay` (před `finishConstructions` – i pole založené za den). Buňky celku `squareCellsOf` (uvnitř i na hraně), poslední kus `legOf` z `village-places.ts` (ne `lastLegOf` – ves bez cesty nemá osy; síť je pak z vchodů stojících staveb jako u míst, cesta k vchodu nejbližší stavby s `from`); sdílené `legRoad`, `liveRoads`, `networkOf`, `isPlaceKey` z `village-places.ts` exportované (`placeRoad` volá `legRoad` – chování míst beze změny). Klíč `field:<id>` drží jen pole s aspoň jedním dílem (`fieldRoadKeys`) – zrušené založení maže díly `founding`, objekt pole zůstává. Navíc `mergeFields` předá `roadDone` a klíč cesty slučovanému poli `into` (jinak by cesta k sloučenému vzdálenému poli zarostla). Převod `field-roads` (jen při načtení, s krajinou a překážkami): `roadDone` celkům s prací (díl ne `founding` nebo s `foundingDone`, čtverec sázený či vysazený); klíč dostane jen cesta ke celku, který je i bez ní dál než `FIELD_ROAD.minM` od sítě (návrh Clauda – stará cesta k poli za humny zarůstá); idempotence bez příznaku – každý celek s prací má po převodu i po každém dni `roadDone`. Testy fixtur, které zakládají pole a pak čekají beze změny mapy (`routes`, `paths-walking`), mají pole posouzené předem (`roadDone`); `roads.test` (strom pole) připouští keř na místě nové cesty k poli. Plán chtěl pole 300 m od vsi – krajina testů má 300 m, test bere 115 m. Převod na 7 vsích testovacího světa (výpisy 5. 12. – Cestice, Meandr, Niva, Poříčí, Průsmyk, Soutok, Suchdol): `roadDone` všem polím a sadům, klíč celku dostalo 13 stávajících cest (Cestice 3, Meandr 4, Poříčí 3, Průsmyk 2, Suchdol 1, Niva a Soutok 0); za rok dopočtu 2 nové cesty k nově zakládaným polím (Cestice 231 m, Průsmyk 189 m), k sadům žádná, vinice vsi nemají. Zlaté otisky 59104b1c2514f4c8 / 7c1bfeb24c5d18f3 / f3650d288259347c → 33116009fe20d2a1 / cd6dd6cc208a88fa / d1122110d1017bb6.
 
 ### Task 11: Vzdálenosti práce ze sítě cest
 
