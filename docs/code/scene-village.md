@@ -1363,7 +1363,12 @@ Karavany kupců – svět) jde po zemské stezce přes mapu vsi, i když ve vsi 
   mapa a ves) – karavany i cesty mezi vsemi (níž).
 - **Scéna** (`scene/travellers.ts`, bez Babylonu): `sceneTravellers` – osa stezky
   `travelMapPath(landscape, cell, prev, next)` (mezi dvěma mapami `caravanMapPath` – stejná
-  funkce jako server; `LandscapeScene` ji přepočte s novou krajinou) a místo zastávky `stopS` (`merchantStopS` – vrchol osy nejblíž bodu
+  funkce jako server; `LandscapeScene` ji přepočte s novou krajinou) a místo zastávky `stopS` – s dnem ve vsi (`stayMs`) a brankou dvorce `merchantVisitPath`
+  (markets.md – Dálkové karavany, Den ve vsi; Martin 6. 12. 2026: „Asi ano“): osa
+  `travelMapPath(…, prev, gate)` + `travelMapPath(…, gate, next)` (jako noha cesty mezi vsemi, která
+  ve vsi končí a pak z ní vychází), `stopS` = délka cesty k brance – čelo stojí u branky, vozy za
+  ním; čas na mapě beze změny (server – fakta vsi, ne osa scény), delší osa se rozloží do téhož
+  okna (návrh Clauda); jinak (`merchantStopS` – ves bez dvorce: vrchol osy nejblíž bodu
   obejití vsi, kde se potkávají úseky stezky kostry `landscapeTrailLines`; prémiová stezka a mapa
   bez krajiny v půli osy – návrh Clauda). Karavana jede **s vozy** (markets.md – Dálkové karavany, Martin 4. 12. 2026: „Vozy“): zvířata `CARAVANS.animals` jsou spřežení volů, jeden vůz na spřežení
   (`OXEN.teamSize` – `MERCHANT_CARTS` = 4 čtyřkoláky), u každého vozka (kreslí ho vůz) a vlevo
@@ -1377,7 +1382,7 @@ Karavany kupců – svět) jde po zemské stezce přes mapu vsi, i když ve vsi 
   ≈ 6 m/s) nezrychlují, klip chůze pomocníků nejvýš × 2 jako u výpravy (journey-riders.ts). Bez popisků; klik
   vybere celou karavanu (Klik na karavanu níž).
 - **Klik na karavanu** (markets.md – Dálkové karavany, Panel karavany): `pickTraveller(list, nowMs,
-  x, y, project, groundHeight)` (travellers.ts) – pomocníci, lidé a dobytek z `travellerFigures`
+x, y, project, groundHeight)` (travellers.ts) – pomocníci, lidé a dobytek z `travellerFigures`
   a vozy po ose (jho, střed a konec korby `k × CARAVAN_GAP_M.cart` za čelem) jako úsečka od země
   nahoru; bližší průmět do `TRAVELLER_PICK_PX` vyhraje → `SceneWarView.travellerHit` →
   `ScenePointer` (`caravanTarget`: blíž než člověk vsi a spřežení či vůz) → výběr

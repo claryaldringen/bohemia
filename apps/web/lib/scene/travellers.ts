@@ -151,7 +151,12 @@ export function sceneTravellers(
     if (drawnByOwn(t, own)) continue;
     const column = columnOf(t);
     if (!column) continue;
-    const path = travelMapPath(landscape, cell, t.prev ?? home, t.next ?? home);
+    // kupci s dnem ve vsi zajedou k brance dvorce (markets.md – Dálkové karavany, Den ve vsi)
+    const visit =
+      t.kind === 'caravan' && t.stayMs !== undefined && gate !== null && t.prev && t.next
+        ? merchantVisitPath(landscape, cell, t.prev, t.next, gate)
+        : null;
+    const path = visit?.path ?? travelMapPath(landscape, cell, t.prev ?? home, t.next ?? home);
     out.push({
       key: t.key,
       kind: t.kind,
@@ -160,7 +165,9 @@ export function sceneTravellers(
       waiting: t.waiting,
       ...(t.stayMs !== undefined ? { stayMs: t.stayMs } : {}),
       path,
-      stopS: t.kind === 'caravan' ? merchantStopS(landscape, path) : lengths(path).total / 2,
+      stopS:
+        visit?.stopS ??
+        (t.kind === 'caravan' ? merchantStopS(landscape, path) : lengths(path).total / 2),
       column,
     });
   }
@@ -168,7 +175,26 @@ export function sceneTravellers(
 }
 
 /**
- * Kde na ose `path` karavana stojí den ve vsi (návrh Clauda): na stezce kostry u vsi – vrchol osy
+ * Osa karavany kupců s dnem ve vsi, jejíž ves má dvorec (markets.md – Dálkové karavany, Den ve vsi;
+ * Martin 6. 12. 2026 – „Asi ano“): od strany předchozí mapy po stezce a odbočkou k brance dvorce
+ * `gate` (`travelMapPath` – jako noha cesty mezi vsemi, která ve vsi končí), u branky stojí čelem
+ * (`stopS` – délka cesty k ní) a pak od branky zpět na stezku a dál ke straně další mapy (jako noha,
+ * která ze vsi vychází). Čas na mapě se nemění – delší osa se rozloží do téhož okna.
+ */
+export function merchantVisitPath(
+  landscape: Landscape | null,
+  cell: GridCell,
+  prev: GridCell,
+  next: GridCell,
+  gate: Pos,
+): { path: Pos[]; stopS: number } {
+  const there = travelMapPath(landscape, cell, prev, gate);
+  const away = travelMapPath(landscape, cell, gate, next);
+  return { path: [...there, ...away.slice(1)], stopS: lengths(there).total };
+}
+
+/**
+ * Kde na ose `path` karavana stojí den ve vsi bez dvorce (návrh Clauda): na stezce kostry u vsi – vrchol osy
  * nejblíž bodu obejití vsi, kde se úseky stezky kostry potkávají (konec úseku
  * `landscapeTrailLines`); prémiová stezka od kraje ke kraji a mapa bez krajiny v půli délky osy.
  */

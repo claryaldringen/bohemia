@@ -436,7 +436,14 @@ dál podle pravidel níž.
 - **Den ve vsi** (Martin 5. 12. 2026: „Karavana je obchodní výprava jako každá jiná, měla by tedy
   jet stejným tempem a ve vsi se den zdržet“): karavana, která ve vsi zastaví (tržní den), pokračuje
   v cestě až druhý den – zdrží se tam den (`CARAVANS.stopDays` = 1). Tempo jako obchodní
-  výprava vsi (Tempo výprav níž).
+  výprava vsi (Tempo výprav níž). **Den stojí u branky dvorce** (Martin 6. 12. 2026: „tak mám
+  pocit, že karavana v Cesticích stojí na křižovatce místo aby dojela do vsi.“; k návrhu „Ze stezky
+  by sjeli po cestě ke vsi, den by stáli u branky (dvorce vojvody, odkud vyrážejí i výpravy vsi)
+  a druhý den by se po téže cestě vrátili na stezku.“ – „Asi ano“): na mapě vsi se zastávkou sjede
+  karavana ze stezky k brance dvorce, den tam stojí čelem u branky s vozy za sebou a pak se vrátí
+  na stezku a jede dál. Ves bez dvorce – stojí na stezce u vsi jako dřív. Čas na mapě se nemění
+  (server ho bere z faktů vsi – typická délka stezky × poměr, ne z osy ve scéně): delší dráhu
+  k brance a zpět scéna rozloží do téhož okna (návrh Clauda).
 - **Tempo výprav** (Martin 5. 12. 2026: „zpomal je na tempo výprav“ – na otázku, zda karavany
   a obchodní výpravy zpomalit na tempo výpravy, kterou hráč posílá po mapě): karavana jede mapou
   tempem pochodu výpravy ([výjezd vojvody](lord-control.md) – Pohyb; po stezce rychleji jako

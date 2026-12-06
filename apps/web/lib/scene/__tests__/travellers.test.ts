@@ -105,8 +105,9 @@ describe('karavany kupců ve scéně – vzhled jako dřív', () => {
   });
 
   it('den ve vsi: čelo dojede k zastávce, stojí `stayMs` a zbytek osy dojede v čase, co zbývá', () => {
-    // bez krajiny zastávka v půli osy; 100 s na mapě, z toho 40 s ve vsi – jede 60 s
-    const stay = scene({ stayMs: 40_000 });
+    // bez krajiny a bez branky (ves bez dvorce) zastávka v půli osy; 100 s na mapě, z toho 40 s
+    // ve vsi – jede 60 s
+    const stay = sceneTravellers([{ ...base, stayMs: 40_000 }], null, CELL, null, NONE)[0]!;
     expect(stay.stopS).toBeCloseTo(960);
     const at = (now: number): { s: number; speed: number } =>
       travellerHead(stay, 1920, now, stay.stopS);
@@ -119,6 +120,35 @@ describe('karavany kupců ve scéně – vzhled jako dřív', () => {
     expect(out.moving).toBe(false);
     expect(out.figures.every((f) => f.clip === 'idle')).toBe(true);
     expect(travellerCartPlans([stay]).every((p) => p.at(1_050_000).speed === 0)).toBe(true);
+  });
+});
+
+describe('kupci ve vsi zajedou k brance dvorce (markets.md – Dálkové karavany, Den ve vsi)', () => {
+  const gate = { x: 120, z: 300 };
+  const visit = (): SceneTraveller =>
+    sceneTravellers([{ ...base, stayMs: 40_000 }], null, CELL, gate, NONE)[0]!;
+
+  it('ze strany k brance, den stojí čelem u branky a vozy za ním, pak zpět a dál k další mapě', () => {
+    const t = visit();
+    const toGate = Math.hypot(960 + 120, 300);
+    expect(t.stopS).toBeCloseTo(toGate);
+    expect(t.path[0]).toEqual({ x: -960, z: 0 });
+    expect(t.path.at(-1)).toEqual({ x: 960, z: 0 });
+    expect(t.path).toContainEqual(gate);
+    const total = toGate + Math.hypot(960 - 120, 300);
+    // 100 s na mapě, 40 s u branky: dojede za 60 s × podíl cesty k brance
+    expect(travellerHead(t, total, 1_050_000, t.stopS)).toEqual({ s: t.stopS, speed: 0 });
+    const out = travellerFigures([t], 1_050_000);
+    expect(out.moving).toBe(false);
+    // vozy stojí za čelem na cestě k brance (západně od ní)
+    expect(out.figures.every((f) => f.x < gate.x)).toBe(true);
+    expect(travellerHead(t, total, 1_099_000, t.stopS).s).toBeGreaterThan(t.stopS);
+  });
+
+  it('bez zastávky projede po stezce jako dřív, k brance nezajede', () => {
+    const t = sceneTravellers([base], null, CELL, gate, NONE)[0]!;
+    expect(t.path).not.toContainEqual(gate);
+    expect(t.stopS).toBeCloseTo(960);
   });
 });
 
