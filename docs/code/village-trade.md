@@ -369,18 +369,33 @@ ves>:<id výpravy>`, `stayDays`, `travelDays`, zboží `goods` – koně i tady 
   čísla `MARKET.dayTripCells`, `daysPerCell`, `minStayDays`). Výprava domovské vsi je druh karavany
   (`TradeExpedition.kind = 'market'`, `trailId` −1, `destination` { `cells`, `firstStep` },
   `market` – `MarketTrip`: klíč, hostitel, seznam, pobyt, dny cesty, `arriveDay`, `returnDay`
-  a `oxen?` – voli pro koupené vozy).
-  - **Dny:** `marketTravelDays(cells)` = max(0, políčka − `dayTripCells`) × `daysPerCell` – ves
-    na sousední mapě ráno tam a večer zpět (Martin 22. 11. 2026), každá další mapa den tam a den
-    zpět. Výprava vyrazí ráno dne po odeslání (`departDay` = dnešek + 1 – dnešek vsi je spočtený),
-    `arriveDay` = `departDay` + cesta, tržní dny `arriveDay` … `arriveDay` + pobyt − 1,
-    `returnDay` = `arriveDay` + pobyt + cesta je první den doma.
+  a `oxen?` – voli pro koupené vozy; `homeMilli?` – tisíciny dne na domovské mapě jedním směrem
+  v den odjezdu, pro scénu – chybí u výprav uložených před tempem výprav).
+  - **Dny** (travel.md – Pravidla 1; plán 2026-12-05-travel-tempo – Úloha 2; „ráno tam, večer
+    zpět“ k sousedovi skončilo – Martin 5. 12. 2026: „ano“): tempem výprav po úsecích map –
+    `marketTargetStages(state, target)` = `homeTravelStages` (world.md – Tempo cest mezi vsemi):
+    domovská mapa ze stezky vsi, `target.cells` dalších map z `MarketTarget.crossings` (index 0 =
+    první mapa za domovem, poslední hostitel; chybí = typická mapa `TRAVEL_MAP_MILLI_DAYS`);
+    vstup kontroly `MarketTripCheck.stages`. Dny cesty = `travelLegDays` nohy (nahoru na celé dny,
+    nejméně 1) – k sousedovi přes typické mapy 2 × 2,584 dne → 6 dní tam a 6 zpět, o mapu dál 11. Výsledek kontroly nese `homeMilli` (`stages[0]`) a po zemi `legs` { `there`, `back` }
+    (`TravelLeg` s objížďkami a čekáním; zpět úseky pozpátku). Výprava vyrazí ráno dne po odeslání
+    (`departDay` = dnešek + 1 – dnešek vsi je spočtený), `arriveDay` = `departDay` + cesta, tržní
+    dny `arriveDay` … `arriveDay` + pobyt − 1, `returnDay` = `arriveDay` + pobyt + cesta zpět je
+    první den doma. Cíle z okolí (`nearbyTarget`) nesou `crossings` z `NearbyVillage.crossing`
+    (`nearbyLeg`; fakta map dodá Úloha 3 plánu). Přehled trhu (`MarketVillage.stages`,
+    `travelDays`) zatím bez přejezdů map za domovem; náhled ve webu předá `stages` kontrole jádra.
+  - **Posel** (`messengerDays(cells)` – dosavadní vzorec max(0, políčka − `dayTripCells`) ×
+    `daysPerCell`, k sousedovi týž den): dotaz na kováře (`smith-ask`), dotaz na partnera
+    (`kin-ask`) a zpráva o hotové zakázce (`order-ready`) – zda i posel půjde tempem výprav,
+    rozhodne Martin (plán 2026-12-05-travel-tempo – Otázka 2).
   - **Za povodně** (plán mostů, mýta a karavan – Úloha 18; Martin 4. 12. 2026 na „výprava na trh
     (i zásilka) u zatopené řeky počká, až voda opadne (nejvýš 3 dny), jinou cestu nehledá, přes most
     projde“: „Ano“): `MarketTarget.fords` – brody řek kostry na mapách mezi domovem a hostitelem
     (`routeFloodFords` v `application/nearby.ts` při odeslání hráčem, `world/route-floods.ts` –
     `routeRiverSteps`); kontrola (`checkMarketTrip`, vstup `fords`) po zemi přičte čekání
-    `tripFloodWaits` – tam do `travelDays`, zpět do `backDays` (na výpravě po zemi jen, když se
+    `legFloodWaits` v den průchodu mapou s brodem (výprava dojde doprostřed té mapy – po úsecích,
+    objížďkách a čekání před ní; za povodně čeká na kraji mapy) – tam od `departDay`, zpět od konce
+    pobytu – do `travelDays`, zpět do `backDays` (na výpravě po zemi jen, když se
     liší od cesty tam; hostitel výsledek pošle za `travelDays` příjezdu = `backDays`). Člun brod
     nepřechází. Domovská mapa a mapa hostitele se nepočítají (brody ve vsi zavírá ves sama), takže
     výpravy vesničanů, správce a kováře na sousední mapy nečekají nikdy (návrh Clauda). Přehled
@@ -395,9 +410,11 @@ ves>:<id výpravy>`, `stayDays`, `travelDays`, zboží `goods` – koně i tady 
     Kontrola (`checkMarketTrip`, vstupy `patrols` a `coins` – `planMarketTrip` dá mince vsi) po
     nosičích rozhodne `routeTolls`: vlastní hlídka bez průchodu → „Hlídka na cestě výpravu
     nepustí.“ (`PATROL_BLOCKED_REASON`); mýto na domovské či cílové mapě nad mince mimo `give` →
-    „Na mýto na cestě ves nemá.“ (`PATROL_TOLL_REASON`); mapu mezi nimi s mýtem dražším než den
-    cesty lidí výpravy (`tripDayCoins` – kovář sám jeden) objede – `MARKET.daysPerCell` dní navíc
-    do `travelDays` / `backDays` (před čekáním u brodu). Výsledek `tollCoins` a `tollPaid` (komu
+    „Na mýto na cestě ves nemá.“ (`PATROL_TOLL_REASON`); mapu mezi nimi s mýtem dražším než
+    přejezd mapy lidí výpravy (`tripDayCoins` – kovář sám jeden – × `TRAVEL_MAP_MILLI_DAYS` ÷ 1000)
+    objede – přejezd mapy navíc (`RouteTolls.detourMaps` → `TravelLeg.detours`, zpět index
+    `stages.length − 1 − i`) v `travelDays` / `backDays`; brod za objetou mapou se přechází až po
+    objížďce. Člunem objetá mapa přidá ⌈přejezdy ÷ 1000⌉ dní. Výsledek `tollCoins` a `tollPaid` (komu
     kolik, tam i zpět jednou); `departPlanned` je zaplatí (`payRouteTolls`): mince ubudou vsi
     a do odchozí schránky jde `toll-paid` vsi každé hlídky na `departDay` (`ref`
     `toll:<klíč výpravy>:<hlídka>`), use-case ji hned doručí. Výpravy vesničanů, správce, kováře
@@ -413,16 +430,19 @@ ves>:<id výpravy>`, `stayDays`, `travelDays`, zboží `goods` – koně i tady 
     aspoň 1; zvolí počet vozů s nejméně lidmi (při shodě méně vozů).
   - **Člunem** (boats.md – Vozí všechno, co vůz; plán Monoxyly a molo – Úloha 10a, Rozhodnutí
     plánu, body 4 a 6): `marketTransport(give, wants, carts, trip)` – jediná volba dopravy (kontrola
-    výpravy i vesničané). Po zemi = `marketCrew` a `marketTravelDays` tam i zpět. Člunem jede **celá
+    výpravy i vesničané; `TransportTrip.stages`). Po zemi = `marketCrew` a `travelLegDays` úseků tam
+    i zpět. Člunem jede **celá
     výprava** (návrh Clauda): `boatCrew` – kg zboží, klády i kámen po kg na čluny po
     `BOATS.loadKg`, nejméně člunů pro cestu tam i zpět, aspoň jeden, `BOATS.crew` lidí na člun;
     dobytek, koně, lidé na prodej a vozy (táhnou je voli) do člunu nejdou – výprava s nimi jde po
     zemi. Člun jen s čluny doma (`tradeHomeBoats` – ves s molem v provozu, bez člunů na jiné
     výpravě), s cílem na řece (`MarketTarget.river` – `riverPath` po proudu / proti proudu), posádkou
     nejvýš volní dospělí, návratem nejpozději jako po zemi a menší prací (lidé × dny cesty
-    a pobytu; při shodě po zemi). Dny: `boatTravelDays(river)` – za každým směrem `ceil(max(0,
-políčka řeky − dayTripCells) × daysPerCell × TEAM_TRAVEL.speedMps ÷ rychlost)` (sousední mapa
-    i po řece ráno tam a večer zpět; k cíli po proudu tam `BOATS.downMps`, zpět `upMps`). Výsledek
+    a pobytu; při shodě po zemi). Dny: `boatTravelDays(river)` – každým směrem `boatLegDays`
+    (`trade/travel-stages.ts`; plán 2026-12-05-travel-tempo – Návrh Clauda 4): ⌈mapy řeky ×
+    `TRAVEL_MAP_MILLI_DAYS` × `TEAM_TRAVEL.speedMps` ÷ rychlost ÷ 1000⌉, nejméně 1 – člun drží
+    poměr k chůzi (k sousedovi po proudu 3 dny, proti proudu 7; k cíli po proudu tam
+    `BOATS.downMps`, zpět `upMps`). Výsledek
     kontroly má navíc `boats` a `backDays` (jen člunem), plán `boatIds`, výprava
     `TradeExpedition.boats` (pryč do `returnDay` – `boatsAway`, `marketTripsDay` je smaže),
     `MarketTrip.boats` a `backDays`, `days` = tam + pobyt + zpět, příjezd `travelDays` = dny domů.
@@ -1225,7 +1245,7 @@ visitors)` – strany: hostitel a výpravy podle příjezdu, každá nabízí je
     zakázek, táž jako v `marketStance`, jen bez výhledu správce) se rozdělí postupně podle `day`,
     pak `villageId` – ohlášená zakázka si svůj díl drží. Pokrytá
     zakázka dostane `readyDay` a do `outbox` jde zpráva bez nákladu `order-ready` (`OrderReady` –
-    hostitel, zboží, množství) na den `day + 1 + marketTravelDays(cells)` (posel; `cells`
+    hostitel, zboží, množství) na den `day + 1 + messengerDays(cells)` (posel; `cells`
     z okolí, kupující mimo okolí 1), `ref` `order:<hostitel>:<kupec>:<zboží>:<den zakázky>`. Bez
     okolí (`nearby.self`) se neohlašuje. Hotové kusy jsou na prodej komukoli.
   - **Kupující** (`VillageState.orders?`, `PlacedOrder` se `status`): `rememberOrders` v
@@ -1259,7 +1279,8 @@ visitors)` – strany: hostitel a výpravy podle příjezdu, každá nabízí je
     `orderRefused` – rok ji vynechá a jede k další, Rozhodnutí plánu 3, bod 6).
     Cena v kg obilí = cena trhu cíle ze zprávy × `MARKET.grainKgPerCoin`, bez ní
     `TRADE_GOOD_VALUES`; platba obilím a luštěninami z `paymentPool` (`pay` – ceny cíle);
-    náklad = práce platby + nosiči `marketCrew` × dny výpravy (2 × cesta + pobyt). Koupí se
+    náklad = práce platby + nosiči `marketCrew` × dny výpravy (2 × cesta tempem výprav – úseky
+    `marketTargetStages` k vsi okolí, na den v paměti `TripDay.stages` – + pobyt). Koupí se
     nejvýš, co výprava unese (`marketCarryKg` volných dospělých a dopravních vozů – dřívější
     `carryKg`, víc ves koupí příště), a jen co ušetří víc práce, než stojí; z jednoho přebytku
     napřed nejlepší poměr ušetřené práce k ceně.

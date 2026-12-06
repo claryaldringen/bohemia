@@ -169,11 +169,14 @@ describe('marketOverview', () => {
     const overview = (await marketOverview(w.deps, { playerId: 'pa', villageId: w.ids.h }))!;
     expect(overview.map((v) => v.name)).toEqual(['Dolní', 'Lhota', 'Horní', 'Daleká']);
     const by = (name: string) => overview.find((v) => v.name === name)!;
-    expect(by('Dolní')).toMatchObject({ own: true, cells: 1, travelDays: 0, blocked: null });
-    expect(by('Lhota')).toMatchObject({ own: false, cells: 1, travelDays: 0, seen: null });
-    expect(by('Horní')).toMatchObject({ cells: 3, travelDays: 2, blocked: null });
+    // dny tempem výprav (travel.md – Pravidla 1): soused 2 × 2,584 dne → 6, 3 mapy 15,502 → 16,
+    // 7 map 36,170 → 37
+    expect(by('Dolní')).toMatchObject({ own: true, cells: 1, travelDays: 6, blocked: null });
+    expect(by('Lhota')).toMatchObject({ own: false, cells: 1, travelDays: 6, seen: null });
+    expect(by('Lhota').stages).toEqual([2584, 2584]);
+    expect(by('Horní')).toMatchObject({ cells: 3, travelDays: 16, blocked: null });
     expect(by('Horní').seen).toEqual({ day: D - 17, houses: 3, crafts: ['potter'] });
-    expect(by('Daleká')).toMatchObject({ cells: 7, travelDays: 6, seen: null });
+    expect(by('Daleká')).toMatchObject({ cells: 7, travelDays: 37, seen: null });
     expect(by('Daleká').news).toMatchObject({ report, prices: { grain: 0.9 } });
     // domovská ves v přehledu není
     expect(overview.some((v) => v.villageId === w.ids.h)).toBe(false);
@@ -365,10 +368,11 @@ describe('sendMarketExpedition', () => {
     expect((await w.villages.find(w.ids.h))!.state.trade?.expeditions ?? []).toEqual([]);
   });
 
-  it('úspěch: výprava na trh a příjezd ve schránce hostitele den po odeslání', async () => {
+  it('úspěch: výprava na trh a příjezd ve schránce hostitele po dnech cesty', async () => {
     const w = await world();
     const result = await sendMarketExpedition(w.deps, input(w));
-    expect(result).toEqual({ ok: true, arriveDay: D + 1, returnDay: D + 2 });
+    // k sousedovi 6 dní tam a 6 zpět (tempo výprav – travel.md, Pravidla 1)
+    expect(result).toEqual({ ok: true, arriveDay: D + 7, returnDay: D + 14 });
     const home = (await w.villages.find(w.ids.h))!.state;
     const trip = home.trade!.expeditions.find((e) => e.kind === 'market');
     expect(trip?.market?.villageId).toBe(w.ids.m);
@@ -376,7 +380,7 @@ describe('sendMarketExpedition', () => {
     const pending = await w.villages.inbox.pending(w.ids.m, D - 6, TOTAL_GAME_DAYS);
     expect(
       pending.map((e) => [e.body.kind === 'market-arrive' ? e.body.arrival.key : '', e.day]),
-    ).toEqual([[`market:${w.ids.h}:${trip!.id}`, D + 1]]);
+    ).toEqual([[`market:${w.ids.h}:${trip!.id}`, D + 7]]);
     expect(home.outbox).toBeUndefined();
   });
 
@@ -394,12 +398,13 @@ describe('sendMarketExpedition', () => {
     // 300 kg obilí: čtyřkolák se 2 lidmi, nebo člun s jedním – jede člun
     const order: MarketOrder = { give: { grain: 300 }, wants: {}, stayDays: 1 };
     const result = await sendMarketExpedition(deps, { ...input(w), order });
-    expect(result).toEqual({ ok: true, arriveDay: D + 1, returnDay: D + 2 });
+    // člunem po proudu 3 dny, zpět proti proudu 7 (člun drží poměr k chůzi)
+    expect(result).toEqual({ ok: true, arriveDay: D + 4, returnDay: D + 12 });
     const state = (await w.villages.find(w.ids.h))!.state;
     const trip = state.trade!.expeditions.find((e) => e.kind === 'market')!;
     expect(trip).toMatchObject({ porters: 1, boats: [1] });
     expect(trip.carts).toBeUndefined();
-    expect(trip.market).toMatchObject({ boats: 1, backDays: 0 });
+    expect(trip.market).toMatchObject({ boats: 1, travelDays: 3, backDays: 7 });
     // bez seedu světa (testy) cíl řeku nemá – vůz
     const plain = await world({ home: structuredClone(home) });
     await sendMarketExpedition(plain.deps, { ...input(plain), order });
@@ -457,16 +462,16 @@ describe('sendMarketExpedition', () => {
     expect(written.map((r) => `${r.cell.x},${r.cell.y}`)).toEqual(['-1,0']);
   });
 
-  it('ves pozadu se napřed dopočte a příjezd padne na den po odeslání', async () => {
+  it('ves pozadu se napřed dopočte a příjezd padne na den po dnech cesty', async () => {
     const w = await world({ home: { ...homeVillage(), lastDay: D - 5 } });
     const result = await sendMarketExpedition(w.deps, input(w));
-    expect(result).toEqual({ ok: true, arriveDay: D + 1, returnDay: D + 2 });
+    expect(result).toEqual({ ok: true, arriveDay: D + 7, returnDay: D + 14 });
     const home = (await w.villages.find(w.ids.h))!.state;
     expect(home.lastDay).toBe(D);
     const trip = home.trade!.expeditions.find((e) => e.kind === 'market');
     expect(trip?.startedDay).toBe(D + 1);
     const pending = await w.villages.inbox.pending(w.ids.m, D - 6, TOTAL_GAME_DAYS);
-    expect(pending.map((e) => e.day)).toEqual([D + 1]);
+    expect(pending.map((e) => e.day)).toEqual([D + 7]);
   });
 
   // Výprava hráče s mincemi (markets.md – Rozhodnutí plánu 4, body 1 a 4; Martin 25. 11. 2026: „Mince
@@ -508,7 +513,7 @@ describe('sendMarketExpedition', () => {
       const host = marketVillage(0);
       return { ...host, storesKg: host.storesKg + 1_000 };
     });
-    expect(await send(w, coinOrder)).toEqual({ ok: true, arriveDay: D + 1, returnDay: D + 2 });
+    expect(await send(w, coinOrder)).toEqual({ ok: true, arriveDay: D + 7, returnDay: D + 14 });
     const left = (await w.villages.find(w.ids.h))!.state;
     expect(left).not.toHaveProperty('coins');
     const [arrive] = await w.villages.inbox.pending(w.ids.m, D - 6, TOTAL_GAME_DAYS);
@@ -523,14 +528,14 @@ describe('sendMarketExpedition', () => {
       await deliverVillageMail(w.deps, villageId);
       return (await w.villages.find(villageId))!.state;
     };
-    const host = await load(w.ids.m, D + 1);
+    const host = await load(w.ids.m, D + 7);
     // 200 kg ÷ 90 = 2,22 – za celé mince dolů 2 mince = 180 kg (gold.md – Mince 2,4 g, bod 9)
     expect(host.coins).toBe(2);
     expect(host.chronicle.find((e) => e.kind === 'market-held')).toMatchObject({
       sold: { grain: expect.closeTo(180, 6) },
       bought: { coins: 2 },
     });
-    const back = await load(w.ids.h, D + 2);
+    const back = await load(w.ids.h, D + 14);
     expect(back.coins).toBe(398);
     expect(back.chronicle.find((e) => e.kind === 'market-returned')).toMatchObject({
       bought: { grain: expect.closeTo(180, 6) },
@@ -539,7 +544,7 @@ describe('sendMarketExpedition', () => {
     expect(back.trade!.expeditions.filter((e) => e.kind === 'market')).toEqual([]);
     // přibylo 180 kg proti téže vsi, které výprava nic nepřivezla (sýpka z nich den ztratila zlomek)
     const other = await world({ home: structuredClone(left) });
-    await loadVillage(other.deps, { villageId: other.ids.h, today: D + 2, landscape });
+    await loadVillage(other.deps, { villageId: other.ids.h, today: D + 14, landscape });
     const without = (await other.villages.find(other.ids.h))!.state;
     expect(back.storesKg - without.storesKg).toBeCloseTo(180, 0);
   });
@@ -560,10 +565,21 @@ describe('sendMarketExpedition', () => {
 });
 
 describe('výprava přes mapu s povodní (plán mostů, mýta a karavan – Úloha 18)', () => {
+  /** Den odeslání výpravy do Brodku a den příjezdu a návratu bez čekání (21 dní tam i zpět). */
+  const DEPART = D - 9;
+  const ARRIVE = DEPART + 1 + 21;
+  const RETURN = ARRIVE + 1 + 21;
+  const floodInput = (w: World, target: string): ReturnType<typeof input> => ({
+    ...input(w, target),
+    today: DEPART,
+  });
+
   // svět 106: cesta z Vlkova (0,0) do Brodku (−4,0) přechází řeku kostry na mapě Zátoky (−2,0);
-  // počasí Zátoky (seed 105) tam pustí povodeň D + 2 … D + 4
+  // počasí Zátoky (seed 105) tam pustí povodeň D + 2 … D + 4. Cesta 4 mapy tempem výprav: 2,584 +
+  // 3 × 5,167 + 2,584 dne → 21 dní; mapou Zátoky (routeMaps 2) jde výprava 10. den – Vlkov ji pošle
+  // D − 9 (vyrazí D − 8, Zátokou D + 2)
   async function floodWorld(bridge?: 'river' | 'stream'): Promise<{ w: World; target: string }> {
-    const w = await world();
+    const w = await world({ home: { ...homeVillage(), lastDay: DEPART } });
     const far = (await w.settlements.create(place('pa', -4)))!;
     const target = (await w.villages.add(far.id, 'Brodek', plain())).id;
     const mid = (await w.settlements.create(place('pc', -2)))!;
@@ -618,32 +634,35 @@ describe('výprava přes mapu s povodní (plán mostů, mýta a karavan – Úlo
 
   it('za povodně počká u brodu a vrátí se později; bez seedu světa jako dřív', async () => {
     const { w, target } = await floodWorld();
-    const sent = await sendMarketExpedition({ ...w.deps, worldSeed: 106 }, input(w, target));
-    // 4 mapy = 3 dny cesty; brod 2. mapy v den D + 2 – čeká, než voda opadne
+    const sent = await sendMarketExpedition({ ...w.deps, worldSeed: 106 }, floodInput(w, target));
+    // brod mapy Zátoky v den D + 2 – čeká, než voda opadne
     expect(sent).toEqual({
       ok: true,
-      arriveDay: D + 4 + FLOOD.standDays,
-      returnDay: D + 8 + FLOOD.standDays,
+      arriveDay: ARRIVE + FLOOD.standDays,
+      returnDay: RETURN + FLOOD.standDays,
     });
     const dry = await floodWorld();
-    expect(await sendMarketExpedition(dry.w.deps, input(dry.w, dry.target))).toEqual({
+    expect(await sendMarketExpedition(dry.w.deps, floodInput(dry.w, dry.target))).toEqual({
       ok: true,
-      arriveDay: D + 4,
-      returnDay: D + 8,
+      arriveDay: ARRIVE,
+      returnDay: RETURN,
     });
   });
 
   it('most přes řeku na mapě brodu – projde; most přes potok ne', async () => {
     const river = await floodWorld('river');
     expect(
-      await sendMarketExpedition({ ...river.w.deps, worldSeed: 106 }, input(river.w, river.target)),
-    ).toEqual({ ok: true, arriveDay: D + 4, returnDay: D + 8 });
+      await sendMarketExpedition(
+        { ...river.w.deps, worldSeed: 106 },
+        floodInput(river.w, river.target),
+      ),
+    ).toEqual({ ok: true, arriveDay: ARRIVE, returnDay: RETURN });
     const stream = await floodWorld('stream');
     expect(
       await sendMarketExpedition(
         { ...stream.w.deps, worldSeed: 106 },
-        input(stream.w, stream.target),
+        floodInput(stream.w, stream.target),
       ),
-    ).toMatchObject({ ok: true, returnDay: D + 8 + FLOOD.standDays });
+    ).toMatchObject({ ok: true, returnDay: RETURN + FLOOD.standDays });
   });
 });

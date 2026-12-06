@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { TOTAL_GAME_DAYS } from '../../../calendar';
+import type { RoutePatrols } from '../../../war/patrol-route';
+import { legFloodWaits, type RouteFord } from '../../../world/route-floods';
+import { TRAVEL_MAP_MILLI_DAYS, travelLegDays } from '../../../world/travel-tempo';
+import { FLOOD } from '../../rules/rules-disasters';
 import { cartsAway, villageCarts } from '../../crafts/carts';
 import { oxenHome } from '../../livestock/oxen';
 import type { MarketOrder, MarketResult, TradeGoods, VillageState } from '../../types';
@@ -18,26 +22,24 @@ import {
   marketCarryKg,
   marketCrew,
   marketFreeAdults,
-  marketTravelDays,
+  marketTargetStages,
   marketTripsDay,
+  messengerDays,
   oxenForCarts,
   planMarketTrip,
   tripCarts,
   type MarketTripCheck,
 } from '../market-trip';
 import { expeditionLaborNeed, finishExpeditions, workExpeditions } from '../trade';
+import { homeTravelStages } from '../travel-stages';
 import { marketResult } from '../market';
-import { D, homeVillage, report, target } from './market-fixtures';
+import { D, homeVillage, report, target, typicalStages } from './market-fixtures';
 
 // Výprava na trh – domovská ves (markets.md – Pravidla 2 a 3; Rozhodnutí plánu 2, body 1, 2 a 6):
 // hráč pošle výpravu se zbožím a seznamem, lidé a vozy jsou pryč v pevné dny cesty a pobytu,
 // výsledek trhu přijde schránkou a výpravu uzavře.
 
 describe('výprava na trh – dny cesty a lidé (Rozhodnutí plánu 2, bod 2)', () => {
-  it('k sousední mapě ráno tam a večer zpět, každá další mapa den tam a den zpět', () => {
-    expect([1, 2, 3].map(marketTravelDays)).toEqual([0, 1, 2]);
-  });
-
   it('jedna jízda: vozy vezou náklad s posádkou, zbytek nosiči, honáci, aspoň jeden člověk', () => {
     expect(marketCrew({ grain: 600 }, { cows: 1 }, [])).toEqual({ porters: 24, carts: 0 });
     // tam 2 lidé u vozu (CARTS.tradeCrew), zpět 2 u vozu + 1 honák koupené krávy
@@ -74,20 +76,22 @@ describe('výprava na trh – kontroly (Rozhodnutí plánu 2, bod 2)', () => {
     homeCarts: [],
     oxenHome: 0,
     adults: 12,
-    cells: 1,
+    stages: typicalStages(1),
     day: D,
   };
 
   it('data cesty: vyrazí ráno po dnešku, tržní dny, první den doma', () => {
+    // soused: 2 × 2,584 dne → 6 dní tam a 6 zpět (tempo výprav – travel.md, Pravidla 1)
     expect(checkMarketTrip(order({}), base)).toMatchObject({
       ok: true,
       departDay: D + 1,
-      arriveDay: D + 1,
-      returnDay: D + 2,
+      arriveDay: D + 7,
+      returnDay: D + 14,
     });
-    expect(checkMarketTrip(order({}, 2), { ...base, cells: 3 })).toMatchObject({
-      arriveDay: D + 3,
-      returnDay: D + 7,
+    // 3 mapy: 2,584 + 5,167 + 5,167 + 2,584 dne → 16 dní
+    expect(checkMarketTrip(order({}, 2), { ...base, stages: typicalStages(3) })).toMatchObject({
+      arriveDay: D + 17,
+      returnDay: D + 35,
     });
   });
 
@@ -125,10 +129,12 @@ describe('výprava na trh – kontroly (Rozhodnutí plánu 2, bod 2)', () => {
       porters: 0,
       carts: 0,
       oxen: 0,
-      travelDays: 0,
+      travelDays: 6,
       departDay: D + 1,
-      arriveDay: D + 1,
-      returnDay: D + 2,
+      arriveDay: D + 7,
+      returnDay: D + 14,
+      homeMilli: typicalStages(1)[0],
+      legs: { there: { stages: typicalStages(1) }, back: { stages: typicalStages(1) } },
     });
     // ostatní kontroly platí i pro kováře
     expect(checkMarketTrip(order({ ironBars: 11 }), { ...input, alone: true })).toEqual({
@@ -158,31 +164,33 @@ describe('výprava na trh – odchod a návrat (Rozhodnutí plánu 2, body 2 a 6
       trailId: -1,
       startedDay: D + 1,
       porters: 3,
-      market: { key, returnDay: D + 2 },
+      market: { key, arriveDay: D + 7, returnDay: D + 14 },
     });
     expect(after.outbox).toEqual([
-      expect.objectContaining({ villageId: 'm', day: D + 1, ref: `${key}:in` }),
+      expect.objectContaining({ villageId: 'm', day: D + 7, ref: `${key}:in` }),
     ]);
     expect(after.chronicle.at(-1)).toMatchObject({
       kind: 'market-departed',
       villageName: 'Lhota',
-      returnDay: D + 2,
+      returnDay: D + 14,
     });
   });
 
   it('práce nosičů jen v okně dní, i když vsi chyběli lidé (Rozhodnutí 2)', () => {
-    expect([D, D + 1, D + 2].map((d) => expeditionLaborNeed(after, d))).toEqual([0, 3, 0]);
+    expect([D, D + 1, D + 13, D + 14].map((d) => expeditionLaborNeed(after, d))).toEqual([
+      0, 3, 3, 0,
+    ]);
     const short = structuredClone(after);
     short.trade!.expeditions.at(-1)!.done = 0;
-    expect(expeditionLaborNeed(short, D + 2)).toBe(0);
-    expect(workExpeditions(structuredClone(short), 100, D + 2).used).toBe(0);
+    expect(expeditionLaborNeed(short, D + 14)).toBe(0);
+    expect(workExpeditions(structuredClone(short), 100, D + 14).used).toBe(0);
     expect(workExpeditions(structuredClone(short), 100, D + 1)).toEqual({ used: 3, shares: [] });
   });
 
   it('finishExpeditions výpravu na trh nesmaže a nic nepřidá', () => {
     const done = structuredClone(after);
     done.trade!.expeditions.at(-1)!.done = e.cost;
-    expect(finishExpeditions(done, D + 2)).toEqual([]);
+    expect(finishExpeditions(done, D + 14)).toEqual([]);
     expect(done.trade!.expeditions.at(-1)!.market!.key).toBe(key);
     expect(done.storesKg).toBe(after.storesKg);
   });
@@ -190,7 +198,9 @@ describe('výprava na trh – odchod a návrat (Rozhodnutí plánu 2, body 2 a 6
   it('vůz je pryč do returnDay, pak doma i bez výsledku', () => {
     expect(cartsAway(after).has(e.carts![0]!)).toBe(true);
     const home = structuredClone(after);
-    marketTripsDay(home, D + 2);
+    marketTripsDay(home, D + 13);
+    expect(cartsAway(home).has(e.carts![0]!)).toBe(true);
+    marketTripsDay(home, D + 14);
     expect(cartsAway(home).has(e.carts![0]!)).toBe(false);
     // čeká na zboží
     expect(home.trade!.expeditions.some((x) => x.market?.key === key)).toBe(true);
@@ -269,7 +279,7 @@ describe('výprava na trh – opravné kolo (tažní voli, volní lidé, tvar ob
     homeCarts: ['four-wheel'],
     oxenHome: 2,
     adults: 40,
-    cells: 1,
+    stages: typicalStages(1),
     day: D,
   };
 
@@ -368,7 +378,7 @@ describe('vozy na trhu – voli pro koupený vůz, prodaný vůz (Rozhodnutí pl
     homeCarts: [],
     oxenHome: 0,
     adults: 40,
-    cells: 1,
+    stages: typicalStages(1),
     day: D,
   };
   const order = (give: TradeGoods, wants: TradeGoods = {}): MarketOrder => ({
@@ -493,24 +503,26 @@ describe('vozy na trhu – voli pro koupený vůz, prodaný vůz (Rozhodnutí pl
     const h = homeVillage();
     const buy = order({}, { fourWheelCarts: 1 });
     const far = { ...target, cells: 2 };
+    // pobyt 1 den, cesta tam i zpět tempem výprav přes 2 mapy
+    const returnDay = D + 2 + 2 * travelLegDays({ stages: marketTargetStages(h, far) });
     expect(planMarketTrip(h, D, buy, far)).toMatchObject({
       ok: true,
       carts: 0,
       cartIds: [],
       oxen: 2,
-      returnDay: D + 4,
+      returnDay,
     });
     const sent = departMarket(h, D, buy, far);
     if (!sent.ok) throw new Error(sent.reason);
     expect(sent.trip.oxen).toBe(2);
     expect(oxenHome(h, D + 1)).toBe(2);
     const state = structuredClone(sent.state);
-    for (const day of [D + 1, D + 2, D + 3]) {
+    for (const day of [D + 1, D + 2, returnDay - 1]) {
       marketTripsDay(state, day);
       expect(oxenHome(state, day)).toBe(0);
     }
-    marketTripsDay(state, D + 4);
-    expect(oxenHome(state, D + 4)).toBe(2);
+    marketTripsDay(state, returnDay);
+    expect(oxenHome(state, returnDay)).toBe(2);
     const e = state.trade!.expeditions.at(-1)!;
     expect(e.market!.oxen).toBeUndefined();
     // výprava čeká na výsledek trhu
@@ -571,7 +583,7 @@ describe('výprava hráče s mincemi (Rozhodnutí plánu 4, body 1 a 4)', () => 
     homeCarts: [],
     oxenHome: 0,
     adults: 8,
-    cells: 1,
+    stages: typicalStages(1),
     day: D,
   };
   const order = (give: TradeGoods, wants: TradeGoods = {}): MarketOrder => ({
@@ -731,7 +743,7 @@ describe('vozy výpravy – jeden zdroj pravdy pro kontrolu i správce', () => {
     homeCarts: ['four-wheel', 'four-wheel'],
     oxenHome: 4,
     adults: 5,
-    cells: 1,
+    stages: typicalStages(1),
     day: D,
   };
 
@@ -762,5 +774,114 @@ describe('vozy výpravy – jeden zdroj pravdy pro kontrolu i správce', () => {
   it('nabídka bez vozů a volů beze změny: jedou všechny vozy se spřežením', () => {
     expect(tripCarts(base.homeCarts, 4, { grain: 100 }, {})).toEqual(['four-wheel', 'four-wheel']);
     expect(tripCarts(base.homeCarts, 2, { trainedOxen: 2 }, {})).toEqual([]);
+  });
+});
+
+describe('výprava na trh tempem výprav (travel.md – Pravidla 1; plán 2026-12-05-travel-tempo, Úloha 2)', () => {
+  const order: MarketOrder = { give: { grain: 100 }, wants: {}, stayDays: 1 };
+  /** Soused: domovská a cílová mapa polovinou typického přejezdu. */
+  const input: MarketTripCheck = {
+    stock: { grain: 10_000 },
+    homeCarts: [],
+    oxenHome: 0,
+    adults: 12,
+    stages: [2582, 2582],
+    day: 100,
+    coins: 10,
+  };
+  /** Dvě mapy cesty: domov, mezimapa a cíl (typické přejezdy). */
+  const stages = marketTargetStages(homeVillage(), { cells: 2 });
+
+  it('výprava k sousedovi jde tempem výprav – ne ráno tam a večer zpět', () => {
+    const check = checkMarketTrip(order, input);
+    expect(check).toMatchObject({
+      ok: true,
+      departDay: 101,
+      travelDays: 6,
+      arriveDay: 107,
+      homeMilli: 2582,
+    });
+    expect(check.ok && check.returnDay).toBe(107 + order.stayDays + 6);
+    expect(check.ok && check.legs).toEqual({
+      there: { stages: [2582, 2582] },
+      back: { stages: [2582, 2582] },
+    });
+  });
+
+  it('marketTargetStages – chybějící fakta mapy = typická mapa', () => {
+    const state = homeVillage();
+    expect(marketTargetStages(state, { cells: 2 })).toEqual(
+      homeTravelStages(state, [TRAVEL_MAP_MILLI_DAYS, TRAVEL_MAP_MILLI_DAYS]),
+    );
+    expect(marketTargetStages(state, { cells: 2, crossings: [4000, 6000] })).toEqual(
+      homeTravelStages(state, [4000, 6000]),
+    );
+    expect(marketTargetStages(state, { cells: 2, crossings: [4000] })).toEqual(
+      homeTravelStages(state, [4000, TRAVEL_MAP_MILLI_DAYS]),
+    );
+  });
+
+  it('objížďka mapy s mýtem přidá přejezd mapy', () => {
+    const patrols: RoutePatrols = {
+      lastMap: 2,
+      met: [
+        {
+          key: 'x:1',
+          villageId: 'x',
+          leg: 'there',
+          mapIndex: 1,
+          verdict: { kind: 'fee', coins: 9 },
+        },
+      ],
+    };
+    const check = checkMarketTrip(order, { ...input, stages, patrols });
+    expect(check).toMatchObject({ ok: true, travelDays: travelLegDays({ stages, detours: [1] }) });
+    expect(check.ok && check.legs).toEqual({
+      there: { stages, detours: [1] },
+      back: { stages: [...stages].reverse() },
+    });
+    expect(check.ok && check.backDays).toBe(travelLegDays({ stages }));
+  });
+
+  it('brod za objížďkou – den průchodu až po objížďce', () => {
+    // brod na cílové mapě (routeMaps 2), objížďka mezimapy: bez objížďky jde výprava brodem 4 dny
+    // před povodní, s objížďkou první den povodně (WEATHER – voda stojí D + 1 … D + 3)
+    const fords: RouteFord[] = [{ step: 2, weatherSeed: 122 }];
+    const patrols: RoutePatrols = {
+      lastMap: 2,
+      met: [
+        {
+          key: 'x:1',
+          villageId: 'x',
+          leg: 'there',
+          mapIndex: 1,
+          verdict: { kind: 'fee', coins: 9 },
+        },
+      ],
+    };
+    const day = D - 14;
+    const leg = { stages, detours: [1] };
+    expect(legFloodWaits(fords, { stages }, day + 1)).toEqual([0, 0, 0]);
+    const waits = legFloodWaits(fords, leg, day + 1);
+    expect(waits).toEqual([0, 0, FLOOD.standDays]);
+    const check = checkMarketTrip(order, { ...input, stages, patrols, fords, day });
+    expect(check).toMatchObject({
+      ok: true,
+      travelDays: travelLegDays({ ...leg, waitDays: waits }),
+    });
+    expect(check.ok && check.legs?.there).toEqual({ ...leg, waitDays: waits });
+  });
+
+  it('výprava odejde s homeMilli', () => {
+    const state = homeVillage();
+    const sent = departMarket(state, D, order, target);
+    if (!sent.ok) throw new Error(sent.reason);
+    const e = sent.state.trade!.expeditions.at(-1)!;
+    expect(e.homeMilli).toBe(marketTargetStages(state, target)[0]);
+    expect(sent.trip.travelDays).toBe(travelLegDays({ stages: marketTargetStages(state, target) }));
+  });
+
+  it('posel jde dosavadní dny (messengerDays – Otázka 2 bez odpovědi)', () => {
+    expect([1, 2, 3].map(messengerDays)).toEqual([0, 1, 2]);
   });
 });

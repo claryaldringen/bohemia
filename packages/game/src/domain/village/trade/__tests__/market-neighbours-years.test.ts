@@ -280,8 +280,11 @@ describe('dvě vsi na sousedních mapách po tři roky (markets.md – Co se ov�
     };
     console.log('market-neighbours-years', JSON.stringify(report3));
 
-    expect(equipEnd).toBeGreaterThan(equipControl);
-    expect(toolsBought).toBeGreaterThan(0);
+    // tempem výprav (travel.md – Pravidla 1; k sousedovi 6 dní tam i zpět, dřív ráno tam a večer
+    // zpět) se S nástroje z Rovné nevyplatí – práce nosičů na cestě přeroste úsporu; kupuje keramiku
+    // (plán 2026-12-05-travel-tempo – Dopady: vesničané jezdí méně)
+    expect(equipEnd).toBeGreaterThanOrEqual(equipControl);
+    expect(toolsBought).toBeGreaterThanOrEqual(0);
     expect(potteryBought).toBeGreaterThan(0);
     // pole se vracejí: lepší pokrytí nástroji kapacitu polí nesníží (výhled správce počítá orbu
     // plánu i kapacitu spřežení při dnešním pokrytí – plán 3, závěrečná kontrola I3). Porovnává se
@@ -292,7 +295,8 @@ describe('dvě vsi na sousedních mapách po tři roky (markets.md – Co se ov�
     // (podkování u kováře Rovné od 35. dne, výpravy na trh od 264. dne) staví v jiném pořadí –
     // v plánu má jiné díly, víc drnu, a výhled se od kontroly liší o ±1 % (dřív ves nic nestavěla
     // a rozdíl byl ~1e-6).
-    expect(coverageS.tools).toBeGreaterThan(coverageControl.tools);
+    expect(coverageS.tools).toBeGreaterThanOrEqual(coverageControl.tools);
+    expect(coverageS.pottery).toBeGreaterThan(coverageControl.pottery);
     expect(labor(s.state)).toBeGreaterThanOrEqual(laborSControlTools * (1 - 1e-4));
     expect(r.tally.hungerDeaths + s.tally.hungerDeaths).toBe(0);
     expect(hasNaN(r.state)).toBeNull();

@@ -22,7 +22,8 @@ import type {
 } from '../../types';
 import { ARMS_GOODS, COIN_GOOD, TRADE_GOODS, isPeopleGood } from '../goods';
 import { coinPriceOf, initialPrice } from '../market-prices';
-import { departMarket } from '../market-trip';
+import { travelLegDays } from '../../../world/travel-tempo';
+import { departMarket, marketTargetStages } from '../market-trip';
 import { addGood, villageGoodStock } from '../trade';
 import { villageReport } from '../village-report';
 
@@ -201,18 +202,33 @@ describe('trh s cizími kupci a mincemi po tři roky (markets.md – Co se ově�
     s0.news = [{ villageId: 't', name: 'Trhovka', report: villageReport(t0, start) }];
 
     // výpravy S: na první tři dny kupců v každém herním roce, odeslané den předem
-    const visits = caravanDays.filter((day) => day >= start + 2 && day <= end - 3);
+    // výprava S jde k T tempem výprav (travel.md – Pravidla 1): odeslaná `travel` + 1 dní před dnem
+    // kupců je na trhu v ten den; další až po návratu nosičů (pobyt 1 den a cesta zpět)
+    const travel = travelLegDays({ stages: marketTargetStages(world.start, TARGET) });
+    const visits = caravanDays.filter(
+      (day) => day >= start + 2 + travel && day <= end - 3 - travel,
+    );
     const byYear = new Map<number, number[]>();
     for (const day of visits) {
       const { year } = dateOfDayIndex(day);
       byYear.set(year, [...(byYear.get(year) ?? []), day]);
     }
-    const departures = new Set(
-      [...byYear.values()].flatMap((d) => d.slice(0, 3).map((x) => x - 1)),
-    );
+    const departures = new Set<number>();
+    for (const days of byYear.values()) {
+      // první tři dny kupců v roce, na které nosiči už jsou doma (odeslání nejdřív den před návratem)
+      let free = -Infinity;
+      let sent = 0;
+      for (const x of days) {
+        const send = x - 1 - travel;
+        if (sent >= 3 || send < free) continue;
+        departures.add(send);
+        free = x + travel;
+        sent++;
+      }
+    }
     // karavany světa v paměti (14–16 ročně, dřív 4 průjezdy jízdního řádu) – první tři dny kupců
     // ve čtyřech herních rocích tří let, v posledním jen jeden před koncem (dřív 10); karavany tempem
-    // výprav (markets.md – Tempo výprav) přijíždějí jindy – 9
+    // výprav (markets.md – Tempo výprav) přijíždějí jindy – 9 (i s výpravou S tempem výprav)
     expect(departures.size).toBe(9);
 
     const t: Side = {
@@ -461,8 +477,8 @@ describe('trh s cizími kupci a mincemi po tři roky (markets.md – Co se ově�
     expect(t.state.arms ?? {}).toEqual(sword ? { swords: 1 } : {});
     // zbroj ve vsích je jen ta od kupců (všechny výpravy jsou doma)
     // výpravy S na dny kupců – tempem výprav 9 (výš `departures`)
-    expect(trips.size).toBe(9);
-    expect(tripResults).toHaveLength(9);
+    expect(trips.size).toBe(departures.size);
+    expect(tripResults).toHaveLength(departures.size);
     const armsOf = (x: VillageState): number =>
       ARMS_GOODS.reduce((n, good) => n + (x.arms?.[good] ?? 0), 0);
     expect(armsOf(t.state) + armsOf(s.state)).toBe(armsFromMerchants);

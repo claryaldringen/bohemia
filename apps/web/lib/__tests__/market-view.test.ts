@@ -5,6 +5,7 @@ import {
   MARKET_OVER_STOCK,
   dayIndexOf,
   foundVillage,
+  marketTargetStages,
   marketTripPeople,
   planMarketTrip,
   villageGoodStock,
@@ -185,7 +186,7 @@ describe('náhled výpravy = kontrola jádra', () => {
       // lidi z výběru spočítá server pro vybrané počty (`marketTripPeople`), bez lidí nic
       const { families = 0, men = 0, women = 0 } = order.give;
       const people = families + men + women > 0 ? marketTripPeople(s, DAY, order.give) : null;
-      const preview = marketPreview(order, view.market, target.cells, people);
+      const preview = marketPreview(order, view.market, marketTargetStages(s, target), people);
       expect(preview.reason).toBe(plan.ok ? null : plan.reason);
       if (plan.ok) {
         expect(preview.porters).toBe(plan.porters);
@@ -204,8 +205,11 @@ describe('náhled výpravy = kontrola jádra', () => {
     expect(market.homeBoats).toBe(1);
     expect(market.hasPier).toBe(true);
     const order: MarketOrder = { give: { grain: 100 }, wants: {}, stayDays: 1 };
-    const byLand = marketPreview(order, market, 3, null);
-    const byRiver = marketPreview(order, market, 3, null, { direction: 'down', cells: 3 });
+    const byLand = marketPreview(order, market, marketTargetStages(s, { cells: 3 }), null);
+    const byRiver = marketPreview(order, market, marketTargetStages(s, { cells: 3 }), null, {
+      direction: 'down',
+      cells: 3,
+    });
     expect(byLand.boats).toBe(0);
     // s řekou náhled jen převádí kontrolu jádra – bez řeky člun nejede
     expect(byRiver.reason).toBeNull();
@@ -220,7 +224,7 @@ describe('náhled výpravy = kontrola jádra', () => {
     const preview = marketPreview(
       { give: { grain: 100 }, wants: {}, stayDays: 1 },
       market,
-      3,
+      marketTargetStages(s, { cells: 3 }),
       null,
     );
     expect(preview.reason).toBe('Ves je zavřená.');
@@ -234,7 +238,7 @@ describe('náhled výpravy = kontrola jádra', () => {
     const { market } = manorView(s, DAY)!;
     expect(market.stock.coins).toBe(400);
     const preview = (give: TradeGoods, wants: TradeGoods = {}): ReturnType<typeof marketPreview> =>
-      marketPreview({ give, wants, stayDays: 1 }, market, target.cells, null);
+      marketPreview({ give, wants, stayDays: 1 }, market, marketTargetStages(s, target), null);
     const refused = (reason: string): ReturnType<typeof marketPreview> => ({
       porters: 0,
       carts: 0,
@@ -244,12 +248,12 @@ describe('náhled výpravy = kontrola jádra', () => {
     });
     expect(preview({}, { coins: 1 })).toEqual(refused(MARKET_BAD_ORDER));
     expect(preview({ coins: 400 }, { coins: 1 })).toEqual(refused(MARKET_BAD_ORDER));
-    // 50 kg obilí nesou dva, 400 mincí nikdo navíc
+    // 50 kg obilí nesou dva, 400 mincí nikdo navíc; 2 mapy tempem výprav 11 dní tam i zpět + den
     expect(preview({ grain: 50 })).toEqual({
       porters: 2,
       carts: 0,
       boats: 0,
-      awayDays: 3,
+      awayDays: 23,
       reason: null,
     });
     expect(preview({ grain: 50, coins: 400 })).toEqual(preview({ grain: 50 }));
@@ -297,7 +301,7 @@ describe('náhled výpravy s otroky = kontrola jádra (plán 5, Úloha 8a)', () 
       const { families = 0, men = 0, women = 0, slaves = 0 } = order.give;
       const people =
         families + men + women + slaves > 0 ? marketTripPeople(s, DAY, order.give) : null;
-      const preview = marketPreview(order, view.market, target.cells, people);
+      const preview = marketPreview(order, view.market, marketTargetStages(s, target), people);
       expect(preview.reason).toBe(plan.ok ? null : plan.reason);
       if (plan.ok) {
         expect(preview.porters).toBe(plan.porters);
@@ -313,10 +317,10 @@ describe('náhled výpravy s otroky = kontrola jádra (plán 5, Úloha 8a)', () 
     const withPeople = marketPreview(
       order,
       view.market,
-      target.cells,
+      marketTargetStages(s, target),
       marketTripPeople(s, DAY, order.give),
     );
-    const naive = marketPreview(order, view.market, target.cells, null);
+    const naive = marketPreview(order, view.market, marketTargetStages(s, target), null);
     expect(withPeople.reason).toBe(MARKET_NO_PEOPLE);
     expect(naive.reason).toBeNull();
     expect(planMarketTrip(s, DAY, order, target)).toMatchObject({ ok: false });
@@ -327,7 +331,9 @@ describe('náhled výpravy s otroky = kontrola jádra (plán 5, Úloha 8a)', () 
     const view = manorView(s, DAY)!;
     const order: MarketOrder = { give: { slaves: 2 }, wants: {}, stayDays: 1 };
     const people = { stock: { families: 0, men: 0, women: 0 }, adults: view.market.adults };
-    expect(marketPreview(order, view.market, target.cells, people).reason).toBeNull();
+    expect(
+      marketPreview(order, view.market, marketTargetStages(s, target), people).reason,
+    ).toBeNull();
   });
 });
 
@@ -356,7 +362,7 @@ describe('zlato a šperkař v pohledu trhu (plán 6, Úloha 10)', () => {
     s.gold = 300;
     const view = manorView(s, DAY)!;
     const order: MarketOrder = { give: { gold: 200 }, wants: {}, stayDays: 1 };
-    const preview = marketPreview(order, view.market, 2, null);
+    const preview = marketPreview(order, view.market, marketTargetStages(s, { cells: 2 }), null);
     expect(preview.reason).toBeNull();
     expect(view.market.stock.gold).toBe(300);
     const target: MarketTarget = {

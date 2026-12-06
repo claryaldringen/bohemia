@@ -45,7 +45,8 @@ describe('vesničané na trhu po řece – nákup u řemeslníka (boats.md – V
     expect(byBoat!.pay.grain).toBeLessThanOrEqual(2 * BOATS.loadKg);
     expect(byBoat!.amount).toBeLessThan(craftTargets(s, NOV15).toolsKg - toolEquipmentKg(s));
     expect(byBoat!.amount).toBeCloseTo(byCart!.amount, 6);
-    expect(byBoat!.costManDays).toBeCloseTo(byCart!.costManDays, 6);
+    // člunem po proudu 3 dny tam a 7 zpět, vozem 6 a 6 – 2 lidé o 2 dny méně
+    expect(byBoat!.costManDays).toBeCloseTo(byCart!.costManDays - 2 * 2, 6);
     expect(byBoat!.amount).toBeGreaterThan(onFoot!.amount);
     expect(byBoat!.costManDays / byBoat!.amount).toBeLessThan(onFoot!.costManDays / onFoot!.amount);
 
@@ -53,7 +54,8 @@ describe('vesničané na trhu po řece – nákup u řemeslníka (boats.md – V
     const trip = after.trade!.expeditions.find((e) => e.kind === 'market')!;
     expect(trip).toMatchObject({ by: 'villagers', porters: 2 * BOATS.crew, boats: [1, 2] });
     expect(trip.carts).toBeUndefined();
-    expect(trip.market).toMatchObject({ boats: 2, travelDays: 0, backDays: 0 });
+    // po proudu 3 dny, proti proudu zpět 7 (člun drží poměr k chůzi tempem výprav)
+    expect(trip.market).toMatchObject({ boats: 2, travelDays: 3, backDays: 7 });
   });
 
   it('jeden člun s jedním člověkem levnější než nosiči – i na menší nákup', () => {

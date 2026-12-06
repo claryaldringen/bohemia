@@ -127,7 +127,10 @@ Drobnosti, které Martin neřekl a návrh je potřeboval doplnit; ve hře jsou t
    schopností.
 6. **Mimo ves:** výprava na trh a zásilka pánovi jede **celá člunem, nebo celá po zemi** (dobytek,
    koně a lidé na prodej do člunu nejdou); člun jen když ušetří práci a nevrátí se později než
-   vozem. Dny se počítají po řece pro každý směr zvlášť.
+   vozem. Dny se počítají po řece pro každý směr zvlášť – člun drží poměr k chůzi tempem výprav
+   ([cesty](travel.md) – Pravidla 1; návrh Clauda): mapa řeky = typický přejezd mapy (≈ 5,2 dne)
+   v tempu nosičů přepočtený rychlostí člunu, nahoru na celé dny, nejméně den – k sousedovi po proudu
+   3 dny, proti proudu 7 (pěšky 6 a 6); dřív sousední mapa i po řece ráno tam a večer zpět.
 7. **Scéna:** čluny jsou ve scéně jen u mola a na jízdách dne, na výpravě odplují po řece
    k okraji mapy; vesničan s bidlem na člunu zatím ve scéně není.
 8. **Člun bere jen místa, kam nedojede vůz** (svoz snopů, sena, jablek, klád), pokud ves vozy má.

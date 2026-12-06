@@ -33,7 +33,7 @@ import {
 import { sellableSlaves } from '../slaves';
 import { villageGoodStock } from '../trade';
 import { dwelling } from '../../__tests__/kin-fixtures';
-import { D, SLAVE_HOUSE, marketVillage, slaveHome, target } from './market-fixtures';
+import { D, SLAVE_HOUSE, marketVillage, slaveHome, target, typicalStages } from './market-fixtures';
 
 // Otroci jako zboží (markets.md – Rozhodnutí plánu 5, bod 6; Martin 26. 11. 2026: „Otroci nejsou
 // rodina, ale zboží“): kus = jeden otrok-pohan, který je doma a není manželkou muže rodu; výběr od
@@ -130,7 +130,7 @@ describe('otroci jako zboží (markets.md – Rozhodnutí plánu 5, bod 6)', () 
       homeCarts: [],
       oxenHome: 0,
       adults: 5,
-      cells: 1,
+      stages: typicalStages(1),
       day: D,
     };
     const order = (slaves: number): { give: TradeGoods; wants: TradeGoods; stayDays: number } => ({

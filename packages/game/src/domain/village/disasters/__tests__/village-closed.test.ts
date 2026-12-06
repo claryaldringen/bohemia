@@ -217,7 +217,7 @@ describe('výpravy ze zavřené vsi nejedou', () => {
       homeCarts: [],
       oxenHome: 0,
       adults: 99,
-      cells: 1,
+      stages: [2582, 2582],
       day: D,
     };
     expect(checkMarketTrip(order, input).ok).toBe(true);

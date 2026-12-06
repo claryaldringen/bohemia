@@ -81,12 +81,13 @@ import {
   marketCrew,
   marketFreeAdults,
   marketTransport,
-  marketTravelDays,
+  marketTargetStages,
   oxenForCarts,
   tradeHomeBoats,
   type TransportTrip,
 } from './market-trip';
-import { nearbyTarget, nearestNearby, nearestWith, travelNearby } from './nearby';
+import { nearbyLeg, nearbyTarget, nearestNearby, nearestWith, travelNearby } from './nearby';
+import { travelLegDays } from '../../world/travel-tempo';
 import { expeditionLaborNeed, villageGoodStock } from './trade';
 
 /** Tolerance proti chybám desetinných čísel. */
@@ -166,18 +167,37 @@ function payValues(state: VillageState, villageId: string): PayValues {
   };
 }
 
-/** Dny výpravy do vsi okolí – cesta tam a zpět a pobyt `MARKET.minStayDays`. */
-function tripDays(village: NearbyVillage): number {
-  return 2 * marketTravelDays(village.cells) + MARKET.minStayDays;
+/**
+ * Úseky cesty do vsi okolí (`marketTargetStages` – travel.md, Pravidla 1; líně na den – stezka vsi
+ * se uvnitř kroku vesničanů nemění): domovská mapa ze stezky vsi, mapa souseda z jeho přejezdu
+ * (`nearbyLeg`).
+ */
+function stagesTo(t: TripDay, village: NearbyVillage): number[] {
+  let stages = t.stages.get(village.villageId);
+  if (!stages) {
+    stages = marketTargetStages(t.state, nearbyLeg(village));
+    t.stages.set(village.villageId, stages);
+  }
+  return stages;
+}
+
+/** Dny cesty po zemi jedním směrem do vsi okolí (`travelLegDays` úseků `stagesTo`). */
+function legDays(t: TripDay, village: NearbyVillage): number {
+  return travelLegDays({ stages: stagesTo(t, village) });
+}
+
+/** Dny výpravy do vsi okolí – cesta tam a zpět tempem výprav a pobyt `MARKET.minStayDays`. */
+function tripDays(t: TripDay, village: NearbyVillage): number {
+  return 2 * legDays(t, village) + MARKET.minStayDays;
 }
 
 /**
- * Cesta výpravy vesničanů do `village` pro volbu dopravy (`marketTransport`): pobyt
- * `MARKET.minStayDays`, čluny `boats` a volní dospělí `adults`, kteří zbyli.
+ * Cesta výpravy vesničanů do `village` pro volbu dopravy (`marketTransport`): úseky cesty
+ * (`stagesTo`), pobyt `MARKET.minStayDays`, čluny `boats` a volní dospělí `adults`, kteří zbyli.
  */
-function tripTo(village: NearbyVillage, boats: number, adults: number): TransportTrip {
+function tripTo(t: TripDay, village: NearbyVillage, boats: number, adults: number): TransportTrip {
   return {
-    cells: village.cells,
+    stages: stagesTo(t, village),
     stayDays: MARKET.minStayDays,
     boats,
     ...(village.river ? { river: village.river } : {}),
@@ -189,10 +209,10 @@ function tripTo(village: NearbyVillage, boats: number, adults: number): Transpor
  * Smí do `village` plout člun (boats.md – Vozí všechno, co vůz): leží na řece a člunem se výprava
  * nevrátí později než po zemi (`boatTravelDays` – jako `marketTransport`).
  */
-function boatReaches(village: NearbyVillage): boolean {
+function boatReaches(t: TripDay, village: NearbyVillage): boolean {
   if (!village.river) return false;
   const legs = boatTravelDays(village.river);
-  return legs.there + legs.back <= 2 * marketTravelDays(village.cells);
+  return legs.there + legs.back <= 2 * legDays(t, village);
 }
 
 /** Co vesničané dnes do jedné vsi vezou a shánějí (jedna výprava na cíl a den). */
@@ -228,10 +248,12 @@ interface TripDay {
   hauls: Map<string, Haul>;
   /** Nákupy s pevným dnem, na které dnes nezbyli lidé ani vozy – zkusí se druhý den. */
   retry: Set<VillagerRetry>;
+  /** Úseky cesty do vsí okolí podle id (líně – `stagesTo`). */
+  stages: Map<string, number[]>;
 }
 
 function newTripDay(state: VillageState, day: number, coverage: CraftCoverage): TripDay {
-  return { state, day, coverage, hauls: new Map(), retry: new Set() };
+  return { state, day, coverage, hauls: new Map(), retry: new Set(), stages: new Map() };
 }
 
 /**
@@ -285,7 +307,12 @@ function shareCrews(t: TripDay): void {
   let boats = homeBoats(t);
   let adults = boats > 0 ? freeAdults(t) : 0;
   for (const haul of t.hauls.values()) {
-    const crew = marketTransport(haul.give, haul.wants, left, tripTo(haul.village, boats, adults));
+    const crew = marketTransport(
+      haul.give,
+      haul.wants,
+      left,
+      tripTo(t, haul.village, boats, adults),
+    );
     haul.porters = crew.porters;
     haul.carts = left.slice(0, crew.carts);
     haul.boats = crew.boats;
@@ -338,7 +365,7 @@ function spaceFor(t: TripDay, village: NearbyVillage, extraOxen = 0, boatable = 
   if (
     boatable &&
     boats > 0 &&
-    boatReaches(village) &&
+    boatReaches(t, village) &&
     (!own || boatCrew(own.give, own.wants, Infinity) !== null)
   ) {
     const crews = Math.floor(Math.max(0, adults) / BOATS.crew + EPSILON);
@@ -461,7 +488,7 @@ function considerProduct(t: TripDay, product: CraftProduct, from: PaymentPool): 
     product === 'toolsKg'
       ? withToolCoverage(state, ctx, productCoverage(stock + wanted, need))
       : ctx;
-  const days = tripDays(village);
+  const days = tripDays(t, village);
   const trial = { ...from };
   const dueKg = wanted * price;
   const paid = pay(
@@ -478,7 +505,7 @@ function considerProduct(t: TripDay, product: CraftProduct, from: PaymentPool): 
     paid.pay,
     { [good]: kg },
     space.carts,
-    tripTo(village, space.boats, space.adults),
+    tripTo(t, village, space.boats, space.adults),
   );
   const years = 1 / PRODUCT_WEAR_PER_YEAR[product];
   const saved =
@@ -536,7 +563,7 @@ function considerCart(t: TripDay, from: PaymentPool): Considered {
   if (oxenHome(state, day) - reservedOxen(t) - othersOxen < cartOxen(kind)) {
     return space.held ? 'blocked' : null;
   }
-  const days = tripDays(village);
+  const days = tripDays(t, village);
   const price = priceKg(state, village.villageId, good);
   const values = payValues(state, village.villageId);
   // nejlehčí platba – obilí či luštěniny kg za kg; tolik výprava neunese, než se lidé vrátí
@@ -689,7 +716,7 @@ function buyWith(
     ctxOf(t),
     pool,
     Math.min(amount * price, room),
-    tripDays(village),
+    tripDays(t, village),
     payValues(t.state, village.villageId),
   );
   if (paid.paidKg <= EPSILON) return null;
@@ -828,7 +855,7 @@ function smithBarsTrip(t: TripDay): void {
     ctxOf(t),
     trial,
     Math.min(wanted * price, space.roomKg),
-    tripDays(village),
+    tripDays(t, village),
     payValues(state, village.villageId),
   );
   const kg = paid.paidKg / price;
@@ -837,7 +864,7 @@ function smithBarsTrip(t: TripDay): void {
     paid.pay,
     { ironBars: kg },
     space.carts,
-    tripTo(village, space.boats, space.adults),
+    tripTo(t, village, space.boats, space.adults),
   );
   const saved = kg * barsSavedManDaysPerKg(smithOreFactor(state));
   const cost = paid.labor + crew.porters * (crew.travelDays + MARKET.minStayDays + crew.backDays);

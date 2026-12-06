@@ -1,3 +1,4 @@
+import { TRAVEL_MAP_MILLI_DAYS, travelStages } from '../../../world/travel-tempo';
 import type { VillageEvent } from '../../core/inbox';
 import { newWorkshop } from '../../crafts/crafts';
 import { toolNeedKg } from '../../crafts/iron';
@@ -221,6 +222,14 @@ export function oneSidedSpouses(state: Pick<VillageState, 'people'>): number[] {
 }
 
 /** Cíl výpravy z H: Lhota (M) na sousední mapě na východě. */
+/**
+ * Úseky cesty výpravy na `cells` map přes typické mapy (`marketTargetStages` vsi bez stezky kostry –
+ * travel.md, Pravidla 1): domov a cíl polovinou `TRAVEL_MAP_MILLI_DAYS`, mapy mezi celé.
+ */
+export function typicalStages(cells: number): number[] {
+  return travelStages(new Array<number>(cells + 1).fill(TRAVEL_MAP_MILLI_DAYS));
+}
+
 export const target: MarketTarget = {
   villageId: 'm',
   name: 'Lhota',

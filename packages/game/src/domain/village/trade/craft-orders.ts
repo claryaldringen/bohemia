@@ -30,7 +30,7 @@ import type {
 import { COIN_GOOD, ORDER_CRAFT, ORDER_GOODS, TRADE_GOODS, onlyGoods, withoutCoins } from './goods';
 import { priceOf } from './market-prices';
 import { craftOffer } from './market-stance';
-import { marketTravelDays } from './market-trip';
+import { messengerDays } from './market-trip';
 
 /** Tolerance proti chybám desetinných čísel (kg, kusy). */
 const EPSILON = 1e-9;
@@ -256,7 +256,7 @@ function byDayAndVillage(a: CraftOrder, b: CraftOrder): number {
  * Zásoba nad vlastní potřebou (nabídka výrobků dílen `craftOffer` – bez zakázek, táž jako v nabídce
  * trhu) se rozdělí postupně podle dne zápisu, pak id vsi kupujícího; ohlášená zakázka si svůj díl
  * drží, dokud si ji kupující nevyzvedne. Pokrytá zakázka dostane `readyDay` a do odchozí schránky
- * jde `order-ready` na den `day + 1 + marketTravelDays(cells)` – posel, `cells` z okolí (kupující
+ * jde `order-ready` na den `day + 1 + messengerDays(cells)` – posel, `cells` z okolí (kupující
  * mimo okolí 1). Bez okolí (`nearby.self`) ves neví, kdo je, a neohlašuje.
  */
 export function fillOrders(state: VillageState, day: number): void {
@@ -279,7 +279,7 @@ export function fillOrders(state: VillageState, day: number): void {
     const cells = nearby.villages.find((v) => v.villageId === order.villageId)?.cells ?? 1;
     (state.outbox ??= []).push({
       villageId: order.villageId,
-      day: day + 1 + marketTravelDays(cells),
+      day: day + 1 + messengerDays(cells),
       ref: orderReadyRef(nearby.self.villageId, order),
       body: {
         kind: 'order-ready',

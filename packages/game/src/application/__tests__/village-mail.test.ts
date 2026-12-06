@@ -64,7 +64,15 @@ import { InMemoryNotices } from './in-memory-notices';
 // schránek cílových vsí právě jednou a výprava po termínu se podívá na hostitele – výsledek
 // z jeho odchozí schránky doručí sama, zaniklý hostitel výpravu vrátí.
 
-/** Obilí za krávu, den na trhu (ves na sousední mapě – ráno tam, večer zpět). */
+/**
+ * Dny cesty výpravy k sousedovi tempem výprav (travel.md – Pravidla 1; 2 × 2,584 dne → 6): výprava
+ * odeslaná D je na trhu `A` = D + 1 + T, výsledek přijde domů `R` = A + 1 + T (pobyt den).
+ */
+const T = 6;
+const A = D + 1 + T;
+const R = A + 1 + T;
+
+/** Obilí za krávu, den na trhu (ves na sousední mapě). */
 const ORDER: MarketOrder = { give: { grain: 600 }, wants: { cows: 1 }, stayDays: 1 };
 
 /** Id lidí vzestupně. */
@@ -87,12 +95,12 @@ describe('deliverVillageMail – pošta mezi vsemi', () => {
     await w.depart(ORDER);
     expect(hasVillageMail(w.state(w.h))).toBe(true);
     expect(await deliverVillageMail(w.deps, w.h)).toBe(1);
-    await w.load(w.m, D + 1);
+    await w.load(w.m, A);
     expect(await deliverVillageMail(w.deps, w.m)).toBe(1);
-    await w.load(w.h, D + 2);
+    await w.load(w.h, R);
 
     const [back] = returnedOf(w.state(w.h));
-    expect(back).toMatchObject({ day: D + 2, villageName: 'Lhota', bought: { cows: 1 } });
+    expect(back).toMatchObject({ day: R, villageName: 'Lhota', bought: { cows: 1 } });
     // krávy ubývají po zlomcích (úmrtnost po dnech) – přibyla celá kráva
     expect(cowsOf(w.state(w.h))).toBeCloseTo(cows + 1, 2);
     // co výprava prodala, hostitel koupil – M má obilí
@@ -111,22 +119,22 @@ describe('deliverVillageMail – pošta mezi vsemi', () => {
     const w = await marketWorld();
     await w.depart(ORDER);
     await deliverVillageMail(w.deps, w.h);
-    await w.load(w.h, D + 6);
-    // po termínu (returnDay D + 2) bez výsledku – živý hostitel pozadu znamená čekat
+    await w.load(w.h, R + 4);
+    // po termínu (returnDay R) bez výsledku – živý hostitel pozadu znamená čekat
     expect(hasVillageMail(w.state(w.h))).toBe(true);
     const version = w.version(w.h);
     expect(await deliverVillageMail(w.deps, w.h)).toBe(0);
     expect(w.version(w.h)).toBe(version);
-    await w.load(w.m, D + 6);
+    await w.load(w.m, R + 4);
     // výsledek leží v odchozí schránce M – H ho doručí sama, M pak už nic nezapíše
     expect(await deliverVillageMail(w.deps, w.h)).toBe(1);
     expect(await deliverVillageMail(w.deps, w.m)).toBe(0);
     expect(w.state(w.m).outbox).toBeUndefined();
-    expect((await resultsOf(w, w.h)).map((e) => e.day)).toEqual([D + 7]);
+    expect((await resultsOf(w, w.h)).map((e) => e.day)).toEqual([R + 5]);
     const cows = cowsOf(w.state(w.h));
-    await w.load(w.h, D + 7);
+    await w.load(w.h, R + 5);
     expect(returnedOf(w.state(w.h))).toEqual([
-      expect.objectContaining({ day: D + 7, bought: { cows: 1 } }),
+      expect.objectContaining({ day: R + 5, bought: { cows: 1 } }),
     ]);
     expect(cowsOf(w.state(w.h))).toBeCloseTo(cows + 1, 2);
     expect(await deliverVillageMail(w.deps, w.h)).toBe(0);
@@ -144,18 +152,18 @@ describe('deliverVillageMail – pošta mezi vsemi', () => {
     w.villages.edit(w.m, (s) => {
       s.extinctDay = s.lastDay;
     });
-    // před termínem (returnDay D + 2) se nic neděje
-    await w.load(w.h, D + 1);
+    // před termínem (returnDay R) se nic neděje
+    await w.load(w.h, A);
     expect(hasVillageMail(w.state(w.h))).toBe(false);
     expect(await deliverVillageMail(w.deps, w.h)).toBe(0);
-    await w.load(w.h, D + 2);
+    await w.load(w.h, R);
     expect(villageHorses(w.state(w.h)).some(isFoal)).toBe(false);
     expect(await deliverVillageMail(w.deps, w.h)).toBe(1);
-    expect((await resultsOf(w, w.h)).map((e) => e.day)).toEqual([D + 3]);
-    await w.load(w.h, D + 3);
+    expect((await resultsOf(w, w.h)).map((e) => e.day)).toEqual([R + 1]);
+    await w.load(w.h, R + 1);
     expect(returnedOf(w.state(w.h))).toEqual([
       expect.objectContaining({
-        day: D + 3,
+        day: R + 1,
         returned: true,
         sold: {},
         bought: {},
@@ -172,14 +180,14 @@ describe('deliverVillageMail – pošta mezi vsemi', () => {
     const w = await marketWorld();
     await w.depart({ ...ORDER, stayDays: 2 });
     await deliverVillageMail(w.deps, w.h);
-    await w.load(w.m, D + 1);
+    await w.load(w.m, A);
     // první tržní den – návštěvník už koupil krávu, zbytek obilí drží
     const visitor = w.state(w.m).market!.visitors[0]!;
     expect(visitor.bought).toEqual({ cows: 1 });
     await w.settlements.archive(w.villages.records.get(w.m)!.settlementId);
-    await w.load(w.h, D + 3);
+    await w.load(w.h, R + 1);
     expect(await deliverVillageMail(w.deps, w.h)).toBe(1);
-    await w.load(w.h, D + 4);
+    await w.load(w.h, R + 2);
     expect(returnedOf(w.state(w.h))).toEqual([
       expect.objectContaining({
         returned: true,
@@ -190,7 +198,7 @@ describe('deliverVillageMail – pošta mezi vsemi', () => {
     ]);
     // druhý výsledek má týž `ref` a zahodí se; že se zboží nerozejde, platí jen proto, že archivované
     // vsi nikdo nedopočítává (snímek, ze kterého H výsledek vzala, je konečný)
-    await w.load(w.m, D + 3);
+    await w.load(w.m, R + 1);
     expect(w.state(w.m).outbox).toHaveLength(1);
     expect(await deliverVillageMail(w.deps, w.m)).toBe(0);
     expect(await resultsOf(w, w.h)).toHaveLength(1);
@@ -205,16 +213,16 @@ describe('deliverVillageMail – pošta mezi vsemi', () => {
     };
     expect(await deliverVillageMailSafely(w.deps, w.h, () => {})).toBe(0);
     w.villages.beforeSave = null;
-    await w.load(w.m, D + 1);
+    await w.load(w.m, A);
     expect(w.state(w.m).market!.visitors[0]!.bought).toEqual({ cows: 1 });
     w.villages.edit(w.m, (s) => {
       s.extinctDay = s.lastDay;
     });
-    await w.load(w.h, D + 3);
+    await w.load(w.h, R + 1);
     expect(w.state(w.h).outbox).toHaveLength(1);
     // příjezd už hostitel použil – výprava se vrátí s tím, co drží, ne se vším
     expect(await deliverVillageMail(w.deps, w.h)).toBe(1);
-    await w.load(w.h, D + 4);
+    await w.load(w.h, R + 2);
     expect(returnedOf(w.state(w.h))).toEqual([
       expect.objectContaining({ returned: true, bought: { cows: 1 } }),
     ]);
@@ -238,7 +246,7 @@ describe('deliverVillageMail – pošta mezi vsemi', () => {
       s.outbox = [
         {
           villageId: 'zmizela',
-          day: D + 3,
+          day: R + 1,
           ref: 'market:zmizela:1:out',
           body: {
             kind: 'market-result',
@@ -261,7 +269,7 @@ describe('deliverVillageMail – pošta mezi vsemi', () => {
     };
     const mail = {
       villageId: 'zmizela',
-      day: D + 3,
+      day: R + 1,
       ref: 'market:zmizela:2:out',
       body: {
         kind: 'market-result' as const,
@@ -284,11 +292,11 @@ describe('deliverVillageMail – pošta mezi vsemi', () => {
     const back = await w.villages.inbox.pending(w.h, -1, TOTAL_GAME_DAYS);
     expect(back).toEqual([
       expect.objectContaining({
-        day: D + 3,
+        day: R + 1,
         body: { kind: 'stranded-people', key: 'market:zmizela:2', people: [family] },
       }),
     ]);
-    await w.load(w.h, D + 3);
+    await w.load(w.h, R + 1);
     // usazený s novým id (ves mezitím mohla `nextId` posunout), bez směru
     const settled = w.state(w.h).people.filter((p) => p.bornDay === D - 10_000);
     expect(settled).toHaveLength(1);
@@ -340,7 +348,7 @@ describe('web po dopočtu doručí odchozí schránky vsí hráče', () => {
     const events = await w.villages.inbox.pending(w.m, -1, TOTAL_GAME_DAYS);
     expect(events).toEqual([
       expect.objectContaining({
-        day: D + 1,
+        day: A,
         body: expect.objectContaining({ kind: 'market-arrive' }),
       }),
     ]);
@@ -350,7 +358,7 @@ describe('web po dopočtu doručí odchozí schránky vsí hráče', () => {
   it('advanceDynasty – příjezd výpravy jde do schránky M', async () => {
     const w = await marketWorld();
     await w.depart(ORDER);
-    await advanceDynasty(w.deps, { playerId: H_PLAYER, today: D + 1 });
+    await advanceDynasty(w.deps, { playerId: H_PLAYER, today: A });
     expect(w.state(w.h).outbox).toBeUndefined();
     expect(await w.villages.inbox.pending(w.m, -1, TOTAL_GAME_DAYS)).toHaveLength(1);
   });
@@ -364,13 +372,13 @@ describe('hostitel vymře v dopočtu přes den příjezdu', () => {
     w.villages.edit(w.m, (s) => {
       s.people = [];
     });
-    await w.load(w.m, D + 3);
+    await w.load(w.m, R + 1);
     expect(w.state(w.m).extinctDay).toBe(D);
-    expect(w.state(w.m).lastDay).toBe(D + 3);
-    await w.load(w.h, D + 2);
+    expect(w.state(w.m).lastDay).toBe(R + 1);
+    await w.load(w.h, R);
     expect(await deliverVillageMail(w.deps, w.h)).toBe(1);
     expect(await deliverVillageMail(w.deps, w.h)).toBe(0);
-    await w.load(w.h, D + 3);
+    await w.load(w.h, R + 1);
     expect(returnedOf(w.state(w.h))).toEqual([
       expect.objectContaining({ returned: true, unsold: { grain: 600 } }),
     ]);
@@ -396,7 +404,7 @@ describe('pošta plánu 3 – zaniklé vsi (markets.md – Rozhodnutí plánu 3,
         : kind === 'smith-ask'
           ? { kind, ask: { key: `smith:${w.h}:${D}`, ...from, horses: 2, report } }
           : { kind, ready: { villageId: w.h, name: 'Vlkov', good: 'tools', amount: 10 } };
-    return { villageId: w.m, day: D + 1, ref: `${kind}:${w.h}:${D}`, body };
+    return { villageId: w.m, day: A, ref: `${kind}:${w.h}:${D}`, body };
   }
 
   it.each([
@@ -452,7 +460,7 @@ describe('pošta plánu 3 – zaniklé vsi (markets.md – Rozhodnutí plánu 3,
 
   /**
    * H jede pro rodinu do M (výprava v `trade.expeditions` H) a M ji výpravě prodala: výsledek
-   * s rodinou M (`fromHost` – prodala ji sama M) v odchozí schránce M, den návratu D + 1.
+   * s rodinou M (`fromHost` – prodala ji sama M) v odchozí schránce M, den návratu A.
    */
   async function familyBought(w: MarketWorld): Promise<string> {
     const trip = await w.depart({ give: { grain: 600 }, wants: { families: 1 }, stayDays: 1 });
@@ -476,7 +484,7 @@ describe('pošta plánu 3 – zaniklé vsi (markets.md – Rozhodnutí plánu 3,
       s.outbox = [
         {
           villageId: w.h,
-          day: D + 1,
+          day: A,
           ref: marketResultRef(trip.key),
           body: { kind: 'market-result', result },
         },
@@ -522,7 +530,7 @@ describe('pošta plánu 3 – zaniklé vsi (markets.md – Rozhodnutí plánu 3,
       const back = await w.villages.inbox.pending(w.m, -1, TOTAL_GAME_DAYS);
       expect(back).toEqual([
         expect.objectContaining({
-          day: D + 1,
+          day: A,
           body: expect.objectContaining({
             kind: 'stranded-people',
             key,
@@ -533,7 +541,7 @@ describe('pošta plánu 3 – zaniklé vsi (markets.md – Rozhodnutí plánu 3,
       ]);
       if (how === 'spí') expect(await resultsOf(w, w.h)).toEqual([]);
       expect(await deliverVillageMail(w.deps, w.m)).toBe(0);
-      await w.load(w.m, D + 1);
+      await w.load(w.m, A);
       familyHomeAgain(w, nextId, total);
     },
   );
@@ -569,7 +577,7 @@ describe('pošta plánu 3 – zaniklé vsi (markets.md – Rozhodnutí plánu 3,
       s.outbox = [
         {
           villageId: w.h,
-          day: D + 1,
+          day: A,
           ref: marketResultRef(trip.key),
           body: { kind: 'market-result', result },
         },
@@ -583,7 +591,7 @@ describe('pošta plánu 3 – zaniklé vsi (markets.md – Rozhodnutí plánu 3,
       s.extinctDay = s.lastDay;
     });
     expect(await deliverVillageMail(w.deps, w.m)).toBe(1);
-    await w.load(w.m, D + 1);
+    await w.load(w.m, A);
     const m = w.state(w.m);
     expect(m.people).toHaveLength(total);
     expect(m.people.find((p) => p.id === 90)).toMatchObject({ slave: true });
@@ -613,7 +621,7 @@ describe('pošta plánu 3 – zaniklé vsi (markets.md – Rozhodnutí plánu 3,
         const nextId = w.state(w.m).nextId;
         const total = w.state(w.m).people.length;
         const key = await familyBought(w);
-        // H žije – výsledek je v její schránce na den D + 1
+        // H žije – výsledek je v její schránce na den A
         expect(await deliverVillageMail(w.deps, w.m)).toBe(1);
         expect(await resultsOf(w, w.h)).toHaveLength(1);
         if (how === 'vymře') {
@@ -627,13 +635,13 @@ describe('pošta plánu 3 – zaniklé vsi (markets.md – Rozhodnutí plánu 3,
         expect(await resultsOf(w, w.h)).toEqual([]);
         expect(await w.villages.inbox.pending(w.m, -1, TOTAL_GAME_DAYS)).toEqual([
           expect.objectContaining({
-            day: D + 1,
+            day: A,
             body: expect.objectContaining({ kind: 'stranded-people', key }),
           }),
         ]);
         // podruhé nic – výsledek je vyřízený, zpráva se nezdvojí
         expect(await returnStrandedPeople(w.deps)).toBe(0);
-        await w.load(w.m, D + 1);
+        await w.load(w.m, A);
         familyHomeAgain(w, nextId, total);
       },
     );
@@ -652,7 +660,7 @@ describe('pošta plánu 3 – zaniklé vsi (markets.md – Rozhodnutí plánu 3,
       });
       expect(await returnStrandedPeople(w.deps)).toBe(1);
       expect(await returnStrandedPeople(w.deps)).toBe(0);
-      await w.load(w.m, D + 1);
+      await w.load(w.m, A);
       familyHomeAgain(w, nextId, total);
     });
 
@@ -674,7 +682,7 @@ describe('pošta plánu 3 – zaniklé vsi (markets.md – Rozhodnutí plánu 3,
       const w = await marketWorld({ host: { ...familyHome(), lastDay: D - 1 } });
       await familyBought(w);
       expect(await deliverVillageMail(w.deps, w.m)).toBe(1);
-      await w.load(w.h, D + 1);
+      await w.load(w.h, A);
       const settled = w.state(w.h).people.length;
       w.villages.edit(w.h, (s) => {
         s.abandonedDay = s.lastDay;
@@ -701,7 +709,7 @@ describe('pošta plánu 3 – zaniklé vsi (markets.md – Rozhodnutí plánu 3,
           houses: new InMemoryHouses(),
           villageMail: w.deps,
         },
-        { now: new Date('2027-06-01T00:00:00Z'), today: D + 1 },
+        { now: new Date('2027-06-01T00:00:00Z'), today: A },
       );
       expect(await resultsOf(w, w.h)).toEqual([]);
       const back = await w.villages.inbox.pending(w.m, -1, TOTAL_GAME_DAYS);
@@ -725,7 +733,7 @@ describe('pošta plánu 3 – zaniklé vsi (markets.md – Rozhodnutí plánu 3,
       s.outbox = [
         {
           villageId: w.h,
-          day: D + 1,
+          day: A,
           ref: marketResultRef(key),
           body: {
             kind: 'market-result',
@@ -778,7 +786,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
   async function bought(w: MarketWorld): Promise<string> {
     const trip = await w.depart(POTTERY);
     await deliverVillageMail(w.deps, w.h);
-    await w.load(w.m, D + 1);
+    await w.load(w.m, A);
     const { body } = w.state(w.m).outbox![0]!;
     if (body.kind !== 'market-result') throw new Error('Výsledek chybí.');
     expect(body.result).toMatchObject({ bought: { pottery: 390 }, unsold: { coins: 17 } });
@@ -813,16 +821,16 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
     expect(await deliverVillageMail(w.deps, w.h)).toBe(1);
     expect(await coinsOfWorld(w)).toBe(30);
     // tržní den: 13 mincí má ves M, 17 jde výsledkem domů
-    await w.load(w.m, D + 1);
+    await w.load(w.m, A);
     expect(w.state(w.m).coins).toBe(13);
     expect(await coinsOfWorld(w)).toBe(30);
     expect(await deliverVillageMail(w.deps, w.m)).toBe(1);
     expect(await coinsOfWorld(w)).toBe(30);
-    await w.load(w.h, D + 2);
+    await w.load(w.h, R);
     expect(w.state(w.h).coins).toBe(17);
     expect(await coinsOfWorld(w)).toBe(30);
     const [back] = returnedOf(w.state(w.h));
-    expect(back).toMatchObject({ day: D + 2, sold: { coins: 13 }, bought: { pottery: 390 } });
+    expect(back).toMatchObject({ day: R, sold: { coins: 13 }, bought: { pottery: 390 } });
     expect(back!.sold).toStrictEqual({ coins: 13 });
     expect(back!.bought).toStrictEqual({ pottery: 390 });
     expect(back!.unsold).toStrictEqual({});
@@ -839,9 +847,9 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
     const w = await coinWorld();
     await w.depart({ ...POTTERY, wants: { helmets: 1 } });
     await deliverVillageMail(w.deps, w.h);
-    await w.load(w.m, D + 1);
+    await w.load(w.m, A);
     await deliverVillageMail(w.deps, w.m);
-    await w.load(w.h, D + 2);
+    await w.load(w.h, R);
     expect(w.state(w.h).coins).toBe(30);
     expect(returnedOf(w.state(w.h))).toEqual([
       expect.objectContaining({ sold: {}, bought: {}, unsold: {} }),
@@ -864,12 +872,12 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
       expect(await deliverVillageMail(w.deps, id)).toBe(1);
       await round();
     }
-    await w.load(w.m, D + 1);
+    await w.load(w.m, A);
     await round();
     expect(await deliverVillageMail(w.deps, w.m)).toBe(2);
     await round();
     for (const id of [w.h, x]) {
-      await w.load(id, D + 2);
+      await w.load(id, R);
       await round();
     }
     // 132 kožešin × 4 ÷ 45 = 11,73 → 12 celých mincí; ves M sama za mince nekoupila nic
@@ -913,11 +921,11 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
       expect(await deliverVillageMail(w.deps, w.h)).toBe(1);
       await end(w, w.m, how);
       expect(await coinsOfWorld(w)).toBe(30);
-      await w.load(w.h, D + 2);
+      await w.load(w.h, R);
       expect(await deliverVillageMail(w.deps, w.h)).toBe(1);
       expect(await deliverVillageMail(w.deps, w.h)).toBe(0);
       expect(await coinsOfWorld(w)).toBe(30);
-      await w.load(w.h, D + 3);
+      await w.load(w.h, R + 1);
       expect(w.state(w.h).coins).toBe(30);
       expect(returnedOf(w.state(w.h))).toEqual([
         expect.objectContaining({ returned: true, sold: {}, unsold: {} }),
@@ -931,19 +939,19 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
     const w = await coinWorld();
     await w.depart({ ...POTTERY, stayDays: 3 });
     await deliverVillageMail(w.deps, w.h);
-    await w.load(w.m, D + 1);
+    await w.load(w.m, A);
     expect(w.state(w.m).market!.visitors[0]!).toMatchObject({
       goods: { coins: 17 },
       coinsPaid: 13,
     });
     await end(w, w.m, 'vymřela');
     expect(await coinsOfWorld(w)).toBe(30);
-    await w.load(w.h, D + 5);
+    await w.load(w.h, R + 3);
     expect(await deliverVillageMail(w.deps, w.h)).toBe(1);
     // záznam výpravy na trhu mrtvé vsi zůstal – mince jsou ale už ve výsledku
     expect(w.state(w.m).market!.visitors).toHaveLength(1);
     expect(await coinsOfWorld(w)).toBe(30);
-    await w.load(w.h, D + 6);
+    await w.load(w.h, R + 4);
     expect([w.state(w.h).coins, w.state(w.m).coins]).toEqual([17, 13]);
     const [back] = returnedOf(w.state(w.h));
     expect(back).toMatchObject({ returned: true, bought: { pottery: 390 } });
@@ -965,7 +973,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
       const from = { villageId: w.h, villageName: 'Vlkov', direction: 'W' };
       expect(back.filter((e) => e.body.kind === 'stranded-people')).toEqual([
         expect.objectContaining({
-          day: D + 2,
+          day: R,
           body: { kind: 'stranded-people', key, people: [], coins: 17, from },
         }),
       ]);
@@ -975,14 +983,14 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
       expect(await deliverVillageMail(w.deps, w.m)).toBe(0);
       expect(await returnStrandedPeople(w.deps)).toBe(0);
       const before = w.state(w.m);
-      await w.load(w.m, D + 2);
+      await w.load(w.m, R);
       const after = w.state(w.m);
       expect(after.coins).toBe(30);
       // zboží výsledku (65 kg keramiky) se nevrátí a nikdo nepřišel
       expect(after.crafts!.potteryKg).toBeLessThanOrEqual(before.crafts!.potteryKg);
       expect(after.chronicle.filter((e) => e.kind === 'newcomer')).toEqual([]);
       expect(await coinsOfWorld(w)).toBe(30);
-      await w.load(w.m, D + 10);
+      await w.load(w.m, R + 8);
       expect(w.state(w.m).coins).toBe(30);
     },
   );
@@ -1007,7 +1015,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
     expect(back.map((e) => e.body)).toEqual([
       { kind: 'stranded-people', key, people: [man], coins: 17, from: origin },
     ]);
-    await w.load(w.m, D + 2);
+    await w.load(w.m, R);
     expect(w.state(w.m).coins).toBe(30);
     expect(w.state(w.m).people).toHaveLength(people + 1);
   });
@@ -1033,10 +1041,10 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
       ]);
       expect(await deliverVillageMail(w.deps, w.m)).toBe(0);
       expect(await returnStrandedPeople(w.deps)).toBe(0);
-      await w.load(w.m, D + 2);
+      await w.load(w.m, R);
       expect(w.state(w.m).gold).toBe(66);
       expect(w.state(w.m).coins).toBe(30);
-      await w.load(w.m, D + 10);
+      await w.load(w.m, R + 8);
       expect(w.state(w.m).gold).toBe(66);
     },
   );
@@ -1077,7 +1085,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
     const w = await coinWorld();
     await bought(w);
     // H je po termínu, výsledek ještě nepřišel – pak vymřou obě a výsledek zanikne s nimi
-    await w.load(w.h, D + 5);
+    await w.load(w.h, R + 3);
     for (const id of [w.h, w.m]) await end(w, id, 'vymřela');
     // mrtvá H by nic nepoužila – kvůli výpravě po termínu se nenačítá
     expect(hasVillageMail(w.state(w.h))).toBe(false);
@@ -1095,7 +1103,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
       await w.depart(POTTERY);
       const mail = structuredClone(w.state(w.h).outbox!);
       await deliverVillageMail(w.deps, w.h);
-      await w.load(w.h, D + 5);
+      await w.load(w.h, R + 3);
       expect(hasVillageMail(w.state(w.h))).toBe(true);
       await end(w, w.h, how);
       expect(w.state(w.h).trade!.expeditions).toHaveLength(1);
@@ -1110,12 +1118,12 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
   it('mrtvá H po termínu si výsledek od živé M nevezme – mince vrátí M sama, jednou', async () => {
     const w = await coinWorld();
     await bought(w);
-    await w.load(w.h, D + 5);
+    await w.load(w.h, R + 3);
     await end(w, w.h, 'vymřela');
     expect(await deliverVillageMail(w.deps, w.h)).toBe(0);
     expect(await resultsOf(w, w.h)).toEqual([]);
     expect(await deliverVillageMail(w.deps, w.m)).toBe(1);
-    await w.load(w.m, D + 2);
+    await w.load(w.m, R);
     expect(w.state(w.m).coins).toBe(30);
     expect(await coinsOfWorld(w)).toBe(30);
   });
@@ -1129,7 +1137,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
     w.villages.edit(w.m, (s) => {
       s.outbox = result!;
     });
-    await w.load(w.h, D + 2);
+    await w.load(w.h, R);
     expect(w.state(w.h).coins).toBe(17);
     expect(await coinsOfWorld(w)).toBe(30);
     await end(w, w.h, 'vymřela');
@@ -1150,7 +1158,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
       returnStrandedPeople(w.deps),
     ]);
     expect(written.reduce((a, b) => a + b, 0)).toBe(1);
-    await w.load(w.m, D + 2);
+    await w.load(w.m, R);
     expect(w.state(w.m).coins).toBe(30);
     expect(await coinsOfWorld(w)).toBe(30);
   });
@@ -1160,13 +1168,13 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
     async (how) => {
       const w = await coinWorld();
       await w.depart(POTTERY);
-      for (let day = D + 1; day <= D + 5; day++) {
+      for (let day = A; day <= R + 3; day++) {
         for (const playerId of [H_PLAYER, M_PLAYER]) {
           await advancePlayer(w.deps, { playerId, today: day, stepDays: 10 });
           expect(await coinsOfWorld(w)).toBe(30);
         }
-        // výsledek už leží ve schránce H (den D + 2)
-        if (day === D + 1 && how === 'vymřela') {
+        // výsledek už leží ve schránce H (den R)
+        if (day === A && how === 'vymřela') {
           expect(await resultsOf(w, w.h)).toHaveLength(1);
           await end(w, w.h, 'vymřela');
         }
@@ -1194,7 +1202,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
       async (how) => {
         const w = await coinWorld();
         const key = await bought(w);
-        // H ještě žije – výsledek je v její schránce na den D + 2
+        // H ještě žije – výsledek je v její schránce na den R
         expect(await deliverVillageMail(w.deps, w.m)).toBe(1);
         expect(await resultsOf(w, w.h)).toHaveLength(1);
         await end(w, w.h, how);
@@ -1204,14 +1212,14 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
         const back = (await inboxOf(w, w.m)).filter((e) => e.body.kind === 'stranded-people');
         expect(back).toEqual([
           expect.objectContaining({
-            day: D + 2,
+            day: R,
             body: expect.objectContaining({ key, people: [], coins: 17 }),
           }),
         ]);
         expect(await coinsOfWorld(w)).toBe(30);
         expect(await returnStrandedPeople(w.deps)).toBe(0);
         expect(await deliverVillageMail(w.deps, w.m)).toBe(0);
-        await w.load(w.m, D + 2);
+        await w.load(w.m, R);
         expect(w.state(w.m).coins).toBe(30);
         expect(await coinsOfWorld(w)).toBe(30);
       },
@@ -1232,7 +1240,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
       expect(await coinsOfWorld(w)).toBe(30);
       expect(await returnStrandedPeople(w.deps)).toBe(0);
       expect(await resultsOf(w, w.h)).toEqual([]);
-      await w.load(w.m, D + 2);
+      await w.load(w.m, R);
       expect(w.state(w.m).coins).toBe(30);
       expect(await coinsOfWorld(w)).toBe(30);
     });
@@ -1243,7 +1251,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
         await w.depart({ give: { coins: 15 }, wants: { pottery: 5 }, stayDays: 1 });
       }
       await deliverVillageMail(w.deps, w.h);
-      await w.load(w.m, D + 1);
+      await w.load(w.m, A);
       expect(await deliverVillageMail(w.deps, w.m)).toBe(2);
       await end(w, w.h, 'vymřela');
       expect(await w.villages.inbox.strandedResults()).toHaveLength(2);
@@ -1252,7 +1260,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
       // H jednou, hostitel M u každého výsledku (může mezitím zaniknout)
       expect(w.villages.finds - finds).toBe(1 + 2);
       expect(await resultsOf(w, w.h)).toEqual([]);
-      await w.load(w.m, D + 2);
+      await w.load(w.m, R);
       expect(w.state(w.m).coins).toBe(30);
       expect(await coinsOfWorld(w)).toBe(30);
     });
@@ -1266,7 +1274,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
       const order: MarketOrder = { give: { coins: 30 }, wants: { pottery: 5 }, stayDays: 1 };
       const keys = [(await w.depart(order)).key, (await w.depart(order, x, 'W')).key];
       for (const id of [w.h, x]) await deliverVillageMail(w.deps, id);
-      await w.load(w.m, D + 1);
+      await w.load(w.m, A);
       expect(await deliverVillageMail(w.deps, w.m)).toBe(2);
       for (const id of [w.h, x]) await end(w, id, 'vymřela');
       const finds = w.villages.finds;
@@ -1277,7 +1285,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
       expect(back.map((e) => e.body.kind === 'stranded-people' && e.body.key).sort()).toEqual(
         [...keys].sort(),
       );
-      await w.load(w.m, D + 2);
+      await w.load(w.m, R);
       expect(w.state(w.m).coins).toBe(60);
       expect(await coinsOfWorld(w)).toBe(60);
     });
@@ -1298,7 +1306,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
       const w = await marketWorld();
       await w.depart(ORDER);
       await deliverVillageMail(w.deps, w.h);
-      await w.load(w.m, D + 1);
+      await w.load(w.m, A);
       expect(await deliverVillageMail(w.deps, w.m)).toBe(1);
       await end(w, w.h, 'vymřela');
       expect(await returnStrandedPeople(w.deps)).toBe(0);
@@ -1314,7 +1322,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
     expect(await deliverVillageMail(w.deps, w.m)).toBe(1);
     await end(w, w.m, 'vymřela');
     expect(await returnStrandedPeople(w.deps)).toBe(0);
-    await w.load(w.m, D + 2);
+    await w.load(w.m, R);
     expect(w.state(w.m).coins).toBe(13);
   });
 
@@ -1331,7 +1339,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
               fromName: '',
               order: 1,
               arrivedDay: D,
-              lastDay: D + 1,
+              lastDay: A,
               travelDays: 0,
               goods: { swords: 2, coins: 60 },
               horses: [],
@@ -1363,7 +1371,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
 
   describe('úklid vyřízené pošty výprav (Rozhodnutí plánu 4, bod 10)', () => {
     /** Den řádků ve schránce M a den, od kterého je smí úklid smazat – o `MAIL_KEEP_DAYS` později. */
-    const OLD = D + 10;
+    const OLD = R + 8;
     const NOW = OLD + MAIL_KEEP_DAYS;
 
     /** Zpráva výpravy `key` pro M na den `day`; `from` = kdo ji vydal (bez něj starší řádek). */
@@ -1581,7 +1589,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
       it('výsledek z odchozí schránky hostitele, který zapíše domov (krok 3): hostitel', async () => {
         const w = await coinWorld();
         await bought(w);
-        await w.load(w.h, D + 5);
+        await w.load(w.h, R + 3);
         expect(await deliverVillageMail(w.deps, w.h)).toBe(1);
         expect((await inboxOf(w, w.h)).map((e) => e.body)).toEqual([
           expect.objectContaining({ kind: 'market-result', from: w.m }),
@@ -1619,7 +1627,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
         w.villages.edit(w.m, (s) => {
           s.outbox!.push({
             villageId: w.m,
-            day: D + 5,
+            day: R + 3,
             ref: `order:${w.m}:${w.m}:tools:${D}`,
             body: {
               kind: 'order-ready',
@@ -1650,14 +1658,14 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
           s.outbox = structuredClone(mail);
         });
         // M výpravu vyřídila a je o rok dál, H stojí
-        await w.load(w.m, D + 1);
+        await w.load(w.m, A);
         expect(await deliverVillageMail(w.deps, w.m)).toBe(1);
-        const later = D + 1 + MAIL_KEEP_DAYS;
+        const later = A + MAIL_KEEP_DAYS;
         await w.load(w.m, later);
         expect(await pruneSettledMail(w.deps, w.m, later)).toBe(0);
         expect(await w.villages.inbox.post(mail[0]!)).toBeNull();
         // H se dopočetla: výsledek použila, odchozí schránku vyčistila a je o rok dál
-        await w.load(w.h, D + 5);
+        await w.load(w.h, R + 3);
         expect(await deliverVillageMail(w.deps, w.h)).toBe(0);
         expect(w.state(w.h).outbox).toBeUndefined();
         await w.load(w.h, later);
@@ -1684,11 +1692,11 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
         w.villages.edit(w.h, (s) => {
           s.outbox = structuredClone(mail);
         });
-        await w.load(w.m, D + 1);
+        await w.load(w.m, A);
         expect(await deliverVillageMail(w.deps, w.m)).toBe(1);
         // dlouhá nepřítomnost: H se dopočte o víc než rok naráz, výsledek použije a příjezd v odchozí
         // schránce ještě nese (doručí se až po dopočtu všech vsí hráče)
-        const later = D + 5 + MAIL_KEEP_DAYS;
+        const later = R + 3 + MAIL_KEEP_DAYS;
         await w.load(w.m, later);
         await w.load(w.h, later);
         expect(w.state(w.h).outbox).toEqual(mail);
@@ -1710,7 +1718,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
         w.villages.edit(w.m, (s) => {
           s.outbox = structuredClone(mail);
         });
-        const later = D + 5 + MAIL_KEEP_DAYS;
+        const later = R + 3 + MAIL_KEEP_DAYS;
         await w.load(w.h, later);
         await w.load(w.m, later);
         expect(w.state(w.m).outbox).toEqual(mail);
@@ -1754,7 +1762,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
         const w = await coinWorld();
         await bought(w);
         expect(await deliverVillageMail(w.deps, w.m)).toBe(1);
-        const later = D + 5 + MAIL_KEEP_DAYS;
+        const later = R + 3 + MAIL_KEEP_DAYS;
         for (const id of [w.h, w.m]) await w.load(id, later);
         const [a, b, ...mail] = await Promise.all([
           pruneSettledMail(w.deps, w.m, later),
@@ -1786,8 +1794,8 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
           const w = await coinWorld();
           const trip = await w.depart({ ...POTTERY, stayDays: 400 });
           await deliverVillageMail(w.deps, w.h);
-          // rok a půl měsíce na trhu – příjezd (D + 1) už rok má, výsledek ještě nepřišel
-          const later = D + 380;
+          // rok a půl měsíce na trhu – příjezd (A) už rok má, výsledek ještě nepřišel
+          const later = R + 378;
           await w.load(w.m, later);
           await w.load(w.h, later);
           expect(w.state(w.m).market!.visitors).toHaveLength(1);
@@ -1814,13 +1822,13 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
         const w = await coinWorld();
         await w.depart(POTTERY);
         await deliverVillageMail(w.deps, w.h);
-        await w.load(w.h, D + 800);
+        await w.load(w.h, R + 798);
         // M je o víc než rok za příjezdem, ale 400 dní za H; výsledek ještě leží v její schránce
-        const later = D + 400;
+        const later = R + 398;
         await w.load(w.m, later);
         expect(await pruneSettledMail(w.deps, w.m, later)).toBe(0);
         expect(await deliverVillageMail(w.deps, w.m)).toBe(1);
-        // výsledek leží ve schránce H na den D + 801, výprava je pořád po termínu
+        // výsledek leží ve schránce H na den R + 799, výprava je pořád po termínu
         expect(hasVillageMail(w.state(w.h))).toBe(true);
         expect(await pruneSettledMail(w.deps, w.m, later)).toBe(0);
         // M výpravu nemá na trhu ani výsledek v odchozí schránce a příjezd má za sebou – krok 3 složí
@@ -1829,15 +1837,15 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
         expect(await deliverVillageMail(w.deps, w.h)).toBe(0);
         const results = (await inboxOf(w, w.h)).filter((e) => e.body.kind === 'market-result');
         expect(results).toEqual([
-          expect.objectContaining({ day: D + 801, body: expect.objectContaining({ from: w.m }) }),
+          expect.objectContaining({ day: R + 799, body: expect.objectContaining({ from: w.m }) }),
         ]);
         expect(results[0]!.body).not.toMatchObject({ result: { returned: true } });
-        await w.load(w.h, D + 801);
+        await w.load(w.h, R + 799);
         expect(w.state(w.h).coins).toBe(17);
         expect(await pruneSettledMail(w.deps, w.m, later)).toBe(1);
         // M zanikne: živá ani mrtvá H výpravu podruhé nevrátí
         await end(w, w.m, 'vymřela');
-        await w.load(w.h, D + 810);
+        await w.load(w.h, R + 808);
         expect(await deliverVillageMail(w.deps, w.h)).toBe(0);
         await end(w, w.h, 'vymřela');
         expect(await deliverVillageMail(w.deps, w.h)).toBe(0);
@@ -1853,12 +1861,12 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
         await deliverVillageMail(w.deps, w.h);
         // v den příjezdu je M na cestě – události těch dnů dopočet nepoužije
         w.villages.edit(w.m, (s) => {
-          s.journey = { direction: 'E', departedDay: D - 5, arrivalDay: D + 5 };
+          s.journey = { direction: 'E', departedDay: D - 5, arrivalDay: R + 3 };
         });
         await w.load(w.h, trip.returnDay);
         // M je pozadu – příjezd leží na dni, který ještě nespočítala: výprava čeká
         expect(await deliverVillageMail(w.deps, w.h)).toBe(0);
-        await w.load(w.m, D + 5);
+        await w.load(w.m, R + 3);
         w.villages.edit(w.m, (s) => {
           delete s.journey;
         });
@@ -1895,7 +1903,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
           const stayDays = where === 'stojí na trhu' ? 10 : 1;
           const trip = await w.depart({ ...POTTERY, stayDays });
           await deliverVillageMail(w.deps, w.h);
-          await w.load(w.m, D + 3);
+          await w.load(w.m, R + 1);
           await w.load(w.h, trip.returnDay + 3);
           if (where === 'má výsledek ve schránce H') {
             expect(await deliverVillageMail(w.deps, w.m)).toBe(1);
@@ -1928,7 +1936,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
         w.villages.edit(w.m, (s) => {
           s.outbox = structuredClone(mail);
         });
-        const later = D + 10 + MAIL_KEEP_DAYS;
+        const later = R + 8 + MAIL_KEEP_DAYS;
         await w.load(w.m, later);
         expect(w.state(w.m).coins).toBe(30);
         expect(await pruneSettledMail(w.deps, w.m, later)).toBe(0);

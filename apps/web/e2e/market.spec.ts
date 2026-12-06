@@ -91,7 +91,8 @@ test('trh – výprava z dvorce do vlastní vsi na sousední mapě', async ({ pa
   await expect(market).toBeVisible();
   const row = market.getByTestId('market-village').filter({ hasText: 'Lhota' });
   await expect(row).toHaveCount(1, { timeout: 30_000 });
-  await expect(row).toContainText('Ráno tam, večer zpět');
+  // soused tempem výprav (travel.md – Pravidla 1) – dny cesty podle stezky vsi
+  await expect(row).toContainText(/\d+ (den|dny|dní) cesty/);
 
   // Dáš obilí 100, Dostaneš klády 1, pobyt 1 den
   await row.getByRole('button', { name: 'Lhota' }).click();

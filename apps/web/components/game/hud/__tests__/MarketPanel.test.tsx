@@ -26,7 +26,9 @@ const village = (over: Partial<MarketVillage> = {}): MarketVillage => ({
   houseName: null,
   own: true,
   cells: 1,
-  travelDays: 0,
+  // soused tempem výprav (travel.md – Pravidla 1): 2 × 2,584 dne → 6 dní
+  stages: [2584, 2584],
+  travelDays: 6,
   blocked: null,
   news: null,
   seen: null,
@@ -120,7 +122,7 @@ describe('přehled vsí', () => {
     const rows = host.querySelectorAll('[data-testid="market-village"]');
     expect(rows).toHaveLength(4);
     expect(rows[0]?.textContent).toContain('Lhota');
-    expect(rows[0]?.textContent).toContain('Ráno tam, večer zpět');
+    expect(rows[0]?.textContent).toContain('6 dní cesty');
     expect(rows[0]?.getAttribute('data-own')).toBe('true');
     expect(rows[1]?.textContent).toContain('2 dny cesty');
     expect(rows[2]?.textContent).toContain('1 den cesty');

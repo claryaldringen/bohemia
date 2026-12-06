@@ -3,7 +3,7 @@ import {
   isVillageAbandoned,
   isVillageExtinct,
   isVillageTravelling,
-  marketTravelDays,
+  marketTargetStages,
   type Craft,
   type MarketOrder,
   type MarketTarget,
@@ -12,6 +12,7 @@ import {
 import { cellDistance, ringCells } from '../domain/world/placement';
 import { insideWorld } from '../domain/world/skeleton/border';
 import { createSkeletonCache, type RiverPath } from '../domain/world/skeleton';
+import { travelLegDays } from '../domain/world/travel-tempo';
 import type { GridCell } from '../domain/village/people/world-grid';
 import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';
@@ -56,6 +57,12 @@ export interface MarketVillage {
   houseName: string | null;
   own: boolean;
   cells: number;
+  /**
+   * Úseky cesty po mapách (`marketTargetStages` – travel.md, Pravidla 1; zatím bez přejezdů map za
+   * domovem – typické mapy) – náhled výpravy ve webu je předá kontrole jádra.
+   */
+  stages: number[];
+  /** Dny cesty tam po zemi (`travelLegDays` úseků). */
   travelDays: number;
   /** Proč tam výprava nejede; null – jede. */
   blocked: string | null;
@@ -185,6 +192,7 @@ async function collect(
       names.set(place.ownerId, own ? null : await houseNameOf(deps, place.ownerId));
     }
     const cells = cellDistance(homePlace.cell, place.cell);
+    const stages = marketTargetStages(home.state, { cells });
     const river =
       skeleton && cells > 0
         ? riverBetween(skeleton.worldSeed, homePlace.cell, place.cell, cells, skeleton)
@@ -197,7 +205,8 @@ async function collect(
         houseName: names.get(place.ownerId) ?? null,
         own,
         cells,
-        travelDays: marketTravelDays(cells),
+        stages,
+        travelDays: travelLegDays({ stages }),
         blocked: blockedReason(record, cells),
         news: newsOf(home, id),
         seen,

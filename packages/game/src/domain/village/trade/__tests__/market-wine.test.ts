@@ -11,7 +11,7 @@ import { PIECE_GOODS } from '../goods';
 import { addGood, villageGoodStock } from '../trade';
 import { coinPriceOf } from '../market-prices';
 import { communionNeedL, communionPurchaseL, drinkingNeedL, wineYearNeedL } from '../wine-need';
-import { D, marketVillage, report } from './market-fixtures';
+import { D, marketVillage, report, typicalStages } from './market-fixtures';
 
 // Víno na trhu a u cizích kupců (wine.md – Obchod; plán vína – Rozhodnutí plánu, bod 8; Martin
 // 3. 12. 2026: kupci víno kupují i prodávají – „Obojí. S křesťanstvím je nezbytné alespoň malé
@@ -121,7 +121,7 @@ describe('výprava s vínem', () => {
     homeCarts: [],
     oxenHome: 0,
     adults: 30,
-    cells: 1,
+    stages: typicalStages(1),
     day: D,
     homeBoats: 2,
     hasPier: true,

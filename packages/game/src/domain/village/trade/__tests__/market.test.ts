@@ -1213,15 +1213,16 @@ describe('výprava hráče s mincemi – cesta tam a zpět (Rozhodnutí plánu 4
     };
     const there = asEvents(sent.outbox!);
     const m = grainVillage(6_000);
-    const host = advanceVillage(m, D + 4, null, null, there);
-    expect(byDays(m, D + 4, there)).toEqual(stored(host));
+    // k sousedovi 6 dní (tempo výprav): trh D + 7 a D + 8, výsledek doma D + 15
+    const host = advanceVillage(m, D + 16, null, null, there);
+    expect(byDays(m, D + 16, there)).toEqual(stored(host));
     expect(host.coins).toBe(9);
 
     const back = asEvents(host.outbox!);
-    expect(back.map((e) => e.day)).toEqual([D + 3]);
+    expect(back.map((e) => e.day)).toEqual([D + 15]);
     const start = withoutOutbox(sent);
-    const home = advanceVillage(start, D + 4, null, null, back);
-    expect(byDays(start, D + 4, back)).toEqual(stored(home));
+    const home = advanceVillage(start, D + 16, null, null, back);
+    expect(byDays(start, D + 16, back)).toEqual(stored(home));
     expect(home.coins).toBe(391);
     expect(home.chronicle.find((e) => e.kind === 'market-returned')).toMatchObject({
       bought: { grain: 810 },

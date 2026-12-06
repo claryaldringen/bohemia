@@ -96,7 +96,7 @@ export interface VillageManor {
    * s celým výběrem odejde a kolik dospělých zbude na nosiče, spočítá server až pro vybrané počty
    * (`marketTripPeople` – Rozhodnutí plánu 3, bod 10; panel Trh).
    */
-  market: Omit<MarketTripCheck, 'cells'> & {
+  market: Omit<MarketTripCheck, 'stages'> & {
     trips: MarketTripView[];
     /**
      * Den příštího příjezdu cizích kupců (≥ dnešek; markets.md – Rozhodnutí plánu 4, bod 8); null =

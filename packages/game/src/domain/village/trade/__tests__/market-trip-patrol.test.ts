@@ -5,10 +5,10 @@ import {
   type RoutePatrol,
   type RoutePatrols,
 } from '../../../war/patrol-route';
-import { MARKET } from '../../rules';
+import { travelLegDays } from '../../../world/travel-tempo';
 import type { MarketOrder, MarketTarget, TradeGoods, VillageState } from '../../types';
 import { checkMarketTrip, departMarket, type MarketTripCheck } from '../market-trip';
-import { D, homeVillage, target } from './market-fixtures';
+import { D, homeVillage, target, typicalStages } from './market-fixtures';
 
 // Výprava na trh u hlídek na cestě (docs/design/patrols.md – Rozhodnutí plánu 7; plán
 // 2026-12-05-patrols – Úloha 10): rozhoduje při odeslání pro cestu tam i zpět – vlastní hlídka bez
@@ -25,7 +25,7 @@ const base: MarketTripCheck = {
   homeCarts: [],
   oxenHome: 0,
   adults: 30,
-  cells: 2,
+  stages: typicalStages(2),
   day: D,
   coins: 10,
 };
@@ -93,7 +93,7 @@ describe('výprava na trh u hlídek', () => {
     expect(
       checkMarketTrip(order(), {
         ...base,
-        cells: 1,
+        stages: typicalStages(1),
         patrols: withPatrols([fee('m:1', 'm', 'there', 1, 3)]).patrols,
       }),
     ).toMatchObject({
@@ -103,19 +103,25 @@ describe('výprava na trh u hlídek', () => {
     });
   });
 
-  it('drahá hlídka na mezimapě – objede (+daysPerCell)', () => {
+  it('drahá hlídka na mezimapě – objede (+ přejezd mapy)', () => {
     const plain = checkMarketTrip(order(), base);
     const there = checkMarketTrip(order(), {
       ...base,
       patrols: { lastMap: 2, met: [fee('x:1', 'x', 'there', 1, 1)] },
     });
     if (!plain.ok) throw new Error('výprava měla jet');
+    const stages = typicalStages(2);
+    const back = [...stages].reverse();
+    // objížďka mezimapy = + TRAVEL_MAP_MILLI_DAYS: 10,335 + 5,167 dne → 16 dní místo 11
+    const extra = travelLegDays({ stages, detours: [1] }) - plain.travelDays;
+    expect(extra).toBe(5);
     expect(there).toEqual({
       ...plain,
-      travelDays: plain.travelDays + MARKET.daysPerCell,
+      travelDays: plain.travelDays + extra,
       backDays: plain.travelDays,
-      arriveDay: plain.arriveDay + MARKET.daysPerCell,
-      returnDay: plain.returnDay + MARKET.daysPerCell,
+      arriveDay: plain.arriveDay + extra,
+      returnDay: plain.returnDay + extra,
+      legs: { there: { stages, detours: [1] }, back: { stages: back } },
     });
     const both = checkMarketTrip(order(), {
       ...base,
@@ -123,9 +129,10 @@ describe('výprava na trh u hlídek', () => {
     });
     expect(both).toEqual({
       ...plain,
-      travelDays: plain.travelDays + MARKET.daysPerCell,
-      arriveDay: plain.arriveDay + MARKET.daysPerCell,
-      returnDay: plain.returnDay + 2 * MARKET.daysPerCell,
+      travelDays: plain.travelDays + extra,
+      arriveDay: plain.arriveDay + extra,
+      returnDay: plain.returnDay + 2 * extra,
+      legs: { there: { stages, detours: [1] }, back: { stages: back, detours: [1] } },
     });
     // ves platí nic, jen den cesty navíc
     const sent = departMarket(home(), D, order(), withPatrols([fee('x:1', 'x', 'there', 1, 1)], 2));
@@ -136,7 +143,7 @@ describe('výprava na trh u hlídek', () => {
 
   it('drahá hlídka na cílové mapě – nejede (PATROL_TOLL_REASON)', () => {
     const patrols = withPatrols([fee('m:1', 'm', 'there', 1, 11)]).patrols!;
-    expect(checkMarketTrip(order(), { ...base, cells: 1, patrols })).toEqual({
+    expect(checkMarketTrip(order(), { ...base, stages: typicalStages(1), patrols })).toEqual({
       ok: false,
       reason: PATROL_TOLL_REASON,
     });
@@ -146,7 +153,7 @@ describe('výprava na trh u hlídek', () => {
       checkMarketTrip(order({ coins: 8 }), {
         ...base,
         stock: { coins: 10 },
-        cells: 1,
+        stages: typicalStages(1),
         patrols: cheap,
       }),
     ).toEqual({ ok: false, reason: PATROL_TOLL_REASON });

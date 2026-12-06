@@ -237,10 +237,7 @@ function VillageRow({
   onSelect: () => void;
 }): ReactElement {
   const blocked = village.blocked !== null;
-  const distance =
-    village.travelDays === 0
-      ? 'Ráno tam, večer zpět'
-      : `${village.travelDays} ${plural(village.travelDays, 'den', 'dny', 'dní')} cesty`;
+  const distance = `${village.travelDays} ${plural(village.travelDays, 'den', 'dny', 'dní')} cesty`;
   return (
     <div
       data-testid="market-village"
@@ -441,7 +438,7 @@ export function MarketPanel({
       ? marketPreview(
           order,
           market,
-          target.cells,
+          target.stages,
           people.status === 'ready' ? people.people : null,
           target.river,
         )

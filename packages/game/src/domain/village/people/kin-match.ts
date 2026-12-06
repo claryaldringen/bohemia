@@ -31,7 +31,7 @@ import { OPPOSITE } from './world-grid';
 import { LORD, MARKET, MARRIAGE } from '../rules';
 import { rememberNews } from '../trade/market';
 import { sendPeople, settlePeople } from '../trade/market-people';
-import { departMarketInPlace, marketTravelDays, planMarketTrip } from '../trade/market-trip';
+import { departMarketInPlace, messengerDays, planMarketTrip } from '../trade/market-trip';
 import { travelNearby } from '../trade/nearby';
 import { plagueKnownIn } from '../disasters/plague-news';
 import { isVillageClosed } from '../disasters/village-closed';
@@ -203,7 +203,7 @@ export function askKinDay(state: VillageState, day: number, storesFill: () => nu
     };
     (state.outbox ??= []).push({
       villageId: target.villageId,
-      day: day + 1 + marketTravelDays(target.cells),
+      day: day + 1 + messengerDays(target.cells),
       ref: `${key}:ask`,
       body: { kind: 'kin-ask', ask },
     });

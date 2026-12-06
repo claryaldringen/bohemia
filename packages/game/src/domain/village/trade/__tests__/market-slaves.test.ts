@@ -65,6 +65,12 @@ const FROM_C: MarketTarget = {
   homeName: 'Dubí',
 };
 
+/**
+ * Dny cesty výpravy k sousedovi tempem výprav (travel.md – Pravidla 1; 2 × 2,584 dne → 6): výprava
+ * odeslaná D je na trhu D + 1 + T a doma D + 2 + 2T.
+ */
+const T = 6;
+
 /** Pošta: odchozí schránku vsi `from` zapíše do schránek cílových vsí a smaže ji. */
 function deliver(world: World, from: Side, reroute: Reroute = (mail) => mail): void {
   for (const sent of from.state.outbox ?? []) {
@@ -263,7 +269,7 @@ describe('otroci mezi vsemi – trh, pošta a zaniklé vsi (markets.md – Rozho
     const [h, m, c] = world.sides as [Side, Side, Side];
     expect(headcount(world)).toBe(people);
     const cNext = c.state.nextId;
-    for (let day = D + 1; day <= D + 3; day++) {
+    for (let day = D + 1; day <= D + 3 + 2 * T; day++) {
       worldDay(world, day);
       expect(headcount(world), `den D + ${day - D}`).toBe(people);
       for (const side of world.sides) expect(oneSidedSpouses(side.state)).toEqual([]);
@@ -329,7 +335,7 @@ describe('otroci mezi vsemi – trh, pošta a zaniklé vsi (markets.md – Rozho
     );
     const [h, m] = world.sides as [Side, Side];
     const people = headcount(world);
-    for (let day = D + 1; day <= D + 2; day++) {
+    for (let day = D + 1; day <= D + 2 + 2 * T; day++) {
       worldDay(world, day);
       expect(headcount(world)).toBe(people);
     }
@@ -349,7 +355,7 @@ describe('otroci mezi vsemi – trh, pošta a zaniklé vsi (markets.md – Rozho
     const people = headcount(world);
     const mNext = m.state.nextId;
     const gone = goneHome('c', 'm');
-    for (let day = D + 1; day <= D + 3; day++) {
+    for (let day = D + 1; day <= D + 3 + 2 * T; day++) {
       worldDay(world, day, gone);
       expect(headcount(world)).toBe(people);
     }
@@ -399,10 +405,10 @@ describe('prodej otroka rozvede manželství jako smrt (markets.md – Rozhodnut
     const sent = structuredClone(h.state);
     const arrive = world.posted.find((mail) => mail.body.kind === 'market-arrive')!;
     const arrival = arrive.body.kind === 'market-arrive' ? (arrive.body.arrival.people ?? []) : [];
-    worldDay(world, D + 1);
+    worldDay(world, D + 1 + T);
     const returned = structuredClone(h.state);
-    applyMarketResult(returned, D + 2, resultOf(world, keyA));
-    worldDay(world, D + 2);
+    applyMarketResult(returned, D + 2 + 2 * T, resultOf(world, keyA));
+    worldDay(world, D + 2 + 2 * T);
     return { sent, arrival, returned, home: h.state };
   }
 
@@ -423,7 +429,7 @@ describe('prodej otroka rozvede manželství jako smrt (markets.md – Rozhodnut
     const twelve = person(returned, 12)!;
     expect(twelve).toMatchObject({ slave: true, bornDay: person(slaveHome(), 12)!.bornDay });
     expect(twelve).not.toHaveProperty('spouseId');
-    expect(isSingle(returned, twelve, D + 2)).toBe(true);
+    expect(isSingle(returned, twelve, D + 2 + 2 * T)).toBe(true);
     expect(oneSidedSpouses(returned)).toEqual([]);
     // sňatek se po návratu neobnoví – ve vsi se smějí oženit a vdát znovu, jen vzájemně
     expect(person(home, 12)!.spouseId).not.toBe(18);
@@ -434,12 +440,12 @@ describe('prodej otroka rozvede manželství jako smrt (markets.md – Rozhodnut
     const { returned, home } = unsoldTrip();
     // porody: bez `spouseId` jí `populationDay` otce nenajde – ani v jiném domě (vedlejší manželka)
     const later = structuredClone(returned);
-    for (let day = D + 3; day <= D + 3 + 4 * 365; day++) populationDay(later, day, 1);
+    for (let day = D + 3 + 2 * T; day <= D + 3 + 4 * 365; day++) populationDay(later, day, 1);
     expect(later.people.filter((p) => p.motherId === 10 && p.bornDay > D)).toEqual([]);
     const ten = person(returned, 10)!;
     expect(ten).toMatchObject({ slave: true, bornDay: person(slaveHome(), 10)!.bornDay });
     expect(ten).not.toHaveProperty('spouseId');
-    expect(isSingle(returned, ten, D + 2)).toBe(true);
+    expect(isSingle(returned, ten, D + 2 + 2 * T)).toBe(true);
     expect(person(returned, 15)).not.toHaveProperty('spouseId');
     expect(oneSidedSpouses(returned)).toEqual([]);
     expect(person(home, 10)!.spouseId).not.toBe(15);

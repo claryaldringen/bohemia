@@ -19,7 +19,13 @@ import { oxenHome } from '../../livestock/oxen';
 import type { ChronicleEvent, MarketResult, PlacedOrder, VillageState } from '../../types';
 import { at } from '../../__tests__/horse-fixtures';
 import { dwelling, trackedVillage, type KinSpec } from '../../__tests__/kin-fixtures';
-import { applyMarketResult, marketCarryKg, marketFreeAdults } from '../market-trip';
+import { travelLegDays } from '../../../world/travel-tempo';
+import {
+  applyMarketResult,
+  marketCarryKg,
+  marketFreeAdults,
+  marketTargetStages,
+} from '../market-trip';
 import { planVillagerPurchases, priceKg, villagerTripsDay } from '../villager-trips';
 import {
   NOV14,
@@ -97,7 +103,8 @@ describe('vesničané na trhu – výrobky 15. 11. (Rozhodnutí plánu 3, bod 7)
       }),
     ]);
     expect(after.outbox).toEqual([
-      expect.objectContaining({ villageId: 'm', day: NOV15 + 1, ref: `${trip.market!.key}:in` }),
+      // k sousedovi 6 dní (tempo výprav – travel.md, Pravidla 1)
+      expect.objectContaining({ villageId: 'm', day: NOV15 + 7, ref: `${trip.market!.key}:in` }),
     ]);
     const arrival = after.outbox![0]!.body;
     expect(arrival).toMatchObject({ kind: 'market-arrive', arrival: { firstStep: 'E' } });
@@ -115,6 +122,8 @@ describe('vesničané na trhu – výrobky 15. 11. (Rozhodnutí plánu 3, bod 7)
   it('bez vozu koupí jen tolik, kolik volní dospělí unesou (nosnost)', () => {
     const s = villagers();
     s.carts = [];
+    // 20 ha – nosiči jdou 6 dní tam i zpět (tempo výprav), úspora musí přerůst jejich práci
+    s.parts = [...s.parts!, ...s.parts!.map((p) => ({ ...p, id: p.id + 100 }))];
     const adults = marketFreeAdults(s, NOV15);
     const plan = planVillagerPurchases(s, NOV15, craftCoverage(s, NOV15))[0]!;
     expect(plan).toMatchObject({ good: 'tools', worthIt: true });
@@ -195,52 +204,51 @@ describe('vesničané na trhu – výrobky 15. 11. (Rozhodnutí plánu 3, bod 7)
     withWorkshop(smith, 'smith', 700, { oreKg: 500 });
     smith.crafts = { charcoalKg: 5_000, potteryKg: 0 };
     expect(planVillagerPurchases(smith, NOV15, craftCoverage(smith, NOV15))).toEqual([]);
-    // nástroje ne – jen hřivny, které kovář koupí levněji, než by je tavil (Martin 4. 12. 2026)
-    expect(marketTrips(stepped(smith, NOV15)).flatMap((e) => Object.keys(e.market!.wants))).toEqual(
-      ['ironBars'],
-    );
+    // nástroje ne – nanejvýš hřivny, které kovář koupí levněji, než by je tavil (Martin 4. 12. 2026;
+    // tady cesta tempem výprav stojí víc, než hřivny ušetří)
+    expect(
+      marketTrips(stepped(smith, NOV15)).flatMap((e) => Object.keys(e.market!.wants)),
+    ).not.toContain('tools');
   });
 });
 
 describe('vesničané na trhu – víc cílů v jeden den (lidé a vozy se dělí)', () => {
-  /** H s kovářem v Lhotě (M, první v okolí) a hrnčířem v Hrnčířích (P); bez keramiky. */
-  function twoCrafts(carts: boolean): VillageState {
+  /**
+   * H (20 ha, bez vozu) s kovářem v Lhotě (M, první v okolí) a hrnčířem v Hrnčířích (P); bez
+   * keramiky. Cesta k sousedovi trvá 6 dní tam i zpět (tempo výprav – travel.md, Pravidla 1).
+   */
+  function twoCrafts(): VillageState {
     const s = villagers();
-    if (!carts) s.carts = [];
+    s.carts = [];
+    s.parts = [...s.parts!, ...s.parts!.map((p) => ({ ...p, id: p.id + 100 }))];
     s.crafts = { ...s.crafts, charcoalKg: 0, potteryKg: 0 };
     s.nearby!.villages.push({ villageId: 'p', name: 'Hrnčíře', cells: 1, firstStep: 'W' });
     s.news!.push({ villageId: 'p', name: 'Hrnčíře', report: { ...report, crafts: ['potter'] } });
     return s;
   }
 
-  // napřed nejlepší nákup (keramika); s vozem jedou nástroje týž den se zbytkem lidí, bez vozu
-  // odnese keramiku všech 8 volných dospělých – nástroje vesničané zkusí druhý den a vyrazí ráno,
-  // kdy jsou nosiči keramiky zpět
-  for (const [carts, toolsDay] of [
-    [true, NOV15 + 1],
-    [false, NOV15 + 2],
-  ] as const) {
-    it(`keramika a nástroje k různým vsím – obě odjedou (${carts ? 's vozem' : 'bez vozu'})`, () => {
-      const s = twoCrafts(carts);
-      const plans = planVillagerPurchases(s, NOV15, craftCoverage(s, NOV15));
-      expect(plans[0]).toMatchObject({ good: 'pottery', villageId: 'p', worthIt: true });
-      const after = advanceVillage(s, NOV15 + 4, null, null);
-      const trips = marketTrips(after)
-        .filter((e) => e.by === 'villagers')
-        .map((e) => ({
-          to: e.market!.villageId,
-          wants: Object.keys(e.market!.wants),
-          started: e.startedDay,
-        }));
-      expect(trips).toEqual([
-        { to: 'p', wants: ['pottery'], started: NOV15 + 1 },
-        { to: 'm', wants: ['tools'], started: toolsDay },
-      ]);
-      // nástroje výprava unesla jen zčásti – zbytek čeká na její výsledek (v testu bez hostitele
-      // nepřijde), pak pojede další cestou
-      expect(after.trade!.villagersRetry?.goods).toEqual(['tools']);
-    });
-  }
+  // napřed nejlepší nákup (nástroje) – odnese ho všech 8 volných dospělých; keramiku vesničané
+  // zkusí, až se nosiči vrátí (výprava 13 dní), a vyrazí v den jejich návratu
+  it('nástroje a keramika k různým vsím – obě odjedou, druhá až s nosiči zpět', () => {
+    const s = twoCrafts();
+    const plans = planVillagerPurchases(s, NOV15, craftCoverage(s, NOV15));
+    expect(plans[0]).toMatchObject({ good: 'tools', villageId: 'm', worthIt: true });
+    const after = advanceVillage(s, NOV15 + 20, null, null);
+    const trips = marketTrips(after)
+      .filter((e) => e.by === 'villagers')
+      .map((e) => ({
+        to: e.market!.villageId,
+        wants: Object.keys(e.market!.wants),
+        started: e.startedDay,
+      }));
+    expect(trips).toEqual([
+      { to: 'm', wants: ['tools'], started: NOV15 + 1 },
+      { to: 'p', wants: ['pottery'], started: NOV15 + 14 },
+    ]);
+    // nástroje výprava unesla jen zčásti – zbytek čeká na její výsledek (v testu bez hostitele
+    // nepřijde), pak pojede další cestou
+    expect(after.trade!.villagersRetry?.goods).toEqual(['tools']);
+  });
 });
 
 describe('vesničané na trhu – zakázky (Rozhodnutí plánu 3, bod 6)', () => {
@@ -291,7 +299,7 @@ describe('vesničané na trhu – zakázky (Rozhodnutí plánu 3, bod 6)', () =>
     // 10 kg nástrojů za 600 kg obilí – výprava je unese (čtyřkolák)
     expect(trips[0]!.give.grain).toBeCloseTo(600, 6);
     expect(after.orders).toEqual([{ ...open, status: 'open' }]);
-    expect(after.outbox).toEqual([expect.objectContaining({ villageId: 'm', day: NOV20 + 1 })]);
+    expect(after.outbox).toEqual([expect.objectContaining({ villageId: 'm', day: NOV20 + 7 })]);
   });
 });
 
@@ -587,7 +595,45 @@ describe('vesničané na trhu po kouscích dopočtu (determinismus)', () => {
     const parts = advanceVillage(advanceVillage(s, start + 14, null, null), end, null, null);
     expect(parts).toEqual(whole);
     expect(marketTrips(whole).filter((e) => e.by === 'villagers')).toHaveLength(1);
-    expect(whole.outbox).toEqual([expect.objectContaining({ villageId: 'm', day: start + 16 })]);
+    expect(whole.outbox).toEqual([expect.objectContaining({ villageId: 'm', day: start + 22 })]);
+  });
+
+  it('výprava vesničanů – dny vcelku i po kouscích (tempo výprav, plán 2026-12-05-travel-tempo)', () => {
+    const start = at(600, 10, 31);
+    const s: VillageState = {
+      ...trackedVillage(FAMILY, [dwelling(1), dwelling(2)], { storesKg: 4_000 }),
+      lastDay: start,
+    };
+    withNews(withNearby(s, start), ['smith', 'potter', 'carpenter']);
+    s.nearby!.villages[0]!.crossing = 5000;
+    const stages = marketTargetStages(s, { cells: 1, crossings: [5000] });
+    const end = start + 60;
+    const whole = advanceVillage(s, end, null, null);
+    const parts = advanceVillage(advanceVillage(s, start + 37, null, null), end, null, null);
+    expect(parts).toEqual(whole);
+    const trips = marketTrips(whole).filter((e) => e.by === 'villagers');
+    expect(trips).toHaveLength(1);
+    const days = travelLegDays({ stages });
+    expect(trips[0]).toMatchObject({
+      homeMilli: stages[0],
+      market: { travelDays: days, arriveDay: start + 16 + days },
+    });
+    expect(whole.outbox).toEqual([
+      expect.objectContaining({ villageId: 'm', day: start + 16 + days }),
+    ]);
+  });
+
+  it('výprava vesničanů – práce cesty tempem výprav (delší přejezd souseda = dražší cesta)', () => {
+    const cost = (crossing: number): number => {
+      const s = villagers();
+      s.nearby!.villages[0]!.crossing = crossing;
+      const plan = planVillagerPurchases(s, NOV15, craftCoverage(s, NOV15)).find(
+        (p) => p.good === 'tools',
+      );
+      if (!plan) throw new Error('nákup nástrojů chybí');
+      return plan.costManDays;
+    };
+    expect(cost(20_000)).toBeGreaterThan(cost(5_000));
   });
 
   it('nákup, na který nezbyli lidé, zkusí druhý den – vcelku = po kouscích přes 15. 11.', () => {
@@ -601,10 +647,11 @@ describe('vesničané na trhu po kouscích dopočtu (determinismus)', () => {
     s.news!.push({ villageId: 'p', name: 'Hrnčíře', report: { ...report, crafts: ['potter'] } });
     const nov15 = start + 15;
     // 15. 11. odnesou 4 volní dospělí dřevěné nářadí (Lhota) a keramiku (Hrnčíře) – na nástroje
-    // nezbude nikdo a keramiky unesou jen část, zkusí se 16. 11. (paměť je ve stavu mezi kousky
-    // dopočtu)
+    // nezbude nikdo a keramiky unesou jen část, zkusí se, až se nosiči vrátí (paměť je ve stavu
+    // mezi kousky dopočtu)
     const first = advanceVillage(s, nov15, null, null);
-    expect(first.trade!.villagersRetry).toEqual({ day: nov15 + 1, goods: ['pottery', 'tools'] });
+    // nosiči jsou pryč 13 dní (6 tam, den na trhu, 6 zpět) – zkusí se den před jejich návratem
+    expect(first.trade!.villagersRetry).toEqual({ day: nov15 + 13, goods: ['pottery', 'tools'] });
     expect(
       marketTrips(first)
         .filter((e) => e.by === 'villagers')
@@ -622,34 +669,37 @@ describe('vesničané na trhu po kouscích dopočtu (determinismus)', () => {
 });
 
 describe('vesničané na trhu – místo na výpravě (plán 3, závěrečná kontrola I1)', () => {
-  /** H bez vozu a bez keramiky, Lhota s kovářem i hrnčířem – keramika zabere místo výpravy. */
+  /** H (20 ha) bez vozu a bez keramiky, Lhota s kovářem i hrnčířem – nástroje zaberou místo výpravy. */
   function oneTarget(): VillageState {
     const s = villagers(['smith', 'potter']);
     s.carts = [];
+    s.parts = [...s.parts!, ...s.parts!.map((p) => ({ ...p, id: p.id + 100 }))];
     s.crafts = { ...s.crafts, charcoalKg: 0, potteryKg: 0 };
     return s;
   }
 
-  it('15. 11. zabere keramika místo do téže vsi – nástroje jedou další cestou, až se lidé vrátí', () => {
+  it('15. 11. zaberou nástroje místo do téže vsi – keramika jede další cestou, až se lidé vrátí', () => {
     const first = stepped(oneTarget(), NOV15);
     const trips = marketTrips(first);
     expect(trips.map((e) => [e.market!.villageId, Object.keys(e.market!.wants)])).toEqual([
-      ['m', ['pottery']],
+      ['m', ['tools']],
     ]);
     const back = trips[0]!.market!.returnDay;
     expect(back).toBeGreaterThan(NOV15 + 1);
     // den před návratem nosičů (výprava vyrazí v den jejich návratu), ne druhý den se zbylými
-    expect(first.trade!.villagersRetry).toEqual({ day: back - 1, goods: ['tools'] });
+    expect(first.trade!.villagersRetry?.day).toBe(back - 1);
     expect(marketTrips(stepped(first, back - 2))).toHaveLength(1);
     const second = stepped(first, back - 1);
-    const tools = marketTrips(second).filter((e) => (e.market!.wants.tools ?? 0) > 0);
-    expect(tools).toHaveLength(1);
-    expect(tools[0]!.startedDay).toBe(back);
+    const pottery = marketTrips(second).filter((e) => (e.market!.wants.pottery ?? 0) > 0);
+    expect(pottery).toHaveLength(1);
+    expect(pottery[0]!.startedDay).toBe(back);
   });
 
   it('nástroje, které výprava neunesla, jedou po výsledku trhu další cestou; zakázka u vsi mimo okolí nákup neblokuje', () => {
     const s = villagers();
     s.carts = [];
+    // 20 ha – nosiči jdou 6 dní tam i zpět (tempo výprav), úspora musí přerůst jejich práci
+    s.parts = [...s.parts!, ...s.parts!.map((p) => ({ ...p, id: p.id + 100 }))];
     s.orders = [
       { villageId: 'far', name: 'Daleká', good: 'tools', amount: 5, day: NOV14, status: 'open' },
     ];

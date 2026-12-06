@@ -1431,7 +1431,7 @@ Mor, dobytčí mor a sarančata ve webu; scéna je v `scene-village.md` (Mor a d
   `parseMarketExpeditionInput` (`lib/village-input.ts`) – jen tvar (celá nezáporná čísla, známé
   zboží, id vsi), pravidla hlídá jádro (`MARKET_BAD_ORDER`, `checkMarketTrip`).
 - **Pohledy** (`lib/market-view.ts`): `marketTripViews(state, day)` – výpravy na trh na cestě
-  (fáze `out` / `market` / `back` / `waiting`, `daysLeft`); `marketPreview(order, market, cells)` –
+  (fáze `out` / `market` / `back` / `waiting`, `daysLeft`); `marketPreview(order, market, stages)` (úseky cesty `MarketVillage.stages` ze serveru) –
   náhled výpravy (nosiči, vozy, dny pryč, důvod) jen převede `checkMarketTrip` jádra, vlastní
   pravidla nemá. Vstup náhledu je `VillageManor.market` (`lib/manor-view.ts`): zásoby všech druhů
   zboží (`villageGoodStock`), vozy doma (`tradeHomeCarts`), voli (`oxenHome`), volní dospělí
@@ -1454,7 +1454,7 @@ Mor, dobytčí mor a sarančata ve webu; scéna je v `scene-village.md` (Mor a d
   vykreslí `MarketPanel` nad scénou jako `Dialog` s `view.manor.market`, odeslání jde přes
   `commands.sendMarket`.
 - **Panel** je jen pohled a záměr, žádná herní logika. Řádky `market-village` (jméno, dny cesty –
-  Tooltip „Ráno tam, večer zpět“ / „{n} dní cesty“, vlastní rod; zašedlá ves s důvodem v Tooltip),
+  Tooltip „{n} dní cesty“ – `MarketVillage.travelDays` tempem výprav, vlastní rod; zašedlá ves s důvodem v Tooltip),
   zpráva `market-report` vybrané vsi (lidé a domy „≈ N“, řemesla, obchodníci, ceny; Tooltip „Zpráva z
   {datum}“; bez zprávy „?“, jen z výjezdů domy a řemesla), sloupce „Dáš“ (`market-give-<good>`, jen
   zboží ve skladu, nejvýš tolik, kolik ves má) a „Dostaneš“ (`market-want-<good>`) s `-minus` /

@@ -605,8 +605,14 @@ export interface MarketTarget {
    */
   river?: RiverPath;
   /**
+   * Přejezdy map cesty za domovem v tisícinách dne (`villageCrossingMilliDays` – travel.md,
+   * Pravidla 1): index 0 = první mapa za domovem, poslední = hostitel (`marketTargetStages`).
+   * Chybí, nebo chybí prvek = typická mapa (`TRAVEL_MAP_MILLI_DAYS`).
+   */
+  crossings?: number[];
+  /**
    * Brody řek kostry na mapách mezi domovem a hostitelem bez mostu (`routeFloodFords` – plán mostů,
-   * Úloha 18): za povodně té mapy výprava u brodu počká (`tripFloodWaits`). Chybí = cesta bez
+   * Úloha 18): za povodně té mapy výprava u brodu počká (`legFloodWaits`). Chybí = cesta bez
    * brodu (sousední mapa, bez seedu světa) – výprava jde jako dřív.
    */
   fords?: RouteFord[];
@@ -688,6 +694,12 @@ export interface NearbyVillage {
    * po proudu nebo proti němu. Chybí = ne (i okolí zapsané dřív).
    */
   river?: RiverPath;
+  /**
+   * Přejezd mapy vsi v tisícinách dne (`villageCrossingMilliDays` z faktů jejího souhrnu – travel.md,
+   * Pravidla 1); `nearbyTarget` z něj dá `MarketTarget.crossings`. Chybí = typická mapa (i okolí
+   * zapsané dřív).
+   */
+  crossing?: number;
 }
 
 /**

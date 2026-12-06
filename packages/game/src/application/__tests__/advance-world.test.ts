@@ -518,6 +518,14 @@ describe('uspání nečinných (absence.md – Zátěž serveru)', () => {
   });
 });
 
+/**
+ * Dny cesty výpravy k sousedovi tempem výprav (travel.md – Pravidla 1; 2 × 2,584 dne → 6): výprava
+ * odeslaná D je na trhu `A` = D + 1 + T, výsledek přijde domů `R` = A + 1 + T (pobyt den).
+ */
+const T = 6;
+const A = D + 1 + T;
+const R = A + 1 + T;
+
 describe('pošta mezi vsemi ve workeru (village-mail.ts; markets.md – Rozhodnutí plánu 2, bod 6)', () => {
   const ORDER = { give: { grain: 600 }, wants: { cows: 1 }, stayDays: 1 };
   const advance = (
@@ -534,10 +542,10 @@ describe('pošta mezi vsemi ve workeru (village-mail.ts; markets.md – Rozhodnu
     const first = await advance(w, H_PLAYER, D);
     expect(first).toMatchObject({ outcome: 'done', villages: 0, days: 0 });
     expect(w.state(w.h).lastDay).toBe(D);
-    const arrivals = await w.villages.inbox.pending(w.m, D, D + 1);
+    const arrivals = await w.villages.inbox.pending(w.m, D, A);
     expect(arrivals).toEqual([
       expect.objectContaining({
-        day: D + 1,
+        day: A,
         body: expect.objectContaining({ kind: 'market-arrive' }),
       }),
     ]);
@@ -554,14 +562,14 @@ describe('pošta mezi vsemi ve workeru (village-mail.ts; markets.md – Rozhodnu
     const w = await marketWorld();
     const trip = await w.depart(ORDER);
     await deliverVillageMail(w.deps, w.h);
-    await w.load(w.m, D + 1);
+    await w.load(w.m, A);
     expect(w.state(w.m).outbox).toHaveLength(1);
-    const step = await advance(w, M_PLAYER, D + 1);
+    const step = await advance(w, M_PLAYER, A);
     expect(step).toMatchObject({ outcome: 'done', villages: 0 });
     const results = await w.villages.inbox.pending(w.h, -1, TOTAL_GAME_DAYS);
     expect(results).toEqual([
       expect.objectContaining({
-        day: D + 2,
+        day: R,
         body: expect.objectContaining({ kind: 'market-result' }),
       }),
     ]);
@@ -591,23 +599,23 @@ describe('pošta mezi vsemi ve workeru (village-mail.ts; markets.md – Rozhodnu
   it.each([1, WORLD_STEP_DAYS])('kola workeru po %i dnech = ruční postup', async (stepDays) => {
     // ručně: po odeslání web doručí, M se dopočte a doručí, pak H. Rovnost platí díky pořadí:
     // M je o den víc pozadu, takže ji fronta vezme první; kdyby šla napřed H, doběhla by s
-    // `stepDays` 10 na D + 2 dřív, než M výsledek vyrobí, a výsledek by padl na D + 3.
+    // `stepDays` 10 na R dřív, než M výsledek vyrobí, a výsledek by padl na R + 1.
     const manual = await marketWorld();
     await manual.depart(ORDER);
     await deliverVillageMail(manual.deps, manual.h);
-    await manual.load(manual.m, D + 1);
+    await manual.load(manual.m, A);
     await deliverVillageMail(manual.deps, manual.m);
-    await manual.load(manual.h, D + 2);
-    await manual.load(manual.m, D + 2);
+    await manual.load(manual.h, R);
+    await manual.load(manual.m, R);
     expect(returnedOf(manual.state(manual.h))).toHaveLength(1);
 
-    // worker: po odeslání web doručí, zbytek kola workeru do dneška D + 2
+    // worker: po odeslání web doručí, zbytek kola workeru do dneška R
     const worker = await marketWorld();
     await worker.depart(ORDER);
     await deliverVillageMail(worker.deps, worker.h);
     for (let round = 0; ; round++) {
       expect(round).toBeLessThan(20);
-      const step = await advanceWorldStep(worker.deps, { worldDay: D + 2, stepDays, limit: 10 });
+      const step = await advanceWorldStep(worker.deps, { worldDay: R, stepDays, limit: 10 });
       if (step.idle) break;
     }
     expect(JSON.stringify(worker.state(worker.h))).toBe(JSON.stringify(manual.state(manual.h)));
@@ -772,7 +780,8 @@ describe('pošta plánu 3 a svět (village-mail.ts; markets.md – Rozhodnutí p
     const w = await kinWorld({ nearby: true });
     const total = await peopleOfWorld(w);
     await askBride(w, DAY + 1);
-    for (let day = DAY + 1; day <= DAY + 5; day++) {
+    // doprovod nevěsty jde tempem výprav – T dní tam a T zpět (travel.md – Pravidla 1)
+    for (let day = DAY + 1; day <= DAY + 5 + 2 * T; day++) {
       for (const playerId of [M_PLAYER, H_PLAYER]) {
         await advancePlayer(w.deps, { playerId, today: day, stepDays: WORLD_STEP_DAYS });
         // po každém kole: lidé ve vsích a v nákladu výprav, kromě porodů a úmrtí

@@ -50,6 +50,14 @@ import {
 // trhu M a koupí krávu. Vsi mezi kroky žijí (jídlo, práce, stáda), proto se bilance počítá jen ze
 // zboží výpravy a trhu, ne z celých zásob. Pošta mezi vsemi jde jako události schránky.
 
+/**
+ * Dny cesty výpravy k sousedovi tempem výprav (travel.md – Pravidla 1; 2 × 2,584 dne → 6): výprava
+ * odeslaná D je na trhu `A` = D + 1 + T, výsledek přijde domů `R` = A + 1 + T (pobyt den).
+ */
+const T = 6;
+const A = D + 1 + T;
+const R = A + 1 + T;
+
 describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 2)', () => {
   it('v součtu nic nevznikne ani nezmizí; cena a zpráva přijdou domů', () => {
     const h = homeVillage();
@@ -61,13 +69,13 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
       target,
     );
     if (!sent.ok) throw new Error(sent.reason);
-    const m1 = advanceVillage(m, D + 1, null, null, asEvents(sent.state.outbox!));
+    const m1 = advanceVillage(m, A, null, null, asEvents(sent.state.outbox!));
     const out = m1.outbox!.find((x) => x.ref === marketResultRef(sent.trip.key))!;
     const result = (out.body as { result: MarketResult }).result;
     type Held = Extract<ChronicleEvent, { kind: 'market-held' }>;
     // obchody hostitele
     const held = m1.chronicle.find((e): e is Held => e.kind === 'market-held')!;
-    const h1 = advanceVillage(withoutOutbox(sent.state), D + 2, null, null, asEvents(m1.outbox!));
+    const h1 = advanceVillage(withoutOutbox(sent.state), R, null, null, asEvents(m1.outbox!));
     const back = h1.chronicle.find((e) => e.kind === 'market-returned')!;
     // kronika hostitele: nejdřív příjezd výpravy, pak obchod (morning.push – ranní zápisy po ranách)
     const kinds = m1.chronicle.map((e) => e.kind);
@@ -104,7 +112,7 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
     // mince odešly s výpravou celé, ve vsi nezůstala žádná
     expect(sent.state).not.toHaveProperty('coins');
     expect(arrival.goods).toEqual({ grain: 600, coins: 20 });
-    const m1 = advanceVillage(m, D + 1, null, null, asEvents(sent.state.outbox!));
+    const m1 = advanceVillage(m, A, null, null, asEvents(sent.state.outbox!));
     const out = m1.outbox!.find((x) => x.ref === marketResultRef(sent.trip.key))!;
     const result = (out.body as { result: MarketResult }).result;
     type Held = Extract<ChronicleEvent, { kind: 'market-held' }>;
@@ -119,7 +127,7 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
     expect(held.sold).toEqual(result.bought);
     expect(held.bought.coins).toBe(result.coinsPaid);
     expect(held.bought.grain).toBeCloseTo(result.sold.grain!, 6);
-    const h1 = advanceVillage(withoutOutbox(sent.state), D + 2, null, null, asEvents(m1.outbox!));
+    const h1 = advanceVillage(withoutOutbox(sent.state), R, null, null, asEvents(m1.outbox!));
     type Returned = Extract<ChronicleEvent, { kind: 'market-returned' }>;
     const back = h1.chronicle.find((e): e is Returned => e.kind === 'market-returned')!;
     expect(h1.coins).toBe(18);
@@ -128,8 +136,8 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
     expect(back.unsold).not.toHaveProperty('coins');
     // dopočet obou vsí po kouscích dá týž stav
     const mParts = advanceVillage(
-      JSON.parse(JSON.stringify(advanceVillage(m, D, null, null))) as VillageState,
-      D + 1,
+      JSON.parse(JSON.stringify(advanceVillage(m, A - 1, null, null))) as VillageState,
+      A,
       null,
       null,
       asEvents(sent.state.outbox!),
@@ -137,7 +145,8 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
     expect(JSON.parse(JSON.stringify(mParts))).toEqual(JSON.parse(JSON.stringify(m1)));
   });
 
-  it('o mapu dál: příjezd D + 2, výsledek D + 4, lidé pryč D + 1 až D + 3', () => {
+  it('o mapu dál: příjezd D + 12, výsledek D + 24, lidé pryč D + 1 až D + 23', () => {
+    // 2 mapy: 2,584 + 5,167 + 2,584 dne → 11 dní tam i zpět
     const h = homeVillage();
     const m = marketVillage();
     const far = departMarket(
@@ -147,12 +156,14 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
       { ...target, cells: 2 },
     );
     if (!far.ok) throw new Error(far.reason);
-    expect(far.state.outbox).toEqual([expect.objectContaining({ day: D + 2 })]);
-    const mFar = advanceVillage(m, D + 2, null, null, asEvents(far.state.outbox!));
+    expect(far.state.outbox).toEqual([expect.objectContaining({ day: D + 12 })]);
+    const mFar = advanceVillage(m, D + 12, null, null, asEvents(far.state.outbox!));
     expect(mFar.outbox).toEqual([
-      expect.objectContaining({ day: D + 4, ref: marketResultRef(far.trip.key) }),
+      expect.objectContaining({ day: D + 24, ref: marketResultRef(far.trip.key) }),
     ]);
-    expect([D + 1, D + 3, D + 4].map((d) => expeditionLaborNeed(far.state, d))).toEqual([3, 3, 0]);
+    expect([D + 1, D + 23, D + 24].map((d) => expeditionLaborNeed(far.state, d))).toEqual([
+      3, 3, 0,
+    ]);
   });
 
   it('domovská ves po kouscích dopočtu = vcelku; vůz pryč jen ve dnech cesty a pobytu', () => {
@@ -165,16 +176,16 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
       target,
     );
     if (!sent.ok) throw new Error(sent.reason);
-    const m1 = advanceVillage(m, D + 2, null, null, asEvents(sent.state.outbox!));
+    const m1 = advanceVillage(m, A + 1, null, null, asEvents(sent.state.outbox!));
     const events = asEvents(m1.outbox!);
-    expect(events.map((e) => e.day)).toEqual([D + 3]);
+    expect(events.map((e) => e.day)).toEqual([R + 1]);
     const home = withoutOutbox(sent.state);
-    const whole = advanceVillage(home, D + 4, null, null, events);
+    const whole = advanceVillage(home, R + 2, null, null, events);
     let parts = home;
-    for (const day of [D + 1, D + 2, D + 3, D + 4]) {
+    for (const day of [D + 1, A, R, R + 1, R + 2]) {
       parts = advanceVillage(parts, day, null, null, events);
-      // vůz je pryč ve dnech D + 1 a D + 2, od D + 3 doma (výsledek přijde týž den)
-      expect(parts.trade!.expeditions.some((e) => (e.carts ?? []).length > 0)).toBe(day < D + 3);
+      // vůz je pryč ve dnech D + 1 … R (pobyt 2 dny), od R + 1 doma (výsledek přijde týž den)
+      expect(parts.trade!.expeditions.some((e) => (e.carts ?? []).length > 0)).toBe(day < R + 1);
     }
     expect(parts).toEqual(whole);
     expect(whole.chronicle.filter((e) => e.kind === 'market-returned')).toHaveLength(1);
@@ -200,8 +211,8 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
       target,
     );
     if (!sent.ok) throw new Error(sent.reason);
-    const m1 = advanceVillage(m, D + 1, null, null, asEvents(sent.state.outbox!));
-    const mAlone = advanceVillage(m, D + 1, null, null);
+    const m1 = advanceVillage(m, A, null, null, asEvents(sent.state.outbox!));
+    const mAlone = advanceVillage(m, A, null, null);
     const out = m1.outbox!.find((x) => x.ref === marketResultRef(sent.trip.key))!;
     const result = (out.body as { result: MarketResult }).result;
     // 10 kg × 2/3 mince = 6,67 mince = 600 kg obilí × 1 ÷ 90; zbylých 300 kg se vrátí
@@ -219,11 +230,11 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
     expect(toolEquipmentKg(mAlone) - toolEquipmentKg(m1)).toBeCloseTo(10, 9);
     expect(m1.storesKg - mAlone.storesKg).toBeCloseTo(600, 0);
     expect(m1.storesKg - mAlone.storesKg).toBeLessThan(600);
-    // H: výsledek ráno D + 2 přidá 10 kg do vybavení; ten den se v užívání opotřebí jako ostatní
+    // H: výsledek ráno R přidá 10 kg do vybavení; ten den se v užívání opotřebí jako ostatní
     // (CRAFT_NEEDS.toolWearPerYear ÷ 365 – wearCraftStocks)
     const home = withoutOutbox(sent.state);
-    const h1 = advanceVillage(home, D + 2, null, null, asEvents(m1.outbox!));
-    const hAlone = advanceVillage(home, D + 2, null, null);
+    const h1 = advanceVillage(home, R, null, null, asEvents(m1.outbox!));
+    const hAlone = advanceVillage(home, R, null, null);
     expect(h1.chronicle.find((e) => e.kind === 'market-returned')).toMatchObject({
       bought: { tools: 10 },
     });
@@ -253,10 +264,10 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
     const order = { give: { grain: 400 }, wants: { twoWheelCarts: 1 }, stayDays: 1 };
     const sent = departMarket(h, D, order, target);
     if (!sent.ok) throw new Error(sent.reason);
-    expect(sent.trip).toMatchObject({ oxen: 1, returnDay: D + 2 });
+    expect(sent.trip).toMatchObject({ oxen: 1, returnDay: R });
     // na cestě čtyřkolák se 2 voly a vůl pro koupený vůz
     expect(oxenHome(sent.state, D + 1)).toBe(1);
-    const m1 = advanceVillage(m, D + 1, null, null, asEvents(sent.state.outbox!));
+    const m1 = advanceVillage(m, A, null, null, asEvents(sent.state.outbox!));
     const out = m1.outbox!.find((x) => x.ref === marketResultRef(sent.trip.key))!;
     const result = (out.body as { result: MarketResult }).result;
     // dvoukolák 320 kg obilí (21⅓ mince); zbylých 80 kg se vrátí
@@ -265,15 +276,15 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
     expect(result.unsold.grain).toBeCloseTo(80, 6);
     expect(villageCarts(m1).map((c) => c.id)).toEqual([1]);
     const home = withoutOutbox(sent.state);
-    const h1 = advanceVillage(home, D + 2, null, null, asEvents(m1.outbox!));
+    const h1 = advanceVillage(home, R, null, null, asEvents(m1.outbox!));
     expect(villageCarts(h1)).toHaveLength(villageCarts(h).length + 1);
     // koupený vůz má stáří vozu prodejce (nejmladší volný vůz M, id 2)
     expect(villageCarts(h1).at(-1)).toEqual({ id: 2, kind: 'two-wheel', builtDay: D - 300 });
-    expect(oxenHome(h1, D + 2)).toBe(4);
+    expect(oxenHome(h1, R)).toBe(4);
     expect(h1.trade!.expeditions.filter((e) => e.kind === 'market')).toEqual([]);
     // voli jsou doma v returnDay i bez výsledku trhu (výprava čeká na zboží)
-    const late = advanceVillage(home, D + 2, null, null);
-    expect(oxenHome(late, D + 2)).toBe(4);
+    const late = advanceVillage(home, R, null, null);
+    expect(oxenHome(late, R)).toBe(4);
     expect(late.trade!.expeditions.find((e) => e.kind === 'market')!.market!.oxen).toBeUndefined();
   });
 
@@ -300,26 +311,26 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
     const list = { give: { grain: 900 }, wants: { tools: 10 }, stayDays: 1 };
     const first = departMarket(h, D, list, target);
     if (!first.ok) throw new Error(first.reason);
-    const m1 = advanceVillage(m, D + 1, null, null, asEvents(first.state.outbox!));
+    const m1 = advanceVillage(m, A, null, null, asEvents(first.state.outbox!));
     // M nic neprodala – zakázka zapsaná při odjezdu, výsledek ji nese
     expect(m1.market!.orders).toEqual([
-      { villageId: 'h', name: 'Vlkov', good: 'tools', amount: 10, day: D + 1 },
+      { villageId: 'h', name: 'Vlkov', good: 'tools', amount: 10, day: A },
     ]);
     const firstResult = resultMail(m1, first.trip.key);
     expect(firstResult.ordered).toEqual({ tools: 10 });
     expect(firstResult.bought).toEqual({});
-    const h1 = advanceVillage(withoutOutbox(first.state), D + 2, null, null, [
+    const h1 = advanceVillage(withoutOutbox(first.state), R, null, null, [
       resultEvent(m1, first.trip.key),
     ]);
     expect(h1.orders).toEqual([
-      { villageId: 'm', name: 'Lhota', good: 'tools', amount: 10, day: D + 2, status: 'open' },
+      { villageId: 'm', name: 'Lhota', good: 'tools', amount: 10, day: R, status: 'open' },
     ]);
 
     // M kuje na zakázku a ohlásí ji (nejvýš 60 dní)
     let mk = withoutOutbox(m1);
     // M bez výpravy H – bez zakázky
-    let mAlone = advanceVillage(m, D + 1, null, null);
-    while (!mk.outbox?.some((x) => x.body.kind === 'order-ready') && mk.lastDay < D + 61) {
+    let mAlone = advanceVillage(m, A, null, null);
+    while (!mk.outbox?.some((x) => x.body.kind === 'order-ready') && mk.lastDay < A + 60) {
       mk = advanceVillage(mk, mk.lastDay + 1, null, null);
       mAlone = advanceVillage(mAlone, mAlone.lastDay + 1, null, null);
     }
@@ -327,7 +338,7 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
     expect(ready).toEqual({
       villageId: 'h',
       day: mk.lastDay + 1,
-      ref: `order:m:h:tools:${D + 1}`,
+      ref: `order:m:h:tools:${A}`,
       body: {
         kind: 'order-ready',
         ready: { villageId: 'm', name: 'Lhota', good: 'tools', amount: 10 },
@@ -339,7 +350,7 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
         name: 'Vlkov',
         good: 'tools',
         amount: 10,
-        day: D + 1,
+        day: A,
         readyDay: mk.lastDay,
       },
     ]);
@@ -360,11 +371,12 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
     const result = resultMail(m2, second.trip.key);
     type Held = Extract<ChronicleEvent, { kind: 'market-held' }>;
     const held = m2.chronicle.filter((e): e is Held => e.kind === 'market-held').at(-1)!;
-    // H koupí nástroje zakázky – bez opotřebení vybavení M od ohlášení po trh (nejvýš 2 dny)
+    // H koupí nástroje zakázky – bez opotřebení vybavení M od ohlášení po trh (nejvýš 2 + T dny –
+    // posel týž den, výprava T dní)
     const bought = result.bought.tools!;
     const wearPerDay = (toolNeedKg(mk, mk.lastDay) * CRAFT_NEEDS.toolWearPerYear) / 365;
     expect(bought).toBeLessThanOrEqual(10);
-    expect(bought).toBeGreaterThan(10 - 2 * wearPerDay - 1e-9);
+    expect(bought).toBeGreaterThan(10 - (2 + T) * wearPerDay - 1e-9);
     // vyzvednutí hotovou zakázku uzavře – hostiteli nezůstane zakázka na gramy opotřebení
     expect(result.ordered).toBeUndefined();
     expect(m2.market?.orders).toBeUndefined();
@@ -375,7 +387,9 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
     expect(Object.keys(result.sold)).toEqual(['grain']);
     // nástroje, které M vykovala navíc, odešly k H: M je po prodeji zase na potřebě (bez zbytku
     // zakázky a dne opotřebení), M bez zakázky navíc nekovala
-    expect(Math.abs(toolEquipmentKg(m2) - toolNeedKg(m2, m2.lastDay))).toBeLessThan(2 * wearPerDay);
+    expect(Math.abs(toolEquipmentKg(m2) - toolNeedKg(m2, m2.lastDay))).toBeLessThan(
+      (2 + T) * wearPerDay,
+    );
     expect(toolEquipmentKg(mAlone2)).toBeLessThan(toolNeedKg(mAlone2, mAlone2.lastDay) + 1);
     const back = resultEvent(m2, second.trip.key);
     const h3 = advanceVillage(withoutOutbox(second.state), back.day, null, null, [back]);
@@ -398,7 +412,7 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
 // která obilí neshání (nad pojistkou). Bilance proti týmž vsím bez trhu (vsi mezi kroky žijí).
 describe('vesničané na trhu mezi dvěma vsemi (Rozhodnutí plánu 3, bod 7)', () => {
   it('H o plánované nástroje víc, M o ně méně a o zaplacené obilí víc; kronika s vesmi', () => {
-    const NOV16 = NOV15 + 1;
+    const ARRIVE = NOV15 + 1 + T;
     const h = villagersHome();
     const plan = planVillagerPurchases(h, NOV15, craftCoverage(h, NOV15))[0]!;
     expect(plan).toMatchObject({ good: 'tools', villageId: 'm', worthIt: true });
@@ -406,21 +420,21 @@ describe('vesničané na trhu mezi dvěma vsemi (Rozhodnutí plánu 3, bod 7)', 
     m.lastDay = NOV15;
     withWorkshop(m, 'smith', 700, { oreKg: 500 });
     m.crafts = { charcoalKg: 5_000, potteryKg: 0 };
-    m.toolEquipmentKg = toolNeedKg(m, NOV16) + 30;
+    m.toolEquipmentKg = toolNeedKg(m, ARRIVE) + 30;
     // M obilí neshání: bez zásob by shánělo celou pojistku, má o 1 000 kg víc
     m.storesKg = 0;
-    m.storesKg = marketStance(m, NOV16).wants.grain! + 1_000;
-    expect(marketStance(m, NOV16).wants.grain).toBeUndefined();
-    expect(marketStance(m, NOV16).offer.tools).toBe(30);
+    m.storesKg = marketStance(m, ARRIVE).wants.grain! + 1_000;
+    expect(marketStance(m, ARRIVE).wants.grain).toBeUndefined();
+    expect(marketStance(m, ARRIVE).offer.tools).toBe(30);
 
-    // H 15. 11. – výprava vesničanů do M (příjezd 16. 11.)
+    // H 15. 11. – výprava vesničanů do M (příjezd 22. 11. – 6 dní cesty)
     const h1 = advanceVillage(h, NOV15, null, null);
     const sent = h1.trade!.expeditions.find((e) => e.by === 'villagers')!;
     expect(sent.market!.wants).toEqual({ tools: plan.amount });
     const paid = sent.give.grain!;
     expect(paid).toBeCloseTo(plan.amount * 60, 6);
-    const m1 = advanceVillage(m, NOV16, null, null, asEvents(h1.outbox!));
-    const mAlone = advanceVillage(m, NOV16, null, null);
+    const m1 = advanceVillage(m, ARRIVE, null, null, asEvents(h1.outbox!));
+    const mAlone = advanceVillage(m, ARRIVE, null, null);
     const result = resultMail(m1, sent.market!.key);
     expect(result.bought.tools).toBeCloseTo(plan.amount, 9);
     expect(result.sold.grain).toBeCloseTo(paid, 6);
@@ -431,11 +445,11 @@ describe('vesničané na trhu mezi dvěma vsemi (Rozhodnutí plánu 3, bod 7)', 
     // M: o nástroje méně, o zaplacené obilí víc (bez ztrát skladováním zbytku dne)
     expect(toolEquipmentKg(mAlone) - toolEquipmentKg(m1)).toBeCloseTo(plan.amount, 9);
     expect(m1.storesKg - mAlone.storesKg).toBeCloseTo(paid, 0);
-    // H: výsledek 17. 11. přidá nástroje do vybavení – ten den se opotřebí jen v užívání (do
+    // H: výsledek 29. 11. přidá nástroje do vybavení – ten den se opotřebí jen v užívání (do
     // potřeby), takže přibude plánované množství bez nejvýš dne opotřebení
     const home = withoutOutbox(h1);
     const back = resultEvent(m1, sent.market!.key);
-    expect(back.day).toBe(NOV16 + 1);
+    expect(back.day).toBe(ARRIVE + 1 + T);
     const h2 = advanceVillage(home, back.day, null, null, [back]);
     const hAlone = advanceVillage(home, back.day, null, null);
     const gained = toolEquipmentKg(h2) - toolEquipmentKg(hAlone);
@@ -540,7 +554,7 @@ describe('lidé na trhu mezi dvěma vsemi (Rozhodnutí plánu 3, bod 10)', () =>
     // odchod: rodina je v nákladu příjezdu
     expect(onTheWay(sent.state)).toBe(4);
     expect(sent.state.people.length + onTheWay(sent.state) + m.people.length).toBe(total);
-    const m1 = advanceVillage(m, D + 1, null, null, asEvents(sent.state.outbox!));
+    const m1 = advanceVillage(m, A, null, null, asEvents(sent.state.outbox!));
     const result = resultMail(m1, sent.trip.key);
     expect(result.sold).toEqual({ families: 1 });
     expect(result.bought.grain).toBeCloseTo(720, 6);
@@ -556,8 +570,8 @@ describe('lidé na trhu mezi dvěma vsemi (Rozhodnutí plánu 3, bod 10)', () =>
     const bornM = bornMinusDied(m1, m.lastDay);
     expect(m1.people.length + sent.state.people.length - bornM).toBe(total);
     const home = withoutOutbox(sent.state);
-    const h1 = advanceVillage(home, D + 2, null, null, asEvents(m1.outbox!));
-    const hAlone = advanceVillage(home, D + 2, null, null);
+    const h1 = advanceVillage(home, R, null, null, asEvents(m1.outbox!));
+    const hAlone = advanceVillage(home, R, null, null);
     // návrat: H o 720 kg obilí víc než bez trhu (bez ztrát skladování dne návratu),
     // o rodinu méně, nikdo nezmizel
     expect(h1.storesKg - hAlone.storesKg).toBeCloseTo(720, 0);
@@ -584,7 +598,7 @@ describe('lidé na trhu mezi dvěma vsemi (Rozhodnutí plánu 3, bod 10)', () =>
       target,
     );
     if (!sent.ok) throw new Error(sent.reason);
-    const m1 = advanceVillage(marketVillage(), D + 1, null, null, asEvents(sent.state.outbox!));
+    const m1 = advanceVillage(marketVillage(), A, null, null, asEvents(sent.state.outbox!));
     const result = resultMail(m1, sent.trip.key);
     expect(result.unsold).toEqual({ families: 1 });
     expect(result.people!.flatMap((g) => g.people.map((p) => p.id))).toEqual(FAMILY_IDS);
@@ -677,10 +691,15 @@ describe('nevěsta ze sousední vsi (Rozhodnutí plánu 3, bod 11)', () => {
     expect(b1.people.map((p) => p.id)).not.toContain(DAUGHTER);
     expect(b1.emigrants).toContainEqual(expect.objectContaining({ id: DAUGHTER, direction: 'W' }));
     const trip = b1.trade!.expeditions.find((e) => e.by === 'kin')!;
-    expect(trip.market).toMatchObject({ villageId: 'a', arriveDay: d + 2, returnDay: d + 3 });
+    // doprovod jde tempem výprav: vyrazí d + 2, u A d + 2 + T, doma d + 3 + 2T
+    expect(trip.market).toMatchObject({
+      villageId: 'a',
+      arriveDay: d + 2 + T,
+      returnDay: d + 3 + 2 * T,
+    });
     expect(a1.people.length + b1.people.length + travelling(b1)).toBe(total);
     // A: příjezd – svatba hned, doprovod večer odjede s prázdným výsledkem
-    const a2 = advanceVillage(withoutOutbox(a1), d + 2, null, null, asEvents(b1.outbox!));
+    const a2 = advanceVillage(withoutOutbox(a1), d + 2 + T, null, null, asEvents(b1.outbox!));
     const son = a2.people.find((p) => p.id === SON)!;
     const bride = a2.people.find((p) => p.id === son.spouseId)!;
     expect(bride).toMatchObject({ sex: 'female', spouseId: SON, origin: 'E' });
@@ -696,8 +715,10 @@ describe('nevěsta ze sousední vsi (Rozhodnutí plánu 3, bod 11)', () => {
     expect(result).toMatchObject({ sold: {}, bought: {}, unsold: {} });
     expect(result.people).toBeUndefined();
     // B: doprovod je doma v returnDay, výprava zmizí s výsledkem
-    expect([d + 2, d + 3].map((day) => expeditionLaborNeed(b1, day))).toEqual([1, 0]);
-    const b2 = advanceVillage(withoutOutbox(b1), d + 3, null, null, [
+    expect(
+      [d + 2, d + 2 + 2 * T, d + 3 + 2 * T].map((day) => expeditionLaborNeed(b1, day)),
+    ).toEqual([1, 1, 0]);
+    const b2 = advanceVillage(withoutOutbox(b1), d + 3 + 2 * T, null, null, [
       resultEvent(a2, trip.market!.key),
     ]);
     expect(b2.trade!.expeditions.filter((e) => e.kind === 'market')).toEqual([]);

@@ -6,7 +6,9 @@ import { CARPENTRY, HORSE_SHOEING, MARKET, TRADE_GOOD_VALUES } from '../rules';
 import { plagueKnownIn } from '../disasters/plague-news';
 import { isVillageClosed } from '../disasters/village-closed';
 import { rememberNews } from '../trade/market';
-import { departMarketInPlace, marketTravelDays } from '../trade/market-trip';
+import { travelLegDays } from '../../world/travel-tempo';
+import { departMarketInPlace, marketTargetStages, messengerDays } from '../trade/market-trip';
+import { nearbyLeg } from '../trade/nearby';
 import { nearestWith } from '../trade/nearby';
 import { addGood } from '../trade/trade';
 import { villageReport } from '../trade/village-report';
@@ -48,7 +50,8 @@ const CRAFTSMAN_DAY_KG = TRADE_GOOD_VALUES.woodTools.valueKg / CARPENTRY.woodToo
  * Poplatek kováři souseda v kg obilí (Rozhodnutí plánu 3, bod 9): (práce kování
  * `HORSE_SHOEING.manDays` × koně + dny cesty tam a zpět + pobyt `MARKET.minStayDays`) × den
  * řemeslníka + hodnota hřiven na koně (`HORSE_SHOEING.ironBarsKg` × `TRADE_GOOD_VALUES.ironBars`).
- * Dva koně u sousední mapy: (1 + 0 + 1) × 4 + 1 × 45 = 53 kg.
+ * Dva koně u sousední mapy (tempem výprav 6 dní tam i zpět – travel.md, Pravidla 1):
+ * (1 + 12 + 1) × 4 + 1 × 45 = 101 kg.
  */
 export function smithFeeKg(horses: number, travelDays: number): number {
   const days = horses * HORSE_SHOEING.manDays + 2 * travelDays + MARKET.minStayDays;
@@ -68,8 +71,9 @@ function smithAskRef(key: string): string {
  * nejbližší ves okolí s kovářem podle zprávy (`nearestWith`) mimo vsi, které na dotaz kováře
  * neposlaly (`asked.tried` – platí jen se stejným `nearby.day`, jako rotace cílů správce, bod 8);
  * vyzkoušené všechny → další dotaz až s novým okolím. Do odchozí schránky jde `smith-ask` (klíč
- * `smith:<ves>:<den>`, `ref` `…:ask`) na den dotazu = dnes + 1 + dny cesty, `asked` čeká do dne,
- * kdy by kovář dorazil, kdyby vyrazil hned (den dotazu + 1 + dny cesty), + `MARKET.minStayDays`.
+ * `smith:<ves>:<den>`, `ref` `…:ask`) na den dotazu = dnes + 1 + dny posla (`messengerDays`),
+ * `asked` čeká do dne, kdy by kovář dorazil, kdyby vyrazil hned (den dotazu + 1 + dny cesty tempem
+ * výprav – `marketTargetStages` k té vsi), + `MARKET.minStayDays`.
  * Zavřená ves (`isVillageClosed` – plán nákaz 2026-12-04, Rozhodnutí plánu 11) se neptá – kováře by
  * nepustila dovnitř.
  */
@@ -85,8 +89,9 @@ export function askSmithDay(state: VillageState, day: number): void {
   const target = nearestWith(state, 'smith', (v) => tried.includes(v.villageId));
   if (!target) return;
   const key = `smith:${nearby.self.villageId}:${day}`;
-  const travelDays = marketTravelDays(target.cells);
-  const askDay = day + 1 + travelDays;
+  const askDay = day + 1 + messengerDays(target.cells);
+  // kovář jde tempem výprav (travel.md – Pravidla 1) – ves odhadne jeho cestu svými úseky
+  const travelDays = travelLegDays({ stages: marketTargetStages(state, nearbyLeg(target)) });
   const ask: SmithAsk = {
     key,
     fromVillageId: nearby.self.villageId,

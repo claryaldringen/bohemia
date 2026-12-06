@@ -59,7 +59,8 @@ export interface MarketPreview {
 }
 
 /**
- * Jen převede `checkMarketTrip(order, { ...market, cells })` – žádná vlastní kontrola. `people` je
+ * Jen převede `checkMarketTrip(order, { ...market, stages })` – žádná vlastní kontrola; úseky cesty
+ * `stages` počítá server (`MarketVillage.stages`). `people` je
  * odpověď serveru pro lidi z `order.give` (`marketTripPeople` jádra – kolik skupin odejde a volní
  * dospělí bez nich, stejně jako kontrola výpravy při odeslání); bez lidí ve výběru null. `awayDays`
  * je počet dní pryč (`returnDay` − `departDay`); u odmítnuté výpravy 0.
@@ -67,7 +68,7 @@ export interface MarketPreview {
 export function marketPreview(
   order: MarketOrder,
   market: VillageManor['market'],
-  cells: number,
+  stages: readonly number[],
   people: MarketTripPeople | null,
   river?: RiverPath,
 ): MarketPreview {
@@ -77,7 +78,7 @@ export function marketPreview(
     oxenHome: market.oxenHome,
     adults: people ? people.adults : market.adults,
     day: market.day,
-    cells,
+    stages,
     ...(market.homeBoats ? { homeBoats: market.homeBoats } : {}),
     ...(market.hasPier ? { hasPier: true } : {}),
     ...(market.closed ? { closed: true as const } : {}),

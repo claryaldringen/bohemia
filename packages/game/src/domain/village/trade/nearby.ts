@@ -5,6 +5,7 @@
 // ví ves jen ze zpráv na pivo (`news` – Rozhodnutí plánu 3, bod 2). Do vsí, o jejichž moru ves ví
 // (`plagueNews`), lidé sami nejdou – cíle berou z `travelNearby` (plán nákaz 2026-12-04,
 // Rozhodnutí plánu 10).
+import { TRAVEL_MAP_MILLI_DAYS } from '../../world/travel-tempo';
 import { plagueKnownIn } from '../disasters/plague-news';
 import type {
   ChronicleEvent,
@@ -29,13 +30,28 @@ export function applyNearby(
 }
 
 /**
+ * Mapy cesty k vsi okolí pro úseky výpravy (`marketTargetStages`): `cells` a přejezd mapy vsi
+ * (`NearbyVillage.crossing`) jako poslední z `crossings` – mapy mezi (okolí jsou sousední mapy,
+ * žádné) typické; bez přejezdu jen `cells`.
+ */
+export function nearbyLeg(village: NearbyVillage): Pick<MarketTarget, 'cells' | 'crossings'> {
+  if (village.crossing === undefined) return { cells: village.cells };
+  const between = Math.max(0, village.cells - 1);
+  return {
+    cells: village.cells,
+    crossings: [...new Array<number>(between).fill(TRAVEL_MAP_MILLI_DAYS), village.crossing],
+  };
+}
+
+/**
  * Cíl výpravy na trh do vsi okolí `villageId` – domovská ves ze `self`, řeka k ní (`river` – výprava
- * smí jet člunem) z okolí; mimo okolí null.
+ * smí jet člunem) a přejezd mapy vsi (`crossings` – `nearbyLeg`) z okolí; mimo okolí null.
  */
 export function nearbyTarget(state: VillageState, villageId: string): MarketTarget | null {
   const nearby = state.nearby;
   const village = nearby?.villages.find((v) => v.villageId === villageId);
   if (!nearby || !village) return null;
+  const leg = nearbyLeg(village);
   return {
     villageId: village.villageId,
     name: village.name,
@@ -44,6 +60,7 @@ export function nearbyTarget(state: VillageState, villageId: string): MarketTarg
     homeVillageId: nearby.self.villageId,
     homeName: nearby.self.name,
     ...(village.river ? { river: { ...village.river } } : {}),
+    ...(leg.crossings ? { crossings: leg.crossings } : {}),
   };
 }
 

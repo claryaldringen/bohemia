@@ -109,9 +109,10 @@ function arriveEvent(arrival: MarketArrival, day: number, seq: number): VillageE
 
 /** Výprava A se třemi otroky, která v den kupců stojí `stayDays` dní na trhu M. */
 function slaveTrip(stayDays: number): { home: VillageState; key: string; arrive: VillageEvent[] } {
+  // výprava jde k sousedovi 6 dní (tempo výprav – travel.md, Pravidla 1): vyrazí DAY − 6, na trhu DAY
   const sent = departMarket(
     slavesHome(),
-    DAY - 1,
+    DAY - 7,
     { give: { slaves: 3 }, wants: {}, stayDays },
     target,
   );
@@ -201,8 +202,8 @@ describe('cizí kupci kupují otroky (markets.md – Rozhodnutí plánu 5, bod 7
     // kupci odjeli – prodaní nejsou v žádné vsi, nákladu ani poště
     expect(m.market!.visitors).toEqual([]);
     goneFromWorld(home, [m]);
-    // domů: třetí s původním id a 8 mincí
-    const back = advanceVillage(home, DAY + 1, null, null, asEvents(m.outbox!));
+    // domů (výsledek přijde po 6 dnech cesty zpět): třetí s původním id a 8 mincí
+    const back = advanceVillage(home, DAY + 7, null, null, asEvents(m.outbox!));
     const third = person(slavesHome(), 14)!;
     expect(person(back, 14)).toMatchObject({ slave: true, bornDay: third.bornDay, sex: 'male' });
     expect(traces([back, withoutOutbox(m)], third)).toEqual([
