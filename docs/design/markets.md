@@ -292,6 +292,28 @@ a čísla měšce v plánech 5 a 6):
    zvlášť (Rozhodnutí plánu 4, bod 5), konkurují si tedy prodávající na jednom trhu – hostitel a výpravy, které tam
    zboží přivezou.
 
+## Kupecká karavana – co veze a kupuje (Martin 6. 12. 2026)
+
+Mění [Měšec kupců bez dna](#měšec-kupců-bez-dna-27-11-2026) – Martin 6. 12. 2026: „Pojďme tedy vymyslet, jak omezíme
+kupecký měšec a jak budeme určovat ceny“. Rozhodnutí (Martin 6. 12. 2026, doslova):
+
+- „Cizí karavana má jen omezený počet lidí a vozů, snaží se tedy naložit to nejdražší vůči objemu či hmotnosti. Určitě
+  nepoveze třeba seno“.
+- „Jde spíš o to, že cizí kupci do světa vozí to, co v něm chybí - v našem případě hlavně mince. Vykupují surové zlato,
+  šperky, vosk, med, víno a otroky. Pokud má karavana otroky, unese víc věcí - 25 kg na každého otroka. Jenže také
+  každého otroka musí živit, takže cílem bude nakupovat otroky průběžně, aby je musela co nejméně živit a zároveň aby jí
+  pomáhali nést rozrůstající se náklad“.
+
+Z toho (návrh Clauda, k doladění po bodech):
+
+1. Karavana přiváží hlavně **mince**; vykupuje **surové zlato, šperky, vosk, med, víno a otroky** (zboží drahé vůči
+   váze) – levné objemné zboží (obilí, seno, dřevo, kámen) na prodej nepoveze; seno kupuje jen pro svá zvířata na dny ve
+   vsi, jídlo pro sebe na cestu (Karavana jí).
+2. **Nosnost** karavany = lidé a vozy karavany + **25 kg na každého otroka**; otroky karavana i **živí** (jídlo na cestu
+   kupuje i pro ně), proto je kupuje **průběžně** po cestě – tolik, aby unesli rostoucí náklad a co nejméně jedli.
+3. Otevřené: kolik mincí karavana přiveze (měšec), jak se určí ceny vykupovaného zboží, zda karavana dál prodává i zbroj
+   a víno (dnes `MERCHANTS.goods`).
+
 ## Mýto a cesty karavan (Martin 2. 12. 2026)
 
 Martin 30. 11. 2026: „Průsmykem bude chodit víc karavan než přes brody v nivě – tím by se to mělo
