@@ -376,8 +376,9 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
   dny nevyčerpá (návrh Clauda).
   Každé svolání vezme dny (zbytek roku, nebo méně, když pán určí) – i když vazal pošle míň mužů;
   propadlé svolání dny nevezme. Na jednu dohodu čeká nejvýš jedno svolání (návrh Clauda).
-- **Míň mužů** než domluveno (i s muži jeho vazalů, kteří přišli na jeho svolání) se zapíše jako
-  neplnění, víc smí (návrh Clauda – jako u dávek).
+- **Splnění svolání hra neřeší** (Martin 6. 12. 2026 – [skupiny](groups.md), bod 29): „Tohle bych neřešil. … Jestli tu povinnost považuje hráč za splněnou je přece jen jeho subjektivní volba“ – pán u každého vazala vidí, na muže z jakého sídla se ještě čeká; automatické neplnění svolání (odstavec níž) **odpadá**.
+- ~~**Míň mužů** než domluveno (i s muži jeho vazalů, kteří přišli na jeho svolání) se zapíše jako
+  neplnění, víc smí (návrh Clauda – jako u dávek).~~
 - **Cesta a jídlo** (návrh Clauda): pěšky nebo na svých koních ([koně](horses.md)), ~~2 herní
   dny na políčko~~ – nově **tempem výprav** jako zásilka, tam i domů (Martin 5. 12. 2026: „ano,
   zpomal i je“ – i ochrana a pomoc); jídlo na cestu nesou z domova, během služby je **živí ves, kde slouží** (jako
