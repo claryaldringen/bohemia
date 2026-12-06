@@ -86,6 +86,10 @@ describe('summarizeVillage', () => {
     expect(summary.diet.energy).toBeCloseTo(1, 9);
     expect(summary.satiation).toBeGreaterThan(0.78);
     expect(summary.satiation).toBeLessThan(0.95);
+    // rozpis nasycení po složkách stravy (diet.md – Co hráč vidí): součet dílů = nasycení
+    const parts = Object.values(summary.satiationParts).reduce((total, part) => total + part, 0);
+    expect(parts).toBeCloseTo(summary.satiation, 12);
+    expect(summary.satiationParts.grain).toBeGreaterThan(0.5);
     expect(summary.fullHousehold).toBe(false);
   });
 

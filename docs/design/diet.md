@@ -56,7 +56,8 @@ Raně středověká strava nebyla jen obilí. Plné nasycení potřebuje kombina
   každé jiné.“ Výhled do sklizně s ní počítá celou a ves ji jí s obilím jedním přídělem, kolik je
   potřeba k doplnění přídělu, nejvýš celou ([kůže, kožešiny, med a vosk](hides-honey.md) – Med
   v hladu); med, který klády dají do žní, výhled nezná. Med jako jídlo mimo pole ubírá podíl
-  jídla z pole ([pole](fields.md) – Výhled zásob k sklizni). V horní liště podíl medu není.
+  jídla z pole ([pole](fields.md) – Výhled zásob k sklizni). V horní liště má med řádek
+  v rozpisu nasycení, jen když se jedl (Co hráč vidí).
   Medovina později.
 - **Bílkoviny** – kolik bílkovin lidé snědí proti potřebě 1,6 g na kg tělesné váhy (Martin).
 - **Nasycení** – co hráč vidí (0–100 %): energie **a** kvalita stravy z bílkovin a ovoce (níže).
@@ -1683,9 +1684,23 @@ _Víno (od novinky vinic, [víno](wine.md)): pevný příděl šlechtě 0,5 l, v
   a řádek obilí v rozpisu je bez něj. Osivo má v rozpisu vlastní řádek s číslem, slova jen
   v popisku (Tooltip, jako v panelu pole). Simulace se nemění (Vlkov 15. 3. 896: dřív Obilí
   3 131 kg, z toho 3 124 kg osivo).
-- V horní liště **obilí, luštěniny, maso, mléko a sýr, ovoce** (ikony + čísla) a nasycení;
-  tooltip nasycení ukáže energii a bílkoviny a podíly (ikony obilí / luštěniny / maso / mléko
-  a sýr / vejce / ovoce s procenty).
+- V horní liště **obilí, luštěniny, maso, mléko a sýr, ovoce** (ikony + čísla) a nasycení.
+- **Nasycení v liště** (Martin 6. 12. 2026: „Prosím tě, z nasycení vynech energii a bílkoviny.
+  Porcenta dej na panel hned vedle té mističky, jak to mají jiné komodity/statistiky. Po
+  rozkliknutí chci vidět, kolik z těch procent tvoří jednotlivé složky stravy“): vedle mističky
+  procenta nasycení, barva mističky dál podle energie (hlad), popisek jen „Nasycení“. Klik otevře
+  rozpis jako u plodin a dobytka – řádek na každou složku, která se jedla (obilí, luštěniny, maso
+  uzené i čerstvé, mléko a sýr, vejce, ovoce, med, víno): ikona, název a kolik procentních bodů
+  nasycení tvoří. Součet řádků je číslo u mističky (body se zaokrouhlí největšími zbytky);
+  složka, která po zaokrouhlení nedá ani bod, se nevypíše.
+- **Rozdělení nasycení na složky (návrh Clauda):** nasycení = E × (0,60 + 0,34 × P + 0,06 × F)
+  (Bílkoviny a nasycení), tedy 0,60 × E + 0,34 × E × P + 0,06 × E × F. Díl složky = 0,60 × její
+  podíl na energii + 0,34 × E × její podíl na pokrytí bílkovin + 0,06 × E × pokrytí ovoce (jen
+  ovoce, nejvýš 1). Když lidé snědí víc energie, než potřebují (E oříznutá na 100 %), podíly se
+  zmenší poměrně (podíl × E ÷ součet podílů); bílkoviny nad potřebu stejně, podle kg bílkovin
+  složek. Součet dílů je přesně nasycení. Jen obilí → celé nasycení ≈ 80 % je obilí; maso, mléko
+  a sýr, vejce a luštěniny dají na stejnou energii víc než obilí (víc bílkovin), med a víno jen
+  0,60 × svůj podíl na energii.
 - Stáda ve scéně odpovídají skutečnému počtu zvířat, u stád stojí pasáci; na podzim porážka,
   nouzová porážka („Vesničané porazili 23 prasat navíc“), 1. 9. zkažené maso a po zimě úhyn stáda
   (krátké zprávy).

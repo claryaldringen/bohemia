@@ -247,6 +247,75 @@ function proteinKgOf(eaten: Eaten): number {
   );
 }
 
+/**
+ * Kolik nasycení (0–1) tvoří která složka stravy – rozpis u nasycení v horní liště (diet.md – Co
+ * hráč vidí; Martin 6. 12. 2026). Maso uzené i čerstvé, mléko a sýr jeden díl; med a víno jen
+ * energie. Složka, která se nejedla, má 0.
+ */
+export interface SatiationParts {
+  grain: number;
+  legumes: number;
+  meat: number;
+  dairy: number;
+  eggs: number;
+  fruit: number;
+  honey: number;
+  wine: number;
+}
+
+/**
+ * Rozdělí nasycení dne na složky stravy (diet.md – Co hráč vidí, rozdělení návrh Clauda): nasycení
+ * = E × (0,60 + 0,34 × P + 0,06 × F) = 0,60 × E + 0,34 × E × P + 0,06 × E × F, díl složky = 0,60 ×
+ * její podíl na energii + 0,34 × E × její podíl na pokrytí bílkovin + 0,06 × E × pokrytí ovoce (jen
+ * ovoce). Oříznutá energie i bílkoviny se dělí poměrně (podíl na E = podíl na součtu energie × E,
+ * na P podle kg bílkovin), takže součet dílů je nasycení. Bez potřeby bílkovin (P = 1, nikdo je
+ * nejedl) jde díl bílkovin podle energie; nikdo nejí → samé nuly.
+ */
+export function satiationParts(diet: DietDay, eaten: Eaten): SatiationParts {
+  const { shares } = diet;
+  const energy: SatiationParts = {
+    grain: shares.grain,
+    legumes: shares.legumes ?? 0,
+    meat: shares.meat,
+    dairy: shares.dairy,
+    eggs: shares.eggs,
+    fruit: shares.fruit,
+    honey: shares.honey ?? 0,
+    wine: shares.wine ?? 0,
+  };
+  const protein: SatiationParts = {
+    grain: eaten.grainKg * PROTEIN.perKg.grain,
+    legumes: eaten.legumesKg * PROTEIN.perKg.legumes,
+    meat: eaten.meatKg * PROTEIN.perKg.meat,
+    dairy: eaten.cheeseKg * PROTEIN.perKg.cheese + eaten.milkProteinKg,
+    eggs: eaten.eggsKg * PROTEIN.perKg.eggs,
+    fruit: 0,
+    honey: 0,
+    wine: 0,
+  };
+  const keys = Object.keys(energy) as (keyof SatiationParts)[];
+  const energyTotal = keys.reduce((total, key) => total + energy[key], 0);
+  const proteinTotal = keys.reduce((total, key) => total + protein[key], 0);
+  const { base, protein: proteinWeight, fruit: fruitWeight } = DIET.quality;
+  const fruitCoverage = Math.min(1, Math.max(0, shares.fruit / DIET.fruitShare));
+  // bílkoviny po složkách podle kg; nikdo je nejedl (a potřeba žádná) → podle energie
+  const proteinBy = proteinTotal > 0 ? protein : energy;
+  const proteinByTotal = proteinTotal > 0 ? proteinTotal : energyTotal;
+  const parts = { ...energy };
+  let sum = 0;
+  for (const key of keys) {
+    const e = energyTotal > 0 ? (energy[key] / energyTotal) * diet.energy : 0;
+    const p = proteinByTotal > 0 ? (proteinBy[key] / proteinByTotal) * diet.protein : 0;
+    const f = key === 'fruit' ? fruitCoverage : 0;
+    parts[key] = base * e + proteinWeight * diet.energy * p + fruitWeight * diet.energy * f;
+    sum += parts[key];
+  }
+  // kvalita stravy je nejvýš 1 – kdyby váhy přesáhly 1, součet dílů se srovná na nasycení
+  const scale = sum > 0 ? diet.satiation / sum : 0;
+  for (const key of keys) parts[key] *= scale;
+  return parts;
+}
+
 /** Vstup jídla dne – zásoby na konci včerejška, dnešní mléko a vejce, potřeba a výhled. */
 export interface DietInput {
   grainKg: number;

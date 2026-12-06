@@ -682,12 +682,7 @@ export function buildVillageView(
     coins: Math.floor(state.coins ?? 0),
     milkLPerDay: summary.livestock.milkLPerDay,
     hayKg: summary.hayKg,
-    diet: {
-      energy: summary.diet.energy,
-      protein: summary.diet.protein,
-      diversity: summary.diet.diversity,
-      shares: summary.diet.shares,
-    },
+    diet: { energy: summary.diet.energy, parts: summary.satiationParts },
     livestock: summary.livestock,
     woodLogs: wholeLogs(summary.woodLogs),
     crafts: craftsView(state, summary),

@@ -5,13 +5,13 @@ import {
   FieldCapacityTooltip,
   HappinessTooltip,
   LaborTooltip,
-  SatiationTooltip,
   fieldCapacityShort,
   housingState,
   PeopleCount,
   PeopleTooltip,
   peopleLabel,
   TopBar,
+  satiationRows,
   satiationState,
   sheavesName,
   showsHay,
@@ -19,14 +19,23 @@ import {
   WineTooltip,
 } from '../TopBar';
 
-// Horní lišta (diet.md, oxen.md): barva nasycení podle energie, podíly stravy v tooltipu, seno,
-// luštěniny.
+// Horní lišta (diet.md, oxen.md): barva nasycení podle energie, nasycení v procentech s rozpisem
+// po složkách stravy, seno, luštěniny.
+
+const NO_PARTS: VillageView['diet']['parts'] = {
+  grain: 0,
+  legumes: 0,
+  meat: 0,
+  dairy: 0,
+  eggs: 0,
+  fruit: 0,
+  honey: 0,
+  wine: 0,
+};
 
 const diet = (energy: number): VillageView['diet'] => ({
   energy,
-  protein: 0.85,
-  diversity: 0.89,
-  shares: { grain: 0.6, legumes: 0.1, meat: 0.15, dairy: 0.1, eggs: 0.05, fruit: 0 },
+  parts: { ...NO_PARTS, grain: 0.5, legumes: 0.08, meat: 0.17, dairy: 0.1, eggs: 0.04 },
 });
 
 describe('satiationState – barva ikony podle energie, ne nasycení', () => {
@@ -45,21 +54,75 @@ describe('satiationState – barva ikony podle energie, ne nasycení', () => {
   });
 });
 
-describe('SatiationTooltip', () => {
-  it('nasycení, energie a bílkoviny, podíly zdrojů na energii (ikony a procenta)', () => {
-    const view = { satiation: 0.89, diet: diet(1) } as VillageView;
-    const html = renderToStaticMarkup(<SatiationTooltip view={view} />);
-    expect(html).toContain('Nasycení 89 %');
-    expect(html).toContain('energie 100 % · bílkoviny 85 %');
-    expect(html).toMatch(/data-share="grain".*food\.png.*60 %/);
-    expect(html).toMatch(/data-share="legumes".*legumes\.png.*10 %/);
-    // pořadí: obilí, luštěniny, maso, mléko a sýr, vejce, ovoce
-    const order = [...html.matchAll(/data-share="(\w+)"/g)].map((m) => m[1]);
-    expect(order).toEqual(['grain', 'legumes', 'meat', 'dairy', 'eggs', 'fruit']);
-    expect(html).toMatch(/data-share="meat".*meat\.png.*15 %/);
-    expect(html).toMatch(/data-share="dairy".*cheese\.png.*10 %/);
-    expect(html).toMatch(/data-share="eggs".*eggs\.png.*5 %/);
-    expect(html).toMatch(/data-share="fruit".*apples\.png.*0 %/);
+// Martin 6. 12. 2026: „z nasycení vynech energii a bílkoviny. Porcenta dej na panel hned vedle té
+// mističky … Po rozkliknutí chci vidět, kolik z těch procent tvoří jednotlivé složky stravy“
+describe('satiationRows – rozpis nasycení po složkách stravy', () => {
+  it('řádky v pořadí obilí, luštěniny, maso, mléko a sýr, vejce, ovoce, med, víno – nulové vynechá', () => {
+    const rows = satiationRows({ satiation: 0.89, diet: diet(1) });
+    expect(rows.map((r) => [r.key, r.icon, r.amount])).toEqual([
+      ['grain', 'food', 50],
+      ['legumes', 'legumes', 8],
+      ['meat', 'meat', 17],
+      ['dairy', 'cheese', 10],
+      ['eggs', 'eggs', 4],
+    ]);
+    const all = satiationRows({
+      satiation: 1,
+      diet: {
+        parts: {
+          grain: 0.3,
+          legumes: 0.1,
+          meat: 0.2,
+          dairy: 0.1,
+          eggs: 0.1,
+          fruit: 0.1,
+          honey: 0.05,
+          wine: 0.05,
+        },
+      },
+    });
+    expect(all.map((r) => r.key)).toEqual([
+      'grain',
+      'legumes',
+      'meat',
+      'dairy',
+      'eggs',
+      'fruit',
+      'honey',
+      'wine',
+    ]);
+    expect(all.find((r) => r.key === 'honey')?.icon).toBe('honey');
+    expect(all.find((r) => r.key === 'wine')?.icon).toBe('wine');
+  });
+
+  it('jen obilí – jeden řádek s celým nasycením', () => {
+    const rows = satiationRows({
+      satiation: 0.8043,
+      diet: { parts: { ...NO_PARTS, grain: 0.8043 } },
+    });
+    expect(rows).toEqual([{ key: 'grain', icon: 'food', name: 'Obilí', amount: 80 }]);
+  });
+
+  it('zaokrouhlení nezkreslí součet – řádky dají procenta nasycení z lišty', () => {
+    const third = 0.93 / 3;
+    const rows = satiationRows({
+      satiation: 0.93,
+      diet: { parts: { ...NO_PARTS, grain: third, meat: third, dairy: third } },
+    });
+    expect(rows.map((r) => r.amount)).toEqual([31, 31, 31]);
+    const uneven = satiationRows({
+      satiation: 0.9,
+      diet: {
+        parts: { ...NO_PARTS, grain: 0.586, meat: 0.157, dairy: 0.157 },
+      },
+    });
+    expect(uneven.reduce((total, r) => total + r.amount, 0)).toBe(90);
+    // složka, která po zaokrouhlení nedá ani bod, se nevypíše
+    const tiny = satiationRows({
+      satiation: 0.8,
+      diet: { parts: { ...NO_PARTS, grain: 0.798, honey: 0.002 } },
+    });
+    expect(tiny.map((r) => [r.key, r.amount])).toEqual([['grain', 80]]);
   });
 });
 
@@ -75,19 +138,6 @@ describe('LaborTooltip – vojvodova rodina', () => {
     );
     expect(field).toContain('Vojvodova rodina: 5 na poli');
     expect(renderToStaticMarkup(<LaborTooltip lord={null} />)).not.toContain('village-labor-lord');
-  });
-});
-
-describe('SatiationTooltip – jídlo uložené před luštěninami', () => {
-  it('podíl luštěnin chybí → 0 %', () => {
-    const old = diet(1);
-    const view = {
-      satiation: 0.8,
-      diet: { ...old, shares: { grain: 1, meat: 0, dairy: 0, eggs: 0, fruit: 0 } },
-    } as VillageView;
-    const html = renderToStaticMarkup(<SatiationTooltip view={view} />);
-    expect(html).toMatch(/data-share="legumes".*legumes\.png.*0 %/);
-    expect(html).not.toContain('NaN');
   });
 });
 
@@ -193,7 +243,7 @@ describe('Lidé a kolik jich pole uživí v jedné ikoně (Martin 24. 10. 2026)'
       woodLogs: 0,
       commonLaborPerDay: 1,
       lord: null,
-      satiation: 1,
+      satiation: 0.89,
       diet: diet(1),
       happiness: { value: 50 },
       steward: { on: false, built: [] },
@@ -232,6 +282,12 @@ describe('Lidé a kolik jich pole uživí v jedné ikoně (Martin 24. 10. 2026)'
     // mince – Martin 5. 12. 2026: „časem se z nich stane nejdůležitější artikl“
     expect(html).toMatch(/data-testid="village-coins"[^>]*>17</);
     expect(html).toContain('data-testid="village-iron-bars"');
+    // nasycení: procenta vedle mističky, popisek jen „Nasycení“ (Martin 6. 12. 2026), klik rozpis
+    expect(html).toMatch(/data-testid="village-satiation-value"[^>]*>89 %</);
+    expect(html).toContain('data-testid="village-satiation-value-toggle"');
+    expect(html).toContain('aria-label="Nasycení"');
+    const text = html.replace(/<[^>]+>/g, ' ');
+    expect(text).not.toMatch(/energie|bílkoviny/);
   });
 });
 
@@ -331,18 +387,14 @@ describe('víno v liště a v popiscích (wine.md – Co hráč vidí)', () => {
     expect(html).toMatch(/data-testid="wine-communion"[^>]*text-red-400/);
   });
 
-  it('tooltip nasycení přidá víno, jen když z něj ves čerpá energii', () => {
-    const base = { satiation: 0.9, diet: diet(1) } as VillageView;
-    expect(renderToStaticMarkup(<SatiationTooltip view={base} />)).not.toContain(
-      'data-share="wine"',
-    );
+  it('rozpis nasycení má víno, jen když ho ves pila', () => {
+    const base = { satiation: 0.89, diet: diet(1) };
+    expect(satiationRows(base).map((r) => r.key)).not.toContain('wine');
     const withWine = {
-      ...base,
-      diet: { ...base.diet, shares: { ...base.diet.shares, wine: 0.04 } },
-    } as VillageView;
-    expect(renderToStaticMarkup(<SatiationTooltip view={withWine} />)).toMatch(
-      /data-share="wine".*wine\.png.*4 %/,
-    );
+      satiation: 0.93,
+      diet: { parts: { ...base.diet.parts, wine: 0.04 } },
+    };
+    expect(satiationRows(withWine).find((r) => r.key === 'wine')?.amount).toBe(4);
   });
 });
 

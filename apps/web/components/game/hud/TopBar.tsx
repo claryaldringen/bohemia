@@ -65,7 +65,7 @@ function Resource({
   icon: string;
   /** Vlastní ikona (např. ciferník) místo obrázku. */
   iconNode?: ReactNode;
-  /** Popisek – název, u nasycení i podíly stravy. */
+  /** Popisek – název, případně řádky s ikonami a čísly. */
   name: ReactNode;
   /** Popisek se neukáže (rozpis zásob je otevřený a číslo by překryl). */
   tooltipOff?: boolean;
@@ -165,6 +165,8 @@ export function StockBreakdown({
   rows,
   testId,
   footer = null,
+  format = formatInteger,
+  filter,
 }: {
   icon: string;
   name: string;
@@ -174,6 +176,10 @@ export function StockBreakdown({
   testId: string;
   /** Řádek pod rozpisem (u plodin na jak dlouho vystačí zásoby – `FoodLastsRow`). */
   footer?: ReactNode;
+  /** Zápis čísla celku i řádků – kusy a kg celým číslem, nasycení v procentech. */
+  format?: (amount: number) => string;
+  /** CSS filtr ikony (nasycení – barva podle hladu). */
+  filter?: string;
 }): ReactElement {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
@@ -196,8 +202,8 @@ export function StockBreakdown({
         onClick={() => setOpen((value) => !value)}
         className="cursor-pointer rounded hover:bg-white/5 aria-expanded:bg-white/10"
       >
-        <Resource icon={icon} name={name} testId={testId} tooltipOff={open}>
-          {formatInteger(total)}
+        <Resource icon={icon} name={name} testId={testId} tooltipOff={open} filter={filter}>
+          {format(total)}
         </Resource>
       </button>
       {open && (
@@ -220,7 +226,7 @@ export function StockBreakdown({
                 data-testid={`${testId}-${row.key}`}
                 className="ml-auto min-w-10 pl-3 text-right font-semibold tabular-nums"
               >
-                {formatInteger(row.amount)}
+                {format(row.amount)}
               </span>
             </span>
           ))}
@@ -391,9 +397,9 @@ export function FieldCapacityTooltip({ view }: { view: VillageView }): ReactElem
   );
 }
 
-/** Zdroje stravy v tooltipu nasycení – ikona, název a podíl na energii (diet.md). */
-const DIET_SOURCES: readonly {
-  key: keyof VillageView['diet']['shares'];
+/** Složky stravy v rozpisu nasycení – pořadí řádků, ikona a název (diet.md – Co hráč vidí). */
+const SATIATION_SOURCES: readonly {
+  key: keyof VillageView['diet']['parts'];
   icon: string;
   name: string;
 }[] = [
@@ -403,10 +409,82 @@ const DIET_SOURCES: readonly {
   { key: 'dairy', icon: 'cheese', name: 'Mléko a sýr' },
   { key: 'eggs', icon: 'eggs', name: 'Vejce' },
   { key: 'fruit', icon: 'apples', name: 'Ovoce' },
+  { key: 'honey', icon: 'honey', name: 'Med' },
+  { key: 'wine', icon: 'wine', name: 'Víno' },
 ];
 
-/** Víno v tooltipu nasycení jen vsi, která z něj čerpá energii (wine.md – K čemu víno je). */
-const WINE_SOURCE = { key: 'wine', icon: 'wine', name: 'Víno' } as const;
+type SatiationViewInput = Pick<VillageView, 'satiation'> & {
+  diet: Pick<VillageView['diet'], 'parts'>;
+};
+
+/** Nasycení v celých procentech jako u mističky v liště (`formatPercent`). */
+function satiationPoints(satiation: number): number {
+  return Math.round(Math.min(1, Math.max(0, satiation)) * 100);
+}
+
+/** Procenta nasycení – číslo u mističky i řádky rozpisu. */
+function formatPoints(points: number): string {
+  return `${formatInteger(points)} %`;
+}
+
+/**
+ * Rozpis nasycení po složkách stravy (Martin 6. 12. 2026; diet.md – Co hráč vidí): kolik
+ * procentních bodů nasycení tvoří která složka (`view.diet.parts` – `satiationParts` jádra). Body
+ * se zaokrouhlí největšími zbytky, aby součet řádků byl číslo u mističky; složka, která nedá ani
+ * bod (nejedla se), se nevypíše.
+ */
+export function satiationRows(view: SatiationViewInput): StockRow[] {
+  const target = satiationPoints(view.satiation);
+  const exact = SATIATION_SOURCES.map(({ key }) => Math.max(0, view.diet.parts[key]) * 100);
+  const points = exact.map((value) => Math.floor(value));
+  const byRemainder = exact
+    .map((value, index) => ({ index, remainder: value - Math.floor(value) }))
+    .filter(({ index }) => (exact[index] ?? 0) > 0)
+    .sort((a, b) => b.remainder - a.remainder);
+  let left = target - points.reduce((total, value) => total + value, 0);
+  for (let i = 0; left > 0 && byRemainder.length > 0; i = (i + 1) % byRemainder.length, left--) {
+    const index = byRemainder[i]!.index;
+    points[index] = (points[index] ?? 0) + 1;
+  }
+  for (let i = byRemainder.length - 1; left < 0 && i >= 0; i--) {
+    const index = byRemainder[i]!.index;
+    if ((points[index] ?? 0) > 0) {
+      points[index] = (points[index] ?? 0) - 1;
+      left++;
+    }
+  }
+  return SATIATION_SOURCES.map(({ key, icon, name }, index) => ({
+    key,
+    icon,
+    name,
+    amount: points[index] ?? 0,
+  })).filter((row) => row.amount > 0);
+}
+
+/**
+ * Mistička nasycení v liště (Martin 6. 12. 2026: „z nasycení vynech energii a bílkoviny. Porcenta
+ * dej na panel hned vedle té mističky“): procenta vedle ikony, barva ikony podle energie
+ * (`satiationState`), popisek jen „Nasycení“, klik otevře rozpis po složkách (`satiationRows`).
+ */
+export function SatiationBreakdown({
+  view,
+  filter,
+}: {
+  view: SatiationViewInput;
+  filter?: string;
+}): ReactElement {
+  return (
+    <StockBreakdown
+      icon="satiation"
+      name="Nasycení"
+      total={satiationPoints(view.satiation)}
+      rows={satiationRows(view)}
+      testId="village-satiation-value"
+      format={formatPoints}
+      filter={filter}
+    />
+  );
+}
 
 /**
  * Popisek volné práce (lord.md – Co hráč vidí): u cvičící vojvodovy rodiny řádek s ikonou dvorce
@@ -433,32 +511,6 @@ export function LaborTooltip({
             .join(', ') || `${lord.household} vede domácnost`}
         </span>
       )}
-    </span>
-  );
-}
-
-/**
- * Tooltip nasycení (diet.md – Co hráč vidí): nasycení, pokrytí energie a bílkovin a podíly obilí,
- * luštěnin, masa, mléka a sýra, vajec a ovoce na energii (ikony a procenta; jídlo uložené před
- * luštěninami je nemá – 0).
- */
-export function SatiationTooltip({ view }: { view: VillageView }): ReactElement {
-  return (
-    <span className="block" data-testid="satiation-tooltip">
-      <span className="font-semibold">Nasycení {formatPercent(view.satiation)}</span>
-      <span className="mt-0.5 block text-[#bfa77a] tabular-nums">
-        energie {formatPercent(view.diet.energy)} · bílkoviny {formatPercent(view.diet.protein)}
-      </span>
-      <span className="mt-0.5 flex items-center gap-2">
-        {[...DIET_SOURCES, ...((view.diet.shares.wine ?? 0) > 0 ? [WINE_SOURCE] : [])].map(
-          ({ key, icon, name }) => (
-            <span key={key} data-share={key} className="flex items-center gap-0.5 tabular-nums">
-              <img src={`/icons/resources/${icon}.png`} alt={name} width={16} height={16} />
-              {formatPercent(view.diet.shares[key] ?? 0)}
-            </span>
-          ),
-        )}
-      </span>
     </span>
   );
 }
@@ -944,12 +996,7 @@ export function TopBar({
             {formatDecimal(Math.max(0, view.commonLaborPerDay), 1)}
           </Resource>
           <span data-testid="village-satiation" data-state={satiation} className="contents">
-            <Resource
-              icon="satiation"
-              name={<SatiationTooltip view={view} />}
-              testId="village-satiation-value"
-              filter={SATIATION_GLOW[satiation]}
-            />
+            <SatiationBreakdown view={view} filter={SATIATION_GLOW[satiation]} />
           </span>
           <Resource
             icon="happiness"

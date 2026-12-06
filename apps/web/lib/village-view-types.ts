@@ -15,6 +15,7 @@ import {
   type ClearingStage,
   type BuildKind,
   type DietDay,
+  type SatiationParts,
   type HerdSpecies,
   type LivestockSummary,
   type OxenSummary,
@@ -324,8 +325,11 @@ export const ROAD_UPGRADE_NAMES: Record<RoadUpgrade, string> = {
   improved: 'Upravit cestu',
 };
 
-/** Jídlo pro horní lištu a tooltip nasycení (diet.md) – energie, pestrost a podíly na energii. */
-export type VillageDiet = Pick<DietDay, 'energy' | 'protein' | 'diversity' | 'shares'>;
+/**
+ * Jídlo pro horní lištu (diet.md – Co hráč vidí): energie (barva mističky – hlad) a kolik nasycení
+ * tvoří která složka stravy (`parts` – rozpis po kliknutí na mističku, součet = nasycení).
+ */
+export type VillageDiet = Pick<DietDay, 'energy'> & { parts: SatiationParts };
 
 /** Řemeslná dílna pro panel výběru (crafts.md – Co hráč vidí). */
 export interface VillageWorkshop {
@@ -541,7 +545,7 @@ export interface VillageView {
   legumesKg: number;
   /** Zásoba sena (kg) – horní lišta ho ukáže, když ves má ohradu nebo seno (oxen.md). */
   hayKg: number;
-  /** Jídlo příštího dne – energie, pestrost a podíly obilí, masa a ovoce (tooltip nasycení). */
+  /** Jídlo příštího dne – energie (barva mističky) a rozpis nasycení po složkách stravy. */
   diet: VillageDiet;
   /** Dobytek – stáda, slepice, voli a nosnost (diet.md – Co hráč vidí). */
   livestock: LivestockSummary;

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { dayIndexOf } from '@bohemia/game';
 import {
   FoodLastsRow,
+  SatiationBreakdown,
   StockBreakdown,
   foodLastsTooltip,
   grainStockRows,
@@ -218,4 +219,45 @@ it('popisek bez zásob na den a krátké doby', () => {
   expect(foodLastsTooltip(today, 12)).toBe(
     'Zásoby vystačí do 13. března 887 – bez sklizně, při plném přídělu.',
   );
+});
+
+// Martin 6. 12. 2026: procenta nasycení vedle mističky, „Po rozkliknutí chci vidět, kolik z těch
+// procent tvoří jednotlivé složky stravy“.
+it('nasycení: procenta u mističky, barva podle energie, klik otevře rozpis po složkách stravy', () => {
+  const parts = {
+    grain: 0.5,
+    legumes: 0,
+    meat: 0.21,
+    dairy: 0.15,
+    eggs: 0.03,
+    fruit: 0,
+    honey: 0,
+    wine: 0,
+  };
+  act(() => {
+    root.render(
+      <SatiationBreakdown
+        view={{ satiation: 0.89, diet: { parts } }}
+        filter="drop-shadow(0 0 3px green)"
+      />,
+    );
+  });
+  expect(q('village-satiation-value')?.textContent).toBe('89 %');
+  const icon = q('village-satiation-value-toggle')?.querySelector('img');
+  expect(icon?.getAttribute('src')).toBe('/icons/resources/satiation.png');
+  expect(icon?.style.filter).toContain('drop-shadow');
+  expect(q('village-satiation-value-toggle')?.querySelector('[role="tooltip"]')?.textContent).toBe(
+    'Nasycení',
+  );
+  expect(q('village-satiation-value-panel')).toBeNull();
+  click(q('village-satiation-value-toggle'));
+  expect(q('village-satiation-value-grain')?.textContent).toBe('50 %');
+  expect(q('village-satiation-value-meat')?.textContent).toBe('21 %');
+  expect(q('village-satiation-value-dairy')?.textContent).toBe('15 %');
+  expect(q('village-satiation-value-eggs')?.textContent).toBe('3 %');
+  // složky, které se nejedly, v rozpisu nejsou
+  expect(q('village-satiation-value-legumes')).toBeNull();
+  expect(q('village-satiation-value-wine')).toBeNull();
+  press('Escape');
+  expect(q('village-satiation-value-panel')).toBeNull();
 });

@@ -195,6 +195,13 @@ test('nový hráč založí ves umístěním zemnice, přejmenuje ji a vybere ze
   await page.keyboard.press('Escape');
   // štěstí obyvatel v horní liště (happiness.md) – výchozí kolem 50
   await expect(page.getByTestId('village-happiness')).toHaveText(/^\d+$/);
+  // nasycení v procentech vedle mističky, klik rozpis po složkách stravy (diet.md – Co hráč vidí)
+  await expect(page.getByTestId('village-satiation-value')).toHaveText(/^\d+ %$/);
+  const satiationToggle = page.getByTestId('village-satiation-value-toggle');
+  await satiationToggle.click();
+  await expect(page.getByTestId('village-satiation-value-grain')).toHaveText(/^\d+ %$/);
+  await satiationToggle.click();
+  await expect(page.getByTestId('village-satiation-value-panel')).toHaveCount(0);
   expect((await villageState(s.settlementId)).fields).toEqual([]);
 
   // Jméno se přepíše přímo v horní liště (tužka vedle jména – klik na jméno přepíná vsi).

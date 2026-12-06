@@ -118,7 +118,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   med).
   **Bílkoviny** (Martin 18. 10. 2026): 1,6 g na kg tělesné váhy (`PROTEIN`, `proteinNeedPerDay`
   – 20 / 60 / 58 kg), nasycení = energie × kvalita (`dietQuality` = 0,6 + 0,34 × bílkoviny +
-  0,06 × ovoce; jen obilí ≈ 80 %). **Mléko a sýr** (`dairy.ts`): dojí se samice, které letos rodily
+  0,06 × ovoce; jen obilí ≈ 80 %). Rozpis nasycení po složkách stravy pro lištu
+  `satiationParts(diet, eaten)` (`SatiationParts` – 0,60 × podíl na energii + 0,34 × E × podíl na
+  bílkovinách + 0,06 × E × ovoce, oříznutí poměrně, součet = nasycení) – `VillageSummary.satiationParts`
+  ze snědeného příštího dne (`nextDayDiet`), stav vsi ho nenese. **Mléko a sýr** (`dairy.ts`): dojí se samice, které letos rodily
   (`dairyDams` – Porážka v zimě) v době dojení (`dailyMilk`, `DAIRY`), nevypité mléko → sýr (`cheeseFromMilk`,
   `VillageState.cheeseKg`, ztráta 15 %/rok). **Práce se zvířaty** (`animalCareNeed`,
   `ANIMAL_CARE`) jde **bokem** (Martin 19. 10. 2026 – dojení a péče ženy, pasení výrostci;
