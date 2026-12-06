@@ -27,6 +27,7 @@ import {
   restoreStructure,
   setDefenseStance,
   setSteward,
+  turnTripHome,
   upgradeFortification,
   upgradeFortificationGate,
   abandonFortificationGate,
@@ -77,6 +78,7 @@ export type SelectionCommands = Required<
     | 'onDeclareHunt'
     | 'onDecidePrisoner'
     | 'onSetStance'
+    | 'onTurnCaravanHome'
   >
 >;
 
@@ -308,6 +310,12 @@ export function villageCommands({
       return villageId
         ? runAction(() => setDefenseStance({ villageId, stance })).then(reported)
         : Promise.resolve(null);
+    },
+    // tlačítko Domů v panelu karavany (trade.md – Návrat výpravy); server ověří právo a výpravu
+    onTurnCaravanHome: (expeditionId) => {
+      const villageId = viewRef.current?.id;
+      if (!villageId) return Promise.resolve(CONNECTION_FAILED);
+      return runAction(() => turnTripHome({ villageId, expeditionId }));
     },
   };
 

@@ -1422,9 +1422,20 @@ registru, bez ní ze stavu – nosiči + posádky vozů), `goods` (jen výprava 
 kupci bez `toVillageId`; cizí cesta tam null). Jádro: `CaravanOnCell.toVillageId` (nejstarší ves
 nejbližší mapy se zastávkou od mapy karavany včetně – `caravanPlaceAt` vrací `ahead`),
 `TravellerOnCell.back` (noha `…:back`), `homeName` / `toName` doplní `travellersOnPlayerVillage`
-jedním `stampsOfVillages`. Panel jen ikony s čísly, slova v popiscích; bez tlačítek (Domů
-u výpravy vsi zatím není). Testy `lib/__tests__/caravan-panel.test.ts`, e2e
-`e2e/caravan-panel.spec.ts` (odpověď `/api/travellers` podstrčí `page.route`).
+jedním `stampsOfVillages`. Panel jen ikony s čísly, slova v popiscích; cizí karavana bez tlačítek.
+**Tlačítko Domů** (trade.md – Jak je postavené, Návrat výpravy): `CaravanPanel.turnable` – id výpravy
+vsi, která jde ven a dá se otočit (`SceneExpedition.home` `'ready'` z `turnHomeRefusal` ve
+`lib/caravan-view.ts`; u nohy registru jiné mapy podle `expeditionId`, jen vlastní ves a cesta tam);
+otočená (`home` `'turned'`) jde v panelu domů s nákladem `give` bez tlačítka. `TurnHomeButton`
+v `caravan.tsx` (ikona `alarm-return` jako Domů u skupiny výpravy, popis v `Tooltip`, právo `trade`
+– `useRightDenied`, odmítnutí serveru u kurzoru přes `Tooltip.denied`) → `onTurnCaravanHome`
+(`SelectionPanel`, `village-commands.ts`) → server action `turnTripHome` (`app/game/actions/market.ts`,
+vstup `parseTurnTripHomeInput` – `{ villageId, expeditionId }`) → `turnTripHomeForPlayer`
+(`lib/village.ts`, `guardedAction` s akcí `turnTripHome`, právo `trade`) → use-case `turnTripHome`
+(village-trade.md – Výprava na trh, Domů). Testy `lib/__tests__/caravan-panel.test.ts`,
+`caravan-view.test.ts`, e2e `e2e/caravan-panel.spec.ts` (odpověď `/api/travellers` podstrčí
+`page.route`; klik na Domů e2e zatím nemá – nohu vlastní výpravy kreslí scéna vsi, ne registr,
+a háček pro výběr její karavany chybí).
 
 ## Cizí mapa ve scéně (`ForeignWarScene.tsx`, `hooks/use-army.ts`, `lib/war-scene-view.ts`)
 

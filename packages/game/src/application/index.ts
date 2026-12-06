@@ -85,6 +85,7 @@ export * from './renounce';
 export * from './house-spare';
 export * from './shipments';
 export * from './village-mail';
+export * from './turn-trip-home';
 export * from './market';
 export * from './arms-order';
 export * from './slaves';

@@ -2,6 +2,7 @@ import { routeMaps } from '../domain/war/patrol-route';
 import type { GridCell } from '../domain/village/people/world-grid';
 import {
   legMaps,
+  turnLegMaps,
   type TravelKind,
   type TravelLegMap,
   type TravelLegPlan,
@@ -35,6 +36,35 @@ export interface TravelRepository {
   onCell(cell: GridCell, milliDay: number): Promise<TravelLegRecord[]>;
   /** Smaže nohy, které skončily před `beforeMilliDay`; vrací kolik. */
   prune(beforeMilliDay: number): Promise<number>;
+  /**
+   * Výprava se na rozkaz otočila domů v čase `atMilli` (trade.md – Návrat výpravy – tlačítko Domů):
+   * noha `there` se zkrátí a noha `back` nahradí zrcadlem se stejnou posádkou (`turnedLegs`); bez nohy
+   * `there` nic. Opakované otočení v témž čase nic nezmění.
+   */
+  turn(input: TurnLegs): Promise<void>;
+}
+
+/** Otočení nohou výpravy – klíče nohy tam a zpět a čas otočení (tisíciny dne). */
+export interface TurnLegs {
+  there: string;
+  back: string;
+  atMilli: number;
+}
+
+/**
+ * Nohy výpravy otočené v čase `atMilli` (`turnLegMaps`): zkrácená noha tam (null – ještě nezačala,
+ * zmizí) a noha zpět se stejnou posádkou (null – žádná).
+ */
+export function turnedLegs(
+  there: TravelLegRecord,
+  input: TurnLegs,
+): { there: TravelLegRecord | null; back: TravelLegRecord | null } {
+  const maps = turnLegMaps(there.maps, input.atMilli);
+  return {
+    there: maps.there.length > 0 ? { ...structuredClone(there), maps: maps.there } : null,
+    back:
+      maps.back.length > 0 ? { ...structuredClone(there), key: input.back, maps: maps.back } : null,
+  };
 }
 
 /** Začátek nohy – čekání před první mapou, jinak vstup na ni. */

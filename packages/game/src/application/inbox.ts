@@ -101,6 +101,13 @@ export interface VillageInbox {
    * živé vsi ani jiný druh nesmaže. Verzi vsi nemění (stav vsi se nemění). Vrací počet smazaných.
    */
   dropStranded(eventIds: readonly string[]): Promise<number>;
+  /**
+   * Smaže nepoužitou událost `ref` vsi `villageId` – den po `lastDay` uložené vsi (příjezd výpravy,
+   * která se na rozkaz otočila domů – `market-turn`, `application/village-mail.ts`). Verzi vsi nemění:
+   * dopočet čte jen dny do dneška, budoucí událost ještě nečetl. true = smazaná; použitá nebo
+   * chybějící událost zůstane, jak je (false).
+   */
+  withdraw(villageId: string, ref: string): Promise<boolean>;
 }
 
 /**
@@ -115,4 +122,5 @@ export const EMPTY_INBOX: VillageInbox = {
   dropSettledMail: () => Promise.resolve(0),
   strandedResults: () => Promise.resolve([]),
   dropStranded: () => Promise.resolve(0),
+  withdraw: () => Promise.resolve(false),
 };

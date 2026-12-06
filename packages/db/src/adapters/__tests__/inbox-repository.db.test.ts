@@ -101,6 +101,25 @@ describe('VillageInbox (Drizzle)', () => {
     expect(await villages.save(villageId, after.state, after.version)).not.toBeNull();
   });
 
+  it('withdraw smaže jen nepoužitou událost podle ref (den po last_day), verzi nezvedá', async () => {
+    const lastDay = (await villages.find(villageId))!.state.lastDay;
+    await inbox.post(event('future', lastDay + 4));
+    await inbox.post(event('other', lastDay + 4));
+    const version = (await villages.find(villageId))!.version;
+    expect(await inbox.withdraw(villageId, 'future')).toBe(true);
+    expect(await inbox.withdraw(villageId, 'future')).toBe(false);
+    expect((await villages.find(villageId))!.version).toBe(version);
+    expect((await inbox.pending(villageId, lastDay, lastDay + 9)).map((e) => e.body)).toEqual([
+      event('other', lastDay + 4).body,
+    ]);
+    // ves den události spočítala – použitá událost zůstane
+    const record = (await villages.find(villageId))!;
+    await villages.save(villageId, { ...record.state, lastDay: lastDay + 4 }, record.version);
+    expect(await inbox.withdraw(villageId, 'other')).toBe(false);
+    // smazaný ref jde zapsat znovu (pošta ho po pádu zopakuje)
+    expect(await inbox.post(event('future', lastDay + 6))).not.toBeNull();
+  });
+
   it('opakovaný post se stejným ref nic nezdvojí ani nezvedne verzi', async () => {
     expect(await inbox.post(event('a', DAY + 5))).not.toBeNull();
     const version = (await villages.find(villageId))!.version;

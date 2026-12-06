@@ -67,6 +67,7 @@ export async function setup(): Promise<{
       dropSettledMail: () => Promise.resolve(0),
       strandedResults: () => Promise.resolve([]),
       dropStranded: () => Promise.resolve(0),
+      withdraw: () => Promise.resolve(false),
     },
   };
   // adresář rodů: rod `x` vlastní ves `village-x` (cílová ves z podmínek musí patřit pánovi)

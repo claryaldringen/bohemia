@@ -667,6 +667,17 @@ export function parseArmsOrderInput(value: unknown): { good: ArmsGood; amount: n
 }
 
 /**
+ * Vstup tlačítka Domů `{ expeditionId }` (trade.md – Návrat výpravy): id výpravy vsi – celé nezáporné
+ * číslo, jinak null. Zda se výprava otočit dá, určuje jádro.
+ */
+export function parseTurnTripHomeInput(value: unknown): { expeditionId: number } | null {
+  if (!isRecord(value)) return null;
+  const { expeditionId } = value;
+  if (!Number.isInteger(expeditionId) || (expeditionId as number) < 0) return null;
+  return { expeditionId: expeditionId as number };
+}
+
+/**
  * Vstup nabídky otroků `{ count }` (markets.md – Rozhodnutí plánu 5, bod 8): celý nezáporný počet
  * (0 = nic), jinak null. Kdo jde prodat, určuje jádro.
  */

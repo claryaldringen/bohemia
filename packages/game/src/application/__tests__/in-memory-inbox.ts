@@ -82,6 +82,15 @@ export class InMemoryVillageInbox implements VillageInbox {
     );
   }
 
+  withdraw(villageId: string, ref: string): Promise<boolean> {
+    const lastDay = this.villages.records.get(villageId)?.state.lastDay ?? Infinity;
+    return Promise.resolve(
+      this.drop(
+        (e) => e.villageId === villageId && e.day > lastDay && this.refOf.get(e.id) === ref,
+      ) > 0,
+    );
+  }
+
   /** Smaže události, pro které platí `which` – jako řádky v DB: jejich `ref` přestane blokovat zápis. */
   private drop(which: (event: VillageEvent) => boolean): number {
     let dropped = 0;

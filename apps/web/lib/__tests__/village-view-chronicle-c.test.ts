@@ -414,5 +414,12 @@ describe('kronika – výprava na trh (markets.md – Pravidla 2 a 3)', () => {
     expect(returned({ villageName: '', closed: true })).toBe(
       'Výprava se vrátila se vším, co vezla – ves byla zavřená.',
     );
+    // otočená na rozkaz – tlačítko Domů (trade.md – Návrat výpravy)
+    expect(returned({ unsold: { grain: 300 }, turned: true })).toBe(
+      'Výprava na cestě do vsi Lhota se na rozkaz vrátila se vším, co nesla.',
+    );
+    expect(returned({ villageName: '', turned: true })).toBe(
+      'Výprava se na rozkaz vrátila se vším, co nesla.',
+    );
   });
 });

@@ -564,6 +564,26 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
     jako v `market-held`: zaplacené (`coinsPaid`) v `sold.coins`, přijaté (`coinsGot`)
     v `bought.coins`, vrácené mezi neprodaným zbožím (`unsold`) nejsou (`withoutCoins`) – zásoba vsi
     dostane celé `unsold` i s nimi. Výsledek přijde nejdřív v `returnDay`.
+  - **Domů** (trade.md – Jak je postavené, Návrat výpravy – tlačítko Domů; Martin 6. 12. 2026: „U
+    výpravy tvé vsi bude navíc tlačítko Domů.“ – „Ano“; `trade/market-turn.ts`, use-case
+    `application/turn-trip-home.ts`). `turnHomeRefusal(e, day)` – jen výprava na trh (`TURN_NOT_TRIP`
+    – zásilka, výprava k dřívějšímu sousedovi), neotočená (`TURN_HOMEWARD`), ne kovář a partner
+    (`TURN_ERRAND`), otočení ráno `day + 1` před `arriveDay` (`TURN_AT_MARKET`). `turnMarketTripHome(state,
+day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedReturnDay` (po zemi
+    den otočení + dny cesty ven, člunem ⌈dny ven × `backDays` ÷ `travelDays`⌉), `days` a `cost` do
+    návratu a do odchozí schránky `market-turn` { `key`, `returnDay` } na hostitele (den otočení,
+    `ref` `<klíč>:turn`). Vozy, čluny a voli doma v nový `returnDay` (`marketTripsDay`), nosiči jen do
+    něj (`expeditionLaborNeed`). Pošta (`turnTrip` ve `village-mail.ts`): noha tam v registru končí
+    ráno dne otočení, zpět zrcadlo (`TravelRepository.turn` – world.md, Registr cest); nepoužitý
+    příjezd ze schránky hostitele (den po jeho `lastDay`) → domů `marketResult(příjezd, { turned })`
+    na `returnDay` (`returnedMail`, týž `ref` jako výsledek trhu), pak `inbox.withdraw` příjezd smaže
+    (pád mezi tím příště zapíše týž `ref` a smaže). Příjezd ještě v odchozí schránce je před
+    `market-turn` – hostiteli ho zapíše dřív. `applyMarketResult` s `turned`: vše zpět jako
+    nepoužitý příjezd, kronika `market-returned.turned` („Výprava na cestě do vsi … se na rozkaz
+    vrátila se vším, co nesla.“), zakázky (`rememberOrders`) ani rotace cílů správce beze změny.
+    Mýto zaplacené při odjezdu zůstane zaplacené. Scéna: `SceneExpedition.home` (`ready` / `turned`),
+    otočená nese zpátky `give`, okna `homeWindows` do nového `returnDay` jsou zrcadlem cesty ven.
+    Testy `trade/__tests__/market-turn.test.ts`, `application/__tests__/turn-trip-home.test.ts`.
   - **Mor** (plán nákaz 2026-12-04 – Úloha 9; village-contagion.md – Nositelé moru): výprava z vsi
     s morem, která dojde do `PLAGUE.carryDays` od odchodu, má příjezd s `plague` a nakazí hostitele
     (`arrivalBringsPlague` z `joinMarket`); výprava na trhu vsi s morem se nakazí

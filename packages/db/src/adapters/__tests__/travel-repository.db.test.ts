@@ -104,6 +104,31 @@ describe('travel repository', () => {
     expect(await travel.onCell({ x: 0, y: 0 }, 40_000)).toHaveLength(1);
   });
 
+  it('turn – výprava otočená domů: noha tam končí v čase otočení, zpět je její zrcadlo', async () => {
+    const a = leg('market:a:1:there', 10_000);
+    await travel.record([a, leg('market:a:1:back', 30_000)]);
+    const input = { there: 'market:a:1:there', back: 'market:a:1:back', atMilli: 14_000 };
+    await travel.turn(input);
+    await travel.turn(input); // podruhé v témž čase nic nezmění
+    const mid = { x: 1, y: 0 };
+    expect((await travel.onCell(mid, 13_999)).map((l) => l.key)).toEqual(['market:a:1:there']);
+    // od otočení na prostřední mapě jde zpět: 14 000 … 2 × 14 000 − 12 500
+    const [back] = await travel.onCell(mid, 14_000);
+    expect(back).toEqual({
+      ...a,
+      key: 'market:a:1:back',
+      maps: [
+        { cell: mid, enter: 14_000, exit: 15_500 },
+        { cell: { x: 0, y: 0 }, enter: 15_500, exit: 18_000 },
+      ],
+    });
+    // původní noha zpět ani zbytek nohy tam už nejsou
+    expect(await travel.onCell({ x: 2, y: 0 }, 19_000)).toEqual([]);
+    expect(await travel.onCell({ x: 0, y: 0 }, 35_000)).toEqual([]);
+    // bez nohy tam nic
+    await travel.turn({ there: 'nic:there', back: 'nic:back', atMilli: 1 });
+  });
+
   it('noha zanikne s domovskou vsí', async () => {
     await travel.record([leg('market:a:1:back', 10_000)]);
     await db.execute(sql`DELETE FROM village WHERE id = ${villageId}`);

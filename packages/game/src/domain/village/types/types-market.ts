@@ -449,6 +449,11 @@ export interface MarketResult {
    */
   closed?: true;
   /**
+   * Výprava se na rozkaz hráče otočila z cesty (tlačítko Domů – `market-turn`) a vrátila se se vším,
+   * co nesla – nic neprodala ani nekoupila. Chybí – ne.
+   */
+  turned?: true;
+  /**
    * Zakázky, které hostitel při odjezdu výpravy zapsal (markets.md – Rozhodnutí plánu 3, bod 6);
    * chybí = žádné.
    */
@@ -581,7 +586,14 @@ export type MarketMailBody =
    * `ref` `<klíč cesty>:travel`); pošta je zapíše do registru (`recordTravelLegs`) a do schránky
    * cílové vsi nejde.
    */
-  | { kind: 'travel-leg'; plans: TravelLegPlan[] };
+  | { kind: 'travel-leg'; plans: TravelLegPlan[] }
+  /**
+   * Výprava `key` se na rozkaz hráče otočila domů (tlačítko Domů – `turnMarketTripHome`): v odchozí
+   * schránce na hostitele (`day` = den otočení, `ref` `<klíč výpravy>:turn`); pošta vezme nepoužitý
+   * příjezd ze schránky hostitele, domovské vsi zapíše výsledek `turned` na `returnDay` a otočí nohy
+   * v registru cest (`turnTrip` v `application/village-mail.ts`). Do schránky hostitele nejde.
+   */
+  | { kind: 'market-turn'; key: string; returnDay: number };
 
 /**
  * Zpráva v odchozí schránce vsi (`VillageState.outbox`) – do schránky vsi `villageId` na den `day`
@@ -704,6 +716,12 @@ export interface MarketTrip {
    * nejdou do vybavení, ale do hotového kování vsi (`CraftStocks.cartIronKg`). Chybí = žádné.
    */
   cartIronKg?: number;
+  /**
+   * Den, od kterého se výprava na rozkaz hráče vrací domů (tlačítko Domů – trade.md, Jak je
+   * postavené, Návrat výpravy; `turnMarketTripHome`) – `returnDay` je pak den otočení + cesta zpět
+   * stejnou cestou. Chybí = výprava jde, kam ji poslali.
+   */
+  turnedDay?: number;
 }
 
 /**

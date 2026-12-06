@@ -1,5 +1,11 @@
 import type { GridCell } from '../../domain/village/people/world-grid';
-import { legOnCellAt, type TravelLegRecord, type TravelRepository } from '../travel-legs';
+import {
+  legOnCellAt,
+  turnedLegs,
+  type TravelLegRecord,
+  type TravelRepository,
+  type TurnLegs,
+} from '../travel-legs';
 
 /** Registr cest v paměti – první zápis klíče platí, jako v databázi (`travel_leg`). */
 export class InMemoryTravel implements TravelRepository {
@@ -29,5 +35,16 @@ export class InMemoryTravel implements TravelRepository {
       }
     }
     return removed;
+  }
+
+  async turn(input: TurnLegs): Promise<void> {
+    await Promise.resolve();
+    const there = this.legs.get(input.there);
+    if (!there) return;
+    const turned = turnedLegs(there, input);
+    this.legs.delete(input.there);
+    this.legs.delete(input.back);
+    if (turned.there) this.legs.set(input.there, turned.there);
+    if (turned.back) this.legs.set(input.back, turned.back);
   }
 }

@@ -124,6 +124,8 @@ export const ACTION_RIGHTS = {
   forceDevDisaster: 'steward',
   // výprava na trh (markets.md – Pravidla 2) – obchod vsi: právo `trade` (správce ho má)
   sendMarketExpedition: 'trade',
+  // výprava na trh se na rozkaz vrátí domů (trade.md – Návrat výpravy – tlačítko Domů) – obchod vsi
+  turnTripHome: 'trade',
   // objednávka zbroje u cizích kupců (markets.md – Rozhodnutí plánu 4, bod 15) – obchod vsi
   orderArms: 'trade',
   // nabídka otroků na trhu vlastní vsi (markets.md – Rozhodnutí plánu 5, bod 8) – obchod vsi

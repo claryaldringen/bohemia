@@ -1136,7 +1136,8 @@ export function marketTripsDay(state: VillageState, day: number): void {
  * Zavřená domovská ves (plán nákaz 2026-12-04, Rozhodnutí plánu 11): nosiči výpravy
  * (`returningPorters` – `porters` dospělých doma losem), vrácení vlastní lidé i koupení čekají za vsí
  * (`quarantineReturn`). Vrátila-li se výprava od zavřeného hostitele (`result.closed`), má to zápis
- * kroniky (`closed`). Výsledek s morem (`result.plague` – Úloha 9 plánu nákaz) nakazí domácnosti lidí
+ * kroniky (`closed`); výprava otočená domů (`result.turned` – tlačítko Domů) zápis `turned` a zakázky
+ * u hostitele ani rotaci cílů správce nemění. Výsledek s morem (`result.plague` – Úloha 9 plánu nákaz) nakazí domácnosti lidí
  * výpravy – nosičů (`returningPorters`), vrácených a koupených, u kováře jeho domácnost
  * (`tripBringsPlagueHome`, kronika `plague` za návratem); zavřená ves ho nechá za vsí.
  */
@@ -1214,10 +1215,12 @@ export function applyMarketResult(
           trip?.name ?? '',
         )
       : [];
-  if (trip) rememberOrders(state, day, trip, result);
+  // výprava otočená domů (tlačítko Domů – `result.turned`) u hostitele nebyla: zakázky ani rotaci
+  // cílů správce nemění
+  if (trip && !result.turned) rememberOrders(state, day, trip, result);
   // správcova výprava za obilím bez obilí: ves se zapíše, příště jede jinam (Rozhodnutí plánu 3,
   // bod 8 – rotace cílů; platí jen se stejným `nearby.day`)
-  if (trip && expedition?.by === 'steward' && (trip.wants.grain ?? 0) > 0) {
+  if (trip && !result.turned && expedition?.by === 'steward' && (trip.wants.grain ?? 0) > 0) {
     if ((result.bought.grain ?? 0) <= 0) rememberGrainMiss(state, trip.villageId);
   }
   if (trade && trip) trade.expeditions = trade.expeditions.filter((e) => e.market !== trip);
@@ -1241,6 +1244,7 @@ export function applyMarketResult(
       unsold: withoutCoins(result.unsold),
       ...(result.returned ? { returned: true as const } : {}),
       ...(result.closed ? { closed: true as const } : {}),
+      ...(result.turned ? { turned: true as const } : {}),
       ...(expedition?.by ? { by: expedition.by } : {}),
       ...(trip ? { villageId: trip.villageId } : {}),
     },

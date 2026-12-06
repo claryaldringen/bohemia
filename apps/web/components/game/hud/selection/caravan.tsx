@@ -1,13 +1,18 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import type { CaravanPanel } from '@/lib/caravan-panel';
 import { TRADE_GOOD_NAMES } from '@/lib/trade-names';
 import { formatInteger } from '@/lib/village-format';
+import { useRightDenied } from '../rights';
 import { Tooltip } from '../Tooltip';
 
 // Panel karavany (markets.md – Dálkové karavany, Panel karavany; Martin 6. 12. 2026): kdo to je,
 // lidé, vozy, zvířata, co vezou a kam jdou – ikony s čísly, slova jen v popiscích. Cizí karavana je
 // jen přehled bez tlačítek („Proč by u cizí karavany bylo tlačítko útok, když jí nemůžu udílet
-// rozkazy?“).
+// rozkazy?“). U výpravy tvé vsi, která jde ven, tlačítko Domů (trade.md – Jak je postavené, Návrat
+// výpravy; Martin 6. 12. 2026: „U výpravy tvé vsi bude navíc tlačítko Domů.“ – „Ano“).
+
+/** Popisek tlačítka Domů – výprava se otočí a vrátí se se vším, co nese. */
+export const CARAVAN_HOME_LABEL = 'Domů – výprava se otočí a vrátí se se vším, co nese';
 
 /** Ikona portrétu a popisek podle toho, kdo jde. */
 export const CARAVAN_WHO: Record<CaravanPanel['who'], { icon: string; name: string }> = {
@@ -44,7 +49,58 @@ function destination(to: NonNullable<CaravanPanel['to']>): { icon: string; label
   return { icon: '/icons/house/banner.png', label: `Jdou do vsi ${to.name}` };
 }
 
-export function CaravanBody({ details }: { details: CaravanPanel }): ReactElement {
+/**
+ * Tlačítko Domů (ikona jako Domů u skupiny výpravy) – právo `trade`; odmítnutí serveru u kurzoru
+ * v popisku (`Tooltip.denied`), jako u ostatních akcí.
+ */
+function TurnHomeButton({
+  expeditionId,
+  onTurnHome,
+}: {
+  expeditionId: number;
+  onTurnHome: (expeditionId: number) => Promise<string | null>;
+}): ReactElement {
+  const denied = useRightDenied('trade');
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  return (
+    <Tooltip content={CARAVAN_HOME_LABEL} denied={denied ?? refusal} placement="above">
+      <button
+        type="button"
+        data-testid="caravan-home-order"
+        aria-label="Domů"
+        aria-disabled={denied !== null}
+        disabled={busy}
+        className={`hud-icon-button h-9 w-9 ${denied === null ? '' : 'opacity-40'}`}
+        onClick={() => {
+          if (denied !== null || busy) return;
+          setBusy(true);
+          setRefusal(null);
+          void onTurnHome(expeditionId)
+            .then(setRefusal)
+            .finally(() => setBusy(false));
+        }}
+      >
+        <img
+          src="/icons/war/alarm-return.png"
+          alt=""
+          width={64}
+          height={64}
+          className="h-full w-full"
+        />
+      </button>
+    </Tooltip>
+  );
+}
+
+export function CaravanBody({
+  details,
+  onTurnHome,
+}: {
+  details: CaravanPanel;
+  /** Tlačítko Domů – výprava vsi se otočí (server action); vrací důvod odmítnutí, nebo null. */
+  onTurnHome?: ((expeditionId: number) => Promise<string | null>) | undefined;
+}): ReactElement {
   const to = details.to ? destination(details.to) : null;
   return (
     <div data-testid="caravan-panel" className="flex flex-col gap-1 text-sm text-[#f3dfb0]">
@@ -100,6 +156,11 @@ export function CaravanBody({ details }: { details: CaravanPanel }): ReactElemen
             {details.to?.kind === 'village' ? details.to.name : null}
           </span>
         </Tooltip>
+      )}
+      {details.turnable !== undefined && onTurnHome && (
+        <div className="flex items-center gap-2">
+          <TurnHomeButton expeditionId={details.turnable} onTurnHome={onTurnHome} />
+        </div>
       )}
     </div>
   );

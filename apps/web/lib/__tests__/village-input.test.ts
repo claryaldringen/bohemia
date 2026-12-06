@@ -29,6 +29,7 @@ import {
   parseMarketExpeditionInput,
   parseMarketPeopleInput,
   parseSlaveOfferInput,
+  parseTurnTripHomeInput,
 } from '../village-input';
 
 describe('ověření vstupu server actions vsi', () => {
@@ -511,6 +512,18 @@ describe('vstup objednávky zbroje u cizích kupců (plán 4, Úloha 6)', () => 
     expect(parseArmsOrderInput(null)).toBeNull();
     expect(parseArmsOrderInput([ok])).toBeNull();
     expect(parseArmsOrderInput('swords')).toBeNull();
+  });
+});
+
+describe('vstup tlačítka Domů výpravy (trade.md – Návrat výpravy)', () => {
+  it('převede celé nezáporné id výpravy, jinak null', () => {
+    expect(parseTurnTripHomeInput({ villageId: 'v', expeditionId: 7 })).toEqual({
+      expeditionId: 7,
+    });
+    for (const expeditionId of ['7', -1, 1.5, NaN, null, undefined]) {
+      expect(parseTurnTripHomeInput({ villageId: 'v', expeditionId })).toBeNull();
+    }
+    expect(parseTurnTripHomeInput(null)).toBeNull();
   });
 });
 

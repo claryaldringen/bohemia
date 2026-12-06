@@ -65,7 +65,7 @@ export const MAIL_PRUNE_ROWS = 500;
 export interface VillageMailDeps {
   villages: VillageRepository;
   settlements: Pick<SettlementRepository, 'find' | 'holderAt' | 'listActive'>;
-  travel?: Pick<TravelRepository, 'record'>;
+  travel?: Pick<TravelRepository, 'record'> & Partial<Pick<TravelRepository, 'turn'>>;
 }
 
 /**
@@ -394,6 +394,8 @@ export async function deliverVillageMail(
       if (mail.body.kind === 'travel-leg') {
         const target = stamps.find((s) => s.id === mail.villageId);
         if (target) await recordMailLegs(deps, village, target, mail.body.plans);
+      } else if (mail.body.kind === 'market-turn') {
+        if (await turnTrip(deps, villageId, mail, mail.body)) written++;
       } else if (isBroadcast(mail)) {
         recipients ??= await newsRecipients(deps, village);
         written += await broadcastPlagueNews(deps, village, mail, recipients);
@@ -454,6 +456,41 @@ async function recordMailLegs(
     to: settlementCell(to),
     plans,
   });
+}
+
+/**
+ * Výprava `key` vsi `homeId` se na rozkaz otočila domů (`market-turn` – trade.md, Jak je postavené,
+ * Návrat výpravy – tlačítko Domů): noha tam v registru cest končí ráno dne otočení (`mail.day`), noha
+ * zpět je její zrcadlo; nepoužitý příjezd ze schránky hostitele (den po jeho `lastDay` – hostitel ho
+ * ještě nečetl) jde domů jako výsledek `turned` na den návratu (`returnedMail` – týž `ref` jako výsledek
+ * trhu) a teprve pak zmizí ze schránky hostitele (`withdraw`) – pád mezi tím příště zapíše týž `ref`
+ * a příjezd smaže. Příjezd ještě v odchozí schránce domova je v ní před touto zprávou – krok ho
+ * hostiteli zapsal dřív. Bez příjezdu (hostitel zmizel, příjezd použil) nic – výsledek přijde jako
+ * dosud. true = výsledek zapsán.
+ */
+async function turnTrip(
+  deps: VillageMailDeps,
+  homeId: string,
+  mail: VillageMail,
+  { key, returnDay }: { key: string; returnDay: number },
+): Promise<boolean> {
+  await deps.travel?.turn?.({
+    there: `${key}:there`,
+    back: `${key}:back`,
+    atMilli: mail.day * 1000,
+  });
+  const host = await deps.villages.find(mail.villageId);
+  if (!host) return false;
+  const ref = marketArrivalRef(key);
+  const pending = await deps.villages.inbox.pending(host.id, host.state.lastDay, TOTAL_GAME_DAYS);
+  const arrival = pending.find(
+    (e) => e.body.kind === 'market-arrive' && e.body.arrival.key === key,
+  )?.body;
+  if (arrival?.kind !== 'market-arrive') return false;
+  const result = marketResult(arrival.arrival, { turned: true });
+  const written = await post(deps, returnedMail(homeId, returnDay, result));
+  await deps.villages.inbox.withdraw(host.id, ref);
+  return written;
 }
 
 /**

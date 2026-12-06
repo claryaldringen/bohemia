@@ -1060,6 +1060,12 @@ function merchantsArrivedText(
  */
 function marketReturnedText(event: Extract<ChronicleEvent, { kind: 'market-returned' }>): string {
   const exchange = exchangeParts(event.sold, event.bought);
+  // otočená na rozkaz (tlačítko Domů – trade.md, Návrat výpravy) – na trh nedošla
+  if (event.turned) {
+    return event.villageName
+      ? `Výprava na cestě do vsi ${event.villageName} se na rozkaz vrátila se vším, co nesla.`
+      : 'Výprava se na rozkaz vrátila se vším, co nesla.';
+  }
   // hostitel měl zavřeno (disasters.md – Mor, Zavřená ves) – výprava se vrátila od brány
   if (event.closed) {
     return event.villageName

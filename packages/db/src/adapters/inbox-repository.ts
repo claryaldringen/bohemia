@@ -64,7 +64,8 @@ function dayBound(day: number): number {
  * indexu vsi a dne, verzi nezvedá. `settledMail` / `dropSettledMail` čtou a mažou vyřízené příjezdy
  * a výsledky výprav (`SETTLED_MAIL_KINDS`; čtení po indexu vsi a dne, mazání po id) – verzi také nezvedají.
  * `strandedResults` / `dropStranded` čtou a mažou výsledky trhu s lidmi, mincemi nebo zlatem ve schránkách
- * zaniklých vsí (`asleep` nebo sídlo v archivu) – verzi také nezvedají.
+ * zaniklých vsí (`asleep` nebo sídlo v archivu) – verzi také nezvedají. `withdraw` smaže nepoužitou
+ * událost podle `ref` (den po `last_day` vsi – příjezd výpravy otočené domů), verzi nezvedá.
  */
 export function createInboxRepository(db: Database): VillageInbox {
   return {
@@ -98,6 +99,24 @@ export function createInboxRepository(db: Database): VillageInbox {
           .where(eq(village.id, event.villageId));
         return toEvent(inserted);
       });
+    },
+    async withdraw(villageId, ref): Promise<boolean> {
+      // jen nepoužitá událost – den po `last_day` vsi (budoucí den dopočet ještě nečetl), verze se
+      // nemění
+      const deleted = await db
+        .delete(villageInbox)
+        .where(
+          and(
+            eq(villageInbox.villageId, villageId),
+            eq(villageInbox.ref, ref),
+            gt(
+              villageInbox.day,
+              sql`(SELECT coalesce(${village.lastDay}, 0) FROM ${village} WHERE ${village.id} = ${villageId})`,
+            ),
+          ),
+        )
+        .returning({ id: villageInbox.id });
+      return deleted.length > 0;
     },
     async pending(villageId, afterDay, toDay): Promise<VillageEvent[]> {
       const rows = await db

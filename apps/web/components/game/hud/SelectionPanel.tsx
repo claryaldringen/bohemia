@@ -137,6 +137,7 @@ export function SelectionPanel({
   expeditionCommand,
   patrol,
   attack,
+  onTurnCaravanHome,
 }: {
   details: SelectionDetails | null;
   /** Příkaz vybraným lidem – Osedlat, Sesednout, Domů (`useExpeditionOrders`); jinak chybí. */
@@ -146,6 +147,11 @@ export function SelectionPanel({
   patrol?: PatrolPanel | null | undefined;
   /** Zaměřování tlačítkem Útok (`useExpeditionOrders`); jinak null nebo chybí. */
   attack?: AttackAim | null | undefined;
+  /**
+   * Tlačítko Domů v panelu karavany – výprava vsi se otočí domů (trade.md – Návrat výpravy; server
+   * action) – vrací důvod odmítnutí, nebo null.
+   */
+  onTurnCaravanHome?: (expeditionId: number) => Promise<string | null>;
   /** Nalámat do zásoby `m3` kamene v lomu (server action – fortifications.md, Kámen). */
   onOrderQuarrying?: (outcropId: number, m3: number) => Promise<void>;
   /** Opustí díl pole, nebo ho vrátí do osevu (server action – fields.md, Opuštěný díl). */
@@ -231,10 +237,11 @@ export function SelectionPanel({
       </div>
     );
   } else if (details.kind === 'caravan') {
-    // karavana na mapě vsi (markets.md – Dálkové karavany, Panel karavany) – jen přehled
+    // karavana na mapě vsi (markets.md – Dálkové karavany, Panel karavany) – přehled, u výpravy
+    // vsi, která jde ven, tlačítko Domů (trade.md – Návrat výpravy)
     const who = CARAVAN_WHO[details.who];
     portrait = <Portrait icon={who.icon} name={who.name} dir="resources" />;
-    body = <CaravanBody details={details} />;
+    body = <CaravanBody details={details} onTurnHome={onTurnCaravanHome} />;
   } else if (details.kind === 'person') {
     portrait = (
       <PersonPortrait

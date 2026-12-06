@@ -724,7 +724,11 @@ cíl)`, zpět pozpátku, okna `travelWindows(plan.startMilli, plan.leg)`; nesed�
   `returnLegPlan({ …, homeDay })` – noha zpět končící na začátku dne návratu (Návrh Clauda 3).
 - **Port** (`application/travel-legs.ts`) – `TravelLegRecord` { `key`, `kind`, `homeVillageId`,
   `expeditionId?`, `maps`, `party` }; `TravelRepository` { `record` (podle klíče jednou – první
-  zápis platí), `onCell(cell, milliDay)`, `prune(beforeMilliDay)` (smaže nohy s koncem dřív) }.
+  zápis platí), `onCell(cell, milliDay)`, `prune(beforeMilliDay)` (smaže nohy s koncem dřív),
+  `turn({ there, back, atMilli })` – výprava otočená domů (village-trade.md – Výprava na trh, Domů):
+  noha tam zkrácená a noha zpět nahrazená zrcadlem se stejnou posádkou (`turnedLegs` – doména
+  `turnLegMaps`: zpět každá mapa stejně dlouho pozpátku, konec `2 × atMilli − začátek`; noha, která
+  ještě nezačala, zmizí) }.
   `legOnCellAt(record, cell, t)` – okno mapy od `waitFrom` (čekání na kraji), jinak `enter`, do
   `exit` (konec ne); `legStartMilli`, `legEndMilli`. `recordTravelLegs(deps, { homeVillageId,
 from, to, plans })` – trasa `routeMaps(from, to)` (`travelLegRecord`), bez `deps.travel` nic.

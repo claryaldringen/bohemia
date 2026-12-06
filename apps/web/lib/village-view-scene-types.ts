@@ -954,6 +954,12 @@ export interface SceneExpedition {
    * Panel karavany). Chybí – neví se (nákup u souseda, kování, ukázky).
    */
   goods?: { out: TradeGoods; back: TradeGoods };
+  /**
+   * Tlačítko Domů (trade.md – Jak je postavené, Návrat výpravy): `ready` – výprava na trh jde ven
+   * a dá se otočit (`turnHomeRefusal`), `turned` – na rozkaz se vrací se vším, co nesla. Chybí – ani
+   * jedno.
+   */
+  home?: 'ready' | 'turned';
 }
 
 /** Okno cesty po domovské mapě v tisícinách herního dne (den × 1000 + tisíciny) – od a do. */

@@ -15,6 +15,7 @@ import {
   purchaseRoute,
   newcomerProfiles,
   purchaseLine,
+  turnHomeRefusal,
   villageCrossingMilliDays,
   villageTravelFacts,
   type CraftPurchase,
@@ -117,6 +118,10 @@ function marketCaravan(
   state: VillageState,
   e: TradeExpedition & { market: MarketTrip },
 ): SceneExpedition {
+  // otočená domů (tlačítko Domů – trade.md, Návrat výpravy) nese zpátky vše, co nesla tam; okna
+  // `homeWindows` do nového `returnDay` jsou zrcadlem cesty ven
+  const turned = e.market.turnedDay !== undefined;
+  const backGoods = turned ? e.give : e.get;
   return {
     id: e.id,
     trailId: null,
@@ -128,13 +133,18 @@ function marketCaravan(
     leaving: [],
     coming: [],
     carriesOut: !byBoat(e) && carries(e.give),
-    carriesBack: false,
+    carriesBack: turned && !byBoat(e) && carries(e.give),
     ...(Object.keys(e.give).some(isCattleGood)
-      ? { cattle: { out: herdOf(e.give), back: herdOf({}) } }
+      ? { cattle: { out: herdOf(e.give), back: herdOf(turned ? e.give : {}) } }
       : {}),
     ...homeWindows(e.startedDay, e.market.returnDay, homeMilliOf(state, e)),
     trip: { kind: 'trade', to: e.market.name },
-    goods: { out: { ...e.give }, back: { ...e.get } },
+    goods: { out: { ...e.give }, back: { ...backGoods } },
+    ...(turned
+      ? { home: 'turned' as const }
+      : turnHomeRefusal(e, state.lastDay) === null
+        ? { home: 'ready' as const }
+        : {}),
   };
 }
 

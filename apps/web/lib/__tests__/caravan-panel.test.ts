@@ -113,3 +113,50 @@ describe('caravanPanel', () => {
     expect(caravanPanel(ownCaravanKey(8), [], 'v1', [expedition])).toBeNull();
   });
 });
+
+describe('caravanPanel – tlačítko Domů (trade.md – Návrat výpravy)', () => {
+  const ready: SceneExpedition = { ...expedition, home: 'ready' };
+
+  it('výprava vsi, která jde ven – Domů s id výpravy; cestou zpět ne', () => {
+    expect(caravanPanel(ownCaravanKey(7), [], 'v1', [ready])?.turnable).toBe(7);
+    const back: TravellerOnCell = {
+      ...base,
+      key: 'market:v1:7:back',
+      kind: 'market',
+      homeVillageId: 'v1',
+      expeditionId: 7,
+      back: true,
+    };
+    expect(caravanPanel(ownCaravanKey(7), [back], 'v1', [ready])?.turnable).toBeUndefined();
+    expect(caravanPanel(ownCaravanKey(7), [], 'v1', [expedition])?.turnable).toBeUndefined();
+  });
+
+  it('otočená výprava jde domů se vším, co nesla, bez tlačítka', () => {
+    const turned: SceneExpedition = {
+      ...expedition,
+      home: 'turned',
+      goods: { out: { grain: 120 }, back: { grain: 120 } },
+    };
+    expect(caravanPanel(ownCaravanKey(7), [], 'v1', [turned])).toMatchObject({
+      to: { kind: 'home' },
+      goods: [{ good: 'grain', amount: 120 }],
+    });
+    expect(caravanPanel(ownCaravanKey(7), [], 'v1', [turned])?.turnable).toBeUndefined();
+  });
+
+  it('noha registru vlastní výpravy na jiné mapě – Domů jen u vlastní vsi a cestou ven', () => {
+    const there: TravellerOnCell = {
+      ...base,
+      key: 'market:v1:7:there',
+      kind: 'market',
+      homeVillageId: 'v1',
+      expeditionId: 7,
+      party: { people: 3, carts: 1, cattle: 0, horses: 0 },
+    };
+    expect(caravanPanel(there.key, [there], 'v1', [ready])?.turnable).toBe(7);
+    expect(caravanPanel(there.key, [there], 'v2', [ready])?.turnable).toBeUndefined();
+    expect(caravanPanel(there.key, [there], 'v1', [expedition])?.turnable).toBeUndefined();
+    const turned: SceneExpedition = { ...expedition, home: 'turned' };
+    expect(caravanPanel(there.key, [there], 'v1', [turned])?.to).toEqual({ kind: 'home' });
+  });
+});

@@ -6,6 +6,7 @@ import {
   offerSlavesForPlayer,
   orderArmsForPlayer,
   sendMarketExpeditionForPlayer,
+  turnTripHomeForPlayer,
   type VillageActionResult,
 } from '@/lib/village';
 import {
@@ -13,6 +14,7 @@ import {
   parseMarketExpeditionInput,
   parseMarketPeopleInput,
   parseSlaveOfferInput,
+  parseTurnTripHomeInput,
   villageIdOf,
 } from '@/lib/village-input';
 import type { MarketTripPeople, MarketVillage } from '@bohemia/game';
@@ -51,6 +53,18 @@ export async function getMarketPeople(
 export async function sendMarketExpedition(input: unknown): Promise<VillageActionResult> {
   return villageAction(input, parseMarketExpeditionInput, async (id, villageId, parsed) => {
     const result = await sendMarketExpeditionForPlayer(id, villageId, parsed);
+    return 'refused' in result ? { error: result.refused } : result;
+  });
+}
+
+/**
+ * Výprava vsi se na rozkaz vrátí domů – tlačítko Domů v panelu karavany (trade.md – Jak je
+ * postavené, Návrat výpravy): `{ villageId, expeditionId }`. Povede se – pohled na ves; odmítnutí
+ * use-case jde jako chyba s důvodem.
+ */
+export async function turnTripHome(input: unknown): Promise<VillageActionResult> {
+  return villageAction(input, parseTurnTripHomeInput, async (id, villageId, parsed) => {
+    const result = await turnTripHomeForPlayer(id, villageId, parsed);
     return 'refused' in result ? { error: result.refused } : result;
   });
 }

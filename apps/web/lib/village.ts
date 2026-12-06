@@ -29,6 +29,7 @@ import {
   marketOverview,
   marketTripPeople,
   sendMarketExpedition,
+  turnTripHome,
   orderArms,
   offerSlaves,
   type ArmsGood,
@@ -1068,6 +1069,28 @@ export async function sendMarketExpeditionForPlayer(
       targetVillageId: input.targetVillageId,
       order: input.order,
       today: ctx.day,
+    }),
+  );
+  if (!done.ok) return done.result;
+  return done.value.ok ? viewOf(done.ctx) : { refused: done.value.reason };
+}
+
+/**
+ * Hráč otočí výpravu vsi domů (trade.md – Jak je postavené, Návrat výpravy – tlačítko Domů;
+ * `turnTripHome`) pod zámkem hráče, právo `trade`. Povede se – pohled na ves; jinak důvod use-case
+ * (`refused`).
+ */
+export async function turnTripHomeForPlayer(
+  playerId: string,
+  villageId: string,
+  input: { expeditionId: number },
+): Promise<VillageActionResult | { refused: string }> {
+  const done = await guardedAction(playerId, villageId, 'turnTripHome', (ctx) =>
+    turnTripHome(gameDeps(), {
+      villageId: ctx.villageId,
+      expeditionId: input.expeditionId,
+      today: ctx.day,
+      landscape: ctx.landscape,
     }),
   );
   if (!done.ok) return done.result;

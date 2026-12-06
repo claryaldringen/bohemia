@@ -561,7 +561,9 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'toll-paid':
       return tollPaid(state, day, body.coins, body.at);
     case 'travel-leg':
-      // nohy cesty jdou do registru cest (`deliverVillageMail`), do schránky je pošta nezapíše
+    case 'market-turn':
+      // nohy cesty jdou do registru cest a otočení výpravy vyřídí pošta (`deliverVillageMail`), do
+      // schránky je nezapíše
       return [];
     case 'toll-spent':
       return tollSpent(state, body.coins);

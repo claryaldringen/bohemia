@@ -315,14 +315,22 @@ function turnAway(state: VillageState, day: number, arrival: MarketArrival): voi
  * neprodaní a koupení, lidé – neprodaní vlastní (`people`) a koupení (`newcomers`), zaplacené
  * a přijaté mince (`coinsPaid`, `coinsGot` – Rozhodnutí plánu 4, bod 9; jen kladné). Nepoužitý
  * příjezd: nic neprodal ani nekoupil, domů jde vše, co vezl, i lidé. Obojí nese nepoužitou kapacitu
- * šperkaře (`jewelleryG`, jen kladnou – gold.md, Rozhodnutí plánu 6, bod 6), i výsledek `returned`.
- * Kopie.
+ * šperkaře (`jewelleryG`, jen kladnou – gold.md, Rozhodnutí plánu 6, bod 6), i výsledek `returned`
+ * a výsledek výpravy otočené domů (`turned` – tlačítko Domů). Kopie.
  */
 export function marketResult(
   from: MarketVisitor | MarketArrival,
   extra: Pick<
     MarketResult,
-    'report' | 'prices' | 'level' | 'returned' | 'closed' | 'ordered' | 'origin' | 'plague'
+    | 'report'
+    | 'prices'
+    | 'level'
+    | 'returned'
+    | 'closed'
+    | 'turned'
+    | 'ordered'
+    | 'origin'
+    | 'plague'
   > = {},
 ): MarketResult {
   const visitor = 'order' in from ? from : null;

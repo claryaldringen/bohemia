@@ -120,8 +120,24 @@ Návrh Clauda (18. 10. 2026) – detaily, které návrh výš nechal otevřené:
 
 - **Návrat výpravy – tlačítko Domů** (návrh Clauda 6. 12. 2026 k panelu karavany, [obchod](markets.md)
   – Dálkové karavany, Panel karavany; Martin 6. 12. 2026: „U výpravy tvé vsi bude navíc tlačítko
-  Domů.“ – „Ano“; **zatím není**): výprava vlastní vsi, která jde ven, se na tlačítko otočí a vrátí
+  Domů.“ – „Ano“): výprava vlastní vsi, která jde ven, se na tlačítko otočí a vrátí
   se se vším, co nese – nic neprodá ani nekoupí. Výprava, která už jde zpátky, tlačítko nemá.
+  Podrobnosti (návrh Clauda 6. 12. 2026):
+  - Otočí se ráno dne po kliknutí (jako odchod výpravy) a domů jde stejnou cestou: **den návratu =
+    den otočení + tolik dní, kolik šla ven**; člunem zpět poměrem dní cesty tam a zpět (proti proudu
+    déle). Příklad: výprava odešla 1. 6. a hráč ji otočí 2. 6. – otočí se 3. 6. a doma je 5. 6.
+  - V den návratu je ves zase má: lidé pracují doma, vozy, čluny a voli jsou ve vsi, zboží, koně,
+    vozy na prodej i lidé jdou zpátky do vsi. Kronika: „Výprava na cestě do vsi … se na rozkaz vrátila
+    se vším, co nesla.“
+  - Tlačítko jen u výpravy na trh, která k hostiteli ještě nedošla (ani nedojde dřív, než se
+    otočí) – hráčova, správcova i výprava vesničanů. **Kovář** (jde kovat koně jiné vsi) a **partner**
+    (jde za hledajícím do jiné vsi) jdou na žádost jiné vsi – tlačítko nemají. Hostitel o otočené
+    výpravě nic neví (příjezd se zruší).
+  - **Zakázky:** zakázka se zapisuje a platí až na trhu u hostitele, předem se nic neplatí – otočená
+    výprava zakázku nemění (otevřená i hotová zůstane, jak byla, a vyprší jako dosud). **Mýto**
+    zaplacené při odchodu (tam i zpět) zůstane zaplacené.
+  - **Zásilka do vsi jiného hráče** (dávky pánovi, zboží jiné vsi) tlačítko zatím nemá – otázka pro
+    Martina.
 
 - **Kdo je dvorec:** `VillageState.manorId` (id obydlí = domácnosti). Nová ves – první zemnice
   zakladatelů (`foundVillage`); starší ves – nejstarší obydlí (den dostavění, při shodě nižší

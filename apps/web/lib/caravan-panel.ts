@@ -32,6 +32,12 @@ export interface CaravanPanel {
   goods: { good: TradeGood; amount: number }[];
   /** Kam jdou; null – neví se (cizí cesta tam – registr cíl nenese). */
   to: CaravanDestination | null;
+  /**
+   * Tlačítko Domů (trade.md – Jak je postavené, Návrat výpravy; Martin 6. 12. 2026: „U výpravy tvé
+   * vsi bude navíc tlačítko Domů.“): id výpravy vsi, která jde ven a dá se otočit; chybí – tlačítko
+   * není (cizí karavana, cesta zpět, výprava, která se otočit nedá).
+   */
+  turnable?: number;
 }
 
 /** Zboží s kladným množstvím v pořadí klíčů. */
@@ -50,7 +56,7 @@ function ownPanel(
   const leg = travellers.find(
     (t) => t.expeditionId !== undefined && t.expeditionId === e.id && t.homeVillageId === villageId,
   );
-  const back = leg?.back === true;
+  const back = leg?.back === true || e.home === 'turned';
   const herd = e.cattle ? (back ? e.cattle.back : e.cattle.out) : { cows: 0, oxen: 0 };
   return {
     who: 'own',
@@ -60,6 +66,7 @@ function ownPanel(
     animals: leg?.party ? leg.party.cattle + leg.party.horses : herd.cows + herd.oxen,
     goods: goodsOf(back ? e.goods?.back : e.goods?.out),
     to: back ? { kind: 'home' } : e.trip ? { kind: 'village', name: e.trip.to } : null,
+    ...(!back && e.home === 'ready' && typeof e.id === 'number' ? { turnable: e.id } : {}),
   };
 }
 
@@ -95,6 +102,9 @@ export function caravanPanel(
   }
   const party = t.party ?? { people: 0, carts: 0, cattle: 0, horses: 0 };
   const mine = t.homeVillageId !== undefined && t.homeVillageId === villageId;
+  // výprava vsi scény na jiné mapě – Domů jako u karavany na domovské mapě
+  const trip = mine ? expeditions.find((e) => e.id === t.expeditionId) : undefined;
+  const back = t.back === true || trip?.home === 'turned';
   return {
     who: mine ? 'own' : 'other',
     home: mine ? null : (t.homeName ?? null),
@@ -102,6 +112,9 @@ export function caravanPanel(
     carts: party.carts,
     animals: party.cattle + party.horses,
     goods: [],
-    to: t.back === true ? { kind: 'home' } : null,
+    to: back ? { kind: 'home' } : null,
+    ...(!back && trip?.home === 'ready' && typeof trip.id === 'number'
+      ? { turnable: trip.id }
+      : {}),
   };
 }
