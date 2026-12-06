@@ -284,6 +284,7 @@ describe('declareHuntInVillage – vyhlášení lovu (plán 2026-11-22-hunting, 
     expect((await villageOf(w)).people.find((p) => p.id === 12)?.away).toEqual({
       kind: 'journey',
       refId: 'jny-1',
+      fed: true,
     });
     // „Jdi sem“ po mapě vsi projde
     expect(await send(go)).toEqual({ ok: true, journeyId: 'jny-1' });

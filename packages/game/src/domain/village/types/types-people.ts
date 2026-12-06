@@ -220,6 +220,12 @@ export interface PersonAway {
    * do odvolání).
    */
   atHostUntil?: number;
+  /**
+   * Výprava (`kind: 'journey'`; groups.md – body 21–23; plán 2026-12-06-groups – Úloha B1): člověk si
+   * vzal jídlo na cestu ze zásob vsi a jí ho na cestě (`JourneyMember.foodKg`) – doma nejí po celou
+   * výpravu (`foodNeedPerDay`). Chybí (výprava vyslaná dřív) – jí doma jako dřív.
+   */
+  fed?: true;
 }
 
 /** Odkaz na osobu napříč vsemi: ves a číslo osoby v jejím stavu (stejný tvar jako u rodů). */

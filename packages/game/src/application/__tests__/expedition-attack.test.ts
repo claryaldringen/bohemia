@@ -277,6 +277,7 @@ describe('musterExpedition – Útok člověka doma', () => {
     expect(lhota.people.find((p) => p.id === 10)!.away).toEqual({
       kind: 'journey',
       refId: 'jny-1',
+      fed: true,
     });
   });
 });

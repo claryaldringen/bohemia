@@ -90,21 +90,32 @@ export function hidesInForest(person: Pick<Person, 'away'>): boolean {
  * zásoby), kováře u koní jiné vsi (`craft` – jako nosiči výpravy na trh, návrh Clauda; markets.md –
  * Rozhodnutí plánu 3, bod 9), lidí za zavřenou vsí (`quarantine` – plán nákaz 2026-12-04,
  * Rozhodnutí plánu 11) a lidí na robotě, ve službě a na ochraně ve dnech cesty (`onTheRoad`), ti
- * jedí ze zásob vsi.
+ * jedí ze zásob vsi. Člověk výpravy, který si vzal jídlo na cestu (`away.fed` – groups.md, body
+ * 21–23), jí na cestě – doma 0.
  */
 export function foodNeedPerDay(person: Person, day: number): number {
-  const kind = person.away?.kind;
+  const away = person.away;
+  const kind = away?.kind;
   if (
     isAway(person, day) &&
     !hidesInForest(person) &&
     !onTheRoad(person, day) &&
-    kind !== 'journey' &&
+    (kind !== 'journey' || away?.fed === true) &&
     kind !== 'craft' &&
     kind !== 'quarantine'
   ) {
     return 0;
   }
   return FOOD_NEED_KG_PER_YEAR[ageGroup(person, day)] / FOOD_DAYS_PER_YEAR;
+}
+
+/**
+ * Potřeba jídla na den v kg podle dne narození (věková skupina); bez dne narození dospělý – host
+ * (`guestFoodNeed`) a člověk výpravy na cestě (`JourneyMember.bornDay`; groups.md – body 21–23).
+ */
+export function foodNeedOf(bornDay: number | undefined, day: number): number {
+  const group = bornDay === undefined ? 'adult' : ageGroupOf(bornDay, day);
+  return FOOD_NEED_KG_PER_YEAR[group] / FOOD_DAYS_PER_YEAR;
 }
 
 /**
@@ -121,8 +132,7 @@ function onTheRoad(person: Pick<Person, 'away'>, day: number): boolean {
 
 /** Potřeba jídla hosta na den v kg (jí ze zásob hostitele): podle věku, bez `bornDay` dospělý. */
 export function guestFoodNeed(guest: Pick<Guest, 'bornDay'>, day: number): number {
-  const group = guest.bornDay === undefined ? 'adult' : ageGroupOf(guest.bornDay, day);
-  return FOOD_NEED_KG_PER_YEAR[group] / FOOD_DAYS_PER_YEAR;
+  return foodNeedOf(guest.bornDay, day);
 }
 
 /**

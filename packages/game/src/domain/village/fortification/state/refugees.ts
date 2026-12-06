@@ -172,13 +172,20 @@ function refugeesOf(state: VillageState, refId: string): Person[] {
  * doplní. Tažení tak v den odchodu odečte, co skupina odnesla (`withoutTaken` – Úloha 8).
  */
 export function takeGrain(state: VillageState, kg: number): void {
-  let sealed = 0;
-  for (const pit of state.grainPits ?? []) if (pit.state === 'sealed') sealed += pit.grainKg;
-  const free = Math.max(0, state.storesKg - Math.max(0, state.reservedSeedKg ?? 0) - sealed);
-  const taken = Math.min(Math.max(0, kg), free);
+  const taken = Math.min(Math.max(0, kg), freeGrainKg(state));
   if (taken <= 0) return;
   state.storesKg -= taken;
   drawGrainPits(state);
+}
+
+/**
+ * Volné obilí vsi (kg) – zásoby bez osiva (`reservedSeedKg`) a zapečetěných jam; to smí odnést
+ * uprchlíci (`takeGrain`) i skupina na cestu (groups.md – bod 21: „Ať ves dá co má“).
+ */
+export function freeGrainKg(state: VillageState): number {
+  let sealed = 0;
+  for (const pit of state.grainPits ?? []) if (pit.state === 'sealed') sealed += pit.grainKg;
+  return Math.max(0, state.storesKg - Math.max(0, state.reservedSeedKg ?? 0) - sealed);
 }
 
 /** Odebere sehnané kusy (mutuje) – napřed dospělé, pak mláďata (nejvýš co ves má). */

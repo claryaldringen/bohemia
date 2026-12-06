@@ -239,6 +239,11 @@ type SelectionKinds =
       people: { id: number; portrait: PersonPortraitIcon; role: string }[];
       /** Součet síly do meče (ženy a děti 0; jezdec na koni se svým koněm víc). */
       strength: number;
+      /**
+       * Na kolik dní mají jídlo skupiny vybraných lidí (nejméně – `PartyView.foodDays`; groups.md,
+       * body 21–23); null – nikdo z nich jídlo nenese (lidé doma, výprava vyslaná dřív).
+       */
+      foodDays: number | null;
       /** Co o nich ví tlačítka Osedlat, Sesednout a Domů (`expeditionButtons`). */
       states: ExpeditionPersonState[];
     }
@@ -1703,8 +1708,11 @@ function peopleDetails(
   const people: { id: number; portrait: PersonPortraitIcon; role: string }[] = [];
   const states: ExpeditionPersonState[] = [];
   let strength = 0;
+  let foodDays: number | null = null;
   for (const id of ids) {
     const person = persons.find((p) => p.id === id);
+    const days = parties.find((p) => p.people.some((m) => m.personId === id))?.foodDays;
+    if (days !== undefined) foodDays = foodDays === null ? days : Math.min(foodDays, days);
     if (person)
       people.push({ id, portrait: personPortrait(person), role: ROLE_NAMES[person.role] });
     const member = parties.flatMap((p) => p.people).find((m) => m.personId === id);
@@ -1713,7 +1721,7 @@ function peopleDetails(
     if (state) states.push(state);
   }
   if (people.length === 0) return null;
-  return { kind: 'people', people, strength, states };
+  return { kind: 'people', people, strength, foodDays, states };
 }
 
 /**

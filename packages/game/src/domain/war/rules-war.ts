@@ -264,6 +264,19 @@ export const JOURNEY = {
 } as const;
 
 /**
+ * Čísla skupiny lidí na mapě (docs/design/groups.md). Změna čísla = i text v návrhu. Denní potřeba
+ * jídla je potřeba věkové skupiny vsi (`FOOD_NEED_KG_PER_YEAR`), nosnost `WAR.carryKg.man`,
+ * dezerce z hladu `WAR.hungerDesertPerDay`.
+ */
+export const GROUP = {
+  /**
+   * groups.md – bod 23 (mění body 4 a 10): jídlo s sebou na tolik dní cesty – Martin 6. 12. 2026:
+   * „sniž ten limit na 10 dní. To stačí na projití dvou map s vesnicemi“.
+   */
+  foodDays: 10,
+} as const;
+
+/**
  * Čísla hlídek na cestách (docs/design/patrols.md; plán 2026-12-05-patrols – Global Constraints,
  * návrh Clauda). Změna čísla = i text v návrhu. Dohled hlídky bere z `WAR.sight` (jako vojsko).
  */

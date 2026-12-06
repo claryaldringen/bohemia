@@ -31,6 +31,17 @@ describe('nepřítomnost journey', () => {
     expect(foodNeedPerDay(home, START)).toBe(before);
   });
 
+  it('s jídlem na cestu (`fed` – groups.md, body 21–23) doma nejí; bez `fed` (starší výprava) jí doma', () => {
+    const s = village();
+    const fed = s.people.find((p) => p.id === 10)!;
+    const old = s.people.find((p) => p.id === 12)!;
+    const need = foodNeedPerDay(old, START);
+    sendAway(s, START, [10], { kind: 'journey', refId: 'j1', fed: true });
+    sendAway(s, START, [12], { kind: 'journey', refId: 'j1' });
+    expect(foodNeedPerDay(fed, START)).toBe(0);
+    expect(foodNeedPerDay(old, START)).toBe(need);
+  });
+
   it('na rozdíl od tažení (jí jinde)', () => {
     const s = village();
     sendAway(s, START, [12], { kind: 'campaign', refId: 'c1' });

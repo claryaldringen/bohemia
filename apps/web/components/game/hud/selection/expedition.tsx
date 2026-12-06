@@ -9,7 +9,7 @@ import { Tooltip } from '../Tooltip';
 
 /**
  * Panel víc vybraných lidí (expeditions.md – Co hráč vidí): řada portrétů (klik vybere jen toho
- * člověka), meč se součtem síly a tlačítka Osedlat, Sesednout a Domů; stojí-li jejich skupina,
+ * člověka), meč se součtem síly, obilí s počtem dní jídla (groups.md – body 21–23) a tlačítka Osedlat, Sesednout a Domů; stojí-li jejich skupina,
  * vedle Domů rozcestník Stráž (patrols.md – Rozhraní hlídky). Jako v 0 A.D. – ikony, slova jen
  * v popiscích.
  */
@@ -61,6 +61,14 @@ export function GroupBody({
             </span>
           </span>
         </Tooltip>
+        {details.foodDays !== null && (
+          <Tooltip content="Jídlo na cestu – dny">
+            <span className="flex items-center gap-1" tabIndex={0}>
+              <img src="/icons/resources/food.png" alt="" width={20} height={20} />
+              <span data-testid="selection-people-food">{formatInteger(details.foodDays)}</span>
+            </span>
+          </Tooltip>
+        )}
         {expeditionCommand && (
           <ExpeditionButtons
             people={details.states}

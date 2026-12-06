@@ -73,9 +73,9 @@ intents, world)` → `JourneyStep { state, villageEvents, notices, knowledge?, w
   příkazy taktu (`commandOf`, `applyCommand`), konec čekání skupin, pohyb `moveGroups`. Chybí-li mapa nebo ves (`MissingData`;
   mapy potřebné hned hlídá `missingMaps`), výsledek je stav na konci posledního celého taktu
   a `waiting`.
-- **Denní krok** – `homeDay` jen kontroluje lidi doma: žádné jídlo, mráz ani dezerce (lidé jedí dál
-  ze zásob své vsi). Domovská ves `world.villageAt(home, den)`: člověk, který v jejím stavu není
-  (zemřel – stáří, hlad), je `fallen`. Ztráty (`afterLosses`): hlouček bez živých zmizí i s padlými
+- **Denní krok** – `homeDay` kontroluje lidi doma a krmí je na cestě (mráz ani dezerce z mrazu ne).
+  Domovská ves `world.villageAt(home, den)`: člověk, který v jejím stavu není
+  (zemřel – stáří, hlad), je `fallen`; pak jídlo na cestě `roadFoodDay` (Jídlo skupiny níž). Ztráty (`afterLosses`): hlouček bez živých zmizí i s padlými
   (bez událostí; znalost jeho mapy jde rodu), skupina bez hloučků zmizí, skupina s padlým vojvodou
   stojí či jde dál a hráč ji řídí (groups.md – bod 7, Rozhodnutí plánu 12), výprava bez skupin `done`
   (boje skupin, které ještě běží, skončí – `abandonFights`).
@@ -1588,3 +1588,34 @@ attackerHouseId, nowMs)` (`FightDeliveryDeps` – `journeys`, `war`), sdílené 
   `application/__tests__/step-journeys-fight.test.ts` (druhý útočník jiného rodu
   ve workeru – válka, `engaged` se stranou, ztráty), `expedition-attack.test.ts` (cíl v boji
   projde); web `journey-scene.test.ts` (host vlastního boje se nekreslí).
+
+## Jídlo skupiny (plán 2026-12-06-groups – Úloha B1 – `domain/war/journey-food.ts`)
+
+Pravidla: groups.md – body 4, 10, 21–23 a Rozhodnutí plánu 16. Čísla `GROUP.foodDays` (10)
+v `rules-war.ts`, denní potřeba `foodNeedOf` (`people.ts` – `FOOD_NEED_KG_PER_YEAR` podle věku, bez
+dne narození dospělý), nosnost `WAR.carryKg.man`, dezerce `WAR.hungerDesertPerDay`.
+
+- **Odchod** – `musterExpedition` (`carryOut`) pod zámkem vsi: `takeTravelFood(state, ids, den)`
+  (mutuje) dá každému rekrutovi `travelFoodKg(bornDay, den)` z volného obilí (`freeGrainKg` –
+  `refugees.ts`, bez osiva a zapečetěných jam; nestačí-li, každému stejný díl); rekrut nese
+  `JourneyRecruit.foodKg` → `JourneyMember.foodKg` (`recruitMember`), ve vsi má `away.fed` –
+  `foodNeedPerDay` ho doma nepočítá. Nepovede-li se výpravu založit (`release`), jídlo jde zpět.
+- **Den na cestě** – `roadFoodDay(s, village, out)` z `homeDay`: `refillAtHome` (hloučky na mapě
+  domovské vsi si doplní na `travelFoodKg` z volného obilí vsi téhož dne, ves dostane
+  `journey-food` s kladným `kg` na další den), `eatOnRoad` (každý živý se zásobou sní denní
+  potřebu; komu nestačila, je hladový), `hungerDeserters` (hladoví kromě vojvody; ne v dezertérské
+  skupině, v boji – `fights[].parties`, `engaged`, `joining` – ani na lovu; los
+  `deriveSeed(seed, 'hunger:<den>:<id osoby>')`) a `desert` (dezertéři hloučku v novém hloučku
+  a nové skupině `deserter`, `turnHome`). Člen bez `foodKg` (výprava vyslaná dřív) jí doma.
+- **Dezertéři** – `JourneyParty.deserter`: `chosenMembers` je pro příkazy hráče vynechá,
+  `controllable` (`journey-view.ts`) je false; domů dojdou jako každý hlouček (`finishGroup`).
+- **Návrat** – `finishGroup` volá `bringFoodHome`: zbytek jídla živých jde do vsi jako
+  `journey-food` se záporným `kg` (`inbox.ts` – kladné `takeGrain`, záporné do `storesKg`).
+- **Pohled** – `foodDaysLeft(members, den)` → `PartyView.foodDays` (celé dny, nejméně ze živých se
+  zásobou; chybí – nikdo nenese); web `peopleDetails` → `foodDays` panelu skupiny (obilí s číslem
+  v `GroupBody`).
+- **Úloha B1b (doplnění po cestě)** – doplnění ve vsích vlastního rodu a ve vsích pána a vazalů
+  s dohodou ze zásoby nad pojistku (bod 22) rozšíří `refillAtHome` o další vsi na mapě hloučku.
+- **Testy** – `journey-food.test.ts` (odběr, den cesty, dezerce, doplnění doma, návrat, vcelku =
+  po kouscích), `journey-away.test.ts` (`fed`), `inbox.test.ts` (`journey-food`),
+  `expedition.test.ts` (odběr plná a poloprázdná sýpka, pád `create`).

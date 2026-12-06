@@ -84,6 +84,13 @@ export interface JourneyMember {
    * chybí – ves ho počítá jako pryč (kdo byl ve výpravě už předtím).
    */
   huntId?: number;
+  /**
+   * Obilí, které nese k jídlu (kg; groups.md – body 4, 10, 21–23; plán 2026-12-06-groups – Úloha
+   * B1): vzal si ho ze zásob vsi na `GROUP.foodDays` dní (`takeTravelFood`), jí z něj každý den
+   * (`roadFoodDay`), doma si ho doplní; po vyjedení může dezertovat. Chybí – člověk z výpravy
+   * vyslané dřív: jí doma (`PersonAway.fed` chybí).
+   */
+  foodKg?: number;
 }
 
 /** Hlouček – lidé jedné skupiny na jednom místě (tvar tažení, bariéra vsí čte `groups[].cell`). */
@@ -142,6 +149,11 @@ export interface JourneyParty {
    * chybí – hráč. Jen s `patrol`: nastavení hráče, rozkaz i odvolání značku smažou.
    */
   bySteward?: true;
+  /**
+   * Dezertéři z hladu (groups.md – bod 4; plán 2026-12-06-groups – Úloha B1): jdou sami domů
+   * (`returning`) a rozkazy hráče neplatí. Chybí – skupina poslouchá.
+   */
+  deserter?: true;
   /**
    * Útok (groups.md – Rozhodnutí plánu 1–8; `journey-fight.ts`): skupina jde k cíli, v dohledu
    * s ním bojuje (`JourneyState.fights`); čekání (`waitDays`) neběží. Rozkaz Jdi, Přes okraj a Domů
@@ -419,7 +431,7 @@ export type JourneyOrder =
 export type JourneyRecruit = Pick<
   JourneyMember,
   'ref' | 'lord' | 'strength' | 'fight' | 'name' | 'female' | 'bornDay' | 'bow' | 'riding' | 'line'
-> & { horseId?: number; strengthMounted?: number };
+> & { horseId?: number; strengthMounted?: number; foodKg?: number };
 
 /**
  * Příkaz kroku výpravy: rozkaz lidem `people` (id osob; chybí = všem, koho hráč řídí) s novými lidmi

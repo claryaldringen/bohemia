@@ -127,10 +127,22 @@ kódu. Fáze A dá Útok dnešní výpravě, fáze B převede tažení na skupin
     z pohledu výprav, které jeho vsi ohrožují.
 15. **Fáze A nemění, koho smí hráč poslat** – testeři hrají s lidmi vsi, kde je jejich postava
     vojvodou. Shromažďování po pyramidě (12c) přijde, až se dořeší.
-16. **Jídlo** (bod 4, 10) – každý si při odchodu vezme obilí ze zásob své vsi na 30 dní podle
-    spotřeby své věkové třídy (dospělý ≈ 0,49 kg denně), nejvýš 25 kg; nemá-li ves dost, vezme
-    poměrnou část. Jí každý den ze svého, pak z vozu skupiny; ve vsi pak nejí. Bez jídla dezertuje
-    5 % denně, vojvoda ne; dezertér jde sám domů. Starší výpravy bez zásoby jedí doma jako dnes.
+16. **Jídlo** (bod 4, 10, 21–23) – každý si při odchodu vezme obilí ze zásob své vsi na 10 dní
+    (bod 23) podle spotřeby své věkové třídy (dospělý ≈ 0,49 kg denně, tedy ≈ 4,9 kg), nejvýš 25 kg;
+    nemá-li ves dost, dá, co má – každý dostane stejný díl své potřeby (bod 21). Jí každý den ze
+    svého, pak z vozu skupiny; ve vsi pak nejí. Bez jídla dezertuje 5 % denně, vojvoda ne; dezertér
+    jde sám domů a rozkazy hráče pro něj neplatí. Starší výpravy bez zásoby jedí doma jako dnes.
+    Doplnění Úlohy B1 (6. 12. 2026, návrh Clauda – Martin pryč):
+    - Ves dává jen volné obilí – osivo a zapečetěné jámy ne (jako uprchlíkům).
+    - Hladoví, komu dnešní příděl nestačil; dezertuje se až od dne, kdy jídlo dojde (s jídlem na
+      10 dní tedy jedenáctý den).
+    - Nedezertuje se z boje, z lovu ani z napadené skupiny – boj i lov drží lidi na místě.
+    - Skupina na mapě domovské vsi si každý den doplní jídlo na 10 dní ze zásob vsi (ves dá, co
+      má, jako při odchodu) – hlídky a hlídači správce u vsi tak nehladoví. Doplnění ve vsích rodu,
+      pána a vazalů po cestě (bod 22) přijde v Úloze B1b.
+    - Kdo dojde domů, přinese zbytek jídla zpět do zásob vsi; jídlo padlého propadne.
+    - Na kolik dní mají vybraní lidé jídlo, ukazuje panel skupiny číslem u obilí (nejméně z nich –
+      od toho dne začne hlad).
 17. **Převod tažení** – běžící tažení mimo boj se převede na výpravu se stejným id; tažení v boji
     doběhne a převede se po něm. Nová tažení pak nevznikají.
 

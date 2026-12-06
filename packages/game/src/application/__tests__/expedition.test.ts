@@ -22,6 +22,7 @@ import {
   type JourneyOrder,
   type JourneyState,
 } from '../../domain/war';
+import { travelFoodKg } from '../../domain/war/journey-food';
 import { startHunt } from '../../domain/war/journey-hunt';
 import { land } from '../../domain/war/__tests__/battle-fixtures';
 import { campaign } from '../../domain/war/__tests__/campaign-fixtures';
@@ -128,7 +129,7 @@ function rewrite(w: World, id: string, change: (s: JourneyState) => void): void 
   change(s);
   row.state = JSON.stringify(s);
 }
-const AWAY_1 = { kind: 'journey', refId: 'jny-1' };
+const AWAY_1 = { kind: 'journey', refId: 'jny-1', fed: true };
 
 describe('musterExpedition – přidání lidí ze vsi', () => {
   it('založení: dva vesničané doma → nová výprava, oba pryč se stejným refId, jedna skupina s cílem', async () => {
@@ -406,7 +407,7 @@ describe('musterExpedition – přidání lidí ze vsi', () => {
     });
     const v = await villageOf(w);
     expect(v.people.filter((p) => p.away?.refId === 'jny-1')).toEqual([]);
-    expect(personOf(v, 22).away).toEqual({ kind: 'journey', refId: 'jny-2' });
+    expect(personOf(v, 22).away).toEqual({ kind: 'journey', refId: 'jny-2', fed: true });
     expect((await journeyOf(w, 'jny-2')).members.map((m) => m.ref.personId)).toEqual([22]);
   });
 
@@ -437,11 +438,47 @@ describe('musterExpedition – přidání lidí ze vsi', () => {
     expect([20, 22].map((id) => isAway(personOf(village, id), untilDay))).toEqual([false, false]);
   });
 
-  it('pád create → lidé zpět doma, chyba propadne', async () => {
+  it('jídlo na cestu (groups.md – body 21–23): plná sýpka – 10 dní každému; poloprázdná – poměrně', async () => {
+    const day = (await villageOf(await setup())).lastDay;
+    const need = (id: number, v: VillageState): number =>
+      travelFoodKg(personOf(v, id).bornDay, day);
+    const full = await setup((s) => {
+      s.storesKg = 1000;
+      s.reservedSeedKg = 0;
+    });
+    const fullBefore = await villageOf(full);
+    const want = need(20, fullBefore) + need(22, fullBefore);
+    await musterExpedition(full.deps, input(full.homeId, [20, 22], GO));
+    const fullAfter = await villageOf(full);
+    expect(fullAfter.storesKg).toBeCloseTo(1000 - want, 9);
+    const j = await journeyOf(full, 'jny-1');
+    expect(j.members.map((m) => m.foodKg)).toEqual([
+      expect.closeTo(need(20, fullBefore), 9),
+      expect.closeTo(need(22, fullBefore), 9),
+    ]);
+    expect(personOf(fullAfter, 20).away?.fed).toBe(true);
+
+    const half = await setup((s) => {
+      s.storesKg = want / 2;
+      s.reservedSeedKg = 0;
+    });
+    const halfBefore = await villageOf(half);
+    await musterExpedition(half.deps, input(half.homeId, [20, 22], GO));
+    expect((await villageOf(half)).storesKg).toBeCloseTo(0, 9);
+    const k = await journeyOf(half, 'jny-1');
+    expect(k.members.map((m) => m.foodKg)).toEqual([
+      expect.closeTo(need(20, halfBefore) / 2, 9),
+      expect.closeTo(need(22, halfBefore) / 2, 9),
+    ]);
+  });
+
+  it('pád create → lidé zpět doma i s jídlem, chyba propadne', async () => {
     const w = await setup();
     w.journeys.failCreate = new Error('db');
+    const before = (await villageOf(w)).storesKg;
     await expect(musterExpedition(w.deps, input(w.homeId, [20, 22], GO))).rejects.toThrow('db');
     expect((await villageOf(w)).people.some((p) => p.away !== undefined)).toBe(false);
+    expect((await villageOf(w)).storesKg).toBeCloseTo(before, 9);
     expect(w.journeys.rows.size).toBe(0);
   });
 
@@ -528,7 +565,7 @@ describe('povel strike – útok na zvíře (plán 2026-11-22-hunting, Úloha 9)
       journeyId: 'jny-h',
     });
     const v = await villageOf(w);
-    expect(personOf(v, 10).away).toEqual({ kind: 'journey', refId: 'jny-h', huntId: 1 });
+    expect(personOf(v, 10).away).toEqual({ kind: 'journey', refId: 'jny-h', huntId: 1, fed: true });
     expect(v.wildlife?.hunt?.beaters).toEqual({ day: v.lastDay + 1, men: 1 });
     expect(w.journeys.intents).toHaveLength(1);
     expect(w.journeys.intents[0]).toMatchObject({
@@ -617,7 +654,7 @@ describe('povel strike – útok na zvíře (plán 2026-11-22-hunting, Úloha 9)
     });
     const v = await villageOf(w);
     expect(personOf(v, 22).away).toEqual({ kind: 'journey', refId: 'jny-1', huntId });
-    expect(personOf(v, 20).away).toEqual({ kind: 'journey', refId: 'jny-1' });
+    expect(personOf(v, 20).away).toEqual({ kind: 'journey', refId: 'jny-1', fed: true });
     expect(v.wildlife?.hunt?.beaters).toEqual({ day: v.lastDay + 1, men: 1 });
     expect(w.journeys.intents.at(-1)!.body).toEqual({ kind: 'strike', people: [22, 20] });
   });
@@ -635,7 +672,7 @@ describe('povel strike – útok na zvíře (plán 2026-11-22-hunting, Úloha 9)
       journeyId: 'jny-1',
     });
     const v = await villageOf(w);
-    expect(personOf(v, 22).away).toEqual({ kind: 'journey', refId: 'jny-1' });
+    expect(personOf(v, 22).away).toEqual({ kind: 'journey', refId: 'jny-1', fed: true });
     expect(v.wildlife?.hunt?.beaters).toBeUndefined();
   });
 });

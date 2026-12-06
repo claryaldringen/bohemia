@@ -239,3 +239,27 @@ describe('schránka vsi – hunt-leave (plán 2026-11-22-hunting – Rozhodnutí
     expect(again).toEqual(s);
   });
 });
+
+describe('journey-food – jídlo skupiny na cestu (groups.md – body 21–23; plán 2026-12-06-groups, Úloha B1)', () => {
+  function food(kg: number): VillageEvent {
+    return {
+      id: 'f1',
+      villageId: 'v1',
+      day: FOUNDED + 1,
+      seq: 1,
+      body: { kind: 'journey-food', journeyId: 'j1', kg },
+    };
+  }
+
+  it('kladné kg: ves dá obilí, nejvýš volné (osivo zůstane); záporné kg: zbytek jídla zpět do zásob', () => {
+    const s = village();
+    s.storesKg = 300;
+    s.reservedSeedKg = 100;
+    applyInboxDay(s, FOUNDED + 1, [food(50)]);
+    expect(s.storesKg).toBeCloseTo(250, 9);
+    applyInboxDay(s, FOUNDED + 1, [food(500)]);
+    expect(s.storesKg).toBeCloseTo(100, 9);
+    applyInboxDay(s, FOUNDED + 1, [food(-30)]);
+    expect(s.storesKg).toBeCloseTo(130, 9);
+  });
+});

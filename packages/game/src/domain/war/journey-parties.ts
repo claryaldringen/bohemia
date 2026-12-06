@@ -341,16 +341,19 @@ function setPatrol(s: JourneyState, command: Extract<JourneyCommand, { kind: 'pa
 
 /**
  * Komu příkaz hráče platí: živí lidé výpravy z `people` (chybí = všichni), jejichž skupina hráče
- * poslouchá – není napadená (bez `engaged`; groups.md – Rozhodnutí plánu 9); v pořadí `members`.
+ * poslouchá – není napadená (bez `engaged`; groups.md – Rozhodnutí plánu 9) a nejsou to dezertéři
+ * (`deserter` – plán 2026-12-06-groups, Úloha B1); v pořadí `members`.
  */
 function chosenMembers(s: JourneyState, people: readonly number[] | undefined): JourneyMember[] {
-  const engaged = new Set(s.parties.filter((p) => p.engaged !== undefined).map((p) => p.id));
+  const deaf = new Set(
+    s.parties.filter((p) => p.engaged !== undefined || p.deserter).map((p) => p.id),
+  );
   const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
   const wanted = people === undefined ? null : new Set(people);
   return s.members.filter(
     (m) =>
       m.status === 'active' &&
-      !engaged.has(partyOfGroup.get(m.group)!) &&
+      !deaf.has(partyOfGroup.get(m.group)!) &&
       (wanted === null || wanted.has(m.ref.personId)),
   );
 }
@@ -1012,6 +1015,7 @@ export function recruitMember(recruit: JourneyRecruit, group: number): JourneyMe
     ...(recruit.bow === undefined ? {} : { bow: recruit.bow }),
     ...(recruit.riding === undefined ? {} : { riding: recruit.riding }),
     ...(recruit.line ? { line: true as const } : {}),
+    ...(recruit.foodKg === undefined ? {} : { foodKg: recruit.foodKg }),
   };
 }
 

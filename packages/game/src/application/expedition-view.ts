@@ -30,6 +30,7 @@ import {
   type WarSceneBattle,
 } from '../domain/war';
 import { cellKey } from '../domain/war/campaign-tick';
+import { foodDaysLeft } from '../domain/war/journey-food';
 import {
   controllable,
   membersOf,
@@ -69,6 +70,11 @@ export interface PartyView {
    * nerozkazuje (`controllable` false), ve scéně ji kreslí boj; chybí – napadená není.
    */
   engaged?: FightRef;
+  /**
+   * Na kolik celých dní mají lidé skupiny jídlo (`foodDaysLeft` – groups.md, body 21–23); chybí –
+   * nikdo nenese jídlo (výprava vyslaná dřív, jí doma).
+   */
+  foodDays?: number;
   groups: {
     id: number;
     cell: GridCell;
@@ -302,6 +308,7 @@ function partyView(
 ): PartyView {
   const groups = state.groups.filter((g) => g.party === party.id);
   const people = membersOf(state, party.id).filter((m) => m.status === 'active');
+  const foodDays = foodDaysLeft(people, state.day);
   return {
     id: party.id,
     phase: party.phase,
@@ -312,6 +319,7 @@ function partyView(
     ...(party.patrol ? { patrol: structuredClone(party.patrol) } : {}),
     ...(party.attack ? { attack: structuredClone(party.attack) } : {}),
     ...(party.engaged ? { engaged: { ...party.engaged } } : {}),
+    ...(foodDays === null ? {} : { foodDays }),
     groups: groups.map((g) => {
       const setOut = groupSetOut(state, g);
       const patrol = spots?.get(patrolKey(state.id, g.id));

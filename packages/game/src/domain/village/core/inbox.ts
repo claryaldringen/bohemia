@@ -39,6 +39,7 @@ import {
   applyRefugeCaught,
   applyRefugeDepart,
   applyRefugeHidden,
+  takeGrain,
 } from '../fortification/state/refugees';
 import { markOrderReady } from '../trade/craft-orders';
 import { joinMarket } from '../trade/market';
@@ -356,6 +357,13 @@ export type VillageEventBody =
    */
   | { kind: 'toll-spent'; key: string; coins: number }
   /**
+   * Jídlo skupiny výpravy `journeyId` (groups.md – body 21–23; plán 2026-12-06-groups – Úloha B1;
+   * zapisuje krok výpravy s `ref` `journey:<id>:<takt>:<n>`): kladné `kg` – lidé si doma doplnili
+   * jídlo na cestu, ves dá nejvýš volné obilí (`takeGrain` – osivo a zapečetěné jámy zůstanou);
+   * záporné – lidé, kteří došli domů, přinesli zbytek jídla zpět do zásob.
+   */
+  | { kind: 'journey-food'; journeyId: string; kg: number }
+  /**
    * Trh (markets.md – Rozhodnutí plánu 2, bod 6) – zprávy z odchozí schránky jiné vsi
    * (`VillageMail`): výprava přijela na trh vsi (`market-arrive` – `joinMarket`), výsledek trhu
    * pro výpravu, která se vrací domů (`market-result` – `applyMarketResult`), hotová zakázka
@@ -567,6 +575,10 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return [];
     case 'toll-spent':
       return tollSpent(state, body.coins);
+    case 'journey-food':
+      if (body.kg > 0) takeGrain(state, body.kg);
+      else state.storesKg += -body.kg;
+      return [];
     case 'caravan-turned':
       return caravanTurned(state, day, body.coins, body.at);
     case 'patrol-closure':

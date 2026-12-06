@@ -41,6 +41,7 @@ import {
   type PatrolSettings,
   type Pos,
 } from '../domain/war';
+import { takeTravelFood } from '../domain/war/journey-food';
 import { recruitMember } from '../domain/war/journey-parties';
 import { mapGrid } from './campaign-view';
 import { journeyCells, type CampaignRepository, type JourneyCells } from './campaigns';
@@ -190,7 +191,8 @@ export async function commandParty(
 /**
  * Vybraní lidé dostanou příkaz a způsobilí lidé ze vsi se k výpravě domovské vsi přidají – volající
  * drží zámek hráče (web `guardedAction`):
- * 1. ves – rekruti odejdou (`away: journey` s id výpravy, bez výpravy nové `newId()`); ověří se
+ * 1. ves – rekruti odejdou (`away: journey` s id výpravy, bez výpravy nové `newId()`) a vezmou si
+ *    jídlo na cestu ze zásob vsi (`takeTravelFood`, `away.fed`; groups.md – body 21–23); ověří se
  *    znovu na čerstvém stavu vsi (souběžný zápis) – kdo mezitím nesmí, příkaz odmítne celý; na
  *    zvíře (`strike`) odejdou se značkou lovu (`away.huntId`), útočníci předchozího lovu dostanou
  *    značku tohoto (`moveHuntAway`) a ves zaplatí den práce každého z nich (`reserveBeaters`);
@@ -712,11 +714,15 @@ async function carryOut(
       const again = freshRecruits(fresh, chosen.recruits, input.command, villageId);
       if (typeof again === 'string') return again;
       const ids = again.map((r) => r.ref.personId);
+      // jídlo na cestu ze zásob vsi – ves dá, co má (groups.md – body 21–23); doma pak nejí (`fed`)
+      const food = takeTravelFood(fresh, ids, fresh.lastDay);
       sendAway(fresh, fresh.lastDay, ids, {
         kind: 'journey',
         refId: journeyId,
+        fed: true,
         ...(huntId === undefined ? {} : { huntId }),
       });
+      for (const r of again) r.foodKg = food.get(r.ref.personId) ?? 0;
       if (huntId !== undefined) {
         // útočník lovu zaplatí jeden den práce jako honec – noví ze vsi i ti, kdo jdou z předchozího
         // lovu (plán 2026-11-22-hunting – Rozhodnutí 3; Martin 22. 11. 2026)
@@ -730,6 +736,7 @@ async function carryOut(
   );
   if (failed !== null) return { ok: false, reason: failed };
   const ids = sent.map((r) => r.ref.personId);
+  const foodKg = sent.reduce((sum, r) => sum + (r.foodKg ?? 0), 0);
 
   if (situation.journeyId === null) {
     const first = input.command.kind === 'order' ? cleanOrder(input.command.order) : undefined;
@@ -751,7 +758,7 @@ async function carryOut(
         input.now,
       );
     } catch (error) {
-      await release(deps.villages, villageId, journeyId, ids);
+      await release(deps.villages, villageId, journeyId, ids, foodKg);
       throw error;
     }
     // Osedlat, Sesednout a Útok jako první příkaz: lidé už jsou ve výpravě (skupina 0 doma); záměr,
@@ -763,7 +770,7 @@ async function carryOut(
   if (await queue(deps, input, journeyId, since, memberIds(chosen), sent, target)) {
     return journeyOk(journeyId);
   }
-  await release(deps.villages, villageId, journeyId, ids);
+  await release(deps.villages, villageId, journeyId, ids, foodKg);
   return 'ended';
 }
 
@@ -860,13 +867,15 @@ function cleanOrder(order: JourneyOrder): JourneyOrder {
 
 /**
  * Vrátí rekruty `ids` domů (výpravu se nepovedlo založit, nebo mezitím skončila): `away` výpravy
- * `journeyId` zmizí – jen jim, členové výpravy se vracejí jejím `away-ends`.
+ * `journeyId` zmizí – jen jim, členové výpravy se vracejí jejím `away-ends`; jídlo na cestu `foodKg`,
+ * které si vzali, jde zpět do zásob.
  */
 async function release(
   villages: VillageRepository,
   villageId: string,
   journeyId: string,
   ids: readonly number[],
+  foodKg: number,
 ): Promise<void> {
   const back = new Set(ids);
   await editVillage<'gone'>(
@@ -878,6 +887,7 @@ async function release(
           delete p.away;
         }
       }
+      state.storesKg += foodKg;
       return null;
     },
     'gone',
