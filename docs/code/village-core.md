@@ -1151,8 +1151,8 @@ založení (`foundVillage` / `foundedState`), převod ji doplní jen starším v
 | `oxen` – `withOxen`                                   | voli po kusech, rádla                                        | ano                | –                        | ne                           | oba     |
 | `horse-pen-stock` – `withHorsePenStock`               | koně do ohrady bez koní                                      | ano                | –                        | ne                           | oba     |
 | `manor` – `withManor`                                 | dvorec = nejstarší obydlí                                    | ano (při každém)   | –                        | ne (`foundVillage`)          | načtení |
-| `wear-seed` – `withWearSeed`                          | vyšlapanost podél loňských úseků                             | ano                | –                        | ne                           | načtení |
-| `wear-cells` – `withWearCells`                        | vyšlapanost do buněk 3,75 m                                  | ano (značka)       | –                        | ne                           | načtení |
+| `wear-seed` – `withWearSeed`                          | vyšlapanost podél loňských úseků; data smaže building-paths  | ano (`settledDay`) | –                        | ne                           | načtení |
+| `wear-cells` – `withWearCells`                        | vyšlapanost do buněk 3,75 m; data smaže building-paths       | ano (značka)       | –                        | ne                           | načtení |
 | `visits-seed` – `withVisitsSeed`                      | provoz ke stavbám od dalšího dne                             | ano                | –                        | ne                           | načtení |
 | `road-condition` – `withRoadCondition`                | stav kusů cest z provozu, značka                             | ano (značka)       | –                        | ne                           | načtení |
 | `grain-pits` – `withGrainPits`                        | zásoby obilí do jam                                          | ano                | krajina, překážky        | ne (`foundVillage`)          | načtení |
@@ -1182,6 +1182,7 @@ založení (`foundVillage` / `foundedState`), převod ji doplní jen starším v
 | `discoveries` – `withDiscoveries`                     | roky novinek mapy, prožité si nechá (discoveries.md)         | ano                | roky z úložiště          | ne (`withMapDiscoveries`)    | načtení |
 | `merchant-caravans` – `withMerchantCaravans`          | kupci jen z karavan od `merchantsFromInbox` (plán mostů)     | ano                | den startu karavan       | ne                           | načtení |
 | `contagion` – `withContagion`                         | kopie seedu nákaz a políčka mapy (plán nákaz, bod 2)         | ano (při každém)   | mapa z úložiště          | ne (`foundedVillageState`)   | načtení |
+| `building-paths` – `withBuildingPaths`                | cesty ke stavbám: pryč vyšlapanost, klíče cest u vchodů      | ano (`settledDay`) | krajina                  | ne                           | načtení |
 
 „Zakládá novou ves“ = jedná na právě založené vsi; v závorce, kde tu část nová ves dostane při
 založení. „Při každém“ = bez příznaku, hlídá podmínku při každém průchodu (levné).

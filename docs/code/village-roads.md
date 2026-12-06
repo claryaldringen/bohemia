@@ -216,9 +216,10 @@ cesty, půda)`; graf a půda (`walkGroundOf` + `withFieldWalk` – pole v `Villa
   vylepšením, zemská stezka, vozy a cesta ke stavbě). **Z chůze cesty nevznikají a síť se
   neuklízí** (Martin 5. 12. 2026: „Ano, cesty jen ke stavbám“): práci dne do vyšlapanosti
   (`addWearLabor`), jízdy vozů do vyšlapanosti (`addCartWear`), sčet `settleWear`, vznik
-  `formRoadsKept`, měsíční úklid `tidyMonth` ani roční `tidyRoads` simulace nevolá (do 5. 12. 2026 – **Historie** na konci souboru). `roads.wear` se nemění; nové vsi ji `roadsDay`
-  založí prázdnou (drží jen den sčtu cest – jinak by ji při načtení založil převod `withWearSeed`
-  a dopočet s načítáním by se lišil od dopočtu vcelku). Jen jednorázová přestavba sítě
+  `formRoadsKept`, měsíční úklid `tidyMonth` ani roční `tidyRoads` simulace nevolá (do 5. 12. 2026 – **Historie** na konci souboru). Nová ves vyšlapanost (`roads.wear`) nemá – den
+  sčtu cest drží `settledDay` od prvního dne (`roadsDay`); starší ves ji má, dokud ji při načtení
+  nesmaže převod `building-paths` (bod **Převod na cesty ke stavbám** níž), a převedená ji už
+  nedostane (`withWearSeed` ji vynechá) – dopočet s načítáním dá totéž co dopočet vcelku. Jen jednorázová přestavba sítě
   (`rebuildRoadsPass` → `roadsMonthRun`, vyšlapanost sčítá `settleRebuildWear`) a převod `withRoadsV2`
   (`tidyRoadsNow`) je zatím pouštějí – zmizí s úklidem mrtvého kódu (Úloha 7). Pěšiny stálých tras
   (`routePaths(routes, cellM)`, chůze i scéna – `routeLinesOf`) mají sílu 0: rychleji se jde jen
@@ -721,6 +722,22 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   s načítáním by se lišil od dopočtu vcelku. Testy `site-roads.test.ts`,
   `site-roads-village.test.ts` (křižovatka, jeden pokus, hotová za den, zrušení, první cesta vsi
   drží obě stavby, přestavba na novém pozemku, vcelku i po kouscích).
+
+- **Převod na cesty ke stavbám** (building-paths.md – Pravidlo 5; Martin 5. 12. 2026: „ok“;
+  `withBuildingPaths` v `paths/site-roads.ts`, převod `building-paths` jen při načtení – na konci
+  `VILLAGE_MIGRATIONS`): na kopii smaže `roads.wear`, `lostRuns` a `tidyKey` (křižovatky se příští
+  měsíc srovnají); `settledDay` zůstane, chybí-li – den vyšlapanosti (`wear.day`), bez ní
+  `lastDay + 1` (jako `from` v `settleVillageRoads` – interval sčtu se nezmění). Živá cesta (ne
+  opuštěná, bez `siteId`) bez klíče dostane `to`, začíná-li do `ROAD_ANCHORS.entranceM` od vchodu
+  hotové stavby (`villageEntrances(…).filter((e) => e.built)`; víc vchodů – nejbližší, shoda – menší
+  klíč), a `from`, končí-li u vchodu jiné hotové stavby (návrh Clauda: `splitRoad` nechá `to` kusu se
+  začátkem a `from` kusu s koncem osy – klíč tak zůstane kusu u stavby; cesta mezi dvěma stavbami
+  drží, dokud stojí aspoň jedna). Drží ji tak stavba, i když se branka později posune (`heldRoadIds`
+  – `pinned`). Stavby z `SITE_ROAD_KINDS` s prvním dnem práce (`done > 0`) dostanou `siteRoadDone` –
+  cestu jim převod nedostaví; stavba bez práce ji dostane prvním dnem práce. Ves bez cest a ves už
+  převedená (`settledDay` bez `wear`) – týž objekt. Cesty, které nevedou k žádné stavbě, pak
+  zarůstají podle druhu (`settleVillageRoads`). Testy `site-roads-migration.test.ts` (klíče u vchodů,
+  idempotence i přes celý seznam převodů, slepá cesta za 5 let pryč, rozestavěná stavba bez cesty).
 
 - **Stav cest a zarůstání podle druhů** (plán cest v2, Úloha 7; paths.md – Zarůstání, Stavba přes
   cestu; Martin 23. 10. 2026: „Cesta, po které se nechodí, postupně zaroste a zmizí. Platí to pro

@@ -11,7 +11,7 @@ import { dateOfDayIndex } from '../../calendar';
 import { type Landscape, type ObstacleLayer } from '../../landscape';
 import { obstacleChangesAt, type ObstacleChanges } from '../core/obstacles';
 import { roadAppleStage, roadTreeLook } from '../roads/road-trees';
-import { CART_ROADS, FENCE_CLEARANCE, ROAD_LAND, ROADS, WEAR } from '../rules';
+import { CART_ROADS, FENCE_CLEARANCE, ROAD_LAND, ROADS } from '../rules';
 import {
   type ChronicleEvent,
   type Construction,
@@ -98,10 +98,10 @@ export function roadsDay(
 ): ReadonlyMap<string, number> | null {
   if (!landscape) return null;
   const roads = (state.roads ??= emptyRoads(day));
-  // vyšlapanost se nesčítá (building-paths.md – Pravidlo 2) – prázdná nové vsi drží jen den sčtu
-  // cest (`settleVillageRoads`); bez ní by ji při načtení založil převod `withWearSeed` a dopočet
-  // s načítáním by se lišil od dopočtu vcelku
-  roads.wear ??= { day, cells: '', labor: [], cellM: WEAR.cellM };
+  // vyšlapanost se nesčítá (building-paths.md – Pravidlo 2) – nová ves ji nemá, den sčtu cest
+  // (`settleVillageRoads`) drží `settledDay` od prvního dne; starší ves ji má do převodu
+  // `building-paths` při načtení (ten ji smaže – dopočet s načítáním = dopočet vcelku)
+  if (!roads.wear) roads.settledDay ??= day;
   let visits: ReadonlyMap<string, number> | null = null;
   if (isRoadYearDay(day) && roads.labor.from < day) {
     const changes = obstacleChangesAt(state, day);

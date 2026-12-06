@@ -246,7 +246,8 @@ export interface VillageRoads {
   visits?: { from: number; byKey: [string, number][] };
   /**
    * Den posledního sčtu návštěv a stavu cest (`settleVillageRoads`, building-paths.md – Pravidlo 3):
-   * 1. den v měsíci a před přepočtem tras. Chybí = u starší vsi den vyšlapanosti (`wear.day`).
+   * 1. den v měsíci a před přepočtem tras; nová ves ho má od prvního dne (`roadsDay`). Chybí = u
+   * starší vsi den vyšlapanosti (`wear.day`) – převod `building-paths` ho doplní.
    */
   settledDay?: number;
   /**
@@ -333,8 +334,9 @@ export interface VillageRoads {
   earthworks?: RoadEarthwork[];
   /**
    * Vyšlapanost (paths.md – Vyšlapanost a vznik cesty). Od 5. 12. 2026 se v simulaci nesčítá
-   * (building-paths.md – Pravidlo 2) – nová ves ji má prázdnou (den sčtu cest), mění ji jen
-   * jednorázová přestavba sítě. Chybí = starší ves před převodem.
+   * (building-paths.md – Pravidlo 2) – nová ves ji nemá, starší ji při načtení smaže převod
+   * `building-paths` (`withBuildingPaths`); založí ji jen jednorázová přestavba sítě. Chybí = nová
+   * nebo převedená ves.
    */
   wear?: RoadWear;
   /**

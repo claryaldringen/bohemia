@@ -32,6 +32,7 @@ import { withOxen } from '../livestock/oxen';
 import { withRoadCondition } from '../paths/road-condition';
 import { withPlannedLining } from '../paths/road-lining';
 import { withMergedRoads } from '../paths/roads-form';
+import { withBuildingPaths } from '../paths/site-roads';
 import { withoutWalkStages } from '../paths/village';
 import { withVisitsSeed, withWearCells, withWearSeed } from '../paths/wear';
 import { withPenGrace, withPenSpecies } from '../livestock/pens';
@@ -316,6 +317,14 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
   // tlačítko Zavřít ves zaniklo – ves zavírají hlídky (patrols.md – Rozhodnutí plánu 10; plán
   // 2026-12-05-patrols – Úloha 6): ves zavřená vojvodou bez hlídek se otevře
   { id: 'button-closure', since: '2026-12-05', run: withoutButtonClosure },
+  // cesty ke stavbám (building-paths.md – Pravidlo 5; plán 2026-12-05-building-paths – Úloha 5):
+  // vyšlapanost pryč, cesty u vchodů dostanou klíč stavby, rozestavěné stavby cestu nedostanou
+  {
+    id: 'building-paths',
+    since: '2026-12-05',
+    loadOnly: true,
+    run: (s, ctx) => withBuildingPaths(s, ctx.landscape),
+  },
 ];
 
 /**

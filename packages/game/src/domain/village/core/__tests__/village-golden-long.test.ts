@@ -134,8 +134,11 @@ import { goldenWorld, stateFingerprint, YEAR } from './village-golden-fixture';
 // chování beze změny, ve stavu navíc `from`); dřív 43e7ae07ef5d22c0 a 84483370ead6628f
 // 5. 12. 2026 – bez vyšlapanosti a úklidu sítě (jako rok 1 v village-golden.test.ts); dřív
 // 53528a71719dae43 a 46b8dcc428b9a10d
-const EXPECTED_YEAR_2 = '4299983c98fc3b18';
-const EXPECTED_YEAR_3 = '331775e7b8e91e6e';
+// 6. 12. 2026 – převod na cesty ke stavbám: nová ves bez vyšlapanosti, `settledDay` od prvního dne
+// (jako rok 1 v village-golden.test.ts – chování beze změny, jen jiný JSON); dřív
+// 4299983c98fc3b18 a 331775e7b8e91e6e
+const EXPECTED_YEAR_2 = 'b2f96a61d65d7c9c';
+const EXPECTED_YEAR_3 = 'cb1b22cadb1363c3';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 168010dd35f7c1c7 a a499594da5514b49 (viz
 // village-golden.test.ts)
 // 18. 11. 2026 – D95 výmlat (výmlat podle kg snopů, rod v zimě dorovná tempo okna – viz

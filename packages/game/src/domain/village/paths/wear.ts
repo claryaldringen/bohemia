@@ -618,11 +618,12 @@ function axisCells(points: readonly RoadPoint[], out: Set<number>): void {
  * Vyšlapanost staré vsi (paths.md – Převod starých vsí, bod 3): chybí-li, založí ji – podél
  * loňských úseků nad prahem (`LegacyRoadFields.candidates`) `WEAR.seed` (polovina prahu cesty),
  * ostatní pěšiny od nuly; platí od dalšího dne dopočtu. Ves bez pevných cest nebo s vyšlapaností
- * vrátí týž stav (jednou a idempotentně).
+ * vrátí týž stav (jednou a idempotentně). Data smaže převod `building-paths` (`withBuildingPaths`)
+ * – ves převedenou na cesty ke stavbám (sčet cest `settledDay` bez vyšlapanosti) vynechá.
  */
 export function withWearSeed(state: VillageState): VillageState {
   const roads = state.roads;
-  if (!roads || roads.wear) return state;
+  if (!roads || roads.wear || roads.settledDay !== undefined) return state;
   const keys = new Set<number>();
   for (const axis of (roads as VillageRoads & LegacyRoadFields).candidates ?? []) {
     axisCells(axis, keys);

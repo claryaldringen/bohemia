@@ -342,3 +342,65 @@ export function releaseSiteRoad(
     road.condition = roadPieces(road.points).map((p) => ({ x: p.x, z: p.z, c }));
   }
 }
+
+/**
+ * Klíč vchodu hotové stavby do `ROAD_ANCHORS.entranceM` od bodu `p` (paths.md – Vchody): víc
+ * vchodů – nejbližší, při shodě menší klíč; žádný null.
+ */
+function entranceKeyAt(entrances: readonly BuildingEntrance[], p: RoadPoint): string | null {
+  let best: string | null = null;
+  let bestD = Infinity;
+  for (const e of entrances) {
+    const d = length2(e.x - p.x, e.z - p.z);
+    if (d > ROAD_ANCHORS.entranceM) continue;
+    if (d < bestD || (d === bestD && best !== null && e.key < best)) {
+      best = e.key;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * Převod starší vsi na cesty ke stavbám (building-paths.md – Pravidlo 5; Martin 5. 12. 2026: „ok“ –
+ * „Převod nechá dnešní cesty, zastaví vyšlapávání; cesty, které nevedou k žádné stavbě, začnou
+ * zarůstat podle druhu. Stavbám bez cesty ji převod nedostaví.“). Na kopii, jednou: vyšlapanost,
+ * smazané kusy a otisk sítě zmizí (`wear`, `lostRuns`, `tidyKey` – křižovatky se příští měsíc
+ * srovnají); sčet cest pokračuje, kde skončil (`settledDay`, chybí-li – den vyšlapanosti, bez ní
+ * další den). Živá cesta bez klíče, která začíná u vchodu hotové stavby, dostane `to`, a končí-li
+ * u vchodu jiné hotové stavby, `from` (kus s koncem osy – rozdělení cesty ho nechá kusu u stavby;
+ * návrh Clauda) – drží ji stavba, i když se branka později posune. Stopa rozestavěné stavby
+ * (`siteId`) klíč dostane s dokončením. Stavba z `SITE_ROAD_KINDS` s prvním dnem práce už za
+ * dřívějších pravidel dostane `siteRoadDone` – cestu jí převod nedostaví; stavba bez práce ji
+ * dostane prvním dnem práce. Ves bez cest a ves už převedená (sčet cest bez vyšlapanosti) – týž
+ * objekt.
+ */
+export function withBuildingPaths(state: VillageState, landscape: Landscape): VillageState {
+  const roads = state.roads;
+  if (!roads || (roads.settledDay !== undefined && !roads.wear)) return state;
+  const entrances = villageEntrances(pathVillageOf(state, state.lastDay, landscape)).filter(
+    (e) => e.built,
+  );
+  const next: VillageRoads = {
+    ...roads,
+    settledDay: roads.settledDay ?? roads.wear?.day ?? state.lastDay + 1,
+    roads: roads.roads.map((road) => {
+      if (road.abandoned || road.points.length < 2) return road;
+      if (road.siteId !== undefined || road.to !== undefined) return road;
+      const to = entranceKeyAt(entrances, road.points[0]!);
+      const end = entranceKeyAt(entrances, road.points[road.points.length - 1]!);
+      const from = road.from ?? (end !== to ? end : null);
+      if (to === null && from === (road.from ?? null)) return road;
+      return { ...road, ...(to !== null ? { to } : {}), ...(from !== null ? { from } : {}) };
+    }),
+  };
+  delete next.wear;
+  delete next.lostRuns;
+  delete next.tidyKey;
+  const constructions = state.constructions.map((c) =>
+    SITE_ROAD_KINDS.has(c.kind) && c.done > 0 && !c.siteRoadDone
+      ? { ...c, siteRoadDone: true as const }
+      : c,
+  );
+  return { ...state, roads: next, constructions };
+}

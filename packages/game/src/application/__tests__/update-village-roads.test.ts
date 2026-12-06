@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../domain/calendar';
 import { generateLandscape, tileCenterWorld } from '../../domain/landscape';
-import { decodeWear } from '../../domain/village/paths/wear';
 import type { LegacyRoadFields, VillageRoads, VillageState } from '../../domain/village';
 import { foundedVillageState } from '../found-village';
 import { updateVillage } from '../update-village';
@@ -39,11 +38,14 @@ function oldVillage(): { state: VillageState; today: number } {
 }
 
 describe('updateVillage – převod staré vsi na nový systém cest', () => {
-  it('kandidáti dají vyšlapanost, zmizí a ves dostane příznak roads.v2', async () => {
+  // 6. 12. 2026 – vyšlapanost z kandidátů založí převod `wear-seed` a hned ji smaže převod
+  // `building-paths` (building-paths.md – Pravidlo 5: z chůze cesty nevznikají); dřív ji ves měla
+  it('kandidáti zmizí, ves dostane příznak roads.v2 a vyšlapanost smaže převod cest ke stavbám', async () => {
     const landscape = generateLandscape(SEED);
     const { state } = oldVillage();
     expect(state.roads!.wear).toBeUndefined();
     expect(state.roads!.v2).toBeUndefined();
+    expect(state.roads!.settledDay).toBeUndefined();
     const villages = new InMemoryVillages();
     const record = await villages.add('settlement-1', 'Ves', state);
     const result = await updateVillage(villages, record.id, state.lastDay, landscape, (s) => ({
@@ -54,15 +56,14 @@ describe('updateVillage – převod staré vsi na nový systém cest', () => {
     const roads = result.village.state.roads!;
     expect(roads.v2).toBe(true);
     expect((roads as VillageRoads & LegacyRoadFields).candidates).toBeUndefined();
-    expect(roads.wear).toBeDefined();
-    expect(decodeWear(roads.wear!.cells).size).toBeGreaterThan(0);
+    expect(roads.wear).toBeUndefined();
+    expect(roads.settledDay).toBeDefined();
     // druhé načtení nic nepřevádí znovu
     const again = await updateVillage(villages, record.id, state.lastDay, landscape, (s) => ({
       ok: true,
       state: s,
     }));
     if (!again.ok) throw new Error(again.reason);
-    expect(again.village.state.roads!.wear).toEqual(roads.wear);
-    expect(again.village.state.roads!.v2).toBe(true);
+    expect(again.village.state.roads).toEqual(roads);
   }, 120_000);
 });
