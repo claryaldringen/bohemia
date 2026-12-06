@@ -390,9 +390,13 @@ describe('čluny ve svozu v simulaci', () => {
   const cell = bankCell(riverVillage(1), 180);
   const meadow = (v: VillageState): VillageState => withMowing(v, [cell]);
 
-  it('ves s molem bez člunu simuluje jako ves bez mola', () => {
+  it('ves s molem bez člunu simuluje jako ves s opuštěným molem', () => {
     const withPier = advanceVillage(meadow(riverVillage(0)), DAY + 2, null, river);
-    const without = advanceVillage(meadow(riverVillage(0, false)), DAY + 2, null, river);
+    // opuštěné molo neslouží (`builtPiers`), ale stojí jako stavba s vchodem a cestou
+    // (building-paths.md – Kostel, molo, lom a most) – ves bez mola by měla jinou síť cest
+    const disused = riverVillage(0);
+    disused.piers = disused.piers!.map((p) => ({ ...p, disusedDay: DAY - 1 }));
+    const without = advanceVillage(meadow(disused), DAY + 2, null, river);
     expect(strip(withPier)).toEqual(strip(without));
     // rok člunů běží – ves s molem ví, co by člun ušetřil na seči
     expect(withPier.boatDemand?.demand?.saved[0] ?? 0).toBeGreaterThan(0);

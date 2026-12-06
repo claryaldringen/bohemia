@@ -650,7 +650,8 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   stavba, vyšlape se už během stavby k této nové stavbě cesta“, „ano, od nejbližší cesty“;
   `paths/site-roads.ts`). `siteRoadsDay` volá `afterWorkDay` těsně **před**
   `finishConstructions`, takže cestu má i stavba hotová za jediný den. Stavba se vchodem
-  (`SITE_ROAD_KINDS` – obydlí, `rebuild`, hřbitov, ohrada, humno, modla, svatyně) s prvním dnem
+  (`SITE_ROAD_KINDS` – obydlí, `rebuild`, hřbitov, ohrada, humno, modla, svatyně a od Úlohy 15
+  `STRUCTURE_ROAD_KINDS` – kostel, molo, lom a most, bod **Kostel, molo, lom a most** níž) s prvním dnem
   práce (`done > 0`) se zkusí **jednou** (`Construction.siteRoadDone`): vchod staveniště ve
   `villageEntrances` podle `siteKeyOf` (`site:<id stavby>`, `dwelling:<id>` u přestavby na místě,
   jinak klíč stavby); přestavba na novém pozemku (`plot` a `position`) bere bránu budoucího domu
@@ -683,6 +684,34 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   s postupem stavby tmavne (`SceneRoad.fade` – bod Scéna výš). Testy `site-roads.test.ts`,
   `site-roads-village.test.ts` (křižovatka, jeden pokus, hotová za den, zrušení, první cesta vsi
   drží obě stavby, přestavba na novém pozemku, vcelku i po kouscích).
+
+- **Kostel, molo, lom a most** (building-paths.md – Kostel, molo, lom a most; Martin 5. 12. 2026
+  podle doporučení: „cestu dostanou i kostel, molo a lom, most se napojí bližším koncem, milíř
+  a obilné jámy ne“; plán building-paths – Úloha 15). Vchody `villageStructurePoints`
+  (`building-entrances.ts`) jdou do `PathVillage.structures` (`pathVillageOf`; ves bez nich údaj
+  nemá) a z nich do `villageEntrances` (za posvátné stavby, před místa): kostel `church:<id>` metr
+  před průčelím (`churchEntrance` v `entrances.ts` – `churchDoor` z `buildings/church-geometry.ts`,
+  západní stěna nejzápadnější části; scéna bere týž vchod – `churchDoorWorld`), molo `pier:<id>`
+  metr za pevným koncem na břehu od vody (`pierEntrance`), lom `quarry:<id výchozu>` metr za okrajem
+  plochy lomu nejblíž dvorci (`quarryEntrance` – čtverec `STONE.quarryArea.sizeM`, návrh Clauda:
+  lom je od 14. 11. 2026 plocha u skal, bloky se z výchozu nosí na plochu), most `bridge:<id>`
+  koncem bližším dvorci (`bridgeEntrance`; remíza první konec). Dvorec `villageManor`, bez něj
+  první obydlí či staveniště (`STRUCTURE_ENTRANCE_M` = 1 m). Rozestavěné: kostel ze staveniště, dokud
+  nemá střechu (`Construction.church`), molo s `builtDay` null, lom ze stavby (`quarryOutcrop`),
+  most ze stavby (`Construction.bridge`) – kostel, molo i most mají id stavby. Stojí
+  (`standingBuildingKeys`): kostely, hotová mola (i opuštěná), lomy a mosty bez `goneDay` – spadlý
+  či stržený most cestu nedrží a zarůstá. Kostel je hotový po střeše – `finishConstructions` volá
+  `finishSiteRoad` s `church:<id>` hned po `finishChurchRoof` (staveniště běží dál na výzdobě);
+  molo, lom a most klíč dostanou s dokončením stavby (`builtSiteKey`). **Převod** `structure-roads`
+  (`withStructureRoads`, jen při načtení, na konci `VILLAGE_MIGRATIONS`): živá cesta (ne stopa
+  stavby) s koncem do `ROAD_ANCHORS.entranceM` od vchodu stojící stavby těchto druhů, ke které ještě
+  žádná cesta s jejím klíčem nevede, dostane klíč do volného pole – začátek osy `to`, konec `from`
+  (cesta od obydlí k molu tak drží i molo, když obydlí zanikne); stavby těchto druhů s prací
+  dostanou `siteRoadDone` – převod cestu nedostaví (Pravidlo 5), bez práce ji dostanou prvním dnem
+  práce. Idempotence bez příznaku (stavba s klíčovanou cestou se nepřevádí, stavba s prací má po
+  každém dni `siteRoadDone`). Testy `building-entrances.test.ts` (vchody, klíče stojících staveb),
+  `site-roads-village.test.ts` (cesta ke kostelu, molu, lomu a mostu, spadlý most),
+  `site-roads-migration.test.ts` (`withStructureRoads`).
 
 - **Převod na cesty ke stavbám** (building-paths.md – Pravidlo 5; Martin 5. 12. 2026: „ok“;
   `withBuildingPaths` v `paths/site-roads.ts`, převod `building-paths` jen při načtení – na konci

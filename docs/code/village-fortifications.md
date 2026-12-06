@@ -210,7 +210,9 @@ m3, at)` – z hromad od nejbližší k `at` (při shodě menší id), prázdná
   i `checkFootprintFree` ostatních staveb – `OVERLAPS_QUARRY`); překážky na ploše zůstanou.
   `startQuarry(state, day, landscape, obstacles, position, village)` (záměr stavby `{ kind:
 'quarry' }`, `BuildKind` `quarry`, stavba `quarry` za `STONE.quarryLaborManDays` = 20 čd,
-  poloha = plocha, `quarryRock`), dostavění `finishQuarry` (přenese `rock`). Bez výchozu na mapě
+  poloha = plocha, `quarryRock`), dostavění `finishQuarry` (přenese `rock`). Cesta k lomu
+  (`village-roads.md` – Kostel, molo, lom a most): vchod `quarry:<id výchozu>` metr za okrajem
+  plochy nejblíž dvorci (`quarryEntrance`). Bez výchozu na mapě
   je tlačítko zašedlé (`buildOptions` – `blocked`). `nearestQuarry(state, at)` – podle středu
   plochy (dovoz se měří od plochy). `quarryManDaysPerM3(d, rockM?)` = `quarryBreakManDaysPerM3
 (rockM)` (lámání `STONE.quarryManDaysPerM3` = 1 + nošení bloků `blockCarryManDaysPerM3` po

@@ -32,7 +32,7 @@ import { withOxen } from '../livestock/oxen';
 import { withRoadCondition } from '../paths/road-condition';
 import { withPlannedLining } from '../paths/road-lining';
 import { withMergedRoads } from '../paths/roads-form';
-import { withBuildingPaths } from '../paths/site-roads';
+import { withBuildingPaths, withStructureRoads } from '../paths/site-roads';
 import { withVillagePlaces } from '../paths/village-places';
 import { withFieldRoads } from '../paths/field-roads';
 import { withoutWalkStages } from '../paths/village';
@@ -343,6 +343,10 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
     loadOnly: true,
     run: (s, ctx) => withFieldRoads(s, ctx.landscape, ctx.obstacles),
   },
+  // cesty ke kostelu, molu, lomu a mostu (building-paths.md – Rozhodnutí Martina, 5. 12. 2026
+  // podle doporučení; plán 2026-12-05-building-paths – Úloha 15): cesty u vchodu dostanou klíč
+  // stavby, stavby s prací cestu nedostanou – převod cestu nedostaví
+  { id: 'structure-roads', since: '2026-12-06', loadOnly: true, run: withStructureRoads },
 ];
 
 /**

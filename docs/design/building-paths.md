@@ -60,6 +60,25 @@ a cesty, které vznikají pořád znovu.
    stavbě, začnou zarůstat podle druhu. Stavbám bez cesty ji převod nedostaví. Testovací svět se po
    změně založí znovu (`npm run db:seed-test-world -- --reset`).
 
+## Kostel, molo, lom a most
+
+Martin 5. 12. 2026 podle doporučení („Zadej to subagentovi“): cestu dostanou i kostel, molo
+a lom, most se napojí bližším koncem; milíř a obilné jámy ne (milíř je dočasný v lese, jámy leží
+u obydlí). Podnět: Martin 6. 12. 2026 postavil molo a „nepostavila se k němu cesta“.
+
+- **Kostel** – vchod metr před středem průčelí (západní stěna – u baziliky atrium, u rotundy
+  západní apsida; tam, kde ve scéně stojí kněz). Kostel stojí od střechy – cesta je jeho, i když se
+  ještě zdobí.
+- **Molo** – vchod metr za koncem mola na břehu, od vody.
+- **Lom** – vchod metr za okrajem plochy lomu nejblíž dvorci (návrh Clauda: lom je od 14. 11. 2026
+  plocha u skal – bloky se z výchozu nosí na plochu a odtud do vsi, proto cesta vede k ploše, ne
+  k výchozu).
+- **Most** – cesta ke konci bližšímu dvorci. Spadlý nebo stržený most cestu nedrží – zarůstá jako
+  cesta ke stržené stavbě.
+- **Stávající vsi** (Pravidlo 5): kostel, molo, lom a most bez cesty ji převodem nedostanou (ani
+  rozestavěné, na kterých se už pracovalo). Cesta, která už k nim vede (konec u vchodu), dostane
+  klíč stavby – drží ji, i když vede i k jiné stavbě, která zanikne.
+
 ## Chůze po síti
 
 6. **Kudy se chodí.** Od dveří po cestě (každá stavba ji má – pravidlo 1) a po síti cest k místu

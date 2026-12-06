@@ -444,3 +444,32 @@ export function churchFootprintWorld(
     partOutline(part).map((p) => churchLocalToWorld(position, p.x, p.z)),
   );
 }
+
+/**
+ * Střed vchodu kostela ve světě a směr ven (jednotkový) – západní stěna nejzápadnější části (bez
+ * bočních lodí; u baziliky atrium, u rotundy západní apsida). Scéna (kněz, svatba) i cesta ke
+ * kostelu (building-paths.md – Rozhodnutí Martina) z téže funkce. Jen deterministická matematika.
+ */
+export function churchDoor(
+  type: ChurchType,
+  dims: ChurchDims,
+  position: Position,
+): { x: number; z: number; outX: number; outZ: number } {
+  let door: { cx: number; cz: number } | null = null;
+  for (const part of churchParts(type, dims)) {
+    if (part.kind === 'aisle') continue;
+    const s = part.shape;
+    const t = wallThickness(part.height);
+    const x =
+      s.kind === 'rect'
+        ? s.cx - s.length / 2 - t
+        : s.kind === 'circle'
+          ? s.cx - s.r - t
+          : s.cx - (s.facing === 1 ? 0 : s.r + t);
+    if (door === null || x < door.cx) door = { cx: x, cz: s.cz };
+  }
+  const local = door ?? { cx: 0, cz: 0 };
+  const at = churchLocalToWorld(position, local.cx, local.cz);
+  const out = churchLocalToWorld({ ...position, x: 0, z: 0 }, -1, 0);
+  return { x: at.x, z: at.z, outX: out.x, outZ: out.z };
+}

@@ -1,7 +1,9 @@
 import { detCos, detSin, length2 } from '../../landscape';
+import { churchDoor } from '../buildings/church-geometry';
 import { CEMETERY_FENCE_INSET_M, HUMNO, PEN_FENCE_INSET_M } from '../rules';
+import { STONE } from '../rules/rules-stone';
 import { rotationCosSin, rotationTurn, ROTATION_TURNS } from '../placement/square-grid';
-import type { Position, SacredBuildingKind, TileCell } from '../types';
+import type { ChurchDims, ChurchType, Position, SacredBuildingKind, TileCell } from '../types';
 
 // Vchody staveb (paths.md – Vchody; Martin, 19. 10. 2026: „A ještě, každá budova by měla mít
 // nějaký vchod, od kterého cesta povede.“). Jedna funkce pro jádro (síť pěšin – pěšina vede
@@ -563,4 +565,82 @@ export function sacredEntrance(building: {
     outX,
     outZ,
   };
+}
+
+/**
+ * Vchod kostela, mola a lomu (building-paths.md – Rozhodnutí Martina, 5. 12. 2026 podle
+ * doporučení: „cestu dostanou i kostel, molo a lom“): metr před průčelím, za koncem mola na břehu
+ * a za okrajem plochy lomu – jako vstup na humno (`THRESHING_FLOOR_ENTRANCE_M`).
+ */
+export const STRUCTURE_ENTRANCE_M = 1;
+
+/** Vchod kostela – metr před středem průčelí (`churchDoor` – západní stěna, osa lodi z natočení). */
+export function churchEntrance(church: {
+  type: ChurchType;
+  dims: ChurchDims;
+  position: Position;
+}): Entrance {
+  const door = churchDoor(church.type, church.dims, church.position);
+  return {
+    x: door.x + door.outX * STRUCTURE_ENTRANCE_M,
+    z: door.z + door.outZ * STRUCTURE_ENTRANCE_M,
+    outX: door.outX,
+    outZ: door.outZ,
+  };
+}
+
+/**
+ * Vchod mola – metr za pevným koncem na břehu (`Pier.position`; natočení míří k vodě, vchod je
+ * na souši od vody).
+ */
+export function pierEntrance(position: Position): Entrance {
+  const outX = -detSin(position.rotation);
+  const outZ = -detCos(position.rotation);
+  return {
+    x: position.x + outX * STRUCTURE_ENTRANCE_M,
+    z: position.z + outZ * STRUCTURE_ENTRANCE_M,
+    outX,
+    outZ,
+  };
+}
+
+/**
+ * Vchod lomu – bod okraje plochy lomu (čtverec `STONE.quarryArea.sizeM` se středem a natočením
+ * `area`, fortifications.md – Lom jako plocha u skal) rozšířené o `STRUCTURE_ENTRANCE_M` nejbližší
+ * bodu `toward` (dvorec): bloky se z výchozu nosí na plochu a z plochy do vsi. Místní osy jako
+ * `rectangleCorners` – místní +x míří do (cos r, −sin r).
+ */
+export function quarryEntrance(area: Position, toward: { x: number; z: number }): PathPointXZ {
+  const c = detCos(area.rotation);
+  const s = detSin(area.rotation);
+  const dx = toward.x - area.x;
+  const dz = toward.z - area.z;
+  const half = STONE.quarryArea.sizeM / 2 + STRUCTURE_ENTRANCE_M;
+  const clamp = (v: number): number => Math.min(half, Math.max(-half, v));
+  let lx = clamp(dx * c - dz * s);
+  let lz = clamp(dx * s + dz * c);
+  // bod uvnitř plochy (dvorec na ní nestojí) – na nejbližší okraj
+  if (Math.abs(lx) < half && Math.abs(lz) < half) {
+    if (half - Math.abs(lx) <= half - Math.abs(lz)) lx = lx < 0 ? -half : half;
+    else lz = lz < 0 ? -half : half;
+  }
+  return { x: area.x + lx * c + lz * s, z: area.z - lx * s + lz * c };
+}
+
+/** Vchod mostu – konec (`Bridge.ends`, první suchý bod břehu) bližší bodu `toward` (dvorec); remíza první. */
+export function bridgeEntrance(
+  ends: readonly [readonly [number, number], readonly [number, number]],
+  toward: { x: number; z: number },
+): PathPointXZ {
+  const [a, b] = ends;
+  const da = length2(a[0] - toward.x, a[1] - toward.z);
+  const db = length2(b[0] - toward.x, b[1] - toward.z);
+  const end = db < da ? b : a;
+  return { x: end[0], z: end[1] };
+}
+
+/** Bod ve světě (m). */
+export interface PathPointXZ {
+  x: number;
+  z: number;
 }

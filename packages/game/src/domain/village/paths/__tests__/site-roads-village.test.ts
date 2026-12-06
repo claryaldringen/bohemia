@@ -3,6 +3,7 @@ import { length2, obstaclesOf } from '../../../landscape';
 import { advanceVillage } from '../../core/simulate';
 import { finishConstructions } from '../../core/simulate-build';
 import { cancelConstruction } from '../../buildings/cancel-construction';
+import { churchCost, defaultChurchDims } from '../../buildings/church-geometry';
 import { relocationPlot } from '../../buildings/plots';
 import { villageEntrances } from '../building-entrances';
 import { emptyRoads, hitAlongRoad, mergeRoadChains, splitRoad } from '../roads-form';
@@ -10,7 +11,7 @@ import type { SpotContext } from '../roads-trees';
 import { roadFullCondition } from '../road-condition';
 import { siteRoadsDay } from '../site-roads';
 import { pathVillageOf, settleVillageRoads } from '../village';
-import type { Construction, Road, RoadPoint, VillageState } from '../../types';
+import type { ChurchSite, Construction, Road, RoadPoint, VillageState } from '../../types';
 import { Y1, json, village } from '../../__tests__/abandonment-fixtures';
 import { LANDSCAPE, pathTestTerrain } from '../../__tests__/paths-fixtures';
 
@@ -326,6 +327,153 @@ describe('mergeRoadChains – cesty k různým stavbám', () => {
     expect(head!.from).toBeUndefined();
     expect(rest!.to).toBeUndefined();
     expect(rest!.from).toBe('dwelling:2');
+  });
+});
+
+/** Rozestavěný kostel, molo, lom nebo most (Otázka 1 plánu) s prvním dnem práce. */
+function structureSite(
+  id: number,
+  kind: 'church' | 'pier' | 'quarry' | 'bridge',
+  extra: Partial<Construction>,
+): Construction {
+  return {
+    id,
+    kind,
+    startedDay: START,
+    cost: 100,
+    done: 5,
+    dwellingType: null,
+    position: null,
+    dwellingId: null,
+    fieldId: null,
+    ...extra,
+  };
+}
+
+/** Staveniště kostela v (x, z) kněžištěm na východ; `built` – všechna práce hotová. */
+function churchSite(id: number, x: number, z: number, built = false): Construction {
+  const dims = defaultChurchDims('chancel');
+  const church: ChurchSite = {
+    type: 'chancel',
+    dims,
+    done: built ? { ...churchCost('chancel', dims).work } : { foundation: 1 },
+    limeT: 0,
+    kilnDone: 0,
+    kiln: { x, z: z - 20 },
+    sandPit: { x, z: z - 25 },
+    quarryId: 1,
+    quarryDistanceM: 0,
+    stoneFromPileM3: 0,
+    prepManDays: 0,
+  };
+  return structureSite(id, 'church', { position: { x, z, rotation: 0 }, church });
+}
+
+/** Cesta ke stavbě `id` začíná ve vchodu `key` a s dokončením dostane klíč stavby. */
+function expectRoadToEntrance(s: VillageState, id: number, key: string): Road {
+  siteRoadsDay(s, START, LANDSCAPE, LAYER);
+  const made = siteRoad(s, id)!;
+  expect(made).toBeDefined();
+  const gate = entranceOf(s, key);
+  const first = made.points[0]!;
+  expect(length2(first.x - gate.x, first.z - gate.z)).toBeLessThan(0.01);
+  // napojení na kmen z = 40
+  expect(Math.abs(made.points[made.points.length - 1]!.z - 40)).toBeLessThan(0.5);
+  return made;
+}
+
+describe('cesty ke kostelu, molu, lomu a mostu (Otázka 1 plánu – Martin 5. 12. 2026)', () => {
+  it('kostel dostane cestu k průčelí', () => {
+    const s = withTrunk(churchSite(100, 60, 0));
+    const made = expectRoadToEntrance(s, 100, 'church:100');
+    // průčelí na západě – vchod je západně od lodi
+    expect(made.points[0]!.x).toBeLessThan(60 - 4);
+    // po střeše (i s výzdobou) stojí kostel a cesta je jeho
+    s.constructions = [churchSite(100, 60, 0, true)];
+    finishConstructions(s, START + 1, LANDSCAPE);
+    expect(s.churches?.map((c) => c.id)).toEqual([100]);
+    expect(made.to).toBe('church:100');
+    expect(made.siteId).toBeUndefined();
+  });
+
+  it('molo dostane cestu ke konci na břehu', () => {
+    // pevný konec mola na břehu potoka (voda z ∈ (75, 90)), natočení k vodě do +z
+    const position = { x: 30, z: 70, rotation: 0 };
+    const s = withTrunk(structureSite(100, 'pier', { position }));
+    s.piers = [{ id: 100, position, builtDay: null }];
+    const made = expectRoadToEntrance(s, 100, 'pier:100');
+    expect(made.points[0]!.z).toBeCloseTo(69, 6);
+    s.constructions[0]!.done = 100;
+    finishConstructions(s, START + 1, LANDSCAPE);
+    expect(s.piers[0]!.builtDay).toBe(START + 1);
+    expect(made.to).toBe('pier:100');
+  });
+
+  it('lom dostane cestu k okraji plochy u dvorce', () => {
+    // plocha lomu 8 × 8 m se středem (−60, 0), výchoz za ní na západě; dvorec obydlí 1 v (0, 0)
+    const s = withTrunk(
+      structureSite(100, 'quarry', {
+        position: { x: -60, z: 0, rotation: 0 },
+        quarryOutcrop: 77,
+        quarryRock: { x: -70, z: 0 },
+      }),
+    );
+    s.manorId = 1;
+    const made = expectRoadToEntrance(s, 100, 'quarry:77');
+    expect(made.points[0]!.x).toBeCloseTo(-55, 6);
+    expect(made.points[0]!.z).toBeCloseTo(0, 6);
+    s.constructions[0]!.done = 100;
+    finishConstructions(s, START + 1, LANDSCAPE);
+    expect(s.quarries?.map((q) => q.outcropId)).toEqual([77]);
+    expect(made.to).toBe('quarry:77');
+  });
+
+  it('most – cesta k bližšímu konci', () => {
+    // most přes potok – bližší konec dvorci (0, 0) je jižní (z = 73)
+    const s = withTrunk(
+      structureSite(100, 'bridge', {
+        bridge: {
+          kind: 'wood',
+          ends: [
+            [20, 92],
+            [20, 73],
+          ],
+        },
+      }),
+    );
+    s.manorId = 1;
+    const made = expectRoadToEntrance(s, 100, 'bridge:100');
+    expect(made.points[0]).toEqual({ x: 20, z: 73 });
+    s.constructions[0]!.done = 100;
+    finishConstructions(s, START + 1, LANDSCAPE);
+    expect(s.bridges?.map((b) => b.id)).toEqual([100]);
+    expect(made.to).toBe('bridge:100');
+  });
+
+  it('spadlý most cestu nedrží', () => {
+    const s = withTrunk();
+    const ends: [[number, number], [number, number]] = [
+      [20, 92],
+      [20, 73],
+    ];
+    s.bridges = [{ id: 9, kind: 'stone', ends, builtDay: START - 100 }];
+    const toBridge = road(
+      2,
+      [
+        { x: 20, z: 73 },
+        { x: 20, z: 40 },
+      ],
+      'bridge:9',
+    );
+    s.roads!.roads.push(toBridge);
+    s.roads!.nextId = 3;
+    // most stojí – cesta je plná
+    settleVillageRoads(s, START + 60, LANDSCAPE);
+    expect(toBridge.condition).toBeUndefined();
+    // povodeň most strhla – cesta k němu zarůstá
+    s.bridges = [{ ...s.bridges[0]!, goneDay: START + 61, gone: 'flood' }];
+    settleVillageRoads(s, START + 120, LANDSCAPE);
+    expect(toBridge.condition!.every((p) => p.c < roadFullCondition(toBridge))).toBe(true);
   });
 });
 

@@ -4,8 +4,8 @@ import { migrateVillage, type VillageMigrationContext } from '../../core/migrati
 import { villageEntrances } from '../building-entrances';
 import { emptyRoads } from '../roads-form';
 import { roadsDay, roadsMonth } from '../roads';
-import { siteRoadsDay, withBuildingPaths } from '../site-roads';
-import { pathVillageOf } from '../village';
+import { siteRoadsDay, withBuildingPaths, withStructureRoads } from '../site-roads';
+import { pathVillageOf, settleVillageRoads } from '../village';
 import { ROAD_REBUILD } from '../../rules';
 import type {
   Construction,
@@ -221,6 +221,104 @@ describe('withBuildingPaths – převod na cesty ke stavbám', () => {
     siteRoadsDay(next, START + 1, LANDSCAPE, LAYER);
     expect(next.roads!.roads.some((r) => r.siteId === 100)).toBe(false);
     expect(next.roads!.roads.map((r) => r.id)).toEqual(ids);
+  });
+});
+
+/** Převedená ves (sčet cest bez vyšlapanosti) s molem, mostem a cestami `more`. */
+function structuresVillage(...more: Road[]): VillageState {
+  const s = village(START);
+  s.manorId = 1;
+  s.piers = [
+    { id: 50, position: { x: 30, z: 70, rotation: 0 }, builtDay: START - 200 },
+    { id: 51, position: { x: 60, z: 70, rotation: 0 }, builtDay: START - 200 },
+  ];
+  s.bridges = [
+    {
+      id: 9,
+      kind: 'wood',
+      ends: [
+        [-20, 73],
+        [-20, 92],
+      ],
+      builtDay: START - 300,
+    },
+  ];
+  s.roads = { ...emptyRoads(START - 400), roads: more, nextId: 10, settledDay: START - 1 };
+  return s;
+}
+
+/** Rozestavěný lom (kind `quarry`) – plocha u (x, z). */
+function quarrySite(id: number, x: number, z: number, done: number): Construction {
+  return {
+    ...idolSite(id, x, z, done),
+    kind: 'quarry',
+    quarryOutcrop: id + 1000,
+  };
+}
+
+describe('withStructureRoads – převod cest ke kostelu, molu, lomu a mostu', () => {
+  it('cesta končící u vchodu dostane klíč stavby, stavba bez cesty cestu nedostane', () => {
+    const base = structuresVillage();
+    const pier = entranceOf(base, 'pier:50');
+    const bridge = entranceOf(base, 'bridge:9');
+    const s = structuresVillage(
+      // od mola k uzlu – začátek osy u vchodu
+      road(1, [pier, NODE]),
+      // od obydlí 1 k mostu – klíč obydlí už má, konec u mostu dostane `from`
+      road(2, [entranceOf(base, 'dwelling:1'), bridge], { to: 'dwelling:1' }),
+      // stopa rozestavěné stavby u mola klíč nedostane
+      road(3, [pier, { x: 30, z: 50 }], { siteId: 100 }),
+    );
+    const before = JSON.stringify(s);
+    const next = withStructureRoads(s);
+    expect(JSON.stringify(s)).toBe(before);
+    expect(roadOf(next, 1)).toMatchObject({ to: 'pier:50' });
+    expect(roadOf(next, 1)!.from).toBeUndefined();
+    expect(roadOf(next, 2)).toMatchObject({ to: 'dwelling:1', from: 'bridge:9' });
+    expect(roadOf(next, 3)!.to).toBeUndefined();
+    // molo 51 bez cesty cestu nedostane (Pravidlo 5)
+    expect(next.roads!.roads).toHaveLength(3);
+    // obydlí 1 zaniklo – cestu k mostu drží most
+    next.dwellings = next.dwellings.filter((d) => d.id !== 1);
+    settleVillageRoads(next, START + 60, LANDSCAPE);
+    expect(roadOf(next, 2)!.condition).toBeUndefined();
+  });
+
+  it('rozestavěná stavba s prací cestu nedostane, bez práce ano', () => {
+    const s = structuresVillage();
+    s.constructions = [quarrySite(100, -60, 0, 10), quarrySite(101, 60, -60, 0)];
+    const next = withStructureRoads(s);
+    expect(next.constructions[0]!.siteRoadDone).toBe(true);
+    expect(next.constructions[1]!.siteRoadDone).toBeUndefined();
+    expect(s.constructions[0]!.siteRoadDone).toBeUndefined();
+    siteRoadsDay(next, START + 1, LANDSCAPE, LAYER);
+    expect(next.roads!.roads.some((r) => r.siteId === 100)).toBe(false);
+  });
+
+  it('převod je idempotentní (týž objekt), ves bez těchto staveb beze změny', () => {
+    const base = structuresVillage();
+    const s = structuresVillage(road(1, [entranceOf(base, 'pier:50'), NODE]));
+    s.constructions = [quarrySite(100, -60, 0, 10)];
+    const next = withStructureRoads(s);
+    expect(next).not.toBe(s);
+    expect(withStructureRoads(next)).toBe(next);
+    const plain = oldVillage();
+    expect(withStructureRoads(plain)).toBe(plain);
+  });
+
+  it('načtení vsi převod pustí jednou', () => {
+    const base = structuresVillage();
+    const s = structuresVillage(road(1, [entranceOf(base, 'pier:50'), NODE]));
+    // místa ves už má (převod `village-places` by dal místo pro vodu na konec cesty u mola)
+    s.places = [];
+    const ctx: VillageMigrationContext = {
+      obstacles: LAYER,
+      landscape: LANDSCAPE,
+      load: { today: START + 1, weatherSeed: null, landscape: LANDSCAPE, obstacles: LAYER },
+    };
+    const once = migrateVillage(s, ctx);
+    expect(roadOf(once, 1)!.to).toBe('pier:50');
+    expect(migrateVillage(once, ctx)).toBe(once);
   });
 });
 

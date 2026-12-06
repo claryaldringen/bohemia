@@ -296,6 +296,12 @@ export interface PathVillage {
    * ke stavbám, mřížku chodců nemění. Bez údaje žádná.
    */
   places?: readonly { key: string; x: number; z: number }[];
+  /**
+   * Kostely, mola, lomy a mosty (building-paths.md – Rozhodnutí Martina, 5. 12. 2026 podle
+   * doporučení) – klíč, bod vchodu (m) a jestli stavba stojí (`villageStructurePoints`). Vchod pro
+   * cesty ke stavbám, mřížku chodců nemění. Bez údaje žádné.
+   */
+  structures?: readonly { key: string; x: number; z: number; built: boolean }[];
 }
 
 export interface PathNetworkInput {

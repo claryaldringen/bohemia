@@ -149,7 +149,9 @@ day, villagers)`: učni (synové mistra od `LODGE.apprenticeFromAge` v jeho dom�
 - **Dokončení:** `finishConstructions` – po střeše `finishChurchRoof` přidá `Church` do
   `VillageState.churches` (id = id stavby, `finishedDay`) a kroniku `construction-finished`;
   staveniště končí (`isChurchFinished`) po výzdobě (`finishChurch` – `decoratedDay`), nebo hned bez
-  štukatéra. Zrušení vrátí nezazděný kámen (`returnChurchStone`). Ves bez kostela nic z toho
+  štukatéra. Cesta ke kostelu (`village-roads.md` – Kostel, molo, lom a most): vchod metr před
+  průčelím (`churchEntrance` – `churchDoor`), stopa staveniště dostane klíč `church:<id>` hned po
+  střeše. Zrušení vrátí nezazděný kámen (`returnChurchStone`). Ves bez kostela nic z toho
   nespouští (zlatý otisk beze změny).
 - **Web:** `placeChurchForPlayer` (`apps/web/lib/village.ts`, právo `placeChurch` = `build`),
   server action `placeChurch`, vstup `parsePlaceChurchInput` / `parseChurchDims`

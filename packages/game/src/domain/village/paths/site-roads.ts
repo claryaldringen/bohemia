@@ -17,7 +17,11 @@ import type {
   VillageRoads,
   VillageState,
 } from '../types';
-import { type BuildingEntrance, villageEntrances } from './building-entrances';
+import {
+  type BuildingEntrance,
+  villageEntrances,
+  villageStructurePoints,
+} from './building-entrances';
 import {
   type Grid,
   builtDwellingBuilding,
@@ -40,9 +44,22 @@ import { trailTerrain } from './terrain';
 import { pathVillageOf, villageWalkGrid } from './village';
 
 /**
+ * Kostel, molo, lom a most (building-paths.md – Rozhodnutí Martina, 5. 12. 2026 podle doporučení:
+ * „cestu dostanou i kostel, molo a lom, most se napojí bližším koncem, milíř a obilné jámy ne“) –
+ * stavby s cestou od 6. 12. 2026 (převod `withStructureRoads`).
+ */
+export const STRUCTURE_ROAD_KINDS: ReadonlySet<ConstructionKind> = new Set<ConstructionKind>([
+  'church',
+  'pier',
+  'quarry',
+  'bridge',
+]);
+
+/**
  * Stavby, ke kterým se vyšlape cesta (building-paths.md – Pravidlo 1: „Ke každé stavbě, kam se
  * chodí (dnešní vchody staveb – paths.md, Vchody), vede cesta.“): obydlí (i dílna a dvorec)
- * a jeho přestavba, hřbitov, ohrada, humno, modla a svatyně.
+ * a jeho přestavba, hřbitov, ohrada, humno, modla a svatyně; navíc kostel, molo, lom a most
+ * (`STRUCTURE_ROAD_KINDS`).
  */
 export const SITE_ROAD_KINDS: ReadonlySet<ConstructionKind> = new Set<ConstructionKind>([
   'dwelling',
@@ -52,12 +69,14 @@ export const SITE_ROAD_KINDS: ReadonlySet<ConstructionKind> = new Set<Constructi
   'threshing-floor',
   'idol',
   'shrine',
+  ...STRUCTURE_ROAD_KINDS,
 ]);
 
 /**
  * Klíč vchodu staveniště ve `villageEntrances`: nové obydlí `site:<id stavby>`, přestavba
- * `dwelling:<id obydlí>`, hřbitov a ohrada (i rozšíření) klíčem své stavby, humno, modla
- * a svatyně `<druh>:<id stavby>`; jiná stavba (nebo bez id) null.
+ * `dwelling:<id obydlí>`, hřbitov a ohrada (i rozšíření) klíčem své stavby, humno, modla,
+ * svatyně, kostel, molo a most `<druh>:<id stavby>` (kostel, molo i most mají id stavby), lom
+ * `quarry:<id výchozu>`; jiná stavba (nebo bez id) null.
  */
 export function siteKeyOf(c: Construction): string | null {
   switch (c.kind) {
@@ -74,7 +93,12 @@ export function siteKeyOf(c: Construction): string | null {
     case 'threshing-floor':
     case 'idol':
     case 'shrine':
+    case 'church':
+    case 'pier':
+    case 'bridge':
       return `${c.kind}:${c.id}`;
+    case 'quarry':
+      return c.quarryOutcrop === undefined ? null : `quarry:${c.quarryOutcrop}`;
     default:
       return null;
   }
@@ -427,4 +451,69 @@ export function withBuildingPaths(state: VillageState, landscape: Landscape): Vi
       : c,
   );
   return { ...state, roads: next, constructions };
+}
+
+/**
+ * Převod starší vsi na cesty ke kostelu, molu, lomu a mostu (building-paths.md – Rozhodnutí
+ * Martina, 5. 12. 2026 podle doporučení, a Pravidlo 5: „Stavbám bez cesty ji převod nedostaví.“).
+ * Na kopii: živá cesta (ne stopa stavby) s koncem do `ROAD_ANCHORS.entranceM` od vchodu stojící
+ * stavby těchto druhů, ke které ještě žádná cesta s jejím klíčem nevede, dostane klíč do volného
+ * pole – začátek osy `to`, konec osy `from` (jako `withBuildingPaths`) – drží ji stavba, i když
+ * cesta vede i k jiné stavbě, která zanikne. Stavba těchto druhů s prvním dnem práce za dřívějších
+ * pravidel dostane `siteRoadDone` – cestu jí převod nedostaví; bez práce ji dostane prvním dnem
+ * práce. Idempotentní bez příznaku: stavba s klíčovanou cestou se znovu nepřevádí, stavba s prací
+ * má po převodu i po každém dni `siteRoadDone`. Nic k převodu – týž objekt.
+ */
+export function withStructureRoads(state: VillageState): VillageState {
+  let flagged = false;
+  const constructions = state.constructions.map((c) => {
+    if (!STRUCTURE_ROAD_KINDS.has(c.kind) || c.done <= 0 || c.siteRoadDone) return c;
+    flagged = true;
+    return { ...c, siteRoadDone: true as const };
+  });
+  const roads = state.roads;
+  const keyed = new Map<number, { to?: string; from?: string }>();
+  const live = (roads?.roads ?? []).filter(
+    (r) => !r.abandoned && r.points.length >= 2 && r.siteId === undefined,
+  );
+  if (roads && live.length > 0) {
+    const reached = new Set<string>();
+    for (const r of live) {
+      if (r.to !== undefined) reached.add(r.to);
+      if (r.from !== undefined) reached.add(r.from);
+    }
+    for (const e of villageStructurePoints(state)) {
+      if (!e.built || reached.has(e.key)) continue;
+      const near = (p: RoadPoint): boolean =>
+        length2(p.x - e.x, p.z - e.z) <= ROAD_ANCHORS.entranceM;
+      for (const road of live) {
+        const k = keyed.get(road.id) ?? {};
+        if (road.to === undefined && k.to === undefined && near(road.points[0]!)) k.to = e.key;
+        else if (
+          road.from === undefined &&
+          k.from === undefined &&
+          near(road.points[road.points.length - 1]!)
+        ) {
+          k.from = e.key;
+        } else continue;
+        keyed.set(road.id, k);
+      }
+    }
+  }
+  if (!flagged && keyed.size === 0) return state;
+  return {
+    ...state,
+    ...(flagged ? { constructions } : {}),
+    ...(roads && keyed.size > 0
+      ? {
+          roads: {
+            ...roads,
+            roads: roads.roads.map((r) => {
+              const k = keyed.get(r.id);
+              return k ? { ...r, ...k } : r;
+            }),
+          },
+        }
+      : {}),
+  };
 }

@@ -6,12 +6,11 @@
 // (`ore-site-layout.ts`) do terénu neprořezává – hloubku dělá val kolem a tmavé dno.
 import {
   CHURCH,
+  churchDoor,
   churchFootprintWorld,
   churchLocalToWorld,
-  churchParts,
   churchyardGraves,
   churchyardRect,
-  wallThickness,
   type ChurchDims,
   type ChurchType,
   type Position,
@@ -293,29 +292,13 @@ function disc(
   }
 }
 
-/** Střed vchodu kostela ve světě a směr ven (jednotkový) – západní stěna nejzápadnější části. */
+/** Střed vchodu kostela ve světě a směr ven (jednotkový) – jádro (`churchDoor`). */
 export function churchDoorWorld(
   type: ChurchType,
   dims: ChurchDims,
   position: Position,
 ): { x: number; z: number; outX: number; outZ: number } {
-  let door: { cx: number; cz: number; minX: number } | null = null;
-  for (const part of churchParts(type, dims)) {
-    if (part.kind === 'aisle') continue;
-    const s = part.shape;
-    const t = wallThickness(part.height);
-    const x =
-      s.kind === 'rect'
-        ? s.cx - s.length / 2 - t
-        : s.kind === 'circle'
-          ? s.cx - s.r - t
-          : s.cx - (s.facing === 1 ? 0 : s.r + t);
-    if (door === null || x < door.minX) door = { cx: x, cz: s.cz, minX: x };
-  }
-  const local = door ?? { cx: 0, cz: 0, minX: 0 };
-  const at = churchLocalToWorld(position, local.cx, local.cz);
-  const out = churchLocalToWorld({ ...position, x: 0, z: 0 }, -1, 0);
-  return { x: at.x, z: at.z, outX: out.x, outZ: out.z };
+  return churchDoor(type, dims, position);
 }
 
 /** Hrob na hřbitůvku: střed ve světě a natočení osy hrobu (podél osy kostela), `fresh` = čerstvý. */

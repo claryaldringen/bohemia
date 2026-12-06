@@ -85,7 +85,12 @@ import {
 import { villageFordsClosed } from '../disasters/ford-closure';
 import { lineRoads } from './road-lining';
 import { fixedRoadIds, settleRoadCondition } from './road-condition';
-import { standingBuildingKeys, villageEntrances, villagePlacePoints } from './building-entrances';
+import {
+  standingBuildingKeys,
+  villageEntrances,
+  villagePlacePoints,
+  villageStructurePoints,
+} from './building-entrances';
 import { heldRoadIds } from './held-roads';
 import { type Grid, cellX, cellZ, cellsAround, squareCellsOf, villageGrid } from './network-grid';
 import { ENTRANCE_REACH_M } from './network-types';
@@ -304,6 +309,7 @@ export function pathVillageOf(state: VillageState, day: number, landscape: Lands
   const fortifications = pathFortificationsOf(state, landscape);
   const bridges = villagePathBridges(state);
   const places = villagePlacePoints(state);
+  const structures = villageStructurePoints(state);
   const pens = villagePens(state).map((p) => ({
     id: p.id,
     cell: { x: p.cell.x, y: p.cell.y },
@@ -403,6 +409,8 @@ export function pathVillageOf(state: VillageState, day: number, landscape: Lands
     ...(bridges.length > 0 ? { bridges } : {}),
     // místa bez stavění s cestou (building-paths.md) – ves bez nich beze změny
     ...(places.length > 0 ? { places } : {}),
+    // kostely, mola, lomy a mosty – vchody pro cesty ke stavbám; ves bez nich beze změny
+    ...(structures.length > 0 ? { structures } : {}),
   };
 }
 

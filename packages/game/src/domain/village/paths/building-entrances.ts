@@ -4,11 +4,16 @@
 // (`network-targets.ts`, paths.md – Vchody). Deterministická vrstva (jen přesná aritmetika –
 // soubor hlídá ESLint jako síť pěšin).
 
+import { villageManor } from '../people/manor';
 import type { VillageState } from '../types';
 import {
+  bridgeEntrance,
   cemeteryEntrance,
+  churchEntrance,
   penGateToward,
   penSquaresEntrance,
+  pierEntrance,
+  quarryEntrance,
   sacredEntrance,
   threshingFloorEntrance,
 } from './entrances';
@@ -19,8 +24,9 @@ import type { PathVillage } from './network-types';
 
 /**
  * Vchod stavby, ke které vede cesta: klíč stavby (`dwelling:<id>`, `cemetery:<id>`, `pen:<id>`,
- * `threshing-floor:<id>`, `idol:<id>`, `shrine:<id>`; rozestavěné obydlí `site:<id stavby>`), bod
- * vchodu (m) a jestli je stavba hotová.
+ * `threshing-floor:<id>`, `idol:<id>`, `shrine:<id>`, `church:<id>`, `pier:<id>`,
+ * `quarry:<id výchozu>`, `bridge:<id>`; rozestavěné obydlí `site:<id stavby>`), bod vchodu (m)
+ * a jestli je stavba hotová.
  */
 export interface BuildingEntrance {
   key: string;
@@ -33,8 +39,9 @@ export interface BuildingEntrance {
  * Vchody staveb vsi (paths.md – Vchody): obydlí bránou (`gateOf`, i rozestavěná – klíč
  * `site:<id>`), hřbitov brankou (bez hotového obydlí vchod nemá), ohrada brankou k nejbližšímu
  * obydlí, humno a modla se svatyní vstupem na předku. Hřbitov, ohrada, humno a posvátná stavba
- * i rozestavěné – klíč jako hotové. Místa bez stavění (`PathVillage.places`) bodem místa jako
- * hotové. Pořadí: obydlí, hřbitovy, ohrady, humna, posvátné stavby, místa.
+ * i rozestavěné – klíč jako hotové. Kostel, molo, lom a most (`PathVillage.structures` –
+ * `villageStructurePoints`) a místa bez stavění (`PathVillage.places`, jako hotové) bodem vchodu.
+ * Pořadí: obydlí, hřbitovy, ohrady, humna, posvátné stavby, kostely, mola, lomy, mosty, místa.
  */
 export function villageEntrances(village: PathVillage): BuildingEntrance[] {
   const out: BuildingEntrance[] = [];
@@ -64,7 +71,86 @@ export function villageEntrances(village: PathVillage): BuildingEntrance[] {
   for (const b of village.sacred?.buildings ?? []) {
     add(`${b.kind}:${b.id}`, sacredEntrance(b), b.built);
   }
+  for (const p of village.structures ?? []) add(p.key, p, p.built);
   for (const p of village.places ?? []) add(p.key, p, true);
+  return out;
+}
+
+/** Vchod kostela, mola, lomu nebo mostu – klíč, bod (m) a jestli stavba stojí. */
+export interface StructurePoint {
+  key: string;
+  x: number;
+  z: number;
+  built: boolean;
+}
+
+/**
+ * Dvorec vsi pro vchod lomu a mostu (nejblíž dvorci); bez něj první obydlí nebo staveniště, bez
+ * nich počátek – jako `villageCentre`.
+ */
+function manorPoint(state: Pick<VillageState, 'manorId' | 'dwellings' | 'constructions'>): {
+  x: number;
+  z: number;
+} {
+  const p =
+    villageManor(state)?.position ??
+    state.dwellings[0]?.position ??
+    state.constructions.find((c) => c.position !== null)?.position ??
+    null;
+  return p ? { x: p.x, z: p.z } : { x: 0, z: 0 };
+}
+
+/**
+ * Vchody kostelů, mol, lomů a mostů (building-paths.md – Rozhodnutí Martina, 5. 12. 2026 podle
+ * doporučení: „cestu dostanou i kostel, molo a lom, most se napojí bližším koncem“): kostel metr
+ * před průčelím (`churchEntrance`; rozestavěný ze staveniště – po střeše stojí), molo za koncem
+ * na břehu (`pierEntrance`; rozestavěné má `builtDay` null), lom za okrajem plochy nejblíž dvorci
+ * (`quarryEntrance`, klíč id výchozu), most koncem bližším dvorci (`bridgeEntrance`; rozestavěný
+ * ze stavby, spadlý a stržený vchod nemá). Pořadí: kostely, mola, lomy, mosty – vždy hotové, pak
+ * rozestavěné.
+ */
+export function villageStructurePoints(
+  state: Pick<
+    VillageState,
+    'churches' | 'piers' | 'quarries' | 'bridges' | 'constructions' | 'dwellings' | 'manorId'
+  >,
+): StructurePoint[] {
+  const out: StructurePoint[] = [];
+  const add = (key: string, at: { x: number; z: number }, built: boolean): void => {
+    out.push({ key, x: at.x, z: at.z, built });
+  };
+  const churches = state.churches ?? [];
+  for (const c of churches) add(`church:${c.id}`, churchEntrance(c), true);
+  for (const c of state.constructions) {
+    if (c.kind !== 'church' || !c.church || c.position === null) continue;
+    if (churches.some((k) => k.id === c.id)) continue;
+    add(`church:${c.id}`, churchEntrance({ ...c.church, position: c.position }), false);
+  }
+  for (const p of state.piers ?? []) {
+    add(`pier:${p.id}`, pierEntrance(p.position), p.builtDay !== null);
+  }
+  // dvorec jen pro lom a most
+  let manor: { x: number; z: number } | null = null;
+  const toward = (): { x: number; z: number } => (manor ??= manorPoint(state));
+  const quarries = state.quarries ?? [];
+  for (const q of quarries) {
+    const area = { x: q.x, z: q.z, rotation: q.rotation };
+    add(`quarry:${q.outcropId}`, quarryEntrance(area, toward()), true);
+  }
+  for (const c of state.constructions) {
+    if (c.kind !== 'quarry' || c.quarryOutcrop === undefined || c.position === null) continue;
+    const outcrop = c.quarryOutcrop;
+    if (quarries.some((q) => q.outcropId === outcrop)) continue;
+    add(`quarry:${outcrop}`, quarryEntrance(c.position, toward()), false);
+  }
+  for (const b of state.bridges ?? []) {
+    if (b.goneDay === undefined) add(`bridge:${b.id}`, bridgeEntrance(b.ends, toward()), true);
+  }
+  for (const c of state.constructions) {
+    if (c.kind === 'bridge' && c.bridge) {
+      add(`bridge:${c.id}`, bridgeEntrance(c.bridge.ends, toward()), false);
+    }
+  }
   return out;
 }
 
@@ -122,7 +208,9 @@ export function fieldRoadKeys(
 /**
  * Klíče hotových stojících staveb (building-paths.md – Pravidlo 3: „Cesta zůstává, dokud stojí
  * stavba, ke které vede.“): obydlí (i dílny a dvorec), hřbitovy, ohrady, humna a posvátné stavby,
- * které stav drží – spadlé a zbořené ve stavu nejsou; rozestavěné drží cestu `Road.siteId`. Navíc
+ * které stav drží – spadlé a zbořené ve stavu nejsou; rozestavěné drží cestu `Road.siteId`.
+ * Kostely, hotová mola (i opuštěná – stojí), lomy a stojící mosty (spadlý a stržený most má
+ * `goneDay`) – `villageStructurePoints`. Navíc
  * místa bez stavění (`villagePlacePoints` – místo pro vodu, lesní místo, rudiště, hliniště)
  * a pole, sady a vinice s cestou k okraji (`fieldRoadKeys`).
  */
@@ -139,6 +227,10 @@ export function standingBuildingKeys(
     | 'parts'
     | 'orchards'
     | 'vineyards'
+    | 'churches'
+    | 'piers'
+    | 'quarries'
+    | 'bridges'
   >,
 ): Set<string> {
   const keys = new Set<string>();
@@ -149,6 +241,10 @@ export function standingBuildingKeys(
     if (f.builtDay !== null) keys.add(`threshing-floor:${f.id}`);
   }
   for (const b of state.sacredBuildings ?? []) keys.add(`${b.kind}:${b.id}`);
+  for (const c of state.churches ?? []) keys.add(`church:${c.id}`);
+  for (const p of state.piers ?? []) if (p.builtDay !== null) keys.add(`pier:${p.id}`);
+  for (const q of state.quarries ?? []) keys.add(`quarry:${q.outcropId}`);
+  for (const b of state.bridges ?? []) if (b.goneDay === undefined) keys.add(`bridge:${b.id}`);
   for (const p of villagePlacePoints(state)) keys.add(p.key);
   for (const k of fieldRoadKeys(state)) keys.add(k);
   return keys;

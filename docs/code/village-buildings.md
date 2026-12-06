@@ -453,7 +453,8 @@ Stavba jako humno (`boats/pier.ts`, `placement/placement-pier.ts`): cena `BUILD_
 (`PIER.laborManDays`, `PIER.trees` stromů předem), rozestavěné molo vznikne hned
 (`VillageState.piers`, `Pier.builtDay` null) a zabírá půdorys (`pierFootprint`, `PlacementVillage.piers`
 – ostatní stavby ho nepřekryjí), po dostavění (`finishPier` v `finishConstructions`) dostane den
-a je v provozu (`builtPiers` – bez `disusedDay`).
+a je v provozu (`builtPiers` – bez `disusedDay`). Cesta k molu (`village-roads.md` – Kostel, molo,
+lom a most): vchod `pier:<id>` metr za koncem na břehu (`pierEntrance`), drží ji i opuštěné molo.
 
 - **Místo** (`checkPierPlacement`, natočení `pierOrientation`): bod na břehu řeky mapy
   (`riverNetwork` – řeka kostry nebo prémie, **ne potok**) do `PIER.lengthM` od vody; natočení

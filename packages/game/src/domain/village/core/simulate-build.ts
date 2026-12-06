@@ -480,6 +480,8 @@ export function finishConstructions(
     // kostel je hotový po střeše, staveniště běží dál na výzdobě (churches.md – Stavba)
     if (c.kind === 'church' && finishChurchRoof(state, c, day)) {
       state.chronicle.push(finishedEvent(day, c, null));
+      // kostel stojí od střechy – cesta staveniště je jeho (building-paths.md – Pravidla 1 a 3)
+      finishSiteRoad(state.roads, c.id, `church:${c.id}`);
     }
     if (!isFinished(state, c, founding)) {
       unfinished.push(c);
