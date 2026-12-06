@@ -133,6 +133,7 @@ Doplnění při Úloze A2 (6. 12. 2026, návrh Clauda – Martin pryč, „Dodě
   | 17 | Vazal, který napadne jiného vazala téhož pána, tím slib míru porušil; pán dostane upozornění a rozhodne: vypovědět útočníkovi, vypovědět napadenému, nebo nic; NPC pán vypoví vždy útočníkovi | Martin 6. 12. 2026: „Ano, platí“ (návrh Clauda) |
   | 18 | Napadený zvenku (z cizího stromu) pošle posly – svým vazalům svolání, svému pánovi žádost o pomoc; NPC přijde vždy, hráč rozhodne sám | Martin 6. 12. 2026: „Ano“ (návrh Clauda) |
   | 19 | Rod uvnitř funguje jako vazalství: vojvodové vsí rodu jsou vůči hlavě rodu jako vazalové a platí pro ně slib míru (body 16–17 – hlava rodu rozhodne, komu vypoví); napadne-li hlava rodu sama svého vojvodu, je to jako výpověď – napadený se se svou vsí a svými vazaly odtrhne jako samostatný rod a mezi nimi je válka (nahrazuje prozatímní „útok na vlastní rod = boj bez války“) | Martin 6. 12. 2026: „Ano“ (návrh Clauda) |
+  | 20 | Stráž a vojsko držící místo jsou totéž, liší se jen počtem – jeden rozkaz Stráž: na cestě závora a mýto, za války skupina sama zaútočí na nepřítele, který přijde blíž než 30 m (jako dnešní „držet místo“) | Martin 6. 12. 2026: „Mezi stráží a vojskem držícím místo není žádný rozdíl - jen v počtu“ (k otázce plánu 6) |
 
 ## Body k rozhodnutí
 
