@@ -197,6 +197,20 @@ export interface LegacyRoadFields {
   lostRuns?: string[];
 }
 
+/**
+ * Místo bez stavění (building-paths.md – Rozhodnutí Martina, 5. 12. 2026): místo pro vodu
+ * (`water` – jedno pro ves, u vody nejbližší vsi, nehýbe se) a lesní místo (`forest` – u okraje
+ * lesa nejblíž vsi, posune se s okrajem lesa) jsou neviditelné stavby s cestou (klíč
+ * `<druh>:<id>`). Bod (m) je střed buňky mřížky chodců, `day` den založení.
+ */
+export interface VillagePlace {
+  id: number;
+  kind: 'water' | 'forest';
+  x: number;
+  z: number;
+  day: number;
+}
+
 /** Pevné cesty vsi (roads.md). */
 export interface VillageRoads {
   /** Další id úseku, místa a stromu (strom: ROAD_TREE_ID_BASE + id). */

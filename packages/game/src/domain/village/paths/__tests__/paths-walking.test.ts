@@ -33,6 +33,7 @@ import { waterFetchingLabor } from '../../core/labor';
 import { isCropPart, partWalkSpeed, pathCostFactor, roadWalkSpeed } from '../walk-speed';
 import { FIELD_WALK, PATH_WALK, ROAD_WALK } from '../../rules';
 import { advanceVillage } from '../../core/simulate';
+import { placesDay } from '../village-places';
 import type { Person, VillageState } from '../../types';
 import { partWork } from '../../core/year-plan';
 import { LANDSCAPE, part, pathLandscape, pathTestTerrain } from '../../__tests__/paths-fixtures';
@@ -145,7 +146,7 @@ function settled(): VillageState {
 function withField(): VillageState {
   const s = settled();
   const cells = [12, 13, 14, 15, 16].map((x) => ({ x, y: 7 }));
-  return foundField(s, DAY, {
+  const out = foundField(s, DAY, {
     parts: cells.map((cell) => {
       const cx = -142.5 + cell.x * 15;
       const cz = -142.5 + cell.y * 15;
@@ -159,6 +160,10 @@ function withField(): VillageState {
       };
     }),
   });
+  // ves už má místo pro vodu a lesní místo s cestami (building-paths.md – Martin 5. 12. 2026) – jinak
+  // je založí první den a mapa tras se změní 1. dne dalšího měsíce
+  placesDay(out, DAY, LANDSCAPE, null);
+  return out;
 }
 
 describe('vzdálenost chůze dílů pole (refreshWalkDistances)', () => {

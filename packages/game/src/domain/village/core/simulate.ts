@@ -31,6 +31,7 @@ import { overgrowthDay } from '../fields/overgrowth';
 import { roadsDay, roadsMonthSteps } from '../paths/roads';
 import { siteRoadsDay } from '../paths/site-roads';
 import { refreshWalkDistancesSteps } from '../paths/village';
+import { placesDay } from '../paths/village-places';
 import { roadFieldsDay } from '../roads/road-fields';
 import { villageSacredOaks } from '../people/sacred';
 import { moveGrainFromCoveredPits } from '../fields/grain-pit-site';
@@ -464,7 +465,7 @@ function workDayStep(
   return { toil, lordField, disasterEvents };
 }
 
-/** Po práci: hotové zakázky, opotřebení, škody zvěře, stezky a cesty, výpravy a nákupy, kování vozů, dokončené stavby, přestavby a den správce. */
+/** Po práci: hotové zakázky, opotřebení, škody zvěře, stezky a cesty, výpravy a nákupy, kování vozů, dokončené stavby, místa s cestou, přestavby a den správce. */
 function afterWorkDay(
   state: VillageState,
   day: number,
@@ -494,6 +495,10 @@ function afterWorkDay(
   // (building-paths.md – Pravidlo 1)
   siteRoadsDay(state, day, landscape, obstacles);
   finishConstructions(state, day, landscape ?? undefined);
+  // místo pro vodu, lesní místo, rudiště a hliniště s cestou – po dokončení staveb, ať je ves má
+  // hned s první stojící stavbou a rudiště prvním dnem kopání (building-paths.md – Rozhodnutí
+  // Martina, 5. 12. 2026)
+  placesDay(state, day, landscape, obstacles);
   // dvorec vojvody – po zániku dvorce nejstarší obydlí, starší ves dvorec dostane (trade.md)
   keepManor(state);
   decideRebuilds(state, day, obstacles, landscape);

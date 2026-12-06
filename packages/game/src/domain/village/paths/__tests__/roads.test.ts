@@ -441,7 +441,8 @@ describe('pevné cesty v simulaci', () => {
     expect(obstacleChangesAt(old, old.lastDay)).not.toHaveProperty('added');
     const s = advanceVillage(old, Y1 + 3, LAYER, LANDSCAPE);
     expect(s.roads).toBeDefined();
-    expect(s.roads!.roads).toEqual([]);
+    // jen cesty k místu pro vodu a lesnímu místu (building-paths.md – Martin 5. 12. 2026)
+    expect(s.roads!.roads.map((r) => r.to?.replace(/:.*/, '')).sort()).toEqual(['forest', 'water']);
     // roční kontrola cesty nezakládá ani nesbírá kandidáty, práce se sčítá od 1. 11.
     expect(s.roads!.labor.from).toBe(Y1);
     expect(s.roads!.labor.days).toBe(4);

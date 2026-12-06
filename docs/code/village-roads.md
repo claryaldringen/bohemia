@@ -1456,3 +1456,50 @@ louka, kraj mapy).
 - **Testy:** `paths/__tests__/last-legs.test.ts` (plot a voda, svah nad 0,30 na mřížce
   `villageGrid`, pole jako celek, remízy, nedosažitelný cíl, pořadí cest),
   `paths/__tests__/network-walk.test.ts` (dvoje dveře, napojení uprostřed úseku, upravená cesta).
+
+### Místa bez stavění – stavby s cestou (Úloha 9, 6. 12. 2026)
+
+Martin 5. 12. 2026 (building-paths.md – Rozhodnutí): rudiště u vody a místo, kde se nabírá voda
+na pití, jsou stavby (místo pro vodu neviditelné), lesní místo u okraje lesa nejblíž vsi je
+neviditelná stavba a posouvá se s okrajem lesa; ves má jedno místo pro vodu, nehýbe se (Otázka
+6); hliniště je stavba s cestou jako rudiště (Otázka 7). Kód `paths/village-places.ts`.
+
+- **Stav:** `VillageState.places?: VillagePlace[]` (`{ id, kind: 'water' | 'forest', x, z, day }`,
+  id = nejvyšší + 1) a `placesKey?` – otisk posledního posouzení (`walkLayoutKey` + klíče rudišť
+  a hlinišť). Rudiště a hliniště bez nového stavu – z `Workshop.oreSite` / `claySite`.
+- **Klíče** (`villagePlacePoints` v `building-entrances.ts`): `water:<id>`, `forest:<id>`,
+  `ore:<id obydlí>@<den výběru>`, `clay:<id obydlí>@<den výběru>` – ve `standingBuildingKeys`
+  (držení cest) a přes `PathVillage.places` (`pathVillageOf`) ve `villageEntrances` jako hotový
+  vchod (uzel u místa se při rozestupu křižovatek nehýbe, starší cesta končící u místa je
+  připnutá).
+- **Den** (`placesDay`, `afterWorkDay` hned po `finishConstructions`): posoudí se, jakmile ves má
+  stojící stavbu, a pak jen s jiným `placesKey` – jinak nic nehledá. Mřížka `villageWalkGrid`,
+  mapa posledních kusů (`lastLegMap`) ze živých cest; ves bez cesty z buněk kolem vchodů stojících
+  staveb (`entranceMask`, Otázka 2 plánu). Chybí-li místo pro vodu / lesní místo, `placeSpot` –
+  buňka s `PATH_WATER_SPOT` / `PATH_FOREST_EDGE` mimo stavby vsi (`Grid.village`) s nejmenší
+  cenou mapy (remíza nižší index); místo je střed buňky. Místo pro vodu se pak nehýbe. Lesní
+  místo: `movedForestSpot` – nové místo jen, když je nejbližší okraj dál než `FOREST_PLACE.moveM`
+  (50 m, `rules-roads.ts`, návrh Clauda) a do `moveM` od místa není žádný stejně blízký okraj
+  (nehoupe se mezi rovnocennými); posun = nové id, starý záznam pryč. K místu, rudišti
+  a hliništi bez živé cesty do `ROAD_ANCHORS.entranceM`: poslední kus od buněk kolem bodu
+  (`cellsAround`) po `toward` k síti → `formRoad` vyšlapaná od bodu místa s napojením do
+  `ATTACH_M`, `to` = klíč místa (nic se nestaví – plná od prvního dne); ves bez cesty – k vchodu
+  nejbližší stojící stavby s `from`. Po každé nové cestě se mapa přepočítá (další místo se
+  napojí i na ni), nakonec `refreshJunctions`. Nedosažitelné místo – bez cesty, zkusí se znovu
+  s jiným otiskem.
+- **Zánik:** posunuté lesní místo a vyčerpané ložisko (`oreSitesUsed`, další rudiště má jiný
+  den) klíč ztratí – odbočka zarůstá jako cesta ke stržené stavbě (`heldRoadIds`).
+- **Převod** `village-places` (`withVillagePlaces`, jen při načtení): napřed cesta končící do
+  `ROAD_ANCHORS.goalM` od rudiště / hliniště dostane jeho klíč; pak místo pro vodu a lesní místo
+  na konci živé cesty (ne stopy stavby) do `goalM` od suchého břehu / okraje lesa – víc takových
+  → nejmenší cena mapy nejbližší buňky místa, remíza nižší id cesty; místo v bodě konce, klíč do
+  volného pole – začátek osy `to`, konec osy `from` (kus u místa si ho nechá i po rozdělení).
+  Bez takové cesty místo podle `placeSpot` bez cesty (pravidlo 5 – převod cestu nedostaví; dostane
+  ji `placesDay` až s jiným otiskem mapy – převod nastaví `placesKey`). Ves bez stojící stavby
+  a ves s `places` – týž objekt.
+- **Výkon:** posouzení = `villageWalkGrid` + `lastLegMap` (≈ 0,3–0,4 s na vsích testovacího
+  světa) jen se změnou otisku mapy (nejvýš jednou za měsíc) nebo nového rudiště.
+- **Testy:** `paths/__tests__/village-places.test.ts` (`placeSpot` – chůzí, ne vzdušnou čarou,
+  remíza, stavby vsi; `movedForestSpot` – malé a velké ustoupení, rovnocenné okraje),
+  `paths/__tests__/village-places-village.test.ts` (založení s cestou, nehýbe se, lesní místo
+  30 a 80 m, rudiště a hliniště, převod, idempotence, vcelku i po kouscích).

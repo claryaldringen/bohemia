@@ -33,6 +33,7 @@ import { withRoadCondition } from '../paths/road-condition';
 import { withPlannedLining } from '../paths/road-lining';
 import { withMergedRoads } from '../paths/roads-form';
 import { withBuildingPaths } from '../paths/site-roads';
+import { withVillagePlaces } from '../paths/village-places';
 import { withoutWalkStages } from '../paths/village';
 import { withVisitsSeed } from '../paths/visits';
 import { withPenGrace, withPenSpecies } from '../livestock/pens';
@@ -322,6 +323,15 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
     since: '2026-12-05',
     loadOnly: true,
     run: (s, ctx) => withBuildingPaths(s, ctx.landscape),
+  },
+  // místa bez stavění s cestou (building-paths.md – Rozhodnutí Martina, 5. 12. 2026; plán
+  // 2026-12-05-building-paths – Úloha 9): místo pro vodu a lesní místo na konci cesty k vodě
+  // a lesu, cesty k rudišti a hliništi dostanou klíč místa – převod cestu nedostaví
+  {
+    id: 'village-places',
+    since: '2026-12-05',
+    loadOnly: true,
+    run: (s, ctx) => withVillagePlaces(s, ctx.landscape, ctx.obstacles),
   },
 ];
 

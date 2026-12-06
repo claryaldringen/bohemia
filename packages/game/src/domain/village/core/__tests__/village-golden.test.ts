@@ -166,7 +166,11 @@ import { advanceChunked, goldenWorld, stateFingerprint, YEAR } from './village-g
 // vyšlapanost (`roads.wear`), den sčtu cest drží `settledDay` od prvního dne – převod
 // `building-paths` vyšlapanost při načtení maže, dopočet s načítáním tak dá totéž co vcelku;
 // chování beze změny (stav bez `wear` a `settledDay` shodný), jen jiný JSON; dřív 57b798b89d9641dd
-const EXPECTED_YEAR_1 = '66ea3fbf2313aedb';
+// 6. 12. 2026 – místo pro vodu, lesní místo, rudiště a hliniště jsou stavby s cestou
+// (building-paths.md – Martin 5. 12. 2026): ves založí místo pro vodu a lesní místo s cestou,
+// rudiště a hliniště dostanou cestu prvním dnem kopání – jiné cesty a tím chůze a práce;
+// dřív 66ea3fbf2313aedb
+const EXPECTED_YEAR_1 = '59104b1c2514f4c8';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 82b12dd84c08dd63 (vyšlapaná cesta přes plochu
 // staveb nevznikne a napojení ji obejde – jiné cesty a id; roky chůze nejvýš doba vyšlapání)
 // 18. 11. 2026 – D95 výmlat (Martin: „A, C, E“ – výmlat podle kg snopů, rod v zimě dorovná tempo

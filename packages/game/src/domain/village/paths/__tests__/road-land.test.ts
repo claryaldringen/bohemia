@@ -14,6 +14,7 @@ import {
 import { roadFieldsDay, roadLandKey, villageRoadLand } from '../../roads/road-fields';
 import { ROAD_LAND } from '../../rules';
 import { advanceVillage } from '../../core/simulate';
+import { placesDay } from '../village-places';
 import type { Dwelling, Person, Road, TileCell, VillageState } from '../../types';
 import { LANDSCAPE } from '../../__tests__/paths-fixtures';
 import { block } from '../../__tests__/placement-fixtures';
@@ -262,6 +263,9 @@ function village(): VillageState {
     trees: [],
     labor: { from: DAY, days: 0, shares: [] },
   };
+  // ves už má místo pro vodu a lesní místo s cestami (building-paths.md – Martin 5. 12. 2026) – jinak
+  // je založí první den a mapa tras se změní 1. dne dalšího měsíce
+  placesDay(withField, DAY, LANDSCAPE, LAYER);
   return withField;
 }
 

@@ -109,11 +109,25 @@ function vineyardSites(s: VillageState, world: World): Map<string, Site> {
 
 /**
  * Souvislá vinice: od políčka ke slunci nejblíž obydlí přibírá sousedy – napřed `sun` čtverců ke
- * slunci, pak `plain` ostatních (vždy nejbližší k obydlí).
+ * slunci, pak `plain` ostatních (vždy nejbližší k obydlí). `whole` – začne od nejbližšího políčka
+ * ke slunci, odkud vinice doroste do plné velikosti (cesty k místům bez stavění – building-paths.md
+ * – mohou nejbližší políčko odříznout); žádné takové – od nejbližšího.
  */
-function region(sites: Map<string, Site>, sun: number, plain: number): TileCell[] {
-  const sorted = [...sites.values()].sort((a, b) => a.distanceM - b.distanceM);
-  const seed = sorted.find((x) => x.sunny)!;
+function region(sites: Map<string, Site>, sun: number, plain: number, whole = false): TileCell[] {
+  const seeds = [...sites.values()]
+    .sort((a, b) => a.distanceM - b.distanceM)
+    .filter((x) => x.sunny);
+  const first = grow(sites, seeds[0]!, sun, plain);
+  if (!whole) return first;
+  for (const seed of seeds) {
+    const cells = grow(sites, seed, sun, plain);
+    if (cells.length === sun + plain) return cells;
+  }
+  return first;
+}
+
+/** Vinice od políčka `seed` (`region`). */
+function grow(sites: Map<string, Site>, seed: Site, sun: number, plain: number): TileCell[] {
   const chosen = new Map<string, Site>([[key(seed.cell), seed]]);
   const neighbours = (x: Site): Site[] =>
     [
@@ -196,7 +210,7 @@ function wineVillage(world: World, vineyards: boolean, knowsVineyard = true): Vi
   const near = (c: TileCell): boolean =>
     old.some((o) => Math.abs(o.x - c.x) + Math.abs(o.y - c.y) <= 1);
   const free = new Map([...sites].filter(([, x]) => !x.field && !near(x.cell)));
-  return plantVineyard(s, world, region(free, 3, 3));
+  return plantVineyard(s, world, region(free, 3, 3, true));
 }
 
 /** Cesta k první hodnotě, která není konečné číslo (NaN, ±Infinity – JSON by uložil null). */

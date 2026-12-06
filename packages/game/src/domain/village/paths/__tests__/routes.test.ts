@@ -20,6 +20,7 @@ import {
   withRoutes,
 } from '../village';
 import { advanceVillage } from '../../core/simulate';
+import { placesDay } from '../village-places';
 import { partStage } from '../../core/summary';
 import type { LaborShare, Person, StoredRoute, VillageState } from '../../types';
 import { LANDSCAPE } from '../../__tests__/paths-fixtures';
@@ -279,7 +280,7 @@ function withField(): VillageState {
   s.storesKg = 4000;
   s.dwellings[0]!.builtDay = DAY - 20 * 365;
   const cells = [12, 13, 14, 15, 16].map((x) => ({ x, y: 7 }));
-  return foundField(s, DAY, {
+  const out = foundField(s, DAY, {
     parts: cells.map((cell) => {
       const cx = -142.5 + cell.x * 15;
       const cz = -142.5 + cell.y * 15;
@@ -293,6 +294,10 @@ function withField(): VillageState {
       };
     }),
   });
+  // ves už má místo pro vodu a lesní místo s cestami (building-paths.md – Martin 5. 12. 2026) – jinak
+  // je založí první den a mapa tras se změní 1. dne dalšího měsíce
+  placesDay(out, DAY, LANDSCAPE, null);
+  return out;
 }
 
 describe('trasy ve stavu vsi (refreshWalkDistances, withRoutes)', () => {

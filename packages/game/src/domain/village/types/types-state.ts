@@ -64,7 +64,7 @@ import type {
   NeighborDirection,
   Person,
 } from './types-people';
-import type { CartDrive, RoadGrade, VillageRoads } from './types-roads';
+import type { CartDrive, RoadGrade, VillageRoads, VillagePlace } from './types-roads';
 import type { VillageRoutes } from './types-routes';
 import type {
   MerchantStop,
@@ -640,6 +640,18 @@ export interface VillageState {
    * se při načtení smaže – `withoutWalkStages`.)
    */
   walkLayoutKey?: string;
+  /**
+   * Místo pro vodu a lesní místo (building-paths.md – Rozhodnutí Martina, 5. 12. 2026) – založí
+   * je `placesDay`, jakmile ves má stojící stavbu; starší ves dostane převodem `village-places`.
+   * Chybí, dokud se nezakládala.
+   */
+  places?: VillagePlace[];
+  /**
+   * Otisk posledního posouzení míst (`placesDay` – otisk mapy `walkLayoutKey` a klíče rudišť
+   * a hlinišť): se stejným otiskem se místa ani cesty k nim nehledají. Chybí, dokud se
+   * neposuzovalo.
+   */
+  placesKey?: string;
   /**
    * Otisk vstupů vzdáleností chůze kromě pěšin (`walkDistanceKey` v `paths/village.ts` – obydlí,
    * pole, sady, vinice, pevné cesty, opevnění; paths.md – Obilné jámy a vzdálenosti chůze, Martin

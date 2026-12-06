@@ -160,7 +160,7 @@ export function siteRoadAxis(
  * Buňky vchodu: průchodné se středem do `ENTRANCE_REACH_M` od bodu vchodu (vzestupně); žádná –
  * nejbližší průchodná do dvou buněk (`passableNear`, jako brána domácnosti v hledání tras).
  */
-function cellsAround(grid: Grid, at: RoadPoint): number[] {
+export function cellsAround(grid: Grid, at: RoadPoint): number[] {
   const out: number[] = [];
   const r = ENTRANCE_REACH_M;
   cellsIn(grid, at.x - r, at.z - r, at.x + r, at.z + r, (c, x, z) => {
@@ -189,14 +189,17 @@ function movedRebuildGate(landscape: Landscape, c: Construction): RoadPoint | nu
 }
 
 /** Maska buněk kolem vchodů `targets` (`cellsAround`). */
-function entranceMask(grid: Grid, targets: readonly RoadPoint[]): Uint8Array {
+export function entranceMask(grid: Grid, targets: readonly RoadPoint[]): Uint8Array {
   const mask = new Uint8Array(grid.width * grid.height);
   for (const t of targets) for (const c of cellsAround(grid, t)) mask[c] = 1;
   return mask;
 }
 
 /** Vchod z `targets` nejbližší bodu `p` (při shodě první). */
-function nearestEntrance(targets: readonly BuildingEntrance[], p: RoadPoint): BuildingEntrance {
+export function nearestEntrance(
+  targets: readonly BuildingEntrance[],
+  p: RoadPoint,
+): BuildingEntrance {
   let best = targets[0]!;
   let bestD = Infinity;
   for (const t of targets) {
@@ -207,6 +210,29 @@ function nearestEntrance(targets: readonly BuildingEntrance[], p: RoadPoint): Bu
     }
   }
   return best;
+}
+
+/**
+ * Okolí nové cesty ke stavbě (`formRoad`): terén pěšin s překážkami, místa na stromy mimo stavby
+ * vsi, překážky dne `day` a rozdělení prací a stezek s rozdělením úseku.
+ */
+export function siteRoadContext(
+  state: VillageState,
+  day: number,
+  landscape: Landscape,
+  obstacles: ObstacleLayer | null,
+): SpotContext {
+  return {
+    terrain: trailTerrain(landscape, obstacles),
+    blocked: plantingBlocker(state, landscape),
+    layer: obstacles,
+    changes: obstacleChangesAt(state, day),
+    seed: state.seed,
+    split: (from, to) => {
+      splitRoadWork(state.constructions, from, to);
+      splitTrailPieces(state.trails, from, to);
+    },
+  };
 }
 
 /**
@@ -265,17 +291,7 @@ export function siteRoadsDay(
     const end = live.length === 0 ? nearestEntrance(targets, axis[axis.length - 1]!) : null;
     if (end) points.push({ x: end.x, z: end.z });
     const roads = (state.roads ??= emptyRoads(day));
-    context ??= {
-      terrain: trailTerrain(landscape, obstacles),
-      blocked: plantingBlocker(state, landscape),
-      layer: obstacles,
-      changes: obstacleChangesAt(state, day),
-      seed: state.seed,
-      split: (from, to) => {
-        splitRoadWork(state.constructions, from, to);
-        splitTrailPieces(state.trails, from, to);
-      },
-    };
+    context ??= siteRoadContext(state, day, landscape, obstacles);
     const road = formRoad(
       roads,
       points,

@@ -138,6 +138,10 @@ export const ROAD_ACCESS = { minM: 3 } as const;
 // „Zadej to subagentovi“): stopa zrušené stavby zaroste za tolik, kolik jí stavba dala – stav kusů
 // plný × postup stavby, nejméně `minShare` (stavba v pětině → vyšlapaná stopa zaroste za rok)
 export const SITE_ROAD = { minShare: 0.2 } as const;
+// building-paths.md – Rozhodnutí Martina (lesní místo, Martin 5. 12. 2026: „ano“; práh návrh
+// Clauda): lesní místo se posune, až když je nejbližší okraj lesa od sítě dál než `moveM` (50 m)
+// od místa – menší ustoupení lesa nedělá z každého pokáceného kusu novou odbočku
+export const FOREST_PLACE = { moveM: 50 } as const;
 // paths.md – Křižovatky (Martin, #6, pravidlo 9; návrh Clauda, Úloha 9a): vchod `entranceWidths`
 // (1,5) × šířka nejširší přicházející cesty od středu; posledních `bendM` (12 m) osy se ohne do
 // vchodu obloukem s body po `bendStepM` (1 m); natočení a rozevření Y po `rotationStepDeg` (5°),

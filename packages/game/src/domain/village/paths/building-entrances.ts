@@ -33,7 +33,8 @@ export interface BuildingEntrance {
  * Vchody staveb vsi (paths.md – Vchody): obydlí bránou (`gateOf`, i rozestavěná – klíč
  * `site:<id>`), hřbitov brankou (bez hotového obydlí vchod nemá), ohrada brankou k nejbližšímu
  * obydlí, humno a modla se svatyní vstupem na předku. Hřbitov, ohrada, humno a posvátná stavba
- * i rozestavěné – klíč jako hotové. Pořadí: obydlí, hřbitovy, ohrady, humna, posvátné stavby.
+ * i rozestavěné – klíč jako hotové. Místa bez stavění (`PathVillage.places`) bodem místa jako
+ * hotové. Pořadí: obydlí, hřbitovy, ohrady, humna, posvátné stavby, místa.
  */
 export function villageEntrances(village: PathVillage): BuildingEntrance[] {
   const out: BuildingEntrance[] = [];
@@ -63,18 +64,53 @@ export function villageEntrances(village: PathVillage): BuildingEntrance[] {
   for (const b of village.sacred?.buildings ?? []) {
     add(`${b.kind}:${b.id}`, sacredEntrance(b), b.built);
   }
+  for (const p of village.places ?? []) add(p.key, p, true);
+  return out;
+}
+
+/** Místo bez stavění s cestou – klíč a bod (m). */
+export interface PlacePoint {
+  key: string;
+  x: number;
+  z: number;
+}
+
+/**
+ * Místa bez stavění, ke kterým vede cesta (building-paths.md – Rozhodnutí Martina, 5. 12. 2026:
+ * „rudiště u vody je považováno také za stavbu. Místo u vody, kde se nabírá voda na pití také
+ * můžeme považovat za stavbu i když není vidět“; hliniště „ano“): místo pro vodu a lesní místo
+ * (`water:<id>`, `forest:<id>` – `VillageState.places`), rudiště kováře
+ * (`ore:<id obydlí>@<den výběru>` – `Workshop.oreSite`) a hliniště hrnčíře
+ * (`clay:<id obydlí>@<den výběru>` – `Workshop.claySite`). Vyčerpané ložisko klíč ztratí (další
+ * rudiště má jiný den). Pořadí: místa, pak dílny po obydlích.
+ */
+export function villagePlacePoints(
+  state: Pick<VillageState, 'places' | 'dwellings'>,
+): PlacePoint[] {
+  const out: PlacePoint[] = (state.places ?? []).map((p) => ({
+    key: `${p.kind}:${p.id}`,
+    x: p.x,
+    z: p.z,
+  }));
+  for (const d of state.dwellings) {
+    const ore = d.workshop?.oreSite;
+    if (ore) out.push({ key: `ore:${d.id}@${ore.day}`, x: ore.x, z: ore.z });
+    const clay = d.workshop?.claySite;
+    if (clay) out.push({ key: `clay:${d.id}@${clay.day}`, x: clay.x, z: clay.z });
+  }
   return out;
 }
 
 /**
  * Klíče hotových stojících staveb (building-paths.md – Pravidlo 3: „Cesta zůstává, dokud stojí
  * stavba, ke které vede.“): obydlí (i dílny a dvorec), hřbitovy, ohrady, humna a posvátné stavby,
- * které stav drží – spadlé a zbořené ve stavu nejsou; rozestavěné drží cestu `Road.siteId`.
+ * které stav drží – spadlé a zbořené ve stavu nejsou; rozestavěné drží cestu `Road.siteId`. Navíc
+ * místa bez stavění (`villagePlacePoints` – místo pro vodu, lesní místo, rudiště, hliniště).
  */
 export function standingBuildingKeys(
   state: Pick<
     VillageState,
-    'dwellings' | 'cemeteries' | 'pens' | 'threshingFloors' | 'sacredBuildings'
+    'dwellings' | 'cemeteries' | 'pens' | 'threshingFloors' | 'sacredBuildings' | 'places'
   >,
 ): Set<string> {
   const keys = new Set<string>();
@@ -85,5 +121,6 @@ export function standingBuildingKeys(
     if (f.builtDay !== null) keys.add(`threshing-floor:${f.id}`);
   }
   for (const b of state.sacredBuildings ?? []) keys.add(`${b.kind}:${b.id}`);
+  for (const p of villagePlacePoints(state)) keys.add(p.key);
   return keys;
 }

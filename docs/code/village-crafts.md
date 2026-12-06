@@ -129,7 +129,11 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `SceneVillage.oreSites` / `orePits` → `OreSiteRenderer` (`ore-sites.ts`, geometrie
   `ore-site-layout.ts` – val, voda, zarůstání, hromada rudy), ikona `resources/ore.png`; ukázka
   `/dev/landscape` **Rudiště** (`dev-ore.ts`). Ves bez kováře a hrnčíře beze změny
-  (`smith-golden.test.ts`).
+  (`smith-golden.test.ts`). **Rudiště a hliniště mají cestu** (building-paths.md – Martin 5. 12.
+  2026: „rudiště u vody je považováno také za stavbu“, hliniště „ano“): klíč
+  `ore:<id obydlí>@<oreSite.day>` / `clay:<id obydlí>@<claySite.day>` (`villagePlacePoints`)
+  je ve `standingBuildingKeys`, cesta vznikne večer prvního dne kopání (`placesDay`), vyčerpané
+  ložisko klíč ztratí a odbočka zarůstá – village-roads.md, Místa bez stavění.
   **Výběr rudiště** (Martin 20. 10. 2026: „Půjde rudiště také označit?“): `VillageTarget`
   `{ kind: 'ore-site', id: kovárna }` – `pickVillageTarget` po posvátném dubu paprskem přes tvary
   `oreSiteDiscs` (jámy do `ORE_SITE_PIT_REACH_M` od místa – `oreSitePits`, s valem, hromada, místo),

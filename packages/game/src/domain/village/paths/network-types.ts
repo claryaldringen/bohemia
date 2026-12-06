@@ -290,6 +290,12 @@ export interface PathVillage {
    * údaje žádné.
    */
   grainPits?: readonly { id: number; x: number; z: number; open?: boolean }[];
+  /**
+   * Místa bez stavění s cestou (building-paths.md – Rozhodnutí Martina, 5. 12. 2026): místo pro
+   * vodu, lesní místo, rudiště a hliniště – klíč a bod (m; `villagePlacePoints`). Vchod pro cesty
+   * ke stavbám, mřížku chodců nemění. Bez údaje žádná.
+   */
+  places?: readonly { key: string; x: number; z: number }[];
 }
 
 export interface PathNetworkInput {
