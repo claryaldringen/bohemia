@@ -311,8 +311,10 @@ Z toho (návrh Clauda, k doladění po bodech):
    vsi, jídlo pro sebe na cestu (Karavana jí).
 2. **Nosnost** karavany = lidé a vozy karavany + **25 kg na každého otroka**; otroky karavana i **živí** (jídlo na cestu
    kupuje i pro ně), proto je kupuje **průběžně** po cestě – tolik, aby unesli rostoucí náklad a co nejméně jedli.
-3. Otevřené: kolik mincí karavana přiveze (měšec), jak se určí ceny vykupovaného zboží, zda karavana dál prodává i zbroj
-   a víno (dnes `MERCHANTS.goods`).
+3. **Měšec:** karavana přiveze tolik mincí, kolik by stál plný náklad jejích lidí a vozů zbožím z jejího seznamu za
+   výchozí ceny – víc by neodvezla (návrh Clauda; Martin 6. 12. 2026: „Ano takhle to zní dobře“). Utrácí z něj, za
+   prodané zboží jí přibývá; s prázdným měšcem nekoupí nic.
+4. Otevřené: jak se určí ceny vykupovaného zboží, zda karavana dál prodává i zbroj a víno (dnes `MERCHANTS.goods`).
 
 ## Mýto a cesty karavan (Martin 2. 12. 2026)
 
