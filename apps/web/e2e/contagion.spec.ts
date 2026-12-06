@@ -186,7 +186,9 @@ test('dobytčí mor a sarančata – upozornění a řádek sarančat v panelu d
         if (!point) return null;
         await page.mouse.move(point.x - 3, point.y);
         await page.mouse.click(point.x, point.y);
-        return panel.getAttribute('data-kind');
+        // klik před příchodem stavu vsi nic nevybere a panel chybí – čekání na něj by
+        // zablokovalo další kolo s novým klikem (jako výběr obydlí v testu bourání)
+        return panel.getAttribute('data-kind', { timeout: 1_000 }).catch(() => null);
       },
       { timeout: 30_000 },
     )

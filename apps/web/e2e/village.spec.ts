@@ -632,7 +632,9 @@ test('hráč postaví ohradu koní z rozcestníku ohrad – panel ukáže koně,
       async () => {
         await page.mouse.move(point!.x - 3, point!.y);
         await page.mouse.click(point!.x, point!.y);
-        return panel.getAttribute('data-kind');
+        // klik před příchodem stavu vsi nic nevybere a panel chybí – čekání na něj by
+        // zablokovalo další kolo s novým klikem (jako výběr obydlí v testu bourání)
+        return panel.getAttribute('data-kind', { timeout: 1_000 }).catch(() => null);
       },
       { timeout: 20_000 },
     )
@@ -1532,7 +1534,9 @@ test('divoká zvěř ve scéně: modely se načtou a klik na zvíře otevře pan
         if (!point) return null;
         await page.mouse.move(point.x - 3, point.y - 6);
         await page.mouse.click(point.x, point.y - 6);
-        return panel.getAttribute('data-kind');
+        // klik před příchodem stavu vsi nic nevybere a panel chybí – čekání na něj by
+        // zablokovalo další kolo s novým klikem (jako výběr obydlí v testu bourání)
+        return panel.getAttribute('data-kind', { timeout: 1_000 }).catch(() => null);
       },
       { timeout: 30_000 },
     )
@@ -1581,7 +1585,9 @@ test('díl pole ukáže škodu zvěře letos', async ({ page }) => {
         if (!point) return null;
         await page.mouse.move(point.x - 3, point.y);
         await page.mouse.click(point.x, point.y);
-        return panel.getAttribute('data-kind');
+        // klik před příchodem stavu vsi nic nevybere a panel chybí – čekání na něj by
+        // zablokovalo další kolo s novým klikem (jako výběr obydlí v testu bourání)
+        return panel.getAttribute('data-kind', { timeout: 1_000 }).catch(() => null);
       },
       { timeout: 30_000 },
     )
@@ -1680,7 +1686,9 @@ test('vývojový režim: vynucené sucho – ikona na liště, upozornění a oc
         if (!point) return null;
         await page.mouse.move(point.x - 3, point.y);
         await page.mouse.click(point.x, point.y);
-        return panel.getAttribute('data-kind');
+        // klik před příchodem stavu vsi nic nevybere a panel chybí – čekání na něj by
+        // zablokovalo další kolo s novým klikem (jako výběr obydlí v testu bourání)
+        return panel.getAttribute('data-kind', { timeout: 1_000 }).catch(() => null);
       },
       { timeout: 30_000 },
     )
