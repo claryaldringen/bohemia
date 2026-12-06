@@ -430,7 +430,8 @@ function awayEnds(
       waiting.map((p) => p.id),
     );
   }
-  endAway(state, body.refId, Math.max(day, body.untilDay), body.personIds, body.deserted);
+  // den události = den propuštění ochrany – od něj jí cestou domů z domova (Otázka 3 plánu cest)
+  endAway(state, body.refId, Math.max(day, body.untilDay), body.personIds, body.deserted, day);
   if (!body.plague) return [];
   return bringPlagueHome(
     state,

@@ -515,7 +515,9 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
   bez nich se nemění (zlaté hodnoty simulace drží).
   - **Doma:** `isAway(person, day)` (do dne `untilDay`) – `laborPerDay` i `foodNeedPerDay` vrátí 0,
     takže nepřítomný nepracuje (práce dne, řemesla, výhledy správce) ani nejí (`villageFoodNeed`,
-    jídlo, maso, mléko). Jinak žije dál ve vsi (stárne, může zemřít).
+    jídlo, maso, mléko). Jinak žije dál ve vsi (stárne, může zemřít). Robota, služba a ochrana ve
+    dnech cesty mimo `away.atHostFrom` … `atHostUntil` − 1 **jedí doma** (vassalage.md – Svolání,
+    Cesta a jídlo; docs/code/vassalage.md – Lidé a robota, Jídlo na cestu).
   - **U hostitele:** `guestFoodNeed` / `guestFoodNeedPerDay` / `guestLaborToday` – host je dospělý:
     jí jako dospělý ze zásob hostitele (`villageFoodNeed` ho přičte) a pracuje 1 čd denně.
     Práce hostů ve `work()` (`simulate-work.ts`) jde **napřed do rozestavěného opevnění**

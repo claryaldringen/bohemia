@@ -207,6 +207,19 @@ export interface PersonAway {
    * (`returnHome`). Chybí – nenese.
    */
   plagueUntil?: number;
+  /**
+   * Robota, služba a ochrana (plán 2026-12-05-travel-tempo – Otázka 3; Martin 6. 12. 2026: „Ano“ –
+   * vassalage.md, Svolání – Cesta a jídlo): první den u hostitele (den příchodu – od něj ho živí
+   * hostitel). Ve dnech cesty tam jí ze zásob domova (`foodNeedPerDay`). Chybí (nepřítomnost
+   * uložená dřív, jiné druhy) – doma nejí po celou nepřítomnost.
+   */
+  atHostFrom?: number;
+  /**
+   * Den, kdy člověk od hostitele odešel (konec roboty a služby, u ochrany den propuštění –
+   * `endAway`); od něj jí cestou domů ze zásob domova. Chybí – u hostitele do návratu (ochrana
+   * do odvolání).
+   */
+  atHostUntil?: number;
 }
 
 /** Odkaz na osobu napříč vsemi: ves a číslo osoby v jejím stavu (stejný tvar jako u rodů). */

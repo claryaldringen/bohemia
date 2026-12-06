@@ -54,6 +54,8 @@ Každá úloha platí bez odpovědi podle sloupce „Bez odpovědi“; odpověď
 
 **Otázka 2 – odpověď** (Martin 6. 12. 2026): „zajatec ano, poslové můžou být o nco rychlejší, předpokládejme, že posel běží“ – Úloha 12 s úpravou: propuštěný zajatec jde domů tempem výprav, posel po týchž úsecích dvakrát rychleji (`TRAVEL.messengerSpeedup` = 2, návrh Clauda – běh ≈ dvojnásobek svižné chůze).
 
+**Otázka 3 – odpověď** (Martin 6. 12. 2026 k otázce „Lidé na robotě nebo ve službě dnes cestou nejedí nic… Mají si jídlo na cestu nést ze zásob domova, jak říká návrh vazalství?“): „Ano“ – Úloha 13.
+
 ## Global Constraints
 
 - **Pořadí:** Úloha 1 až po commitu Úlohy 0 (karavany tempem výprav). Úlohy, které mohou změnit zlaté otisky vsi – **2 a 7** (po odpovědi i 12 a 13) – poběží až po **Úloze 4 plánu cest ke stavbám** ([2026-12-05-building-paths.md](2026-12-05-building-paths.md)). Úlohy 8–10 až po 5–7; jinak v pořadí čísel.
@@ -669,7 +671,8 @@ it('stezka vylepšená během cesty – okno se nehne', () => {
 
 **Files:** `types/types-people.ts` (`PersonAway.atHostFrom?: number`, `atHostUntil?: number`), `people/people.ts` (`foodNeedPerDay` – `labor`, `service`, `protection`: jí doma mimo dny `atHostFrom` … `atHostUntil` − 1), `domain/vassalage/guests.ts` (`sendAway` zapíše oba dny), místa propuštění (`grep -rn "kind: 'away-ends'" packages/game/src/application` – `atHostUntil` = den propuštění), testy, `docs/design/vassalage.md` (Svolání – Cesta a jídlo: implementováno), `docs/code/vassalage.md`.
 
-- [ ] **Step 1:** padající test `člověk na robotě jí doma ve dnech cesty, u pána ne` (foodNeedPerDay před `atHostFrom` > 0, mezi 0, po `atHostUntil` > 0). **Step 2:** FAIL. **Step 3:** implementuj (bez převodu – nepřítomnost uložená dřív nejí jako dnes). **Step 4:** PASS, kontroly, `nice -n 19 npm run test:slow`. **Step 5:** docs. **Step 6:** commit `feat(game): lidé ve službě jedí na cestě z domova`.
+- [x] **Step 1:** padající test `člověk na robotě jí doma ve dnech cesty, u pána ne` (foodNeedPerDay před `atHostFrom` > 0, mezi 0, po `atHostUntil` > 0). **Step 2:** FAIL. **Step 3:** implementuj (bez převodu – nepřítomnost uložená dřív nejí jako dnes). **Step 4:** PASS, kontroly, `nice -n 19 npm run test:slow`. **Step 5:** docs. **Step 6:** commit `feat(game): lidé ve službě jedí na cestě z domova`.
+- Hotovo (návrh Clauda při provedení): `onTheRoad` (`people.ts`, soukromá) – jí doma, je-li den před `atHostFrom` nebo od `atHostUntil`; bez `atHostFrom` jako dřív. Oba dny zapíše volající do `away` pro `sendAway`: `dispatchCorvee` (`day + travelDays`, `untilDay` hosta) a `sendMenLocked` (`arrivesDay`; služba `guestUntil`, ochrana bez konce). Ochraně dá konec `endAway(…, leftHostDay)` z `away-ends` (`awayEnds` v `inbox.ts` předá den události = den propuštění; je-li ves domova už dopočítaná dál, připadne událost na první nespočítaný den – dřívější dny už jedly jako u pána); výprava a tažení bez `atHostFrom` nic nedostanou. Kdo je propuštěn dřív, než k pánovi došel, jí doma celou cestu (`atHostUntil` < `atHostFrom`). Docs: `travel.md` (Rozhodnutí, Pravidla 2), `vassalage.md` (Svolání – Cesta a jídlo, Lidé a robota), `docs/code/vassalage.md` (Lidé a robota – Jídlo na cestu), `village-core.md` (Nepřítomní a hosté – Doma). Příklad: robota k pánovi na sousední mapě (typické úseky 2 × 2 582 tisícin – 6 dní tam, 6 zpět), 70 člověkodní = 3 lidé × 12 dní cesty × 180 kg ÷ 365 ≈ 17,8 kg jídla z domova (dřív 0); ochrana tamtéž 6 dní tam a po propuštění 6 dní zpět.
 
 ### Task 14 (jen po Otázce 4 „ano“): Sníh na cestách mezi vsemi
 

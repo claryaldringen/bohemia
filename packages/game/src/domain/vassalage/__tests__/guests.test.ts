@@ -63,7 +63,13 @@ describe('robota (dispatchCorvee, returnHome, hostGuests)', () => {
     expect(guests).toHaveLength(1);
     const day = DAY + 1;
     expect(homeLabor(home, day) - homeLabor(state, day)).toBe(1);
-    expect(villageFoodNeed(home, day) - villageFoodNeed(state, day)).toBeCloseTo(180 / 365, 9);
+    // na cestě jí ze zásob domova (Otázka 3 plánu cest), u pána ne
+    expect(villageFoodNeed(state, day)).toBeCloseTo(villageFoodNeed(home, day), 9);
+    const atHost = DAY + TRAVEL;
+    expect(villageFoodNeed(home, atHost) - villageFoodNeed(state, atHost)).toBeCloseTo(
+      180 / 365,
+      9,
+    );
     // vstupní stav se nemění
     expect(home.people.some((p) => p.away)).toBe(false);
 
@@ -199,6 +205,47 @@ describe('robota (dispatchCorvee, returnHome, hostGuests)', () => {
     expect(untilOf(34)).toBe(DAY + 10);
     expect(untilOf(35)).toBe(DAY + 12);
     expect(untilOf(36)).toBe(DAY + 12);
+  });
+
+  // plán 2026-12-05-travel-tempo – Otázka 3 (Martin 6. 12. 2026: „Ano“): jídlo na cestu z domova
+  it('robota zapíše dny u pána; jí doma ve dnech cesty tam i zpět', () => {
+    const home = sender();
+    const { state, guests } = sent(home, 30);
+    const worker = state.people.find((p) => p.away)!;
+    expect(worker.away).toMatchObject({
+      atHostFrom: DAY + TRAVEL,
+      atHostUntil: guests[0]!.untilDay,
+    });
+    const back = guests[0]!.untilDay;
+    expect(villageFoodNeed(state, back)).toBeCloseTo(villageFoodNeed(home, back), 9);
+    expect(villageFoodNeed(state, back - 1)).toBeLessThan(villageFoodNeed(home, back - 1));
+  });
+
+  it('ochrana – u pána do propuštění (away-ends), cestou domů jí doma', () => {
+    const s = sender();
+    sendAway(s, DAY, [34], {
+      kind: 'protection',
+      hostVillageId: 'v-host',
+      refId: 'p1',
+      atHostFrom: DAY + TRAVEL,
+    });
+    const release: VillageEvent = {
+      id: 'e1',
+      villageId: 'v-home',
+      day: DAY + 10,
+      seq: 1,
+      body: { kind: 'away-ends', refId: 'p1', untilDay: DAY + 10 + TRAVEL },
+    };
+    const after = advanceVillage(s, DAY + 10, null, null, [release]);
+    expect(after.people.find((p) => p.id === 34)!.away).toMatchObject({
+      untilDay: DAY + 10 + TRAVEL,
+      atHostFrom: DAY + TRAVEL,
+      atHostUntil: DAY + 10,
+    });
+    // výprava bez pobytu u hostitele dny u pána nedostane
+    sendAway(s, DAY, [35], { kind: 'journey', refId: 'j1' });
+    endAway(s, 'j1', DAY + 12, undefined, undefined, DAY + 10);
+    expect(s.people.find((p) => p.id === 35)!.away).not.toHaveProperty('atHostUntil');
   });
 
   it('starší ves bez hostů a nepřítomných se dopočítá bez nových částí stavu', () => {

@@ -452,6 +452,8 @@ describe('zásilky a lidé ve službě tempem výprav (travel.md – Pravidla 1)
     expect(result).toEqual({ ok: true, arrivesDay: DAY + days });
     const away = (await w.villages.find(w.fromId))!.state.people.find((p) => p.id === man.id)!;
     expect(away.away?.untilDay).toBe(DAY + days + 20 + days);
+    // jídlo na cestu z domova (Otázka 3 plánu cest): u pána od příchodu do konce služby
+    expect(away.away).toMatchObject({ atHostFrom: DAY + days, atHostUntil: DAY + days + 20 });
   });
 
   it('zásilka – příjezd a návrat nosičů ze stejných úseků', async () => {
@@ -580,6 +582,10 @@ describe('zásilky a lidé ve službě tempem výprav (travel.md – Pravidla 1)
     expect(legEndMilli(travel.legs.get(`service:1:${w.fromId}:back:${until}`)!)).toBe(until * 1000);
     expect(travel.legs.get(`protection:1:${w.fromId}:there`)!.party.people).toBe(1);
     expect([...travel.legs.keys()].filter((k) => k.startsWith('protection:'))).toHaveLength(1);
+    // ochrana u pána od příchodu do odvolání – konec dá až propuštění (away-ends)
+    const guard = (await w.villages.find(w.fromId))!.state.people.find((p) => p.id === men[1]!.id)!;
+    expect(guard.away?.atHostFrom).toBe(DAY + travelLegDays({ stages: await stagesOf(w) }));
+    expect(guard.away).not.toHaveProperty('atHostUntil');
   });
 
   it('sendGuardsHome – noha zpět končí v away-ends', async () => {

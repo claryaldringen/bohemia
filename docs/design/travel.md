@@ -19,13 +19,14 @@ tempem a být vidět ve scéně: „2, stejné tempo a vidět je ve scéně“.
 
 ## Rozhodnutí Martina (5. a 6. 12. 2026)
 
-| Rozhodnutí                                                                                                                                                                              | Kdo a kdy                                                                                    |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Karavana kupců je obchodní výprava jako každá jiná – jede stejným tempem a ve vsi, kde zastaví, se den zdrží                                                                            | „Karavana je obchodní výprava jako každá jiná…“                                              |
-| Tempo všech cest mezi vsemi = tempo pochodu výpravy hráče (po cestě a stezce rychleji jako výprava)                                                                                     | „zpomal je na tempo výprav“, „ano“, „ano, zpomal i zásilky a stěhování“                      |
-| Platí pro karavany, obchodní výpravy na trh (i k sousedovi – „ráno tam, večer zpět“ končí), zásilky dávek a stěhování                                                                   | tamtéž                                                                                       |
-| Cesty zůstávají výpočtem podle map a dnů (ne krok za krokem jako výprava hráče); scéna je na mapě, kterou hráč vidí, kreslí, jak jdou po cestě či stezce, v čase, který sedí s výpočtem | „2, stejné tempo a vidět je ve scéně“                                                        |
-| Propuštěný zajatec jde domů tempem výprav; posel (dotaz na kováře a na partnera, zpráva o hotové zakázce) je rychlejší – běží                                                           | 6. 12. 2026: „zajatec ano, poslové můžou být o nco rychlejší, předpokládejme, že posel běží“ |
+| Rozhodnutí                                                                                                                                                                              | Kdo a kdy                                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Karavana kupců je obchodní výprava jako každá jiná – jede stejným tempem a ve vsi, kde zastaví, se den zdrží                                                                            | „Karavana je obchodní výprava jako každá jiná…“                                                      |
+| Tempo všech cest mezi vsemi = tempo pochodu výpravy hráče (po cestě a stezce rychleji jako výprava)                                                                                     | „zpomal je na tempo výprav“, „ano“, „ano, zpomal i zásilky a stěhování“                              |
+| Platí pro karavany, obchodní výpravy na trh (i k sousedovi – „ráno tam, večer zpět“ končí), zásilky dávek a stěhování                                                                   | tamtéž                                                                                               |
+| Cesty zůstávají výpočtem podle map a dnů (ne krok za krokem jako výprava hráče); scéna je na mapě, kterou hráč vidí, kreslí, jak jdou po cestě či stezce, v čase, který sedí s výpočtem | „2, stejné tempo a vidět je ve scéně“                                                                |
+| Propuštěný zajatec jde domů tempem výprav; posel (dotaz na kováře a na partnera, zpráva o hotové zakázce) je rychlejší – běží                                                           | 6. 12. 2026: „zajatec ano, poslové můžou být o nco rychlejší, předpokládejme, že posel běží“         |
+| Lidé na robotě, ve službě a na ochraně jedí ve dnech cesty tam i zpět ze zásob domova (jak říká návrh vazalství), u pána je živí pánova ves                                             | 6. 12. 2026 k otázce „Mají si jídlo na cestu nést ze zásob domova, jak říká návrh vazalství?“: „Ano“ |
 
 ## Pravidla
 
@@ -41,7 +42,9 @@ tempem a být vidět ve scéně: „2, stejné tempo a vidět je ve scéně“.
    ([vazalství](vassalage.md) – Doprava a cílová ves) a stěhování ([odchod](migration.md)); lidé na robotu, ve službě, na ochranu a pomoc (dřív
    2 dny na mapu – Martin 5. 12. 2026: „ano, zpomal i je“); propuštěný zajatec cestou domů
    ([válka](war.md) – Vzdaní, zajetí a výkupné; dřív 2 dny na mapu – Martin 6. 12. 2026: „zajatec
-   ano“). Posel tempem výprav dvakrát rychleji (Pravidla 1).
+   ano“). Posel tempem výprav dvakrát rychleji (Pravidla 1). Lidé na robotě, ve službě a na
+   ochraně jedí ve dnech cesty tam i zpět ze zásob domova, u pána je živí pánova ves
+   (Martin 6. 12. 2026: „Ano“; dřív na cestě nejedli nikde).
 3. **Zastávka karavany.** Ve vsi, kde karavana zastaví (tržní den), pokračuje až druhý den.
 4. **Scéna.** Na mapě, kterou hráč právě vidí, se kreslí všechny tyto cesty, které mapou právě
    jdou – po cestě či stezce v čase podle výpočtu (vjezd a výjezd z mapy), bez popisků. Jako

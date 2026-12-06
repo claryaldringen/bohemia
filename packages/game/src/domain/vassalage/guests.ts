@@ -179,6 +179,8 @@ export function dismissGuests(
  * Lidé pryč s odkazem `refId` bez dne návratu (ochrana do odvolání) se vrátí na začátku dne
  * `untilDay` (mutuje stav; `returnHome`). Kdo den návratu už má, zůstane u něj. S `personIds`
  * (výprava – návrat po hloučcích, expeditions.md) jen tito lidé, ostatní se stejným `refId` zůstávají.
+ * `leftHostDay` – den propuštění: kdo byl u hostitele (`away.atHostFrom`), od něj jí cestou domů
+ * ze zásob domova (`atHostUntil`; plán 2026-12-05-travel-tempo – Otázka 3).
  */
 export function endAway(
   state: VillageState,
@@ -186,6 +188,7 @@ export function endAway(
   untilDay: number,
   personIds?: readonly number[],
   deserted?: true,
+  leftHostDay?: number,
 ): void {
   const only = personIds === undefined ? undefined : new Set(personIds);
   for (const p of state.people) {
@@ -193,6 +196,9 @@ export function endAway(
     if (p.away?.refId === refId && p.away.untilDay === undefined) {
       p.away.untilDay = untilDay;
       if (deserted) p.away.deserted = true;
+      if (leftHostDay !== undefined && p.away.atHostFrom !== undefined) {
+        p.away.atHostUntil = leftHostDay;
+      }
     }
   }
 }
@@ -290,7 +296,8 @@ export function corveeGuests(state: VillageState, input: CorveeInput): Guest[] {
  * Pošle lidi na robotu do pánovy vsi (vassalage.md – Lidé a robota) po dni `day` (ves je spočítaná
  * do `day`): vybere lidi (`corveeWorkers`), rozdělí dny (`corveeStints`) a pošle je pryč
  * (`sendAway`). Kdo odpracuje `d` dní, je u pána od dne `day + travelDays` do `day + travelDays + d`
- * (host) a doma zase v den `day + 2 × travelDays + d` – cesta se do dní nepočítá. Vrací novou ves
+ * (host; `away.atHostFrom` / `atHostUntil` – ve dnech cesty jí doma) a doma zase v den
+ * `day + 2 × travelDays + d` – cesta se do dní nepočítá. Vrací novou ves
  * (vstupní stav nemění) a hosty pro hostitele (`guests-arrive`). Bez koho poslat → `ok: false`.
  */
 export function dispatchCorvee(
@@ -319,6 +326,9 @@ export function dispatchCorvee(
       untilDay: homeUntil,
       hostVillageId: input.hostVillageId,
       refId: input.refId,
+      // na cestě tam i zpět jí ze zásob domova (Otázka 3 plánu cest)
+      atHostFrom: day + input.travelDays,
+      atHostUntil: hostUntil,
     });
     guests.push({
       ref: { villageId: input.homeVillageId, personId: person.id },

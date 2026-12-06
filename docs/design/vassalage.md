@@ -342,8 +342,9 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
   - Návrh Clauda (Ú4.5): jeden člověk odpracuje **nejvýš 30 dní** – víc člověkodní znamená víc
     lidí; ves, která tolik lidí nemá, je pošle déle, ale nejvýš na rok. Muži rodu ani jejich ženy
     na robotu nejdou, z domu jde po jednom a dům si nechá aspoň jednoho pracujícího dospělého.
-    Dokud jsou pryč, doma nepracují ani nejí; v pánově vsi jde jejich práce napřed do rozestavěného
-    opevnění ([opevnění](fortifications.md) – Robota vazalů), zbytek do společné práce (ostatní
+    Dokud jsou pryč, doma nepracují; doma nejedí jen u pána – ve dnech cesty tam i zpět jedí ze
+    zásob domova (Martin 6. 12. 2026: „Ano“ – Svolání, Cesta a jídlo); v pánově vsi jde jejich
+    práce napřed do rozestavěného opevnění ([opevnění](fortifications.md) – Robota vazalů), zbytek do společné práce (ostatní
     stavby, opravy, údržba); polní práce nedělají. V dialogu se u roboty ukáže, kolik lidí na kolik
     dní půjde.
 
@@ -380,7 +381,10 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
 - **Cesta a jídlo** (návrh Clauda): pěšky nebo na svých koních ([koně](horses.md)), ~~2 herní
   dny na políčko~~ – nově **tempem výprav** jako zásilka, tam i domů (Martin 5. 12. 2026: „ano,
   zpomal i je“ – i ochrana a pomoc); jídlo na cestu nesou z domova, během služby je **živí ves, kde slouží** (jako
-  u roboty).
+  u roboty). **Implementováno** (Martin 6. 12. 2026 k otázce „Mají si jídlo na cestu nést ze zásob
+  domova, jak říká návrh vazalství?“: „Ano“): ve dnech cesty tam i zpět jedí ze zásob domovské vsi
+  (služba, robota i ochrana – ta od propuštění pánem), u pána je živí pánova ves; dřív na cestě
+  nejedli nikde.
 - **Ve službě velí pán** – muži se připojí k jeho výpravě nebo obraně jako jeho muži (síla podle
   výcviku a koní – [válka](war.md)); vrátí se po domluvených dnech, nebo dřív, když je pán
   propustí nebo válka skončí. Hráčův muž ve službě: jeho vlastní ves mezitím řídí NPC jménem

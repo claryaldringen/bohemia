@@ -787,6 +787,9 @@ async function sendMenLocked(
       ...(input.days === null ? {} : { untilDay: guestUntil + travelDays }),
       hostVillageId: to!.id,
       refId: input.refId,
+      // na cestě jedí ze zásob domova (Otázka 3 plánu cest); ochrana u pána do propuštění
+      atHostFrom: arrivesDay,
+      ...(input.days === null ? {} : { atHostUntil: guestUntil }),
     });
     if (input.days !== null) {
       next.chronicle.push({

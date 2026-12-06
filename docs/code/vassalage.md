@@ -380,11 +380,18 @@ hostName, refId })` (vstupní stav nemění): `sendAway` s `away = { kind: 'labo
 - **Use-case** `sendCorvee(shipmentDeps, { fromVillageId, toVillageId, laborDays, refId, today })` pod
   zámkem držitele odesílatele: cesta = `shipmentDays(shipmentStages(…)).arrive` – tempem výprav
   jako zásilka (Martin 5. 12. 2026: „ano, zpomal i je“; totéž `sendMen` – služba a ochrana –
-  a stráž domů `sendGuardsHome` z odvolání `recallProtection` i ze vzdání vsi; na cestě dál nejedí
-  – plán 2026-12-05-travel-tempo, Otázka 3 bez odpovědi), uloží ves
+  a stráž domů `sendGuardsHome` z odvolání `recallProtection` i ze vzdání vsi), uloží ves
   (verzovaně, 5 pokusů) a zapíše `guests-arrive` do schránky pána v den příchodu (`ref` =
   `guests:<refId>`). Opakování (pád mezi uložením a zápisem, dvojklik) lidi znovu nepošle, jen dopíše
   událost. Bez řádku v `shipment` – když cíl zanikne, lidé se vrátí sami v den `untilDay`.
+- **Jídlo na cestu** (plán 2026-12-05-travel-tempo – Úloha 13; Martin 6. 12. 2026: „Ano“ –
+  vassalage.md, Svolání – Cesta a jídlo): `away.atHostFrom` (den příchodu k hostiteli) a
+  `atHostUntil` (odchod od něj) – mimo tyto dny jí člověk ze zásob domova (`foodNeedPerDay` –
+  `onTheRoad` v `people.ts`), u pána nejí doma. Zapíše je odeslání: `dispatchCorvee` (od
+  `day + cesta` do `untilDay` hosta) a `sendMen` (od `arrivesDay`; služba do `guestUntil`, ochrana
+  bez konce). Ochraně dá `atHostUntil` až propuštění – `away-ends` (`endAway(…, leftHostDay)` = den
+  události; výprava a tažení bez `atHostFrom` ho nedostanou). Bez převodu: nepřítomnost uložená
+  dřív (bez `atHostFrom`) na cestě nejí jako dřív.
 - **Registr cest** (plán 2026-12-05-travel-tempo – Úloha 6; world.md – Registr cest):
   `peopleLegPlans(state, { refId, homeVillageId, departDay, stages })`
   (`domain/vassalage/people-legs.ts`) – z lidí s `away.refId`: noha tam `<refId>:<ves>:there`, zpět
