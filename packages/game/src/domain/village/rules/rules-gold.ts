@@ -10,10 +10,22 @@
 export const GOLD = { coinGrams: 2.4 } as const;
 
 /**
- * Rýžování zlata (gold.md – Pravidla 1; rešerše – rýžování): měsíce, kdy teče voda bez ledu
- * (duben až říjen), gramy na muže a den a zásoba náplavu v gramech.
+ * Rýžování zlata (gold.md – Pravidla 1 a Rozhodnutí 4; rešerše – rýžování): měsíce, kdy teče voda
+ * bez ledu (duben až říjen), gramy na muže a den z plného náplavu (výnos klesá se zbytkem – náplav
+ * se zbytkem 750 g dá půl gramu) a zásoba náplavu v gramech.
+ *
+ * `minYieldG` – práh výnosu vyučeného za den (gold.md – Rozhodnutí 4, Martin 6. 12. 2026: „až se
+ * jednoho dne prostě přestalo vyplatit těžit“): pod ním vydělá víc prací na poli – den práce na poli
+ * ≈ 2,1 kg obilí (cena jídla v práci typické vsi 0,472 čd na kg obilí – diet.md, Rovnovážné
+ * hospodaření; `KG_PER_MAN_DAY` v hodnotě prémiových krajin) ÷ 37,5 kg obilí za gram zlata (gold.md
+ * – Mince 2,4 g zlata za 90 kg obilí) = 0,056 g. Pod prahem se nerýžuje, v náplavu zůstane 84 g.
  */
-export const PANNING = { months: { from: 4, to: 10 }, gPerManDay: 1, placerG: 1_500 } as const;
+export const PANNING = {
+  months: { from: 4, to: 10 },
+  gPerManDay: 1,
+  placerG: 1_500,
+  minYieldG: 0.056,
+} as const;
 
 /**
  * Šperkař (gold.md – Pravidla 4 a Mince 2,4 g, bod 6; rešerše – zlatnictví): gramy kovu za muže

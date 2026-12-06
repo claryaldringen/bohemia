@@ -182,7 +182,10 @@ describe('dílny zlata – zámky (plán 6, úloha 3b)', () => {
     const n = goldPlacers(gold).length;
     s.goldPanned = Array.from({ length: n }, () => 1_500);
     expect(workshopBlocked(s, DAY, gold, 'panner')).toBe(PANNER_PLACERS_EMPTY);
-    s.goldPanned[0] = 1_499;
+    // zbytek pod prahem výnosu (84 g z 1 500 g – PANNING.minYieldG) se už nevyplatí
+    s.goldPanned[0] = 1_416.01;
+    expect(workshopBlocked(s, DAY, gold, 'panner')).toBe(PANNER_PLACERS_EMPTY);
+    s.goldPanned[0] = 1_400;
     expect(workshopBlocked(s, DAY, gold, 'panner')).toBeNull();
     for (const l of [plain, gold, null]) expect(workshopBlocked(s, DAY, l, 'jeweller')).toBeNull();
     expect(workshopBlocked(s, DAY, plain, 'smith')).toBeNull();

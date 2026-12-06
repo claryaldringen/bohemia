@@ -137,7 +137,7 @@ Plán 6 přinesl zlato: zboží `gold`, tři dílny (rýžovník, šperkař, min
 1. **Mince váží gram** (`GOLD.coinGrams` = 1): 1 g zlata = 1 mince = 15 kg obilí, `carryKg: 0` jako mince. Herní mince odpovídá pražskému denáru kolem roku 965 (≈ 1 g). Podle Martinova „1:1 váhově“ je zlato proti skutečnosti zhruba dvanáctkrát levnější. **Od 27. 11. 2026 mince váží 2,4 g zlata a má hodnotu 90 kg obilí** (Martin – Mince 2,4 g zlata za 90 kg obilí níž).
 2. **Zlato je zboží `gold`** v `TRADE_GOODS` před medem (Martinovo pořadí); cena je pevná, 1 mince za gram na každém trhu; do zápočtu ani do hladiny trhu nepatří (výměna je kov za kov, ne poptávka po zboží).
 3. **Výměna s kýmkoli, kdo mince má** (Martin): zlato kupují cizí kupci, výpravy, které ho mají v „Dostaneš“, a hostitel svými mincemi 1:1, po kupcích a po objednané zbroji. Zbroj hostitel kupcům doplatí napřed mincemi, pak celými gramy zlata. Kde nikdo nemá mince, zlato nic nekoupí.
-4. **Rýžovník:** jen duben–říjen, 1 g na člověkoden vyučeného (učeň půl gramu; herní číslo, ne měření), na nejbližším dosažitelném náplavu s **1 500 g** (nedoplňuje se); mapa se 3–6 náplavy má 4,5–9 kg, rýžovník se synem ji vyrýžuje za 15–30 let. Bez náplavu se zlatem se dílna nepostaví.
+4. **Rýžovník:** jen duben–říjen, 1 g na člověkoden vyučeného z plného náplavu (učeň půl gramu; herní číslo, ne měření), náplav má **1 500 g** (nedoplňuje se); mapa se 3–6 náplavy má 4,5–9 kg. **Od 6. 12. 2026** (Martin – Výnos klesá se zbytkem náplavu níž) výnos klesá se zbytkem náplavu, rýžovník rýžuje na nejbohatším dosažitelném náplavu a pod prahem 0,056 g na člověkoden se nerýžuje – v náplavu zůstane 84 g (≈ 6 %); jeden vyučený rýžovník dostane mapu se 3 náplavy pod práh za ≈ 61 let, se 6 za ≈ 122 let (dřív 1 500 g z nejbližšího náplavu do posledního gramu, rýžovník se synem mapu vyrýžoval za 15–30 let). Bez náplavu, který se vyplatí rýžovat, se dílna nepostaví.
 5. **Šperkař:** zpracuje 1,5 g zlata nebo mincí za člověkoden vyučeného do kapacity výhody `JEWELLER.factor` = 1,5 (se šperkařem je prodej zlata o polovinu dráž (1,5 mince za gram) a platba mincemi o třetinu levnější), nejvýš do kovu vsi; šperky nejsou zboží (Martin). Požár beze změny.
 6. **Šperkař na výpravě:** výprava veze kapacitu `min(šperky, mince + zlato v nákladu)`, použije ji a nepoužitou přiveze zpět.
 7. **Mincovna od roku 950** (Martin; od 4. 12. 2026 prostřední rok novinky – ves ji pozná podle své mapy,
@@ -160,7 +160,7 @@ Plán 6 přinesl zlato: zboží `gold`, tři dílny (rýžovník, šperkař, min
 ### Oznámit Martinovi (návrhy Clauda, které mění pravidla)
 
 1. **Mince váží gram:** gram zlata je jedna mince, tedy 15 kg obilí; zlato je ve hře zhruba dvanáctkrát levnější než ve skutečnosti (Rozhodnutí 1). Martin 27. 11. 2026 rozhodl: „1 mince = 2.4g zlata = 90 kg obilí“ (Mince 2,4 g zlata za 90 kg obilí níž).
-2. **Rýžovník rýžuje od dubna do října** gram zlata denně (učeň půl gramu; herní číslo); náplav má 1,5 kg a nedoplňuje se, mapa 4,5–9 kg se vyrýžuje za 15–30 let, pak dílna stojí (Rozhodnutí 4).
+2. **Rýžovník rýžuje od dubna do října** gram zlata denně z plného náplavu (učeň půl gramu; herní číslo); náplav má 1,5 kg a nedoplňuje se. Od 6. 12. 2026 výnos klesá se zbytkem náplavu a pod 0,056 g denně se nerýžuje – jeden vyučený rýžovník dostane mapu se 3–6 náplavy pod práh za ≈ 61–122 let, ≈ 6 % zlata v náplavech zůstane, pak dílna stojí (Rozhodnutí 4; Výnos klesá se zbytkem náplavu).
 3. **Zlato se mění za mince, ne za zboží:** na trhu stojí minci za gram, kupují ho kupci, výpravy a **každá ves, která má mince** (Martin 22. 11. 2026: „s kýmkoliv, kdo ty mince má“). Je to kov za kov, „Mince utrácí jen vojvoda/správce“ (25. 11. 2026) dál platí pro zboží; objednanou zbroj hostitel kupcům doplatí i zlatem. Kde nikdo nemá mince (do roku 950 skoro všude mimo stezky), zlato nic nekoupí (Rozhodnutí 3).
 4. **Kupci kupují zlato první**, ale měšec 60 mincí se nemění – za průjezd koupí nejvýš 60 g zlata, šperků 40 g; hlavní odbyt je výměna ve vsích s mincemi a od roku 950 mincovna (Rozhodnutí 8). Martin 27. 11. 2026: „Kupcům neomezuj měšec.“ – od té doby kupec za průjezd vykoupí až 1 000 g zlata.
 5. **Šperkař zpracuje 1,5 g denně** do kapacity výhody; prodávající dostane o třetinu mincí méně, než je cena; kapacita platí i na výpravách a nepřeroste kov vsi (Rozhodnutí 5 a 6).
@@ -192,6 +192,42 @@ Rozhodnutí níž jsou **návrh Clauda** k provedení (mění Rozhodnutí 1 a ku
    nahoru (u kupců ve prospěch vsi); nákup pod jednu minci se dál nekoná – drobnosti řeší zápočet.
 
 **Ověřeno 27. 11. 2026 – přepočet Vlkova** (živý stav z databáze `bohemia` – jen čtení, 10 let po dnech od 15. 10. 920, 3 652 dní; návrh Clauda): Vlkov nemá trh vsi, zprávy o trzích, obchodní výpravy ani výsledky výprav ve schránce – žádnou cenu v mincích, takže ho převod `coin-rate` nemění a značku `coinKg` nedostane. Stav po minci 90 kg obilí (`feat/coins-web`) je proto **bit po bitu týž** jako na `feat/landscape` – shodný otisk celého stavu i každé jeho části všech 3 652 dní, konečný stav (31 lidí, z toho 9 z rodu; 17 narození, 12 úmrtí, nikdo hladem) i plán a stavby správce (Vlkov řídí správce). Kodek bez rozdílu: bajty z databáze dekódované a znovu zakódované jsou tytéž a 30 kontrol dává v obou stromech tytéž bajty obou částí stavu a převod tam a zpět beze změny; chyby, `NaN` ani `Infinity` nejsou.
+
+## Výnos klesá se zbytkem náplavu (6. 12. 2026)
+
+Martin 6. 12. 2026: „Prosím tě, u těžby a rýžování zlata, ať ložisko nedoje najednou. Typicky to
+bylo tak, že se neustále snižovaly výnosy, až se jednoho dne prostě přestalo vyplatit těžit“.
+K návrhu Clauda níž: „Ano, platí“.
+
+Pravidla (návrh Clauda schválený Martinem; mění Rozhodnutí 4):
+
+1. **Výnos podle zbytku:** rýžovník vyrýžuje za člověkoden plný výnos (vyučený 1 g, učeň 0,5 g)
+   × zbývající zlato v náplavu ÷ 1 500 g – plný náplav 1 g, poloviční 0,5 g, čtvrtinový 0,25 g
+   (dál ÷ přirážka za chůzi k náplavu, gramy na setiny).
+2. **Kam jde:** na dosažitelný náplav s nejvyšším výnosem – nejbohatší, ne nejbližší; při shodě
+   bližší, pak nižší pořadí náplavu. Náplav si vybere 1. 4. a v sezóně u něj zůstane, dokud se
+   vyplácí (návrh Clauda – jinak by rýžovník po prvním dni přecházel k dalšímu náplavu, který
+   zrovna má o gram víc).
+3. **Kdy přestane:** když by vyučený rýžovník za den vyrýžoval méně, než vydělá den práce na
+   poli: **0,056 g** (`PANNING.minYieldG`). Den práce na poli je ve hře ≈ 2,1 kg obilí (cena jídla
+   v práci typické vsi 0,472 čd na kg obilí – [strava](diet.md), Rovnovážné hospodaření), gram
+   zlata 37,5 kg obilí (Mince 2,4 g zlata za 90 kg obilí). Návrh při schvalování počítal
+   s ≈ 0,1 g (3,75 kg obilí za den); pravidla polí dávají 2,1 kg, proto 0,056 g (den řemeslníka
+   na trhu je 4 kg – [obchod](markets.md), to by bylo 0,107 g). Pod prahem se na náplavu nerýžuje
+   a v náplavu zůstane 84 g (5,6 %); když se nevyplatí žádný, dílna stojí a nová se nepostaví.
+4. **Jiná těžba zlata** ve hře zatím není (hlubinné zlato je jen hodnota prémiové krajiny,
+   hornictví přijde s novinkou `deepGold`) – až přijde, platí pro ni totéž.
+
+**Za jak dlouho (návrh Clauda, výpočet po dnech s gramy na setiny):** jeden vyučený rýžovník
+(1 čd denně, 214 dní sezóny, náplavy u dílny bez přirážky za chůzi) dostane mapu se 3 náplavy pod
+práh za 61 let (po 15 letech zbývá 2,2 kg, po 30 letech 1,1 kg), se 6 náplavy za 122 let;
+vyrýžuje 4 248 g, resp. 8 496 g a 252 g, resp. 504 g zůstane. Rýžovník se synem (≈ 1,4 čd denně)
+za 44, resp. 87 let. Dřív se mapa vyrýžovala do posledního gramu za 21, resp. 42 let (vyučený
+sám).
+
+Stav vsi se nemění (`goldPanned` nese vyrýžované gramy, zbytek je 1 500 g − vyrýžováno), převod
+není potřeba. Hodnota zlatonosného potoka v kalibraci prémiových krajin se zatím nepřepočítala
+([prémiové krajiny](premium-landscapes.md) – Otevřené otázky).
 
 ## Otevřené / Pro Martina
 

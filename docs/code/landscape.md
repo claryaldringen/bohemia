@@ -514,7 +514,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   kostry brodu a průsmyku (`withSkeletonRoute` ve `foundedState` – osa `route` jako vyšlapané pevné
   cesty bez hatě, lávky a průseku a hotová zemská stezka v obou směrech, kam vede; trade.md),
   zlatonosný potok (`goldPlacers` – náplavy v pořadí `goldPlacerSites`; rýžovník na nich rýžuje
-  zlato, než se vyčerpají – `workPanner`, `choosePlacer`, jen konečná chůze; village-crafts.md –
+  zlato, dokud se vyplácí – výnos klesá se zbytkem, `workPanner`, `choosePlacer`, `placerWorthPanning`, jen konečná chůze; village-crafts.md –
   Dílny zlata – asset `gold-placers`). Černozem působí sama přes krajinu. Sad na jižním svahu
   a posvátná místa prémie zanikly (premium-landscapes.md – Kalibrace, 2. 12. 2026).
 - **Osa vod víc řek** (Úloha 7 plánu kostry; world-skeleton.md – Kde všude kostra působí): mapa

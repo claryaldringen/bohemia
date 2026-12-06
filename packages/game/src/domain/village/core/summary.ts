@@ -161,7 +161,7 @@ import type {
 } from '../types';
 import { copyGrid } from '../placement/square-grid';
 import { jewelleryMaterialG, jewelleryOf } from '../trade/jewellery';
-import { placerLeftG } from '../crafts/gold-crafts';
+import { placerLeftG, placerWorthPanning } from '../crafts/gold-crafts';
 import { JEWELLER, PANNING } from '../rules/rules-gold';
 import { goldPlacers } from './premium-effects';
 import { roundGold } from '../trade/market-prices';
@@ -1039,7 +1039,7 @@ function goldWorkshopSummary(
   if (workshop.craft === 'panner') {
     const count = goldPlacers(landscape).length;
     let placersLeft = 0;
-    for (let i = 0; i < count; i++) if (placerLeftG(state, i) > 0) placersLeft++;
+    for (let i = 0; i < count; i++) if (placerWorthPanning(state, i)) placersLeft++;
     const placer = workshop.placer;
     return {
       craft: 'panner',

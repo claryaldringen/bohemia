@@ -164,7 +164,7 @@ většina zatím nemá mechaniku: „Všechny, nerovnost přijmout“): hra při
 a všechny assety od ostrého spuštění; hráč na typu bez mechaniky do jejího příchodu výhodu nemá a nic se mu nevrací.
 Kalibrace počítá s plánem, kdy mechanika přijde (Kalibrace).
 
-**Zlatonosný potok – rýžování je hotové (plán 6, 27. 11. 2026; [gold.md](gold.md)):** rýžovník vybírá 1 500 g z každého z 3–6 náplavů, tj. 4,5–9 kg zlata na mapu, a vyrýžovaný náplav zůstane v krajině (návrh Clauda). Čísla (1 g za člověkoden, 1 500 g na náplav) jsou herní, ne měření; křivka „málo kovu, ale brzy“ a vyrovnání výhody typu s ostatními se nastaví při pozdější kalibraci (měření na víc vsích se nedělá).
+**Zlatonosný potok – rýžování je hotové (plán 6, 27. 11. 2026; [gold.md](gold.md)):** rýžovník vybírá 1 500 g z každého z 3–6 náplavů, tj. 4,5–9 kg zlata na mapu, a vyrýžovaný náplav zůstane v krajině (návrh Clauda). Čísla (1 g za člověkoden, 1 500 g na náplav) jsou herní, ne měření; křivka „málo kovu, ale brzy“ a vyrovnání výhody typu s ostatními se nastaví při pozdější kalibraci (měření na víc vsích se nedělá). **Od 6. 12. 2026 výnos klesá se zbytkem náplavu** ([gold.md](gold.md) – Výnos klesá se zbytkem náplavu): zlato se z potoka dobývá pomaleji (jeden vyučený rýžovník 3 náplavy za ≈ 61 let místo ≈ 21) a ≈ 6 % zlata (84 g z každého náplavu) v potoce zůstane, protože se ho nevyplatí rýžovat. Hodnota typu v kalibraci (Kalibrace – „vyrýžováno za 5 let“, 1 čd na gram) se zatím nepřepočítala – Otevřené otázky.
 
 **Stavební kámen – lom je odlesněný (návrh Clauda 30. 11. 2026):** stěna lomu (i lomu horského
 průsmyku) je vidět – bez stromů a keřů pruh 12 m za hranou čela a 20 m před úpatím (suť a plocha
@@ -1284,6 +1284,12 @@ v práci teprve změří. **Louka do 600 m** = louka do 600 m od místa pro vesn
 - ~~Sdílená mřížka světa a kde začíná nový hráč~~ – hotové (vassalage.md, newcomers.md); otázky
   ke kostře jsou v [world-skeleton.md](world-skeleton.md) – Otevřené otázky.
 - Kdy ve světě přijdou které mechaniky (rok hornictví, lodí, mýta…) – plán pro kalibraci.
+- **Hodnota zlatonosného potoka po 6. 12. 2026** – kalibrace počítá náplav jako 1 500 g vyrýžovaných
+  za 5 let po 1 čd na gram (`ASSET_VALUE.placerYears`, `PLACER_KG`). Od 6. 12. 2026 výnos klesá se
+  zbytkem náplavu a pod prahem 0,056 g na člověkoden se nerýžuje ([gold.md](gold.md) – Výnos klesá
+  se zbytkem náplavu): vytěží se jen ≈ 94 % (1 416 g z náplavu), pomaleji a s rostoucí prací na
+  gram. Přepočet hodnoty typu a dorovnání assetů zatím neproběhly (návrh Clauda – přepočítat při
+  další kalibraci).
 - Hraniční průsmyk – má vyjít cennější než ostatní mapy? Přeměřeno 4. 12. 2026 – nevyjde, bez
   assetů je mezi nejchudšími mapami (Kalibrace – Změřeno – obchod z toku karavan); otázka pro
   Martina zůstává (plán mostů, Otázka 5). Zeptat se nad přeměřením (Kalibrace –

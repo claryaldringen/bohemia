@@ -24,12 +24,31 @@ export const GOLD_CRAFTS: readonly Craft[] = ['panner', 'jeweller', 'minter'];
 
 /** Rýžovník nejde postavit na krajině bez zlatonosného náplavu (gold.md – Pravidla 1). */
 export const PANNER_NO_PLACER = 'Bez zlatonosného náplavu';
-/** Všechny náplavy krajiny jsou vyrýžované (gold.md – Pravidla 1). */
+/** Žádný náplav krajiny se už nevyplatí rýžovat (gold.md – Pravidla 1 a Rozhodnutí 4). */
 export const PANNER_PLACERS_EMPTY = 'Náplavy jsou vyrýžované';
 
 /** Zbývá na náplavu `index` (g) – `PANNING.placerG` − `goldPanned[index]`, nejméně 0. */
 export function placerLeftG(state: Pick<VillageState, 'goldPanned'>, index: number): number {
   return Math.max(0, PANNING.placerG - (state.goldPanned?.[index] ?? 0));
+}
+
+/**
+ * Výnos náplavu `index` na člověkoden vyučeného bez chůze (g; gold.md – Rozhodnutí 4): plný
+ * `PANNING.gPerManDay` × zbytek ÷ `PANNING.placerG` – plný náplav 1 g, poloviční 0,5 g.
+ */
+export function placerYieldG(state: Pick<VillageState, 'goldPanned'>, index: number): number {
+  return (PANNING.gPerManDay * placerLeftG(state, index)) / PANNING.placerG;
+}
+
+/**
+ * Náplav `index` se ještě vyplatí rýžovat – výnos vyučeného (`placerYieldG`) aspoň
+ * `PANNING.minYieldG` (gold.md – Rozhodnutí 4); pod prahem v něm zbytek zlata zůstane.
+ */
+export function placerWorthPanning(
+  state: Pick<VillageState, 'goldPanned'>,
+  index: number,
+): boolean {
+  return placerYieldG(state, index) >= PANNING.minYieldG - EPSILON;
 }
 
 /** Důvod, proč dílnu nejde postavit (gold.md – Pravidla 1 a 3), jinak null; ostatní řemesla null. */
@@ -42,7 +61,7 @@ export function workshopBlocked(
   if (craft === 'panner') {
     const placers = goldPlacers(landscape);
     if (placers.length === 0) return PANNER_NO_PLACER;
-    return placers.every((_, index) => placerLeftG(state, index) <= 0)
+    return placers.every((_, index) => !placerWorthPanning(state, index))
       ? PANNER_PLACERS_EMPTY
       : null;
   }
@@ -59,7 +78,10 @@ export function inPanningSeason(day: number): boolean {
   return month >= PANNING.months.from && month <= PANNING.months.to;
 }
 
-/** První den sezóny rýžování (1. 4.) – `Workshop.placer: null` se zahodí a hledá se znovu. */
+/**
+ * První den sezóny rýžování (1. 4.) – uložený náplav (i `null`) se zahodí a rýžovník si vybere
+ * znovu nejbohatší (gold.md – Rozhodnutí 4).
+ */
 function panningSeasonStart(day: number): boolean {
   const date = dateOfDayIndex(day);
   return date.month === PANNING.months.from && date.day === 1;
@@ -76,10 +98,11 @@ export function pannerWalk(state: VillageState, landscape: Landscape | null): Wa
 }
 
 /**
- * Nejbližší náplav se zlatem (`placerLeftG` > 0), ke kterému se z dílny dojde: chůze `walk`
- * (bez ní vzdušně) na cm, jen konečná – přes potok bez brodu je `Infinity` a ta by se v JSON
- * uložila jako `null` (dopočet po kouscích by se rozešel s dopočtem vcelku). Při shodě nižší
- * index; žádný – null.
+ * Nejbohatší náplav, který se vyplatí rýžovat (`placerWorthPanning`; nejvíc zbývajících gramů –
+ * nejvyšší výnos, gold.md – Rozhodnutí 4), ke kterému se z dílny dojde: chůze `walk` (bez ní
+ * vzdušně) na cm, jen konečná – přes potok bez brodu je `Infinity` a ta by se v JSON uložila jako
+ * `null` (dopočet po kouscích by se rozešel s dopočtem vcelku). Při shodě bližší, pak nižší index;
+ * žádný – null.
  */
 export function choosePlacer(
   state: VillageState,
@@ -87,7 +110,9 @@ export function choosePlacer(
   placers: readonly { x: number; z: number }[],
   walk?: Walk,
 ): { index: number; walkM: number } | null {
-  const open = placers.flatMap((p, index) => (placerLeftG(state, index) > 0 ? [{ p, index }] : []));
+  const open = placers.flatMap((p, index) =>
+    placerWorthPanning(state, index) ? [{ p, index, leftG: placerLeftG(state, index) }] : [],
+  );
   if (open.length === 0) return null;
   const from = dwelling.position;
   const lengths = walk
@@ -97,19 +122,33 @@ export function choosePlacer(
       )
     : open.map((o) => length2(o.p.x - from.x, o.p.z - from.z));
   let best: { index: number; walkM: number } | null = null;
+  let bestLeftG = 0;
   for (let k = 0; k < open.length; k++) {
     const walkM = Math.round(lengths[k]! * 100) / 100;
-    if (Number.isFinite(walkM) && (best === null || walkM < best.walkM)) {
-      best = { index: open[k]!.index, walkM };
+    if (!Number.isFinite(walkM)) continue;
+    const { index, leftG } = open[k]!;
+    if (best === null || leftG > bestLeftG || (leftG === bestLeftG && walkM < best.walkM)) {
+      best = { index, walkM };
+      bestLeftG = leftG;
     }
   }
   return best;
 }
 
+/** Uložený náplav rýžovníka platí – je mezi `placers` a ještě se vyplatí rýžovat. */
+function keptPlacer(
+  state: VillageState,
+  kept: Workshop['placer'],
+  placers: readonly { x: number; z: number }[],
+): kept is { index: number; walkM: number } {
+  return !!kept && kept.index < placers.length && placerWorthPanning(state, kept.index);
+}
+
 /**
- * Náplav rýžovníka `dwelling` na den `day` (mutuje jen `Workshop.placer`): uložený, pokud je mezi
- * `placers` a má zlato; `null` platí do 1. 4., pak se hledá znovu; chybí-li (nebo náplav dobral
- * jiný rýžovník), vybere ho `choosePlacer` a uloží. Null – žádný dosažitelný náplav se zlatem.
+ * Náplav rýžovníka `dwelling` na den `day` (mutuje jen `Workshop.placer`; gold.md – Rozhodnutí 4):
+ * 1. 4. si vybere znovu nejbohatší (`choosePlacer`); v sezóně zůstane u uloženého, dokud je mezi
+ * `placers` a vyplatí se; `null` platí do 1. 4.; chybí-li (nebo se náplav přestal vyplácet),
+ * vybere ho `choosePlacer` a uloží. Null – žádný dosažitelný náplav, který se vyplatí.
  */
 export function pannerPlacer(
   state: VillageState,
@@ -120,29 +159,34 @@ export function pannerPlacer(
 ): { index: number; walkM: number } | null {
   const workshop: Workshop = dwelling.workshop!;
   const kept = workshop.placer;
-  if (kept === null && !panningSeasonStart(day)) return null;
-  if (kept && kept.index < placers.length && placerLeftG(state, kept.index) > 0) return kept;
+  const seasonStart = panningSeasonStart(day);
+  if (kept === null && !seasonStart) return null;
+  if (!seasonStart && keptPlacer(state, kept, placers)) return kept;
   workshop.placer = choosePlacer(state, dwelling, placers, walk);
   return workshop.placer;
 }
 
-/** Den rýžovníka: činnost, vyrýžované gramy, kde rýžoval a – vyčerpal-li náplav – kolik jich zbývá. */
+/**
+ * Den rýžovníka: činnost, vyrýžované gramy, kde rýžoval a – přestal-li se náplav vyplácet – kolik
+ * jich zbývá.
+ */
 export interface PannerOutput {
   activity: WorkshopActivity;
   pannedG: number;
   /** Náplav, kde dnes rýžoval (m) – scéna; nerýžoval – null. */
   site: { x: number; z: number } | null;
-  /** Náplav se dnes vyčerpal – kolik náplavů krajiny ještě má zlato; jinak chybí. */
+  /** Náplav se dnes přestal vyplácet – kolik náplavů krajiny se ještě vyplatí; jinak chybí. */
   exhaustedLeft?: number;
 }
 
 /**
- * Rýžovník rýžuje na náplavu (gold.md – Pravidla 1 a 2): muži domácnosti z práce dílny
- * (`labor.craft`) × praxe (`labor.skill`) × `PANNING.gPerManDay` ÷ přirážka za chůzi k náplavu
- * (`distanceFactor`), nejvýš co na náplavu zbývá – zbytek dne propadne a další den jde k dalšímu
- * (`Workshop.placer` se smaže). Zlato přibude do `VillageState.gold` a `goldPanned[index]`.
- * Mimo sezónu `resting`, bez náplavu `no-placer`. Náplav ze `Workshop.placer`; chybí-li (volání
- * bez `restingCrafters`), vybere ho týmž `choosePlacer`.
+ * Rýžovník rýžuje na náplavu (gold.md – Pravidla 1 a 2, Rozhodnutí 4): muži domácnosti z práce
+ * dílny (`labor.craft`) × praxe (`labor.skill`) × výnos náplavu podle zbytku (`placerYieldG`)
+ * ÷ přirážka za chůzi k náplavu (`distanceFactor`). Klesne-li výnos náplavu pod práh
+ * (`placerWorthPanning`), další den jde k dalšímu (`Workshop.placer` se smaže) a zbytek v náplavu
+ * zůstane. Zlato přibude do `VillageState.gold` a `goldPanned[index]`. Mimo sezónu `resting`, bez
+ * náplavu `no-placer`. Náplav ze `Workshop.placer`; neplatí-li (volání bez `restingCrafters`),
+ * vybere ho `pannerPlacer`.
  */
 export function workPanner(
   state: VillageState,
@@ -153,22 +197,25 @@ export function workPanner(
   walk?: Walk,
 ): PannerOutput {
   if (!inPanningSeason(day)) return { activity: 'resting', pannedG: 0, site: null };
-  const placer = pannerPlacer(state, dwelling, day, placers, walk);
+  const kept = dwelling.workshop!.placer;
+  const placer = keptPlacer(state, kept, placers)
+    ? kept
+    : pannerPlacer(state, dwelling, day, placers, walk);
   if (!placer) return { activity: 'no-placer', pannedG: 0, site: null };
-  const left = placerLeftG(state, placer.index);
-  const output = (labor.craft * labor.skill * PANNING.gPerManDay) / distanceFactor(placer.walkM);
+  const yieldG = placerYieldG(state, placer.index);
+  const output = (labor.craft * labor.skill * yieldG) / distanceFactor(placer.walkM);
   if (output <= 0) return { activity: 'producing', pannedG: 0, site: null };
   // gramy na setiny (`roundGold` – gold.md, Mince 2,4 g, bod 4): zlato vsi i náplav bez šumu
-  const pannedG = roundGold(left - output <= EPSILON ? left : output);
+  const pannedG = roundGold(Math.min(output, placerLeftG(state, placer.index)));
   state.gold = roundGold((state.gold ?? 0) + pannedG);
   const panned = (state.goldPanned ??= []);
   while (panned.length <= placer.index) panned.push(0);
   panned[placer.index] = roundGold(panned[placer.index]! + pannedG);
   const site = placers[placer.index]!;
-  if (placerLeftG(state, placer.index) > 0) return { activity: 'producing', pannedG, site };
-  // náplav je vyrýžovaný a neobnovuje se – další den rýžovník jde k dalšímu
+  if (placerWorthPanning(state, placer.index)) return { activity: 'producing', pannedG, site };
+  // náplav se přestal vyplácet a neobnovuje se – další den rýžovník jde k dalšímu
   delete dwelling.workshop!.placer;
-  const exhaustedLeft = placers.filter((_, index) => placerLeftG(state, index) > 0).length;
+  const exhaustedLeft = placers.filter((_, index) => placerWorthPanning(state, index)).length;
   return { activity: 'producing', pannedG, site, exhaustedLeft };
 }
 

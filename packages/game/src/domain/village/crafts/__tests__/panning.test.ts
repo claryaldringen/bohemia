@@ -14,7 +14,15 @@ import { PANNING } from '../../rules/rules-gold';
 import type { Dwelling, Person, VillageState } from '../../types';
 import { withBuiltFirstDwelling, withoutSmallGame } from '../../__tests__/village-fixtures';
 import { newWorkshop, restingCrafters, workCrafts } from '../crafts';
-import { choosePlacer, inPanningSeason, placerLeftG, workPanner } from '../gold-crafts';
+import {
+  choosePlacer,
+  inPanningSeason,
+  pannerPlacer,
+  placerLeftG,
+  placerWorthPanning,
+  placerYieldG,
+  workPanner,
+} from '../gold-crafts';
 
 const YEAR = 365.25;
 const at = (month: number, day: number): number => dayIndexOf({ year: 601, month, day });
@@ -24,6 +32,8 @@ const PLACERS = [
   { x: 300, z: 0 },
 ];
 const MASTER = { craft: 1, skill: 1 };
+/** Vyrýžováno tolik, že v náplavu zbývá 84,01 g – výnos vyučeného těsně nad prahem 0,056 g. */
+const EDGE_PANNED = 1_415.99;
 
 const person = (id: number, years: number, dwellingId: number, day: number): Person => ({
   id,
@@ -57,22 +67,90 @@ const exhausted = (s: VillageState): { day: number; left: number }[] =>
   s.chronicle.flatMap((e) => (e.kind === 'placer-exhausted' ? [{ day: e.day, left: e.left }] : []));
 
 describe('rýžování – náplavy předané přímo (bez krajiny – chůze vzdušně)', () => {
-  it('30 květnových dní u náplavu 100 m: 30 g, goldPanned [30], náplav 0; učeň 0,5 g', () => {
-    const s = pannerVillage(at(4, 30));
-    for (let d = 1; d <= 30; d++) {
-      expect(workPanner(s, panner(s), MASTER, at(5, d), PLACERS)).toEqual({
+  it('výnos klesá se zbytkem náplavu: plný 1 g, poloviční 0,5 g, čtvrtinový 0,25 g; učeň půl', () => {
+    for (const [before, gram] of [
+      [0, 1],
+      [750, 0.5],
+      [1_125, 0.25],
+    ] as const) {
+      const s = pannerVillage(at(5, 1));
+      s.goldPanned = [before, before];
+      expect(placerYieldG(s, 0)).toBe(gram);
+      expect(workPanner(s, panner(s), MASTER, at(5, 2), PLACERS)).toEqual({
         activity: 'producing',
-        pannedG: 1,
+        pannedG: gram,
         site: { x: 100, z: 0 },
       });
+      expect(s.gold).toBe(gram);
+      expect(s.goldPanned).toEqual([before + gram, before]);
+      const young = pannerVillage(at(5, 1));
+      young.goldPanned = [before, before];
+      const out = workPanner(young, panner(young), { craft: 1, skill: 0.5 }, at(5, 2), PLACERS);
+      // učeň polovinu, gramy na setiny (0,125 → 0,13)
+      expect(out.pannedG).toBe(Math.round((gram / 2) * 100) / 100);
     }
-    expect(s.gold).toBe(30);
-    expect(s.goldPanned).toEqual([30]);
+  });
+
+  it('30 květnových dní u náplavu 100 m: každý den výnos ze zbytku (gramy na setiny), méně než 30 g', () => {
+    const s = pannerVillage(at(4, 30));
+    let panned = 0;
+    for (let d = 1; d <= 30; d++) {
+      const expected = Math.round(((PANNING.placerG - panned) / PANNING.placerG) * 100) / 100;
+      const out = workPanner(s, panner(s), MASTER, at(5, d), PLACERS);
+      expect(out).toEqual({ activity: 'producing', pannedG: expected, site: { x: 100, z: 0 } });
+      panned = Math.round((panned + expected) * 100) / 100;
+    }
+    expect(panned).toBeLessThan(30);
+    expect(panned).toBeGreaterThan(29);
+    expect(s.gold).toBe(panned);
+    expect(s.goldPanned).toEqual([panned]);
     expect(panner(s).workshop!.placer).toEqual({ index: 0, walkM: 100 });
-    const young = pannerVillage(at(4, 30));
-    const out = workPanner(young, panner(young), { craft: 1, skill: 0.5 }, at(5, 1), PLACERS);
-    expect(out.pannedG).toBe(0.5);
-    expect(young.gold).toBe(0.5);
+  });
+
+  it('rýžovník jde na nejbohatší náplav, ne na nejbližší; při shodě bližší, pak nižší index', () => {
+    const s = pannerVillage(at(5, 1));
+    s.goldPanned = [750, 0];
+    expect(choosePlacer(s, panner(s), PLACERS)).toEqual({ index: 1, walkM: 300 });
+    const out = workPanner(s, panner(s), MASTER, at(5, 2), PLACERS);
+    // plný náplav 300 m: 1 g ÷ 1,2 = 0,83 g
+    expect(out).toEqual({ activity: 'producing', pannedG: 0.83, site: { x: 300, z: 0 } });
+    s.goldPanned = [0, 0];
+    expect(choosePlacer(s, panner(s), PLACERS)).toEqual({ index: 0, walkM: 100 });
+  });
+
+  it('pod prahem PANNING.minYieldG se nerýžuje – v náplavu zůstane zbytek', () => {
+    const floorG = (PANNING.placerG * PANNING.minYieldG) / PANNING.gPerManDay;
+    expect(floorG).toBeGreaterThan(0);
+    expect(floorG).toBeLessThan(PANNING.placerG / 5);
+    const s = pannerVillage(at(5, 1));
+    s.goldPanned = [PANNING.placerG - floorG + 0.01, PANNING.placerG];
+    expect(placerWorthPanning(s, 0)).toBe(false);
+    expect(placerWorthPanning(s, 1)).toBe(false);
+    expect(placerLeftG(s, 0)).toBeGreaterThan(0);
+    expect(choosePlacer(s, panner(s), PLACERS)).toBeNull();
+    const out = workPanner(s, panner(s), MASTER, at(5, 2), PLACERS);
+    expect(out).toEqual({ activity: 'no-placer', pannedG: 0, site: null });
+    expect(s.gold).toBeUndefined();
+    s.goldPanned = [PANNING.placerG - floorG, PANNING.placerG];
+    expect(placerWorthPanning(s, 0)).toBe(true);
+  });
+
+  it('1. 4. si rýžovník vybere znovu nejbohatší náplav; v sezóně zůstane u svého, dokud se vyplácí', () => {
+    const s = pannerVillage(at(3, 30));
+    s.goldPanned = [500, 0];
+    panner(s).workshop!.placer = { index: 0, walkM: 100 };
+    expect(pannerPlacer(s, panner(s), at(5, 2), PLACERS)).toEqual({ index: 0, walkM: 100 });
+    expect(pannerPlacer(s, panner(s), at(4, 1), PLACERS)).toEqual({ index: 1, walkM: 300 });
+    expect(panner(s).workshop!.placer).toEqual({ index: 1, walkM: 300 });
+    // null platí do 1. 4., pak se hledá znovu
+    panner(s).workshop!.placer = null;
+    expect(pannerPlacer(s, panner(s), at(4, 2), PLACERS)).toBeNull();
+    expect(
+      pannerPlacer(s, panner(s), dayIndexOf({ year: 602, month: 4, day: 1 }), PLACERS),
+    ).toEqual({
+      index: 1,
+      walkM: 300,
+    });
   });
 
   it('sezóna: 31. 3. a 1. 11. se nerýžuje (resting), 1. 4. a 31. 10. ano', () => {
@@ -97,43 +175,51 @@ describe('rýžování – náplavy předané přímo (bez krajiny – chůze vz
     }
   });
 
-  it('okraj náplavu: zbytek 0,5 g, náplav vyčerpaný, další den náplav 1 (300 m)', () => {
+  it('okraj náplavu: výnos klesne pod práh, náplav se přestane vyplácet, další den náplav 1 (300 m)', () => {
     const s = pannerVillage(at(5, 1));
-    s.goldPanned = [1_499.5];
+    // náplav 0: 84,01 g (výnos 0,056 g), náplav 1: 500 g; rýžovník je u náplavu 0 od začátku sezóny
+    s.goldPanned = [1_415.99, 1_000];
+    panner(s).workshop!.placer = { index: 0, walkM: 100 };
     const first = workPanner(s, panner(s), MASTER, at(5, 2), PLACERS);
     expect(first).toEqual({
       activity: 'producing',
-      pannedG: 0.5,
+      pannedG: 0.06,
       site: { x: 100, z: 0 },
       exhaustedLeft: 1,
     });
-    expect(s.goldPanned).toEqual([1_500]);
-    expect(placerLeftG(s, 0)).toBe(0);
+    expect(s.goldPanned).toEqual([1_416.05, 1_000]);
+    expect(placerWorthPanning(s, 0)).toBe(false);
+    expect(placerLeftG(s, 0)).toBeCloseTo(83.95, 9);
     expect(panner(s).workshop!.placer).toBeUndefined();
     const next = workPanner(s, panner(s), MASTER, at(5, 3), PLACERS);
     expect(next.exhaustedLeft).toBeUndefined();
     expect(next.site).toEqual({ x: 300, z: 0 });
     expect(panner(s).workshop!.placer).toEqual({ index: 1, walkM: 300 });
     expect(distanceFactor(300)).toBeCloseTo(1.2, 12);
-    // gramy na setiny (gold.md – Mince 2,4 g, bod 4): 1 ÷ 1,2 = 0,833… → 0,83 g
-    expect(next.pannedG).toBe(0.83);
-    expect(s.goldPanned).toEqual([1_500, 0.83]);
-    expect(s.gold).toBe(1.33);
+    // 500 g z 1 500 g: 1 g × 1/3 ÷ 1,2 = 0,277… → 0,28 g (gold.md – Mince 2,4 g, bod 4)
+    expect(next.pannedG).toBe(0.28);
+    expect(s.goldPanned).toEqual([1_416.05, 1_000.28]);
+    expect(s.gold).toBe(0.34);
   });
 
-  it('oba náplavy vyčerpané: no-placer, nic navíc; součet goldPanned = přírůstek zlata', () => {
+  it('oba náplavy pod prahem: napřed bohatší, pak no-placer; součet goldPanned = přírůstek zlata', () => {
     const s = pannerVillage(at(5, 1));
-    s.goldPanned = [1_499.5, 1_499.8];
+    s.goldPanned = [1_415.99, 1_415.98];
     s.gold = 7;
     const a = workPanner(s, panner(s), MASTER, at(5, 2), PLACERS);
     const b = workPanner(s, panner(s), MASTER, at(5, 3), PLACERS);
     const c = workPanner(s, panner(s), MASTER, at(5, 4), PLACERS);
+    expect([a.site, b.site]).toEqual([
+      { x: 300, z: 0 },
+      { x: 100, z: 0 },
+    ]);
     expect([a.exhaustedLeft, b.exhaustedLeft, c.exhaustedLeft]).toEqual([1, 0, undefined]);
-    expect(b.pannedG).toBeCloseTo(0.2, 9);
+    // 84,02 ÷ 1 500 ÷ 1,2 = 0,0467 → 0,05 g; 84,01 ÷ 1 500 = 0,056 → 0,06 g
+    expect([a.pannedG, b.pannedG]).toEqual([0.05, 0.06]);
     expect(c).toEqual({ activity: 'no-placer', pannedG: 0, site: null });
     expect(panner(s).workshop!.placer).toBeNull();
-    expect(s.goldPanned).toEqual([1_500, 1_500]);
-    expect(s.gold).toBeCloseTo(7 + 0.5 + 0.2, 9);
+    expect(s.goldPanned).toEqual([1_416.05, 1_416.03]);
+    expect(s.gold).toBeCloseTo(7 + 0.05 + 0.06, 9);
   });
 
   it('při shodě vzdálenosti vyhraje nižší index', () => {
@@ -211,7 +297,8 @@ describe('rýžování – krajina se zlatonosným potokem (seed 11)', () => {
     const s = pannerVillage(at(5, 1), FROM);
     const w = walks(s);
     const nearest = w.indexOf(Math.min(...w));
-    s.goldPanned = placers.map((_, i) => (i === nearest ? 1_499.9 : 0));
+    // všechny náplavy 84,01 g (těsně nad prahem) – při shodě nejbližší
+    s.goldPanned = placers.map(() => EDGE_PANNED);
     const resting = restingCrafters(s, at(5, 2), NO_CRAFTS, 1, null, undefined, gold);
     const [day] = workCrafts(s, at(5, 2), null, NO_CRAFTS, 1, resting, gold);
     expect(day).toMatchObject({
@@ -222,8 +309,9 @@ describe('rýžování – krajina se zlatonosným potokem (seed 11)', () => {
       placerExhausted: placers.length - 1,
     });
     expect(panner(s).workshop!.activity).toBe('producing');
-    expect(s.goldPanned![nearest]).toBe(PANNING.placerG);
-    expect(s.gold).toBeCloseTo(PANNING.placerG - 1_499.9, 9);
+    expect(placerWorthPanning(s, nearest)).toBe(false);
+    expect(s.gold).toBeGreaterThan(0);
+    expect(s.gold).toBeCloseTo(s.goldPanned![nearest]! - EDGE_PANNED, 9);
   });
 
   it('rozdělení práce dne: rýžovník jde k náplavu jako podíl „ore“, ne do dílny (scéna)', () => {
@@ -244,7 +332,7 @@ describe('rýžování – krajina se zlatonosným potokem (seed 11)', () => {
 
   it('ves po dnech: každý náplav vyčerpaný jednou, kronika left n−1…0, pak no-placer; po kouscích = vcelku', () => {
     const start = pannerVillage(at(3, 30), FROM);
-    start.goldPanned = placers.map(() => 1_499.9);
+    start.goldPanned = placers.map(() => EDGE_PANNED);
     const end = at(4, 1) + placers.length + 1;
     const whole = advanceVillage(start, end, null, gold);
     let pieces = start;
@@ -252,14 +340,39 @@ describe('rýžování – krajina se zlatonosným potokem (seed 11)', () => {
       pieces = JSON.parse(JSON.stringify(advanceVillage(pieces, d, null, gold))) as VillageState;
     }
     expect(pieces).toEqual(whole);
-    // každý den od 1. 4. jeden náplav (nejbližší se zlatem), poslední zápis left 0
+    // každý den od 1. 4. jeden náplav (nejbližší z těch, které se vyplácejí), poslední zápis left 0
     expect(exhausted(whole)).toEqual(
       placers.map((_, k) => ({ day: at(4, 1) + k, left: placers.length - 1 - k })),
     );
-    expect(whole.goldPanned).toEqual(placers.map(() => PANNING.placerG));
-    const panned = whole.goldPanned!.reduce((sum, g) => sum + g, 0) - placers.length * 1_499.9;
+    // v každém náplavu zůstal zbytek pod prahem
+    for (let i = 0; i < placers.length; i++) {
+      expect(placerWorthPanning(whole, i)).toBe(false);
+      expect(placerLeftG(whole, i)).toBeGreaterThan(80);
+    }
+    const panned = whole.goldPanned!.reduce((sum, g) => sum + g, 0) - placers.length * EDGE_PANNED;
     expect(whole.gold).toBeCloseTo(panned, 9);
     expect(panner(whole).workshop!.activity).toBe('no-placer');
     expect(panner(whole).workshop!.placer).toBeNull();
+  }, 60_000);
+  it('1. 4. přejde od ochuzeného náplavu k nejbohatšímu (při shodě nejbližšímu); po kouscích = vcelku', () => {
+    const start = pannerVillage(at(3, 30), FROM);
+    const w = walks(start);
+    const nearest = w.indexOf(Math.min(...w));
+    // nejbližší náplav loni ochuzený na 800 g, rýžovník u něj zůstal z loňské sezóny
+    start.goldPanned = placers.map((_, i) => (i === nearest ? 700 : 0));
+    panner(start).workshop!.placer = { index: nearest, walkM: w[nearest]! };
+    const end = at(4, 3);
+    const whole = advanceVillage(start, end, null, gold);
+    let pieces = start;
+    for (let d = at(3, 31); d <= end; d++) {
+      pieces = JSON.parse(JSON.stringify(advanceVillage(pieces, d, null, gold))) as VillageState;
+    }
+    expect(pieces).toEqual(whole);
+    const fresh = w.map((m, i) => (i === nearest ? Infinity : m));
+    const richest = fresh.indexOf(Math.min(...fresh));
+    expect(panner(whole).workshop!.placer).toEqual({ index: richest, walkM: w[richest] });
+    expect(whole.goldPanned![nearest]).toBe(700);
+    expect(whole.goldPanned![richest]).toBeGreaterThan(0);
+    expect(whole.gold).toBeCloseTo(whole.goldPanned![richest]!, 9);
   }, 60_000);
 });
