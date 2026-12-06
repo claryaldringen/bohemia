@@ -100,12 +100,12 @@ export interface TripGroup {
   reach?: number[];
   /**
    * Pochůzka s `nearCost`: podíl cest, který domácnosti po prvním kole zbyl (`weights` = váha ×
-   * podíl) – trasa si ho nese, aby se dala převážit bez hledání (`StoredRoute.scale`).
+   * podíl) – trasa sítě pěšin si ho nese (`NetworkRoute.scale`).
    */
   scale?: number[];
   /** Stavba, jejíž provoz se počítá do `PathNetwork.visits` (`<druh>:<id>`). */
   visit?: string;
-  /** Klíč cíle trasy (`StoredRoute.to` – jako klíč práce: `field:<id>`, `water`, `d:<id>`…). */
+  /** Klíč cíle trasy (`NetworkRoute.to` – jako klíč práce: `field:<id>`, `water`, `d:<id>`…). */
   to: string;
   purpose: RoutePurpose;
 }
@@ -169,7 +169,7 @@ function shareWeights(homes: readonly Household[], trips: number, targetAge = 1)
  * místa, pochůzky řemeslníků a sousedé; pořadí skupin v seznamu zůstává jako dřív v jedné funkci.
  */
 export function tripGroups(
-  input: PathNetworkInput,
+  input: TripInput,
   grid: Grid,
   homes: readonly Household[],
   buildings: Map<number, Building>,
@@ -194,9 +194,12 @@ export function tripGroups(
   return ctx.groups;
 }
 
+/** Vstup skupin cest – ves, poloha stromů a provoz za rok (terén nepotřebují, mřížka jde zvlášť). */
+export type TripInput = Pick<PathNetworkInput, 'village' | 'tree' | 'annual'>;
+
 /** Sdílené pomůcky kroků `tripGroups` – kroky přidávají skupiny do `groups` v pevném pořadí. */
 interface TripContext {
-  readonly input: PathNetworkInput;
+  readonly input: TripInput;
   readonly v: PathVillage;
   readonly grid: Grid;
   readonly homes: readonly Household[];
@@ -219,7 +222,7 @@ interface TripContext {
 }
 
 function tripContext(
-  input: PathNetworkInput,
+  input: TripInput,
   grid: Grid,
   homes: readonly Household[],
   buildings: Map<number, Building>,

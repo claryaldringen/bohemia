@@ -19,7 +19,6 @@ import { roadChain, type ChainLink } from './road-chains';
 import { landmarkTerrain, type LandmarkTerrain } from './road-landmarks';
 import { END_SNAP_M, nearestOnRoads } from './roads-geometry';
 import { TERMINUS_M } from './roads-tidy';
-import { pathCellM } from './terrain';
 
 /**
  * Nejdál od středu křižovatky, kde ještě končí cesta v jejím rameni (m): vchod je 1,5 × šířka
@@ -40,25 +39,22 @@ export type RoadEnd =
   /** Nikam – porušení pravidla 11. */
   | { kind: 'none' };
 
-/** Síť, ve které se konce hledají: úseky, křižovatky a kotvy z tras. */
+/** Síť, ve které se konce hledají: úseky, křižovatky a kotvy (vchody staveb, místa, kraj mapy). */
 export interface RoadEndsNetwork {
   roads: readonly Road[];
   junctions: readonly RoadJunction[];
   anchors: RoadAnchors;
   /** Výšky a voda krajiny pro popis křižovatek (`roadEndLandmarks`); bez nich jen stavby. */
   terrain?: LandmarkTerrain;
-  /** Strana buňky mřížky pěšin (m) – pro uložené trasy (`routeWalkedSince`); bez ní trasy nic neurčí. */
-  cellM?: number;
 }
 
-/** Síť konců ze stavu vsi – kotvy z uložených tras jako v úklidu. */
+/** Síť konců ze stavu vsi – kotvy z vchodů staveb a míst (`roadAnchors`). */
 export function roadEndsNetwork(state: VillageState, landscape: Landscape): RoadEndsNetwork {
   return {
     roads: state.roads?.roads ?? [],
     junctions: state.roads?.junctions ?? [],
-    anchors: roadAnchors(state.routes?.list ?? [], landscape),
+    anchors: roadAnchors(state, landscape),
     terrain: landmarkTerrain(landscape),
-    cellM: pathCellM(landscape),
   };
 }
 

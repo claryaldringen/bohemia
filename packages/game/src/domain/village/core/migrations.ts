@@ -35,7 +35,7 @@ import { withMergedRoads } from '../paths/roads-form';
 import { withBuildingPaths, withStructureRoads } from '../paths/site-roads';
 import { withVillagePlaces } from '../paths/village-places';
 import { withFieldRoads } from '../paths/field-roads';
-import { withoutWalkStages } from '../paths/village';
+import { withoutStoredRoutes, withoutWalkStages } from '../paths/village';
 import { withVisitsSeed } from '../paths/visits';
 import { withPenGrace, withPenSpecies } from '../livestock/pens';
 import { withForestDistances, withLivestockLand } from '../placement/placement-squares';
@@ -347,6 +347,9 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
   // podle doporučení; plán 2026-12-05-building-paths – Úloha 15): cesty u vchodu dostanou klíč
   // stavby, stavby s prací cestu nedostanou – převod cestu nedostaví
   { id: 'structure-roads', since: '2026-12-06', loadOnly: true, run: withStructureRoads },
+  // trasy domácností pryč (building-paths.md – pravidlo 7; plán 2026-12-05-building-paths –
+  // Úloha 13): návštěvy staveb z uložených tras, trasy a starý otisk vzdáleností se smažou
+  { id: 'walk-network', since: '2026-12-06', run: withoutStoredRoutes },
 ];
 
 /**

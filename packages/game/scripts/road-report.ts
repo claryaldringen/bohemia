@@ -17,7 +17,7 @@ import {
 } from '../src/domain/landscape';
 import type { Road, RoadJunction, RoadPoint, VillageState } from '../src/domain/village';
 import { ROAD_ANCHORS } from '../src/domain/village/rules';
-import { anchorKindOf, roadAnchors } from '../src/domain/village/paths/road-anchors';
+import { roadAnchors } from '../src/domain/village/paths/road-anchors';
 import {
   END_SNAP_M,
   PARALLEL_MIN_M,
@@ -28,10 +28,7 @@ import {
 } from '../src/domain/village/paths/roads-geometry';
 import { anchorTermini } from '../src/domain/village/paths/roads-tidy';
 import { JUNCTION_RUNS } from '../src/domain/village/paths/junctions';
-import { routeLine } from '../src/domain/village/paths/routes';
 import { ROADS_MONTH_TIMING } from '../src/domain/village/paths/roads';
-import { villageBlockedAt } from '../src/domain/village/paths/village';
-import { pathCellM } from '../src/domain/village/paths/terrain';
 import { updateVillage } from '../src/application/update-village';
 import { SingleVillageRepository } from './lib/memory-villages';
 
@@ -73,16 +70,13 @@ export interface RoadReport {
   /** Opuštěné kusy pod stavbou (nejsou v síti) a stavby bez cesty do vchodu (paths.md – Vchody). */
   abandoned: number;
   entrancesWithoutRoad: number;
-  /** Uložené trasy, které uvnitř (mimo první a poslední 3 body) vedou přes neprůchodnou plochu (ohrada, stavba). */
-  routesThroughBlocked: number;
   /** Čas měsíčních kontrol `roadsMonth` během dopočtu (ms) a jejich počet. */
   monthMs: number;
   months: number;
   /** Cesty založené během dopočtu (kronika `road-formed`) a nová id úseků (i pohlcené úklidem). */
   formed: number;
   newIds: number;
-  /** Uložené trasy (`VillageState.routes`) – počet a velikost v JSON (kB). */
-  routes: number;
+  /** Trasy vsi (`VillageState.routes` – otisk a návštěvy staveb) – velikost v JSON (kB). */
   routesKb: number;
 }
 
@@ -174,38 +168,18 @@ export function networkShape(
 }
 
 /**
- * Hotové stavby, ke kterým se chodí (trasa s provozem stavby do vchodu) a do jejichž vchodu
- * (do ROAD_ANCHORS.entranceM) nevede živá cesta (paths.md – Vchody).
+ * Vchody staveb a míst (kotvy `entrance` – `roadAnchors`), do kterých (do ROAD_ANCHORS.entranceM)
+ * nevede živá cesta (paths.md – Vchody).
  */
 function entrancesWithoutRoad(state: VillageState, landscape: Landscape): number {
-  const cellM = pathCellM(landscape);
   const roads = (state.roads?.roads ?? []).filter((r) => !r.abandoned);
   let missing = 0;
-  const seen = new Set<string>();
-  for (const route of state.routes?.list ?? []) {
-    if (!route.visit || anchorKindOf(route.to, route.purpose) !== 'entrance') continue;
-    if (seen.has(route.visit)) continue;
-    seen.add(route.visit);
-    const line = routeLine(route, cellM);
-    const gate = line[line.length - 1];
-    const hit = gate ? nearestOnRoads(roads, gate.x, gate.z) : null;
+  for (const a of roadAnchors(state, landscape).points) {
+    if (a.kind !== 'entrance') continue;
+    const hit = nearestOnRoads(roads, a.x, a.z);
     if (!hit || hit.distance > ROAD_ANCHORS.entranceM) missing++;
   }
   return missing;
-}
-
-/** Uložené trasy vedoucí uvnitř přes neprůchodnou plochu vsi (ohrady, stavby – paths.md). */
-function routesThroughBlocked(state: VillageState, landscape: Landscape): number {
-  const blocked = villageBlockedAt(state, state.lastDay, landscape);
-  if (!blocked) return 0;
-  const cellM = pathCellM(landscape);
-  let bad = 0;
-  for (const route of state.routes?.list ?? []) {
-    const line = routeLine(route, cellM);
-    const inner = line.slice(3, Math.max(3, line.length - 3));
-    if (inner.some((p) => blocked(p.x, p.z))) bad++;
-  }
-  return bad;
 }
 
 /** Načte a dopočte ves, vrátí naměřená čísla. */
@@ -264,19 +238,17 @@ export async function roadReport(
     roads: roads.length,
     totalKm: totalM / 1000,
     byGrade,
-    ...networkShape(roads, anchorTermini(roadAnchors(state.routes?.list ?? [], landscape))),
+    ...networkShape(roads, anchorTermini(roadAnchors(state, landscape))),
     junctionObjects: junctionObjects(state.roads?.junctions ?? []),
     crowdedNodes: crowdedNodes(roads),
     junctionRefits: JUNCTION_RUNS.refits - runs.refits,
     junctionBends: JUNCTION_RUNS.bends - runs.bends,
     abandoned: all.length - roads.length,
     entrancesWithoutRoad: entrancesWithoutRoad(state, landscape),
-    routesThroughBlocked: routesThroughBlocked(state, landscape),
     monthMs: ROADS_MONTH_TIMING.ms,
     months: ROADS_MONTH_TIMING.runs,
     formed: state.chronicle.filter((e) => e.kind === 'road-formed' && e.day > start).length,
     newIds: (state.roads?.nextId ?? 1) - (input.state.roads?.nextId ?? 1),
-    routes: state.routes?.list.length ?? 0,
     routesKb: state.routes ? JSON.stringify(state.routes).length / 1024 : 0,
   };
 }
@@ -323,10 +295,9 @@ export function formatReport(r: RoadReport): string {
     `souběžné páry ${r.parallelPairs}`,
     `opuštěné ${r.abandoned}`,
     `vchody bez cesty ${r.entrancesWithoutRoad}`,
-    `trasy přes neprůchodné ${r.routesThroughBlocked}`,
     `roadsMonth ${r.months}× ${r.monthMs.toFixed(0)} ms (Ø ${(r.monthMs / Math.max(1, r.months)).toFixed(1)} ms)`,
     `vzniklo ${r.formed} (nových id ${r.newIds})`,
-    `trasy ${r.routes} (${r.routesKb.toFixed(1)} kB)`,
+    `trasy ${r.routesKb.toFixed(1)} kB`,
   ].join(' | ');
 }
 

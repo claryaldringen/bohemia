@@ -526,19 +526,15 @@ describe('vstup nabídky otroků (plán 5, Úloha 6b)', () => {
 });
 
 describe('známá data scény v dotazu na ves', () => {
-  it('známá data dotazu bez wearDay – jen klíč tras (building-paths.md – Pravidlo 2)', () => {
-    expect(parseKnownSceneData({ routesKey: 'k1', wearDay: 30, wearCellM: 3.75 })).toEqual({
-      routesKey: 'k1',
-    });
+  it('známá data dotazu bez wearDay a klíče tras (building-paths.md – Pravidla 2 a 7)', () => {
+    expect(parseKnownSceneData({ routesKey: 'k1', wearDay: 30, wearCellM: 3.75 })).toEqual({});
     expect(parseKnownSceneData({ wearDay: 30 })).toEqual({});
-    expect(parseKnownSceneData({ routesKey: 7 })).toEqual({});
     expect(parseKnownSceneData(null)).toEqual({});
     expect(parseKnownSceneData('k1')).toEqual({});
   });
 
   it('klíč sítě chůze pro postavy (walkNetKey – plán cest ke stavbám, Úloha 12)', () => {
     expect(parseKnownSceneData({ routesKey: 'k1', walkNetKey: 'w1' })).toEqual({
-      routesKey: 'k1',
       walkNetKey: 'w1',
     });
     expect(parseKnownSceneData({ walkNetKey: 'w1' })).toEqual({ walkNetKey: 'w1' });

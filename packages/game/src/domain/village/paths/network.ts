@@ -23,7 +23,7 @@ import {
   type NetworkRoute,
 } from './network-types';
 import { pathStrength } from './network-keys';
-import { roadCells, villageGrid, type Grid } from './network-grid';
+import { roadCells, villageGrid } from './network-grid';
 import {
   type Household,
   type TripGroup,
@@ -223,9 +223,9 @@ export function stableVillage(v: PathVillage): PathVillage {
 /**
  * Ves pro hledání stálých tras (paths.md – Stálé trasy, pravidlo 5; Martin 31. 10. 2026: „Ta věc
  * (dům, ohrada, hřbitov) se prostě postaví a dál se s ní nic neděje, pokud nespadne“): každé
- * hotové obydlí jako obydlené, každá hotová ohrada se zvířaty a každá obilná jáma otevřená. Trasy
- * se tak hledají jen se stavbou nebo zánikem; obsazenost je jen převáží (`stableRouteWeights`
- * nad skutečnou vsí – trasa z prázdného obydlí nebo k prázdné ohradě má 0 cest).
+ * hotové obydlí jako obydlené, každá hotová ohrada se zvířaty a každá obilná jáma otevřená. Dosah
+ * návštěv staveb (`visitReach`) se tak mění jen se stavbou nebo zánikem; obsazenost návštěvy jen
+ * převáží (`visitTrips` nad skutečnou vsí – prázdné obydlí nebo prázdná ohrada má 0 cest).
  */
 export function establishedVillage(v: PathVillage): PathVillage {
   return {
@@ -238,63 +238,6 @@ export function establishedVillage(v: PathVillage): PathVillage {
       ? { grainPits: v.grainPits.map((p) => (p.open === false ? { ...p, open: true } : p)) }
       : {}),
   };
-}
-
-/**
- * Stálé trasy vsi (paths.md – Stálé trasy, pravidlo 5): síť bez práce dne, s trasami – ze všech
- * hotových obydlí ke všem stavbám (`establishedVillage`).
- */
-export function computeStableNetwork(input: PathNetworkInput): PathNetwork {
-  const steps = computeStableNetworkSteps(input);
-  for (;;) {
-    const step = steps.next();
-    if (step.done) return step.value;
-  }
-}
-
-/** `computeStableNetwork` po krocích (viz `computePathNetworkSteps`). */
-export function computeStableNetworkSteps(
-  input: PathNetworkInput,
-): Generator<void, PathNetwork, void> {
-  return computePathNetworkSteps({
-    ...input,
-    village: establishedVillage(stableVillage(input.village)),
-    keepRoutes: true,
-    stable: true,
-  });
-}
-
-/**
- * Váhy stálých tras pro převážení bez hledání (paths.md – Stálé trasy, pravidlo 5): cesty za den
- * a stálá část po trasách `d:<obydlí>>cíl` podle dnešních lidí, stád a stáří spojení. Pochůzka
- * s `nearCost` vrací váhu domácnosti bez podílu (podíl nese trasa – `StoredRoute.scale`).
- *
- * Váhy jsou po trasách – z mřížky berou jen průchodnost (brána domácnosti, buňky cíle), a ta se
- * mění jen s mapou tras. Volající proto může dát mřížku `grid` z dřívějšího dne téže mapy (cena
- * buněk podle stadií dílů se liší, na váhy nemá vliv); bez ní se postaví. Vrátí i použitou mřížku.
- */
-export function stableRouteWeights(
-  input: PathNetworkInput,
-  grid: Grid | null = null,
-): { weights: Map<string, { trips: number; base: number }>; grid: Grid } {
-  const { dwellings: buildings, all } = villageBuildings(input.village);
-  const used = grid ?? villageGrid(input, all);
-  const homes = households(input.village, used, buildings);
-  const v = stableVillage(input.village);
-  const groups = [
-    ...errandGroups(false, v, used, homes),
-    ...tripGroups({ ...input, village: v }, used, homes, buildings),
-  ];
-  const out = new Map<string, { trips: number; base: number }>();
-  for (const group of groups) {
-    if (group.to === PASTURE) continue;
-    group.weights.forEach((trips, k) => {
-      const key = `d:${homes[k]!.dwellingId}>${group.to}`;
-      if (out.has(key)) return;
-      out.set(key, { trips, base: group.baseWeights?.[k] ?? 0 });
-    });
-  }
-  return { weights: out, grid: used };
 }
 
 /** Trasa posledního kola pro `PathNetwork.routes` – odkud (obydlí domácnosti), kam a proč. */

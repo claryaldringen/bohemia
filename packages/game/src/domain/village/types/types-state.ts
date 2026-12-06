@@ -671,14 +671,9 @@ export interface VillageState {
    */
   placesKey?: string;
   /**
-   * Dřívější otisk vstupů vzdáleností chůze kromě pěšin (do 6. 12. 2026 – Martin 9. 11. 2026).
-   * Od chůze po síti cest je otisk jeden (`walkLayoutKey`); přepočet chůze tento smaže.
-   */
-  walkDistanceKey?: string;
-  /**
-   * Trasy sítě pěšin (paths.md – Kdy se trasy počítají a co se ukládá) – kudy kdo kam chodí,
-   * spočítané s přepočtem chůze pro otisk `walkLayoutKey`. Chybí u vsí uložených dřív (doplní je
-   * `withRoutes` při načtení) a ve vsích simulovaných bez krajiny.
+   * Otisk a den přepočtu chůze a návštěvy staveb (building-paths.md – pravidlo 7) pro otisk
+   * `walkLayoutKey` – trasy domácností se neukládají (převod `walk-network` je zahodí). Chybí
+   * ve vsích simulovaných bez krajiny, dokud se chůze nepřepočítala.
    */
   routes?: VillageRoutes;
   /**

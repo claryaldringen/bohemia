@@ -12,8 +12,6 @@ import type { Point } from '../../placement/polygon';
 import { house, LANDSCAPE, part, pathTestTerrain } from '../../__tests__/paths-fixtures';
 import { computePathNetwork } from '../network';
 import type { PathPoint, PathVillage } from '../network-types';
-import { routePaths } from '../route-paths';
-import { storedRoutes } from '../routes';
 import { pathFortificationsOf } from '../village';
 import { WALL_CLIMB_M, cutsWall, wallCrossing, wallDetour } from '../walk-walls';
 import {
@@ -101,10 +99,9 @@ function wallHits(points: readonly PathPoint[], quads: readonly Point[][]): Path
 const PLAIN_GROUND: WalkGround = { terrain: TERRAIN };
 const GROUND = withFortWalk(PLAIN_GROUND, VILLAGE.fortifications);
 
-/** Pěšiny stálých tras testovací vsi (síť pěšin s opevněním – trasy jdou branou). */
-function villageLines(): ReturnType<typeof routePaths> {
-  const network = computePathNetwork({ village: VILLAGE, terrain: TERRAIN, keepRoutes: true });
-  return routePaths(storedRoutes(network), TERRAIN.cellM);
+/** Pěšiny testovací vsi (síť pěšin s opevněním – trasy jdou branou). */
+function villageLines(): ReturnType<typeof computePathNetwork>['lines'] {
+  return computePathNetwork({ village: VILLAGE, terrain: TERRAIN }).lines;
 }
 
 /** Opevnění z libovolných čtverců (gates = střed úseku, ke kterému se přidá brána). */

@@ -810,15 +810,14 @@ export function parseSettleJourneyInput(value: unknown): { dwelling: Position } 
 const MAX_WALK_NET_KEY = 200;
 
 /**
- * Klíče scény, které klient v dotazu na ves už má (`knownSceneData`) – klíč tras a sítě chůze pro
- * postavy; vyšlapanost se nedoručuje (building-paths.md – Pravidlo 2), starší klient ji posílá
+ * Klíče scény, které klient v dotazu na ves už má (`knownSceneData`) – klíč sítě chůze pro postavy;
+ * trasy ani vyšlapanost se nedoručují (building-paths.md – Pravidla 2 a 7), starší klient je posílá
  * zbytečně.
  */
 export function parseKnownSceneData(value: unknown): KnownSceneData {
   if (!isRecord(value)) return {};
   const net = value.walkNetKey;
   return {
-    ...(typeof value.routesKey === 'string' ? { routesKey: value.routesKey } : {}),
     ...(typeof net === 'string' && net.length <= MAX_WALK_NET_KEY ? { walkNetKey: net } : {}),
   };
 }

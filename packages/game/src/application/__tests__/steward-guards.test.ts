@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { OFFICIAL_WORLD } from '../../domain/calendar';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { horseVillage } from '../../domain/village/__tests__/horse-fixtures';
-import { pathCellM } from '../../domain/village/paths/terrain';
 import { newSteward } from '../../domain/village/steward/steward-state';
-import type { StoredRoute } from '../../domain/village/types';
+import type { Road } from '../../domain/village/types';
 import {
   ROAD_PATROL,
   STEWARD_CLOSURE,
@@ -30,17 +29,19 @@ import { InMemoryWars } from './in-memory-wars';
 const NOW = new Date(OFFICIAL_WORLD.startMs + 400 * 86_400_000);
 const LAND = land();
 const MAP: CampaignMap = { landscape: LAND, obstacles: null, villageIds: [] };
-const CELL_M = pathCellM(LAND);
 
-/** Pěšina ke kraji mapy `direction` končící v bodě (x, z) – jedna buňka trasy. */
-function edgeRoute(direction: string, x: number, z: number): StoredRoute {
+/** Cesta vsi od dvorce ke kraji mapy, končící v bodě (x, z) (trasy se neukládají – Úloha 13). */
+function edgeRoad(id: number, x: number, z: number): Road {
   return {
-    from: 'd:1',
-    to: `edge:${direction}`,
-    purpose: 'neighbour',
-    trips: 100,
-    start: [Math.round(x / CELL_M), Math.round(z / CELL_M)],
-    steps: '',
+    id,
+    points: [
+      { x: 0, z: 0 },
+      { x, z },
+    ],
+    bornDay: 0,
+    grade: 'trodden',
+    traffic: [],
+    spots: [],
   };
 }
 
@@ -54,10 +55,10 @@ interface World {
 
 /**
  * Lhota (`horseVillage` – vojvoda 10, syn 12, vesničané 20 a 22 muži, ženy 11, 13, 21, 23) se
- * správcem, hlídky chce (`wanted`); pěšiny ke kraji `routes` (výchozí sever, východ, jih).
+ * správcem, hlídky chce (`wanted`); cesty vsi ke kraji `roads` (výchozí sever, východ, jih).
  */
 async function setup(
-  routes = [edgeRoute('N', 0, 940), edgeRoute('E', 940, 0), edgeRoute('S', 0, -940)],
+  roads = [edgeRoad(1, 0, 940), edgeRoad(2, 940, 0), edgeRoad(3, 0, -940)],
 ): Promise<World> {
   const settlements = new InMemorySettlements();
   const villages = new InMemoryVillages();
@@ -73,7 +74,12 @@ async function setup(
   for (const p of state.people) if (p.id === 10 || p.id === 12) p.line = true;
   state.steward = newSteward(state.lastDay, true);
   state.stewardGuards = { wanted: true, since: state.lastDay };
-  state.routes = { day: state.lastDay, key: 'k', list: routes };
+  state.roads = {
+    nextId: roads.length + 1,
+    roads,
+    trees: [],
+    labor: { from: 0, days: 0, shares: [] },
+  };
   const home = await villages.add(seat.id, 'Lhota', state);
   const journeys = new InMemoryJourneys();
   const guarded = [home.id];
@@ -161,8 +167,8 @@ describe('stepStewardGuards – vyslání', () => {
     expect(intents).toBe(5);
   });
 
-  it('druhá pěšina tímtéž směrem hlídače navíc nemá', async () => {
-    const w = await setup([edgeRoute('N', 0, 940), edgeRoute('N', 200, 940)]);
+  it('druhá cesta tímtéž směrem hlídače navíc nemá', async () => {
+    const w = await setup([edgeRoad(1, 0, 940), edgeRoad(2, 200, 940)]);
     expect(await run(w)).toEqual([{ villageId: w.homeId, sent: 1, recalled: 0 }]);
   });
 

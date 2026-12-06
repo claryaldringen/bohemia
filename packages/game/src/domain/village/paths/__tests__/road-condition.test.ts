@@ -7,9 +7,7 @@ import {
   withRoadCondition,
   withRoadConditionOf,
 } from '../road-condition';
-import { routeCells } from '../routes';
 import { roadChains } from '../road-chains';
-import { trafficAt, trafficField } from '../traffic-field';
 import { ROAD_DECAY } from '../../rules';
 import type {
   Construction,
@@ -18,7 +16,6 @@ import type {
   RoadPoint,
   VillageRoads,
   VillageState,
-  StoredRoute,
 } from '../../types';
 
 // Stav cest z držení, ne z provozu (building-paths.md – Pravidlo 3, Martin 5. 12. 2026: „ano“ –
@@ -464,37 +461,6 @@ describe('stav cest staré vsi (withRoadCondition)', () => {
     ] as RoadPoint[]);
     expect(pieces).toHaveLength(4);
     expect(pieces[0]!.z).toBeCloseTo(12.5, 1);
-  });
-});
-
-describe('provozní pole tras (paths.md – Zarůstání, Provoz po cestě)', () => {
-  const CELL_M = 1.25;
-  /** Trasa na sever od buňky (i, 0) o `n` buněk – kód kroků 0,1 (směr 2) po dvou. */
-  const north = (i: number, n: number, trips: number): StoredRoute => ({
-    from: 'a',
-    to: 'b',
-    purpose: 'water',
-    trips,
-    start: [i, 0],
-    steps: 'S'.repeat(n / 2),
-  });
-  const at = (key: string, list: StoredRoute[], x: number, z: number): number =>
-    trafficAt(trafficField({ key, list }, CELL_M), x, z);
-
-  // 6. 12. 2026 – provoz po cestě z pásu buněk (`trafficOnRoads`) zmizel s vyšlapaností; roční
-  // provoz cesty (`Road.traffic`) se čte z provozního pole
-  it('trasa nese provoz v pásu ± 1 políčka 3,75 m, dvě trasy se sčítají, každá jednou', () => {
-    const along = north(0, 80, 300);
-    expect(routeCells(along).slice(0, 3)).toEqual([
-      [0, 0],
-      [0, 1],
-      [0, 2],
-    ]);
-    expect(at('a', [along], 0, 50)).toBe(300);
-    // 5 m vedle pás dosáhne, 20 m vedle ne
-    expect(at('b', [north(4, 80, 300)], 0, 50)).toBe(300);
-    expect(at('c', [north(16, 80, 300)], 0, 50)).toBe(0);
-    expect(at('d', [along, north(1, 80, 50)], 0.6, 50)).toBe(350);
   });
 });
 

@@ -180,7 +180,12 @@ import { advanceChunked, goldenWorld, stateFingerprint, YEAR } from './village-g
 // kam mřížka chodců nedojde, po síti a rovně (ne nedosažitelný); místo pro vodu a lesní místo
 // nejblíž vsi podle chůze od dveří – jiná místa, cesty k nim a tím chůze a práce; `routes-v15`
 // v otisku mapy; dřív 7443a541b6be8181
-const EXPECTED_YEAR_1 = '9c078d276732ae28';
+// 6. 12. 2026 – trasy domácností zmizely, návštěvy staveb z vah (building-paths.md – pravidlo 7;
+// plán cest ke stavbám, Úloha 13): stav bez tras (`routes.list`, navíc dosah `routes.reach`),
+// návštěvy ze sítě vyšly bit po bitu stejně; provoz pěších (`Road.traffic`) bez tras 0 – správce
+// vylepšuje cesty jen podle vozů (zlatá ves: 2210 upravená cesta 10 nevznikne). S nulovým provozem
+// pěších i v HEAD je zlatá ves 23 let stejná až na otisky (`routes-v16`); dřív 9c078d276732ae28
+const EXPECTED_YEAR_1 = 'cbb1186b8d5edede';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 82b12dd84c08dd63 (vyšlapaná cesta přes plochu
 // staveb nevznikne a napojení ji obejde – jiné cesty a id; roky chůze nejvýš doba vyšlapání)
 // 18. 11. 2026 – D95 výmlat (Martin: „A, C, E“ – výmlat podle kg snopů, rod v zimě dorovná tempo

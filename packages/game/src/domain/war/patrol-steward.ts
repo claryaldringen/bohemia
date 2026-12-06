@@ -1,11 +1,11 @@
 // Hlídky správce při moru (patrols.md – Pravidla 10, Rozhodnutí plánu 11; plán 2026-12-05-patrols –
 // Úloha 7): po jednom hlídači na každou cestu z vsi k okraji mapy – výstupy hotových zemských stezek
-// (`trailExitsOf`) a pěšin (kotvy `edge:*` tras – `roadAnchors`) – na místo `ROAD_PATROL.stewardGuardM`
+// (`trailExitsOf`) a cest vsi ke kraji mapy (`edgeDirectionAt`) – na místo `ROAD_PATROL.stewardGuardM`
 // od branky dvorce směrem k výstupu, s úplným uzavřením (`STEWARD_CLOSURE`). Kdo a kdy je posílá:
 // úloha světa `stepStewardGuards` (application/steward-guards.ts).
 
 import type { Landscape } from '../landscape';
-import { roadAnchors } from '../village/paths/road-anchors';
+import { edgeDirectionAt } from '../village/paths/road-anchors';
 import { trailExitsOf } from '../village/trade/trail-exits';
 import type { VillageState } from '../village/types';
 import type { Pos } from './march-grid';
@@ -29,11 +29,14 @@ export const STEWARD_CLOSURE: PatrolSettings = Object.freeze({
 
 /**
  * Výstupy vsi k okraji mapy (body na kraji, souřadnice mapy): každá hotová zemská stezka (`edge`
- * výstupu), pak pěšiny ke kraji – kotva trasy `edge:<směr>`, jedna na směr; pěšina ke straně, kterou
- * opouští stezka, jde po stezce a hlídače navíc nemá (návrh Clauda). Pořadí stezek, pak tras.
+ * výstupu), pak živé cesty vsi, které končí u kraje mapy (`edgeDirectionAt` – pás jako kotvy
+ * cest), jeden výstup na směr – konec cesty; cesta ke straně, kterou opouští stezka, jde po stezce
+ * a hlídače navíc nemá (návrh Clauda). Trasy domácností se neukládají (plán cest ke stavbám,
+ * Úloha 13 – dřív kotvy `edge:*` uložených tras) a k sousedům vede jen zemská stezka
+ * (building-paths.md – Pravidlo 2). Pořadí stezek, pak cest podle id.
  */
 export function villageExits(
-  state: Pick<VillageState, 'trails' | 'roads' | 'routes'>,
+  state: Pick<VillageState, 'trails' | 'roads'>,
   landscape: Landscape,
 ): Pos[] {
   const exits: Pos[] = [];
@@ -42,10 +45,16 @@ export function villageExits(
     exits.push({ x: exit.edge.x, z: exit.edge.z });
     taken.add(`edge:${exit.direction}`);
   }
-  for (const a of roadAnchors(state.routes?.list ?? [], landscape).points) {
-    if (a.kind !== 'edge' || a.place === undefined || taken.has(a.place)) continue;
-    taken.add(a.place);
-    exits.push({ x: a.x, z: a.z });
+  const edges = { points: [], halfM: (landscape.size * landscape.cellSizeM) / 2 };
+  const roads = [...(state.roads?.roads ?? [])].sort((a, b) => a.id - b.id);
+  for (const road of roads) {
+    if (road.abandoned || road.points.length < 2) continue;
+    for (const end of [road.points[0]!, road.points[road.points.length - 1]!]) {
+      const direction = edgeDirectionAt(edges, end.x, end.z);
+      if (!direction || taken.has(`edge:${direction}`)) continue;
+      taken.add(`edge:${direction}`);
+      exits.push({ x: end.x, z: end.z });
+    }
   }
   return exits;
 }
@@ -56,7 +65,7 @@ export function villageExits(
  * – zastaví, koho uvidí (Rozhodnutí plánu 1).
  */
 export function stewardGuardSpots(
-  state: Pick<VillageState, 'trails' | 'roads' | 'routes'>,
+  state: Pick<VillageState, 'trails' | 'roads'>,
   landscape: Landscape,
   gate: Pos,
 ): Pos[] {

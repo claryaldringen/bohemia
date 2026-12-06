@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { FENCE_CLEARANCE } from '../../rules/rules-roads';
-import { fenceDistance, fenceOutline, type FenceOutline } from '../entrances';
-import { fenceClearance, villageFences } from '../fences';
+import { fenceDistance, fenceOutline } from '../entrances';
+import { villageFences } from '../fences';
 import { cellX, cellZ, villageGrid } from '../network-grid';
 import { computePathNetwork, type PathVillage } from '../network';
-import { routeLine, routePoints, type RouteCode } from '../routes';
 import { house, part, pathTestTerrain } from '../../__tests__/paths-fixtures';
 import type { Building } from '../network-grid';
 
-// Odstup od plotu (paths.md – Odstup od plotu): mřížka chodců a osa trasy.
+// Odstup od plotu (paths.md – Odstup od plotu): mřížka chodců.
 
 const terrain = pathTestTerrain();
-const CELL_M = 3.75;
 
 function village(extra: Partial<PathVillage> = {}): PathVillage {
   return {
@@ -24,56 +22,6 @@ function village(extra: Partial<PathVillage> = {}): PathVillage {
 
 const cellAt = (g: ReturnType<typeof villageGrid>, x: number, z: number): number =>
   Math.round((z - g.originZ) / g.cellM) * g.width + Math.round((x - g.originX) / g.cellM);
-
-/** Trasa po buňkách světa (krok nejvýš jedna buňka v každé ose) jako kód trasy. */
-function routeOf(cells: readonly (readonly [number, number])[]): RouteCode {
-  const dirs = [
-    [1, 0],
-    [1, 1],
-    [0, 1],
-    [-1, 1],
-    [-1, 0],
-    [-1, -1],
-    [0, -1],
-    [1, -1],
-  ];
-  // 3 bity na krok, dva kroky na znak (routes.ts) – přes routePoints se ověří, že sedí
-  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  const steps: number[] = [];
-  for (let k = 1; k < cells.length; k++) {
-    const dx = cells[k]![0] - cells[k - 1]![0];
-    const dz = cells[k]![1] - cells[k - 1]![1];
-    steps.push(dirs.findIndex(([a, b]) => a === dx && b === dz));
-  }
-  let code = '';
-  for (let k = 0; k < steps.length; k += 2) {
-    code += k + 1 < steps.length ? B64[steps[k]! * 8 + steps[k + 1]!] : `${B64[steps[k]! * 8]}=`;
-  }
-  return { start: [cells[0]![0], cells[0]![1]], steps: code };
-}
-
-/** Nejmenší odstup osy od plotů po 0,25 m mimo `skip` metrů od konců. */
-function minClearance(
-  line: readonly { x: number; z: number }[],
-  fences: FenceOutline[],
-  skip: number,
-): number {
-  let best = Infinity;
-  const a0 = line[0]!;
-  const a1 = line[line.length - 1]!;
-  for (let k = 1; k < line.length; k++) {
-    const a = line[k - 1]!;
-    const b = line[k]!;
-    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.25));
-    for (let i = 0; i <= n; i++) {
-      const x = a.x + ((b.x - a.x) * i) / n;
-      const z = a.z + ((b.z - a.z) * i) / n;
-      if (Math.hypot(x - a0.x, z - a0.z) < skip || Math.hypot(x - a1.x, z - a1.z) < skip) continue;
-      best = Math.min(best, fenceClearance(fences, x, z, 10));
-    }
-  }
-  return best;
-}
 
 describe('odstup od plotu', () => {
   it('plot čtverce: rovné úseky, oblouk rohu a vnitřek', () => {
@@ -153,51 +101,6 @@ describe('odstup od plotu', () => {
       .filter((p) => !gate || Math.hypot(p.x - gate.x, p.z - gate.z) > 4)
       .filter((p) => outline.inside(p.x, p.z));
     expect(near).toEqual([]);
-  });
-
-  it('osa trasy neusekne roh plotu (oblouk) a podél plotu drží odstup', () => {
-    // hřbitov o jednom čtverci kolem počátku, trasa po východní řadě hranice čtverců (x = 7,5) na jih,
-    // za JV rohem po jižní řadě (z = −7,5) na západ
-    const fences = [fenceOutline([{ cell: { x: 0, y: 0 }, x: 0, z: 0, size: 15 }], 1.5)!];
-    const cells: [number, number][] = [];
-    for (let j = 16; j >= -2; j--) cells.push([2, j]);
-    for (let i = 1; i >= -10; i--) cells.push([i, -2]);
-    const route = routeOf(cells);
-    const raw = routePoints(route, CELL_M);
-    expect(raw[0]).toEqual({ x: 7.5, z: 60 });
-    expect(raw[raw.length - 1]).toEqual({ x: -37.5, z: -7.5 });
-    const plain = routeLine(route, CELL_M);
-    const kept = routeLine(route, CELL_M, fences);
-    // bez plotů vyhlazení roh usekne – přes plot
-    expect(minClearance(plain, fences, FENCE_CLEARANCE.gateM)).toBeLessThan(FENCE_CLEARANCE.axisM);
-    expect(minClearance(kept, fences, FENCE_CLEARANCE.gateM)).toBeGreaterThanOrEqual(
-      FENCE_CLEARANCE.axisM - 0.01,
-    );
-    // konce zůstanou
-    expect(kept[0]).toEqual(raw[0]);
-    expect(kept[kept.length - 1]).toEqual(raw[raw.length - 1]);
-    // trasa daleko od plotu beze změny
-    expect(
-      routeLine(route, CELL_M, [
-        fenceOutline([{ cell: { x: 20, y: 20 }, x: 300, z: 300, size: 15 }], 1.5)!,
-      ]),
-    ).toEqual(plain);
-  });
-
-  it('trasa k brance do branky dojde – konec u plotu se nehlídá', () => {
-    const fences = [fenceOutline([{ cell: { x: 0, y: 0 }, x: 0, z: 0, size: 15 }], 1.5)!];
-    // od severu k brance na severní straně (z = 6): poslední buňka 1,5 m před plotem
-    const cells: [number, number][] = [];
-    for (let j = 20; j >= 9; j--) cells.push([3, j]);
-    cells.push([2, 8], [1, 7]);
-    for (let j = 6; j >= 2; j--) cells.push([0, j]);
-    const route = routeOf(cells);
-    const raw = routePoints(route, CELL_M);
-    const line = routeLine(route, CELL_M, fences);
-    expect(line[line.length - 1]).toEqual(raw[raw.length - 1]);
-    expect(
-      fenceDistance(fences[0]!, line[line.length - 1]!.x, line[line.length - 1]!.z),
-    ).toBeCloseTo(1.5, 6);
   });
 
   it('úzký průchod mezi plotem a stavbou zůstane průchodný (pruh ho nezavře)', () => {

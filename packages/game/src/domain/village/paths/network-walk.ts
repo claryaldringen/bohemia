@@ -28,7 +28,7 @@ export interface NetworkWalk {
 }
 
 /** Úsek osy s napojením – uzly grafu na jeho koncích a jejich vzdálenost od začátku osy. */
-interface RoadSpan {
+export interface RoadSpan {
   road: NetworkRoad;
   a: number;
   b: number;
@@ -59,7 +59,7 @@ function pointNodes(
  * cesty v grafu: cesty jsou v grafu po pěšinách v pořadí `roads` (`walkGraph`). Cesta mimo
  * `roads` nebo graf jiných cest null.
  */
-function spanOf(
+export function spanOf(
   graph: WalkGraph,
   roads: readonly NetworkRoad[],
   attach: RoadAttach,
@@ -86,7 +86,7 @@ function spanOf(
 }
 
 /** Cena chůze po ose cesty od `from` do `to` m (`roadPieceCost`) po kvantech; nulový kus 0. */
-function pieceCost(road: NetworkRoad, from: number, to: number): number {
+export function pieceCost(road: NetworkRoad, from: number, to: number): number {
   return to > from ? quantizedStep(roadPieceCost(road, from, to)) : 0;
 }
 

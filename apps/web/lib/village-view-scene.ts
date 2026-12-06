@@ -23,7 +23,6 @@ import {
   SceneVillage,
   type SceneCraftYard,
 } from './village-view-scene-types';
-import { sceneRoutesKey } from './scene-routes';
 import {
   sceneEarthworks,
   sceneOre,
@@ -460,9 +459,6 @@ export function sceneVillage(
     ...(earthworks.length > 0 ? { earthworks } : {}),
     ...(fortifications.length > 0 ? { fortifications } : {}),
     ...(forts.length > 0 ? { forts } : {}),
-    ...(state.routes
-      ? { routes: { key: sceneRoutesKey(state.routes), list: state.routes.list } }
-      : {}),
     ...(home
       ? { home: { x: Math.round(home.x * 100) / 100, z: Math.round(home.z * 100) / 100 } }
       : {}),

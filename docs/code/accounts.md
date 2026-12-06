@@ -145,7 +145,7 @@ value }`, `parseDevDisasterInput`) → use-cases `forceBadYear` / `forceDisaster
   dál `computePause` (≈ 50 ms v kuse, `setImmediate`). Přestávky jsou i **uvnitř dne**: den vsi
   je generátor (`simulateDaySteps`) a drahé kroky se zastavují (`yield` bez hodnoty → `pause()` bez
   indexu dne) – měsíční kontrola cest (`roadsMonthSteps`: vyšlapanost, zánik, vznik, úklid), přepočet
-  tras a chůze (`refreshWalkDistancesSteps` → `villagePathNetworkSteps` → `computePathNetworkSteps`
+  tras a chůze (`refreshWalkDistancesSteps` → villagePathNetworkSteps → `computePathNetworkSteps`
   po domácnostech v kole, `walkingDistancesSteps` po osmi cílech, obydlí po jednom) a mezi velkými
   kroky dne (chov, plán osevu, práce, správce, jídlo). Synchronní verze (`roadsMonth`,
   `refreshWalkDistances`, `computePathNetwork`, `routeAllSteps`, `walkingDistances`) jsou jen výčet

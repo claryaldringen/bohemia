@@ -80,7 +80,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   (`lib/village-cookie.ts`) a otevře přes `gameEntryForPlayer` (`lib/game.ts`), cizí nebo
   archivovaná ves → první ves hráče. Typy pro scénu jsou odvozené odtud a z `@bohemia/game` – nedefinovat je znovu ve scéně.
 
-- **Trasy a síť chůze se doručují jen při změně** (`lib/scene-routes.ts`): dotaz nese `routesKey` a `walkNetKey` (server je čte `parseKnownSceneData`), server při shodě pošle trasy `null` a síť chůze jen s klíčem (`field: null`), klient doplní `keepSceneData`; síť chůze pro postavy (`SceneVillage.walkNet` – směry posledních kusů, `sceneWalkNet` jen v pohledu hráče, v paměti podle otisku mapy chůze) – village-roads.md, Postavy ve scéně po síti; vyšlapanost pohled nenese – pěšiny dne nejsou (building-paths.md – Pravidlo 2); podrobnosti v `village-roads.md`.
+- **Síť chůze se doručuje jen při změně** (`lib/scene-routes.ts`): dotaz nese `walkNetKey` (server ho čte `parseKnownSceneData`), server při shodě pošle síť chůze jen s klíčem (`field: null`), klient doplní `keepSceneData`; trasy domácností se od 6. 12. 2026 nedoručují ani neukládají (plán cest ke stavbám, Úloha 13); síť chůze pro postavy (`SceneVillage.walkNet` – směry posledních kusů, `sceneWalkNet` jen v pohledu hráče, v paměti podle otisku mapy chůze) – village-roads.md, Postavy ve scéně po síti; vyšlapanost pohled nenese – pěšiny dne nejsou (building-paths.md – Pravidlo 2); podrobnosti v `village-roads.md`.
 - **Trasy vozů a spřežení počítá prohlížeč** (`lib/cart-routes.ts`; Martin 31. 10. 2026: „simulace
   bude počítat jen s odhadem vzdáleností a přesné trasy zůstanou prohlížeči“): server v pohledu
   pošle jen cíle jízd dne (`SceneCart.goal` z `cartGoalToday`, `ScenePloughLegs.outGoals` /

@@ -10,7 +10,6 @@ import {
   withoutBuiltOverGrainPits,
   withoutBuiltOverRuins,
   withRoadsV2,
-  withRoutes,
   nextYearEnd,
   villageYearRow,
   type ContagionMap,
@@ -137,9 +136,8 @@ async function advancedWithYearLog(
  * Ves se dopočítává s vrstvou překážek a krajinou sídla (přestavby kácí stromy, polozemnice bez
  * pozemku se přestaví na volném políčku). Zbytky jam po zaniklých obydlích pod novou stavbou po
  * změně zmizí (`withoutBuiltOverRuins`), obilné jámy taky – zrno se přendá
- * (`withoutBuiltOverGrainPits`). Ves bez tras (nebo s trasami jiného rozložení) si je po dopočtu
- * spočítá (`withRoutes` – paths.md, Kdy se trasy počítají a co se ukládá) a starší ves bez
- * příznaku `roads.v2` smaže stará pole cest (`withRoadsV2` – převod po dopočtu, mimo seznam).
+ * (`withoutBuiltOverGrainPits`). Starší ves bez příznaku `roads.v2` smaže stará pole cest
+ * (`withRoadsV2` – převod po dopočtu, mimo seznam).
  * S `pause` dělá dopočet mezi dny přestávky.
  * Před dopočtem si vyžádá události schránky vsi z dopočítávaných dnů (`villages.inbox` –
  * village-core.md, Schránka vsi) a dopočet je použije na začátku jejich dne. Zápis do schránky
@@ -238,10 +236,8 @@ export async function updateVillage(
     }
     const logged = await advancedWithYearLog(migrated, day, obstacles, landscape, pause, inbox);
     const advanced = logged.state;
-    // ves uložená před trasami (nebo s trasami jiného rozložení) si je spočítá – i když se jen
-    // zobrazuje, ať je scéna má (paths.md – Kdy se trasy počítají a co se ukládá); starší ves
-    // přejde na nový formát cest – stará pole pryč (paths.md – Převod starých vsí)
-    const current = withRoadsV2(withRoutes(advanced, landscape, obstacles));
+    // starší ves přejde na nový formát cest – stará pole pryč (paths.md – Převod starých vsí)
+    const current = withRoadsV2(advanced);
     const changed = change(current);
     if (!changed.ok) return changed;
     // na místo zříceniny jde stavět – stavba zbytek jámy odstraní (ruins.ts); stavba na obilné

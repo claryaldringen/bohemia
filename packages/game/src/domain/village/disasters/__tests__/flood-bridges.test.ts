@@ -179,6 +179,7 @@ describe('povodeň a most', () => {
     expect(chunked.bridges).toEqual(whole.bridges);
     expect(chunked.chronicle).toEqual(whole.chronicle);
     expect(chunked.parts).toEqual(whole.parts);
-    expect(chunked.walkDistanceKey).toEqual(whole.walkDistanceKey);
+    expect(chunked.walkLayoutKey).toEqual(whole.walkLayoutKey);
+    expect(chunked.routes).toEqual(whole.routes);
   }, 60_000);
 });

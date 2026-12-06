@@ -12,13 +12,7 @@ import { villageBuildings } from '../network-search';
 import type { PathSquare, PathVillage } from '../network-types';
 import { junctionLandmark } from '../road-landmarks';
 import { plantingBlocker } from '../roads-trees';
-import {
-  pathVillageOf,
-  refreshWalkDistances,
-  routeMapKey,
-  villagePathNetwork,
-  walkLayoutHash,
-} from '../village';
+import { pathVillageOf, refreshWalkDistances, routeMapKey, walkLayoutHash } from '../village';
 import { wagonRoadGrid } from '../wagon-route';
 import { CELL_SIZE_M, LANDSCAPE_SIZE } from '../../../landscape';
 import { squareCenter } from '../../placement/square-grid';
@@ -169,8 +163,6 @@ describe('vinice ve stavu vsi – vzdálenost chůze a klíče', () => {
     const walks = vineyard.vineyards![0]!.squares.map((s) => s.walkDistanceM);
     expect(walks.every((w) => w !== undefined && w > 0)).toBe(true);
     expect(walks).toEqual(orchard.orchards![0]!.squares.map((s) => s.walkDistanceM));
-    // stálá trasa k vinici (zavedené místo)
-    expect(vineyard.routes?.list.some((r) => r.to === 'vineyard:5')).toBe(true);
   });
 
   it('se sadem i vinicí – každý čtverec svou vzdálenost (vinice za sady)', () => {
@@ -215,10 +207,7 @@ describe('vinice ve stavu vsi – vzdálenost chůze a klíče', () => {
     expect(digest(new TextEncoder().encode(JSON.stringify(village)))).toBe(GOLDEN.village);
     refreshWalkDistances(s, DAY, LANDSCAPE, null);
     // jeden otisk pro trasy i vzdálenosti (Úloha 11 plánu cest ke stavbám)
-    expect(s.walkDistanceKey).toBeUndefined();
     expect(s.walkLayoutKey).toBe(GOLDEN.walkLayoutKey);
-    const network = villagePathNetwork(s, DAY, LANDSCAPE, null)!;
-    expect(digest(network.traffic.values)).toBe(GOLDEN.traffic);
     expect(digest(new TextEncoder().encode(JSON.stringify(s.routes)))).toBe(GOLDEN.routes);
     expect(s.orchards![0]!.squares.map((q) => q.walkDistanceM)).toEqual(GOLDEN.orchardWalks);
   });
@@ -252,14 +241,15 @@ describe('vinice u cest a křižovatek', () => {
 /**
  * Zlaté otisky vsi se sadem bez vinice – kód před vinicemi (Úloha 6 plánu vína); otisk chůze,
  * trasy (nesou otisk) a vzdálenosti sadu po síti cest od Úlohy 11 plánu cest ke stavbám; otisk
- * chůze `routes-v15` (oprava Úlohy 11 – nesou ho i trasy), dřív 4047770f91149288 a 3d4371f2.
+ * chůze `routes-v15` (oprava Úlohy 11 – nesou ho i trasy), dřív 4047770f91149288 a 3d4371f2;
+ * otisk chůze `routes-v16` a trasy bez tras domácností s dosahem návštěv (Úloha 13), dřív
+ * 3f47757c9214917b a 239c02f4.
  */
 const GOLDEN = {
   routeMapKey: '85339ba745918061',
   networkKey: '6828cd383032c484',
   village: 'c8704963',
-  walkLayoutKey: '3f47757c9214917b',
-  traffic: 'e0f80ab1',
-  routes: '239c02f4',
+  walkLayoutKey: '42477a35931497e6',
+  routes: '5c6aaf31',
   orchardWalks: [58.7, 72, 52.5],
 };

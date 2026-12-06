@@ -27,7 +27,6 @@ import { CANDIDATE_STEP_M, dm, resample, roadGroundOf } from './roads-geometry';
 import {
   annualTerrain,
   emptyRoads,
-  fieldTraffic,
   mergeRoadChains,
   roadTraffic,
   splitRoadWork,
@@ -40,7 +39,6 @@ import { updateJunctions } from './junctions';
 import { SpotContext, plantingBlocker, rootTrees } from './roads-trees';
 import { overgrownRoadNote } from './road-chronicle';
 import { roadEndsNetwork, type RoadEndsNetwork } from './road-ends';
-import { pathCellM } from './terrain';
 import { type FenceOutline } from './entrances';
 import { fenceClearance, villageFences } from './fences';
 import { inBuilding } from './network-grid';
@@ -48,7 +46,6 @@ import { villageBuildings } from './network-search';
 import { type PathVillage } from './network-types';
 import { villageEntrances } from './building-entrances';
 import { pathVillageOf, settleVillageRoads, villageBlockedAt } from './village';
-import { trafficField } from './traffic-field';
 import { villageCemeteries } from '../buildings/cemetery';
 import { visitKey } from '../buildings/abandonment';
 
@@ -380,16 +377,13 @@ export function updateRoads(
   const events: ChronicleEvent[] = [];
   const blocked = plantingBlocker(state, landscape);
   if (terrain) {
-    // provoz pěších kusů z provozního pole uložených tras (síť pěšin se neskládá znovu)
-    const routes = state.routes;
-    const cellM = pathCellM(landscape);
-    const field = routes && routes.list.length > 0 ? trafficField(routes, cellM) : null;
-    const walk = (points: readonly RoadPoint[]): number =>
-      field ? fieldTraffic(points, field) : 0;
+    // provoz pěších: trasy domácností se neukládají (building-paths.md – pravidlo 7) – rok bez
+    // provozu pěších; provoz ze sítě (`villageRoadTraffic`) zatím zapojený není – dopočet po
+    // kouscích s ním dával jiný stav (plán cest ke stavbám, Úloha 13 – Zbývá)
     // jízdy vozů za rok (wagons.md – Vyjeté cesty) – ves bez vozů nic
     const cart = annualCartNetwork(state, day, landscape, obstacles, changes, terrain);
     for (const road of roads.roads) {
-      road.traffic = [...road.traffic, walk(road.points)].slice(-ROADS.overgrowYears);
+      road.traffic = [...road.traffic, 0].slice(-ROADS.overgrowYears);
       if (cart || road.cartTraffic) {
         road.cartTraffic = [
           ...(road.cartTraffic ?? []),

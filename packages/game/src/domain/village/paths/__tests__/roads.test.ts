@@ -6,7 +6,6 @@ import { cellObstacles, obstacleChangesAt, obstacleStatus } from '../../core/obs
 import { computePathNetwork, pastureHerds, type PathVillage } from '../network';
 import { addRoadLabor, plantingBlocker, roadTreeSpots, roadsMonth, updateRoads } from '../roads';
 import { emptyRoads } from '../roads-form';
-import { encodeRoute } from '../routes';
 import { pastureLivestock, pathVillageOf } from '../village';
 import {
   checkDwellingPlacement,
@@ -29,7 +28,6 @@ import type {
   Person,
   Road,
   RoadTree,
-  StoredRoute,
   TileCell,
   VillageRoads,
   VillageState,
@@ -406,14 +404,6 @@ describe('práce za rok cest (addRoadLabor)', () => {
   });
 });
 
-/** Trasa pro vodu od brány (buňka 3,75 m; x = 1, z = 1) na sever k potoku (z ∈ (75, 90)). */
-function waterRoute(trips: number): StoredRoute {
-  const window = { width: 200, height: 200, originX: -375, originZ: -375, cellM: 3.75 };
-  const cells: number[] = [];
-  for (let z = 1; z <= 19; z++) cells.push((z + 100) * window.width + (1 + 100));
-  return { from: 'd:1', to: 'water', purpose: 'water', trips, ...encodeRoute(cells, window) };
-}
-
 describe('měsíční kontrola cest (building-paths.md – Pravidlo 2)', () => {
   it('měsíční kontrola nezaloží cestu z chůze', () => {
     // dřív: 10 cest denně k vodě → cesta k břehu za ≈ 4 měsíce (paths.md – Vyšlapanost a vznik
@@ -421,7 +411,6 @@ describe('měsíční kontrola cest (building-paths.md – Pravidlo 2)', () => {
     const start = dayIndexOf({ year: 601, month: 4, day: 1 });
     const s = village(start - 1);
     s.roads = emptyRoads(start);
-    s.routes = { day: start, key: 'test-water-10', list: [waterRoute(1000)] };
     for (let m = 1; m <= 24; m++) {
       const month = 3 + m;
       const day = dayIndexOf({

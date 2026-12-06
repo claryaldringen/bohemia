@@ -5,7 +5,7 @@ import { abandonmentCheck, visitKey } from '../../buildings/abandonment';
 import { emptyRoads } from '../roads-form';
 import { roadsDay } from '../roads';
 import { accrueVisits, withVisitsSeed } from '../visits';
-import type { StoredRoute, VillageState } from '../../types';
+import type { VillageState } from '../../types';
 import { LANDSCAPE } from '../../__tests__/paths-fixtures';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
 
@@ -30,15 +30,8 @@ function village(): VillageState {
   return s;
 }
 
-const route = (visit: string, trips: number): StoredRoute => ({
-  from: 'd:1',
-  to: visit,
-  purpose: 'visit',
-  trips,
-  start: [0, 0],
-  steps: '',
-  visit,
-});
+/** Cesty za den ke stavbě `visit` v setinách (`VillageRoutes.visits`). */
+const route = (visit: string, trips: number): [string, number] => [visit, trips];
 
 describe('1. 11. bez roční sítě pěšin', () => {
   it('roční kontrola nepočítá síť pěšin, ale vrátí provoz ke stavbám z tras', async () => {

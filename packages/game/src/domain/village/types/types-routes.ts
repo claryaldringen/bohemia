@@ -8,48 +8,33 @@
 export type RoutePurpose = 'water' | 'wood' | 'work' | 'visit' | 'neighbour' | 'herd';
 
 /**
- * Uložená trasa (paths.md – Kdy se trasy počítají a co se ukládá): odkud kam se chodí a kudy –
- * buňky mřížky pěšin jako řetězový kód (počáteční buňka a kroky po 8 směrech, `paths/routes.ts`).
- */
-export interface StoredRoute {
-  /** Odkud – `d:<id obydlí>` (brána domu, i staveniště obydlí) nebo klíč stavby. */
-  from: string;
-  /** Kam – klíč cíle jako u práce (`field:<id>`, `water`, `wood`, `cemetery:<id>`, `d:<id>`…). */
-  to: string;
-  purpose: RoutePurpose;
-  /** Cest za den v setinách (celé číslo) – trasy pod MIN_TRIP se neukládají. */
-  trips: number;
-  /** Počáteční buňka – buňka světa (index mřížky pěšin vůči krajině, ne vůči oknu). */
-  start: [number, number];
-  /** Kroky po 8 směrech, 3 bity na krok – dva kroky na znak base64, lichý konec s `=`. */
-  steps: string;
-  /**
-   * Stálá část `trips` (setiny cest za den) – chůze na zavedené místo (pole, sad, ohrada, vchod
-   * stavby), ne práce dne. Nese vyšlapanost i provoz; chybí = 0 (starší trasy). Nejvýš `trips`.
-   */
-  base?: number;
-  /**
-   * Podíl cest pochůzky, která se daleko chodí méně často (dřevo – `TripGroup.scale`): `trips` =
-   * váha domácnosti × podíl; převážení (`reweighRoutes`) ho zachová. Chybí = 1.
-   */
-  scale?: number;
-  /** Stavba, jejíž provoz trasa nese (`<druh>:<id>` – abandonment.md, `VillageRoads.visits`). */
-  visit?: string;
-}
-
-/**
- * Trasy vsi – den výpočtu stálých tras, otisk mapy tras a míst (`VillageState.walkLayoutKey`),
- * pro který platí, a seznam stálých tras (trasy k práci dne se nehledají – paths.md, Stálé trasy,
- * pravidlo 5; vsi uložené s nimi je zahodí přepočtem `routes-v9`).
+ * Trasy vsi (building-paths.md – Chůze po síti, pravidlo 7): den a otisk mapy chůze
+ * (`VillageState.walkLayoutKey`), pro který platí vzdálenosti práce, otisk obsazenosti a návštěvy
+ * staveb. Trasy domácností se neukládají – chodí se po síti cest a posledním kusem, který se dá
+ * kdykoli spočítat z mapy (plán cest ke stavbám, Úloha 13; vsi uložené s trasami je zahodí převod
+ * `walk-network`).
  */
 export interface VillageRoutes {
   day: number;
   key: string;
-  list: StoredRoute[];
   /**
    * Otisk obsazenosti (`routePlacesKey` – obydlené domácnosti, ohrady se zvířaty, otevřené jámy),
-   * podle které jsou stálé trasy převážené. Změna jen převáží, nic se nehledá (Martin 31. 10. 2026
-   * – paths.md, Stálé trasy, pravidlo 5). Chybí u tras uložených dřív.
+   * podle které jsou návštěvy staveb spočítané. Změna jen přepočte návštěvy (Martin 31. 10. 2026 –
+   * paths.md, Stálé trasy, pravidlo 5). Chybí u tras uložených dřív.
    */
   placesKey?: string;
+  /**
+   * Dosah návštěv (`villageReach`) z přepočtu při změně otisku mapy: klíč stavby → id obydlí, jejichž
+   * dveře k vchodu stavby dojdou po síti a posledním kusem (váha v ustálené vsi aspoň `MIN_TRIP`);
+   * obsazenost a 1. den v měsíci návštěvy jen převáží – nic se nehledá (jako dřív uložené trasy).
+   * Seřazený po klíči. Chybí u vsi převedené z tras (dosah dopočte další převážení).
+   */
+  reach?: [string, number[]][];
+  /**
+   * Cesty za den ke stavbám (setiny, celé číslo) po klíči stavby (`cemetery:<id>`, `pen:<id>`,
+   * `idol:<id>`, `shrine:<id>` – abandonment.md, Opuštěné stavby): součet vah domácností, které ke
+   * vchodu stavby dojdou (`villageVisits`); seřazené podle klíče. Sčet cest je přičítá do
+   * `VillageRoads.visits` (`accrueVisits`). Chybí = žádné.
+   */
+  visits?: [string, number][];
 }

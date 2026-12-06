@@ -43,11 +43,11 @@ export const ROAD_DECAY = {
   improved: { keep: 50, years: 15 },
   wagon: { keep: 25, years: 30 },
 } as const;
-// paths.md – Zarůstání, Provoz po cestě (čísla návrh Clauda): roční provoz kusu cesty
-// (`Road.traffic`) se čte z provozního pole tras – políčka `cellM` (3,75 m = buňka mřížky pěšin),
-// trasa nese provoz políčkům v pásu ± 1 kolem buněk, kudy vede (`trafficField`); kus pod hotovou
-// stavbou má stav nejvýš na `underBuildingDays` dní – s měsíční kontrolou zmizí do roka
-export const ROAD_TRAFFIC = { cellM: 3.75, underBuildingDays: 330 } as const;
+// paths.md – Zarůstání, Provoz po cestě (čísla návrh Clauda): kus pod hotovou stavbou má stav
+// nejvýš na `underBuildingDays` dní – s měsíční kontrolou zmizí do roka. (Roční provoz kusu cesty
+// `Road.traffic` se do 6. 12. 2026 četl z provozního pole tras po políčkách 3,75 m; od plánu cest ke
+// stavbám, Úloha 13, je to chůze domácností po síti – `networkRoadTraffic`.)
+export const ROAD_TRAFFIC = { underBuildingDays: 330 } as const;
 // paths.md – Zdvojená vozová cesta (Martin 26. 10. 2026: „určitě“ – audit Vlkova, okruh vozových cest
 // 936 + 1041 + 1054 kolem ohrady; čísla návrh Clauda): dvě hotové vozové cesty souběžné jako pěší
 // (do 12 m, směr do ≈ 37°) na aspoň 25 m – slabší se v souběžném kusu vyřízne jako souběžná pěší;

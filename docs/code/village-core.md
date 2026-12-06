@@ -637,7 +637,7 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
   kopie stavu sdílí i body profilů zemních prací a buňky dílů (`parts[].cell`) a díl kopíruje
   rozložením (`clonePart`) – 2,5 → 1,5 ms na kopii; díly podle id z paměti po seznamu dílů
   (`partsByIdOf`, parts-by-id.ts – mapa platí, dokud má seznam tytéž díly ve stejném pořadí
-  a pod týmiž id; ≈ 2 900 map za rok); klíč plotů (`fenceLayoutKey`) a neprůchodné plochy
+  a pod týmiž id; ≈ 2 900 map za rok); klíč plotů (fenceLayoutKey) a neprůchodné plochy
   (`villageBlockedAt`) skládají jen části se stavbami a ploty, ne texty 3,8 tisíce dílů; bloky
   osevu (`sowingBlocks`) se skupinou dílu jednou a bez mapy vzdáleností úseku (1,6 → 0,65 ms);
   chůze k loukám při seči (`walkDistancesTo`) bez výpočtu sítě pěšin (bere jen uložené trasy)
@@ -654,7 +654,7 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
   i po 37 dnech; nová ves 20 let `e37105322688`, nová ves se správcem 15 let `248ba0483ad8`):
   **mřížka obalů stěn** (`wall-grid.ts` – buňky 4 m, obal s rezervou 5 cm) – `cutsWall` zkouší jen
   kusy z buněk sloupců, přes které úsečka vede, obrys stěn pro odstup osy trasy (`wallOutline` –
-  `fenceClearance` z `routeLine` / `fencePin`, dřív 13,7 s za rok) jen kusy a hrany u bodu
+  `fenceClearance` z routeLine / fencePin, dřív 13,7 s za rok) jen kusy a hrany u bodu
   (`FenceOutline.near` – přesná vzdálenost jen pod dosahem, volající ji s ním jen porovnávají);
   objížďka si pamatuje viditelnost cíle z bodů grafu (`DetourGraph.sees` – týž cíl ze všech
   obydlí); `walkWallsOf` vrátí pro stěny se stejnými čísly tentýž objekt, takže graf objížďky
@@ -737,7 +737,7 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
   ([paths.md – Obilné jámy a vzdálenosti chůze](../design/paths.md#obilné-jámy-a-vzdálenosti-chůze-9-11-2026),
   village-roads.md – Stálé trasy). Tři změny: otisk mapy tras jen, když je potřeba (jen zrychlení
   – otisk roku `2822763fcee9` týž vcelku, po dnech i po 37 dnech), obilné jámy mimo mapu tras
-  a vzdálenosti chůze jen při jiném otisku vstupů bez pěšin (`walkDistanceKey`; obě mění výsledek
+  a vzdálenosti chůze jen při jiném otisku vstupů bez pěšin (walkDistanceKey; obě mění výsledek
   – otisk roku `2822763fcee9` → `8a445a6b87a5`, týž vcelku, po dnech, po 10 i 37 dnech; nová ves se
   správcem 5 let `5fb911255c48` → `c24778b28a59`). Stav Vlkova z DB 9. 11. (39 lidí), skripty
   mimo repo (`scratchpad/prof9`, `prof9-route`), střídavě před / po po dvou bězích. **Rok 1
@@ -746,7 +746,7 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
   zátěž 4,0 → 3,3): 5,23 / 6,44 / 5,34 a 5,17 / 6,22 / 5,38 s → 5,02 / 6,46 / 5,45 a 4,96 / 6,02 /
   5,02 s (průměr 5,63 → 5,49 s, −2,5 %). Přepočty tras v roce 1: před dny 1. 10. (jen jámy),
   dále 1. 11. a 1. 2.; po dny 1. 4. (jednorázově – jiný otisk mapy bez jam a ves bez
-  `walkDistanceKey`, den 1,7 s), dále 1. 11. a 1. 2. V rocích 2–4 se jámy nemění a dny přepočtu
+  walkDistanceKey, den 1,7 s), dále 1. 11. a 1. 2. V rocích 2–4 se jámy nemění a dny přepočtu
   jsou před i po tytéž (každý rok 1. 11. s pařezy, v roce 3 navíc 1. 1. a v roce 4 1. 3. – jiná
   cesta). Vzdálenosti se po změně přepočítaly při **každém** přepočtu tras roků 1–4 (5 z 5 po
   převodu): přepočet tras s nimi vždy přišel se skutečnou změnou vstupů – díly pole 10 přestaly
@@ -757,7 +757,7 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
   pokyn) by roky 2–4 ušetřily 3 z 5 měření (≈ 0,2–0,3 s každé).
   **Zarostlé díly mimo otisk vzdáleností** (Martin 9. 11. 2026: „Ano, vynech je“): otisk roku
   Vlkova `8a445a6b87a5` → `39ed37c46b1c` (rok 1 – stejné dny měření, liší se jen text
-  `walkDistanceKey` ve stavu; týž vcelku, po dnech i po 37 dnech), nová ves se správcem 5 let
+  walkDistanceKey ve stavu; týž vcelku, po dnech i po 37 dnech), nová ves se správcem 5 let
   `c24778b28a59` → `1d4bf0017c43` (týž vcelku i po 37 dnech). Měření vzdáleností v rocích 2–4
   5 → 2 (odpadla všechna 1. 11., zbyla 1. 1. v roce 3 a 1. 3. v roce 4 – jiná cesta), rok 1 beze
   změny (1. 4. převod, 1. 11. a 1. 2. jiná cesta); den přepočtu 1. 11. 0,6–0,7 → 0,5 s. Zahřáté
@@ -836,7 +836,7 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
   říká −8 %), rok 1 13,29 / 12,71 → 12,50 / 10,30 s. **Proč je první rok dražší:** po dnech
   (zátěž 33–35) 9,54 → 8,97 s; drahé dny 4. 3. (první den – stavba terénu pěšin, mezipaměti)
   557 → 330 ms, 1. 4. 1,8 s, 1. 11. ≈ 1,0 s a 1. 2. ≈ 0,6 s (přepočet tras – jiná cesta). Den 1. 4.
-  je jednorázový převod: stav z DB nemá `walkDistanceKey`, vzdálenosti chůze se měří celé
+  je jednorázový převod: stav z DB nemá walkDistanceKey, vzdálenosti chůze se měří celé
   s prázdnou pamětí úseček chůze a objížděk stěn – v roce 1 `wallCrossing` 667 885× a 144 225
   hledání objížďky přes 154 bodů, v roce 2 39 842× a 10 hledání. Studený rok ze stavu po převodu
   (stav po roce 1, nový proces, `cold2.mts` / `years2.mts`, zátěž 30–39) 6,87 / 5,83 → 5,83 /
@@ -861,7 +861,7 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
   v souběžných polích místo `flatMap` s objektem na díl, díly zakládání berou z množiny (dřív
   `includes` pro každý díl) a množinu drnu staví, jen když drn je; součty ve stejném pořadí;
   **čáry tras měsíce** (do 5. 12. 2026) – převážení tras každý 1. v měsíci mění cesty za den
-  a pořadí tras, ne jejich buňky, a čára trasy (`routeLine`) čte jen buňky, buňku mřížky a ploty:
+  a pořadí tras, ne jejich buňky, a čára trasy (routeLine) čte jen buňky, buňku mřížky a ploty:
   čára se bere z minula podle první buňky a kroků trasy při stejném klíči plotů, obrysy plotů se
   počítají, jen když některá čára chybí; **číselný klíč paměti buněk čtverců** (`fieldCellsOf`,
   `squareCellsOf`) – dřív text z desetinných čísel všech čtverců, teď čísla v poli se součtem
@@ -874,7 +874,7 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
   porovná s pamětí číslo po čísle přímo (`sameFurrowInputs`, napřed délka řady), řadu vstupů
   skládá jen při změně (test: každá změna vstupu se pozná). Profil zahřátých roků 2–4 před / po
   hned po sobě (zátěž 2,3; celkem 10,62 → 9,77 s, −8 %): `taskSpans` 0,56 → 0,22 s, čáry tras
-  měsíce 0,48 → 0,08 s (`routeLine` 0,35 → 0,11 s – zbytek volají přístupy k vchodům a roční konce tras), pásy výběru
+  měsíce 0,48 → 0,08 s (routeLine 0,35 → 0,11 s – zbytek volají přístupy k vchodům a roční konce tras), pásy výběru
   0,30 → ≈ 0,07 s (`ploughLayout` 0,24 → 0,06 s), `squareCellsOf` 0,19 → 0,11 s (zbytek jsou
   skutečné změny polí – ≈ 5 za rok, pole až 4 520 čtverců), `sowingFurrowEfficiency` 0,23 →
   0,13 s; po částech dne sezóna 1,92 → 1,56 s (výběr dílů 1,19 → 0,92 s), měsíc cest 1,37 →
@@ -917,7 +917,7 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
   0,42 s. Rok Vlkova (`years.mts`) střídavě před / po (zátěž 10,7–12,4): roky 2–4 3,06 / 3,71 /
   4,32 a 3,25 / 3,88 / 4,44 s → 3,02 / 3,61 / 4,46 a 2,93 / 3,59 / 4,15 s (průměr 3,78 → 3,63 s,
   −4 %), studený rok 1 6,90 / 6,93 → 6,86 / 6,70 s. Nejvíc dál bere (zahřáté roky 2–4 po úpravách)
-  přepočet tras 2,11 s (`routeAllSteps` 1,09 s, převážení `reweighedList` 0,47 s), sezóna 1,77 s,
+  přepočet tras 2,11 s (`routeAllSteps` 1,09 s, převážení reweighedList 0,47 s), sezóna 1,77 s,
   práce dne 1,59 s (odhad jízd vozů `villageCartEstimates` 0,65 s – ≈ 100 volání za rok, čas nesou
   úsečky mimo paměť po změně půdy vozu), správce 1,27 s a měsíc cest 1,21 s (úklid měsíce
   0,53 s – copánek přes křižovatku 0,31 s, z toho ves pro pěšiny 0,19 s; vyšlapané kusy 0,33 s –
@@ -1097,7 +1097,7 @@ loadOnly?, run(state, ctx) }`), který prochází `migrateVillage(state, ctx)`:
   by `plots`, `dwelling-shapes`, `forest-distances`, `livestock-land`, `road-swaths`
   a `planned-lining` změnily – zlaté otisky i unit testy by se pohnuly. Ostatní převody z řetězu
   načtení zůstaly `loadOnly` jako dřív.
-- **Převody po dopočtu** jsou mimo seznam, v `updateVillage` za dopočtem: `withRoutes` (trasy
+- **Převody po dopočtu** jsou mimo seznam, v `updateVillage` za dopočtem: withRoutes (trasy
   z dopočítaného stavu – i opakovaně, když se změní rozložení) a `withRoadsV2` (stará pole cest
   pryč; jednorázová přestavba a oprava sítě s přestávkami `pause` – do 5. 12. 2026). Za změnou `withoutBuiltOverRuins` a `withoutBuiltOverGrainPits` – důsledek
   stavby, ne převod.
@@ -1188,6 +1188,7 @@ založení (`foundVillage` / `foundedState`), převod ji doplní jen starším v
 | `village-places` – `withVillagePlaces`                | místo pro vodu a lesní místo, klíče cest k místům a jamám    | ano (`places`)     | krajina, překážky        | ne (`placesDay`)             | načtení |
 | `field-roads` – `withFieldRoads`                      | `roadDone` celkům s prací, klíč cesty k vzdálenému celku     | ano (`roadDone`)   | krajina, překážky        | ne (`fieldRoadsDay`)         | načtení |
 | `structure-roads` – `withStructureRoads`              | klíč cesty u kostela, mola, lomu, mostu; `siteRoadDone`      | ano (při každém)   | –                        | ne (`siteRoadsDay`)          | načtení |
+| `walk-network` – `withoutStoredRoutes`                | návštěvy z uložených tras, trasy a `walkDistanceKey` pryč    | ano (bez `list`)   | –                        | ne                           | oba     |
 
 „Zakládá novou ves“ = jedná na právě založené vsi; v závorce, kde tu část nová ves dostane při
 založení. „Při každém“ = bez příznaku, hlídá podmínku při každém průchodu (levné).

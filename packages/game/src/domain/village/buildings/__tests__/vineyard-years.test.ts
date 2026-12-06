@@ -390,7 +390,10 @@ describe('dva roky vsi s vinicí (wine.md – Ověření)', () => {
     const sunny = old!.squares.filter((q) => q.sunny).length;
     expect(sunny).toBeGreaterThanOrEqual(10);
     expect(old!.squares.length - sunny).toBeGreaterThanOrEqual(10);
-    expect(young!.squares.length).toBe(6);
+    // 6. 12. 2026 – provoz pěších bez uložených tras 0 (plán cest ke stavbám, Úloha 13): správce
+    // vylepšuje cesty jen podle vozů a nová vinice má 5 čtverců (HEAD s nulovým provozem pěších
+    // také 5); dřív 6
+    expect(young!.squares.length).toBe(5);
     for (const q of young!.squares) {
       expect(q.plantedDay).not.toBeNull();
       expect(yearOf(q.plantedDay!)).toBe(857);

@@ -27,7 +27,6 @@ import type {
   PenSquare,
   Position,
   SquareGrid,
-  StoredRoute,
   TileCell,
   LegacyRoadFields,
   VillageRoads,
@@ -48,16 +47,14 @@ import { type PathBridge } from './bridge-terrain';
 import { earthworkSpansOf } from './earthworks';
 import { bridgesKey } from './network-keys';
 import {
-  computeStableNetworkSteps,
   establishedVillage,
-  stableRouteWeights,
+  stableVillage,
   kilnsKey,
   campsKey,
   threshingFloorsKey,
   pathPlotOf,
   villagePathBounds,
   roadsKey,
-  type PathNetwork,
   type PathPlot,
   type PathPoint,
   type PathSquare,
@@ -96,7 +93,8 @@ import { type Grid, cellX, cellZ, cellsAround, squareCellsOf, villageGrid } from
 import { ENTRANCE_REACH_M } from './network-types';
 import { type VillageWalkNet, beyondWalk, doorsTo, unitWalk, walkNetOf } from './walk-net';
 import { villageBuildings } from './network-search';
-import { storedRoutes } from './routes';
+import { errandGroups, households, tripGroups, type TripGroup } from './network-targets';
+import { networkRoadTraffic, visitReach, visitTrips } from './network-visits';
 import { roadTreeSpeed } from './walk-speed';
 import { accrueVisits } from './visits';
 
@@ -471,7 +469,7 @@ export function pathFortificationsOf(
 }
 
 /**
- * Klíč opevnění pro mapy tras (`routeMapKey`, `fenceLayoutKey`, `villageBlockedAt`): jen co mění
+ * Klíč opevnění pro mapy tras (`routeMapKey`, `villageBlockedAt`): jen co mění
  * stěny (`fortWalls`) – body obvodu, druh (tvar obvodu pro polohu bran), blokující úseky s druhem pásu
  * (`fortBlockingSegments`) a brány. Ne den dokončení, průběh stavby ani stav úseků, který
  * blokování nemění – dokončení úseku klíč nezmění (Martin 6. 11. 2026). Ves bez opevnění null –
@@ -515,17 +513,6 @@ export function fortLayoutKey(
 }
 
 /**
- * Poslední síť spočítaná ze stavu vsi – po krajinách. Vstup sítě je celý v otisku vsi pro pěšiny
- * (`pathVillageOf` jako JSON – i odstraněné překážky a den), krajina a vrstva překážek se
- * porovnávají přímo. Seč luk (`walkDistancesTo`) tak ve stejný den po přepočtu vzdáleností chůze
- * (`refreshWalkDistances`) síť nepočítá znovu, když se mezi tím ves pro pěšiny nezměnila.
- */
-const lastNetworks = new WeakMap<
-  Landscape,
-  { obstacles: ObstacleLayer | null; input: string; network: PathNetwork | null }
->();
-
-/**
  * Držené cesty vsi v den `day` (building-paths.md – Pravidlo 3): klíče stojících staveb, stavební
  * práce, vchody hotových staveb (starší cesty bez `to`) a úseky ve vylepšení a zemské stezky.
  */
@@ -545,10 +532,10 @@ function villageHeldRoads(
 
 /**
  * Sčet cest do začátku dne `day` (mutuje stav; building-paths.md – Pravidlo 3): od posledního sčtu
- * (`settledDay`, u starší vsi den vyšlapanosti) přičte provoz ke stavbám z uložených tras
- * (`accrueVisits`) a stav cest z držení (`settleRoadCondition` – cesta ke stojící stavbě je plná,
+ * (`settledDay`, u starší vsi den vyšlapanosti) přičte provoz ke stavbám (`VillageRoutes.visits` –
+ * `accrueVisits`) a stav cest z držení (`settleRoadCondition` – cesta ke stojící stavbě je plná,
  * ostatní zarůstá podle druhu); držení se posuzuje dnes za celý interval. Volá se 1. dne v měsíci
- * a před přepočtem tras, takže dopočet po kouscích dá totéž.
+ * a před přepočtem návštěv, takže dopočet po kouscích dá totéž.
  */
 export function settleVillageRoads(state: VillageState, day: number, landscape: Landscape): void {
   const roads = state.roads;
@@ -558,22 +545,12 @@ export function settleVillageRoads(state: VillageState, day: number, landscape: 
     roads.settledDay = from;
     return;
   }
-  accrueVisits(roads, state.routes?.list ?? [], day - from);
+  accrueVisits(roads, state.routes?.visits ?? [], day - from);
   if (roads.roads.length > 0) {
     const held = villageHeldRoads(state, roads, day, landscape);
     settleRoadCondition(roads, state.constructions, state.trails, held, from, day);
   }
   roads.settledDay = day;
-}
-
-/**
- * Klíč rozložení plotů (obydlí s pozemky, hřbitovy, ohrady – části `walkLayoutKey`) – čáry tras
- * s odstupem od plotů (`routeLine`) se v mezipaměti ověřují i jím, ne jen sadou tras.
- */
-export function fenceLayoutKey(state: VillageState): string {
-  const k = fenceLayoutParts(state);
-  const fort = fortLayoutKey(state);
-  return JSON.stringify([k.dwellings, k.cemeteries, k.pens, ...(fort === null ? [] : [fort])]);
 }
 
 /**
@@ -657,43 +634,6 @@ export function gridBlockedAt(
   };
 }
 
-/**
- * Síť pěšin vsi v den `day` (stejná funkce jako ve scéně). Bez obydlí null. Vrstva překážek
- * přidá kmeny, keře a kameny (bez ní jen terén). Stejný vstup jako minule = táž síť (sdílený
- * objekt – volající ji nemění).
- */
-export function villagePathNetwork(
-  state: VillageState,
-  day: number,
-  landscape: Landscape,
-  obstacles: ObstacleLayer | null,
-  /** Ves pro pěšiny, kterou už volající spočítal ze stejného stavu a dne. */
-  village: PathVillage = pathVillageOf(state, day, landscape),
-): PathNetwork | null {
-  const steps = villagePathNetworkSteps(state, day, landscape, obstacles, village);
-  for (;;) {
-    const step = steps.next();
-    if (step.done) return step.value;
-  }
-}
-
-/** `villagePathNetwork` po krocích (viz `computePathNetworkSteps`); mezipaměť bez zastavení. */
-export function* villagePathNetworkSteps(
-  state: VillageState,
-  day: number,
-  landscape: Landscape,
-  obstacles: ObstacleLayer | null,
-  village: PathVillage,
-): Generator<void, PathNetwork | null, void> {
-  // obsazenost domácností, ohrad a jam stálé trasy nemění (`establishedVillage`) – ani klíč
-  const input = JSON.stringify(establishedVillage(village));
-  const last = lastNetworks.get(landscape);
-  if (last && last.obstacles === obstacles && last.input === input) return last.network;
-  const network = yield* computeVillageNetworkSteps(state, day, landscape, obstacles, village);
-  lastNetworks.set(landscape, { obstacles, input, network });
-  return network;
-}
-
 /** Vstup sítě vsi – terén s překážkami k poslednímu 1. 11.; bez obydlí null. */
 function villageNetworkInput(
   state: VillageState,
@@ -711,7 +651,6 @@ function villageNetworkInput(
   return {
     village,
     terrain,
-    keepRoutes: true,
     ...(obstacles ? { tree: (id: number) => obstaclePosition(obstacles, id) } : {}),
   };
 }
@@ -732,19 +671,6 @@ export function villageWalkGrid(
   const input = villageNetworkInput(state, day, landscape, obstacles, village);
   if (!input) return null;
   return { grid: villageGrid(input, villageBuildings(village).all), village };
-}
-
-function* computeVillageNetworkSteps(
-  state: VillageState,
-  day: number,
-  landscape: Landscape,
-  obstacles: ObstacleLayer | null,
-  village: PathVillage,
-): Generator<void, PathNetwork | null, void> {
-  const input = villageNetworkInput(state, day, landscape, obstacles, village);
-  yield;
-  // stálé trasy posledního kola se ukládají do stavu (`refreshWalkDistances`, `withRoutes`)
-  return input ? yield* computeStableNetworkSteps(input) : null;
 }
 
 /**
@@ -956,7 +882,7 @@ function turned(grid: SquareGrid | undefined): string {
   return grid ? `@${gridKey(grid)}` : '';
 }
 
-/** Části klíče s ploty – obydlí s pozemky, hřbitovy, ohrady (`fenceLayoutKey`). */
+/** Části klíče s ploty – obydlí s pozemky, hřbitovy, ohrady (`walkLayoutParts`). */
 function fenceLayoutParts(
   state: VillageState,
 ): Pick<WalkLayoutParts, 'dwellings' | 'cemeteries' | 'pens'> {
@@ -1095,6 +1021,20 @@ export function villageWalkNet(
   const key = `${walkKeyOf(state, day)}|${closed ? 1 : 0}|${day}`;
   const known = walkNets.get(landscape);
   if (known && known.key === key && known.obstacles === obstacles) return known.net;
+  const net = computeWalkNet(state, day, landscape, obstacles, closed, village);
+  walkNets.set(landscape, { key, obstacles, net });
+  return net;
+}
+
+/** `villageWalkNet` bez paměti – síť přesně z dnešního stavu (`villageRoadTraffic`). */
+function computeWalkNet(
+  state: VillageState,
+  day: number,
+  landscape: Landscape,
+  obstacles: ObstacleLayer | null,
+  closed: boolean,
+  village?: PathVillage,
+): VillageWalkNet | null {
   const flooded = withFloodedFords(village ?? pathVillageOf(state, day, landscape), closed);
   const walk = villageWalkGrid(state, day, landscape, obstacles, flooded);
   const live = (state.roads?.roads ?? []).filter((r) => !r.abandoned && r.points.length >= 2);
@@ -1106,7 +1046,6 @@ export function villageWalkNet(
         walkDoors(flooded),
       )
     : null;
-  walkNets.set(landscape, { key, obstacles, net });
   return net;
 }
 
@@ -1146,128 +1085,160 @@ export function walkDistancesTo(
  * vzdálenostech práce po síti cest a posledním kusem s místy v otisku (`routes-v14` –
  * building-paths.md, pravidla 6 a 7) a po chůzi k dílu mimo okno mřížky a místech nejblíž vsi
  * (`routes-v15` – building-paths.md, Díl za okrajem okna, Místo nejblíž vsi – díly označené
- * nedosažitelné se přeměří, lesní místo daleko od domů se posune) se vsi uložené dřív přepočítají
- * hned při dalším dni, ne až při změně mapy (jednou – pak otisk sedí).
+ * nedosažitelné se přeměří, lesní místo daleko od domů se posune) a po návštěvách staveb ze sítě
+ * místo uložených tras domácností (`routes-v16` – building-paths.md, pravidlo 7) se vsi uložené
+ * dřív přepočítají hned při dalším dni, ne až při změně mapy (jednou – pak otisk sedí).
  */
-export const WALK_VERSION = 'routes-v15';
+export const WALK_VERSION = 'routes-v16';
 
 /**
- * Trasy vsi pro otisk `key` (paths.md – Stálé trasy, pravidlo 5): jen stálé trasy ze sítě bez
- * práce dne – trasy k práci dne se nehledají (Martin 31. 10. 2026).
+ * Domácnosti a skupiny cest stálé části (bez práce dne – paths.md, Stálé trasy, pravidlo 5) nad
+ * mřížkou chodců `grid`: s `established` každé hotové obydlí obydlené, ohrada se zvířaty a jáma
+ * otevřená (`establishedVillage` – dosah návštěv se tak mění jen s mapou); s `errands` i pochůzky
+ * pro vodu a dřevo. Bez pastvy (mění se se stadii dílů).
  */
-function routesOf(
+function stableTrips(
+  village: PathVillage,
+  grid: Grid,
+  obstacles: ObstacleLayer | null,
+  established: boolean,
+  errands: boolean,
+): { homes: ReturnType<typeof households>; groups: TripGroup[] } {
+  const stable = stableVillage(village);
+  const v = established ? establishedVillage(stable) : stable;
+  const { dwellings: buildings } = villageBuildings(village);
+  const homes = households(v, grid, buildings);
+  const input = {
+    village: v,
+    ...(obstacles ? { tree: (id: number) => obstaclePosition(obstacles, id) } : {}),
+  };
+  const groups = [
+    ...(errands ? errandGroups(false, v, grid, homes) : []),
+    ...tripGroups(input, grid, homes, buildings),
+  ].filter((g) => g.to !== 'pasture');
+  return { homes, groups };
+}
+
+/**
+ * Mřížka chodců pro převážení návštěv po krajinách (jedna ves na krajinu – jako `walkNets`): otisk
+ * mapy chůze a vrstva překážek. Váhy berou z mřížky jen průchodnost (brána domácnosti, buňky cíle),
+ * a ta se mění jen s mapou – jen zrychlení, s novou mřížkou vyjde totéž (jako dřív převážení tras).
+ */
+const visitGrids = new WeakMap<
+  Landscape,
+  { key: string; obstacles: ObstacleLayer | null; grid: Grid }
+>();
+
+/**
+ * Dosah návštěv (`VillageRoutes.reach`) při změně otisku mapy: kdo ke které stavbě dojde po síti
+ * a posledním kusem (`visitReach` nad vsí, kde je každé hotové obydlí obydlené a ohrada se
+ * zvířaty; za povodně jako bez ní). Seřazený po klíči stavby, obydlí vzestupně; bez obydlí prázdný.
+ */
+function villageReach(
   state: VillageState,
   day: number,
   landscape: Landscape,
   obstacles: ObstacleLayer | null,
-  network: PathNetwork | null,
+  mapKey: string,
+  village: PathVillage,
+): [string, number[]][] {
+  const net = villageWalkNet(state, day, landscape, obstacles, false, village);
+  if (!net) return [];
+  visitGrids.set(landscape, { key: mapKey, obstacles, grid: net.grid });
+  const { homes, groups } = stableTrips(village, net.grid, obstacles, true, false);
+  return [...visitReach(net, homes, groups)]
+    .map(([key, ids]): [string, number[]] => [key, [...ids].sort((a, b) => a - b)])
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+}
+
+/**
+ * Návštěvy staveb vsi (`VillageRoutes.visits` – abandonment.md, Opuštěné stavby; building-paths.md,
+ * pravidlo 7): cesty za den ke stavbám z dnešních vah domácností (`stableTrips` – lidé, obsazenost,
+ * stáří spojení) jen z obydlí v dosahu `reach` (uložený se změnou mapy – obsazenost a 1. den
+ * v měsíci jen převáží, nic se nehledá; jako dřív uložené trasy). Bez obydlí prázdné.
+ */
+function villageVisits(
+  state: VillageState,
+  day: number,
+  landscape: Landscape,
+  obstacles: ObstacleLayer | null,
+  mapKey: string,
+  village: PathVillage,
+  reach: readonly (readonly [string, readonly number[]])[],
+): [string, number][] {
+  const known = visitGrids.get(landscape);
+  let grid = known?.key === mapKey && known.obstacles === obstacles ? known.grid : null;
+  if (!grid) {
+    grid = villageWalkGrid(state, day, landscape, obstacles, village)?.grid ?? null;
+    if (!grid) return [];
+    visitGrids.set(landscape, { key: mapKey, obstacles, grid });
+  }
+  const { homes, groups } = stableTrips(village, grid, obstacles, false, false);
+  return visitTrips(homes, groups, new Map(reach.map(([key, ids]) => [key, new Set(ids)])));
+}
+
+/** Trasy vsi pro otisk `key` z dne `day` s dosahem (i prázdným) a návštěvami (prázdné se neukládají). */
+function routesOf(
+  day: number,
   key: string,
+  placesKey: string,
+  reach: [string, number[]][],
+  visits: [string, number][],
 ): VillageRoutes {
-  // trasy ze všech hotových obydlí ke všem stavbám, cesty za den podle dnešní obsazenosti
-  const found = network ? storedRoutes(network) : [];
-  const list =
-    found.length > 0 ? reweighedList(state, day, landscape, obstacles, found, key) : found;
   return {
     day,
     key,
-    list,
-    placesKey: walkLayoutHash(routePlacesKey(state)),
+    placesKey,
+    reach,
+    ...(visits.length > 0 ? { visits } : {}),
   };
 }
 
 /**
- * Převáží uložené stálé trasy podle dnešních lidí, stád, obsazenosti a stáří spojení (paths.md –
- * Stálé trasy, pravidlo 5) – buňky tras se nemění, nic se nehledá. Trasa z prázdného obydlí,
- * k prázdné ohradě nebo zavřené jámě dostane 0 cest (a do vyšlapanosti nic nepřidá). Vrátí týž
- * seznam, když se nic nezměnilo.
+ * Provoz cest za den ze sítě chůze (`Road.traffic` – roční kontrola cest, roads.md – Vylepšení
+ * cesty; návrh Clauda, plán cest ke stavbám – Úloha 13): stálé cesty domácností (`stableTrips`
+ * s pochůzkami – pro vodu k místu pro vodu, pro dřevo k lesnímu místu, chybí-li místo, k nejbližší
+ * vodě či okraji lesa) po síti cest (`networkRoadTraffic`). Za povodně jako bez ní. Po id cesty; ves bez
+ * obydlí nebo cesty prázdné.
  */
-function reweighRoutes(
+export function villageRoadTraffic(
   state: VillageState,
   day: number,
   landscape: Landscape,
   obstacles: ObstacleLayer | null,
-  list: StoredRoute[],
-  mapKey: string,
-): StoredRoute[] {
-  // týž seznam týž den a s toutéž obsazeností už převážený (opakovaný přepočet dne – oprava
-  // a přestavba cest)
-  const mark = `${day}|${mapKey}|${routePlacesKey(state)}`;
-  if (WEIGHED.get(list) === mark) return list;
-  const next = reweighedList(state, day, landscape, obstacles, list, mapKey);
-  WEIGHED.set(next, mark);
-  return next;
-}
-
-/**
- * Seznamy tras, které už byly v den a pro otisk převážené – jen zrychlení: převážení je čistá
- * funkce stavu a dne, druhé týž den by dalo týž seznam.
- */
-const WEIGHED = new WeakMap<StoredRoute[], string>();
-
-function reweighedList(
-  state: VillageState,
-  day: number,
-  landscape: Landscape,
-  obstacles: ObstacleLayer | null,
-  list: StoredRoute[],
-  mapKey: string,
-): StoredRoute[] {
+): Map<number, number> {
   const village = pathVillageOf(state, day, landscape);
-  // mřížka (jen průchodnost – brány a cíle) z dřívějšího převážení téže mapy tras – buňky se
-  // znovu nestaví (paths.md – Stálé trasy, pravidlo 5: převážení po trasách). Klíč je dnešní mapa
-  // (`mapKey`), ne mapa uložených tras – během měsíce se mohou lišit (přepočet až 1. dne měsíce)
-  const key = mapKey;
-  const known = WEIGHT_GRIDS.get(landscape);
-  const cached = known && known.key === key && known.obstacles === obstacles ? known : null;
-  const input = cached
-    ? { village, terrain: cached.terrain }
-    : villageNetworkInput(state, day, landscape, obstacles, village);
-  if (!input) return list;
-  const { weights, grid } = stableRouteWeights(input, cached?.grid ?? null);
-  if (!cached) WEIGHT_GRIDS.set(landscape, { key, obstacles, terrain: input.terrain, grid });
-  let changed = false;
-  const next = list.map((route) => {
-    const w = weights.get(`${route.from}>${route.to}`);
-    const trips = w ? Math.round(w.trips * (route.scale ?? 1) * 100) : 0;
-    const base = w ? Math.min(trips, Math.round(w.base * 100)) : 0;
-    if (trips === route.trips && base === (route.base ?? 0)) return route;
-    changed = true;
-    const next: StoredRoute = { ...route, trips };
-    if (base > 0) next.base = base;
-    else delete next.base;
-    return next;
+  // síť z dnešního stavu, ne z paměti dne: během dne se mění, co otisk mapy nenese (opuštěné kusy
+  // cest, díly) – síť z dřívějška téhož dne by dala provoz závislý na kouscích dopočtu
+  const net = computeWalkNet(state, day, landscape, obstacles, false, village);
+  if (!net?.graph) return new Map();
+  const { homes, groups } = stableTrips(village, net.grid, obstacles, false, true);
+  const placeOf = (kind: 'water' | 'forest'): number[] | null => {
+    const place = state.places?.find((p) => p.kind === kind);
+    return place ? cellsAround(net.grid, place, ENTRANCE_REACH_M) : null;
+  };
+  const water = placeOf('water');
+  const forest = placeOf('forest');
+  const placed = groups.map((g) => {
+    const cells = g.errand === 'water' ? water : g.errand === 'wood' ? forest : null;
+    return cells ? { ...g, sources: cells } : g;
   });
-  return changed ? next : list;
+  return networkRoadTraffic(net, homes, placed);
 }
-
-/**
- * Mřížka posledního převážení pro krajinu (jedna ves na krajinu – jako `lastBlocked`): otisk dnešní
- * mapy tras (`routeMapKey` i s verzí tras), vrstva překážek, terén okna a mřížka. Jen zrychlení –
- * průchodnost je funkce mapy tras, takže převážení dá s ní i bez ní totéž.
- */
-const WEIGHT_GRIDS = new WeakMap<
-  Landscape,
-  {
-    key: string;
-    obstacles: ObstacleLayer | null;
-    terrain: PathNetworkInput['terrain'];
-    grid: ReturnType<typeof stableRouteWeights>['grid'];
-  }
->();
 
 /**
  * Vzdálenosti chůze po síti cest (mutuje stav – building-paths.md, Chůze po síti, pravidla 6 a 7):
  * díly pole (`FieldPart.walkDistanceM`), čtverce sadů (`OrchardSquare.walkDistanceM`) a vinic
  * (`VineyardSquare.walkDistanceM`) od nejbližších dveří, palivo k lesnímu místu
  * (`Dwelling.forestWalkM`), voda k místu pro vodu (`Dwelling.waterWalkM`) a rudiště a hliniště od
- * dveří dílny (`OreSite.walkM`). S nimi trasy vsi (`VillageState.routes` – paths.md, Stálé trasy,
- * pravidlo 5; scéna a návštěvy je čtou do Úlohy 13 plánu cest ke stavbám):
+ * dveří dílny (`OreSite.walkM`). S nimi návštěvy staveb (`VillageRoutes.visits` – `villageVisits`;
+ * trasy domácností se nehledají ani neukládají – building-paths.md, pravidlo 7):
  *
  * - otisk mapy (`walkKeyOf` – stavby a pole od postavení po zánik, pevné cesty, místa, opevnění,
  *   mosty, pařezy k 1. 11.; obilné jámy ne – Martin 9. 11. 2026) se počítá denně a jiný otisk
- *   přepočítá trasy i vzdálenosti týž den (Otázka 9 plánu – Martin: „ano, hned“);
- * - jiná obsazenost (`routePlacesKey`) stálé trasy hned převáží (`reweighRoutes`) – nic se nehledá;
- * - 1. dne v měsíci se stálé trasy převáží (lidé, stáda, stáří spojení – `reweighRoutes`);
+ *   přepočítá vzdálenosti i návštěvy týž den (Otázka 9 plánu – Martin: „ano, hned“);
+ * - jiná obsazenost (`routePlacesKey`) návštěvy hned přepočte (dosah se nemění – nic se nehledá);
+ * - 1. dne v měsíci se návštěvy přepočtou (lidé, stáda, stáří spojení);
  * - za povodně (zavřené brody) se vzdálenosti přeměří v den, kdy voda přijde a kdy opadne.
  *
  * Olemování pevných cest se určí s postavením nebo vylepšením cesty (`lineRoads`). Ve stavu jen
@@ -1311,10 +1282,13 @@ export function* refreshWalkDistancesSteps(
     const placesKey = walkLayoutHash(routePlacesKey(state));
     const moved = routes.placesKey !== placesKey;
     if (monthly || moved) {
-      // návštěvy a stav cest do dneška ještě s dosavadními trasami a vahami (paths.md)
+      // návštěvy a stav cest do dneška ještě s dosavadními vahami (paths.md)
       settleVillageRoads(state, day, landscape);
-      const list = reweighRoutes(state, day, landscape, obstacles, routes.list, key);
-      if (list !== routes.list || moved) state.routes = { ...routes, list, placesKey };
+      const village = pathVillageOf(state, day, landscape);
+      // ves převedená bez dosahu (`walk-network`) – dosah z dnešní sítě
+      const reach = routes.reach ?? villageReach(state, day, landscape, obstacles, key, village);
+      const visits = villageVisits(state, day, landscape, obstacles, key, village, reach);
+      state.routes = routesOf(routes.day, key, placesKey, reach, visits);
     }
     if (!floodTurn) return;
     yield;
@@ -1322,18 +1296,16 @@ export function* refreshWalkDistancesSteps(
     return;
   }
   state.walkLayoutKey = key;
-  // jeden otisk pro trasy i vzdálenosti (`walkKeyOf`) – dřívější otisk vzdáleností pryč
-  delete state.walkDistanceKey;
-  // návštěvy a stav cest do dneška ještě se starými trasami (paths.md)
+  // návštěvy a stav cest do dneška ještě se starými vahami (paths.md)
   settleVillageRoads(state, day, landscape);
   yield;
   const village = pathVillageOf(state, day, landscape);
   yield;
-  const network = yield* villagePathNetworkSteps(state, day, landscape, obstacles, village);
-  yield;
-  state.routes = routesOf(state, day, landscape, obstacles, network, key);
-  yield;
   measureWalkDistances(state, day, landscape, obstacles, closed, village);
+  yield;
+  const reach = villageReach(state, day, landscape, obstacles, key, village);
+  const visits = villageVisits(state, day, landscape, obstacles, key, village, reach);
+  state.routes = routesOf(day, key, walkLayoutHash(routePlacesKey(state)), reach, visits);
 }
 
 /** Smaže vzdálenosti chůze (ves bez obydlí – bez sítě chůze). */
@@ -1475,6 +1447,36 @@ function measureWalkDistances(
   }
 }
 /**
+ * Ves uložená s trasami domácností (plán cest ke stavbám, Úloha 13 – převod `walk-network`):
+ * návštěvy staveb z uložených tras (`VillageRoutes.visits` – součet cest za den tras s `visit`,
+ * jako je dosud sčítal sčet cest) a trasy pryč, dřívější otisk vzdáleností chůze
+ * `walkDistanceKey` pryč. Další přepočet chůze (jiná `WALK_VERSION`) návštěvy spočítá ze sítě.
+ * Jinak týž stav (jednou a idempotentně).
+ */
+export function withoutStoredRoutes(state: VillageState): VillageState {
+  type Legacy = VillageState & {
+    walkDistanceKey?: string;
+    routes?: VillageRoutes & { list?: { visit?: string; trips: number }[] };
+  };
+  const old = state as Legacy;
+  const list = old.routes?.list;
+  if (list === undefined && !('walkDistanceKey' in old)) return state;
+  const next: Legacy = { ...old };
+  delete next.walkDistanceKey;
+  if (old.routes && list !== undefined) {
+    const sums = new Map<string, number>();
+    for (const r of list) if (r.visit) sums.set(r.visit, (sums.get(r.visit) ?? 0) + r.trips);
+    const routes: Legacy['routes'] & object = { ...old.routes };
+    delete routes.list;
+    if (sums.size > 0) {
+      routes.visits = [...sums].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    }
+    next.routes = routes;
+  }
+  return next;
+}
+
+/**
  * Ves uložená před stálými trasami nese otisk stadií dílů `walkStages` – smaže se (paths.md –
  * Stálé trasy, pravidlo 5); jinak týž stav (jednou a idempotentně).
  */
@@ -1483,25 +1485,4 @@ export function withoutWalkStages(state: VillageState): VillageState {
   const next = { ...state } as VillageState & { walkStages?: unknown };
   delete next.walkStages;
   return next;
-}
-
-/**
- * Trasy staré vsi (paths.md – Kdy se trasy počítají a co se ukládá): chybí-li `routes`, nebo
- * platí pro jiný otisk než `walkLayoutKey`, spočítá je při načtení – síť dne `lastDay` bez posunu
- * dne a bez přepočtu chůze (scéna tak trasy má, i když se ves jen zobrazuje). Jinak vrátí týž stav
- * (jednou a idempotentně). Trasy uložené před stálými trasami (jiná `WALK_VERSION` v otisku)
- * přepočítá první den dopočtu (`refreshWalkDistances`) i se vzdálenostmi chůze. Ves bez přepočtu
- * chůze (simulace bez krajiny) nechá být – trasy dostane s prvním přepočtem.
- */
-export function withRoutes(
-  state: VillageState,
-  landscape: Landscape,
-  obstacles: ObstacleLayer | null,
-): VillageState {
-  const key = state.walkLayoutKey;
-  if (key === undefined || state.routes?.key === key) return state;
-  const day = Math.max(0, state.lastDay);
-  const village = pathVillageOf(state, day, landscape);
-  const network = villagePathNetwork(state, day, landscape, obstacles, village);
-  return { ...state, routes: routesOf(state, day, landscape, obstacles, network, key) };
 }

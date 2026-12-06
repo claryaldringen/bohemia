@@ -41,7 +41,6 @@ import {
 import { junctionSnap } from './junctions';
 import { roadLandWidthM } from './road-land';
 import { SpotContext, spotsForRoad } from './roads-trees';
-import { type TrafficField, trafficAt } from './traffic-field';
 
 /** Pevné cesty prázdné vsi – práce se začne sčítat od dne `day`. */
 export function emptyRoads(day: number): VillageRoads {
@@ -143,19 +142,6 @@ export function roadTraffic(points: readonly RoadPoint[], traffic: PathTraffic):
   if (values.length === 0) return 0;
   values.sort((a, b) => a - b);
   return Math.round(values[Math.floor(values.length / 2)]! * 100) / 100;
-}
-
-/**
- * Provoz nové cesty z provozního pole tras (cest za den): medián bodů osy po MEASURE_STEP_M
- * (`trafficAt` – celý provoz tras v pásu ± 1 políčka). Na setiny.
- */
-export function fieldTraffic(points: readonly RoadPoint[], field: TrafficField): number {
-  const values = resample(points, null, MEASURE_STEP_M).points.map((p) =>
-    trafficAt(field, p.x, p.z),
-  );
-  if (values.length === 0) return 0;
-  values.sort((a, b) => a - b);
-  return values[Math.floor(values.length / 2)]! / 100;
 }
 
 /** Vzdálenost bodu `hit` po ose cesty od jejího začátku (m). */

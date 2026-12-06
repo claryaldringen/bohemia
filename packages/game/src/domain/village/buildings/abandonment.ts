@@ -45,7 +45,7 @@ const DWELLING_REACH_M = 6;
 /** Ohrada, do které se vrátila zvířata, má stav aspoň tolik – se zvířaty nespadne. */
 const MIN_STOCKED_CONDITION = 0.01;
 
-/** Klíč stavby v provozu z tras (`StoredRoute.visit`, `VillageRoads.visits`). */
+/** Klíč stavby v provozu (`TripGroup.visit`, `VillageRoutes.visits`, `VillageRoads.visits`). */
 export function visitKey(kind: SacredBuildingKind | 'cemetery' | 'pen', id: number): string {
   return `${kind}:${id}`;
 }

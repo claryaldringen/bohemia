@@ -37,7 +37,6 @@ import {
   type RoadTreeLook,
   type SacredBuildingKind,
   type SquareGrid,
-  type StoredRoute,
   type TileCell,
   type HorseKind,
   type PenSpecies,
@@ -541,11 +540,6 @@ export interface SceneVillage {
    */
   forts?: SceneFortification[];
   /**
-   * Trasy lidí (paths.md – Trasy) – postavy ve scéně chodí po nich. `list` je při dotazu na ves
-   * `null`, když klient už má trasy téhož `key` (klient drží poslední – `keepSceneData`).
-   */
-  routes?: SceneRoutes;
-  /**
    * Síť chůze pro postavy (building-paths.md – pravidlo 7; `walkNetFieldOf` z jádra): směry
    * posledních kusů po buňkách okna mřížky chodců, vstupní buňky polí, sadů a vinic, místo pro vodu
    * a lesní místo. Při dotazu na ves jen klíč (`field: null`), když klient síť téhož klíče už má
@@ -669,11 +663,6 @@ export interface SceneWeather {
 /** Uložené trasy vsi pro scénu (`VillageRoutes`); `list` null = beze změny oproti klientovi. */
 /** Síť chůze pro postavy – celá, nebo jen klíč (klient ji má). */
 export type SceneWalkNet = WalkNetField | { key: string; field: null };
-
-export interface SceneRoutes {
-  key: string;
-  list: StoredRoute[] | null;
-}
 
 /**
  * Dvůr dílny ve scéně (production-chains.md – Kovář; crafts.md – Hlína hrnčíře; stupně 0–3 –

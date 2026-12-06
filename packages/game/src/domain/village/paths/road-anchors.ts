@@ -1,9 +1,9 @@
 // Kotvy cest (paths.md – Síť – kotvy, pahýly a úklid; Martin, #6: „Každá cesta vede odněkud
 // někam: od vchodu budovy, křižovatky nebo kraje mapy k jinému takovému místu. Pahýly bez cíle
-// nevznikají.“). Návrh Clauda: kotvy dá sama sada tras – trasa začíná v bráně domu a končí ve
-// vchodu stavby (síť ji tam vede – `network-targets.ts`), nebo u cíle bez vchodu (voda, dřevo,
-// pole, sad, louka, pastva), nebo na kraji mapy. Vchod stavby, kam nikdo nechodí, kotvou být
-// nemusí – cesta k němu nevznikne. Kotvou je i pevná cesta (nová se k ní připojí – `joinPoint`).
+// nevznikají.“). Cesta vede ke stavbě (building-paths.md – Pravidlo 1), proto jsou kotvami vchody
+// staveb a místa bez stavění (místo pro vodu, lesní místo, rudiště, hliniště – `villageEntrances`),
+// volné konce cest k okraji pole, sadu a vinice (`Road.to`) a kraj mapy. Trasy domácností se
+// neukládají (plán cest ke stavbám, Úloha 13 – dřív kotvy dávaly konce uložených tras).
 // Deterministická vrstva (jen přesná aritmetika – soubor hlídá ESLint jako síť pěšin).
 
 import {
@@ -13,9 +13,10 @@ import {
   type Landscape,
 } from '../../landscape';
 import { ROAD_ANCHORS, TRAIL } from '../rules/rules-roads';
-import type { Direction8, RoadPoint, RoutePurpose, StoredRoute } from '../types';
-import { routeCells } from './routes';
-import { EDGE_MARGIN_M, pathCellM } from './terrain';
+import type { Direction8, RoadPoint, VillageState } from '../types';
+import { villageEntrances } from './building-entrances';
+import { EDGE_MARGIN_M } from './terrain';
+import { pathVillageOf } from './village';
 
 export type RoadAnchorKind = 'entrance' | 'goal' | 'edge';
 
@@ -26,38 +27,17 @@ export interface RoadAnchor {
   kind: RoadAnchorKind;
   reachM: number;
   /**
-   * Místo kotvy – klíč z trasy (`StoredRoute.from` na začátku, `to` na konci: `d:<id>`,
-   * `cemetery:<id>`, `field:<id>`, `water`, `edge:N`…) pro panel cesty (konce cesty). Úklid ho
+   * Místo kotvy – klíč stavby (`dwelling:<id>`, `cemetery:<id>`, `pen:<id>`, `field:<id>`…), místa
+   * (`water` – u řeky `water:river`, `wood`, `ore`, `clay`) pro panel cesty (konce cesty). Úklid ho
    * nepotřebuje.
    */
   place?: string;
 }
 
-/** Kotvy vsi: konce tras a kraj mapy (polovina strany krajiny, m). */
+/** Kotvy vsi: vchody staveb, místa, konce cest k polím a kraj mapy (polovina strany krajiny, m). */
 export interface RoadAnchors {
   points: RoadAnchor[];
   halfM: number;
-}
-
-/** Cíle se vchodem (klíč trasy `StoredRoute.to` před dvojtečkou) – trasa končí ve vchodu. */
-const ENTRANCE_TARGETS: ReadonlySet<string> = new Set([
-  'd',
-  'dwelling',
-  'site',
-  'cemetery',
-  'pen',
-  'threshing-floor',
-  'idol',
-  'shrine',
-  'sacred',
-]);
-
-/** Druh kotvy na konci trasy podle jejího cíle. */
-export function anchorKindOf(to: string, purpose: RoutePurpose): RoadAnchorKind {
-  const prefix = to.split(':')[0]!;
-  if (prefix === 'edge') return 'edge';
-  if (purpose === 'water' || purpose === 'wood' || purpose === 'herd') return 'goal';
-  return ENTRANCE_TARGETS.has(prefix) ? 'entrance' : 'goal';
 }
 
 function anchorOf(p: RoadPoint, kind: RoadAnchorKind, place: string): RoadAnchor {
@@ -82,28 +62,57 @@ export function waterKindAt(landscape: Landscape, x: number, z: number): 'stream
 }
 
 /**
- * Kotvy z uložených tras: začátek trasy je brána domu (vchod), konec podle cíle (vchod stavby,
- * cíl bez vchodu, kraj mapy); stejný bod a druh jednou.
+ * Místo kotvy z klíče vchodu (`villageEntrances`): místo pro vodu `water` (u řeky `water:river` –
+ * `waterKindAt`), lesní místo `wood`, rudiště `ore`, hliniště `clay` – cíle bez vchodu; jinak
+ * klíč stavby a vchod.
  */
-export function roadAnchors(routes: readonly StoredRoute[], landscape: Landscape): RoadAnchors {
-  const cellM = pathCellM(landscape);
+function placeOf(
+  key: string,
+  at: RoadPoint,
+  landscape: Landscape,
+): { place: string; kind: RoadAnchorKind } {
+  const prefix = key.split(':')[0]!;
+  if (prefix === 'water') {
+    const river = waterKindAt(landscape, at.x, at.z) === 'river';
+    return { place: river ? 'water:river' : 'water', kind: 'goal' };
+  }
+  if (prefix === 'forest') return { place: 'wood', kind: 'goal' };
+  if (prefix === 'ore' || prefix === 'clay') return { place: prefix, kind: 'goal' };
+  return { place: key, kind: 'entrance' };
+}
+
+/** Cesty k okraji celku (`Road.to`) – pole, sad, vinice (building-paths.md – Rozhodnutí Martina). */
+const UNIT_ROAD = /^(field|orchard|vineyard):/;
+
+/**
+ * Kotvy vsi (k poslednímu dni dopočtu): vchody staveb a místa bez stavění (`villageEntrances` –
+ * i rozestavěné), volné konce cest k okraji pole, sadu a vinice (konec, který nesdílí bod s jinou
+ * živou cestou – `goal` s klíčem celku); stejný bod a druh jednou.
+ */
+export function roadAnchors(state: VillageState, landscape: Landscape): RoadAnchors {
   const points: RoadAnchor[] = [];
   const seen = new Set<string>();
-  const add = (cell: [number, number] | undefined, kind: RoadAnchorKind, place: string): void => {
-    if (!cell) return;
-    const key = `${kind}:${cell[0]},${cell[1]}`;
+  const add = (p: RoadPoint, kind: RoadAnchorKind, place: string): void => {
+    const key = `${kind}:${p.x},${p.z}`;
     if (seen.has(key)) return;
     seen.add(key);
-    const x = cell[0] * cellM;
-    const z = cell[1] * cellM;
-    const named =
-      place === 'water' && waterKindAt(landscape, x, z) === 'river' ? 'water:river' : place;
-    points.push(anchorOf({ x, z }, kind, named));
+    points.push(anchorOf(p, kind, place));
   };
-  for (const route of routes) {
-    const cells = routeCells(route);
-    add(cells[0], 'entrance', route.from);
-    add(cells[cells.length - 1], anchorKindOf(route.to, route.purpose), route.to);
+  const village = pathVillageOf(state, Math.max(0, state.lastDay), landscape);
+  for (const e of villageEntrances(village)) {
+    const { place, kind } = placeOf(e.key, e, landscape);
+    add({ x: e.x, z: e.z }, kind, place);
+  }
+  const live = (state.roads?.roads ?? []).filter((r) => !r.abandoned && r.points.length >= 2);
+  const shared = new Map<string, number>();
+  for (const r of live) {
+    for (const p of r.points) shared.set(`${p.x},${p.z}`, (shared.get(`${p.x},${p.z}`) ?? 0) + 1);
+  }
+  for (const r of live) {
+    if (!r.to || !UNIT_ROAD.test(r.to)) continue;
+    for (const p of [r.points[0]!, r.points[r.points.length - 1]!]) {
+      if (shared.get(`${p.x},${p.z}`) === 1) add(p, 'goal', r.to);
+    }
   }
   return { points, halfM: (landscape.size * landscape.cellSizeM) / 2 };
 }

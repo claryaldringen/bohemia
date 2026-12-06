@@ -114,21 +114,7 @@ describe('settleVillageRoads – stav cest z držení', () => {
     const { s } = heldVillage();
     delete s.roads!.settledDay;
     (s.roads as VillageRoads & LegacyRoadFields).wear = { day: START + 100 };
-    s.routes = {
-      key: '',
-      day: START,
-      list: [
-        {
-          from: 'd:1',
-          to: 'idol:7',
-          purpose: 'visit',
-          trips: 50,
-          start: [0, 0],
-          steps: '',
-          visit: 'idol:7',
-        },
-      ],
-    };
+    s.routes = { key: '', day: START, visits: [['idol:7', 50]] };
     s.dwellings = s.dwellings.filter((d) => d.id !== 4);
     settleVillageRoads(s, START + 130, LANDSCAPE);
     expect(s.roads!.visits!.byKey).toEqual([['idol:7', 50 * 30]]);

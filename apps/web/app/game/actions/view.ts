@@ -91,7 +91,7 @@ async function villageViewOf(
   return trimKnown(view, input);
 }
 
-/** Trasy, které klient už má (`routesKey` v dotazu), se neposílají. */
+/** Síť chůze, kterou klient už má (`walkNetKey` v dotazu), se neposílá. */
 function trimKnown<T extends VillageView | VillageUnchanged | null | { error: string }>(
   result: T,
   input: unknown,

@@ -5,13 +5,7 @@ import { foundField, foundVillage } from '../../core/actions';
 import { partWalkDistance } from '../../fields/fields';
 import type { PathLine } from '../network';
 import { PATH_FOREST_EDGE, PATH_WATER_SPOT, pathTerrainOf, pathWindowFor } from '../terrain';
-import {
-  refreshWalkDistances,
-  villagePathNetwork,
-  routePlacesKey,
-  walkKeyOf,
-  walkLayoutHash,
-} from '../village';
+import { refreshWalkDistances, routePlacesKey, walkKeyOf, walkLayoutHash } from '../village';
 import type { PathVillage } from '../network';
 import {
   FASTEST_WALK_SHARE,
@@ -213,8 +207,6 @@ describe('vzdálenost chůze dílů pole (refreshWalkDistances)', () => {
 
   it('s pěšinou na pole je chůze na vzdálené díly kratší než přímo přes pole', () => {
     const s = advanceVillage(withField(), DAY + 1, null, LANDSCAPE);
-    const network = villagePathNetwork(s, DAY + 1, LANDSCAPE, null)!;
-    expect(network.lines.length).toBeGreaterThan(0);
     const far = s.parts.filter((p) => p.cell).sort((a, b) => b.distanceM - a.distanceM)[0]!;
     expect(far.walkDistanceM!).toBeLessThan(far.distanceM / FIELD_WALK.field);
     // práce na dílu se počítá ze vzdálenosti chůze
