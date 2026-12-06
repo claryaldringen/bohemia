@@ -1450,12 +1450,18 @@ skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažen
   jde dál a poslouchá, upozornění o návratu nese vůdce ze živých; starší body převede `upgradeJourney`.
 - **Síla** – `fight-strength.ts` `fightStrength(home, person, day, horse)`: muž rodu
   `lineManStrength` (s koněm), muž `WAR.defenderAges.manFrom` let do stáří `villagerStrength`
-  × štěstí vsi, ostatní `WAR.strength.defenderOther`; `partyDefenders(home, spots, day)`
+  × štěstí vsi, ostatní `WAR.strength.defenderOther`; `partyDefenders(home, spots, day, riders)`
   (`patrol-fight.ts`, `PartySpot` – místo a lidé hloučku) volá totéž pro hlídku napadenou tažením
-  i skupinu napadenou výpravou.
+  i skupinu napadenou výpravou. Jezdec napadené skupiny (`riders` – `PartyRider` z fakt hloučku,
+  `presencesIn` bere členy s `mounted` a jejich `horseId`) bojuje na koni jako útočník výpravy:
+  síla s koněm `riderHorse` a obránce `Defender.mounted` (v `battle.ts` rychlost jezdce
+  `WAR.pace.riders`, scéna ho kreslí na koni). Hlídka napadená tažením `riders` nemá – bojuje
+  pěšky. Groups.md, bod 25; Martin 6. 12. 2026: „Kdo se přidá do cizího boje, bojuje pěšky - to je
+  blbost, když je to jezdec ne?“
 - **Testy** – `war/__tests__/journey-fight.test.ts` (přiblížení, otevření v dohledu, cíl odešel,
   cíl bez lidí, zlom útočníků, vyhraný boj a další cíl, rozkaz v boji, klik na člověka, ztráty
-  jednou, jezdec, po kouscích = vcelku; obránce – `engaged`, `released`, `army-losses` a zlom,
+  jednou, jezdec, napadený jezdec na koni, hlídka bez fakt o koních pěšky, po kouscích = vcelku;
+  obránce – `engaged`, `released`, `army-losses` a zlom,
   ztráty doručené dvakrát, záměry cíli při otevření a konci, souběh `withdrawn`, cíl v jiném boji,
   konec výpravy v boji), `fight-strength.test.ts`; bez vojvody `journey-parties.test.ts`,
   `journey-upgrade.test.ts`, `journey-hunt.test.ts`.
@@ -1559,8 +1565,11 @@ attackerHouseId, nowMs)` (`FightDeliveryDeps` – `journeys`, `war`), sdílené 
   - výprava boje – `admitGuests` v `battleStep` před taktem: skupina na mapě boje s `joining` na
     tento boj, která v něm ještě není, vstoupí na svou stranu – lidé hloučků z fakt silou
     `partyDefenders` ze stavu své domovské vsi (`MissingData`; zaniklá ves, nikdo zdravý – nic;
-    jezdec bez koně – fakta koně nenesou), bojovníci `j:<výprava>:<id osoby>`, útočníci s „útočit na
-    vše“; její výprava dostane `engaged` (`side: 'attack'` u útočníků) v tomto taktu. `dropStrays`
+    jezdec na koni silou jezdce – `riders` z fakt, `riderHorse`, `mounted` na obou stranách; bod 25,
+    Martin 6. 12. 2026: „Kdo se přidá do cizího boje, bojuje pěšky - to je blbost, když je to jezdec
+    ne?“), bojovníci `j:<výprava>:<id osoby>`, útočníci s „útočit na vše“; padlý či raněný jezdec
+    dostane ztráty `army-losses` jako pěšák – kůň v boji zvlášť nepadá, ani u útočníků výpravy; její
+    výprava dostane `engaged` (`side: 'attack'` u útočníků) v tomto taktu. `dropStrays`
     hosty nevyhazuje (jen `a:`);
   - host – `engage` (`JourneyParty.engaged` se `side`) – stojí jako napadená skupina, útok
     a `joining` zmizí; konec boje (`releaseTarget` → `releaseParty`): cíl i každý host dostane
@@ -1573,7 +1582,9 @@ attackerHouseId, nowMs)` (`FightDeliveryDeps` – `journeys`, `war`), sdílené 
     `in-battle` („Už bojují.“) zaniklo.
 - **Testy A6** – `war/__tests__/journey-fight.test.ts` (přidání k útočníkům s válkou a upozorněním
   za nový rod, útok na útočníka – strana napadených, host s `engaged` a `released`, dva útočníci
-  z různých výprav i host napadených přidaný uprostřed boje – ztráty a propuštění každému, Stráž
-  na skupinu v boji), `application/__tests__/step-journeys-fight.test.ts` (druhý útočník jiného rodu
+  z různých výprav i host napadených přidaný uprostřed boje – ztráty a propuštění každému, host
+  s jezdcem na koni na obou stranách, Stráž na skupinu v boji),
+  `application/__tests__/party-presence.test.ts` (jezdci ve faktech hloučku),
+  `application/__tests__/step-journeys-fight.test.ts` (druhý útočník jiného rodu
   ve workeru – válka, `engaged` se stranou, ztráty), `expedition-attack.test.ts` (cíl v boji
   projde); web `journey-scene.test.ts` (host vlastního boje se nekreslí).

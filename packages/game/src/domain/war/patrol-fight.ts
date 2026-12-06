@@ -5,6 +5,8 @@ import { MissingData, sameCell, type TickContext } from './campaign-tick';
 import type { CampaignAttack, CampaignJourneyCommand, CampaignState } from './campaign-types';
 import type { Defender } from './defenders';
 import { fightStrength } from './fight-strength';
+import { riderHorse } from './journey-horses';
+import type { PartyRider } from './journey-types';
 import type { Pos } from './march-grid';
 import { dist2 } from './orders';
 import type { PatrolPoint } from './patrol-types';
@@ -73,14 +75,18 @@ export interface PartySpot {
  * jako obránci vsi (`fightStrength` – muž rodu s lukem, muž 16–44 let silou vesničana, ostatní
  * `defenderOther`); každý hlouček je skupina domů s jediným „domem“ – místem hloučku, odkud se
  * nevzdálí víc než `houseGroupM`. Zraněný a kdo ve vsi není, nebojuje. Pořadí hloučků a lidí
- * v nich. Hlídka napadená vojskem tažení i skupina napadená Útokem výpravy (`journey-fight.ts`).
+ * v nich. Jezdec na koni (`riders` – z fakt o skupině jiné výpravy; groups.md, bod 25) bojuje jako
+ * útočník výpravy: síla se svým koněm (`riderHorse`), `mounted`. Hlídka napadená vojskem tažení
+ * jezdce nezná – bojuje pěšky; skupina napadená Útokem výpravy i host boje (`journey-fight.ts`).
  */
 export function partyDefenders(
   home: VillageState,
   spots: readonly PartySpot[],
   day: number,
+  riders: readonly PartyRider[] = [],
 ): Defender[] {
   const people = new Map(home.people.map((p) => [p.id, p]));
+  const horses = new Map(riders.map((r) => [r.personId, r.horseId]));
   const taken = new Set<number>();
   const out: Defender[] = [];
   spots.forEach((spot, houseGroup) => {
@@ -88,7 +94,9 @@ export function partyDefenders(
       const p = people.get(id);
       if (!p || taken.has(id) || isInjured(p, day)) continue;
       taken.add(id);
-      const { strength, line, bowSkill } = fightStrength(home, p, day, null);
+      const mounted = horses.has(id);
+      const horse = mounted ? (riderHorse(home, id, horses.get(id), day)?.horse ?? null) : null;
+      const { strength, line, bowSkill } = fightStrength(home, p, day, horse);
       out.push({
         personId: id,
         pos: { x: spot.pos.x, z: spot.pos.z },
@@ -97,6 +105,7 @@ export function partyDefenders(
         line,
         bow: line,
         ...(bowSkill !== undefined ? { bowSkill } : {}),
+        ...(mounted ? { mounted: true as const } : {}),
         atHouseOnly: false,
         lastLine: false,
       });

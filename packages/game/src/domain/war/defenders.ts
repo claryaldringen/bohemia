@@ -36,6 +36,11 @@ export interface Defender {
   bow: boolean;
   /** Dovednost luku muže rodu (`ArmsSkills.bow`) – kruh rozptylu (`aim.ts`); jinak chybí. */
   bowSkill?: number;
+  /**
+   * Jezdec na koni – člověk skupiny výpravy v boji skupin (`partyDefenders` s `riders`; groups.md,
+   * bod 25); chybí – pěšky.
+   */
+  mounted?: true;
   /** Ženy, starší a chlapci 14–15 let brání jen svůj dům. */
   atHouseOnly: boolean;
   /** Poslední muž rodu doma – neklesne pod 10 zdraví, nevzdá se a vždy uteče. */

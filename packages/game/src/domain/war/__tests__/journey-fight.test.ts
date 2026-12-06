@@ -16,6 +16,7 @@ import type {
   PartyPresence,
 } from '../journey-types';
 import { MarchGridMemo, type Pos } from '../march-grid';
+import { partyDefenders } from '../patrol-fight';
 import { OPEN_DIRECTION, type PatrolSettings } from '../patrol-types';
 import { JOURNEY } from '../rules-war';
 import { lineManStrength, villagerStrength } from '../strength';
@@ -358,6 +359,33 @@ describe('Útok skupiny výpravy', () => {
     expect(f('a:1')).toMatchObject({ strength: lineManStrength(lord, steed), mounted: true });
     expect(f('a:1').strength).toBeGreaterThan(lineManStrength(lord, null));
     expect(f('a:2').strength).toBe(villagerStrength(false, villageHappiness(lhota)));
+  });
+
+  it('napadený jezdec bojuje na koni silou jezdce (groups.md, bod 25), pěšák pěšky', () => {
+    const rider = man(11, 30, { line: true, arms: { combat: 40, bow: 20, riding: 80 } });
+    const steed = { ...horse(60, 8, 'male', 30, SUMMER), riderId: 11 };
+    const brod = village([rider, man(12)], undefined, { pens: [horsePen(91, [steed])] });
+    const target = presence('j2', 7, 'h2', 'brod', NEAR, [11, 12]);
+    target.groups[0]!.riders = [{ personId: 11, horseId: 60 }];
+    const w = worldOf([target], villages({ brod }));
+    const s = stepJourney(journey(), LAUNCH + 1, [attack(LAUNCH + 1, 1, T)], w).state;
+    const f = (id: string): { strength: number; mounted: boolean } =>
+      s.fights![0]!.battle.fighters.find((x) => x.id === id)!;
+    expect(f('d:11')).toMatchObject({ strength: lineManStrength(rider, steed), mounted: true });
+    expect(f('d:11').strength).toBeGreaterThan(lineManStrength(rider, null));
+    expect(f('d:12')).toMatchObject({
+      strength: villagerStrength(false, villageHappiness(brod)),
+      mounted: false,
+    });
+  });
+
+  it('hlídka napadená vojskem (bez fakt o koních) bojuje dál pěšky', () => {
+    const rider = man(11, 30, { line: true, arms: { combat: 40, bow: 20, riding: 80 } });
+    const steed = { ...horse(60, 8, 'male', 30, SUMMER), riderId: 11 };
+    const brod = village([rider], undefined, { pens: [horsePen(91, [steed])] });
+    const [d] = partyDefenders(brod, [{ pos: NEAR, members: [11] }], SUMMER);
+    expect(d).toMatchObject({ personId: 11, strength: lineManStrength(rider, null) });
+    expect(d!.mounted).toBeUndefined();
   });
 
   it('po 1 / 7 / 40 taktech přes JSON = vcelku', () => {
@@ -894,6 +922,41 @@ describe('Víc útočníků v jednom boji (groups.md, bod 30)', () => {
         expect([21, 22]).toContain(id);
       for (const id of [...lost!.fallen, ...lost!.wounded]) expect([11, 12, 13, 14]).toContain(id);
       expect(guestLost!.turnHome).toBe(side === 'defend' ? lost!.turnHome : !lost!.turnHome);
+    }
+  });
+
+  it('host s jezdcem – na straně útoku i obrany bojuje na koni silou jezdce (bod 25)', () => {
+    for (const side of ['attack', 'defend'] as const) {
+      const rider = man(21, 30, { line: true, arms: { combat: 60, bow: 20, riding: 80 } });
+      const steed = { ...horse(70, 8, 'male', 30, SUMMER), riderId: 21 };
+      const kamen = village([rider, man(22)], undefined, { pens: [horsePen(92, [steed])] });
+      const vs = villages({
+        lhota: village([1, 2, 3].map(knight)),
+        brod: village([11, 12, 13, 14].map(knight)),
+        kamen,
+      });
+      const presences = [presence('j2', 7, 'h2', 'brod', NEAR, [11, 12, 13, 14])];
+      const w = worldOf(presences, vs);
+      const intents = [attack(LAUNCH + 1, 1, T)];
+      const opened = stepJourney(journey(), LAUNCH + 3, intents, w).state;
+      const fight = opened.fights![0]!;
+      expect(fight.battle.outcome).toBe('ongoing');
+      const guest = presence('j3', 4, 'h3', 'kamen', NEAR, [21, 22]);
+      guest.groups[0]!.riders = [{ personId: 21, horseId: 70 }];
+      presences.push({ ...guest, joining: { journeyId: 'j1', fightId: fight.id, side } });
+      const f = stepJourney(opened, LAUNCH + 4, intents, w).state.fights![0]!;
+      const of = (id: string): { side: string; strength: number; mounted: boolean } =>
+        f.battle.fighters.find((x) => x.id === id)!;
+      expect(of('j:j3:21')).toMatchObject({
+        side,
+        strength: lineManStrength(rider, steed),
+        mounted: true,
+      });
+      expect(of('j:j3:22')).toMatchObject({
+        side,
+        strength: villagerStrength(false, villageHappiness(kamen)),
+        mounted: false,
+      });
     }
   });
 });

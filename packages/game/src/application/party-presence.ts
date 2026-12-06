@@ -5,6 +5,7 @@ import {
   type JourneyParty,
   type JourneyState,
   type PartyPresence,
+  type PartyRider,
 } from '../domain/war';
 import type { JourneyRepository } from './journeys';
 
@@ -39,8 +40,9 @@ export async function partiesOnCell(
 
 /**
  * Skupiny výpravy `s` s živými lidmi na mapě `cell`: jen hloučky na ní (`members` – id osob
- * domovské vsi), `fight` – boj, ve kterém skupina je, a její strana (`fightSeat`), `joining` – boj,
- * ke kterému se chce přidat (groups.md, bod 30; Úloha A6).
+ * domovské vsi; `riders` – kdo z nich sedí na koni, s id koně – groups.md, bod 25), `fight` – boj,
+ * ve kterém skupina je, a její strana (`fightSeat`), `joining` – boj, ke kterému se chce přidat
+ * (groups.md, bod 30; Úloha A6).
  */
 export function presencesIn(s: JourneyState, cell: GridCell): PartyPresence[] {
   if (s.phase === 'done' || s.localGrid) return [];
@@ -48,13 +50,21 @@ export function presencesIn(s: JourneyState, cell: GridCell): PartyPresence[] {
   for (const p of s.parties) {
     const groups = s.groups
       .filter((g) => g.party === p.id && sameCell(g.cell, cell))
-      .map((g) => ({
-        cell: { x: g.cell.x, y: g.cell.y },
-        pos: { x: g.pos.x, z: g.pos.z },
-        members: s.members
-          .filter((m) => m.group === g.id && m.status === 'active')
-          .map((m) => m.ref.personId),
-      }))
+      .map((g) => {
+        const men = s.members.filter((m) => m.group === g.id && m.status === 'active');
+        const riders: PartyRider[] = men
+          .filter((m) => m.mounted)
+          .map((m) => ({
+            personId: m.ref.personId,
+            ...(m.horseId !== undefined ? { horseId: m.horseId } : {}),
+          }));
+        return {
+          cell: { x: g.cell.x, y: g.cell.y },
+          pos: { x: g.pos.x, z: g.pos.z },
+          members: men.map((m) => m.ref.personId),
+          ...(riders.length > 0 ? { riders } : {}),
+        };
+      })
       .filter((g) => g.members.length > 0);
     if (groups.length === 0) continue;
     out.push({

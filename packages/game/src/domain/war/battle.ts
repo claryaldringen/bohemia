@@ -515,7 +515,7 @@ export function openBattle(input: NewBattle): BattleState {
       line: d.line,
       bow: d.bow,
       ...(d.bowSkill !== undefined ? { bowSkill: d.bowSkill } : {}),
-      mounted: false,
+      mounted: d.mounted === true,
       strength: d.strength,
       health: WAR.combat.health,
       pos: { ...d.pos },

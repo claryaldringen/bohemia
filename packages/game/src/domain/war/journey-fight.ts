@@ -12,6 +12,7 @@ import {
   type Fighter,
 } from './battle';
 import { cellKey, gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
+import type { Defender } from './defenders';
 import { fightStrength } from './fight-strength';
 import { homeVillage, riderHorse } from './journey-horses';
 import { chooseFoe, sameTarget, standApart, stopRest, turnHome } from './journey-parties';
@@ -25,6 +26,7 @@ import type {
   JourneyParty,
   JourneyState,
   PartyPresence,
+  PartyRider,
 } from './journey-types';
 import type { Pos } from './march-grid';
 import { sendGroup } from './movement';
@@ -98,8 +100,18 @@ function presencesOn(cell: GridCell, ctx: TickContext): readonly PartyPresence[]
   return found;
 }
 
-/** Hloučky cíle s lidmi na mapě `cell` (pořadí z fakt). */
-type Spot = { pos: Pos; members: number[] };
+/** Hloučky cíle s lidmi na mapě `cell` (pořadí z fakt) a jezdci na koni v nich. */
+type Spot = { pos: Pos; members: number[]; riders?: PartyRider[] };
+
+/** Lidé hloučků `spots` do boje (`partyDefenders`) – jezdec z fakt na koni (groups.md, bod 25). */
+function spotDefenders(home: VillageState, spots: readonly Spot[], day: number): Defender[] {
+  return partyDefenders(
+    home,
+    spots,
+    day,
+    spots.flatMap((g) => g.riders ?? []),
+  );
+}
 
 function spotsOf(presence: PartyPresence | undefined, cell: GridCell): Spot[] {
   return (presence?.groups ?? []).filter((g) => sameCell(g.cell, cell) && g.members.length > 0);
@@ -275,9 +287,10 @@ function sameFight(a: FightRef, b: FightRef): boolean {
  * Otevření boje (Rozhodnutí plánu 4–6): skupina zastaví, každý její člověk stojí ve vlastním hloučku
  * (`standApart` – poloha hloučku je poloha bojovníka). Bojují její živí nezranění lidé na mapě
  * cíle (`a:<id osoby>`, skupina boje = skupina výpravy s rozkazem „útočit na vše“, šik pět v řadě
- * po 2 m jako tažení) proti lidem hloučků cíle (`partyDefenders` – síla ze stavu domovské vsi
- * cíle, každý hlouček stojí u svého místa). Běží-li už boj výpravy s týmž cílem na téže mapě (cíl
- * boje, nebo host mezi napadenými – Úloha A6), skupina se do něj přidá; útok na hosta mezi útočníky
+ * po 2 m jako tažení) proti lidem hloučků cíle (`spotDefenders` – síla ze stavu domovské vsi
+ * cíle, jezdec z fakt na koni, každý hlouček stojí u svého místa). Běží-li už boj výpravy s týmž
+ * cílem na téže mapě (cíl boje, nebo host mezi napadenými – Úloha A6), skupina se do něj přidá;
+ * útok na hosta mezi útočníky
  * vlastního boje se zahodí (návrh Clauda – spojenec se nestane nepřítelem uprostřed boje); jinak nový boj (`nextId`), útok na rod cíle (`attacks` – válka prvním
  * bojem, Rozhodnutí plánu 11) a cílové výpravě záměr `engaged` v tomto taktu (Rozhodnutí plánu 9).
  * Nikdo k boji (zranění, cíl bez lidí ve vsi) – útok skončí.
@@ -330,7 +343,7 @@ function openFight(
     if (targetHome === null && !ctx.world.villageGone?.(t.villageId)) {
       throw new MissingData([], [t.villageId]);
     }
-    const defenders = targetHome ? partyDefenders(targetHome, spots, s.day) : [];
+    const defenders = targetHome ? spotDefenders(targetHome, spots, s.day) : [];
     if (defenders.length === 0) {
       endAttack(s, p, out);
       return;
@@ -471,10 +484,10 @@ function battleStep(
 /**
  * Hosté boje (groups.md, bod 30; Úloha A6): skupina jiné výpravy na mapě boje, která se k němu
  * přidává (`PartyPresence.joining` na tento boj) a v boji ještě není, vstoupí na svou stranu – její
- * lidé z fakt (hloučky na mapě boje) silou ze stavu domovské vsi (`partyDefenders` jako obránci; jezdec
- * bez koně – fakta koně nenesou, návrh Clauda), bojovníci `j:<výprava>:<id osoby>` ve vlastní
- * skupině boje (útočníci s rozkazem „útočit na vše“). Její výprava dostane `engaged` v tomto taktu
- * (`side` u útočníků). Domovská ves zanikla, nikdo zdravý – nic; ves nenačtená – `MissingData`.
+ * lidé z fakt (hloučky na mapě boje) silou ze stavu domovské vsi (`spotDefenders` jako obránci;
+ * jezdec na koni silou jezdce a `mounted` na obou stranách – groups.md, bod 25), bojovníci
+ * `j:<výprava>:<id osoby>` ve vlastní skupině boje (útočníci s rozkazem „útočit na vše“). Její
+ * výprava dostane `engaged` v tomto taktu (`side` u útočníků). Domovská ves zanikla, nikdo zdravý – nic; ves nenačtená – `MissingData`.
  */
 function admitGuests(
   s: JourneyState,
@@ -492,7 +505,7 @@ function admitGuests(
       if (ctx.world.villageGone?.(x.villageId)) continue;
       throw new MissingData([], [x.villageId]);
     }
-    const men = partyDefenders(home, spotsOf(x, fight.cell), s.day);
+    const men = spotDefenders(home, spotsOf(x, fight.cell), s.day);
     if (men.length === 0) continue;
     const group = -((fight.guests?.length ?? 0) + 1);
     const added =
@@ -502,7 +515,7 @@ function admitGuests(
               member: d.personId,
               group,
               line: d.line,
-              mounted: false,
+              mounted: d.mounted === true,
               strength: d.strength,
               ...(d.bowSkill !== undefined ? { bowSkill: d.bowSkill } : {}),
               health: WAR.combat.health,

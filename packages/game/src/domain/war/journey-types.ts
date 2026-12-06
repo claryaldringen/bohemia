@@ -218,6 +218,7 @@ export interface FightTarget {
  * (`CampaignWorld.partiesOn`): hloučky s živými lidmi (`members` – id osob domovské vsi), boj, ve
  * kterém skupina je, a její strana (`fight` – vlastní boj její výpravy útočníkem, napadená či
  * přijatá `engaged`; null – v žádném) a boj, do kterého se chce přidat (`joining`; Úloha A6).
+ * Jezdci hloučku na koni (`riders`; chybí – žádný) bojují v cizím boji na koni (groups.md, bod 25).
  */
 export interface PartyPresence {
   journeyId: string;
@@ -227,7 +228,16 @@ export interface PartyPresence {
   villageId: string;
   fight: FightSeat | null;
   joining?: FightSeat;
-  groups: { cell: GridCell; pos: Pos; members: number[] }[];
+  groups: { cell: GridCell; pos: Pos; members: number[]; riders?: PartyRider[] }[];
+}
+
+/**
+ * Jezdec hloučku jiné výpravy na koni (`JourneyMember.mounted`): id osoby a jeho jezdeckého koně
+ * (`horseId` – `riderHorse`; chybí – starší bod, ves o koni neví).
+ */
+export interface PartyRider {
+  personId: number;
+  horseId?: number;
 }
 
 /**

@@ -185,9 +185,10 @@ Nevím, proč by měl někdo dostat hlášku už bojují“; návrh Clauda, kde 
   k útočníkům, na útočníka se přidá k napadeným. Lidé z víc výprav i víc rodů (pán a vazal, ale
   i kdokoli jiný) tak stojí na jedné straně; spojenectví se nevynucuje.
 - **Přidání** – útočník dojde na dohled, zastaví a v nejbližším kroku ho boj přijme (síla jeho lidí
-  podle jejich vsi jako u obránců; jezdec se přidá pěšky – návrh Clauda, fakta o koních cizí
-  výpravy boj nezná). Do konce boje jeho lidé bojují s ostatními na „útočit na vše“ a hráč je jako
-  napadené lidi neřídí („V boji.“) – řízení lidí v cizím boji přijde s řízením obránců (B6).
+  podle jejich vsi jako u obránců; jezdec bojuje na koni silou jezdce podle bodu 25 –
+  Martin 6. 12. 2026: „Kdo se přidá do cizího boje, bojuje pěšky - to je blbost, když je to jezdec
+  ne?“; totéž platí pro jezdce napadené skupiny). Do konce boje jeho lidé bojují s ostatními na „útočit
+  na vše“ a hráč je jako napadené lidi neřídí („V boji.“) – řízení lidí v cizím boji přijde s řízením obránců (B6).
 - **Válka a upozornění** – každý nový útočník začne válku s rodem svého cíle jako přepadení (běží-li,
   jen střet); hráč napadené skupiny dostane „… napadl naše lidi!“, když se přidá útočník z rodu,
   který na té straně ještě nebojuje.
