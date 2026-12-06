@@ -368,11 +368,20 @@ export function useExpeditionOrders({
       return out ? scene.manorArea() : null;
     };
   }, [watching, chosenVillage, scene, ids, views, villageId]);
+  // Režim rozkazu čte proměnlivé hodnoty přes ref a zapíná se jen při změně scény nebo výběru:
+  // scéna při každém zapnutí vrátí kurzor na výchozí, a popisek „Na sousední mapu“ (nový stav při
+  // každém snímku nad okrajovým pásem) by ho tak zapínal snímek co snímek – kurzor blikal
+  // a vykreslovalo se pořád dokola (Martin 6. 12. 2026)
+  const modeRef = useRef({ watching, orderCell, orderMapSizeM, send, showError });
+  useEffect(() => {
+    modeRef.current = { watching, orderCell, orderMapSizeM, send, showError };
+  }, [watching, orderCell, orderMapSizeM, send, showError]);
   const active = ids.length > 0;
   useEffect(() => {
     if (!orderScene || !active) return;
     orderScene.setOrderMode({
       order: (point, screen) => {
+        const { watching, orderCell, orderMapSizeM, send, showError } = modeRef.current;
         // pravé tlačítko na vyhnané zvíře lovu = útok (hunting.md – Soubor); rozhodne server
         if (!watching && orderScene.quarryAt(screen.x, screen.y)) {
           if (sending.current) return;
@@ -395,6 +404,7 @@ export function useExpeditionOrders({
         if (click.kind === 'send') send({ kind: 'order', order: click.order }, screen);
       },
       hover: (point, screen) => {
+        const { orderMapSizeM } = modeRef.current;
         // dvorec vsi: rozkaz je Domů
         const manor = point ? manorRef.current() : null;
         if (point && manor && inManorArea(manor, point)) {
@@ -418,7 +428,7 @@ export function useExpeditionOrders({
       },
     });
     return () => orderScene.setOrderMode(null);
-  }, [orderScene, active, orderMapSizeM, orderCell, send, showError, watching]);
+  }, [orderScene, active]);
 
   const buttons = useMemo((): ExpeditionPersonState[] => {
     const parties = partiesOf(homeViews, home);

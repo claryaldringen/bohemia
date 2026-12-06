@@ -59,8 +59,11 @@ let quarryUnderCursor = false;
 function fakeScene(grid: MarchGrid | null = null): {
   scene: LandscapeScene;
   mode: () => OrderMode | null;
+  modeSets: () => number;
 } {
   let mode: OrderMode | null = null;
+  // kolikrát se režim rozkazu zapnul – skutečná scéna při každém zapnutí vrátí kurzor na výchozí
+  let sets = 0;
   const scene = {
     marchGrid: (): MarchGrid | null => grid,
     quarryAt: (): boolean => quarryUnderCursor,
@@ -68,11 +71,12 @@ function fakeScene(grid: MarchGrid | null = null): {
     dwellingPoint: (): { x: number; z: number } => ({ x: -50, z: 0 }),
     setOrderMode: (m: OrderMode | null): void => {
       mode = m;
+      if (m) sets++;
     },
     onSelect: () => () => undefined,
     setSelection: () => undefined,
   } as unknown as LandscapeScene;
-  return { scene, mode: () => mode };
+  return { scene, mode: () => mode, modeSets: () => sets };
 }
 
 let latest: ExpeditionOrders | null = null;
@@ -96,6 +100,8 @@ function Probe(props: {
     homeCell: { x: 2, y: 3 },
     mapSizeM: 1920,
     refresh: () => undefined,
+    // jako VillageGame – nová funkce při každém vykreslení
+    onCommanded: () => undefined,
   });
   return null;
 }
@@ -108,12 +114,12 @@ function mount(
   extra: { views?: readonly ExpeditionView[]; lord?: LordAway | null } = {},
   grid: MarchGrid | null = null,
 ) {
-  const { scene, mode } = fakeScene(grid);
+  const { scene, mode, modeSets } = fakeScene(grid);
   const setSelected = vi.fn();
   const render = (more: { views?: readonly ExpeditionView[]; lord?: LordAway | null }): void =>
     act(() => root.render(<Probe {...{ selection, persons, scene, setSelected, ...more }} />));
   render(extra);
-  return { mode, setSelected, render };
+  return { mode, modeSets, setSelected, render };
 }
 
 /** Výprava vsi `villageId` s jednou skupinou lidí `ids` na mapě vsi scény. */
@@ -201,6 +207,36 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
     await flush();
     expect(latest?.note).toMatchObject({ text: 'Tam nedojde.', tone: 'error' });
     expect(setSelected).not.toHaveBeenCalled();
+  });
+
+  it('u okraje mapy kurzor nebliká: popisek „Na sousední mapu“ režim rozkazu znovu nezapne', () => {
+    // Martin 6. 12. 2026: „Kurzor "Na sousední mapu" problikává s normálním kurzorem“ – každé
+    // vykreslení hooku zapínalo režim znovu a scéna tím vrátila kurzor na výchozí
+    const { mode, modeSets } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
+    const first = mode();
+    // snímek po snímku nad okrajovým pásem: šipka přechodu a popisek u kurzoru
+    for (let i = 0; i < 3; i++) {
+      act(
+        () => void expect(mode()?.hover({ x: -950, z: i }, { x: 10 + i, y: 10 })).toBe('w-resize'),
+      );
+    }
+    expect(latest?.note).toMatchObject({ text: 'Na sousední mapu', tone: 'info' });
+    expect(modeSets()).toBe(1);
+    expect(mode()).toBe(first);
+  });
+
+  it('klik do okrajového pásu po najetí pošle Přes okraj; důvod odmítnutí zůstane u kurzoru', async () => {
+    commandExpedition.mockResolvedValue({ error: 'Tam nedojde.' });
+    const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
+    act(() => void mode()?.hover({ x: 0, z: -950 }, { x: 4, y: 4 }));
+    await act(async () => mode()?.order({ x: 0, z: -950 }, { x: 4, y: 4 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [5],
+      command: { kind: 'cross', cell: { x: 2, y: 2 } },
+    });
+    expect(latest?.note).toMatchObject({ text: 'Tam nedojde.', tone: 'error' });
   });
 
   it('bez vybraných lidí režim rozkazu není (pravé tlačítko ruší výběr)', () => {

@@ -836,6 +836,10 @@ mapSizeM, cell })` (čistá funkce) – bez vybraných lidí nebo mimo terén nu
   vybraných lidí pro tlačítka na cizí mapě) a `command(c)`. Dotazování na výpravy: `useExpeditionPolling` (běží,
   dokud ves ví o lidech venku nebo právě vyjeli); zmizí-li hlouček, ves se obnoví. „Na sousední
   mapu“ a důvod ukáže `JourneyCursorNote` u kurzoru.
+  Režim rozkazu se zapíná jen se změnou scény rozkazu nebo výběru (prázdný / neprázdný) – mapu,
+  okraj, `send` a `showError` čte přes ref (`modeRef`): `setOrderMode` vrátí kurzor na výchozí,
+  a popisek „Na sousední mapu“ (nový stav hooku při každém snímku nad okrajovým pásem) ho dřív
+  zapínal snímek co snímek – kurzor blikal a důvod odmítnutí kliku hned přepsal (Martin 6. 12. 2026).
 - **Rozhraní (Úloha 9)** – tlačítka `ExpeditionButtons` (`hud/ExpeditionButtons.tsx`): Osedlat
   (`expedition/saddle.png`), Sesednout (`expedition/dismount.png`), Domů (`war/alarm-return.png`);
   jen ikony, název a důvod zašedlí v `Tooltip`. Co se ukáže, určuje `expeditionButtons(people)`
