@@ -3,6 +3,7 @@ import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import {
   checkDwellingPlacement,
+  directionBetween,
   surfaceAt,
   tileCenterWorld,
   type ExpeditionView,
@@ -32,7 +33,9 @@ import {
   query,
   readyScene,
   shiftPlayerTo,
+  trailAxes,
   villageState,
+  withTrail,
   writeVillageState,
 } from './village-helpers';
 
@@ -199,24 +202,37 @@ test('scéna jde za vojvodou na cizí mapu: mlha, objevené stavby, rozkazy a n�
     landscape: A.seat.landscape,
     state: await villageState(A.seat.settlementId),
   };
-  const step = [
+  const freeSides = [
     { x: 1, y: 0 },
     { x: -1, y: 0 },
     { x: 0, y: 1 },
     { x: 0, y: -1 },
-  ].find(
-    (d) =>
-      !cells.some(
-        (c) => c.id !== B.seat.settlementId && c.x === cellA.x + d.x && c.y === cellA.y + d.y,
-      ) &&
-      crossesTo(
-        { cell: { x: cellA.x + d.x, y: cellA.y + d.y }, landscape: lB, state: stateB },
-        goal,
-        mapA,
-      ),
+  ]
+    .map((d) => ({ x: cellA.x + d.x, y: cellA.y + d.y }))
+    .filter(
+      (cell) =>
+        !cells.some((c) => c.id !== B.seat.settlementId && c.x === cell.x && c.y === cell.y),
+    );
+  let side = freeSides.find((cell) =>
+    crossesTo({ cell, landscape: lB, state: stateB }, goal, mapA),
   );
-  if (!step) throw new Error('Mapa B nenavazuje na mapu A z žádné volné strany.');
-  const cellB = { x: cellA.x + step.x, y: cellA.y + step.y };
+  // krajiny A i B jsou náhodné (seed nového hráče) a hustý les na okrajích obou map přechod od cíle
+  // občas zavře na všech stranách (6. 12. 2026: oblast cíle sahala ke kraji jen na severu a jihu
+  // a protějšky na mapě A byly v lese) – pak cestu otevře zemská stezka B k mapě A (Martin
+  // 17. 11. 2026 – „Cestu otevře až stezka“; jako multiplayer-war.spec.ts): průsek lesem ke kraji
+  // mapy B a pokračování na mapě A (`trailAxes`)
+  for (const cell of side ? [] : freeSides) {
+    const direction = directionBetween(cell, cellA)!;
+    const withB = withTrail(stateB, direction, lB);
+    if (!withB) continue;
+    const from = { cell, landscape: lB, state: withB };
+    if (!crossesTo(from, goal, mapA, undefined, trailAxes(from, mapA))) continue;
+    await changeVillageState(B.seat.settlementId, (st) => withTrail(st, direction, lB) ?? st);
+    side = cell;
+    break;
+  }
+  if (!side) throw new Error('Mapa B nenavazuje na mapu A z žádné volné strany ani se stezkou.');
+  const cellB = side;
   await query('UPDATE settlement SET grid_x = $2, grid_y = $3 WHERE id = $1', [
     B.seat.settlementId,
     cellB.x,
