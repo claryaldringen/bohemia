@@ -1542,4 +1542,4 @@ attackerHouseId, nowMs)` (`FightDeliveryDeps` – `journeys`, `war`), sdílené 
   vlastník nenačtený), `application/__tests__/step-journeys-fight.test.ts` (jméno rodu
   v `party-attacked`, Stráž čte války ve workeru, `foreign-army` přes port varování); web
   `player-notices.test.ts`; e2e `group-attack.spec.ts` (projekt worker – tlačítko Útok na skupinu
-  jiného rodu u vsi: boj ve scéně, válka, „… napadl naše lidi!“ a „Cizí vojsko u vsi …!“).
+  jiného rodu u vsi: válka, „… napadl naše lidi!“ a „Cizí vojsko u vsi …!“).
