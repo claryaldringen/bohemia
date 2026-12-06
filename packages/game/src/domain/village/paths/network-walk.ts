@@ -196,3 +196,73 @@ export function attachNode(
 ): number {
   return spanOf(graph, roads, attach)?.a ?? -1;
 }
+
+/**
+ * Trasa po síti pro postavy ve scéně (building-paths.md – pravidlo 7): body [napojení `from`, uzly
+ * grafu po ose, napojení `to`] a cena chůze každého úseku (po kvantech jako `networkFrom`); cena
+ * celé trasy = `walkAt(graph, networkFrom(graph, [from], roads), to, roads)`. Napojení v témž úseku
+ * – rovnou po ose, když je to nejkratší. Nedosažitelné (jiná část sítě, napojení mimo síť) null.
+ * `roads` – tytéž cesty v témž pořadí jako graf.
+ */
+export function networkRoute(
+  graph: WalkGraph,
+  roads: readonly NetworkRoad[],
+  from: RoadAttach,
+  to: RoadAttach,
+): { points: { x: number; z: number }[]; costs: number[]; cost: number } | null {
+  const start = spanOf(graph, roads, from);
+  const end = spanOf(graph, roads, to);
+  if (!start || !end) return null;
+  const n = graph.x.length;
+  const dist = new Float64Array(n).fill(Infinity);
+  const prev = new Int32Array(n).fill(-1);
+  const heap = new PathHeap();
+  const seed = (id: number, cost: number): void => {
+    if (!(cost < dist[id]!)) return;
+    dist[id] = cost;
+    heap.push(id, cost);
+  };
+  seed(start.a, pieceCost(start.road, start.alongA, from.along));
+  seed(start.b, pieceCost(start.road, from.along, start.alongB));
+  while (heap.size > 0) {
+    const c = heap.pop();
+    const d = heap.topKey;
+    if (d > dist[c]!) continue;
+    for (const { to: next, cost } of graph.links[c]!) {
+      const nd = d + quantizedStep(cost);
+      if (nd < dist[next]!) {
+        dist[next] = nd;
+        prev[next] = c;
+        heap.push(next, nd);
+      }
+    }
+  }
+  const viaA = dist[end.a]! + pieceCost(end.road, end.alongA, to.along);
+  const viaB = dist[end.b]! + pieceCost(end.road, to.along, end.alongB);
+  const sameSpan = from.roadId === to.roadId && start.a === end.a && start.b === end.b;
+  const direct = sameSpan
+    ? pieceCost(end.road, Math.min(from.along, to.along), Math.max(from.along, to.along))
+    : Infinity;
+  const best = Math.min(viaA, viaB, direct);
+  if (best === Infinity) return null;
+  const points = [{ x: from.x, z: from.z }];
+  const costs: number[] = [];
+  if (direct <= best) {
+    points.push({ x: to.x, z: to.z });
+    costs.push(direct);
+    return { points, costs, cost: direct };
+  }
+  const last = viaA <= viaB ? end.a : end.b;
+  const nodes: number[] = [];
+  for (let id = last; id >= 0; id = prev[id]!) nodes.push(id);
+  nodes.reverse();
+  let at = 0;
+  for (const id of nodes) {
+    points.push({ x: graph.x[id]!, z: graph.z[id]! });
+    costs.push(dist[id]! - at);
+    at = dist[id]!;
+  }
+  points.push({ x: to.x, z: to.z });
+  costs.push(best - at);
+  return { points, costs, cost: best };
+}

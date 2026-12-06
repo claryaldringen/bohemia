@@ -1,102 +1,203 @@
 import { describe, expect, it } from 'vitest';
 import {
   DWELLING_PATH_BOX_M,
-  PATH_WALK,
+  encodeLegField,
+  lastLegMap,
+  lastLegOf,
+  roadMask,
   walkWallsOf,
+  type NetworkRoad,
   type PathTerrain,
-  type StoredRoute,
-  type WalkGround,
+  type WalkNetField,
 } from '@bohemia/game';
-import { routeWalker } from '../path-router';
-import { createVillagerPose, route, shuttle } from '../villager-motion';
+import { WALK_PACE_MAX, legWalker } from '../path-router';
 import { houseBox } from '../villager-plan';
 import { straightRoute } from '../villager-plan-geometry';
 
-const CELL_M = 5;
+// Postavy ve scéně po síti cest a posledním kusem (building-paths.md – pravidlo 7): server pošle
+// směry posledních kusů po buňkách okna mřížky chodců, prohlížeč složí trasu – od dveří posledním
+// kusem k síti, po grafu os k napojení cíle a posledním kusem obráceně k cíli.
 
-/** Trasa po ose x od buňky `x0` o `n` (sudé) kroků na východ, buňky po 5 m. */
-function east(from: string, to: string, x0: number, n: number, trips = 100): StoredRoute {
-  return { from, to, purpose: 'water', trips, start: [x0, 0], steps: 'A'.repeat(n / 2) };
+/** Okno 60 × 40 buněk po 5 m (x 0–295, z 0–195). */
+const W = 60;
+const H = 40;
+const CELL = 5;
+
+/** Cesta po ose x ve výšce z = 100 přes celé okno. */
+const ROAD_1: NetworkRoad = {
+  id: 1,
+  points: [
+    { x: 0, z: 100 },
+    { x: 295, z: 100 },
+  ],
+  grade: 'trodden',
+};
+
+/** Cesta oklikou: od konce cesty 1 (295, 100) na sever k z = 195 a na západ k x = 150. */
+const ROAD_3: NetworkRoad = {
+  id: 3,
+  points: [
+    { x: 295, z: 100 },
+    { x: 295, z: 195 },
+    { x: 150, z: 195 },
+  ],
+  grade: 'trodden',
+};
+
+type LegGrid = Parameters<typeof lastLegMap>[0];
+
+function legGrid(blocked: (i: number, j: number) => boolean): LegGrid {
+  const all = W * H;
+  const base = new Float32Array(all).fill(1);
+  for (let j = 0; j < H; j++)
+    for (let i = 0; i < W; i++) if (blocked(i, j)) base[j * W + i] = Infinity;
+  return {
+    width: W,
+    height: H,
+    originX: 0,
+    originZ: 0,
+    cellM: CELL,
+    base,
+    flags: new Uint8Array(all),
+    village: new Uint8Array(all),
+    road: null,
+    plain: null,
+  };
 }
 
-describe('routeWalker – chůze postav po uložených trasách', () => {
-  it('od brány po trase k cíli; po trase rychlejší tempo, odbočky mimo cestu', () => {
-    const walker = routeWalker([east('d:1', 'water', 0, 20)], CELL_M);
-    const r = walker.route({ x: -2, z: 4 }, { x: 102, z: 3 })!;
-    expect(r.points[0]).toEqual([-2, 4]);
-    expect(r.points[r.points.length - 1]).toEqual([102, 3]);
-    // body trasy jsou středy buněk (0 až 100 m) – postava jde přesně po nich
-    expect(r.points[1]![0]).toBeCloseTo(0, 6);
-    expect(r.points[r.points.length - 2]![0]).toBeCloseTo(100, 6);
+/** Síť chůze pro scénu jako z pohledu vsi (`walkNetFieldOf`). */
+function walkNet(
+  roads: readonly NetworkRoad[],
+  options: {
+    blocked?: (i: number, j: number) => boolean;
+    units?: Record<string, readonly number[]>;
+    places?: WalkNetField['places'];
+  } = {},
+): WalkNetField {
+  const grid = legGrid(options.blocked ?? (() => false));
+  const map = lastLegMap(grid, roadMask(grid, roads)!);
+  const entries: [string, number][] = [];
+  for (const [key, cells] of Object.entries(options.units ?? {})) {
+    const leg = lastLegOf(map, roads, cells);
+    if (leg) entries.push([key, leg.from]);
+  }
+  return {
+    key: 'w1',
+    window: { width: W, height: H, originX: 0, originZ: 0, cellM: CELL },
+    field: encodeLegField(map),
+    entries,
+    ...(options.places ? { places: options.places } : {}),
+  };
+}
+
+/** Jde lomená čára buňkou, kde `blocked` (vzorky po 0,5 m)? */
+function crosses(
+  points: readonly (readonly [number, number])[],
+  blocked: (x: number, z: number) => boolean,
+): boolean {
+  return points.slice(1).some(([qx, qz], k) => {
+    const [px, pz] = points[k]!;
+    const n = Math.max(1, Math.ceil(Math.hypot(qx - px, qz - pz) / 0.5));
+    for (let s = 0; s <= n; s++) {
+      if (blocked(px + ((qx - px) * s) / n, pz + ((qz - pz) * s) / n)) return true;
+    }
+    return false;
+  });
+}
+
+describe('legWalker – postavy po síti cest a posledním kusem', () => {
+  it('legWalker: dveře → síť → poslední kus', () => {
+    // plot mezi cílem a cestou (buňky i 35–45, j 26) – poslední kus ho obejde
+    const fence = (i: number, j: number): boolean => j === 26 && i >= 35 && i <= 45;
+    const roads = [ROAD_1];
+    const walker = legWalker(walkNet(roads, { blocked: fence }), roads, null);
+    const door = { x: 20, z: 112 };
+    const goal = { x: 200, z: 160 };
+    const r = walker.route(door, goal)!;
+    expect(r.points[0]).toEqual([20, 112]);
+    expect(r.points[r.points.length - 1]).toEqual([200, 160]);
+    // po cestě (z = 100) od napojení dveří k napojení cíle
+    const onRoad = r.points.filter(([, z]) => Math.abs(z - 100) < 1e-9);
+    expect(onRoad[0]![0]).toBeCloseTo(20, 6);
+    expect(onRoad[onRoad.length - 1]![0]).toBeGreaterThan(165);
+    expect(onRoad[onRoad.length - 1]![0]).toBeLessThan(235);
+    // poslední kus plot obejde (střed buňky ± půl buňky)
+    expect(crosses(r.points, (x, z) => fence(Math.round(x / CELL), Math.round(z / CELL)))).toBe(
+      false,
+    );
+    // tempo: kusy mimo cestu 1, po cestě nejvýš WALK_PACE_MAX
     expect(r.pace).toHaveLength(r.points.length - 1);
     expect(r.pace[0]).toBe(1);
     expect(r.pace[r.pace.length - 1]).toBe(1);
-    for (const p of r.pace.slice(1, -1)) expect(p).toBeCloseTo(PATH_WALK.speed, 9);
+    expect(Math.max(...r.pace)).toBe(WALK_PACE_MAX);
+    // délka chůze pro rozvrh z téže trasy
+    const span = r.points
+      .slice(1)
+      .reduce(
+        (sum, [x, z], k) => sum + Math.hypot(x - r.points[k]![0], z - r.points[k]![1]) / r.pace[k]!,
+        0,
+      );
+    expect(walker.walkLength!(door, goal)).toBeCloseTo(span, 6);
+    // zpět obráceně po téže síti
+    const back = walker.route(goal, door)!;
+    expect(back.points[0]).toEqual([200, 160]);
+    expect(back.points[back.points.length - 1]).toEqual([20, 112]);
   });
 
-  it('s id domácnosti vyhraje její vlastní trasa, i když je cizí blíž', () => {
-    const own = { ...east('d:1', 'field', 0, 20), start: [0, 6] as [number, number] };
-    const foreign = east('d:2', 'field', 0, 20);
-    const walker = routeWalker([foreign, own], CELL_M);
-    const a = { x: 0, z: 1 };
-    const b = { x: 100, z: 1 };
-    // bez id vyhraje geometricky bližší (cizí), s id vlastní
-    expect(walker.route(a, b)!.points[1]![1]).toBeCloseTo(0, 6);
-    expect(walker.route(a, b, undefined, 1)!.points[1]![1]).toBeCloseTo(6 * CELL_M, 6);
-    // bez vlastní trasy v dosahu zůstane záloha geometricky
-    expect(walker.route(a, b, undefined, 9)!.points[1]![1]).toBeCloseTo(0, 6);
+  it('cíl na poli přes vstupní buňku pole a dál přes pole', () => {
+    // pole x 150–250, z 105–190 hned u cesty 1; za ním oklikou cesta 3 (napojená až na konci)
+    const inField = (x: number, z: number): boolean => x >= 150 && x <= 250 && z >= 105 && z <= 190;
+    const cells: number[] = [];
+    for (let j = 0; j < H; j++) {
+      for (let i = 0; i < W; i++) if (inField(i * CELL, j * CELL)) cells.push(j * W + i);
+    }
+    const roads = [ROAD_1, ROAD_3];
+    const net = walkNet(roads, { units: { 'field:7': cells } });
+    const entry = net.entries[0]![1];
+    const entryAt: [number, number] = [(entry % W) * CELL, Math.floor(entry / W) * CELL];
+    const door = { x: 20, z: 100 };
+    const goal = { x: 240, z: 188 };
+    // vlastní poslední kus dílu vede k cestě 3 (oklika po síti) – přes vstupní buňku pole kratší
+    const unitAt = (p: { x: number; z: number }): string | null =>
+      inField(p.x, p.z) ? 'field:7' : null;
+    const viaEntry = legWalker(net, roads, null, unitAt).route(door, goal)!;
+    expect(viaEntry.points).toContainEqual(entryAt);
+    expect(viaEntry.points.every(([, z]) => z < 192)).toBe(true);
+    expect(viaEntry.points[viaEntry.points.length - 1]).toEqual([240, 188]);
+    // bez celku jen vlastním kusem – po okliku cestou 3
+    const own = legWalker(net, roads, null).route(door, goal)!;
+    expect(own.points.some(([, z]) => z === 195)).toBe(true);
   });
 
-  it('zpět po téže trase obráceně', () => {
-    const walker = routeWalker([east('d:1', 'water', 0, 20)], CELL_M);
-    const r = walker.route({ x: 100, z: 1 }, { x: 0, z: 1 })!;
-    expect(r.points[1]![0]).toBeCloseTo(100, 6);
-    expect(r.points[r.points.length - 2]![0]).toBeCloseTo(0, 6);
+  it('bod mimo okno – po cestách a rovně', () => {
+    const roads = [ROAD_1];
+    const walker = legWalker(walkNet(roads), roads, null);
+    const r = walker.route({ x: 20, z: 112 }, { x: 400, z: 110 })!;
+    expect(r.points[r.points.length - 1]).toEqual([400, 110]);
+    expect(r.points).toContainEqual([295, 100]);
+    // bez sítě chůze (ves bez cesty, data ještě nedošla) taky po cestách a rovně
+    expect(
+      legWalker(null, roads, null).route({ x: 20, z: 112 }, { x: 400, z: 110 }),
+    ).not.toBeNull();
+    expect(legWalker(null, [], null).route({ x: 0, z: 0 }, { x: 50, z: 0 })).toBeNull();
   });
 
-  it('bez trasy u začátku a cíle se jde rovnou', () => {
-    expect(routeWalker([], CELL_M).route({ x: 0, z: 0 }, { x: 50, z: 0 })).toBeNull();
-    const walker = routeWalker([east('d:1', 'water', 0, 20)], CELL_M);
-    expect(walker.route({ x: 0, z: 200 }, { x: 50, z: 200 })).toBeNull();
-    // cíl daleko od konce trasy (mimo dosah)
-    expect(walker.route({ x: 0, z: 0 }, { x: 100, z: 90 })).toBeNull();
-    // díl daleko v poli: s dosahem po trase k poli a dál rovně
-    expect(walker.route({ x: 0, z: 0 }, { x: 100, z: 90 }, 100)).not.toBeNull();
-  });
-
-  it('pochůzka domácnosti končí na konci její trasy pro vodu; cizí domácnost nic', () => {
-    const walker = routeWalker([east('d:1', 'water', 0, 20), east('d:2', 'wood', 0, 10)], CELL_M);
-    const end = walker.errand(1, 'water')!;
-    expect(end.x).toBeCloseTo(100, 6);
-    expect(end.z).toBeCloseTo(0, 6);
-    expect(walker.errand(1, 'wood')).toBeNull();
-    expect(walker.errand(3, 'water')).toBeNull();
-    expect(walker.errand(2, 'wood')!.x).toBeCloseTo(50, 6);
-  });
-
-  it('postava jde po pěšině rychleji (a rychleji kráčí)', () => {
-    const points: [number, number][] = [
-      [0, 0],
-      [100, 0],
-    ];
-    const options = {
-      outClip: 'walk' as const,
-      outSpeed: 1,
-      endClip: 'weed' as const,
-      endS: 0,
-      backClip: 'carry' as const,
-      backSpeed: 1,
-      restClip: 'idle' as const,
-      restS: 0,
-      phase: 0,
-    };
-    const plain = shuttle(route(points), options);
-    const trodden = shuttle(route(points, [4 / 3]), options);
-    const a = plain(50, [], createVillagerPose());
-    const b = trodden(50, [], createVillagerPose());
-    expect(a.x).toBeCloseTo(50, 6);
-    expect(b.x).toBeCloseTo(50 * (4 / 3), 6);
-    expect(b.pace).toBeCloseTo(4 / 3, 9);
+  it('krátký pohyb rovně; pochůzka k místu pro vodu a lesnímu místu', () => {
+    const roads = [ROAD_1];
+    const walker = legWalker(
+      walkNet(roads, { places: { water: { x: 10, z: 30 }, forest: { x: 280, z: 190 } } }),
+      roads,
+      null,
+    );
+    // dva body daleko od cesty kousek od sebe – rovně, ne k cestě a zpět
+    expect(walker.route({ x: 100, z: 170 }, { x: 120, z: 175 })).toBeNull();
+    expect(walker.walkLength!({ x: 100, z: 170 }, { x: 120, z: 175 })).toBeCloseTo(
+      Math.hypot(20, 5),
+      6,
+    );
+    expect(walker.errand(1, 'water')).toEqual({ x: 10, z: 30 });
+    expect(walker.errand(2, 'wood')).toEqual({ x: 280, z: 190 });
+    expect(legWalker(null, roads, null).errand(1, 'water')).toBeNull();
   });
 });
 
@@ -111,61 +212,9 @@ describe('obdélník domu pro pěšiny sedí s postavami ve scéně', () => {
       expect(box.maxZ).toBeCloseTo(scene.maxZ, 9);
     }
   });
-
-  it('odhad délky chůze po síti (walkLength) – po trase kratší chůze, mimo ni rovně, stejně znovu', () => {
-    const walker = routeWalker([east('d:1', 'water', 0, 40)], CELL_M);
-    // po celé trase (200 m) rychleji než rovně – PATH_WALK
-    const along = walker.walkLength!({ x: 0, z: 0 }, { x: 200, z: 0 });
-    expect(along).toBeLessThan(200);
-    expect(along).toBeCloseTo(200 / PATH_WALK.speed, 0);
-    // daleko od sítě rovně
-    const off = walker.walkLength!({ x: 0, z: 400 }, { x: 30, z: 440 });
-    expect(off).toBeCloseTo(50, 6);
-    // stejný dotaz = stejný výsledek (čistá funkce sítě)
-    expect(walker.walkLength!({ x: 0, z: 0 }, { x: 200, z: 0 })).toBe(along);
-    expect(
-      routeWalker([east('d:1', 'water', 0, 40)], CELL_M).walkLength!(
-        { x: 0, z: 0 },
-        { x: 200, z: 0 },
-      ),
-    ).toBe(along);
-  });
 });
 
-describe('routeWalker – stěnou opevnění jen branou (fortifications.md – Brány)', () => {
-  /** Půda se stěnou (obdélník x × z) – `route` z půdy čte jen stěny, terén nepotřebuje. */
-  const walled = (x0: number, x1: number, z0: number, z1: number): (() => WalkGround) => {
-    const walls = walkWallsOf([
-      {
-        walls: [
-          [
-            [x0, z0],
-            [x1, z0],
-            [x1, z1],
-            [x0, z1],
-          ],
-        ],
-        gates: [],
-      },
-    ])!;
-    return () => ({ terrain: {} as PathTerrain, walls });
-  };
-
-  it('uložená trasa přes stěnu ani odbočka z ní přes stěnu se nevezme', () => {
-    const routes = [east('d:1', 'water', 0, 20)];
-    const target = { x: 102, z: 20 };
-    expect(routeWalker(routes, CELL_M).route({ x: 0, z: 0 }, target)).not.toBeNull();
-    // stěna přes osu trasy
-    const across = routeWalker(routes, CELL_M, { ground: walled(49, 51, -10, 10) });
-    expect(across.route({ x: 0, z: 0 }, target)).toBeNull();
-    // stěna mezi koncem trasy a cílem
-    const leg = routeWalker(routes, CELL_M, { ground: walled(90, 115, 9, 11) });
-    expect(leg.route({ x: 0, z: 0 }, target)).toBeNull();
-    // stěna stranou – trasa platí
-    const aside = routeWalker(routes, CELL_M, { ground: walled(40, 60, 30, 32) });
-    expect(aside.route({ x: 0, z: 0 }, target)).not.toBeNull();
-  });
-
+describe('legWalker – stěnou opevnění jen branou (fortifications.md – Brány)', () => {
   it('rovně přes stěnu objížďkou přes bránu (gates, straightRoute)', () => {
     // stěna x ∈ [49; 51] přes z ∈ [−30; 30] s otvorem brány z ∈ [8; 12]
     const walls = walkWallsOf([
@@ -194,9 +243,7 @@ describe('routeWalker – stěnou opevnění jen branou (fortifications.md – B
         ],
       },
     ])!;
-    const paths = routeWalker([], CELL_M, {
-      ground: () => ({ terrain: {} as PathTerrain, walls }),
-    });
+    const paths = legWalker(null, [], () => ({ terrain: {} as PathTerrain, walls }));
     const a = { x: 30, z: -10 };
     const b = { x: 70, z: -10 };
     /** Jde lomená čára stěnou (vzorky po 5 cm v pásu x ∈ (49; 51) mimo otvor z ∈ [8; 12])? */

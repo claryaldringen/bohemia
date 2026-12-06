@@ -649,8 +649,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `StormRenderer.floodedAt`) – místo práce pod vodou: domů (`Activity.retreat`), na vodu se
   nevychází (`departAfter`). Jezdec s trasou (riders.ts) v bloku jízdy sedí na koni vždy
   (`mounted`, `mountedAt` – kůň nejede bez jezdce; `riderPose` zruší i skrytou pózu rozvrhu). **Délky a trasy** (úloha 6): délka chůze
-  = odhad po síti vsi `VillagerPaths.walkLength` (`path-router.ts` – cena `walkingRoute`
-  z jádra nad pěšinami stálých tras a pevnými cestami, paměť dotazů) ÷ `SCHEDULE_WALK_M_S` (`Timetable.setEstimate`,
+  = chůze po síti cest `VillagerPaths.walkLength` (`path-router.ts` – `legWalker`, po síti cest
+  a posledním kusem, paměť dotazů) ÷ `SCHEDULE_WALK_M_S` (`Timetable.setEstimate`,
   bez sítě rovně); přesná trasa `planVillagersWithCrew` → `walk` (`walkRoute` – týž model, village-roads.md)
   přes `Timetable.setRouter` jen pro kreslenou pózu, jednou za úsek (`activityPose` – `PoseWalk`,
   `walkLeg`: po trase v čase z odhadu, `pace` = délka ÷ čas ÷ tempo, 0,6–1,8). Testy
@@ -771,11 +771,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   a vědry (klipy `carry-water` a `water-idle`, prop `yoke` – `procedural_yoke` v
   `people_from_0ad.py`, ruce `reach` na provazech). Schůdná země postav přes celou krajinu líně
   po 4 m (`lazyWalkable`, `VillageLivestock.walkGroundFor`) – pole až 800 m od obydlí; `inBox`
-  má rychlé odmítnutí podle dosahu domu, `routeWalker` (`path-router.ts`) vede postavy po
-  síti vsi týmž modelem jako odhad simulace a pamatuje si dotazy (`route(a, b, reach, dwellingId)` –
-  uložená trasa domácnosti `d:<id>` má přednost před geometricky bližší cizí; `network` – po
-  pěšinách a pevných cestách, když je to kratší než rovně – village-roads.md); pochůzka pro
-  vodu a dřevo, když pěšina domácnosti neprojde, jde ke konci pěšiny přes `walkRoute`; krátké pohyby (`walkRoute`)
+  má rychlé odmítnutí podle dosahu domu, `legWalker` (`path-router.ts`) vede postavy po
+  síti cest a posledním kusem a pamatuje si dotazy (`route(a, b)` – village-roads.md, Postavy ve
+  scéně po síti); pochůzka pro vodu a dřevo jde k místu pro vodu a lesnímu místu (`errand`),
+  když trasa neprojde, přes `walkRoute`; krátké pohyby (`walkRoute`)
   obcházejí plot ohrady (box ohrady = plot odsazený `PEN_FENCE_INSET_M`, ulička 3 m mezi
   ohradami průchozí; strana, kde navazuje další čtverec téže ohrady, plot nemá). Svatby, pohřby
   a karavany bez uložené trasy jdou také přes `walkRoute`, plot nepřekročí.

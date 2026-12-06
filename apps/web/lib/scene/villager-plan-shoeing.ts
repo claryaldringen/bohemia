@@ -44,9 +44,9 @@ function polyline(points: readonly Point[]): Route {
   return route(points.map((p) => [p.x, p.z] as const));
 }
 
-/** Cesta po pěšinách z `a` do `b`, jinak rovně. */
-function walkWay(ctx: Context, a: Point, b: Point, homeId?: number): Route {
-  return walkRoute(ctx, a, b, homeId) ?? polyline([a, b]);
+/** Cesta po síti cest z `a` do `b`, jinak rovně. */
+function walkWay(ctx: Context, a: Point, b: Point): Route {
+  return walkRoute(ctx, a, b) ?? polyline([a, b]);
 }
 
 /**
@@ -98,7 +98,7 @@ export function shoeingFigures(
     const door = home ? trafficDoor(ctx, home) : null;
     if (!home || !door) return none;
     forge = home.id;
-    way = walkWay(ctx, door, spots.smith, home.id);
+    way = walkWay(ctx, door, spots.smith);
   } else {
     way = foreignWay(ctx, shoeing, spots.smith);
   }

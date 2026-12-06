@@ -223,3 +223,135 @@ export function lastLegOf(
   if (!attach) return null;
   return { from, cells: path, costM: cost[from]!, attach };
 }
+
+// --- směry posledních kusů pro scénu (building-paths.md – pravidlo 7, plán Úloha 12) ---------
+
+/** Znaky base64 (RFC 4648) – kódování mapy pro prohlížeč bez závislosti na prostředí. */
+const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/** Symbol buňky v kódování: směr 0–7, buňka sítě 8, nedosažitelná 9. */
+function legSymbol(toward: number): number {
+  return toward >= 0 ? toward : toward === LEG_NETWORK ? 8 : 9;
+}
+
+/** Bajty do base64 (s doplněním `=`). */
+function toBase64(bytes: readonly number[]): string {
+  let out = '';
+  for (let k = 0; k < bytes.length; k += 3) {
+    const a = bytes[k]!;
+    const b = bytes[k + 1] ?? 0;
+    const c = bytes[k + 2] ?? 0;
+    const n = (a << 16) | (b << 8) | c;
+    out += BASE64[(n >> 18) & 63]! + BASE64[(n >> 12) & 63]!;
+    out += k + 1 < bytes.length ? BASE64[(n >> 6) & 63]! : '=';
+    out += k + 2 < bytes.length ? BASE64[n & 63]! : '=';
+  }
+  return out;
+}
+
+/** Base64 do bajtů; jiné znaky nebo délka null. */
+function fromBase64(text: string): Uint8Array | null {
+  if (text.length % 4 !== 0) return null;
+  const pad = text.endsWith('==') ? 2 : text.endsWith('=') ? 1 : 0;
+  const out = new Uint8Array((text.length / 4) * 3 - pad);
+  let o = 0;
+  for (let k = 0; k < text.length; k += 4) {
+    let n = 0;
+    for (let i = 0; i < 4; i++) {
+      const ch = text[k + i]!;
+      const v = ch === '=' && k + 4 === text.length && i >= 4 - pad ? 0 : BASE64.indexOf(ch);
+      if (v < 0) return null;
+      n = (n << 6) | v;
+    }
+    if (o < out.length) out[o++] = (n >> 16) & 255;
+    if (o < out.length) out[o++] = (n >> 8) & 255;
+    if (o < out.length) out[o++] = n & 255;
+  }
+  return out;
+}
+
+/**
+ * Směry posledních kusů mapy pro prohlížeč (building-paths.md – pravidlo 7: postavy ve scéně po
+ * síti a posledním kusem; mapu počítá server, prohlížeč z ní jen skládá trasu): buňky okna po
+ * řádcích, symbol buňky 4 bity (směr 0–7 v `NEIGHBOURS_8`, síť 8, nedosažitelná 9), opakování
+ * zkrácená – bajt = symbol × 16 + (délka − 1) pro 1–15 opakování, nižší půlka 15 = 16 a víc
+ * (zbytek délky − 16 v dalších bajtech po 7 bitech, nejvyšší bit = pokračuje); base64.
+ */
+export function encodeLegField(map: Pick<LastLegMap, 'toward'>): string {
+  const { toward } = map;
+  const bytes: number[] = [];
+  let k = 0;
+  while (k < toward.length) {
+    const s = legSymbol(toward[k]!);
+    let run = 1;
+    while (k + run < toward.length && legSymbol(toward[k + run]!) === s) run++;
+    k += run;
+    if (run < 16) {
+      bytes.push((s << 4) | (run - 1));
+      continue;
+    }
+    bytes.push((s << 4) | 15);
+    let rest = run - 16;
+    while (rest >= 128) {
+      bytes.push((rest & 127) | 128);
+      rest = Math.floor(rest / 128);
+    }
+    bytes.push(rest);
+  }
+  return toBase64(bytes);
+}
+
+/**
+ * Směry posledních kusů z `encodeLegField` pro `cells` buněk okna (`LastLegMap.toward` – směr
+ * 0–7, `LEG_NETWORK`, `LEG_UNREACHABLE`); poškozený údaj nebo jiný počet buněk null.
+ */
+export function decodeLegField(field: string, cells: number): Int8Array | null {
+  const bytes = fromBase64(field);
+  if (!bytes) return null;
+  const toward = new Int8Array(cells);
+  let c = 0;
+  let k = 0;
+  while (k < bytes.length) {
+    const b = bytes[k++]!;
+    const s = b >> 4;
+    if (s > 9) return null;
+    let run = (b & 15) + 1;
+    if (run === 16) {
+      let rest = 0;
+      let scale = 1;
+      for (;;) {
+        if (k >= bytes.length) return null;
+        const v = bytes[k++]!;
+        rest += (v & 127) * scale;
+        scale *= 128;
+        if (v < 128) break;
+      }
+      run = 16 + rest;
+    }
+    if (c + run > cells) return null;
+    toward.fill(s < 8 ? s : s === 8 ? LEG_NETWORK : LEG_UNREACHABLE, c, c + run);
+    c += run;
+  }
+  return c === cells ? toward : null;
+}
+
+/**
+ * Buňky posledního kusu z buňky `from` po směrech `toward` (mřížka šířky `width`) až k buňce sítě
+ * (první `from`, poslední buňka sítě – jako `LastLeg.cells`); nedosažitelná buňka, buňka mimo okno
+ * nebo poškozené směry null.
+ */
+export function legCells(toward: Int8Array, width: number, from: number): number[] | null {
+  if (from < 0 || from >= toward.length) return null;
+  const path = [from];
+  let c = from;
+  while (toward[c]! >= 0) {
+    const [di, dj] = NEIGHBOURS_8[toward[c]!]!;
+    const i = (c % width) + di;
+    c += dj * width + di;
+    if (i < 0 || i >= width || c < 0 || c >= toward.length || path.length > toward.length) {
+      return null;
+    }
+    path.push(c);
+  }
+  return toward[c] === LEG_NETWORK ? path : null;
+}

@@ -806,11 +806,19 @@ export function parseSettleJourneyInput(value: unknown): { dwelling: Position } 
   return dwelling ? { dwelling } : null;
 }
 
+/** Nejdelší klíč sítě chůze v dotazu (otisk mapy chůze a povodně má pár desítek znaků). */
+const MAX_WALK_NET_KEY = 200;
+
 /**
- * Klíče scény, které klient v dotazu na ves už má (`knownSceneData`) – jen klíč tras; vyšlapanost
- * se nedoručuje (building-paths.md – Pravidlo 2), starší klient ji posílá zbytečně.
+ * Klíče scény, které klient v dotazu na ves už má (`knownSceneData`) – klíč tras a sítě chůze pro
+ * postavy; vyšlapanost se nedoručuje (building-paths.md – Pravidlo 2), starší klient ji posílá
+ * zbytečně.
  */
 export function parseKnownSceneData(value: unknown): KnownSceneData {
   if (!isRecord(value)) return {};
-  return typeof value.routesKey === 'string' ? { routesKey: value.routesKey } : {};
+  const net = value.walkNetKey;
+  return {
+    ...(typeof value.routesKey === 'string' ? { routesKey: value.routesKey } : {}),
+    ...(typeof net === 'string' && net.length <= MAX_WALK_NET_KEY ? { walkNetKey: net } : {}),
+  };
 }

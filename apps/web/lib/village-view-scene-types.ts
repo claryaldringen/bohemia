@@ -2,7 +2,7 @@
 
 import { Landscape } from '@bohemia/game';
 import type { SceneChurch } from './church-view';
-import type { CartWorld, LogStack, UsableStructure } from '@bohemia/game';
+import type { CartWorld, LogStack, UsableStructure, WalkNetField } from '@bohemia/game';
 import type { Building, PathFortification, Bridge, BridgeKind, BridgeLoss } from '@bohemia/game';
 import type { SceneFortification } from './fort-view';
 import type { CartGoal } from './cart-routes';
@@ -545,6 +545,13 @@ export interface SceneVillage {
    * `null`, když klient už má trasy téhož `key` (klient drží poslední – `keepSceneData`).
    */
   routes?: SceneRoutes;
+  /**
+   * Síť chůze pro postavy (building-paths.md – pravidlo 7; `walkNetFieldOf` z jádra): směry
+   * posledních kusů po buňkách okna mřížky chodců, vstupní buňky polí, sadů a vinic, místo pro vodu
+   * a lesní místo. Při dotazu na ves jen klíč (`field: null`), když klient síť téhož klíče už má
+   * (drží poslední – `keepSceneData`). Bez údaje (ves bez cesty) jdou postavy po cestách a rovně.
+   */
+  walkNet?: SceneWalkNet;
   /** Střed vsi (dvorec) – vozová cesta se staví od konce blíž k němu (náhled). */
   home?: { x: number; z: number };
   /**
@@ -660,6 +667,9 @@ export interface SceneWeather {
 }
 
 /** Uložené trasy vsi pro scénu (`VillageRoutes`); `list` null = beze změny oproti klientovi. */
+/** Síť chůze pro postavy – celá, nebo jen klíč (klient ji má). */
+export type SceneWalkNet = WalkNetField | { key: string; field: null };
+
 export interface SceneRoutes {
   key: string;
   list: StoredRoute[] | null;

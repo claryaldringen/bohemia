@@ -100,6 +100,9 @@ vsi (nejvýš 650 m od jejího středu). Díl dál za vsí nebo díl, ke kterém
 mimo okno (kolem skal, přes brod za jeho okrajem), se dojde po síti k místu cesty nejbližšímu
 dílu a odtud rovně jako před chůzí po síti – přes vodu jen brodem z celé mapy.
 Nedosažitelný je jen díl za vodou bez brodu (za povodně bez mostu), jako dřív.
+Postavy ve scéně jdou k takovému dílu stejně – po síti k místu cesty nejbližšímu dílu a rovně
+(návrh Clauda, Úloha 12 plánu, 6. 12. 2026). Scéna dostane poslední kusy jen do 100 m od sítě
+(velikost dat); dál jde postava týmž způsobem, na díl velkého pole přes vstup pole a dál přes pole.
 
 **Místo nejblíž vsi** (návrh Clauda, oprava 6. 12. 2026): místo pro vodu i lesní místo se vybírá
 podle chůze od nejbližších dveří po síti a posledním kusem – ne podle nejkratšího kusu od kterékoli

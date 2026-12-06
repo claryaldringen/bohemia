@@ -4,6 +4,9 @@ import { pathLandscape, pathTestTerrain } from '../../__tests__/paths-fixtures';
 import {
   LEG_NETWORK,
   LEG_UNREACHABLE,
+  decodeLegField,
+  encodeLegField,
+  legCells,
   lastLegMap,
   lastLegOf,
   type LastLegMap,
@@ -204,5 +207,37 @@ describe('lastLegMap a lastLegOf – poslední kus k síti', () => {
     expect(
       lastLegOf(lastLegMap(g, network(g, [north])), [north, abandoned], [at(15, 15)])!.attach,
     ).toEqual({ roadId: 7, along: 15, x: 5, z: 15 });
+  });
+});
+
+describe('encodeLegField a decodeLegField – směry posledních kusů pro scénu', () => {
+  it('kódování směrů – dekódování týž výsledek', () => {
+    const g = grid();
+    // plot s mezerou a voda bez brodu – všechny druhy buněk (směry, síť, nedosažitelné)
+    for (let j = 0; j < 25; j++) g.base[at(10, j)] = Infinity;
+    for (let i = 20; i < 30; i++) for (let j = 0; j < 30; j++) g.base[at(i, j)] = Infinity;
+    const map = lastLegMap(g, network(g, [COLUMN_5]));
+    const field = encodeLegField(map);
+    expect(field).toMatch(/^[A-Za-z0-9+/]*={0,2}$/);
+    const toward = decodeLegField(field, 30 * 30);
+    expect(Array.from(toward!)).toEqual(Array.from(map.toward));
+    // opakování zkrácená – 900 buněk po 4 bitech by bylo 600 znaků
+    expect(field.length).toBeLessThan(300);
+    // poškozená nebo jiná délka – nic
+    expect(decodeLegField(field, 31 * 30)).toBeNull();
+    expect(decodeLegField('***', 900)).toBeNull();
+  });
+
+  it('legCells – po směrech z buňky až k síti (jako lastLegOf), nedosažitelná null', () => {
+    const g = grid();
+    for (let j = 0; j < 25; j++) g.base[at(10, j)] = Infinity;
+    for (let i = 20; i < 30; i++) for (let j = 0; j < 30; j++) g.base[at(i, j)] = Infinity;
+    const map = lastLegMap(g, network(g, [COLUMN_5]));
+    const toward = decodeLegField(encodeLegField(map), 900)!;
+    const leg = lastLegOf(map, [COLUMN_5], [at(15, 15)])!;
+    expect(legCells(toward, 30, at(15, 15))).toEqual(leg.cells);
+    expect(legCells(toward, 30, at(5, 3))).toEqual([at(5, 3)]);
+    expect(legCells(toward, 30, at(25, 3))).toBeNull();
+    expect(legCells(toward, 30, -1)).toBeNull();
   });
 });

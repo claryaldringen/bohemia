@@ -140,7 +140,7 @@ function visitRoute(ctx: Context, lord: SceneLord, from: Point, homeId: number):
   const wife = ctx.homes.find((h) => h.id === homeId) ?? ctx.houses.find((h) => h.id === homeId);
   if (!wife || wife.id === lord.home) return null;
   const door = doorPoint({ ...wife, box: wife.own ?? wife.box }, 0);
-  const walked = walkRoute(ctx, from, door, lord.home);
+  const walked = walkRoute(ctx, from, door);
   if (walked && walked.length > 0.1) return walked;
   return route([
     [from.x, from.z],

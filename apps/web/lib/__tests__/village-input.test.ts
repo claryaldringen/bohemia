@@ -535,4 +535,14 @@ describe('známá data scény v dotazu na ves', () => {
     expect(parseKnownSceneData(null)).toEqual({});
     expect(parseKnownSceneData('k1')).toEqual({});
   });
+
+  it('klíč sítě chůze pro postavy (walkNetKey – plán cest ke stavbám, Úloha 12)', () => {
+    expect(parseKnownSceneData({ routesKey: 'k1', walkNetKey: 'w1' })).toEqual({
+      routesKey: 'k1',
+      walkNetKey: 'w1',
+    });
+    expect(parseKnownSceneData({ walkNetKey: 'w1' })).toEqual({ walkNetKey: 'w1' });
+    expect(parseKnownSceneData({ walkNetKey: 3 })).toEqual({});
+    expect(parseKnownSceneData({ walkNetKey: 'x'.repeat(300) })).toEqual({});
+  });
 });

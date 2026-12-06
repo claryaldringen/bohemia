@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NetworkRoad, RoadAttach } from '../last-legs';
-import { networkFrom, walkAt } from '../network-walk';
+import { networkFrom, networkRoute, walkAt } from '../network-walk';
 import { roadPieceCost, walkGraph } from '../walking';
 
 // Chůze po síti (building-paths.md – Chůze po síti, pravidla 6 a 7): od dveří po grafu os živých
@@ -70,5 +70,48 @@ describe('networkFrom a walkAt – chůze po síti od dveří', () => {
     expect(fast).toBeLessThan(slow);
     expect(fast).toBeCloseTo(roadPieceCost(improved, 0, 80), 2);
     expect(slow).toBeCloseTo(roadPieceCost(trodden, 0, 80), 2);
+  });
+});
+
+describe('networkRoute – trasa po síti pro postavy ve scéně', () => {
+  it('body po ose od napojení dveří k napojení cíle, cena jako walkAt', () => {
+    const r = road(4, [0, 50, 100]);
+    // odbočka na sever z konce cesty (sdílený bod – rozcestí)
+    const side: NetworkRoad = {
+      id: 9,
+      points: [
+        { x: 100, z: 0 },
+        { x: 100, z: 40 },
+      ],
+      grade: 'trodden',
+    };
+    const roads = [r, side];
+    const graph = walkGraph([], { roads });
+    const from = attach(r, 20);
+    const to: RoadAttach = { roadId: 9, along: 30, x: 100, z: 30 };
+    const found = networkRoute(graph, roads, from, to)!;
+    expect(found.points.map((p) => [p.x, p.z])).toEqual([
+      [20, 0],
+      [50, 0],
+      [100, 0],
+      [100, 30],
+    ]);
+    expect(found.costs).toHaveLength(3);
+    const total = found.costs.reduce((s, c) => s + c, 0);
+    expect(total).toBeCloseTo(found.cost, 9);
+    expect(found.cost).toBe(walkAt(graph, networkFrom(graph, [from], roads), to, roads));
+    // obráceně táž cena
+    expect(networkRoute(graph, roads, to, from)!.cost).toBeCloseTo(found.cost, 9);
+  });
+
+  it('dveře i cíl v témž úseku – rovnou po ose; nedosažitelné null', () => {
+    const r = road(1, [0, 100]);
+    const graph = walkGraph([], { roads: [r] });
+    const found = networkRoute(graph, [r], attach(r, 60), attach(r, 40))!;
+    expect(found.points.map((p) => p.x)).toEqual([60, 40]);
+    expect(found.cost).toBeCloseTo(roadPieceCost(r, 40, 60), 2);
+    const far = road(2, [500, 600]);
+    const both = walkGraph([], { roads: [r, far] });
+    expect(networkRoute(both, [r, far], attach(r, 10), attach(far, 50))).toBeNull();
   });
 });

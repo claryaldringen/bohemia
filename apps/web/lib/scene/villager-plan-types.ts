@@ -216,38 +216,28 @@ export interface VillagerGround {
 }
 
 /**
- * Vyšlapané pěšiny vsi pro postavy (path-network.ts, paths.md): trasa po pěšinách a kam chodí
- * domácnost pro vodu a dřevo. Bez nich se chodí rovnou.
+ * Chůze postav po síti cest vsi (path-router.ts, building-paths.md – Chůze po síti): trasa po síti
+ * a posledním kusem a kam chodí domácnost pro vodu a dřevo. Bez nich se chodí rovnou.
  */
 export interface VillagerPaths {
   /**
-   * Trasa z `a` do `b` po pěšinách – body [x, z] od `a` do `b` a tempo úseků (po pěšině se jde
-   * rychleji – paths.md), nebo null – jde se rovnou. `reach` = jak daleko od pěšiny smí cíl být
-   * (bez údaje kousek – díl daleko v poli: po pěšině k poli a přes pole). `dwellingId` = obydlí
-   * domácnosti: její trasa (`d:<id>`) má přednost před geometricky bližší trasou cizí domácnosti.
+   * Trasa z `a` do `b` po síti cest a posledním kusem (building-paths.md – pravidla 6 a 7;
+   * `legWalker` v path-router.ts) – body [x, z] od `a` do `b` a tempo úseků (po cestě se jde
+   * rychleji), nebo null – jde se rovnou (krátký pohyb, bez sítě).
    */
   route(
     a: { x: number; z: number },
     b: { x: number; z: number },
-    reach?: number,
-    dwellingId?: number,
   ): { points: readonly (readonly [number, number])[]; pace: readonly number[] } | null;
-  /** Kam chodí domácnost (id obydlí) pro vodu nebo dřevo – konec její pěšiny, nebo null. */
+  /**
+   * Kam chodí domácnost (id obydlí) pro vodu nebo dřevo – místo pro vodu a lesní místo vsi
+   * (building-paths.md – Rozhodnutí Martina, 5. 12. 2026), nebo null.
+   */
   errand(dwellingId: number, kind: 'water' | 'wood'): { x: number; z: number } | null;
   /**
-   * Trasa chodce z `a` do `b` po síti vsi – pěšinách stálých tras a pevných cestách – týmž modelem
-   * jako odhad simulace (paths.md – Odhad vzdáleností: kratší z rovně a rovně k síti, po ní
-   * a rovně k cíli – `walkingRoute`): body [x, z] od `a` do `b` a tempo úseků, nebo null, když je
-   * rovně kratší. Bez údaje se po síti nechodí.
-   */
-  network?(
-    a: { x: number; z: number },
-    b: { x: number; z: number },
-  ): { points: readonly (readonly [number, number])[]; pace: readonly number[] } | null;
-  /**
-   * Délka chůze (m přirozené chůze) z `a` do `b` po trase `network` (nebo rovně) pro rozvrh – cena
-   * odhadu simulace, jen kde by po pěšině či cestě šla postava rychleji než `WALK_PACE_MAX`
-   * (path-router.ts), počítá se tou mezí; po nakreslené trase tak v čase činnosti nikdy neběží.
+   * Délka chůze (m přirozené chůze) z `a` do `b` po trase `route` (nebo rovně) pro rozvrh – cena
+   * chůze po síti, jen kde by po cestě šla postava rychleji než `WALK_PACE_MAX` (path-router.ts),
+   * počítá se tou mezí; po nakreslené trase tak v čase činnosti nikdy neběží.
    * Délky činností rozvrhu (villager-schedule.ts). Bez údaje rovně.
    */
   walkLength?(a: { x: number; z: number }, b: { x: number; z: number }): number;

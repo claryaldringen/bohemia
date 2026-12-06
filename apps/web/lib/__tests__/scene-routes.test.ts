@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  routeLinesOf,
   keepSceneData,
   knownSceneData,
   lostSceneData,
@@ -52,13 +51,6 @@ describe('trasy jen při změně klíče', () => {
     expect(lostSceneData(before, keepSceneData(before, undefined))).toBe(false);
   });
 
-  it('čáry tras bez vyšlapanosti – síla 0 pro chodce; bez tras null (scéna kreslí čáry sítě)', () => {
-    expect(routeLinesOf(scene('k1'), 1)).not.toBeNull();
-    const dropped = { routes: { key: 'k1', list: null } } as SceneVillage;
-    expect(routeLinesOf(dropped, 1)).toBeNull();
-    expect(routeLinesOf({} as SceneVillage, 1)).toBeNull();
-  });
-
   it('klient bez tras neposílá klíče', () => {
     expect(knownSceneData(undefined)).toEqual({});
     expect(knownSceneData(trimKnownSceneData(scene('k1'), knownSceneData(scene('k1'))))).toEqual(
@@ -86,5 +78,47 @@ describe('trasy jen při změně klíče', () => {
       ],
     };
     expect(sceneRoutesKey(swapped as never)).not.toBe(sceneRoutesKey(two as never));
+  });
+});
+
+describe('síť chůze pro postavy jen při změně otisku (building-paths.md – pravidlo 7)', () => {
+  const net = (key: string): SceneVillage =>
+    ({
+      walkNet: {
+        key,
+        window: { width: 2, height: 1, originX: 0, originZ: 0, cellM: 5 },
+        field: 'gQ==',
+        entries: [['field:1', 0]],
+      },
+    }) as unknown as SceneVillage;
+
+  it('známá data – walkNet se pošle jen se změnou otisku', () => {
+    const first = net('w1');
+    const known = knownSceneData(first);
+    expect(known).toEqual({ walkNetKey: 'w1' });
+    // týž otisk – jen klíč, klient drží poslední
+    const second = trimKnownSceneData(net('w1'), known);
+    expect(second.walkNet).toEqual({ key: 'w1', field: null });
+    expect(keepSceneData(second, first).walkNet).toBe(first.walkNet);
+    expect(lostSceneData(second, keepSceneData(second, first))).toBe(false);
+    // jiný otisk – celá síť
+    expect(trimKnownSceneData(net('w2'), known).walkNet).toEqual(net('w2').walkNet);
+    // klient síť téhož otisku nemá (zahozeno) – údaj zahodí a pozná to
+    const lost = keepSceneData(second, net('w0'));
+    expect(lost.walkNet).toBeUndefined();
+    expect(lostSceneData(second, lost)).toBe(true);
+    // síť jen s klíčem se znovu nehlásí jako známá
+    expect(knownSceneData(second)).toEqual({});
+  });
+
+  it('trasy i síť chůze naráz – každé podle svého klíče', () => {
+    const both = { ...scene('k1'), ...net('w1') } as SceneVillage;
+    expect(knownSceneData(both)).toEqual({ routesKey: 'k1', walkNetKey: 'w1' });
+    const trimmed = trimKnownSceneData({ ...scene('k1'), ...net('w2') } as SceneVillage, {
+      routesKey: 'k1',
+      walkNetKey: 'w1',
+    });
+    expect(trimmed.routes).toEqual({ key: 'k1', list: null });
+    expect(trimmed.walkNet).toEqual(net('w2').walkNet);
   });
 });

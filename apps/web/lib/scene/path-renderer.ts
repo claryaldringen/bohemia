@@ -6,18 +6,17 @@ import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { cartFieldsOf } from '../cart-routes';
-import { routeLinesOf } from '../scene-routes';
 import {
   computePathNetwork,
   isWoodTreeId,
   type ObstacleChanges,
   obstaclePosition,
-  pathCellM,
   pathNetworkKey,
   pathTerrainOf,
   pathWindowFor,
   partWalkSpeed,
   roadsKey,
+  withFloodedRoads,
   villagePathBounds,
   walkGroundOf,
   withFieldWalk,
@@ -25,7 +24,6 @@ import {
   withObstacles,
   type Landscape,
   type ObstacleLayer,
-  type PathLine,
   type PathNetwork,
   type PathTerrain,
   type WalkGround,
@@ -51,7 +49,8 @@ import {
   roadWorksKey,
 } from './road-works-layout';
 import { HEIGHT_SCALE } from './constants';
-import { routeWalker } from './path-router';
+import { legWalker } from './path-router';
+import { inSquare } from './villager-plan-geometry';
 import {
   ROADSIDE_MODELS,
   isPathTreeModel,
@@ -136,10 +135,6 @@ export interface PathStats {
  */
 export class VillagePaths {
   private village: SceneVillage | null = null;
-  /** Klíč tras, ze kterých jsou `routeLines`. */
-  private linesKey = '';
-  /** Čáry tras pro chodce (síla 0); null = bez tras. */
-  private routeLines: PathLine[] | null = null;
   /** Náhled tras vozových cest (vytyčení) – vybraná cesta hráče; jinak prázdné. */
   private wagonPreview: { x: number; z: number }[][] = [];
   /** Klíč vsi pro síť pěšin (`pathNetworkKey`). */
@@ -150,7 +145,7 @@ export class VillagePaths {
   /** Síť pěšin pro teplotní mapu (vývojová stránka); bez teplotní mapy null. */
   private network: PathNetwork | null = null;
   private router: VillagerPaths | null = null;
-  /** Klíč tras a pevných cest, ze kterých je `router` (null = bez tras). */
+  /** Klíč sítě chůze, pevných cest a celků, ze kterých je `router`. */
   private walkKey: string | null = null;
   /** Půda chůze s poli vsi pro `router` a klíč dílů, ze kterých je (`walkGround`). */
   private fieldWalk: { key: string; ground: WalkGround } | null = null;
@@ -194,7 +189,7 @@ export class VillagePaths {
     if (this.disposed) return;
     this.village = village;
     this.updateRoads(village);
-    this.updateRouteLines(village);
+    this.updateWalker(village);
     const key = pathNetworkKey(village);
     if (key !== this.key) {
       this.key = key;
@@ -220,38 +215,32 @@ export class VillagePaths {
       terrainMs: 0,
       cells: 0,
       trips: 0,
-      lines: this.routeLines?.length ?? 0,
+      lines: 0,
       roads: this.roads.length,
       trees: this.trees.length,
     };
   }
 
   /**
-   * Čáry tras (`routePaths`, síla 0) – jen při změně klíče tras. Postavy chodí po trasách
-   * a pevných cestách (path-router.ts – týž model jako odhad simulace): nové trasy nebo cesty =
-   * nový chodec; bez tras (vývojová stránka bez serveru, zahozená data) postavy jdou krátkým
-   * pohybem.
+   * Chodec pro postavy (path-router.ts – `legWalker`, building-paths.md – pravidlo 7): po síti cest
+   * a posledním kusem ze sítě chůze pohledu (`SceneVillage.walkNet`); nový jen se změnou otisku sítě,
+   * pevných cest nebo celků (pole, sady, vinice – vstup přes celek). Bez sítě chůze po cestách
+   * a rovně.
    */
-  private updateRouteLines(village: SceneVillage): void {
-    const list = village.routes?.list ?? null;
-    const key = list ? (village.routes?.key ?? '') : '';
-    if (key !== this.linesKey) {
-      this.linesKey = key;
-      this.routeLines = routeLinesOf(village, pathCellM(this.env.landscape));
-    }
+  private updateWalker(village: SceneVillage): void {
+    const net = village.walkNet && village.walkNet.field !== null ? village.walkNet : null;
     const roads = village.roads ?? [];
-    const walkKey = list ? `${key}|${roadsKey(roads)}` : null;
+    const units = sceneUnits(village);
+    const walkKey = `${net?.key ?? ''}|${roadsKey(roads)}|${village.fordsClosed ? 1 : 0}|${units.key}`;
     if (walkKey === this.walkKey) return;
     this.walkKey = walkKey;
-    const landscape = this.env.landscape;
-    this.router = list
-      ? routeWalker(list, pathCellM(landscape), {
-          lines: this.routeLines,
-          roads,
-          // půda chůze rovně jako v simulaci (krajina a pole vsi) – až při prvním dotazu
-          ground: () => this.walkGround(village),
-        })
-      : null;
+    this.router = legWalker(
+      net,
+      village.fordsClosed ? withFloodedRoads(roads, true) : roads,
+      // půda chůze rovně jako v simulaci (krajina a pole vsi) – až při prvním dotazu
+      () => this.walkGround(village),
+      units.at,
+    );
     this.env.onChange();
   }
 
@@ -281,7 +270,7 @@ export class VillagePaths {
     return this.fieldWalk.ground;
   }
 
-  /** Trasy a pevné cesty pro postavy; bez tras null. */
+  /** Chůze postav po síti cest (bez vsi null). */
   paths(): VillagerPaths | null {
     return this.router;
   }
@@ -681,3 +670,37 @@ export function heatColor(trips: number): [number, number, number] {
   const b = stops[k + 1]!;
   return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
 }
+
+/**
+ * Celky vsi pro vstup přes celek (pole, sady, vinice – klíče jako `WalkNetField.entries`): celek,
+ * ve kterém bod leží (čtverce i natočené), a klíč čtverců pro nového chodce.
+ */
+function sceneUnits(village: SceneVillage): {
+  key: string;
+  at: (p: { x: number; z: number }) => string | null;
+} {
+  type Unit = { key: string; squares: readonly SquareLike[] };
+  const units: Unit[] = [
+    ...village.fields.map((f) => ({ key: `field:${f.id}`, squares: f.parts })),
+    ...(village.orchards ?? []).map((o) => ({ key: `orchard:${o.id}`, squares: o.squares })),
+    ...(village.vineyards ?? []).map((v) => ({ key: `vineyard:${v.id}`, squares: v.squares })),
+  ];
+  const key = units
+    .map((u) => `${u.key}:${u.squares.map((q) => `${q.x},${q.z},${q.size}`).join(';')}`)
+    .join('|');
+  return {
+    key,
+    at(p) {
+      for (const u of units) {
+        if (u.squares.some((q) => inSquare(q, p.x, p.z, UNIT_MARGIN_M))) return u.key;
+      }
+      return null;
+    },
+  };
+}
+
+/** Čtverec celku (díl pole, čtverec sadu a vinice). */
+type SquareLike = { x: number; z: number; size: number; rotation?: number };
+
+/** Bod na kraji celku (cíl práce u okraje dílu) do celku ještě patří (m). */
+const UNIT_MARGIN_M = 0.5;

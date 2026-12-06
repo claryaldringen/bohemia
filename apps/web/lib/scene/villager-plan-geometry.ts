@@ -11,7 +11,6 @@ import {
 import type { LaborTarget } from '../village-view';
 import { chickenBox } from './livestock-placement';
 import { localToWorld } from './village-layout';
-import { WALK_PACE_MAX } from './path-router';
 import { route, stand, type PoseFn, type Route, type VillagerClip } from './villager-motion';
 import {
   HOUSE_MARGIN_M,
@@ -349,61 +348,27 @@ export function trafficDoor(ctx: Context, home: House): Point | null {
 }
 
 /**
- * O kolik smí být chůze po uložené trasě domácnosti delší než nejkratší chůze podle odhadu
- * simulace (`VillagerPaths.walkLength`), aby po ní postava ještě šla – trasa domácnosti má
- * přednost, jen když je skoro stejně dobrá (návrh Clauda 1. 11. 2026; jen vzhled).
- */
-export const STORED_ROUTE_SLACK = 0.1;
-
-/**
- * Trasa chodce z `a` do `b` (paths.md – Odhad vzdáleností, kudy chodí postavy ve scéně) týmž
- * modelem jako odhad simulace: kratší z „rovně“ a „rovně k síti, po pěšinách a pevných cestách
- * a rovně k cíli“ (`VillagerPaths.network`). Uložená trasa domácnosti `homeId` (nebo jiná), která
- * začíná u `a` a končí u `b`, má přednost, když je chůze po ní nejvýš o STORED_ROUTE_SLACK delší
- * a v čase rozvrhu se po ní jde nejvýš WALK_PACE_MAX× přirozenou chůzí.
- * Trasa po síti i uložená musí projít (`pathRouteOk` – odbočky po suchu mimo hroby, celá mimo
- * domy a ploty); rovně se po suchu obchází domy (`straightRoute`). Když neprojde nic z toho,
- * uložená trasa i delší, pak trasa po síti s mírnějším měřítkem provozu (`trafficRouteOk` – roh
- * domu, ploty ohrad ne), jinak null (voda, hrob, dům).
+ * Trasa chodce z `a` do `b` (building-paths.md – pravidla 6 a 7): po síti cest a posledním kusem
+ * (`VillagerPaths.route` – `legWalker`), krátký pohyb rovně. Trasa po síti musí projít
+ * (`pathRouteOk` – odbočky po suchu mimo hroby, celá mimo domy a ploty); rovně se po suchu obchází
+ * domy (`straightRoute`). Když neprojde ani jedno, trasa po síti s mírnějším měřítkem provozu
+ * (`trafficRouteOk` – roh domu, ploty ohrad ne), jinak null (voda, hrob, dům).
  */
 export function walkRoute(
   ctx: Pick<Context, 'houses' | 'ground' | 'graves'> & { paths?: VillagerPaths | null },
   a: Point,
   b: Point,
-  homeId?: number,
 ): Route | null {
-  const paths = ctx.paths;
-  const along = paths?.route(a, b, undefined, homeId);
-  const stored =
-    along && along.points.length >= 2 && pathRouteOk(ctx, along.points)
-      ? route(along.points, along.pace)
-      : null;
-  // délka chůze nejkratší trasy pro rozvrh – po uložené trasě v témže čase postava nesmí jít
-  // rychleji než WALK_PACE_MAX (path-router.ts)
-  const best = paths?.walkLength?.(a, b);
-  if (
-    stored &&
-    (best === undefined ||
-      (walkOf(stored) <= best * (1 + STORED_ROUTE_SLACK) && stored.length <= best * WALK_PACE_MAX))
-  ) {
-    return stored;
-  }
-  const net = paths?.network?.(a, b) ?? null;
+  const net = ctx.paths?.route(a, b) ?? null;
   if (net && net.points.length >= 2 && pathRouteOk(ctx, net.points)) {
     return route(net.points, net.pace);
   }
   const straight = straightRoute(ctx, a, b);
   if (straight) return straight;
-  if (stored) return stored;
   if (net && net.points.length >= 2 && trafficRouteOk(ctx, net.points)) {
     return route(net.points, net.pace);
   }
   return null;
-}
-
-/** Délka chůze trasy (s tempem úseků – po pěšině kratší). */
-function walkOf(r: Route): number {
-  return r.walkLength ?? r.length;
 }
 
 /**

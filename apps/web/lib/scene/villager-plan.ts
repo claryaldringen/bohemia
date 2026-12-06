@@ -434,7 +434,7 @@ export function planVillagersWithCrew(
     ),
     doors,
     entrances,
-    walk: (a, b, homeId) => scheduledWalk(ctx, a, b, homeId, length(a, b)),
+    walk: (a, b) => scheduledWalk(ctx, a, b, length(a, b)),
     length,
   };
 }
@@ -450,10 +450,9 @@ export function scheduledWalk(
   ctx: Context,
   a: Point,
   b: Point,
-  homeId?: number,
   span = scheduledLength(ctx, a, b),
 ): Route | null {
-  const r = walkRoute(ctx, a, b, homeId);
+  const r = walkRoute(ctx, a, b);
   return r && r.length <= span * WALK_PACE_MAX + 0.5 ? r : null;
 }
 

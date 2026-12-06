@@ -319,6 +319,7 @@ async function viewOf(
     ...(access?.pendingDeparture ? { pendingDeparture: access.pendingDeparture } : {}),
     ...(access?.baptizable ? { baptizable: true } : {}),
     trailContinuations,
+    walkNet: true,
     ownMaps: stewarding
       ? {}
       : ownMapsAround(status.settlements, status.villages, current.settlementId),

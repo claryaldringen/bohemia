@@ -129,6 +129,7 @@ import { junctionsField } from './junction-view';
 import { sceneTrailContinuations, sceneTrailEdgePieces, sceneTrails } from './trail-view';
 
 import { sceneExpeditions } from './caravan-view';
+import { sceneWalkNet } from './scene-routes';
 
 import type { VillageListItem } from './village-list';
 import type { LineEndView } from './line-end-view';
@@ -572,12 +573,27 @@ export interface VillageViewContext {
    * Pokračování na sousední mapě); ve scéně jako `SceneVillage.trailContinuations`.
    */
   trailContinuations?: readonly (readonly { x: number; z: number }[])[];
+  /**
+   * Síť chůze pro postavy ve scéně (`SceneVillage.walkNet` – building-paths.md, pravidlo 7) – jen
+   * pohled hráče (server ji počítá s otiskem mapy chůze, ne každý den); bez údaje žádná.
+   */
+  walkNet?: boolean;
 }
 
 /**
  * Pohled na ves v den `day` (ves má být dopočítaná do tohoto dne). `context` – konec hry a vsi
  * hráče pro přepínač (vstupní bod je zná ze všech vsí hráče).
  */
+/** Síť chůze pro postavy (`sceneWalkNet` – v paměti podle otisku); ves bez cesty nic. */
+function walkNetField(
+  state: VillageState,
+  landscape: Landscape,
+  day: number,
+): Pick<SceneVillage, 'walkNet'> {
+  const net = sceneWalkNet(state, landscape, day);
+  return net ? { walkNet: net } : {};
+}
+
 /** Pole uživí ≈ N lidí (fields.md – Co hráč vidí) – výpočet je v jádru, tady jen tvar pro panel. */
 function fieldCapacityView(
   state: VillageState,
@@ -835,6 +851,7 @@ export function buildVillageView(
       ...trailEdgePiecesField(state, day),
       ...manorAreaField(state, landscape),
       expeditions: sceneExpeditions(state),
+      ...(context.walkNet ? walkNetField(state, landscape, day) : {}),
     },
     chronicle: chronicle(state, name),
     purchases: purchaseViews(state),

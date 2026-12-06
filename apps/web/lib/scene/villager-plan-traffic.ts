@@ -195,7 +195,7 @@ function groveRoutes(ctx: Context, home: House, door: Point): Route[] {
     const edge = towards(tree, door, WOOD_GATHER_M);
     const goal = nearestFree(ctx, edge.x, edge.z, 4);
     if (!goal) continue;
-    const path = walkRoute(ctx, door, goal, home.id);
+    const path = walkRoute(ctx, door, goal);
     if (path && path.length >= 1) out.push(path);
   }
   return out;
@@ -221,12 +221,12 @@ export function errandPath(
   const end = paths.errand(home.id, kind);
   // pěšina končí u vody / pod stromy – postava se zastaví na nejbližším volném místě
   const goal = end && (nearestFree(ctx, end.x, end.z, 4) ?? (kind === 'water' ? end : null));
-  const along = end && goal ? paths.route(door, end, undefined, home.id) : null;
+  const along = end && goal ? paths.route(door, end) : null;
   if (goal && along && along.points.length >= 2) {
     const points = [...along.points.slice(0, -1), [goal.x, goal.z] as const];
     if (trafficRouteOk(ctx, points, false)) options.push(route(points, along.pace));
     else {
-      const walked = walkRoute(ctx, door, goal, home.id);
+      const walked = walkRoute(ctx, door, goal);
       if (walked) options.push(walked);
     }
   }
@@ -427,7 +427,7 @@ export function trafficRoutes(ctx: Context, labor: SceneLabor): TrafficRoute[] {
       'kiln',
       `kiln:${t.id}:${t.kiln ?? ''}`,
       share.manDays * KILN_TRIPS_PER_MAN_DAY,
-      walkRoute(ctx, door, edge, home.id),
+      walkRoute(ctx, door, edge),
       TRAFFIC_LOOK.kiln.women,
       home.id,
     );

@@ -66,9 +66,9 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   seč luk ve stejný den po přepočtu chůze síť nepočítá znovu →
   `FieldPart.walkDistanceM`, práce přes `partWalkDistance` v `year-plan.ts` (`partWork`, `partWeight`),
   `field-progress.ts` a seči `hay.ts`).
-  **Úloha 4a – čáry z tras:** `routePaths(SceneVillage.routes.list, pathCellM)` (`routeLinesOf`
-  v `lib/scene-routes.ts`, `VillagePaths.updateRouteLines`) – síla 0 od 5. 12. 2026
-  (building-paths.md – Pravidlo 2), jen pro chodce; přestaví se jen při změně `routes.key`.
+  **Úloha 4a – čáry z tras:** `routePaths(SceneVillage.routes.list, pathCellM)` – síla 0 od 5. 12. 2026 (building-paths.md – Pravidlo 2); scéna je od 6. 12. 2026 nečte – postavy chodí po
+  síti cest (Postavy ve scéně po síti níž), `SceneVillage.routes` zůstává do Úlohy 13 plánu cest ke
+  stavbám jen pro vývojovou stránku.
   **Pěšiny dne ve scéně nejsou** (plán building-paths, Úloha 6 – 6. 12. 2026): obtisky pěšin dne,
   pás pod nimi v polích, jejich funkce v `path-ribbon.ts` i skrývání pěšiny v pevné cestě zmizely;
   `PATH_WORN_LAYER` zůstává pro stezky u prémiových míst.
@@ -93,25 +93,16 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `village-view-roads.ts`), s blednutím ze stavu menší z obou; hotová stavba (`siteId` zmizí)
   nebo zrušená (stavba v seznamu není) – jen bledé kusy ze stavu. Klíč obtisků
   (`roadWorksKey`) nese `fade`, takže se cesta přestaví jen se změnou o desetinu.
-  Postavy (paths.md – Odhad vzdáleností, kudy chodí postavy ve scéně): `path-router.ts` –
-  `routeWalker(routes, cellM, { lines, roads, ground })`: `route` = uložená trasa od brány domu
-  k cíli nebo obráceně (osa z `routeLine`, tempo `PATH_WALK`, do 30 m od obou konců); `network`
-  a `walkLength` = trasa chodce a její cena z jádra (`walkingRoute` v `paths/walking.ts` – týž
-  model jako `walkingDistances` simulace, zpětné sledování předchůdců, Dijkstra končí u ceny
-  rovně) nad grafem `walkGraph(pěšiny stálých tras se silou 0 – routeLinesOf, pevné
-cesty, půda)`; graf a půda (`walkGroundOf` + `withFieldWalk` – pole v `VillagePaths.walkGround`
-  v paměti podle dílů a jejich ceny) se staví až při prvním dotazu, dotazy v paměti (4 000).
-  `VillagePaths` staví chodce při změně klíče tras nebo `roadsKey`; bez tras
-  `paths()` = null a postavy jdou krátkým pohybem. `walkRoute` (`villager-plan-geometry.ts`):
-  uložená trasa, když je nejvýš o `STORED_ROUTE_SLACK` (10 %) delší než odhad → `network`
-  (`pathRouteOk`) → rovně kolem domů (`straightRoute`) → uložená delší → `network`
-  (`trafficRouteOk`) → null; `route(points, pace)` – `shuttle` jde po pěšině a cestě rychleji
-  (tempo úseku = délka ÷ cena, oříznuté na 0,4–`WALK_PACE_MAX` 1,3; `walkLength` = součet délka ÷
-  tempo – délka chůze rozvrhu, po nakreslené trase nikdy rychleji než 1,3×; `scheduledWalk`
-  ve `villager-plan.ts` trasu rozvrhu delší než 1,3 × délka chůze zahodí – rovně; délku chůze
-  rozvrhu dává `scheduledLength` – odhad simulace, ale když schůdná trasa `walkRoute` je delší než
-  1,3 × odhad, její délka – cíl hned za domem, roh domu; `planVillagersWithCrew().length` v paměti
-  dne, `Timetable.setEstimate` ve `villagers.ts`). Testy `walk-network.test.ts`,
+  Postavy ve scéně chodí po síti cest a posledním kusem (`legWalker` v `path-router.ts` – Postavy
+  ve scéně po síti níž); `walkRoute` (`villager-plan-geometry.ts`): trasa po síti (`pathRouteOk`)
+  → rovně kolem domů (`straightRoute`) → trasa po síti s `trafficRouteOk` → null;
+  `route(points, pace)` – `shuttle` jde po cestě rychleji (tempo úseku = délka ÷ cena, oříznuté na
+  0,4–`WALK_PACE_MAX` 1,3; `walkLength` = součet délka ÷ tempo – délka chůze rozvrhu, po nakreslené
+  trase nikdy rychleji než 1,3×; `scheduledWalk` ve `villager-plan.ts` trasu rozvrhu delší než
+  1,3 × délka chůze zahodí – rovně; délku chůze rozvrhu dává `scheduledLength` – `walkLength`, ale
+  když schůdná trasa `walkRoute` je delší než 1,3 × odhad, její délka – cíl hned za domem, roh
+  domu; `planVillagersWithCrew().length` v paměti dne, `Timetable.setEstimate` ve `villagers.ts`).
+  Testy `path-router.test.ts`, `walk-network.test.ts`,
   `paths-walking.test.ts` (`walkingRoute`). Vývojová stránka: tlačítka
   **Pěšiny**, **Cesta** (ukázka pevné cesty se stromy v každém stadiu – `dev-road.ts`), **Provoz**
   (teplotní mapa) a **Stáří**.
@@ -141,8 +132,8 @@ cesty, půda)`; graf a půda (`walkGroundOf` + `withFieldWalk` – pole v `Villa
     konců), podrží nejbližší vnitřní střed buňky do dvou buněk a vyhladí kusy mezi podrženými zvlášť
     (`smoothPinned`, nejvýš 12 bodů); trasa bez plotu v dosahu dá tutéž osu bit po bitu. Ploty dodá
     `fencesOf` v `roads.ts` (obrysy líně z `pathVillageOf`) pro ohyb ramene křižovatky; dřív i čáry
-    tras měsíčního vzniku a cesty k vchodům (do 5. 12. 2026). Scéna (`path-router.ts`) a čáry
-    `routePaths` ploty nehlídají. Testy `fence-clearance.test.ts`.
+    tras měsíčního vzniku a cesty k vchodům (do 5. 12. 2026). Čáry `routePaths` ploty nehlídají
+    (postavy ve scéně chodí po síti cest a posledním kusem z mřížky chodců s ploty). Testy `fence-clearance.test.ts`.
 
 - **Vinice v síti pěšin** ([wine.md](../design/wine.md); plán vína, Úloha 6 – návrh Clauda: vinice
   jako sad): `pathVillageOf` dá čtverce vinic do `PathVillage.vineyards` (i rozestavěné
@@ -212,7 +203,7 @@ cesty, půda)`; graf a půda (`walkGroundOf` + `withFieldWalk` – pole v `Villa
   `settledDay` od prvního dne (`roadsDay`); starší ves ji má (`LegacyRoadFields.wear`), dokud ji
   při načtení nesmaže převod `building-paths` (bod **Převod na cesty ke stavbám** níž) – dopočet
   s načítáním dá totéž co dopočet vcelku. Pěšiny stálých tras
-  (`routePaths(routes, cellM)`, chůze i scéna – `routeLinesOf`) mají sílu 0: rychleji se jde jen
+  (`routePaths(routes, cellM)`) mají sílu 0: rychleji se jde jen
   po pevné cestě; síť pěšin (`computePathNetwork`) vyšlapanost nebere. Měření
   `ROADS_MONTH_TIMING`. Testy `roads.test.ts` (měsíční kontrola nezaloží cestu z chůze, dopočet po
   kouscích přes 1. 11. bez `road-formed`), `road-gaps.test.ts` (roční kontrola síť neuklízí).
@@ -1371,8 +1362,9 @@ a cesty); opevnění samo: [village-fortifications.md](village-fortifications.md
   s dolní mezí (vzdušnou čarou po lomené čáře) aspoň mez se nedopočítá – výsledek týž. Osa stálé
   trasy jde středy buněk brány (`fortWallCells` – buňka, které se otvor dotkne), proto smí zasáhnout
   do stěny nejvýš `GATE_SLACK_M` (1 m) od otvoru; úsečky rovně a osy pevných cest bez rezervy.
-  Scéna: `routeWalker.route` nevezme uloženou trasu, jejíž osa nebo odbočka rovně jde stěnou
-  (`walkRoute` pak jde po síti), záložní `straightRoute` jde objížďkou (`VillagerPaths.gates`);
+  Scéna: postavy po síti cest (`walkGraph` s půdou se stěnami) a posledním kusem z mřížky chodců
+  (stěny v ní jsou), bez sítě po cestách a rovně (`walkingRoute` – stěnou jen branou); záložní
+  `straightRoute` jde objížďkou (`VillagerPaths.gates`);
   půdu se stěnami staví `path-renderer.ts` (`walkGround` – `SceneVillage.fortifications`). Vlkov
   po opravě: 0 z 38 048 tras jde stěnou mimo bránu (jen osy pěšin do 1 m u otvoru), ve scéně 0
   z 532 uložených tras; graf objížďky 64 bodů, `walkingDistances` všech dílů 0,32 → 0,47 s.
@@ -1423,7 +1415,7 @@ Rozhodnutí plánu 14 (`docs/superpowers/plans/2026-12-04-bridges-toll-caravans.
 ## Chůze po síti (building-paths.md – pravidla 6, 7)
 
 Plán cest ke stavbám, Úloha 8 (6. 12. 2026) – čisté funkce; vzdálenosti práce z nich počítá
-Úloha 11 (Vzdálenosti práce níž), postavy ve scéně přijdou s Úlohou 12. Chodí se od dveří po cestě a po síti
+Úloha 11 (Vzdálenosti práce níž), postavy ve scéně Úloha 12 (Postavy ve scéně po síti níž). Chodí se od dveří po cestě a po síti
 cest k místu nejbližšímu cíli, mimo cestu jen poslední kus k cíli bez cesty (pole, les, voda,
 louka, kraj mapy).
 
@@ -1623,3 +1615,55 @@ poslední kus chůze od sítě k jeho nejbližšímu okraji delší než `FIELD_
 - **Testy:** `paths/__tests__/field-roads.test.ts` (vzdálené pole prvním dnem zakládání, pole za
   humny, zrušené pole zarůstá, sad prvním dnem výsadby, sloučení polí, převod s klíčem a bez,
   vcelku i po kouscích).
+
+### Postavy ve scéně po síti (Úloha 12, 6. 12. 2026)
+
+Pravidlo 7 (building-paths.md – trasy postav ve scéně se počítají ze sítě cest a posledního kusu)
+a paths.md – Jedno rozhodnutí: mapu posledních kusů počítá server, prohlížeč z ní jen skládá trasu.
+
+- **Server** (`paths/walk-net-scene.ts` – `walkNetFieldOf(state, day, landscape, obstacles)`): z sítě
+  chůze vsi (`villageWalkNet` – táž mřížka chodců, mapa posledních kusů a cesty jako vzdálenosti
+  práce) `WalkNetField { key, window, field, entries, places? }` – `field` = směry posledních kusů
+  po buňkách okna (`encodeLegField` v `last-legs.ts`: 4 bity na buňku – směr 0–7 v `NEIGHBOURS_8`,
+  síť 8, nedosažitelná 9; po řádcích, opakování zkrácená, vlastní base64 – deterministická vrstva),
+  buňky dál od sítě než `SCENE_LEG_MAX_M` (100 m) jako nedosažitelné (návrh Clauda – velikost dat;
+  na díl velkého pole přes vstup celku, k poli dál než `FIELD_ROAD.minM` vede cesta); `entries` =
+  vstupní buňka pole, sadu a vinice (`lastLegOf` z buněk `squareCellsOf` – jako vzdálenosti práce);
+  `places` = místo pro vodu a lesní místo. Klíč `walkNetFieldKey` = `walkLayoutKey` (jinak
+  `walkKeyOf`) + povodeň. Ves bez obydlí nebo bez živé cesty null. Web: `sceneWalkNet`
+  (`lib/scene-routes.ts`, v paměti podle krajiny a klíče – mřížka se nestaví každý den) do
+  `SceneVillage.walkNet` jen v pohledu hráče (`VillageViewContext.walkNet` z `lib/village.ts`).
+- **Prohlížeč** (`legWalker(net, roads, ground, unitAt)` v `path-router.ts`): `decodeLegField` až při
+  prvním dotazu; `route(a, b)`: buňka bodu (nebo nejbližší dosažitelná do 2 buněk – dveře u stěny
+  domu), poslední kus po směrech `legCells` (body jen v ohybech) k buňce sítě, napojení
+  `nearestRoadAttach` (živé cesty, za povodně `withFloodedRoads`), po grafu os `networkRoute`
+  (`network-walk.ts` – Dijkstra s předchůdci po `walkGraph([], { roads, ground })`, cena jako
+  `walkAt`; napojení v témž úseku rovnou po ose) a posledním kusem cíle obráceně. Bod v celku
+  (`unitAt` – čtverce polí, sadů a vinic ze `SceneVillage`, `sceneUnits` v `path-renderer.ts`)
+  zkusí i vstupní buňku celku a dál rovně přes celek – kratší z obou (jako díl v simulaci). Kusy
+  mimo síť tempem 1, po síti tempo z ceny (`sceneWalk`), `walkLength` z téže trasy. **Krátký pohyb**
+  (návrh Clauda): rovně nejvýš tak daleko jako oba kusy mimo síť → `route` null, jde se rovně
+  (`straightRoute`). **Bod, odkud mřížka k síti nedojde** (mimo okno, kus nad `SCENE_LEG_MAX_M`;
+  building-paths.md – Díl za okrajem okna): po síti k bodu každé cesty nejbližšímu bodu
+  (`nearestRoadAttach` po cestách) a rovně, nejkratší z cest (dolní mez – délky kusů mimo síť);
+  oba body mimo mapu, jiná část sítě nebo bez sítě chůze (ves bez cesty, data ještě nedošla): po
+  pevných cestách a rovně (`walkingRoute` nad `walkGraph` jen z cest – odhad jako před chůzí po
+  síti).
+  `errand(id, kind)` = místo pro vodu / lesní místo (dřív konec pěšiny domácnosti). Uložené trasy
+  (`SceneVillage.routes`) scéna nečte – výběr uložené trasy domácnosti i čáry tras pro chodce pryč.
+  `VillagePaths.updateWalker` staví chodce jen se změnou klíče sítě, `roadsKey`, povodně nebo
+  čtverců celků – scéna mimo změnu nekreslí.
+- **Doručení** (web-ui.md): `walkNetKey` v dotazu (`knownSceneData`, `parseKnownSceneData` – nejvýš
+  200 znaků), server při shodě pošle `{ key, field: null }`, klient drží poslední (`keepSceneData`,
+  zahozená data `lostSceneData`).
+- **Měření** (vsi testovacího světa z výpisů 5. 12., 400 dotazů ode dveří k dílům a vodě, zátěž
+  jiných běhů 22–34 – čísla hrubá): data pro postavy před (`routes`) 12,7–29,2 kB → po (`walkNet`)
+  4,4–21,3 kB (Cestice 26,3 → 21,2, Meandr 19,6 → 13,4, Niva 12,7 → 4,4, Poříčí 17,9 → 11,8,
+  Průsmyk 25,3 → 21,3, Soutok 18,2 → 11,6, Suchdol 29,2 → 5,6 kB; bez meze kusu 52–97 kB);
+  skládání tras v prohlížeči (nový chodec + 400 dotazů `route` a `walkLength`) před 39–103 ms →
+  po 10–21 ms (0,03–0,05 ms na dotaz; dekódování pole a graf v tom); server `walkNetFieldOf` 47–78 ms
+  se sítí chůze v paměti (bez ní + mřížka chodců 220–370 ms – jen se změnou otisku).
+- **Testy:** `last-legs.test.ts` (kódování – dekódování, `legCells`), `network-walk.test.ts`
+  (`networkRoute`), `path-router.test.ts` (dveře → síť → poslední kus kolem plotu, vstup pole,
+  bod mimo okno, krátký pohyb, pochůzka k místům), `scene-routes.test.ts` (walkNet jen se změnou
+  otisku), `village-input.test.ts` (`walkNetKey`).

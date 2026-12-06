@@ -412,6 +412,11 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   ve `village-view-roads.ts`). Pěšiny dne nejsou (building-paths.md – Pravidlo 2) – obtisky
   i pás pod nimi v polích zmizely (6. 12. 2026). Přestavba jen se změnou klíče cest (`fade` je
   v `roadWorksKey`).
+- **Postavy po síti cest** (building-paths.md – pravidlo 7; podrobně village-roads.md – Postavy ve
+  scéně po síti): `VillagePaths` (`path-renderer.ts`) staví chodce `legWalker` (`path-router.ts`)
+  ze `SceneVillage.walkNet` (směry posledních kusů od serveru) a pevných cest jen se změnou otisku
+  sítě, cest, povodně nebo čtverců celků – mimo změnu se nic nepočítá ani nekreslí; trasy se
+  skládají až při dotazu postavy (paměť 4 000 dotazů).
 - **Světlo:** letní slunce a obloha podle 0 A.D., kontrast 1,1. **Stíny od slunce**
   (`sun-shadows.ts`) – stínová mapa 4096 přes celou krajinu se vykreslí jednou (s denní dobou po krocích – Den a noc); vrhají je meshe
   pojmenované `trees-*`, `impostors-*` a `decor-*` (při přejmenování zachovat prefix). Znovu se

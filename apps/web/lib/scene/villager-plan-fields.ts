@@ -369,8 +369,7 @@ export function carriers(ctx: Context, share: SceneLaborShare, fieldId: number):
       x: square.x + ax.x * cu + az.x * cv,
       z: square.z + ax.z * cu + az.z * cv,
     };
-    const homeId = floor ? undefined : home?.id;
-    const path = walkRoute(ctx, door, edge, homeId);
+    const path = walkRoute(ctx, door, edge);
     if (!path) return fallback();
     return shuttle(path, {
       outClip: 'walk',
