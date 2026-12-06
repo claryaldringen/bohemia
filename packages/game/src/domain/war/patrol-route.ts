@@ -68,9 +68,6 @@ export type RouteTolls =
       /** Mince, které ves při odjezdu zaplatí (Σ `tollPaid`). */
       tollCoins: number;
       tollPaid: RouteTollPaid[];
-      /** Dní objížďky na cestě tam a zpět. */
-      detourThere: number;
-      detourBack: number;
       /**
        * Objeté mapy – indexy `routeMaps` (0 = domov) v pořadí cesty, tam a zpět (plán
        * 2026-12-05-travel-tempo – Úloha 1). Pro `TravelLeg.detours` cesty zpět přepočítá volající
@@ -149,8 +146,8 @@ interface MapFees {
  * domovské a cílové mapě se platí vždy – na všechny dohromady nemá-li ves mince, nejede
  * (`PATROL_TOLL_REASON`). Mapu mezi nimi (v pořadí cesty) zaplatí, je-li součet jejích poplatků
  * nejvýš objížďka (`detourDays` × `dayCoins`; při shodě zaplatí jako karavana – `decideAtToll`)
- * a zbývají-li mince, jinak ji objede (`detourDays` na té cestě). Táž hlídka tam i zpět dostane
- * jedno mýto se součtem.
+ * a zbývají-li mince, jinak ji objede (`detourMaps` – přejezd mapy navíc). Táž hlídka tam i zpět
+ * dostane jedno mýto se součtem.
  */
 export function routeTolls(route: RoutePatrols, budget: RouteTollBudget): RouteTolls {
   if (route.met.some((p) => p.verdict.kind === 'blocked')) {
@@ -173,8 +170,6 @@ export function routeTolls(route: RoutePatrols, budget: RouteTollBudget): RouteT
   let left = budget.coins - mustPay;
   const detourCoins = budget.detourDays * budget.dayCoins;
   const paid: MapFees['fees'] = [];
-  let detourThere = 0;
-  let detourBack = 0;
   const detourMaps: { there: number[]; back: number[] } = { there: [], back: [] };
   for (const map of maps) {
     if (atEnd(map)) {
@@ -183,10 +178,8 @@ export function routeTolls(route: RoutePatrols, budget: RouteTollBudget): RouteT
       left -= map.coins;
       paid.push(...map.fees);
     } else if (map.leg === 'there') {
-      detourThere += budget.detourDays;
       detourMaps.there.push(map.mapIndex);
     } else {
-      detourBack += budget.detourDays;
       detourMaps.back.push(map.mapIndex);
     }
   }
@@ -200,8 +193,6 @@ export function routeTolls(route: RoutePatrols, budget: RouteTollBudget): RouteT
     ok: true,
     tollCoins: tollPaid.reduce((sum, t) => sum + t.coins, 0),
     tollPaid,
-    detourThere,
-    detourBack,
     detourMaps,
   };
 }

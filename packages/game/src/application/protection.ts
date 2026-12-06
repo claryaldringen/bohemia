@@ -1,12 +1,12 @@
 import { shipmentDays } from '../domain/vassalage';
 import type { PersonRef } from '../domain/village';
 import { lineCandidates } from '../domain/war';
-import { cellDistance } from '../domain/world/placement';
 import { NEGOTIATION } from '../domain/negotiation';
 import type { HouseRepository } from './houses';
 import { NO_HOUSE } from './negotiate';
 import { houseName } from './negotiation-chronicle';
 import type { NoticeRepository } from './notices';
+import { routeStages } from './nearby';
 import { findPlayerVillage } from './player-villages';
 import type { SettlementRepository } from './settlements';
 import { sendMen, type ShipmentDeps } from './shipments';
@@ -208,7 +208,8 @@ export async function sendGuardsHome(
 
 /**
  * Pán odvolá muže z ochrany vsi `villageId`: chráněná ves je dnes propustí (`guests-leave`) a doma
- * jsou za dny cesty (`away-ends` – 2 dny na políčko). Vrací, kolik mužů se vrací.
+ * jsou za dny cesty tempem výprav (`away-ends` – tytéž dny jako cesta k chráněné vsi,
+ * `shipmentDays`). Vrací, kolik mužů se vrací.
  */
 export async function recallProtection(
   deps: ProtectionDeps,
@@ -233,7 +234,14 @@ export async function recallProtection(
         homeId: village.id,
         personIds: away.map((p) => p.id),
         refId,
-        travelDays: shipmentDays(cellDistance(settlement.worldCell, hostPlace.worldCell)).arrive,
+        travelDays: shipmentDays(
+          await routeStages(deps.shipments, {
+            from: settlement.worldCell,
+            to: hostPlace.worldCell,
+            targetVillageId: input.villageId,
+            home: village.state,
+          }),
+        ).arrive,
         today: input.today,
         refs: {
           leave: `recall:${refId}:${village.id}:${input.today}`,

@@ -8,7 +8,7 @@ import { dispatchShipment, receiveShipment } from '../shipment';
 import { checkBundle } from '../terms';
 import { transportLimit } from '../transport';
 import { villageSpare } from '../spare';
-import { bundle, DAY, receiver, sender } from './shipment-fixtures';
+import { bundle, DAY, receiver, sender, stagesOf } from './shipment-fixtures';
 
 // Mince, zlato a železné hřivny jako makrokomodity (Martin 5. 12. 2026: „přidej tam mince, zlato,
 // i hřivny“). Vzor: wine-commodity.test.ts.
@@ -34,7 +34,7 @@ describe('mince, zlato a hřivny jako makrokomodity', () => {
   });
 
   it('doprava: hřivny jako obilí, mince a zlato jeden nosič (bez váhy)', () => {
-    const land = transportLimit(sender(), DAY, 1);
+    const land = transportLimit(sender(), DAY, stagesOf(1));
     expect(land.ironBarsKg).toBe(land.grainKg);
     expect(land.coins).toBeGreaterThan(0);
     expect(land.goldG).toBeGreaterThan(0);
@@ -67,6 +67,7 @@ describe('mince, zlato a hřivny jako makrokomodity', () => {
     const sent = dispatchShipment(from, DAY, {
       bundle: bundle({ coins: 30, goldG: 10, ironBarsKg: 40 }),
       cells: 1,
+      stages: stagesOf(1),
       firstStep: FIRST,
     });
     if (!sent.ok) throw new Error(sent.reason);
@@ -87,7 +88,12 @@ describe('mince, zlato a hřivny jako makrokomodity', () => {
 
   it('zásilka: co ves nemá nebo po zlomcích se odmítne', () => {
     const send = (s = sender(), b = {}) =>
-      dispatchShipment(s, DAY, { bundle: bundle(b), cells: 1, firstStep: FIRST });
+      dispatchShipment(s, DAY, {
+        bundle: bundle(b),
+        cells: 1,
+        stages: stagesOf(1),
+        firstStep: FIRST,
+      });
     expect(send(undefined, { coins: 1 })).toEqual({ ok: false, reason: 'Ves tolik mincí nemá.' });
     expect(send(undefined, { goldG: 1 })).toEqual({ ok: false, reason: 'Ves tolik zlata nemá.' });
     expect(send(undefined, { ironBarsKg: 1 })).toEqual({
@@ -106,6 +112,7 @@ describe('mince, zlato a hřivny jako makrokomodity', () => {
     const sent = dispatchShipment(sender(), DAY, {
       bundle: bundle({ grainKg: 100 }),
       cells: 1,
+      stages: stagesOf(1),
       firstStep: FIRST,
     });
     if (!sent.ok) throw new Error(sent.reason);

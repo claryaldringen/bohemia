@@ -28,6 +28,7 @@ import {
   type LevyPart,
   type MacroBundle,
   type MacroGoods,
+  type MacroSpare,
 } from '../domain/vassalage';
 import { ABSENT_VASSAL } from '../domain/vassalage/rules-absence';
 import type { VillageState } from '../domain/village';
@@ -46,6 +47,8 @@ import {
   type ShipmentDeps,
 } from './shipments';
 import type { Vassalage, VassalageRepository } from './vassalages';
+import { routeStages } from './nearby';
+import { isIsolated } from './settlements';
 
 // Roční Odvody (vassalage.md – Roční dialog 1. 11.): každý herní rok 1. 11. se vazalovi s domluvenou
 // dávkou otevře dialog; neodpoví-li, dialog počká a další 1. 11. o rok naroste (druhý nevznikne),
@@ -287,11 +290,20 @@ async function openRepayDialogs(deps: AnnualLevyDeps, dayOf: PlayerDayOf): Promi
   return opened;
 }
 
-/** Ves rodu pro Odvody: id, jméno a mapa (sídlo) – jen vsi, které rod drží. */
+/** Ves rodu pro Odvody: id, jméno, mapa (sídlo) a místní mřížka odříznutého rodu. */
+interface LevyVillage {
+  id: string;
+  name: string;
+  cell: { x: number; y: number };
+  isolated: boolean;
+  state: unknown;
+}
+
+/** Vsi rodu pro Odvody – jen vsi, které rod drží. */
 async function houseVillages(
   deps: Pick<ShipmentDeps, 'settlements' | 'villages'>,
   playerId: string,
-): Promise<{ id: string; name: string; cell: { x: number; y: number }; state: unknown }[]> {
+): Promise<LevyVillage[]> {
   const out = [];
   for (const settlement of await deps.settlements.listActive(playerId)) {
     for (const village of await deps.villages.listBySettlement(settlement.id)) {
@@ -299,6 +311,7 @@ async function houseVillages(
         id: village.id,
         name: village.name,
         cell: settlement.worldCell ?? { x: 0, y: 0 },
+        isolated: isIsolated(settlement),
         state: village.state,
       });
     }
@@ -411,21 +424,13 @@ async function dialogViews(
     const targetId = targetOf(v, lord?.lord?.villageId);
     const targetCell = targetId ? await cellOfVillage(deps.shipments, targetId) : null;
     const agreed = scaleBundle(v.terms.tribute, dialog.years);
-    const spares = own.map((village) => ({
-      id: village.id,
-      prices: pricesOf(village.state),
-      spare: houseSpare(
-        [
-          {
-            state: village.state as never,
-            cell: village.cell,
-            river: shipmentRiver(deps.shipments, village.cell, targetCell ?? village.cell),
-          },
-        ],
-        targetCell ?? village.cell,
-        noMacroGoods(),
-      ),
-    }));
+    const spares = await Promise.all(
+      own.map(async (village) => ({
+        id: village.id,
+        prices: pricesOf(village.state),
+        spare: await levySpare(deps.shipments, village, targetId, targetCell),
+      })),
+    );
     const split = coinFirstSplit(agreed, spares, splitOf);
     const view: LevyDialogView = {
       dialogId: dialog.id,
@@ -544,21 +549,13 @@ async function repayView(
   const creditor = await deps.houses.byId(loan.creditorHouseId);
   const targetCell = await cellOfVillage(deps.shipments, loan.creditorVillageId);
   const agreed = bundleOfGoods(repayAgreed(loan, dialog.year));
-  const spares = own.map((village) => ({
-    id: village.id,
-    prices: pricesOf(village.state),
-    spare: houseSpare(
-      [
-        {
-          state: village.state as never,
-          cell: village.cell,
-          river: shipmentRiver(deps.shipments, village.cell, targetCell ?? village.cell),
-        },
-      ],
-      targetCell ?? village.cell,
-      noMacroGoods(),
-    ),
-  }));
+  const spares = await Promise.all(
+    own.map(async (village) => ({
+      id: village.id,
+      prices: pricesOf(village.state),
+      spare: await levySpare(deps.shipments, village, loan.creditorVillageId, targetCell),
+    })),
+  );
   const split = coinFirstSplit(agreed, spares, splitOf);
   return {
     dialogId: dialog.id,
@@ -638,20 +635,12 @@ async function tradeView(
   const body = tradeBodyOf(dialog);
   const partner = await deps.houses.byId(body.toHouseId);
   const targetCell = await cellOfVillage(deps.shipments, body.toVillageId);
-  const spares = own.map((village) => ({
-    id: village.id,
-    spare: houseSpare(
-      [
-        {
-          state: village.state as never,
-          cell: village.cell,
-          river: shipmentRiver(deps.shipments, village.cell, targetCell ?? village.cell),
-        },
-      ],
-      targetCell ?? village.cell,
-      noMacroGoods(),
-    ),
-  }));
+  const spares = await Promise.all(
+    own.map(async (village) => ({
+      id: village.id,
+      spare: await levySpare(deps.shipments, village, body.toVillageId, targetCell),
+    })),
+  );
   const split = splitOf(body.goods, spares);
   return {
     dialogId: dialog.id,
@@ -673,6 +662,31 @@ async function tradeView(
 /** Zboží bez lidí a roboty jako svazek. */
 function bundleOfGoods(goods: MacroGoods): MacroBundle {
   return { ...goods, people: { families: 0, men: 0, women: 0 }, laborDays: 0 };
+}
+
+/**
+ * Výhled jedné vsi rodu k cílové vsi `targetId` na mapě `targetCell` (bez mapy cíle – vlastní mapa):
+ * přebytek v mezi dopravy po úsecích cesty tempem výprav (`routeStages` – travel.md, Pravidla 1;
+ * odříznutý rod typické mapy) a po řece (`shipmentRiver`).
+ */
+async function levySpare(
+  deps: ShipmentDeps,
+  village: LevyVillage,
+  targetId: string | null,
+  targetCell: { x: number; y: number } | null,
+): Promise<MacroSpare> {
+  const to = targetCell ?? village.cell;
+  const state = village.state as VillageState;
+  const stages = await routeStages(village.isolated ? {} : deps, {
+    from: village.cell,
+    to,
+    ...(targetId !== null && targetCell ? { targetVillageId: targetId } : {}),
+    home: state,
+  });
+  return houseSpare(
+    [{ state, stages, river: shipmentRiver(deps, village.cell, to) }],
+    noMacroGoods(),
+  );
 }
 
 async function cellOfVillage(

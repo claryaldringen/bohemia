@@ -19,9 +19,11 @@ import {
   isVillageTravelling,
   type VillageState,
 } from '../domain/village';
-import { cellDistance } from '../domain/world/placement';
+import { homeTravelStages } from '../domain/village/trade/travel-stages';
+import { travelLegDays } from '../domain/world/travel-tempo';
+import { crossingsOfRoutes } from './nearby';
 import { playerDays, type PlayerDayOf, type PlayerTimeDeps } from './player-time';
-import type { SettlementRepository, WorldCell } from './settlements';
+import { isIsolated, type SettlementRepository, type WorldCell } from './settlements';
 import { sendShipment, settlementCell, type ShipmentDeps } from './shipments';
 import type { VillageRecord, VillageRepository } from './villages';
 
@@ -167,6 +169,8 @@ async function ownerRound(
   if (donors.length === 0) return;
 
   const cells = new Map(settlements.map((s) => [s.id, settlementCell(s)]));
+  // fakta map cesty (travel.md – Pravidla 1); místní mřížka odříznutého rodu – typické mapy
+  const mapDeps = settlements.some(isIsolated) ? {} : deps.shipments;
   const domain = new Map<string, DomainVillage>();
   for (const stamp of [...stamps].sort((a, b) => byId(a.id, b.id))) {
     const record = await deps.loadVillage(stamp.id, today);
@@ -182,7 +186,7 @@ async function ownerRound(
       deps.attempts?.set(donorId, today);
       continue;
     }
-    const recipients: { villageId: string; needKg: number; cells: number }[] = [];
+    const recipients: { villageId: string; needKg: number; cell: WorldCell }[] = [];
     for (const id of order) {
       const village = domain.get(id)!;
       if (id === donorId || !canReceive(village.record.state)) continue;
@@ -190,14 +194,18 @@ async function ownerRound(
       const needKg =
         village.needKg - (await domainFoodOnTheWay(deps, id, village.record.state.lastDay));
       if (needKg < DOMAIN_FOOD.minNeedKg) continue;
-      recipients.push({ villageId: id, needKg, cells: cellDistance(donor.cell, village.cell) });
+      recipients.push({ villageId: id, needKg, cell: village.cell });
     }
     const deliveries =
       recipients.length === 0
         ? []
         : allocateDomainFood(
-            carriedOffer(donor.record.state, today, Math.max(...recipients.map((r) => r.cells))),
-            recipients,
+            carriedOffer(
+              donor.record.state,
+              today,
+              await longestStages(mapDeps, donor.record.state, donor.cell, recipients),
+            ),
+            recipients.map(({ villageId, needKg }) => ({ villageId, needKg })),
             HEAD_KG,
           );
     // provádí se uložený plán – po souběhu nebo pádu ten, který se zapsal první
@@ -240,12 +248,40 @@ async function domainFoodOnTheWay(
 }
 
 /**
- * Nabídka dárce v mezi dopravy k nejvzdálenějšímu příjemci (`transportLimit` – obilí a každý druh
- * dobytka zvlášť, návrh Clauda jako výhled dávek) a obilí jen ze zásob (snopy se nevezou).
+ * Úseky cesty dárce `state` (na mapě `from`) k příjemci, ke kterému je nejdéle (`travelLegDays`;
+ * při shodě první) – jedním dotazem na fakta map (`crossingsOfRoutes`).
  */
-function carriedOffer(state: VillageState, today: number, cells: number): DomainOffer {
+async function longestStages(
+  deps: Parameters<typeof crossingsOfRoutes>[0],
+  state: VillageState,
+  from: WorldCell,
+  recipients: readonly { villageId: string; cell: WorldCell }[],
+): Promise<number[]> {
+  const crossings = await crossingsOfRoutes(
+    deps,
+    recipients.map((r) => ({ from, to: r.cell, targetVillageId: r.villageId })),
+  );
+  let longest: number[] = [];
+  let longestDays = -1;
+  for (const c of crossings) {
+    const stages = homeTravelStages(state, c);
+    const days = travelLegDays({ stages });
+    if (days > longestDays) {
+      longest = stages;
+      longestDays = days;
+    }
+  }
+  return longest;
+}
+
+/**
+ * Nabídka dárce v mezi dopravy k nejvzdálenějšímu příjemci (`transportLimit` po úsecích cesty
+ * `stages` – obilí a každý druh dobytka zvlášť, návrh Clauda jako výhled dávek) a obilí jen ze
+ * zásob (snopy se nevezou).
+ */
+function carriedOffer(state: VillageState, today: number, stages: readonly number[]): DomainOffer {
   const offer = domainOffer(state, today);
-  const limit = transportLimit(state, today, cells);
+  const limit = transportLimit(state, today, stages);
   const cattle = { ...offer.cattle };
   for (const good of CATTLE_GOODS) cattle[good] = Math.min(cattle[good], limit.cattle[good]);
   return {

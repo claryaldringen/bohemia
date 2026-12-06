@@ -3,7 +3,7 @@ import { applyInboxDay, type VillageEvent } from '../../village/core/inbox';
 import { advanceVillage } from '../../village/core/simulate';
 import type { Person, VillageState } from '../../village/types';
 import { dispatchShipment, receiveShipment, shipmentDays } from '../shipment';
-import { DAY, bundle, receiver, sender, stock } from './shipment-fixtures';
+import { DAY, bundle, receiver, sender, stock, stagesOf } from './shipment-fixtures';
 
 // Zásilky mezi vsemi (vassalage.md – Doprava a cílová ves): bilance zboží, příjezd, lidé s novými id.
 
@@ -21,7 +21,13 @@ describe('zásilka (dispatchShipment, receiveShipment)', () => {
     const from = sender();
     const to = receiver();
     const b = bundle({ grainKg: 500, cattle: { cows: 2, youngOxen: 0, trainedOxen: 0 } });
-    const sent = dispatchShipment(from, DAY, { bundle: b, cells: 3, firstStep: 'E', domain: true });
+    const sent = dispatchShipment(from, DAY, {
+      bundle: b,
+      cells: 3,
+      stages: stagesOf(3),
+      firstStep: 'E',
+      domain: true,
+    });
     if (!sent.ok) throw new Error(sent.reason);
     expect(sent.body.domain).toBe(true);
     expect(stock(from).cows! - stock(sent.state).cows!).toBe(2);
@@ -37,7 +43,12 @@ describe('zásilka (dispatchShipment, receiveShipment)', () => {
 
   it('obyčejná zásilka: dobytek do stáda, domainFoodDay nevznikne, tělo bez domain', () => {
     const b = bundle({ cattle: { cows: 2, youngOxen: 0, trainedOxen: 0 } });
-    const sent = dispatchShipment(sender(), DAY, { bundle: b, cells: 3, firstStep: 'E' });
+    const sent = dispatchShipment(sender(), DAY, {
+      bundle: b,
+      cells: 3,
+      stages: stagesOf(3),
+      firstStep: 'E',
+    });
     if (!sent.ok) throw new Error(sent.reason);
     expect(sent.body.domain).toBeUndefined();
     const received = structuredClone(receiver());
@@ -52,7 +63,12 @@ describe('zásilka (dispatchShipment, receiveShipment)', () => {
     const from = sender();
     const to = receiver();
     const before = [stock(from), stock(to)];
-    const sent = dispatchShipment(from, DAY, { bundle: FULL, cells: 3, firstStep: 'E' });
+    const sent = dispatchShipment(from, DAY, {
+      bundle: FULL,
+      cells: 1,
+      stages: stagesOf(1),
+      firstStep: 'E',
+    });
     expect(sent.ok ? '' : sent.reason).toBe('');
     if (!sent.ok) return;
     const received = structuredClone(to);
@@ -75,7 +91,12 @@ describe('zásilka (dispatchShipment, receiveShipment)', () => {
   it('lidé dorazí tytéž: pohlaví, den narození a rodinné vazby, jen s novými id', () => {
     const from = sender();
     const to = receiver();
-    const sent = dispatchShipment(from, DAY, { bundle: FULL, cells: 3, firstStep: 'E' });
+    const sent = dispatchShipment(from, DAY, {
+      bundle: FULL,
+      cells: 1,
+      stages: stagesOf(1),
+      firstStep: 'E',
+    });
     if (!sent.ok) throw new Error('čekalo se odeslání');
     const left = from.people.filter((p) => !sent.state.people.some((q) => q.id === p.id));
     expect(left).toHaveLength(6);
@@ -115,24 +136,34 @@ describe('zásilka (dispatchShipment, receiveShipment)', () => {
     const result = dispatchShipment(from, DAY, {
       bundle: bundle({ grainKg: 1_200 }),
       cells: 3,
+      stages: stagesOf(3),
       firstStep: 'E',
     });
     expect(result).toEqual({ ok: false, reason: 'Obilí je víc, než ves unese.' });
     expect(from).toEqual(copy);
   });
 
-  it('příjezd za 2 × vzdálenost dní, nosiči se vrátí za 4 ×', () => {
-    expect(shipmentDays(3)).toEqual({ arrive: 6, roundTrip: 12 });
+  it('zásilka k sousedovi dojde za dny tempa výprav', () =>
+    expect(shipmentDays([2582, 2582])).toEqual({ arrive: 6, roundTrip: 12 }));
+
+  it('zásilka uvnitř mapy – polovina přejezdu', () =>
+    expect(shipmentDays([2582])).toEqual({ arrive: 3, roundTrip: 6 }));
+
+  it('příjezd za dny úseků, nosiči se vrátí za dvakrát tolik – noha tam a zpět, homeMilli', () => {
+    // domov 2 600, tři mapy mezi, cíl 2 584 – 20,685 dne → 21 dní (travel.md – Pravidla 1)
+    const stages = [2_600, 5_167, 5_167, 5_167, 2_584];
     const sent = dispatchShipment(sender(), DAY, {
       bundle: bundle({ grainKg: 100 }),
       cells: 4,
+      stages,
       firstStep: 'N',
     });
     if (!sent.ok) throw new Error('čekalo se odeslání');
-    expect(sent.arrivesDay).toBe(DAY + 8);
+    expect(sent.arrivesDay).toBe(DAY + 21);
+    expect(sent.legs).toEqual({ there: { stages }, back: { stages: [...stages].reverse() } });
     const e = sent.state.trade!.expeditions[0]!;
-    expect(e).toMatchObject({ kind: 'shipment', days: 16, direction: 'N' });
-    expect(e.cost).toBe(e.porters * 16);
+    expect(e).toMatchObject({ kind: 'shipment', days: 42, direction: 'N', homeMilli: 2_600 });
+    expect(e.cost).toBe(e.porters * 42);
     expect(e.give).toEqual({ grain: 100 });
   });
 
@@ -142,6 +173,7 @@ describe('zásilka (dispatchShipment, receiveShipment)', () => {
     const sent = dispatchShipment(from, DAY, {
       bundle: bundle({ grainKg: 100 }),
       cells: 4,
+      stages: stagesOf(4),
       firstStep: 'N',
     });
     if (!sent.ok) throw new Error('čekalo se odeslání');
@@ -156,24 +188,32 @@ describe('zásilka (dispatchShipment, receiveShipment)', () => {
     const grain = dispatchShipment(from, DAY, {
       bundle: bundle({ grainKg: 9e9 }),
       cells: 1,
+      stages: stagesOf(1),
       firstStep: 'E',
     });
     expect(grain).toEqual({ ok: false, reason: 'Ves tolik obilí nemá.' });
     const horses = dispatchShipment(from, DAY, {
       bundle: bundle({ horses: 9 }),
       cells: 1,
+      stages: stagesOf(1),
       firstStep: 'E',
     });
     expect(horses.ok).toBe(false);
     const people = dispatchShipment(from, DAY, {
       bundle: bundle({ people: { families: 9, men: 0, women: 0 } }),
       cells: 1,
+      stages: stagesOf(1),
       firstStep: 'E',
     });
     expect(people.ok).toBe(false);
-    expect(dispatchShipment(from, DAY, { bundle: bundle({}), cells: 1, firstStep: 'E' }).ok).toBe(
-      false,
-    );
+    expect(
+      dispatchShipment(from, DAY, {
+        bundle: bundle({}),
+        cells: 1,
+        stages: stagesOf(1),
+        firstStep: 'E',
+      }).ok,
+    ).toBe(false);
     expect(from).toEqual(copy);
   });
 
@@ -181,6 +221,7 @@ describe('zásilka (dispatchShipment, receiveShipment)', () => {
     const sent = dispatchShipment(sender(), DAY, {
       bundle: bundle({ grainKg: 300, logs: 4, cattle: { cows: 1, youngOxen: 0, trainedOxen: 0 } }),
       cells: 1,
+      stages: stagesOf(1),
       firstStep: 'E',
     });
     if (!sent.ok) throw new Error('čekalo se odeslání');
@@ -210,6 +251,7 @@ describe('zásilka (dispatchShipment, receiveShipment)', () => {
     const sent = dispatchShipment(sender(), DAY, {
       bundle: bundle({ grainKg: 50 }),
       cells: 1,
+      stages: stagesOf(1),
       firstStep: 'E',
     });
     if (!sent.ok) throw new Error('čekalo se odeslání');

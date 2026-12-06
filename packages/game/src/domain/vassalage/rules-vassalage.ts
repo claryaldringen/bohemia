@@ -1,6 +1,5 @@
 import { CARTS } from '../village/rules/rules-crafts';
 import { TRADE, TRADE_GOOD_VALUES } from '../village/rules/rules-trade';
-import { WORLD } from '../world/rules-world';
 
 /**
  * Čísla pravidel vazalství – docs/design/vassalage.md, Čísla (návrh Clauda, kde není uvedeno
@@ -27,12 +26,11 @@ export const VASSALAGE = {
   reserveYears: 2,
   /** Měsíc, ve kterém ves dávky veze – volná práce, vozy a voly v listopadu (Dávky – Výhled). */
   transportMonth: 11,
-  /** Cesta dávky, lidí, služby a pomoci: herní dny na políčko vzdálenosti (Doprava a cílová ves). */
-  travelDaysPerCell: WORLD.travelDaysPerCell,
   /**
    * Doprava (Doprava a cílová ves): nosič 25 kg, kláda 100 kg = dva nosiči, vůz 400 / 800 kg
    * s voly a vozkou, honák na 10 kusů dobytka – koně na ohlávce po 4 (horses.md – Nákup a prodej,
-   * jako v obchodě). Uvnitř políčka (vzdálenost 0) trvá cesta tam a zpět jako nejkratší k sousedovi.
+   * jako v obchodě). Dny cesty dávky, lidí, služby a pomoci jdou tempem výprav (`TRAVEL` –
+   * travel.md, Pravidla 1; `shipmentDays`).
    */
   transport: {
     porterKg: TRADE.porterKg,
@@ -47,7 +45,6 @@ export const VASSALAGE = {
     horsesPerDrover: TRADE.horsesPerDrover,
     cartKg: CARTS.loadKg,
     cartCrew: CARTS.tradeCrew,
-    sameCellTripDays: TRADE.tripDays.min,
   },
   /**
    * Robota (Lidé a robota): dospělí od 16 let (Martin), ne muži rodu; jeden člověk odpracuje

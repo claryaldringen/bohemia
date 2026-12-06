@@ -5,8 +5,9 @@ import { FLOOD } from '../../village/rules/rules-disasters';
 import type { VillageState } from '../../village/types';
 import type { RouteFord } from '../../world/route-floods';
 import type { RiverPath } from '../../world/skeleton';
+import { travelLegDays } from '../../world/travel-tempo';
 import { dispatchShipment } from '../shipment';
-import { bundle, DAY, sender } from './shipment-fixtures';
+import { bundle, DAY, sender, stagesOf } from './shipment-fixtures';
 
 // Zásilka přes mapu s řekou za povodně (plán mostů, mýta a karavan – Úloha 18; Martin 4. 12. 2026
 // – výprava na trh „(i zásilka)“ u zatopené řeky počká, až voda opadne).
@@ -18,8 +19,12 @@ const WEATHER = Array.from({ length: 100 }, (_, i) => i + 1).find(
 )!;
 const flood = yearWeather(WEATHER, YEAR).flood!;
 const FLOOD_DAY = dayIndexOf({ year: YEAR, month: flood.month, day: flood.day });
-/** Odeslání den před povodní: 3 mapy po 2 dnech, brod 1. mapy v den povodně. */
-const SENT = FLOOD_DAY - 1;
+/**
+ * Zásilka přes 3 typické mapy (`stagesOf(3)`): brod 1. mapy (uprostřed jejího úseku) v den povodně
+ * (travel.md – Pravidla 1; `legFloodWaits`).
+ */
+const STAGES = stagesOf(3);
+const SENT = FLOOD_DAY - Math.floor((STAGES[0]! + STAGES[1]! / 2) / 1000);
 const FORD: RouteFord[] = [{ step: 1, weatherSeed: WEATHER }];
 
 /** Odesílatel s hotovým molem a dvěma čluny. */
@@ -37,21 +42,32 @@ const down = (cells: number): RiverPath => ({ direction: 'down', cells });
 
 describe('dispatchShipment u zatopeného brodu', () => {
   it('po zemi počká, až voda opadne: dojde později a nosiči se vrátí později', () => {
-    const input = { bundle: bundle({ grainKg: 600 }), cells: 3, firstStep: 'E' as const };
+    const input = {
+      bundle: bundle({ grainKg: 600 }),
+      cells: 3,
+      stages: STAGES,
+      firstStep: 'E' as const,
+    };
     const dry = dispatchShipment(sender(), SENT, input);
     const wet = dispatchShipment(sender(), SENT, { ...input, fords: FORD });
     if (!dry.ok || !wet.ok) throw new Error('zásilka měla jít');
-    expect(dry.arrivesDay).toBe(SENT + 6);
-    expect(wet.arrivesDay).toBe(SENT + 6 + FLOOD.standDays);
+    expect(dry.arrivesDay).toBe(SENT + travelLegDays({ stages: STAGES }));
+    expect(wet.arrivesDay).toBe(dry.arrivesDay + FLOOD.standDays);
     const days = (s: VillageState): number => s.trade!.expeditions.at(-1)!.days;
     expect(days(wet.state)).toBe(days(dry.state) + FLOOD.standDays);
     expect(wet.body).toEqual(dry.body);
   });
 
   it('bez povodně, bez brodu a člunem po řece beze změny', () => {
-    const input = { bundle: bundle({ grainKg: 600 }), cells: 3, firstStep: 'E' as const };
-    const later = dispatchShipment(sender(), SENT + 10, input);
-    expect(dispatchShipment(sender(), SENT + 10, { ...input, fords: FORD })).toEqual(later);
+    const input = {
+      bundle: bundle({ grainKg: 600 }),
+      cells: 3,
+      stages: STAGES,
+      firstStep: 'E' as const,
+    };
+    const after = SENT + FLOOD.standDays + 10;
+    const later = dispatchShipment(sender(), after, input);
+    expect(dispatchShipment(sender(), after, { ...input, fords: FORD })).toEqual(later);
     expect(dispatchShipment(sender(), SENT, { ...input, fords: [] })).toEqual(
       dispatchShipment(sender(), SENT, input),
     );

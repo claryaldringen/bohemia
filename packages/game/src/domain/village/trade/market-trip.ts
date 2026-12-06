@@ -600,17 +600,17 @@ export function checkMarketTrip(order: MarketOrder, input: MarketTripCheck): Mar
   };
 }
 
-/** Celé dny přejezdů `maps` objetých map (člun – `checkMarketTrip`); bez objížďky 0. */
-function detourDays(maps: number): number {
+/** Celé dny přejezdů `maps` objetých map (člun – `checkMarketTrip`, zásilka); bez objížďky 0. */
+export function detourDays(maps: number): number {
   return maps > 0 ? Math.ceil((maps * TRAVEL_MAP_MILLI_DAYS) / 1000 - EPSILON) : 0;
 }
 
 /**
- * Noha cesty po zemi (`checkMarketTrip`): úseky `stages` v pořadí cesty, objížďky `detours`
+ * Noha cesty po zemi (`checkMarketTrip`, zásilka – `dispatchShipment`): úseky `stages` v pořadí cesty, objížďky `detours`
  * (indexy úseků) a čekání u zatopených brodů `fords` od dne `startDay` (`legFloodWaits`; `back` –
  * cesta zpět). Prázdné objížďky a čekání v noze nejsou.
  */
-function tripLeg(
+export function tripLeg(
   stages: readonly number[],
   detours: readonly number[],
   fords: readonly RouteFord[] | undefined,

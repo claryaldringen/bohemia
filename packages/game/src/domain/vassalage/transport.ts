@@ -3,10 +3,10 @@ import { tradeCarts } from '../village/crafts/carts';
 import { BOATS } from '../village/rules/rules-boats';
 import { tradeHomeBoats } from '../village/trade/market-trip';
 import type { RiverPath } from '../world/skeleton';
+import { travelLegDays } from '../world/travel-tempo';
 import { yearlyCommonLabor } from '../village/buildings/dwellings';
 import type { TradePeople, VillageState } from '../village/types';
-import type { GridCell } from '../village/people/world-grid';
-import { cellDistance } from '../world/placement';
+import { boatLegDays } from '../village/trade/travel-stages';
 import {
   addMacro,
   macroGoodsOf,
@@ -16,7 +16,6 @@ import {
   type MacroGoods,
   type MacroSpare,
 } from './macro';
-import { TEAM_TRAVEL } from '../village/rules/rules-roads';
 import { coinsOf, goldOf, ironBarsOf, wineOf } from './macro';
 import { VASSALAGE } from './rules-vassalage';
 import { villageSpare } from './spare';
@@ -30,31 +29,30 @@ import { villageSpare } from './spare';
 const EPSILON = 1e-9;
 
 /**
- * Dny cesty tam a zpět na `cells` políček: VASSALAGE.travelDaysPerCell na políčko každým směrem;
- * uvnitř políčka (0) jako nejkratší cesta k sousedovi.
+ * Dny cesty tam a zpět po úsecích `stages` (travel.md – Pravidla 1; plán 2026-12-05-travel-tempo
+ * – Úloha 4): dvakrát dny jedné cesty tempem výprav (`travelLegDays`); uvnitř mapy jeden úsek –
+ * polovina jejího přejezdu.
  */
-function roundTripDays(cells: number): number {
-  return cells > 0 ? 2 * cells * VASSALAGE.travelDaysPerCell : VASSALAGE.transport.sameCellTripDays;
+function roundTripDays(stages: readonly number[]): number {
+  return 2 * travelLegDays({ stages });
 }
 
 /**
- * Dny cesty zásilky člunem po řece `river` (boats.md – Vozí všechno, co vůz; návrh Clauda): cesta
- * pěšky 2 dny na políčko (`VASSALAGE.travelDaysPerCell`) přepočtená rychlostí člunu ve směru jízdy
- * (`BOATS.downMps` po proudu, `BOATS.upMps` proti), na celé dny nahoru; `arrive` aspoň den. null –
- * člun se nevyplatí: dorazil by později než nosiči, nebo by se vrátil později než nosiči pěšky.
+ * Dny cesty zásilky člunem po řece `river` (boats.md – Vozí všechno, co vůz; návrh Clauda): dny
+ * člunem ve směru jízdy (`boatLegDays` – `BOATS.downMps` po proudu, `BOATS.upMps` proti; tytéž
+ * jako výprava na trh) proti dnům po zemi z úseků `stages`. null – člun se nevyplatí: dorazil by
+ * později než nosiči, nebo by se vrátil později než nosiči pěšky; uvnitř mapy člun nejede.
  */
 export function boatShipmentDays(
-  cells: number,
+  stages: readonly number[],
   river: RiverPath,
 ): { arrive: number; roundTrip: number } | null {
-  if (!(cells > 0) || !(river.cells > 0)) return null;
-  const walkDays = river.cells * VASSALAGE.travelDaysPerCell;
-  const leg = (mps: number): number => Math.ceil((walkDays * TEAM_TRAVEL.speedMps) / mps - EPSILON);
-  const down = leg(BOATS.downMps);
-  const up = leg(BOATS.upMps);
-  const there = Math.max(1, river.direction === 'down' ? down : up);
+  if (stages.length < 2 || !(river.cells > 0)) return null;
+  const down = boatLegDays(river.cells, BOATS.downMps);
+  const up = boatLegDays(river.cells, BOATS.upMps);
+  const there = river.direction === 'down' ? down : up;
   const back = river.direction === 'down' ? up : down;
-  const land = roundTripDays(cells);
+  const land = roundTripDays(stages);
   if (there > land / 2 + EPSILON || there + back > land + EPSILON) return null;
   return { arrive: there, roundTrip: there + back };
 }
@@ -73,7 +71,7 @@ export function boatsFor(kg: number): number {
 }
 
 /**
- * Nejvíc, co ves doveze na `cells` políček člunem po řece `river` jednou cestou (boats.md – Vozí
+ * Nejvíc, co ves doveze po úsecích `stages` člunem po řece `river` jednou cestou (boats.md – Vozí
  * všechno, co vůz): člunů doma (`tradeHomeBoats` – molo v provozu) nejvýš tolik, na kolik stačí
  * práce vsi (veslař na člun po dobu cesty tam a zpět). Dobytek, koně a lidé člunem nejdou (nuly).
  * Bez řeky, bez člunů nebo s cestou, kterou by člun neušetřil (`boatShipmentDays`), nuly.
@@ -81,12 +79,12 @@ export function boatsFor(kg: number): number {
 export function boatTransportLimit(
   state: VillageState,
   day: number,
-  cells: number,
+  stages: readonly number[],
   river: RiverPath | null | undefined,
 ): MacroGoods {
   const none = { ...noMacroGoods() };
   if (!river) return none;
-  const days = boatShipmentDays(cells, river);
+  const days = boatShipmentDays(stages, river);
   const homeBoats = tradeHomeBoats(state).length;
   if (!days || homeBoats === 0) return none;
   const monthDays = monthLength(dateOfDayIndex(day).year, VASSALAGE.transportMonth);
@@ -128,8 +126,9 @@ function maxLimit(a: MacroGoods, b: MacroGoods): MacroGoods {
 }
 
 /**
- * Nejvíc, co ves v den `day` doveze na `cells` políček (vassalage.md – Doprava a cílová ves):
- * práce = společná práce vsi (`yearlyCommonLabor`, roční průměr na den) × dny listopadu. Napřed
+ * Nejvíc, co ves v den `day` doveze po úsecích cesty `stages` (vassalage.md – Doprava a cílová ves;
+ * dny tam a zpět tempem výprav – `roundTripDays`): práce = společná práce vsi
+ * (`yearlyCommonLabor`, roční průměr na den) × dny listopadu. Napřed
  * vozy, které mohou na cestu i s voly (`tradeCarts` – čtyřkoláky napřed), každý tolikrát, kolikrát
  * se za listopad otočí (aspoň jednou), dokud na vozky (VASSALAGE.transport.cartCrew na vůz) stačí
  * práce; zbytek práce nese po 25 kg (kláda 100 kg = dva nosiči). Dobytek a koně žene honák
@@ -140,17 +139,21 @@ function maxLimit(a: MacroGoods, b: MacroGoods): MacroGoods {
 export function transportLimit(
   state: VillageState,
   day: number,
-  cells: number,
+  stages: readonly number[],
   river?: RiverPath | null,
 ): MacroGoods {
-  const land = landTransportLimit(state, day, cells);
-  return river ? maxLimit(land, boatTransportLimit(state, day, cells, river)) : land;
+  const land = landTransportLimit(state, day, stages);
+  return river ? maxLimit(land, boatTransportLimit(state, day, stages, river)) : land;
 }
 
 /** Mez dopravy po zemi (vozy a nosiči) – `transportLimit` bez řeky. */
-export function landTransportLimit(state: VillageState, day: number, cells: number): MacroGoods {
+export function landTransportLimit(
+  state: VillageState,
+  day: number,
+  stages: readonly number[],
+): MacroGoods {
   const t = VASSALAGE.transport;
-  const tripDays = roundTripDays(cells);
+  const tripDays = roundTripDays(stages);
   const monthDays = monthLength(dateOfDayIndex(day).year, VASSALAGE.transportMonth);
   const labor = Math.max(0, yearlyCommonLabor(state)) * monthDays;
   const cartTrips = Math.max(1, Math.floor(monthDays / tripDays + EPSILON));
@@ -187,10 +190,13 @@ export function landTransportLimit(state: VillageState, day: number, cells: numb
   };
 }
 
-/** Ves rodu pro výhled: stav, políčko mřížky světa a den (bez něj poslední odsimulovaný). */
+/**
+ * Ves rodu pro výhled: stav, úseky cesty do cílové vsi (`routeStages` – travel.md, Pravidla 1)
+ * a den (bez něj poslední odsimulovaný).
+ */
 export interface HouseVillage {
   state: VillageState;
-  cell: GridCell;
+  stages: readonly number[];
   day?: number;
   /** Řeka kostry k cílové vsi (`riverBetween`) – ves s molem a čluny doveze po ní víc. */
   river?: RiverPath | null;
@@ -200,15 +206,14 @@ export interface HouseVillage {
 export type MacroCommitments = MacroGoods & Partial<Pick<MacroSpare, 'people' | 'laborDays'>>;
 
 /**
- * Výhled rodu do cílové vsi na `targetCell` (vassalage.md – Výhled; součet vsí): u každé vsi menší
- * z přebytku (`villageSpare`) a z dopravy (`transportLimit` podle vzdálenosti `cellDistance`),
+ * Výhled rodu do cílové vsi (vassalage.md – Výhled; součet vsí): u každé vsi menší z přebytku
+ * (`villageSpare`) a z dopravy (`transportLimit` po úsecích její cesty `HouseVillage.stages`),
  * sečtené přes vsi, bez závazků `commitments` (Víc pánů – návrh Clauda: závazky berou přebytek
  * i dopravu, proto se odečtou až od dovezitelného). Lidé a robota bez dopravy, také bez závazků.
  * Vymřelé a opuštěné vsi nic nedají. Vstupní stavy nemění.
  */
 export function houseSpare(
   villages: readonly HouseVillage[],
-  targetCell: GridCell,
   commitments: MacroCommitments,
 ): MacroSpare {
   let goods = noMacroGoods();
@@ -218,7 +223,7 @@ export function houseSpare(
     if (v.state.extinctDay !== undefined || v.state.abandonedDay !== undefined) continue;
     const day = v.day ?? v.state.lastDay;
     const spare = villageSpare(v.state, day);
-    const carry = transportLimit(v.state, day, cellDistance(v.cell, targetCell), v.river);
+    const carry = transportLimit(v.state, day, v.stages, v.river);
     goods = addMacro(goods, minMacro(macroGoodsOf(spare), carry));
     people.families += spare.people.families;
     people.men += spare.people.men;

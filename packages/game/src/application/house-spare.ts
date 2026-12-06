@@ -5,6 +5,7 @@ import { houseSpare } from '../domain/vassalage/transport';
 import type { HouseRepository } from './houses';
 import type { SettlementRepository } from './settlements';
 import type { VassalageRepository } from './vassalages';
+import { routeStages, type RouteMapDeps } from './nearby';
 import { shipmentRiver } from './shipments';
 import type { VillageRepository } from './villages';
 import type { WorldDirectory } from './world-directory';
@@ -12,7 +13,8 @@ import type { WorldDirectory } from './world-directory';
 // Výhled „kolik můžu postrádat“ pro formulář podmínek (vassalage.md – Výhled): počítá se jen na
 // vyžádání (načítá stavy všech vsí rodu), ne v každém pohledu na panel.
 
-export interface HouseSpareDeps {
+/** `caravans` – fakta map cesty do cílové vsi (`routeStages`); chybí – typické mapy. */
+export interface HouseSpareDeps extends RouteMapDeps {
   houses: Pick<HouseRepository, 'activeOf' | 'byId'>;
   settlements: Pick<SettlementRepository, 'listActive'>;
   villages: Pick<VillageRepository, 'listBySettlement' | 'find'>;
@@ -42,8 +44,9 @@ export async function houseSpareOutlook(
   const [entry] = await deps.worldDirectory.entriesOf([input.toHouseId]);
   if (!lord || !entry) return { ok: false, reason: NO_TARGET };
 
-  // cílové políčko: mapa cílové vsi, jinak sídelní sídlo pána
+  // cílové políčko: mapa cílové vsi, jinak sídelní sídlo pána (ves k ní neznámá – mapa typická)
   let cell = { x: entry.seat.x, y: entry.seat.y };
+  let targetVillageId: string | undefined;
   if (input.targetVillageId !== undefined && lord.playerId !== null) {
     const village = await deps.villages.find(input.targetVillageId);
     const settlement = (await deps.settlements.listActive(lord.playerId)).find(
@@ -51,6 +54,7 @@ export async function houseSpareOutlook(
     );
     if (!settlement?.worldCell) return { ok: false, reason: NO_TARGET };
     cell = { x: settlement.worldCell.x, y: settlement.worldCell.y };
+    targetVillageId = input.targetVillageId;
   }
 
   const villages: HouseVillage[] = [];
@@ -58,7 +62,13 @@ export async function houseSpareOutlook(
     if (!settlement.worldCell) continue;
     for (const village of await deps.villages.listBySettlement(settlement.id)) {
       const from = { x: settlement.worldCell.x, y: settlement.worldCell.y };
-      villages.push({ state: village.state, cell: from, river: shipmentRiver(deps, from, cell) });
+      const stages = await routeStages(deps, {
+        from,
+        to: cell,
+        ...(targetVillageId === undefined ? {} : { targetVillageId }),
+        home: village.state,
+      });
+      villages.push({ state: village.state, stages, river: shipmentRiver(deps, from, cell) });
     }
   }
 
@@ -76,5 +86,5 @@ export async function houseSpareOutlook(
     people.women += tribute.people.women;
     laborDays += tribute.laborDays;
   }
-  return { ok: true, spare: houseSpare(villages, cell, { ...goods, people, laborDays }) };
+  return { ok: true, spare: houseSpare(villages, { ...goods, people, laborDays }) };
 }

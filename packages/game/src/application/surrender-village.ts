@@ -3,10 +3,10 @@ import { isVillageAsleep, type VillageState, type VillageSurrender } from '../do
 import { shipmentDays } from '../domain/vassalage';
 import { surrenderVillage } from '../domain/vassalage/escheat';
 import type { CampaignState, IntentBody } from '../domain/war';
-import { cellDistance } from '../domain/world/placement';
 import { queueIntentPastPoint, type CampaignRepository } from './campaigns';
 import { settlementLandscape } from './enter-game';
 import type { HouseRepository } from './houses';
+import { routeStages, type RouteMapDeps } from './nearby';
 import type { NoticeRepository } from './notices';
 import { sendGuardsHome } from './protection';
 import { departFromHost } from './refuge-return';
@@ -21,7 +21,8 @@ import type { Pause, VillageRecord, VillageRepository } from './villages';
 // a řídí ji správce nového držitele – jako ves z odúmrti (`escheatVillage`). Nájezdy se obrátí
 // domů a vůdce dostane upozornění.
 
-export interface SurrenderDeps {
+/** `caravans` – fakta map cesty stráže domů (`routeStages`); chybí – typické mapy. */
+export interface SurrenderDeps extends RouteMapDeps {
   settlements: Pick<SettlementRepository, 'find' | 'transferHolder'>;
   villages: VillageRepository;
   landscapes?: LandscapeSource;
@@ -279,9 +280,17 @@ async function guestsLeave(
     const refId = home?.state.people.find((p) => personIds.includes(p.id) && p.away)?.away?.refId;
     if (!home || refId === undefined) continue;
     const place = await deps.settlements.find(home.settlementId);
+    // stráž jde domů tempem výprav – tytéž dny jako cesta k chráněné vsi (`shipmentDays`)
     const travelDays =
       place?.worldCell && hostSettlement.worldCell
-        ? shipmentDays(cellDistance(place.worldCell, hostSettlement.worldCell)).arrive
+        ? shipmentDays(
+            await routeStages(deps, {
+              from: place.worldCell,
+              to: hostSettlement.worldCell,
+              targetVillageId: host.id,
+              home: home.state,
+            }),
+          ).arrive
         : 0;
     await sendGuardsHome(deps, {
       hostId: host.id,

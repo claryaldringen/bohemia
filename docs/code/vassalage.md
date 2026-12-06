@@ -8,7 +8,7 @@ jsou v `tree.ts` (viz `world.md`).
 ## Čísla (`rules-vassalage.ts`)
 
 `VASSALAGE` – tabulka Čísla vassalage.md: roční dialog 1. 11., pojistka `reserveYears` 2, měsíc
-dopravy listopad, `travelDaysPerCell` (= `WORLD.travelDaysPerCell`), robota (`corvee` – od 16 let, nejvýš
+dopravy listopad (dny cesty tempem výprav – `TRAVEL`, `shipmentDays`), robota (`corvee` – od 16 let, nejvýš
 30 dní na člověka, déle jen když ves nemá dost lidí, nejvýš rok), služba a povýšení od 16 let,
 rozsudek po 1 skutečném dni. Doprava jen odkazuje na obchod (`TRADE`, `CARTS`, `TRADE_GOOD_VALUES`)
 – nosič 25 kg, kláda 100 kg = 2 nosiči, vůz 400 / 800 kg s 2 vozkami, honák 10 kusů dobytka, koně
@@ -48,8 +48,9 @@ Z dnešních zásob (nejvíc vypovídá 1. 11. po výmlatu) nad pojistku vsi (n�
 
 ## Doprava a výhled rodu (`transport.ts`)
 
-- `transportLimit(state, day, cells)` – práce = `yearlyCommonLabor` × dny listopadu; cesta tam
-  a zpět `2 × cells × travelDaysPerCell` (0 políček = `TRADE.tripDays.min`). Napřed vozy
+- `transportLimit(state, day, stages, river?)` – práce = `yearlyCommonLabor` × dny listopadu; cesta
+  tam a zpět `2 × travelLegDays({ stages })` – úseky cesty tempem výprav (`routeStages`; travel.md –
+  Pravidla 1; plán 2026-12-05-travel-tempo – Úloha 4), uvnitř mapy jeden úsek. Napřed vozy
   `tradeCarts` (doma, s voly; čtyřkoláky napřed) – každý `max(1, ⌊listopad ÷ cesta⌋)` jízd, dokud
   stačí práce na vozky; zbytek práce nosiči. Dobytek a koně jen honáci z celé práce. Každý řádek
   platí pro zboží samotné (celá doprava jen na něj) – řádky se nesčítají. Kámen (`stoneM3`) jen vozy:
@@ -63,8 +64,9 @@ Z dnešních zásob (nejvíc vypovídá 1. 11. po výmlatu) nad pojistku vsi (n�
   cokoli, jinak 0; `installmentValue` je cení mincí `MARKET.grainKgPerCoin` kg, zlatem 2,4 g za
   minci a hřivnami `TRADE_GOOD_VALUES.ironBars` – pevný kurz je cena kalendáře splátek (smlouva bez trhu); odeslanou
   splátku a dávku počítají napřed mince za cenu dne na trhu vsi (Roční Odvody – Napřed mince).
-- `houseSpare(villages, targetCell, commitments)` – `HouseVillage { state, cell, day? }` (bez `day`
-  `state.lastDay`); u každé vsi `min(villageSpare, transportLimit(cellDistance))`, součet přes vsi,
+- `houseSpare(villages, commitments)` – `HouseVillage { state, stages, day?, river? }` (`stages` – úseky
+  cesty vsi do cílové vsi, `routeStages`; bez `day` `state.lastDay`); u každé vsi
+  `min(villageSpare, transportLimit(stages))`, součet přes vsi,
   pak − závazky (`MacroCommitments` – makrokomodity, volitelně lidé a robota), nejméně 0. Závazky
   se odečtou až od dovezitelného – berou přebytek i dopravu (návrh Clauda). Vymřelé a opuštěné
   vsi nic nedají. Lidé a robota bez dopravy (jdou po svých).
@@ -76,10 +78,10 @@ a `HouseVillage` mají volitelnou řeku `river` (`RiverPath` z `riverBetween`; `
 v `application/shipments.ts` ji počítá ze seedu světa `ShipmentDeps.worldSeed`, `houseSpareOutlook`
 a dialogy Odvody ji předávají `houseSpare`). Bez ní bit po bitu jako dosud.
 
-- `boatShipmentDays(cells, river)` – dny cesty člunem (návrh Clauda): chůze `travelDaysPerCell` ×
-  políčka řeky přepočtená rychlostí člunu ve směru (`BOATS.downMps` / `upMps`), `arrive` aspoň den;
-  null, když by člun dorazil později než nosiči, nebo se vrátil později než nosiči pěšky (proti
-  proudu na dlouhou cestu) – pak jede zásilka po zemi.
+- `boatShipmentDays(stages, river)` – dny cesty člunem (návrh Clauda): `boatLegDays(river.cells,
+BOATS.downMps | upMps)` (`trade/travel-stages.ts` – tytéž jako výprava na trh) proti dnům po zemi
+  ze `stages`; null uvnitř mapy, nebo když by člun dorazil později než nosiči, nebo se vrátil
+  později než nosiči pěšky (proti proudu na dlouhou cestu) – pak jede zásilka po zemi.
 - `boatTransportLimit` – čluny doma (`tradeHomeBoats`, molo v provozu) nejvýš tolik, na kolik stačí
   společná práce vsi za měsíc (veslař na člun po celou cestu tam a zpět), jednou cestou po
   `BOATS.loadKg`; jen obilí, seno, víno, klády a kámen (dobytek, koně a lidé člunem nejdou). `transportLimit`
@@ -97,23 +99,31 @@ ročními potřebami), seno 699 kg, dobytek a koně 0, klády 3 653, 1 muž, rob
 Jediná cesta, jak zboží a lidé přejdou z vsi jednoho hráče do vsi druhého (dávky, dary, půjčky,
 odměny – dialogy a jednání ji jen volají). Návrh: `docs/design/vassalage.md` – Doprava a cílová ves.
 
-- **`dispatchShipment(state, day, { bundle, cells, firstStep, … })`** (čistá, stav nemění): zkontroluje,
+- **`dispatchShipment(state, day, { bundle, cells, stages, firstStep, … })`** (čistá, stav nemění): zkontroluje,
   že ves svazek má (`Ves tolik obilí nemá.` apod. – dobytek a koně jen co smí do prodeje, lidé
-  `emigrantGroups` bez mužů rodu), a vrátí `{ ok: true, state, body, arrivesDay }`. Obilí, seno,
+  `emigrantGroups` bez mužů rodu), a vrátí `{ ok: true, state, body, arrivesDay, legs? }`. Obilí, seno,
   víno (`wineL` – jen celé litry, ubývá ze zásoby vsi), mince (`coins`), zlato (`goldG` – celé gramy) a hřivny (`ironBarsKg`) – ubývají a v cíli přibývají přes `addGood` (mince, zásoba zlata, zásoba hřiven kovárny; kronika `shipment-received` je vypíše), klády, dobytek, koně a lidé ze vsi zmizí hned (lidé zůstanou v rodokmenu jako odešlí ve směru
   cesty); ves dostane `TradeExpedition { kind: 'shipment', destination: { cells, firstStep },
-trailId: -1, give, porters, days = 4 × cells, cost = porters × days }` – nosiči, honáci a vozkové
+trailId: -1, give, porters, days = cesta tam a zpět, cost = porters × days, homeMilli }` – nosiči, honáci a vozkové
   jdou ze společné práce vsi zdarma (`expeditionLaborToday`), po návratu výprava bez zápisu zmizí
   (`finishExpeditions`). Do podílů práce po stezkách (`workExpeditions`) zásilka nepatří
   a vojvodův doprovod ji nevybere (`lord.ts`). Robota
   (`laborDays`) zásilkou nejde. **Mez dopravy (`transportLimit`) funkce nehlídá** – hlídá ji dialog
   a výhled (`houseSpare`), jinak by test s chudou vsí odmítal i malou zásilku.
-- **Doba cesty** (`shipmentDays`): příjezd za `2 × cells` dní (`VASSALAGE.travelDaysPerCell`), uvnitř
-  políčka polovina nejkratší cesty k sousedovi (aspoň den), nosiči se vrátí za dvojnásobek.
+- **Doba cesty tempem výprav** (travel.md – Pravidla 1; plán 2026-12-05-travel-tempo – Úloha 4):
+  `shipmentDays(stages)` = `{ arrive: travelLegDays({ stages }), roundTrip: 2 × arrive }`. Úseky
+  `stages` (`routeStages` z `application/nearby.ts` – domovská mapa ze stezky vsi odesílatele,
+  mapy mezi nejrychlejší živá ves, cílová mapa podle stezky cílové vsi; délka `cells + 1`) spočte
+  use-case `shipmentStages` (`application/shipments.ts`; `ShipmentDeps.caravans` – port `mapsOn`,
+  odříznutý rod bez dotazu – typické mapy). K sousedovi po typické stezce 6 dní (dřív 2), uvnitř
+  mapy jeden úsek – polovina přejezdu (3 dny). Po zemi `dispatchShipment` vrátí nohy `legs`
+  (`TravelLeg` tam a pozpátku zpět, s objížďkami a čekáním) a výprava nese `homeMilli = stages[0]`
+  (čas na domovské mapě – scéna, Úloha 9); `days` = noha tam + noha zpět.
 - **Za povodně** (plán mostů, mýta a karavan – Úloha 18): `sendShipment` dá do `dispatchShipment`
   vstup `fords` (`routeFloodFords` – brody řek kostry na mapách mezi vsemi bez mostu přes řeku;
-  odříznutý rod a bez seedu světa žádné); po zemi zásilka u brodu počká, až voda opadne
-  (`tripFloodWaits`): `arrivesDay` o čekání tam později, nosiči (`days`) i o čekání zpět. Člun brod
+  odříznutý rod a bez seedu světa žádné); po zemi zásilka počká na kraji mapy s brodem, kterou
+  prochází v den povodně (`legFloodWaits` přes `tripLeg` z `trade/market-trip.ts`; zpět od dne
+  příchodu): `arrivesDay` o čekání tam později, nosiči (`days`) i o čekání zpět. Člun brod
   nepřechází. Robota a muži (`sendCorvee`, `sendMen`) čekání nemají (návrh Clauda – plán je
   nejmenuje). Test `vassalage/__tests__/shipment-floods.test.ts`.
 - **U hlídek** (docs/design/patrols.md – Rozhodnutí plánu 7; plán 2026-12-05-patrols – Úloha 10):
@@ -123,8 +133,10 @@ trailId: -1, give, porters, days = 4 × cells, cost = porters × days }` – nos
   `patrols` (`RoutePatrols`). Rozhodnutí `routeTolls` (journey.md – Hlídky, Cesta výpravy bez
   chůze) s mincemi vsi mimo svazek a dnem cesty nosičů (`tripDayCoins`): vlastní hlídka bez průchodu
   → `PATROL_BLOCKED_REASON`, mýto na domovské či cílové mapě bez mincí → `PATROL_TOLL_REASON`;
-  objetá mapa přidá `VASSALAGE.travelDaysPerCell` dní tam (`arrivesDay`) nebo zpět (nosiči – `days`),
-  před čekáním u brodu (návrh Clauda – den cesty za mapu je u zásilky 2 dny). Zaplacené mýto
+  mapu mezi nimi s mýtem dražším než přejezd mapy nosičů (`TRAVEL_MAP_MILLI_DAYS` ÷ 1000 dne)
+  objede – `detourMaps` → `TravelLeg.detours` (zpět index úseku `stages.length − 1 − i`), přejezd
+  mapy navíc tam (`arrivesDay`) nebo zpět (nosiči – `days`), před čekáním u brodu za ní; člunem
+  `detourDays` (celé dny přejezdů objetých map). Zaplacené mýto
   (`payRouteTolls` z `trade/market-trip.ts`) ubude vsi v den odeslání a do odchozí schránky jde
   `toll-paid` vsi každé hlídky (`ref` `toll:<klíč zásilky>:<hlídka>`); use-case ji po uložení
   doručí (`deliverVillageMailSafely`), po pádu worker. Bez hlídek na cestě vstup chybí a zásilka jde
@@ -151,7 +163,7 @@ trailId: -1, give, porters, days = 4 × cells, cost = porters × days }` – nos
   zámkem držitele odesílatele (`PlayerLock.run`). Pořadí kroků a odolnost proti pádu:
   1. řádek `shipment` (`reserve`, `ref_id` jedinečný = idempotence odeslání),
   2. uložení odesílající vsi (verzovaně) se zásilkou na cestě – výprava nese `shipmentId`,
-  3. událost `shipment` do schránky cílové vsi (`ref` = `ship:<id>`, den `today + 2 × cells`)
+  3. událost `shipment` do schránky cílové vsi (`ref` = `ship:<id>`, den `arrivesDay`)
      a `posted_at`.
      Ves se dopočítá volající (stav v den `today`). Cíl, který už zanikl (`extinctDay`,
      `abandonedDay`), odeslání odmítne. Volající, který zámek držitele odesílatele
@@ -186,7 +198,7 @@ trailId: -1, give, porters, days = 4 × cells, cost = porters × days }` – nos
   tam a zpět proti nosičům; při shodě po zemi – zlaté otisky). Výprava (`TradeExpedition.boats`)
   nese veslaře (`BOATS.crew` na člun) místo nosičů, `days` = cesta tam a zpět člunem, příchod
   zásilky do schránky podle `arrive` (po proudu dřív); čluny (`boatsAway`) se vrátí s výpravou.
-  Vrácení zásilky odesílateli, robota a muži jdou dál po zemi (`shipmentDays`).
+  Vrácení zásilky odesílateli (táž doba cesty), robota a muži jdou dál po zemi (`shipmentDays`).
 
 ## Podmínky dohody (`terms.ts`, úloha 4.2)
 
@@ -359,7 +371,10 @@ hostName, refId })` (vstupní stav nemění): `sendAway` s `away = { kind: 'labo
 2 × cesta + d, hostVillageId, refId }`, hosté `untilDay = day + cesta + d` – **cesta se do dní
   nepočítá**; kronika `people-away`. `corveeGuests(state, input)` pozná už odeslanou robotu podle `refId`.
 - **Use-case** `sendCorvee(shipmentDeps, { fromVillageId, toVillageId, laborDays, refId, today })` pod
-  zámkem držitele odesílatele: cesta = `shipmentDays(vzdálenost).arrive` (jako zásilka), uloží ves
+  zámkem držitele odesílatele: cesta = `shipmentDays(shipmentStages(…)).arrive` – tempem výprav
+  jako zásilka (Martin 5. 12. 2026: „ano, zpomal i je“; totéž `sendMen` – služba a ochrana –
+  a stráž domů `sendGuardsHome` z odvolání `recallProtection` i ze vzdání vsi; na cestě dál nejedí
+  – plán 2026-12-05-travel-tempo, Otázka 3 bez odpovědi), uloží ves
   (verzovaně, 5 pokusů) a zapíše `guests-arrive` do schránky pána v den příchodu (`ref` =
   `guests:<refId>`). Opakování (pád mezi uložením a zápisem, dvojklik) lidi znovu nepošle, jen dopíše
   událost. Bez řádku v `shipment` – když cíl zanikne, lidé se vrátí sami v den `untilDay`.
@@ -687,8 +702,9 @@ stav jiné, proto rozdělení neběží v simulaci vsi, ale tady – jako dávky
    musí být i po dopočtu po výmlatu (`domainFoodReadyYear`), živý a ne na cestě. Příjemci = ostatní
    živé vsi s lidmi, ne na cestě; `needKg = domainNeedKg − jídlo domény na cestě` (`onTheWay` s účelem
    `domain-food` a příjezdem po dni, do kterého je ves dopočtená: obilí + `cattleFoodKg`), jen od
-   `DOMAIN_FOOD.minNeedKg`. Nabídka `domainOffer` v mezi `transportLimit(stav, today, políčka)`
-   k nejvzdálenějšímu příjemci (obilí a každý druh dobytka zvlášť) a obilí jen ze zásob – snopy se
+   `DOMAIN_FOOD.minNeedKg`. Nabídka `domainOffer` v mezi `transportLimit(stav, today, stages)`
+   k příjemci, ke kterému je nejdéle (`longestStages` – úseky cest jedním `crossingsOfRoutes`;
+   odříznutý rod typické mapy; obilí a každý druh dobytka zvlášť) a obilí jen ze zásob – snopy se
    nevezou (`dispatchShipment` bere obilí ze `storesKg`; návrh Clauda). `allocateDomainFood(…,
 HEAD_KG = cattleFoodKg(1 kráva))`.
 4. `rounds.reserve({ villageId, year: Y, day: today, deliveries })` – existuje-li plán (ves, rok),

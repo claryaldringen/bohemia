@@ -241,11 +241,9 @@ from, to)` – mapy cesty krokem k cíli (jako `cellsToward`) mezi domovem a cí
   (`perimeterPosition` ze `sites.ts`; střed strany pro krok rovně, roh pro šikmý). `RouteFord`
   { `step`, `weatherSeed` } dá use-case `routeFloodFords` (`application/nearby.ts` – políčko bez
   sídla `cellWeatherSeed`, mapa sídla seed počasí ze souhrnu jeho vsi, sídlo bez vsi nebo s mostem
-  přes řeku – `riverBridge` v souhrnu – brod nemá). `floodWaitDays(fords, cells, startDay, days,
-back)` – brod k-té mapy v den `startDay + ⌊(2k − 1) · days / (2 · cells)⌋` + dosavadní čekání,
-  za stojící vody čeká do `fordsOpenFrom`; `tripFloodWaits` tam a zpět (village-trade.md – Výprava
-  na trh, vassalage.md – Zásilky); den průchodu podle úseků map `legFloodWaits` – Tempo cest mezi
-  vsemi níž.
+  přes řeku – `riverBridge` v souhrnu – brod nemá). Den průchodu podle úseků map a čekání do
+  `fordsOpenFrom` – `legFloodWaits` (Tempo cest mezi vsemi níž; village-trade.md – Výprava na trh,
+  vassalage.md – Zásilky).
 - **Místa** (`sites.ts`): `riverCrossings(slice)` – obvod 0–511 (S od západu, E od jihu, N od
   východu, W od severu), body řek ho dělí na oblouky, přechody = oblouky s bodem stezky − 1;
   `seatSlot(slice)` = `'dry'` (null), `'river'`, `'trail'`, `'ford'` (1 přechod), jinak null
@@ -683,8 +681,8 @@ plánu; karavany volají `villageCrossingMilliDays`.
   čekání před každým úsekem; brod mapy `step` (index `routeMaps`) je tam na úseku `step`, zpět na
   `stages.length − 1 − step`; den průchodu = `startDay` + ⌊(úseky, objížďky a čekání před mapou +
   půlka pobytu na mapě) ÷ 1000⌋, pobyt na objeté mapě je úsek + `TRAVEL_MAP_MILLI_DAYS` (návrh
-  Clauda); za vody čeká na kraji mapy do `fordsOpenFrom` (Návrh Clauda 5). `floodWaitDays`
-  a `tripFloodWaits` zůstávají do Úlohy 4 plánu.
+  Clauda); za vody čeká na kraji mapy do `fordsOpenFrom` (Návrh Clauda 5). Dřívější rovnoměrné
+  rozdělení dnů po mapách zmizelo s Úlohou 4 plánu (zásilky).
 - **Objeté mapy** – `routeTolls` (`war/patrol-route.ts`) vrací i `detourMaps` { `there`, `back` }
   – indexy `routeMaps` objetých mezimap v pořadí cesty; pro `TravelLeg.detours` cesty zpět
   přepočte volající index na `maps.length − 1 − i`.

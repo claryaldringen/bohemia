@@ -87,47 +87,6 @@ export function routeRiverSteps(
 }
 
 /**
- * Dny čekání u zatopených brodů na jedné cestě přes `cells` map trvající `days` dní od `startDay`
- * (tam; `back` – zpět od cíle, brody v obráceném pořadí). Brod k-té mapy od výchozí je na cestě
- * v den `startDay + ⌊(2k − 1) · days / (2 · cells)⌋` (uprostřed mapy, dny cesty rovnoměrně)
- * posunutý o dosavadní čekání; stojí-li ten den voda, výprava čeká do `fordsOpenFrom`. Bez brodů
- * a na sousední mapu 0 – výprava jde jako dřív.
- */
-export function floodWaitDays(
-  fords: readonly RouteFord[],
-  cells: number,
-  startDay: number,
-  days: number,
-  back = false,
-): number {
-  if (fords.length === 0 || cells < 2) return 0;
-  const order = fords
-    .map((f) => ({ k: back ? cells - f.step : f.step, weatherSeed: f.weatherSeed }))
-    .sort((a, b) => a.k - b.k);
-  let waited = 0;
-  for (const { k, weatherSeed } of order) {
-    const day = startDay + Math.floor(((2 * k - 1) * days) / (2 * cells)) + waited;
-    waited += fordsOpenFrom(weatherSeed, day) - day;
-  }
-  return waited;
-}
-
-/**
- * Čekání výpravy tam a zpět (`floodWaitDays`): tam od `departDay` po `thereDays` dní cesty, zpět
- * od dne po pobytu (`departDay + thereDays + čekání tam + stayDays`) po `backDays` dní.
- */
-export function tripFloodWaits(
-  fords: readonly RouteFord[] | undefined,
-  cells: number,
-  trip: { departDay: number; thereDays: number; stayDays: number; backDays: number },
-): { there: number; back: number } {
-  if (!fords || fords.length === 0) return { there: 0, back: 0 };
-  const there = floodWaitDays(fords, cells, trip.departDay, trip.thereDays);
-  const backStart = trip.departDay + trip.thereDays + there + trip.stayDays;
-  return { there, back: floodWaitDays(fords, cells, backStart, trip.backDays, true) };
-}
-
-/**
  * Dny čekání u zatopených brodů před každým úsekem jedné cesty (plán 2026-12-05-travel-tempo –
  * Návrh Clauda 5; délka = `leg.stages.length`, v pořadí cesty). Brod mapy `step` (index `routeMaps`)
  * je tam na úseku `step`, zpět (`back`) na úseku `stages.length − 1 − step`. Den průchodu = den, kdy

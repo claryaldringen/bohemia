@@ -37,10 +37,11 @@ import {
 } from './macro';
 import { addGood, villageGoodStock } from '../village/trade/trade';
 import { VASSALAGE } from './rules-vassalage';
-import { payRouteTolls, tradeHomeBoats } from '../village/trade/market-trip';
+import { detourDays, payRouteTolls, tradeHomeBoats, tripLeg } from '../village/trade/market-trip';
 import { BOATS } from '../village/rules/rules-boats';
 import type { RiverPath } from '../world/skeleton';
-import { tripFloodWaits, type RouteFord } from '../world/route-floods';
+import type { RouteFord } from '../world/route-floods';
+import { TRAVEL_MAP_MILLI_DAYS, travelLegDays, type TravelLeg } from '../world/travel-tempo';
 import { routeTolls, tripDayCoins, type RoutePatrols } from '../war/patrol-route';
 import { boatShipmentDays, boatsFor, boatTransportLimit, landTransportLimit } from './transport';
 
@@ -54,15 +55,14 @@ import { boatShipmentDays, boatsFor, boatTransportLimit, landTransportLimit } fr
 const EPSILON = 1e-9;
 
 /**
- * Za kolik dní zásilka na `cells` políček dojde (2 herní dny na políčko – VASSALAGE.travelDaysPerCell;
- * uvnitř políčka polovina nejkratší cesty k sousedovi, aspoň den) a za kolik se nosiči vrátí (tam
- * a zpět).
+ * Za kolik dní zásilka po úsecích cesty `stages` (`routeStages`) dojde – tempem výprav
+ * (`travelLegDays`; travel.md – Pravidla 1; Martin 5. 12. 2026: „ano, zpomal i zásilky
+ * a stěhování“) – a za kolik se nosiči vrátí (tam a zpět). Uvnitř mapy jeden úsek – polovina
+ * jejího přejezdu, aspoň den. Totéž platí pro lidi na robotě, ve službě, na ochraně a na pomoc
+ * (Martin 5. 12. 2026: „ano, zpomal i je“) – ti jdou přes `arrive`.
  */
-export function shipmentDays(cells: number): { arrive: number; roundTrip: number } {
-  const arrive =
-    cells > 0
-      ? cells * VASSALAGE.travelDaysPerCell
-      : Math.max(1, Math.ceil(VASSALAGE.transport.sameCellTripDays / 2));
+export function shipmentDays(stages: readonly number[]): { arrive: number; roundTrip: number } {
+  const arrive = travelLegDays({ stages });
   return { arrive, roundTrip: 2 * arrive };
 }
 
@@ -220,21 +220,21 @@ function boatRoute(
   state: VillageState,
   day: number,
   bundle: MacroBundle,
-  cells: number,
+  stages: readonly number[],
   river: RiverPath | null | undefined,
   landOk: boolean,
 ): { ids: number[]; crew: number; arrive: number; roundTrip: number } | null {
   if (!river) return null;
   const kg = boatKg(bundle);
   if (kg === null) return null;
-  const days = boatShipmentDays(cells, river);
+  const days = boatShipmentDays(stages, river);
   if (!days) return null;
   const ids = tradeHomeBoats(state).slice(0, boatsFor(kg));
   if (ids.length < boatsFor(kg)) return null;
-  if (overTransport(boatTransportLimit(state, day, cells, river), bundle) !== null) return null;
+  if (overTransport(boatTransportLimit(state, day, stages, river), bundle) !== null) return null;
   const crew = ids.length * BOATS.crew;
   if (landOk) {
-    const land = shipmentDays(cells);
+    const land = shipmentDays(stages);
     const boatWork = crew * days.roundTrip;
     if (!(boatWork < carriers(bundle) * land.roundTrip - EPSILON)) return null;
   }
@@ -242,7 +242,7 @@ function boatRoute(
 }
 
 /**
- * Kontrola meze dopravy (`transportLimit` podle společné práce vsi, dne a vzdálenosti): zásilka
+ * Kontrola meze dopravy (`transportLimit` podle společné práce vsi, dne a dnů cesty): zásilka
  * nad ni se nepošle. Lidé a robota jdou po svých, mez nemají. Server je jediná autorita – dialog
  * mez jen ukazuje.
  */
@@ -266,25 +266,33 @@ function overTransport(limit: MacroGoods, bundle: MacroBundle): string | null {
  * Zásilka vyrazí (vassalage.md – Doprava a cílová ves; stav vstupu nemění): obilí, seno, klády,
  * dobytek a koně (kdo smí do prodeje – `horsesToSell`, hřebec a chovné klisny zůstanou) a lidé
  * (`emigrantGroups` – rodiny, muži, ženy; muže rodu a jejich ženy ves nedá – `keptByLine`) ze vsi
- * zmizí a putují jako tytéž osoby. Výprava nosičů odejde ke
- * kraji mapy ve směru `firstStep` a vrátí se za `4 × cells` dní bez zboží (práce zdarma ze
- * společné práce vsi). `body` je to, co dojde do schránky cílové vsi v den `day + 2 × cells`
- * (`ShipmentBody`), `state` ves po odeslání. Robota (`laborDays`) se tu neposílá. Nedostatek →
- * `{ ok: false, reason }`; zásilka nad mez dopravy (`transportLimit`) se odmítne. Po zemi
- * zásilka za povodně počká u brodu na cestě (`fords` – `tripFloodWaits`, plán mostů, Úloha 18):
- * dojde o čekání tam později a nosiči se vrátí i o čekání zpět; člun brod nepřechází.
- * Hlídky na cestě (`patrols` – docs/design/patrols.md, Rozhodnutí plánu 7) jako u výpravy na trh
- * (`routeTolls`): vlastní hlídka bez průchodu zásilku nepustí, mýto zaplatí ves z mincí mimo svazek
- * hned při odeslání (`payRouteTolls` – `toll-paid` vsím hlídek), mapu mezi domovem a cílem s mýtem
- * dražším než den cesty nosičů × `VASSALAGE.travelDaysPerCell` objede – o tolik dní tam nebo
- * zpět déle (před čekáním u brodu).
+ * zmizí a putují jako tytéž osoby. Výprava nosičů odejde ke kraji mapy ve směru `firstStep` a vrátí
+ * se bez zboží (práce zdarma ze společné práce vsi). Dny cesty tempem výprav (travel.md – Pravidla
+ * 1; plán 2026-12-05-travel-tempo – Úloha 4): po zemi `travelLegDays` úseků `stages` tam a pozpátku
+ * zpět (`legs`; výprava nese `homeMilli` – čas na domovské mapě). `body` je to, co dojde do schránky
+ * cílové vsi v den `arrivesDay` (`ShipmentBody`), `state` ves po odeslání. Robota (`laborDays`) se
+ * tu neposílá. Nedostatek → `{ ok: false, reason }`; zásilka nad mez dopravy (`transportLimit`) se
+ * odmítne. Po zemi zásilka za povodně počká na kraji mapy s brodem, kterou prochází v den povodně
+ * (`fords` – `legFloodWaits`, plán mostů, Úloha 18): dojde o čekání tam později a nosiči se vrátí
+ * i o čekání zpět; člun brod nepřechází. Hlídky na cestě (`patrols` – docs/design/patrols.md,
+ * Rozhodnutí plánu 7) jako u výpravy na trh (`routeTolls`): vlastní hlídka bez průchodu zásilku
+ * nepustí, mýto zaplatí ves z mincí mimo svazek hned při odeslání (`payRouteTolls` – `toll-paid`
+ * vsím hlídek), mapu mezi domovem a cílem s mýtem dražším než přejezd mapy nosičů
+ * (`TRAVEL_MAP_MILLI_DAYS` ÷ 1000 dne) objede – přejezd mapy navíc (`TravelLeg.detours`) tam nebo
+ * zpět, před čekáním u brodu za ní.
  */
 export function dispatchShipment(
   state: VillageState,
   day: number,
   input: {
     bundle: MacroBundle;
+    /** Vzdálenost v mapách (`cellDistance`) – cíl výpravy ve scéně. */
     cells: number;
+    /**
+     * Úseky cesty v tisícinách dne (`routeStages` – domovská a cílová mapa polovinou, mapy mezi
+     * celé); délka `cells + 1`.
+     */
+    stages: readonly number[];
     firstStep: Direction8;
     /** Jak se jmenuje cílová ves a odesílatel – do kroniky a těla zásilky. */
     toName?: string;
@@ -310,21 +318,29 @@ export function dispatchShipment(
     patrols?: RoutePatrols;
   },
 ):
-  | { ok: true; state: VillageState; body: ShipmentBody; arrivesDay: number }
+  | {
+      ok: true;
+      state: VillageState;
+      body: ShipmentBody;
+      arrivesDay: number;
+      /** Nohy cesty nosičů tam a zpět po zemi (chybí – zásilka jede člunem). */
+      legs?: { there: TravelLeg; back: TravelLeg };
+    }
   | { ok: false; reason: string } {
   const { bundle } = input;
   const missing = shortage(state, day, bundle);
   if (missing !== null) return { ok: false, reason: missing };
-  const landReason = overTransport(landTransportLimit(state, day, input.cells), bundle);
-  const boat = boatRoute(state, day, bundle, input.cells, input.river, landReason === null);
+  const { stages } = input;
+  const landReason = overTransport(landTransportLimit(state, day, stages), bundle);
+  const boat = boatRoute(state, day, bundle, stages, input.river, landReason === null);
   if (landReason !== null && !boat) return { ok: false, reason: landReason };
   const porters = boat ? boat.crew : carriers(bundle);
-  // hlídky na cestě: mýto z mincí mimo svazek, objížďka den cesty za mapu (patrols.md)
+  // hlídky na cestě: mýto z mincí mimo svazek, objížďka přejezd mapy (patrols.md)
   const toll = input.patrols
     ? routeTolls(input.patrols, {
         coins: villageGoodStock(state, 'coins', day) - coinsOf(bundle),
         dayCoins: tripDayCoins(porters),
-        detourDays: VASSALAGE.travelDaysPerCell,
+        detourDays: TRAVEL_MAP_MILLI_DAYS / 1000,
       })
     : null;
   if (toll && !toll.ok) return toll;
@@ -359,17 +375,24 @@ export function dispatchShipment(
     new Set(groups.flatMap((g) => g.people.map((p) => p.id))),
     new Map(groups.flatMap((g) => g.people.map((p) => [p.id, input.firstStep] as const))),
   );
-  const days = boat ?? shipmentDays(input.cells);
-  const detourThere = toll?.detourThere ?? 0;
-  const detourBack = toll?.detourBack ?? 0;
-  const wait = tripFloodWaits(boat ? undefined : input.fords, input.cells, {
-    departDay: day,
-    thereDays: days.arrive + detourThere,
-    stayDays: 0,
-    backDays: days.arrive + detourBack,
-  });
-  const arrive = days.arrive + detourThere + wait.there;
-  const roundTrip = days.roundTrip + detourThere + detourBack + wait.there + wait.back;
+  const detoursThere = toll?.detourMaps.there ?? [];
+  // objeté mapy cesty zpět: index `routeMaps` → úsek cesty zpět (pozpátku)
+  const detoursBack = (toll?.detourMaps.back ?? []).map((i) => stages.length - 1 - i);
+  let arrive: number;
+  let roundTrip: number;
+  let legs: { there: TravelLeg; back: TravelLeg } | undefined;
+  if (boat) {
+    // člun pluje po řece a brod nepřechází; objetá mapa přidá její přejezd
+    arrive = boat.arrive + detourDays(detoursThere.length);
+    roundTrip = boat.roundTrip + detourDays(detoursThere.length) + detourDays(detoursBack.length);
+  } else {
+    // po zemi zásilka u zatopeného brodu počká v den, kdy jeho mapou prochází (po objížďkách)
+    const there = tripLeg(stages, detoursThere, input.fords, day, false);
+    arrive = travelLegDays(there);
+    const back = tripLeg([...stages].reverse(), detoursBack, input.fords, day + arrive, true);
+    roundTrip = arrive + travelLegDays(back);
+    legs = { there, back };
+  }
   trade.expeditions.push({
     id,
     kind: 'shipment',
@@ -383,6 +406,7 @@ export function dispatchShipment(
     days: roundTrip,
     cost: porters * roundTrip,
     done: 0,
+    homeMilli: stages[0] ?? 0,
     ...(boat ? { boats: boat.ids } : {}),
     ...(members.length > 0
       ? {
@@ -422,7 +446,7 @@ export function dispatchShipment(
   };
   // mýto hlídkám na cestě tam i zpět zaplatí ves při odeslání (patrols.md – Rozhodnutí plánu 7)
   payRouteTolls(next, body.key, day, toll?.tollPaid ?? []);
-  return { ok: true, state: next, body, arrivesDay: day + arrive };
+  return { ok: true, state: next, body, arrivesDay: day + arrive, ...(legs ? { legs } : {}) };
 }
 
 /**

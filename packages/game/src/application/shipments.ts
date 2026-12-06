@@ -27,7 +27,14 @@ import type { GridCell } from '../domain/village/people/world-grid';
 import type { RiverPath } from '../domain/world/skeleton';
 import type { RouteFord } from '../domain/world/route-floods';
 import type { RoutePatrols } from '../domain/war/patrol-route';
-import { riverBetween, routeFloodFords, routePatrolsOf, villageGateOf } from './nearby';
+import {
+  riverBetween,
+  routeFloodFords,
+  routePatrolsOf,
+  routeStages,
+  villageGateOf,
+  type RouteMapDeps,
+} from './nearby';
 import type { PatrolRepository } from './patrols';
 import { deliverVillageMailSafely } from './village-mail';
 import type { PlayerLock } from './locks';
@@ -101,7 +108,7 @@ export interface ShipmentRepository {
   remove(id: string): Promise<void>;
 }
 
-export interface ShipmentDeps extends TravelReportDeps {
+export interface ShipmentDeps extends TravelReportDeps, RouteMapDeps {
   shipments: ShipmentRepository;
   /**
    * Rod odesílatele pro zprávy o mapách cesty (plán 2026-12-04 – Úloha 6); bez něj (a bez
@@ -151,6 +158,27 @@ async function shipmentFords(
 ): Promise<RouteFord[]> {
   if (deps.worldSeed === undefined || from.isolated || to.isolated) return [];
   return routeFloodFords(deps, deps.worldSeed, from.cell, to.cell);
+}
+
+/**
+ * Úseky cesty zásilky a lidí z vsi `home` (na `from`) k vsi `targetVillageId` (na `to`) tempem
+ * výprav (`routeStages` – travel.md, Pravidla 1; plán 2026-12-05-travel-tempo – Úloha 4): fakta map
+ * cesty z úložiště karavan (`ShipmentDeps.caravans`); v místní mřížce odříznutého rodu bez dotazu
+ * (typické mapy).
+ */
+export function shipmentStages(
+  deps: RouteMapDeps,
+  from: ShipmentPlace,
+  to: ShipmentPlace,
+  home: Pick<VillageState, 'trails' | 'roads'>,
+  targetVillageId: string,
+): Promise<number[]> {
+  return routeStages(from.isolated || to.isolated ? {} : deps, {
+    from: from.cell,
+    to: to.cell,
+    targetVillageId,
+    home,
+  });
 }
 
 /**
@@ -244,7 +272,8 @@ export function crossesIsolation(a: ShipmentPlace, b: ShipmentPlace): boolean {
 
 /**
  * Pošle zásilku z vsi `fromVillageId` do vsi `toVillageId` (jiného hráče, může být i téhož rodu):
- * zboží a lidé ze svazku `bundle` odejdou hned, dojdou za `2 × vzdálenost` dní od `today`.
+ * zboží a lidé ze svazku `bundle` odejdou hned, dojdou za dny cesty tempem výprav
+ * (`shipmentStages`) od `today`.
  * Ves odesílatele se napřed dopočítá volající (stav v den `today`); mez dopravy (`transportLimit`)
  * hlídá dialog. Opakované volání se stejným `refId` nic nezdvojí. Nedostatek nebo zaniklý cíl
  * → `{ ok: false, reason }`.
@@ -322,9 +351,11 @@ export async function sendShipmentLocked(
       { place: fromPlace, village: from! },
       { place: toPlace, village: to! },
     );
+    const stages = await shipmentStages(deps, fromPlace, toPlace, from!.state, to!.id);
     const sent = dispatchShipment(from!.state, input.today, {
       bundle: input.bundle,
       cells,
+      stages,
       ...(river ? { river } : {}),
       ...(fords.length > 0 ? { fords } : {}),
       ...(patrols ? { patrols } : {}),
@@ -519,7 +550,8 @@ async function underLock(
 
 /**
  * Pošle lidi z vsi `fromVillageId` na robotu do vsi `toVillageId` (vassalage.md – Lidé a robota;
- * plán 2026-11-03 – rozhodnutí 11): `laborDays` člověkodní v pánově vsi, cesta se nepočítá. Lidé
+ * plán 2026-11-03 – rozhodnutí 11): `laborDays` člověkodní v pánově vsi, cesta se nepočítá – jde
+ * tempem výprav (`shipmentStages`; Martin 5. 12. 2026: „ano, zpomal i je“). Lidé
  * zůstanou ve stavu domovské vsi s `away` (`dispatchCorvee`), hostitel dostane událost schránky
  * `guests-arrive` v den příchodu (`ref` = `guests:<refId>`, druhý zápis se zahodí). Ves odesílatele
  * se napřed dopočítá volající (stav v den `today`). Pod zámkem držitele odesílatele; opakování se
@@ -565,7 +597,8 @@ async function sendCorveeLocked(
     if (crossesIsolation(fromPlace, toPlace)) {
       return { ok: false, reason: NEWCOMER_REASONS.isolatedTarget };
     }
-    const travelDays = shipmentDays(cellDistance(fromPlace.cell, toPlace.cell)).arrive;
+    const stages = await shipmentStages(deps, fromPlace, toPlace, from!.state, to!.id);
+    const travelDays = shipmentDays(stages).arrive;
     const corvee: CorveeInput = {
       laborDays: input.laborDays,
       travelDays,
@@ -593,8 +626,8 @@ async function sendCorveeLocked(
 
 /**
  * Pošle muže `personIds` z vsi `fromVillageId` na čas do vsi `toVillageId` – služba na svolání
- * (`days` dní u hostitele, cesta se nepočítá) nebo ochrana (`days` null – vrátí je odvolání)
- * (vassalage.md – Svolání, Ochrana vojskem). Zůstanou ve stavu domovské vsi s `away`, hostitel
+ * (`days` dní u hostitele, cesta se nepočítá – jde tempem výprav, `shipmentStages`) nebo ochrana
+ * (`days` null – vrátí je odvolání) (vassalage.md – Svolání, Ochrana vojskem). Zůstanou ve stavu domovské vsi s `away`, hostitel
  * dostane `guests-arrive` v den příchodu. Pod zámkem držitele odesílatele, ves napřed dopočítá
  * volající; opakování se stejným `refId` muže znovu nepošle, jen dopíše událost. Kdo už je pryč
  * nebo ve vsi není, se odmítne.
@@ -655,7 +688,8 @@ async function sendMenLocked(
     if (crossesIsolation(fromPlace, toPlace)) {
       return { ok: false, reason: NEWCOMER_REASONS.isolatedTarget };
     }
-    const travelDays = shipmentDays(cellDistance(fromPlace.cell, toPlace.cell)).arrive;
+    const stages = await shipmentStages(deps, fromPlace, toPlace, from!.state, to!.id);
+    const travelDays = shipmentDays(stages).arrive;
     const arrivesDay = input.today + travelDays;
     // ochrana trvá do odvolání – host do konce světa, doma bez dne návratu
     const guestUntil = input.days === null ? FAR_DAY : arrivesDay + input.days;

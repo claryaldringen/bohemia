@@ -102,6 +102,8 @@ async function main(): Promise<void> {
   const worldShipments = {
     shipments: gameDeps.shipments,
     worldSeed: gameDeps.worldSeed,
+    // fakta map cesty – dny zásilek a lidí tempem výprav (travel.md – Pravidla 1)
+    caravans: gameDeps.caravans,
     // hlídky na cestě zásilky (patrols.md – Rozhodnutí plánu 7)
     patrols: gameDeps.patrols,
     landscapes: gameDeps.landscapes,

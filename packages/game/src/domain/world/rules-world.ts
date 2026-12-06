@@ -5,8 +5,6 @@ export const WORLD = {
   independentGap: 3,
   /** Pozvaný: aspoň tolik políček od map ostatních hráčů, sousední zůstávají sousedům (tamtéž). */
   invitedGap: 2,
-  /** Dny cesty na políčko vzdálenosti, tam i zpět (vassalage.md – Doprava a cílová ves). */
-  travelDaysPerCell: 2,
   /**
    * Pojistka hledání místa s podmínkou políčka (suchá políčka, místo kostry – world-skeleton.md –
    * Hustota a stejné podmínky): nejvýš tolik prstenců za posledním obsazeným políčkem. Suchých map

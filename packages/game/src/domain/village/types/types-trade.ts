@@ -159,9 +159,10 @@ export interface TradeExpedition {
   /** Dny cesty tam a zpět i s cestou za krajem mapy (všechny jízdy dohromady). */
   days: number;
   /**
-   * Výprava na trh: tisíciny dne na domovské mapě jedním směrem (od dvorce ke kraji – první úsek
-   * `marketTargetStages`; travel.md – Pravidla 1) v den odjezdu – scéna z něj počítá okno domovské
-   * mapy, i když se stezka vsi mezitím změní. Chybí = výprava uložená před tempem výprav.
+   * Výprava na trh a zásilka: tisíciny dne na domovské mapě jedním směrem (od dvorce ke kraji –
+   * první úsek `marketTargetStages`, u zásilky `routeStages`; travel.md – Pravidla 1) v den
+   * odjezdu – scéna z něj počítá okno domovské mapy, i když se stezka vsi mezitím změní. Chybí =
+   * výprava uložená před tempem výprav.
    */
   homeMilli?: number;
   /** Práce celkem (člověkodny = nosiči × dny) a kolik je odvedeno. */

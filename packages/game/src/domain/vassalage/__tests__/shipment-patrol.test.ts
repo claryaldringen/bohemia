@@ -6,9 +6,9 @@ import {
   type RoutePatrol,
   type RoutePatrols,
 } from '../../war/patrol-route';
-import { VASSALAGE } from '../rules-vassalage';
+import { travelLegDays } from '../../world/travel-tempo';
 import { dispatchShipment } from '../shipment';
-import { bundle, DAY, sender } from './shipment-fixtures';
+import { bundle, DAY, sender, stagesOf } from './shipment-fixtures';
 
 // Zásilka u hlídek na cestě (docs/design/patrols.md – Rozhodnutí plánu 7; plán 2026-12-05-patrols
 // – Úloha 10): jako výprava na trh – rozhoduje při odeslání pro cestu tam i zpět nosičů.
@@ -32,6 +32,7 @@ function rich(): VillageState {
 const input = (met?: RoutePatrol[]): Parameters<typeof dispatchShipment>[2] => ({
   bundle: bundle({ grainKg: 600 }),
   cells: 3,
+  stages: stagesOf(3),
   firstStep: 'E',
   fromVillageId: 'dub',
   ...(met ? { patrols: { lastMap: 3, met } } : {}),
@@ -72,16 +73,26 @@ describe('dispatchShipment u hlídek', () => {
     ]);
   });
 
-  it('drahá hlídka na mezimapě – objede (+ dny cesty za mapu)', () => {
+  it('objížďka zásilky – přejezd mapy (drahá hlídka na mezimapě)', () => {
     const plain = dispatchShipment(rich(), DAY, input());
     const sent = dispatchShipment(
       rich(),
       DAY,
-      input([fee('x:1', 'x', 'there', 1, 1), fee('x:1', 'x', 'back', 1, 1)]),
+      input([fee('x:1', 'x', 'there', 1, 5), fee('x:1', 'x', 'back', 1, 5)]),
     );
     if (!plain.ok || !sent.ok) throw new Error('zásilka měla jít');
-    expect(sent.arrivesDay).toBe(plain.arrivesDay + VASSALAGE.travelDaysPerCell);
-    expect(days(sent.state)).toBe(days(plain.state) + 2 * VASSALAGE.travelDaysPerCell);
+    const stages = stagesOf(3);
+    // mapa 1 tam je úsek 1, zpět (pozpátku) úsek 2 – každá objížďka + přejezd mapy
+    const there = travelLegDays({ stages, detours: [1] });
+    expect(plain.arrivesDay).toBe(DAY + travelLegDays({ stages }));
+    expect(sent.arrivesDay).toBe(DAY + there);
+    expect(days(sent.state)).toBe(
+      there + travelLegDays({ stages: [...stages].reverse(), detours: [2] }),
+    );
+    expect(sent.legs).toEqual({
+      there: { stages, detours: [1] },
+      back: { stages: [...stages].reverse(), detours: [2] },
+    });
     expect(sent.state.coins).toBe(10);
     expect(sent.state.outbox).toBeUndefined();
   });

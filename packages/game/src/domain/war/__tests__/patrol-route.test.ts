@@ -159,8 +159,6 @@ describe('routeTolls', () => {
         { villageId: 'm', key: 'm:1', coins: 6 },
         { villageId: 'd', key: 'd:1', coins: 2 },
       ],
-      detourThere: 0,
-      detourBack: 0,
       detourMaps: { there: [], back: [] },
     });
   });
@@ -176,8 +174,6 @@ describe('routeTolls', () => {
       ok: true,
       tollCoins: 0,
       tollPaid: [],
-      detourThere: 1,
-      detourBack: 0,
       detourMaps: { there: [1], back: [] },
     });
   });
@@ -192,8 +188,6 @@ describe('routeTolls', () => {
       ok: true,
       tollCoins: 2,
       tollPaid: [{ villageId: 'x', key: 'x:1', coins: 2 }],
-      detourThere: 0,
-      detourBack: 1,
       detourMaps: { there: [], back: [2] },
     });
   });
@@ -206,7 +200,7 @@ describe('routeTolls', () => {
     expect(routeTolls(route, { coins: 10, dayCoins: 3, detourDays: 1 })).toMatchObject({
       ok: true,
       tollCoins: 0,
-      detourThere: 1,
+      detourMaps: { there: [1], back: [] },
     });
   });
 
@@ -219,8 +213,6 @@ describe('routeTolls', () => {
       ok: true,
       tollCoins: 0,
       tollPaid: [],
-      detourThere: 0,
-      detourBack: 0,
       detourMaps: { there: [], back: [] },
     });
   });
@@ -231,7 +223,6 @@ describe('routeTolls', () => {
       met: [met('x:1', 'x', 'there', 1, 1), met('x:1', 'x', 'back', 1, 1)],
     };
     const result = routeTolls(route, BUDGET);
-    expect(result).toMatchObject({ ok: true, detourThere: 1, detourBack: 1 });
-    expect(result.ok && result.detourMaps).toEqual({ there: [1], back: [1] });
+    expect(result).toMatchObject({ ok: true, detourMaps: { there: [1], back: [1] } });
   });
 });

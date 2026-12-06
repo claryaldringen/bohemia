@@ -18,6 +18,8 @@ export function shipmentDepsOf(deps: GameDeps): ShipmentDeps {
   return {
     shipments: deps.shipments,
     worldSeed: deps.worldSeed,
+    // fakta map cesty – dny zásilek a lidí tempem výprav (travel.md – Pravidla 1)
+    caravans: deps.caravans,
     villages: deps.villages,
     settlements: deps.settlements,
     houses: deps.houses,

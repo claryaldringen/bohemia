@@ -357,7 +357,7 @@ it('mapsOn – jen sídla na zadaných mapách, archivované ne', async () => {
   - `transportLimit(state, day, stages: readonly number[], river?)`, `landTransportLimit(state, day, stages)`, `boatTransportLimit(state, day, stages, river)`, `boatShipmentDays(stages, river)` (člun `boatLegDays(river.cells, …)` proti dnům po zemi ze `stages`); `HouseVillage.stages: readonly number[]` místo vzdálenosti `cellDistance` v `houseSpare`.
   - Pryč: `VASSALAGE.travelDaysPerCell`, `WORLD.travelDaysPerCell`, `VASSALAGE.transport.sameCellTripDays` (ověř `grep`, že nikdo jiný nečte), `floodWaitDays`, `tripFloodWaits`, `RouteTolls.detourThere/detourBack`, nečte-li je nikdo.
 
-- [ ] **Step 1: Napiš padající testy**
+- [x] **Step 1: Napiš padající testy**
 
 ```ts
 // shipment.test.ts
@@ -382,12 +382,12 @@ it('lidé na robotu – u pána za dny tempa výprav', async () => {
 });
 ```
 
-- [ ] **Step 2:** testy → FAIL.
-- [ ] **Step 3: Implementuj** podle Interfaces; use-casy berou `stages` z `routeStages` (vesnice odesílatele je načtená – `home: record.state`), `cells` zůstává pro `firstStep`, hlídky a řeku.
-- [ ] **Step 4:** přepiš očekávané dny v testech zásilek, roboty, služby, ochrany a výhledu; testy PASS, kontroly.
-- [ ] **Step 5: Měření po** – týž skript jako Úloha 2, krok 1 → `out-after.txt`. Do `docs/design/travel.md` sekce „Dopad (měření)“: tabulka za ves před/po (výpravy podle `by`, člověkodny na cestách, koupené kg, kovář souseda, sňatky, mez dopravy na 1–3 mapy); pod ní, které úlohy plánu cest ke stavbám mezi měřeními přibyly.
-- [ ] **Step 6: Docs** – `docs/design/vassalage.md`: Doprava a cílová ves – „2 herní dny na políčko“ přeškrtnout, nově tempo výprav (Martin 5. 12. 2026: „ano, zpomal i zásilky a stěhování“, „ano, zpomal i je“); Svolání – Cesta a jídlo (2 dny na políčko); tabulka Čísla. `docs/code/vassalage.md` – Zásilky, Doprava, Robota, Svolání, U hlídek.
-- [ ] **Step 7: Commit** `feat(game): zásilky a lidé ve službě tempem výprav`.
+- [x] **Step 2:** testy → FAIL.
+- [x] **Step 3: Implementuj** podle Interfaces; use-casy berou `stages` z `routeStages` (vesnice odesílatele je načtená – `home: record.state`), `cells` zůstává pro `firstStep`, hlídky a řeku.
+- [x] **Step 4:** přepiš očekávané dny v testech zásilek, roboty, služby, ochrany a výhledu; testy PASS, kontroly.
+- [x] **Step 5: Měření po** – týž skript jako Úloha 2, krok 1 → `out-after.txt`. Do `docs/design/travel.md` sekce „Dopad (měření)“: tabulka za ves před/po (výpravy podle `by`, člověkodny na cestách, koupené kg, kovář souseda, sňatky, mez dopravy na 1–3 mapy); pod ní, které úlohy plánu cest ke stavbám mezi měřeními přibyly.
+- [x] **Step 6: Docs** – `docs/design/vassalage.md`: Doprava a cílová ves – „2 herní dny na políčko“ přeškrtnout, nově tempo výprav (Martin 5. 12. 2026: „ano, zpomal i zásilky a stěhování“, „ano, zpomal i je“); Svolání – Cesta a jídlo (2 dny na políčko); tabulka Čísla. `docs/code/vassalage.md` – Zásilky, Doprava, Robota, Svolání, U hlídek.
+- [x] **Step 7: Commit** `feat(game): zásilky a lidé ve službě tempem výprav`.
 
 ### Task 5: Registr cest a výpravy na trh v něm
 

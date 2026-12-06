@@ -3,12 +3,20 @@ import { villageHorses } from '../../village/livestock/horses';
 import { villageOxen } from '../../village/livestock/oxen';
 import type { Person, VillageState } from '../../village/types';
 import { woodLogs } from '../../village/forest/wood';
+import { TRAVEL_MAP_MILLI_DAYS, travelStages } from '../../world/travel-tempo';
 import { noMacroGoods, type MacroBundle } from '../macro';
 
 // Vsi pro testy zásilek (shipment.test.ts, application/__tests__/shipments.test.ts): odesílatel
 // s koňmi, voly, kravami, senem, klády a rodinami; příjemce s prázdnými ohradami.
 
 export const DAY = START;
+
+/**
+ * Úseky cesty přes `cells` map, všechny typické (`TRAVEL_MAP_MILLI_DAYS`) – domov a cíl polovinou
+ * (`travelStages`; travel.md – Pravidla 1).
+ */
+export const stagesOf = (cells: number): number[] =>
+  travelStages(new Array<number>(cells + 1).fill(TRAVEL_MAP_MILLI_DAYS));
 const YEAR = 365.25;
 
 function person(id: number, age: number, sex: Person['sex'], extra: Partial<Person> = {}): Person {

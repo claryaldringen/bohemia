@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { dayIndexOf } from '../../domain/calendar';
-import { DAY, bundle, receiver, sender } from '../../domain/vassalage/__tests__/shipment-fixtures';
+import {
+  DAY,
+  bundle,
+  receiver,
+  sender,
+  stagesOf,
+} from '../../domain/vassalage/__tests__/shipment-fixtures';
+import { travelLegDays } from '../../domain/world/travel-tempo';
 import type { VillageState } from '../../domain/village';
 import {
   answerAbsentLevies,
@@ -40,6 +47,9 @@ function named(state: VillageState, name: string): VillageState {
   state.people.push({ id: 900, name, bornDay: DAY - 15_000, dwellingId: 500, sex: 'male' });
   return state;
 }
+
+/** Dny cesty vazal (0,0) → pán (3,1) přes typické mapy tempem výprav (travel.md – Pravidla 1). */
+const ARRIVE = travelLegDays({ stages: stagesOf(3) });
 
 async function world(): Promise<{
   deps: LevyDeps;
@@ -210,7 +220,7 @@ describe('roční dialog Odvody', () => {
     expect(sent[0]!.payload).toMatchObject({
       vassalName: 'Ctibor',
       message: 'Špatný rok.',
-      arrivesDay: DAY + 6,
+      arrivesDay: DAY + ARRIVE,
       parts: [{ good: 'grainKg', sent: 100, agreed: 150 }],
     });
     expect(JSON.stringify(sent[0]!.payload)).not.toContain('hrac-');
@@ -245,22 +255,22 @@ describe('roční dialog Odvody', () => {
       today: DAY,
     };
     // vzdálenost 3 políčka = 6 dní cesty
-    expect(await answerLevy(w.deps, input)).toMatchObject({ ok: true, arrivesDay: DAY + 6 });
+    expect(await answerLevy(w.deps, input)).toMatchObject({ ok: true, arrivesDay: DAY + ARRIVE });
     expect(w.shipments.rows).toHaveLength(0);
     const home = (await w.villages.find(w.vassalVillage))!.state;
     const away = home.people.filter((p) => p.away);
     expect(away).toHaveLength(1);
     expect(away[0]!.away).toMatchObject({
       kind: 'labor',
-      untilDay: DAY + 6 + 30 + 6,
+      untilDay: DAY + ARRIVE + 30 + ARRIVE,
       hostVillageId: w.lordVillage,
     });
     const arrive = w.villages.inbox.events.filter((e) => e.body.kind === 'guests-arrive');
     expect(arrive).toHaveLength(1);
-    expect(arrive[0]).toMatchObject({ villageId: w.lordVillage, day: DAY + 6 });
+    expect(arrive[0]).toMatchObject({ villageId: w.lordVillage, day: DAY + ARRIVE });
     expect(arrive[0]!.body).toMatchObject({
       fromVillageId: w.vassalVillage,
-      guests: [{ kind: 'labor', untilDay: DAY + 6 + 30, adult: true }],
+      guests: [{ kind: 'labor', untilDay: DAY + ARRIVE + 30, adult: true }],
     });
     expect(await answerLevy(w.deps, input)).toEqual({ ok: false, reason: DIALOG_CLOSED });
     const again = (await w.villages.find(w.vassalVillage))!.state;
@@ -281,7 +291,7 @@ describe('roční dialog Odvody', () => {
     const record = (await w.villages.find(w.vassalVillage))!;
     const crashed = dispatchCorvee(record.state, DAY, {
       laborDays: 45,
-      travelDays: 6,
+      travelDays: ARRIVE,
       homeVillageId: w.vassalVillage,
       hostVillageId: w.lordVillage,
       hostName: 'Lhota',
@@ -289,8 +299,14 @@ describe('roční dialog Odvody', () => {
     });
     if (!crashed.ok) throw new Error(crashed.reason);
     await w.villages.save(w.vassalVillage, crashed.state, record.version);
-    expect(await sendCorvee(w.deps.shipments, input)).toEqual({ ok: true, arrivesDay: DAY + 6 });
-    expect(await sendCorvee(w.deps.shipments, input)).toEqual({ ok: true, arrivesDay: DAY + 6 });
+    expect(await sendCorvee(w.deps.shipments, input)).toEqual({
+      ok: true,
+      arrivesDay: DAY + ARRIVE,
+    });
+    expect(await sendCorvee(w.deps.shipments, input)).toEqual({
+      ok: true,
+      arrivesDay: DAY + ARRIVE,
+    });
     const home = (await w.villages.find(w.vassalVillage))!.state;
     expect(home.people.filter((p) => p.away)).toHaveLength(2);
     const arrive = w.villages.inbox.events.filter((e) => e.body.kind === 'guests-arrive');

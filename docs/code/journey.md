@@ -534,7 +534,7 @@ U hlídek) rozhodují u hlídek při odeslání pro cestu tam i zpět podle regi
   → `PATROL_BLOCKED_REASON`; poplatky sečtené po mapách a cestách; domovská a cílová mapa se platí
   vždy – nemá-li na ně ves mince, `PATROL_TOLL_REASON`; mapu mezi nimi (v pořadí cesty) zaplatí,
   je-li součet nejvýš `detourDays` × `dayCoins` (při shodě zaplatí jako karavana – návrh Clauda)
-  a zbývají mince, jinak objede (`detourThere` / `detourBack` + `detourDays`). `tollPaid` – táž
+  a zbývají mince, jinak objede (`detourMaps` – indexy `routeMaps` tam a zpět). `tollPaid` – táž
   hlídka tam i zpět jednou se součtem. Cena dne `tripDayCoins(lidé)` = lidé ×
   `FOOD_NEED_KG_PER_YEAR.adult` ÷ 365 ÷ `MARKET.grainKgPerCoin` (≈ 0,005 mince na člověka – mapu
   mezi domovem a cílem s mýtem aspoň 1 mince tak výprava skoro vždy objede).

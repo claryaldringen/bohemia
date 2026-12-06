@@ -7,7 +7,7 @@ import { VASSALAGE } from '../rules-vassalage';
 import { villageSpare } from '../spare';
 import { checkBundle } from '../terms';
 import { transportLimit } from '../transport';
-import { DAY, bundle, receiver, sender } from './shipment-fixtures';
+import { DAY, bundle, receiver, sender, stagesOf } from './shipment-fixtures';
 
 // Kámen jako makrokomodita (vassalage.md – Makrokomodity; Martin 8. 11. 2026: „kámen může být
 // komoditou v obchodě nebo ve vazalském tributu“).
@@ -21,7 +21,7 @@ describe('kámen jako makrokomodita', () => {
   });
 
   it('doprava: jen vozem, celé m³ z nákladu vozů (2 500 kg na m³)', () => {
-    const limit = transportLimit(sender(), DAY, 1);
+    const limit = transportLimit(sender(), DAY, stagesOf(1));
     expect(limit.stoneM3).toBeGreaterThanOrEqual(0);
     expect(limit.stoneM3).toBe(
       Math.floor(
@@ -54,15 +54,18 @@ describe('kámen jako makrokomodita', () => {
     const from = sender();
     const to = receiver();
     const b = bundle({ stoneM3: 3 });
-    expect(dispatchShipment(from, DAY, { bundle: b, cells: 1, firstStep: 'E' })).toEqual({
+    expect(
+      dispatchShipment(from, DAY, { bundle: b, cells: 1, stages: stagesOf(1), firstStep: 'E' }),
+    ).toEqual({
       ok: false,
       reason: 'Ves tolik kamene nemá.',
     });
     addStone(from, 10, null);
-    const limit = transportLimit(from, DAY, 1).stoneM3;
+    const limit = transportLimit(from, DAY, stagesOf(1)).stoneM3;
     const sent = dispatchShipment(from, DAY, {
       bundle: bundle({ stoneM3: Math.max(1, limit) }),
       cells: 1,
+      stages: stagesOf(1),
       firstStep: 'E',
     });
     if (limit < 1) {

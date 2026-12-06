@@ -314,9 +314,13 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
   scéně odchází jako **výprava** (jako k sousedům – [obchod](trade.md), Doprava): nosič 25 kg,
   kláda 100 kg = dva nosiči, vůz 400 / 800 kg s voly a vozkou, honák na 10 kusů dobytka nebo
   koní; lidé a robota jdou po svých.
-- **Cesta** (návrh Clauda): každá ves rodu posílá svůj díl zvlášť v den odpovědi, **2 herní dny
-  na políčko vzdálenosti** tam i zpět (přechod mapy 1–3 dny – [válka](war.md)); nosiči a vozky
-  po dobu cesty nepracují, vozy s voly neorou.
+- **Cesta** (návrh Clauda): každá ves rodu posílá svůj díl zvlášť v den odpovědi, ~~2 herní dny
+  na políčko vzdálenosti tam i zpět~~ – nově **tempem výprav** jako karavany a výpravy na trh
+  ([cesty](travel.md) – Pravidla 1; Martin 5. 12. 2026: „ano, zpomal i zásilky a stěhování“):
+  dny cesty z délky cesty po mapách – domovská a cílová mapa polovinou přejezdu, mapy mezi nimi
+  celé, nahoru na celé dny (k sousedovi po typické stezce ≈ 6 dní, uvnitř mapy ≈ 3); nosiči se
+  vrátí za tolik dní zpět. Nosiči a vozky po dobu cesty nepracují, vozy s voly neorou; mez dopravy
+  (listopadová práce ÷ dny tam a zpět) je proto ≈ 3× menší než při 2 dnech na políčko.
 - **Kam:** do **cílové vsi** z dohody, jinak do vlastní vsi pána (Martin: „ok“).
 - Co je na cestě, dojde i po konci vazalství.
 - **Jen o patro výš:** co pán přijal, je jeho; svým pánům odvádí podle svých dohod.
@@ -333,7 +337,8 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
   veřejné stavby typu opevnění**“. Domluvené **člověkodni za rok**; vazal v dialogu vybere lidi
   (předvyplněno – dospělí od 16 let, které ves nejméně postrádá, ne muži rodu). V pánově vsi se
   zapojí do práce jako ostatní vesničané, **jídlo jim dává pánova ves**, po odpracování se vrátí.
-  Cesta se do odpracovaných dní nepočítá (návrh Clauda).
+  Cesta se do odpracovaných dní nepočítá (návrh Clauda); jde **tempem výprav** jako zásilka
+  (Martin 5. 12. 2026: „ano, zpomal i je“).
   - Návrh Clauda (Ú4.5): jeden člověk odpracuje **nejvýš 30 dní** – víc člověkodní znamená víc
     lidí; ves, která tolik lidí nemá, je pošle déle, ale nejvýš na rok. Muži rodu ani jejich ženy
     na robotu nejdou, z domu jde po jednom a dům si nechá aspoň jednoho pracujícího dospělého.
@@ -372,8 +377,9 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
   propadlé svolání dny nevezme. Na jednu dohodu čeká nejvýš jedno svolání (návrh Clauda).
 - **Míň mužů** než domluveno (i s muži jeho vazalů, kteří přišli na jeho svolání) se zapíše jako
   neplnění, víc smí (návrh Clauda – jako u dávek).
-- **Cesta a jídlo** (návrh Clauda): pěšky nebo na svých koních ([koně](horses.md)), 2 herní dny
-  na políčko; jídlo na cestu nesou z domova, během služby je **živí ves, kde slouží** (jako
+- **Cesta a jídlo** (návrh Clauda): pěšky nebo na svých koních ([koně](horses.md)), ~~2 herní
+  dny na políčko~~ – nově **tempem výprav** jako zásilka, tam i domů (Martin 5. 12. 2026: „ano,
+  zpomal i je“ – i ochrana a pomoc); jídlo na cestu nesou z domova, během služby je **živí ves, kde slouží** (jako
   u roboty).
 - **Ve službě velí pán** – muži se připojí k jeho výpravě nebo obraně jako jeho muži (síla podle
   výcviku a koní – [válka](war.md)); vrátí se po domluvených dnech, nebo dřív, když je pán
@@ -633,7 +639,7 @@ Ves bez vojvody držitelova rodu (ponechaná odúmrť, ves bez muže rodu) potř
 | Nový návrh po odmítnutí           | po 1 skutečném dni (Martin)                                |
 | Roční dialog (dávky, splátky)     | 1. 11. (Martin), do 31. 12., pak odvede správce            |
 | Pojistka ve výhledu               | osivo a jídlo na 2 roční potřeby                           |
-| Cesta dávky, lidí, služby, pomoci | 2 herní dny na políčko vzdálenosti                         |
+| Cesta dávky, lidí, služby, pomoci | tempem výprav (travel.md – Pravidla 1; Martin 5. 12.)      |
 | Doprava                           | nosič 25 kg, kláda 2 nosiči, vůz 400 / 800 kg, honák 10    |
 | Služba                            | muž rodu od 16 let (Martin), dny za herní rok podle dohody |
 | Povýšení vesničana                | muž od 16 let, nejvýš 1 za herní rok (Martin)              |

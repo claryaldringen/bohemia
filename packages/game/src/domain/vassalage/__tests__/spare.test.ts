@@ -19,7 +19,8 @@ import { noMacroGoods } from '../macro';
 import { VASSALAGE } from '../rules-vassalage';
 import { found } from '../../village/core/__tests__/simulate-fixtures';
 import { peopleOffer, villageSpare } from '../spare';
-import { houseSpare, transportLimit } from '../transport';
+import { houseSpare, landTransportLimit, transportLimit } from '../transport';
+import { stagesOf } from './shipment-fixtures';
 
 // Výhled „kolik můžu postrádat“ (vassalage.md – Dávky, Výhled; Doprava a cílová ves). Ves ve tvaru
 // Vlkova – plný Vlkov z vývojové DB má 3 MB (díly po čtvercích), do fixtur se nehodí; zásoby, seno,
@@ -27,7 +28,6 @@ import { houseSpare, transportLimit } from '../transport';
 // 6,99 čd společné práce denně).
 
 const NOV_1 = dayIndexOf({ year: 600, month: 11, day: 1 });
-const TARGET = { x: 0, y: 0 };
 
 function vlkov(): VillageState {
   const s = withBuiltFirstDwelling(
@@ -81,37 +81,46 @@ describe('výhled přebytku vsi (villageSpare)', () => {
 });
 
 describe('doprava a výhled rodu (transportLimit, houseSpare)', () => {
-  it('vzdálený vazal (5 políček) odvede méně klád než blízký (1 políčko)', () => {
+  it('mez dopravy – dny tam a zpět z úseků', () => {
     const s = vlkov();
-    const near = houseSpare([{ state: s, cell: { x: 1, y: 0 } }], TARGET, noMacroGoods());
-    const far = houseSpare([{ state: s, cell: { x: 5, y: 3 } }], TARGET, noMacroGoods());
-    expect(far.logs).toBeLessThan(near.logs);
-    // 6,99 čd × 30 dní listopadu; tam a zpět 2 × 2 dny na políčko; kláda = 2 nosiči
+    // 6,99 čd × 30 dní listopadu; úseky [2 582, 2 582] – 6 dní tam, 12 tam a zpět (travel.md)
     const labor = 6.99 * 30;
-    const trip = (cells: number): number => 2 * cells * VASSALAGE.travelDaysPerCell;
-    expect(near.logs).toBe(Math.floor(Math.floor(labor / trip(1)) / 2));
-    expect(far.logs).toBe(Math.floor(Math.floor(labor / trip(5)) / 2));
+    expect(landTransportLimit(s, NOV_1, [2_582, 2_582]).grainKg).toBe(
+      Math.floor(labor / 12 + 1e-9) * VASSALAGE.transport.porterKg,
+    );
+  });
+
+  it('vzdálený vazal (5 map) odvede méně klád než blízký (1 mapa)', () => {
+    const s = vlkov();
+    const near = houseSpare([{ state: s, stages: stagesOf(1) }], noMacroGoods());
+    const far = houseSpare([{ state: s, stages: stagesOf(5) }], noMacroGoods());
+    expect(far.logs).toBeLessThan(near.logs);
+    // 6,99 čd × 30 dní listopadu; tam a zpět 2 × dny tempa výprav; kláda = 2 nosiči
+    const labor = 6.99 * 30;
+    expect(near.logs).toBe(Math.floor(Math.floor(labor / 12) / 2));
+    expect(far.logs).toBe(Math.floor(Math.floor(labor / 52) / 2));
     // přebytek klád je velký – výhled drží doprava
-    expect(near.logs).toBe(transportLimit(s, NOV_1, 1).logs);
+    expect(near.logs).toBe(transportLimit(s, NOV_1, stagesOf(1)).logs);
   });
 
   it('závazky jiným pánům výhled zmenší', () => {
     const s = vlkov();
-    const villages = [{ state: s, cell: { x: 1, y: 0 } }];
-    const free = houseSpare(villages, TARGET, noMacroGoods());
+    // uvnitř mapy (polovina přejezdu) – doprava klád stačí i na závazky
+    const villages = [{ state: s, stages: stagesOf(0) }];
+    const free = houseSpare(villages, noMacroGoods());
     const owed = { ...noMacroGoods(), logs: 10, hayKg: 100 };
-    const bound = houseSpare(villages, TARGET, { ...owed, laborDays: 500 });
+    const bound = houseSpare(villages, { ...owed, laborDays: 500 });
     expect(bound.logs).toBe(free.logs - 10);
     expect(bound.hayKg).toBe(Math.max(0, free.hayKg - 100));
     expect(bound.laborDays).toBe(free.laborDays - 500);
     // víc závazků, než ves dá – nula, ne záporně
-    const all = houseSpare(villages, TARGET, { ...owed, logs: 10_000 });
+    const all = houseSpare(villages, { ...owed, logs: 10_000 });
     expect(all.logs).toBe(0);
   });
 
   it('vůz s volem zvětší dopravu obilí i klád', () => {
-    const plain = transportLimit(vlkov(), NOV_1, 1);
-    const cart = transportLimit(withCart(vlkov()), NOV_1, 1);
+    const plain = transportLimit(vlkov(), NOV_1, stagesOf(1));
+    const cart = transportLimit(withCart(vlkov()), NOV_1, stagesOf(1));
     expect(cart.grainKg).toBeGreaterThan(plain.grainKg);
     expect(cart.logs).toBeGreaterThan(plain.logs);
     // dobytek žene honák – vůz na něj nemá vliv
@@ -120,10 +129,10 @@ describe('doprava a výhled rodu (transportLimit, houseSpare)', () => {
 
   it('vymřelá ves nic nedá, cesta uvnitř políčka je nejkratší', () => {
     const s = vlkov();
-    const home = transportLimit(s, NOV_1, 0);
-    expect(home.logs).toBeGreaterThan(transportLimit(s, NOV_1, 1).logs);
+    const home = transportLimit(s, NOV_1, stagesOf(0));
+    expect(home.logs).toBeGreaterThan(transportLimit(s, NOV_1, stagesOf(1)).logs);
     const dead = { ...vlkov(), extinctDay: NOV_1 - 1 };
-    const out = houseSpare([{ state: dead, cell: TARGET }], TARGET, noMacroGoods());
+    const out = houseSpare([{ state: dead, stages: stagesOf(0) }], noMacroGoods());
     expect(out.logs).toBe(0);
     expect(out.laborDays).toBe(0);
   });
@@ -132,8 +141,8 @@ describe('doprava a výhled rodu (transportLimit, houseSpare)', () => {
     const s = withCart(vlkov());
     const before = structuredClone(s);
     villageSpare(s, NOV_1);
-    transportLimit(s, NOV_1, 3);
-    houseSpare([{ state: s, cell: { x: 2, y: 2 } }], TARGET, noMacroGoods());
+    transportLimit(s, NOV_1, stagesOf(3));
+    houseSpare([{ state: s, stages: stagesOf(2) }], noMacroGoods());
     expect(s).toEqual(before);
   });
 

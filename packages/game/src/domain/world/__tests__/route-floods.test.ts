@@ -3,13 +3,7 @@ import { dayIndexOf } from '../../calendar';
 import { FLOOD } from '../../village/rules/rules-disasters';
 import { yearWeather } from '../../village/disasters/weather';
 import { fordsOpenFrom } from '../../village/disasters/ford-closure';
-import {
-  floodWaitDays,
-  legFloodWaits,
-  routeRiverSteps,
-  tripFloodWaits,
-  type RouteFord,
-} from '../route-floods';
+import { legFloodWaits, routeRiverSteps, type RouteFord } from '../route-floods';
 import { TRAVEL_MAP_MILLI_DAYS } from '../travel-tempo';
 import { skeletonSlice } from '../skeleton/slice';
 
@@ -64,58 +58,6 @@ describe('routeRiverSteps – mapy cesty, kde trasa přechází řeku kostry', (
       for (const s of there) expect(s.step).toBeGreaterThan(0);
       for (const s of there) expect(s.step).toBeLessThan(cells);
     }
-  });
-});
-
-describe('floodWaitDays – čekání u zatopeného brodu', () => {
-  const ford: RouteFord[] = [{ step: 1, weatherSeed: WEATHER }];
-
-  it('výprava přijde k brodu v den povodně – čeká, než voda opadne', () => {
-    // 2 mapy, 1 den cesty: brod první mapy hned v den odjezdu
-    expect(floodWaitDays(ford, 2, FLOOD_DAY, 1)).toBe(FLOOD.standDays);
-    expect(floodWaitDays(ford, 2, FLOOD_DAY + 1, 1)).toBe(FLOOD.standDays - 1);
-    expect(floodWaitDays(ford, 2, FLOOD_DAY + FLOOD.standDays, 1)).toBe(0);
-    expect(floodWaitDays(ford, 2, FLOOD_DAY - 1, 1)).toBe(0);
-  });
-
-  it('den u brodu podle polohy mapy na cestě (uprostřed mapy, dny rovnoměrně)', () => {
-    // zásilka: 3 mapy za 6 dní – brod 2. mapy ve 3. dni, cestou zpět (k = 1) v 1. dni
-    const second: RouteFord[] = [{ step: 2, weatherSeed: WEATHER }];
-    expect(floodWaitDays(second, 3, FLOOD_DAY - 3, 6)).toBe(FLOOD.standDays);
-    expect(floodWaitDays(second, 3, FLOOD_DAY - 4, 6)).toBe(0);
-    expect(floodWaitDays(second, 3, FLOOD_DAY - 1, 6, true)).toBe(FLOOD.standDays);
-  });
-
-  it('čekání u prvního brodu posune den u dalšího', () => {
-    // dvě mapy s touž povodní: první čeká celou vodu, ke druhé dojde po opadnutí
-    const two: RouteFord[] = [
-      { step: 2, weatherSeed: WEATHER },
-      { step: 1, weatherSeed: WEATHER },
-    ];
-    expect(floodWaitDays(two, 3, FLOOD_DAY, 2)).toBe(FLOOD.standDays);
-  });
-
-  it('bez brodů, na sousední mapu a bez povodně – nic', () => {
-    expect(floodWaitDays([], 5, FLOOD_DAY, 4)).toBe(0);
-    expect(floodWaitDays(ford, 1, FLOOD_DAY, 0)).toBe(0);
-    expect(
-      tripFloodWaits(undefined, 3, {
-        departDay: FLOOD_DAY,
-        thereDays: 2,
-        stayDays: 1,
-        backDays: 2,
-      }),
-    ).toEqual({ there: 0, back: 0 });
-  });
-
-  it('tam i zpět: cesta zpět začíná den po pobytu i s čekáním tam', () => {
-    expect(
-      tripFloodWaits(ford, 2, { departDay: FLOOD_DAY, thereDays: 1, stayDays: 1, backDays: 1 }),
-    ).toEqual({ there: FLOOD.standDays, back: 0 });
-    // tam suchou nohou, zpět v den povodně
-    expect(
-      tripFloodWaits(ford, 2, { departDay: FLOOD_DAY - 3, thereDays: 1, stayDays: 2, backDays: 1 }),
-    ).toEqual({ there: 0, back: FLOOD.standDays });
   });
 });
 

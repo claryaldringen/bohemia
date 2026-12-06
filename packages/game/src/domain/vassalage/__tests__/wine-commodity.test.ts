@@ -9,7 +9,7 @@ import { checkBundle } from '../terms';
 import { transportLimit } from '../transport';
 import { villageSpare } from '../spare';
 import { TRADE_GOOD_VALUES } from '../../village/rules/rules-trade';
-import { bundle, DAY, receiver, sender } from './shipment-fixtures';
+import { bundle, DAY, receiver, sender, stagesOf } from './shipment-fixtures';
 
 // Víno jako makrokomodita (plán víno – Úloha 10; Martin 3. 12. 2026: víno smí vazal odvádět pánovi
 // jako obilí nebo kámen, „ano“). Vzor: stone-commodity.test.ts.
@@ -37,7 +37,7 @@ describe('víno jako makrokomodita', () => {
 
   it('doprava: víno jako obilí (litr = kg), po zemi i člunem', () => {
     const s = sender();
-    const land = transportLimit(s, DAY, 1);
+    const land = transportLimit(s, DAY, stagesOf(1));
     expect(land.wineL).toBe(land.grainKg);
   });
 
@@ -66,6 +66,7 @@ describe('víno jako makrokomodita', () => {
     const sent = dispatchShipment(from, DAY, {
       bundle: bundle({ wineL: 1_000 }),
       cells: 1,
+      stages: stagesOf(1),
       firstStep: FIRST,
     });
     if (!sent.ok) throw new Error(sent.reason);
@@ -80,6 +81,7 @@ describe('víno jako makrokomodita', () => {
     const mixed = dispatchShipment(withWine(2_000), DAY, {
       bundle: bundle({ wineL: 500, grainKg: 500 }),
       cells: 1,
+      stages: stagesOf(1),
       firstStep: FIRST,
     });
     expect(mixed.ok).toBe(true);
@@ -90,6 +92,7 @@ describe('víno jako makrokomodita', () => {
       dispatchShipment(sender(), DAY, {
         bundle: bundle({ wineL: 10 }),
         cells: 1,
+        stages: stagesOf(1),
         firstStep: FIRST,
       }),
     ).toEqual({ ok: false, reason: 'Ves tolik vína nemá.' });
@@ -98,6 +101,7 @@ describe('víno jako makrokomodita', () => {
       dispatchShipment(rich, DAY, {
         bundle: bundle({ wineL: 1_000_000 }),
         cells: 1,
+        stages: stagesOf(1),
         firstStep: FIRST,
       }),
     ).toEqual({ ok: false, reason: 'Vína je víc, než ves unese.' });
@@ -105,6 +109,7 @@ describe('víno jako makrokomodita', () => {
       dispatchShipment(withWine(100), DAY, {
         bundle: bundle({ wineL: 10.5 }),
         cells: 1,
+        stages: stagesOf(1),
         firstStep: FIRST,
       }),
     ).toEqual({ ok: false, reason: 'Víno se vozí po celých litrech.' });
@@ -120,12 +125,14 @@ describe('víno jako makrokomodita', () => {
     const by = dispatchShipment(boated(), DAY, {
       bundle: bundle({ wineL: 600 }),
       cells: 3,
+      stages: stagesOf(3),
       firstStep: FIRST,
       river: down(3),
     });
     const land = dispatchShipment(boated(), DAY, {
       bundle: bundle({ wineL: 600 }),
       cells: 3,
+      stages: stagesOf(3),
       firstStep: FIRST,
     });
     if (!by.ok || !land.ok) throw new Error('zásilka měla jít');
@@ -137,6 +144,7 @@ describe('víno jako makrokomodita', () => {
     const sent = dispatchShipment(sender(), DAY, {
       bundle: bundle({ grainKg: 100 }),
       cells: 1,
+      stages: stagesOf(1),
       firstStep: FIRST,
     });
     if (!sent.ok) throw new Error(sent.reason);
