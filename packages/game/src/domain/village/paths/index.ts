@@ -28,3 +28,5 @@ export * from './planned-blocked';
 export * from './site-roads';
 export { stepCostBetween } from './network-search';
 export { formRoad } from './roads-form';
+export * from './last-legs';
+export * from './network-walk';

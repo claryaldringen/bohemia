@@ -1409,3 +1409,50 @@ Rozhodnutí plánu 14 (`docs/superpowers/plans/2026-12-04-bridges-toll-caravans.
   (`SceneVillage` v prohlížeči – vozy ve workeru, náhled vozové cesty) potřebují `bridges` z pohledu
   (Úloha 16).
 - **Testy:** `paths/__tests__/bridge-network.test.ts`.
+
+## Chůze po síti (building-paths.md – pravidla 6, 7)
+
+Plán cest ke stavbám, Úloha 8 (6. 12. 2026) – čisté funkce, zatím je nic nevolá (vzdálenosti práce
+ze sítě přijdou s Úlohou 11, postavy ve scéně s Úlohou 12). Chodí se od dveří po cestě a po síti
+cest k místu nejbližšímu cíli, mimo cestu jen poslední kus k cíli bez cesty (pole, les, voda,
+louka, kraj mapy).
+
+- **Mapa posledních kusů** (`paths/last-legs.ts` – `lastLegMap(grid, network)`): jedna Dijkstra po
+  mřížce chodců (`villageWalkGrid` – táž jako hledání tras: voda bez brodu, svah nad `CLIMB_SLOPE`,
+  ploty, domy neprůchodné, překážky dražší; skutečné rychlosti, bez zvyku) ze všech průchodných
+  buněk sítě (`network` – maska `roadMask` živých cest, bez opuštěných) najednou, 8-okolí, cena
+  kroku `stepCostBetween` (úhlopříčně jen kolem průchodných rohů). Cena kroku je souměrná, takže
+  hledání od sítě ven je hledání od každého cíle k síti. `LastLegMap`: `cost[c]` m chůze k síti
+  (součet `quantizedStep` – přesné součty, opravdové remízy), `toward[c]` index směru
+  v `NEIGHBOURS_8` k další buňce k síti (`LEG_NETWORK` −1 buňka sítě, `LEG_UNREACHABLE` −2
+  nedosažitelná), `attach[c]` buňka sítě, kam kus dojde (napojení se určí při vybrání buňky z haldy –
+  kroky jsou kladné, předchůdce už je hotový). Remíza: ze stejně drahých předchůdců nižší index.
+  Bez sítě všechno −2. Paměť `WeakMap` podle mřížky – s toutéž sítí (porovnání masky) týž objekt.
+- **Poslední kus a napojení** (`lastLegOf(map, roads, cells)`): cíl z víc buněk (pole, sad a vinice
+  jako celek – paths.md, Stálé trasy, pravidlo 2) bere buňku s nejmenší cenou (remíza nižší
+  index); `LastLeg.cells` od ní po `toward` k síti, `costM` = `cost[from]`. Napojení
+  `RoadAttach { roadId, along, x, z }` = nejbližší bod osy živé cesty (`NetworkRoad` – `Road` vsi:
+  `WalkRoad` s `id`, opuštěné se přeskočí) ke středu buňky sítě (`nearestRoadAttach`; remíza nižší
+  `id` cesty, v cestě první úsek); `along` m od začátku osy po úsečkách `length2` jako
+  `walkGraph`. Nedosažitelný cíl nebo žádná živá cesta → null. Výsledek nezávisí na pořadí cest.
+- **Síť od dveří** (`paths/network-walk.ts`): `networkFrom(graph, starts, roads)` – Dijkstra po
+  grafu os živých cest (`walkGraph([], { roads, ground })` – stupeň, mokřina, brody, stromy, stěny
+  opevnění) z jednoho nebo víc napojení dveří najednou (vzdálenost od nejbližších): z napojení po
+  ose k oběma uzlům jeho úseku (`roadPieceCost`), dál po úsecích grafu; všechny ceny po kvantech
+  (`quantizedStep`, nulový kus 0). Vrací `NetworkWalk { dist, starts }` (plán: jen `dist` –
+  napojení dveří jsou potřeba pro chůzi v témž úseku). `walkAt(graph, from, attach, roads)` –
+  vzdálenost do bodu napojení uprostřed úseku: z uzlu na kraji úseku po ose, nebo rovnou po ose
+  od dveří v témž úseku; přes stěnu opevnění uvnitř úseku kus po ose bez objížďky. `roads` musí
+  být tytéž cesty v témž pořadí jako graf (řetěz cesty `roadId` = řetěz s jejím indexem; uzly bodů
+  osy se v řetězu najdou podle souřadnic – body objížďky stěn se přeskočí). Chůze celkem = `walkAt`
+  - `LastLeg.costM` (+ po poli ke středu dílu – Úloha 11).
+- **Výkon** (6. 12. 2026, vsi testovacího světa z výpisů 5. 12. – Cestice, Meandr, Niva, Průsmyk;
+  mřížka chodců 102–130 tisíc buněk; měřeno při souběžné zátěži jiných běhů): `lastLegMap`
+  35–56 ms, z paměti ≈ 1 ms (porovnání masky), `lastLegOf` + `walkAt` 0,01–0,03 ms na cíl,
+  `networkFrom` 0,1–0,6 ms, `walkGraph` do 1,3 ms (`villageWalkGrid` sama 220–370 ms).
+- **Nesouvislá síť:** cesty vsi nemusí tvořit jednu souvislou síť (Cestice 3 části grafu os,
+  Průsmyk 2) – napojení na část bez dveří dá `walkAt` Infinity; jak s tím zacházet, řeší až
+  Úloha 11 (vzdálenosti práce ze sítě).
+- **Testy:** `paths/__tests__/last-legs.test.ts` (plot a voda, svah nad 0,30 na mřížce
+  `villageGrid`, pole jako celek, remízy, nedosažitelný cíl, pořadí cest),
+  `paths/__tests__/network-walk.test.ts` (dvoje dveře, napojení uprostřed úseku, upravená cesta).

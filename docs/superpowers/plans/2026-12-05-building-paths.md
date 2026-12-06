@@ -410,7 +410,7 @@ Pravidla 6 a 7 (building-paths.md – Chůze po síti). Nic je zatím nevolá �
   - `walkAt(graph: WalkGraph, dist: Float64Array, attach: RoadAttach, roads: readonly WalkRoad[]): number` – vzdálenost po síti do bodu napojení (mezi dvěma uzly řetězu cesty `roadId`, po ceně kusu `roadPieceCost`).
 - Paměť: mapa v `WeakMap` podle mřížky (jen zrychlení, výsledek týž).
 
-- [ ] **Step 1: Napiš padající testy**
+- [x] **Step 1: Napiš padající testy**
 
 ```ts
 // last-legs.test.ts (mřížka 30×30, cena 1, síť = sloupec 5)
@@ -428,11 +428,13 @@ it('napojení uprostřed úseku – po ose, ne k uzlu', () => {});
 it('upravená cesta je rychlejší než vyšlapaná (roadPieceCost)', () => {});
 ```
 
-- [ ] **Step 2:** `npx vitest run packages/game/src/domain/village/paths/__tests__/last-legs.test.ts packages/game/src/domain/village/paths/__tests__/network-walk.test.ts` – FAIL.
-- [ ] **Step 3: Implementuj** (deterministická vrstva – jen `det-math.ts`, žádné `Math.*` mimo něj).
-- [ ] **Step 4:** testy – PASS; `npm run test` (`| tail -20`) – otisky beze změny.
-- [ ] **Step 5: Docs** – `docs/code/village-roads.md`, nová sekce „Chůze po síti (building-paths.md – pravidla 6, 7)“: mapa posledních kusů, napojení, síť od dveří.
-- [ ] **Step 6: Commit** `feat(game): mapa posledních kusů a chůze po síti`.
+- [x] **Step 2:** `npx vitest run packages/game/src/domain/village/paths/__tests__/last-legs.test.ts packages/game/src/domain/village/paths/__tests__/network-walk.test.ts` – FAIL.
+- [x] **Step 3: Implementuj** (deterministická vrstva – jen `det-math.ts`, žádné `Math.*` mimo něj).
+- [x] **Step 4:** testy – PASS; `npm run test` (`| tail -20`) – otisky beze změny.
+- [x] **Step 5: Docs** – `docs/code/village-roads.md`, nová sekce „Chůze po síti (building-paths.md – pravidla 6, 7)“: mapa posledních kusů, napojení, síť od dveří.
+- [x] **Step 6: Commit** `feat(game): mapa posledních kusů a chůze po síti`.
+
+> **Hotovo 6. 12. 2026 – odchylky rozhraní:** cesty jsou `NetworkRoad` (`WalkRoad` s `id`, opuštěné se v napojení přeskočí – `Road` vsi vyhovuje); `networkFrom` vrací `NetworkWalk { dist, starts }` a `walkAt(graph, from: NetworkWalk, attach, roads)` – napojení dveří jsou potřeba pro chůzi po ose v témž úseku (dveře i cíl mezi dvěma uzly). Ceny po síti po kvantech `quantizedStep` (nulový kus 0). Navíc `nearestRoadAttach`, `LEG_NETWORK` (−1), `LEG_UNREACHABLE` (−2). `lastLegMap` 35–56 ms na mřížce vsi (102–130 tisíc buněk). Síť vsi nemusí být souvislá (Cestice 3 části, Průsmyk 2) – `walkAt` pak Infinity; řeší Úloha 11.
 
 ### Task 9: Místo pro vodu, lesní místo a rudiště – stavby s cestou
 
