@@ -1798,7 +1798,9 @@ test('hráč zboří obydlí – lidé bydlí dočasně jinde – a opustí a vr
           if (!point) return null;
           await page.mouse.move(point.x - 3, point.y);
           await page.mouse.click(point.x, point.y);
-          return panel.getAttribute('data-kind');
+          // pollVillage na odpověď nečeká – klik před příchodem zapsaného stavu nic nevybere
+          // a panel chybí; čekání na něj by zablokovalo další kolo s novým klikem
+          return panel.getAttribute('data-kind', { timeout: 1_000 }).catch(() => null);
         },
         { timeout: 30_000 },
       )
