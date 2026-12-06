@@ -6,7 +6,6 @@ import { useJourneyVisitors } from '@/hooks/use-journey-visitors';
 import { useTravellers } from '@/hooks/use-travellers';
 import { setE2EHook, type E2EHooks } from '@/lib/e2e-hooks';
 import { sceneHuntOf, sceneJourneysOf, type ExpeditionView } from '@/lib/journey-view';
-import { sceneCaravansOf } from '@/lib/travellers-view';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import type { SceneJourney } from '@/lib/scene/journey-riders';
 
@@ -37,18 +36,17 @@ export function useJourneyScene({
     scene?.setJourneys(journeys);
   }, [scene, journeys]);
 
-  // kdo jde mapou vsi (docs/code/scene-village.md – Karavany kupců ve scéně) – scéna zatím kreslí
-  // jen karavany kupců, cesty mezi vsemi přidá plán 2026-12-05-travel-tempo (Úloha 10)
+  // kdo jde mapou vsi – karavany kupců a cesty mezi vsemi (docs/code/scene-village.md – Karavany
+  // kupců ve scéně, Cesty mezi vsemi ve scéně); výpravy a zásilky vsi kreslí karavana vsi
   const travellers = useTravellers(villageId, scene !== null && cell !== null);
-  const caravans = useMemo(() => sceneCaravansOf(travellers), [travellers]);
   const cx = cell?.x;
   const cy = cell?.y;
   useEffect(() => {
     if (cx !== undefined && cy !== undefined)
-      scene?.setMerchantCaravans(caravans, { x: cx, y: cy });
-  }, [scene, caravans, cx, cy]);
-  // karavany ze scény zmizí s odpojením hooku nebo výměnou scény
-  useEffect(() => () => scene?.setMerchantCaravans([], { x: 0, y: 0 }), [scene]);
+      scene?.setTravellers(travellers, { x: cx, y: cy }, villageId);
+  }, [scene, travellers, cx, cy, villageId]);
+  // cesty ze scény zmizí s odpojením hooku nebo výměnou scény
+  useEffect(() => () => scene?.setTravellers([], { x: 0, y: 0 }, null), [scene]);
 
   // lov vsi scény (honci, vyhnané zvíře a psi) vedle výprav – scéna kreslí jen lov své vsi; nový
   // pohled každý takt lovu se jen předá – úklid `setHunt(null)` mezi takty by zahodil plynulý

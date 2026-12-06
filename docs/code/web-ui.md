@@ -1375,9 +1375,8 @@ kupců i nohy registru cest na mapě vsi ([world.md](world.md) – Registr cest;
 vlastník sídla); cizí, neexistující i neplatné id a odříznutý rod = prázdný seznam, nepřihlášený 401. Route Handler, ne server action – dotaz nečeká za rozkazy hráče. `useTravellers(villageId,
 enabled)` se ptá při zapnutí (scéna je), změně vsi a pak každých `TRAVELLERS_POLL_MS` (30 s, návrh
 Clauda); nový seznam jen při změně (`travellersKey`). Volá ho `useJourneyScene` a scéně předá
-zatím jen karavany kupců (`sceneCaravansOf` → `setMerchantCaravans(list, cell)` –
-[scene-village.md](scene-village.md) – Karavany kupců ve scéně); ostatní druhy kreslí scéna až
-s cestami mezi vsemi (Úloha 10). Testy `lib/__tests__/travellers-view.test.ts`,
+celý seznam (`setTravellers(list, cell, villageId)` – [scene-village.md](scene-village.md) –
+Karavany kupců ve scéně, Cesty mezi vsemi ve scéně). Testy `lib/__tests__/travellers-view.test.ts`,
 `hooks/__tests__/use-travellers.behavior.test.tsx`.
 
 ## Cizí mapa ve scéně (`ForeignWarScene.tsx`, `hooks/use-army.ts`, `lib/war-scene-view.ts`)

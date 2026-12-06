@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { TravellerOnCell } from '@bohemia/game';
-import { sceneCaravansOf, travellersKey } from '../travellers-view';
+import { travellersKey } from '../travellers-view';
 
 // Kdo právě jde mapou – odpověď `GET /api/travellers` (docs/code/web-ui.md – Route handlery):
-// klíč seznamu a karavany kupců pro scénu (ostatní druhy kreslí scéna až s cestami mezi vsemi).
+// klíč seznamu (scéna kreslí karavany i cesty mezi vsemi – scene/__tests__/travellers.test.ts).
 
 const caravan: TravellerOnCell = {
   key: 'caravan:600:0',
@@ -35,12 +35,5 @@ describe('travellers-view', () => {
     expect(travellersKey([caravan, { ...trip, exitMs: 6001 }])).not.toBe(base);
     expect(travellersKey([caravan, { ...trip, prev: { x: 0, y: 0 } }])).not.toBe(base);
     expect(travellersKey([{ ...caravan, waiting: true }, trip])).not.toBe(base);
-  });
-
-  it('scéna dostane jen karavany kupců', () => {
-    const { kind, ...rest } = caravan;
-    expect(kind).toBe('caravan');
-    expect(sceneCaravansOf([caravan, trip])).toEqual([rest]);
-    expect(sceneCaravansOf([trip])).toEqual([]);
   });
 });

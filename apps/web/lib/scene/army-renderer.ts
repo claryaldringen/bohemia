@@ -92,7 +92,7 @@ import {
   type RiderPose,
   type SceneJourney,
 } from './journey-riders';
-import { merchantFigures, type SceneMerchantCaravan } from './merchant-caravans';
+import { travellerFigures, type SceneTraveller } from './travellers';
 import { barrierInstances, barriersKey, patrolBarriers, PATROL_BARRIER } from './patrol-barrier';
 import { PIER_WOOD } from './pier-layout';
 import { applySeasonRelief } from './season-materials';
@@ -236,9 +236,9 @@ export class ArmyRenderer {
     null;
   /** Výjezdy na mapě z posledního `setJourneys` – dohled vlastních jezdců v mlze výjezdu. */
   private journeyList: readonly SceneJourney[] = [];
-  /** Karavany kupců na mapě (merchant-caravans.ts) a zda je naposled bylo co kreslit. */
-  private merchants: readonly SceneMerchantCaravan[] = [];
-  private merchantsShown = false;
+  /** Kdo jde mapou – karavany kupců, cesty mezi vsemi (travellers.ts) – a zda bylo co kreslit. */
+  private travellers: readonly SceneTraveller[] = [];
+  private travellersShown = false;
   /** Pásy cest, které závoj nekryje (pokračování stezky na mapě rodu a vazala; `setLitBands`). */
   private litBands: { bands: readonly LitBand[]; key: string } | null = null;
   private lit: Uint8Array | null = null;
@@ -327,7 +327,7 @@ export class ArmyRenderer {
       this.dropFog();
       this.fire.set([], 'none');
       this.fire.animate(nowMs, camera);
-      if (!this.journeys.active() && !this.leave.active() && this.merchants.length === 0) {
+      if (!this.journeys.active() && !this.leave.active() && this.travellers.length === 0) {
         this.hideAll();
         return had;
       }
@@ -435,7 +435,7 @@ export class ArmyRenderer {
       !this.journeys.active() &&
       !this.leave.active() &&
       !this.war &&
-      this.merchants.length === 0
+      this.travellers.length === 0
     ) {
       this.riders = [];
       this.hideAll();
@@ -447,19 +447,19 @@ export class ArmyRenderer {
   }
 
   /**
-   * Karavany kupců na mapě vsi (merchant-caravans.ts): kupci s koňmi jdou po ose stezky podle času
-   * vjezdu a výjezdu, v `animate()` plynule. Vrátí true, když je co překreslit.
+   * Kdo jde mapou vsi (travellers.ts): kupci karavan a lidé cest mezi vsemi s dobytkem jdou po ose
+   * podle času vjezdu a výjezdu, v `animate()` plynule. Vrátí true, když je co překreslit.
    */
-  setMerchantCaravans(
-    list: readonly SceneMerchantCaravan[],
+  setTravellers(
+    list: readonly SceneTraveller[],
     nowMs: number,
     frozen: boolean,
     camera: Camera | null,
   ): boolean {
-    const had = this.merchantsShown;
-    this.merchants = list;
+    const had = this.travellersShown;
+    this.travellers = list;
     if (list.length === 0 && !this.war && !this.journeys.active() && !this.leave.active()) {
-      this.merchantsShown = false;
+      this.travellersShown = false;
       this.hideAll();
       return had;
     }
@@ -586,7 +586,7 @@ export class ArmyRenderer {
       !this.war &&
       !this.journeys.active() &&
       !this.leave.active() &&
-      this.merchants.length === 0
+      this.travellers.length === 0
     ) {
       return false;
     }
@@ -720,7 +720,7 @@ export class ArmyRenderer {
       !this.war &&
       !this.journeys.active() &&
       !this.leave.active() &&
-      this.merchants.length === 0
+      this.travellers.length === 0
     ) {
       return false;
     }
@@ -801,14 +801,14 @@ export class ArmyRenderer {
       animals.push(...out.animals);
       moving ||= glide.moving || journey.moving;
     }
-    // karavany kupců po ose stezky (merchant-caravans.ts); zmizí-li poslední, ještě jeden snímek
-    if (this.merchants.length > 0 || this.merchantsShown) {
-      const out = merchantFigures(this.merchants, nowMs);
+    // karavany kupců a cesty mezi vsemi po ose (travellers.ts); po posledním ještě jeden snímek
+    if (this.travellers.length > 0 || this.travellersShown) {
+      const out = travellerFigures(this.travellers, nowMs);
       figures.push(...out.figures);
       animals.push(...out.animals);
       const shown = out.figures.length + out.animals.length > 0;
-      moving ||= (out.moving && !frozen) || shown !== this.merchantsShown;
-      this.merchantsShown = shown;
+      moving ||= (out.moving && !frozen) || shown !== this.travellersShown;
+      this.travellersShown = shown;
     }
     const icons = orderIcons(battle, march);
     this.writeFigures(figures, t, frozen);
@@ -1281,7 +1281,7 @@ export class ArmyRenderer {
       for (const k of this.figures.values()) k.mesh.setEnabled(false);
       for (const a of this.animals.values()) a.mesh.setEnabled(false);
       // i výjezdy – stojící hlouček (hlídka) by jinak zůstal neviditelný do dalšího stavu ze serveru
-      if (this.war || this.merchants.length > 0 || this.journeys.active() || this.leave.active()) {
+      if (this.war || this.travellers.length > 0 || this.journeys.active() || this.leave.active()) {
         this.write(Date.now(), false, null);
       }
       this.env.onLoaded();

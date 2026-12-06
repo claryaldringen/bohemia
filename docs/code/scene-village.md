@@ -1359,28 +1359,68 @@ Karavany kupců – svět) jde po zemské stezce přes mapu vsi, i když ve vsi 
   (`detour`), vynechá. `travellersOnPlayerVillage` – jen vlastní ves s políčkem světa. Test
   `travellers-on-cell.test.ts`.
 - **Web** – `GET /api/travellers?village=` a `useTravellers` ([web-ui.md](web-ui.md) – Kdo jde
-  mapou vsi); scéna zatím dostane jen karavany (`sceneCaravansOf`).
-- **Scéna** (`scene/merchant-caravans.ts`, bez Babylonu): `sceneMerchantCaravans` – osa stezky
-  `caravanMapPath(landscape, cell, prev, next)` (stejná funkce jako server; `LandscapeScene` ji
-  přepočte s novou krajinou) a místo zastávky `stopS` (`merchantStopS` – vrchol osy nejblíž bodu
+  mapou vsi); `useJourneyScene` předá celý seznam scéně (`LandscapeScene.setTravellers` – seznam,
+  mapa a ves) – karavany i cesty mezi vsemi (níž).
+- **Scéna** (`scene/travellers.ts`, bez Babylonu): `sceneTravellers` – osa stezky
+  `travelMapPath(landscape, cell, prev, next)` (mezi dvěma mapami `caravanMapPath` – stejná
+  funkce jako server; `LandscapeScene` ji přepočte s novou krajinou) a místo zastávky `stopS` (`merchantStopS` – vrchol osy nejblíž bodu
   obejití vsi, kde se potkávají úseky stezky kostry `landscapeTrailLines`; prémiová stezka a mapa
   bez krajiny v půli osy – návrh Clauda). Karavana jede **s vozy** (markets.md – Dálkové karavany, Martin 4. 12. 2026: „Vozy“): zvířata `CARAVANS.animals` jsou spřežení volů, jeden vůz na spřežení
   (`OXEN.teamSize` – `MERCHANT_CARTS` = 4 čtyřkoláky), u každého vozka (kreslí ho vůz) a vlevo
   vedle korby pomocník (`MERCHANT_HELPERS` – zbytek `CARAVANS.people`, `CARTS.tradeCrew`). Čelo na
-  podílu (teď − vjezd) / (výjezd − vjezd − `stayMs`) délky osy (`merchantHead`) – den ve vsi
+  podílu (teď − vjezd) / (výjezd − vjezd − `stayMs`) délky osy (`travellerHead`) – den ve vsi
   (markets.md – Dálkové karavany, Den ve vsi) stojí čelem v `stopS`, vozy a pomocníci stojí, vozy za ním po
-  `CARAVAN_GAP_M.cart` jako karavana výpravy (`merchantCartPlans` → `CartCaravan`). Kdo je ještě
+  `CARAVAN_GAP_M.cart` jako karavana výpravy (`travellerCartPlans` → `CartCaravan`). Kdo je ještě
   nebo už za krajem mapy, se nekreslí; u brodu stojí celá karavana u kraje. Mapu přejede tempem
   výprav (≈ 5,2 herního dne, ≈ 7,5 min – village-trade.md, Tempo a den ve vsi) ≈ 5 m/s – kola
   a nohy volů se nad `MAX_STEP_M_S` (pochod po vozové cestě `TRAVEL.marchMetersPerSecond` × `TRAVEL.roadPace.wagon`
   ≈ 6 m/s) nezrychlují, klip chůze pomocníků nejvýš × 2 jako u výpravy (journey-riders.ts). Bez popisků, klik
   nic nedělá.
-- **Kreslení** – `SceneWarView.setMerchantCaravans`: vozy se spřežením a vozkou vlastní
-  `CartRenderer` (cart-renderer.ts, modely vozů a volů vsi), pomocníky
-  `ArmyRenderer.setMerchantCaravans` (postavy vojska; 8 vertex bufferů beze změny). Pohyb
-  v `animate()` v taktu animací, `needsRender` jen když je některý vůz na mapě (a jednou po
+- **Kreslení** – `SceneWarView.setTravellers`: vozy se spřežením a vozkou vlastní
+  `CartRenderer` (cart-renderer.ts, modely vozů a volů vsi), pomocníky (a lidi a dobytek cest
+  mezi vsemi) `ArmyRenderer.setTravellers` (postavy a krávy vojska; 8 vertex bufferů beze změny).
+  Pohyb v `animate()` v taktu animací, `needsRender` jen když je některý vůz na mapě (a jednou po
   odjezdu posledního); při omezeném pohybu stojí.
-- **Testy:** `scene/__tests__/merchant-caravans.test.ts`.
+- **Testy:** `scene/__tests__/travellers.test.ts` (karavany – vzhled jako dřív).
+
+## Cesty mezi vsemi ve scéně
+
+travel.md – Pravidla 4 (Martin 5. 12. 2026: „2, stejné tempo a vidět je ve scéně“); plán
+2026-12-05-travel-tempo – Úloha 10. Nohy registru cest, které mapou vsi právě jdou
+(`TravellerOnCell` s `kind` `market`, `shipment`, `people`, `migration` – Karavany kupců ve scéně
+výš), kreslí scéna týmž kódem jako karavany kupců (`scene/travellers.ts`, `sceneTravellers`).
+
+- **Kudy** (`travelMapPath` v `domain/war/patrol-path.ts`, det-math): přes mapu (obě sousední
+  mapy) jako karavana po ose stezky od strany ke straně; noha, která na mapě začíná nebo končí
+  (`prev` / `next` null – ves na této mapě), jde od **branky dvorce** (`ExpeditionYard.gate`
+  z plánu postav; dokud není, střed mapy) po ose stezky, která začíná na straně k sousední mapě
+  (úsek stezky kostry od kraje k místu vsi, prémiová osa), do jejího vrcholu nejblíž branky
+  a odtud rovně k brance – a opačně. Bez krajiny, bez stezky k té straně nebo s krokem šikmo
+  úsečka `straightMapPath` (od branky ke středu strany, resp. k rohu).
+- **Kdy** – čelo na podílu (teď − `enterMs`) ÷ (`exitMs` − `enterMs`) délky osy (`travellerHead`),
+  okna z registru cest (výpočet cesty v jádru – tempo výprav). Kdo je za krajem mapy nebo v brance
+  (před čelem ještě nevyšel, za koncem už vešel), se nekreslí; čeká-li noha u brodu (`waiting`),
+  stojí celý zástup na kraji mapy.
+- **Kdo** – zástup z posádky nohy (`TravelParty`, `TravellerColumn`): vozy v čele po
+  `CARAVAN_GAP_M.cart` (`party.carts` – **dvoukoláky**, druh vozu noha nenese – návrh Clauda),
+  vozka na každém voze (z lidí), vedle vozu pomocník (nejvýš `CARTS.tradeCrew − 1` na vůz), za
+  vozy dobytek po dvou (`party.cattle`, krávy vojska `ArmyAnimal` – `caravan-cattle.ts` se nemění),
+  za ním zbytek lidí pěšky po `CARAVAN_GAP_M.person` (postavy jako pomocníci karavan). Noha bez
+  lidí, vozů i dobytka se nekreslí.
+- **Co kreslí vlastní scéna** (`OwnTravels` – ves scény a id jejích `SceneExpedition`): noha vsi
+  scény (`homeVillageId`) s `expeditionId` výpravy, kterou kreslí karavana vsi (výprava na trh –
+  Vlastní výprava ve scéně níž), a každá zásilka vsi (`shipment` – je i výpravou v
+  `trade.expeditions`) se vynechají. Lidé vsi na robotě, ve službě, na ochraně a stěhování
+  (`migration` – noha nese sousední mapu ve směru odchodu, [world.md](world.md) – Registr cest)
+  odcházejí od branky ke kraji a vracejí se k ní.
+- **Kdy se přepočte** (`LandscapeScene.applyTravellers`) – nový seznam ze serveru, nová krajina,
+  jiná branka dvorce (`onCrew`) nebo jiné výpravy vsi (`setVillage`).
+- **Nedodělky:** vedené koně (`party.horses`) se nekreslí – neumí to ani karavana vlastní výpravy;
+  cizí čluny na řece registr nemá ([world.md](world.md) – Registr cest); bez popisků, klik nic
+  nedělá.
+- **Testy:** `domain/war/__tests__/patrol-path.test.ts` (`travelMapPath`),
+  `scene/__tests__/travellers.test.ts` (cizí výprava k nám, od nás ke kraji, naše výprava a
+  zásilka se nekreslí dvakrát, brod, bez posádky).
 
 ## Vlastní výprava ve scéně – okna z výpočtu
 

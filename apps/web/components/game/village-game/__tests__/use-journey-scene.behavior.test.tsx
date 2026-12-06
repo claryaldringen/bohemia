@@ -19,7 +19,7 @@ const setHunt = vi.fn();
 const scene = {
   setJourneys: vi.fn(),
   setHunt,
-  setMerchantCaravans: vi.fn(),
+  setTravellers: vi.fn(),
   journeyStats: vi.fn(),
 } as unknown as LandscapeScene;
 let root: Root;

@@ -8,7 +8,8 @@ import type { Pos } from './march-grid';
 // 7; plán 2026-12-05-patrols – Úloha 3): úsečka mezi body obvodu k předchozí a další mapě, doma od
 // branky dvorce, u hostitele k jeho brance. Mapa má střed { x: 0, z: 0 } a strany na ±960 m,
 // sever mřížky světa (+y) je +z (`edgeCrossing`). Karavana jede po ose stezky (`caravanMapPath`,
-// Rozhodnutí plánu 6 – Úloha 4). Jen det-math (`domain/war/**`).
+// Rozhodnutí plánu 6 – Úloha 4), cesty mezi vsemi ve scéně také – od branky vsi (`travelMapPath`).
+// Jen det-math (`domain/war/**`).
 
 /** Polovina strany mapy (m). */
 const HALF_M = (LANDSCAPE_SIZE * CELL_SIZE_M) / 2;
@@ -90,6 +91,61 @@ function trailBetween(l: Landscape, from: Side | null, to: Side | null): Pos[] |
 }
 
 /**
+ * Osa stezky krajiny od strany `side` k bodu `gate` na mapě: osa, která na té straně začíná (úsek
+ * stezky kostry od kraje k místu vsi, prémiová osa od kraje ke kraji), do svého vrcholu nejblíž
+ * `gate` a odtud rovně k `gate`; nejde-li to, null.
+ */
+function trailToPoint(l: Landscape, side: Side | null, gate: Pos): Pos[] | null {
+  if (side === null) return null;
+  const half = (l.size * l.cellSizeM) / 2;
+  for (const line of landscapeTrailLines(l)) {
+    if (line.length < 2) continue;
+    const from = sideAt(line[0]!, half) === side;
+    if (!from && sideAt(line[line.length - 1]!, half) !== side) continue;
+    const axis = (from ? line : [...line].reverse()).map((p) => ({ x: p.x, z: p.z }));
+    let best = 0;
+    let bestD = Infinity;
+    axis.forEach((p, i) => {
+      const dx = p.x - gate.x;
+      const dz = p.z - gate.z;
+      const d = dx * dx + dz * dz;
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    });
+    return [...axis.slice(0, best + 1), { x: gate.x, z: gate.z }];
+  }
+  return null;
+}
+
+/**
+ * Cesta mezi vsemi po mapě `cell` (travel.md – Pravidla 4 Scéna; plán 2026-12-05-travel-tempo –
+ * Úloha 10): mezi dvěma mapami jako karavana (`caravanMapPath`); od branky vsi na mapě (`Pos`) ke
+ * straně k mapě (`GridCell`) a opačně osa stezky od té strany k vrcholu nejblíž branky a odtud
+ * rovně k brance. Bez krajiny, bez stezky k té straně, s krokem šikmo nebo mezi dvěma body mapy
+ * úsečka `straightMapPath`.
+ */
+export function travelMapPath(
+  landscape: Landscape | null,
+  cell: GridCell,
+  from: Pos | GridCell,
+  to: Pos | GridCell,
+): Pos[] {
+  const fromPos = 'z' in from;
+  const toPos = 'z' in to;
+  let path: Pos[] | null = null;
+  if (landscape && !fromPos && !toPos) {
+    path = trailBetween(landscape, sideToward(cell, from), sideToward(cell, to));
+  } else if (landscape && fromPos && !toPos) {
+    path = trailToPoint(landscape, sideToward(cell, to), from)?.reverse() ?? null;
+  } else if (landscape && !fromPos && toPos) {
+    path = trailToPoint(landscape, sideToward(cell, from), to);
+  }
+  return path ?? straightMapPath(cell, from, to);
+}
+
+/**
  * Cesta karavany po mapě `cell` (docs/design/patrols.md – Rozhodnutí plánu 6): osa stezky
  * (`landscapeTrailLines`) od strany k předchozí mapě `prev` ke straně k další mapě `next`. Bez
  * krajiny, bez stezky k některé z obou stran nebo s krokem šikmo úsečka `straightMapPath`.
@@ -100,6 +156,5 @@ export function caravanMapPath(
   prev: GridCell,
   next: GridCell,
 ): Pos[] {
-  const path = landscape && trailBetween(landscape, sideToward(cell, prev), sideToward(cell, next));
-  return path ?? straightMapPath(cell, prev, next);
+  return travelMapPath(landscape, cell, prev, next);
 }

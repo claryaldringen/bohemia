@@ -48,7 +48,9 @@ tempem a být vidět ve scéně: „2, stejné tempo a vidět je ve scéně“.
 3. **Zastávka karavany.** Ve vsi, kde karavana zastaví (tržní den), pokračuje až druhý den.
 4. **Scéna.** Na mapě, kterou hráč právě vidí, se kreslí všechny tyto cesty, které mapou právě
    jdou – po cestě či stezce v čase podle výpočtu (vjezd a výjezd z mapy), bez popisků. Jako
-   karavany kupců dnes ([scéna vsi](../code/scene-village.md) – Karavany kupců ve scéně).
+   karavany kupců dnes ([scéna vsi](../code/scene-village.md) – Karavany kupců ve scéně, Cesty
+   mezi vsemi ve scéně): cizí výpravy, zásilky, lidé ve službě a stěhování jdou od kraje mapy po
+   stezce k brance vsi a od ní ke kraji, vlastní výpravy a zásilky kreslí karavana vsi.
 
 ## Dopad (měření)
 

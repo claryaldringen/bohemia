@@ -344,5 +344,8 @@ když ves přeroste, co ji mapa uživí (Martin) – a stará ves zůstane.
 - Přesun zásob a lidí mezi vlastními vsemi a obchod s nimi (dnes ne-cíl).
 - Sdílený svět všech hráčů v jedné mřížce (rozmístění nových hráčů, NPC vojvodové na volných
   políčkách).
-- Lidé při odchodu ve scéně neodcházejí ke kraji mapy ani na místo nové vsi (zatím jen kronika
-  a řádek) – návrh „Co hráč vidí“ to chce.
+- ~~Lidé při odchodu ve scéně neodcházejí ke kraji mapy~~ – od 6. 12. 2026 (plán
+  2026-12-05-travel-tempo – Úloha 10) odcházejí ve scéně staré mapy od branky dvorce po stezce ke
+  kraji mapy ve směru odchodu, v čase cesty (noha stěhování v registru cest –
+  [scéna vsi](../code/scene-village.md) – Cesty mezi vsemi ve scéně). Na místo nové vsi ve scéně
+  nové mapy dál nepřicházejí (zatím jen kronika a řádek) – návrh „Co hráč vidí“ to chce.
