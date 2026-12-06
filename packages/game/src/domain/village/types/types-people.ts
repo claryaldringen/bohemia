@@ -337,16 +337,17 @@ export interface Dwelling {
    */
   forestDistanceM?: number;
   /**
-   * Chůze z obydlí k nejbližšímu okraji lesa (m – po pěšinách a pevných cestách, mokřina ×2, brod
-   * + 30 m; roads.md – Rychlejší chůze) – palivo (forest.md) ho bere místo `forestDistanceM`.
-   * Počítá se jen s krajinou; u starších obydlí chybí do prvního přepočtu.
+   * Chůze od dveří obydlí k lesnímu místu (m – po síti cest a posledním kusem; building-paths.md –
+   * Chůze po síti, Rozhodnutí Martina 5. 12. 2026) – palivo (forest.md) ho bere místo
+   * `forestDistanceM`. Počítá se jen s krajinou; bez lesního místa a u starších obydlí do prvního
+   * přepočtu chybí.
    */
   forestWalkM?: number;
   /**
-   * Chůze z obydlí k nejbližší vodě (m – místo na břehu nejblíž vzdušnou čarou, chůze jako
-   * `forestWalkM`; paths.md – Pochůzky pro vodu) – přirážka denního minima domácnosti za vodu
-   * (population.md – Práce, `waterFetchingLabor`). Počítá se jen s krajinou; bez vody v okně půdy
-   * pro chůzi a u starších obydlí do prvního přepočtu chybí (přirážka 0).
+   * Chůze od dveří obydlí k místu pro vodu (m – po síti cest a posledním kusem jako `forestWalkM`;
+   * building-paths.md – jedno místo pro vodu, Otázka 6 plánu) – přirážka denního minima domácnosti
+   * za vodu (population.md – Práce, `waterFetchingLabor`). Počítá se jen s krajinou; bez místa pro
+   * vodu a u starších obydlí do prvního přepočtu chybí (přirážka 0).
    */
   waterWalkM?: number;
   /**

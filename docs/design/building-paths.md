@@ -70,6 +70,12 @@ a cesty, které vznikají pořád znovu.
    cest a posledního kusu. Poslední kus se spočítá jednou pro každý cíl, ne pro každou domácnost.
    Přepočet jen se změnou staveb, polí a cest, ne každý měsíc a ne kvůli lidem.
 
+**Síť po částech** (návrh Clauda, 6. 12. 2026): cesty vsi nemusí tvořit jednu souvislou síť
+(starší vsi – Cestice mají 3 části, Průsmyk 2). Když cíl leží u části sítě, kde nejsou žádné
+dveře, jde se k ní jako z domu bez cesty (Otázka 8): od nejbližších dveří bez cesty k nejbližší
+cestě té části a dál po ní k místu nejbližšímu cíli. Kam se nedojde ani tak (voda bez brodu), tam
+se nechodí – díl se neobdělává jako dnes.
+
 ## Výkon
 
 Odpadne denní sčítání vyšlapanosti (buňky 3,75 m), měsíční vznik cest z ní, úklid souběžných cest

@@ -384,7 +384,9 @@ kroniky`sacred-oak-died`/`sacred-snag-fell`(upozornění přes`CHRONICLE_NOTICES
 - **Determinismus:** simulace jde den po dni v pevném pořadí kroků (`simulate.ts`), náhoda dne
   je ze seedu vsi a indexu dne – výsledek nezávisí na tom, po jakých kouscích se ves dopočítá.
   Den (`simulateDaySteps`, 11. 11. 2026 rozložený beze změny výsledku) skládá pojmenované kroky:
-  `morningDay` → `routesDaySteps` (zastávky) → `craftCoverage` → `seasonPloughAtTools` (orba plánu
+  `morningDay` → `routesDaySteps` (zastávky; přepočet chůze `refreshWalkDistancesSteps` – otisk
+  mapy denně, jiný otisk přepočítá trasy i vzdálenosti po síti cest hned ráno po změně staveb,
+  polí, cest a míst z předchozího večera – Otázka 9 plánu cest ke stavbám) → `craftCoverage` → `seasonPloughAtTools` (orba plánu
   při dnešním pokrytí nástroji – village-fields.md) → `storesAndHerdsDay` (v něm ohrady držené na
   seně `keptCattlePens` jednou za den → `husbandryDay` → hned za ním `cattlePlagueDay` –
   village-contagion.md, Dobytčí mor) →
@@ -718,7 +720,8 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
   (`ErrandTrail`, `GOAL_SLACK`). Stávající vsi bez převodu – nové trasy s příštím přepočtem
   (`WALK_VERSION` beze změny). **Přepočet mapy tras 1. dne dalšího měsíce**
   (`refreshWalkDistancesSteps` – mimo 1. den jen převážení obsazenosti; hned jen ves bez platných
-  tras a oprava / přestavba cest s `now`). `PASSES` zůstává 2. Stálá síť Vlkova (stav 8. 11.):
+  tras a oprava / přestavba cest s `now`; od 6. 12. 2026 hned v den změny – Otázka 9 plánu cest
+  ke stavbám, `village-roads.md` – Vzdálenosti práce po síti). `PASSES` zůstává 2. Stálá síť Vlkova (stav 8. 11.):
   2,1–2,4 s → 0,42–0,66 s (≈ 4×, zátěž 74–92), délka viditelných pěšin 3 092 → 3 104 m, objížďka
   1,379 → 1,378 (max 3,51), rozdíl 4 / 5 buněk z 709, žádná dál než 1 buňku (Jaccard 0,99); bez
   cest a vyšlapanosti (čistý vznik) 3 152 → 3 156 m, objížďka 1,266 → 1,261, 102 / 104 buněk

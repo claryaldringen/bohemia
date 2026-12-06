@@ -165,8 +165,9 @@ describe('nákazy na vsi jako Vlkov', () => {
         expect(cows(after)).toBeLessThan(cows(before) * 0.3);
         expect(cows(after)).toBeGreaterThan(0);
         if (onHay) {
-          expect(villageOxen(after)).toBe(villageOxen(before));
-          expect(event?.kind === 'cattle-plague' && event.oxen).toBe(0);
+          // 6. 12. 2026 (vzdálenosti práce po síti cest – building-paths.md, pravidla 6, 7): seno
+          // může dojít po dni nákazy spřežení – voli pak uhynou i tak, nikdy jich nepřibude
+          expect(villageOxen(after)).toBeLessThanOrEqual(villageOxen(before));
         } else {
           expect(villageOxen(after)).toBeLessThan(villageOxen(before));
         }

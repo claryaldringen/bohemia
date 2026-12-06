@@ -7,6 +7,7 @@ import { chainEfficiency, fireFighters, nearestWater, planFireFight } from '../f
 import { PATH_WATER_SPOT } from '../../paths/terrain';
 import { groundSpots, nearestSpot, walkGroundOf } from '../../paths/walking';
 import { refreshWalkDistances } from '../../paths/village';
+import { placesDay } from '../../paths/village-places';
 import { advanceVillage } from '../../core/simulate';
 import type { Dwelling, Person, VillageState } from '../../types';
 import { villagersToday } from '../../core/morning-water';
@@ -65,15 +66,19 @@ describe('účinnost řetězu', () => {
     expect(fight.efficiency).toBeCloseTo(Math.min(1, 2.5 / fight.spacingM), 5);
   });
 
-  it('vodní bod hašení je bod vody obydlí a chůze pro vodu ho jen prodlužuje', () => {
+  it('vodní bod hašení je bod vody obydlí; voda se nosí od místa pro vodu po cestě', () => {
     const landscape = generateLandscape(42);
     const state = withBuiltFirstDwelling(
       foundVillage({ seed: 7, day: FOUNDED, dwellingPosition: { x: 0, z: 0, rotation: 0 } }),
     );
+    // místo pro vodu a cesta k němu (building-paths.md – Martin 5. 12. 2026) – voda se nosí odtud
+    placesDay(state, FOUNDED, landscape, null);
     refreshWalkDistances(state, FOUNDED + 1, landscape, null);
+    // chůze k místu pro vodu po síti cest (building-paths.md – pravidla 6, 7) – po cestě se jde
+    // rychleji než loukou, proto může být i kratší než vzdušná vzdálenost k nejbližší vodě
     for (const d of state.dwellings) {
-      const w = nearestWater(landscape, d.position.x, d.position.z)!;
-      expect(d.waterWalkM).toBeGreaterThanOrEqual(Math.floor(w.distanceM * 10) / 10 - 0.2);
+      expect(nearestWater(landscape, d.position.x, d.position.z)).not.toBeNull();
+      expect(d.waterWalkM).toBeGreaterThan(0);
     }
   });
 });

@@ -438,6 +438,9 @@ describe('steward-extras – humno, ohrady, posvátná místa a cesty', () => {
   it('sad: v okně výsadby; v Obnově jen s polovinou rozpočtu volnou (nižší přednost), v Nouzi ne', () => {
     const base = structuredClone(grown);
     base.orchards = [];
+    // jabloně u pevných cest kolem polí mají přednost (`roadApplesStep`) – ves po třech letech
+    // může mít upravenou cestu u polí; sad se tu zkouší bez nich
+    for (const r of base.roads?.roads ?? []) r.grade = 'trodden';
     const cost = BUILD_COSTS.orchard.laborManDays * cellHa(landscape);
     const run = (month: number, mode: StewardMode, left: number): string[] => {
       const s = withLeft(base, left);
@@ -479,6 +482,8 @@ describe('steward-extras – humno, ohrady, posvátná místa a cesty', () => {
         base.constructions = base.constructions.filter((c) => c.kind !== kind);
       }
       if (name === 'orchard') base.orchards = [];
+      // jabloně u pevných cest kolem polí mají před sadem přednost (`roadApplesStep`)
+      if (name === 'orchard') for (const r of base.roads?.roads ?? []) r.grade = 'trodden';
       const ctx = ctxOf(at(month[name]));
       step(base, ctx);
       const count = (x: VillageState): number =>

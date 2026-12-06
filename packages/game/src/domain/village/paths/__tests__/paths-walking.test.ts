@@ -2,15 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../../calendar';
 import { CLIMB_SLOPE, STEEP_SLOPE } from '../../../landscape';
 import { foundField, foundVillage } from '../../core/actions';
-import { distanceFactor, partWalkDistance } from '../../fields/fields';
+import { partWalkDistance } from '../../fields/fields';
 import type { PathLine } from '../network';
 import { PATH_FOREST_EDGE, PATH_WATER_SPOT, pathTerrainOf, pathWindowFor } from '../terrain';
 import {
-  WALK_VERSION,
   refreshWalkDistances,
   villagePathNetwork,
-  routeMapKey,
   routePlacesKey,
+  walkKeyOf,
   walkLayoutHash,
 } from '../village';
 import type { PathVillage } from '../network';
@@ -170,26 +169,19 @@ function withField(): VillageState {
 }
 
 describe('vzdálenost chůze dílů pole (refreshWalkDistances)', () => {
-  it('spočítá se s krajinou, nikdy není delší než přímá a práce tak nezdraží', () => {
+  it('spočítá se s krajinou po síti cest a posledním kusem (building-paths.md – pravidla 6, 7)', () => {
     const s = advanceVillage(withField(), DAY + 1, null, LANDSCAPE);
     const parts = s.parts.filter((p) => p.cell);
     expect(parts.length).toBe(5);
-    for (const p of parts) {
-      expect(p.walkDistanceM).toBeDefined();
-      // po poli stálou cenou (FIELD_WALK.field) – nejvýš 1,14× vzdušná čára
-      expect(p.walkDistanceM!).toBeLessThanOrEqual(p.distanceM / FIELD_WALK.field);
-      expect(distanceFactor(partWalkDistance(p))).toBeLessThanOrEqual(
-        distanceFactor(p.distanceM / FIELD_WALK.field),
-      );
-    }
+    for (const p of parts) expect(p.walkDistanceM).toBeGreaterThan(0);
     // ve stavu jen otisky – mapa tras z prvního přepočtu, obsazenost zvlášť (paths.md – Stálé
     // trasy, pravidlo 5)
-    expect(s.walkLayoutKey).toBe(walkLayoutHash(`${routeMapKey(s, DAY + 1)}|${WALK_VERSION}`));
+    expect(s.walkLayoutKey).toBe(walkKeyOf(s, DAY + 1));
     expect(s.routes?.placesKey).toBe(walkLayoutHash(routePlacesKey(s)));
     expect(s.walkLayoutKey).toMatch(/^[0-9a-f]{16}$/);
   });
 
-  it('stadia dílů chůzi nemění ani 1. dne v měsíci, nový díl 1. dne dalšího měsíce (paths.md – Stálé trasy)', () => {
+  it('stadia dílů chůzi nemění ani 1. dne v měsíci, nový díl hned (Otázka 9 – „ano, hned“)', () => {
     const s = advanceVillage(withField(), DAY + 1, null, LANDSCAPE);
     const [part, other] = s.parts.filter((p) => p.cell);
     part!.walkDistanceM = 1;
@@ -203,14 +195,12 @@ describe('vzdálenost chůze dílů pole (refreshWalkDistances)', () => {
     refreshWalkDistances(s, july, LANDSCAPE, null);
     expect(part!.walkDistanceM).toBe(1);
     expect(s.walkLayoutKey).toBe(key);
-    // nový díl pole (hráč umístil pole) – v půli měsíce stará mapa, přepočet 1. dne dalšího
-    // měsíce (Martin 8. 11. 2026)
+    // nový díl pole (hráč umístil pole) – přepočet hned v půli měsíce (Otázka 9 plánu cest ke
+    // stavbám – Martin 6. 12. 2026; dřív 1. den dalšího měsíce)
     refreshWalkDistances(s, july + 3, LANDSCAPE, null);
     expect(part!.walkDistanceM).toBe(1);
     s.parts.push({ ...other!, id: 999, cell: { x: 12, y: 8 } });
     refreshWalkDistances(s, july + 4, LANDSCAPE, null);
-    expect(part!.walkDistanceM).toBe(1);
-    refreshWalkDistances(s, dayIndexOf({ year: 600, month: 8, day: 1 }), LANDSCAPE, null);
     expect(part!.walkDistanceM).not.toBe(1);
   });
 
@@ -243,11 +233,9 @@ describe('vzdálenost chůze dílů pole (refreshWalkDistances)', () => {
     part.walkDistanceM = 1;
     refreshWalkDistances(s, DAY + 2, LANDSCAPE, null);
     expect(part.walkDistanceM).toBe(1);
-    // nové obydlí rozložení změní – přepočet 1. dne dalšího měsíce, s `now` hned
+    // nové obydlí rozložení změní – přepočet hned (Otázka 9)
     s.dwellings.push({ ...s.dwellings[0]!, id: 99, position: { x: 0, z: -30, rotation: 0 } });
     refreshWalkDistances(s, DAY + 2, LANDSCAPE, null);
-    expect(part.walkDistanceM).toBe(1);
-    refreshWalkDistances(s, DAY + 2, LANDSCAPE, null, true);
     expect(part.walkDistanceM).not.toBe(1);
   });
 
@@ -294,9 +282,10 @@ describe('chůze k vodě (waterWalkM, waterWalkDistance)', () => {
   it('spočítá se s krajinou k nejbližšímu břehu a přidá se k dennímu minimu', () => {
     const s = advanceVillage(settled(), DAY + 1, null, LANDSCAPE);
     const d = s.dwellings[0]!;
-    // zemnice (−60, −40), břeh potoka kolem z = 71 – přes 100 m rovně po louce
+    // zemnice (−60, −40), břeh potoka kolem z = 71 – přes 100 m rovně po louce; k místu pro vodu
+    // po vyšlapané cestě (building-paths.md – pravidla 6, 7) rychleji
     expect(d.waterWalkM).toBeDefined();
-    expect(d.waterWalkM!).toBeGreaterThan(100);
+    expect(d.waterWalkM!).toBeGreaterThan(60);
     expect(d.waterWalkM!).toBeLessThan(130);
     const domestic = (v: typeof s): number =>
       v
@@ -307,15 +296,15 @@ describe('chůze k vodě (waterWalkM, waterWalkDistance)', () => {
     expect(plain.dwellings[0]!.waterWalkM).toBeUndefined();
     // rozdělení práce dne je na tisíciny člověkodne
     expect(domestic(s) - domestic(plain)).toBeCloseTo(waterFetchingLabor(4, d.waterWalkM), 3);
-    // potok 360 m od domu – přirážka znatelná (4 lidé ≈ 0,02 čd za den)
+    // potok 360 m od domu – přirážka znatelná (4 lidé ≈ 0,012 čd za den po cestě k místu pro vodu)
     const far = makeLandscape({ size: 50, surface: (_x, y) => (y === 46 ? 'water' : 'meadow') });
     const away = advanceVillage(settled(), DAY + 1, null, far);
     const walk = away.dwellings[0]!.waterWalkM!;
-    // rovně ≈ 355 m, po pěšině k vodě (okno sítě sahá k vodě) až 1,3× rychleji
-    expect(walk).toBeGreaterThan(355 / 1.3);
+    // rovně ≈ 355 m, po vyšlapané cestě k místu pro vodu rychleji
+    expect(walk).toBeGreaterThan(355 / 1.6);
     expect(walk).toBeLessThan(380);
     const extra = domestic(away) - domestic(plain);
-    expect(extra).toBeGreaterThan(0.015);
+    expect(extra).toBeGreaterThan(0.01);
     expect(extra).toBeCloseTo(waterFetchingLabor(4, walk), 3);
   });
 

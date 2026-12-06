@@ -154,7 +154,7 @@ cesty, půda)`; graf a půda (`walkGroundOf` + `withFieldWalk` – pole v `Villa
   u cesty ve vinici nevyroste (`plantingBlocker`), vinice je významné místo u křižovatky
   (`junctionLandmark` – `place: 'vineyard'`).
   Vzdálenost chůze čtverců (`VineyardSquare.walkDistanceM`) měří `refreshWalkDistancesSteps`
-  za sady (bez sítě se smaže). Klíče – `pathNetworkKey`, `routeMapKey`, `walkDistanceKey`
+  za sady (bez sítě se smaže). Klíče – `pathNetworkKey`, `routeMapKey`
   (`standKey`), `cartGridKey` – berou vinice jen ve vsi s vinicí, ostatní vsi bit po bitu jako
   dřív (zlaté otisky v `paths/__tests__/village-vineyard.test.ts`). Web: konec cesty „Vinice“
   (`road-end-view.ts`, zatím bez výběru) a „u vinice“ v kronice (`PLACE_INSTRUMENTAL`).
@@ -337,10 +337,9 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   `withFieldWalk` (vzdálenosti dílů, sadu, paliva a luk; kácení staveb po pevných cestách bez
   polí). `refreshWalkDistances` počítá
   `FieldPart.walkDistanceM`, `OrchardSquare.walkDistanceM` (`squareWalkDistance`) a
-  `Dwelling.forestWalkM` (`dwellingForestDistance` – palivo) a `Dwelling.waterWalkM` (k nejbližšímu
-  břehu vzdušnou čarou – jedna funkce `waterWalkDistance(ground, walk, from)`: po pěšinách a cestách,
-  jen po cestách – `roadWalk`, nebo rovně – `straightWalk`; `WALK_VERSION` v otisku přepočte starší
-  vsi); kácení staveb přes `walk` v plánu
+  `Dwelling.forestWalkM` (palivo) a `Dwelling.waterWalkM` – od 6. 12. 2026 po síti cest k lesnímu
+  místu a místu pro vodu (Chůze po síti – Vzdálenosti práce; dřív k nejbližšímu břehu vzdušnou
+  čarou – `waterWalkDistance(ground, walk, from)` zůstává pro jiné měření); kácení staveb přes `walk` v plánu
   dřeva (`roadWalk` / `villageRoadWalk` jen po pevných cestách, u kurzoru `placementWalk`
   s `PlacementVillage.walkRoads`). Bez krajiny (kalibrace) se nic z toho nepočítá. Web:
   `VillageView.roads` (`VillageRoad` – panel), `SceneRoad.ground` a `upgrade` (průběh pro fáze),
@@ -799,15 +798,13 @@ Návrh `docs/design/paths.md` – Stálé trasy (25. 10. 2026), Úloha A1.
   a idempotentně.
 - **Mapa tras a klíč** (A2b, [paths.md – Stálé trasy, pravidlo 5](../design/paths.md#stálé-trasy-25-10-2026)):
   `refreshWalkDistances` (`paths/village.ts`) drží v `VillageState.walkLayoutKey` = `routes.key`
-  otisk `routeMapKey | WALK_VERSION` (`routes-v9` – bez tras k práci dne).
-  - **Přepočet 1. dne měsíce** (8. 11. 2026, Martin: „a“): má-li ves platné trasy
-    (`routes.key === walkLayoutKey`), jiný klíč mimo 1. den měsíce trasy nehledá – trasy,
-    `walkLayoutKey` i vzdálenosti chůze zůstanou ze staré mapy, obsazenost je dál hned převáží
-    (mřížka převážení podle dnešního klíče – `reweighedList(…, mapKey)`). 1. dne měsíce (po
-    `roadsMonthSteps`) se přepočítá najednou za všechny změny. Hned: ves bez platných tras a volání
-    s `now` (dřív jednorázová oprava a přestavba sítě – trasy po nové síti cest hned). Den přepočtu je den
-    kalendáře, ne kousku dopočtu (test `změna mapy v půli měsíce – dopočet po kouscích`). Scéna
-    trasy jen čte (`SceneVillage.routes`), vidí tedy tutéž starou mapu jako server.
+  otisk `walkKeyOf` = `routeMapKey | místa bez stavění | WALK_VERSION` (`routes-v14` – jeden otisk
+  pro trasy i vzdálenosti, Chůze po síti – Vzdálenosti práce níž).
+  - **Přepočet hned** (Otázka 9 plánu cest ke stavbám – Martin 6. 12. 2026: „ano, hned“; do 6. 12. 2026 přepočet 1. dne měsíce – Martin 8. 11. 2026 „a“): otisk `walkKeyOf` se počítá
+    denně a jiný otisk přepočítá trasy i vzdálenosti chůze týž den (větev platných tras staré mapy
+    a parametr `now` zmizely). Obsazenost dál jen převáží (mřížka převážení podle dnešního otisku –
+    `reweighedList(…, mapKey)`), 1. dne měsíce převážení podle lidí, stád a stáří spojení. Scéna
+    trasy jen čte (`SceneVillage.routes`).
   - **Denní kontrola mapy bez skládání klíče** (31. 10. 2026): `routeMapKey` vrací rovnou otisk
     (dvě FNV-1a jako `walkLayoutHash`, části klíče se míchají po řetězcích
     s oddělovači, celý JSON se neskládá). Zemní práce v klíči bez celého profilu – id, počet bodů
@@ -834,28 +831,12 @@ Návrh `docs/design/paths.md` – Stálé trasy (25. 10. 2026), Úloha A1.
     čte průchodnost), proto klíč bez jam stačí. Trasa k zaniklé jámě dostane převážením 0 cest
     (skupina `grain-pit:<id>` chybí); práce u jámy bez trasy do vyšlapanosti nic nepřidá
     (`laborCells` cíl nenajde) – nic nepředpokládá, že k jámě trasa vede (scéna `grain-pit` nezná).
-  - **Otisk jen, když je potřeba** (9. 11. 2026, jen zrychlení): `refreshWalkDistancesSteps`
-    počítá `routeMapKey` líně (`keyOf`) – 1. dne v měsíci, s `now`, u neplatných tras (otisk tras
-    jiný než `walkLayoutKey`) a pro mřížku převážení při změně obsazenosti (`moved`). Jiný den
-    s platnými trasami a stejnou obsazeností skončí bez klíče (dřív ≈ 0,25 s za rok Vlkova).
-  - **Otisk vzdáleností chůze** (`VillageState.walkDistanceKey`, Martin 9. 11. 2026 – paths.md
-    tamtéž): přepočet tras změří vzdálenosti (`walkDistanceKey` v `paths/village.ts`) jen při jiném otisku než
-    uloženém. Otisk obsahuje vše, z čeho se staví graf chůze, půda a cíle, kromě čar pěšin
-    (`villageRouteLines`) a zarostlých dílů: `WALK_VERSION`; obydlí (id, poloha – palivo a voda)
-    a rozestavěná obydlí (poloha – `dwellingOrigins`); díly polí s políčkem (id, pole, políčko,
-    mřížka pole – `squareCenter` cíle i čtverce `withFieldWalk`); čtverce sadů (id, mřížka,
-    políčka) a vinic (totéž, jen ves s vinicí); pevné cesty včetně opuštěných
-    (id, stupeň, hať, všechny body osy, mokřina a brody `Road.ground`, olemování `Road.lined` –
-    `roadPieceCost`); opevnění (`fortLayoutKey` – `withFortWalk`). Terén okna (`walkGroundOf`),
-    okraj lesa a voda jsou z krajiny. Ves bez otisku (uložená dřív) změří vzdálenosti s nejbližším
-    přepočtem tras a otisk uloží (jednou a idempotentně, převod není potřeba); bez sítě (`!network`)
-    se vzdálenosti i otisk smažou. `now` (oprava, přestavba cest) vzdálenosti nevynutí (návrh
-    Clauda) – jiné cesty změní otisk. Otisk se uloží až po změření (přerušený dopočet nenechá
-    otisk bez vzdáleností). **Zarostlý díl** (rychlost chůze přes díl – `isCropPart`
-    ve `withFieldWalk`) v otisku není, jako stadium u mapy tras (Martin 9. 11. 2026: „Ano, vynech
-    je“): zarůstání ani vyčištění dílu vzdálenosti nepřepočítá, promítne se až s další změnou
-    otisku (obydlí, pole, sady, pevné cesty, opevnění). Test „zarostlý díl otisk vzdáleností
-    nemění“ v `routes.test.ts`.
+  - **Jeden otisk** (6. 12. 2026, návrh Clauda – plán cest ke stavbám, Úloha 11): dřívější otisk
+    vzdáleností chůze bez pěšin (`VillageState.walkDistanceKey`, Martin 9. 11. 2026) zmizel –
+    vzdálenosti se měří po síti cest (pěšiny do chůze nevstupují) a závisejí na témž co mapa tras
+    a místa bez stavění; přepočet ho ze stavu smaže. **Zarostlý díl** (cena buňky mřížky
+    `OVERGROWN_COST`) v otisku dál není (Martin 9. 11. 2026: „Ano, vynech je“): zarůstání ani
+    vyčištění dílu vzdálenosti nepřepočítá, promítne se s další změnou otisku.
   - **Jen stavba nebo zánik** (Martin 31. 10. 2026 – [paths.md, pravidlo 5](../design/paths.md#stálé-trasy-25-10-2026)):
     stálé trasy se hledají nad `establishedVillage` (`network.ts`) – každé hotové obydlí jako
     obydlené (lidé vsi rozdělení na všechna), každá hotová ohrada se zvířaty, každá obilná jáma
@@ -865,7 +846,7 @@ Návrh `docs/design/paths.md` – Stálé trasy (25. 10. 2026), Úloha A1.
   - `routePlacesKey` – obydlené domácnosti, ohrady se zvířaty, otevřené jámy. V otisku mapy není:
     změna (`VillageRoutes.placesKey`) v `refreshWalkDistances` hned převáží stálé trasy
     (`reweighRoutes`, značka `WEIGHED` i s obsazeností), nic nehledá. Vzdálenosti
-    chůze se měří z nejbližšího obydlí i prázdného a rozestavěného (`dwellingOrigins`) –
+    chůze se měří od nejbližších dveří obydlí i prázdného a rozestavěného (`walkDoors`) –
     obsazenost je nemění.
   - **Olemování** (`paths/road-lining.ts`, Martin 31. 10. 2026 „Stromy jsou součást cesty“):
     `roadLining(road, apples)` z míst na stromy (`Road.spots`) a jabloní úseku (i čekajících
@@ -874,8 +855,7 @@ Návrh `docs/design/paths.md` – Stálé trasy (25. 10. 2026), Úloha A1.
     dřív i úprava před vozovou cestou v přestavbě sítě), další přepočet chůze ho určí znovu.
     Převod `withPlannedLining` (v `updateVillage`) jednou – značka `VillageRoads.liningPlanned`.
   - Změna otisku = stálé trasy znovu (`computeStableNetwork` – síť bez práce dne, `stableVillage`)
-    - vzdálenosti chůze (`villageRouteLines`) – od 9. 11. 2026 jen s jiným otiskem vzdáleností
-      (`walkDistanceKey` výš). **Trasy k práci dne a na pastvu se nehledají**
+    - vzdálenosti chůze po síti cest (od 6. 12. 2026 – Chůze po síti, Vzdálenosti práce). **Trasy k práci dne a na pastvu se nehledají**
       (Martin 31. 10. 2026 – `routes-v9`; dřívější `StoredRoute.daily` a
       `routes.workKey` zmizely, vsi uložené s nimi je zahodí přepočtem).
       Práce k cílům bez stálé trasy (kácení, seč, úprava cesty, opravy, humno, kovář…) do
@@ -1412,8 +1392,8 @@ Rozhodnutí plánu 14 (`docs/superpowers/plans/2026-12-04-bridges-toll-caravans.
 
 ## Chůze po síti (building-paths.md – pravidla 6, 7)
 
-Plán cest ke stavbám, Úloha 8 (6. 12. 2026) – čisté funkce, zatím je nic nevolá (vzdálenosti práce
-ze sítě přijdou s Úlohou 11, postavy ve scéně s Úlohou 12). Chodí se od dveří po cestě a po síti
+Plán cest ke stavbám, Úloha 8 (6. 12. 2026) – čisté funkce; vzdálenosti práce z nich počítá
+Úloha 11 (Vzdálenosti práce níž), postavy ve scéně přijdou s Úlohou 12. Chodí se od dveří po cestě a po síti
 cest k místu nejbližšímu cíli, mimo cestu jen poslední kus k cíli bez cesty (pole, les, voda,
 louka, kraj mapy).
 
@@ -1451,11 +1431,50 @@ louka, kraj mapy).
   35–56 ms, z paměti ≈ 1 ms (porovnání masky), `lastLegOf` + `walkAt` 0,01–0,03 ms na cíl,
   `networkFrom` 0,1–0,6 ms, `walkGraph` do 1,3 ms (`villageWalkGrid` sama 220–370 ms).
 - **Nesouvislá síť:** cesty vsi nemusí tvořit jednu souvislou síť (Cestice 3 části grafu os,
-  Průsmyk 2) – napojení na část bez dveří dá `walkAt` Infinity; jak s tím zacházet, řeší až
-  Úloha 11 (vzdálenosti práce ze sítě).
+  Průsmyk 2) – napojení na část bez dveří dá `walkAt` Infinity; řeší Vzdálenosti práce níž.
 - **Testy:** `paths/__tests__/last-legs.test.ts` (plot a voda, svah nad 0,30 na mřížce
   `villageGrid`, pole jako celek, remízy, nedosažitelný cíl, pořadí cest),
   `paths/__tests__/network-walk.test.ts` (dvoje dveře, napojení uprostřed úseku, upravená cesta).
+
+### Vzdálenosti práce po síti (Úloha 11, 6. 12. 2026)
+
+Pravidlo 7 (building-paths.md – Chůze po síti): vzdálenosti práce se počítají ze sítě cest
+a posledních kusů, ne z tras domácností (ty se do Úlohy 13 hledají dál – scéna a návštěvy je čtou).
+
+- **Síť chůze vsi** (`villageWalkNet(state, day, landscape, obstacles, closed)` v `paths/village.ts`
+  – vstupy; `walkNetOf` v `paths/walk-net.ts` – čistá): mřížka chodců (`villageWalkGrid`; za
+  povodně z `withFloodedFords` – brody zavřené), mapa posledních kusů ze živých cest, graf os
+  (`walkGraph([], { roads: withFloodedRoads(…), ground })`), dveře obydlí a rozestavěných obydlí
+  (`walkDoors` – vchody `dwelling:` a `site:` z `villageEntrances`) a `fromDoors = networkFrom(…)`
+  od všech dveří najednou. **Dům bez cesty** (Otázka 8 plánu): dveře se napojí posledním kusem
+  z buněk do `ENTRANCE_REACH_M` od dveří (`lastLegOf`) a jeho cena se přičte k začátku chůze
+  (`WalkStart.costM` v `networkFrom` i v chůzi po ose v témž úseku – `walkAt`); dveře u konce své
+  cesty mají kus 0. **Ves bez cesty:** mapa posledních kusů ke dveřím – od dveří rovnou k cíli.
+  Paměť podle krajiny: otisk `walkKeyOf`, povodeň a den (`walkNets` – jedna síť).
+- **Díl pole, čtverec sadu a vinice** (`measureWalkDistances`): celek (pole, sad, vinice) jako
+  jeden cíl – buňky `squareCellsOf` (uvnitř i na hraně), `unitWalk` = `walkAt(fromDoors, napojení)`
+  - poslední kus k vstupní buňce; díl = to + `groundWalkLength` od středu vstupní buňky ke středu
+    dílu (`squareCenter`, půda s poli a za povodně bez brodů). Pole s cestou k okraji (Úloha 10)
+    má vstup u konce té cesty (kus ≈ 0). Nedosažitelný celek → `FieldPart.unreachable`, čtverec bez
+    vzdálenosti.
+- **Voda, palivo, rudiště a hliniště** (`doorsTo(net, cells)`): jedna `networkFrom` od místa
+  (poslední kus od místa k síti) pro všechny dveře + poslední kus ke dveřím. `Dwelling.waterWalkM`
+  k místu pro vodu, `forestWalkM` k lesnímu místu (bez místa se smaže), `OreSite.walkM` (rudiště
+  i hliniště) od dveří dílny – při výběru místa (`chooseDugSite`) dál po pevných cestách a rovně,
+  s nejbližším přepočtem (nové rudiště mění otisk – týž den k němu vznikne cesta) po síti.
+- **Seč luk** (`walkDistancesTo`): `unitWalk` z buňky bodu (`cellsAround(grid, bod, 0)`).
+- **Nesouvislá síť** (návrh Clauda): cíl napojený na část sítě bez dveří (`walkAt` → Infinity) se
+  dojde jako z domu bez cesty – od dveří posledním kusem k nejbližší buňce té části (mapa
+  posledních kusů jen nad cestami části – `PartNet`, v síti chůze podle části) a dál po ní
+  k napojení cíle; vzdálenost od nejbližších dveří (`networkFrom` ze všech dveří s jejich kusy
+  k části). Části = souvislé uzly grafu po úsecích s konečnou cenou (`graphParts`; za povodně
+  zavřený brod část rozdělí). U míst totéž pro dveře u jiné části než místo. Nedosažitelné i tak →
+  `unreachable`.
+- **Kdy:** otisk `walkKeyOf` denně, jiný otisk přepočítá trasy i vzdálenosti týž den (Otázka 9 –
+  „ano, hned“); povodeň – přeměření v den, kdy voda přijde a opadne.
+- **Testy:** `paths/__tests__/network-walk-village.test.ts` (díl = síť + kus + přes pole, nejbližší
+  dveře a stadia, voda k místu pro vodu, palivo k lesnímu místu, nová cesta hned, nastěhování,
+  seč luk, část sítě bez dveří, vcelku i po kouscích); povodeň `flood-fords.test.ts`.
 
 ### Místa bez stavění – stavby s cestou (Úloha 9, 6. 12. 2026)
 

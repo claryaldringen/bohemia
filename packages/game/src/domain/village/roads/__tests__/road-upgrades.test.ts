@@ -7,6 +7,7 @@ import { squareCareWork, squareWalkDistance } from '../../buildings/orchard';
 import { roadGroundOf, roadsInWork } from '../../paths/roads';
 import { PATH_FORD, PATH_WATER, PATH_WETLAND, type PathTerrain } from '../../paths/terrain';
 import { refreshWalkDistances } from '../../paths/village';
+import { placesDay } from '../../paths/village-places';
 import {
   fordDetour,
   groundWalkLength,
@@ -487,12 +488,15 @@ describe('vzdálenost práce chůzí – pole, sad, palivo', () => {
   it('les: chůze k okraji lesa místo vzdušné vzdálenosti', () => {
     const s = village();
     for (const d of s.dwellings) d.forestDistanceM = 50;
+    // lesní místo u okraje lesa a cesta k němu (building-paths.md – Martin 5. 12. 2026)
+    placesDay(s, DAY, LANDSCAPE, null);
     refreshWalkDistances(s, DAY, LANDSCAPE, null);
-    // les x < −90 – k okraji lesa ≈ 90 m, chůzí aspoň vzdušnou čarou
+    // les x < −90 – k lesnímu místu u okraje lesa ≈ 90 m po síti cest
     for (const d of s.dwellings) {
       expect(d.forestWalkM).toBeDefined();
       expect(dwellingForestDistance(d)).toBe(d.forestWalkM);
-      expect(d.forestWalkM!).toBeGreaterThan(60);
+      // po cestě k lesnímu místu rychleji než loukou (vyšlapaná cesta – ROAD_WALK)
+      expect(d.forestWalkM!).toBeGreaterThan(30);
     }
     // bez krajiny (kalibrace) zůstane vzdušná vzdálenost
     const calibration = advanceVillage(village(), DAY + 5, null);

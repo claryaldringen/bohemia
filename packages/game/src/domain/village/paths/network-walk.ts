@@ -11,12 +11,20 @@ import { PathHeap, quantizedStep } from './network-search';
 import { type WalkGraph, roadPieceCost } from './walking';
 
 /**
+ * Začátek chůze po síti: napojení a cena chůze k němu (`costM` m – poslední kus od dveří bez
+ * cesty k síti, Otázka 8 plánu; bez údaje 0).
+ */
+export interface WalkStart extends RoadAttach {
+  costM?: number;
+}
+
+/**
  * Vzdálenosti po síti od dveří (`networkFrom`): `dist[uzel]` m chůze od nejbližšího napojení
  * `starts` ke každému uzlu grafu (nedosažitelný Infinity); `starts` pro chůzi po ose v témž úseku.
  */
 export interface NetworkWalk {
   dist: Float64Array;
-  starts: readonly RoadAttach[];
+  starts: readonly WalkStart[];
 }
 
 /** Úsek osy s napojením – uzly grafu na jeho koncích a jejich vzdálenost od začátku osy. */
@@ -85,13 +93,14 @@ function pieceCost(road: NetworkRoad, from: number, to: number): number {
 /**
  * Vzdálenosti po síti od dveří (building-paths.md – pravidlo 6: „Od dveří po cestě … a po síti
  * cest“): Dijkstra po grafu os `graph` (`walkGraph([], { roads, ground })`) z jednoho nebo víc
- * napojení `starts` (víc dveří najednou = vzdálenost od nejbližších) – z napojení po ose
+ * napojení `starts` (víc dveří najednou = vzdálenost od nejbližších; `costM` – poslední kus od
+ * dveří k napojení se přičte) – z napojení po ose
  * k oběma uzlům jeho úseku (`roadPieceCost`), dál po úsecích grafu; ceny po kvantech
  * (`quantizedStep`). `roads` – tytéž cesty v témž pořadí jako graf. Nic nemění.
  */
 export function networkFrom(
   graph: WalkGraph,
-  starts: readonly RoadAttach[],
+  starts: readonly WalkStart[],
   roads: readonly NetworkRoad[],
 ): NetworkWalk {
   const dist = new Float64Array(graph.x.length).fill(Infinity);
@@ -104,8 +113,9 @@ export function networkFrom(
   for (const s of starts) {
     const span = spanOf(graph, roads, s);
     if (!span) continue;
-    seed(span.a, pieceCost(span.road, span.alongA, s.along));
-    seed(span.b, pieceCost(span.road, s.along, span.alongB));
+    const base = s.costM ?? 0;
+    seed(span.a, base + pieceCost(span.road, span.alongA, s.along));
+    seed(span.b, base + pieceCost(span.road, s.along, span.alongB));
   }
   while (heap.size > 0) {
     const c = heap.pop();
@@ -145,12 +155,44 @@ export function walkAt(
     if (s.roadId !== attach.roadId) continue;
     const own = spanOf(graph, roads, s);
     if (!own || own.a !== a || own.b !== b) continue;
-    const direct = pieceCost(
-      road,
-      Math.min(s.along, attach.along),
-      Math.max(s.along, attach.along),
-    );
+    const direct =
+      (s.costM ?? 0) +
+      pieceCost(road, Math.min(s.along, attach.along), Math.max(s.along, attach.along));
     if (direct < best) best = direct;
   }
   return best;
+}
+
+/**
+ * Části sítě (building-paths.md – Chůze po síti; síť vsi nemusí být souvislá): číslo části
+ * každého uzlu grafu – uzly spojené úseky s konečnou cenou (za povodně úsek přes zavřený brod
+ * části dělí). Části se číslují od 0 podle nejnižšího uzlu.
+ */
+export function graphParts(graph: WalkGraph): Int32Array {
+  const part = new Int32Array(graph.x.length).fill(-1);
+  let next = 0;
+  for (let start = 0; start < part.length; start++) {
+    if (part[start]! >= 0) continue;
+    part[start] = next;
+    const stack = [start];
+    while (stack.length > 0) {
+      const c = stack.pop()!;
+      for (const { to, cost } of graph.links[c]!) {
+        if (part[to]! >= 0 || !Number.isFinite(cost)) continue;
+        part[to] = next;
+        stack.push(to);
+      }
+    }
+    next++;
+  }
+  return part;
+}
+
+/** Uzel grafu na začátku úseku, kde napojení `attach` leží (napojení mimo síť −1). */
+export function attachNode(
+  graph: WalkGraph,
+  roads: readonly NetworkRoad[],
+  attach: RoadAttach,
+): number {
+  return spanOf(graph, roads, attach)?.a ?? -1;
 }

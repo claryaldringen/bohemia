@@ -164,49 +164,44 @@ describe('vinice ve stavu vsi – vzdálenost chůze a klíče', () => {
   it('čtverce vinice dostanou vzdálenost chůze jako čtverce sadu na týchž políčkách', () => {
     const orchard = withOrchard(settled(), 5, CELLS);
     const vineyard = withVineyard(settled(), 5, CELLS);
-    refreshWalkDistances(orchard, DAY, LANDSCAPE, null, true);
-    refreshWalkDistances(vineyard, DAY, LANDSCAPE, null, true);
+    refreshWalkDistances(orchard, DAY, LANDSCAPE, null);
+    refreshWalkDistances(vineyard, DAY, LANDSCAPE, null);
     const walks = vineyard.vineyards![0]!.squares.map((s) => s.walkDistanceM);
     expect(walks.every((w) => w !== undefined && w > 0)).toBe(true);
     expect(walks).toEqual(orchard.orchards![0]!.squares.map((s) => s.walkDistanceM));
-    // po louce nejvýš vzdušnou čarou (zaokrouhleno dolů)
-    vineyard.vineyards![0]!.squares.forEach((s) => {
-      expect(s.walkDistanceM!).toBeLessThanOrEqual(s.distanceM + 1e-9);
-    });
     // stálá trasa k vinici (zavedené místo)
     expect(vineyard.routes?.list.some((r) => r.to === 'vineyard:5')).toBe(true);
   });
 
   it('se sadem i vinicí – každý čtverec svou vzdálenost (vinice za sady)', () => {
     const s = withVineyard(withOrchard(settled(), 1, CELLS), 2, FAR_CELLS);
-    refreshWalkDistances(s, DAY, LANDSCAPE, null, true);
+    refreshWalkDistances(s, DAY, LANDSCAPE, null);
     const near = s.orchards![0]!.squares.map((q) => q.walkDistanceM!);
     const far = s.vineyards![0]!.squares[0]!;
     expect(far.walkDistanceM).toBeDefined();
     expect(far.walkDistanceM!).toBeGreaterThan(Math.max(...near));
-    expect(far.walkDistanceM!).toBeLessThanOrEqual(far.distanceM + 1e-9);
   });
 
   it('bez sítě (ves bez obydlí) se vzdálenosti vinice smažou jako u sadu', () => {
     const s = withVineyard(withOrchard(settled(), 1, CELLS), 2, FAR_CELLS);
-    refreshWalkDistances(s, DAY, LANDSCAPE, null, true);
+    refreshWalkDistances(s, DAY, LANDSCAPE, null);
     expect(s.vineyards![0]!.squares[0]!.walkDistanceM).toBeDefined();
     s.dwellings = [];
     s.constructions = [];
-    refreshWalkDistances(s, DAY, LANDSCAPE, null, true);
+    refreshWalkDistances(s, DAY, LANDSCAPE, null);
     expect(s.orchards![0]!.squares.every((q) => q.walkDistanceM === undefined)).toBe(true);
     expect(s.vineyards![0]!.squares.every((q) => q.walkDistanceM === undefined)).toBe(true);
   });
 
-  it('nová vinice změní mapu tras i otisk vzdáleností – vzdálenosti se přeměří', () => {
+  it('nová vinice změní mapu tras i otisk – vzdálenosti se přeměří', () => {
     const s = withOrchard(settled(), 1, CELLS);
-    refreshWalkDistances(s, DAY, LANDSCAPE, null, true);
+    refreshWalkDistances(s, DAY, LANDSCAPE, null);
     const mapKey = routeMapKey(s, DAY);
-    const distanceKey = s.walkDistanceKey;
+    const walkKey = s.walkLayoutKey;
     const next = withVineyard(s, 2, FAR_CELLS);
     expect(routeMapKey(next, DAY)).not.toBe(mapKey);
-    refreshWalkDistances(next, DAY, LANDSCAPE, null, true);
-    expect(next.walkDistanceKey).not.toBe(distanceKey);
+    refreshWalkDistances(next, DAY, LANDSCAPE, null);
+    expect(next.walkLayoutKey).not.toBe(walkKey);
     expect(next.vineyards![0]!.squares[0]!.walkDistanceM).toBeDefined();
   });
 
@@ -218,8 +213,9 @@ describe('vinice ve stavu vsi – vzdálenost chůze a klíče', () => {
     expect(routeMapKey(s, DAY)).toBe(GOLDEN.routeMapKey);
     expect(walkLayoutHash(pathNetworkKey(village))).toBe(GOLDEN.networkKey);
     expect(digest(new TextEncoder().encode(JSON.stringify(village)))).toBe(GOLDEN.village);
-    refreshWalkDistances(s, DAY, LANDSCAPE, null, true);
-    expect(s.walkDistanceKey).toBe(GOLDEN.walkDistanceKey);
+    refreshWalkDistances(s, DAY, LANDSCAPE, null);
+    // jeden otisk pro trasy i vzdálenosti (Úloha 11 plánu cest ke stavbám)
+    expect(s.walkDistanceKey).toBeUndefined();
     expect(s.walkLayoutKey).toBe(GOLDEN.walkLayoutKey);
     const network = villagePathNetwork(s, DAY, LANDSCAPE, null)!;
     expect(digest(network.traffic.values)).toBe(GOLDEN.traffic);
@@ -253,14 +249,16 @@ describe('vinice u cest a křižovatek', () => {
   });
 });
 
-/** Zlaté otisky vsi se sadem bez vinice – kód před vinicemi (Úloha 6 plánu vína). */
+/**
+ * Zlaté otisky vsi se sadem bez vinice – kód před vinicemi (Úloha 6 plánu vína); otisk chůze,
+ * trasy (nesou otisk) a vzdálenosti sadu po síti cest od Úlohy 11 plánu cest ke stavbám.
+ */
 const GOLDEN = {
   routeMapKey: '85339ba745918061',
   networkKey: '6828cd383032c484',
   village: 'c8704963',
-  walkDistanceKey: '816fcecf5b7270e2',
-  walkLayoutKey: '353e8e3c8401f45d',
+  walkLayoutKey: '4047770f91149288',
   traffic: 'e0f80ab1',
-  routes: '79b312d2',
-  orchardWalks: [53, 67.9, 53],
+  routes: '3d4371f2',
+  orchardWalks: [58.7, 72, 52.5],
 };

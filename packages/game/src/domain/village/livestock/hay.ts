@@ -303,8 +303,9 @@ function roundDistance(m: number): number {
 }
 
 /**
- * Vzdálenosti chůze z obydlí po pěšinách ke středům políček (m) – `walkDistancesTo`
- * v paths/village.ts; null = bez sítě pěšin (přímé vzdálenosti).
+ * Vzdálenosti chůze od nejbližších dveří po síti cest a posledním kusem ke středům políček (m) –
+ * `walkDistancesTo` v paths/village.ts (building-paths.md – Chůze po síti); null = ves bez obydlí
+ * (přímé vzdálenosti).
  */
 export type MeadowWalk = (targets: readonly { x: number; z: number }[]) => number[] | null;
 

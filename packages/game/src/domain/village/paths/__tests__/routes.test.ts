@@ -15,6 +15,7 @@ import { obstaclePosition, pathTerrainOf, pathWindowFor, withObstacles } from '.
 import {
   refreshWalkDistances,
   routeMapKey,
+  walkKeyOf,
   routeTreesDay,
   withoutWalkStages,
   withRoutes,
@@ -318,8 +319,8 @@ describe('trasy ve stavu vsi (refreshWalkDistances, withRoutes)', () => {
         if (day === DAY + 60) break;
       }
       expect(s.routes).toEqual(whole.routes);
-      // otisk vzdáleností chůze i vzdálenosti dílů (Martin 9. 11. 2026) nezávisí na kouscích
-      expect(s.walkDistanceKey).toBe(whole.walkDistanceKey);
+      // otisk a vzdálenosti dílů nezávisí na kouscích
+      expect(s.walkLayoutKey).toBe(whole.walkLayoutKey);
       expect(s.parts.map((p) => p.walkDistanceM)).toEqual(whole.parts.map((p) => p.walkDistanceM));
     }
   }, 60_000);
@@ -374,31 +375,25 @@ describe('trasy jen při změně mapy (paths.md – Stálé trasy, pravidlo 5)',
     expect(cellsOf(s.routes!.list)).toEqual(cellsOf(routes.list));
   }, 30_000);
 
-  it('umístění pole a obydlí mění klíč hned, trasy se hledají až 1. dne dalšího měsíce (Martin 8. 11. 2026)', () => {
+  // Otázka 9 plánu cest ke stavbám – Martin 6. 12. 2026: „ano, hned“ (dřív 1. den dalšího měsíce –
+  // Martin 8. 11. 2026)
+  it('umístění pole a obydlí přepočítá trasy i vzdálenosti hned, v půli měsíce', () => {
     const s = advanceVillage(withField(), DAY + 3, null, LANDSCAPE);
     const routes = s.routes!;
     const key = routeMapKey(s, DAY + 4);
     const part = s.parts.find((p) => p.cell)!;
     s.parts.push({ ...part, id: 999, cell: { x: 12, y: 8 } });
     expect(routeMapKey(s, DAY + 4)).not.toBe(key);
-    // v půli měsíce se chodí po staré mapě – trasy ani otisk se nemění
     refreshWalkDistances(s, DAY + 4, LANDSCAPE, null);
-    expect(s.routes).toBe(routes);
-    expect(s.walkLayoutKey).toBe(routes.key);
+    expect(s.routes!.day).toBe(DAY + 4);
+    expect(s.walkLayoutKey).toBe(walkKeyOf(s, DAY + 4));
+    expect(s.walkLayoutKey).not.toBe(routes.key);
+    expect(s.parts.find((p) => p.id === 999)!.walkDistanceM).toBeDefined();
     const house = s.dwellings[0]!;
     s.dwellings.push({ ...house, id: 998, position: { x: -30, z: -55, rotation: 0 } });
     refreshWalkDistances(s, DAY + 5, LANDSCAPE, null);
-    expect(s.routes!.day).toBe(routes.day);
-    expect(cellsOf(s.routes!.list)).toEqual(cellsOf(routes.list));
-    // 1. dne dalšího měsíce za obě změny najednou
-    refreshWalkDistances(s, JULY, LANDSCAPE, null);
-    expect(s.routes!.day).toBe(JULY);
-    expect(s.routes!.key).not.toBe(routes.key);
+    expect(s.routes!.day).toBe(DAY + 5);
     expect(s.routes!.list.some((r) => r.from === 'd:998')).toBe(true);
-    // oprava a přestavba cest (`now`) přepočítají hned
-    s.parts.push({ ...part, id: 997, cell: { x: 14, y: 8 } });
-    refreshWalkDistances(s, JULY + 3, LANDSCAPE, null, true);
-    expect(s.routes!.day).toBe(JULY + 3);
   }, 30_000);
 
   it('změna mapy v půli měsíce – dopočet po kouscích (i s hranicí kousku na 1. dni) dá tytéž trasy', () => {
@@ -407,8 +402,7 @@ describe('trasy jen při změně mapy (paths.md – Stálé trasy, pravidlo 5)',
     start.dwellings.push({ ...house, id: 998, position: { x: -30, z: -55, rotation: 0 } });
     const end = JULY + 6;
     const whole = advanceVillage(start, end, null, LANDSCAPE);
-    // přepočet 1. dne měsíce – ne v den změny ani na hranici kousku
-    expect(whole.routes!.day).toBe(JULY);
+    // přepočet hned (Otázka 9) – den přepočtu nezávisí na hranici kousku
     expect(whole.routes!.list.some((r) => r.from === 'd:998')).toBe(true);
     for (const stops of [[JULY - 1, JULY], [JULY], [DAY + 20, JULY + 1], [JULY - 1, JULY + 2]]) {
       let s = start;
@@ -511,12 +505,10 @@ describe('trasy jen při změně mapy (paths.md – Stálé trasy, pravidlo 5)',
     expect(s.routes!.day).toBe(routes.day);
     expect(cellsOf(s.routes!.list)).toEqual(cellsOf(routes.list));
     expect(s.routes!.list.some((r) => r.to === 'grain-pit:7')).toBe(false);
-    // přepočet z jiného důvodu (nový díl pole, 1. dne dalšího měsíce) najde i trasu k jámě
+    // přepočet z jiného důvodu (nový díl pole – hned, Otázka 9) najde i trasu k jámě
     const part = s.parts.find((p) => p.cell)!;
     s.parts.push({ ...part, id: 999, cell: { x: 12, y: 8 } });
     refreshWalkDistances(s, JULY + 3, LANDSCAPE, null);
-    expect(s.routes!.list.some((r) => r.to === 'grain-pit:7')).toBe(false);
-    refreshWalkDistances(s, dayIndexOf({ year: 600, month: 8, day: 1 }), LANDSCAPE, null);
     expect(s.routes!.list.some((r) => r.to === 'grain-pit:7')).toBe(true);
     // zaniklá jáma klíč nemění – trasa k ní zůstane do dalšího přepočtu s 0 cestami
     const august = s.routes!;
@@ -540,7 +532,7 @@ describe('trasy jen při změně mapy (paths.md – Stálé trasy, pravidlo 5)',
     });
     delete s.dwellings[1]!.plot;
     // nové obydlí do mapy hned (`now`) – jinak až 1. dne dalšího měsíce
-    refreshWalkDistances(s, DAY + 4, LANDSCAPE, null, true);
+    refreshWalkDistances(s, DAY + 4, LANDSCAPE, null);
     const routes = s.routes!;
     const from99 = (list: readonly StoredRoute[]): StoredRoute[] =>
       list.filter((r) => r.from === 'd:99');
@@ -586,7 +578,7 @@ describe('trasy jen při změně mapy (paths.md – Stálé trasy, pravidlo 5)',
     // hned (`now`)
     const part = s.parts.find((p) => p.cell)!;
     s.parts.push({ ...part, id: 999, cell: { x: 12, y: 8 } });
-    refreshWalkDistances(s, DAY + 4, LANDSCAPE, null, true);
+    refreshWalkDistances(s, DAY + 4, LANDSCAPE, null);
     const routes = s.routes!;
     const toPit = (list: readonly StoredRoute[]): StoredRoute[] =>
       list.filter((r) => r.to === 'grain-pit:7');
@@ -643,69 +635,46 @@ describe('trasy jen při změně mapy (paths.md – Stálé trasy, pravidlo 5)',
   }, 30_000);
 });
 
-// Martin 9. 11. 2026 (paths.md – Obilné jámy a vzdálenosti chůze): vzdálenosti chůze jen při
-// změně obydlí, polí, sadů, pevných cest nebo opevnění – nové pěšiny samy ne
-describe('vzdálenosti chůze jen při změně jejich otisku (walkDistanceKey)', () => {
+// Jeden otisk pro trasy i vzdálenosti (plán cest ke stavbám, Úloha 11 – návrh Clauda): vzdálenosti
+// po síti cest závisejí na témž co mapa tras a místa bez stavění
+describe('jeden otisk pro trasy i vzdálenosti (walkKeyOf)', () => {
   /** Značka ve vzdálenosti dílu – přepočet vzdáleností by ji přepsal. */
   const MARK = 12345;
 
   // Martin 9. 11. 2026: „Ano, vynech je“ – zarostlý díl jako stadium u mapy tras
-  it('zarostlý díl otisk vzdáleností nemění', () => {
+  it('zarostlý díl otisk nemění – vzdálenosti zůstanou', () => {
     const s = advanceVillage(withField(), DAY + 3, null, LANDSCAPE);
-    const key = s.walkDistanceKey;
+    const key = s.walkLayoutKey;
     const [grown, other] = s.parts.filter((p) => p.cell && p.walkDistanceM !== undefined);
     grown!.state = 'fallow';
     grown!.fallowSinceDay = DAY - 50 * YEAR;
     grown!.overgrowthYears = 50;
     expect(['shrubs', 'young-forest']).toContain(partStage(grown!, DAY + 4));
     other!.walkDistanceM = MARK;
-    s.walkLayoutKey = 'jiny';
     refreshWalkDistances(s, DAY + 4, LANDSCAPE, null);
-    expect(s.routes!.day).toBe(DAY + 4);
-    expect(s.walkDistanceKey).toBe(key);
+    refreshWalkDistances(s, JULY, LANDSCAPE, null);
+    expect(s.walkLayoutKey).toBe(key);
     expect(other!.walkDistanceM).toBe(MARK);
   }, 30_000);
 
-  it('přepočet tras se stejným otiskem vzdálenosti nechá, nové obydlí je změří znovu', () => {
+  it('jiný otisk přepočítá trasy i vzdálenosti; dřívější otisk vzdáleností se smaže', () => {
     const s = advanceVillage(withField(), DAY + 3, null, LANDSCAPE);
-    const key = s.walkDistanceKey;
-    expect(key).toBeDefined();
-    const part = s.parts.find((p) => p.cell && p.walkDistanceM !== undefined)!;
-    part.walkDistanceM = MARK;
-    // neplatné trasy – přepočet hned (síť i trasy), vzdálenosti zůstanou
-    s.walkLayoutKey = 'jiny';
-    refreshWalkDistances(s, DAY + 4, LANDSCAPE, null);
-    expect(s.routes!.day).toBe(DAY + 4);
-    expect(s.walkDistanceKey).toBe(key);
-    expect(part.walkDistanceM).toBe(MARK);
-    // nové obydlí (výchozí bod chůze) – vzdálenosti znovu
-    const house = s.dwellings[0]!;
-    s.dwellings.push({ ...house, id: 998, position: { x: -30, z: -55, rotation: 0 } });
-    refreshWalkDistances(s, DAY + 5, LANDSCAPE, null, true);
-    expect(s.walkDistanceKey).not.toBe(key);
-    expect(part.walkDistanceM).not.toBe(MARK);
-  }, 30_000);
-
-  it('ves bez otisku (uložená dřív) změří vzdálenosti s nejbližším přepočtem tras, jednou', () => {
-    const s = advanceVillage(withField(), DAY + 3, null, LANDSCAPE);
-    const key = s.walkDistanceKey;
-    delete s.walkDistanceKey;
     const part = s.parts.find((p) => p.cell && p.walkDistanceM !== undefined)!;
     const real = part.walkDistanceM;
     part.walkDistanceM = MARK;
-    // bez přepočtu tras (stejná mapa, i 1. dne v měsíci) se nic neměří
+    s.walkDistanceKey = 'stary';
+    s.walkLayoutKey = 'jiny';
     refreshWalkDistances(s, DAY + 4, LANDSCAPE, null);
-    refreshWalkDistances(s, JULY, LANDSCAPE, null);
+    expect(s.routes!.day).toBe(DAY + 4);
+    expect(s.walkLayoutKey).toBe(walkKeyOf(s, DAY + 4));
     expect(s.walkDistanceKey).toBeUndefined();
-    expect(part.walkDistanceM).toBe(MARK);
-    s.walkLayoutKey = 'jiny';
-    refreshWalkDistances(s, JULY + 1, LANDSCAPE, null);
-    expect(s.walkDistanceKey).toBe(key);
     expect(part.walkDistanceM).toBe(real);
-    // podruhé otisk sedí – vzdálenosti zůstanou
-    part.walkDistanceM = MARK;
-    s.walkLayoutKey = 'jiny';
-    refreshWalkDistances(s, JULY + 2, LANDSCAPE, null);
-    expect(part.walkDistanceM).toBe(MARK);
+    // místo pro vodu se posune – otisk jiný, voda znovu
+    const water = s.places!.find((p) => p.kind === 'water')!;
+    const before = s.dwellings[0]!.waterWalkM;
+    water.x += 30;
+    refreshWalkDistances(s, DAY + 5, LANDSCAPE, null);
+    expect(s.routes!.day).toBe(DAY + 5);
+    expect(s.dwellings[0]!.waterWalkM).not.toBe(before);
   }, 30_000);
 });

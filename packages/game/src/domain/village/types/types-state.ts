@@ -631,10 +631,11 @@ export interface VillageState {
    */
   shapesChecked?: true;
   /**
-   * Otisk mapy tras (`routeMapKey` – stavby od postavení po zánik, paths.md, Stálé trasy,
-   * pravidlo 5), pro který se naposledy spočítaly stálé trasy (vzdálenosti chůze po pěšinách
-   * s nimi jen při jiném `walkDistanceKey`). Obsazenost ani obilné jámy v něm nejsou – obsazenost
-   * jen převáží (`VillageRoutes.placesKey`).
+   * Otisk mapy chůze (`walkKeyOf` – mapa tras `routeMapKey`: stavby od postavení po zánik, pole,
+   * cesty, opevnění, mosty; místa bez stavění – paths.md, Stálé trasy, pravidlo 5;
+   * building-paths.md, Chůze po síti), pro který se naposledy spočítaly stálé trasy i vzdálenosti
+   * chůze po síti cest – jiný otisk je přepočítá týž den (Otázka 9 plánu cest ke stavbám).
+   * Obsazenost ani obilné jámy v něm nejsou – obsazenost jen převáží (`VillageRoutes.placesKey`).
    * Chybí, dokud se nespočítaly (starší vsi, simulace bez krajiny); otisk starší verze
    * (`WALK_VERSION`) se jednou přepočítá. (Dřívější otisk stadií `walkStages`
    * se při načtení smaže – `withoutWalkStages`.)
@@ -653,12 +654,8 @@ export interface VillageState {
    */
   placesKey?: string;
   /**
-   * Otisk vstupů vzdáleností chůze kromě pěšin (`walkDistanceKey` v `paths/village.ts` – obydlí,
-   * pole, sady, vinice, pevné cesty, opevnění; paths.md – Obilné jámy a vzdálenosti chůze, Martin
-   * 9. 11. 2026), pro který se naposledy změřily `FieldPart.walkDistanceM`,
-   * `OrchardSquare.walkDistanceM`, `VineyardSquare.walkDistanceM`, `Dwelling.forestWalkM`
-   * a `waterWalkM`. Přepočet tras se stejným otiskem vzdálenosti nechá.
-   * Chybí u vsí uložených dřív (změří je nejbližší přepočet tras) a bez sítě pěšin.
+   * Dřívější otisk vstupů vzdáleností chůze kromě pěšin (do 6. 12. 2026 – Martin 9. 11. 2026).
+   * Od chůze po síti cest je otisk jeden (`walkLayoutKey`); přepočet chůze tento smaže.
    */
   walkDistanceKey?: string;
   /**

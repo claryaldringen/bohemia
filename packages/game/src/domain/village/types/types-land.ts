@@ -105,9 +105,10 @@ export interface FieldPart {
   /** Den dohoření ohně na dílu (doutnání, panel). */
   burnedDay?: number;
   /**
-   * Vzdálenost chůze z nejbližšího obydlí po vyšlapaných pěšinách (m, paths.md – Pěšiny a práce):
-   * po pěšině se chodí rychleji, nikdy víc než `distanceM`. Přepočítá se se změnou rozložení vsi
-   * (`refreshWalkDistances`); chybí u vsí uložených dřív a bez krajiny (= `distanceM`).
+   * Vzdálenost chůze od nejbližších dveří (m, building-paths.md – Chůze po síti, pravidla 6 a 7):
+   * po síti cest k napojení pole, posledním kusem k jeho vstupní buňce a rovně po poli ke středu
+   * dílu. Přepočítá se se změnou rozložení vsi (`refreshWalkDistances`); chybí u vsí uložených
+   * dřív a bez krajiny (= `distanceM`).
    */
   walkDistanceM?: number;
   /**

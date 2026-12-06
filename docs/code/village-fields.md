@@ -512,6 +512,11 @@ tools)` = s hromadou `pileSowsKg` (osivo, které ves ještě zaseje: `sowingHaPe
   `Vineyard.roadDone`) – je-li poslední kus od sítě cest k nejbližšímu okraji delší než
   `FIELD_ROAD.minM`, vyšlape se po něm plná cesta s klíčem celku; zrušením pole zaroste.
   Podrobnosti `docs/code/village-roads.md` – Cesta k okraji vzdáleného pole, sadu a vinice.
+- **Vzdálenost dílu** (`FieldPart.walkDistanceM`, building-paths.md – pravidla 6 a 7; od 6. 12.
+  2026): od nejbližších dveří po síti cest k napojení pole (pole jako celek), posledním kusem
+  k jeho vstupní buňce (u pole s cestou k okraji konec té cesty) a rovně po poli ke středu dílu;
+  nezávisí na stadiu dílů. Přepočet hned se změnou staveb, polí, cest a míst (Otázka 9 – „ano,
+  hned“). Podrobnosti `docs/code/village-roads.md` – Vzdálenosti práce po síti.
 
 - **Zarůstání přílohu** (fields.md – Zarůstání, Les vsi; Martin 18. 10. 2026: „Ano udělej to
   tak“ – nepasený a nesečený příloh zarůstá, les z pole vypadne; čísla návrh Clauda podle rešerše
