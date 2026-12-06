@@ -314,7 +314,14 @@ Z toho (návrh Clauda, k doladění po bodech):
 3. **Měšec:** karavana přiveze tolik mincí, kolik by stál plný náklad jejích lidí a vozů zbožím z jejího seznamu za
    výchozí ceny – víc by neodvezla (návrh Clauda; Martin 6. 12. 2026: „Ano takhle to zní dobře“). Utrácí z něj, za
    prodané zboží jí přibývá; s prázdným měšcem nekoupí nic.
-4. Otevřené: jak se určí ceny vykupovaného zboží, zda karavana dál prodává i zbroj a víno (dnes `MERCHANTS.goods`).
+4. **Ceny bez vnější ceny** – Martin 6. 12. 2026 k návrhu pevné vnější ceny zboží: „to je nesmysl“; ceny tvoří jen
+   nabídka a poptávka ve světě. **Měšec na zastávky:** kupec rozdělí měšec na zastávky po cestě (Martin 6. 12. 2026:
+   „Ano, rozděl měšec na zastávky“) – v každé vsi dá na každé zboží ze seznamu nejvýš svůj díl mincí (návrh Clauda:
+   díl zastávky = zbývající měšec ÷ zbývající zastávky, mezi zboží podle seznamu × výchozí cena); za dražší zboží
+   koupí méně (za dvojnásobnou cenu polovinu – Měšec kupců bez dna, bod 6), cena se ustálí, kde za své mince koupí
+   právě tolik, kolik ves prodá. Víc dává za zboží drahé vůči váze, nic za objemné levné.
+5. Otevřené: zda karavana dál prodává i zbroj a víno (dnes `MERCHANTS.goods`); vlastní potřeba vsi v ceně (dnes jen
+   obilí).
 
 ## Mýto a cesty karavan (Martin 2. 12. 2026)
 
