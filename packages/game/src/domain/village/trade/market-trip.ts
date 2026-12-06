@@ -1095,7 +1095,7 @@ export function payRouteTolls(
       villageId: t.villageId,
       day,
       ref: `toll:${key}:${t.key}`,
-      body: { kind: 'toll-paid', key, coins: t.coins },
+      body: { kind: 'toll-paid', key, coins: t.coins, ...(t.at ? { at: t.at } : {}) },
     });
   }
 }

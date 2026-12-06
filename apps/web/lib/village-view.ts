@@ -41,6 +41,7 @@ import {
   type BuildKind,
   type CraftCoverage,
   type Direction8,
+  type GridCell,
   type Landscape,
   type PendingDeparture,
   type VillageRecord,
@@ -556,6 +557,8 @@ export interface VillageViewContext {
   villages?: VillageListItem[];
   /** Vlastní vsi na sousedních mapách po směrech – tam se neodchází. */
   ownMaps?: Partial<Record<Direction8, string>>;
+  /** Mapa vsi v mřížce světa – mýto hlídek na jejích cestách (`roadTolls`); bez polohy null. */
+  cell?: GridCell | null;
   /** Proč z téhle mapy na novou mapu odejít nejde (mapa bez polohy v mřížce), nebo null. */
   mapsBlocked?: string | null;
   /** Práva hráče v téhle vsi (`villageAccess`); bez nich všechna (vlastní ves, dev náhled). */
@@ -816,7 +819,7 @@ export function buildVillageView(
     stoneBridgeBlocked: stoneBridgeBlocked(state, day),
     stoneBridgeKnown: bridgeYearReason('stone', day, state) === null,
     ...churchesOf(state),
-    roads: roadViews(state, landscape, day, summary, context.ownMaps ?? {}),
+    roads: roadViews(state, landscape, day, summary, context.ownMaps ?? {}, context.cell ?? null),
     ...fortificationsOf(state, landscape, day, obstacles),
     scene: {
       ...sceneWithCartWorld(
@@ -840,7 +843,6 @@ export function buildVillageView(
     ...wildlifeField(state, day),
     ...weatherField(state, day),
     ...contagionField(state),
-    ...tollField(state, day),
     ...dugSitesField(state, day),
     ...kilnsField(state, day),
     ...grainPitsField(state, day, summary),
@@ -934,13 +936,6 @@ function contagionField(
     ...(news.length > 0 ? { plagueNews: news.map((n) => ({ name: n.name, cells: n.cells })) } : {}),
     ...(state.cattlePlague ? { cattlePlague: true as const } : {}),
   };
-}
-
-/** Letošní mýto vsi (`VillageView.toll` – panel hlídky); jiný rok než dne `day` – bez údaje. */
-function tollField(state: VillageState, day: number): Pick<VillageView, 'toll'> {
-  const toll = state.toll;
-  if (toll?.year !== dateOfDayIndex(day).year) return {};
-  return { toll: { paid: toll.paid, turned: toll.turned, coins: toll.coins } };
 }
 
 /** Divoká zvěř vsi (`VillageView.wildlife`); ves bez zvěře bez údaje. */

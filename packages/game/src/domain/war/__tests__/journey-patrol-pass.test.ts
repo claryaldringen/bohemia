@@ -17,6 +17,7 @@ import { MarchGridMemo, type Pos } from '../march-grid';
 import {
   OPEN_DIRECTION,
   patrolKey,
+  tollPlaceOf,
   type PatrolDirection,
   type PatrolPoint,
   type PatrolSettings,
@@ -177,7 +178,10 @@ describe('výprava pěšky u hlídky', () => {
     expect(only(step.state).paidPatrols).toBeUndefined();
     expect(tolls(step)).toEqual([
       { villageId: 'lhota', body: { kind: 'toll-spent', key: BROD_TOLL.key, coins: 5 } },
-      { villageId: 'brod', body: { kind: 'toll-paid', key: 'journey:j1', coins: 5 } },
+      {
+        villageId: 'brod',
+        body: { kind: 'toll-paid', key: 'journey:j1', coins: 5, at: tollPlaceOf(BROD_TOLL) },
+      },
     ]);
     expect(stopped(step)).toEqual([]);
     // v dohledu má zaplaceno – další krok neplatí znovu

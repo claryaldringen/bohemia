@@ -322,6 +322,7 @@ async function viewOf(
     ownMaps: stewarding
       ? {}
       : ownMapsAround(status.settlements, status.villages, current.settlementId),
+    cell: mapCell,
     mapsBlocked:
       !stewarding && from && from.worldCell === null && !from.isSeat && !from.localCell
         ? NO_WORLD_CELL

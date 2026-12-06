@@ -1,11 +1,12 @@
 import type { GridCell } from '../village/people/world-grid';
+import type { TollPlace } from '../village/types';
 import { FOOD_NEED_KG_PER_YEAR } from '../village/rules/rules-fields';
 import { MARKET } from '../village/rules/rules-market';
 import { cellsToward } from '../world/description/report';
 import type { Pos } from './march-grid';
 import { patrolPasses, patrolVerdict, type PatrolVerdict } from './patrol-encounter';
 import { straightMapPath } from './patrol-path';
-import type { PatrolPoint } from './patrol-types';
+import { tollPlaceOf, type PatrolPoint } from './patrol-types';
 
 // Hlídky na cestě výpravy bez chůze (trh, zásilka – docs/design/patrols.md, Rozhodnutí plánu 7;
 // plán 2026-12-05-patrols – Úloha 10). Cesta po mapě je úsečka mezi body obvodu k předchozí
@@ -26,6 +27,8 @@ export interface RoutePatrol {
   key: string;
   /** Domovská ves hlídky – dostane mýto. */
   villageId: string;
+  /** Místo hlídky – mýto u cesty (`tollPlaceOf`; patrols.md – Rozhraní hlídky); chybí – neznámé. */
+  at?: TollPlace;
   leg: 'there' | 'back';
   /** Mapa cesty (`routeMaps`): 0 = domov, `RoutePatrols.lastMap` = cíl. */
   mapIndex: number;
@@ -44,6 +47,8 @@ export interface RouteTollPaid {
   villageId: string;
   key: string;
   coins: number;
+  /** Místo hlídky (mýto u cesty); chybí – plán výpravy uložený před 6. 12. 2026. */
+  at?: TollPlace;
 }
 
 /** Branky dvorců na koncích cesty; null – střed mapy (konec bez hlídky branku nepotřebuje). */
@@ -112,6 +117,7 @@ export function routePatrols(
       out.push({
         key: pass.point.key,
         villageId: pass.point.homeVillageId,
+        at: tollPlaceOf(pass.point),
         leg,
         mapIndex: i,
         verdict: patrolVerdict(pass, travellerVillageId),
@@ -187,7 +193,10 @@ export function routeTolls(route: RoutePatrols, budget: RouteTollBudget): RouteT
   for (const { patrol, coins } of paid) {
     const known = tollPaid.find((t) => t.key === patrol.key);
     if (known) known.coins += coins;
-    else tollPaid.push({ villageId: patrol.villageId, key: patrol.key, coins });
+    else {
+      const at = patrol.at ? { at: patrol.at } : {};
+      tollPaid.push({ villageId: patrol.villageId, key: patrol.key, coins, ...at });
+    }
   }
   return {
     ok: true,

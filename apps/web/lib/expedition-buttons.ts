@@ -7,7 +7,6 @@ import {
 } from '@bohemia/game';
 import type { PartyView } from './journey-view';
 import type { ScenePerson } from './person-view';
-import type { VillageTollView } from './village-view-types';
 
 // Tlačítka Osedlat / Sesednout / Domů v panelu vybraných lidí (expeditions.md – Co hráč vidí)
 // a panel hlídky (patrols.md – Co hráč vidí). Jen to, co se ukáže a zašedne; pravidla (kdo smí,
@@ -120,18 +119,17 @@ export const OPEN_PATROL: PatrolSettings = Object.freeze({
   outward: OPEN_DIRECTION,
 });
 
-/** Co ukáže panel hlídky vybraných lidí (`patrolPanelState`). */
+/**
+ * Co ukáže nastavení hlídky vybraných lidí (`patrolPanelState`). Počet lidí hlídky ani mýto ne –
+ * hlídka není pevný objekt a mýto patří k cestě (Martin 6. 12. 2026; patrols.md – Rozhraní hlídky).
+ */
 export interface PatrolPanelState {
   /** Nastavení hlídání první z vybraných skupin; nehlídá – `OPEN_PATROL`. */
   settings: PatrolSettings;
-  /** Lidé vybraných skupin – nastavení platí celým skupinám (`chosenMembers` jádra). */
-  people: number;
 }
 
-/** Panel hlídky v rozhraní: stav, letošní mýto domovské vsi a odeslání změny. */
+/** Nastavení hlídky v rozhraní (rozcestník Stráž u tlačítka Domů): stav a odeslání změny. */
 export interface PatrolPanel extends PatrolPanelState {
-  /** Letošní mýto domovské vsi hlídky (`VillageView.toll`, letos nic – nuly); jiná ves než scény – null. */
-  toll: VillageTollView | null;
   /** Změna se právě posílá (přepínače čekají). */
   busy: boolean;
   /** Pošle nové nastavení (příkaz výpravy `patrol`); důvod odmítnutí ukáže u `screen`. */
@@ -146,7 +144,7 @@ const standingParty = (p: PartyView): boolean =>
  * Panel hlídky pro vybrané lidi `ids` (patrols.md – Co hráč vidí; plán 2026-12-05-patrols –
  * Rozhodnutí plánu 1): jen jsou-li všichni ve skupinách výpravy (`parties` – výprava jejich vsi)
  * a všechny ty skupiny stojí, jdou ven a hráč jim rozkazuje; jinak null. Nastavení ukáže první
- * z vybraných skupin, počet lidí sečte celé skupiny (příkaz platí celým skupinám).
+ * z vybraných skupin (příkaz platí celým skupinám).
  */
 export function patrolPanelState(
   parties: readonly PartyView[],
@@ -162,6 +160,5 @@ export function patrolPanelState(
   if (first === undefined || !chosen.every(standingParty)) return null;
   return {
     settings: first.patrol ?? OPEN_PATROL,
-    people: chosen.reduce((sum, p) => sum + p.people.length, 0),
   };
 }

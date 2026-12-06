@@ -6,12 +6,12 @@ import { formatInteger } from '@/lib/village-format';
 import type { VillageTarget } from '@/lib/scene/village-picking';
 import { ExpeditionButtons } from '../ExpeditionButtons';
 import { Tooltip } from '../Tooltip';
-import { PatrolSection } from './patrol';
 
 /**
  * Panel víc vybraných lidí (expeditions.md – Co hráč vidí): řada portrétů (klik vybere jen toho
  * člověka), meč se součtem síly a tlačítka Osedlat, Sesednout a Domů; stojí-li jejich skupina,
- * pod tím panel hlídky (patrols.md – Co hráč vidí). Jako v 0 A.D. – ikony, slova jen v popiscích.
+ * vedle Domů rozcestník Stráž (patrols.md – Rozhraní hlídky). Jako v 0 A.D. – ikony, slova jen
+ * v popiscích.
  */
 export function GroupBody({
   details,
@@ -23,7 +23,7 @@ export function GroupBody({
   onSelectTarget?: ((target: VillageTarget) => void) | undefined;
   expeditionCommand?:
     ((c: ExpeditionCommand, screen?: { x: number; y: number }) => void) | undefined;
-  /** Panel hlídky stojící skupiny (`useExpeditionOrders`); jinak null nebo chybí. */
+  /** Nastavení hlídky stojící skupiny – rozcestník Stráž (`useExpeditionOrders`); jinak null. */
   patrol?: PatrolPanel | null | undefined;
 }): ReactElement {
   return (
@@ -59,10 +59,9 @@ export function GroupBody({
           </span>
         </Tooltip>
         {expeditionCommand && (
-          <ExpeditionButtons people={details.states} command={expeditionCommand} />
+          <ExpeditionButtons people={details.states} command={expeditionCommand} patrol={patrol} />
         )}
       </div>
-      {patrol && <PatrolSection patrol={patrol} />}
     </div>
   );
 }

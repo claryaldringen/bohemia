@@ -274,7 +274,6 @@ export function VillageGame({
           },
     homeCell,
     mapSizeM: decoded.size * decoded.cellSizeM,
-    toll: view?.toll ?? null,
     refresh: expeditions.refresh,
     onCommanded: () => {
       markSent();

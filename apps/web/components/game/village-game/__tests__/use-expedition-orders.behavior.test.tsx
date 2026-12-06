@@ -388,11 +388,11 @@ describe('useExpeditionOrders – panel hlídky (patrols.md – Co hráč vidí)
   const blocked = { blocked: true, feeCoins: 2, ownPass: true };
   const open = { blocked: false, feeCoins: 0, ownPass: true };
 
-  it('stojící skupina: panel s volnými směry a počtem lidí celé skupiny', () => {
+  it('stojící skupina: nastavení s volnými směry – bez lidí hlídky a mýta (Martin 6. 12. 2026)', () => {
     mount({ kind: 'person', id: 7 }, [person(7, 30)], { views: [expedition('v1', 'j1', [7, 8])] });
     expect(latest?.patrol?.settings).toEqual({ inward: open, outward: open });
-    expect(latest?.patrol?.people).toBe(2);
-    expect(latest?.patrol?.toll).toEqual({ paid: 0, turned: 0, coins: 0 });
+    expect(latest?.patrol).not.toHaveProperty('people');
+    expect(latest?.patrol).not.toHaveProperty('toll');
   });
 
   it('jedoucí skupina, skupina bez vojvody a člověk doma panel nemají', () => {
@@ -440,13 +440,12 @@ describe('useExpeditionOrders – panel hlídky (patrols.md – Co hráč vidí)
     expect(latest?.note).toEqual({ text: 'Je pryč.', tone: 'error', screen: { x: 5, y: 6 } });
   });
 
-  it('nastavení ze serveru (PartyView.patrol) a lidé jiné vsi bez mýta vsi scény', () => {
+  it('nastavení ze serveru (PartyView.patrol) i u lidí jiné vsi', () => {
     const view = expedition('v2', 'j2', [7]);
     const party = { ...view.parties[0]!, patrol: { inward: blocked, outward: open } };
     mount({ kind: 'person', id: 7, villageId: 'v2' }, [person(7, 30)], {
       views: [{ ...view, parties: [party] }],
     });
     expect(latest?.patrol?.settings.inward).toEqual(blocked);
-    expect(latest?.patrol?.toll).toBeNull();
   });
 });

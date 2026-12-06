@@ -1,11 +1,10 @@
 import type { MouseEvent, ReactElement } from 'react';
 import type { PatrolDirection, PatrolSettings, PatrolWay } from '@bohemia/game';
-import type { PatrolPanel } from '@/lib/expedition-buttons';
 import { Tooltip } from '../Tooltip';
-import { ROW, Stat } from './parts';
 
-// Panel hlídky (patrols.md – Co hráč vidí; plán 2026-12-05-patrols – Úloha 8): stojící skupina
-// výpravy hlídá cestu dovnitř (ke dvorci vsi mapy) a ven. Jako v 0 A.D. jen ikony s čísly, slova
+// Nastavení hlídky (patrols.md – Co hráč vidí, Rozhraní hlídky; plán 2026-12-05-patrols – Úloha 8):
+// stojící skupina výpravy hlídá cestu dovnitř (ke dvorci vsi mapy) a ven. Otevře ho rozcestník
+// Stráž vedle tlačítka Domů (`ExpeditionButtons`). Jako v 0 A.D. jen ikony s čísly, slova
 // v popiscích. Pravidla (kdo projde, kdo platí) má server – tady jen nastavení a jeho odeslání.
 
 /** Řádky panelu po směrech – dovnitř, pak ven. */
@@ -188,36 +187,6 @@ export function PatrolRows({
           }
         />
       ))}
-    </div>
-  );
-}
-
-/**
- * Panel hlídky vybrané stojící skupiny: řádky hlídky (`PatrolRows`), počet lidí hlídky a pod nimi
- * letošní mýto domovské vsi – zaplatili, otočili se, vybráno mincí (jen ves scény).
- */
-export function PatrolSection({ patrol }: { patrol: PatrolPanel }): ReactElement {
-  return (
-    <div className="flex flex-col gap-1" data-testid="patrol-panel">
-      <PatrolRows settings={patrol.settings} onChange={patrol.set} disabled={patrol.busy} />
-      <div className={ROW}>
-        <Stat icon="people" name="Lidé hlídky" testId="patrol-people">
-          {patrol.people}
-        </Stat>
-        {patrol.toll && (
-          <>
-            <Stat icon="cart" name="Letos zaplatili mýto" testId="patrol-toll-paid">
-              {patrol.toll.paid}
-            </Stat>
-            <Stat icon="walk" name="Letos se kvůli mýtu otočili" testId="patrol-toll-turned">
-              {patrol.toll.turned}
-            </Stat>
-            <Stat icon="myto" name="Letos vybráno mýta (mince)" testId="patrol-toll-coins">
-              {patrol.toll.coins}
-            </Stat>
-          </>
-        )}
-      </div>
     </div>
   );
 }

@@ -59,6 +59,7 @@ import type {
   RefugeePerson,
   ShipmentBody,
   ThreatSignal,
+  TollPlace,
   VillageNearby,
   VillageState,
 } from '../types';
@@ -339,7 +340,7 @@ export type VillageEventBody =
    * Karavana `key` se kvůli mýtu `coins` otočila a jede jinudy (Rozhodnutí plánu 5) – jen pro panel
    * mýta a kroniku (`caravanTurned`).
    */
-  | { kind: 'caravan-turned'; key: string; coins: number }
+  | { kind: 'caravan-turned'; key: string; coins: number; at?: TollPlace }
   /**
    * Úplné uzavření vsi hlídkami se změnilo (patrols.md – Rozhodnutí plánu 10; plán
    * 2026-12-05-patrols – Úloha 6; zapisuje kolo výjezdů `stepJourneys` s `ref`
@@ -558,14 +559,14 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'merchants-arrive':
       return caravanMerchantsArrive(state, day, body.key, body.foodDays, body.plague === true);
     case 'toll-paid':
-      return tollPaid(state, day, body.coins);
+      return tollPaid(state, day, body.coins, body.at);
     case 'travel-leg':
       // nohy cesty jdou do registru cest (`deliverVillageMail`), do schránky je pošta nezapíše
       return [];
     case 'toll-spent':
       return tollSpent(state, body.coins);
     case 'caravan-turned':
-      return caravanTurned(state, day, body.coins);
+      return caravanTurned(state, day, body.coins, body.at);
     case 'patrol-closure':
       return patrolClosure(state, day, body.closed, body.by);
     default:

@@ -69,8 +69,28 @@ Mýto i zavření vsi tak stojí lidi – kdo stojí na cestě, nepracuje na pol
 
 - Ve scéně hlídka stojí na cestě (postavy jako výprava); u zablokovaného směru závora.
 - Panel hlídky: dva řádky (dovnitř, ven) – ikona závory, poplatek s ikonou mince, ikona vlastních
-  lidí jako přepínač; počet lidí hlídky; slova jen v popiscích (jako 0 A.D.).
+  lidí jako přepínač; slova jen v popiscích (jako 0 A.D.). Otevře ho rozcestník Stráž vedle
+  tlačítka Domů (Rozhraní hlídky níž).
 - Kronika vsi hlídky: první zaplacené mýto v roce a otočení karavan jako dnes.
+
+## Rozhraní hlídky (Martin 6. 12. 2026)
+
+> „Pojďme to upravit - tlačítko pro stráž bude bude vedle tlačítka pro návrat domů a bude fungovat
+> jako rozcestník. Až po kliknutí na něj se vybírají parametry. Lidé hlídky můžeš zrušit - hlídka
+> není pevný objekt. Ty mýtné statistiky patří k cestě, ne k hlídce.“ (Martin 6. 12. 2026)
+
+- **Stráž jako rozcestník.** Stojící skupina má v panelu výběru hned vedle tlačítka Domů tlačítko
+  **Stráž**. Samo nic nenastaví – klik otevře nastavení hlídky (dva řádky dovnitř a ven: závora,
+  poplatek, vlastní lidé); druhý klik, Esc nebo klik jinam ho zavřou. Dokud hráč na Stráž
+  neklikne, parametry hlídky v panelu nejsou. Ikona Stráže ukáže, jestli hlídka některý směr hlídá
+  (zavřená brána), nebo jen stojí (otevřená) – návrh Clauda. Esc zavře jen nastavení, výběr
+  zůstane (návrh Clauda).
+- **Bez počtu lidí hlídky** – hlídka není pevný objekt, jsou to lidé výpravy, kteří stojí.
+- **Mýto patří k cestě.** Letošní mýto (zaplatili, otočili se, vybráno mincí) ukazuje panel vybrané
+  cesty – souhrn všech hlídek vsi, které u jejích úseků stály; s koncem hlídky nezmizí. Mýto vsi
+  za rok se dál sčítá i celkem (kronika: první mýto v roce). Zápisy mýta z doby před touto změnou
+  místo neznají – v panelu cesty se neukážou (návrh Clauda). Mýto vybrané mimo pevnou cestu vsi
+  (pěšina, stezka bez cesty, cizí mapa) se zatím v žádném panelu cesty neukáže (návrh Clauda).
 
 ## Rozhodnutí plánu (návrh Clauda)
 

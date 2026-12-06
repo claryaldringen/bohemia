@@ -309,6 +309,12 @@ export interface VillageRoad {
     /** Rozestavěná výsadba; `waits` – mimo okna výsadby (sází se na jaře a na podzim). */
     planting: { trees: number; progress: number; waits: boolean } | null;
   };
+  /**
+   * Letošní mýto hlídek vsi na cestě (patrols.md – Rozhraní hlídky; Martin 6. 12. 2026: „Ty mýtné
+   * statistiky patří k cestě, ne k hlídce.“) – souhrn míst hlídek u jejích úseků (`roadTolls`);
+   * letos tu žádná hlídka mýto nevybrala ani nikoho neotočila – chybí.
+   */
+  toll?: RoadTollView;
 }
 
 /** Názvy druhů cesty (roads.md – Druhy cest, Vylepšení cesty; wagons.md – Vyježděná cesta). */
@@ -843,11 +849,6 @@ export interface VillageView {
    */
   closed?: { by: 'lord' | 'steward' };
   /**
-   * Letošní mýto vsi (patrols.md – Co hráč vidí; `VillageState.toll` letošního roku) – panel
-   * hlídky; letos nic nevybrala ani nikoho neotočila – chybí.
-   */
-  toll?: VillageTollView;
-  /**
    * Zprávy o moru v cizích vsích do několika map (disasters.md – Mor; jen jméno a vzdálenost
    * v mapách, nikdy seed ani den začátku); bez zpráv chybí.
    */
@@ -1268,8 +1269,8 @@ export interface DepartingSon {
   horse: boolean;
 }
 
-/** Letošní mýto vsi (`VillageView.toll`): zaplatili, otočili se a vybráno mincí. */
-export interface VillageTollView {
+/** Letošní mýto na cestě (`VillageRoad.toll`): zaplatili, otočili se a vybráno mincí. */
+export interface RoadTollView {
   paid: number;
   turned: number;
   coins: number;

@@ -1,6 +1,6 @@
 // Cesty, zemní práce, stromy u cest a jabloně pro scénu a panel.
 
-import { VillageRoad, DAYS_PER_YEAR } from './village-view-types';
+import { VillageRoad, DAYS_PER_YEAR, type RoadTollView } from './village-view-types';
 import {
   SceneEarthwork,
   SceneOrePit,
@@ -50,6 +50,7 @@ import {
   type ObstacleChanges,
   type Road,
   type RoadGrade,
+  type GridCell,
   type VillageState,
   type VillageSummary,
   villageWoods,
@@ -305,9 +306,72 @@ function wagonView(
   };
 }
 
+/** Jak daleko od osy úseku se místo hlídky ještě počítá k cestě (m) – hlouček stojí na cestě. */
+const TOLL_ROAD_REACH_M = 12;
+
+/** Vzdálenost bodu od lomené čáry osy úseku (m). */
+function distanceToAxis(at: { x: number; z: number }, points: Road['points']): number {
+  let best = Infinity;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const a = points[i]!;
+    const b = points[i + 1]!;
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const l2 = dx * dx + dz * dz;
+    const t = l2 > 0 ? Math.min(1, Math.max(0, ((at.x - a.x) * dx + (at.z - a.z) * dz) / l2)) : 0;
+    best = Math.min(best, Math.hypot(at.x - (a.x + dx * t), at.z - (a.z + dz * t)));
+  }
+  return best;
+}
+
+/**
+ * Letošní mýto hlídek vsi po úsecích pevných cest (patrols.md – Rozhraní hlídky; Martin 6. 12.
+ * 2026: „Ty mýtné statistiky patří k cestě, ne k hlídce.“): místo hlídky z mýta roku
+ * (`VillageToll.places`) na mapě vsi `cell` se přičte nejbližšímu živému úseku do
+ * `TOLL_ROAD_REACH_M` od osy (id úseku → souhrn). Jiný rok, jiná mapa, místo mimo cesty nebo ves
+ * bez polohy v mřížce – nic.
+ */
+export function roadTolls(
+  state: Pick<VillageState, 'toll' | 'roads'>,
+  day: number,
+  cell: GridCell | null,
+): Map<number, RoadTollView> {
+  const out = new Map<number, RoadTollView>();
+  const toll = state.toll;
+  if (cell === null || toll?.year !== dateOfDayIndex(day).year) return out;
+  const roads = (state.roads?.roads ?? []).filter((r) => !r.abandoned);
+  for (const place of toll.places ?? []) {
+    if (place.cell.x !== cell.x || place.cell.y !== cell.y) continue;
+    let best: { id: number; d: number } | null = null;
+    for (const road of roads) {
+      const d = distanceToAxis(place, road.points);
+      if (d <= TOLL_ROAD_REACH_M && (best === null || d < best.d)) best = { id: road.id, d };
+    }
+    if (best === null) continue;
+    const was = out.get(best.id) ?? { coins: 0, paid: 0, turned: 0 };
+    out.set(best.id, {
+      coins: was.coins + place.coins,
+      paid: was.paid + place.paid,
+      turned: was.turned + place.turned,
+    });
+  }
+  return out;
+}
+
+/** Souhrn mýta úseků `ids` cesty (`roadTolls`); žádný úsek s mýtem – null. */
+function chainToll(tolls: Map<number, RoadTollView>, ids: readonly number[]): RoadTollView | null {
+  const mine = ids.flatMap((id) => tolls.get(id) ?? []);
+  if (mine.length === 0) return null;
+  return mine.reduce((a, t) => ({
+    coins: a.coins + t.coins,
+    paid: a.paid + t.paid,
+    turned: a.turned + t.turned,
+  }));
+}
+
 /**
  * Pevné cesty pro panel výběru – cesta hráče = řetěz úseků (roads.md – Cesta pro hráče), i
- * vylepšení, která nabízí (s cenou a důvodem).
+ * vylepšení, která nabízí (s cenou a důvodem), a letošní mýto hlídek na ní (`roadTolls`).
  */
 export function roadViews(
   state: VillageState,
@@ -316,6 +380,8 @@ export function roadViews(
   summary: VillageSummary,
   /** Vlastní vsi na sousedních mapách po směrech – konce cest na kraji mapy. */
   ownMaps: Partial<Record<Direction8, string>> = {},
+  /** Mapa vsi v mřížce světa (mýto hlídek na cestách); bez polohy null. */
+  cell: GridCell | null = null,
 ): VillageRoad[] {
   const roads = state.roads?.roads ?? [];
   if (roads.length === 0) return [];
@@ -329,6 +395,7 @@ export function roadViews(
   const apples = (state.roads?.apples ?? []).filter((a) => !removed.has(a.id));
   const earthworks = villageWagonEarthworks(state);
   const endsNet = roadEndsNetwork(state, landscape);
+  const tolls = roadTolls(state, day, cell);
   return roadChains(roads).map((chain) => {
     const found = chainEnds(endsNet, chain);
     // křižovatka podle významného místa u ní (D66)
@@ -358,6 +425,10 @@ export function roadViews(
     }));
     // převládající druh – nejdelší, při shodě lepší
     const prevailing = kinds.reduce((best, k) => (k.lengthM >= best.lengthM ? k : best)).kind;
+    const toll = chainToll(
+      tolls,
+      members.map((m) => m.id),
+    );
     return {
       id: r.id,
       segments: members.map((m) => m.id),
@@ -396,6 +467,7 @@ export function roadViews(
             }
           : null,
       },
+      ...(toll ? { toll } : {}),
     };
   });
 }

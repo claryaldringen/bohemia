@@ -419,8 +419,10 @@ ze zásob vsi, návrat i scéna jsou výprava beze změny.
   jen členům výpravy – `commandParty` s lidmi ze vsi vrátí `recruits` a `musterExpedition` pak
   `nobody` (`verify`; i neplatné nastavení); záměr `{ kind: 'patrol', people, settings }` nese
   nastavení přes `cleanPatrolSettings`. Pohled `PartyView.patrol`.
-- **Rozhraní** (Úloha 8) – panel hlídky stojící skupiny (`PatrolSection`, `patrolPanelState`,
-  `useExpeditionOrders` `patrol`) a letošní mýto vsi `VillageView.toll` – web-ui.md, Panel hlídky.
+- **Rozhraní** (Úloha 8; Martin 6. 12. 2026) – rozcestník Stráž vedle tlačítka Domů otevře
+  nastavení hlídky stojící skupiny (`ExpeditionButtons` `patrol`, `PatrolRows`, `patrolPanelState`,
+  `useExpeditionOrders` `patrol`); letošní mýto hlídek ukazuje panel cesty (`VillageRoad.toll`) –
+  web-ui.md, Panel hlídky.
 - **Scéna** (Úloha 9) – stojící hlouček hlídky nese v pohledu bod registru (`PatrolSpotView` –
   `PartyView.groups[].patrol`, `ExpeditionVisitor.groups[].patrol`) a scéna u něj kreslí závory –
   scene-village.md, Závora hlídky ve scéně.

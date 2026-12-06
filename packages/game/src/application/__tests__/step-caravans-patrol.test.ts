@@ -7,7 +7,7 @@ import { landscapeTrailLines } from '../../domain/village/trade/premium-route';
 import type { Pos } from '../../domain/war/march-grid';
 import { patrolPasses } from '../../domain/war/patrol-encounter';
 import { caravanMapPath, mapEdgePoint, straightMapPath } from '../../domain/war/patrol-path';
-import type { PatrolPoint } from '../../domain/war/patrol-types';
+import { tollPlaceOf, type PatrolPoint } from '../../domain/war/patrol-types';
 import {
   caravanDepartures,
   caravanGraph,
@@ -250,8 +250,8 @@ describe('stepCaravans – hlídky', () => {
     await cheap.patrols.syncJourney(b.journeyId, [b]);
     await stepCaravans(cheap.deps, passedDay());
     expect(postsOf(cheap, 'toll-paid').map((e) => [e.villageId, e.body])).toEqual([
-      ['v:a', { kind: 'toll-paid', key: c.d.key, coins: 1 }],
-      ['v:b', { kind: 'toll-paid', key: c.d.key, coins: c.turnAt - 2 }],
+      ['v:a', { kind: 'toll-paid', key: c.d.key, coins: 1, at: tollPlaceOf(a) }],
+      ['v:b', { kind: 'toll-paid', key: c.d.key, coins: c.turnAt - 2, at: tollPlaceOf(b) }],
     ]);
     expect(postsOf(cheap, 'caravan-turned')).toEqual([]);
     // každá sama pod objížďkou, součet nad – otočí se, dozví se to obě
@@ -262,8 +262,8 @@ describe('stepCaravans – hlídky', () => {
     await dear.patrols.syncJourney(b2.journeyId, [b2]);
     await stepCaravans(dear.deps, passedDay());
     expect(postsOf(dear, 'caravan-turned').map((e) => [e.villageId, e.body])).toEqual([
-      ['v:a', { kind: 'caravan-turned', key: c.d.key, coins: c.turnAt - 1 }],
-      ['v:b', { kind: 'caravan-turned', key: c.d.key, coins: c.turnAt - 1 }],
+      ['v:a', { kind: 'caravan-turned', key: c.d.key, coins: c.turnAt - 1, at: tollPlaceOf(a2) }],
+      ['v:b', { kind: 'caravan-turned', key: c.d.key, coins: c.turnAt - 1, at: tollPlaceOf(b2) }],
     ]);
     expect(postsOf(dear, 'toll-paid')).toEqual([]);
     expect(dear.caravans.tolls.get(key(c.cell))).toBe(2 * (c.turnAt - 1));

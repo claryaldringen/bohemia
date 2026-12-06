@@ -15,8 +15,9 @@ import {
   withBuiltFirstDwelling,
 } from './village-helpers';
 
-// Panel hlídky (patrols.md – Co hráč vidí; plán 2026-12-05-patrols – Úloha 8), hra s workerem:
-// jedoucí skupina panel nemá, stojící (postavená zápisem bodu výpravy) ukáže řádky dovnitř a ven;
+// Panel hlídky (patrols.md – Co hráč vidí, Rozhraní hlídky; plán 2026-12-05-patrols – Úloha 8), hra
+// s workerem: jedoucí skupina rozcestník Stráž nemá, stojící (postavená zápisem bodu výpravy) ho má
+// vedle Domů a teprve klik na něj ukáže řádky dovnitř a ven (bez lidí hlídky a mýta);
 // závora dovnitř a šipka poplatku pošlou příkaz `patrol`, který worker zapíše do bodu výpravy.
 // Snímek panelu: `E2E_SHOTS_DIR` (jinak se nepořizuje).
 
@@ -83,24 +84,30 @@ test('hlídka: jedoucí skupina panel nemá, stojící nastaví závoru dovnitř
   const to = { x: spots.dwelling.x + 45, z: spots.dwelling.z };
   await selectPeople(page, [id!]);
   await sendSelected(page, to);
+  const guide = page.getByTestId('expedition-patrol');
   const panel = page.getByTestId('patrol-panel');
-  await expect(panel).toHaveCount(0);
+  await expect(guide).toHaveCount(0);
 
-  // podvržený bod: skupina stojí u cíle (worker mezitím ukládá svůj stav – zápis se opakuje)
+  // podvržený bod: skupina stojí u cíle (worker mezitím ukládá svůj stav – zápis se opakuje);
+  // rozcestník Stráž stojí hned vedle Domů, nastavení hlídky až po kliknutí (Martin 6. 12. 2026)
   await expect
     .poll(
       async () => {
         const cell = (await journeyOf(s.settlementId))?.groups[0]?.cell;
         if (cell) await placeJourney(s.settlementId, cell, to);
-        return panel.isVisible();
+        return guide.isVisible();
       },
       { timeout: 120_000, intervals: [2000] },
     )
     .toBe(true);
+  await expect(page.getByTestId('expedition-home')).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await guide.click();
+  await expect(panel).toBeVisible();
   await expect(panel.getByTestId('patrol-inward')).toBeVisible();
   await expect(panel.getByTestId('patrol-outward')).toBeVisible();
-  await expect(panel.getByTestId('patrol-people')).toHaveText('1');
-  await expect(panel.getByTestId('patrol-toll-coins')).toHaveText('0');
+  await expect(page.getByTestId('patrol-people')).toHaveCount(0);
+  await expect(page.locator('[data-testid^="patrol-toll"]')).toHaveCount(0);
   await expect(panel.getByTestId('patrol-inward-up')).toBeDisabled();
 
   // závora dovnitř, pak šipka poplatku (+1)

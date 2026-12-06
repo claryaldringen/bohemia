@@ -5,7 +5,7 @@ import { partyLeader } from './journey-parties';
 import type { JourneyGroup, JourneyParty, JourneyState } from './journey-types';
 import type { Pos } from './march-grid';
 import { patrolPasses, patrolVerdict, type PatrolPass } from './patrol-encounter';
-import type { PatrolPoint } from './patrol-types';
+import { tollPlaceOf, type PatrolPoint } from './patrol-types';
 import { edgeCrossing } from './world-route';
 
 // Výprava pěšky u hlídky (docs/design/patrols.md – Pravidla 5 a 6, Rozhodnutí plánu 8; plán
@@ -155,7 +155,7 @@ function payTolls(
       villageId: point.homeVillageId,
       day: s.day,
       ref: `${ref}:paid:${g.id}:${point.key}`,
-      body: { kind: 'toll-paid', key: `journey:${s.id}`, coins },
+      body: { kind: 'toll-paid', key: `journey:${s.id}`, coins, at: tollPlaceOf(point) },
     });
   }
 }

@@ -6,6 +6,7 @@ import type { RiverPath } from '../../world/skeleton/river-path';
 import type { RouteFord } from '../../world/route-floods';
 import type { TravelLegPlan } from '../../world/travel-legs';
 import type { RoutePatrols } from '../../war/patrol-route';
+import type { GridCell } from '../people/world-grid';
 import type { PlagueNews } from './types-contagion';
 import type { Craft } from './types-crafts';
 import type { TradedHorse } from './types-livestock';
@@ -379,6 +380,27 @@ export interface VillageToll {
   paid: number;
   /** Karavan, které se kvůli mýtu otočily. */
   turned: number;
+  /**
+   * Totéž po místech, kde hlídky vsi stály (patrols.md – Rozhraní hlídky; Martin 6. 12. 2026: „Ty
+   * mýtné statistiky patří k cestě, ne k hlídce.“) – souhrn všech hlídek na místě, s koncem hlídky
+   * nezmizí; panel cesty je sečte po úsecích. Chybí – letos žádné mýto s místem (zápisy schránky
+   * před 6. 12. 2026 místo nenesou a jdou jen do čísel vsi).
+   */
+  places?: TollPlaceYear[];
+}
+
+/** Místo hlídky, u které se platilo mýto nebo se kvůli němu otočilo: mapa `cell`, bod `x`, `z` (m). */
+export interface TollPlace {
+  cell: GridCell;
+  x: number;
+  z: number;
+}
+
+/** Mýto roku u jednoho místa hlídky (`VillageToll.places`). */
+export interface TollPlaceYear extends TollPlace {
+  coins: number;
+  paid: number;
+  turned: number;
 }
 
 /**
@@ -549,9 +571,10 @@ export type MarketMailBody =
   /**
    * Mýto hlídce vsi (`tollPaid`): karavana `key` (svět karavan – `stepCaravans`), nebo výprava na
    * trh či zásilka `key` z odchozí schránky (`payRouteTolls` – patrols.md, Rozhodnutí plánu 7) –
-   * `coins` mincí přibude vsi a mýtu roku.
+   * `coins` mincí přibude vsi a mýtu roku, s místem hlídky `at` i mýtu toho místa (chybí – starší
+   * zápis).
    */
-  | { kind: 'toll-paid'; key: string; coins: number }
+  | { kind: 'toll-paid'; key: string; coins: number; at?: TollPlace }
   /**
    * Nohy cesty po zemi do registru cest (`plans` – travel.md, Pravidla 4 Scéna; plán
    * 2026-12-05-travel-tempo, Úloha 5): v odchozí schránce na cílovou ves (`day` = den odjezdu,

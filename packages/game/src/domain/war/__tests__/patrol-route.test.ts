@@ -12,7 +12,13 @@ import {
   type RoutePatrol,
   type RoutePatrols,
 } from '../patrol-route';
-import { OPEN_DIRECTION, patrolKey, type PatrolDirection, type PatrolPoint } from '../patrol-types';
+import {
+  OPEN_DIRECTION,
+  patrolKey,
+  tollPlaceOf,
+  type PatrolDirection,
+  type PatrolPoint,
+} from '../patrol-types';
 
 // Hlídky na cestě výpravy bez chůze (docs/design/patrols.md – Rozhodnutí plánu 7; plán
 // 2026-12-05-patrols – Úloha 10): úsečky po mapách cesty, výroky na cestě tam i zpět a rozhodnutí
@@ -78,9 +84,24 @@ describe('routePatrols', () => {
     });
     const met = routePatrols([near, far], MAPS, { from: HOME_GATE, to: null }, 'h');
     // hlídka stojí na cíli směru (střed mapy bez vsi) – dovnitř v obou cestách
+    const at = tollPlaceOf(near);
     expect(met).toEqual([
-      { key: 'j:1', villageId: 'x', leg: 'there', mapIndex: 1, verdict: { kind: 'fee', coins: 4 } },
-      { key: 'j:1', villageId: 'x', leg: 'back', mapIndex: 1, verdict: { kind: 'fee', coins: 4 } },
+      {
+        key: 'j:1',
+        villageId: 'x',
+        at,
+        leg: 'there',
+        mapIndex: 1,
+        verdict: { kind: 'fee', coins: 4 },
+      },
+      {
+        key: 'j:1',
+        villageId: 'x',
+        at,
+        leg: 'back',
+        mapIndex: 1,
+        verdict: { kind: 'fee', coins: 4 },
+      },
     ]);
   });
 
@@ -94,9 +115,10 @@ describe('routePatrols', () => {
       outward: blocked(0, false),
     });
     const met = routePatrols([own], MAPS, { from: HOME_GATE, to: null }, 'h');
+    const at = tollPlaceOf(own);
     expect(met).toEqual([
-      { key: 'j:1', villageId: 'h', leg: 'there', mapIndex: 0, verdict: { kind: 'blocked' } },
-      { key: 'j:1', villageId: 'h', leg: 'back', mapIndex: 0, verdict: { kind: 'free' } },
+      { key: 'j:1', villageId: 'h', at, leg: 'there', mapIndex: 0, verdict: { kind: 'blocked' } },
+      { key: 'j:1', villageId: 'h', at, leg: 'back', mapIndex: 0, verdict: { kind: 'free' } },
     ]);
   });
 

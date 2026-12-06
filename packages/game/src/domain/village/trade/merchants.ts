@@ -43,6 +43,8 @@ import type {
   VillageMarket,
   VillageState,
   VillageToll,
+  TollPlace,
+  TollPlaceYear,
 } from '../types';
 import { COIN_GOOD, GOLD_GOOD, TRADE_GOODS } from './goods';
 import { merchantVisits, nextMerchantVisit } from './merchant-plan';
@@ -437,14 +439,51 @@ function tollOfYear(state: VillageState, day: number): VillageToll {
 }
 
 /**
+ * Mýto roku `toll` s přičteným `add` u místa hlídky `at` (`VillageToll.places` – patrols.md,
+ * Rozhraní hlídky): víc hlídek na témž místě jde do jednoho souhrnu; bez místa beze změny.
+ */
+function withTollPlace(
+  toll: VillageToll,
+  at: TollPlace | undefined,
+  add: Omit<TollPlaceYear, keyof TollPlace>,
+): VillageToll {
+  if (!at) return toll;
+  const places = toll.places ?? [];
+  const i = places.findIndex(
+    (p) => p.cell.x === at.cell.x && p.cell.y === at.cell.y && p.x === at.x && p.z === at.z,
+  );
+  const was = places[i] ?? { cell: { ...at.cell }, x: at.x, z: at.z, coins: 0, paid: 0, turned: 0 };
+  const place: TollPlaceYear = {
+    ...was,
+    coins: was.coins + add.coins,
+    paid: was.paid + add.paid,
+    turned: was.turned + add.turned,
+  };
+  return {
+    ...toll,
+    places: i < 0 ? [...places, place] : places.map((p, j) => (j === i ? place : p)),
+  };
+}
+
+/**
  * Dálková karavana zaplatila mýto `coins` mincí (zápis schránky `toll-paid` – markets.md, Mýto
  * a cesty karavan; plán mostů – Rozhodnutí plánu 5 a 7): mince přibudou vsi (vznikají z měšce kupců
- * bez dna) a mýtu roku (`VillageState.toll`). Kronika `toll-paid` jen za první v herním roce.
+ * bez dna) a mýtu roku (`VillageState.toll`), s místem hlídky `at` i mýtu toho místa
+ * (`VillageToll.places`). Kronika `toll-paid` jen za první v herním roce.
  */
-export function tollPaid(state: VillageState, day: number, coins: number): ChronicleEvent[] {
+export function tollPaid(
+  state: VillageState,
+  day: number,
+  coins: number,
+  at?: TollPlace,
+): ChronicleEvent[] {
   const toll = tollOfYear(state, day);
   const first = toll.paid === 0;
-  state.toll = { ...toll, coins: toll.coins + coins, paid: toll.paid + 1 };
+  state.toll = withTollPlace({ ...toll, coins: toll.coins + coins, paid: toll.paid + 1 }, at, {
+    coins,
+    paid: 1,
+    turned: 0,
+  });
   if (coins > 0) state.coins = (state.coins ?? 0) + coins;
   return first ? [{ day, kind: 'toll-paid', coins }] : [];
 }
@@ -463,12 +502,22 @@ export function tollSpent(state: VillageState, coins: number): ChronicleEvent[] 
 
 /**
  * Dálková karavana se kvůli mýtu `coins` mincí otočila (zápis schránky `caravan-turned` – plán mostů,
- * Rozhodnutí plánu 5): jen počet otočených v mýtu roku a kronika `caravan-turned` za první v roce.
+ * Rozhodnutí plánu 5): jen počet otočených v mýtu roku (i u místa hlídky `at`) a kronika
+ * `caravan-turned` za první v roce.
  */
-export function caravanTurned(state: VillageState, day: number, coins: number): ChronicleEvent[] {
+export function caravanTurned(
+  state: VillageState,
+  day: number,
+  coins: number,
+  at?: TollPlace,
+): ChronicleEvent[] {
   const toll = tollOfYear(state, day);
   const first = toll.turned === 0;
-  state.toll = { ...toll, turned: toll.turned + 1 };
+  state.toll = withTollPlace({ ...toll, turned: toll.turned + 1 }, at, {
+    coins: 0,
+    paid: 0,
+    turned: 1,
+  });
   return first ? [{ day, kind: 'caravan-turned', coins }] : [];
 }
 

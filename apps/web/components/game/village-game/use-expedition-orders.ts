@@ -29,7 +29,6 @@ import {
 } from '@/lib/journey-view';
 import type { JourneyView } from '@/lib/journey-view';
 import type { ScenePerson } from '@/lib/person-view';
-import type { VillageTollView } from '@/lib/village-view-types';
 import { edgeDirection, orderClick, orderFromClick } from '@/lib/scene/journey-orders';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import { FORBIDDEN_CURSOR, cursorBlocked } from '@/lib/scene/march-cursor';
@@ -99,7 +98,7 @@ export interface ExpeditionOrders {
   buttons: ExpeditionPersonState[];
   /** Příkaz vybraným lidem (Domů, Osedlat, Sesednout…); důvod odmítnutí u `screen` (místo kliknutí). */
   command: (c: ExpeditionCommand, screen?: { x: number; y: number }) => void;
-  /** Panel hlídky vybrané stojící skupiny (patrols.md – Co hráč vidí); jinak null. */
+  /** Nastavení hlídky stojící skupiny (rozcestník Stráž – patrols.md); jinak null. */
   patrol: PatrolPanel | null;
 }
 
@@ -119,9 +118,6 @@ function inputOf(c: ExpeditionCommand): unknown {
   if (c.kind === 'patrol') return { kind: 'patrol', settings: c.settings };
   return { kind: c.kind };
 }
-
-/** Letos bez mýta – panel hlídky ukáže nuly. */
-const NO_TOLL: VillageTollView = { paid: 0, turned: 0, coins: 0 };
 
 /**
  * Dotazování na výpravy: běží, dokud ves ví o lidech venku (`expeditionsAway`) nebo právě vyjeli
@@ -166,7 +162,6 @@ export function useExpeditionOrders({
   mapSizeM,
   refresh,
   onCommanded,
-  toll = null,
 }: {
   /** Ves scény – domovská ves vybraných lidí doma. */
   villageId: string | null;
@@ -189,8 +184,6 @@ export function useExpeditionOrders({
   refresh: () => void;
   /** Rozkaz vyšel – ves se obnoví (lidé odešli ze vsi). */
   onCommanded?: () => void;
-  /** Letošní mýto vsi scény (`VillageView.toll`) pro panel hlídky jejích lidí. */
-  toll?: VillageTollView | null;
 }): ExpeditionOrders {
   const [bound, bindForeign] = useState<ForeignLordScene | null>(null);
   const foreign = foreignProp ?? bound;
@@ -476,18 +469,15 @@ export function useExpeditionOrders({
     },
     [send, patrolKey],
   );
-  const patrolToll = home !== null && home === villageId ? (toll ?? NO_TOLL) : null;
   const patrol = useMemo((): PatrolPanel | null => {
     if (!patrolState) return null;
     const shown = pending?.key === patrolKey ? pending.settings : patrolState.settings;
     return {
       settings: shown,
-      people: patrolState.people,
-      toll: patrolToll,
       busy: patrolBusy,
       set: setPatrol,
     };
-  }, [patrolState, pending, patrolKey, patrolToll, patrolBusy, setPatrol]);
+  }, [patrolState, pending, patrolKey, patrolBusy, setPatrol]);
 
   // Odznak vojvody (D1): stráž konce jako dřív u výjezdu – skupina vojvody z pohledů zmizela
   // (došel domů), ves to ale potvrdí až další den (`away.untilDay`); odznak do té doby nesvítí

@@ -1318,36 +1318,50 @@ se vykreslí i v testech bez serveru.
 Server action `commandExpedition` (`app/game/actions/journey.ts`), `GET /api/journey` (`{ views }`, `?map=`, `?visitors=`) a `useExpeditions(running)` (`hooks/use-journey.ts`, od plánu 2026-11-15 z událostí serveru) –
 podrobně v [journey.md](journey.md) – Web. Rozhraní ve scéně staví Úlohy 8 a 9.
 
-## Panel hlídky (patrols.md – Co hráč vidí; plán 2026-12-05-patrols – Úloha 8, `hud/selection/patrol.tsx`)
+## Panel hlídky (patrols.md – Co hráč vidí, Rozhraní hlídky; plán 2026-12-05-patrols – Úloha 8, `hud/selection/patrol.tsx`)
 
 - **Kdy** – `patrolPanelState(parties, ids)` (`lib/expedition-buttons.ts`): všichni vybraní jsou ve
   skupinách výpravy své vsi a všechny ty skupiny stojí (`groups[].arrived`), jdou ven a hráč jim
   rozkazuje (`controllable`); jinak null. Nastavení ukáže první z vybraných skupin
-  (`PartyView.patrol`, nehlídá – `OPEN_PATROL`), počet lidí sečte celé skupiny (příkaz platí celým
-  skupinám). Jedoucí skupina, skupina bez vojvody i lidé doma panel nemají.
-- **Hook** – `useExpeditionOrders` vrací `patrol: PatrolPanel | null` – nastavení, lidé, mýto,
-  `busy` a `set`. `set(settings, screen)` pošle `commandExpedition` s `{ kind: 'patrol', settings }`
-  (bez blokování `null` – skupina jen stojí); nastavení platí až krokem výpravy (worker), do té doby
-  panel ukáže odeslanou změnu (`pending`), dokud se pohled ze serveru nezmění nebo server rozkaz
-  neodmítne (důvod u kurzoru). `busy` – změna se posílá, přepínače zašednou. `toll` – letošní mýto
-  vsi scény (`VillageView.toll` z `tollField` ve `village-view.ts`, letos nic – nuly), lidé jiné vsi
-  hráče – null. Vstup `parseExpeditionInput` bere `patrol` s platným nastavením
-  (`validPatrolSettings`, kopie `cleanPatrolSettings`) nebo `null`.
-- **Rozhraní** – `PatrolSection` pod tlačítky výpravy v `PersonBody` (jeden vybraný) a `GroupBody`
-  (víc vybraných) i na cizí mapě (`ForeignJourneyScene` pod tlačítky v rohu). `PatrolRows`
-  (`settings`, `onChange`, `disabled`) – řádky dovnitř a ven (šipka ke dvorci / od dvorce, `manor.png`): závora
-  (`village-closed.png` / `village-open.png`, přepínač `blocked`, „Hlídat cestu dovnitř“ / „Hlídat
-  cestu ven“), poplatek s mincí (`coin.png`) a šipkami (klik ±1, Shift ±10, nejméně 0; „Poplatek za
-  průchod“), vlastní lidé (`family.png`, bez průchodu s rudým křížem; „Vlastní lidé projdou“ /
-  „Vlastní lidé neprojdou“). Poplatek a vlastní lidé jen v hlídaném směru, jinak zašedlé. Pod nimi
-  lidé hlídky (`people.png`) a letošní mýto – zaplatili (`cart`), otočili se (`walk`), vybráno
-  (`myto`). Test id `patrol-panel`, `patrol-<inward|outward>-blocked|-up|-down|-fee|-own`,
-  `patrol-people`, `patrol-toll-paid|-turned|-coins`.
-- **Testy** – `hud/__tests__/PatrolRows.behavior.test.tsx`, `use-expedition-orders.behavior.test.tsx`
-  (panel hlídky), `lib/__tests__/expedition-input.test.ts`, `village-view.test.ts` (letošní mýto);
-  e2e `e2e/patrol.spec.ts` (projekt `worker`): jedoucí skupina panel nemá, stojící (podvržený bod)
-  ukáže řádky, závora dovnitř a šipka poplatku → bod výpravy má hlídku dovnitř
-  s poplatkem 1 a průchodem vlastních; snímek panelu do `E2E_SHOTS_DIR`.
+  (`PartyView.patrol`, nehlídá – `OPEN_PATROL`; příkaz platí celým skupinám). Jedoucí skupina,
+  skupina bez vojvody i lidé doma rozcestník nemají. Počet lidí hlídky ani mýto stav nenese – hlídka
+  není pevný objekt a mýto patří k cestě (Martin 6. 12. 2026).
+- **Hook** – `useExpeditionOrders` vrací `patrol: PatrolPanel | null` – nastavení, `busy` a `set`.
+  `set(settings, screen)` pošle `commandExpedition` s `{ kind: 'patrol', settings }` (bez blokování
+  `null` – skupina jen stojí); nastavení platí až krokem výpravy (worker), do té doby panel ukáže
+  odeslanou změnu (`pending`), dokud se pohled ze serveru nezmění nebo server rozkaz neodmítne
+  (důvod u kurzoru). `busy` – změna se posílá, přepínače zašednou. Vstup `parseExpeditionInput`
+  bere `patrol` s platným nastavením (`validPatrolSettings`, kopie `cleanPatrolSettings`) nebo
+  `null`.
+- **Rozcestník Stráž** (Martin 6. 12. 2026: „tlačítko pro stráž bude vedle tlačítka pro návrat domů
+  a bude fungovat jako rozcestník“) – `ExpeditionButtons` s `patrol` přidá hned za Domů
+  (`alarm-return.png`) tlačítko `expedition-patrol` (`PatrolGuide`; popisek „Stráž“, ikona
+  `village-closed.png`, hlídá-li hlídka některý směr – `patrolBlocks` –, jinak `village-open.png`,
+  `aria-expanded`). Samo nic nenastaví: klik otevře nastavení (`patrol-panel`, `hud-panel` nad
+  tlačítkem, na cizí mapě pod ním – `placement`), druhý klik, Esc nebo stisk myši mimo
+  (`useDismiss`) ho zavřou. Esc chytá okno v zachytávací fázi a zastaví ho – klávesy vsi
+  (`use-village-hotkeys`, Esc zruší výběr) ho nedostanou, výběr zůstane. Popisek tlačítka je při
+  otevřeném nastavení vypnutý (`off`). Rozcestník je v `PersonBody` (jeden vybraný), `GroupBody` (víc
+  vybraných) i na cizí mapě (`ForeignJourneyScene`, tlačítka v rohu) – všude přes `ExpeditionButtons`.
+- **Nastavení** – `PatrolRows` (`settings`, `onChange`, `disabled`) – řádky dovnitř a ven (šipka ke
+  dvorci / od dvorce, `manor.png`): závora (`village-closed.png` / `village-open.png`, přepínač
+  `blocked`, „Hlídat cestu dovnitř“ / „Hlídat cestu ven“), poplatek s mincí (`coin.png`) a šipkami
+  (klik ±1, Shift ±10, nejméně 0; „Poplatek za průchod“), vlastní lidé (`family.png`, bez průchodu
+  s rudým křížem; „Vlastní lidé projdou“ / „Vlastní lidé neprojdou“). Poplatek a vlastní lidé jen
+  v hlídaném směru, jinak zašedlé. Test id `patrol-panel`,
+  `patrol-<inward|outward>-blocked|-up|-down|-fee|-own`.
+- **Mýto u cesty** – letošní mýto hlídek vsi ukáže panel pevné cesty (`RoadTollRow` v
+  `hud/selection/roads.tsx`, `VillageRoad.toll` z `roadTolls` – `docs/code/village-trade.md`, Mýto
+  u cesty): zaplatili (`cart`), otočili se (`walk`), vybráno mincí (`myto`); test id
+  `road-toll-paid|-turned|-coins`. Cesta bez mýta řádek nemá.
+- **Testy** – `hud/__tests__/ExpeditionButtons.behavior.test.tsx` (Stráž vedle Domů, nastavení až po
+  kliknutí, zavření druhým klikem, Esc a klikem jinam, Esc nedojde ke klávesám vsi, ikona podle
+  hlídání), `PatrolRows.behavior.test.tsx`, `RoadPanel.test.tsx` (mýto na cestě),
+  `use-expedition-orders.behavior.test.tsx` (panel hlídky), `lib/__tests__/expedition-input.test.ts`,
+  `road-toll.test.ts`; e2e `e2e/patrol.spec.ts` (projekt `worker`): jedoucí skupina Stráž nemá,
+  stojící (podvržený bod) ji má vedle Domů, nastavení až po kliknutí (bez lidí hlídky a mýta),
+  závora dovnitř a šipka poplatku → bod výpravy má hlídku dovnitř s poplatkem 1 a průchodem
+  vlastních; snímek panelu do `E2E_SHOTS_DIR`.
 
 ## Kdo jde mapou vsi – `GET /api/travellers` (`hooks/use-travellers.ts`)
 
@@ -1616,8 +1630,9 @@ Mor, dobytčí mor a sarančata ve webu; scéna je v `scene-village.md` (Mor a d
   nabídka po obnovení stránky a nulou vynulovaná).
 - **Mýto na stezce** (markets.md – Mýto a cesty karavan): řádek mýta sídla v panelu úseku zemské
   stezky (šipky, letošní čísla) zrušila Úloha 5 plánu 2026-12-05-patrols – mýto vybírá jen hlídka
-  (patrols.md). Letošní mýto vsi (`VillageView.toll` – zaplatili, otočili se, vybráno) ukazuje
-  Panel hlídky (níž) s ikonou mýta `icons/resources/myto.png`.
+  (patrols.md). Letošní mýto hlídek vsi (zaplatili, otočili se, vybráno – ikona mýta
+  `icons/resources/myto.png`) ukazuje panel pevné cesty, u jejíchž úseků hlídky stály
+  (`VillageRoad.toll` – Panel hlídky výš, Mýto u cesty; Martin 6. 12. 2026).
   Kupci z dálkové karavany mají ve zprávě o vsi (`MarketArrivalNote.buysFood`) ikonu `food` „Kupují
   jídlo na cestu“ (`MarketPanel.tsx`). Testy: `MarketPanel.test.tsx`.
 

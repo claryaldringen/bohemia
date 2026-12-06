@@ -13,7 +13,7 @@ import {
   type VillageEventBody,
 } from '../domain/village';
 import type { GridCell } from '../domain/village/people/world-grid';
-import { caravanMapPath, patrolPasses, patrolVerdict } from '../domain/war';
+import { caravanMapPath, patrolPasses, patrolVerdict, tollPlaceOf } from '../domain/war';
 import {
   CARAVAN_MAP_MILLI_DAYS,
   CARAVAN_STOP_MILLI_DAYS,
@@ -487,7 +487,7 @@ class CaravanRun {
         fee.point.homeVillageId,
         day,
         cell,
-        { kind, key: c.key, coins: fee.coins },
+        { kind, key: c.key, coins: fee.coins, at: tollPlaceOf(fee.point) },
         fee.point.key,
       );
     }

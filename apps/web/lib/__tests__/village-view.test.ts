@@ -52,7 +52,6 @@ import {
   trailOptions,
   villageRoadWalk,
   HUNT_DENIED_TEXT,
-  dateOfDayIndex,
 } from '@bohemia/game';
 import { manorView } from '../manor-view';
 import {
@@ -226,19 +225,6 @@ describe('buildVillageView – zavřená ves a zpráva o moru (plán nákaz – 
     const json = JSON.stringify(view);
     expect(json).not.toContain('secret-village-id');
     expect(json).not.toContain('clearSince');
-  });
-});
-
-describe('buildVillageView – letošní mýto vsi (patrols.md – Co hráč vidí)', () => {
-  it('jen letošní rok – zaplatili, otočili se a vybráno; loňské mýto nic', () => {
-    const { year } = dateOfDayIndex(DAY);
-    const toll = { year, coins: 12, paid: 3, turned: 1 };
-    const view = buildVillageView(record({ ...state(), toll }), landscape, DAY);
-    expect(view.toll).toEqual({ paid: 3, turned: 1, coins: 12 });
-    const old = { ...toll, year: year - 1 };
-    expect(
-      buildVillageView(record({ ...state(), toll: old }), landscape, DAY).toll,
-    ).toBeUndefined();
   });
 });
 

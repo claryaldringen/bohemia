@@ -3,11 +3,11 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PatrolSettings } from '@bohemia/game';
-import { OPEN_PATROL, type PatrolPanel } from '@/lib/expedition-buttons';
-import { PatrolRows, PatrolSection } from '../selection/patrol';
+import { OPEN_PATROL } from '@/lib/expedition-buttons';
+import { PatrolRows } from '../selection/patrol';
 
-// Panel hlídky (patrols.md – Co hráč vidí): závora, poplatek se šipkami a vlastní lidé po směrech,
-// počet lidí a letošní mýto. Klik pošle celé nové nastavení.
+// Nastavení hlídky (patrols.md – Co hráč vidí, Rozhraní hlídky): závora, poplatek se šipkami
+// a vlastní lidé po směrech. Klik pošle celé nové nastavení.
 
 let host: HTMLDivElement;
 let root: Root;
@@ -95,25 +95,5 @@ describe('PatrolRows', () => {
     expect(q('patrol-inward-blocked').disabled).toBe(true);
     expect(q('patrol-outward-blocked').disabled).toBe(true);
     expect(q('patrol-inward-up').disabled).toBe(true);
-  });
-});
-
-describe('PatrolSection', () => {
-  const panel = (toll: PatrolPanel['toll']): PatrolPanel => ({
-    settings: guarded,
-    people: 3,
-    toll,
-    busy: false,
-    set: vi.fn(),
-  });
-
-  it('počet lidí hlídky a letošní mýto vsi; lidé jiné vsi bez mýta', () => {
-    act(() => root.render(<PatrolSection patrol={panel({ paid: 2, turned: 1, coins: 9 })} />));
-    expect(q('patrol-people').textContent).toBe('3');
-    expect(q('patrol-toll-paid').textContent).toBe('2');
-    expect(q('patrol-toll-turned').textContent).toBe('1');
-    expect(q('patrol-toll-coins').textContent).toBe('9');
-    act(() => root.render(<PatrolSection patrol={panel(null)} />));
-    expect(host.querySelector('[data-testid="patrol-toll-paid"]')).toBeNull();
   });
 });

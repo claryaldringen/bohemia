@@ -4,6 +4,7 @@
 // bez blokování ve výpravě není (`applyCommand` ho smaže).
 
 import { sameCell, type GridCell } from '../village/people/world-grid';
+import type { TollPlace } from '../village/types';
 import type { Pos } from './march-grid';
 
 /** Hlídání jednoho směru. */
@@ -123,6 +124,14 @@ export interface PatrolPoint extends JourneyPatrolSpot {
   homeVillageId: string;
   houseId: string;
   playerId: string;
+}
+
+/**
+ * Místo hlídky pro mýto u cesty (`TollPlace` – patrols.md, Rozhraní hlídky): mapa a bod, kde
+ * hlouček stojí – zápisy schránky `toll-paid` / `caravan-turned` ho nesou do mýta roku vsi.
+ */
+export function tollPlaceOf(point: { cell: GridCell; pos: Pos }): TollPlace {
+  return { cell: { x: point.cell.x, y: point.cell.y }, x: point.pos.x, z: point.pos.z };
 }
 
 /** Klíč bodu registru – hlouček `groupId` výpravy `journeyId`. */

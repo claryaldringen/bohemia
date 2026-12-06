@@ -211,6 +211,31 @@ export function WagonTooltip({
   );
 }
 
+/**
+ * Letošní mýto hlídek vsi na cestě (patrols.md – Rozhraní hlídky; Martin 6. 12. 2026: „Ty mýtné
+ * statistiky patří k cestě, ne k hlídce.“): zaplatili, otočili se, vybráno mincí – ikony s čísly,
+ * slova jen v popiscích.
+ */
+function RoadTollRow({
+  toll,
+}: {
+  toll: NonNullable<Extract<SelectionDetails, { kind: 'road' }>['toll']>;
+}): ReactElement {
+  return (
+    <div className={ROW} data-testid="road-toll">
+      <Stat icon="cart" name="Letos zaplatili mýto" testId="road-toll-paid">
+        {toll.paid}
+      </Stat>
+      <Stat icon="walk" name="Letos se kvůli mýtu otočili" testId="road-toll-turned">
+        {toll.turned}
+      </Stat>
+      <Stat icon="myto" name="Letos vybráno mýta (mince)" testId="road-toll-coins">
+        {toll.coins}
+      </Stat>
+    </div>
+  );
+}
+
 export function RoadBody({
   details,
   onUpgrade,
@@ -310,6 +335,7 @@ export function RoadBody({
             </Tooltip>
           )}
         </div>
+        {details.toll && <RoadTollRow toll={details.toll} />}
         {details.building && (
           <div className={ROW}>
             <Bar value={details.building.progress} name="Vylepšení" testId="selection-progress" />

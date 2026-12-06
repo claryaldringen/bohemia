@@ -6,7 +6,9 @@ import type { ExpeditionCommand } from '@bohemia/game';
 import {
   expeditionButtons,
   expeditionPersonState,
+  OPEN_PATROL,
   type ExpeditionPersonState,
+  type PatrolPanel,
 } from '@/lib/expedition-buttons';
 import type { ScenePerson } from '@/lib/person-view';
 import { ExpeditionButtons } from '../ExpeditionButtons';
@@ -134,6 +136,119 @@ describe('ExpeditionButtons', () => {
   it('nikdo nic nemůže – nic se nevykreslí', async () => {
     await mount([person({ rider: false })]);
     expect(q('expedition-buttons')).toBeNull();
+  });
+});
+
+describe('ExpeditionButtons – stráž jako rozcestník (patrols.md – Rozhraní hlídky)', () => {
+  // Martin 6. 12. 2026: „tlačítko pro stráž bude vedle tlačítka pro návrat domů a bude fungovat
+  // jako rozcestník. Až po kliknutí na něj se vybírají parametry.“
+  const standing = person({ inParty: true, atHomeMap: false });
+  const panel = (o: Partial<PatrolPanel> = {}): PatrolPanel => ({
+    settings: OPEN_PATROL,
+    busy: false,
+    set: vi.fn(),
+    ...o,
+  });
+  const mountPatrol = async (patrol: PatrolPanel | null): Promise<void> => {
+    await act(async () => {
+      root.render(<ExpeditionButtons people={[standing]} command={vi.fn()} patrol={patrol} />);
+    });
+  };
+  const rows = (): Element | null => host.querySelector('[data-testid="patrol-panel"]');
+
+  it('tlačítko stráže stojí hned vedle Domů; parametry hlídky až po kliknutí', async () => {
+    await mountPatrol(panel());
+    const items = [...q('expedition-buttons')!.children];
+    const at = (id: string): number => items.findIndex((el) => el.contains(q(id)));
+    expect(at('expedition-patrol')).toBe(at('expedition-home') + 1);
+    expect(tip('expedition-patrol')).toBe('Stráž');
+    expect(q('expedition-patrol')?.getAttribute('aria-expanded')).toBe('false');
+    expect(rows()).toBeNull();
+    act(() => q('expedition-patrol')?.click());
+    expect(q('expedition-patrol')?.getAttribute('aria-expanded')).toBe('true');
+    expect(rows()?.querySelector('[data-testid="patrol-inward"]')).not.toBeNull();
+    expect(rows()?.querySelector('[data-testid="patrol-outward"]')).not.toBeNull();
+  });
+
+  it('druhý klik, Esc i klik jinam nastavení zavřou; klik do nastavení ne', async () => {
+    await mountPatrol(panel());
+    act(() => q('expedition-patrol')?.click());
+    act(() => q('expedition-patrol')?.click());
+    expect(rows()).toBeNull();
+
+    act(() => q('expedition-patrol')?.click());
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true });
+    act(() => {
+      document.body.dispatchEvent(esc);
+    });
+    expect(rows()).toBeNull();
+
+    act(() => q('expedition-patrol')?.click());
+    act(() => {
+      q('patrol-inward-blocked')?.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    });
+    expect(rows()).not.toBeNull();
+    act(() => {
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    });
+    expect(rows()).toBeNull();
+  });
+
+  it('Esc zavře jen nastavení – výběr (klávesy vsi) ho nedostane', async () => {
+    const seen = vi.fn();
+    window.addEventListener('keydown', seen);
+    try {
+      await mountPatrol(panel());
+      act(() => q('expedition-patrol')?.click());
+      act(() => {
+        document.body.dispatchEvent(
+          new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }),
+        );
+      });
+      expect(seen).not.toHaveBeenCalled();
+      act(() => {
+        document.body.dispatchEvent(
+          new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }),
+        );
+      });
+      expect(seen).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('keydown', seen);
+    }
+  });
+
+  it('změna v nastavení pošle celé nastavení hlídky; lidé hlídky ani mýto v panelu nejsou', async () => {
+    const set = vi.fn();
+    await mountPatrol(panel({ set }));
+    act(() => q('expedition-patrol')?.click());
+    act(() => q('patrol-inward-blocked')?.click());
+    expect(set).toHaveBeenCalledWith(
+      { ...OPEN_PATROL, inward: { ...OPEN_PATROL.inward, blocked: true } },
+      expect.anything(),
+    );
+    expect(host.querySelector('[data-testid="patrol-people"]')).toBeNull();
+    expect(host.querySelector('[data-testid^="patrol-toll"]')).toBeNull();
+  });
+
+  it('ikona stráže ukáže, jestli hlídka některý směr hlídá', async () => {
+    const icon = (): string =>
+      q('expedition-patrol')?.querySelector('img')?.getAttribute('src') ?? '';
+    await mountPatrol(panel());
+    expect(icon()).toContain('village-open');
+    await mountPatrol(
+      panel({
+        settings: { ...OPEN_PATROL, outward: { blocked: true, feeCoins: 2, ownPass: true } },
+      }),
+    );
+    expect(icon()).toContain('village-closed');
+  });
+
+  it('skupina nestojí (bez panelu hlídky) – tlačítko stráže není', async () => {
+    await mountPatrol(panel());
+    act(() => q('expedition-patrol')?.click());
+    await mountPatrol(null);
+    expect(q('expedition-patrol')).toBeNull();
+    expect(rows()).toBeNull();
   });
 });
 

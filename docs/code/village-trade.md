@@ -1207,9 +1207,22 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
   z odchozí schránky výprava na trh a zásilka, které hlídce zaplatily (Výprava na trh – U hlídek;
   vassalage.md – Zásilky, U hlídek), a výprava pěšky (journey.md – Hlídky, Chůze) – ta domovské
   vsi mince ubere zápisem `toll-spent` (`tollSpent`, nejvýš na 0).
-  Letošní mýto vsi (`VillageState.toll`) se v rozhraní zatím neukazuje – řádek mýta v panelu úseku
-  stezky zmizel s mýtem sídla, statistiku roku převezme panel hlídky (plán 2026-12-05-patrols –
-  Úloha 8). Testy `rules/__tests__/rules-merchants.test.ts`, `caravans-years.test.ts`.
+  Testy `rules/__tests__/rules-merchants.test.ts`, `caravans-years.test.ts`.
+- **Mýto u cesty** (patrols.md – Rozhraní hlídky; Martin 6. 12. 2026: „Ty mýtné statistiky patří
+  k cestě, ne k hlídce.“): zápisy `toll-paid` a `caravan-turned` nesou místo hlídky `at`
+  (`TollPlace` – mapa `cell` a bod `x`, `z`; `tollPlaceOf(point)` v `war/patrol-types.ts`) – posílá
+  ho svět karavan (`atToll` ve `step-caravans.ts`), výprava pěšky (`payTolls` v
+  `war/journey-patrol-pass.ts`) i výprava na trh a zásilka (`RoutePatrol.at` → `RouteTollPaid.at`
+  v `war/patrol-route.ts` → `payRouteTolls`). `tollPaid` / `caravanTurned` ho přičtou i místu v mýtu
+  roku – `VillageToll.places` (`TollPlaceYear` – `coins`, `paid`, `turned`; `withTollPlace`): víc
+  hlídek na témž místě jde do jednoho souhrnu, konec hlídky ho nesmaže, nový rok začne bez míst.
+  Volitelné – zápisy bez `at` (uložené před 6. 12. 2026, plán výpravy bez `at`) jdou jen do čísel
+  vsi; převod ani migrace DB nejsou potřeba. Panel cesty: `roadTolls(state, day, cell)`
+  (`lib/village-view-roads.ts`) přičte místa na mapě vsi (`VillageViewContext.cell` = `mapCell`
+  z `lib/village.ts`) nejbližšímu živému úseku pevné cesty do 12 m od osy (`TOLL_ROAD_REACH_M`),
+  `roadViews` sečte úseky cesty hráče do `VillageRoad.toll` (bez mýta chybí; místo mimo pevné cesty
+  – pěšina, stezka bez cesty, cizí mapa – se v panelu cesty neukáže). Rozhraní: web-ui.md – Panel
+  hlídky, Mýto u cesty. Testy `trade/__tests__/toll-places.test.ts`, `lib/__tests__/road-toll.test.ts`.
 
 - **Nástroje a dřevěné nářadí** (markets.md – Rozhodnutí plánu 3, bod 4): `TradeGood` += `tools` /
   `woodTools` (`TRADE_GOODS` za keramikou – i pořadí zápočtu), hodnoty v `TRADE_GOOD_VALUES` 60

@@ -333,6 +333,16 @@ describe('SelectionPanel – pevná cesta', () => {
     );
   });
 
+  it('letošní mýto hlídek na cestě – zaplatili, otočili se, mince; cesta bez mýta bez údaje', () => {
+    // Martin 6. 12. 2026: „Ty mýtné statistiky patří k cestě, ne k hlídce.“
+    expect(render(road())).not.toContain('data-testid="road-toll-paid"');
+    const html = render(road({ toll: { paid: 2, turned: 1, coins: 9 } }));
+    expect(html).toMatch(/data-testid="road-toll-paid"[^>]*>2</);
+    expect(html).toMatch(/data-testid="road-toll-turned"[^>]*>1</);
+    expect(html).toMatch(/data-testid="road-toll-coins"[^>]*>9</);
+    expect(html).toContain('Letos zaplatili mýto');
+  });
+
   it('tlačítka vylepšení a jabloní jsou vpravo za čarou vedle sebe, údaje vlevo', () => {
     const html = render(road());
     const commands = html.indexOf('data-testid="selection-commands" data-row="true"');

@@ -5,6 +5,7 @@ import {
   INTENT_LEAD_TICKS,
   msOfTick,
   newJourney,
+  tollPlaceOf,
   WAR,
   type JourneyIntentBody,
   type JourneyOrder,
@@ -310,7 +311,10 @@ describe('výprava pěšky u hlídky z registru (Úloha 11)', () => {
     );
     expect(tolls).toEqual([
       { villageId: 'lhota', body: { kind: 'toll-spent', key: toll.key, coins: 5 } },
-      { villageId: 'brod', body: { kind: 'toll-paid', key: 'journey:j1', coins: 5 } },
+      {
+        villageId: 'brod',
+        body: { kind: 'toll-paid', key: 'journey:j1', coins: 5, at: tollPlaceOf(toll) },
+      },
     ]);
     const state = (await s.journeys.checkpoint('j1'))!.state;
     expect(state.groups[0]).toMatchObject({ pos: { x: 405, z: 5 }, arrived: true });

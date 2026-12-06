@@ -14,7 +14,6 @@ import type { PatrolPanel } from '@/lib/expedition-buttons';
 import { ExpeditionButtons } from '../ExpeditionButtons';
 import { Tooltip } from '../Tooltip';
 import { TargetButton, Stat, ROW, Flag } from './parts';
-import { PatrolSection } from './patrol';
 
 /**
  * Portrét z ikon surovin (`public/icons/resources/`): člověk (villagers.md – Výběr postavy) – muž,
@@ -163,7 +162,7 @@ export function PersonBody({
   /** Příkaz vybranému člověku – tlačítka Osedlat, Sesednout a Domů (`useExpeditionOrders`). */
   expeditionCommand?:
     ((c: ExpeditionCommand, screen?: { x: number; y: number }) => void) | undefined;
-  /** Panel hlídky jeho stojící skupiny (`useExpeditionOrders`); jinak null nebo chybí. */
+  /** Nastavení hlídky jeho stojící skupiny – rozcestník Stráž u Domů (`useExpeditionOrders`). */
   patrol?: PatrolPanel | null | undefined;
   onSelectTarget?: ((target: VillageTarget) => void) | undefined;
   ennoble?: EnnobleActions | undefined;
@@ -289,9 +288,12 @@ export function PersonBody({
         )}
       </div>
       {expeditionCommand && details.expedition && (
-        <ExpeditionButtons people={[details.expedition]} command={expeditionCommand} />
+        <ExpeditionButtons
+          people={[details.expedition]}
+          command={expeditionCommand}
+          patrol={patrol}
+        />
       )}
-      {patrol && <PatrolSection patrol={patrol} />}
     </div>
   );
 }
