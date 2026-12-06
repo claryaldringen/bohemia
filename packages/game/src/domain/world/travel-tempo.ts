@@ -103,6 +103,18 @@ export function messengerLegDays(leg: Pick<TravelLeg, 'stages'>): number {
   return Math.max(1, Math.ceil(milli / 1000 - 1e-9));
 }
 
+/**
+ * Dny cesty přes `maps` typických map (popis světa – world-description.md; plán travel-tempo,
+ * Úloha 11): domov a cíl polovinou přejezdu, mapy mezi nimi celé, tedy `maps` × `TRAVEL_MAP_MILLI_DAYS`
+ * nahoru na celé dny. Pro 0 map 0 – mapa vsi sama se do dní nepočítá.
+ */
+export function typicalTravelDays(maps: number): number {
+  if (maps <= 0) return 0;
+  return travelLegDays({
+    stages: travelStages(Array<number>(maps + 1).fill(TRAVEL_MAP_MILLI_DAYS)),
+  });
+}
+
 /** Kdy je cesta na mapě úseku – absolutní tisíciny dne. */
 export interface TravelWindow {
   /** Vstup na mapu (po čekání). */

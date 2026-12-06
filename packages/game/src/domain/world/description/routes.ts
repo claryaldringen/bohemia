@@ -1,7 +1,7 @@
 import type { MapSide } from '../../landscape/skeleton/types';
 import type { GridCell } from '../../village/people/world-grid';
-import { MARKET } from '../../village/rules/rules-market';
 import { insideWorld } from '../skeleton/border';
+import { typicalTravelDays } from '../travel-tempo';
 import {
   Drain,
   drainOf,
@@ -32,7 +32,7 @@ export type RouteEnd =
 
 export interface RouteStep {
   readonly cell: GridCell;
-  /** Dny cesty od mapy vsi – mapy cesty × `MARKET.daysPerCell`. */
+  /** Dny cesty od mapy vsi – `typicalTravelDays` mapy cesty. */
   readonly days: number;
   readonly features: CellFeatures;
 }
@@ -80,6 +80,7 @@ interface Walker {
   at: GridCell;
   /** Strana, kudy cesta z `at` pokračuje. */
   heading: MapSide;
+  /** Mapy od mapy vsi (dny cesty z nich počítá `typicalTravelDays`). */
   days: number;
 }
 
@@ -94,7 +95,7 @@ function finish(w: Walker): Route {
     steps: Object.freeze(w.steps.map((s) => Object.freeze(s))),
     branches: Object.freeze(w.branches.map(finish)),
     end: w.end ?? 'unknown',
-    reach: w.days,
+    reach: typicalTravelDays(w.days),
   });
 }
 
@@ -130,8 +131,8 @@ export function worldTrailRoutes(
       if (w.end !== null) continue;
       visited.add(key);
       const features = cellFeatures(worldSeed, target, ctx);
-      const days = w.days + MARKET.daysPerCell;
-      w.steps.push({ cell: target, days, features });
+      const days = w.days + 1;
+      w.steps.push({ cell: target, days: typicalTravelDays(days), features });
       w.at = target;
       w.days = days;
       if (features.gate) {
@@ -199,7 +200,7 @@ function riverRoute(
   let days = 0;
   let reach = 0;
   for (;;) {
-    days += MARKET.daysPerCell;
+    days += 1;
     const key = keyOf(cell);
     if (!insideWorld(cell)) {
       end = 'border';
@@ -209,12 +210,12 @@ function riverRoute(
       end = 'unknown';
       break;
     }
-    reach = days;
+    reach = typicalTravelDays(days);
     const features = cellFeatures(worldSeed, cell, ctx);
     // políčko popsané jinou cestou (brod stezky) řeka přejde bez kroku – sama se nezacyklí
     if (!visited.has(key)) {
       visited.add(key);
-      steps.push(Object.freeze({ cell, days, features }));
+      steps.push(Object.freeze({ cell, days: typicalTravelDays(days), features }));
     }
     if (via === 'river-down') {
       // řeka teče dál vždy – za hranici, nebo do dalšího políčka

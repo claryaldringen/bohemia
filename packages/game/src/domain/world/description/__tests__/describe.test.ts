@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MapSide } from '../../../landscape/skeleton/types';
 import type { GridCell } from '../../../village/people/world-grid';
-import { MARKET } from '../../../village/rules/rules-market';
 import {
   borderGates,
   createSkeletonCache,
@@ -22,6 +21,7 @@ import { cellFeatures } from '../features';
 import type { CellGist, CellReport, ReportSource, ReportVillage } from '../report';
 import { type Route, worldRiverRoutes, worldTrailRoutes } from '../routes';
 import { WORLD_DESCRIPTION } from '../rules-description';
+import { typicalTravelDays } from '../../travel-tempo';
 
 // Popis světa po úsecích (world-description.md – Rozhodnutí plánu 6–11): pevné pořadí úseků,
 // položky v pořadí cesty se dny, zdroj a stáří zprávy, každé políčko jednou, nezávislost na pořadí
@@ -43,7 +43,7 @@ const add = (c: GridCell, side: MapSide): GridCell => ({
   x: c.x + STEP[side].x,
   y: c.y + STEP[side].y,
 });
-const days = (maps: number): number => maps * MARKET.daysPerCell;
+const days = typicalTravelDays;
 
 function village(id: string, asleep = false): ReportVillage {
   return { id, name: `Ves ${id}`, asleep };

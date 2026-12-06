@@ -1,5 +1,5 @@
 // Čísla popisu světa – world-description.md (Rozhodnutí plánu 11, 12; sekci dopíše úloha 14
-// plánu popisu světa). Dny cesty se tu neurčují – mapy × `MARKET.daysPerCell`.
+// plánu popisu světa). Dny cesty se tu neurčují – `typicalTravelDays` (tempo výprav, travel.md).
 
 export const WORLD_DESCRIPTION = {
   /** Zpráva starší než tolik herních dní nese v textu rok („roku 812“). */

@@ -86,7 +86,7 @@ Doplňky, které Martin neřekl a plán je potřeboval (číslování podle plá
    proti proudu a po proudu, pak ostatní známá místa po stranách.
 8. **Co popis jmenuje:** ves, pána, brod, rozcestí, průsmyk, soutok, hranici a ráz krajiny okolí –
    **ne mýto, karavany, lidi ani stavby.**
-9. **Dny cesty** = počet map (den na mapu), slovy do deseti.
+9. **Dny cesty** = počet map tempem výprav (`typicalTravelDays` – 1 mapa 6 dní, 3 mapy 16; travel.md), slovy do deseti, dál číslem. (Původně den na mapu – změna s tempem cest mezi vsemi, 6. 12. 2026.)
 10. **Zastaralost:** zpráva starší než 365 dní nese rok; zpráva kupců začíná „Kupci vyprávějí, že …“.
 11. **Ráz krajiny** (les, háje, louky; rovina, kopce, hory) jen tam, kde je krajina po ruce (výjezd,
     tažení, okolí); kupci ráz nevyprávějí.

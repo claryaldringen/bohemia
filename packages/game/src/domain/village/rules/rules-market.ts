@@ -35,12 +35,9 @@ export const MARKET = {
    */
   orderDays: 365,
   /**
-   * Dny cesty na mapu už jen v popisu světa (`describe.ts`, `routes.ts` – zmizí v plánu
-   * 2026-12-05-travel-tempo, Úloha 11); výpravy, zásilky i poslové jdou tempem výprav (`TRAVEL`,
-   * travel.md – Pravidla 1). Pobyt na trhu je celý počet dní, nejméně `minStayDays` (markets.md
-   * – Rozhodnutí plánu 2, bod 2).
+   * Cesty jdou tempem výprav (`TRAVEL`, travel.md – Pravidla 1). Pobyt na trhu je celý počet dní,
+   * nejméně `minStayDays` (markets.md – Rozhodnutí plánu 2, bod 2).
    */
-  daysPerCell: 1,
   minStayDays: 1,
   /**
    * Kolik dospělých je jedna rodina, kterou ves shání (markets.md – Rozhodnutí plánu 3, bod 10:

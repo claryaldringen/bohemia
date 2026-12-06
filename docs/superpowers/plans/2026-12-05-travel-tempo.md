@@ -659,7 +659,8 @@ it('stezka vylepšená během cesty – okno se nehne', () => {
 - [ ] **Step 2:** → FAIL. **Step 3:** implementuj, přepiš texty popisu v testech. **Step 4:** PASS, kontroly.
 - [ ] **Step 5: Úklid** – `grep -rn "daysPerCell\|dayTripCells\|travelDaysPerCell\|sameCellTripDays\|LEAVING.travelDays\|caravanTimeline\|CARAVAN_SPEED_M_S" packages apps docs --include='*.ts' --include='*.tsx' --include='*.md'`: kromě `messengerDays` (Otázka 2) nic; v `docs/code` jen historie.
 - [ ] **Step 6: Docs** – `docs/design/travel.md`: Stav „implementováno (plán 2026-12-05-travel-tempo)“, sekce „Rozhodnutí plánu (návrh Clauda)“ s body Návrhu Clauda 1–10 tohoto plánu a odpověďmi na Otázky (s datem), odkaz na „Dopad (měření)“; `docs/code/world.md` – Tempo cest kompletně. `npm run check:docs`.
-- [ ] **Step 7: Commit** `docs(travel): tempo cest mezi vsemi – rozhodnutí plánu a popis světa`.
+- [x] **Step 7: Commit** `docs(travel): tempo cest mezi vsemi – rozhodnutí plánu a popis světa`.
+- Hotovo: `typicalTravelDays` (`travel-tempo.ts`), `routes.ts` a `describe.ts` z ní, `MARKET.daysPerCell` pryč (zůstává `MERCHANTS.daysPerCell` pro generátor krajiny – Otázka 1); docs `travel.md`, `world-description.md`, `docs/code/world.md`.
 
 ### Task 12 (jen po Otázce 2 „ano“): Poslové a propuštěný zajatec tempem výprav
 
@@ -676,6 +677,8 @@ it('stezka vylepšená během cesty – okno se nehne', () => {
 - Hotovo (návrh Clauda při provedení): `onTheRoad` (`people.ts`, soukromá) – jí doma, je-li den před `atHostFrom` nebo od `atHostUntil`; bez `atHostFrom` jako dřív. Oba dny zapíše volající do `away` pro `sendAway`: `dispatchCorvee` (`day + travelDays`, `untilDay` hosta) a `sendMenLocked` (`arrivesDay`; služba `guestUntil`, ochrana bez konce). Ochraně dá konec `endAway(…, leftHostDay)` z `away-ends` (`awayEnds` v `inbox.ts` předá den události = den propuštění; je-li ves domova už dopočítaná dál, připadne událost na první nespočítaný den – dřívější dny už jedly jako u pána); výprava a tažení bez `atHostFrom` nic nedostanou. Kdo je propuštěn dřív, než k pánovi došel, jí doma celou cestu (`atHostUntil` < `atHostFrom`). Docs: `travel.md` (Rozhodnutí, Pravidla 2), `vassalage.md` (Svolání – Cesta a jídlo, Lidé a robota), `docs/code/vassalage.md` (Lidé a robota – Jídlo na cestu), `village-core.md` (Nepřítomní a hosté – Doma). Příklad: robota k pánovi na sousední mapě (typické úseky 2 × 2 582 tisícin – 6 dní tam, 6 zpět), 70 člověkodní = 3 lidé × 12 dní cesty × 180 kg ÷ 365 ≈ 17,8 kg jídla z domova (dřív 0); ochrana tamtéž 6 dní tam a po propuštění 6 dní zpět.
 
 ### Task 14 (jen po Otázce 4 „ano“): Sníh na cestách mezi vsemi
+
+**Bez odpovědi – Úloha 14 odložena** (pro skupiny na mapě Martin 6. 12. 2026 řekl „sníha ať zpomalí“ – groups.md, bod 5 –, pro cesty mezi vsemi to nerozhodl).
 
 **Files:** `domain/world/rules-travel.ts` (`TRAVEL.snowPace = WAR.snowPace` – 0,75, jedno číslo), `travel-tempo.ts` (`travelWindows` a `travelLegMilliDays` dostanou volitelný kalendář: úsek, který na mapu vstoupí v zimě – zima jako u vojska, `grep -n "snowPace" packages/game/src/domain/war` – trvá ÷ `TRAVEL.snowPace`), volající z Úloh 2, 4, 7, testy, `docs/design/travel.md`.
 

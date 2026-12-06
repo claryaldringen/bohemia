@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MapSide } from '../../../landscape/skeleton/types';
 import type { GridCell } from '../../../village/people/world-grid';
-import { MARKET } from '../../../village/rules/rules-market';
 import {
   borderGates,
   createSkeletonCache,
@@ -18,6 +17,7 @@ import {
 import { WORLD_BORDER } from '../../rules-world';
 import { cellFeatures } from '../features';
 import { type Route, type RouteStep, worldRiverRoutes, worldTrailRoutes } from '../routes';
+import { typicalTravelDays } from '../../travel-tempo';
 
 // Cesty popisu světa po stezkách a po řece (world-description.md – Rozhodnutí plánu 8, 10): jen
 // známá políčka, každé jednou, větve v pořadí N, E, S, W, konec na průsmyku a na hranici.
@@ -37,7 +37,7 @@ const add = (c: GridCell, side: MapSide): GridCell => ({
   x: c.x + STEP[side].x,
   y: c.y + STEP[side].y,
 });
-const days = (maps: number): number => maps * MARKET.daysPerCell;
+const days = typicalTravelDays;
 
 /** Známá políčka – čtverec 2·half + 1 kolem `center`, jen uvnitř hranice. */
 function square(center: GridCell, half: number): Set<string> {
@@ -86,16 +86,16 @@ function findCell(pred: (cell: GridCell) => boolean, half = 40): GridCell {
 }
 
 /**
- * Projde strom cest stezky: každý krok soused předchozího po stezce, dny po mapách, rozcestí se
+ * Projde strom cest stezky: každý krok soused předchozího po stezce, dny z počtu map (`fromMaps` + kroky), rozcestí se
  * větví do zbylých stran v pořadí N, E, S, W. Vrátí políčka, na která cesty s koncem `joined` vedou.
  */
-function checkTrail(seed: number, route: Route, from: GridCell, fromDays: number): GridCell[] {
+function checkTrail(seed: number, route: Route, from: GridCell, fromMaps: number): GridCell[] {
   let at = from;
   let heading = route.leaves;
   const joinedTo: GridCell[] = [];
   route.steps.forEach((step, i) => {
     expect(step.cell).toEqual(add(at, heading));
-    expect(step.days).toBe(fromDays + days(i + 1));
+    expect(step.days).toBe(days(fromMaps + i + 1));
     expect(step.features).toEqual(cellFeatures(seed, step.cell, createSkeletonCache(seed)));
     expect(trailStops(seed, step.cell).length).toBeGreaterThan(0);
     const onward = step.features.trailSides.filter((s) => s !== OPPOSITE[heading]);
@@ -119,12 +119,12 @@ function checkTrail(seed: number, route: Route, from: GridCell, fromDays: number
   });
   if (route.end !== 'junction') expect(route.branches).toEqual([]);
   // dny k poslední známé mapě – poslední krok, bez kroku začátek cesty
-  expect(route.reach).toBe(route.steps.at(-1)?.days ?? fromDays);
+  expect(route.reach).toBe(days(fromMaps + route.steps.length));
   const next = add(at, heading);
   if (route.end === 'joined') joinedTo.push(next);
   if (route.end === 'border') expect(insideWorld(next)).toBe(false);
-  const atDays = route.steps.at(-1)?.days ?? fromDays;
-  for (const branch of route.branches) joinedTo.push(...checkTrail(seed, branch, at, atDays));
+  const atMaps = fromMaps + route.steps.length;
+  for (const branch of route.branches) joinedTo.push(...checkTrail(seed, branch, at, atMaps));
   return joinedTo;
 }
 

@@ -1,6 +1,7 @@
 # Cesty mezi vsemi – tempo a zobrazení
 
-Stav: **schváleno** – Martin 5. 12. 2026 (tabulka níž). Sjednocuje tempo všeho, co putuje mezi
+Stav: **implementováno** (plán `docs/superpowers/plans/2026-12-05-travel-tempo.md`; schváleno
+Martinem 5. 12. 2026, tabulka níž; kód v [mapě kódu](../code/world.md) – Tempo cest mezi vsemi). Sjednocuje tempo všeho, co putuje mezi
 vsemi a přes mapy, s výpravou, kterou hráč posílá po mapě.
 
 ## Proč
@@ -81,6 +82,43 @@ trh (počet / člověkodny / Ø dní tam):
 - Mezi měřeními přibyly z plánu cest ke stavbám Úloha 5 (převod vsí na cesty ke stavbám) a Úloha 6
   (stopa ke stavbě ve scéně); z tohoto plánu Úloha 3 – výprava k sousedovi se stezkou rychlejší než
   typická jde o den kratší (Niva, Průsmyk), k pomalejší o den delší (Cestice).
+
+## Rozhodnutí plánu (návrh Clauda)
+
+Plán `2026-12-05-travel-tempo` – volby, které Martin nerozhodoval; měření dopadu viz „Dopad
+(měření)“ výš.
+
+1. **Úseky map:** domovská a cílová mapa polovinou přejezdu (dvorec je uprostřed – od něj ke
+   kraji), mapy mezi nimi celé; cesta uvnitř jedné mapy jednou polovinou. Šikmý krok je jedna mapa.
+2. **Mapa bez faktů** (bez sídla, ves bez stezky kostry, odříznutý rod, souhrn starší verze) =
+   `TRAVEL_MAP_MILLI_DAYS` (vyšlapaná stezka typické délky); mapa se sídlem nejrychlejší přejezd
+   z jeho živých vsí.
+3. **Dny nahoru na celé:** výprava vyráží na začátku `departDay`, dny cesty = ⌈součet úseků,
+   čekání a objížděk ÷ 1000⌉, nejméně 1; zpáteční cesta končí na začátku `returnDay`.
+4. **Čluny drží poměr k chůzi** (boats.md – Čísla): jedno místo `boatLegDays` pro výpravu i zásilku.
+5. **Brod** se zkouší v den průchodu jeho mapou, za povodně výprava čeká na kraji mapy;
+   **objížďka** mapy s mýtem = + `TRAVEL_MAP_MILLI_DAYS` na té mapě; hlídky dál rozhodují při
+   odeslání pro cestu tam i zpět.
+6. **Stěhování** jen od dvorce ke kraji staré mapy: po hotové stezce její délka tempem vyšlapané
+   cesty, jinak vzdálenost ke kraji tempem louky; na nové mapě bez dní navíc.
+7. **Starší výpravy a zásilky** dojedou podle uložených dnů (bez převodu stavu); scéna jim okno
+   dopočte z dnešní stezky vsi, do registru se nezapíšou.
+8. **Registr cest** (`travel_leg`) místo odvozování ze schránek; **čluny se do registru
+   nezapisují** (vlastní čluny kreslí scéna člunů, cizí čluny na řece jsou mimo rozsah).
+9. **Zpáteční noha výpravy na trh** se kreslí se seznamem (`wants`), ne s výsledkem trhu.
+10. **Posel** běží: tytéž úseky, tisíciny cesty ÷ `TRAVEL.messengerSpeedup` (2) – viz odpověď
+    na Otázku 2.
+11. **Dny cesty v popisu světa** = `typicalTravelDays(mapy)` – `mapy × TRAVEL_MAP_MILLI_DAYS`
+    nahoru na celé dny (1 mapa 6 dní, 3 mapy 16), `MARKET.daysPerCell` zrušen; text popisu se
+    nemění (slova do deseti, dál číslem).
+
+**Odpovědi na otázky plánu:**
+
+- Otázka 2 (posel a zajatec) – Martin 6. 12. 2026: „zajatec ano, poslové můžou být o nco
+  rychlejší, předpokládejme, že posel běží“ – hotovo (Úloha 12).
+- Otázka 3 (jídlo na cestu lidí ve službě) – Martin 6. 12. 2026: „Ano“ – hotovo (Úloha 13).
+- Otázka 4 (sníh na cestách mezi vsemi) – bez odpovědi, Úloha 14 odložena (pro skupiny na mapě Martin 6. 12. 2026 řekl „sníha ať zpomalí“ – groups.md, bod 5 –, pro cesty mezi vsemi to nerozhodl).
+- Otázka 1 (hodnota prémiové krajiny) – bez odpovědi, viz Otevřené.
 
 ## Otevřené
 

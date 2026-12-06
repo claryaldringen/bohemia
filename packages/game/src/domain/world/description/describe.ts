@@ -1,8 +1,8 @@
 import type { MapSide } from '../../landscape/skeleton/types';
 import type { GridCell } from '../../village/people/world-grid';
-import { MARKET } from '../../village/rules/rules-market';
 import { cellDistance } from '../placement';
 import { insideWorld } from '../skeleton/border';
+import { typicalTravelDays } from '../travel-tempo';
 import { createSkeletonCache, type SkeletonCache } from '../skeleton/drainage';
 import { type CellFeatures, cellFeatures } from './features';
 import {
@@ -44,7 +44,7 @@ export type DescriptionBearing = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'N
 
 export interface DescriptionItem {
   readonly place: DescriptionPlace;
-  /** Dny cesty od mapy vsi – mapy × `MARKET.daysPerCell` (krajem `cellDistance`). */
+  /** Dny cesty od mapy vsi – `typicalTravelDays` mapy (krajem `cellDistance`). */
   readonly days: number;
   readonly via: DescriptionVia;
   readonly source: ReportSource;
@@ -209,7 +209,7 @@ function landPath(
 ): DescriptionPath | null {
   const items = cells
     .filter((cell) => !visited.has(keyOf(cell)))
-    .map((cell) => ({ cell, days: cellDistance(d.home, cell) * MARKET.daysPerCell }))
+    .map((cell) => ({ cell, days: typicalTravelDays(cellDistance(d.home, cell)) }))
     .sort((a, b) => a.days - b.days || a.cell.x - b.cell.x || a.cell.y - b.cell.y)
     .flatMap(({ cell, days }) =>
       itemsAt(d, cell, days, 'land', cellFeatures(d.worldSeed, cell, d.cache)),

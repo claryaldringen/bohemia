@@ -652,6 +652,9 @@ na trh (Úlohy 2 a 3 plánu), zásilky a lidé ve službě (Úloha 4) a stěhov�
 `migrationTravel`, [village-people.md](village-people.md) – Odchod do nové vsi); karavany volají
 `villageCrossingMilliDays`.
 
+- **Dny cesty v popisu světa** – `typicalTravelDays(maps)` (`world/travel-tempo.ts`): `maps` ×
+  `TRAVEL_MAP_MILLI_DAYS` nahoru na celé dny (domov a cíl polovinou), 0 map = 0; používá
+  `description/routes.ts` a `describe.ts` místo zrušeného `MARKET.daysPerCell`.
 - **Čísla a tempo** – `TRAVEL` (`world/rules-travel.ts`), `travelMilliDays(lengthM, pace)`
   a `TRAVEL_MAP_MILLI_DAYS` 5 167 (`world/travel-tempo.ts`; village-trade.md – Karavany kupců,
   Tempo a den ve vsi).
@@ -794,7 +797,7 @@ jmenovat – uvnitř hranice (`insideWorld`), strany stezky (`trailSides` – z 
 
 `routes.ts` – cesty z mapy vsi známými políčky (`known` – klíč `x,y`); `visited` sdílí celý popis
 vsi, takže každé políčko se popíše jednou. `Route` – `via` (`RouteVia`), strana mapy vsi či
-rozcestí (`leaves`), kroky (`RouteStep` – políčko, dny = mapy × `MARKET.daysPerCell`, rysy),
+rozcestí (`leaves`), kroky (`RouteStep` – políčko, dny = `typicalTravelDays(mapy)`, rysy),
 větve, konec (`RouteEnd`) a `reach` – dny cesty k poslední známé mapě cesty (i bez kroku; text
 podle něj řekne, kde je pramen nebo kam až cestu známe).
 
@@ -830,7 +833,7 @@ kostra jednou na popis (`createSkeletonCache`).
   či po proudu.
 - Cesty (`DescriptionPath`) – po stezce a po řece z `worldTrailRoutes` a `worldRiverRoutes` (napřed
   stezky, pak řeka – sdílená navštívená množina), krajem (`via` `land`, konec `land`) zbylá známá
-  políčka kvadrantu podle dní cesty (`cellDistance` × `MARKET.daysPerCell`), remíza podle (x, y).
+  políčka kvadrantu podle dní cesty (`typicalTravelDays(cellDistance)`), remíza podle (x, y).
   Každé políčko se popíše jednou. Mapa vsi je pramenem – úsek proti proudu má jednu prázdnou cestu
   s koncem `source` (návrh Clauda – plán úsek pro pramen neřešil).
   Cesta nese `reach` (z `Route.reach`, krajem dny nejvzdálenějšího místa) a `toward` – stranu, kam

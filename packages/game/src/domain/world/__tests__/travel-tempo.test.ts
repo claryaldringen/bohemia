@@ -8,6 +8,7 @@ import {
   travelLegMilliDays,
   travelStages,
   travelWindows,
+  typicalTravelDays,
   villageCrossingMilliDays,
 } from '../travel-tempo';
 
@@ -82,5 +83,14 @@ describe('villageCrossingMilliDays', () => {
     ]) {
       expect(villageCrossingMilliDays(f)).toBe(caravanCrossingMilliDays(f.trailM, f.milliDays));
     }
+  });
+});
+
+describe('typicalTravelDays', () => {
+  it('typicalTravelDays – typické mapy nahoru na celé dny, 0 map = 0', () => {
+    expect(typicalTravelDays(0)).toBe(0);
+    expect(typicalTravelDays(1)).toBe(Math.ceil(TRAVEL_MAP_MILLI_DAYS / 1000));
+    expect(typicalTravelDays(3)).toBe(Math.ceil((3 * TRAVEL_MAP_MILLI_DAYS) / 1000));
+    expect(typicalTravelDays(3)).toBeGreaterThan(typicalTravelDays(2));
   });
 });
