@@ -15,7 +15,7 @@ import type { FlightMode } from '../village/types';
 import type { GridCell } from '../village/people/world-grid';
 import type { AlarmOwner, CampaignAlarm } from './alarm-types';
 import type { BattleState } from './battle';
-import type { JourneyCommand } from './journey-types';
+import type { JourneyCommand, PartyPresence } from './journey-types';
 import type { MarchGridMemo, Pos } from './march-grid';
 import type { PatrolPoint } from './patrol-types';
 import type { KnowledgeOut, SeenCell } from './seen';
@@ -531,6 +531,17 @@ export interface CampaignWorld {
    * bez dotazu žádné hlídky.
    */
   patrolsOn?(cell: GridCell): readonly PatrolPoint[] | null;
+  /**
+   * Skupiny výprav na mapě `cell` z jejich kontrolních bodů v okamžiku kroku (groups.md – Rozhodnutí
+   * plánu 4; `journey-fight.ts` – cíl Útoku a další cíl po vyhraném boji). `null` = svět je ještě
+   * nenačetl (takt čeká – `MissingData` s políčkem); bez dotazu žádné skupiny.
+   */
+  partiesOn?(cell: GridCell): readonly PartyPresence[] | null;
+  /**
+   * Rody ve válce s rodem výpravy v okamžiku kroku (groups.md – Rozhodnutí plánu 7: po vyhraném
+   * boji další skupina rodu ve válce v dohledu); chybí – žádné.
+   */
+  enemyHouses?: ReadonlySet<string>;
   /**
    * Mřížky pochodu napříč voláními (worker) – jen zrychlení; bez ní se mřížka staví jednou na
    * volání.

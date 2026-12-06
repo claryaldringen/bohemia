@@ -1,16 +1,12 @@
-import { isLineMan } from '../village/people/dynasty';
-import { villageHappiness } from '../village/people/happiness';
-import { ageYears, isInjured } from '../village/people/people';
-import { AGE } from '../village/rules';
+import { isInjured } from '../village/people/people';
 import type { VillageState } from '../village/types';
 import type { BattleState } from './battle';
 import { MissingData, sameCell, type TickContext } from './campaign-tick';
 import type { CampaignAttack, CampaignJourneyCommand, CampaignState } from './campaign-types';
 import type { Defender } from './defenders';
+import { fightStrength } from './fight-strength';
 import { dist2 } from './orders';
 import type { PatrolPoint } from './patrol-types';
-import { WAR } from './rules-war';
-import { bowSkillOf, lineManStrength, villagerStrength } from './strength';
 
 // Vojsko proti hlídce (patrols.md – Vojsko proti hlídce; plán 2026-12-05-patrols, Úloha 12): cíl
 // tažení je hlídka (`CampaignState.target.patrol`). Boj začne, jakmile kterýkoli muž vojska stojí
@@ -63,19 +59,18 @@ export function meetsPatrol(s: CampaignState, ctx: TickContext): boolean {
 
 /**
  * Muži hlídky do boje (patrols.md – Vojsko proti hlídce, bod 4): lidé hloučků (`members`) ze stavu
- * domovské vsi `home` v den `day`, silou jako obránci vsi (`defenderRoster` – muž rodu s lukem,
+ * domovské vsi `home` v den `day`, silou jako obránci vsi (`fightStrength` – muž rodu s lukem,
  * muž 16–44 let silou vesničana, ostatní `defenderOther`); každý hlouček je skupina domů s jediným
  * „domem“ – místem hloučku, odkud se nevzdálí víc než `houseGroupM`. Zraněný a kdo ve vsi není,
- * nebojuje. Pořadí hloučků a lidí v nich.
+ * nebojuje. Pořadí hloučků a lidí v nich. Hloučky skupiny napadené Útokem výpravy
+ * (`journey-fight.ts`) bojují stejně.
  */
 export function patrolDefenders(
   home: VillageState,
-  spots: readonly PatrolPoint[],
+  spots: readonly Pick<PatrolPoint, 'pos' | 'members'>[],
   day: number,
 ): Defender[] {
   const people = new Map(home.people.map((p) => [p.id, p]));
-  const villager = villagerStrength(false, villageHappiness(home));
-  const { manFrom } = WAR.defenderAges;
   const taken = new Set<number>();
   const out: Defender[] = [];
   spots.forEach((spot, houseGroup) => {
@@ -83,17 +78,15 @@ export function patrolDefenders(
       const p = people.get(id);
       if (!p || taken.has(id) || isInjured(p, day)) continue;
       taken.add(id);
-      const line = isLineMan(p);
-      const age = ageYears(p.bornDay, day);
-      const man = p.sex === 'male' && age >= manFrom && age < AGE.elder;
+      const { strength, line, bowSkill } = fightStrength(home, p, day, null);
       out.push({
         personId: id,
         pos: { x: spot.pos.x, z: spot.pos.z },
         houseGroup,
-        strength: line ? lineManStrength(p, null) : man ? villager : WAR.strength.defenderOther,
+        strength,
         line,
         bow: line,
-        ...(line ? { bowSkill: bowSkillOf(p) } : {}),
+        ...(bowSkill !== undefined ? { bowSkill } : {}),
         atHouseOnly: false,
         lastLine: false,
       });

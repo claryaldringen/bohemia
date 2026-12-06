@@ -59,6 +59,66 @@ na cestě závora a mýto, jinde držet místo), **Útok** (klik na cíl), **Ose
 | 12g | Tři pěšáci na jezdce jen u svolání (samotný jezdec smí vyjet); hráč, který výzvu uposlechne, smí jet jako samotný jezdec nebo poslat nevycvičené rolníky atd.; NPC se chová korektně a pošle vždy vše, co může                                                                                                                       | Martin 6. 12. 2026: „Ano, jak říkáš. Navíc hráč, který uposlechne výzvu, může jet jako samotný jezdec nebo se může rozhodnout, že pošle nevycvičené rolníky atd. NPC se bude chovat korektně a pošle vždy vše, co může“                                                                                                                                                       |
 | 15  | Tlačítko Útok smí i na lidi vlastního rodu (skupinu z jiné vsi rodu)                                                                                                                                                                                                                                                                 | Martin 6. 12. 2026 k otázce plánu 2 („Smí tlačítko Útok i na lidi vlastního rodu?“, doporučení Ne): „Ano. Např. války mezi Přemyslovci byly zcela běžné“                                                                                                                                                                                                                      |
 
+## Rozhodnutí plánu (návrh Clauda)
+
+Plán `docs/superpowers/plans/2026-12-06-groups.md` (6. 12. 2026) – jak se body výš promítnou do
+kódu. Fáze A dá Útok dnešní výpravě, fáze B převede tažení na skupinu.
+
+1. **Cíl Útoku ve fázi A** – lidé skupiny jiné výpravy (i hlídka) na mapě, kde je útočník vidí
+   (dohled kteréhokoli jeho hloučku), a zvíře lovu (dnešní útok na zvíře beze změny). Vojsko
+   tažení, lidé, stavby a dobytek ve vsi jsou cíl až ve fázi B (útok na ves; tažení pak zanikne).
+2. **Pravé tlačítko** na člověka cizí skupiny = Útok, je-li jeho rod ve válce s rodem hráče; jinak
+   „Jdi sem“ jako dnes. **Tlačítko Útok** v panelu (u jednoho i víc vybraných) přepne kurzor na
+   útok a další klik na cokoli živého (člověk cizí skupiny, zvíře lovu) zaútočí – bez války je to
+   přepadení; chráněný rod odmítne textem důvodu ochrany. Klik jinam režim zruší.
+3. **Cíl je celá skupina** – klik na konkrétního člověka dá vybraným útočníkům v boji jeho jako
+   cíl; po jeho pádu bojují zase na vše.
+4. **Přiblížení a boj** – útočící skupina jde k nejbližšímu hloučku cíle na své mapě (cíl se
+   obnovuje z fakt každého kroku). Jakmile je cíl v dohledu kteréhokoli jejího hloučku (≈ 150 m,
+   v lese 50 m), otevře se boj muž po muži se všemi jejími hloučky na té mapě a všemi hloučky cíle
+   tam. Bojiště je mapa bez opevnění (jako boj s hlídkou). Odejde-li cíl z mapy dřív, útok skončí
+   a skupina stojí (čekání 3 dny).
+5. **Síla podle člověka** na obou stranách stejně jako obránci (bod 3): muž rodu s lukem podle
+   zkušenosti, na koni se svým koněm (bod 11 – jako dnes podle jízdy a výcviku koně, nejvýš × 1,5),
+   muž 16–44 let silou vesničana, ostatní · 0,1. Počítá se při otevření boje ze stavu domovské vsi
+   člověka ke dni boje.
+6. **Útočník v boji je člověk** (id osoby); ztráty se propisují každý takt – padlí, ranění,
+   domovská ves dostane úmrtí a rány jako ve válce, každý jednou.
+7. **Konec boje** (bod 6): útočníci zlomení → jejich skupiny domů; vyhrají-li, zaútočí na další
+   skupinu rodu ve válce v dohledu, jinak stojí a po 3 dnech jdou domů. Obránci: ztráty a při
+   jejich zlomu domů, pak zase poslouchají na místě, kde stáli na konci boje. Bod zlomu je dnešní
+   (30 % útok, 45 % obrana).
+8. **Rozkaz během boje** – člověk útočící skupiny, který dostane Jdi, Domů nebo Přes okraj, z boje
+   odejde a jde podle rozkazu; boj běží s ostatními. Skupina v boji ani skupina, která útočí,
+   nečeká (lhůta 3 dnů neběží – jako při lovu).
+9. **Obránce ve fázi A** – napadená skupina zastaví a v boji ji vede boj (brání se kolem místa
+   hloučku); rozkazy hráče jejím lidem server odmítne „V boji.“, dokud boj neskončí. Řízení obránců
+   v boji přijde ve fázi B.
+10. **Dva boje o tytéž lidi** – útok na skupinu, která už je v boji s jinou výpravou, se odmítne
+    „Už bojují.“. Napadnou-li se dvě skupiny navzájem v témže okamžiku, boj napadené skupiny proti
+    tomu, kdo ji napadl, skončí a počítá se jen jeden.
+11. **Válka a mapa** (bod 8) – válku začne až první boj (přepadení při otevření boje); skupina smí
+    na mapu rodu ve válce – odmítnutí a odvolání výprav při válce zmizí. Tažení ve fázi A dál
+    začíná válku vysláním (zanikne ve fázi B).
+12. **Bez vojvody** (bod 7) – skupina, které padl vojvoda, stojí či jde dál a hráč ji řídí; starší
+    body výprav značku „bez vojvody“ ztratí.
+13. **Ves reaguje ve fázi A** (bod 9) – napadení lidé se brání (bod 9 výš), majitel napadené
+    skupiny dostane upozornění, a za války majitel vsi upozornění „Cizí vojsko u vsi …!“, když se
+    nepřátelská skupina dostane do dohledu od vsi – jednou za výpravu a ves. Posel a útěk přijdou
+    s útokem na ves ve fázi B – ve fázi A skupina ves sama napadnout nemůže.
+14. **Kam evakuace a posel** (bod 14) – žijí ve výpravě útočící skupiny přesně jako dnes v tažení
+    útočníka; do vsí jdou jen události. Volby obránce (posel, útěk, doména) jdou jako záměry do
+    výpravy útočníka (záměr cizího hráče se přijme jen pro tyto druhy); panel obránce je čte
+    z pohledu výprav, které jeho vsi ohrožují.
+15. **Fáze A nemění, koho smí hráč poslat** – testeři hrají s lidmi vsi, kde je jejich postava
+    vojvodou. Shromažďování po pyramidě (12c) přijde, až se dořeší.
+16. **Jídlo** (bod 4, 10) – každý si při odchodu vezme obilí ze zásob své vsi na 30 dní podle
+    spotřeby své věkové třídy (dospělý ≈ 0,49 kg denně), nejvýš 25 kg; nemá-li ves dost, vezme
+    poměrnou část. Jí každý den ze svého, pak z vozu skupiny; ve vsi pak nejí. Bez jídla dezertuje
+    5 % denně, vojvoda ne; dezertér jde sám domů. Starší výpravy bez zásoby jedí doma jako dnes.
+17. **Převod tažení** – běžící tažení mimo boj se převede na výpravu se stejným id; tažení v boji
+    doběhne a převede se po něm. Nová tažení pak nevznikají.
+
 ## Body k rozhodnutí
 
 | #   | Bod                    | Návrh Clauda                                                                                                                                                                                    | Dnes v rozporu                                                              |

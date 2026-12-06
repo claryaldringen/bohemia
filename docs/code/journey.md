@@ -1382,3 +1382,50 @@ Lov vsi je součást výpravy domovské vsi (`docs/design/hunting.md`; plán –
   a `packages/server/src/__tests__/campaign-cells.db.test.ts` (`villageMapOf` – krajina vsi, ne
   políčko světa (0, 0), ves syna, po umístění rodu, neznámá ves a archiv), web
   `lib/__tests__/journey-scene.test.ts` (`homeCellOf`, útočníci a lov ve scéně odříznuté vsi).
+
+## Útok a boj skupin (plán 2026-12-06-groups – Úloha A1 – `domain/war/journey-fight.ts`)
+
+Pravidla: `docs/design/groups.md` (body 2, 6–8, Rozhodnutí plánu 1–8). Skupina výpravy útočí na
+skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažení a hlídka) počítá výprava
+útočníka; obránce, druhá výprava a doručení přijdou v dalších úlohách (A2, A3).
+
+- **Stav** – `JourneyParty.attack` (`FightTarget` – výprava, skupina, hráč, rod a domovská ves
+  cíle, `personId` z kliku na člověka), `JourneyState.fights` (`JourneyFight` – id z `nextId`, cíl,
+  políčko, `battle`, skupiny v boji `parties`, `openedTick`). Obojí volitelné, starší body beze změny.
+- **Svět** – `CampaignWorld.partiesOn(cell)` dává skupiny výprav na mapě (`PartyPresence` –
+  hloučky s id lidí, `engagedBy`) z jejich kontrolních bodů; null → `MissingData` s políčkem.
+  `CampaignWorld.enemyHouses` – rody ve válce s rodem výpravy (další cíl po vyhraném boji).
+- **Příkaz** – `JourneyCommand` `{ kind: 'attack', people?, recruits?, target }` →
+  `attackPeople` (`journey-parties.ts`): výběr jako rozkaz (`gatherParty`), lov opustí
+  (`quitHunt`), jiný boj opustí (`leaveFights`), skupina zastaví (`stopRest`) a dostane `attack`
+  s `arrivedTick` null. Lidé skupiny, která s týmž cílem (`sameTarget`) už bojuje, se nedělí – klik
+  na člověka jim dá jeho za cíl (`chooseFoe` – `controlled` a `commandFighter`). Útok na vlastní
+  výpravu se zahodí (noví lidé stojí doma – `standAtHome`).
+- **Rozkaz a návrat** – `orderParty` i `turnHome` útok smažou a skupinu z boje vyvedou
+  (`leaveFights`: pryč z `parties`, bojovníci jejích lidí na nohou `fled`); `strike` také. Čekání
+  (`JOURNEY.waitDays`) skupina s `attack` nemá (`journeyTick`).
+- **Takt** – `fightTick` v `journeyTick` po příkazech, čekání a lovu, před pohybem; ztráty →
+  `afterLosses`. Napřed skupiny s útokem mimo boj (`approach`): cíl na mapách jejích hloučků
+  (`partiesOn`, hloučky s lidmi); není – `endAttack` (stojí, lhůta běží); v dohledu (`inSight`
+  od kteréhokoli hloučku) – `openFight`; jinak `sendGroup` k hloučku cíle nejbližšímu prvnímu
+  hloučku, znovu jen u stojícího hloučku s jiným cílem.
+- **Otevření** – `openFight`: útočníci `attackersOf` (živí nezranění na mapě cíle, osoba ve stavu
+  domovské vsi, `fightStrength` – jezdec s koněm `riderHorse`; šik `formationSpot`), skupina boje =
+  skupina výpravy s `attack-all`, bez velitele; obránci `patrolDefenders` nad hloučky cíle ze stavu
+  jeho domovské vsi (`MissingData`). Nikdo k boji – `endAttack`. Boj výpravy s týmž cílem na téže
+  mapě – skupina se přidá (bojovníci z `openBattle` bez obránců); jinak nový `JourneyFight`
+  a `TickOut.attacks` (`{ defenderHouseId, day }` → `JourneyStep.attacks`). Pak `stopRest`,
+  `standApart` (každý ve vlastním hloučku), `chooseFoe` s `personId`.
+- **Takt boje** – `battleStep`: `dropStrays` (bojovník, jehož člověk ve skupině boje není, je
+  `fled`), `releaseChosen` (padlý nebo utíkající cíl kliku – zase „útočit na vše“), `battleTick`
+  na `fieldOf` (mřížka pochodu, `forts` prázdné) s `tickRandom(seed, takt, 'fight:<id>')`,
+  `syncAttackers` (poloha hloučku, zdraví, ležící zabitý `fallen`, raněný `wounded` – ves
+  `journey-casualty` s `by: 'army'` jednou), konec `endFight`: `defenders` → `turnHome`, jinak
+  `nextTarget` (skupina z `enemyHouses` v dohledu, ne v boji s jinou výpravou, nejbližší), nebo
+  `endAttack`.
+- **Síla** – `fight-strength.ts` `fightStrength(home, person, day, horse)`: muž rodu
+  `lineManStrength` (s koněm), muž `WAR.defenderAges.manFrom` let do stáří `villagerStrength`
+  × štěstí vsi, ostatní `WAR.strength.defenderOther`; `patrolDefenders` volá totéž.
+- **Testy** – `war/__tests__/journey-fight.test.ts` (přiblížení, otevření v dohledu, cíl odešel,
+  cíl bez lidí, zlom útočníků, vyhraný boj a další cíl, rozkaz v boji, klik na člověka, ztráty
+  jednou, jezdec, po kouscích = vcelku), `fight-strength.test.ts`.

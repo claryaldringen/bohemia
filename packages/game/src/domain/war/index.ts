@@ -1,5 +1,6 @@
 export * from './rules-war';
 export * from './strength';
+export * from './fight-strength';
 export * from './protection';
 export * from './march-grid';
 export { forestInterior, withoutClearings } from './dense-forest';
@@ -26,6 +27,7 @@ export {
   applyCommand,
   leavesLocalMap,
   partyLeader,
+  sameTarget,
   strikeRefusal,
   type StrikeRefusal,
 } from './journey-parties';

@@ -17,8 +17,15 @@ import {
   type TickOut,
   stampNotices,
 } from './campaign-tick';
-import type { CampaignNotice, CampaignVillage, CampaignWorld } from './campaign-types';
+import type {
+  CampaignAttack,
+  CampaignJourneyCommand,
+  CampaignNotice,
+  CampaignVillage,
+  CampaignWorld,
+} from './campaign-types';
 import type { HuntStart } from './hunt-beaters';
+import { fightTick } from './journey-fight';
 import { huntTick, startHunt } from './journey-hunt';
 import { finishHorseWork, loseHorses } from './journey-horses';
 import {
@@ -58,8 +65,9 @@ import { dayOfTick, hoursPerTick, TICKS_PER_SECOND, tickOfMs } from './ticks';
 // jako tažení (`campaign.ts`), se kterým sdílí takty, pohyb po mapách (`movement.ts`), tempo
 // (`marchSpeed`) a svět (`CampaignWorld`). Takt po taktu: kontrola lidí a koní doma a šelmy na
 // začátku nového dne, konec práce s koňmi (`finishHorseWork`), příkazy taktu podle `seq`
-// (`applyCommand` – dělení a spojení skupin, Osedlat, Sesednout, lov), konec čekání, lov vsi
-// (`huntTick` – plán 2026-11-22-hunting, Úloha 6), pohyb hloučků. Výprava skončí, až nemá
+// (`applyCommand` – dělení a spojení skupin, Osedlat, Sesednout, lov, Útok), konec čekání, lov vsi
+// (`huntTick` – plán 2026-11-22-hunting, Úloha 6), útoky a boje skupin (`fightTick` – plán
+// 2026-12-06-groups, Úloha A1), pohyb hloučků. Výprava skončí, až nemá
 // skupiny ani lov (`settleDone`).
 // Proti tažení výprava neveze zásoby, nemrzne, bez hráče se nerozpadá a vsím na cestě
 // nic neohlašuje – lidé jedí dál ze zásob své vsi. Výsledek nezávisí na tom, po jakých kouscích
@@ -160,8 +168,13 @@ export function stepJourney(
   const villageEvents: NewVillageEvent[] = [];
   const notices: CampaignNotice[] = [];
   const knowledge: KnowledgeOut[] = [];
-  const withKnowledge = (): { knowledge?: KnowledgeOut[] } =>
-    knowledge.length > 0 ? { knowledge } : {};
+  const journeyCommands: CampaignJourneyCommand[] = [];
+  const attacks: CampaignAttack[] = [];
+  const withOutbox = (): Pick<JourneyStep, 'knowledge' | 'journeyCommands' | 'attacks'> => ({
+    ...(knowledge.length > 0 ? { knowledge } : {}),
+    ...(journeyCommands.length > 0 ? { journeyCommands } : {}),
+    ...(attacks.length > 0 ? { attacks } : {}),
+  });
   let current = start;
   let next = 0;
   const upfront = missingMaps(start, world);
@@ -184,18 +197,17 @@ export function stepJourney(
     } catch (error) {
       if (!(error instanceof MissingData)) throw error;
       const waiting = { cells: error.cells, villageIds: error.villageIds };
-      return withPatrols(
-        { state: current, villageEvents, notices, ...withKnowledge(), waiting },
-        ctx,
-      );
+      return withPatrols({ state: current, villageEvents, notices, ...withOutbox(), waiting }, ctx);
     }
     next = end;
     villageEvents.push(...out.events);
     notices.push(...stampNotices(out.notices, `journey:${current.id}:${tick}`));
     knowledge.push(...(out.knowledge ?? []));
+    journeyCommands.push(...(out.journeyCommands ?? []));
+    attacks.push(...(out.attacks ?? []));
   }
   return withPatrols(
-    { state: current, villageEvents, notices, ...withKnowledge(), waiting: null },
+    { state: current, villageEvents, notices, ...withOutbox(), waiting: null },
     ctx,
   );
 }
@@ -259,11 +271,21 @@ function journeyTick(
   for (const p of s.parties) {
     // při práci s koňmi lhůta neběží – po ní začne znovu (`finishHorseWork`); při útoku na zvíře
     // taky – po lovu jde skupina domů s honci (`huntStep`); hlídka s blokováním stojí, dokud ji hráč
-    // neodvolá (patrols.md – Pravidla 3)
-    if (p.horseWork !== undefined || p.hunting || patrolBlocks(p.patrol)) continue;
+    // neodvolá (patrols.md – Pravidla 3); útočící skupina ani skupina v boji nečeká (groups.md –
+    // Rozhodnutí plánu 8)
+    if (
+      p.horseWork !== undefined ||
+      p.hunting ||
+      p.attack !== undefined ||
+      patrolBlocks(p.patrol)
+    ) {
+      continue;
+    }
     if (p.phase === 'out' && p.arrivedTick !== null && tick - p.arrivedTick > wait) turnHome(s, p);
   }
   huntStep(s, tick, ctx, out);
+  // útoky a boje skupin (plán 2026-12-06-groups – Úloha A1): ztráty jako u lovu
+  if (!journeyFinished(s) && fightTick(s, tick, ctx, out)) afterLosses(s, out);
   const atHome = s.groups.filter((g) => sameCell(g.cell, s.home.cell)).map((g) => g.id);
   moveGroups(s, ctx, out);
   leaveHome(s, atHome, ctx);
