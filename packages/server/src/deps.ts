@@ -18,6 +18,7 @@ import {
   createJourneyRepository,
   createPatrolRepository,
   createCaravanRepository,
+  createTravelRepository,
   createKnowledgeRepository,
   createWorldReportRepository,
   createSuccessionCreditRepository,
@@ -62,6 +63,7 @@ import type {
   JourneyRepository,
   PatrolRepository,
   CaravanRepository,
+  TravelRepository,
   KnowledgeRepository,
   WorldReportRepository,
   DynastyDeps,
@@ -168,6 +170,8 @@ export interface GameDeps {
   patrols: PatrolRepository;
   /** Svět dálkových karavan kupců (`docs/code/village-trade.md` – Karavany kupců – svět). */
   caravans: CaravanRepository;
+  /** Registr cest – nohy cest mezi vsemi pro scénu (`docs/code/world.md` – Tempo cest). */
+  travel: TravelRepository;
   /** Znalost rodu – co muži při výjezdech viděli (`docs/code/journey.md` – Znalost rodu). */
   knowledge: KnowledgeRepository;
   /** Zprávy rodu o mapách světa (`docs/code/world.md` – Popis světa). */
@@ -247,6 +251,7 @@ export function createGameDeps(
     journeys: createJourneyRepository(db),
     patrols: createPatrolRepository(db),
     caravans: createCaravanRepository(db),
+    travel: createTravelRepository(db),
     knowledge: createKnowledgeRepository(db),
     worldReports: createWorldReportRepository(db),
     atWar: (playerId, cell) => houseAtWarOn({ houses, settlements, wars }, playerId, cell),

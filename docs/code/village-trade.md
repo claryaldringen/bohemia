@@ -559,6 +559,17 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
   (`stamp.lastDay ≥ cíl` – worker.md, Pošta mezi vsemi), takže pád webu mezi uložením vsi
   a doručením dožene příští kolo. Každá zpráva výpravy má pevný `ref` (`…:in`, `…:out`) – domů
   přijde nejvýš jeden výsledek, i když ho zapíše hostitel i domovská ves.
+  - **Nohy do registru cest** (`travel-leg` – plán 2026-12-05-travel-tempo, Úloha 5;
+    world.md – Registr cest): výprava po zemi (ne člunem) dá při odjezdu do odchozí schránky zprávu
+    na hostitele s `day` = den odjezdu, `ref` `<klíč výpravy>:travel` a dvěma plány nohou
+    (`marketLegPlans`): tam od `departDay × 1000`, zpět tak, aby skončila na začátku `returnDay`
+    (`returnDay × 1000 − travelLegMilliDays(back)`); `expeditionId` = id výpravy. Posádka tam –
+    nosiči (kovář, který jde sám, jeden), lidé ze zboží a partner, dopravní i prodané vozy, dobytek
+    ze zboží s voly pro koupené vozy, koně ze zboží; zpět nosiči se seznamem `wants` (Návrh Clauda
+    9 – výsledek trhu při odjezdu známý není). Pošta zprávu zapíše do registru a do schránky
+    hostitele ji nedá (do počtu zapsaných zpráv se nepočítá); schránka by ji přeskočila
+    (`applyEvent`). V testech jádra `asEvents` nohy vynechá, `withoutLegs` je odfiltruje
+    (`market-fixtures.ts`).
   - **Zpráva o moru** (plán nákaz 2026-12-04, Rozhodnutí plánu 10; village-contagion.md – Zpráva
     o moru): zprávu bez cíle (`villageId` prázdné, `plague-news`) pošta rozešle do živých vsí do
     `PLAGUE.newsMaps` map (`newsRecipients`, `broadcastPlagueNews` – každé s odesílatelem a

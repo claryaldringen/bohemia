@@ -11,7 +11,7 @@ import type {
 import { jewelleryOf } from '../jewellery';
 import { joinMarket, marketDay, marketResult, marketResultRef } from '../market';
 import { applyMarketResult, departMarketInPlace, tripJewelleryG } from '../market-trip';
-import { D, homeVillage, marketVillage, target } from './market-fixtures';
+import { D, homeVillage, marketVillage, target, withoutLegs } from './market-fixtures';
 
 // Šperkař na výpravě (gold.md – Pravidla 4; Rozhodnutí plánu 6, bod 6): výprava hráče a správce si
 // veze kapacitu šperkaře ke kovu v nákladu (spočtenou ze vsi před jeho odchodem), na trhu ji použije
@@ -39,7 +39,7 @@ function depart(
 ): { arrival: MarketArrival; day: number } {
   const sent = departMarketInPlace(s, D, order, target, by ? { by } : {});
   if (!sent.ok) throw new Error(sent.reason);
-  const mail = s.outbox?.at(-1);
+  const mail = withoutLegs(s.outbox).at(-1);
   if (mail?.body.kind !== 'market-arrive') throw new Error('Příjezd chybí.');
   return { arrival: mail.body.arrival, day: mail.day };
 }

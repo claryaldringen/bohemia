@@ -697,6 +697,41 @@ plánu; karavany volají `villageCrossingMilliDays`.
   cest jedním dotazem (přehled trhu); `routeStages(deps, { …, home })` =
   `homeTravelStages(home, routeCrossings)`.
 
+### Registr cest
+
+travel.md – Pravidla 4 Scéna; plán Úloha 5 (Návrh Clauda 8). Každá cesta po zemi mezi vsemi
+zapíše při odeslání nohy tam a zpět s okny map z téhož výpočtu jako dny cesty – scéna mapy se
+ptá jen registru (a světa karavan), kdo mapou právě jde. Čluny se nezapisují (vlastní kreslí scéna
+člunů; cizí čluny na řece zatím nikdo – nedodělek).
+
+- **Doména** (`world/travel-legs.ts`) – `TravelKind` (`market`, `shipment`, `people`,
+  `migration`), posádka `TravelParty` { `people`, `carts`, `cattle`, `horses` }, plán nohy
+  `TravelLegPlan` { `key` (klíč cesty + `:there` / `:back`), `kind`, `back`, `startMilli`, `leg`
+  (`TravelLeg` v pořadí nohy – zpět pozpátku), `party`, `expeditionId?` }. `legMaps(plan, route)`
+  → `TravelLegMap` { `cell`, `enter`, `exit`, `waitFrom?`, `detour?` }: `route` = `routeMaps(domov,
+cíl)`, zpět pozpátku, okna `travelWindows(plan.startMilli, plan.leg)`; nesedí-li počet map
+  s úseky, `[]`.
+- **Port** (`application/travel-legs.ts`) – `TravelLegRecord` { `key`, `kind`, `homeVillageId`,
+  `expeditionId?`, `maps`, `party` }; `TravelRepository` { `record` (podle klíče jednou – první
+  zápis platí), `onCell(cell, milliDay)`, `prune(beforeMilliDay)` (smaže nohy s koncem dřív) }.
+  `legOnCellAt(record, cell, t)` – okno mapy od `waitFrom` (čekání na kraji), jinak `enter`, do
+  `exit` (konec ne); `legStartMilli`, `legEndMilli`. `recordTravelLegs(deps, { homeVillageId,
+from, to, plans })` – trasa `routeMaps(from, to)` (`travelLegRecord`), bez `deps.travel` nic.
+  V `GameDeps` je `travel` (`packages/server`).
+- **Zápis z odchozí schránky** – simulace vsi do registru nepíše; výprava na trh po zemi
+  (`departPlanned` v `village/trade/market-trip.ts`) dá do odchozí schránky zprávu `travel-leg`
+  (village-trade.md – Pošta mezi vsemi) a `deliverVillageMail` ji zapíše (`recordMailLegs`): mapa
+  domova = sídlo vsi schránky, cíl = sídlo `villageId` (`settlementCell`). Bez registru, k zaniklé
+  vsi, k sídlu v archivu nebo s odříznutým rodem (`isIsolated` – místní mřížka) se zpráva zahodí;
+  do schránky cílové vsi nejde nikdy (schránka by ji jen přeskočila – `applyEvent`).
+- **Tabulka** `travel_leg` (`packages/db/src/schema/travel-leg.ts`, migrace
+  `0061_travel_leg.sql`, adaptér `createTravelRepository`) – `key` PK, `kind`,
+  `home_village_id` → `village.id` (cascade – noha zanikne s domovskou vsí), `expedition_id`,
+  `maps` a `party` jsonb, `start_md` / `end_md` (začátek a konec nohy), obdélník map `min_x` …
+  `max_y`; index `travel_leg_end_idx` na `end_md`. `onCell` předvybere obdélníkem a oknem
+  `start_md ≤ t < end_md`, přesné okno mapy dopočte `legOnCellAt`; `record` je
+  `INSERT … ON CONFLICT DO NOTHING`.
+
 ## Popis světa
 
 Co rod o světě ví a jak to hráč čte slovy (návrh `docs/design/world-description.md`, plán

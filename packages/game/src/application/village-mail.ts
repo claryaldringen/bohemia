@@ -12,12 +12,14 @@ import {
   type VillageMail,
   type VillageState,
 } from '../domain/village';
+import type { TravelLegPlan } from '../domain/world/travel-legs';
 import { plagueNewsMail } from '../domain/village/disasters/plague-news';
 import { sameCell } from '../domain/village/people/world-grid';
 import { ringCells } from '../domain/world/placement';
 import type { SettledMail } from './inbox';
-import type { Settlement, SettlementRepository } from './settlements';
-import { placeOf, sleeps } from './shipments';
+import { isIsolated, type Settlement, type SettlementRepository } from './settlements';
+import { placeOf, settlementCell, sleeps } from './shipments';
+import { recordTravelLegs, type TravelRepository } from './travel-legs';
 import type { VillageRecord, VillageRepository, VillageStamp } from './villages';
 
 // Pošta mezi vsemi (markets.md – Rozhodnutí plánu 2, bod 6; village-core.md – Schránka vsi):
@@ -34,7 +36,8 @@ import type { VillageRecord, VillageRepository, VillageStamp } from './villages'
 // (Rozhodnutí plánu 4, bod 10) – jen ty, které odesílatel už nemůže poslat znovu. Zprávu o moru
 // (`plague-news`, plán nákaz 2026-12-04, Rozhodnutí plánu 10) pošta rozešle do všech živých vsí do
 // `PLAGUE.newsMaps` map (`newsRecipients`); konec moru vsi, jejíž sídlo jde do archivu, rozešle
-// hned před archivem (`announcePlagueEnd`).
+// hned před archivem (`announcePlagueEnd`). Nohy cesty (`travel-leg` – plán 2026-12-05-travel-tempo,
+// Úloha 5) pošta zapíše do registru cest (`recordMailLegs`), do schránky cílové vsi nejdou.
 
 /**
  * Kolikrát se zkusí smazat doručené z odchozí schránky při souběžné změně vsi – technická mez, ne
@@ -56,11 +59,13 @@ export const MAIL_PRUNE_ROWS = 500;
 
 /**
  * Co doručení potřebuje: vsi (i schránku) a sídla – zaniklý hostitel (sídlo v archivu), příjemci
- * zprávy o moru (`holderAt`, `listActive`).
+ * zprávy o moru (`holderAt`, `listActive`); registr cest (`travel`) pro nohy cest – bez něj se
+ * zahodí.
  */
 export interface VillageMailDeps {
   villages: VillageRepository;
   settlements: Pick<SettlementRepository, 'find' | 'holderAt' | 'listActive'>;
+  travel?: Pick<TravelRepository, 'record'>;
 }
 
 /**
@@ -386,7 +391,10 @@ export async function deliverVillageMail(
     const gone = await goneTargets(deps, outbox, stamps);
     let recipients: NewsRecipient[] | undefined;
     for (const mail of outbox) {
-      if (isBroadcast(mail)) {
+      if (mail.body.kind === 'travel-leg') {
+        const target = stamps.find((s) => s.id === mail.villageId);
+        if (target) await recordMailLegs(deps, village, target, mail.body.plans);
+      } else if (isBroadcast(mail)) {
         recipients ??= await newsRecipients(deps, village);
         written += await broadcastPlagueNews(deps, village, mail, recipients);
       } else if (
@@ -423,6 +431,29 @@ export async function deliverVillageMail(
     if (mail && (await post(deps, mail))) written++;
   }
   return written;
+}
+
+/**
+ * Nohy cesty z odchozí schránky vsi `home` do vsi `target` do registru cest (`travel-leg`): z mapy
+ * sídla domova do mapy sídla cíle. Bez registru, k sídlu v archivu nebo s odříznutým rodem (místní
+ * mřížka – newcomers.md) se nohy zahodí – scéna mapy světa je nemá kde ukázat.
+ */
+async function recordMailLegs(
+  deps: VillageMailDeps,
+  home: VillageRecord,
+  target: VillageStamp,
+  plans: readonly TravelLegPlan[],
+): Promise<void> {
+  if (!deps.travel) return;
+  const from = await deps.settlements.find(home.settlementId);
+  const to = await deps.settlements.find(target.settlementId);
+  if (!from || !to || isIsolated(from) || isIsolated(to)) return;
+  await recordTravelLegs(deps, {
+    homeVillageId: home.id,
+    from: settlementCell(from),
+    to: settlementCell(to),
+    plans,
+  });
 }
 
 /**

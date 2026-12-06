@@ -16,7 +16,13 @@
 import { TOTAL_GAME_DAYS } from '../../calendar';
 import type { RiverPath } from '../../world/skeleton/river-path';
 import { legFloodWaits, type RouteFord } from '../../world/route-floods';
-import { TRAVEL_MAP_MILLI_DAYS, travelLegDays, type TravelLeg } from '../../world/travel-tempo';
+import type { TravelLegPlan, TravelParty } from '../../world/travel-legs';
+import {
+  TRAVEL_MAP_MILLI_DAYS,
+  travelLegDays,
+  travelLegMilliDays,
+  type TravelLeg,
+} from '../../world/travel-tempo';
 import {
   routeTolls,
   tripDayCoins,
@@ -52,6 +58,7 @@ import type {
   MarketService,
   MarketTarget,
   MarketTrip,
+  TradeGood,
   TradeGoods,
   TradePeople,
   TripBy,
@@ -59,6 +66,7 @@ import type {
 } from '../types';
 import {
   CART_GOODS,
+  CATTLE_GOODS,
   COIN_GOOD,
   GOLD_GOOD,
   HORSE_GOODS,
@@ -856,6 +864,7 @@ function departPlanned(
     by,
     seedKg = 0,
     cartIronKg = 0,
+    alone,
     service,
     kin,
     people: partners = [],
@@ -979,6 +988,28 @@ function departPlanned(
       },
     },
   });
+  // nohy cesty po zemi do registru cest (plán 2026-12-05-travel-tempo – Úloha 5); člun ne
+  if (plan.legs) {
+    const crew = plan.porters + (alone ? 1 : 0);
+    const there: TravelParty = {
+      people: crew + travelling.reduce((n, g) => n + g.people.length, 0),
+      carts: plan.cartIds.length + carts.length,
+      cattle: piecesOf(give, CATTLE_GOODS) + plan.oxen,
+      horses: horses.length,
+    };
+    const back: TravelParty = {
+      people: crew + piecesOf(wants, PEOPLE_GOODS),
+      carts: plan.cartIds.length + piecesOf(wants, CART_GOODS),
+      cattle: piecesOf(wants, CATTLE_GOODS) + plan.oxen,
+      horses: piecesOf(wants, HORSE_GOODS),
+    };
+    (next.outbox ??= []).push({
+      villageId: target.villageId,
+      day: plan.departDay,
+      ref: `${key}:travel`,
+      body: { kind: 'travel-leg', plans: marketLegPlans(key, id, plan, plan.legs, there, back) },
+    });
+  }
   // mýto hlídkám na cestě tam i zpět zaplatí ves při odjezdu (patrols.md – Rozhodnutí plánu 7)
   payRouteTolls(next, key, plan.departDay, plan.tollPaid ?? []);
   next.chronicle.push({
@@ -992,6 +1023,51 @@ function departPlanned(
     villageId: target.villageId,
   });
   return { ok: true, trip: { ...trip, wants: { ...wants } } };
+}
+
+/** Kusy zboží `goods` ze seznamu (celé – dobytek, koně, vozy a lidé jsou na trhu po kusech). */
+function piecesOf(list: TradeGoods, goods: readonly TradeGood[]): number {
+  let n = 0;
+  for (const good of goods) n += Math.max(0, Math.round(list[good] ?? 0));
+  return n;
+}
+
+/**
+ * Nohy výpravy na trh po zemi do registru cest (travel.md – Pravidla 4 Scéna; plán
+ * 2026-12-05-travel-tempo – Úloha 5): tam od začátku dne odjezdu, zpět tak, aby skončila na začátku
+ * dne návratu (Návrh Clauda 3). Posádka tam (`there`) – nosiči (kovář, který jde sám, jeden), lidé
+ * ze zboží a partner, dopravní i prodané vozy, dobytek ze zboží s voly pro koupené vozy a koně ze
+ * zboží; zpět (`back`) nosiči se seznamem `wants` – výsledek trhu při odjezdu známý není (Návrh
+ * Clauda 9).
+ */
+function marketLegPlans(
+  key: string,
+  expeditionId: number,
+  plan: Pick<MarketCheck & { ok: true }, 'departDay' | 'returnDay'>,
+  legs: { there: TravelLeg; back: TravelLeg },
+  there: TravelParty,
+  back: TravelParty,
+): TravelLegPlan[] {
+  return [
+    {
+      key: `${key}:there`,
+      kind: 'market',
+      back: false,
+      startMilli: plan.departDay * 1000,
+      leg: legs.there,
+      party: there,
+      expeditionId,
+    },
+    {
+      key: `${key}:back`,
+      kind: 'market',
+      back: true,
+      startMilli: plan.returnDay * 1000 - travelLegMilliDays(legs.back),
+      leg: legs.back,
+      party: back,
+      expeditionId,
+    },
+  ];
 }
 
 /**

@@ -16,6 +16,7 @@ import {
   report,
   withWorkshop,
   withoutOutbox,
+  withoutLegs,
 } from '../../trade/__tests__/market-fixtures';
 import { finishShoeing } from '../horse-shoeing';
 import { answerSmithAsk, askSmithDay, serveShoeing, smithFeeKg } from '../smith-visit';
@@ -274,7 +275,7 @@ describe('ves kováře na dotaz (answerSmithAsk)', () => {
       kind: 'craft',
       untilDay: HOME,
     });
-    expect(k.outbox).toEqual([
+    expect(withoutLegs(k.outbox)).toEqual([
       expect.objectContaining({
         villageId: 'a',
         day: ARRIVE,
@@ -560,7 +561,7 @@ describe('kovář souseda po kouscích dopočtu (determinismus)', () => {
     expect(whole.chronicle).toContainEqual(
       expect.objectContaining({ day: start + 2, kind: 'market-departed', by: 'smith' }),
     );
-    expect(whole.outbox).toEqual([
+    expect(withoutLegs(whole.outbox)).toEqual([
       expect.objectContaining({ villageId: 'a', day: start + 14, ref: 'market:k:1:in' }),
     ]);
     const mid = advanceVillage(s, start + 20, null, null, inbox);

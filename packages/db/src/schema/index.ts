@@ -26,3 +26,4 @@ export * from './passage';
 export * from './domain-food';
 export * from './merchant-caravan';
 export * from './world-report';
+export * from './travel-leg';

@@ -44,6 +44,7 @@ import {
   villagersHome,
   withWorkshop,
   withoutOutbox,
+  withoutLegs,
 } from './market-fixtures';
 
 // Dvě vsi a trh mezi nimi (markets.md – Co se ověří, bod 2 bez kupců): výprava z H prodá obilí na
@@ -156,7 +157,7 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
       { ...target, cells: 2 },
     );
     if (!far.ok) throw new Error(far.reason);
-    expect(far.state.outbox).toEqual([expect.objectContaining({ day: D + 12 })]);
+    expect(withoutLegs(far.state.outbox)).toEqual([expect.objectContaining({ day: D + 12 })]);
     const mFar = advanceVillage(m, D + 12, null, null, asEvents(far.state.outbox!));
     expect(mFar.outbox).toEqual([
       expect.objectContaining({ day: D + 24, ref: marketResultRef(far.trip.key) }),

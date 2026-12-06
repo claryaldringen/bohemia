@@ -31,6 +31,7 @@ import {
   villagersHome,
   withNearby,
   withWorkshop,
+  withoutLegs,
 } from '../../trade/__tests__/market-fixtures';
 import { yearlyNeed } from '../../wares/hides';
 import type {
@@ -358,7 +359,7 @@ describe('správce – obilí v nouzi za mince (Rozhodnutí plánu 4, bod 4)', (
     expect(trip.market!.wants).toEqual({ grain: 450 });
     expect(s.coins).toBe(25);
     expect(s.crafts).toEqual({ charcoalKg: 0, potteryKg: 100, ironBarsKg: 5 });
-    expect(s.outbox!.at(-1)!.body).toMatchObject({
+    expect(withoutLegs(s.outbox).at(-1)!.body).toMatchObject({
       kind: 'market-arrive',
       arrival: { goods: { coins: 5 }, wants: { grain: 450 }, by: 'steward' },
     });
@@ -434,7 +435,7 @@ describe('správce – obilí v nouzi za mince (Rozhodnutí plánu 4, bod 4)', (
       const m = marketVillage(-spareKg);
       const grain = h.storesKg + m.storesKg;
       expect(stewardGrainStep(h, ctxOf(h, D), 400)).toBe(true);
-      const sent = h.outbox!.at(-1)!;
+      const sent = withoutLegs(h.outbox).at(-1)!;
       if (sent.body.kind !== 'market-arrive') throw new Error('Příjezd k hostiteli chybí.');
       joinMarket(m, sent.day, sent.body.arrival);
       marketDay(m, sent.day);
@@ -781,7 +782,7 @@ describe('správce – roční výprava s mincemi, drahé zboží napřed (Rozho
     m.toolEquipmentKg = toolNeedKg(m, DAY + 1) + 4;
     const tools = s.toolEquipmentKg! + m.toolEquipmentKg;
     expect(yearlyTrip(s).give).toEqual({ coins: 7 }); // 10 kg nástrojů = 600 kg = 6,67 mince
-    const sent = s.outbox!.at(-1)!;
+    const sent = withoutLegs(s.outbox).at(-1)!;
     if (sent.body.kind !== 'market-arrive') throw new Error('Příjezd k hostiteli chybí.');
     joinMarket(m, sent.day, sent.body.arrival);
     marketDay(m, sent.day);
@@ -889,7 +890,7 @@ describe('správce – zlato po mincích a zboží (plán 6)', () => {
     h.gold = 100;
     const m = marketVillage(-1_000);
     expect(stewardGrainStep(h, ctxOf(h, D), 400)).toBe(true);
-    const sent = h.outbox!.at(-1)!;
+    const sent = withoutLegs(h.outbox).at(-1)!;
     if (sent.body.kind !== 'market-arrive') throw new Error('Příjezd k hostiteli chybí.');
     joinMarket(m, sent.day, sent.body.arrival);
     marketDay(m, sent.day);

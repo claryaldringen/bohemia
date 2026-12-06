@@ -558,6 +558,9 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return caravanMerchantsArrive(state, day, body.key, body.foodDays, body.plague === true);
     case 'toll-paid':
       return tollPaid(state, day, body.coins);
+    case 'travel-leg':
+      // nohy cesty jdou do registru cest (`deliverVillageMail`), do schránky je pošta nezapíše
+      return [];
     case 'toll-spent':
       return tollSpent(state, body.coins);
     case 'caravan-turned':

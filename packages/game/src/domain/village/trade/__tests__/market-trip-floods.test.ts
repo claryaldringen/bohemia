@@ -4,7 +4,7 @@ import { fordsClosedOn } from '../../disasters/ford-closure';
 import { FLOOD } from '../../rules/rules-disasters';
 import type { MarketOrder, MarketTarget, TradeGoods, VillageState } from '../../types';
 import { checkMarketTrip, departMarket, type MarketTripCheck } from '../market-trip';
-import { D, homeVillage, target, typicalStages } from './market-fixtures';
+import { D, homeVillage, target, typicalStages, withoutLegs } from './market-fixtures';
 
 // Výprava na trh přes mapu s řekou za povodně (plán mostů, mýta a karavan – Úloha 18; Martin
 // 4. 12. 2026 – „počká, až voda opadne, jinou cestu nehledá, přes most projde“: „Ano“).
@@ -106,8 +106,8 @@ describe('výprava na trh u zatopeného brodu', () => {
       s: VillageState,
     ): NonNullable<VillageState['trade']>['expeditions'][number] => s.trade!.expeditions.at(-1)!;
     expect(expedition(sent.state).days).toBe(expedition(plain.state).days + FLOOD.standDays);
-    const arrival = sent.state.outbox!.at(-1)!;
-    expect(arrival.day).toBe(plain.state.outbox!.at(-1)!.day + FLOOD.standDays);
+    const arrival = withoutLegs(sent.state.outbox).at(-1)!;
+    expect(arrival.day).toBe(withoutLegs(plain.state.outbox).at(-1)!.day + FLOOD.standDays);
     expect(arrival.body.kind === 'market-arrive' && arrival.body.arrival.travelDays).toBe(
       plain.trip.travelDays,
     );

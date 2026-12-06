@@ -9,7 +9,7 @@ import {
   marketCrew,
 } from '../market-trip';
 import { addGood, villageGoodStock } from '../trade';
-import { D, homeVillage, target } from './market-fixtures';
+import { D, homeVillage, target, withoutLegs } from './market-fixtures';
 
 // Mince a zbroj jako zboží (markets.md – Rozhodnutí plánu 4, body 1 a 7).
 
@@ -74,7 +74,7 @@ describe('výprava s mincemi', () => {
     const sent = departMarketInPlace(s, D, order(5), target);
     if (!sent.ok) throw new Error(sent.reason);
     expect(s.coins).toBe(5);
-    expect(s.outbox!.at(-1)!.body).toMatchObject({ arrival: { goods: { coins: 5 } } });
+    expect(withoutLegs(s.outbox).at(-1)!.body).toMatchObject({ arrival: { goods: { coins: 5 } } });
   });
 
   it('zlomek mincí je vadná objednávka, víc než ves má přetečení', () => {

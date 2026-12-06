@@ -37,6 +37,7 @@ import {
   withNearby,
   withNews,
   withWorkshop,
+  withoutLegs,
 } from './market-fixtures';
 
 // Vesničané na trhu (markets.md – Pravidla 9, Rozhodnutí plánu 3, bod 7): jen ves s okolím, cíle
@@ -102,7 +103,7 @@ describe('vesničané na trhu – výrobky 15. 11. (Rozhodnutí plánu 3, bod 7)
         by: 'villagers',
       }),
     ]);
-    expect(after.outbox).toEqual([
+    expect(withoutLegs(after.outbox)).toEqual([
       // k sousedovi 6 dní (tempo výprav – travel.md, Pravidla 1)
       expect.objectContaining({ villageId: 'm', day: NOV15 + 7, ref: `${trip.market!.key}:in` }),
     ]);
@@ -299,7 +300,9 @@ describe('vesničané na trhu – zakázky (Rozhodnutí plánu 3, bod 6)', () =>
     // 10 kg nástrojů za 600 kg obilí – výprava je unese (čtyřkolák)
     expect(trips[0]!.give.grain).toBeCloseTo(600, 6);
     expect(after.orders).toEqual([{ ...open, status: 'open' }]);
-    expect(after.outbox).toEqual([expect.objectContaining({ villageId: 'm', day: NOV20 + 7 })]);
+    expect(withoutLegs(after.outbox)).toEqual([
+      expect.objectContaining({ villageId: 'm', day: NOV20 + 7 }),
+    ]);
   });
 });
 
@@ -595,7 +598,9 @@ describe('vesničané na trhu po kouscích dopočtu (determinismus)', () => {
     const parts = advanceVillage(advanceVillage(s, start + 14, null, null), end, null, null);
     expect(parts).toEqual(whole);
     expect(marketTrips(whole).filter((e) => e.by === 'villagers')).toHaveLength(1);
-    expect(whole.outbox).toEqual([expect.objectContaining({ villageId: 'm', day: start + 22 })]);
+    expect(withoutLegs(whole.outbox)).toEqual([
+      expect.objectContaining({ villageId: 'm', day: start + 22 }),
+    ]);
   });
 
   it('výprava vesničanů – dny vcelku i po kouscích (tempo výprav, plán 2026-12-05-travel-tempo)', () => {
@@ -618,8 +623,14 @@ describe('vesničané na trhu po kouscích dopočtu (determinismus)', () => {
       homeMilli: stages[0],
       market: { travelDays: days, arriveDay: start + 16 + days },
     });
+    // příjezd a nohy do registru cest z odjezdu – vcelku i po kouscích stejné (Úloha 5)
     expect(whole.outbox).toEqual([
       expect.objectContaining({ villageId: 'm', day: start + 16 + days }),
+      expect.objectContaining({
+        villageId: 'm',
+        day: start + 16,
+        body: expect.objectContaining({ kind: 'travel-leg' }),
+      }),
     ]);
   });
 

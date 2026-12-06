@@ -330,9 +330,20 @@ export function seedHome(shortKg: number): VillageState {
   return withNearby(s, SEP1);
 }
 
-/** Zprávy odchozí schránky jako události schránky cílové vsi (doručení – village-core.md). */
+/**
+ * Odchozí schránka bez nohou do registru cest (`travel-leg` – plán 2026-12-05-travel-tempo,
+ * Úloha 5): pošta je zapíše do registru, do schránky cílové vsi nejdou.
+ */
+export function withoutLegs(mails: readonly VillageMail[] | undefined): VillageMail[] {
+  return (mails ?? []).filter((m) => m.body.kind !== 'travel-leg');
+}
+
+/**
+ * Zprávy odchozí schránky jako události schránky cílové vsi (doručení – village-core.md); nohy do
+ * registru cest do schránky nejdou (`withoutLegs`).
+ */
 export function asEvents(mails: readonly VillageMail[]): VillageEvent[] {
-  return mails.map((mail, i) => ({
+  return withoutLegs(mails).map((mail, i) => ({
     id: mail.ref,
     seq: i + 1,
     villageId: mail.villageId,

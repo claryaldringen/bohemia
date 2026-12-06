@@ -413,7 +413,7 @@ it('lidé na robotu – u pána za dny tempa výprav', async () => {
   - `deliverVillageMail`: zprávu `travel-leg` zapíše přes `recordTravelLegs` (mapa domova = sídlo vsi schránky, cíl = sídlo `villageId`; odříznutý rod nebo chybějící sídlo – zahodit) a ze schránky ji odebere; do schránky cílové vsi nejde.
 - Produces (DB): tabulka `travel_leg` – `key` text PK, `kind` text, `home_village_id` uuid → `village.id` on delete cascade, `expedition_id` integer null, `maps` jsonb, `party` jsonb, `start_md`, `end_md`, `min_x`, `max_x`, `min_y`, `max_y` integer; index na `end_md`. `onCell` filtruje obdélníkem a oknem `start_md ≤ t < end_md`, přesné okno mapy v kódu.
 
-- [ ] **Step 1: Napiš padající testy**
+- [x] **Step 1: Napiš padající testy**
 
 ```ts
 // travel-legs.test.ts
@@ -455,11 +455,11 @@ it('travel-leg jde do registru, ne do schránky', async () => {
 it('onCell vrací nohu jen v jejím okně, record je idempotentní, prune maže skončené', async () => {});
 ```
 
-- [ ] **Step 2:** testy → FAIL.
-- [ ] **Step 3: Implementuj** podle Interfaces, `npm run db:generate` (migraci do `bohemia` nepouštět).
-- [ ] **Step 4:** testy PASS, `npm run test:db`, kontroly.
-- [ ] **Step 5: Docs** – `docs/code/world.md` (Tempo cest – registr cest: tabulka, port, zápis z odchozí schránky), `docs/code/village-trade.md` (Pošta mezi vsemi – `travel-leg`).
-- [ ] **Step 6: Commit** `feat(game): registr cest mezi vsemi`.
+- [x] **Step 2:** testy → FAIL.
+- [x] **Step 3: Implementuj** podle Interfaces, `npm run db:generate` (migraci do `bohemia` nepouštět).
+- [x] **Step 4:** testy PASS, `npm run test:db`, kontroly.
+- [x] **Step 5: Docs** – `docs/code/world.md` (Tempo cest – registr cest: tabulka, port, zápis z odchozí schránky), `docs/code/village-trade.md` (Pošta mezi vsemi – `travel-leg`).
+- [x] **Step 6: Commit** `feat(game): registr cest mezi vsemi`.
 
 ### Task 6: Zásilky a lidé v registru, úklid registru
 

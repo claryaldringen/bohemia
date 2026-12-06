@@ -33,7 +33,7 @@ import {
 import { expeditionLaborNeed, finishExpeditions, workExpeditions } from '../trade';
 import { homeTravelStages } from '../travel-stages';
 import { marketResult } from '../market';
-import { D, homeVillage, report, target, typicalStages } from './market-fixtures';
+import { D, homeVillage, report, target, typicalStages, withoutLegs } from './market-fixtures';
 
 // Výprava na trh – domovská ves (markets.md – Pravidla 2 a 3; Rozhodnutí plánu 2, body 1, 2 a 6):
 // hráč pošle výpravu se zbožím a seznamem, lidé a vozy jsou pryč v pevné dny cesty a pobytu,
@@ -166,8 +166,10 @@ describe('výprava na trh – odchod a návrat (Rozhodnutí plánu 2, body 2 a 6
       porters: 3,
       market: { key, arriveDay: D + 7, returnDay: D + 14 },
     });
+    // příjezd k hostiteli a nohy cesty do registru cest (plán 2026-12-05-travel-tempo – Úloha 5)
     expect(after.outbox).toEqual([
       expect.objectContaining({ villageId: 'm', day: D + 7, ref: `${key}:in` }),
+      expect.objectContaining({ villageId: 'm', day: D + 1, ref: `${key}:travel` }),
     ]);
     expect(after.chronicle.at(-1)).toMatchObject({
       kind: 'market-departed',
@@ -255,7 +257,7 @@ describe('výprava na trh – odchod a návrat (Rozhodnutí plánu 2, body 2 a 6
     expect(trip.carts).toBeUndefined();
     expect(smith.crafts.ironBarsKg).toBeCloseTo(4, 9);
     expect([D + 1, D + 2].map((d) => expeditionLaborNeed(smith, d))).toEqual([0, 0]);
-    expect(smith.outbox!.at(-1)!.body).toMatchObject({
+    expect(withoutLegs(smith.outbox).at(-1)!.body).toMatchObject({
       kind: 'market-arrive',
       arrival: { goods: { ironBars: 1 }, service: { kind: 'shoeing', horses: 2 } },
     });

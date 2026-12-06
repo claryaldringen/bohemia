@@ -28,6 +28,7 @@ export {
   createTrailExitSource,
   createStewardGuardVillages,
   createCaravanRepository,
+  createTravelRepository,
   createCampaignLock,
   CAMPAIGN_LOCK_NAMESPACE,
   createSuccessionCreditRepository,

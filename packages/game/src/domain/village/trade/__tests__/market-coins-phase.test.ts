@@ -20,6 +20,7 @@ import {
   sownPart,
   target,
   withWorkshop,
+  withoutLegs,
 } from './market-fixtures';
 
 // Mincovní fáze tržního dne v hostiteli (markets.md – Rozhodnutí plánu 4, body 2–4, opravné kolo):
@@ -120,7 +121,7 @@ describe('mincovní fáze – vesničané mince neutrácejí (Martin 25. 11. 202
     const order = { give: { coins: 5 }, wants: {}, stayDays: 1 };
     const sent = departMarketInPlace(s, D, order, target, { by: 'villagers' });
     if (!sent.ok) throw new Error(sent.reason);
-    const body = s.outbox!.at(-1)!.body;
+    const body = withoutLegs(s.outbox).at(-1)!.body;
     if (body.kind !== 'market-arrive') throw new Error('Příjezd chybí.');
     expect(body.arrival.by).toBe('villagers');
     const host = marketVillage();
@@ -131,7 +132,7 @@ describe('mincovní fáze – vesničané mince neutrácejí (Martin 25. 11. 202
     plain.coins = 10;
     const own = departMarketInPlace(plain, D, order, target);
     if (!own.ok) throw new Error(own.reason);
-    const plainBody = plain.outbox!.at(-1)!.body;
+    const plainBody = withoutLegs(plain.outbox).at(-1)!.body;
     if (plainBody.kind !== 'market-arrive') throw new Error('Příjezd chybí.');
     expect(plainBody.arrival).not.toHaveProperty('by');
   });

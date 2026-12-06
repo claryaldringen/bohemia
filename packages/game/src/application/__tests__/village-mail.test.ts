@@ -59,6 +59,7 @@ import { InMemoryCredits } from './in-memory-credits';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryInvites } from './in-memory-invites';
 import { InMemoryNotices } from './in-memory-notices';
+import { InMemoryTravel } from './in-memory-travel';
 
 // Pošta mezi vsemi (markets.md – Rozhodnutí plánu 2, bod 6): odchozí schránka vsi se doručí do
 // schránek cílových vsí právě jednou a výprava po termínu se podívá na hostitele – výsledek
@@ -219,7 +220,8 @@ describe('deliverVillageMail – pošta mezi vsemi', () => {
       s.extinctDay = s.lastDay;
     });
     await w.load(w.h, R + 1);
-    expect(w.state(w.h).outbox).toHaveLength(1);
+    // příjezd a nohy do registru cest (plán 2026-12-05-travel-tempo – Úloha 5)
+    expect(w.state(w.h).outbox!.map((m) => m.body.kind)).toEqual(['market-arrive', 'travel-leg']);
     // příjezd už hostitel použil – výprava se vrátí s tím, co drží, ne se vším
     expect(await deliverVillageMail(w.deps, w.h)).toBe(1);
     await w.load(w.h, R + 2);
@@ -1993,4 +1995,43 @@ describe('výprava do vsi na cestě (markets.md – Rozhodnutí plánu 3, bod 1)
     expect(returnedOf(w.state(w.h))).toHaveLength(1);
     expect(await coinsOfWorld(w)).toBe(0);
   }, 20_000);
+});
+
+describe('registr cest (plán 2026-12-05-travel-tempo – Úloha 5)', () => {
+  it('travel-leg jde do registru, ne do schránky', async () => {
+    const w = await marketWorld();
+    const travel = new InMemoryTravel();
+    const trip = await w.depart(ORDER);
+    expect(await deliverVillageMail({ ...w.deps, travel }, w.h)).toBe(1);
+    expect(w.state(w.h).outbox).toBeUndefined();
+    // H na (0, 0), M na (1, 0): tam H → M, zpět M → H
+    const there = travel.legs.get(`${trip.key}:there`)!;
+    const back = travel.legs.get(`${trip.key}:back`)!;
+    expect(travel.legs.size).toBe(2);
+    expect(there).toMatchObject({ kind: 'market', homeVillageId: w.h });
+    expect(there.maps.map((m) => m.cell)).toEqual([
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+    ]);
+    expect(there.maps[0]!.enter).toBe((D + 1) * 1000);
+    expect(back.maps.map((m) => m.cell.x)).toEqual([1, 0]);
+    expect(back.maps.at(-1)!.exit).toBe(trip.returnDay * 1000);
+    // do schránky M jde jen příjezd
+    const events = await w.villages.inbox.pending(w.m, -1, TOTAL_GAME_DAYS);
+    expect(events.map((e) => e.body.kind)).toEqual(['market-arrive']);
+  });
+
+  it('bez registru i k zaniklému sídlu se travel-leg ze schránky zahodí', async () => {
+    const plain = await marketWorld();
+    await plain.depart(ORDER);
+    expect(await deliverVillageMail(plain.deps, plain.h)).toBe(1);
+    expect(plain.state(plain.h).outbox).toBeUndefined();
+    const w = await marketWorld();
+    const travel = new InMemoryTravel();
+    await w.depart(ORDER);
+    await w.settlements.archive(w.villages.records.get(w.m)!.settlementId);
+    await deliverVillageMail({ ...w.deps, travel }, w.h);
+    expect(w.state(w.h).outbox).toBeUndefined();
+    expect(travel.legs.size).toBe(0);
+  });
 });

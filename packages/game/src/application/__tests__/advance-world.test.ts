@@ -594,7 +594,8 @@ describe('pošta mezi vsemi ve workeru (village-mail.ts; markets.md – Rozhodnu
     );
     expect(step).toMatchObject({ outcome: 'busy', villages: 0 });
     expect(tries).toBe(2);
-    expect(w.state(w.h).outbox).toHaveLength(1);
+    // příjezd a nohy do registru cest (plán 2026-12-05-travel-tempo – Úloha 5) – nedoručené
+    expect(w.state(w.h).outbox).toHaveLength(2);
   });
 
   it.each([1, WORLD_STEP_DAYS])('kola workeru po %i dnech = ruční postup', async (stepDays) => {

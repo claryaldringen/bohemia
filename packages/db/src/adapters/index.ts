@@ -40,6 +40,7 @@ export { createKnowledgeRepository } from './knowledge-repository';
 export { createTrailExitSource } from './trail-exits';
 export { createStewardGuardVillages } from './steward-guard-villages';
 export { createCaravanRepository } from './caravan-repository';
+export { createTravelRepository } from './travel-repository';
 export { CAMPAIGN_LOCK_NAMESPACE, createCampaignLock } from './campaign-lock';
 export { listenChanges, type ChangeHandlers, type ChangeListener } from './change-listener';
 export { createWorldReportRepository } from './world-report-repository';

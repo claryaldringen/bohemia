@@ -4,6 +4,7 @@
 
 import type { RiverPath } from '../../world/skeleton/river-path';
 import type { RouteFord } from '../../world/route-floods';
+import type { TravelLegPlan } from '../../world/travel-legs';
 import type { RoutePatrols } from '../../war/patrol-route';
 import type { PlagueNews } from './types-contagion';
 import type { Craft } from './types-crafts';
@@ -543,7 +544,14 @@ export type MarketMailBody =
    * trh či zásilka `key` z odchozí schránky (`payRouteTolls` – patrols.md, Rozhodnutí plánu 7) –
    * `coins` mincí přibude vsi a mýtu roku.
    */
-  | { kind: 'toll-paid'; key: string; coins: number };
+  | { kind: 'toll-paid'; key: string; coins: number }
+  /**
+   * Nohy cesty po zemi do registru cest (`plans` – travel.md, Pravidla 4 Scéna; plán
+   * 2026-12-05-travel-tempo, Úloha 5): v odchozí schránce na cílovou ves (`day` = den odjezdu,
+   * `ref` `<klíč cesty>:travel`); pošta je zapíše do registru (`recordTravelLegs`) a do schránky
+   * cílové vsi nejde.
+   */
+  | { kind: 'travel-leg'; plans: TravelLegPlan[] };
 
 /**
  * Zpráva v odchozí schránce vsi (`VillageState.outbox`) – do schránky vsi `villageId` na den `day`
