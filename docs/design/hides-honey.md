@@ -135,3 +135,20 @@ jsou to kalorie jako každé jiné.“
 
 1. Má mít nedostatek kůží a kožešin následky (zima, štěstí)? Návrh: zatím ne.
 2. Dávky vazalů v novém zboží – kdy?
+
+## Spotřeba vosku – svíčky (Martin 6. 12. 2026)
+
+Martin 6. 12. 2026: „Vosk se bude používat na svíčky do kostela a pro nobilitu. Dokážeš nějak navrhnout spotřebu?“ a
+k návrhu níž „K tomu vosku ano - takhle to sedí. Na západ od Čech bylo v ranném středověku také výrzaně víc kostelů,
+takže i větší spotřeba vosku“.
+
+- **Kostel s knězem** spotřebuje **2 kg vosku ročně** (svíce na oltáři při mši, velikonoční svíce), **bazilika 4 kg**
+  (návrh Clauda – hrubý odhad, tvrdá čísla pro raný středověk chybějí).
+- **Šlechta** (dvorec vojvody) **1 kg ročně**, víc v zimě (dlouhé večery); vesničané svítí lojem a loučemi (návrh
+  Clauda).
+- **Pořadí při nedostatku:** napřed kostel, pak šlechta (jako víno – přijímání první).
+- **Chybí-li vosk**, ukáže se to jako u vína na přijímání (číslo zásoby červeně); jiný trest ne (návrh Clauda).
+- **Bilance:** ves s 10 obydlími nasbírá ≈ 4 kg vosku ročně – s kostelem a dvorcem ho skoro celý spotřebuje, ves bez
+  kostela prodá většinu. Vosk je vzácnější a dražší; kupci ho vykupují i proto, že za hranicí světa (na západ od Čech)
+  bylo kostelů víc (Martin).
+- Vlastní potřeba vosku jde do poptávky ceny dne (markets.md – Kupecká karavana, bod 6).
