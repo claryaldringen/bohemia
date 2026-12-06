@@ -3,7 +3,8 @@
 // ≈ 260 m, ať je celá v záběru – jejím koncem je „kraj mapy“); karavana jde tam se zbožím
 // a s rodinou, která se stěhuje k sousedovi, za koncem stezky zmizí a vrátí se se zbožím a dvěma
 // lidmi od souseda (muž a žena). Bez vozu nesou zboží nosiči, s vozem jede náklad na čtyřkoláku
-// a vedle jdou jen dva lidé (honák u spřežení a pomocník). Celá výprava trvá „den“ ukázky (90 s).
+// a vedle jdou jen dva lidé (honák u spřežení a pomocník). Celá výprava trvá „den“ ukázky (90 s)
+// – okna cesty jako ze serveru (`SceneExpedition.out`, `back`).
 import { surfaceAt, tileCenterWorld, tileOfWorldPoint, type Landscape } from '@bohemia/game';
 import type {
   SceneCart,
@@ -85,10 +86,10 @@ export function demoCaravan(l: Landscape, cart: boolean, startMs: number): Carav
     ],
     carriesOut: true,
     carriesBack: true,
-    progress: 0,
-    rate: 1,
-    day: 0,
-    onMap: 0.8,
+    // „den“ ukázky: tam 0,45 dne, za krajem mapy 0,1 dne, zpátky 0,45 dne – ≈ 6 m/s jako pochod
+    // výprav po upravené cestě (travel.md – Pravidla 4)
+    out: { fromMilli: 0, toMilli: 450 },
+    back: { fromMilli: 550, toMilli: 1000 },
   };
   const first = points[0]!;
   const second = points[1]!;

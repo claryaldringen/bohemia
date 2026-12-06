@@ -1,9 +1,10 @@
 // Činnosti, které ve scéně ještě běží, i když je data dalšího dne už nemají (villagers.md –
 // Činnosti od začátku do konce; Martin 31. 10. 2026: „Ve vykreslování by lidé měli dělat své
 // činnosti od začátku do konce, bez ohledu na to, že např. cesta pro vodu trvá třeba několik dní.
-// Z hlediska hry by se to počítalo jako teď“). Karavana a výcviková jízda rodiny jdou ve skutečném
-// čase přirozenou chůzí a trvají mnohem déle než v jádru – výprava se v jádru vrátí za pár herních
-// dní. Data vsi je pak už nemají, scéna je ale dohraje (návrh Clauda): pamatuje si každou viděnou
+// Z hlediska hry by se to počítalo jako teď“). Karavana jde ve skutečném čase v oknech z výpočtu
+// cesty (caravan.ts) a jádro ji ukončí na začátku dne návratu – poslední člen dojde a chvíli stojí
+// v hloučku až potom; výcviková jízda rodiny trvá déle než v jádru. Data vsi je pak už nemají,
+// scéna je ale dohraje (návrh Clauda): pamatuje si každou viděnou
 // karavanu (i s vozy, jak jely) a běžící jízdu do jejich konce ve skutečném čase. Prohlížeč, který
 // ves otevře později, karavanu vrácenou v jádru už nevidí – jen ty, které jádro ještě má. Lov vsi
 // jde s výpravou (hunt-scene.ts) – paměť ho nedrží.
@@ -12,9 +13,11 @@ import { LIVESTOCK_EPOCH_MS } from './livestock-motion';
 import { cycleIndex, LORD_CYCLE, LORD_CYCLE_S } from './lord-day';
 import {
   CARAVAN_LINGER_S,
+  caravanKey,
   caravanPlan,
   caravanPoints,
-  caravanTimeline,
+  expeditionStartDay,
+  expeditionTimelineIn,
   type DayWindow,
 } from './caravan';
 import { route } from './villager-motion';
@@ -86,11 +89,6 @@ export function withoutArriving(
   return out;
 }
 
-/** Klíč karavany – výprava a den, kdy běžící cesta začala (víc jízd = víc karavan). */
-export function caravanKey(e: Pick<SceneExpedition, 'id' | 'startDay' | 'day'>): string {
-  return `${e.id}:${e.startDay ?? e.day}`;
-}
-
 /** Konec karavany ve skutečném čase (ms) – po návratu a chvíli v hloučku; bez stezky či okna null. */
 export function caravanEndMs(
   e: SceneExpedition,
@@ -102,7 +100,7 @@ export function caravanEndMs(
   const L = route(points.map((p) => [p.x, p.z] as const)).length;
   const plan = caravanPlan(e);
   const columns = { out: plan.out.length, back: plan.back.length };
-  return caravanTimeline(e, window, L, columns).endMs + CARAVAN_LINGER_S * 1000;
+  return expeditionTimelineIn(e, window, L, columns).endMs + CARAVAN_LINGER_S * 1000;
 }
 
 /** Paměť běžících činností scény – jedna na ves (landscape-scene.ts). */
@@ -128,7 +126,7 @@ export class ActivityMemory {
     const keys = new Set(incoming.map(caravanKey));
     const known = new Set((village.labor?.persons ?? []).map((p) => p.id));
     for (const e of incoming) {
-      const endMs = caravanEndMs(e, village.trails, dayWindow(e.startDay ?? e.day));
+      const endMs = caravanEndMs(e, village.trails, dayWindow(expeditionStartDay(e)));
       if (endMs === null) continue;
       const carts = (village.carts ?? []).filter((c) => e.carts.includes(c.id));
       this.caravans.set(caravanKey(e), { expedition: e, carts, endMs, known });

@@ -27,7 +27,6 @@ import {
   stanceOf,
   villageManor,
   type DefenseStance,
-  type TradeExpedition,
   type VillageState,
 } from '@bohemia/game';
 import {
@@ -203,18 +202,6 @@ export function manorFamily(state: VillageState, day: number): ManorMember[] {
       horse: p.horse === true,
     }))
     .sort((a, b) => b.age - a.age || a.id - b.id);
-}
-
-/**
- * Kolik člověkodní výprava dostala posledního dne (podíl `trade` u její stezky v rozdělení práce
- * dne); výprava vyslaná až po dni (dnes) nebo bez rozdělení práce null.
- */
-export function expeditionToday(state: VillageState, e: TradeExpedition): number | null {
-  const labor = state.labor;
-  if (!labor || labor.day !== state.lastDay || e.startedDay >= labor.day) return null;
-  return labor.shares
-    .filter((s) => s.activity === 'trade' && s.target.kind === 'trail' && s.target.id === e.trailId)
-    .reduce((sum, s) => sum + s.manDays, 0);
 }
 
 /** Lov a psi pro pohled na dvorec (`VillageManor.hunt`). */

@@ -4,17 +4,17 @@
 // na voze a ušetří se člověkodny.“). Čisté funkce bez Babylonu: kde na zemské stezce karavana je
 // (jedna skupina, ne proud nosičů), kdo v ní jde tam a kdo zpátky a kde stojí každý člen.
 //
-// Časový rozvrh (návrh Clauda; villagers.md – Činnosti od začátku do konce, Martin 31. 10. 2026:
-// „Ve vykreslování by lidé měli dělat své činnosti od začátku do konce“): karavana vyrazí se
-// začátkem herního dne, kdy cesta začala (`SceneExpedition.startDay`), a jde ve skutečném čase
-// přirozenou chůzí – lidé běžnou chůzí, s vozy nebo dobytkem tempem volů (`caravanSpeed`), žádný
-// časosběr. Za krajem mapy je herní den u souseda, pak se vrací
-// stejným tempem. Jádro výpravu počítá dál po dnech a vrátí se dřív – scéna si běžící karavanu
-// pamatuje do jejího návratu (activity-memory.ts), naráz jich tak může jít víc.
+// Časový rozvrh (travel.md – Pravidla 4; Martin 5. 12. 2026: „2, stejné tempo a vidět je ve
+// scéně“): karavana jde po domovské mapě v oknech z výpočtu cesty (`SceneExpedition.out`, `back`
+// v tisícinách herního dne – ven od začátku dne odchodu, za krajem mapy v čase `homeMilli`,
+// zpátky `homeMilli` před dnem návratu) ve skutečném čase podle hodin vsi – tempem pochodu výprav,
+// jako karavany kupců (`expeditionTimeline`). Mezi okny je za krajem mapy. Jádro výpravu ukončí
+// na začátku dne návratu – scéna si běžící karavanu pamatuje do jejího návratu a chvíle v hloučku
+// (activity-memory.ts), naráz jich tak může jít víc.
 // Dobytek (trade.md – Dobytek ve třech druzích; Martin 20. 10. 2026: „s dobytkem by také mělo jít
 // obchodovat“) jde po svých za vozy po dvou vedle sebe – prodaný tam, koupený zpátky – a za ním
 // honák (nosič výpravy); kreslí ho stádo vsi (livestock.ts) podle týchž míst jako lidi.
-import type { SceneExpedition } from '../village-view';
+import type { ExpeditionWindow, SceneExpedition } from '../village-view';
 
 /**
  * Body cesty karavany: zemská stezka výpravy, nebo čára krajinou ke kraji mapy (nákup u souseda
@@ -163,25 +163,10 @@ export function caravanPlan(e: SceneExpedition): CaravanPlan {
   };
 }
 
-/**
- * Rychlost karavany (m/s): lidé běžnou chůzí (muž 1,0 m/s × měřítko postavy 1,2 – ženy jdou
- * s nimi o kus pomaleji, než by šly samy), s vozy nebo dobytkem tempem volů (CART_SPEED_M_S
- * v cart-layout.ts).
- */
-export const CARAVAN_SPEED_M_S = { walk: 1.2, oxen: 0.85 } as const;
 /** Po návratu stojí karavana chvíli v hloučku u začátku stezky, pak jdou lidé domů (s). */
 export const CARAVAN_LINGER_S = 20;
 
-/** Rychlost karavany – s vozy nebo dobytkem tempem volů, jinak chůzí. */
-export function caravanSpeed(e: Pick<SceneExpedition, 'carts' | 'cattle'>): number {
-  const herd = e.cattle;
-  const animals = herd
-    ? herd.out.cows + herd.out.oxen + herd.back.cows + herd.back.oxen > 0
-    : false;
-  return e.carts.length > 0 || animals ? CARAVAN_SPEED_M_S.oxen : CARAVAN_SPEED_M_S.walk;
-}
-
-/** Rozvrh karavany ve skutečném čase (ms) a rychlost (m/s). */
+/** Rozvrh karavany ve skutečném čase (ms) a rychlost čela tam a zpátky (m/s). */
 export interface CaravanTimeline {
   startMs: number;
   /** Poslední člen zástupu je za krajem mapy (u souseda na konci cesty). */
@@ -190,27 +175,69 @@ export interface CaravanTimeline {
   awayEndMs: number;
   /** Poslední člen došel na začátek stezky. */
   endMs: number;
-  speed: number;
+  speed: { out: number; back: number };
+}
+
+/** Herní den, kdy právě běžící cesta karavany začala – scéna bere okno toho dne z hodin vsi. */
+export function expeditionStartDay(e: { out: ExpeditionWindow }): number {
+  return Math.floor(e.out.fromMilli / 1000);
+}
+
+/** Klíč karavany – výprava a začátek běžící cesty (víc jízd = víc karavan). */
+export function caravanKey(e: Pick<SceneExpedition, 'id' | 'out'>): string {
+  return `${e.id}:${e.out.fromMilli}`;
 }
 
 /**
- * Rozvrh karavany z okna dne, kdy cesta začala (`window`), délky stezky `trailM` a zástupů: tam
- * celá stezka a zástup tempem `caravanSpeed`, herní den u souseda (`onMap` < 1 – den za krajem
- * mapy), zpátky totéž.
+ * Převod herního času (tisíciny dne) na skutečný (ms) z okna dne `day` – herní den má stálou
+ * délku (herní čas je čistá funkce skutečného – calendar.ts), dny před ním a po něm navazují.
  */
-export function caravanTimeline(
-  e: Pick<SceneExpedition, 'carts' | 'cattle' | 'onMap'>,
+export function milliDayClock(window: DayWindow, day: number): (milliDay: number) => number {
+  const dayMs = window.endMs - window.startMs;
+  return (milliDay) => window.startMs + ((milliDay - day * 1000) * dayMs) / 1000;
+}
+
+/**
+ * Rozvrh karavany v oknech cesty na domovské mapě (travel.md – Pravidla 4): čelo vyjde ze začátku
+ * stezky na začátku okna ven a poslední člen je za krajem mapy na jeho konci; zpátky se čelo
+ * objeví na kraji mapy na začátku okna domů a poslední člen dojde na začátek stezky na jeho konci.
+ * Rychlost každé cesty = (stezka `trailM` + zástup) ÷ délka okna; `msOf` – herní čas na skutečný
+ * s hodinami vsi (`milliDayClock`).
+ */
+export function expeditionTimeline(
+  e: Pick<SceneExpedition, 'out' | 'back'>,
+  msOf: (milliDay: number) => number,
+  trailM: number,
+  columns: { out: number; back: number },
+): CaravanTimeline {
+  const startMs = msOf(e.out.fromMilli);
+  // prázdné okno (nemělo by nastat) – cesta trvá aspoň milisekundu, karavana se nevrací dřív
+  const outEndMs = Math.max(startMs + 1, msOf(e.out.toMilli));
+  const awayEndMs = Math.max(outEndMs, msOf(e.back.fromMilli));
+  const endMs = Math.max(awayEndMs + 1, msOf(e.back.toMilli));
+  return {
+    startMs,
+    outEndMs,
+    awayEndMs,
+    endMs,
+    speed: {
+      out: ((trailM + columns.out) / (outEndMs - startMs)) * 1000,
+      back: ((trailM + columns.back) / (endMs - awayEndMs)) * 1000,
+    },
+  };
+}
+
+/**
+ * Rozvrh karavany z okna dne, kdy běžící cesta začala (`window` – okno `expeditionStartDay`),
+ * délky stezky a zástupů – `expeditionTimeline` s hodinami z toho okna.
+ */
+export function expeditionTimelineIn(
+  e: Pick<SceneExpedition, 'out' | 'back'>,
   window: DayWindow,
   trailM: number,
   columns: { out: number; back: number },
 ): CaravanTimeline {
-  const speed = caravanSpeed(e);
-  const startMs = window.startMs;
-  const outEndMs = startMs + ((trailM + columns.out) / speed) * 1000;
-  const awayMs = e.onMap < 1 ? Math.max(0, window.endMs - window.startMs) : 0;
-  const awayEndMs = outEndMs + awayMs;
-  const endMs = awayEndMs + ((trailM + columns.back) / speed) * 1000;
-  return { startMs, outEndMs, awayEndMs, endMs, speed };
+  return expeditionTimeline(e, milliDayClock(window, expeditionStartDay(e)), trailM, columns);
 }
 
 /** Úsek cesty karavany: tam po stezce, u souseda za krajem mapy, zpátky po stezce, doma. */
@@ -238,11 +265,12 @@ export function caravanHead(
 ): CaravanHead {
   if (nowMs < t.startMs) return { leg: 'out', head: 0, speed: 0 };
   if (nowMs < t.outEndMs) {
-    return { leg: 'out', head: ((nowMs - t.startMs) / 1000) * t.speed, speed: t.speed };
+    return { leg: 'out', head: ((nowMs - t.startMs) / 1000) * t.speed.out, speed: t.speed.out };
   }
   if (nowMs < t.awayEndMs) return { leg: 'away', head: trailM, speed: 0 };
   if (nowMs < t.endMs) {
-    return { leg: 'back', head: trailM - ((nowMs - t.awayEndMs) / 1000) * t.speed, speed: t.speed };
+    const head = trailM - ((nowMs - t.awayEndMs) / 1000) * t.speed.back;
+    return { leg: 'back', head, speed: t.speed.back };
   }
   if (nowMs < t.endMs + CARAVAN_LINGER_S * 1000) {
     return { leg: 'back', head: -columns.back, speed: 0 };

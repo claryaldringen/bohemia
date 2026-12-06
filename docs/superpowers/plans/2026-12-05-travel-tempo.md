@@ -591,7 +591,7 @@ export function travellersOnPlayerVillage(
   - `SceneExpedition.out: { fromMilli: number; toMilli: number }`, `SceneExpedition.back: { fromMilli: number; toMilli: number }` – okna na domovské mapě v tisícinách herního dne: ven od začátku dne odchodu po `homeMilli`, domů `homeMilli` před začátkem `returnDay` (zásilka: `startedDay + days`); bez `homeMilli` polovina `villageCrossingMilliDays(villageTravelFacts(state))`. `progress`, `rate`, `startDay`, `onMap` zmizí, nečte-li je nikdo jiný. Výprava člunem okna nemá (kreslí `sceneBoats`). Zbytky starých cest (nákup u souseda `purchase`, kování `iron`, obchod bez `kind`) – vyrábí-li je jádro ještě (`grep -rn "purchaseTravelers\|ironTrip" packages/game/src/domain`), dostanou okna týmž výpočtem ze svých dnů.
   - `expeditionTimeline(e: Pick<SceneExpedition, 'out' | 'back'>, msOf: (milliDay: number) => number, trailM: number, columns: { out: number; back: number }): CaravanTimeline` – rychlost každé cesty = (stezka + zástup) ÷ délka okna; `msOf` = převod herního času na skutečný s hodinami vsi (týž, ze kterého dnes vzniká `DayWindow`).
 
-- [ ] **Step 1: Napiš padající testy**
+- [x] **Step 1: Napiš padající testy**
 
 ```ts
 it('expeditionTimeline – čelo vyjde ze dvorce na začátku dne odchodu, za krajem je v čase homeMilli', () => {
@@ -616,9 +616,10 @@ it('stezka vylepšená během cesty – okno se nehne', () => {
 });
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** implementuj, volající přepni. **Step 4:** PASS, kontroly, `npm run test:e2e`.
-- [ ] **Step 5: Docs** – `docs/code/scene-village.md` (karavana vlastní výpravy – okna z výpočtu místo 1,2 / 0,85 m/s), `docs/design/markets.md` jen pokud popisuje scénu výpravy.
-- [ ] **Step 6: Commit** `feat(web): vlastní výprava ve scéně v čase výpočtu`.
+- [x] **Step 2:** → FAIL. **Step 3:** implementuj, volající přepni. **Step 4:** PASS, kontroly, `npm run test:e2e`.
+- [x] **Step 5: Docs** – `docs/code/scene-village.md` (karavana vlastní výpravy – okna z výpočtu místo 1,2 / 0,85 m/s), `docs/design/markets.md` jen pokud popisuje scénu výpravy.
+- [x] **Step 6: Commit** `feat(web): vlastní výprava ve scéně v čase výpočtu`.
+- Hotovo (návrh Clauda při provedení): `SceneExpedition.out` / `back` jsou `ExpeditionWindow { fromMilli, toMilli }`; `progress`, `rate`, `startDay`, `onMap` i `day` zmizely (nečetl je nikdo jiný), `caravanTimeline`, `caravanSpeed` a `CARAVAN_SPEED_M_S` také. `CaravanTimeline.speed` je `{ out, back }`. Volající nemají `msOf` – berou okno dne odchodu (`expeditionStartDay`) jako dřív a `expeditionTimelineIn(e, window, …)` z něj udělá `milliDayClock` (herní den má stálou délku – funguje i s pevným oknem ukázek a testů); klíč karavany `caravanKey` (id + `out.fromMilli`) přesunut z `activity-memory.ts` do `caravan.ts`. **Výprava člunem okna má** (týž výpočet) – karavana je prázdná (nosiči 0, bez vozů, dobytek do člunu nejde – boats.md 6), volající tak okna nemusí hlídat. Zbytky starých cest (obchod bez `kind`, nákup `purchase`, kování `iron` – jádro je už nevysílá) dostanou okna ze svých dní s polovinou dnešního přejezdu mapy, nejvýš polovinou cesty; běžící jízda se u hotové skupiny nepřehoupne za konec (`round` omezený). Ukázka `/dev/landscape` – Karavana: okna 0–0,45 a 0,55–1 dne ukázky. Testy plánu v `lib/__tests__/caravan-view.test.ts` (nový) a `scene/__tests__/caravan.test.ts`; `no-sprint.test.ts` – karavana výpravy už nejde chůzí 1,2 m/s, ale tempem z oken (klip chůze dál nejvýš 1,3 – test v `caravan.test.ts` s oknem ≈ 7 m/s). Docs: `scene-village.md` (nová sekce Vlastní výprava ve scéně – okna z výpočtu), `village-trade.md` (karavana), `trade.md` (Ve scéně – karavana, změna 6. 12.); markets.md scénu výpravy nepopisuje.
 
 ### Task 10: Cizí cesty ve scéně
 

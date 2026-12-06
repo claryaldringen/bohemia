@@ -89,6 +89,7 @@ import type { DraftPick, DraftSelection } from './draft-pick';
 import type { Project } from './villager-pick';
 import type { DraftCrews } from './villager-plan';
 import { buildingCartPlans, draftTeamsToday, villageCartPlans } from './village-carts';
+import { expeditionStartDay } from './caravan';
 import { penHerds, scenePenViews } from './village-pens';
 import { SACRED_SITE_KIND, sacredBuildingKey } from './sacred-layout';
 import { SacredRenderer } from './sacred-renderer';
@@ -653,7 +654,7 @@ export class VillageRenderer {
    */
   private updateCarts(village: SceneVillage): boolean {
     const pens = this.pens.builtPens();
-    // vozy výprav jedou v karavaně podle postupu výpravy v herním čase (caravan.ts)
+    // vozy výprav jedou v karavaně v oknech cesty z výpočtu (caravan.ts)
     const caravans = (village.expeditions ?? []).filter((e) => e.carts.length > 0);
     // rozdělané vozy u tesařů (fáze stavby – craft-yard-layout.ts)
     const building = buildingCartPlans(carpenterYardViews(village.dwellings));
@@ -662,7 +663,7 @@ export class VillageRenderer {
       building,
       pens.map((p) => [p.id, p.layout.square, p.layout.front, p.layout.side]),
       caravans,
-      caravans.map((e) => this.dayWindow(e.startDay ?? e.day)),
+      caravans.map((e) => this.dayWindow(expeditionStartDay(e))),
     ]);
     if (key === this.cartsKey) return false;
     this.cartsKey = key;

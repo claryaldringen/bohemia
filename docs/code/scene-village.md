@@ -1382,6 +1382,39 @@ Karavany kupců – svět) jde po zemské stezce přes mapu vsi, i když ve vsi 
   odjezdu posledního); při omezeném pohybu stojí.
 - **Testy:** `scene/__tests__/merchant-caravans.test.ts`.
 
+## Vlastní výprava ve scéně – okna z výpočtu
+
+travel.md – Pravidla 4 (Martin 5. 12. 2026: „2, stejné tempo a vidět je ve scéně“); plán
+2026-12-05-travel-tempo – Úloha 9. Karavana výpravy vsi (výprava na trh, zásilka, zbytky starých
+cest – [village-trade.md](village-trade.md) – karavana) jde po domovské mapě v čase, který sedí
+s dny cesty v jádru – místo dřívější chůze 1,2 m/s (s vozy a dobytkem 0,85 m/s) a dne za krajem
+mapy.
+
+- **Okna** (`lib/caravan-view.ts`, `homeWindows`): `SceneExpedition.out` a `back` jsou
+  `ExpeditionWindow { fromMilli, toMilli }` v tisícinách herního dne – ven od začátku dne odchodu
+  (`startedDay`) po čas na domovské mapě, domů týž čas před začátkem dne návratu (výprava na trh
+  `market.returnDay`, ostatní `startedDay + days`, jízdy vozu po `days ÷ trips`). Čas na mapě je
+  `TradeExpedition.homeMilli` uložený při odjezdu (stezka vylepšená během cesty okno nehne);
+  výprava uložená dřív a zbytky starých cest (nákup u souseda, kování – jádro je už nevysílá)
+  polovina dnešního přejezdu mapy vsi `villageCrossingMilliDays(villageTravelFacts(state))`
+  (`homeMilliOf`), nejvýš polovina cesty. Výprava člunem má okna také, karavana je ale prázdná
+  (čluny kreslí `sceneBoats`). Pole `progress`, `rate`, `day`, `startDay` a `onMap` zmizela.
+- **Rozvrh** (`scene/caravan.ts`): `expeditionTimeline(e, msOf, trailM, columns)` – čelo vyjde ze
+  začátku stezky na začátku okna ven, poslední člen je za krajem mapy na jeho konci; zpátky se čelo
+  objeví na kraji na začátku okna domů a poslední člen dojde na konci. Rychlost každé cesty
+  (`CaravanTimeline.speed.out` / `back`) = (stezka + zástup) ÷ délka okna – tempo pochodu výprav
+  (po vyšlapané stezce ≈ 5 m/s), bez ohledu na vozy a dobytek. `msOf` = `milliDayClock(window,
+day)` – herní čas na skutečný z okna dne odchodu (`expeditionStartDay`; herní den má stálou
+  délku); volající (`caravanFigures`, `caravanCartPlan`, `caravanAnimalPose`, `caravanEndMs`) berou
+  `expeditionTimelineIn(e, window, …)`. Klip chůze postav dál nejvýš `MAX_CLIP_PACE` (1,3 –
+  villager-plan-events.ts), kola a nohy volů podle rychlosti čela.
+- **Klíč karavany** `caravanKey` = id výpravy a `out.fromMilli` (postavy, dobytek, paměť
+  `ActivityMemory`) – další jízda vozu je další karavana.
+- Ukázka `/dev/landscape` – **Karavana** (`dev-caravan.ts`): okna 0–0,45 a 0,55–1 „dne“ ukázky.
+- **Testy:** `lib/__tests__/caravan-view.test.ts` (okna výpravy na trh a zásilky, bez `homeMilli`,
+  vylepšená stezka, člun), `scene/__tests__/caravan.test.ts` (`expeditionTimeline`, postavy, vůz,
+  dobytek), `no-sprint.test.ts`.
+
 ## Závora hlídky ve scéně (patrols.md – Co hráč vidí; plán 2026-12-05-patrols – Úloha 9)
 
 Hlídka stojí ve scéně jako hlouček výpravy; u každého blokovaného směru má závoru – dva kůly

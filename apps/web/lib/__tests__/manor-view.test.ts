@@ -75,7 +75,7 @@ function village(): VillageState {
 }
 
 describe('výprava pro karavanu ve scéně (trade.md – Ve scéně)', () => {
-  it('kdo jde tam a zpátky, postup a dnešní tempo', () => {
+  it('kdo jde tam a zpátky a okna cesty na domovské mapě', () => {
     const s = village();
     s.lastDay = DAY;
     s.trade!.expeditions = [
@@ -111,10 +111,11 @@ describe('výprava pro karavanu ve scéně (trade.md – Ve scéně)', () => {
       porters: 6,
       carriesOut: true,
       carriesBack: false,
-      progress: 0.4,
-      rate: 0.1,
-      onMap: 0.8,
     });
+    // výprava uložená dřív (bez homeMilli) – okna z dnešní stezky, nejvýš polovina cesty
+    expect(e!.out.fromMilli).toBe((DAY - 2) * 1000);
+    expect(e!.back.toMilli).toBe((DAY + 3) * 1000);
+    expect(e!.out.toMilli).toBeLessThanOrEqual(e!.back.fromMilli);
     expect(e!.leaving).toEqual([{ sex: 'male', age: 20 }]);
     // rodina se třemi lidmi a svobodná žena – pohlaví a věk jako při příchodu (newcomerProfiles)
     expect(e!.coming).toHaveLength(4);
@@ -122,9 +123,9 @@ describe('výprava pro karavanu ve scéně (trade.md – Ve scéně)', () => {
     expect(e!.coming[3]!.sex).toBe('female');
     // výprava ze starší vsi jde k dřívějšímu sousedovi – jméno jako dřív (legacyNeighbourName)
     expect(e!.trip).toEqual({ kind: 'trade', to: legacyNeighbourName(s.seed, 'S') });
-    // výprava dnes nepostoupila – stojí
+    // okna jdou podle kalendáře, ne podle práce dne
     s.labor = { day: DAY, shares: [] };
-    expect(sceneExpeditions(s)[0]!.rate).toBe(0);
+    expect(sceneExpeditions(s)[0]!.out).toEqual(e!.out);
   });
 });
 
@@ -209,20 +210,14 @@ describe('výprava na trh ve scéně (markets.md – Rozhodnutí plánu 2, bod 2
     expect(sceneExpeditions(s)[0]!.carriesOut).toBe(true);
   });
 
-  it('ve dnech pobytu stojí – tempo 0 a stejný postup; jinak jde podle kalendáře', () => {
+  it('okna podle kalendáře – ven od začátku DAY, domů před DAY + 5, každý den cesty stejná', () => {
     const at = (day: number) => sceneExpeditions(withMarketTrip(day))[0]!;
     // cesta tam DAY, pobyt DAY + 1 … DAY + 3, cesta zpět DAY + 4, doma DAY + 5
-    expect(at(DAY)).toMatchObject({ progress: 1, startDay: DAY });
-    expect(at(DAY).rate).toBeGreaterThan(0);
-    const first = at(DAY + 1);
-    const middle = at(DAY + 2);
-    expect(first.rate).toBe(0);
-    expect(middle.rate).toBe(0);
-    expect(middle.progress).toBe(first.progress);
-    expect(at(DAY + 3).rate).toBe(0);
-    const back = at(DAY + 4);
-    expect(back.rate).toBeGreaterThan(0);
-    expect(back.startDay).toBe(DAY + 4);
+    expect(at(DAY).out.fromMilli).toBe(DAY * 1000);
+    expect(at(DAY).back.toMilli).toBe((DAY + 5) * 1000);
+    for (const day of [DAY + 1, DAY + 2, DAY + 4]) {
+      expect([at(day).out, at(day).back]).toEqual([at(DAY).out, at(DAY).back]);
+    }
   });
 });
 

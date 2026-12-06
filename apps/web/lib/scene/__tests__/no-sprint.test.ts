@@ -1,14 +1,16 @@
 // Lidé ve scéně nesprintují (villagers.md – Činnosti od začátku do konce; Martin 1. 11. 2026:
 // „Občas ve hře vidím nějakého vesničana, jak brutálně sprintuje“): kování, trasa k lesu
-// (`huntRoute`), karavany, výcviková jízda a svoz úrody jdou přirozenou chůzí – rychlost nejvýš ≈ 1,3× chůze a klip chůze nejvýš ≈ 1,3× –
-// ve skutečném čase přes tolik herních dní, kolik trvají.
+// (`huntRoute`), výcviková jízda a svoz úrody jdou přirozenou chůzí – rychlost nejvýš ≈ 1,3× chůze
+// a klip chůze nejvýš ≈ 1,3× – ve skutečném čase přes tolik herních dní, kolik trvají. Karavana
+// výpravy jde tempem pochodu výprav v oknech z výpočtu cesty (travel.md – Pravidla 4; Martin
+// 5. 12. 2026: „2, stejné tempo a vidět je ve scéně“), klip chůze i tak nejvýš ≈ 1,3× (caravan.test.ts).
 import { describe, expect, it } from 'vitest';
 import type { SceneExpedition, SceneLord, SceneVillage } from '../../village-view';
 import { LIVESTOCK_EPOCH_MS } from '../livestock-motion';
 import { LORD_CYCLE, LORD_CYCLE_S } from '../lord-day';
 import { ActivityMemory, caravanEndMs } from '../activity-memory';
 import { CART_SPEED_M_S, shuttleAt, shuttleRoute } from '../cart-layout';
-import { caravanHead, caravanSpeed, caravanTimeline } from '../caravan';
+import { caravanHead, expeditionTimelineIn } from '../caravan';
 import { HUNT_PACE, huntRoute } from '../rider-route';
 import { shoeingSchedule } from '../shoeing-plan';
 import { walkSpeed } from '../villager-motion';
@@ -48,22 +50,19 @@ describe('lidé ve scéně nesprintují', () => {
     }
   });
 
-  it('karavana jde chůzí, s vozem nebo dobytkem tempem volů', () => {
-    const walk = walkSpeed('man', 'walk', 1.2);
-    const people = { carts: [], onMap: 0.75 };
-    const oxen = { carts: [7], onMap: 0.75 };
-    expect(caravanSpeed(people) / walk).toBeLessThanOrEqual(BRISK);
-    expect(caravanSpeed(oxen)).toBeLessThanOrEqual(CART_SPEED_M_S);
+  it('karavana výpravy jde v oknech z výpočtu cesty – čas nezávisí na délce stezky ve scéně', () => {
+    const e = expedition();
     for (const m of LENGTHS) {
       const columns = { out: 6, back: 6 };
-      const t = caravanTimeline(people, window(0), m, columns);
+      const t = expeditionTimelineIn(e, window(10), m, columns);
       const head = caravanHead(t, t.startMs + 10_000, m, columns);
-      expect(head.speed / walk, `${m} m`).toBeLessThanOrEqual(BRISK);
-      // tam, den u souseda, zpátky
-      expect((t.outEndMs - t.startMs) / 1000).toBeCloseTo((m + 6) / caravanSpeed(people), 6);
-      expect(t.awayEndMs - t.outEndMs).toBe(DAY_MS);
+      expect(head.speed, `${m} m`).toBeCloseTo(((m + 6) / (1.5 * DAY_MS)) * 1000, 9);
+      // tam, za krajem mapy, zpátky – hranice z oken
+      expect(t.outEndMs - t.startMs).toBe(1.5 * DAY_MS);
+      expect(t.awayEndMs).toBe(window(12).startMs + DAY_MS / 2);
       expect(caravanHead(t, (t.outEndMs + t.awayEndMs) / 2, m, columns).leg).toBe('away');
       expect(caravanHead(t, t.endMs - 1000, m, columns).leg).toBe('back');
+      expect(t.endMs).toBe(window(14).startMs);
       expect(caravanHead(t, t.endMs + 3_600_000, m, columns).leg).toBe('done');
     }
   });
@@ -107,11 +106,9 @@ function expedition(over: Partial<SceneExpedition> = {}): SceneExpedition {
     coming: [],
     carriesOut: true,
     carriesBack: true,
-    progress: 0,
-    rate: 0.25,
-    day: 10,
-    startDay: 10,
-    onMap: 0.75,
+    // ven 10,0–11,5, za krajem mapy, domů 12,5–14,0 – v jádru doma od dne 14
+    out: { fromMilli: 10_000, toMilli: 11_500 },
+    back: { fromMilli: 12_500, toMilli: 14_000 },
     ...over,
   };
 }
@@ -125,7 +122,7 @@ describe('scéna dohraje karavanu a výcvikovou jízdu, které data už nemají 
     const e = expedition();
     const seen = memory.apply(village({ expeditions: [e] }), window(10).startMs, window);
     expect(seen.expeditions).toHaveLength(1);
-    // o čtyři herní dny později výprava v jádru skončila – karavana ještě jde (600 m tam a zpět)
+    // o čtyři herní dny později výprava v jádru skončila – karavana ještě stojí v hloučku
     const later = memory.apply(village({}), window(14).startMs, window);
     expect(later.expeditions?.map((x) => x.id)).toEqual([9]);
     const end = caravanEndMs(e, [TRAIL], window(10))!;
@@ -191,9 +188,12 @@ describe('scéna dohraje karavanu a výcvikovou jízdu, které data už nemají 
   it('další jízda téže výpravy je další karavana – naráz jdou obě', () => {
     const memory = new ActivityMemory();
     memory.apply(village({ expeditions: [expedition()] }), window(10).startMs, window);
-    const next = expedition({ startDay: 14, day: 14 });
+    const next = expedition({
+      out: { fromMilli: 14_000, toMilli: 15_500 },
+      back: { fromMilli: 16_500, toMilli: 18_000 },
+    });
     const both = memory.apply(village({ expeditions: [next] }), window(14).startMs, window);
-    expect(both.expeditions?.map((x) => x.startDay)).toEqual([10, 14]);
+    expect(both.expeditions?.map((x) => x.out.fromMilli)).toEqual([10_000, 14_000]);
   });
 });
 

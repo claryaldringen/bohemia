@@ -1,11 +1,10 @@
 // Výpravy k sousedům pro karavanu ve scéně (docs/design/trade.md – Ve scéně): z výprav na cestě
 // ve stavu vsi kdo jde tam a zpátky (nosiči, vozy, lidé, kteří se stěhují – pohlaví a věk z jádra)
-// a postup výpravy s dnešním tempem – scéna (scene/caravan.ts) z toho rozestaví karavanu po
-// zemské stezce. Čistý modul na serveru.
+// a okna cesty na domovské mapě v herním čase (travel.md – Pravidla 4) – scéna (scene/caravan.ts)
+// z toho rozestaví karavanu po zemské stezce. Čistý modul na serveru.
 import {
   CARTS,
   CART_IRON,
-  TRADE,
   ageYears,
   isCattleGood,
   COIN_GOOD,
@@ -16,6 +15,8 @@ import {
   purchaseRoute,
   newcomerProfiles,
   purchaseLine,
+  villageCrossingMilliDays,
+  villageTravelFacts,
   type CraftPurchase,
   type Dwelling,
   type IronTrip,
@@ -24,8 +25,35 @@ import {
   type TradeGoods,
   type VillageState,
 } from '@bohemia/game';
-import { expeditionToday } from './manor-view';
 import type { SceneExpedition } from './village-view';
+
+const MILLI = 1000;
+
+/**
+ * Okna cesty na domovské mapě (travel.md – Pravidla 4; plán tempa cest – Úloha 9): ven od začátku
+ * dne odchodu `fromDay` po čas na domovské mapě `home` (tisíciny dne), domů `home` před začátkem
+ * dne návratu `toDay`. Čas na mapě nejvýš polovina cesty (zbytky starých cest kratších než přejezd
+ * mapy – nevrací se dřív, než odešly), nejméně tisícina.
+ */
+function homeWindows(
+  fromDay: number,
+  toDay: number,
+  home: number,
+): Pick<SceneExpedition, 'out' | 'back'> {
+  const from = fromDay * MILLI;
+  const to = Math.max(fromDay + 1, toDay) * MILLI;
+  const h = Math.max(1, Math.min(Math.round(home), Math.floor((to - from) / 2)));
+  return { out: { fromMilli: from, toMilli: from + h }, back: { fromMilli: to - h, toMilli: to } };
+}
+
+/**
+ * Čas na domovské mapě jedním směrem (tisíciny dne): uložený při odjezdu (`homeMilli` – stezka
+ * vylepšená během cesty okno nehne); výprava uložená dřív a zbytky starých cest polovina dnešního
+ * přejezdu mapy vsi – týž výpočet jako první úsek cesty (`travelStages`).
+ */
+function homeMilliOf(state: VillageState, e?: Pick<TradeExpedition, 'homeMilli'>): number {
+  return e?.homeMilli ?? Math.round(villageCrossingMilliDays(villageTravelFacts(state)) / 2);
+}
 
 /**
  * Výprava plující člunem (boats.md – Vozí všechno, co vůz): lidé jedou na člunu, který kreslí
@@ -80,32 +108,15 @@ export function sceneExpeditions(state: VillageState): SceneExpedition[] {
 }
 
 /**
- * Výprava na trh jako karavana (markets.md – Rozhodnutí plánu 2, bod 2; Martin 22. 11. 2026: „ráno
- * se vyrazí a večer vrátí“): jako zásilka ke kraji mapy ve směru prvního kroku cesty, tam s `give`,
- * zpátky nosiči. Postup jde podle kalendáře, ne z `done` a `cost` – termín je pevný: cesta tam od
- * `startedDay` (`travelDays` dní, aspoň den), ve dnech pobytu karavana stojí za krajem mapy (tempo
- * 0), cesta zpět od `arriveDay` + pobyt do `returnDay`. Postup platí pro právě běžící cestu.
+ * Výprava na trh jako karavana (markets.md – Rozhodnutí plánu 2, bod 2; travel.md – Pravidla 4):
+ * jako zásilka ke kraji mapy ve směru prvního kroku cesty, tam s `give`, zpátky nosiči. Termín je
+ * pevný: na domovské mapě ven od začátku `startedDay` po `homeMilli`, domů `homeMilli` před
+ * začátkem `returnDay` – mezi tím je výprava za krajem mapy.
  */
 function marketCaravan(
   state: VillageState,
   e: TradeExpedition & { market: MarketTrip },
 ): SceneExpedition {
-  const day = state.lastDay;
-  const { arriveDay, stayDays, travelDays } = e.market;
-  const stayEnd = arriveDay + stayDays;
-  const leg = Math.max(1, travelDays);
-  const round = (n: number): number => Math.round(n * 1e4) / 1e4;
-  let startDay = e.startedDay;
-  let progress = 1;
-  let rate = 0;
-  if (day < arriveDay) {
-    progress = Math.min(1, (day - e.startedDay + 1) / leg);
-    rate = 1 / leg;
-  } else if (day >= stayEnd) {
-    startDay = stayEnd;
-    progress = Math.min(1, (day - stayEnd + 1) / leg);
-    rate = day < e.market.returnDay ? 1 / leg : 0;
-  }
   return {
     id: e.id,
     trailId: null,
@@ -121,11 +132,7 @@ function marketCaravan(
     ...(Object.keys(e.give).some(isCattleGood)
       ? { cattle: { out: herdOf(e.give), back: herdOf({}) } }
       : {}),
-    progress: round(progress),
-    rate: round(rate),
-    day,
-    startDay,
-    onMap: Math.max(0.2, (leg - TRADE.beyondEdgeDays) / leg),
+    ...homeWindows(e.startedDay, e.market.returnDay, homeMilliOf(state, e)),
     trip: { kind: 'trade', to: e.market.name },
   };
 }
@@ -135,16 +142,12 @@ function tradeCaravans(state: VillageState): SceneExpedition[] {
   const day = state.lastDay;
   return (state.trade?.expeditions ?? []).map((e) => {
     if (e.kind === 'market' && e.market) return marketCaravan(state, { ...e, market: e.market });
-    const today = expeditionToday(state, e);
-    // dnešní tempo – výprava vyslaná dnes vyrazí plným tempem
-    const perDay = today === null ? e.porters : today;
     const coming = newcomerProfiles(state.seed, String(e.id), e.getPeople ?? { families: [] });
-    // vozy jedou víckrát (wagons.md – Opakované jízdy vozu): postup a tempo platí pro právě
-    // běžící jízdu; lidé vyrazí první jízdou, noví lidé se vrací poslední
+    // vozy jedou víckrát (wagons.md – Opakované jízdy vozu): okna platí pro právě běžící jízdu;
+    // lidé vyrazí první jízdou, noví lidé se vrací poslední
     const trips = Math.max(1, e.trips ?? 1);
     const whole = e.cost > 0 ? Math.min(1, e.done / e.cost) : 1;
     const trip = Math.min(trips - 1, Math.floor(whole * trips));
-    const local = whole >= 1 ? 1 : whole * trips - trip;
     const tripDays = e.days / trips;
     // zásilka do vsi jiného hráče (vassalage.md – Doprava a cílová ves): bez stezky rovně ke kraji
     // mapy ve směru první mapy cesty, zpátky jdou nosiči bez nákladu; lidé a dobytek jen tam
@@ -168,12 +171,12 @@ function tradeCaravans(state: VillageState): SceneExpedition[] {
       ...(Object.keys({ ...e.give, ...e.get }).some(isCattleGood)
         ? { cattle: { out: herdOf(e.give), back: herdOf(e.get) } }
         : {}),
-      progress: Math.round(local * 1e4) / 1e4,
-      rate: e.cost > 0 ? Math.round(((perDay * trips) / e.cost) * 1e4) / 1e4 : 0,
-      day,
-      // začátek běžící jízdy – jízdy vozu jdou za sebou po dnech výpravy
-      startDay: e.startedDay + Math.round(trip * tripDays),
-      onMap: tripDays > 0 ? Math.max(0.2, (tripDays - TRADE.beyondEdgeDays) / tripDays) : 1,
+      // běžící jízda – jízdy vozu jdou za sebou po dnech výpravy; zásilka je doma za `days`
+      ...homeWindows(
+        e.startedDay + Math.round(trip * tripDays),
+        e.startedDay + Math.round((trip + 1) * tripDays),
+        homeMilliOf(state, e),
+      ),
       ...(shipment
         ? {}
         : { trip: { kind: 'trade', to: legacyNeighbourName(state.seed, e.direction) } }),
@@ -187,12 +190,13 @@ function tradeCaravans(state: VillageState): SceneExpedition[] {
  * vícekrát (`tripDays` < `days`), karavana jde každou cestu zvlášť – postup v právě běžící cestě,
  * den za den 1 ÷ dny cesty (lidé jdou každý den, nečekají na volné ruce). Jede-li nákup vozem
  * (crafts.md – Nákup u sousedů, Vozy), jedou vozy vsi a s každým honák a pomocník
- * (CARTS.tradeCrew, ve skupině `group`) – jako vozy výpravy.
+ * (CARTS.tradeCrew, ve skupině `group`) – jako vozy výpravy. Zbytek starší vsi (jádro nákup už
+ * nevysílá) – okna běžící cesty týmž výpočtem z jejích dní.
  */
 function purchaseCaravan(state: VillageState, p: CraftPurchase): SceneExpedition {
   const trip = Math.max(1, Math.min(p.days, p.tripDays ?? p.days));
-  const round = Math.floor(p.done / trip);
-  const progress = Math.min(1, (p.done - round * trip) / trip);
+  const round = Math.min(Math.floor(p.done / trip), Math.max(0, Math.ceil(p.days / trip) - 1));
+  const startDay = p.startedDay + round * trip;
   return {
     id: `purchase:${p.direction}:${p.startedDay}`,
     trailId: p.trailId,
@@ -204,11 +208,7 @@ function purchaseCaravan(state: VillageState, p: CraftPurchase): SceneExpedition
     coming: [],
     carriesOut: (p.pay.grainKg ?? 0) + (p.pay.legumesKg ?? 0) > 0,
     carriesBack: true,
-    progress: Math.round(progress * 1e4) / 1e4,
-    rate: p.done < p.days ? Math.round((1 / trip) * 1e4) / 1e4 : 0,
-    day: state.lastDay,
-    startDay: p.startedDay + round * trip,
-    onMap: Math.max(0.2, (trip - TRADE.beyondEdgeDays) / trip),
+    ...homeWindows(startDay, startDay + trip, homeMilliOf(state)),
     trip: { kind: 'purchase', to: legacyNeighbourName(state.seed, p.direction) },
   };
 }
@@ -219,8 +219,8 @@ function purchaseCaravan(state: VillageState, p: CraftPurchase): SceneExpedition
  * aby to obilí unesli“): s vozem jede po zemské stezce vůz se sedlákem (honák u spřežení) a tesař
  * nebo jeho syn vedle vozu; pěšky tesař nebo syn (pohlaví a věk z jádra) a nosiči s obilím tam
  * – zpátky jdou s kováním bez nákladu. Po stezce, nebo krajinou rovně ke kraji mapy (za krajem
- * zmizí). Jde-li skupina
- * víckrát, každou cestu zvlášť jako nákup u sousedů.
+ * zmizí). Jde-li skupina víckrát, každou cestu zvlášť jako nákup u sousedů. Zbytek starší vsi
+ * (jádro cestu pro kování už nevysílá) – okna běžící cesty týmž výpočtem z jejích dní.
  */
 function ironCaravan(state: VillageState, dwelling: Dwelling, trip: IronTrip): SceneExpedition {
   const traveller = state.people.find((p) => p.id === trip.personId);
@@ -231,8 +231,8 @@ function ironCaravan(state: VillageState, dwelling: Dwelling, trip: IronTrip): S
   const line = ironTripLine(dwelling, trip);
   const days = Math.max(1, trip.days);
   const leg = Math.max(1, Math.min(days, trip.tripDays ?? days));
-  const round = Math.floor(trip.done / leg);
-  const progress = Math.min(1, (trip.done - round * leg) / leg);
+  const round = Math.min(Math.floor(trip.done / leg), Math.max(0, Math.ceil(days / leg) - 1));
+  const startDay = trip.startedDay + round * leg;
   const byCart = trip.cartId !== undefined;
   return {
     id: `iron:${dwelling.id}:${trip.startedDay}`,
@@ -246,12 +246,7 @@ function ironCaravan(state: VillageState, dwelling: Dwelling, trip: IronTrip): S
     coming: byCart ? [] : [who],
     carriesOut: true,
     carriesBack: false,
-    progress: Math.round(progress * 1e4) / 1e4,
-    rate: trip.done < days ? Math.round((1 / leg) * 1e4) / 1e4 : 0,
-    day: state.lastDay,
-    startDay: trip.startedDay + round * leg,
-    // k sousedovi den za krajem mapy (jako nákup)
-    onMap: Math.max(0.2, (leg - TRADE.beyondEdgeDays) / leg),
+    ...homeWindows(startDay, startDay + leg, homeMilliOf(state)),
     trip: {
       kind: 'iron',
       to: trip.to.name,

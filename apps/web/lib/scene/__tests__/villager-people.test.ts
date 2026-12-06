@@ -383,10 +383,8 @@ describe('planVillagers s lidmi vsi – kdo je která postava', () => {
       coming: [{ sex: 'male', age: 15 }],
       carriesOut: true,
       carriesBack: false,
-      progress: 0.05,
-      rate: 0.1,
-      day: 1000,
-      onMap: 0.6,
+      out: { fromMilli: 1_000_000, toMilli: 1_002_000 },
+      back: { fromMilli: 1_004_000, toMilli: 1_006_000 },
       trip: { kind: 'iron', to: 'Olšany', travellerId: 404 },
     };
     const people = planAt({ ...village(), expeditions: [iron] });
@@ -419,10 +417,8 @@ describe('planVillagers s lidmi vsi – kdo je která postava', () => {
       coming: [],
       carriesOut: true,
       carriesBack: true,
-      progress: 0.05,
-      rate: 0.1,
-      day: 1000,
-      onMap: 0.6,
+      out: { fromMilli: 1_000_000, toMilli: 1_002_000 },
+      back: { fromMilli: 1_004_000, toMilli: 1_006_000 },
       trip: { kind: 'trade', to: 'Olšany' },
     };
     const caravan = planAt({ ...village(), expeditions: [trade] }).filter((p) =>

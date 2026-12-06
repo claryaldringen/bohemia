@@ -18,7 +18,13 @@ import {
   type CartPlan,
   type CartSpot,
 } from './cart-layout';
-import { caravanHead, caravanPlan, caravanTimeline, type DayWindow } from './caravan';
+import {
+  caravanHead,
+  caravanPlan,
+  expeditionStartDay,
+  expeditionTimelineIn,
+  type DayWindow,
+} from './caravan';
 import { carpenterCartSpot, type CraftYardView } from './craft-yard-layout';
 import type { PenLayout } from './pen-layout';
 import { route as walkRoute } from './villager-motion';
@@ -149,12 +155,7 @@ export function villageCartPlans(
         : undefined;
     const caravan =
       expedition && driving.has(cart.id)
-        ? caravanCartPlan(
-            village,
-            cart,
-            expedition,
-            dayWindow(expedition.startDay ?? expedition.day),
-          )
+        ? caravanCartPlan(village, cart, expedition, dayWindow(expeditionStartDay(expedition)))
         : null;
     if (caravan) {
       plans.push(caravan);
@@ -217,7 +218,7 @@ export function caravanCartPlan(
   const k = Math.max(0, e.carts.indexOf(cart.id));
   // ve skutečném čase od dne, kdy cesta začala (caravan.ts) – bez okna se nekreslí
   if (!window) return null;
-  const timeline = caravanTimeline(e, window, L, columns);
+  const timeline = expeditionTimelineIn(e, window, L, columns);
   return {
     id: cart.id,
     kind: cart.kind,

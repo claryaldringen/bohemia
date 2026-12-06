@@ -3,7 +3,8 @@ import { AGE, type Sex } from '@bohemia/game';
 import type { SceneExpedition, SceneVillage } from '../village-view';
 import {
   caravanHead,
-  caravanTimeline,
+  caravanKey,
+  expeditionTimelineIn,
   caravanPlan,
   caravanPoints,
   memberSpot,
@@ -134,9 +135,11 @@ export function caravanClip(member: CaravanMember): VillagerClip {
 
 /**
  * Karavana výpravy k sousedovi (trade.md – Ve scéně, caravan.ts): jedna skupina po zemské
- * stezce ve skutečném čase od dne, kdy cesta začala (`window` – okno toho dne) – tam nosiči se zbožím (s vozy jen pomocníci, náklad
- * veze vůz – kreslí village-carts.ts) a lidé, kteří odcházejí k sousedovi; za krajem mapy zmizí
- * a za dny výpravy se objeví na cestě zpátky – nosiči a lidé od souseda (pohlaví a věk z jádra).
+ * stezce ve skutečném čase v oknech cesty z výpočtu (`window` – okno dne, kdy cesta začala) – tam
+ * nosiči se zbožím (s vozy jen pomocníci, náklad veze vůz – kreslí village-carts.ts) a lidé, kteří
+ * odcházejí k sousedovi; za krajem mapy zmizí a v okně domů se objeví na cestě zpátky – nosiči
+ * a lidé od souseda (pohlaví a věk z jádra). Jde tempem pochodu výprav (travel.md – Pravidla 4),
+ * klip chůze nejvýš svižná chůze (MAX_CLIP_PACE).
  * Před odchodem a po návratu stojí v hloučku u začátku stezky; výjimečně (ves bez dospělých) stojí
  * na cestě.
  */
@@ -154,7 +157,7 @@ export function caravanFigures(
   const columns = { out: plan.out.length, back: plan.back.length };
   // ve skutečném čase od dne, kdy cesta začala (caravan.ts) – bez okna se nekreslí
   if (!window) return [];
-  const timeline = caravanTimeline(e, window, L, columns);
+  const timeline = expeditionTimelineIn(e, window, L, columns);
   const [x0, z0] = [points[0]!.x, points[0]!.z];
   const first = unit(points[1]!.x - x0, points[1]!.z - z0);
   const out: PlannedVillager[] = [];
@@ -178,7 +181,7 @@ export function caravanFigures(
   };
   for (const leg of ['out', 'back'] as const) {
     plan[leg].members.forEach((member, index) => {
-      const key = `caravan:${e.id}:${e.startDay ?? e.day}:${member.key}`;
+      const key = `caravan:${caravanKey(e)}:${member.key}`;
       const person = member.sex !== null;
       const child = person && (member.age ?? 30) < 14;
       const [, role = '', ...rest] = member.key.split(':');

@@ -134,12 +134,12 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   kronika `trade-returned`; staré `trade-departed` v kronice zůstávají; výpravu na trh nechá – tu
   uzavře výsledek trhu). Rozdělení práce: činnost `trade`, cíl `{ kind: 'trail' }`
   – ve scéně jde výprava jako **karavana** (`scene/caravan.ts`, data `SceneVillage.expeditions`
-  z `lib/caravan-view.ts`): jedna skupina po zemské stezce ve skutečném čase od začátku dne, kdy
-  běžící cesta začala (`SceneExpedition.startDay`; `caravanTimeline` – tam chůzí 1,2 m/s, s vozy
-  nebo dobytkem tempem volů 0,85 m/s – `caravanSpeed`, herní den za krajem mapy, do vsi na téže
-  mapě bez něj, zpátky; `caravanHead`; po návratu `CARAVAN_LINGER_S` v hloučku), ne podle práce
-  dne ani postupu v jádru – výprava se v jádru vrátí dřív a scéna si karavanu i s vozy pamatuje do
-  jejího konce (`ActivityMemory` v `scene/activity-memory.ts`, klíč výprava + `startDay`; naráz jich
+  z `lib/caravan-view.ts`): jedna skupina po zemské stezce ve skutečném čase v oknech cesty na
+  domovské mapě z výpočtu (`SceneExpedition.out` / `back`, `expeditionTimeline` – tempem pochodu
+  výprav, [scene-village.md](scene-village.md) – Vlastní výprava ve scéně; `caravanHead`; po
+  návratu `CARAVAN_LINGER_S` v hloučku), ne podle práce dne ani postupu v jádru – jádro výpravu
+  ukončí na začátku dne návratu a scéna si karavanu i s vozy pamatuje do jejího konce
+  (`ActivityMemory` v `scene/activity-memory.ts`, klíč výprava + `out.fromMilli` – `caravanKey`; naráz jich
   může jít víc, starší napřed – vůz dojede rozjetou cestu; `withoutArriving` – koupené krávy a voli
   dohrávané karavany ubudou z ohrad a `livestock.cow`, lidé přibylí po posledních datech s ní
   (`SeenCaravan.known`, nejvýš `coming.length`, ne novorozenci) z `labor.persons`, dokud nedojde); tam
@@ -149,8 +149,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   (`CartCaravan` v `cart-layout.ts`, `CartPose.hidden`); obal postav zahrne celé stezky
   s karavanou (`caravanExtent`). **Karavana nákupu u sousedů** (`purchaseCaravan` – crafts.md,
   Nákup u sousedů): `porters` = skupina nákupu (i posádky vozů), jede-li vozem, `carts` z
-  `CraftPurchase.carts` a `cartCrew` `CARTS.tradeCrew` jako u výprav (vozy tempem volů –
-  `caravanSpeed`; Vozy, D117). Ukázka `/dev/landscape` – **Karavana**. Panel obchodu se sousedy, use-case
+  `CraftPurchase.carts` a `cartCrew` `CARTS.tradeCrew` jako u výprav (Vozy, D117). Ukázka `/dev/landscape` – **Karavana**. Panel obchodu se sousedy, use-case
   `sendExpedition` ani server action zmizely (markets.md – Pravidla 1; 23. 11. 2026): tlačítko Obchod
   ve dvorci není, `VillageManor` nenese sousedy. Výprava na cestě dál doběhne v `finishExpeditions`
   a karavana a kronika ji jmenují jménem dřívějšího souseda (`legacyNeighbourName` v

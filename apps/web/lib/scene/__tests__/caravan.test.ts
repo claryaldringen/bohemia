@@ -1,4 +1,9 @@
-import type { CraftPurchase, IronTrip, VillageState } from '@bohemia/game';
+import {
+  TRAVEL_MAP_MILLI_DAYS,
+  type CraftPurchase,
+  type IronTrip,
+  type VillageState,
+} from '@bohemia/game';
 import { describe, expect, it } from 'vitest';
 import { sceneExpeditions } from '../../caravan-view';
 import type { SceneCart, SceneExpedition, SceneVillage } from '../../village-view';
@@ -8,7 +13,8 @@ import {
   CARAVAN_LINGER_S,
   caravanHead,
   caravanPlan,
-  caravanTimeline,
+  expeditionTimeline,
+  expeditionTimelineIn,
   memberSpot,
 } from '../caravan';
 import { caravanAnimalPose, caravanHerds } from '../caravan-cattle';
@@ -19,7 +25,7 @@ import { planVillagers, type VillagerGround } from '../villager-plan';
 
 // Karavana výpravy k sousedovi ve scéně (trade.md – Ve scéně; Martin 19. 10. 2026: „Měl bych
 // vidět skupinu lidí, jak jde po té zemské stezce s nákladem… Zpátky by se mělo vracet o dva lidi
-// víc… Až bude vůz, pojedou zásoby na voze.“)
+// víc… Až bude vůz, pojedou zásoby na voze.“); okna cesty z výpočtu (travel.md – Pravidla 4)
 
 const WINDOW = { startMs: 1_000_000, endMs: 1_090_000 };
 const at = (f: number): number => WINDOW.startMs + f * (WINDOW.endMs - WINDOW.startMs);
@@ -43,10 +49,9 @@ const expedition = (over: Partial<SceneExpedition> = {}): SceneExpedition => ({
   ],
   carriesOut: true,
   carriesBack: false,
-  progress: 0,
-  rate: 1,
-  day: 500,
-  onMap: 0.8,
+  // den trvá 90 s: ven 0–270 s, za krajem mapy do 450 s, domů 450–720 s
+  out: { fromMilli: 500_000, toMilli: 503_000 },
+  back: { fromMilli: 505_000, toMilli: 508_000 },
   ...over,
 });
 
@@ -159,20 +164,42 @@ describe('karavana – kdo jde tam a kdo zpátky', () => {
 describe('karavana – rozvrh ve skutečném čase', () => {
   const columns = { out: 20, back: 15 };
 
-  it('tam po stezce chůzí, den za krajem mapy pryč, zpátky po stezce chůzí', () => {
-    const e = expedition({ onMap: 0.8 });
-    const t = caravanTimeline(e, WINDOW, 300, columns);
-    expect(t.speed).toBe(1.2);
-    expect(t.startMs).toBe(WINDOW.startMs);
-    expect(t.outEndMs).toBeCloseTo(sec(320 / 1.2), 6);
-    expect(t.awayEndMs - t.outEndMs).toBe(WINDOW.endMs - WINDOW.startMs);
-    expect(t.endMs - t.awayEndMs).toBeCloseTo((315 / 1.2) * 1000, 6);
+  /** Herní čas (tisíciny dne) → skutečný: den 101 začíná v 1 000 000 ms, den trvá 90 s. */
+  const msOf = (milli: number): number => 1_000_000 + (milli - 101_000) * 90;
+
+  it('expeditionTimeline – čelo vyjde ze dvorce na začátku dne odchodu, za krajem je v čase homeMilli', () => {
+    const t = expeditionTimeline(
+      {
+        out: { fromMilli: 101_000, toMilli: 103_582 },
+        back: { fromMilli: 110_418, toMilli: 113_000 },
+      },
+      msOf,
+      900,
+      { out: 20, back: 20 },
+    );
+    expect([t.startMs, t.outEndMs, t.endMs]).toEqual([msOf(101_000), msOf(103_582), msOf(113_000)]);
+    expect(t.awayEndMs).toBe(msOf(110_418));
+    // rychlost cesty = (stezka + zástup) ÷ délka okna – tam i zpátky totéž okno
+    expect(t.speed.out).toBeCloseTo(920 / (2.582 * 90), 6);
+    expect(t.speed.back).toBeCloseTo(920 / (2.582 * 90), 6);
+  });
+
+  it('tam po stezce v okně ven, mezi okny za krajem mapy, zpátky v okně domů', () => {
+    const t = expeditionTimelineIn(expedition(), WINDOW, 300, columns);
+    expect([t.startMs, t.outEndMs, t.awayEndMs, t.endMs]).toEqual([
+      WINDOW.startMs,
+      sec(270),
+      sec(450),
+      sec(720),
+    ]);
+    expect(t.speed.out).toBeCloseTo(320 / 270, 9);
     const out = caravanHead(t, sec(100), 300, columns);
-    expect(out).toEqual({ leg: 'out', head: 120, speed: 1.2 });
-    expect(caravanHead(t, t.outEndMs + 1000, 300, columns).leg).toBe('away');
-    const back = caravanHead(t, t.awayEndMs + 100_000, 300, columns);
+    expect(out.leg).toBe('out');
+    expect(out.head).toBeCloseTo((100 * 320) / 270, 6);
+    expect(caravanHead(t, sec(300), 300, columns).leg).toBe('away');
+    const back = caravanHead(t, sec(550), 300, columns);
     expect(back.leg).toBe('back');
-    expect(back.head).toBeCloseTo(300 - 120);
+    expect(back.head).toBeCloseTo(300 - (100 * 315) / 270);
     // poslední člen dojde za kraj mapy právě na konci cesty tam a domů na konci cesty zpátky
     expect(memberSpot(caravanHead(t, t.outEndMs - 10, 300, columns), 20, 300, 9).visible).toBe(
       true,
@@ -182,16 +209,17 @@ describe('karavana – rozvrh ve skutečném čase', () => {
     expect(caravanHead(t, t.endMs + CARAVAN_LINGER_S * 1000, 300, columns).leg).toBe('done');
   });
 
-  it('s vozem nebo dobytkem tempem volů; do vsi na téže mapě bez dne za krajem', () => {
-    const t = caravanTimeline(expedition({ carts: [7], onMap: 1 }), WINDOW, 300, columns);
-    expect(t.speed).toBe(0.85);
-    expect(t.awayEndMs).toBe(t.outEndMs);
+  it('s vozem i dobytkem v týchž oknech – tempo z výpočtu cesty, ne z druhu zástupu', () => {
+    const people = expeditionTimelineIn(expedition(), WINDOW, 300, columns);
     const herd = { out: { cows: 2, oxen: 0 }, back: { cows: 0, oxen: 0 } };
-    expect(caravanTimeline(expedition({ cattle: herd }), WINDOW, 300, columns).speed).toBe(0.85);
+    expect(expeditionTimelineIn(expedition({ carts: [7] }), WINDOW, 300, columns)).toEqual(people);
+    expect(expeditionTimelineIn(expedition({ cattle: herd }), WINDOW, 300, columns)).toEqual(
+      people,
+    );
   });
 
   it('za krajem mapy člen zmizí, před odchodem a po návratu stojí v hloučku u začátku', () => {
-    const t = caravanTimeline(expedition(), WINDOW, 300, columns);
+    const t = expeditionTimelineIn(expedition(), WINDOW, 300, columns);
     expect(memberSpot(caravanHead(t, t.outEndMs - 1, 300, columns), 0, 300, 0).visible).toBe(false);
     expect(memberSpot(caravanHead(t, sec(-5), 300, columns), 6, 300, 3).waiting).toBe(3);
     expect(memberSpot(caravanHead(t, t.outEndMs + 1, 300, columns), 0, 300, 0).visible).toBe(false);
@@ -199,9 +227,9 @@ describe('karavana – rozvrh ve skutečném čase', () => {
 });
 
 describe('karavana ve scéně – postavy a vůz', () => {
-  // 300 m stezky chůzí 1,2 m/s: tam ≈ 261 s, den u souseda 90 s, zpátky ≈ 260 s
+  // 300 m stezky v oknech: tam 0–270 s, za krajem mapy do 450 s, zpátky 450–720 s
   it('karavana je vidět i bez práce dne; tam rodina, zpátky dva lidé navíc', () => {
-    const e = expedition({ rate: 0 });
+    const e = expedition();
     // výprava dnes v jádru nepostoupila (ves bez dospělých) – karavana ve scéně jde dál
     const still = caravanAt(
       { ...village(e), labor: { ...village(e).labor!, shares: [] } },
@@ -216,7 +244,7 @@ describe('karavana ve scéně – postavy a vůz', () => {
     const child = going.find((p) => p.key.endsWith('leaving:2'))!;
     expect(child.scale).toBeLessThan(going.find((p) => p.key.endsWith('leaving:0'))!.scale);
     expect(going.find((p) => p.key.endsWith('leaving:1'))!.kind).toBe('woman');
-    const back = caravanAt(village(expedition()), sec(261 + 90 + 100)).filter((p) => !p.hidden);
+    const back = caravanAt(village(expedition()), sec(450 + 100)).filter((p) => !p.hidden);
     expect(back).toHaveLength(7);
     expect(back.filter((p) => p.key.includes(':coming:'))).toHaveLength(2);
     // u souseda (den za krajem mapy) není vidět nikdo
@@ -226,17 +254,26 @@ describe('karavana ve scéně – postavy a vůz', () => {
     expect(all.some((p) => p.key.startsWith('trade:'))).toBe(false);
   });
 
-  it('lidé jdou chůzí – klip chůze se nepřehrává rychleji než svižná chůze', () => {
-    const people = planVillagers(village(expedition()), GROUND, {
+  it('tempem pochodu výprav – klip chůze se nepřehrává rychleji než svižná chůze', () => {
+    // 300 m stezky za 45 s (≈ 7 m/s – pochod výprav po upravené cestě je ≈ 6 m/s)
+    const fast = expedition({
+      out: { fromMilli: 500_000, toMilli: 500_500 },
+      back: { fromMilli: 505_000, toMilli: 505_500 },
+    });
+    const people = planVillagers(village(fast), GROUND, {
       seed: 1,
       herds: 0,
       dayWindow: () => WINDOW,
     }).filter((p) => p.key.startsWith('caravan:'));
-    const t = (sec(100) - LIVESTOCK_EPOCH_MS) / 1000;
+    const t = (sec(20) - LIVESTOCK_EPOCH_MS) / 1000;
+    let walking = 0;
     for (const p of people) {
       const pose = p.pose(t, [], { ...createVillagerPose(), hidden: false });
-      if (!pose.hidden) expect(pose.pace).toBeLessThanOrEqual(1.3);
+      if (pose.hidden) continue;
+      walking++;
+      expect(pose.pace).toBeLessThanOrEqual(1.3);
     }
+    expect(walking).toBeGreaterThan(0);
   });
 
   it('vůz jede v čele karavany po stezce tempem volů, za krajem mapy zmizí a vrátí se obráceně', () => {
@@ -254,13 +291,13 @@ describe('karavana ve scéně – postavy a vůz', () => {
     expect('routes' in p!).toBe(true);
     const plan = p as CartCaravan;
     const pose = createCartPose();
-    // 0,85 m/s: tam ≈ 368 s, den u souseda 90 s, zpátky ≈ 366 s
+    // tam 0–270 s, za krajem mapy do 450 s, zpátky 450–720 s
     const going = cartPlanPose(plan, sec(150), pose);
     expect(going.hidden).toBe(false);
     expect(going.loaded).toBe(true);
     expect(going.body.x).toBeGreaterThan(100);
     expect(cartPlanPose(plan, sec(400), pose).hidden).toBe(true);
-    const back = cartPlanPose(plan, sec(368 + 90 + 100), pose);
+    const back = cartPlanPose(plan, sec(450 + 100), pose);
     expect(back.hidden).toBe(false);
     // zpátky jede čelem ke vsi (jho blíž vsi než korba)
     expect(back.yoke.x).toBeLessThan(back.body.x);
@@ -334,10 +371,11 @@ describe('nákup u souseda jako karavana (crafts.md – Nákup u sousedů)', () 
       carriesOut: true,
       carriesBack: true,
     });
-    // druhá cesta tam a zpět (7 dní na cestu) – postup v ní 2/7, den za den 1/7; začala 502
-    expect(e!.startDay).toBe(502);
-    expect(e!.progress).toBeCloseTo(2 / 7, 3);
-    expect(e!.rate).toBeCloseTo(1 / 7, 3);
+    // druhá cesta tam a zpět (7 dní na cestu) – začala 502, doma 509; ves bez stezky – na mapě
+    // polovina typického přejezdu
+    const half = Math.round(TRAVEL_MAP_MILLI_DAYS / 2);
+    expect(e!.out).toEqual({ fromMilli: 502_000, toMilli: 502_000 + half });
+    expect(e!.back).toEqual({ fromMilli: 509_000 - half, toMilli: 509_000 });
   });
 
   it('po sloučení s karavanami nákup ve scéně nezmizí – tam s platbou, zpátky s výrobky', () => {
@@ -351,10 +389,10 @@ describe('nákup u souseda jako karavana (crafts.md – Nákup u sousedů)', () 
       dayWindow: () => WINDOW,
     });
     expect(all.some((p) => p.key.startsWith('trade:'))).toBe(false);
-    // 960 m chůzí: tam ≈ 803 s, u souseda pryč, cestou zpátky zase vidět
+    // 960 m v oknech od dne 495: tam 0–232 s, u souseda pryč, zpátky od ≈ 398 s zase vidět
     const v = scene(purchase({ done: 1 }));
-    expect(caravanAt(v, sec(803 + 45)).every((p) => p.hidden)).toBe(true);
-    const back = caravanAt(v, sec(803 + 90 + 100)).filter((p) => !p.hidden);
+    expect(caravanAt(v, sec(300)).every((p) => p.hidden)).toBe(true);
+    const back = caravanAt(v, sec(500)).filter((p) => !p.hidden);
     expect(back).toHaveLength(3);
     expect(back.every((p) => p.key.includes(':back:'))).toBe(true);
   });
@@ -427,8 +465,9 @@ describe('tesař pro kování jako jedna postava (wagons.md – Kování vozů)'
       leaving: [{ sex: 'male', age: 15 }],
       coming: [{ sex: 'male', age: 15 }],
     });
-    expect(e!.progress).toBeCloseTo(1 / 4, 6);
-    expect(e!.rate).toBeCloseTo(1 / 4, 6);
+    // 4 dny cesty – na domovské mapě nejvýš polovina cesty
+    expect(e!.out).toEqual({ fromMilli: 496_000, toMilli: 498_000 });
+    expect(e!.back).toEqual({ fromMilli: 498_000, toMilli: 500_000 });
     // první den cesty jde jedna postava ke kraji mapy
     const out = caravanAt(scene(trip({ done: 0 })), at(0.5)).filter((p) => !p.hidden);
     expect(out).toHaveLength(1);
@@ -445,11 +484,10 @@ describe('tesař pro kování jako jedna postava (wagons.md – Kování vozů)'
   });
 
   it('jde-li skupina víckrát, každou cestu zvlášť', () => {
-    // 2 cesty po 4 dnech, pátý den – druhá cesta, první den z ní (začala 500)
+    // 2 cesty po 4 dnech, pátý den – druhá cesta, první den z ní (začala 500, doma 504)
     const [e] = sceneExpeditions(state(trip({ porters: 1, days: 8, tripDays: 4, done: 4 })));
-    expect(e!.startDay).toBe(500);
-    expect(e!.progress).toBe(0);
-    expect(e!.rate).toBeCloseTo(1 / 4, 6);
+    expect(e!.out.fromMilli).toBe(500_000);
+    expect(e!.back.toMilli).toBe(504_000);
   });
 
   it('s vozem – vůz se sedlákem a tesař vedle vozu, nosiči nejdou', () => {
@@ -545,8 +583,8 @@ describe('dobytek v karavaně (trade.md – Dobytek ve třech druzích)', () => 
     expect(pose.x).toBeLessThan(300);
     expect(pose.forwardX).toBeCloseTo(1, 9);
     expect(caravanAnimalPose(herd!, 1, WINDOW, clock, pose)).toBe(false);
-    // tempem volů (0,85 m/s): tam ≈ 366 s, den u souseda 90 s – zpátky vůl jde ke vsi
-    const back = livestockClock(sec(366 + 90 + 100));
+    // tam 0–270 s, za krajem mapy do 450 s – zpátky vůl jde ke vsi
+    const back = livestockClock(sec(450 + 100));
     expect(caravanAnimalPose(herd!, 0, WINDOW, back, pose)).toBe(false);
     expect(caravanAnimalPose(herd!, 1, WINDOW, back, pose)).toBe(true);
     expect(pose.forwardX).toBeCloseTo(-1, 9);

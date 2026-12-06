@@ -906,9 +906,8 @@ export interface SceneTrail {
  * Výprava k sousedovi pro karavanu ve scéně (trade.md – Ve scéně, `scene/caravan.ts`; i skupina
  * nákupu u souseda – crafts.md, Nákup u sousedů): stezka (bez ní čára krajinou ke kraji mapy),
  * kolik lidí jde (nosiči, s vozy honáci a pomocníci – `cartCrew` na vůz), vozy (id), kdo odchází
- * k sousedovi a kdo s výpravou přijde (pohlaví a věk z jádra), jestli se nese náklad tam a zpátky,
- * postup 0–1 na konci dne `day`, denní přírůstek postupu (dnešní tempo, výprava vyslaná dnes plné)
- * a podíl cesty na mapě (bez dne za krajem mapy).
+ * k sousedovi a kdo s výpravou přijde (pohlaví a věk z jádra), jestli se nese náklad tam a zpátky
+ * a okna právě běžící cesty na domovské mapě (`out`, `back`).
  */
 export interface SceneExpedition {
   /** Výprava (id z jádra), nebo skupina nákupu u souseda (`purchase:<směr>:<den>`). */
@@ -925,7 +924,7 @@ export interface SceneExpedition {
   /** Čluny výpravy (`TradeExpedition.boats`) – jede-li člunem, nejdou po stezce nosiči ani vozy. */
   boats?: number[];
   cartCrew: number;
-  /** Kolikrát vozy výpravy jedou tam a zpět; `progress` a `rate` platí pro právě běžící jízdu. */
+  /** Kolikrát vozy výpravy jedou tam a zpět; okna `out` a `back` platí pro právě běžící jízdu. */
   trips?: number;
   leaving: { sex: 'male' | 'female'; age: number }[];
   coming: { sex: 'male' | 'female'; age: number }[];
@@ -936,21 +935,27 @@ export interface SceneExpedition {
    * zpátky koupený – krávy a voli (mladí i vycvičení). Chybí = žádný.
    */
   cattle?: { out: { cows: number; oxen: number }; back: { cows: number; oxen: number } };
-  progress: number;
-  rate: number;
-  day: number;
   /**
-   * Herní den, kdy právě běžící cesta začala – scéna karavanu hraje ve skutečném čase od začátku
-   * toho dne (scene/caravan.ts – `caravanTimeline`). Chybí (ukázky) = `day`.
+   * Cesta ven po domovské mapě v tisícinách herního dne (travel.md – Pravidla 4; Martin 5. 12. 2026:
+   * „2, stejné tempo a vidět je ve scéně“): od začátku dne odchodu do chvíle, kdy je výprava za
+   * krajem mapy (`TradeExpedition.homeMilli` – týž výpočet jako dny cesty). Scéna ji hraje ve
+   * skutečném čase podle hodin vsi (scene/caravan.ts – `expeditionTimeline`).
    */
-  startDay?: number;
-  onMap: number;
+  out: ExpeditionWindow;
+  /** Cesta domů po domovské mapě – od vstupu na mapu do začátku dne návratu. */
+  back: ExpeditionWindow;
   /**
    * Co je to za cestu (villagers.md – Výběr postavy): výprava k sousedovi, nákup u souseda, nebo
    * cesta pro kování k vozu; do které vsi (jméno) a u kování kdo jde (id tesaře nebo syna – jeho
    * postava jde s karavanou). Bez údaje (ukázky) se neví.
    */
   trip?: { kind: 'trade' | 'purchase' | 'iron'; to: string; travellerId?: number };
+}
+
+/** Okno cesty po domovské mapě v tisícinách herního dne (den × 1000 + tisíciny) – od a do. */
+export interface ExpeditionWindow {
+  fromMilli: number;
+  toMilli: number;
 }
 
 /** Křižovatka pro scénu – data jádra beze změny. */

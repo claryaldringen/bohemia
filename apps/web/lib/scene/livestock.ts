@@ -37,6 +37,7 @@ import {
   caravanHerdsKey,
   type CaravanHerd,
 } from './caravan-cattle';
+import { expeditionStartDay } from './caravan';
 import { loadGeometry, writeInstanceMatrix, type FaunaGeometry } from './fauna';
 import {
   chickenArea,
@@ -417,7 +418,7 @@ export class VillageLivestock {
       const area = herd.area;
       addArea('cow', area);
       const shown = herd.animals.map(() => true);
-      const window = this.env.dayWindow?.(herd.expedition.startDay ?? herd.expedition.day) ?? null;
+      const window = this.env.dayWindow?.(expeditionStartDay(herd.expedition)) ?? null;
       groups.push({
         members: herd.animals.map((a) => ({
           species: 'cow',

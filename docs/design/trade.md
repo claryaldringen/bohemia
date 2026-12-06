@@ -203,7 +203,11 @@ Návrh Clauda (18. 10. 2026) – detaily, které návrh výš nechal otevřené:
     villagers.md, Činnosti od začátku do konce):** karavana už nejde časosběrem – vyrazí se svým
     herním dnem a jde ve skutečném čase chůzí (s vozy a dobytkem tempem volů), za krajem mapy herní
     den, zpět stejně; 1 km stezky tak trvá tam a zpět ≈ 30 minut (s vozy ≈ 40) a v jádru se výprava
-    vrátí dřív – scéna karavanu dohraje;
+    vrátí dřív – scéna karavanu dohraje. **Změna (6. 12. 2026 – [cesty](travel.md), Pravidla 4;
+    Martin 5. 12. 2026: „2, stejné tempo a vidět je ve scéně“):** karavana jde po domovské mapě
+    v čase výpočtu cesty – vyrazí na začátku dne odchodu a za krajem mapy je v čase, který vyjde
+    z tempa výprav (po vyšlapané stezce ≈ 5 m/s, s vozy i dobytkem stejně), zpátky se objeví týž
+    čas před dnem návratu a doma je právě, když se výprava v jádru vrátí;
   - před odchodem a po návratu stojí karavana v hloučku u začátku stezky; lidé na výpravě mají
     vlastní podíl práce, takže jde plným tempem – stojí jen výjimečně (ves bez dospělých);
   - ukázka na `/dev/landscape` – tlačítko **Karavana** (nosiči, pak vůz; výprava trvá 90 s).

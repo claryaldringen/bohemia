@@ -99,6 +99,7 @@ import {
   funeralFigures,
   weddingFigures,
 } from './villager-plan-events';
+import { expeditionStartDay } from './caravan';
 import { slaughterFigures } from './villager-plan-slaughter';
 import { villagerSeconds, type Route } from './villager-motion';
 import { planPhases } from './villager-plan-phases';
@@ -231,7 +232,8 @@ export function planVillagersWithCrew(
   const firefighters = fireChainFigures(ctx, fireChainLayout(village.fire));
   const caravanPeople: PlannedVillager[] = [];
   for (const e of village.expeditions ?? []) {
-    caravanPeople.push(...caravanFigures(ctx, e, options.dayWindow?.(e.startDay ?? e.day) ?? null));
+    const window = options.dayWindow?.(expeditionStartDay(e)) ?? null;
+    caravanPeople.push(...caravanFigures(ctx, e, window));
   }
   // vozka vozu výpravy jde s karavanou
   staff.caravanCarts();
