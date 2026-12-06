@@ -4,6 +4,7 @@ import {
   commandParty,
   expeditionViewsFor,
   expeditionVisitorsOn,
+  expeditionVisitorsOnCell,
   knownMapFor,
   knownVillagesOf,
   musterExpedition,
@@ -60,6 +61,8 @@ function visitorsDeps(): VisitorsDeps {
     grids: GRIDS,
     // závora u stojící hlídky na mapě (scene-village.md – Hlídka ve scéně)
     patrols: deps.patrols,
+    // válka s rodem skupiny – pravé tlačítko na ni je Útok (groups.md – Rozhodnutí Martina, bod 2)
+    wars: deps.wars,
   };
 }
 
@@ -100,6 +103,17 @@ export function expeditionVisitorsOnVillage(
   villageId: string,
 ): Promise<ExpeditionVisitor[]> {
   return expeditionVisitorsOn(visitorsDeps(), { playerId, villageId });
+}
+
+/**
+ * Skupiny výprav na cizí mapě `cell`, na které stojí hloučky hráče (vlastní vždy, cizí v jejich
+ * dohledu – plán 2026-12-06-groups, Úloha A4); hráč bez skupiny na mapě = prázdno.
+ */
+export function expeditionVisitorsOnMap(
+  playerId: string,
+  cell: GridCell,
+): Promise<ExpeditionVisitor[]> {
+  return expeditionVisitorsOnCell(visitorsDeps(), { playerId, cell });
 }
 
 /**

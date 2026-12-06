@@ -7,6 +7,7 @@ import {
   type Landscape,
   type Pos,
   type SeenCell,
+  type WarSceneBattle,
   type WarSceneBuilding,
   type WarSceneView,
   type WorldClock,
@@ -77,6 +78,22 @@ export function sceneWarOf(
     alarm,
     fog: foreign ? { side: view.side } : null,
     dayEndMs: realTimeOf(dateOfDayIndex(view.day + 1), world),
+  };
+}
+
+/**
+ * Boj skupin pro scénu (plán 2026-12-06-groups – Úloha A4; `sceneFightOf`): jen boj bez hradeb,
+ * bez pochodu a útěku vsi; mlhu cizí mapy kreslí výprava (stopa rodu). Žádný boj – null.
+ */
+export function fightWarOf(battle: WarSceneBattle | null): SceneWar | null {
+  if (!battle) return null;
+  return {
+    battle: sceneBattle(battle, battle.walls),
+    march: null,
+    flight: null,
+    herd: null,
+    fog: null,
+    dayEndMs: null,
   };
 }
 

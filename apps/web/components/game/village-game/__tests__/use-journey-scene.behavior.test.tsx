@@ -19,6 +19,7 @@ const setHunt = vi.fn();
 const scene = {
   setJourneys: vi.fn(),
   setHunt,
+  setJourneyFight: vi.fn(),
   setTravellers: vi.fn(),
   journeyStats: vi.fn(),
 } as unknown as LandscapeScene;
@@ -33,6 +34,7 @@ function view(tick: number): ExpeditionView {
     day: 7,
     home: { x: 0, y: 0 },
     homePos: { x: 5, z: 5 },
+    fights: [],
     parties: [],
     seen: {},
     hunt: {

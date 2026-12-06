@@ -80,3 +80,40 @@ export function useJourneyVisitors(
   useServerResync(refresh);
   return villageId !== null ? visitors : NONE;
 }
+
+/**
+ * Skupiny výprav na cizí mapě `cell` za skupinou hráče (plán 2026-12-06-groups – Úloha A4;
+ * `GET /api/journey?visitors=<x>,<y>`): vlastní vždy, cizí v dohledu hloučků hráče. Dotaz jde při
+ * zapnutí a s každou změnou `key` (takty vlastních výprav – kontrolní body se ukládají společně);
+ * výpadek sítě nechá poslední seznam.
+ */
+export function useCellVisitors(
+  cell: { x: number; y: number } | null,
+  key: string,
+): ExpeditionVisitor[] {
+  const [visitors, setVisitors] = useState<ExpeditionVisitor[]>(NONE);
+  const at = cell ? `${cell.x},${cell.y}` : null;
+  const lastRef = useRef<string | null>(null);
+  useEffect(() => {
+    lastRef.current = null;
+    setVisitors(NONE);
+  }, [at]);
+  useEffect(() => {
+    if (at === null) return;
+    let live = true;
+    void fetch(`/api/journey?visitors=${at}`, { cache: 'no-store' })
+      .then((response) => response.json() as Promise<JourneyVisitorsResponse>)
+      .then((body) => {
+        if (!live || 'error' in body || !Array.isArray(body.visitors)) return;
+        const next = visitorsKey(body.visitors);
+        if (next === lastRef.current) return;
+        lastRef.current = next;
+        setVisitors(body.visitors.length > 0 ? body.visitors : NONE);
+      })
+      .catch((error: unknown) => console.warn('Skupiny na mapě se nepodařilo načíst.', error));
+    return () => {
+      live = false;
+    };
+  }, [at, key]);
+  return at === null ? NONE : visitors;
+}

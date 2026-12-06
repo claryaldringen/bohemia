@@ -3,6 +3,7 @@ import { patrolBlocks, type ExpeditionCommand } from '@bohemia/game';
 import { useDismiss } from '@/hooks/use-dismiss';
 import {
   expeditionButtons,
+  type AttackAim,
   type ButtonState,
   type ExpeditionPersonState,
   type PatrolPanel,
@@ -27,6 +28,51 @@ const COMMANDS: Record<keyof typeof ICONS, ExpeditionCommand> = {
   dismount: { kind: 'dismount' },
   home: { kind: 'order', order: { kind: 'home' } },
 };
+
+/** Útok (Martin 6. 12. 2026: „Dalším tláčítkem u každého člověka by měl být útok“). */
+const ATTACK_LABEL = 'Útok';
+const ATTACK_ICON = '/icons/house/sword.png';
+
+/**
+ * Tlačítko Útok (groups.md – Rozhodnutí Martina, bod 2): jako rozcestník Stráž sám nic nepošle –
+ * klik zapne zaměřování (kurzor Útoku ve scéně, levý klik na cíl), druhý klik ho vypne.
+ */
+function AttackButton({
+  state,
+  attack,
+  placement,
+}: {
+  state: ButtonState;
+  attack: AttackAim;
+  placement: 'above' | 'below';
+}): ReactElement | null {
+  if (state === 'hidden') return null;
+  const reason = typeof state === 'object' ? state.disabled : null;
+  return (
+    <Tooltip
+      content={reason === null ? ATTACK_LABEL : `${ATTACK_LABEL} – ${reason}`}
+      placement={placement}
+    >
+      <button
+        type="button"
+        data-testid="expedition-attack"
+        aria-label={ATTACK_LABEL}
+        aria-pressed={attack.active}
+        disabled={reason !== null}
+        className={`hud-icon-button h-9 w-9 disabled:cursor-not-allowed disabled:opacity-45 disabled:grayscale ${
+          attack.active ? 'ring-2 ring-amber-300' : ''
+        }`}
+        onClick={(e) => {
+          attack.toggle();
+          // fokus po kliknutí by držel popisek otevřený
+          e.currentTarget.blur();
+        }}
+      >
+        <img src={ATTACK_ICON} alt="" width={64} height={64} className="h-full w-full" />
+      </button>
+    </Tooltip>
+  );
+}
 
 /** Popisek rozcestníku hlídky (Martin 6. 12. 2026: „tlačítko pro stráž“). */
 const PATROL_LABEL = 'Stráž';
@@ -100,8 +146,9 @@ function PatrolGuide({
 }
 
 /**
- * Osedlat, Sesednout a Domů pro vybrané lidi (expeditions.md – Co hráč vidí) a hned vedle Domů
- * rozcestník Stráž, stojí-li jejich skupina (`patrol` – patrols.md, Rozhraní hlídky). Jako v 0 A.D.
+ * Osedlat, Sesednout a Domů pro vybrané lidi (expeditions.md – Co hráč vidí), hned vedle Domů
+ * rozcestník Stráž, stojí-li jejich skupina (`patrol` – patrols.md, Rozhraní hlídky), a Útok
+ * (`attack` – zaměřování, plán 2026-12-06-groups – Úloha A4). Jako v 0 A.D.
  * jen ikony – název a důvod zašedlí v popisku; rozkaz posílá `command` (`useExpeditionOrders`)
  * i s místem kliknutí – důvod odmítnutí ukáže u kurzoru.
  */
@@ -109,17 +156,21 @@ export function ExpeditionButtons({
   people,
   command,
   patrol = null,
+  attack = null,
   placement = 'above',
 }: {
   people: readonly ExpeditionPersonState[];
   command: (c: ExpeditionCommand, screen?: { x: number; y: number }) => void;
   /** Nastavení hlídky stojící skupiny (`useExpeditionOrders`); null – rozcestník Stráž není. */
   patrol?: PatrolPanel | null | undefined;
+  /** Zaměřování Útoku (`useExpeditionOrders`); null – tlačítko Útok není. */
+  attack?: AttackAim | null | undefined;
   placement?: 'above' | 'below';
 }): ReactElement | null {
   const states = expeditionButtons(people);
   const kinds = (['saddle', 'dismount', 'home'] as const).filter((k) => states[k] !== 'hidden');
-  if (kinds.length === 0 && !patrol) return null;
+  const attacks = attack !== null && states.attack !== 'hidden';
+  if (kinds.length === 0 && !patrol && !attacks) return null;
   return (
     <div className="flex items-center gap-1.5" data-testid="expedition-buttons">
       {kinds.map((kind) => {
@@ -145,6 +196,7 @@ export function ExpeditionButtons({
         );
       })}
       {patrol && <PatrolGuide patrol={patrol} placement={placement} />}
+      {attack && <AttackButton state={states.attack} attack={attack} placement={placement} />}
     </div>
   );
 }

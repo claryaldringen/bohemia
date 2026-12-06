@@ -29,6 +29,11 @@ export interface ExpeditionPersonState {
   horseWork: boolean;
   /** Je útočník v souboji se zvěří lovu (server Osedlat a Sesednout během lovu ignoruje). */
   striking: boolean;
+  /**
+   * Je v napadené skupině (`PartyView.engaged` – bojuje jako obránce, rozkazy mu neplatí); chybí –
+   * není.
+   */
+  engaged?: boolean;
 }
 
 /** Důvod zašedlého Osedlat a Sesednout u útočníka v souboji se zvěří. */
@@ -41,12 +46,27 @@ export interface ExpeditionButtonStates {
   saddle: ButtonState;
   dismount: ButtonState;
   home: ButtonState;
+  /** Útok (plán 2026-12-06-groups – Úloha A4). */
+  attack: ButtonState;
+}
+
+/** Důvod zašedlého Útoku – všichni vybraní bojují jako obránci (text z A3 – „V boji.“). */
+const ENGAGED_REASON = 'V boji.';
+
+/**
+ * Zaměřování tlačítkem Útok (groups.md – Rozhodnutí Martina, bod 2): běží-li (`active` – kurzor
+ * Útoku, levý klik vybere cíl) a přepnutí tlačítkem.
+ */
+export interface AttackAim {
+  active: boolean;
+  toggle: () => void;
 }
 
 /**
  * Stavy tlačítek pro vybrané lidi. Osedlat – je-li vybraný jezdec, který nesedí na koni (zašedlé,
  * když všichni takoví jsou mimo domovskou mapu a kůň je v ohradě, nebo jejich skupina právě sedlá);
- * Sesednout – sedí-li někdo na koni; Domů – je-li někdo ve skupině.
+ * Sesednout – sedí-li někdo na koni; Domů – je-li někdo ve skupině; Útok u každého člověka (doma
+ * i ve skupině), zašedlý, jsou-li všichni v napadené skupině.
  */
 export function expeditionButtons(
   people: readonly ExpeditionPersonState[],
@@ -64,10 +84,14 @@ export function expeditionButtons(
   let dismount: ButtonState = 'hidden';
   if (mounted.length > 0)
     dismount = mounted.some((p) => p.striking) ? { disabled: STRIKING_REASON } : 'enabled';
+  let attack: ButtonState = 'hidden';
+  if (people.length > 0)
+    attack = people.every((p) => p.engaged === true) ? { disabled: ENGAGED_REASON } : 'enabled';
   return {
     saddle,
     dismount,
     home: people.some((p) => p.inParty) ? 'enabled' : 'hidden',
+    attack,
   };
 }
 
@@ -98,6 +122,7 @@ export function expeditionPersonState(
       atHomeMap: homeCell === null || group === undefined || sameCell(group.cell, homeCell),
       horseWork: party.horseWork !== null,
       striking: strikers.includes(id),
+      ...(party.engaged ? { engaged: true } : {}),
     };
   }
   if (!person?.expedition || person.expedition.inParty) return null;

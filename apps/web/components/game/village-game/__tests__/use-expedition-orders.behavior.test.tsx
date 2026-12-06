@@ -6,6 +6,7 @@ import type { ExpeditionView, MarchGrid } from '@bohemia/game';
 import type { ScenePerson } from '@/lib/person-view';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import type { OrderMode } from '@/lib/scene/scene-pointer';
+import type { JourneyHit } from '@/lib/scene/scene-war';
 import type { VillageTarget } from '@/lib/scene/village-picking';
 
 const commandExpedition = vi.fn();
@@ -27,6 +28,7 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   commandExpedition.mockReset();
   quarryUnderCursor = false;
+  hitUnderCursor = null;
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -55,6 +57,8 @@ const MANOR = {
 
 /** Je pod kurzorem vyhnané zvíře? (zkušební scéna) */
 let quarryUnderCursor = false;
+/** Člověk výpravy pod kurzorem (zkušební scéna). */
+let hitUnderCursor: JourneyHit | null = null;
 
 function fakeScene(grid: MarchGrid | null = null): {
   scene: LandscapeScene;
@@ -67,6 +71,7 @@ function fakeScene(grid: MarchGrid | null = null): {
   const scene = {
     marchGrid: (): MarchGrid | null => grid,
     quarryAt: (): boolean => quarryUnderCursor,
+    journeyAt: (): JourneyHit | null => hitUnderCursor,
     manorArea: () => MANOR,
     dwellingPoint: (): { x: number; z: number } => ({ x: -50, z: 0 }),
     setOrderMode: (m: OrderMode | null): void => {
@@ -132,6 +137,7 @@ function expedition(villageId: string, journeyId: string, ids: number[]): Expedi
     home: { x: 2, y: 3 },
     homePos: { x: 0, z: 0 },
     hunt: null,
+    fights: [],
     parties: [
       {
         id: 0,
@@ -447,5 +453,109 @@ describe('useExpeditionOrders – panel hlídky (patrols.md – Co hráč vidí)
       views: [{ ...view, parties: [party] }],
     });
     expect(latest?.patrol?.settings.inward).toEqual(blocked);
+  });
+});
+
+describe('useExpeditionOrders – Útok na skupinu (plán 2026-12-06-groups – Úloha A4)', () => {
+  const ENEMY: JourneyHit = {
+    journeyId: 'jb',
+    partyId: 2,
+    own: false,
+    personId: null,
+    atWar: true,
+  };
+
+  it('pravé tlačítko na člověka cizí skupiny ve válce pošle Útok bez síly (force false)', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    hitUnderCursor = ENEMY;
+    const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe('crosshair');
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [5],
+      command: { kind: 'attack', target: { journeyId: 'jb', partyId: 2 }, force: false },
+    });
+  });
+
+  it('pravé tlačítko na skupinu rodu mimo válku je rozkaz Jdi sem', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    hitUnderCursor = { ...ENEMY, atWar: false };
+    const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).not.toBe('crosshair');
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledTimes(1);
+    const sent = commandExpedition.mock.calls[0]![0] as { command: { kind: string } };
+    expect(sent.command.kind).toBe('go');
+  });
+
+  it('tlačítko Útok + klik na člověka pošle Útok silou (force true) i bez války; režim skončí', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    hitUnderCursor = {
+      journeyId: 'jc',
+      partyId: 0,
+      own: true,
+      villageId: 'v2',
+      personId: 4,
+      atWar: false,
+    };
+    const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
+    expect(mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe(false);
+    act(() => latest!.attack.toggle());
+    expect(latest!.attack.active).toBe(true);
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe('crosshair');
+    await act(async () => void mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [5],
+      command: {
+        kind: 'attack',
+        target: { journeyId: 'jc', partyId: 0, personId: 4 },
+        force: true,
+      },
+    });
+    expect(latest!.attack.active).toBe(false);
+  });
+
+  it('tlačítko Útok + klik na zvíře lovu pošle útok na zvíře', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    quarryUnderCursor = true;
+    const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
+    act(() => latest!.attack.toggle());
+    await act(async () => void mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [5],
+      command: { kind: 'strike' },
+    });
+  });
+
+  it('klik do prázdna i pravé tlačítko zaměřování zruší a nic nepošlou', async () => {
+    const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
+    act(() => latest!.attack.toggle());
+    let consumed: boolean | undefined;
+    act(() => {
+      consumed = mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 });
+    });
+    expect(consumed).toBe(true);
+    expect(latest!.attack.active).toBe(false);
+    act(() => latest!.attack.toggle());
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    expect(latest!.attack.active).toBe(false);
+    expect(commandExpedition).not.toHaveBeenCalled();
+  });
+
+  it('vlastní výprava vybraných není cíl – klik zaměřování zruší', async () => {
+    const views = [expedition('v1', 'j1', [5])];
+    hitUnderCursor = { journeyId: 'j1', partyId: 0, own: true, personId: 5, atWar: false };
+    const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)], { views });
+    act(() => latest!.attack.toggle());
+    act(() => void mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    expect(commandExpedition).not.toHaveBeenCalled();
+    expect(latest!.attack.active).toBe(false);
   });
 });

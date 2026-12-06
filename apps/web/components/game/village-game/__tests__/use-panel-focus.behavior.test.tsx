@@ -114,6 +114,7 @@ describe('odznak vojvody: pohled na vojvodu, na cizí mapě přepnutí na ni', (
     home: HOME,
     homePos: { x: 0, z: 0 },
     hunt: null,
+    fights: [],
     parties: [
       {
         id: 0,

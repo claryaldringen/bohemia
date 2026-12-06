@@ -5,7 +5,13 @@ import type { GridCell } from '@bohemia/game';
 import { useJourneyVisitors } from '@/hooks/use-journey-visitors';
 import { useTravellers } from '@/hooks/use-travellers';
 import { setE2EHook, type E2EHooks } from '@/lib/e2e-hooks';
-import { sceneHuntOf, sceneJourneysOf, type ExpeditionView } from '@/lib/journey-view';
+import {
+  sceneFightOf,
+  sceneHuntOf,
+  sceneJourneysOf,
+  type ExpeditionView,
+} from '@/lib/journey-view';
+import { fightWarOf } from '@/lib/war-scene-view';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import type { SceneJourney } from '@/lib/scene/journey-riders';
 
@@ -35,6 +41,12 @@ export function useJourneyScene({
   useEffect(() => {
     scene?.setJourneys(journeys);
   }, [scene, journeys]);
+  // boj skupin na mapě vsi (plán 2026-12-06-groups – Úloha A4) – tažení na mapě má přednost
+  const fight = useMemo(() => sceneFightOf({ own, visitors, cell }), [own, visitors, cell]);
+  useEffect(() => {
+    scene?.setJourneyFight(fightWarOf(fight));
+  }, [scene, fight]);
+  useEffect(() => () => scene?.setJourneyFight(null), [scene]);
 
   // kdo jde mapou vsi – karavany kupců a cesty mezi vsemi (docs/code/scene-village.md – Karavany
   // kupců ve scéně, Cesty mezi vsemi ve scéně); výpravy a zásilky vsi kreslí karavana vsi

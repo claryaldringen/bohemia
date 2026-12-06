@@ -82,18 +82,24 @@ describe('expeditionButtons', () => {
     ).toEqual(reason);
   });
 
-  it('vesničan – Osedlat i Sesednout skryté', () => {
+  it('vesničan – Osedlat i Sesednout skryté; Útok má každý', () => {
     const villager = person({ rider: false });
     expect(expeditionButtons([villager])).toEqual({
       saddle: 'hidden',
       dismount: 'hidden',
       home: 'hidden',
+      attack: 'enabled',
     });
   });
 
   it('jezdec na koni – Sesednout, Osedlat skryté; ve skupině Domů', () => {
     const states = expeditionButtons([person({ mounted: true, horse: 'ridden', inParty: true })]);
-    expect(states).toEqual({ saddle: 'hidden', dismount: 'enabled', home: 'enabled' });
+    expect(states).toEqual({
+      saddle: 'hidden',
+      dismount: 'enabled',
+      home: 'enabled',
+      attack: 'enabled',
+    });
   });
 });
 
@@ -275,5 +281,100 @@ describe('expeditionPersonState', () => {
       expedition: { strength: 1, rider: true, inParty: true },
     };
     expect(expeditionPersonState(back, 7, [], null)).toBeNull();
+  });
+});
+
+describe('Útok (plán 2026-12-06-groups – Úloha A4)', () => {
+  it('Útok u člena skupiny i člověka doma; zašedlý „V boji.“, jsou-li všichni v napadené skupině', () => {
+    expect(expeditionButtons([person({ rider: false })]).attack).toBe('enabled');
+    expect(expeditionButtons([person({ inParty: true })]).attack).toBe('enabled');
+    const engaged = person({ inParty: true, engaged: true });
+    expect(expeditionButtons([engaged]).attack).toEqual({ disabled: 'V boji.' });
+    expect(expeditionButtons([engaged, person({ personId: 2 })]).attack).toBe('enabled');
+    expect(expeditionButtons([]).attack).toBe('hidden');
+  });
+
+  it('ikona meče bez slov, název v popisku; klik přepne zaměřování', async () => {
+    const toggle = vi.fn();
+    await act(async () => {
+      root.render(
+        <ExpeditionButtons
+          people={[person({ rider: false })]}
+          command={vi.fn()}
+          attack={{ active: false, toggle }}
+        />,
+      );
+    });
+    const button = q('expedition-attack')!;
+    expect(button.querySelector('img')?.getAttribute('src')).toBe('/icons/house/sword.png');
+    expect(button.textContent).toBe('');
+    expect(tip('expedition-attack')).toBe('Útok');
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    act(() => button.click());
+    expect(toggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('zaměřování běží – tlačítko stisknuté; obránce v boji – zašedlé s důvodem, klik nic', async () => {
+    const toggle = vi.fn();
+    await act(async () => {
+      root.render(
+        <ExpeditionButtons
+          people={[person({ rider: false })]}
+          command={vi.fn()}
+          attack={{ active: true, toggle }}
+        />,
+      );
+    });
+    expect(q('expedition-attack')?.getAttribute('aria-pressed')).toBe('true');
+    await act(async () => {
+      root.render(
+        <ExpeditionButtons
+          people={[person({ inParty: true, engaged: true })]}
+          command={vi.fn()}
+          attack={{ active: false, toggle }}
+        />,
+      );
+    });
+    expect(q('expedition-attack')?.disabled).toBe(true);
+    expect(tip('expedition-attack')).toBe('Útok – V boji.');
+    act(() => q('expedition-attack')!.click());
+    expect(toggle).not.toHaveBeenCalled();
+  });
+
+  it('bez zaměřování (attack chybí) – Útok se neukáže', async () => {
+    await mount([person({ inParty: true })]);
+    expect(q('expedition-attack')).toBeNull();
+  });
+
+  it('člen napadené skupiny – engaged', () => {
+    const party = {
+      id: 0,
+      phase: 'out' as const,
+      controllable: false,
+      leaderId: 3,
+      waitDaysLeft: null,
+      horseWork: null,
+      engaged: { journeyId: 'jb', fightId: 4 },
+      groups: [{ id: 0, cell: { x: 1, y: 0 }, pos: { x: 0, z: 0 }, goal: null, arrived: true }],
+      people: [
+        {
+          personId: 3,
+          group: 0,
+          lord: true,
+          rider: false,
+          mounted: false,
+          horse: null,
+          horseId: null,
+          wounded: false,
+          strength: 2,
+          female: false,
+          child: false,
+        },
+      ],
+    };
+    expect(expeditionPersonState(undefined, 3, [party], null)).toMatchObject({
+      inParty: true,
+      engaged: true,
+    });
   });
 });

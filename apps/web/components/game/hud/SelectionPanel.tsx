@@ -22,7 +22,7 @@ import { AbandonPartButton } from './AbandonPartButton';
 import { StructureUseButtons, type StructureUseActions } from './StructureUseButtons';
 import { CancelConstructionButton } from './RelocationControls';
 import type { ExpeditionCommand } from '@bohemia/game';
-import type { PatrolPanel } from '@/lib/expedition-buttons';
+import type { AttackAim, PatrolPanel } from '@/lib/expedition-buttons';
 import { GroupBody } from './selection/expedition';
 import { Tooltip } from './Tooltip';
 import { StewardBuiltMark } from './StewardToggle';
@@ -135,6 +135,7 @@ export function SelectionPanel({
   onOrderQuarrying,
   expeditionCommand,
   patrol,
+  attack,
 }: {
   details: SelectionDetails | null;
   /** Příkaz vybraným lidem – Osedlat, Sesednout, Domů (`useExpeditionOrders`); jinak chybí. */
@@ -142,6 +143,8 @@ export function SelectionPanel({
     ((c: ExpeditionCommand, screen?: { x: number; y: number }) => void) | undefined;
   /** Panel hlídky vybrané stojící skupiny (`useExpeditionOrders`); jinak null nebo chybí. */
   patrol?: PatrolPanel | null | undefined;
+  /** Zaměřování tlačítkem Útok (`useExpeditionOrders`); jinak null nebo chybí. */
+  attack?: AttackAim | null | undefined;
   /** Nalámat do zásoby `m3` kamene v lomu (server action – fortifications.md, Kámen). */
   onOrderQuarrying?: (outcropId: number, m3: number) => Promise<void>;
   /** Opustí díl pole, nebo ho vrátí do osevu (server action – fields.md, Opuštěný díl). */
@@ -245,6 +248,7 @@ export function SelectionPanel({
         onInviteMaster={onInviteMaster}
         expeditionCommand={expeditionCommand}
         patrol={patrol}
+        attack={attack}
       />
     );
   } else if (details.kind === 'plough-team') {
@@ -431,6 +435,7 @@ export function SelectionPanel({
         onSelectTarget={onSelectTarget}
         expeditionCommand={expeditionCommand}
         patrol={patrol}
+        attack={attack}
       />
     );
   } else if (details.kind === 'dwellings') {

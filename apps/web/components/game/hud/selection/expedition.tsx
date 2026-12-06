@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import type { ExpeditionCommand } from '@bohemia/game';
-import type { PatrolPanel } from '@/lib/expedition-buttons';
+import type { AttackAim, PatrolPanel } from '@/lib/expedition-buttons';
 import type { SelectionDetails } from '@/lib/selection-details';
 import { formatInteger } from '@/lib/village-format';
 import type { VillageTarget } from '@/lib/scene/village-picking';
@@ -18,6 +18,7 @@ export function GroupBody({
   onSelectTarget,
   expeditionCommand,
   patrol,
+  attack,
 }: {
   details: Extract<SelectionDetails, { kind: 'people' }>;
   onSelectTarget?: ((target: VillageTarget) => void) | undefined;
@@ -25,6 +26,8 @@ export function GroupBody({
     ((c: ExpeditionCommand, screen?: { x: number; y: number }) => void) | undefined;
   /** Nastavení hlídky stojící skupiny – rozcestník Stráž (`useExpeditionOrders`); jinak null. */
   patrol?: PatrolPanel | null | undefined;
+  /** Zaměřování tlačítkem Útok (`useExpeditionOrders`); jinak null nebo chybí. */
+  attack?: AttackAim | null | undefined;
 }): ReactElement {
   return (
     <div className="flex min-w-0 flex-col justify-center gap-1.5" data-testid="selection-people">
@@ -59,7 +62,12 @@ export function GroupBody({
           </span>
         </Tooltip>
         {expeditionCommand && (
-          <ExpeditionButtons people={details.states} command={expeditionCommand} patrol={patrol} />
+          <ExpeditionButtons
+            people={details.states}
+            command={expeditionCommand}
+            patrol={patrol}
+            attack={attack}
+          />
         )}
       </div>
     </div>

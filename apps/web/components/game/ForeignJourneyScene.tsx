@@ -5,6 +5,8 @@ import type { GridCell, SeenCell, WorldClock } from '@bohemia/game';
 import { setE2EHook } from '@/lib/e2e-hooks';
 import { seenSceneKey, seenVillageOf } from '@/lib/journey-scene-view';
 import {
+  expeditionsKey,
+  sceneFightOf,
   sceneJourneysOf,
   type ExpeditionView,
   type JourneyView,
@@ -15,8 +17,9 @@ import type { ForeignMap } from '@/lib/foreign-map';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import { axesKey, withTrailContinuations } from '@/lib/trail-view';
 import { useForeignTrails } from '@/hooks/use-foreign-trails';
+import { useCellVisitors } from '@/hooks/use-journey-visitors';
 import type { SceneVillage } from '@/lib/village-view-scene-types';
-import type { ForeignMapResponse } from '@/lib/war-scene-view';
+import { fightWarOf, type ForeignMapResponse } from '@/lib/war-scene-view';
 import { GameView } from './GameView';
 import { LordAwayBadge } from './hud/LordAwayBadge';
 import { ExpeditionButtons } from './hud/ExpeditionButtons';
@@ -126,10 +129,21 @@ export function ForeignJourneyScene({
 
   // jen výjezd na této mapě – jezdci a praporek v cíli
   const here = journey && journey.cell.x === cell.x && journey.cell.y === cell.y ? journey : null;
+  // cizí skupiny v dohledu hloučků hráče (plán 2026-12-06-groups – Úloha A4) – s takty vlastních
+  // výprav; známý režim bez skupin
+  const visitors = useCellVisitors(isKnown ? null : cell, expeditionsKey(expeditions));
   const journeys = useMemo(
-    () => sceneJourneysOf({ own: expeditions, visitors: [], cell, villageId }),
-    [expeditions, cell, villageId],
+    () => sceneJourneysOf({ own: expeditions, visitors, cell, villageId }),
+    [expeditions, visitors, cell, villageId],
   );
+  // boj skupin na této mapě – vlastní útok, nebo cizí skupina proti našim lidem
+  const fight = useMemo(
+    () => sceneFightOf({ own: expeditions, visitors, cell }),
+    [expeditions, visitors, cell],
+  );
+  useEffect(() => {
+    scene?.setJourneyFight(fightWarOf(fight));
+  }, [scene, fight]);
   useEffect(() => {
     scene?.setWorldClock(clock);
   }, [scene, clock]);
@@ -242,6 +256,7 @@ export function ForeignJourneyScene({
             people={orders.buttons}
             command={orders.command}
             patrol={orders.patrol}
+            attack={orders.attack}
             placement="below"
           />
         )}

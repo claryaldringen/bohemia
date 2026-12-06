@@ -4,6 +4,7 @@ import {
   dropHunters,
   msOfTick,
   newJourney,
+  openBattle,
   releaseQuarry,
   type HuntStart,
   type JourneyRecruit,
@@ -265,5 +266,81 @@ describe('pohled na lov (plán 2026-11-22-hunting, Úloha 9)', () => {
     // skončená výprava – záměr už neplatí
     await journeys.end('j0');
     expect(await running('pa', 'brod')).toBe(false);
+  });
+});
+
+describe('boj skupin v pohledu (plán 2026-12-06-groups – Úloha A4)', () => {
+  const TARGET = {
+    kind: 'party' as const,
+    journeyId: 'jb',
+    partyId: 0,
+    playerId: 'pb',
+    houseId: 'h-pb',
+    villageId: 'brod',
+  };
+
+  /** Výprava `j1` se skupinou v útoku a bojem `id` 3 (jeden útočník, bez obránců). */
+  function fighting(): JourneyState {
+    const state = expedition('j1', 'lhota', [person(1), person(2)]);
+    const party = state.parties[0]!;
+    party.attack = { ...TARGET, personId: 7 };
+    const g = state.groups[0]!;
+    const battle = openBattle({
+      attackers: [
+        {
+          member: 1,
+          group: g.id,
+          line: true,
+          mounted: false,
+          strength: 2,
+          health: 100,
+          pos: { x: 40, z: 5 },
+        },
+      ],
+      defenders: [],
+      groups: [{ id: g.id, order: 'attack-all', holdAt: null }],
+      commander: null,
+      deputy: null,
+      liveCommand: false,
+    });
+    state.fights = [
+      { id: 3, target: TARGET, cell: { x: 1, y: 0 }, battle, parties: [party.id], openedTick: 9 },
+    ];
+    return state;
+  }
+
+  it('běžící boj – fights s polem, cílem, skupinami a bojem pro scénu; skupina nese útok', async () => {
+    const journeys = new InMemoryJourneys();
+    await journeys.create(fighting());
+    const [view] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    expect(view!.fights).toHaveLength(1);
+    const fight = view!.fights[0]!;
+    expect(fight).toMatchObject({ id: 3, cell: { x: 1, y: 0 }, target: TARGET, parties: [0] });
+    expect(fight.battle.outcome).toBe('ongoing');
+    expect(fight.battle.fighters).toHaveLength(1);
+    // vlastní bojovník nese zdraví (strana útočníka)
+    expect(fight.battle.fighters[0]).toMatchObject({ side: 'attack', health: 100 });
+    expect(view!.parties[0]!.attack).toEqual({ ...TARGET, personId: 7 });
+    expect(view!.parties[0]!.engaged).toBeUndefined();
+  });
+
+  it('výprava bez boje – fights prázdné, skupina bez útoku', async () => {
+    const journeys = new InMemoryJourneys();
+    await journeys.create(expedition('j1', 'lhota', [person(1)]));
+    const [view] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    expect(view!.fights).toEqual([]);
+    expect(view!.parties[0]!.attack).toBeUndefined();
+  });
+
+  it('napadená skupina – engaged s odkazem na boj, hráč jí nerozkazuje', async () => {
+    const journeys = new InMemoryJourneys();
+    const state = expedition('j1', 'lhota', [person(1)]);
+    state.parties[0]!.engaged = { journeyId: 'jb', fightId: 4 };
+    await journeys.create(state);
+    const [view] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    expect(view!.parties[0]).toMatchObject({
+      engaged: { journeyId: 'jb', fightId: 4 },
+      controllable: false,
+    });
   });
 });

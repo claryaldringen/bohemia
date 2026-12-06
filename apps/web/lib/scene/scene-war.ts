@@ -2,7 +2,7 @@ import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { Scene } from '@babylonjs/core/scene';
 import { surfaceAt, type Landscape } from '@bohemia/game';
-import type { SceneHunt } from '../journey-view';
+import { journeyOfKey, type SceneHunt } from '../journey-view';
 import { ArmyRenderer, type SceneWar } from './army-renderer';
 import type { LitBand } from './fog-of-war';
 import type { ChoreoPeople, ExpeditionScenePhase, ExpeditionYard } from './expedition-choreo';
@@ -19,6 +19,20 @@ import type { CartCaravan } from './cart-layout';
 import { travellerCartPlans, type SceneTraveller } from './travellers';
 import { prepareDwellingMaterial } from './village-renderer-shared';
 import type { Project } from './villager-pick';
+
+/**
+ * Člověk výpravy pod kurzorem (cíl Útoku – plán 2026-12-06-groups, Úloha A4): výprava (id
+ * z databáze, ne klíč hloučku), skupina, vlastní nebo cizí, ves vlastní skupiny jiné vsi, id osoby
+ * (jen vlastní lidé) a válka s rodem skupiny.
+ */
+export interface JourneyHit {
+  journeyId: string;
+  partyId: number;
+  own: boolean;
+  villageId?: string;
+  personId: number | null;
+  atWar: boolean;
+}
 
 /** Vstupy války ve scéně. */
 export interface WarViewDeps {
@@ -37,7 +51,12 @@ export interface WarViewDeps {
  */
 export class SceneWarView {
   private army: ArmyRenderer | null = null;
+  /** Co se kreslí – válka tažení, jinak boj skupin (`campaignWar ?? fightWar`). */
   private war: SceneWar | null = null;
+  /** Válka tažení na mapě (`set`) – má přednost před bojem skupin. */
+  private campaignWar: SceneWar | null = null;
+  /** Boj skupin na mapě (`setFight` – plán 2026-12-06-groups, Úloha A4). */
+  private fightWar: SceneWar | null = null;
   /** Výjezdy vojvody na mapě (vlastní i návštěvníci – journey-riders.ts). */
   private journeys: readonly SceneJourney[] = [];
   /** Kdo jde mapou – karavany kupců a cesty mezi vsemi (travellers.ts). */
@@ -225,6 +244,22 @@ export class SceneWarView {
    * Místa dvorce pro odjezd a příjezd výjezdu (villager-plan-lord.ts – `expeditionYard`); domov, od
    * kterého se odjezd a příjezd měří, nese výjezd ze serveru (expedition-choreo.ts).
    */
+  /** Člověk výpravy pod kurzorem a jeho skupina (`JourneyHit`); skupina bez `partyId` – null. */
+  journeyHit(x: number, y: number, project: Project): JourneyHit | null {
+    const hit = this.riderHit(x, y, project);
+    if (!hit) return null;
+    const journey = this.journeys.find((j) => j.journeyId === hit.pose.journeyId);
+    if (journey?.partyId === undefined) return null;
+    return {
+      journeyId: journeyOfKey(journey.journeyId),
+      partyId: journey.partyId,
+      own: journey.own,
+      ...(journey.villageId !== undefined ? { villageId: journey.villageId } : {}),
+      personId: hit.pose.personId,
+      atWar: journey.atWar === true,
+    };
+  }
+
   setExpeditionYard(yard: ExpeditionYard | null): void {
     this.yard = yard;
     this.army?.setExpeditionYard(yard);
@@ -289,6 +324,20 @@ export class SceneWarView {
    * války; null – nic. Mezi takty se muži posouvají plynule v `animate()`.
    */
   set(war: SceneWar | null): void {
+    this.campaignWar = war;
+    this.show(war ?? this.fightWar);
+  }
+
+  /**
+   * Boj skupin na mapě (plán 2026-12-06-groups – Úloha A4): kreslí ho vojsko jako boj tažení, jen
+   * když na mapě není tažení (`SceneWar` je jeden – tažení má přednost); null – žádný.
+   */
+  setFight(war: SceneWar | null): void {
+    this.fightWar = war;
+    if (this.campaignWar === null) this.show(war);
+  }
+
+  private show(war: SceneWar | null): void {
     this.war = war;
     const dataset = this.deps.canvas.dataset;
     // kolik mužů scéna dostala (boj – bojovníci, pochod – muži skupin) – pro e2e

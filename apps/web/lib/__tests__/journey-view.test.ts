@@ -35,6 +35,7 @@ const view = (pos: { x: number; z: number }, cell = { x: 1, y: 1 }, tick = 10): 
   homePos: { x: 5, z: 5 },
   seen: { '1,1': { trail: [], parts: [] } as unknown as SeenCell },
   hunt: null,
+  fights: [],
   parties: [
     {
       id: 0,

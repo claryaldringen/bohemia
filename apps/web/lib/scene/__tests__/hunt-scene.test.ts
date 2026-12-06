@@ -224,6 +224,7 @@ describe('sceneHuntOf – lov vsi scény', () => {
       day: 0,
       home: { x: 0, y: 0 },
       homePos: { x: 0, z: 0 },
+      fights: [],
       parties: [],
       seen: {},
       hunt: huntView,

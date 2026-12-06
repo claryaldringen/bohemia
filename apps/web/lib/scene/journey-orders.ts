@@ -1,5 +1,6 @@
-import type { Direction8, GridCell, JourneyOrder, Pos } from '@bohemia/game';
+import type { Direction8, ExpeditionCommand, GridCell, JourneyOrder, Pos } from '@bohemia/game';
 import { GRID_STEPS } from '@bohemia/game';
+import type { JourneyHit } from './scene-war';
 
 // Rozkaz vybraným lidem z kliknutí do scény (expeditions.md – Výběr a skupina): pravé tlačítko na
 // zem dá `go` (s mapou, kterou scéna ukazuje), u okraje mapy `cross` na souseda v tom směru
@@ -62,4 +63,27 @@ export function orderClick(input: {
   if (input.order === null || input.sending === true) return { kind: 'none' };
   if (input.refusal !== null) return { kind: 'refuse', text: input.refusal };
   return { kind: 'send', order: input.order };
+}
+
+/** Cíl Útoku pro příkaz výpravy (`ExpeditionCommand` – `attack`). */
+export type AttackTarget = Extract<ExpeditionCommand, { kind: 'attack' }>['target'];
+
+/**
+ * Cíl Útoku z člověka výpravy pod kurzorem (groups.md – Rozhodnutí Martina, body 2 a 15): pravé
+ * tlačítko (`force` false) jen na skupinu rodu ve válce, tlačítko Útok (`force` true) na kohokoli
+ * živého – i skupinu vlastního rodu z jiné vsi. Vlastní výprava vybraných (`ownJourneys`) a prázdno
+ * cílem nejsou (null). Id člověka jen u vlastních lidí – cizí id hráč nezná.
+ */
+export function attackTarget(
+  hit: JourneyHit | null,
+  ownJourneys: readonly string[],
+  force: boolean,
+): AttackTarget | null {
+  if (!hit || ownJourneys.includes(hit.journeyId)) return null;
+  if (!force && !hit.atWar) return null;
+  return {
+    journeyId: hit.journeyId,
+    partyId: hit.partyId,
+    ...(hit.personId !== null ? { personId: hit.personId } : {}),
+  };
 }

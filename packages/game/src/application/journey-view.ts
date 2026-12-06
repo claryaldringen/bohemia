@@ -10,12 +10,14 @@ import {
   patrolBlocks,
   patrolKey,
   upgradeJourney,
+  warSceneBattleOf,
   type CampaignPlace,
   type JourneyParty,
   type JourneyPhase,
   type JourneyState,
   type Pos,
   type SeenCell,
+  type WarSceneBattle,
 } from '../domain/war';
 import { mapGrid, type SightGridCache } from './campaign-view';
 import type { CampaignCells } from './campaigns';
@@ -25,6 +27,7 @@ import type { JourneyRepository } from './journeys';
 import { houseName } from './negotiation-chronicle';
 import type { PatrolPoint, PatrolRepository } from './patrols';
 import { findPlayerVillage, type PlayerVillagesDeps } from './player-villages';
+import { warOpponent, type WarRepository } from './wars';
 
 // Rozkazy a pohled na výjezd vojvody (lord-control.md – Rozkazy, Na místě a návrat, Soused; plán
 // 2026-11-13 – Úloha 5). Web volá tyhle use-casy; stav počítá worker, tady se jen čte kontrolní
@@ -143,11 +146,13 @@ export interface JourneyVisitor {
 
 export interface VisitorsDeps extends PlayerVillagesDeps {
   journeys: Pick<JourneyRepository, 'onCell' | 'checkpoint'>;
-  houses: Pick<HouseRepository, 'byId'>;
+  houses: Pick<HouseRepository, 'byId' | 'activeOf'>;
   cells: CampaignCells;
   grids?: SightGridCache;
   /** Registr hlídek – závora u stojícího hloučku hlídky na mapě (`PatrolSpotView`). */
   patrols?: Pick<PatrolRepository, 'onCells'>;
+  /** Války rodu hráče (`ExpeditionVisitor.atWar`); bez nich je rod v míru se všemi. */
+  wars?: Pick<WarRepository, 'activeOf'>;
 }
 
 /** Skupina výpravy na mapě vsi – co o ní hostitel smí vědět (expeditions.md – Soused). */
@@ -161,6 +166,16 @@ export interface ExpeditionVisitor {
   leaderName: string | null;
   /** Jméno rodu (jako v panelu Rod). */
   houseName: string;
+  /**
+   * Rod skupiny je ve válce s rodem hráče – pravé tlačítko na ni je Útok (groups.md – Rozhodnutí
+   * Martina, bod 2); vlastní rod a mír false.
+   */
+  atWar: boolean;
+  /**
+   * Boj, ve kterém skupina útočí na lidi hráče (plán 2026-12-06-groups – Úloha A4;
+   * `warSceneBattleOf` ze strany obránce) – scéna ho kreslí místo hloučků; jinak chybí.
+   */
+  fight?: WarSceneBattle;
   tick: number;
   /**
    * Hloučky skupiny na této mapě (cíl jen u vlastní skupiny); `patrol` – hlouček stojí a hlídá
@@ -195,11 +210,7 @@ export async function expeditionVisitorsOn(
   const settlement = stamp ? await deps.settlements.find(stamp.settlementId) : null;
   if (!settlement || settlement.ownerId !== input.playerId || !settlement.worldCell) return [];
   const cell: GridCell = { x: settlement.worldCell.x, y: settlement.worldCell.y };
-  const states: JourneyState[] = [];
-  for (const id of await deps.journeys.onCell(cell)) {
-    const point = await deps.journeys.checkpoint(id);
-    if (point) states.push(upgradeJourney(point.state));
-  }
+  const states = await statesOnCell(deps, cell);
   if (states.length === 0) return [];
   // stav vsi (domy a den pro dohled) jen když je co ověřovat – cizí skupina na mapě
   const foreign = states.some((s) => s.playerId !== input.playerId);
@@ -209,20 +220,100 @@ export async function expeditionVisitorsOn(
     ? own.village.state.dwellings.map((d) => ({ x: d.position.x, z: d.position.z }))
     : [];
   const grid = own ? await mapGrid(deps, cell, own.village.state.lastDay) : null;
+  return visitorsOf(deps, { playerId: input.playerId, cell, states, eyes, grid });
+}
+
+/**
+ * Skupiny výprav na mapě `cell` pro hráče se skupinou na ní (cizí mapa za skupinou – plán
+ * 2026-12-06-groups – Úloha A4): vlastní skupiny vždy, cizí, když je vidí některý hlouček hráče na
+ * té mapě (`inSight` jako u vsi, očima jsou jen hloučky – domy cizí mapy hráči nepatří). Skupina,
+ * která útočí na lidi hráče, je vidět vždy (s bojem). Hráč bez skupiny na mapě: prázdno.
+ */
+export async function expeditionVisitorsOnCell(
+  deps: VisitorsDeps,
+  input: { playerId: string; cell: GridCell },
+): Promise<ExpeditionVisitor[]> {
+  const { playerId, cell } = input;
+  const states = await statesOnCell(deps, cell);
+  const mine = states.filter((s) => s.playerId === playerId);
+  const eyes = mine.flatMap((s) =>
+    s.groups
+      .filter(
+        (g) =>
+          sameCell(g.cell, cell) &&
+          s.members.some((m) => m.group === g.id && m.status === 'active'),
+      )
+      .map((g) => ({ x: g.pos.x, z: g.pos.z })),
+  );
+  const [first] = mine;
+  if (first === undefined || eyes.length === 0) return [];
+  const foreign = states.some((s) => s.playerId !== playerId);
+  const grid = foreign ? await mapGrid(deps, cell, first.day) : null;
+  return visitorsOf(deps, { playerId, cell, states, eyes, grid });
+}
+
+/** Kontrolní body výprav s hloučkem na mapě `cell` (převedené `upgradeJourney`). */
+async function statesOnCell(
+  deps: Pick<VisitorsDeps, 'journeys'>,
+  cell: GridCell,
+): Promise<JourneyState[]> {
+  const states: JourneyState[] = [];
+  for (const id of await deps.journeys.onCell(cell)) {
+    const point = await deps.journeys.checkpoint(id);
+    if (point) states.push(upgradeJourney(point.state));
+  }
+  return states;
+}
+
+/** Rody ve válce s rodem hráče (`warOpponent`); bez rodu nebo bez úložiště válek nikdo. */
+async function enemyHousesOf(deps: VisitorsDeps, playerId: string): Promise<Set<string>> {
+  const house = deps.wars ? await deps.houses.activeOf(playerId) : null;
+  if (!house || !deps.wars) return new Set();
+  return new Set((await deps.wars.activeOf(house.id)).map((w) => warOpponent(w, house.id)));
+}
+
+/**
+ * Skupiny výprav `states` na mapě `cell`, jak je vidí hráč: vlastní celé, cizí jen hloučky
+ * v dohledu očí `eyes` (`inSight` po mřížce `grid`) – a skupina, která bojuje s lidmi hráče, celá.
+ */
+async function visitorsOf(
+  deps: VisitorsDeps,
+  input: {
+    playerId: string;
+    cell: GridCell;
+    states: readonly JourneyState[];
+    eyes: readonly Pos[];
+    grid: Awaited<ReturnType<typeof mapGrid>> | null;
+  },
+): Promise<ExpeditionVisitor[]> {
+  const { playerId, cell, states, eyes, grid } = input;
   // hlídky na mapě jen, stojí-li tu některá skupina, která hlídá
   const patrolling = states.some((s) => s.parties.some((p) => patrolBlocks(p.patrol)));
   const spots =
     patrolling && deps.patrols ? patrolSpotViews(await deps.patrols.onCells([cell])) : null;
+  const enemies = states.some((s) => s.playerId !== playerId)
+    ? await enemyHousesOf(deps, playerId)
+    : new Set<string>();
   const visitors: ExpeditionVisitor[] = [];
   for (const state of states) {
-    const mine = state.playerId === input.playerId;
+    const mine = state.playerId === playerId;
     const house = await deps.houses.byId(state.houseId);
     for (const party of state.parties) {
+      // boj, ve kterém skupina útočí na lidi hráče na této mapě – strana obránce
+      const fought = mine
+        ? undefined
+        : (state.fights ?? []).find(
+            (f) =>
+              f.parties.includes(party.id) &&
+              f.target.playerId === playerId &&
+              sameCell(f.cell, cell),
+          );
+      const fight = fought ? warSceneBattleOf(fought.battle, state.day, 'defend') : null;
       const seen = state.groups.filter(
         (g) =>
           g.party === party.id &&
           sameCell(g.cell, cell) &&
-          (mine || eyes.some((e) => inSight(grid, e, g.pos))),
+          (mine || fight !== null || eyes.some((e) => inSight(grid, e, g.pos))),
       );
       if (seen.length === 0) continue;
       const ids = new Set(seen.map((g) => g.id));
@@ -235,6 +326,8 @@ export async function expeditionVisitorsOn(
         villageId: mine ? state.home.villageId : null,
         leaderName,
         houseName: house ? await houseName(deps, house) : (leaderName ?? ''),
+        atWar: !mine && enemies.has(state.houseId),
+        ...(fight ? { fight } : {}),
         tick: state.tick,
         groups: seen.map((g) => {
           const patrol = spots?.get(patrolKey(state.id, g.id));

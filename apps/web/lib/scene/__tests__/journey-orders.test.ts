@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { EDGE_BAND_M, edgeDirection, orderClick, orderFromClick } from '../journey-orders';
+import {
+  attackTarget,
+  EDGE_BAND_M,
+  edgeDirection,
+  orderClick,
+  orderFromClick,
+} from '../journey-orders';
+import type { JourneyHit } from '../scene-war';
 
 const MAP = 1920;
 const H = MAP / 2;
@@ -75,5 +82,41 @@ describe('orderClick', () => {
   });
   it('mimo terén nic', () => {
     expect(orderClick({ order: null, refusal: 'x' })).toEqual({ kind: 'none' });
+  });
+});
+
+describe('attackTarget (plán 2026-12-06-groups – Úloha A4)', () => {
+  const ENEMY: JourneyHit = {
+    journeyId: 'jb',
+    partyId: 2,
+    own: false,
+    personId: null,
+    atWar: true,
+  };
+
+  it('pravé tlačítko (bez síly) jen na rod ve válce; cizí id člověka se neposílá', () => {
+    expect(attackTarget(ENEMY, ['j1'], false)).toEqual({ journeyId: 'jb', partyId: 2 });
+    expect(attackTarget({ ...ENEMY, atWar: false }, ['j1'], false)).toBeNull();
+  });
+
+  it('tlačítko Útok (silou) na kohokoli živého – i vlastní rod z jiné vsi s člověkem', () => {
+    expect(attackTarget({ ...ENEMY, atWar: false }, ['j1'], true)).toEqual({
+      journeyId: 'jb',
+      partyId: 2,
+    });
+    const kin: JourneyHit = {
+      journeyId: 'jc',
+      partyId: 0,
+      own: true,
+      villageId: 'v2',
+      personId: 4,
+      atWar: false,
+    };
+    expect(attackTarget(kin, ['j1'], true)).toEqual({ journeyId: 'jc', partyId: 0, personId: 4 });
+  });
+
+  it('vlastní výprava vybraných a prázdno nejsou cíl', () => {
+    expect(attackTarget({ ...ENEMY, journeyId: 'j1' }, ['j1'], true)).toBeNull();
+    expect(attackTarget(null, ['j1'], true)).toBeNull();
   });
 });

@@ -10,10 +10,14 @@ import {
   patrolBlocks,
   patrolKey,
   upgradeJourney,
+  warSceneBattleOf,
   type CampaignPlace,
+  type FightRef,
+  type FightTarget,
   type HorseWork,
   type HuntBeaters,
   type HuntFight,
+  type JourneyFight,
   type JourneyHunt,
   type JourneyMember,
   type JourneyParty,
@@ -23,6 +27,7 @@ import {
   type Pos,
   type QuarryState,
   type SeenCell,
+  type WarSceneBattle,
 } from '../domain/war';
 import { cellKey } from '../domain/war/campaign-tick';
 import {
@@ -57,6 +62,13 @@ export interface PartyView {
   horseWork: HorseWork | null;
   /** Nastavení hlídání (plán 2026-12-05-patrols – Úloha 1); chybí – skupina jen stojí nebo jde. */
   patrol?: PatrolSettings;
+  /** Cíl Útoku skupiny (groups.md – Rozhodnutí plánu 1–8); chybí – neútočí. */
+  attack?: FightTarget;
+  /**
+   * Skupina je napadená a bojuje v boji jiné výpravy (groups.md – Rozhodnutí plánu 9) – hráč jí
+   * nerozkazuje (`controllable` false), ve scéně ji kreslí boj; chybí – napadená není.
+   */
+  engaged?: FightRef;
   groups: {
     id: number;
     cell: GridCell;
@@ -110,6 +122,21 @@ export interface ExpeditionView {
   seen: Record<string, SeenCell>;
   /** Lov vsi ve výpravě (plán 2026-11-22-hunting – Úloha 9); null – žádný neběží. */
   hunt: HuntView | null;
+  /** Běžící boje útočících skupin výpravy (plán 2026-12-06-groups – Úloha A4); žádný – []. */
+  fights: FightView[];
+}
+
+/**
+ * Boj útočící skupiny, jak ho vidí její hráč (plán 2026-12-06-groups – Úloha A4): mapa, cíl,
+ * skupiny výpravy v boji (`parties` – ve scéně je kreslí boj, ne hloučky) a boj pro scénu
+ * (`warSceneBattleOf` – strana útočníka).
+ */
+export interface FightView {
+  id: number;
+  cell: GridCell;
+  target: FightTarget;
+  parties: number[];
+  battle: WarSceneBattle;
 }
 
 /**
@@ -212,9 +239,28 @@ export async function expeditionViewsFor(
       parties: state.parties.map((party) => partyView(deps, state, party, spots)),
       seen: await seenOnMaps(deps, state),
       hunt: state.hunt ? huntView(state.hunt) : null,
+      fights: fightViews(state.fights ?? [], state.day),
     });
   }
   return views;
+}
+
+/** Běžící boje výpravy pro jejího hráče – strana útočníka. */
+function fightViews(fights: readonly JourneyFight[], day: number): FightView[] {
+  return fights.flatMap((f) => {
+    const battle = warSceneBattleOf(f.battle, day, 'attack');
+    return battle
+      ? [
+          {
+            id: f.id,
+            cell: { ...f.cell },
+            target: structuredClone(f.target),
+            parties: [...f.parties],
+            battle,
+          },
+        ]
+      : [];
+  });
 }
 
 /** Zvíře v lese (`hidden`) a zmizelé (`gone`) scéna nekreslí. */
@@ -261,6 +307,8 @@ function partyView(
     waitDaysLeft: waitDaysLeft(state, party, deps.world),
     horseWork: party.horseWork ? structuredClone(party.horseWork) : null,
     ...(party.patrol ? { patrol: structuredClone(party.patrol) } : {}),
+    ...(party.attack ? { attack: structuredClone(party.attack) } : {}),
+    ...(party.engaged ? { engaged: { ...party.engaged } } : {}),
     groups: groups.map((g) => {
       const setOut = groupSetOut(state, g);
       const patrol = spots?.get(patrolKey(state.id, g.id));

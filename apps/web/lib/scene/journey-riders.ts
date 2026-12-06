@@ -93,6 +93,11 @@ export interface SceneJourney extends Pick<
    * závory (patrol-barrier.ts – `patrolBarriers`). Hlouček, který nehlídá, – chybí.
    */
   patrol?: PatrolSpotView;
+  /**
+   * Rod skupiny je ve válce s rodem hráče (`ExpeditionVisitor.atWar`) – pravé tlačítko na její
+   * lidi je Útok (groups.md – Rozhodnutí Martina, bod 2); jinak chybí.
+   */
+  atWar?: true;
 }
 
 /** Muž výjezdu nakreslený ve scéně – poloha, směr a rychlost. */

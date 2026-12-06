@@ -42,6 +42,11 @@ export type GatePick = (point: { x: number; z: number } | null) => void;
  */
 export interface OrderMode {
   order: (point: { x: number; z: number } | null, screen: { x: number; y: number }) => void;
+  /**
+   * Levé kliknutí (zaměřování Útoku – plán 2026-12-06-groups, Úloha A4): true – kliknutí patří
+   * režimu a nevybírá; false nebo chybí – běžný výběr.
+   */
+  primary?: (point: { x: number; z: number } | null, screen: { x: number; y: number }) => boolean;
   hover: (
     point: { x: number; z: number } | null,
     screen: { x: number; y: number } | null,
@@ -245,6 +250,10 @@ export class ScenePointer {
       const ground = this.pickGround(at.x, at.y);
       this.orderMode.order(ground ? { x: ground[0], z: ground[1] } : null, at);
       return;
+    }
+    if (event.button === 0 && this.orderMode?.primary) {
+      const ground = this.pickGround(at.x, at.y);
+      if (this.orderMode.primary(ground ? { x: ground[0], z: ground[1] } : null, at)) return;
     }
     if (event.button === 0) {
       this.lastClick = nextClick(this.lastClick, { ...at, at: event.timeStamp });

@@ -5,8 +5,9 @@ import {
   type ExpeditionView,
   type ExpeditionVisitor,
   type PartyView,
+  type WarSceneBattle,
 } from '@bohemia/game';
-import { homeCellOf, sceneHuntOf, sceneJourneysOf } from '../journey-view';
+import { homeCellOf, sceneFightOf, sceneHuntOf, sceneJourneysOf } from '../journey-view';
 import { selectedPartyKeys } from '../scene/journey-marker';
 import { journeyFormation, selectedRider } from '../scene/journey-riders';
 import { sceneLabor } from '../village-view-scene';
@@ -42,6 +43,7 @@ function view(over: Partial<ExpeditionView> = {}): ExpeditionView {
     homePos: { x: 5, z: 5 },
     seen: {},
     hunt: null,
+    fights: [],
     parties: [
       {
         id: 0,
@@ -74,6 +76,7 @@ function visitor(over: Partial<ExpeditionVisitor> = {}): ExpeditionVisitor {
     villageId: null,
     leaderName: 'Vratislav',
     houseName: 'Lučané',
+    atWar: false,
     tick: 48,
     groups: [{ id: 0, pos: { x: -20, z: 30 }, goal: null }],
     people: [
@@ -355,5 +358,71 @@ describe('ves odříznutého nováčka – lov ve výpravě místní mřížky r
     expect(sceneJourneysOf({ own: [local], visitors: [], cell: null, villageId: 'v1' })).toEqual(
       [],
     );
+  });
+});
+
+describe('boj skupin ve scéně (plán 2026-12-06-groups – Úloha A4)', () => {
+  const BATTLE: WarSceneBattle = {
+    ticks: 3,
+    outcome: 'ongoing',
+    fighters: [],
+    groups: [],
+    closedGates: [],
+    breaches: [],
+    ladders: [],
+    walls: [],
+  };
+  const TARGET = {
+    kind: 'party' as const,
+    journeyId: 'j2',
+    partyId: 0,
+    playerId: 'pb',
+    houseId: 'hb',
+    villageId: 'vb',
+  };
+  const fight = { id: 3, cell: HOME, target: TARGET, parties: [0], battle: BATTLE };
+
+  it('rod ve válce – hlouček nese atWar (pravé tlačítko na něj je Útok)', () => {
+    const [own, enemy] = sceneJourneysOf({
+      own: [view()],
+      visitors: [visitor({ atWar: true })],
+      cell: HOME,
+      villageId: 'v1',
+    });
+    expect(own?.atWar).toBeUndefined();
+    expect(enemy?.atWar).toBe(true);
+  });
+
+  it('lidi v boji kreslí boj: útočící skupina, její cíl, napadená skupina ani útočník na nás se nekreslí', () => {
+    const attacking = sceneJourneysOf({
+      own: [view({ fights: [fight] })],
+      visitors: [visitor()],
+      cell: HOME,
+      villageId: 'v1',
+    });
+    expect(attacking).toEqual([]);
+    const own = view();
+    own.parties[0]!.engaged = { journeyId: 'j2', fightId: 1 };
+    const attacked = sceneJourneysOf({
+      own: [own],
+      visitors: [visitor({ fight: BATTLE })],
+      cell: HOME,
+      villageId: 'v1',
+    });
+    expect(attacked).toEqual([]);
+  });
+
+  it('sceneFightOf – vlastní boj na této mapě, nebo boj cizí skupiny s našimi lidmi; jinak null', () => {
+    expect(sceneFightOf({ own: [view({ fights: [fight] })], visitors: [], cell: HOME })).toBe(
+      BATTLE,
+    );
+    expect(
+      sceneFightOf({ own: [view({ fights: [fight] })], visitors: [], cell: { x: 9, y: 9 } }),
+    ).toBeNull();
+    const theirs = { ...BATTLE, ticks: 7 };
+    expect(
+      sceneFightOf({ own: [view()], visitors: [visitor({ fight: theirs })], cell: HOME }),
+    ).toBe(theirs);
+    expect(sceneFightOf({ own: [view()], visitors: [visitor()], cell: HOME })).toBeNull();
   });
 });

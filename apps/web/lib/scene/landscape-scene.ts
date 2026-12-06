@@ -84,7 +84,7 @@ import {
   type ViewFootprint,
 } from './scene-projection';
 import { SceneSelection, type DraftListener, type PersonListener } from './scene-selection';
-import { SceneWarView } from './scene-war';
+import { SceneWarView, type JourneyHit } from './scene-war';
 import { withoutMen } from './expedition-choreo';
 import { journeyHorseIds, type SceneJourney } from './journey-riders';
 import { sceneTravellers } from './travellers';
@@ -729,6 +729,11 @@ export class LandscapeScene {
     this.war.set(war);
   }
 
+  /** Boj skupin na mapě (`SceneWarView.setFight` – tažení má přednost); null – žádný. */
+  setJourneyFight(war: SceneWar | null): void {
+    this.war.setFight(war);
+  }
+
   /** Meshe vojska, které se kreslí, a počty instancí (e2e, měření). */
   armyStats(): { name: string; count: number }[] {
     return this.war.stats();
@@ -797,6 +802,13 @@ export class LandscapeScene {
     const camera = this.rtsCamera?.camera;
     if (!camera) return false;
     return this.war.quarryHit(x, y, screenProjector(this.engine, this.canvas, camera)) !== null;
+  }
+
+  /** Člověk výpravy pod kurzorem – cíl Útoku (plán 2026-12-06-groups – Úloha A4); jinak null. */
+  journeyAt(x: number, y: number): JourneyHit | null {
+    const camera = this.rtsCamera?.camera;
+    if (!camera) return null;
+    return this.war.journeyHit(x, y, screenProjector(this.engine, this.canvas, camera));
   }
 
   /** Lov ve scéně pro e2e – zvíře (i na tyči), honci, psi a tyč. */

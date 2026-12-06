@@ -17,6 +17,7 @@ import { foreignJourneySelection, watchedJourneyCell } from '@/lib/journey-scene
 import {
   expeditionPersonState,
   patrolPanelState,
+  type AttackAim,
   type ExpeditionPersonState,
   type PatrolPanel,
 } from '@/lib/expedition-buttons';
@@ -29,7 +30,12 @@ import {
 } from '@/lib/journey-view';
 import type { JourneyView } from '@/lib/journey-view';
 import type { ScenePerson } from '@/lib/person-view';
-import { edgeDirection, orderClick, orderFromClick } from '@/lib/scene/journey-orders';
+import {
+  attackTarget,
+  edgeDirection,
+  orderClick,
+  orderFromClick,
+} from '@/lib/scene/journey-orders';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import { FORBIDDEN_CURSOR, cursorBlocked } from '@/lib/scene/march-cursor';
 import type { VillageTarget } from '@/lib/scene/village-picking';
@@ -63,6 +69,12 @@ const EDGE_CURSORS = {
  * server jako Domů – Martin 18. 11. 2026); jako kurzory akcí v 0 A.D., bez popisku.
  */
 export const HOME_CURSOR = "url('/icons/war/alarm-return-cursor.png') 16 16, pointer";
+
+/**
+ * Kurzor Útoku – nad člověkem skupiny rodu ve válce a při zaměřování tlačítkem Útok (plán
+ * 2026-12-06-groups – Úloha A4; bez nového obrázku).
+ */
+export const ATTACK_CURSOR = 'crosshair';
 
 /** Jak dlouho zůstane důvod odmítnutí u kurzoru (ms). */
 const NOTE_MS = 2500;
@@ -100,6 +112,11 @@ export interface ExpeditionOrders {
   command: (c: ExpeditionCommand, screen?: { x: number; y: number }) => void;
   /** Nastavení hlídky stojící skupiny (rozcestník Stráž – patrols.md); jinak null. */
   patrol: PatrolPanel | null;
+  /**
+   * Zaměřování tlačítkem Útok (groups.md – Rozhodnutí Martina, bod 2): klik na tlačítko → kurzor
+   * Útoku → levý klik na člověka nebo zvíře lovu; klik do prázdna a pravé tlačítko ho zruší.
+   */
+  attack: AttackAim;
 }
 
 /** Vojvoda vsi pro horní lištu: id, jméno a jestli je pryč. */
@@ -116,6 +133,7 @@ export interface LordAway {
 function inputOf(c: ExpeditionCommand): unknown {
   if (c.kind === 'order') return c.order;
   if (c.kind === 'patrol') return { kind: 'patrol', settings: c.settings };
+  if (c.kind === 'attack') return { kind: 'attack', target: c.target, force: c.force };
   return { kind: c.kind };
 }
 
@@ -373,16 +391,55 @@ export function useExpeditionOrders({
     modeRef.current = { watching, orderCell, orderMapSizeM, send, showError };
   }, [watching, orderCell, orderMapSizeM, send, showError]);
   const active = ids.length > 0;
+  // Zaměřování Útoku (tlačítko Útok) – režim rozkazu ho čte přes ref, ať se kvůli němu nezapíná
+  // znovu; výprava vybraných není cíl (`attackTarget`)
+  const [aiming, setAiming] = useState(false);
+  const aimingRef = useRef(aiming);
+  const ownJourneysRef = useRef<readonly string[]>([]);
+  useEffect(() => {
+    aimingRef.current = aiming;
+    ownJourneysRef.current = homeViews.map((v) => v.journeyId);
+  }, [aiming, homeViews]);
+  useEffect(() => {
+    if (!active) setAiming(false);
+  }, [active]);
+  const toggleAim = useCallback((): void => setAiming((a) => !a), []);
+  const attack = useMemo(
+    (): AttackAim => ({ active: aiming, toggle: toggleAim }),
+    [aiming, toggleAim],
+  );
   useEffect(() => {
     if (!orderScene || !active) return;
+    // útok na vyhnané zvíře lovu (hunting.md – Soubor); rozhodne server
+    const strike = (screen: { x: number; y: number }): void => {
+      const { send, showError } = modeRef.current;
+      if (strikeRefusalRef.current !== null) showError(strikeRefusalRef.current, screen);
+      else send({ kind: 'strike' }, screen);
+    };
+    // člověk skupiny pod kurzorem jako cíl Útoku (`force` – tlačítkem Útok na kohokoli živého)
+    const targetAt = (
+      screen: { x: number; y: number },
+      force: boolean,
+    ): ReturnType<typeof attackTarget> =>
+      attackTarget(orderScene.journeyAt(screen.x, screen.y), ownJourneysRef.current, force);
     orderScene.setOrderMode({
       order: (point, screen) => {
         const { watching, orderCell, orderMapSizeM, send, showError } = modeRef.current;
+        // pravé tlačítko zaměřování Útoku zruší
+        if (aimingRef.current) {
+          setAiming(false);
+          return;
+        }
         // pravé tlačítko na vyhnané zvíře lovu = útok (hunting.md – Soubor); rozhodne server
         if (!watching && orderScene.quarryAt(screen.x, screen.y)) {
           if (sending.current) return;
-          if (strikeRefusalRef.current !== null) showError(strikeRefusalRef.current, screen);
-          else send({ kind: 'strike' }, screen);
+          strike(screen);
+          return;
+        }
+        // pravé tlačítko na lidi rodu ve válce = Útok (groups.md – Rozhodnutí Martina, bod 2)
+        const enemy = targetAt(screen, false);
+        if (enemy) {
+          if (!sending.current) send({ kind: 'attack', target: enemy, force: false }, screen);
           return;
         }
         const order = orderFromClick({
@@ -399,8 +456,25 @@ export function useExpeditionOrders({
         if (click.kind === 'refuse') showError(click.text, screen);
         if (click.kind === 'send') send({ kind: 'order', order: click.order }, screen);
       },
+      primary: (_point, screen) => {
+        if (!aimingRef.current) return false;
+        // levý klik zaměřování: člověk skupiny, nebo zvíře lovu; do prázdna jen zruší
+        setAiming(false);
+        if (sending.current) return true;
+        const target = targetAt(screen, true);
+        if (target) modeRef.current.send({ kind: 'attack', target, force: true }, screen);
+        else if (!modeRef.current.watching && orderScene.quarryAt(screen.x, screen.y)) {
+          strike(screen);
+        }
+        return true;
+      },
       hover: (point, screen) => {
         const { orderMapSizeM } = modeRef.current;
+        // zaměřování Útoku a člověk skupiny rodu ve válce pod kurzorem: kurzor Útoku
+        if (aimingRef.current || (screen !== null && targetAt(screen, false) !== null)) {
+          setNote((prev) => (prev?.tone === 'info' ? null : prev));
+          return ATTACK_CURSOR;
+        }
         // dvorec vsi: rozkaz je Domů
         const manor = point ? manorRef.current() : null;
         if (point && manor && inManorArea(manor, point)) {
@@ -531,6 +605,7 @@ export function useExpeditionOrders({
     buttons,
     command,
     patrol,
+    attack,
     partyOf,
   };
 }

@@ -3,10 +3,10 @@ import { OFFICIAL_WORLD } from '../../domain/calendar';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { horse, horseVillage } from '../../domain/village/__tests__/horse-fixtures';
 import type { Dwelling } from '../../domain/village/types';
-import { type CampaignMap, type JourneyState } from '../../domain/war';
+import { openBattle, type CampaignMap, type JourneyState, type Pos } from '../../domain/war';
 import { land } from '../../domain/war/__tests__/battle-fixtures';
 import { musterExpedition, type ExpeditionDeps } from '../expedition';
-import { expeditionVisitorsOn, type VisitorsDeps } from '../journey-view';
+import { expeditionVisitorsOn, expeditionVisitorsOnCell, type VisitorsDeps } from '../journey-view';
 import { InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
@@ -128,6 +128,7 @@ describe('expeditionVisitorsOn', () => {
         villageId: null,
         leaderName: 'Bořivoj',
         houseName: 'Radim',
+        atWar: false,
         tick: expect.any(Number),
         groups: [{ id: 0, pos: { x: 40, z: 0 }, goal: null }],
         people: [
@@ -215,5 +216,107 @@ describe('expeditionVisitorsOn', () => {
     const find = vi.spyOn(w.deps.villages, 'find');
     expect(await expeditionVisitorsOn(w.deps, { playerId: 'pb', villageId: w.hostId })).toEqual([]);
     expect(find).not.toHaveBeenCalled();
+  });
+});
+
+describe('expeditionVisitorsOnCell (plán 2026-12-06-groups – Úloha A4)', () => {
+  const EMPTY = { x: 2, y: 0 };
+
+  /** Výprava hráče `pa` na prázdné mapě (2, 0) u x = 40 a kopie pro hráče `pb` tamtéž u `at`. */
+  async function onEmptyMap(at: Pos): Promise<Awaited<ReturnType<typeof setup>> & { hb: string }> {
+    const w = await setup();
+    patch(w.journeys, w.id, (s) => {
+      s.groups[0]!.cell = { ...EMPTY };
+      s.groups[0]!.pos = { x: 40, z: 0 };
+      s.groups[0]!.goal = null;
+    });
+    const hb = (await w.deps.houses.activeOf('pb'))!.id;
+    const other = JSON.parse(w.journeys.rows.get(w.id)!.state) as JourneyState;
+    other.id = 'jny-b';
+    other.playerId = 'pb';
+    other.houseId = hb;
+    other.home.villageId = w.hostId;
+    other.groups[0]!.pos = at;
+    await w.journeys.create(other);
+    return { ...w, hb };
+  }
+
+  const foreign = (list: { own: boolean }[]): { own: boolean }[] => list.filter((v) => !v.own);
+
+  it('cizí skupina v dohledu hloučku hráče je vidět, daleko ne; hráč bez skupiny na mapě nic', async () => {
+    const near = await onEmptyMap({ x: 100, z: 0 });
+    const seen = await expeditionVisitorsOnCell(near.deps, { playerId: 'pb', cell: EMPTY });
+    expect(foreign(seen)).toEqual([
+      expect.objectContaining({ journeyId: near.id, partyId: 0, own: false }),
+    ]);
+    // vlastní skupinu hráč vidí vždy (i s id lidí)
+    expect(seen.find((v) => v.own)).toMatchObject({ journeyId: 'jny-b', villageId: near.hostId });
+    const far = await onEmptyMap({ x: 900, z: 0 });
+    const unseen = await expeditionVisitorsOnCell(far.deps, { playerId: 'pb', cell: EMPTY });
+    expect(foreign(unseen)).toEqual([]);
+    expect(await expeditionVisitorsOnCell(near.deps, { playerId: 'pc', cell: EMPTY })).toEqual([]);
+  });
+
+  it('atWar – rod skupiny je ve válce s rodem hráče; v míru false', async () => {
+    const w = await onEmptyMap({ x: 100, z: 0 });
+    const peace = await expeditionVisitorsOnCell(w.deps, { playerId: 'pb', cell: EMPTY });
+    expect(peace.find((v) => !v.own)?.atWar).toBe(false);
+    const ha = (await w.deps.houses.activeOf('pa'))!.id;
+    await (w.deps.wars as InMemoryWars).start({
+      houses: [ha, w.hb],
+      startedAt: NOW,
+      startedDay: 1,
+      how: 'ambush',
+    });
+    const war = await expeditionVisitorsOnCell(w.deps, { playerId: 'pb', cell: EMPTY });
+    expect(war.find((v) => !v.own)?.atWar).toBe(true);
+    // na mapě vsi taky
+    const village = await expeditionVisitorsOn(w.deps, { playerId: 'pa', villageId: w.homeId });
+    expect(village.every((v) => v.atWar === false)).toBe(true);
+  });
+
+  it('fight – boj cizí výpravy proti skupině hráče; jiný boj ne', async () => {
+    const w = await onEmptyMap({ x: 100, z: 0 });
+    const battle = openBattle({
+      attackers: [
+        {
+          member: 10,
+          group: 0,
+          line: true,
+          mounted: false,
+          strength: 2,
+          health: 90,
+          pos: { x: 90, z: 0 },
+        },
+      ],
+      defenders: [],
+      groups: [{ id: 0, order: 'attack-all', holdAt: null }],
+      commander: null,
+      deputy: null,
+      liveCommand: false,
+    });
+    const target = {
+      kind: 'party' as const,
+      journeyId: 'jny-b',
+      partyId: 0,
+      playerId: 'pb',
+      houseId: w.hb,
+      villageId: w.hostId,
+    };
+    patch(w.journeys, w.id, (s) => {
+      s.parties[0]!.attack = target;
+      s.fights = [{ id: 3, target, cell: { ...EMPTY }, battle, parties: [0], openedTick: 1 }];
+    });
+    const seen = await expeditionVisitorsOnCell(w.deps, { playerId: 'pb', cell: EMPTY });
+    const attacker = seen.find((v) => !v.own)!;
+    expect(attacker.fight?.fighters).toHaveLength(1);
+    // zdraví cizího muže hráč nevidí
+    expect(attacker.fight?.fighters[0]?.health).toBeUndefined();
+    patch(w.journeys, w.id, (s) => {
+      // boj proti skupině jiného hráče
+      s.fights![0]!.target = { ...target, journeyId: 'jiná', playerId: 'pc' };
+    });
+    const other = await expeditionVisitorsOnCell(w.deps, { playerId: 'pb', cell: EMPTY });
+    expect(other.find((v) => !v.own)?.fight).toBeUndefined();
   });
 });

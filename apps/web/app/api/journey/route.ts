@@ -4,6 +4,7 @@ import {
   expeditionViewsForPlayer,
   knownMapForPlayer,
   knownVillagesForPlayer,
+  expeditionVisitorsOnMap,
   expeditionVisitorsOnVillage,
 } from '@/lib/journey';
 import type { JourneyResponse } from '@/lib/journey-view';
@@ -19,6 +20,7 @@ import { parseVillageId } from '@/lib/village-input';
 //   GET /api/journey?known=<x>,<y>    → { map, seen } – mapa, jak ji zná rod hráče, jinak 404
 //   GET /api/journey?known=villages   → { known } – mapy, které rod zná, a rod na nich
 //   GET /api/journey?visitors=<id>    → { visitors } – skupiny výprav na mapě vsi hráče
+//   GET /api/journey?visitors=<x>,<y> → { visitors } – skupiny na cizí mapě v dohledu hloučků hráče
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const NOT_FOUND = 'Tu mapu rod nezná.';
@@ -54,6 +56,13 @@ export async function GET(request: Request): Promise<Response> {
   }
   const visitors = query.get('visitors');
   if (visitors !== null) {
+    const at = cellOf(visitors);
+    if (at) {
+      return Response.json(
+        { visitors: await expeditionVisitorsOnMap(playerId, at) },
+        { headers: NO_STORE },
+      );
+    }
     const villageId = parseVillageId(visitors);
     if (villageId === null) return notFound();
     return Response.json(

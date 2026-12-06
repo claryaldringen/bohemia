@@ -468,6 +468,7 @@ export function VillageGame({
                 )}
                 expeditionCommand={orders.command}
                 patrol={orders.patrol}
+                attack={orders.attack}
                 alarm={alarmActions}
                 ennoble={{
                   targets: (view?.villages ?? []).filter(

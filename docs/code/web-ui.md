@@ -1365,6 +1365,36 @@ podrobně v [journey.md](journey.md) – Web. Rozhraní ve scéně staví Úlohy
   závora dovnitř a šipka poplatku → bod výpravy má hlídku dovnitř s poplatkem 1 a průchodem
   vlastních; snímek panelu do `E2E_SHOTS_DIR`.
 
+## Útok v rozhraní (plán 2026-12-06-groups – Úloha A4, `hud/ExpeditionButtons.tsx`, `use-expedition-orders.ts`)
+
+groups.md – Rozhodnutí Martina, body 2 a 15 (Martin 6. 12. 2026: „Kliknutím druhého tlačítka
+kurzoru může skupina zaútočit na divoké zvíře (lov) nebo na lidi, s nimiž je rod ve válce. Pomocí
+tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ověření má server
+(`commandParty` – journey.md, Útok a boj skupin), rozhraní jen vybere cíl.
+
+- **Tlačítko Útok** – `expeditionButtons(people).attack`: u každého vybraného člověka (doma i ve
+  skupině), zašedlé „V boji.“, jsou-li všichni v napadené skupině (`ExpeditionPersonState.engaged`
+  z `PartyView.engaged`). `ExpeditionButtons` s `attack` (`AttackAim` – `active`, `toggle`) ho
+  přidá za Stráž (`AttackButton`; test id `expedition-attack`, ikona `house/sword.png`, popisek
+  „Útok“, `aria-pressed`); bez `attack` se neukáže. Rozcestník jako Stráž: sám nic nepošle, klik
+  zapne zaměřování, druhý klik ho vypne. `attack` jde z `useExpeditionOrders` přes `SelectionPanel`
+  do `PersonBody` a `GroupBody` a na cizí mapě do tlačítek v rohu (`ForeignJourneyScene`).
+- **Zaměřování** – `useExpeditionOrders` drží `aiming` (čte ho režim rozkazu přes ref – zapnutí
+  režim znovu nenastaví, kurzor nebliká); výběr bez lidí ho vypne. Kurzor `ATTACK_CURSOR`
+  (`crosshair`, bez nového obrázku). Levé kliknutí jde do `OrderMode.primary` (`scene-pointer.ts` –
+  true = kliknutí patří režimu a nevybírá): člověk skupiny pod kurzorem (`LandscapeScene.journeyAt`
+  → `JourneyHit`) → `attack` s `force: true`, jinak vyhnané zvíře lovu → `strike`, jinak nic;
+  zaměřování v každém případě skončí. Pravé tlačítko zaměřování jen zruší.
+- **Pravé tlačítko** – bez zaměřování: člověk skupiny rodu ve válce pod kurzorem (`JourneyHit.atWar`
+  z `ExpeditionVisitor.atWar`) → `attack` s `force: false` a nad ním kurzor Útoku; skupina bez války
+  je obyčejné „Jdi sem“. Cíl skládá `attackTarget(hit, ownJourneys, force)` (`lib/scene/journey-orders.ts`
+  – výprava vybraných cílem není, id člověka jen u vlastních lidí). Odmítnutí serveru (`expeditionReason`
+  – „Nevidí je.“, „Nejste ve válce.“, „Už bojují.“, „V boji.“, text ochrany) je u kurzoru jako u rozkazu.
+- **Testy** – `hud/__tests__/ExpeditionButtons.behavior.test.tsx` (Útok doma i ve skupině, zašedlý
+  v boji, ikona a popisek, přepnutí), `use-expedition-orders.behavior.test.tsx` (pravé tlačítko ve
+  válce a mimo ni, tlačítko + klik na člověka i zvíře, zrušení), `lib/scene/__tests__/journey-orders.test.ts`
+  (`attackTarget`).
+
 ## Kdo jde mapou vsi – `GET /api/travellers` (`hooks/use-travellers.ts`)
 
 `GET /api/travellers?village=<id>` → `{ travellers: TravellerOnCell[] }`

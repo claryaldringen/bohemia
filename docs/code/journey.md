@@ -856,6 +856,9 @@ inParty, atHomeMap, horseWork }`, `ButtonState` = `'hidden' | 'enabled' | { disa
   `components/game/village-game/__tests__/use-expedition-orders.behavior.test.tsx`, `hooks/__tests__/use-journey.behavior.test.tsx`,
   `lib/__tests__/dynasty-view.test.ts`, `person-activity.test.ts`, e2e `e2e/expeditions.spec.ts` (projekt
   `worker` – spec pouští worker jako `worker.spec.ts`).
+- **Útok** (plán 2026-12-06-groups – Úloha A4) – pravé tlačítko na člověka skupiny rodu ve válce
+  a tlačítko Útok se zaměřováním (`OrderMode.primary`) – web-ui.md, Útok v rozhraní; scéna boje
+  Útok a boj skupin – Scéna boje.
 
 ## Scéna vsi (Úloha 8b – `apps/web`)
 
@@ -1039,6 +1042,9 @@ na mapu jako za vojskem (web-ui.md – Cizí mapa ve scéně).
 - **Testy** – `lib/__tests__/journey-scene-view.test.ts` (`watchedJourneyCell`, `seenSceneKey`,
   `foreignJourneySelection`),
   `lib/scene/__tests__/fog-of-war.test.ts` (`exploreTrail`).
+- **Cizí skupiny a boj** (plán 2026-12-06-groups – Úloha A4) – cizí skupiny v dohledu hloučků hráče
+  (`useCellVisitors` – `GET /api/journey?visitors=<x>,<y>`) a boj skupin na mapě
+  (`setJourneyFight`) – Útok a boj skupin, Skupiny na mapě a Scéna boje.
 
 ## Znalost rodu (Úloha 10 – `application/knowledge.ts`, `packages/db`)
 
@@ -1480,3 +1486,32 @@ attackerHouseId, nowMs)` (`FightDeliveryDeps` – `journeys`, `war`), sdílené 
   výprava, válka jednou, vlastní rod, ztráty hlídky), `step-journeys-fight.test.ts` (fakta z bodu
   jiné výpravy, válka a `engaged` jednou i po pádu, `army-losses` a `released` po boji); web
   `expedition-input.test.ts` (`attack`).
+- **Pohled** (Úloha A4 – `application/expedition-view.ts`) – `ExpeditionView.fights` (`FightView` –
+  `id`, `cell`, `target`, `parties`, `battle`): běžící boje výpravy, boj pro scénu
+  `warSceneBattleOf(battle, day, side)` (`domain/war/scene-view.ts` – boj bez hradeb, obě strany celé,
+  zdraví a domov jen vlastní straně; rozhodnutý boj výprava zahodí – null). `PartyView.attack`
+  a `engaged` (napadená skupina, `controllable` false).
+- **Skupiny na mapě** (Úloha A4 – `application/journey-view.ts`) – `ExpeditionVisitor.atWar` (rod
+  skupiny ve válce s rodem hráče – `wars.activeOf` rodu hráče, `VisitorsDeps.wars`; vlastní rod a bez
+  `wars` false) a `fight` (boj, ve kterém skupina útočí na lidi hráče na té mapě – strana obránce;
+  taková skupina je vidět celá i mimo dohled). `expeditionVisitorsOnCell(deps, { playerId, cell })`
+  – cizí mapa za skupinou: vlastní skupiny vždy, cizí v dohledu hloučků hráče (`inSight` na mřížce
+  `mapGrid` dne první vlastní výpravy; očima jsou jen hloučky s živými lidmi – návrh Clauda: domy
+  cizí mapy hráči nepatří, mapa vlastní jiné vsi má cizí skupiny také jen v dohledu hloučků); hráč
+  bez hloučku na mapě – prázdno. Společné `statesOnCell` a `visitorsOf` s `expeditionVisitorsOn`.
+  Web `GET /api/journey?visitors=<x>,<y>` (`expeditionVisitorsOnMap` v `lib/journey.ts`).
+- **Scéna boje** (Úloha A4 – `apps/web`) – `sceneFightOf({ own, visitors, cell })` (`lib/journey-view.ts`):
+  vlastní boj na mapě, jinak `ExpeditionVisitor.fight`; `fightWarOf(battle)` (`lib/war-scene-view.ts`)
+  z něj udělá `SceneWar` bez pochodu a hradeb a `LandscapeScene.setJourneyFight` ho předá
+  `SceneWarView.setFight` – kreslí ho vojsko jako boj tažení, jen bez tažení na mapě (`set` tažení má
+  přednost, `show`). Lidi v boji kreslí boj, ne hloučky: `sceneJourneysOf` vynechá napadené vlastní
+  skupiny (`engaged`), vlastní skupiny v boji na té mapě (`FightView.parties`), jejich cíle a cizí
+  skupiny s `fight` (návrh Clauda – plán chtěl vynechat jen napadenou skupinu v `journey-riders.ts`;
+  útočníci boje by se kreslili dvakrát). Hlouček rodu ve válce nese `SceneJourney.atWar`;
+  `SceneWarView.journeyHit` → `JourneyHit` (výprava z klíče hloučku `journeyOfKey`, skupina, ves,
+  osoba, válka). Ve vsi `useJourneyScene`, na cizí mapě `ForeignJourneyScene` (`useCellVisitors` –
+  dotaz s každou změnou taktů vlastních výprav `expeditionsKey`; známý režim bez skupin). Ovládání
+  web-ui.md – Útok v rozhraní.
+- **Testy A4** – `application/__tests__/expedition-view.test.ts` (fights, attack, engaged),
+  `journey-view.test.ts` (`expeditionVisitorsOnCell` – dohled, `atWar`, `fight`); web
+  `lib/__tests__/journey-scene.test.ts` (`atWar`, lidé v boji se nekreslí, `sceneFightOf`).

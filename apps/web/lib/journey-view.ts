@@ -8,6 +8,7 @@ import type {
   PartyView,
   Pos,
   SeenCell,
+  WarSceneBattle,
 } from '@bohemia/game';
 import type { LandscapeTransfer } from './landscape-transfer';
 import type { JourneyLook, SceneJourney } from './scene/journey-riders';
@@ -305,6 +306,9 @@ function lookOf(m: { female: boolean; child: boolean }, line: boolean): JourneyL
 export const sceneJourneyKey = (journeyId: string, groupId: number): string =>
   `${journeyId}:${groupId}`;
 
+/** Id výpravy z klíče hloučku (`sceneJourneyKey`) – id výpravy dvojtečku nemá. */
+export const journeyOfKey = (key: string): string => key.slice(0, key.lastIndexOf(':'));
+
 /** Klíč muže vlastní výpravy ve scéně – id osoby je jedinečné jen ve vsi (a tedy ve výpravě). */
 export const sceneManKey = (journeyId: string, personId: number): string =>
   `${journeyId}:${personId}`;
@@ -332,8 +336,20 @@ export function sceneJourneysOf(input: {
   const out: SceneJourney[] = [];
   if (!cell) return out;
   const done = new Set<string>();
+  // lidi v boji kreslí boj (plán 2026-12-06-groups – Úloha A4): útočící skupiny vlastních bojů na
+  // této mapě a jejich cíle, napadené vlastní skupiny a cizí skupiny, které na nás útočí
+  const fights = own.flatMap((v) =>
+    v.fights.filter((f) => sameCell(f.cell, cell)).map((f) => ({ view: v, fight: f })),
+  );
+  const fighting = (journeyId: string, partyId: number): boolean =>
+    fights.some(
+      ({ view, fight }) =>
+        (view.journeyId === journeyId && fight.parties.includes(partyId)) ||
+        (fight.target.journeyId === journeyId && fight.target.partyId === partyId),
+    );
   for (const view of own) {
     for (const party of view.parties) {
+      if (party.engaged || fighting(view.journeyId, party.id)) continue;
       const listed = visitors.find(
         (v) => v.own && v.journeyId === view.journeyId && v.partyId === party.id,
       );
@@ -381,6 +397,7 @@ export function sceneJourneysOf(input: {
     }
   }
   for (const v of visitors) {
+    if (v.fight || fighting(v.journeyId, v.partyId)) continue;
     for (const g of v.groups) {
       const key = sceneJourneyKey(v.journeyId, g.id);
       if (done.has(key)) continue;
@@ -412,10 +429,31 @@ export function sceneJourneysOf(input: {
         waitDaysLeft: null,
         home: null,
         ...(g.patrol ? { patrol: structuredClone(g.patrol) } : {}),
+        ...(v.atWar ? { atWar: true as const } : {}),
       });
     }
   }
   return out;
+}
+
+/**
+ * Boj skupin na mapě `cell` pro scénu (plán 2026-12-06-groups – Úloha A4): běžící boj vlastní
+ * útočící skupiny na této mapě, jinak boj cizí skupiny, která útočí na lidi hráče
+ * (`ExpeditionVisitor.fight`); žádný – null. Scéna ho kreslí jen bez tažení na mapě (tažení má
+ * přednost – `SceneWar` je jeden).
+ */
+export function sceneFightOf(input: {
+  own: readonly ExpeditionView[];
+  visitors: readonly ExpeditionVisitor[];
+  cell: GridCell | null;
+}): WarSceneBattle | null {
+  const { cell } = input;
+  if (!cell) return null;
+  for (const view of input.own) {
+    const fight = view.fights.find((f) => sameCell(f.cell, cell));
+    if (fight) return fight.battle;
+  }
+  return input.visitors.find((v) => v.fight)?.fight ?? null;
 }
 
 /** Odpověď `GET /api/journey?visitors=<ves>` – jezdci na mapě vsi, nebo chyba. */

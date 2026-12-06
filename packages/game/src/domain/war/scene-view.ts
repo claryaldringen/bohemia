@@ -447,6 +447,29 @@ function flightView(state: CampaignState, input: WarSceneInput): WarSceneFlight 
  * Boj pro scénu; `fallenOnly` – rozhodnutý boj: jen padlí a ranění (`down`) bez skupin – leží
  * a sedí do konce dne, stojící odešli (pochod nebo ves).
  */
+/**
+ * Boj skupin pro scénu (plán 2026-12-06-groups – Úloha A4; `JourneyFight`): běžící boj bez
+ * opevnění tak, jak ho vidí strana `side` – lidé obou stran celí (boj se otevírá jen v dohledu
+ * útočníka a obránci stojí u něj), zdraví a domov jen u vlastní strany. Rozhodnutý boj výprava
+ * hned zahodí – nic (null), stejně boj bez bojovníků.
+ */
+export function warSceneBattleOf(
+  battle: BattleState,
+  day: number,
+  side: BattleSide,
+): WarSceneBattle | null {
+  if (battle.outcome !== 'ongoing') return null;
+  const input: WarSceneInput = {
+    cell: { x: 0, y: 0 },
+    side,
+    grid: null,
+    eyes: [],
+    forts: [],
+    seesAll: true,
+  };
+  return battleView(battle, day, input, false);
+}
+
 function battleView(
   b: BattleState,
   day: number,

@@ -54,6 +54,7 @@ const visitor: ExpeditionVisitor = {
   villageId: null,
   leaderName: 'Vratislav',
   houseName: 'Lučané',
+  atWar: false,
   tick: 10,
   groups: [{ id: 0, pos: { x: 1, z: 2 }, goal: null }],
   people: [
