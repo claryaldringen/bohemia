@@ -129,6 +129,8 @@ Doplnění při Úloze A2 (6. 12. 2026, návrh Clauda – Martin pryč, „Dodě
 - Skončí-li výprava útočníka uprostřed boje (všichni doma či padlí, domovská ves zanikla), boj
   skončí a napadená skupina dostane ztráty a je volná – jinak by stála navždy.
 - Skupina, které padl vojvoda, ohlásí návrat jménem vůdce ze živých (dřív se neohlásila).
+  | 16 | Součástí vazalství je slib míru vůči ostatním vazalům téhož pána; při konfliktu dvou jeho vazalů smí pán jednomu z nich vazalství vypovědět a pak ho znovu podrobit (např. válkou), což konflikt ukončí | Martin 6. 12. 2026: „Součástí vazalství je zároveň slib míru vůči ostatním vazalům dotyčného. Pokud tedy dojde ke konfliktu mezi dvěma vazaly nějakého pána, tento pán může vyzalství jednomu z nich vypovědět a následně nějakým způsobem znovu vymoci, což ukončí konflik.“ |
+  | 17 | Vazal, který napadne jiného vazala téhož pána, tím slib míru porušil; pán dostane upozornění a rozhodne: vypovědět útočníkovi, vypovědět napadenému, nebo nic; NPC pán vypoví vždy útočníkovi | Martin 6. 12. 2026: „Ano, platí“ (návrh Clauda) |
 
 ## Body k rozhodnutí
 
