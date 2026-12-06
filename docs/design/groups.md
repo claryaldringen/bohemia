@@ -139,6 +139,7 @@ Doplnění při Úloze A2 (6. 12. 2026, návrh Clauda – Martin pryč, „Dodě
   | 23 | Jídlo s sebou jen na **10 dní** (mění body 4 a 10 – místo 30 dní; ≈ 5 kg obilí na dospělého, z nosnosti 25 kg tak zbude ≈ 20 kg na kořist) – stačí na projití dvou map se vsemi | Martin 6. 12. 2026: „Čili mě teď napadá, sniž ten limit na 10 dní. To stačí na projití dvou map s vesnicemi“ |
   | 24 | Skupina smí přepadnout karavanu kupců na stezce a vzít jí zboží (karavana pak musí mít na mapě skutečné lidi – v boji se brání) | Martin 6. 12. 2026: „Ano smí“ (k otázce plánu 3, doporučení bylo odložit) |
   | 25 | Síla jezdce v boji jako dnes – podle jízdy na koni a výcviku koně, nejvýš × 1,5 (dobrý jezdec na vycvičeném koni), ne pevně | Martin 6. 12. 2026: „Ano“ (k otázce plánu 1 „Má jeho síla dál záviset na jízdě a výcviku koně, nejvýš × 1,5, nebo pevně × 1,5?“, doporučení „jako dnes“) |
+  | 26 | Vůz se skupinou smí mimo cestu přes louku (pomaleji, tempem spřežení), lesem ne – ani řidším, kterým pěší projdou; voda bez brodu a sráz neprůchodné pro všechny jako dnes | Martin 6. 12. 2026: „Souhlas“ (k otázce plánu 5) |
 
 ## Body k rozhodnutí
 
