@@ -135,6 +135,8 @@ Doplnění při Úloze A2 (6. 12. 2026, návrh Clauda – Martin pryč, „Dodě
   | 19 | Rod uvnitř funguje jako vazalství: vojvodové vsí rodu jsou vůči hlavě rodu jako vazalové a platí pro ně slib míru (body 16–17 – hlava rodu rozhodne, komu vypoví); napadne-li hlava rodu sama svého vojvodu, je to jako výpověď – napadený se se svou vsí a svými vazaly odtrhne jako samostatný rod a mezi nimi je válka (nahrazuje prozatímní „útok na vlastní rod = boj bez války“) | Martin 6. 12. 2026: „Ano“ (návrh Clauda) |
   | 20 | Stráž a vojsko držící místo jsou totéž, liší se jen počtem – jeden rozkaz Stráž: na cestě závora a mýto, za války skupina sama zaútočí na nepřítele, který přijde blíž než 30 m (jako dnešní „držet místo“) | Martin 6. 12. 2026: „Mezi stráží a vojskem držícím místo není žádný rozdíl - jen v počtu“ (k otázce plánu 6) |
   | 21 | Nemá-li ves obilí na 30 dní pro všechny, dá, co má; vojáci si doplní zásoby z vesnic na cestě, nejpozději ve vsi na shromaždišti | Martin 6. 12. 2026: „Ať ves dá co má. Vojáci si doplní zásoby z vesnic na cestě, nejpozději z vesnice na shromaždišti“ (k otázce plánu 4) |
+  | 22 | Zásoby na cestě se doplňují ve vsích vlastního rodu a ve vsích pána a vazalů, se kterými je dohoda – ves dá ze zásoby nad pojistku; z cizích vsí jen rabováním | Martin 6. 12. 2026: „Ano“ (návrh Clauda) |
+  | 23 | Jídlo s sebou jen na **10 dní** (mění body 4 a 10 – místo 30 dní; ≈ 5 kg obilí na dospělého, z nosnosti 25 kg tak zbude ≈ 20 kg na kořist) – stačí na projití dvou map se vsemi | Martin 6. 12. 2026: „Čili mě teď napadá, sniž ten limit na 10 dní. To stačí na projití dvou map s vesnicemi“ |
 
 ## Body k rozhodnutí
 
