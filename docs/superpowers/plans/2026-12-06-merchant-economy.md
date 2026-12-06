@@ -236,7 +236,7 @@ místo 32,9 × (rovnováha 33,3 × táž). `typecheck`, `lint`, `test`, `test:sl
 - Consumes: `hostPriceTotals` (1a), `priceOf`, `initialPrice` (`market-prices.ts`).
 - Produces: `caravanFoodPlan(foodDays: number, stock: CaravanFoods, appleDays: number, prices?: MarketPrices): CaravanFoods`; `caravanFoodStock(state: VillageState, day: number, visitors: readonly MarketVisitor[]): CaravanFoods` – nabídka hostitele (`marketStance`), jablka jako dnes (jen s obilím nad pojistkou) a zboží výprav na trhu.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 it('drahé maso – energii, kterou za cenu nekoupí, plánuje v obilí', () => {
@@ -258,11 +258,27 @@ it('ves kupcům maso, sýr ani luštěniny nenabídne – koupí je jen od výpr
 });
 ```
 
-- [ ] **Step 2: Run** – `npm run test -w @bohemia/game -- src/domain/village/trade/__tests__/caravan-food.test.ts` → FAIL.
-- [ ] **Step 3: Implement** – `caravanFoodPlan`: u každé potraviny `amount` jako dnes, energie se odečte × min(1, `initialPrice` ÷ `priceOf(prices)`) (obilí i jablka – jablka cenou obilí); `caravanFoodStock` bez zvláštního masa, sýra a luštěnin vsi, plus zboží výprav (`visitors` bez kupců); `addMerchant` předá `market.prices` a návštěvníky trhu. `withCaravanFood` a jeho volání v `marketDay` smazat; `sellCaravanApples` zůstává.
-- [ ] **Step 4: Run** – `npm run test -w @bohemia/game` a `npm run test:slow -w @bohemia/game` (`caravans-years` – nová čísla jídla zapsat s komentářem).
-- [ ] **Step 5: Docs** – village-trade.md: jídlo na cestu z nabídky trhu, náhrada podle ceny; `withCaravanFood` z mapy kódu pryč (`npm run check:docs`).
-- [ ] **Step 6: Commit** – `feat(game): kupci jedí podle cen trhu, ves jim zvlášť maso nenabízí`
+- [x] **Step 2: Run** – `npm run test -w @bohemia/game -- src/domain/village/trade/__tests__/caravan-food.test.ts` → FAIL.
+- [x] **Step 3: Implement** – `caravanFoodPlan`: u každé potraviny `amount` jako dnes, energie se odečte × min(1, `initialPrice` ÷ `priceOf(prices)`) (obilí i jablka – jablka cenou obilí); `caravanFoodStock` bez zvláštního masa, sýra a luštěnin vsi, plus zboží výprav (`visitors` bez kupců); `addMerchant` předá `market.prices` a návštěvníky trhu. `withCaravanFood` a jeho volání v `marketDay` smazat; `sellCaravanApples` zůstává.
+- [x] **Step 4: Run** – `npm run test -w @bohemia/game` a `npm run test:slow -w @bohemia/game` (`caravans-years` – nová čísla jídla zapsat s komentářem).
+- [x] **Step 5: Docs** – village-trade.md: jídlo na cestu z nabídky trhu, náhrada podle ceny; `withCaravanFood` z mapy kódu pryč (`npm run check:docs`).
+- [x] **Step 6: Commit** – `feat(game): kupci jedí podle cen trhu, ves jim zvlášť maso nenabízí`
+
+**Hotovo** (6. 12. 2026): `caravanFoodPlan(…, prices?)` započte energii potraviny × min(1, P0 ÷ P)
+(jablka cenou obilí), `caravanFoodStock(stav, den, návštěvníci)` = nabídka trhu vsi (víno, med),
+zboží výprav na trhu a jablka s obilím nad pojistkou; `addMerchant` předá ceny a návštěvníky trhu.
+**Otázka 1 bez odpovědi** (návrh Clauda – sloupec „Bez odpovědi“, rozhodnutí 2): maso, sýr
+a luštěniny vsi kupcům nejdou – řídí je jediné pravidlo `CARAVANS.hostTripFoods` (prázdné); kdyby
+Martin řekl „prodá“, stačí do něj vrátit `['meat', 'cheese', 'legumes']` (test „Otázka 1 – kdyby ves
+prodala“ tu cestu hlídá). **Odchylka:** `withCaravanFood` nezaniklo úplně – přejmenované na
+`withTripFood` dál přidává k nabídce obilí za jablka (jablka „jako dnes“; bez něj by ves
+s malým přebytkem obilí jablka kupcům nedala navíc) a jídlo `hostTripFoods`. Ves s obilím nazbyt
+a 200 kg uzeného: dřív kupec chtěl 197 kg masa, teď 118 kg obilí a uzené zůstane; výprava s 30 kg
+masa za dvojnásobnou cenu: plán 30 kg masa + 109 kg obilí, koupí 15 kg masa. Otisky: zlatá ves
+beze změny, `market-caravans` beze změny, `caravan-food` nové testy (staré „kupec chce uzené maso“
+převrácené), `rules-merchants` (nové pole), `caravans-years` pevný otisk nemá – čísla v komentáři
+testu (obilí prodané kupcům T 1 081 → 1 408 kg v roce 524, S 1 712 → 2 118 kg; mince na konci světa
+658 → 626). `typecheck`, `lint`, `test`, `test:slow`, `format:check`, `check:docs` prošly.
 
 ### Task 2a: Kupec s dílem měšce ve vsi a vyúčtování
 

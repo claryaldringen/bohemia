@@ -82,7 +82,7 @@ import { newMarket } from './coin-rate';
 import { marketStance } from './market-stance';
 import { hostPriceTotals } from './price-stance';
 import { offeredSlaveIds, reduceSlavesForSale } from './slaves';
-import { extendMerchants, merchantDemand, sellCaravanApples, withCaravanFood } from './merchants';
+import { extendMerchants, merchantDemand, sellCaravanApples, withTripFood } from './merchants';
 import { addGood, addMarketCarts, takeCarts, villageGoodStock } from './trade';
 import { villageReport } from './village-report';
 
@@ -952,9 +952,9 @@ export function marketDay(state: VillageState, day: number): ChronicleEvent[] {
   // otroci z nabídky vsi jednou z celé vsi – platí pro nabídku i všechny fáze dne (Rozhodnutí plánu 5,
   // bod 8); `stance.offer.slaves` je jejich počet, takže je vidí i `slavesOnMarket`
   const reserved = offeredSlaveIds(state, day);
-  // kupci karavany: s obilím nad pojistkou i maso, sýr, luštěniny a obilí za jablka na cestu
-  // (markets.md – Karavana jí, Jídlo na cestu)
-  const stance = withCaravanFood(state, day, marketStance(state, day, reserved), visitors);
+  // kupci karavany: s obilím nad pojistkou obilí za jablka na cestu (markets.md – Karavana jí, Jídlo
+  // na cestu); maso, sýr a luštěniny vsi ne – návrh Clauda – Otázka 1 bez odpovědi (`withTripFood`)
+  const stance = withTripFood(state, day, marketStance(state, day, reserved), visitors);
   const craft = craftStance(state, stance, visitors, prices);
   // obilí, které kupci karavany koupili před dneškem – dnešní nákup připadne napřed na jablka
   const grainBefore = new Map(

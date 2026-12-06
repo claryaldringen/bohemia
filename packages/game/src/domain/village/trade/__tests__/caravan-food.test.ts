@@ -4,8 +4,9 @@ import { DIET, fruitEnergy, honeyEnergy, meatEnergy, wineEnergy } from '../../co
 import { legumeEnergy } from '../../fields/legumes';
 import { DAIRY } from '../../livestock/dairy';
 import { CARAVANS, FOOD_NEED_KG_PER_YEAR, HONEY, MERCHANTS, WINE } from '../../rules';
-import type { MarketVisitor, MerchantStop, VillageState } from '../../types';
-import { marketDay } from '../market';
+import type { MarketArrival, MarketVisitor, MerchantStop, VillageState } from '../../types';
+import { joinMarket, marketDay } from '../market';
+import { initialPrice } from '../market-prices';
 import { marketStance } from '../market-stance';
 import { nextMerchantVisit } from '../merchant-plan';
 import {
@@ -14,7 +15,8 @@ import {
   caravanHayWants,
   caravanMerchantsArrive,
 } from '../merchants';
-import { D, marketVillage } from './market-fixtures';
+import { villageGoodStock } from '../trade';
+import { D, marketVillage, report } from './market-fixtures';
 
 // Jídlo kupců karavany na cestu (markets.md – Karavana jí, Jídlo na cestu; Martin 6. 12. 2026: „O něco
 // více …“, „A na místě ať pro sebe kupci kupují jídlo v takovém pořadí jako ho jí nobilita.“, „Ok.
@@ -84,6 +86,44 @@ describe('pořadí jídla jako šlechta (caravanFoodPlan)', () => {
   });
 });
 
+// Náhrada levnějším jídlem (markets.md – Kupecká karavana, bod 6: „zboží, kterého má ves málo vůči
+// vlastní potřebě, zdraží a kupci ho koupí méně (za levnější jídlo – Karavana jí)“; plán kupecké
+// ekonomiky – Rozhodnutí plánu 3): potravina se plánuje jako dřív, ale energie se jí započte jen
+// × min(1, P0 ÷ P) – zbytek přejde na další potravinu, nakonec obilí. Kolik kupec za cenu dne opravdu
+// koupí, krátí `merchantDemand` stejným poměrem.
+describe('jídlo na cestu podle cen trhu (caravanFoodPlan)', () => {
+  it('drahé maso – energii, kterou za cenu nekoupí, plánuje v obilí', () => {
+    const need = caravanFoodNeedKg(30);
+    const plan = caravanFoodPlan(30, { meat: 1_000, grain: Infinity }, 0, {
+      meat: 2 * initialPrice('meat'),
+    });
+    expect(plan.meat).toBeCloseTo(need / meatEnergy(1), 9);
+    expect(plan.grain).toBeCloseTo(need / 2, 9);
+  });
+
+  it('za výchozí ceny plán jako dřív', () => {
+    const initial = Object.fromEntries(
+      (['wine', 'honey', 'meat', 'cheese', 'legumes', 'grain'] as const).map((g) => [
+        g,
+        initialPrice(g),
+      ]),
+    );
+    expect(caravanFoodPlan(30, PLENTY, 10, undefined)).toEqual(caravanFoodPlan(30, PLENTY, 10));
+    expect(caravanFoodPlan(30, PLENTY, 10, initial)).toEqual(caravanFoodPlan(30, PLENTY, 10));
+  });
+
+  it('jablka se počítají cenou obilí – kupec je platí jako obilí', () => {
+    const need = caravanFoodNeedKg(30);
+    const plan = caravanFoodPlan(30, { apples: 10_000, grain: Infinity }, 365, {
+      grain: 2 * initialPrice('grain'),
+    });
+    const apples = (DIET.fruitShare * need) / fruitEnergy(1);
+    expect(plan.apples).toBeCloseTo(apples, 9);
+    // obilí za polovinu energie jablek a celý zbytek – ani obilí za dvojnásobek kupec celé nekoupí
+    expect(plan.grain).toBeCloseTo(need - fruitEnergy(apples) / 2, 9);
+  });
+});
+
 describe('ves prodá kupcům karavany jídlo na cestu', () => {
   const STOP: MerchantStop = { key: '0,0,E', seed: 7, index: 0, length: 1 };
   // podzim – jablka z letošní sklizně
@@ -113,23 +153,75 @@ describe('ves prodá kupcům karavany jídlo na cestu', () => {
     return s;
   }
   const merchant = (s: VillageState): MarketVisitor => s.market!.visitors.find((v) => v.merchant)!;
+  /** Výprava z Vlkova s 30 kg uzeného na prodej za mince. */
+  const meatTrip: MarketArrival = {
+    key: 'market:h:1',
+    fromVillageId: 'h',
+    fromName: 'Vlkov',
+    stayDays: 1,
+    travelDays: 0,
+    goods: { meat: 30 },
+    horses: [],
+    wants: {},
+    report,
+  };
 
-  it('ves s masem a sýrem: kupec chce uzené maso, ne obilí – a koupí ho', () => {
+  // Maso, sýr a luštěniny vsi – návrh Clauda – Otázka 1 bez odpovědi (plán kupecké ekonomiky –
+  // Rozhodnutí plánu 2): vlastní potřeba vsi je celá zásoba (uzené do zkažení, sýr a luštěniny ve
+  // výhledu jídla), takže je ves kupcům zvlášť nenabízí (`CARAVANS.hostTripFoods` prázdné); kupec je
+  // koupí jen od výprav, které je na trh přivezou.
+  it('ves s masem a sýrem je kupcům nenabídne – kupec chce obilí (návrh Clauda – Otázka 1 bez odpovědi)', () => {
     const s = host(1_000, { meatKg: 500, cheeseKg: 200 });
     caravanMerchantsArrive(s, DAY, KEY, 30);
-    const need = caravanFoodNeedKg(30);
     expect(merchant(s).wants).toEqual({
       ...MERCHANTS.wants,
-      meat: need / meatEnergy(1),
+      grain: caravanFoodNeedKg(30),
       ...caravanHayWants(1),
     });
-    const m = merchant(s);
     const stores = s.storesKg;
-    const held = marketDay(s, DAY).find((e) => e.kind === 'market-held');
-    expect(held).toMatchObject({ sold: { meat: need / meatEnergy(1) } });
-    expect(500 - s.meatKg!).toBeCloseTo(need / meatEnergy(1), 6);
-    expect(s.storesKg).toBe(stores);
-    expect(m.bought).toMatchObject({ meat: need / meatEnergy(1) });
+    marketDay(s, DAY);
+    expect(s.meatKg).toBe(500);
+    expect(s.cheeseKg).toBe(200);
+    expect(stores - s.storesKg).toBeCloseTo(caravanFoodNeedKg(30), 6);
+  });
+
+  it('ves kupcům maso, sýr ani luštěniny nenabídne – koupí je jen od výpravy (návrh Clauda – Otázka 1 bez odpovědi)', () => {
+    // ves s obilím nad pojistkou a 200 kg uzeného; výprava Vlkova přiveze 30 kg masa
+    const s = host(1_000, { meatKg: 200 });
+    joinMarket(s, DAY, meatTrip);
+    caravanMerchantsArrive(s, DAY, KEY, 30);
+    const m = merchant(s);
+    expect(m.wants.meat).toBe(30);
+    marketDay(s, DAY);
+    expect(m.bought.meat ?? 0).toBeGreaterThan(0);
+    expect(m.bought.meat ?? 0).toBeLessThanOrEqual(30);
+    expect(villageGoodStock(s, 'meat', DAY)).toBeCloseTo(200);
+  });
+
+  it('Otázka 1 – kdyby ves prodala (`CARAVANS.hostTripFoods`): s obilím nad pojistkou maso místo obilí', () => {
+    // jediné místo, kterým se prodej vsi kupcům vrátí – test hlídá, že ta cesta dál funguje
+    const rules = CARAVANS as unknown as { hostTripFoods: readonly string[] };
+    const before = rules.hostTripFoods;
+    rules.hostTripFoods = ['meat', 'cheese', 'legumes'];
+    try {
+      const s = host(1_000, { meatKg: 500, cheeseKg: 200 });
+      caravanMerchantsArrive(s, DAY, KEY, 30);
+      const need = caravanFoodNeedKg(30);
+      expect(merchant(s).wants).toEqual({
+        ...MERCHANTS.wants,
+        meat: need / meatEnergy(1),
+        ...caravanHayWants(1),
+      });
+      const m = merchant(s);
+      const stores = s.storesKg;
+      const held = marketDay(s, DAY).find((e) => e.kind === 'market-held');
+      expect(held).toMatchObject({ sold: { meat: need / meatEnergy(1) } });
+      expect(500 - s.meatKg!).toBeCloseTo(need / meatEnergy(1), 6);
+      expect(s.storesKg).toBe(stores);
+      expect(m.bought).toMatchObject({ meat: need / meatEnergy(1) });
+    } finally {
+      rules.hostTripFoods = before;
+    }
   });
 
   it('ves jen s obilím prodá obilí na celou potřebu (nejvýš 30 dní)', () => {

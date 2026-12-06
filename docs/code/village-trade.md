@@ -899,15 +899,25 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
     shání k `MERCHANTS.wants` (`sumWants` – víno a med se sčítají) jídlo pro lidi karavany na
     `foodDays` dní, nejvýš `CARAVANS.foodDaysMax` (30): potřeba `caravanFoodNeedKg` =
     `CARAVANS.people` × `FOOD_NEED_KG_PER_YEAR.adult` ÷ 365 × dny se v `addMerchant` plní
-    `caravanFoodPlan(foodDays, caravanFoodStock(stav, den), caravanAppleDays(den))` v pořadí
-    `CARAVAN_FOOD_ORDER` (víno ≤ `WINE.ration.noble` na člověka a den, med ≤ `HONEY.kgPerPersonYear`
+    `caravanFoodPlan(foodDays, caravanFoodStock(stav, den, návštěvníci), caravanAppleDays(den), ceny)`
+    v pořadí `CARAVAN_FOOD_ORDER` (víno ≤ `WINE.ration.noble` na člověka a den, med ≤ `HONEY.kgPerPersonYear`
     ÷ 365, jablka ≤ `DIET.fruitShare` energie na dny do zkažení – `daysUntilAppleRot` bez nádob, od 1. 3.
     nula – uzené maso, sýr, luštěniny, obilí; energie `wineEnergy`, `honeyEnergy`, `fruitEnergy`,
-    `meatEnergy`, `DAIRY.cheeseEnergy`, `legumeEnergy`). `caravanFoodStock`: víno a med z nabídky
-    `marketStance`, maso, sýr, luštěniny a jablka jen s obilím nad pojistkou (`offer.grain > 0`) celou
-    zásobu, obilí bez meze (zbytek potřeby vždy na seznamu – kolik ho kupec dostane, rozhodne trh).
-    Na tržní den `withCaravanFood` přidá k nabídce hostitele maso, sýr a luštěniny ze seznamů kupců
-    karavany (nejvýš zásobu; `marketStance` je nemá, takže je správce nenakládá) a obilí za jablka.
+    `meatEnergy`, `DAIRY.cheeseEnergy`, `legumeEnergy`). **Náhrada levnějším jídlem** (plán kupecké
+    ekonomiky 2026-12-06 – Rozhodnutí plánu 3; markets.md – Kupecká karavana, bod 6): potravina se
+    plánuje jako za výchozí ceny, ale energie se jí započte jen × min(1, `initialPrice` ÷ `priceOf`)
+    – jablka cenou obilí – a zbytek přejde na další potravinu, nakonec obilí; kolik kupec opravdu
+    koupí, krátí `merchantDemand` týmž poměrem (maso za dvojnásobek: plán celé, energie polovina,
+    koupí polovinu). **Jídlo jako ostatní zboží** – `caravanFoodStock`: co ves nabízí na trhu
+    (`marketStance` – víno a med), zboží výprav na trhu (návštěvníci bez kupců, kovářů souseda
+    a doprovodu) a jablka vsi jen s obilím nad pojistkou (`offer.grain > 0`), obilí bez meze (zbytek
+    potřeby vždy na seznamu – kolik ho kupec dostane, rozhodne trh). Uzené maso, sýr a luštěniny vsi
+    jen `CARAVANS.hostTripFoods` – **návrh Clauda – Otázka 1 bez odpovědi** (Rozhodnutí plánu 2):
+    prázdné, vlastní potřeba vsi je celá zásoba (`hostPriceTotals`), kupec je koupí jen od výprav;
+    kdyby Martin řekl „prodá“, stačí do pravidla vrátit `['meat', 'cheese', 'legumes']` (chování
+    před 6. 12. 2026 – s obilím nad pojistkou celou zásobu; test „Otázka 1 – kdyby ves prodala“).
+    Na tržní den `withTripFood` přidá k nabídce hostitele obilí za jablka a jídlo `hostTripFoods`
+    ze seznamů kupců karavany (nejvýš zásobu; `marketStance` je nemá, takže je správce nenakládá).
     Jablka zbožím trhu nejsou: kupec je má v seznamu obilí (`fruitEnergy`) a
     `MarketVisitor.appleGrainKg`; po mincovní fázi `sellCaravanApples` z obilí, které kupec ten den
     koupil, napřed dá jablka (vsi se obilí vrátí, `applesKg` ubude, kronika `market-held` prodané

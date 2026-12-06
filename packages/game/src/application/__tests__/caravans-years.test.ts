@@ -502,6 +502,11 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     expect(firstDifference(json(inParts(t)), json(t.state))).toBeNull();
     expect(firstDifference(json(inParts(s)), json(s.state))).toBeNull();
 
+    // Jídlo kupců jako ostatní zboží (plán kupecké ekonomiky 2026-12-06 – Úloha 1b; návrh Clauda –
+    // Otázka 1 bez odpovědi): ves kupcům maso, sýr ani luštěniny zvlášť nenabízí, kupci si vezmou
+    // obilí. Obilí prodané kupcům T 1 752 → 1 879 kg (523) a 1 081 → 1 408 kg (524), S 1 910 → 1 998
+    // a 1 712 → 2 118 kg; mince na konci T 542 → 523, S 116 → 103 (obilí na tutéž energii je levnější
+    // než maso); zásoby obilí T 36 559 → 36 542 kg, S 35 087 → 34 970 kg (maso a sýr si vsi nechají).
     console.log(
       'caravans-years',
       JSON.stringify({
