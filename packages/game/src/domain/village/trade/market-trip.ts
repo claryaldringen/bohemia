@@ -22,7 +22,12 @@ import {
   type TravelLegPlan,
   type TravelParty,
 } from '../../world/travel-legs';
-import { TRAVEL_MAP_MILLI_DAYS, travelLegDays, type TravelLeg } from '../../world/travel-tempo';
+import {
+  TRAVEL_MAP_MILLI_DAYS,
+  messengerLegDays,
+  travelLegDays,
+  type TravelLeg,
+} from '../../world/travel-tempo';
 import {
   routeTolls,
   tripDayCoins,
@@ -110,13 +115,15 @@ export const MARKET_NO_OXEN = 'Koupený vůz by domů neměl kdo táhnout.';
 export const MARKET_WORLD_END = 'Výprava by se do konce světa nevrátila.';
 
 /**
- * Dny cesty posla – dotaz na kováře jiné vsi, dotaz na partnera, zpráva o hotové zakázce (dosavadní
- * vzorec výpravy na trh před tempem výprav – markets.md, Rozhodnutí plánu 2, bod 2): ves na sousední
- * mapě týž den (0 dní), každá další mapa `MARKET.daysPerCell`. Zda i posel půjde tempem výprav,
- * rozhodne Martin (plán 2026-12-05-travel-tempo – Otázka 2; bez odpovědi dnešní dny).
+ * Dny cesty posla k vsi `target` – dotaz na kováře jiné vsi, dotaz na partnera, zpráva o hotové
+ * zakázce (travel.md – Pravidla 1; Martin 6. 12. 2026: „předpokládejme, že posel běží“): tytéž
+ * úseky jako výprava (`marketTargetStages`) dvakrát rychleji – `messengerLegDays`.
  */
-export function messengerDays(cells: number): number {
-  return Math.max(0, cells - MARKET.dayTripCells) * MARKET.daysPerCell;
+export function messengerDays(
+  state: Pick<VillageState, 'trails' | 'roads'>,
+  target: Pick<MarketTarget, 'cells' | 'crossings'>,
+): number {
+  return messengerLegDays({ stages: marketTargetStages(state, target) });
 }
 
 /**

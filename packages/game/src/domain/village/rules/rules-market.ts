@@ -35,12 +35,11 @@ export const MARKET = {
    */
   orderDays: 365,
   /**
-   * Doba cesty výpravy na trh (markets.md – Rozhodnutí plánu 2, bod 2, návrh Clauda; Martin 22. 11.
-   * 2026: „ráno se vyrazí a večer vrátí“): cesta tam trvá max(0, políčka − `dayTripCells`) ×
-   * `daysPerCell` dní – ves na sousední mapě (i úhlopříčně, ≈ 2–4 km) je ráno tam a večer zpět,
-   * každá další mapa přidá den tam a den zpět. Pobyt je celý počet dní, nejméně `minStayDays`.
+   * Dny cesty na mapu už jen v popisu světa (`describe.ts`, `routes.ts` – zmizí v plánu
+   * 2026-12-05-travel-tempo, Úloha 11); výpravy, zásilky i poslové jdou tempem výprav (`TRAVEL`,
+   * travel.md – Pravidla 1). Pobyt na trhu je celý počet dní, nejméně `minStayDays` (markets.md
+   * – Rozhodnutí plánu 2, bod 2).
    */
-  dayTripCells: 1,
   daysPerCell: 1,
   minStayDays: 1,
   /**

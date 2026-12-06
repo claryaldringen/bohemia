@@ -32,7 +32,7 @@ import { LORD, MARKET, MARRIAGE } from '../rules';
 import { rememberNews } from '../trade/market';
 import { sendPeople, settlePeople } from '../trade/market-people';
 import { departMarketInPlace, messengerDays, planMarketTrip } from '../trade/market-trip';
-import { travelNearby } from '../trade/nearby';
+import { nearbyLeg, travelNearby } from '../trade/nearby';
 import { plagueKnownIn } from '../disasters/plague-news';
 import { isVillageClosed } from '../disasters/village-closed';
 import { villageReport } from '../trade/village-report';
@@ -142,7 +142,8 @@ function suits(village: NearbyVillage, seeker: KinSeeker, day: number): boolean 
  * svatba ve vsi); `storesFill` se volá, jen když je dotaz na řadě. Cílová ves je los
  * `floor(los × počet)` jen mezi vsemi okolí, kam lidé sami jdou (`travelNearby` – ne do vsi, o jejímž
  * moru ves ví), které mají vhodný protějšek (`suits`); žádná – dnes se neptá. Do odchozí schránky jde `kin-ask` (klíč `kin:<ves>:<den>:<id>`, `ref` `…:ask`) na den
- * dotazu = dnes + 1 + dny cesty. Hledající odpověď neeviduje – bez odpovědi se může zeptat znovu.
+ * dotazu = dnes + 1 + dny posla (`messengerDays` – běží po úsecích výpravy k té vsi dvakrát
+ * rychleji). Hledající odpověď neeviduje – bez odpovědi se může zeptat znovu.
  * Zavřená ves (`isVillageClosed` – plán nákaz 2026-12-04, Rozhodnutí plánu 11) se neptá – partnera
  * by nepustila dovnitř.
  */
@@ -203,7 +204,8 @@ export function askKinDay(state: VillageState, day: number, storesFill: () => nu
     };
     (state.outbox ??= []).push({
       villageId: target.villageId,
-      day: day + 1 + messengerDays(target.cells),
+      // posel běží po úsecích výpravy k té vsi (travel.md – Pravidla 1; Martin 6. 12. 2026)
+      day: day + 1 + messengerDays(state, nearbyLeg(target)),
       ref: `${key}:ask`,
       body: { kind: 'kin-ask', ask },
     });

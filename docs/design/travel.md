@@ -17,25 +17,31 @@ a ve vsi se den zdržet“, „zpomal je na tempo výprav“, k obchodním výpr
 i zásilky a stěhování“ a k tomu, zda všichni mají kráčet po mapě krok za krokem, nebo jet stejným
 tempem a být vidět ve scéně: „2, stejné tempo a vidět je ve scéně“.
 
-## Rozhodnutí Martina (5. 12. 2026)
+## Rozhodnutí Martina (5. a 6. 12. 2026)
 
-| Rozhodnutí                                                                                                                                                                              | Kdo a kdy                                                               |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Karavana kupců je obchodní výprava jako každá jiná – jede stejným tempem a ve vsi, kde zastaví, se den zdrží                                                                            | „Karavana je obchodní výprava jako každá jiná…“                         |
-| Tempo všech cest mezi vsemi = tempo pochodu výpravy hráče (po cestě a stezce rychleji jako výprava)                                                                                     | „zpomal je na tempo výprav“, „ano“, „ano, zpomal i zásilky a stěhování“ |
-| Platí pro karavany, obchodní výpravy na trh (i k sousedovi – „ráno tam, večer zpět“ končí), zásilky dávek a stěhování                                                                   | tamtéž                                                                  |
-| Cesty zůstávají výpočtem podle map a dnů (ne krok za krokem jako výprava hráče); scéna je na mapě, kterou hráč vidí, kreslí, jak jdou po cestě či stezce, v čase, který sedí s výpočtem | „2, stejné tempo a vidět je ve scéně“                                   |
+| Rozhodnutí                                                                                                                                                                              | Kdo a kdy                                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Karavana kupců je obchodní výprava jako každá jiná – jede stejným tempem a ve vsi, kde zastaví, se den zdrží                                                                            | „Karavana je obchodní výprava jako každá jiná…“                                              |
+| Tempo všech cest mezi vsemi = tempo pochodu výpravy hráče (po cestě a stezce rychleji jako výprava)                                                                                     | „zpomal je na tempo výprav“, „ano“, „ano, zpomal i zásilky a stěhování“                      |
+| Platí pro karavany, obchodní výpravy na trh (i k sousedovi – „ráno tam, večer zpět“ končí), zásilky dávek a stěhování                                                                   | tamtéž                                                                                       |
+| Cesty zůstávají výpočtem podle map a dnů (ne krok za krokem jako výprava hráče); scéna je na mapě, kterou hráč vidí, kreslí, jak jdou po cestě či stezce, v čase, který sedí s výpočtem | „2, stejné tempo a vidět je ve scéně“                                                        |
+| Propuštěný zajatec jde domů tempem výprav; posel (dotaz na kováře a na partnera, zpráva o hotové zakázce) je rychlejší – běží                                                           | 6. 12. 2026: „zajatec ano, poslové můžou být o nco rychlejší, předpokládejme, že posel běží“ |
 
 ## Pravidla
 
 1. **Tempo.** Dny cesty přes mapu = délka cesty po mapě ÷ tempo pochodu výpravy (svižná chůze, po
    cestě a stezce × rychlost cesty – [výjezd vojvody](lord-control.md) – Pohyb). Vozy a dobytek
    jdou stejným tempem (Martin: „stejným tempem“). Jedno místo čísel pro všechny druhy cest
-   (návrh Clauda).
+   (návrh Clauda). **Posel** (dotaz na kováře jiné vsi, dotaz na partnera, zpráva o hotové
+   zakázce) běží (Martin 6. 12. 2026: „předpokládejme, že posel běží“): jde po týchž úsecích jako
+   výprava, ale dvakrát rychleji – běh ≈ dvojnásobek svižné chůze (návrh Clauda). K sousední mapě
+   tak ≈ 2,6 dne (3 dny) místo ≈ 5,2 dne výpravy (6 dní); dřív došel týž den.
 2. **Kdo.** Karavany kupců ([obchod](markets.md) – Dálkové karavany), obchodní výpravy vsí na trh
    (vlastní i cizí, vesničané, správce, kovář, partner), zásilky dávek a darů
    ([vazalství](vassalage.md) – Doprava a cílová ves) a stěhování ([odchod](migration.md)); lidé na robotu, ve službě, na ochranu a pomoc (dřív
-   2 dny na mapu – Martin 5. 12. 2026: „ano, zpomal i je“).
+   2 dny na mapu – Martin 5. 12. 2026: „ano, zpomal i je“); propuštěný zajatec cestou domů
+   ([válka](war.md) – Vzdaní, zajetí a výkupné; dřív 2 dny na mapu – Martin 6. 12. 2026: „zajatec
+   ano“). Posel tempem výprav dvakrát rychleji (Pravidla 1).
 3. **Zastávka karavany.** Ve vsi, kde karavana zastaví (tržní den), pokračuje až druhý den.
 4. **Scéna.** Na mapě, kterou hráč právě vidí, se kreslí všechny tyto cesty, které mapou právě
    jdou – po cestě či stezce v čase podle výpočtu (vjezd a výjezd z mapy), bez popisků. Jako

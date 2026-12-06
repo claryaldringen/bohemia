@@ -75,9 +75,10 @@ describe('kdo se ptá – askKinDay', () => {
     expect(asked.length).toBeGreaterThan(0);
     const { day, mail } = asked[0]!;
     const key = `kin:a:${day}:${SON}`;
+    // posel běží k sousední mapě 3 dny (tisíciny výpravy ÷ 2 – Martin 6. 12. 2026)
     expect(mail).toEqual({
       villageId: 'b',
-      day: day + 1,
+      day: day + 1 + 3,
       ref: `${key}:ask`,
       body: {
         kind: 'kin-ask',

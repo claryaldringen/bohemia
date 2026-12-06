@@ -1,5 +1,5 @@
-// Čísla tempa cest mezi vsemi – jediné místo pro karavany, obchodní výpravy na trh, zásilky
-// a stěhování (travel.md – Pravidla 1; Martin 5. 12. 2026: „zpomal je na tempo výprav“). Výpočet
+// Čísla tempa cest mezi vsemi – jediné místo pro karavany, obchodní výpravy na trh, zásilky,
+// stěhování a posly (travel.md – Pravidla 1; Martin 5. 12. 2026: „zpomal je na tempo výprav“). Výpočet
 // je `travelMilliDays` (travel-tempo.ts).
 import { CELL_SIZE_M, LANDSCAPE_SIZE } from '../landscape/types';
 import { ROAD_WALK } from '../village/rules/rules-roads';
@@ -23,4 +23,10 @@ export const TRAVEL = {
    * 1,18, p90 1,42). Průměr, ne medián – cesta je součet mnoha map.
    */
   mapCrossM: Math.round(LANDSCAPE_SIZE * CELL_SIZE_M * 1.22),
+  /**
+   * Kolikrát rychleji než pochod výpravy jde posel – dotaz na kováře a na partnera, zpráva o hotové
+   * zakázce (travel.md – Pravidla 1): návrh Clauda – posel běží (Martin 6. 12. 2026:
+   * „předpokládejme, že posel běží“), běh ≈ dvojnásobek svižné chůze. Jde po týchž úsecích map.
+   */
+  messengerSpeedup: 2,
 } as const;

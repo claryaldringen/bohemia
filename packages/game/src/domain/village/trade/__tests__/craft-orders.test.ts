@@ -592,10 +592,11 @@ describe('hotová zakázka – ohlášení (Rozhodnutí plánu 3, bod 6)', () =>
     const m = withOrders(smithVillage(12), [order('k', 5, D), order('h', 10, D - 1)]);
     fillOrders(m, D);
     expect(m.market!.orders).toEqual([order('k', 5, D), { ...order('h', 10, D - 1), readyDay: D }]);
+    // posel běží k sousední mapě 3 dny (tisíciny výpravy ÷ 2 – Martin 6. 12. 2026)
     expect(m.outbox).toEqual([
       {
         villageId: 'h',
-        day: D + 1,
+        day: D + 1 + 3,
         ref: `order:m:h:tools:${D - 1}`,
         body: {
           kind: 'order-ready',
@@ -606,10 +607,10 @@ describe('hotová zakázka – ohlášení (Rozhodnutí plánu 3, bod 6)', () =>
     // H je hotová (zásoba je pro ni), na K zbývají 2 kg – nic dalšího
     fillOrders(m, D + 1);
     expect(m.outbox).toHaveLength(1);
-    // s 15 kg nad potřebou se ohlásí i K – posel o mapu dál jde den
+    // s 15 kg nad potřebou se ohlásí i K – posel o mapu dál běží 6 dní (10,335 ÷ 2)
     m.toolEquipmentKg! += 3;
     fillOrders(m, D + 2);
-    expect(m.outbox!.at(-1)).toMatchObject({ villageId: 'k', day: D + 4 });
+    expect(m.outbox!.at(-1)).toMatchObject({ villageId: 'k', day: D + 2 + 1 + 6 });
   });
 
   it('bez okolí se neohlašuje; kupující mimo okolí – posel jako na sousední mapu', () => {
@@ -620,7 +621,7 @@ describe('hotová zakázka – ohlášení (Rozhodnutí plánu 3, bod 6)', () =>
     expect(lone.market!.orders![0]!.readyDay).toBeUndefined();
     const far = withOrders(smithVillage(12), [order('x', 10, D)]);
     fillOrders(far, D);
-    expect(far.outbox).toEqual([expect.objectContaining({ villageId: 'x', day: D + 1 })]);
+    expect(far.outbox).toEqual([expect.objectContaining({ villageId: 'x', day: D + 1 + 3 })]);
   });
 });
 

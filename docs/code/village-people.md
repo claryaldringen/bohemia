@@ -344,8 +344,9 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
     `singles` mají protějšek (`suits` – opačné pohlaví, pásmo [ageFrom, ageFrom + 4] v rozdílu
     `maxAgeGap(widowed)` kolem věku hledajícího, u další manželky v 16–22); žádná – dnes se neptá.
     Do odchozí schránky `kin-ask` (`KinAsk` – klíč `kin:<ves>:<den>:<id>`, `KinSeeker` – id,
-    pohlaví, den narození, `widowed`, `extraWife`; zpráva na pivo) na den dnes + 1 + dny cesty, `ref`
-    `…:ask`. Hledající odpověď neeviduje.
+    pohlaví, den narození, `widowed`, `extraWife`; zpráva na pivo) na den dnes + 1 + dny posla
+    (`messengerDays(state, nearbyLeg(target))` – posel běží, village-trade.md, Výprava na trh – Posel
+    běží), `ref` `…:ask`. Hledající odpověď neeviduje.
   - **Kdo přijde** (`kinCandidates(state, day)` – v pořadí id): svobodný doma (`isAway` ne – kdo je
     pryč, z vsi neodejde), muž od 18, bez protějšku ve vsi, ne muž rodu ani jeho žena
     (`keptByLine`), ne řemeslník (`craftsmanOf` – vezme si jen nevěstu, která přijde k němu; jeho

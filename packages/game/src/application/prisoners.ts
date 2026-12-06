@@ -1,5 +1,5 @@
 import type { Prisoner } from '../domain/village';
-import { cellDistance } from '../domain/world/placement';
+import { travelLegDays } from '../domain/world/travel-tempo';
 import {
   carriesPlague,
   plagueCarriedUntil,
@@ -8,16 +8,25 @@ import {
 import type { RansomHooks } from './negotiate';
 import type { HouseRepository } from './houses';
 import { runUnderLocks, type PlayerLock } from './locks';
+import type { RouteMapDeps } from './nearby';
 import type { SettlementRepository } from './settlements';
-import { sendShipmentLocked, shipmentLockOwner, type ShipmentDeps } from './shipments';
+import {
+  placeOf,
+  sendShipmentLocked,
+  shipmentLockOwner,
+  shipmentStages,
+  type ShipmentDeps,
+  type ShipmentPlace,
+} from './shipments';
 import type { VillageRecord, VillageRepository } from './villages';
 
 // Zajatci (war.md – Vzdaní, zajetí a výkupné). Zajetí žije ve stavu vsí (`VillageState.prisoners`
 // ve vsi věznitele, `Person.away` druhu `captive` ve vsi domova); věznitel o zajatci rozhoduje
 // (`decidePrisoner`), nebo se zajatec vykoupí jednáním (`ransom`) či mírem (`releasePrisoners`).
 // Rozhodnutí zapíše řádek `prisoner` (primární klíč = klíč zajetí) – souběžná druhá rozhodnutí
-// narazí na existující klíč a neprojdou. Propuštění pošle zajatce domů za 2 × vzdálenost dní,
-// poprava ho zabije (nástupnictví hráče, je-li to jeho muž).
+// narazí na existující klíč a neprojdou. Propuštění pošle zajatce domů tempem výprav (travel.md
+// – Pravidla 1; Martin 6. 12. 2026: „zajatec ano“), poprava ho zabije (nástupnictví hráče, je-li
+// to jeho muž).
 
 export type PrisonerDecision = 'released' | 'executed' | 'ransomed';
 
@@ -45,7 +54,8 @@ const PRISONER_REASONS = {
   noHome: 'Domovská ves zajatce zanikla.',
 } as const;
 
-export interface PrisonerDeps {
+/** `caravans` – fakta map cesty propuštěného domů (chybí – typické mapy). */
+export interface PrisonerDeps extends RouteMapDeps {
   prisoners: PrisonerRepository;
   villages: Pick<VillageRepository, 'find' | 'listBySettlement' | 'inbox'>;
   settlements: Pick<SettlementRepository, 'find' | 'listActive'>;
@@ -75,18 +85,28 @@ export async function heldPrisoners(
   return held;
 }
 
-/** Dny cesty domů: 2 × vzdálenost map věznitele a domova (nejméně den). */
+/** Místo sídla, které už neexistuje – počátek místní mřížky, bez dotazu na fakta map. */
+const UNKNOWN_PLACE: ShipmentPlace = { cell: { x: 0, y: 0 }, ownerId: '', isolated: true };
+
+/**
+ * Dny cesty propuštěného domů tempem výprav (travel.md – Pravidla 1; Martin 6. 12. 2026: „zajatec
+ * ano“): úseky map od dvorce věznitele k domovu (`shipmentStages` – fakta map z úložiště karavan,
+ * v místní mřížce odříznutého rodu typické mapy), dny `travelLegDays`.
+ */
 async function travelDays(
-  deps: Pick<PrisonerDeps, 'settlements'>,
+  deps: Pick<PrisonerDeps, 'settlements' | 'caravans'>,
   captor: VillageRecord,
   home: VillageRecord,
 ): Promise<number> {
-  const [a, b] = await Promise.all([
-    deps.settlements.find(captor.settlementId),
-    deps.settlements.find(home.settlementId),
-  ]);
-  const distance = cellDistance(a?.worldCell ?? { x: 0, y: 0 }, b?.worldCell ?? { x: 0, y: 0 });
-  return Math.max(1, 2 * distance);
+  const [from, to] = await Promise.all([placeOf(deps, captor), placeOf(deps, home)]);
+  const stages = await shipmentStages(
+    deps,
+    from ?? UNKNOWN_PLACE,
+    to ?? UNKNOWN_PLACE,
+    captor.state,
+    home.id,
+  );
+  return travelLegDays({ stages });
 }
 
 /**
@@ -160,7 +180,7 @@ async function conclude(
 }
 
 /**
- * Věznitel rozhodne o zajatci: `hold` (nic se nemění), `release` (jde domů za 2 × vzdálenost dní),
+ * Věznitel rozhodne o zajatci: `hold` (nic se nemění), `release` (jde domů tempem výprav),
  * `execute` (poprava – smrt a nástupnictví). Zajatec musí být v některé vsi hráče; druhé rozhodnutí
  * o témž zajatci neprojde. Pod zámkem hráče.
  */

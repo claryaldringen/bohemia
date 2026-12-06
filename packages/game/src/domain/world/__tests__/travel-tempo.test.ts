@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { caravanCrossingMilliDays } from '../caravans/route';
+import { TRAVEL } from '../rules-travel';
 import {
   TRAVEL_MAP_MILLI_DAYS,
+  messengerLegDays,
   travelLegDays,
   travelLegMilliDays,
   travelStages,
@@ -37,6 +39,20 @@ describe('travelLegDays', () => {
   it('prázdná noha je aspoň den', () => {
     expect(travelLegMilliDays({ stages: [] })).toBe(0);
     expect(travelLegDays({ stages: [] })).toBe(1);
+  });
+});
+
+describe('messengerLegDays', () => {
+  it('posel běží – tisíciny výpravy ÷ TRAVEL.messengerSpeedup nahoru na celé dny, nejméně 1', () => {
+    expect(TRAVEL.messengerSpeedup).toBe(2);
+    // výprava k sousední mapě 5,168 dne (6 dní) – posel 2,584 dne → 3 dny
+    expect(messengerLegDays({ stages: [2584, 2584] })).toBe(3);
+    // výprava 4,2 dne (5 dní) – posel 2,1 dne → 3 dny (celé dny, ne 2,5)
+    expect(messengerLegDays({ stages: [2100, 2100] })).toBe(3);
+    // výprava 4 dny – posel přesně 2
+    expect(messengerLegDays({ stages: [2500, 1500] })).toBe(2);
+    expect(messengerLegDays({ stages: [1] })).toBe(1);
+    expect(messengerLegDays({ stages: [] })).toBe(1);
   });
 });
 

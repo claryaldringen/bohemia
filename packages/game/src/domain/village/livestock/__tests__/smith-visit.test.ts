@@ -6,7 +6,7 @@ import { isAway } from '../../people/people';
 import { CARPENTRY, CRAFT_BASE, HORSE_SHOEING } from '../../rules';
 import { marketStance } from '../../trade/market-stance';
 import { joinMarket, marketDay } from '../../trade/market';
-import { applyMarketResult } from '../../trade/market-trip';
+import { applyMarketResult, marketTargetStages } from '../../trade/market-trip';
 import type { MarketArrival, MarketResult, SmithAsk, VillageMail, VillageState } from '../../types';
 import { at, horse, horsePen, horseVillage } from '../../__tests__/horse-fixtures';
 import { dwelling, trackedVillage, type KinSpec } from '../../__tests__/kin-fixtures';
@@ -18,6 +18,7 @@ import {
   withoutOutbox,
   withoutLegs,
 } from '../../trade/__tests__/market-fixtures';
+import { travelLegMilliDays } from '../../../world/travel-tempo';
 import { finishShoeing } from '../horse-shoeing';
 import { answerSmithAsk, askSmithDay, serveShoeing, smithFeeKg } from '../smith-visit';
 
@@ -32,10 +33,14 @@ const FORGE_ID = 600;
 
 /**
  * Dny cesty kováře k sousední mapě tempem výprav (travel.md – Pravidla 1): domovská a cílová mapa
- * polovinou typického přejezdu, 2 × 2,584 dne → 6 dní. Posel (dotaz) jde dosavadní dny
- * (`messengerDays` – k sousedovi týž den).
+ * polovinou typického přejezdu, 2 × 2,584 dne → 6 dní.
  */
 const T = 6;
+/**
+ * Dny posla (dotaz) k sousední mapě – posel běží (Martin 6. 12. 2026: „předpokládejme, že posel
+ * běží“): tytéž úseky jako kovář, tisíciny ÷ 2 – 2,584 dne → 3 dny.
+ */
+const M = 3;
 /** Kovář vyrazí D + 2 (dotaz přijde D + 1) a u koní je D + 2 + T. */
 const ARRIVE = D + 2 + T;
 /** Kovář je doma (výsledek trhu přijde) D + 3 + 2T. */
@@ -116,13 +121,25 @@ describe('poplatek kováři souseda (Rozhodnutí plánu 3, bod 9)', () => {
 });
 
 describe('dotaz vsi s koňmi (askSmithDay)', () => {
-  it('po termínu bez kováře jeden dotaz K na D + 1; další dny nic, dokud dotaz čeká', () => {
+  it('dotaz na kováře dojde za dny tempa výprav ÷ 2 (posel běží)', () => {
+    const a = horseHome();
+    askSmithDay(a, D);
+    // posel jde po týchž úsecích jako kovář, běží dvakrát rychleji (Martin 6. 12. 2026)
+    const stages = marketTargetStages(a, { cells: 1 });
+    expect(M).toBe(Math.ceil(travelLegMilliDays({ stages }) / 2000 - 1e-9));
+    expect(M).toBeLessThan(T);
+    expect(a.outbox!.map((m) => [m.villageId, m.day])).toEqual([['k', D + 1 + M]]);
+    // kovář by vyrazil den po dotazu a šel T dní, + pobyt
+    expect(a.shoeing!.asked!.untilDay).toBe(D + 1 + M + 1 + T + 1);
+  });
+
+  it('po termínu bez kováře jeden dotaz K na D + 1 + M; další dny nic, dokud dotaz čeká', () => {
     const a = horseHome();
     askSmithDay(a, D);
     expect(a.outbox).toEqual([
       {
         villageId: 'k',
-        day: D + 1,
+        day: D + 1 + M,
         ref: `smith:a:${D}:ask`,
         body: {
           kind: 'smith-ask',
@@ -145,23 +162,26 @@ describe('dotaz vsi s koňmi (askSmithDay)', () => {
         villageId: 'k',
         name: 'Kovářovice',
         // den dotazu + 1 + cesta kováře tempem výprav + pobyt
-        untilDay: D + 3 + T,
+        untilDay: D + 3 + M + T,
         nearbyDay: a.nearby!.day,
       },
     });
-    for (let day = D + 1; day <= D + 3 + T; day++) askSmithDay(a, day);
+    for (let day = D + 1; day <= D + 3 + M + T; day++) askSmithDay(a, day);
     expect(a.outbox).toHaveLength(1);
     // dotaz bez kování uplynul – jediná ves s kovářem kováře neposlala: další dotaz až s novým
     // okolím (jako rotace cílů správce)
-    for (let day = D + 4 + T; day <= D + 30; day++) askSmithDay(a, day);
+    for (let day = D + 4 + M + T; day <= D + 30; day++) askSmithDay(a, day);
     expect(a.outbox).toHaveLength(1);
     a.nearby = { ...a.nearby!, day: D + 31 };
     askSmithDay(a, D + 31);
     expect(a.outbox!.map((m) => [m.villageId, m.day, m.ref])).toEqual([
-      ['k', D + 1, `smith:a:${D}:ask`],
-      ['k', D + 32, `smith:a:${D + 31}:ask`],
+      ['k', D + 1 + M, `smith:a:${D}:ask`],
+      ['k', D + 32 + M, `smith:a:${D + 31}:ask`],
     ]);
-    expect(a.shoeing!.asked).toMatchObject({ key: `smith:a:${D + 31}`, untilDay: D + 34 + T });
+    expect(a.shoeing!.asked).toMatchObject({
+      key: `smith:a:${D + 31}`,
+      untilDay: D + 34 + M + T,
+    });
     expect(a.shoeing!.asked!.tried).toBeUndefined();
   });
 
@@ -220,18 +240,18 @@ describe('dotaz vsi s koňmi (askSmithDay)', () => {
       { villageId: 'x', name: 'Lhota', report: { ...report, crafts: ['potter'] } },
       { villageId: 'k2', name: 'Kladruby', report: { ...report, crafts: ['smith'] } },
     ];
-    for (let day = D; day <= D + 30; day++) askSmithDay(a, day);
-    // K1 sousední mapa: dotaz D + 1, čeká do D + 9 (cesta kováře 6 dní); K2 o mapu dál: dotaz
-    // D + 10, posel o den déle – D + 12, čeká do D + 25 (cesta 11 dní); obě kováře neposlaly – další
-    // dotaz až s novým okolím, zase od nejbližší
+    for (let day = D; day <= D + 33; day++) askSmithDay(a, day);
+    // K1 sousední mapa: posel 3 dny – dotaz D + 4, čeká do D + 12 (cesta kováře 6 dní); K2 o mapu
+    // dál: dotaz D + 13, posel 6 dní (10,335 ÷ 2) – D + 20, čeká do D + 33 (cesta 11 dní); obě
+    // kováře neposlaly – další dotaz až s novým okolím, zase od nejbližší
     expect(a.outbox!.map((m) => [m.villageId, m.day])).toEqual([
-      ['k1', D + 1],
-      ['k2', D + 12],
+      ['k1', D + 1 + M],
+      ['k2', D + 20],
     ]);
     expect(a.shoeing!.asked!.tried).toEqual(['k1']);
-    a.nearby = { ...a.nearby!, day: D + 31 };
-    askSmithDay(a, D + 31);
-    expect(a.outbox!.map((m) => [m.villageId, m.day]).at(-1)).toEqual(['k1', D + 32]);
+    a.nearby = { ...a.nearby!, day: D + 34 };
+    askSmithDay(a, D + 34);
+    expect(a.outbox!.map((m) => [m.villageId, m.day]).at(-1)).toEqual(['k1', D + 35 + M]);
   });
 });
 
@@ -463,18 +483,20 @@ describe('kovář u koní (serveShoeing)', () => {
 });
 
 describe('kovář souseda mezi dvěma vsemi (schránky a dopočet)', () => {
-  it('dotaz D, kovář vyrazí D + 1, kuje po cestě tempem výprav, doma s poplatkem', () => {
+  it('dotaz D, posel běží M dní, kovář vyrazí den po dotazu, kuje po cestě, doma s poplatkem', () => {
     const a1 = advanceVillage(horseHome(), D, null, null);
     expect(a1.outbox!.filter((m) => m.body.kind === 'smith-ask')).toHaveLength(1);
-    const k1 = advanceVillage(smithVillage(), D + 1, null, null, asEvents(a1.outbox!));
+    const k1 = advanceVillage(smithVillage(), D + 1 + M, null, null, asEvents(a1.outbox!));
     expect(k1.trade!.expeditions.filter((e) => e.by === 'smith')).toHaveLength(1);
     expect(k1.people.find((p) => p.id === SMITH_ID)!.away?.kind).toBe('craft');
-    const a2 = advanceVillage(withoutOutbox(a1), ARRIVE, null, null, asEvents(k1.outbox!));
-    expect(a2.shoeing!.lastDay).toBe(ARRIVE);
+    // kovář dorazí a je doma o dny posla později než při dotazu na D + 1 (ARRIVE, HOME)
+    const arrive = ARRIVE + M;
+    const a2 = advanceVillage(withoutOutbox(a1), arrive, null, null, asEvents(k1.outbox!));
+    expect(a2.shoeing!.lastDay).toBe(arrive);
     expect(a2.chronicle).toContainEqual(
       expect.objectContaining({ kind: 'horses-shod', own: false, villageName: 'Kovářovice' }),
     );
-    const k2 = advanceVillage(withoutOutbox(k1), HOME, null, null, asEvents(a2.outbox!));
+    const k2 = advanceVillage(withoutOutbox(k1), HOME + M, null, null, asEvents(a2.outbox!));
     expect(k2.chronicle).toContainEqual(
       expect.objectContaining({ kind: 'market-returned', by: 'smith', bought: { grain: FEE } }),
     );
@@ -514,7 +536,7 @@ describe('kovář souseda po kouscích dopočtu (determinismus)', () => {
       expect(advanceVillage(advanceVillage(s, cut, null, null), end, null, null)).toEqual(whole);
     }
     // bez odpovědi jediná ves s kovářem další dotaz nedostane, dokud nepřijde nové okolí
-    expect(whole.outbox!.map((m) => [m.villageId, m.day])).toEqual([['k', start + 4]]);
+    expect(whole.outbox!.map((m) => [m.villageId, m.day])).toEqual([['k', start + 4 + M]]);
   });
 
   it('ves kováře: odpověď na dotaz vcelku = po kouscích, kovář doma v den návratu', () => {

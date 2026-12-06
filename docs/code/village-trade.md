@@ -366,7 +366,7 @@ ves>:<id výpravy>`, `stayDays`, `travelDays`, zboží `goods` – koně i tady 
     nesimuluje a schránku nepoužije.
 - **Výprava na trh** (markets.md – Pravidla 2 a 3, Rozhodnutí plánu 2, body 1, 2 a 6;
   `trade/market-trip.ts`, typy `MarketOrder`, `MarketTarget`, `MarketTrip` v `types-market.ts`,
-  čísla `MARKET.dayTripCells`, `daysPerCell`, `minStayDays`). Výprava domovské vsi je druh karavany
+  čísla `MARKET.minStayDays`, tempo `TRAVEL`). Výprava domovské vsi je druh karavany
   (`TradeExpedition.kind = 'market'`, `trailId` −1, `destination` { `cells`, `firstStep` },
   `market` – `MarketTrip`: klíč, hostitel, seznam, pobyt, dny cesty, `arriveDay`, `returnDay`
   a `oxen?` – voli pro koupené vozy; `homeMilli?` – tisíciny dne na domovské mapě jedním směrem
@@ -387,10 +387,13 @@ ves>:<id výpravy>`, `stayDays`, `travelDays`, zboží `goods` – koně i tady 
     přejezdy map cesty z `crossingsOfRoutes` (world.md – Tempo cest mezi vsemi – `routeCrossings`;
     jeden dotaz `mapsOn` přes mapy všech cest přehledu, `MarketDeps.caravans`); odříznutý rod bez
     dotazu (typické mapy). Náhled ve webu předá `stages` kontrole jádra.
-  - **Posel** (`messengerDays(cells)` – dosavadní vzorec max(0, políčka − `dayTripCells`) ×
-    `daysPerCell`, k sousedovi týž den): dotaz na kováře (`smith-ask`), dotaz na partnera
-    (`kin-ask`) a zpráva o hotové zakázce (`order-ready`) – zda i posel půjde tempem výprav,
-    rozhodne Martin (plán 2026-12-05-travel-tempo – Otázka 2).
+  - **Posel běží** (travel.md – Pravidla 1; Martin 6. 12. 2026: „předpokládejme, že posel běží“;
+    plán 2026-12-05-travel-tempo – Úloha 12): dotaz na kováře (`smith-ask`), dotaz na partnera
+    (`kin-ask`) a zpráva o hotové zakázce (`order-ready`) jdou na den dnešek + 1 +
+    `messengerDays(state, target)` – úseky výpravy k té vsi (`marketTargetStages`, cíl z okolí
+    přes `nearbyLeg`; kupující zakázky mimo okolí jako sousední mapa), dny `messengerLegDays`
+    (world.md – Tempo cest mezi vsemi): tisíciny ÷ `TRAVEL.messengerSpeedup` (2) nahoru na celé
+    dny, nejméně 1 – k sousedovi přes typické mapy 3 dny, o mapu dál 6.
   - **Za povodně** (plán mostů, mýta a karavan – Úloha 18; Martin 4. 12. 2026 na „výprava na trh
     (i zásilka) u zatopené řeky počká, až voda opadne (nejvýš 3 dny), jinou cestu nehledá, přes most
     projde“: „Ano“): `MarketTarget.fords` – brody řek kostry na mapách mezi domovem a hostitelem
@@ -1259,8 +1262,8 @@ visitors)` – strany: hostitel a výpravy podle příjezdu, každá nabízí je
     zakázek, táž jako v `marketStance`, jen bez výhledu správce) se rozdělí postupně podle `day`,
     pak `villageId` – ohlášená zakázka si svůj díl drží. Pokrytá
     zakázka dostane `readyDay` a do `outbox` jde zpráva bez nákladu `order-ready` (`OrderReady` –
-    hostitel, zboží, množství) na den `day + 1 + messengerDays(cells)` (posel; `cells`
-    z okolí, kupující mimo okolí 1), `ref` `order:<hostitel>:<kupec>:<zboží>:<den zakázky>`. Bez
+    hostitel, zboží, množství) na den `day + 1 + messengerDays(state, target)` (posel běží – Výprava
+    na trh – Posel běží; cíl z okolí `nearbyLeg`, kupující mimo okolí jako sousední mapa), `ref` `order:<hostitel>:<kupec>:<zboží>:<den zakázky>`. Bez
     okolí (`nearby.self`) se neohlašuje. Hotové kusy jsou na prodej komukoli.
   - **Kupující** (`VillageState.orders?`, `PlacedOrder` se `status`): `rememberOrders` v
     `applyMarketResult` – objednané (`ordered`) → `open` s množstvím hostitele, i když výprava část

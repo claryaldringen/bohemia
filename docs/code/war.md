@@ -1828,7 +1828,8 @@ rozhodnutí.
   rozhodnutí neprojde (`prisoner-repository.db.test.ts`).
 - **Use-casy** (`application/prisoners.ts`): `decidePrisoner(deps, { playerId, prisonerId, action,
 today })` (`hold` / `release` / `execute`, zajatec se hledá ve vsích hráče, pod zámkem hráče;
-  propuštění pošle `captive-returns` home za `max(1, 2 × cellDistance)` dní) a `ransomHooks(deps)`
+  propuštění pošle `captive-returns` home za dny tempa výprav – `travelLegDays` z `shipmentStages`
+  od dvorce věznitele k domovu, fakta map z `PrisonerDeps.caravans`, travel.md – Pravidla 2) a `ransomHooks(deps)`
   (`NegotiateDeps.ransom`): `check` (zajatce drží jedna strana jednání), `apply` (zásilka výkupného
   z vsi platícího do vsi věznitele, pak propuštění), `release` (mír). **Výkupné je nedělitelné:**
   `apply` napřed dopočítá ves plátce (`prepareVillage`, bez zámků) a pak pod zámkem věznitele

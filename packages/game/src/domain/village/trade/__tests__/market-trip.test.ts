@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { TOTAL_GAME_DAYS } from '../../../calendar';
 import type { RoutePatrols } from '../../../war/patrol-route';
 import { legFloodWaits, type RouteFord } from '../../../world/route-floods';
-import { TRAVEL_MAP_MILLI_DAYS, travelLegDays } from '../../../world/travel-tempo';
+import {
+  TRAVEL_MAP_MILLI_DAYS,
+  messengerLegDays,
+  travelLegDays,
+  travelLegMilliDays,
+} from '../../../world/travel-tempo';
 import { FLOOD } from '../../rules/rules-disasters';
 import { cartsAway, villageCarts } from '../../crafts/carts';
 import { oxenHome } from '../../livestock/oxen';
@@ -883,7 +888,21 @@ describe('výprava na trh tempem výprav (travel.md – Pravidla 1; plán 2026-1
     expect(sent.trip.travelDays).toBe(travelLegDays({ stages: marketTargetStages(state, target) }));
   });
 
-  it('posel jde dosavadní dny (messengerDays – Otázka 2 bez odpovědi)', () => {
-    expect([1, 2, 3].map(messengerDays)).toEqual([0, 1, 2]);
+  it('posel běží – úseky výpravy, tisíciny ÷ 2 nahoru (Martin 6. 12. 2026 – Otázka 2)', () => {
+    const state = homeVillage();
+    for (const cells of [1, 2, 3]) {
+      const stages = marketTargetStages(state, { cells });
+      expect(messengerDays(state, { cells })).toBe(messengerLegDays({ stages }));
+      expect(messengerDays(state, { cells })).toBe(
+        Math.ceil(travelLegMilliDays({ stages }) / 2000 - 1e-9),
+      );
+    }
+    // k sousední mapě s typickými přejezdy 3 dny (výprava 6), přes 3 mapy 8 dní (výprava 16)
+    expect(messengerDays(state, { cells: 1 })).toBe(3);
+    expect(messengerDays(state, { cells: 3 })).toBe(8);
+    // fakta mapy hostitele platí i pro posla
+    expect(messengerDays(state, { cells: 1, crossings: [9000] })).toBe(
+      messengerLegDays({ stages: marketTargetStages(state, { cells: 1, crossings: [9000] }) }),
+    );
   });
 });

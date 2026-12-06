@@ -84,6 +84,8 @@ export function acceptanceDeps(deps: GameDeps): AcceptanceDeps {
       prisoners: deps.prisoners,
       villages: deps.villages,
       settlements: deps.settlements,
+      // fakta map cesty propuštěného domů (travel.md – Pravidla 1)
+      caravans: deps.caravans,
       locks: deps.locks,
       now: deps.now,
       houses: deps.houses,

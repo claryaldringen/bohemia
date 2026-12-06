@@ -3,6 +3,8 @@ import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { applyInboxDay } from '../../domain/village/core/inbox';
 import type { VillageState } from '../../domain/village';
 import { DAY, bundle, sender } from '../../domain/vassalage/__tests__/shipment-fixtures';
+import { homeTravelStages } from '../../domain/village/trade/travel-stages';
+import { TRAVEL_MAP_MILLI_DAYS, travelLegDays } from '../../domain/world/travel-tempo';
 import {
   decidePrisoner,
   ransomHooks,
@@ -24,6 +26,11 @@ import { InMemoryVillages } from './in-memory-villages';
 const NOW = new Date('2026-11-05T12:00:00Z');
 const PRISONER = 'c1:38';
 const TODAY = DAY + 20;
+/**
+ * Dny cesty propuštěného domů tempem výprav (travel.md – Pravidla 1; Martin 6. 12. 2026: „zajatec
+ * ano“): 3 typické mapy – 2,584 + 2 × 5,167 + 2,584 dne → 16 dní.
+ */
+const HOME_DAYS = 16;
 
 /** Zásilky, které při rezervaci – uprostřed platby – pustí ke slovu souběžný požadavek. */
 class InterruptedShipments extends InMemoryShipments {
@@ -127,16 +134,47 @@ const decision = (deps: PrisonerDeps, action: 'hold' | 'release' | 'execute') =>
   decidePrisoner(deps, { playerId: 'player-a', prisonerId: PRISONER, action, today: TODAY });
 
 describe('rozhodnutí o zajatci', () => {
-  it('propuštěný dojde domů za 2 × vzdálenost dní a věznitel ho přestane živit', async () => {
+  it('propuštěný zajatec domů za dny tempa výprav', async () => {
     const w = await world();
     expect(await decision(w.deps, 'release')).toEqual({ ok: true });
-    const captor = await atDay(w, w.captorId, TODAY + 1);
-    expect(captor.prisoners).toBeUndefined();
-    // vzdálenost 3 map = 6 dní: den před příchodem je ještě v zajetí, v den příchodu doma
-    const before = await atDay(w, w.homeId, TODAY + 5);
+    // věznitel ho přestane živit hned
+    expect((await atDay(w, w.captorId, TODAY + 1)).prisoners).toBeUndefined();
+    // 3 mapy bez faktů (typické): z dvorce věznitele ke kraji, 2 mapy mezi, ke dvorci domova
+    const captor = w.villages.records.get(w.captorId)!.state;
+    const days = travelLegDays({
+      stages: homeTravelStages(captor, [
+        TRAVEL_MAP_MILLI_DAYS,
+        TRAVEL_MAP_MILLI_DAYS,
+        TRAVEL_MAP_MILLI_DAYS,
+      ]),
+    });
+    expect(days).toBe(HOME_DAYS);
+    // den před příchodem je ještě v zajetí, v den příchodu doma
+    const before = await atDay(w, w.homeId, TODAY + HOME_DAYS - 1);
     expect(before.people.find((p) => p.id === 38)?.away?.kind).toBe('captive');
-    const after = await atDay(w, w.homeId, TODAY + 6);
+    const after = await atDay(w, w.homeId, TODAY + HOME_DAYS);
     expect(after.people.find((p) => p.id === 38)?.away).toBeUndefined();
+  });
+
+  it('propuštěný jde po mapách cesty – fakta map z úložiště karavan (routeStages)', async () => {
+    const w = await world();
+    const asked: { x: number; y: number }[] = [];
+    const deps: RansomDeps = {
+      ...w.deps,
+      caravans: {
+        mapsOn: (cells) => {
+          asked.push(...cells.map((c) => ({ x: c.x, y: c.y })));
+          return Promise.resolve([]);
+        },
+      },
+    };
+    expect(await decision(deps, 'release')).toEqual({ ok: true });
+    // mapy za domovem věznitele (0,0) až k domovu zajatce (3,1)
+    expect(asked).toEqual([
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+      { x: 3, y: 1 },
+    ]);
   });
 
   it('propuštěný z vsi s morem ho přinese domů (plán nákaz – Úloha 11)', async () => {
@@ -149,11 +187,11 @@ describe('rozhodnutí o zajatci', () => {
       dead: 0,
     };
     expect(await decision(w.deps, 'release')).toEqual({ ok: true });
-    const home = await atDay(w, w.homeId, TODAY + 6);
+    const home = await atDay(w, w.homeId, TODAY + HOME_DAYS);
     const man = home.people.find((p) => p.id === 38)!;
     expect(man.away).toBeUndefined();
-    expect(home.plague).toMatchObject({ source: 'captives', since: TODAY + 6 });
-    expect(home.plague?.sick[man.dwellingId]).toBe(TODAY + 7 + 14);
+    expect(home.plague).toMatchObject({ source: 'captives', since: TODAY + HOME_DAYS });
+    expect(home.plague?.sick[man.dwellingId]).toBe(TODAY + HOME_DAYS + 1 + 14);
   });
 
   it('poprava zabije muže rodu (nástupnictví jako po každém padlém)', async () => {
@@ -207,7 +245,7 @@ describe('výkupné a mír', () => {
     });
     expect(failed).toBeNull();
     expect(w.prisoners.records.get(PRISONER)?.decision).toBe('ransomed');
-    const after = await atDay(w, w.homeId, TODAY + 6);
+    const after = await atDay(w, w.homeId, TODAY + HOME_DAYS);
     expect(after.people.find((p) => p.id === 38)?.away).toBeUndefined();
     // druhé výkupné za téhož zajatce neprojde
     const again = await hooks.check([w.houseA, w.houseC], line);
@@ -252,7 +290,7 @@ describe('výkupné a mír', () => {
       today: TODAY,
     });
     expect(w.prisoners.records.get(PRISONER)?.decision).toBe('released');
-    const after = await atDay(w, w.homeId, TODAY + 6);
+    const after = await atDay(w, w.homeId, TODAY + HOME_DAYS);
     expect(after.people.find((p) => p.id === 38)?.away).toBeUndefined();
   });
 });
@@ -306,7 +344,7 @@ describe('výkupné je nedělitelné', () => {
     expect((await execution!).ok).toBe(false);
     expect(shipments.rows).toHaveLength(1);
     expect(w.prisoners.records.get(PRISONER)?.decision).toBe('ransomed');
-    const after = await atDay(w, w.homeId, TODAY + 6);
+    const after = await atDay(w, w.homeId, TODAY + HOME_DAYS);
     expect(after.people.find((p) => p.id === 38)?.away).toBeUndefined();
   });
 
@@ -398,7 +436,7 @@ describe('výkupné a mír po pádu (A2)', () => {
     await expect(pay(w)).rejects.toThrow('pád');
     expect(await pay(w)).toBeNull();
     expect(w.shipments.rows).toHaveLength(1);
-    const after = await atDay(w, w.homeId, TODAY + 6);
+    const after = await atDay(w, w.homeId, TODAY + HOME_DAYS);
     expect(after.people.find((p) => p.id === 38)?.away).toBeUndefined();
   });
 
@@ -416,7 +454,7 @@ describe('výkupné a mír po pádu (A2)', () => {
     const record = w.villages.records.get(w.captorId)!;
     record.state = await atDay(w, w.captorId, TODAY + 1);
     expect(await pay(w)).toBeNull();
-    const after = await atDay(w, w.homeId, TODAY + 6);
+    const after = await atDay(w, w.homeId, TODAY + HOME_DAYS);
     expect(after.people.find((p) => p.id === 38)?.away).toBeUndefined();
   });
 
@@ -434,7 +472,7 @@ describe('výkupné a mír po pádu (A2)', () => {
     await expect(release()).rejects.toThrow('pád');
     await release();
     expect(w.prisoners.records.get(PRISONER)?.decision).toBe('released');
-    const after = await atDay(w, w.homeId, TODAY + 6);
+    const after = await atDay(w, w.homeId, TODAY + HOME_DAYS);
     expect(after.people.find((p) => p.id === 38)?.away).toBeUndefined();
   });
 });

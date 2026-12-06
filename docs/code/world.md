@@ -672,6 +672,12 @@ na trh (Úlohy 2 a 3 plánu), zásilky a lidé ve službě (Úloha 4) a stěhov�
   (indexy úseků s objížďkou, každý + `TRAVEL_MAP_MILLI_DAYS`) }; `stageOnMapMilliDays(leg, i)` –
   pobyt na mapě úseku bez čekání (úsek + objížďka); `travelLegMilliDays(leg)`,
   `travelLegDays(leg)` – ⌈tisíciny ÷ 1000⌉, nejméně den (Návrh Clauda 3).
+- **Posel a zajatec** (Úloha 12; travel.md – Pravidla 1 a 2; Martin 6. 12. 2026: „zajatec ano“,
+  „předpokládejme, že posel běží“) – `messengerLegDays(leg)`: tisíciny úseků ÷
+  `TRAVEL.messengerSpeedup` (2) nahoru na celé dny, nejméně den, bez čekání a objížděk – posel
+  s dotazem či ohlášením (`messengerDays`, village-trade.md – Výprava na trh – Posel běží).
+  Propuštěný zajatec jde domů `travelLegDays` úseků `shipmentStages` od dvorce věznitele (war.md –
+  Zajetí a výkupné).
 - **Okna map** – `travelWindows(startMilli, leg)` → `TravelWindow` { `enter`, `exit`,
   `waitFrom?`, `detour?` } v absolutních tisícinách dne; okna navazují, konec posledního =
   `startMilli + travelLegMilliDays(leg)`.

@@ -71,7 +71,8 @@ function smithAskRef(key: string): string {
  * nejbližší ves okolí s kovářem podle zprávy (`nearestWith`) mimo vsi, které na dotaz kováře
  * neposlaly (`asked.tried` – platí jen se stejným `nearby.day`, jako rotace cílů správce, bod 8);
  * vyzkoušené všechny → další dotaz až s novým okolím. Do odchozí schránky jde `smith-ask` (klíč
- * `smith:<ves>:<den>`, `ref` `…:ask`) na den dotazu = dnes + 1 + dny posla (`messengerDays`),
+ * `smith:<ves>:<den>`, `ref` `…:ask`) na den dotazu = dnes + 1 + dny posla (`messengerDays` – běží
+ * po týchž úsecích jako kovář dvakrát rychleji),
  * `asked` čeká do dne, kdy by kovář dorazil, kdyby vyrazil hned (den dotazu + 1 + dny cesty tempem
  * výprav – `marketTargetStages` k té vsi), + `MARKET.minStayDays`.
  * Zavřená ves (`isVillageClosed` – plán nákaz 2026-12-04, Rozhodnutí plánu 11) se neptá – kováře by
@@ -89,9 +90,11 @@ export function askSmithDay(state: VillageState, day: number): void {
   const target = nearestWith(state, 'smith', (v) => tried.includes(v.villageId));
   if (!target) return;
   const key = `smith:${nearby.self.villageId}:${day}`;
-  const askDay = day + 1 + messengerDays(target.cells);
+  const leg = nearbyLeg(target);
+  // posel běží po týchž úsecích jako kovář (travel.md – Pravidla 1; Martin 6. 12. 2026)
+  const askDay = day + 1 + messengerDays(state, leg);
   // kovář jde tempem výprav (travel.md – Pravidla 1) – ves odhadne jeho cestu svými úseky
-  const travelDays = travelLegDays({ stages: marketTargetStages(state, nearbyLeg(target)) });
+  const travelDays = travelLegDays({ stages: marketTargetStages(state, leg) });
   const ask: SmithAsk = {
     key,
     fromVillageId: nearby.self.villageId,

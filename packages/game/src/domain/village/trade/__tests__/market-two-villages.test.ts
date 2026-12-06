@@ -17,7 +17,7 @@ import type {
 } from '../../types';
 import { marketResult, marketResultRef } from '../market';
 import { marketStance } from '../market-stance';
-import { departMarket } from '../market-trip';
+import { departMarket, messengerDays } from '../market-trip';
 import { expeditionLaborNeed } from '../trade';
 import { planVillagerPurchases } from '../villager-trips';
 import { craftCoverage } from '../../crafts/crafts';
@@ -336,9 +336,12 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
       mAlone = advanceVillage(mAlone, mAlone.lastDay + 1, null, null);
     }
     const ready = mk.outbox!.find((x) => x.body.kind === 'order-ready')!;
+    // posel běží k sousedovi (Martin 6. 12. 2026) – tisíciny cesty výpravy ÷ 2 nahoru, 3 dny
+    const M = messengerDays(mk, { cells: 1 });
+    expect(M).toBe(3);
     expect(ready).toEqual({
       villageId: 'h',
-      day: mk.lastDay + 1,
+      day: mk.lastDay + 1 + M,
       ref: `order:m:h:tools:${A}`,
       body: {
         kind: 'order-ready',
@@ -372,12 +375,12 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
     const result = resultMail(m2, second.trip.key);
     type Held = Extract<ChronicleEvent, { kind: 'market-held' }>;
     const held = m2.chronicle.filter((e): e is Held => e.kind === 'market-held').at(-1)!;
-    // H koupí nástroje zakázky – bez opotřebení vybavení M od ohlášení po trh (nejvýš 2 + T dny –
-    // posel týž den, výprava T dní)
+    // H koupí nástroje zakázky – bez opotřebení vybavení M od ohlášení po trh (nejvýš 2 + M + T
+    // dny – posel M dní, výprava T dní)
     const bought = result.bought.tools!;
     const wearPerDay = (toolNeedKg(mk, mk.lastDay) * CRAFT_NEEDS.toolWearPerYear) / 365;
     expect(bought).toBeLessThanOrEqual(10);
-    expect(bought).toBeGreaterThan(10 - (2 + T) * wearPerDay - 1e-9);
+    expect(bought).toBeGreaterThan(10 - (2 + M + T) * wearPerDay - 1e-9);
     // vyzvednutí hotovou zakázku uzavře – hostiteli nezůstane zakázka na gramy opotřebení
     expect(result.ordered).toBeUndefined();
     expect(m2.market?.orders).toBeUndefined();
@@ -389,7 +392,7 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
     // nástroje, které M vykovala navíc, odešly k H: M je po prodeji zase na potřebě (bez zbytku
     // zakázky a dne opotřebení), M bez zakázky navíc nekovala
     expect(Math.abs(toolEquipmentKg(m2) - toolNeedKg(m2, m2.lastDay))).toBeLessThan(
-      (2 + T) * wearPerDay,
+      (2 + M + T) * wearPerDay,
     );
     expect(toolEquipmentKg(mAlone2)).toBeLessThan(toolNeedKg(mAlone2, mAlone2.lastDay) + 1);
     const back = resultEvent(m2, second.trip.key);

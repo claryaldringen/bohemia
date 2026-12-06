@@ -580,7 +580,8 @@ o evakuaci (defaultní nastavení).“
 - **Výkupné** (Martin 2. 11. 2026 – „ok“): zajatý šlechtic žije ve **dvorci věznitele** (jí z jeho
   zásob, nepracuje, necvičí – návrh Clauda); věznitel pošle rodu zajatce **požadavek** stejným
   jednáním jako u vazalství (zboží, lidé, i vazalství); přijetí / odmítnutí / protinávrh; po
-  zaplacení **propuštění** – zajatec jde domů mapu po mapě (návrh Clauda). Nezaplatí-li rod,
+  zaplacení **propuštění** – zajatec jde domů mapu po mapě (návrh Clauda) tempem výprav
+  ([cesty](travel.md) – Pravidla 2; Martin 6. 12. 2026: „zajatec ano“). Nezaplatí-li rod,
   věznitel smí zajatce **držet**, **propustit**, nebo **popravit** – kronika věcně.
 - **Zajatý hráčův muž** (Martin 2. 11. 2026 – „ok“): hráč dál řídí své vsi (formální správce –
   syn, [vazalství](vassalage.md) – Správce a tři role) a jedná o výkupném; nevede vojsko ani

@@ -92,6 +92,17 @@ export function travelLegDays(leg: TravelLeg): number {
   return Math.max(1, Math.ceil(travelLegMilliDays(leg) / 1000 - 1e-9));
 }
 
+/**
+ * Dny cesty posla – dotaz na kováře a na partnera, zpráva o hotové zakázce (travel.md – Pravidla 1;
+ * Martin 6. 12. 2026: „předpokládejme, že posel běží“): tytéž úseky jako výprava, tisíciny cesty
+ * ÷ `TRAVEL.messengerSpeedup` nahoru na celé dny (jako `travelLegDays` – ne dny výpravy ÷ 2),
+ * nejméně 1. Posel nečeká u brodu ani neobchází mýto – jde jen po úsecích.
+ */
+export function messengerLegDays(leg: Pick<TravelLeg, 'stages'>): number {
+  const milli = travelLegMilliDays({ stages: leg.stages }) / TRAVEL.messengerSpeedup;
+  return Math.max(1, Math.ceil(milli / 1000 - 1e-9));
+}
+
 /** Kdy je cesta na mapě úseku – absolutní tisíciny dne. */
 export interface TravelWindow {
   /** Vstup na mapu (po čekání). */
