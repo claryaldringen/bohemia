@@ -76,6 +76,17 @@ dveře, jde se k ní jako z domu bez cesty (Otázka 8): od nejbližších dveř�
 cestě té části a dál po ní k místu nejbližšímu cíli. Kam se nedojde ani tak (voda bez brodu), tam
 se nechodí – díl se neobdělává jako dnes.
 
+**Díl za okrajem okna** (návrh Clauda, oprava 6. 12. 2026): poslední kus se hledá v okně kolem
+vsi (nejvýš 650 m od jejího středu). Díl dál za vsí nebo díl, ke kterému vede chůze jen oklikou
+mimo okno (kolem skal, přes brod za jeho okrajem), se dojde po síti k místu cesty nejbližšímu
+dílu a odtud rovně jako před chůzí po síti – přes vodu jen brodem z celé mapy.
+Nedosažitelný je jen díl za vodou bez brodu (za povodně bez mostu), jako dřív.
+
+**Místo nejblíž vsi** (návrh Clauda, oprava 6. 12. 2026): místo pro vodu i lesní místo se vybírá
+podle chůze od nejbližších dveří po síti a posledním kusem – ne podle nejkratšího kusu od kterékoli
+cesty (dlouhá cesta podél lesa by místo odvedla daleko od domů). Totéž převod starších vsí: z cest
+končících u vody nebo u lesa ta, jejíž konec je nejblíž domům.
+
 ## Výkon
 
 Odpadne denní sčítání vyšlapanosti (buňky 3,75 m), měsíční vznik cest z ní, úklid souběžných cest

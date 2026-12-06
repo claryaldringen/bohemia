@@ -3,9 +3,11 @@
 // Dům bez cesty jde od dveří posledním kusem k nejbližší cestě a dál po síti (Otázka 8 plánu);
 // dokud ves žádnou cestu nemá, jde se od dveří rovnou k cíli. Síť vsi nemusí být souvislá – cíl
 // napojený na část sítě, kde nejsou žádné dveře, se dojde jako z domu bez cesty: od nejbližších
-// dveří posledním kusem k té části a dál po ní (návrh Clauda). Deterministická vrstva (jen přesná
+// dveří posledním kusem k té části a dál po ní (návrh Clauda). Cíl, kam mřížka chodců nedojde (mimo
+// její okno), se dojde po síti a rovně jako dřív (`beyondWalk`). Deterministická vrstva (jen přesná
 // aritmetika – soubor hlídá ESLint jako síť pěšin).
 
+import { length2 } from '../../landscape';
 import {
   type LastLeg,
   type LastLegMap,
@@ -23,10 +25,10 @@ import {
   networkFrom,
   walkAt,
 } from './network-walk';
-import { type WalkGraph, type WalkGround, walkGraph } from './walking';
+import { type WalkGraph, type WalkGround, straightWalkLength, walkGraph } from './walking';
 
-/** Dveře obydlí (i rozestavěného): klíč vchodu, buňky kolem dveří a poslední kus k síti. */
-export interface WalkDoor {
+/** Dveře obydlí (i rozestavěného): klíč vchodu, bod dveří, buňky kolem dveří a poslední kus k síti. */
+export interface WalkDoor extends PathPoint {
   key: string;
   cells: readonly number[];
   leg: LastLeg | null;
@@ -91,7 +93,7 @@ export function walkNetOf(
       roads: live,
       map: lastLegMap(grid, maskOf(grid, doorCells)),
       graph: null,
-      doors: doors.map((d, k) => ({ key: d.key, cells: doorCells[k]!, leg: null })),
+      doors: doors.map((d, k) => ({ key: d.key, x: d.x, z: d.z, cells: doorCells[k]!, leg: null })),
       fromDoors: null,
       parts: null,
       partNets: new Map(),
@@ -101,6 +103,8 @@ export function walkNetOf(
   const graph = walkGraph([], { roads: live, ground });
   const withLegs = doors.map((d, k) => ({
     key: d.key,
+    x: d.x,
+    z: d.z,
     cells: doorCells[k]!,
     leg: lastLegOf(map, live, doorCells[k]!),
   }));
@@ -200,4 +204,75 @@ export function doorsTo(net: VillageWalkNet, cells: readonly number[]): number[]
     const part = partNet(net, leg);
     return part ? via(part.legs[k]!) : Infinity;
   });
+}
+
+/**
+ * Chůze od nejbližších dveří k buňce mřížky (m): po síti k napojení buňky a jejím posledním kusem
+ * (`net.map`) – jako `doorsTo` k místu v té buňce; napojení na část sítě bez dveří – od dveří
+ * posledním kusem k té části (`partNet`). Ves bez cesty rovnou od dveří. Nedosažitelná Infinity.
+ * Výběr místa nejblíž vsi (building-paths.md – místo pro vodu u vody nejbližší vsi, lesní místo
+ * u okraje lesa nejblíž vsi); chůze po síti jednou pro každou buňku napojení.
+ */
+export function doorWalkOf(net: VillageWalkNet): (cell: number) => number {
+  const { map, graph, fromDoors } = net;
+  if (!graph || !fromDoors) return (c) => map.cost[c]!;
+  const onNet = new Map<number, number>();
+  return (c) => {
+    const leg = map.cost[c]!;
+    if (leg === Infinity) return Infinity;
+    const a = map.attach[c]!;
+    let on = onNet.get(a);
+    if (on === undefined) {
+      const at = lastLegOf(map, net.roads, [a]);
+      on = at ? walkAt(graph, fromDoors, at.attach, net.roads) : Infinity;
+      if (on === Infinity && at) {
+        const part = partNet(net, at);
+        if (part) on = walkAt(graph, part.walk, at.attach, net.roads);
+      }
+      onNet.set(a, on);
+    }
+    return on + leg;
+  };
+}
+
+/**
+ * Chůze k bodu `to`, kam mřížka chodců nedojde – leží mimo okno mřížky (díl daleko za vsí) nebo
+ * k němu chůze vede mimo okno (kolem skal, přes brod za okrajem okna): od dveří po síti k bodu
+ * cesty nejbližšímu cíli vzdušnou čarou (v každé cestě jeden – jako odhad vzdáleností před chůzí
+ * po síti, `walkingDistances`) a odtud rovně (`straightWalkLength` – objížďka přes brod z celé
+ * mapy, stěnou opevnění branou), nejkratší z cest; ves bez cesty nebo bez cesty, kam se od dveří
+ * dojde, rovně od dveří. Bez brodu na druhý břeh (za povodně bez mostu) Infinity (návrh Clauda –
+ * oprava Úlohy 11).
+ */
+export function beyondWalk(net: VillageWalkNet, to: PathPoint): number {
+  const starts: { x: number; z: number; m: number }[] = [];
+  const { graph, fromDoors } = net;
+  if (graph && fromDoors) {
+    for (const chain of graph.chains) {
+      let near = -1;
+      let nearD = Infinity;
+      for (const k of chain) {
+        const d = length2(graph.x[k]! - to.x, graph.z[k]! - to.z);
+        if (d < nearD) {
+          near = k;
+          nearD = d;
+        }
+      }
+      const m = near < 0 ? Infinity : fromDoors.dist[near]!;
+      if (m !== Infinity) starts.push({ x: graph.x[near]!, z: graph.z[near]!, m });
+    }
+  }
+  if (starts.length === 0) for (const d of net.doors) starts.push({ x: d.x, z: d.z, m: 0 });
+  // rovně je aspoň délka úsečky (rychlosti nejvýš louka) – přesně se počítají jen začátky
+  // s dolní mezí pod dosavadní nejlepší (výsledek jako průchod všemi)
+  const bound = starts.map((s) => s.m + length2(to.x - s.x, to.z - s.z));
+  const order = starts.map((_s, k) => k).sort((a, b) => bound[a]! - bound[b]! || a - b);
+  let best = Infinity;
+  for (const k of order) {
+    if (bound[k]! >= best) break;
+    const s = starts[k]!;
+    const walk = s.m + straightWalkLength(net.ground, s, to, best - s.m);
+    if (walk < best) best = walk;
+  }
+  return best;
 }

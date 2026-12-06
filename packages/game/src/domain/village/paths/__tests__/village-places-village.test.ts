@@ -7,7 +7,8 @@ import { cellX, cellZ, roadMask } from '../network-grid';
 import { roadFullCondition } from '../road-condition';
 import { emptyRoads } from '../roads-form';
 import { PATH_WATER_SPOT } from '../terrain';
-import { settleVillageRoads, villageWalkGrid } from '../village';
+import { settleVillageRoads, villageWalkNet } from '../village';
+import { doorWalkOf } from '../walk-net';
 import { placesDay, withVillagePlaces } from '../village-places';
 import type { Road, RoadPoint, VillageState, Workshop } from '../../types';
 import { Y1, json, village } from '../../__tests__/abandonment-fixtures';
@@ -76,26 +77,32 @@ function smithAt(s: VillageState, at: RoadPoint, day: number): Workshop {
 }
 
 describe('placesDay – místo pro vodu a lesní místo', () => {
-  it('místo pro vodu se založí u vody nejblíž síti a vede k němu cesta s to', () => {
+  it('místo pro vodu se založí u vody nejbližší vsi a vede k němu cesta s to', () => {
     const s = withRoads(trunk());
-    const walk = villageWalkGrid(s, START, LANDSCAPE, LAYER)!;
-    const before = lastLegMap(walk.grid, roadMask(walk.grid, s.roads!.roads)!);
+    const net = villageWalkNet(s, START, LANDSCAPE, LAYER, false)!;
+    const before = lastLegMap(net.grid, roadMask(net.grid, s.roads!.roads)!);
+    // chůze od dveří k suchým břehům – před založením místa (nová cesta mění síť)
+    const g = net.grid;
+    const walk = doorWalkOf(net);
+    let best = Infinity;
+    let at = -1;
+    for (let c = 0; c < g.width * g.height; c++) {
+      if (!(g.flags[c]! & PATH_WATER_SPOT) || g.village[c] || before.cost[c] === Infinity) continue;
+      const w = walk(c);
+      if (w < best || (w === best && before.cost[c]! < before.cost[at]!)) {
+        best = w;
+        at = c;
+      }
+    }
     placesDay(s, START, LANDSCAPE, LAYER);
     const water = s.places!.find((p) => p.kind === 'water')!;
     expect(water).toBeDefined();
     expect(water.day).toBe(START);
-    // u vody nejbližší síti – žádný suchý břeh nemá kratší poslední kus
-    const g = walk.grid;
-    let best = Infinity;
-    let at = -1;
-    for (let c = 0; c < g.width * g.height; c++) {
-      if (!(g.flags[c]! & PATH_WATER_SPOT) || g.village[c]) continue;
-      if (before.cost[c]! < best) {
-        best = before.cost[c]!;
-        at = c;
-      }
-    }
+    // u vody nejbližší vsi – žádný suchý břeh nemá kratší chůzi od dveří po síti a posledním
+    // kusem (při shodě kratší poslední kus, pak nižší index)
     expect(dist(water, { x: cellX(g, at), z: cellZ(g, at) })).toBeLessThan(0.01);
+    // nad vsí, ne u konce kmene
+    expect(Math.abs(water.x)).toBeLessThan(10);
     const made = roadTo(s, `water:${water.id}`)!;
     expect(made.to).toBe(`water:${water.id}`);
     expect(dist(made.points[0]!, water)).toBeLessThan(0.01);
@@ -119,6 +126,22 @@ describe('placesDay – místo pro vodu a lesní místo', () => {
     water.x += 30;
     placesDay(s, START + 2, LANDSCAPE, LAYER);
     expect(s.places!.find((p) => p.kind === 'water')).toEqual(water);
+  });
+
+  it('lesní místo u okraje lesa nejblíž domům – ne u vzdáleného konce cesty podél lesa', () => {
+    // cesta podél okraje lesa od západního konce kmene na jih (x = −80, z 40 → −140): okraj lesa
+    // je u ní všude stejně blízko síti, domům je nejblíž u kmene (chůze od dveří po síti)
+    const s = withRoads(
+      trunk(),
+      road(2, [
+        { x: -80, z: 40 },
+        { x: -80, z: -140 },
+      ]),
+    );
+    placesDay(s, START, LANDSCAPE, LAYER);
+    const forest = s.places!.find((p) => p.kind === 'forest')!;
+    expect(forest.x).toBeLessThan(-80);
+    expect(Math.abs(forest.z - 40)).toBeLessThan(15);
   });
 
   it('ves bez stojící stavby místa nezakládá', () => {
@@ -231,6 +254,25 @@ describe('withVillagePlaces – převod starších vsí', () => {
     const settled = json(next);
     settleVillageRoads(settled, START + 400, LANDSCAPE);
     expect(full(settled.roads!.roads.find((r) => r.id === 2)!)).toBe(true);
+  });
+
+  it('převod – lesní místo na konci cesty nejblíž domům, ne na vzdáleném konci cesty podél lesa', () => {
+    // dvě cesty končí u okraje lesa (x ≈ −90): vzdálená podél lesa na jihu (id 1, začátek
+    // z = −140) a kmen (id 2, začátek u lesa z = 40) – lesní místo na konci kmene
+    const s = withRoads(
+      road(1, [
+        { x: -87, z: -140 },
+        { x: -87, z: 40 },
+      ]),
+      road(2, [
+        { x: -87, z: 40 },
+        { x: 80, z: 40 },
+      ]),
+    );
+    const next = withVillagePlaces(s, LANDSCAPE, LAYER);
+    const forest = next.places!.find((p) => p.kind === 'forest')!;
+    expect(dist(forest, { x: -87, z: 40 })).toBeLessThan(0.01);
+    expect(roadTo(next, `forest:${forest.id}`)).toBeDefined();
   });
 
   it('převod – cesta k rudišti dostane jeho klíč', () => {

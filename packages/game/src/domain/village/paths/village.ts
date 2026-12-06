@@ -89,7 +89,7 @@ import { standingBuildingKeys, villageEntrances, villagePlacePoints } from './bu
 import { heldRoadIds } from './held-roads';
 import { type Grid, cellX, cellZ, cellsAround, squareCellsOf, villageGrid } from './network-grid';
 import { ENTRANCE_REACH_M } from './network-types';
-import { type VillageWalkNet, doorsTo, unitWalk, walkNetOf } from './walk-net';
+import { type VillageWalkNet, beyondWalk, doorsTo, unitWalk, walkNetOf } from './walk-net';
 import { villageBuildings } from './network-search';
 import { storedRoutes } from './routes';
 import { roadTreeSpeed } from './walk-speed';
@@ -1104,8 +1104,9 @@ export function villageWalkNet(
 
 /**
  * Vzdálenosti chůze od nejbližších dveří k bodům `targets` (m, building-paths.md – Chůze po síti):
- * po síti cest a posledním kusem z buňky bodu (`unitWalk`); nedosažitelný bod Infinity. Bez obydlí
- * null. Seč přirozených luk (hay.ts – `planMowing`) podle ní řadí louky.
+ * po síti cest a posledním kusem z buňky bodu (`unitWalk`); bod, kam mřížka chodců nedojde (mimo
+ * její okno), po síti a rovně (`beyondWalk`); nedosažitelný bod Infinity. Bez obydlí null. Seč
+ * přirozených luk (hay.ts – `planMowing`) podle ní řadí louky.
  */
 export function walkDistancesTo(
   state: VillageState,
@@ -1118,8 +1119,8 @@ export function walkDistancesTo(
   const net = villageWalkNet(state, day, landscape, obstacles, villageFordsClosed(state, day));
   if (!net) return null;
   return targets.map((t) => {
-    const walk = unitWalk(net, cellsAround(net.grid, t, 0));
-    return walk ? Math.floor(walk.m * WALK_ROUNDING) / WALK_ROUNDING : Infinity;
+    const walk = unitWalk(net, cellsAround(net.grid, t, 0))?.m ?? beyondWalk(net, t);
+    return Number.isFinite(walk) ? Math.floor(walk * WALK_ROUNDING) / WALK_ROUNDING : Infinity;
   });
 }
 
@@ -1135,10 +1136,12 @@ export function walkDistancesTo(
  * na mělčinách potoka a řeky (`routes-v12` – landscape.md, Brod na každé mapě s potokem), po
  * chůzi přes vodu jen brodem (`routes-v13` – paths.md, Odhad vzdáleností, Jen brodem) a po
  * vzdálenostech práce po síti cest a posledním kusem s místy v otisku (`routes-v14` –
- * building-paths.md, pravidla 6 a 7) se vsi uložené dřív přepočítají hned při dalším dni, ne až
- * při změně mapy (jednou – pak otisk sedí).
+ * building-paths.md, pravidla 6 a 7) a po chůzi k dílu mimo okno mřížky a místech nejblíž vsi
+ * (`routes-v15` – building-paths.md, Díl za okrajem okna, Místo nejblíž vsi – díly označené
+ * nedosažitelné se přeměří, lesní místo daleko od domů se posune) se vsi uložené dřív přepočítají
+ * hned při dalším dni, ne až při změně mapy (jednou – pak otisk sedí).
  */
-export const WALK_VERSION = 'routes-v14';
+export const WALK_VERSION = 'routes-v15';
 
 /**
  * Trasy vsi pro otisk `key` (paths.md – Stálé trasy, pravidlo 5): jen stálé trasy ze sítě bez
@@ -1343,7 +1346,8 @@ function clearWalkDistances(state: VillageState): void {
  * Vzdálenosti chůze k dílům, sadům, vinicím, místům a rudištím po síti cest (část
  * `refreshWalkDistances`, building-paths.md – pravidla 6 a 7): díl, čtverec sadu a vinice = od
  * nejbližších dveří po síti k napojení celku (pole, sad, vinice jako celek), posledním kusem k jeho
- * vstupní buňce a rovně po poli ke středu dílu (`groundWalkLength`); voda, palivo, rudiště
+ * vstupní buňce a rovně po poli ke středu dílu (`groundWalkLength`), kam mřížka chodců nedojde
+ * (mimo její okno), po síti a rovně (`beyondWalk`); voda, palivo, rudiště
  * a hliniště = od dveří obydlí po síti k místu (`doorsTo`). Za povodně (`closed`) přes zavřené
  * brody jen mostem – díl za brodem je ty dny `unreachable` a práce dne jde jinam (Rozhodnutí plánu
  * 18). Bez místa pro vodu, lesního místa se vzdálenost smaže.
@@ -1382,7 +1386,8 @@ function measureWalkDistances(
   };
   // díl: po síti k napojení celku (pole, sad, vinice) a přes pole od jeho vstupu, nebo po síti
   // k napojení dílu samého a jeho posledním kusem – kratší z obou (velké pole se vstupem na
-  // druhém konci, díl za vodou uvnitř celku – návrh Clauda)
+  // druhém konci, díl za vodou uvnitř celku – návrh Clauda); díl, kam mřížka chodců nedojde
+  // (mimo její okno, chůze k němu vede mimo okno), po síti a rovně – `beyondWalk`
   const across = (
     key: string,
     squares: readonly PathSquare[],
@@ -1393,7 +1398,8 @@ function measureWalkDistances(
     const whole = u ? u.m + groundWalkLength(net.ground, u.entry, center) : Infinity;
     const alone = unit(`${key}@${own.x},${own.z}`, [own]);
     const self = alone ? alone.m + groundWalkLength(net.ground, alone.entry, center) : Infinity;
-    return Math.min(whole, self);
+    const walk = Math.min(whole, self);
+    return walk === Infinity ? beyondWalk(net, center) : walk;
   };
   const grids = fieldGrids(state);
   const fieldSquares = new Map(path.fields.map((f) => [f.id, f.parts]));

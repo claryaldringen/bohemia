@@ -475,6 +475,9 @@ describe('slučování v roční kontrole', () => {
     // domy čerstvé – přestavba by k nim vyšlapala cesty ke stavbě (building-paths.md – Pravidlo 1)
     // a ty by se k úsekům testu napojily křižovatkou
     for (const d of start.dwellings) d.builtDay = start.lastDay - 365;
+    // místo pro vodu na západě – domy nemají cestu, nejblíž vsi by bylo nad vsí a cesta k němu by
+    // se napojila na křižovatku odbočky v x = 0 (building-paths.md – Místo nejblíž vsi)
+    start.places = [{ id: 1, kind: 'water', x: -63.75, z: 71.25, day: start.lastDay - 400 }];
     withBranch(start);
     start.roads!.labor = { from: Y1, days: 365, shares: [] };
     const end = NOV1(601) + 9;

@@ -143,8 +143,10 @@ import { goldenWorld, stateFingerprint, YEAR } from './village-golden-fixture';
 // dřív 7c1bfeb24c5d18f3 a f3650d288259347c
 // 6. 12. 2026 – vzdálenosti práce po síti cest a posledním kusem, přepočet hned (jako rok 1
 // v village-golden.test.ts); dřív cd6dd6cc208a88fa a d1122110d1017bb6
-const EXPECTED_YEAR_2 = '044e50c4b1d0ed94';
-const EXPECTED_YEAR_3 = '32f0281972c909c9';
+// 6. 12. 2026 – oprava Úlohy 11 (jako rok 1 v village-golden.test.ts); dřív 044e50c4b1d0ed94
+// a 32f0281972c909c9
+const EXPECTED_YEAR_2 = '9695792fd9512e2d';
+const EXPECTED_YEAR_3 = '3a2453ffd40260ad';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 168010dd35f7c1c7 a a499594da5514b49 (viz
 // village-golden.test.ts)
 // 18. 11. 2026 – D95 výmlat (výmlat podle kg snopů, rod v zimě dorovná tempo okna – viz

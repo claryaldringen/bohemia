@@ -276,6 +276,21 @@ export function groundWalkLength(
   );
 }
 
+/**
+ * Chůze rovně z `a` do `b` (m) s půdou `ground` (`groundWalkLength` – objížďka přes brod z celé
+ * mapy) a přes stěnu opevnění mimo bránu objížďkou branou (`walledStraight`); objížďka aspoň
+ * `limit` m se nedopočítá – Infinity.
+ */
+export function straightWalkLength(
+  ground: WalkGround,
+  a: PathPoint,
+  b: PathPoint,
+  limit = Infinity,
+): number {
+  const plain = (p: PathPoint, q: PathPoint): number => groundWalkLength(ground, p, q);
+  return ground.walls ? walledStraight(ground.walls, a, b, plain, limit).cost : plain(a, b);
+}
+
 /** Úsečka posledního `straightWalkCost` vstoupila do vody mimo brod. */
 let crossedDeep = false;
 

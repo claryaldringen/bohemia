@@ -251,14 +251,15 @@ describe('vinice u cest a křižovatek', () => {
 
 /**
  * Zlaté otisky vsi se sadem bez vinice – kód před vinicemi (Úloha 6 plánu vína); otisk chůze,
- * trasy (nesou otisk) a vzdálenosti sadu po síti cest od Úlohy 11 plánu cest ke stavbám.
+ * trasy (nesou otisk) a vzdálenosti sadu po síti cest od Úlohy 11 plánu cest ke stavbám; otisk
+ * chůze `routes-v15` (oprava Úlohy 11 – nesou ho i trasy), dřív 4047770f91149288 a 3d4371f2.
  */
 const GOLDEN = {
   routeMapKey: '85339ba745918061',
   networkKey: '6828cd383032c484',
   village: 'c8704963',
-  walkLayoutKey: '4047770f91149288',
+  walkLayoutKey: '3f47757c9214917b',
   traffic: 'e0f80ab1',
-  routes: '3d4371f2',
+  routes: '239c02f4',
   orchardWalks: [58.7, 72, 52.5],
 };

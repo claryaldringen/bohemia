@@ -264,7 +264,11 @@ function village(): VillageState {
     labor: { from: DAY, days: 0, shares: [] },
   };
   // ves už má místo pro vodu a lesní místo s cestami (building-paths.md – Martin 5. 12. 2026) – jinak
-  // je založí první den a mapa tras se změní 1. dne dalšího měsíce
+  // je založí první den a mapa tras se změní 1. dne dalšího měsíce. Místo pro vodu u konce cesty
+  // (test je o půdě pod cestou): domy nemají cestu – nejblíž vsi by bylo nad vsí a cesta k němu by
+  // vedla přes ves na kraj pole; cesta k vodě kolem domů by pak druhý den posunula lesní místo
+  // k okraji lesa u domů (building-paths.md – Místo nejblíž vsi)
+  withField.places = [{ id: 1, kind: 'water', x: -75, z: -112.5, day: DAY - 400 }];
   placesDay(withField, DAY, LANDSCAPE, LAYER);
   return withField;
 }

@@ -798,8 +798,9 @@ Návrh `docs/design/paths.md` – Stálé trasy (25. 10. 2026), Úloha A1.
   a idempotentně.
 - **Mapa tras a klíč** (A2b, [paths.md – Stálé trasy, pravidlo 5](../design/paths.md#stálé-trasy-25-10-2026)):
   `refreshWalkDistances` (`paths/village.ts`) drží v `VillageState.walkLayoutKey` = `routes.key`
-  otisk `walkKeyOf` = `routeMapKey | místa bez stavění | WALK_VERSION` (`routes-v14` – jeden otisk
-  pro trasy i vzdálenosti, Chůze po síti – Vzdálenosti práce níž).
+  otisk `walkKeyOf` = `routeMapKey | místa bez stavění | WALK_VERSION` (`routes-v15` – jeden otisk
+  pro trasy i vzdálenosti, Chůze po síti – Vzdálenosti práce níž; v15 – oprava 6. 12. 2026: díly
+  označené nedosažitelné se přeměří a místa se posoudí znovu).
   - **Přepočet hned** (Otázka 9 plánu cest ke stavbám – Martin 6. 12. 2026: „ano, hned“; do 6. 12. 2026 přepočet 1. dne měsíce – Martin 8. 11. 2026 „a“): otisk `walkKeyOf` se počítá
     denně a jiný otisk přepočítá trasy i vzdálenosti chůze týž den (větev platných tras staré mapy
     a parametr `now` zmizely). Obsazenost dál jen převáží (mřížka převážení podle dnešního otisku –
@@ -1455,14 +1456,24 @@ a posledních kusů, ne z tras domácností (ty se do Úlohy 13 hledají dál �
   jeden cíl – buňky `squareCellsOf` (uvnitř i na hraně), `unitWalk` = `walkAt(fromDoors, napojení)`
   - poslední kus k vstupní buňce; díl = to + `groundWalkLength` od středu vstupní buňky ke středu
     dílu (`squareCenter`, půda s poli a za povodně bez brodů). Pole s cestou k okraji (Úloha 10)
-    má vstup u konce té cesty (kus ≈ 0). Nedosažitelný celek → `FieldPart.unreachable`, čtverec bez
-    vzdálenosti.
+    má vstup u konce té cesty (kus ≈ 0). **Díl, kam mřížka chodců nedojde** (oprava 6. 12. 2026,
+    návrh Clauda – building-paths.md, Díl za okrajem okna): okno mřížky sahá nejvýš
+    `MAX_WINDOW_HALF_M` (650 m) od středu vsi – díl dál za ním nebo díl, ke kterému chůze vede
+    mimo okno (kolem skal, přes brod za okrajem), dával Infinity (vsi testovacího světa 13–38 dílů,
+    dřív dosažitelných). `beyondWalk(net, bod)` (`walk-net.ts`): od dveří po síti (`fromDoors.dist`)
+    k bodu každé cesty nejbližšímu cíli vzdušnou čarou a odtud rovně (`straightWalkLength`
+    v `walking.ts` – `groundWalkLength` s objížďkou přes brod z celé mapy, stěnou opevnění branou),
+    nejkratší z cest (jako `walkingDistances`; dolní mez délka úsečky – přes všechny uzly sítě to
+    bylo ≈ 270 přesných úseček na díl a 2,9 s roku Průsmyku, takhle ≈ 30 a 0,3 s); ves bez cesty
+    rovně od dveří. Nedosažitelný jen díl za vodou
+    bez brodu (za povodně bez mostu) → `FieldPart.unreachable`, čtverec bez vzdálenosti.
 - **Voda, palivo, rudiště a hliniště** (`doorsTo(net, cells)`): jedna `networkFrom` od místa
   (poslední kus od místa k síti) pro všechny dveře + poslední kus ke dveřím. `Dwelling.waterWalkM`
   k místu pro vodu, `forestWalkM` k lesnímu místu (bez místa se smaže), `OreSite.walkM` (rudiště
   i hliniště) od dveří dílny – při výběru místa (`chooseDugSite`) dál po pevných cestách a rovně,
   s nejbližším přepočtem (nové rudiště mění otisk – týž den k němu vznikne cesta) po síti.
-- **Seč luk** (`walkDistancesTo`): `unitWalk` z buňky bodu (`cellsAround(grid, bod, 0)`).
+- **Seč luk** (`walkDistancesTo`): `unitWalk` z buňky bodu (`cellsAround(grid, bod, 0)`), mimo
+  mřížku `beyondWalk`.
 - **Nesouvislá síť** (návrh Clauda): cíl napojený na část sítě bez dveří (`walkAt` → Infinity) se
   dojde jako z domu bez cesty – od dveří posledním kusem k nejbližší buňce té části (mapa
   posledních kusů jen nad cestami části – `PartNet`, v síti chůze podle části) a dál po ní
@@ -1474,7 +1485,8 @@ a posledních kusů, ne z tras domácností (ty se do Úlohy 13 hledají dál �
   „ano, hned“); povodeň – přeměření v den, kdy voda přijde a opadne.
 - **Testy:** `paths/__tests__/network-walk-village.test.ts` (díl = síť + kus + přes pole, nejbližší
   dveře a stadia, voda k místu pro vodu, palivo k lesnímu místu, nová cesta hned, nastěhování,
-  seč luk, část sítě bez dveří, vcelku i po kouscích); povodeň `flood-fords.test.ts`.
+  seč luk, část sítě bez dveří, vcelku i po kouscích, díl mimo okno mřížky – po síti a rovně);
+  povodeň `flood-fords.test.ts`.
 
 ### Místa bez stavění – stavby s cestou (Úloha 9, 6. 12. 2026)
 
@@ -1495,11 +1507,18 @@ neviditelná stavba a posouvá se s okrajem lesa; ves má jedno místo pro vodu,
   stojící stavbu, a pak jen s jiným `placesKey` – jinak nic nehledá. Mřížka `villageWalkGrid`,
   mapa posledních kusů (`lastLegMap`) ze živých cest; ves bez cesty z buněk kolem vchodů stojících
   staveb (`entranceMask`, Otázka 2 plánu). Chybí-li místo pro vodu / lesní místo, `placeSpot` –
-  buňka s `PATH_WATER_SPOT` / `PATH_FOREST_EDGE` mimo stavby vsi (`Grid.village`) s nejmenší
-  cenou mapy (remíza nižší index); místo je střed buňky. Místo pro vodu se pak nehýbe. Lesní
+  buňka s `PATH_WATER_SPOT` / `PATH_FOREST_EDGE` mimo stavby vsi (`Grid.village`) nejblíž vsi:
+  nejkratší chůze od nejbližších dveří po síti a posledním kusem (`doorWalkOf(villageWalkNet(…))`
+  v `walk-net.ts` – chůze po síti jednou pro každou buňku napojení), při shodě nejmenší cena mapy
+  (poslední kus), pak nižší index; místo je střed buňky. Do opravy 6. 12. 2026 jen nejmenší cena
+  mapy – kus od kterékoli buňky sítě, i od dlouhé zemské stezky, takže místo padlo daleko od domů.
+  Místo pro vodu se pak nehýbe. Lesní
   místo: `movedForestSpot` – nové místo jen, když je nejbližší okraj dál než `FOREST_PLACE.moveM`
   (50 m, `rules-roads.ts`, návrh Clauda) a do `moveM` od místa není žádný stejně blízký okraj
-  (nehoupe se mezi rovnocennými); posun = nové id, starý záznam pryč. K místu, rudišti
+  (nehoupe se mezi rovnocennými); posun = nové id, starý záznam pryč. S chůzí od dveří se lesní
+  místo posune i tehdy, když nová cesta přiblíží domům jiný okraj lesa dál než `moveM` (např.
+  cesta k vodě kolem domů ve vsi bez cest u domů) – odbočka k novému místu ho pak drží (kus od
+  sítě ≈ 0), stará zarůstá; zpět se nehoupe. K místu, rudišti
   a hliništi bez živé cesty do `ROAD_ANCHORS.entranceM`: poslední kus od buněk kolem bodu
   (`cellsAround`) po `toward` k síti → `formRoad` vyšlapaná od bodu místa s napojením do
   `ATTACH_M`, `to` = klíč místa (nic se nestaví – plná od prvního dne); ves bez cesty – k vchodu
@@ -1511,17 +1530,29 @@ neviditelná stavba a posouvá se s okrajem lesa; ves má jedno místo pro vodu,
 - **Převod** `village-places` (`withVillagePlaces`, jen při načtení): napřed cesta končící do
   `ROAD_ANCHORS.goalM` od rudiště / hliniště dostane jeho klíč; pak místo pro vodu a lesní místo
   na konci živé cesty (ne stopy stavby) do `goalM` od suchého břehu / okraje lesa – víc takových
-  → nejmenší cena mapy nejbližší buňky místa, remíza nižší id cesty; místo v bodě konce, klíč do
+  → nejkratší chůze od dveří k nejbližší buňce místa (`doorWalkOf`), pak nejmenší cena mapy,
+  remíza nižší id cesty; místo v bodě konce, klíč do
   volného pole – začátek osy `to`, konec osy `from` (kus u místa si ho nechá i po rozdělení).
   Bez takové cesty místo podle `placeSpot` bez cesty (pravidlo 5 – převod cestu nedostaví; dostane
   ji `placesDay` až s jiným otiskem mapy – převod nastaví `placesKey`). Ves bez stojící stavby
-  a ves s `places` – týž objekt.
+  a ves s `places` – týž objekt. **Vsi převedené před opravou 6. 12. 2026** (lesní místo na konci
+  vzdálené cesty, 500–1000 m od středu vsi): nový převod není – s dalším posouzením míst (jiný
+  `placesKey`) `movedForestSpot` najde okraj nejblíž domům dál než `moveM` a lesní místo posune
+  (výpisy 5. 12. převedené starým převodem – totéž místo jako s novým převodem po prvním dni)
+  (nové id, odbočka k novému místu), stará cesta ztratí klíč a zarůstá jako cesta ke stržené
+  stavbě. Posouzení přijde hned další den – `WALK_VERSION` `routes-v15` změní otisk mapy a tím
+  `placesKey`. Totéž hned po převodu: převod vybírá jen z konců dnešních cest, a když je okraj
+  nejblíž domům jinde (dál než `moveM`), první den se lesní místo posune (vsi testovacího světa
+  Cestice, Meandr, Poříčí, Průsmyk, Suchdol). Místo pro vodu se nehýbe – na vsích testovacího
+  světa leží 119–186 m od středu vsi.
 - **Výkon:** posouzení = `villageWalkGrid` + `lastLegMap` (≈ 0,3–0,4 s na vsích testovacího
   světa) jen se změnou otisku mapy (nejvýš jednou za měsíc) nebo nového rudiště.
 - **Testy:** `paths/__tests__/village-places.test.ts` (`placeSpot` – chůzí, ne vzdušnou čarou,
-  remíza, stavby vsi; `movedForestSpot` – malé a velké ustoupení, rovnocenné okraje),
-  `paths/__tests__/village-places-village.test.ts` (založení s cestou, nehýbe se, lesní místo
-  30 a 80 m, rudiště a hliniště, převod, idempotence, vcelku i po kouscích).
+  remíza, stavby vsi, s chůzí od dveří; `movedForestSpot` – malé a velké ustoupení, rovnocenné
+  okraje), `paths/__tests__/village-places-village.test.ts` (založení s cestou u vody nejbližší
+  vsi, nehýbe se, lesní místo u okraje nejblíž domům – ne u konce cesty podél lesa, lesní místo
+  30 a 80 m, rudiště a hliniště, převod – i konec cesty nejblíž domům, idempotence, vcelku
+  i po kouscích).
 - **Sdílené s cestami k polím** (`field-roads.ts`): `legOf` (poslední kus z buněk cíle), `legRoad`
   (vyšlapaná cesta po posledním kusu s klíčem `to`, ves bez cesty k vchodu nejbližší stavby
   s `from`), `liveRoads`, `networkOf`, `isPlaceKey`.

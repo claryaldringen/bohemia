@@ -15,6 +15,7 @@ import { doorsTo } from '../walk-net';
 import type { Road, RoadPoint, TileCell, VillageState } from '../../types';
 import { Y1, json, village } from '../../__tests__/abandonment-fixtures';
 import { LANDSCAPE } from '../../__tests__/paths-fixtures';
+import { makeLandscape } from '../../__tests__/placement-fixtures';
 
 // Vzdálenosti práce po síti cest (building-paths.md – Chůze po síti, pravidla 6 a 7; Úloha 11
 // plánu): od dveří po síti cest k napojení cíle, posledním kusem k jeho vstupní buňce a rovně po
@@ -136,16 +137,15 @@ describe('vzdálenosti práce po síti cest (Úloha 11)', () => {
       const k = net.doors.findIndex((door) => door.key === `dwelling:${d.id}`);
       expect(d.waterWalkM).toBe(Math.floor(to[k]! * 10) / 10);
     }
-    // místo pro vodu je na západě u konce kmene, ne u vody nejbližší domům (břeh z = 71,25 rovně
-    // na sever) – chůze delší než rovně k břehu
-    expect(water.x).toBeLessThan(-60);
-    for (const d of s.dwellings) expect(d.waterWalkM!).toBeGreaterThan(71.25 - d.position.z);
-    // místo pro vodu nad vsí – chůze kratší
+    // místo pro vodu u vody nejbližší vsi – nad vsí (břeh z = 71,25), chůze od dveří po kmeni
+    // a posledním kusem
+    expect(Math.abs(water.x)).toBeLessThan(10);
+    // místo pro vodu na západě u konce kmene – chůze delší
     const moved = json(s);
-    moved.places!.find((p) => p.kind === 'water')!.x = 3.75;
+    moved.places!.find((p) => p.kind === 'water')!.x = -78.75;
     refreshWalkDistances(moved, START, LANDSCAPE, LAYER);
     moved.dwellings.forEach((d, k) =>
-      expect(d.waterWalkM!).toBeLessThan(s.dwellings[k]!.waterWalkM!),
+      expect(d.waterWalkM!).toBeGreaterThan(s.dwellings[k]!.waterWalkM!),
     );
   });
 
@@ -244,4 +244,59 @@ describe('vzdálenosti práce po síti cest (Úloha 11)', () => {
     expect(whole.parts.some((p) => p.walkDistanceM !== undefined)).toBe(true);
     expect(whole.dwellings.some((d) => d.waterWalkM !== undefined)).toBe(true);
   }, 60_000);
+});
+
+describe('cíl, kam mřížka chodců nedojde (oprava Úlohy 11)', () => {
+  // Louka 1800 × 1800 m (120 políček, střed v počátku): okno mřížky chodců sahá nejvýš 650 m od
+  // středu vsi – díl dál leží mimo okno a chůze k němu mimo mřížku. Před chůzí po síti (odhad
+  // vzdáleností – rovně z obydlí a ze sítě, brod z celé mapy) se k němu dojít dalo; totéž díl, ke
+  // kterému chůze vede mimo okno (kolem skal, přes brod za okrajem okna – vsi testovacího světa).
+  const BIG = makeLandscape({ size: 120 });
+  const BIG_LAYER = obstaclesOf(BIG);
+
+  it('díl mimo okno mřížky – po síti k bodu cesty nejblíž dílu a rovně, ne nedosažitelný', () => {
+    const s = village(START);
+    s.roads = { ...emptyRoads(START), roads: [trunk()], nextId: 2, settledDay: START };
+    // pole 6 políček kolem x ≈ 800 m
+    const cells: TileCell[] = [113, 114, 115].flatMap((x) => [
+      { x, y: 60 },
+      { x, y: 61 },
+    ]);
+    const state = foundField(s, START, {
+      parts: cells.map((cell) => ({
+        cell,
+        areaM2: 225,
+        distanceM: 800,
+        naturalFertility: 60,
+        surface: 'meadow' as const,
+        obstacleCost: 0,
+      })),
+    });
+    for (const f of state.fields) f.roadDone = true;
+    refreshWalkDistances(state, START, BIG, BIG_LAYER);
+    const net = villageWalkNet(state, START, BIG, BIG_LAYER, false)!;
+    const field = pathVillageOf(state, START, BIG).fields[0]!;
+    // pole leží mimo okno mřížky chodců
+    const { inside, edge } = squareCellsOf(net.grid, field.parts);
+    expect(inside.length + edge.length).toBe(0);
+    const graph = net.graph!;
+    for (const p of state.parts.filter((q) => q.cell)) {
+      expect(p.unreachable).toBeUndefined();
+      // od dveří po síti k bodu cesty nejbližšímu dílu vzdušnou čarou a odtud rovně
+      const center = squareCenter(BIG, undefined, p.cell!);
+      let best = Infinity;
+      for (const chain of graph.chains) {
+        const k = chain.reduce((a, b) =>
+          Math.hypot(graph.x[b]! - center.x, graph.z[b]! - center.z) <
+          Math.hypot(graph.x[a]! - center.x, graph.z[a]! - center.z)
+            ? b
+            : a,
+        );
+        const node = { x: graph.x[k]!, z: graph.z[k]! };
+        best = Math.min(best, net.fromDoors!.dist[k]! + groundWalkLength(net.ground, node, center));
+      }
+      expect(p.walkDistanceM).toBe(Math.floor(best * 10) / 10);
+      expect(p.walkDistanceM!).toBeGreaterThan(Math.hypot(center.x - 18, center.z + 4));
+    }
+  });
 });

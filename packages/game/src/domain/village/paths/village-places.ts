@@ -26,7 +26,8 @@ import { emptyRoads, formRoad } from './roads-form';
 import { ATTACH_M, axisDistance } from './roads-geometry';
 import { cellsAround, entranceMask, nearestEntrance, siteRoadContext } from './site-roads';
 import { PATH_FOREST_EDGE, PATH_WATER_SPOT } from './terrain';
-import { pathVillageOf, villageWalkGrid } from './village';
+import { pathVillageOf, villageWalkNet } from './village';
+import { doorWalkOf } from './walk-net';
 
 /**
  * Poslední kus od místa k síti: buňka místa `cell` a její střed (`x`, `z` – m), buňky od ní k síti
@@ -74,35 +75,81 @@ function spotCell(grid: Grid, c: number, flag: number): boolean {
 }
 
 /**
- * Místo s příznakem `flag` (`PATH_WATER_SPOT` – suchý břeh, `PATH_FOREST_EDGE` – okraj lesa)
- * s nejkratším posledním kusem od sítě (building-paths.md – Chůze po síti; Otázka 6 plánu – místo
- * pro vodu u vody nejbližší vsi): buňky s příznakem mimo stavby vsi, nejmenší cena mapy, remíza
- * nižší index. Žádná dosažitelná null.
+ * Chůze k buňce pro výběr místa – od dveří po síti a posledním kusem (`doorWalkOf`); bez ní
+ * poslední kus od sítě (cena mapy).
  */
-export function placeSpot(map: LastLegMap, flag: number): PlaceLeg | null {
+export type SpotWalk = (cell: number) => number;
+
+/**
+ * Buňka `c` (chůze `w`) je lepší místo než `best` (chůze `bestW`): kratší chůze od dveří, pak
+ * kratší poslední kus od sítě, pak nižší index.
+ */
+function betterSpot(map: LastLegMap, c: number, w: number, best: number, bestW: number): boolean {
+  if (best < 0 || w < bestW) return true;
+  if (w > bestW) return false;
+  const { cost } = map;
+  return cost[c]! < cost[best]! || (cost[c]! === cost[best]! && c < best);
+}
+
+/** Nejlepší buňka místa s příznakem `flag` (`betterSpot`) a chůze k ní; žádná dosažitelná null. */
+function bestSpot(
+  map: LastLegMap,
+  flag: number,
+  walk: SpotWalk,
+): { cell: number; walk: number } | null {
   const { grid, toward } = map;
-  const cells: number[] = [];
+  let best = -1;
+  let bestW = Infinity;
   for (let c = 0; c < toward.length; c++) {
-    if (toward[c] !== LEG_UNREACHABLE && spotCell(grid, c, flag)) cells.push(c);
+    if (toward[c] === LEG_UNREACHABLE || !spotCell(grid, c, flag)) continue;
+    const w = walk(c);
+    if (betterSpot(map, c, w, best, bestW)) {
+      best = c;
+      bestW = w;
+    }
   }
-  return legOf(map, cells);
+  return best < 0 ? null : { cell: best, walk: bestW };
+}
+
+/**
+ * Místo s příznakem `flag` (`PATH_WATER_SPOT` – suchý břeh, `PATH_FOREST_EDGE` – okraj lesa)
+ * nejblíž vsi (building-paths.md – Rozhodnutí Martina: lesní místo u okraje lesa nejblíž vsi;
+ * Otázka 6 plánu – místo pro vodu u vody nejbližší vsi): buňky s příznakem mimo stavby vsi
+ * dosažitelné od sítě, nejkratší chůze `walk` od dveří po síti a posledním kusem (`doorWalkOf` –
+ * ne nejkratší kus od kterékoli buňky sítě, třeba od dlouhé zemské stezky), při shodě kratší
+ * poslední kus od sítě, pak nižší index. Bez `walk` jen podle posledního kusu. Žádná dosažitelná
+ * null.
+ */
+export function placeSpot(
+  map: LastLegMap,
+  flag: number,
+  walk: SpotWalk = (c) => map.cost[c]!,
+): PlaceLeg | null {
+  const best = bestSpot(map, flag, walk);
+  return best ? legOf(map, [best.cell]) : null;
 }
 
 /**
  * Posun lesního místa (building-paths.md – Rozhodnutí Martina: „když les ustoupí a nejbližší okraj
- * se posune, posune se lesní místo“): nejbližší okraj lesa od sítě (`placeSpot`) dál než
- * `FOREST_PLACE.moveM` od místa – nové místo; jinak (i když je do `moveM` od místa jiný stejně
- * blízký okraj – místo se mezi rovnocennými okraji nehoupe) a bez dosažitelného okraje null.
+ * se posune, posune se lesní místo“): nejbližší okraj lesa (`placeSpot` – chůze `walk` od dveří)
+ * dál než `FOREST_PLACE.moveM` od místa – nové místo; jinak (i když je do `moveM` od místa jiný
+ * stejně blízký okraj – místo se mezi rovnocennými okraji nehoupe) a bez dosažitelného okraje null.
  */
-export function movedForestSpot(map: LastLegMap, place: RoadPoint): PlaceLeg | null {
-  const spot = placeSpot(map, PATH_FOREST_EDGE);
-  if (!spot) return null;
+export function movedForestSpot(
+  map: LastLegMap,
+  place: RoadPoint,
+  walk: SpotWalk = (c) => map.cost[c]!,
+): PlaceLeg | null {
+  const best = bestSpot(map, PATH_FOREST_EDGE, walk);
+  if (!best) return null;
+  const spot = legOf(map, [best.cell])!;
   const r = FOREST_PLACE.moveM;
   if (length2(spot.x - place.x, spot.z - place.z) <= r) return null;
   const { grid, cost } = map;
   let near = false;
   cellsIn(grid, place.x - r, place.z - r, place.x + r, place.z + r, (c, x, z) => {
     if (near || cost[c]! !== spot.costM || !spotCell(grid, c, PATH_FOREST_EDGE)) return;
+    if (walk(c) !== best.walk) return;
     if (length2(x - place.x, z - place.z) <= r) near = true;
   });
   return near ? null : spot;
@@ -234,25 +281,27 @@ export function placesDay(
   state.placesKey = key;
   const places = (state.places ??= []);
   const village = pathVillageOf(state, day, landscape);
-  const walk = villageWalkGrid(state, day, landscape, obstacles, village);
-  if (!walk) return;
-  const { grid } = walk;
+  const net = villageWalkNet(state, day, landscape, obstacles, false, village);
+  if (!net) return;
+  const { grid } = net;
   const buildings = villageEntrances(village).filter((e) => e.built && !isPlaceKey(e.key));
   let live = liveRoads(state);
   let map = lastLegMap(grid, networkOf(grid, live, buildings));
+  // místo nejblíž vsi – chůze od dveří po síti a posledním kusem
+  const walk = doorWalkOf(net);
   const add = (kind: VillagePlace['kind'], spot: PlaceLeg): void => {
     places.push({ id: nextPlaceId(places), kind, x: spot.x, z: spot.z, day });
   };
   if (!places.some((p) => p.kind === 'water')) {
-    const spot = placeSpot(map, PATH_WATER_SPOT);
+    const spot = placeSpot(map, PATH_WATER_SPOT, walk);
     if (spot) add('water', spot);
   }
   const forest = places.findIndex((p) => p.kind === 'forest');
   if (forest < 0) {
-    const spot = placeSpot(map, PATH_FOREST_EDGE);
+    const spot = placeSpot(map, PATH_FOREST_EDGE, walk);
     if (spot) add('forest', spot);
   } else {
-    const spot = movedForestSpot(map, places[forest]!);
+    const spot = movedForestSpot(map, places[forest]!, walk);
     if (spot) {
       const id = nextPlaceId(places);
       places.splice(forest, 1);
@@ -336,11 +385,12 @@ export function withVillagePlaces(
   if (state.places !== undefined || !hasStandingBuilding(state)) return state;
   const day = state.lastDay;
   const village = pathVillageOf(state, day, landscape);
-  const walk = villageWalkGrid(state, day, landscape, obstacles, village);
-  if (!walk) return { ...state, places: [], placesKey: placesKeyOf(state) };
-  const { grid } = walk;
+  const net = villageWalkNet(state, day, landscape, obstacles, false, village);
+  if (!net) return { ...state, places: [], placesKey: placesKeyOf(state) };
+  const { grid } = net;
   const buildings = villageEntrances(village).filter((e) => e.built && !isPlaceKey(e.key));
   const map = lastLegMap(grid, networkOf(grid, liveRoads(state), buildings));
+  const walk = doorWalkOf(net);
   const live = liveRoads(state).filter((r) => r.siteId === undefined);
   // klíče přidané cestám: id cesty → to / from
   const keyed = new Map<number, { to?: string; from?: string }>();
@@ -378,16 +428,20 @@ export function withVillagePlaces(
     ['forest', PATH_FOREST_EDGE],
   ] as const;
   for (const [kind, flag] of kinds) {
-    let best: { road: Road; start: boolean; cost: number } | null = null;
+    let best: { road: Road; start: boolean; walk: number; cost: number } | null = null;
     for (const road of live) {
       for (const start of [true, false]) {
         if (!free(road, start)) continue;
         const cell = nearestSpotCell(map, roadEnd(road, start), ROAD_ANCHORS.goalM, flag);
         if (cell < 0) continue;
+        // konec nejblíž vsi – chůze od dveří, pak poslední kus od sítě, pak nižší id cesty
+        const w = walk(cell);
         const cost = map.cost[cell]!;
-        if (!best || cost < best.cost || (cost === best.cost && road.id < best.road.id)) {
-          best = { road, start, cost };
-        }
+        const better =
+          !best ||
+          w < best.walk ||
+          (w === best.walk && (cost < best.cost || (cost === best.cost && road.id < best.road.id)));
+        if (better) best = { road, start, walk: w, cost };
       }
     }
     const id = nextPlaceId(places);
@@ -396,7 +450,7 @@ export function withVillagePlaces(
       places.push({ id, kind, x: at.x, z: at.z, day });
       assign(best.road, best.start, `${kind}:${id}`);
     } else {
-      const spot = placeSpot(map, flag);
+      const spot = placeSpot(map, flag, walk);
       if (spot) places.push({ id, kind, x: spot.x, z: spot.z, day });
     }
   }

@@ -98,6 +98,20 @@ describe('placeSpot – místo s nejkratším posledním kusem od sítě', () =>
   });
 });
 
+describe('placeSpot – s chůzí od dveří (místo nejblíž vsi)', () => {
+  it('nejkratší chůze od dveří, ne nejkratší kus od kterékoli buňky sítě', () => {
+    const g = grid();
+    // dva břehy stejně daleko od sítě (sloupec 10): daleko od dveří (řádek 2) a u dveří (řádek 35)
+    g.flags[at(10, 2)] = PATH_WATER_SPOT;
+    g.flags[at(10, 35)] = PATH_WATER_SPOT;
+    const map = mapOf(g);
+    // dveře u sítě v řádku 36 – po ose k řádku buňky a posledním kusem
+    const walk = (c: number): number => Math.abs(Math.floor(c / N) - 36) * CELL + map.cost[c]!;
+    expect(placeSpot(map, PATH_WATER_SPOT)!.cell).toBe(at(10, 2));
+    expect(placeSpot(map, PATH_WATER_SPOT, walk)!.cell).toBe(at(10, 35));
+  });
+});
+
 describe('movedForestSpot – lesní místo se posune jen s velkým ustoupením lesa', () => {
   it('lesní místo – malé ustoupení lesa místo neposune', () => {
     const g = grid();
