@@ -140,6 +140,7 @@ Doplnění při Úloze A2 (6. 12. 2026, návrh Clauda – Martin pryč, „Dodě
   | 24 | Skupina smí přepadnout karavanu kupců na stezce a vzít jí zboží (karavana pak musí mít na mapě skutečné lidi – v boji se brání) | Martin 6. 12. 2026: „Ano smí“ (k otázce plánu 3, doporučení bylo odložit) |
   | 25 | Síla jezdce v boji jako dnes – podle jízdy na koni a výcviku koně, nejvýš × 1,5 (dobrý jezdec na vycvičeném koni), ne pevně | Martin 6. 12. 2026: „Ano“ (k otázce plánu 1 „Má jeho síla dál záviset na jízdě a výcviku koně, nejvýš × 1,5, nebo pevně × 1,5?“, doporučení „jako dnes“) |
   | 26 | Vůz se skupinou smí mimo cestu přes louku (pomaleji, tempem spřežení), lesem ne – ani řidším, kterým pěší projdou; voda bez brodu a sráz neprůchodné pro všechny jako dnes | Martin 6. 12. 2026: „Souhlas“ (k otázce plánu 5) |
+  | 27 | Posel je vždy skutečný člověk se zprávou – jde (běží) po mapě jako skupina o jednom člověku, je vidět ve scéně a nepřítel ho může chytit; platí pro posla svolání (12c) i pro ostatní posly (dotaz na kováře, partnera, zprávu o zakázce, zprávu o moru – dnes jen dny cesty, travel.md) | Martin 6. 12. 2026: „Posel je vždy skutečný člověk se zprávou“ a „A musí být vidět ve scéně“ (k otázce plánu 7, doporučení bylo dny cesty) |
 
 ## Body k rozhodnutí
 
