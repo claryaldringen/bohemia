@@ -34,6 +34,12 @@ ní převede.
 Rozkazy (každý člověk i celý výběr): **Jdi** (i přes okraj), **Domů**, **Stráž** (rozcestník –
 na cestě závora a mýto, jinde držet místo), **Útok** (klik na cíl), **Osedlat / Sesednout**.
 
+## Rozhodnutí Martina
+
+| Bod | Rozhodnutí                                                                                                                                                    | Kdo a kdy                 |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| 1   | Tažení jako samostatná věc zaniká – útok na ves je rozkaz Útok pro skupinu vedenou ve scéně; panel Vojsko a mapa tažení zmizí (mění rozhodnutí z 2. 11. 2026) | Martin 6. 12. 2026: „Ano“ |
+
 ## Body k rozhodnutí
 
 | #   | Bod                    | Návrh Clauda                                                                                                                                                                                    | Dnes v rozporu                                                              |
