@@ -24,6 +24,8 @@ import { yearlyNeed } from '../../wares/hides';
 import { marketStance } from '../market-stance';
 import { merchantVisits, nextMerchantVisit } from '../merchant-plan';
 import { extendMerchants, merchantsArrive } from '../merchants';
+import { hostPriceTotals } from '../price-stance';
+import { villageGoodStock } from '../trade';
 import { villageReport } from '../village-report';
 import { D, marketVillage, report, withWorkshop } from './market-fixtures';
 
@@ -633,6 +635,22 @@ describe('ceny v den kupců (marketDay)', () => {
     return from * (1 + (MARKET.priceStep * (wanted - offered)) / (wanted + offered));
   }
 
+  /**
+   * Cena zboží `good` po tržním dni, kde hostitel `s` dává do ceny celou zásobu a vlastní potřebu
+   * (`hostPriceTotals` – markets.md – Kupecká karavana, bod 6) a ostatní strany shánějí `wanted`
+   * a nabízejí `offered`. Počítat před tržním dnem.
+   */
+  function withHost(
+    s: VillageState,
+    good: keyof TradeGoods,
+    from: number,
+    wanted = 0,
+    offered = 0,
+  ): number {
+    const host = hostPriceTotals(s, DAY, marketStance(s, DAY));
+    return stepped(from, (host.wanted[good] ?? 0) + wanted, (host.offered[good] ?? 0) + offered);
+  }
+
   /** Ceny po tržním dni vsi, kde stojí kupec, při uložených cenách `prices`. */
   function pricesAfter(prices: MarketPrices, setup: MerchantDay = {}): MarketPrices {
     const { level, trips = [], s = host(), change } = setup;
@@ -709,9 +727,16 @@ describe('ceny v den kupců (marketDay)', () => {
       });
     expect(after({ service: { kind: 'shoeing', horses: 1 } })).toMatchObject(stored);
     expect(after({ kin: { seekerId: 1 } })).toMatchObject(stored);
+    // vlastní potřeba v ceně dne (markets.md – Kupecká karavana, bod 6): obilí hostitele celou
+    // zásobou proti vlastní potřebě – dřív × 0,9; nástroje doma nemá – × 1,1 jako dřív
+    const grain = withHost(host(1_000), 'grain', 0.2);
+    const tools = withHost(host(1_000), 'tools', 12);
+    expect(grain).toBeGreaterThan(0.18);
+    expect(grain).toBeLessThan(0.2);
+    expect(tools).toBeCloseTo(13.2, 12);
     for (const prices of [after({}), after({ by: 'villagers' })]) {
-      expect(prices.grain).toBeCloseTo(0.18, 12);
-      expect(prices.tools).toBeCloseTo(13.2, 12);
+      expect(prices.grain).toBeCloseTo(grain, 12);
+      expect(prices.tools).toBeCloseTo(tools, 12);
     }
   });
 
@@ -723,10 +748,19 @@ describe('ceny v den kupců (marketDay)', () => {
         change: (s) => (merchantOf(s).wants = { grain: 3_000 }),
       }).grain!;
     // za výchozí cenu shání 3 000 kg ku 100 – zdraží; za 0,2 mince (18 × výchozí) chce 3 000 ÷ 18 =
-    // 166,7 kg ku 1 000 a za 61 mincí 0,55 kg – zlevní (Měšec kupců bez dna, bod 6)
-    expect(grain(100)).toBeCloseTo((1 / 90) * (1 + (0.1 * 2_900) / 3_100), 9);
-    expect(grain(1_000, { grain: 0.2 })).toBeCloseTo(stepped(0.2, 3_000 / 18, 1_000), 9);
-    expect(grain(1_000, { grain: 61 })).toBeCloseTo(stepped(61, 3_000 / 90 / 61, 1_000), 9);
+    // 166,7 kg ku 1 000 a za 61 mincí 0,55 kg – zlevní (Měšec kupců bez dna, bod 6); hostitel
+    // k tomu celou zásobou proti vlastní potřebě (markets.md – Kupecká karavana, bod 6)
+    expect(grain(100)).toBeCloseTo(withHost(host(100), 'grain', 1 / 90, 3_000), 9);
+    expect(grain(100)).toBeGreaterThan(1 / 90);
+    expect(grain(1_000, { grain: 0.2 })).toBeCloseTo(
+      withHost(host(1_000), 'grain', 0.2, 3_000 / 18),
+      9,
+    );
+    expect(grain(1_000, { grain: 0.2 })).toBeLessThan(0.2);
+    expect(grain(1_000, { grain: 61 })).toBeCloseTo(
+      withHost(host(1_000), 'grain', 61, 3_000 / 90 / 61),
+      9,
+    );
     // zbroj, kterou veze: nabídka bez poptávky
     expect(pricesAfter({ swords: 200 }).swords).toBeCloseTo(180, 12);
     // stačí, že ho shání jeden z kupců
@@ -741,7 +775,10 @@ describe('ceny v den kupců (marketDay)', () => {
         },
       },
     );
-    expect(crossing.grain).toBeCloseTo((1 / 90) * (1 + (0.1 * 2_900) / 3_100), 9);
+    expect(crossing.grain).toBeCloseTo(
+      withHost(host(100, [STOP, CROSSING]), 'grain', 1 / 90, 3_000),
+      9,
+    );
   });
 
   it('den s výpravou: hýbou se všechny ceny, jen kupci nezdraží, co na trhu není', () => {
@@ -760,13 +797,17 @@ describe('ceny v den kupců (marketDay)', () => {
       s: host(1_000),
       trips: [trip('market:a:1', { honey: 50, cows: 1 }, { logs: 3, furs: 2 })],
     });
+    // hostitel celou zásobou proti vlastní potřebě (markets.md – Kupecká karavana, bod 6) – jen
+    // u zboží, se kterým se dnes obchoduje; seno, které má jen pro svá stáda, cenu nezapíše
+    const own = (good: keyof TradeGoods, from: number, wanted = 0, offered = 0): number =>
+      withHost(host(1_000), good, from, wanted, offered);
     const expected: MarketPrices = {
-      grain: 0.2 * 0.9, // nabízí hostitel, nikdo ho neshání
-      tools: 12 * 1.1, // shání hostitel, nikdo je nenabízí
-      pottery: 5 * 1.1,
-      woodTools: initialPrice('woodTools') * 1.1,
-      cows: 90 * 0.9, // veze výprava
-      logs: 4 * 1.1, // shání výprava
+      grain: own('grain', 0.2), // nabízí hostitel, nikdo ho neshání
+      tools: own('tools', 12), // shání hostitel, nikdo je nenabízí
+      pottery: own('pottery', 5),
+      woodTools: own('woodTools', initialPrice('woodTools')),
+      cows: own('cows', 90, 0, 1), // veze výprava
+      logs: own('logs', 4, 3), // shání výprava
       // kupec za 5 mincí (75 × výchozí cena) chce 1,33 kg, výprava veze 50
       honey: stepped(5, (100 * initialPrice('honey')) / 5, 50),
       wax: 10, // shání jen kupec a na trhu není
@@ -774,6 +815,11 @@ describe('ceny v den kupců (marketDay)', () => {
       ...ARMS_PRICES,
       swords: 200 * 0.9,
     };
+    expect(expected.grain).toBeLessThan(0.2);
+    expect(expected.tools).toBeGreaterThan(12);
+    expect(
+      hostPriceTotals(host(1_000), DAY, marketStance(host(1_000), DAY)).offered.hay,
+    ).toBeGreaterThan(0);
     expect(Object.keys(after).sort()).toEqual(Object.keys(expected).sort());
     for (const good of TRADE_GOODS) {
       if (expected[good] === undefined) continue;
@@ -857,12 +903,16 @@ describe('ceny v den kupců (marketDay)', () => {
     const { offer, wants } = marketStance(s, DAY);
     expect([offer.grain, wants.grain]).toEqual([undefined, undefined]);
     expect(offer.pottery).toBeGreaterThanOrEqual(50);
+    const s0 = structuredClone(s);
     const after = pricesAfter(
       { grain: 1 / 30 }, // uložená cena obilí: třikrát výchozí 1/90, jako keramika 1/30 za kg
       { s, trips: [trip('market:a:1', { grain: 300 }, { pottery: 50 })] },
     );
-    // 50 kg keramiky za 1,67 mince = 50 kg obilí po 1/30, které hrnčíř shání, ku 300 kg výpravy
-    expect(after.grain).toBeCloseTo((1 / 30) * (1 - (0.1 * 250) / 350), 9);
+    // 50 kg keramiky za 1,67 mince = 50 kg obilí po 1/30, které hrnčíř shání, ku 300 kg výpravy;
+    // hostitel k tomu celou zásobou obilí proti vlastní potřebě (markets.md – Kupecká karavana,
+    // bod 6) – zásoba je právě pojistka, potřeba táž
+    expect(after.grain).toBeCloseTo(withHost(s0, 'grain', 1 / 30, 50, 300), 9);
+    expect(after.grain).toBeLessThan(1 / 30);
   });
 
   it('100 průjezdů do vsi bez nabídky: ceny medu, vosku, kožešin, nástrojů a krav zůstanou', () => {
@@ -930,15 +980,23 @@ describe('ceny v den kupců (marketDay)', () => {
   /**
    * `amount` kg (výchozí 20) na průjezd proti seznamu `list` kg, od výchozí ceny `first`: kupec za cenu P
    * chce `list` × `first` ÷ P (Měšec kupců bez dna, bod 6) – víc, než je na trhu, takže koupí všechno
-   * a cena roste, čím dál pomaleji, k rovnováze `list` × `first` ÷ `amount`; platí cenu dne.
+   * a cena roste, čím dál pomaleji, k rovnováze `list` × `first` ÷ `amount`; platí cenu dne. `own` –
+   * vlastní potřeba hostitele, kterou cena dne přičte k poptávce i nabídce (markets.md – Kupecká
+   * karavana, bod 6): rovnováha je táž, jen se k ní cena blíží pomaleji.
    */
-  function expectSettling(passages: Passage[], first: number, list: number, amount = 20): void {
+  function expectSettling(
+    passages: Passage[],
+    first: number,
+    list: number,
+    amount = 20,
+    own = 0,
+  ): void {
     let expected = first;
     for (const { price, kg, coins } of passages) {
       expect(price).toBeCloseTo(expected, 9);
       expect(kg).toBeCloseTo(amount, 9);
       expect(coins).toBe(Math.ceil(amount * price - 1e-9));
-      expected = stepped(expected, (list * first) / expected, amount);
+      expected = stepped(expected, (list * first) / expected + own, amount + own);
     }
     const last = passages.at(-1)!.price;
     expect(last).toBeLessThan((list * first) / amount);
@@ -979,9 +1037,14 @@ describe('ceny v den kupců (marketDay)', () => {
       return { price, kg: merchant.bought.grain, coins: s.coins };
     });
     expect(passages[0]).toMatchObject({ price: 1 / 90, coins: 1 });
-    // rovnováha: 3 000 kg ku 90 – za 33,3 × výchozí cenu; po 120 průjezdech 32,9 ×
-    expectSettling(passages, 1 / 90, 3_000, 90);
-    expect(passages.at(-1)!.price).toBeGreaterThan(32.5 / 90);
+    // rovnováha: 3 000 kg ku 90 – za 33,3 × výchozí cenu; obilí, které si hostitel nechá (pojistka
+    // 3 440 kg), je v ceně dne na obou stranách (markets.md – Kupecká karavana, bod 6), takže se k ní
+    // cena blíží mnohem pomaleji než dřív – po 120 průjezdech ≈ 5 × (dřív 32,9 ×)
+    const s = host(90);
+    const own = villageGoodStock(s, 'grain', DAY) - (marketStance(s, DAY).offer.grain ?? 0);
+    expect(own).toBeGreaterThan(3_000);
+    expectSettling(passages, 1 / 90, 3_000, 90, own);
+    expect(passages.at(-1)!.price).toBeGreaterThan(4.9 / 90);
     expect(market).not.toHaveProperty('level');
   });
 

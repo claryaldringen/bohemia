@@ -182,6 +182,22 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   Clauda): strop omezuje, za kolik strana prodá, ne které zboží (nabídka oříznutá předem v pořadí
   `TRADE_GOODS` – obilí hostitele by vytlačilo jeho klády a dobytek), kruhy, a krok 5 vyřadí
   z nevyrovnaných poslední v pořadí stran.
+  - **Vlastní potřeba vsi v ceně dne** (markets.md – Kupecká karavana, bod 6 – Martin 6. 12. 2026:
+    „Ano, počítej vlastní potřebu vsi u všeho zboží“; plán kupecké ekonomiky, rozhodnutí 1 – návrh
+    Clauda; `trade/price-stance.ts`): `hostPriceTotals(state, day, stance)` dává do S hostitele celou
+    zásobu (`villageGoodStock`, nejméně nabídku) a do D vlastní potřebu = zásoba − nabídka + seznam
+    (`marketStance`, nejméně 0) u všeho zboží kromě lidí (`PEOPLE_GOODS` i s otroky), mincí a zlata –
+    ty zůstávají na nabídce a seznamu (zásoba lidí není zboží). D − S je tedy totéž co seznam −
+    nabídka, jen se dělí větším D + S: ves s velkou zásobou vůči potřebě hýbe cenou méně, ves, které
+    zboží chybí, ho zdraží. `priceTotals` přičte vlastní potřebu jen u zboží, se kterým ten den někdo
+    obchoduje (`dealt` – hostitel ho nabízí nebo shání, strana ho veze nebo shání; návrh Clauda):
+    zboží, které ves jen má (maso, seno pro vlastní stáda), by cenou nehnulo (D = S), jen by zapsalo
+    výchozí cenu do zprávy o trhu (`PricesLine`). Rovnováha ceny v den kupců zůstává (kupci chtějí
+    tolik, kolik ves nabízí), jen se k ní cena blíží pomaleji – obilí s pojistkou 3 440 kg a 90 kg
+    nabídky po 120 průjezdech ≈ 5 × výchozí místo 32,9 × (`market-merchants.test.ts`). Co ves prodá
+    a koupí, se nemění –
+    zápočty, mincovní fáze, `othersWant` a `sellable` v `priceTotals` dál berou nabídku a seznam
+    `marketStance`. Testy `price-stance.test.ts`.
   - **Cena v mincích a hladina** (Rozhodnutí plánu 4, bod 3): za mince se platí `coinPriceOf` =
     `priceOf` × hladina trhu `VillageMarket.level` (kolik mincí proti zboží na trhu je; chybí = 1,
     nikdy pod 1). Po mincovní fázi ji posune `nextLevel(level, C, W)` = level ×
@@ -307,7 +323,8 @@ ves>:<id výpravy>`, `stayDays`, `travelDays`, zboží `goods` – koně i tady 
     (`settlePeople`, kronika `newcomer` za `market-held`); zbytky do šumu plovoucí čárky se smažou; prodej zakázkového zboží vsi se
     zakázkou ji zmenší, hotovou uzavře (`reduceOrder` – Zakázky níž). Pak
     `market.prices = nextPrices(…)` z nabídky S a poptávky D dne (`priceTotals` – součty
-    `totalGoods` původních nabídek a seznamů bez mincí, i s obilím za výrobky, jako v jednom
+    `totalGoods` původních nabídek a seznamů bez mincí, hostitel celou zásobou a vlastní potřebou
+    – `hostPriceTotals`, Trh – ceny a zápočet výš –, i s obilím za výrobky, jako v jednom
     zápočtu; cizí kupci: Cizí kupci ve vsi níž – Ceny dne) a kronika `market-held` (co ves prodala
     a koupila ve všech fázích, i mince – jen když něco).
   - **Mincovní fáze** `coinPhase` (Rozhodnutí plánu 4, body 2–4 a 15; mutuje): spustí se, jen když
@@ -965,7 +982,9 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
     v den kupců roste o `priceStep` podle (D − S) / (D + S) každý průjezd, až se zastaví, kde D = S:
     ves s 20 kg medu na průjezd proti seznamu 100 kg má med za pětinásobek výchozí ceny (po 30 letech
     4,98 ×; s celým seznamem by rostl o 6,7 % každý průjezd, za 30 let ≈ 2 300 ×), ves, která nabízí
-    aspoň celý seznam, za výchozí cenu. **V den, kdy na trhu kromě
+    aspoň celý seznam, za výchozí cenu. Hostitel je v S a D celou zásobou a vlastní potřebou
+    (`hostPriceTotals` – Trh – ceny a zápočet výš), takže rovnováha je táž, jen ves s velkou zásobou
+    pro sebe se k ní blíží pomaleji. **V den, kdy na trhu kromě
     hostitele není žádná výprava** (jen kupci; kovář souseda a doprovod partnera výprava nejsou), se
     hýbou jen ceny zboží, které kupci vezou nebo shánějí: poptávka hostitele nic nezdraží (nástroje by
     jinak za 10 let čtyř průjezdů do roka zdražily 45×) a jeho nabídka, o kterou kupci nestojí, nic

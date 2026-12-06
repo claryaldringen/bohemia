@@ -179,7 +179,7 @@ je `0062`, pustí ji koordinátor). Pořadí je závazné: 1a → 1b → 2a → 
 - Consumes: `marketStance(state, day, reserved)` (`market-stance.ts`), `villageGoodStock(state, good, day)` (`trade.ts`), `PEOPLE_GOODS`, `COIN_GOOD`, `GOLD_GOOD` (`goods.ts`).
 - Produces: `hostPriceTotals(state: VillageState, day: number, stance: MarketStance): { offered: TradeGoods; wanted: TradeGoods }` – S a D hostitele pro cenu dne.
 
-- [ ] **Step 1: Write the failing tests** (`price-stance.test.ts`, ves z fixture trhu s obilím nad pojistkou, vínem a masem)
+- [x] **Step 1: Write the failing tests** (`price-stance.test.ts`, ves z fixture trhu s obilím nad pojistkou, vínem a masem)
 
 ```ts
 it('celá zásoba v nabídce, vlastní potřeba v poptávce', () => {
@@ -207,11 +207,20 @@ it('přebytek obilí zlevní cenu dne méně než dřív', () => {
 });
 ```
 
-- [ ] **Step 2: Run to verify failure** – `npm run test -w @bohemia/game -- src/domain/village/trade/__tests__/price-stance.test.ts` → FAIL (`hostPriceTotals` neexistuje).
-- [ ] **Step 3: Implement `hostPriceTotals`** – pro každé `TRADE_GOODS` kromě `PEOPLE_GOODS`, mincí a zlata: S = `villageGoodStock`, D = max(0, S − nabídka + seznam); ostatní z `stance`. V `priceTotals` nahradit `stance.offer` a `stance.wants` v `offered` a `wanted` (ne v `othersWant` a `sellable` – ty jsou o skutečném prodeji). Den jen s kupci dál omezuje cenu na `traded`.
-- [ ] **Step 4: Run tests** – nový test PASS; `npm run test -w @bohemia/game` – padlé testy trhu (`market-*-years`, `market-*.test.ts`) projít: mění se jen čísla cen, ne kdo co prodal; očekávání přepsat s komentářem „vlastní potřeba v ceně dne (markets.md – Kupecká karavana, bod 6)“. `npm run test:slow -w @bohemia/game` – zlatá ves se měnit nemá (nemá tržní dny s výpravami); změní-li se, zjistit proč, než se otisk přepíše.
-- [ ] **Step 5: Docs** – `docs/code/village-trade.md`, Trh – ceny: D a S hostitele z `hostPriceTotals`.
-- [ ] **Step 6: Commit** – `feat(game): cena dne počítá vlastní potřebu vsi u všeho zboží`
+- [x] **Step 2: Run to verify failure** – `npm run test -w @bohemia/game -- src/domain/village/trade/__tests__/price-stance.test.ts` → FAIL (`hostPriceTotals` neexistuje).
+- [x] **Step 3: Implement `hostPriceTotals`** – pro každé `TRADE_GOODS` kromě `PEOPLE_GOODS`, mincí a zlata: S = `villageGoodStock`, D = max(0, S − nabídka + seznam); ostatní z `stance`. V `priceTotals` nahradit `stance.offer` a `stance.wants` v `offered` a `wanted` (ne v `othersWant` a `sellable` – ty jsou o skutečném prodeji). Den jen s kupci dál omezuje cenu na `traded`.
+- [x] **Step 4: Run tests** – nový test PASS; `npm run test -w @bohemia/game` – padlé testy trhu (`market-*-years`, `market-*.test.ts`) projít: mění se jen čísla cen, ne kdo co prodal; očekávání přepsat s komentářem „vlastní potřeba v ceně dne (markets.md – Kupecká karavana, bod 6)“. `npm run test:slow -w @bohemia/game` – zlatá ves se měnit nemá (nemá tržní dny s výpravami); změní-li se, zjistit proč, než se otisk přepíše.
+- [x] **Step 5: Docs** – `docs/code/village-trade.md`, Trh – ceny: D a S hostitele z `hostPriceTotals`.
+- [x] **Step 6: Commit** – `feat(game): cena dne počítá vlastní potřebu vsi u všeho zboží`
+
+**Hotovo** (6. 12. 2026): `hostPriceTotals` v `trade/price-stance.ts` (S nejméně nabídka – proti šumu,
+aby D − S = seznam − nabídka; prázdné položky se nezapisují), `priceTotals` bere `host` místo nabídky
+a seznamu v `offered` a `wanted` – jen u zboží, se kterým ten den někdo obchoduje (`dealt`, návrh
+Clauda: zboží, které ves jen má, by cenou nehnulo, jen by zapsalo výchozí cenu do zprávy o trhu).
+Testy trhu: změnila se jen čísla cen (`market.test.ts`, `market-merchants.test.ts`,
+`market-merchants-purse.test.ts`); `market-*-years` a zlaté otisky beze změny. Obilí s pojistkou 3 440 kg a 90 kg nabídky v den kupců: po 120 průjezdech ≈ 5 × výchozí cena
+místo 32,9 × (rovnováha 33,3 × táž). `typecheck`, `lint`, `test`, `test:slow`, `format:check`,
+`check:docs` prošly.
 
 ### Task 1b: Jídlo kupců jako ostatní zboží
 

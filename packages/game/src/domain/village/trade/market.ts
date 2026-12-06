@@ -80,6 +80,7 @@ import { leavingGroups, sendPeople, settlePeople } from './market-people';
 import { goldCoins, nextLevel, nextPrices, roundGold } from './market-prices';
 import { newMarket } from './coin-rate';
 import { marketStance } from './market-stance';
+import { hostPriceTotals } from './price-stance';
 import { offeredSlaveIds, reduceSlavesForSale } from './slaves';
 import { extendMerchants, merchantDemand, sellCaravanApples, withCaravanFood } from './merchants';
 import { addGood, addMarketCarts, takeCarts, villageGoodStock } from './trade';
@@ -828,9 +829,12 @@ function departVisitors(
 }
 
 /**
- * Nabídka S a poptávka D tržního dne, podle kterých se posunou ceny (`nextPrices`): co ráno nabízejí
- * a shánějí hostitel (`stance`), jeho řemeslníci (`craftWants` – obilí za výrobky, jako by šlo
- * o jeden zápočet) a návštěvníci `visitors` (bez kováře souseda a doprovodu partnera), bez mincí.
+ * Nabídka S a poptávka D tržního dne, podle kterých se posunou ceny (`nextPrices`): hostitel celou
+ * zásobou a vlastní potřebou (`host` – `hostPriceTotals`; markets.md – Kupecká karavana, bod 6),
+ * jeho řemeslníci (`craftWants` – obilí za výrobky, jako by šlo o jeden zápočet) a co ráno nabízejí
+ * a shánějí návštěvníci `visitors` (bez kováře souseda a doprovodu partnera), bez mincí. Co ostatní
+ * shánějí a co je na trhu ke koupi, dál určuje nabídka a seznam hostitele (`stance`) – o skutečném
+ * prodeji vlastní potřeba nerozhoduje.
  * O cizích kupcích platí (Rozhodnutí plánu 4, bod 3 – návrh Clauda):
  * - kupec shání svou poptávku za ceny dne toho, co je na trhu ke koupi (S > 0) – za výchozí cenu
  *   celý seznam, za dražší méně (`merchantWants`, `merchantDemand`; markets.md – Měšec kupců bez
@@ -844,6 +848,7 @@ function departVisitors(
  */
 function priceTotals(
   stance: MarketStance,
+  host: { offered: TradeGoods; wanted: TradeGoods },
   craftWants: TradeGoods,
   visitors: readonly MarketVisitor[],
   slavesOnMarket: boolean,
@@ -867,7 +872,7 @@ function priceTotals(
     }
     return goods;
   };
-  const offered = totalGoods([stance.offer, ...visitors.map(goodsOf)]);
+  const brought = visitors.map(goodsOf);
   // kupec shání, co je na trhu ke koupi – jen od hostitele a výprav, ne od kupců
   const sellable = totalGoods([
     stance.offer,
@@ -879,7 +884,19 @@ function priceTotals(
     const list = lists[i] ?? v.wants;
     return v.merchant ? onlyGoods(list, forSale) : withoutMoney(list);
   });
-  const wanted = totalGoods([stance.wants, craftWants, ...demand]);
+  // vlastní potřeba hostitele jen u zboží, se kterým dnes někdo obchoduje (hostitel ho nabízí nebo
+  // shání, výpravy nebo kupci ho vezou, shánějí ho výpravy, řemeslníci nebo kupci) – zboží, které ves
+  // jen má, by cenou nehnulo (D = S), jen by zapsalo výchozí cenu do zprávy o trhu (návrh Clauda)
+  const dealt = TRADE_GOODS.filter(
+    (good) =>
+      (stance.offer[good] ?? 0) > 0 ||
+      (stance.wants[good] ?? 0) > 0 ||
+      (craftWants[good] ?? 0) > 0 ||
+      brought.some((goods) => (goods[good] ?? 0) > 0) ||
+      demand.some((goods) => (goods[good] ?? 0) > 0),
+  );
+  const offered = totalGoods([onlyGoods(host.offered, dealt), ...brought]);
+  const wanted = totalGoods([onlyGoods(host.wanted, dealt), craftWants, ...demand]);
   if (visitors.some((v) => !v.merchant)) return { offered, wanted };
   const traded = TRADE_GOODS.filter((good) =>
     visitors.some((v, i) => (v.goods[good] ?? 0) > 0 || (lists[i]?.[good] ?? 0) > 0),
@@ -949,6 +966,7 @@ export function marketDay(state: VillageState, day: number): ChronicleEvent[] {
   // nabídky a seznamy dne napřed – zápočty a mincovní fáze je mění
   const { offered, wanted } = priceTotals(
     stance,
+    hostPriceTotals(state, day, stance),
     craft?.wants ?? {},
     visitors,
     slavesOnMarket,

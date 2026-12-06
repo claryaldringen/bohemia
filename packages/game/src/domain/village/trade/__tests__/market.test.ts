@@ -26,6 +26,7 @@ import { coinPriceOf, initialPrice } from '../market-prices';
 import { marketStance } from '../market-stance';
 import { applyMarketResult, departMarket } from '../market-trip';
 import { leavingGroups } from '../market-people';
+import { villageGoodStock } from '../trade';
 import {
   D,
   FAMILY_HOUSE,
@@ -639,14 +640,20 @@ describe('trh ve vsi hostitele – mincovní fáze (markets.md – Rozhodnutí p
 
   it('druhý den pobytu utratí výprava zbytek – za cenu i hladinu po prvním dni', () => {
     const s = grainVillage(1_800);
+    // obilí, které si ves nechá (pojistka) – vlastní potřeba v ceně dne (markets.md – Kupecká
+    // karavana, bod 6)
+    const own = villageGoodStock(s, 'grain', D) - marketStance(s, D).offer.grain!;
     joinMarket(s, D, coinTrip(50, { grain: 5_400 }, { stayDays: 2 }));
     marketDay(s, D);
     expect(s.coins).toBe(20);
     expect(visitorOf(s, 'market:h:1').goods).toEqual({ coins: 30 });
     expect(visitorOf(s, 'market:h:1').wants.grain).toBeCloseTo(3_600, 6);
-    // cena: shání se 5 400 a nabízí 1 800 → × 1,05; hladina: C = 50, W = 20 → × (1 + 0,1 × 30 ÷ 70)
+    // cena: shání se 5 400 a nabízí 1 800, pojistka `own` na obou stranách → × (1 + 0,1 × 3 600 ÷
+    // (7 200 + 2 × own)), dřív × 1,05; hladina: C = 50, W = 20 → × (1 + 0,1 × 30 ÷ 70)
+    const step = 1 + (0.1 * 3_600) / (7_200 + 2 * own);
+    expect(step).toBeLessThan(1.05);
     const price = coinPriceOf(s.market!.prices, s.market!.level!, 'grain');
-    expect(s.market!.prices.grain).toBeCloseTo(1.05 / 90, 12);
+    expect(s.market!.prices.grain).toBeCloseTo(step / 90, 12);
     expect(s.market!.level).toBeCloseTo(1 + 3 / 70, 12);
 
     s.storesKg += 10_000;
@@ -654,8 +661,9 @@ describe('trh ve vsi hostitele – mincovní fáze (markets.md – Rozhodnutí p
     const level = s.market!.level!;
     const chronicle = marketDay(s, D + 1);
     const kg = 30 / price;
-    // 30 ÷ (1,05 ÷ 90 × 1,042857) = 2 465,75 kg
-    expect(kg).toBeCloseTo(2_465.753425, 4);
+    // 30 ÷ (cena dne × 1,042857) – dřív 30 ÷ (1,05 ÷ 90 × 1,042857) = 2 465,75 kg
+    expect(kg).toBeCloseTo(30 / ((step / 90) * (1 + 3 / 70)), 6);
+    expect(kg).toBeGreaterThan(2_465.753425);
     expect(stores - s.storesKg).toBeCloseTo(kg, 6);
     expect(s.coins).toBe(50);
     expect(chronicle).toEqual([

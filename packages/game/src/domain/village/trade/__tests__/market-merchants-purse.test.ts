@@ -20,6 +20,7 @@ import { coinPriceOf, initialPrice, priceOf } from '../market-prices';
 import { marketStance } from '../market-stance';
 import { nextMerchantVisit } from '../merchant-plan';
 import { merchantDemand, merchantsArrive } from '../merchants';
+import { villageGoodStock } from '../trade';
 import { D, marketVillage, report } from './market-fixtures';
 
 // Měšec kupců bez dna (markets.md – Měšec kupců bez dna, body 1–5; Martin 27. 11. 2026: „Kupcům
@@ -145,6 +146,14 @@ function nonFinite(value: unknown, path = '$'): string[] {
     return Object.entries(value).flatMap(([key, v]) => nonFinite(v, `${path}.${key}`));
   }
   return [];
+}
+
+/**
+ * Med na příděl, který si ves nechá – vlastní potřeba v ceně dne je v poptávce i nabídce (markets.md
+ * – Kupecká karavana, bod 6; `hostPriceTotals`). Počítat před tržním dnem.
+ */
+function ownHoney(s: VillageState): number {
+  return villageGoodStock(s, 'honey', DAY) - (marketStance(s, DAY).offer.honey ?? 0);
 }
 
 /** Cena po tržním dni podle `MARKET.priceStep`: poptávka `wanted` proti nabídce `offered`. */
@@ -352,23 +361,28 @@ describe('měšec kupců bez dna – hladina (bod 4)', () => {
 describe('měšec kupců bez dna – cena dne (body 3 a 6)', () => {
   it('za výchozí cenu shánějí kupci celý seznam – zboží, kterého je na trhu míň, zdraží', () => {
     const s = host({ honey: 50, slaves: 3 });
+    const own = ownHoney(s);
     merchantsArrive(s, DAY);
     marketDay(s, DAY);
-    // med: kupec shání 100 kg, na trhu je 50; otroci: shání 10, na trhu jsou 3
+    // med: kupec shání 100 kg, na trhu je 50; otroci: shání 10, na trhu jsou 3; vlastní potřeba
+    // v ceně dne (markets.md – Kupecká karavana, bod 6) – med na příděl na obou stranách
     const prices = s.market!.prices;
-    expect(prices.honey).toBeCloseTo(stepped(price('honey'), LIST.honey!, 50), 12);
+    expect(own).toBeGreaterThan(0);
+    expect(prices.honey).toBeCloseTo(stepped(price('honey'), LIST.honey! + own, 50 + own), 12);
     expect(prices.slaves).toBeCloseTo(stepped(price('slaves'), LIST.slaves!, 3), 12);
     expect(prices.honey).toBeGreaterThan(price('honey'));
   });
 
   it('za drahé zboží chtějí kupci méně – med za třicetinásobek výchozí ceny zlevní', () => {
     const s = host({ honey: 50 });
+    const own = ownHoney(s);
     s.market = { prices: { honey: 2 }, visitors: [], nextOrder: 1, arrivals: [] };
     merchantsArrive(s, DAY);
     marketDay(s, DAY);
-    // 2 mince za kg je 30 × výchozí cena – kupec chce 100 ÷ 30 = 3,33 kg, na trhu je 50
+    // 2 mince za kg je 30 × výchozí cena – kupec chce 100 ÷ 30 = 3,33 kg, na trhu je 50; vlastní
+    // potřeba v ceně dne (markets.md – Kupecká karavana, bod 6) – med na příděl na obou stranách
     const wanted = (LIST.honey! * price('honey')) / 2;
-    expect(s.market.prices.honey).toBeCloseTo(stepped(2, wanted, 50), 12);
+    expect(s.market.prices.honey).toBeCloseTo(stepped(2, wanted + own, 50 + own), 12);
     expect(s.market.prices.honey).toBeLessThan(2);
   });
 
@@ -440,6 +454,7 @@ describe('zákon nabídky a poptávky – kupec chce tím méně, čím je zbož
 
   it('při čtyřnásobku výchozí ceny koupí kupec nejvýš 25 kg medu, i když je na trhu 80 kg', () => {
     const s = host({ honey: 80 });
+    const own = ownHoney(s);
     s.market = { prices: { honey: 4 * P0 }, visitors: [], nextOrder: 1, arrivals: [] };
     merchantsArrive(s, DAY);
     const merchant = merchantOf(s);
@@ -450,8 +465,9 @@ describe('zákon nabídky a poptávky – kupec chce tím méně, čím je zbož
       sold: { honey: 25 },
       bought: { coins: Math.ceil(25 * 4 * P0 - 1e-9) },
     });
-    // cena dne: kupec chce 25 kg, na trhu je 80 – med zlevní
-    expect(s.market.prices.honey).toBeCloseTo(stepped(4 * P0, 25, 80), 12);
+    // cena dne: kupec chce 25 kg, na trhu je 80 – med zlevní; vlastní potřeba v ceně dne
+    // (markets.md – Kupecká karavana, bod 6) – med na příděl na obou stranách
+    expect(s.market.prices.honey).toBeCloseTo(stepped(4 * P0, 25 + own, 80 + own), 12);
   });
 
   it('rovnováha: ves nabízí každý průjezd 20 kg medu – cena se zastaví u pětinásobku výchozí', () => {
