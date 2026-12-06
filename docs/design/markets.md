@@ -320,8 +320,11 @@ Z toho (návrh Clauda, k doladění po bodech):
    díl zastávky = zbývající měšec ÷ zbývající zastávky, mezi zboží podle seznamu × výchozí cena); za dražší zboží
    koupí méně (za dvojnásobnou cenu polovinu – Měšec kupců bez dna, bod 6), cena se ustálí, kde za své mince koupí
    právě tolik, kolik ves prodá. Víc dává za zboží drahé vůči váze, nic za objemné levné.
-5. Otevřené: zda karavana dál prodává i zbroj a víno (dnes `MERCHANTS.goods`); vlastní potřeba vsi v ceně (dnes jen
-   obilí).
+5. **Kupec obchoduje s čímkoli** – Martin 6. 12. 2026: „Kupec může víno nakupovat i prodávat. Víno je potřeba pro
+   provozování kostela. Stejně tak může prodávat i nakupovat cokoliv, dokud neopustí svět - je to jen otázkou
+   preferencí“. Kupec cestou kupuje tam, kde je zboží levné, a prodává, kde je drahé; co veze ven ze světa, určují jeho
+   preference (zboží drahé vůči váze – zlato, šperky, vosk, med, víno, otroci); zbroj do světa veze dál.
+6. Otevřené: vlastní potřeba vsi v ceně (dnes jen obilí).
 
 ## Mýto a cesty karavan (Martin 2. 12. 2026)
 
