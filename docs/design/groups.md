@@ -137,6 +137,7 @@ Doplnění při Úloze A2 (6. 12. 2026, návrh Clauda – Martin pryč, „Dodě
   | 21 | Nemá-li ves obilí na 30 dní pro všechny, dá, co má; vojáci si doplní zásoby z vesnic na cestě, nejpozději ve vsi na shromaždišti | Martin 6. 12. 2026: „Ať ves dá co má. Vojáci si doplní zásoby z vesnic na cestě, nejpozději z vesnice na shromaždišti“ (k otázce plánu 4) |
   | 22 | Zásoby na cestě se doplňují ve vsích vlastního rodu a ve vsích pána a vazalů, se kterými je dohoda – ves dá ze zásoby nad pojistku; z cizích vsí jen rabováním | Martin 6. 12. 2026: „Ano“ (návrh Clauda) |
   | 23 | Jídlo s sebou jen na **10 dní** (mění body 4 a 10 – místo 30 dní; ≈ 5 kg obilí na dospělého, z nosnosti 25 kg tak zbude ≈ 20 kg na kořist) – stačí na projití dvou map se vsemi | Martin 6. 12. 2026: „Čili mě teď napadá, sniž ten limit na 10 dní. To stačí na projití dvou map s vesnicemi“ |
+  | 24 | Skupina smí přepadnout karavanu kupců na stezce a vzít jí zboží (karavana pak musí mít na mapě skutečné lidi – v boji se brání) | Martin 6. 12. 2026: „Ano smí“ (k otázce plánu 3, doporučení bylo odložit) |
 
 ## Body k rozhodnutí
 
