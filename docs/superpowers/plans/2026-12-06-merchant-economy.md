@@ -1,0 +1,580 @@
+# Kupecká ekonomika – měšec karavany, ceny z vlastní potřeby a svíčky – implementační plán
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Kupecká karavana přiveze do světa omezený měšec mincí, rozdělí ho na zastávky, vykupuje
+zboží drahé vůči váze do své nosnosti (otroci nesou 25 kg a jedí), cestou přeprodává, kde je dráž;
+cena dne počítá vlastní potřebu vsi u všeho zboží a vosk se spotřebovává na svíčky v kostele
+a ve dvorci.
+
+**Architecture:**
+
+- **Dva agregáty, jedna smyčka vyúčtování.** Karavana ve světě (`MerchantCaravan`, jsonb
+  `merchant_caravan.body`) drží měšec, náklad a nákupní ceny; kupec na trhu vsi (`MarketVisitor`
+  ve stavu vsi) dostane zápisem schránky `merchants-arrive` **díl zastávky** (mince, náklad
+  k prodeji, díl nosnosti, počet jedlíků) a při odjezdu zapíše do stavu vsi **vyúčtování**
+  (`VillageState.caravanLedger`). Souhrn vsi (`village.digest`) ho nese a krok světa karavan si ho
+  přečte z fakt map (`CaravanRepository.maps()` – jako mor vsi), vrátí mince a náklad do karavany.
+  Fakta jsou z okamžiku kroku (vzor moru a mýt); ves, která kupce zpracuje pozdě (spící hráč),
+  vrátí díl později – karavana do té doby počítá jen s mincemi v ruce.
+- **Cena dne** (`priceTotals` v `market.ts`) bere u hostitele místo nabídky a seznamu celou zásobu
+  (S) a vlastní potřebu (D = zásoba − nabídka + seznam); co ves opravdu prodá, dál určuje
+  `marketStance`.
+- **Svíčky** jsou krok zboží vsi (`waresDay`) jako pití vína: napřed kostel s knězem, pak dvorec;
+  roční potřeba vosku jde do postoje trhu.
+
+**Tech Stack:** TypeScript 6 (strict), `packages/game` (doména, use-casy, Vitest), `packages/db`
+(Drizzle adaptér `caravan-repository.ts`, `test:db`), `apps/web` (HUD, React 19), skript měření
+v `apps/web/scripts/`.
+
+**Spec:** `docs/design/markets.md` – Kupecká karavana – co veze a kupuje (Martin 6. 12. 2026),
+body 1–6; mění Měšec kupců bez dna (27. 11. 2026), navazuje na Karavana jí / Jídlo na cestu
+a Rozhodnutí plánu mostů, mýta a karavan (body 4, 6, 9). `docs/design/hides-honey.md` – Spotřeba
+vosku – svíčky (Martin 6. 12. 2026). Mapy kódu: `docs/code/village-trade.md` (Trh – ceny, Cizí
+kupci ve vsi, Karavany kupců – svět), `docs/code/world.md` (Tok karavan, schránka vsí),
+`docs/code/village-livestock.md` (zboží vsi – `waresDay`), `docs/code/village-wine.md` (vzor
+přijímání a rozhraní vína).
+
+## Rozhodnutí plánu (návrh Clauda – úloha 6 je zapíše do markets.md, sekce „Rozhodnutí plánu kupecké ekonomiky“)
+
+Co řekl Martin, je v návrzích s datem; tady jsou jen doplňky, které implementace potřebuje.
+
+1. **Vlastní potřeba v ceně dne (bod 6)** – u hostitele jde do S celá zásoba (`villageGoodStock`)
+   a do D vlastní potřeba = zásoba − nabídka + seznam z `marketStance`. Rozdíl D − S je tedy stejný
+   jako dnes (seznam − nabídka), jen se dělí větším D + S: ves s velkou zásobou vůči potřebě hýbe
+   cenou méně, ves, které zboží chybí, ho zdraží. Lidé (`PEOPLE_GOODS` včetně otroků), mince
+   a zlato zůstávají na nabídce a seznamu (zásoba lidí není zboží – návrh Clauda). Co ves prodá,
+   se nemění – dál jen nabídka `marketStance`.
+2. **Maso, sýr a luštěniny** – vlastní potřeba je celá zásoba: uzené ves rozkládá do zkažení
+   (1. 9., vždy před zabíjačkou 1. 11. – `daysUntilMeatEnd`), sýr a luštěniny jsou ve výhledu jídla
+   (`grainAheadForOutlookKg` s nimi počítá – prodej by rozbil pojistku obilí). `withCaravanFood`
+   zaniká: ves je kupcům zvlášť nenabízí; kupec je koupí jen od výprav, které je na trh přivezou
+   (Otázka 1).
+3. **Náhrada levnějším jídlem (Karavana jí)** – plán jídla na cestu (`caravanFoodPlan`) bere ceny
+   trhu: potravina v pořadí šlechty se plánuje jako dnes, ale energie se jí započte jen
+   × min(1, P0 ÷ P) – zbytek přechází na další potravinu, nakonec obilí. Kolik kupec za cenu dne
+   opravdu koupí, dál krátí `merchantDemand` stejným poměrem – nic se nezkrátí dvakrát.
+4. **Měšec karavany** = cena plného nákladu za výchozí ceny v poměru seznamu (Martin 6. 12. 2026:
+   „Ano takhle to zní dobře“): `caravanPurse()` = ⌊Σ seznam × P0 × `CARAVANS.loadKg` ÷ Σ seznam ×
+   `carryKg`⌋. Nosnost `CARAVANS.loadKg` = 4 čtyřkoláky (8 zvířat = 4 spřežení, `CARTS.loadKg`
+   800 kg) + 8 lidí × `TRADE.porterKg` 25 kg = **3 400 kg**; měšec dnešního seznamu
+   (zlato 1 000 g, med 100, víno 300, vosk 24, kožešiny 60, otroci 10) = **3 360 mincí**, ≈ 87 %
+   hodnoty na zlato. Číslo se ověří měřením (úloha 6).
+5. **Díl zastávky** (bod 4; Martin 6. 12. 2026: „Ano, rozděl měšec na zastávky“) – zastávka = ves
+   s tržním dnem (mapa se dvěma vsemi jsou dvě zastávky). Díl = ⌊mince v ruce ÷ zastávky před
+   karavanou včetně této⌋ (počítá se jako `foodDays` – vsi na zbytku plánu bez vsí s morem, o kterém
+   kupci vědí). Ve vsi platí kupec napřed jídlo na cestu a seno (nutnost, nejvýš 30 dní), zbytek
+   dílu mezi zboží ze seznamu váhou seznam × P0: kupec chce zboží g nejvýš (díl × váha_g − už
+   zaplacené za g) ÷ cena dne v mincích – za dvojnásobnou cenu polovinu. Kupec z jízdního řádu
+   (dny před převodem na karavany) a kupec, který stojí na trhu z doby před změnou, platí dál
+   z měšce bez dna (beze změny kódu).
+6. **Mince kupců hladinou nehýbou** – bod 4 Měšce kupců bez dna platí dál: mince kupce zdraží
+   zboží, které shání (přes poptávku dílu), a hladinu trhu hýbou, až je ves utratí. Mince
+   z prodeje zbroje a nákladu jdou do měšce (bod 3: „za prodané zboží jí přibývá“); co karavana
+   při výjezdu má, odjede ze světa.
+7. **Mýto platí karavana z měšce.** Nemá-li na mýto dost mincí, otočí se (jako by mýto bylo
+   dražší než objížďka); nemůže-li se otočit, zaplatí, co má. Mince mýta dál dostane ves hlídky.
+8. **Dovoz beze změny:** zbroj a víno (`MERCHANTS.goods`) vzniknou s kupcem v každé vsi a neprodané
+   s odjezdem zaniknou jako dnes (Martin 3. 12. 2026 „Obojí“ – kupci víno vezou i shánějí; bod 5
+   „zbroj do světa veze dál“). Do nosnosti se nepočítají.
+9. **Kupec kupuje podle preferencí, prodává cokoli, co veze** (bod 5): kupuje jen zboží ze seznamu
+   `MERCHANTS.wants` (preference = váhy dílu), jídlo a seno – šperky nejsou zboží, kupec je bere
+   jako zlato a výhodu dává šperkař (gold.md – Pravidla 4, Martin); náklad koupený cestou nabídne ve vsi,
+   kde je cena dne v mincích vyšší než jeho průměrná nákupní cena, jinak ho veze dál (Otázka 3).
+10. **Nosnost a pořadí nakládky** – díl nosnosti zastávky = volná nosnost ÷ zastávky před karavanou
+    (jako mince). Když nosnost nestačí, kupec nakládá napřed zboží s nejvyšší cenou na kg
+    (cena dne ÷ `carryKg`; zlato a otroci nic neváží). Jídlo a seno se do nosnosti nepočítají
+    (sní se cestou). Náklad k prodeji se mezi vsi jedné mapy dělí rovným dílem, kusové zboží
+    (`PIECE_GOODS`) po celých kusech, zbytek první vsi.
+11. **Otroci karavany** (Martin 6. 12. 2026): každý přidá `TRADE.porterKg` 25 kg nosnosti a jí –
+    jedlíci = 8 lidí + otroci; potřeba energie roste s jedlíky, víno a med na příděl šlechty
+    jen pro 8 lidí karavany. Kupuje je z dílu zastávky jako ostatní zboží – „průběžně“ vychází
+    z dělení měšce na zastávky. Otroky dál neprodává (vsi je nekupují).
+12. **Vyúčtování** (`caravanLedger`) – při odjezdu kupce karavany: mince, které mu zbyly, koupené
+    zboží a zaplacené mince po zboží, vrácený náklad. Ves ho drží `CARAVANS.ledgerDays` (365 –
+    technická mez paměti vsi, ne pravidlo). Karavana si zápis přečte ze souhrnu a pokryje jím
+    všechny nevyúčtované díly téže vsi předané do dne odjezdu; vyúčtování po výjezdu se zahodí.
+    Zanikne-li ves s kupcem na trhu (`merchantsLeave`), díl propadne.
+13. **Převody:** karavana bez `purse` (vjela před změnou) dostane při prvním kroku `caravanPurse()`
+    a prázdný náklad (`withPurse`, idempotentní). Stav vsi nepotřebuje převod (nová pole jsou
+    volitelná). **Migrace DB žádná** – `merchant_caravan.body` i `village.digest` jsou jsonb;
+    `VILLAGE_DIGEST_VERSION` se nezvyšuje (starší souhrn by jinak ztratil fakta karavan).
+14. **Svíčky** (hides-honey.md – Spotřeba vosku): kostel s živým knězem 2 kg/rok, bazilika
+    (`ChurchType` `basilica`) 4 kg, dvorec (`villageManorId`) 1 kg; kostel rovnoměrně po dnech roku,
+    dvorec v měsících říjen–březen dvojnásobnou vahou proti dubnu–září (`CANDLES.winterWeight` 2 –
+    „víc v zimě“). Napřed kostely, pak dvorec. Chybí-li dnes vosk na plnou spotřebu, je `missing`
+    a zásoba vosku v panelu zboží červeně (vzor vína na přijímání); jiný trest ne. Postoj trhu
+    nabízí vosk nad roční potřebu svíček.
+15. **Kostra, krajina a tok karavan se nemění** – `caravanFlow`, `MERCHANTS.daysPerCell`, hodnota
+    map ani zlaté otisky kostry a krajiny se plánu netýkají.
+
+## Global Constraints
+
+- Hexagon: doména a use-casy bez I/O; `packages/game` bez `Date.now()`, `new Date()` bez argumentu
+  a `Math.random()` (hlídá ESLint). Herní logika jen v doméně / use-casech, ne v adaptéru.
+- Determinismus vsi: dopočet po kouscích i s uložením JSON po každém dni = vcelku.
+- Čísla pravidel jen v `rules*.ts` s odkazem na sekci návrhu (`CARAVANS`, `MERCHANTS`, `CANDLES`).
+- Nové části stavu volitelné; chybí = chování před změnou, žádné NaN ani výjimka.
+- Komentáře a dokumenty česky, identifikátory anglicky, explicitní návratové typy, žádné `any`;
+  v češtině „–“ s mezerami, nikdy „—“.
+- Rozhraní jako 0 A.D.: ikony s čísly, slova jen v `Tooltip`.
+- Commity Conventional Commits česky, `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`;
+  v pracovním stromě běží jiní agenti – stagovat jen soubory úlohy.
+- Před commitem úlohy: `npm run typecheck`, `npm run lint`, `npm run test`, `npm run format:check`,
+  `npm run check:docs`; u pravidel vsi a karavan i `npm run test:slow`; u adaptéru `npm run test:db`;
+  u HUD `npm run test:e2e` (sériově – `docs/code/web-ui.md` – e2e).
+- Do databází `bohemia` a `bohemia_play` nic nezapisovat; měření jen na kopii (úloha 6).
+- Změna zlatého otisku jen vědomě: nový otisk z hlášky testu a do komentáře testu i commitu proč.
+
+## Review Focus
+
+1. **Pozdní vyúčtování** – ves spícího hráče zpracuje kupce až po dnech: karavana mezitím nesmí
+   utratit mince, které jsou ve vsi, ani je započíst dvakrát; vyúčtování po výjezdu se zahodí
+   (test v úloze 2b).
+2. **Víc vsí na jedné mapě a opakovaný krok světa** – součet dílů mincí a nákladu ≤ to, co karavana
+   má; opakovaný krok se stejným `ref` nic nezdvojí (testy v úlohách 2b a 3b).
+3. **Stav z doby před změnou** – kupec na trhu bez `caravanCoins`, zápis schránky bez `trade`,
+   karavana bez `purse`, souhrn bez `caravanLedger`: projde bez výjimky a chová se jako dřív
+   (testy v úlohách 2a a 2b).
+4. **Dopočet po kouscích** – ves s kupcem karavany a vyúčtováním dá po dnech s JSON totéž co vcelku
+   (test v úloze 2a).
+5. **Krajní hodnoty** – měšec 0, poslední zastávka (díl = celý zbytek), zboží bez ceny (zlato,
+   mince), kusové zboží při dělení nákladu, kostel bez kněze, vosk 0 bez potřeby (testy v úlohách
+   2b, 3b a 5a).
+
+---
+
+## Přehled úloh
+
+| Úloha | Co                                                           | Mění otisky                                                         | Migrace   |
+| ----- | ------------------------------------------------------------ | ------------------------------------------------------------------- | --------- |
+| 1a    | Vlastní potřeba vsi v ceně dne                               | testy trhu (`market-*-years`); zlatá ves se měnit nemá              | –         |
+| 1b    | Jídlo kupců jako ostatní zboží, bez `withCaravanFood`        | `caravan-food`, `market-caravans`, `caravans-years`                 | –         |
+| 2a    | Kupec s dílem měšce ve vsi, vyúčtování, souhrn               | `market-caravans`, `market-*-years` s kupci karavan                 | – (jsonb) |
+| 2b    | Měšec karavany ve světě, díl zastávky, mýto z měšce, adaptér | `step-caravans*`, `caravans-years`                                  | – (jsonb) |
+| 3a    | Náklad a nosnost kupce ve vsi                                | `market-caravans`                                                   | –         |
+| 3b    | Náklad karavany ve světě – dělení, nákupní ceny              | `step-caravans`, `caravans-years`                                   | –         |
+| 4     | Otroci nesou a jedí                                          | `caravan-food`, `caravans-years`                                    | –         |
+| 5a    | Svíčky – spotřeba vosku                                      | **zlatá ves** (`village-golden`, `-long`) a další otisky se `wares` | –         |
+| 5b    | Svíčky v rozhraní                                            | – (HUD testy)                                                       | –         |
+| 6     | Měření na kopii `bohemia_play`, dokumenty                    | –                                                                   | –         |
+
+Otisky mění 8 úloh z 10, SQL migraci nepotřebuje žádná (kdyby se přesto ukázala nutná, další číslo
+je `0062`, pustí ji koordinátor). Pořadí je závazné: 1a → 1b → 2a → 2b → 3a → 3b → 4 → 5a → 5b → 6
+(5a/5b smí běžet souběžně s 2a–4, sahají jen do `wares/`, `market-stance.ts` – vosk – a HUD).
+
+---
+
+### Task 1a: Vlastní potřeba vsi v ceně dne
+
+**Files:**
+
+- Create: `packages/game/src/domain/village/trade/price-stance.ts`
+- Modify: `packages/game/src/domain/village/trade/market.ts` (`priceTotals`, ≈ ř. 845–889)
+- Test: `packages/game/src/domain/village/trade/__tests__/price-stance.test.ts`
+- Docs: `docs/code/village-trade.md` – Trh – ceny a zápočet
+
+**Interfaces:**
+
+- Consumes: `marketStance(state, day, reserved)` (`market-stance.ts`), `villageGoodStock(state, good, day)` (`trade.ts`), `PEOPLE_GOODS`, `COIN_GOOD`, `GOLD_GOOD` (`goods.ts`).
+- Produces: `hostPriceTotals(state: VillageState, day: number, stance: MarketStance): { offered: TradeGoods; wanted: TradeGoods }` – S a D hostitele pro cenu dne.
+
+- [ ] **Step 1: Write the failing tests** (`price-stance.test.ts`, ves z fixture trhu s obilím nad pojistkou, vínem a masem)
+
+```ts
+it('celá zásoba v nabídce, vlastní potřeba v poptávce', () => {
+  const stance = marketStance(state, day);
+  const { offered, wanted } = hostPriceTotals(state, day, stance);
+  const grain = villageGoodStock(state, 'grain', day);
+  expect(offered.grain).toBeCloseTo(grain);
+  expect(wanted.grain).toBeCloseTo(grain - (stance.offer.grain ?? 0) + (stance.wants.grain ?? 0));
+  expect(offered.meat).toBeCloseTo(wanted.meat ?? 0); // maso ves nenabízí – potřeba = zásoba
+  expect(wanted.logs ?? 0).toBe(0); // klády celá hromada v nabídce
+});
+it('lidé, mince a zlato zůstávají na nabídce a seznamu', () => {
+  const { offered, wanted } = hostPriceTotals(state, day, stance);
+  expect(offered.men).toBe(stance.offer.men);
+  expect(wanted.men).toBe(stance.wants.men);
+  expect(offered.coins).toBeUndefined();
+});
+it('přebytek obilí zlevní cenu dne méně než dřív', () => {
+  // tržní den s jednou výpravou bez obilí: P' = P × (1 + 0,1 × (D − S) ÷ (D + S)),
+  // D = potřeba vsi, S = zásoba vsi (výprava obilí nenese ani neshání)
+  marketDay(state, day);
+  expect(state.market!.prices.grain).toBeCloseTo(
+    p0 * (1 + (0.1 * (need - stock)) / (need + stock)),
+  );
+});
+```
+
+- [ ] **Step 2: Run to verify failure** – `npm run test -w @bohemia/game -- src/domain/village/trade/__tests__/price-stance.test.ts` → FAIL (`hostPriceTotals` neexistuje).
+- [ ] **Step 3: Implement `hostPriceTotals`** – pro každé `TRADE_GOODS` kromě `PEOPLE_GOODS`, mincí a zlata: S = `villageGoodStock`, D = max(0, S − nabídka + seznam); ostatní z `stance`. V `priceTotals` nahradit `stance.offer` a `stance.wants` v `offered` a `wanted` (ne v `othersWant` a `sellable` – ty jsou o skutečném prodeji). Den jen s kupci dál omezuje cenu na `traded`.
+- [ ] **Step 4: Run tests** – nový test PASS; `npm run test -w @bohemia/game` – padlé testy trhu (`market-*-years`, `market-*.test.ts`) projít: mění se jen čísla cen, ne kdo co prodal; očekávání přepsat s komentářem „vlastní potřeba v ceně dne (markets.md – Kupecká karavana, bod 6)“. `npm run test:slow -w @bohemia/game` – zlatá ves se měnit nemá (nemá tržní dny s výpravami); změní-li se, zjistit proč, než se otisk přepíše.
+- [ ] **Step 5: Docs** – `docs/code/village-trade.md`, Trh – ceny: D a S hostitele z `hostPriceTotals`.
+- [ ] **Step 6: Commit** – `feat(game): cena dne počítá vlastní potřebu vsi u všeho zboží`
+
+### Task 1b: Jídlo kupců jako ostatní zboží
+
+**Files:**
+
+- Modify: `packages/game/src/domain/village/trade/merchants.ts` (`caravanFoodPlan`, `caravanFoodStock`, `addMerchant`; smazat `withCaravanFood`)
+- Modify: `packages/game/src/domain/village/trade/market.ts` (ř. ≈ 940 – `withCaravanFood` pryč)
+- Test: `packages/game/src/domain/village/trade/__tests__/caravan-food.test.ts`, `market-caravans.test.ts`
+- Docs: `docs/code/village-trade.md` – Cizí kupci ve vsi (jídlo na cestu); `docs/design/markets.md` se neupravuje (úloha 6)
+
+**Interfaces:**
+
+- Consumes: `hostPriceTotals` (1a), `priceOf`, `initialPrice` (`market-prices.ts`).
+- Produces: `caravanFoodPlan(foodDays: number, stock: CaravanFoods, appleDays: number, prices?: MarketPrices): CaravanFoods`; `caravanFoodStock(state: VillageState, day: number, visitors: readonly MarketVisitor[]): CaravanFoods` – nabídka hostitele (`marketStance`), jablka jako dnes (jen s obilím nad pojistkou) a zboží výprav na trhu.
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+it('drahé maso – energii, kterou za cenu nekoupí, plánuje v obilí', () => {
+  const need = caravanFoodNeedKg(30);
+  const plan = caravanFoodPlan(30, { meat: 1_000, grain: Infinity }, 0, {
+    meat: 2 * initialPrice('meat'),
+  });
+  expect(plan.meat).toBeCloseTo(need / meatEnergy(1));
+  expect(plan.grain).toBeCloseTo(need / 2);
+});
+it('za výchozí ceny plán jako dřív', () => {
+  expect(caravanFoodPlan(30, stock, 10, undefined)).toEqual(caravanFoodPlan(30, stock, 10));
+});
+it('ves kupcům maso, sýr ani luštěniny nenabídne – koupí je jen od výpravy', () => {
+  // ves s obilím nad pojistkou, 200 kg uzeného; kupec karavany, výprava s 30 kg masa
+  marketDay(state, day);
+  expect(merchant.bought.meat ?? 0).toBeLessThanOrEqual(30);
+  expect(villageGoodStock(state, 'meat', day)).toBeCloseTo(200);
+});
+```
+
+- [ ] **Step 2: Run** – `npm run test -w @bohemia/game -- src/domain/village/trade/__tests__/caravan-food.test.ts` → FAIL.
+- [ ] **Step 3: Implement** – `caravanFoodPlan`: u každé potraviny `amount` jako dnes, energie se odečte × min(1, `initialPrice` ÷ `priceOf(prices)`) (obilí i jablka – jablka cenou obilí); `caravanFoodStock` bez zvláštního masa, sýra a luštěnin vsi, plus zboží výprav (`visitors` bez kupců); `addMerchant` předá `market.prices` a návštěvníky trhu. `withCaravanFood` a jeho volání v `marketDay` smazat; `sellCaravanApples` zůstává.
+- [ ] **Step 4: Run** – `npm run test -w @bohemia/game` a `npm run test:slow -w @bohemia/game` (`caravans-years` – nová čísla jídla zapsat s komentářem).
+- [ ] **Step 5: Docs** – village-trade.md: jídlo na cestu z nabídky trhu, náhrada podle ceny; `withCaravanFood` z mapy kódu pryč (`npm run check:docs`).
+- [ ] **Step 6: Commit** – `feat(game): kupci jedí podle cen trhu, ves jim zvlášť maso nenabízí`
+
+### Task 2a: Kupec s dílem měšce ve vsi a vyúčtování
+
+**Files:**
+
+- Modify: `packages/game/src/domain/village/core/inbox.ts` (tělo `merchants-arrive`, ř. 338 a 559)
+- Modify: `packages/game/src/domain/village/types/types-market.ts` (`MarketVisitor`, nové `CaravanHandout`, `CaravanLedgerEntry`), typ stavu vsi (`caravanLedger`)
+- Modify: `packages/game/src/domain/village/trade/merchants.ts` (`caravanMerchantsArrive`, `addMerchant`, `merchantWants` přes nové `caravanDemand`)
+- Create: `packages/game/src/domain/village/trade/caravan-demand.ts`
+- Modify: `packages/game/src/domain/village/trade/market.ts` (`coinPhase` ř. 674, platby kupci a od kupce, `departVisitors`)
+- Modify: `packages/game/src/domain/village/core/digest.ts` (`VillageDigest.caravanLedger`)
+- Modify: `packages/game/src/domain/village/rules/rules-merchants.ts` (`CARAVANS.ledgerDays: 365`)
+- Test: `packages/game/src/domain/village/trade/__tests__/caravan-demand.test.ts`, `market-caravans.test.ts`, `core/__tests__/digest*.test.ts`
+- Docs: `docs/code/village-trade.md` – Cizí kupci ve vsi (měšec, vyúčtování)
+
+**Interfaces:**
+
+- Consumes: `coinPriceOf(prices, level, good)`, `initialPrice`, `MERCHANTS.wants`.
+- Produces:
+  - `interface CaravanHandout { coins: number }` (3a přidá `cargo?`, `costs?`, `capacityKg?`; 4 přidá `eaters?`); tělo schránky `{ kind: 'merchants-arrive'; key; foodDays; plague?; trade?: CaravanHandout }` – `trade` chybí = kupec s měšcem bez dna.
+  - `MarketVisitor.caravanCoins?: number` (díl při příjezdu), `MarketVisitor.paid?: TradeGoods` (mince zaplacené po zboží); `goods.coins` kupce karavany = mince v ruce.
+  - `interface CaravanLedgerEntry { key: string; day: number; coins: number; bought: TradeGoods; paid: TradeGoods; cargo: TradeGoods }`; `VillageState.caravanLedger?: CaravanLedgerEntry[]`; `VillageDigest.caravanLedger?: CaravanLedgerEntry[]`.
+  - `caravanBudget(visitor: MarketVisitor): TradeGoods` – mince na zboží ze seznamu: `caravanCoins` × váha − `paid`, nejvýš mince v ruce.
+  - `caravanDemand(visitor: MarketVisitor, prices: MarketPrices | undefined, level: number): TradeGoods` – jídlo a seno jako `merchantDemand`, zboží ze seznamu rozpočet ÷ `coinPriceOf`.
+  - `caravanMerchantsArrive(state, day, key, foodDays, plague = false, trade?: CaravanHandout): ChronicleEvent[]`.
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+const listValue = TRADE_GOODS.reduce((s, g) => s + (MERCHANTS.wants[g] ?? 0) * initialPrice(g), 0);
+it('rozpočet dílu mezi zboží váhou seznam × výchozí cena', () => {
+  expect(caravanBudget(visitor({ caravanCoins: 100 })).honey)
+    .toBeCloseTo((100 * MERCHANTS.wants.honey * initialPrice('honey')) / listValue);
+});
+it('za dvojnásobnou cenu polovinu', () => {
+  const v = visitor({ caravanCoins: 100 });
+  expect(caravanDemand(v, { honey: 2 * initialPrice('honey') }, 1).honey)
+    .toBeCloseTo(caravanDemand(v, undefined, 1).honey! / 2);
+});
+it('kupec karavany nezaplatí víc, než má, a při odjezdu zapíše vyúčtování', () => {
+  // `arrive` z market-caravans.test.ts rozšířený o `trade`; tržní den a odjezd
+  const next = advanceVillage(host(1_000, DAY), DAY + 1, null, null, [arrive(DAY, KEY, 10, { coins: 5 })]);
+  const [entry] = next.caravanLedger!;
+  expect(entry).toMatchObject({ key: KEY });
+  expect(entry.coins).toBeGreaterThanOrEqual(0);
+  expect(entry.coins + coinsPaid(entry.paid)).toBeCloseTo(5); // Σ paid; bez prodeje zbroje
+});
+it('zápis bez `trade` – kupec s měšcem bez dna jako dřív', ...);
+it('díl pro klíč, který na trhu už stojí, se přičte k němu', ...);
+it('vyúčtování starší než CARAVANS.ledgerDays ves zapomene', ...);
+it('ves s kupcem karavany po dnech s JSON = vcelku', ...); // vzor market-caravans
+it('souhrn nese caravanLedger stavu', () => {
+  expect(villageDigest(state).caravanLedger).toEqual(state.caravanLedger);
+});
+```
+
+- [ ] **Step 2: Run** – `npm run test -w @bohemia/game -- src/domain/village/trade/__tests__/caravan-demand.test.ts` → FAIL.
+- [ ] **Step 3: Implement** – kupec karavany (`caravanCoins` je) dostane `goods.coins` = díl; `merchantWants` pro něj volá `caravanDemand`; `coinPhase` mu dá skutečné mince místo `Infinity` (jen kupci bez `caravanCoins` dál `Infinity`); platba kupce mince v ruce sníží a zapíše do `paid`, platba kupci (zbroj, víno) je přičte. `departVisitors` za odcházejícího kupce karavany přidá `CaravanLedgerEntry` (den odjezdu, mince v ruce, `bought`, `paid`, `cargo: {}`) a smaže zápisy starší než `CARAVANS.ledgerDays`; koupení otroci jsou v `bought.slaves`. `villageDigest` přenese `caravanLedger` (pole volitelné, verze souhrnu beze změny).
+- [ ] **Step 4: Run** – nové testy PASS; `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game` (zlatá ves beze změny – kupce nemá).
+- [ ] **Step 5: Docs** – village-trade.md: díl měšce, `caravanDemand`, vyúčtování; zmínit, že kupec bez `caravanCoins` platí z měšce bez dna.
+- [ ] **Step 6: Commit** – `feat(game): kupec karavany platí z dílu měšce a při odjezdu zapíše vyúčtování`
+
+### Task 2b: Měšec karavany ve světě
+
+**Files:**
+
+- Create: `packages/game/src/domain/village/trade/caravan-purse.ts` (`caravanPurse`)
+- Modify: `packages/game/src/domain/village/rules/rules-merchants.ts` (`CARAVANS.carts: 4`, `CARAVANS.loadKg`)
+- Create: `packages/game/src/application/caravan-trade.ts` (čisté pomocníky karavany)
+- Modify: `packages/game/src/application/caravans.ts` (`MerchantCaravan`, `CaravanMapVillage.ledger`)
+- Modify: `packages/game/src/application/step-caravans.ts` (`depart`, `stop`, `atToll`, nový `stopsAhead`, vyúčtování na začátku dne karavany)
+- Modify: `packages/db/src/adapters/caravan-repository.ts` (`maps`, `mapsOn` – `digest->'caravanLedger'`)
+- Modify: `packages/game/src/application/__tests__/in-memory-caravans.ts` (ledger ze souhrnů vsí)
+- Test: `packages/game/src/domain/village/trade/__tests__/caravan-purse.test.ts`, `application/__tests__/caravan-trade.test.ts`, `step-caravans.test.ts`, `packages/db/src/adapters/__tests__/caravan-repository*.test.ts`
+- Docs: `docs/code/village-trade.md` – Karavany kupců – svět; `docs/code/world.md` (souhrn nese vyúčtování)
+
+**Interfaces:**
+
+- Consumes: `CaravanHandout`, `CaravanLedgerEntry`, `caravanMerchantsArrive(..., trade)` (2a).
+- Produces:
+  - `caravanPurse(): number` = 3 360 při dnešních číslech.
+  - `MerchantCaravan.purse?: number`, `.cargo?: TradeGoods`, `.costs?: TradeGoods`, `.handed?: CaravanHanded[]`; `interface CaravanHanded { villageId: string; day: number; coins: number; cargo?: TradeGoods }`.
+  - `CaravanMapVillage.ledger?: readonly CaravanLedgerEntry[]`.
+  - `withPurse(c: MerchantCaravan): void` – chybí `purse` → `caravanPurse()`, `cargo` `{}`.
+  - `settleHanded(c: MerchantCaravan, ledgerOf: (villageId: string) => readonly CaravanLedgerEntry[] | undefined): void` – pokryje nevyúčtované díly vsi zápisem téhož klíče s `day` ≥ den předání (nejstarší takový), mince do `purse`, `bought` a `cargo` do `cargo`.
+  - `stopShare(purse: number, stopsAhead: number): number` = ⌊purse ÷ max(1, stopsAhead)⌋.
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+it('měšec = plný náklad zbožím seznamu za výchozí ceny', () => {
+  expect(CARAVANS.loadKg).toBe(3_400);
+  expect(caravanPurse()).toBe(3_360);
+});
+it('dvě vsi na mapě, 10 zastávek – díly 336 a 336', () => {
+  // karavana s purse 3 360 vjede na mapu se dvěma vsemi, před sebou 10 zastávek
+  expect(posts.map((p) => p.body.trade?.coins)).toEqual([336, 336]);
+  expect(caravan.purse).toBe(2_688);
+});
+it('vyúčtování vrátí mince a zboží jednou', () => {
+  settleHanded(c, () => [{ key: c.key, day: 600, coins: 300, bought: { honey: 20 }, paid: { honey: 36 }, cargo: {} }]);
+  expect(c.purse).toBe(before + 300);
+  expect(c.cargo!.honey).toBe(20);
+  settleHanded(c, sameLedger);
+  expect(c.purse).toBe(before + 300);
+});
+it('ves bez vyúčtování (spí) – díl se nepočítá do mincí v ruce, další díl z menšího měšce', ...);
+it('poslední zastávka dostane celý zbytek, měšec 0 nic nepošle a nedělí nulou', ...);
+it('karavana bez purse dostane při prvním kroku caravanPurse()', ...);
+it('mýto 15, měšec 5 – karavana se otočí; bez objížďky zaplatí 5', ...);
+it('opakovaný krok téhož dne nic nezdvojí (ref)', ...);
+```
+
+- [ ] **Step 2: Run** – `npm run test -w @bohemia/game -- src/application/__tests__/caravan-trade.test.ts` → FAIL.
+- [ ] **Step 3: Implement** – `CARAVANS.loadKg` = `CARAVANS.carts × CARTS.loadKg['four-wheel'] + CARAVANS.people × TRADE.porterKg` s komentářem (markets.md – Kupecká karavana, bod 2; rozhodnutí 4). `depart` nové karavaně dá `caravanPurse()`; na začátku zpracování karavany v kroku `withPurse` a `settleHanded` z `this.maps`; `stop()` za každou ves s tržním dnem díl `stopShare(c.purse, stopsAhead)` → `trade.coins`, `purse −=`, `handed.push`; `stopsAhead` jako `foodDays` (vsi `tradesAt` od této mapy po výstup, nejvýš plán). `atToll`: `purse < toll` → otočení (`decideAtToll` s mýtem `Infinity`), bez objížďky zaplatí `min(toll, purse)`; zaplacené odečte. Při odchodu karavany ze světa nic nezapisovat (mince a náklad odjedou). Adaptér: `ledger` z `digest->'caravanLedger'` jen pro souhrn platné verze (`isCurrentDigest`), neplatné pole → bez vyúčtování.
+- [ ] **Step 4: Run** – `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game` (`caravans-years`: nová čísla mýta a nákupů zapsat s komentářem), `npm run test:db` (adaptér vrací `ledger`).
+- [ ] **Step 5: Docs** – village-trade.md (Karavany kupců – svět: měšec, díl, vyúčtování, mýto z měšce), world.md (souhrn vsi – `caravanLedger`).
+- [ ] **Step 6: Commit** – `feat(game): karavana veze omezený měšec a dělí ho na zastávky`
+
+### Task 3a: Náklad a nosnost kupce ve vsi
+
+**Files:**
+
+- Modify: `packages/game/src/domain/village/types/types-market.ts` (`CaravanHandout.cargo?`, `.costs?`, `.capacityKg?`; `MarketVisitor.cargo?`, `.costs?`, `.capacityKg?`)
+- Modify: `packages/game/src/domain/village/trade/merchants.ts` (`addMerchant` – náklad do nabídky, nebo držet), `trade/caravan-demand.ts` (nosnost a pořadí podle ceny na kg), `trade/market.ts` (`departVisitors` – `cargo` do vyúčtování)
+- Test: `packages/game/src/domain/village/trade/__tests__/caravan-demand.test.ts`, `market-caravans.test.ts`
+- Docs: `docs/code/village-trade.md` – Cizí kupci ve vsi (náklad, nosnost)
+
+**Interfaces:**
+
+- Consumes: 2a (`CaravanHandout`, `caravanDemand`, `CaravanLedgerEntry.cargo`).
+- Produces: `CaravanHandout { coins; cargo?: TradeGoods; costs?: TradeGoods; capacityKg?: number }`; kupec nabídne zboží nákladu, jehož `coinPriceOf` při příjezdu > `costs[g]`, zbytek drží v `MarketVisitor.cargo`; `caravanDemand` krátí zboží s `carryKg` > 0 dílem nosnosti v pořadí cena dne ÷ `carryKg` sestupně; vyúčtování `cargo` = držený + neprodaný náklad.
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+it('víno koupené levně prodá ve vsi, kde je dráž', () => {
+  // ves s kostelem a knězem bez vína, cena vína 1,5 × P0; náklad 200 l za P0
+  const trade = { coins: 0, cargo: { wine: 200 }, costs: { wine: initialPrice('wine') } };
+  const next = advanceVillage(churchHost, DAY + 1, null, null, [arrive(DAY, KEY, 10, trade)]);
+  const [entry] = next.caravanLedger!;
+  expect(entry.cargo.wine).toBeLessThan(200);
+  expect(entry.coins).toBeGreaterThan(0);
+});
+it('pod nákupní cenou náklad nenabídne a vrátí ho celý', ...); // costs = 2 × P0
+it('malá nosnost – napřed vosk (30 kg obilí/kg), pak med', () => {
+  const d = caravanDemand(visitor({ caravanCoins: 1_000, capacityKg: 10 }), prices, 1);
+  expect(d.wax).toBeCloseTo(10);
+  expect(d.honey ?? 0).toBe(0);
+});
+it('zlato nosnost neubírá', ...);
+```
+
+- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** podle Interfaces (dovoz `MERCHANTS.goods` beze změny, do nosnosti se nepočítá). **Step 4: Run** `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game`.
+- [ ] **Step 5: Docs** – village-trade.md. **Step 6: Commit** – `feat(game): kupec přeprodává náklad, kde je dráž, a nakládá do nosnosti`
+
+### Task 3b: Náklad karavany ve světě
+
+**Files:**
+
+- Modify: `packages/game/src/application/caravan-trade.ts`, `step-caravans.ts` (`stop` – dělení nákladu a nosnosti), `settleHanded` (nákupní ceny)
+- Test: `packages/game/src/application/__tests__/caravan-trade.test.ts`, `step-caravans.test.ts`
+- Docs: `docs/code/village-trade.md` – Karavany kupců – svět
+
+**Interfaces:**
+
+- Consumes: 2b, 3a.
+- Produces:
+  - `caravanLoadKg(c: MerchantCaravan): number` = `CARAVANS.loadKg` (úloha 4 přičte otroky).
+  - `freeLoadKg(c: MerchantCaravan): number` = `caravanLoadKg` − váha `cargo` a nevyúčtovaného `handed[].cargo` (`TRADE_GOOD_VALUES[g].carryKg`).
+  - `splitCargo(cargo: TradeGoods, villages: number): TradeGoods[]` – rovným dílem, `PIECE_GOODS` po celých kusech, zbytek první vsi; otroci se nepředávají.
+  - `settleHanded` navíc `costs[g]` = (costs × v nákladu + `paid[g]`) ÷ (v nákladu + `bought[g]`).
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+it('náklad mezi dvě vsi mapy', () => {
+  expect(splitCargo({ wine: 301, furs: 5, slaves: 3 }, 2)).toEqual([{ wine: 150.5, furs: 3 }, { wine: 150.5, furs: 2 }]);
+});
+it('díl nosnosti = volná nosnost ÷ zastávky', () => {
+  // cargo 400 kg medu, nic předané, 10 zastávek
+  expect(post.body.trade?.capacityKg).toBeCloseTo((3_400 - 400) / 10);
+});
+it('nákupní cena se průměruje s nákladem', () => {
+  // v nákladu 20 kg medu po 0,1, vyúčtování koupilo 10 kg za 2 mince
+  expect(c.costs!.honey).toBeCloseTo((20 * 0.1 + 2) / 30);
+});
+it('součet předaného nákladu ani mincí nepřesáhne, co karavana měla', ...);
+```
+
+- [ ] **Step 2–4:** Run → FAIL, implement, `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game`.
+- [ ] **Step 5–6:** Docs, commit `feat(game): karavana veze náklad mezi zastávkami a pamatuje si nákupní ceny`
+
+### Task 4: Otroci karavany nesou a jedí
+
+**Files:**
+
+- Modify: `packages/game/src/domain/village/rules/rules-merchants.ts` (`CARAVANS.slaveCarryKg: TRADE.porterKg`)
+- Modify: `packages/game/src/application/caravan-trade.ts` (`caravanLoadKg`), `step-caravans.ts` (`trade.eaters`)
+- Modify: `packages/game/src/domain/village/types/types-market.ts` (`CaravanHandout.eaters?`, `MarketVisitor.eaters?`), `trade/merchants.ts` (`caravanFoodNeedKg`, `caravanFoodPlan`)
+- Test: `caravan-food.test.ts`, `caravan-trade.test.ts`
+- Docs: `docs/code/village-trade.md` – Cizí kupci ve vsi (jídlo), Karavany kupců – svět
+
+**Interfaces:**
+
+- Consumes: 2b, 3b (`c.cargo.slaves` z vyúčtování).
+- Produces: `caravanLoadKg(c)` = `CARAVANS.loadKg + (c.cargo?.slaves ?? 0) × CARAVANS.slaveCarryKg`; `trade.eaters` = `CARAVANS.people + slaves` (chybí = `CARAVANS.people`); `caravanFoodNeedKg(foodDays: number, eaters = CARAVANS.people): number`; `caravanFoodPlan(foodDays, stock, appleDays, prices?, eaters?)` – víno a med jen na `CARAVANS.people`.
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+it('10 otroků přidá 250 kg nosnosti', () => {
+  expect(caravanLoadKg({ ...c, cargo: { slaves: 10 } })).toBe(3_650);
+});
+it('otroci jedí – potřeba roste s jedlíky, víno jen pro lidi karavany', () => {
+  expect(caravanFoodNeedKg(30, 18)).toBeCloseTo((caravanFoodNeedKg(30) * 18) / 8);
+  const plan = caravanFoodPlan(30, { wine: 10_000, grain: Infinity }, 0, undefined, 18);
+  expect(plan.wine).toBeCloseTo(CARAVANS.people * WINE.ration.noble * 30);
+});
+it('karavana se 4 otroky pošle eaters 12', ...);
+it('otroci se nepředávají vsi k prodeji', ...);
+```
+
+- [ ] **Step 2–4:** Run → FAIL, implement, `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game`.
+- [ ] **Step 5–6:** Docs, commit `feat(game): otroci karavany nesou náklad a jedí`
+
+### Task 5a: Svíčky – spotřeba vosku
+
+**Files:**
+
+- Modify: `packages/game/src/domain/village/rules/rules-wares.ts` (`CANDLES`)
+- Create: `packages/game/src/domain/village/wares/candles.ts`
+- Modify: `packages/game/src/domain/village/wares/wares.ts` (`waresDay` – na konci `burnCandles`)
+- Modify: `packages/game/src/domain/village/trade/market-stance.ts` (vosk nad roční potřebu)
+- Modify: `packages/game/src/domain/village/core/summary.ts` (`VillageSummary.candles?`)
+- Test: `packages/game/src/domain/village/wares/__tests__/candles.test.ts`, `core/__tests__/village-golden.test.ts`, `village-golden-long.test.ts`
+- Docs: `docs/code/village-livestock.md` (zboží vsi – kde je `waresDay`), `docs/code/village-trade.md` (postoj trhu – vosk)
+
+**Interfaces:**
+
+- Consumes: `communionChurches`-vzor z `trade/wine-need.ts` (kostel s živým knězem), `villageManorId`, `ChurchType`.
+- Produces:
+  - `CANDLES = { churchKgPerYear: 2, basilicaKgPerYear: 4, manorKgPerYear: 1, winterWeight: 2 }` (hides-honey.md – Spotřeba vosku).
+  - `waxYearNeedKg(state: VillageState): number`; `candlesTodayKg(state: VillageState, day: number): { churchKg: number; manorKg: number }`; `burnCandles(state: VillageState, day: number): CandleBurn` (`{ churchKg; manorKg; missing: boolean }`, mutuje `wares.waxKg`).
+  - `VillageSummary.candles?: { stockKg: number; churchKgPerYear: number; manorKgPerYear: number; missing: boolean }` – ves bez potřeby klíč nemá.
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+it('kostel s knězem 2 kg, bazilika 4 kg, dvorec 1 kg ročně', () => {
+  expect(waxYearNeedKg(villageWith({ churches: ['chancel', 'basilica'], manor: true }))).toBe(7);
+  expect(waxYearNeedKg(villageWith({ churches: ['chancel'], priest: false, manor: true }))).toBe(1);
+});
+it('rok svíček spotřebuje roční potřebu, zimní den dvorce dvojnásob letního', () => {
+  expect(sumOverYear((d) => candlesTodayKg(s, d).manorKg)).toBeCloseTo(1);
+  expect(candlesTodayKg(s, jan15).manorKg).toBeCloseTo(2 * candlesTodayKg(s, jul15).manorKg);
+});
+it('málo vosku – napřed kostel, chybí → missing', ...);
+it('vosk 0 a žádná potřeba – missing false, souhrn bez candles', ...);
+it('trh nabízí vosk nad roční potřebu svíček', () => {
+  expect(marketStance(s, day).offer.wax).toBe(Math.floor(s.wares!.waxKg - waxYearNeedKg(s)));
+});
+```
+
+- [ ] **Step 2: Run** – `npm run test -w @bohemia/game -- src/domain/village/wares/__tests__/candles.test.ts` → FAIL.
+- [ ] **Step 3: Implement** podle Interfaces; denní díl kostela = roční ÷ dny roku, dvorce = roční × váha dne ÷ Σ vah dnů roku (říjen–březen `winterWeight`, jinak 1).
+- [ ] **Step 4: Run** – `npm run test -w @bohemia/game`; zlatá ves (`village-golden`) a v `npm run test:slow -w @bohemia/game` `village-golden-long` a další otisky se `wares` změní – nové otisky zapsat s komentářem „14. … 6. 12. 2026 – svíčky: dvorec pálí 1 kg vosku ročně (hides-honey.md – Spotřeba vosku)“.
+- [ ] **Step 5: Docs** – village-livestock.md, village-trade.md.
+- [ ] **Step 6: Commit** – `feat(game): svíčky v kostele a ve dvorci spotřebují vosk`
+
+### Task 5b: Svíčky v rozhraní
+
+**Files:**
+
+- Modify: `apps/web/lib/village-view.ts` (`VillageView.candles`)
+- Modify: `apps/web/components/game/hud/selection/wares.tsx` (Stat vosku červeně, `Tooltip` svíček)
+- Test: `apps/web/components/game/hud/__tests__/WaresStock.test.tsx`, `apps/web/lib/__tests__/village-view.test.ts`
+- Docs: `docs/code/web-ui.md` nebo sekce panelu zboží (grep `wares-wax`)
+
+**Interfaces:**
+
+- Consumes: `VillageSummary.candles` (5a).
+- Produces: vosk v panelu zboží i při zásobě 0, když `candles.missing`; číslo červeně (`missing`); popisek jen ikonami a čísly – kříž víry (ikona z `WineTooltip`) = kg/rok kostelů, ikona dvorce = kg/rok, červeně „chybí“.
+
+- [ ] **Step 1: Failing tests** – `WaresStock.test.tsx`: `missing` → `wares-wax` má třídu červené jako víno na přijímání v `TopBar`; popisek ukazuje 2 a 1. `village-view.test.ts`: `candles` se přenese.
+- [ ] **Step 2–4:** Run (`npm run test -w @bohemia/web -- components/game/hud/__tests__/WaresStock.test.tsx`) → FAIL, implement, PASS; `npm run test:e2e` (sériově).
+- [ ] **Step 5–6:** Docs, commit `feat(web): chybějící vosk na svíčky červeně v panelu zboží`
+
+### Task 6: Měření na kopii `bohemia_play` a dokumenty
+
+**Files:**
+
+- Create: `apps/web/scripts/measure-merchant-economy.ts` (vzor `measure-absence.ts` – `NODE_OPTIONS=--conditions=react-server`, vlastní DB)
+- Modify: `docs/design/markets.md` (nová sekce „Rozhodnutí plánu kupecké ekonomiky (návrh Clauda, 6. 12. 2026 – ve hře)“ s body 1–15 výš, Změřeno, Oznámit Martinovi; v „Měšec kupců bez dna“ poznámka, co platí dál), `docs/design/hides-honey.md` (Spotřeba vosku – ve hře), `docs/design/wine.md` (jen odkaz, pokud zmiňuje kupce bez dna)
+
+**Interfaces:**
+
+- Consumes: celý plán.
+- Produces: čísla do markets.md – Změřeno.
+
+- [ ] **Step 1: Kopie** – `/opt/homebrew/opt/postgresql@17/bin/createdb -U postgres bohemia_measure_merchants` a `pg_dump -U postgres bohemia_play | psql -U postgres bohemia_measure_merchants` (plné cesty; `createdb -T` nejde, na `bohemia_play` běží dev server). `npm run db:migrate` s `DATABASE_URL` kopie.
+- [ ] **Step 2: Skript** – den po dni 365 herních dnů od dne světa kopie: `stepCaravans` a dopočet všech vsí (táž cesta jako worker – `advanceWorldStep`, hodiny posunuté o den). Výstup: (a) mince, které karavany utratily ve vsích, a mince, které odvezly ze světa (prodej zbroje, nákladu, zbytek měšce při výjezdu); (b) průměrný díl zastávky a zbytek měšce při výjezdu; (c) cena masa, vosku a medu v mincích na trhu vsi s nejvíc příjezdy karavan – první, poslední a nejvyšší za rok; (d) vosk spálený a chybějící ve vsích. Nic nepíše mimo kopii. Bez vsi na trase s karavanami změřit totéž na světě z `caravans-years.test.ts` (vsi T a S) a uvést to.
+- [ ] **Step 3: Run** – `NODE_OPTIONS=--conditions=react-server nice -n 19 npx tsx apps/web/scripts/measure-merchant-economy.ts --db bohemia_measure_merchants --days 365 | tail -40`; pak `dropdb -U postgres bohemia_measure_merchants`.
+- [ ] **Step 4: Docs** – markets.md, hides-honey.md; čísla do Změřeno; „Oznámit Martinovi“ (body 2, 4, 7, 9, 10, 14 rozhodnutí a změřený přítok mincí). `npm run check:docs`, `npm run format:check`.
+- [ ] **Step 5: Commit** – `docs(markets): kupecká ekonomika ve hře, měření přítoku mincí`
+
+---
+
+## Otázky pro Martina
+
+Jen co návrhy nerozhodly a mění pravidla hry. Plán běží i bez odpovědí (sloupec „Bez odpovědi“).
+
+| #   | Otázka (příklad ze hry)                                                                                                                                                                                                                                                                        | Doporučení                                                                                                                                                                         | Bez odpovědi                      |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| 1   | Ves má 200 kg uzeného (sní ho do 1. 9.) a obilí nazbyt. Přijedou kupci a chtějí na cestu maso. Prodá jim ho? Podle „vlastní potřeby do příští zabíjačky“ je celé uzené potřeba vsi, takže ne – kupci si vezmou obilí; dřív jim ves s obilím nazbyt prodala celou zásobu masa, sýra i luštěnin. | Neprodá – maso, sýr a luštěniny si ves nechá (počítá s nimi i pojistka obilí); kupci je koupí jen od výprav.                                                                       | Neprodá (rozhodnutí 2).           |
+| 2   | 6. 12. jsi vyjmenoval, co kupci vykupují: zlato, šperky, vosk, med, víno, otroky – kožešiny ne, 22. 11. ano. Mají kupci kožešiny dál kupovat?                                                                                                                                                  | Ano – kožešina je lehká a drahá jako med.                                                                                                                                          | Kupují dál (seznam beze změny).   |
+| 3   | Kupec cestou kupuje levně a prodává draze. Má kupovat i zboží, které ven ze světa nepoveze (např. železo za 45 kg obilí/kg), jen aby ho o pár vsí dál prodal dráž? Musel by si pamatovat ceny vsí, kudy jel.                                                                                   | Zatím ne – kupuje jen zboží svého seznamu (zlato, víno, med, vosk, kožešiny, otroci), jídlo a seno; prodává cokoli z nákladu, kde je dráž, než koupil – víno tak kupuje i prodává. | Kupuje jen seznam (rozhodnutí 9). |
+
+## Oznámit Martinovi (návrhy Clauda, které hráč pocítí)
+
+- Měšec karavany ≈ 3 360 mincí, z toho ≈ 87 % na zlato; kolik se ho opravdu utratí, ukáže měření (úloha 6).
+- Mýto platí karavana z měšce; bez mincí se otočí (rozhodnutí 7).
+- Ceny se s vlastní potřebou hýbou pomaleji u zboží, kterého má ves hodně, a rychleji u zboží, které jí chybí (rozhodnutí 1).
+- Dvorec pálí svíce víc v zimě (říjen–březen dvojnásob) – v zimě se vosk rychleji tenčí (rozhodnutí 14).
