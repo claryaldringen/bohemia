@@ -10,16 +10,12 @@ import {
   caravanPlanCells,
   decideAtToll,
   planCaravanRoute,
-  type CaravanPlan,
 } from '../../domain/world';
-import {
-  caravanView,
-  middleStops,
-  tollTurnCase,
-} from '../../domain/world/caravans/__tests__/fixtures';
+import { caravanView, tollTurnCase } from '../../domain/world/caravans/__tests__/fixtures';
 import type { MerchantCaravan } from '../caravans';
 import { caravanPlaceAt, caravansOnCell, type CaravansOnCellDeps } from '../caravans-on-cell';
 import { caravanMapMilliDays, stepCaravans, type StepCaravansDeps } from '../step-caravans';
+import { caravanOnMiddleMap } from './caravan-on-map';
 import { CaravanInbox, InMemoryCaravans, caravanRow } from './in-memory-caravans';
 import { InMemoryPatrols } from './in-memory-patrols';
 
@@ -35,41 +31,6 @@ const START = dayIndexOf({ year: 600, month: 1, day: 1 });
 const key = (c: GridCell): string => `${c.x},${c.y}`;
 const at = (milliDay: number): number => realTimeOfMilliDay(milliDay, WORLD);
 
-/** První karavana roku semene a mapa uprostřed vnitřního spojení její cesty. */
-function setup(): {
-  plan: CaravanPlan;
-  cells: GridCell[];
-  k: number;
-  caravan: (milliDay: number) => MerchantCaravan;
-} {
-  const view = caravanView(SEED);
-  for (const d of caravanDepartures(SEED, 600)) {
-    const plan = planCaravanRoute(view, { kind: 'gate', gate: d.fromGate }, d.toGate);
-    if (plan === null) continue;
-    const cells = caravanPlanCells(SEED, plan);
-    const stop = middleStops(SEED, plan).find((s) => {
-      const k = cells.findIndex((c) => key(c) === key(s.cell));
-      return k >= 2 && k + 2 < cells.length;
-    });
-    if (stop === undefined) continue;
-    const leg = plan.legs.findIndex(
-      (l) => l.kind === 'trail' && key(l.block) === key(stop.at.block) && l.dir === stop.at.dir,
-    );
-    const k = cells.findIndex((c) => key(c) === key(stop.cell));
-    const caravan = (milliDay: number): MerchantCaravan => ({
-      key: d.key,
-      fromGate: d.fromGate,
-      toGate: d.toGate,
-      plan,
-      leg,
-      at: stop.at,
-      milliDay,
-    });
-    return { plan, cells, k, caravan };
-  }
-  throw new Error('Semeno bez karavany s mapou uprostřed spojení.');
-}
-
 function deps(caravans: readonly MerchantCaravan[], rows = new InMemoryCaravans().rows) {
   const store = new InMemoryCaravans();
   for (const c of caravans) store.caravans.set(c.key, structuredClone(c));
@@ -78,7 +39,7 @@ function deps(caravans: readonly MerchantCaravan[], rows = new InMemoryCaravans(
 }
 
 describe('caravansOnCell', () => {
-  const { cells, k, caravan } = setup();
+  const { cells, k, caravan } = caravanOnMiddleMap(SEED);
   const M = (START + 10) * 1000;
 
   it('krok je napřed – karavana je ještě na předchozí mapě plánu', async () => {

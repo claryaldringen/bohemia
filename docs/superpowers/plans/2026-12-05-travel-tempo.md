@@ -567,11 +567,12 @@ export function travellersOnPlayerVillage(
 
 `prev` / `next` nohy registru = sousední mapy v `maps`; okno s `detour` se vynechá (obchází mapu); hodiny světa jako karavany (ne posun času hráče). `GET /api/travellers?village=<id>` → `{ travellers }`, jen vlastní ves (jako dnes karavany).
 
-- [ ] **Step 1: Napiš padající testy** – `karavana i výprava registru na téže mapě`, `noha mimo okno ani objetá mapa nejsou`, `čeká u brodu – waiting do enterMs`, `výprava končící u nás – next null`, `cizí ves a odříznutý rod – prázdno`.
-- [ ] **Step 2:** → FAIL. **Step 3:** implementuj; web přepne hook a scénu karavan na `travellers` (kreslí zatím jen `kind: 'caravan'`, ostatní přidá Úloha 10); `/api/caravans` a staré soubory smaž.
-- [ ] **Step 4:** PASS, kontroly.
-- [ ] **Step 5: Docs** – `docs/code/web-ui.md` (Route `/api/travellers`), `docs/code/scene-village.md` (Karavany kupců ve scéně → zdroj `travellersOnCell`).
-- [ ] **Step 6: Commit** `feat(web): kdo právě jde mapou – jedno API pro karavany a cesty mezi vsemi`.
+- [x] **Step 1: Napiš padající testy** – `karavana i výprava registru na téže mapě`, `noha mimo okno ani objetá mapa nejsou`, `čeká u brodu – waiting do enterMs`, `výprava končící u nás – next null`, `cizí ves a odříznutý rod – prázdno`.
+- [x] **Step 2:** → FAIL. **Step 3:** implementuj; web přepne hook a scénu karavan na `travellers` (kreslí zatím jen `kind: 'caravan'`, ostatní přidá Úloha 10); `/api/caravans` a staré soubory smaž.
+- [x] **Step 4:** PASS, kontroly.
+- [x] **Step 5: Docs** – `docs/code/web-ui.md` (Route `/api/travellers`), `docs/code/scene-village.md` (Karavany kupců ve scéně → zdroj `travellersOnCell`).
+- [x] **Step 6: Commit** `feat(web): kdo právě jde mapou – jedno API pro karavany a cesty mezi vsemi`.
+- Hotovo (návrh Clauda při provedení): `caravansOnPlayerVillage` a `CaravansOnVillageDeps` zmizely – nahradil je `travellersOnPlayerVillage` (`caravansOnCell` zůstává); nohy registru jdou za karavanami podle klíče; `prev` / `next` jsou sousední mapy nohy i vedle objeté mapy (objetá mapa je pak `prev` / `next`). Scéna zatím dostane jen karavany přes `sceneCaravansOf` (`lib/travellers-view.ts`) – `LandscapeScene.setMerchantCaravans` a `scene/merchant-caravans.ts` beze změny (přepne Úloha 10). Testy routy ani hooku dřív nebyly – nové `lib/__tests__/travellers-view.test.ts` a `hooks/__tests__/use-travellers.behavior.test.tsx`; pomocník testů karavan `__tests__/caravan-on-map.ts` (`caravanOnMiddleMap`) vytažený z `caravans-on-cell.test.ts`. Pro Úlohu 7: `next` nohy bere `travellersOnCell` ze sousední mapy v `maps` – noha stěhování s jedinou mapou by měla `next` null, mapu ve směru tedy musí nést `maps` (nebo doplnit API).
 
 ### Task 9: Vlastní výpravy ve scéně v čase výpočtu
 

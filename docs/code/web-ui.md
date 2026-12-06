@@ -1326,17 +1326,20 @@ podrobně v [journey.md](journey.md) – Web. Rozhraní ve scéně staví Úlohy
   ukáže řádky, závora dovnitř a šipka poplatku → bod výpravy má hlídku dovnitř
   s poplatkem 1 a průchodem vlastních; snímek panelu do `E2E_SHOTS_DIR`.
 
-## Karavany kupců na mapě vsi – `GET /api/caravans` (`hooks/use-merchant-caravans.ts`)
+## Kdo jde mapou vsi – `GET /api/travellers` (`hooks/use-travellers.ts`)
 
-`GET /api/caravans?village=<id>` → `{ caravans: CaravanOnCell[] }` (`app/api/caravans/route.ts`,
-composition root `lib/merchant-caravans.ts` – `caravansOnPlayerVillage` s hodinami světa
-`currentWorld()`, ne posunem času hráče; typy `lib/merchant-caravans-view.ts`). Jen vlastní ves
-(kontrola jako `expeditionVisitorsOn` – vlastník sídla); cizí, neexistující i neplatné id = prázdný
-seznam, nepřihlášený 401. Route Handler, ne server action – dotaz nečeká za rozkazy hráče.
-`useMerchantCaravans(villageId, enabled)` se ptá při zapnutí (scéna je), změně vsi a pak každých
-`MERCHANT_CARAVANS_POLL_MS` (30 s, návrh Clauda); nový seznam jen při změně
-(`merchantCaravansKey`). Volá ho `useJourneyScene` a předá scéně `setMerchantCaravans(list, cell)` –
-[scene-village.md](scene-village.md) – Karavany kupců ve scéně.
+`GET /api/travellers?village=<id>` → `{ travellers: TravellerOnCell[] }`
+(`app/api/travellers/route.ts`, composition root `lib/travellers.ts` – `travellersOnPlayerVillage`
+s hodinami světa `currentWorld()`, ne posunem času hráče; typy `lib/travellers-view.ts`) – karavany
+kupců i nohy registru cest na mapě vsi ([world.md](world.md) – Registr cest; plán
+2026-12-05-travel-tempo – Úloha 8). Jen vlastní ves (kontrola jako `expeditionVisitorsOn` –
+vlastník sídla); cizí, neexistující i neplatné id a odříznutý rod = prázdný seznam, nepřihlášený 401. Route Handler, ne server action – dotaz nečeká za rozkazy hráče. `useTravellers(villageId,
+enabled)` se ptá při zapnutí (scéna je), změně vsi a pak každých `TRAVELLERS_POLL_MS` (30 s, návrh
+Clauda); nový seznam jen při změně (`travellersKey`). Volá ho `useJourneyScene` a scéně předá
+zatím jen karavany kupců (`sceneCaravansOf` → `setMerchantCaravans(list, cell)` –
+[scene-village.md](scene-village.md) – Karavany kupců ve scéně); ostatní druhy kreslí scéna až
+s cestami mezi vsemi (Úloha 10). Testy `lib/__tests__/travellers-view.test.ts`,
+`hooks/__tests__/use-travellers.behavior.test.tsx`.
 
 ## Cizí mapa ve scéně (`ForeignWarScene.tsx`, `hooks/use-army.ts`, `lib/war-scene-view.ts`)
 

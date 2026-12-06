@@ -136,6 +136,7 @@ export * from './protection';
 export * from './caravans';
 export * from './caravans-on-cell';
 export * from './travel-legs';
+export * from './travellers-on-cell';
 export * from './step-caravans';
 export * from './world-reports';
 export * from './world-description';

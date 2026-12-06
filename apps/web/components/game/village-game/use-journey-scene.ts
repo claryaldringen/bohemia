@@ -3,9 +3,10 @@
 import { useEffect, useMemo } from 'react';
 import type { GridCell } from '@bohemia/game';
 import { useJourneyVisitors } from '@/hooks/use-journey-visitors';
-import { useMerchantCaravans } from '@/hooks/use-merchant-caravans';
+import { useTravellers } from '@/hooks/use-travellers';
 import { setE2EHook, type E2EHooks } from '@/lib/e2e-hooks';
 import { sceneHuntOf, sceneJourneysOf, type ExpeditionView } from '@/lib/journey-view';
+import { sceneCaravansOf } from '@/lib/travellers-view';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import type { SceneJourney } from '@/lib/scene/journey-riders';
 
@@ -36,8 +37,10 @@ export function useJourneyScene({
     scene?.setJourneys(journeys);
   }, [scene, journeys]);
 
-  // karavany kupců na mapě vsi (docs/code/scene-village.md – Karavany kupců ve scéně)
-  const caravans = useMerchantCaravans(villageId, scene !== null && cell !== null);
+  // kdo jde mapou vsi (docs/code/scene-village.md – Karavany kupců ve scéně) – scéna zatím kreslí
+  // jen karavany kupců, cesty mezi vsemi přidá plán 2026-12-05-travel-tempo (Úloha 10)
+  const travellers = useTravellers(villageId, scene !== null && cell !== null);
+  const caravans = useMemo(() => sceneCaravansOf(travellers), [travellers]);
   const cx = cell?.x;
   const cy = cell?.y;
   useEffect(() => {

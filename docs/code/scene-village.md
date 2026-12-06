@@ -1347,10 +1347,19 @@ Karavany kupců – svět) jde po zemské stezce přes mapu vsi, i když ve vsi 
   (`reentry`) jela před vjezdem po téže mapě opačně. Za hranicí a před začátkem známého plánu nic.
   Výsledek `CaravanOnCell` – klíč, `prev` / `next`, `enterMs` / `exitMs`, `waiting` a `stayMs`
   (kolik z doby na mapě stojí ve vsi; chybí – projede).
-  `caravansOnPlayerVillage` – jen vlastní ves. Test `caravans-on-cell.test.ts` (zpět, rychlá mapa,
-  dopředu, brod, otočení, shoda se stavem po dnech kroku).
-- **Web** – `GET /api/caravans?village=` a `useMerchantCaravans` ([web-ui.md](web-ui.md) – Karavany
-  kupců na mapě vsi).
+  Test `caravans-on-cell.test.ts` (zpět, rychlá mapa, dopředu, brod, otočení, shoda se stavem po
+  dnech kroku).
+- **Kdo jde mapou** (`application/travellers-on-cell.ts`; travel.md – Pravidla 4 Scéna, plán
+  2026-12-05-travel-tempo – Úloha 8): `travellersOnCell(deps, cell, nowMs)` – jedno API scény,
+  karavany (`caravansOnCell`, `kind: 'caravan'`) a za nimi podle klíče nohy registru cest
+  (`TravelRepository.onCell` – [world.md](world.md) – Registr cest). `TravellerOnCell` – klíč,
+  `kind`, `prev` / `next` (sousední mapy nohy; null – vychází ze vsi, resp. končí ve vsi na této
+  mapě), `enterMs` / `exitMs`, `waiting` (čeká na kraji u brodu do `enterMs`), u karavany
+  `stayMs`, u nohy `party`, `homeVillageId`, `expeditionId?`. Mapu, kterou noha objíždí
+  (`detour`), vynechá. `travellersOnPlayerVillage` – jen vlastní ves s políčkem světa. Test
+  `travellers-on-cell.test.ts`.
+- **Web** – `GET /api/travellers?village=` a `useTravellers` ([web-ui.md](web-ui.md) – Kdo jde
+  mapou vsi); scéna zatím dostane jen karavany (`sceneCaravansOf`).
 - **Scéna** (`scene/merchant-caravans.ts`, bez Babylonu): `sceneMerchantCaravans` – osa stezky
   `caravanMapPath(landscape, cell, prev, next)` (stejná funkce jako server; `LandscapeScene` ji
   přepočte s novou krajinou) a místo zastávky `stopS` (`merchantStopS` – vrchol osy nejblíž bodu

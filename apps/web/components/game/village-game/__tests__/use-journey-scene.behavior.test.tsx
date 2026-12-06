@@ -11,7 +11,7 @@ import { useJourneyScene } from '../use-journey-scene';
 // zvířete a prach zásahu a ves by se přestavěla. Lov ze scény zmizí až s odpojením.
 
 vi.mock('@/hooks/use-journey-visitors', () => ({ useJourneyVisitors: (): unknown[] => [] }));
-vi.mock('@/hooks/use-merchant-caravans', () => ({ useMerchantCaravans: (): unknown[] => [] }));
+vi.mock('@/hooks/use-travellers', () => ({ useTravellers: (): unknown[] => [] }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

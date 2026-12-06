@@ -9,9 +9,7 @@ import {
   type CaravanPlan,
 } from '../domain/world';
 import type { CaravanRepository, MerchantCaravan } from './caravans';
-import type { SettlementRepository } from './settlements';
 import { caravanMapMilliDays, caravanMapStops } from './step-caravans';
-import type { VillageRepository } from './villages';
 
 // Karavany kupců ve scéně vsi (docs/code/scene-village.md – Karavany kupců ve scéně; Martin
 // 5. 12. 2026: „Chci, aby se karavany reálně zobrazovaly“): kde jsou karavany světa karavan
@@ -244,24 +242,4 @@ export async function caravansOnCell(
     });
   }
   return out;
-}
-
-export interface CaravansOnVillageDeps extends CaravansOnCellDeps {
-  settlements: Pick<SettlementRepository, 'find'>;
-  villages: Pick<VillageRepository, 'stampsOfVillages'>;
-}
-
-/**
- * Karavany kupců na mapě vsi hráče (`caravansOnCell`) – jen vlastní ves (jako pohled na ves);
- * cizí, neexistující i ves bez políčka světa = prázdno (nic se neprozradí).
- */
-export async function caravansOnPlayerVillage(
-  deps: CaravansOnVillageDeps,
-  input: { playerId: string; villageId: string; nowMs: number },
-): Promise<CaravanOnCell[]> {
-  const [stamp] = await deps.villages.stampsOfVillages([input.villageId]);
-  const settlement = stamp ? await deps.settlements.find(stamp.settlementId) : null;
-  if (!settlement || settlement.ownerId !== input.playerId || !settlement.worldCell) return [];
-  const cell: GridCell = { x: settlement.worldCell.x, y: settlement.worldCell.y };
-  return caravansOnCell(deps, cell, input.nowMs);
 }

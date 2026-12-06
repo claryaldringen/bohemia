@@ -732,6 +732,9 @@ from, to, plans })` – trasa `routeMaps(from, to)` (`travelLegRecord`), bez `de
 - **Úklid** – `runWorldTasks` (worker, každé kolo; `WorldTaskDeps.travel`) po kroku karavan
   `travel.prune(today × 1000 − 1000)` – smaže nohy, které skončily před včerejškem; chyba úklidu
   ostatní úlohy nezastaví (vyhodí se na konci).
+- **Scéna** (Úloha 8) – `travellersOnCell` (`application/travellers-on-cell.ts`) spojí karavany
+  kupců s nohami `onCell` mapy; `GET /api/travellers` ([scene-village.md](scene-village.md) –
+  Karavany kupců ve scéně, [web-ui.md](web-ui.md) – Kdo jde mapou vsi).
 - **Tabulka** `travel_leg` (`packages/db/src/schema/travel-leg.ts`, migrace
   `0061_travel_leg.sql`, adaptér `createTravelRepository`) – `key` PK, `kind`,
   `home_village_id` → `village.id` (cascade – noha zanikne s domovskou vsí), `expedition_id`,
