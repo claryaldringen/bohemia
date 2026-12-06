@@ -54,6 +54,7 @@ import { usePendingSites } from './village-game/use-pending-sites';
 import { usePlayerNotices } from './village-game/use-player-notices';
 import { usePremiumIntro } from './village-game/use-premium-intro';
 import { useSceneE2EHooks, useSceneSync } from './village-game/use-scene-sync';
+import { usePanelFocus, useSceneFocus } from './village-game/use-panel-focus';
 import { useSelection } from './village-game/use-selection';
 import { useSoundToggle } from './village-game/use-sound-toggle';
 import { useVillageHotkeys } from './village-game/use-village-hotkeys';
@@ -246,6 +247,9 @@ export function VillageGame({
     sceneVillageRef,
     setSonPreview,
   } = useSelection({ scene, sceneVillage, viewRef, partiesRef });
+  // výběr tlačítkem v panelu přesune pohled na objekt (web-ui.md – Výběr z panelu)
+  const panelFocus = usePanelFocus(setSelected);
+  useSceneFocus(scene, panelFocus.request);
   const knownMap = useKnownMap();
   const { expeditions, markSent } = useExpeditionPolling(
     view?.expeditionsAway === true,
@@ -256,6 +260,7 @@ export function VillageGame({
     villageId: view?.id ?? null,
     selection: selected,
     setSelected,
+    selectFromPanel: panelFocus.select,
     views: expeditions.latest,
     persons: sceneVillage.labor?.persons ?? NO_PERSONS,
     scene,
@@ -369,6 +374,7 @@ export function VillageGame({
         key={`${orders.watching.x},${orders.watching.y}`}
         cell={orders.watching}
         journey={orders.followed}
+        focus={panelFocus.request}
         expeditions={expeditions.latest}
         villageId={view?.id ?? null}
         clock={clock}
@@ -470,7 +476,7 @@ export function VillageGame({
                   ),
                   onEnnoble: commands.ennoble,
                 }}
-                onSelectTarget={setSelected}
+                onSelectTarget={panelFocus.select}
                 onPreviewSon={setSonPreview}
                 gateFort={gateFort}
                 onGateMode={setGateFort}

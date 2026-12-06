@@ -28,6 +28,9 @@ import {
 } from '@bohemia/game';
 import { AmbientSound } from './ambient-sound';
 import { createRtsCamera, type RtsCamera } from './camera';
+import { FOCUS_GLIDE_S, FOCUS_WAIT_MS } from './camera-glide';
+import { draftSelectionFor } from './draft-pick';
+import { targetFocusPoint } from './focus-point';
 import { SUN_DIRECTION, WATER_FPS } from './constants';
 import { createEngine, type RendererName } from './create-engine';
 import type { Fauna } from './fauna';
@@ -237,6 +240,8 @@ export class LandscapeScene {
   private paths: VillagePaths | null = null;
   /** Poslední stav vsi od rozhraní – vykreslí se, jakmile je krajina hotová. */
   private villageState: SceneVillage | null = null;
+  /** Cíl z panelu, na který má jít pohled, dokud ho scéna nenajde (`focusTarget`); jinak null. */
+  private pendingFocus: { target: VillageTarget; until: number } | null = null;
   /** Výjezdy vojvody na mapě a koně jejich jezdců (ohrada je nekreslí). */
   private journeyList: readonly SceneJourney[] = [];
   /** Psi dvorce, kteří jdou s honci lovu – smečka u dvorce je nekreslí (hunt-scene.ts). */
@@ -1198,6 +1203,51 @@ export class LandscapeScene {
     this.loop.requestRender();
   }
 
+  /**
+   * Přesune pohled na cíl vybraný tlačítkem v panelu (web-ui.md – Výběr z panelu; Martin
+   * 6. 12. 2026): plynule jako skok kamery v 0 A.D., výška a natočení kamery zůstanou. Pohyblivý
+   * cíl (člověk, skupina výpravy, spřežení, vůz) tam, kde je v okamžiku kliknutí – dál ho pohled
+   * nesleduje. Postavu, která ve scéně ještě není, hledá nejvýš FOCUS_WAIT_MS.
+   */
+  focusTarget(target: VillageTarget): void {
+    const now = performance.now();
+    this.pendingFocus = { target, until: now + FOCUS_WAIT_MS };
+    this.tryFocus(now);
+  }
+
+  /** Najde cíl z panelu ve scéně a rozjede na něj pohled; po FOCUS_WAIT_MS bez cíle ho zahodí. */
+  private tryFocus(now: number): void {
+    const pending = this.pendingFocus;
+    const camera = this.rtsCamera;
+    if (!pending || !camera) return;
+    const at = targetFocusPoint(pending.target, {
+      village: this.villageState,
+      logPiles: this.logPile?.pickable() ?? [],
+      personAt: (id, villageId) => this.personPoint(id, villageId),
+      draftAt: (draft) => this.village?.draftPoint(draft) ?? null,
+    });
+    if (at) {
+      camera.glideTo(at.x, at.z, this.loop.reducedMotion ? 0 : FOCUS_GLIDE_S);
+      this.loop.requestRender();
+      this.pendingFocus = null;
+    } else if (now > pending.until) {
+      this.pendingFocus = null;
+    }
+  }
+
+  /**
+   * Kde je teď člověk (vsi `villageId`, chybí – ves scény): na výjezdu jezdec, doma postava vsi,
+   * oráč, honák a vozka u svého spřežení či vozu; jinak null.
+   */
+  private personPoint(id: number, villageId?: string): Pos | null {
+    const rider = this.war.journeyManAt(id, villageId);
+    if (rider || villageId !== undefined) return rider;
+    const spot = this.villagers?.spotOf(id);
+    if (spot) return { x: spot.x, z: spot.z };
+    const draft = draftSelectionFor({ kind: 'person', id }, this.villagers?.crewJob(id) ?? null);
+    return draft ? (this.village?.draftPoint(draft) ?? null) : null;
+  }
+
   /** Kam se dívat na porážku (vývojová ukázka): kozlina prvního stanoviště; bez porážky null. */
   slaughterFocus(): { x: number; z: number } | null {
     return this.village?.slaughterFocus() ?? null;
@@ -1506,6 +1556,7 @@ export class LandscapeScene {
     if (this.loop.animationTick(now, fps) && moving && this.animate(now, camera.camera)) {
       this.loop.requestRender();
     }
+    if (this.pendingFocus) this.tryFocus(now);
     if (camera.update(step)) {
       this.loop.requestRender();
       // při omezeném pohybu kapky a kroupy stojí – po posunu kamery se přeskládají kolem cíle

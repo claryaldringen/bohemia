@@ -265,6 +265,12 @@ export class PloughTeams {
     return pickTeam(this.poses, x, y, project);
   }
 
+  /** Kde je teď spřežení `team` (jho mezi voly) – pohled na výběr z panelu; nenakreslené null. */
+  pointOf(team: number): { x: number; z: number } | null {
+    const pose = this.count > 0 && team < this.tracks.length ? this.poses[team] : undefined;
+    return pose ? { x: pose.yoke.x, z: pose.yoke.z } : null;
+  }
+
   /**
    * Vybere spřežení `team` – celé (kroužek kolem volů, rádla a lidí), nebo oráče či honáka
    * (kroužek pod ním); null výběr zruší. Kroužek pak sleduje pohyb, stav hlásí `onSelected`.

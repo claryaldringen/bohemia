@@ -249,6 +249,11 @@ export class SceneWarView {
     if (ring || banner) this.deps.requestRender();
   }
 
+  /** Kde je teď muž vlastního výjezdu (`ArmyRenderer.journeyManAt`); není-li ve scéně, null. */
+  journeyManAt(personId: number, villageId?: string): { x: number; z: number } | null {
+    return this.army?.journeyManAt(personId, villageId) ?? null;
+  }
+
   /** Koně a muži vsi, kteří odjíždějí nebo přijíždějí – ohrada a den rodiny je nekreslí. */
   journeyAway(): { horses: number[]; men: number[]; hidden: number[] } {
     return this.army?.journeyAway() ?? { horses: [], men: [], hidden: [] };

@@ -1,6 +1,7 @@
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
+import { glidePoint, startGlide, type CameraGlide } from './camera-glide';
 import { cameraTerrainLift, isDrag, pinchZoomFactor } from './camera-input';
 import { CAMERA_ZOOM_M } from './constants';
 import { edgeScrollDirection } from './edge-scroll';
@@ -45,6 +46,11 @@ export interface RtsCamera {
   setHome(x: number, z: number): void;
   /** Přesune cíl kamery na bod krajiny (minimapa). */
   moveTo(x: number, z: number): void;
+  /**
+   * Plynule přesune cíl kamery na bod za `durationS` (výběr z panelu – web-ui.md); výška
+   * a natočení zůstanou, posun hráčem přesun zastaví. Bez délky skočí v příštím snímku.
+   */
+  glideTo(x: number, z: number, durationS: number): void;
   /** Výchozí pohled na ves (R): domov, natočení k severu, výchozí přiblížení. */
   reset(): void;
   /**
@@ -136,6 +142,8 @@ export function createRtsCamera(
   let gestureRadius: number | null = null;
   /** Kurzor plátna, který kamera nastavila – vrátí se, jen když ho mezitím nikdo nezměnil. */
   let cursorSet: { value: string; previous: string } | null = null;
+  /** Rozjetý přesun pohledu na objekt z panelu (`glideTo`) a jak dlouho už jede (s); jinak null. */
+  let glide: { path: CameraGlide; elapsedS: number } | null = null;
 
   const setCursor = (value: string | null): void => {
     if (cursorSet && canvas.style.cursor === cursorSet.value) {
@@ -157,10 +165,16 @@ export function createRtsCamera(
     target.y = groundHeight(target.x, target.z);
   };
   const moveTo = (x: number, z: number): void => {
+    glide = null;
     camera.target.x = x;
     camera.target.z = z;
     clamp();
     // Babylon jinak dotáhne rozjetou setrvačnost posunu – pohled by po skoku ještě ujel.
+    camera.inertialPanningX = 0;
+    camera.inertialPanningY = 0;
+  };
+  const glideTo = (x: number, z: number, durationS: number): void => {
+    glide = { path: startGlide(camera.target, { x, z }, durationS), elapsedS: 0 };
     camera.inertialPanningX = 0;
     camera.inertialPanningY = 0;
   };
@@ -344,6 +358,24 @@ export function createRtsCamera(
       const edge = edgeScrollDirection(pointer, { width: innerWidth, height: innerHeight });
       move.addInPlace(right.scale(-edge.x)).addInPlace(forward.scale(-edge.y));
     }
+    // přesun pohledu na objekt z panelu – posun hráčem (klávesy, okraj, tah, prostřední tlačítko)
+    // ho zastaví
+    if (glide) {
+      const panned =
+        move.lengthSquared() > 0 ||
+        drag?.panning === true ||
+        camera.inertialPanningX !== 0 ||
+        camera.inertialPanningY !== 0;
+      if (panned) {
+        glide = null;
+      } else {
+        glide.elapsedS += dt;
+        const at = glidePoint(glide.path, glide.elapsedS);
+        camera.target.x = at.x;
+        camera.target.z = at.z;
+        if (at.done) glide = null;
+      }
+    }
     if (move.lengthSquared() > 0) {
       camera.target.addInPlace(move.normalize().scale(camera.radius * PAN_SPEED * dt));
     }
@@ -378,6 +410,7 @@ export function createRtsCamera(
       home.z = z;
     },
     moveTo,
+    glideTo,
     reset,
     leftPressPanned: () => lastPressPanned,
     dispose(): void {

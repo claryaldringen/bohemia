@@ -427,6 +427,26 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   z nich stane skupina, venku se přesměruje; u okraje mapy přes okraj) – Esc a klik jinam výběr
   ruší jako dřív.
 
+  **Výběr z panelu přesune pohled** (Martin 6. 12. 2026: „Když označím někoho nebo něco
+  tlačítkem v panelu, např. vojvodu nebo jednu z křižovatek cesty apod. chci aby se pohled
+  přesunul tak, abych měl ten objekt uprostřed. Teď na mapě mapě marně hledám jdoucího
+  vojvodu“): každé tlačítko, které v panelu vybírá objekt scény, jde přes `usePanelFocus`
+  (`village-game/use-panel-focus.ts` – `select` vybere a pošle `FocusRequest`): `onSelectTarget`
+  panelu výběru (`SelectionPanel` a `hud/selection/*` – obyvatelé, lidé skupiny, `TargetButton`
+  domu, ohrady, dílu pole, spřežení, vozu, oráče, konců cesty a křižovatek, úseků hradby, milíře…)
+  i odznak vojvody (`LordAwayBadge` – `selectFromPanel` v `useExpeditionOrders`). Scéna, která cíl
+  ukazuje (`useSceneFocus` – ves ve `VillageGame`, cizí mapa v `ForeignJourneyScene` jen lidé),
+  zavolá `focusTarget`: poloha z `targetFocusPoint` (`lib/scene/focus-point.ts` – člověk a skupina
+  tam, kde právě jsou: jezdec výjezdu `journeyManAt`, postava vsi `spotOf`, oráč a vozka u svého
+  spřežení či vozu; spřežení a vůz `draftPoint`; obydlí jeho střed; ostatní střed obrysu výběru
+  `targetOutline`) a kamera tam plynule dojede (`glideTo`, `camera-glide.ts` – `FOCUS_GLIDE_S`
+  0,4 s se zpomalením ke konci, výška a natočení beze změny, posun hráčem přesun zastaví, omezený
+  pohyb skočí hned). Pohyblivý cíl jen tam, kde je v okamžiku kliknutí – dál ho pohled nesleduje
+  (návrh Clauda). Postavu, která ve scéně ještě není, hledá scéna nejvýš `FOCUS_WAIT_MS`. Vojvoda
+  na cizí mapě: odznak přepne scénu na jeho mapu (journey.md – Scéna cizí mapy) a pohled na jeho
+  hlouček nastaví scéna při vzniku; požadavky z doby před vznikem scény se nepoužijí. Klik do
+  scény pohled nepřesouvá.
+
   **Lov** (hunting.md; plán 2026-11-22-hunting, Úloha 11): tlačítko lovu ve dvorci (`manor-hunt`,
   `ManorUpgrades`) volá `declareHunt`; zašedne s důvodem (`manor.huntDenied`, texty
   `HUNT_DENIED_TEXT`; `already` z `huntRunningIn` – lov ve výpravě vsi, nebo čekající záměr –,

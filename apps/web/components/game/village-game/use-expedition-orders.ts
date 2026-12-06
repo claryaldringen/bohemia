@@ -156,6 +156,7 @@ export function useExpeditionOrders({
   villageId,
   selection,
   setSelected,
+  selectFromPanel = setSelected,
   views,
   persons,
   scene,
@@ -171,6 +172,8 @@ export function useExpeditionOrders({
   villageId: string | null;
   selection: VillageTarget | null;
   setSelected: (target: VillageTarget | null) => void;
+  /** Výběr tlačítkem v panelu – vybere a přesune pohled (`usePanelFocus`); chybí – `setSelected`. */
+  selectFromPanel?: (target: VillageTarget | null) => void;
   /** Poslední pohledy na výpravy ze serveru (bez interpolace). */
   views: readonly ExpeditionView[];
   /** Lidé vsi scény (`ScenePerson.expedition` – důvod, proč někdo nesmí jít). */
@@ -517,7 +520,8 @@ export function useExpeditionOrders({
             name: lord.name,
             selected: lordSelected,
             onSelect: (): void => {
-              setSelected(peopleTarget(partyOf(lord.id, undefined) ?? [lord.id]));
+              // pohled na skupinu vojvody (web-ui.md – Výběr z panelu)
+              selectFromPanel(peopleTarget(partyOf(lord.id, undefined) ?? [lord.id]));
               // skupina vojvody na cizí mapě – scéna jde za ní
               const own = viewsRef.current.filter((v) => v.villageId === villageIdRef.current);
               const view = partyJourneyViewOf(own, [lord.id]);
@@ -525,7 +529,7 @@ export function useExpeditionOrders({
             },
           }
         : null,
-    [lord, lordBack, lordSelected, setSelected, partyOf],
+    [lord, lordBack, lordSelected, selectFromPanel, partyOf],
   );
   return {
     note,

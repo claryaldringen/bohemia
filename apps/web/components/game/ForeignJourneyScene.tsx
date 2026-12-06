@@ -25,6 +25,7 @@ import { PatrolSection } from './hud/selection/patrol';
 import { Tooltip } from './hud/Tooltip';
 import { journeySceneHook } from './village-game/use-journey-scene';
 import type { ExpeditionOrders } from './village-game/use-expedition-orders';
+import { useSceneFocus, type FocusRequest } from './village-game/use-panel-focus';
 
 // Cizí mapa za vojvodou (lord-control.md – Co vojvoda vidí, Co hráč vidí, Ve scéně; journey.md –
 // Scéna cizí mapy): krajina z `GET /api/journey?map=x,y` (404 = zpět na ves), jezdci vlastního
@@ -57,6 +58,7 @@ export function ForeignJourneyScene({
   clock,
   orders,
   known,
+  focus = null,
 }: {
   cell: GridCell;
   /** Poslední pohled na výjezd ze serveru (bez interpolace – muže posouvá scéna). */
@@ -71,6 +73,8 @@ export function ForeignJourneyScene({
   orders: ExpeditionOrders | null;
   /** Známý režim: mapa, jak ji zná rod; `onBack` vrátí ves. */
   known?: { onBack: () => void };
+  /** Výběr z panelu (odznak vojvody) – pohled jde na vybrané lidi (web-ui.md – Výběr z panelu). */
+  focus?: FocusRequest | null;
 }): ReactElement {
   const at = `${cell.x},${cell.y}`;
   const [landscape, setLandscape] = useState<LandscapeTransfer | null>(null);
@@ -168,6 +172,8 @@ export function ForeignJourneyScene({
     scene.setVillage(village);
   }, [scene, decoded, seen, seenKey, axes]);
 
+  // výběr z panelu na této mapě – pohled na vybrané lidi (stavby tu patří cizí vsi)
+  useSceneFocus(scene, focus, 'people');
   // poprvé pohled na skupinu (R se k ní vrací)
   const focused = useRef(false);
   useEffect(() => {

@@ -546,6 +546,15 @@ export class ArmyRenderer {
     return this.ringAt;
   }
 
+  /**
+   * Kde je teď muž vlastního výjezdu (osoba `personId` vsi `villageId`, chybí – ves scény) – pohled
+   * na výběr z panelu (web-ui.md); není-li ve scéně, null.
+   */
+  journeyManAt(personId: number, villageId?: string): { x: number; z: number } | null {
+    const pose = selectedRider(this.riders, personId, villageId);
+    return pose ? { x: pose.x, z: pose.z } : null;
+  }
+
   /** Fáze vlastního výjezdu ve scéně (odjíždí, jede, přijíždí); žádný – null. */
   journeyPhase(): ExpeditionScenePhase | null {
     return this.leave.ownPhase();

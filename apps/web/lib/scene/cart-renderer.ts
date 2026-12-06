@@ -160,6 +160,13 @@ export class CartRenderer {
     return hit ? { ...hit, cart: carts[hit.index]!.id } : null;
   }
 
+  /** Kde je teď vůz (id) – korba; pohled na výběr z panelu. Vůz za krajem mapy či nenakreslený null. */
+  pointOf(cart: number): { x: number; z: number } | null {
+    const index = this.count > 0 ? this.plans.findIndex((p) => p.id === cart) : -1;
+    const pose = index >= 0 ? this.poses[index] : undefined;
+    return pose && !pose.hidden ? { x: pose.body.x, z: pose.body.z } : null;
+  }
+
   /**
    * Vybere vůz (id) – celý (kroužek kolem volů a vozu), nebo vozku (kroužek pod ním); null výběr
    * zruší. Kroužek pak sleduje pohyb, stav hlásí `onSelected`.

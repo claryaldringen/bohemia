@@ -702,6 +702,11 @@ export class VillageRenderer {
       : null;
   }
 
+  /** Kde je teď spřežení nebo vůz (pohled na výběr z panelu – web-ui.md); není-li ve scéně, null. */
+  draftPoint(draft: DraftSelection): { x: number; z: number } | null {
+    return draft.kind === 'team' ? this.teams.pointOf(draft.team) : this.carts.pointOf(draft.cart);
+  }
+
   /**
    * Vybere spřežení nebo vůz (celé, nebo člověka u nich) – kroužek sleduje pohyb, co dělá hlásí
    * `onDraftState`; null výběr zruší.
