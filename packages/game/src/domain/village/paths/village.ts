@@ -995,12 +995,21 @@ export function walkKeyOf(state: VillageState, day: number): string {
 }
 
 /**
- * Sítě chůze v paměti podle krajiny (jedna ves na krajinu – jako `lastNetworks`): otisk mapy,
- * povodeň a den, vrstva překážek. Jen zrychlení – síť je funkce stavu a dne.
+ * Sítě chůze v paměti podle stavu vsi (objektu – v dopočtu `advanceVillage` týž po celý kousek):
+ * otisk mapy, povodeň a den, krajina a vrstva překážek. Jen zrychlení – síť je funkce stavu a dne.
+ * Otisk mapy nenese všechno, z čeho síť vzniká (opuštěné kusy cest, stadia dílů, pařezy jen
+ * počtem), proto paměť není po krajinách: dvě vsi v jedné krajině (testy trhu a karavan) se
+ * stejným otiskem by v týž den dostaly síť té, která se počítala dřív – dopočet po dnech střídavě
+ * by dal jiný stav než po kouscích (plán cest ke stavbám, Úloha 13 – oprava).
  */
 const walkNets = new WeakMap<
-  Landscape,
-  { key: string; obstacles: ObstacleLayer | null; net: VillageWalkNet | null }
+  VillageState,
+  {
+    key: string;
+    landscape: Landscape;
+    obstacles: ObstacleLayer | null;
+    net: VillageWalkNet | null;
+  }
 >();
 
 /**
@@ -1008,7 +1017,7 @@ const walkNets = new WeakMap<
  * (`villageWalkGrid`), mapa posledních kusů, graf os živých cest a chůze po síti od dveří obydlí
  * a rozestavěných obydlí (`walkNetOf` – dům bez cesty posledním kusem k síti, Otázka 8 plánu). Za
  * povodně (`closed`) brody zavřené – v mřížce, na osách cest i v chůzi rovně (Rozhodnutí plánu
- * mostů 18). V paměti podle otisku mapy (`walkKeyOf`), povodně a dne. Bez obydlí null.
+ * mostů 18). V paměti podle vsi, otisku mapy (`walkKeyOf`), povodně a dne. Bez obydlí null.
  */
 export function villageWalkNet(
   state: VillageState,
@@ -1019,10 +1028,17 @@ export function villageWalkNet(
   village?: PathVillage,
 ): VillageWalkNet | null {
   const key = `${walkKeyOf(state, day)}|${closed ? 1 : 0}|${day}`;
-  const known = walkNets.get(landscape);
-  if (known && known.key === key && known.obstacles === obstacles) return known.net;
+  const known = walkNets.get(state);
+  if (
+    known &&
+    known.key === key &&
+    known.landscape === landscape &&
+    known.obstacles === obstacles
+  ) {
+    return known.net;
+  }
   const net = computeWalkNet(state, day, landscape, obstacles, closed, village);
-  walkNets.set(landscape, { key, obstacles, net });
+  walkNets.set(state, { key, landscape, obstacles, net });
   return net;
 }
 
@@ -1120,9 +1136,10 @@ function stableTrips(
 }
 
 /**
- * Mřížka chodců pro převážení návštěv po krajinách (jedna ves na krajinu – jako `walkNets`): otisk
- * mapy chůze a vrstva překážek. Váhy berou z mřížky jen průchodnost (brána domácnosti, buňky cíle),
- * a ta se mění jen s mapou – jen zrychlení, s novou mřížkou vyjde totéž (jako dřív převážení tras).
+ * Mřížka chodců pro převážení návštěv po krajinách: otisk mapy chůze a vrstva překážek. Váhy berou
+ * z mřížky jen průchodnost (brána domácnosti, buňky cíle), a ta se mění jen s mapou – jen
+ * zrychlení, s novou mřížkou vyjde totéž (jako dřív převážení tras), i s mřížkou jiné vsi téže
+ * krajiny se stejným otiskem (na rozdíl od sítě chůze – `walkNets`).
  */
 const visitGrids = new WeakMap<
   Landscape,

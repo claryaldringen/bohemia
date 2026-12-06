@@ -1475,7 +1475,12 @@ a posledních kusů, ne z tras domácností (ty se do Úlohy 13 hledají dál �
   z buněk do `ENTRANCE_REACH_M` od dveří (`lastLegOf`) a jeho cena se přičte k začátku chůze
   (`WalkStart.costM` v `networkFrom` i v chůzi po ose v témž úseku – `walkAt`); dveře u konce své
   cesty mají kus 0. **Ves bez cesty:** mapa posledních kusů ke dveřím – od dveří rovnou k cíli.
-  Paměť podle krajiny: otisk `walkKeyOf`, povodeň a den (`walkNets` – jedna síť).
+  Paměť podle stavu vsi (objektu – v dopočtu týž po celý kousek): otisk `walkKeyOf`, povodeň, den,
+  krajina a vrstva překážek (`walkNets` – jedna síť na ves). Ne po krajinách: otisk nenese
+  všechno, z čeho síť vzniká (opuštěné kusy cest, stadia dílů, pařezy jen počtem), a dvě vsi
+  v jedné krajině (testy trhu a karavan) se stejným otiskem by v týž den dostaly síť té, která se
+  počítala dřív – dopočet po dnech střídavě dával jiný stav než po kouscích (do 6. 12. 2026;
+  test `dvě vsi v téže krajině…` v `network-walk-village.test.ts`).
 - **Díl pole, čtverec sadu a vinice** (`measureWalkDistances`): celek (pole, sad, vinice) jako
   jeden cíl – buňky `squareCellsOf` (uvnitř i na hraně), `unitWalk` = `walkAt(fromDoors, napojení)`
   - poslední kus k vstupní buňce; díl = to + `groundWalkLength` od středu vstupní buňky ke středu
@@ -1642,10 +1647,9 @@ dosah a návštěvy staveb.
   Obsazenost (`routePlacesKey`) a 1. den v měsíci návštěvy jen převáží (skupiny nad mřížkou z paměti
   nebo novou – týž výsledek). Sčet cest (`settleVillageRoads`) je přičítá × dny (`accrueVisits`).
 - **Provoz cest pěších** (`Road.traffic` – roční kontrola 1. 11., `updateRoads`): bez uložených tras
-  se provoz z provozního pole nedá číst – rok bez provozu pěších (0), správce tak vylepšuje cesty jen
-  podle jízd vozů. **Zatím nezapojený** provoz ze sítě (návrh Clauda – hotový a otestovaný, ale
-  dopočet po kouscích s ním dával jiný stav – `caravans-years`, `market-merchants-years`, příčina
-  neznámá; plán, Úloha 13 – Zbývá): stálé cesty
+  se provoz z provozního pole nedá číst – provoz ze sítě (návrh Clauda; do 6. 12. 2026 nezapojený,
+  dopočet po kouscích s ním dával jiný stav – příčina byla paměť sítě chůze po krajinách, viz Síť
+  chůze vsi): stálé cesty
   domácností s pochůzkami (voda k místu pro vodu, dřevo k lesnímu místu; bez místa k nejbližší
   vodě či okraji lesa) po síti (`villageRoadTraffic` → `networkRoadTraffic`): Dijkstra po grafu os
   od napojení cíle s předchůdci, každá domácnost od napojení dveří po předchůdcích; provoz cesty =

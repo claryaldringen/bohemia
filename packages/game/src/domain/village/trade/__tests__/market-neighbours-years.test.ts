@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toolNeedKg } from '../../crafts/iron';
-import { craftCoverage } from '../../crafts/crafts';
+import { NO_STOCKS, craftCoverage } from '../../crafts/crafts';
 import { goldenWorld, YEAR } from '../../core/__tests__/village-golden-fixture';
 import type { VillageEvent } from '../../core/inbox';
 import { advanceVillage } from '../../core/simulate';
@@ -123,7 +123,8 @@ describe('dvě vsi na sousedních mapách po tři roky (markets.md – Co se ov�
     // kovář bez uhlí nekuje (milíř ve zlaté vsi není) – uhlí na tři roky
     // kovář zlaté vsi tři roky vyrobí málo železa – nástroje nad potřebu má R ve vybavení předem
     r0.toolEquipmentKg = toolNeedKg(r0, start) + 400;
-    r0.crafts = { ...r0.crafts!, charcoalKg: 6_000 };
+    // zlatá ves zásoby řemesel mít nemusí (chybí = 0) – bez `potteryKg` by hrnčíř Rovné nic nenabídl
+    r0.crafts = { ...(r0.crafts ?? NO_STOCKS), charcoalKg: 6_000 };
     const s0 = structuredClone(world.start);
     s0.seed += 1;
     const crafts = ['smith', 'potter', 'carpenter'] as const;

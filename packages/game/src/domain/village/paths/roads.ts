@@ -1,5 +1,5 @@
 // Pevné cesty (docs/design/roads.md – Dvě vrstvy cest, Stromy u pevných cest). Simulace vsi
-// sčítá práci dne po místech a jednou za rok (1. 11.) spočítá kontrolu cest (provoz tras,
+// sčítá práci dne po místech a jednou za rok (1. 11.) spočítá kontrolu cest (provoz pěších,
 // převzetí vozy, stromy; síť pěšin se nepočítá). Cesta vzniká jen se stavbou (`site-roads.ts` –
 // building-paths.md, Pravidlo 1), z chůze ne (Pravidlo 2); měsíční kontrola (`roadsMonth`) sečte
 // stav cest z držení a ukončí zarostlé kusy a kusy pod stavbou (Pravidlo 3). U cesty se při vzniku
@@ -45,7 +45,7 @@ import { inBuilding } from './network-grid';
 import { villageBuildings } from './network-search';
 import { type PathVillage } from './network-types';
 import { villageEntrances } from './building-entrances';
-import { pathVillageOf, settleVillageRoads, villageBlockedAt } from './village';
+import { pathVillageOf, settleVillageRoads, villageBlockedAt, villageRoadTraffic } from './village';
 import { villageCemeteries } from '../buildings/cemetery';
 import { visitKey } from '../buildings/abandonment';
 
@@ -377,13 +377,13 @@ export function updateRoads(
   const events: ChronicleEvent[] = [];
   const blocked = plantingBlocker(state, landscape);
   if (terrain) {
-    // provoz pěších: trasy domácností se neukládají (building-paths.md – pravidlo 7) – rok bez
-    // provozu pěších; provoz ze sítě (`villageRoadTraffic`) zatím zapojený není – dopočet po
-    // kouscích s ním dával jiný stav (plán cest ke stavbám, Úloha 13 – Zbývá)
+    // provoz pěších ze sítě chůze (`villageRoadTraffic` – trasy domácností se neukládají,
+    // building-paths.md – pravidlo 7; plán cest ke stavbám, Úloha 13)
+    const walked = villageRoadTraffic(state, day, landscape, obstacles);
     // jízdy vozů za rok (wagons.md – Vyjeté cesty) – ves bez vozů nic
     const cart = annualCartNetwork(state, day, landscape, obstacles, changes, terrain);
     for (const road of roads.roads) {
-      road.traffic = [...road.traffic, 0].slice(-ROADS.overgrowYears);
+      road.traffic = [...road.traffic, walked.get(road.id) ?? 0].slice(-ROADS.overgrowYears);
       if (cart || road.cartTraffic) {
         road.cartTraffic = [
           ...(road.cartTraffic ?? []),

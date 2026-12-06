@@ -185,7 +185,11 @@ import { advanceChunked, goldenWorld, stateFingerprint, YEAR } from './village-g
 // návštěvy ze sítě vyšly bit po bitu stejně; provoz pěších (`Road.traffic`) bez tras 0 – správce
 // vylepšuje cesty jen podle vozů (zlatá ves: 2210 upravená cesta 10 nevznikne). S nulovým provozem
 // pěších i v HEAD je zlatá ves 23 let stejná až na otisky (`routes-v16`); dřív 9c078d276732ae28
-const EXPECTED_YEAR_1 = 'cbb1186b8d5edede';
+// 6. 12. 2026 – provoz pěších ze sítě cest zapojený (`villageRoadTraffic` v roční kontrole cest;
+// plán cest ke stavbám, Úloha 13 – oprava): správce zase vylepšuje cesty i podle chůze – po 20
+// letech 23 upravených cest ze 47 (s nulovým provozem pěších 0, s provozem z tras před Úlohou 13
+// 26 ze 47); dřív cbb1186b8d5edede
+const EXPECTED_YEAR_1 = '49caeedd9830acc8';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 82b12dd84c08dd63 (vyšlapaná cesta přes plochu
 // staveb nevznikne a napojení ji obejde – jiné cesty a id; roky chůze nejvýš doba vyšlapání)
 // 18. 11. 2026 – D95 výmlat (Martin: „A, C, E“ – výmlat podle kg snopů, rod v zimě dorovná tempo
@@ -194,7 +198,7 @@ const EXPECTED_YEAR_1 = 'cbb1186b8d5edede';
 describe('zlatý otisk vsi', () => {
   const world = goldenWorld();
 
-  it('po 20 letech má ves pole, stáda, zásoby řemesel i rod (základ otisku není prázdný)', () => {
+  it('po 20 letech má ves pole, stáda i rod (základ otisku není prázdný)', () => {
     const s = world.start;
     // 18. 11. 2026 – strava po vrstvách, úloha 2: maso, ryby a mléko bez stropů – ves potřebuje
     // méně obilí a správce založil 4 pole; dřív aspoň 5
@@ -211,7 +215,9 @@ describe('zlatý otisk vsi', () => {
     const fieldHa = s.parts.reduce((sum, p) => sum + p.areaM2, 0) / 10_000;
     expect(fieldHa).toBeGreaterThanOrEqual(21);
     expect(s.livestock?.herds).toBeDefined();
-    expect(s.crafts).toBeDefined();
+    // 6. 12. 2026 – provoz pěších ze sítě cest (plán cest ke stavbám, Úloha 13 – oprava): ves
+    // řemeslníka nemá a zásoby řemesel byly i dřív nulové (`{ charcoalKg: 0, potteryKg: 0,
+    // ironBarsKg: 0 }`), teď chybí (= 0) – kontrola `crafts` pryč
     expect(s.people.length).toBeGreaterThanOrEqual(10);
     expect(s.dynasty).toBeDefined();
   });

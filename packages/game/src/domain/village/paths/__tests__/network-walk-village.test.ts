@@ -9,7 +9,13 @@ import { lastLegOf } from '../last-legs';
 import { walkAt } from '../network-walk';
 import { emptyRoads } from '../roads-form';
 import { placesDay } from '../village-places';
-import { pathVillageOf, refreshWalkDistances, villageWalkNet, walkDistancesTo } from '../village';
+import {
+  pathVillageOf,
+  refreshWalkDistances,
+  villageWalkNet,
+  walkDistancesTo,
+  walkKeyOf,
+} from '../village';
 import { groundWalkLength } from '../walking';
 import { doorsTo } from '../walk-net';
 import type { Road, RoadPoint, TileCell, VillageState } from '../../types';
@@ -244,6 +250,52 @@ describe('vzdálenosti práce po síti cest (Úloha 11)', () => {
     expect(whole.parts.some((p) => p.walkDistanceM !== undefined)).toBe(true);
     expect(whole.dwellings.some((d) => d.waterWalkM !== undefined)).toBe(true);
   }, 60_000);
+
+  it('dvě vsi v téže krajině se stejným otiskem mapy – každá chodí po své síti', () => {
+    // otisk mapy opuštění cesty nenese – sousední ves (dvě vsi v jedné krajině jako v testech trhu
+    // a karavan) by jinak dostala síť té, která se počítala před ní, a dopočet vcelku a po kouscích
+    // by se lišil
+    // místa rozdělí kmen u cesty k vodě – západní půlka (id 1) opuštěná
+    const a = withRoads(trunk());
+    const b = json(a);
+    b.roads!.roads.find((r) => r.id === 1)!.abandoned = true;
+    expect(walkKeyOf(b, START)).toBe(walkKeyOf(a, START));
+    const at = [{ x: -75, z: 52.5 }];
+    const alone = walkDistancesTo(b, START, LANDSCAPE, LAYER, at);
+    const other = walkDistancesTo(a, START, LANDSCAPE, LAYER, at);
+    expect(other).not.toEqual(alone);
+    expect(walkDistancesTo(b, START, LANDSCAPE, LAYER, at)).toEqual(alone);
+    expect(walkDistancesTo(a, START, LANDSCAPE, LAYER, at)).toEqual(other);
+  });
+
+  it('dvě vsi v téže krajině po dnech střídavě = každá po kouscích, i s provozem pěších 1. 11.', () => {
+    // jako testy trhu a karavan (dvě vsi jedné krajiny po dnech, pak každá zvlášť po kouscích):
+    // vedlejší ves má týž otisk mapy, ale kmen opuštěný – chodí jinudy
+    const { state: a0 } = withField(withRoads(trunk()), FAR);
+    const b0 = json(a0);
+    b0.seed += 1;
+    b0.roads!.roads.find((r) => r.id === 1)!.abandoned = true;
+    const end = Y1 + 5;
+    let a = json(a0);
+    let b = json(b0);
+    for (let day = START + 1; day <= end; day++) {
+      a = advanceVillage(a, day, LAYER, LANDSCAPE);
+      b = advanceVillage(b, day, LAYER, LANDSCAPE);
+    }
+    const chunked = (start: VillageState): VillageState => {
+      let s = json(start);
+      while (s.lastDay < end) {
+        s = json(advanceVillage(s, Math.min(end, s.lastDay + 7), LAYER, LANDSCAPE));
+      }
+      return s;
+    };
+    expect(chunked(b0)).toEqual(json(b));
+    expect(chunked(a0)).toEqual(json(a));
+    // provoz pěších z roční kontroly 1. 11.
+    for (const s of [a, b]) {
+      expect(s.roads!.roads.some((r) => (r.traffic.at(-1) ?? 0) > 0)).toBe(true);
+    }
+  }, 120_000);
 });
 
 describe('cíl, kam mřížka chodců nedojde (oprava Úlohy 11)', () => {
