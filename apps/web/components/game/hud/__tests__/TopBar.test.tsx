@@ -25,8 +25,12 @@ import {
 const NO_PARTS: VillageView['diet']['parts'] = {
   grain: 0,
   legumes: 0,
-  meat: 0,
-  dairy: 0,
+  freshMeat: 0,
+  smokedMeat: 0,
+  fish: 0,
+  game: 0,
+  milk: 0,
+  cheese: 0,
   eggs: 0,
   fruit: 0,
   honey: 0,
@@ -35,7 +39,16 @@ const NO_PARTS: VillageView['diet']['parts'] = {
 
 const diet = (energy: number): VillageView['diet'] => ({
   energy,
-  parts: { ...NO_PARTS, grain: 0.5, legumes: 0.08, meat: 0.17, dairy: 0.1, eggs: 0.04 },
+  parts: {
+    ...NO_PARTS,
+    grain: 0.5,
+    legumes: 0.08,
+    smokedMeat: 0.1,
+    fish: 0.07,
+    milk: 0.06,
+    cheese: 0.04,
+    eggs: 0.04,
+  },
 });
 
 describe('satiationState – barva ikony podle energie, ne nasycení', () => {
@@ -55,42 +68,69 @@ describe('satiationState – barva ikony podle energie, ne nasycení', () => {
 });
 
 // Martin 6. 12. 2026: „z nasycení vynech energii a bílkoviny. Porcenta dej na panel hned vedle té
-// mističky … Po rozkliknutí chci vidět, kolik z těch procent tvoří jednotlivé složky stravy“
+// mističky … Po rozkliknutí chci vidět, kolik z těch procent tvoří jednotlivé složky stravy“ a „co
+// luštěniny, ryby, zvěřina, ovoce, med, čerstvé maso atd.?“ – každá potravina svůj řádek
 describe('satiationRows – rozpis nasycení po složkách stravy', () => {
-  it('řádky v pořadí obilí, luštěniny, maso, mléko a sýr, vejce, ovoce, med, víno – nulové vynechá', () => {
+  it('řádky v pořadí obilí, luštěniny, čerstvé a uzené maso, ryby, zvěřina, mléko, sýr, vejce, ovoce, med, víno – nulové vynechá', () => {
     const rows = satiationRows({ satiation: 0.89, diet: diet(1) });
     expect(rows.map((r) => [r.key, r.icon, r.amount])).toEqual([
       ['grain', 'food', 50],
       ['legumes', 'legumes', 8],
-      ['meat', 'meat', 17],
-      ['dairy', 'cheese', 10],
+      ['smokedMeat', 'meat', 10],
+      ['fish', 'fish', 7],
+      ['milk', 'cow', 6],
+      ['cheese', 'cheese', 4],
       ['eggs', 'eggs', 4],
     ]);
     const all = satiationRows({
       satiation: 1,
       diet: {
         parts: {
-          grain: 0.3,
+          grain: 0.2,
           legumes: 0.1,
-          meat: 0.2,
-          dairy: 0.1,
+          freshMeat: 0.05,
+          smokedMeat: 0.05,
+          fish: 0.05,
+          game: 0.05,
+          milk: 0.05,
+          cheese: 0.05,
           eggs: 0.1,
           fruit: 0.1,
-          honey: 0.05,
-          wine: 0.05,
+          honey: 0.1,
+          wine: 0.1,
         },
       },
     });
     expect(all.map((r) => r.key)).toEqual([
       'grain',
       'legumes',
-      'meat',
-      'dairy',
+      'freshMeat',
+      'smokedMeat',
+      'fish',
+      'game',
+      'milk',
+      'cheese',
       'eggs',
       'fruit',
       'honey',
       'wine',
     ]);
+    expect(all.map((r) => r.name)).toEqual([
+      'Obilí',
+      'Luštěniny',
+      'Čerstvé maso',
+      'Uzené maso',
+      'Ryby',
+      'Zvěřina',
+      'Mléko',
+      'Sýr',
+      'Vejce',
+      'Ovoce',
+      'Med',
+      'Víno',
+    ]);
+    expect(all.find((r) => r.key === 'freshMeat')?.icon).toBe('pig');
+    expect(all.find((r) => r.key === 'game')?.icon).toBe('deer');
     expect(all.find((r) => r.key === 'honey')?.icon).toBe('honey');
     expect(all.find((r) => r.key === 'wine')?.icon).toBe('wine');
   });
@@ -107,13 +147,13 @@ describe('satiationRows – rozpis nasycení po složkách stravy', () => {
     const third = 0.93 / 3;
     const rows = satiationRows({
       satiation: 0.93,
-      diet: { parts: { ...NO_PARTS, grain: third, meat: third, dairy: third } },
+      diet: { parts: { ...NO_PARTS, grain: third, smokedMeat: third, cheese: third } },
     });
     expect(rows.map((r) => r.amount)).toEqual([31, 31, 31]);
     const uneven = satiationRows({
       satiation: 0.9,
       diet: {
-        parts: { ...NO_PARTS, grain: 0.586, meat: 0.157, dairy: 0.157 },
+        parts: { ...NO_PARTS, grain: 0.586, fish: 0.157, milk: 0.157 },
       },
     });
     expect(uneven.reduce((total, r) => total + r.amount, 0)).toBe(90);

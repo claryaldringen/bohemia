@@ -118,10 +118,19 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   med).
   **Bílkoviny** (Martin 18. 10. 2026): 1,6 g na kg tělesné váhy (`PROTEIN`, `proteinNeedPerDay`
   – 20 / 60 / 58 kg), nasycení = energie × kvalita (`dietQuality` = 0,6 + 0,34 × bílkoviny +
-  0,06 × ovoce; jen obilí ≈ 80 %). Rozpis nasycení po složkách stravy pro lištu
-  `satiationParts(diet, eaten)` (`SatiationParts` – 0,60 × podíl na energii + 0,34 × E × podíl na
-  bílkovinách + 0,06 × E × ovoce, oříznutí poměrně, součet = nasycení) – `VillageSummary.satiationParts`
-  ze snědeného příštího dne (`nextDayDiet`), stav vsi ho nenese. **Mléko a sýr** (`dairy.ts`): dojí se samice, které letos rodily
+  0,06 × ovoce; jen obilí ≈ 80 %). Rozpis nasycení po potravinách pro lištu
+  `satiationParts(diet, eaten, meat)` (`SatiationParts` – 0,60 × podíl na energii + 0,34 × E × podíl na
+  bílkovinách + 0,06 × E × ovoce, oříznutí poměrně, součet = nasycení; maso po původu `EatenMeat`
+  podle kg, mléko a sýr zvlášť) – `VillageSummary.satiationParts` ze snědeného příštího dne
+  (`nextDayDiet`, uzené do jídla `villageSmokedMeal`), stav vsi ho nenese. **Původ masa**
+  (`meat-origin.ts`, `meat-stocks.ts`; diet.md – Co hráč vidí, Martin 6. 12. 2026): ryby a zvěřina
+  v čerstvém mase dne (`VillageState.freshMeatOrigin` – `smallGameDay`: ryby, oka zvěřina) a v ostatním
+  uzeném (`VillageState.meatOrigin` – lov `takeQuarry`, hlídky polí; `addMeatOrigin`), jen evidence –
+  jídlo ji nečte. Jídlo dne (`simulate-food.ts`) přepočte `mealMeatOrigin`: snědené čerstvé poměrně,
+  nesnědené se vyudí i s původem, ostatní uzené ubude jídlem i denní ztrátou poměrně (`setMeatOrigin`,
+  bez ryb a zvěřiny klíč zmizí); ubrané maso (`takeVillageMeatKg`) poměrně, 1. 9. (`spoilMeat`) celé.
+  Chybí = vše maso z porážky (bez převodu). Odchod se zásobami a dvorec nového vojvody nesou maso bez
+  původu. **Mléko a sýr** (`dairy.ts`): dojí se samice, které letos rodily
   (`dairyDams` – Porážka v zimě) v době dojení (`dailyMilk`, `DAIRY`), nevypité mléko → sýr (`cheeseFromMilk`,
   `VillageState.cheeseKg`, ztráta 15 %/rok). **Práce se zvířaty** (`animalCareNeed`,
   `ANIMAL_CARE`) jde **bokem** (Martin 19. 10. 2026 – dojení a péče ženy, pasení výrostci;

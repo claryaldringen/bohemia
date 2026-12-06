@@ -397,7 +397,7 @@ export function FieldCapacityTooltip({ view }: { view: VillageView }): ReactElem
   );
 }
 
-/** Složky stravy v rozpisu nasycení – pořadí řádků, ikona a název (diet.md – Co hráč vidí). */
+/** Potraviny v rozpisu nasycení – pořadí řádků, ikona a název (diet.md – Co hráč vidí). */
 const SATIATION_SOURCES: readonly {
   key: keyof VillageView['diet']['parts'];
   icon: string;
@@ -405,8 +405,13 @@ const SATIATION_SOURCES: readonly {
 }[] = [
   { key: 'grain', icon: 'food', name: 'Obilí' },
   { key: 'legumes', icon: 'legumes', name: 'Luštěniny' },
-  { key: 'meat', icon: 'meat', name: 'Maso' },
-  { key: 'dairy', icon: 'cheese', name: 'Mléko a sýr' },
+  // ikony čerstvého masa, zvěřiny a mléka zatím nejbližší existující (prase, jelen, kráva)
+  { key: 'freshMeat', icon: 'pig', name: 'Čerstvé maso' },
+  { key: 'smokedMeat', icon: 'meat', name: 'Uzené maso' },
+  { key: 'fish', icon: 'fish', name: 'Ryby' },
+  { key: 'game', icon: 'deer', name: 'Zvěřina' },
+  { key: 'milk', icon: 'cow', name: 'Mléko' },
+  { key: 'cheese', icon: 'cheese', name: 'Sýr' },
   { key: 'eggs', icon: 'eggs', name: 'Vejce' },
   { key: 'fruit', icon: 'apples', name: 'Ovoce' },
   { key: 'honey', icon: 'honey', name: 'Med' },
@@ -428,10 +433,10 @@ function formatPoints(points: number): string {
 }
 
 /**
- * Rozpis nasycení po složkách stravy (Martin 6. 12. 2026; diet.md – Co hráč vidí): kolik
- * procentních bodů nasycení tvoří která složka (`view.diet.parts` – `satiationParts` jádra). Body
- * se zaokrouhlí největšími zbytky, aby součet řádků byl číslo u mističky; složka, která nedá ani
- * bod (nejedla se), se nevypíše.
+ * Rozpis nasycení po potravinách (Martin 6. 12. 2026; diet.md – Co hráč vidí): kolik procentních
+ * bodů nasycení tvoří která potravina (`view.diet.parts` – `satiationParts` jádra; maso po původu,
+ * mléko a sýr zvlášť). Body se zaokrouhlí největšími zbytky, aby součet řádků byl číslo u mističky;
+ * potravina, která nedá ani bod (nejedla se), se nevypíše.
  */
 export function satiationRows(view: SatiationViewInput): StockRow[] {
   const target = satiationPoints(view.satiation);
@@ -464,7 +469,7 @@ export function satiationRows(view: SatiationViewInput): StockRow[] {
 /**
  * Mistička nasycení v liště (Martin 6. 12. 2026: „z nasycení vynech energii a bílkoviny. Porcenta
  * dej na panel hned vedle té mističky“): procenta vedle ikony, barva ikony podle energie
- * (`satiationState`), popisek jen „Nasycení“, klik otevře rozpis po složkách (`satiationRows`).
+ * (`satiationState`), popisek jen „Nasycení“, klik otevře rozpis po potravinách (`satiationRows`).
  */
 export function SatiationBreakdown({
   view,

@@ -34,11 +34,17 @@ const NONE: Eaten = {
   honeyKg: 0,
 };
 
+/** Bílkoviny snědeného (kg) – mléko podle druhu, sýr, maso, obilí, vejce, luštěniny. */
+const proteinKg = (eaten: Eaten): number =>
+  eaten.grainKg * PROTEIN.perKg.grain +
+  eaten.meatKg * PROTEIN.perKg.meat +
+  eaten.cheeseKg * PROTEIN.perKg.cheese +
+  eaten.eggsKg * PROTEIN.perKg.eggs +
+  eaten.legumesKg * PROTEIN.perKg.legumes +
+  eaten.milkProteinKg;
+
 const sum = (parts: SatiationParts): number =>
   Object.values(parts).reduce((total, part) => total + part, 0);
-
-const partsOf = (eaten: Eaten, proteinNeed = PROTEIN_NEED): SatiationParts =>
-  satiationParts(dietOf(NEED, proteinNeed, eaten), eaten);
 
 describe('satiationParts – kolik nasycení tvoří která složka stravy', () => {
   it('jen obilí: celé nasycení (≈ 80 %) je obilí, ostatní složky nula', () => {
@@ -51,8 +57,12 @@ describe('satiationParts – kolik nasycení tvoří která složka stravy', () 
     expect({ ...parts, grain: 0 }).toEqual({
       grain: 0,
       legumes: 0,
-      meat: 0,
-      dairy: 0,
+      freshMeat: 0,
+      smokedMeat: 0,
+      fish: 0,
+      game: 0,
+      milk: 0,
+      cheese: 0,
       eggs: 0,
       fruit: 0,
       honey: 0,
@@ -65,11 +75,11 @@ describe('satiationParts – kolik nasycení tvoří která složka stravy', () 
     const eaten = { ...NONE, grainKg: NEED - meatEnergy(meatKg), meatKg };
     const diet = dietOf(NEED, PROTEIN_NEED, eaten);
     const parts = satiationParts(diet, eaten);
-    expect(parts.meat / diet.shares.meat).toBeGreaterThan(parts.grain / diet.shares.grain);
+    expect(parts.smokedMeat / diet.shares.meat).toBeGreaterThan(parts.grain / diet.shares.grain);
     expect(sum(parts)).toBeCloseTo(diet.satiation, 12);
   });
 
-  it('pestrá strava: součet dílů = nasycení, čerstvé maso je v mase, mléko a sýr jeden díl', () => {
+  it('pestrá strava: součet dílů = nasycení, každá potravina svůj díl (maso po původu, mléko a sýr zvlášť)', () => {
     const eaten: Eaten = {
       grainKg: 6,
       meatKg: 1.2,
@@ -85,7 +95,9 @@ describe('satiationParts – kolik nasycení tvoří která složka stravy', () 
       wineL: 0.3,
     };
     const diet = dietOf(NEED, PROTEIN_NEED, eaten);
-    const parts = partsOf(eaten);
+    // 1,2 kg masa: 0,4 čerstvé (z toho 0,1 ryby), uzené 0,5 a z něj 0,2 zvěřina
+    const meat = { freshKg: 0.3, smokedKg: 0.3, fishKg: 0.1 + 0.2, gameKg: 0.3 };
+    const parts = satiationParts(diet, eaten, meat);
     expect(sum(parts)).toBeCloseTo(diet.satiation, 12);
     for (const key of Object.keys(parts) as (keyof SatiationParts)[]) {
       expect(parts[key]).toBeGreaterThan(0);
@@ -94,15 +106,28 @@ describe('satiationParts – kolik nasycení tvoří která složka stravy', () 
     expect(diet.energy).toBeLessThan(1);
     expect(parts.honey).toBeCloseTo(DIET.quality.base * (diet.shares.honey ?? 0), 12);
     expect(parts.wine).toBeCloseTo(DIET.quality.base * (diet.shares.wine ?? 0), 12);
-    // mléko a sýr: energie obou a bílkoviny obou (mléko podle druhu, sýr DAIRY.cheeseProtein)
-    const proteinCoverage = (kg: number): number => kg / PROTEIN_NEED;
-    expect(parts.dairy).toBeCloseTo(
-      DIET.quality.base * diet.shares.dairy +
+    // mléko a sýr zvlášť: mléko energií a bílkovinami podle druhu, sýr DAIRY.cheeseEnergy a
+    // DAIRY.cheeseProtein (energie tu oříznutá není, bílkoviny ano – dělí se podle kg)
+    const shareOf = (energy: number): number => energy / NEED;
+    expect(parts.milk).toBeCloseTo(
+      DIET.quality.base * shareOf(eaten.milkEnergy) +
         DIET.quality.protein *
           diet.energy *
-          proteinCoverage(eaten.milkProteinKg + eaten.cheeseKg * DAIRY.cheeseProtein),
+          diet.protein *
+          (eaten.milkProteinKg / proteinKg(eaten)),
       12,
     );
+    expect(parts.cheese).toBeCloseTo(
+      DIET.quality.base * shareOf(eaten.cheeseKg * DAIRY.cheeseEnergy) +
+        DIET.quality.protein *
+          diet.energy *
+          diet.protein *
+          ((eaten.cheeseKg * DAIRY.cheeseProtein) / proteinKg(eaten)),
+      12,
+    );
+    // maso po původu: díly jako kg (stejná energie i bílkoviny na kg)
+    expect(parts.fish / parts.freshMeat).toBeCloseTo(meat.fishKg / meat.freshKg, 12);
+    expect(parts.game / parts.smokedMeat).toBeCloseTo(meat.gameKg / meat.smokedKg, 12);
     // ovoce pod 5 % energie: díl ovoce = 0,60 × podíl + 0,06 × E × pokrytí ovoce
     expect(parts.fruit).toBeCloseTo(
       DIET.quality.base * diet.shares.fruit +
@@ -137,7 +162,7 @@ describe('satiationParts – kolik nasycení tvoří která složka stravy', () 
     expect(sum(parts)).toBeCloseTo(DIET.quality.base + DIET.quality.protein, 12);
     const grainProtein = eaten.grainKg * PROTEIN.perKg.grain;
     const meatProtein = meatKg * PROTEIN.perKg.meat;
-    expect(parts.meat).toBeCloseTo(
+    expect(parts.smokedMeat).toBeCloseTo(
       DIET.quality.base * diet.shares.meat +
         (DIET.quality.protein * meatProtein) / (grainProtein + meatProtein),
       12,
@@ -150,6 +175,15 @@ describe('satiationParts – kolik nasycení tvoří která složka stravy', () 
     const diet = dietOf(NEED, PROTEIN_NEED, eaten);
     const parts = satiationParts(diet, eaten);
     expect(parts.fruit).toBeCloseTo(DIET.quality.base * 0.2 + DIET.quality.fruit, 12);
+    expect(sum(parts)).toBeCloseTo(diet.satiation, 12);
+  });
+
+  it('bez původu masa: čerstvé maso dne je čerstvé maso, zbytek uzené', () => {
+    const eaten = { ...NONE, grainKg: 8, meatKg: 1, freshMeatKg: 0.25 };
+    const diet = dietOf(NEED, PROTEIN_NEED, eaten);
+    const parts = satiationParts(diet, eaten);
+    expect(parts.smokedMeat / parts.freshMeat).toBeCloseTo(3, 12);
+    expect(parts.fish + parts.game).toBe(0);
     expect(sum(parts)).toBeCloseTo(diet.satiation, 12);
   });
 

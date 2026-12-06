@@ -56,8 +56,10 @@ import {
   satiationParts,
   villageMeal,
   villageMeatKg,
+  villageSmokedMeal,
   type SatiationParts,
 } from './diet';
+import { mealMeatOrigin } from './meat-origin';
 import { dietHappiness, tierMeal, type DietHappiness } from './tier-meal';
 import { hungerSplit, rationMinimum } from '../people/hunger-groups';
 import { communionTodayL, drinkWine, drunkL, type WineDrink } from '../people/wine-drink';
@@ -710,8 +712,9 @@ function households(state: VillageState, day: number): HouseholdSummary[] {
  * (i červencová sklizeň ozimu – stejně jako jídlo v simulaci; 1. 3. ráno ovoce shnije,
  * v nádobách později – pokrytí nádobami jako simulace příští den), a štěstí z masa, ovoce, medu
  * a vína po lidech podle vrstev jako simulace (`tierMeal`, `dietHappiness` – diet.md, Spokojenost
- * ze stravy; víno – `drinkWine`, wine.md – K čemu víno je); rozpis nasycení po složkách stravy
- * (`satiationParts`) ze snědeného – jen pro lištu, stav vsi ho nenese.
+ * ze stravy; víno – `drinkWine`, wine.md – K čemu víno je); rozpis nasycení po potravinách
+ * (`satiationParts`, maso po původu `mealMeatOrigin`) ze snědeného – jen pro lištu, stav vsi ho
+ * nenese.
  */
 function nextDayDiet(
   state: VillageState,
@@ -740,9 +743,16 @@ function nextDayDiet(
     ...(wineL > 0 ? { wineL } : {}),
   });
   const minimum = rationMinimum(state, next, split.needs, split.groupOf, meal.daysToHarvest);
+  // maso po původu – čerstvé zítřka je z porážky, ryby a zvěřina z uzeného (diet.md – Co hráč vidí)
+  const meat = mealMeatOrigin(
+    { ...villageSmokedMeal(state, next), freshMeatKg: freshKg },
+    meal,
+    state.meatOrigin,
+    undefined,
+  ).eaten;
   return {
     diet: meal.diet,
-    parts: satiationParts(meal.diet, meal.eaten),
+    parts: satiationParts(meal.diet, meal.eaten, meat),
     points: dietHappiness(
       tierMeal(split, meal.eaten, minimum, drink?.byGroup),
       split.eaters,

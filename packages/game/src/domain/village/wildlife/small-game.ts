@@ -7,6 +7,7 @@
 import { dateOfDayIndex, dayIndexOf, isLeapYear, monthLength } from '../../calendar';
 import { foxCount } from './fox-eggs';
 import { addWildFurs } from '../wares/wares';
+import { addMeatOrigin } from '../core/meat-stocks';
 import { SMALL_GAME, WILDLIFE_CAPS, WILDLIFE_YEAR } from '../rules/rules-wildlife';
 import type { LaborActivity, LaborTarget, SmallGameState, VillageState } from '../types';
 
@@ -255,6 +256,8 @@ export function smallGameDay(state: VillageState, day: number, labor: number): S
     addWildFurs(state, hares + foxes);
   }
   state.freshMeatKg = (state.freshMeatKg ?? 0) + meat;
+  // původ pro rozpis nasycení – ryby, oka zvěřina (diet.md – Co hráč vidí)
+  addMeatOrigin(state, 'fresh', kind === 'fish' ? 'fish' : 'game', meat);
   sg.year.meatKg += meat;
   sg.year.days += 1;
   // rybáři po tůních (nejvýš 3 na tůň, nejbližší ke vsi napřed); oka po tůních stejně

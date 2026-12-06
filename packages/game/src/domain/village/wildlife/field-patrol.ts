@@ -6,6 +6,7 @@ import { riderPower } from '../livestock/horse-riders';
 import { emptyHunt } from './hunt';
 import { huntingDogs } from './hunt-party';
 import { butcher, villageHerds } from '../livestock/livestock';
+import { addMeatOrigin } from '../core/meat-stocks';
 import { lordRides } from '../people/lord';
 import { FIELD_GUARD, HUNT } from '../rules/rules-wildlife';
 import type { VillageState } from '../types';
@@ -93,6 +94,8 @@ export function patrolHuntDay(state: VillageState, day: number): void {
   w.patrolHope = Math.min(1, Math.max(0, hope));
   if (kills === 0) return;
   butcher(state, meatKg);
+  // zvěřina – původ pro rozpis nasycení (diet.md – Co hráč vidí)
+  addMeatOrigin(state, 'smoked', 'game', meatKg);
   addSmallHides(state, kills);
   const hunt = (w.hunt ??= emptyHunt());
   hunt.year.boar += kills;

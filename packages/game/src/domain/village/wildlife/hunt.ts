@@ -9,6 +9,7 @@ import { createRandom, deriveSeed } from '../../landscape/random';
 import { bury } from '../buildings/cemetery';
 import { loseHorse } from '../livestock/horse-riders';
 import { butcher } from '../livestock/livestock';
+import { addMeatOrigin } from '../core/meat-stocks';
 import { deathWho } from '../people/estate';
 import { removePeople } from '../people/kinship';
 import { NO_ARMS, trainArms, trainingCap } from '../people/lord';
@@ -271,7 +272,11 @@ function takeQuarry(state: VillageState, day: number, r: HuntResult): ChronicleE
   const w = state.wildlife;
   if (w) removeQuarry(w, r.quarry, day);
   const meatKg = HUNT.meatKg[r.quarry];
-  if (meatKg > 0) butcher(state, meatKg);
+  if (meatKg > 0) {
+    butcher(state, meatKg);
+    // zvěřina – původ pro rozpis nasycení (diet.md – Co hráč vidí)
+    addMeatOrigin(state, 'smoked', 'game', meatKg);
+  }
   if (r.quarry === 'stag' || r.quarry === 'hind') addHides(state, 1);
   else if (r.quarry === 'boar' || r.quarry === 'sow') addSmallHides(state, 1);
   const kills: HuntKills = { boar: 0, deer: 0, wolves: 0, bear: 0 };

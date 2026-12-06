@@ -113,6 +113,17 @@ describe('ryby a oka vesničanů', () => {
     expect(smallGameCapacity(s, at(601, 11, 30))).toBe(0);
   });
 
+  it('původ masa: ryby jdou do čerstvého masa dne jako ryby, oka jako zvěřina (diet.md – Co hráč vidí)', () => {
+    const summer = wanting(village(), false);
+    smallGameDay(summer, SUMMER, 5);
+    expect(summer.freshMeatKg ?? 0).toBeGreaterThan(0);
+    expect(summer.freshMeatOrigin).toEqual({ fishKg: summer.freshMeatKg, gameKg: 0 });
+    const winter = wanting(village(), true);
+    smallGameDay(winter, WINTER, 6);
+    expect(winter.freshMeatKg ?? 0).toBeGreaterThan(0);
+    expect(winter.freshMeatOrigin).toEqual({ fishKg: 0, gameKg: winter.freshMeatKg });
+  });
+
   it('kvóta zajíců: zásoba se nesníží pod polovinu a nad roční přírůstek', () => {
     const s = wanting(village(), true);
     const cap = (120 * WILDLIFE_CAPS.haresPer100Ha) / 100;

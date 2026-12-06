@@ -89,6 +89,15 @@ import type {
 } from './types-contagion';
 
 /**
+ * Ryby a zvěřina (drobná zvěř z ok, lov, hlídky polí) v zásobě masa (kg) – původ pro rozpis
+ * nasycení (diet.md – Co hráč vidí); zbytek zásoby je maso z porážky a ostatní.
+ */
+export interface MeatOrigin {
+  fishKg: number;
+  gameKg: number;
+}
+
+/**
  * Hromada klád (forest.md – Mýcení a hromada klád): klády z mýcení složené u cesty nejblíž místu
  * kácení, bez cesty v dosahu u místa kácení (`logPilePlace`); padlé kmeny po smršti leží, kde
  * stromy stály. Podmnožina `woodLogs` – zbytek bez hromady má jen ves před převodem
@@ -533,6 +542,14 @@ export interface VillageState {
    * dne ho sní napřed, co zbude, se udí. Mezi dny chybí.
    */
   freshMeatKg?: number;
+  /**
+   * Z ostatního uzeného ryby a zvěřina (kg – část `meatKg` mimo `slaughterMeatKg`; diet.md – Co
+   * hráč vidí, Martin 6. 12. 2026): jen evidence původu pro rozpis nasycení, jídlo ji nečte –
+   * snědené i ubrané se dělí poměrně (`mealMeatOrigin`, `takeVillageMeatKg`). Chybí = žádné.
+   */
+  meatOrigin?: MeatOrigin;
+  /** Z čerstvého masa dne ryby a zvěřina (kg – část `freshMeatKg`); mezi dny chybí. */
+  freshMeatOrigin?: MeatOrigin;
   /** Zásoba sýra (kg) – z mléka, které se nevypije čerstvé (diet.md). Chybí = žádná. */
   cheeseKg?: number;
   /** Zásoba luštěnin (kg suchého semene – diet.md, Luštěniny). Chybí = žádná. */

@@ -333,7 +333,8 @@ export const ROAD_UPGRADE_NAMES: Record<RoadUpgrade, string> = {
 
 /**
  * Jídlo pro horní lištu (diet.md – Co hráč vidí): energie (barva mističky – hlad) a kolik nasycení
- * tvoří která složka stravy (`parts` – rozpis po kliknutí na mističku, součet = nasycení).
+ * tvoří která potravina (`parts` – rozpis po kliknutí na mističku, maso po původu, mléko a sýr
+ * zvlášť; součet = nasycení).
  */
 export type VillageDiet = Pick<DietDay, 'energy'> & { parts: SatiationParts };
 

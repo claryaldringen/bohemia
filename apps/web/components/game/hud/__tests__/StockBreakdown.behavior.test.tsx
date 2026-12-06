@@ -227,8 +227,12 @@ it('nasycení: procenta u mističky, barva podle energie, klik otevře rozpis po
   const parts = {
     grain: 0.5,
     legumes: 0,
-    meat: 0.21,
-    dairy: 0.15,
+    freshMeat: 0,
+    smokedMeat: 0.12,
+    fish: 0.09,
+    game: 0,
+    milk: 0.1,
+    cheese: 0.05,
     eggs: 0.03,
     fruit: 0,
     honey: 0,
@@ -252,11 +256,14 @@ it('nasycení: procenta u mističky, barva podle energie, klik otevře rozpis po
   expect(q('village-satiation-value-panel')).toBeNull();
   click(q('village-satiation-value-toggle'));
   expect(q('village-satiation-value-grain')?.textContent).toBe('50 %');
-  expect(q('village-satiation-value-meat')?.textContent).toBe('21 %');
-  expect(q('village-satiation-value-dairy')?.textContent).toBe('15 %');
+  expect(q('village-satiation-value-smokedMeat')?.textContent).toBe('12 %');
+  expect(q('village-satiation-value-fish')?.textContent).toBe('9 %');
+  expect(q('village-satiation-value-milk')?.textContent).toBe('10 %');
+  expect(q('village-satiation-value-cheese')?.textContent).toBe('5 %');
   expect(q('village-satiation-value-eggs')?.textContent).toBe('3 %');
   // složky, které se nejedly, v rozpisu nejsou
   expect(q('village-satiation-value-legumes')).toBeNull();
+  expect(q('village-satiation-value-game')).toBeNull();
   expect(q('village-satiation-value-wine')).toBeNull();
   press('Escape');
   expect(q('village-satiation-value-panel')).toBeNull();

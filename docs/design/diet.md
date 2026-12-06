@@ -1689,10 +1689,17 @@ _Víno (od novinky vinic, [víno](wine.md)): pevný příděl šlechtě 0,5 l, v
   Porcenta dej na panel hned vedle té mističky, jak to mají jiné komodity/statistiky. Po
   rozkliknutí chci vidět, kolik z těch procent tvoří jednotlivé složky stravy“): vedle mističky
   procenta nasycení, barva mističky dál podle energie (hlad), popisek jen „Nasycení“. Klik otevře
-  rozpis jako u plodin a dobytka – řádek na každou složku, která se jedla (obilí, luštěniny, maso
-  uzené i čerstvé, mléko a sýr, vejce, ovoce, med, víno): ikona, název a kolik procentních bodů
-  nasycení tvoří. Součet řádků je číslo u mističky (body se zaokrouhlí největšími zbytky);
-  složka, která po zaokrouhlení nedá ani bod, se nevypíše.
+  rozpis jako u plodin a dobytka – řádek na každou potravinu, která se jedla: ikona, název a kolik
+  procentních bodů nasycení tvoří. Součet řádků je číslo u mističky (body se zaokrouhlí
+  největšími zbytky); potravina, která po zaokrouhlení nedá ani bod, se nevypíše.
+- **Každá potravina svůj řádek** (Martin 6. 12. 2026: „K tomu nasycení - co luštěniny, ryby,
+  zvěřina, ovoce, med, čerstvé maso atd.?“): obilí, luštěniny, **čerstvé maso** (z porážky –
+  zabíjačka, letní kus, nouzová porážka), **uzené maso**, **ryby**, **zvěřina** (oka, lov, hlídky
+  polí), **mléko**, **sýr**, vejce, ovoce, med, víno. Ryby a zvěřina čerstvé i uzené – ves si
+  u zásob masa pamatuje, kolik z nich jsou ryby a zvěřina; co se sní, vyudí nebo ubude (oheň,
+  prodej, kořist), se dělí poměrně (návrh Clauda). Kolik se sní a v jakém pořadí, se tím nemění.
+  Výhled nasycení je na příští den – zítřejší úlovek ryb a ok v něm ještě není (chytá se z volné
+  práce dne), ryby a zvěřina se v něm ukážou z uzeného.
 - **Rozdělení nasycení na složky (návrh Clauda):** nasycení = E × (0,60 + 0,34 × P + 0,06 × F)
   (Bílkoviny a nasycení), tedy 0,60 × E + 0,34 × E × P + 0,06 × E × F. Díl složky = 0,60 × její
   podíl na energii + 0,34 × E × její podíl na pokrytí bílkovin + 0,06 × E × pokrytí ovoce (jen
@@ -1700,7 +1707,8 @@ _Víno (od novinky vinic, [víno](wine.md)): pevný příděl šlechtě 0,5 l, v
   zmenší poměrně (podíl × E ÷ součet podílů); bílkoviny nad potřebu stejně, podle kg bílkovin
   složek. Součet dílů je přesně nasycení. Jen obilí → celé nasycení ≈ 80 % je obilí; maso, mléko
   a sýr, vejce a luštěniny dají na stejnou energii víc než obilí (víc bílkovin), med a víno jen
-  0,60 × svůj podíl na energii.
+  0,60 × svůj podíl na energii. Maso všeho původu má na kg stejnou energii i bílkoviny – dělí se
+  podle kg; mléko a sýr každé svou energií a bílkovinami.
 - Stáda ve scéně odpovídají skutečnému počtu zvířat, u stád stojí pasáci; na podzim porážka,
   nouzová porážka („Vesničané porazili 23 prasat navíc“), 1. 9. zkažené maso a po zimě úhyn stáda
   (krátké zprávy).

@@ -248,15 +248,42 @@ function proteinKgOf(eaten: Eaten): number {
 }
 
 /**
- * Kolik nasycení (0–1) tvoří která složka stravy – rozpis u nasycení v horní liště (diet.md – Co
- * hráč vidí; Martin 6. 12. 2026). Maso uzené i čerstvé, mléko a sýr jeden díl; med a víno jen
- * energie. Složka, která se nejedla, má 0.
+ * Snědené maso po původu (kg; součet je `Eaten.meatKg`) – rozpis nasycení (diet.md – Co hráč vidí;
+ * Martin 6. 12. 2026): čerstvé maso z porážky (zabíjačka, letní kus, nouzová porážka), uzené (z
+ * porážky, koně, voli, nákup a ostatní), ryby a zvěřina (oka, lov, hlídky polí) čerstvé i uzené.
+ */
+export interface EatenMeat {
+  freshKg: number;
+  smokedKg: number;
+  fishKg: number;
+  gameKg: number;
+}
+
+/** Snědené maso bez původu: čerstvé maso dne je čerstvé maso, zbytek uzené (ryby a zvěřina 0). */
+function meatWithoutOrigin(eaten: Eaten): EatenMeat {
+  const freshKg = Math.max(0, eaten.freshMeatKg ?? 0);
+  return {
+    freshKg,
+    smokedKg: Math.max(0, eaten.meatKg - freshKg),
+    fishKg: 0,
+    gameKg: 0,
+  };
+}
+
+/**
+ * Kolik nasycení (0–1) tvoří která potravina – rozpis u nasycení v horní liště (diet.md – Co hráč
+ * vidí; Martin 6. 12. 2026: „co luštěniny, ryby, zvěřina, ovoce, med, čerstvé maso atd.?“). Maso po
+ * původu (`EatenMeat`), mléko a sýr zvlášť; med a víno jen energie. Co se nejedlo, má 0.
  */
 export interface SatiationParts {
   grain: number;
   legumes: number;
-  meat: number;
-  dairy: number;
+  freshMeat: number;
+  smokedMeat: number;
+  fish: number;
+  game: number;
+  milk: number;
+  cheese: number;
   eggs: number;
   fruit: number;
   honey: number;
@@ -264,20 +291,36 @@ export interface SatiationParts {
 }
 
 /**
- * Rozdělí nasycení dne na složky stravy (diet.md – Co hráč vidí, rozdělení návrh Clauda): nasycení
- * = E × (0,60 + 0,34 × P + 0,06 × F) = 0,60 × E + 0,34 × E × P + 0,06 × E × F, díl složky = 0,60 ×
+ * Rozdělí nasycení dne na potraviny (diet.md – Co hráč vidí, rozdělení návrh Clauda): nasycení
+ * = E × (0,60 + 0,34 × P + 0,06 × F) = 0,60 × E + 0,34 × E × P + 0,06 × E × F, díl potraviny = 0,60 ×
  * její podíl na energii + 0,34 × E × její podíl na pokrytí bílkovin + 0,06 × E × pokrytí ovoce (jen
  * ovoce). Oříznutá energie i bílkoviny se dělí poměrně (podíl na E = podíl na součtu energie × E,
- * na P podle kg bílkovin), takže součet dílů je nasycení. Bez potřeby bílkovin (P = 1, nikdo je
- * nejedl) jde díl bílkovin podle energie; nikdo nejí → samé nuly.
+ * na P podle kg bílkovin), takže součet dílů je nasycení. Maso se dělí po původu podle kg (`meat` –
+ * `mealMeatOrigin`; bez něj čerstvé a uzené), mléko a sýr podle své energie a bílkovin. Bez potřeby
+ * bílkovin (P = 1, nikdo je nejedl) jde díl bílkovin podle energie; nikdo nejí → samé nuly.
  */
-export function satiationParts(diet: DietDay, eaten: Eaten): SatiationParts {
+export function satiationParts(
+  diet: DietDay,
+  eaten: Eaten,
+  meat: EatenMeat = meatWithoutOrigin(eaten),
+): SatiationParts {
   const { shares } = diet;
+  const meatKg = meat.freshKg + meat.smokedKg + meat.fishKg + meat.gameKg;
+  // maso má na kg stejnou energii i bílkoviny – podíl masa se dělí podle kg
+  const meatShare = (kg: number): number => (meatKg > 0 ? (shares.meat * kg) / meatKg : 0);
+  const milkEnergy = Math.max(0, eaten.milkEnergy);
+  const cheeseEnergy = Math.max(0, eaten.cheeseKg) * DAIRY.cheeseEnergy;
+  const dairyShare = (part: number): number =>
+    milkEnergy + cheeseEnergy > 0 ? (shares.dairy * part) / (milkEnergy + cheeseEnergy) : 0;
   const energy: SatiationParts = {
     grain: shares.grain,
     legumes: shares.legumes ?? 0,
-    meat: shares.meat,
-    dairy: shares.dairy,
+    freshMeat: meatShare(meat.freshKg),
+    smokedMeat: meatShare(meat.smokedKg),
+    fish: meatShare(meat.fishKg),
+    game: meatShare(meat.gameKg),
+    milk: dairyShare(milkEnergy),
+    cheese: dairyShare(cheeseEnergy),
     eggs: shares.eggs,
     fruit: shares.fruit,
     honey: shares.honey ?? 0,
@@ -286,8 +329,12 @@ export function satiationParts(diet: DietDay, eaten: Eaten): SatiationParts {
   const protein: SatiationParts = {
     grain: eaten.grainKg * PROTEIN.perKg.grain,
     legumes: eaten.legumesKg * PROTEIN.perKg.legumes,
-    meat: eaten.meatKg * PROTEIN.perKg.meat,
-    dairy: eaten.cheeseKg * PROTEIN.perKg.cheese + eaten.milkProteinKg,
+    freshMeat: meat.freshKg * PROTEIN.perKg.meat,
+    smokedMeat: meat.smokedKg * PROTEIN.perKg.meat,
+    fish: meat.fishKg * PROTEIN.perKg.meat,
+    game: meat.gameKg * PROTEIN.perKg.meat,
+    milk: eaten.milkProteinKg,
+    cheese: eaten.cheeseKg * PROTEIN.perKg.cheese,
     eggs: eaten.eggsKg * PROTEIN.perKg.eggs,
     fruit: 0,
     honey: 0,
@@ -298,7 +345,7 @@ export function satiationParts(diet: DietDay, eaten: Eaten): SatiationParts {
   const proteinTotal = keys.reduce((total, key) => total + protein[key], 0);
   const { base, protein: proteinWeight, fruit: fruitWeight } = DIET.quality;
   const fruitCoverage = Math.min(1, Math.max(0, shares.fruit / DIET.fruitShare));
-  // bílkoviny po složkách podle kg; nikdo je nejedl (a potřeba žádná) → podle energie
+  // bílkoviny po potravinách podle kg; nikdo je nejedl (a potřeba žádná) → podle energie
   const proteinBy = proteinTotal > 0 ? protein : energy;
   const proteinByTotal = proteinTotal > 0 ? proteinTotal : energyTotal;
   const parts = { ...energy };
@@ -1114,7 +1161,24 @@ export function spoilMeat(state: VillageState, day: number): ChronicleEvent | nu
   state.meatKg = 0;
   // zásoba z porážky 1. 11. je část uzeného – zkazila se s ním (číslo zůstává, převod je hotový)
   if (state.slaughterMeatKg !== undefined) state.slaughterMeatKg = 0;
+  // i ryby a zvěřina v něm (evidence původu pro rozpis nasycení)
+  delete state.meatOrigin;
   return kg >= 1 ? { day, kind: 'meat-spoiled', kg: Math.round(kg) } : null;
+}
+
+/**
+ * Uzené do jídla dne `day` (kg) – celé a z toho zásoba z porážky 1. 11.; 1. 9. ráno se zkazilo
+ * (diet.md – Trvanlivost masa). Výhled jídla (`villageMeal`) i jeho rozpis po původu masa.
+ */
+export function villageSmokedMeal(
+  state: VillageState,
+  day: number,
+): { meatKg: number; slaughterMeatKg: number } {
+  const spoiled = isMeatSpoilDay(day);
+  return {
+    meatKg: spoiled ? 0 : villageMeatKg(state),
+    slaughterMeatKg: spoiled ? 0 : villageSlaughterMeatKg(state),
+  };
 }
 
 /**
@@ -1220,8 +1284,7 @@ export function villageMeal(
     ...grainKeepInput(state, potteryCoverage),
     sheavesGrainKg: sheaves.grainKg,
     sheavesLegumesKg: sheaves.legumesKg,
-    meatKg: isMeatSpoilDay(day) ? 0 : villageMeatKg(state),
-    slaughterMeatKg: isMeatSpoilDay(day) ? 0 : villageSlaughterMeatKg(state),
+    ...villageSmokedMeal(state, day),
     freshMeatKg: fresh.meatKg ?? 0,
     freshAheadEnergy:
       typeof fresh.meatAheadEnergy === 'function'

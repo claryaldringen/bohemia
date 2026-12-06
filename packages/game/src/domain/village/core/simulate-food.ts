@@ -1,5 +1,7 @@
 // Sklizeň, výmlat a jídlo dne.
 import { eatDiet, villageFoodNeed, type DietInput } from './diet';
+import { mealMeatOrigin } from './meat-origin';
+import { setMeatOrigin } from './meat-stocks';
 import { recordFieldFood } from '../fields/field-food';
 import { harvestFlax } from '../fields/flax';
 import { harvestGardens } from '../fields/garden';
@@ -314,6 +316,15 @@ export function eat(
   state.storesKg = meal.grainKg + seedGrain;
   // jámy po ztrátách a jídle dne – snědené zrno z otevřené jámy, dosloužilé prázdné se zasypou
   settleGrainPits(state, day, coverage.pottery);
+  // ryby a zvěřina v uzeném po jídle – i z nesnědeného čerstvého (jen evidence původu pro rozpis
+  // nasycení, diet.md – Co hráč vidí; jídlo ji nečte)
+  if (state.meatOrigin || state.freshMeatOrigin) {
+    setMeatOrigin(
+      state,
+      mealMeatOrigin(mealInput, meal, state.meatOrigin, state.freshMeatOrigin).smoked,
+    );
+    delete state.freshMeatOrigin;
+  }
   // čerstvé maso dne se snědlo, zbytek je v uzeném (diet.md – Porážka v zimě)
   delete state.freshMeatKg;
   if (state.meatKg !== undefined || meal.meatKg > 0) state.meatKg = meal.meatKg;
