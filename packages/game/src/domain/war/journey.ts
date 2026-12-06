@@ -19,13 +19,13 @@ import {
 } from './campaign-tick';
 import type {
   CampaignAttack,
-  CampaignJourneyCommand,
+  FightCommand,
   CampaignNotice,
   CampaignVillage,
   CampaignWorld,
 } from './campaign-types';
 import type { HuntStart } from './hunt-beaters';
-import { fightTick } from './journey-fight';
+import { abandonFights, fightTick } from './journey-fight';
 import { huntTick, startHunt } from './journey-hunt';
 import { finishHorseWork, loseHorses } from './journey-horses';
 import {
@@ -168,7 +168,7 @@ export function stepJourney(
   const villageEvents: NewVillageEvent[] = [];
   const notices: CampaignNotice[] = [];
   const knowledge: KnowledgeOut[] = [];
-  const journeyCommands: CampaignJourneyCommand[] = [];
+  const journeyCommands: FightCommand[] = [];
   const attacks: CampaignAttack[] = [];
   const withOutbox = (): Pick<JourneyStep, 'knowledge' | 'journeyCommands' | 'attacks'> => ({
     ...(knowledge.length > 0 ? { knowledge } : {}),
@@ -203,7 +203,7 @@ export function stepJourney(
     villageEvents.push(...out.events);
     notices.push(...stampNotices(out.notices, `journey:${current.id}:${tick}`));
     knowledge.push(...(out.knowledge ?? []));
-    journeyCommands.push(...(out.journeyCommands ?? []));
+    journeyCommands.push(...(out.fightCommands ?? []));
     attacks.push(...(out.attacks ?? []));
   }
   return withPatrols(
@@ -264,19 +264,21 @@ function journeyTick(
     applyCommand(s, command, ctx, out);
     if (command.kind === 'army-losses') losses = true;
   }
-  // ztráty hlídky v boji s vojskem (Úloha 12): hloučky bez živých zmizí, bez vojvody domů
+  // ztráty skupiny v boji s vojskem či jinou výpravou (Úloha 12, groups Úloha A2): hloučky bez
+  // živých zmizí
   if (losses) afterLosses(s, out);
   if (journeyFinished(s)) return s;
   const wait = waitTicks(ctx.world.clock);
   for (const p of s.parties) {
     // při práci s koňmi lhůta neběží – po ní začne znovu (`finishHorseWork`); při útoku na zvíře
     // taky – po lovu jde skupina domů s honci (`huntStep`); hlídka s blokováním stojí, dokud ji hráč
-    // neodvolá (patrols.md – Pravidla 3); útočící skupina ani skupina v boji nečeká (groups.md –
-    // Rozhodnutí plánu 8)
+    // neodvolá (patrols.md – Pravidla 3); útočící skupina, skupina v boji ani napadená skupina
+    // nečeká (groups.md – Rozhodnutí plánu 8 a 9)
     if (
       p.horseWork !== undefined ||
       p.hunting ||
       p.attack !== undefined ||
+      p.engaged !== undefined ||
       patrolBlocks(p.patrol)
     ) {
       continue;
@@ -337,7 +339,8 @@ function waitTicks(clock: WorldClock): number {
  * a mohou tam zemřít (stáří, hlad): kdo ve stavu vsi není, je `fallen` (`afterLosses`). Jezdec,
  * jehož kůň ve vsi už není, ho ztratí (`loseHorses`). Domovská ves, která zanikla (`villageGone`),
  * výpravu ukončí bez událostí i s lovem – není, komu je poslat; co lidé věděli o mapách, kde stojí,
- * jde rodu. Ves, která den ještě nemá spočtený, krok zastaví jako u tažení (`MissingData`).
+ * jde rodu; boje skupin skončí a napadené výpravy dostanou propuštění (`abandonFights`). Ves, která
+ * den ještě nemá spočtený, krok zastaví jako u tažení (`MissingData`).
  */
 function homeDay(s: JourneyState, ctx: TickContext, out: TickOut): void {
   const home = s.home.villageId;
@@ -348,6 +351,7 @@ function homeDay(s: JourneyState, ctx: TickContext, out: TickOut): void {
     for (const cell of cells.values()) shareKnowledge(s, cell, out);
     // hloučky ve stavu zůstávají (konec přímo, ne `settleDone`)
     delete s.hunt;
+    abandonFights(s, out);
     s.phase = 'done';
     return;
   }
@@ -362,22 +366,12 @@ function homeDay(s: JourneyState, ctx: TickContext, out: TickOut): void {
 /**
  * Po ztrátách (Úloha 1 – Ztráty): hlouček bez živých zmizí i s padlými – nikdo se nevrací, události
  * nejsou; co o jeho mapě výprava věděla, jde rodu (tam jeho cesta skončila). Skupina bez hloučků
- * zmizí. Skupina, ve které padl vojvoda, je `leaderless` a jde domů sama (vrací-li se už, jde dál).
- * Výprava bez skupin končí, neběží-li lov (`settleDone`).
+ * zmizí. Skupina, ve které padl vojvoda, stojí či jde dál a hráč ji řídí (groups.md – bod 7,
+ * Rozhodnutí plánu 12). Výprava bez skupin končí, neběží-li lov (`settleDone`).
  */
 function afterLosses(s: JourneyState, out: TickOut): void {
   const alive = new Set(s.members.filter((m) => m.status === 'active').map((m) => m.group));
   const dead = s.groups.filter((g) => !alive.has(g.id));
-  // vojvoda padl sám v hloučku bez živých – hlouček zmizí, ale zbytek jeho skupiny se jinak
-  // nedozví, že je bez vedení (členové jsou pryč, než se `lordFell` počítá níž)
-  const orphaned = new Set(
-    s.members
-      .filter((m) => m.lord && m.status === 'fallen')
-      .flatMap((m) => {
-        const party = s.groups.find((g) => g.id === m.group)?.party;
-        return party === undefined ? [] : [party];
-      }),
-  );
   if (dead.length > 0) {
     const shared = new Set<string>();
     for (const g of dead) {
@@ -390,26 +384,18 @@ function afterLosses(s: JourneyState, out: TickOut): void {
     s.members = s.members.filter((m) => !gone.has(m.group));
     s.parties = s.parties.filter((p) => s.groups.some((g) => g.party === p.id));
   }
-  const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
-  for (const p of s.parties) {
-    if (p.leaderless) continue;
-    const lordFell =
-      orphaned.has(p.id) ||
-      s.members.some((m) => m.lord && m.status === 'fallen' && partyOfGroup.get(m.group) === p.id);
-    if (!lordFell) continue;
-    p.leaderless = true;
-    if (p.phase === 'out') turnHome(s, p);
-  }
   settleDone(s, out);
 }
 
 /**
  * Konec výpravy (plán 2026-11-22-hunting – Rozhodnutí 1): `done`, až nemá skupiny ani lov – lov
  * výpravu drží, dokud honci nedojdou domů, i když lidé jsou doma nebo padli; výprava jen s lovem
- * (bez lidí) skončí s ním. Konec ohlásí `everyoneHome`; skončenou výpravu nic nezmění.
+ * (bez lidí) skončí s ním. Konec ohlásí `everyoneHome`; boje skupin, které ještě běží, skončí
+ * a napadené výpravy dostanou propuštění (`abandonFights`). Skončenou výpravu nic nezmění.
  */
 function settleDone(s: JourneyState, out: TickOut): void {
   if (journeyFinished(s) || s.parties.length > 0 || s.hunt !== undefined) return;
+  abandonFights(s, out);
   s.phase = 'done';
   everyoneHome(s, out);
 }
@@ -677,8 +663,8 @@ function bringPlague(s: JourneyState, villageId: string, out: TickOut): void {
  * Návrat): domovská ves dostane `away-ends` s jeho živými (`personIds`) – jsou od začátku dalšího
  * dne zase doma (schránka na následující den jako výsledky tažení; `ref` je jedinečný: takt
  * a pořadí v něm), poslední hlouček výpravy bez lovu bez `personIds` (`everyoneHome`) – a hráč
- * upozornění „Bořivoj se vrátil.“ s vůdcem hloučku (`partyLeader`). Skupina, která ztratila
- * vojvodu, upozornění nemá – vojvoda se nevrátil (návrh Clauda). Hlouček i jeho lidé ze stavu
+ * upozornění „Bořivoj se vrátil.“ s vůdcem živých lidí hloučku (`partyLeader`; padlý vojvoda mezi
+ * nimi není – groups.md, Rozhodnutí plánu 12). Hlouček i jeho lidé ze stavu
  * zmizí, skupina bez hloučků taky; výprava bez skupin končí, neběží-li lov (`settleDone` – jinak
  * skončí s ním). Jen po dojetí domů – uvízlý návrat stojí (`moveGroups`).
  */
@@ -703,7 +689,7 @@ function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out:
     });
   }
   const leader = partyLeader(living);
-  if (leader && !party.leaderless) {
+  if (leader) {
     out.notices.push({
       playerId: s.playerId,
       kind: 'journey-returned',

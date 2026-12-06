@@ -331,7 +331,7 @@ function validPeople(people: unknown): people is number[] {
 
 /**
  * Rozdělení výběru (Rozhodnutí 3): člen = osoba s `away: journey` běžící výpravy, která je v jejím
- * bodu živá a jejíž skupina hráče poslouchá (ne `leaderless`); ostatní přes `expeditionRecruit` –
+ * bodu živá (napadenou skupinu – `engaged` – krok zahodí); ostatní přes `expeditionRecruit` –
  * nezpůsobilí vypadnou (první důvod se pamatuje). Kdo z hloučku právě došel domů (v bodu už není,
  * ves ho má pryč do `away-ends`), je tak `away`. Id, které ve vsi není, se přeskočí. Na zvíře
  * (`strike`) jde člen jen bez důvodu `strikeRefusal` a člověk ze vsi přes `huntRecruit`.
@@ -395,15 +395,12 @@ function rejoining(picked: Picked, command: ExpeditionCommand): number[] {
     .map((m) => m.ref.personId);
 }
 
-/** Živí lidé výpravy ve skupinách, které hráče poslouchají (ne `leaderless`), podle id osoby. */
+/**
+ * Živí lidé výpravy podle id osoby. Padlý vojvoda skupině nevadí (groups.md – Rozhodnutí plánu 12);
+ * rozkaz lidem napadené skupiny (`engaged`) krok zahodí (`chosenMembers`).
+ */
 function commandable(s: JourneyState): Map<number, JourneyMember> {
-  const leaderless = new Set(s.parties.filter((p) => p.leaderless).map((p) => p.id));
-  const partyOf = new Map(s.groups.map((g) => [g.id, g.party]));
-  return new Map(
-    s.members
-      .filter((m) => m.status === 'active' && !leaderless.has(partyOf.get(m.group)!))
-      .map((m) => [m.ref.personId, m]),
-  );
+  return new Map(s.members.filter((m) => m.status === 'active').map((m) => [m.ref.personId, m]));
 }
 
 /**

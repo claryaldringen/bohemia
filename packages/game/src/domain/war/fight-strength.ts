@@ -9,7 +9,7 @@ import { bowSkillOf, lineManStrength, villagerStrength } from './strength';
 // Síla člověka v boji skupin (groups.md – bod 3; Rozhodnutí plánu 5) – na obou stranách stejně
 // jako obránci vsi: muž rodu s lukem podle zkušenosti (na koni se svým koněm – bod 11, Otázka 1:
 // jako dnes `lineManStrength`), muž 16–44 let silou vesničana podle štěstí vsi, ostatní
-// `WAR.strength.defenderOther`. Hlídka napadená vojskem (`patrolDefenders`) počítá totéž.
+// `WAR.strength.defenderOther`. Napadená hlídka i skupina (`partyDefenders`) počítá totéž.
 
 /** Síla člověka `person` ze stavu jeho domovské vsi `home` v den `day`; kůň jen u jezdce. */
 export interface FightStrength {

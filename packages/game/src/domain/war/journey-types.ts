@@ -5,7 +5,7 @@ import type { BattleState } from './battle';
 import type {
   CampaignAttack,
   CampaignGroup,
-  CampaignJourneyCommand,
+  FightCommand,
   CampaignNotice,
   CampaignVillage,
 } from './campaign-types';
@@ -118,8 +118,6 @@ export interface JourneyParty {
   arrivedTick: number | null;
   /** Rozkaz „Přes okraj“ – hlouček zastaví, jakmile vstoupí na sousední mapu cíle. */
   crossing?: true;
-  /** Skupina ztratila vojvodu – vrací se sama, rozkazy hráče neplatí, upozornění nejde. */
-  leaderless?: true;
   /**
    * Práce s koňmi doma (osedlání, sesednutí – `journey-horses.ts`): do `untilTick` hloučky skupiny
    * stojí a rozkazy jen zapíší cíl; chybí – nikdo s koňmi nepracuje.
@@ -149,6 +147,19 @@ export interface JourneyParty {
    * útok smaže a lidi z boje vyvede (`leaveFights`), stejně návrat domů bez rozkazu. Chybí – neútočí.
    */
   attack?: FightTarget;
+  /**
+   * Napadená skupina (groups.md – Rozhodnutí plánu 9; plán 2026-12-06-groups – Úloha A2): její lidé
+   * bojují jako obránci v boji `fightId` výpravy `journeyId` (záměr `engaged`) – skupina stojí,
+   * rozkazy hráče jejím lidem neplatí a čekání (`waitDays`) neběží, dokud nepřijde `released`
+   * téhož boje. Chybí – v boji jiné výpravy není.
+   */
+  engaged?: FightRef;
+}
+
+/** Boj výpravy `journeyId` s id `fightId` (`JourneyFight.id`) – odkaz napadené skupiny. */
+export interface FightRef {
+  journeyId: string;
+  fightId: number;
 }
 
 /**
@@ -362,10 +373,12 @@ export type JourneyRecruit = Pick<
  * `people` a nových lidí `recruits` na vyhnané zvíře (`strike` – `journey-parties.ts`), nebo
  * nastavení hlídání skupinám lidí `people` (`patrol` – null nebo bez blokování smaže; neplatné se
  * zahodí – plán 2026-12-05-patrols, Úloha 1; `bySteward` – hlídku posílá správce, Úloha 7), nebo
- * ztráty hlídky v boji s vojskem (`army-losses` – posílá jen tažení, Úloha 12: padlí `fallen`
- * a ranění `wounded` – id lidí domovské vsi; `turnHome` – skupina `party` jde pak domů), nebo Útok
- * lidí `people` a nových lidí `recruits` na skupinu jiné výpravy (`attack` – groups.md, Rozhodnutí
- * plánu 1–4; `journey-parties.ts`).
+ * ztráty skupiny v boji s vojskem či jinou výpravou (`army-losses` – tažení u hlídky, Úloha 12,
+ * a boj skupin, `by`: padlí `fallen` a ranění `wounded` – id lidí domovské vsi; `turnHome` – skupina
+ * `party` jde pak domů), nebo Útok lidí `people` a nových lidí `recruits` na skupinu jiné výpravy
+ * (`attack` – groups.md, Rozhodnutí plánu 1–4; `journey-parties.ts`), nebo napadení skupiny `party`
+ * v boji `by` jiné výpravy (`engaged` – stojí, rozkazy hráče neplatí) a její propuštění po boji
+ * (`released` – hloučky na místo `at`, kde obránci stáli; null – nikdo nestojí; Úloha A2).
  */
 export type JourneyCommand =
   | { kind: 'order'; order: JourneyOrder; people?: number[]; recruits?: JourneyRecruit[] }
@@ -381,8 +394,17 @@ export type JourneyCommand =
       fallen: number[];
       wounded: number[];
       turnHome: boolean;
+      /** Boj skupin, ze kterého ztráty jsou – události do vsi mají `ref` podle něj; chybí – tažení. */
+      by?: FightRef;
     }
-  | { kind: 'attack'; people?: number[]; recruits?: JourneyRecruit[]; target: FightTarget };
+  | { kind: 'attack'; people?: number[]; recruits?: JourneyRecruit[]; target: FightTarget }
+  | { kind: 'engaged'; party: number; by: FightRef }
+  | {
+      kind: 'released';
+      party: number;
+      by: FightRef;
+      at: { cell: GridCell; pos: Pos } | null;
+    };
 
 /** Tělo záměru – příkaz, nebo starý záměr (rozkaz bez lidí = všem; čte ho `commandOf`). */
 export type JourneyIntentBody = JourneyCommand | JourneyOrder;
@@ -417,7 +439,7 @@ export interface JourneyStep {
    */
   patrols: JourneyPatrolSpot[] | null;
   /** Záměry jiným výpravám z bojů (A2 – `engaged`, `army-losses`, `released`); bez nich chybí. */
-  journeyCommands?: CampaignJourneyCommand[];
+  journeyCommands?: FightCommand[];
   /**
    * Útoky, kterými vzniká válka – při otevření boje (groups.md – Rozhodnutí plánu 11;
    * `startWarByAttack`); bez nich chybí.

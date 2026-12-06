@@ -16,6 +16,7 @@ import {
   UNKNOWN_ALARM_OWNER,
   type AlarmOwner,
   type CampaignIntent,
+  type CampaignJourneyCommand,
   type CampaignMap,
   type CampaignOutbox,
   type CampaignState,
@@ -534,7 +535,7 @@ export async function computeCampaign(
   intents: readonly CampaignIntent[],
 ): Promise<CampaignStep> {
   // registr hlídek jen tažení na hlídku a jen mapa cíle (Rozhodnutí plánu 9 – jiná vojska hlídky
-  // nevidí); domovskou ves hlídky si takt vyžádá sám (`patrolDefenders` – `MissingData`)
+  // nevidí); domovskou ves hlídky si takt vyžádá sám (`partyDefenders` – `MissingData`)
   const target = state.target;
   const { patrols: port, ...rest } = deps;
   const patrols: Pick<PatrolRepository, 'onCells'> | null =
@@ -549,9 +550,16 @@ export async function computeCampaign(
   );
 }
 
-/** Výsledek kroku po taktech – tvar `CampaignStep` pro stav `S` (tažení, výjezd – `JourneyStep`). */
-export type LoadedStep<S> = Omit<CampaignStep, 'state'> & {
+/**
+ * Výsledek kroku po taktech – tvar `CampaignStep` pro stav `S` (tažení, výjezd – `JourneyStep`);
+ * záměry jiným výpravám `C` – tažení ztráty hlídky, výprava i napadení a propuštění (`FightCommand`).
+ */
+export type LoadedStep<S, C = CampaignJourneyCommand> = Omit<
+  CampaignStep,
+  'state' | 'journeyCommands'
+> & {
   state: S;
+  journeyCommands?: C[];
   /** Znalost map pro rod (`JourneyStep.knowledge`, `CampaignStep.knowledge`). */
   knowledge?: KnowledgeOut[];
 };
@@ -580,12 +588,15 @@ export type LoadingDeps = Pick<
  * zaniklou (`villageGone`, `villageAt` null). `toTick` = takt kola: s ním a s pamětí workeru se
  * vlastníci vsí berou z paměti (`CampaignMemory.owners`, `OWNER_KEEP_TICKS`).
  */
-export async function computeWithLoads<S extends { id: string; playerId: string }>(
+export async function computeWithLoads<
+  S extends { id: string; playerId: string },
+  C = CampaignJourneyCommand,
+>(
   deps: LoadingDeps,
   state: S,
-  step: (state: S, world: CampaignWorld) => LoadedStep<S>,
+  step: (state: S, world: CampaignWorld) => LoadedStep<S, C>,
   options: { archivedFinal?: boolean; toTick?: number } = {},
-): Promise<LoadedStep<S>> {
+): Promise<LoadedStep<S, C>> {
   /** Mapy políček; `read` = takt se na mapu ptal (paměť workeru – `CampaignNeeds`). */
   const maps = new Map<string, { map: CampaignMap; cell: GridCell; read: boolean }>();
   const villages = new Map<string, { state: VillageState; read: boolean }>();
@@ -713,7 +724,7 @@ export async function computeWithLoads<S extends { id: string; playerId: string 
   // dřív (výsledek je tentýž jako s daty předem), takže první krok nečeká na mapy a vsi
   const needs = deps.memory?.needs.get(state.id);
   if (needs) await load(needs.cells, needs.villageIds);
-  const result: LoadedStep<S> = { state, villageEvents: [], notices: [], waiting: null };
+  const result: LoadedStep<S, C> = { state, villageEvents: [], notices: [], waiting: null };
   for (let round = 0; round <= MAX_LOADS; round++) {
     const next = step(result.state, world);
     result.state = next.state;

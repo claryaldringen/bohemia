@@ -630,7 +630,7 @@ describe('útok na zvíře – povel strike (plán 2026-11-22-hunting, Úloha 7)
     }
   });
 
-  it('padlý vojvoda → skupina bez vůdce domů (afterLosses); jméno a kůň padlého zůstanou pro výsledek', () => {
+  it('padlý vojvoda – skupina bez leaderless loví dál (groups.md bod 7); jméno a kůň padlého zůstanou pro výsledek', () => {
     const world = worldOf();
     const s0 = withHunt([hunter(1, { horseId: 77, strengthMounted: 3 }), hunter(2)], 'boar');
     ride(s0, 1);
@@ -644,16 +644,19 @@ describe('útok na zvíře – povel strike (plán 2026-11-22-hunting, Úloha 7)
     const next = stepJourney(fell, ARRIVE + 4, intents, world).state;
     expect(member(next, 1)).toBeUndefined();
     const party = partyOf(next, 2);
-    expect(party).toMatchObject({ leaderless: true, phase: 'returning' });
-    expect(party.hunting).toBeUndefined();
-    expect(next.hunt?.fight.hunters.find((h) => h.personId === 2)?.left).toBe(true);
-    // nikdo už na kance nejde – uteče; výsledek zná padlého i jeho koně
+    expect(party).toMatchObject({ phase: 'out', hunting: true });
+    expect(party).not.toHaveProperty('leaderless');
+    expect(next.hunt?.fight.hunters.find((h) => h.personId === 2)?.left).toBeUndefined();
+    // druhý lovec bojuje dál (a kanec ho zabije); výsledek zná padlého vojvodu i jeho koně
     const end = fightEnd(fell, intents, world);
     const result = resultOf(stepJourney(fell, end, intents, world).villageEvents);
     expect(result).toMatchObject({
       killed: false,
       names: ['Bořivoj'],
-      casualties: [{ personId: 1, outcome: 'dead' }],
+      casualties: [
+        { personId: 1, outcome: 'dead' },
+        { personId: 2, outcome: 'dead' },
+      ],
       horsesLost: [77],
     });
   });

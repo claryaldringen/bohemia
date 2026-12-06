@@ -132,6 +132,18 @@ export interface CampaignJourneyCommand {
 }
 
 /**
+ * Záměr výpravy jiné výpravě z boje skupin (groups.md – Rozhodnutí plánu 7 a 9; plán
+ * 2026-12-06-groups, Úloha A2): napadení skupiny (`engaged`), ztráty obránců (`army-losses` s `by`)
+ * a propuštění po boji (`released`) – aplikace ho zařadí výpravě `journeyId` v pořadí pole; `tick`
+ * = takt výpravy útočníka, kdy se to stalo.
+ */
+export interface FightCommand {
+  journeyId: string;
+  tick: number;
+  body: Extract<JourneyCommand, { kind: 'army-losses' | 'engaged' | 'released' }>;
+}
+
+/**
  * Útok vojska na rod `defenderHouseId` (patrols.md – Vojsko proti hlídce, bod 3): válka vznikne
  * koncem boje jako přepadení v den `day` (`startWarByAttack`); běží-li, jen střet. Útočník je rod
  * tažení.

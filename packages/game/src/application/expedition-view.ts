@@ -257,7 +257,7 @@ function partyView(
   return {
     id: party.id,
     phase: party.phase,
-    controllable: controllable(state, party),
+    controllable: controllable(party),
     leaderId: partyLeader(people)?.ref.personId ?? null,
     waitDaysLeft: waitDaysLeft(state, party, deps.world),
     horseWork: party.horseWork ? structuredClone(party.horseWork) : null,

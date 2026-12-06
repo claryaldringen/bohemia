@@ -6,6 +6,7 @@ import type { BattleFort } from './battle';
 import type {
   CampaignAttack,
   CampaignJourneyCommand,
+  FightCommand,
   CampaignNotice,
   CampaignState,
   CampaignWorld,
@@ -55,6 +56,8 @@ export interface TickOut {
   knowledge?: KnowledgeOut[];
   /** Záměry výpravám a útoky z boje s hlídkou (`CampaignStep` – Úloha 12). */
   journeyCommands?: CampaignJourneyCommand[];
+  /** Záměry napadeným výpravám z boje skupin (`JourneyStep.journeyCommands` – groups Úloha A2). */
+  fightCommands?: FightCommand[];
   attacks?: CampaignAttack[];
 }
 

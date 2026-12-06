@@ -191,10 +191,10 @@ describe('upgradeJourney', () => {
     }
   });
 
-  it('skupina bez živého vojvody je leaderless; na cestě přes okraj dostane crossing', () => {
+  it('skupina bez živého vojvody poslouchá dál (bez leaderless); na cestě přes okraj dostane crossing', () => {
     const lordless = legacyPoint();
     lordless.members[0]!.status = 'fallen';
-    expect(upgradeJourney(lordless).parties[0]).toMatchObject({ leaderless: true });
+    expect(upgradeJourney(lordless).parties[0]).not.toHaveProperty('leaderless');
     const crossing = legacyPoint({ phase: 'out', arrivedTick: null });
     crossing.groups[0]!.goal = { cell: EAST, pos: { x: -995, z: 5 } };
     crossing.groups[0]!.route = [EAST];
@@ -204,6 +204,35 @@ describe('upgradeJourney', () => {
       arrivedTick: null,
       crossing: true,
     });
+  });
+
+  it('nový tvar se skupinou leaderless (bod před Úlohou A2 groups) – převod ho smaže, vstup nemění, idempotentně', () => {
+    const fresh = newJourney(
+      {
+        id: 'j1',
+        seed: 42,
+        playerId: 'p1',
+        houseId: 'h1',
+        home: HOME,
+        recruits: [2].map((personId) => ({
+          ref: { villageId: 'lhota', personId },
+          lord: false,
+          strength: 2,
+          fight: 50,
+        })),
+        startMs: msOfTick(LAUNCH, clock),
+      },
+      clock,
+    );
+    expect(upgradeJourney(fresh)).toBe(fresh);
+    const old = JSON.parse(JSON.stringify(fresh)) as JourneyState;
+    Object.assign(old.parties[0]!, { leaderless: true });
+    const frozen = JSON.stringify(old);
+    const s = upgradeJourney(old);
+    expect(s.parties[0]).not.toHaveProperty('leaderless');
+    expect(s).toEqual(fresh);
+    expect(JSON.stringify(old)).toBe(frozen);
+    expect(upgradeJourney(s)).toBe(s);
   });
 
   it('starší bod a staré záměry se dopočtou stejně jako nový stav (Review Focus 1)', () => {

@@ -108,7 +108,7 @@ export interface JourneyPatrolSpot {
   bySteward?: true;
   /**
    * Osoby hloučku – id lidí domovské vsi, kteří v něm stojí (plán 2026-12-05-patrols, Úloha 12 –
-   * vojsko proti hlídce: muži hlídky v boji, `patrolDefenders`). Chybí – bod uložený před Úlohou 12
+   * vojsko proti hlídce: muži hlídky v boji, `partyDefenders`). Chybí – bod uložený před Úlohou 12
    * (v boji za něj nikdo nestojí).
    */
   members?: number[];

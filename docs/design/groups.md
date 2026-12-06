@@ -119,6 +119,17 @@ kódu. Fáze A dá Útok dnešní výpravě, fáze B převede tažení na skupin
 17. **Převod tažení** – běžící tažení mimo boj se převede na výpravu se stejným id; tažení v boji
     doběhne a převede se po něm. Nová tažení pak nevznikají.
 
+Doplnění při Úloze A2 (6. 12. 2026, návrh Clauda – Martin pryč, „Dodělej vše, na co máš podklady“):
+
+- Napadená skupina opustí lov, vlastní útok i vlastní boj – proti komukoli, nejen proti tomu, kdo ji
+  napadl (její lidé nemohou bojovat ve dvou bojích). Napadnou-li ji dvě výpravy v témže okamžiku,
+  vede ji první boj; druhý boj s ní běží dál, ale pustí ji až první.
+- Obránci po boji poslouchají na místě obránce, který stál nejblíž středu všech živých obránců
+  (střed sám může padnout do vody či skály).
+- Skončí-li výprava útočníka uprostřed boje (všichni doma či padlí, domovská ves zanikla), boj
+  skončí a napadená skupina dostane ztráty a je volná – jinak by stála navždy.
+- Skupina, které padl vojvoda, ohlásí návrat jménem vůdce ze živých (dřív se neohlásila).
+
 ## Body k rozhodnutí
 
 | #   | Bod                    | Návrh Clauda                                                                                                                                                                                    | Dnes v rozporu                                                              |

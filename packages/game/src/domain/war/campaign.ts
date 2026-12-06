@@ -27,7 +27,7 @@ import type {
 } from './campaign-types';
 import {
   meetsPatrol,
-  patrolDefenders,
+  partyDefenders,
   patrolFightEnd,
   patrolInSight,
   targetPatrolSpots,
@@ -1090,7 +1090,7 @@ function battleGroups(s: CampaignState): NewBattle['groups'] {
 
 /**
  * Výchozí boj s hlídkou (patrols.md – Vojsko proti hlídce, bod 4): muži tažení na mapě cíle proti
- * mužům všech hloučků napadené hlídky (`patrolDefenders` – síla ze stavu domovské vsi). Hlídka,
+ * mužům všech hloučků napadené hlídky (`partyDefenders` – síla ze stavu domovské vsi). Hlídka,
  * kterou žádný muž vojska nevidí (odešla z dohledu), boj nezačne – null.
  */
 function patrolBattle(s: CampaignState, ctx: TickContext, field: BattleField): BattleState | null {
@@ -1101,7 +1101,7 @@ function patrolBattle(s: CampaignState, ctx: TickContext, field: BattleField): B
   if (home === null) throw new MissingData([], [homeId]);
   return openBattle({
     attackers: battleAttackers(s, field),
-    defenders: patrolDefenders(home, spots, s.day),
+    defenders: partyDefenders(home, spots, s.day),
     groups: battleGroups(s),
     commander: indexOf(s, s.commander),
     deputy: s.deputy ? indexOf(s, s.deputy) : null,

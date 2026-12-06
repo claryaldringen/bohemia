@@ -24,8 +24,8 @@ s libovolně skupinami hráče (`parties`) a jejich hloučky (`groups`).
     s polem `party`. Hlouček jsou lidé jedné skupiny na jednom místě.
   - `JourneyParty` (skupina hráče – výběr s jedním rozkazem): `id`, `phase: 'out' | 'returning'`,
     `arrivedTick` (takt, od kterého stojí všechny její hloučky – od něj běží čekání; null = některý
-    jde), `crossing` (rozkaz „Přes okraj“), `leaderless` (ztratila vojvodu), `horseWork` (práce
-    s koňmi doma – Koně výpravy níž).
+    jde), `crossing` (rozkaz „Přes okraj“), `horseWork` (práce s koňmi doma – Koně výpravy níž),
+    `attack` a `engaged` (útočí, je napadená – Útok a boj skupin níž).
   - `JourneyPhase` (`out` → `returning` → `done`) je fáze pohledu a starších bodů.
 - **Rozkazy a příkazy** – `JourneyOrder`: `go` (místo `pos` na mapě `cell`; chybí = mapa vůdce
   výběru), `cross` (sousední políčko hloučku vůdce v 8 směrech; jiné se zahodí – cíl do pohledu je
@@ -42,8 +42,8 @@ s libovolně skupinami hráče (`parties`) a jejich hloučky (`groups`).
   - `{ kind: 'saddle', people?, recruits? }` a `{ kind: 'dismount', people? }` – Osedlat a Sesednout
     (Koně výpravy níž).
 - **Skupiny** – `journey-parties.ts`, `applyCommand(s, command, ctx, out)` (krok ho volá pro každý
-  záměr): rozkazy hráče platí jen pro skupiny bez `leaderless`, `recall` pro všechny. Rozkaz lidem:
-  - vybraní = živí lidé ve výpravě z `people` (skupina bez `leaderless`), nováčci `recruits` (id, která
+  záměr): rozkazy hráče platí jen pro skupiny bez `engaged`, `recall` pro všechny. Rozkaz lidem:
+  - vybraní = živí lidé ve výpravě z `people` (skupina bez `engaged`), nováčci `recruits` (id, která
     ve výpravě nejsou) přibudou v novém hloučku na `home.pos`;
   - ověření předem: „Přes okraj“ na políčko nesousedící s hloučkem vůdce výběru se zahodí; nováčci
     ze vsi už odešli, proto stojí doma v nové skupině bez rozkazu (`standAtHome`, `arrivedTick` =
@@ -75,7 +75,8 @@ intents, world)` → `JourneyStep { state, villageEvents, notices, knowledge?, w
   ze zásob své vsi). Domovská ves `world.villageAt(home, den)`: člověk, který v jejím stavu není
   (zemřel – stáří, hlad), je `fallen`. Ztráty (`afterLosses`): hlouček bez živých zmizí i s padlými
   (bez událostí; znalost jeho mapy jde rodu), skupina bez hloučků zmizí, skupina s padlým vojvodou
-  dostane `leaderless` a jde domů (`turnHome`; vrací-li se už, jde dál), výprava bez skupin `done`.
+  stojí či jde dál a hráč ji řídí (groups.md – bod 7, Rozhodnutí plánu 12), výprava bez skupin `done`
+  (boje skupin, které ještě běží, skončí – `abandonFights`).
   Ves bez spočteného dne → krok čeká jako tažení; ves, která zanikla (volitelný
   `CampaignWorld.villageGone`), výpravu ukončí bez událostí. Den vyslání se nekontroluje.
 - **Čekání** – skupina, jejíž hloučky všechny stojí, dostane `arrivedTick` (jen když je null); po
@@ -106,13 +107,14 @@ intents, world)` → `JourneyStep { state, villageEvents, notices, knowledge?, w
   je s výpravou pryč, i člověk přidaný záměrem, na který krok před koncem už nedošel (plán
   2026-11-14 – Review Focus 2, Úloha 5; návrh Clauda). Hráč dostane upozornění `journey-returned` `{ journeyId, leader?, female? }`
   s vůdcem hloučku (`partyLeader`; bez jména `leader` chybí) – text „Bořivoj se vrátil.“
-  (`player-notices.ts` ve webu). Skupina `leaderless` upozornění nemá – vojvoda se nevrátil (návrh
-  Clauda). Hlouček i jeho lidé ze stavu zmizí, skupina bez hloučků taky.
+  (`player-notices.ts` ve webu) – vůdce ze živých, padlý vojvoda mezi nimi není. Hlouček i jeho lidé
+  ze stavu zmizí, skupina bez hloučků taky.
 - **Převod** – `upgradeJourney(state)` (`journey-upgrade.ts`; plán 2026-11-14 – Rozhodnutí 4): bod
   nového tvaru se současnou verzí mřížky vrátí beze změny (týž objekt), bod před výpravami převede
   (`fromLegacy`) – skupina 0 s hloučkem 0, `arrivedTick` a fáze `returning` přejdou do skupiny,
-  vojvoda dostane `leaderName` jako `name`, skupina bez živého vojvody `leaderless`, hlouček venku na
-  cestě přes okraj `crossing`. Bod bez `marchGridVersion` (verze mřížky pochodu, podle které vznikly
+  vojvoda dostane `leaderName` jako `name`, hlouček venku na cestě přes okraj `crossing`. Značku
+  `leaderless` (skupina bez vojvody do Úlohy A2 plánu 2026-12-06-groups) převod smaže
+  (`withoutLeaderless` – kopie jen, když ji některá skupina má). Bod bez `marchGridVersion` (verze mřížky pochodu, podle které vznikly
   úseky – `MARCH_GRID_VERSION`; plán 2026-11-16-dense-forest, Rozhodnutí 9) dostane kopii hloučků
   bez úseků a verzi (`replanLegs` – war.md, Pohyb vojska, Rozjeté úseky); krok úseky spočte
   z uložené polohy. `newJourney` verzi nese od začátku. Idempotentní, vstup nemění; volá ho krok
@@ -153,7 +155,7 @@ untilTick, pen }`: vesničan `groomId` (null = nikdo doma), jezdci (id osob), ta
   přímé vzdálenosti tempem jednoho pěšího (`marchSpeed` – i sníh) + `JOURNEY.mountWaitS`, krát
   `TICKS_PER_SECOND`, nahoru. Osedlání: vesničan → ohrada → jezdci; bez vesničana jezdci → ohrada
   → jezdci. Sesednutí: vesničan → jezdci (koně pak odvede sám).
-- **Osedlat** – vybraní `chosenMembers` (živí, skupina bez `leaderless`); noví lidé `recruits`
+- **Osedlat** – vybraní `chosenMembers` (živí, skupina bez `engaged`); noví lidé `recruits`
   stojí doma v nové skupině bez rozkazu (`joinAtHome`, `arrivedTick` = takt), ostatní zůstanou ve
   svých skupinách. Po skupinách, skupina s `horseWork` příkaz nevidí: jezdec s `led` nasedne hned
   (i venku); jezdci bez koně u sebe, jejichž hlouček je na `home.cell` a kůň v ohradě
@@ -408,7 +410,7 @@ ze zásob vsi, návrat i scéna jsou výprava beze změny.
   a `JourneyParty.bySteward?` (hlídku poslal správce – Úloha 7; jen s `patrol`).
 - **Příkaz** `{ kind: 'patrol', people?, settings, bySteward? }` (`applyCommand` → `setPatrol`;
   `bySteward` posílá jen úloha správce `stepStewardGuards` – nastavení bez něj značku smaže): platí celým
-  skupinám vybraných lidí (`chosenMembers` – bez dělení, bez `leaderless`) ve fázi `out`; neplatné
+  skupinám vybraných lidí (`chosenMembers` – bez dělení, bez `engaged`) ve fázi `out`; neplatné
   nastavení se zahodí, `null` i nastavení bez blokování pole smaže. Stojící skupině lhůta začne znovu
   od taktu příkazu, jedoucí platí nastavení až od zastavení (návrh Clauda). Rozkaz (`orderParty` –
   `go`, `cross`, `home`) i `turnHome` (čekání, `recall`, ztráta vojvody, konec lovu) pole i `bySteward` smažou;
@@ -596,7 +598,7 @@ Boj počítá tažení (`docs/code/war.md` – Vojsko proti hlídce); výprava j
   `wounded` a `woundedDay`; domovská ves dostane za každého `journey-casualty` s `by: 'army'` (den
   taktu, `ref` jako u šelem). S `turnHome` jde skupina `party` (je-li venku) domů – `turnHome`
   smaže hlídání. Po záměrech taktu `journeyTick` zavolá `afterLosses` (hlouček bez živých zmizí,
-  padlý vojvoda – `leaderless` a domů, výprava bez skupin skončí).
+  výprava bez skupin skončí). Ztráty z boje skupin nesou `by` – Útok a boj skupin níž.
 - **Ves** – `inbox.ts`: `journey-casualty` s `by: 'army'` → `applyArmyCasualty`
   (`war/raid-apply.ts`): padlý jako `applyLineManFell` (kronika `death` s `cause: 'war'`, bez
   pohřbu, nástupnictví týž den), raněný `wound` (`WAR.wounded.days`, los smrti na rány).
@@ -1272,7 +1274,7 @@ Lov vsi je součást výpravy domovské vsi (`docs/design/hunting.md`; plán –
   polohu, člověk `health`; padlý kůň (`horseLost`) → `mounted` false, `horse` i `horseId` pryč (ves
   koně ztratí výsledkem); `down` a `killed` → `fallen`, jinak `wounded` a `woundedDay` – nová ztráta
   dá `HuntTickOut.losses` a `huntStep` zavolá `afterLosses` (padlý zmizí i se svým hloučkem, jméno
-  a kůň zůstanou ve `strikers`; padlý vojvoda – skupina `leaderless` jde domů). Konec souboje dá
+  a kůň zůstanou ve `strikers`; padlý vojvoda – skupina loví dál). Konec souboje dá
   `HuntTickOut.ended`: lovící skupiny jdou domů s honci (`turnHome` – cíl `home.pos` je dvorec, odkud
   honci vyšli; plán – Otázky vyřešeno 2), pozdější rozkaz hráče návrat nahradí. V taktu `homeTick`
   lov ze stavu zmizí.
@@ -1385,9 +1387,9 @@ Lov vsi je součást výpravy domovské vsi (`docs/design/hunting.md`; plán –
 
 ## Útok a boj skupin (plán 2026-12-06-groups – Úloha A1 – `domain/war/journey-fight.ts`)
 
-Pravidla: `docs/design/groups.md` (body 2, 6–8, Rozhodnutí plánu 1–8). Skupina výpravy útočí na
+Pravidla: `docs/design/groups.md` (body 2, 6–8, Rozhodnutí plánu 1–12). Skupina výpravy útočí na
 skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažení a hlídka) počítá výprava
-útočníka; obránce, druhá výprava a doručení přijdou v dalších úlohách (A2, A3).
+útočníka; napadená výprava dostane záměry (Úloha A2), doručení mezi výpravami přidá A3.
 
 - **Stav** – `JourneyParty.attack` (`FightTarget` – výprava, skupina, hráč, rod a domovská ves
   cíle, `personId` z kliku na člověka), `JourneyState.fights` (`JourneyFight` – id z `nextId`, cíl,
@@ -1411,21 +1413,50 @@ skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažen
   hloučku, znovu jen u stojícího hloučku s jiným cílem.
 - **Otevření** – `openFight`: útočníci `attackersOf` (živí nezranění na mapě cíle, osoba ve stavu
   domovské vsi, `fightStrength` – jezdec s koněm `riderHorse`; šik `formationSpot`), skupina boje =
-  skupina výpravy s `attack-all`, bez velitele; obránci `patrolDefenders` nad hloučky cíle ze stavu
+  skupina výpravy s `attack-all`, bez velitele; obránci `partyDefenders` nad hloučky cíle ze stavu
   jeho domovské vsi (`MissingData`). Nikdo k boji – `endAttack`. Boj výpravy s týmž cílem na téže
-  mapě – skupina se přidá (bojovníci z `openBattle` bez obránců); jinak nový `JourneyFight`
-  a `TickOut.attacks` (`{ defenderHouseId, day }` → `JourneyStep.attacks`). Pak `stopRest`,
-  `standApart` (každý ve vlastním hloučku), `chooseFoe` s `personId`.
-- **Takt boje** – `battleStep`: `dropStrays` (bojovník, jehož člověk ve skupině boje není, je
+  mapě – skupina se přidá (bojovníci z `openBattle` bez obránců); jinak nový `JourneyFight`,
+  `TickOut.attacks` (`{ defenderHouseId, day }` → `JourneyStep.attacks`) a cíli `engaged`
+  (`TickOut.fightCommands` → `JourneyStep.journeyCommands`). Pak `stopRest`, `standApart` (každý
+  ve vlastním hloučku), `chooseFoe` s `personId`. Cíl v boji jiné výpravy (`engagedBy` – `fightsOther`)
+  útok zahodí už při přiblížení (`endAttack`; Rozhodnutí plánu 10).
+- **Takt boje** – `battleStep`: boj bez skupin výpravy (`parties` prázdné – všechny odešly rozkazem
+  či napadením) skončí `withdrawn` bez taktu; jinak `dropStrays` (bojovník, jehož člověk ve skupině boje není, je
   `fled`), `releaseChosen` (padlý nebo utíkající cíl kliku – zase „útočit na vše“), `battleTick`
   na `fieldOf` (mřížka pochodu, `forts` prázdné) s `tickRandom(seed, takt, 'fight:<id>')`,
   `syncAttackers` (poloha hloučku, zdraví, ležící zabitý `fallen`, raněný `wounded` – ves
   `journey-casualty` s `by: 'army'` jednou), konec `endFight`: `defenders` → `turnHome`, jinak
   `nextTarget` (skupina z `enemyHouses` v dohledu, ne v boji s jinou výpravou, nejbližší), nebo
   `endAttack`.
+- **Obránce** (Úloha A2; Rozhodnutí plánu 7, 9, 10) – boj patří útočníkovi, napadená výprava dostane
+  záměry `FightCommand` (`campaign-types.ts`; `journeyId`, `tick`, `body`; aplikace je zařadí
+  v pořadí pole – doručí A3; `computeWithLoads` je nese v `LoadedStep<S, C>` jako ztráty hlídky
+  u tažení `CampaignJourneyCommand`):
+  - otevření – `{ kind: 'engaged', party, by }` (`FightRef` – výprava a id boje) v taktu otevření;
+  - konec (`endFight` → `releaseTarget`, oba v taktu konce) – `army-losses` (ležící obránci zabití
+    `fallen`, ostatní ležící `wounded`, `turnHome` = vyhráli útočníci, `by`) a `released` s `at` –
+    místo živého obránce nejbližšího průměru jejich poloh (`standingPlace`), nikdo živý – null;
+  - výprava útočníka skončí uprostřed boje (`settleDone`, zaniklá domovská ves v `homeDay`) –
+    `abandonFights`: boje `withdrawn` a táž dvojice záměrů, ať napadená skupina nestojí navždy.
+- **Napadená skupina** (`journey-parties.ts`) – `engage`: `JourneyParty.engaged` (`FightRef`; první
+  boj zůstane, další `engaged` nic – souběh, návrh Clauda), `leaveHunt`, útok smazán, `leaveFights`
+  (vlastní boj bez skupin pak skončí `withdrawn` – i proti tomu, kdo ji napadl, Rozhodnutí plánu 10),
+  `stopRest`. Rozkazy hráče jejím lidem zahodí `chosenMembers`, čekání (`waitDays`) neběží, pohled
+  ji ukáže neřiditelnou (`controllable`). `armyLosses` s `by` – `ref`
+  `journey:<id>:fight:<výprava útočníka>:<boj>:<osoba>` (doručení podruhé ves zahodí), `turnHome` jen
+  skupině, kterou boj `by` drží. `release` – jen se shodným `by`: `engaged` zmizí, hloučky skupiny
+  na mapě `at` stojí na `at.pos` (`leg` null, stojící splynou – `mergeGroups`), skupina venku čeká od
+  tohoto taktu; zlomení obránci jdou domů odtud.
+- **Bez vojvody** (Rozhodnutí plánu 12) – `leaderless` zanikl: skupina s padlým vojvodou stojí či
+  jde dál a poslouchá, upozornění o návratu nese vůdce ze živých; starší body převede `upgradeJourney`.
 - **Síla** – `fight-strength.ts` `fightStrength(home, person, day, horse)`: muž rodu
   `lineManStrength` (s koněm), muž `WAR.defenderAges.manFrom` let do stáří `villagerStrength`
-  × štěstí vsi, ostatní `WAR.strength.defenderOther`; `patrolDefenders` volá totéž.
+  × štěstí vsi, ostatní `WAR.strength.defenderOther`; `partyDefenders(home, spots, day)`
+  (`patrol-fight.ts`, `PartySpot` – místo a lidé hloučku) volá totéž pro hlídku napadenou tažením
+  i skupinu napadenou výpravou.
 - **Testy** – `war/__tests__/journey-fight.test.ts` (přiblížení, otevření v dohledu, cíl odešel,
   cíl bez lidí, zlom útočníků, vyhraný boj a další cíl, rozkaz v boji, klik na člověka, ztráty
-  jednou, jezdec, po kouscích = vcelku), `fight-strength.test.ts`.
+  jednou, jezdec, po kouscích = vcelku; obránce – `engaged`, `released`, `army-losses` a zlom,
+  ztráty doručené dvakrát, záměry cíli při otevření a konci, souběh `withdrawn`, cíl v jiném boji,
+  konec výpravy v boji), `fight-strength.test.ts`; bez vojvody `journey-parties.test.ts`,
+  `journey-upgrade.test.ts`, `journey-hunt.test.ts`.

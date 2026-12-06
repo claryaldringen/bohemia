@@ -105,10 +105,12 @@ export function membersOf(state: JourneyState, party: number): JourneyState['mem
   return state.members.filter((m) => groups.has(m.group));
 }
 
-/** Hráč skupině rozkazuje – neztratila vojvodu (krok ji pak označí `leaderless`). */
-export function controllable(state: JourneyState, party: JourneyParty): boolean {
-  if (party.leaderless) return false;
-  return !membersOf(state, party.id).some((m) => m.lord && m.status === 'fallen');
+/**
+ * Hráč skupině rozkazuje – není napadená jinou výpravou (`engaged`; groups.md – Rozhodnutí plánu 9).
+ * Padlý vojvoda nevadí (Rozhodnutí plánu 12).
+ */
+export function controllable(party: JourneyParty): boolean {
+  return party.engaged === undefined;
 }
 
 /** Celé dny do návratu: 3 hned po dojetí, pak 2, 1; skupina, která jede, nebo se vrací – null. */

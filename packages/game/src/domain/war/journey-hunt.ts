@@ -157,7 +157,7 @@ function rememberStriker(hunt: JourneyHunt, m: JourneyMember): void {
 }
 
 /**
- * Skupina `party` opouští lov (jiný rozkaz, odvolání, ztráta vojvody – plán Úloha 7): v souboji, který
+ * Skupina `party` opouští lov (jiný rozkaz, odvolání, napadení – plán Úloha 7): v souboji, který
  * běží, její lidé dál nejednají (`dropHunters` – výcvik a rány jim zůstanou pro výsledek) a skupina
  * přestane lovit; dál platí nový rozkaz. Skupina, která neloví, beze změny.
  */

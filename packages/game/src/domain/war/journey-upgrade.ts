@@ -23,7 +23,7 @@ import { replanLegs } from './movement';
  * Vstup nemění; převod je idempotentní.
  */
 export function upgradeJourney(state: JourneyState | LegacyJourneyState): JourneyState {
-  const current = isLegacy(state) ? fromLegacy(state) : state;
+  const current = isLegacy(state) ? fromLegacy(state) : withoutLeaderless(state);
   if (current.marchGridVersion === MARCH_GRID_VERSION) return current;
   const upgraded = { ...current, groups: current.groups.map((g) => ({ ...g })) };
   replanLegs(upgraded);
@@ -33,7 +33,7 @@ export function upgradeJourney(state: JourneyState | LegacyJourneyState): Journe
 /**
  * Starší bod výjezdu (jedna skupina) v novém tvaru – skupina 0 s hloučkem 0, čekání (`arrivedTick`)
  * a fáze `returning` přejdou do skupiny, vojvoda dostane `leaderName` jako `name`. Skupina bez
- * živého vojvody je `leaderless` (starý krok bez něj rozkazy zahazoval). Hlouček venku na cestě přes
+ * živého vojvody hráče poslouchá (groups.md – Rozhodnutí plánu 12). Hlouček venku na cestě přes
  * okraj (cíl na jiné mapě – jinou trasu starý rozkaz ven neměl) dostane `crossing`, ať zastaví na
  * okraji jako dřív. Jezdec na koni (`mounted`) dostane `horse: 'ridden'` bez `horseId` – ves o koni
  * neví, kůň se vrátí s ním (plán 2026-11-14 – Úloha 3).
@@ -52,7 +52,6 @@ function fromLegacy(state: LegacyJourneyState): JourneyState {
     phase: phase === 'returning' ? 'returning' : 'out',
     arrivedTick,
     ...(crossing ? { crossing: true as const } : {}),
-    ...(members.some((m) => m.lord && m.status === 'active') ? {} : { leaderless: true as const }),
   };
   return {
     ...rest,
@@ -67,6 +66,23 @@ function fromLegacy(state: LegacyJourneyState): JourneyState {
     groups: groups.map((g) => ({ ...g, party: 0 })),
     parties: [party],
     nextId: 1,
+  };
+}
+
+/**
+ * Bod z doby, kdy skupina bez vojvody byla `leaderless` (do Úlohy A2 plánu 2026-12-06-groups) – dnes
+ * stojí či jde dál a hráč ji řídí (Rozhodnutí plánu 12): značka zmizí. Bez ní týž objekt.
+ */
+function withoutLeaderless(state: JourneyState): JourneyState {
+  const parties = state.parties as (JourneyParty & { leaderless?: true })[];
+  if (!parties.some((p) => p.leaderless !== undefined)) return state;
+  return {
+    ...state,
+    parties: parties.map((p) => {
+      const copy = { ...p };
+      delete copy.leaderless;
+      return copy;
+    }),
   };
 }
 

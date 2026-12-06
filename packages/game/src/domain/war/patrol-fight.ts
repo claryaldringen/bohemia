@@ -5,6 +5,7 @@ import { MissingData, sameCell, type TickContext } from './campaign-tick';
 import type { CampaignAttack, CampaignJourneyCommand, CampaignState } from './campaign-types';
 import type { Defender } from './defenders';
 import { fightStrength } from './fight-strength';
+import type { Pos } from './march-grid';
 import { dist2 } from './orders';
 import type { PatrolPoint } from './patrol-types';
 
@@ -58,16 +59,25 @@ export function meetsPatrol(s: CampaignState, ctx: TickContext): boolean {
 }
 
 /**
- * Muži hlídky do boje (patrols.md – Vojsko proti hlídce, bod 4): lidé hloučků (`members`) ze stavu
- * domovské vsi `home` v den `day`, silou jako obránci vsi (`fightStrength` – muž rodu s lukem,
- * muž 16–44 let silou vesničana, ostatní `defenderOther`); každý hlouček je skupina domů s jediným
- * „domem“ – místem hloučku, odkud se nevzdálí víc než `houseGroupM`. Zraněný a kdo ve vsi není,
- * nebojuje. Pořadí hloučků a lidí v nich. Hloučky skupiny napadené Útokem výpravy
- * (`journey-fight.ts`) bojují stejně.
+ * Hlouček napadené skupiny na mapě boje: místo a id lidí domovské vsi (chybí – bod hlídky uložený
+ * před Úlohou 12 plánu 2026-12-05-patrols, nikdo).
  */
-export function patrolDefenders(
+export interface PartySpot {
+  pos: Pos;
+  members?: readonly number[];
+}
+
+/**
+ * Lidé napadené skupiny do boje (patrols.md – Vojsko proti hlídce, bod 4; groups.md – bod 3,
+ * Rozhodnutí plánu 5): lidé hloučků (`members`) ze stavu domovské vsi `home` v den `day`, silou
+ * jako obránci vsi (`fightStrength` – muž rodu s lukem, muž 16–44 let silou vesničana, ostatní
+ * `defenderOther`); každý hlouček je skupina domů s jediným „domem“ – místem hloučku, odkud se
+ * nevzdálí víc než `houseGroupM`. Zraněný a kdo ve vsi není, nebojuje. Pořadí hloučků a lidí
+ * v nich. Hlídka napadená vojskem tažení i skupina napadená Útokem výpravy (`journey-fight.ts`).
+ */
+export function partyDefenders(
   home: VillageState,
-  spots: readonly Pick<PatrolPoint, 'pos' | 'members'>[],
+  spots: readonly PartySpot[],
   day: number,
 ): Defender[] {
   const people = new Map(home.people.map((p) => [p.id, p]));

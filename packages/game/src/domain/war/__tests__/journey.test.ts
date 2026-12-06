@@ -902,40 +902,45 @@ describe('člen výjezdu zemře doma (Review Focus 1)', () => {
     expect(phaseOf(ordered)).toBe('out');
   });
 
-  it('zemře-li vojvoda, zbytek se vrací sám a rozkazy hráče se zahodí', () => {
+  it('zemře-li vojvoda, zbytek stojí a poslouchá rozkazy (groups.md – bod 7, Rozhodnutí plánu 12)', () => {
     const world = dyingWorld([1]);
     const at = stepJourney(journey(), DEATH, [], world).state;
     expect(statuses(at)).toEqual(['fallen', 'active']);
-    expect(phaseOf(at)).toBe('returning');
-    expect(at.groups[0]!.goal).toEqual({ cell: HOME.cell, pos: HOME.pos });
-    expect(at.groups[0]!.arrived).toBe(false);
-    expect(arrivedOf(at)).toBeNull();
-    // rozkaz v taktu úmrtí i po něm se zahodí
-    const orders = [
-      intent(DEATH, 1, { kind: 'go', pos: { x: 5, z: 305 } }),
-      intent(DEATH + 10, 2, { kind: 'cross', cell: EAST }),
-      intent(DEATH + 20, 3, { kind: 'go', pos: { x: 5, z: 305 } }),
-    ];
-    const plain = stepJourney(journey(), DEATH + 30, [], world).state;
-    const ordered = stepJourney(journey(), DEATH + 30, orders, world).state;
-    expect(JSON.stringify(ordered)).toBe(JSON.stringify(plain));
-    expect(phaseOf(ordered)).toBe('returning');
-    // družina dojede domů: návrat do vsi ano, upozornění „Bořivoj se vrátil.“ ne – nevrátil se
-    const done = stepJourney(journey(), DEATH + 400, orders, world);
+    expect(phaseOf(at)).toBe('out');
+    expect(at.groups[0]).toMatchObject({ pos: NEAR, arrived: true });
+    expect(at.parties[0]).not.toHaveProperty('leaderless');
+    // rozkaz v taktu úmrtí i po něm platí
+    const there: Pos = { x: 5, z: 305 };
+    const ordered = stepJourney(
+      journey(),
+      DEATH + 10,
+      [
+        intent(DEATH, 1, { kind: 'cross', cell: EAST }),
+        intent(DEATH + 10, 2, { kind: 'go', pos: there }),
+      ],
+      world,
+    ).state;
+    expect(ordered.groups[0]!.goal!.pos).toEqual(there);
+    expect(phaseOf(ordered)).toBe('out');
+    // družina dojede domů: návrat do vsi a upozornění s vůdcem živých – padlý vojvoda to není
+    const done = stepJourney(journey(), DEATH + 400, [intent(DEATH, 1, { kind: 'home' })], world);
     expect(done.state.phase).toBe('done');
     expect(done.villageEvents.map((e) => [e.villageId, e.body.kind])).toEqual([
       ['lhota', 'away-ends'],
     ]);
-    expect(done.notices).toEqual([]);
+    expect(done.notices.map((n) => n.kind)).toEqual(['journey-returned']);
+    expect(JSON.stringify(done.notices)).not.toContain('Bořivoj');
   });
 
-  it('rozkaz před smrtí vojvody platí – zahazují se až od ní', () => {
+  it('rozkaz před smrtí vojvody platí i po ní', () => {
     const world = dyingWorld([1]);
     const there: Pos = { x: 5, z: 305 };
     const early = [intent(DEATH - 1, 1, { kind: 'go', pos: there })];
     const before = stepJourney(journey(), DEATH - 1, early, world).state;
     expect(before.groups[0]!.goal!.pos).toEqual(there);
-    expect(phaseOf(stepJourney(before, DEATH, early, world).state)).toBe('returning');
+    const after = stepJourney(before, DEATH, early, world).state;
+    expect(phaseOf(after)).toBe('out');
+    expect(after.groups[0]!.goal!.pos).toEqual(there);
   });
 
   it('bez živých členů venku výjezd skončí a vydá znalost mapy, kde stál', () => {

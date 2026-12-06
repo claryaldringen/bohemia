@@ -334,33 +334,23 @@ describe('upozornění', () => {
     ]);
   });
 
-  it('vojvoda zemře doma – skupina leaderless jde domů, rozkaz hráče ji nezmění, upozornění chybí', () => {
+  it('vojvoda zemře doma – skupina jde dál a poslouchá rozkazy (groups.md bod 7); upozornění s vůdcem živých', () => {
     const DEATH_DAY = SUMMER + 1;
     const DEATH = firstTickOf(DEATH_DAY);
     const world = worldOf(MEADOW, [1], DEATH_DAY);
-    const begin = start([person(1), person(2)], go(C));
+    const begin = start([person(1), person(2, { name: 'Vítek' })], go(C));
     const at = stepJourney(begin, DEATH, [], world).state;
-    expect(at.parties[0]).toMatchObject({
-      phase: 'returning',
-      leaderless: true,
-      arrivedTick: null,
-    });
-    expect(at.groups[0]!.goal).toEqual({ cell: HOME.cell, pos: HOME.pos });
-    const orders = [order(DEATH + 5, 1, go(A)), order(DEATH + 9, 2, go(B), [2])];
-    const plain = stepJourney(begin, DEATH + 30, [], world).state;
-    expect(JSON.stringify(stepJourney(begin, DEATH + 30, orders, world).state)).toBe(
-      JSON.stringify(plain),
-    );
-    const done = stepJourney(begin, DEATH + 600, orders, world);
+    expect(memberOf(at, 1).status).toBe('fallen');
+    expect(at.parties[0]!.phase).toBe('out');
+    expect(at.parties[0]).not.toHaveProperty('leaderless');
+    const moved = stepJourney(begin, DEATH + 6, [order(DEATH + 5, 1, go(A))], world).state;
+    expect(groupOf(moved, 2).goal).toEqual({ cell: HOME.cell, pos: A });
+    const done = stepJourney(begin, DEATH + 600, [order(DEATH + 5, 1, { kind: 'home' })], world);
     expect(done.state.phase).toBe('done');
-    // poslední hlouček výjezdu – away-ends bez personIds (domů každý, kdo je ještě pryč)
-    expect(done.villageEvents.map((e) => e.body)).toEqual([
-      { kind: 'away-ends', refId: 'j1', untilDay: done.villageEvents[0]!.day },
-    ]);
-    expect(done.notices).toEqual([]);
+    expect(done.notices.map((n) => n.payload)).toEqual([{ journeyId: 'j1', leader: 'Vítek' }]);
   });
 
-  it('vojvoda sám v hloučku zemře doma – zbytek skupiny je leaderless, jde domů a rozkaz ho nezmění', () => {
+  it('vojvoda sám v hloučku zemře doma – zbytek skupiny dál poslouchá rozkazy', () => {
     const DEATH_DAY = SUMMER + 1;
     const DEATH = firstTickOf(DEATH_DAY);
     const world = worldOf(MEADOW, [1], DEATH_DAY);
@@ -375,13 +365,10 @@ describe('upozornění', () => {
     expect(partyOf(begin, 1).id).toBe(partyOf(begin, 7).id);
     const at = stepJourney(begin, DEATH, [], world).state;
     expect(at.members.some((m) => m.ref.personId === 1)).toBe(false);
-    expect(partyOf(at, 7)).toMatchObject({ phase: 'returning', leaderless: true });
-    expect(groupOf(at, 7).goal).toEqual({ cell: HOME.cell, pos: HOME.pos });
-    const orders = [order(DEATH + 5, 1, go(A)), order(DEATH + 9, 2, go(B), [7])];
-    const plain = stepJourney(begin, DEATH + 30, [], world).state;
-    expect(JSON.stringify(stepJourney(begin, DEATH + 30, orders, world).state)).toBe(
-      JSON.stringify(plain),
-    );
+    expect(partyOf(at, 7).phase).toBe('out');
+    expect(partyOf(at, 7)).not.toHaveProperty('leaderless');
+    const moved = stepJourney(begin, DEATH + 10, [order(DEATH + 9, 2, go(B), [7])], world).state;
+    expect(groupOf(moved, 7).goal).toEqual({ cell: HOME.cell, pos: B });
   });
 });
 

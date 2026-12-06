@@ -193,7 +193,7 @@ function holdGroup(
 /** „Hlídka nepustila {vůdce} dál.“ – vůdce hloučku (`partyLeader` živých), bez vojvody skupiny bez jména. */
 function stoppedNotice(s: JourneyState, g: JourneyGroup, party: JourneyParty, out: TickOut): void {
   const living = s.members.filter((m) => m.group === g.id && m.status === 'active');
-  const leader = party.leaderless ? undefined : partyLeader(living);
+  const leader = partyLeader(living);
   out.notices.push({
     playerId: s.playerId,
     kind: 'patrol-stopped',

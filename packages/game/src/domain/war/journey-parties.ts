@@ -10,6 +10,7 @@ import { dropHunters } from './hunt-fight';
 import { homeVillage, horseWorkTicks, pickGroom, riderHorse, sendHorse } from './journey-horses';
 import { joinHunt, leaveHunt, quarryOut, startHunt } from './journey-hunt';
 import type {
+  FightRef,
   FightTarget,
   HorseWork,
   JourneyCommand,
@@ -57,10 +58,11 @@ function leads(a: JourneyMember, b: JourneyMember): boolean {
  * Příkaz v taktu (`stepJourney` ho volá pro každý záměr v pořadí `seq`): rozkaz lidem (`order`),
  * odvolání domů (`recall`), Osedlat (`saddle`), Sesednout (`dismount`), lov vsi (`hunt` –
  * `startHunt`, honci vyjdou v tomto taktu; běží-li jiný lov, nic), útok na zvíře (`strike`),
- * nastavení hlídání (`patrol` – `setPatrol`), ztráty hlídky v boji s vojskem (`army-losses` –
- * `armyLosses`) a Útok na skupinu jiné výpravy (`attack` – `attackPeople`). Rozkazy hráče platí
- * jen pro skupiny bez
- * `leaderless`, `recall` pro všechny. `ctx` je svět taktu pro příkazy, které čtou ves (koně
+ * nastavení hlídání (`patrol` – `setPatrol`), ztráty skupiny v boji s vojskem či jinou výpravou
+ * (`army-losses` – `armyLosses`), Útok na skupinu jiné výpravy (`attack` – `attackPeople`),
+ * napadení skupiny jinou výpravou (`engaged` – `engage`) a propuštění po boji (`released` –
+ * `release`). Rozkazy hráče platí jen pro skupiny bez `engaged`, `recall` pro všechny. `ctx` je
+ * svět taktu pro příkazy, které čtou ves (koně
  * a vesničan); `out` dostane znalost map hloučků, které příkaz zastavil (zastavení je dojetí),
  * a události do vsi (`journey-horse`, `hunt-leave`).
  */
@@ -98,7 +100,64 @@ export function applyCommand(
     case 'attack':
       attackPeople(s, command, out);
       break;
+    case 'engaged':
+      engage(s, command, out);
+      break;
+    case 'released':
+      release(s, command);
+      break;
   }
+}
+
+/** Týž boj (výprava a id boje). */
+function sameFight(a: FightRef, b: FightRef): boolean {
+  return a.journeyId === b.journeyId && a.fightId === b.fightId;
+}
+
+/**
+ * Napadení (groups.md – Rozhodnutí plánu 9 a 10; plán 2026-12-06-groups – Úloha A2): lidé skupiny
+ * `party` bojují jako obránci v boji `by` jiné výpravy – skupina dostane `engaged`, zastaví
+ * (`stopRest`), lov opustí (`leaveHunt`), vlastní útok skončí a z vlastních bojů odejde
+ * (`leaveFights`; boj, ve kterém pak nezbude žádná její skupina, skončí `withdrawn` a doručí se
+ * jako každý konec – i boj proti tomu, kdo ji napadl). Rozkazy hráče jejím lidem neplatí
+ * (`chosenMembers`) a čekání neběží, dokud nepřijde `released` téhož boje. Skupina, která už
+ * napadená je, si nechá první boj (souběh dvou útoků – návrh Clauda); neznámá skupina – nic.
+ */
+function engage(
+  s: JourneyState,
+  command: Extract<JourneyCommand, { kind: 'engaged' }>,
+  out: TickOut,
+): void {
+  const party = s.parties.find((p) => p.id === command.party);
+  if (party === undefined || party.engaged !== undefined) return;
+  party.engaged = { journeyId: command.by.journeyId, fightId: command.by.fightId };
+  leaveHunt(s, party.id);
+  delete party.attack;
+  leaveFights(s, party);
+  stopRest(s, party, out);
+}
+
+/**
+ * Propuštění po boji (groups.md – Rozhodnutí plánu 7; Review Focus 5): platí jen skupině napadené
+ * bojem `by` – `engaged` zmizí a její hloučky na mapě `at` stojí na místě, kde obránci stáli na
+ * konci boje (úsek se spočte znovu; stojící hloučky na stejném místě splynou). Skupina venku
+ * stojí a čeká od tohoto taktu; zlomení obránci (`army-losses` s `turnHome` před ním) jdou domů
+ * odtud. Opakované či cizí propuštění – nic.
+ */
+function release(s: JourneyState, command: Extract<JourneyCommand, { kind: 'released' }>): void {
+  const party = s.parties.find((p) => p.id === command.party);
+  if (party?.engaged === undefined || !sameFight(party.engaged, command.by)) return;
+  delete party.engaged;
+  const at = command.at;
+  if (at !== null) {
+    for (const g of s.groups) {
+      if (g.party !== party.id || !sameCell(g.cell, at.cell)) continue;
+      g.pos = { x: at.pos.x, z: at.pos.z };
+      g.leg = null;
+    }
+    mergeGroups(s, party.id, (a, b) => a.arrived && b.arrived && samePlace(a, b));
+  }
+  if (party.phase === 'out') party.arrivedTick = s.tick;
 }
 
 /**
@@ -195,11 +254,14 @@ export function leaveFights(s: JourneyState, party: JourneyParty): void {
 }
 
 /**
- * Ztráty hlídky v boji s vojskem (patrols.md – Vojsko proti hlídce, bod 4; plán 2026-12-05-patrols,
- * Úloha 12): padlí jsou `fallen`, ranění `wounded` (zpomalí návrat), domovská ves dostane
- * `journey-casualty` s `by: 'army'` (smrt s nástupnictvím, rány jako ve válce); s `turnHome` jde
- * skupina `party` domů – i ranění se zbytkem. Kdo už na výpravě není nebo nežije, se přeskočí;
- * hloučky bez živých smaže krok (`afterLosses`).
+ * Ztráty skupiny v boji s vojskem (patrols.md – Vojsko proti hlídce, bod 4; plán 2026-12-05-patrols,
+ * Úloha 12) či s jinou výpravou (groups.md – Rozhodnutí plánu 7; Úloha A2 – `by`): padlí jsou
+ * `fallen`, ranění `wounded` (zpomalí návrat), domovská ves dostane `journey-casualty` s `by: 'army'`
+ * (smrt s nástupnictvím, rány jako ve válce); s `turnHome` jde skupina `party` domů – i ranění se
+ * zbytkem. Kdo už na výpravě není nebo nežije, se přeskočí; hloučky bez živých smaže krok
+ * (`afterLosses`). Ztráty boje skupin mají `ref` podle boje a osoby
+ * (`journey:<id>:fight:<výprava>:<boj>:<osoba>`) – doručené podruhé ves zahodí; domů pošlou jen
+ * skupinu, kterou boj `by` drží (`engaged` – opakované doručení už ne).
  */
 function armyLosses(
   s: JourneyState,
@@ -208,6 +270,7 @@ function armyLosses(
 ): void {
   const fallen = new Set(command.fallen);
   const wounded = new Set(command.wounded);
+  const by = command.by;
   for (const m of s.members) {
     const id = m.ref.personId;
     if (m.status !== 'active' || (!fallen.has(id) && !wounded.has(id))) continue;
@@ -220,7 +283,10 @@ function armyLosses(
     out.events.push({
       villageId: s.home.villageId,
       day: s.day,
-      ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
+      ref:
+        by === undefined
+          ? `journey:${s.id}:${s.tick}:${out.events.length}`
+          : `journey:${s.id}:fight:${by.journeyId}:${by.fightId}:${id}`,
       body: {
         kind: 'journey-casualty',
         journeyId: s.id,
@@ -231,12 +297,13 @@ function armyLosses(
     });
   }
   const party = s.parties.find((p) => p.id === command.party);
-  if (command.turnHome && party?.phase === 'out') turnHome(s, party);
+  const held = by === undefined || (party?.engaged !== undefined && sameFight(party.engaged, by));
+  if (command.turnHome && held && party?.phase === 'out') turnHome(s, party);
 }
 
 /**
  * Nastavení hlídání (patrols.md – Pravidla 2 a 3; plán 2026-12-05-patrols – Úloha 1, Rozhodnutí 1
- * a 2): platí celým skupinám vybraných lidí (`chosenMembers` – bez dělení, bez `leaderless`), které
+ * a 2): platí celým skupinám vybraných lidí (`chosenMembers` – bez dělení, bez `engaged`), které
  * jsou venku – vracející se skupina nehlídá (návrh Clauda). Neplatné nastavení se zahodí; null
  * i nastavení bez blokování pole smaže – skupina jen stojí, pohled i registr ji vidí bez hlídání.
  * Jedoucí skupině platí až od zastavení; stojící skupině lhůta (`waitDays`) začne znovu od tohoto
@@ -264,16 +331,16 @@ function setPatrol(s: JourneyState, command: Extract<JourneyCommand, { kind: 'pa
 
 /**
  * Komu příkaz hráče platí: živí lidé výpravy z `people` (chybí = všichni), jejichž skupina hráče
- * poslouchá (bez `leaderless`); v pořadí `members`.
+ * poslouchá – není napadená (bez `engaged`; groups.md – Rozhodnutí plánu 9); v pořadí `members`.
  */
 function chosenMembers(s: JourneyState, people: readonly number[] | undefined): JourneyMember[] {
-  const leaderless = new Set(s.parties.filter((p) => p.leaderless).map((p) => p.id));
+  const engaged = new Set(s.parties.filter((p) => p.engaged !== undefined).map((p) => p.id));
   const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
   const wanted = people === undefined ? null : new Set(people);
   return s.members.filter(
     (m) =>
       m.status === 'active' &&
-      !leaderless.has(partyOfGroup.get(m.group)!) &&
+      !engaged.has(partyOfGroup.get(m.group)!) &&
       (wanted === null || wanted.has(m.ref.personId)),
   );
 }
@@ -855,8 +922,8 @@ function recall(s: JourneyState, cells: readonly GridCell[]): void {
 }
 
 /**
- * Skupina jde domů bez rozkazu hráče – po čekání, ztrátě vojvody, odvolání, konci lovu nebo zlomu
- * v boji; skupina, která útočí na zvíře, napřed lov opustí (`leaveHunt`), útočící skupina boj
+ * Skupina jde domů bez rozkazu hráče – po čekání, odvolání, konci lovu nebo zlomu v boji (i jako
+ * obránce); skupina, která útočí na zvíře, napřed lov opustí (`leaveHunt`), útočící skupina boj
  * (`leaveFights`). Hlídání (`patrol`, `bySteward`) i útok (`attack`) skončí.
  */
 export function turnHome(s: JourneyState, party: JourneyParty): void {
