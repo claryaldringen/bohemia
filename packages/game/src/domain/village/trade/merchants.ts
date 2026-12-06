@@ -18,13 +18,27 @@
 // kupce hostila (`catchPlague` – zavřená ves nic). Zavřená ves (Rozhodnutí plánu 11 –
 // village-closed.ts) tržní den s kupci nemá – kupci projedou (mýto platí dál, `tollPaid`).
 import { dateOfDayIndex } from '../../calendar';
+import { DIET, fruitEnergy, honeyEnergy, meatEnergy, wineEnergy } from '../core/diet';
+import { applesSpoiled, daysUntilAppleRot } from '../core/food';
 import { catchPlague, plagueHostDwelling } from '../disasters/plague';
 import { isVillageClosed } from '../disasters/village-closed';
-import { CARAVANS, FOOD_NEED_KG_PER_YEAR, MARKET, MERCHANTS } from '../rules';
+import { legumeEnergy } from '../fields/legumes';
+import { DAIRY } from '../livestock/dairy';
+import {
+  APPLE_FOOD_VALUE,
+  CARAVANS,
+  FOOD_NEED_KG_PER_YEAR,
+  HONEY,
+  MARKET,
+  MERCHANTS,
+  WINE,
+} from '../rules';
 import { newMarket } from './coin-rate';
 import type {
   ChronicleEvent,
   MarketPrices,
+  MarketStance,
+  MarketVisitor,
   TradeGoods,
   VillageMarket,
   VillageState,
@@ -33,6 +47,8 @@ import type {
 import { COIN_GOOD, GOLD_GOOD, TRADE_GOODS } from './goods';
 import { merchantVisits, nextMerchantVisit } from './merchant-plan';
 import { initialPrice, priceOf } from './market-prices';
+import { marketStance } from './market-stance';
+import { addGood, villageGoodStock } from './trade';
 
 /**
  * Poptávka cizího kupce za ceny trhu `prices` (markets.md – Měšec kupců bez dna, bod 6 – návrh
@@ -91,7 +107,8 @@ export function merchantsArrive(state: VillageState, day: number): ChronicleEven
 /**
  * Kupci dálkové karavany `key` vjeli na mapu vsi (zápis schránky `merchants-arrive` – plán mostů,
  * Rozhodnutí plánu 1, 8 a 23): tržní den jako u kupce z jízdního řádu (`addMerchant`) a k seznamu
- * obilí pro lidi karavany na `foodDays` dní cesty do další vsi (`caravanFoodWants`). Jen od dne
+ * jídlo pro lidi karavany na `foodDays` dní cesty do druhé další vsi (`caravanFoodPlan` – markets.md,
+ * Karavana jí, Jídlo na cestu). Jen od dne
  * převodu (`merchantsFromInbox`) – dny před ním mají kupce z jízdního řádu, ať nepřijedou dvakrát;
  * ves bez převodu zápis přeskočí. Karavana s morem (`plague` – plán nákaz, Rozhodnutí plánu 9)
  * nakazí domácnost, která tržní den hostila (`plagueHostDwelling`, `catchPlague` se zdrojem
@@ -113,15 +130,223 @@ export function caravanMerchantsArrive(
   return host === null ? events : [...events, ...catchPlague(state, day, [host], 'caravan')];
 }
 
+/** Tolerance proti chybám desetinných čísel. */
+const EPSILON = 1e-9;
+
 /**
- * Obilí, které kupec dálkové karavany shání na `foodDays` dní cesty (markets.md – Karavana jí; plán
- * mostů – Rozhodnutí plánu 8): lidé karavany (`CARAVANS.people`) jedí jako dospělí ve vsi
- * (`FOOD_NEED_KG_PER_YEAR.adult`). Seno zvířat je zvlášť – jen na dny, kdy karavana ve vsi stojí
- * (`caravanHayWants`); co kupec nekoupí, má ze zásob z domova. Žádné dny – nic.
+ * Pořadí, v jakém kupci karavany kupují jídlo na cestu – jako jí šlechta (markets.md – Karavana jí,
+ * Jídlo na cestu; Martin 6. 12. 2026: „A na místě ať pro sebe kupci kupují jídlo v takovém pořadí
+ * jako ho jí nobilita.“, k pořadí s ovocem: „ano“): víno (příděl šlechty), med (pevný příděl), jablka
+ * (do 5 % energie, jen do zkažení), uzené maso, sýr, luštěniny, obilí. Mléko, vejce ani čerstvé maso
+ * ne – cestou se zkazí (návrh Clauda).
  */
-export function caravanFoodWants(foodDays: number): TradeGoods {
-  const grain = ((CARAVANS.people * FOOD_NEED_KG_PER_YEAR.adult) / 365) * foodDays;
-  return grain > 0 ? { grain } : {};
+export const CARAVAN_FOOD_ORDER = [
+  'wine',
+  'honey',
+  'apples',
+  'meat',
+  'cheese',
+  'legumes',
+  'grain',
+] as const;
+
+/** Potravina na cestu kupců karavany (víno v litrech, ostatní v kg). */
+export type CaravanFood = (typeof CARAVAN_FOOD_ORDER)[number];
+/** Množství potravin na cestu – zásoba na prodej nebo nákup kupce; chybí = nic. */
+export type CaravanFoods = Partial<Record<CaravanFood, number>>;
+
+/** Energie kg (litru) potraviny v kg obilí – tytéž převody jako strava vsi (`dietOf`). */
+function foodEnergy(food: CaravanFood): number {
+  switch (food) {
+    case 'wine':
+      return wineEnergy(1);
+    case 'honey':
+      return honeyEnergy(1);
+    case 'apples':
+      return fruitEnergy(1);
+    case 'meat':
+      return meatEnergy(1);
+    case 'cheese':
+      return DAIRY.cheeseEnergy;
+    case 'legumes':
+      return legumeEnergy(1);
+    case 'grain':
+      return 1;
+  }
+}
+
+/** Dní cesty, na které kupci jídlo shánějí – nejvýš `CARAVANS.foodDaysMax`. */
+function caravanFoodDays(foodDays: number): number {
+  return Math.min(Math.max(0, foodDays), CARAVANS.foodDaysMax);
+}
+
+/**
+ * Energie (kg obilí), kterou lidé karavany sní za `foodDays` dní cesty (markets.md – Karavana jí;
+ * plán mostů – Rozhodnutí plánu 8): `CARAVANS.people` jako dospělí ve vsi
+ * (`FOOD_NEED_KG_PER_YEAR.adult`), nejvýš na `CARAVANS.foodDaysMax` dní (Martin 6. 12. 2026: „Ok.
+ * Dejme strop.“). Žádné dny – nula.
+ */
+export function caravanFoodNeedKg(foodDays: number): number {
+  return ((CARAVANS.people * FOOD_NEED_KG_PER_YEAR.adult) / 365) * caravanFoodDays(foodDays);
+}
+
+/**
+ * Jídlo, které kupec karavany koupí na `foodDays` dní cesty (nejvýš `CARAVANS.foodDaysMax`) ze
+ * zásoby `stock`, kterou mu ves prodá (markets.md – Karavana jí, Jídlo na cestu): potřeba energie
+ * (`caravanFoodNeedKg`) se plní v pořadí `CARAVAN_FOOD_ORDER` – víno jen na příděl šlechty
+ * (`WINE.ration.noble` na člověka a den), med jen pevný příděl (`HONEY.kgPerPersonYear`), jablka nejvýš
+ * `DIET.fruitShare` energie a jen na `appleDays` dní, než se zkazí; každá další potravina jen na to,
+ * co předchozí nepokryly. Co ves nemá, nahradí další v pořadí; co nepokryje nic, mají kupci z domova
+ * (`foodDays` nula – nic). Čistá funkce; jen kladné položky.
+ */
+export function caravanFoodPlan(
+  foodDays: number,
+  stock: CaravanFoods,
+  appleDays: number,
+): CaravanFoods {
+  const days = caravanFoodDays(foodDays);
+  const perDay = caravanFoodNeedKg(1);
+  const caps: CaravanFoods = {
+    wine: CARAVANS.people * WINE.ration.noble * days,
+    honey: ((CARAVANS.people * HONEY.kgPerPersonYear) / 365) * days,
+    apples:
+      (DIET.fruitShare * perDay * Math.min(days, Math.max(0, appleDays))) / foodEnergy('apples'),
+  };
+  let need = perDay * days;
+  const plan: CaravanFoods = {};
+  for (const food of CARAVAN_FOOD_ORDER) {
+    if (!(need > EPSILON)) break;
+    const energy = foodEnergy(food);
+    const amount = Math.min(Math.max(0, stock[food] ?? 0), caps[food] ?? Infinity, need / energy);
+    if (!(amount > EPSILON)) continue;
+    plan[food] = amount;
+    need -= amount * energy;
+  }
+  return plan;
+}
+
+/**
+ * Jídlo, které ves v den `day` prodá kupcům karavany na cestu (markets.md – Karavana jí, Jídlo na
+ * cestu): víno a med, jak je nabízí na trhu (`marketStance` – víno nad roční potřebu, med nad roční
+ * příděl); uzené maso, sýr, luštěniny a jablka jen s obilím nad pojistkou – celou zásobu, jinak je
+ * to jídlo vsi (návrh Clauda jako u medu – markets.md, Rozhodnutí plánu 4, bod 6). Jablka, která
+ * kupcům bez nádob shnijí hned (od 1. 3.), ne. Obilí bez meze – zbytek potřeby chce kupec vždy
+ * v obilí a kolik ho dostane, rozhodne trh (obilí vsi nad pojistku i obilí výprav). Stav nemění.
+ */
+export function caravanFoodStock(state: VillageState, day: number): CaravanFoods {
+  const { offer } = marketStance(state, day);
+  const spare = (offer.grain ?? 0) > 0;
+  const stock: CaravanFoods = {
+    wine: offer.wine ?? 0,
+    honey: offer.honey ?? 0,
+    grain: Infinity,
+  };
+  if (!spare) return stock;
+  return {
+    ...stock,
+    apples: applesSpoiled(day) ? 0 : Math.max(0, state.applesKg ?? 0),
+    meat: villageGoodStock(state, 'meat', day),
+    cheese: villageGoodStock(state, 'cheese', day),
+    legumes: villageGoodStock(state, 'legumes', day),
+  };
+}
+
+/**
+ * Seznam kupce karavany z jídla na cestu `plan` (`caravanFoodPlan`): zboží trhu, jablka jako obilí
+ * stejné energie – jablka zbožím trhu nejsou, kupec je platí jako obilí a ves mu je dá místo
+ * koupeného obilí (`sellCaravanApples`; návrh Clauda).
+ */
+function caravanFoodWants(plan: CaravanFoods): TradeGoods {
+  const wants: TradeGoods = {};
+  for (const food of CARAVAN_FOOD_ORDER) {
+    const amount = plan[food] ?? 0;
+    if (!(amount > 0)) continue;
+    if (food === 'apples') wants.grain = (wants.grain ?? 0) + fruitEnergy(amount);
+    else wants[food] = (wants[food] ?? 0) + amount;
+  }
+  return wants;
+}
+
+/** Sečte seznamy – jen kladné položky v pořadí `TRADE_GOODS`. */
+function sumWants(...lists: readonly TradeGoods[]): TradeGoods {
+  const sum: TradeGoods = {};
+  for (const good of TRADE_GOODS) {
+    const amount = lists.reduce((s, list) => s + (list[good] ?? 0), 0);
+    if (amount > 0) sum[good] = amount;
+  }
+  return sum;
+}
+
+/** Kupci karavany na trhu, kteří shánějí jídlo na cestu. */
+function caravanEaters(visitors: readonly MarketVisitor[]): MarketVisitor[] {
+  return visitors.filter((v) => v.merchant && v.foodDays !== undefined);
+}
+
+/**
+ * Nabídka hostitele na tržní den s jídlem na cestu pro kupce karavany na trhu `visitors` (markets.md
+ * – Karavana jí, Jídlo na cestu; vstup nemění): s obilím nad pojistkou nabídne uzené maso, sýr
+ * a luštěniny, kolik jich kupci karavany na seznamu mají (nejvýš zásobu – běžná nabídka trhu je nemá),
+ * a k obilí obilí za jablka, která kupci ještě chtějí (nejvýš energii jablek ve vsi a zásobu obilí –
+ * `sellCaravanApples`). Bez kupců karavany – táž nabídka.
+ */
+export function withCaravanFood(
+  state: VillageState,
+  day: number,
+  stance: MarketStance,
+  visitors: readonly MarketVisitor[],
+): MarketStance {
+  const eaters = caravanEaters(visitors);
+  if (eaters.length === 0 || !((stance.offer.grain ?? 0) > 0)) return stance;
+  const offer: TradeGoods = { ...stance.offer };
+  for (const good of ['meat', 'cheese', 'legumes'] as const) {
+    const wanted = eaters.reduce((s, v) => s + (v.wants[good] ?? 0), 0);
+    const amount = Math.min(wanted, villageGoodStock(state, good, day));
+    if (amount > 0) offer[good] = (offer[good] ?? 0) + amount;
+  }
+  const owed = eaters.reduce((s, v) => s + (v.appleGrainKg ?? 0), 0);
+  const apples = Math.min(owed, fruitEnergy(Math.max(0, state.applesKg ?? 0)));
+  if (apples > 0) {
+    offer.grain = Math.min(villageGoodStock(state, 'grain', day), (offer.grain ?? 0) + apples);
+  }
+  return { ...stance, offer };
+}
+
+/**
+ * Jablka kupcům karavany po tržním dni (mutuje stav i návštěvníky; markets.md – Karavana jí, Jídlo
+ * na cestu – návrh Clauda): z obilí, které kupec dnes koupil (`grainBefore` – jeho `bought.grain`
+ * před tržním dnem), připadne napřed na jablka (jsou v pořadí před obilím) nejvýš to, co za ně ještě
+ * chce (`appleGrainKg`), nejvýš energie jablek ve vsi a nejvýš obilí, které ten den prodal hostitel
+ * (`hostGrain` – obilí od výprav jablky nebude) – ves mu je dá místo toho obilí (zásoba obilí se
+ * vrátí, jablka ubudou) a z koupeného obilí se ubere. Vrací obilí (kg), které se tak vrátilo vsi.
+ */
+export function sellCaravanApples(
+  state: VillageState,
+  day: number,
+  visitors: readonly MarketVisitor[],
+  grainBefore: ReadonlyMap<string, number>,
+  hostGrain: number,
+): number {
+  let returned = 0;
+  for (const visitor of visitors) {
+    const owed = visitor.appleGrainKg ?? 0;
+    if (!(owed > 0)) continue;
+    const got = (visitor.bought.grain ?? 0) - (grainBefore.get(visitor.key) ?? 0);
+    const apples = fruitEnergy(Math.max(0, state.applesKg ?? 0));
+    const part = Math.min(owed, got, apples, hostGrain - returned);
+    if (!(part > EPSILON)) continue;
+    const appleKg = part / APPLE_FOOD_VALUE;
+    const left = (state.applesKg ?? 0) - appleKg;
+    if (left > EPSILON) state.applesKg = left;
+    else delete state.applesKg;
+    addGood(state, 'grain', part, day);
+    const grain = (visitor.bought.grain ?? 0) - part;
+    if (grain > EPSILON) visitor.bought.grain = grain;
+    else delete visitor.bought.grain;
+    if (owed - part > EPSILON) visitor.appleGrainKg = owed - part;
+    else delete visitor.appleGrainKg;
+    returned += part;
+  }
+  return returned;
 }
 
 /**
@@ -137,9 +362,17 @@ export function caravanHayWants(days: number): TradeGoods {
 }
 
 /**
+ * Dní, na které kupci karavany smějí koupit jablka (včetně dne nákupu): do 1. 3. – nádoby nemají
+ * (`daysUntilAppleRot` bez hrnčíře); od 1. 3. do 1. 5. jablka kupcům shnijí hned.
+ */
+function caravanAppleDays(day: number): number {
+  return applesSpoiled(day) ? 0 : daysUntilAppleRot(day);
+}
+
+/**
  * Jeden cizí kupec na trhu vsi (mutuje stav): se zbrojí a seznamem, bez mincí (platí z měšce bez
- * dna – markets.md, Měšec kupců bez dna, bod 1); kupec karavany (`foodDays`) shání navíc obilí na
- * cestu. Trh vznikne, chybí-li; kupec na něm stojí v pořadí příjezdu a má pobyt na den
+ * dna – markets.md, Měšec kupců bez dna, bod 1); kupec karavany (`foodDays`) shání navíc jídlo na
+ * cestu (`caravanFoodPlan`) a seno na den příjezdu. Trh vznikne, chybí-li; kupec na něm stojí v pořadí příjezdu a má pobyt na den
  * (`extendMerchants`), poznámka jde do paměti příjezdů (posledních `MARKET.report.traders` –
  * technický strop paměti vsi, ne pravidlo hry). Vrací zápis kroniky `merchants-arrived` – jen za
  * první příjezd v herním roce (`VillageMarket.merchantsYear`; návrh Clauda: na křižovatce by kupci
@@ -152,13 +385,17 @@ function addMerchant(
   foodDays?: number,
 ): ChronicleEvent[] {
   if (state.market?.visitors.some((v) => v.key === key)) return [];
+  // kupec karavany: jídlo na cestu v pořadí šlechty z toho, co mu ves prodá, a seno na den příjezdu
+  // (každý další den pobytu `extendMerchants`)
+  const food =
+    foodDays === undefined
+      ? null
+      : caravanFoodPlan(foodDays, caravanFoodStock(state, day), caravanAppleDays(day));
   const market = (state.market ??= newMarket());
   const sells: TradeGoods = { ...MERCHANTS.goods };
-  // kupec karavany: obilí na cestu a seno na den příjezdu (každý další den pobytu `extendMerchants`)
-  const buys: TradeGoods = {
-    ...MERCHANTS.wants,
-    ...(foodDays === undefined ? {} : { ...caravanFoodWants(foodDays), ...caravanHayWants(1) }),
-  };
+  const buys: TradeGoods = food
+    ? sumWants(MERCHANTS.wants, caravanFoodWants(food), caravanHayWants(1))
+    : { ...MERCHANTS.wants };
   market.visitors.push({
     key,
     fromVillageId: '',
@@ -175,6 +412,7 @@ function addMerchant(
     boughtHorses: [],
     merchant: true,
     ...(foodDays === undefined ? {} : { foodDays }),
+    ...(food?.apples ? { appleGrainKg: fruitEnergy(food.apples) } : {}),
   });
   market.arrivals.push({
     name: '',

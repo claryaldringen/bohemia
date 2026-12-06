@@ -47,6 +47,10 @@ import { coinPriceOf } from '../market-prices';
 import { departMarket } from '../market-trip';
 import { villageGoodStock } from '../trade';
 import { villageReport } from '../village-report';
+import { CARAVAN_FOOD_ORDER } from '../merchants';
+
+/** Jídlo na cestu, které kupci karavan kupují (markets.md – Karavana jí, Jídlo na cestu). */
+const CARAVAN_FOOD: readonly string[] = CARAVAN_FOOD_ORDER;
 
 // Tři roky zlata (gold.md – Co se ověří, plán 6; vzor market-merchants-years a market-slaves-years):
 // ves G na krajině s assetem zlatonosný potok (`generateAcceptedLandscape(1, …, [defaultAsset(
@@ -595,9 +599,9 @@ async function runWorld(world: World, mint: boolean): Promise<RunSummary> {
       if (good === COIN_GOOD) continue;
       const out = flow[good] ?? 0;
       const noise = EPS * Math.max(1, gross[good] ?? 0);
-      // kupci karavan kupují i obilí na cestu (`caravanFoodWants`) a seno pro zvířata na dny
+      // kupci karavan kupují i jídlo na cestu (`CARAVAN_FOOD_ORDER`) a seno pro zvířata na dny
       // pobytu (`caravanHayWants` – markets.md, Rozhodnutí plánu mostů, bod 6)
-      const merchantsBuy = good in MERCHANTS.wants || good === 'grain' || good === 'hay';
+      const merchantsBuy = good in MERCHANTS.wants || CARAVAN_FOOD.includes(good) || good === 'hay';
       const merchantsSell = (ARMS_GOODS as readonly TradeGood[]).includes(good);
       if (merchantsToday === 0 || (!merchantsBuy && !merchantsSell)) {
         expect(Math.abs(out), `${good} ${label}`).toBeLessThan(noise);

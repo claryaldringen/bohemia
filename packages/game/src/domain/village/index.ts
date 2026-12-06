@@ -461,7 +461,7 @@ export {
 } from './trade/market-trip';
 // cizí kupci na stezkách (markets.md – Rozhodnutí plánu 4, bod 5) – plán příjezdů na zastávky vsi
 export { merchantVisits, nextMerchantVisit, type MerchantVisit } from './trade/merchant-plan';
-export { caravanFoodWants, nextScheduledMerchants } from './trade/merchants';
+export { caravanFoodNeedKg, nextScheduledMerchants } from './trade/merchants';
 // objednávka zbroje u kupců ve vlastní vsi (markets.md – Rozhodnutí plánu 4, bod 15) – zadá ji hráč,
 // koupí ji trh v den kupců
 export { ARMS_BAD_ORDER, ARMS_NO_MERCHANTS, setArmsOrder } from './trade/arms-order';

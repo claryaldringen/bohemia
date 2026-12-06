@@ -233,7 +233,7 @@ Skupina lidí nese mor `PLAGUE.carryDays` (30) dní od nákazy (Rozhodnutí plá
   (`caravan_plague`, port `knownPlague`, změny `CaravanDaySave.plague` v transakci `saveDay`).
   Zapamatovaná ves s morem tržní den nemá (žádný zápis ani vyprávění kupců), mýto platí dál;
   zapamatovanou ves bez moru první karavana zapomene a zastaví. Jídlo na cestu (`foodDays`) shánějí
-  kupci jen do vsi, kde zastaví – zapamatovanou ves přeskočí (návrh Clauda).
+  kupci jen do (druhé další) vsi, kde zastaví – zapamatovanou ves přeskočí (návrh Clauda).
 - **Ve vsi** (`trade/merchants.ts` – `caravanMerchantsArrive`): zápis s `plague` nakazí domácnost,
   která tržní den hostila (`plagueHostDwelling`, `catchPlague` se zdrojem `caravan`) – jen když kupci
   na trh opravdu přijeli (ves po převodu `merchantsFromInbox`, klíč ještě na trhu nestojí); zavřená

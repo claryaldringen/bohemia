@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../domain/calendar';
 import type { NewVillageEvent } from '../../domain/village';
-import { FLOOD, fordsClosedOn, fordsOpenFrom } from '../../domain/village';
+import { CARAVANS, FLOOD, fordsClosedOn, fordsOpenFrom } from '../../domain/village';
 import type { GridCell } from '../../domain/village/people/world-grid';
 import {
   caravanDepartures,
@@ -151,11 +151,15 @@ describe('stepCaravans – cesta bez mýt, povodní a faktů', () => {
         expect(arrivals.map((e) => villageCell(e.villageId))).toEqual(route);
         // tempem výprav – mapa CARAVAN_MAP_MILLI_DAYS, ves se zastávkou + den ve vsi
         expect(arrivals.map((e) => e.day)).toEqual(route.map((_, i) => dayAt(d.day, i, STOP_MAP)));
-        // každá mapa je zastávka – jídlo na den ve vsi + přejezd do další vsi
-        const food = Math.ceil(STOP_MAP / 1000);
-        expect(
-          arrivals.every((e) => e.body.kind === 'merchants-arrive' && e.body.foodDays === food),
-        ).toBe(true);
+        // každá mapa je zastávka – jídlo na den ve vsi + přejezd přes další ves do druhé další
+        // (markets.md – Karavana jí, Jídlo na cestu); poslední ves jen přes svou mapu k bráně
+        const food = arrivals.map((e) =>
+          e.body.kind === 'merchants-arrive' ? e.body.foodDays : 0,
+        );
+        const toSecond = Math.ceil((STOP_MAP + QUIET_MAP) / 1000);
+        expect(food).toEqual(
+          route.map((_, i) => (i < route.length - 1 ? toSecond : Math.ceil(STOP_MAP / 1000))),
+        );
       }
       // karavana přes Nový rok dojede s klíčem roku vjezdu a všechny svět opustily
       const late = w.inbox.events.filter(
@@ -167,6 +171,30 @@ describe('stepCaravans – cesta bez mýt, povodní a faktů', () => {
       );
     },
   );
+
+  it('jídlo na cestu do druhé další vsi, nejvýš na 30 dní (Martin 6. 12. 2026)', async () => {
+    const seed = 1;
+    const w = world(seed);
+    const d = caravanDepartures(seed, YEAR)[0]!;
+    const route = routeOf(seed, barePlan(seed, d));
+    // vsi na mapách 0, 2 a 4 cesty, ostatní mapy bez vsi; karavana roku jen tahle
+    const at = [0, 2, 4];
+    w.caravans.rows = at.map((i) => caravanRow(route[i]!));
+    w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
+    await stepCaravans(w.deps, d.day + 60);
+    const food = eventsOf(w.inbox, d.key, 'merchants-arrive').map((e) =>
+      e.body.kind === 'merchants-arrive' ? e.body.foodDays : 0,
+    );
+    // z 0 přes ves 2 do vsi 4: den ve vsi + 4 mapy; z 2 jen do 4 a pak k bráně – strop 30; z 4 k bráně
+    const days = (maps: number): number =>
+      Math.min(
+        CARAVANS.foodDaysMax,
+        Math.ceil((CARAVAN_STOP_MILLI_DAYS + maps * QUIET_MAP) / 1000),
+      );
+    expect(route.length).toBeGreaterThan(20);
+    expect(food).toEqual([days(4), CARAVANS.foodDaysMax, CARAVANS.foodDaysMax]);
+    expect(days(4)).toBeLessThan(CARAVANS.foodDaysMax);
+  });
 });
 
 interface TollCase {

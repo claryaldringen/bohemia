@@ -240,9 +240,10 @@ describe('stepCaravans – ves s morem a paměť kupců', () => {
     const infected = arrivals(w).filter((e) => keyOf(e) === keyOf(first) && e.day > first.day);
     expect(infected.some(carries)).toBe(true);
     for (const e of infected) expect(carries(e)).toBe(e.day < first.day + PLAGUE.carryDays);
-    // ostatní mor nenesou a jídlo shánějí přes X až do další vsi: den ve vsi před X a přejezd mapy
-    // před X i mapy X (tempem výprav CARAVAN_MAP_MILLI_DAYS každá)
-    const foodAcrossX = Math.ceil((CARAVAN_STOP_MILLI_DAYS + 2 * CARAVAN_MAP_MILLI_DAYS) / 1000);
+    // ostatní mor nenesou a jídlo shánějí přes X až do druhé další vsi (markets.md – Karavana jí,
+    // Jídlo na cestu): den ve vsi před X a přejezd mapy před X, mapy X a první vsi za X (tempem
+    // výprav CARAVAN_MAP_MILLI_DAYS každá)
+    const foodAcrossX = Math.ceil((CARAVAN_STOP_MILLI_DAYS + 3 * CARAVAN_MAP_MILLI_DAYS) / 1000);
     for (const toll of paid) {
       const own = arrivals(w).filter((e) => keyOf(e) === keyOf(toll));
       expect(own.some(carries)).toBe(false);

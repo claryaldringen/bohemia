@@ -33,6 +33,10 @@ import { sellableSlaves } from '../slaves';
 import { villageGoodStock } from '../trade';
 import { villageReport } from '../village-report';
 import { oneSidedSpouses } from './market-fixtures';
+import { CARAVAN_FOOD_ORDER } from '../merchants';
+
+/** Jídlo na cestu, které kupci karavan kupují (markets.md – Karavana jí, Jídlo na cestu). */
+const CARAVAN_FOOD: readonly string[] = CARAVAN_FOOD_ORDER;
 
 // Tři roky trhu s otroky a cizími kupci (markets.md – Co se ověří, plán 5; vzor
 // market-merchants-years): ves T na kupecké stezce (zastávka z kostry světa – `trailStops`, kupci jen
@@ -451,9 +455,10 @@ describe('trh s otroky a cizími kupci po tři roky (markets.md – Co se ověř
         if (good === COIN_GOOD) continue;
         const out = flow[good] ?? 0;
         const noise = EPS * Math.max(1, gross[good] ?? 0);
-        // kupci karavan kupují i obilí na cestu (`caravanFoodWants`) a seno pro zvířata na dny
+        // kupci karavan kupují i jídlo na cestu (`CARAVAN_FOOD_ORDER`) a seno pro zvířata na dny
         // pobytu (`caravanHayWants` – markets.md, Rozhodnutí plánu mostů, bod 6)
-        const merchantsBuy = good in MERCHANTS.wants || good === 'grain' || good === 'hay';
+        const merchantsBuy =
+          good in MERCHANTS.wants || CARAVAN_FOOD.includes(good) || good === 'hay';
         const merchantsSell = (ARMS_GOODS as readonly TradeGood[]).includes(good);
         if (merchantsToday === 0 || (!merchantsBuy && !merchantsSell)) {
           expect(Math.abs(out), `${good} ${at}`).toBeLessThan(noise);

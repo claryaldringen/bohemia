@@ -359,6 +359,40 @@ dál podle pravidel níž.
   jíst“): lidé karavany jedí obilí a zvířata seno a oves jako ve vsi; cena dne cesty (i čekání
   u zatopeného brodu) je jídlo lidí a krmení zvířat. Jídlo a krmení karavana kupuje na trzích
   u cesty – ves u stezky jí prodá obilí a seno (návrh Clauda).
+- **Jídlo na cestu** (Martin 6. 12. 2026 – dřív kupci chtěli obilí na celou cestu do další vsi
+  a osamělá ves na trase ve skoro prázdném světě jim prodala obilí až na ≈ 818 dní cesty, ≈ 145 t
+  ročně): „O něco více - další ves nemusí mít obilá nazbyt a kupci tam tak nezastaví a budou
+  pokračovat dál. A na místě ať pro sebe kupci kupují jídlo v takovém pořadí jako ho jí nobilita.“;
+  ke stropu: „Ok. Dejme strop.“; k pořadí s ovocem (víno → med → ovoce do 5 %, jen dokud se
+  nezkazí → uzené maso → sýr → luštěniny → obilí; strop 30 dní): „ano“.
+  1. **Na kolik dní:** na cestu **do druhé další vsi** na trase, kde karavana může zastavit (návrh
+     Clauda k „o něco více“ – když v první nezastaví, vydrží do další; mapu první projede bez dne ve
+     vsi), **nejvýš na 30 dní** (`CARAVANS.foodDaysMax`). Kde je na trase jen jedna další ves nebo
+     žádná, do ní nebo do výstupní brány – vždy nejvýš 30 dní. Den ve vsi se počítá (i ten den
+     kupci jedí).
+  2. **Co a v jakém pořadí** – jako jí šlechta ([strava](diet.md) – vrstva 1): potřeba 8 lidí na
+     ty dny (energie jako dospělý ve vsi, 180 kg obilí ročně) se plní v pořadí **víno** (příděl
+     šlechty 0,5 l na člověka a den, [víno](wine.md)) → **med** (pevný příděl jako ve vsi, 0,5 kg
+     na člověka a rok) → **jablka** (nejvýš 5 % energie a jen na dny do 1. 3. – kupec nemá
+     nádoby) → **uzené maso** → **sýr** → **luštěniny** → **obilí**; každá další potravina jen na
+     to, co předchozí nepokryly. Jen trvanlivé jídlo – mléko, vejce a čerstvé maso ne, cestou se
+     zkazí (návrh Clauda). Co ves nemá na prodej, nahradí další potravina v pořadí; zbytek kupci
+     chtějí vždy v obilí a kolik ho dostanou, rozhodne trh (obilí vsi nad pojistku i výprav na
+     trhu); co nekoupí, mají z domova. Seno zvířat beze změny (Rozhodnutí plánu mostů, bod 6).
+  3. **Co ves prodá** (návrh Clauda): víno nad roční potřebu a med nad roční příděl jako na trhu
+     (Rozhodnutí plánu 4, bod 6; [víno](wine.md) – Obchod); uzené maso, sýr, luštěniny a jablka
+     jen s obilím nad pojistkou – pak celou zásobu (jako med: bez obilí nad pojistkou je celá zásoba
+     jídlo vsi). Lidé vsi pak místo prodaného masa a sýra jedí obilí, které mají nazbyt. Maso, sýr
+     a luštěniny ves takto nabízí jen kupcům karavany, kteří je na seznamu mají – běžná nabídka trhu
+     je dál nemá (správce je na cizí trh neveze).
+  4. **Jak se platí** (návrh Clauda): kupec dostane seznam podle pořadí z toho, co mu ves prodá, už
+     při příjezdu, a tržní den ho vyřídí jako každý jiný – za cenu dne, z měšce bez dna, po celých
+     mincích; za drahé zboží chce méně (Měšec kupců bez dna, bod 6) a to, co tak nekoupí, nenahradí.
+     Jablka zbožím trhu nejsou a nestanou se jím – kupec je platí jako obilí stejné energie (má je
+     v seznamu obilí) a ves mu po tržním dni dá místo toho obilí jablka.
+  5. **Dopad:** kupec chce jídlo nejvýš na 30 dní – 118 kg obilí, ve vsi s masem ≈ 120 l vína,
+     ≈ 0,3 kg medu, ≈ 41 kg jablek (na podzim) a zbytek uzeného masa. Otázka pro Martina: má ves
+     kupcům prodat celou zásobu masa a sýra, nebo si část nechat?
 
 ### Dálkové karavany (Martin 4. 12. 2026)
 
@@ -436,7 +470,8 @@ výš s datem; níž jsou jen doplňky, které plán potřeboval.
 5. **U zatopeného brodu** (řeka i potok) počká do opadnutí vody, nebo objede, co je levnější; při
    shodě počká. Povodeň pozná až u brodu.
 6. **Jídlo:** na každém trhu u cesty chce obilí a seno na dny do další vsi s trhem – ves u stezky
-   prodá víc obilí; co nekoupí, má z domova a hlady nezemře.
+   prodá víc obilí; co nekoupí, má z domova a hlady nezemře. Od 6. 12. 2026 jídlo do druhé další
+   vsi, nejvýš na 30 dní, v pořadí šlechty (Karavana jí – Jídlo na cestu výš).
    **Seno je zboží trhu** (Martin 5. 12. 2026 na otázku, zda nechat seno mimo trh: „No ale pokud karavana zůstává stát v nějakém sídle, tak si chce nakoupit seno pro zvířata. Stejně tak, když je o nějakého sídla shromaždiště vojenské výpravy, tak všechna zvířata konzumují místní seno“): kupec karavany koupí seno pro zvířata karavany na každý den,
    kdy karavana ve vsi stojí (tržní den i prodloužený pobyt na rušném trhu); na cestě se zvířata
    pasou. Podrobnosti návrh Clauda: denní dávka zvířete jako doma ([koně](horses.md) – 6 kg);

@@ -81,7 +81,7 @@ import { goldCoins, nextLevel, nextPrices, roundGold } from './market-prices';
 import { newMarket } from './coin-rate';
 import { marketStance } from './market-stance';
 import { offeredSlaveIds, reduceSlavesForSale } from './slaves';
-import { extendMerchants, merchantDemand } from './merchants';
+import { extendMerchants, merchantDemand, sellCaravanApples, withCaravanFood } from './merchants';
 import { addGood, addMarketCarts, takeCarts, villageGoodStock } from './trade';
 import { villageReport } from './village-report';
 
@@ -549,6 +549,12 @@ function settleTrades(
   return { ...host, events };
 }
 
+/** Prodané zboží bez `kg` obilí (kopie; obilí, které klesne na nulu, zmizí). */
+function lessGrain(sold: TradeGoods, kg: number): TradeGoods {
+  const { grain = 0, ...rest } = sold;
+  return grain - kg > grain * NOISE ? { ...sold, grain: grain - kg } : rest;
+}
+
 /** Přičte mince k nákladu výpravy (mutuje; záporně ubere) – celé kusy, nula z nákladu zmizí. */
 function addCoins(goods: TradeGoods, coins: number): void {
   const rest = (goods[COIN_GOOD] ?? 0) + coins;
@@ -929,8 +935,14 @@ export function marketDay(state: VillageState, day: number): ChronicleEvent[] {
   // otroci z nabídky vsi jednou z celé vsi – platí pro nabídku i všechny fáze dne (Rozhodnutí plánu 5,
   // bod 8); `stance.offer.slaves` je jejich počet, takže je vidí i `slavesOnMarket`
   const reserved = offeredSlaveIds(state, day);
-  const stance = marketStance(state, day, reserved);
+  // kupci karavany: s obilím nad pojistkou i maso, sýr, luštěniny a obilí za jablka na cestu
+  // (markets.md – Karavana jí, Jídlo na cestu)
+  const stance = withCaravanFood(state, day, marketStance(state, day, reserved), visitors);
   const craft = craftStance(state, stance, visitors, prices);
+  // obilí, které kupci karavany koupili před dneškem – dnešní nákup připadne napřed na jablka
+  const grainBefore = new Map(
+    visitors.filter((v) => (v.appleGrainKg ?? 0) > 0).map((v) => [v.key, v.bought.grain ?? 0]),
+  );
   // nabízí dnes někdo otroky? Bez nich kupci otroky neshánějí ve všech fázích (`merchantWants`)
   const slavesOnMarket =
     (stance.offer.slaves ?? 0) > 0 || visitors.some((v) => (v.goods.slaves ?? 0) > 0);
@@ -987,12 +999,18 @@ export function marketDay(state: VillageState, day: number): ChronicleEvent[] {
     goodsLeft(stance.wants, barter.bought),
   );
   market.prices = nextPrices(prices, offered, wanted);
-  const host = third
+  const traded = third
     ? {
         sold: totalGoods([barter.sold, third.sold]),
         bought: totalGoods([barter.bought, third.bought]),
       }
     : barter;
+  // jablka na cestu místo části obilí, které kupci karavany dnes koupili – vsi se obilí vrátí
+  const apples =
+    grainBefore.size > 0
+      ? sellCaravanApples(state, day, visitors, grainBefore, traded.sold.grain ?? 0)
+      : 0;
+  const host = apples > 0 ? { ...traded, sold: lessGrain(traded.sold, apples) } : traded;
   // o otroky prodané za den se nabídka zmenší, zbytek čeká na další trh (vzor `reduceArmsOrder`)
   reduceSlavesForSale(state, host.sold.slaves ?? 0);
   const chronicle: ChronicleEvent[] =

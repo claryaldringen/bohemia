@@ -12,6 +12,9 @@ describe('CARAVANS', () => {
       people: 8,
       animals: 8,
       hayKgPerAnimalDay: 6,
+      // jídlo na cestu do druhé další vsi, nejvýš 30 dní (markets.md – Karavana jí, Martin 6. 12. 2026)
+      foodStops: 2,
+      foodDaysMax: 30,
       perYear: 100,
       // den ve vsi – travel.md, Pravidla 3 (Martin 5. 12. 2026)
       stopDays: 1,

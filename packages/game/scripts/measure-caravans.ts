@@ -11,7 +11,7 @@
 //    `mapValue.trade` téže mapy; navíc mýto karavany, která o něm neví a už na mapu vjíždí (cesta
 //    zpět je v ceně), a vliv vozové cesty – obě sousední mapy na cestě vozové, nebo celý svět.
 // 3. Jídlo na cestu – obilí, které kupci karavany koupí ve vsi na stezce, je-li na trase jediná
-//    (`caravanFoodWants` – dny do výstupní brány).
+//    (`caravanFoodNeedKg` – dny do výstupní brány, nejvýš `CARAVANS.foodDaysMax`).
 // 4. Povodně – svět karavan (`stepCaravans`) v paměti den po dni, dva roky po rozjezdu: povodně
 //    prázdných map (`cellWeatherSeed`), brody řeky kostry i potoka (krajina `emptyCellTerrain`);
 //    čekání u brodu, objížďky a zpoždění karavan proti cestě bez povodní.
@@ -27,7 +27,7 @@ import { emptyCellTerrain } from '../src/application/cell-landscape';
 import { stepCaravans } from '../src/application/step-caravans';
 import { dayIndexOf } from '../src/domain/calendar';
 import { CARAVAN_DAY_KG, PREMIUM_VALUE } from '../src/domain/landscape/premium/value';
-import { caravanFoodWants } from '../src/domain/village/trade/merchants';
+import { caravanFoodNeedKg } from '../src/domain/village/trade/merchants';
 import { CARAVANS, MARKET, MERCHANTS } from '../src/domain/village/rules';
 import type { GridCell } from '../src/domain/village/people/world-grid';
 import {
@@ -288,7 +288,6 @@ function measureSeed(worldSeed: number): { sites: SiteRow[]; summary: Record<str
   }
 
   const wagonWorld = viewOf(worldSeed, (c) => (insideWorld(c) ? WAGON_FACTS : null));
-  const foodPerDay = caravanFoodWants(1).grain ?? 0;
   const rows: SiteRow[] = [];
   for (const site of sites) {
     const key = cellKey(site.cell);
@@ -355,7 +354,7 @@ function measureSeed(worldSeed: number): { sites: SiteRow[]; summary: Record<str
       tollOnSite,
       tollWagonNeighbours,
       tollWagonWorld,
-      foodKgPerYear: foodDays.reduce((s, d) => s + Math.max(1, d) * foodPerDay * weight, 0),
+      foodKgPerYear: foodDays.reduce((s, d) => s + caravanFoodNeedKg(Math.max(1, d)) * weight, 0),
       foodDaysMedian: quantile(foodDays, 0.5),
     });
   }
@@ -559,7 +558,7 @@ function variantTable(rows: readonly SiteRow[]): void {
 
 async function main(): Promise<void> {
   console.log(
-    `Den karavany ${fmt(CARAVAN_DAY_KG, 1)} kg obilí = ${fmt(DAY_COINS, 3)} mince (kurz ${MARKET.grainKgPerCoin} kg), jídlo lidí ${fmt(caravanFoodWants(1).grain ?? 0, 2)} kg/den; karavan za rok ${CARAVANS.perYear}, dřív ${MERCHANTS.passesPerYear} průjezdy na ves.`,
+    `Den karavany ${fmt(CARAVAN_DAY_KG, 1)} kg obilí = ${fmt(DAY_COINS, 3)} mince (kurz ${MARKET.grainKgPerCoin} kg), jídlo lidí ${fmt(caravanFoodNeedKg(1), 2)} kg/den; karavan za rok ${CARAVANS.perYear}, dřív ${MERCHANTS.passesPerYear} průjezdy na ves.`,
   );
   const allSites: SiteRow[] = [];
   const summaries: Record<string, unknown>[] = [];

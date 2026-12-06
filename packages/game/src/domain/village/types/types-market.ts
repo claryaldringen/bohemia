@@ -249,12 +249,19 @@ export interface MarketVisitor {
    */
   merchant?: true;
   /**
-   * Dny cesty dálkové karavany do další vsi na její trase (`merchants-arrive`; plán mostů –
-   * Rozhodnutí plánu 8) – na tolik dní kupec shání obilí pro lidi karavany (`caravanFoodWants`); seno
-   * zvířat shání na každý den pobytu (`caravanHayWants` – markets.md, Rozhodnutí plánu mostů, bod 6).
-   * Chybí = kupec z jízdního řádu (jídlo ani seno nekupuje).
+   * Dny cesty dálkové karavany do druhé další vsi na její trase (`merchants-arrive`; markets.md –
+   * Karavana jí, Jídlo na cestu) – na tolik dní, nejvýš `CARAVANS.foodDaysMax`, kupec shání jídlo
+   * pro lidi karavany v pořadí šlechty (`caravanFoodPlan`); seno zvířat shání na každý den pobytu
+   * (`caravanHayWants` – markets.md, Rozhodnutí plánu mostů, bod 6). Chybí = kupec z jízdního řádu
+   * (jídlo ani seno nekupuje).
    */
   foodDays?: number;
+  /**
+   * Jablka na cestu, která kupec karavany ještě chce, v kg obilí stejné energie (`fruitEnergy`):
+   * jablka nejsou zboží trhu – kupec je platí jako obilí (jsou v jeho seznamu obilí) a ves mu po
+   * tržním dni dá místo koupeného obilí jablka (`sellCaravanApples`). Chybí = žádná.
+   */
+  appleGrainKg?: number;
   /**
    * Kdo výpravu poslal (`MarketArrival.by` – vesničané, správce `steward`, kovář, ves partnera);
    * chybí = hráč (nebo příjezd z doby před příznakem).

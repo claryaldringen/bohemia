@@ -2,6 +2,7 @@ import { dateOfDayIndex } from '../domain/calendar';
 import type { Landscape } from '../domain/landscape';
 import { CARAVAN_DAY_KG } from '../domain/landscape/premium/value';
 import {
+  CARAVANS,
   FLOODED_FORDS,
   MARKET,
   PLAGUE,
@@ -629,14 +630,19 @@ class CaravanRun {
   }
 
   /**
-   * Dny cesty od vjezdu na mapu `at` do vjezdu na další mapu se zastávkou na plánu (ves s morem,
-   * o kterém kupci vědí, se nepočítá – `tradesAt`), bez další zastávky do výstupní brány (cesta za
-   * hranicí se nepočítá) – s dnem ve vsi (`CARAVAN_STOP_MILLI_DAYS` – i ten den kupci jedí), celé
-   * dny nahoru, nejméně 1 (Rozhodnutí plánu 8 – na tolik kupci chtějí jídlo).
+   * Dny cesty od vjezdu na mapu `at` do vjezdu na `CARAVANS.foodStops`. další mapu se zastávkou na
+   * plánu (markets.md – Karavana jí, Jídlo na cestu: do druhé další vsi – v první kupci zastavit
+   * nemusí, mapu projedou bez dne ve vsi; ves s morem, o kterém kupci vědí, se nepočítá –
+   * `tradesAt`), bez ní do výstupní brány (cesta za hranicí se nepočítá) – s dnem ve vsi
+   * (`CARAVAN_STOP_MILLI_DAYS` – i ten den kupci jedí), celé dny nahoru, nejméně 1 a nejvýš
+   * `CARAVANS.foodDaysMax` (Martin 6. 12. 2026: „Dejme strop.“) – na tolik kupci chtějí jídlo.
    */
   private foodDays(c: MerchantCaravan): number {
+    const days = (milli: number): number =>
+      Math.min(CARAVANS.foodDaysMax, Math.max(1, Math.ceil(milli / 1000)));
     let milliDays = CARAVAN_STOP_MILLI_DAYS;
     let first = true;
+    let stops = 0;
     const legs = c.plan.legs;
     for (let i = c.leg; i < legs.length; i++) {
       const leg = legs[i]!;
@@ -646,14 +652,14 @@ class CaravanRun {
       const start = i === c.leg && c.at.kind === 'trail' ? c.at.index : leg.from + step;
       for (let j = start; step > 0 ? j <= leg.to : j >= leg.to; j += step) {
         const cell = path[j]!;
-        if (!first && this.tradesAt(cell)) {
-          return Math.max(1, Math.ceil(milliDays / 1000));
-        }
+        if (!first && this.tradesAt(cell) && ++stops >= CARAVANS.foodStops) return days(milliDays);
         first = false;
         milliDays += this.milliDaysOf(cell, false);
+        // nad strop už další mapy jídlo nezmění
+        if (milliDays >= CARAVANS.foodDaysMax * 1000) return CARAVANS.foodDaysMax;
       }
     }
-    return Math.max(1, Math.ceil(milliDays / 1000));
+    return days(milliDays);
   }
 
   private mayTurn(c: MerchantCaravan): boolean {

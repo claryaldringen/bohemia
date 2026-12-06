@@ -73,6 +73,14 @@ export const CARAVANS = {
    * (`HORSES.hayKg.horse` – horses.md, Krmení, 6 kg); na cestě se zvířata pasou.
    */
   hayKgPerAnimalDay: HORSES.hayKg.horse,
+  /**
+   * Jídlo na cestu (markets.md – Karavana jí, Jídlo na cestu): kupci ho shánějí na cestu do
+   * `foodStops`. další vsi na trase, kde mohou zastavit (Martin 6. 12. 2026: „O něco více - další
+   * ves nemusí mít obilá nazbyt a kupci tam tak nezastaví a budou pokračovat dál“ – druhá další ves
+   * návrh Clauda), nejvýš na `foodDaysMax` dní (Martin 6. 12. 2026: „Ok. Dejme strop.“ – 30 dní).
+   */
+  foodStops: 2,
+  foodDaysMax: 30,
   perYear: 100,
   /**
    * Dní, které karavana stojí ve vsi, kde udělá tržní den (markets.md – Dálkové karavany, Den ve vsi;

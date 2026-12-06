@@ -755,7 +755,7 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
   nikdy neshání. Kupec karavany shání `caravanHayWants(dny)` = `CARAVANS.animals` ×
   `CARAVANS.hayKgPerAnimalDay` (6 kg jako kůň doma – `HORSES.hayKg.horse`) – den příjezdu
   v `addMerchant` (i v kronice `merchants-arrived.buys`), každý další den pobytu `extendMerchants`;
-  na cestě se zvířata pasou, `caravanFoodWants` zůstává jen obilí. Kupec z jízdního řádu seno
+  na cestě se zvířata pasou, jídlo na cestu (`caravanFoodPlan`) je jen pro lidi. Kupec z jízdního řádu seno
   neshání. Výpravy jiných vsí ho koupí, mají-li ho na seznamu (panel Trh – seznam ze `TRADE_GOODS`);
   hráč ho smí vézt i na cizí trh, roční výprava správce ho nenakládá
   (`stewardMarketStep` vyřadí seno z nabídky – na cizím trhu ho shánějí jen kupci karavan). **Mincovní fáze:** seno na den (48 kg ≈
@@ -878,11 +878,27 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
     takový den připadne na nespočítaný den – kupec ten den může přijet dvakrát, jen jednou při
     převodu). Den příštích kupců (zpráva o vsi, panel dvorce – `nextScheduledMerchants`) zná ves jen
     z jízdního řádu před převodem – kdy přijede karavana, předem neví.
-    **Jídlo karavany:** kupec karavany shání k `MERCHANTS.wants` obilí pro lidi karavany na `foodDays`
-    dní (`caravanFoodWants` – `CARAVANS.people` × `FOOD_NEED_KG_PER_YEAR.adult` ÷ 365 × dny) a seno
-    zvířat na den příjezdu (`caravanHayWants(1)`, další dny pobytu `extendMerchants` – Seno na trhu);
-    co kupec nekoupí, má ze zásob z domova (Rozhodnutí plánu 8). Mincovní fáze obchoduje po celých mincích, takže jídlo na krátkou
-    cestu (3 dny ≈ 12 kg obilí – pod minci) kupec nekoupí, na dlouhou (30 dní ≈ 118 kg) ano. **Dopad:** kupci stojí ve vsi tolikrát, kolik
+    **Jídlo karavany** (markets.md – Karavana jí, Jídlo na cestu; Martin 6. 12. 2026): kupec karavany
+    shání k `MERCHANTS.wants` (`sumWants` – víno a med se sčítají) jídlo pro lidi karavany na
+    `foodDays` dní, nejvýš `CARAVANS.foodDaysMax` (30): potřeba `caravanFoodNeedKg` =
+    `CARAVANS.people` × `FOOD_NEED_KG_PER_YEAR.adult` ÷ 365 × dny se v `addMerchant` plní
+    `caravanFoodPlan(foodDays, caravanFoodStock(stav, den), caravanAppleDays(den))` v pořadí
+    `CARAVAN_FOOD_ORDER` (víno ≤ `WINE.ration.noble` na člověka a den, med ≤ `HONEY.kgPerPersonYear`
+    ÷ 365, jablka ≤ `DIET.fruitShare` energie na dny do zkažení – `daysUntilAppleRot` bez nádob, od 1. 3.
+    nula – uzené maso, sýr, luštěniny, obilí; energie `wineEnergy`, `honeyEnergy`, `fruitEnergy`,
+    `meatEnergy`, `DAIRY.cheeseEnergy`, `legumeEnergy`). `caravanFoodStock`: víno a med z nabídky
+    `marketStance`, maso, sýr, luštěniny a jablka jen s obilím nad pojistkou (`offer.grain > 0`) celou
+    zásobu, obilí bez meze (zbytek potřeby vždy na seznamu – kolik ho kupec dostane, rozhodne trh).
+    Na tržní den `withCaravanFood` přidá k nabídce hostitele maso, sýr a luštěniny ze seznamů kupců
+    karavany (nejvýš zásobu; `marketStance` je nemá, takže je správce nenakládá) a obilí za jablka.
+    Jablka zbožím trhu nejsou: kupec je má v seznamu obilí (`fruitEnergy`) a
+    `MarketVisitor.appleGrainKg`; po mincovní fázi `sellCaravanApples` z obilí, které kupec ten den
+    koupil, napřed dá jablka (vsi se obilí vrátí, `applesKg` ubude, kronika `market-held` prodané
+    obilí bez nich – `lessGrain`). Seno zvířat na den příjezdu (`caravanHayWants(1)`, další dny pobytu
+    `extendMerchants` – Seno na trhu); co kupec nekoupí, má ze zásob z domova (Rozhodnutí plánu 8).
+    Mincovní fáze obchoduje po celých mincích, takže jídlo na krátkou cestu (3 dny ≈ 12 kg obilí – pod
+    minci) kupec nekoupí, na dlouhou (30 dní ≈ 118 kg) ano. Testy
+    `trade/__tests__/caravan-food.test.ts`. **Dopad:** kupci stojí ve vsi tolikrát, kolik
     karavan mapou projede (tok karavan) – ves na hlavní trase (světa 1 políčko −10,0: 14–16 ročně)
     častěji než dřív 4×, ves na vedlejší stezce (7,−1: 0) vůbec; nic se nevyrovnává.
     Zápisy světa karavan (`merchants-arrive`, `toll-paid`, `caravan-turned`) maže po použití úklid
@@ -1084,7 +1100,8 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     bráně nový cíl `MerchantCaravan.toGate` – jiná brána, uloží se s karavanou); obojí si kupci
     zapamatují (`caravan_toll` = součet, mapa zdarma záznam smaže).
     Nakonec zastávka – `merchants-arrive` (klíč karavany, `foodDays` – celé dny cesty do vjezdu na
-    další mapu se zastávkou na plánu, bez ní do výstupní brány, nejméně 1) každé živé vsi mapy, jejíž
+    `CARAVANS.foodStops`. (druhou) další mapu se zastávkou na plánu – první projede bez dne ve vsi –,
+    bez ní do výstupní brány, nejméně 1, nejvýš `CARAVANS.foodDaysMax`) každé živé vsi mapy, jejíž
     souhrn nese `caravanFacts` (ves se stezkou kostry), kromě vsi, o jejímž moru kupci vědí (Mor
     níž). Udělá-li karavana tržní den aspoň v jedné vsi mapy, zdrží se tam den – další vjezd
     o `CARAVAN_STOP_MILLI_DAYS` později (Tempo níž); `foodDays` ten den počítá. Čas mapy
