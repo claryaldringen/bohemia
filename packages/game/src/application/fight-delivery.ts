@@ -1,0 +1,82 @@
+import type { CampaignOutbox, FightCommand } from '../domain/war';
+import { startWarByAttack, type WarDeps } from './declare-war';
+import type { JourneyRepository } from './journeys';
+
+// Doručení konce boje ze schránky bodu – společné pro tažení u hlídky (patrols.md – Vojsko proti
+// hlídce, body 3 a 4) a boj skupin výprav (groups.md – Rozhodnutí plánu 7, 9 a 11; plán
+// 2026-12-06-groups – Úloha A3). Volá se po událostech do vsí, před smazáním schránky; pád mezi
+// tím doručí totéž znovu – nic se nezdvojí.
+
+/** Porty doručení (`StepCampaignsDeps.patrolFight`, `StepJourneysDeps.fightDelivery`). */
+export interface FightDeliveryDeps {
+  journeys: Pick<JourneyRepository, 'checkpoint' | 'intentsAfter' | 'addIntent'>;
+  war: WarDeps;
+}
+
+/**
+ * - **záměry výpravám** (`journeyCommands` – ztráty hlídky, napadení, ztráty obránců a propuštění)
+ *   jako záměr cílové výpravy za jejího hráče, s taktem boje; výprava, která už takt spočetla (bod
+ *   je za ním), ho dostane v prvním taktu za bodem. Pořadí pole platí: záměr jedné výpravě nejde
+ *   na dřívější takt než předchozí (`engaged` vždy před `released` téhož boje; při shodném taktu
+ *   rozhoduje pořadí zápisu). Záměr se stejným tělem od taktu boje už zapsaný (doručení po pádu)
+ *   se nezapíše znovu – raněný by dostal rány dvakrát a propuštěná skupina by byla zase v boji.
+ *   Skončená výprava nic.
+ * - **útok** (`attacks`) – `startWarByAttack` rodem útočníka `attackerHouseId` v den boje; běží-li
+ *   válka, jen střet (opakované doručení tak válku nezdvojí). Boj uvnitř rodu (groups.md, bod 15)
+ *   válku nezačne – prozatímně, nahradí ho Úloha B13 (body 16–19 – odtržení s válkou). Chráněný
+ *   nebo zaniklý rod – válka nevznikne, boj už proběhl (rozkaz ochranu ověřil).
+ */
+export async function deliverFightOutbox(
+  deps: FightDeliveryDeps,
+  outbox: CampaignOutbox,
+  attackerHouseId: string | null,
+  nowMs: number,
+): Promise<void> {
+  const after = new Map<string, number>();
+  for (const command of outbox.journeyCommands ?? []) {
+    const tick = await queueFightCommand(deps.journeys, command, after.get(command.journeyId));
+    if (tick !== null) after.set(command.journeyId, tick);
+  }
+  if (attackerHouseId === null) return;
+  for (const attack of outbox.attacks ?? []) {
+    if (attack.defenderHouseId === attackerHouseId) continue;
+    await startWarByAttack(deps.war, {
+      attackerId: attackerHouseId,
+      defenderId: attack.defenderHouseId,
+      now: new Date(nowMs),
+      today: attack.day,
+    });
+  }
+}
+
+/** Kolikrát se zkusí zapsat záměr výpravě, které mezitím posunul bod souběžný worker. */
+const TRIES = 3;
+
+/**
+ * Záměr z boje cílové výpravě (`deliverFightOutbox`), nejvýš jednou, nejdřív v taktu `notBefore`
+ * (předchozí záměr téže výpravě z pole). Vrátí takt zapsaného (nebo už zapsaného) záměru; výprava
+ * skončila nebo není – null.
+ */
+async function queueFightCommand(
+  journeys: FightDeliveryDeps['journeys'],
+  command: FightCommand,
+  notBefore = -Infinity,
+): Promise<number | null> {
+  const body = JSON.stringify(command.body);
+  const earlier = await journeys.intentsAfter(command.journeyId, command.tick - 1);
+  const done = earlier.find(
+    (i) => i.body.kind === command.body.kind && JSON.stringify(i.body) === body,
+  );
+  if (done) return done.tick;
+  for (let attempt = 0; attempt < TRIES; attempt++) {
+    const point = await journeys.checkpoint(command.journeyId);
+    if (!point || point.state.phase === 'done') return null;
+    const queued = await journeys.addIntent(command.journeyId, {
+      tick: Math.max(command.tick, point.state.tick + 1, notBefore),
+      byPlayer: point.state.playerId,
+      body: command.body,
+    });
+    if (queued) return queued.tick;
+  }
+  return null;
+}

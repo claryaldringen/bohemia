@@ -37,7 +37,7 @@ export interface StewardGuardVillages {
 export interface StewardGuardsDeps extends ExpeditionDeps {
   journeys: Pick<
     JourneyRepository,
-    'activeIn' | 'checkpoint' | 'create' | 'addIntent' | 'intentsAfter'
+    'activeIn' | 'checkpoint' | 'create' | 'addIntent' | 'intentsAfter' | 'onCell'
   >;
   guardVillages: StewardGuardVillages;
   /** Zámek držitele vsi – jako akce hráče ve webu; worker nečeká (zamčený hráč – příští kolo). */

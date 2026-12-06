@@ -152,8 +152,7 @@ export interface VillageJourneyHunt {
 /**
  * Běžící výprava hráče ze vsi `villageId` a zda v ní běží lov vsi: lov v kontrolním bodu
  * (`huntRunning`), nebo nevyřízený záměr `hunt` za bodem – s lidmi venku jde vyhlášení záměrem
- * na takt teď + `INTENT_LEAD_TICKS` a do bodu se dostane až s workerem (záměry za bodem čte
- * i `recallJourneysAtWar`). Jinak by druhé vyhlášení před uplatněním záměru prošlo, ves by
+ * na takt teď + `INTENT_LEAD_TICKS` a do bodu se dostane až s workerem. Jinak by druhé vyhlášení před uplatněním záměru prošlo, ves by
  * zaplatila honce dvakrát a výprava by druhý lov zahodila (`startHunt`).
  */
 export async function villageJourneyHunt(

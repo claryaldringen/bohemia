@@ -5,7 +5,6 @@ import { sameCell, type GridCell } from '../../domain/village/people/world-grid'
 import type { VillageState } from '../../domain/village/types';
 import {
   addHunters,
-  INTENT_LEAD_TICKS,
   msOfTick,
   newJourney,
   releaseQuarry,
@@ -19,7 +18,6 @@ import {
 } from '../../domain/war';
 import { LAUNCH, MEADOW, SUMMER, world } from '../../domain/war/__tests__/campaign-fixtures';
 import type { JourneyCells } from '../campaigns';
-import { houseAtWarOn, recallJourneysAtWar, type RecallJourneysDeps } from '../journey-war';
 import { newCampaignMemory, stepCampaigns } from '../step-campaigns';
 import { playerSeesChange, stepJourneys, type StepJourneysDeps } from '../step-journeys';
 import { InMemoryCampaignLock, InMemoryCampaigns } from './in-memory-campaigns';
@@ -35,9 +33,8 @@ import { InMemoryWars } from './in-memory-wars';
 
 // Smyčka výjezdů nad porty v paměti (plán 2026-11-13 – Úloha 4): výjezd dojede a vrátí se přes
 // kola workeru (s restartem i s pamětí = vcelku), pád mezi uložením bodu a doručením doručí návrat
-// i upozornění právě jednou (Review Focus 4), vjezd na mapu rodu ve válce i začátek války
-// (`recallJourneysAtWar`) skupinu pošlou domů, chyba jednoho výjezdu nezastaví ostatní a zaniklá
-// domovská ves výjezd ukončí.
+// i upozornění právě jednou (Review Focus 4), vjezd na mapu rodu ve válce skupinu domů nepošle
+// (groups.md, bod 8), chyba jednoho výjezdu nezastaví ostatní a zaniklá domovská ves výjezd ukončí.
 
 const NOW = new Date(world.startMs + 400 * 86_400_000);
 /** Domov – Lhota na políčku (0, 0), kde stojí i sídlo hráče `pa`. */
@@ -141,8 +138,6 @@ interface Setup {
   houses: InMemoryHouses;
   wars: InMemoryWars;
   settlements: InMemorySettlements;
-  /** Porty `recallJourneysAtWar` nad týmiž rody, sídly a výjezdy. */
-  recall: RecallJourneysDeps;
 }
 
 /** Rody `pa` (sídlo na domovském políčku) a `pb` (na východ), Lhota a porty v paměti. */
@@ -188,10 +183,9 @@ async function setup(): Promise<Setup> {
     knowledge,
     patrols: new InMemoryPatrols(),
     world,
-    atWar: (playerId, cell) => houseAtWarOn({ houses, wars, settlements }, playerId, cell),
+    wars,
   };
-  const recall = { houses, settlements, journeys, world };
-  return { deps, journeys, villages, notices, knowledge, lock, houses, wars, settlements, recall };
+  return { deps, journeys, villages, notices, knowledge, lock, houses, wars, settlements };
 }
 
 /** Id rodů hráčů `pa` a `pb`. */
@@ -508,96 +502,19 @@ describe('stepJourneys', () => {
     },
   );
 
-  it('kolo, ve kterém skupina mapu nezměnila, se na válku neptá; přejezd na jinou mapu jednou', async () => {
-    const { deps, journeys } = await setup();
-    const asked: GridCell[] = [];
-    const used: StepJourneysDeps = {
-      ...deps,
-      memory: newCampaignMemory<JourneyState>(),
-      atWar: (_playerId, cell) => {
-        asked.push(cell);
-        return Promise.resolve(false);
-      },
-    };
-    // j1 jezdí jen po domovské mapě; j2 přejede na mapu na východ, počká a vrátí se
-    await journeys.create(journey());
-    await journeys.create(
-      journey({ id: 'j2', playerId: 'pb', order: { kind: 'cross', cell: EAST } }),
-    );
-    await rounds(used, LAUNCH + 1, END);
-    expect((await stored(journeys)).phase).toBe('done');
-    expect((await stored(journeys, 'j2')).phase).toBe('done');
-    // jediný dotaz – vjezd j2 na východní mapu; návrat domů (fáze returning) se neptá
-    expect(asked).toEqual([EAST]);
-  });
-
-  it('vjezd na mapu rodu ve válce zapíše „Domů“ za hráče jednou a skupina se vrátí', async () => {
+  it('vjezd na mapu rodu ve válce skupinu domů nepošle – počká tam a vrátí se sama (groups.md, bod 8)', async () => {
     const s = await setup();
     await startWar(s);
     const start = journey({ order: { kind: 'cross', cell: EAST } });
     const crossed = firstTickOn(start, EAST, LAUNCH + 1000);
     await s.journeys.create(start);
-    // kola po taktu kolem vjezdu: „Domů“ platí až za INTENT_LEAD_TICKS – mezitím se nepřidá podruhé
-    await rounds(s.deps, LAUNCH + 1, crossed - 9);
-    await rounds(s.deps, crossed - 8, crossed + 8, 1);
-    await rounds(s.deps, crossed + 12, END);
-    expect(queued(s.journeys)).toEqual([
-      {
-        journeyId: 'j1',
-        tick: crossed + INTENT_LEAD_TICKS,
-        byPlayer: 'pa',
-        body: { kind: 'recall', cells: [EAST] },
-      },
-    ]);
+    await rounds(s.deps, LAUNCH + 1, crossed + 40);
+    expect((await stored(s.journeys)).groups.map((g) => g.cell)).toEqual([EAST]);
+    await rounds(s.deps, crossed + 44, END);
+    expect(queued(s.journeys)).toEqual([]);
     const back = await stored(s.journeys);
     expect(back.phase).toBe('done');
-    // hlouček, který došel domů, ze stavu zmizí
-    expect(back.groups).toEqual([]);
     expect(s.notices.notices.map((n) => n.kind)).toEqual(['journey-returned']);
-  });
-
-  it('druhá skupina vjede na mapu rodu ve válce – „Domů“ s tím políčkem jednou, první stojí dál', async () => {
-    const s = await setup();
-    await startWar(s);
-    await s.journeys.create(journey({ order: STAND }));
-    await s.journeys.addIntent('j1', SECOND_EAST);
-    await rounds(s.deps, LAUNCH + 1, LAUNCH + 1000);
-    const recalls = queued(s.journeys).filter(
-      (i) => (i as { body: { kind: string } }).body.kind === 'recall',
-    );
-    expect(recalls).toEqual([
-      {
-        journeyId: 'j1',
-        tick: expect.any(Number),
-        byPlayer: 'pa',
-        body: { kind: 'recall', cells: [EAST] },
-      },
-    ]);
-    // první skupina (osoba 1) rozkaz nedostala – dál stojí doma, odvolání se jí netýká
-    const now = await stored(s.journeys);
-    expect(now.parties.filter((p) => p.phase === 'out').length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('kolo bez nového políčka se na válku neptá (počet dotazů 0), ani při dělení skupiny doma', async () => {
-    const { deps, journeys } = await setup();
-    const asked: GridCell[] = [];
-    const used: StepJourneysDeps = {
-      ...deps,
-      memory: newCampaignMemory<JourneyState>(),
-      atWar: (_playerId, cell) => {
-        asked.push(cell);
-        return Promise.resolve(false);
-      },
-    };
-    await journeys.create(journey({ order: STAND }));
-    // rozkaz „Jdi sem“ jen pro osobu 2 na domovské mapě: nový hlouček, ale políčko domova
-    await journeys.addIntent('j1', {
-      tick: LAUNCH + 8,
-      byPlayer: 'pa',
-      body: { kind: 'order', order: { kind: 'go', pos: { x: 305, z: 5 } }, people: [2] },
-    });
-    await rounds(used, LAUNCH + 1, LAUNCH + 200);
-    expect(asked).toEqual([]);
   });
 
   describe('playerSeesChange', () => {
@@ -805,9 +722,11 @@ describe('stepJourneys', () => {
         return Promise.resolve(MEADOW);
       },
     };
-    s.deps.atWar = () => {
-      wars++;
-      return Promise.resolve(true);
+    s.deps.wars = {
+      activeOf: (houseId) => {
+        wars++;
+        return s.wars.activeOf(houseId);
+      },
     };
     await s.journeys.create(journey({ localGrid: true }));
     await s.journeys.addIntent('j1', {
@@ -824,105 +743,5 @@ describe('stepJourneys', () => {
     expect(new Set(villageMaps)).toEqual(new Set(['lhota']));
     expect(wars).toBe(0);
     expect(s.knowledge.merges).toBe(0);
-  });
-});
-
-describe('recallJourneysAtWar', () => {
-  /** Začátek války rodů hráčů `pa` a `pb` v taktu `tick`. */
-  const recallAt = async (s: Setup, tick: number): Promise<void> => {
-    await recallJourneysAtWar(s.recall, {
-      houses: await warHouses(s),
-      nowMs: msOfTick(tick, world),
-    });
-  };
-  /** Odvolání domů z mapy `cell` za hráče s taktem jako jeho rozkaz (válka v taktu `tick`). */
-  const home = (journeyId: string, tick: number, byPlayer = 'pa', cell = EAST): unknown => ({
-    journeyId,
-    tick: tick + INTENT_LEAD_TICKS,
-    byPlayer,
-    body: { kind: 'recall', cells: [cell] },
-  });
-
-  it('skupina stojí na mapě protivníka – „Domů“ za hráče', async () => {
-    const s = await setup();
-    const start = journey({ order: { kind: 'cross', cell: EAST } });
-    const there = stepJourney(start, LAUNCH + 1000, [], WHOLE).state;
-    expect(there.groups[0]).toMatchObject({ cell: EAST, arrived: true });
-    await s.journeys.create(there);
-    await recallAt(s, LAUNCH + 1004);
-    expect(queued(s.journeys)).toEqual([home('j1', LAUNCH + 1004)]);
-  });
-
-  it('opověď pošle domů jen skupinu na mapě protivníka', async () => {
-    const s = await setup();
-    const intent = { ...SECOND_EAST, seq: 1 };
-    const there = stepJourney(journey({ order: STAND }), LAUNCH + 1000, [intent], WHOLE).state;
-    const east = there.groups.find((g) => sameCell(g.cell, EAST))!;
-    const stays = there.groups.find((g) => sameCell(g.cell, HOME.cell))!;
-    expect(east.party).not.toBe(stays.party);
-    await s.journeys.create(there);
-    await recallAt(s, LAUNCH + 1004);
-    expect(queued(s.journeys)).toEqual([home('j1', LAUNCH + 1004)]);
-    const tick = LAUNCH + 1004 + INTENT_LEAD_TICKS;
-    const recall = { ...s.journeys.intents[0]!, tick };
-    const after = stepJourney(there, tick + 1, [recall], WHOLE).state;
-    const phase = (id: number): string | undefined => after.parties.find((p) => p.id === id)?.phase;
-    expect(phase(east.party)).toBe('returning');
-    expect(phase(stays.party)).toBe('out');
-  });
-
-  it('skupina tam teprve jede s rozkazem „Přes okraj“ – „Domů“; platí pro výjezdy obou rodů', async () => {
-    const s = await setup();
-    await s.journeys.create(journey({ order: { kind: 'cross', cell: EAST } }));
-    // výjezd hráče `pb` z jeho mapy na východě přes okraj na mapu hráče `pa`
-    const brod = { ...HOME, villageId: 'brod', cell: EAST };
-    await s.journeys.create(
-      journey({ id: 'jb', playerId: 'pb', home: brod, order: { kind: 'cross', cell: HOME.cell } }),
-    );
-    await recallAt(s, LAUNCH + 10);
-    expect(queued(s.journeys)).toEqual([
-      home('j1', LAUNCH + 10),
-      home('jb', LAUNCH + 10, 'pb', HOME.cell),
-    ]);
-  });
-
-  it('„Přes okraj“ zapsaný po kontrolním bodu (bod je starší než výpočet workeru) – „Domů“', async () => {
-    const s = await setup();
-    await s.journeys.create(journey());
-    const cross = {
-      tick: LAUNCH + 2,
-      byPlayer: 'pa',
-      body: { kind: 'cross' as const, cell: EAST },
-    };
-    await s.journeys.addIntent('j1', cross);
-    await recallAt(s, LAUNCH + 40);
-    expect(queued(s.journeys)).toEqual([{ journeyId: 'j1', ...cross }, home('j1', LAUNCH + 40)]);
-  });
-
-  it('výjezd jinde – na vlastní mapě i na mapě rodu mimo válku – nezapíše nic', async () => {
-    const s = await setup();
-    await s.houses.create({ playerId: 'pc', kind: 'player', createdAt: NOW });
-    const north = { x: 0, y: 1 };
-    await s.settlements.create({
-      ownerId: 'pc',
-      landscapeSeed: 3,
-      layerVersions: CURRENT_LAYER_VERSIONS,
-      worldCell: north,
-    });
-    await s.journeys.create(journey());
-    await s.journeys.create(
-      journey({ id: 'j2', playerId: 'pc', order: { kind: 'cross', cell: north } }),
-    );
-    await recallAt(s, LAUNCH + 10);
-    expect(s.journeys.intents).toEqual([]);
-  });
-
-  it('výprava místní mřížky na místním políčku se stejnými čísly jako mapa protivníka – válka na ni nesahá', async () => {
-    const s = await setup();
-    await s.journeys.create(
-      journey({ localGrid: true, home: { ...HOME, cell: { ...EAST } }, order: undefined }),
-    );
-    await recallAt(s, LAUNCH + 10);
-    expect(s.journeys.intents).toEqual([]);
   });
 });

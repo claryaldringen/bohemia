@@ -21,7 +21,7 @@ import {
   MarchGridMemo,
 } from '@bohemia/game';
 import { currentWorld } from '@bohemia/server';
-import { gameDeps, journeyRecallDeps, playerToday, requireVillageRight } from './game';
+import { gameDeps, playerToday, requireVillageRight } from './game';
 import { launchCampaignActionForPlayer, planCampaignActionForPlayer } from './village';
 import {
   mapKeyOf,
@@ -63,8 +63,6 @@ function launchDeps(): LaunchDeps {
     // přepadení přes rozsudek pána „mír“ = neposlušnost (vassalage.md – Mír a spory)
     disputes: deps.disputes,
     vassalages: deps.vassalages,
-    // přepadení pošle domů výjezd na mapě protivníka (lord-control.md – Pořadí zavedení)
-    journeyRecall: journeyRecallDeps(),
     // cíl hlídka (patrols.md – Vojsko proti hlídce); bez registru odhad hlídku nenajde
     patrols: deps.patrols,
   };

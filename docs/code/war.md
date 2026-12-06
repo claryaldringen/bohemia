@@ -44,10 +44,12 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
   Přijetí (`acceptNegotiation`) = aktivní válka mezi stranami končí `peace` a vnořené řádky se
   provedou stejným registrem; neběží-li už válka, přijetí selže. Protinávrh k opovědi smí být jen
   mírové jednání (`peace`, Ú6.3), jiný se odmítne důvodem „Na opověď se odpovídá mírovým jednáním.“.
-- **`startWarByAttack`** – přepadení: zavolá ho tažení při prvním útoku; chráněný rod odmítne, běžící
-  válce jen posune `last_clash_day`. Nová válka (opověď i přepadení) pošle domů výjezd vojvody, který
-  stojí na mapě protivníka nebo tam míří (`WarDeps.journeyRecall` → `recallJourneysAtWar`,
-  `docs/code/journey.md` – Worker). **`quietWars`** – 3 herní roky bez střetu → `quiet` + kronika
+- **`startWarByAttack`** – přepadení: zavolá ho tažení při prvním útoku a doručení schránky bodu
+  (`deliverFightOutbox` – konec boje tažení s hlídkou, otevření boje skupin výprav; přepadení
+  skupinou – `docs/code/journey.md`, Útok a boj skupin); chráněný rod odmítne, běžící válce jen
+  posune `last_clash_day`. Nová válka výjezdy domů neposílá – skupina smí na mapu rodu ve válce
+  (groups.md, bod 8; odvolání výjezdů zaniklo v Úloze A3 plánu 2026-12-06-groups). Ochranu
+  rodu (`protectionReason`, exportovaná) ověřuje i Útok skupiny (`verifyAttack`). **`quietWars`** – 3 herní roky bez střetu → `quiet` + kronika
   „Válka s Bořivojem utichla.“. **`notifyProtectionEnding`** – upozornění `protection-ending`. Obě
   úlohy jedou v `runWorldTasks` (`deps.wars`, worker je zapojuje). `endHouse` ukončí války vymřelého
   rodu (`extinct`).
@@ -1153,14 +1155,14 @@ army-losses }` – padlí `killed`, ranění ležící obránci, `turnHome` jen 
   hlídka a jen mapu cíle (`computeCampaign` filtruje políčka `onCells`); domovskou ves si takt
   vyžádá sám (`MissingData`). `computeWithLoads` slučuje `journeyCommands` a `attacks` přes kola,
   `stepOne` je dá do `CampaignOutbox` (bod se uloží hned). `deliverPatrolFight` po
-  `deliverOutbox` a před `clearOutbox` (i při doručení po pádu): ztráty `queueArmyLosses` –
-  `journeys.addIntent` za hráče výpravy s taktem boje, nebo prvním za jejím bodem; záměr se stejným
+  `deliverOutbox` a před `clearOutbox` (i při doručení po pádu) zavolá `deliverFightOutbox`
+  (`application/fight-delivery.ts`, sdílené s bojem skupin výprav – `docs/code/journey.md`, Útok
+  a boj skupin): ztráty za hráče výpravy s taktem boje, nebo prvním za jejím bodem; záměr se stejným
   tělem od taktu boje (`intentsAfter`) se nezapíše podruhé, skončená výprava nic. Útoky
-  `startWarByAttack` rodem tažení (`state.houseId`, starší bod `houses.activeOf`) v den boje –
-  běžící válka jen střet. Porty `StepCampaignsDeps.patrolFight` (`PatrolFightDeps` – `journeys`,
-  `war`: `WarDeps`); bez nich se schránka zahodí. Worker: `patrols: gameDeps.patrols`
-  a `patrolFightDeps(gameDeps, world)` (`packages/server` – `warDepsOf`, odvolání výjezdů
-  `journeyRecall`).
+  `startWarByAttack` rodem tažení (`state.houseId`, starší bod `houses.activeOf` – jen když je co
+  doručit) v den boje – běžící válka jen střet. Porty `StepCampaignsDeps.patrolFight`
+  (`FightDeliveryDeps` – `journeys`, `war`: `WarDeps`); bez nich se schránka zahodí. Worker:
+  `patrols: gameDeps.patrols` a `fightDeliveryDeps(gameDeps)` (`packages/server` – `warDepsOf`).
 - **Testy** – `war/__tests__/patrol-campaign.test.ts` (vojsko u hlídky zahájí boj, po boji ztráty
   a útok, hlídka odešla → domů, tažení bez cíle hlídka se registru neptá, po kouscích = vcelku,
   `applyArmyCasualty`); `application/__tests__/launch-campaign.test.ts` – cíl hlídka (místo hlídky,

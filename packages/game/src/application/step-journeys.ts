@@ -1,12 +1,11 @@
 import type { WorldClock } from '../domain/calendar';
-import { sameCell, type GridCell } from '../domain/village/people/world-grid';
 import {
   CHECKPOINT_TICKS,
   commandOf,
   dayOfTick,
   fullClosure,
-  INTENT_LEAD_TICKS,
   journeyFinished,
+  msOfTick,
   patrolPoints,
   stepJourney,
   tickOfMs,
@@ -19,9 +18,11 @@ import {
   villageClosure,
 } from '../domain/war';
 import { journeyCells, type CampaignLock, type JourneyCells } from './campaigns';
+import { deliverFightOutbox, type FightDeliveryDeps } from './fight-delivery';
 import type { JourneyRepository } from './journeys';
 import type { KnowledgeRepository } from './knowledge';
 import type { NoticeRepository } from './notices';
+import { partiesOnCell } from './party-presence';
 import type { PatrolRepository } from './patrols';
 import { gistOf, type TravelReportDeps } from './world-reports';
 import {
@@ -36,18 +37,21 @@ import {
   type LoadingDeps,
 } from './step-campaigns';
 import type { VillageRepository } from './villages';
+import type { WarRepository } from './wars';
 
 // Takt workeru pro výjezdy vojvody (lord-control.md; plán 2026-11-13 – Úloha 4): každý aktivní
 // výjezd pod zámkem dopočte z kontrolního bodu do teď stejným cyklem jako tažení (`stepCampaigns`)
 // – bod → doručit schránku → záměry → dopočet s načítáním map a vsí (`computeWithLoads`) → uložit
 // → doručit. Restart workeru pokračuje z bodu se stejným výsledkem; návrat do vsi (`away-ends`)
-// i upozornění se po pádu mezi uložením a doručením doručí z bodu v dalším kole. Navíc válka:
-// vjede-li hlouček skupiny venku na mapu rodu, se kterým je hráčův rod ve válce, kolo za hráče
-// přidá odvolání domů (`recall` – lord-control.md, Pořadí zavedení: na mapu rodu ve válce vojvoda
-// nevjede). Starší kontrolní bod (jedna skupina) převede `upgradeJourney`. Výprava místní mřížky
-// rodu (`localGrid` – lov odříznutého nováčka; hunting.md – Lov odříznutého nováčka) čte jen mapu
-// domovské vsi (`journeyCells`), válka na ni nesahá a znalost rodu se z ní nezapisuje – její
-// políčko není políčkem světa. Hloučky ve světě platí hlídkám na cestě (`patrolStep`) – svět dopočtu
+// i upozornění se po pádu mezi uložením a doručením doručí z bodu v dalším kole. Útok a boj skupin
+// (groups.md – Rozhodnutí plánu 4, 7, 11; plán 2026-12-06-groups – Úloha A3): svět dopočtu dá
+// skupiny jiných výprav na mapách, kam se takt ptá (`partiesOnCell` z jejich bodů), a rody ve válce
+// s rodem výpravy (`enemyHouses`); záměry z boje cílovým výpravám a válka prvním útokem jdou
+// schránkou bodu (`deliverFightOutbox`). Válka skupinu z mapy nevrací – skupina smí na mapu rodu ve
+// válce (groups.md, bod 8). Starší kontrolní bod (jedna skupina) převede `upgradeJourney`. Výprava
+// místní mřížky rodu (`localGrid` – lov odříznutého nováčka; hunting.md – Lov odříznutého nováčka)
+// čte jen mapu domovské vsi (`journeyCells`), cizí skupiny ani válku nevidí a znalost rodu se z ní
+// nezapisuje – její políčko není políčkem světa. Hloučky ve světě platí hlídkám na cestě (`patrolStep`) – svět dopočtu
 // jim dá hlídky map z registru (`patrolsOn` – Úloha 11). Po každém uložení bodu kolo srovná registr
 // hlídek (`syncJourney` – plán 2026-12-05-patrols, Úloha 2): hlídka, která se pohnula nebo skončila,
 // z registru hned zmizí. Změní-li se tím úplné uzavření domovské vsi hlídkami, kolo to zapíše do
@@ -72,8 +76,16 @@ export interface StepJourneysDeps {
   worldReports?: TravelReportDeps['worldReports'];
   worldDirectory?: TravelReportDeps['worldDirectory'];
   world: WorldClock;
-  /** Je rod hráče ve válce s rodem, kterému patří ves na políčku? */
-  atWar(playerId: string, cell: GridCell): Promise<boolean>;
+  /**
+   * Války rodu výpravy (`activeOf`) – fakta kroku `enemyHouses` (po vyhraném boji další skupina rodu
+   * ve válce v dohledu – groups.md, Rozhodnutí plánu 7); čte se jednou za kolo. Bez něj žádné.
+   */
+  wars?: Pick<WarRepository, 'activeOf'>;
+  /**
+   * Doručení záměrů z boje jiným výpravám a války prvním útokem (`deliverFightOutbox`); bez něj se
+   * ze schránky zahodí.
+   */
+  fightDelivery?: FightDeliveryDeps;
   /**
    * Paměť workeru napříč koly – vlastní instance (`newCampaignMemory<JourneyState>()`), ne paměť
    * tažení: konec kola zapomene, co mezi aktivními výjezdy není. Jen zrychlení – výsledek je tentýž.
@@ -123,7 +135,7 @@ async function stepOne(
   const from = upgradeJourney(checkpoint.state);
   // pád mezi uložením bodu a doručením – události bodu se doručí teď (`ref` podruhé zahozen)
   if (checkpoint.outbox) {
-    await deliverOutbox(deps, checkpoint.outbox);
+    await deliverAll(deps, checkpoint.outbox, from);
     await deps.journeys.clearOutbox(journeyId, from.tick);
   }
   if (journeyFinished(from) || toTick <= from.tick) return 'idle';
@@ -141,13 +153,18 @@ async function stepOne(
   // hlídky map (`patrolsOn`) jen ve světě – políčko místní mřížky není políčkem registru
   const loading: LoadingDeps = { ...deps, cells };
   if (local) delete loading.patrols;
+  else {
+    loading.parties = (cell) => partiesOnCell(deps, cell, journeyId);
+    // starší bod (bez skupin) převede `upgradeJourney` – stav z paměti workeru je už nový
+    if (mayFight(upgradeJourney(start), intents))
+      loading.enemyHouses = await enemiesOf(deps, from.houseId);
+  }
   const step = await computeWithLoads(loading, start, (state, world) => {
     const next = stepJourney(state, toTick, intents, world);
     last.patrols = next.patrols;
     return next;
   });
   if (step.state.tick === from.tick) return 'waiting';
-  if (!local) await homeFromWar(deps, start, step.state, intents, toTick);
 
   const gists = local ? new Map() : await gistsOfKnown(deps, step.knowledge ?? []);
   const knowledge = local
@@ -158,12 +175,20 @@ async function stepOne(
         day: dayOfTick(step.state.tick, deps.world),
         ...gistOf(gists, k.cell),
       }));
+  const journeyCommands = step.journeyCommands ?? [];
+  const attacks = step.attacks ?? [];
   const outbox: CampaignOutbox | null =
-    step.villageEvents.length > 0 || step.notices.length > 0 || knowledge.length > 0
+    step.villageEvents.length > 0 ||
+    step.notices.length > 0 ||
+    knowledge.length > 0 ||
+    journeyCommands.length > 0 ||
+    attacks.length > 0
       ? {
           villageEvents: step.villageEvents,
           notices: step.notices,
           ...(knowledge.length > 0 ? { knowledge } : {}),
+          ...(journeyCommands.length > 0 ? { journeyCommands } : {}),
+          ...(attacks.length > 0 ? { attacks } : {}),
         }
       : null;
   // výjezd čeká na ves (bariéra Ú6.7) – bod se uloží hned, ať mez vsi povyroste (jako u tažení)
@@ -194,10 +219,44 @@ async function stepOne(
   // = `failed`; nedoručená schránka bodu se doručí v dalším kole.
   if (last.patrols !== null) await syncPatrols(deps, from, step.state, last.patrols);
   if (outbox) {
-    await deliverOutbox(deps, outbox);
+    await deliverAll(deps, outbox, step.state);
     await deps.journeys.clearOutbox(journeyId, step.state.tick);
   }
   return 'saved';
+}
+
+/**
+ * Schránka bodu: události do vsí, upozornění a znalost (`deliverOutbox`), pak záměry z boje
+ * a válka prvním útokem rodem výpravy (`deliverFightOutbox`) v den boje.
+ */
+async function deliverAll(
+  deps: StepJourneysDeps,
+  outbox: CampaignOutbox,
+  state: JourneyState,
+): Promise<void> {
+  await deliverOutbox(deps, outbox);
+  if (deps.fightDelivery) {
+    const nowMs = msOfTick(state.tick, deps.world);
+    await deliverFightOutbox(deps.fightDelivery, outbox, state.houseId, nowMs);
+  }
+}
+
+/**
+ * Může kolo dojít ke konci boje (další cíl – `enemyHouses`)? Jen výprava s bojem nebo útokem, nebo
+ * se záměrem Útok v kole – jinak se války nečtou (kolo každou sekundu u každé výpravy).
+ */
+function mayFight(s: JourneyState, intents: readonly JourneyIntent[]): boolean {
+  if ((s.fights?.length ?? 0) > 0 || s.parties.some((p) => p.attack !== undefined)) return true;
+  return intents.some((i) => commandOf(i.body).kind === 'attack');
+}
+
+/** Rody ve válce s rodem `houseId` v okamžiku kola (bez portu válek žádné). */
+async function enemiesOf(
+  deps: Pick<StepJourneysDeps, 'wars'>,
+  houseId: string,
+): Promise<ReadonlySet<string>> {
+  const wars = (await deps.wars?.activeOf(houseId)) ?? [];
+  return new Set(wars.map((w) => (w.houses[0] === houseId ? w.houses[1] : w.houses[0])));
 }
 
 /**
@@ -321,52 +380,5 @@ function huntSeesChange(from: JourneyHunt | undefined, to: JourneyHunt | undefin
       was.hits !== h.hits ||
       was.left !== h.left
     );
-  });
-}
-
-/**
- * Vjezd na mapu rodu ve válce (lord-control.md – Pořadí zavedení; plán 2026-11-14 – Úloha 6): kolo
- * se ptá (`atWar`) jen na políčka hloučků skupin venku (`out`), které ve spočteném stavu `after`
- * stojí na jiném políčku než ve stavu `before`, od kterého kolo počítalo; nový hlouček (dělení
- * skupiny) se porovnává s domovským políčkem – jinak by se ptalo každou sekundu. Začátek války,
- * když hlouček už stojí, řeší `recallJourneysAtWar`. Políčka ve válce jdou v jednom záměru
- * `recall` s taktem jako rozkaz hráče (teď + `INTENT_LEAD_TICKS`). Políčko s čekajícím odvoláním
- * (nebo starým „Domů“ všem) se neptá, skupina, která se vrací, také ne.
- */
-async function homeFromWar(
-  deps: Pick<StepJourneysDeps, 'journeys' | 'atWar'>,
-  start: JourneyState,
-  after: JourneyState,
-  intents: readonly JourneyIntent[],
-  toTick: number,
-): Promise<void> {
-  if (after.phase !== 'out') return;
-  const before = upgradeJourney(start);
-  const out = new Set(after.parties.filter((p) => p.phase === 'out').map((p) => p.id));
-  const was = new Map(before.groups.map((g) => [g.id, g.cell]));
-  const cells: GridCell[] = [];
-  for (const g of after.groups) {
-    if (!out.has(g.party) || sameCell(was.get(g.id) ?? before.home.cell, g.cell)) continue;
-    if (!cells.some((c) => sameCell(c, g.cell))) cells.push(g.cell);
-  }
-  const pending = intents.filter((i) => i.tick > after.tick && i.byPlayer === after.playerId);
-  const waiting = (cell: GridCell): boolean =>
-    pending.some((i) => {
-      const command = commandOf(i.body);
-      if (command.kind === 'recall') return command.cells.some((c) => sameCell(c, cell));
-      return (
-        command.kind === 'order' && command.order.kind === 'home' && command.people === undefined
-      );
-    });
-  const war: GridCell[] = [];
-  for (const cell of cells) {
-    if (waiting(cell) || !(await deps.atWar(after.playerId, cell))) continue;
-    war.push({ x: cell.x, y: cell.y });
-  }
-  if (war.length === 0) return;
-  await deps.journeys.addIntent(after.id, {
-    tick: toTick + INTENT_LEAD_TICKS,
-    byPlayer: after.playerId,
-    body: { kind: 'recall', cells: war },
   });
 }

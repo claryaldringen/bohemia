@@ -12,6 +12,7 @@ import {
   expeditionRecruit,
   huntRecruit,
   inManorArea,
+  inSight,
   INTENT_LEAD_TICKS,
   leavesLocalMap,
   manorArea,
@@ -29,18 +30,21 @@ import {
   type CampaignPlace,
   type CampaignVillage,
   type ExpeditionPersonRefusal,
+  type FightTarget,
   type JourneyCommand,
   type JourneyMember,
   type JourneyOrder,
   type JourneyRecruit,
   type JourneyState,
   type MarchGrid,
+  type PartyPresence,
   type PatrolSettings,
   type Pos,
 } from '../domain/war';
 import { recruitMember } from '../domain/war/journey-parties';
 import { mapGrid } from './campaign-view';
 import { journeyCells, type CampaignRepository, type JourneyCells } from './campaigns';
+import { protectionReason } from './declare-war';
 import type { HouseRepository } from './houses';
 import { orderAim } from './journey-order';
 import type { JourneyRepository } from './journeys';
@@ -50,9 +54,11 @@ import {
   type PlayerVillage,
   type PlayerVillagesDeps,
 } from './player-villages';
+import { partiesOnCell } from './party-presence';
 import type { SeedSource } from './settlements';
 import { villagePlace } from './plan-campaign';
 import type { VillageRepository } from './villages';
+import type { WarRepository } from './wars';
 
 // Rozkaz vybraným lidem a přidání lidí ze vsi (expeditions.md – Kdo smí jít, Výběr a skupina,
 // Koně; plán 2026-11-14 – Rozhodnutí 1, 3 a 11, Úloha 5). Web pošle id vybraných lidí a příkaz;
@@ -62,26 +68,39 @@ import type { VillageRepository } from './villages';
 // (`commandParty`), s rekruty přes zámek hráče a úpravu vsi (`musterExpedition`). Jedna běžící
 // výprava na domovskou ves hráče (`activeIn`). Útok na vyhnané zvíře (`strike` – hunting.md –
 // Pravidla 4; plán 2026-11-22-hunting, Úloha 9) jde touž cestou: lidé ze vsi jdou s `huntRecruit`
-// a se značkou lovu a ves zaplatí jeden den jejich práce jako honců.
+// a se značkou lovu a ves zaplatí jeden den jejich práce jako honců. Útok na skupinu jiné výpravy
+// (`attack` – groups.md, body 2 a 15; plán 2026-12-06-groups, Úloha A3) také: cíl a válku ověří
+// use-case (`verifyAttack`), boj otevře až krok výpravy a válku až doručení jeho schránky.
 
 /**
  * Příkaz hráče vybraným lidem: rozkaz (Jdi sem, Přes okraj, Domů), Osedlat, Sesednout, útok na
- * vyhnané zvíře lovu (`strike`) a nastavení hlídání (`patrol` – jen členům výpravy, null smaže;
- * patrols.md, plán 2026-12-05-patrols – Úloha 1).
+ * vyhnané zvíře lovu (`strike`), nastavení hlídání (`patrol` – jen členům výpravy, null smaže;
+ * patrols.md, plán 2026-12-05-patrols – Úloha 1) a Útok na skupinu `partyId` jiné výpravy
+ * `journeyId` (`attack`; `personId` – klik na jejího člověka; `force` – tlačítko Útok: bez války
+ * přepadení, jinak jen na rod ve válce – groups.md, Rozhodnutí plánu 2).
  */
 export type ExpeditionCommand =
   | { kind: 'order'; order: JourneyOrder }
   | { kind: 'saddle' }
   | { kind: 'dismount' }
   | { kind: 'strike' }
-  | { kind: 'patrol'; settings: PatrolSettings | null };
+  | { kind: 'patrol'; settings: PatrolSettings | null }
+  | {
+      kind: 'attack';
+      target: { journeyId: string; partyId: number; personId?: number };
+      force: boolean;
+    };
 
 /**
  * Proč příkaz nejde: důvod člověka (`ExpeditionPersonRefusal`; na zvíře i žena – `woman` – nikdo
  * jiný z výběru nemůže), cizí ves (`no-village`), z výběru nemůže nikdo (`nobody`), rekruti
- * z napadené vsi (`village-attacked`), tam nedojdou (`unreachable`), tam je válka (`war-there`),
- * jezdci venku mají koně doma (`horse-home`), zvíře lovu není venku (`no-quarry` – lov neběží, zvíře
- * je v lese, padlé, nebo na útěku), zápis vsi se při souběhu nepovedl ani po opakování (`busy`).
+ * z napadené vsi (`village-attacked`), tam nedojdou (`unreachable`), jezdci venku mají koně doma
+ * (`horse-home`), zvíře lovu není venku (`no-quarry` – lov neběží, zvíře je v lese, padlé, nebo na
+ * útěku), zápis vsi se při souběhu nepovedl ani po opakování (`busy`). Útok (groups.md – Rozhodnutí
+ * plánu 2, 9 a 10): cíl na mapě vůdce výběru není nebo ho nikdo z výběru nevidí (`no-target`), bez
+ * tlačítka Útok rod mimo válku (`not-at-war`), chráněný rod (`protected` – text ochrany v `text`),
+ * cíl už bojuje s jinou výpravou (`in-battle`). Lidé napadené skupiny poslouchají až po boji
+ * (`engaged` – „V boji.“).
  */
 export type ExpeditionRefusal =
   | ExpeditionPersonRefusal
@@ -90,13 +109,23 @@ export type ExpeditionRefusal =
   | 'nobody'
   | 'village-attacked'
   | 'unreachable'
-  | 'war-there'
   | 'horse-home'
   | 'no-quarry'
-  | 'busy';
+  | 'busy'
+  | 'no-target'
+  | 'not-at-war'
+  | 'protected'
+  | 'in-battle'
+  | 'engaged';
 
-export type ExpeditionResult =
-  { ok: true; journeyId: string } | { ok: false; reason: ExpeditionRefusal };
+/** Odmítnutý příkaz; `text` – důvod ochrany rodu (`protectedReason`) u `protected`. */
+export interface ExpeditionRefused {
+  ok: false;
+  reason: ExpeditionRefusal;
+  text?: string;
+}
+
+export type ExpeditionResult = { ok: true; journeyId: string } | ExpeditionRefused;
 
 export interface ExpeditionInput {
   playerId: string;
@@ -111,9 +140,10 @@ export interface ExpeditionInput {
 export interface ExpeditionDeps extends PlayerVillagesDeps {
   /** Cizí vojsko na mapě vsi (`activeAgainst`). */
   campaigns: Pick<CampaignRepository, 'activeAgainst'>;
-  houses: Pick<HouseRepository, 'activeOf'>;
+  houses: Pick<HouseRepository, 'activeOf' | 'byId'>;
   villages: VillageRepository;
-  journeys: Pick<JourneyRepository, 'activeIn' | 'checkpoint' | 'create' | 'addIntent'>;
+  /** Výpravy; `onCell` – skupiny jiných výprav na mapě, cíl Útoku (`partiesOnCell`). */
+  journeys: Pick<JourneyRepository, 'activeIn' | 'checkpoint' | 'create' | 'addIntent' | 'onCell'>;
   /**
    * Mapy políček – krajina a překážky pro ověření rozkazu a domov výpravy; výprava místní mřížky
    * rodu (lov odříznutého nováčka) z krajiny vsi (`journeyCells`).
@@ -123,8 +153,8 @@ export interface ExpeditionDeps extends PlayerVillagesDeps {
   seeds: SeedSource;
   /** Nové id výpravy (uuid). */
   newId: () => string;
-  /** Je rod hráče ve válce s rodem, kterému patří ves na políčku (`houseAtWarOn`)? */
-  atWar: (playerId: string, cell: GridCell) => Promise<boolean>;
+  /** Války a ochrana rodu cíle Útoku (`activeBetween`, `ownAttackAt` – `protectionReason`). */
+  wars: Pick<WarRepository, 'activeBetween' | 'ownAttackAt'>;
 }
 
 /** Nejvíc lidí v jednom výběru – ochrana vstupu (návrh Clauda), ne pravidlo hry. */
@@ -150,10 +180,11 @@ export async function commandParty(
   }
   // jen členové – výprava běží a domov je její
   const plan: Plan = { ...picked, home: picked.situation.journey!.home, houseId: null };
-  const refusal = await verify(deps, asked, plan);
-  if (refusal !== null) return { ok: false, reason: refusal };
+  const verdict = await verify(deps, asked, plan);
+  if (!verdict.ok) return verdict;
   const { journeyId, journey } = plan.situation;
-  const queued = await queue(deps, asked, journeyId!, journey!.tick, memberIds(plan.chosen));
+  const people = memberIds(plan.chosen);
+  const queued = await queue(deps, asked, journeyId!, journey!.tick, people, [], verdict.target);
   return queued ? journeyOk(journeyId!) : NOBODY;
 }
 
@@ -183,9 +214,9 @@ export async function musterExpedition(
     const { asked, picked } = await homeByManor(deps, input, selected);
     const plan = await homeOf(deps, asked, picked);
     if (!plan.ok) return plan;
-    const refusal = await verify(deps, asked, plan);
-    if (refusal !== null) return { ok: false, reason: refusal };
-    const done = await carryOut(deps, asked, plan);
+    const verdict = await verify(deps, asked, plan);
+    if (!verdict.ok) return verdict;
+    const done = await carryOut(deps, asked, plan, verdict.target);
     if (done !== 'ended') return done;
   }
   return NOBODY;
@@ -223,6 +254,11 @@ async function homeByManor(
 }
 
 const NOBODY = { ok: false, reason: 'nobody' } as const;
+
+/** Ověřený příkaz: cíl Útoku z fakt jeho bodu (`attack`), jinak null. */
+type Verdict = { ok: true; target: FightTarget | null } | ExpeditionRefused;
+
+const refused = (reason: ExpeditionRefusal): ExpeditionRefused => ({ ok: false, reason });
 
 function journeyOk(journeyId: string): { ok: true; journeyId: string } {
   return { ok: true, journeyId };
@@ -331,8 +367,9 @@ function validPeople(people: unknown): people is number[] {
 
 /**
  * Rozdělení výběru (Rozhodnutí 3): člen = osoba s `away: journey` běžící výpravy, která je v jejím
- * bodu živá (napadenou skupinu – `engaged` – krok zahodí); ostatní přes `expeditionRecruit` –
- * nezpůsobilí vypadnou (první důvod se pamatuje). Kdo z hloučku právě došel domů (v bodu už není,
+ * bodu živá; člen napadené skupiny (`engaged`) vypadne s důvodem „V boji.“ (groups.md – Rozhodnutí
+ * plánu 9; bod může být starší – pozdější napadení zahodí rozkaz krok); ostatní přes
+ * `expeditionRecruit` – nezpůsobilí vypadnou (první důvod se pamatuje). Kdo z hloučku právě došel domů (v bodu už není,
  * ves ho má pryč do `away-ends`), je tak `away`. Id, které ve vsi není, se přeskočí. Na zvíře
  * (`strike`) jde člen jen bez důvodu `strikeRefusal` a člověk ze vsi přes `huntRecruit`.
  */
@@ -345,6 +382,7 @@ function splitPeople(
   const state = own.village.state;
   const persons = new Map(state.people.map((p) => [p.id, p]));
   const members = journey ? commandable(journey) : new Map<number, JourneyMember>();
+  const engaged = engagedGroups(journey);
   const out: Chosen & { refusal: ExpeditionRefusal | null } = {
     members: [],
     recruits: [],
@@ -357,7 +395,11 @@ function splitPeople(
     const member =
       away?.kind === 'journey' && away.refId === journey?.id ? members.get(id) : undefined;
     if (member) {
-      const refusal = command.kind === 'strike' ? strikeRefusal(journey!, member) : null;
+      const refusal = engaged.has(member.group)
+        ? 'engaged'
+        : command.kind === 'strike'
+          ? strikeRefusal(journey!, member)
+          : null;
       if (refusal !== null) out.refusal ??= refusal;
       else out.members.push(member);
       continue;
@@ -395,12 +437,15 @@ function rejoining(picked: Picked, command: ExpeditionCommand): number[] {
     .map((m) => m.ref.personId);
 }
 
-/**
- * Živí lidé výpravy podle id osoby. Padlý vojvoda skupině nevadí (groups.md – Rozhodnutí plánu 12);
- * rozkaz lidem napadené skupiny (`engaged`) krok zahodí (`chosenMembers`).
- */
+/** Živí lidé výpravy podle id osoby. Padlý vojvoda skupině nevadí (groups.md – Rozhodnutí plánu 12). */
 function commandable(s: JourneyState): Map<number, JourneyMember> {
   return new Map(s.members.filter((m) => m.status === 'active').map((m) => [m.ref.personId, m]));
+}
+
+/** Hloučky napadených skupin výpravy (`engaged`) – jejich lidé jsou v boji. */
+function engagedGroups(s: JourneyState | null): Set<number> {
+  const parties = new Set(s?.parties.filter((p) => p.engaged).map((p) => p.id) ?? []);
+  return new Set(s?.groups.filter((g) => parties.has(g.party)).map((g) => g.id) ?? []);
 }
 
 /**
@@ -414,7 +459,8 @@ function chooseFor(
   split: Chosen,
   journey: JourneyState | null,
 ): Chosen {
-  if (command.kind === 'order' || command.kind === 'strike' || command.kind === 'patrol') {
+  const all = ['order', 'strike', 'patrol', 'attack'] as const;
+  if ((all as readonly string[]).includes(command.kind)) {
     return { members: split.members, recruits: split.recruits };
   }
   const busy = new Set(journey?.parties.filter((p) => p.horseWork).map((p) => p.id) ?? []);
@@ -425,24 +471,33 @@ function chooseFor(
 }
 
 /**
- * Ověření příkazu (null = jde): s rekruty napřed cizí vojsko na mapě vsi (`activeAgainst` →
+ * Ověření příkazu: s rekruty napřed cizí vojsko na mapě vsi (`activeAgainst` →
  * `village-attacked`); rozkaz přes `orderAim` z hloučku vůdce výběru (rekruti stojí doma) –
  * `go.cell` musí být políčko někoho z výběru; Osedlat a Sesednout podle koní; útok na zvíře ověřil
  * už výběr (`no-quarry`, důvody lidí); hlídání jen členům výpravy (s lidmi ze vsi – `nobody`; dojde
- * sem jen `musterExpedition`, `commandParty` vrátí napřed `recruits`) a s platným nastavením.
+ * sem jen `musterExpedition`, `commandParty` vrátí napřed `recruits`) a s platným nastavením; Útok
+ * `verifyAttack`.
  */
-async function verify(
-  deps: ExpeditionDeps,
-  input: ExpeditionInput,
-  plan: Plan,
-): Promise<ExpeditionRefusal | null> {
+async function verify(deps: ExpeditionDeps, input: ExpeditionInput, plan: Plan): Promise<Verdict> {
   const { chosen } = plan;
   if (
     chosen.recruits.length > 0 &&
     (await deps.campaigns.activeAgainst(plan.situation.own.village.id)).length > 0
   ) {
-    return 'village-attacked';
+    return refused('village-attacked');
   }
+  if (input.command.kind === 'attack') return verifyAttack(deps, input, plan, input.command);
+  const refusal = await verifyOther(deps, input, plan);
+  return refusal === null ? { ok: true, target: null } : refused(refusal);
+}
+
+/** Ověření ostatních příkazů (`verify`); null = jde. */
+async function verifyOther(
+  deps: ExpeditionDeps,
+  input: ExpeditionInput,
+  plan: Plan,
+): Promise<ExpeditionRefusal | null> {
+  const { chosen } = plan;
   switch (input.command.kind) {
     case 'order':
       return verifyOrder(deps, input, plan, input.command.order);
@@ -457,6 +512,8 @@ async function verify(
       const valid = settings === null || validPatrolSettings(settings);
       return chosen.recruits.length === 0 && valid ? null : 'nobody';
     }
+    case 'attack':
+      return 'nobody';
     default:
       // typy druh vyčerpaly, za běhu přijde cokoli od klienta
       input.command satisfies never;
@@ -467,9 +524,9 @@ async function verify(
 /**
  * Rozkaz (lord-control.md – Rozkazy; Rozhodnutí 3): měří se od místa vůdce výběru (`partyLeader`
  * – jako krok výpravy; rekrut stojí doma), „Jdi sem“ s políčkem od vůdce těch z výběru, kdo na
- * něm stojí (nikdo – `unreachable`). Špatný vstup a místo, kam nedojdou, je `unreachable`; políčko
- * cíle rodu ve válce `war-there`. Výprava místní mřížky rodu (`localGrid`): rozkaz z mapy vsi
- * (`leavesLocalMap`) je `unreachable` a válka se neptá – místní políčko není políčkem světa.
+ * něm stojí (nikdo – `unreachable`). Špatný vstup a místo, kam nedojdou, je `unreachable`; na mapu
+ * rodu ve válce smí (groups.md, bod 8). Výprava místní mřížky rodu (`localGrid`): rozkaz z mapy vsi
+ * (`leavesLocalMap`) je `unreachable`.
  */
 async function verifyOrder(
   deps: ExpeditionDeps,
@@ -479,11 +536,7 @@ async function verifyOrder(
 ): Promise<ExpeditionRefusal | null> {
   const journey = plan.situation.journey;
   if (journey && leavesLocalMap(journey, order)) return 'unreachable';
-  const groups = new Map(journey?.groups.map((g) => [g.id, g]) ?? []);
-  const places = [
-    ...plan.chosen.members.map((m) => ({ who: m, at: groups.get(m.group)! as CampaignPlace })),
-    ...plan.chosen.recruits.map((r) => ({ who: recruitMember(r, -1), at: plan.home })),
-  ];
+  const places = placesOf(plan);
   const wanted = order.kind === 'go' && order.cell !== undefined ? order.cell : null;
   const candidates = wanted ? places.filter((p) => sameCell(p.at.cell, wanted)) : places;
   const leader = partyLeader(candidates.map((p) => p.who));
@@ -491,10 +544,86 @@ async function verifyOrder(
   if (!from) return 'unreachable';
   const grid = order.kind === 'go' ? await gridOn(deps, plan, from.cell) : null;
   const aim = orderAim(order, from.cell, from.pos, () => grid!);
-  if (aim === 'invalid' || aim === 'unreachable') return 'unreachable';
-  if (journey?.localGrid) return null;
-  if (aim !== null && (await deps.atWar(input.playerId, aim))) return 'war-there';
-  return null;
+  return aim === 'invalid' || aim === 'unreachable' ? 'unreachable' : null;
+}
+
+/** Kde stojí lidé výběru: členové u svého hloučku, rekruti doma (domov výpravy). */
+function placesOf(plan: Plan): { who: JourneyMember; at: CampaignPlace }[] {
+  const groups = new Map(plan.situation.journey?.groups.map((g) => [g.id, g]) ?? []);
+  return [
+    ...plan.chosen.members.map((m) => ({ who: m, at: groups.get(m.group)! as CampaignPlace })),
+    ...plan.chosen.recruits.map((r) => ({ who: recruitMember(r, -1), at: plan.home })),
+  ];
+}
+
+/**
+ * Útok (groups.md – body 2 a 15, Rozhodnutí plánu 1, 2, 3 a 10; plán 2026-12-06-groups – Úloha
+ * A3): cíl je skupina jiné výpravy na mapě vůdce výběru (`partiesOnCell` – fakta z jejího bodu),
+ * kterou vidí někdo z výběru na té mapě (`inSight`; jinak, i na místní mřížce, `no-target`). Bojuje-li
+ * s jinou výpravou, `in-battle`. Vlastní rod smí jen tlačítkem Útok (Martin 6. 12. 2026: „Ano.
+ * Např. války mezi Přemyslovci byly zcela běžné“) – zatím boj bez války (návrh Clauda; nahradí ho
+ * Úloha B13 – groups.md, body 16–19). Cizí rod: ve válce vždy; jinak bez tlačítka Útok `not-at-war`, s ním přepadení – zaniklý
+ * rod `no-target`, chráněný `protected` s textem ochrany. Válku začne až otevření boje. Klik na
+ * člověka (`personId`) platí, je-li v cíli na té mapě.
+ */
+async function verifyAttack(
+  deps: ExpeditionDeps,
+  input: ExpeditionInput,
+  plan: Plan,
+  command: Extract<ExpeditionCommand, { kind: 'attack' }>,
+): Promise<Verdict> {
+  const { journey, journeyId } = plan.situation;
+  if (journey?.localGrid) return refused('no-target');
+  const places = placesOf(plan);
+  const leader = partyLeader(places.map((p) => p.who));
+  const cell = places.find((p) => p.who === leader)?.at.cell;
+  if (!cell) return refused('no-target');
+  const presence = (await partiesOnCell(deps, cell, journeyId ?? '')).find(
+    (x) => x.journeyId === command.target.journeyId && x.partyId === command.target.partyId,
+  );
+  if (!presence || !(await seen(deps, plan, cell, presence, places))) return refused('no-target');
+  if (presence.engagedBy !== null && presence.engagedBy !== journeyId) return refused('in-battle');
+  const ownHouse = journey?.houseId ?? plan.houseId!;
+  if (presence.houseId === ownHouse) {
+    if (!command.force) return refused('not-at-war');
+  } else if ((await deps.wars.activeBetween(ownHouse, presence.houseId)) === null) {
+    if (!command.force) return refused('not-at-war');
+    const house = await deps.houses.byId(presence.houseId);
+    if (!house || house.endedAt !== null) return refused('no-target');
+    const text = await protectionReason(deps, house, input.now);
+    if (text !== null) return { ok: false, reason: 'protected', text };
+  }
+  const { personId } = command.target;
+  const chosen =
+    personId !== undefined && presence.groups.some((g) => g.members.includes(personId));
+  const { journeyId: id, partyId, playerId, houseId, villageId } = presence;
+  return {
+    ok: true,
+    target: {
+      kind: 'party',
+      journeyId: id,
+      partyId,
+      playerId,
+      houseId,
+      villageId,
+      ...(chosen ? { personId } : {}),
+    },
+  };
+}
+
+/** Vidí někdo z výběru na mapě `cell` některý hlouček cíle (`inSight` na mřížce pochodu mapy)? */
+async function seen(
+  deps: ExpeditionDeps,
+  plan: Plan,
+  cell: GridCell,
+  presence: PartyPresence,
+  places: readonly { at: CampaignPlace }[],
+): Promise<boolean> {
+  const grid = await gridOn(deps, plan, cell);
+  const here = places.filter((p) => sameCell(p.at.cell, cell));
+  return presence.groups.some(
+    (g) => sameCell(g.cell, cell) && here.some((p) => inSight(grid, p.at.pos, g.pos)),
+  );
 }
 
 /**
@@ -562,12 +691,14 @@ async function carryOut(
   deps: ExpeditionDeps,
   input: ExpeditionInput,
   plan: Plan,
+  target: FightTarget | null,
 ): Promise<ExpeditionResult | 'ended'> {
   const { situation, chosen } = plan;
   const rejoin = rejoining(plan, input.command);
   if (chosen.recruits.length === 0 && rejoin.length === 0) {
     const id = situation.journeyId!;
-    const queued = await queue(deps, input, id, situation.journey!.tick, memberIds(chosen));
+    const since = situation.journey!.tick;
+    const queued = await queue(deps, input, id, since, memberIds(chosen), [], target);
     return queued ? journeyOk(id) : 'ended';
   }
   const villageId = situation.own.village.id;
@@ -624,13 +755,13 @@ async function carryOut(
       await release(deps.villages, villageId, journeyId, ids);
       throw error;
     }
-    // Osedlat a Sesednout jako první příkaz: lidé už jsou ve výpravě (skupina 0 doma); záměr, který
-    // by nevyšel, je nechá stát doma – po čekání se vrátí
-    if (!first) await queue(deps, input, journeyId, -Infinity, ids);
+    // Osedlat, Sesednout a Útok jako první příkaz: lidé už jsou ve výpravě (skupina 0 doma); záměr,
+    // který by nevyšel, je nechá stát doma – po čekání se vrátí
+    if (!first) await queue(deps, input, journeyId, -Infinity, ids, [], target);
     return journeyOk(journeyId);
   }
   const since = situation.journey!.tick;
-  if (await queue(deps, input, journeyId, since, memberIds(chosen), sent)) {
+  if (await queue(deps, input, journeyId, since, memberIds(chosen), sent, target)) {
     return journeyOk(journeyId);
   }
   await release(deps.villages, villageId, journeyId, ids);
@@ -665,8 +796,8 @@ function freshRecruits(
 
 /**
  * Záměr výpravy `journeyId` na takt teď + `INTENT_LEAD_TICKS`, nejdřív za kontrolním bodem `since`,
- * který use-case četl: příkaz lidem výpravy `people` (id) a novým lidem `recruits`. Zapsán – true;
- * výprava skončila (nebo bod je už za taktem) – false.
+ * který use-case četl: příkaz lidem výpravy `people` (id) a novým lidem `recruits`; Útok s cílem
+ * `target` z ověření. Zapsán – true; výprava skončila (nebo bod je už za taktem) – false.
  */
 async function queue(
   deps: ExpeditionDeps,
@@ -674,10 +805,11 @@ async function queue(
   journeyId: string,
   since: number,
   people: number[],
-  recruits: JourneyRecruit[] = [],
+  recruits: JourneyRecruit[],
+  target: FightTarget | null,
 ): Promise<boolean> {
   const tick = Math.max(tickOfMs(input.now.getTime(), deps.world), since) + INTENT_LEAD_TICKS;
-  const body = bodyOf(input.command, people, recruits);
+  const body = bodyOf(input.command, people, recruits, target);
   return (
     (await deps.journeys.addIntent(journeyId, { tick, byPlayer: input.playerId, body })) !== null
   );
@@ -688,6 +820,7 @@ function bodyOf(
   command: ExpeditionCommand,
   people: number[],
   recruits: JourneyRecruit[],
+  target: FightTarget | null,
 ): JourneyCommand {
   const fresh = recruits.length > 0 ? { recruits } : {};
   switch (command.kind) {
@@ -703,6 +836,10 @@ function bodyOf(
       const { settings } = command;
       return { kind: 'patrol', people, settings: settings && cleanPatrolSettings(settings) };
     }
+    case 'attack':
+      // cíl je vždy z ověření (`verifyAttack`) – bez něj by záměr mířil na nic
+      if (target === null) throw new Error('Útok bez ověřeného cíle');
+      return { kind: 'attack', people, ...fresh, target };
   }
 }
 

@@ -24,11 +24,36 @@ function parsePeople(value: unknown): number[] | null {
 }
 
 /**
+ * Útok na skupinu (groups.md – Rozhodnutí plánu 2 a 3): `{ kind: 'attack', target: { journeyId,
+ * partyId, personId? }, force }` – id výpravy neprázdný řetězec (nejvýš 64 znaků), skupina a člověk
+ * nezáporná celá čísla, `force` boolean; jinak null.
+ */
+function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
+  const { target, force } = value;
+  if (Object.keys(value).length !== 3 || typeof force !== 'boolean' || !isRecord(target)) {
+    return null;
+  }
+  const { journeyId, partyId, personId } = target;
+  const keys = Object.keys(target).length;
+  if (keys !== (personId === undefined ? 2 : 3)) return null;
+  if (typeof journeyId !== 'string' || journeyId.length === 0 || journeyId.length > 64) return null;
+  const id = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+  if (!id(partyId) || (personId !== undefined && !id(personId))) return null;
+  return {
+    kind: 'attack',
+    target: { journeyId, partyId, ...(personId === undefined ? {} : { personId }) },
+    force,
+  };
+}
+
+/**
  * Příkaz: Jdi sem (i s mapou `cell`), Přes okraj, Domů, Osedlat, Sesednout, Útok na zvíře,
- * nastavení hlídky (`patrol` – platné `PatrolSettings` jen s poli tvaru, nebo null); jinak null.
+ * nastavení hlídky (`patrol` – platné `PatrolSettings` jen s poli tvaru, nebo null), Útok na
+ * skupinu (`parseAttack`); jinak null.
  */
 function parseCommand(value: unknown): ExpeditionCommand | null {
   if (!isRecord(value)) return null;
+  if (value.kind === 'attack') return parseAttack(value);
   if (value.kind === 'saddle' || value.kind === 'dismount' || value.kind === 'strike') {
     return Object.keys(value).length === 1 ? { kind: value.kind } : null;
   }
@@ -56,7 +81,7 @@ function parseCommand(value: unknown): ExpeditionCommand | null {
 /**
  * `{ villageId, people, command }` – příkaz vybraným lidem vsi. `command` je rozkaz jako
  * u `parseJourneyOrder` (`go` smí mít navíc `cell`), `{ kind: 'saddle' | 'dismount' | 'strike' }`,
- * nebo `{ kind: 'patrol', settings }` (patrols.md – Co hráč vidí).
+ * `{ kind: 'patrol', settings }` (patrols.md – Co hráč vidí), nebo Útok na skupinu (`attack`).
  */
 export function parseExpeditionInput(
   raw: unknown,

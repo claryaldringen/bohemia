@@ -606,9 +606,13 @@ export interface CampaignOutbox {
     /** Ráz krajiny mapy (`landscapeGist`) – z mapy, kterou bod načetl; starší schránky ho nemají. */
     gist?: CellGist;
   }[];
-  /** Záměry výpravám – ztráty hlídky z boje (Úloha 12); doručení zařadí záměr výpravy. */
-  journeyCommands?: CampaignJourneyCommand[];
-  /** Útoky, kterými vzniká válka (Úloha 12 – boj s hlídkou); `startWarByAttack`. */
+  /**
+   * Záměry výpravám – ztráty hlídky z boje s tažením (Úloha 12) a záměry z boje skupin výprav
+   * (`engaged`, `army-losses`, `released` – plán 2026-12-06-groups, Úloha A3); doručení
+   * (`deliverFightOutbox`) je zařadí cílovým výpravám v pořadí pole.
+   */
+  journeyCommands?: FightCommand[];
+  /** Útoky, kterými vzniká válka (boj s hlídkou, otevření boje skupin); `startWarByAttack`. */
   attacks?: CampaignAttack[];
 }
 

@@ -70,8 +70,8 @@ Zápisy workeru (stav vsi, bod výpravy a tažení, upozornění) oznamují trig
   `createPresenceRepository` – `docs/code/war.md`, Hráč ve vsi a mimo ni: Odpověď workeru).
   **Výjezdy vojvody** (`docs/code/journey.md`
   – Worker): po `stepCampaigns` pustí kolo v témže okamžiku `stepJourneys` (`CampaignLoopDeps.journeys`)
-  se stejným zámkem, mapami a vsemi, úložištěm `gameDeps.journeys`, dotazem války `gameDeps.atWar`
-  a **vlastní** pamětí (`newCampaignMemory<JourneyState>()` – konec kola zapomene, co mezi jeho id
+  se stejným zámkem, mapami a vsemi, úložištěm `gameDeps.journeys`, válkami `gameDeps.wars`,
+  doručením boje skupin `fightDeliveryDeps(gameDeps)` a **vlastní** pamětí (`newCampaignMemory<JourneyState>()` – konec kola zapomene, co mezi jeho id
   není). Chyba kola tažení výjezdy nezastaví a naopak; chyby výjezdů se hlásí zvlášť („chyba
   výjezdu …“, „kolo výjezdů selhalo: …“) – stejná chyba tažení i výjezdů nejvýš jednou za minutu,
   i když se chyby obou kol střídají.

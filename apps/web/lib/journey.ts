@@ -45,7 +45,7 @@ function launchDeps(): ExpeditionDeps {
     world: currentWorld(),
     seeds: deps.seeds,
     newId: randomUUID,
-    atWar: deps.atWar,
+    wars: deps.wars,
   };
 }
 

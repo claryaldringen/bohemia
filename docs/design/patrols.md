@@ -99,7 +99,8 @@ Podrobnosti k pravidlům výš z implementačního plánu
 
 1. **Hlídat smí každá stojící skupina**, kdekoli stojí – nemusí stát přesně na ose cesty; zastaví,
    koho uvidí. Panel hlídání má skupina, jejíž hloučky všechny stojí.
-2. **Rozkaz ruší hlídání** – Jdi sem, Přes okraj, Domů i odvolání (válka) hlídání zruší, stejně jako
+2. **Rozkaz ruší hlídání** – Jdi sem, Přes okraj, Domů i odvolání hlídání zruší (začátek války už
+   hlídku neodvolá – skupina smí na mapu rodu ve válce, [skupiny](groups.md), bod 8), stejně jako
    zrušení nastavení. Nastavení na jedoucí skupině platí až od zastavení (správce tak pošle
    a nastaví jedním záměrem). Nastavení stojící skupině je rozkaz – lhůta 3 dnů běží znovu od něj.
 3. **Každý stojící hlouček hlídky je jedno místo hlídání** (víc hlídačů na víc místech = víc míst

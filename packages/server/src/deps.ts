@@ -42,9 +42,8 @@ import {
   type CedeHooks,
   type GridCell,
   type LanguageGroup,
-  type PatrolFightDeps,
+  type FightDeliveryDeps,
   type WarDeps,
-  type WorldClock,
 } from '@bohemia/game';
 import type {
   ActivityRepository,
@@ -177,8 +176,8 @@ export interface GameDeps {
   /** Zprávy rodu o mapách světa (`docs/code/world.md` – Popis světa). */
   worldReports: WorldReportRepository;
   /**
-   * Je rod hráče ve válce s rodem, kterému patří mapa na políčku (`houseAtWarOn`)? Výjezdy –
-   * vyslání, rozkazy a válka na mapě skupiny ve workeru (`docs/code/journey.md` – Worker).
+   * Je rod hráče ve válce s rodem, kterému patří mapa na políčku (`houseAtWarOn`)? Jen pro pohled –
+   * výprava smí na mapu rodu ve válce (`docs/code/journey.md` – Útok a boj skupin).
    */
   atWar: (playerId: string, cell: GridCell) => Promise<boolean>;
   /** Konec rodu přes `endHouse` (odúmrť) – dopočet rodu ho použije při konci hry. */
@@ -285,10 +284,10 @@ export function createGameDeps(
 }
 
 /**
- * Vznik války útokem mimo web (`WarDeps` – `startWarByAttack`): rody, války, kronika, rozsudky pána,
- * průchody a odvolání výjezdů na mapě protivníka (`recallJourneysAtWar`) v čase světa `world`.
+ * Vznik války útokem mimo web (`WarDeps` – `startWarByAttack`): rody, války, kronika, rozsudky pána
+ * a průchody.
  */
-export function warDepsOf(deps: GameDeps, world: WorldClock): WarDeps {
+export function warDepsOf(deps: GameDeps): WarDeps {
   return {
     houses: deps.houses,
     wars: deps.wars,
@@ -297,19 +296,13 @@ export function warDepsOf(deps: GameDeps, world: WorldClock): WarDeps {
     disputes: deps.disputes,
     vassalages: deps.vassalages,
     passages: deps.passages,
-    journeyRecall: {
-      houses: deps.houses,
-      settlements: deps.settlements,
-      journeys: deps.journeys,
-      world,
-    },
   };
 }
 
 /**
- * Doručení konce boje tažení s hlídkou (`StepCampaignsDeps.patrolFight`; patrols.md – Vojsko proti
- * hlídce, body 3 a 4): ztráty jako záměr výpravy a útok, kterým vzniká válka.
+ * Doručení konce boje ze schránky bodu (`deliverFightOutbox` – tažení s hlídkou i boj skupin
+ * výprav; docs/code/journey.md – Útok a boj skupin): záměry cílovým výpravám a válka prvním útokem.
  */
-export function patrolFightDeps(deps: GameDeps, world: WorldClock): PatrolFightDeps {
-  return { journeys: deps.journeys, war: warDepsOf(deps, world) };
+export function fightDeliveryDeps(deps: GameDeps): FightDeliveryDeps {
+  return { journeys: deps.journeys, war: warDepsOf(deps) };
 }

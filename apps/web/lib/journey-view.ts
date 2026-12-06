@@ -114,8 +114,6 @@ export function expeditionReason(reason: ExpeditionReason, female = false, strik
       return 'Ves je napadena.';
     case 'unreachable':
       return 'Tam nedojde.';
-    case 'war-there':
-      return 'Tam je válka.';
     case 'horse-home':
       return 'Kůň je doma.';
     // útok na zvíře (plán 2026-11-22-hunting – Úloha 11, texty)
@@ -125,6 +123,17 @@ export function expeditionReason(reason: ExpeditionReason, female = false, strik
       return 'Zvíře tu není.';
     case 'busy':
       return 'Zkus to znovu.';
+    // Útok na skupinu (groups.md – Rozhodnutí plánu 2, 9 a 10; ochrana rodu nese vlastní text)
+    case 'no-target':
+      return 'Nevidí je.';
+    case 'not-at-war':
+      return 'Nejste ve válce.';
+    case 'protected':
+      return 'Rod je chráněn.';
+    case 'in-battle':
+      return 'Už bojují.';
+    case 'engaged':
+      return 'V boji.';
     case 'no-village':
     case 'nobody':
     case 'refused':

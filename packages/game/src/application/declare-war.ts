@@ -2,18 +2,19 @@ import { houseProtectedUntil, protectedReason, protectionDaysLeft, WAR } from '.
 import { NEWCOMER_REASONS } from './newcomers';
 import type { TermItem } from '../domain/negotiation';
 import type { HouseRepository, House } from './houses';
-import { recallJourneysAtWar, type RecallJourneysDeps } from './journey-war';
 import { NO_HOUSE, openNegotiation, type NegotiateDeps } from './negotiate';
 import { houseName, type NegotiationVillages } from './negotiation-chronicle';
 import type { NoticeRepository } from './notices';
+import type { VillageRepository } from './villages';
 import type { PassageRepository } from './passages';
 import { noteBrokenPeace, type BrokenPeaceDeps } from './judgment';
 import { chronicleWar } from './war-chronicle';
 import type { WarRepository } from './wars';
 
 // Válka mezi rody (docs/design/war.md – Začátek války, Ochrana nového hráče). Válka začne odesláním
-// opovědi, nebo prvním útokem vojska (přepadení). Hráč smí napadnout i vlastního pána nebo vazala
-// (Martin 2. 11. 2026 – „hra to nezakazuje“). Kronika je neutrální, bez hodnocení.
+// opovědi, nebo prvním útokem vojska či skupiny výpravy (přepadení – groups.md, bod 8). Hráč smí
+// napadnout i vlastního pána nebo vazala (Martin 2. 11. 2026 – „hra to nezakazuje“). Kronika je
+// neutrální, bez hodnocení.
 
 export interface WarDeps extends NegotiationVillages {
   houses: Pick<HouseRepository, 'activeOf' | 'byId'>;
@@ -30,12 +31,6 @@ export interface WarDeps extends NegotiationVillages {
    * zruší pro všechny vsi rodu (návrh Clauda). Bez závislosti se nic neruší.
    */
   passages?: Pick<PassageRepository, 'voidBetween'>;
-  /**
-   * Výjezdy vojvody (lord-control.md – Pořadí zavedení): začátek války – opověď i přepadení – pošle
-   * domů výjezd, který stojí na mapě protivníka nebo tam míří (`recallJourneysAtWar`). Bez
-   * závislosti se výjezdů nic netýká.
-   */
-  journeyRecall?: RecallJourneysDeps;
 }
 
 export type WarResult = { ok: true; warId: string } | { ok: false; reason: string };
@@ -71,8 +66,15 @@ async function brokenPeace(
 
 const isAlive = (house: House | null): house is House => house !== null && house.endedAt === null;
 
-/** Důvod, proč rod `target` nesmí být napaden (ochrana nováčka, odříznutý rod), nebo null. */
-async function protectionReason(deps: WarDeps, target: House, now: Date): Promise<string | null> {
+/**
+ * Důvod, proč rod `target` nesmí být napaden (ochrana nováčka, odříznutý rod), nebo null – opověď,
+ * přepadení a Útok skupiny (`commandParty`).
+ */
+export async function protectionReason(
+  deps: { wars: Pick<WarRepository, 'ownAttackAt'>; villages: Pick<VillageRepository, 'find'> },
+  target: House,
+  now: Date,
+): Promise<string | null> {
   // odříznutý nováček (newcomers.md) na mapě světa není – nikdo ho nenapadne
   if (target.placedAt === null) return NEWCOMER_REASONS.isolatedTarget;
   const until = houseProtectedUntil(target, await deps.wars.ownAttackAt(target.id));
@@ -137,21 +139,15 @@ export async function declareWar(
     await chronicleWar(deps, from, target, 'declared', `war-declared:${war.id}`, input.today);
     await brokenPeace(deps, from.id, target.id, input.today);
     await deps.passages?.voidBetween(from.id, target.id, input.now);
-    await recallJourneys(deps, from.id, target.id, input.now);
   }
   return { ok: true, warId: war.id };
 }
 
-/** Nová válka pošle domů výjezdy obou rodů na mapě protivníka (bez závislosti nic). */
-async function recallJourneys(deps: WarDeps, a: string, b: string, now: Date): Promise<void> {
-  if (!deps.journeyRecall) return;
-  await recallJourneysAtWar(deps.journeyRecall, { houses: [a, b], nowMs: now.getTime() });
-}
-
 /**
  * Přepadení bez opovědi (war.md – Začátek války): válka začne prvním útokem vojska rodu
- * `attackerId` na lidi, dobytek nebo zásoby rodu `defenderId`; volá ho tažení. Útok ukončí
- * ochranu útočníka; chráněný rod napadnout nejde. Běží-li válka, jen zapíše střet.
+ * `attackerId` na lidi, dobytek nebo zásoby rodu `defenderId`; volá ho doručení schránky bodu
+ * (`deliverFightOutbox` – konec boje tažení s hlídkou, otevření boje skupin). Útok ukončí ochranu
+ * útočníka; chráněný rod napadnout nejde. Běží-li válka, jen zapíše střet.
  */
 export async function startWarByAttack(
   deps: WarDeps,
@@ -181,7 +177,6 @@ export async function startWarByAttack(
     await brokenPeace(deps, attacker.id, defender.id, input.today);
     // útok po ohlášeném průchodu = přepadení; ohlášení tím přestane platit (war.md – Pohyb)
     await deps.passages?.voidBetween(attacker.id, defender.id, input.now);
-    await recallJourneys(deps, attacker.id, defender.id, input.now);
   } else {
     await deps.wars.touchClash(war.id, input.today);
   }

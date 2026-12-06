@@ -21,6 +21,7 @@ import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryVillages } from './in-memory-villages';
+import { InMemoryWars } from './in-memory-wars';
 
 // Správce zavírá ves hlídkami (patrols.md – Pravidla 10, Rozhodnutí plánu 11; plán
 // 2026-12-05-patrols – Úloha 7): úloha světa pošle po jednom dospělém na každý výstup vsi k okraji
@@ -87,7 +88,7 @@ async function setup(
     world: OFFICIAL_WORLD,
     seeds: { nextSeed: () => 77 },
     newId: () => `jny-${++n}`,
-    atWar: () => Promise.resolve(false),
+    wars: new InMemoryWars(),
     guardVillages: { list: () => Promise.resolve([...guarded]) },
     locks: { tryRun: async (_playerId, run) => ({ ran: true, value: await run() }) },
   };

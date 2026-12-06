@@ -23,7 +23,9 @@ export async function commandExpedition(input: unknown): Promise<{ ok: true } | 
   if (parsed === null) return { error: INVALID_INPUT };
   const result = await withVillageCache(() => commandExpeditionForPlayer(id, parsed));
   if ('error' in result) return result;
-  return result.ok
-    ? { ok: true }
-    : { error: expeditionReason(result.reason, false, parsed.command.kind === 'strike') };
+  if (result.ok) return { ok: true };
+  // chráněný rod – text ochrany z use-casu (dny do konce ochrany)
+  return {
+    error: result.text ?? expeditionReason(result.reason, false, parsed.command.kind === 'strike'),
+  };
 }

@@ -79,7 +79,6 @@ function setup(): Setup {
     knowledge: new InMemoryKnowledge(),
     patrols,
     world,
-    atWar: () => Promise.resolve(false),
   };
   return { deps, journeys, villages, patrols };
 }

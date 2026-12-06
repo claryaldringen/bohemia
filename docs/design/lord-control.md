@@ -269,7 +269,9 @@ Návrh Clauda.
 
 1. **Výjezd po bezpečných mapách** – družina, rozkazy, čekání a návrat, scéna za vojvodou,
    objevování za jízdy po dobu výjezdu, hostitel vidí cizí družinu. Na mapu rodu ve válce vojvoda
-   nevjede („Tam je válka.“); začne-li válka, když tam stojí, jede domů.
+   nevjede („Tam je válka.“); začne-li válka, když tam stojí, jede domů. _Neplatí od 6. 12. 2026 –
+   skupina smí na mapu rodu ve válce a válka ji odtud nevrací ([skupiny](groups.md), bod 8
+   a Rozhodnutí plánu 11)._
 2. **Znalost rodu** – uložení objeveného, jeho použití při dalším výjezdu i tažení a známá mapa
    otevřená z domova.
 3. **Šelmy.**

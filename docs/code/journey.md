@@ -37,8 +37,10 @@ s libovolně skupinami hráče (`parties`) a jejich hloučky (`groups`).
   - `{ kind: 'order', order, people?, recruits? }` – rozkaz lidem (id osob; chybí = všem, koho hráč
     řídí) a noví lidé ze vsi `JourneyRecruit` (`ref`, `lord`, `strength`, `fight`, `name`, `female`,
     `bornDay`). Starý záměr = rozkaz všem.
-  - `{ kind: 'recall', cells }` – odvolání domů (worker a válka): skupiny s hloučkem na některém
-    z políček, nebo s cílem tam, jdou domů (`returning`); skupina, která se už vrací, jde dál.
+  - `{ kind: 'recall', cells }` – odvolání domů: skupiny s hloučkem na některém z políček, nebo
+    s cílem tam, jdou domů (`returning`); skupina, která se už vrací, jde dál. Válka ho od Úlohy A3
+    plánu 2026-12-06-groups nezapisuje (skupina smí na mapu rodu ve válce – groups.md, bod 8);
+    zůstává pro starší záměry a hlídky.
   - `{ kind: 'saddle', people?, recruits? }` a `{ kind: 'dismount', people? }` – Osedlat a Sesednout
     (Koně výpravy níž).
 - **Skupiny** – `journey-parties.ts`, `applyCommand(s, command, ctx, out)` (krok ho volá pro každý
@@ -228,7 +230,9 @@ untilTick, pen }`: vesničan `groomId` (null = nikdo doma), jezdci (id osob), ta
   - **Ověření** – s rekruty cizí vojsko na vsi (`activeAgainst`) `village-attacked`; rozkaz
     `orderAim` od vůdce výběru (`partyLeader`, rekrut stojí doma – jako krok výpravy), `go.cell`
     musí být políčko někoho z výběru a měří se od vůdce těch na něm; nedojde nebo špatný vstup
-    `unreachable`, cíl rodu ve válce `war-there`. Osedlat: rekrut jezdec, jezdec s koněm `led`,
+    `unreachable`; na mapu rodu ve válce smí (groups.md, bod 8 – `war-there` zanikl v Úloze A3
+    plánu 2026-12-06-groups). Útok `verifyAttack` (Útok a boj skupin – Příkaz Útok). Člen napadené
+    skupiny (`engaged`) vypadne s důvodem `engaged` („V boji.“). Osedlat: rekrut jezdec, jezdec s koněm `led`,
     nebo jezdec bez koně doma s koněm v ohradě (`riderHorse`); jinak jezdci venku s koněm v ohradě
     `horse-home`, jinak `nobody`. Sesednout: někdo `ridden`, jinak `nobody`.
   - **`commandParty`** – jen členové: záměr `{ ...příkaz, people }` na takt teď + `INTENT_LEAD_TICKS`
@@ -256,7 +260,8 @@ untilTick, pen }`: vesničan `groomId` (null = nikdo doma), jezdci (id osob), ta
 - **`houseAtWarOn(deps, playerId, cell)`** (`application/journey-war.ts`) – je rod hráče ve válce
   s rodem, kterému patří mapa na políčku (`SettlementRepository.holderAt` – držitel aktivní mapy na
   jednom políčku, v DB přes unikátní index `settlement_grid_idx` – → `activeOf` → `activeBetween`; `activeOf` rodů, ne výprav)?
-  Stejný podpis převezmou rozkazy (Úlohy 4 a 5); ve vstupních bodech `GameDeps.atWar`.
+  Ve vstupních bodech `GameDeps.atWar`; od Úlohy A3 plánu 2026-12-06-groups jen pro pohled – rozkaz
+  ani worker se na válku mapy neptají.
 - **Muži pryč a stěhování** – tažení ani výjezd muže se `away` ze stavu vsi nikdy nezvedají:
   sňatky (`marriage.ts`) a odchody (`departure.ts`, `son-departure.ts`) `away` nečtou, stejně jako
   u mužů na tažení. Krok výjezdu proto hledá člena jen ve vsi `home`; stěhování nechráněno ani u tažení.
@@ -284,8 +289,7 @@ untilTick, pen }`: vesničan `groomId` (null = nikdo doma), jezdci (id osob), ta
   výprava se dvěma hloučky se najde přes kterékoli z jejich políček. Skončený výjezd
   (`phase: 'done'`) přepne `status` na `done`; s nedoručenými událostmi ho `active()` vrací dál.
 - **Začít znovu** – `restartGame` ukončí všechny běžící výpravy hráče (`activeOfPlayer` →
-  `JourneyRepository.end`, každá domovská ves dostane vlastní `away-ends`; `recallJourneysAtWar`
-  odvolá hloučky všech výprav rodu na mapě protivníka; pohled a rozkaz webu zatím berou první výpravu
+  `JourneyRepository.end`, každá domovská ves dostane vlastní `away-ends`; pohled a rozkaz webu zatím berou první výpravu
   hráče, `musterExpedition` kontroluje `activeIn` pro vysílající ves). `end` (návrh Clauda):
   bod dostane `phase: 'done'` a prázdnou schránku, výjezd `status: 'done'` – bez událostí do vsí
   a bez znalosti. Domovská ves je v archivu a dál se nedopočítá, výjezd by na ni jinak čekal
@@ -335,26 +339,15 @@ untilTick, pen }`: vesničan `groomId` (null = nikdo doma), jezdci (id osob), ta
   `campaign-tick.ts`), `NoticeRepository.post` s už existujícím `ref` téhož hráče nic nezapíše
   (`player_notice.ref` + částečný unikátní index) – pád po doručení a před smazáním schránky tak
   upozornění nezdvojí. Ostatní volání `post` jsou bez `ref` a zapisují vždy.
-- **Vjezd na mapu rodu ve válce** – `homeFromWar`: kolo se na válku ptá
-  (`StepJourneysDeps.atWar` = `houseAtWarOn`, ve workeru `GameDeps.atWar`) **jen když skupina ve
-  spočteném stavu stojí na jiném políčku** než ve stavu, od kterého kolo počítalo (návrh Clauda po
-  Martinově otázce 13. 11. 2026, proč se worker na válku ptá každou sekundu) – po hloučcích podle
-  id, jen u skupin venku (`out`); nový hlouček (dělení skupiny) se porovnává s domovským políčkem.
-  Patří-li nová mapa rodu ve válce, kolo zapíše za hráče **jedno** odvolání
-  `{ kind: 'recall', cells: [všechna válečná políčka] }` (`addIntent`, `byPlayer` = hráč výjezdu,
-  takt teď + `INTENT_LEAD_TICKS` jako rozkaz hráče); odvolání platí jen skupiny na těch políčkách,
-  ostatní skupiny stojí dál. Jednou: skupina ve fázi `returning` ani políčko s čekajícím
-  odvoláním (nebo starým „Domů“ všem) se neptá. Bez paměti workeru kolo
-  počítá od bodu, takže se po vjezdu ptá i v dalších kolech, než se bod uloží – zapíše ale stejně
-  (čekající „Domů“, pak `returning`). Pravidlo: lord-control.md – Pořadí zavedení.
-- **Začátek války** – `recallJourneysAtWar(deps, { houses, nowMs })` (`journey-war.ts`), volají ho
-  `declareWar` i `startWarByAttack` (přepadení vysláním tažení) po založení nové války
-  (`WarDeps.journeyRecall`, ve webu `journeyRecallDeps()` – `house.ts`, `army.ts`; bez závislosti
-  nic). Běžící výjezd hráče každého z obou rodů, jehož skupina stojí na mapě druhého rodu nebo tam
-  míří, dostane za hráče odvolání `recall` těch políček (takt teď + `INTENT_LEAD_TICKS`). Kde
-  hloučky mohou být: políčka a cíle (`goal.cell`) hloučků v kontrolním bodu a políčka rozkazů `cross`
-  (a `go` s `cell`) zapsaných po bodu
-  (bod bývá až o 40 taktů starší než výpočet workeru). Mapa druhého rodu = `holderAt` → `activeOf`.
+- **Útok a boj skupin** (plán 2026-12-06-groups – Úloha A3) – výprava mimo místní mřížku dostane do
+  světa dopočtu skupiny jiných výprav na mapách, kam se takt ptá (`LoadingDeps.parties` =
+  `partiesOnCell` bez sebe sama – `CampaignWorld.partiesOn`, načtené jednou za kolo a mapu jako
+  hlídky), a rody ve válce s jejím rodem (`StepJourneysDeps.wars` – `activeOf` jednou za kolo →
+  `enemyHouses`). Záměry z boje (`JourneyStep.journeyCommands`) a útoky (`attacks`) jdou do schránky
+  bodu (bod se uloží hned) a po `deliverOutbox` je doručí `deliverFightOutbox`
+  (`StepJourneysDeps.fightDelivery`; rod útočníka `state.houseId`, čas taktu bodu) – i při doručení
+  po pádu. Válka skupinu z mapy rodu ve válce nevrací – odvolání při vjezdu na mapu rodu ve
+  válce i při začátku války zaniklo (groups.md – Rozhodnutí plánu 11).
 - **Paměť workeru** – vlastní instance `newCampaignMemory<JourneyState>()` (`CampaignMemory` má
   typ stavu jako parametr; poslední spočtený stav, mapy a vsi minulého kola, mřížky pochodu): konec
   kola (`forgetEnded`) zapomene záznamy, jejichž id mezi aktivními není, takže sdílená paměť
@@ -362,20 +355,18 @@ untilTick, pen }`: vesničan `groomId` (null = nikdo doma), jezdci (id osob), ta
   úložiště výjezdů verzi bodu zvlášť nehlásí (`CampaignMemory.points` jen u tažení).
 - **Smyčka** – `apps/worker/src/campaign-loop.ts`: po `stepCampaigns` pustí kolo v témže okamžiku
   `stepJourneys` (`CampaignLoopDeps.journeys`; `main.ts` – úložiště `gameDeps.journeys`, zámek,
-  mapy a vsi jako tažení, `gameDeps.atWar`). Chyby výjezdů se hlásí zvlášť od tažení
+  mapy a vsi jako tažení, války `gameDeps.wars`, doručení boje `fightDeliveryDeps(gameDeps)`). Chyby výjezdů se hlásí zvlášť od tažení
   („chyba výjezdu …“, „kolo výjezdů selhalo: …“ – stejná nejvýš jednou za minutu).
-- **Testy** – `application/__tests__/step-journeys.test.ts` (porty v paměti, `houseAtWarOn` nad
-  rody, sídly a válkami v paměti): kola s restartem = vcelku (dojetí, čekání, sám domů; `away-ends`
+- **Testy** – `application/__tests__/step-journeys.test.ts` (porty v paměti, rody, sídla a války
+  v paměti): kola s restartem = vcelku (dojetí, čekání, sám domů; `away-ends`
   i upozornění jednou), s pamětí tytéž body jako bez ní, druhé kolo od zapamatovaného stavu, pád mezi
-  uložením a doručením (schránka vsi, upozornění), kolo bez změny mapy se na válku neptá (počet
-  dotazů), vjezd na mapu rodu ve válce → „Domů“ jednou, chyba jednoho výjezdu, zaniklá domovská ves,
+  uložením a doručením (schránka vsi, upozornění), vjezd na mapu rodu ve válce skupinu domů nepošle,
+  chyba jednoho výjezdu, zaniklá domovská ves,
   domovská ves archivovaného sídla (záznam zůstal, den stojí) a ves, která jen čeká na dopočet;
   `restart-game.test.ts` – restart ukončí výjezd (bez schránky, `activeOf` null, souběžné uložení
   `stale`); `journey-repository.db.test.ts` – `end`, `village-holds.db.test.ts` – ukončený
   výjezd nedrží, `village-repository.db.test.ts` – `archivedOf`;
-  `recallJourneysAtWar` – skupina na mapě protivníka, jede tam s „Přes okraj“ (i výjezd druhého rodu),
-  „Přes okraj“ po bodu, výjezd jinde nic; `war.test.ts` – opověď i přepadení výjezd pošlou domů,
-  další útok už ne; `settlement-repository.db.test.ts` – `holderAt`;
+  `war.test.ts` – opověď ani přepadení výjezd domů nepošlou; `settlement-repository.db.test.ts` – `holderAt`;
   `apps/worker/src/__tests__/campaign-loop.test.ts` – výjezdy v kole.
 
 ## Mor (plán nákaz 2026-12-04 – Úloha 11)
@@ -1299,12 +1290,12 @@ Lov vsi je součást výpravy domovské vsi (`docs/design/hunting.md`; plán –
   `stepJourneys` (`computeWithLoads` s těmito mapami) a výprava (`mapOn` v `expedition.ts`).
   **Okraj:** doména zahodí rozkaz, který vede z mapy vsi (`leavesLocalMap` – „Přes okraj“ vždy, „Jdi
   sem“ na jiné políčko; v `orderPeople` jako „Přes okraj“ na nesousední políčko – noví lidé stojí
-  doma v nové skupině – a v `orderParty`); use-case ho odmítne `unreachable` (`verifyOrder`) a válku
-  se neptá. `homeOf` (`musterExpedition`) k běžící výpravě místní mřížky bere lidi ze vsi jako
+  doma v nové skupině – a v `orderParty`); use-case ho odmítne `unreachable` (`verifyOrder`), Útok
+  `no-target` (`verifyAttack`). `homeOf` (`musterExpedition`) k běžící výpravě místní mřížky bere lidi ze vsi jako
   u každé výpravy (Osedlat, „Jdi sem“ po mapě vsi, útok); bez lovu je výprava odříznutého
   `unreachable` jako dřív.
-  **Znalost a válka:** `stepJourneys` výpravě místní mřížky znalost rodu nezapíše a `homeFromWar` se
-  neptá, `recallJourneysAtWar` ji přeskočí, `onCell` (návštěvníci mapy) ji nevrací (adaptér
+  **Znalost a válka:** `stepJourneys` výpravě místní mřížky znalost rodu nezapíše, cizí skupiny ani
+  války jí nedá (`parties`, `enemyHouses`), `onCell` (návštěvníci mapy) ji nevrací (adaptér
   `state->'localGrid' IS NULL`). Pohled `ExpeditionView.localGrid`; web podle něj nedá cizí mapu
   (`journeyMapForPlayer`) a scéna vsi kreslí útočníky na místním políčku (`homeCellOf` – web-ui.md).
 - **Vyhlášení – use-case** (Úloha 9 – `application/declare-hunt.ts`): `declareHuntInVillage` se
@@ -1379,8 +1370,7 @@ Lov vsi je součást výpravy domovské vsi (`docs/design/hunting.md`; plán –
   (`playerSeesChange` u lovu; utíkající zvíře uloží bod každé kolo, skryté až po `CHECKPOINT_TICKS`).
   Lov odříznutého nováčka: `journey-parties.test.ts` (výprava místní mřížky – „Přes okraj“ i „Jdi
   sem“ na jinou mapu se zahodí, nový člověk stojí doma, „Jdi sem“ na mapě vsi jde),
-  `step-journeys.test.ts` (mapa jen `villageMapOf`, přes okraj nepřejde, bez znalosti a války;
-  `recallJourneysAtWar` ji přeskočí), db `journey-repository.db.test.ts` (`onCell` ji nevrací)
+  `step-journeys.test.ts` (mapa jen `villageMapOf`, přes okraj nepřejde, bez znalosti a války), db `journey-repository.db.test.ts` (`onCell` ji nevrací)
   a `packages/server/src/__tests__/campaign-cells.db.test.ts` (`villageMapOf` – krajina vsi, ne
   políčko světa (0, 0), ves syna, po umístění rodu, neznámá ves a archiv), web
   `lib/__tests__/journey-scene.test.ts` (`homeCellOf`, útočníci a lov ve scéně odříznuté vsi).
@@ -1389,7 +1379,8 @@ Lov vsi je součást výpravy domovské vsi (`docs/design/hunting.md`; plán –
 
 Pravidla: `docs/design/groups.md` (body 2, 6–8, Rozhodnutí plánu 1–12). Skupina výpravy útočí na
 skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažení a hlídka) počítá výprava
-útočníka; napadená výprava dostane záměry (Úloha A2), doručení mezi výpravami přidá A3.
+útočníka; napadená výprava dostane záměry (Úloha A2), doručí je worker a válku začne první boj
+(Úloha A3 – Příkaz Útok, Doručení níž).
 
 - **Stav** – `JourneyParty.attack` (`FightTarget` – výprava, skupina, hráč, rod a domovská ves
   cíle, `personId` z kliku na člověka), `JourneyState.fights` (`JourneyFight` – id z `nextId`, cíl,
@@ -1460,3 +1451,32 @@ skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažen
   ztráty doručené dvakrát, záměry cíli při otevření a konci, souběh `withdrawn`, cíl v jiném boji,
   konec výpravy v boji), `fight-strength.test.ts`; bez vojvody `journey-parties.test.ts`,
   `journey-upgrade.test.ts`, `journey-hunt.test.ts`.
+- **Příkaz Útok** (Úloha A3 – `application/expedition.ts`) – `ExpeditionCommand`
+  `{ kind: 'attack', target: { journeyId, partyId, personId? }, force }` (web `parseAttack`
+  v `expedition-input.ts`) jde touž cestou jako rozkaz (`commandParty`, s lidmi ze vsi
+  `musterExpedition` – rekruti vyjdou jako u „Jdi sem“). `verifyAttack`: mapa = políčko vůdce výběru
+  (`partyLeader`; rekrut stojí doma), cíl z `partiesOnCell` (`application/party-presence.ts` –
+  `onCell` + `checkpoint`, skupiny s živými lidmi na mapě, `presencesIn`; `engagedBy` = `engaged`
+  skupiny, útočící skupina v cizím boji není) a v dohledu někoho z výběru na té mapě (`inSight` na
+  mřížce `gridOn`), jinak – i na místní mřížce – `no-target`; `engagedBy` jiné výpravy `in-battle`
+  („Už bojují.“); vlastní rod jen s `force` (boj bez války – groups.md, bod 15; jinak `not-at-war`);
+  cizí rod ve válce vždy, jinak bez `force` `not-at-war` („Nejste ve válce.“), s ním zaniklý rod
+  `no-target` a chráněný `protected` s textem `protectionReason` (`declare-war.ts`) v
+  `ExpeditionRefused.text` (web ho ukáže místo `expeditionReason`). Záměr
+  `{ kind: 'attack', people, recruits?, target }` – `FightTarget` z fakt bodu cíle, `personId`, jen
+  je-li v cíli na té mapě. Válka se rozkazem nezakládá – začne až otevření boje.
+- **Doručení** (Úloha A3 – `application/fight-delivery.ts`) – `deliverFightOutbox(deps, outbox,
+attackerHouseId, nowMs)` (`FightDeliveryDeps` – `journeys`, `war`), sdílené s tažením u hlídky
+  (`StepCampaignsDeps.patrolFight`): `journeyCommands` (`FightCommand`) za hráče cílové výpravy na
+  takt boje, nejdřív první za jejím bodem a ne dřív než předchozí záměr téže výpravě z pole
+  (`engaged` vždy před `released`); záměr se stejným tělem od taktu boje se podruhé nezapíše
+  (`queueFightCommand`), skončená výprava nic. `attacks` → `startWarByAttack` (přepadení; běžící
+  válka jen střet); boj uvnitř rodu (`defenderHouseId` = rod útočníka) válku nezačne – prozatímně, nahradí
+  ji Úloha B13 (groups.md, body 16–19 – slib míru, odtržení napadeného vojvody s válkou). Ve workeru `fightDeliveryDeps(gameDeps)`
+  (`packages/server`).
+- **Testy A3** – `application/__tests__/expedition-attack.test.ts` (záměr, klik na člověka,
+  `no-target`, `not-at-war`, přepadení bez války, `protected` s textem, `in-battle`, vlastní rod,
+  `engaged`, rekrut ze vsi), `fight-delivery.test.ts` (pořadí pole, doručení podruhé, skončená
+  výprava, válka jednou, vlastní rod, ztráty hlídky), `step-journeys-fight.test.ts` (fakta z bodu
+  jiné výpravy, válka a `engaged` jednou i po pádu, `army-losses` a `released` po boji); web
+  `expedition-input.test.ts` (`attack`).

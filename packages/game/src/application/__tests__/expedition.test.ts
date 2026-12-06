@@ -37,6 +37,7 @@ import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryVillages } from './in-memory-villages';
+import { InMemoryWars } from './in-memory-wars';
 
 // Rozkaz vybraným lidem a přidání lidí ze vsi (expeditions.md – Kdo smí jít, Výběr a skupina;
 // plán 2026-11-14 – Rozhodnutí 3, 11, Review Focus 2 a 5; Úloha 5): rozdělení výběru, ověření
@@ -98,7 +99,7 @@ async function setup(change?: (s: VillageState) => void): Promise<World> {
     world: OFFICIAL_WORLD,
     seeds: { nextSeed: () => 77 },
     newId: () => `jny-${++n}`,
-    atWar: () => Promise.resolve(false),
+    wars: new InMemoryWars(),
   };
   return { deps, villages, journeys, campaigns, homeId: home.id };
 }
@@ -247,7 +248,7 @@ describe('musterExpedition – přidání lidí ze vsi', () => {
     ]);
   });
 
-  it('nedosažitelný cíl a válka tam', async () => {
+  it('nedosažitelný cíl; na mapu rodu ve válce smí', async () => {
     const w = await setup();
     expect(await musterExpedition(w.deps, input(w.homeId, [20], go(1e7, 0)))).toEqual({
       ok: false,
@@ -266,24 +267,15 @@ describe('musterExpedition – přidání lidí ze vsi', () => {
     expect(
       await musterExpedition(w.deps, input(w.homeId, [20], { kind: 'order', order: elsewhere })),
     ).toEqual({ ok: false, reason: 'unreachable' });
-    const asked: unknown[] = [];
-    const war: ExpeditionDeps = {
-      ...w.deps,
-      atWar: (playerId, cell) => {
-        asked.push([playerId, cell]);
-        return Promise.resolve(true);
-      },
-    };
+    // na mapu rodu ve válce smí (groups.md, bod 8 – dřív `war-there`)
     const east: ExpeditionCommand = {
       kind: 'order',
       order: { kind: 'cross', cell: { x: 1, y: 0 } },
     };
-    expect(await musterExpedition(war, input(w.homeId, [20], east))).toEqual({
-      ok: false,
-      reason: 'war-there',
+    expect(await musterExpedition(w.deps, input(w.homeId, [20], east))).toEqual({
+      ok: true,
+      journeyId: 'jny-1',
     });
-    expect(asked).toEqual([['pa', { x: 1, y: 0 }]]);
-    expect(w.journeys.rows.size).toBe(0);
   });
 
   it('Osedlat: jezdec doma založí výpravu bez rozkazu a záměr saddle; venku s koněm v ohradě horse-home', async () => {
@@ -396,6 +388,7 @@ describe('musterExpedition – přidání lidí ze vsi', () => {
         activeIn: (playerId, villageId) => w.journeys.activeIn(playerId, villageId),
         checkpoint: (id) => w.journeys.checkpoint(id),
         create: (state) => w.journeys.create(state),
+        onCell: (cell) => w.journeys.onCell(cell),
         addIntent: async (id, intent) => {
           if (!ended) {
             ended = true;

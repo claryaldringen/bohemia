@@ -1,0 +1,284 @@
+import { describe, expect, it } from 'vitest';
+import { OFFICIAL_WORLD } from '../../domain/calendar';
+import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
+import { horse, horseVillage } from '../../domain/village/__tests__/horse-fixtures';
+import type { VillageState } from '../../domain/village/types';
+import {
+  houseProtectedUntil,
+  newJourney,
+  protectedReason,
+  protectionDaysLeft,
+  type CampaignMap,
+  type JourneyState,
+  type Pos,
+} from '../../domain/war';
+import { land } from '../../domain/war/__tests__/battle-fixtures';
+import {
+  commandParty,
+  musterExpedition,
+  type ExpeditionCommand,
+  type ExpeditionDeps,
+} from '../expedition';
+import { houseName } from '../negotiation-chronicle';
+import { InMemoryCampaigns } from './in-memory-campaigns';
+import { InMemoryHouses } from './in-memory-houses';
+import { InMemoryJourneys } from './in-memory-journeys';
+import { InMemorySettlements } from './in-memory-settlements';
+import { InMemoryVillages } from './in-memory-villages';
+import { InMemoryWars } from './in-memory-wars';
+
+// Příkaz Útok (groups.md – body 2, 8 a 15, Rozhodnutí plánu 1–3, 9 a 10; plán 2026-12-06-groups –
+// Úloha A3): cíl ze skupiny jiné výpravy na mapě vůdce výběru v dohledu, válka (tlačítko Útok bez
+// války = přepadení), ochrana rodu, boj s jinou výpravou, vlastní rod a lidé napadené skupiny.
+
+const DAY_MS = 86_400_000;
+const NOW = new Date(OFFICIAL_WORLD.startMs + 400 * DAY_MS);
+const OLD = new Date(NOW.getTime() - 400 * DAY_MS);
+const MAP: CampaignMap = { landscape: land(), obstacles: null, villageIds: [] };
+const ORIGIN = { x: 0, y: 0 };
+
+/** Lhota: vojvoda 10, syn 12 (jezdec), vesničané 20 a 22 (muži); dvorec v počátku. */
+function lhota(): VillageState {
+  const s = horseVillage([{ ...horse(1, 6), riderId: 12 }], 1, 4);
+  for (const p of s.people) if (p.id === 10 || p.id === 12) p.line = true;
+  s.dynasty = { lordId: 10, lords: [] };
+  return s;
+}
+
+interface World {
+  deps: ExpeditionDeps;
+  journeys: InMemoryJourneys;
+  wars: InMemoryWars;
+  houses: InMemoryHouses;
+  villages: InMemoryVillages;
+  homeId: string;
+  /** Rody: `pa` (Lhota), `pb` (starý), `pc` (nový – v ochraně). */
+  ids: { a: string; b: string; c: string };
+  /** Místo, odkud vyjíždí výprava Lhoty (branka dvorce). */
+  gate: Pos;
+}
+
+async function setup(): Promise<World> {
+  const settlements = new InMemorySettlements();
+  const villages = new InMemoryVillages();
+  const houses = new InMemoryHouses();
+  const a = await houses.create({ playerId: 'pa', kind: 'player', createdAt: OLD });
+  const b = await houses.create({ playerId: 'pb', kind: 'player', createdAt: OLD });
+  const c = await houses.create({ playerId: 'pc', kind: 'player', createdAt: NOW });
+  const seat = await settlements.seatAtOrigin({
+    ownerId: 'pa',
+    landscapeSeed: 1,
+    layerVersions: CURRENT_LAYER_VERSIONS,
+  });
+  const home = await villages.add(seat.id, 'Lhota', lhota());
+  const journeys = new InMemoryJourneys();
+  const wars = new InMemoryWars();
+  let n = 0;
+  const deps: ExpeditionDeps = {
+    houses,
+    villages,
+    settlements,
+    campaigns: new InMemoryCampaigns(),
+    journeys,
+    cells: { mapOf: () => Promise.resolve(MAP), villageMapOf: () => Promise.resolve(MAP) },
+    world: OFFICIAL_WORLD,
+    seeds: { nextSeed: () => 77 },
+    newId: () => `jny-${++n}`,
+    wars,
+  };
+  const w = { deps, journeys, wars, houses, villages, homeId: home.id };
+  // výprava Lhoty: vesničané 20 a 22 stojí u branky (bod bez kroku workeru)
+  const go = await musterExpedition(
+    deps,
+    attackInput(w, [20, 22], { kind: 'order', order: { kind: 'go', pos: { x: 100, z: 100 } } }),
+  );
+  if (!go.ok) throw new Error(go.reason);
+  const gate = (await journeys.checkpoint('jny-1'))!.state.home.pos;
+  return { ...w, ids: { a: a.id, b: b.id, c: c.id }, gate };
+}
+
+function attackInput(
+  w: Pick<World, 'homeId'>,
+  people: number[],
+  command: ExpeditionCommand,
+): Parameters<typeof commandParty>[1] {
+  return { playerId: 'pa', villageId: w.homeId, people, command, now: NOW };
+}
+
+/** Výprava `id` hráče `playerId` z rodu `houseId` – lidé 31 a 32 stojí na mapě `cell` v místě `pos`. */
+async function stranger(
+  w: World,
+  id: string,
+  playerId: string,
+  houseId: string,
+  pos: Pos,
+  cell = ORIGIN,
+): Promise<void> {
+  await w.journeys.create(
+    newJourney(
+      {
+        id,
+        seed: 5,
+        playerId,
+        houseId,
+        home: { villageId: `v-${id}`, name: 'Brod', cell, pos },
+        recruits: [31, 32].map((personId) => ({
+          ref: { villageId: `v-${id}`, personId },
+          lord: false,
+          strength: 1,
+          fight: 50,
+        })),
+        startMs: NOW.getTime(),
+      },
+      OFFICIAL_WORLD,
+    ),
+  );
+}
+
+function rewrite(w: World, id: string, change: (s: JourneyState) => void): void {
+  const row = w.journeys.rows.get(id)! as { state: string };
+  const s = JSON.parse(row.state) as JourneyState;
+  change(s);
+  row.state = JSON.stringify(s);
+}
+
+const attack = (journeyId: string, force = false, personId?: number): ExpeditionCommand => ({
+  kind: 'attack',
+  target: { journeyId, partyId: 0, ...(personId === undefined ? {} : { personId }) },
+  force,
+});
+
+const near = (w: World): Pos => ({ x: w.gate.x + 50, z: w.gate.z });
+
+async function startWar(w: World, other: string): Promise<void> {
+  await w.wars.start({ houses: [w.ids.a, other], startedAt: OLD, startedDay: 1, how: 'declared' });
+}
+
+const intentBodies = (w: World): unknown[] => w.journeys.intents.map((i) => i.body);
+
+describe('commandParty – Útok', () => {
+  it('rod ve válce: záměr attack s cílem z bodu cizí výpravy; klik na člověka cíle', async () => {
+    const w = await setup();
+    await stranger(w, 'jb', 'pb', w.ids.b, near(w));
+    await startWar(w, w.ids.b);
+    const before = w.journeys.intents.length;
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], attack('jb')))).toEqual({
+      ok: true,
+      journeyId: 'jny-1',
+    });
+    const target = {
+      kind: 'party',
+      journeyId: 'jb',
+      partyId: 0,
+      playerId: 'pb',
+      houseId: w.ids.b,
+      villageId: 'v-jb',
+    };
+    expect(intentBodies(w).slice(before)).toEqual([{ kind: 'attack', people: [20, 22], target }]);
+    await commandParty(w.deps, attackInput(w, [20], attack('jb', false, 31)));
+    await commandParty(w.deps, attackInput(w, [20], attack('jb', false, 99)));
+    expect(intentBodies(w).slice(before + 1)).toEqual([
+      { kind: 'attack', people: [20], target: { ...target, personId: 31 } },
+      { kind: 'attack', people: [20], target },
+    ]);
+  });
+
+  it('cíl není, je mimo dohled nebo na jiné mapě – no-target; nic se nezapíše', async () => {
+    const w = await setup();
+    await stranger(w, 'jb', 'pb', w.ids.b, { x: w.gate.x + 400, z: w.gate.z });
+    await stranger(w, 'jc', 'pc', w.ids.c, near(w), { x: 1, y: 0 });
+    await startWar(w, w.ids.b);
+    const before = w.journeys.intents.length;
+    for (const id of ['jb', 'jc', 'jx']) {
+      expect(await commandParty(w.deps, attackInput(w, [20, 22], attack(id, true)))).toEqual({
+        ok: false,
+        reason: 'no-target',
+      });
+    }
+    expect(w.journeys.intents.length).toBe(before);
+  });
+
+  it('bez války: bez tlačítka not-at-war, tlačítko Útok projde (přepadení – válka až bojem); chráněný rod protected s textem', async () => {
+    const w = await setup();
+    await stranger(w, 'jb', 'pb', w.ids.b, near(w));
+    await stranger(w, 'jc', 'pc', w.ids.c, { x: w.gate.x, z: w.gate.z + 60 });
+    expect(await commandParty(w.deps, attackInput(w, [20], attack('jb')))).toEqual({
+      ok: false,
+      reason: 'not-at-war',
+    });
+    expect((await commandParty(w.deps, attackInput(w, [20], attack('jb', true)))).ok).toBe(true);
+    expect(await w.wars.listActive()).toEqual([]);
+    const house = (await w.houses.byId(w.ids.c))!;
+    const left = protectionDaysLeft(houseProtectedUntil(house, null), NOW);
+    expect(left).toBeGreaterThan(0);
+    const text = protectedReason(await houseName(w.deps, house), left);
+    const result = await commandParty(w.deps, attackInput(w, [22], attack('jc', true)));
+    expect(result).toEqual({ ok: false, reason: 'protected', text });
+  });
+
+  it('cíl bojuje s jinou výpravou – in-battle; v boji s vlastní výpravou smí', async () => {
+    const w = await setup();
+    await stranger(w, 'jb', 'pb', w.ids.b, near(w));
+    await startWar(w, w.ids.b);
+    rewrite(w, 'jb', (s) => (s.parties[0]!.engaged = { journeyId: 'jz', fightId: 1 }));
+    expect(await commandParty(w.deps, attackInput(w, [20], attack('jb')))).toEqual({
+      ok: false,
+      reason: 'in-battle',
+    });
+    rewrite(w, 'jb', (s) => (s.parties[0]!.engaged = { journeyId: 'jny-1', fightId: 1 }));
+    expect((await commandParty(w.deps, attackInput(w, [20], attack('jb')))).ok).toBe(true);
+  });
+
+  it('vlastní rod: jen tlačítkem Útok (boj bez války), bez něj not-at-war', async () => {
+    const w = await setup();
+    await stranger(w, 'jo', 'pa', w.ids.a, near(w));
+    expect(await commandParty(w.deps, attackInput(w, [20], attack('jo')))).toEqual({
+      ok: false,
+      reason: 'not-at-war',
+    });
+    expect((await commandParty(w.deps, attackInput(w, [20], attack('jo', true)))).ok).toBe(true);
+    expect(intentBodies(w).at(-1)).toMatchObject({ kind: 'attack', target: { houseId: w.ids.a } });
+    expect(await w.wars.listActive()).toEqual([]);
+  });
+
+  it('lidé napadené skupiny poslouchají až po boji – engaged („V boji.“), jakýkoli příkaz', async () => {
+    const w = await setup();
+    rewrite(w, 'jny-1', (s) => (s.parties[0]!.engaged = { journeyId: 'jz', fightId: 1 }));
+    const before = w.journeys.intents.length;
+    for (const command of [
+      { kind: 'order', order: { kind: 'home' } },
+      { kind: 'patrol', settings: null },
+    ] as ExpeditionCommand[]) {
+      expect(await commandParty(w.deps, attackInput(w, [20, 22], command))).toEqual({
+        ok: false,
+        reason: 'engaged',
+      });
+    }
+    expect(w.journeys.intents.length).toBe(before);
+  });
+});
+
+describe('musterExpedition – Útok člověka doma', () => {
+  it('vesničan ze vsi vyjde jako rekrut se záměrem attack', async () => {
+    const w = await setup();
+    await stranger(w, 'jb', 'pb', w.ids.b, near(w));
+    await startWar(w, w.ids.b);
+    const before = w.journeys.intents.length;
+    expect(await commandParty(w.deps, attackInput(w, [10], attack('jb')))).toEqual({
+      ok: false,
+      reason: 'recruits',
+    });
+    expect(await musterExpedition(w.deps, attackInput(w, [10], attack('jb')))).toEqual({
+      ok: true,
+      journeyId: 'jny-1',
+    });
+    const [body] = intentBodies(w).slice(before) as { kind: string; recruits?: unknown[] }[];
+    expect(body).toMatchObject({ kind: 'attack', people: [], target: { journeyId: 'jb' } });
+    expect(body!.recruits?.length).toBe(1);
+    const lhota = (await w.villages.find(w.homeId))!.state;
+    expect(lhota.people.find((p) => p.id === 10)!.away).toEqual({
+      kind: 'journey',
+      refId: 'jny-1',
+    });
+  });
+});

@@ -23,6 +23,7 @@ import {
   type CampaignStep,
   type CampaignWorld,
   type KnowledgeOut,
+  type PartyPresence,
 } from '../domain/war';
 import type {
   AlarmOwnerPort,
@@ -33,10 +34,9 @@ import type {
   VillageCell,
 } from './campaigns';
 import { ledByEndedHouse } from './campaigns';
-import { startWarByAttack, type WarDeps } from './declare-war';
+import { deliverFightOutbox, type FightDeliveryDeps } from './fight-delivery';
 import { answerPresence } from './defender-presence';
 import type { HouseRepository } from './houses';
-import type { JourneyRepository } from './journeys';
 import type { KnowledgeRepository } from './knowledge';
 import { gistOf, recordTravelReports, type TravelReportDeps } from './world-reports';
 import type { NoticeRepository } from './notices';
@@ -110,16 +110,10 @@ export interface StepCampaignsDeps {
    */
   patrols?: Pick<PatrolRepository, 'onCells'>;
   /**
-   * Doručení konce boje s hlídkou (Úloha 12b): ztráty jako záměr výpravy (`journeys`) a útok, kterým
-   * vzniká válka (`war` – `startWarByAttack`). Bez něj se ze schránky zahodí.
+   * Doručení konce boje s hlídkou (Úloha 12b; `deliverFightOutbox`): ztráty jako záměr výpravy
+   * a útok, kterým vzniká válka (`startWarByAttack`). Bez něj se ze schránky zahodí.
    */
-  patrolFight?: PatrolFightDeps;
-}
-
-/** Porty doručení konce boje s hlídkou (`StepCampaignsDeps.patrolFight`). */
-export interface PatrolFightDeps {
-  journeys: Pick<JourneyRepository, 'checkpoint' | 'intentsAfter' | 'addIntent'>;
-  war: WarDeps;
+  patrolFight?: FightDeliveryDeps;
 }
 
 /**
@@ -576,6 +570,13 @@ export type LoadingDeps = Pick<
    * Úloha 12b) – jiná vojska hlídky nevidí (Rozhodnutí plánu 9).
    */
   patrols?: Pick<PatrolRepository, 'onCells'>;
+  /**
+   * Skupiny jiných výprav na mapě – svět výjezdu (`CampaignWorld.partiesOn`; groups.md – Rozhodnutí
+   * plánu 4): `partiesOnCell` bez výpravy, která se počítá. Bez něj žádné skupiny.
+   */
+  parties?: (cell: GridCell) => Promise<PartyPresence[]>;
+  /** Rody ve válce s rodem výpravy (`CampaignWorld.enemyHouses`); bez něj žádné. */
+  enemyHouses?: ReadonlySet<string>;
 };
 
 /**
@@ -624,6 +625,7 @@ export async function computeWithLoads<
       : null;
   const alarms = deps.alarmOwners ? alarmWorld(deps.alarmOwners, kept) : null;
   const patrols = deps.patrols ? patrolWorld(deps.patrols) : null;
+  const parties = deps.parties ? partyWorld(deps.parties) : null;
   const key = (c: GridCell): string => `${c.x},${c.y}`;
   const world: CampaignWorld = {
     clock: deps.world,
@@ -668,6 +670,8 @@ export async function computeWithLoads<
     villageNameOf: (villageId: string): string | null => names.get(villageId) ?? null,
     ...(alarms ? alarms.world : {}),
     ...(patrols ? { patrolsOn: patrols.on } : {}),
+    ...(parties ? { partiesOn: parties.on } : {}),
+    ...(deps.enemyHouses ? { enemyHouses: deps.enemyHouses } : {}),
     ...(deps.memory ? { grids: deps.memory.grids } : {}),
   };
 
@@ -739,6 +743,7 @@ export async function computeWithLoads<
     let loaded = await load(next.waiting.cells, next.waiting.villageIds);
     if (alarms && (await alarms.load())) loaded = true;
     if (patrols && (await patrols.load())) loaded = true;
+    if (parties && (await parties.load())) loaded = true;
     if (!loaded) break;
   }
   // co takty četly (i ves, která neexistuje) – mapa nebo ves, na kterou se už neptají, vypadne
@@ -778,6 +783,36 @@ function patrolWorld(port: Pick<PatrolRepository, 'onCells'>): {
       asked.clear();
       for (const cell of cells) known.set(key(cell), []);
       for (const point of await port.onCells(cells)) known.get(key(point.cell))?.push(point);
+      return true;
+    },
+  };
+}
+
+/**
+ * Skupiny výprav na mapách pro synchronní svět výjezdu (`CampaignWorld.partiesOn` – vzor
+ * `patrolWorld`): mapa, na kterou se takt ptal poprvé, vrátí null a zapamatuje se (takt čeká);
+ * `load` ji dočte z kontrolních bodů. Načtené skupiny platí do konce dopočtu – fakta kroku, ne
+ * takt po taktu (bod cizí výpravy se v kole nemění).
+ */
+function partyWorld(read: (cell: GridCell) => Promise<PartyPresence[]>): {
+  on: (cell: GridCell) => readonly PartyPresence[] | null;
+  load: () => Promise<boolean>;
+} {
+  const known = new Map<string, PartyPresence[]>();
+  const asked = new Map<string, GridCell>();
+  const key = (c: GridCell): string => `${c.x},${c.y}`;
+  return {
+    on: (cell) => {
+      const found = known.get(key(cell));
+      if (found) return found;
+      asked.set(key(cell), { x: cell.x, y: cell.y });
+      return null;
+    },
+    load: async () => {
+      if (asked.size === 0) return false;
+      const cells = [...asked.values()];
+      asked.clear();
+      for (const cell of cells) known.set(key(cell), await read(cell));
       return true;
     },
   };
@@ -887,14 +922,8 @@ export async function deliverOutbox(
 
 /**
  * Konec boje s hlídkou ze schránky bodu tažení (patrols.md – Vojsko proti hlídce, body 3 a 4; plán
- * 2026-12-05-patrols, Úloha 12b) – po událostech do vsí, před smazáním schránky:
- * - **ztráty** (`journeyCommands`) jako záměr výpravy za jejího hráče, s taktem boje; výprava,
- *   která už takt spočetla (bod je za ním), ho dostane v prvním taktu za bodem. Záměr se stejným
- *   tělem od taktu boje už zapsaný (doručení po pádu) se nezapíše znovu – raněný by dostal rány
- *   dvakrát. Skončená výprava nic.
- * - **útok** (`attacks`) – `startWarByAttack` rodem tažení (u bodu bez `houseId` aktivní rod hráče)
- *   v den boje; běží-li válka, jen střet (opakované doručení tak válku nezdvojí). Napřed ztráty –
- *   odvolání výjezdů při vzniku války (`recallJourneys`) přijde po nich.
+ * 2026-12-05-patrols, Úloha 12b) – ztráty výpravě a přepadení (`deliverFightOutbox`) rodem tažení
+ * (u bodu bez `houseId` aktivní rod hráče; ten se hledá, jen když je co doručit).
  */
 async function deliverPatrolFight(
   deps: Pick<StepCampaignsDeps, 'patrolFight' | 'houses'>,
@@ -904,47 +933,11 @@ async function deliverPatrolFight(
 ): Promise<void> {
   const fight = deps.patrolFight;
   if (!fight) return;
-  for (const command of outbox.journeyCommands ?? []) {
-    await queueArmyLosses(fight.journeys, command);
-  }
-  const attacks = outbox.attacks ?? [];
-  if (attacks.length === 0) return;
-  const attackerId = state.houseId ?? (await deps.houses?.activeOf(state.playerId))?.id;
-  if (attackerId === undefined) return;
-  for (const attack of attacks) {
-    // chráněný nebo zaniklý rod – válka nevznikne, boj už proběhl (vyslání ochranu ověřilo)
-    await startWarByAttack(fight.war, {
-      attackerId,
-      defenderId: attack.defenderHouseId,
-      now: new Date(nowMs),
-      today: attack.day,
-    });
-  }
-}
-
-/** Kolikrát se zkusí zapsat ztráty výpravě, které mezitím posunul bod souběžný worker. */
-const LOSSES_TRIES = 3;
-
-/** Ztráty hlídky jako záměr výpravy (`deliverPatrolFight`), nejvýš jednou. */
-async function queueArmyLosses(
-  journeys: PatrolFightDeps['journeys'],
-  command: NonNullable<CampaignOutbox['journeyCommands']>[number],
-): Promise<void> {
-  const body = JSON.stringify(command.body);
-  const earlier = await journeys.intentsAfter(command.journeyId, command.tick - 1);
-  if (earlier.some((i) => i.body.kind === 'army-losses' && JSON.stringify(i.body) === body)) {
-    return;
-  }
-  for (let attempt = 0; attempt < LOSSES_TRIES; attempt++) {
-    const point = await journeys.checkpoint(command.journeyId);
-    if (!point || point.state.phase === 'done') return;
-    const queued = await journeys.addIntent(command.journeyId, {
-      tick: Math.max(command.tick, point.state.tick + 1),
-      byPlayer: point.state.playerId,
-      body: command.body,
-    });
-    if (queued) return;
-  }
+  const attackerId =
+    (outbox.attacks ?? []).length === 0
+      ? null
+      : (state.houseId ?? (await deps.houses?.activeOf(state.playerId))?.id ?? null);
+  await deliverFightOutbox(fight, outbox, attackerId, nowMs);
 }
 
 /**

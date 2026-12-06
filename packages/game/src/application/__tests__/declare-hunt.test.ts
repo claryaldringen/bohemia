@@ -23,6 +23,7 @@ import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryVillages } from './in-memory-villages';
+import { InMemoryWars } from './in-memory-wars';
 
 // Vyhlášení lovu (hunting.md – Pravidla 2, 3; plán 2026-11-22-hunting – Rozhodnutí 1, 4, Úloha 9):
 // důvody odepření nic neuloží; jinak ves zaplatí honce zítra a lov běží ve výpravě domovské vsi –
@@ -47,6 +48,7 @@ function lhota(day = SUMMER): VillageState {
 }
 
 interface World {
+  houses: InMemoryHouses;
   deps: DeclareHuntDeps;
   villages: InMemoryVillages;
   journeys: InMemoryJourneys;
@@ -102,7 +104,7 @@ async function setup(
     seeds: { nextSeed: () => 77 },
     newId: () => `jny-${++n}`,
   };
-  return { deps, villages, journeys, homeId: home.id, houseId: house.id };
+  return { deps, villages, journeys, houses, homeId: home.id, houseId: house.id };
 }
 
 function declare(w: World, playerId = 'pa'): ReturnType<typeof declareHuntInVillage> {
@@ -252,8 +254,10 @@ describe('declareHuntInVillage – vyhlášení lovu (plán 2026-11-22-hunting, 
     const w = await setup(state, FOREST, { unplaced: true, local: true });
     const deps: ExpeditionDeps = {
       ...w.deps,
+      houses: w.houses,
+      journeys: w.journeys,
       campaigns: new InMemoryCampaigns(),
-      atWar: () => Promise.resolve(true),
+      wars: new InMemoryWars(),
     };
     const send = (command: ExpeditionCommand, people = [20]): ReturnType<typeof musterExpedition> =>
       musterExpedition(deps, {

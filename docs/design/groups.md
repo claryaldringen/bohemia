@@ -142,6 +142,23 @@ Doplnění při Úloze A2 (6. 12. 2026, návrh Clauda – Martin pryč, „Dodě
   | 26 | Vůz se skupinou smí mimo cestu přes louku (pomaleji, tempem spřežení), lesem ne – ani řidším, kterým pěší projdou; voda bez brodu a sráz neprůchodné pro všechny jako dnes | Martin 6. 12. 2026: „Souhlas“ (k otázce plánu 5) |
   | 27 | Posel je vždy skutečný člověk se zprávou – jde (běží) po mapě jako skupina o jednom člověku, je vidět ve scéně a nepřítel ho může chytit; platí pro posla svolání (12c) i pro ostatní posly (dotaz na kováře, partnera, zprávu o zakázce, zprávu o moru – dnes jen dny cesty, travel.md) | Martin 6. 12. 2026: „Posel je vždy skutečný člověk se zprávou“ a „A musí být vidět ve scéně“ (k otázce plánu 7, doporučení bylo dny cesty) |
 
+Doplnění při Úloze A3 (6. 12. 2026, návrh Clauda – Martin pryč, „Dodělej vše, na co máš podklady“):
+
+- **Útok na vlastní rod** (bod 15) – server ho neodmítá, jde ale jen tlačítkem Útok (pravé tlačítko
+  na vlastní lidi zůstává „Jdi sem“). Zatím je to **boj bez války** – válka mezi rodem a jím
+  samým nevznikne. Prozatímní: nahradí ho body 16–19 (slib míru, posli, odtržení napadeného
+  vojvody jako samostatného rodu s válkou) v samostatné Úloze B13 plánu.
+- **Válku začne boj, ne rozkaz** – tlačítko Útok bez války válku nezapíše; přepadení vznikne až ve
+  chvíli, kdy se boj otevře (cíl v dohledu). Odejde-li cíl dřív, válka nevznikne. Chráněný rod
+  server odmítne už při rozkazu (text ochrany), zaniklý rod jako cíl, který tu není.
+- **Cíl musí někdo z vybraných vidět** – skupina cíle stojí na mapě vůdce výběru v dohledu
+  některého z vybraných (lidé ze vsi stojí doma); jinak „Nevidí je.“. Bez války a bez tlačítka
+  Útok „Nejste ve válce.“, cíl v boji s jinou výpravou „Už bojují.“, rozkaz lidem napadené
+  skupiny „V boji.“ – ostatní vybraní rozkaz dostanou.
+- **Fakta o cizích skupinách** čte worker z jejich uložených stavů jednou za kolo a mapu, rody ve
+  válce jednou za kolo; záměry z boje dostane napadená výprava v tom pořadí, ve kterém je boj vydal
+  (napadení vždy dřív než propuštění).
+
 ## Body k rozhodnutí
 
 | #   | Bod                    | Návrh Clauda                                                                                                                                                                                    | Dnes v rozporu                                                              |

@@ -280,9 +280,9 @@ describe('upozornění na konec ochrany', () => {
   });
 });
 
-describe('výjezdy při začátku války (lord-control.md – Pořadí zavedení)', () => {
+describe('výjezdy při začátku války (groups.md, bod 8 a Rozhodnutí plánu 11)', () => {
   it.each(['opověď', 'přepadení'])(
-    '%s pošle domů výjezd, který jede na mapu protivníka; další útok už ne',
+    '%s výjezd na mapě protivníka domů nepošle – skupina smí na mapu rodu ve válce',
     async (how) => {
       const s = await setup();
       const settlements = new InMemorySettlements();
@@ -312,10 +312,7 @@ describe('výjezdy při začátku války (lord-control.md – Pořadí zavedení
           world,
         ),
       );
-      const deps = {
-        ...depsOf(s),
-        journeyRecall: { houses: s.houses, settlements, journeys, world },
-      };
+      const deps = depsOf(s);
       const attack = { attackerId: s.ids.a!, defenderId: s.ids.b!, now: at(8), today: 10 };
       const started =
         how === 'opověď'
@@ -329,12 +326,7 @@ describe('výjezdy při začátku války (lord-control.md – Pořadí zavedení
             })
           : await startWarByAttack(deps, attack);
       expect(started.ok).toBe(true);
-      expect(journeys.intents.map((i) => [i.byPlayer, i.body.kind])).toEqual([
-        ['player-a', 'recall'],
-      ]);
-      // běžící válka – útok jen posune střet, výjezdy se znovu nevolají
-      await startWarByAttack(deps, { ...attack, now: at(9) });
-      expect(journeys.intents).toHaveLength(1);
+      expect(journeys.intents).toEqual([]);
     },
   );
 });

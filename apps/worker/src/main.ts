@@ -39,7 +39,7 @@ import {
   createGameDeps,
   createPlayerLocks,
   currentWorld,
-  patrolFightDeps,
+  fightDeliveryDeps,
   worldDayOf,
 } from '@bohemia/server';
 import { readConfig, redactedUrl } from './config';
@@ -182,7 +182,7 @@ async function main(): Promise<void> {
     }),
     seeds: gameDeps.seeds,
     newId: randomUUID,
-    atWar: gameDeps.atWar,
+    wars: gameDeps.wars,
     guardVillages: createStewardGuardVillages(db),
     locks,
   };
@@ -360,7 +360,10 @@ async function main(): Promise<void> {
     patrols: gameDeps.patrols,
     worldReports: gameDeps.worldReports,
     worldDirectory: gameDeps.worldDirectory,
-    atWar: gameDeps.atWar,
+    // útok a boj skupin: rody ve válce, záměry z boje cizím výpravám a válka prvním útokem
+    // (docs/code/journey.md – Útok a boj skupin)
+    wars: gameDeps.wars,
+    fightDelivery: fightDeliveryDeps(gameDeps),
     memory: newCampaignMemory<JourneyState>(),
   };
   const campaignLoop: CampaignLoopDeps = {
@@ -371,7 +374,7 @@ async function main(): Promise<void> {
       const world = currentWorld();
       // konec boje s hlídkou: ztráty výpravě a válka útokem (docs/code/war.md – Vojsko proti hlídce)
       return stepCampaigns(
-        { ...campaignDeps, world, patrolFight: patrolFightDeps(gameDeps, world) },
+        { ...campaignDeps, world, patrolFight: fightDeliveryDeps(gameDeps) },
         input,
       );
     },

@@ -1,0 +1,65 @@
+import { sameCell, type GridCell } from '../domain/village/people/world-grid';
+import { upgradeJourney, type JourneyState, type PartyPresence } from '../domain/war';
+import type { JourneyRepository } from './journeys';
+
+// Skupiny výprav na mapě (groups.md – Rozhodnutí plánu 1 a 4; plán 2026-12-06-groups – Úloha A3):
+// fakta, podle kterých útočící skupina hledá cíl (`CampaignWorld.partiesOn` ve workeru) a podle
+// kterých use-case Útoku ověří cíl (`commandParty`). Čtou se z kontrolních bodů běžících výprav
+// na políčku (`onCell`) – bod může být až `CHECKPOINT_TICKS` starý (Review Focus 5).
+
+export interface PresenceDeps {
+  journeys: Pick<JourneyRepository, 'onCell' | 'checkpoint'>;
+}
+
+/**
+ * Skupiny výprav na políčku světa `cell` kromě výpravy `exceptJourneyId` (ta se počítá – své
+ * skupiny zná ze stavu): v pořadí výprav z `onCell` a skupin v bodu. Výprava místní mřížky rodu
+ * (`localGrid`) na políčku světa nestojí (`onCell` ji nevrací); skončená výprava ne.
+ */
+export async function partiesOnCell(
+  deps: PresenceDeps,
+  cell: GridCell,
+  exceptJourneyId: string,
+): Promise<PartyPresence[]> {
+  const out: PartyPresence[] = [];
+  for (const journeyId of await deps.journeys.onCell(cell)) {
+    if (journeyId === exceptJourneyId) continue;
+    const point = await deps.journeys.checkpoint(journeyId);
+    if (!point) continue;
+    out.push(...presencesIn(upgradeJourney(point.state), cell));
+  }
+  return out;
+}
+
+/**
+ * Skupiny výpravy `s` s živými lidmi na mapě `cell`: jen hloučky na ní (`members` – id osob
+ * domovské vsi), `engagedBy` – výprava, v jejímž boji je skupina napadená (`engaged`); skupina,
+ * která sama útočí, v cizím boji není (A2 – napadení ji z vlastního boje vyvede).
+ */
+export function presencesIn(s: JourneyState, cell: GridCell): PartyPresence[] {
+  if (s.phase === 'done' || s.localGrid) return [];
+  const out: PartyPresence[] = [];
+  for (const p of s.parties) {
+    const groups = s.groups
+      .filter((g) => g.party === p.id && sameCell(g.cell, cell))
+      .map((g) => ({
+        cell: { x: g.cell.x, y: g.cell.y },
+        pos: { x: g.pos.x, z: g.pos.z },
+        members: s.members
+          .filter((m) => m.group === g.id && m.status === 'active')
+          .map((m) => m.ref.personId),
+      }))
+      .filter((g) => g.members.length > 0);
+    if (groups.length === 0) continue;
+    out.push({
+      journeyId: s.id,
+      partyId: p.id,
+      playerId: s.playerId,
+      houseId: s.houseId,
+      villageId: s.home.villageId,
+      engagedBy: p.engaged?.journeyId ?? null,
+      groups,
+    });
+  }
+  return out;
+}

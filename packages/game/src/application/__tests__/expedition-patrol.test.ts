@@ -26,6 +26,7 @@ import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryVillages } from './in-memory-villages';
+import { InMemoryWars } from './in-memory-wars';
 
 // Hlídka ve výpravě – příkaz a pohled (patrols.md – Pravidla 2 a 3; plán 2026-12-05-patrols –
 // Úloha 1): nastavení hlídání jde jen členům výpravy jako záměr, pohled ho ukazuje a s blokováním
@@ -72,7 +73,7 @@ async function setup(): Promise<World> {
     world: OFFICIAL_WORLD,
     seeds: { nextSeed: () => 77 },
     newId: () => `jny-${++n}`,
-    atWar: () => Promise.resolve(false),
+    wars: new InMemoryWars(),
   };
   return { deps, villages, journeys, homeId: home.id };
 }

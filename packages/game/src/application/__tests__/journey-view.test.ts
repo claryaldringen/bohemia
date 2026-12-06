@@ -13,6 +13,7 @@ import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryVillages } from './in-memory-villages';
+import { InMemoryWars } from './in-memory-wars';
 
 // Rozkazy a pohled na výjezd (lord-control.md – Rozkazy, Na místě a návrat, Soused; plán
 // 2026-11-13 – Úloha 5).
@@ -32,7 +33,6 @@ function ownVillage(): ReturnType<typeof horseVillage> {
 async function setup(map: CampaignMap = MAP): Promise<{
   deps: VisitorsDeps & ExpeditionDeps;
   journeys: InMemoryJourneys;
-  war: { value: boolean; asked: unknown[] };
   homeId: string;
   hostId: string;
   id: string;
@@ -64,7 +64,6 @@ async function setup(map: CampaignMap = MAP): Promise<{
   ];
   const host = await villages.add(sb.id, 'Kněžice', hostState);
   const journeys = new InMemoryJourneys();
-  const war = { value: false, asked: [] as unknown[] };
   const deps: VisitorsDeps & ExpeditionDeps = {
     houses,
     villages,
@@ -75,10 +74,7 @@ async function setup(map: CampaignMap = MAP): Promise<{
     world: OFFICIAL_WORLD,
     seeds: { nextSeed: () => 77 },
     newId: () => 'jny-1',
-    atWar: (playerId, cell) => {
-      war.asked.push([playerId, cell]);
-      return Promise.resolve(war.value);
-    },
+    wars: new InMemoryWars(),
   };
   const launched = await musterExpedition(deps, {
     playerId: 'pa',
@@ -88,7 +84,7 @@ async function setup(map: CampaignMap = MAP): Promise<{
     now: NOW,
   });
   if (!launched.ok) throw new Error(launched.reason);
-  return { deps, journeys, war, homeId: home.id, hostId: host.id, id: launched.journeyId };
+  return { deps, journeys, homeId: home.id, hostId: host.id, id: launched.journeyId };
 }
 
 /** Přepíše uložený stav výjezdu. */

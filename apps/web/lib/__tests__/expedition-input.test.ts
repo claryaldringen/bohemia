@@ -84,4 +84,30 @@ describe('parseExpeditionInput', () => {
       parseExpeditionInput(input({ command: { kind: 'patrol', settings: null, x: 1 } })),
     ).toBeNull();
   });
+
+  it('Útok na skupinu: cíl s id výpravy a skupiny (i člověk), force boolean; jinak null', () => {
+    const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
+    const target = { journeyId: 'j2', partyId: 0 };
+    expect(command({ kind: 'attack', target, force: true })).toEqual({
+      kind: 'attack',
+      target,
+      force: true,
+    });
+    expect(command({ kind: 'attack', target: { ...target, personId: 7 }, force: false })).toEqual({
+      kind: 'attack',
+      target: { ...target, personId: 7 },
+      force: false,
+    });
+    for (const bad of [
+      { kind: 'attack', target },
+      { kind: 'attack', target, force: 'yes' },
+      { kind: 'attack', target: { ...target, partyId: -1 }, force: true },
+      { kind: 'attack', target: { ...target, personId: 1.5 }, force: true },
+      { kind: 'attack', target: { ...target, journeyId: '' }, force: true },
+      { kind: 'attack', target: { ...target, x: 1 }, force: true },
+      { kind: 'attack', target, force: true, x: 1 },
+    ]) {
+      expect(command(bad)).toBeUndefined();
+    }
+  });
 });
