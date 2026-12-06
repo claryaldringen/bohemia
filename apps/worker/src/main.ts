@@ -273,6 +273,7 @@ async function main(): Promise<void> {
               patrols: gameDeps.patrols,
               landscapes: gameDeps.landscapes,
               travel: gameDeps.travel,
+              caravans: gameDeps.caravans,
               villages: gameDeps.villages,
               settlements: gameDeps.settlements,
               locks,
