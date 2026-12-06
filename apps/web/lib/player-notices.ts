@@ -55,6 +55,7 @@ export function noticePanel(kind: PlayerNoticeKind): NoticePanel | null {
     case 'campaign-returned':
     case 'campaign-disbanded':
     case 'foreign-army':
+    case 'party-attacked':
     case 'army-warned':
     case 'refuge-arrived':
     case 'refuge-caught':
@@ -245,6 +246,10 @@ function textOf(n: PlayerNotice): string {
       if (!leader) return 'Výprava neprošla přes hlídku.';
       return `${leader} ${n.payload.female === true ? 'neprošla' : 'neprošel'} přes hlídku.`;
     }
+    // skupina jiného rodu napadla lidi hráče (groups.md – bod 9) – jméno hlavy rodu útočníka jako
+    // u opovědi války (text návrh Clauda)
+    case 'party-attacked':
+      return `${otherName(n.payload)} napadl naše lidi!`;
     case 'foreign-army':
       // jméno vsi se neskloňuje (2. pád jmen vsí nejde spolehlivě odvodit) – „u vsi Kněžice“
       return `Cizí vojsko u vsi ${stringOf(n.payload.name) ?? ''}!`.replace(' !', '!');

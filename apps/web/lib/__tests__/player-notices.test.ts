@@ -121,6 +121,19 @@ describe('playerNoticeLine', () => {
     expect(noticePanel('foreign-army')).toBe('war');
   });
 
+  it('napadení skupiny výpravy – jméno rodu útočníka, panel války (groups.md – bod 9)', () => {
+    const line = (payload: Record<string, unknown>): string =>
+      playerNoticeLine(notice({ kind: 'party-attacked', payload })).text;
+    expect(line({ villageId: 'v-1', houseId: 'h1', name: 'Ctibor' })).toBe(
+      'Ctibor napadl naše lidi!',
+    );
+    expect(line({ villageId: 'v-1' })).toBe('Jiný rod napadl naše lidi!');
+    expect(noticePanel('party-attacked')).toBe('war');
+    expect(
+      alarmNoticeVillage(notice({ kind: 'party-attacked', payload: { villageId: 'v1' } })),
+    ).toBe(null);
+  });
+
   it('varování a útěk do hradiště – texty a panel války (war.md, plán 2026-11-09 – Ú1)', () => {
     const text = (kind: PlayerNotice['kind'], payload: Record<string, unknown>): string =>
       playerNoticeLine(notice({ kind, payload })).text;

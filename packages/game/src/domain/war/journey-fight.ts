@@ -27,6 +27,7 @@ import { sendGroup } from './movement';
 import { dist2, inFight } from './orders';
 import { partyDefenders } from './patrol-fight';
 import { inSight } from './sight';
+import { WAR } from './rules-war';
 import { hoursPerTick, tickRandom } from './ticks';
 
 // Útok a boj skupin výpravy (groups.md – body 2, 6–8; plán 2026-12-06-groups – Úloha A1,
@@ -40,13 +41,23 @@ import { hoursPerTick, tickRandom } from './ticks';
 // (`TickOut.fightCommands`, Úloha A2): `engaged` při otevření, `army-losses` a `released` na
 // konci (i když výprava útočníka skončí uprostřed boje – `abandonFights`). Mutuje stav taktu (kopii,
 // kterou `journeyTick` zahodí, chybí-li data); náhoda jen ze seedu výpravy, taktu a id boje.
+// Ves reaguje (Úloha A5, Rozhodnutí plánu 13): hráč napadené skupiny dostane při otevření boje
+// upozornění `party-attacked`. Stráž (groups.md, bod 20 – Martin 6. 12. 2026: „Mezi stráží
+// a vojskem držícím místo není žádný rozdíl - jen v počtu“): hlídka za války sama zaútočí na
+// nepřítele blíž než `WAR.holdPlaceM` (`guard`) a po útoku se vrátí na své místo (`guardAt`).
 
 /**
- * Takt útoků a bojů výpravy (`journeyTick` po příkazech a čekání, před pohybem): napřed skupiny
- * s útokem mimo boj (přiblížení, otevření boje, přidání do boje s týmž cílem), pak takt každého
- * boje. Vrátí, zda někdo z útočníků padl či byl raněn (`afterLosses`).
+ * Takt útoků a bojů výpravy (`journeyTick` po příkazech a čekání, před pohybem): napřed Stráž za
+ * války (`guard` – nepřítel blízko dostane útok), pak skupiny s útokem mimo boj (přiblížení,
+ * otevření boje, přidání do boje s týmž cílem), nakonec takt každého boje. Vrátí, zda někdo
+ * z útočníků padl či byl raněn (`afterLosses`).
  */
 export function fightTick(s: JourneyState, tick: number, ctx: TickContext, out: TickOut): boolean {
+  for (const p of s.parties) {
+    if (p.patrol !== undefined && p.phase === 'out' && p.attack === undefined && !p.engaged) {
+      guard(s, p, ctx);
+    }
+  }
   for (const p of [...s.parties]) {
     if (p.attack !== undefined && !inBattle(s, p)) approach(s, p, tick, ctx, out);
   }
@@ -83,6 +94,45 @@ type Spot = { pos: Pos; members: number[] };
 
 function spotsOf(presence: PartyPresence | undefined, cell: GridCell): Spot[] {
   return (presence?.groups ?? []).filter((g) => sameCell(g.cell, cell) && g.members.length > 0);
+}
+
+/**
+ * Stráž za války (groups.md, bod 20): skupina rodu ve válce (`enemyHouses`), jejíž hlouček je blíž
+ * než `WAR.holdPlaceM` od některého hloučku Stráže na téže mapě a není v boji s jinou výpravou,
+ * dostane útok – nejbližší (při shodě první z fakt). Místo Stráže (`guardAt`) je místo jejího
+ * prvního hloučku – po útoku se tam vrátí (`endAttack`). V míru nic; mapy se čtou jen za války.
+ */
+function guard(s: JourneyState, p: JourneyParty, ctx: TickContext): void {
+  const enemies = ctx.world.enemyHouses;
+  if (enemies === undefined || enemies.size === 0) return;
+  const own = mannedGroups(s, p);
+  const first = own[0];
+  if (first === undefined) return;
+  // Stráž na cestě na své místo (po útoku, nebo hlídání zadané za chůze) – místem je cíl cesty
+  const post = first.goal ?? first;
+  const reach = WAR.holdPlaceM * WAR.holdPlaceM;
+  const cells = new Map(own.map((g) => [cellKey(g.cell), g.cell]));
+  let best: PartyPresence | null = null;
+  let bestD = Infinity;
+  for (const cell of cells.values()) {
+    const here = own.filter((g) => sameCell(g.cell, cell));
+    for (const x of presencesOn(cell, ctx)) {
+      if (x.journeyId === s.id || !enemies.has(x.houseId) || fightsOther(s, x)) continue;
+      for (const spot of spotsOf(x, cell)) {
+        for (const g of here) {
+          const d = dist2(g.pos, spot.pos);
+          if (d <= reach && d < bestD) {
+            best = x;
+            bestD = d;
+          }
+        }
+      }
+    }
+  }
+  if (best === null) return;
+  const { journeyId, partyId, playerId, houseId, villageId } = best;
+  p.attack = { kind: 'party', journeyId, partyId, playerId, houseId, villageId };
+  p.guardAt = { cell: { ...post.cell }, pos: { ...post.pos } };
 }
 
 /** Je skupina `x` v boji jiné výpravy než `s` (`engagedBy`)? */
@@ -146,10 +196,18 @@ function approach(
   }
 }
 
-/** Útok skončí bez boje (cíl odešel, nemá lidi, nikdo nemůže bojovat) – skupina stojí a čeká. */
+/**
+ * Útok skončí (cíl odešel, nemá lidi, nikdo nemůže bojovat, boj vyhraný bez dalšího cíle) – skupina
+ * stojí a čeká. Stráž, která útočila sama (`guardAt`) a hlídá dál, jde zpátky na své místo.
+ */
 function endAttack(s: JourneyState, p: JourneyParty, out: TickOut): void {
+  const post = p.patrol !== undefined ? p.guardAt : undefined;
   delete p.attack;
+  delete p.guardAt;
   stopRest(s, p, out);
+  if (post === undefined) return;
+  for (const g of s.groups) if (g.party === p.id) sendGroup(g, post);
+  p.arrivedTick = null;
 }
 
 /**
@@ -235,6 +293,13 @@ function openFight(
       journeyId: t.journeyId,
       tick,
       body: { kind: 'engaged', party: t.partyId, by: { journeyId: s.id, fightId: fight.id } },
+    });
+    // ves reaguje (Rozhodnutí plánu 13): hráč napadené skupiny se to dozví – jméno rodu doplní worker
+    out.notices.push({
+      playerId: t.playerId,
+      kind: 'party-attacked',
+      payload: { villageId: t.villageId, houseId: s.houseId },
+      gameDay: s.day,
     });
   }
   stopRest(s, p, out);
@@ -431,7 +496,8 @@ function endFight(s: JourneyState, fight: JourneyFight, ctx: TickContext, out: T
       turnHome(s, p);
       continue;
     }
-    const next = nextTarget(s, p, fight, ctx);
+    // Stráž, která útočila sama, další cíl nehledá – vrátí se na místo (`endAttack`)
+    const next = p.guardAt !== undefined ? null : nextTarget(s, p, fight, ctx);
     if (next) p.attack = next;
     else endAttack(s, p, out);
   }

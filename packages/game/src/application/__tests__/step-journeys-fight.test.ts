@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kin, village } from '../../domain/village/__tests__/kin-fixtures';
+import { dwelling, kin, village } from '../../domain/village/__tests__/kin-fixtures';
 import type { VillageState } from '../../domain/village/types';
 import {
   msOfTick,
@@ -42,11 +42,26 @@ interface Setup {
   deps: StepJourneysDeps;
   journeys: InMemoryJourneys;
   wars: InMemoryWars;
+  notices: InMemoryNotices;
+  houses: InMemoryHouses;
+  villages: InMemoryVillages;
   target: FightTarget;
+  /** Rody hráčů `pa` a `pb`. */
+  a: string;
+  b: string;
 }
 
-/** Lhota (rod hráče `pa`, lidé 1–3 u x = 5) a Brod (rod `pb`, lidé 11 a 12 u x = 85) na jedné mapě. */
-async function setup(): Promise<Setup> {
+/** Stráž – hlídání s blokováním cesty dovnitř (patrols.md – Pravidla 2). */
+const GUARD = {
+  inward: { blocked: true, feeCoins: 0, ownPass: true },
+  outward: { blocked: false, feeCoins: 0, ownPass: true },
+};
+
+/**
+ * Lhota (rod hráče `pa`, lidé 1–3 u x = 5) a Brod (rod `pb`, lidé 11 a 12 u x = `targetX`, výchozí
+ * 85) na jedné mapě; `guard` – výprava j1 hlídá (Stráž) a neútočí rozkazem.
+ */
+async function setup(opts: { targetX?: number; guard?: boolean } = {}): Promise<Setup> {
   const houses = new InMemoryHouses();
   const old = new Date(msOfTick(LAUNCH, world) - 60 * DAY_MS);
   const a = await houses.create({ playerId: 'pa', kind: 'player', createdAt: old });
@@ -68,22 +83,22 @@ async function setup(): Promise<Setup> {
   const start = msOfTick(LAUNCH, world);
   for (const [id, playerId, houseId, villageId, x, ids] of [
     ['j1', 'pa', a.id, 'lhota', 5, [1, 2, 3]],
-    ['j2', 'pb', b.id, 'brod', 85, [11, 12]],
+    ['j2', 'pb', b.id, 'brod', opts.targetX ?? 85, [11, 12]],
   ] as const) {
-    await journeys.create(
-      newJourney(
-        {
-          id,
-          seed: id === 'j1' ? 42 : 7,
-          playerId,
-          houseId,
-          home: { villageId, name: villageId, cell: CELL, pos: { x, z: 5 } },
-          recruits: ids.map((p) => recruit(villageId, p)),
-          startMs: start,
-        },
-        world,
-      ),
+    const state = newJourney(
+      {
+        id,
+        seed: id === 'j1' ? 42 : 7,
+        playerId,
+        houseId,
+        home: { villageId, name: villageId, cell: CELL, pos: { x, z: 5 } },
+        recruits: ids.map((p) => recruit(villageId, p)),
+        startMs: start,
+      },
+      world,
     );
+    if (id === 'j1' && opts.guard) state.parties[0]!.patrol = GUARD;
+    await journeys.create(state);
   }
   const wars = new InMemoryWars();
   const notices = new InMemoryNotices();
@@ -100,6 +115,7 @@ async function setup(): Promise<Setup> {
     patrols: new InMemoryPatrols(),
     world,
     wars,
+    houses,
     fightDelivery: {
       journeys,
       war: {
@@ -120,12 +136,14 @@ async function setup(): Promise<Setup> {
     houseId: b.id,
     villageId: 'brod',
   };
-  await journeys.addIntent('j1', {
-    tick: LAUNCH + 2,
-    byPlayer: 'pa',
-    body: { kind: 'attack', target },
-  });
-  return { deps, journeys, wars, target };
+  if (!opts.guard) {
+    await journeys.addIntent('j1', {
+      tick: LAUNCH + 2,
+      byPlayer: 'pa',
+      body: { kind: 'attack', target },
+    });
+  }
+  return { deps, journeys, wars, notices, houses, villages, target, a: a.id, b: b.id };
 }
 
 /** Kola smyčky po `every` taktech; výsledky kol. */
@@ -194,5 +212,72 @@ describe('stepJourneys – útok a boj skupin', () => {
     expect(toTarget(s).filter((k) => k === 'engaged')).toHaveLength(1);
     const running = await s.wars.listActive();
     expect(running).toHaveLength(1);
+  });
+});
+
+const declared = async (s: Setup): Promise<void> => {
+  await s.wars.start({
+    houses: [s.a, s.b],
+    startedAt: new Date(msOfTick(LAUNCH, world)),
+    startedDay: SUMMER,
+    how: 'declared',
+  });
+};
+
+describe('stepJourneys – ves reaguje a Stráž za války (Úloha A5)', () => {
+  it('napadení – hráč cíle dostane party-attacked se jménem hlavy rodu útočníka jednou', async () => {
+    const s = await setup();
+    await s.houses.setLord(s.a, { villageId: 'lhota', personId: 1 });
+    s.villages.records.get('lhota')!.state.people[0]!.name = 'Ctibor';
+    await rounds(s.deps, LAUNCH + 1, LAUNCH + 60);
+    const attacked = s.notices.notices.filter((n) => n.kind === 'party-attacked');
+    expect(attacked).toMatchObject([
+      { playerId: 'pb', payload: { villageId: 'brod', houseId: s.a, name: 'Ctibor' } },
+    ]);
+  });
+
+  it('Stráž za války – worker čte války i pro výpravu s hlídkou; nepřítel ve 25 m napaden', async () => {
+    const s = await setup({ targetX: 30, guard: true });
+    await declared(s);
+    await rounds(s.deps, LAUNCH + 1, LAUNCH + 12);
+    const guarded = await stored(s, 'j1');
+    expect(guarded.fights).toHaveLength(1);
+    expect(guarded.parties[0]!.patrol).toEqual(GUARD);
+    expect(toTarget(s)).toEqual(['engaged']);
+    // v míru Stráž stojí
+    const peace = await setup({ targetX: 30, guard: true });
+    await rounds(peace.deps, LAUNCH + 1, LAUNCH + 12);
+    expect((await stored(peace, 'j1')).fights).toBeUndefined();
+    expect(toTarget(peace)).toEqual([]);
+  });
+
+  it('za války skupina u cizí vsi – majitel dostane foreign-army jednou (vlastník z portu varování)', async () => {
+    const s = await setup({ guard: true });
+    // Lhota leží na sousední mapě, hlouček j1 stojí na mapě Brodu 55 m od jeho domu
+    const j1 = await stored(s, 'j1');
+    j1.home = { ...j1.home, cell: { x: 1, y: 0 } };
+    j1.groups[0]!.cell = { ...CELL };
+    delete j1.parties[0]!.patrol;
+    s.journeys.rows.get('j1')!.state = JSON.stringify(j1);
+    s.villages.records.get('brod')!.state = village(
+      [11, 12].map(man),
+      [{ ...dwelling(1), position: { x: 60, z: 5, rotation: 0 } }],
+      { lastDay: SUMMER + 30 },
+    );
+    s.deps.cells.mapOf = (cell) =>
+      Promise.resolve(cell.x === 0 ? { ...MEADOW, villageIds: ['brod'] } : MEADOW);
+    s.deps.alarmOwners = {
+      ownerOf: (id) =>
+        Promise.resolve(id === 'brod' ? { playerId: 'pb', npc: false, houseId: s.b } : null),
+      refugeHostsOf: () => Promise.resolve([]),
+      domainOf: () => Promise.resolve([]),
+    };
+    await rounds(s.deps, LAUNCH + 1, LAUNCH + 12);
+    expect(s.notices.notices.filter((n) => n.kind === 'foreign-army')).toEqual([]);
+    await declared(s);
+    await rounds(s.deps, LAUNCH + 13, LAUNCH + 40);
+    expect(s.notices.notices.filter((n) => n.kind === 'foreign-army')).toMatchObject([
+      { playerId: 'pb', payload: { villageId: 'brod', name: 'brod' } },
+    ]);
   });
 });

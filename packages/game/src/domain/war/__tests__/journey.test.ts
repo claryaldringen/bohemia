@@ -6,6 +6,7 @@ import type { Fortification } from '../../village/fortification/types';
 import { sameCell, type GridCell } from '../../village/people/world-grid';
 import type { TileCell, VillageState } from '../../village/types';
 import { dwelling, kin, village } from '../../village/__tests__/kin-fixtures';
+import type { AlarmOwner } from '../alarm-types';
 import type { CampaignMap, CampaignWorld } from '../campaign-types';
 import { groupSetOut, journeyFinished, newJourney, stepJourney, type NewJourney } from '../journey';
 import type {
@@ -746,6 +747,48 @@ describe('objevování za jízdy (Úloha 6)', () => {
     expect(east?.parts).toEqual([]);
     expect(east?.trail.length).toBeGreaterThan(10);
     expect(east && 'villageId' in east).toBe(false);
+  });
+});
+
+describe('cizí vojsko u vsi (groups.md – bod 9, Rozhodnutí plánu 13)', () => {
+  const OWNER: AlarmOwner = { playerId: 'p9', npc: false, houseId: 'h9' };
+  /** Kněžice patří rodu h9 hráče p9; rody ve válce s rodem výpravy `enemies`. */
+  function atWar(enemies: string[], owner: AlarmOwner | null = OWNER): CampaignWorld {
+    return {
+      ...passingWorld(),
+      enemyHouses: new Set(enemies),
+      alarmOf: (id) => (id === 'knezice' ? owner : null),
+      villageNameOf: (id) => (id === 'knezice' ? 'Kněžice' : null),
+    };
+  }
+  const armies = (step: JourneyStep): JourneyStep['notices'] =>
+    step.notices.filter((n) => n.kind === 'foreign-army');
+
+  it('za války skupina v dohledu vsi – majitel dostane foreign-army jednou za výpravu a ves', () => {
+    const step = stepJourney(journey(), TRIP_END, TRIP, atWar(['h9']));
+    expect(armies(step)).toMatchObject([
+      { playerId: 'p9', payload: { villageId: 'knezice', name: 'Kněžice' } },
+    ]);
+    expect(step.state.sighted).toEqual(['knezice']);
+    // po kouscích přes kontrolní bod – zase jednou
+    const chunks = inChunks(journey(), TRIP_END, 37, TRIP, atWar(['h9']));
+    expect(armies(chunks)).toHaveLength(1);
+    expect(chunks.state.sighted).toEqual(['knezice']);
+  });
+
+  it('v míru, s vlastním rodem ani s vsí bez rodu nic', () => {
+    expect(armies(stepJourney(journey(), TRIP_END, TRIP, atWar([])))).toEqual([]);
+    expect(armies(stepJourney(journey(), TRIP_END, TRIP, atWar(['h3'])))).toEqual([]);
+    const noHouse = atWar(['h9'], { ...OWNER, houseId: null });
+    expect(armies(stepJourney(journey(), TRIP_END, TRIP, noHouse))).toEqual([]);
+    expect(stepJourney(journey(), TRIP_END, TRIP, atWar([])).state.sighted).toBeUndefined();
+  });
+
+  it('svět vlastníka vsi ještě nenačetl – takt čeká na ves', () => {
+    const w = atWar(['h9']);
+    const step = stepJourney(journey(), TRIP_END, TRIP, { ...w, alarmOf: () => null });
+    expect(step.waiting).toEqual({ cells: [], villageIds: ['knezice'] });
+    expect(armies(step)).toEqual([]);
   });
 });
 

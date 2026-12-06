@@ -160,6 +160,20 @@ Doplnění při Úloze A3 (6. 12. 2026, návrh Clauda – Martin pryč, „Dodě
   válce jednou za kolo; záměry z boje dostane napadená výprava v tom pořadí, ve kterém je boj vydal
   (napadení vždy dřív než propuštění).
 
+Doplnění při Úloze A5 (6. 12. 2026, návrh Clauda – Martin pryč, „Dodělej vše, na co máš podklady“):
+
+- **Napadení** (bod 9) – hráč napadené skupiny dostane při otevření boje upozornění „Bořivoj napadl
+  naše lidi!“ se jménem hlavy rodu útočníka (jako „Bořivoj opověděl válku.“), jednou za boj;
+  přidá-li se do běžícího boje další skupina útočníka, nic dalšího nepřijde.
+- **Cizí vojsko u vsi** (bod 9) – za války ves, jejíž oči (domy, pole, milíře… – tytéž jako při
+  varování před tažením) uvidí skupinu nepřítele na své mapě, pošle majiteli „Cizí vojsko u vsi …!“
+  – každá ves jednou za výpravu. V míru se návštěva neohlašuje. Posel a útěk vsi přijdou s útokem
+  skupiny na ves (fáze B).
+- **Stráž za války** (bod 20) – Stráž sama zaútočí na skupinu rodu ve válce, která se k některému
+  jejímu hloučku přiblíží na 30 m (nejbližší; skupinu v boji s jinou výpravou nechá). Po boji
+  nepronásleduje další skupiny v dohledu – vrátí se na své místo a hlídá dál; zlomená Stráž jde
+  domů a hlídání končí. Nový rozkaz hráče útok i návrat zruší jako u každé skupiny.
+
 ## Body k rozhodnutí
 
 | #   | Bod                    | Návrh Clauda                                                                                                                                                                                    | Dnes v rozporu                                                              |

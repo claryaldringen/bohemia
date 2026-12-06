@@ -1,0 +1,134 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import path from 'node:path';
+import { test, expect, type Page } from '@playwright/test';
+import { E2E_ENV } from '../playwright.config';
+import { useUniqueClientIp } from './helpers';
+import { journeyScene, placeJourney, screenOf, sendLord, villageWithMen } from './journey-helpers';
+import { pollVillage, query } from './village-helpers';
+
+// Útok skupiny výpravy a ves reaguje (groups.md – body 8, 9; plán 2026-12-06-groups – Úloha A5),
+// hra s workerem: skupina rodu B stojí u vsi A; A vybere vojvodu, tlačítko Útok a klik na jezdce B
+// – přepadení bez války. Boj je ve scéně A, válka začne prvním bojem (počet válek 1), hráč B dostane
+// upozornění „Bořivoj napadl naše lidi!“ a ves A za války skupinu B spatří – „Cizí vojsko u vsi …!“.
+
+const WORKER_DIR = path.join(import.meta.dirname, '../../worker');
+let worker: ChildProcess | null = null;
+let output = '';
+let exited: Promise<number | null> = Promise.resolve(null);
+
+test.describe.configure({ mode: 'serial', timeout: 600_000 });
+
+test.beforeAll(async () => {
+  await query('TRUNCATE "user" CASCADE', []);
+  const child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
+    cwd: WORKER_DIR,
+    env: { ...process.env, ...E2E_ENV, WORKER_IDLE_MS: '300', WORKER_LOG: 'info' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  worker = child;
+  exited = new Promise((resolve) => child.once('exit', (code) => resolve(code)));
+  child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
+  child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()));
+  await expect.poll(() => output, { timeout: 30_000 }).toContain('start –');
+});
+
+test.afterAll(async () => {
+  if (!worker) return;
+  worker.kill('SIGTERM');
+  const code = await Promise.race([
+    exited,
+    new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 30_000)),
+  ]);
+  if (code === 'timeout') worker.kill('SIGKILL');
+  expect(code, output).toBe(0);
+});
+
+/** Upozornění s textem `text` v řádcích upozornění (dotaz na ves je vyzvedne). */
+async function notice(page: Page, text: string | RegExp): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await pollVillage(page);
+        return page.getByTestId('village-notice').filter({ hasText: text }).count();
+      },
+      { timeout: 120_000, intervals: [2000] },
+    )
+    .toBeGreaterThan(0);
+}
+
+test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení a cizí vojsko u vsi', async ({
+  browser,
+}) => {
+  const ctxs = await Promise.all([browser.newContext(), browser.newContext()]);
+  for (const ctx of ctxs) await useUniqueClientIp(ctx);
+  const [a, b] = (await Promise.all(ctxs.map((ctx) => ctx.newPage()))) as [Page, Page];
+  for (const page of [a, b]) await page.route('**/models/**', (route) => route.abort());
+  const [A, B] = await Promise.all([
+    villageWithMen(a, 'utoka', 'Bořivoj'),
+    villageWithMen(b, 'utokb', 'Vratislav'),
+  ]);
+  // ochrana nového rodu B skončila (war.md – Ochrana nového hráče) – jinak by Útok odmítla
+  await query(
+    `UPDATE house SET created_at = now() - interval '60 days', placed_at = now() - interval '60 days'
+     WHERE ended_at IS NULL AND player_id = (SELECT owner_id FROM settlement WHERE id = $1)`,
+    [B.seat.settlementId],
+  );
+
+  // výprava B (vojvoda) stojí u vsi A – A ji vidí
+  await sendLord(b, B, { x: B.dwelling.x + 45, z: B.dwelling.z });
+  const [cellA] = await query<{ x: number; y: number }>(
+    'SELECT grid_x AS x, grid_y AS y FROM settlement WHERE id = $1',
+    [A.seat.settlementId],
+  );
+  const near = { x: A.dwelling.x + 20, z: A.dwelling.z - 25 };
+  await expect
+    .poll(
+      async () => {
+        await placeJourney(B.seat.settlementId, cellA!, near);
+        return (await journeyScene(a)).riders.some((r) => !r.own);
+      },
+      { timeout: 120_000, intervals: [2000] },
+    )
+    .toBe(true);
+
+  // A pošle vojvodu kousek od vsi; vybraný vojvoda – tlačítko Útok a klik na jezdce B
+  await sendLord(a, A, { x: A.dwelling.x - 15, z: A.dwelling.z - 25 });
+  await a.evaluate(([x, z]) => window.__bohemiaE2E!.moveCameraTo!(x!, z!), [near.x, near.z]);
+  const attack = a.getByTestId('expedition-attack');
+  await expect(attack).toBeEnabled({ timeout: 60_000 });
+  await expect
+    .poll(
+      async () => {
+        await pollVillage(a);
+        const wars = Number(await a.getByTestId('war-count').getAttribute('data-wars'));
+        if (wars > 0) return wars;
+        const rider = (await journeyScene(a)).riders.find((r) => !r.own);
+        if (!rider) return 0;
+        await attack.click();
+        const at = await screenOf(a, rider.x, rider.z);
+        await a.mouse.click(at.x, at.y - 10);
+        return 0;
+      },
+      { timeout: 180_000, intervals: [3000] },
+    )
+    .toBe(1);
+
+  // boj skupin ve scéně A (muži boje – instance meshů `army-*`)
+  await expect
+    .poll(
+      () =>
+        a.evaluate(() =>
+          window.__bohemiaE2E!.armyStats!()
+            .filter((m) => m.name.startsWith('army-man'))
+            .reduce((n, m) => n + m.count, 0),
+        ),
+      { timeout: 120_000 },
+    )
+    .toBeGreaterThan(0);
+
+  // hráč napadené skupiny se to dozví; ves A za války skupinu B spatří
+  await notice(b, 'Bořivoj napadl naše lidi!');
+  await notice(a, /Cizí vojsko u vsi/);
+
+  await Promise.all(ctxs.map((ctx) => ctx.close()));
+});

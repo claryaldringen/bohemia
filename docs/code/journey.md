@@ -1515,3 +1515,31 @@ attackerHouseId, nowMs)` (`FightDeliveryDeps` – `journeys`, `war`), sdílené 
 - **Testy A4** – `application/__tests__/expedition-view.test.ts` (fights, attack, engaged),
   `journey-view.test.ts` (`expeditionVisitorsOnCell` – dohled, `atWar`, `fight`); web
   `lib/__tests__/journey-scene.test.ts` (`atWar`, lidé v boji se nekreslí, `sceneFightOf`).
+- **Ves reaguje** (Úloha A5 – groups.md, bod 9, Rozhodnutí plánu 13) – `openFight` při novém boji
+  pošle hráči cíle `party-attacked` (`CampaignNoticeKind`; payload `{ villageId, houseId }` – ves
+  cíle a rod útočníka); worker před uložením bodu doplní `name` – hlavu rodu útočníka
+  (`namedNotices` v `step-journeys.ts`, `houseName`; `StepJourneysDeps.houses`), web „Bořivoj napadl
+  naše lidi!“ (`player-notices.ts`, panel války). Za války `discover` (`journey.ts`) u vsi na cizí
+  mapě (`landscapeOf(cell).villageIds[0]`, stav už načtený) volá `sightedBy`: rod vsi
+  z `CampaignWorld.alarmOf` (null – `MissingData` s vsí; bez portu nic), je-li v `enemyHouses`
+  a některé oko vsi (`villageLookouts`, `ctx.lookouts`) vidí hlouček na mapě (`inSight`) –
+  `foreign-army` `{ villageId, name? }` majiteli (tvar jako z tažení), jednou za výpravu a ves
+  (`JourneyState.sighted`). Worker dá výpravě port varování (`StepJourneysDeps.alarmOwners` –
+  `createAlarmOwners`) a rody ve válce čte i výpravě s hloučkem mimo domovskou mapu nebo s hlídkou
+  (`needsWars`); výprava, která stojí doma, války nečte.
+- **Stráž za války** (Úloha A5 – groups.md, bod 20) – `fightTick` napřed `guard` pro skupinu
+  s `patrol` venku bez útoku a bez `engaged`: s `enemyHouses` hledá na mapách jejích hloučků
+  (`partiesOn`) skupinu rodu ve válce, která není v boji jiné výpravy, s hloučkem do
+  `WAR.holdPlaceM` od některého hloučku Stráže – nejbližší dostane `attack` a skupina
+  `JourneyParty.guardAt` (místo prvního hloučku, jde-li – cíl jeho cesty). Útok pak běží jako každý
+  (`approach`, `openFight`); po boji Stráž další cíl nehledá (`nextTarget` jen bez `guardAt`)
+  a `endAttack` ji s `patrol` pošle zpět na `guardAt` (`sendGroup`, čekání `arrivedTick` null);
+  zlomená jde domů (`turnHome` smaže `patrol` i `guardAt`). `guardAt` mažou všechna místa, která
+  mažou `attack` (`orderParty`, `turnHome`, `engage`, útok rozkazem, `strike`).
+- **Testy A5** – `war/__tests__/journey-fight.test.ts` (`party-attacked` jednou i s přidanou
+  skupinou; Stráž – 25 m útok, 40 m, mír, bez Stráže, cíl v jiném boji, návrat na místo, zlomená
+  domů), `journey.test.ts` (cizí vojsko u vsi – jednou i po kouscích, mír, jiný rod, ves bez rodu,
+  vlastník nenačtený), `application/__tests__/step-journeys-fight.test.ts` (jméno rodu
+  v `party-attacked`, Stráž čte války ve workeru, `foreign-army` přes port varování); web
+  `player-notices.test.ts`; e2e `group-attack.spec.ts` (projekt worker – tlačítko Útok na skupinu
+  jiného rodu u vsi: boj ve scéně, válka, „… napadl naše lidi!“ a „Cizí vojsko u vsi …!“).

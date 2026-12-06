@@ -16,11 +16,19 @@ import {
   type JourneyPatrolSpot,
   type JourneyState,
   villageClosure,
+  type CampaignNotice,
 } from '../domain/war';
-import { journeyCells, type CampaignLock, type JourneyCells } from './campaigns';
+import {
+  journeyCells,
+  type AlarmOwnerPort,
+  type CampaignLock,
+  type JourneyCells,
+} from './campaigns';
 import { deliverFightOutbox, type FightDeliveryDeps } from './fight-delivery';
+import type { HouseRepository } from './houses';
 import type { JourneyRepository } from './journeys';
 import type { KnowledgeRepository } from './knowledge';
+import { houseName } from './negotiation-chronicle';
 import type { NoticeRepository } from './notices';
 import { partiesOnCell } from './party-presence';
 import type { PatrolRepository } from './patrols';
@@ -52,7 +60,11 @@ import type { WarRepository } from './wars';
 // místní mřížky rodu (`localGrid` – lov odříznutého nováčka; hunting.md – Lov odříznutého nováčka)
 // čte jen mapu domovské vsi (`journeyCells`), cizí skupiny ani válku nevidí a znalost rodu se z ní
 // nezapisuje – její políčko není políčkem světa. Hloučky ve světě platí hlídkám na cestě (`patrolStep`) – svět dopočtu
-// jim dá hlídky map z registru (`patrolsOn` – Úloha 11). Po každém uložení bodu kolo srovná registr
+// jim dá hlídky map z registru (`patrolsOn` – Úloha 11). Ves reaguje a Stráž za války (plán
+// 2026-12-06-groups – Úloha A5): rody ve válce čte kolo i výpravě s hlouček mimo domovskou mapu (vsi
+// rodů ve válce, které ji spatří, se ozvou – `foreign-army`, rod vsi z portu varování `alarmOwners`)
+// a výpravě s hlídkou (Stráž sama zaútočí); upozornění `party-attacked` dostane jméno hlavy rodu
+// útočníka (`houses`) před uložením bodu. Po každém uložení bodu kolo srovná registr
 // hlídek (`syncJourney` – plán 2026-12-05-patrols, Úloha 2): hlídka, která se pohnula nebo skončila,
 // z registru hned zmizí. Změní-li se tím úplné uzavření domovské vsi hlídkami, kolo to zapíše do
 // její schránky (`patrol-closure` – Úloha 6, patrols.md – Rozhodnutí plánu 10).
@@ -86,6 +98,16 @@ export interface StepJourneysDeps {
    * ze schránky zahodí.
    */
   fightDelivery?: FightDeliveryDeps;
+  /**
+   * Rod vsi na mapě skupiny (`CampaignWorld.alarmOf` – `foreign-army` za války; groups.md, bod 9).
+   * Bez něj se vsi neozývají.
+   */
+  alarmOwners?: AlarmOwnerPort;
+  /**
+   * Rody – jméno hlavy rodu útočníka v upozornění `party-attacked` (`byId`); bez něj upozornění bez
+   * jména. Schránka výjezdu (`deliverOutbox` bez vůdce) `activeOf` nečte – tvar sdílí s tažením.
+   */
+  houses?: Pick<HouseRepository, 'byId' | 'activeOf'>;
   /**
    * Paměť workeru napříč koly – vlastní instance (`newCampaignMemory<JourneyState>()`), ne paměť
    * tažení: konec kola zapomene, co mezi aktivními výjezdy není. Jen zrychlení – výsledek je tentýž.
@@ -156,14 +178,20 @@ async function stepOne(
   else {
     loading.parties = (cell) => partiesOnCell(deps, cell, journeyId);
     // starší bod (bez skupin) převede `upgradeJourney` – stav z paměti workeru je už nový
-    if (mayFight(upgradeJourney(start), intents))
+    if (needsWars(upgradeJourney(start), intents))
       loading.enemyHouses = await enemiesOf(deps, from.houseId);
   }
-  const step = await computeWithLoads(loading, start, (state, world) => {
-    const next = stepJourney(state, toTick, intents, world);
-    last.patrols = next.patrols;
-    return next;
-  });
+  // `toTick` – vlastníci vsí (`alarmOf`, cizí vojsko u vsi) se berou z paměti workeru
+  const step = await computeWithLoads(
+    loading,
+    start,
+    (state, world) => {
+      const next = stepJourney(state, toTick, intents, world);
+      last.patrols = next.patrols;
+      return next;
+    },
+    { toTick },
+  );
   if (step.state.tick === from.tick) return 'waiting';
 
   const gists = local ? new Map() : await gistsOfKnown(deps, step.knowledge ?? []);
@@ -177,15 +205,16 @@ async function stepOne(
       }));
   const journeyCommands = step.journeyCommands ?? [];
   const attacks = step.attacks ?? [];
+  const notices = await namedNotices(deps, step.notices);
   const outbox: CampaignOutbox | null =
     step.villageEvents.length > 0 ||
-    step.notices.length > 0 ||
+    notices.length > 0 ||
     knowledge.length > 0 ||
     journeyCommands.length > 0 ||
     attacks.length > 0
       ? {
           villageEvents: step.villageEvents,
-          notices: step.notices,
+          notices,
           ...(knowledge.length > 0 ? { knowledge } : {}),
           ...(journeyCommands.length > 0 ? { journeyCommands } : {}),
           ...(attacks.length > 0 ? { attacks } : {}),
@@ -242,12 +271,42 @@ async function deliverAll(
 }
 
 /**
- * Může kolo dojít ke konci boje (další cíl – `enemyHouses`)? Jen výprava s bojem nebo útokem, nebo
- * se záměrem Útok v kole – jinak se války nečtou (kolo každou sekundu u každé výpravy).
+ * Potřebuje kolo rody ve válce (`enemyHouses`)? Výprava s bojem nebo útokem, nebo se záměrem Útok
+ * v kole (další cíl po vyhraném boji), s hlídkou (Stráž za války útočí sama – groups.md, bod 20),
+ * nebo s hloučkem mimo domovskou mapu (ves rodu ve válce ji může spatřit – bod 9). Výprava, která
+ * stojí doma, války nečte (kolo každou sekundu u každé výpravy).
  */
-function mayFight(s: JourneyState, intents: readonly JourneyIntent[]): boolean {
-  if ((s.fights?.length ?? 0) > 0 || s.parties.some((p) => p.attack !== undefined)) return true;
+function needsWars(s: JourneyState, intents: readonly JourneyIntent[]): boolean {
+  if ((s.fights?.length ?? 0) > 0) return true;
+  if (s.parties.some((p) => p.attack !== undefined || p.patrol !== undefined)) return true;
+  if (s.groups.some((g) => g.cell.x !== s.home.cell.x || g.cell.y !== s.home.cell.y)) return true;
   return intents.some((i) => commandOf(i.body).kind === 'attack');
+}
+
+/**
+ * Upozornění `party-attacked` dostanou jméno hlavy rodu útočníka (`houseName` – jako opověď války);
+ * rod se čte jednou za kolo. Bez `houses`, bez rodu nebo už se jménem beze změny.
+ */
+async function namedNotices(
+  deps: Pick<StepJourneysDeps, 'houses' | 'villages'>,
+  notices: readonly CampaignNotice[],
+): Promise<CampaignNotice[]> {
+  const names = new Map<string, string | null>();
+  const out: CampaignNotice[] = [];
+  for (const n of notices) {
+    const houseId = n.payload.houseId;
+    if (n.kind !== 'party-attacked' || typeof houseId !== 'string' || !deps.houses) {
+      out.push(n);
+      continue;
+    }
+    if (!names.has(houseId)) {
+      const house = await deps.houses.byId(houseId);
+      names.set(houseId, house ? await houseName(deps, house) : null);
+    }
+    const name = names.get(houseId) ?? null;
+    out.push(name === null ? n : { ...n, payload: { ...n.payload, name } });
+  }
+  return out;
 }
 
 /** Rody ve válce s rodem `houseId` v okamžiku kola (bez portu válek žádné). */

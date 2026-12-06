@@ -16,6 +16,7 @@ import type {
   PartyPresence,
 } from '../journey-types';
 import { MarchGridMemo, type Pos } from '../march-grid';
+import { OPEN_DIRECTION, type PatrolSettings } from '../patrol-types';
 import { JOURNEY } from '../rules-war';
 import { lineManStrength, villagerStrength } from '../strength';
 import { dayOfTick, hoursPerTick, msOfTick } from '../ticks';
@@ -644,5 +645,101 @@ describe('Obránce v boji skupin', () => {
       ['j2', last + 1, 'released'],
     ]);
     expect(step.journeyCommands?.[0]?.body).toMatchObject({ turnHome: false });
+  });
+});
+
+describe('Ves reaguje na útok skupiny (groups.md – bod 9, Rozhodnutí plánu 13)', () => {
+  it('otevření boje – hráč cíle dostane party-attacked jednou; přidání do boje nic', () => {
+    const w = worldOf([presence('j2', 7, 'h2', 'brod', NEAR, [11, 12])]);
+    const intents: JourneyIntent[] = [
+      attack(LAUNCH + 1, 1, T),
+      command(LAUNCH + 2, 2, { kind: 'order', order: { kind: 'go', pos: HOME.pos }, people: [3] }),
+      attack(LAUNCH + 3, 3, T, [3]),
+    ];
+    const step = stepJourney(journey(), LAUNCH + 12, intents, w);
+    expect(step.state.fights?.[0]?.parties).toHaveLength(2);
+    const attacked = step.notices.filter((n) => n.kind === 'party-attacked');
+    expect(attacked).toMatchObject([
+      { playerId: 'p2', payload: { villageId: 'brod', houseId: 'h1' }, gameDay: step.state.day },
+    ]);
+  });
+});
+
+/** Stráž – hlídání s blokováním cesty dovnitř (patrols.md – Pravidla 2). */
+const GUARD: PatrolSettings = {
+  inward: { blocked: true, feeCoins: 0, ownPass: true },
+  outward: OPEN_DIRECTION,
+};
+
+describe('Stráž za války (groups.md, bod 20)', () => {
+  const at = (dx: number): Pos => ({ x: HOME.pos.x + dx, z: HOME.pos.z });
+  const guard = command(LAUNCH + 1, 1, { kind: 'patrol', settings: GUARD });
+  const enemy = (dx: number, vs = villages()): CampaignWorld =>
+    worldOf([presence('j2', 7, 'h2', 'brod', at(dx), [11, 12])], vs, new Set(['h2']));
+
+  it('nepřítel blíž než 30 m – Stráž sama zaútočí; ve 40 m, v míru ani bez Stráže ne', () => {
+    const near = stepJourney(journey(), LAUNCH + 1, [guard], enemy(25));
+    expect(near.state.fights).toHaveLength(1);
+    expect(near.state.parties[0]!.attack).toMatchObject({
+      kind: 'party',
+      journeyId: 'j2',
+      partyId: 7,
+      houseId: 'h2',
+      villageId: 'brod',
+    });
+    expect(near.state.parties[0]!.patrol).toEqual(GUARD);
+    expect(near.attacks).toEqual([{ defenderHouseId: 'h2', day: near.state.day }]);
+    expect(near.notices.filter((n) => n.kind === 'party-attacked')).toHaveLength(1);
+    const far = stepJourney(journey(), LAUNCH + 1, [guard], enemy(40));
+    expect(far.state.fights).toBeUndefined();
+    expect(far.state.parties[0]!.attack).toBeUndefined();
+    const peace = worldOf([presence('j2', 7, 'h2', 'brod', at(25), [11, 12])]);
+    expect(stepJourney(journey(), LAUNCH + 1, [guard], peace).state.fights).toBeUndefined();
+    expect(stepJourney(journey(), LAUNCH + 1, [], enemy(25)).state.fights).toBeUndefined();
+  });
+
+  it('nepřítel v boji s jinou výpravou – Stráž nezaútočí', () => {
+    const busy = { ...presence('j2', 7, 'h2', 'brod', at(25), [11, 12]), engagedBy: 'j3' };
+    const w = worldOf([busy], villages(), new Set(['h2']));
+    expect(stepJourney(journey(), LAUNCH + 1, [guard], w).state.fights).toBeUndefined();
+  });
+
+  it('po vyhraném boji jde Stráž zpět na místo a hlídá dál', () => {
+    const vs = villages({ lhota: village([1, 2, 3].map(knight)), brod: village([woman(11)]) });
+    const presences = [presence('j2', 7, 'h2', 'brod', at(25), [11])];
+    const w = worldOf(presences, vs, new Set(['h2']));
+    const opened = stepJourney(journey(), LAUNCH + 1, [guard], w).state;
+    expect(opened.fights).toHaveLength(1);
+    const won = stepWhile(opened, [guard], w, (s) => s.fights !== undefined).state;
+    expect(won.fights).toBeUndefined();
+    const party = won.parties[0]!;
+    expect(party.attack).toBeUndefined();
+    expect(party.patrol).toEqual(GUARD);
+    expect(party.phase).toBe('out');
+    // poražená skupina odešla – Stráž dojde na své místo a stojí tam
+    presences.length = 0;
+    const back = stepWhile(won, [guard], w, (s) => s.parties[0]!.arrivedTick === null).state;
+    const own = back.groups.filter((g) => g.party === 0);
+    expect(own.length).toBeGreaterThan(0);
+    for (const g of own) expect(g.pos).toEqual(HOME.pos);
+    expect(back.parties[0]!.patrol).toEqual(GUARD);
+    expect(back.parties[0]!.guardAt).toBeUndefined();
+  });
+
+  it('Stráž zlomená v boji jde domů a hlídání končí', () => {
+    const vs = villages({ brod: village([11, 12, 13, 14, 15, 16].map(knight)) });
+    const w = worldOf(
+      [presence('j2', 7, 'h2', 'brod', at(25), [11, 12, 13, 14, 15, 16])],
+      vs,
+      new Set(['h2']),
+    );
+    const opened = stepJourney(journey([2, 3, 4]), LAUNCH + 1, [guard], w).state;
+    expect(opened.fights).toHaveLength(1);
+    const end = stepWhile(opened, [guard], w, (s) => s.fights !== undefined).state;
+    for (const p of end.parties) {
+      expect(p.phase).toBe('returning');
+      expect(p.patrol).toBeUndefined();
+      expect(p.guardAt).toBeUndefined();
+    }
   });
 });

@@ -364,6 +364,10 @@ async function main(): Promise<void> {
     // (docs/code/journey.md – Útok a boj skupin)
     wars: gameDeps.wars,
     fightDelivery: fightDeliveryDeps(gameDeps),
+    // ves reaguje na skupinu za války (rod vsi – `foreign-army`) a jméno rodu útočníka v upozornění
+    // napadené skupině (docs/code/journey.md – Útok a boj skupin, Ves reaguje)
+    alarmOwners: campaignDeps.alarmOwners,
+    houses: gameDeps.houses,
     memory: newCampaignMemory<JourneyState>(),
   };
   const campaignLoop: CampaignLoopDeps = {

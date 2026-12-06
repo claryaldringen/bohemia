@@ -133,6 +133,7 @@ function engage(
   party.engaged = { journeyId: command.by.journeyId, fightId: command.by.fightId };
   leaveHunt(s, party.id);
   delete party.attack;
+  delete party.guardAt;
   leaveFights(s, party);
   stopRest(s, party, out);
 }
@@ -195,6 +196,7 @@ function attackPeople(
   stopRest(s, target, out);
   target.arrivedTick = null;
   target.attack = cloneData(t);
+  delete target.guardAt;
   delete target.patrol;
   delete target.bySteward;
 }
@@ -594,6 +596,7 @@ function strike(
   const target = gatherParty(s, chosen, ready, out);
   leaveFights(s, target);
   delete target.attack;
+  delete target.guardAt;
   stopRest(s, target, out);
   target.hunting = true;
   standApart(s, target);
@@ -887,6 +890,7 @@ export function orderParty(
   delete party.bySteward;
   // rozkaz útok ukončí a lidi skupiny z boje vyvede (groups.md – Rozhodnutí plánu 8)
   delete party.attack;
+  delete party.guardAt;
   leaveFights(s, party);
   // nový rozkaz platí hned i u hloučku, který zastavila hlídka (`patrolStep`)
   for (const g of groups) delete g.patrolHeld;
@@ -929,6 +933,7 @@ function recall(s: JourneyState, cells: readonly GridCell[]): void {
 export function turnHome(s: JourneyState, party: JourneyParty): void {
   leaveHunt(s, party.id);
   delete party.attack;
+  delete party.guardAt;
   leaveFights(s, party);
   party.phase = 'returning';
   party.arrivedTick = null;

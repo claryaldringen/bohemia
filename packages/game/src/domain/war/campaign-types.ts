@@ -574,7 +574,13 @@ export type CampaignNoticeKind =
   /** Výjezd vojvody (lord-control.md – Na místě a návrat): vojvoda se vrátil domů (`stepJourney`). */
   | 'journey-returned'
   /** Hlídka na cestě nepustila hlouček výpravy dál (patrols.md – Rozhodnutí plánu 8; `patrolStep`). */
-  | 'patrol-stopped';
+  | 'patrol-stopped'
+  /**
+   * Skupina výpravy napadla skupinu hráče (groups.md – bod 9; `openFight`) – hráči napadené skupiny,
+   * payload `{ villageId, houseId, name? }` (domovská ves napadené skupiny, rod útočníka a jméno jeho
+   * hlavy – jméno doplní worker, `stepJourneys`).
+   */
+  | 'party-attacked';
 
 /** Upozornění pro hráče z taktu tažení nebo výjezdu. */
 export interface CampaignNotice {

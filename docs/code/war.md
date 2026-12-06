@@ -1267,7 +1267,9 @@ from)` totéž jen mezi dveřmi ve stejné souvislé oblasti (`marchAreas`, O(1)
      Ú6.10 (kořist, jámy), Ú6.11 (vzdaní).
 - Neškodná vojska: `CampaignWorld.harmless?(villageId, armyPlayerId)`; v `raidTick` bez boje rovnou
   `turnBack('arrived')`. Upozornění: `CampaignWorld.watcherOf?(villageId)` → při otevření boje
-  `CampaignNotice` druhu `foreign-army` (payload `{ villageId, name }`) majiteli vsi.
+  `CampaignNotice` druhu `foreign-army` (payload `{ villageId, name }`) majiteli vsi. Totéž
+  upozornění posílá za války výprava, kterou spatří ves rodu ve válce (`sightedBy` – journey.md,
+  Útok a boj skupin – Ves reaguje).
 - Zapojení: `application/step-campaigns.ts` – `StepCampaignsDeps.watchers` (volitelné),
   `villageWatchers(...)` je složí z portů (majitel sídla vsi, `isHarmlessArmy` nad `edgesNear`
   do 8 kroků); worker je předává v `apps/worker/src/main.ts`.

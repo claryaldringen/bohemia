@@ -7,6 +7,7 @@ import type {
   CampaignGroup,
   FightCommand,
   CampaignNotice,
+  CampaignPlace,
   CampaignVillage,
 } from './campaign-types';
 import type { HuntBeaters, HuntStart } from './hunt-beaters';
@@ -147,6 +148,12 @@ export interface JourneyParty {
    * útok smaže a lidi z boje vyvede (`leaveFights`), stejně návrat domů bez rozkazu. Chybí – neútočí.
    */
   attack?: FightTarget;
+  /**
+   * Místo Stráže (groups.md, bod 20; plán 2026-12-06-groups – Úloha A5): hlídka (`patrol`) za války
+   * sama zaútočila na nepřítele blíž než `WAR.holdPlaceM` – po útoku se sem vrátí a hlídá dál. Jen
+   * s `attack`; konec útoku ho smaže. Chybí – útok na rozkaz (nebo neútočí).
+   */
+  guardAt?: CampaignPlace;
   /**
    * Napadená skupina (groups.md – Rozhodnutí plánu 9; plán 2026-12-06-groups – Úloha A2): její lidé
    * bojují jako obránci v boji `fightId` výpravy `journeyId` (záměr `engaged`) – skupina stojí,
@@ -326,6 +333,11 @@ export interface JourneyState {
   tollSpent?: { day: number; coins: number };
   /** Boje útočících skupin (`journey-fight.ts`); chybí – žádný neběží (i starší body). */
   fights?: JourneyFight[];
+  /**
+   * Vsi rodů ve válce, které výpravu spatřily (`foreign-army` majiteli – groups.md, bod 9; plán
+   * 2026-12-06-groups – Úloha A5): každá jednou za výpravu. Chybí – žádná.
+   */
+  sighted?: string[];
 }
 
 /**

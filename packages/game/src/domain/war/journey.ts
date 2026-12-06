@@ -7,6 +7,7 @@ import {
 } from '../village/disasters/plague-carriers';
 import type { NewVillageEvent } from '../village/core/inbox';
 import { sameCell, type GridCell } from '../village/people/world-grid';
+import type { VillageState } from '../village/types';
 import {
   cellKey,
   gatherMissing,
@@ -53,11 +54,19 @@ import { journeyPatrolSpots } from './journey-patrol';
 import { patrolStep, stepStart } from './journey-patrol-pass';
 import { predatorDay, wildlifeOfMap } from './journey-predators';
 import { marchSpeed, type GroupPace } from './march';
-import { MARCH_FOREST, MARCH_GRID_VERSION, marchCellAt, type Pos } from './march-grid';
+import { villageLookouts } from './lookouts';
+import {
+  MARCH_FOREST,
+  MARCH_GRID_VERSION,
+  marchCellAt,
+  type MarchGrid,
+  type Pos,
+} from './march-grid';
 import { missingMaps, retraceCrossings, settleGoal, stepMover } from './movement';
 import { patrolBlocks } from './patrol-types';
 import { JOURNEY } from './rules-war';
 import { lookOnMap, type KnowledgeOut } from './seen';
+import { inSight } from './sight';
 import { dayOfTick, hoursPerTick, TICKS_PER_SECOND, tickOfMs } from './ticks';
 
 // Výprava po taktech (expeditions.md; lord-control.md – Rozkazy, Na místě a návrat, Pohyb, Zásoby
@@ -606,7 +615,8 @@ function sameGoal(a: JourneyGroup, b: JourneyGroup): boolean {
  * zastaví (`MissingData`). Jiná ves na mapě (stará zanikla, novou založil nováček) – stavby staré
  * vsi k ní nepatří, zůstane jen stopa. Stojí-li na mapě vsi s morem hlouček skupiny, která je venku
  * (pobyt), výjezd mor nese (`plagueUntil`); nese-li ho výjezd a ves na mapě mor nemá, přinese jí ho
- * – událost `journey-plague` jednou za výjezd (`plagueTo`; plán nákaz 2026-12-04, Dluhy).
+ * – událost `journey-plague` jednou za výjezd (`plagueTo`; plán nákaz 2026-12-04, Dluhy). Ves rodu
+ * ve válce, která skupinu spatří, se ozve majiteli (`sightedBy`).
  */
 function discover(s: JourneyState, ctx: TickContext, out: TickOut): void {
   if (journeyFinished(s)) return;
@@ -631,9 +641,52 @@ function discover(s: JourneyState, ctx: TickContext, out: TickOut): void {
     } else if (stays && villageId !== undefined && carriesPlague(s.plagueUntil, s.day)) {
       bringPlague(s, villageId, out);
     }
+    if (villageId !== undefined && village !== null) {
+      sightedBy(s, villageId, village, eyes, grid, ctx, out);
+    }
     const prev = s.seen?.[key];
     const next = lookOnMap(prev, { villageId, village, eyes, grid, day: s.day });
     if (next !== prev) s.seen = { ...s.seen, [key]: next };
+  });
+}
+
+/**
+ * Ves reaguje (groups.md – bod 9; plán 2026-12-06-groups – Úloha A5, Rozhodnutí plánu 13): ves rodu
+ * ve válce s rodem výpravy (`enemyHouses`, rod vsi z `alarmOf`), jejíž oko (`villageLookouts`) vidí
+ * některý hlouček na její mapě (`inSight`), pošle majiteli `foreign-army` („Cizí vojsko u vsi …!“ –
+ * tvar jako z tažení) – jednou za výpravu a ves (`sighted`). V míru se nic nečte; vlastník vsi
+ * ještě nenačtený – takt čeká (`MissingData`); svět bez `alarmOf` rod vsi nezná – nic.
+ */
+function sightedBy(
+  s: JourneyState,
+  villageId: string,
+  village: VillageState,
+  eyes: readonly Pos[],
+  grid: MarchGrid,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  const enemies = ctx.world.enemyHouses;
+  const ask = ctx.world.alarmOf;
+  if (!enemies || enemies.size === 0 || !ask || s.sighted?.includes(villageId)) return;
+  const owner = ask(villageId);
+  if (owner === null) throw new MissingData([], [villageId]);
+  if (owner.houseId === null || !enemies.has(owner.houseId)) return;
+  const key = `${villageId}@${s.day}`;
+  let lookouts = ctx.lookouts.get(key);
+  if (!lookouts) {
+    lookouts = villageLookouts(village, s.day);
+    ctx.lookouts.set(key, lookouts);
+  }
+  if (!lookouts.some((l) => eyes.some((e) => inSight(grid, e, l.pos)))) return;
+  s.sighted = [...(s.sighted ?? []), villageId];
+  if (owner.playerId === null) return;
+  const name = ctx.world.villageNameOf?.(villageId) ?? null;
+  out.notices.push({
+    playerId: owner.playerId,
+    kind: 'foreign-army',
+    payload: { villageId, ...(name === null ? {} : { name }) },
+    gameDay: s.day,
   });
 }
 
