@@ -480,8 +480,12 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   vede-li tím políčkem řeka kostry, nejbližší bez ní – suché, nebo se stezkou: `sonCellNear`, world.md – Ves syna na suché mapě
   nebo na stezce; krajina `generateAcceptedLandscape`, na stezce výřez políčka a `emptyCellLandscape`,
   prázdné vlastní sídlo na políčku se použije znovu, vlastní ves tam → `OWN_MAP_THERE`; ves na
-  cestě `travellingVillage` s `VillageState.journey` – `create` na novém sídle, dny `travelDays`
-  – 1–3 podle `edgeDistanceM` od dvorce, po hotové stezce 1). `settleJourney` po příjezdu založí
+  cestě `travellingVillage` s `VillageState.journey` – `create` na novém sídle, dny
+  `migrationTravel(state, landscape, direction)` – tempem výprav jen od dvorce ke kraji staré mapy:
+  po hotové stezce tím směrem (`builtTrail`) `travelMilliDays(lengthM, TRAVEL.roadPace.trodden)`,
+  jinak `travelMilliDays(edgeDistanceM(…), 1)`; `days` = tisíciny nahoru, nejméně 1 – travel.md,
+  Pravidla 2; noha v registru cest `recordMigrationLeg` – world.md, Registr cest; náhled dnů ve webu
+  `leaveOptions`). `settleJourney` po příjezdu založí
   ves (`settlersOf`). **Vsi na téže mapě** (od 1. 11. 2026 nejsou – jedna ves, jedna mapa; kód přehledu
   `state.neighbours`, cizí půdy v kontrolách umístění i stavby cizích vsí
   ve scéně je pryč; `withoutSameMapVillages` v `cart-iron.ts` při načtení jednou a idempotentně

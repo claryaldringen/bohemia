@@ -82,10 +82,15 @@ export interface StewardVeto {
   untilDay: number;
 }
 
-/** Směr odchodu na novou mapu a dny cesty (od dvorce ke kraji mapy, po hotové stezce 1 den). */
+/** Směr odchodu na novou mapu a čas cesty od dvorce ke kraji mapy (`migrationTravel`). */
 export interface StewardDirection {
   direction: Direction8;
   travelDays: number;
+  /**
+   * Tisíciny dne cesty (noha syna v registru cest); chybí – záznam z doby před tempem výprav (dny
+   * 1–3), do registru se nezapíše.
+   */
+  milli?: number;
 }
 
 /**

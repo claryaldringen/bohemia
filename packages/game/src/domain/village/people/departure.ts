@@ -40,7 +40,10 @@ import {
 import { drawGrainPits } from '../fields/grain-pits';
 import { reservedSeedKg } from '../fields/seed';
 import { sheavesOutlook, takeSheaves } from '../fields/threshing';
-import { DIRECTION_VECTORS } from '../trade/trail';
+import { DIRECTION_VECTORS, builtTrail } from '../trade/trail';
+import { TRAVEL } from '../../world/rules-travel';
+import { outboundLegPlan, type TravelLegPlan, type TravelParty } from '../../world/travel-legs';
+import { travelMilliDays } from '../../world/travel-tempo';
 import type {
   Ancestor,
   Cart,
@@ -937,14 +940,67 @@ export function edgeDistanceM(
   return Math.max(0, Math.min(along(from.x, v.x), along(from.z, v.z)));
 }
 
+/** Čas cesty na novou mapu – tisíciny dne a celé dny (`migrationTravel`). */
+export interface MigrationTravel {
+  /** Tisíciny dne od dvorce ke kraji mapy (nejméně 1). */
+  milli: number;
+  /** Dny cesty – tisíciny nahoru na celé, nejméně 1. */
+  days: number;
+}
+
 /**
- * Dny cesty na novou mapu (migration.md, návrh Clauda): 1–3 dny podle vzdálenosti ke kraji mapy
- * (každých LEAVING.travelDays.perDayM metrů den navíc), po hotové zemské stezce 1 den.
+ * Cesta na novou mapu ve směru `direction` tempem výprav (travel.md – Pravidla 1 a 2; Martin
+ * 5. 12. 2026: „ano, zpomal i zásilky a stěhování“; plán 2026-12-05-travel-tempo – Návrh Clauda 6):
+ * jen od dvorce ke kraji staré mapy – po hotové zemské stezce tím směrem její délka tempem vyšlapané
+ * cesty (`TRAVEL.roadPace.trodden`), jinak vzdálenost ke kraji (`edgeDistanceM`) tempem louky (× 1).
+ * Na nové mapě zemnici hráč umístí, kde chce – bez dní navíc.
  */
-export function travelDays(edgeM: number, trailBuilt: boolean): number {
-  const { min, max, perDayM } = LEAVING.travelDays;
-  if (trailBuilt) return min;
-  return Math.min(max, Math.max(min, Math.ceil(edgeM / perDayM)));
+export function migrationTravel(
+  state: VillageState,
+  landscape: Landscape,
+  direction: Direction8,
+): MigrationTravel {
+  const trail = builtTrail(state, direction);
+  const milli = trail
+    ? travelMilliDays(trail.lengthM, TRAVEL.roadPace.trodden)
+    : travelMilliDays(edgeDistanceM(landscape, villageCentre(state), direction), 1);
+  return { milli, days: Math.max(1, Math.ceil(milli / 1000)) };
+}
+
+/**
+ * Posádka stěhování pro scénu (registr cest – travel.md, Pravidla 4): osadníci, vozy, skot (celé
+ * krávy i telata a voli) a koně – celá ves všechny své (`whole`), část lidí volný vůz a koně.
+ */
+export function migrationParty(settlers: Settlers): TravelParty {
+  const whole = settlers.whole;
+  return {
+    people: settlers.people.length,
+    carts: whole ? whole.carts.length : settlers.cart ? 1 : 0,
+    // stáda jsou poměrná (necelá zvířata) – ve scéně jen celé kusy
+    cattle: Math.floor(settlers.herds.cow + settlers.young.cow) + (settlers.oxen?.length ?? 0),
+    horses: whole ? whole.horses.length : settlers.horse ? 1 : 0,
+  };
+}
+
+/**
+ * Noha stěhování v registru cest (plán 2026-12-05-travel-tempo – Úloha 7): klíč `key` + `:there`,
+ * vyráží na začátku dne `departedDay`, stará mapa úsekem `milli` (`migrationTravel`) a mapa ve
+ * směru úsekem 0 – lidé na ní nejsou vidět (zemnici umístí, kde chtějí), ale scéna staré mapy z ní
+ * zná, kam jdou (`next`). Trasa nohy = `routeMaps(stará mapa, nová mapa)`.
+ */
+export function migrationLegPlan(input: {
+  key: string;
+  departedDay: number;
+  milli: number;
+  settlers: Settlers;
+}): TravelLegPlan {
+  return outboundLegPlan({
+    key: `${input.key}:there`,
+    kind: 'migration',
+    leg: { stages: [input.milli, 0] },
+    party: migrationParty(input.settlers),
+    departDay: input.departedDay,
+  });
 }
 
 const RUIN_DAYS = RUIN_YEARS * DAYS_PER_YEAR;

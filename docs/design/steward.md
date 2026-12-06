@@ -1008,7 +1008,8 @@ domů a ta se po založení nemění.
   nová ves na téže mapě, když tam bylo místo pro 2× díl – je zrušené):
   - **na novou mapu** (`map`): směr bez vlastní vsi (směr, kde je vlastní ves na sousední mapě, se vynechá –
     tím směrem se neodchází, migration.md), napřed směr s hotovou zemskou stezkou (cesta
-    1 den), pak nejkratší cesta ke kraji mapy (`edgeDistanceM`), při shodě pevné pořadí směrů.
+    ~~1 den~~ – tempem výprav, migration.md – Cesta na novou mapu), pak nejkratší cesta ke kraji
+    mapy (`edgeDistanceM`), při shodě pevné pořadí směrů.
     Novou krajinu vytvoří až `settleStewardDepartures` (seed sídla z `SeedSource` jednou); po
     příjezdu správce nové vsi umístí první zemnici sám (viz Kde správce běží).
   - Seed a jméno nové vsi jsou deterministické (`deriveSeed(state.seed, 'steward-son:' + den)`,

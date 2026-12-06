@@ -232,8 +232,8 @@ export const STRUCTURE_REPAIR = {
 
 // migration.md – Odchod do nové vsi (návrh Clauda): odejde-li jen část vsi, s sebou jídlo, které
 // unesou – 25 kg na člověka od 7 let, nejvýš poměrný díl zásob vsi podle počtu lidí (odejdou-li
-// všichni, berou si úplně vše bez meze – Martin 25. 11. 2026); cesta na novou mapu 1–3 dny podle
-// vzdálenosti ke kraji mapy (každých `perDayM` metrů den), po hotové zemské stezce 1 den.
+// všichni, berou si úplně vše bez meze – Martin 25. 11. 2026). Cesta na novou mapu jde tempem výprav
+// (travel.md – Pravidla 1 a 2, čísla `TRAVEL` – `migrationTravel` v departure.ts).
 // Osivo (fields.md – Osivo pro ves bez zásob; Martin 27. 10. 2026: „ok, jak navrhuješ“; čísla návrh
 // Clauda): k jídlu nesou osivo na první osev – půl roční potřeby odcházejících (START_SEED_YEARS,
 // jako nová ves) – nejvýš `seedKgPerCarrier` na nosiče navíc (s jídlem 45 kg) a volné místo vozu,
@@ -245,7 +245,6 @@ export const LEAVING = {
   // jen z místa, které zbude po jídle na tolik dní
   cartSeedFoodDays: 180,
   carryFromAge: 7,
-  travelDays: { min: 1, max: 3, perDayM: 400 },
 } as const;
 
 // Plot ohrady a hřbitova odsazený od okraje čtverce (oxen.md – Ohrady jsou menší než čtverec,

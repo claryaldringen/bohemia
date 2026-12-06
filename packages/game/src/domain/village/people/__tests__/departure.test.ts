@@ -8,16 +8,22 @@ import {
   isVillageDormant,
   leavingFood,
   leavingSeedKg,
+  migrationLegPlan,
+  migrationTravel,
   settlersOf,
-  travelDays,
   travellingVillage,
+  villageCentre,
 } from '../departure';
+import { stewardDirections } from '../../steward/steward-son';
+import { travelMilliDays } from '../../../world/travel-tempo';
+import { legMaps } from '../../../world/travel-legs';
+import { TRAVEL } from '../../../world/rules-travel';
 import { isGameOver } from '../../core/extinction';
 import { withPeopleNames } from '../people-names';
 import { ageGroup, ageYears, occupants } from '../people';
 import { CARTS, DWELLINGS, FOOD_NEED_KG_PER_YEAR, LEAVING } from '../../rules';
 import { advanceVillage } from '../../core/simulate';
-import type { CartKind, Person, VillageState } from '../../types';
+import type { CartKind, Direction8, Person, VillageState } from '../../types';
 import { directionBetween, neighbourCell, OPPOSITE, SEAT_CELL } from '../world-grid';
 import { makeLandscape } from '../../__tests__/placement-fixtures';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
@@ -471,11 +477,81 @@ describe('opuštěná ves jen pro pohled', () => {
 });
 
 describe('cesta na novou mapu', () => {
-  it('dny cesty podle vzdálenosti ke kraji mapy, po stezce 1 den', () => {
-    expect(travelDays(150, false)).toBe(1);
-    expect(travelDays(401, false)).toBe(2);
-    expect(travelDays(5000, false)).toBe(3);
-    expect(travelDays(5000, true)).toBe(1);
+  /** Ves s hotovou stezkou `lengthM` m ve směru `direction` (a rozestavěnou na jih). */
+  function withTrail(direction: Direction8, lengthM: number): VillageState {
+    const s = twoHouseholds();
+    s.trails = [
+      { id: 1, direction, pieces: [], lengthM, startedDay: DAY, builtDay: DAY + 10 },
+      { id: 2, direction: 'S', pieces: [], lengthM: 50, startedDay: DAY, builtDay: null },
+    ];
+    return s;
+  }
+
+  it('stěhování po hotové stezce – její délka tempem vyšlapané', () => {
+    const landscape = makeLandscape({ size: 120 }); // 1800 m, kraje ±900 m
+    const state = withTrail('E', 1100);
+    const milli = travelMilliDays(1100, TRAVEL.roadPace.trodden);
+    expect(migrationTravel(state, landscape, 'E')).toEqual({
+      milli,
+      days: Math.max(1, Math.ceil(milli / 1000)),
+    });
+    // tempo výprav: 1100 m po stezce je víc než den (dřív 1 den)
+    expect(migrationTravel(state, landscape, 'E').days).toBeGreaterThan(1);
+  });
+
+  it('stěhování bez stezky – vzdálenost ke kraji tempem louky', () => {
+    const landscape = makeLandscape({ size: 120 });
+    const state = withTrail('E', 1100);
+    const milli = travelMilliDays(edgeDistanceM(landscape, villageCentre(state), 'W'), 1);
+    expect(migrationTravel(state, landscape, 'W').milli).toBe(milli);
+    // rozestavěná stezka se nepočítá
+    const south = travelMilliDays(edgeDistanceM(landscape, villageCentre(state), 'S'), 1);
+    expect(migrationTravel(state, landscape, 'S').milli).toBe(south);
+    // ves u samého kraje – nejméně den
+    const edge = makeLandscape({ size: 2 });
+    expect(migrationTravel(twoHouseholds(), edge, 'N').days).toBe(1);
+  });
+
+  it('správce – směry v pořadí jako dřív, dny z migrationTravel', () => {
+    const landscape = makeLandscape({ size: 120 });
+    const state = withTrail('W', 1500);
+    const directions = stewardDirections(state, landscape);
+    // stezka napřed, pak kratší cesta ke kraji (ves stojí u x 10, z 20 – východ a sever blíž)
+    expect(directions[0]!.direction).toBe('W');
+    const centre = villageCentre(state);
+    const rest = directions.slice(1).map((d) => edgeDistanceM(landscape, centre, d.direction));
+    expect(rest).toEqual([...rest].sort((a, b) => a - b));
+    for (const d of directions) {
+      const travel = migrationTravel(state, landscape, d.direction);
+      expect(d).toEqual({ direction: d.direction, travelDays: travel.days, milli: travel.milli });
+    }
+  });
+
+  it('noha stěhování – stará mapa za milli, mapa ve směru bez času', () => {
+    const settlers = departVillage(twoHouseholds(), DAY, [1], 'N').settlers;
+    const plan = migrationLegPlan({
+      key: 'migration:v2',
+      departedDay: DAY,
+      milli: 2400,
+      settlers,
+    });
+    expect(plan).toMatchObject({
+      key: 'migration:v2:there',
+      kind: 'migration',
+      back: false,
+      startMilli: DAY * 1000,
+      leg: { stages: [2400, 0] },
+    });
+    expect(plan.party.people).toBe(settlers.people.length);
+    expect(plan.party.people).toBeGreaterThan(0);
+    const maps = legMaps(plan, [
+      { x: 0, y: 0 },
+      { x: 0, y: 1 },
+    ]);
+    expect(maps).toEqual([
+      { cell: { x: 0, y: 0 }, enter: DAY * 1000, exit: DAY * 1000 + 2400 },
+      { cell: { x: 0, y: 1 }, enter: DAY * 1000 + 2400, exit: DAY * 1000 + 2400 },
+    ]);
   });
 
   it('vzdálenost ke kraji krajiny ve směru', () => {

@@ -24,6 +24,7 @@ import {
 } from '../settle-steward-departures';
 import type { LandscapeSource, SeedSource, WorldCell } from '../settlements';
 import { InMemoryHouses } from './in-memory-houses';
+import { InMemoryTravel } from './in-memory-travel';
 import { InMemorySettlements } from './in-memory-settlements';
 import { merchantStopsFromSkeleton } from './merchant-stops';
 import { InMemoryVillages } from './in-memory-villages';
@@ -138,6 +139,40 @@ describe('settleStewardDepartures – hráčův muž', () => {
     await houses.setLord(house.id, { villageId, personId: 10 });
     await settleStewardDepartures({ ...deps, houses }, { playerId: PLAYER, villageId });
     expect((await houses.activeOf(PLAYER))?.lord).toEqual({ villageId, personId: 10 });
+  });
+});
+
+describe('settleStewardDepartures – noha syna v registru cest', () => {
+  it('syn jde starou mapou za milli směru, mapa ve směru bez času', async () => {
+    const { deps, villageId } = await world();
+    deps.villages.edit(villageId, (state: VillageState) => {
+      state.steward!.departures![0]!.directions = [{ direction: 'N', travelDays: 3, milli: 2400 }];
+    });
+    const travel = new InMemoryTravel();
+    const settled = await settleStewardDepartures(
+      { ...deps, travel },
+      { playerId: PLAYER, villageId },
+    );
+    const village = settled[0]!;
+    expect(village.state.journey).toMatchObject({ departedDay: DAY, arrivalDay: DAY + 3 });
+    const leg = travel.legs.get(`migration:${village.id}:there`);
+    expect(leg).toMatchObject({ kind: 'migration', homeVillageId: villageId });
+    expect(leg!.party.people).toBe(village.state.people.length);
+    expect(leg!.maps).toEqual([
+      { cell: { x: 0, y: 0 }, enter: DAY * 1000, exit: DAY * 1000 + 2400 },
+      { cell: { x: 0, y: 1 }, enter: DAY * 1000 + 2400, exit: DAY * 1000 + 2400 },
+    ]);
+  });
+
+  it('starší záznam bez milli – dojede podle dnů, do registru se nezapíše', async () => {
+    const { deps, villageId } = await world();
+    const travel = new InMemoryTravel();
+    const settled = await settleStewardDepartures(
+      { ...deps, travel },
+      { playerId: PLAYER, villageId },
+    );
+    expect(settled[0]!.state.journey).toMatchObject({ arrivalDay: DAY + 2 });
+    expect(travel.legs.size).toBe(0);
   });
 });
 

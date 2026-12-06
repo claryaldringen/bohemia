@@ -648,8 +648,9 @@ Jednání v panelu Rod a vazalové.
 
 Návrh `docs/design/travel.md` (schválil Martin 5. 12. 2026: „zpomal je na tempo výprav“), plán
 `docs/superpowers/plans/2026-12-05-travel-tempo.md`. Čisté funkce času cesty po mapách – výpravy
-na trh (Úlohy 2 a 3 plánu), zásilky, lidé ve službě a stěhování je přebírají v dalších úlohách
-plánu; karavany volají `villageCrossingMilliDays`.
+na trh (Úlohy 2 a 3 plánu), zásilky a lidé ve službě (Úloha 4) a stěhování (Úloha 7 –
+`migrationTravel`, [village-people.md](village-people.md) – Odchod do nové vsi); karavany volají
+`villageCrossingMilliDays`.
 
 - **Čísla a tempo** – `TRAVEL` (`world/rules-travel.ts`), `travelMilliDays(lengthM, pace)`
   a `TRAVEL_MAP_MILLI_DAYS` 5 167 (`world/travel-tempo.ts`; village-trade.md – Karavany kupců,
@@ -729,6 +730,15 @@ from, to, plans })` – trasa `routeMaps(from, to)` (`travelLegRecord`), bez `de
   `ship:<refId>:there|back`, robota, služba a ochrana `<refId>:<ves>:there` a
   `<refId>:<ves>:back:<den návratu>`, stráž z ochrany zpět až s propuštěním (`sendGuardsHome`) –
   vassalage.md, Zásilky mezi vsemi hráčů a Lidé a robota. Odříznutý rod a čluny ne.
+- **Stěhování** (Úloha 7) – `recordMigrationLeg` (`application/migration-leg.ts`) volá
+  `leaveVillage` (`LeaveVillageDeps.travel`) i `settleStewardDepartures` po založení vsi syna
+  (`SettleStewardDeparturesDeps.travel`; záznam schránky bez `StewardDirection.milli` z doby před
+  tempem výprav ne): klíč `migration:<nová ves>:there`, domov = stará ves, plán `migrationLegPlan`
+  (`village/people/departure.ts`) – trasa stará mapa → sousední mapa ve směru (`neighbourCell`, ne
+  vzdálenější políčko `sonCellNear`), úseky `[milli, 0]`: stará mapa od začátku dne odchodu za
+  `migrationTravel(…).milli`, mapa ve směru s prázdným oknem (`enter` = `exit`) – `onCell` ji nevrátí,
+  scéna staré mapy z ní zná `next` (kam lidé odcházejí). Posádka `migrationParty` – osadníci, vozy,
+  skot (krávy, telata, voli), koně. Odříznutý rod a sídlo v archivu ne.
 - **Úklid** – `runWorldTasks` (worker, každé kolo; `WorldTaskDeps.travel`) po kroku karavan
   `travel.prune(today × 1000 − 1000)` – smaže nohy, které skončily před včerejškem; chyba úklidu
   ostatní úlohy nezastaví (vyhodí se na konci).

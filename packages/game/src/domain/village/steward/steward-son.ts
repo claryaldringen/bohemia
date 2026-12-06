@@ -11,7 +11,7 @@ import { foundVillage } from '../core/actions';
 import {
   settlersOf,
   edgeDistanceM,
-  travelDays,
+  migrationTravel,
   villageCentre,
   type Settlers,
 } from '../people/departure';
@@ -313,19 +313,20 @@ export function departureFed(
 }
 
 /**
- * Směry na novou mapu (steward.md – Kam): napřed s hotovou zemskou stezkou (cesta 1 den), pak
- * nejkratší cesta ke kraji mapy (`edgeDistanceM`), při shodě pevné pořadí `DIRECTIONS`. Vlastní
- * vsi na sousedních mapách doména nezná – směr s vlastní vsí přeskočí use-case.
+ * Směry na novou mapu (steward.md – Kam): napřed s hotovou zemskou stezkou, pak nejkratší cesta ke
+ * kraji mapy (`edgeDistanceM`), při shodě pevné pořadí `DIRECTIONS`; dny a tisíciny cesty tempem
+ * výprav (`migrationTravel`). Vlastní vsi na sousedních mapách doména nezná – směr s vlastní vsí
+ * přeskočí use-case.
  */
 export function stewardDirections(state: VillageState, landscape: Landscape): StewardDirection[] {
   const centre = villageCentre(state);
   return DIRECTIONS.map((direction, order) => {
     const trail = builtTrail(state, direction) !== null;
     const edge = edgeDistanceM(landscape, centre, direction);
-    return { direction, travelDays: travelDays(edge, trail), trail, edge, order };
+    return { direction, travel: migrationTravel(state, landscape, direction), trail, edge, order };
   })
     .sort((a, b) => Number(b.trail) - Number(a.trail) || a.edge - b.edge || a.order - b.order)
-    .map(({ direction, travelDays: days }) => ({ direction, travelDays: days }));
+    .map(({ direction, travel }) => ({ direction, travelDays: travel.days, milli: travel.milli }));
 }
 
 /** Nahradí obsah stavu `target` stavem `source` (simulace mutuje tentýž objekt). */

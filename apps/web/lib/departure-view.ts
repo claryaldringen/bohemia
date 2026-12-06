@@ -1,14 +1,11 @@
 import {
   DIRECTIONS,
-  builtTrail,
   leavingCart,
   dateOfDayIndex,
   directionBetween,
-  edgeDistanceM,
   lineMen,
+  migrationTravel,
   sonDeparturePreview,
-  travelDays,
-  villageCentre,
   wholeVillageBlock,
   wholeVillagePreview,
   type CartKind,
@@ -25,7 +22,7 @@ import {
 /** Odchod na novou mapu ve směru – dny cesty, nebo proč tím směrem nejde. */
 export interface LeaveDirection {
   direction: Direction8;
-  /** Dny cesty ke kraji mapy (1–3, po hotové stezce 1). */
+  /** Dny cesty ke kraji mapy tempem výprav (`migrationTravel`). */
   days: number;
   /** Proč tím směrem nejde (vlastní ves tam už je…), nebo null. */
   blocked: string | null;
@@ -155,8 +152,9 @@ export function ownVillageThere(name: string): string {
 }
 
 /**
- * Odchod na novou mapu po směrech: dny cesty od dvorce ke kraji mapy (`travelDays`), tím směrem,
- * kde už leží vlastní ves, ne; mapa bez polohy v mřížce (jen nesídelní) nikam.
+ * Odchod na novou mapu po směrech: dny cesty od dvorce ke kraji mapy tempem výprav
+ * (`migrationTravel`), tím směrem, kde už leží vlastní ves, ne; mapa bez polohy v mřížce (jen
+ * nesídelní) nikam.
  */
 export function leaveOptions(
   state: VillageState,
@@ -164,7 +162,6 @@ export function leaveOptions(
   ownMaps: Partial<Record<Direction8, string>>,
   mapsBlocked: string | null,
 ): VillageLeave {
-  const centre = villageCentre(state);
   return {
     cart: leavingCart(state, state.lastDay)?.cart.kind ?? null,
     all: wholeVillagePreview(state, state.lastDay),
@@ -173,10 +170,7 @@ export function leaveOptions(
       const own = ownMaps[direction];
       return {
         direction,
-        days: travelDays(
-          edgeDistanceM(landscape, centre, direction),
-          builtTrail(state, direction) !== null,
-        ),
+        days: migrationTravel(state, landscape, direction).days,
         blocked: mapsBlocked ?? (own === undefined ? null : ownVillageThere(own)),
       };
     }),

@@ -11,6 +11,7 @@ import { isolatedLandscapeSeed, skeletonSlice, trailStops } from '../../domain/w
 import {
   SUCCESSOR_STAYS,
   isVillageTravelling,
+  migrationTravel,
   type MerchantStop,
   type Person,
   type Position,
@@ -36,6 +37,7 @@ import { dynastyStatus } from '../restart-game';
 import type { LandscapeSource, SeedSource, WorldCell } from '../settlements';
 import { VILLAGE_ABANDONED, VILLAGE_TRAVELLING } from '../update-village';
 import { InMemorySettlements } from './in-memory-settlements';
+import { InMemoryTravel } from './in-memory-travel';
 import { InMemoryVillages } from './in-memory-villages';
 import { coinsOfWorld } from './market-world';
 import { merchantStopsFromSkeleton } from './merchant-stops';
@@ -274,8 +276,58 @@ describe('leaveVillage – celá ves bere úplně vše (migration.md – Co si v
   });
 });
 
+describe('leaveVillage – tempo výprav', () => {
+  it('příjezd za dny migrationTravel a noha v registru', async () => {
+    const { deps, villageId, sonHome } = await player();
+    const before = deps.villages.records.get(villageId)!.state;
+    const expected = migrationTravel(before, landscape, 'N');
+    const travel = new InMemoryTravel();
+    const result = await leaveVillage(
+      { ...deps, travel },
+      {
+        playerId: PLAYER,
+        villageId,
+        today: TODAY + 1,
+        dwellingIds: [sonHome],
+        destination: { kind: 'map', direction: 'N' },
+      },
+    );
+    if (!result.ok) throw new Error(result.reason);
+    const journey = result.to.state.journey!;
+    expect(journey.arrivalDay - journey.departedDay).toBe(expected.days);
+    const start = journey.departedDay * 1000;
+    expect(travel.legs.get(`migration:${result.to.id}:there`)).toEqual({
+      key: `migration:${result.to.id}:there`,
+      kind: 'migration',
+      homeVillageId: villageId,
+      maps: [
+        { cell: { x: 0, y: 0 }, enter: start, exit: start + expected.milli },
+        { cell: { x: 0, y: 1 }, enter: start + expected.milli, exit: start + expected.milli },
+      ],
+      party: { people: 2, carts: 0, cattle: 0, horses: 0 },
+    });
+  });
+
+  it('odříznutý rod – noha se nezapíše', async () => {
+    const { deps, villageId, sonHome } = await player(true);
+    const travel = new InMemoryTravel();
+    const result = await leaveVillage(
+      { ...deps, travel },
+      {
+        playerId: PLAYER,
+        villageId,
+        today: TODAY + 1,
+        dwellingIds: [sonHome],
+        destination: { kind: 'map', direction: 'N' },
+      },
+    );
+    expect(result.ok).toBe(true);
+    expect(travel.legs.size).toBe(0);
+  });
+});
+
 describe('leaveVillage – na novou mapu', () => {
-  it('sídelní sídlo dostane (0, 0), nové sídlo vedle, lidé dorazí za 1–3 dny', async () => {
+  it('sídelní sídlo dostane (0, 0), nové sídlo vedle, lidé jsou na cestě', async () => {
     const { deps, settlementId, villageId, sonHome } = await player();
     const result = await leaveVillage(deps, {
       playerId: PLAYER,
@@ -295,8 +347,8 @@ describe('leaveVillage – na novou mapu', () => {
     expect(result.settlement.layerVersions).toEqual(CURRENT_LAYER_VERSIONS);
     const journey = result.to.state.journey!;
     expect(journey.direction).toBe('N');
+    // dny tempem výprav – test „příjezd za dny migrationTravel“
     expect(journey.arrivalDay - journey.departedDay).toBeGreaterThanOrEqual(1);
-    expect(journey.arrivalDay - journey.departedDay).toBeLessThanOrEqual(3);
     expect(result.to.state.people).toHaveLength(2);
     // stará ves si pamatuje, kam odešli (war.md)
     expect(result.from.state.emigrants?.map((e) => e.direction)).toContain('N');

@@ -1,4 +1,4 @@
-import { departVillage, type VillageState } from '@bohemia/game';
+import { departVillage, migrationTravel, type VillageState } from '@bohemia/game';
 import { describe, expect, it } from 'vitest';
 import { foundVillage, makeLandscapeForTests, withBuiltFirstDwelling } from './departure-fixtures';
 import {
@@ -45,7 +45,10 @@ describe('leaveOptions, journeyView, villageAbandonment', () => {
       'W',
       'NW',
     ]);
-    expect(leave.directions.every((d) => d.days >= 1 && d.days <= 3)).toBe(true);
+    // dny tempem výprav (travel.md – Pravidla 2)
+    for (const d of leave.directions) {
+      expect(d.days).toBe(migrationTravel(state, landscape, d.direction).days);
+    }
     expect(leave.directions.find((d) => d.direction === 'E')!.blocked).toBe(
       ownVillageThere('Budeč'),
     );

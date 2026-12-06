@@ -65,8 +65,10 @@ když ves přeroste, co ji mapa uživí (Martin) – a stará ves zůstane.
   s první zemnicí ≥ 300 m od staré vsi je zrušená, server takový cíl odmítne):
   - **na novou mapu** – hráč zvolí směr (8 šipek – jako v [návrhu války](war.md)); vedle mapy
     staré vsi vznikne nová mapa (nové sídlo s novou krajinou, poloha v mřížce světa vedle staré –
-    první kus mřížky map, na kterou naváže válka). Cesta trvá **1–3 herní dny** podle terénu
-    (návrh Clauda – jako ve válce), pak hráč na nové krajině umístí první zemnici.
+    první kus mřížky map, na kterou naváže válka). ~~Cesta trvá **1–3 herní dny** podle terénu
+    (návrh Clauda – jako ve válce)~~ – nově jde **tempem výprav** jako všechny cesty mezi vsemi
+    ([cesty](travel.md); Martin 5. 12. 2026: „ano, zpomal i zásilky a stěhování“), pak hráč na nové
+    krajině umístí první zemnici.
 - **Co si vezmou, odejdou-li všichni: úplně vše** (Martin 25. 11. 2026 na otázku, jestli mají mince
   a zbroj opuštěné vsi odejít s lidmi, nebo zůstat jako ostatní zásoby: „**Pokud se lidéí někam
   stěhují, berou si úplně vše. Jaký by to jinak dávalo smysl?**“). Dřív (návrh Clauda) platilo i pro
@@ -157,7 +159,8 @@ když ves přeroste, co ji mapa uživí (Martin) – a stará ves zůstane.
 | Jedna ves, jedna mapa – odchod jen na novou mapu, sídlo má nejvýš jednu ves                               | Martin (1. 11. 2026)                              |
 | Při odchodu části lidí stará ves zůstane – hráč má víc vsí                                                | Martin                                            |
 | Přestěhování bez lidí k osídlení, bydlí ve starém do dostavění; Ctrl/Shift + klik, Ctrl + A               | návrh Clauda                                      |
-| ~~Nová ves ≥ 300 m od staré na téže mapě~~ (zrušeno 1. 11.); nová mapa vedle staré, cesta 1–3 dny         | návrh Clauda                                      |
+| ~~Nová ves ≥ 300 m od staré na téže mapě~~ (zrušeno 1. 11.); nová mapa vedle staré, ~~cesta 1–3 dny~~     | návrh Clauda                                      |
+| Cesta na novou mapu tempem výprav – jen od dvorce ke kraji staré mapy, po stezce rychleji                 | Martin (5. 12. 2026), podrobnosti návrh Clauda    |
 | Odejdou-li všichni, berou si úplně vše: jídlo, osivo, výrobky, všechna zvířata a vozy                     | Martin (25. 11. 2026), podrobnosti návrh Clauda   |
 | Odejdou-li všichni, berou i klády a kámen; v nové vsi na hromadě u cesty nebo u první zemnice             | Martin (26. 11. 2026), umístění návrh Clauda      |
 | Po odchodu všech zůstane jen, co nejde odnést: stavby, pole a suroviny u dílen                            | návrh Clauda                                      |
@@ -168,7 +171,7 @@ když ves přeroste, co ji mapa uživí (Martin) – a stará ves zůstane.
 | Typ nového domu dvěma tlačítky v panelu (zemnice, polozemnice); Ctrl + A jen hotová obydlí                | návrh Clauda                                      |
 | Odchod: odejdou celé domácnosti, všichni bydlí na staveništi první zemnice, opuštěná ves se nesimuluje    | návrh Clauda                                      |
 | ~~Vsi na téže mapě: přehled cizích staveb, půdy, pasek a vyhrazených stromů~~ (zrušeno 1. 11.)            | návrh Clauda                                      |
-| Mřížka map každého hráče zvlášť, sídelní sídlo v (0, 0); cesta 1–3 dny podle vzdálenosti ke kraji         | návrh Clauda                                      |
+| Mřížka map každého hráče zvlášť, sídelní sídlo v (0, 0); ~~cesta 1–3 dny podle vzdálenosti ke kraji~~     | návrh Clauda                                      |
 | Vlastní ves v sousední mapě nahradí souseda bez simulace – tím směrem se neodchází ani neobchoduje        | návrh Clauda                                      |
 | Odcházející si vezmou volný vůz s voly a víc jídla                                                        | návrh Clauda, Martin („Ano, udělej to jak říkáš“) |
 | Volný vůz = voli nad páry k rádlům (celá ves bere všechny); napřed čtyřkolák; voli v nové vsi bez ohrady  | návrh Clauda                                      |
@@ -300,8 +303,15 @@ když ves přeroste, co ji mapa uživí (Martin) – a stará ves zůstane.
   směru šipky (sever +y, východ +x – jako osa krajiny). Sdílený svět všech hráčů chce návrh, kde
   noví hráči v mřížce začínají – do té doby mají hráči každý svůj kus světa. Políčko vlastního
   sídla bez vsi se použije znovu; sídlo s vsí (i opuštěnou) ne – tím směrem leží vlastní ves.
-- **Cesta na novou mapu:** 1–3 herní dny podle vzdálenosti od dvorce ke kraji mapy ve směru
-  (každých 400 m den), po hotové zemské stezce tím směrem 1 den. Ves na cestě se nesimuluje (lidé
+- **Cesta na novou mapu:** ~~1–3 herní dny podle vzdálenosti od dvorce ke kraji mapy ve směru
+  (každých 400 m den), po hotové zemské stezce tím směrem 1 den~~ – nově **tempem výprav**
+  ([cesty](travel.md) – Pravidla 1 a 2; Martin 5. 12. 2026: „ano, zpomal i zásilky a stěhování“).
+  Podrobnosti návrh Clauda (plán 2026-12-05-travel-tempo – Návrh Clauda 6): jen od dvorce ke kraji
+  staré mapy ve směru – po hotové zemské stezce tím směrem její délka tempem vyšlapané cesty, jinak
+  vzdálenost ke kraji tempem louky; dny nahoru na celé, nejméně 1 (dvorec 900 m od kraje ≈ 3 dny,
+  po stezce 1 100 m ≈ 3 dny – dřív 3 a 1). Na nové mapě lidé zemnici umístí, kde chtějí – bez dní
+  navíc. Cestu kreslí scéna staré mapy z registru cest jako ostatní cesty mezi vsemi. Ves na cestě
+  se nesimuluje (lidé
   nestárnou ani nejí – pár dní); v přepínači je s poznámkou „na cestě“, po přepnutí se načte nová
   mapa s řádkem „Lidé jsou na cestě…“. Po příjezdu nabídka staveb ukáže jen zemnici a její
   umístění ves založí (`settleJourney`).

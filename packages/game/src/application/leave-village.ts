@@ -7,7 +7,6 @@ import {
 } from '../domain/village/disasters/plague-carriers';
 import {
   DIRECTIONS,
-  builtTrail,
   checkDwellingPlacement,
   checkSonLeader,
   departVillage,
@@ -16,15 +15,14 @@ import {
   generatedLineName,
   nameLineMan,
   setStewardOn,
-  edgeDistanceM,
   journeyArrived,
+  migrationTravel,
   placementVillageOf,
   settlersOf,
   suggestVillageName,
-  travelDays,
   travellingVillage,
-  villageCentre,
   type Direction8,
+  type MigrationTravel,
   type Position,
   type Settlers,
 } from '../domain/village';
@@ -36,11 +34,14 @@ import { updateLivingVillage, updateVillage } from './update-village';
 import type { HouseRepository } from './houses';
 import { targetSettlement } from './new-village';
 import { followPlayerLord } from './player-lord';
+import { recordMigrationLeg } from './migration-leg';
+import type { TravelRepository } from './travel-legs';
 import type { VillageRecord, VillageRepository } from './villages';
 
 // Odchod do nové vsi (migration.md – fáze 3 a 4): domácnosti vybraných obydlí odejdou a založí
-// ves na nové mapě vedle ve zvoleném směru (cesta 1–3 dny, pak první zemnice). Jedna ves, jedna
-// mapa – na téže mapě druhá ves nevznikne. Stará ves zůstane.
+// ves na nové mapě vedle ve zvoleném směru (cesta k okraji mapy, pak první zemnice). Jedna ves, jedna
+// mapa – na téže mapě druhá ves nevznikne. Stará ves zůstane. Cesta tempem výprav (travel.md –
+// Pravidla 2, `migrationTravel`) a noha v registru cest (`recordMigrationLeg`).
 
 export interface LeaveVillageDeps {
   settlements: SettlementRepository;
@@ -52,6 +53,8 @@ export interface LeaveVillageDeps {
   landscapes?: LandscapeSource;
   /** Rody – odejde-li hráčův muž, jeho ves se přepíše na novou (`followPlayerLord`). */
   houses?: Pick<HouseRepository, 'activeOf' | 'setLord'>;
+  /** Registr cest – noha stěhování pro scénu (`recordMigrationLeg`); bez něj nic. */
+  travel?: Pick<TravelRepository, 'record'>;
 }
 
 /**
@@ -119,7 +122,8 @@ export { FOREIGN_MAP_THERE, NO_DRY_MAP_THERE, NO_WORLD_CELL, OWN_MAP_THERE } fro
  * vsi; vojvodou nové vsi je on) – odejdou založit novou ves na nové mapě (jedna ves, jedna mapa –
  * jiný cíl než `map` server odmítne): sídelní sídlo dostane polohu (0, 0), vedle ve směru vznikne
  * nové sídlo s novou krajinou (prázdné vlastní sídlo na tom políčku se použije znovu) a lidé jsou
- * na cestě 1–3 dny (`travelDays`). Stará ves zůstane – i opuštěná, když odešli všichni.
+ * na cestě od dvorce ke kraji mapy tempem výprav (`migrationTravel`) – noha jde do registru cest.
+ * Stará ves zůstane – i opuštěná, když odešli všichni.
  */
 export async function leaveVillage(
   deps: LeaveVillageDeps,
@@ -161,7 +165,7 @@ export async function leaveVillage(
         {
           direction: destination.direction,
           departedDay: departed.day,
-          arrivalDay: departed.day + departed.travelDays,
+          arrivalDay: departed.day + departed.travel.days,
           ...(departed.plague ? { plagueUntil: plagueCarriedUntil(undefined, departed.day) } : {}),
         },
         input.afterFuneral?.stewardOnTheWay ?? false,
@@ -169,6 +173,15 @@ export async function leaveVillage(
     ),
   );
   if (!to) throw new Error(`Na nové mapě ${target.settlement.id} už ves stojí.`);
+  await recordMigrationLeg(deps, {
+    homeVillageId: input.villageId,
+    homeSettlementId: found.settlement.id,
+    toVillageId: to.id,
+    direction: destination.direction,
+    departedDay: departed.day,
+    milli: departed.travel.milli,
+    settlers: departed.settlers,
+  });
   if (deps.houses) {
     await followPlayerLord(
       { houses: deps.houses },
@@ -191,8 +204,8 @@ function sonVillage(deps: LeaveVillageDeps, input: LeaveVillageInput): string | 
 /**
  * Odchod ze staré vsi (dopočítané do dneška): domácnosti odejdou (`departVillage`), nebo syn
  * vojvody s poměrnou částí vsi (`departWithSon` – do kroniky jméno nové vsi `villageName`),
- * stará ves se uloží. Vrátí ji, osadníky, den odchodu a dny cesty na novou mapu ve směru
- * `direction` (od dvorce ke kraji mapy, po hotové stezce 1 den).
+ * stará ves se uloží. Vrátí ji, osadníky, den odchodu a čas cesty na novou mapu ve směru
+ * `direction` (`migrationTravel` – od dvorce ke kraji mapy tempem výprav).
  */
 async function depart(
   deps: LeaveVillageDeps,
@@ -206,13 +219,13 @@ async function depart(
       from: VillageRecord;
       settlers: Settlers;
       day: number;
-      travelDays: number;
+      travel: MigrationTravel;
       plague: boolean;
     }
   | { ok: false; reason: string }
 > {
   const captured: {
-    outcome: { settlers: Settlers; day: number; travelDays: number; plague: boolean } | null;
+    outcome: { settlers: Settlers; day: number; travel: MigrationTravel; plague: boolean } | null;
   } = {
     outcome: null,
   };
@@ -244,10 +257,7 @@ async function depart(
           ? departureBlock(current, input.dwellingIds, day)
           : checkSonLeader(current, sonId, day, undefined, fatherId).reason;
       if (block) return { ok: false, reason: block };
-      const days = travelDays(
-        edgeDistanceM(landscape, villageCentre(state), direction),
-        builtTrail(state, direction) !== null,
-      );
+      const travel = migrationTravel(state, landscape, direction);
       const departed =
         sonId === undefined
           ? departVillage(state, day, input.dwellingIds, direction)
@@ -258,7 +268,7 @@ async function depart(
             });
       // z vsi s morem ho osadníci nesou (disasters.md – Mor; plán nákaz – Úloha 11)
       const plague = villageHasPlague(state);
-      captured.outcome = { settlers: departed.settlers, day, travelDays: days, plague };
+      captured.outcome = { settlers: departed.settlers, day, travel, plague };
       if (!afterFuneral) return { ok: true, state: departed.state };
       // mateřská ves dál s nástupcem jako NPC vojvodou a správcem (seniorate.md, bod 4)
       const mother = cloneState(departed.state);
@@ -269,8 +279,8 @@ async function depart(
   if (!result.ok) return result;
   const { outcome } = captured;
   if (outcome === null) throw new Error('Odchod se nezapsal.');
-  const { settlers, day, travelDays: days, plague } = outcome;
-  return { ok: true, from: result.village, settlers, day, travelDays: days, plague };
+  const { settlers, day, travel, plague } = outcome;
+  return { ok: true, from: result.village, settlers, day, travel, plague };
 }
 
 export interface SettleJourneyInput {

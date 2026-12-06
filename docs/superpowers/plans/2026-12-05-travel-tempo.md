@@ -497,7 +497,7 @@ Až po Úloze 4 plánu cest ke stavbám (syn správce může změnit zlaté otis
 - Consumes: Úloha 0 (`travelMilliDays`, `TRAVEL`), Úloha 5 (`TravelLegPlan`, `recordTravelLegs`), `builtTrail`, `edgeDistanceM`, `villageCentre`.
 - Produces: `migrationTravel(state: VillageState, landscape: Landscape, direction: Direction8): { days: number; milli: number }` – hotová stezka tím směrem (`builtTrail`) → `travelMilliDays(trail.lengthM, TRAVEL.roadPace.trodden)`, jinak `travelMilliDays(edgeDistanceM(landscape, villageCentre(state), direction), 1)`; `days = max(1, ⌈milli ÷ 1000⌉)`. `StewardDirection.travelDays` z ní, pořadí směrů beze změny (stezka, pak kratší cesta ke kraji). Noha `kind: 'migration'` – jediná mapa (stará), `startMilli = departedDay × 1000`, úsek `milli`, `next` = mapa ve směru; posádka = osadníci, vozy, dobytek, koně.
 
-- [ ] **Step 1: Napiš padající testy**
+- [x] **Step 1: Napiš padající testy**
 
 ```ts
 it('stěhování po hotové stezce – její délka tempem vyšlapané', () => {
@@ -517,10 +517,11 @@ it('správce – směry v pořadí jako dřív', () => {
 it('leaveVillage – příjezd za dny migrationTravel a noha v registru', async () => {});
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** implementuj. **Step 4:** PASS, kontroly.
-- [ ] **Step 5: Zlaté otisky** – `nice -n 19 npm run test:slow`; změna jen s řádkem „stěhování tempem výprav (travel.md – Pravidla 2)“, jinak „beze změny“ v těle commitu.
-- [ ] **Step 6: Docs** – `docs/design/migration.md`: Cesta na novou mapu („1–3 herní dny… každých 400 m den, po stezce 1 den“ přeškrtnout, nově tempo výprav – Martin 5. 12. 2026: „ano, zpomal i zásilky a stěhování“; Návrh Clauda 6), řádky tabulky rozhodnutí (cesta 1–3 dny); věta „Lidé při odchodu ve scéně neodcházejí ke kraji mapy“ upravit až Úloha 10. `docs/code/village-people.md` (stěhování – dny cesty).
-- [ ] **Step 7: Commit** `feat(game): stěhování tempem výprav`.
+- [x] **Step 2:** → FAIL. **Step 3:** implementuj. **Step 4:** PASS, kontroly.
+- [x] **Step 5: Zlaté otisky** – `nice -n 19 npm run test:slow`; změna jen s řádkem „stěhování tempem výprav (travel.md – Pravidla 2)“, jinak „beze změny“ v těle commitu.
+- [x] **Step 6: Docs** – `docs/design/migration.md`: Cesta na novou mapu („1–3 herní dny… každých 400 m den, po stezce 1 den“ přeškrtnout, nově tempo výprav – Martin 5. 12. 2026: „ano, zpomal i zásilky a stěhování“; Návrh Clauda 6), řádky tabulky rozhodnutí (cesta 1–3 dny); věta „Lidé při odchodu ve scéně neodcházejí ke kraji mapy“ upravit až Úloha 10. `docs/code/village-people.md` (stěhování – dny cesty).
+- [x] **Step 7: Commit** `feat(game): stěhování tempem výprav`.
+- Hotovo (návrh Clauda při provedení): noha `migration` nese v `maps` **dvě mapy** – starou s oknem od začátku dne odchodu za `migrationTravel(…).milli` a sousední mapu ve směru (`neighbourCell`, i když ves syna vznikne na vzdálenějším políčku `sonCellNear`) s prázdným oknem (`enter` = `exit`; úseky `[milli, 0]`) – `onCell` ji nevrátí, `travellersOnCell` z ní dá scéně staré mapy `next` (kam lidé odcházejí). Plán nohy `migrationLegPlan` a posádka `migrationParty` (osadníci, vozy, skot – celé krávy, telata a voli –, koně; stáda jsou poměrná, proto dolů na celé kusy) v `departure.ts`; zápis `recordMigrationLeg` (nový `application/migration-leg.ts` – sídlo domova se načte znovu, sídelní sídlo mohlo právě dostat polohu; odříznutý rod a sídlo v archivu ne), klíč `migration:<nová ves>:there`, domov = stará ves. `StewardDirection` dostal volitelné `milli` – záznam schránky správce bez něj (z doby před tempem výprav) dojede podle dnů a do registru se nezapíše (Návrh Clauda 7); noha syna se zapíše jen při založení vsi (`createVillage`), ne při nalezení podle klíče založení. Web: náhled dnů odchodu `leaveOptions` (`apps/web/lib/departure-view.ts`) volá `migrationTravel` (`travelDays` zmizelo). Docs navíc `docs/design/steward.md` (Kam – „cesta 1 den“ přeškrtnuto) a `docs/code/village-steward.md`, `world.md` (Registr cest – Stěhování). Příklad: dvorec 900 m od kraje 3 dny (dřív 3), po stezce 1 100 m 3 dny (dřív 1), 560 m 2 dny (dřív 2). Zlaté otisky vsí beze změny (`test:slow` v čistém stromě HEAD + úloha: 29 souborů, 75 testů).
 
 ### Task 8: API scény – kdo právě jde mapou
 

@@ -17,6 +17,8 @@ import {
   targetSettlement,
 } from './new-village';
 import { withMapDiscoveries } from './found-village';
+import { recordMigrationLeg } from './migration-leg';
+import type { TravelRepository } from './travel-legs';
 import { findPlayerVillage } from './player-villages';
 import type { Settlement, SettlementRepository } from './settlements';
 import type { VillageRecord, VillageRepository } from './villages';
@@ -33,6 +35,8 @@ export interface SettleStewardDeparturesDeps {
   worldSeed: number;
   /** Rody – odejde-li hráčův muž, jeho ves se přepíše na novou (`followPlayerLord`). */
   houses?: Pick<HouseRepository, 'activeOf' | 'setLord'>;
+  /** Registr cest – noha syna pro scénu (`recordMigrationLeg`); bez něj nic. */
+  travel?: Pick<TravelRepository, 'record'>;
 }
 
 export interface SettleStewardDeparturesInput {
@@ -63,7 +67,7 @@ export async function settleStewardDepartures(
     const origin = stewardDepartureOrigin(found.village.id, record.id);
     const village =
       (await deps.villages.findByOrigin(origin)) ??
-      (await createVillage(deps, input.playerId, found.settlement, record, origin));
+      (await createVillage(deps, input.playerId, found, record, origin));
     if (!village) {
       // nikam nejde – započítat pokus, po několika se záznam nezkouší (osadníci zůstanou v něm)
       await updateRecord(deps.villages, found.village.id, (s) =>
@@ -106,19 +110,22 @@ export async function settleStewardDeparturesSafely(
 }
 
 /**
- * Založí ves záznamu na nové mapě v prvním směru bez vlastní vsi a bez cizí mapy – lidé jsou na cestě. Null –
- * nikam (všechny směry mají vlastní ves nebo cizí mapu, mapa bez místa ve světě; záznam čeká na další volání).
+ * Založí ves záznamu na nové mapě v prvním směru bez vlastní vsi a bez cizí mapy – lidé jsou na cestě
+ * a noha syna jde do registru cest (`recordMigrationLeg`; záznam bez `milli` z doby před tempem
+ * výprav ne). Null – nikam (všechny směry mají vlastní ves nebo cizí mapu, mapa bez místa ve světě;
+ * záznam čeká na další volání).
  */
 async function createVillage(
   deps: SettleStewardDeparturesDeps,
   playerId: string,
-  settlement: Settlement,
+  mother: { village: VillageRecord; settlement: Settlement },
   record: StewardDeparture,
   origin: string,
 ): Promise<VillageRecord | null> {
   const settlers = record.settlers;
   if (!settlers) return null;
-  for (const { direction, travelDays } of record.directions) {
+  const { settlement } = mother;
+  for (const { direction, travelDays, milli } of record.directions) {
     const target = await targetSettlement(deps, settlement, playerId, direction);
     if (!target.ok) {
       // souběžné vybavení mezitím ves tím směrem založilo – je to ona
@@ -143,7 +150,19 @@ async function createVillage(
       ...known,
       origin,
     });
-    if (village) return village;
+    if (!village) continue;
+    if (milli !== undefined) {
+      await recordMigrationLeg(deps, {
+        homeVillageId: mother.village.id,
+        homeSettlementId: settlement.id,
+        toVillageId: village.id,
+        direction,
+        departedDay: record.id,
+        milli,
+        settlers,
+      });
+    }
+    return village;
   }
   return null;
 }
