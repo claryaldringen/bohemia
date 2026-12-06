@@ -109,8 +109,8 @@ kódu. Fáze A dá Útok dnešní výpravě, fáze B převede tažení na skupin
 9. **Obránce ve fázi A** – napadená skupina zastaví a v boji ji vede boj (brání se kolem místa
    hloučku); rozkazy hráče jejím lidem server odmítne „V boji.“, dokud boj neskončí. Řízení obránců
    v boji přijde ve fázi B.
-10. **Dva boje o tytéž lidi** – útok na skupinu, která už je v boji s jinou výpravou, se odmítne
-    „Už bojují.“. Napadnou-li se dvě skupiny navzájem v témže okamžiku, boj napadené skupiny proti
+10. **Dva boje o tytéž lidi** – ~~útok na skupinu, která už je v boji s jinou výpravou, se odmítne
+    „Už bojují.“~~ (zrušeno bodem 30 – útočník se k běžícímu boji přidá, Úloha A6). Napadnou-li se dvě skupiny navzájem v témže okamžiku, boj napadené skupiny proti
     tomu, kdo ji napadl, skončí a počítá se jen jeden.
 11. **Válka a mapa** (bod 8) – válku začne až první boj (přepadení při otevření boje); skupina smí
     na mapu rodu ve válce – odmítnutí a odvolání výprav při válce zmizí. Tažení ve fázi A dál
@@ -156,7 +156,7 @@ Doplnění při Úloze A3 (6. 12. 2026, návrh Clauda – Martin pryč, „Dodě
   server odmítne už při rozkazu (text ochrany), zaniklý rod jako cíl, který tu není.
 - **Cíl musí někdo z vybraných vidět** – skupina cíle stojí na mapě vůdce výběru v dohledu
   některého z vybraných (lidé ze vsi stojí doma); jinak „Nevidí je.“. Bez války a bez tlačítka
-  Útok „Nejste ve válce.“, cíl v boji s jinou výpravou „Už bojují.“, rozkaz lidem napadené
+  Útok „Nejste ve válce.“, ~~cíl v boji s jinou výpravou „Už bojují.“~~ (bod 30), rozkaz lidem napadené
   skupiny „V boji.“ – ostatní vybraní rozkaz dostanou.
 - **Fakta o cizích skupinách** čte worker z jejich uložených stavů jednou za kolo a mapu, rody ve
   válce jednou za kolo; záměry z boje dostane napadená výprava v tom pořadí, ve kterém je boj vydal
@@ -172,9 +172,29 @@ Doplnění při Úloze A5 (6. 12. 2026, návrh Clauda – Martin pryč, „Dodě
   – každá ves jednou za výpravu. V míru se návštěva neohlašuje. Posel a útěk vsi přijdou s útokem
   skupiny na ves (fáze B).
 - **Stráž za války** (bod 20) – Stráž sama zaútočí na skupinu rodu ve válce, která se k některému
-  jejímu hloučku přiblíží na 30 m (nejbližší; skupinu v boji s jinou výpravou nechá). Po boji
+  jejímu hloučku přiblíží na 30 m (nejbližší; ~~skupinu v boji s jinou výpravou nechá~~ – od bodu 30
+  i tu, přidá se k jejímu boji). Po boji
   nepronásleduje další skupiny v dohledu – vrátí se na své místo a hlídá dál; zlomená Stráž jde
   domů a hlídání končí. Nový rozkaz hráče útok i návrat zruší jako u každé skupiny.
+
+Doplnění při Úloze A6 (6. 12. 2026, bod 30 – Martin: „Ano, každý může zaútočit na toho na oho chce.
+Nevím, proč by měl někdo dostat hlášku už bojují“; návrh Clauda, kde Martin nerozhodl):
+
+- **Boj patří tomu, kdo ho začal** – kdo zaútočí na skupinu, která už bojuje, se k tomu boji přidá
+  na opačnou stranu, než stojí jeho cíl: na lidi napadené skupiny (nebo jejich pomocníky) se přidá
+  k útočníkům, na útočníka se přidá k napadeným. Lidé z víc výprav i víc rodů (pán a vazal, ale
+  i kdokoli jiný) tak stojí na jedné straně; spojenectví se nevynucuje.
+- **Přidání** – útočník dojde na dohled, zastaví a v nejbližším kroku ho boj přijme (síla jeho lidí
+  podle jejich vsi jako u obránců; jezdec se přidá pěšky – návrh Clauda, fakta o koních cizí
+  výpravy boj nezná). Do konce boje jeho lidé bojují s ostatními na „útočit na vše“ a hráč je jako
+  napadené lidi neřídí („V boji.“) – řízení lidí v cizím boji přijde s řízením obránců (B6).
+- **Válka a upozornění** – každý nový útočník začne válku s rodem svého cíle jako přepadení (běží-li,
+  jen střet); hráč napadené skupiny dostane „… napadl naše lidi!“, když se přidá útočník z rodu,
+  který na té straně ještě nebojuje.
+- **Konec boje** – každá skupina v boji dostane své ztráty; poražená strana jde domů, vítězové
+  i ostatní pomocníci zůstanou stát a po 3 dnech jdou domů (další cíl hledá jen ten, kdo boj začal).
+- **Útok na spojence uprostřed vlastního boje** (na skupinu, která v našem boji stojí na naší
+  straně) se zahodí – návrh Clauda, spojenec se nestane nepřítelem uprostřed boje.
 
 ## Body k rozhodnutí
 

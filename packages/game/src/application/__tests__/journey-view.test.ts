@@ -318,5 +318,17 @@ describe('expeditionVisitorsOnCell (plán 2026-12-06-groups – Úloha A4)', () 
     });
     const other = await expeditionVisitorsOnCell(w.deps, { playerId: 'pb', cell: EMPTY });
     expect(other.find((v) => !v.own)?.fight).toBeUndefined();
+    // lidé hráče jsou v tom boji hostem mezi útočníky (Úloha A6) – boj ze strany útočníka, i u nich
+    patch(w.journeys, w.id, (s) => {
+      const { journeyId, partyId, playerId, houseId, villageId } = target;
+      const guest = { journeyId, partyId, playerId, houseId, villageId, group: -1 };
+      s.fights![0]!.guests = [{ ...guest, side: 'attack' }];
+    });
+    patch(w.journeys, 'jny-b', (s) => {
+      s.parties[0]!.engaged = { journeyId: w.id, fightId: 3, side: 'attack' };
+    });
+    const guest = await expeditionVisitorsOnCell(w.deps, { playerId: 'pb', cell: EMPTY });
+    expect(guest.find((v) => !v.own)?.fight?.fighters[0]?.health).toBe(90);
+    expect(guest.find((v) => v.own)?.fight?.fighters).toHaveLength(1);
   });
 });

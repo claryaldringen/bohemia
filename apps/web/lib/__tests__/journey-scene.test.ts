@@ -380,7 +380,7 @@ describe('boj skupin ve scéně (plán 2026-12-06-groups – Úloha A4)', () => 
     houseId: 'hb',
     villageId: 'vb',
   };
-  const fight = { id: 3, cell: HOME, target: TARGET, parties: [0], battle: BATTLE };
+  const fight = { id: 3, cell: HOME, target: TARGET, parties: [0], guests: [], battle: BATTLE };
 
   it('rod ve válce – hlouček nese atWar (pravé tlačítko na něj je Útok)', () => {
     const [own, enemy] = sceneJourneysOf({
@@ -410,6 +410,17 @@ describe('boj skupin ve scéně (plán 2026-12-06-groups – Úloha A4)', () => 
       villageId: 'v1',
     });
     expect(attacked).toEqual([]);
+  });
+
+  it('host vlastního boje (skupina jiné výpravy přidaná k boji) se nekreslí – kreslí ho boj', () => {
+    const guests = [{ journeyId: 'j3', partyId: 4 }];
+    const drawn = sceneJourneysOf({
+      own: [view({ fights: [{ ...fight, guests }] })],
+      visitors: [visitor(), visitor({ journeyId: 'j3', partyId: 4 }), visitor({ journeyId: 'j4' })],
+      cell: HOME,
+      villageId: 'v1',
+    });
+    expect(drawn.map((j) => j.journeyId.split(':')[0])).toEqual(['j4']);
   });
 
   it('sceneFightOf – vlastní boj na této mapě, nebo boj cizí skupiny s našimi lidmi; jinak null', () => {

@@ -128,14 +128,16 @@ export interface ExpeditionView {
 
 /**
  * Boj útočící skupiny, jak ho vidí její hráč (plán 2026-12-06-groups – Úloha A4): mapa, cíl,
- * skupiny výpravy v boji (`parties` – ve scéně je kreslí boj, ne hloučky) a boj pro scénu
- * (`warSceneBattleOf` – strana útočníka).
+ * skupiny výpravy v boji (`parties` – ve scéně je kreslí boj, ne hloučky), skupiny jiných výprav
+ * přidané k boji (`guests` – Úloha A6, také je kreslí boj) a boj pro scénu (`warSceneBattleOf` –
+ * strana útočníka).
  */
 export interface FightView {
   id: number;
   cell: GridCell;
   target: FightTarget;
   parties: number[];
+  guests: { journeyId: string; partyId: number }[];
   battle: WarSceneBattle;
 }
 
@@ -256,6 +258,7 @@ function fightViews(fights: readonly JourneyFight[], day: number): FightView[] {
             cell: { ...f.cell },
             target: structuredClone(f.target),
             parties: [...f.parties],
+            guests: (f.guests ?? []).map((g) => ({ journeyId: g.journeyId, partyId: g.partyId })),
             battle,
           },
         ]

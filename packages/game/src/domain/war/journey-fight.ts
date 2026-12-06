@@ -7,6 +7,7 @@ import {
   openBattle,
   type BattleAttacker,
   type BattleField,
+  type BattleSide,
   type BattleState,
   type Fighter,
 } from './battle';
@@ -15,6 +16,9 @@ import { fightStrength } from './fight-strength';
 import { homeVillage, riderHorse } from './journey-horses';
 import { chooseFoe, sameTarget, standApart, stopRest, turnHome } from './journey-parties';
 import type {
+  FightGuest,
+  FightRef,
+  FightSeat,
   FightTarget,
   JourneyFight,
   JourneyGroup,
@@ -45,6 +49,11 @@ import { hoursPerTick, tickRandom } from './ticks';
 // upozornění `party-attacked`. Stráž (groups.md, bod 20 – Martin 6. 12. 2026: „Mezi stráží
 // a vojskem držícím místo není žádný rozdíl - jen v počtu“): hlídka za války sama zaútočí na
 // nepřítele blíž než `WAR.holdPlaceM` (`guard`) a po útoku se vrátí na své místo (`guardAt`).
+// Víc útočníků v jednom boji (groups.md, bod 30 – Martin 6. 12. 2026: „Ano, každý může zaútočit na
+// toho na oho chce. Nevím, proč by měl někdo dostat hlášku už bojují“; Úloha A6): útok na skupinu,
+// která už bojuje v boji jiné výpravy, se k tomu boji přidá na opačnou stranu, než stojí cíl
+// (`joinFight` – skupina stojí v dohledu, `joining`); výprava, které boj patří, ji z fakt přijme
+// (`admitGuests` – host boje `FightGuest`) a pošle jí `engaged`, na konci ztráty a propuštění.
 
 /**
  * Takt útoků a bojů výpravy (`journeyTick` po příkazech a čekání, před pohybem): napřed Stráž za
@@ -98,8 +107,8 @@ function spotsOf(presence: PartyPresence | undefined, cell: GridCell): Spot[] {
 
 /**
  * Stráž za války (groups.md, bod 20): skupina rodu ve válce (`enemyHouses`), jejíž hlouček je blíž
- * než `WAR.holdPlaceM` od některého hloučku Stráže na téže mapě a není v boji s jinou výpravou,
- * dostane útok – nejbližší (při shodě první z fakt). Místo Stráže (`guardAt`) je místo jejího
+ * než `WAR.holdPlaceM` od některého hloučku Stráže na téže mapě (i když už bojuje – přidá se k boji,
+ * bod 30), dostane útok – nejbližší (při shodě první z fakt). Místo Stráže (`guardAt`) je místo jejího
  * prvního hloučku – po útoku se tam vrátí (`endAttack`). V míru nic; mapy se čtou jen za války.
  */
 function guard(s: JourneyState, p: JourneyParty, ctx: TickContext): void {
@@ -117,7 +126,7 @@ function guard(s: JourneyState, p: JourneyParty, ctx: TickContext): void {
   for (const cell of cells.values()) {
     const here = own.filter((g) => sameCell(g.cell, cell));
     for (const x of presencesOn(cell, ctx)) {
-      if (x.journeyId === s.id || !enemies.has(x.houseId) || fightsOther(s, x)) continue;
+      if (x.journeyId === s.id || !enemies.has(x.houseId)) continue;
       for (const spot of spotsOf(x, cell)) {
         for (const g of here) {
           const d = dist2(g.pos, spot.pos);
@@ -135,16 +144,11 @@ function guard(s: JourneyState, p: JourneyParty, ctx: TickContext): void {
   p.guardAt = { cell: { ...post.cell }, pos: { ...post.pos } };
 }
 
-/** Je skupina `x` v boji jiné výpravy než `s` (`engagedBy`)? */
-function fightsOther(s: JourneyState, x: PartyPresence): boolean {
-  return x.engagedBy !== null && x.engagedBy !== s.id;
-}
-
 /**
  * Přiblížení (Rozhodnutí plánu 4): cíl se hledá na mapách hloučků skupiny (v pořadí hloučků). Na
- * žádné není (odešel, výprava skončila, nemá lidi), nebo bojuje s jinou výpravou (`engagedBy` –
- * Rozhodnutí plánu 10) – útok skončí, skupina stojí a čeká (`stopRest`).
- * V dohledu – boj (`openFight`). Jinak jdou všechny hloučky k hloučku cíle nejbližšímu prvnímu z nich
+ * žádné není (odešel, výprava skončila, nemá lidi) – útok skončí, skupina stojí a čeká (`stopRest`).
+ * V dohledu – boj (`openFight`), nebo, bojuje-li cíl v boji jiné výpravy, přidání k němu
+ * (`joinFight`; groups.md, bod 30). Jinak jdou všechny hloučky k hloučku cíle nejbližšímu prvnímu z nich
  * na mapě cíle; cíl se obnoví, až hlouček stojí (došel, nebo nový útok) a cíl je jinde – po cestě
  * se úsek nepočítá znovu každý takt.
  */
@@ -160,30 +164,30 @@ function approach(
   const t = p.attack!;
   const cells = new Map(own.map((g) => [cellKey(g.cell), g.cell]));
   let cell: GridCell | null = null;
+  let presence: PartyPresence | null = null;
   let spots: Spot[] = [];
   for (const c of cells.values()) {
-    const presence = presencesOn(c, ctx).find((x) => sameTarget(x, t));
-    // cíl už bojuje s jinou výpravou – útok se zahodí (Rozhodnutí plánu 10, Úloha A2)
-    if (presence !== undefined && fightsOther(s, presence)) {
-      endAttack(s, p, out);
-      return;
-    }
-    spots = spotsOf(presence, c);
-    if (spots.length > 0) {
+    const found = presencesOn(c, ctx).find((x) => sameTarget(x, t));
+    spots = spotsOf(found, c);
+    if (found !== undefined && spots.length > 0) {
       cell = c;
+      presence = found;
       break;
     }
   }
-  if (cell === null) {
+  if (cell === null || presence === null) {
     endAttack(s, p, out);
     return;
   }
   const grid = gridOf(cell, s.day, ctx);
   const here = own.filter((g) => sameCell(g.cell, cell));
   if (here.some((g) => spots.some((x) => inSight(grid, g.pos, x.pos)))) {
-    openFight(s, p, cell, spots, tick, ctx, out);
+    const seat = presence.fight;
+    if (seat !== null && seat.journeyId !== s.id) joinFight(s, p, seat, cell, ctx, out);
+    else openFight(s, p, cell, spots, tick, ctx, out);
     return;
   }
+  delete p.joining;
   const lead = (here[0] ?? own[0]!).pos;
   const spot = nearest(lead, spots);
   for (const g of own) {
@@ -203,6 +207,7 @@ function approach(
 function endAttack(s: JourneyState, p: JourneyParty, out: TickOut): void {
   const post = p.patrol !== undefined ? p.guardAt : undefined;
   delete p.attack;
+  delete p.joining;
   delete p.guardAt;
   stopRest(s, p, out);
   if (post === undefined) return;
@@ -211,12 +216,69 @@ function endAttack(s: JourneyState, p: JourneyParty, out: TickOut): void {
 }
 
 /**
+ * Přidání k cizímu boji (groups.md, bod 30; Úloha A6): cíl v dohledu bojuje v boji `seat` jiné
+ * výpravy – skupina zastaví a čeká, až ji ten boj přijme (`joining` na opačnou stranu, než stojí cíl;
+ * přijme ji výprava, které boj patří – `admitGuests`). Válku začne vůči rodu cíle jako otevření boje
+ * (`attacks`) a hráč cíle dostane `party-attacked`, není-li na té straně boje už někdo z rodu
+ * výpravy. Čeká-li už na týž boj a stranu – nic (hlásí se jednou).
+ */
+function joinFight(
+  s: JourneyState,
+  p: JourneyParty,
+  seat: FightSeat,
+  cell: GridCell,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  const side: BattleSide = seat.side === 'attack' ? 'defend' : 'attack';
+  const want: FightSeat = { journeyId: seat.journeyId, fightId: seat.fightId, side };
+  if (p.joining !== undefined && sameSeat(p.joining, want)) return;
+  p.joining = want;
+  // stojí v dohledu – čekání (`waitDays`) skupině s útokem neběží
+  stopRest(s, p, out);
+  const t = p.attack!;
+  (out.attacks ??= []).push({ defenderHouseId: t.houseId, day: s.day });
+  // nový útočník z jiného rodu (Rozhodnutí plánu 13): na straně výpravy ještě nikdo z jejího rodu
+  const others = presencesOn(cell, ctx).some(
+    (x) =>
+      x.houseId === s.houseId &&
+      ((x.fight !== null && sameSeat(x.fight, want)) ||
+        (x.joining !== undefined && sameSeat(x.joining, want))),
+  );
+  const own = s.parties.some(
+    (q) =>
+      q !== p &&
+      ((q.joining !== undefined && sameSeat(q.joining, want)) ||
+        (q.engaged !== undefined &&
+          sameSeat({ ...q.engaged, side: q.engaged.side ?? 'defend' }, want))),
+  );
+  if (others || own) return;
+  out.notices.push({
+    playerId: t.playerId,
+    kind: 'party-attacked',
+    payload: { villageId: t.villageId, houseId: s.houseId },
+    gameDay: s.day,
+  });
+}
+
+/** Týž boj a strana. */
+function sameSeat(a: FightSeat, b: FightSeat): boolean {
+  return sameFight(a, b) && a.side === b.side;
+}
+
+/** Týž boj (výprava a id boje). */
+function sameFight(a: FightRef, b: FightRef): boolean {
+  return a.journeyId === b.journeyId && a.fightId === b.fightId;
+}
+
+/**
  * Otevření boje (Rozhodnutí plánu 4–6): skupina zastaví, každý její člověk stojí ve vlastním hloučku
  * (`standApart` – poloha hloučku je poloha bojovníka). Bojují její živí nezranění lidé na mapě
  * cíle (`a:<id osoby>`, skupina boje = skupina výpravy s rozkazem „útočit na vše“, šik pět v řadě
  * po 2 m jako tažení) proti lidem hloučků cíle (`partyDefenders` – síla ze stavu domovské vsi
- * cíle, každý hlouček stojí u svého místa). Běží-li už boj výpravy s týmž cílem na téže mapě,
- * skupina se do něj přidá; jinak nový boj (`nextId`), útok na rod cíle (`attacks` – válka prvním
+ * cíle, každý hlouček stojí u svého místa). Běží-li už boj výpravy s týmž cílem na téže mapě (cíl
+ * boje, nebo host mezi napadenými – Úloha A6), skupina se do něj přidá; útok na hosta mezi útočníky
+ * vlastního boje se zahodí (návrh Clauda – spojenec se nestane nepřítelem uprostřed boje); jinak nový boj (`nextId`), útok na rod cíle (`attacks` – válka prvním
  * bojem, Rozhodnutí plánu 11) a cílové výpravě záměr `engaged` v tomto taktu (Rozhodnutí plánu 9).
  * Nikdo k boji (zranění, cíl bez lidí ve vsi) – útok skončí.
  */
@@ -235,12 +297,17 @@ function openFight(
   const field = fieldOf(s, cell, ctx);
   const attackers = attackersOf(s, p, home, cell, field);
   const running = (s.fights ?? []).find(
-    (f) => sameTarget(f.target, t) && sameCell(f.cell, cell) && f.battle.outcome === 'ongoing',
+    (f) =>
+      sameCell(f.cell, cell) &&
+      f.battle.outcome === 'ongoing' &&
+      (sameTarget(f.target, t) || (f.guests ?? []).some((g) => sameTarget(g, t))),
   );
-  if (attackers.length === 0) {
+  const ally = running?.guests?.some((g) => sameTarget(g, t) && g.side === 'attack') ?? false;
+  if (attackers.length === 0 || ally) {
     endAttack(s, p, out);
     return;
   }
+  delete p.joining;
   const groups = [{ id: p.id, order: 'attack-all' as const, holdAt: null }];
   let fight: JourneyFight;
   if (running) {
@@ -373,7 +440,8 @@ function fieldOf(s: JourneyState, cell: GridCell, ctx: TickContext): BattleField
 
 /**
  * Takt boje: boj bez skupin výpravy (všechny odešly rozkazem či napadením – `leaveFights`) skončí
- * `withdrawn` bez taktu boje. Jinak bojovníci, jejichž člověk už v boji není, odejdou (`dropStrays`),
+ * `withdrawn` bez taktu boje. Jinak boj přijme skupiny jiných výprav, které se k němu přidávají
+ * (`admitGuests`), bojovníci, jejichž člověk už v boji není, odejdou (`dropStrays`),
  * řízení podle kliku na člověka skončí s jeho pádem (`releaseChosen`), `battleTick` s náhodou
  * `fight:<id>`, propis útočníků (`syncAttackers`). Rozhodnutý boj skončí (`endFight`). Vrátí, zda
  * byly ztráty.
@@ -390,6 +458,7 @@ function battleStep(
   let losses = false;
   if (b.outcome === 'ongoing') {
     const field = fieldOf(s, fight.cell, ctx);
+    admitGuests(s, fight, tick, ctx, out);
     dropStrays(s, fight);
     releaseChosen(b);
     battleTick(b, field, tickRandom(s.seed, tick, `fight:${fight.id}`));
@@ -397,6 +466,87 @@ function battleStep(
   }
   if (b.outcome !== 'ongoing') endFight(s, fight, ctx, out);
   return losses;
+}
+
+/**
+ * Hosté boje (groups.md, bod 30; Úloha A6): skupina jiné výpravy na mapě boje, která se k němu
+ * přidává (`PartyPresence.joining` na tento boj) a v boji ještě není, vstoupí na svou stranu – její
+ * lidé z fakt (hloučky na mapě boje) silou ze stavu domovské vsi (`partyDefenders` jako obránci; jezdec
+ * bez koně – fakta koně nenesou, návrh Clauda), bojovníci `j:<výprava>:<id osoby>` ve vlastní
+ * skupině boje (útočníci s rozkazem „útočit na vše“). Její výprava dostane `engaged` v tomto taktu
+ * (`side` u útočníků). Domovská ves zanikla, nikdo zdravý – nic; ves nenačtená – `MissingData`.
+ */
+function admitGuests(
+  s: JourneyState,
+  fight: JourneyFight,
+  tick: number,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  for (const x of presencesOn(fight.cell, ctx)) {
+    const j = x.joining;
+    if (j === undefined || !sameFight(j, { journeyId: s.id, fightId: fight.id })) continue;
+    if (sameTarget(fight.target, x) || (fight.guests ?? []).some((g) => sameTarget(g, x))) continue;
+    const home = ctx.world.villageAt(x.villageId, s.day);
+    if (home === null) {
+      if (ctx.world.villageGone?.(x.villageId)) continue;
+      throw new MissingData([], [x.villageId]);
+    }
+    const men = partyDefenders(home, spotsOf(x, fight.cell), s.day);
+    if (men.length === 0) continue;
+    const group = -((fight.guests?.length ?? 0) + 1);
+    const added =
+      j.side === 'attack'
+        ? openBattle({
+            attackers: men.map((d) => ({
+              member: d.personId,
+              group,
+              line: d.line,
+              mounted: false,
+              strength: d.strength,
+              ...(d.bowSkill !== undefined ? { bowSkill: d.bowSkill } : {}),
+              health: WAR.combat.health,
+              pos: d.pos,
+            })),
+            defenders: [],
+            groups: [{ id: group, order: 'attack-all', holdAt: null }],
+            commander: null,
+            deputy: null,
+            liveCommand: false,
+          })
+        : openBattle({
+            attackers: [],
+            defenders: men.map((d) => ({ ...d, houseGroup: group })),
+            groups: [],
+            commander: null,
+            deputy: null,
+            liveCommand: false,
+          });
+    for (const f of added.fighters) f.id = `j:${x.journeyId}:${f.ref}`;
+    fight.battle.fighters.push(...added.fighters);
+    fight.battle.groups.push(...added.groups);
+    const { journeyId, partyId, playerId, houseId, villageId } = x;
+    const guest: FightGuest = {
+      journeyId,
+      partyId,
+      playerId,
+      houseId,
+      villageId,
+      side: j.side,
+      group,
+    };
+    (fight.guests ??= []).push(guest);
+    (out.fightCommands ??= []).push({
+      journeyId,
+      tick,
+      body: {
+        kind: 'engaged',
+        party: partyId,
+        by: { journeyId: s.id, fightId: fight.id },
+        ...(j.side === 'attack' ? { side: 'attack' as const } : {}),
+      },
+    });
+  }
 }
 
 /** Živí lidé výpravy ve skupinách boje – podle id bojovníka. */
@@ -411,13 +561,15 @@ function fightingPeople(s: JourneyState, fight: JourneyFight): Set<string> {
 }
 
 /**
- * Bojovník útoku, jehož člověk ve skupině boje už není (zemřel doma – `homeDay`, odešel rozkazem),
- * v boji dál nejedná – je pryč z bojiště (`fled`).
+ * Bojovník útoku výpravy (`a:`), jehož člověk ve skupině boje už není (zemřel doma – `homeDay`,
+ * odešel rozkazem), v boji dál nejedná – je pryč z bojiště (`fled`). Hosty boje vede jejich výprava
+ * až po propuštění – zůstávají.
  */
 function dropStrays(s: JourneyState, fight: JourneyFight): void {
   const on = fightingPeople(s, fight);
   for (const f of fight.battle.fighters) {
-    if (f.side !== 'attack' || on.has(f.id) || f.state === 'down' || f.state === 'fled') continue;
+    if (f.side !== 'attack' || !f.id.startsWith('a:') || on.has(f.id)) continue;
+    if (f.state === 'down' || f.state === 'fled') continue;
     f.state = 'fled';
     f.aim = null;
     f.chosen = null;
@@ -521,35 +673,53 @@ export function abandonFights(s: JourneyState, out: TickOut): void {
  * konce: ztráty obránců (`army-losses` – ležící zabití `fallen`, ostatní ležící `wounded`;
  * `turnHome`, vyhráli-li útočníci – obránci zlomení) a propuštění (`released`) s místem, kde obránci
  * stáli (`standingPlace`). Obojí nese boj (`by`) – ves ztráty použije jednou, propuštění platí jen
- * pro skupinu napadenou tímto bojem.
+ * pro skupinu napadenou tímto bojem. Totéž dostane každý host boje (Úloha A6) za své bojovníky –
+ * domů jde, prohrála-li jeho strana; cíl první, hosté v pořadí přijetí.
  */
 function releaseTarget(s: JourneyState, fight: JourneyFight, out: TickOut): void {
   const t = fight.target;
   const b = fight.battle;
+  const targetMen = b.fighters.filter((f) => f.side === 'defend' && f.id.startsWith('d:'));
+  releaseParty(s, fight, t, targetMen, b.outcome === 'attackers', out);
+  for (const g of fight.guests ?? []) {
+    const men = b.fighters.filter((f) => f.side === g.side && f.group === g.group);
+    const lost = g.side === 'attack' ? b.outcome === 'defenders' : b.outcome === 'attackers';
+    releaseParty(s, fight, g, men, lost, out);
+  }
+}
+
+/** Ztráty a propuštění skupiny `party` jiné výpravy z bojovníků `men` (oba v taktu konce). */
+function releaseParty(
+  s: JourneyState,
+  fight: JourneyFight,
+  party: Pick<FightGuest, 'journeyId' | 'partyId'>,
+  men: readonly Fighter[],
+  turnHome: boolean,
+  out: TickOut,
+): void {
   const by = { journeyId: s.id, fightId: fight.id };
-  const defenders = b.fighters.filter((f) => f.side === 'defend');
-  const down = defenders.filter((f) => f.state === 'down');
+  const down = men.filter((f) => f.state === 'down');
   (out.fightCommands ??= []).push(
     {
-      journeyId: t.journeyId,
+      journeyId: party.journeyId,
       tick: s.tick,
       body: {
         kind: 'army-losses',
-        party: t.partyId,
+        party: party.partyId,
         fallen: down.filter((f) => f.killed).map((f) => f.ref),
         wounded: down.filter((f) => !f.killed).map((f) => f.ref),
-        turnHome: b.outcome === 'attackers',
+        turnHome,
         by,
       },
     },
     {
-      journeyId: t.journeyId,
+      journeyId: party.journeyId,
       tick: s.tick,
       body: {
         kind: 'released',
-        party: t.partyId,
+        party: party.partyId,
         by: { ...by },
-        at: standingPlace(defenders, fight.cell),
+        at: standingPlace(men, fight.cell),
       },
     },
   );
@@ -579,8 +749,9 @@ function standingPlace(
 
 /**
  * Další cíl po vyhraném boji: skupina jiné výpravy z rodu ve válce s rodem výpravy
- * (`enemyHouses`), která není v boji s jinou výpravou a kterou vidí některý hlouček skupiny na
- * mapě boje – nejbližší (při shodě první z fakt). Poražený cíl to není. Žádná – null.
+ * (`enemyHouses`), kterou vidí některý hlouček skupiny na mapě boje – nejbližší (při shodě první
+ * z fakt); bojuje-li jinde, útok se k tomu boji přidá (groups.md, bod 30). Cíl ani hosté
+ * skončeného boje to nejsou. Žádná – null.
  */
 function nextTarget(
   s: JourneyState,
@@ -597,7 +768,9 @@ function nextTarget(
   let bestD = Infinity;
   for (const x of presencesOn(cell, ctx)) {
     if (x.journeyId === s.id || !enemies.has(x.houseId)) continue;
-    if (fightsOther(s, x) || sameTarget(fight.target, x)) continue;
+    if (sameTarget(fight.target, x) || (fight.guests ?? []).some((g) => sameTarget(g, x))) {
+      continue;
+    }
     for (const spot of spotsOf(x, cell)) {
       for (const g of own) {
         const d = dist2(g.pos, spot.pos);

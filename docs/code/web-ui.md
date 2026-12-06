@@ -1389,7 +1389,7 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
   z `ExpeditionVisitor.atWar`) → `attack` s `force: false` a nad ním kurzor Útoku; skupina bez války
   je obyčejné „Jdi sem“. Cíl skládá `attackTarget(hit, ownJourneys, force)` (`lib/scene/journey-orders.ts`
   – výprava vybraných cílem není, id člověka jen u vlastních lidí). Odmítnutí serveru (`expeditionReason`
-  – „Nevidí je.“, „Nejste ve válce.“, „Už bojují.“, „V boji.“, text ochrany) je u kurzoru jako u rozkazu.
+  – „Nevidí je.“, „Nejste ve válce.“, „V boji.“, text ochrany; „Už bojují.“ zaniklo s Úlohou A6) je u kurzoru jako u rozkazu.
 - **Testy** – `hud/__tests__/ExpeditionButtons.behavior.test.tsx` (Útok doma i ve skupině, zašedlý
   v boji, ikona a popisek, přepnutí), `use-expedition-orders.behavior.test.tsx` (pravé tlačítko ve
   válce a mimo ni, tlačítko + klik na člověka i zvíře, zrušení), `lib/scene/__tests__/journey-orders.test.ts`

@@ -46,9 +46,10 @@ interface Setup {
   houses: InMemoryHouses;
   villages: InMemoryVillages;
   target: FightTarget;
-  /** Rody hráčů `pa` a `pb`. */
+  /** Rody hráčů `pa`, `pb` a `pc` (třetí rod jen s `third`). */
   a: string;
   b: string;
+  c: string;
 }
 
 /** Stráž – hlídání s blokováním cesty dovnitř (patrols.md – Pravidla 2). */
@@ -61,15 +62,19 @@ const GUARD = {
  * Lhota (rod hráče `pa`, lidé 1–3 u x = 5) a Brod (rod `pb`, lidé 11 a 12 u x = `targetX`, výchozí
  * 85) na jedné mapě; `guard` – výprava j1 hlídá (Stráž) a neútočí rozkazem.
  */
-async function setup(opts: { targetX?: number; guard?: boolean } = {}): Promise<Setup> {
+async function setup(
+  opts: { targetX?: number; guard?: boolean; third?: boolean } = {},
+): Promise<Setup> {
   const houses = new InMemoryHouses();
   const old = new Date(msOfTick(LAUNCH, world) - 60 * DAY_MS);
   const a = await houses.create({ playerId: 'pa', kind: 'player', createdAt: old });
   const b = await houses.create({ playerId: 'pb', kind: 'player', createdAt: old });
+  const c = await houses.create({ playerId: 'pc', kind: 'player', createdAt: old });
   const villages = new InMemoryVillages();
   for (const [id, ids] of [
     ['lhota', [1, 2, 3]],
     ['brod', [11, 12]],
+    ['kamen', [21, 22]],
   ] as const) {
     villages.records.set(id, {
       id,
@@ -84,6 +89,7 @@ async function setup(opts: { targetX?: number; guard?: boolean } = {}): Promise<
   for (const [id, playerId, houseId, villageId, x, ids] of [
     ['j1', 'pa', a.id, 'lhota', 5, [1, 2, 3]],
     ['j2', 'pb', b.id, 'brod', opts.targetX ?? 85, [11, 12]],
+    ...(opts.third ? ([['j3', 'pc', c.id, 'kamen', 45, [21, 22]]] as const) : []),
   ] as const) {
     const state = newJourney(
       {
@@ -143,7 +149,7 @@ async function setup(opts: { targetX?: number; guard?: boolean } = {}): Promise<
       body: { kind: 'attack', target },
     });
   }
-  return { deps, journeys, wars, notices, houses, villages, target, a: a.id, b: b.id };
+  return { deps, journeys, wars, notices, houses, villages, target, a: a.id, b: b.id, c: c.id };
 }
 
 /** Kola smyčky po `every` taktech; výsledky kol. */
@@ -279,5 +285,32 @@ describe('stepJourneys – ves reaguje a Stráž za války (Úloha A5)', () => {
     expect(s.notices.notices.filter((n) => n.kind === 'foreign-army')).toMatchObject([
       { playerId: 'pb', payload: { villageId: 'brod', name: 'brod' } },
     ]);
+  });
+});
+
+describe('stepJourneys – víc útočníků v jednom boji (groups.md, bod 30)', () => {
+  it('druhý útočník jiné výpravy a rodu se k boji přidá – válka i jeho rodu, engaged se stranou, po boji ztráty', async () => {
+    const s = await setup({ third: true });
+    let tick = LAUNCH + 1;
+    for (; tick < END; tick += 4) {
+      await rounds(s.deps, tick, tick);
+      if ((await stored(s, 'j2')).parties[0]!.engaged) break;
+    }
+    await s.journeys.addIntent('j3', {
+      tick: tick + 1,
+      byPlayer: 'pc',
+      body: { kind: 'attack', target: s.target },
+    });
+    await rounds(s.deps, tick + 4, END);
+    const toJ3 = s.journeys.intents
+      .filter((i) => i.journeyId === 'j3' && i.body.kind !== 'attack')
+      .map((i) => i.body);
+    expect(toJ3.map((b) => b.kind)).toEqual(['engaged', 'army-losses', 'released']);
+    expect(toJ3[0]).toMatchObject({ party: 0, by: { journeyId: 'j1' }, side: 'attack' });
+    expect(toTarget(s)).toEqual(['engaged', 'army-losses', 'released']);
+    expect(await s.wars.activeBetween(s.c, s.b)).not.toBeNull();
+    const j3 = await stored(s, 'j3');
+    expect(j3.parties.some((p) => p.engaged || p.joining || p.attack)).toBe(false);
+    expect(s.notices.notices.filter((n) => n.kind === 'party-attacked')).toHaveLength(2);
   });
 });

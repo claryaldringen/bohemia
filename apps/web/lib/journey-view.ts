@@ -131,8 +131,6 @@ export function expeditionReason(reason: ExpeditionReason, female = false, strik
       return 'Nejste ve válce.';
     case 'protected':
       return 'Rod je chráněn.';
-    case 'in-battle':
-      return 'Už bojují.';
     case 'engaged':
       return 'V boji.';
     case 'no-village':
@@ -336,8 +334,8 @@ export function sceneJourneysOf(input: {
   const out: SceneJourney[] = [];
   if (!cell) return out;
   const done = new Set<string>();
-  // lidi v boji kreslí boj (plán 2026-12-06-groups – Úloha A4): útočící skupiny vlastních bojů na
-  // této mapě a jejich cíle, napadené vlastní skupiny a cizí skupiny, které na nás útočí
+  // lidi v boji kreslí boj (plán 2026-12-06-groups – Úlohy A4 a A6): útočící skupiny vlastních bojů
+  // na této mapě, jejich cíle a hosté, napadené vlastní skupiny a cizí skupiny v boji s našimi lidmi
   const fights = own.flatMap((v) =>
     v.fights.filter((f) => sameCell(f.cell, cell)).map((f) => ({ view: v, fight: f })),
   );
@@ -345,7 +343,8 @@ export function sceneJourneysOf(input: {
     fights.some(
       ({ view, fight }) =>
         (view.journeyId === journeyId && fight.parties.includes(partyId)) ||
-        (fight.target.journeyId === journeyId && fight.target.partyId === partyId),
+        (fight.target.journeyId === journeyId && fight.target.partyId === partyId) ||
+        fight.guests.some((g) => g.journeyId === journeyId && g.partyId === partyId),
     );
   for (const view of own) {
     for (const party of view.parties) {

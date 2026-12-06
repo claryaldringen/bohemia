@@ -11,6 +11,8 @@ import {
   patrolKey,
   upgradeJourney,
   warSceneBattleOf,
+  type BattleSide,
+  type BattleState,
   type CampaignPlace,
   type JourneyParty,
   type JourneyPhase,
@@ -25,6 +27,7 @@ import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';
 import type { JourneyRepository } from './journeys';
 import { houseName } from './negotiation-chronicle';
+import { fightSeat } from './party-presence';
 import type { PatrolPoint, PatrolRepository } from './patrols';
 import { findPlayerVillage, type PlayerVillagesDeps } from './player-villages';
 import { warOpponent, type WarRepository } from './wars';
@@ -172,8 +175,9 @@ export interface ExpeditionVisitor {
    */
   atWar: boolean;
   /**
-   * Boj, ve kterém skupina útočí na lidi hráče (plán 2026-12-06-groups – Úloha A4;
-   * `warSceneBattleOf` ze strany obránce) – scéna ho kreslí místo hloučků; jinak chybí.
+   * Boj na této mapě, ve kterém jsou lidé hráče – napadení, nebo host boje (plán 2026-12-06-groups –
+   * Úlohy A4 a A6; `warSceneBattleOf` ze strany lidí hráče) – a skupina v něm bojuje (útočník,
+   * napadený i host, na kterékoli straně): scéna kreslí boj místo hloučků; jinak chybí.
    */
   fight?: WarSceneBattle;
   tick: number;
@@ -273,6 +277,31 @@ async function enemyHousesOf(deps: VisitorsDeps, playerId: string): Promise<Set<
 }
 
 /**
+ * Cizí boje na mapě `cell`, ve kterých má hráč lidi (Úlohy A4 a A6): napadená skupina (strana
+ * obránce), nebo host boje (jeho strana) – klíč `<výprava>:<boj>`. Vlastní boje hráče ukazuje
+ * pohled jeho výpravy (`ExpeditionView.fights`).
+ */
+function fightSides(
+  states: readonly JourneyState[],
+  playerId: string,
+  cell: GridCell,
+): Map<string, { battle: BattleState; day: number; side: BattleSide }> {
+  const out = new Map<string, { battle: BattleState; day: number; side: BattleSide }>();
+  for (const state of states) {
+    if (state.playerId === playerId) continue;
+    for (const f of state.fights ?? []) {
+      if (!sameCell(f.cell, cell)) continue;
+      const side =
+        f.target.playerId === playerId
+          ? 'defend'
+          : f.guests?.find((g) => g.playerId === playerId)?.side;
+      if (side) out.set(`${state.id}:${f.id}`, { battle: f.battle, day: state.day, side });
+    }
+  }
+  return out;
+}
+
+/**
  * Skupiny výprav `states` na mapě `cell`, jak je vidí hráč: vlastní celé, cizí jen hloučky
  * v dohledu očí `eyes` (`inSight` po mřížce `grid`) – a skupina, která bojuje s lidmi hráče, celá.
  */
@@ -294,21 +323,16 @@ async function visitorsOf(
   const enemies = states.some((s) => s.playerId !== playerId)
     ? await enemyHousesOf(deps, playerId)
     : new Set<string>();
+  const sides = fightSides(states, playerId, cell);
   const visitors: ExpeditionVisitor[] = [];
   for (const state of states) {
     const mine = state.playerId === playerId;
     const house = await deps.houses.byId(state.houseId);
     for (const party of state.parties) {
-      // boj, ve kterém skupina útočí na lidi hráče na této mapě – strana obránce
-      const fought = mine
-        ? undefined
-        : (state.fights ?? []).find(
-            (f) =>
-              f.parties.includes(party.id) &&
-              f.target.playerId === playerId &&
-              sameCell(f.cell, cell),
-          );
-      const fight = fought ? warSceneBattleOf(fought.battle, state.day, 'defend') : null;
+      // boj na této mapě, ve kterém jsou lidé hráče a skupina v něm bojuje – ze strany lidí hráče
+      const seat = fightSeat(state, party);
+      const fought = seat ? sides.get(`${seat.journeyId}:${seat.fightId}`) : undefined;
+      const fight = fought ? warSceneBattleOf(fought.battle, fought.day, fought.side) : null;
       const seen = state.groups.filter(
         (g) =>
           g.party === party.id &&

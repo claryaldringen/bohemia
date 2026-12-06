@@ -98,9 +98,9 @@ export type ExpeditionCommand =
  * (`horse-home`), zvíře lovu není venku (`no-quarry` – lov neběží, zvíře je v lese, padlé, nebo na
  * útěku), zápis vsi se při souběhu nepovedl ani po opakování (`busy`). Útok (groups.md – Rozhodnutí
  * plánu 2, 9 a 10): cíl na mapě vůdce výběru není nebo ho nikdo z výběru nevidí (`no-target`), bez
- * tlačítka Útok rod mimo válku (`not-at-war`), chráněný rod (`protected` – text ochrany v `text`),
- * cíl už bojuje s jinou výpravou (`in-battle`). Lidé napadené skupiny poslouchají až po boji
- * (`engaged` – „V boji.“).
+ * tlačítka Útok rod mimo válku (`not-at-war`), chráněný rod (`protected` – text ochrany v `text`).
+ * Cíl, který už bojuje, odmítnutý není – útok se k jeho boji přidá (groups.md, bod 30). Lidé
+ * napadené skupiny poslouchají až po boji (`engaged` – „V boji.“).
  */
 export type ExpeditionRefusal =
   | ExpeditionPersonRefusal
@@ -115,7 +115,6 @@ export type ExpeditionRefusal =
   | 'no-target'
   | 'not-at-war'
   | 'protected'
-  | 'in-battle'
   | 'engaged';
 
 /** Odmítnutý příkaz; `text` – důvod ochrany rodu (`protectedReason`) u `protected`. */
@@ -560,7 +559,8 @@ function placesOf(plan: Plan): { who: JourneyMember; at: CampaignPlace }[] {
  * Útok (groups.md – body 2 a 15, Rozhodnutí plánu 1, 2, 3 a 10; plán 2026-12-06-groups – Úloha
  * A3): cíl je skupina jiné výpravy na mapě vůdce výběru (`partiesOnCell` – fakta z jejího bodu),
  * kterou vidí někdo z výběru na té mapě (`inSight`; jinak, i na místní mřížce, `no-target`). Bojuje-li
- * s jinou výpravou, `in-battle`. Vlastní rod smí jen tlačítkem Útok (Martin 6. 12. 2026: „Ano.
+ * už, útok se k boji přidá (groups.md, bod 30 – Martin 6. 12. 2026: „Ano, každý může zaútočit na
+ * toho na oho chce. Nevím, proč by měl někdo dostat hlášku už bojují“). Vlastní rod smí jen tlačítkem Útok (Martin 6. 12. 2026: „Ano.
  * Např. války mezi Přemyslovci byly zcela běžné“) – zatím boj bez války (návrh Clauda; nahradí ho
  * Úloha B13 – groups.md, body 16–19). Cizí rod: ve válce vždy; jinak bez tlačítka Útok `not-at-war`, s ním přepadení – zaniklý
  * rod `no-target`, chráněný `protected` s textem ochrany. Válku začne až otevření boje. Klik na
@@ -582,7 +582,6 @@ async function verifyAttack(
     (x) => x.journeyId === command.target.journeyId && x.partyId === command.target.partyId,
   );
   if (!presence || !(await seen(deps, plan, cell, presence, places))) return refused('no-target');
-  if (presence.engagedBy !== null && presence.engagedBy !== journeyId) return refused('in-battle');
   const ownHouse = journey?.houseId ?? plan.houseId!;
   if (presence.houseId === ownHouse) {
     if (!command.force) return refused('not-at-war');

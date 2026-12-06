@@ -1,7 +1,7 @@
 import type { NewVillageEvent } from '../village/core/inbox';
 import type { GridCell } from '../village/people/world-grid';
 import type { PersonRef } from '../village/types';
-import type { BattleState } from './battle';
+import type { BattleSide, BattleState } from './battle';
 import type {
   CampaignAttack,
   CampaignGroup,
@@ -158,15 +158,44 @@ export interface JourneyParty {
    * Napadená skupina (groups.md – Rozhodnutí plánu 9; plán 2026-12-06-groups – Úloha A2): její lidé
    * bojují jako obránci v boji `fightId` výpravy `journeyId` (záměr `engaged`) – skupina stojí,
    * rozkazy hráče jejím lidem neplatí a čekání (`waitDays`) neběží, dokud nepřijde `released`
-   * téhož boje. Chybí – v boji jiné výpravy není.
+   * téhož boje. `side` – skupina se do boje přidala k útočníkům (groups.md, bod 30; Úloha A6), chybí –
+   * je mezi napadenými. Chybí – v boji jiné výpravy není.
    */
-  engaged?: FightRef;
+  engaged?: FightRef & { side?: 'attack' };
+  /**
+   * Útok na skupinu, která už bojuje v boji jiné výpravy (groups.md, bod 30; Úloha A6): skupina stojí
+   * v dohledu a čeká, až ji ten boj přijme na stranu `side` (záměr `engaged`) – výprava, které boj
+   * patří, ji najde ve faktech (`PartyPresence.joining`). Jen s `attack`; konec útoku ho smaže.
+   * Chybí – nečeká.
+   */
+  joining?: FightSeat;
 }
 
 /** Boj výpravy `journeyId` s id `fightId` (`JourneyFight.id`) – odkaz napadené skupiny. */
 export interface FightRef {
   journeyId: string;
   fightId: number;
+}
+
+/** Strana `side` v boji `fightId` výpravy `journeyId` (groups.md, bod 30; Úloha A6). */
+export interface FightSeat extends FightRef {
+  side: BattleSide;
+}
+
+/**
+ * Host boje (groups.md, bod 30; Úloha A6): skupina `partyId` jiné výpravy `journeyId`, kterou boj
+ * přijal na stranu `side` – útočníci z víc výprav, nebo pomoc napadeným. Bojovníci `j:<výprava>:<id
+ * osoby>` ve skupině boje `group` (záporné id – nesrazí se se skupinami výpravy ani cíle); síla
+ * ze stavu domovské vsi `villageId`.
+ */
+export interface FightGuest {
+  journeyId: string;
+  partyId: number;
+  playerId: string;
+  houseId: string;
+  villageId: string;
+  side: BattleSide;
+  group: number;
 }
 
 /**
@@ -186,8 +215,9 @@ export interface FightTarget {
 
 /**
  * Skupina jiné výpravy na mapě – fakta světa kroku z jejího kontrolního bodu
- * (`CampaignWorld.partiesOn`): hloučky s živými lidmi (`members` – id osob domovské vsi) a výprava,
- * v jejímž boji skupina je (`engagedBy`; null – v žádném).
+ * (`CampaignWorld.partiesOn`): hloučky s živými lidmi (`members` – id osob domovské vsi), boj, ve
+ * kterém skupina je, a její strana (`fight` – vlastní boj její výpravy útočníkem, napadená či
+ * přijatá `engaged`; null – v žádném) a boj, do kterého se chce přidat (`joining`; Úloha A6).
  */
 export interface PartyPresence {
   journeyId: string;
@@ -195,7 +225,8 @@ export interface PartyPresence {
   playerId: string;
   houseId: string;
   villageId: string;
-  engagedBy: string | null;
+  fight: FightSeat | null;
+  joining?: FightSeat;
   groups: { cell: GridCell; pos: Pos; members: number[] }[];
 }
 
@@ -203,7 +234,8 @@ export interface PartyPresence {
  * Boj útočící skupiny (groups.md – Rozhodnutí plánu 4–8; `journey-fight.ts`): `battle` z `battle.ts`
  * na mřížce pochodu mapy `cell` bez opevnění – útočníci `a:<id osoby>` (skupina boje = skupina
  * výpravy), obránci `d:<id osoby>` u hloučků cíle. `parties` – skupiny výpravy, které v boji jsou
- * (rozkaz Jdi, Přes okraj nebo Domů skupinu z boje vyvede); `openedTick` – takt otevření.
+ * (rozkaz Jdi, Přes okraj nebo Domů skupinu z boje vyvede); `openedTick` – takt otevření; `guests` –
+ * skupiny jiných výprav, které se k boji přidaly na jednu či druhou stranu (Úloha A6).
  */
 export interface JourneyFight {
   /** Z `nextId` výpravy – náhoda boje `fight:<id>`. */
@@ -213,6 +245,8 @@ export interface JourneyFight {
   battle: BattleState;
   parties: number[];
   openedTick: number;
+  /** Skupiny jiných výprav přijaté do boje (Úloha A6); chybí – žádné. */
+  guests?: FightGuest[];
 }
 
 /**
@@ -389,7 +423,8 @@ export type JourneyRecruit = Pick<
  * a boj skupin, `by`: padlí `fallen` a ranění `wounded` – id lidí domovské vsi; `turnHome` – skupina
  * `party` jde pak domů), nebo Útok lidí `people` a nových lidí `recruits` na skupinu jiné výpravy
  * (`attack` – groups.md, Rozhodnutí plánu 1–4; `journey-parties.ts`), nebo napadení skupiny `party`
- * v boji `by` jiné výpravy (`engaged` – stojí, rozkazy hráče neplatí) a její propuštění po boji
+ * v boji `by` jiné výpravy (`engaged` – stojí, rozkazy hráče neplatí; `side` – přijatá k útočníkům,
+ * Úloha A6) a její propuštění po boji
  * (`released` – hloučky na místo `at`, kde obránci stáli; null – nikdo nestojí; Úloha A2).
  */
 export type JourneyCommand =
@@ -410,7 +445,7 @@ export type JourneyCommand =
       by?: FightRef;
     }
   | { kind: 'attack'; people?: number[]; recruits?: JourneyRecruit[]; target: FightTarget }
-  | { kind: 'engaged'; party: number; by: FightRef }
+  | { kind: 'engaged'; party: number; by: FightRef; side?: 'attack' }
   | {
       kind: 'released';
       party: number;

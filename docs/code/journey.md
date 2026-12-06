@@ -1392,7 +1392,8 @@ skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažen
   cíle, `personId` z kliku na člověka), `JourneyState.fights` (`JourneyFight` – id z `nextId`, cíl,
   políčko, `battle`, skupiny v boji `parties`, `openedTick`). Obojí volitelné, starší body beze změny.
 - **Svět** – `CampaignWorld.partiesOn(cell)` dává skupiny výprav na mapě (`PartyPresence` –
-  hloučky s id lidí, `engagedBy`) z jejich kontrolních bodů; null → `MissingData` s políčkem.
+  hloučky s id lidí, boj a strana `fight` – `FightSeat`, boj, ke kterému se chce přidat, `joining`)
+  z jejich kontrolních bodů; null → `MissingData` s políčkem.
   `CampaignWorld.enemyHouses` – rody ve válce s rodem výpravy (další cíl po vyhraném boji).
 - **Příkaz** – `JourneyCommand` `{ kind: 'attack', people?, recruits?, target }` →
   `attackPeople` (`journey-parties.ts`): výběr jako rozkaz (`gatherParty`), lov opustí
@@ -1415,16 +1416,17 @@ skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažen
   mapě – skupina se přidá (bojovníci z `openBattle` bez obránců); jinak nový `JourneyFight`,
   `TickOut.attacks` (`{ defenderHouseId, day }` → `JourneyStep.attacks`) a cíli `engaged`
   (`TickOut.fightCommands` → `JourneyStep.journeyCommands`). Pak `stopRest`, `standApart` (každý
-  ve vlastním hloučku), `chooseFoe` s `personId`. Cíl v boji jiné výpravy (`engagedBy` – `fightsOther`)
-  útok zahodí už při přiblížení (`endAttack`; Rozhodnutí plánu 10).
+  ve vlastním hloučku), `chooseFoe` s `personId`. Cíl v boji jiné výpravy – přidání k boji
+  (`joinFight`, Víc útočníků níž); cíl, který je ve vlastním boji hostem mezi útočníky, útok zahodí
+  (`endAttack`).
 - **Takt boje** – `battleStep`: boj bez skupin výpravy (`parties` prázdné – všechny odešly rozkazem
   či napadením) skončí `withdrawn` bez taktu; jinak `dropStrays` (bojovník, jehož člověk ve skupině boje není, je
   `fled`), `releaseChosen` (padlý nebo utíkající cíl kliku – zase „útočit na vše“), `battleTick`
   na `fieldOf` (mřížka pochodu, `forts` prázdné) s `tickRandom(seed, takt, 'fight:<id>')`,
   `syncAttackers` (poloha hloučku, zdraví, ležící zabitý `fallen`, raněný `wounded` – ves
   `journey-casualty` s `by: 'army'` jednou), konec `endFight`: `defenders` → `turnHome`, jinak
-  `nextTarget` (skupina z `enemyHouses` v dohledu, ne v boji s jinou výpravou, nejbližší), nebo
-  `endAttack`.
+  `nextTarget` (skupina z `enemyHouses` v dohledu, nejbližší – ani cíl, ani host skončeného boje;
+  bojuje-li jinde, přidá se k tomu boji), nebo `endAttack`.
 - **Obránce** (Úloha A2; Rozhodnutí plánu 7, 9, 10) – boj patří útočníkovi, napadená výprava dostane
   záměry `FightCommand` (`campaign-types.ts`; `journeyId`, `tick`, `body`; aplikace je zařadí
   v pořadí pole – doručí A3; `computeWithLoads` je nese v `LoadedStep<S, C>` jako ztráty hlídky
@@ -1462,10 +1464,10 @@ skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažen
   v `expedition-input.ts`) jde touž cestou jako rozkaz (`commandParty`, s lidmi ze vsi
   `musterExpedition` – rekruti vyjdou jako u „Jdi sem“). `verifyAttack`: mapa = políčko vůdce výběru
   (`partyLeader`; rekrut stojí doma), cíl z `partiesOnCell` (`application/party-presence.ts` –
-  `onCell` + `checkpoint`, skupiny s živými lidmi na mapě, `presencesIn`; `engagedBy` = `engaged`
-  skupiny, útočící skupina v cizím boji není) a v dohledu někoho z výběru na té mapě (`inSight` na
-  mřížce `gridOn`), jinak – i na místní mřížce – `no-target`; `engagedBy` jiné výpravy `in-battle`
-  („Už bojují.“); vlastní rod jen s `force` (boj bez války – groups.md, bod 15; jinak `not-at-war`);
+  `onCell` + `checkpoint`, skupiny s živými lidmi na mapě, `presencesIn`; `fight` = `fightSeat` –
+  `engaged` skupiny se stranou, jinak vlastní boj výpravy útočníkem; `joining`) a v dohledu někoho
+  z výběru na té mapě (`inSight` na mřížce `gridOn`), jinak – i na místní mřížce – `no-target`; cíl,
+  který už bojuje, odmítnutý není (Úloha A6 – groups.md, bod 30); vlastní rod jen s `force` (boj bez války – groups.md, bod 15; jinak `not-at-war`);
   cizí rod ve válce vždy, jinak bez `force` `not-at-war` („Nejste ve válce.“), s ním zaniklý rod
   `no-target` a chráněný `protected` s textem `protectionReason` (`declare-war.ts`) v
   `ExpeditionRefused.text` (web ho ukáže místo `expeditionReason`). Záměr
@@ -1481,7 +1483,8 @@ attackerHouseId, nowMs)` (`FightDeliveryDeps` – `journeys`, `war`), sdílené 
   ji Úloha B13 (groups.md, body 16–19 – slib míru, odtržení napadeného vojvody s válkou). Ve workeru `fightDeliveryDeps(gameDeps)`
   (`packages/server`).
 - **Testy A3** – `application/__tests__/expedition-attack.test.ts` (záměr, klik na člověka,
-  `no-target`, `not-at-war`, přepadení bez války, `protected` s textem, `in-battle`, vlastní rod,
+  `no-target`, `not-at-war`, přepadení bez války, `protected` s textem, cíl v boji jiné výpravy
+  projde, vlastní rod,
   `engaged`, rekrut ze vsi), `fight-delivery.test.ts` (pořadí pole, doručení podruhé, skončená
   výprava, válka jednou, vlastní rod, ztráty hlídky), `step-journeys-fight.test.ts` (fakta z bodu
   jiné výpravy, válka a `engaged` jednou i po pádu, `army-losses` a `released` po boji); web
@@ -1529,7 +1532,7 @@ attackerHouseId, nowMs)` (`FightDeliveryDeps` – `journeys`, `war`), sdílené 
   (`needsWars`); výprava, která stojí doma, války nečte.
 - **Stráž za války** (Úloha A5 – groups.md, bod 20) – `fightTick` napřed `guard` pro skupinu
   s `patrol` venku bez útoku a bez `engaged`: s `enemyHouses` hledá na mapách jejích hloučků
-  (`partiesOn`) skupinu rodu ve válce, která není v boji jiné výpravy, s hloučkem do
+  (`partiesOn`) skupinu rodu ve válce (i v boji jiné výpravy – přidá se k němu, Úloha A6) s hloučkem do
   `WAR.holdPlaceM` od některého hloučku Stráže – nejbližší dostane `attack` a skupina
   `JourneyParty.guardAt` (místo prvního hloučku, jde-li – cíl jeho cesty). Útok pak běží jako každý
   (`approach`, `openFight`); po boji Stráž další cíl nehledá (`nextTarget` jen bez `guardAt`)
@@ -1543,3 +1546,34 @@ attackerHouseId, nowMs)` (`FightDeliveryDeps` – `journeys`, `war`), sdílené 
   v `party-attacked`, Stráž čte války ve workeru, `foreign-army` přes port varování); web
   `player-notices.test.ts`; e2e `group-attack.spec.ts` (projekt worker – tlačítko Útok na skupinu
   jiného rodu u vsi: válka, „… napadl naše lidi!“ a „Cizí vojsko u vsi …!“).
+- **Víc útočníků v jednom boji** (Úloha A6 – groups.md, bod 30; Martin 6. 12. 2026: „Ano, každý může
+  zaútočit na toho na oho chce. Nevím, proč by měl někdo dostat hlášku už bojují“) – boj dál patří
+  výpravě, která ho otevřela; skupiny jiných výprav se k němu přidávají jako **hosté**
+  (`JourneyFight.guests` – `FightGuest`: výprava, skupina, hráč, rod, ves, strana `side`, skupina boje
+  `group` se záporným id):
+  - útočník – `approach` vidí cíl v boji jiné výpravy (`PartyPresence.fight`) → `joinFight`: skupina
+    zastaví a čeká (`JourneyParty.joining` – `FightSeat` na opačnou stranu, než stojí cíl; útok na
+    útočníka = strana napadených), `attacks` vůči rodu cíle (válka jako otevření boje) a cíli
+    `party-attacked`, není-li na té straně už někdo z jejího rodu (fakta i vlastní skupiny); čekání
+    na týž boj nic neopakuje. `joining` mažou všechna místa, která mažou `attack`;
+  - výprava boje – `admitGuests` v `battleStep` před taktem: skupina na mapě boje s `joining` na
+    tento boj, která v něm ještě není, vstoupí na svou stranu – lidé hloučků z fakt silou
+    `partyDefenders` ze stavu své domovské vsi (`MissingData`; zaniklá ves, nikdo zdravý – nic;
+    jezdec bez koně – fakta koně nenesou), bojovníci `j:<výprava>:<id osoby>`, útočníci s „útočit na
+    vše“; její výprava dostane `engaged` (`side: 'attack'` u útočníků) v tomto taktu. `dropStrays`
+    hosty nevyhazuje (jen `a:`);
+  - host – `engage` (`JourneyParty.engaged` se `side`) – stojí jako napadená skupina, útok
+    a `joining` zmizí; konec boje (`releaseTarget` → `releaseParty`): cíl i každý host dostane
+    `army-losses` za své bojovníky (`turnHome`, prohrála-li jeho strana) a `released` s místem jeho
+    živého bojovníka nejblíž průměru; propuštěný host stojí a čeká (další cíl nehledá);
+  - Stráž (`guard`) i `nextTarget` berou i skupiny, které už bojují; pohled – `presencesIn`
+    (`fightSeat`, `joining`), `FightView.guests`, `ExpeditionVisitor.fight` i hráči, jehož lidé
+    jsou v cizím boji hostem (strana hosta), a všem skupinám toho boje (`fightSides` v
+    `journey-view.ts`) – scéna je nekreslí jako hloučky (`sceneJourneysOf`). Odmítnutí
+    `in-battle` („Už bojují.“) zaniklo.
+- **Testy A6** – `war/__tests__/journey-fight.test.ts` (přidání k útočníkům s válkou a upozorněním
+  za nový rod, útok na útočníka – strana napadených, host s `engaged` a `released`, dva útočníci
+  z různých výprav i host napadených přidaný uprostřed boje – ztráty a propuštění každému, Stráž
+  na skupinu v boji), `application/__tests__/step-journeys-fight.test.ts` (druhý útočník jiného rodu
+  ve workeru – válka, `engaged` se stranou, ztráty), `expedition-attack.test.ts` (cíl v boji
+  projde); web `journey-scene.test.ts` (host vlastního boje se nekreslí).

@@ -122,6 +122,8 @@ function sameFight(a: FightRef, b: FightRef): boolean {
  * jako každý konec – i boj proti tomu, kdo ji napadl). Rozkazy hráče jejím lidem neplatí
  * (`chosenMembers`) a čekání neběží, dokud nepřijde `released` téhož boje. Skupina, která už
  * napadená je, si nechá první boj (souběh dvou útoků – návrh Clauda); neznámá skupina – nic.
+ * Skupina, která se k cizímu boji přidala (`side` – útočníci, groups.md, bod 30; Úloha A6), je v něm
+ * stejně: stojí a poslouchá až po `released`.
  */
 function engage(
   s: JourneyState,
@@ -130,9 +132,14 @@ function engage(
 ): void {
   const party = s.parties.find((p) => p.id === command.party);
   if (party === undefined || party.engaged !== undefined) return;
-  party.engaged = { journeyId: command.by.journeyId, fightId: command.by.fightId };
+  party.engaged = {
+    journeyId: command.by.journeyId,
+    fightId: command.by.fightId,
+    ...(command.side === 'attack' ? { side: 'attack' as const } : {}),
+  };
   leaveHunt(s, party.id);
   delete party.attack;
+  delete party.joining;
   delete party.guardAt;
   leaveFights(s, party);
   stopRest(s, party, out);
@@ -196,6 +203,7 @@ function attackPeople(
   stopRest(s, target, out);
   target.arrivedTick = null;
   target.attack = cloneData(t);
+  delete target.joining;
   delete target.guardAt;
   delete target.patrol;
   delete target.bySteward;
@@ -596,6 +604,7 @@ function strike(
   const target = gatherParty(s, chosen, ready, out);
   leaveFights(s, target);
   delete target.attack;
+  delete target.joining;
   delete target.guardAt;
   stopRest(s, target, out);
   target.hunting = true;
@@ -890,6 +899,7 @@ export function orderParty(
   delete party.bySteward;
   // rozkaz útok ukončí a lidi skupiny z boje vyvede (groups.md – Rozhodnutí plánu 8)
   delete party.attack;
+  delete party.joining;
   delete party.guardAt;
   leaveFights(s, party);
   // nový rozkaz platí hned i u hloučku, který zastavila hlídka (`patrolStep`)
@@ -933,6 +943,7 @@ function recall(s: JourneyState, cells: readonly GridCell[]): void {
 export function turnHome(s: JourneyState, party: JourneyParty): void {
   leaveHunt(s, party.id);
   delete party.attack;
+  delete party.joining;
   delete party.guardAt;
   leaveFights(s, party);
   party.phase = 'returning';

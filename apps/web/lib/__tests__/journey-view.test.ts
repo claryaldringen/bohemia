@@ -96,7 +96,6 @@ describe('expeditionReason', () => {
     expect(expeditionReason('wounded')).toBe('Je raněný.');
     expect(expeditionReason('wounded', true)).toBe('Je raněná.');
     expect(expeditionReason('horse-home')).toBe('Kůň je doma.');
-    expect(expeditionReason('in-battle')).toBe('Už bojují.');
     expect(expeditionReason('engaged')).toBe('V boji.');
     expect(expeditionReason('young')).toBe('Od 12 let.');
     expect(expeditionReason('unreachable')).toBe('Tam nedojde.');

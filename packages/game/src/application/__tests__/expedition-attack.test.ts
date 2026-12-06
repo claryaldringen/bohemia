@@ -216,15 +216,13 @@ describe('commandParty – Útok', () => {
     expect(result).toEqual({ ok: false, reason: 'protected', text });
   });
 
-  it('cíl bojuje s jinou výpravou – in-battle; v boji s vlastní výpravou smí', async () => {
+  it('cíl bojuje s jinou výpravou – útok projde, přidá se k boji (groups.md, bod 30)', async () => {
     const w = await setup();
     await stranger(w, 'jb', 'pb', w.ids.b, near(w));
     await startWar(w, w.ids.b);
     rewrite(w, 'jb', (s) => (s.parties[0]!.engaged = { journeyId: 'jz', fightId: 1 }));
-    expect(await commandParty(w.deps, attackInput(w, [20], attack('jb')))).toEqual({
-      ok: false,
-      reason: 'in-battle',
-    });
+    expect((await commandParty(w.deps, attackInput(w, [20], attack('jb')))).ok).toBe(true);
+    expect(intentBodies(w).at(-1)).toMatchObject({ kind: 'attack', target: { journeyId: 'jb' } });
     rewrite(w, 'jb', (s) => (s.parties[0]!.engaged = { journeyId: 'jny-1', fightId: 1 }));
     expect((await commandParty(w.deps, attackInput(w, [20], attack('jb')))).ok).toBe(true);
   });

@@ -1,5 +1,11 @@
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
-import { upgradeJourney, type JourneyState, type PartyPresence } from '../domain/war';
+import {
+  upgradeJourney,
+  type FightSeat,
+  type JourneyParty,
+  type JourneyState,
+  type PartyPresence,
+} from '../domain/war';
 import type { JourneyRepository } from './journeys';
 
 // Skupiny výprav na mapě (groups.md – Rozhodnutí plánu 1 a 4; plán 2026-12-06-groups – Úloha A3):
@@ -33,8 +39,8 @@ export async function partiesOnCell(
 
 /**
  * Skupiny výpravy `s` s živými lidmi na mapě `cell`: jen hloučky na ní (`members` – id osob
- * domovské vsi), `engagedBy` – výprava, v jejímž boji je skupina napadená (`engaged`); skupina,
- * která sama útočí, v cizím boji není (A2 – napadení ji z vlastního boje vyvede).
+ * domovské vsi), `fight` – boj, ve kterém skupina je, a její strana (`fightSeat`), `joining` – boj,
+ * ke kterému se chce přidat (groups.md, bod 30; Úloha A6).
  */
 export function presencesIn(s: JourneyState, cell: GridCell): PartyPresence[] {
   if (s.phase === 'done' || s.localGrid) return [];
@@ -57,9 +63,26 @@ export function presencesIn(s: JourneyState, cell: GridCell): PartyPresence[] {
       playerId: s.playerId,
       houseId: s.houseId,
       villageId: s.home.villageId,
-      engagedBy: p.engaged?.journeyId ?? null,
+      fight: fightSeat(s, p),
+      ...(p.joining ? { joining: { ...p.joining } } : {}),
       groups,
     });
   }
   return out;
+}
+
+/**
+ * Boj skupiny `p` a její strana: v boji jiné výpravy (`engaged` – napadená, nebo přijatá
+ * k útočníkům), jinak vlastní boj výpravy (útočník); v žádném null. Skupina napadená jinde vlastní
+ * boj opustila (A2 – `leaveFights`), takže `engaged` má přednost.
+ */
+export function fightSeat(s: JourneyState, p: JourneyParty): FightSeat | null {
+  if (p.engaged) {
+    const { journeyId, fightId } = p.engaged;
+    return { journeyId, fightId, side: p.engaged.side ?? 'defend' };
+  }
+  const own = (s.fights ?? []).find(
+    (f) => f.battle.outcome === 'ongoing' && f.parties.includes(p.id),
+  );
+  return own ? { journeyId: s.id, fightId: own.id, side: 'attack' } : null;
 }
