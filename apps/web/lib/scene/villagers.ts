@@ -352,6 +352,25 @@ export class VillageVillagers {
     return this.spots;
   }
 
+  /**
+   * Postava karavany výpravy vsi pod kurzorem (klíč postavy `caravan:…` – i lidé, kteří se
+   * stěhují, a nejdou vybrat sami) a vzdálenost průmětu (px) – klik vybere celou karavanu
+   * (markets.md – Dálkové karavany, Panel karavany).
+   */
+  pickCaravanFigure(
+    x: number,
+    y: number,
+    project: Project,
+  ): { key: string; distance: number } | null {
+    const people = this.people.map((p, i) => ({
+      ...(p.key.startsWith('caravan:') ? { person: i } : {}),
+      scale: p.scale,
+    }));
+    const hit = pickPersonHit(people, this.spots, x, y, project);
+    const figure = hit ? this.people[hit.person] : undefined;
+    return hit && figure ? { key: figure.key, distance: hit.distance } : null;
+  }
+
   /** Jako `pick`, i se vzdáleností průmětu od kurzoru (px) – porovná se se spřežením a vozem. */
   pickHit(x: number, y: number, project: Project): { person: number; distance: number } | null {
     return pickPersonHit(this.people, this.spots, x, y, project);

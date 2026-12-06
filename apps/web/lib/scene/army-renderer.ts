@@ -239,6 +239,9 @@ export class ArmyRenderer {
   /** Kdo jde mapou – karavany kupců, cesty mezi vsemi (travellers.ts) – a zda bylo co kreslit. */
   private travellers: readonly SceneTraveller[] = [];
   private travellersShown = false;
+  /** Vybraná karavana (klíč – panel karavany) a kroužky pod jejími lidmi a zvířaty. */
+  private selectedTraveller: string | null = null;
+  private travellerRings: SelectionRing[] = [];
   /** Pásy cest, které závoj nekryje (pokračování stezky na mapě rodu a vazala; `setLitBands`). */
   private litBands: { bands: readonly LitBand[]; key: string } | null = null;
   private lit: Uint8Array | null = null;
@@ -605,6 +608,8 @@ export class ArmyRenderer {
     this.disposed = true;
     for (const ring of this.rings) ring.dispose();
     this.rings = [];
+    for (const ring of this.travellerRings) ring.dispose();
+    this.travellerRings = [];
     for (const k of this.figures.values()) {
       k.mesh.material?.dispose(true, true);
       k.manager.texture?.dispose();
@@ -809,6 +814,7 @@ export class ArmyRenderer {
       const shown = out.figures.length + out.animals.length > 0;
       moving ||= (out.moving && !frozen) || shown !== this.travellersShown;
       this.travellersShown = shown;
+      this.writeTravellerRings(out.figures, out.animals);
     }
     const icons = orderIcons(battle, march);
     this.writeFigures(figures, t, frozen);
@@ -1095,7 +1101,38 @@ export class ArmyRenderer {
     for (let k = poses.length; k < this.rings.length; k++) this.rings[k]!.hide();
   }
 
+  /**
+   * Vybraná karavana (markets.md – Dálkové karavany, Panel karavany): žluté kroužky pod jejími
+   * lidmi a zvířaty jedou s nimi; null – žádná. True, když se výběr změnil.
+   */
+  selectTraveller(key: string | null): boolean {
+    if (key === this.selectedTraveller) return false;
+    this.selectedTraveller = key;
+    this.writeTravellerRings(travellerFigures(this.travellers, Date.now()).figures, []);
+    return true;
+  }
+
+  private writeTravellerRings(
+    figures: readonly { key: string; x: number; z: number; hx: number; hz: number }[],
+    animals: readonly { key: string; x: number; z: number; hx: number; hz: number }[],
+  ): void {
+    const prefix = this.selectedTraveller === null ? null : `mc:${this.selectedTraveller}:`;
+    const mine =
+      prefix === null ? [] : [...figures, ...animals].filter((f) => f.key.startsWith(prefix));
+    const ground = this.env.groundHeight;
+    const size = RING_SIZE_M * FIGURE_SCALE;
+    mine.forEach((f, k) => {
+      const ring = (this.travellerRings[k] ??= new SelectionRing(
+        this.scene,
+        `traveller-ring-${k}`,
+      ));
+      ring.show(ground, f.x, ground(f.x, f.z), f.z, size, size, f.hx, f.hz);
+    });
+    for (let k = mine.length; k < this.travellerRings.length; k++) this.travellerRings[k]!.hide();
+  }
+
   private hideAll(): void {
+    for (const ring of this.travellerRings) ring.hide();
     for (const ring of this.rings) ring.hide();
     this.ringAt = null;
     for (const k of this.figures.values()) k.mesh.setEnabled(false);

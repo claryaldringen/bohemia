@@ -34,6 +34,14 @@ export interface TravellerOnCell {
   homeVillageId?: string;
   /** Id výpravy domovské vsi (`TradeExpedition.id`) – vlastní scéna ji kreslí ze stavu. */
   expeditionId?: number;
+  /** Noha domů (klíč `…:back`) – panel karavany ukáže, že jdou domů. */
+  back?: true;
+  /** Karavana – kam jede: ves se zastávkou (`CaravanOnCell.toVillageId`); chybí – ven ze světa. */
+  toVillageId?: string;
+  /** Jméno domovské vsi nohy (panel karavany – `travellersOnPlayerVillage`). */
+  homeName?: string;
+  /** Jméno vsi `toVillageId` (panel karavany – `travellersOnPlayerVillage`). */
+  toName?: string;
 }
 
 export interface TravellersOnCellDeps extends CaravansOnCellDeps {
@@ -66,6 +74,7 @@ function legTraveller(
     party: { ...leg.party },
     homeVillageId: leg.homeVillageId,
     ...(leg.expeditionId !== undefined ? { expeditionId: leg.expeditionId } : {}),
+    ...(leg.key.endsWith(':back') ? { back: true as const } : {}),
   };
 }
 
@@ -109,5 +118,26 @@ export async function travellersOnPlayerVillage(
   const settlement = stamp ? await deps.settlements.find(stamp.settlementId) : null;
   if (!settlement || settlement.ownerId !== input.playerId || !settlement.worldCell) return [];
   const cell: GridCell = { x: settlement.worldCell.x, y: settlement.worldCell.y };
-  return travellersOnCell(deps, cell, input.nowMs);
+  const list = await travellersOnCell(deps, cell, input.nowMs);
+  // jména vsí pro panel karavany (markets.md – Dálkové karavany, Panel karavany) – jedním dotazem
+  const ids = [
+    ...new Set(
+      list
+        .flatMap((t) => [t.homeVillageId, t.toVillageId])
+        .filter((id): id is string => id !== undefined),
+    ),
+  ];
+  if (ids.length === 0) return list;
+  const names = new Map(
+    (await deps.villages.stampsOfVillages(ids)).map((s) => [s.id, s.name] as const),
+  );
+  return list.map((t) => {
+    const homeName = t.homeVillageId !== undefined ? names.get(t.homeVillageId) : undefined;
+    const toName = t.toVillageId !== undefined ? names.get(t.toVillageId) : undefined;
+    return {
+      ...t,
+      ...(homeName !== undefined ? { homeName } : {}),
+      ...(toName !== undefined ? { toName } : {}),
+    };
+  });
 }

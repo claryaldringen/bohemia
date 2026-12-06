@@ -43,6 +43,8 @@ export interface E2EHooks {
    * Výjezdy vojvody ve scéně vsi (journey.md – Scéna vsi): muži, jak jsou nakreslení (výjezd, klíč,
    * poloha, na koni, rychlost), praporek cíle a počet dní na přesýpacích hodinách.
    */
+  /** Lidé karavan na mapě vsi – klíč karavany a bod (klik na karavanu – panel karavany). */
+  travellerSpots?: () => { key: string; x: number; z: number }[];
   journeyScene?: () => {
     riders: {
       journeyId: string;

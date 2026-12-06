@@ -5,6 +5,7 @@ import {
   MERCHANT_CARTS,
   MERCHANT_HELPERS,
   merchantColumnLength,
+  pickTraveller,
   sceneTravellers,
   travellerCartPlans,
   travellerFigures,
@@ -118,6 +119,30 @@ describe('karavany kupců ve scéně – vzhled jako dřív', () => {
     expect(out.moving).toBe(false);
     expect(out.figures.every((f) => f.clip === 'idle')).toBe(true);
     expect(travellerCartPlans([stay]).every((p) => p.at(1_050_000).speed === 0)).toBe(true);
+  });
+});
+
+describe('klik na karavanu (markets.md – Dálkové karavany, Panel karavany)', () => {
+  // pohled shora: x vpravo, z dolů, výška posouvá nahoru
+  const project = (x: number, y: number, z: number): { x: number; y: number } => ({ x, y: z - y });
+  const ground = (): number => 0;
+
+  it('vůz, pomocník i člověk cesty vybere celou karavanu; mimo nic', () => {
+    const t = scene();
+    const nowMs = 1_050_000;
+    const [helper] = travellerFigures([t], nowMs).figures;
+    expect(helper).toBeDefined();
+    expect(pickTraveller([t], nowMs, helper!.x, helper!.z - 1, project, ground)?.key).toBe(
+      'caravan:600:0',
+    );
+    // první vůz – jen kousek za čelem na ose (x ≈ 0)
+    expect(pickTraveller([t], nowMs, -3, 0, project, ground)?.key).toBe('caravan:600:0');
+    expect(pickTraveller([t], nowMs, 300, 300, project, ground)).toBeNull();
+    const leg = sceneTravellers([visit], null, CELL, GATE, NONE)[0]!;
+    const [walker] = travellerFigures([leg], nowMs).figures;
+    expect(pickTraveller([t, leg], nowMs, walker!.x, walker!.z - 1, project, ground)?.key).toBe(
+      'market:v2:7:there',
+    );
   });
 });
 

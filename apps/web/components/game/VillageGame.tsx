@@ -283,7 +283,7 @@ export function VillageGame({
   useEffect(() => {
     partiesRef.current = { partyOf: orders.partyOf };
   }, [orders.partyOf]);
-  const journeys = useJourneyScene({
+  const { journeys, travellers } = useJourneyScene({
     scene,
     villageId: view?.id ?? null,
     cell: homeCell,
@@ -465,6 +465,7 @@ export function VillageGame({
                   partiesOf(expeditions.views, view?.id ?? null),
                   journeys,
                   homeCell,
+                  travellers,
                 )}
                 expeditionCommand={orders.command}
                 patrol={orders.patrol}

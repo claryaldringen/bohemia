@@ -37,6 +37,12 @@ export interface CaravanOnCell {
    * Den ve vsi); chybí – projede bez zastávky.
    */
   stayMs?: number;
+  /**
+   * Kam jede (panel karavany – markets.md, Dálkové karavany – Panel karavany): nejstarší ves
+   * nejbližší mapy se zastávkou od této mapy včetně (ve vsi se zastávkou je to ona); chybí – už
+   * žádná, jede ven ze světa.
+   */
+  toVillageId?: string;
 }
 
 export interface CaravansOnCellDeps {
@@ -139,16 +145,36 @@ export interface CaravanPlace {
   readonly waiting: boolean;
   /** Tisíciny dne ve vsi se zastávkou (v `enter` … `exit`; 0 – projede). */
   readonly stay: number;
+  /** Nejbližší mapa se zastávkou od této mapy včetně (panel karavany); chybí – už žádná. */
+  readonly ahead?: GridCell;
 }
 
-/** Mapa kusu s doplněnými sousedy (kraj spojení – rovně dál). */
-function placed(stop: Stop, enter: number, waiting: boolean): CaravanPlace | null {
+/**
+ * Mapa kusu s doplněnými sousedy (kraj spojení – rovně dál) a nejbližší mapou se zastávkou od něj
+ * (`rest` – kusy plánu od tohoto včetně).
+ */
+function placed(
+  stop: Stop,
+  enter: number,
+  waiting: boolean,
+  rest: readonly Stop[],
+): CaravanPlace | null {
   const cell = stop.cell;
   if (cell === null) return null;
   const prev = stop.prev ?? (stop.next ? beyond(cell, stop.next) : null);
   const next = stop.next ?? (stop.prev ? beyond(cell, stop.prev) : null);
   if (prev === null || next === null) return null;
-  return { cell, prev, next, enter, exit: enter + stop.dur, waiting, stay: stop.stay };
+  const ahead = [stop, ...rest.slice(1)].find((s) => s.stay > 0 && s.cell !== null)?.cell;
+  return {
+    cell,
+    prev,
+    next,
+    enter,
+    exit: enter + stop.dur,
+    waiting,
+    stay: stop.stay,
+    ...(ahead ? { ahead } : {}),
+  };
 }
 
 /**
@@ -173,14 +199,14 @@ export function caravanPlaceAt(
     stops[p] = { ...s, dur: s.dur - s.stay, stay: 0 };
   }
   let enter = c.milliDay;
-  if (c.waitUntil !== undefined && t < enter) return placed(stops[p]!, enter, true);
+  if (c.waitUntil !== undefined && t < enter) return placed(stops[p]!, enter, true, stops.slice(p));
   if (t >= enter) {
     while (t >= enter + stops[p]!.dur) {
       enter += stops[p]!.dur;
       p++;
       if (p >= stops.length) return null;
     }
-    return placed(stops[p]!, enter, false);
+    return placed(stops[p]!, enter, false, stops.slice(p));
   }
   while (t < enter) {
     if (p === 0) {
@@ -189,12 +215,14 @@ export function caravanPlaceAt(
       // před otočením jela po téže mapě k mapě, kde se otočila (`prev` nového plánu)
       const back = first.dur;
       if (t < enter - back) return null;
-      return placed({ ...first, prev: first.next, next: first.prev }, enter - back, false);
+      // na mapě před otočením se nestojí – ves se zastávkou až po vjezdu zpět
+      const turned = { ...first, prev: first.next, next: first.prev, stay: 0 };
+      return placed(turned, enter - back, false, stops);
     }
     p--;
     enter -= stops[p]!.dur;
   }
-  return placed(stops[p]!, enter, false);
+  return placed(stops[p]!, enter, false, stops.slice(p));
 }
 
 /**
@@ -216,12 +244,14 @@ export async function caravansOnCell(
   const [rows, plague] = await Promise.all([deps.caravans.maps(), deps.caravans.knownPlague()]);
   const speeds = new Map(rows.map((r) => [cellKey(r.cell), caravanMapMilliDays(r)]));
   const milliDays = (c: GridCell): number => speeds.get(cellKey(c)) ?? CARAVAN_MAP_MILLI_DAYS;
-  // den ve vsi – mapa, kde je ves se zastávkou, o jejímž moru kupci nevědí (jako krok – `tradesAt`)
-  const trades = new Set(
-    rows
-      .filter((r) => caravanMapStops(r).some((id) => !plague.has(id)))
-      .map((r) => cellKey(r.cell)),
-  );
+  // den ve vsi – mapa, kde je ves se zastávkou, o jejímž moru kupci nevědí (jako krok – `tradesAt`);
+  // nejstarší taková ves mapy je cíl v panelu karavany
+  const stopVillage = new Map<string, string>();
+  for (const r of rows) {
+    const id = caravanMapStops(r).find((v) => !plague.has(v));
+    if (id !== undefined) stopVillage.set(cellKey(r.cell), id);
+  }
+  const trades = new Set(stopVillage.keys());
   const stay = (c: GridCell): number => (trades.has(cellKey(c)) ? CARAVAN_STOP_MILLI_DAYS : 0);
   const t = milliDayAt(nowMs, deps.world);
   const out: CaravanOnCell[] = [];
@@ -238,6 +268,9 @@ export async function caravansOnCell(
       waiting: place.waiting,
       ...(place.stay > 0
         ? { stayMs: exitMs - realTimeOfMilliDay(place.exit - place.stay, deps.world) }
+        : {}),
+      ...(place.ahead && stopVillage.has(cellKey(place.ahead))
+        ? { toVillageId: stopVillage.get(cellKey(place.ahead))! }
         : {}),
     });
   }

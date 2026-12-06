@@ -1409,6 +1409,23 @@ celý seznam (`setTravellers(list, cell, villageId)` – [scene-village.md](scen
 Karavany kupců ve scéně, Cesty mezi vsemi ve scéně). Testy `lib/__tests__/travellers-view.test.ts`,
 `hooks/__tests__/use-travellers.behavior.test.tsx`.
 
+**Panel karavany** (markets.md – Dálkové karavany, Panel karavany; `lib/caravan-panel.ts`,
+`hud/selection/caravan.tsx`): výběr `{ kind: 'caravan', key }` ([scene-village.md](scene-village.md)
+– Karavany kupců ve scéně, Klik na karavanu); `useJourneyScene` vrací i seznam `travellers`
+a `selectionDetails(…, travellers)` z něj a z `SceneExpedition` vsi scény složí `caravanPanel`:
+`who` (kupci – `kind: 'caravan'`; ves scény – `homeVillageId` nebo `ownCaravanKey`; jiná ves),
+`home` (jméno cizí vsi – `TravellerOnCell.homeName`), lidé, vozy a zvířata (kupci z pravidel
+`CARAVANS`, `MERCHANT_CARTS`; nohy z `party` – zvířata = dobytek + koně; výprava vsi z nohy
+registru, bez ní ze stavu – nosiči + posádky vozů), `goods` (jen výprava vsi –
+`SceneExpedition.goods` z `give` / `get`, zpátky `get`; kupci náklad nenesou – přibude s úlohami
+2b/3b plánu 2026-12-06-merchant-economy) a `to` (ves – `toName`, domů – `back`, ven ze světa –
+kupci bez `toVillageId`; cizí cesta tam null). Jádro: `CaravanOnCell.toVillageId` (nejstarší ves
+nejbližší mapy se zastávkou od mapy karavany včetně – `caravanPlaceAt` vrací `ahead`),
+`TravellerOnCell.back` (noha `…:back`), `homeName` / `toName` doplní `travellersOnPlayerVillage`
+jedním `stampsOfVillages`. Panel jen ikony s čísly, slova v popiscích; bez tlačítek (Domů
+u výpravy vsi zatím není). Testy `lib/__tests__/caravan-panel.test.ts`, e2e
+`e2e/caravan-panel.spec.ts` (odpověď `/api/travellers` podstrčí `page.route`).
+
 ## Cizí mapa ve scéně (`ForeignWarScene.tsx`, `hooks/use-army.ts`, `lib/war-scene-view.ts`)
 
 War.md – Ve scéně – cizí mapa. Útočník (vůdce i vazal ve službě) sleduje své vojsko ve 3D na mapě,

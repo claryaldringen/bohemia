@@ -2,6 +2,7 @@ import {
   ABANDON_FOUNDING,
   PRODUCT_CRAFT,
   type GridCell,
+  type TravellerOnCell,
   HORSES,
   AGE,
   CARTS,
@@ -75,6 +76,7 @@ import {
 } from './person-activity';
 import type { PartyView } from './journey-view';
 import type { SceneJourney } from './scene/journey-riders';
+import { caravanPanel, type CaravanPanel } from './caravan-panel';
 import {
   cartActivityText,
   cartGoal,
@@ -815,7 +817,14 @@ type SelectionKinds =
       house: string;
       men: number;
       riders: number;
-    };
+    }
+  | ({
+      /**
+       * Karavana na mapě vsi (markets.md – Dálkové karavany, Panel karavany; Martin 6. 12. 2026):
+       * kdo to je, lidé, vozy, zvířata, co vezou a kam jdou (`caravan-panel.ts`).
+       */
+      kind: 'caravan';
+    } & CaravanPanel);
 
 export type { PersonPortraitIcon };
 
@@ -1065,8 +1074,20 @@ export function selectionDetails(
   visitors: readonly SceneJourney[] = [],
   /** Mapa vsi na scéně – člen skupiny na ní je „doma“ (tlačítko Osedlat). */
   homeCell: GridCell | null = null,
+  /** Kdo jde mapou vsi (`/api/travellers`) – panel karavany. */
+  travellers: readonly TravellerOnCell[] = [],
 ): SelectionDetails | null {
-  const details = selectionKinds(view, scene, target, person, draft, parties, visitors, homeCell);
+  const details = selectionKinds(
+    view,
+    scene,
+    target,
+    person,
+    draft,
+    parties,
+    visitors,
+    homeCell,
+    travellers,
+  );
   if (!details) return null;
   const cancelConstructionId = cancellableConstruction(view, details);
   const withCancel =
@@ -1083,8 +1104,13 @@ function selectionKinds(
   parties: readonly PartyView[] = [],
   visitors: readonly SceneJourney[] = [],
   homeCell: GridCell | null = null,
+  travellers: readonly TravellerOnCell[] = [],
 ): SelectionKinds | null {
   if (!target) return null;
+  if (target.kind === 'caravan') {
+    const panel = caravanPanel(target.key, travellers, view?.id ?? null, scene.expeditions ?? []);
+    return panel ? { kind: 'caravan', ...panel } : null;
+  }
   if (target.kind === 'visitor') {
     const v = visitors.find((j) => j.journeyId === target.journeyId);
     return v

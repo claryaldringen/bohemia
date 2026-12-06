@@ -1374,8 +1374,21 @@ Karavany kupců – svět) jde po zemské stezce přes mapu vsi, i když ve vsi 
   nebo už za krajem mapy, se nekreslí; u brodu stojí celá karavana u kraje. Mapu přejede tempem
   výprav (≈ 5,2 herního dne, ≈ 7,5 min – village-trade.md, Tempo a den ve vsi) ≈ 5 m/s – kola
   a nohy volů se nad `MAX_STEP_M_S` (pochod po vozové cestě `TRAVEL.marchMetersPerSecond` × `TRAVEL.roadPace.wagon`
-  ≈ 6 m/s) nezrychlují, klip chůze pomocníků nejvýš × 2 jako u výpravy (journey-riders.ts). Bez popisků, klik
-  nic nedělá.
+  ≈ 6 m/s) nezrychlují, klip chůze pomocníků nejvýš × 2 jako u výpravy (journey-riders.ts). Bez popisků; klik
+  vybere celou karavanu (Klik na karavanu níž).
+- **Klik na karavanu** (markets.md – Dálkové karavany, Panel karavany): `pickTraveller(list, nowMs,
+  x, y, project, groundHeight)` (travellers.ts) – pomocníci, lidé a dobytek z `travellerFigures`
+  a vozy po ose (jho, střed a konec korby `k × CARAVAN_GAP_M.cart` za čelem) jako úsečka od země
+  nahoru; bližší průmět do `TRAVELLER_PICK_PX` vyhraje → `SceneWarView.travellerHit` →
+  `ScenePointer` (`caravanTarget`: blíž než člověk vsi a spřežení či vůz) → výběr
+  `{ kind: 'caravan', key }` (klíč z `/api/travellers`). Karavana výpravy vsi: postava karavany
+  (`VillageVillagers.pickCaravanFigure` – klíč `caravan:<caravanKey>:…`, i lidé, kteří se stěhují)
+  a vůz výpravy (`SceneExpedition.carts`) → `expeditionOfFigure` (caravan.ts) →
+  `ownCaravanKey(e.id)` (caravan-panel.ts). Kroužky pod lidmi a dobytkem vybrané karavany kupců
+  a cest jedou s nimi (`ArmyRenderer.selectTraveller` – figury `mc:<klíč>:…`); karavana výpravy vsi
+  kroužky zatím nemá. Kamera se za karavanou nedrží (výběr klikem ve scéně ji nedrží ani jinde).
+  E2E háček `travellerSpots` (lidé karavan a klíč). Test `scene/__tests__/travellers.test.ts`
+  (klik na karavanu).
 - **Kreslení** – `SceneWarView.setTravellers`: vozy se spřežením a vozkou vlastní
   `CartRenderer` (cart-renderer.ts, modely vozů a volů vsi), pomocníky (a lidi a dobytek cest
   mezi vsemi) `ArmyRenderer.setTravellers` (postavy a krávy vojska; 8 vertex bufferů beze změny).
@@ -1416,8 +1429,8 @@ výš), kreslí scéna týmž kódem jako karavany kupců (`scene/travellers.ts`
 - **Kdy se přepočte** (`LandscapeScene.applyTravellers`) – nový seznam ze serveru, nová krajina,
   jiná branka dvorce (`onCrew`) nebo jiné výpravy vsi (`setVillage`).
 - **Nedodělky:** vedené koně (`party.horses`) se nekreslí – neumí to ani karavana vlastní výpravy;
-  cizí čluny na řece registr nemá ([world.md](world.md) – Registr cest); bez popisků, klik nic
-  nedělá.
+  cizí čluny na řece registr nemá ([world.md](world.md) – Registr cest); bez popisků; klik vybere
+  celou karavanu (Karavany kupců ve scéně – Klik na karavanu).
 - **Testy:** `domain/war/__tests__/patrol-path.test.ts` (`travelMapPath`),
   `scene/__tests__/travellers.test.ts` (cizí výprava k nám, od nás ke kraji, naše výprava a
   zásilka se nekreslí dvakrát, brod, bez posádky).

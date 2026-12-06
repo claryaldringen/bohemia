@@ -188,6 +188,14 @@ export function caravanKey(e: Pick<SceneExpedition, 'id' | 'out'>): string {
   return `${e.id}:${e.out.fromMilli}`;
 }
 
+/** Výprava, jejíž karavaně patří postava s klíčem `key` (`caravan:<caravanKey>:…`); jinak null. */
+export function expeditionOfFigure(
+  expeditions: readonly SceneExpedition[],
+  key: string,
+): SceneExpedition | null {
+  return expeditions.find((e) => key.startsWith(`caravan:${caravanKey(e)}:`)) ?? null;
+}
+
 /**
  * Převod herního času (tisíciny dne) na skutečný (ms) z okna dne `day` – herní den má stálou
  * délku (herní čas je čistá funkce skutečného – calendar.ts), dny před ním a po něm navazují.

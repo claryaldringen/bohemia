@@ -66,9 +66,12 @@ describe('caravansOnCell', () => {
     expect(on?.exitMs).toBe(at(M - fast));
     expect(on?.next).toEqual(cells[k - 1]);
     expect(on?.stayMs).toBeUndefined();
+    // kam jede (panel karavany): ves se zastávkou na další mapě, ve vsi pořád ta ves
+    expect(on?.toVillageId).toBe(`v:${key(cells[k - 1]!)}`);
     const [inVillage] = await caravansOnCell(d, cells[k - 1]!, at(M - 500));
     expect(inVillage?.enterMs).toBe(at(M - fast));
     expect(inVillage?.stayMs).toBe(at(M) - at(M - CARAVAN_STOP_MILLI_DAYS));
+    expect(inVillage?.toVillageId).toBe(`v:${key(cells[k - 1]!)}`);
   });
 
   it('ves s morem, o kterém kupci vědí – projede bez dne ve vsi', async () => {
@@ -78,6 +81,8 @@ describe('caravansOnCell', () => {
     const [inVillage] = await caravansOnCell(d, cells[k - 1]!, at(M - 500));
     expect(inVillage?.enterMs).toBe(at(M - fast));
     expect(inVillage?.stayMs).toBeUndefined();
+    // dál už žádná ves se zastávkou – ven ze světa
+    expect(inVillage?.toVillageId).toBeUndefined();
   });
 
   it('krok zaostává – dopředu po plánu', async () => {

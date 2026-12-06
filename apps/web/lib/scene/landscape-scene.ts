@@ -329,6 +329,8 @@ export class LandscapeScene {
       wildlife: () => this.wildlife,
       logPiles: () => this.logPile?.pickable() ?? [],
       riderHit: (x, y, project) => this.war.riderHit(x, y, project),
+      travellerHit: (x, y, project) =>
+        this.groundHeight ? this.war.travellerHit(x, y, project, this.groundHeight) : null,
     });
   }
 
@@ -755,6 +757,11 @@ export class LandscapeScene {
    * výpravy a zásilky kreslí karavana vsi. Osy cest z krajiny scény (`travelMapPath`), pohyb
    * kreslí vojsko (army-renderer.ts) a vozy (cart-renderer.ts).
    */
+  /** Lidé karavan na mapě – klíč karavany a bod (e2e – klik na karavanu). */
+  travellerSpots(): { key: string; x: number; z: number }[] {
+    return this.war.travellerSpots();
+  }
+
   setTravellers(list: readonly TravellerOnCell[], cell: GridCell, villageId: string | null): void {
     this.travellers = list.length > 0 ? { list, cell, villageId } : null;
     this.applyTravellers(true);
@@ -1191,6 +1198,8 @@ export class LandscapeScene {
     this.villagers?.selectMore(home.slice(1));
     // lidé na výpravě – kroužek jede s jezdcem (journey.md – Výběr)
     this.war.selectJourneyMen(people, village);
+    // karavana – kroužky pod jejími lidmi (markets.md – Dálkové karavany, Panel karavany)
+    this.war.selectTraveller(target?.kind === 'caravan' ? target.key : null);
     this.selection.syncDraft();
     this.loop.renderWhenReady();
   }

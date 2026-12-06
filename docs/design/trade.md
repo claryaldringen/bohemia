@@ -118,6 +118,11 @@ Smyšlení sousedé skončili (markets.md – Rozhodnutí plánu 1); do plánu 2
 
 Návrh Clauda (18. 10. 2026) – detaily, které návrh výš nechal otevřené:
 
+- **Návrat výpravy – tlačítko Domů** (návrh Clauda 6. 12. 2026 k panelu karavany, [obchod](markets.md)
+  – Dálkové karavany, Panel karavany; Martin 6. 12. 2026: „U výpravy tvé vsi bude navíc tlačítko
+  Domů.“ – „Ano“; **zatím není**): výprava vlastní vsi, která jde ven, se na tlačítko otočí a vrátí
+  se se vším, co nese – nic neprodá ani nekoupí. Výprava, která už jde zpátky, tlačítko nemá.
+
 - **Kdo je dvorec:** `VillageState.manorId` (id obydlí = domácnosti). Nová ves – první zemnice
   zakladatelů (`foundVillage`); starší ves – nejstarší obydlí (den dostavění, při shodě nižší
   id), řemeslné dílny až nakonec (`withManor` při načtení, `keepManor` každý den – po zániku

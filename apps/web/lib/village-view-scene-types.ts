@@ -2,7 +2,7 @@
 
 import { Landscape } from '@bohemia/game';
 import type { SceneChurch } from './church-view';
-import type { CartWorld, LogStack, UsableStructure, WalkNetField } from '@bohemia/game';
+import type { CartWorld, LogStack, TradeGoods, UsableStructure, WalkNetField } from '@bohemia/game';
 import type { Building, PathFortification, Bridge, BridgeKind, BridgeLoss } from '@bohemia/game';
 import type { SceneFortification } from './fort-view';
 import type { CartGoal } from './cart-routes';
@@ -949,6 +949,11 @@ export interface SceneExpedition {
    * postava jde s karavanou). Bez údaje (ukázky) se neví.
    */
   trip?: { kind: 'trade' | 'purchase' | 'iron'; to: string; travellerId?: number };
+  /**
+   * Co výprava nese tam (`give`) a zpátky (`get`) – panel karavany (markets.md – Dálkové karavany,
+   * Panel karavany). Chybí – neví se (nákup u souseda, kování, ukázky).
+   */
+  goods?: { out: TradeGoods; back: TradeGoods };
 }
 
 /** Okno cesty po domovské mapě v tisícinách herního dne (den × 1000 + tisíciny) – od a do. */

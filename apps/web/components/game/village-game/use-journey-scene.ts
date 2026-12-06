@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo } from 'react';
-import type { GridCell } from '@bohemia/game';
+import type { GridCell, TravellerOnCell } from '@bohemia/game';
 import { useJourneyVisitors } from '@/hooks/use-journey-visitors';
 import { useTravellers } from '@/hooks/use-travellers';
 import { setE2EHook, type E2EHooks } from '@/lib/e2e-hooks';
@@ -18,7 +18,7 @@ import type { SceneJourney } from '@/lib/scene/journey-riders';
 /**
  * Hloučky výprav ve scéně vsi (journey.md – Scéna vsi): vlastní z pohledů `own` (poslední
  * stav bez interpolace – muže posouvá scéna), cizí skupiny z návštěvníků vsi. Předá je scéně
- * a vrátí je pro panel výběru (klik na cizí skupinu).
+ * a vrátí je pro panel výběru (klik na cizí skupinu) – s nimi i kdo jde mapou vsi (panel karavany).
  */
 export function useJourneyScene({
   scene,
@@ -31,7 +31,7 @@ export function useJourneyScene({
   /** Políčko světa vsi ve scéně. */
   cell: GridCell | null;
   own: readonly ExpeditionView[];
-}): SceneJourney[] {
+}): { journeys: SceneJourney[]; travellers: readonly TravellerOnCell[] } {
   const visitors = useJourneyVisitors(villageId, scene !== null);
   const journeys = useMemo(
     () => sceneJourneysOf({ own, visitors, cell, villageId }),
@@ -73,10 +73,14 @@ export function useJourneyScene({
   useEffect(() => {
     if (!scene) return;
     setE2EHook('journeyScene', journeySceneHook(scene));
-    return () => setE2EHook('journeyScene', undefined);
+    setE2EHook('travellerSpots', () => scene.travellerSpots());
+    return () => {
+      setE2EHook('journeyScene', undefined);
+      setE2EHook('travellerSpots', undefined);
+    };
   }, [scene]);
 
-  return journeys;
+  return { journeys, travellers };
 }
 
 /** Háček e2e `journeyScene` scény – vsi i cizí mapy (muži, praporek, odjezd). */

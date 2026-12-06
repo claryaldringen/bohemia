@@ -279,6 +279,69 @@ export function travellerHead(
   return { s: (total * elapsed) / span, speed };
 }
 
+/** Jak daleko od průmětu (px) ještě klik trefí karavanu – jako muže výjezdu (`JOURNEY_PICK_PX`). */
+export const TRAVELLER_PICK_PX = 16;
+/** Výška postavy a vozu pro výběr klikem (m) – úsečka od země k hlavě, resp. k plachtě. */
+const TRAVELLER_PICK_HEIGHT_M = { person: 1.7, animal: 1.4, cart: 2.2 } as const;
+
+/** Vzdálenost bodu od úsečky na obrazovce (px). */
+function screenDistance(
+  x: number,
+  y: number,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  const f = len2 > 0 ? Math.min(1, Math.max(0, ((x - a.x) * dx + (y - a.y) * dy) / len2)) : 0;
+  return Math.hypot(x - (a.x + dx * f), y - (a.y + dy * f));
+}
+
+/**
+ * Karavana pod kurzorem (CSS px) v okamžiku `nowMs` – vůz (s vozkou a spřežením), pomocník, člověk
+ * nebo zvíře cesty vybere celou karavanu (markets.md – Dálkové karavany, Panel karavany). Bližší
+ * průmět vyhraje; nic do `maxPx` – null. Polohy jako kreslení (`travellerFigures`, vozy po ose).
+ */
+export function pickTraveller(
+  list: readonly SceneTraveller[],
+  nowMs: number,
+  x: number,
+  y: number,
+  project: (wx: number, wy: number, wz: number) => { x: number; y: number } | null,
+  groundHeight: (x: number, z: number) => number,
+  maxPx = TRAVELLER_PICK_PX,
+): { key: string; distance: number } | null {
+  let best: { key: string; distance: number } | null = null;
+  const test = (key: string, wx: number, wz: number, height: number): void => {
+    const gy = groundHeight(wx, wz);
+    const foot = project(wx, gy, wz);
+    const head = project(wx, gy + height, wz);
+    if (!foot || !head) return;
+    const d = screenDistance(x, y, foot, head);
+    if (d <= maxPx && (!best || d < best.distance)) best = { key, distance: d };
+  };
+  for (const t of list) {
+    if (t.path.length < 2) continue;
+    const out = travellerFigures([t], nowMs);
+    for (const f of out.figures) test(t.key, f.x, f.z, TRAVELLER_PICK_HEIGHT_M.person);
+    for (const a of out.animals) test(t.key, a.x, a.z, TRAVELLER_PICK_HEIGHT_M.animal);
+    // vozy: vůz `k` jhem `k × GAP.cart` za čelem – střed korby, jhu a spřežení po ose
+    const { segs, total } = lengths(t.path);
+    const head = headOf(t, total, nowMs);
+    const body = cartLength(t.column.cartKind);
+    for (let k = 0; k < t.column.carts; k++) {
+      for (const back of [0, body / 2, body]) {
+        const s = head.s - k * GAP.cart - back;
+        if (s < 0 || s > total) continue;
+        const p = pointAlong(t.path, segs, s);
+        test(t.key, p.x, p.z, TRAVELLER_PICK_HEIGHT_M.cart);
+      }
+    }
+  }
+  return best;
+}
+
 /** Čelo zástupu `t` v okamžiku `nowMs` (`travellerHead` s jeho zastávkou a délkou zástupu). */
 function headOf(t: SceneTraveller, total: number, nowMs: number): { s: number; speed: number } {
   return travellerHead(t, total, nowMs, t.stopS, travellerColumnLength(t.column));

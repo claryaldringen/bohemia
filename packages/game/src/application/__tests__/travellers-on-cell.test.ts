@@ -170,6 +170,36 @@ describe('travellersOnPlayerVillage', () => {
     expect(list.map((t) => t.key)).toEqual(['trip:1:there']);
   });
 
+  it('panel karavany – jména domovské vsi a vsi se zastávkou, noha domů', async () => {
+    const d = await setup({ worldCell: CELL });
+    const home = leg('trip:2:back', [{ cell: CELL, enter: M - 1000, exit: M + 1000 }]);
+    const stamps = new Map([
+      ['v1', 'Ves'],
+      ['v-home', 'Lhota'],
+    ]);
+    const settlementId = (await d.villages.stampsOfVillages(['v1']))[0]!.settlementId;
+    const list = await travellersOnPlayerVillage(
+      {
+        ...d,
+        travel: deps([], [trip, home]).travel,
+        villages: {
+          stampsOfVillages: async (ids) =>
+            Promise.resolve(
+              ids.flatMap((id) => {
+                const name = stamps.get(id);
+                return name ? [{ ...stamp(settlementId), id, name }] : [];
+              }),
+            ),
+        },
+      },
+      input,
+    );
+    expect(list.map((t) => [t.key, t.homeName, t.back])).toEqual([
+      ['trip:1:there', 'Lhota', undefined],
+      ['trip:2:back', 'Lhota', true],
+    ]);
+  });
+
   it('cizí ves a odříznutý rod – prázdno', async () => {
     expect(await travellersOnPlayerVillage(await setup({ worldCell: CELL }, 'p2'), input)).toEqual(
       [],

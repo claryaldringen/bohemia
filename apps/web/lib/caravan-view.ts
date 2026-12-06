@@ -134,6 +134,7 @@ function marketCaravan(
       : {}),
     ...homeWindows(e.startedDay, e.market.returnDay, homeMilliOf(state, e)),
     trip: { kind: 'trade', to: e.market.name },
+    goods: { out: { ...e.give }, back: { ...e.get } },
   };
 }
 
@@ -180,6 +181,8 @@ function tradeCaravans(state: VillageState): SceneExpedition[] {
       ...(shipment
         ? {}
         : { trip: { kind: 'trade', to: legacyNeighbourName(state.seed, e.direction) } }),
+      // náklad pro panel karavany – zásilka jde zpátky prázdná
+      goods: { out: { ...e.give }, back: shipment ? {} : { ...e.get } },
     };
   });
 }

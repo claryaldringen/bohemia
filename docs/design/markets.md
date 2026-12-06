@@ -484,6 +484,19 @@ dál podle pravidel níž.
   Úloha 2c).
 - **Mýto v hodnotě mapy** se počítá z toku karavan přes mapu – kolik jich projede a jak dlouhou
   objížďku by každá měla ([prémiové krajiny](premium-landscapes.md) – Kalibrace, Dálkové karavany).
+- **Panel karavany** (Martin 6. 12. 2026: „Nejde mi kliknot na karavanu“; k návrhu „Panel
+  karavany ukáže, kdo to je, lidi, vozy, zvířata, co vezou a kam jdou. U výpravy tvé vsi bude
+  navíc tlačítko Domů.“ – „Ano“): klik na vůz, zvíře nebo člověka karavany – kupců, cesty mezi
+  vsemi i výpravy vlastní vsi – vybere celou karavanu (kroužky pod lidmi) a panel ukáže, kdo to je
+  (cizí kupci, výprava tvé vsi, lidé jiné vsi a jméno té vsi), kolik je lidí, vozů a zvířat, co
+  vezou a kam jdou (ves s nejbližší zastávkou – ve vsi se zastávkou ta ves –, cíl výpravy, domů,
+  ven ze světa). Měšec kupců panel neukazuje. **Cizí karavana je jen přehled bez tlačítek**
+  (Martin 6. 12. 2026: „Proč by u cizí karavany bylo tlačítko útok, když jí nemůžu udílet
+  rozkazy?“) – útok na karavanu se dá z panelu vlastní skupiny (plán skupin, Úloha B14). Náklad
+  kupců stav zatím nenese – v panelu přibude s úlohami 2b/3b plánu
+  [kupecké ekonomiky](../superpowers/plans/2026-12-06-merchant-economy.md). U cizí cesty tam
+  registr cest cíl nenese – panel ukáže jen, odkud jdou (návrh Clauda). Tlačítko **Domů** u výpravy
+  vlastní vsi, která jde ven, zatím není – [obchod](trade.md), Jak je postavené – Návrat výpravy.
 
 ### Rozhodnutí plánu mostů, mýta a karavan (návrh Clauda, 5. 12. 2026 – ve hře)
 

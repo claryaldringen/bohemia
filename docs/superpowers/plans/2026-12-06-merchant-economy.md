@@ -470,7 +470,10 @@ it('součet předaného nákladu ani mincí nepřesáhne, co karavana měla', ..
 ```
 
 - [ ] **Step 2–4:** Run → FAIL, implement, `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game`.
-- [ ] **Step 5–6:** Docs, commit `feat(game): karavana veze náklad mezi zastávkami a pamatuje si nákupní ceny`
+- [ ] **Step 5:** Náklad do panelu karavany (markets.md – Dálkové karavany, Panel karavany): náklad
+  karavany v `TravellerOnCell` (`travellersOnCell`) a ikony zboží s čísly v `caravanPanel`
+  (`apps/web/lib/caravan-panel.ts` – dnes kupci `goods: []`).
+- [ ] **Step 6–7:** Docs, commit `feat(game): karavana veze náklad mezi zastávkami a pamatuje si nákupní ceny`
 
 ### Task 4: Otroci karavany nesou a jedí
 

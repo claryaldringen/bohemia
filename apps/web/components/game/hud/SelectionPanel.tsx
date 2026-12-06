@@ -1,4 +1,5 @@
 import { type ReactElement } from 'react';
+import { CARAVAN_WHO, CaravanBody } from './selection/caravan';
 import { ChurchBody } from './selection/church';
 import {
   CART_NAMES,
@@ -229,6 +230,11 @@ export function SelectionPanel({
         </Tooltip>
       </div>
     );
+  } else if (details.kind === 'caravan') {
+    // karavana na mapě vsi (markets.md – Dálkové karavany, Panel karavany) – jen přehled
+    const who = CARAVAN_WHO[details.who];
+    portrait = <Portrait icon={who.icon} name={who.name} dir="resources" />;
+    body = <CaravanBody details={details} />;
   } else if (details.kind === 'person') {
     portrait = (
       <PersonPortrait

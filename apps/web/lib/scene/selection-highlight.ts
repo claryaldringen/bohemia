@@ -510,6 +510,8 @@ export function targetOutline(
   }
   // zvíře nemá obrys (zvýrazní ho scéna ve W10)
   if (target.kind === 'wildlife' || target.kind === 'visitor') return [];
+  // karavana má žluté kroužky pod lidmi (army-renderer.ts, villagers.ts) – rámeček na zemi ne
+  if (target.kind === 'caravan') return [];
   // prvek prémiové krajiny – obrys má v obtiscích krajiny (premium-sites.ts), druhý se nekreslí
   if (target.kind === 'premium-site') return [];
   const field = village.fields.find((f) => f.id === target.id);

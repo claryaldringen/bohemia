@@ -16,7 +16,12 @@ import {
 import type { RiderPose, SceneJourney } from './journey-riders';
 import { CartRenderer } from './cart-renderer';
 import type { CartCaravan } from './cart-layout';
-import { travellerCartPlans, type SceneTraveller } from './travellers';
+import {
+  pickTraveller,
+  travellerCartPlans,
+  travellerFigures,
+  type SceneTraveller,
+} from './travellers';
 import { prepareDwellingMaterial } from './village-renderer-shared';
 import type { Project } from './villager-pick';
 
@@ -61,6 +66,8 @@ export class SceneWarView {
   private journeys: readonly SceneJourney[] = [];
   /** Kdo jde mapou – karavany kupců a cesty mezi vsemi (travellers.ts). */
   private travellers: readonly SceneTraveller[] = [];
+  /** Vybraná karavana (klíč – panel karavany); null – žádná. */
+  private selectedTraveller: string | null = null;
   /** Vozy karavan kupců a cest se spřežením a vozkou (cart-renderer.ts) a jejich plány. */
   private travellerCarts: CartRenderer | null = null;
   private travellerPlans: CartCaravan[] = [];
@@ -129,6 +136,7 @@ export class SceneWarView {
       this.army.setJourneys(this.journeys, Date.now(), this.deps.reducedMotion(), null);
       this.marker.set(this.marks());
     }
+    this.army.selectTraveller(this.selectedTraveller);
     if (this.travellers.length > 0) {
       this.army.setTravellers(this.travellers, Date.now(), this.deps.reducedMotion(), null);
       this.travellerCarts.setCarts(this.travellerPlans, Date.now());
@@ -233,6 +241,33 @@ export class SceneWarView {
   /** Lov, jak je nakreslený (e2e). */
   huntStats(): HuntStats {
     return this.hunt?.stats() ?? { quarry: null, beaters: [], dogs: 0, pole: null };
+  }
+
+  /**
+   * Karavana pod kurzorem (CSS px) – vůz, člověk nebo zvíře kupců či cesty mezi vsemi
+   * (`pickTraveller`); nic – null.
+   */
+  travellerHit(
+    x: number,
+    y: number,
+    project: Project,
+    groundHeight: (x: number, z: number) => number,
+  ): { key: string; distance: number } | null {
+    return pickTraveller(this.travellers, Date.now(), x, y, project, groundHeight);
+  }
+
+  /** Lidé karavan v tuto chvíli – klíč karavany a bod (e2e). */
+  travellerSpots(): { key: string; x: number; z: number }[] {
+    const nowMs = Date.now();
+    return this.travellers.flatMap((t) =>
+      travellerFigures([t], nowMs).figures.map((f) => ({ key: t.key, x: f.x, z: f.z })),
+    );
+  }
+
+  /** Vybraná karavana – kroužky pod jejími lidmi (army-renderer.ts); null – žádná. */
+  selectTraveller(key: string | null): void {
+    this.selectedTraveller = key;
+    if (this.army?.selectTraveller(key)) this.deps.requestRender();
   }
 
   /** Muž výjezdu pod kurzorem (CSS px) – výběr klikem; nic – null. */

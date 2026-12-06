@@ -8,6 +8,8 @@ import type { TileInfo } from '../tile-info';
 import type { SceneVillage } from '../village-view';
 import type { RtsCamera } from './camera';
 import { isDrag, nextClick, type ClickRecord } from './camera-input';
+import { ownCaravanKey } from '../caravan-panel';
+import { expeditionOfFigure } from './caravan';
 import { draftHitTarget } from './draft-pick';
 import { pickPremiumSite } from './premium-picking';
 import type { ScenePerf } from './scene-perf';
@@ -73,6 +75,12 @@ export interface PointerDeps {
   wildlife: () => VillageWildlife | null;
   /** Půdorysy hromad klád ve scéně (výběr klikem – `LogPile.pickable`). */
   logPiles: () => readonly { id: number; corners: readonly (readonly [number, number])[] }[];
+  /** Karavana kupců nebo cesty mezi vsemi pod kurzorem (travellers.ts – `pickTraveller`). */
+  travellerHit: (
+    x: number,
+    y: number,
+    project: Project,
+  ) => { key: string; distance: number } | null;
   /** Muž výjezdu vojvody pod kurzorem (journey-riders.ts – `pickRider`). */
   riderHit: (
     x: number,
@@ -304,6 +312,10 @@ export class ScenePointer {
         ? { kind: 'person', id }
         : { kind: 'person', id, villageId: village };
     }
+    // karavana (markets.md – Dálkové karavany, Panel karavany): vůz, člověk nebo zvíře kupců či
+    // cesty mezi vsemi, postava nebo vůz výpravy vsi – vybere celou karavanu
+    const caravan = this.caravanTarget(x, y, project, person?.distance, draft);
+    if (caravan) return caravan;
     if (person && (!draft || person.distance <= draft.distance)) {
       return { kind: 'person', id: person.person };
     }
@@ -325,6 +337,32 @@ export class ScenePointer {
       // prvek prémiové krajiny – jen když tu není nic ze vsi (premium-picking.ts)
       pickPremiumSite(landscape, premiumFeaturesOf(landscape), at)
     );
+  }
+
+  /**
+   * Karavana pod kurzorem, je-li blíž než člověk vsi (`personD`) a spřežení či vůz (`draft`):
+   * kupci a cesty mezi vsemi (`travellerHit`), postava karavany výpravy vsi, nebo vůz výpravy vsi.
+   */
+  private caravanTarget(
+    x: number,
+    y: number,
+    project: Project,
+    personD: number | undefined,
+    draft: ReturnType<VillageRenderer['pickDraft']>,
+  ): VillageTarget | null {
+    const expeditions = this.deps.village()?.expeditions ?? [];
+    const closer = (d: number): boolean =>
+      (personD === undefined || d <= personD) && (!draft || d <= draft.distance);
+    const passing = this.deps.travellerHit(x, y, project);
+    if (passing && closer(passing.distance)) return { kind: 'caravan', key: passing.key };
+    const figure = this.deps.villagers()?.pickCaravanFigure(x, y, project) ?? null;
+    const own =
+      figure && closer(figure.distance) ? expeditionOfFigure(expeditions, figure.key) : null;
+    if (own) return { kind: 'caravan', key: ownCaravanKey(own.id) };
+    const cart = draft && (personD === undefined || draft.distance < personD) ? draft : null;
+    const id = cart?.kind === 'cart' ? cart.cart : null;
+    const owner = id === null ? undefined : expeditions.find((e) => e.carts.includes(id));
+    return owner ? { kind: 'caravan', key: ownCaravanKey(owner.id) } : null;
   }
 
   private emit(tile: TileInfo | null): void {

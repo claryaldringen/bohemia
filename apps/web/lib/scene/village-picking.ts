@@ -50,6 +50,12 @@ export type VillageTarget =
    * (journey.md – Scéna vsi).
    */
   | { kind: 'visitor'; journeyId: string }
+  /**
+   * Karavana na mapě vsi (markets.md – Dálkové karavany, Panel karavany): klik na vůz, zvíře nebo
+   * člověka karavany kupců, cesty mezi vsemi nebo výpravy vsi vybere celou karavanu – klíč z
+   * `/api/travellers`, u výpravy vsi scény `ownCaravanKey` (caravan-panel.ts).
+   */
+  | { kind: 'caravan'; key: string }
   /** Víc obydlí najednou – id ze scény vsi v pořadí výběru (aspoň dvě). */
   | { kind: 'dwellings'; ids: readonly number[] }
   | { kind: 'field'; id: number }
@@ -688,6 +694,8 @@ export function targetExists(village: SceneVillage, target: VillageTarget): bool
   if (target.kind === 'wildlife') return true;
   // návštěvníka hlídá panel – zmizí-li z mapy, výběr nemá co ukázat
   if (target.kind === 'visitor') return true;
+  // karavanu taky – panel karavany zmizí, když karavana z mapy odejde (caravan-panel.ts)
+  if (target.kind === 'caravan') return true;
   // prvek prémiové krajiny je v krajině pořád
   if (target.kind === 'premium-site') return true;
   if (target.kind === 'quarry') {
