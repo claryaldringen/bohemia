@@ -468,6 +468,16 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
   trvají.**
 - Ostatní dohody obou stran trvají – vazal si nechá své vazaly i jiné pány.
 
+### Slib míru mezi vazaly téhož pána (Martin 6. 12. 2026)
+
+- Martin 6. 12. 2026: „Součástí vazalství je zároveň slib míru vůči ostatním vazalům dotyčného.
+  Pokud tedy dojde ke konfliktu mezi dvěma vazaly nějakého pána, tento pán může vyzalství jednomu
+  z nich vypovědět a následně nějakým způsobem znovu vymoci, což ukončí konflik.“
+- Vazal, který napadne jiného vazala téhož pána, slib porušil; pán dostane upozornění a rozhodne –
+  vypovědět útočníkovi, vypovědět napadenému, nebo nic; NPC pán vypoví vždy útočníkovi (návrh
+  Clauda, Martin 6. 12. 2026: „Ano, platí“). Vypovězený si pán smí znovu podrobit (např. válkou).
+  Útok a skupiny: [skupiny](groups.md), body 16 a 17.
+
 ### Neformální výpověď – neplnění (Martin)
 
 - Martin 2. 11. 2026: „**Ale výpověď může být i neformální – vazal prostě přestane plnit své
