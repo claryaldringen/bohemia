@@ -384,10 +384,10 @@ it('měsíční kontrola nezaloží cestu z chůze', () => {
 
 - Consumes: vše výš. Produces: nic nového – jen méně kódu. `paths/visits.ts` (`accrueVisits` ze `StoredRoute.visit`) dočasně – Úloha 13 ho přepne na `VillageRoutes.visits`.
 
-- [ ] **Step 1:** smaž podle Files; `npm run typecheck` vede, co ještě zbylo (`| head -40`).
-- [ ] **Step 2:** `npm run test`, `npm run test:slow` – PASS a **zlaté otisky beze změny** (jinak úklid něco změnil – najdi a vrať).
-- [ ] **Step 3:** `npm run lint`, `npm run format:check`, `npm run check:docs` – PASS; jména v `docs/code`, která zmizela, oprav nebo přesuň do historie.
-- [ ] **Step 4: Commit** `refactor(game): pryč vyšlapanost a úklid sítě` – v těle počet smazaných řádků (`git diff --stat HEAD~1 | tail -1`).
+- [x] **Step 1:** smaž podle Files; `npm run typecheck` vede, co ještě zbylo (`| head -40`).
+- [x] **Step 2:** `npm run test`, `npm run test:slow` – PASS a **zlaté otisky beze změny** (jinak úklid něco změnil – najdi a vrať).
+- [x] **Step 3:** `npm run lint`, `npm run format:check`, `npm run check:docs` – PASS; jména v `docs/code`, která zmizela, oprav nebo přesuň do historie.
+- [x] **Step 4: Commit** `refactor(game): pryč vyšlapanost a úklid sítě` – v těle počet smazaných řádků (`git diff --stat HEAD~1 | tail -1`).
 
 ### Task 8: Mapa posledních kusů a chůze po síti (čisté funkce)
 

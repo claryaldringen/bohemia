@@ -38,12 +38,12 @@ function oldVillage(): { state: VillageState; today: number } {
 }
 
 describe('updateVillage – převod staré vsi na nový systém cest', () => {
-  // 6. 12. 2026 – vyšlapanost z kandidátů založí převod `wear-seed` a hned ji smaže převod
-  // `building-paths` (building-paths.md – Pravidlo 5: z chůze cesty nevznikají); dřív ji ves měla
-  it('kandidáti zmizí, ves dostane příznak roads.v2 a vyšlapanost smaže převod cest ke stavbám', async () => {
+  // 6. 12. 2026 – vyšlapanost se z kandidátů už nezakládá (převod `wear-seed` zmizel) a převod
+  // `building-paths` ves převede (building-paths.md – Pravidlo 5: z chůze cesty nevznikají)
+  it('kandidáti zmizí, ves dostane příznak roads.v2 a převod cest ke stavbám', async () => {
     const landscape = generateLandscape(SEED);
     const { state } = oldVillage();
-    expect(state.roads!.wear).toBeUndefined();
+    expect((state.roads as VillageRoads & LegacyRoadFields).wear).toBeUndefined();
     expect(state.roads!.v2).toBeUndefined();
     expect(state.roads!.settledDay).toBeUndefined();
     const villages = new InMemoryVillages();
@@ -56,7 +56,7 @@ describe('updateVillage – převod staré vsi na nový systém cest', () => {
     const roads = result.village.state.roads!;
     expect(roads.v2).toBe(true);
     expect((roads as VillageRoads & LegacyRoadFields).candidates).toBeUndefined();
-    expect(roads.wear).toBeUndefined();
+    expect((roads as VillageRoads & LegacyRoadFields).wear).toBeUndefined();
     expect(roads.settledDay).toBeDefined();
     // druhé načtení nic nepřevádí znovu
     const again = await updateVillage(villages, record.id, state.lastDay, landscape, (s) => ({

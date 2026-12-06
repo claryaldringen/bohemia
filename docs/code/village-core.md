@@ -765,13 +765,13 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
   ves bez kováře zkouší platit cizímu každý den po termínu – napřed levná kontrola, zda platba
   vůbec projde (samo železo nad přebytkem → dnes ne), cena práce (`villageFoodCosts`) až potom;
   `planShoeing` 0,19 → 0,07 s, `villageFoodCosts` 0,15 → 0,02 s za zahřáté roky 2–4.
-  **Měsíční kontrola cest** (village-roads.md – Úklid sítě): ploty, stavby pro copánek, vchody
-  a stavby s ploty pro ohyb ramene z jedné vsi pro pěšiny za měsíc (`monthLayoutOf`; dřív
-  `pathVillageOf` až čtyřikrát) – `tidyMonth` 1,04 → 0,63 s (`hasRingBraid` 0,36 → 0,25,
-  `accessDue` 0,28 → 0,11, `updateJunctions` 0,31 → 0,12 s), `pathVillageOf` 1,10 → 0,80 s
-  (zbylé jedno volání nese `monthRoutes` 0,60 → 0,85 s). Profil roků 2–4 při rozkolísané zátěži
+  **Měsíční kontrola cest** (měsíční úklid sítě – do 5. 12. 2026, village-roads.md – historie):
+  ploty, stavby pro copánek, vchody a stavby s ploty pro ohyb ramene z jedné vsi pro pěšiny za
+  měsíc (dřív `pathVillageOf` až čtyřikrát) – úklid měsíce 1,04 → 0,63 s (copánek přes křižovatku
+  0,36 → 0,25, cesty k vchodům 0,28 → 0,11, `updateJunctions` 0,31 → 0,12 s), `pathVillageOf`
+  1,10 → 0,80 s (zbylé jedno volání nesly čáry tras měsíce 0,60 → 0,85 s). Profil roků 2–4 při rozkolísané zátěži
   (8–60; běh po byl celkově o 55 % pomalejší), proto i podíl na celém dopočtu: měsíc cest
-  (`roadsMonthRunSteps`) 14,5 → 10,4 %, `tidyMonth` 6,5 → 2,5 %, kování 1,2 → 0,3 %. Zahřáté
+  14,5 → 10,4 %, úklid měsíce 6,5 → 2,5 %, kování 1,2 → 0,3 %. Zahřáté
   roky 2–4 střídavě před / po: 14,96 / 26,30 / 16,93 s → 14,84 / 16,37 / 15,50 s (CPU 18,3 /
   25,2 / 20,0 → 17,9 / 19,8 / 18,5 s). Přeskočit kontroly úplně podle otisku vstupů se nevyplatí:
   provoz tras (`trips`) se převažuje každý 1. v měsíci a pořadí tras se tak mění každý měsíc
@@ -855,7 +855,7 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
   zmenšení plánu po dílech, začaté díly pásů a čelo orby mnohokrát denně) počítají díly a váhy
   v souběžných polích místo `flatMap` s objektem na díl, díly zakládání berou z množiny (dřív
   `includes` pro každý díl) a množinu drnu staví, jen když drn je; součty ve stejném pořadí;
-  **čáry tras měsíce** (`monthRoutes`) – převážení tras každý 1. v měsíci mění cesty za den
+  **čáry tras měsíce** (do 5. 12. 2026) – převážení tras každý 1. v měsíci mění cesty za den
   a pořadí tras, ne jejich buňky, a čára trasy (`routeLine`) čte jen buňky, buňku mřížky a ploty:
   čára se bere z minula podle první buňky a kroků trasy při stejném klíči plotů, obrysy plotů se
   počítají, jen když některá čára chybí; **číselný klíč paměti buněk čtverců** (`fieldCellsOf`,
@@ -914,9 +914,9 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
   −4 %), studený rok 1 6,90 / 6,93 → 6,86 / 6,70 s. Nejvíc dál bere (zahřáté roky 2–4 po úpravách)
   přepočet tras 2,11 s (`routeAllSteps` 1,09 s, převážení `reweighedList` 0,47 s), sezóna 1,77 s,
   práce dne 1,59 s (odhad jízd vozů `villageCartEstimates` 0,65 s – ≈ 100 volání za rok, čas nesou
-  úsečky mimo paměť po změně půdy vozu), správce 1,27 s a měsíc cest 1,21 s (úklid `tidyMonth`
-  0,53 s – copánek přes křižovatku `ringBraid` 0,31 s, z toho ves pro pěšiny 0,19 s; vyšlapané kusy
-  `eachWearRun` 0,33 s); konce oken setí (`shrinkInPlan` 0,25 s – úseky práce pro každý vrácený
+  úsečky mimo paměť po změně půdy vozu), správce 1,27 s a měsíc cest 1,21 s (úklid měsíce
+  0,53 s – copánek přes křižovatku 0,31 s, z toho ves pro pěšiny 0,19 s; vyšlapané kusy 0,33 s –
+  obojí do 5. 12. 2026); konce oken setí (`shrinkInPlan` 0,25 s – úseky práce pro každý vrácený
   díl znovu) a denní kontroly změn po všech dílech (`roadFieldsDay` 0,36 s, `updateRuins` 0,25 s).
 
 - **Čísla** pravidel jsou jen v `rules*.ts` (u každého odkaz na sekci návrhu); změna čísla = i
@@ -1093,9 +1093,8 @@ loadOnly?, run(state, ctx) }`), který prochází `migrateVillage(state, ctx)`:
   a `planned-lining` změnily – zlaté otisky i unit testy by se pohnuly. Ostatní převody z řetězu
   načtení zůstaly `loadOnly` jako dřív.
 - **Převody po dopočtu** jsou mimo seznam, v `updateVillage` za dopočtem: `withRoutes` (trasy
-  z dopočítaného stavu – i opakovaně, když se změní rozložení), `withRoadsV2`, `withRoadsRebuiltSteps`
-  a `withRoadsRepairedSteps` (s přestávkami `pause`; kotvy jsou z tras po dopočtu – před dopočtem by
-  dal jiný výsledek). Za změnou `withoutBuiltOverRuins` a `withoutBuiltOverGrainPits` – důsledek
+  z dopočítaného stavu – i opakovaně, když se změní rozložení) a `withRoadsV2` (stará pole cest
+  pryč; jednorázová přestavba a oprava sítě s přestávkami `pause` – do 5. 12. 2026). Za změnou `withoutBuiltOverRuins` a `withoutBuiltOverGrainPits` – důsledek
   stavby, ne převod.
 - **Bez čísla verze stavu** (stateVersion; návrh Clauda, 11. 11. 2026): nový klíč by změnil JSON každé vsi (zlaté
   otisky, uložené stavy) a část převodů není jednorázová (`manor`, `merged-fields`, `merged-roads`,
@@ -1151,8 +1150,6 @@ založení (`foundVillage` / `foundedState`), převod ji doplní jen starším v
 | `oxen` – `withOxen`                                   | voli po kusech, rádla                                        | ano                | –                        | ne                           | oba     |
 | `horse-pen-stock` – `withHorsePenStock`               | koně do ohrady bez koní                                      | ano                | –                        | ne                           | oba     |
 | `manor` – `withManor`                                 | dvorec = nejstarší obydlí                                    | ano (při každém)   | –                        | ne (`foundVillage`)          | načtení |
-| `wear-seed` – `withWearSeed`                          | vyšlapanost podél loňských úseků; data smaže building-paths  | ano (`settledDay`) | –                        | ne                           | načtení |
-| `wear-cells` – `withWearCells`                        | vyšlapanost do buněk 3,75 m; data smaže building-paths       | ano (značka)       | –                        | ne                           | načtení |
 | `visits-seed` – `withVisitsSeed`                      | provoz ke stavbám od dalšího dne                             | ano                | –                        | ne                           | načtení |
 | `road-condition` – `withRoadCondition`                | stav kusů cest z provozu, značka                             | ano (značka)       | –                        | ne                           | načtení |
 | `grain-pits` – `withGrainPits`                        | zásoby obilí do jam                                          | ano                | krajina, překážky        | ne (`foundVillage`)          | načtení |

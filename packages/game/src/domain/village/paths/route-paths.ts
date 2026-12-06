@@ -3,23 +3,12 @@
 // z vyšlapanosti). Jeden zdroj pro chůzi (`walking.ts`) i scénu – nic se nepočítá znovu, jen se
 // dekódují trasy. Dočasně – s trasami domácností zmizí (plán cest ke stavbám – Úloha 13).
 
-import { WEAR } from '../rules/rules-roads';
 import type { StoredRoute } from '../types';
 import { type GridWindow } from './network-grid';
 import { extractLines } from './network-lines';
 import { edgeSlot } from './network-search';
 import type { PathLine, PathPoint } from './network-types';
 import { routeCells } from './routes';
-import { wearNear } from './wear';
-
-/**
- * Síla pěšiny z vyšlapanosti v bodě čáry trasy (`wearNear` – buňka bodu a sousední): vyšlapanost /
- * práh cesty, nejvýš 1, pod viditelnou 0.
- */
-export function wearStrengthAt(wear: ReadonlyMap<number, number>, x: number, z: number): number {
-  const w = wearNear(wear, x, z);
-  return w >= WEAR.visibleFrom ? Math.min(1, w / WEAR.roadAt) : 0;
-}
 
 /**
  * Čáry pěšin z tras (`VillageState.routes`): provoz tras po hranách buněk (cesty za den) →

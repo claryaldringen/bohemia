@@ -3,9 +3,6 @@ import { dayIndexOf } from '../../../calendar';
 import { obstaclesOf } from '../../../landscape';
 import { foundVillage } from '../../core/actions';
 import { updateRoads } from '../roads';
-import { withRoadsV2 } from '../roads-v2';
-import { storedRoutes } from '../routes';
-import { villagePathNetwork } from '../village';
 import { advanceVillage } from '../../core/simulate';
 import type { Dwelling, Person, Road, RoadGrade, VillageState } from '../../types';
 import { LANDSCAPE } from '../../__tests__/paths-fixtures';
@@ -94,52 +91,6 @@ describe('díry mezi úseky pevných cest', () => {
     const before = json(s.roads!.roads.map((r) => ({ id: r.id, points: r.points })));
     updateRoads(s, NOV1(601), LANDSCAPE, null);
     expect(s.roads!.roads.map((r) => ({ id: r.id, points: r.points }))).toEqual(before);
-  }, 60_000);
-
-  it('brána domu zůstane volným koncem, i když jde kolem jiná cesta', () => {
-    const s = village(Y1 - 30);
-    s.roads = {
-      nextId: 600,
-      roads: [
-        // od brány domu 1 (0; 5,2) na západ a 10 m od brány cesta k severu
-        road(500, [
-          [0, 5.2],
-          [-50, 5.2],
-        ]),
-        road(501, [
-          [10, -40],
-          [10, 40],
-        ]),
-      ],
-      trees: [],
-      labor: { from: Y1 - 30, days: 30, shares: [] },
-    };
-    // konce cest určují kotvy z uložených tras (brána domu) – trasy vsi
-    const network = villagePathNetwork(s, Y1, LANDSCAPE, null);
-    s.routes = { day: Y1, key: 'test', list: network ? storedRoutes(network) : [] };
-    const migrated = withRoadsV2(s, LANDSCAPE, LAYER);
-    const atGate = migrated.roads!.roads.find((r) => r.id === 500)!;
-    expect(atGate.points[0]).toEqual({ x: 0, z: 5.2 });
-    expect(atGate.openEnds![0]).toBe(true);
-    // cesta kolem se nerozdělila
-    expect(migrated.roads!.roads.map((r) => r.id).sort()).toEqual([500, 501]);
-  }, 60_000);
-
-  it('starší ves se při načtení převede jednou – díra zmizí, pak týž objekt', () => {
-    const s = village(Y1 - 30);
-    s.roads = {
-      nextId: 600,
-      roads: [],
-      trees: [],
-      labor: { from: Y1 - 30, days: 30, shares: [] },
-    };
-    withGap(s);
-    const migrated = withRoadsV2(s, LANDSCAPE, LAYER);
-    expect(migrated).not.toBe(s);
-    expect(s.roads.roads).toHaveLength(2);
-    expect(migrated.roads!.roads.map((r) => r.id)).toEqual([500]);
-    expect(migrated.roads!.v2).toBe(true);
-    expect(withRoadsV2(migrated, LANDSCAPE, LAYER)).toBe(migrated);
   }, 60_000);
 
   it('výsledek nezávisí na kouscích dopočtu (i s JSON mezi kousky) přes 1. 11.', () => {

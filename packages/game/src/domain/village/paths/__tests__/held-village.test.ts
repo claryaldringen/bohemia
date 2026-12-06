@@ -5,7 +5,14 @@ import { emptyRoads } from '../roads-form';
 import { roadFullCondition } from '../road-condition';
 import { pathVillageOf, settleVillageRoads } from '../village';
 import { ROAD_ANCHORS } from '../../rules';
-import type { Dwelling, Road, RoadPoint, VillageState } from '../../types';
+import type {
+  Dwelling,
+  LegacyRoadFields,
+  Road,
+  RoadPoint,
+  VillageRoads,
+  VillageState,
+} from '../../types';
 import { Y1, pen, village } from '../../__tests__/abandonment-fixtures';
 import { LANDSCAPE } from '../../__tests__/paths-fixtures';
 
@@ -106,7 +113,7 @@ describe('settleVillageRoads – stav cest z držení', () => {
   it('bez settledDay sčítá od dne vyšlapanosti, návštěvy za tytéž dny', () => {
     const { s } = heldVillage();
     delete s.roads!.settledDay;
-    s.roads!.wear = { day: START + 100, cells: '', labor: [] };
+    (s.roads as VillageRoads & LegacyRoadFields).wear = { day: START + 100 };
     s.routes = {
       key: '',
       day: START,

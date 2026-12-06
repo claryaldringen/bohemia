@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../../calendar';
 import { junctionSpacingM, updateJunctions, type JunctionRoads } from '../junctions';
-import { rebuildJunctionHints } from '../roads';
 import { emptyRoads } from '../roads-form';
 import { ROAD_LAND } from '../../rules';
-import type { Road, RoadGrade, RoadPoint, Trail, VillageRoads } from '../../types';
+import type { Road, RoadGrade, RoadPoint, VillageRoads } from '../../types';
 
 // Křižovatky blízko sebe (paths.md – Křižovatky; Martin 24. 10. 2026 „jo, pusť se do toho“ –
 // plácky dvou křižovatek se nesmějí překrývat): dvě, které se vejdou do jedné, se sloučí; jinak se
@@ -202,20 +201,6 @@ describe('křižovatky blízko sebe (updateJunctions)', () => {
     const fixed = new Set([1, 3]);
     updateJunctions(roads, DAY + 30, SEED, { ...allLive, fixed, loose: fixed });
     expect(roads.junctions!.length === 1 || gap(roads) >= min).toBe(true);
-  });
-
-  it('přestavba: budoucí vozová je pro rozestup křižovatek široká jako vozová (rebuildJunctionHints)', () => {
-    const road = seg(1, { x: -30, z: 0 }, A, 'improved');
-    const plain = rebuildJunctionHints(undefined, []);
-    expect(plain.loose).toBeUndefined();
-    expect(plain.width).toBeUndefined();
-    const trail = { pieces: [{ roadId: 7 }] } as unknown as Trail;
-    const soon = rebuildJunctionHints({ wagon: (r) => r.id === 1 }, [trail]);
-    expect(soon.width?.(road)).toBe(ROAD_LAND.widthM.wagon);
-    expect([...(soon.loose ?? [])]).toEqual([7]);
-    // mimo budoucí vozovou beze změny
-    const other = seg(2, { x: 30, z: 0 }, A, 'improved');
-    expect(soon.width?.(other)).toBeUndefined();
   });
 
   it('křižovatka v kotvě (vchod) stojí – odsune se jen druhá, sloučí se do kotvy', () => {

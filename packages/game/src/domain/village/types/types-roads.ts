@@ -183,32 +183,18 @@ export interface RoadLaborShare {
 }
 
 /**
- * Vyšlapanost (paths.md – Vyšlapanost a vznik cesty): setiny cesty na políčko 3,75 m (buňka mřížky
- * pěšin), sčítá se po intervalech (`paths/wear.ts` – `settleWear`).
- */
-export interface RoadWear {
-  /** Den posledního sčtu – `cells` platí na jeho začátek. */
-  day: number;
-  /** Nenulová políčka – seřazené klíče, rozdíly a hodnoty jako varint v base64 (`encodeWear`). */
-  cells: string;
-  /** Práce od `day` po místech (člověkodny celkem) – v intervalu ji nesou trasy za prací. */
-  labor: RoadLaborShare[];
-  /**
-   * Strana políčka (m) – `WEAR.cellM`. Chybí = políčka 7,5 m z doby před 26. 10. 2026; převede je
-   * `withWearCells` při načtení (paths.md – Stálé trasy, pravidlo 4).
-   */
-  cellM?: number;
-}
-
-/**
- * Pole cest ze starých vsí, která nový systém nezná (smaže je `withRoadsV2`): loňské úseky roční
- * sítě nad prahem (`candidates` – čte je jen `withWearSeed`) a příznaky zacelených děr a sloučených
- * souběžných cest. Jen pro převody – hra je nečte a nepíše.
+ * Pole cest ze starých vsí, která nový systém nezná: loňské úseky roční sítě nad prahem
+ * (`candidates`) a příznaky zacelených děr a sloučených souběžných cest (smaže je `withRoadsV2`),
+ * vyšlapanost a kusy, jejichž cestu smazal úklid (paths.md – Vyšlapanost a vznik cesty; do
+ * 5. 12. 2026 – smaže je převod `building-paths`, z vyšlapanosti čte jen den posledního sčtu).
+ * Jen pro převody – hra je nečte a nepíše.
  */
 export interface LegacyRoadFields {
   candidates?: RoadPoint[][];
   endsChecked?: true;
   parallelsChecked?: true;
+  wear?: { day: number };
+  lostRuns?: string[];
 }
 
 /** Pevné cesty vsi (roads.md). */
@@ -247,7 +233,7 @@ export interface VillageRoads {
   /**
    * Den posledního sčtu návštěv a stavu cest (`settleVillageRoads`, building-paths.md – Pravidlo 3):
    * 1. den v měsíci a před přepočtem tras; nová ves ho má od prvního dne (`roadsDay`). Chybí = u
-   * starší vsi den vyšlapanosti (`wear.day`) – převod `building-paths` ho doplní.
+   * starší vsi den vyšlapanosti (`LegacyRoadFields.wear`) – převod `building-paths` ho doplní.
    */
   settledDay?: number;
   /**
@@ -268,39 +254,25 @@ export interface VillageRoads {
    * (opuštěný zbytek) se neobnovuje – dopočet nesmí záviset na tom, kdy se ves načte.
    */
   trailsRestored?: true;
-  /**
-   * Kusy vyšlapanosti, jejichž novou cestu úklid sloučil se starší (objížďka souběžná se starou
-   * cestou – paths.md, Vyšlapanost a vznik cesty, Smazané kusy): klíče podle polohy konců
-   * (`wearRunKey`), seřazené. Ves je při vzniku cest vynechá, dokud jsou vyšlapané; chybí = žádné.
-   */
-  lostRuns?: string[];
   /** Jabloně vysazené hráčem podél úseků (roads.md – Vysazení jabloní); chybí = žádné. */
   apples?: RoadApple[];
   /**
-   * Starší ves je převedená na nový systém cest (`withRoadsV2`, paths.md – Převod starých vsí):
-   * síť jednou uklizená, stará pole smazaná. Nová ves ho má od začátku. Chybí = ještě ne.
+   * Starší ves je převedená na nový formát cest (`withRoadsV2`, `withBuildingPaths` – paths.md,
+   * Převod starých vsí): stará pole smazaná. Nová ves ho má od začátku. Chybí = ještě ne.
    */
   v2?: true;
   /**
-   * Síť je jednou přestavěná (`withRoadsRebuilt`, paths.md – Jednorázová přestavba sítě): cesty
-   * vznikly znovu z vyšlapanosti dnešních tras a vylepšení se přenesla. Hodnota je verze přestavby
-   * (`ROAD_REBUILD.version` – 2 = podle pravidel 26. 10. 2026, Jednorázová přestavba podle nových
-   * pravidel); nižší verze se přestaví znovu, nová ves má aktuální od začátku. Chybí = ještě ne.
+   * Verze jednorázové přestavby sítě z vyšlapanosti (`ROAD_REBUILD.version`; paths.md –
+   * Jednorázová přestavba sítě, do 5. 12. 2026). Přestavba už neběží – nová ves a převod
+   * `building-paths` mají aktuální verzi. Chybí = starší ves před převodem.
    */
   rebuilt?: 1 | 2;
   /**
-   * Přestavba této verze skončila chybou – ves zůstala se starou sítí a přestavba se už nezkouší
-   * (paths.md – Jednorázová přestavba sítě); hodnota je verze. Chybí = proběhla, nebo ještě ne.
-   */
-  rebuildFailed?: 1 | 2;
-  /**
-   * Síť je jednou opravená (`withRoadsRepaired`, paths.md – Jednorázová oprava sítě 25. 10. 2026):
-   * díry i u vozových cest zacelené, vozové spojky po staré vozové ose, cesty ohnuté do branek.
-   * Nová ves ho má od začátku. Chybí = ještě ne.
+   * Síť je jednou opravená (paths.md – Jednorázová oprava sítě 25. 10. 2026, do 5. 12. 2026).
+   * Oprava už neběží – nová ves a převod `building-paths` příznak mají. Chybí = starší ves před
+   * převodem.
    */
   repaired?: 1;
-  /** Oprava skončila chybou – ves zůstala jako dřív a oprava se už nezkouší. Chybí = ne. */
-  repairFailed?: 1;
   /**
    * Otisk sítě (osy, stupně a opuštění úseků) po poslední měsíční kontrole cest (`roadsMonth` –
    * building-paths.md, Pravidla 2 a 3): bez změny se křižovatky nesrovnávají. Do 5. 12. 2026 otisk
@@ -332,13 +304,6 @@ export interface VillageRoads {
    * i bez cesty (úvoz je v krajině). Chybí = žádné.
    */
   earthworks?: RoadEarthwork[];
-  /**
-   * Vyšlapanost (paths.md – Vyšlapanost a vznik cesty). Od 5. 12. 2026 se v simulaci nesčítá
-   * (building-paths.md – Pravidlo 2) – nová ves ji nemá, starší ji při načtení smaže převod
-   * `building-paths` (`withBuildingPaths`); založí ji jen jednorázová přestavba sítě. Chybí = nová
-   * nebo převedená ves.
-   */
-  wear?: RoadWear;
   /**
    * Křižovatky (paths.md – Křižovatky) – samostatné objekty v uzlech, kde se potkají 3–5 cest. Chybí = žádné (zapojí je Úloha 9b plánu cest v2).
    */

@@ -530,7 +530,7 @@ function convertToRotation(state: VillageState): VillageState {
  * ladem jen od plánu, je zase na řadě s léty v řadě, příloh leží dál. Příloh vracený do osevu si
  * pamatuje stav před sezónou (`fallowBeforeSeason`). Zda se díl osévá dál, rozhodne
  * `rotateAfterSeason` 1. 9.; pomoc rodiny a potřeba lnu zůstanou do konce roku. Při chybě se ves
- * načte beze změny se značkou (jako `withRoadsRebuilt`; zpráva chyby zůstane v `sowingRotationFailed`). Vstupní stav nemění.
+ * načte beze změny se značkou (zpráva chyby zůstane v `sowingRotationFailed`). Vstupní stav nemění.
  */
 export function withSowingRotation(state: VillageState): VillageState {
   if (state.sowingRotation) return state;

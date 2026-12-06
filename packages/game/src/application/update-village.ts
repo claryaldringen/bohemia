@@ -9,8 +9,6 @@ import {
   migrateVillage,
   withoutBuiltOverGrainPits,
   withoutBuiltOverRuins,
-  withRoadsRebuiltSteps,
-  withRoadsRepairedSteps,
   withRoadsV2,
   withRoutes,
   nextYearEnd,
@@ -129,23 +127,6 @@ async function advancedWithYearLog(
 }
 
 /**
- * Jednorázová přestavba a oprava sítě cest (`withRoadsRebuiltSteps`, `withRoadsRepairedSteps` –
- * paths.md, Jednorázová přestavba sítě a Jednorázová oprava sítě) s přestávkami (`pause`) mezi
- * kroky – sekundy výpočtu neblokují server. Stejný výsledek jako bez přestávek.
- */
-async function withPauses(
-  steps: Generator<void, VillageState, void>,
-  pause: Pause | undefined,
-): Promise<VillageState> {
-  for (;;) {
-    const step = steps.next();
-    if (step.done) return step.value;
-    const wait = pause?.();
-    if (wait) await wait;
-  }
-}
-
-/**
  * Načte ves, dopočítá ji do dneška, provede změnu a uloží s kontrolou verze. Při souběhu
  * (verze nesouhlasí) to zkusí znovu nad čerstvým stavem. Nezměněný stav se neukládá.
  * Starší ves před dopočtem projde převody (`migrateVillage` – seznam `VILLAGE_MIGRATIONS`,
@@ -157,9 +138,9 @@ async function withPauses(
  * pozemku se přestaví na volném políčku). Zbytky jam po zaniklých obydlích pod novou stavbou po
  * změně zmizí (`withoutBuiltOverRuins`), obilné jámy taky – zrno se přendá
  * (`withoutBuiltOverGrainPits`). Ves bez tras (nebo s trasami jiného rozložení) si je po dopočtu
- * spočítá (`withRoutes` – paths.md, Kdy se trasy počítají a co se ukládá) a po nich jednou uklidí
- * a přestaví síť cest (převody po dopočtu – mimo seznam). S `pause` dělá dopočet mezi dny
- * přestávky.
+ * spočítá (`withRoutes` – paths.md, Kdy se trasy počítají a co se ukládá) a starší ves bez
+ * příznaku `roads.v2` smaže stará pole cest (`withRoadsV2` – převod po dopočtu, mimo seznam).
+ * S `pause` dělá dopočet mezi dny přestávky.
  * Před dopočtem si vyžádá události schránky vsi z dopočítávaných dnů (`villages.inbox` –
  * village-core.md, Schránka vsi) a dopočet je použije na začátku jejich dne. Zápis do schránky
  * zvedá verzi vsi, takže událost zapsaná během dopočtu se projeví konfliktem verze při uložení
@@ -258,22 +239,9 @@ export async function updateVillage(
     const logged = await advancedWithYearLog(migrated, day, obstacles, landscape, pause, inbox);
     const advanced = logged.state;
     // ves uložená před trasami (nebo s trasami jiného rozložení) si je spočítá – i když se jen
-    // zobrazuje, ať je scéna má (paths.md – Kdy se trasy počítají a co se ukládá)
-    // starší ves přejde na nový systém cest: jednou uklidí síť a smaže stará pole (paths.md –
-    // Převod starých vsí) – až po trasách, kotvy jsou z nich
-    // a jednou přestaví síť cest z vyšlapanosti dnešních tras – vylepšení se přenesou (paths.md –
-    // Jednorázová přestavba sítě, Martin 24. 10. 2026; znovu podle pravidel 26. 10. – verze
-    // `ROAD_REBUILD.version`, Jednorázová přestavba podle nových pravidel) – a jednou ji opraví:
-    // vozové cesty napojené, cesty do branek (paths.md – Jednorázová oprava sítě, Martin 25. 10. 2026)
-    const rebuilt = await withPauses(
-      withRoadsRebuiltSteps(
-        withRoadsV2(withRoutes(advanced, landscape, obstacles), landscape, obstacles),
-        landscape,
-        obstacles,
-      ),
-      pause,
-    );
-    const current = await withPauses(withRoadsRepairedSteps(rebuilt, landscape, obstacles), pause);
+    // zobrazuje, ať je scéna má (paths.md – Kdy se trasy počítají a co se ukládá); starší ves
+    // přejde na nový formát cest – stará pole pryč (paths.md – Převod starých vsí)
+    const current = withRoadsV2(withRoutes(advanced, landscape, obstacles));
     const changed = change(current);
     if (!changed.ok) return changed;
     // na místo zříceniny jde stavět – stavba zbytek jámy odstraní (ruins.ts); stavba na obilné

@@ -16,7 +16,6 @@ import {
 import { computePathNetwork, type PathVillage } from '../network';
 import { addRoadCartTrips, roadLengthM, updateRoads, villageCartRoutes } from '../roads';
 import { CART_ROUTES, CART_SPEED } from '../../rules';
-import { wearAt, wearMap } from '../wear';
 import { advanceVillage } from '../../core/simulate';
 import type { CartKind, Dwelling, Person, Road, VillageState } from '../../types';
 import { PATH_WETLAND, type PathTerrain } from '../terrain';
@@ -511,7 +510,6 @@ describe('vyjeté vozové cesty (roční kontrola)', () => {
   it('jízdy vozů cestu nezaloží ani nevyšlapou (building-paths.md – Pravidlo 2); bez vozů nic', () => {
     const s = withCarts();
     updateRoads(s, NOV1(600), pathLandscape(), null);
-    s.roads!.wear = { day: NOV1(600), cells: '', labor: [] };
     const run = (year: number): void => {
       s.roads!.labor.days = 365;
       addRoadCartTrips(s.roads!, [{ x: 100, z: -110, kind: 'two-wheel', trips: 200 }]);
@@ -523,7 +521,6 @@ describe('vyjeté vozové cesty (roční kontrola)', () => {
     expect(s.roads!.roads.some((r) => r.cart)).toBe(false);
     expect(s.roads!.cartCandidates?.length).toBeGreaterThan(0);
     run(602);
-    expect(wearMap(s.roads!.wear!).size).toBe(0);
     expect(s.roads!.roads.some((r) => r.cart)).toBe(false);
     // bez vozů (ani ohrady se spřežením) žádná vozová cesta ani stopa ve stavu
     const none = withCarts();
@@ -689,7 +686,6 @@ function cartYears(
   setup(s);
   const landscape = pathLandscape();
   updateRoads(s, NOV1(600), landscape, null);
-  s.roads!.wear = { day: NOV1(600), cells: '', labor: [] };
   s.roads!.roads.push({
     id: 50,
     points,
@@ -711,18 +707,13 @@ function cartYears(
 }
 
 /**
- * Body trasy vozů, které nevedou po žádné cestě (do 12 m) ani po vyšlapané ploše – vozy cesty
- * nezakládají, jejich jízdy tedy musí aspoň vyšlapat pěšinu nebo vést po cestě.
+ * Body trasy vozů, které nevedou po žádné cestě (do 12 m) – vozy cesty nezakládají (dřív stačila
+ * i vyšlapaná plocha – vyšlapanost do 5. 12. 2026).
  */
 function lostRoute(state: VillageState, route: CartRoute, from: number, to: number): number {
   const roads = state.roads!.roads;
-  const worn = wearMap(state.roads!.wear!);
   return axisSamples(route).filter(
-    (p) =>
-      p.x >= from &&
-      p.x <= to &&
-      roads.every((r) => axisGap(r, p) > 12) &&
-      wearAt(worn, p.x, p.z) <= 0,
+    (p) => p.x >= from && p.x <= to && roads.every((r) => axisGap(r, p) > 12),
   ).length;
 }
 

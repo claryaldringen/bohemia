@@ -151,7 +151,7 @@ value }`, `parseDevDisasterInput`) → use-cases `forceBadYear` / `forceDisaster
   `refreshWalkDistances`, `computePathNetwork`, `routeAllSteps`, `walkingDistances`) jsou jen výčet
   generátoru, výsledek je týž. Nejdelší kus bez přestávky u Vlkova (skok o rok, `measure-pauses.ts`):
   teplý ≈ 0,1 s (dřív ≈ 1,0 s), studený ≈ 0,45 s. Nedělitelné zůstává `obstaclesOf` při prvním
-  načtení krajiny (≈ 0,3 s studený) a jedno volání `tidyMonth` (≈ 60–90 ms). Web: `skipTimeForPlayer`
+  načtení krajiny (≈ 0,3 s studený) a jedno volání měsíčního úklidu cest (≈ 60–90 ms; do 5. 12. 2026). Web: `skipTimeForPlayer`
   zapisuje průběh do paměti procesu (`lib/skip-progress.ts`, `globalThis`) a po konci ho smaže –
   obojí uvnitř fronty hráče. Čte ho **Route Handler** `GET /api/dev/skip-progress` (jen přihlášený
   s `devMode`, jen vlastní průběh, `no-store`) – server action to být nemůže, Next řadí server

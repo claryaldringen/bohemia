@@ -4,13 +4,12 @@ import {
   roadFullCondition,
   roadPieces,
   settleRoadCondition,
-  trafficOnRoads,
   withRoadCondition,
   withRoadConditionOf,
 } from '../road-condition';
 import { routeCells } from '../routes';
 import { roadChains } from '../road-chains';
-import { trafficAt, trafficField } from '../wear';
+import { trafficAt, trafficField } from '../traffic-field';
 import { ROAD_DECAY } from '../../rules';
 import type {
   Construction,
@@ -468,7 +467,7 @@ describe('stav cest staré vsi (withRoadCondition)', () => {
   });
 });
 
-describe('provoz po cestě (paths.md – Zarůstání, Martin 25. 10. 2026)', () => {
+describe('provozní pole tras (paths.md – Zarůstání, Provoz po cestě)', () => {
   const CELL_M = 1.25;
   /** Trasa na sever od buňky (i, 0) o `n` buněk – kód kroků 0,1 (směr 2) po dvou. */
   const north = (i: number, n: number, trips: number): StoredRoute => ({
@@ -479,21 +478,23 @@ describe('provoz po cestě (paths.md – Zarůstání, Martin 25. 10. 2026)', ()
     start: [i, 0],
     steps: 'S'.repeat(n / 2),
   });
+  const at = (key: string, list: StoredRoute[], x: number, z: number): number =>
+    trafficAt(trafficField({ key, list }, CELL_M), x, z);
 
-  it('trasa po cestě nese provoz, trasa 5 m vedle ne (provozní pole vyšlapanosti ano)', () => {
+  // 6. 12. 2026 – provoz po cestě z pásu buněk (`trafficOnRoads`) zmizel s vyšlapaností; roční
+  // provoz cesty (`Road.traffic`) se čte z provozního pole
+  it('trasa nese provoz v pásu ± 1 políčka 3,75 m, dvě trasy se sčítají, každá jednou', () => {
     const along = north(0, 80, 300);
     expect(routeCells(along).slice(0, 3)).toEqual([
       [0, 0],
       [0, 1],
       [0, 2],
     ]);
-    expect(trafficOnRoads([along], CELL_M)(0.4, 50)).toBe(300);
-    const beside = north(4, 80, 300);
-    expect(trafficOnRoads([beside], CELL_M)(0, 50)).toBe(0);
-    // vyšlapanost má toleranci (pravidlo 3) – pole tras sem 5 m vedle dosáhne
-    expect(trafficAt(trafficField({ key: 'x', list: [beside] }, CELL_M), 0, 50)).toBeGreaterThan(0);
-    // dvě trasy po cestě se sčítají, každá jednou
-    expect(trafficOnRoads([along, north(1, 80, 50)], CELL_M)(0.6, 50)).toBe(350);
+    expect(at('a', [along], 0, 50)).toBe(300);
+    // 5 m vedle pás dosáhne, 20 m vedle ne
+    expect(at('b', [north(4, 80, 300)], 0, 50)).toBe(300);
+    expect(at('c', [north(16, 80, 300)], 0, 50)).toBe(0);
+    expect(at('d', [along, north(1, 80, 50)], 0.6, 50)).toBe(350);
   });
 });
 

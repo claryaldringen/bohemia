@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { foundVillage } from '../../core/actions';
 import { cloneState } from '../../core/clone';
-import { roadLengthM } from '../roads';
-import { mergeParallelRoads } from '../roads-tidy';
 import { withRoadsV2 } from '../roads-v2';
 import type { LegacyRoadFields, Road, RoadGrade, VillageRoads, VillageState } from '../../types';
-import { LANDSCAPE } from '../../__tests__/paths-fixtures';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
 import vlkov from './vlkov-roads.json';
 
@@ -45,14 +42,12 @@ function oldVillage(): VillageState {
   return s;
 }
 
-const gradeLength = (roads: VillageRoads, grade: RoadGrade): number =>
-  roads.roads.filter((r) => r.grade === grade).reduce((sum, r) => sum + roadLengthM(r), 0);
-
 describe('withRoadsV2 – převod starých cest', () => {
-  it('Vlkov bez souběžných cest, upravené zůstanou, stará pole zmizí, příznak', () => {
+  // 6. 12. 2026 – síť se už neuklízí (building-paths.md – Pravidlo 2); dřív se při převodu
+  // sloučily souběžné cesty jako v měsíčním úklidu
+  it('Vlkov: cesty beze změny, stará pole zmizí, příznak', () => {
     const s = oldVillage();
-    const improved = gradeLength(s.roads!, 'improved');
-    const next = withRoadsV2(s, LANDSCAPE, null);
+    const next = withRoadsV2(s);
     expect(next).not.toBe(s);
     // vstup se nemění
     expect(s.roads!.v2).toBeUndefined();
@@ -62,34 +57,29 @@ describe('withRoadsV2 – převod starých cest', () => {
     expect(roads.candidates).toBeUndefined();
     expect(roads.endsChecked).toBeUndefined();
     expect(roads.parallelsChecked).toBeUndefined();
-    // souběžné cesty už není co slučovat
-    const again = cloneState(next).roads!;
-    expect(mergeParallelRoads(again, next.constructions)).toBe(false);
-    // upravené cesty zůstaly (nic se neztratilo, nejvýš se napojily)
-    expect(gradeLength(roads, 'improved')).toBeGreaterThanOrEqual(improved - 1);
-    expect(roads.roads.length).toBeLessThanOrEqual(23);
-  }, 60_000);
+    expect(roads.roads).toEqual(s.roads!.roads);
+  });
 
   it('druhé načtení je týž objekt (idempotence), dvojí převod = jeden', () => {
-    const once = withRoadsV2(oldVillage(), LANDSCAPE, null);
-    expect(withRoadsV2(once, LANDSCAPE, null)).toBe(once);
-    const twice = withRoadsV2(cloneState(once), LANDSCAPE, null);
+    const once = withRoadsV2(oldVillage());
+    expect(withRoadsV2(once)).toBe(once);
+    const twice = withRoadsV2(cloneState(once));
     expect(JSON.stringify(twice.roads)).toBe(JSON.stringify(once.roads));
-  }, 60_000);
+  });
 
   it('ves bez cest vrátí týž objekt', () => {
     const s = withBuiltFirstDwelling(
       foundVillage({ seed: 11, day: DAY - 400, dwellingPosition: { x: 0, z: 0, rotation: 0 } }),
     );
     delete s.roads;
-    expect(withRoadsV2(s, LANDSCAPE, null)).toBe(s);
+    expect(withRoadsV2(s)).toBe(s);
   });
 
   it('ves z doby před vším (jen povinná pole cest) se převede bez chyby', () => {
     const s = oldVillage();
     s.roads = { nextId: 1, roads: [], trees: [], labor: { from: DAY, days: 0, shares: [] } };
-    const next = withRoadsV2(s, LANDSCAPE, null);
+    const next = withRoadsV2(s);
     expect(next.roads!.v2).toBe(true);
-    expect(withRoadsV2(next, LANDSCAPE, null)).toBe(next);
+    expect(withRoadsV2(next)).toBe(next);
   });
 });

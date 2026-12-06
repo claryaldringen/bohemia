@@ -21,7 +21,7 @@ import {
 } from '../../paths/earthworks';
 import { fenceClearance, villageFences } from '../../paths/fences';
 import type { PathVillage } from '../../paths/network';
-import { joinedRoadsOf, roadLengthM, roadsMonth, updateRoads } from '../../paths/roads';
+import { absorbParallelRoads, roadLengthM, roadsMonth, updateRoads } from '../../paths/roads';
 import { pathTerrainOf, pathWindowFor } from '../../paths/terrain';
 import { pathVillageOf } from '../../paths/village';
 import { roadPieceCost } from '../../paths/walking';
@@ -30,7 +30,7 @@ import { balanceEarth, profileEdits, profileHeights, wagonRoadGrid } from '../..
 import { CART_SPEED, ROAD_WALK, WAGON_ROAD } from '../../rules';
 import { FENCE_CLEARANCE, WAGON_DETOUR } from '../../rules/rules-roads';
 import { advanceVillage } from '../../core/simulate';
-import type { Road, RoadProfilePoint, VillageState } from '../../types';
+import type { Road, RoadProfilePoint, VillageRoads, VillageState } from '../../types';
 import {
   abandonBypassed,
   WAGON_BLOCKED,
@@ -626,11 +626,15 @@ describe('stavba vozové cesty ve vsi', () => {
       traffic: [9],
       spots: [],
     };
-    const terrain = pathTerrainOf(
-      FLAT,
-      pathWindowFor(FLAT, { minX: -50, minZ: -50, maxX: 50, maxZ: 250 }),
-    );
-    const out = joinedRoadsOf([trodden, wagon], [], terrain);
+    // po dostavění vozové (`absorbParallelRoads`; měsíční úklid copánků do 5. 12. 2026)
+    const roads: VillageRoads = {
+      nextId: 3,
+      roads: [trodden, wagon],
+      trees: [],
+      labor: { from: 0, days: 0, shares: [] },
+    };
+    absorbParallelRoads(roads, []);
+    const out = roads.roads;
     expect(out.some((r) => r.grade === 'wagon' && roadLengthM(r) > 199)).toBe(true);
     expect(out.some((r) => r.grade === 'trodden')).toBe(false);
   });
@@ -698,7 +702,7 @@ describe('stará cesta zůstane – nepoužívaná zaroste', () => {
       swath: true,
     };
     s.roads!.roads.push(meander, wagon);
-    s.roads!.wear ??= { day: NOV1(600), cells: '', labor: [] };
+    s.roads!.settledDay ??= NOV1(600);
     // měsíčně bez držení (paths.md – Zarůstání): vyšlapaná cesta zaroste za pět let (± měsíc)
     const first = (m: number): number =>
       dayIndexOf({ year: 600 + Math.floor((10 + m) / 12), month: 1 + ((10 + m) % 12), day: 1 });

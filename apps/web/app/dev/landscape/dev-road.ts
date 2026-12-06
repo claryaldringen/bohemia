@@ -17,15 +17,11 @@ import {
   surfaceAt,
   tileCenterWorld,
   tileOfWorldPoint,
-  joinedRoadsOf,
   fieldFrame,
   roadLand,
   type GridGeometry,
   type Landscape,
-  type PathTerrain,
-  type Road,
   type RoadGrade,
-  type RoadPoint,
   type RoadTreeSpecies,
 } from '@bohemia/game';
 import type {
@@ -114,7 +110,7 @@ export function demoRoad(l: Landscape): {
   }));
   const head = points.slice(0, mid + 1);
   const tail = points.slice(mid);
-  // za koncem odbočky po díře 5 m další kus cesty (díra mezi úseky – `demoRoadGap`)
+  // za koncem odbočky po díře 5 m další kus cesty (oba konce u díry se vytrácejí – `openEnds`)
   const tx = (node.x - prev.x) / len;
   const tz = (node.z - prev.z) / len;
   const tip = branch[branch.length - 1]!;
@@ -256,39 +252,6 @@ export function demoRoadStage(roads: readonly SceneRoad[], stage: number): Scene
     ...(second ? [{ ...second, cart: true as const }] : []),
     ...rest,
   ];
-}
-
-/**
- * Díra mezi úseky ukázky (roads.md – Úseky a rozcestí): `closed` – zacelená stejnou funkcí jádra
- * jako v roční kontrole (`joinedRoadsOf`; skutečné konce tras = volné konce daleko od jiných
- * úseků), jinak jak byla (oba konce u díry se vytrácejí).
- */
-export function demoRoadGap(
-  roads: readonly SceneRoad[],
-  closed: boolean,
-  terrain: PathTerrain,
-): SceneRoad[] {
-  if (!closed) return [...roads];
-  const ends = roads.flatMap((r) =>
-    r.points.length < 2 ? [] : [r.points[0]!, r.points[r.points.length - 1]!],
-  );
-  const near = (p: RoadPoint, own: SceneRoad): boolean =>
-    roads.some((r) => r !== own && r.points.some((q) => Math.hypot(q.x - p.x, q.z - p.z) <= 12));
-  const termini = roads.flatMap((r) =>
-    [r.points[0]!, r.points[r.points.length - 1]!].filter(
-      (p) => !near(p, r) && ends.filter((q) => q.x === p.x && q.z === p.z).length === 1,
-    ),
-  );
-  const full: Road[] = roads.map((r) => ({ ...r, bornDay: r.id, traffic: [], spots: [] }));
-  return joinedRoadsOf(full, termini, terrain).map(
-    ({ id, points, grade, ground, openEnds }): SceneRoad => ({
-      id,
-      points,
-      grade,
-      ...(ground ? { ground } : {}),
-      ...(openEnds ? { openEnds } : {}),
-    }),
-  );
 }
 
 /**

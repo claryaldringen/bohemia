@@ -1970,8 +1970,8 @@ nová pravidla (návrh Clauda).
   - **Jabloně u cesty** (`construction-finished` s `roadEnds` – konce v den výsadby):
     „Podél cesty mezi dvorcem a kovárnou byly vysazeny jabloně.“, starší zápis „Podél cesty byly
     vysazeny jabloně.“
-  - **Vyšlapaná cesta** (`road-formed` s `ends` a `years` – `roadFormedNote` po úklidu měsíce,
-    `noteFormedRoads`): „Po 12 letech chůze lidé vyšlapali cestu mezi dvorcem a potokem.“ (u řeky „…a řekou“ – `water:river`; starší zápisy s `water` = potok), rok „Po
+  - **Vyšlapaná cesta** (`road-formed` s `ends` a `years` – zápisy z doby vzniku cest z vyšlapanosti,
+    do 5. 12. 2026; cesty ke stavbám zápis nepíšou): „Po 12 letech chůze lidé vyšlapali cestu mezi dvorcem a potokem.“ (u řeky „…a řekou“ – `water:river`; starší zápisy s `water` = potok), rok „Po
     roce chůze …“, pod půl roku bez doby „Lidé vyšlapali cestu mezi …“, starší zápis „Lidé
     vyšlapali pevnou cestu.“ Roky = od pozdějšího z konců (den dostavění stavby, vykopání jámy,
     první výsadby sadu; voda, les, pastva, louka, dub, háj a kraj mapy od založení vsi; křižovatka

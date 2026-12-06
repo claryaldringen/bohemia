@@ -6,8 +6,15 @@ import { emptyRoads } from '../roads-form';
 import { roadsDay, roadsMonth } from '../roads';
 import { siteRoadsDay, withBuildingPaths } from '../site-roads';
 import { pathVillageOf } from '../village';
-import { withWearSeed } from '../wear';
-import type { Construction, Road, RoadPoint, VillageState } from '../../types';
+import { ROAD_REBUILD } from '../../rules';
+import type {
+  Construction,
+  LegacyRoadFields,
+  Road,
+  RoadPoint,
+  VillageRoads,
+  VillageState,
+} from '../../types';
 import { Y1, json, village } from '../../__tests__/abandonment-fixtures';
 import { LANDSCAPE } from '../../__tests__/paths-fixtures';
 
@@ -66,9 +73,12 @@ function idolSite(id: number, x: number, z: number, done: number): Construction 
  * odbočka 2 z uzlu k bráně obydlí 4 (vchod na konci osy) a slepá odbočka 3 z uzlu do louky;
  * `more` – další cesty.
  */
+/** Cesty vsi i se starými poli. */
+const legacy = (s: VillageState): VillageRoads & LegacyRoadFields => s.roads!;
+
 function oldVillage(...more: Road[]): VillageState {
   const s = village(START);
-  s.roads = {
+  const roads: VillageRoads & LegacyRoadFields = {
     ...emptyRoads(START - 400),
     roads: [
       road(1, [entranceOf(s, 'dwelling:1'), NODE]),
@@ -77,10 +87,11 @@ function oldVillage(...more: Road[]): VillageState {
       ...more,
     ],
     nextId: 10,
-    wear: { day: WEAR_DAY, cells: 'AQID', labor: [], cellM: 3.75 },
+    wear: { day: WEAR_DAY },
     lostRuns: ['1,2>3,4'],
     tidyKey: 77,
   };
+  s.roads = roads;
   return s;
 }
 
@@ -99,7 +110,7 @@ describe('withBuildingPaths – převod na cesty ke stavbám', () => {
     const before = JSON.stringify(s);
     const next = withBuildingPaths(s, LANDSCAPE);
     expect(JSON.stringify(s)).toBe(before);
-    const roads = next.roads!;
+    const roads = legacy(next);
     expect(roads.wear).toBeUndefined();
     expect(roads.lostRuns).toBeUndefined();
     expect(roads.tidyKey).toBeUndefined();
@@ -130,12 +141,30 @@ describe('withBuildingPaths – převod na cesty ke stavbám', () => {
 
   it('ves bez vyšlapanosti – sčet cest od dalšího dne', () => {
     const s = oldVillage();
-    delete s.roads!.wear;
+    delete legacy(s).wear;
     expect(withBuildingPaths(s, LANDSCAPE).roads!.settledDay).toBe(s.lastDay + 1);
     // ves se sčtem cest (uložená po zavedení držení) ho nechá
     const settled = oldVillage();
     settled.roads!.settledDay = START - 3;
     expect(withBuildingPaths(settled, LANDSCAPE).roads!.settledDay).toBe(START - 3);
+  });
+
+  it('starší ves bez příznaků dřívějších převodů sítě je dostane, stará pole zmizí', () => {
+    const s = oldVillage();
+    const old = legacy(s);
+    delete old.v2;
+    delete old.rebuilt;
+    delete old.repaired;
+    old.candidates = [[NODE, DEAD_END]];
+    old.endsChecked = true;
+    const roads = legacy(withBuildingPaths(s, LANDSCAPE));
+    expect(roads).toMatchObject({ v2: true, rebuilt: ROAD_REBUILD.version, repaired: 1 });
+    expect(roads.candidates).toBeUndefined();
+    expect(roads.endsChecked).toBeUndefined();
+    // příznaky, které ves už má, zůstanou
+    const kept = oldVillage();
+    legacy(kept).rebuilt = 1;
+    expect(withBuildingPaths(kept, LANDSCAPE).roads!.rebuilt).toBe(1);
   });
 
   it('převod je idempotentní (týž objekt)', () => {
@@ -146,20 +175,19 @@ describe('withBuildingPaths – převod na cesty ke stavbám', () => {
     expect(withBuildingPaths(bare, LANDSCAPE)).toBe(bare);
   });
 
-  it('načtení převedené vsi podruhé nic nezmění – vyšlapanost se nezaloží znovu', () => {
+  it('načtení převedené vsi podruhé nic nezmění', () => {
     const ctx: VillageMigrationContext = {
       obstacles: LAYER,
       landscape: LANDSCAPE,
       load: { today: START + 1, weatherSeed: null, landscape: LANDSCAPE, obstacles: LAYER },
     };
     const once = migrateVillage(oldVillage(), ctx);
-    expect(once.roads!.wear).toBeUndefined();
-    expect(withWearSeed(once)).toBe(once);
+    expect(legacy(once).wear).toBeUndefined();
     expect(migrateVillage(once, ctx)).toBe(once);
     // ani den simulace
     const next = json(once);
     roadsDay(next, START + 1, LANDSCAPE, LAYER);
-    expect(next.roads!.wear).toBeUndefined();
+    expect(legacy(next).wear).toBeUndefined();
   });
 
   it('slepá cesta bez stavby po převodu za 5 let zaroste', () => {

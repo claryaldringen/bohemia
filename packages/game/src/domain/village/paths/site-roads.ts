@@ -8,10 +8,11 @@
 
 import { length2, type Landscape, type ObstacleLayer } from '../../landscape';
 import { obstacleChangesAt } from '../core/obstacles';
-import { ROAD_ACCESS, ROAD_ANCHORS, SITE_ROAD } from '../rules';
+import { ROAD_ACCESS, ROAD_ANCHORS, ROAD_REBUILD, SITE_ROAD } from '../rules';
 import type {
   Construction,
   ConstructionKind,
+  LegacyRoadFields,
   RoadPoint,
   VillageRoads,
   VillageState,
@@ -33,6 +34,7 @@ import { roadFullCondition, roadPieces } from './road-condition';
 import { refreshJunctions } from './roads';
 import { emptyRoads, formRoad, splitRoadWork, splitTrailPieces } from './roads-form';
 import { ATTACH_M, axisDistance } from './roads-geometry';
+import { dropLegacyRoadFields } from './roads-v2';
 import { plantingBlocker, type SpotContext } from './roads-trees';
 import { trailTerrain } from './terrain';
 import { pathVillageOf, villageWalkGrid } from './village';
@@ -372,16 +374,17 @@ function entranceKeyAt(entrances: readonly BuildingEntrance[], p: RoadPoint): st
  * návrh Clauda) – drží ji stavba, i když se branka později posune. Stopa rozestavěné stavby
  * (`siteId`) klíč dostane s dokončením. Stavba z `SITE_ROAD_KINDS` s prvním dnem práce už za
  * dřívějších pravidel dostane `siteRoadDone` – cestu jí převod nedostaví; stavba bez práce ji
- * dostane prvním dnem práce. Ves bez cest a ves už převedená (sčet cest bez vyšlapanosti) – týž
- * objekt.
+ * dostane prvním dnem práce. Chybí-li příznaky dřívějších převodů sítě (`v2`, `rebuilt`,
+ * `repaired`), dostane je – stará pole cest zmizí (`dropLegacyRoadFields`). Ves bez cest a ves už
+ * převedená (sčet cest bez vyšlapanosti) – týž objekt.
  */
 export function withBuildingPaths(state: VillageState, landscape: Landscape): VillageState {
-  const roads = state.roads;
+  const roads: (VillageRoads & LegacyRoadFields) | undefined = state.roads;
   if (!roads || (roads.settledDay !== undefined && !roads.wear)) return state;
   const entrances = villageEntrances(pathVillageOf(state, state.lastDay, landscape)).filter(
     (e) => e.built,
   );
-  const next: VillageRoads = {
+  const next: VillageRoads & LegacyRoadFields = {
     ...roads,
     settledDay: roads.settledDay ?? roads.wear?.day ?? state.lastDay + 1,
     roads: roads.roads.map((road) => {
@@ -397,6 +400,11 @@ export function withBuildingPaths(state: VillageState, landscape: Landscape): Vi
   delete next.wear;
   delete next.lostRuns;
   delete next.tidyKey;
+  // dřívější jednorázové převody sítě (nový formát, přestavba a oprava – do 5. 12. 2026) už
+  // neběží: ves dostane jejich příznaky jako nová ves (`emptyRoads`)
+  if (!next.v2) dropLegacyRoadFields(next);
+  next.rebuilt ??= ROAD_REBUILD.version;
+  next.repaired ??= 1;
   const constructions = state.constructions.map((c) =>
     SITE_ROAD_KINDS.has(c.kind) && c.done > 0 && !c.siteRoadDone
       ? { ...c, siteRoadDone: true as const }

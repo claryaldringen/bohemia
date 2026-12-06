@@ -4,7 +4,7 @@ import { length2, type Landscape, type ObstacleLayer } from '../../landscape';
 import { cloneState } from '../core/clone';
 import { restoredTrailPieces } from '../trade/trail-axis';
 import { obstacleChangesAt, type ObstacleChanges } from '../core/obstacles';
-import { ROAD_REBUILD, WEAR } from '../rules';
+import { ROAD_REBUILD } from '../rules';
 import {
   type Construction,
   type Road,
@@ -23,13 +23,10 @@ import {
   END_SNAP_M,
   FORD_GAP_M,
   GROUND_GAP_M,
-  JOIN_AROUND_MIN_M,
   MEASURE_STEP_M,
   MIN_ROAD_M,
-  ON_ROAD_M,
   ROAD_CLEAR_M,
   RoadHit,
-  SAMPLE_M,
   SIMPLIFY_M,
   axisDistance,
   cm,
@@ -41,12 +38,10 @@ import {
   roadGroundOf,
   roadLengthM,
 } from './roads-geometry';
-import { type RoadAnchors, nearAnchor } from './road-anchors';
 import { junctionSnap } from './junctions';
-import { BLOCK_MIN_RUN_M, blockedRun } from './roads-overgrow';
 import { roadLandWidthM } from './road-land';
 import { SpotContext, spotsForRoad } from './roads-trees';
-import { type TrafficField, trafficAt, wearNear } from './wear';
+import { type TrafficField, trafficAt } from './traffic-field';
 
 /** Pevné cesty prázdné vsi – práce se začne sčítat od dne `day`. */
 export function emptyRoads(day: number): VillageRoads {
@@ -163,190 +158,6 @@ export function fieldTraffic(points: readonly RoadPoint[], field: TrafficField):
   return values[Math.floor(values.length / 2)]! / 100;
 }
 
-/** Kus čáry trasy, ze kterého má vzniknout cesta (`formRoadsFromWear`). */
-export interface WearRun {
-  /**
-   * Klíč kusu podle polohy konců zaokrouhlené na 1 m (`wearRunKey`) – stálý i mezi měsíci, kus,
-   * jehož cestu úklid smazal, si ves pod ním pamatuje (`VillageRoads.lostRuns`).
-   */
-  key: string;
-  points: RoadPoint[];
-  /** Připojit začátek / konec k pevné cestě do tolika metrů (false = konec u kotvy). */
-  start: number | false;
-  end: number | false;
-}
-
-/**
- * Projde kusy čar tras, ze kterých má vzniknout cesta (paths.md – Vyšlapanost a vznik cesty):
- * kus s vyšlapaností od `WEAR.roadAt` dál než ON_ROAD_M od pevné cesty (blíž jde trasa po cestě)
- * se prodlouží po čáře oběma směry, dokud je vyšlapanost aspoň `WEAR.extendFrom`. Kus se nabídne
- * `visit` jen celý od kotvy ke kotvě: každý konec u kotvy (`nearAnchor`), nebo u pevné cesty, ke
- * které se připojí; jinak počká na další měsíc. `visit` vrátí `formed` (cesta vznikla – pevné cesty
- * se změnily), `next`, nebo `stop`. Nic nemění.
- */
-function eachWearRun(
-  roads: VillageRoads,
-  lines: readonly (readonly RoadPoint[])[],
-  wear: ReadonlyMap<number, number>,
-  anchors: RoadAnchors,
-  visit: (run: WearRun) => 'formed' | 'next' | 'stop',
-): void {
-  let roadAt: ((x: number, z: number) => number) | null = null;
-  for (const line of lines) {
-    const run = resample(line, null, SAMPLE_M).points;
-    if (run.length < 2) continue;
-    const level = run.map((p) => wearNear(wear, p.x, p.z));
-    if (!level.some((w) => w >= WEAR.roadAt)) continue;
-    roadAt ??= axisDistance(roads.roads.filter((r) => !r.abandoned).map((r) => r.points));
-    const at = roadAt;
-    // blízkost k cestám této čáry (síť z jejího začátku) jen u vzorků, na kterých záleží –
-    // vyšlapaných a jejich sousedů; líně
-    const near = new Int8Array(run.length);
-    const onRoad = (k: number): boolean => {
-      if (near[k] === 0) near[k] = at(run[k]!.x, run[k]!.z) <= ON_ROAD_M ? 1 : -1;
-      return near[k] === 1;
-    };
-    // kus vznikne jen kolem vyšlapaného vzorku mimo cestu – čára bez něj nic nedá
-    if (!level.some((w, k) => w >= WEAR.roadAt && !onRoad(k))) continue;
-    const warm = (k: number): boolean => level[k]! >= WEAR.extendFrom && !onRoad(k);
-    // konec kusu: u pevné cesty (připojí se do ATTACH_M), u kotvy (false – bez připojení), jinak
-    // null – cesta zatím nevznikne
-    const endAt = (k: number, outside: number): number | false | null => {
-      if (outside >= 0 && outside < run.length && onRoad(outside)) return ATTACH_M;
-      return nearAnchor(anchors, run[k]!.x, run[k]!.z) ? false : null;
-    };
-    let i = 0;
-    while (i < run.length) {
-      if (!warm(i)) {
-        i++;
-        continue;
-      }
-      let j = i;
-      while (j + 1 < run.length && warm(j + 1)) j++;
-      const next = j + 1;
-      const hot = level.slice(i, next).some((w) => w >= WEAR.roadAt);
-      const start = hot ? endAt(i, i - 1) : null;
-      const end = hot && start !== null ? endAt(j, next) : null;
-      if (start !== null && end !== null) {
-        const points = run.slice(i, next);
-        const done = visit({ key: wearRunKey(points), points, start, end });
-        if (done === 'stop') return;
-        if (done === 'formed') roadAt = null;
-      }
-      i = next;
-    }
-  }
-}
-
-/** Klíč kusu (`WearRun.key`): začátek a konec zaokrouhlené na 1 m. */
-export function wearRunKey(points: readonly RoadPoint[]): string {
-  const a = points[0]!;
-  const b = points[points.length - 1]!;
-  return `${Math.round(a.x)},${Math.round(a.z)}|${Math.round(b.x)},${Math.round(b.z)}`;
-}
-
-/**
- * Vznikla by z vyšlapanosti aspoň jedna cesta (`formRoadsFromWear`)? Levná kontrola před
- * měsíčním vznikem – bez kontextu míst na stromy a bez kopie stavu. Kusy s klíčem v `lost`
- * (cestu z nich úklid smazal) vynechá a do `seen` zapíše, které z nich jsou dál vyšlapané – pak
- * projde všechny kusy. Kus, jehož osa by vedla plochou staveb `building` (`wearAxis`), se nepočítá
- * – jako ve `formWearRuns`. Nic nemění.
- */
-export function wearRoadDue(
-  roads: VillageRoads,
-  lines: readonly (readonly RoadPoint[])[],
-  wear: ReadonlyMap<number, number>,
-  anchors: RoadAnchors,
-  lost: ReadonlySet<string> = new Set(),
-  seen?: Set<string>,
-  building: BuildingArea | null = null,
-): boolean {
-  let due = false;
-  eachWearRun(roads, lines, wear, anchors, (run) => {
-    if (lost.has(run.key)) {
-      seen?.add(run.key);
-      return 'next';
-    }
-    if (!due) due = wearAxis(roads, run, building) !== null;
-    return due && !seen ? 'stop' : 'next';
-  });
-  return due;
-}
-
-/** Neprůchodná plocha staveb vsi (`villageBlockedAt`) – jako u kusů pod stavbou. */
-export type BuildingArea = (x: number, z: number) => boolean;
-
-/**
- * Osa cesty z kusu `run` (`plannedAxis` – napojení obchází plochu staveb `building`), nebo null:
- * kratší než MIN_ROAD_M, nebo vede aspoň BLOCK_MIN_RUN_M plochou staveb – příští měsíc by ji
- * kontrola kusů pod stavbou opustila (`abandonBlockedStretches`) a hned by vznikla znovu (D93 –
- * Vlkov, rozcestí u sadu; jako cesta k vchodu, D89). Nic nemění.
- */
-function wearAxis(
-  roads: VillageRoads,
-  run: WearRun,
-  building: BuildingArea | null,
-): RoadPoint[] | null {
-  const axis = plannedAxis(roads, run.points, run.start, run.end, MIN_ROAD_M, building);
-  if (!axis || !building) return axis;
-  return blockedRun(axis, building) >= BLOCK_MIN_RUN_M ? null : axis;
-}
-
-/**
- * Nové pevné cesty z vyšlapanosti (paths.md – Vyšlapanost a vznik cesty; mutuje `roads`): po
- * čarách tras `lines` (od brány k cíli, nejsilnější napřed) z kusů od kotvy ke kotvě
- * (`eachWearRun`), kus s klíčem ve `skip` vynechá. Konec u pevné cesty se k ní připojí (rozcestí
- * – `splitRoad`). Kratší než MIN_ROAD_M nic. Souběžné cesty sloučí úklid (`tidyRoads`). Vrátí nové
- * cesty s klíči kusů.
- */
-export function formWearRuns(
-  roads: VillageRoads,
-  lines: readonly (readonly RoadPoint[])[],
-  wear: ReadonlyMap<number, number>,
-  anchors: RoadAnchors,
-  day: number,
-  context: SpotContext,
-  field: TrafficField | null = null,
-  skip: ReadonlySet<string> = new Set(),
-  /** Plocha staveb – osa přes ni nevznikne, napojení ji obejde (`wearAxis`, D93). */
-  building: BuildingArea | null = null,
-): { road: Road; key: string }[] {
-  const formed: { road: Road; key: string }[] = [];
-  const traffic = (points: readonly RoadPoint[]): number =>
-    field ? fieldTraffic(points, field) : 0;
-  eachWearRun(roads, lines, wear, anchors, (run) => {
-    if (skip.has(run.key) || !wearAxis(roads, run, building)) return 'next';
-    const road = formRoad(
-      roads,
-      run.points,
-      run.start,
-      run.end,
-      day,
-      traffic,
-      context,
-      MIN_ROAD_M,
-      building,
-    );
-    if (!road) return 'next';
-    formed.push({ road, key: run.key });
-    return 'formed';
-  });
-  return formed;
-}
-
-/** Nové pevné cesty z vyšlapanosti (`formWearRuns` – mutuje `roads`); vrátí nové cesty. */
-export function formRoadsFromWear(
-  roads: VillageRoads,
-  lines: readonly (readonly RoadPoint[])[],
-  wear: ReadonlyMap<number, number>,
-  anchors: RoadAnchors,
-  day: number,
-  context: SpotContext,
-  field: TrafficField | null = null,
-): Road[] {
-  return formWearRuns(roads, lines, wear, anchors, day, context, field).map((f) => f.road);
-}
-
 /** Vzdálenost bodu `hit` po ose cesty od jejího začátku (m). */
 export function hitAt(road: Road, hit: RoadHit): number {
   const a = road.points[hit.segment]!;
@@ -378,23 +189,19 @@ export function formRoad(
   joinStart: number | false,
   joinEnd: number | false,
   day: number,
-  /** Provoz roční sítě, nebo provoz nové osy (cest za den – vznik z vyšlapanosti). */
+  /** Provoz roční sítě, nebo funkce provozu nové osy (cest za den). */
   traffic: PathTraffic | ((points: readonly RoadPoint[]) => number),
   context: SpotContext,
-  /** Nejkratší osa (m) – cesta k vchodu smí být kratší než MIN_ROAD_M (`accessRoads`). */
+  /** Nejkratší osa (m) – cesta ke stavbě smí být kratší než MIN_ROAD_M. */
   minM: number = MIN_ROAD_M,
-  /** Plocha staveb, kterou napojení obejde (`joinTarget`; jen vznik z vyšlapanosti – D93). */
-  building: BuildingArea | null = null,
 ): Road | null {
   // napřed bez rozdělení: krátká cesta nevznikne a cizí cesty se nerozdělí
-  if (!plannedAxis(roads, points, joinStart, joinEnd, minM, building)) return null;
+  if (!plannedAxis(roads, points, joinStart, joinEnd, minM)) return null;
   const axis = points.map((p) => ({ x: cm(p.x), z: cm(p.z) }));
   // napojení na pevnou cestu (případné rozdělení cesty v rozcestí) – nejdřív začátek, pak konec
-  const start =
-    joinStart !== false ? joinPoint(roads, axis[0]!, context, joinStart, building) : null;
+  const start = joinStart !== false ? joinPoint(roads, axis[0]!, context, joinStart) : null;
   if (start) axis.unshift(start);
-  const end =
-    joinEnd !== false ? joinPoint(roads, axis[axis.length - 1]!, context, joinEnd, building) : null;
+  const end = joinEnd !== false ? joinPoint(roads, axis[axis.length - 1]!, context, joinEnd) : null;
   if (end) axis.push(end);
   const simple = roadAxisOf(axis, minM);
   if (!simple) return null;
@@ -434,51 +241,37 @@ function roadAxisOf(axis: readonly RoadPoint[], minM: number = MIN_ROAD_M): Road
  * Osa, kterou by nová cesta z bodů `points` měla (připojení konců jako `formRoad`, ale bez
  * rozdělení cest – bod rozcestí je týž); kratší než MIN_ROAD_M null. Nic nemění.
  */
-export function plannedAxis(
+function plannedAxis(
   roads: VillageRoads,
   points: readonly RoadPoint[],
   joinStart: number | false,
   joinEnd: number | false,
   minM: number = MIN_ROAD_M,
-  /** Plocha staveb, kterou napojení obejde (`joinTarget`). */
-  building: BuildingArea | null = null,
 ): RoadPoint[] | null {
   const axis = points.map((p) => ({ x: cm(p.x), z: cm(p.z) }));
-  const start = joinStart !== false ? joinTarget(roads, axis[0]!, joinStart, building) : null;
-  const end =
-    joinEnd !== false ? joinTarget(roads, axis[axis.length - 1]!, joinEnd, building) : null;
+  const start = joinStart !== false ? joinTarget(roads, axis[0]!, joinStart) : null;
+  const end = joinEnd !== false ? joinTarget(roads, axis[axis.length - 1]!, joinEnd) : null;
   if (start) axis.unshift(start.point);
   if (end) axis.push(end.point);
   return roadAxisOf(axis, minM);
 }
 
 /**
- * Kam se konec nové cesty připojí k pevné cestě (do `reach`): u konce pevné cesty do jejího konce
- * (`hit` null), jinak do nejbližšího bodu osy (na cm) – tam se pevná cesta rozdělí. S plochou
- * staveb `building` (vznik z vyšlapanosti – paths.md, Stavba přes cestu; D93, Vlkov): vedlo-li by
- * napojení do konce nebo křižovatky aspoň BLOCK_MIN_RUN_M plochou staveb, připojí se do
- * nejbližšího bodu osy, odkud napojení plochou vede méně (jinak zůstane přichycení – takovou osu
- * pak `wearAxis` odmítne). Bez plochy beze změny (cesty k vchodům, zemské stezky, přestavba). Nic
+ * Kam se konec nové cesty připojí k pevné cestě (do `reach`): u konce pevné cesty nebo křižovatky
+ * do něj (`snapTarget`, `hit` null), jinak do nejbližšího bodu osy (na cm) – tam se pevná cesta
+ * rozdělí. (Obejití plochy staveb při napojení vyšlapané cesty – D93 – do 5. 12. 2026.) Nic
  * nemění.
  */
 export function joinTarget(
   roads: VillageRoads,
   from: RoadPoint,
   reach: number,
-  building: BuildingArea | null = null,
 ): { point: RoadPoint; hit: RoadHit | null } | null {
   const hit = nearestOnRoads(roads.roads, from.x, from.z);
   if (!hit || hit.distance > reach) return null;
-  const point = { x: cm(hit.point.x), z: cm(hit.point.z) };
   const snap = snapTarget(roads, roads.roads[hit.road]!, hit.point);
-  if (!snap) return { point, hit };
-  // bod osy těsně u přichycení by rozdělil cestu na kousek bez délky – přichycení zůstane
-  const around =
-    building !== null &&
-    length2(point.x - snap.x, point.z - snap.z) >= JOIN_AROUND_MIN_M &&
-    blockedRun([from, snap], building) >= BLOCK_MIN_RUN_M &&
-    blockedRun([from, point], building) < BLOCK_MIN_RUN_M;
-  return around ? { point, hit } : { point: snap, hit: null };
+  if (snap) return { point: snap, hit: null };
+  return { point: { x: cm(hit.point.x), z: cm(hit.point.z) }, hit };
 }
 
 /**
@@ -502,9 +295,8 @@ function joinPoint(
   from: RoadPoint,
   context: SpotContext,
   reach = ATTACH_M,
-  building: BuildingArea | null = null,
 ): RoadPoint | null {
-  const target = joinTarget(roads, from, reach, building);
+  const target = joinTarget(roads, from, reach);
   if (!target) return null;
   return target.hit ? splitRoad(roads, target.hit, context) : target.point;
 }
@@ -754,8 +546,7 @@ function chainPair(
       // či držení přešlo na cizí kus (building-paths.md – Pravidla 1 a 3)
       if (a.road.siteId !== b.road.siteId || a.road.to !== b.road.to) continue;
       if (a.road.from !== b.road.from) continue;
-      // dva úseky mezi stejnými uzly (dvě trasy) se nespojí do okruhu – copánek řeší
-      // `removeBraids`, vzdálené trasy zůstanou dvě
+      // dva úseky mezi stejnými uzly (dvě trasy) se nespojí do okruhu – zůstanou dva
       if (endKey(endOf(a.road, !a.atStart)) === endKey(endOf(b.road, !b.atStart))) continue;
       if (upgradesOf(constructions, a.road.id) !== upgradesOf(constructions, b.road.id)) continue;
       const da = away(a);

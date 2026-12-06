@@ -459,7 +459,7 @@ describe('slučování v roční kontrole', () => {
   it('po zarostnutí odbočky se úsek sloučí', () => {
     const s = village(Y1 - 30);
     withBranch(s);
-    s.roads!.wear ??= { day: Y1, cells: '', labor: [] };
+    s.roads!.settledDay ??= Y1;
     roadsMonth(s, NOV1(601), LANDSCAPE);
     // zápis nese i konce cesty před zánikem (D67)
     expect(s.chronicle).toContainEqual(

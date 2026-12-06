@@ -34,7 +34,7 @@ import { withPlannedLining } from '../paths/road-lining';
 import { withMergedRoads } from '../paths/roads-form';
 import { withBuildingPaths } from '../paths/site-roads';
 import { withoutWalkStages } from '../paths/village';
-import { withVisitsSeed, withWearCells, withWearSeed } from '../paths/wear';
+import { withVisitsSeed } from '../paths/visits';
 import { withPenGrace, withPenSpecies } from '../livestock/pens';
 import { withForestDistances, withLivestockLand } from '../placement/placement-squares';
 import { withPlots } from '../buildings/plots';
@@ -213,11 +213,9 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
   // voli po kusech (oxen.md), koně ohrady (horses.md)
   { id: 'oxen', since: '2026-10-20', run: withOxen },
   { id: 'horse-pen-stock', since: '2026-10-26', run: withHorsePenStock },
-  // dvorec vojvody (trade.md), vyšlapanost, provoz a stav cest (paths.md – Převod starých vsí),
+  // dvorec vojvody (trade.md), provoz ke stavbám a stav cest (paths.md – Převod starých vsí),
   // obilné jámy (production-chains.md – Obilné jámy)
   { id: 'manor', since: '2026-10-18', loadOnly: true, run: withManor },
-  { id: 'wear-seed', since: '2026-10-24', loadOnly: true, run: withWearSeed },
-  { id: 'wear-cells', since: '2026-10-26', loadOnly: true, run: withWearCells },
   { id: 'visits-seed', since: '2026-10-24', loadOnly: true, run: withVisitsSeed },
   { id: 'road-condition', since: '2026-10-24', loadOnly: true, run: withRoadCondition },
   {

@@ -11,70 +11,44 @@ import { dateOfDayIndex } from '../../calendar';
 import { type Landscape, type ObstacleLayer } from '../../landscape';
 import { obstacleChangesAt, type ObstacleChanges } from '../core/obstacles';
 import { roadAppleStage, roadTreeLook } from '../roads/road-trees';
-import { CART_ROADS, FENCE_CLEARANCE, ROAD_LAND, ROADS } from '../rules';
+import { CART_ROADS, FENCE_CLEARANCE, ROADS } from '../rules';
 import {
   type ChronicleEvent,
-  type Construction,
   type LaborDay,
+  type LegacyRoadFields,
   type LaborTarget,
-  type Road,
   type RoadPoint,
-  type StoredRoute,
   type TileCell,
-  type Trail,
   type VillageRoads,
-  type VillageRoutes,
   type Cemetery,
   type VillageState,
 } from '../types';
-import {
-  CANDIDATE_STEP_M,
-  ON_ROAD_M,
-  SAMPLE_M,
-  axisDistance,
-  dm,
-  resample,
-  roadGroundOf,
-} from './roads-geometry';
+import { CANDIDATE_STEP_M, dm, resample, roadGroundOf } from './roads-geometry';
 import {
   annualTerrain,
-  type BuildingArea,
   emptyRoads,
   fieldTraffic,
-  formWearRuns,
   mergeRoadChains,
   roadTraffic,
   splitRoadWork,
   splitTrailPieces,
-  wearRoadDue,
 } from './roads-form';
 import { annualCartNetwork, markCartRoads, takeOverCartRoads } from './roads-carts';
 import { abandonBlockedStretches, cutDeadRoads, type OvergrownNote } from './roads-overgrow';
-import { accessDue, accessRoads, gateGuardOf, type GateGuard } from './roads-access';
 import { fixedRoadIds, nearEntrance } from './road-condition';
 import { updateJunctions } from './junctions';
-import {
-  type RingBuilding,
-  anchorTermini,
-  markRoadEnds,
-  ringBuildingPoints,
-  tidyDue,
-  tidyRoads,
-} from './roads-tidy';
 import { SpotContext, plantingBlocker, rootTrees } from './roads-trees';
-import { type RoadAnchors, roadAnchors } from './road-anchors';
-import { noteFormedRoads, overgrownRoadNote } from './road-chronicle';
+import { overgrownRoadNote } from './road-chronicle';
 import { roadEndsNetwork, type RoadEndsNetwork } from './road-ends';
-import { type RouteCode, routeLine } from './routes';
-import { pathCellM, trailTerrain } from './terrain';
+import { pathCellM } from './terrain';
 import { type FenceOutline } from './entrances';
 import { fenceClearance, villageFences } from './fences';
 import { inBuilding } from './network-grid';
 import { villageBuildings } from './network-search';
 import { type PathVillage } from './network-types';
 import { villageEntrances } from './building-entrances';
-import { fenceLayoutKey, pathVillageOf, settleVillageRoads, villageBlockedAt } from './village';
-import { type TrafficField, settleWear, trafficField, wearMap } from './wear';
+import { pathVillageOf, settleVillageRoads, villageBlockedAt } from './village';
+import { trafficField } from './traffic-field';
 import { villageCemeteries } from '../buildings/cemetery';
 import { visitKey } from '../buildings/abandonment';
 
@@ -101,7 +75,7 @@ export function roadsDay(
   // vyšlapanost se nesčítá (building-paths.md – Pravidlo 2) – nová ves ji nemá, den sčtu cest
   // (`settleVillageRoads`) drží `settledDay` od prvního dne; starší ves ji má do převodu
   // `building-paths` při načtení (ten ji smaže – dopočet s načítáním = dopočet vcelku)
-  if (!roads.wear) roads.settledDay ??= day;
+  if (!(roads as VillageRoads & LegacyRoadFields).wear) roads.settledDay ??= day;
   let visits: ReadonlyMap<string, number> | null = null;
   if (isRoadYearDay(day) && roads.labor.from < day) {
     const changes = obstacleChangesAt(state, day);
@@ -149,139 +123,19 @@ function yearVisits(
   return map;
 }
 
-/** Čáry tras (nejsilnější napřed) a kotvy pro měsíční vznik cest. */
-export interface MonthRoutes {
-  lines: RoadPoint[][];
-  anchors: RoadAnchors;
-}
-
-interface MonthRoutesEntry {
-  check: string;
-  value: MonthRoutes;
-  fences: string;
-  lines: Map<string, RoadPoint[]>;
-}
-
 /**
- * Čáry a kotvy posledních sad tras po krajinách (kotvy čtou vodu krajiny – `roadAnchors`) podle
- * `routes.key`. `lines` – čára každé trasy podle její geometrie (`routeLineKey`) při plotech
- * `fences` (klíč rozložení plotů).
+ * Obrysy plotů vsi (hřbitovy, ohrady, pozemky – `villageFences`) pro ohyb ramene křižovatky – líně
+ * a jednou. Nezávisí na dni (jen na rozložení).
  */
-const MONTH_ROUTES = new WeakMap<Landscape, Map<string, MonthRoutesEntry>>();
-const MONTH_ROUTES_KEPT = 8;
-
-/**
- * Celý obsah seznamu tras, ze kterého se čáry a kotvy skládají (`monthRoutes`): pořadí, odkud a kam,
- * účel, cesty za den (pořadí čar) a buňky. Součty nestačí – převážení přesouvá cesty mezi trasami
- * beze změny součtu (otevřená obilná jáma: 30 cest z jedné jámy na druhou) a stará hodnota by pak
- * závisela na tom, co se v paměti spočítalo dřív (dopočet po kouscích, jiná ves v téže krajině).
- */
-function monthRoutesCheck(list: readonly StoredRoute[], fenceKey: string): string {
-  let text = fenceKey;
-  for (const r of list) {
-    text += `;${r.from}>${r.to}/${r.purpose}/${r.trips}/${r.start[0]},${r.start[1]}/${r.steps}`;
-  }
-  return text;
-}
-
-/**
- * Čáry tras a kotvy (`roadAnchors`) – jednou pro sadu tras (`routes.key`, jako `trafficField`);
- * z paměti jen pro tentýž seznam tras a ploty (`monthRoutesCheck`) – výsledek nezávisí na tom, kdy
- * a po čem se spočte.
- */
-export function monthRoutes(
-  routes: VillageRoutes,
-  landscape: Landscape,
-  cellM: number,
-  fences: FenceSource,
-): MonthRoutes {
-  let memo = MONTH_ROUTES.get(landscape);
-  if (!memo) {
-    memo = new Map();
-    MONTH_ROUTES.set(landscape, memo);
-  }
-  const key = `${routes.key}|${cellM}`;
-  // ploty se mění s rozložením, tedy s `routes.key` – klíč plotů jistí, že čáry nezávisí na tom,
-  // kdy se spočítají (stavba dokončená před přepočtem tras)
-  const fenceKey = fences.key();
-  const check = monthRoutesCheck(routes.list, fenceKey);
-  const cached = memo.get(key);
-  if (cached && cached.check === check) return cached.value;
-  // čára trasy čte jen její buňky, buňku mřížky a ploty – převážení (jiné cesty za den, jiné
-  // pořadí) čáry nemění, takže se berou z minula (jen zrychlení)
-  const known = cached && cached.fences === fenceKey ? cached.lines : null;
-  const kept = new Map<string, RoadPoint[]>();
-  let fenced: readonly FenceOutline[] | null = null;
-  // nejsilnější trasy napřed (stálé pořadí – stejné trasy, stejné cesty); osa drží odstup od
-  // plotů (paths.md – Odstup od plotu) – ploty jsou v rozložení, tedy v `routes.key`
-  const lines = routes.list
-    .map((route, k) => ({ route, k }))
-    .sort((a, b) => b.route.trips - a.route.trips || a.k - b.k)
-    .map(({ route }) => {
-      const lineKey = routeLineKey(route);
-      let line = kept.get(lineKey) ?? known?.get(lineKey);
-      if (!line) line = routeLine(route, cellM, (fenced ??= fences.outlines()));
-      kept.set(lineKey, line);
-      return line;
-    });
-  const value = { lines, anchors: roadAnchors(routes.list, landscape) };
-  memo.delete(key);
-  memo.set(key, { check, value, fences: fenceKey, lines: kept });
-  if (memo.size > MONTH_ROUTES_KEPT) memo.delete(memo.keys().next().value!);
-  return value;
-}
-
-/** Klíč geometrie trasy pro paměť čar (`monthRoutes`): první buňka a kroky. */
-function routeLineKey(route: RouteCode): string {
-  return `${route.start[0]},${route.start[1]}:${route.steps}`;
-}
-
-/** Ploty vsi pro osy tras: klíč rozložení plotů a jejich obrysy – obojí líně. */
-export interface FenceSource {
-  key: () => string;
-  outlines: () => readonly FenceOutline[];
-}
-
-/**
- * Ploty vsi (hřbitovy, ohrady, pozemky – `villageFences`) pro osy tras – líně a jednou. Nezávisí
- * na dni (jen na rozložení), takže je jedno, kdo čáry tras spočte první.
- */
-function fencesOf(state: VillageState, village: () => PathVillage): FenceSource {
-  let key: string | null = null;
+function fencesOf(village: () => PathVillage): () => readonly FenceOutline[] {
   let out: readonly FenceOutline[] | null = null;
-  return {
-    key: () => (key ??= fenceLayoutKey(state)),
-    outlines: () => (out ??= villageFences(village(), true).map((f) => f.outline)),
-  };
+  return () => (out ??= villageFences(village(), true).map((f) => f.outline));
 }
 
 /** Ves pro pěšiny (`pathVillageOf`) líně a jednou. */
 function villageOnce(state: VillageState, day: number, landscape: Landscape): () => PathVillage {
   let village: PathVillage | null = null;
   return () => (village ??= pathVillageOf(state, day, landscape));
-}
-
-/**
- * Rozložení vsi pro měsíční kontrolu a úklid (paths.md – Síť – kotvy, pahýly a úklid): ploty pro
- * osy tras, stavby pro copánek přes křižovatku, vchody a stavby s ploty pro ohyb ramene – všechno
- * z jedné vsi pro pěšiny (`villageOnce`, dřív zvlášť pro každé – až čtyřikrát za měsíc). Zánik,
- * vznik a úklid cest mění jen cesty, jejich stavby a zemské stezky, ne stavby, pozemky ani ploty –
- * je tedy jedno, kdy se ves spočte, a výsledek je týž.
- */
-interface MonthLayout {
-  fences: FenceSource;
-  buildings: () => readonly RingBuilding[];
-  entrances: () => readonly RoadPoint[];
-}
-
-function monthLayoutOf(state: VillageState, landscape: Landscape, day: number): MonthLayout {
-  const village = villageOnce(state, day, landscape);
-  const fences = fencesOf(state, village);
-  return {
-    fences,
-    buildings: ringBuildingsOf(village),
-    entrances: entrancesOf(state, landscape, fences),
-  };
 }
 
 /**
@@ -378,254 +232,7 @@ export const ROADS_MONTH_TIMING: { clock: (() => number) | null; ms: number; run
   runs: 0,
 };
 
-/**
- * Průchod jednorázové přestavby sítě (`rebuildRoadsPass`; paths.md – Jednorázová přestavba sítě):
- * měsíční kontrola, jak běžela do 5. 12. 2026 – vyšlapanost, vznik cest z ní a měsíční úklid.
- * Simulace ji nevolá (`roadsMonthSteps`); zmizí s úklidem mrtvého kódu (plán cest ke stavbám –
- * Úloha 7).
- */
-function roadsMonthRun(
-  state: VillageState,
-  day: number,
-  landscape: Landscape,
-  obstacles: ObstacleLayer | null,
-  rebuild: RebuildHints,
-): void {
-  const steps = roadsMonthRunSteps(state, day, landscape, obstacles, rebuild);
-  for (;;) {
-    if (steps.next().done) return;
-  }
-}
-
-function* roadsMonthRunSteps(
-  state: VillageState,
-  day: number,
-  landscape: Landscape,
-  obstacles: ObstacleLayer | null,
-  rebuild: RebuildHints,
-): Generator<void, void, void> {
-  // od tohoto zápisu kroniky dostanou vzniklé cesty konce a roky chůze (`noteFormedRoads`);
-  // cesty z vyšlapanosti zvlášť – roky chůze nejvýš doba vyšlapání při 2 cestách denně (D93)
-  const chronicleFrom = state.chronicle.length;
-  const trodden = new Set<number>();
-  // návštěvy a stav cest z držení (building-paths.md – Pravidlo 3), pak vyšlapanost
-  settleVillageRoads(state, day, landscape);
-  settleRebuildWear(state, day, landscape);
-  yield;
-  const roads = state.roads;
-  // zánik: kusy na nule pryč, kus pod hotovou stavbou opuštěný – napřed, aby souběžnost se starou
-  // cestou zmizela dřív, než z vyšlapané objížďky vznikne cesta (paths.md – Stavba přes cestu)
-  if (roads && roads.roads.length > 0) cutRoads(state, roads, day, landscape);
-  yield;
-  const routes = state.routes;
-  if (!state.roads || !routes || routes.list.length === 0) return;
-  const cellM = pathCellM(landscape);
-  const layout = monthLayoutOf(state, landscape, day);
-  const { lines, anchors } = monthRoutes(routes, landscape, cellM, layout.fences);
-  yield;
-  const { buildings, entrances } = layout;
-  // kontext míst na stromy a provozní pole jen, když se cesty opravdu mění
-  let base: Omit<SpotContext, 'split'> | null = null;
-  const baseOf = (): Omit<SpotContext, 'split'> =>
-    (base ??= {
-      terrain: trailTerrain(landscape, obstacles),
-      blocked: plantingBlocker(state, landscape),
-      layer: obstacles,
-      changes: obstacleChangesAt(state, day),
-      seed: state.seed,
-      buildings,
-      entrances,
-    });
-  let field: TrafficField | null = null;
-  const fieldOf = (): TrafficField => (field ??= trafficField(routes, cellM));
-  const worn = state.roads.wear;
-  if (worn) {
-    const wear = wearMap(worn);
-    // kusy, jejichž cestu úklid smazal, ves nezkouší, dokud jsou vyšlapané (paths.md – Vyšlapanost
-    // a vznik cesty, Smazané kusy); kus, který už vyšlapaný není, zapomene
-    const lost = new Set(state.roads.lostRuns ?? []);
-    const remembered = new Set<string>();
-    // plocha staveb jako u kusů pod stavbou výš: osa přes ni nevznikne a napojení ji obejde –
-    // jinak by se cesta příští měsíc opustila a hned vznikla znovu (D93 – Vlkov, rozcestí u sadu)
-    const building = lazyBuildingArea(state, day, landscape);
-    const due = wearRoadDue(
-      state.roads,
-      lines,
-      wear,
-      anchors,
-      lost,
-      lost.size > 0 ? remembered : undefined,
-      building,
-    );
-    if (due) {
-      const formed = yield* formRoadsKept(
-        state,
-        state.roads,
-        { lines, anchors, wear, day, base: baseOf(), lost, remembered, building },
-        fieldOf,
-      );
-      // úklid může novou cestu spojit se starší – do kroniky jen cesty, jejichž id zůstalo
-      const kept = new Set(state.roads.roads.map((r) => r.id));
-      for (const road of formed) {
-        if (!kept.has(road.id)) continue;
-        state.chronicle.push({ day, kind: 'road-formed', roadId: road.id });
-        trodden.add(road.id);
-      }
-    }
-    rememberLostRuns(state.roads, remembered);
-  } else {
-    delete state.roads.lostRuns;
-  }
-  yield;
-  const walk = (): ((x: number, z: number) => boolean) | null =>
-    villageBlockedAt(state, day, landscape);
-  tidyMonth(
-    state,
-    routes,
-    {
-      lines,
-      anchors,
-      day,
-      cellM,
-      walk,
-      buildings,
-      entrances,
-      fences: layout.fences.outlines,
-      landscape,
-      rebuild,
-    },
-    baseOf,
-    fieldOf,
-  );
-  // konce cesty hráče až po úklidu a křižovatkách měsíce – jako je hráč uvidí v panelu cesty
-  noteFormedRoads(state, landscape, chronicleFrom, day, trodden);
-}
-
-/**
- * Vyšlapanost do začátku dne `day` pro přestavbu sítě (paths.md – Vyšlapanost a vznik cesty;
- * mutuje): interval od posledního sčtu s provozním polem uložených tras, po `settleVillageRoads`.
- * Bez vyšlapanosti nic. Simulace vyšlapanost nesčítá (building-paths.md – Pravidlo 2).
- */
-function settleRebuildWear(state: VillageState, day: number, landscape: Landscape): void {
-  const wear = state.roads?.wear;
-  if (!wear || wear.day >= day) return;
-  const field = trafficField(state.routes ?? { key: '', list: [] }, pathCellM(landscape));
-  settleWear(wear, field, wear.day, day);
-}
-
-/**
- * Jednorázový úklid sítě při převodu starší vsi (`withRoadsV2`, mutuje): souběžné cesty, copánky,
- * díry, spojení, pahýly, cesty k vchodům a křižovatky jako měsíční úklid, jen hned a bez ohledu na
- * `tidyKey`. Bez tras (nebo bez kotev) se uklidí jen sama síť – souběžné cesty, díry a spojení.
- */
-export function tidyRoadsNow(
-  state: VillageState,
-  landscape: Landscape,
-  obstacles: ObstacleLayer | null,
-): void {
-  const roads = state.roads;
-  if (!roads || roads.roads.length === 0) return;
-  const day = state.lastDay;
-  const layout = monthLayoutOf(state, landscape, day);
-  const { buildings, entrances } = layout;
-  const baseOf = (): Omit<SpotContext, 'split'> => ({
-    terrain: trailTerrain(landscape, obstacles),
-    blocked: plantingBlocker(state, landscape),
-    layer: obstacles,
-    changes: obstacleChangesAt(state, day),
-    seed: state.seed,
-    buildings,
-    entrances,
-  });
-  const routes = state.routes;
-  delete roads.tidyKey;
-  if (routes && routes.list.length > 0) {
-    const cellM = pathCellM(landscape);
-    const { lines, anchors } = monthRoutes(routes, landscape, cellM, layout.fences);
-    const fieldOf = (): TrafficField => trafficField(routes, cellM);
-    const walk = (): ((x: number, z: number) => boolean) | null =>
-      villageBlockedAt(state, day, landscape);
-    tidyMonth(
-      state,
-      routes,
-      {
-        lines,
-        anchors,
-        day,
-        cellM,
-        walk,
-        buildings,
-        entrances,
-        fences: layout.fences.outlines,
-        landscape,
-      },
-      baseOf,
-      fieldOf,
-    );
-    return;
-  }
-  const context: SpotContext = {
-    ...baseOf(),
-    split: (from, to) => {
-      splitRoadWork(state.constructions, from, to);
-      splitTrailPieces(state.trails, from, to);
-    },
-  };
-  tidyRoads(roads, state.constructions, () => false, context, undefined, state.trails);
-}
-
-/**
- * Jeden průchod jednorázové přestavby sítě (`rebuildRoads` – paths.md, Jednorázová přestavba sítě;
- * mutuje): měsíční kontrola dne `day` bez ohledu na datum a s úklidem vždy – zánik a kusy pod
- * stavbami, vznik cest z vyšlapanosti od kotvy ke kotvě, úklid, cesty k vchodům a křižovatky.
- */
-export function rebuildRoadsPass(
-  state: VillageState,
-  day: number,
-  landscape: Landscape,
-  obstacles: ObstacleLayer | null,
-  rebuild: RebuildHints = {},
-): void {
-  if (state.roads) delete state.roads.tidyKey;
-  roadsMonthRun(state, day, landscape, obstacles, rebuild);
-}
-
-/**
- * Přestavba sítě pro křižovatky (paths.md – Jednorázová přestavba sítě, Rozestup křižovatek):
- * úsek, ze kterého bude vozová cesta (`wagon`), má pro rozestup šířku vozové a je živý jako vozová
- * (po přepočtu se křižovatka s vozovým ramenem už nehne – rozestup musí platit dřív); úsek zemské
- * stezky křižovatku při rozestupu nedrží (stezka se po každém průchodu znovu najde).
- */
-export interface RebuildHints {
-  wagon?: (road: Road) => boolean;
-}
-
-/**
- * Křižovatky při přestavbě (`RebuildHints`): `width` – šířka úseku budoucí vozové cesty pro
- * rozestup, `loose` – úseky zemských stezek, které uzel nedrží. Mimo přestavbu nic. (Práh živosti
- * budoucí vozové – dřív `asBuilt` – odpadl: ramenem je každý neopuštěný úsek, `junctionArm`.)
- */
-export function rebuildJunctionHints(
-  rebuild: RebuildHints | undefined,
-  trails: readonly Trail[] | undefined,
-): {
-  loose?: ReadonlySet<number>;
-  width?: (road: Road) => number | undefined;
-} {
-  if (!rebuild) return {};
-  const loose = new Set((trails ?? []).flatMap((t) => t.pieces.map((q) => q.roadId)));
-  const wagon = rebuild.wagon;
-  if (!wagon) return { loose };
-  return {
-    loose,
-    width: (road) => (wagon(road) ? ROAD_LAND.widthM.wagon : undefined),
-  };
-}
-
-/** Kolikrát běžel měsíční úklid (`tidyMonth`) – pro testy a měření, hra ho nečte. */
-export const TIDY_RUNS = { count: 0 };
-
-/** Otisk sítě pro měsíční úklid: osy, stupně a opuštění úseků (FNV-1a, 32 bitů). */
+/** Otisk sítě pro křižovatky (`tidyKey`): osy, stupně a opuštění úseků (FNV-1a, 32 bitů). */
 function networkKey(roads: VillageRoads): number {
   let hash = 0x811c9dc5;
   const add = (text: string): void => {
@@ -648,13 +255,13 @@ function networkKey(roads: VillageRoads): number {
  */
 function footprintOf(
   village: () => PathVillage,
-  fenceSource: FenceSource,
+  fenceOutlines: () => readonly FenceOutline[],
 ): () => (x: number, z: number) => boolean {
   let at: ((x: number, z: number) => boolean) | null = null;
   return () => {
     if (at) return at;
     const buildings = villageBuildings(village()).all;
-    const fences = fenceSource.outlines();
+    const fences = fenceOutlines();
     const reach = FENCE_CLEARANCE.axisM;
     at = (x, z) =>
       buildings.some((b) => inBuilding(b, x, z, 0)) || fenceClearance(fences, x, z, reach) < reach;
@@ -663,307 +270,36 @@ function footprintOf(
 }
 
 /**
- * Body staveb vsi pro copánek přes křižovatku (paths.md – Copánek přes křižovatku) – spočítají se
- * líně a jednou, až když úklid najde okruh vhodné délky a souběhu.
- */
-function ringBuildingsOf(village: () => PathVillage): () => readonly RingBuilding[] {
-  let points: readonly RingBuilding[] | null = null;
-  return () => (points ??= ringBuildingPoints(village()));
-}
-
-/** Vchody staveb (kotvy tras) pro copánek přes křižovatku – líně, ze stejných tras jako měsíční úklid. */
-function entrancesOf(
-  state: VillageState,
-  landscape: Landscape,
-  fences: FenceSource,
-): () => readonly RoadPoint[] {
-  return () => {
-    const routes = state.routes;
-    if (!routes || routes.list.length === 0) return [];
-    const { anchors } = monthRoutes(routes, landscape, pathCellM(landscape), fences);
-    return anchors.points.filter((a) => a.kind === 'entrance');
-  };
-}
-
-/**
  * Křižovatky sítě vsi v den `day` (paths.md – Křižovatky; mutuje): `updateJunctions` s ramenem
  * z každé neopuštěné cesty (i zarůstající – `junctionArm`); zemské stezky a úseky ve vylepšení se
- * neohýbají, uzel u vchodu stavby (`entrances`, chybí – `villageEntrances`) se při rozestupu nehýbe, nový střed
+ * neohýbají, uzel u vchodu stavby (`villageEntrances`) se při rozestupu nehýbe, nový střed
  * křižovatky ani ohyb ramene nevede do domu, plotu či zemních prací a kusy jedné cesty se po
- * přitažení napojení spojí (`mergeRoadChains`). Volá měsíční úklid (`tidyMonth`) a cesta ke stavbě
- * (`siteRoadsDay`, building-paths.md – Pravidlo 1). Ves, stavby a ploty se spočtou líně, jen když
- * se křižovatka posouvá. Vrátí, jestli se něco změnilo.
+ * přitažení napojení spojí (`mergeRoadChains`). Volá měsíční kontrola cest (`roadsMonth`) a cesta
+ * ke stavbě (`siteRoadsDay`, building-paths.md – Pravidlo 1). Ves, stavby a ploty se spočtou líně,
+ * jen když se křižovatka posouvá. Vrátí, jestli se něco změnilo.
  */
-export function refreshJunctions(
-  state: VillageState,
-  day: number,
-  landscape: Landscape,
-  options: {
-    /** Jen přestavba sítě (`RebuildHints`). */
-    rebuild?: RebuildHints | undefined;
-    /** Vchody staveb – kotvy uzlů; chybí = `villageEntrances` (měsíční úklid dává kotvy tras). */
-    entrances?: () => readonly RoadPoint[];
-  } = {},
-): boolean {
+export function refreshJunctions(state: VillageState, day: number, landscape: Landscape): boolean {
   const roads = state.roads;
   if (!roads) return false;
   const village = villageOnce(state, day, landscape);
-  const footprintAt = footprintOf(village, fencesOf(state, village));
-  const hints = rebuildJunctionHints(options.rebuild, state.trails);
-  const entrancesOf =
-    options.entrances ??
-    ((): readonly RoadPoint[] => villageEntrances(village()).map((e) => ({ x: e.x, z: e.z })));
+  const footprintAt = footprintOf(village, fencesOf(village));
   let entrances: readonly RoadPoint[] | null = null;
   let walkable: ((x: number, z: number) => boolean) | null | undefined;
   let footprint: ((x: number, z: number) => boolean) | undefined;
   return updateJunctions(roads, day, state.seed, {
     fixed: fixedRoadIds(state.constructions, state.trails),
-    ...(hints.loose ? { loose: hints.loose } : {}),
     // uzel u vchodu se při rozestupu křižovatek nehýbe – vchod by přišel o cestu
-    anchor: (p) => nearEntrance(p, (entrances ??= entrancesOf())),
+    anchor: (p) =>
+      nearEntrance(p, (entrances ??= villageEntrances(village()).map((e) => ({ x: e.x, z: e.z })))),
     // nový střed křižovatky nesmí do domu, plotu ani zemních prací
     blocked: (p) => (walkable ??= villageBlockedAt(state, day, landscape))?.(p.x, p.z) ?? false,
     // ohyb ramene ne přes stavbu ani plot (paths.md – Křižovatky, Ohyb ramene)
     footprint: (p) => (footprint ??= footprintAt())(p.x, p.z),
-    ...(hints.width ? { width: hints.width } : {}),
     // po přitažení napojení do křižovatky se kusy jedné cesty spojí (paths.md – Křižovatky)
     chain: () => {
       mergeRoadChains(roads, state.constructions, state.trails);
     },
   });
-}
-
-/**
- * Měsíční úklid sítě (paths.md – Síť – kotvy, pahýly a úklid; mutuje): okruhy, souběžné cesty,
- * copánky, díry, spojení a pahýly (`tidyRoads` s kotvami a čarami tras), pak cesty k vchodům
- * (`accessRoads`, kronika `road-formed`). Jen když se od posledního úklidu změnily trasy nebo
- * cesty (`VillageRoads.tidyKey`) – jinak nic, ani kontext míst na stromy. Nakonec (krok 6)
- * křižovatky (`refreshJunctions`) – vždy; beze změny nic.
- */
-function tidyMonth(
-  state: VillageState,
-  routes: VillageRoutes,
-  month: {
-    lines: RoadPoint[][];
-    anchors: RoadAnchors;
-    day: number;
-    cellM: number;
-    /** Neprůchodná plocha vsi (stavby, ploty, zemní práce) – jen když se křižovatka posouvá. */
-    walk: () => ((x: number, z: number) => boolean) | null;
-    /** Jen přestavba sítě (`RebuildHints`). */
-    rebuild?: RebuildHints;
-    /** Stavby vsi pro copánek přes křižovatku (`ringBuildingsOf`). */
-    buildings: () => readonly (readonly RoadPoint[])[];
-    /** Vchody staveb – jediný přístup k vchodu copánek nezruší (`entrancesOf`). */
-    entrances: () => readonly RoadPoint[];
-    /** Ploty vsi – osa cesty k vchodu drží odstup (`fencesOf`). */
-    fences: () => readonly FenceOutline[];
-    /** Krajina sídla – křižovatky (`refreshJunctions`). */
-    landscape: Landscape;
-  },
-  base: () => Omit<SpotContext, 'split'>,
-  field: () => TrafficField,
-): void {
-  const roads = state.roads!;
-  const isEnd = anchorTermini(month.anchors);
-  const network = { isAnchor: isEnd, lines: month.lines, trails: state.trails };
-  // rozestavěný hřbitov nemá branku – cesta k vchodu až k hotovému (paths.md – Vchody)
-  const unbuilt = new Set(
-    villageCemeteries(state)
-      .filter((c) => c.builtDay === null)
-      .map((c) => visitKey('cemetery', c.id)),
-  );
-  const built = (visit: string): boolean => !unbuilt.has(visit);
-  // ohyb do vchodu jen u volných úseků a ne přes plot, stavbu ani vodu (paths.md – Cesta do branky)
-  const guard = (): GateGuard =>
-    gateGuardOf(
-      fixedRoadIds(state.constructions, state.trails),
-      month.walk,
-      () => base().terrain,
-      month.fences,
-    );
-  // křižovatky (krok 6) – i bez úklidu: starší ves se tak srovná v prvním měsíci
-  // kotvy uzlů z vchodů tras jako dosud (měsíční úklid zmizí s Úlohou 4 plánu cest ke stavbám)
-  const routeEntrances = (): RoadPoint[] =>
-    month.anchors.points.filter((a) => a.kind === 'entrance');
-  const junctions = (): boolean =>
-    refreshJunctions(state, month.day, month.landscape, {
-      rebuild: month.rebuild,
-      entrances: routeEntrances,
-    });
-  // cesty beze změny: úklid jen, když nové kotvy a trasy dají práci (pahýl, díra, okruh, vchod)
-  if (
-    roads.tidyKey === networkKey(roads) &&
-    !tidyDue(roads, state.constructions, isEnd, network, month.buildings, month.entrances) &&
-    !accessDue(roads, routes.list, month.cellM, built, guard())
-  ) {
-    // ohnuté konce os nic dalšího neuklidí (konce zůstanou ve středu) – otisk sítě se jen posune
-    if (junctions()) roads.tidyKey = networkKey(roads);
-    return;
-  }
-  TIDY_RUNS.count++;
-  const context: SpotContext = {
-    ...base(),
-    split: (from, to) => {
-      splitRoadWork(state.constructions, from, to);
-      splitTrailPieces(state.trails, from, to);
-    },
-  };
-  tidyRoads(roads, state.constructions, isEnd, context, network, state.trails);
-  const made = accessRoads(
-    roads,
-    routes.list,
-    month.cellM,
-    month.day,
-    context,
-    field(),
-    built,
-    guard(),
-  );
-  if (made.length > 0) {
-    mergeRoadChains(roads, state.constructions, state.trails);
-    markRoadEnds(roads, isEnd);
-    const kept = new Set(roads.roads.map((r) => r.id));
-    for (const road of made) {
-      if (kept.has(road.id)) {
-        state.chronicle.push({ day: month.day, kind: 'road-formed', roadId: road.id });
-      }
-    }
-  }
-  junctions();
-  roads.tidyKey = networkKey(roads);
-}
-
-/** Pracovní kopie částí stavu, které vznik cesty a úklid mění. */
-interface RoadsDraft {
-  roads: VillageRoads;
-  constructions: Construction[];
-  trails: Trail[] | undefined;
-}
-
-/** Kopie cest (bez vyšlapanosti – ta se nemění), roadIds staveb a kusů zemských stezek. */
-function draftOf(state: VillageState, roads: VillageRoads): RoadsDraft {
-  const { wear, ...rest } = roads;
-  return {
-    roads: { ...structuredClone(rest), ...(wear ? { wear } : {}) },
-    constructions: state.constructions.map((c) =>
-      c.roadIds ? { ...c, roadIds: [...c.roadIds] } : c,
-    ),
-    trails: state.trails?.map((t) => ({ ...t, pieces: t.pieces.map((p) => ({ ...p })) })),
-  };
-}
-
-/** Přijme kopii do stavu (cesty celé, u staveb a stezek jen úseky, které se mohly změnit). */
-function commitDraft(state: VillageState, draft: RoadsDraft): void {
-  state.roads = draft.roads;
-  state.constructions.forEach((c, k) => {
-    const roadIds = draft.constructions[k]!.roadIds;
-    if (roadIds) c.roadIds = roadIds;
-  });
-  state.trails?.forEach((t, k) => {
-    t.pieces = draft.trails![k]!.pieces;
-  });
-}
-
-/** Kolik kol vzniku nejvýš – v dalším kole se vynechají kusy, které úklid smazal. */
-const FORM_ROUNDS = 3;
-/** Bod osy nové cesty po úklidu přežil, když pevná cesta vede do tolika m od něj. */
-const KEPT_AXIS_M = 1;
-
-/**
- * Přežila nová cesta úklid? Po jejích bodech mimo dřívější pevné cesty (dál než ON_ROAD_M – ne
- * připojení) vede po úklidu pevná cesta aspoň v délce ON_ROAD_M (i pod jiným id po spojení).
- */
-function survivedTidy(road: Road, before: VillageRoads, after: VillageRoads): boolean {
-  const old = axisDistance(before.roads.filter((r) => !r.abandoned).map((r) => r.points));
-  const now = axisDistance(after.roads.filter((r) => !r.abandoned).map((r) => r.points));
-  const own = resample(road.points, null, SAMPLE_M).points.filter((p) => old(p.x, p.z) > ON_ROAD_M);
-  const kept = own.filter((p) => now(p.x, p.z) <= KEPT_AXIS_M).length;
-  return kept * SAMPLE_M >= ON_ROAD_M;
-}
-
-/**
- * Vznik cest z vyšlapanosti a úklid (`formWearRuns`, `tidyRoads`) nad kopií stavu (paths.md –
- * Vyšlapanost a vznik cesty): stav se změní, jen když každá nová cesta úklid přežije
- * (`survivedTidy`). Kus, jehož cestu úklid smazal (objížďka souběžná se starší cestou), se
- * v dalším kole vynechá – smazaná cesta tak nerozdělí cizí cesty, nezmění jejich id ani místa na
- * stromy a nespotřebuje `nextId` – a ves si ho zapamatuje (`remembered`), aby ho další měsíce
- * nezkoušela znovu; kusy z paměti vsi (`lost`) vynechá od prvního kola. Konce tras pro úklid jsou
- * kotvy (`anchorTermini`). Vrátí nové cesty, které zůstaly; nic-li nezůstalo, stav nezmění
- * (mutuje stav a `remembered`).
- */
-function* formRoadsKept(
-  state: VillageState,
-  roads: VillageRoads,
-  month: {
-    lines: readonly RoadPoint[][];
-    anchors: RoadAnchors;
-    wear: ReadonlyMap<number, number>;
-    day: number;
-    base: Omit<SpotContext, 'split'>;
-    lost: ReadonlySet<string>;
-    remembered: Set<string>;
-    /** Plocha staveb (`lazyBuildingArea`). */
-    building: BuildingArea;
-  },
-  field: () => TrafficField,
-): Generator<void, Road[], void> {
-  const { lines, anchors, wear, day, base, remembered, building } = month;
-  const isEnd = anchorTermini(anchors);
-  const skip = new Set(month.lost);
-  for (let round = 0; round < FORM_ROUNDS; round++) {
-    yield;
-    const draft = draftOf(state, roads);
-    const context: SpotContext = {
-      ...base,
-      split: (from, to) => {
-        splitRoadWork(draft.constructions, from, to);
-        splitTrailPieces(draft.trails, from, to);
-      },
-    };
-    const formed = formWearRuns(
-      draft.roads,
-      lines,
-      wear,
-      anchors,
-      day,
-      context,
-      field(),
-      skip,
-      building,
-    );
-    if (formed.length === 0) return [];
-    yield;
-    tidyRoads(draft.roads, draft.constructions, isEnd, context, undefined, draft.trails);
-    const lost = formed.filter(({ road }) => !survivedTidy(road, roads, draft.roads));
-    if (lost.length === 0) {
-      commitDraft(state, draft);
-      return formed.map((f) => f.road);
-    }
-    for (const { key } of lost) {
-      skip.add(key);
-      remembered.add(key);
-    }
-  }
-  return [];
-}
-
-/**
- * Neprůchodná plocha staveb vsi (`villageBlockedAt` – táž jako u kusů pod stavbou) líně: mřížka se
- * staví až při prvním dotazu (měsíc bez kusu k založení ji nepotřebuje). Bez vsi nic neleží v ploše.
- */
-function lazyBuildingArea(state: VillageState, day: number, landscape: Landscape): BuildingArea {
-  let area: ((x: number, z: number) => boolean) | null | undefined;
-  return (x, z) => {
-    if (area === undefined) area = villageBlockedAt(state, day, landscape);
-    return area?.(x, z) ?? false;
-  };
-}
-
-/** Paměť smazaných kusů do stavu – seřazeně (nezávisí na pořadí průchodu); prázdná chybí. */
-function rememberLostRuns(roads: VillageRoads, keys: ReadonlySet<string>): void {
-  if (keys.size > 0) roads.lostRuns = [...keys].sort();
-  else delete roads.lostRuns;
 }
 
 /** Klíč místa práce (pole bez dílů; seč přirozených luk za rok jedno místo). */
@@ -1064,15 +400,12 @@ export function updateRoads(
       road.ground ??= roadGroundOf(road.points, terrain);
     }
     markCartRoads(roads);
-    const layout = monthLayoutOf(state, landscape, day);
     const context: SpotContext = {
       terrain,
       blocked,
       layer: obstacles,
       changes,
       seed: state.seed,
-      buildings: layout.buildings,
-      entrances: layout.entrances,
       split: (from, to) => {
         splitRoadWork(state.constructions, from, to);
         splitTrailPieces(state.trails, from, to);
@@ -1122,6 +455,6 @@ export {
 } from './roads-form';
 export { type RoadPiece, roadPieces } from './road-condition';
 export { roadGroundOf, roadLengthM, roadWetM } from './roads-geometry';
-export { absorbParallelRoads, joinedRoadsOf } from './roads-tidy';
+export { absorbParallelRoads } from './roads-tidy';
 export { plantingBlocker, roadTreeSpots } from './roads-trees';
 export { addTrailRoads, addWagonRoad } from './roads-trails';

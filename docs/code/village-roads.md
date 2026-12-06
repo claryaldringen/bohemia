@@ -140,9 +140,8 @@ cesty, půda)`; graf a půda (`walkGroundOf` + `withFieldWalk` – pole v `Villa
     (`routes.ts`): když vyhlazená osa jde k plotu blíž než `axisM` (vzorky po 0,5 m, mimo `gateM` od
     konců), podrží nejbližší vnitřní střed buňky do dvou buněk a vyhladí kusy mezi podrženými zvlášť
     (`smoothPinned`, nejvýš 12 bodů); trasa bez plotu v dosahu dá tutéž osu bit po bitu. Ploty dodá
-    `fencesOf` v `roads.ts` (obrysy líně z `pathVillageOf`; mezipaměť čar `monthRoutes` ověřuje kromě sady tras i
-    `fenceLayoutKey` – čáry nezávisí na tom, kdy se spočtou) do `monthRoutes` a přes `GateGuard.fences`
-    (`gateGuardOf`) do `accessRoads` / `accessDue` / `gateBend`. Scéna (`path-router.ts`) a čáry
+    `fencesOf` v `roads.ts` (obrysy líně z `pathVillageOf`) pro ohyb ramene křižovatky; dřív i čáry
+    tras měsíčního vzniku a cesty k vchodům (do 5. 12. 2026). Scéna (`path-router.ts`) a čáry
     `routePaths` ploty nehlídají. Testy `fence-clearance.test.ts`.
 
 - **Vinice v síti pěšin** ([wine.md](../design/wine.md); plán vína, Úloha 6 – návrh Clauda: vinice
@@ -151,9 +150,9 @@ cesty, půda)`; graf a půda (`walkGroundOf` + `withFieldWalk` – pole v `Villa
   (`villageGrid` – `ORCHARD_COST`, `Grid.village`), vůz ani vozová cesta neprojde (`cartGrid`,
   `wagonRoadGrid` – čtverce i okraj), zavedené místo k nejbližší vinici a práce dne
   (`network-targets.ts` – `standTrips` pro sady i vinice, `BASE_TRIPS.orchard`, cíl
-  `vineyard:<id>`), okno sítě (`targetPoints`), okruh copánku (`ringBuildingPoints`), strom
+  `vineyard:<id>`), okno sítě (`targetPoints`), strom
   u cesty ve vinici nevyroste (`plantingBlocker`), vinice je významné místo u křižovatky
-  (`junctionLandmark` – `place: 'vineyard'`) a konec cesty od první výsadby (`walkedSince`).
+  (`junctionLandmark` – `place: 'vineyard'`).
   Vzdálenost chůze čtverců (`VineyardSquare.walkDistanceM`) měří `refreshWalkDistancesSteps`
   za sady (bez sítě se smaže). Klíče – `pathNetworkKey`, `routeMapKey`, `walkDistanceKey`
   (`standKey`), `cartGridKey` – berou vinice jen ve vsi s vinicí, ostatní vsi bit po bitu jako
@@ -175,22 +174,11 @@ cesty, půda)`; graf a půda (`walkGroundOf` + `withFieldWalk` – pole v `Villa
   níž) → (cesty pěších roční kontrola nezakládá –
   vznikají se stavbami, bod **Cesta ke stavbě** níž; do 5. 12. 2026 z vyšlapanosti – **Historie**
   na konci souboru; konec nové cesty se připojí
-  k pevné cestě a ta se v rozcestí rozdělí – `splitRoad`, osa se jinak nikdy nemění) → do 5. 12. 2026 roční úklid sítě `tidyRoads` (dnes ho simulace nevolá – jen převod `withRoadsV2`
-  a přestavba sítě; falešná rozcestí po zarostlé odbočce spojí měsíční kontrola, bod **Měsíční
-  kontrola cest**): **falešná rozcestí** (uzel jen se dvěma úseky stejného stupně, bez
-  rozdílného vylepšení) se spojí (`mergeRoadChains` – i po dokončení vylepšení ve
-  `finishConstructions`, starší vsi při načtení `withMergedRoads` v `updateVillage`; id a den
-  vzniku staršího, roads.md – Úseky a rozcestí; dva úseky mezi stejnými uzly do okruhu ne,
-  nejrovnější pokračování první) → **souběžné cesty** (do 12 m stejným směrem) se sloučí (`mergeParallelRoads` – kus
-  slabší cesty souběžný aspoň 25 m se vyřízne; vozová jen se souběžnou silnější vozovou a jen když
-  konec, který by zmizel, leží do `WAGON_MERGE.endM` od osy silnější vozové – `wagonCutKeepsEnds`;
-  u vozové jsou silnější i partner jen úseky mimo stavby (`roadsInWork`) – rozestavěná vozová ne,
-  paths.md – Zdvojená vozová cesta; zemní práce vyříznutého kusu zůstanou terénem), `removeBraids` – copánek přes 1–2 mezilehlé uzly
-  (`ringBraid`, jen se stavbami vsi `SpotContext.buildings` – níž) a copánek mezi stejnými uzly do
-  25 m: zmizí oklika; vše v `tidyRoads`) → **díry** (volný konec do 12 m od jiného
-  úseku, který není u konce trasy roční sítě – brány, cíle) se napojí (`joinRoadGaps`, starší
-  vsi jednou při načtení `withRoadsV2`) a určí se skutečné volné
-  konce `Road.openEnds` (jen tam se pás cesty ve scéně vytrácí; konec úklidu do 5. 12. 2026) → místa na stromy (`roadTreeSpots`, `plantingBlocker` – ne ve vsi, na
+  k pevné cestě a ta se v rozcestí rozdělí – `splitRoad`, osa se jinak nikdy nemění) → (roční
+  úklid sítě – falešná rozcestí, souběžné cesty, copánky, díry – do 5. 12. 2026,
+  [historie](history/village-roads-history.md); falešná rozcestí po zarostlé odbočce spojí měsíční
+  kontrola, bod **Měsíční kontrola cest**; kusy slabších cest souběžné s dostavěnou vozovou cestou
+  vyřízne `absorbParallelRoads` – `mergeParallelRoads`, `wagonCutKeepsEnds`, bod **Vozová cesta**) → místa na stromy (`roadTreeSpots`, `plantingBlocker` – ne ve vsi, na
   čtvercích staveb (pole ano – Pole jako krajina), v lese, ve vodě, u překážek krajiny) → konec pařezů a stromy odstraněné stavbou →
   uchycení (10 % ročně, los ze seedu vsi, roku a místa). Čísla v `rules*.ts` (`ROADS`,
   `ROAD_TREES`). Stadium stromu jen ze dne (`road-trees.ts`: `roadTreeLook` – keř, strom
@@ -218,19 +206,16 @@ cesty, půda)`; graf a půda (`walkGroundOf` + `withFieldWalk` – pole v `Villa
   `abandonBlockedStretches`) → křižovatky `refreshJunctions`, jen když se otisk sítě (`networkKey` –
   osy, stupně, opuštění) liší od `VillageRoads.tidyKey` z minulé kontroly (síť mění i hráč
   vylepšením, zemská stezka, vozy a cesta ke stavbě). **Z chůze cesty nevznikají a síť se
-  neuklízí** (Martin 5. 12. 2026: „Ano, cesty jen ke stavbám“): práci dne do vyšlapanosti
-  (`addWearLabor`), jízdy vozů do vyšlapanosti (`addCartWear`), sčet `settleWear`, vznik
-  `formRoadsKept`, měsíční úklid `tidyMonth` ani roční `tidyRoads` simulace nevolá (do 5. 12. 2026 – **Historie** na konci souboru). Nová ves vyšlapanost (`roads.wear`) nemá – den
-  sčtu cest drží `settledDay` od prvního dne (`roadsDay`); starší ves ji má, dokud ji při načtení
-  nesmaže převod `building-paths` (bod **Převod na cesty ke stavbám** níž), a převedená ji už
-  nedostane (`withWearSeed` ji vynechá) – dopočet s načítáním dá totéž co dopočet vcelku. Jen jednorázová přestavba sítě
-  (`rebuildRoadsPass` → `roadsMonthRun`, vyšlapanost sčítá `settleRebuildWear`) a převod `withRoadsV2`
-  (`tidyRoadsNow`) je zatím pouštějí – zmizí s úklidem mrtvého kódu (Úloha 7). Pěšiny stálých tras
+  neuklízí** (Martin 5. 12. 2026: „Ano, cesty jen ke stavbám“) – vyšlapanost, vznik cest z ní
+  a měsíční i roční úklid sítě zmizely s úklidem mrtvého kódu (Úloha 7;
+  [historie](history/village-roads-history.md)). Nová ves vyšlapanost nemá – den sčtu cest drží
+  `settledDay` od prvního dne (`roadsDay`); starší ves ji má (`LegacyRoadFields.wear`), dokud ji
+  při načtení nesmaže převod `building-paths` (bod **Převod na cesty ke stavbám** níž) – dopočet
+  s načítáním dá totéž co dopočet vcelku. Pěšiny stálých tras
   (`routePaths(routes, cellM)`, chůze i scéna – `routeLinesOf`) mají sílu 0: rychleji se jde jen
   po pevné cestě; síť pěšin (`computePathNetwork`) vyšlapanost nebere. Měření
   `ROADS_MONTH_TIMING`. Testy `roads.test.ts` (měsíční kontrola nezaloží cestu z chůze, dopočet po
-  kouscích přes 1. 11. bez `road-formed`), `road-stubs.test.ts` (zarůstající rameno drží
-  křižovatku), `road-gaps.test.ts` (roční kontrola síť neuklízí).
+  kouscích přes 1. 11. bez `road-formed`), `road-gaps.test.ts` (roční kontrola síť neuklízí).
 
 - **Křižovatky** (nový systém cest, Úloha 9a – čisté funkce; [paths.md –
   Křižovatky](../design/paths.md#křižovatky-pravidlo-9); Martin 22. 10. 2026, pravidla 9 a 11):
@@ -249,15 +234,14 @@ cesty, půda)`; graf a půda (`walkGroundOf` + `withFieldWalk` – pole v `Villa
   `junctions.test.ts`.
   **Zapojení (Úloha 9b):** `updateJunctions(roads, day, seed, { fixed, … })` přes `refreshJunctions`
   (`roads.ts`) – volá ji měsíční kontrola cest (`roadsMonth`), když se otisk sítě od minulé kontroly
-  změnil (`tidyKey`; do 5. 12. 2026 krok 6 měsíčního úklidu `tidyMonth` každý měsíc), a cesta ke
+  změnil (`tidyKey`; do 5. 12. 2026 krok 6 měsíčního úklidu každý měsíc), a cesta ke
   stavbě (`siteRoadsDay`); beze změny nic a žádná nová id; vrací, jestli se něco změnilo. Uzel = bod, kde končí úseky (klíč na
   cm); křižovatka stojí, kde končí 3–5 ramen (`JUNCTION.maxArms`) – **rameno = `junctionArm`**: každý neopuštěný úsek
   (i zarůstající bez provozu – zanikne až s ním; spojka `link` vždy), stejná množina jako při
   spojování úseků (`chainPair` v `roads-form.ts`), takže uzel se 2 rameny se spojí a „cesta na
   cestě bez křižovatky“ (`road-ends.ts`, `kind: 'road'`) v uzlu nevzniká (Vlkov 1. 11. 2026 – dřív
   ramena jen z provozu tras a uzel se zarůstající třetí cestou zůstal bez
-  křižovatky i bez spojení; paths.md – Křižovatka i se zarůstající cestou). Test
-  `road-stubs.test.ts` – „křižovatka se zarůstající cestou“. **Osa vede přesně do vchodu a odtud rovně po rameni do středu**
+  křižovatky i bez spojení; paths.md – Křižovatka i se zarůstající cestou). **Osa vede přesně do vchodu a odtud rovně po rameni do středu**
   (`bendEnd`) – úseky dál sdílejí bod uzlu, takže spojení, pahýly, copánky i díry v úklidu se
   nemění; oblouk po 1 m se uloží zjednodušený (`simplifyPathLine`, `SIMPLIFY_M`) – body osy
   zdražují chůzi a vozy. Oblouk, který by vedl neprůchodnou plochou (`JunctionRoads.blocked` –
@@ -279,8 +263,7 @@ cesty, půda)`; graf a půda (`walkGroundOf` + `withFieldWalk` – pole v `Villa
   – skupiny 3 + 3, 3 + 4 …, 10+ se dělí dál). Plocha pod křižovatkou (`roadCapsules` v `road-land.ts`): místo kruhu
   pásy ramen (pásy cest) a spojnice sousedních ramen (mezera pod 180°) ve vzdálenosti šířky
   nejširší cesty. Scéna: `SceneVillage.junctions` (Úloha 12 níž). Měření `road-report.ts` – objekty po tvarech
-  a znameních, uzly 5+, přepočty a ohyby (`JUNCTION_RUNS`). Testy `junctions-network.test.ts`,
-  `road-stubs.test.ts` (Y u branky hřbitova, 12 měsíců beze změny).
+  a znameních, uzly 5+, přepočty a ohyby (`JUNCTION_RUNS`). Testy `junctions-network.test.ts`.
   **Rozestup (paths.md – Křižovatky, Rozestup; Martin 24. 10. 2026):** `junctionReachM(widths)` –
   dosah plácku (kružnice opsaná obrysu ve scéně: `length2(vchod, půl šířky nejširší cesty)`),
   `junctionSpacingM(a, b)` = dosah + dosah + `JUNCTION.spacingReserveM` (1 m; vyšlapané ≈ 7 m,
@@ -296,8 +279,7 @@ cesty, půda)`; graf a půda (`walkGroundOf` + `withFieldWalk` – pole v `Villa
   (`axisHead`) a rovně do středu cíle; ne `isFixed`, ne kotva, ne přes `blocked` / `footprint` víc
   než dřív; `delete lined`, místa na stromy daleko od osy zmizí. Pak `net.chain` (`refreshJunctions`:
   `mergeRoadChains`) spojí kusy cesty. **Při napojení** `junctionSnap(roads, road, at, widthM)` –
-  `joinTarget` (`roads-form.ts`, vznik z vyšlapanosti) a `joinRoadGaps` (`roads-tidy.ts`, ne do
-  vlastního uzlu): bod blíž než `junctionSpacingM` od konce úseku s 3–4 rameny → střed uzlu, úsek se
+  `joinTarget` (`roads-form.ts` – napojení cesty ke stavbě; dřív i díry v úklidu): bod blíž než `junctionSpacingM` od konce úseku s 3–4 rameny → střed uzlu, úsek se
   nerozdělí. Testy `junctions-snap.test.ts` (Vlkov 1131 + 1619, po kouscích = vcelku). **Odsunutí**
   (`moveHub`) jinak: oba uzly po spojnici o půl chybějícího rozestupu + 2 cm (po
   zaokrouhlení na cm nad rozestupem, podruhé nic); konce úseků i `junction.x/z` se posunou, ohnuté
@@ -639,31 +621,8 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   +5 %), `roadsMonth` Ø 48 ms (mez 5 ms). Po 40 letech: cesty 30, křižovatky 14, konce mimo kotvu 3
   (vše upravené), dopočet 261,2 s proti 241,7 s (+19,5 s, mez +1 s), `roadsMonth` Ø 37 ms, stav
   1 009 kB (základ 1 051). Pahýl a konec mimo kotvu je 25m zbytek upravené cesty 547, kterou
-  zarůstání uřízlo od okraje mapy: `trimStubs` upravené cesty záměrně nechává (zarůstají podle
+  zarůstání uřízlo od okraje mapy: úklid pahýlů upravené cesty záměrně nechával (zarůstají podle
   druhu), v základu byl pahýl také. Integrační test převodu: `application/__tests__/update-village-roads.test.ts`.
-
-- **Po Úloze 15 – pahýl a výkon** (24. 10. 2026, Claude Opus 5.5): zbytek upravené nebo vozové
-  cesty kratší než `ROAD_STUB.remnantM` (30 m) s koncem mimo kotvu zmizí v úklidu (`stubAction`
-  v `paths/roads-stubs.ts`; vozové cesty pahýly řeší také, okruhy dál ne), delší zarůstá.
-  Zrychlení `roadsMonth` (profil `--cpu-prof`, 2 roky Vlkova): 56 % času dělala neprůchodná
-  plocha `villageBlockedAt` – mezipaměť měla klíč `state.walkLayoutKey` se stadii dílů, takže
-  se přepočítávala skoro každý měsíc. Klíč jsou teď jen části rozložení, které dělají neprůchodné
-  (`walkLayoutParts` – obydlí, staveniště, hřbitovy, posvátná místa, ohrady, milíře, humna)
-  a zemní práce; výpočet pouští `villageGrid` bez polí, sadů, lesa a cest (jen zdražují). Druhá
-  byla `wearRoadDue` – blízkost vzorků čar k cestám (`eachWearRun`) se počítá líně jen u vzorků,
-  na kterých záleží, a čára bez vyšlapaného vzorku mimo cestu se přeskočí (dá totéž);
-  `axisDistance` má číselné kyblíky a vzdálenost bez objektu. Mezipaměti po čarách nepomohly –
-  trasy se přepočítají skoro každý měsíc. Determinismus: klíč pokrývá všechny vstupy plochy,
-  dopočet po kouscích (`wear-village.test.ts`) beze změny. Vlkov 10 let: `roadsMonth` Ø 48 →
-  14,4 ms (mez 5 ms – **pořád mimo**: zbytek je úklid sítě, křižovatky, provozní pole a čáry
-  tras pro nové trasy), pahýly 0, konce mimo kotvu 0, cesty 28, křižovatky 13, nová id 68,
-  dopočet 178,9 s proti základu `439338f8` 156,8 s (+14 %, souběžně, load 49 → 6). Podíl cest
-  (profil 10 let obou verzí souběžně, kroky `simulateDay`): kroky cest (`refreshWalkDistances`
-  s trasami, `roadFieldsDay`, `roadsMonth`, `roadsDay`) 124,1 s proti 115,6 s v základu, tedy
-  **cesty + 8,5 s (≈ 4 % dopočtu)**: chůze a trasy + 4,9 s, `roadFieldsDay` + 2,8 s, `roadsMonth`
-  - 2,2 s (v základu není), `roadsDay` − 1,5 s; celkem v tom běhu 220,8 s obě verze (load až 57),
-    ostatní kroky − 8,3 s (`work` − 7,2 s – ves se v obou verzích vyvíjí jinak). Zbytek rozdílu
-    mimo profil je mimo cesty (koně, rod vojvody, žně) a šum zatíženého stroje.
 
 - **Trasy ve stavu vsi** (nový systém cest, Úloha 1; [paths.md – Kdy se trasy počítají a co se
   ukládá](../design/paths.md#kdy-se-trasy-počítají-a-co-se-ukládá)): `VillageState.routes`
@@ -712,9 +671,7 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   ji drží, dokud stojí `to` nebo `from`), takže se zánikem nové stavby (stržení, rozpad, zrušení)
   sousední o cestu nepřijde; `splitRoad` dá `from` kusu s koncem osy (u sousední stavby), `to`
   zůstane kusu se začátkem. Nedosažitelný vchod (za
-  vodou bez brodu) – žádná cesta a žádný další pokus. Kronika `road-formed` se nepíše. Úklid
-  pahýlů stopu rozestavěné stavby nebere (`untouchable` v `roads-stubs.ts` – trasy k staveništi
-  ještě nevedou). **Dokončení** (`finishConstructions`): `finishSiteRoad` – cesta dostane klíč
+  vodou bez brodu) – žádná cesta a žádný další pokus. Kronika `road-formed` se nepíše. **Dokončení** (`finishConstructions`): `finishSiteRoad` – cesta dostane klíč
   stavby (`builtSiteKey`: nové obydlí `dwelling:<id nového obydlí>`, jinak jako `siteKeyOf`)
   a `siteId` zmizí; přestavba na novém pozemku (`moved`) vezme klíč dřívějším cestám ke starému
   domu (`to` i `from`) – zarůstají jako cesta ke stržené stavbě. **Zrušení** (`dropSite` v
@@ -761,9 +718,8 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   uprostřed měsíce zarůstá od jeho začátku). Volá se 1. dne v měsíci (`roadsMonth`) a před
   převážením a přepočtem tras (`refreshWalkDistances`), takže dopočet po kouscích = najednou (test
   `held-village.test.ts`).
-  Provoz tras ani jízdy vozů stav nedrží; `trafficOnRoads` (provoz po cestě – součet `trips` tras
-  s buňkou do `ROAD_TRAFFIC.bandCells` od bodu osy) zůstal jen pro opuštění nenapojené vozové
-  cesty (`abandonLooseWagons`). **Opuštěný úsek** se nedrží nikdy – bledne podle druhu. Kus pod hotovou stavbou: `capUnderBuilding` z `abandonBlockedStretches` (každý měsíc
+  Provoz tras ani jízdy vozů stav nedrží (roční provoz `Road.traffic` z provozního pole tras –
+  `traffic-field.ts`, políčka `ROAD_TRAFFIC.cellM` – stav nemění). **Opuštěný úsek** se nedrží nikdy – bledne podle druhu. Kus pod hotovou stavbou: `capUnderBuilding` z `abandonBlockedStretches` (každý měsíc
   pro všechny opuštěné; kus osy s během ≥ `BLOCK_MIN_RUN_M` v neprůchodné ploše) – stav nejvýš
   `keep × ROAD_TRAFFIC.underBuildingDays` (330), zmizí do roka. **Náhled zásahu u kurzoru**
   (paths.md – Stavba přes cestu, Náhled u kurzoru; D96 – Martin 18. 11. 2026): `underBuilding`
@@ -800,103 +756,22 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   vyňalo navždy); `retrailPieces` pak vede stezku po živých zbytcích v jejím pořadí od vsi ven
   (`againstAxis`), opuštěné ze stezky vypadnou a zarostou. Stará ves se srovná sama první měsíc.
   Test `road-under-house.test.ts` (stezka pod dvorcem, vozová cesta pod polozemnicí). **Opuštěný úsek není v síti:** `roadChains`/`roadChain`,
-  `nearestOnRoads` (napojení, díry), `chainPair`, `mergeParallelRoads`, `removeBraids`,
-  `endDegrees`, `markRoadEnds`, vznik cest (`eachWearRun` – není „už cesta“), `survivedTidy`
-  ho přeskakují; jen bledne podle druhu a zmizí. Díky tomu objížďka kolem stavby přestane být
-  „souběžná se starou cestou“ a vznikne. `withRoadCondition` (`update-village.ts`, jednou, příznak
+  `nearestOnRoads` (napojení), `chainPair`, `mergeParallelRoads` ho přeskakují; jen bledne podle
+  druhu a zmizí. `withRoadCondition` (`update-village.ts`, jednou, příznak
   `VillageRoads.conditionSeeded`, nová ves ho má z `emptyRoads`): kus s provozem loni nad `keep`
   plný, jinak plný × (1 − tiché roky / roky druhu), nejvýš `years − 1` tichých let – nic nezmizí
   hned. Starý `Road.quiet` a roční zarůstání zanikly (jabloně
   cestu nedrží, péče a sklizeň jsou trasy). Web: `SceneRoad.fade` (bledé kusy – krytí od poloviny
   stavu úměrně, `fadeOf` ve `village-view-roads.ts`) → `roadBands` je dá do `strength`;
   `SceneRoad.abandoned` – `nearestRoad` ho nevybere.
-- **Převod starých vsí (Úloha 14, Martin 23. 10. 2026: jednou a idempotentně):** `withRoadsV2(state,
-landscape, obstacles)` v `paths/roads-v2.ts`, `updateVillage` ho volá po `withRoutes` (kotvy z tras).
-  Starší ves bez `roads.v2` dostane hned `tidyRoadsNow` (`roads.ts`, týž úklid jako měsíční
-  `tidyMonth` bez ohledu na `tidyKey`: souběžné cesty, copánky, díry, spojení, pahýly, cesty k
-  vchodům, křižovatky; bez tras jen `tidyRoads` bez kotev), smažou se stará pole `LegacyRoadFields`
-  (`candidates`, `endsChecked`, `parallelsChecked` – typy jen pro převody)
-  a nastaví se `v2` (nová ves ho má z `emptyRoads`). Upravené a vozové cesty zůstanou, nepoužívané
-  bledne dál (`withRoadCondition`). `cutEnds` a `cartCandidates` zůstávají – pořád je čte a píše
-  úklid a převzetí vyšlapaných cest vozy. Ves bez cest a ves s `v2` vrací týž objekt. Test
-  `roads-v2.test.ts`.
-- **Jednorázová přestavba sítě (Úloha R1, Martin 24. 10. 2026 – varianta A):** `withRoadsRebuilt(state,
-landscape, obstacles)` v `paths/roads-rebuild.ts`; `updateVillage` volá po `withRoadsV2` jeho
-  kroky `withRoadsRebuiltSteps` (port `Pause` mezi průchody a kolem přepočtu
-  vozových cest, generátor `rebuildRoadsSteps`). `roads.rebuilt` je verze přestavby
-  (`ROAD_REBUILD.version`, 26. 10. 2026 verze 2 – paths.md, Jednorázová přestavba podle nových
-  pravidel): přestaví se ves s `roads.v2`, s trasami a s nižší nebo chybějící verzí (nová ves má
-  aktuální z `emptyRoads`); po přestavbě se smaže `repaired` / `repairFailed`, takže oprava
-  (`withRoadsRepaired`, volá se hned po ní) proběhne znovu. Výjimka v přestavbě → klon vstupu
-  s `rebuilt` a `rebuildFailed` = verze (stará síť zůstane, příště se nezkouší). Čistá
-  `rebuildRoads`: `seedWear` (vyšlapanost z `trafficField(routes).cells` × `ROAD_REBUILD.seedDays`,
-  max se stávající), zahodí úseky mimo pevné (`Construction.roadIds`, úseky nehotových stezek,
-  vozové úseky na ose rozestavěných zemních prací – do `BUILDING_M` 1 m, opuštěné) a `junctions`,
-  pak průchody `rebuildRoadsPass` (`roads.ts` – `roadsMonthRun` s `tidyKey` smazaným) → v 1.
-  průchodu `patchAxes` (nepokryté kusy starých os hotových stezek přes `formRoad`; kus vozové
-  vrátí jako upravený) → `transferUpgrades` (podíl délky do `nearM` od starých
-  upravených / vyježděných / průsekových os, `shareNear`) → `restoreTrails` (`trailAxisRoads`,
-  záložně s `trodden = true` a úpravou vyšlapaných úseků na ose) → `relinkTrees` (stromy bez místa
-  k nejbližšímu úseku do `ROAD_TREES.offsetM.to + nearM`) a `relinkApples` → `lineRoads(all)` →
-  `refreshWalkDistances` (nové trasy); konec, když se `networkOf` (osy živých úseků a středy
-  křižovatek bez id) nezmění, nejvýš `ROAD_REBUILD.passes`. Nové úseky opuštěné v průchodu
-  (id ≥ původní `nextId`) se smažou – kromě obejitých kusů vozových cest. **Vozové cesty (R2):** po
-  ustálení `patchAxes` vrátí kusy starých vozových os dál než `nearM` od sítě a aspoň
-  `ROAD_REBUILD.wagonPatchM` dlouhé, pak `rebuildWagonRoads` (`village/roads/wagon-rebuild.ts`): staré
-  hotové zemní práce dostanou `RoadEarthwork.abandonedDay` (terén zůstává – `terrainEditsOf`,
-  `villageBlockedAt` je berou dál; `chainEarthwork` a `WagonPlanEarthwork.abandoned` je
-  přeskočí), řetězy `roadChains` s podílem ≥ `share` do `nearM` od starých vozových os (bez
-  vozových úseků a úseků v práci) se upraví a naplánují `planWagonRoad(wagonPlanInputOf(…))`;
-  hotový plán zapíše `buildWagonRoadNow` (`wagon-road.ts` – zemní práce bez stavby, všechny
-  `pieces` s `builtDay` = den přestavby, `buildPiece` – `addWagonRoad`, kácení, klády –, pak
-  `absorbParallelRoads` a `abandonBypassed` jako `wagonRoadsDay`). Výsledek a počet průchodů
-  v nepovinném `RebuildReport` (parametr `report` – testy a měření). Řetěz pod podílem: kusy jeho
-  osy (`chainPoints`) u staré vozové osy souvisle aspoň `wagonPatchM` (`nearStretches`) se naplánují
-  samy – `planWagonRoad` s `roads: [kus]` (syntetický upravený úsek id −1, řetěz je jen on),
-  `buildWagonRoadNow` geometricky (`absorbParallelRoads` vyřízne starou cestu pod ním), zbytky
-  napojí další ustálení. `patchAxes` napojuje konce vrácených kusů do `ROAD_JOIN.gapM` (12 m). Průchody dostanou `rebuildRoadsPass(…, RebuildHints)` → `roadsMonthRun` →
-  `tidyMonth` → `rebuildJunctionHints` (`roads.ts`): úsek u staré vozové osy (`wagon`) má pro
-  křižovatku šířku `ROAD_LAND.widthM.wagon` (`JunctionRoads.width`; práh živosti `asBuilt` odpadl
-  1. 11. 2026 – ramenem je každý neopuštěný úsek), úseky stezek jsou `JunctionRoads.loose` (uzel při rozestupu nedrží,
-     spojka se smí sloučit – stezka se znovu najde), takže křižovatky s budoucím vozovým ramenem se
-     odsunou či sloučí předem. Po `patchAxes` vozových os se síť ustálí znovu (`settle(futureWagon)`
-     – vrácený kus se napojí do uzlu u křižovatky, Vlkov J1130 5,9 m) a teprve pak se přepočítají
-     vozové. Pak znovu průchody až do ustálení. Kronika se vrátí na původní délku, `flushWear` na
-     konci.
-     Pozor: vznik cesty (`commitDraft`) nahradí `state.roads` kopií – po průchodu číst znovu ze stavu.
-     `trailAxisRoads` (`trail-axis.ts`) bere křižovatky jako jeden uzel (`junctions`, konce ramen
-     nejblíž středu) – `restoredTrailPieces` je předává. Test
-     `roads-rebuild.test.ts` (i syntetická ves s hotovou, nepoužitou a rozestavěnou vozovou cestou);
-     měření Vlkova ve scratchpadu (`diag-rebuild/metrics.mts`). Scéna: `SceneEarthwork.abandonedYears`
-     (`sceneEarthworks`) – svahy i lem opuštěné zemní práce zarostou za `SLOPE_LOOK.wildYears`
-     (`slopeLattice`), opuštěná ustoupí živé zemní práci v dosahu svahů (`SlopeContext.live`) a živá
-     na opuštěnou nenavazuje (konec se vytrácí).
-- **Jednorázová oprava sítě (Martin 25. 10. 2026 – „ty cesty pořád zlobí“, hřbitov ve Vlkově):**
-  `withRoadsRepaired` / `withRoadsRepairedSteps` (`paths/roads-repair.ts`) při načtení po přestavbě
-  (`update-village.ts` – `withPauses`, port `Pause` mezi kroky), příznak `VillageRoads.repaired`
-  (nová ves ho má z `emptyRoads`), chyba → `repairFailed` a ves beze změny (try/catch jako
-  přestavba). `repairRoadsSteps`: `abandonBlockedStretches` (kusy pod stavbami, stav do roka) →
-  `tidyRoadsNow` (díry i u hotových vozových cest, ohyb do branek, křižovatky) →
-  `joinWagonChains` (řetěz bez vozové, oba konce na vozové cestě – `endsOf.wagonAt`: konec jiné
-  vozové v témž bodě nebo rameno křižovatky s vozovým ramenem do 15 m –, podíl ≥ `share` u os
-  hotových zemních prací → upravit, `planWagonRoad`, `buildWagonRoadNow`) → přepočet tras
-  a úklid → `abandonLooseWagons` (vozová s volným koncem mimo kotvu, bez provozu po cestě a bez
-  jízd → `abandoned`; ne do `ROAD_LOOSE_WAGON.freshDays` od dostavění – `wagonBuiltDay`, poslední
-  `builtDay` živých hotových zemních prací pod úsekem, bez nich `bornDay` – a ne na hotových zemních
-  pracích s aspoň jedním napojeným koncem) → přepočet tras a úklid. Diagnostika `RepairReport`. **Díry** (`firstGap`,
-  `roads-tidy.ts`): vozová cesta se vynechá jen tam, kde její konec leží do 2 m od osy zemních
-  prací se stavbou (`BUILDING_END_M`); opuštěné úseky nejsou cílem napojení. **Ohyb do branky**
-  (`gateBend`, `roads-access.ts`): trasa ke stavbě (`accessRoutes`), žádný živý úsek nekončí do
-  `ROAD_ANCHORS.entranceM` od vchodu, nejbližší úsek do té vzdálenosti není vozový ani zamčený
-  (`GateGuard.fixed` = `fixedRoadIds`) → osa
-  `axisSlice(0, at − bendM)` + bod `ROAD_GATE.frontM` před vchodem (po čáře trasy zpět) +
-  `axisSlice(at + bendM, konec)`, jen když nová část osy po 0,5 m nikde neleží v `GateGuard.blocked`
-  (`gateGuardOf` v `tidyMonth`: `villageBlockedAt` a voda bez brodu z `trailTerrain`, obojí líně);
-  konce zůstanou, `ground` znovu, `lined` pryč. `accessDue` (se stejnou hlídkou) ho
-  hlásí, takže úklid proběhne; podruhé nic (osa do `toleranceM` od bodu). Testy
-  `road-condition.test.ts` (provoz po cestě), `road-parallel.test.ts` (vozové díry),
-  `road-gate.test.ts`, `roads-loose-wagons.test.ts`, `roads-rebuild.test.ts` (oprava,
-  `nearStretches`).
+- **Převod starých vsí (paths.md – Převod starých vsí; Martin 23. 10. 2026: jednou a idempotentně):**
+  `withRoadsV2(state)` v `paths/roads-v2.ts`, `updateVillage` ho volá po `withRoutes` – smažou se
+  stará pole `LegacyRoadFields` (`dropLegacyRoadFields`: `candidates`, `endsChecked`,
+  `parallelsChecked`) a nastaví se `v2` (nová ves ho má z `emptyRoads`). Převod `building-paths`
+  (`withBuildingPaths`) dá starší vsi bez nich i příznaky `v2`, `rebuilt` (`ROAD_REBUILD.version`)
+  a `repaired` – jednorázový úklid, přestavba a oprava sítě (do 5. 12. 2026) už neběží; jejich
+  popis je v [history/village-roads-history.md](history/village-roads-history.md). Test
+  `roads-v2.test.ts`, `site-roads-migration.test.ts`.
 
 ## Stálé trasy – cena pole a remízy
 
@@ -930,7 +805,7 @@ Návrh `docs/design/paths.md` – Stálé trasy (25. 10. 2026), Úloha A1.
     `walkLayoutKey` i vzdálenosti chůze zůstanou ze staré mapy, obsazenost je dál hned převáží
     (mřížka převážení podle dnešního klíče – `reweighedList(…, mapKey)`). 1. dne měsíce (po
     `roadsMonthSteps`) se přepočítá najednou za všechny změny. Hned: ves bez platných tras a volání
-    s `now` (`repairRoads`, `rebuildRoads` – trasy po nové síti cest hned). Den přepočtu je den
+    s `now` (dřív jednorázová oprava a přestavba sítě – trasy po nové síti cest hned). Den přepočtu je den
     kalendáře, ne kousku dopočtu (test `změna mapy v půli měsíce – dopočet po kouscích`). Scéna
     trasy jen čte (`SceneVillage.routes`), vidí tedy tutéž starou mapu jako server.
   - **Denní kontrola mapy bez skládání klíče** (31. 10. 2026): `routeMapKey` vrací rovnou otisk
@@ -996,7 +871,7 @@ Návrh `docs/design/paths.md` – Stálé trasy (25. 10. 2026), Úloha A1.
     `roadLining(road, apples)` z míst na stromy (`Road.spots`) a jabloní úseku (i čekajících
     a souší), bez dne. `lineRoads(state)` určí jen chybějící (nový či přestavěný úsek);
     vylepšení smaže olemování (`relineRoad` – `finishRoadUpgrade`, `upgradePieces` v `trail.ts`,
-    úprava před vozovou cestou ve `wagon-rebuild.ts`), další přepočet chůze ho určí znovu.
+    dřív i úprava před vozovou cestou v přestavbě sítě), další přepočet chůze ho určí znovu.
     Převod `withPlannedLining` (v `updateVillage`) jednou – značka `VillageRoads.liningPlanned`.
   - Změna otisku = stálé trasy znovu (`computeStableNetwork` – síť bez práce dne, `stableVillage`)
     - vzdálenosti chůze (`villageRouteLines`) – od 9. 11. 2026 jen s jiným otiskem vzdáleností
@@ -1012,7 +887,7 @@ Návrh `docs/design/paths.md` – Stálé trasy (25. 10. 2026), Úloha A1.
        z mřížky jen průchodnost (brány domácností, buňky cílů), která se mění jen s mapou tras –
        `reweighedList` drží mřížku a terén okna posledního převážení po krajinách (`WEIGHT_GRIDS`,
        otisk `walkLayoutKey` + vrstva překážek) a `stableRouteWeights(input, grid)` ji jen
-       použije; vyšlapanost po buňkách sčítala dál (do 5. 12. 2026) až `settleWear` (`trafficField`). Výsledek
+       použije; vyšlapanost po buňkách sčítala dál (do 5. 12. 2026) až sčet vyšlapanosti. Výsledek
        bit po bitu stejný (Vlkov 100 dní týž otisk; test „mřížka z dřívějšího dne“).
   - Váhy: pole má stálou část `BASE_TRIPS.field` bez ohledu na stadia (dřívější `fallow` a poloviční
     stáří zakládaného pole zmizely). Práci dne k cílům se stálou částí nese stálá trasa: do
@@ -1359,7 +1234,7 @@ studeným startem každý den; `cart-memo.test.ts`).
   `work` 9 %. Zkoušeno a zamítnuto: osm sousedů v `search` rozepsaných bez kontroly okraje
   (≈ −4 % roku za 70 řádků opakovaného kódu, paměť cen kroků dá víc) a pole haldy v lokálních
   proměnných (bez měřitelného zisku).
-- **Čáry tras v paměti** (30. 11. 2026, oprava determinismu; `monthRoutes` v `paths/roads.ts`):
+- **Čáry tras v paměti** (30. 11. 2026, oprava determinismu; čáry tras měsíce v `paths/roads.ts` – do 5. 12. 2026):
   čáry tras (nejsilnější napřed) a kotvy pro měsíční vznik cest se braly z paměti podle
   `routes.key` a kontroly „počet tras / součet cest za den / součet délek kroků / ploty“. Převážení
   ale přesouvá cesty mezi trasami beze změny součtu (otevřená obilná jáma: 30 cest denně z jámy
@@ -1368,10 +1243,9 @@ studeným startem každý den; `cart-memo.test.ts`).
   `market-merchants-years` (dvě vsi v téže krajině, po dnech střídavě × každá zvlášť po kouscích):
   po 127 dnech (1. den měsíce) jiný konec smazaného kusu (`lostRuns`), pak jiné trasy, cesty
   a vzdálenosti chůze dílů a obydlí (`forestWalkM` 188,9 × 190,9 m). Ves skalní stěny nečte –
-  jen změnily krajinu, a tím rozložení vsi, ve kterém se součty poprvé shodly. Teď paměť
-  ověřuje celý seznam tras (`monthRoutesCheck` – pořadí, odkud a kam, účel, cesty za den, buňky)
-  a ploty a je po krajinách (kotvy čtou vodu krajiny – `roadAnchors`). Ve hře totéž hrozilo mezi
-  webem a workerem (každý proces má svou paměť) i po restartu. Test `month-routes.test.ts`.
+  jen změnily krajinu, a tím rozložení vsi, ve kterém se součty poprvé shodly. Paměť
+  pak ověřovala celý seznam tras a ploty a byla po krajinách (kotvy čtou vodu krajiny –
+  `roadAnchors`); s měsíčním vznikem cest zmizela (5. 12. 2026).
 
 ## Zemská stezka v nabídce dvorce (výkon, 5. 12. 2026)
 
@@ -1535,155 +1409,3 @@ Rozhodnutí plánu 14 (`docs/superpowers/plans/2026-12-04-bridges-toll-caravans.
   (`SceneVillage` v prohlížeči – vozy ve workeru, náhled vozové cesty) potřebují `bridges` z pohledu
   (Úloha 16).
 - **Testy:** `paths/__tests__/bridge-network.test.ts`.
-
-## Historie – vyšlapanost, vznik cest z ní a úklid sítě (do 5. 12. 2026)
-
-Do 5. 12. 2026 vznikaly cesty z vyšlapanosti podél tras a síť se měsíčně a ročně uklízela. Od plánu
-cest ke stavbám (Úloha 4 – building-paths.md, Pravidla 1–3; bod **Měsíční kontrola cest** výš)
-to simulace nedělá: cesty vznikají se stavbami a měsíční kontrola jen sčítá stav cest, ukončí
-zarostlé kusy a srovná křižovatky. Kód níž zůstává pro jednorázovou přestavbu sítě a převod
-starších vsí (`withRoadsV2`) – zmizí s úklidem mrtvého kódu (Úloha 7). Popis je z doby, kdy
-platil (sčet vyšlapanosti v simulaci dělala funkce settleVillageWear v `paths/village.ts`, při
-přestavbě teď `settleRebuildWear` v `paths/roads.ts`).
-
-- **Vznik cest z vyšlapanosti** (nový systém cest, Úloha 5; [paths.md – Vyšlapanost a vznik
-  cesty](../design/paths.md#vyšlapanost-a-vznik-cesty), Síť – kotvy, Stavba přes cestu; Martin, #6):
-  `roadsMonth` (`paths/roads.ts`) volá simulace **1. dne v měsíci na začátku dne** (před
-  `roadFieldsDay` a přepočtem tras) – sečte návštěvy a stav cest (`settleVillageRoads`) a vyšlapanost (sčet vyšlapanosti (`settleWear`)), z čar uložených tras
-  (`routeLine`, nejsilnější trasa napřed, stálé pořadí; čáry a kotvy drží `monthRoutes` v paměti
-  po krajinách podle `routes.key` a vezme je z ní jen pro tentýž seznam tras a ploty –
-  `monthRoutesCheck`: pořadí, odkud a kam, účel, cesty za den a buňky každé trasy, viz Čáry tras
-  v paměti níž) založí cesty a po vzniku uklidí síť – **nad kopií stavu** (`formRoadsKept`:
-  `formWearRuns` + `tidyRoads` nad kopií cest, `roadIds` staveb a kusů zemských stezek). Stav se
-  změní, jen když každá nová cesta úklid přežije (`survivedTidy` – po jejích bodech mimo dřívější
-  cesty vede po úklidu cesta aspoň `ON_ROAD_M`); kus, jehož cestu úklid smazal (objížďka souběžná se
-  starší cestou), se v dalším kole (nejvýš `FORM_ROUNDS`) vynechá – smazaná cesta nerozdělí cizí
-  cesty, nezmění jejich id, místa na stromy, stavby ani `nextId` (recenze Ú5, I1). **Smazané kusy**
-  (oprava 31. 10. 2026 – paths.md): klíč kusu je poloha konců na 1 m (`wearRunKey`), smazané kusy
-  jdou do `VillageRoads.lostRuns` (seřazeně, `rememberLostRuns`) a `formRoadsKept` je vynechá od
-  prvního kola; `wearRoadDue` taky – s pamětí projde všechny kusy a zapíše, které jsou dál
-  vyšlapané, ostatní ves zapomene (test `road-form-wear.test.ts`). Levná kontrola
-  `wearRoadDue` napřed: bez kusu, ze kterého by cesta vznikla, se kontext míst na stromy ani kopie
-  nestaví a úklid neběží. Konce tras pro úklid jsou kotvy (`anchorTermini` – dosah kotvy a kraj
-  mapy jako `nearAnchor`, nebo do 6 m). `formRoad` napřed spočítá osu bez rozdělení
-  (`plannedAxis`, `joinTarget`) – krátká cesta nic nerozdělí.
-  Mez vzniku `WEAR.roadAt` dosáhne políčko jen s provozem tras aspoň `WEAR.formFrom` (2 cesty za
-  den; `settleWear` ořízne vyšlapanost pod mezí, kde už nad ní nebylo – práce se nepočítá; Martin 17. 11. 2026). Kronika `road-formed` jen pro cesty,
-  jejichž id úklid nepohltil; po úklidu a křižovatkách měsíce dostane konce cesty hráče a roky
-  chůze (`noteFormedRoads`, `roadFormedNote` v `paths/road-chronicle.ts` – web-ui.md, Panel
-  Kronika; křižovatka na konci stáří neurčí, rozhodnou trasy po cestě – `routeWalkedSince`,
-  `ROAD_WALKED.share`, `RoadEndsNetwork.cellM`; trasy s `trips` 0 se přeskočí; roky nejvýš
-  `treadDays` z posledního provozu úseku `Road.traffic` – `paths/wear.ts`, D93; cesta z vyšlapanosti – id z `roadsMonthRunSteps` do `noteFormedRoads(…, trodden)` – nejvýš jako při `WEAR.formFrom`, i s mediánem provozu pod ním). **Plocha staveb
-  (D93)**: `roadsMonthRunSteps` předá `wearRoadDue` i `formRoadsKept` → `formWearRuns` plochu
-  `villageBlockedAt` (líně – `lazyBuildingArea`, táž jako u `abandonBlockedStretches`); kus,
-  jehož osa (`wearAxis` – `plannedAxis` s `building`) vede ≥ `BLOCK_MIN_RUN_M` plochou staveb,
-  nevznikne ani se nehlásí. `joinTarget(roads, from, reach, building)`: přichycení do konce či
-  křižovatky (`snapTarget` – `END_SNAP_M`, `junctionSnap`), které by vedlo plochou ≥ mez, se
-  nahradí nejbližším bodem osy (`hit` – rozdělení), vede-li odtud plochou méně a leží-li aspoň
-  `JOIN_AROUND_MIN_M` (`roads-geometry.ts`) od přichycení; bez `building` (cesty k vchodům, `roads-trails.ts`,
-  `roads-rebuild.ts`) beze změny. Testy `road-gate.test.ts` (D93), `road-form-wear.test.ts`
-  (`roadsMonth` ve dvou měsících), `road-chronicle.test.ts`. `formWearRuns` (`formRoadsFromWear` je obálka pro testy): body čáry po
-  `SAMPLE_M`, vyšlapanost `wearAt`; kus od `WEAR.roadAt` dál než `ON_ROAD_M` od pevné cesty se
-  prodlouží po čáře oběma směry, dokud je aspoň `WEAR.extendFrom`; vznikne jen, když je každý konec
-  u kotvy (`nearAnchor`) nebo u pevné cesty (připojí se do `ATTACH_M` – `joinPoint`, rozcestí
-  `splitRoad`), jinak počká na další měsíc; kratší než `MIN_ROAD_M` nic (`formRoad`). Provoz nové
-  cesty z provozního pole tras (`fieldTraffic` – medián `trafficAt`). Kotvy `paths/road-anchors.ts`:
-  `roadAnchors(routes, landscape)` – začátek trasy (brána domu) vchod, konec podle cíle
-  (`anchorKindOf`: `edge:*` kraj mapy, voda, dřevo, pastva, pole, sad, louka… cíl, stavby se vchodem
-  – `d`, `cemetery`, `pen`, `threshing-floor`, `idol`, `shrine`… – vchod), dosah `ROAD_ANCHORS`
-  (vchod 3 m, cíl 7,5 m; kraj mapy = pás `EDGE_MARGIN_M` + `TRAIL.edgeBandM` + 7,5 m od okraje, `nearAnchor`, směr `edgeDirectionAt`; `RoadAnchor.place` – klíč trasy pro konce cesty v panelu; u vody `water` (potok) nebo `water:river` (řeka – `waterKindAt`, D44), `paths/road-ends.ts` – [web-ui.md – Konce cesty](web-ui.md#konce-cesty-v-panelu-cesty)). Roční kandidáti (`MATCH_M` u pěších)
-  zrušeni. **Stavba přes cestu:** objížďka dál než 5 m od staré osy se po vyšlapání stane cestou
-  napojenou rozcestími na zbytky staré cesty (test `road-form-wear.test.ts`); kus pod stavbou zatím
-  zůstává a úklid ho bere jako starší (silnější) – objížďku souběžnou s ním (Vlkov – polozemnice)
-  by pohltil, takže se nezaloží (`formRoadsKept`), dokud ho Úloha 7 nevyřadí ze sítě. `road-report.ts` vypisuje i `vzniklo` (kronika) a nová id úseků. Testy
-  `road-form-wear.test.ts`, `roads.test.ts` (1. 11. nezakládá, dopočet po kouscích).
-
-- **Úklid sítě – pahýly a cesty k vchodům** (nový systém cest, Úloha 8; [paths.md – Síť – kotvy,
-  pahýly a úklid](../design/paths.md#síť--kotvy-pahýly-a-úklid-pravidlo-11) a
-  [Vchody](../design/paths.md#vchody); Martin 22. 10. 2026, pravidla 10 a 11): `roadsMonth` po
-  zániku kusů a vzniku z vyšlapanosti pustí `tidyMonth` – jen když se od posledního úklidu změnily
-  osy úseků (`VillageRoads.tidyKey`, otisk FNV-1a `networkKey`), nebo nové kotvy a trasy dají práci
-  (`tidyDue` – okruh, díra, pahýl, copánek přes křižovatku `hasRingBraid`; `accessDue` – vchod bez cesty, počítá tutéž cestu jako `accessRoads` přes `accessPlan`, takže vchod bez možné cesty úklid nespouští); jinak nic, ani kontext míst na
-  stromy (čítač `TIDY_RUNS` pro testy). Ploty pro osy tras (`fencesOf`), stavby pro copánek
-  (`ringBuildingsOf`), vchody (`entrancesOf`) a stavby s ploty pro ohyb ramene (`footprintOf`) bere
-  měsíční kontrola i `tidyRoadsNow` z jedné vsi pro pěšiny (`monthLayoutOf` – `pathVillageOf` líně
-  a jednou, dřív až čtyřikrát za měsíc); zánik, vznik a úklid cest stavby, pozemky ani ploty
-  nemění, takže je jedno, kdo ji spočte první (jen zrychlení, výsledek týž). Pořadí: `tidyRoads` s kotvami a čarami tras (`StubNetwork`):
-  okruh přes jeden uzel se rozdělí v nejvzdálenějším bodě (`splitLoops`, `roads-stubs.ts`) →
-  souběžné → díry (`joinRoadGaps` už nespojí konec zpět do uzlu, ze kterého úsek vychází – vznikal
-  okruh tam a zpět) → copánky (mezi týmiž uzly, pak **přes křižovatku** – `ringBraid`: slabší úsek
-  A–B, druhá větev přes 1–2 uzly jen ze silnějších úseků, `staysNear` 25 m, okruh do 150 m a uvnitř
-  žádná stavba ani pozemek (`maxInside` 0, Martin 26. 10.) – `ringBuildingPoints` z `pathVillageOf` (`RingBuilding` = body jedné stavby,
-  u pozemků středy a rohy čtverců; uvnitř je, když je uvnitř kterýkoli), líně přes `ringBuildingsOf`
-  v `roads.ts`, `insideRing` sudý počet průsečíků; úsek, který je jediným přístupem k vchodu
-  (`soleAccess`, vchody z `entrancesOf` → `SpotContext.entrances`, do `ROAD_ANCHORS.entranceM`),
-  se nezruší; `ROAD_BRAID_RING`, paths.md – Copánek přes
-  křižovatku; starší ves bez převodu – `tidyDue` ho najde i v síti beze změny) → spojení → **pahýly** (`trimStubs`: konec vyšlapaného úseku mimo kotvu a mimo jinou cestu zmizí bez ohledu na délku
-  – nejbližší úklid, ne až zarůstání; upravená cesta zmizí jen kratší než `MIN_ROAD_M` a jinak zarůstá
-  podle `ROAD_DECAY`, vozová, rozestavěná a zemská stezka se nemění) → **cesty k vchodům** (`accessRoads`, `roads-access.ts`: stavba s trasou s provozem
-  stavby – `StoredRoute.visit` – do vchodu, hotová – rozestavěný hřbitov ne; když u vchodu do 3 m
-  nekončí ani nevede živá cesta, vznikne vyšlapaná cesta po nejvytíženější trase od vchodu k první
-  pevné cestě do `ATTACH_M` – rozcestí –, nejméně `ROAD_ACCESS.minM`; osa včetně napojení (`joinTarget`)
-  nesmí vést ≥ `BLOCK_MIN_RUN_M` plochou staveb (`GateGuard.building`, D89 – jinak by ji
-  `abandonBlockedStretches` příští měsíc opustil a vznikla by znovu); kronika `road-formed`;
-  drží ji vchod hotové stavby – `heldRoadIds`). `formRoad` má volitelnou nejkratší
-  osu. `road-report.ts` počítá jen živé úseky (opuštěné zvlášť) a vypisuje i konce mimo kotvu,
-  souběžné páry a vchody bez cesty; hlavní metrika je „konce mimo kotvu“ (s polohou), „pahýly < 30 m“ je jen vedlejší (paths.md). Testy
-  `road-stubs.test.ts` (pahýl 10 m, pahýl 50 m zmizí a upravený zůstane, kraj mapy jako kotva, malý okruh, vozová pohltí souběžnou, fixtura Vlkova,
-  hřbitov – cesta do branky, 12 měsíců bez změny tras bez úklidu a bez nových id); testy úklidu
-  a vzniku v simulaci (objížďka – road-detour.test.ts, cesta do branky hřbitova) zmizely 5. 12. 2026.
-
-- **Vyšlapanost** (nový systém cest, Úloha 3a – jádro, Úloha 3b – zapojení;
-  [paths.md – Vyšlapanost a vznik cesty](../design/paths.md#vyšlapanost-a-vznik-cesty)):
-  `VillageRoads.wear?` (`RoadWear { day, cells, labor, cellM? }`) – setiny cesty na políčko 3,75 m
-  světa = buňka mřížky pěšin (`WEAR.cellM`, Stálé trasy – pravidlo 4),
-  čísla `WEAR` v `rules-roads.ts` (práh cesty `roadAt` 100 000, strop `max` 150 000, tráva ubere
-  `regrowPerDay` 100 denně). `paths/wear.ts`: klíč políčka `wearKey(i, j)` / `wearCellAt(x, z)` (nejbližší
-  buňka – políčko i je buňka tras i),
-  kódování `encodeWear` / `decodeWear` (seřazené klíče, rozdíl klíče a hodnota jako varint v base64
-  – 5 bitů na znak, nuly se neukládají), `wearCellsOf(route, cellM, band?)` – buňky trasy bez
-  sousedů (s `band` i ± 1), každé jednou; jízdy vozů (`addCartWear`) také jen buňky jízdy. **Provozní pole** `trafficField(routes, cellM)` se spočítá jednou pro `routes.key` (pár
-  posledních sad v paměti, kontrola počtu tras a součtu cest) – `cells`: cesty za den, které se
-  sčítají (trasy mimo práci celé, trasy `work` jen stálá část `StoredRoute.base`; `base` zapisuje
-  `network-targets.ts` přes `TripGroup.baseWeights` u pole, sadu, ohrady a staveniště a
-  `storedRoutes` ji ukládá), `targets`: pro cíl práce (`StoredRoute.to`) políčka tras k němu a kolik
-  cest jimi vede, `walk`: celé `trips` všech tras v pásu ± 1 buňky (každá trasa jednou – osa cesty je
-  vyhlazená čára trasy); `trafficAt(field, x, z)` čte `walk` (provoz nové cesty a roční
-  `road.traffic`). Čáry tras čtou vyšlapanost přes `wearNear` (buňka bodu a sousední – vyhlazený
-  bod leží až o buňku vedle trasy): `wearStrengthAt` i vznik cesty (`eachWearRun`). `wearKey` mimo ± 32 768 políček vyhodí `RangeError`. `settleWear(wear, field, fromDay, toDay)` projde jen
-  sjednocení políček pole, práce a vyšlapanosti: `w = clamp(min(w + práce, max) + (provoz − 100) × dny, 0, max)`, práce intervalu `wear.labor` (klíč `wearLaborKey` = cíl trasy) se rozdělí po políčkách
-  tras k cíli podle jejich cest za den (celé setiny, dolů); vynuluje `labor`, posune `day`, vrátí
-  počet prošlých políček. **Pracovní políčka** drží dopočet v paměti (`WeakMap` podle objektu
-  `RoadWear`, `wearMap(wear)` – i ještě nezapsaná); `settleWear` nekóduje, do `wear.cells` je zapíše
-  `flushWear` na konci `advanceVillageSteps` (klon stavu začne dekódováním kódu). Syntetické
-  měření ≈ 1,3 ms na interval při 4,5 tisících políček. Celá čísla, dopočet po kouscích
-  = najednou (provoz v intervalu stálý).
-  Ve výběru trasy: `PathNetworkInput.wear` (dekódovaná vyšlapanost) – `wearStrengths` dá buňkám
-  okna sílu vyšlapanost / `roadAt` (od `visibleFrom`), `computePathNetwork` ji drží jako spodní mez
-  síly jako u pevných cest, takže se trasy slévají po vyšlapaných pěšinách. Kdo ji předá (Úloha 3b),
-  musí ji zahrnout do klíče sítě. Testy `wear.test.ts`, slévání ve `paths-network.test.ts`.
-  `wearStrengths` prochází jen nenulová políčka (buňky okna, jejichž bod do políčka padne – týž
-  `wearIndex` jako průchod oknem, test proti němu).
-
-  **Zapojení (Úloha 3b):** `roadsDay` založí nové vsi `roads.wear` od dneška a denně přičte práci
-  `addWearLabor` (člověkodny po `wearLaborKey`, bez celé vsi a vozu pro vodu – stálou část nese pole,
-  nic dvakrát). Interval sečte sčet vyšlapanosti (`settleWear`) (`paths/village.ts`, provozní pole uložených tras)
-  **1. dne v měsíci** (`simulateDay` před přepočtem chůze) a v `refreshWalkDistances` **před novými
-  trasami** – dny určuje stav, ne kousky dopočtu (test po kouscích s prací ve `wear-village.test.ts`).
-  Síť vsi (`villagePathNetwork`) dostává `wearMap` jako `PathNetworkInput.wear` a kód vyšlapanosti
-  je v klíči její mezipaměti (`wearRevisionKey` – bez nového kódování: zapsaná políčka jsou sama kód `wear.cells`, nezapsaná uprostřed dopočtu číslo změny `rev`; M1 recenze 3b). Chůze (`refreshWalkDistances`,
-  `walkDistancesTo`) bere čáry z **`routePaths(routes, wear, cellM)`** (`paths/route-paths.ts`):
-  provoz uložených tras po hranách buněk → `extractLines` (začátky tras jsou kotvy), síla v bodě
-  `wearStrengthAt` = vyšlapanost / `roadAt` (od `visibleFrom`), stáří 0 – tentýž zdroj vezme scéna
-  (Úloha 4a); `pathCellM(landscape)` je strana buňky tras. Stará ves: `withWearSeed`
-  (`updateVillage` před dopočtem) – chybí-li `wear`, podél loňských `LegacyRoadFields.candidates` (osa vzorkovaná po
-  čtvrtině políčka, ± 1 políčko – osa je přibližná) `WEAR.seed` 50 000, den `lastDay + 1`; ves bez cest
-  nechá být, druhé načtení vrátí týž stav. `withWearCells` (`updateVillage`, po `withWearSeed`) –
-  vyšlapanost bez `cellM` (políčka 7,5 m) rozdělí: políčko (i, j) do buněk 2i…2i + 1 × 2j…2j + 1
-  s toutéž hodnotou, značka `cellM = 3,75`; jednou a idempotentně (Vlkov 825 políček 4,4 kB →
-  3 300 buněk 16,4 kB; se stálými trasami po 1 500 dnech 350 buněk 2,2 kB). `road-report.ts` vypisuje políčka a kB vyšlapanosti
-  a čas `settleWear` a `encodeWear` zvlášť (`WEAR_TIMING` – hodiny dává jen měření). Vlkov
-  (24. 10. 2026, stroj zatížený jinými agenty): dopočet 1 roku 23,7 s (základ
-  feat/landscape týž okamžik 23,5 s), 40 let 246,4 s (základ 253,5 s) – mez + 1 s drží; `settleWear`
-  za 40 let 373 intervalů celkem 36 ms, `encodeWear` jednou; vyšlapanost po roce 698 políček
-  (4,6 kB), po 40 letech 326 políček (1,7 kB).

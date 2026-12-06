@@ -29,6 +29,7 @@ import type {
   SquareGrid,
   StoredRoute,
   TileCell,
+  LegacyRoadFields,
   VillageRoads,
   VillageRoutes,
   VillageState,
@@ -101,7 +102,7 @@ import { type Grid, villageGrid } from './network-grid';
 import { villageBuildings } from './network-search';
 import { storedRoutes } from './routes';
 import { roadTreeSpeed } from './walk-speed';
-import { accrueVisits } from './wear';
+import { accrueVisits } from './visits';
 
 // Pěšiny ze stavu vsi (paths.md – Pěšiny a práce): server skládá ves pro pěšiny stejně jako
 // scéna (village-view.ts – SceneVillage), spočítá stejnou síť a z ní vzdálenosti chůze dílů
@@ -559,7 +560,7 @@ function villageHeldRoads(
 export function settleVillageRoads(state: VillageState, day: number, landscape: Landscape): void {
   const roads = state.roads;
   if (!roads) return;
-  const from = roads.settledDay ?? roads.wear?.day ?? day;
+  const from = roads.settledDay ?? (roads as VillageRoads & LegacyRoadFields).wear?.day ?? day;
   if (from >= day) {
     roads.settledDay = from;
     return;

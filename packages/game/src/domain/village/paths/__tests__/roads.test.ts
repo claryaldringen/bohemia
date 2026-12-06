@@ -7,7 +7,6 @@ import { computePathNetwork, pastureHerds, type PathVillage } from '../network';
 import { addRoadLabor, plantingBlocker, roadTreeSpots, roadsMonth, updateRoads } from '../roads';
 import { emptyRoads } from '../roads-form';
 import { encodeRoute } from '../routes';
-import { encodeWear, wearCellAt, wearKey } from '../wear';
 import { pastureLivestock, pathVillageOf } from '../village';
 import {
   checkDwellingPlacement,
@@ -171,7 +170,7 @@ describe('místa na stromy u cesty', () => {
 
 describe('pevné cesty – roční kontrola (updateRoads)', () => {
   it('roční kontrola 1. 11. cesty pěších nezakládá – vznikají měsíčně z vyšlapanosti', () => {
-    // dřív: úsek nad prahem dva roky po sobě (kandidáti); teď `roadsMonth` (road-form-wear.test)
+    // dřív: úsek nad prahem dva roky po sobě (kandidáti), pak vyšlapanost – do 5. 12. 2026
     const s = village();
     expect(updateRoads(s, Y1, LANDSCAPE, null)).toEqual([]);
     expect(updateRoads(s, NOV1(601), LANDSCAPE, null)).toEqual([]);
@@ -414,15 +413,11 @@ function waterRoute(trips: number): StoredRoute {
 describe('měsíční kontrola cest (building-paths.md – Pravidlo 2)', () => {
   it('měsíční kontrola nezaloží cestu z chůze', () => {
     // dřív: 10 cest denně k vodě → cesta k břehu za ≈ 4 měsíce (paths.md – Vyšlapanost a vznik
-    // cesty); s vyšlapaností nad prahem by vznikla hned první měsíc
+    // cesty; vyšlapanost do 5. 12. 2026)
     const start = dayIndexOf({ year: 601, month: 4, day: 1 });
     const s = village(start - 1);
     s.roads = emptyRoads(start);
-    const hot = new Map<number, number>();
-    for (let z = 3; z <= 72; z++) hot.set(wearCellAt(3.75, z), 120_000);
-    s.roads.wear = { day: start, cells: encodeWear(hot), labor: [] };
     s.routes = { day: start, key: 'test-water-10', list: [waterRoute(1000)] };
-    const wear = json(s.roads.wear);
     for (let m = 1; m <= 24; m++) {
       const month = 3 + m;
       const day = dayIndexOf({
@@ -434,7 +429,6 @@ describe('měsíční kontrola cest (building-paths.md – Pravidlo 2)', () => {
     }
     expect(s.roads.roads).toEqual([]);
     expect(s.chronicle.filter((e) => e.kind === 'road-formed')).toEqual([]);
-    expect(s.roads.wear).toEqual(wear);
   });
 });
 
@@ -482,16 +476,12 @@ describe('pevné cesty v simulaci', () => {
       diesDay: Y1 + 300 * 365,
     });
     start.roads!.labor = { from: Y1, days: 365, shares: [] };
-    // vyšlapáno mezi vsí a vodou – dřív 1. 11. (i 1. den v měsíci) vznikly cesty z vyšlapanosti;
-    // teď cesty z chůze nevznikají a vyšlapanost se nemění (building-paths.md – Pravidlo 2)
-    const hot = new Map<number, number>();
-    for (let i = -4; i <= 3; i++) for (let j = -4; j <= 10; j++) hot.set(wearKey(i, j), 120_000);
-    start.roads!.wear = { day: start.lastDay + 1, cells: encodeWear(hot), labor: [] };
+    // dřív 1. 11. (i 1. den v měsíci) vznikaly cesty z vyšlapanosti (do 5. 12. 2026); teď cesty
+    // z chůze nevznikají (building-paths.md – Pravidlo 2)
     const end = NOV1(601) + 9;
     const whole = advanceVillage(start, end, LAYER, LANDSCAPE);
     // cesty ke stavbám kroniku nepíšou – `road-formed` je jen cesta z vyšlapanosti
     expect(whole.chronicle.filter((e) => e.kind === 'road-formed')).toEqual([]);
-    expect(whole.roads!.wear).toEqual(start.roads!.wear);
     expect(whole.roads!.trees.some((t) => t.id === ROAD_TREE_ID_BASE + 3)).toBe(false);
     expect(whole.roads!.trees.some((t) => t.id === ROAD_TREE_ID_BASE + 4)).toBe(true);
     const steps = [1, 3, 5, 2, 7];

@@ -9,13 +9,11 @@ import {
   type Road,
   type RoadConditionPiece,
   type RoadPoint,
-  type StoredRoute,
   type Trail,
   type VillageRoads,
   type VillageState,
 } from '../types';
 import { axisSlice, lengthsAlong } from './roads-geometry';
-import { routeCells } from './routes';
 
 /** Kolik dní má rok ve stavu cest (jako herní rok). */
 const DAYS_PER_YEAR = 365.25;
@@ -73,98 +71,6 @@ export function conditionOf(
     }
   }
   return c;
-}
-
-/**
- * Provoz po cestě v bodě osy (setiny cest za den): součet cest za den tras, které šly po cestě –
- * mají buňku do `ROAD_TRAFFIC.bandM` od bodu (paths.md – Zarůstání, Provoz po cestě).
- */
-export type RoadTraffic = (x: number, z: number) => number;
-
-/** Bez provozu. */
-export const NO_ROAD_TRAFFIC: RoadTraffic = () => 0;
-
-/** Klíč buňky mřížky chodců (celá čísla buněk světa – `routeCells`). */
-function cellKey(i: number, j: number): number {
-  return (i + 32768) * 65536 + (j + 32768);
-}
-
-/** Index tras po buňkách posledních sad tras (podle pole tras – dopočet je střídá jen málo). */
-const ROAD_TRAFFIC_CACHE = new WeakMap<
-  readonly StoredRoute[],
-  { cellM: number; at: RoadTraffic }
->();
-
-/**
- * Provoz po cestě ze sady tras (paths.md – Zarůstání, Martin 25. 10. 2026: „proč by lidé chodili
- * kousek vedle, když tam je cesta?“): trasa nese provoz bodu osy jen, když jí vede – prošla pásem
- * úseku v mřížce chodců: některá její buňka (`routeCells`) je do `ROAD_TRAFFIC.bandCells` buňky od
- * bodu (jako `roadBandCells`); každá trasa jednou.
- * Žádné sousední políčko provozního pole (to je pro vznik cest – vyšlapanost). Nic nemění.
- */
-export function trafficOnRoads(
-  routes: readonly StoredRoute[],
-  cellM: number,
-  /** Práce intervalu po cílech tras (setiny cest za den – `laborTripsPerDay`). */
-  labor?: ReadonlyMap<string, number>,
-): RoadTraffic {
-  const cached = labor ? undefined : ROAD_TRAFFIC_CACHE.get(routes);
-  if (cached && cached.cellM === cellM) return cached.at;
-  const trips = labor ? tripsWithLabor(routes, labor) : routes.map((r) => r.trips);
-  const cells = new Map<number, number[]>();
-  routes.forEach((route, k) => {
-    if (trips[k]! <= 0) return;
-    for (const [i, j] of routeCells(route)) {
-      const key = cellKey(i, j);
-      const list = cells.get(key);
-      if (!list) cells.set(key, [k]);
-      else if (list[list.length - 1] !== k) list.push(k);
-    }
-  });
-  const band = ROAD_TRAFFIC.bandCells;
-  const at: RoadTraffic = (x, z) => {
-    // pás jako `roadBandCells`: buňky do `bandCells` buňky od bodu osy
-    const fi = x / cellM;
-    const fj = z / cellM;
-    const seen = new Set<number>();
-    let sum = 0;
-    for (let i = Math.ceil(fi - band); i <= Math.floor(fi + band); i++) {
-      for (let j = Math.ceil(fj - band); j <= Math.floor(fj + band); j++) {
-        const list = cells.get(cellKey(i, j));
-        if (!list || (i - fi) * (i - fi) + (j - fj) * (j - fj) > band * band) continue;
-        for (const k of list) {
-          if (seen.has(k)) continue;
-          seen.add(k);
-          sum += trips[k]!;
-        }
-      }
-    }
-    return sum;
-  };
-  if (!labor) ROAD_TRAFFIC_CACHE.set(routes, { cellM, at });
-  return at;
-}
-
-/**
- * Cesty za den tras s prací intervalu (paths.md – Stálé trasy, pravidlo 5): trasa za prací nese
- * stálou část a podíl odvedené práce svého cíle podle svých cest – jako vyšlapanost (`wear.labor`),
- * ne snímek práce dne přepočtu tras.
- */
-function tripsWithLabor(
-  routes: readonly StoredRoute[],
-  labor: ReadonlyMap<string, number>,
-): number[] {
-  const totals = new Map<string, number>();
-  for (const r of routes) {
-    if (r.purpose === 'work') totals.set(r.to, (totals.get(r.to) ?? 0) + r.trips);
-  }
-  return routes.map((r) => {
-    if (r.purpose !== 'work') return r.trips;
-    const base = Math.min(r.trips, r.base ?? 0);
-    const total = totals.get(r.to) ?? 0;
-    const work = labor.get(r.to) ?? 0;
-    return base + (total > 0 ? Math.floor((work * r.trips) / total) : 0);
-  });
 }
 
 /** Bod u vchodu – do `ROAD_ANCHORS.entranceM` od něj (paths.md – Vchody). */

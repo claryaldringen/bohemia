@@ -24,7 +24,6 @@ import {
   sacredSitesOf,
   squareCenter,
   surfaceAt,
-  walkGroundOf,
   type DwellingType,
   type SacredBuildingKind,
   type Landscape,
@@ -100,7 +99,6 @@ import {
   DEMO_ROAD_STAGES,
   demoApplesStage,
   demoRoad,
-  demoRoadGap,
   demoRoadPlough,
   demoRoadStage,
   withRoadCuts,
@@ -296,7 +294,6 @@ export function DevVillagePreview({
   const [roadStage, setRoadStage] = useState(0);
   const [appleStage, setAppleStage] = useState(0);
   // díra mezi úseky ukázky – zacelená jádrem jako v roční kontrole, nebo jak byla (dev-road.ts)
-  const [gapClosed, setGapClosed] = useState(true);
   // orba přes pole ukázky cesty – brázdy končí na cestě (oxen.md, dev-road.ts – demoRoadPlough)
   const [roadPlough, setRoadPlough] = useState(false);
   // ukázka zarůstání přílohu a lesa vsi (fields.md – Zarůstání, dev-overgrowth.ts)
@@ -350,10 +347,7 @@ export function DevVillagePreview({
       ...(overgrowth && overgrowth.woods.length > 0 ? { woods: overgrowth.woods } : {}),
       ...(road
         ? {
-            roads: demoRoadStage(
-              demoRoadGap(road.roads ?? [], gapClosed, walkGroundOf(decoded).terrain),
-              roadStage,
-            ),
+            roads: demoRoadStage(road.roads ?? [], roadStage),
             roadTrees: road.roadTrees ?? [],
             roadApples: demoApplesStage(road.roadApples ?? [], appleStage),
           }
@@ -522,7 +516,6 @@ export function DevVillagePreview({
     junctionDemo,
     roadStage,
     appleStage,
-    gapClosed,
     simulated,
     overgrowth,
     clearing,
@@ -2359,16 +2352,6 @@ export function DevVillagePreview({
                   data-testid="dev-road-apples"
                 >
                   Jabloně: {DEMO_APPLE_STAGES[appleStage]!.label}
-                </button>
-              )}
-              {road && (
-                <button
-                  className={buttonClass}
-                  onClick={() => setGapClosed((on) => !on)}
-                  title="Díra 5 m mezi úseky za odbočkou – zacelená jádrem (roční kontrola), nebo jak byla"
-                  data-testid="dev-road-gap"
-                >
-                  Díra: {gapClosed ? 'zacelená' : 'otevřená'}
                 </button>
               )}
               <button

@@ -43,64 +43,21 @@ export const ROAD_DECAY = {
   improved: { keep: 50, years: 15 },
   wagon: { keep: 25, years: 30 },
 } as const;
-// paths.md – Zarůstání, Provoz po cestě (Martin 25. 10. 2026: „proč by lidé chodili kousek vedle,
-// když tam je cesta?“; čísla návrh Clauda): provoz kusu cesty nesou jen trasy, které šly po ní –
-// prošly pásem úseku v mřížce chodců: buňkou do `bandCells` buňky od bodu osy (jako pás cesty
-// pro vozy – `roadBandCells`; jen zaokrouhlení mřížky, při buňce 3,75 m ≈ 2,8 m – mřížka chodců
-// vede cestu nejbližší řadou buněk); opuštěný úsek provoz nedostane nikdy, kus pod hotovou stavbou
-// má stav nejvýš na `underBuildingDays` dní – s měsíční kontrolou zmizí do roka
-export const ROAD_TRAFFIC = { bandCells: 0.75, underBuildingDays: 330 } as const;
-// paths.md – Síť – kotvy, pahýly a úklid (Martin 25. 10. 2026: „Žádná cesta nemůže existovat jen
-// tak sama v prostoru, vždycky musí spojovat dvě místa – kombinaci budov a křižovatek.“; číslo
-// návrh Clauda): volný konec úseku (i vozového – kromě rozestavěné vozové cesty) do `joinGapM` od
-// jiného úseku se v úklidu napojí; stejně daleko se napojí vrácený kus staré osy v přestavbě
-export const ROAD_JOIN = { gapM: 12 } as const;
-// paths.md – Copánek přes křižovatku (Martin 26. 10. 2026: „Udělej zrychlení a opravy cest“ – audit
-// Vlkova 25. 10. 2026, návrh 3; čísla návrh Clauda): slabší úsek, který vede souběžně (do 25 m jako
-// copánek) s jinou cestou mezi týmiž uzly přes 1 až `maxNodes` mezilehlé uzly, zmizí, když je okruh
-// obou větví nejvýš `maxM` m dlouhý a uvnitř leží nejvýš `maxInside` staveb a pozemků; Martin
-// 26. 10. 2026: „Ať kruhy kolem domů zůstanou“ – `maxInside` 0, okruh kolem stavby zůstane
-export const ROAD_BRAID_RING = { maxNodes: 2, maxM: 150, maxInside: 0 } as const;
+// paths.md – Zarůstání, Provoz po cestě (čísla návrh Clauda): roční provoz kusu cesty
+// (`Road.traffic`) se čte z provozního pole tras – políčka `cellM` (3,75 m = buňka mřížky pěšin),
+// trasa nese provoz políčkům v pásu ± 1 kolem buněk, kudy vede (`trafficField`); kus pod hotovou
+// stavbou má stav nejvýš na `underBuildingDays` dní – s měsíční kontrolou zmizí do roka
+export const ROAD_TRAFFIC = { cellM: 3.75, underBuildingDays: 330 } as const;
 // paths.md – Zdvojená vozová cesta (Martin 26. 10. 2026: „určitě“ – audit Vlkova, okruh vozových cest
 // 936 + 1041 + 1054 kolem ohrady; čísla návrh Clauda): dvě hotové vozové cesty souběžné jako pěší
 // (do 12 m, směr do ≈ 37°) na aspoň 25 m – slabší se v souběžném kusu vyřízne jako souběžná pěší;
 // konec, který by tím zmizel, musí ležet do `endM` od osy silnější vozové cesty (spojení zůstane)
 export const WAGON_MERGE = { endM: 4 } as const;
-// paths.md – Jednorázová oprava sítě (číslo návrh Clauda): nenapojená vozová cesta bez provozu se
-// v opravě opustí, ale ne do `freshDays` od dostavění zemních prací (bez nich od vzniku úseku) – po
-// nové cestě zatím nikdo nejel; vozová cesta na hotových zemních pracích napojená aspoň jedním
-// koncem na síť se pro nulový provoz neopouští nikdy (zarůstá pomalu podle druhu – `ROAD_DECAY`)
-export const ROAD_LOOSE_WAGON = { freshDays: 365 } as const;
-// paths.md – Vchody, Cesta do branky (Martin 25. 10. 2026: „Jeden z největších problémů vidím tady
-// u hřbitova“; číslo návrh Clauda): cesta, která jde do `ROAD_ANCHORS.entranceM` od vchodu, ale
-// nekončí v něm, se ohne přes bod `frontM` před vchodem (ve směru, odkud trasa přichází); ohyb
-// zabere `bendM` osy na každou stranu; osa do `toleranceM` od bodu už vede do vchodu
-export const ROAD_GATE = { frontM: 1.5, bendM: 4, toleranceM: 0.5 } as const;
-// paths.md – Síť – kotvy, pahýly a úklid (Martin, #6: „Pahýly bez cíle nevznikají, a když po dělení
-// a spojování cest nějaký zbude, sloučí se se sousední cestou nebo zmizí.“; číslo návrh Clauda
-// 24. 10. 2026): zbytek upravené nebo vozové cesty kratší než `remnantM` s koncem mimo kotvu se
-// v úklidu sloučí se sousední cestou (konec u jiné cesty – díra), jinak zmizí; delší zarůstá
-// (`ROAD_DECAY`)
-export const ROAD_STUB = { remnantM: 30 } as const;
-// paths.md – Jednorázová přestavba sítě (Martin 24. 10. 2026, varianta A: „vylepšení se přenesou na
-// nové cesty, které vedou zhruba tam, kde staré“; čísla návrh Clauda): vyšlapanost se naseje, jako by
-// se po dnešních trasách chodilo `seedDays` dní; nový úsek, jehož aspoň `share` délky leží do `nearM`
-// od osy staré upravené cesty (stezky), je upravený s hatí a lávkou (stejně příznak vyježděná
-// a průsek); kus staré stezky dál než `nearM` od nové sítě se vrátí; průchodů nejvýš `passes`.
-// Vozové cesty (R2): řetěz nové sítě s aspoň `share` délky do `nearM` od staré vozové osy se
-// přepočítá jako hotová vozová cesta; souvislý kus staré vozové osy dál než `nearM` od nové sítě
-// a aspoň `wagonPatchM` dlouhý (≈ úsek stavby – k okraji mapy, kudy se nechodí) se vrátí.
-// `version` – verze přestavby (`VillageRoads.rebuilt`): 2 = přestavba podle pravidel 26. 10. 2026
-// (Martin 26. 10. 2026: „určitě“ – copánek přes křižovatku, vozová bez vlásenky, odstup od plotů,
-// zdvojená vozová cesta, ohyb ramene); ves s nižší verzí se přestaví znovu
-export const ROAD_REBUILD = {
-  version: 2,
-  seedDays: 365,
-  nearM: 4,
-  share: 0.6,
-  passes: 4,
-  wagonPatchM: 60,
-} as const;
+// paths.md – Jednorázová přestavba sítě (Martin 24. 10. 2026; do 5. 12. 2026): `version` – verze
+// přestavby (`VillageRoads.rebuilt`; 2 = podle pravidel 26. 10. 2026). Přestavba už neběží – cesty
+// vznikají se stavbami (building-paths.md – Pravidla 1 a 2); verzi dostane nová ves (`emptyRoads`)
+// a převod `building-paths`
+export const ROAD_REBUILD = { version: 2 } as const;
 // wagons.md – Vozová síť a vyjeté cesty (Martin, 19. 10. 2026: „Vozy mohou cestu vyjezdit, ale
 // nemají takovou prostupnost jako lidé … ve svahu, kde lidé zvládnou chodit rovně, vůz bude muset
 // vyjezdit serpentiny.“; čísla návrh Clauda – rešerše fáze 1 je ověří): sklon ve směru jízdy nad
@@ -167,35 +124,11 @@ export const FENCE_CLEARANCE = {
   alleyM: 3,
   gateM: 4,
 } as const;
-// paths.md – Vyšlapanost a vznik cesty (návrh Clauda, Úloha 3a): číslo na políčko `cellM` (3,75 m =
-// buňka mřížky pěšin – Stálé trasy, pravidlo 4; trasa přidá jen buňkám, kudy vede) v setinách cesty – trasa přidá své cesty za den, tráva ubere `regrowPerDay` (1 cesta), mezi 0
-// a `max` (1 500 cest); cesta vznikne od `roadAt` (1 000), prodlouží se, kudy je aspoň `extendFrom`
-// (500), pěšina je vidět od `visibleFrom` (50); jízda vozu za `cartWeight` cesty. Stará ves dostane
-// podél loňských úseků nad prahem `seed` (500 – polovina prahu; paths.md – Převod starých vsí, bod 3)
-export const WEAR = {
-  cellM: 3.75,
-  regrowPerDay: 100,
-  max: 150_000,
-  roadAt: 100_000,
-  // paths.md – Vyšlapanost a vznik cesty (Martin 17. 11. 2026: „Nejvýš do 3 let“): cesta se vyšlape jen tam, kde se chodí aspoň 2× denně
-  // (pak nejpozději za 1 000 / (2 − 1) = 1 000 dní); při menším provozu tras (práce se nepočítá)
-  // vyšlapanost nedosáhne `roadAt`
-  formFrom: 200,
-  extendFrom: 50_000,
-  visibleFrom: 5_000,
-  cartWeight: 2,
-  seed: 50_000,
-} as const;
 // paths.md – Síť – kotvy (návrh Clauda, Úloha 5): cesta smí končit do `entranceM` (3 m) od vchodu
 // stavby, do `goalM` (7,5 m) od konce trasy k cíli bez vchodu (voda, dřevo, pole, sad, louka,
 // pastva) a v pásu kraje mapy (`EDGE_MARGIN_M` + `TRAIL.edgeBandM` + `goalM` od okraje – tam končí
 // cesty k sousedům)
 export const ROAD_ANCHORS = { entranceM: 3, goalM: 7.5 } as const;
-// paths.md – Vyšlapanost a vznik cesty, roky chůze v kronice (D89; Martin 17. 11. 2026: „Po 92 letech
-// chůze lidé vyšlapali cestu mezi ohradou a rozcestím u tesařské dílny. – tohle je píčovina.“; návrh
-// Clauda): trasa vede po cestě, když aspoň `share` bodů osy (po metru) leží do jedné strany buňky
-// mřížky pěšin od její čáry
-export const ROAD_WALKED = { share: 0.6 } as const;
 // paths.md – Vchody (Martin, #6: „ke každé stavbě, kam se chodí, vede cesta až k jejímu vchodu,
 // i když se tam chodí málo, třeba k hřbitovu jen na pohřby.“; návrh Clauda): vchod má cestu, když
 // do `ROAD_ANCHORS.entranceM` od něj končí nebo vede pevná cesta; cesta k vchodu je nejméně

@@ -4,7 +4,7 @@ import { foundVillage } from '../../core/actions';
 import { abandonmentCheck, visitKey } from '../../buildings/abandonment';
 import { emptyRoads } from '../roads-form';
 import { roadsDay } from '../roads';
-import { accrueVisits, withVisitsSeed } from '../wear';
+import { accrueVisits, withVisitsSeed } from '../visits';
 import type { StoredRoute, VillageState } from '../../types';
 import { LANDSCAPE } from '../../__tests__/paths-fixtures';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';

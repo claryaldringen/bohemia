@@ -11,7 +11,6 @@ import { villageGrid } from '../network-grid';
 import { villageBuildings } from '../network-search';
 import type { PathSquare, PathVillage } from '../network-types';
 import { junctionLandmark } from '../road-landmarks';
-import { ringBuildingPoints } from '../roads-tidy';
 import { plantingBlocker } from '../roads-trees';
 import {
   pathVillageOf,
@@ -127,11 +126,6 @@ describe('vinice v mřížkách sítě jako sad', () => {
     expect(cartGridKey(WITH_VINEYARD, window, null)).not.toBe(cartGridKey(BASE, window, null));
     // vinice a sad na týchž čtvercích – jiný klíč (jiné místo práce)
     expect(pathNetworkKey(WITH_VINEYARD)).not.toBe(pathNetworkKey(WITH_ORCHARD));
-  });
-
-  it('okruh copánku bere čtverce vinice jako stavbu', () => {
-    expect(ringBuildingPoints(WITH_VINEYARD)).toEqual(ringBuildingPoints(WITH_ORCHARD));
-    expect(ringBuildingPoints(WITH_VINEYARD).length).toBe(ringBuildingPoints(BASE).length + 1);
   });
 });
 

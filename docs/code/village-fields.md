@@ -23,8 +23,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   (`CropWork.extraLeft`) je v potřebné práci, převod jen smaže klíč. Nezačaté díly osevu navíc
   (starší tvar stavu): osévaný díl, který ležel ladem jen od plánu (`sownYears` v záznamu), je
   `ready` s léty v řadě, příloh leží dál. `fallowBeforePlan` → `FieldPart.fallowBeforeSeason`.
-  Zda se díl osévá dál, rozhodne 1. 9. `rotateAfterSeason` podle úrodnosti (přílohová soustava). Při chybě vrátí vstup se značkou (jako
-  `withRoadsRebuilt`). Testy `rotation-migration.test.ts`: stav nové vsi převedený zpět do tvaru
+  Zda se díl osévá dál, rozhodne 1. 9. `rotateAfterSeason` podle úrodnosti (přílohová soustava). Při chybě vrátí vstup se značkou. Testy `rotation-migration.test.ts`: stav nové vsi převedený zpět do tvaru
   plánu (1. 9., 25. 10., 15. 3., 15. 6., 10. 8.) se převede na totéž a dopočte do 31. 8. stejně.
 - **Ozim a jař – osevní postup po dílech** (fields.md – Osevní postup po dílech a setí do konce
   okna, 25. 10. 2026): ves nemá plán k 1. 9. Hospodářský rok `FarmSeason` (1. 9. – 31. 8.) nese
