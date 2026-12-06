@@ -124,12 +124,10 @@ const SWATH_COLOR = [0.7, 0.68, 0.24] as const;
 /** Textura řádku sena: podél řádku 4 m, napříč rozestup řádků (SWATH_SPACING_M). */
 const SWATH_TEXTURE = { width: 32, height: 64 } as const;
 /**
- * Měkký okraj masky pod pevnou cestou a pěšinou dne (m) – za okrajem pásu se obilí vrací
- * a koruna porostu vystoupá ze země svahem jako na okraji pole (field-canopy.ts – EDGE). U pěšiny
- * užší, ať úzká stopa přes osetý díl zůstane úzká.
+ * Měkký okraj masky pod pevnou cestou (m) – za okrajem pásu se obilí vrací a koruna porostu
+ * vystoupá ze země svahem jako na okraji pole (field-canopy.ts – EDGE).
  */
 const ROAD_MASK_SOFT_M = 0.8;
-const PATH_MASK_SOFT_M = 0.5;
 
 /** Obdélník dílů bloku ve světě (natočený čtverec celou úhlopříčkou) s rezervou na koruny. */
 function viewsBounds(views: readonly PartView[]): TrackBounds {
@@ -343,12 +341,10 @@ export class FieldRenderer {
   private furrowMeshes: Mesh[] = [];
   private furrowKey = '';
   /**
-   * Pásy, pod kterými obilí neroste (track-mask.ts): pevné cesty z dat vsi (klíč cest) a pěšiny
-   * dne (`setPaths` – při nové síti pěšin); maska se sestaví, jen když se některé změní.
+   * Pás, pod kterým obilí neroste (track-mask.ts): pevné cesty z dat vsi (klíč cest); maska se
+   * sestaví, jen když se změní.
    */
   private roads: { key: string; track: Track } | null = null;
-  private paths: Track | null = null;
-  private pathsVersion = 0;
   private tracks: TrackMask | null = null;
   private tracksStale = true;
   /** Výšky a normály sítí obtisků (`drapedGrid`) – podle sítě, dokud žije. */
@@ -371,19 +367,6 @@ export class FieldRenderer {
   update(village: SceneVillage): boolean {
     if (this.disposed) return false;
     this.village = village;
-    return this.rebuild();
-  }
-
-  /**
-   * Pěšiny dne (pás z obtisku pěšin – `ribbonTrack`): pod nimi obilí neroste. Volá se při nové
-   * síti pěšin (odloženě, ne za snímek); přestaví se jen bloky polí, kudy pěšina vede nebo vedla.
-   * Vrátí true, když se něco změnilo.
-   */
-  setPaths(track: Track | null): boolean {
-    if (track === this.paths) return false;
-    this.paths = track;
-    this.pathsVersion++;
-    this.tracksStale = true;
     return this.rebuild();
   }
 
@@ -633,12 +616,12 @@ export class FieldRenderer {
   /** Maska ploch, kam seno nesmí (bez cest) – přestaví se jen při změně klíče. */
   private hayMask: { key: string; mask: ReturnType<typeof clearingMask> } | null = null;
 
-  /** Podpis pásů cest a pěšin (mění se s nimi) – klíč sena, které cesty nesmí zakrývat. */
+  /** Podpis pásů cest (mění se s nimi) – klíč sena, které cesty nesmí zakrývat. */
   private trackStamp(): string {
-    return `${this.roads?.key ?? ''}|${this.pathsVersion}`;
+    return this.roads?.key ?? '';
   }
 
-  /** Maska pásů cest a pěšin – sestaví se znovu jen při změně cest nebo sítě pěšin. */
+  /** Maska pásů cest – sestaví se znovu jen při změně cest. */
   private trackMask(): TrackMask | null {
     const roads = this.village.roads ?? [];
     const key = `${roadsKey(roads)}|${roadWorksKey(roads)}|${junctionsKey(this.village.junctions)}`;
@@ -647,10 +630,7 @@ export class FieldRenderer {
       this.tracksStale = true;
     }
     if (this.tracksStale) {
-      this.tracks = trackMask([
-        { track: this.roads.track, softM: ROAD_MASK_SOFT_M },
-        ...(this.paths ? [{ track: this.paths, softM: PATH_MASK_SOFT_M }] : []),
-      ]);
+      this.tracks = trackMask([{ track: this.roads.track, softM: ROAD_MASK_SOFT_M }]);
       this.tracksStale = false;
     }
     return this.tracks;
@@ -661,7 +641,7 @@ export class FieldRenderer {
     const day = this.lookDay();
     let changed = false;
     let hayChanged = false;
-    // pod cestami a pěšinami obilí neroste (fields.md – Co hráč vidí)
+    // pod cestami obilí neroste (fields.md – Co hráč vidí)
     const tracks = this.trackMask();
     const seen = new Set<number>();
     // obydlí, modly, svatyně a stromy u cest na poli – pod nimi pole není

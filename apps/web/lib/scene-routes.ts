@@ -1,6 +1,6 @@
-// Trasy a vyšlapanost ve scéně jdou klientovi jen při změně (roads-v2 plán, Úloha 4a): klient
-// v dotazu na ves pošle klíč tras a den vyšlapanosti, které má, server při shodě pošle `null`
-// a klient drží poslední.
+// Trasy ve scéně jdou klientovi jen při změně (roads-v2 plán, Úloha 4a): klient v dotazu na ves
+// pošle klíč tras, které má, server při shodě pošle `null` a klient drží poslední. Vyšlapanost se
+// nedoručuje – pěšiny dne nejsou (building-paths.md – Pravidlo 2).
 
 import { routePaths, routesCacheKey, type PathLine, type VillageRoutes } from '@bohemia/game';
 import type { SceneVillage } from './village-view-scene-types';
@@ -8,9 +8,6 @@ import type { SceneVillage } from './village-view-scene-types';
 /** Klíče, které klient má – příloha dotazu na ves. */
 export interface KnownSceneData {
   routesKey?: string;
-  wearDay?: number;
-  /** Strana políčka vyšlapanosti, kterou klient má (převod 7,5 → 3,75 m týž den – `SceneWear`). */
-  wearCellM?: number;
 }
 
 /**
@@ -21,72 +18,46 @@ export function sceneRoutesKey(routes: VillageRoutes): string {
   return `${routes.key}/${routesCacheKey(routes.list)}`;
 }
 
-/** Klíče tras a vyšlapanosti pohledu (pro dotaz na ves). */
+/** Klíč tras pohledu (pro dotaz na ves). */
 export function knownSceneData(scene: SceneVillage | undefined): KnownSceneData {
-  return {
-    ...(scene?.routes?.list ? { routesKey: scene.routes.key } : {}),
-    ...(scene?.wear?.cells !== null && scene?.wear ? { wearDay: scene.wear.day } : {}),
-    ...(scene?.wear?.cells !== null && scene?.wear?.cellM !== undefined
-      ? { wearCellM: scene.wear.cellM }
-      : {}),
-  };
+  return scene?.routes?.list ? { routesKey: scene.routes.key } : {};
 }
 
-/** Server: trasy a vyšlapanost, které klient už má (`known`), se neposílají (`null`). */
+/** Server: trasy, které klient už má (`known`), se neposílají (`null`). */
 export function trimKnownSceneData(scene: SceneVillage, known: KnownSceneData): SceneVillage {
   const sameRoutes =
     scene.routes !== undefined &&
     known.routesKey !== undefined &&
     scene.routes.key === known.routesKey;
-  const sameWear =
-    scene.wear !== undefined &&
-    known.wearDay !== undefined &&
-    scene.wear.day === known.wearDay &&
-    scene.wear.cellM === known.wearCellM;
-  if (!sameRoutes && !sameWear) return scene;
-  return {
-    ...scene,
-    ...(sameRoutes && scene.routes ? { routes: { key: scene.routes.key, list: null } } : {}),
-    ...(sameWear && scene.wear ? { wear: { ...scene.wear, cells: null } } : {}),
-  };
+  if (!sameRoutes || !scene.routes) return scene;
+  return { ...scene, routes: { key: scene.routes.key, list: null } };
 }
 
-/** Klient: server trasy nebo vyšlapanost vynechal, ale předchozí pohled je nemá (zahozeno). */
+/** Klient: server trasy vynechal, ale předchozí pohled je nemá (zahozeno). */
 export function lostSceneData(received: SceneVillage, kept: SceneVillage): boolean {
-  return (
-    (received.routes?.list === null && !kept.routes) ||
-    (received.wear?.cells === null && !kept.wear)
-  );
+  return received.routes?.list === null && !kept.routes;
 }
 
-/** Klient: doplní vynechané trasy a vyšlapanost z předchozího pohledu (téhož klíče). */
+/** Klient: doplní vynechané trasy z předchozího pohledu (téhož klíče). */
 export function keepSceneData(
   next: SceneVillage,
   previous: SceneVillage | undefined,
 ): SceneVillage {
-  let routes = next.routes;
-  if (routes && routes.list === null) {
-    const old = previous?.routes;
-    routes = old && old.list !== null && old.key === routes.key ? old : undefined;
-  }
-  let wear = next.wear;
-  if (wear && wear.cells === null) {
-    const old = previous?.wear;
-    wear = old && old.cells !== null && old.day === wear.day ? old : undefined;
-  }
-  if (routes === next.routes && wear === next.wear) return next;
+  const routes = next.routes;
+  if (!routes || routes.list !== null) return next;
+  const old = previous?.routes;
+  const kept = old && old.list !== null && old.key === routes.key ? old : undefined;
   const rest: SceneVillage = { ...next };
   delete rest.routes;
-  delete rest.wear;
-  return { ...rest, ...(routes ? { routes } : {}), ...(wear ? { wear } : {}) };
+  return kept ? { ...rest, routes: kept } : rest;
 }
 
 /**
- * Čáry pěšin z tras – síla 0, pěšiny dne nejsou (building-paths.md – Pravidlo 2). Bez tras nebo bez
- * vyšlapanosti (ves bez `state.roads`, zahozená data) `null` – scéna pak kreslí čáry sítě.
+ * Čáry tras pro chodce – síla 0, pěšiny dne nejsou (building-paths.md – Pravidlo 2); dočasně, než
+ * postavy půjdou po síti cest (plán building-paths, Úloha 12). Bez tras (ves bez tras, zahozená
+ * data) `null` – postavy jdou krátkým pohybem.
  */
 export function routeLinesOf(scene: SceneVillage, cellM: number): PathLine[] | null {
   const list = scene.routes?.list ?? null;
-  const cells = scene.wear?.cells ?? null;
-  return list && cells !== null ? routePaths(list, cellM) : null;
+  return list ? routePaths(list, cellM) : null;
 }

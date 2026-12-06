@@ -233,7 +233,7 @@ export class LandscapeScene {
   private wildlife: VillageWildlife | null = null;
   /** Lidé ve vsi – kde ves dnes pracuje (rozdělení práce dne, villagers.md). */
   private villagers: VillageVillagers | null = null;
-  /** Vyšlapané pěšiny vsi (paths.md) – lidé po nich chodí. */
+  /** Pevné cesty vsi (roads.md, building-paths.md) – lidé po nich a po trasách chodí. */
   private paths: VillagePaths | null = null;
   /** Poslední stav vsi od rozhraní – vykreslí se, jakmile je krajina hotová. */
   private villageState: SceneVillage | null = null;
@@ -261,10 +261,6 @@ export class LandscapeScene {
   private impostorForest: ImpostorForest | null = null;
   /** Vývojový ukazatel výkonu (jen /dev/landscape – `enablePerfStats`). */
   private perf: ScenePerf | null = null;
-  /** Pole dostala pás pěšin ze stálých tras před první stavbou (`applyVillage`). */
-  private pathTrackPrimed = false;
-  /** Odložené předání pásu pěšin dne polím (`VillagePaths.onChange`). */
-  private pathTrackTimer: ReturnType<typeof setTimeout> | null = null;
 
   private constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -609,10 +605,9 @@ export class LandscapeScene {
     });
     this.villagers.select(this.selection.personId);
     this.selection.syncDraft();
-    // Vyšlapané pěšiny – síť se počítá z vsi a krajiny (odloženě), lidé po ní chodí; pevné cesty
-    // a stromy u nich z dat vsi (roads.md).
+    // Pevné cesty a stromy u nich z dat vsi (roads.md) – lidé chodí po trasách a cestách; pěšiny
+    // dne nejsou (building-paths.md – Pravidlo 2).
     this.paths?.dispose();
-    this.pathTrackPrimed = false;
     this.paths = new VillagePaths(this.scene, {
       landscape,
       layer: obstacles,
@@ -622,21 +617,11 @@ export class LandscapeScene {
       baseHeight: (x, z) => this.terrainGround?.baseHeightAt(x, z) ?? decalHeight(x, z),
       pitCuts: this.pitCuts,
       addShadowCaster: (mesh) => this.casters.addVillage(mesh),
-      // nová síť pěšin mění jen obtisky a trasy postav – stromy u cest obnoví stíny samy
-      // (refreshShadows), stínová mapa se kvůli pěšinám nepřekresluje
+      // nový chodec mění jen trasy postav – stromy u cest obnoví stíny samy (refreshShadows),
+      // stínová mapa se kvůli němu nepřekresluje
       onChange: () => {
         this.villagers?.setPaths(this.paths?.paths() ?? null, Date.now());
         this.loop.renderWhenReady();
-        // Pod pěšinami dne obilí neroste – bloky polí se přestaví jen s novou sítí pěšin, a to až
-        // v další úloze: výpočet sítě a přestavba polí jsou dvě kratší úlohy, mezi které se vejde
-        // snímek (pohyb kamery se nezasekne na jejich součet).
-        if (this.pathTrackTimer !== null) clearTimeout(this.pathTrackTimer);
-        this.pathTrackTimer = setTimeout(() => {
-          this.pathTrackTimer = null;
-          if (this.disposed) return;
-          if (this.village?.setPathTrack(this.paths?.pathTrack() ?? null))
-            this.loop.renderWhenReady();
-        }, 0);
       },
       requestRender: () => this.loop.renderWhenReady(),
       refreshShadows: () => {
@@ -1281,7 +1266,6 @@ export class LandscapeScene {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    if (this.pathTrackTimer !== null) clearTimeout(this.pathTrackTimer);
     this.viewListeners.clear();
     this.clearedListeners.clear();
     this.selection.dispose();
@@ -1383,13 +1367,6 @@ export class LandscapeScene {
     // úvozy a náspy vozových cest (roads.md – Vozová cesta) – terén napřed, ať se pole, cesty
     // a pařezy položí už na nový
     const terrainChanged = this.applyTerrainEdits();
-    if (!this.pathTrackPrimed) {
-      // první ves: pole se postaví rovnou s pásem pěšin dne ze stálých tras – bez něj by se bloky
-      // u pěšin stavěly dvakrát (při otevření hry ≈ 0,6 s navíc); síť pěšin pak dá týž pás
-      this.pathTrackPrimed = true;
-      const track = this.paths?.initialTrack(this.villageState) ?? null;
-      if (track) village.setPathTrack(track);
-    }
     const changed = village.update(this.villageState) || terrainChanged;
     const changes = this.villageState.obstacles ?? NO_OBSTACLE_CHANGES;
     const sacred = this.villageState.sacred;

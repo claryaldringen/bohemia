@@ -38,6 +38,8 @@ import {
   type UsableStructure,
 } from '@bohemia/game';
 
+import type { KnownSceneData } from './scene-routes';
+
 // Ověření tvaru vstupu server actions vsi – data od klienta jsou nedůvěryhodná. Herní pravidla
 // (kde smí stavba stát) ověřují až use-casy.
 
@@ -802,4 +804,13 @@ export function parseSettleJourneyInput(value: unknown): { dwelling: Position } 
   if (!isRecord(value)) return null;
   const dwelling = parsePosition(value.dwelling);
   return dwelling ? { dwelling } : null;
+}
+
+/**
+ * Klíče scény, které klient v dotazu na ves už má (`knownSceneData`) – jen klíč tras; vyšlapanost
+ * se nedoručuje (building-paths.md – Pravidlo 2), starší klient ji posílá zbytečně.
+ */
+export function parseKnownSceneData(value: unknown): KnownSceneData {
+  if (!isRecord(value)) return {};
+  return typeof value.routesKey === 'string' ? { routesKey: value.routesKey } : {};
 }

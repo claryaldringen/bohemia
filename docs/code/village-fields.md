@@ -646,10 +646,8 @@ double)` je dvojklikem rozšíří na celé pole / sad (`wholeTarget`; první kl
   a plácky rozcestí s hloubkou,
   přihrádky po 8 m, `keyNear` = klíč pásů v bloku) z průřezů obtisku (`ribbonSections` /
   `ribbonTrack` v `path-ribbon.ts`) – pevné cesty `roadTrack` (`road-works-layout.ts`, klíč cest
-  `roadsKey` + `roadWorksKey`) s okrajem 0,8 m a pěšiny dne z `VillagePaths.pathTrack()` (síla po
-  čtvrtinách) s okrajem 0,5 m, předává je `onChange` sítě pěšin přes
-  `VillageRenderer.setPathTrack` → `FieldRenderer.setPaths` (odloženě s přepočtem pěšin, nikdy za
-  snímek – síť pěšin, jejich obtisky a přestavba polí jsou tři samostatné úlohy). Násobí krytí pole (obtisk, trsy, panáky, plevel, koruna svahem); klíč bloku nese pásy
+  `roadsKey` + `roadWorksKey`) s okrajem 0,8 m (pěšiny dne a pás pod nimi nejsou –
+  building-paths.md, Pravidlo 2; plán building-paths, Úloha 6). Násobí krytí pole (obtisk, trsy, panáky, plevel, koruna svahem); klíč bloku nese pásy
   bloku, takže se přestaví jen bloky, kudy pás vede nebo vedl; kusy pod pásem mají jemnější síť
   (`TRACK_DETAIL` – koruna 4×, obtisk 2×). Ukázka: /dev/landscape **Cesta** se zralým polem
   15 × 15 přes rozcestí; **Velké pole** – zralé pole ≈ 10 ha se schody v obrysu (tvar polí z

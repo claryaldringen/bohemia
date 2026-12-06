@@ -1,5 +1,4 @@
 import { ROAD_LAND, type PathLine } from '@bohemia/game';
-import type { SceneRoad } from '../village-view';
 import type { Track, TrackDisc, TrackSegment } from './track-mask';
 import { hash01 } from './smoke-schedule';
 import { smoothstep, type DecalGrid } from './village-layout';
@@ -13,9 +12,10 @@ import { smoothstep, type DecalGrid } from './village-layout';
 // a UV doplní ta. Čisté funkce, bez Babylonu.
 //
 // Vrstvy (Martin, 19. 10. 2026: „denní pěšina ať je nevýrazná. Vyšlapanou cestu nechme jako teď
-// a upravená cesta ať je prostě jenom širší“): pěšina dne je slabě prošlapaná tráva (PATH_*),
-// pevná vyšlapaná cesta plný pás jako dřív silná pěšina (ROAD_*), upravená cesta tytéž obtisky,
-// jen širší (IMPROVED_* – ROAD_WIDTH_M).
+// a upravená cesta ať je prostě jenom širší“): pěšina je slabě prošlapaná tráva (PATH_WORN_LAYER
+// – stezky u prémiových míst; pěšiny dne ve vsi nejsou – building-paths.md, Pravidlo 2), pevná
+// vyšlapaná cesta plný pás jako dřív silná pěšina (ROAD_*), upravená cesta tytéž obtisky, jen
+// širší (IMPROVED_* – ROAD_WIDTH_M).
 
 /** Vrstva pásu: šířka (m) slabé a silné pěšiny, měkký okraj, krytí a od jaké síly se kreslí. */
 export interface RibbonLayer {
@@ -35,7 +35,7 @@ export interface RibbonLayer {
 }
 
 /**
- * Pěšina dne – slabě prošlapaná tráva (Martin, 19. 10. 2026: „denní pěšina ať je nevýrazná“):
+ * Pěšina – slabě prošlapaná tráva (Martin, 19. 10. 2026: „denní pěšina ať je nevýrazná“):
  * úzký průhledný pás 0,6–1,2 m podle síly, krytí 0,2–0,45 (dřív 0,5–0,95) – pevná cesta vedle ní
  * je jasně výraznější (krytí 0,95, šířka 1,9 m).
  */
@@ -45,15 +45,6 @@ export const PATH_WORN_LAYER: RibbonLayer = {
   alpha: (s) => (s <= 0 ? 0 : 0.2 + 0.25 * s),
   widthFactor: 1,
   junction: { scale: 1, alpha: 0.85 },
-};
-
-/** Holá hlína pěšiny dne – jen u silné pěšiny, úzká (do 0,35 m) a slabá. */
-export const PATH_EARTH_LAYER: RibbonLayer = {
-  width: { weak: 0.6, strong: 1.2 },
-  softM: 0.2,
-  alpha: (s) => 0.35 * smoothstep(0.45, 1, s),
-  widthFactor: 0.3,
-  junction: { scale: 1, alpha: 0.7 },
 };
 
 /**
@@ -417,26 +408,6 @@ function addRibbon(
   }
 }
 
-/** Pás pěšin dne (z tras) – bez kruhových plácků v rozcestí (roads-v2 plán, Úloha 4a). */
-export function dayPathRibbons(
-  lines: readonly RibbonLine[],
-  layer: RibbonLayer,
-  widthAt?: (x: number, z: number) => number,
-  alphaAt?: (x: number, z: number) => number,
-): DecalGrid {
-  return pathRibbons(lines, layer, widthAt, alphaAt, []);
-}
-
-/** Maska polí pod pěšinami dne – bez plácků (viz `dayPathRibbons`). */
-export function dayPathTrack(
-  lines: readonly RibbonLine[],
-  layer: RibbonLayer,
-  widthAt?: (x: number, z: number) => number,
-  alphaAt?: (x: number, z: number) => number,
-): Track {
-  return ribbonTrack(lines, layer, widthAt, alphaAt, []);
-}
-
 /**
  * Pás pěšin či cest pro masku polí (fields.md – Co hráč vidí, Martin 19. 10. 2026: „Tam, kde je
  * cesta, prostě obilí neroste.“): úsečky mezi průřezy pásu (`ribbonSections` – stejné vlnění
@@ -531,47 +502,4 @@ function addJunction(
     const next = center + 1 + ((k + 1) % n) * 2;
     indices.push(center, inner, next, inner, inner + 1, next, next, inner + 1, next + 1);
   }
-}
-
-// --- pevné cesty (roads.md) ------------------------------------------------------------------
-
-/**
- * Pěšina dne se v pevné cestě ztrácí: do `hidden` m od osy cesty se nekreslí, od `full` m plně
- * (trasy vedou po buňkách sítě – osa pěšiny je od osy cesty až o půl buňky vedle).
- */
-const ROAD_FADE_M = { hidden: 1.4, full: 3.2 } as const;
-
-/**
- * Krytí pěšiny dne u pevné cesty: u osy cesty 0, od ROAD_FADE_M.full plné – pěšina, která vede
- * po cestě, se v ní ztratí a objeví se, kde z ní odbočí. Za koncem úseku (za jeho prvním
- * a posledním bodem) se neskrývá – pěšina, která z konce cesty pokračuje, na ni navazuje bez
- * mezery (Martin). Bez cest null (plné všude).
- */
-export function roadFade(
-  roads: readonly SceneRoad[],
-): ((x: number, z: number) => number) | undefined {
-  const segments = roads.flatMap((r) =>
-    r.points.slice(1).map((b, k) => ({
-      a: r.points[k]!,
-      b,
-      first: k === 0,
-      last: k === r.points.length - 2,
-    })),
-  );
-  if (segments.length === 0) return undefined;
-  return (x, z) => {
-    let best = Infinity;
-    for (const { a, b, first, last } of segments) {
-      const dx = b.x - a.x;
-      const dz = b.z - a.z;
-      const l2 = dx * dx + dz * dz;
-      const raw = l2 > 0 ? ((x - a.x) * dx + (z - a.z) * dz) / l2 : 0;
-      // za koncem úseku pěšina dne pokračuje
-      if ((first && raw < 0) || (last && raw > 1)) continue;
-      const t = Math.min(1, Math.max(0, raw));
-      best = Math.min(best, Math.hypot(x - (a.x + dx * t), z - (a.z + dz * t)));
-      if (best <= ROAD_FADE_M.hidden) return 0;
-    }
-    return Math.min(1, (best - ROAD_FADE_M.hidden) / (ROAD_FADE_M.full - ROAD_FADE_M.hidden));
-  };
 }

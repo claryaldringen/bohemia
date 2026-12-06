@@ -463,15 +463,6 @@ export function sceneVillage(
     ...(state.routes
       ? { routes: { key: sceneRoutesKey(state.routes), list: state.routes.list } }
       : {}),
-    ...(state.roads?.wear
-      ? {
-          wear: {
-            day: state.roads.wear.day,
-            ...(state.roads.wear.cellM !== undefined ? { cellM: state.roads.wear.cellM } : {}),
-            cells: state.roads.wear.cells,
-          },
-        }
-      : {}),
     ...(home
       ? { home: { x: Math.round(home.x * 100) / 100, z: Math.round(home.z * 100) / 100 } }
       : {}),

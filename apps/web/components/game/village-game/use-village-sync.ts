@@ -110,7 +110,7 @@ export function useVillageSync({
   useEffect(() => {
     gameOverRef.current = gameOver;
   }, [gameOver]);
-  // Klient zahodil trasy nebo vyšlapanost – další dotaz se zeptá bez otisku a kusů (plný pohled).
+  // Klient zahodil trasy – další dotaz se zeptá bez otisku a kusů (plný pohled).
   // Drží se mimo `viewRef`: efekt výš by pohled bez otisku po vykreslení přepsal zpátky.
   const stampLostRef = useRef(false);
   // Poslední použitý pohled na ves – nová upozornění se počítají proti němu.
@@ -164,7 +164,7 @@ export function useVillageSync({
       }
       setVillage(next);
       if (!isVillageView(next)) return;
-      // zahozená trasy nebo vyšlapanost: další dotaz bez otisku, ať doručí plný pohled hned
+      // zahozené trasy: další dotaz bez otisku, ať doručí plný pohled hned
       viewRef.current = next;
       stampLostRef.current =
         unpacked.lost || (isVillageView(received) && lostSceneData(received.scene, next.scene));

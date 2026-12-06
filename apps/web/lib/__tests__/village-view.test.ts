@@ -64,6 +64,7 @@ import {
   type VillageView,
 } from '../village-view';
 import { manorHousehold, visitedWives } from '../village-view-scene';
+import { sceneRoads } from '../village-view-roads';
 import { campLook } from '../scene/burner-camp-layout';
 import { protectionLevel, sceneWeather } from '../weather-view';
 import type { SceneVillage, ScenePloughLegs } from '../village-view-scene-types';
@@ -2538,6 +2539,57 @@ describe('pevné cesty v pohledu na ves (roads.md)', () => {
     for (const t of trees) expect(Math.round(t.growth * 20)).toBeCloseTo(t.growth * 20, 9);
     expect(trees[2]!.growth).toBe(1);
     expect(trees[1]!.growth).toBeLessThan(0.5);
+  });
+
+  /** Cesta 100 m (4 kusy po 25 m) ke staveništi obydlí 5, které má hotovo `done` ze 100. */
+  const siteRoad = (done: number): VillageState => {
+    const s = withRoads();
+    const road = s.roads!.roads[0]!;
+    road.points = [
+      { x: 0, z: 0 },
+      { x: 100, z: 0 },
+    ];
+    road.siteId = 5;
+    s.constructions.push({
+      id: 5,
+      kind: 'dwelling',
+      startedDay: DAY - 3,
+      cost: 100,
+      done,
+      dwellingType: 'zemnice',
+      position: { x: 100, z: 0, rotation: 0 },
+      dwellingId: null,
+      fieldId: null,
+    });
+    return s;
+  };
+
+  it('stopa rozestavěné stavby má krytí podle postupu (building-paths.md – Pravidlo 1)', () => {
+    const strengths = (s: VillageState): number[] | undefined =>
+      sceneRoads(s)[0]!.fade?.map((f) => f.strength);
+    // první den práce slabá stopa, s postupem tmavne po desetinách – všechny kusy stejně
+    expect(strengths(siteRoad(5))).toEqual([0.2, 0.2, 0.2, 0.2]);
+    expect(strengths(siteRoad(46))).toEqual([0.5, 0.5, 0.5, 0.5]);
+    expect(sceneRoads(siteRoad(46))[0]!.fade!.map((f) => f.x)).toEqual([12.5, 37.5, 62.5, 87.5]);
+    // hotová stavba – cesta už `siteId` nemá, je to plná cesta
+    const built = siteRoad(100);
+    delete built.roads!.roads[0]!.siteId;
+    expect(strengths(built)).toBeUndefined();
+    // stavba už v seznamu není (zrušená) – stopa se kreslí jen podle stavu cesty
+    expect(strengths({ ...siteRoad(46), constructions: [] })).toBeUndefined();
+  });
+
+  it('stopa bledne i ze stavu cesty – menší z obou', () => {
+    const s = siteRoad(46);
+    s.roads!.roads[0]!.condition = [{ x: 12.5, z: 0, c: 0 }];
+    expect(sceneRoads(s)[0]!.fade!.map((f) => f.strength)).toEqual([0, 0.5, 0.5, 0.5]);
+  });
+
+  it('pohled vsi neobsahuje vyšlapanost (building-paths.md – Pravidlo 2)', () => {
+    const s = withRoads();
+    (s.roads as { wear?: unknown }).wear = { day: DAY, cellM: 3.75, cells: 'abc' };
+    const view = buildVillageView(record(s), landscape, DAY);
+    expect(view.scene).not.toHaveProperty('wear');
   });
 
   it('stromy u cesty zrychlí chůzi: olemování jde do scény a panelu, nulové ne (roads.md)', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  parseKnownSceneData,
   parseSetDefenseStanceInput,
   parseBaptizeInput,
   parseDemolishFortificationSectionInput,
@@ -521,5 +522,17 @@ describe('vstup nabídky otroků (plán 5, Úloha 6b)', () => {
       expect(parseSlaveOfferInput({ villageId: 'v', count })).toBeNull();
     }
     expect(parseSlaveOfferInput(null)).toBeNull();
+  });
+});
+
+describe('známá data scény v dotazu na ves', () => {
+  it('známá data dotazu bez wearDay – jen klíč tras (building-paths.md – Pravidlo 2)', () => {
+    expect(parseKnownSceneData({ routesKey: 'k1', wearDay: 30, wearCellM: 3.75 })).toEqual({
+      routesKey: 'k1',
+    });
+    expect(parseKnownSceneData({ wearDay: 30 })).toEqual({});
+    expect(parseKnownSceneData({ routesKey: 7 })).toEqual({});
+    expect(parseKnownSceneData(null)).toEqual({});
+    expect(parseKnownSceneData('k1')).toEqual({});
   });
 });

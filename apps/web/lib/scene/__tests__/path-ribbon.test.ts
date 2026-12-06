@@ -6,16 +6,12 @@ import {
   IMPROVED_EARTH_LAYER,
   IMPROVED_WORN_LAYER,
   JUNCTION,
-  PATH_EARTH_LAYER,
   PATH_WORN_LAYER,
   ROAD_EARTH_LAYER,
   ROAD_WIDTH_M,
   ROAD_WORN_LAYER,
   pathRibbons,
-  dayPathRibbons,
-  dayPathTrack,
   ribbonJunctions,
-  roadFade,
   type RibbonLayer,
 } from '../path-ribbon';
 import { junctionRibbons } from '../junction-shape';
@@ -61,14 +57,12 @@ describe('pathRibbons – pás pěšiny', () => {
     expect(joined.alphas[1]).toBeGreaterThan(0.2);
   });
 
-  it('silnější pěšina je širší a výraznější, holá hlína jen u silné', () => {
+  it('silnější pěšina je širší a výraznější', () => {
     const weak = pathRibbons([line(0.2)], PATH_WORN_LAYER);
     const strong = pathRibbons([line(1)], PATH_WORN_LAYER);
     const k = Math.floor(weak.alphas.length / 8);
     expect(width(strong, k)).toBeGreaterThan(width(weak, k));
     expect(strong.alphas[k * 4 + 1]).toBeGreaterThan(weak.alphas[k * 4 + 1]!);
-    expect(Math.max(...pathRibbons([line(0.4)], PATH_EARTH_LAYER).alphas)).toBe(0);
-    expect(Math.max(...pathRibbons([line(1)], PATH_EARTH_LAYER).alphas)).toBeGreaterThan(0.25);
   });
 
   it('stejná pěšina = stejný pás (vlnění ze souřadnic konců)', () => {
@@ -85,17 +79,13 @@ describe('vzhled pěšin a cest (Martin, 19. 10. 2026)', () => {
     width: (layer.width.weak + (layer.width.strong - layer.width.weak) * s) * layer.widthFactor,
   });
 
-  it('pěšina dne je nevýrazná – užší a průhlednější než pevná cesta i u nejsilnější', () => {
+  it('pěšina je nevýrazná – užší a průhlednější než pevná cesta i u nejsilnější', () => {
     for (const s of [0.2, 0.6, 1]) {
       expect(look(PATH_WORN_LAYER, s).alpha).toBeLessThanOrEqual(0.45 + 1e-9);
       expect(look(PATH_WORN_LAYER, s).alpha).toBeLessThan(look(ROAD_WORN_LAYER, 1).alpha / 2);
       expect(look(PATH_WORN_LAYER, s).width).toBeLessThan(look(ROAD_WORN_LAYER, 1).width * 0.7);
     }
     expect(PATH_WORN_LAYER.softM).toBeLessThan(ROAD_WORN_LAYER.softM);
-    // holá hlína nanejvýš úzká a slabá i u silné pěšiny
-    expect(look(PATH_EARTH_LAYER, 1).width).toBeLessThanOrEqual(0.4);
-    expect(look(PATH_EARTH_LAYER, 1).alpha).toBeLessThanOrEqual(0.35 + 1e-9);
-    expect(look(PATH_EARTH_LAYER, 0.4).alpha).toBe(0);
   });
 
   it('vyšlapaná cesta zůstává, jak byla (plný pás 1,9 m, hlína 55 %)', () => {
@@ -120,30 +110,6 @@ describe('vzhled pěšin a cest (Martin, 19. 10. 2026)', () => {
       });
     }
     expect(ROAD_WIDTH_M.improved).toBeGreaterThanOrEqual(ROAD_WIDTH_M.trodden * 1.5);
-  });
-
-  it('pěšiny dne nemají kruhové plácky – rozcestí jen ze sbíhajících se pásů', () => {
-    const arms: PathLine[] = [
-      [20, 0],
-      [-20, 0],
-      [0, 20],
-    ].map(([x, z]) => ({
-      points: [
-        { x: 0, z: 0 },
-        { x: x!, z: z! },
-      ],
-      strength: [1, 1],
-      years: [5, 5],
-      openStart: false,
-      openEnd: true,
-    }));
-    const bare = pathRibbons(arms, PATH_WORN_LAYER, undefined, undefined, []);
-    const day = dayPathRibbons(arms, PATH_WORN_LAYER);
-    expect(day.alphas.length).toBe(bare.alphas.length);
-    expect(day.indices.length).toBe(bare.indices.length);
-    // s plácky by byl pás větší
-    expect(pathRibbons(arms, PATH_WORN_LAYER).alphas.length).toBeGreaterThan(day.alphas.length);
-    expect(dayPathTrack(arms, PATH_WORN_LAYER).discs).toEqual([]);
   });
 });
 
@@ -188,19 +154,6 @@ describe('pevné cesty z dat (roads.md)', () => {
     );
   });
 
-  it('pěšina dne se u osy cesty ztrácí, dál od ní je plná', () => {
-    expect(roadFade([])).toBeUndefined();
-    const fade = roadFade([a, b])!;
-    expect(fade(20, 0.5)).toBe(0);
-    expect(fade(20, 2.3)).toBeGreaterThan(0);
-    expect(fade(20, 2.3)).toBeLessThan(1);
-    expect(fade(20, 10)).toBe(1);
-    const along = pathRibbons([line(0.6)], PATH_WORN_LAYER, () => 1, fade);
-    // pěšina po ose cesty (z = 0) až k x = 20 zmizí, za ohybem se objeví
-    expect(along.alphas[1 + 4 * 5]).toBe(0);
-    expect(Math.max(...along.alphas)).toBeGreaterThan(0.2);
-  });
-
   it('pás se vytrácí jen na skutečném volném konci (brána, cíl), ne kde pokračuje pěšina dne', () => {
     // začátek u brány (volný), konec v louce, kde trasa pokračuje pěšinou dne
     const [band] = roadBands([{ ...a, openEnds: [true, false] }]).trodden;
@@ -212,17 +165,6 @@ describe('pevné cesty z dat (roads.md)', () => {
     // rozcestí volné není, ani když o něm jádro tvrdí opak
     const [first] = roadBands([{ ...a, openEnds: [true, true] }, b]).trodden;
     expect(first!.openEnd).toBe(false);
-  });
-
-  it('za koncem cesty se pěšina dne neskrývá – navazuje na cestu bez mezery', () => {
-    const fade = roadFade([a])!;
-    // u osy uvnitř úseku skrytá, kousek za koncem (x = 41, 0) a před začátkem plná
-    expect(fade(39.5, 0)).toBe(0);
-    expect(fade(41, 0)).toBe(1);
-    expect(fade(-1, 0.2)).toBe(1);
-    // v rozcestí pokrývá druhý úsek
-    const both = roadFade([a, b])!;
-    expect(both(40, 1)).toBe(0);
   });
 });
 

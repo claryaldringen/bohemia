@@ -256,7 +256,8 @@ export function DevVillagePreview({
   const [playingYear, setPlayingYear] = useState(false);
   // lidé ve vsi – ukázkové rozdělení práce podle měsíce (dev-labor.ts)
   const [people, setPeople] = useState(false);
-  // vyšlapané pěšiny (paths.md): vidět, teplotní mapa provozu a stáří obydlí (s „Lidé“)
+  // pevné cesty (roads.md) vidět, teplotní mapa provozu sítě pěšin a stáří obydlí (s „Lidé“) –
+  // pěšiny dne nejsou (building-paths.md – Pravidlo 2)
   const [paths, setPaths] = useState(true);
   const [heatmap, setHeatmap] = useState(false);
   const [pathAge, setPathAge] = useState<number | null>(null);
@@ -662,7 +663,7 @@ export function DevVillagePreview({
     if (scene && view) scene.moveCameraTo(view.x, view.z, view.radiusM);
   }, [scene, premiumView, skeletonView]);
 
-  // čísla posledního výpočtu pěšin (přepočítají se odloženě po změně vsi)
+  // čísla cest a tras; síť pěšin jen s teplotní mapou (přepočítá se odloženě po změně vsi)
   useEffect(() => {
     if (!scene) return;
     const timer = setInterval(() => {
@@ -2280,7 +2281,7 @@ export function DevVillagePreview({
                 onClick={() => setPaths((on) => !on)}
                 data-testid="dev-paths"
               >
-                {paths ? 'Pěšiny ✓' : 'Pěšiny'}
+                {paths ? 'Cesty ✓' : 'Cesty'}
               </button>
               <button
                 className={buttonClass}

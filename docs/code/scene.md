@@ -91,10 +91,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   **Příčiny načtení** (profil CPU): po hotové krajině se ves staví synchronně v jedné úloze –
   hledání míst hromad klád 1,4 s (každé ze stovek zkoušených míst znovu skládalo políčka polí
   a plochy obydlí – teď `FreeContext` jednou na hledání, 0,24 s), pole bez pásu pěšin a po síti
-  pěšin bloky u pěšin znovu (a nový chodec jim pás mezitím vzal – potřetí): ≈ 1,1 s. Pole teď
-  dostanou pás ze stálých tras před první stavbou (`VillagePaths.initialTrack`, `show` pro touž
-  ves vrátí týž pás) a ves se stálými trasami (hra) síť pěšin nepočítá (0,3 s při každé změně
-  dílů polí – i za hry zaškobrtnutí kamery); síť jen pro teplotní mapu provozu.
+  pěšin bloky u pěšin znovu (a nový chodec jim pás mezitím vzal – potřetí): ≈ 1,1 s. Od 6. 12.
+  2026 pěšiny dne ani pás pod nimi nejsou (building-paths.md – Pravidlo 2) – pole se staví
+  jednou jen s pásem pevných cest a síť pěšin (0,3 s při každé změně dílů polí) se počítá jen pro
+  teplotní mapu provozu vývojové stránky.
   **Zbývá:** stavba polí 1,4–2,1 s (`fieldBlockContent` – krytí okraje a šum, rostliny, obtisky
   `mergedDecal`), příprava shaderů vsi ≈ 0,6 s (Babylon `ProcessIncludes` a převod GLSL → WGSL
   u vlastních materiálů), první kreslení vsi 0,4 s – kandidáti na rozložení do více úloh nebo
@@ -405,6 +405,13 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   a míří po ose úseku (tečna pro průjezd 120° je tam, ne v zatáčce u druhé křižovatky); pás nemá,
   koleje jdou z dělicího bodu průjezdem nebo ke středu. Dřív první řez sebral skoro celý úsek
   a koleje vynechal – úsek byl jen hlína plácku bez štěrku.
+  **Bledé kusy a stopa ke staveništi** (`SceneRoad.fade`, `fadeAt` v `road-works-layout.ts` –
+  nejbližší kus do 12,5 m): zarůstající cesta bledne po kusech; cesta ke staveništi rozestavěné
+  stavby (`Road.siteId`) je slabá stopa – krytí 0,2 prvním dnem práce, s postupem stavby tmavne
+  po desetinách, s hotovou stavbou plná (building-paths.md – Pravidlo 1; `SITE_TRACE_MIN`
+  ve `village-view-roads.ts`). Pěšiny dne nejsou (building-paths.md – Pravidlo 2) – obtisky
+  i pás pod nimi v polích zmizely (6. 12. 2026). Přestavba jen se změnou klíče cest (`fade` je
+  v `roadWorksKey`).
 - **Světlo:** letní slunce a obloha podle 0 A.D., kontrast 1,1. **Stíny od slunce**
   (`sun-shadows.ts`) – stínová mapa 4096 přes celou krajinu se vykreslí jednou (s denní dobou po krocích – Den a noc); vrhají je meshe
   pojmenované `trees-*`, `impostors-*` a `decor-*` (při přejmenování zachovat prefix). Znovu se

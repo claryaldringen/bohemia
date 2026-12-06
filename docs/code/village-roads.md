@@ -66,28 +66,33 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   seč luk ve stejný den po přepočtu chůze síť nepočítá znovu →
   `FieldPart.walkDistanceM`, práce přes `partWalkDistance` v `year-plan.ts` (`partWork`, `partWeight`),
   `field-progress.ts` a seči `hay.ts`).
-  **Úloha 4a – pěšiny z tras:** čáry obtisku a pás pod nimi dává `routePaths(SceneVillage.routes.list,
-pathCellM)` (`path-renderer.ts`, `updateRouteLines`; síla 0 od 5. 12. 2026 – building-paths.md,
-  Pravidlo 2, dřív z `decodeWear(wear.cells)`), přestaví se jen při
-  změně `routes.key` / `wear.day` (síť pro `paths()` a teplotní mapu se dál počítá z
-  `pathNetworkKey`, postavy po trasách přijdou v 4b); bez tras nebo bez vyšlapanosti (stará ves bez `state.roads`, zahozená data; `routeLinesOf`) i na vývojové stránce (`app/dev/landscape`, trasy nedostává) čáry sítě.
-  Pěšiny dne nemají kruhové plácky (`dayPathRibbons` / `dayPathTrack` v `path-ribbon.ts`).
-  **Data jen při změně:** `lib/scene-routes.ts` – dotaz na ves nese `routesKey` a `wearDay`,
-  server (`trimKnown` v `app/game/actions.ts`) při shodě pošle `routes.list` / `wear.cells` jako
-  `null`, klient (`keepSceneData` v `applyVillage`) doplní z posledního pohledu; akce vracejí vše. Když klient data nemá z čeho doplnit (`lostSceneData`), uloží pohled bez `stamp` a další dotaz pošle plný pohled hned. `trimKnown` ořezává jen pohled vsi, na kterou se klient ptal (`result.id`). Klíč vyšlapanosti je `wear.day` (`settleWear` posouvá den vždy; změna `cells` ve stejný den by potřebovala `rev`).
-  Scéna `path-renderer.ts` (`VillagePaths` v `LandscapeScene`: přepočet jen při změně
-  `pathNetworkKey`, odloženě; výpočet sítě, obtisky a pás pod nimi v polích jdou ve třech
-  úlohách – mezi ně se vejde snímek pohybu kamery) – obtisky `paths-worn` / `paths-earth` z `path-ribbon.ts` **nad**
-  obtisky polí a vsi (alphaIndex 3 / 3,5, lift 0,05 / 0,055, zOffset −3,5 / −4; přes osetý díl
-  úzká stopa; v pevné cestě se pěšina dne ztrácí – `roadFade`; křižovatka pevných cest je udusaný obrys
-  `junctionShape` (Úloha 12 – viz Křižovatky níž; kruhy `roadJunctions` zmizely), pěšiny dne
-  plácek nemají). **Pěšina dne
-  je nevýrazná** (Martin, 19. 10. 2026: „denní pěšina ať je nevýrazná“): vrstvy `PATH_WORN_LAYER`
-  / `PATH_EARTH_LAYER` – slabě prošlapaná tráva 0,6–1,2 m, krytí 0,2–0,45, holá hlína jen u silné
-  pěšiny, úzká a slabá, rozcestí jen jemně (`RibbonLayer.junction`); pevná cesta (`ROAD_*`) je vedle
-  ní jasně výraznější. Sníh přes `applySeasonGround` – materiály pěšin a cest zvlášť
-  (`decalMaterial(group, kind)`, `SNOW`: pěšina dne 0,3, ať stopa ve sněhu trochu prosvítá, cesta
-  0,55). Pěšiny dne stromy nemají (stromy jsou jen u pevných cest – níž).
+  **Úloha 4a – čáry z tras:** `routePaths(SceneVillage.routes.list, pathCellM)` (`routeLinesOf`
+  v `lib/scene-routes.ts`, `VillagePaths.updateRouteLines`) – síla 0 od 5. 12. 2026
+  (building-paths.md – Pravidlo 2), jen pro chodce; přestaví se jen při změně `routes.key`.
+  **Pěšiny dne ve scéně nejsou** (plán building-paths, Úloha 6 – 6. 12. 2026): obtisky pěšin dne,
+  pás pod nimi v polích, jejich funkce v `path-ribbon.ts` i skrývání pěšiny v pevné cestě zmizely;
+  `PATH_WORN_LAYER` zůstává pro stezky u prémiových míst.
+  **Data jen při změně:** `lib/scene-routes.ts` – dotaz na ves nese jen `routesKey`
+  (`knownSceneData`; server čte `parseKnownSceneData` z `village-input.ts`, den vyšlapanosti od
+  staršího klienta nečte), server (`trimKnown` v `app/game/actions/view.ts`) při shodě pošle
+  `routes.list` jako `null`, klient (`keepSceneData` v `applyVillage`) doplní z posledního
+  pohledu; akce vracejí vše. Když klient trasy nemá z čeho doplnit (`lostSceneData`), uloží
+  pohled bez `stamp` a další dotaz pošle plný pohled hned. `trimKnown` ořezává jen pohled vsi, na
+  kterou se klient ptal (`result.id`). Vyšlapanost pohled nenese.
+  Scéna `path-renderer.ts` (`VillagePaths` v `LandscapeScene`): pevné cesty z dat (`updateRoads` –
+  jen při změně `roadsKey` / `roadWorksKey` / křižovatek), stromy u nich a chodec postav. Síť
+  pěšin (`computePathNetwork`) jen pro teplotní mapu provozu vývojové stránky (`setHeatmap`;
+  přepočet odloženě při změně `pathNetworkKey`, jen se zapnutou mapou). **Pěšina** (`PATH_WORN_LAYER`
+  – Martin, 19. 10. 2026: „denní pěšina ať je nevýrazná“): slabě prošlapaná tráva 0,6–1,2 m,
+  krytí 0,2–0,45, rozcestí jen jemně (`RibbonLayer.junction`); pevná cesta (`ROAD_*`) je jasně
+  výraznější. Sníh přes `applySeasonGround` (`decalMaterial(kind)`, `SNOW_ROADS` 0,55, svahy
+  `SNOW_SLOPE`). Křižovatka pevných cest je udusaný obrys `junctionShape` (Úloha 12 – viz
+  Křižovatky níž). **Stopa ke staveništi** (building-paths.md – Pravidlo 1): cesta se `siteId`
+  rozestavěné stavby má ve `SceneRoad.fade` všechny kusy (`roadPieces`) s krytím
+  `max(SITE_TRACE_MIN, round(10 × done / cost) / 10)` (`SITE_TRACE_MIN` 0,2 – jen vzhled,
+  `village-view-roads.ts`), s blednutím ze stavu menší z obou; hotová stavba (`siteId` zmizí)
+  nebo zrušená (stavba v seznamu není) – jen bledé kusy ze stavu. Klíč obtisků
+  (`roadWorksKey`) nese `fade`, takže se cesta přestaví jen se změnou o desetinu.
   Postavy (paths.md – Odhad vzdáleností, kudy chodí postavy ve scéně): `path-router.ts` –
   `routeWalker(routes, cellM, { lines, roads, ground })`: `route` = uložená trasa od brány domu
   k cíli nebo obráceně (osa z `routeLine`, tempo `PATH_WALK`, do 30 m od obou konců); `network`
@@ -96,7 +101,7 @@ pathCellM)` (`path-renderer.ts`, `updateRouteLines`; síla 0 od 5. 12. 2026 – 
   rovně) nad grafem `walkGraph(pěšiny stálých tras se silou 0 – routeLinesOf, pevné
 cesty, půda)`; graf a půda (`walkGroundOf` + `withFieldWalk` – pole v `VillagePaths.walkGround`
   v paměti podle dílů a jejich ceny) se staví až při prvním dotazu, dotazy v paměti (4 000).
-  `VillagePaths` staví chodce při změně klíče tras, dne vyšlapanosti nebo `roadsKey`; bez tras
+  `VillagePaths` staví chodce při změně klíče tras nebo `roadsKey`; bez tras
   `paths()` = null a postavy jdou krátkým pohybem. `walkRoute` (`villager-plan-geometry.ts`):
   uložená trasa, když je nejvýš o `STORED_ROUTE_SLACK` (10 %) delší než odhad → `network`
   (`pathRouteOk`) → rovně kolem domů (`straightRoute`) → uložená delší → `network`
@@ -185,8 +190,7 @@ cesty, půda)`; graf a půda (`walkGroundOf` + `withFieldWalk` – pole v `Villa
   25 m: zmizí oklika; vše v `tidyRoads`) → **díry** (volný konec do 12 m od jiného
   úseku, který není u konce trasy roční sítě – brány, cíle) se napojí (`joinRoadGaps`, starší
   vsi jednou při načtení `withRoadsV2`) a určí se skutečné volné
-  konce `Road.openEnds` (jen tam se pás cesty ve scéně vytrácí; pěšina dne se za koncem úseku
-  neskrývá – `roadFade`; konec úklidu do 5. 12. 2026) → místa na stromy (`roadTreeSpots`, `plantingBlocker` – ne ve vsi, na
+  konce `Road.openEnds` (jen tam se pás cesty ve scéně vytrácí; konec úklidu do 5. 12. 2026) → místa na stromy (`roadTreeSpots`, `plantingBlocker` – ne ve vsi, na
   čtvercích staveb (pole ano – Pole jako krajina), v lese, ve vodě, u překážek krajiny) → konec pařezů a stromy odstraněné stavbou →
   uchycení (10 % ročně, los ze seedu vsi, roku a místa). Čísla v `rules*.ts` (`ROADS`,
   `ROAD_TREES`). Stadium stromu jen ze dne (`road-trees.ts`: `roadTreeLook` – keř, strom
@@ -719,7 +723,8 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   v pětině → stopa zaroste za rok). Cesty s různým `siteId` / `to` / `from` `mergeRoadChains`
   (`chainPair`) nespojí. Nová ves (`emptyRoads`) má příznaky převodů olemování a průseku (`liningPlanned`,
   `swathChecked`) – jinak by je načtení provedlo, až ves dostane první cestu, a dopočet
-  s načítáním by se lišil od dopočtu vcelku. Testy `site-roads.test.ts`,
+  s načítáním by se lišil od dopočtu vcelku. Ve scéně je cesta se `siteId` slabá stopa, která
+  s postupem stavby tmavne (`SceneRoad.fade` – bod Scéna výš). Testy `site-roads.test.ts`,
   `site-roads-village.test.ts` (křižovatka, jeden pokus, hotová za den, zrušení, první cesta vsi
   drží obě stavby, přestavba na novém pozemku, vcelku i po kouscích).
 

@@ -541,12 +541,10 @@ export interface SceneVillage {
    */
   forts?: SceneFortification[];
   /**
-   * Trasy lidí (paths.md – Trasy) – pěšiny ve scéně vedou po nich. `list` je při dotazu na ves
+   * Trasy lidí (paths.md – Trasy) – postavy ve scéně chodí po nich. `list` je při dotazu na ves
    * `null`, když klient už má trasy téhož `key` (klient drží poslední – `keepSceneData`).
    */
   routes?: SceneRoutes;
-  /** Vyšlapanost (síla pěšin) – `cells` je `null` při dotazu, když klient má týž `day`. */
-  wear?: SceneWear;
   /** Střed vsi (dvorec) – vozová cesta se staví od konce blíž k němu (náhled). */
   home?: { x: number; z: number };
   /**
@@ -665,14 +663,6 @@ export interface SceneWeather {
 export interface SceneRoutes {
   key: string;
   list: StoredRoute[] | null;
-}
-
-/** Vyšlapanost vsi pro scénu (`RoadWear` bez práce); `cells` null = beze změny oproti klientovi. */
-export interface SceneWear {
-  day: number;
-  /** Strana políčka vyšlapanosti (`RoadWear.cellM`) – chybí u políček 7,5 m z doby před převodem. */
-  cellM?: number;
-  cells: string | null;
 }
 
 /**

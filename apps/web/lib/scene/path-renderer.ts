@@ -42,15 +42,6 @@ import {
   prepareAppleMaterial,
   setInstances,
 } from './orchard-renderer';
-import {
-  PATH_EARTH_LAYER,
-  PATH_WORN_LAYER,
-  dayPathRibbons,
-  dayPathTrack,
-  roadFade,
-  type RibbonLayer,
-} from './path-ribbon';
-import type { Track } from './track-mask';
 import { junctionsKey } from './junction-shape';
 import { RoadWorks, roadRibbonMeshes } from './road-works';
 import {
@@ -80,42 +71,30 @@ import { decalGrid } from './village-layout';
 import { createDecalMaterial, createDecalMesh, type HeightFn } from './village-meshes';
 import type { VillagerPaths } from './villager-plan';
 
-// Vyšlapané pěšiny a pevné cesty ve scéně (docs/design/paths.md, roads.md). Síť pěšin dne
-// spočítá v prohlížeči stejná funkce herního jádra jako na serveru (`computePathNetwork` –
-// vzdálenost chůze na pole), jen když se změní rozložení vsi nebo místa práce dne – odloženě
-// a nikdy za snímek. Kreslí se jako obtisky nad poli a obtisky vsi – pěšina dne nevýrazně (slabě
-// prošlapaná tráva, holá hlína jen úzká a slabá u silné pěšiny; přes osetý díl jen úzká stopa –
-// Martin, 19. 10. 2026: „denní pěšina ať je nevýrazná“). Pevné cesty jsou herní data
-// (`SceneVillage.roads`) – kreslí se stále stejně jako plně vyšlapaný pás (upravená širší) a jsou
-// vedle pěšin dne jasně výraznější; pěšina dne se v nich ztrácí;
-// stromy u nich (`SceneVillage.roadTrees`, path-trees.ts) se mění jen se změnou dat. Postavy po
-// pěšinách chodí a jdou po nich rychleji (`paths()` pro villager-plan.ts).
+// Pevné cesty ve scéně (docs/design/roads.md, building-paths.md). Cesty jsou herní data
+// (`SceneVillage.roads`) – kreslí se jako plně vyšlapaný pás (upravená širší); cesta ke staveništi
+// je slabá stopa, která s postupem stavby tmavne (`SceneRoad.fade`). Pěšiny dne nejsou
+// (building-paths.md – Pravidlo 2). Stromy u cest (`SceneVillage.roadTrees`, path-trees.ts) se
+// mění jen se změnou dat. Postavy chodí po trasách a cestách (`paths()` pro villager-plan.ts).
+// Síť pěšin (`computePathNetwork`) se v prohlížeči počítá jen pro teplotní mapu provozu vývojové
+// stránky – odloženě a nikdy za snímek.
 
 /** Po změně vsi se síť přepočítá až po takové pauze (ms) – dotazy na ves chodí za sebou. */
 const RECOMPUTE_DELAY_MS = 250;
-/**
- * Výška obtisků pěšin nad terénem (m) – nad obtisky polí (do 0,045) a vsi (0,03–0,045), aby
- * pěšina přes úhor a pastvinu nezmizela pod polem (Martin).
- */
+/** Výška obtisků cest nad terénem (m) – nad obtisky polí (do 0,045) a vsi (0,03–0,045). */
 const LIFT = { worn: 0.05, earth: 0.055, gravel: 0.06, slope: 0.045, heatmap: 0.12 };
 /** Pořadí průhledných obtisků – po polích (1–2) a vsi (1–2), před postavami (5). */
 const ALPHA_INDEX = { worn: 3, earth: 3.5, gravel: 3.7, slope: 2.8 };
 /** Posun hloubky – vyhraje nad poli (−2 / −3) i v dálce. */
 const Z_OFFSET = { worn: -3.5, earth: -4, gravel: -4.5, slope: -3.2 };
-/**
- * Sníh na obtiscích (podíl zasypání – menší = víc prosvítá): pevná cesta pod sněhem zřetelně
- * prosvítá (ušlapaný sníh), nevýrazná pěšina dne se zasype méně, ať její stopa ve sněhu pořád
- * trochu prosvítá.
- */
-const SNOW = { roads: 0.55, paths: 0.3 } as const;
+/** Sníh na obtiscích cest (podíl zasypání): pevná cesta pod sněhem zřetelně prosvítá. */
+const SNOW_ROADS = 0.55;
 /** Holá hlína svahů úvozu a náspu – o něco tmavší než udusaná cesta. */
 const SLOPE_COLOR: [number, number, number] = [0.78, 0.64, 0.5];
 /** Lem hrany úvozu (světlá odkrytá zemina) a paty náspu (tmavá nakypřená hlína) – Úloha 13. */
 const EDGE_COLOR = { cut: [0.95, 0.86, 0.7], fill: [0.4, 0.3, 0.22] } as const;
 /** Sníh na svazích výkopu leží tenčí – hlína prosvítá (roads.md). */
 const SNOW_SLOPE = 0.3;
-/** Přes osetý díl (pěšina ho obchází – výjimečně) jen úzká stopa: násobek šířky. */
-const SOWN_WIDTH = 0.45;
 
 export interface PathsEnvironment {
   landscape: Landscape;
@@ -130,7 +109,7 @@ export interface PathsEnvironment {
   baseHeight?: HeightFn;
   pitCuts: PitCuts;
   addShadowCaster(mesh: Mesh): void;
-  /** Nová síť pěšin (postavy chodí po ní) – překreslit. */
+  /** Nový chodec (nové trasy nebo cesty – postavy chodí po nich) – překreslit. */
   onChange(): void;
   /** Dočetla se textura nebo model – překreslit. */
   requestRender(): void;
@@ -140,7 +119,7 @@ export interface PathsEnvironment {
 
 /** Čísla posledního výpočtu (vývojová stránka, měření). */
 export interface PathStats {
-  /** Výpočet sítě pěšin dne (ms) a terénu okna s překážkami (ms, jen při změně okna). */
+  /** Výpočet sítě pěšin (ms, jen s teplotní mapou) a terénu okna s překážkami (ms). */
   ms: number;
   terrainMs: number;
   cells: number;
@@ -152,40 +131,29 @@ export interface PathStats {
 }
 
 /**
- * Pěšiny vsi: `update` naplánuje přepočet sítě (jen při změně klíče, odloženě), po výpočtu
- * přestaví obtisky a ohlásí změnu. Pevné cesty a stromy u nich přestaví hned, jen když se změní
- * data vsi.
+ * Cesty vsi: pevné cesty a stromy u nich se přestaví hned, jen když se změní data vsi; nové trasy
+ * nebo cesty dají postavám nového chodce. Síť pěšin jen s teplotní mapou (odloženě).
  */
 export class VillagePaths {
   private village: SceneVillage | null = null;
-  /** Klíč tras a vyšlapanosti, ze kterých jsou `routeLines`. */
+  /** Klíč tras, ze kterých jsou `routeLines`. */
   private linesKey = '';
-  /** Čáry pěšin z tras; null = z sítě (bez tras). */
+  /** Čáry tras pro chodce (síla 0); null = bez tras. */
   private routeLines: PathLine[] | null = null;
   /** Náhled tras vozových cest (vytyčení) – vybraná cesta hráče; jinak prázdné. */
   private wagonPreview: { x: number; z: number }[][] = [];
+  /** Klíč vsi pro síť pěšin (`pathNetworkKey`). */
   private key = '';
   private timer: ReturnType<typeof setTimeout> | null = null;
-  /** Odložené obtisky nové sítě (`recompute` – síť a obtisky ve dvou úlohách). */
-  private showTimer: ReturnType<typeof setTimeout> | null = null;
   /** Terén okna s překážkami krajiny – přepočítá se jen s novým oknem nebo změnou překážek. */
   private obstacleTerrain: { key: string; terrain: PathTerrain } | null = null;
+  /** Síť pěšin pro teplotní mapu (vývojová stránka); bez teplotní mapy null. */
   private network: PathNetwork | null = null;
-  /**
-   * Pěšiny a pás pod nimi jsou ze stálých tras vsi bez sítě pěšin (`recompute` – hra má trasy ze
-   * serveru, síť by se počítala jen pro teplotní mapu a čísla vývojové stránky).
-   */
-  private routesOnly = false;
-  /** Pás z `initialTrack` – `show` ho pro tytéž čáry a touž ves použije znovu. */
-  private primed: { lines: PathLine[]; village: SceneVillage; track: Track } | null = null;
-  /** Pás pěšin dne pro masku polí (pod pěšinou obilí neroste – track-mask.ts). */
-  private track: Track | null = null;
   private router: VillagerPaths | null = null;
-  /** Klíč tras, vyšlapanosti a pevných cest, ze kterých je `router` (null = bez tras). */
+  /** Klíč tras a pevných cest, ze kterých je `router` (null = bez tras). */
   private walkKey: string | null = null;
   /** Půda chůze s poli vsi pro `router` a klíč dílů, ze kterých je (`walkGround`). */
   private fieldWalk: { key: string; ground: WalkGround } | null = null;
-  private meshes: Mesh[] = [];
   /** Pevné cesty (obtisky z dat) a jejich klíč. */
   private roadMeshes: Mesh[] = [];
   private roadKey = '';
@@ -218,8 +186,9 @@ export class VillagePaths {
   }
 
   /**
-   * Ves se změnila – pevné cesty a stromy u nich se přestaví hned (jen při změně dat), pěšiny dne
-   * se přepočítají odloženě, když se změnilo, na čem závisí.
+   * Ves se změnila – pevné cesty a stromy u nich se přestaví hned (jen při změně dat), chodec
+   * s novými trasami nebo cestami; síť pěšin pro teplotní mapu odloženě, když se změnilo, na čem
+   * závisí.
    */
   update(village: SceneVillage): void {
     if (this.disposed) return;
@@ -227,9 +196,13 @@ export class VillagePaths {
     this.updateRoads(village);
     this.updateRouteLines(village);
     const key = pathNetworkKey(village);
-    if (key === this.key) return;
-    this.key = key;
-    this.scheduleRecompute();
+    if (key !== this.key) {
+      this.key = key;
+      // síť staré vsi neplatí – bez teplotní mapy se nepočítá vůbec
+      this.network = null;
+      if (this.heatmap) this.scheduleRecompute();
+    }
+    if (!this.network) this.stats = this.plainStats();
   }
 
   private scheduleRecompute(): void {
@@ -240,53 +213,46 @@ export class VillagePaths {
     }, RECOMPUTE_DELAY_MS);
   }
 
+  /** Čísla bez sítě pěšin – čáry tras, pevné cesty a stromy u nich. */
+  private plainStats(): PathStats {
+    return {
+      ms: 0,
+      terrainMs: 0,
+      cells: 0,
+      trips: 0,
+      lines: this.routeLines?.length ?? 0,
+      roads: this.roads.length,
+      trees: this.trees.length,
+    };
+  }
+
   /**
-   * Čáry pěšin z uložených tras (`routePaths`) – jen při změně klíče tras nebo dne vyšlapanosti;
-   * pak se pásy přestaví z poslední sítě. Bez tras (vývojová stránka bez serveru) čáry sítě.
+   * Čáry tras (`routePaths`, síla 0) – jen při změně klíče tras. Postavy chodí po trasách
+   * a pevných cestách (path-router.ts – týž model jako odhad simulace): nové trasy nebo cesty =
+   * nový chodec; bez tras (vývojová stránka bez serveru, zahozená data) postavy jdou krátkým
+   * pohybem.
    */
   private updateRouteLines(village: SceneVillage): void {
     const list = village.routes?.list ?? null;
-    const key = routeLinesKey(village);
-    const linesChanged = key !== this.linesKey;
-    if (linesChanged) {
+    const key = list ? (village.routes?.key ?? '') : '';
+    if (key !== this.linesKey) {
       this.linesKey = key;
-      // bez vyšlapanosti (ves bez `state.roads`, zahozená data) čáry sítě – pěšiny nezmizí
       this.routeLines = routeLinesOf(village, pathCellM(this.env.landscape));
     }
-    // postavy chodí po síti vsi (path-router.ts – pěšiny stálých tras se silou z vyšlapanosti
-    // a pevné cesty, týž model jako odhad simulace) – nové trasy, vyšlapanost nebo cesty = nový
-    // chodec; bez tras (vývojová stránka bez serveru, zahozená data) postavy jdou krátkým pohybem
     const roads = village.roads ?? [];
-    const walkKey = list ? `${key}|${village.routes?.key ?? ''}|${roadsKey(roads)}` : null;
-    if (walkKey !== this.walkKey) {
-      this.walkKey = walkKey;
-      const landscape = this.env.landscape;
-      this.router = list
-        ? routeWalker(list, pathCellM(landscape), {
-            lines: this.routeLines,
-            roads,
-            // půda chůze rovně jako v simulaci (krajina a pole vsi) – až při prvním dotazu
-            ground: () => this.walkGround(village),
-          })
-        : null;
-      this.env.onChange();
-    }
-    if (!linesChanged) return;
-    // pěšiny jen ze stálých tras, které zmizely – čáry dá až síť pěšin
-    if (this.routesOnly && !this.routeLines) {
-      this.scheduleRecompute();
-      return;
-    }
-    if ((this.network || this.routesOnly) && this.key !== '') {
-      const network = this.network;
-      const routes = this.routesOnly;
-      const stats = this.stats;
-      if (this.showTimer !== null) clearTimeout(this.showTimer);
-      this.showTimer = setTimeout(() => {
-        this.showTimer = null;
-        if (!this.disposed && stats) this.show(network, stats, routes);
-      }, 0);
-    }
+    const walkKey = list ? `${key}|${roadsKey(roads)}` : null;
+    if (walkKey === this.walkKey) return;
+    this.walkKey = walkKey;
+    const landscape = this.env.landscape;
+    this.router = list
+      ? routeWalker(list, pathCellM(landscape), {
+          lines: this.routeLines,
+          roads,
+          // půda chůze rovně jako v simulaci (krajina a pole vsi) – až při prvním dotazu
+          ground: () => this.walkGround(village),
+        })
+      : null;
+    this.env.onChange();
   }
 
   /**
@@ -315,49 +281,14 @@ export class VillagePaths {
     return this.fieldWalk.ground;
   }
 
-  /**
-   * Pás pěšin dne ze stálých tras vsi ještě před první sítí pěšin – pole se při otevření hry
-   * postaví rovnou s ním (jinak se bloky u pěšin staví dvakrát: bez pásu a po síti znovu). Pás
-   * je týž, jaký pak dá `show` (čáry stálých tras, ne čáry sítě); bez tras, bez okna pěšin nebo
-   * po prvním `show` null – pás přijde jako dřív se sítí.
-   */
-  initialTrack(village: SceneVillage): Track | null {
-    if (this.disposed || this.network || this.routesOnly) return null;
-    const landscape = this.env.landscape;
-    if (!villagePathBounds(village, landscape)) return null;
-    const lines = routeLinesOf(village, pathCellM(landscape));
-    if (!lines || lines.length === 0) return null;
-    // čáry tras si `update` nechá (týž klíč) a `show` pro touž ves vrátí týž pás – pole se pak
-    // nepřestavují; `pathTrack` ho vrací hned, jinak by nový chodec (`onChange` z `update`) polím
-    // pás zase vzal
-    this.linesKey = routeLinesKey(village);
-    this.routeLines = lines;
-    this.track = dayTrackOf(lines, sownWidthOf(village), roadFade(village.roads ?? []));
-    this.primed = { lines, village, track: this.track };
-    return this.track;
-  }
-
-  /** Přepočítá hned (bez čekání) – testovací háčky a vývojová stránka. */
-  flush(): void {
-    if (this.timer === null) return;
-    clearTimeout(this.timer);
-    this.timer = null;
-    this.recompute(false);
-  }
-
-  /** Trasy po pěšinách a pochůzky domácností pro postavy; bez sítě null. */
-  /** Pás pěšin dne (stejné průřezy jako obtisk) – pod ním pole nekreslí obilí; bez sítě null. */
-  pathTrack(): Track | null {
-    return this.track;
-  }
-
+  /** Trasy a pevné cesty pro postavy; bez tras null. */
   paths(): VillagerPaths | null {
     return this.router;
   }
 
   /**
-   * Terén se změnil (úvoz a násep vozové cesty): obtisky pevných cest, kolíky a díly a pěšiny dne
-   * se přestaví na novém terénu (stromy u cest taky) – při další aktualizaci vsi.
+   * Terén se změnil (úvoz a násep vozové cesty): obtisky pevných cest, kolíky a díly se přestaví
+   * na novém terénu (stromy u cest taky) – při další aktualizaci vsi.
    */
   terrainChanged(bounds: { minX: number; minZ: number; maxX: number; maxZ: number }): void {
     const near = (points: readonly { x: number; z: number }[], pad: number): boolean =>
@@ -390,10 +321,10 @@ export class VillagePaths {
     if (this.village) this.updateRoads(this.village);
   }
 
-  /** Vývojová volba: pěšiny a pevné cesty (obtisky i stromy) vidět / skrýt. */
+  /** Vývojová volba: pevné cesty (obtisky i stromy) vidět / skrýt. */
   setVisible(visible: boolean): void {
     this.visible = visible;
-    for (const mesh of [...this.meshes, ...this.roadMeshes]) mesh.setEnabled(visible);
+    for (const mesh of this.roadMeshes) mesh.setEnabled(visible);
     this.works.setVisible(visible);
     if (this.stakeMesh) setInstances(this.stakeMesh, visible ? this.stakes : []);
     void Promise.all(
@@ -407,11 +338,11 @@ export class VillagePaths {
   /** Vývojová volba: teplotní mapa provozu (cest za den) přes okno pěšin. */
   setHeatmap(enabled: boolean): void {
     this.heatmap = enabled;
-    // provoz zná jen síť pěšin – pěšiny ze stálých tras ji nepočítaly
-    if (enabled && this.routesOnly && !this.network) {
+    // provoz zná jen síť pěšin – bez teplotní mapy se nepočítá
+    if (enabled && !this.network) {
       if (this.timer !== null) clearTimeout(this.timer);
       this.timer = null;
-      this.recompute(false);
+      this.recompute();
       return;
     }
     this.rebuildHeatmap();
@@ -421,9 +352,7 @@ export class VillagePaths {
   dispose(): void {
     this.disposed = true;
     if (this.timer !== null) clearTimeout(this.timer);
-    if (this.showTimer !== null) clearTimeout(this.showTimer);
-    for (const mesh of [...this.meshes, ...this.roadMeshes]) mesh.dispose();
-    this.meshes = [];
+    for (const mesh of this.roadMeshes) mesh.dispose();
     this.roadMeshes = [];
     this.heatmapMesh?.dispose();
     this.heatmapMesh = null;
@@ -451,7 +380,7 @@ export class VillagePaths {
         {
           height: this.env.decalHeight,
           smoothHeight: this.env.groundHeight,
-          material: (kind) => this.decalMaterial('roads', kind),
+          material: (kind) => this.decalMaterial(kind),
           lift: { worn: LIFT.worn, earth: LIFT.earth, gravel: LIFT.gravel },
           alphaIndex: ALPHA_INDEX,
         },
@@ -472,7 +401,7 @@ export class VillagePaths {
           color: SLOPE_COLOR,
           uv: 9,
         });
-        mesh.material = this.decalMaterial('roads', 'slope');
+        mesh.material = this.decalMaterial('slope');
         mesh.alphaIndex = ALPHA_INDEX.slope;
         this.roadMeshes.push(mesh);
         // lem hrany úvozu a paty náspu (obtisk ≈ 0,6 m) – svah je poznat i z dálky
@@ -492,7 +421,7 @@ export class VillagePaths {
             color: [...EDGE_COLOR[kind]],
             uv: 9,
           });
-          edgeMesh.material = this.decalMaterial('roads', 'slope');
+          edgeMesh.material = this.decalMaterial('slope');
           edgeMesh.alphaIndex = ALPHA_INDEX.slope + 0.1;
           this.roadMeshes.push(edgeMesh);
         }
@@ -539,31 +468,17 @@ export class VillagePaths {
     }
   }
 
-  private recompute(defer = true): void {
+  /** Síť pěšin pro teplotní mapu provozu (vývojová stránka) – jen se zapnutou mapou. */
+  private recompute(): void {
     const village = this.village;
-    if (!village || this.disposed) return;
-    // okno i s nejbližší vodou – pěšina k potoku je vidět vždy (paths.md – Pochůzky pro vodu)
+    if (!village || this.disposed || !this.heatmap) return;
+    // okno i s nejbližší vodou (paths.md – Pochůzky pro vodu)
     const bounds = villagePathBounds(village, this.env.landscape);
-    const counts = { roads: this.roads.length, trees: this.trees.length };
     if (!bounds) {
-      this.show(null, { ms: 0, terrainMs: 0, cells: 0, trips: 0, lines: 0, ...counts });
-      return;
-    }
-    // ves se stálými trasami (hra): pěšiny dne i pás pod nimi se kreslí z tras, síť pěšin
-    // (≈ 0,3 s při každé změně dílů polí – při pohybu kamery zaškobrtnutí) se nepočítá; jen pro
-    // teplotní mapu provozu (vývojová stránka)
-    if (this.routeLines && !this.heatmap) {
-      const stats = { ms: 0, terrainMs: 0, cells: 0, trips: 0, lines: this.routeLines.length };
-      if (this.showTimer !== null) clearTimeout(this.showTimer);
-      this.showTimer = null;
-      if (!defer) {
-        this.show(null, { ...stats, ...counts }, true);
-        return;
-      }
-      this.showTimer = setTimeout(() => {
-        this.showTimer = null;
-        if (!this.disposed) this.show(null, { ...stats, ...counts }, true);
-      }, 0);
+      this.network = null;
+      this.stats = this.plainStats();
+      this.rebuildHeatmap();
+      this.env.requestRender();
       return;
     }
     const landscape = this.env.landscape;
@@ -596,87 +511,23 @@ export class VillagePaths {
       terrain,
       tree: (id) => obstaclePosition(layer, id),
     });
-    const stats = {
+    this.network = network;
+    this.stats = {
       ms: performance.now() - t0,
       terrainMs,
       cells: terrain.width * terrain.height,
       trips: network.trips,
       lines: network.lines.length,
-      ...counts,
+      roads: this.roads.length,
+      trees: this.trees.length,
     };
-    if (this.showTimer !== null) clearTimeout(this.showTimer);
-    this.showTimer = null;
-    if (!defer) {
-      this.show(network, stats);
-      return;
-    }
-    // obtisky pěšin (a pak pás pod nimi v polích) až v další úloze – výpočet sítě a stavba
-    // obtisků jsou dvě kratší úlohy, mezi které se vejde snímek pohybu kamery
-    this.showTimer = setTimeout(() => {
-      this.showTimer = null;
-      if (!this.disposed) this.show(network, stats);
-    }, 0);
-  }
-
-  private show(network: PathNetwork | null, stats: PathStats, routesOnly = false): void {
-    this.network = network;
-    this.routesOnly = routesOnly;
-    const primed = this.primed;
-    this.primed = null;
-    this.stats = stats;
-    for (const mesh of this.meshes) mesh.dispose();
-    this.meshes = [];
-    this.track = null;
-    const lines = this.routeLines ?? network?.lines ?? [];
-    if ((network || routesOnly) && lines.length > 0) {
-      // pěšina dne se v pevné cestě ztrácí – cesta se kreslí zvlášť z dat
-      const fade = roadFade(this.roads);
-      const width = sownWidthOf(this.village);
-      for (const kind of ['worn', 'earth'] as const) {
-        const mesh = this.ribbon(`paths-${kind}`, lines, kind, width, fade);
-        if (mesh.getTotalIndices() > 0) this.meshes.push(mesh);
-        else mesh.dispose();
-      }
-      this.track =
-        primed && primed.lines === lines && primed.village === this.village
-          ? primed.track
-          : dayTrackOf(lines, width, fade);
-    }
-    for (const mesh of this.meshes) mesh.setEnabled(this.visible);
     this.rebuildHeatmap();
-    this.env.onChange();
+    this.env.requestRender();
   }
 
-  private ribbon(
-    name: string,
-    lines: readonly PathLine[],
-    kind: 'worn' | 'earth',
-    widthAt: (x: number, z: number) => number,
-    alphaAt?: (x: number, z: number) => number,
-    layer: RibbonLayer = kind === 'worn' ? PATH_WORN_LAYER : PATH_EARTH_LAYER,
-    color?: [number, number, number],
-  ): Mesh {
-    const grid = dayPathRibbons(lines, layer, widthAt, alphaAt);
-    const mesh = createDecalMesh(this.scene, name, grid, {
-      height: this.env.decalHeight,
-      smoothHeight: this.env.groundHeight,
-      lift: kind === 'worn' ? LIFT.worn : LIFT.earth,
-      // prošlapaná tráva do hněda, holá udusaná hlína tmavší a teplejší (jako u vchodu obydlí)
-      color: color ?? (kind === 'worn' ? [0.92, 0.84, 0.7] : [0.9, 0.74, 0.58]),
-      uv: kind === 'worn' ? 20 : 14,
-    });
-    mesh.material = this.decalMaterial('paths', kind);
-    // nad obtisky polí a vsi (alphaIndex 1–2) – pěšina přes úhor zůstane vidět
-    mesh.alphaIndex = ALPHA_INDEX[kind];
-    return mesh;
-  }
-
-  /** Materiál obtisku pěšin dne (`paths`) nebo pevných cest (`roads`) – liší se sněhem. */
-  private decalMaterial(
-    group: 'paths' | 'roads',
-    kind: 'worn' | 'earth' | 'gravel' | 'slope',
-  ): Material {
-    const name = `${group}-${kind}`;
+  /** Materiál obtisku pevných cest a svahů úvozu a náspu (`roads-*`). */
+  private decalMaterial(kind: 'worn' | 'earth' | 'gravel' | 'slope'): Material {
+    const name = `roads-${kind}`;
     let material = this.materials.get(name);
     if (!material) {
       // štěrk zpevněných kolejí vozové cesty a holá hlína svahů úvozu a náspu (roads.md –
@@ -687,9 +538,9 @@ export class VillagePaths {
         zOffset: Z_OFFSET[kind],
       });
       applyPitCut(decal, this.env.pitCuts);
-      // tráva usychá jako terén, v zimě pěšinu zasype sníh – ušlapaná stopa prosvítá
+      // tráva usychá jako terén, v zimě cestu zasype sníh – ušlapaná stopa prosvítá
       // za deště kaluže na cestách (disasters.md – Ve scéně, Deštivé léto)
-      applySeasonGround(decal, kind === 'slope' ? SNOW_SLOPE : SNOW[group], true);
+      applySeasonGround(decal, kind === 'slope' ? SNOW_SLOPE : SNOW_ROADS, true);
       const texture = decal.diffuseTexture;
       if (texture instanceof Texture && !texture.isReady()) {
         texture.onLoadObservable.addOnce(() => this.env.requestRender());
@@ -829,43 +680,4 @@ export function heatColor(trips: number): [number, number, number] {
   const a = stops[k]!;
   const b = stops[k + 1]!;
   return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
-}
-
-/** Šířka pěšiny v bodě: přes osetý díl (zelí, obilí) jen úzká stopa, jinde plná. */
-/** Klíč čar stálých tras (trasy a den vyšlapanosti); bez tras nebo vyšlapanosti prázdný. */
-function routeLinesKey(village: SceneVillage): string {
-  const list = village.routes?.list ?? null;
-  const cells = village.wear?.cells ?? null;
-  return list && cells !== null ? `${village.routes?.key}|${village.wear?.day ?? ''}|` : '';
-}
-
-/**
- * Pás pěšin dne z čar (`show`, `initialTrack`): pod pěšinou dne obilí neroste – pás v šířce
- * prošlapané trávy (přes osetý díl úzká stopa); síla po čtvrtinách, ať drobné změny provozu bloky
- * polí nepřestavují každý den.
- */
-function dayTrackOf(
-  lines: readonly PathLine[],
-  width: (x: number, z: number) => number,
-  fade: ((x: number, z: number) => number) | undefined,
-): Track {
-  return dayPathTrack(
-    lines.map((line) => ({
-      ...line,
-      strength: line.strength.map((v) => (v > 0 ? Math.ceil(v * 4) / 4 : 0)),
-    })),
-    PATH_WORN_LAYER,
-    width,
-    fade,
-  );
-}
-
-function sownWidthOf(village: SceneVillage | null): (x: number, z: number) => number {
-  const sown = (village?.fields ?? [])
-    .flatMap((f) => f.parts)
-    .filter((p) => p.stage === 'sown' || p.stage === 'ready' || p.stage === 'founding');
-  return (x, z) =>
-    sown.some((p) => Math.abs(x - p.x) < p.size / 2 && Math.abs(z - p.z) < p.size / 2)
-      ? SOWN_WIDTH
-      : 1;
 }

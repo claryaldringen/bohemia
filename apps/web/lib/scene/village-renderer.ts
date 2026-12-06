@@ -63,7 +63,6 @@ import {
 import { eaveTufts, smokeVent, type TuftModel } from './dwelling-decor';
 import { hasPit, pitShapeOf, type PitCut } from './dwelling-pit';
 import { FieldRenderer } from './field-renderer';
-import type { Track } from './track-mask';
 import type { HayMeadow } from './hay-meadows';
 import { HomesteadRenderer } from './homestead';
 import { plotInward } from './homestead-layout';
@@ -935,14 +934,6 @@ export class VillageRenderer {
   /** Obilí ve větru (jen v záběru); vrátí true, když je co překreslit. */
   animateFields(nowMs: number, camera: Camera | null): boolean {
     return this.fields.animate(nowMs, camera);
-  }
-
-  /**
-   * Pás pěšin dne (path-renderer.ts) – pod ním pole nekreslí obilí; volá se s novou sítí pěšin.
-   * Vrátí true, když je co překreslit.
-   */
-  setPathTrack(track: Track | null): boolean {
-    return this.fields.setPaths(track);
   }
 
   /**

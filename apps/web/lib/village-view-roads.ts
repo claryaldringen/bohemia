@@ -28,6 +28,8 @@ import {
   roadAppleStage,
   roadLengthM,
   roadFullCondition,
+  roadPieces,
+  ROADS,
   roadTreeLook,
   roadTreeSpeed,
   roadUpgradeOptions,
@@ -181,6 +183,10 @@ export function sceneRoads(
       });
     });
   }
+  // postup rozestavěných staveb – stopa cesty ke staveništi tmavne s ním
+  const siteDone = new Map(
+    (state.constructions ?? []).map((c) => [c.id, c.cost > 0 ? c.done / c.cost : 1]),
+  );
   return (state.roads?.roads ?? []).map((r) => {
     const onTrail = trailWork.get(r.id);
     // dostavěný úsek rozestavěné stezky už stavbu nemá
@@ -212,7 +218,8 @@ export function sceneRoads(
         : {}),
       // opuštěný kus pod stavbou a bledé kusy zarůstající cesty (paths.md – Zarůstání)
       ...(r.abandoned ? { abandoned: true as const } : {}),
-      ...(fadeOf(r) ? { fade: fadeOf(r)! } : {}),
+      // a stopa ke staveništi (building-paths.md – Pravidlo 1) – krytí podle postupu stavby
+      ...(fadeOf(r, siteDone) ? { fade: fadeOf(r, siteDone)! } : {}),
       // skutečné volné konce (brána, cíl) – jen tam se pás cesty vytrácí
       ...(r.openEnds ? { openEnds: [r.openEnds[0], r.openEnds[1]] as [boolean, boolean] } : {}),
       // loňské jízdy vozů – náhled vozové cesty (roads.md – Vozová cesta); jen kde vozy jezdí
@@ -444,16 +451,56 @@ export function sceneRoadTrees(
   });
 }
 
-/** Bledé kusy cesty – krytí pásu od poloviny plného stavu úměrně klesá, na desetiny. */
-function fadeOf(road: Road): { x: number; z: number; strength: number }[] | undefined {
-  if (!road.condition) return undefined;
+/**
+ * Nejslabší krytí stopy ke staveništi (building-paths.md – Pravidlo 1: „první den práce na
+ * staveništi … slabá stopa a s postupem stavby tmavne“) – jen vzhled.
+ */
+export const SITE_TRACE_MIN = 0.2;
+
+/** Krytí pásu cesty ve světě (x, z): bledý kus nejbližší do půl kusu (`roadPieces`), jinak plné. */
+function fadeAt(
+  fade: readonly { x: number; z: number; strength: number }[],
+  x: number,
+  z: number,
+): number {
+  let best = 1;
+  let nearest = ROADS.pieceM / 2;
+  for (const f of fade) {
+    const d = Math.hypot(f.x - x, f.z - z);
+    if (d <= nearest) {
+      nearest = d;
+      best = f.strength;
+    }
+  }
+  return best;
+}
+
+/**
+ * Bledé kusy cesty – krytí pásu od poloviny plného stavu úměrně klesá, na desetiny. Stopa ke
+ * staveništi rozestavěné stavby (`Road.siteId`, `siteDone` – hotový podíl stavby) má na všech
+ * kusech krytí `max(SITE_TRACE_MIN, postup)` na desetiny, s blednutím ze stavu menší z obou.
+ */
+function fadeOf(
+  road: Road,
+  siteDone: ReadonlyMap<number, number>,
+): { x: number; z: number; strength: number }[] | undefined {
   const full = roadFullCondition(road);
-  const fade = road.condition
+  const fade = (road.condition ?? [])
     .map((q) => ({
       x: q.x,
       z: q.z,
       strength: Math.round(Math.max(0, Math.min(1, (2 * q.c) / full)) * 10) / 10,
     }))
     .filter((q) => q.strength < 1);
+  const done = road.siteId !== undefined ? siteDone.get(road.siteId) : undefined;
+  const trace =
+    done === undefined ? 1 : Math.max(SITE_TRACE_MIN, Math.round(10 * Math.min(1, done)) / 10);
+  if (trace < 1) {
+    return roadPieces(road.points).map((p) => ({
+      x: p.x,
+      z: p.z,
+      strength: Math.min(trace, fadeAt(fade, p.x, p.z)),
+    }));
+  }
   return fade.length > 0 ? fade : undefined;
 }

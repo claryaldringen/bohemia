@@ -8,7 +8,7 @@ import {
   type VillageNone,
   type WithPlayerNotices,
 } from '@/lib/player-notices';
-import { trimKnownSceneData, type KnownSceneData } from '@/lib/scene-routes';
+import { trimKnownSceneData } from '@/lib/scene-routes';
 import { packViewPieces } from '@/lib/view-pieces';
 import { currentWorld, withVillageCache } from '@bohemia/server';
 import { worldDescriptionForPlayer, worldLandscapes } from '@/lib/world-description';
@@ -25,7 +25,7 @@ import {
   type VillageUnchanged,
   type VillageView,
 } from '@/lib/village';
-import { villageIdOf } from '@/lib/village-input';
+import { parseKnownSceneData, villageIdOf } from '@/lib/village-input';
 import { NOT_SIGNED_IN, INVALID_INPUT, playerId } from './_shared';
 
 /** Volba jazyka skupiny před založením vsi (účty přes Google – newcomers.md); chyba česky. */
@@ -91,7 +91,7 @@ async function villageViewOf(
   return trimKnown(view, input);
 }
 
-/** Trasy a vyšlapanost, které klient už má (`routesKey`, `wearDay` v dotazu), se neposílají. */
+/** Trasy, které klient už má (`routesKey` v dotazu), se neposílají. */
 function trimKnown<T extends VillageView | VillageUnchanged | null | { error: string }>(
   result: T,
   input: unknown,
@@ -107,17 +107,8 @@ function trimKnown<T extends VillageView | VillageUnchanged | null | { error: st
   ) {
     return result;
   }
-  const known: KnownSceneData = {
-    ...('routesKey' in input && typeof input.routesKey === 'string'
-      ? { routesKey: input.routesKey }
-      : {}),
-    ...('wearDay' in input && typeof input.wearDay === 'number' ? { wearDay: input.wearDay } : {}),
-    ...('wearCellM' in input && typeof input.wearCellM === 'number'
-      ? { wearCellM: input.wearCellM }
-      : {}),
-  };
   return packViewPieces(
-    { ...result, scene: trimKnownSceneData(result.scene, known) },
+    { ...result, scene: trimKnownSceneData(result.scene, parseKnownSceneData(input)) },
     knownPiecesOf(input),
   ) as T;
 }
