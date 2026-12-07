@@ -27,7 +27,15 @@ import type {
 } from './campaign-types';
 import type { HuntStart } from './hunt-beaters';
 import { abandonFights, fightTick } from './journey-fight';
-import { cartOxen, cartsHome, dropLostCarts, gridForGroup, joinCarts } from './journey-carts';
+import {
+  cartOxen,
+  cartsHome,
+  dropLostCarts,
+  gridForGroup,
+  joinCarts,
+  journeyCarts,
+} from './journey-carts';
+import { herdHead, keepHerd, lootHome } from './journey-raid';
 import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntTick, startHunt } from './journey-hunt';
 import { finishHorseWork, loseHorses } from './journey-horses';
@@ -403,6 +411,7 @@ function afterLosses(s: JourneyState, out: TickOut): void {
     s.members = s.members.filter((m) => !gone.has(m.group));
     s.parties = s.parties.filter((p) => s.groups.some((g) => g.party === p.id));
     dropLostCarts(s);
+    keepHerd(s);
   }
   settleDone(s, out);
 }
@@ -499,7 +508,13 @@ function predators(s: JourneyState, ctx: TickContext, out: TickOut): void {
  */
 function paceOf(s: JourneyState, party: number): GroupPace {
   const groups = new Set(s.groups.filter((g) => g.party === party).map((g) => g.id));
-  const pace: GroupPace = { onFoot: 0, riders: 0, woundedOnFoot: 0, herd: cartOxen(s, groups) };
+  const herd = s.herd && groups.has(s.herd.group) ? herdHead(s) : 0;
+  const pace: GroupPace = {
+    onFoot: 0,
+    riders: 0,
+    woundedOnFoot: 0,
+    herd: cartOxen(s, groups) + herd,
+  };
   for (const m of s.members) {
     if (m.status !== 'active' || !groups.has(m.group)) continue;
     if (m.mounted) pace.riders++;
@@ -741,9 +756,14 @@ function bringPlague(s: JourneyState, villageId: string, out: TickOut): void {
 function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out: TickOut): void {
   const living = s.members.filter((m) => m.group === g.id && m.status === 'active');
   shareKnowledge(s, g.cell, out);
+  const cartLoot = journeyCarts(s)
+    .filter((c) => c.group === g.id)
+    .reduce((sum, c) => sum + (c.lootKg ?? 0), 0);
   const carts = cartsHome(s, g.id);
   bringFoodHome(s, living, out, carts.foodKg);
   const day = s.day + 1;
+  // kořist z nájezdů (Úloha B4) – jídlo lidí a vozů hloučku, stádo, odvedení a zajatci
+  lootHome(s, g, living, cartLoot, carriesPlague(s.plagueUntil, day), out);
   // poslední hlouček bez lovu ohlásí konec výpravy (`settleDone` níž)
   const last = s.hunt === undefined && s.groups.every((x) => x === g);
   if (!last && living.length > 0) {

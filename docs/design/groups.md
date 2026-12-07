@@ -230,6 +230,24 @@ Nevím, proč by měl někdo dostat hlášku už bojují“; návrh Clauda, kde 
 - **Útok na spojence uprostřed vlastního boje** (na skupinu, která v našem boji stojí na naší
   straně) se zahodí – návrh Clauda, spojenec se nestane nepřítelem uprostřed boje.
 
+Doplnění při Úloze B4 (7. 12. 2026, body 1, 2, 4, 10 a 15 – návrh Clauda, kde Martin nerozhodl):
+
+- **Útok na ves** – cílem je ves na mapě, kde stojí vůdce vybraných lidí. Skupina dojde k brance
+  dvorce (tam, kam míří tažení) a nájezd začne, jakmile tam některý její hlouček stojí; boj u vsi je
+  tentýž jako u tažení (opevnění, brány, prolomení, útěk a vzdání vsi). Ves rodu ve válce jde napadnout
+  vždy, jinak jen tlačítkem Útok (přepadení, válka prvním útokem); vlastní rod jen tlačítkem Útok
+  (bod 15). Na ves, na kterou už jde nájezd téže výpravy, další skupina nezaútočí – stojí a čeká
+  (přidání do běžícího nájezdu zatím ne).
+- **V nájezdu bojuje každý sám** jako v boji skupin – nikdo není velitel řízený hráčem; ze zimy
+  únava není (bod 5). Pobít / Odvést / Nechat platí pro všechny vzdané i pro raněné a vzdané muže
+  rodu a šlechtice (hráč vede jako živé tažení); bez volby se odvádí.
+- **Kořist** – jídlo nesou lidé do 25 kg spolu se svým jídlem a vozy do své nosnosti spolu
+  s obilím na nich; co se nevejde, zůstane ve vsi. Dobytek, odvedení lidé a zajatci jdou po svých za
+  hloučkem a zpomalí ho jako stádo tažení. Uloupené jídlo se jí: napřed vlastní, pak kořist, pak vůz.
+  Domů kořist donese hlouček, který ji nese – zajatci jsou pak ve vsi jako po tažení (výkupné stejně).
+- **Konec nájezdu** – zlomení útočníci jdou domů, vítězové stojí a po 3 dnech jdou domů (jako po
+  boji skupin); rozkaz skupiny ji z nájezdu vyvede a bez ní boj skončí ústupem.
+
 ## Body k rozhodnutí
 
 | #   | Bod                    | Návrh Clauda                                                                                                                                                                                    | Dnes v rozporu                                                              |

@@ -1,10 +1,21 @@
 import type { NewVillageEvent } from '../village/core/inbox';
 import type { GridCell } from '../village/people/world-grid';
-import type { CartKind, PersonRef } from '../village/types';
+import type {
+  CartKind,
+  HerdSpecies,
+  Person,
+  PersonRef,
+  Prisoner,
+  RaidLoot,
+} from '../village/types';
 import type { BattleSide, BattleState } from './battle';
 import type {
   CampaignAttack,
   CampaignGroup,
+  CampaignGuard,
+  CampaignLoot,
+  CampaignTarget,
+  SurrenderOrder,
   FightCommand,
   CampaignNotice,
   CampaignPlace,
@@ -91,6 +102,12 @@ export interface JourneyMember {
    * vyslané dřív: jí doma (`PersonAway.fed` chybí).
    */
   foodKg?: number;
+  /**
+   * Uloupené jídlo, které nese (kg; groups.md – body 4 a 10; plán 2026-12-06-groups – Úloha B4):
+   * kořist z nájezdu do nosnosti `WAR.carryKg.man` spolu s `foodKg` (`takeSpoils`). Jí z něj, když
+   * vlastní dojde (`eatOnRoad`); po návratu jde do zásob vsi. Chybí – nic.
+   */
+  lootKg?: number;
 }
 
 /** Hlouček – lidé jedné skupiny na jednom místě (tvar tažení, bariéra vsí čte `groups[].cell`). */
@@ -181,6 +198,12 @@ export interface JourneyParty {
    * Chybí – nečeká.
    */
   joining?: FightSeat;
+  /**
+   * Co se vzdanými po nájezdu skupiny na ves (groups.md – bod 10; plán 2026-12-06-groups – Úloha B4;
+   * tlačítka Pobít / Odvést / Nechat): platí i pro vzdané a raněné muže rodu a šlechtice. Chybí –
+   * odvést (jako tažení).
+   */
+  surrendered?: SurrenderOrder;
 }
 
 /** Boj výpravy `journeyId` s id `fightId` (`JourneyFight.id`) – odkaz napadené skupiny. */
@@ -213,9 +236,9 @@ export interface FightGuest {
 /**
  * Cíl Útoku (groups.md – Rozhodnutí plánu 1 a 3): celá skupina `partyId` jiné výpravy `journeyId`
  * hráče `playerId` z rodu `houseId`; `villageId` je domovská ves cíle (síla obránců z jejího stavu).
- * Klik na člověka (`personId`) dá útočníkům v boji jeho jako cíl (`chosen`). Útok na ves přidá B4.
+ * Klik na člověka (`personId`) dá útočníkům v boji jeho jako cíl (`chosen`).
  */
-export interface FightTarget {
+export interface PartyTarget {
   kind: 'party';
   journeyId: string;
   partyId: number;
@@ -223,6 +246,54 @@ export interface FightTarget {
   houseId: string;
   villageId: string;
   personId?: number;
+}
+
+/**
+ * Cíl Útoku – cizí ves (groups.md – body 1, 2 a 15; plán 2026-12-06-groups – Úloha B4): ves
+ * `villageId` na mapě `cell` s místem `pos` (střed vsi jako cíl tažení) a rodem `houseId` (válka
+ * prvním útokem). Skupina k ní dojde a v dohledu začne nájezd (`journey-raid.ts`).
+ */
+export interface VillageTarget extends CampaignVillage {
+  kind: 'village';
+  houseId: string;
+}
+
+/** Cíl Útoku – skupina jiné výpravy, nebo cizí ves (Úloha B4). */
+export type FightTarget = PartyTarget | VillageTarget;
+
+/**
+ * Nájezd skupin výpravy na ves (groups.md – body 1, 2 a 10; plán 2026-12-06-groups – Úloha B4;
+ * `journey-raid.ts`): část stavu hostitele nájezdu (`RaidHost` – `raidHostOf`) pro jeden cíl. Boj
+ * u vsi jde jako u tažení (`raidTick` – opevnění, brány, prolomení, kořist, zajetí). `people` – id
+ * osob útočících skupin při začátku nájezdu (pořadí = číslo útočníka v boji, `BattleAttacker.member`);
+ * `parties` – skupiny, které nájezd ještě vedou (rozkaz je z něj vyvede). `raidDays` – poslední den,
+ * kdy ves dostala `raid-day`.
+ */
+export interface JourneyRaid {
+  id: number;
+  target: CampaignTarget;
+  houseId: string;
+  parties: number[];
+  people: number[];
+  openedTick: number;
+  battle?: BattleState;
+  loot: CampaignLoot;
+  captives: PersonRef[];
+  guards?: CampaignGuard[];
+  discovered: number[];
+  raidDay?: number;
+  raidDays?: number;
+}
+
+/**
+ * Kořist, která jde po svých (groups.md – bod 10; Úloha B4): dobytek (bez nosnosti) a odvedení lidé
+ * a zajatci jdou za hloučkem `group` a s ním domů (`campaign-return`).
+ */
+export interface JourneyHerd {
+  group: number;
+  livestock: Record<HerdSpecies, number>;
+  people?: Person[];
+  prisoners?: Prisoner[];
 }
 
 /**
@@ -262,7 +333,7 @@ export interface PartyRider {
 export interface JourneyFight {
   /** Z `nextId` výpravy – náhoda boje `fight:<id>`. */
   id: number;
-  target: FightTarget;
+  target: PartyTarget;
   cell: GridCell;
   battle: BattleState;
   parties: number[];
@@ -399,7 +470,19 @@ export interface JourneyState {
    * 2026-12-06-groups – Úloha A5): každá jednou za výpravu. Chybí – žádná.
    */
   sighted?: string[];
+  /** Nájezdy skupin na vsi (`journey-raid.ts`; Úloha B4). Chybí – žádný. */
+  raids?: JourneyRaid[];
+  /** Dobytek, odvedení a zajatci z nájezdů – jdou za hloučkem (Úloha B4). Chybí – nic. */
+  herd?: JourneyHerd;
+  /**
+   * Skladba uloupeného jídla, které nesou lidé a vozy (`lootKg`; kg po druzích – Úloha B4): po jídle
+   * z kořisti se zmenší poměrně, domů jde podíl podle nesených kg. Chybí – žádné.
+   */
+  lootFood?: LootFood;
 }
+
+/** Uloupené jídlo po druzích (kg) – část `RaidLoot` bez dobytka. */
+export type LootFood = Pick<RaidLoot, 'grainKg' | 'legumesKg' | 'meatKg' | 'cheeseKg'>;
 
 /**
  * Kontrolní bod výjezdu vojvody před výpravami (jedna skupina, fáze a čekání v celém stavu) –
@@ -440,6 +523,8 @@ export interface JourneyCart {
   kind: CartKind;
   group: number;
   foodKg: number;
+  /** Uloupené jídlo na voze (kg; Úloha B4) – do nosnosti `CARTS.loadKg` spolu s `foodKg`. */
+  lootKg?: number;
 }
 
 /** Vůz ze vsi do výpravy – naložený při vyslání (`takeTravelCarts`), zatím bez hloučku. */
@@ -496,6 +581,8 @@ export type JourneyCommand =
     }
   | { kind: 'attack'; people?: number[]; recruits?: JourneyRecruit[]; target: FightTarget }
   | { kind: 'engaged'; party: number; by: FightRef; side?: 'attack' }
+  /** Pobít / Odvést / Nechat – co se vzdanými po nájezdu skupin lidí `people` (Úloha B4). */
+  | { kind: 'surrender'; people?: number[]; order: SurrenderOrder }
   | {
       kind: 'released';
       party: number;

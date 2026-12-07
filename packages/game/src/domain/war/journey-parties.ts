@@ -13,7 +13,7 @@ import { joinHunt, leaveHunt, quarryOut, startHunt } from './journey-hunt';
 import type {
   FightRef,
   JourneyCartLoad,
-  FightTarget,
+  PartyTarget,
   HorseWork,
   JourneyCommand,
   JourneyGroup,
@@ -108,7 +108,24 @@ export function applyCommand(
     case 'released':
       release(s, command);
       break;
+    case 'surrender':
+      surrenderOrder(s, command);
+      break;
   }
+}
+
+/**
+ * Pobít / Odvést / Nechat (groups.md – bod 10; plán 2026-12-06-groups – Úloha B4): skupiny vybraných
+ * lidí (`chosenMembers`) to po nájezdu udělají se vzdanými – i s nájezdem, který už běží (čte se při
+ * jeho výsledku). Skupina se nedělí.
+ */
+function surrenderOrder(
+  s: JourneyState,
+  command: Extract<JourneyCommand, { kind: 'surrender' }>,
+): void {
+  const partyOf = new Map(s.groups.map((g) => [g.id, g.party]));
+  const ids = new Set(chosenMembers(s, command.people).map((m) => partyOf.get(m.group)));
+  for (const p of s.parties) if (ids.has(p.id)) p.surrendered = command.order;
 }
 
 /** Týž boj (výprava a id boje). */
@@ -186,18 +203,21 @@ function attackPeople(
 ): void {
   const t = command.target;
   const fresh = freshMembers(s, command.recruits ?? []);
-  if (t.journeyId === s.id) {
+  if (t.kind === 'party' && t.journeyId === s.id) {
     standAtHome(s, fresh, out);
     return;
   }
   const chosen = chosenMembers(s, command.people);
-  const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
-  const fighting = new Set(
-    (s.fights ?? []).flatMap((f) => (sameTarget(f.target, t) ? f.parties : [])),
-  );
-  const busy = chosen.filter((m) => fighting.has(partyOfGroup.get(m.group)!));
-  if (t.personId !== undefined) chooseFoe(s, busy, t.personId);
-  const rest = chosen.filter((m) => !busy.includes(m));
+  let rest = chosen;
+  if (t.kind === 'party') {
+    const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
+    const fighting = new Set(
+      (s.fights ?? []).flatMap((f) => (sameTarget(f.target, t) ? f.parties : [])),
+    );
+    const busy = chosen.filter((m) => fighting.has(partyOfGroup.get(m.group)!));
+    if (t.personId !== undefined) chooseFoe(s, busy, t.personId);
+    rest = chosen.filter((m) => !busy.includes(m));
+  }
   if (rest.length === 0 && fresh.length === 0) return;
   quitHunt(s, rest, true, out);
   const target = gatherParty(s, rest, fresh, out);
@@ -213,8 +233,8 @@ function attackPeople(
 
 /** Týž cíl Útoku – výprava a skupina (vybraný člověk nerozhoduje). */
 export function sameTarget(
-  a: Pick<FightTarget, 'journeyId' | 'partyId'>,
-  b: Pick<FightTarget, 'journeyId' | 'partyId'>,
+  a: Pick<PartyTarget, 'journeyId' | 'partyId'>,
+  b: Pick<PartyTarget, 'journeyId' | 'partyId'>,
 ): boolean {
   return a.journeyId === b.journeyId && a.partyId === b.partyId;
 }
@@ -247,6 +267,8 @@ export function chooseFoe(
  * v boji dál nejednají; ostatní bojují dál. Ležící zůstane ležet (raněný jde se skupinou).
  */
 export function leaveFights(s: JourneyState, party: JourneyParty): void {
+  // nájezd na ves (Úloha B4): skupina ho přestane vést – její bojovníky z boje vyvede krok nájezdu
+  for (const raid of s.raids ?? []) raid.parties = raid.parties.filter((id) => id !== party.id);
   if (s.fights === undefined) return;
   const groups = new Set(s.groups.filter((g) => g.party === party.id).map((g) => g.id));
   const ids = new Set(

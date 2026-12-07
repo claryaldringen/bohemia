@@ -9,6 +9,7 @@ import {
   protectedReason,
   protectionDaysLeft,
   type CampaignMap,
+  type JourneyCommand,
   type JourneyState,
   type Pos,
 } from '../../domain/war';
@@ -253,6 +254,72 @@ describe('commandParty – Útok', () => {
       });
     }
     expect(w.journeys.intents.length).toBe(before);
+  });
+});
+
+describe('commandParty – Útok na ves (Úloha B4)', () => {
+  /** Brod hráče pb na mapě výpravy Lhoty (mapa vidí obě vsi). */
+  async function brod(w: World): Promise<string> {
+    const seat = await w.deps.settlements.createSeat({
+      ownerId: 'pb',
+      landscapeSeed: 2,
+      layerVersions: CURRENT_LAYER_VERSIONS,
+      worldCell: { x: 1, y: 0 },
+    });
+    const v = await w.villages.add(seat!.id, 'Brod', lhota());
+    const map: CampaignMap = { ...MAP, villageIds: [w.homeId, v.id] };
+    w.deps.cells = { mapOf: () => Promise.resolve(map), villageMapOf: () => Promise.resolve(map) };
+    return v.id;
+  }
+  const raid = (villageId: string, force = false): ExpeditionCommand => ({
+    kind: 'attack',
+    target: { villageId },
+    force,
+  });
+
+  it('ves rodu ve válce: záměr attack s cílem ves (rod, branka dvorce); bez války jen tlačítkem Útok', async () => {
+    const w = await setup();
+    const id = await brod(w);
+    expect(await commandParty(w.deps, attackInput(w, [20], raid(id)))).toEqual({
+      ok: false,
+      reason: 'not-at-war',
+    });
+    await startWar(w, w.ids.b);
+    expect((await commandParty(w.deps, attackInput(w, [20], raid(id)))).ok).toBe(true);
+    const body = intentBodies(w).at(-1) as JourneyCommand;
+    expect(body).toMatchObject({
+      kind: 'attack',
+      people: [20],
+      target: { kind: 'village', villageId: id, name: 'Brod', cell: ORIGIN, houseId: w.ids.b },
+    });
+    expect(await w.wars.listActive()).toHaveLength(1);
+  });
+
+  it('vlastní domovská ves a ves mimo mapu – no-target; přepadení bez války projde', async () => {
+    const w = await setup();
+    const id = await brod(w);
+    expect(await commandParty(w.deps, attackInput(w, [20], raid(w.homeId, true)))).toEqual({
+      ok: false,
+      reason: 'no-target',
+    });
+    expect(await commandParty(w.deps, attackInput(w, [20], raid('jinde', true)))).toEqual({
+      ok: false,
+      reason: 'no-target',
+    });
+    expect((await commandParty(w.deps, attackInput(w, [20], raid(id, true)))).ok).toBe(true);
+    expect(await w.wars.listActive()).toEqual([]);
+  });
+
+  it('Pobít / Odvést / Nechat – záměr surrender lidem výpravy; špatná volba nobody', async () => {
+    const w = await setup();
+    const kill: ExpeditionCommand = { kind: 'surrender', order: 'kill' };
+    expect((await commandParty(w.deps, attackInput(w, [20, 22], kill))).ok).toBe(true);
+    expect(intentBodies(w).at(-1)).toEqual({ kind: 'surrender', people: [20, 22], order: 'kill' });
+    const bad = { kind: 'surrender', order: 'burn' } as unknown as ExpeditionCommand;
+    expect(await commandParty(w.deps, attackInput(w, [20], bad))).toEqual({
+      ok: false,
+      reason: 'nobody',
+    });
   });
 });
 

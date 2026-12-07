@@ -1711,3 +1711,54 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   dva vozy), `village-selection.test.ts`, `expedition-input.test.ts`, `selection-details.test.ts`,
   `journey-scene.test.ts`, `use-expedition-orders.behavior.test.tsx`; e2e `expeditions.spec.ts`
   „vůz s jídlem“.
+
+## Útok skupiny na ves (plán 2026-12-06-groups – Úloha B4 – `domain/war/journey-raid.ts`)
+
+- **Cíl** – `FightTarget` je `PartyTarget` (skupina jiné výpravy – fáze A) nebo `VillageTarget`
+  (`kind: 'village'`, ves `villageId` na mapě `cell`, místo `pos` = branka dvorce jako cíl tažení –
+  `villageStandingPlace`, rod `houseId`). Boje skupin (`JourneyFight.target`, `FightView.target`,
+  `sameTarget`, `nextTarget`) mají jen `PartyTarget`.
+- **Příkaz** (`application/expedition.ts` – `verifyRaid`) – `ExpeditionCommand` `attack` s cílem
+  `{ villageId }`: ves stojí na mapě vůdce výběru (`mapOn` – `villageIds`), není to domovská ves
+  výběru a její rod žije (`villages.find` → `settlements.find` → `houses.activeOf`), jinak
+  `no-target`; rod ve válce vždy (pravé tlačítko), jinak jen s `force` (přepadení, chráněný rod
+  `protected`); vlastní rod jen s `force` (groups.md, bod 15). Pobít / Odvést / Nechat je příkaz
+  `surrender` (`order` – `kill` / `lead` / `leave`, lidé výpravy bez rekrutů) → záměr `surrender`
+  → `JourneyParty.surrendered` skupin vybraných (`surrenderOrder` v `journey-parties.ts`).
+- **Přiblížení** (`approachVillage` – z `fightTick` pro skupinu s cílem ves mimo nájezd) – ves na
+  mapě cíle už není, nebo na ni výprava už jede nájezd – útok skončí (`stopRest`). Jinak hloučky jdou
+  na `pos` (`sendGroup`); hlouček poslaný ke vsi, který na mapě cíle stojí (`arrived` – došel, nebo
+  dál nemůže), začne nájezd (`openRaid`): `JourneyRaid` (`JourneyState.raids`) s lidmi skupiny
+  (`people` – pořadí = číslo útočníka v boji), útok rodu vsi (`attacks` – válka prvním útokem;
+  vlastní rod válku nezačne).
+- **Hostitel** (`raidHostOf(s, raid, home)`) – `RaidHost` z výpravy: útočníci `raid.people` silou
+  podle člověka (`fightStrength`, jezdec s koněm – `riderHorse`), `vigor` 1 (bez mrazu – bod 5),
+  `forced` false; kdo nájezd nevede, je `deserted` (jiná skupina) či `fallen` (padl, ves ho nezná).
+  Hloučky = hloučky skupin nájezdu (tytéž objekty), `assembly` = domov výpravy, velitel žádný
+  (`NO_COMMANDER` – boj bez řízeného muže jako boj skupin), `liveCommand` true (volba ke vzdaným platí
+  i pro muže rodu), `seed` = `deriveSeed(seed, 'raid:<id>')`.
+- **Takt** (`raidStep`) – nikdo nájezd nevede (rozkaz skupiny vyvedl – `leaveFights` ji vyškrtne
+  z `raid.parties`) → boj skončí ústupem (`leaveBattle`); jinak bojovníci, kteří už nevedou, odejdou
+  (`dropStrays`) a `raidTick` (`raid.ts`, tentýž boj u vsi jako tažení – opevnění, brány,
+  prolomení, vzdání). Ves dostane `raid-day` na každý den boje (`raidDays`), konec boje
+  `reportRaid` s nosností skupiny (`capacityOf`). Ztráty útočníků jdou domů jako `journey-casualty`
+  (`by: 'army'`; padlý muž rodu dostal `line-man-fell` od nájezdu). Konec: `takeSpoils`, skupiny bez
+  útoku – zlomené domů (`turnHome`), jinak stojí a čekají.
+- **Kořist** (`takeSpoils`) – jídlo lidem nájezdu v jeho pořadí do `WAR.carryKg.man` spolu s jejich
+  jídlem (`JourneyMember.lootKg`), pak vozům hloučků nájezdu do `CARTS.loadKg` (`JourneyCart.lootKg`);
+  skladba po druzích v `JourneyState.lootFood`. Dobytek (bez nosnosti), odvedení a zajatci
+  (`JourneyState.herd` – `JourneyHerd`) jdou za hloučkem prvního nosiče; stádo zpomalí skupinu jako
+  stádo tažení (`paceOf` – `herdHead`), jde s hloučkem při spojení a dezerci (`moveCarts`), hlouček
+  bez živých ho předá prvnímu hloučku výpravy (`keepHerd`).
+- **Jídlo z kořisti** (`eatOnRoad`) – napřed vlastní jídlo, pak vlastní kořist, pak vůz hloučku
+  (obilí, pak kořist – `eatCartLoot`); snědená kořist zmenší `lootFood` poměrně (`spendLoot`).
+- **Domů** (`lootHome` z `finishGroup`) – hlouček doma odevzdá kořist svých lidí a vozů (podíl
+  `lootFood` podle kg) a stádo, je-li s ním: `campaign-return` bez lidí (`back: []` – lidi vrací
+  `away-ends`), s `loot`, `people`, `prisoners` a morem výpravy. Zajatci jsou pak ve vsi jako po
+  tažení – výkupné beze změny (`application/prisoners.ts`, `negotiation/ransom.ts`).
+- **Bariéra vsí** – adaptér `village-holds` drží cílové vsi nájezdů (`state->'raids'`) jako domov
+  výpravy; `abandonFights` nájezdy výpravy bez domova zahodí.
+- **Testy** – `domain/war/__tests__/journey-raid.test.ts` (nájezd, kořist lidí a vozu, Pobít,
+  Nechat, raid-day, jídlo z kořisti, návrat kořisti, vcelku = po kouscích, `raidHostOf`),
+  `application/__tests__/expedition-attack.test.ts` (Útok na ves, Pobít / Odvést / Nechat),
+  `packages/db` `village-holds.db.test.ts` (cílová ves nájezdu).

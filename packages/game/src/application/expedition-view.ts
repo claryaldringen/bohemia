@@ -14,6 +14,7 @@ import {
   type CampaignPlace,
   type FightRef,
   type FightTarget,
+  type PartyTarget,
   type HorseWork,
   type HuntBeaters,
   type HuntFight,
@@ -147,7 +148,7 @@ export interface ExpeditionView {
 export interface FightView {
   id: number;
   cell: GridCell;
-  target: FightTarget;
+  target: PartyTarget;
   parties: number[];
   guests: { journeyId: string; partyId: number }[];
   battle: WarSceneBattle;

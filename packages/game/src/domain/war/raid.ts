@@ -461,8 +461,10 @@ export function post(s: RaidHost, out: TickOut, villageId: string, body: Village
  * obránci; drží-li útočníci bojiště, i odvedení (vzdaní – rozkaz `surrendered`, výchozí odvést;
  * muže rodu a šlechtice zajme až Ú6.11) a kořist do nosnosti. Napadená ves dostane `raid-result`
  * a průlomy opevnění, ves shromaždiště zápis do kroniky; kořist a odvedení jdou s vojskem.
+ * `capacityKg` – nosnost kořisti hostitele (skupina výpravy: lidé a vozy – `journey-raid.ts`);
+ * chybí – nosnost tažení (`lootCapacity`).
  */
-export function reportRaid(s: RaidHost, ctx: TickContext, out: TickOut): void {
+export function reportRaid(s: RaidHost, ctx: TickContext, out: TickOut, capacityKg?: number): void {
   const b = s.battle;
   if (!b || b.outcome === 'ongoing' || s.raidDay !== undefined) return;
   if (s.target.patrol) {
@@ -484,7 +486,7 @@ export function reportRaid(s: RaidHost, ctx: TickContext, out: TickOut): void {
   if (village === null) return;
   // co tažení z vsi dnes odvedlo (posel, skupina uprchlíků – Úloha 8), stav vsi ještě nezná
   const home = withoutTaken(village, alarmTaken(s, s.target.villageId, s.day, ctx.world.clock));
-  const full = raidResultOf(s, b, home, ctx);
+  const full = raidResultOf(s, b, home, ctx, capacityKg);
   // hosté z ochrany: ztráty jdou do domovských vsí, napadená ves dostane jen své lidi
   const guards = new Map((s.guards ?? []).map((g) => [g.id, g]));
   const own = (ids: readonly number[]): number[] => ids.filter((id) => !guards.has(id));
@@ -614,6 +616,7 @@ function raidResultOf(
   b: BattleState,
   village: VillageState,
   ctx: TickContext,
+  capacityKg?: number,
 ): RaidResult {
   const fallen: number[] = [];
   const wounded: number[] = [];
@@ -699,7 +702,7 @@ function raidResultOf(
     shelter,
     refugeTaken,
     // nosnost bez kořisti, kterou už nesou (dostižení uprchlíci – Úloha 8)
-    capacityKg: Math.max(0, lootCapacity(fit, s.supplies.foodKg) - s.loot.foodKg),
+    capacityKg: capacityKg ?? Math.max(0, lootCapacity(fit, s.supplies.foodKg) - s.loot.foodKg),
     seed: s.seed,
     daysInVillage: (b.ticks * hoursPerTick(ctx.world.clock)) / 24,
   });

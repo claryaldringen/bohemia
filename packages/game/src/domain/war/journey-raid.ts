@@ -1,0 +1,500 @@
+import { CARTS } from '../village/rules';
+import { sameCell } from '../village/people/world-grid';
+import type { RaidLoot, VillageState } from '../village/types';
+import { deriveSeed } from '../landscape/random';
+import type { CampaignMember } from './campaign-types';
+import { MissingData, villageEvent, type TickContext, type TickOut } from './campaign-tick';
+import { fightStrength } from './fight-strength';
+import { journeyCarts } from './journey-carts';
+import { homeVillage, riderHorse } from './journey-horses';
+import { stopRest, turnHome } from './journey-parties';
+import type {
+  JourneyGroup,
+  JourneyMember,
+  JourneyParty,
+  JourneyRaid,
+  JourneyState,
+  LootFood,
+  VillageTarget,
+} from './journey-types';
+import { sendGroup } from './movement';
+import { lootTotals } from './raid-apply';
+import type { RaidHooks, RaidHost } from './raid-host';
+import { leaveBattle, raidTick, reportRaid } from './raid';
+import { WAR } from './rules-war';
+
+// Útok skupiny výpravy na ves (groups.md – body 1, 2, 4, 10 a 15; plán 2026-12-06-groups – Úloha
+// B4): skupina s cílem ves (`VillageTarget`) dojde ke vsi a nájezd jde jako u tažení – `raidTick`
+// a `reportRaid` (`raid.ts`) nad hostitelem z výpravy (`raidHostOf`): boj u vsi s opevněním,
+// branami a prolomením, vzdaní podle Pobít / Odvést / Nechat (`JourneyParty.surrendered`), kořist
+// a zajetí. Kořist jídla jde do nosnosti lidí (25 kg spolu s vlastním jídlem) a vozů, dobytek,
+// odvedení a zajatci jdou po svých za hloučkem (`JourneyState.herd`) a s ním domů
+// (`campaign-return`). Válku začne první útok (`attacks` při začátku nájezdu); ves dostane `raid-day`
+// na každý den boje. Útok na vlastní rod smí (groups.md, bod 15). Jen det-math (`domain/war/**`).
+
+const EPS = 1e-9;
+
+/** Velitel, který v nájezdu skupiny není – boj bez řízeného muže (jako boj skupin, Úloha A1). */
+const NO_COMMANDER = { villageId: '', personId: -1 } as const;
+
+/** Je skupina v některém nájezdu výpravy? */
+export function inRaid(s: JourneyState, p: JourneyParty): boolean {
+  return (s.raids ?? []).some((r) => r.parties.includes(p.id));
+}
+
+/**
+ * Hostitel nájezdu `raid` ze stavu výpravy (`RaidHost`): útočníci jsou lidé `raid.people` v jejich
+ * pořadí (číslo útočníka v boji) – síla podle člověka ze stavu domovské vsi `home` ke dni výpravy
+ * (`fightStrength`, jezdec se svým koněm), bez mrazu (`vigor` 1 – groups.md, bod 5) a bez nucených;
+ * kdo nájezd nevede (jiná skupina, padl, ves ho nezná), stojí mimo boj (`deserted`, `fallen`).
+ * Hloučky jsou hloučky útočících skupin (tytéž objekty – konec boje je posune), kořist, boj
+ * a objevené stavby jsou z `raid` (volající je po taktu zapíše zpět – `raidStep`). Velitel žádný:
+ * bojují všichni sami, volba ke vzdaným platí i pro muže rodu (hráč vede – `liveCommand`).
+ */
+export function raidHostOf(
+  s: JourneyState,
+  raid: JourneyRaid,
+  home: VillageState | null,
+): RaidHost {
+  const parties = new Set(raid.parties);
+  const groups = s.groups.filter((g) => parties.has(g.party));
+  const leading = new Set(groups.map((g) => g.id));
+  const byPerson = new Map(s.members.map((m) => [m.ref.personId, m]));
+  const people = new Map((home?.people ?? []).map((p) => [p.id, p]));
+  const members = raid.people.map((id): CampaignMember => {
+    const m = byPerson.get(id);
+    const person = people.get(id);
+    const horse =
+      m?.mounted && home && person ? (riderHorse(home, id, m.horseId, s.day)?.horse ?? null) : null;
+    const power = home && person ? fightStrength(home, person, s.day, horse) : null;
+    const status =
+      !m || !person || m.status !== 'active'
+        ? 'fallen'
+        : leading.has(m.group)
+          ? 'active'
+          : 'deserted';
+    return {
+      ref: { villageId: s.home.villageId, personId: id },
+      playerId: s.playerId,
+      line: power?.line ?? false,
+      mounted: m?.mounted ?? false,
+      forced: false,
+      strength: power?.strength ?? 0,
+      ...(power?.bowSkill !== undefined ? { bowSkill: power.bowSkill } : {}),
+      health: m?.health ?? 0,
+      vigor: 1,
+      wounded: m?.wounded ?? false,
+      ...(m?.woundedDay !== undefined ? { woundedDay: m.woundedDay } : {}),
+      group: m?.group ?? -1,
+      status,
+    };
+  });
+  const surrendered = s.parties.find((p) => parties.has(p.id) && p.surrendered)?.surrendered;
+  return {
+    id: s.id,
+    seed: deriveSeed(s.seed, `raid:${raid.id}`),
+    tick: s.tick,
+    day: s.day,
+    playerId: s.playerId,
+    leaderName: s.leaderName ?? '',
+    commander: { ...NO_COMMANDER },
+    deputy: null,
+    assembly: s.home,
+    target: raid.target,
+    members,
+    groups,
+    supplies: { foodKg: 0 },
+    loot: raid.loot,
+    captives: raid.captives,
+    ...(surrendered ? { surrendered } : {}),
+    liveCommand: true,
+    ...(raid.raidDay !== undefined ? { raidDay: raid.raidDay } : {}),
+    ...(s.plagueUntil !== undefined ? { plagueUntil: s.plagueUntil } : {}),
+    discovered: raid.discovered,
+    ...(raid.battle ? { battle: raid.battle } : {}),
+    ...(raid.guards ? { guards: raid.guards } : {}),
+    phase: 'raiding',
+    returnReason: null,
+  };
+}
+
+/**
+ * Přiblížení ke vsi (`fightTick` – skupina s cílem ves mimo nájezd): ves na mapě cíle už není
+ * (zanikla, odešla) – útok skončí, skupina stojí a čeká. Jinak všechny její hloučky jdou k místu vsi
+ * (`VillageTarget.pos` – branka dvorce jako cíl tažení); jakmile hlouček poslaný ke vsi stojí na
+ * mapě cíle (došel, nebo dál nemůže), začne nájezd (`openRaid`). Nájezd výpravy na tutéž ves už
+ * běží – skupina stojí a čeká (přidání k běžícímu nájezdu zatím ne – návrh Clauda, Úloha B4).
+ */
+export function approachVillage(
+  s: JourneyState,
+  p: JourneyParty,
+  tick: number,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  const t = p.attack as VillageTarget;
+  const alive = new Set(s.members.filter((m) => m.status === 'active').map((m) => m.group));
+  const own = s.groups.filter((g) => g.party === p.id && alive.has(g.id));
+  if (own.length === 0) return;
+  const map = ctx.world.landscapeOf(t.cell);
+  if (map === null) throw new MissingData([{ ...t.cell }], []);
+  const busy = (s.raids ?? []).some((r) => r.target.villageId === t.villageId);
+  if (!map.villageIds.includes(t.villageId) || busy) {
+    delete p.attack;
+    stopRest(s, p, out);
+    return;
+  }
+  const sent = (g: JourneyGroup): boolean =>
+    g.goal !== null && sameCell(g.goal.cell, t.cell) && samePos(g.orderedPos ?? g.goal.pos, t.pos);
+  if (own.some((g) => sent(g) && g.arrived && sameCell(g.cell, t.cell))) {
+    openRaid(s, p, t, tick, out);
+    return;
+  }
+  for (const g of own) {
+    if (!sent(g)) sendGroup(g, { cell: { ...t.cell }, pos: { ...t.pos } });
+  }
+}
+
+/**
+ * Začátek nájezdu: útočníci jsou živí lidé skupiny (pořadí `members`), rod vsi dostane útok
+ * (`attacks` – válka prvním útokem, Rozhodnutí plánu 11; vlastní rod válku nezačne – doručení).
+ * Skupina stojí, čekání neběží (`arrivedTick` null). Boj otevře první takt nájezdu (`raidStep`).
+ */
+function openRaid(
+  s: JourneyState,
+  p: JourneyParty,
+  t: VillageTarget,
+  tick: number,
+  out: TickOut,
+): void {
+  const groups = new Set(s.groups.filter((g) => g.party === p.id).map((g) => g.id));
+  const raid: JourneyRaid = {
+    id: s.nextId++,
+    target: {
+      villageId: t.villageId,
+      ...(t.name === undefined ? {} : { name: t.name }),
+      cell: { ...t.cell },
+      pos: { ...t.pos },
+    },
+    houseId: t.houseId,
+    parties: [p.id],
+    people: s.members
+      .filter((m) => m.status === 'active' && groups.has(m.group))
+      .map((m) => m.ref.personId),
+    openedTick: tick,
+    loot: { foodKg: 0, herd: 0 },
+    captives: [],
+    discovered: [],
+  };
+  (s.raids ??= []).push(raid);
+  (out.attacks ??= []).push({ defenderHouseId: t.houseId, day: s.day });
+  stopRest(s, p, out);
+  p.arrivedTick = null;
+}
+
+/**
+ * Takt nájezdu: nikdo ho nevede (skupiny odešly rozkazem, nikdo nežije) – boj skončí ústupem;
+ * jinak bojovníci, kteří už nájezd nevedou, odejdou z boje (`dropStrays`) a `raidTick` (první takt
+ * postaví bojiště). Ves dostane `raid-day` na každý den boje. Konec boje: výsledek do vsí jednou
+ * (`reportRaid` s nosností skupiny – `capacityOf`), kořist lidem, vozům a stádu (`takeSpoils`),
+ * útočníci zlomení jdou domů, jinak stojí a čekají (Rozhodnutí plánu 7). Ztráty útočníků jdou do
+ * domovské vsi (`syncPeople`). Vrátí, zda byly.
+ */
+export function raidStep(
+  s: JourneyState,
+  raid: JourneyRaid,
+  tick: number,
+  ctx: TickContext,
+  out: TickOut,
+): boolean {
+  const host = raidHostOf(s, raid, homeVillage(s, ctx));
+  const leading = new Set(host.members.flatMap((m, i) => (m.status === 'active' ? [i] : [])));
+  let ended = false;
+  const hooks: RaidHooks = {
+    turnBack: () => {
+      ended = true;
+      leaveBattle(host);
+    },
+    syncControl: () => undefined,
+    lookAtTarget: () => undefined,
+  };
+  if (leading.size === 0) hooks.turnBack('arrived');
+  else {
+    dropStrays(host);
+    raidTick(host, tick, ctx, out, hooks);
+  }
+  if (host.battle?.outcome === 'ongoing' || (host.battle && raid.raidDays === undefined)) {
+    raidDay(s, raid, host, out);
+  }
+  reportRaid(host, ctx, out, capacityOf(s, raid));
+  raid.loot = host.loot;
+  raid.captives = host.captives;
+  raid.discovered = host.discovered;
+  if (host.battle) raid.battle = host.battle;
+  if (host.guards) raid.guards = host.guards;
+  if (host.raidDay !== undefined) raid.raidDay = host.raidDay;
+  if (host.plagueUntil !== undefined) s.plagueUntil = host.plagueUntil;
+  const losses = syncPeople(s, host, leading, out);
+  if (ended || raid.raidDay !== undefined) finishRaid(s, raid, out);
+  return losses;
+}
+
+/** `raid-day` napadené vsi na dnešek – jednou za den (bariéra drží ves před tímto dnem). */
+function raidDay(s: JourneyState, raid: JourneyRaid, host: RaidHost, out: TickOut): void {
+  if (raid.raidDays === s.day) return;
+  raid.raidDays = s.day;
+  villageEvent(host, out, raid.target.villageId, s.day, { kind: 'raid-day', campaignId: s.id });
+}
+
+/** Bojovník útoku, jehož člověk nájezd nevede (odešel rozkazem, padl doma), z boje odejde. */
+function dropStrays(host: RaidHost): void {
+  for (const f of host.battle?.fighters ?? []) {
+    if (f.side !== 'attack' || host.members[f.ref]?.status === 'active') continue;
+    if (f.state === 'down' || f.state === 'fled') continue;
+    f.state = 'fled';
+    f.aim = null;
+    f.chosen = null;
+    f.goal = null;
+    f.controlled = false;
+  }
+}
+
+/**
+ * Ztráty útočníků z hostitele do výpravy (jako `syncAttackers` boje skupin): zdraví, padlý
+ * `fallen`, raněný `wounded`; domovská ves dostane `journey-casualty` s `by: 'army'` – padlý muž
+ * rodu ne, smrt s nástupnictvím mu poslal už nájezd (`line-man-fell`).
+ */
+function syncPeople(
+  s: JourneyState,
+  host: RaidHost,
+  leading: ReadonlySet<number>,
+  out: TickOut,
+): boolean {
+  const byPerson = new Map(s.members.map((m) => [m.ref.personId, m]));
+  let losses = false;
+  host.members.forEach((h, i) => {
+    const m = byPerson.get(h.ref.personId);
+    if (!leading.has(i) || !m || m.status !== 'active') return;
+    m.health = h.health;
+    let outcome: 'dead' | 'wounded';
+    if (h.status === 'fallen') {
+      m.status = 'fallen';
+      outcome = 'dead';
+    } else if (h.wounded && !m.wounded) {
+      m.wounded = true;
+      m.woundedDay = h.woundedDay ?? s.day;
+      outcome = 'wounded';
+    } else return;
+    losses = true;
+    if (outcome === 'dead' && h.line) return;
+    out.events.push({
+      villageId: s.home.villageId,
+      day: s.day,
+      ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
+      body: {
+        kind: 'journey-casualty',
+        journeyId: s.id,
+        personId: m.ref.personId,
+        outcome,
+        by: 'army',
+      },
+    });
+  });
+  return losses;
+}
+
+/** Lidé nájezdu, kteří ho vedou, na nohou (nesou kořist), v pořadí nájezdu. */
+function carriers(s: JourneyState, raid: JourneyRaid): JourneyMember[] {
+  const parties = new Set(raid.parties);
+  const groups = new Set(s.groups.filter((g) => parties.has(g.party)).map((g) => g.id));
+  const byPerson = new Map(s.members.map((m) => [m.ref.personId, m]));
+  return raid.people.flatMap((id) => {
+    const m = byPerson.get(id);
+    return m && m.status === 'active' && !m.wounded && groups.has(m.group) ? [m] : [];
+  });
+}
+
+/**
+ * Nosnost kořisti nájezdu (groups.md – bod 10): každý zdravý útočník `WAR.carryKg.man` bez jídla
+ * a kořisti, kterou už nese, a vozy hloučků nájezdu `CARTS.loadKg` bez obilí a kořisti na nich.
+ */
+function capacityOf(s: JourneyState, raid: JourneyRaid): number {
+  const people = carriers(s, raid);
+  let kg = 0;
+  for (const m of people) kg += roomOf(m);
+  const groups = new Set(s.groups.filter((g) => raid.parties.includes(g.party)).map((g) => g.id));
+  for (const c of journeyCarts(s)) {
+    if (groups.has(c.group)) kg += Math.max(0, CARTS.loadKg[c.kind] - c.foodKg - (c.lootKg ?? 0));
+  }
+  return kg;
+}
+
+const roomOf = (m: JourneyMember): number =>
+  Math.max(0, WAR.carryKg.man - (m.foodKg ?? 0) - (m.lootKg ?? 0));
+
+/**
+ * Konec nájezdu: zmizí ze stavu, kořist k lidem, vozům a stádu (`takeSpoils`), skupiny nájezdu bez
+ * útoku – zlomené (`defenders`) jdou domů, ostatní stojí a čekají (Rozhodnutí plánu 7).
+ */
+function finishRaid(s: JourneyState, raid: JourneyRaid, out: TickOut): void {
+  takeSpoils(s, raid);
+  const rest = (s.raids ?? []).filter((r) => r !== raid);
+  if (rest.length > 0) s.raids = rest;
+  else delete s.raids;
+  const routed = raid.battle?.outcome === 'defenders';
+  for (const p of s.parties.filter((x) => raid.parties.includes(x.id))) {
+    if (routed) turnHome(s, p);
+    else {
+      delete p.attack;
+      stopRest(s, p, out);
+    }
+  }
+}
+
+/**
+ * Kořist nájezdu do výpravy (groups.md – bod 10): jídlo lidem nájezdu v jeho pořadí do nosnosti,
+ * zbytek vozům hloučků nájezdu (do `CARTS.loadKg`); skladba po druzích do `lootFood`. Dobytek,
+ * odvedení a zajatci jdou za hloučkem prvního nosiče (stádo výpravy je jedno – přibude k němu).
+ */
+function takeSpoils(s: JourneyState, raid: JourneyRaid): void {
+  const detail = raid.loot.detail;
+  const people = raid.loot.people ?? [];
+  const prisoners = raid.loot.prisoners ?? [];
+  const totals = detail ? lootTotals(detail) : { foodKg: 0, herd: 0 };
+  let food = totals.foodKg;
+  const bearers = carriers(s, raid);
+  for (const m of bearers) {
+    const take = Math.min(roomOf(m), food);
+    if (take <= EPS) continue;
+    m.lootKg = (m.lootKg ?? 0) + take;
+    food -= take;
+  }
+  const groups = new Set(s.groups.filter((g) => raid.parties.includes(g.party)).map((g) => g.id));
+  for (const c of journeyCarts(s)) {
+    if (food <= EPS || !groups.has(c.group)) continue;
+    const take = Math.min(Math.max(0, CARTS.loadKg[c.kind] - c.foodKg - (c.lootKg ?? 0)), food);
+    c.lootKg = (c.lootKg ?? 0) + take;
+    food -= take;
+  }
+  if (detail && totals.foodKg > EPS) {
+    const kept = (totals.foodKg - Math.max(0, food)) / totals.foodKg;
+    const mix = s.lootFood ?? { grainKg: 0, legumesKg: 0, meatKg: 0, cheeseKg: 0 };
+    for (const k of FOOD_KINDS) mix[k] += detail[k] * kept;
+    s.lootFood = mix;
+  }
+  if (totals.herd === 0 && people.length === 0 && prisoners.length === 0) return;
+  const group = s.herd?.group ?? bearers[0]?.group ?? s.groups.find((g) => groups.has(g.id))?.id;
+  if (group === undefined) return;
+  const herd = s.herd ?? { group, livestock: { sheep: 0, goat: 0, pig: 0, cow: 0 } };
+  if (detail) for (const sp of SPECIES) herd.livestock[sp] += detail.livestock[sp];
+  if (people.length > 0) herd.people = [...(herd.people ?? []), ...structuredClone(people)];
+  if (prisoners.length > 0) {
+    herd.prisoners = [...(herd.prisoners ?? []), ...structuredClone(prisoners)];
+  }
+  s.herd = herd;
+}
+
+const FOOD_KINDS = ['grainKg', 'legumesKg', 'meatKg', 'cheeseKg'] as const;
+const SPECIES = ['sheep', 'goat', 'pig', 'cow'] as const;
+
+/** Kusů dobytka ve stádu výpravy (tempo hloučku – jako stádo kořisti tažení). */
+export function herdHead(s: Pick<JourneyState, 'herd'>): number {
+  const h = s.herd?.livestock;
+  return h ? h.sheep + h.goat + h.pig + h.cow : 0;
+}
+
+/**
+ * Snědená kořist `kg` (`eatOnRoad`): skladba `lootFood` se zmenší poměrně (mutuje).
+ */
+export function spendLoot(s: JourneyState, kg: number): void {
+  const mix = s.lootFood;
+  if (!mix || kg <= EPS) return;
+  const total = mixKg(mix);
+  if (total <= kg + EPS) {
+    delete s.lootFood;
+    return;
+  }
+  const keep = (total - kg) / total;
+  for (const k of FOOD_KINDS) mix[k] *= keep;
+}
+
+const mixKg = (m: LootFood): number => m.grainKg + m.legumesKg + m.meatKg + m.cheeseKg;
+
+/**
+ * Kořist hloučku `g`, který došel domů (`finishGroup` – mutuje): uloupené jídlo jeho lidí `living`
+ * a vozů (`cartLootKg`) po druzích (podíl `lootFood` podle kg), a je-li stádo s ním, dobytek,
+ * odvedení a zajatci – domovská ves je dostane v `campaign-return` (bez lidí – ty vrací `away-ends`)
+ * na další den; nese-li výprava mor, s příznakem.
+ */
+export function lootHome(
+  s: JourneyState,
+  g: JourneyGroup,
+  living: readonly JourneyMember[],
+  cartLootKg: number,
+  plague: boolean,
+  out: TickOut,
+): void {
+  let kg = cartLootKg;
+  for (const m of living) kg += m.lootKg ?? 0;
+  let loot: RaidLoot | null = null;
+  const mix = s.lootFood;
+  if (mix && kg > EPS) {
+    const total = mixKg(mix);
+    const share = Math.min(1, kg / total);
+    loot = emptyLoot();
+    for (const k of FOOD_KINDS) {
+      loot[k] = mix[k] * share;
+      mix[k] -= loot[k];
+    }
+    if (share >= 1 - EPS) delete s.lootFood;
+  }
+  const herd = s.herd?.group === g.id ? s.herd : undefined;
+  if (herd) {
+    loot ??= emptyLoot();
+    for (const sp of SPECIES) loot.livestock[sp] = herd.livestock[sp];
+    delete s.herd;
+  }
+  if (loot === null) return;
+  out.events.push({
+    villageId: s.home.villageId,
+    day: s.day + 1,
+    ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
+    body: {
+      kind: 'campaign-return',
+      result: {
+        campaignId: s.id,
+        back: [],
+        wounded: [],
+        fallen: [],
+        loot,
+        ...(herd?.people?.length ? { people: herd.people } : {}),
+        ...(herd?.prisoners?.length ? { prisoners: herd.prisoners } : {}),
+        ...(plague ? { plague: true as const } : {}),
+      },
+    },
+  });
+}
+
+function emptyLoot(): RaidLoot {
+  return {
+    grainKg: 0,
+    legumesKg: 0,
+    meatKg: 0,
+    cheeseKg: 0,
+    livestock: { sheep: 0, goat: 0, pig: 0, cow: 0 },
+  };
+}
+
+/**
+ * Stádo hloučku, který ze stavu zmizel (`afterLosses` – nikdo v něm nežije), jde za prvním hloučkem
+ * výpravy s živými; žádný není – kořist propadne (mutuje).
+ */
+export function keepHerd(s: JourneyState): void {
+  if (!s.herd || s.groups.some((g) => g.id === s.herd!.group)) return;
+  const next = s.groups[0];
+  if (next) s.herd.group = next.id;
+  else delete s.herd;
+}
+
+const samePos = (a: { x: number; z: number }, b: { x: number; z: number }): boolean =>
+  a.x === b.x && a.z === b.z;

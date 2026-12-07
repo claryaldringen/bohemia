@@ -716,6 +716,10 @@ bojovníci, pose, rng, dovednost?)` – dovednost `Fighter.bowSkill` (muž rodu 
   `patrolFightEnd`), `startBridgeBurns` (`bridge-burn.ts`), `setGroupOrder` a `setGroupAssault`
   (`orders.ts`), `lordHomeAt` (`lord-home.ts`) a `villageEvent` (`campaign-tick.ts`).
   `surrender.ts` a `captives.ts` stav tažení nečtou – beze změny.
+- **Skupina výpravy jako hostitel** (Úloha B4 – `journey-raid.ts`, `raidHostOf`; journey.md – Útok
+  skupiny na ves) – `raidTick` a `reportRaid` nad hostitelem z výpravy; `reportRaid(s, ctx, out,
+capacityKg)` dostane nosnost skupiny (lidé a vozy – `capacityOf`), tažení ji nedává (`lootCapacity`).
+  Háčky skupiny: `turnBack` boj ukončí (`leaveBattle`), `syncControl` a `lookAtTarget` nic.
 
 ## Přechod hradby v boji (hradby Ú9)
 

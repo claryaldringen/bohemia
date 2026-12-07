@@ -5,7 +5,8 @@ import type { Database } from '../client';
 // Bariéra ves × tažení a výjezd (plán 2026-11-03 – rozhodnutí 13, Úloha 6.7; docs/code/war.md – Bariéra
 // dopočtu): které vsi drží tažení a do kterého dne. Čte jen skupiny kontrolního bodu
 // (`state->'groups'`), varování (`state->'alarm'` – plán 2026-11-09, Úloha 3), domovskou ves
-// běžícího výjezdu (`state->'home'` – závěrečná recenze výjezdu, Important 3) a události v `outbox`
+// běžícího výjezdu (`state->'home'` – závěrečná recenze výjezdu, Important 3), cílové vsi nájezdů
+// skupin (`state->'raids'` – plán 2026-12-06-groups, Úloha B4) a události v `outbox`
 // aktivních tažení. Aktivní tažení najde index `campaign_status_idx`, body s nedoručenými
 // událostmi (`outbox IS NOT NULL`) částečný index `campaign_checkpoint_outbox_idx` (migrace 0044) –
 // žádná větev tak nečte body skončených tažení. Výjezdy vojvody jdou stejnou cestou (`journey_status_idx`,
@@ -44,10 +45,12 @@ const LIVE = sql`
     UNION ALL
     -- výjezdy vojvody (plán 2026-11-13 – Úloha 3): stejný tvar bodu, bez varování; id výjezdu
     -- se s id tažení nepotkají (uuid), sloupec se jmenuje podle tažení. Domovskou ves běžícího
-    -- výjezdu (homes) výjezd čte každý den (homeDay) – drží ji jako ves u skupiny
+    -- výjezdu (homes) výjezd čte každý den (homeDay) – drží ji jako ves u skupiny; stejně cílové
+    -- vsi nájezdů skupin (raids – plán 2026-12-06-groups, Úloha B4), i když skupina stojí dál
     SELECT jp.journey_id, jp.state->'groups', '{}'::jsonb,
            CASE WHEN jp.state->>'phase' = 'done' THEN '[]'::jsonb
-                ELSE jsonb_build_array(jp.state->'home'->'villageId') END,
+                ELSE jsonb_build_array(jp.state->'home'->'villageId')
+                     || jsonb_path_query_array(jp.state, '$.raids[*].target.villageId') END,
            coalesce((jp.state->>'throughDay')::int, (jp.state->>'day')::int - 1),
            coalesce(jp.outbox->'villageEvents', '[]'::jsonb)
     FROM journey_checkpoint jp

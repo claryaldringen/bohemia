@@ -41,6 +41,7 @@ import {
   type PartyPresence,
   type PatrolSettings,
   type Pos,
+  type SurrenderOrder,
 } from '../domain/war';
 import { takeTravelCarts } from '../domain/war/journey-carts';
 import { takeTravelFood } from '../domain/war/journey-food';
@@ -48,6 +49,7 @@ import { recruitMember } from '../domain/war/journey-parties';
 import { mapGrid } from './campaign-view';
 import { journeyCells, type CampaignRepository, type JourneyCells } from './campaigns';
 import { protectionReason } from './declare-war';
+import { villageStandingPlace } from './plan-campaign';
 import type { HouseRepository } from './houses';
 import { orderAim } from './journey-order';
 import type { JourneyRepository } from './journeys';
@@ -90,9 +92,11 @@ export type ExpeditionCommand =
   | { kind: 'patrol'; settings: PatrolSettings | null }
   | {
       kind: 'attack';
-      target: { journeyId: string; partyId: number; personId?: number };
+      target: { journeyId: string; partyId: number; personId?: number } | { villageId: string };
       force: boolean;
-    };
+    }
+  /** Pobít / Odvést / Nechat – co skupiny vybraných udělají po nájezdu se vzdanými (Úloha B4). */
+  | { kind: 'surrender'; order: SurrenderOrder };
 
 /**
  * Proč příkaz nejde: důvod člověka (`ExpeditionPersonRefusal`; na zvíře i žena – `woman` – nikdo
@@ -163,6 +167,8 @@ export interface ExpeditionDeps extends PlayerVillagesDeps {
   /** Války a ochrana rodu cíle Útoku (`activeBetween`, `ownAttackAt` – `protectionReason`). */
   wars: Pick<WarRepository, 'activeBetween' | 'ownAttackAt'>;
 }
+
+const SURRENDER_ORDERS: readonly SurrenderOrder[] = ['kill', 'lead', 'leave'];
 
 /** Nejvíc lidí v jednom výběru – ochrana vstupu (návrh Clauda), ne pravidlo hry. */
 const MAX_PEOPLE = 200;
@@ -475,7 +481,7 @@ function chooseFor(
   const busy = new Set(journey?.parties.filter((p) => p.horseWork).map((p) => p.id) ?? []);
   const partyOf = new Map(journey?.groups.map((g) => [g.id, g.party]) ?? []);
   const members = split.members.filter((m) => !busy.has(partyOf.get(m.group)!));
-  if (command.kind === 'dismount') return { members, recruits: [] };
+  if (command.kind === 'dismount' || command.kind === 'surrender') return { members, recruits: [] };
   return { members, recruits: split.recruits.filter((r) => r.horseId !== undefined) };
 }
 
@@ -523,6 +529,10 @@ async function verifyOther(
     }
     case 'attack':
       return 'nobody';
+    case 'surrender':
+      return SURRENDER_ORDERS.includes(input.command.order) && chosen.members.length > 0
+        ? null
+        : 'nobody';
     default:
       // typy druh vyčerpaly, za běhu přijde cokoli od klienta
       input.command satisfies never;
@@ -588,8 +598,12 @@ async function verifyAttack(
   const leader = partyLeader(places.map((p) => p.who));
   const cell = places.find((p) => p.who === leader)?.at.cell;
   if (!cell) return refused('no-target');
+  if ('villageId' in command.target) {
+    return verifyRaid(deps, input, plan, cell, command.target.villageId, command.force);
+  }
+  const wanted = command.target;
   const presence = (await partiesOnCell(deps, cell, journeyId ?? '')).find(
-    (x) => x.journeyId === command.target.journeyId && x.partyId === command.target.partyId,
+    (x) => x.journeyId === wanted.journeyId && x.partyId === wanted.partyId,
   );
   if (!presence || !(await seen(deps, plan, cell, presence, places))) return refused('no-target');
   const ownHouse = journey?.houseId ?? plan.houseId!;
@@ -602,7 +616,7 @@ async function verifyAttack(
     const text = await protectionReason(deps, house, input.now);
     if (text !== null) return { ok: false, reason: 'protected', text };
   }
-  const { personId } = command.target;
+  const { personId } = wanted;
   const chosen =
     personId !== undefined && presence.groups.some((g) => g.members.includes(personId));
   const { journeyId: id, partyId, playerId, houseId, villageId } = presence;
@@ -616,6 +630,49 @@ async function verifyAttack(
       houseId,
       villageId,
       ...(chosen ? { personId } : {}),
+    },
+  };
+}
+
+/**
+ * Útok na ves (groups.md – body 1, 2 a 15; plán 2026-12-06-groups – Úloha B4): ves `villageId` stojí
+ * na mapě vůdce výběru `cell` (klik na její stavbu, člověka či dobytek), není to domovská ves
+ * výběru a její rod žije (jinak `no-target`). Rod ve válce vždy (pravé tlačítko), jinak jen
+ * tlačítkem Útok – přepadení, chráněný rod `protected`; vlastní rod jen tlačítkem Útok (bod 15).
+ * Cíl je branka dvorce vsi (`villageStandingPlace` – jako cíl tažení). Válku začne až nájezd.
+ */
+async function verifyRaid(
+  deps: ExpeditionDeps,
+  input: ExpeditionInput,
+  plan: Plan,
+  cell: GridCell,
+  villageId: string,
+  force: boolean,
+): Promise<Verdict> {
+  const { journey, own } = plan.situation;
+  if (villageId === own.village.id) return refused('no-target');
+  const map = await mapOn(deps, plan.maps, cell, journey);
+  if (!map.villageIds.includes(villageId)) return refused('no-target');
+  const record = await deps.villages.find(villageId);
+  const settlement = record ? await deps.settlements.find(record.settlementId) : null;
+  const house = settlement ? await deps.houses.activeOf(settlement.ownerId) : null;
+  if (!record || !house) return refused('no-target');
+  const ownHouse = journey?.houseId ?? plan.houseId!;
+  if (house.id !== ownHouse && (await deps.wars.activeBetween(ownHouse, house.id)) === null) {
+    if (!force) return refused('not-at-war');
+    const text = await protectionReason(deps, house, input.now);
+    if (text !== null) return { ok: false, reason: 'protected', text };
+  } else if (house.id === ownHouse && !force) return refused('not-at-war');
+  const place = villageStandingPlace(cell, map.landscape, record.state);
+  return {
+    ok: true,
+    target: {
+      kind: 'village',
+      villageId,
+      name: record.name,
+      cell: { ...cell },
+      pos: { ...place.pos },
+      houseId: house.id,
     },
   };
 }
@@ -888,6 +945,8 @@ function bodyOf(
       // cíl je vždy z ověření (`verifyAttack`) – bez něj by záměr mířil na nic
       if (target === null) throw new Error('Útok bez ověřeného cíle');
       return { kind: 'attack', people, ...fresh, target };
+    case 'surrender':
+      return { kind: 'surrender', people, order: command.order };
   }
 }
 

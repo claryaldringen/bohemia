@@ -8,6 +8,7 @@ import type { VillageState } from '../village/types';
 import { MissingData, type TickOut } from './campaign-tick';
 import type { CampaignWorld } from './campaign-types';
 import { eatFromCarts, journeyCarts, moveCarts } from './journey-carts';
+import { spendLoot } from './journey-raid';
 import { turnHome } from './journey-parties';
 import type {
   JourneyCart,
@@ -195,11 +196,37 @@ function eatOnRoad(s: JourneyState, day: number): Set<number> {
     const left = m.foodKg - own;
     m.foodKg = left > EPS ? left : 0;
     if (own + EPS >= need) continue;
+    // uloupené jídlo (Úloha B4 – groups.md, bod 4 „rabováním“): napřed vlastní, pak kořist, pak vůz
+    const loot = Math.min(m.lootKg ?? 0, need - own);
+    if (loot > 0) {
+      const rest = (m.lootKg ?? 0) - loot;
+      if (rest > EPS) m.lootKg = rest;
+      else delete m.lootKg;
+      spendLoot(s, loot);
+    }
+    if (own + loot + EPS >= need) continue;
     const mine = carts.filter((c) => c.group === m.group);
-    const eaten = mine.length > 0 ? eatFromCarts(mine, need - own) : 0;
-    if (own + eaten + EPS < need) hungry.add(m.ref.personId);
+    const eaten = mine.length > 0 ? eatFromCarts(mine, need - own - loot) : 0;
+    const spoils = mine.length > 0 ? eatCartLoot(s, mine, need - own - loot - eaten) : 0;
+    if (own + loot + eaten + spoils + EPS < need) hungry.add(m.ref.personId);
   }
   return hungry;
+}
+
+/** Sní kořist z vozů `carts` (v pořadí) nejvýš `kg` (Úloha B4 – mutuje); vrací, kolik snědl. */
+function eatCartLoot(s: JourneyState, carts: readonly JourneyCart[], kg: number): number {
+  let eaten = 0;
+  for (const c of carts) {
+    if (eaten + EPS >= kg) break;
+    const take = Math.min(c.lootKg ?? 0, kg - eaten);
+    if (take <= 0) continue;
+    const rest = (c.lootKg ?? 0) - take;
+    if (rest > EPS) c.lootKg = rest;
+    else delete c.lootKg;
+    eaten += take;
+  }
+  spendLoot(s, eaten);
+  return eaten;
 }
 
 /**

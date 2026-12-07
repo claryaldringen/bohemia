@@ -16,11 +16,12 @@ import type { Defender } from './defenders';
 import { fightStrength } from './fight-strength';
 import { homeVillage, riderHorse } from './journey-horses';
 import { chooseFoe, sameTarget, standApart, stopRest, turnHome } from './journey-parties';
+import { approachVillage, inRaid, raidStep } from './journey-raid';
 import type {
   FightGuest,
   FightRef,
   FightSeat,
-  FightTarget,
+  PartyTarget,
   JourneyFight,
   JourneyGroup,
   JourneyParty,
@@ -70,13 +71,19 @@ export function fightTick(s: JourneyState, tick: number, ctx: TickContext, out: 
     }
   }
   for (const p of [...s.parties]) {
-    if (p.attack !== undefined && !inBattle(s, p)) approach(s, p, tick, ctx, out);
+    if (p.attack === undefined || inBattle(s, p) || inRaid(s, p)) continue;
+    // cíl ves (Úloha B4): přiblížení a nájezd (`journey-raid.ts`)
+    if (p.attack.kind === 'village') approachVillage(s, p, tick, ctx, out);
+    else approach(s, p, tick, ctx, out);
   }
   let losses = false;
   for (const fight of [...(s.fights ?? [])]) {
     if (battleStep(s, fight, tick, ctx, out)) losses = true;
   }
   if (s.fights?.length === 0) delete s.fights;
+  for (const raid of [...(s.raids ?? [])]) {
+    if (raidStep(s, raid, tick, ctx, out)) losses = true;
+  }
   return losses;
 }
 
@@ -173,7 +180,7 @@ function approach(
 ): void {
   const own = mannedGroups(s, p);
   if (own.length === 0) return;
-  const t = p.attack!;
+  const t = p.attack as PartyTarget;
   const cells = new Map(own.map((g) => [cellKey(g.cell), g.cell]));
   let cell: GridCell | null = null;
   let presence: PartyPresence | null = null;
@@ -248,7 +255,7 @@ function joinFight(
   p.joining = want;
   // stojí v dohledu – čekání (`waitDays`) skupině s útokem neběží
   stopRest(s, p, out);
-  const t = p.attack!;
+  const t = p.attack as PartyTarget;
   (out.attacks ??= []).push({ defenderHouseId: t.houseId, day: s.day });
   // nový útočník z jiného rodu (Rozhodnutí plánu 13): na straně výpravy ještě nikdo z jejího rodu
   const others = presencesOn(cell, ctx).some(
@@ -304,7 +311,7 @@ function openFight(
   ctx: TickContext,
   out: TickOut,
 ): void {
-  const t = p.attack!;
+  const t = p.attack as PartyTarget;
   const home = homeVillage(s, ctx);
   if (home === null) return;
   const field = fieldOf(s, cell, ctx);
@@ -679,6 +686,8 @@ export function abandonFights(s: JourneyState, out: TickOut): void {
     releaseTarget(s, fight, out);
   }
   delete s.fights;
+  // nájezd na ves bez výpravy (zaniklá domovská ves) skončí bez výsledku – kořist propadne (Úloha B4)
+  delete s.raids;
 }
 
 /**
@@ -771,7 +780,7 @@ function nextTarget(
   p: JourneyParty,
   fight: JourneyFight,
   ctx: TickContext,
-): FightTarget | null {
+): PartyTarget | null {
   const enemies = ctx.world.enemyHouses;
   if (enemies === undefined || enemies.size === 0) return null;
   const cell = fight.cell;
