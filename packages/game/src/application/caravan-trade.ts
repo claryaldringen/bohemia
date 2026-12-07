@@ -181,9 +181,17 @@ function loadedOf(entry: CaravanLedgerEntry): TradeGoods {
 }
 
 /**
+ * Zaplacené za naložené `amount` zboží `good` ze zápisu: zaplacené po zboží (`paid`) poměrem
+ * naložené ÷ koupené (zbytek je jídlo na cestu).
+ */
+function loadedPaid(entry: CaravanLedgerEntry, good: TradeGood, amount: number): number {
+  const bought = entry.bought[good] ?? 0;
+  return (entry.paid[good] ?? 0) * (bought > 0 ? Math.min(1, amount / bought) : 0);
+}
+
+/**
  * Naložené zboží do nákladu s nákupní cenou (mutuje karavanu; Úloha 3b): cena = průměr dosavadní
- * ceny nákladu (v ruce i u vsí, které nevyúčtovaly) a zaplaceného za naložené – zaplacené po zboží
- * (`paid`) připadne na naložené poměrem naložené ÷ koupené (zbytek je jídlo na cestu).
+ * ceny nákladu (v ruce i u vsí, které nevyúčtovaly) a zaplaceného za naložené (`loadedPaid`).
  */
 function addLoaded(c: MerchantCaravan, entry: CaravanLedgerEntry): void {
   const cargo = (c.cargo ??= {});
@@ -191,14 +199,36 @@ function addLoaded(c: MerchantCaravan, entry: CaravanLedgerEntry): void {
   for (const good of TRADE_GOODS) {
     const amount = loaded[good] ?? 0;
     if (good === COIN_GOOD || !(amount > 0)) continue;
-    const bought = entry.bought[good] ?? 0;
-    const paid = (entry.paid[good] ?? 0) * (bought > 0 ? Math.min(1, amount / bought) : 0);
+    const paid = loadedPaid(entry, good, amount);
     let held = cargo[good] ?? 0;
     for (const h of c.handed ?? []) held += h.cargo?.[good] ?? 0;
     const costs = (c.costs ??= {});
     costs[good] = ((costs[good] ?? 0) * held + paid) / (held + amount);
     cargo[good] = (cargo[good] ?? 0) + amount;
   }
+}
+
+/**
+ * Zisk zastávky ve vsi v mincích (markets.md – Zisk karavany; Martin 7. 12. 2026: „karavana by měla
+ * počítat svoje náklady a zisky“): kolik mincí kupci karavan ve vsi za jednu návštěvu průměrně
+ * proměnili ve zboží seznamu, které naložili do nákladu (`loadedOf`, zaplacené `loadedPaid`), podle
+ * vyúčtování, která ves drží (zápisy `CARAVANS.ledgerDays` dní před posledním odjezdem kupců – ves,
+ * kam karavany přestaly jezdit, drží poslední nákupy). Pevnou cenu za hranicí svět nemá (Martin
+ * 6. 12. 2026: „to je nesmysl“) – zisk zastávky se měří obratem: zboží, které karavana za hranicí
+ * prodá, tu koupila za tolik mincí (návrh Clauda). Návštěva bez nákupu se počítá; bez vyúčtování 0.
+ */
+export function caravanStopGain(ledger: readonly CaravanLedgerEntry[] | undefined): number {
+  if (!ledger || ledger.length === 0) return 0;
+  let coins = 0;
+  for (const entry of ledger) {
+    const loaded = loadedOf(entry);
+    for (const good of TRADE_GOODS) {
+      const amount = loaded[good] ?? 0;
+      if (good === COIN_GOOD || !(amount > 0)) continue;
+      coins += loadedPaid(entry, good, amount);
+    }
+  }
+  return coins / ledger.length;
 }
 
 /**

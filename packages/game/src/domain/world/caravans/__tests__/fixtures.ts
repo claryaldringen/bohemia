@@ -21,13 +21,17 @@ export function caravanView(
     facts?: ReadonlyMap<string, CaravanMapFacts>;
     tolls?: ReadonlyMap<string, number>;
     dayCoins?: number;
+    /** Zisk zastávek mapy v mincích (`CaravanWorldView.gain`); chybí – pohled bez zisku. */
+    gains?: ReadonlyMap<string, number>;
   } = {},
 ): CaravanWorldView {
+  const gains = options.gains;
   return {
     worldSeed,
     facts: (c) => options.facts?.get(key(c)) ?? null,
     knownToll: (c) => options.tolls?.get(key(c)) ?? 0,
     dayCoins: options.dayCoins ?? 1,
+    ...(gains ? { gain: (c: GridCell) => gains.get(key(c)) ?? 0 } : {}),
   };
 }
 

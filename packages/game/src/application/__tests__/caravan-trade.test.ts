@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CARAVANS, caravanPurse, type CaravanLedgerEntry } from '../../domain/village';
 import {
   caravanLoadKg,
+  caravanStopGain,
   freeLoadKg,
   settleHanded,
   splitCargo,
@@ -334,5 +335,34 @@ describe('wholePurse – díl zastávky je jen mez (oprava 7. 12. 2026)', () => 
     // ves b vrátí celý díl – dluh splatí
     settleHanded(c, (v) => (v === 'b' ? [entry(601, { coins: 50 })] : []));
     expect(c.purse).toBe(35);
+  });
+});
+
+describe('caravanStopGain – zisk zastávky ve vsi (markets.md – Zisk karavany; Martin 7. 12. 2026)', () => {
+  it('průměr za návštěvu – mince proměněné ve zboží do nákladu za ceny, za které ho kupci koupili', () => {
+    const ledger = [
+      // med a vosk za 300 mincí – celé naložené
+      entry(600, {
+        bought: { honey: 10, wax: 5 },
+        paid: { honey: 200, wax: 100 },
+        loaded: { honey: 10, wax: 5 },
+      }),
+      // obilí na cestu kupci snědí – do zisku nejde; z medu naložili polovinu (za 20 mincí)
+      entry(640, {
+        bought: { grain: 400, honey: 4 },
+        paid: { grain: 30, honey: 40 },
+        loaded: { honey: 2 },
+      }),
+      // návštěva bez nákupu se počítá taky
+      entry(700),
+    ];
+    expect(caravanStopGain(ledger)).toBeCloseTo((300 + 20 + 0) / 3, 9);
+  });
+
+  it('bez vyúčtování (ves ještě nenavštívená) 0; zápis bez `loaded` – zboží seznamu z koupeného', () => {
+    expect(caravanStopGain(undefined)).toBe(0);
+    expect(caravanStopGain([])).toBe(0);
+    const old = entry(600, { bought: { grain: 100, honey: 5 }, paid: { grain: 8, honey: 50 } });
+    expect(caravanStopGain([old])).toBe(50);
   });
 });

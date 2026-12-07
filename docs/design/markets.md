@@ -530,6 +530,30 @@ dál podle pravidel níž.
 - **Mýto z doslechu** (Martin 4. 12. 2026 na doporučení „kupci znají mýto, které na té mapě
   naposled zaplatili nebo kvůli kterému se otočili (všichni kupci si ho řeknou); změnu pozná až
   první karavana na místě – ta se může otočit, další jedou objížďkou rovnou“: „Ano“).
+- **Zisk karavany** (Martin 7. 12. 2026: „karavana by měla počítat svoje náklady a zisky. Pokud si
+  vyhodnotí, že pro ni bude levnější objížďka, ať použije tu“; na návrh Clauda „karavana si
+  pamatuje, kolik zboží ze svého seznamu v které vsi naposledy koupila (podle vyúčtování). Za
+  hranicí světa ho prodá se ziskem. Objížďka, která takovou ves vynechá, ten zisk ztratí. Karavana
+  pak pojede trasou, kde jí po odečtení nákladů zůstane nejvíc.“: „Ano“). Podrobnosti – návrh
+  Clauda, 7. 12. 2026:
+  - **Zisk vsi** = kolik mincí kupci karavan ve vsi za jednu návštěvu průměrně proměnili ve zboží
+    seznamu, které naložili do nákladu, za ceny, za které ho koupili (jídlo na cestu ne) – podle
+    vyúčtování, která ves drží (365 dní; ves, kam karavany přestaly jezdit, drží poslední nákupy).
+    Pevnou cenu za hranicí svět nemá (Martin 6. 12. 2026: „to je nesmysl“), zisk se proto měří
+    obratem: co karavana ve vsi nakoupí, za hranicí prodá – víc nakoupeného, víc prodaného. Ves bez
+    vyúčtování (ještě nenavštívená) má zisk 0 a karavana jede jako dřív. Zisk mapy = součet vsí
+    mapy, kde karavana udělá tržní den (ne ves s morem, o kterém kupci vědí).
+  - **Kde se počítá:** volba trasy při vjezdu a po otočení, mýto i zatopený brod – cesty se
+    porovnají čistou cenou (dny × cena dne + mýta − zisk vsí na cestě). Příklad: mýto 15 mincí
+    a objížďka o 2 dny (≈ 0,18 mince) – dřív se karavana otočila; vynechá-li objížďka ves, kde
+    karavany nakoupily za 300 mincí, zaplatí (otočí se až za mýto nad ≈ 300 mincí). Ves jen na
+    objížďce naopak karavanu k objížďce přiláká.
+  - **Hledání trasy** odečte zisk vsí z ceny úseku stezky (od křižovatky ke křižovatce) nejvýš do
+    ceny úseku – trasa se zápornou cenou hledat nejde. Ves s mýtem na vlastní mapě nebo na témže
+    úseku plán najde; mýto na jiném úseku před vsí pozná karavana až na místě a zaplatí ho, když
+    ves za ním vynese víc.
+  - **Ves, kde karavana na této cestě už nakoupila,** se znovu nepočítá – otočení zpět přes ni ten
+    zisk nemá.
 - ~~**Kdo mýto vybírá** (Martin 4. 12. 2026 na doporučení „nejstarší živá ves na mapě; mapa bez
   živé vsi – karavana projede zdarma jako mapou bez hráče“: „Ano“).~~ Od 5. 12. 2026 vybírá
   ves každé hlídky, která karavanu zastaví (patrols.md – Rozhodnutí plánu 6).
@@ -678,7 +702,8 @@ výš s datem; níž jsou jen doplňky, které plán potřeboval.
    cesty nepřekročí nejlepší objížďku, jinak se otočí; obojí si kupci pamatují (Martin 4. 12.:
    „Ano“). Karavana zaplatí mýto i uprostřed spojení – když už k mapě dojela, je cesta zpět dražší.
    Mince z mýta vznikají (měšec bez dna) – vysoké mýto zvedne cenovou hladinu trhu vsi. Od 7. 12. 2026 platí
-   karavana mýto z měšce a bez mincí v ruce se otočí (Rozhodnutí plánu kupecké ekonomiky, bod 7).
+   karavana mýto z měšce a bez mincí v ruce se otočí (Rozhodnutí plánu kupecké ekonomiky, bod 7) a cesty porovnává
+   i se ziskem vsí na nich (Mýto a cesty karavan – Zisk karavany).
 5. **U zatopeného brodu** (řeka i potok) počká do opadnutí vody, nebo objede, co je levnější; při
    shodě počká. Povodeň pozná až u brodu.
 6. **Jídlo:** na každém trhu u cesty chce obilí a seno na dny do další vsi s trhem – ves u stezky

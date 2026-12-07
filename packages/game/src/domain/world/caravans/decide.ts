@@ -4,6 +4,7 @@ import { caravanGraph } from './graph';
 import {
   CARAVAN_COST_EPSILON,
   caravanGatePoint,
+  caravanPlanNet,
   caravanPointCell,
   planCaravanRoute,
 } from './route';
@@ -11,7 +12,9 @@ import type { CaravanPlan, CaravanPoint, CaravanWorldView } from './types';
 
 // Rozhodnutí karavany na mapě (plán mostů – Rozhodnutí plánu 5 a 6; markets.md – Mýto a cesty
 // karavan): zaplatit mýto, nebo se otočit a objet; u zatopeného brodu počkat, nebo objet. Při
-// shodě vždy dnešní volba – zaplatí a počká (plán mostů – Pasti).
+// shodě vždy dnešní volba – zaplatí a počká (plán mostů – Pasti). Cesty se porovnávají čistou
+// cenou – náklady bez zisku zastávek na nich (`caravanPlanNet`; markets.md – Zisk karavany,
+// Martin 7. 12. 2026): objížďka, která vynechá ves, kde karavany nakupují, ten zisk ztratí.
 
 /** Bod před branou jako vjezd na přechod hranice – „projet“ pak vede právě touto mapou. */
 function throughPoint(view: CaravanWorldView, at: CaravanPoint): CaravanPoint | null {
@@ -20,11 +23,13 @@ function throughPoint(view: CaravanWorldView, at: CaravanPoint): CaravanPoint | 
 
 /** Pohled, ve kterém kupci znají na mapě `cell` mýto `toll` (to, které tam právě chtějí). */
 function withToll(view: CaravanWorldView, cell: GridCell, toll: number): CaravanWorldView {
+  const gain = view.gain?.bind(view);
   return {
     worldSeed: view.worldSeed,
     dayCoins: view.dayCoins,
     facts: (c) => view.facts(c),
     knownToll: (c) => (c.x === cell.x && c.y === cell.y ? toll : view.knownToll(c)),
+    ...(gain ? { gain } : {}),
   };
 }
 
@@ -51,7 +56,7 @@ function turnAway(
     if (gate === toGate) continue;
     const plan = planCaravanRoute(view, at, gate, { cell, turnBack: true });
     if (plan === null) continue;
-    if (best === null || plan.cost < best.plan.cost - CARAVAN_COST_EPSILON) {
+    if (best === null || caravanPlanNet(plan) < caravanPlanNet(best.plan) - CARAVAN_COST_EPSILON) {
       best = { toGate: gate, plan };
     }
   }
@@ -67,7 +72,9 @@ function turnAway(
  * Bez objížďky k cílové bráně (markets.md – Mýto a cesty karavan; Martin 5. 12. 2026: „Ano, ať se
  * otočí a vyjede jinou branou“) zaplatí nejvýš cenu cesty zpět k jiné bráně – nejlevnější bez
  * mapy s mýtem; za dražší mýto se otočí a vyjede tou branou (nový cíl). Bez mýta a bez jakékoli
- * jiné cesty projede.
+ * jiné cesty projede. Zisk zastávek (markets.md – Zisk karavany; Martin 7. 12. 2026): cesty se
+ * porovnají čistou cenou (`caravanPlanNet`); bez objížďky zaplatí, když mýto bez zisku cesty dál
+ * (od mapy s mýtem) ≤ čistá cena cesty zpět k jiné bráně.
  */
 export function decideAtToll(
   view: CaravanWorldView,
@@ -83,19 +90,24 @@ export function decideAtToll(
   const turn = planCaravanRoute(tolled, point, toGate, { cell, turnBack: true });
   if (turn !== null) {
     const pay = planCaravanRoute(tolled, point, toGate);
-    if (pay !== null && pay.cost <= turn.cost + CARAVAN_COST_EPSILON) return PAY;
+    if (pay !== null && caravanPlanNet(pay) <= caravanPlanNet(turn) + CARAVAN_COST_EPSILON) {
+      return PAY;
+    }
     return { pay: false, toGate, plan: turn };
   }
   const away = turnAway(tolled, point, toGate, cell);
-  if (away === null || toll <= away.plan.cost + CARAVAN_COST_EPSILON) return PAY;
+  if (away === null) return PAY;
+  // zisk zastávek na cestě dál (mapa s mýtem a za ní) – jen s pohledem, který zisk zná
+  const ahead = view.gain ? (planCaravanRoute(tolled, point, toGate)?.gainCoins ?? 0) : 0;
+  if (toll - ahead <= caravanPlanNet(away.plan) + CARAVAN_COST_EPSILON) return PAY;
   return { pay: false, toGate: away.toGate, plan: away.plan };
 }
 
 /**
  * Karavana vjíždí na mapu bodu `at` se zatopeným brodem (Rozhodnutí plánu 6; Martin 2. 12. 2026:
  * „Přes jiný brod, případně časem přes most“): počká do dne `openFrom` (voda opadne), nebo se
- * otočí a objede – co je levnější (dny čekání × cena dne proti objížďce); při shodě počká.
- * Bez objížďky počká.
+ * otočí a objede – co je levnější (dny čekání × cena dne + cesta dál proti objížďce, obojí čistou
+ * cenou bez zisku zastávek – `caravanPlanNet`); při shodě počká. Bez objížďky počká.
  */
 export function decideAtFord(
   view: CaravanWorldView,
@@ -111,8 +123,8 @@ export function decideAtFord(
   if (detour === null) return { wait: true };
   const through = planCaravanRoute(view, point, toGate);
   if (through === null) return { wait: false, plan: detour };
-  const waiting = Math.max(0, openFrom - day) * view.dayCoins + through.cost;
-  return waiting <= detour.cost + CARAVAN_COST_EPSILON
+  const waiting = Math.max(0, openFrom - day) * view.dayCoins + caravanPlanNet(through);
+  return waiting <= caravanPlanNet(detour) + CARAVAN_COST_EPSILON
     ? { wait: true }
     : { wait: false, plan: detour };
 }

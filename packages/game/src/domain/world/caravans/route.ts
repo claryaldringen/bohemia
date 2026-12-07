@@ -10,6 +10,9 @@ import type { CaravanLeg, CaravanPlan, CaravanPoint, CaravanWorldView } from './
 // cena dne + mýta, jak je kupci znají. Dijkstra jako `trailDetour` (lineární výběr minima,
 // remízy podle klíče uzlu) nad grafem karavan (`caravanGraph`). Čas se sčítá v celých tisícinách
 // dne a mýta v celých mincích – cena z nich vyjde stejně v jakémkoli pořadí sčítání.
+// Zisk zastávek (markets.md – Zisk karavany; Martin 7. 12. 2026: „karavana by měla počítat svoje
+// náklady a zisky“): cesty se porovnávají po odečtení zisku vsí na nich (`caravanPlanNet`); Dijkstra
+// záporné hrany neumí, hledání proto odečte zisk úseku nejvýš do jeho ceny (návrh Clauda).
 
 /**
  * Tisíciny dne přejezdu mapy karavanou (markets.md – Dálkové karavany, Tempo výprav; travel.md –
@@ -37,14 +40,24 @@ export const CARAVAN_STOP_MILLI_DAYS = 1000 * CARAVANS.stopDays;
 /** Shoda cen – rozdíl do této hodnoty (mince) je remíza (plán mostů – Pasti). */
 export const CARAVAN_COST_EPSILON = 1e-9;
 
-/** Čas a mýto kusu cesty – celá čísla. */
+/**
+ * Čas a mýto kusu cesty – celá čísla – a zisk zastávek na něm (mince). `off` – sleva hledání: Σ přes
+ * úseky zisku úseku nejvýš do ceny úseku (`spanCost`), cena hledání `searchOf` tak neklesne pod 0.
+ */
 interface Cost {
   readonly md: number;
   readonly toll: number;
+  readonly gain: number;
+  readonly off: number;
 }
 
-const ZERO: Cost = { md: 0, toll: 0 };
-const add = (p: Cost, q: Cost): Cost => ({ md: p.md + q.md, toll: p.toll + q.toll });
+const ZERO: Cost = { md: 0, toll: 0, gain: 0, off: 0 };
+const add = (p: Cost, q: Cost): Cost => ({
+  md: p.md + q.md,
+  toll: p.toll + q.toll,
+  gain: p.gain + q.gain,
+  off: p.off + q.off,
+});
 const cellKey = (c: GridCell): string => `${c.x},${c.y}`;
 
 /** Rozpracovaná cesta – úseky a jejich cena. */
@@ -62,8 +75,19 @@ interface Context {
   readonly spans: Map<string, Cost | null>;
 }
 
+/** Náklady – dny × cena dne + mýta. */
 function valueOf(ctx: Context, cost: Cost): number {
   return (cost.md * ctx.view.dayCoins) / 1000 + cost.toll;
+}
+
+/** Cena hledání (Dijkstra) – náklady bez slevy úseků; každý úsek přidá ≥ 0. */
+function searchOf(ctx: Context, cost: Cost): number {
+  return cost.off > 0 ? valueOf(ctx, cost) - cost.off : valueOf(ctx, cost);
+}
+
+/** Čistá cena – náklady bez zisku zastávek (může být záporná); porovnání hotových cest. */
+function netOf(ctx: Context, cost: Cost): number {
+  return cost.gain > 0 ? valueOf(ctx, cost) - cost.gain : valueOf(ctx, cost);
 }
 
 function cellCost(ctx: Context, cell: GridCell): Cost {
@@ -73,6 +97,8 @@ function cellCost(ctx: Context, cell: GridCell): Cost {
   const cost: Cost = {
     md: ctx.view.facts(cell)?.milliDays ?? CARAVAN_MAP_MILLI_DAYS,
     toll: ctx.view.knownToll(cell),
+    gain: Math.max(0, ctx.view.gain?.(cell) ?? 0),
+    off: 0,
   };
   ctx.cells.set(key, cost);
   return cost;
@@ -80,7 +106,9 @@ function cellCost(ctx: Context, cell: GridCell): Cost {
 
 /**
  * Cena map `path` za `from` až po `to` (včetně) ve směru od `from` k `to`; null = kus vede přes
- * zakázanou mapu. Prázdný kus (`from === to`) nic nestojí.
+ * zakázanou mapu. Prázdný kus (`from === to`) nic nestojí. Sleva hledání úseku = zisk jeho map
+ * nejvýš do jeho ceny (dny i mýta) – úsek pro Dijkstru nestojí méně než 0 (návrh Clauda: úsek
+ * spojení je jednotka volby trasy, zisk vsi tak pokryje i mýto hlídky na sousední mapě spojení).
  */
 function spanCost(ctx: Context, edge: CaravanEdge, from: number, to: number): Cost | null {
   const key = `${edge.key}:${from}:${to}`;
@@ -95,6 +123,9 @@ function spanCost(ctx: Context, edge: CaravanEdge, from: number, to: number): Co
       break;
     }
     cost = add(cost, cellCost(ctx, cell));
+  }
+  if (cost !== null && cost.gain > 0) {
+    cost = { ...cost, off: Math.min(cost.gain, valueOf(ctx, cost)) };
   }
   ctx.spans.set(key, cost);
   return cost;
@@ -134,7 +165,7 @@ function outsideLeg(graph: CaravanGraph, from: number, to: number): Route {
   const maps = outsideMaps(graph, from, to)!;
   return {
     legs: [{ kind: 'outside', fromGate: from, toGate: to }],
-    cost: { md: maps * CARAVAN_MAP_MILLI_DAYS, toll: 0 },
+    cost: { md: maps * CARAVAN_MAP_MILLI_DAYS, toll: 0, gain: 0, off: 0 },
   };
 }
 
@@ -159,7 +190,10 @@ interface Reached {
   readonly via: { readonly edge: CaravanEdge; readonly forward: boolean } | null;
 }
 
-/** Dijkstra po vnitřních spojeních z uzlu `source` s počáteční cenou `start`. */
+/**
+ * Dijkstra po vnitřních spojeních z uzlu `source` s počáteční cenou `start` – podle ceny hledání
+ * (`searchOf` – úsek se slevou za zisk, nejvýš do jeho ceny).
+ */
 function dijkstra(ctx: Context, source: string, start: Cost): Map<string, Reached> {
   const reached = new Map<string, Reached>([[source, { cost: start, prev: null, via: null }]]);
   const done = new Set<string>();
@@ -168,7 +202,7 @@ function dijkstra(ctx: Context, source: string, start: Cost): Map<string, Reache
     let best = Infinity;
     for (const [node, r] of reached) {
       if (done.has(node)) continue;
-      const v = valueOf(ctx, r.cost);
+      const v = searchOf(ctx, r.cost);
       if (
         u === null ||
         v < best - CARAVAN_COST_EPSILON ||
@@ -191,7 +225,7 @@ function dijkstra(ctx: Context, source: string, start: Cost): Map<string, Reache
       const old = reached.get(to);
       if (
         old !== undefined &&
-        valueOf(ctx, next) >= valueOf(ctx, old.cost) - CARAVAN_COST_EPSILON
+        searchOf(ctx, next) >= searchOf(ctx, old.cost) - CARAVAN_COST_EPSILON
       ) {
         continue;
       }
@@ -215,9 +249,9 @@ function legsTo(reached: Map<string, Reached>, node: string): CaravanLeg[] {
   return legs.reverse();
 }
 
-/** Je `a` levnější než `b` (o víc než remízu)? */
+/** Je `a` levnější než `b` (o víc než remízu) – čistou cenou, po odečtení zisku zastávek? */
 function cheaper(ctx: Context, a: Route, b: Route | null): boolean {
-  return b === null || valueOf(ctx, a.cost) < valueOf(ctx, b.cost) - CARAVAN_COST_EPSILON;
+  return b === null || netOf(ctx, a.cost) < netOf(ctx, b.cost) - CARAVAN_COST_EPSILON;
 }
 
 /**
@@ -323,13 +357,24 @@ function finish(ctx: Context, route: Route | null): CaravanPlan | null {
     milliDays: route.cost.md,
     tollCoins: route.cost.toll,
     cost: valueOf(ctx, route.cost),
+    ...(route.cost.gain > 0 ? { gainCoins: route.cost.gain } : {}),
   };
+}
+
+/**
+ * Čistá cena plánu – náklady (dny × cena dne + mýta) bez zisku zastávek na něm (markets.md – Zisk
+ * karavany; Martin 7. 12. 2026): karavana pojede tou, kde jí po odečtení nákladů zůstane nejvíc.
+ */
+export function caravanPlanNet(plan: CaravanPlan): number {
+  return plan.cost - (plan.gainCoins ?? 0);
 }
 
 /**
  * Nejlevnější cesta karavany z bodu `at` (před branou, nebo vjezd na mapu spojení – i ta mapa je
  * v ceně) k výstupní bráně `toGate` (Rozhodnutí plánu 4): po spojeních uvnitř hranice, cena =
- * Σ dny map (`facts.milliDays`, prázdná mapa den) × `dayCoins` + Σ známá mýta. Za hranicí jen ke
+ * Σ dny map (`facts.milliDays`, prázdná mapa den) × `dayCoins` + Σ známá mýta − Σ zisk zastávek
+ * (`view.gain`; hledání se slevou úseku nejvýš do jeho ceny, výstup a vjezd branou čistou cenou –
+ * markets.md – Zisk karavany). Za hranicí jen ke
  * sousední bráně a jen na začátku a na konci cesty, když je kus vlastní brány drahý (Rozhodnutí
  * plánu 21). `avoid` – mapu karavana objede; s `turnBack` se otočí (na mapu `at` nevjede a jede
  * zpět – i cesta zpět je v ceně). Na spojení karavana sama nezatáčí zpět. null = cesta není.

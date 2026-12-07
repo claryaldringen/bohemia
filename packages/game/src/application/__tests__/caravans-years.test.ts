@@ -18,6 +18,7 @@ import type { PatrolPoint } from '../../domain/war/patrol-types';
 import {
   CARAVAN_COST_EPSILON,
   caravanGraph,
+  caravanPlanNet,
   caravanPointCell,
   cellCaravanFlow,
   planCaravanRoute,
@@ -26,6 +27,7 @@ import {
   type CaravanMapFacts,
   type CaravanWorldView,
 } from '../../domain/world';
+import { caravanStopGain } from '../caravan-trade';
 import type { CaravanMapRow, MerchantCaravan } from '../caravans';
 import {
   CARAVAN_DAY_COINS,
@@ -187,8 +189,15 @@ function tDays(run: CaravanRun): Map<string, number> {
   return out;
 }
 
-/** Pohled kupců bez mýt (`knownToll` 0) – cena objížďky mapy T bez ohledu na paměť kupců. */
-function freeView(rows: readonly CaravanMapRow[]): CaravanWorldView {
+/**
+ * Pohled kupců bez mýt (`knownToll` 0) – cena objížďky mapy T bez ohledu na paměť kupců; se ziskem
+ * zastávek z vyúčtování vsí (`caravanStopGain`; markets.md – Zisk karavany) kromě vsí `visited`,
+ * kde karavana na této cestě už nakoupila – jako krok (`CaravanRun.viewOf`).
+ */
+function freeView(
+  rows: readonly CaravanMapRow[],
+  visited: ReadonlySet<string> = new Set(),
+): CaravanWorldView {
   const facts = new Map<string, CaravanMapFacts>(
     rows.map((r) => [
       cellKey(r.cell),
@@ -199,27 +208,43 @@ function freeView(rows: readonly CaravanMapRow[]): CaravanWorldView {
       },
     ]),
   );
+  const gains = new Map<string, number>(
+    rows.map((r) => [
+      cellKey(r.cell),
+      r.villages.reduce(
+        (n, v) =>
+          n + (!v.asleep && v.caravanFacts && !visited.has(v.id) ? caravanStopGain(v.ledger) : 0),
+        0,
+      ),
+    ]),
+  );
   return {
     worldSeed: WORLD_SEED,
     dayCoins: CARAVAN_DAY_COINS,
     facts: (c) => facts.get(cellKey(c)) ?? null,
     knownToll: () => 0,
+    gain: (c) => gains.get(cellKey(c)) ?? 0,
   };
 }
 
 /**
  * Kolik by karavaně `c` (vjíždí na mapu T) stálo otočit se a objet proti cestě dál bez mýta – mýto,
- * nad kterým se otočí (markets.md – Mýto a cesty karavan; Rozhodnutí plánu 5). null – karavana
- * právě nevjíždí na mapu T.
+ * nad kterým se otočí (markets.md – Mýto a cesty karavan; Rozhodnutí plánu 5) – čistou cenou se
+ * ziskem zastávek (`caravanPlanNet`; Zisk karavany, 7. 12. 2026): objížďka, která vynechá T a S,
+ * ztratí jejich zisk. null – karavana právě nevjíždí na mapu T.
  */
 function turnLimit(c: MerchantCaravan, rows: readonly CaravanMapRow[]): number | null {
   const cell = caravanPointCell(WORLD_SEED, c.at);
   if (cell === null || cellKey(cell) !== T_KEY) return null;
-  const view = freeView(rows);
+  const visited = new Set([
+    ...Object.keys(c.settled ?? {}),
+    ...(c.handed ?? []).map((h) => h.villageId),
+  ]);
+  const view = freeView(rows, visited);
   const on = planCaravanRoute(view, c.at, c.toGate);
   const turn = planCaravanRoute(view, c.at, c.toGate, { cell: T_CELL, turnBack: true });
   if (on === null) return null;
-  return turn === null ? Infinity : turn.cost - on.cost;
+  return turn === null ? Infinity : caravanPlanNet(turn) - caravanPlanNet(on);
 }
 
 function nonFinite(value: unknown, path = 'stav'): string | null {
@@ -499,15 +524,19 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     expect(await chunked.caravans.knownTolls()).toEqual(await plain.caravans.knownTolls());
     expect(chunked.caravans.worldRow).toEqual(plain.caravans.worldRow);
     // vyúčtování vrací mince do měšců a náklad s nákupními cenami (Úloha 3b), cesty karavan ani mýto
-    // ale nemění (měšec je vždy nad mýtem T) – svět se vsemi = bez nich až na díly, měšce a náklad
+    // ale nemění (měšec je vždy nad mýtem T) – svět se vsemi = bez nich až na díly, měšce, náklad
+    // a zisk zastávek v plánu (`gainCoins` – Zisk karavany, 7. 12. 2026: zisk T a S je na cestě
+    // i na objížďce stejný, cestu ani rozhodnutí u mýta T tu nemění)
     const withoutPurse = (r: CaravanRun, list: MerchantCaravan[]): unknown => {
       const posts = json([...r.inbox.events].sort((a, b) => (a.ref < b.ref ? -1 : 1))) as {
         body: Record<string, unknown>;
       }[];
       for (const e of posts) delete e.body.trade;
       const caravans = json(list) as Record<string, unknown>[];
-      for (const c of caravans)
+      for (const c of caravans) {
         for (const k of ['purse', 'cargo', 'costs', 'handed', 'settled']) delete c[k];
+        delete (c.plan as Record<string, unknown>).gainCoins;
+      }
       return { posts, caravans };
     };
     expect(

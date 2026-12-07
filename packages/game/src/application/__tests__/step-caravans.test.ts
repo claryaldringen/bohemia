@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../domain/calendar';
-import type { NewVillageEvent } from '../../domain/village';
+import type { CaravanLedgerEntry, NewVillageEvent } from '../../domain/village';
 import { CARAVANS, FLOOD, caravanPurse, fordsClosedOn, fordsOpenFrom } from '../../domain/village';
 import type { GridCell } from '../../domain/village/people/world-grid';
 import {
@@ -1279,5 +1279,98 @@ describe('stepCaravans – měšec karavany (plán kupecké ekonomiky – Úloha
       handedTotal += handed;
     }
     expect(handedTotal).toBeGreaterThan(0);
+  });
+});
+
+describe('stepCaravans – zisk zastávek (markets.md – Zisk karavany; Martin 7. 12. 2026: „Pokud si vyhodnotí, že pro ni bude levnější objížďka, ať použije tu“)', () => {
+  const SEED = 1;
+  const TOLL = 15;
+
+  /** Vyúčtování vsi – kupci karavany tu naposledy naložili med a vosk za 300 mincí. */
+  const ledger300 = (): CaravanLedgerEntry[] => [
+    {
+      key: `caravan:${YEAR - 1}:0`,
+      day: START - 30,
+      coins: 0,
+      bought: { honey: 10, wax: 5 },
+      paid: { honey: 200, wax: 100 },
+      cargo: {},
+      loaded: { honey: 10, wax: 5 },
+    },
+  ];
+
+  /** Mapa vedle mapy s mýtem na témže spojení – `step` 1 za ní, −1 před ní; uzel to není. */
+  function besideToll(
+    c: TollCase & { at: Extract<CaravanPoint, { kind: 'trail' }> },
+    step: 1 | -1,
+  ): GridCell {
+    const path = trailPath(SEED, { block: c.at.block, dir: c.at.dir })!;
+    const index = c.at.index + (c.at.forward ? step : -step);
+    expect(index > 0 && index < path.length - 1).toBe(true);
+    return path[index]!;
+  }
+
+  /**
+   * Karavana s mýtem 15 na mapě cesty (bez zisku se otočí) a vsi `ledgers` na mapách cesty –
+   * zápisy karavany do dojezdu za mapu s mýtem.
+   */
+  async function run(
+    c: TollCase,
+    ledgers: ReadonlyMap<string, CaravanLedgerEntry[]>,
+  ): Promise<World> {
+    const w = world(SEED);
+    const villages = new Set([key(c.cell), ...ledgers.keys()]);
+    w.caravans.rows = [
+      ...quietRows(routeOf(SEED, c.plan).filter((x) => !villages.has(key(x)))),
+      caravanRow(c.cell),
+      ...[...ledgers].map(([k, ledger]) =>
+        caravanRow(
+          routeOf(SEED, c.plan).find((x) => key(x) === k)!,
+          { ledger },
+        ),
+      ),
+    ];
+    tollAt(w, c.cell, TOLL);
+    w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
+    const at = routeOf(SEED, c.plan).findIndex((x) => key(x) === key(c.cell));
+    await stepCaravans(w.deps, dayAt(c.d.day, at + 1, STOP_MAP) + 5);
+    return w;
+  }
+
+  it('mýto 15: bez vyúčtování se otočí, s vsí za mýtem, kde karavany nakoupily za 300 mincí, zaplatí', async () => {
+    const c = tollTurnCase(bareView(SEED), caravanDepartures(SEED, YEAR));
+    expect(c.turnAt).toBeLessThanOrEqual(TOLL);
+    const ahead = besideToll(c, 1);
+    // bez vyúčtování (ves ještě nenavštívená) – zisk 0, otočí se jako dřív
+    const bare = await run(c, new Map([[key(ahead), []]]));
+    expect(eventsOf(bare.inbox, c.d.key, 'caravan-turned')).toHaveLength(1);
+    expect(eventsOf(bare.inbox, c.d.key, 'toll-paid')).toEqual([]);
+    const w = await run(c, new Map([[key(ahead), ledger300()]]));
+    expect(eventsOf(w.inbox, c.d.key, 'caravan-turned')).toEqual([]);
+    const paid = eventsOf(w.inbox, c.d.key, 'toll-paid');
+    expect(paid).toHaveLength(1);
+    expect(paid[0]).toMatchObject({ body: { coins: TOLL } });
+    expect(eventsOf(w.inbox, c.d.key, 'merchants-arrive').map((e) => e.villageId)).toContain(
+      `v:${key(ahead)}`,
+    );
+  });
+
+  it('ves, kde karavana na této cestě už nakoupila, se v objížďce zpět znovu nepočítá', async () => {
+    const c = tollTurnCase(bareView(SEED), caravanDepartures(SEED, YEAR));
+    const ahead = besideToll(c, 1);
+    const behind = besideToll(c, -1);
+    const w = await run(
+      c,
+      new Map([
+        [key(behind), ledger300()],
+        [key(ahead), ledger300()],
+      ]),
+    );
+    // otočení vede zpět přes ves za karavanou – její zisk už má; cesta dál má zisk vsi za mýtem
+    expect(eventsOf(w.inbox, c.d.key, 'merchants-arrive')[0]).toMatchObject({
+      villageId: `v:${key(behind)}`,
+    });
+    expect(eventsOf(w.inbox, c.d.key, 'caravan-turned')).toEqual([]);
+    expect(eventsOf(w.inbox, c.d.key, 'toll-paid')).toHaveLength(1);
   });
 });

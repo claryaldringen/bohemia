@@ -29,6 +29,13 @@ export interface CaravanWorldView {
   knownToll(cell: GridCell): number;
   /** Cena dne cesty karavany v mincích – jídlo lidí a krmení zvířat (Rozhodnutí plánu 3). */
   readonly dayCoins: number;
+  /**
+   * Zisk zastávek na mapě v mincích (markets.md – Zisk karavany; Martin 7. 12. 2026: „karavana by
+   * měla počítat svoje náklady a zisky“) – co kupci karavan ve vsích mapy s tržním dnem za návštěvu
+   * průměrně proměnili ve zboží do nákladu, podle vyúčtování vsí. Chybí – zisk 0 (cesta jen podle
+   * nákladů).
+   */
+  gain?(cell: GridCell): number;
 }
 
 /** Odjezd karavany roku – los ze seedu světa (`caravanDepartures`). */
@@ -84,4 +91,9 @@ export interface CaravanPlan {
   readonly tollCoins: number;
   /** Cena cesty v mincích = dny × cena dne + mýta (Rozhodnutí plánu 4). */
   readonly cost: number;
+  /**
+   * Σ zisk zastávek na cestě (`CaravanWorldView.gain`) v mincích; chybí – 0. Cesty se porovnávají
+   * čistou cenou `cost − gainCoins` (`caravanPlanNet`).
+   */
+  readonly gainCoins?: number;
 }

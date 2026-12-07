@@ -22,6 +22,7 @@ export {
   caravanLegCells,
   caravanOutsideMaps,
   caravanPlanCells,
+  caravanPlanNet,
   caravanTraversedCells,
   caravanPointCell,
   planCaravanRoute,

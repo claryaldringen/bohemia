@@ -300,3 +300,81 @@ describe('caravanFordOpenFrom', () => {
     expect(caravanFordOpenFrom(caravanView(1), cell, true, null, day)).toBe(day);
   });
 });
+
+describe('rozhodnutí se ziskem zastávek (markets.md – Zisk karavany; Martin 7. 12. 2026: „karavana by měla počítat svoje náklady a zisky“)', () => {
+  const dayCoins = CARAVAN_DAY_KG / MARKET.grainKgPerCoin;
+
+  /**
+   * Mapa na cestě dál za mapou `stop` na témže spojení (ne uzel) – objížďka ji nemá jak projet:
+   * celé spojení vede přes mapu s mýtem.
+   */
+  function aheadOf(seed: number, stop: MiddleStop): string | null {
+    const path = trailPath(seed, { block: stop.at.block, dir: stop.at.dir })!;
+    const index = stop.at.index + (stop.at.forward ? 1 : -1);
+    return index > 0 && index < path.length - 1 ? key(path[index]!) : null;
+  }
+
+  /** Místo s mýtem 15 nad cenou objížďky (cena dne ze hry) a mapa za ním na témže spojení. */
+  function gainCase(seed: number): { c: Case; ahead: string; price: number } {
+    const view = caravanView(seed, { dayCoins });
+    for (const c of cases(seed, view)) {
+      const price = c.detour.cost - c.through.cost;
+      const ahead = aheadOf(seed, c.stop);
+      if (price >= 15 || ahead === null || planKeys(seed, c.detour).has(ahead)) continue;
+      return { c, ahead, price };
+    }
+    throw new Error('Žádné místo s objížďkou.');
+  }
+
+  it.each([1, 2, 3])(
+    'seed %i: mýto 15 – bez vyúčtování objede, s vsí za 300 mincí na cestě dál zaplatí',
+    (seed) => {
+      const { c, ahead, price } = gainCase(seed);
+      const bare = caravanView(seed, { dayCoins });
+      expect(decideAtToll(bare, c.stop.at, c.toGate, 15)).toBe('turn');
+      const view = caravanView(seed, { dayCoins, gains: new Map([[ahead, 300]]) });
+      expect(decideAtToll(view, c.stop.at, c.toGate, 15)).toBe('pay');
+      // objížďka ves vynechá – zisk 300 zaplatí mýto do 300 + ceny objížďky
+      expect(decideAtToll(view, c.stop.at, c.toGate, Math.floor(300 + price))).toBe('pay');
+      expect(decideAtToll(view, c.stop.at, c.toGate, Math.floor(300 + price) + 1)).toBe('turn');
+    },
+  );
+
+  it('ves jen na objížďce – mýto pod cenou objížďky objede, ves na obou cestách nic nemění', () => {
+    const c = cases(2)[0]!;
+    const price = c.detour.cost - c.through.cost;
+    expect(price).toBeGreaterThan(1);
+    const back = key(c.stop.backNode);
+    expect(planKeys(2, c.through).has(back)).toBe(false);
+    expect(decideAtToll(caravanView(2), c.stop.at, c.toGate, 1)).toBe('pay');
+    const detourOnly = caravanView(2, { gains: new Map([[back, 300]]) });
+    expect(decideAtToll(detourOnly, c.stop.at, c.toGate, 1)).toBe('turn');
+    // výstupní mapa je na obou cestách – zisk se odečte z obou
+    const exit = caravanPlanCells(2, c.through).at(-1)!;
+    expect(planKeys(2, c.detour).has(key(exit))).toBe(true);
+    const both = caravanView(2, { gains: new Map([[key(exit), 300]]) });
+    expect(decideAtToll(both, c.stop.at, c.toGate, price)).toBe('pay');
+    expect(decideAtToll(both, c.stop.at, c.toGate, price + 1)).toBe('turn');
+  });
+
+  it('úsek bez objížďky – zisk na cestě dál zaplatí mýto nad cestou zpět k jiné bráně', () => {
+    const c = awayCases(1)[0]!;
+    const ahead = aheadOf(1, c.stop);
+    expect(ahead).not.toBeNull();
+    expect(planKeys(1, c.away).has(ahead!)).toBe(false);
+    const toll = Math.floor(c.away.cost) + 1;
+    expect(decideAtToll(caravanView(1), c.stop.at, c.toGate, toll)).toBe('away');
+    const view = caravanView(1, { gains: new Map([[ahead!, 300]]) });
+    expect(decideAtToll(view, c.stop.at, c.toGate, toll)).toBe('pay');
+    expect(decideAtToll(view, c.stop.at, c.toGate, Math.floor(c.away.cost + 300) + 1)).toBe('away');
+  });
+
+  it('zatopený brod – dlouhá voda s vsí za brodem počká, bez ní objede', () => {
+    const { c, ahead } = gainCase(1);
+    const days = Math.ceil((c.detour.cost - c.through.cost) / dayCoins) + 30;
+    const bare = caravanView(1, { dayCoins });
+    expect(decideAtFord(bare, c.stop.at, c.toGate, DAY + days, DAY).wait).toBe(false);
+    const view = caravanView(1, { dayCoins, gains: new Map([[ahead, 300]]) });
+    expect(decideAtFord(view, c.stop.at, c.toGate, DAY + days, DAY)).toEqual({ wait: true });
+  });
+});

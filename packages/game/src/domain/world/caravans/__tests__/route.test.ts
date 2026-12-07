@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { CARAVAN_DAY_KG } from '../../../landscape/premium/value';
+import { MARKET } from '../../../village/rules/rules-market';
 import { borderGates } from '../../skeleton/border';
 import { trailPath } from '../../skeleton/trail-stops';
 import { caravanDepartures } from '../departures';
@@ -10,7 +12,7 @@ import {
   planCaravanRoute,
 } from '../route';
 import type { CaravanPlan } from '../types';
-import { caravanView, facts, key, middleStops, planKeys } from './fixtures';
+import { caravanView, facts, key, middleStops, planKeys, type MiddleStop } from './fixtures';
 
 // Trasa karavany (plán mostů – Rozhodnutí plánu 1, 2, 4, 21): nejlevnější cesta po spojeních
 // stezek kostry uvnitř hranice z brány do brány.
@@ -245,5 +247,82 @@ describe('planCaravanRoute – otočení uprostřed spojení', () => {
     expect(cells.some((c) => key(c) === key(stop.backNode))).toBe(true);
     // mapa bez faktů tempem výprav – CARAVAN_MAP_MILLI_DAYS, ne den
     expect(back.milliDays).toBe(CARAVAN_MAP_MILLI_DAYS * cells.length);
+  });
+});
+
+describe('planCaravanRoute – zisk zastávek (markets.md – Zisk karavany; Martin 7. 12. 2026)', () => {
+  // cena dne jako ve hře – mýto 15 mincí je ≈ 170 dní cesty, plán ho objede, kudy může
+  const dayCoins = CARAVAN_DAY_KG / MARKET.grainKgPerCoin;
+
+  interface TolledCase {
+    readonly from: number;
+    readonly toGate: number;
+    readonly stop: MiddleStop;
+    readonly tolls: ReadonlyMap<string, number>;
+    readonly around: CaravanPlan;
+  }
+
+  /** Mapa uprostřed vnitřního spojení cesty, kterou plán s mýtem 15 objede. */
+  function tolledCase(seed: number): TolledCase {
+    for (const d of caravanDepartures(seed, YEAR).slice(0, 30)) {
+      const at = { kind: 'gate', gate: d.fromGate } as const;
+      const plan = planCaravanRoute(caravanView(seed, { dayCoins }), at, d.toGate)!;
+      for (const stop of middleStops(seed, plan)) {
+        const tolls = new Map([[key(stop.cell), 15]]);
+        const around = planCaravanRoute(caravanView(seed, { dayCoins, tolls }), at, d.toGate);
+        if (around === null || planKeys(seed, around).has(key(stop.cell))) continue;
+        return { from: d.fromGate, toGate: d.toGate, stop, tolls, around };
+      }
+    }
+    throw new Error('Žádná mapa s objížďkou.');
+  }
+
+  const plan = (seed: number, c: TolledCase, gains?: Map<string, number>): CaravanPlan =>
+    planCaravanRoute(
+      caravanView(seed, { dayCoins, tolls: c.tolls, ...(gains ? { gains } : {}) }),
+      { kind: 'gate', gate: c.from },
+      c.toGate,
+    )!;
+
+  it.each(SEEDS)(
+    'seed %i: ves s mýtem 15, kde karavany nakoupily za 300 mincí – plán jede přes ni',
+    (seed) => {
+      const c = tolledCase(seed);
+      const through = plan(seed, c, new Map([[key(c.stop.cell), 300]]));
+      expect(planKeys(seed, through).has(key(c.stop.cell))).toBe(true);
+      // náklady plánu jsou dál dny × cena dne + mýta; zisk zvlášť
+      expect(through.tollCoins).toBe(15);
+      expect(through.gainCoins).toBe(300);
+      expect(through.cost).toBeGreaterThan(c.around.cost);
+      expect(through.cost - through.gainCoins!).toBeLessThan(c.around.cost);
+    },
+  );
+
+  it.each(SEEDS)('seed %i: ves na témže spojení za mapou s mýtem – sleva celého úseku', (seed) => {
+    const c = tolledCase(seed);
+    const path = trailPath(seed, { block: c.stop.at.block, dir: c.stop.at.dir })!;
+    const step = c.stop.at.forward ? 1 : -1;
+    // mapa před mýtem na témže spojení (middleStops – aspoň dvě mapy od uzlu) – uzel to není
+    const before = path[c.stop.at.index - step]!;
+    const through = plan(seed, c, new Map([[key(before), 300]]));
+    expect(planKeys(seed, through).has(key(c.stop.cell))).toBe(true);
+    expect(through.gainCoins).toBe(300);
+  });
+
+  it('bez vyúčtování (zisk 0) plán jako dnes – objede mýto', () => {
+    const c = tolledCase(1);
+    const zero = plan(1, c, new Map([[key(c.stop.cell), 0]]));
+    expect(zero).toEqual(c.around);
+    expect(zero.gainCoins).toBeUndefined();
+  });
+
+  it('zisk nesníží cenu úseku pod 0 – větší zisk už plán nezmění, náklady zůstanou', () => {
+    const c = tolledCase(2);
+    const big = plan(2, c, new Map([[key(c.stop.cell), 300]]));
+    const huge = plan(2, c, new Map([[key(c.stop.cell), 1e9]]));
+    expect(huge.legs).toEqual(big.legs);
+    expect(huge.cost).toBe(big.cost);
+    expect(huge.cost).toBeGreaterThan(0);
+    expect(huge.gainCoins).toBe(1e9);
   });
 });

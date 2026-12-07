@@ -1179,7 +1179,12 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
     (`CaravanMapFacts.milliDays`, prázdná mapa `CARAVAN_MAP_MILLI_DAYS` ≈ 5,2 dne – Tempo níž) ×
     `dayCoins` ÷ 1000 +
     Σ známá mýta (`knownToll`) – čas i mýta v celých číslech, cena z nich, remíza do
-    `CARAVAN_COST_EPSILON`. Bod `CaravanPoint`: před branou (`gate`), nebo vjezd na mapu
+    `CARAVAN_COST_EPSILON`. Zisk zastávek (`CaravanWorldView.gain`, markets.md – Mýto a cesty
+    karavan, Zisk karavany; Martin 7. 12. 2026): plán nese `gainCoins` (Σ zisk map cesty; bez zisku
+    chybí) a cesty se porovnávají čistou cenou `caravanPlanNet` = `cost` − `gainCoins` (`cheaper` –
+    výstup a vjezd branou); Dijkstra záporné hrany neumí – hledá podle `searchOf`: zisk úseku
+    (`spanCost` – kus spojení) odečte nejvýš do ceny úseku (`Cost.off`), cena hledání neklesne
+    pod 0. Bez zisku přesně dřívější čísla. Bod `CaravanPoint`: před branou (`gate`), nebo vjezd na mapu
     `trailPath(spojení)[index]` ve směru `forward` (i ta mapa je v ceně). Úsek `CaravanLeg`: kus
     spojení `from` (bez něj) … `to`, nebo `outside` – za hranicí ke sousední bráně (`mapsToNext` map
     po `CARAVAN_MAP_MILLI_DAYS`), jen na začátku a na konci cesty a jen když na kusu vlastní brány (od přechodu po
@@ -1196,7 +1201,10 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
     (Martin 5. 12. 2026: „Ano, ať se otočí a vyjede jinou branou“) zaplatí nejvýš cenu cesty zpět
     k jiné bráně (`turnAway` – nejlevnější `planCaravanRoute` s `turnBack` ke každé bráně kromě
     cílové, i ke vstupní; při shodě menší index); za dražší mýto se otočí a cíl je ta brána. Otočená
-    na kusu vstupní brány s cílem tou branou z ní rovnou vyjede (`fromTrail`). Brod
+    na kusu vstupní brány s cílem tou branou z ní rovnou vyjede (`fromTrail`). Se ziskem zastávek
+    porovnává čistou cenou (`caravanPlanNet`) – objížďka, která vynechá ves s nákupy, ten zisk
+    ztratí; bez objížďky zaplatí, když mýto − `gainCoins` cesty dál ≤ čistá cena `turnAway`
+    (`turnAway` vybírá čistou cenou); `decideAtFord` taky čistou cenou. Brod
     (`decideAtFord`) beze změny – bez objížďky počká, voda opadne. `decideAtFord(view, at, toGate,
 openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) proti objížďce, při shodě
     počká. `caravanFordOpenFrom(view, mapa, hasFord, weatherSeed, den)` – první průjezdný den:
@@ -1358,6 +1366,15 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     překážek, `application/cell-landscape.ts`).
   - **Vyprávění kupců** – zastávka zapíše rodům vsí zprávy o mapách cesty karavany až po uložení
     světa (`recordMerchantTales`; world.md – Popis světa, Vyprávění kupců).
+  - **Zisk zastávek** (markets.md – Mýto a cesty karavan, Zisk karavany; Martin 7. 12. 2026:
+    „karavana by měla počítat svoje náklady a zisky“): `caravanStopGain(ledger)`
+    (`application/caravan-trade.ts`) – průměr za návštěvu (zápis vyúčtování) mincí zaplacených za
+    naložené zboží seznamu (`loadedOf`, `loadedPaid` – jako nákupní cena nákladu `addLoaded`) ze
+    souhrnu vsi (`CaravanMapVillage.ledger`, ves drží `CARAVANS.ledgerDays`); bez vyúčtování 0.
+    `MapInfo.gains` (`stopGains` – živé vsi se stezkou), `CaravanRun.gainOn` – Σ přes vsi
+    `stops`, o jejichž moru kupci nevědí; pohled `live` ho nese pro plán při vjezdu, `viewOf(c)`
+    pro mýto a brod bez vsí, kde karavana na této cestě už nakoupila (`handed`, `settled` – návrh
+    Clauda). Bez vyúčtování přesně dřívější trasy a rozhodnutí; adaptér ani migrace beze změny.
   - **Mor** (plán nákaz 2026-12-04 – Rozhodnutí plánu 3 a 9, Úloha 6; village-contagion.md –
     Nositelé moru): v roce vlny nese čtvrtina karavan mor 30 dní od vjezdu
     (`MerchantCaravan.plagueUntil`, zápis `merchants-arrive` s `plague`); ve vsi s morem (souhrn

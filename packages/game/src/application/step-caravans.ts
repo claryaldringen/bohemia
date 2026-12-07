@@ -50,6 +50,7 @@ import {
   tollShares,
   wholePurse,
   withPurse,
+  caravanStopGain,
 } from './caravan-trade';
 import type {
   CaravanMapRow,
@@ -154,6 +155,11 @@ interface MapInfo {
   readonly stops: readonly string[];
   /** Vsi ze `stops`, v nichž je mor (`plague` v souhrnu). */
   readonly sick: ReadonlySet<string>;
+  /**
+   * Zisk zastávky vsí ze `stops` s vyúčtováním (`caravanStopGain` – markets.md – Zisk karavany);
+   * ves bez zisku chybí.
+   */
+  readonly gains: ReadonlyMap<string, number>;
 }
 
 /**
@@ -172,6 +178,16 @@ export function caravanMapMilliDays(row: CaravanMapRow): number {
 /** Vsi mapy, kde karavana zastaví – živé se stezkou kostry (`caravanFacts` v souhrnu). */
 export function caravanMapStops(row: CaravanMapRow): string[] {
   return row.villages.flatMap((v) => (!v.asleep && v.caravanFacts ? [v.id] : []));
+}
+
+/** Zisk zastávky živých vsí se stezkou kostry a vyúčtováním (`caravanStopGain`); bez zisku chybí. */
+function stopGains(live: readonly CaravanMapVillage[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const v of live) {
+    const gain = v.caravanFacts ? caravanStopGain(v.ledger) : 0;
+    if (gain > 0) out.set(v.id, gain);
+  }
+  return out;
 }
 
 /**
@@ -195,6 +211,7 @@ function mapInfos(rows: readonly CaravanMapRow[]): Map<string, MapInfo> {
       },
       stops: caravanMapStops(row),
       sick: new Set(onTrail.filter((v) => v.plague).map((v) => v.id)),
+      gains: stopGains(live),
     });
   }
   return out;
@@ -321,6 +338,7 @@ class CaravanRun {
       dayCoins: CARAVAN_DAY_COINS,
       facts: (cell) => maps.get(cellKey(cell))?.facts ?? null,
       knownToll: (cell) => tolls.get(cellKey(cell)) ?? 0,
+      gain: (cell) => this.gainOn(cell, null),
     };
     this.bare = { worldSeed, dayCoins: CARAVAN_DAY_COINS, facts: () => null, knownToll: () => 0 };
   }
@@ -470,7 +488,7 @@ class CaravanRun {
     const openFrom = caravanFordOpenFrom(this.live, cell, hasFord, weatherSeed, day);
     if (openFrom <= day) return 'moved';
     if (this.mayTurn(c)) {
-      const choice = decideAtFord(this.live, at, c.toGate, openFrom, day);
+      const choice = decideAtFord(this.viewOf(c), at, c.toGate, openFrom, day);
       if (!choice.wait) return this.replan(c, choice.plan);
     }
     c.waitUntil = openFrom;
@@ -520,7 +538,7 @@ class CaravanRun {
     }
     const purse = wholePurse(c);
     const choice = this.mayTurn(c)
-      ? decideAtToll(this.live, at, c.toGate, purse < toll ? Infinity : toll)
+      ? decideAtToll(this.viewOf(c), at, c.toGate, purse < toll ? Infinity : toll)
       : null;
     this.remember(key, toll);
     const turned = choice !== null && !choice.pay;
@@ -688,6 +706,33 @@ class CaravanRun {
    */
   private tradesAt(key: string): boolean {
     return this.stopsOn(key) > 0;
+  }
+
+  /**
+   * Zisk mapy (markets.md – Zisk karavany; Martin 7. 12. 2026): Σ zisk zastávky vsí mapy, kde
+   * karavana udělá tržní den (`stopsOn` – bez vsí, o jejichž moru kupci vědí), kromě vsí `visited`,
+   * kde už na této cestě nakoupila (návrh Clauda – otočení zpět přes ni ten zisk nemá).
+   */
+  private gainOn(cell: GridCell, visited: ReadonlySet<string> | null): number {
+    const info = this.maps.get(cellKey(cell));
+    if (info === undefined || info.gains.size === 0) return 0;
+    let coins = 0;
+    for (const id of info.stops) {
+      if (this.plague.has(id) || visited?.has(id)) continue;
+      coins += info.gains.get(id) ?? 0;
+    }
+    return coins;
+  }
+
+  /**
+   * Pohled karavany `c` na rozhodnutí na cestě – jako `live`, zisk bez vsí, kde už nakoupila (díly
+   * `handed` i vyúčtované `settled`).
+   */
+  private viewOf(c: MerchantCaravan): CaravanWorldView {
+    const visited = new Set<string>(Object.keys(c.settled ?? {}));
+    for (const h of c.handed ?? []) visited.add(h.villageId);
+    if (visited.size === 0) return this.live;
+    return { ...this.live, gain: (cell) => this.gainOn(cell, visited) };
   }
 
   /** Vsi mapy `key`, kde karavana udělá tržní den – se stezkou kostry, o jejichž moru kupci nevědí. */
