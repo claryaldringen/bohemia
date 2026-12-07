@@ -15,7 +15,9 @@ import {
   type CommandAlarmDeps,
 } from '../alarm-view';
 import { REFUGE_RETURN_REASONS } from '../refuge-return';
+import { newJourney } from '../../domain/war/journey';
 import { InMemoryCampaigns } from './in-memory-campaigns';
+import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryVillages } from './in-memory-villages';
@@ -397,6 +399,86 @@ describe('commandAlarm (Úloha 12)', () => {
       reason: ALARM_BLOCKED.unwarned,
     });
     expect([...w.campaigns.intents, ...quiet.campaigns.intents]).toEqual([]);
+  });
+});
+
+describe('varování ve výpravě útočníka (plán 2026-12-06-groups – Úloha B5)', () => {
+  /** Totéž varování vsi A jako u tažení, jen ve výpravě `j1` hráče p1 (skupina na mapě A). */
+  async function withJourney(): Promise<{ w: World; journeys: InMemoryJourneys; now: number }> {
+    const w = await setup({ noCampaign: true });
+    const s = campaign({ target: { villageId: w.a, cell: { ...A }, pos: { x: 700, z: 0 } } });
+    const j = newJourney(
+      {
+        id: 'j1',
+        seed: 7,
+        playerId: 'p1',
+        houseId: 'h1',
+        home: { villageId: 'lhota', cell: { x: 0, y: 0 }, pos: { x: 880, z: 0 } },
+        recruits: [
+          { ref: { villageId: 'lhota', personId: 1 }, lord: true, strength: 1, fight: 50 },
+        ],
+        startMs: msOfTick(s.tick, world),
+      },
+      world,
+    );
+    for (const g of j.groups) g.cell = { ...A };
+    j.alarm = {
+      villages: [
+        {
+          villageId: w.a,
+          owner: { playerId: 'p2', npc: false, houseId: 'h2' },
+          seenTick: j.tick,
+          seenAt: { cell: { ...A }, pos: { x: -900, z: 0 } },
+          warnTick: j.tick,
+          by: 'villager',
+          hosts: [w.c],
+        },
+      ],
+      messengers: [],
+      flights: [],
+      nextRef: 0,
+    };
+    const journeys = new InMemoryJourneys();
+    await journeys.create(j);
+    w.deps = { ...w.deps, journeys };
+    return { w, journeys, now: msOfTick(j.tick, world) + 10 };
+  }
+
+  it('pohled obránce čte varování z výpravy – volby jdou, bílá vlajka ne', async () => {
+    const { w } = await withJourney();
+    const v = await view(w);
+    expect(v).toMatchObject({ campaignId: 'j1', warned: true });
+    expect(v?.options.forest.blocked).toBeNull();
+    expect(v?.yieldLord).toBeNull();
+  });
+
+  it('příkaz obránce jde jako záměr do výpravy útočníka (takt teď + 2)', async () => {
+    const { w, journeys, now } = await withJourney();
+    const flee = await commandAlarm(w.deps, {
+      playerId: 'p2',
+      villageId: w.a,
+      command: { kind: 'flee', mode: 'forest' },
+      today: SUMMER,
+      nowMs: now,
+    });
+    expect(flee).toEqual({ ok: true, campaignId: 'j1' });
+    expect(journeys.intents).toEqual([
+      expect.objectContaining({
+        journeyId: 'j1',
+        tick: tickOfMs(now, world) + 2,
+        byPlayer: 'p2',
+        body: { kind: 'alarm', alarm: { kind: 'alarm-flee', village: w.a, mode: 'forest' } },
+      }),
+    ]);
+    const lord = await commandAlarm(w.deps, {
+      playerId: 'p2',
+      villageId: w.a,
+      command: { kind: 'yield-lord' },
+      today: SUMMER,
+      nowMs: now,
+    });
+    expect(lord.ok).toBe(false);
+    expect(journeys.intents).toHaveLength(1);
   });
 });
 

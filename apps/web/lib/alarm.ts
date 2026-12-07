@@ -34,6 +34,8 @@ function alarmDeps(): CommandAlarmDeps {
   return {
     ...villageRightsDeps(),
     campaigns: gameDeps().campaigns,
+    // varování ve výpravě útočníka (docs/code/war.md – Varování před skupinou výpravy)
+    journeys: gameDeps().journeys,
     cells: campaignCells(),
     world: currentWorld(),
     alarmOwners: createAlarmOwners(getDatabase()),

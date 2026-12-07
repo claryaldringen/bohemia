@@ -220,3 +220,104 @@ test('Útok skupiny na cizí ves: boj, kořist v panelu, Odvést, návrat', asyn
 
   await Promise.all(ctxs.map((ctx) => ctx.close()));
 });
+
+// Varování vsi před skupinou (groups.md – body 9 a 14; plán 2026-12-06-groups – Úloha B5): rody A
+// a B ve válce, skupina vojvody A stojí na mapě B v dohledu domu B. Vojvoda B doma ji spatří, ves
+// ví (`army-warned`), panel dvorce B nabídne volby varování a „Ukrýt v lese“ pošle záměr do
+// výpravy A – lidé B odejdou do lesa (skupina uprchlíků ve výpravě A, `refuge-depart`).
+test('Varování před skupinou rodu ve válce: ves B ji spatří a uteče do lesa', async ({
+  browser,
+}) => {
+  const ctxs = await Promise.all([browser.newContext(), browser.newContext()]);
+  for (const ctx of ctxs) await useUniqueClientIp(ctx);
+  const [a, b] = (await Promise.all(ctxs.map((ctx) => ctx.newPage()))) as [Page, Page];
+  for (const page of [a, b]) await page.route('**/models/**', (route) => route.abort());
+  const A = await villageWithMen(a, 'varovania', 'Bořivoj');
+  const { seat: seatB } = await newPlayer(b, 'varovanib');
+  const dwellingB = villageSpots(seatB.landscape).dwelling;
+  await found(b, dwellingB, 'Vratislav');
+  await changeVillageState(seatB.settlementId, (st) => withBuiltFirstDwelling(st));
+  const cellB = await cellOf(seatB.settlementId);
+
+  // skupina A (zápisem do bodu výjezdu) na mapě B 100 m od domu B – v dohledu vsi
+  await sendLord(a, A, { x: A.dwelling.x + 45, z: A.dwelling.z });
+  const start = { x: dwellingB.x + 100, z: dwellingB.z };
+  await expect
+    .poll(
+      async () => {
+        await placeJourney(A.seat.settlementId, cellB, start);
+        const s = await journeyOf(A.seat.settlementId);
+        return s?.groups.some((g) => g.cell.x === cellB.x && g.cell.y === cellB.y) ?? false;
+      },
+      { timeout: 180_000, intervals: [2000] },
+    )
+    .toBe(true);
+
+  // válka rodů A a B (zápisem – dnešní střet, jinak by válka bez střetu utichla)
+  const houseOf = async (settlementId: string): Promise<string> =>
+    (
+      await query<{ id: string }>(
+        `SELECT id FROM house WHERE ended_at IS NULL
+           AND player_id = (SELECT owner_id FROM settlement WHERE id = $1)`,
+        [settlementId],
+      )
+    )[0]!.id;
+  const today = (await journeyOf(A.seat.settlementId))!.day;
+  await query(
+    `INSERT INTO war (house_low, house_high, how, started_at, started_day, last_clash_day)
+     VALUES (LEAST($1::uuid, $2::uuid), GREATEST($1::uuid, $2::uuid), 'ambush', now(), $3, $3)`,
+    [await houseOf(A.seat.settlementId), await houseOf(seatB.settlementId), today],
+  );
+
+  // vojvoda B doma skupinu spatří – varování žije ve výpravě A
+  await expect
+    .poll(
+      async () =>
+        (await journeyOf(A.seat.settlementId))?.alarm?.villages.map((v) => v.by).join(',') ?? '',
+      { timeout: 180_000, intervals: [2000], message: output },
+    )
+    .toBe('lord');
+
+  // panel dvorce B: volby varování; Ukrýt v lese
+  await expect(readyScene(b)).toBeVisible({ timeout: 150_000 });
+  const panel = b.getByTestId('selection-panel');
+  await expect
+    .poll(
+      async () => {
+        const point = await b.evaluate(
+          (p) => window.__bohemiaE2E!.projectToScreen!(p.x, p.z),
+          dwellingB,
+        );
+        if (!point) return null;
+        await b.mouse.move(point.x - 3, point.y);
+        await b.mouse.click(point.x, point.y);
+        return panel.getByTestId('alarm-buttons').count();
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(1);
+  const forest = panel.getByTestId('alarm-forest');
+  await expect
+    .poll(
+      async () => {
+        if (await forest.isEnabled()) return 'ok';
+        await forest.hover({ force: true });
+        const tip = b.getByTestId('alarm-denied-forest');
+        return (await tip.count()) > 0 ? await tip.innerText() : 'zašedlé';
+      },
+      { timeout: 60_000 },
+    )
+    .toBe('ok');
+  await forest.click();
+
+  // lidé B odešli do lesa – skupina uprchlíků ve výpravě A
+  await expect
+    .poll(
+      async () =>
+        (await journeyOf(A.seat.settlementId))?.alarm?.flights.map((f) => f.mode).join(',') ?? '',
+      { timeout: 120_000, intervals: [2000], message: output },
+    )
+    .toBe('forest');
+
+  await Promise.all(ctxs.map((ctx) => ctx.close()));
+});

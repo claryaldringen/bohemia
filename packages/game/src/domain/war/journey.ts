@@ -7,7 +7,6 @@ import {
 } from '../village/disasters/plague-carriers';
 import type { NewVillageEvent } from '../village/core/inbox';
 import { sameCell, type GridCell } from '../village/people/world-grid';
-import type { VillageState } from '../village/types';
 import {
   cellKey,
   gatherMissing,
@@ -26,6 +25,12 @@ import type {
   CampaignWorld,
 } from './campaign-types';
 import type { HuntStart } from './hunt-beaters';
+import {
+  journeyAlarmDay,
+  journeyAlarmEnd,
+  journeyAlarmIntent,
+  journeyAlarmStep,
+} from './journey-alarm';
 import { abandonFights, fightTick } from './journey-fight';
 import {
   cartOxen,
@@ -65,19 +70,11 @@ import { journeyPatrolSpots } from './journey-patrol';
 import { patrolStep, stepStart } from './journey-patrol-pass';
 import { predatorDay, wildlifeOfMap } from './journey-predators';
 import { marchSpeed, type GroupPace } from './march';
-import { villageLookouts } from './lookouts';
-import {
-  MARCH_FOREST,
-  MARCH_GRID_VERSION,
-  marchCellAt,
-  type MarchGrid,
-  type Pos,
-} from './march-grid';
+import { MARCH_FOREST, MARCH_GRID_VERSION, marchCellAt, type Pos } from './march-grid';
 import { missingMaps, retraceCrossings, settleGoal, stepMover } from './movement';
 import { patrolBlocks } from './patrol-types';
 import { JOURNEY } from './rules-war';
 import { lookOnMap, type KnowledgeOut } from './seen';
-import { inSight } from './sight';
 import { dayOfTick, hoursPerTick, TICKS_PER_SECOND, tickOfMs } from './ticks';
 
 // Výprava po taktech (expeditions.md; lord-control.md – Rozkazy, Na místě a návrat, Pohyb, Zásoby
@@ -186,12 +183,7 @@ export function stepJourney(
 ): JourneyStep {
   const start = upgradeJourney(state);
   const pending = intents
-    .filter(
-      (i) =>
-        i.tick > start.tick &&
-        i.tick <= toTick &&
-        (i.byPlayer === start.playerId || i.body.kind === 'defend'),
-    )
+    .filter((i) => i.tick > start.tick && i.tick <= toTick && accepted(i, start.playerId))
     .sort((a, b) => a.tick - b.tick || a.seq - b.seq);
   const ctx = tickContext(world);
   const villageEvents: NewVillageEvent[] = [];
@@ -222,7 +214,10 @@ export function stepJourney(
     while (end < pending.length && pending[end]!.tick === tick) end++;
     const out: TickOut = { events: [], notices: [], knowledge: [] };
     try {
+      const before = current;
       current = journeyTick(current, tick, pending.slice(next, end), ctx, out);
+      // výprava skončila – posli domů, uprchlíci dojdou (jako `finish` tažení – Úloha B5)
+      if (journeyFinished(current) && !journeyFinished(before)) journeyAlarmEnd(current, ctx, out);
     } catch (error) {
       if (!(error instanceof MissingData)) throw error;
       const waiting = { cells: error.cells, villageIds: error.villageIds };
@@ -239,6 +234,15 @@ export function stepJourney(
     { state: current, villageEvents, notices, ...withOutbox(), waiting: null },
     ctx,
   );
+}
+
+/**
+ * Přijme výprava záměr? Od hráče výpravy každý, od cizího hráče jen rozkaz obránce v boji výpravy
+ * (`defend` – Úloha B6) a záměr obránce varované vsi (`alarm` – groups.md, Rozhodnutí plánu 14;
+ * zda ho dal majitel vsi, ověří `applyDefenderAlarm`).
+ */
+function accepted(i: JourneyIntent, playerId: string): boolean {
+  return i.byPlayer === playerId || i.body.kind === 'defend' || i.body.kind === 'alarm';
 }
 
 /**
@@ -283,6 +287,7 @@ function journeyTick(
   while (s.day < day) {
     s.day++;
     homeDay(s, ctx, out);
+    journeyAlarmDay(s);
     if (!journeyFinished(s)) predators(s, ctx, out);
     if (journeyFinished(s)) return s;
   }
@@ -290,6 +295,10 @@ function journeyTick(
   let losses = false;
   for (const intent of intents) {
     const command = commandOf(intent.body);
+    if (command.kind === 'alarm') {
+      journeyAlarmIntent(s, intent.byPlayer, command.alarm, intent.tick, ctx, out);
+      continue;
+    }
     applyCommand(s, command, ctx, out, intent.byPlayer);
     if (command.kind === 'army-losses') losses = true;
   }
@@ -320,6 +329,8 @@ function journeyTick(
   const atHome = s.groups.filter((g) => sameCell(g.cell, s.home.cell)).map((g) => g.id);
   moveGroups(s, ctx, out);
   leaveHome(s, atHome, ctx);
+  // po pohybu: ves rodu ve válce či napadená ves skupinu spatří, posli, útěk (Úloha B5)
+  journeyAlarmStep(s, tick, ctx, out);
   return s;
 }
 
@@ -653,7 +664,7 @@ function sameGoal(a: JourneyGroup, b: JourneyGroup): boolean {
  * vsi k ní nepatří, zůstane jen stopa. Stojí-li na mapě vsi s morem hlouček skupiny, která je venku
  * (pobyt), výjezd mor nese (`plagueUntil`); nese-li ho výjezd a ves na mapě mor nemá, přinese jí ho
  * – událost `journey-plague` jednou za výjezd (`plagueTo`; plán nákaz 2026-12-04, Dluhy). Ves rodu
- * ve válce, která skupinu spatří, se ozve majiteli (`sightedBy`).
+ * ve válce, která skupinu spatří, varuje (`journeyAlarmStep` – Úloha B5).
  */
 function discover(s: JourneyState, ctx: TickContext, out: TickOut): void {
   if (journeyFinished(s)) return;
@@ -678,52 +689,9 @@ function discover(s: JourneyState, ctx: TickContext, out: TickOut): void {
     } else if (stays && villageId !== undefined && carriesPlague(s.plagueUntil, s.day)) {
       bringPlague(s, villageId, out);
     }
-    if (villageId !== undefined && village !== null) {
-      sightedBy(s, villageId, village, eyes, grid, ctx, out);
-    }
     const prev = s.seen?.[key];
     const next = lookOnMap(prev, { villageId, village, eyes, grid, day: s.day });
     if (next !== prev) s.seen = { ...s.seen, [key]: next };
-  });
-}
-
-/**
- * Ves reaguje (groups.md – bod 9; plán 2026-12-06-groups – Úloha A5, Rozhodnutí plánu 13): ves rodu
- * ve válce s rodem výpravy (`enemyHouses`, rod vsi z `alarmOf`), jejíž oko (`villageLookouts`) vidí
- * některý hlouček na její mapě (`inSight`), pošle majiteli `foreign-army` („Cizí vojsko u vsi …!“ –
- * tvar jako z tažení) – jednou za výpravu a ves (`sighted`). V míru se nic nečte; vlastník vsi
- * ještě nenačtený – takt čeká (`MissingData`); svět bez `alarmOf` rod vsi nezná – nic.
- */
-function sightedBy(
-  s: JourneyState,
-  villageId: string,
-  village: VillageState,
-  eyes: readonly Pos[],
-  grid: MarchGrid,
-  ctx: TickContext,
-  out: TickOut,
-): void {
-  const enemies = ctx.world.enemyHouses;
-  const ask = ctx.world.alarmOf;
-  if (!enemies || enemies.size === 0 || !ask || s.sighted?.includes(villageId)) return;
-  const owner = ask(villageId);
-  if (owner === null) throw new MissingData([], [villageId]);
-  if (owner.houseId === null || !enemies.has(owner.houseId)) return;
-  const key = `${villageId}@${s.day}`;
-  let lookouts = ctx.lookouts.get(key);
-  if (!lookouts) {
-    lookouts = villageLookouts(village, s.day);
-    ctx.lookouts.set(key, lookouts);
-  }
-  if (!lookouts.some((l) => eyes.some((e) => inSight(grid, e, l.pos)))) return;
-  s.sighted = [...(s.sighted ?? []), villageId];
-  if (owner.playerId === null) return;
-  const name = ctx.world.villageNameOf?.(villageId) ?? null;
-  out.notices.push({
-    playerId: owner.playerId,
-    kind: 'foreign-army',
-    payload: { villageId, ...(name === null ? {} : { name }) },
-    gameDay: s.day,
   });
 }
 

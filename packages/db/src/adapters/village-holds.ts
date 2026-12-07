@@ -10,8 +10,9 @@ import type { Database } from '../client';
 // aktivních tažení. Aktivní tažení najde index `campaign_status_idx`, body s nedoručenými
 // událostmi (`outbox IS NOT NULL`) částečný index `campaign_checkpoint_outbox_idx` (migrace 0044) –
 // žádná větev tak nečte body skončených tažení. Výjezdy vojvody jdou stejnou cestou (`journey_status_idx`,
-// `journey_checkpoint_outbox_idx`, migrace 0045), jen bez varování – drží skupinou, domovskou vsí
-// (vsi podle id jako varování – `alarmed`) a událostmi.
+// `journey_checkpoint_outbox_idx`, migrace 0045) – drží skupinou, varováním vsí před skupinou
+// (Úloha B5 plánu 2026-12-06-groups), domovskou vsí (vsi podle id jako varování – `alarmed`)
+// a událostmi.
 // Mez z bodu (`throughDay` – den bez hodin) počítá `holdDay` (herní jádro).
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,11 +44,12 @@ const LIVE = sql`
       SELECT campaign_id FROM campaign_checkpoint WHERE outbox IS NOT NULL
     )
     UNION ALL
-    -- výjezdy vojvody (plán 2026-11-13 – Úloha 3): stejný tvar bodu, bez varování; id výjezdu
+    -- výjezdy vojvody (plán 2026-11-13 – Úloha 3): stejný tvar bodu i s varováním vsí před
+    -- skupinami (alarm – plán 2026-12-06-groups, Úloha B5); id výjezdu
     -- se s id tažení nepotkají (uuid), sloupec se jmenuje podle tažení. Domovskou ves běžícího
     -- výjezdu (homes) výjezd čte každý den (homeDay) – drží ji jako ves u skupiny; stejně cílové
     -- vsi nájezdů skupin (raids – plán 2026-12-06-groups, Úloha B4), i když skupina stojí dál
-    SELECT jp.journey_id, jp.state->'groups', '{}'::jsonb,
+    SELECT jp.journey_id, jp.state->'groups', coalesce(jp.state->'alarm', '{}'::jsonb),
            CASE WHEN jp.state->>'phase' = 'done' THEN '[]'::jsonb
                 ELSE jsonb_build_array(jp.state->'home'->'villageId')
                      || jsonb_path_query_array(jp.state, '$.raids[*].target.villageId') END,

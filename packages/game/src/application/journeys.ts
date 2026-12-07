@@ -28,6 +28,12 @@ export interface JourneyRepository {
    * (`localGrid`) ne, její políčka nejsou políčky světa.
    */
   onCell(cell: GridCell): Promise<string[]>;
+  /**
+   * Id běžících výprav, které ves `villageId` varovaly (je ve varování), nebo do ní míří skupina
+   * uprchlíků (hradiště) – podle založení a id (jako `CampaignRepository.activeAlarming`; plán
+   * 2026-12-06-groups – Úloha B5): pohled a příkazy obránce, scéna obránce, návrat uprchlíků.
+   */
+  activeAlarming(villageId: string): Promise<string[]>;
   checkpoint(journeyId: string): Promise<JourneyCheckpoint | null>;
   /** Záměry s taktem větším než `tick`, podle taktu a `seq`. */
   intentsAfter(journeyId: string, tick: number): Promise<JourneyIntent[]>;

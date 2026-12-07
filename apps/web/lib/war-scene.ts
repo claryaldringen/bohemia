@@ -30,6 +30,9 @@ function warSceneDeps(): Parameters<typeof warSceneFor>[0] {
     settlements: deps.settlements,
     villages: deps.villages,
     campaigns: deps.campaigns,
+    // boj nájezdu skupiny ve vsi obránce a útěk před ní (docs/code/war.md – Varování před skupinou
+    // výpravy)
+    journeys: deps.journeys,
     cells: campaignCells(),
     world: currentWorld(),
     grids: SIGHT_GRIDS,

@@ -367,6 +367,10 @@ async function main(): Promise<void> {
     // ves reaguje na skupinu za války (rod vsi – `foreign-army`) a jméno rodu útočníka v upozornění
     // napadené skupině (docs/code/journey.md – Útok a boj skupin, Ves reaguje)
     alarmOwners: campaignDeps.alarmOwners,
+    // varování vsi před skupinou – upozornění majiteli a přítomnost hráče u hry
+    // (docs/code/war.md – Varování před skupinou výpravy)
+    watchers: campaignDeps.watchers,
+    presence: campaignDeps.presence,
     houses: gameDeps.houses,
     // jídlo po cestě ve vsích pána a vazalů s dohodou (docs/code/journey.md – Jídlo skupiny)
     vassalages: gameDeps.vassalages,

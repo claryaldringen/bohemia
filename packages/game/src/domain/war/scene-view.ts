@@ -19,7 +19,14 @@ import type {
   BattleState,
   Fighter,
 } from './battle';
-import type { CampaignGroup, CampaignLeg, CampaignMember, CampaignState } from './campaign-types';
+import type { CampaignGroup, CampaignLeg, CampaignMember } from './campaign-types';
+import type { RaidHost } from './raid-host';
+
+/**
+ * Z čeho scéna kreslí válku na mapě – tažení, nebo nájezd a varování skupiny výpravy (`RaidHost` –
+ * plán 2026-12-06-groups, Úloha B5: obránce vidí boj nájezdu ve své vsi a útěk před skupinou).
+ */
+type SceneHost = RaidHost;
 import { houseGroups } from './defenders';
 import { nearestReachableForest } from './forest-doors';
 import type { BattleLadder } from './ladders';
@@ -280,7 +287,7 @@ const STANDING: ReadonlySet<Fighter['state']> = new Set(['fight', 'breach', 'cli
  * Boj, který scéna ukazuje: běžící, nebo rozhodnutý v dnešní herní den (padlí leží do konce dne,
  * ranění sedí u domů – war.md, Ve scéně: Boj). Jinak null.
  */
-export function shownBattle(state: CampaignState): BattleState | null {
+export function shownBattle(state: SceneHost): BattleState | null {
   const b = state.battle;
   if (!b) return null;
   if (b.outcome === 'ongoing') return b;
@@ -294,7 +301,7 @@ export function shownBattle(state: CampaignState): BattleState | null {
  * vazalů). Boj je jen na mapě cíle – běžící celý, rozhodnutý do konce dne jen padlí a ranění (vedle
  * pochodu). Obránce na mapě své vsi vidí i útěk vsi do lesa. Nic na mapě – null.
  */
-export function warSceneView(state: CampaignState, input: WarSceneInput): WarSceneView | null {
+export function warSceneView(state: SceneHost, input: WarSceneInput): WarSceneView | null {
   const { side, grid } = input;
   const onTarget = sameCell(state.target.cell, input.cell);
   const shown = onTarget ? shownBattle(state) : null;
@@ -333,7 +340,7 @@ export function warSceneView(state: CampaignState, input: WarSceneInput): WarSce
   if (alarm.messengers) view.messengers = alarm.messengers;
   return view;
 
-  function marchView(s: CampaignState, inp: WarSceneInput): WarSceneMarch | null {
+  function marchView(s: SceneHost, inp: WarSceneInput): WarSceneMarch | null {
     const groups = s.groups.filter(
       (g) =>
         sameCell(g.cell, inp.cell) &&
@@ -372,7 +379,7 @@ export function warSceneView(state: CampaignState, input: WarSceneInput): WarSce
  * Skupina, se kterou jde odehnané stádo: nejmenší id skupiny s mužem na nohou (návrh Clauda –
  * kořist nese vojsko jako celek, stádo jde s jednou skupinou). null – stádo nevedou.
  */
-function herdGroupOf(s: CampaignState): number | null {
+function herdGroupOf(s: SceneHost): number | null {
   if (s.loot.herd <= 0) return null;
   const active = s.members.filter((m) => m.status === 'active').map((m) => m.group);
   return active.length > 0 ? Math.min(...active) : null;
@@ -411,7 +418,7 @@ export function sceneFolkOf(state: VillageState, day: number): WarSceneFolk[] {
  * dobytek): každá skupina domů k okraji lesa nejbližšímu svému prvnímu člověku (`nearestReachableForest`
  * jako v `planDefense`). Bez mřížky (les neznámý) nebo bez utečených – null.
  */
-function flightView(state: CampaignState, input: WarSceneInput): WarSceneFlight | null {
+function flightView(state: SceneHost, input: WarSceneInput): WarSceneFlight | null {
   const b = state.battle;
   const shelter = b?.shelter;
   if (!b || !shelter || !input.grid || !input.folk || shelter.forest.length === 0) return null;
@@ -584,7 +591,7 @@ function alarmHeading(m: AlarmMover): Pos {
  * Odkud strana vidí na mapě `input.cell` (mlha jako `campaignView`): oči `eyes` (u obránce domy),
  * vlastní bojovníci na nohou v boji na mapě a u útočníka skupiny s aktivním mužem.
  */
-function sightEyes(state: CampaignState, input: WarSceneInput, shown: BattleState | null): Pos[] {
+function sightEyes(state: SceneHost, input: WarSceneInput, shown: BattleState | null): Pos[] {
   const eyes: Pos[] = [...input.eyes];
   for (const f of shown?.fighters ?? []) {
     if (f.side === input.side && STANDING.has(f.state)) eyes.push(f.pos);
@@ -617,7 +624,7 @@ function refugeeLook(p: RefugeePerson, mode: FlightMode, day: number): WarSceneR
  * dostižená a posel, který doběhl nebo byl chycen, na mapě nejsou.
  */
 function alarmView(
-  state: CampaignState,
+  state: SceneHost,
   input: WarSceneInput,
   shown: BattleState | null,
 ): Pick<WarSceneView, 'refugeMarch' | 'messengers'> {

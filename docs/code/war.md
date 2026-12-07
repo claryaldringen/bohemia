@@ -731,6 +731,27 @@ capacityKg)` dostane nosnost skupiny (lidé a vozy – `capacityOf`), tažení j
   z boje); pohled `ExpeditionView.raids` → `sceneFightOf` → `fightWarOf` → `SceneWarView.setFight`.
   Boj skupin (Úloha A4) volá `warSceneBattleOf` bez opevnění (`forts` výchozí []).
 
+## Varování před skupinou výpravy (plán 2026-12-06-groups – Úloha B5)
+
+- **Doména** – varování, posli a útěk běží i nad výpravou (`journey-alarm.ts`, journey.md – Varování
+  vsí před skupinou): `JourneyState.alarm`, hostitel `journeyAlarmHost`, skupinu spatří jen ves
+  rodu ve válce nebo napadená ves. Záměr obránce bez vzdání vojvody (`applyDefenderAlarm` v
+  `alarm-steward.ts`) sdílí tažení (`applyAlarm` v `campaign.ts` mu předá vše kromě
+  `lord-surrender`) i výprava.
+- **Úložiště a bariéra** – `JourneyRepository.activeAlarming(villageId)` (výpravy, kde je ves ve
+  varování nebo hradištěm skupiny uprchlíků; adaptér `@>` nad `state->'alarm'` jako u tažení),
+  `village-holds` drží vsi varování výpravy jako u tažení (`state->'alarm'` výjezdu).
+- **Pohled a příkazy obránce** (`application/alarm-view.ts`) – `latestAlarm` čte i výpravy
+  (`AlarmViewDeps.journeys`; hostitel `journeyAlarmHost`, `FoundAlarm.journey`), příkaz jde do
+  výpravy útočníka jako záměr `alarm` (takt teď + 2); bílá vlajka (`yieldLord`) jen u tažení.
+- **Scéna obránce** – `warSceneFor` (`application/war-scene.ts`) bere i výpravy z
+  `activeAlarming(ves)` (`WarSceneDeps.journeys`): boj nájezdu skupiny ve vsi, průvod uprchlíků
+  a posel (hostitel `journeyAlarmHost(s, ves)`; `warSceneView` a `shownBattle` berou `RaidHost`).
+  Události ze serveru: změna bodu výpravy (`j`) s políčkem vsi spočte cizímu hráči `war-home`
+  (server-events.md – Válka); panel varování obnoví změna vsi (`threat-signal`).
+- **Worker** – `StepJourneysDeps.watchers` (upozornění `army-warned`) a `presence`
+  (`answerJourneyPresence`).
+
 ## Přechod hradby v boji (hradby Ú9)
 
 fortifications.md – Obrana bez násobku 1, 4, 5; Přechod hradby. Logika v `domain/war/ladders.ts`,
@@ -1311,9 +1332,8 @@ from)` totéž jen mezi dveřmi ve stejné souvislé oblasti (`marchAreas`, O(1)
      Ú6.10 (kořist, jámy), Ú6.11 (vzdaní).
 - Neškodná vojska: `CampaignWorld.harmless?(villageId, armyPlayerId)`; v `raidTick` bez boje rovnou
   `turnBack('arrived')`. Upozornění: `CampaignWorld.watcherOf?(villageId)` → při otevření boje
-  `CampaignNotice` druhu `foreign-army` (payload `{ villageId, name }`) majiteli vsi. Totéž
-  upozornění posílá za války výprava, kterou spatří ves rodu ve válce (`sightedBy` – journey.md,
-  Útok a boj skupin – Ves reaguje).
+  `CampaignNotice` druhu `foreign-army` (payload `{ villageId, name }`) majiteli vsi. Výprava
+  posílá místo něj řetěz varování (`army-warned` – Varování před skupinou výpravy).
 - Zapojení: `application/step-campaigns.ts` – `StepCampaignsDeps.watchers` (volitelné),
   `villageWatchers(...)` je složí z portů (majitel sídla vsi, `isHarmlessArmy` nad `edgesNear`
   do 8 kroků); worker je předává v `apps/worker/src/main.ts`.

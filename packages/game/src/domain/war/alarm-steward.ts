@@ -1,7 +1,15 @@
 import type { Landscape } from '../landscape';
 import { villageGate } from '../village/people/departure';
 import type { VillageState } from '../village/types';
-import { alarmCellOf, alarmEnded, alarmVillage, armyEyes, refugeHosts } from './alarm';
+import {
+  alarmCellOf,
+  alarmEnded,
+  alarmVillage,
+  armyEyes,
+  isWarned,
+  refugeHosts,
+  type AlarmIntentBody,
+} from './alarm';
 import type { AlarmVillage } from './alarm-types';
 import { gridOf, MissingData, sameCell } from './campaign-tick';
 import type { TickContext, TickOut } from './campaign-tick';
@@ -60,6 +68,50 @@ export function decideAlarms(s: RaidHost, tick: number, ctx: TickContext, out: T
     if (v.warnTick > tick || alarmEnded(s, v.villageId)) continue;
     if (v.decided !== 'steward') decideVillage(s, v, tick, ctx, out);
     decideDomain(s, v, tick, ctx, out);
+  }
+}
+
+/** Záměr obránce varované vsi kromě vzdání vojvody (to umí jen tažení – `campaign.ts`). */
+export type DefenderAlarmBody = Exclude<AlarmIntentBody, { kind: 'lord-surrender' }>;
+
+/**
+ * Záměr obránce varované vsi (plán 2026-11-09 – Rozhodnutí plánu) v tažení i ve výpravě (plán
+ * 2026-12-06-groups – Úloha B5, Rozhodnutí plánu 14): platí jen od hráče, kterému ves patří
+ * (`AlarmVillage.owner`), a jen když ves o vojsku ví; co nejde (`refugeOptions`), se zahodí. Každý
+ * takový záměr je přítomnost hráče u hry (`notePresence` – plán 2026-11-14, Rozhodnutí plánu 2):
+ * odpověď workeru `alarm-presence` nese poslední přítomnost, jiný záměr svůj takt (`tick`). Po
+ * vzdání vojvody (`alarmEnded` – Úloha 5b) je záměr jen přítomnost.
+ */
+export function applyDefenderAlarm(
+  s: RaidHost,
+  byPlayer: string,
+  body: DefenderAlarmBody,
+  tick: number,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  const v = alarmVillage(s, body.village);
+  if (!v || v.owner.playerId !== byPlayer || !isWarned(s, v.villageId, s.tick)) return;
+  notePresence(v, body.kind === 'alarm-presence' ? body.seenTick : tick);
+  if (alarmEnded(s, v.villageId)) return;
+  switch (body.kind) {
+    case 'alarm-presence':
+      // jen přítomnost – kdo rozhodne, určí `deciderOf` v `decideAlarms` téhož taktu
+      return;
+    case 'alarm-messenger':
+      sendMessenger(s, v.villageId, ctx, out, {
+        by: 'player',
+        ...(body.personId === undefined ? {} : { personId: body.personId }),
+      });
+      return;
+    case 'alarm-domain':
+      // hradiště hráče rozešle posly do vybraných vsí domény (Úloha 6, Otevřené 5)
+      warnDomain(s, v.villageId, ctx, out, body.to);
+      return;
+    case 'alarm-flee':
+      // evakuace do hradiště nebo do lesa (Úloha 8, Otevřené 7)
+      departFlight(s, v.villageId, body.mode, ctx, out, { by: 'player' });
+      return;
   }
 }
 

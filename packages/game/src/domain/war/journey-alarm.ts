@@ -1,0 +1,186 @@
+import { deriveSeed } from '../landscape/random';
+import { sightAlarms } from './alarm';
+import { applyDefenderAlarm, decideAlarms } from './alarm-steward';
+import { MissingData, type TickContext, type TickOut } from './campaign-tick';
+import type { CampaignMember, CampaignTarget } from './campaign-types';
+import { catchFlights, flightFoodDay, moveFlights, settleFlights } from './evacuation';
+import { takeSpoils } from './journey-raid';
+import type { JourneyAlarmBody, JourneyMember, JourneyState } from './journey-types';
+import { catchMessengers, moveMessengers, recallMessengers } from './messenger';
+import type { RaidHost } from './raid-host';
+
+// Varování, posel a útěk před skupinami výpravy (groups.md – body 9 a 14; plán 2026-12-06-groups –
+// Úloha B5, Rozhodnutí plánu 14): tytéž funkce jako v tažení útočníka (`alarm.ts`, `messenger.ts`,
+// `evacuation.ts`, `alarm-steward.ts`) nad hostitelem z celé výpravy (`journeyAlarmHost`). Skupinu
+// spatří jen ves rodu ve válce s rodem výpravy, nebo ves, na kterou skupina útočí – návštěva v míru
+// se neohlašuje (`threatContext`). Varování žije ve výpravě (`JourneyState.alarm`), do vsí jdou jen
+// události schránky; volby obránce přicházejí jako záměry `alarm` cizího hráče. Jen det-math.
+
+/** Velitel, který ve výpravě není – lidé skupin nejsou vojsko s velitelem (jako nájezd skupiny). */
+const NO_COMMANDER = { villageId: '', personId: -1 } as const;
+
+/**
+ * Hostitel varování z celé výpravy (`RaidHost`): oči a ti, kdo chytají posly a uprchlíky, jsou všechny
+ * hloučky s živými lidmi (tytéž objekty); cíl a boj jsou z prvního nájezdu výpravy (útěk při boji
+ * u vsi rozhoduje postoj – jako u tažení), bez nájezdu cíl žádný. Fáze: nájezd, skupina venku
+ * (pochod), jinak návrat. Kořist a zajatci jsou prázdní – co skupiny chytí, převezme výprava
+ * (`takeBack`); zajatci nájezdů jsou v `captives` (stav napadené vsi je ještě nezná – `alarmTaken`).
+ * Volba ke vzdaným je z první skupiny, která ji má (výchozí odvést). S `villageId` je cílem nájezd
+ * na tu ves (scéna obránce – boj nájezdu v jeho vsi), jinak první.
+ */
+export function journeyAlarmHost(s: JourneyState, villageId?: string): RaidHost {
+  const raid = s.raids?.find((r) => r.target.villageId === villageId) ?? s.raids?.[0];
+  const surrendered = s.parties.find((p) => p.surrendered)?.surrendered;
+  const target: CampaignTarget = raid
+    ? raid.target
+    : { villageId: '', cell: { ...s.home.cell }, pos: { ...s.home.pos } };
+  return {
+    id: s.id,
+    seed: deriveSeed(s.seed, 'alarm'),
+    tick: s.tick,
+    day: s.day,
+    playerId: s.playerId,
+    leaderName: s.leaderName ?? '',
+    commander: { ...NO_COMMANDER },
+    deputy: null,
+    assembly: s.home,
+    target,
+    members: s.members.map((m) => memberOf(s, m)),
+    groups: s.groups,
+    supplies: { foodKg: 0 },
+    loot: { foodKg: 0, herd: 0 },
+    captives: (s.raids ?? []).flatMap((r) => r.captives),
+    ...(surrendered ? { surrendered } : {}),
+    liveCommand: true,
+    ...(s.plagueUntil !== undefined ? { plagueUntil: s.plagueUntil } : {}),
+    ...(raid?.raidDay !== undefined ? { raidDay: raid.raidDay } : {}),
+    discovered: raid?.discovered ?? [],
+    ...(raid?.battle ? { battle: raid.battle } : {}),
+    ...(s.alarm ? { alarm: s.alarm } : {}),
+    phase: s.raids?.length
+      ? 'raiding'
+      : s.parties.some((p) => p.phase === 'out')
+        ? 'marching'
+        : 'returning',
+    returnReason: null,
+  };
+}
+
+/** Člověk výpravy pro varování – jen kde je, zda žije a zda jede na koni. */
+function memberOf(s: JourneyState, m: JourneyMember): CampaignMember {
+  return {
+    ref: { ...m.ref },
+    playerId: s.playerId,
+    line: m.lord,
+    mounted: m.mounted,
+    forced: false,
+    strength: 0,
+    health: m.health,
+    vigor: 1,
+    wounded: m.wounded,
+    group: m.group,
+    status: m.status === 'active' ? 'active' : 'fallen',
+  };
+}
+
+/**
+ * Komu skupiny výpravy škodí (`CampaignWorld.harmless` pro varování – groups.md, bod 9): ves, na
+ * kterou skupina útočí (cíl Útoku nebo nájezdu), vždy; jinak jen ves rodu ve válce s rodem výpravy
+ * (`enemyHouses`, rod vsi z `alarmOf`). Domovská ves, mír a ves bez rodu – neškodí. Vlastník vsi
+ * ještě nenačtený – takt čeká (`MissingData`).
+ */
+function threatContext(s: JourneyState, ctx: TickContext): TickContext {
+  const attacked = new Set<string>((s.raids ?? []).map((r) => r.target.villageId));
+  for (const p of s.parties) if (p.attack?.kind === 'village') attacked.add(p.attack.villageId);
+  const enemies = ctx.world.enemyHouses;
+  const ask = ctx.world.alarmOf;
+  const harmless = (villageId: string): boolean => {
+    if (attacked.has(villageId)) return false;
+    if (villageId === s.home.villageId || !enemies || enemies.size === 0 || !ask) return true;
+    const owner = ask(villageId);
+    if (owner === null) throw new MissingData([], [villageId]);
+    return owner.houseId === null || !enemies.has(owner.houseId);
+  };
+  return { ...ctx, world: { ...ctx.world, harmless } };
+}
+
+/**
+ * Po pohybu taktu (jako `campaignTick`): spatření vsí, posli (pohyb, chycení), rozhodnutí správce
+ * a NPC, skupiny uprchlíků (pohyb, dostižení). Bez varování a bez vsi, které skupina škodí, nic
+ * dalšího. Skončená výprava nic.
+ */
+export function journeyAlarmStep(
+  s: JourneyState,
+  tick: number,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  if (s.phase === 'done') return;
+  // bez války, útoku na ves a varování nikdo nic nespatří – bez hostitele (každý takt každé výpravy)
+  const peaceful =
+    !s.alarm &&
+    !s.raids?.length &&
+    (ctx.world.enemyHouses?.size ?? 0) === 0 &&
+    !s.parties.some((p) => p.attack?.kind === 'village');
+  if (peaceful) return;
+  const host = journeyAlarmHost(s);
+  const actx = threatContext(s, ctx);
+  sightAlarms(host, tick, actx, out);
+  if (!host.alarm) return;
+  moveMessengers(host, actx, out);
+  catchMessengers(host, actx, out);
+  decideAlarms(host, tick, actx, out);
+  moveFlights(host, actx, out);
+  catchFlights(host, actx, out);
+  takeBack(s, host);
+}
+
+/**
+ * Záměr obránce varované vsi do výpravy útočníka (Rozhodnutí plánu 14): posel, útěk, posli do
+ * domény a přítomnost – platí jen od majitele vsi, která o skupině ví (`applyDefenderAlarm`).
+ */
+export function journeyAlarmIntent(
+  s: JourneyState,
+  byPlayer: string,
+  body: JourneyAlarmBody,
+  tick: number,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  if (!s.alarm) return;
+  const host = journeyAlarmHost(s);
+  applyDefenderAlarm(host, byPlayer, body, tick, threatContext(s, ctx), out);
+  takeBack(s, host);
+}
+
+/** Denní krok: skupiny uprchlíků na cestě do hradiště jedí ze svého (`flightFoodDay`). */
+export function journeyAlarmDay(s: JourneyState): void {
+  if (s.alarm) flightFoodDay(journeyAlarmHost(s));
+}
+
+/**
+ * Výprava skončila (jako `finish` tažení): posli se vrátí domů, skupiny uprchlíků dojdou, kam šly
+ * (`recallMessengers`, `settleFlights`).
+ */
+export function journeyAlarmEnd(s: JourneyState, ctx: TickContext, out: TickOut): void {
+  if (!s.alarm) return;
+  const host = journeyAlarmHost(s);
+  recallMessengers(host, ctx, out);
+  settleFlights(host, ctx, out);
+  if (host.alarm) s.alarm = host.alarm;
+}
+
+/**
+ * Co se v hostiteli změnilo, do výpravy: varování a kořist z chycených poslů a dostižených uprchlíků
+ * (`takeSpoils` – jídlo lidem do nosnosti v pořadí výpravy, pak vozům, dobytek, odvedení a zajatci
+ * do stáda za hloučkem).
+ */
+function takeBack(s: JourneyState, host: RaidHost): void {
+  if (host.alarm) s.alarm = host.alarm;
+  const loot = host.loot;
+  if (!loot.detail && !loot.people?.length && !loot.prisoners?.length) return;
+  takeSpoils(s, loot, {
+    parties: s.parties.map((p) => p.id),
+    people: s.members.map((m) => m.ref.personId),
+  });
+}

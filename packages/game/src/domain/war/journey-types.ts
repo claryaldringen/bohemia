@@ -8,6 +8,7 @@ import type {
   Prisoner,
   RaidLoot,
 } from '../village/types';
+import type { CampaignAlarm } from './alarm-types';
 import type { BattleSide, BattleState } from './battle';
 import type {
   CampaignAttack,
@@ -20,6 +21,7 @@ import type {
   CampaignNotice,
   CampaignPlace,
   CampaignVillage,
+  IntentBody,
 } from './campaign-types';
 import type { HuntBeaters, HuntStart } from './hunt-beaters';
 import type { HuntFight } from './hunt-fight';
@@ -473,10 +475,11 @@ export interface JourneyState {
    */
   carts?: JourneyCart[];
   /**
-   * Vsi rodů ve válce, které výpravu spatřily (`foreign-army` majiteli – groups.md, bod 9; plán
-   * 2026-12-06-groups – Úloha A5): každá jednou za výpravu. Chybí – žádná.
+   * Varování vsí, posli a útěky před skupinami výpravy (groups.md – body 9 a 14; plán
+   * 2026-12-06-groups – Úloha B5, `journey-alarm.ts`) – tytéž typy a funkce jako v tažení
+   * útočníka (`CampaignState.alarm`). Chybí – žádná ves skupinu nespatřila (i starší body).
    */
-  sighted?: string[];
+  alarm?: CampaignAlarm;
   /** Nájezdy skupin na vsi (`journey-raid.ts`; Úloha B4). Chybí – žádný. */
   raids?: JourneyRaid[];
   /** Dobytek, odvedení a zajatci z nájezdů – jdou za hloučkem (Úloha B4). Chybí – nic. */
@@ -589,6 +592,8 @@ export type JourneyCommand =
       by?: FightRef;
     }
   | { kind: 'attack'; people?: number[]; recruits?: JourneyRecruit[]; target: FightTarget }
+  /** Záměr obránce vsi, kterou výprava varovala (posel, útěk, doména, přítomnost – Úloha B5). */
+  | { kind: 'alarm'; alarm: JourneyAlarmBody }
   | { kind: 'engaged'; party: number; by: FightRef; side?: 'attack' }
   /**
    * Hráč obránce či hosta řídí své lidi `people` výpravy `journeyId` v boji `fightId` této výpravy
@@ -608,6 +613,16 @@ export type JourneyCommand =
        */
       left?: { people: number[]; order: JourneyOrder };
     };
+
+/**
+ * Záměr obránce varované vsi do výpravy útočníka (groups.md – Rozhodnutí plánu 14; Úloha B5): posel,
+ * útěk, posli do domény a odpověď workeru na přítomnost hráče – jako u tažení (`IntentBody`). Jediný
+ * záměr, který výprava přijme od cizího hráče; platí jen od majitele varované vsi (`applyAlarm`).
+ */
+export type JourneyAlarmBody = Extract<
+  IntentBody,
+  { kind: 'alarm-messenger' | 'alarm-flee' | 'alarm-domain' | 'alarm-presence' }
+>;
 
 /** Tělo záměru – příkaz, nebo starý záměr (rozkaz bez lidí = všem; čte ho `commandOf`). */
 export type JourneyIntentBody = JourneyCommand | JourneyOrder;

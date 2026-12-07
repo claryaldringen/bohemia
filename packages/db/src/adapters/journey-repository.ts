@@ -89,6 +89,29 @@ export function createJourneyRepository(db: Database): JourneyRepository {
       return rows.map((r) => r.id);
     },
 
+    async activeAlarming(villageId: string): Promise<string[]> {
+      // ves ve varování nebo hradiště skupiny uprchlíků – jen v bodu (`state.alarm`, Úloha B5 plánu
+      // 2026-12-06-groups); `@>` najde prvek pole s daným klíčem (jako u tažení)
+      const state = journeyCheckpoint.state;
+      const warned = JSON.stringify([{ villageId }]);
+      const host = JSON.stringify([{ hostVillageId: villageId }]);
+      const rows = await db
+        .select({ id: journey.id })
+        .from(journey)
+        .innerJoin(journeyCheckpoint, eq(journeyCheckpoint.journeyId, journey.id))
+        .where(
+          and(
+            eq(journey.status, 'active'),
+            or(
+              sql`${state}->'alarm'->'villages' @> ${warned}::jsonb`,
+              sql`${state}->'alarm'->'flights' @> ${host}::jsonb`,
+            ),
+          ),
+        )
+        .orderBy(asc(journey.createdAt), asc(journey.id));
+      return rows.map((r) => r.id);
+    },
+
     async checkpoint(journeyId: string): Promise<JourneyCheckpoint | null> {
       const [row] = await db
         .select({

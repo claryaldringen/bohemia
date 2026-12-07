@@ -1536,14 +1536,11 @@ attackerHouseId, nowMs)` (`FightDeliveryDeps` – `journeys`, `war`), sdílené 
   pošle hráči cíle `party-attacked` (`CampaignNoticeKind`; payload `{ villageId, houseId }` – ves
   cíle a rod útočníka); worker před uložením bodu doplní `name` – hlavu rodu útočníka
   (`namedNotices` v `step-journeys.ts`, `houseName`; `StepJourneysDeps.houses`), web „Bořivoj napadl
-  naše lidi!“ (`player-notices.ts`, panel války). Za války `discover` (`journey.ts`) u vsi na cizí
-  mapě (`landscapeOf(cell).villageIds[0]`, stav už načtený) volá `sightedBy`: rod vsi
-  z `CampaignWorld.alarmOf` (null – `MissingData` s vsí; bez portu nic), je-li v `enemyHouses`
-  a některé oko vsi (`villageLookouts`, `ctx.lookouts`) vidí hlouček na mapě (`inSight`) –
-  `foreign-army` `{ villageId, name? }` majiteli (tvar jako z tažení), jednou za výpravu a ves
-  (`JourneyState.sighted`). Worker dá výpravě port varování (`StepJourneysDeps.alarmOwners` –
-  `createAlarmOwners`) a rody ve válce čte i výpravě s hloučkem mimo domovskou mapu nebo s hlídkou
-  (`needsWars`); výprava, která stojí doma, války nečte.
+  naše lidi!“ (`player-notices.ts`, panel války). Za války ves rodu ve válce, která skupinu spatří,
+  varuje řetězem jako před tažením (`journeyAlarmStep` – Varování vsí před skupinou níž; dřívější
+  `foreign-army` z dohledu nahradila Úloha B5). Worker dá výpravě port varování
+  (`StepJourneysDeps.alarmOwners` – `createAlarmOwners`) a rody ve válce čte i výpravě s hloučkem
+  mimo domovskou mapu nebo s hlídkou (`needsWars`); výprava, která stojí doma, války nečte.
 - **Stráž za války** (Úloha A5 – groups.md, bod 20) – `fightTick` napřed `guard` pro skupinu
   s `patrol` venku bez útoku a bez `engaged`: s `enemyHouses` hledá na mapách jejích hloučků
   (`partiesOn`) skupinu rodu ve válce (i v boji jiné výpravy – přidá se k němu, Úloha A6) s hloučkem do
@@ -1824,7 +1821,8 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   (`journey-riders.ts`, `ArmyRenderer`): odvedení těsně za hloučkem (střídavě žena a muž – návrh
   Clauda, pohled nese jen počet), dobytek za nimi jako stádo tažení (`drivenHerd`, krávy), nejvýš 24
   a 24; jdou a stojí s hloučkem. Dohled boje nájezdu je celý (`seesAll` jako boj skupin – návrh
-  Clauda); obránce svou napadenou ves ve scéně boje nájezdu zatím nevidí (B5 – varování).
+  Clauda); obránce boj nájezdu ve své vsi vidí z `warSceneFor` (Úloha B5 – war.md, Varování před skupinou
+  výpravy).
 - **Testy** – `domain/war/__tests__/journey-raid.test.ts` (nájezd, kořist lidí a vozu, Pobít,
   Nechat, raid-day, jídlo z kořisti, návrat kořisti, vcelku = po kouscích, `raidHostOf`, druhá
   skupina naráz i za boje), `application/__tests__/expedition-view.test.ts` (`PartyView.raid`),
@@ -1838,3 +1836,43 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   kořist v panelu, Domů a návrat),
   `application/__tests__/expedition-attack.test.ts` (Útok na ves, Pobít / Odvést / Nechat),
   `packages/db` `village-holds.db.test.ts` (cílová ves nájezdu).
+
+## Varování vsí před skupinou (plán 2026-12-06-groups – Úloha B5 – `domain/war/journey-alarm.ts`)
+
+- **Proč** (groups.md – body 9 a 14, Rozhodnutí plánu 14) – ves reaguje na skupinu jako na tažení:
+  vesničan ji spatří a doběhne domů, ves pošle posla, uteče do lesa či hradiště nebo se brání
+  podle postoje. Varování žije ve výpravě útočníka (`JourneyState.alarm` – `CampaignAlarm` jako
+  `CampaignState.alarm`), do vsí jdou jen události schránky. Podrobnosti varování: war.md –
+  Varování, poslové a útěk do hradiště; zapojení: war.md – Varování před skupinou výpravy.
+- **Hostitel** (`journeyAlarmHost(s, villageId?)`) – `RaidHost` z celé výpravy: hloučky (tytéž
+  objekty) a lidé (`status` aktivní / padlý, `mounted`) – oči a ti, kdo chytají posly a uprchlíky;
+  cíl, boj, `raidDay` a objevené stavby z nájezdu na ves `villageId` (jinak z prvního; bez nájezdu
+  cíl bez vsi); fáze `raiding` (nájezd), `marching` (skupina venku), jinak `returning`; kořist
+  prázdná, `captives` = zajatci nájezdů, volba ke vzdaným z první skupiny, která ji má.
+- **Kdo skupinu spatří** (`threatContext` – svět kroku s vlastním `harmless`): ves, na kterou
+  skupina útočí (`attack` ves nebo nájezd), vždy; jinak jen ves rodu v `enemyHouses` (rod vsi
+  z `alarmOf`, nenačtený – `MissingData`). Domovská ves, mír a ves bez rodu ne – návštěva v míru se
+  neohlašuje. Totéž platí pro vsi, které cestou varuje posel.
+- **Takt** (`journeyAlarmStep` po `moveGroups`, jako `campaignTick`): `sightAlarms` →
+  `moveMessengers` → `catchMessengers` → `decideAlarms` → `moveFlights` → `catchFlights`; denně
+  `journeyAlarmDay` (`flightFoodDay`), konec výpravy `journeyAlarmEnd` (`recallMessengers`,
+  `settleFlights`). Upozornění `army-warned` (`campaignId` = id výpravy) jde přes
+  `CampaignWorld.watcherOf` – worker dá výpravě `watchers` jako tažení. Kořist z chycených poslů
+  a dostižených uprchlíků převezme výprava (`takeBack` → `takeSpoils` z `journey-raid.ts` – jídlo
+  lidem v pořadí výpravy a vozům do nosnosti, dobytek, odvedení a zajatci do stáda).
+- **Nájezd** – `raidHostOf` nese `alarm` výpravy: boj u vsi ví o varování (`warned`), kdo dnes
+  odešel (posel, uprchlíci), v boji nestojí (`alarmTaken`).
+- **Záměry obránce** – příkaz `{ kind: 'alarm', alarm: JourneyAlarmBody }` (`alarm-messenger`,
+  `alarm-flee`, `alarm-domain`, `alarm-presence`); `stepJourney` ho jako jediný přijme od cizího
+  hráče (`accepted`), `journeyAlarmIntent` → `applyDefenderAlarm` (`alarm-steward.ts` – společné
+  s tažením; platí jen od majitele varované vsi). Vzdání vojvody před skupinou není.
+- **Přítomnost hráče** – `answerJourneyPresence` (`application/defender-presence.ts`) po kole
+  výprav: odpověď `alarm-presence` jako záměr `alarm` (port `StepJourneysDeps.presence`); výprava
+  se kvůli dotazu nezastavuje (tažení `pauseOnAsk`).
+- **Testy** – `domain/war/__tests__/journey-alarm.test.ts` (za války spatření a `army-warned`
+  jednou, v míru nic, napadená ves i bez války, Ukrýt v lese vcelku = po kouscích, cizí rozkaz
+  a záměr ne-majitele zahozen, NPC ves – posel a les, `raidHostOf` s varováním),
+  `journey.test.ts` (řetěz místo `foreign-army`), `application/__tests__/alarm-view.test.ts`
+  (pohled a příkaz do výpravy), `packages/db` `village-holds.db.test.ts` (varování výpravy drží
+  ves, `activeAlarming`), web `routing.test.ts`, e2e `group-raid.spec.ts` (ves B za války uteče do
+  lesa).

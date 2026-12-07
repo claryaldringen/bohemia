@@ -193,6 +193,17 @@ export function routeChange(
         if (scope.villageId === null || scope.cell === null) continue;
         if (change.big || hasCell(change.c, scope.cell)) {
           compute({ what: 'visitors', playerId: scope.playerId, villageId: scope.villageId });
+          // cizí skupina na mapě vsi: nájezd, útěk a posel ve scéně obránce (docs/code/war.md –
+          // Varování před skupinou výpravy); co ves vidí, rozhodne `warSceneFor` po mlze války,
+          // výsledek jde jen při změně klíče. Panel varování obnoví změna vsi (`threat-signal`) –
+          // signál `alarm` by šel při každém kroku cizí skupiny i v míru
+          if (scope.playerId !== change.p && scope.settlementId !== null) {
+            compute({
+              what: 'war-home',
+              playerId: scope.playerId,
+              settlementId: scope.settlementId,
+            });
+          }
         }
       }
       break;

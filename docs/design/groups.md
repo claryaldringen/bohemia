@@ -267,6 +267,20 @@ kde Martin nerozhodl):
   bez určeného člověka) – útočník je v boji dostane, obránce zatím ne; dorovná se s rozhraním
   (plán, Úloha B6 – Hotovo).
 
+Doplnění při Úloze B5 (7. 12. 2026, body 9 a 14 – návrh Clauda, kde Martin nerozhodl):
+
+- **Kdo skupinu spatří** – ves rodu ve válce s rodem skupiny a ves, na kterou skupina útočí (i bez
+  války – přepadení). Vesničan nebo vojvoda doma ji spatří stejně jako vojsko tažení, doběhne domů
+  a ves pošle posla, uteče do lesa či hradiště nebo se brání podle postoje – rozhoduje hráč u hry,
+  jinak správce. Majitel dostane „Vesničan spatřil cizí vojsko u vsi …!“ místo dřívějšího „Cizí
+  vojsko u vsi …!“ (ve fázi A z dohledu). V míru se nic neděje; vsi, které cestou varuje posel, jsou
+  také jen vsi rodu ve válce.
+- **Chycení posla a dostižení uprchlíků** – kterákoli skupina výpravy jako vojsko tažení; kořist
+  nesou všichni lidé výpravy v jejím pořadí (do nosnosti, pak vozy), dobytek, odvedení a zajatci jdou
+  za prvním nosičem. Volba ke vzdaným platí z první skupiny, která ji má.
+- **Bílá vlajka** (vzdání vojvody) je jen před tažením – před skupinou ji ves nemá.
+- **Obránce vidí** boj nájezdu ve své vsi, průvod uprchlíků a posla ve scéně jako u tažení.
+
 ## Body k rozhodnutí
 
 | #   | Bod                    | Návrh Clauda                                                                                                                                                                                    | Dnes v rozporu                                                              |

@@ -9,7 +9,8 @@ import { pollVillage, query } from './village-helpers';
 // Útok skupiny výpravy a ves reaguje (groups.md – body 8, 9; plán 2026-12-06-groups – Úloha A5),
 // hra s workerem: skupina rodu B stojí u vsi A; A vybere vojvodu, tlačítko Útok a klik na jezdce B
 // – přepadení bez války. Válka začne prvním bojem (počet válek 1), hráč B dostane
-// upozornění „Bořivoj napadl naše lidi!“ a ves A za války skupinu B spatří – „Cizí vojsko u vsi …!“.
+// upozornění „Bořivoj napadl naše lidi!“ a ves A za války skupinu B spatří –
+// „Vesničan spatřil cizí vojsko u vsi …!“ (řetěz varování – Úloha B5).
 
 const WORKER_DIR = path.join(import.meta.dirname, '../../worker');
 let worker: ChildProcess | null = null;
@@ -116,7 +117,8 @@ test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení, cizí vo
   // války skupinu B spatří. Boj jednoho proti jednomu skončí za pár taktů, kresbu boje ve scéně
   // hlídají unit testy (`sceneFightOf` – Úloha A4).
   await notice(b, 'Bořivoj napadl naše lidi!');
-  await notice(a, /Cizí vojsko u vsi/);
+  // řetěz varování (Úloha B5): vesničan nebo vojvoda doma skupinu spatří
+  await notice(a, /Vesničan spatřil cizí vojsko u vsi/);
 
   // obránce řídí své lidi v boji (groups.md, bod 7; Úloha B6): B vybere napadeného vojvodu (odznak
   // výjezdu) a pošle ho Domů – rozkaz projde (dřív „V boji.“): běží-li boj, dostane ho výprava A

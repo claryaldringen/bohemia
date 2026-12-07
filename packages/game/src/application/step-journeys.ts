@@ -24,6 +24,7 @@ import {
   type CampaignLock,
   type JourneyCells,
 } from './campaigns';
+import { answerJourneyPresence } from './defender-presence';
 import { deliverFightOutbox, type FightDeliveryDeps } from './fight-delivery';
 import type { HouseRepository } from './houses';
 import type { JourneyRepository } from './journeys';
@@ -32,6 +33,7 @@ import { houseName } from './negotiation-chronicle';
 import type { NoticeRepository } from './notices';
 import { partiesOnCell } from './party-presence';
 import type { PatrolRepository } from './patrols';
+import type { PresenceRepository } from './presence';
 import { gistOf, type TravelReportDeps } from './world-reports';
 import {
   computeWithLoads,
@@ -42,6 +44,7 @@ import {
   roundStart,
   type CampaignMemory,
   type CampaignOutcome,
+  type VillageWatchers,
   type LoadingDeps,
 } from './step-campaigns';
 import type { VassalageRepository } from './vassalages';
@@ -113,6 +116,16 @@ export interface StepJourneysDeps {
    * Bez něj se vsi neozývají.
    */
   alarmOwners?: AlarmOwnerPort;
+  /**
+   * Vlastník a jméno vsi pro upozornění „Vesničan spatřil cizí vojsko …!“ (`army-warned` –
+   * varování vsi před skupinou, Úloha B5 plánu 2026-12-06-groups). Bez něj se varuje bez upozornění.
+   */
+  watchers?: VillageWatchers;
+  /**
+   * Přítomnost hráčů u hry – odpověď varované vsi s vojvodou doma (`answerJourneyPresence`, Úloha B5);
+   * bez něj odpověď „hráč u hry nebyl“ (rozhodne správce).
+   */
+  presence?: Pick<PresenceRepository, 'lastSeen'>;
   /**
    * Rody – jméno hlavy rodu útočníka v upozornění `party-attacked` (`byId`); bez něj upozornění bez
    * jména. Schránka výjezdu (`deliverOutbox` bez vůdce) `activeOf` nečte – tvar sdílí s tažením.
@@ -246,6 +259,8 @@ async function stepOne(
       intents: memoIntentsKey(intents, step.state.tick),
       state: step.state,
     });
+    // varovaná ves se ptá na přítomnost hráče (Úloha B5) – záměr za spočteným stavem paměť nezneplatní
+    await answerJourneyPresence(deps, { journeyId, state: step.state, intents });
     return step.waiting ? 'waiting' : 'computed';
   }
 
@@ -264,6 +279,7 @@ async function stepOne(
     await deliverAll(deps, outbox, step.state);
     await deps.journeys.clearOutbox(journeyId, step.state.tick);
   }
+  await answerJourneyPresence(deps, { journeyId, state: step.state, intents });
   return 'saved';
 }
 

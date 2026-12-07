@@ -2,7 +2,7 @@ import { CARTS } from '../village/rules';
 import { sameCell } from '../village/people/world-grid';
 import type { RaidLoot, VillageState } from '../village/types';
 import { deriveSeed } from '../landscape/random';
-import type { CampaignMember } from './campaign-types';
+import type { CampaignLoot, CampaignMember } from './campaign-types';
 import { MissingData, villageEvent, type TickContext, type TickOut } from './campaign-tick';
 import { fightStrength } from './fight-strength';
 import { journeyCarts } from './journey-carts';
@@ -113,6 +113,8 @@ export function raidHostOf(
     discovered: raid.discovered,
     ...(raid.battle ? { battle: raid.battle } : {}),
     ...(raid.guards ? { guards: raid.guards } : {}),
+    // varování výpravy (Úloha B5): ves ví o skupině (`warned`), kdo dnes odešel, v boji nestojí
+    ...(s.alarm ? { alarm: s.alarm } : {}),
     phase: 'raiding',
     returnReason: null,
   };
@@ -325,8 +327,11 @@ function syncPeople(
   return losses;
 }
 
+/** Kdo nese kořist – skupiny `parties` a lidé `people` v jejich pořadí (nájezd, varování). */
+type Bearers = Pick<JourneyRaid, 'parties' | 'people'>;
+
 /** Lidé nájezdu, kteří ho vedou, na nohou (nesou kořist), v pořadí nájezdu. */
-function carriers(s: JourneyState, raid: JourneyRaid): JourneyMember[] {
+function carriers(s: JourneyState, raid: Bearers): JourneyMember[] {
   const parties = new Set(raid.parties);
   const groups = new Set(s.groups.filter((g) => parties.has(g.party)).map((g) => g.id));
   const byPerson = new Map(s.members.map((m) => [m.ref.personId, m]));
@@ -359,7 +364,7 @@ const roomOf = (m: JourneyMember): number =>
  * útoku – zlomené (`defenders`) jdou domů, ostatní stojí a čekají (Rozhodnutí plánu 7).
  */
 function finishRaid(s: JourneyState, raid: JourneyRaid, out: TickOut): void {
-  takeSpoils(s, raid);
+  takeSpoils(s, raid.loot, raid);
   const rest = (s.raids ?? []).filter((r) => r !== raid);
   if (rest.length > 0) s.raids = rest;
   else delete s.raids;
@@ -377,11 +382,12 @@ function finishRaid(s: JourneyState, raid: JourneyRaid, out: TickOut): void {
  * Kořist nájezdu do výpravy (groups.md – bod 10): jídlo lidem nájezdu v jeho pořadí do nosnosti,
  * zbytek vozům hloučků nájezdu (do `CARTS.loadKg`); skladba po druzích do `lootFood`. Dobytek,
  * odvedení a zajatci jdou za hloučkem prvního nosiče (stádo výpravy je jedno – přibude k němu).
+ * Tak i kořist z dostižených uprchlíků a chycených poslů (`journey-alarm.ts` – nesou všichni).
  */
-function takeSpoils(s: JourneyState, raid: JourneyRaid): void {
-  const detail = raid.loot.detail;
-  const people = raid.loot.people ?? [];
-  const prisoners = raid.loot.prisoners ?? [];
+export function takeSpoils(s: JourneyState, loot: CampaignLoot, raid: Bearers): void {
+  const detail = loot.detail;
+  const people = loot.people ?? [];
+  const prisoners = loot.prisoners ?? [];
   const totals = detail ? lootTotals(detail) : { foodKg: 0, herd: 0 };
   let food = totals.foodKg;
   const bearers = carriers(s, raid);

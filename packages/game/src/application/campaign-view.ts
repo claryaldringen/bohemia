@@ -198,7 +198,7 @@ export async function knowledgeOfCell(
 /** Mřížka mapy cíle v den tažení (dohled v lese) – jako ji bere boj (`gridOf`). */
 export function sightGrid(
   deps: Pick<CampaignViewDeps, 'cells' | 'villages' | 'grids'>,
-  state: CampaignState,
+  state: Pick<CampaignState, 'target' | 'day'>,
 ): Promise<MarchGrid> {
   return mapGrid(deps, state.target.cell, state.day);
 }

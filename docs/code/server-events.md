@@ -252,7 +252,10 @@ zobrazené vsi i všechny posluchače.
   spojení hned při připojení (`scopeTasks`), dál jen při změně klíče, takže osamělé `war: null` nic
   neprozradí; signál `alarm` a výpočet `war-home` přes `a` jdou jen vsím, které o tažení vědí
   (varované od `warnTick`, cíl s bitvou – Oznámení v databázi). Vojsko na mapě vsi dává výpočet
-  přes `c`, výsledek ale jde jen při změně toho, co ves vidí.
+  přes `c`, výsledek ale jde jen při změně toho, co ves vidí. Změna bodu cizí výpravy (`j`)
+  s políčkem vsi v `c` spočte cizímu hráči `war-home` (nájezd skupiny, útěk a posel před ní – war.md,
+  Varování před skupinou výpravy; plán 2026-12-06-groups, Úloha B5); signál `alarm` ne – šel by při
+  každém kroku cizí skupiny i v míru, panel varování obnoví změna vsi (`threat-signal`).
 - **Přítomnost vůdce:** spojení s tažením v rozsahu (`ConnectionScope.campaignId`, otevřená
   `CampaignMap`) v každém tepu i při připojení zavolá `campaignPresence` – route
   `commandCampaignForPlayer(hráč, tažení, { kind: 'presence' })`; odmítnutí (hráč nevede živě,

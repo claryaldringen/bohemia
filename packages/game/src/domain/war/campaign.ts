@@ -65,22 +65,10 @@ import {
   type AlarmIntentBody,
 } from './alarm';
 import type { AlarmVillage } from './alarm-types';
-import { decideAlarms, notePresence } from './alarm-steward';
+import { applyDefenderAlarm, decideAlarms, notePresence } from './alarm-steward';
 import { lordHomeAt } from './lord-home';
-import {
-  catchMessengers,
-  moveMessengers,
-  recallMessengers,
-  sendMessenger,
-  warnDomain,
-} from './messenger';
-import {
-  catchFlights,
-  departFlight,
-  flightFoodDay,
-  moveFlights,
-  settleFlights,
-} from './evacuation';
+import { catchMessengers, moveMessengers, recallMessengers } from './messenger';
+import { catchFlights, flightFoodDay, moveFlights, settleFlights } from './evacuation';
 import {
   cellKey,
   MissingData,
@@ -534,12 +522,11 @@ function applyIntent(
 }
 
 /**
- * Záměr obránce varované vsi (plán 2026-11-09 – Rozhodnutí plánu): platí jen od hráče, kterému ves
- * patří (`AlarmVillage.owner`), a jen když ves o vojsku ví; co nejde (`refugeOptions`), se zahodí.
- * Každý takový záměr je přítomnost hráče u hry (`notePresence` – plán 2026-11-14, Rozhodnutí
- * plánu 2): odpověď workeru `alarm-presence` nese poslední přítomnost, jiný záměr svůj takt
- * (`tick` – takt záměru). Po vzdání vojvody (`alarmEnded` – Úloha 5b) je záměr jen přítomnost:
- * ves před odcházejícím vojskem nic nevolí – posel ani útěk s vojvodou v taktu vzdání neprojdou.
+ * Záměr obránce varované vsi (plán 2026-11-09 – Rozhodnutí plánu): posel, útěk, doména a přítomnost
+ * jdou společnou cestou s výpravou (`applyDefenderAlarm` – plán 2026-12-06-groups, Úloha B5). Vzdání
+ * vojvody (`lord-surrender`) platí jako ostatní jen od hráče, kterému ves patří, a jen když ves
+ * o vojsku ví; je přítomnost hráče u hry (`notePresence`) a po vzdání (`alarmEnded` – Úloha 5b)
+ * už nic nevzdá.
  */
 function applyAlarm(
   s: CampaignState,
@@ -549,36 +536,18 @@ function applyAlarm(
   ctx: TickContext,
   out: TickOut,
 ): void {
+  if (body.kind !== 'lord-surrender') {
+    applyDefenderAlarm(s, byPlayer, body, tick, ctx, out);
+    return;
+  }
   const v = alarmVillage(s, body.village);
   if (!v || v.owner.playerId !== byPlayer || !isWarned(s, v.villageId, s.tick)) return;
-  notePresence(v, body.kind === 'alarm-presence' ? body.seenTick : tick);
+  notePresence(v, tick);
   if (alarmEnded(s, v.villageId)) return;
-  switch (body.kind) {
-    case 'alarm-presence':
-      // jen přítomnost – kdo rozhodne, určí `deciderOf` v `decideAlarms` téhož taktu
-      return;
-    case 'alarm-messenger':
-      sendMessenger(s, v.villageId, ctx, out, {
-        by: 'player',
-        ...(body.personId === undefined ? {} : { personId: body.personId }),
-      });
-      return;
-    case 'alarm-domain':
-      // hradiště hráče rozešle posly do vybraných vsí domény (Úloha 6, Otevřené 5)
-      warnDomain(s, v.villageId, ctx, out, body.to);
-      return;
-    case 'alarm-flee':
-      // evakuace do hradiště nebo do lesa (Úloha 8, Otevřené 7)
-      departFlight(s, v.villageId, body.mode, ctx, out, { by: 'player' });
-      return;
-    case 'lord-surrender': {
-      // vzdání vojvody (plán 2026-11-14 – Rozhodnutí plánu 5); druhé vzdání téhož taktu neprojde –
-      // vojsko už jde domů
-      const lordId = yieldingLord(s, v, ctx);
-      if (lordId !== null) yieldLord(s, lordId, ctx, out);
-      return;
-    }
-  }
+  // vzdání vojvody (plán 2026-11-14 – Rozhodnutí plánu 5); druhé vzdání téhož taktu neprojde –
+  // vojsko už jde domů
+  const lordId = yieldingLord(s, v, ctx);
+  if (lordId !== null) yieldLord(s, lordId, ctx, out);
 }
 
 /**

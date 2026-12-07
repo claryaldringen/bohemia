@@ -18,7 +18,10 @@ import {
 import type { WorldClock } from '../domain/calendar';
 import { cellKey } from '../domain/war/campaign-tick';
 import { alarmTaken } from '../domain/war/evacuation';
+import { journeyAlarmHost } from '../domain/war/journey-alarm';
+import { upgradeJourney } from '../domain/war/journey-upgrade';
 import { lordAtHome } from '../domain/war/lord-home';
+import type { RaidHost } from '../domain/war/raid-host';
 import type { VillageState } from '../domain/village/types';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
 import {
@@ -29,6 +32,7 @@ import {
   type SightGridCache,
 } from './campaign-view';
 import { mayHandleCampaign, type CampaignCells, type CampaignRepository } from './campaigns';
+import type { JourneyRepository } from './journeys';
 import type { SettlementRepository } from './settlements';
 import type { VillageRepository } from './villages';
 
@@ -78,6 +82,8 @@ export interface WarSceneDeps extends KnowledgeOfTargetDeps {
     CampaignRepository,
     'activeOf' | 'activeAgainst' | 'activeAlarming' | 'checkpoint'
   >;
+  /** Výpravy, které ves varovaly (boj nájezdu skupiny, útěk před ní – Úloha B5); chybí – žádné. */
+  journeys?: Pick<JourneyRepository, 'activeAlarming' | 'checkpoint'>;
   cells: CampaignCells;
   /** Hodiny světa – dny odchodu poslů a skupin uprchlíků (`alarmTaken` – vojvoda doma). */
   world: WorldClock;
@@ -101,46 +107,43 @@ export async function warSceneFor(
   const [village] = await deps.villages.stampsOf([settlement.id]);
   const views: WarSceneView[] = [];
   if (village) {
+    // napadená ves z pohledu obránce – tažení i výprava (`host`), jejíž vojsko na mapě stojí, nebo
+    // na ní běží útěk či posel
+    const defend = async (host: RaidHost): Promise<void> => {
+      // vlastní vojsko proti vlastní vsi nejde – útočník je jiný hráč (nebo NPC)
+      if (host.playerId === input.playerId || !(present(host, cell) || alarmOn(host, cell))) return;
+      const defender = await defenderOf(deps, village.id, cell, host.day);
+      if (!defender) return;
+      // vojvoda doma ve varované vsi vidí vojsko na své mapě celé (war.md – Hráč ve vsi a mimo ni);
+      // doma není ani ten, koho tažení dnes odvedlo (posel, uprchlíci, zajetí – jako `lordHomeAt`)
+      const alarm = alarmVillage(host, village.id);
+      const seesAll =
+        alarm !== null &&
+        alarm.warnTick <= host.tick &&
+        lordAtHome(
+          defender,
+          alarm.owner.lordId,
+          host.day,
+          alarmTaken(host, village.id, host.day, deps.world).people,
+        );
+      const view = await viewOn(deps, host, cell, 'defend', defender, input.playerId, seesAll);
+      if (view) {
+        views.push(view);
+        if (host.target.villageId === village.id) targets.add(view.campaignId);
+      }
+    };
     // tažení proti vsi i ta, která ves jen varovala (`activeAlarming` zahrnuje i cíl)
     const ids = new Set(await deps.campaigns.activeAlarming(village.id));
     const targets = new Set<string>();
     for (const id of ids) {
       const point = await deps.campaigns.checkpoint(id);
-      // vlastní vojsko proti vlastní vsi nejde – útočník je jiný hráč (nebo NPC)
-      if (
-        !point ||
-        point.state.playerId === input.playerId ||
-        !(present(point.state, cell) || alarmOn(point.state, cell))
-      ) {
-        continue;
-      }
-      const defender = await defenderOf(deps, village.id, cell, point.state.day);
-      if (!defender) continue;
-      // vojvoda doma ve varované vsi vidí vojsko na své mapě celé (war.md – Hráč ve vsi a mimo ni);
-      // doma není ani ten, koho tažení dnes odvedlo (posel, uprchlíci, zajetí – jako `lordHomeAt`)
-      const alarm = alarmVillage(point.state, village.id);
-      const seesAll =
-        alarm !== null &&
-        alarm.warnTick <= point.state.tick &&
-        lordAtHome(
-          defender,
-          alarm.owner.lordId,
-          point.state.day,
-          alarmTaken(point.state, village.id, point.state.day, deps.world).people,
-        );
-      const view = await viewOn(
-        deps,
-        point.state,
-        cell,
-        'defend',
-        defender,
-        input.playerId,
-        seesAll,
-      );
-      if (view) {
-        views.push(view);
-        if (point.state.target.villageId === village.id) targets.add(view.campaignId);
-      }
+      if (point) await defend(point.state);
+    }
+    // výpravy, které ves varovaly – boj nájezdu skupiny ve vsi, útěk a posel (plán
+    // 2026-12-06-groups – Úloha B5); napadená ves je ve varování vždy
+    for (const id of (await deps.journeys?.activeAlarming(village.id)) ?? []) {
+      const point = await deps.journeys?.checkpoint(id);
+      if (point) await defend(journeyAlarmHost(upgradeJourney(point.state), village.id));
     }
     // boj > cíl > ostatní
     const ranked = [
@@ -226,7 +229,7 @@ function knownOnWay(state: CampaignState, known: SeenCell | null, cell: GridCell
  * Je vojsko tažení na mapě – skupina na ní stojí, nebo tu běží boj (či dnes skončil – padlí leží
  * do konce dne, `shownBattle`).
  */
-function present(state: CampaignState, cell: GridCell): boolean {
+function present(state: RaidHost, cell: GridCell): boolean {
   const onTarget = state.target.cell.x === cell.x && state.target.cell.y === cell.y;
   return (
     state.groups.some((g) => g.cell.x === cell.x && g.cell.y === cell.y) ||
@@ -238,7 +241,7 @@ function present(state: CampaignState, cell: GridCell): boolean {
  * Je na mapě průvod uprchlíků na cestě nebo ukrytý u lesa, nebo běžící posel (Ú14)? Kdo z nich je
  * vidět (vlastní vždy, cizí v dohledu), rozhodne `warSceneView`.
  */
-function alarmOn(state: CampaignState, cell: GridCell): boolean {
+function alarmOn(state: RaidHost, cell: GridCell): boolean {
   const alarm = state.alarm;
   if (!alarm) return false;
   return (
@@ -250,7 +253,7 @@ function alarmOn(state: CampaignState, cell: GridCell): boolean {
 
 async function viewOn(
   deps: WarSceneDeps,
-  state: CampaignState,
+  state: RaidHost,
   cell: GridCell,
   side: BattleSide,
   defender: WarSceneDefender,

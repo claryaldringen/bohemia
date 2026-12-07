@@ -257,7 +257,7 @@ describe('stepJourneys – ves reaguje a Stráž za války (Úloha A5)', () => {
     expect(toTarget(peace)).toEqual([]);
   });
 
-  it('za války skupina u cizí vsi – majitel dostane foreign-army jednou (vlastník z portu varování)', async () => {
+  it('za války skupina u cizí vsi – vesničan ji spatří, majitel dostane army-warned jednou (Úloha B5)', async () => {
     const s = await setup({ guard: true });
     // Lhota leží na sousední mapě, hlouček j1 stojí na mapě Brodu 55 m od jeho domu
     const j1 = await stored(s, 'j1');
@@ -278,12 +278,19 @@ describe('stepJourneys – ves reaguje a Stráž za války (Úloha A5)', () => {
       refugeHostsOf: () => Promise.resolve([]),
       domainOf: () => Promise.resolve([]),
     };
+    // majitel vsi pro upozornění (jako u tažení – worker dá výpravě `watchers`)
+    s.deps.watchers = {
+      watcherOf: (id) => Promise.resolve(id === 'brod' ? { playerId: 'pb', name: 'brod' } : null),
+      harmless: () => Promise.resolve(false),
+    };
+    const warned = (): typeof s.notices.notices =>
+      s.notices.notices.filter((n) => n.kind === 'army-warned' || n.kind === 'foreign-army');
     await rounds(s.deps, LAUNCH + 1, LAUNCH + 12);
-    expect(s.notices.notices.filter((n) => n.kind === 'foreign-army')).toEqual([]);
+    expect(warned()).toEqual([]);
     await declared(s);
     await rounds(s.deps, LAUNCH + 13, LAUNCH + 40);
-    expect(s.notices.notices.filter((n) => n.kind === 'foreign-army')).toMatchObject([
-      { playerId: 'pb', payload: { villageId: 'brod', name: 'brod' } },
+    expect(warned()).toMatchObject([
+      { playerId: 'pb', kind: 'army-warned', payload: { villageId: 'brod', name: 'brod' } },
     ]);
   });
 });

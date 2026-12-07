@@ -1,17 +1,15 @@
 import type { WorldClock } from '../domain/calendar';
 import type { FlightMode, VillageState } from '../domain/village/types';
 import type { GridCell } from '../domain/village/people/world-grid';
-import { alarmEnded, alarmVillage } from '../domain/war/alarm';
+import { alarmEnded, alarmVillage, type AlarmIntentBody } from '../domain/war/alarm';
 import { alarmChoices, heardTick, type AlarmChoices } from '../domain/war/alarm-steward';
 import type { AlarmFlight, AlarmMessenger, AlarmVillage } from '../domain/war/alarm-types';
 import { MissingData, tickContext, type TickContext } from '../domain/war/campaign-tick';
-import type {
-  CampaignMap,
-  CampaignState,
-  CampaignWorld,
-  IntentBody,
-} from '../domain/war/campaign-types';
+import type { CampaignMap, CampaignState, CampaignWorld } from '../domain/war/campaign-types';
 import { yieldingLord } from '../domain/war/campaign';
+import { journeyAlarmHost } from '../domain/war/journey-alarm';
+import { upgradeJourney } from '../domain/war/journey-upgrade';
+import type { RaidHost } from '../domain/war/raid-host';
 import { flightPace, refugeLeg } from '../domain/war/evacuation';
 import { lordHomeAt } from '../domain/war/lord-home';
 import { prisonerKey } from '../domain/war/raid-apply';
@@ -26,7 +24,7 @@ import {
   type RefugeOptions,
 } from '../domain/war/refuge-choice';
 import { WAR } from '../domain/war/rules-war';
-import { hoursPerTick } from '../domain/war/ticks';
+import { hoursPerTick, INTENT_LEAD_TICKS, tickOfMs } from '../domain/war/ticks';
 import {
   queueCampaignIntent,
   type AlarmOwnerPort,
@@ -34,6 +32,7 @@ import {
   type CampaignRepository,
 } from './campaigns';
 import { refugeReturnState } from './refuge-return';
+import type { JourneyRepository } from './journeys';
 import { ACTION_RIGHTS, requireRight, villageAccess, type RightsDeps } from './rights';
 import type { VillageRecord } from './villages';
 
@@ -175,6 +174,11 @@ export interface AlarmView {
 
 export interface AlarmViewDeps extends RightsDeps {
   campaigns: Pick<CampaignRepository, 'activeAlarming' | 'checkpoint'>;
+  /**
+   * Výpravy, které ves varovaly (plán 2026-12-06-groups – Úloha B5, Rozhodnutí plánu 14 – varování
+   * žije ve výpravě útočníka jako v tažení); chybí – jen tažení.
+   */
+  journeys?: Pick<JourneyRepository, 'activeAlarming' | 'checkpoint'>;
   /** Mapy políček (krajina, vsi na mapě) – jako tažení. */
   cells: CampaignCells;
   /** Hodiny světa – takty herního dne v odhadech. */
@@ -190,6 +194,7 @@ export interface AlarmViewDeps extends RightsDeps {
 
 export interface CommandAlarmDeps extends AlarmViewDeps {
   campaigns: Pick<CampaignRepository, 'activeAlarming' | 'checkpoint' | 'addIntent'>;
+  journeys?: Pick<JourneyRepository, 'activeAlarming' | 'checkpoint' | 'addIntent'>;
 }
 
 /** Příkaz obránce varované vsi. */
@@ -209,10 +214,16 @@ export type CommandAlarmResult = { ok: true; campaignId: string } | { ok: false;
 const MAX_LOADS = 8;
 const NO_OPTION: AlarmViewOption = { blocked: 'unwarned' };
 
-/** Varování vsi v tažení, ze kterého ves ví. */
+/** Varování vsi v tažení (nebo ve výpravě – `journey`), ze kterého ves ví. */
 interface FoundAlarm {
+  /** Id tažení, nebo výpravy (`journey`). */
   campaignId: string;
-  s: CampaignState;
+  /** Varování žije ve výpravě útočníka (Úloha B5) – záměr jde do výpravy, vojvodu vzdát nejde. */
+  journey: boolean;
+  /** Hostitel varování – tažení, nebo výprava (`journeyAlarmHost`). */
+  s: RaidHost;
+  /** Stav tažení (vzdání vojvody); varování ve výpravě – null. */
+  campaign: CampaignState | null;
   av: AlarmVillage;
   /** Stavy všech tažení, ve kterých ves je (`activeAlarming`) – čtou se jednou (`yieldedBefore`). */
   all: readonly CampaignState[];
@@ -224,22 +235,32 @@ interface FoundAlarm {
  * skončilo vzdáním vojvody (`alarmEnded` – Ruling 7), se přeskočí – jiné tažení ves ohrožovat může.
  */
 async function latestAlarm(
-  deps: Pick<AlarmViewDeps, 'campaigns'>,
+  deps: Pick<AlarmViewDeps, 'campaigns' | 'journeys'>,
   villageId: string,
   playerId: string,
 ): Promise<FoundAlarm | null> {
   const all: CampaignState[] = [];
-  let best: Omit<FoundAlarm, 'all'> | null = null;
+  const pick: { best: Omit<FoundAlarm, 'all'> | null } = { best: null };
+  const consider = (campaignId: string, s: RaidHost, campaign: CampaignState | null): void => {
+    const av = alarmVillage(s, villageId);
+    if (!av || av.warnTick > s.tick || av.owner.playerId !== playerId) return;
+    if (alarmEnded(s, villageId)) return;
+    if (!pick.best || av.warnTick >= pick.best.av.warnTick) {
+      pick.best = { campaignId, journey: campaign === null, s, campaign, av };
+    }
+  };
   for (const campaignId of await deps.campaigns.activeAlarming(villageId)) {
     const s = (await deps.campaigns.checkpoint(campaignId))?.state;
     if (!s) continue;
     all.push(s);
-    const av = alarmVillage(s, villageId);
-    if (!av || av.warnTick > s.tick || av.owner.playerId !== playerId) continue;
-    if (alarmEnded(s, villageId)) continue;
-    if (!best || av.warnTick >= best.av.warnTick) best = { campaignId, s, av };
+    consider(campaignId, s, s);
   }
-  return best ? { ...best, all } : null;
+  // výpravy, které ves varovaly (Úloha B5) – shoda taktu varování: novější (výprava) vyhraje
+  for (const journeyId of (await deps.journeys?.activeAlarming(villageId)) ?? []) {
+    const point = await deps.journeys?.checkpoint(journeyId);
+    if (point) consider(journeyId, journeyAlarmHost(upgradeJourney(point.state)), null);
+  }
+  return pick.best ? { ...pick.best, all } : null;
 }
 
 /**
@@ -332,7 +353,7 @@ function viewOption(
 }
 
 /** Bojuje se u vsi (útěk už rozhoduje postoj vsi – `planDefense`)? */
-const battleAt = (s: CampaignState, villageId: string): boolean =>
+const battleAt = (s: RaidHost, villageId: string): boolean =>
   s.battle !== undefined && s.target.villageId === villageId;
 
 /** Vrátit se – stav návratu vsi a dny do příchodu. */
@@ -370,7 +391,7 @@ function quietView(villageId: string, ret: AlarmReturn | null): AlarmView {
 }
 
 /** Doběhl k vsi posel jiné vsi (je hradištěm) a smí ještě poslat posly do domény? */
-function domainOpen(s: CampaignState, av: AlarmVillage): boolean {
+function domainOpen(s: RaidHost, av: AlarmVillage): boolean {
   return (
     heardTick(s, av.villageId) !== null && (av.domain?.length ?? 0) < WAR.alarm.hillfortMessengers
   );
@@ -509,9 +530,10 @@ async function yieldState(
   world: AlarmWorld,
   found: FoundAlarm,
 ): Promise<{ blocked: AlarmViewBlock | null } | null> {
-  const { s, av } = found;
+  const { campaign: s, av } = found;
   const lordId = av.owner.lordId;
-  if (lordId === undefined || av.villageId !== s.target.villageId) return null;
+  // vzdání vojvody jen před tažením – před skupinou výpravy ne (návrh Clauda, Úloha B5)
+  if (s === null || lordId === undefined || av.villageId !== s.target.villageId) return null;
   const record = await world.record(av.villageId);
   if (!record?.state.people.some((p) => p.id === lordId)) return null;
   if (yieldedBefore(found.all, av.villageId, lordId)) return { blocked: 'lordAway' };
@@ -559,7 +581,7 @@ async function commandBlock(
 }
 
 /** Záměr tažení z příkazu. */
-function intentOf(villageId: string, command: AlarmCommand): IntentBody {
+function intentOf(villageId: string, command: AlarmCommand): AlarmIntentBody {
   switch (command.kind) {
     case 'messenger':
       return {
@@ -605,12 +627,20 @@ export async function commandAlarm(
   if (!alarm) return { ok: false, reason: ALARM_BLOCKED.unwarned };
   const blocked = await commandBlock(deps, alarm, input.command);
   if (blocked !== null) return { ok: false, reason: ALARM_BLOCKED[blocked] };
-  const queued = await queueCampaignIntent(deps, {
-    campaignId: alarm.campaignId,
-    playerId: input.playerId,
-    body: intentOf(found.village.id, input.command),
-    nowMs: input.nowMs,
-  });
+  const body = intentOf(found.village.id, input.command);
+  const queued =
+    alarm.journey && body.kind !== 'lord-surrender'
+      ? await deps.journeys?.addIntent(alarm.campaignId, {
+          tick: tickOfMs(input.nowMs, deps.world) + INTENT_LEAD_TICKS,
+          byPlayer: input.playerId,
+          body: { kind: 'alarm', alarm: body },
+        })
+      : await queueCampaignIntent(deps, {
+          campaignId: alarm.campaignId,
+          playerId: input.playerId,
+          body,
+          nowMs: input.nowMs,
+        });
   return queued
     ? { ok: true, campaignId: alarm.campaignId }
     : { ok: false, reason: ALARM_BLOCKED.over };

@@ -88,6 +88,21 @@ export class InMemoryJourneys implements JourneyRepository {
     );
   }
 
+  activeAlarming(villageId: string): Promise<string[]> {
+    return Promise.resolve(
+      [...this.rows]
+        .filter(([, r]) => {
+          if (r.status !== 'active') return false;
+          const alarm = (JSON.parse(r.state) as JourneyState).alarm;
+          return (
+            (alarm?.villages.some((v) => v.villageId === villageId) ?? false) ||
+            (alarm?.flights.some((f) => f.hostVillageId === villageId) ?? false)
+          );
+        })
+        .map(([id]) => id),
+    );
+  }
+
   checkpoint(journeyId: string): Promise<JourneyCheckpoint | null> {
     const row = this.rows.get(journeyId);
     if (!row) return Promise.resolve(null);

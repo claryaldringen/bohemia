@@ -98,15 +98,18 @@ describe('směrování změn na spojení (Rozhodnutí 4)', () => {
     );
     const change: DbChange = { k: 'j', id: 'j-1', t: 5, p: 'owner', c: [[1, 2]], big: false };
     const { signals, computes } = routeChange(change, list);
+    // cizí skupina na mapě vsi – scéna obránce (Úloha B5 plánu 2026-12-06-groups), bez signálu
     expect(signals).toEqual([]);
     expect(computes).toEqual<ComputeTask[]>([
       { what: 'journeys', playerId: 'owner' },
       { what: 'visitors', playerId: 'host', villageId: V_OWN },
+      { what: 'war-home', playerId: 'host', settlementId: `s-${V_OWN}` },
     ]);
     // vlastník není připojený – jeho výpravy nikdo nepočítá
     const absent = routeChange({ ...change, p: 'nobody' }, list).computes;
     expect(absent).toEqual<ComputeTask[]>([
       { what: 'visitors', playerId: 'host', villageId: V_OWN },
+      { what: 'war-home', playerId: 'host', settlementId: `s-${V_OWN}` },
     ]);
   });
 
@@ -156,6 +159,7 @@ describe('směrování změn na spojení (Rozhodnutí 4)', () => {
     expect(journey.computes).toEqual<ComputeTask[]>([
       { what: 'journeys', playerId: 'c' },
       { what: 'visitors', playerId: 'a', villageId: V_OWN },
+      { what: 'war-home', playerId: 'a', settlementId: `s-${V_OWN}` },
     ]);
   });
 
@@ -173,6 +177,7 @@ describe('směrování změn na spojení (Rozhodnutí 4)', () => {
     expect(computes).toEqual<ComputeTask[]>([
       { what: 'journeys', playerId: 'owner' },
       { what: 'visitors', playerId: 'host', villageId: V_OWN },
+      { what: 'war-home', playerId: 'host', settlementId: `s-${V_OWN}` },
     ]);
   });
 

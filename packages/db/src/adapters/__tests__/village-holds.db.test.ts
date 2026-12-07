@@ -223,6 +223,34 @@ describe('VillageHolds a přednostní vsi', () => {
     expect(await villagesNearCampaigns(db)).toEqual([ids.far]);
   });
 
+  it('varování výpravy drží varovanou ves a hradiště skupiny uprchlíků (Úloha B5)', async () => {
+    const journeys = createJourneyRepository(db);
+    const all = [ids.near, ids.adjacent, ids.far];
+    const seen = { cell: { x: 8, y: 0 }, pos: { x: 0, z: 0 } };
+    const away = journeyState({
+      groups: [{ ...journeyState().groups[0]!, cell: { x: 20, y: 0 } }],
+      alarm: {
+        villages: [
+          {
+            villageId: ids.far,
+            owner: { playerId: null, npc: true, houseId: null },
+            seenTick: 0,
+            seenAt: seen,
+            warnTick: 0,
+            by: 'villager',
+          },
+        ],
+        messengers: [],
+        flights: [],
+        nextRef: 0,
+      },
+    });
+    await journeys.create(away, NOW);
+    expect(await holds.limitOf(all)).toEqual(new Map([[ids.far, DAY - 2]]));
+    expect(await journeys.activeAlarming(ids.far)).toEqual([away.id]);
+    expect(await journeys.activeAlarming(ids.near)).toEqual([]);
+  });
+
   it('bez tažení nic nedrží; tažení drží ves na mapě i políčko od ní do throughDay', async () => {
     const all = [ids.near, ids.adjacent, ids.far, 'ne-uuid'];
     expect(await holds.limitOf(all)).toEqual(new Map());
