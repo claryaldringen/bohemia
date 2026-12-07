@@ -1649,7 +1649,9 @@ seats)` → `SceneWarView.setFight` → `ArmyRenderer.setFightSeats` (jen když 
   bojovník jen sám (`VillageTarget.person.alone`, `nextSelection` bez `partyOf`), Shift / Ctrl přidá;
   Shift / Ctrl / Cmd + levé tažení (`LandscapeScene.boxSelects` – jen s vlastními bojovníky ve scéně;
   kamera pak neposouvá – `leftDragPans(event)`) kreslí rámeček `fight-select-box` (DOM, `ScenePointer`)
-  a přidá vlastní bojovníky v něm (`fightersIn` – lidé vsi prvního z nich; `people` v `nextSelection`).
+  a přidá vlastní bojovníky v něm (`fightersIn` – lidé vsi prvního z nich; `people` v `nextSelection`,
+  na cizí mapě i `foreignJourneySelection`). Obránci jednoho hloučku stojí při otevření boje na jednom
+  místě (`partyDefenders` – místo hloučku), klik vybere jednoho z nich.
   Pravé tlačítko a klik v režimu Útok: `journeyHit` vrátí bojovníka (`JourneyHit` s osobou, `atWar` –
   cizí na druhé straně než lidé hráče) → `attackTarget` → Útok jako na hlouček. Tytéž kroky útočník
   i obránce – žádná zvláštní obranná větev. Testy `fight-pick.test.ts`, `village-selection.test.ts`,

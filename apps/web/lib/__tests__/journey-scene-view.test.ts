@@ -338,4 +338,12 @@ describe('foreignJourneySelection – výběr klikem na cizí mapě', () => {
     expect(foreignJourneySelection(LORD, { kind: 'wildlife', species: 'deer' }, false)).toBeNull();
     expect(foreignJourneySelection(LORD, { kind: 'dwelling', id: 3 }, true)).toEqual(LORD);
   });
+
+  it('obdélník přes vlastní bojovníky v boji je přidá k vybraným (Shift / Ctrl + tažení, Úloha B6)', () => {
+    const box = { kind: 'people', ids: [9, 11] } as const;
+    expect(foreignJourneySelection(null, box, true)).toEqual(box);
+    expect(foreignJourneySelection(LORD, box, true)).toEqual({ kind: 'people', ids: [7, 9, 11] });
+    const away = { kind: 'people', ids: [3], villageId: 'v2' } as const;
+    expect(foreignJourneySelection(LORD, away, true)).toEqual(away);
+  });
 });

@@ -50,7 +50,8 @@ export function watchedJourneyCell(following: boolean, view: JourneyView | null)
 /**
  * Výběr klikem ve scéně cizí mapy výjezdu (lord-control.md – Co hráč vidí: klik na vojvodu ve
  * scéně): jako ve vsi (`nextSelection`) – klik na muže vlastní výpravy ho vybere (celou skupinu, s Shiftem
- * přidá; pravé tlačítko dává rozkazy), klik do prázdna výběr zruší, s Ctrl / Shift nechá. Stavby
+ * přidá; pravé tlačítko dává rozkazy), obdélník přes vlastní bojovníky v boji je přidá (Úloha B6),
+ * klik do prázdna výběr zruší, s Ctrl / Shift nechá. Stavby
  * cizí vsi a zvěř se z vlastní vsi nevybírají – jejich id patří cizí vsi, ne té, jejíž výběr se drží
  * – proto jsou klik do prázdna.
  */
@@ -63,7 +64,8 @@ export function foreignJourneySelection(
 ): VillageTarget | null {
   return nextSelection(
     current,
-    clicked?.kind === 'person' ? clicked : null,
+    // člověk, nebo obdélník přes vlastní bojovníky v boji (Úloha B6)
+    clicked?.kind === 'person' || clicked?.kind === 'people' ? clicked : null,
     additive,
     double,
     partyOf,
