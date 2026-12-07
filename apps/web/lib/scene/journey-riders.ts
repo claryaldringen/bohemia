@@ -28,6 +28,7 @@ import {
   type ArmyFigure,
 } from './army';
 import { CHILD_FIGURE_SCALE } from './refugee-march';
+import { DRIVEN_HERD_M, drivenHerd } from './villager-plan';
 import { FIGURE_HEIGHT_M, type Project } from './villager-pick';
 import type { SceneVillage } from '../village-view';
 
@@ -104,6 +105,11 @@ export interface SceneJourney extends Pick<
    * obilí na voze v kg) – scéna je kreslí za hloučkem (journey-carts.ts). Bez vozu chybí.
    */
   carts?: SceneJourneyCart[];
+  /**
+   * Stádo výpravy za hloučkem (plán 2026-12-06-groups – Úloha B4c; `ExpeditionView.herd`): kusy
+   * dobytka a odvedení se zajatci – scéna je kreslí za ním (`journeyHerdFigures`). Bez stáda chybí.
+   */
+  herd?: { livestock: number; led: number };
 }
 
 /** Vůz s jídlem hloučku ve scéně (`SceneJourney.carts`). */
@@ -500,6 +506,68 @@ export function journeyFigures(
       side: p.mounted ? 'attack' : 'folk',
       look: p.mounted ? ARMY_LOOKS.line : ARMY_LOOKS.folk,
       ...(p.look === 'child' ? { scale: CHILD_FIGURE_SCALE } : {}),
+    });
+  }
+  return { figures, animals };
+}
+
+/** Nejvýš tolik kusů dobytka a tolik odvedených kreslí scéna za hloučkem (jako stádo tažení). */
+const HERD_SHOWN_MAX = 24;
+
+/**
+ * Stádo výpravy za hloučkem (plán 2026-12-06-groups – Úloha B4c; `SceneJourney.herd`): odvedení
+ * a zajatci jdou těsně za hloučkem (střídavě žena a muž – návrh Clauda, pohled nese jen počet),
+ * dobytek za nimi jako stádo tažení (`drivenHerd`, krávy); směr a krok podle prvního muže hloučku,
+ * stojí s ním. Hlouček bez mužů ve scéně – nic.
+ */
+export function journeyHerdFigures(
+  poses: readonly RiderPose[],
+  list: readonly SceneJourney[],
+): { figures: ArmyFigure[]; animals: ArmyAnimal[] } {
+  const figures: ArmyFigure[] = [];
+  const animals: ArmyAnimal[] = [];
+  for (const j of list) {
+    if (!j.herd) continue;
+    const mine = poses.filter((p) => p.journeyId === j.journeyId);
+    const head = mine[0];
+    if (!head) continue;
+    const lead = {
+      x: mine.reduce((sum, p) => sum + p.x, 0) / mine.length,
+      z: mine.reduce((sum, p) => sum + p.z, 0) / mine.length,
+    };
+    const heading = { x: head.hx, z: head.hz };
+    const speed = mine.reduce((top, p) => Math.max(top, p.speed), 0);
+    const moving = speed > STAND_M_S;
+    const led = Math.min(j.herd.led, HERD_SHOWN_MAX);
+    drivenHerd(lead, heading, led).forEach((p, i) => {
+      figures.push({
+        key: `jo${j.journeyId}:${i}`,
+        kind: i % 2 === 0 ? 'woman' : 'man',
+        x: p.x,
+        z: p.z,
+        hx: heading.x,
+        hz: heading.z,
+        clip: moving ? 'walk' : 'idle',
+        pace: moving ? Math.min(2, Math.max(0.5, speed / WALK_M_S)) : 1,
+        lift: 0,
+        lying: false,
+        side: 'folk',
+        look: ARMY_LOOKS.folk,
+      });
+    });
+    // dobytek za odvedenými – o jejich řady dál
+    const back = Math.ceil(led / 3) * DRIVEN_HERD_M.spacing;
+    const cattle = { x: lead.x - heading.x * back, z: lead.z - heading.z * back };
+    drivenHerd(cattle, heading, Math.min(j.herd.livestock, HERD_SHOWN_MAX)).forEach((p, i) => {
+      animals.push({
+        key: `jc${j.journeyId}:${i}`,
+        species: 'cow',
+        x: p.x,
+        z: p.z,
+        hx: heading.x,
+        hz: heading.z,
+        speed: moving ? speed : 0,
+      });
     });
   }
   return { figures, animals };

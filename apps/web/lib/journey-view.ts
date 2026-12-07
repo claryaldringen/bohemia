@@ -347,12 +347,19 @@ export function sceneJourneysOf(input: {
   const fights = own.flatMap((v) =>
     v.fights.filter((f) => sameCell(f.cell, cell)).map((f) => ({ view: v, fight: f })),
   );
+  // skupiny nájezdů vlastních výprav na ves na této mapě (Úloha B4c) – kreslí je boj nájezdu
+  const raiding = own.flatMap((v) =>
+    (v.raids ?? []).filter((r) => sameCell(r.cell, cell)).map((r) => ({ view: v, raid: r })),
+  );
   const fighting = (journeyId: string, partyId: number): boolean =>
     fights.some(
       ({ view, fight }) =>
         (view.journeyId === journeyId && fight.parties.includes(partyId)) ||
         (fight.target.journeyId === journeyId && fight.target.partyId === partyId) ||
         fight.guests.some((g) => g.journeyId === journeyId && g.partyId === partyId),
+    ) ||
+    raiding.some(
+      ({ view, raid }) => view.journeyId === journeyId && raid.parties.includes(partyId),
     );
   for (const view of own) {
     for (const party of view.parties) {
@@ -400,6 +407,10 @@ export function sceneJourneysOf(input: {
             : {}),
           ...(g.patrol ? { patrol: structuredClone(g.patrol) } : {}),
           ...groupCarts(party, g.id),
+          // stádo a odvedení výpravy za hloučkem prvního nosiče (Úloha B4c)
+          ...(view.herd?.group === g.id
+            ? { herd: { livestock: view.herd.livestock, led: view.herd.led } }
+            : {}),
         });
       }
     }
@@ -446,8 +457,8 @@ export function sceneJourneysOf(input: {
 
 /**
  * Boj skupin na mapě `cell` pro scénu (plán 2026-12-06-groups – Úloha A4): běžící boj vlastní
- * útočící skupiny na této mapě, jinak boj cizí skupiny, která útočí na lidi hráče
- * (`ExpeditionVisitor.fight`); žádný – null. Scéna ho kreslí jen bez tažení na mapě (tažení má
+ * útočící skupiny či nájezdu vlastní výpravy na ves (Úloha B4c) na této mapě, jinak boj cizí
+ * skupiny, která útočí na lidi hráče (`ExpeditionVisitor.fight`); žádný – null. Scéna ho kreslí jen bez tažení na mapě (tažení má
  * přednost – `SceneWar` je jeden).
  */
 export function sceneFightOf(input: {
@@ -460,6 +471,9 @@ export function sceneFightOf(input: {
   for (const view of input.own) {
     const fight = view.fights.find((f) => sameCell(f.cell, cell));
     if (fight) return fight.battle;
+    // nájezd skupiny na ves (Úloha B4c) – boj u vsi s hradbami jako boj tažení
+    const raid = view.raids?.find((r) => sameCell(r.cell, cell));
+    if (raid) return raid.battle;
   }
   return input.visitors.find((v) => v.fight)?.fight ?? null;
 }

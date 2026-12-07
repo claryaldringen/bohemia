@@ -725,6 +725,11 @@ capacityKg)` dostane nosnost skupiny (lidé a vozy – `capacityOf`), tažení j
   číslem chybí), vstoupí u svého hloučku (šik `battleAttackers` jako na začátku, skupina boje
   `battleGroups` jen pro nový hlouček – `openBattle` jen pro nové a připojit). Rozhodnutý boj nic;
   tažení ho nevolá (beze změny).
+- **Ve scéně** (Úloha B4c; journey.md – Útok skupiny na ves: Nájezd ve scéně) – boj nájezdu kreslí
+  vojsko jako boj tažení: `warSceneBattleOf(battle, day, side, forts)` dostane opevnění napadené vsi
+  (`battleForts` z mapy a `fortifications` vsi – hradby `battleWallsOf`, brány, průlomy a žebříky
+  z boje); pohled `ExpeditionView.raids` → `sceneFightOf` → `fightWarOf` → `SceneWarView.setFight`.
+  Boj skupin (Úloha A4) volá `warSceneBattleOf` bez opevnění (`forts` výchozí []).
 
 ## Přechod hradby v boji (hradby Ú9)
 

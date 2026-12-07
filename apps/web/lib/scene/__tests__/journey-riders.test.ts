@@ -7,6 +7,7 @@ import {
   headingOf,
   journeyFigures,
   journeyFormation,
+  journeyHerdFigures,
   journeyHorseIds,
   pickRider,
   ridersAt,
@@ -401,5 +402,26 @@ describe('selectedRider – výběr jede s jezdcem', () => {
     expect(selectedRider(poses, 99)).toBeNull();
     const visitor = journeyFormation(journey({ own: false }), { x: 0, z: 1 });
     expect(selectedRider(visitor, 1)).toBeNull();
+  });
+});
+
+describe('journeyHerdFigures – stádo a odvedení za hloučkem (plán 2026-12-06-groups – Úloha B4c)', () => {
+  it('odvedení za hloučkem, dobytek za nimi; jdou s hloučkem, bez stáda nic', () => {
+    const j = journey({ herd: { livestock: 4, led: 2 } });
+    const poses = journeyFormation(j, { x: 0, z: 1 }).map((p) => ({ ...p, speed: 1.2 }));
+    const out = journeyHerdFigures(poses, [j]);
+    expect(out.figures.map((f) => f.kind)).toEqual(['woman', 'man']);
+    expect(out.figures.every((f) => f.clip === 'walk' && f.side === 'folk')).toBe(true);
+    expect(out.animals).toHaveLength(4);
+    expect(out.animals.every((a) => a.species === 'cow' && a.speed === 1.2)).toBe(true);
+    // hlouček jde na sever (+z): odvedení za ním, dobytek ještě dál
+    const front = Math.min(...poses.map((p) => p.z));
+    const ledZ = Math.max(...out.figures.map((f) => f.z));
+    expect(ledZ).toBeLessThan(front);
+    expect(Math.max(...out.animals.map((a) => a.z))).toBeLessThan(ledZ);
+    const still = journeyHerdFigures(journeyFormation(j, { x: 0, z: 1 }), [j]);
+    expect(still.figures.every((f) => f.clip === 'idle')).toBe(true);
+    expect(still.animals.every((a) => a.speed === 0)).toBe(true);
+    expect(journeyHerdFigures(poses, [journey()])).toEqual({ figures: [], animals: [] });
   });
 });

@@ -92,6 +92,8 @@ export function expeditionViewsForPlayer(playerId: string): Promise<ExpeditionVi
       world: currentWorld(),
       knowledge: deps.knowledge,
       patrols: deps.patrols,
+      villages: deps.villages,
+      cells: campaignCells(),
     },
     { playerId },
   );

@@ -447,4 +447,39 @@ describe('boj skupin ve scéně (plán 2026-12-06-groups – Úloha A4)', () => 
     ).toBe(theirs);
     expect(sceneFightOf({ own: [view()], visitors: [visitor()], cell: HOME })).toBeNull();
   });
+
+  // nájezd skupiny na ves (plán 2026-12-06-groups – Úloha B4c)
+  const raid = { id: 9, cell: HOME, villageId: 'vb', parties: [0], battle: BATTLE };
+
+  it('nájezd – boj nájezdu na této mapě je boj scény, skupiny nájezdu kreslí boj, ne hloučky', () => {
+    expect(sceneFightOf({ own: [view({ raids: [raid] })], visitors: [], cell: HOME })).toBe(BATTLE);
+    expect(
+      sceneFightOf({ own: [view({ raids: [raid] })], visitors: [], cell: { x: 9, y: 9 } }),
+    ).toBeNull();
+    const drawn = sceneJourneysOf({
+      own: [view({ raids: [raid] })],
+      visitors: [visitor({ journeyId: 'j1', partyId: 0, own: true }), visitor({ journeyId: 'j4' })],
+      cell: HOME,
+      villageId: 'v1',
+    });
+    expect(drawn.map((j) => j.journeyId.split(':')[0])).toEqual(['j4']);
+  });
+
+  it('stádo a odvedení jdou za hloučkem `herd.group`; jiný hlouček ani cizí skupina je nemají', () => {
+    const [own, enemy] = sceneJourneysOf({
+      own: [view({ herd: { group: 0, livestock: 7, led: 2 } })],
+      visitors: [visitor()],
+      cell: HOME,
+      villageId: 'v1',
+    });
+    expect(own?.herd).toEqual({ livestock: 7, led: 2 });
+    expect(enemy?.herd).toBeUndefined();
+    const [other] = sceneJourneysOf({
+      own: [view({ herd: { group: 5, livestock: 7, led: 2 } })],
+      visitors: [],
+      cell: HOME,
+      villageId: 'v1',
+    });
+    expect(other?.herd).toBeUndefined();
+  });
 });

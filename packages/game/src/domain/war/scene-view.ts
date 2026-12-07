@@ -448,15 +448,17 @@ function flightView(state: CampaignState, input: WarSceneInput): WarSceneFlight 
  * a sedí do konce dne, stojící odešli (pochod nebo ves).
  */
 /**
- * Boj skupin pro scénu (plán 2026-12-06-groups – Úloha A4; `JourneyFight`): běžící boj bez
- * opevnění tak, jak ho vidí strana `side` – lidé obou stran celí (boj se otevírá jen v dohledu
- * útočníka a obránci stojí u něj), zdraví a domov jen u vlastní strany. Rozhodnutý boj výprava
- * hned zahodí – nic (null), stejně boj bez bojovníků.
+ * Boj skupin pro scénu (plán 2026-12-06-groups – Úloha A4; `JourneyFight`): běžící boj tak, jak ho
+ * vidí strana `side` – lidé obou stran celí (boj se otevírá jen v dohledu útočníka a obránci stojí
+ * u něj), zdraví a domov jen u vlastní strany. Boj skupin je bez opevnění; nájezd skupiny na ves
+ * (Úloha B4c – `JourneyRaid`) dá opevnění vsi `forts` – hradby jako u boje tažení. Rozhodnutý boj
+ * výprava hned zahodí – nic (null), stejně boj bez bojovníků.
  */
 export function warSceneBattleOf(
   battle: BattleState,
   day: number,
   side: BattleSide,
+  forts: readonly BattleFort[] = [],
 ): WarSceneBattle | null {
   if (battle.outcome !== 'ongoing') return null;
   const input: WarSceneInput = {
@@ -464,7 +466,7 @@ export function warSceneBattleOf(
     side,
     grid: null,
     eyes: [],
-    forts: [],
+    forts,
     seesAll: true,
   };
   return battleView(battle, day, input, false);

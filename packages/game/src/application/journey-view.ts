@@ -30,6 +30,7 @@ import { houseName } from './negotiation-chronicle';
 import { fightSeat } from './party-presence';
 import type { PatrolPoint, PatrolRepository } from './patrols';
 import { findPlayerVillage, type PlayerVillagesDeps } from './player-villages';
+import type { VillageRepository } from './villages';
 import { warOpponent, type WarRepository } from './wars';
 
 // Rozkazy a pohled na výjezd vojvody (lord-control.md – Rozkazy, Na místě a návrat, Soused; plán
@@ -78,6 +79,13 @@ export interface JourneyReadDeps {
    * něj pohled hlídky nenese. Čte se jen u výpravy, která hlídá.
    */
   patrols?: Pick<PatrolRepository, 'ofVillage'>;
+  /**
+   * Napadená ves a mapa nájezdu (plán 2026-12-06-groups – Úloha B4c): opevnění cílové vsi pro boj
+   * nájezdu ve scéně (`ExpeditionView.raids` – hradby jako u boje tažení). Čte se jen za běžícího
+   * boje nájezdu; bez nich je boj nájezdu ve scéně bez hradeb.
+   */
+  villages?: Pick<VillageRepository, 'find'>;
+  cells?: Pick<CampaignCells, 'mapOf'>;
 }
 
 /**

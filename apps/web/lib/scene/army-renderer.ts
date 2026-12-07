@@ -87,6 +87,7 @@ import {
 import {
   JourneyGlide,
   journeyFigures,
+  journeyHerdFigures,
   pickRider,
   selectedRider,
   type RiderPose,
@@ -804,6 +805,10 @@ export class ArmyRenderer {
       const out = journeyFigures(journey.poses, journey.led);
       figures.push(...out.figures);
       animals.push(...out.animals);
+      // stádo a odvedení nájezdu za hloučkem (Úloha B4c)
+      const herd = journeyHerdFigures(journey.poses, this.journeyList);
+      figures.push(...herd.figures);
+      animals.push(...herd.animals);
       moving ||= glide.moving || journey.moving;
     }
     // karavany kupců a cesty mezi vsemi po ose (travellers.ts); po posledním ještě jeden snímek

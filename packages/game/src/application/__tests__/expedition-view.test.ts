@@ -11,11 +11,14 @@ import {
   type JourneyState,
   type NewHunter,
 } from '../../domain/war';
+import { DAY, land, palisade } from '../../domain/war/__tests__/battle-fixtures';
 import { LAUNCH, world } from '../../domain/war/__tests__/campaign-fixtures';
+import { village } from '../../domain/village/__tests__/kin-fixtures';
 import { expeditionViewsFor, huntRunning, huntRunningIn } from '../expedition-view';
 import type { Person } from '../../domain/village/types';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryKnowledge } from './in-memory-knowledge';
+import { InMemoryVillages } from './in-memory-villages';
 
 // Pohled hráče na výpravy (plán 2026-11-14 – Úloha 6): jeden pohled na výpravu domovské vsi,
 // skupiny, hloučky a lidé s koňmi a silou.
@@ -424,5 +427,94 @@ describe('nájezd a kořist skupiny v pohledu (plán 2026-12-06-groups – Úloh
       target: null,
       foodKg: 4,
     });
+  });
+});
+
+describe('nájezd ve scéně (plán 2026-12-06-groups – Úloha B4c)', () => {
+  const cell = { x: 1, y: 0 };
+
+  /** Výprava `j1` vede nájezd na ves `villageId` (boj s jedním útočníkem) a za hloučkem jde stádo. */
+  function raiding(villageId: string, ongoing = true): JourneyState {
+    const state = expedition('j1', 'lhota', [person(1), person(2)]);
+    const party = state.parties[0]!;
+    const g = state.groups[0]!;
+    const battle = openBattle({
+      attackers: [
+        {
+          member: 1,
+          group: g.id,
+          line: true,
+          mounted: false,
+          strength: 2,
+          health: 100,
+          pos: { x: 40, z: 5 },
+        },
+      ],
+      defenders: [],
+      groups: [{ id: g.id, order: 'attack-all', holdAt: null }],
+      commander: null,
+      deputy: null,
+      liveCommand: false,
+    });
+    if (!ongoing) battle.outcome = 'attackers';
+    state.raids = [
+      {
+        id: 9,
+        target: { villageId, cell, pos: { x: 5, z: 5 } },
+        houseId: 'h2',
+        parties: [party.id],
+        people: [1, 2],
+        openedTick: 3,
+        battle,
+        loot: { foodKg: 0, herd: 0 },
+        captives: [],
+        discovered: [],
+      },
+    ];
+    state.herd = {
+      group: g.id,
+      livestock: { sheep: 6, goat: 0, pig: 1, cow: 0 },
+      people: [{ id: 7 } as Person],
+    };
+    return state;
+  }
+
+  it('běžící nájezd – raids s polem, vsí, skupinami a bojem s hradbami vsi; stádo za hloučkem', async () => {
+    const journeys = new InMemoryJourneys();
+    const villages = new InMemoryVillages();
+    const fortified = village([], [], { fortifications: [palisade(true)], lastDay: DAY });
+    const record = await villages.add('s1', 'Kněžice', fortified);
+    const state = raiding(record.id);
+    await journeys.create(state);
+    const cells = {
+      mapOf: () => Promise.resolve({ landscape: land(), obstacles: null, villageIds: [] }),
+    };
+    const [view] = await expeditionViewsFor(
+      { ...deps(journeys), villages, cells },
+      { playerId: 'pa' },
+    );
+    expect(view!.raids).toHaveLength(1);
+    const raid = view!.raids![0]!;
+    expect(raid).toMatchObject({ id: 9, cell, villageId: record.id, parties: [0] });
+    expect(raid.battle.fighters).toHaveLength(1);
+    expect(raid.battle.fighters[0]).toMatchObject({ side: 'attack', health: 100 });
+    // hradby vsi jako u boje tažení (`battleWallsOf`)
+    expect(raid.battle.walls.length).toBeGreaterThan(0);
+    // stádo a odvedení za hloučkem prvního nosiče
+    expect(view!.herd).toEqual({ group: state.groups[0]!.id, livestock: 7, led: 1 });
+  });
+
+  it('bez úložiště vsí boj bez hradeb; rozhodnutý boj – raids prázdné; bez stáda herd chybí', async () => {
+    const journeys = new InMemoryJourneys();
+    await journeys.create(raiding('knezice'));
+    const [plain] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    expect(plain!.raids![0]!.battle.walls).toEqual([]);
+    const done = new InMemoryJourneys();
+    const over = raiding('knezice', false);
+    delete over.herd;
+    await done.create(over);
+    const [after] = await expeditionViewsFor(deps(done), { playerId: 'pa' });
+    expect(after!.raids).toEqual([]);
+    expect(after!.herd).toBeUndefined();
   });
 });

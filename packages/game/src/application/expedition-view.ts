@@ -3,6 +3,7 @@ import { sameCell } from '../domain/village/people/world-grid';
 import { ageGroupOf } from '../domain/village/people/people';
 import type { QuarryKind } from '../domain/village/types';
 import {
+  battleForts,
   commandOf,
   groupSetOut,
   mergeKnowledge,
@@ -23,6 +24,7 @@ import {
   type JourneyMember,
   type JourneyCart,
   type JourneyParty,
+  type JourneyRaid,
   type JourneyState,
   type MemberHorse,
   type PatrolSettings,
@@ -31,6 +33,7 @@ import {
   type SeenCell,
   type SurrenderOrder,
   type WarSceneBattle,
+  type BattleFort,
 } from '../domain/war';
 import { cellKey } from '../domain/war/campaign-tick';
 import { foodDaysLeft } from '../domain/war/journey-food';
@@ -155,6 +158,36 @@ export interface ExpeditionView {
   hunt: HuntView | null;
   /** Běžící boje útočících skupin výpravy (plán 2026-12-06-groups – Úloha A4); žádný – []. */
   fights: FightView[];
+  /**
+   * Běžící boje nájezdů skupin výpravy na vsi (plán 2026-12-06-groups – Úloha B4c); chybí nebo [] –
+   * žádný.
+   */
+  raids?: RaidView[];
+  /**
+   * Stádo výpravy (`JourneyState.herd` – Úloha B4c): hlouček, za kterým jde, kusy dobytka a odvedení
+   * se zajatci. Chybí – výprava nic nežene ani nevede.
+   */
+  herd?: HerdView;
+}
+
+/**
+ * Nájezd skupin výpravy na ves, jak ho vidí jejich hráč (plán 2026-12-06-groups – Úloha B4c): mapa,
+ * napadená ves, skupiny nájezdu (ve scéně je kreslí boj, ne hloučky) a boj pro scénu
+ * (`warSceneBattleOf` s opevněním vsi – strana útočníka, hradby jako u boje tažení).
+ */
+export interface RaidView {
+  id: number;
+  cell: GridCell;
+  villageId: string;
+  parties: number[];
+  battle: WarSceneBattle;
+}
+
+/** Stádo za hloučkem `group` (`ExpeditionView.herd`): kusy dobytka a odvedení se zajatci. */
+export interface HerdView {
+  group: number;
+  livestock: number;
+  led: number;
 }
 
 /**
@@ -273,9 +306,54 @@ export async function expeditionViewsFor(
       seen: await seenOnMaps(deps, state),
       hunt: state.hunt ? huntView(state.hunt) : null,
       fights: fightViews(state.fights ?? [], state.day),
+      raids: await raidViews(deps, state.raids ?? [], state.day),
+      ...herdView(state),
     });
   }
   return views;
+}
+
+/**
+ * Běžící boje nájezdů výpravy pro jejího hráče – strana útočníka, s opevněním napadené vsi
+ * (`villages` a `cells` – jinak bez hradeb). Nájezd bez boje a rozhodnutý boj – nic.
+ */
+async function raidViews(
+  deps: JourneyReadDeps,
+  raids: readonly JourneyRaid[],
+  day: number,
+): Promise<RaidView[]> {
+  const out: RaidView[] = [];
+  for (const raid of raids) {
+    if (!raid.battle || raid.battle.outcome !== 'ongoing') continue;
+    const battle = warSceneBattleOf(raid.battle, day, 'attack', await raidForts(deps, raid));
+    if (!battle) continue;
+    out.push({
+      id: raid.id,
+      cell: { ...raid.target.cell },
+      villageId: raid.target.villageId,
+      parties: [...raid.parties],
+      battle,
+    });
+  }
+  return out;
+}
+
+/** Opevnění napadené vsi na mapě nájezdu; bez úložišť, bez vsi a bez hradeb – []. */
+async function raidForts(deps: JourneyReadDeps, raid: JourneyRaid): Promise<BattleFort[]> {
+  if (!deps.villages || !deps.cells) return [];
+  const village = await deps.villages.find(raid.target.villageId);
+  const fortifications = village?.state.fortifications ?? [];
+  if (fortifications.length === 0) return [];
+  return battleForts((await deps.cells.mapOf(raid.target.cell)).landscape, fortifications);
+}
+
+/** Stádo výpravy pro pohled (`ExpeditionView.herd`); prázdné stádo – nic. */
+function herdView(state: JourneyState): { herd?: HerdView } {
+  const herd = state.herd;
+  if (!herd) return {};
+  const livestock = Object.values(herd.livestock).reduce((a, b) => a + b, 0);
+  const led = (herd.people?.length ?? 0) + (herd.prisoners?.length ?? 0);
+  return livestock > 0 || led > 0 ? { herd: { group: herd.group, livestock, led } } : {};
 }
 
 /** Běžící boje výpravy pro jejího hráče – strana útočníka. */

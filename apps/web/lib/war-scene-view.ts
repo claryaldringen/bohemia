@@ -82,8 +82,9 @@ export function sceneWarOf(
 }
 
 /**
- * Boj skupin pro scénu (plán 2026-12-06-groups – Úloha A4; `sceneFightOf`): jen boj bez hradeb,
- * bez pochodu a útěku vsi; mlhu cizí mapy kreslí výprava (stopa rodu). Žádný boj – null.
+ * Boj skupin pro scénu (plán 2026-12-06-groups – Úloha A4; `sceneFightOf`): jen boj (u nájezdu na
+ * ves s hradbami vsi – Úloha B4c), bez pochodu a útěku vsi; mlhu cizí mapy kreslí výprava (stopa
+ * rodu). Žádný boj – null.
  */
 export function fightWarOf(battle: WarSceneBattle | null): SceneWar | null {
   if (!battle) return null;

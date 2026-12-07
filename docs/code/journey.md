@@ -1780,14 +1780,29 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   `ExpeditionButtons` – tlačítka Pobít / Odvést / Nechat (`SURRENDER_CHOICES`, ikony zajatců,
   `expedition-surrender-<kill|lead|leave>`, `aria-pressed` = volba skupiny) a kořist ikonami s čísly
   (`expedition-loot-food` / `-livestock` / `-led`, slova jen v popisku) – v panelu skupiny ve vsi
-  i v rohu cizí mapy. Nájezd ve scéně (boj u vsi, stádo a odvedení za hloučkem) zatím ne – lidé
-  nájezdu se kreslí jako hloučky.
+  i v rohu cizí mapy. Příkaz z tlačítka nese volbu (`inputOf` v `use-expedition-orders.ts` –
+  `{ kind: 'surrender', order }`; bez `order` ho server odmítl „Neplatný požadavek.“ – oprava B4c).
+- **Nájezd ve scéně** (Úloha B4c) – pohled `ExpeditionView.raids` (`RaidView` – `id`, `cell`,
+  `villageId`, `parties`, `battle`): běžící boje nájezdů výpravy, boj pro scénu
+  `warSceneBattleOf(battle, day, 'attack', forts)` s opevněním napadené vsi (`raidForts` –
+  `JourneyReadDeps.villages` a `cells`, `battleForts` jako `defenderOf` boje tažení; bez nich boj
+  bez hradeb), rozhodnutý boj a nájezd bez boje nic. Web: `sceneFightOf` vrátí i boj nájezdu na mapě
+  (`fightWarOf` – hradby z `battle.walls`) a `sceneJourneysOf` vynechá skupiny nájezdu (kreslí je
+  boj, obránce také). Stádo: `ExpeditionView.herd` (`HerdView` – hlouček `group`, kusy `livestock`,
+  odvedení se zajatci `led`) → `SceneJourney.herd` hloučku → `journeyHerdFigures`
+  (`journey-riders.ts`, `ArmyRenderer`): odvedení těsně za hloučkem (střídavě žena a muž – návrh
+  Clauda, pohled nese jen počet), dobytek za nimi jako stádo tažení (`drivenHerd`, krávy), nejvýš 24
+  a 24; jdou a stojí s hloučkem. Dohled boje nájezdu je celý (`seesAll` jako boj skupin – návrh
+  Clauda); obránce svou napadenou ves ve scéně boje nájezdu zatím nevidí (B5 – varování).
 - **Testy** – `domain/war/__tests__/journey-raid.test.ts` (nájezd, kořist lidí a vozu, Pobít,
   Nechat, raid-day, jídlo z kořisti, návrat kořisti, vcelku = po kouscích, `raidHostOf`, druhá
   skupina naráz i za boje), `application/__tests__/expedition-view.test.ts` (`PartyView.raid`),
   `foreign-map-village.test.ts`, web `journey-orders.test.ts` (`villageAttackTarget`),
   `expedition-input.test.ts` (Útok na ves, `surrender`),
-  `ExpeditionButtons.behavior.test.tsx` (Pobít / Odvést / Nechat, kořist), e2e
+  `ExpeditionButtons.behavior.test.tsx` (Pobít / Odvést / Nechat, kořist),
+  `use-expedition-orders.behavior.test.tsx` (volba s `order`), `expedition-view.test.ts`
+  (`raids` s hradbami, `herd`), `journey-scene.test.ts` (boj nájezdu, stádo u hloučku),
+  `journey-riders.test.ts` (`journeyHerdFigures`), e2e
   `e2e/group-raid.spec.ts` (projekt `worker`: Útok a klik na dům cizí vsi, Nechat a Odvést, válka,
   kořist v panelu, Domů a návrat),
   `application/__tests__/expedition-attack.test.ts` (Útok na ves, Pobít / Odvést / Nechat),
