@@ -10,7 +10,8 @@
 
 import { length2 } from '../../landscape';
 import { type Grid, cellX, cellZ } from './network-grid';
-import { NEIGHBOURS_8, PathHeap, stepCostBetween } from './network-search';
+import { NEIGHBOURS_8, quantizedStep } from './network-search';
+import { SQRT2 } from './network-types';
 import type { WalkRoad } from './walking';
 
 /** `LastLegMap.toward` buňky sítě – poslední kus tu končí. */
@@ -68,13 +69,66 @@ const OPPOSITE = Int8Array.from(
   NEIGHBOURS_8.map(([di, dj]) => NEIGHBOURS_8.findIndex(([a, b]) => a === -di && b === -dj)),
 );
 
-/** Paměť map po mřížkách – mapa se spočítá znovu jen s jinou sítí (jen zrychlení, výsledek týž). */
-const legMaps = new WeakMap<Grid, { network: Uint8Array; map: LastLegMap }>();
+/**
+ * Paměť map (jen zrychlení, výsledek týž): mapa je funkce rozměrů mřížky, cen buněk `base`,
+ * velikosti buňky a sítě – nic jiného z mřížky nečte. Pamatují se mapy posledních `LEG_MEMO_GRIDS`
+ * mřížek podle obsahu (kopie cen), u každé nejvýš `LEG_MEMO_MAPS` map: nad touž mřížkou se střídá
+ * síť chůze, části sítě a místa (`placesDay` – táž síť jako síť chůze), a mřížka spočítaná znovu
+ * v jiný den nebo večer téhož dne se stejným obsahem mapy převezme (přepočet chůze ji počítá
+ * znovu se změnou otisku i dne). Podle obsahu, ne podle vsi – stejný obsah dá stejnou mapu, ať je
+ * mřížka čí chce.
+ */
+interface LegMemo {
+  width: number;
+  height: number;
+  cellM: number;
+  base: Float32Array;
+  maps: { network: Uint8Array; map: LastLegMap }[];
+}
+
+/** Kolik posledních mřížek si paměť map drží (večerní a ranní přepočet téže mapy). */
+const LEG_MEMO_GRIDS = 2;
+
+/** Kolik map nad jednou mřížkou si paměť drží (síť chůze, části sítě, místa). */
+const LEG_MEMO_MAPS = 8;
+
+/** Mřížky v paměti map – naposled použitá první. */
+const legMemos: LegMemo[] = [];
 
 function sameMask(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return false;
   return true;
+}
+
+function sameBase(a: Float32Array, b: Float32Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return false;
+  return true;
+}
+
+/** Mřížka v paměti map se stejným obsahem jako `grid` (posune se na začátek), nebo nová. */
+function legMemoOf(grid: Grid): LegMemo {
+  const at = legMemos.findIndex(
+    (m) =>
+      m.width === grid.width &&
+      m.height === grid.height &&
+      m.cellM === grid.cellM &&
+      sameBase(m.base, grid.base),
+  );
+  const memo =
+    at >= 0
+      ? legMemos.splice(at, 1)[0]!
+      : {
+          width: grid.width,
+          height: grid.height,
+          cellM: grid.cellM,
+          base: grid.base.slice(),
+          maps: [],
+        };
+  legMemos.unshift(memo);
+  if (legMemos.length > LEG_MEMO_GRIDS) legMemos.pop();
+  return memo;
 }
 
 /**
@@ -83,64 +137,161 @@ function sameMask(a: Uint8Array, b: Uint8Array): boolean {
  * (`stepCostBetween` z ceny buněk `grid.base`; úhlopříčně jen kolem průchodných rohů). Mřížka jako
  * hledání tras (`villageWalkGrid` – voda bez brodu, svah nad `CLIMB_SLOPE`, ploty a domy
  * neprůchodné, překážky dražší). Remíza: ze stejně drahých předchůdců vyhraje nižší index buňky.
- * Bez sítě (samé nuly) jsou všechny buňky `LEG_UNREACHABLE`. Mapa se pamatuje podle mřížky – pro
- * tutéž mřížku a síť vrátí týž objekt (nic v něm neměnit).
+ * Bez sítě (samé nuly) jsou všechny buňky `LEG_UNREACHABLE`. Mapa se pamatuje (`legMemos`) – pro
+ * tutéž mřížku a síť vrátí týž objekt, pro mřížku se stejným obsahem mapu se stejnými poli (nic
+ * v nich neměnit).
  */
 export function lastLegMap(grid: Grid, network: Uint8Array): LastLegMap {
-  const memo = legMaps.get(grid);
-  if (memo && sameMask(memo.network, network)) return memo.map;
-  const map = computeLastLegMap(grid, network);
-  legMaps.set(grid, { network: network.slice(), map });
+  const memo = legMemoOf(grid);
+  let same: LastLegMap | null = null;
+  for (const known of memo.maps) {
+    if (!sameMask(known.network, network)) continue;
+    if (known.map.grid === grid) return known.map;
+    same ??= known.map;
+  }
+  const map = same
+    ? { grid, cost: same.cost, toward: same.toward, attach: same.attach }
+    : computeLastLegMap(grid, network);
+  memo.maps.unshift({ network: network.slice(), map });
+  if (memo.maps.length > LEG_MEMO_MAPS) memo.maps.pop();
   return map;
 }
 
+/** Posun indexu buňky k sousedovi `NEIGHBOURS_8` – sloupec a řádek. */
+const DI = Int8Array.from(NEIGHBOURS_8.map((n) => n[0]));
+const DJ = Int8Array.from(NEIGHBOURS_8.map((n) => n[1]));
+
+/**
+ * Záznamy hledání po přihrádkách podle ceny (`LegBuckets`): přihrádka `b` drží záznamy s cenou
+ * v [b × šířka, (b + 1) × šířka); šířka je nejlevnější možný krok mřížky, takže krok z přihrádky
+ * vede vždy až do pozdější a záznamy jedné přihrádky jsou hotové v libovolném pořadí.
+ */
+class LegBuckets {
+  private cells = new Int32Array(1 << 16);
+  private keys = new Float64Array(1 << 16);
+  private next = new Int32Array(1 << 16);
+  private size = 0;
+  private heads = new Int32Array(1024).fill(-1);
+  /** Nejvyšší přihrádka se záznamem. */
+  last = -1;
+
+  constructor(private readonly width: number) {}
+
+  push(cell: number, key: number): void {
+    if (this.size === this.cells.length) {
+      const cap = this.size * 2;
+      const cells = new Int32Array(cap);
+      cells.set(this.cells);
+      this.cells = cells;
+      const keys = new Float64Array(cap);
+      keys.set(this.keys);
+      this.keys = keys;
+      const next = new Int32Array(cap);
+      next.set(this.next);
+      this.next = next;
+    }
+    // ceny i šířka jsou násobky kvanta – podíl na hranici přihrádky vyjde přesně
+    const b = Math.floor(key / this.width);
+    if (b >= this.heads.length) {
+      let length = this.heads.length;
+      while (length <= b) length *= 2;
+      const heads = new Int32Array(length).fill(-1);
+      heads.set(this.heads);
+      this.heads = heads;
+    }
+    this.cells[this.size] = cell;
+    this.keys[this.size] = key;
+    this.next[this.size] = this.heads[b]!;
+    this.heads[b] = this.size++;
+    if (b > this.last) this.last = b;
+  }
+
+  /** Vyjme záznam z přihrádky `b` (prázdná −1). */
+  take(b: number): number {
+    const e = this.heads[b]!;
+    if (e >= 0) this.heads[b] = this.next[e]!;
+    return e;
+  }
+
+  cell(e: number): number {
+    return this.cells[e]!;
+  }
+
+  key(e: number): number {
+    return this.keys[e]!;
+  }
+}
+
+/**
+ * `lastLegMap` bez paměti. Cena kroku přesně jako `stepCostBetween` (průměr cen buněk × délka
+ * kroku × velikost buňky, po kvantech) – rozepsaná ve smyčce. Místo haldy přihrádky podle ceny
+ * (`LegBuckets`): součty kroků jsou přesné, takže cena buňky nezávisí na pořadí hledání, předchůdce
+ * je ze stejně drahých ten s nižším indexem a napojení se vezme od předchůdce z dřívější přihrádky –
+ * výsledek je týž jako s haldou.
+ */
 function computeLastLegMap(grid: Grid, network: Uint8Array): LastLegMap {
   const w = grid.width;
   const h = grid.height;
   const all = w * h;
   const base = grid.base;
+  const cellM = grid.cellM;
   const cost = new Float64Array(all).fill(Infinity);
   const toward = new Int8Array(all).fill(LEG_UNREACHABLE);
   const attach = new Int32Array(all).fill(-1);
   const parent = new Int32Array(all).fill(-1);
-  const heap = new PathHeap();
+  // posun indexu k sousedovi a délka kroku – úhlopříčka jako `stepCostBetween` (rozdíl indexů
+  // není 1 ani šířka mřížky)
+  const offset = new Int32Array(8);
+  const factor = new Float64Array(8);
+  for (let k = 0; k < 8; k++) {
+    offset[k] = DJ[k]! * w + DI[k]!;
+    const d = Math.abs(offset[k]!);
+    factor[k] = d !== 1 && d !== w ? SQRT2 : 1;
+  }
+  // nejlevnější krok: průměr dvou cen je aspoň nejnižší cena, délka aspoň buňka (zaokrouhlení je
+  // monotónní) – aspoň jedno kvantum
+  let cheapest = Infinity;
+  for (let c = 0; c < all; c++) if (base[c]! < cheapest) cheapest = base[c]!;
+  const buckets = new LegBuckets(cheapest === Infinity ? 1 : quantizedStep(cheapest * cellM));
   for (let c = 0; c < all; c++) {
     if (network[c] !== 1 || base[c] === Infinity) continue;
     cost[c] = 0;
     toward[c] = LEG_NETWORK;
     attach[c] = c;
-    heap.push(c, 0);
+    buckets.push(c, 0);
   }
-  while (heap.size > 0) {
-    const c = heap.pop();
-    const d = heap.topKey;
-    if (d > cost[c]!) continue;
-    // kroky jsou kladné – předchůdce vybrané buňky se už nezmění a jeho napojení je hotové
-    const p = parent[c]!;
-    if (p >= 0) attach[c] = attach[p]!;
-    const i = c % w;
-    const j = (c - i) / w;
-    for (let k = 0; k < 8; k++) {
-      const [di, dj] = NEIGHBOURS_8[k]!;
-      const ii = i + di;
-      const jj = j + dj;
-      if (ii < 0 || jj < 0 || ii >= w || jj >= h) continue;
-      const n = jj * w + ii;
-      if (base[n] === Infinity) continue;
-      if (
-        di !== 0 &&
-        dj !== 0 &&
-        (base[j * w + ii] === Infinity || base[jj * w + i] === Infinity)
-      ) {
-        continue;
-      }
-      const nd = d + stepCostBetween(grid, base, c, n);
-      if (nd < cost[n]! || (nd === cost[n]! && c < parent[n]!)) {
-        // remíza – stejně drazí předchůdci se rozbalí dřív než buňka, pravidlo nezávisí na haldě
-        if (nd < cost[n]!) heap.push(n, nd);
-        cost[n] = nd;
-        parent[n] = c;
-        toward[n] = OPPOSITE[k]!;
+  for (let b = 0; b <= buckets.last; b++) {
+    for (let e = buckets.take(b); e >= 0; e = buckets.take(b)) {
+      const c = buckets.cell(e);
+      const d = buckets.key(e);
+      if (d > cost[c]!) continue;
+      // kroky jsou kladné – předchůdce vybrané buňky se už nezmění a jeho napojení je hotové
+      const p = parent[c]!;
+      if (p >= 0) attach[c] = attach[p]!;
+      const i = c % w;
+      const j = (c - i) / w;
+      const bc = base[c]!;
+      for (let k = 0; k < 8; k++) {
+        const di = DI[k]!;
+        const dj = DJ[k]!;
+        const ii = i + di;
+        const jj = j + dj;
+        if (ii < 0 || jj < 0 || ii >= w || jj >= h) continue;
+        const n = c + offset[k]!;
+        const bn = base[n]!;
+        if (bn === Infinity) continue;
+        if (di !== 0 && dj !== 0 && (base[c + di] === Infinity || base[c + dj * w] === Infinity)) {
+          continue;
+        }
+        const nd = d + quantizedStep(((bc + bn) / 2) * factor[k]! * cellM);
+        const was = cost[n]!;
+        if (nd < was || (nd === was && c < parent[n]!)) {
+          // remíza – stejně drazí předchůdci se rozbalí dřív než buňka (v dřívější přihrádce)
+          if (nd < was) buckets.push(n, nd);
+          cost[n] = nd;
+          parent[n] = c;
+          toward[n] = OPPOSITE[k]!;
+        }
       }
     }
   }
@@ -197,12 +348,15 @@ export function nearestRoadAttach(
  * Poslední kus k cíli z buněk `cells` (building-paths.md – pravidlo 6; pole, sad a vinice jako
  * celek – paths.md, Stálé trasy, pravidlo 2): buňka s nejmenší cenou (remíza nižší index), buňky
  * po `toward` až k síti a napojení = nejbližší bod osy živé cesty ke středu buňky sítě, kam kus
- * dojde (`nearestRoadAttach`). Nedosažitelný cíl (nebo bez živé cesty) null.
+ * dojde (`nearestRoadAttach`). Nedosažitelný cíl (nebo bez živé cesty) null. `attachAt` – paměť
+ * napojení po buňkách sítě pro mnoho cílů nad touž mapou a cestami (jen zrychlení – volající ji
+ * drží, jen dokud se cesty nemění; napojení z ní je sdílený objekt, nic v něm neměnit).
  */
 export function lastLegOf(
   map: LastLegMap,
   roads: readonly NetworkRoad[],
   cells: readonly number[],
+  attachAt?: Map<number, RoadAttach | null>,
 ): LastLeg | null {
   const { grid, cost, toward } = map;
   const all = cost.length;
@@ -219,7 +373,11 @@ export function lastLegOf(
     c += dj * grid.width + di;
     path.push(c);
   }
-  const attach = nearestRoadAttach(roads, cellX(grid, c), cellZ(grid, c));
+  let attach = attachAt?.get(c);
+  if (attach === undefined) {
+    attach = nearestRoadAttach(roads, cellX(grid, c), cellZ(grid, c));
+    attachAt?.set(c, attach);
+  }
   if (!attach) return null;
   return { from, cells: path, costM: cost[from]!, attach };
 }

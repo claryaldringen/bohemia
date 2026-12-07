@@ -1460,14 +1460,27 @@ louka, kraj mapy).
   v `NEIGHBOURS_8` k další buňce k síti (`LEG_NETWORK` −1 buňka sítě, `LEG_UNREACHABLE` −2
   nedosažitelná), `attach[c]` buňka sítě, kam kus dojde (napojení se určí při vybrání buňky z haldy –
   kroky jsou kladné, předchůdce už je hotový). Remíza: ze stejně drahých předchůdců nižší index.
-  Bez sítě všechno −2. Paměť `WeakMap` podle mřížky – s toutéž sítí (porovnání masky) týž objekt.
-- **Poslední kus a napojení** (`lastLegOf(map, roads, cells)`): cíl z víc buněk (pole, sad a vinice
+  Bez sítě všechno −2. **Paměť podle obsahu mřížky** (`legMemos`, 7. 12. 2026): mapa je funkce
+  rozměrů, cen buněk `base`, velikosti buňky a sítě – pamatují se poslední 2 mřížky podle obsahu
+  (kopie cen, `LEG_MEMO_GRIDS`), u každé až 8 sítí (`LEG_MEMO_MAPS` – síť chůze, části sítě,
+  místa); pro tutéž mřížku a síť týž objekt, pro jinou mřížku se stejným obsahem (síť chůze
+  spočítaná znovu jiný den nebo večer `placesDay`) mapa se stejnými poli. Podle obsahu, ne podle
+  vsi – stejný obsah dá stejnou mapu. **Hledání po přihrádkách** (`LegBuckets`): místo haldy
+  přihrádky podle ceny o šířce nejlevnějšího kroku mřížky (průměr dvou cen je aspoň nejnižší cena –
+  krok vede vždy do pozdější přihrádky, záznamy jedné přihrádky jsou hotové v libovolném pořadí);
+  cena kroku jako `stepCostBetween` rozepsaná ve smyčce. Výsledek týž jako s haldou: součty po
+  kvantech přesné, předchůdce ze stejně drahých s nižším indexem, napojení od předchůdce
+  z dřívější přihrádky.
+- **Poslední kus a napojení** (`lastLegOf(map, roads, cells, attachAt?)`): cíl z víc buněk (pole, sad a vinice
   jako celek – paths.md, Stálé trasy, pravidlo 2) bere buňku s nejmenší cenou (remíza nižší
   index); `LastLeg.cells` od ní po `toward` k síti, `costM` = `cost[from]`. Napojení
   `RoadAttach { roadId, along, x, z }` = nejbližší bod osy živé cesty (`NetworkRoad` – `Road` vsi:
   `WalkRoad` s `id`, opuštěné se přeskočí) ke středu buňky sítě (`nearestRoadAttach`; remíza nižší
   `id` cesty, v cestě první úsek); `along` m od začátku osy po úsečkách `length2` jako
   `walkGraph`. Nedosažitelný cíl nebo žádná živá cesta → null. Výsledek nezávisí na pořadí cest.
+  `attachAt` – paměť napojení po buňkách sítě (jen zrychlení): `measureWalkDistances` ji drží po
+  dobu jednoho měření (cesty se během něj nemění) a předává přes `unitWalk(net, cells, attachAt)` –
+  Cestice (238 cest) jinak hledala nejbližší bod osy pro každý díl přes všechny úseky.
 - **Síť od dveří** (`paths/network-walk.ts`): `networkFrom(graph, starts, roads)` – Dijkstra po
   grafu os živých cest (`walkGraph([], { roads, ground })` – stupeň, mokřina, brody, stromy, stěny
   opevnění) z jednoho nebo víc napojení dveří najednou (vzdálenost od nejbližších): z napojení po
@@ -1483,6 +1496,9 @@ louka, kraj mapy).
   mřížka chodců 102–130 tisíc buněk; měřeno při souběžné zátěži jiných běhů): `lastLegMap`
   35–56 ms, z paměti ≈ 1 ms (porovnání masky), `lastLegOf` + `walkAt` 0,01–0,03 ms na cíl,
   `networkFrom` 0,1–0,6 ms, `walkGraph` do 1,3 ms (`villageWalkGrid` sama 220–370 ms).
+  Po zrychlení 7. 12. 2026 (přihrádky, rozepsaná cena kroku) `lastLegMap` 2,4–2,9× rychlejší
+  (Cestice 53 → 20 ms, Suchdol 61 → 25 ms) a 36 z 80 map Cestic za rok z paměti (dřív 3)
+  (building-paths.md – Výkon, Zrychlení chůze).
 - **Nesouvislá síť:** cesty vsi nemusí tvořit jednu souvislou síť (Cestice 3 části grafu os,
   Průsmyk 2) – napojení na část bez dveří dá `walkAt` Infinity; řeší Vzdálenosti práce níž.
 - **Testy:** `paths/__tests__/last-legs.test.ts` (plot a voda, svah nad 0,30 na mřížce

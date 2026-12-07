@@ -12,6 +12,7 @@ import {
   type LastLeg,
   type LastLegMap,
   type NetworkRoad,
+  type RoadAttach,
   lastLegMap,
   lastLegOf,
 } from './last-legs';
@@ -167,12 +168,13 @@ function partNet(net: VillageWalkNet, leg: LastLeg): PartNet | null {
 export function unitWalk(
   net: VillageWalkNet,
   cells: readonly number[],
+  attachAt?: Map<number, RoadAttach | null>,
 ): { entry: number; m: number } | null {
   if (!net.graph) {
     const entry = cheapest(net.map, cells);
     return entry < 0 ? null : { entry, m: net.map.cost[entry]! };
   }
-  const leg = lastLegOf(net.map, net.roads, cells);
+  const leg = lastLegOf(net.map, net.roads, cells, attachAt);
   if (!leg) return null;
   let on = walkAt(net.graph, net.fromDoors!, leg.attach, net.roads);
   if (on === Infinity) {

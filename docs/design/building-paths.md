@@ -259,7 +259,7 @@ a **po** (1dbbb9264 – i chůze po síti, místa a objížďka). Mezi commity j
   odpadlo, ale chůze se přepočítá hned se změnou mapy (Otázka 9 – 5 až 23× za rok místo nejvýš
   jednou za měsíc) a se změnou mapy se znovu posoudí místa. Celkem proti 5. 12. −31 % (40,9 →
   28,3 s v témž měření). Zrychlení (síť chůze sdílená mezi posouzením míst a přepočtem) zatím
-  nezkoušené – otevřené.
+  nezkoušené – otevřené; paměť map a hledání po přihrádkách viz Zrychlení chůze níž.
 - **Determinismus:** dopočet roku po dnech dal na všech 7 vsích týž stav jako vcelku.
 - **Velikost pohledu** (data pro postavy – dřív trasy domácností a vyšlapanost, teď síť chůze
   `walkNet`, posílá se jen se změnou otisku): Cestice 32,8 → 21,2 kB, Meandr 25,0 → 13,4, Niva 14,7
@@ -307,3 +307,41 @@ pole, které jsou v obou):
   součet chůze k dílům +4 až +36 % (dřív +5 až +39 %). Proti stavu před opravou je kratší 44–205
   dílů na ves (medián o 1–5 m – poslední kus do středu dílu bývá o kus kratší než k okraji
   a rovně), o 10 % a víc 6–51 dílů; žádný díl delší, nedosažitelné 0.
+
+**Zrychlení chůze 7. 12. 2026** (commit „perf(game): rychlejší přepočet chůze po síti“, pravidla
+beze změny – přepočet dál hned se změnou mapy; zlaté otisky vsí a stav po roce dopočtu na všech
+7 vsích beze změny). Profil ukázal, že chůze stojí hlavně na mapách posledních kusů
+(`lastLegMap` – Dijkstra po celé mřížce chodců, 41 % dopočtu roku): Cestice za rok 80 map
+(síť chůze 30, části sítě bez dveří 25, posouzení míst 23), z toho 37 se stejnou mřížkou i sítí
+jako některá dřívější (paměť z nich trefila 3, po změně 36) – paměť map držela jen jednu síť
+na objekt mřížky a části sítě ji přepisovaly, posouzení míst počítá touž síť jako síť chůze
+a večerní a ranní přepočet téže mapy dávají novou mřížku se stejným obsahem. Změny (návrh Clauda, výsledek týž):
+
+- **Paměť map podle obsahu mřížky** – poslední 2 mřížky podle cen buněk, u každé až 8 sítí; mapa
+  je funkce rozměrů, cen buněk, velikosti buňky a sítě, takže stejný obsah dá stejnou mapu.
+- **Hledání po přihrádkách** místo haldy (šířka přihrádky = nejlevnější krok mřížky – záznamy
+  jedné přihrádky jsou hotové v libovolném pořadí) a cena kroku rozepsaná ve smyčce: jedna mapa
+  2,4–2,9× rychleji (Cestice 53 → 20 ms, Suchdol 61 → 25 ms).
+- **Napojení na osu cesty v paměti** po dobu jednoho měření vzdáleností – Cestice (238 cest) jinak
+  pro každý díl prošla všechny úseky všech cest.
+
+Měřeno na týchž výpisech 5. 12. jako výše (HEAD 8e3d36774 před a po po vsích střídavě, souběžně
+testy jiných agentů, zátěž 13–45 na 10 jádrech); **nejmenší ze 4 běhů** (před – nejmenší z 8 běhů
+ve dvou měřeních):
+
+| Ves        | Před (s) |   Po (s) |     Změna |
+| ---------- | -------: | -------: | --------: |
+| Cestice    |     7,08 |     3,45 |     −51 % |
+| Meandr     |     2,72 |     2,16 |     −21 % |
+| Niva       |     1,30 |     0,98 |     −25 % |
+| Poříčí     |     2,61 |     1,89 |     −28 % |
+| Průsmyk    |     7,06 |     3,65 |     −48 % |
+| Soutok     |     2,21 |     1,67 |     −24 % |
+| Suchdol    |     1,86 |     1,27 |     −32 % |
+| **Celkem** | **24,8** | **15,1** | **−39 %** |
+
+- **Podíl chůze** (profil V8, inkluzivně, váženo časem vsí): přepočet 51,6 % a posouzení míst
+  9,3 % před (61 % ≈ 15,1 s) → 39,9 % a 3,7 % po (44 % ≈ 6,6 s); mapy posledních kusů 41 % →
+  16 %.
+- **Zbývá** (≈ 6,6 s za rok 7 vsí): mapy pro části sítě bez dveří (mřížka je při každém
+  přepočtu nová a část má vlastní síť), mřížka chodců a otisk mapy.

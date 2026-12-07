@@ -93,6 +93,7 @@ import {
 import { heldRoadIds } from './held-roads';
 import { type Grid, cellX, cellZ, cellsAround, squareCellsOf, villageGrid } from './network-grid';
 import { ENTRANCE_REACH_M } from './network-types';
+import { type RoadAttach } from './last-legs';
 import {
   type VillageWalkNet,
   beyondWalk,
@@ -1418,9 +1419,11 @@ function measureWalkDistances(
   }
   const path = village ?? pathVillageOf(state, day, landscape);
   const rounded = (walk: number): number => Math.floor(walk * WALK_ROUNDING) / WALK_ROUNDING;
+  // napojení na osy cest po buňkách sítě – cesty se během měření nemění (jen zrychlení)
+  const attachAt = new Map<number, RoadAttach | null>();
   // chůze od nejbližších dveří k buňkám `cells` – vstupní buňka a m chůze k ní
   const walkTo = (cells: readonly number[]): { entry: PathPoint; m: number } | null => {
-    const walk = cells.length > 0 ? unitWalk(net, cells) : null;
+    const walk = cells.length > 0 ? unitWalk(net, cells, attachAt) : null;
     return walk
       ? { entry: { x: cellX(net.grid, walk.entry), z: cellZ(net.grid, walk.entry) }, m: walk.m }
       : null;
