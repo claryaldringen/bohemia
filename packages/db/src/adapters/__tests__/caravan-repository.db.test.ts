@@ -285,7 +285,7 @@ describe('CaravanRepository (Drizzle)', () => {
     expect(maps.get(healthy.settlementId)!.villages[0]!.plague).toBe(false);
   });
 
-  it('vyúčtování kupců karavan jen ze souhrnu uložené verze a jen platné zápisy (plán kupecké ekonomiky – Úloha 2b, naložené 3b)', async () => {
+  it('vyúčtování kupců karavan jen ze souhrnu uložené verze a jen platné zápisy (plán kupecké ekonomiky – Úloha 2b, naložené 3b, ceny pro přeprodej – bod 16)', async () => {
     const facts = { milliDays: 1000, fordBridges: false };
     const entry = {
       key: 'caravan:600:3',
@@ -297,6 +297,9 @@ describe('CaravanRepository (Drizzle)', () => {
     };
     // naložené do nákladu (Úloha 3b) – neplatné naložené adaptér vynechá, zápis zůstane
     const loadedEntry = { ...entry, loaded: { honey: 19.9, gold: 2.4 } };
+    // ceny dne skladného zboží (markets.md – Rozhodnutí plánu kupecké ekonomiky, bod 16) – neplatné
+    // ceny adaptér vynechá, zápis zůstane
+    const pricedEntry = { ...entry, prices: { ironBars: 0.75, tools: 1.2 } };
     const withLedger = (caravanLedger: unknown): Record<string, unknown> => ({
       ...digest(facts),
       caravanLedger,
@@ -313,6 +316,8 @@ describe('CaravanRepository (Drizzle)', () => {
               { ...entry, day: '612' },
               { ...loadedEntry, day: 613 },
               { ...entry, day: 614, loaded: 'med' },
+              { ...pricedEntry, day: 615 },
+              { ...entry, day: 616, prices: 'železo' },
             ]),
           },
         ],
@@ -335,12 +340,14 @@ describe('CaravanRepository (Drizzle)', () => {
       entry,
       { ...loadedEntry, day: 613 },
       { ...entry, day: 614 },
+      { ...pricedEntry, day: 615 },
+      { ...entry, day: 616 },
     ]);
     expect(maps.get(stale.settlementId)!.villages[0]!.ledger).toBeUndefined();
     expect(maps.get(broken.settlementId)!.villages[0]!.ledger).toBeUndefined();
     expect(maps.get(none.settlementId)!.villages[0]!.ledger).toBeUndefined();
     const [on] = await repo.mapsOn([{ x: 10, y: 0 }]);
-    expect(on!.villages[0]!.ledger).toHaveLength(3);
+    expect(on!.villages[0]!.ledger).toHaveLength(5);
     expect(on!.villages[0]!.ledger![0]).toEqual(entry);
   });
 

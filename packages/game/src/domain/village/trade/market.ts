@@ -856,13 +856,15 @@ function unsoldCargo(visitor: MarketVisitor): TradeGoods {
  * Vyúčtování kupců karavany s dílem měšce, kteří dnes odjíždějí (mutuje stav – plán kupecké
  * ekonomiky 2026-12-06, Rozhodnutí plánu 12): za každého zápis `caravanLedger` – den odjezdu, mince
  * v ruce, koupené (i otroci – `bought.slaves`), zaplacené po zboží, vrácený náklad
- * (`unsoldCargo`) a naložené do nákladu karavany (`loaded` – bez jídla na cestu); zápisy starší než `CARAVANS.ledgerDays` dní ves zapomene. Kupec s měšcem bez dna
- * nic nezapíše.
+ * (`unsoldCargo`) a naložené do nákladu karavany (`loaded` – bez jídla na cestu) a ceny dne
+ * skladného zboží, které kupec viděl (`prices` – `resalePricesSeen`, bod 16); zápisy starší než
+ * `CARAVANS.ledgerDays` dní ves zapomene. Kupec s měšcem bez dna nic nezapíše.
  */
 function settleCaravans(state: VillageState, day: number, leaving: readonly MarketVisitor[]): void {
   const caravans = leaving.filter((v) => v.merchant && v.caravanCoins !== undefined);
   if (caravans.length === 0) return;
   const ledger = (state.caravanLedger ?? []).filter((e) => day - e.day <= CARAVANS.ledgerDays);
+  const prices = resalePricesSeen(state.market);
   for (const visitor of caravans) {
     ledger.push({
       key: visitor.key,
@@ -872,9 +874,25 @@ function settleCaravans(state: VillageState, day: number, leaving: readonly Mark
       paid: { ...visitor.paid },
       cargo: unsoldCargo(visitor),
       loaded: { ...visitor.loaded },
+      ...(prices ? { prices } : {}),
     });
   }
   state.caravanLedger = ledger;
+}
+
+/**
+ * Ceny dne v mincích (× hladina – `coinPriceOf`) skladného zboží `CARAVANS.resaleGoods`, na které má
+ * trh cenu (`market.prices`) – co kupec karavany při odjezdu viděl (markets.md – Rozhodnutí plánu
+ * kupecké ekonomiky, bod 16); karavany podle nich kupují na přeprodej. Žádná – null.
+ */
+function resalePricesSeen(market: VillageMarket | undefined): TradeGoods | null {
+  if (market === undefined) return null;
+  const out: TradeGoods = {};
+  for (const good of CARAVANS.resaleGoods) {
+    if (market.prices[good] === undefined) continue;
+    out[good] = coinPriceOf(market.prices, market.level ?? 1, good);
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 /**

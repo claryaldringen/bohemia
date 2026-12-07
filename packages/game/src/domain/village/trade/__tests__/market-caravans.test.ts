@@ -13,6 +13,7 @@ import {
   WINE,
 } from '../../rules';
 import { defaultChurchDims } from '../../buildings/church-geometry';
+import { smithBarsTargetKg } from '../../crafts/crafts';
 import type {
   CaravanHandout,
   Church,
@@ -679,5 +680,132 @@ describe('náklad a nosnost kupce karavany (cargo, capacityKg)', () => {
     // vosk za 1 minci/kg ves nekoupí dráž – kupec ho drží a vrátí
     expect(second!.cargo.wax).toBe(1);
     expect(first!.bought.wax ?? 0).toBeLessThanOrEqual(2 + 1e-9);
+  });
+});
+
+describe('přeprodej skladného zboží (resalePrices, prices)', () => {
+  // markets.md – Rozhodnutí plánu kupecké ekonomiky, bod 16 (Martin 7. 12. 2026 k otázce 3: „Ať ho
+  // klidně nakoupí. Zrovna železo je skaldné“): kupec koupí železo, kde je levnější než známá cena ve
+  // vsi dál na trase, a prodá ho jako ostatní náklad tam, kde je dráž, než ho koupil
+
+  const IRON = initialPrice('ironBars');
+
+  /** Lhota s obilím nad pojistkou a `spareKg` hřiven nad zásobu kováře na prodej. */
+  function ironHost(spareKg = 30): VillageState {
+    const s = host(1_000, DAY);
+    s.crafts = { charcoalKg: 0, potteryKg: 0, ironBarsKg: 0 };
+    s.crafts.ironBarsKg = smithBarsTargetKg(s, DAY) + spareKg;
+    return s;
+  }
+
+  /** Výprava jiné vsi na trhu na den, se zbožím `goods` a seznamem `wants`. */
+  const trip = (key: string, goods: TradeGoods, wants: TradeGoods): MarketArrival => ({
+    key,
+    fromVillageId: key.split(':')[1]!,
+    fromName: 'Vlkov',
+    stayDays: 1,
+    travelDays: 0,
+    goods,
+    horses: [],
+    wants,
+    report,
+  });
+
+  const knows = (price: number): CaravanHandout => ({
+    coins: 336,
+    capacityKg: 340,
+    resalePrices: { ironBars: price },
+  });
+
+  it('koupí železo, kde je levné, když ví o vsi dál na trase, kde je dražší – naloží ho', () => {
+    const s = ironHost(30);
+    expect(marketStance(s, DAY).offer.ironBars).toBe(30);
+    caravanMerchantsArrive(s, DAY, KEY, 10, false, knows(1.5 * IRON));
+    const [merchant] = merchantsOf(s);
+    expect(merchant).toMatchObject({ resalePrices: { ironBars: 1.5 * IRON } });
+    marketDay(s, DAY);
+    const [entry] = s.caravanLedger!;
+    // celou nabídku vsi (díl bez zlata ≈ 44 mincí by stačil na ≈ 87 kg)
+    expect(entry!.bought.ironBars).toBeCloseTo(30, 9);
+    expect(entry!.loaded!.ironBars).toBeCloseTo(30, 9);
+    expect(entry!.paid.ironBars).toBeGreaterThanOrEqual(30 * IRON - 1e-9);
+    expect(s.crafts!.ironBarsKg).toBeCloseTo(smithBarsTargetKg(s, DAY), 6);
+    // poptávka kupce železo ve vsi zdražila – cena dne ve vyúčtování
+    expect(entry!.prices!.ironBars).toBeGreaterThan(IRON);
+  });
+
+  it('bez znalosti ceny dál ani se známou cenou ne vyšší než cena dne železo nekoupí', () => {
+    for (const trade of [{ coins: 336, capacityKg: 340 }, knows(IRON)]) {
+      const s = ironHost(30);
+      caravanMerchantsArrive(s, DAY, KEY, 10, false, trade);
+      marketDay(s, DAY);
+      const [entry] = s.caravanLedger!;
+      expect(entry!.bought).not.toHaveProperty('ironBars');
+      expect(entry!.loaded ?? {}).not.toHaveProperty('ironBars');
+    }
+  });
+
+  it('prodá železo tam, kde je dráž, než ho koupil – výpravě, která ho shání', () => {
+    const s = host(0, DAY);
+    s.crafts = { charcoalKg: 0, potteryKg: 0, ironBarsKg: 0 };
+    (s.market ??= newMarket()).prices.ironBars = 1.5 * IRON;
+    joinMarket(s, DAY, trip('market:p0:1', { coins: 20 }, { ironBars: 20 }));
+    caravanMerchantsArrive(s, DAY, KEY, 10, false, {
+      coins: 0,
+      cargo: { ironBars: 30 },
+      costs: { ironBars: IRON },
+      capacityKg: 0,
+    });
+    const [merchant] = merchantsOf(s);
+    expect(merchant).toMatchObject({ cargoForSale: { ironBars: 30 } });
+    marketDay(s, DAY);
+    const [entry] = s.caravanLedger!;
+    expect(entry!.cargo.ironBars).toBeCloseTo(10, 9);
+    expect(entry!.coins).toBeGreaterThanOrEqual(Math.floor(20 * 1.5 * IRON));
+  });
+
+  it('vyúčtování nese ceny dne skladného zboží, na které má trh cenu – i s hladinou', () => {
+    const s = ironHost(0);
+    const market = (s.market ??= newMarket());
+    market.prices.tools = 2 * initialPrice('tools');
+    market.level = 1.5;
+    caravanMerchantsArrive(s, DAY, KEY, 10, false, { coins: 0, capacityKg: 0 });
+    marketDay(s, DAY);
+    const [entry] = s.caravanLedger!;
+    expect(entry!.prices!.tools).toBeCloseTo(s.market!.prices.tools! * (s.market!.level ?? 1), 9);
+    // keramika ani kůže tu cenu nemají – kupec o nich nic neviděl
+    expect(entry!.prices).not.toHaveProperty('pottery');
+    expect(entry!.prices).not.toHaveProperty('hides');
+    expect(entry!.prices).not.toHaveProperty('honey');
+  });
+
+  it('díl pro klíč, který stojí na trhu – známé ceny vezme vyšší', () => {
+    const s = ironHost(0);
+    caravanMerchantsArrive(s, DAY, KEY, 10, false, {
+      ...knows(1.5 * IRON),
+      resalePrices: { ironBars: 1.5 * IRON, tools: 1 },
+    });
+    caravanMerchantsArrive(s, DAY, KEY, 10, false, knows(2 * IRON));
+    const [merchant] = merchantsOf(s);
+    expect(merchant!.resalePrices).toEqual({ ironBars: 2 * IRON, tools: 1 });
+  });
+
+  it('ves s kupcem, který přeprodává, po dnech s JSON = vcelku', () => {
+    const inbox = [
+      arrive(DAY + 1, 'caravan:601:1', 10, knows(1.5 * IRON)),
+      arrive(DAY + 4, 'caravan:601:2', 30, {
+        ...knows(3 * IRON),
+        cargo: { ironBars: 5 },
+        costs: { ironBars: IRON },
+      }),
+    ];
+    const whole = advanceVillage(ironHost(30), DAY + 6, null, null, inbox);
+    let pieces = ironHost(30);
+    for (let to = DAY; to <= DAY + 6; to++) {
+      pieces = JSON.parse(JSON.stringify(advanceVillage(pieces, to, null, null, inbox)));
+    }
+    expect(pieces).toStrictEqual(JSON.parse(JSON.stringify(whole)));
+    const [first] = whole.caravanLedger!;
+    expect(first!.loaded!.ironBars).toBeGreaterThan(0);
   });
 });

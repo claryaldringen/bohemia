@@ -1083,6 +1083,26 @@ den, obilí nad pojistkou, seznam?)` dá v pořadí pravidla nejvýš tolik, kol
     a medem, díl 336 mincí a nosnost 10 kg: kupec koupí 5 kg vosku, 5 kg medu do nákladu
     (a 0,1 kg medu na cestu) a obilí na cestu – za 3 mince. Testy `caravan-demand.test.ts`
     (nosnost kupce karavany), `market-caravans.test.ts` (náklad a nosnost kupce karavany).
+  - **Přeprodej skladného zboží** (markets.md – Rozhodnutí plánu kupecké ekonomiky, bod 16; Martin 7. 12. 2026 k otázce 3: „Ať ho klidně nakoupí. Zrovna železo je skaldné“; podrobnosti návrh
+    Clauda): zboží `CARAVANS.resaleGoods` (keramika, nástroje, dřevěné nářadí, hřivny, kůže – mimo
+    seznam, nekazí se, na kg dražší než obilí). **Co kupec ví:** `CaravanHandout.resalePrices` – nejvyšší
+    známá cena v mincích ve vsích dál na trase (Karavany kupců – svět, Přeprodej níž); `handOut` ji
+    zapíše do `MarketVisitor.resalePrices` (ze dvou dílů téhož klíče vyšší). **Co kupec vidí:**
+    `settleCaravans` dá do vyúčtování `CaravanLedgerEntry.prices` (`resalePricesSeen`) – cenu dne
+    × hladina zboží `resaleGoods`, na které má trh cenu (`market.prices`). **Poptávka**
+    (`caravanDemand` → `resaleCoins`, `resaleDemand` v `caravan-demand.ts`): zboží s cenou dne
+    v mincích nižší než známá cena, které kupec ve vsi sám neprodává (`cargoForSale`), v pořadí
+    rozdílu cen na kg; mince = nevyčerpaný díl (díl − vše zaplacené − dnešní jídlo, nejvýš mince
+    v ruce) bez rozpočtu zboží seznamu nejvýš za jeho nabídku na trhu (`supply`) – zlato celým
+    rozpočtem (jeho nabídku zná až mincovní fáze); nosnost = volno, které zboží seznamu na trhu
+    nezabere (`withinCapacity` vrací i `freeKg`). Z mincí a nosnosti ubere jen to, co je na trhu;
+    bez dílu nosnosti nebo bez známých cen nic. Koupené `loadBought` naloží celé (`loaded`, váha
+    ubírá nosnost – `LOADED_GOODS`); zaplacené za ně není jídlo na cestu (`isTripFood`), díl zboží
+    seznamu nezmenší. **Prodej** beze změny – `handOut` nabídne náklad, kde je cena dne vyšší než
+    nákupní. Příklad: ves A s 30 kg hřiven nad zásobu kováře za 0,5 mince/kg, kupec s dílem 336
+    a nosností 340 kg, známá cena 0,75 – koupí 30 kg za ≈ 15,5 mince, cena v A 0,521; ve vsi C
+    s cenou 0,75 je nabídne a výprava koupí 20 kg za 15 mincí (cena 0,735), 10 kg se vrátí.
+    Testy `caravan-demand.test.ts`, `market-caravans.test.ts` (přeprodej skladného zboží).
   - **Poptávka kupce** (markets.md – Měšec kupců bez dna, bod 6; Martin 27. 11. 2026: „Tam musí přece
     fungovat zákon nabídky a poptávky“): `merchantDemand(wants, bought, prices)` v `trade/merchants.ts`
     – u zboží s cenou trhu P (`priceOf`, bez hladiny) a výchozí cenou P0 (`initialPrice`) chce kupec
@@ -1362,6 +1382,16 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     (nosnost, dělení nákladu, naložené a nákupní ceny), `step-caravans.test.ts` (náklad a díl
     nosnosti zastávky, součet dílů nosnosti), `caravans-on-cell.test.ts`, adaptér
     `caravan-repository.db.test.ts` (`loaded` ze souhrnu).
+  - **Přeprodej** (markets.md – Rozhodnutí plánu kupecké ekonomiky, bod 16; Martin 7. 12. 2026:
+    „Ať ho klidně nakoupí. Zrovna železo je skaldné“): náklad nese i zboží `CARAVANS.resaleGoods`
+    (`withPurse` – `isCargoGood`), do nákladu přijde vyúčtováním (`loaded`) s nákupní cenou jako
+    zboží seznamu a vsím se dělí `splitCargo`; co ve světě neprodá, odjede s karavanou. **Známé
+    ceny:** `MapInfo.prices` (`knownPrices` – u živých vsí se stezkou ceny posledního zápisu
+    vyúčtování s `prices`, i od jiné karavany), `CaravanRun.resaleAhead(c)` – nejvyšší cena po zboží
+    ve vsích `stops` na mapách plánu za mapou karavany (`planPosition` + 1 po výstup) bez vsí, o jejichž
+    moru kupci vědí; `stop` ji dá do zápisu jako `trade.resalePrices` (nic neznámo – chybí).
+    Adaptér čte `prices` ze souhrnu (`ledgerOf`). Testy `caravan-trade.test.ts`,
+    `step-caravans.test.ts` (přeprodej skladného zboží), `caravan-repository.db.test.ts`.
   - **Návrhy Clauda:** karavana čeká u brodu na kraji mapy (mýto a zastávka až po opadnutí vody);
     po otočení vjede zpět na mapu, kterou před chvílí projela, bez kontrol (mýto, brod, zastávka);
     nejvýš 8 otočení za den (pojistka proti přelévání tam a zpět – pak zaplatí či počká); první krok
@@ -1392,7 +1422,8 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
   - **Zisk zastávek** (markets.md – Mýto a cesty karavan, Zisk karavany; Martin 7. 12. 2026:
     „karavana by měla počítat svoje náklady a zisky“): `caravanStopGain(ledger)`
     (`application/caravan-trade.ts`) – průměr za návštěvu (zápis vyúčtování) mincí zaplacených za
-    naložené zboží seznamu (`loadedOf`, `loadedPaid` – jako nákupní cena nákladu `addLoaded`) ze
+    naložené zboží seznamu (`loadedOf`, `loadedPaid` – jako nákupní cena nákladu `addLoaded`; zboží
+    na přeprodej ne – vydělá na rozdílu cen ve světě, návrh Clauda) ze
     souhrnu vsi (`CaravanMapVillage.ledger`, ves drží `CARAVANS.ledgerDays`); bez vyúčtování 0.
     `MapInfo.gains` (`stopGains` – živé vsi se stezkou), `CaravanRun.gainOn` – Σ přes vsi
     `stops`, o jejichž moru kupci nevědí; pohled `live` ho nese pro plán při vjezdu, `viewOf(c)`

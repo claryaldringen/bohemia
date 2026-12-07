@@ -159,7 +159,9 @@ export function caravanMerchantsArrive(
  * markets.md – Kupecká karavana, bod 5): zboží, jehož cena dne v mincích (`coinPriceOf` za ceny
  * trhu `prices` a hladinu `level`) je vyšší než nákupní (`costs`, chybí = 0), kupec dá na prodej
  * (`goods` a `cargoForSale`), ostatní drží (`cargo`) a vrátí vyúčtováním. Zlato (pevná cena – nikdy
- * dráž), lidé, dobytek, koně a vozy (bez kusů na trhu) drží vždy.
+ * dráž), lidé, dobytek, koně a vozy (bez kusů na trhu) drží vždy. Známé ceny skladného zboží dál na
+ * trase (`resalePrices` – markets.md, Rozhodnutí plánu kupecké ekonomiky, bod 16) si kupec zapamatuje,
+ * ze dvou dílů vyšší.
  */
 function handOut(
   visitor: MarketVisitor,
@@ -167,8 +169,13 @@ function handOut(
   prices: MarketPrices | undefined,
   level: number,
 ): void {
-  const { coins, cargo = {}, costs = {}, capacityKg } = trade;
+  const { coins, cargo = {}, costs = {}, capacityKg, resalePrices } = trade;
   visitor.caravanCoins = (visitor.caravanCoins ?? 0) + coins;
+  for (const good of TRADE_GOODS) {
+    const price = resalePrices?.[good] ?? 0;
+    if (!(price > (visitor.resalePrices?.[good] ?? 0))) continue;
+    (visitor.resalePrices ??= {})[good] = price;
+  }
   const inHand = (visitor.goods[COIN_GOOD] ?? 0) + coins;
   if (inHand > 0) visitor.goods[COIN_GOOD] = inHand;
   if (capacityKg !== undefined) visitor.capacityKg = (visitor.capacityKg ?? 0) + capacityKg;

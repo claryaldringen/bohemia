@@ -11,6 +11,7 @@ import {
   fordsClosedOn,
   isPlagueCaravan,
   type NewVillageEvent,
+  type TradeGoods,
   type VillageEventBody,
 } from '../domain/village';
 import type { GridCell } from '../domain/village/people/world-grid';
@@ -160,6 +161,11 @@ interface MapInfo {
    * ves bez zisku chybí.
    */
   readonly gains: ReadonlyMap<string, number>;
+  /**
+   * Známé ceny skladného zboží vsí ze `stops` – z posledního vyúčtování s cenami (`knownPrices` –
+   * markets.md, Rozhodnutí plánu kupecké ekonomiky, bod 16); ves bez nich chybí.
+   */
+  readonly prices: ReadonlyMap<string, TradeGoods>;
 }
 
 /**
@@ -191,6 +197,25 @@ function stopGains(live: readonly CaravanMapVillage[]): Map<string, number> {
 }
 
 /**
+ * Ceny skladného zboží, které kupci ve vsích viděli (markets.md – Rozhodnutí plánu kupecké ekonomiky,
+ * bod 16): u živých vsí se stezkou kostry ceny posledního zápisu vyúčtování, který je má
+ * (`CaravanLedgerEntry.prices` – i od jiné karavany; ves je drží `CARAVANS.ledgerDays`).
+ */
+function knownPrices(live: readonly CaravanMapVillage[]): Map<string, TradeGoods> {
+  const out = new Map<string, TradeGoods>();
+  for (const v of live) {
+    if (!v.caravanFacts || !v.ledger) continue;
+    let latest: TradeGoods | null = null;
+    let day = -Infinity;
+    for (const entry of v.ledger) {
+      if (entry.prices && entry.day >= day) [latest, day] = [entry.prices, entry.day];
+    }
+    if (latest) out.set(v.id, latest);
+  }
+  return out;
+}
+
+/**
  * Fakta map ze sídel: čas přejezdu nejrychlejší živá ves se stezkou (Rozhodnutí plánu 2), most přes
  * brody kterákoli. Mýto vybírají hlídky (`CaravanRun.atToll`), ne sídlo.
  */
@@ -212,6 +237,7 @@ function mapInfos(rows: readonly CaravanMapRow[]): Map<string, MapInfo> {
       stops: caravanMapStops(row),
       sick: new Set(onTrail.filter((v) => v.plague).map((v) => v.id)),
       gains: stopGains(live),
+      prices: knownPrices(live),
     });
   }
   return out;
@@ -640,7 +666,10 @@ class CaravanRun {
    * Rozhodnutí plánu 9 a 10); díl si karavana zapíše do `handed`, dokud ho ves nevyúčtuje (díl
    * nosnosti zůstává zabraný stejně – `freeLoadKg`). Má-li karavana otroky,
    * zápis nese jedlíky (`trade.eaters` – lidé karavany a otroci, `caravanEaters`; Úloha 4,
-   * Rozhodnutí plánu 11): kupci shánějí jídlo na cestu i pro otroky; bez otroků chybí.
+   * Rozhodnutí plánu 11): kupci shánějí jídlo na cestu i pro otroky; bez otroků chybí. Zná-li
+   * karavana ceny skladného zboží ve vsích dál na trase (`resaleAhead` – markets.md, Rozhodnutí plánu
+   * kupecké ekonomiky, bod 16), zápis je nese (`trade.resalePrices`) – kupci podle nich kupují na
+   * přeprodej; bez nich chybí.
    * true – udělala tržní den aspoň v jedné vsi (zdrží se den – `CARAVAN_STOP_MILLI_DAYS`).
    */
   private stop(c: MerchantCaravan, cell: GridCell, day: number): boolean {
@@ -669,6 +698,7 @@ class CaravanRun {
     const parts = splitCargo(c.cargo ?? {}, traded.length);
     // otroci zůstávají karavaně (`splitCargo`) – jedlíci jsou pro všechny vsi mapy stejní
     const eaters = caravanEaters(c);
+    const resale = traded.length > 0 ? this.resaleAhead(c) : null;
     traded.forEach((villageId, i) => {
       const capacityKg = freeLoadKg(c) / Math.max(1, ahead);
       const coins = stopShare(c.purse ?? 0, ahead--);
@@ -692,12 +722,37 @@ class CaravanRun {
           ...(load && Object.keys(load.costs).length > 0 ? { costs: load.costs } : {}),
           capacityKg,
           ...(eaters > CARAVANS.people ? { eaters } : {}),
+          ...(resale ? { resalePrices: resale } : {}),
         },
       });
     });
     if (caught) c.plagueUntil = Math.max(c.plagueUntil ?? 0, day + PLAGUE.carryDays);
     if (this.tell && traded.length > 0) this.narrate(c, traded, day);
     return traded.length > 0;
+  }
+
+  /**
+   * Nejvyšší známá cena skladného zboží ve vsích dál na trase (markets.md – Rozhodnutí plánu kupecké
+   * ekonomiky, bod 16; návrh Clauda): vsi `stops` na mapách plánu za mapou karavany po výstupní bránu
+   * bez vsí, o jejichž moru kupci vědí – ceny z jejich posledního vyúčtování (`MapInfo.prices`). Nic
+   * neznámo – null.
+   */
+  private resaleAhead(c: MerchantCaravan): TradeGoods | null {
+    const { keys } = this.planCellsOf(c.plan);
+    let out: TradeGoods | null = null;
+    for (let i = this.planPosition(c) + 1; i < keys.length; i++) {
+      const info = this.maps.get(keys[i]!);
+      if (info === undefined || info.prices.size === 0) continue;
+      for (const id of info.stops) {
+        const known = info.prices.get(id);
+        if (known === undefined || this.plague.has(id)) continue;
+        for (const good of CARAVANS.resaleGoods) {
+          const price = known[good] ?? 0;
+          if (price > (out?.[good] ?? 0)) (out ??= {})[good] = price;
+        }
+      }
+    }
+    return out;
   }
 
   /**

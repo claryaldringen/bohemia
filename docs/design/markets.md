@@ -399,7 +399,7 @@ potřebovala – **všechny návrh Clauda**, kromě míst, kde je citovaný Mart
    (preference = váhy dílu), jídlo a seno; šperky bere jako zlato (výhodu dává šperkař – [zlato](gold.md), Pravidla 4,
    Martin). Náklad koupený cestou nabídne ve vsi, kde je cena dne v mincích ostře vyšší než jeho průměrná nákupní
    cena, jinak ho veze dál; náklad bez nákupní ceny nabídne vždy, zlato (pevná cena), lidi, dobytek, koně a vozy drží.
-   Platí bez odpovědi na otázku 3.
+   Navíc kupuje skladné zboží na přeprodej – bod 16 (Martin 7. 12. 2026, otázka 3).
 10. **Nosnost a pořadí nakládky:** díl nosnosti zastávky = volná nosnost ÷ zastávky před karavanou (jako mince);
     volná nosnost odečte náklad v ruce i díly nosnosti a náklad u vsí, které ještě nevyúčtovaly – součet nikdy
     nepřesáhne nosnost. Když nosnost nestačí, kupec nakládá napřed zboží s nejvyšší cenou dne na kg (zlato a otroci
@@ -433,15 +433,46 @@ potřebovala – **všechny návrh Clauda**, kromě míst, kde je citovaný Mart
     vosk, který chybí kostelu. Ves nabízí vosk nad roční potřebu svíček a chybějící vosk na rok kostelů shání za
     celé mince – v zápočtu i za své mince od výprav a kupců (náklad karavany), jako víno na přijímání (návrh Clauda).
 15. **Kostra, krajina a tok karavan se nemění** – trasy karavan, tempo, hodnota map ani zlaté otisky kostry a krajiny.
+16. **Přeprodej skladného zboží** – Martin 7. 12. 2026 k otázce 3 (zda má kupec kupovat i zboží, které ven ze světa
+    nepoveze, jen aby ho o pár vsí dál prodal dráž – třeba železo): „Ať ho klidně nakoupí. Zrovna železo je skaldné“
+    (skladné). Podrobnosti návrh Clauda:
+    - **Které zboží:** jen skladné zboží mimo seznam – nekazí se, nejí, nežije a na kg je dražší než obilí: hřivny
+      železa, nástroje, dřevěné nářadí, keramika a kůže. Jídlo a seno ne (kazí se, kupec je kupuje jen na cestu),
+      klády, dřevěné uhlí a kámen ne (na kg levnější než obilí – nevynesou ani jídlo, které karavana cestou sní),
+      dobytek, koně, vozy a lidi ne (kupec je ve vsi nikdy nenabízí – bod 9), zbroj ne (kupci ji do světa dovážejí).
+    - **Co kupec ví o cenách:** jen co kupci viděli. Kupec karavany při odjezdu z trhu zapíše do vyúčtování (bod 12)
+      cenu dne v mincích skladného zboží, se kterým se na tom trhu obchoduje (trh na ně má cenu). Karavany čtou
+      vyúčtování vsí ze souhrnu jako dnes; známá cena vsi = cena z jejího posledního zápisu, i od jiné karavany
+      (kupci si vyprávějí – jako o moru), nejvýš 365 dní starého. Vlastní paměť jedné karavany by nestačila – vsi dál
+      na trase ještě neviděla.
+    - **Kdy koupí:** ve vsi, kde je cena dne zboží nižší než nejvyšší známá cena ve vsi dál na zbytku plánu (mapy
+      za touto, bez vsí s morem, o kterém kupci vědí), a jen zboží, které tu sám neprodává. Bez takové znalosti
+      nekoupí nic.
+    - **Kolik:** zboží seznamu má přednost – na přeprodej jde jen díl měšce, který zboží seznamu dnes na trhu
+      neutratí (zlato celým svým dílem – kolik zlata ves prodá, se ukáže až při placení), a díl nosnosti, který
+      zboží seznamu na trhu nezabere. Z toho koupí, co se vejde za cenu dne, napřed zboží s největším rozdílem cen
+      na kg. Pevná vnější cena žádná (bod 4 – Martin 6. 12. 2026: „to je nesmysl“): rozdíl je jen mezi cenami vsí
+      světa; poptávka kupce zdraží zboží ve vsi, kde ho kupuje, nabídka zlevní ve vsi, kde ho prodá, takže se rozdíl
+      sám zavírá.
+    - **Prodej:** jako ostatní náklad (bod 9) – nabídne ho ve vsi, kde je cena dne ostře vyšší než jeho nákupní
+      cena, jinak ho veze dál; co ve světě neprodá, odveze ven jako zboží seznamu (ztrátu nese kupec – nic se
+      nevrací). Zisk zastávky pro volbu trasy (Zisk karavany) dál počítá jen zboží seznamu – přeprodej vydělá na
+      rozdílu cen ve světě, ne obratem za hranicí.
+    - **Příklad:** ves A má 30 kg hřiven nad zásobu kováře, železo tu stojí výchozích 0,5 mince/kg; ve vyúčtování
+      vsi C o dvě mapy dál je 0,75. Kupec s dílem 336 mincí a nosností 340 kg dá na přeprodej díl bez zlata a bez
+      zboží seznamu, které na trhu není (≈ 44 mincí – na ≈ 87 kg), koupí tedy celých 30 kg za ≈ 15,5 mince (s obilím
+      na cestu zaplatí 16 mincí) a cena železa v A stoupne na 0,52. Ve vsi C železo nabídne (0,75 > 0,52), výprava,
+      která tam železo shání, koupí 20 kg za 15 mincí, cena v C klesne na 0,735 a zbylých 10 kg veze karavana dál.
+      Bez zápisu ceny ve vsi dál na trase (nebo když je tam železo za cenu jako v A) kupec železo nekoupí.
 
 **Otevřené otázky** (Martin zatím neodpověděl; hra běží podle sloupce „Bez odpovědi“):
 
-| #   | Otázka (příklad ze hry)                                                                                                                                                                                                                               | Doporučení Clauda                                                                                   | Bez odpovědi                                      |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| 1   | ~~Ves má 200 kg uzeného (sní ho do 1. 9.) a obilí nazbyt. Přijedou kupci a chtějí na cestu maso. Prodá jim ho?~~ **Vyřešeno 7. 12. 2026** (Martin: „To si musí vyhodnotit vesnice - vyžije i z obilí a kupci mohou za maso nabídnout zajímavou cenu“) | –                                                                                                   | Prodá, kolik nahradí obilí nad pojistkou (bod 2). |
-| 2   | 6. 12. Martin vyjmenoval, co kupci vykupují: zlato, šperky, vosk, med, víno, otroky – kožešiny ne, 22. 11. ano. Mají kupci kožešiny dál kupovat?                                                                                                      | Ano – kožešina je lehká a drahá jako med.                                                           | Kupují dál (seznam beze změny).                   |
-| 3   | Kupec cestou kupuje levně a prodává draze. Má kupovat i zboží, které ven ze světa nepoveze (např. železo), jen aby ho o pár vsí dál prodal dráž? Musel by si pamatovat ceny vsí, kudy jel.                                                            | Zatím ne – kupuje jen svůj seznam, jídlo a seno; prodává cokoli z nákladu, kde je dráž, než koupil. | Kupuje jen seznam (bod 9).                        |
-| 4   | ~~Po poslední zastávce má karavana v ruce 0 mincí a na mýtě za vsí se otočí.~~ **Vyřešeno 7. 12. 2026** (Martin: „tohle je hrozná píčovina“) – díl je jen mez.                                                                                        | –                                                                                                   | Zaplatí (bod 7).                                  |
+| #   | Otázka (příklad ze hry)                                                                                                                                                                                                                               | Doporučení Clauda                         | Bez odpovědi                                      |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------- |
+| 1   | ~~Ves má 200 kg uzeného (sní ho do 1. 9.) a obilí nazbyt. Přijedou kupci a chtějí na cestu maso. Prodá jim ho?~~ **Vyřešeno 7. 12. 2026** (Martin: „To si musí vyhodnotit vesnice - vyžije i z obilí a kupci mohou za maso nabídnout zajímavou cenu“) | –                                         | Prodá, kolik nahradí obilí nad pojistkou (bod 2). |
+| 2   | 6. 12. Martin vyjmenoval, co kupci vykupují: zlato, šperky, vosk, med, víno, otroky – kožešiny ne, 22. 11. ano. Mají kupci kožešiny dál kupovat?                                                                                                      | Ano – kožešina je lehká a drahá jako med. | Kupují dál (seznam beze změny).                   |
+| 3   | ~~Má kupec kupovat i zboží, které ven ze světa nepoveze (např. železo), jen aby ho o pár vsí dál prodal dráž?~~ **Vyřešeno 7. 12. 2026** (Martin: „Ať ho klidně nakoupí. Zrovna železo je skaldné“) – přeprodává skladné zboží.                       | –                                         | Přeprodává (bod 16).                              |
+| 4   | ~~Po poslední zastávce má karavana v ruce 0 mincí a na mýtě za vsí se otočí.~~ **Vyřešeno 7. 12. 2026** (Martin: „tohle je hrozná píčovina“) – díl je jen mez.                                                                                        | –                                         | Zaplatí (bod 7).                                  |
 
 **Změřeno 7. 12. 2026** (skript `apps/web/scripts/measure-merchant-economy.ts` na kopii dev světa `bohemia_play`,
 svět 1, den světa 1681 → 2046 – 365 dní den po dni krok světa karavan a dopočet všech 10 vsí jako worker; kopie pak
@@ -485,8 +516,9 @@ brány a Soutok), hlídky ani mýto nejsou.
   (bod 7).
 - ~~**Po poslední zastávce má karavana v ruce 0 mincí** a na mýtě za ní se otočí~~ – **opraveno 7. 12. 2026**: díl
   zastávky je jen mez, karavana mýto hned za poslední vsí zaplatí (otázka 4).
-- Kupec kupuje jen svůj seznam a náklad nabídne jen tam, kde je dráž, než ho koupil (bod 9, otázka 3 otevřená);
-  při plné nosnosti nakládá napřed nejdražší zboží na kg (bod 10).
+- Kupec kupuje svůj seznam a skladné zboží na přeprodej – železo, nástroje, nářadí, keramiku a kůže tam, kde je levnější
+  než podle vyúčtování ve vsi dál na trase (bod 16, otázka 3 – Martin 7. 12. 2026); náklad nabídne jen tam, kde je
+  dráž, než ho koupil; při plné nosnosti nakládá napřed nejdražší zboží na kg (bod 10).
 - ~~**Každá ves s obydleným dvorcem bez vosku má u vosku červenou 0**~~ – **vyřešeno Martinem 7. 12. 2026**: dvorec
   bez vosku svítí loučemi a kahany, červeně jen vosk, který chybí kostelu (svíčky – bod 14).
 - ~~**Ves vosk nikdy nekupuje**~~ – **vyřešeno Martinem 7. 12. 2026**: kostel bez svíček neslouží (klesá štěstí),

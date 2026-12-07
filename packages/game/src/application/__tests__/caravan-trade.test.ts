@@ -366,3 +366,38 @@ describe('caravanStopGain – zisk zastávky ve vsi (markets.md – Zisk karavan
     expect(caravanStopGain([old])).toBe(50);
   });
 });
+
+describe('přeprodej skladného zboží (markets.md – Rozhodnutí plánu kupecké ekonomiky, bod 16)', () => {
+  // Martin 7. 12. 2026 k otázce 3: „Ať ho klidně nakoupí. Zrovna železo je skaldné“
+
+  it('withPurse nechá v nákladu zboží na přeprodej – jídlo z doby před nákladem ne', () => {
+    const c = caravan({ purse: 100, cargo: { ironBars: 30, tools: 2, grain: 40, honey: 5 } });
+    withPurse(c);
+    expect(c.cargo).toEqual({ ironBars: 30, tools: 2, honey: 5 });
+  });
+
+  it('vyúčtování naloží železo do nákladu s nákupní cenou', () => {
+    const c = caravan({ purse: 0, handed: [{ villageId: 'v', day: 10, coins: 100 }] });
+    settleHanded(c, () => [
+      entry(10, {
+        coins: 85,
+        bought: { ironBars: 30 },
+        paid: { ironBars: 15 },
+        loaded: { ironBars: 30 },
+      }),
+    ]);
+    expect(c.cargo).toEqual({ ironBars: 30 });
+    expect(c.costs).toEqual({ ironBars: 0.5 });
+  });
+
+  it('zisk zastávky počítá jen zboží seznamu – přeprodej vydělá ve světě, ne za hranicí', () => {
+    const ledger = [
+      entry(10, {
+        bought: { honey: 20, ironBars: 30 },
+        paid: { honey: 3, ironBars: 15 },
+        loaded: { honey: 20, ironBars: 30 },
+      }),
+    ];
+    expect(caravanStopGain(ledger)).toBeCloseTo(3, 9);
+  });
+});

@@ -237,3 +237,125 @@ describe('nosnost kupce karavany (capacityKg, loaded)', () => {
     expect(endless).not.toHaveProperty('loaded');
   });
 });
+
+describe('přeprodej skladného zboží (resalePrices)', () => {
+  // markets.md – Rozhodnutí plánu kupecké ekonomiky, bod 16 (Martin 7. 12. 2026 k otázce 3: „Ať ho
+  // klidně nakoupí. Zrovna železo je skaldné“): kupec koupí skladné zboží mimo seznam, kde je cena
+  // dne nižší než známá cena ve vsi dál na trase – ze zbytku dílu měšce a nosnosti po zboží seznamu
+
+  const IRON = initialPrice('ironBars'); // 0,5 mince/kg
+  /** Mince na přeprodej, když zboží seznamu na trhu není: díl bez celého dílu zlata. */
+  const spare = (coins: number): number => coins * (1 - weight('gold'));
+
+  it('koupí železo, kde je levnější než známá cena ve vsi dál – ze zbytku dílu bez zlata', () => {
+    const v = visitor({
+      caravanCoins: 100,
+      capacityKg: 340,
+      resalePrices: { ironBars: 1.5 * IRON },
+    });
+    const d = caravanDemand(v, undefined, 1, { ironBars: 30 });
+    expect(d.ironBars).toBeCloseTo(spare(100) / IRON, 6);
+    // zboží seznamu chce dál celým dílem (zlato i to, co na trhu není – cena dne)
+    expect(d.gold).toBeCloseTo(
+      caravanDemand(visitor({ caravanCoins: 100 }), undefined, 1).gold!,
+      9,
+    );
+  });
+
+  it('bez znalosti ceny dál nic; známá cena ne vyšší než cena dne – nic', () => {
+    const plain = visitor({ caravanCoins: 100, capacityKg: 340 });
+    expect(caravanDemand(plain, undefined, 1, { ironBars: 30 })).not.toHaveProperty('ironBars');
+    const same = visitor({ caravanCoins: 100, capacityKg: 340, resalePrices: { ironBars: IRON } });
+    expect(caravanDemand(same, undefined, 1, { ironBars: 30 })).not.toHaveProperty('ironBars');
+    // dražší hladina trhu – cena dne v mincích je nad známou cenou
+    const dear = visitor({
+      caravanCoins: 100,
+      capacityKg: 340,
+      resalePrices: { ironBars: 1.5 * IRON },
+    });
+    expect(caravanDemand(dear, undefined, 2, { ironBars: 30 })).not.toHaveProperty('ironBars');
+  });
+
+  it('zboží, které se kazí, a zboží mimo seznam přeprodeje nekoupí', () => {
+    const v = visitor({
+      caravanCoins: 100,
+      capacityKg: 340,
+      resalePrices: {
+        meat: 10 * initialPrice('meat'),
+        cheese: 10 * initialPrice('cheese'),
+        hay: 10 * initialPrice('hay'),
+        logs: 10 * initialPrice('logs'),
+        cows: 10 * initialPrice('cows'),
+        swords: 10 * initialPrice('swords'),
+      },
+    });
+    const supply = { meat: 100, cheese: 100, hay: 100, logs: 10, cows: 2, swords: 2 };
+    const d = caravanDemand(v, undefined, 1, supply);
+    for (const good of Object.keys(supply)) expect(d).not.toHaveProperty(good);
+  });
+
+  it('zboží seznamu má přednost – med na trhu ubere z dílu i z nosnosti', () => {
+    const v = visitor({
+      caravanCoins: 100,
+      capacityKg: 30,
+      resalePrices: { ironBars: 1.5 * IRON },
+    });
+    const d = caravanDemand(v, undefined, 1, { honey: 100, ironBars: 100 });
+    const honeyKg = (100 * weight('honey')) / initialPrice('honey');
+    expect(d.honey).toBeCloseTo(honeyKg, 9);
+    // nosnost 30 kg: napřed med, na železo zbytek
+    expect(d.ironBars).toBeCloseTo(30 - honeyKg, 6);
+    // velká nosnost: na železo jen díl bez zlata a bez medu na trhu
+    const big = visitor({
+      caravanCoins: 100,
+      capacityKg: 340,
+      resalePrices: { ironBars: 1.5 * IRON },
+    });
+    const coins = spare(100) - 100 * weight('honey');
+    expect(caravanDemand(big, undefined, 1, { honey: 100, ironBars: 100 }).ironBars).toBeCloseTo(
+      coins / IRON,
+      6,
+    );
+  });
+
+  it('nosnost dostane napřed zboží s největším rozdílem cen na kg', () => {
+    const TOOLS = initialPrice('tools');
+    const v = visitor({
+      caravanCoins: 1_000,
+      capacityKg: 10,
+      // železo +0,25 mince/kg, nástroje +0,33 mince/kg
+      resalePrices: { ironBars: 1.5 * IRON, tools: 1.5 * TOOLS },
+    });
+    const d = caravanDemand(v, undefined, 1, { ironBars: 100, tools: 100 });
+    expect(d.tools).toBeCloseTo(10, 9);
+    expect(d).not.toHaveProperty('ironBars');
+  });
+
+  it('zboží, které tu sám prodává, nekupuje', () => {
+    const v = visitor({
+      caravanCoins: 100,
+      capacityKg: 340,
+      resalePrices: { ironBars: 1.5 * IRON },
+      cargoForSale: { ironBars: 10 },
+    });
+    v.goods.ironBars = 10;
+    expect(caravanDemand(v, undefined, 1, { ironBars: 30 })).not.toHaveProperty('ironBars');
+  });
+
+  it('naložené železo nosnost ubírá; koupené na přeprodej naloží celé (loadBought)', () => {
+    const v = visitor({
+      caravanCoins: 100,
+      capacityKg: 20,
+      resalePrices: { ironBars: 1.5 * IRON },
+    });
+    loadBought(v, 'ironBars', 15);
+    expect(v.loaded).toEqual({ ironBars: 15 });
+    expect(caravanDemand(v, undefined, 1, { ironBars: 30 }).ironBars).toBeCloseTo(5, 9);
+  });
+
+  it('zaplacené za železo není jídlo na cestu – díl zboží seznamu nezmenší', () => {
+    const v = visitor({ caravanCoins: 100, paid: { ironBars: 10 } });
+    v.goods.coins = 90;
+    expect(caravanBudget(v).gold).toBeCloseTo(100 * weight('gold'), 9);
+  });
+});

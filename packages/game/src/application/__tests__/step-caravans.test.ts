@@ -1374,3 +1374,83 @@ describe('stepCaravans – zisk zastávek (markets.md – Zisk karavany; Martin 
     expect(eventsOf(w.inbox, c.d.key, 'toll-paid')).toHaveLength(1);
   });
 });
+
+describe('stepCaravans – přeprodej skladného zboží (markets.md – Rozhodnutí plánu kupecké ekonomiky, bod 16)', () => {
+  // Martin 7. 12. 2026 k otázce 3: „Ať ho klidně nakoupí. Zrovna železo je skaldné“ – kupci ví
+  // o cenách jen to, co kupci zapsali do vyúčtování vsí
+  const seed = 1;
+  const d = caravanDepartures(seed, YEAR)[0]!;
+  const route = routeOf(seed, barePlan(seed, d));
+  const IRON = 0.5;
+
+  /** Vyúčtování jiné karavany s cenami dne skladného zboží. */
+  const seen = (day: number, prices: CaravanLedgerEntry['prices']): CaravanLedgerEntry => ({
+    key: 'caravan:jina:1',
+    day,
+    coins: 0,
+    bought: {},
+    paid: {},
+    cargo: {},
+    ...(prices ? { prices } : {}),
+  });
+
+  const firstTrade = (w: World): unknown => {
+    const [first] = eventsOf(w.inbox, d.key, 'merchants-arrive');
+    return first?.body.kind === 'merchants-arrive' ? first.body.trade : undefined;
+  };
+
+  it('zastávka předá nejvyšší známé ceny vsí dál na trase – z jejich posledního vyúčtování', async () => {
+    const w = world(seed);
+    w.caravans.rows = [
+      // vlastní ves zastávky se nepočítá – kupci jsou v ní
+      caravanRow(route[0]!, { ledger: [seen(START - 10, { ironBars: 4 * IRON })] }),
+      caravanRow(route[2]!, {
+        ledger: [
+          seen(START - 30, { ironBars: 3 * IRON, tools: 1 }),
+          seen(START - 5, { ironBars: 1.2 * IRON }),
+        ],
+      }),
+      caravanRow(route[4]!, { ledger: [seen(START - 20, { ironBars: 1.5 * IRON })] }),
+    ];
+    w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
+    await stepCaravans(w.deps, d.day);
+    expect(firstTrade(w)).toMatchObject({ resalePrices: { ironBars: 1.5 * IRON } });
+    expect((firstTrade(w) as { resalePrices: object }).resalePrices).not.toHaveProperty('tools');
+  });
+
+  it('bez cen ve vyúčtování vsí dál – zápis bez známých cen (jako dřív)', async () => {
+    const w = world(seed);
+    w.caravans.rows = [
+      caravanRow(route[0]!),
+      caravanRow(route[2]!, { ledger: [seen(START - 5, undefined)] }),
+    ];
+    w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
+    await stepCaravans(w.deps, d.day);
+    expect(firstTrade(w)).not.toHaveProperty('resalePrices');
+  });
+
+  it('železo z vyúčtování jede v nákladu dál – další ves ho dostane s nákupní cenou', async () => {
+    const w = world(seed);
+    w.caravans.rows = [caravanRow(route[0]!), caravanRow(route[2]!)];
+    w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
+    await stepCaravans(w.deps, d.day);
+    w.caravans.rows[0] = caravanRow(route[0]!, {
+      ledger: [
+        {
+          key: d.key,
+          day: d.day + 1,
+          coins: 1_665,
+          bought: { ironBars: 30 },
+          paid: { ironBars: 15 },
+          cargo: {},
+          loaded: { ironBars: 30 },
+        },
+      ],
+    });
+    await stepCaravans(w.deps, d.day + 60);
+    const posts = eventsOf(w.inbox, d.key, 'merchants-arrive');
+    expect(posts.at(-1)?.body).toMatchObject({
+      trade: { cargo: { ironBars: 30 }, costs: { ironBars: IRON } },
+    });
+  });
+});

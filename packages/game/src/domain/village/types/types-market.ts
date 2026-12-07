@@ -323,6 +323,13 @@ export interface MarketVisitor {
    * měšce (`caravanCoins`). Chybí = nic.
    */
   loaded?: TradeGoods;
+  /**
+   * Nejvyšší známá cena v mincích za jednotku skladného zboží `CARAVANS.resaleGoods` ve vsích dál na
+   * trase karavany (`CaravanHandout.resalePrices` – markets.md, Rozhodnutí plánu kupecké ekonomiky,
+   * bod 16): kde je cena dne nižší, kupec ho koupí na přeprodej (`caravanDemand`). Chybí = nic neví,
+   * na přeprodej nekupuje.
+   */
+  resalePrices?: TradeGoods;
 }
 
 /**
@@ -344,6 +351,13 @@ export interface CaravanHandout {
    * (karavana bez otroků, zápis z doby před otroky).
    */
   eaters?: number;
+  /**
+   * Nejvyšší známá cena v mincích za jednotku skladného zboží `CARAVANS.resaleGoods` ve vsích na
+   * zbytku plánu karavany za touto mapou (`CaravanLedgerEntry.prices` jejich vyúčtování – markets.md,
+   * Rozhodnutí plánu kupecké ekonomiky, bod 16): kupec ho koupí na přeprodej, kde je levnější. Chybí
+   * = nic neví.
+   */
+  resalePrices?: TradeGoods;
 }
 
 /**
@@ -368,6 +382,13 @@ export interface CaravanLedgerEntry {
    * zboží seznamu `MERCHANTS.wants`.
    */
   loaded?: TradeGoods;
+  /**
+   * Ceny dne v mincích za jednotku (× hladina) skladného zboží `CARAVANS.resaleGoods`, na které má trh
+   * vsi při odjezdu kupce cenu (markets.md – Rozhodnutí plánu kupecké ekonomiky, bod 16): co kupec
+   * viděl – karavany podle nich kupují na přeprodej. Chybí = zápis z doby před přeprodejem nebo trh
+   * bez takové ceny.
+   */
+  prices?: TradeGoods;
 }
 
 /**

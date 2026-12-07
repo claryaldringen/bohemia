@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CARAVAN_DAY_KG } from '../../../landscape/premium/value';
 import { FOOD_NEED_KG_PER_YEAR } from '../rules-fields';
-import { CARAVANS } from '../rules-merchants';
+import { CARAVANS, MERCHANTS } from '../rules-merchants';
+import { TRADE_GOOD_VALUES } from '../rules-trade';
 
 // Čísla karavan (markets.md – Mýto a cesty karavan).
 
@@ -31,7 +32,18 @@ describe('CARAVANS', () => {
       // vyúčtování kupce karavany ve vsi – technická mez paměti (plán kupecké ekonomiky,
       // Rozhodnutí plánu 12)
       ledgerDays: 365,
+      // skladné zboží na přeprodej (markets.md – Rozhodnutí plánu kupecké ekonomiky, bod 16 – Martin
+      // 7. 12. 2026: „Ať ho klidně nakoupí. Zrovna železo je skaldné“)
+      resaleGoods: ['pottery', 'tools', 'woodTools', 'ironBars', 'hides'],
     });
+  });
+
+  it('zboží na přeprodej je mimo seznam kupce a na kg dražší než obilí', () => {
+    for (const good of CARAVANS.resaleGoods) {
+      expect(MERCHANTS.wants).not.toHaveProperty(good);
+      const { valueKg, carryKg } = TRADE_GOOD_VALUES[good];
+      expect(valueKg / carryKg).toBeGreaterThan(TRADE_GOOD_VALUES.grain.valueKg);
+    }
   });
 
   it('CARAVAN_DAY_KG ze CARAVANS má hodnotu jako dřív z PREMIUM_VALUE.caravan (≈ 7,9 kg)', () => {

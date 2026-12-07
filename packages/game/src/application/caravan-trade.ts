@@ -21,20 +21,28 @@ import type { CaravanHanded, MerchantCaravan } from './caravans';
 // Martin: „tohle je hrozná píčovina“ k otočení na mýtě s mincemi u kupců). Čisté pomocníky kroku
 // světa karavan (`stepCaravans`) – mutují jen karavanu.
 
-/** Zboží seznamu kupců (`MERCHANTS.wants`) – jen to karavana veze jako náklad (Rozhodnutí plánu 9). */
+/** Zboží seznamu kupců (`MERCHANTS.wants`) – karavana ho veze ven ze světa (Rozhodnutí plánu 9). */
 const LIST: TradeGoods = MERCHANTS.wants;
 const isListGood = (good: TradeGood): boolean => (LIST[good] ?? 0) > 0;
 
 /**
+ * Zboží v nákladu karavany: zboží seznamu a skladné zboží na přeprodej (`CARAVANS.resaleGoods` –
+ * markets.md, Rozhodnutí plánu kupecké ekonomiky, bod 16).
+ */
+const isCargoGood = (good: TradeGood): boolean =>
+  isListGood(good) || (CARAVANS.resaleGoods as readonly TradeGood[]).includes(good);
+
+/**
  * Karavana, která vjela před měšcem (bez `purse`), dostane plný měšec `caravanPurse()` a prázdný
  * náklad (Rozhodnutí plánu 13). Náklad z doby před Úlohou 3b nesl i jídlo na cestu z vyúčtování
- * (obilí, seno…) – v nákladu zůstane jen zboží seznamu (návrh Clauda). Idempotentní.
+ * (obilí, seno…) – v nákladu zůstane jen zboží seznamu a zboží na přeprodej (návrh Clauda).
+ * Idempotentní.
  */
 export function withPurse(c: MerchantCaravan): void {
   c.purse ??= caravanPurse();
   c.cargo ??= {};
   for (const good of Object.keys(c.cargo) as TradeGood[]) {
-    if (!isListGood(good)) delete c.cargo[good];
+    if (!isCargoGood(good)) delete c.cargo[good];
   }
 }
 
@@ -215,7 +223,9 @@ function addLoaded(c: MerchantCaravan, entry: CaravanLedgerEntry): void {
  * vyúčtování, která ves drží (zápisy `CARAVANS.ledgerDays` dní před posledním odjezdem kupců – ves,
  * kam karavany přestaly jezdit, drží poslední nákupy). Pevnou cenu za hranicí svět nemá (Martin
  * 6. 12. 2026: „to je nesmysl“) – zisk zastávky se měří obratem: zboží, které karavana za hranicí
- * prodá, tu koupila za tolik mincí (návrh Clauda). Návštěva bez nákupu se počítá; bez vyúčtování 0.
+ * prodá, tu koupila za tolik mincí (návrh Clauda). Jen zboží seznamu – zboží na přeprodej vydělá na
+ * rozdílu cen ve světě, ne obratem za hranicí (bod 16, návrh Clauda). Návštěva bez nákupu se počítá;
+ * bez vyúčtování 0.
  */
 export function caravanStopGain(ledger: readonly CaravanLedgerEntry[] | undefined): number {
   if (!ledger || ledger.length === 0) return 0;
@@ -224,7 +234,7 @@ export function caravanStopGain(ledger: readonly CaravanLedgerEntry[] | undefine
     const loaded = loadedOf(entry);
     for (const good of TRADE_GOODS) {
       const amount = loaded[good] ?? 0;
-      if (good === COIN_GOOD || !(amount > 0)) continue;
+      if (!isListGood(good) || !(amount > 0)) continue;
       coins += loadedPaid(entry, good, amount);
     }
   }
