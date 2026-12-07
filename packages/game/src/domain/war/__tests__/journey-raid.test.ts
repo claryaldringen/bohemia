@@ -276,3 +276,40 @@ describe('raidHostOf', () => {
     expect(host.target.villageId).toBe('knezice');
   });
 });
+
+describe('Druhá skupina téže výpravy se přidá k běžícímu nájezdu (groups.md, bod 30)', () => {
+  const ATTACK_A = command(LAUNCH + 1, 1, { kind: 'attack', people: [1, 2], target: T });
+  const opened = (s: JourneyState): boolean => s.raids?.[0]?.battle !== undefined;
+  const attackers = (s: JourneyState): number[] =>
+    (s.raids?.[0]?.battle?.fighters ?? []).filter((f) => f.side === 'attack').map((f) => f.ref);
+
+  it('obě skupiny dojdou naráz – jeden nájezd, útočníci obou skupin na jedné straně', () => {
+    const both = [ATTACK_A, command(LAUNCH + 1, 2, { kind: 'attack', people: [3], target: T })];
+    const run = raid(both);
+    // ves se přesile vzdá hned v prvním taktu – jeden nájezd, kořist nesou lidé obou skupin
+    expect(bodies(run, 'knezice', 'raid-result')).toHaveLength(1);
+    expect(run.attacks).toHaveLength(1);
+    expect(run.state.members.every((m) => (m.lootKg ?? 0) > 0)).toBe(true);
+    expect(run.state.parties.every((p) => p.attack === undefined)).toBe(true);
+  });
+
+  it('přijde-li za boje, vstoupí do něj u svého hloučku; konec nájezdu pro obě skupiny', () => {
+    // jeden muž proti vsi – ves se nevzdá hned, boj běží, než dojdou ostatní
+    const alone = command(LAUNCH + 1, 1, { kind: 'attack', people: [3], target: T });
+    const start = stepWhile(journey(), [alone], (s) => !opened(s));
+    expect(attackers(start.state)).toHaveLength(1);
+    const late = command(start.state.tick + 1, 2, { kind: 'attack', people: [1, 2], target: T });
+    const joined = stepWhile(start.state, [late], (s) => attackers(s).length < 3);
+    const r = joined.state.raids![0]!;
+    expect(r.parties).toHaveLength(2);
+    const one = r.people.indexOf(1);
+    const fighter = r.battle!.fighters.find((f) => f.side === 'attack' && f.ref === one)!;
+    const group = joined.state.groups.find((g) =>
+      joined.state.members.some((m) => m.ref.personId === 1 && m.group === g.id),
+    )!;
+    expect(Math.hypot(fighter.pos.x - group.pos.x, fighter.pos.z - group.pos.z)).toBeLessThan(15);
+    const end = raid([], joined.state);
+    expect(end.state.raids).toBeUndefined();
+    expect(end.state.parties.every((p) => p.attack === undefined)).toBe(true);
+  });
+});

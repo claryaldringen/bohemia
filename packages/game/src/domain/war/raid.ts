@@ -244,6 +244,39 @@ function battleAttackers(s: RaidHost, field: BattleField): BattleAttacker[] {
   });
 }
 
+/**
+ * Muži, kteří k běžícímu boji přibyli (druhá skupina výpravy u nájezdu – `joinRaid`, groups.md,
+ * bod 30): kdo stojí na nohou na mapě cíle a v boji ještě není, vstoupí do něj u svého hloučku
+ * (šik jako na začátku – `battleAttackers`); nový hlouček dostane skupinu boje. Rozhodnutý boj ani
+ * boj bez nových nic nezmění. Volá jen nájezd skupiny (`raidStep`) – tažení beze změny (Úloha B3).
+ */
+export function admitAttackers(s: RaidHost, ctx: TickContext): void {
+  const b = s.battle;
+  if (!b || b.outcome !== 'ongoing') return;
+  const inBattle = new Set(b.fighters.flatMap((f) => (f.side === 'attack' ? [f.ref] : [])));
+  const onTarget = new Set(
+    s.groups.filter((g) => sameCell(g.cell, s.target.cell)).map((g) => g.id),
+  );
+  const fresh = s.members.some(
+    (m, i) => m.status === 'active' && !m.wounded && onTarget.has(m.group) && !inBattle.has(i),
+  );
+  if (!fresh) return;
+  const attackers = battleAttackers(s, battleFieldOf(s, ctx)).filter(
+    (a) => !inBattle.has(a.member),
+  );
+  const known = new Set(b.groups.flatMap((g) => (g.side === 'attack' ? [g.id] : [])));
+  const added = openBattle({
+    attackers,
+    defenders: [],
+    groups: battleGroups(s).filter((g) => !known.has(g.id)),
+    commander: null,
+    deputy: null,
+    liveCommand: false,
+  });
+  b.fighters.push(...added.fighters);
+  b.groups.push(...added.groups);
+}
+
 /** Skupiny tažení do boje – rozkaz, místo držení a způsob prolomení. */
 function battleGroups(s: RaidHost): NewBattle['groups'] {
   return s.groups.map((g) => ({

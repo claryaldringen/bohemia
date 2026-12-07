@@ -720,6 +720,11 @@ bojovníci, pose, rng, dovednost?)` – dovednost `Fighter.bowSkill` (muž rodu 
   skupiny na ves) – `raidTick` a `reportRaid` nad hostitelem z výpravy; `reportRaid(s, ctx, out,
 capacityKg)` dostane nosnost skupiny (lidé a vozy – `capacityOf`), tažení ji nedává (`lootCapacity`).
   Háčky skupiny: `turnBack` boj ukončí (`leaveBattle`), `syncControl` a `lookAtTarget` nic.
+  Přidání do běžícího boje (Úloha B4b) – `admitAttackers(s, ctx)` (`raid.ts`, volá jen `raidStep`
+  před `raidTick`): kdo z hostitele stojí na nohou na mapě cíle a v boji ještě není (bojovník s jeho
+  číslem chybí), vstoupí u svého hloučku (šik `battleAttackers` jako na začátku, skupina boje
+  `battleGroups` jen pro nový hlouček – `openBattle` jen pro nové a připojit). Rozhodnutý boj nic;
+  tažení ho nevolá (beze změny).
 
 ## Přechod hradby v boji (hradby Ú9)
 

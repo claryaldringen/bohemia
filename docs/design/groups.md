@@ -236,8 +236,9 @@ Doplnění při Úloze B4 (7. 12. 2026, body 1, 2, 4, 10 a 15 – návrh Clauda,
   dvorce (tam, kam míří tažení) a nájezd začne, jakmile tam některý její hlouček stojí; boj u vsi je
   tentýž jako u tažení (opevnění, brány, prolomení, útěk a vzdání vsi). Ves rodu ve válce jde napadnout
   vždy, jinak jen tlačítkem Útok (přepadení, válka prvním útokem); vlastní rod jen tlačítkem Útok
-  (bod 15). Na ves, na kterou už jde nájezd téže výpravy, další skupina nezaútočí – stojí a čeká
-  (přidání do běžícího nájezdu zatím ne).
+  (bod 15). Další skupina téže výpravy, která dojde k vsi, na kterou už jde nájezd, se k němu přidá –
+  útočníci na jedné straně, do běžícího boje vstoupí u svého hloučku (bod 30; Úloha B4b, návrh
+  Clauda pro nájezd). Skupiny jiných výprav zatím jedou na tutéž ves vlastní nájezd.
 - **V nájezdu bojuje každý sám** jako v boji skupin – nikdo není velitel řízený hráčem; ze zimy
   únava není (bod 5). Pobít / Odvést / Nechat platí pro všechny vzdané i pro raněné a vzdané muže
   rodu a šlechtice (hráč vede jako živé tažení); bez volby se odvádí.

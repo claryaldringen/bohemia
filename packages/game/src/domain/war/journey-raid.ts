@@ -20,7 +20,7 @@ import type {
 import { sendGroup } from './movement';
 import { lootTotals } from './raid-apply';
 import type { RaidHooks, RaidHost } from './raid-host';
-import { leaveBattle, raidTick, reportRaid } from './raid';
+import { admitAttackers, leaveBattle, raidTick, reportRaid } from './raid';
 import { WAR } from './rules-war';
 
 // Útok skupiny výpravy na ves (groups.md – body 1, 2, 4, 10 a 15; plán 2026-12-06-groups – Úloha
@@ -123,7 +123,8 @@ export function raidHostOf(
  * (zanikla, odešla) – útok skončí, skupina stojí a čeká. Jinak všechny její hloučky jdou k místu vsi
  * (`VillageTarget.pos` – branka dvorce jako cíl tažení); jakmile hlouček poslaný ke vsi stojí na
  * mapě cíle (došel, nebo dál nemůže), začne nájezd (`openRaid`). Nájezd výpravy na tutéž ves už
- * běží – skupina stojí a čeká (přidání k běžícímu nájezdu zatím ne – návrh Clauda, Úloha B4).
+ * běží – skupina se k němu přidá (`joinRaid` – groups.md, bod 30; Úloha B4b): útočníci obou skupin
+ * na jedné straně.
  */
 export function approachVillage(
   s: JourneyState,
@@ -138,8 +139,7 @@ export function approachVillage(
   if (own.length === 0) return;
   const map = ctx.world.landscapeOf(t.cell);
   if (map === null) throw new MissingData([{ ...t.cell }], []);
-  const busy = (s.raids ?? []).some((r) => r.target.villageId === t.villageId);
-  if (!map.villageIds.includes(t.villageId) || busy) {
+  if (!map.villageIds.includes(t.villageId)) {
     delete p.attack;
     stopRest(s, p, out);
     return;
@@ -147,7 +147,9 @@ export function approachVillage(
   const sent = (g: JourneyGroup): boolean =>
     g.goal !== null && sameCell(g.goal.cell, t.cell) && samePos(g.orderedPos ?? g.goal.pos, t.pos);
   if (own.some((g) => sent(g) && g.arrived && sameCell(g.cell, t.cell))) {
-    openRaid(s, p, t, tick, out);
+    const running = (s.raids ?? []).find((r) => r.target.villageId === t.villageId);
+    if (running) joinRaid(s, running, p, out);
+    else openRaid(s, p, t, tick, out);
     return;
   }
   for (const g of own) {
@@ -193,6 +195,25 @@ function openRaid(
 }
 
 /**
+ * Druhá skupina výpravy u vsi, na kterou už výprava jede nájezd (groups.md, bod 30 – Martin
+ * 6. 12. 2026: „Ano, každý může zaútočit na toho na oho chce.“): skupina vede nájezd s ostatními
+ * (`raid.parties`), její živí lidé přibudou za dosavadní útočníky (`raid.people` – čísla v boji
+ * zůstanou) a do běžícího boje vstoupí v příštím taktu nájezdu (`admitAttackers`). Válku už začal
+ * první útok (týž rod vsi). Skupina stojí, čekání neběží – jako při začátku nájezdu.
+ */
+function joinRaid(s: JourneyState, raid: JourneyRaid, p: JourneyParty, out: TickOut): void {
+  const groups = new Set(s.groups.filter((g) => g.party === p.id).map((g) => g.id));
+  const known = new Set(raid.people);
+  raid.parties.push(p.id);
+  for (const m of s.members) {
+    if (m.status !== 'active' || !groups.has(m.group) || known.has(m.ref.personId)) continue;
+    raid.people.push(m.ref.personId);
+  }
+  stopRest(s, p, out);
+  p.arrivedTick = null;
+}
+
+/**
  * Takt nájezdu: nikdo ho nevede (skupiny odešly rozkazem, nikdo nežije) – boj skončí ústupem;
  * jinak bojovníci, kteří už nájezd nevedou, odejdou z boje (`dropStrays`) a `raidTick` (první takt
  * postaví bojiště). Ves dostane `raid-day` na každý den boje. Konec boje: výsledek do vsí jednou
@@ -221,6 +242,7 @@ export function raidStep(
   if (leading.size === 0) hooks.turnBack('arrived');
   else {
     dropStrays(host);
+    admitAttackers(host, ctx);
     raidTick(host, tick, ctx, out, hooks);
   }
   if (host.battle?.outcome === 'ongoing' || (host.battle && raid.raidDays === undefined)) {

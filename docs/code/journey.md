@@ -1726,11 +1726,17 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   `surrender` (`order` – `kill` / `lead` / `leave`, lidé výpravy bez rekrutů) → záměr `surrender`
   → `JourneyParty.surrendered` skupin vybraných (`surrenderOrder` v `journey-parties.ts`).
 - **Přiblížení** (`approachVillage` – z `fightTick` pro skupinu s cílem ves mimo nájezd) – ves na
-  mapě cíle už není, nebo na ni výprava už jede nájezd – útok skončí (`stopRest`). Jinak hloučky jdou
-  na `pos` (`sendGroup`); hlouček poslaný ke vsi, který na mapě cíle stojí (`arrived` – došel, nebo
-  dál nemůže), začne nájezd (`openRaid`): `JourneyRaid` (`JourneyState.raids`) s lidmi skupiny
-  (`people` – pořadí = číslo útočníka v boji), útok rodu vsi (`attacks` – válka prvním útokem;
-  vlastní rod válku nezačne).
+  mapě cíle už není – útok skončí (`stopRest`). Jinak hloučky jdou na `pos` (`sendGroup`); hlouček
+  poslaný ke vsi, který na mapě cíle stojí (`arrived` – došel, nebo dál nemůže), začne nájezd
+  (`openRaid`): `JourneyRaid` (`JourneyState.raids`) s lidmi skupiny (`people` – pořadí = číslo
+  útočníka v boji), útok rodu vsi (`attacks` – válka prvním útokem; vlastní rod válku nezačne).
+- **Druhá skupina** (Úloha B4b – groups.md, bod 30) – jede-li už výprava nájezd na tutéž ves,
+  skupina, která k ní dojde, se přidá (`joinRaid`): `raid.parties` + její živí lidé za dosavadní
+  (`raid.people` – čísla v boji zůstanou), stojí bez čekání; válku už začal první útok. Do běžícího
+  boje vstoupí v příštím taktu nájezdu (`admitAttackers` – war.md, Nájezd nad `RaidHost`); boj ještě
+  neotevřený je vezme rovnou. Útočníci všech skupin jsou na jedné straně, konec nájezdu platí pro
+  všechny (`finishRaid`). Skupiny jiných výprav se k nájezdu zatím nepřidávají (útok jiné výpravy na
+  tutéž ves je její vlastní nájezd).
 - **Hostitel** (`raidHostOf(s, raid, home)`) – `RaidHost` z výpravy: útočníci `raid.people` silou
   podle člověka (`fightStrength`, jezdec s koněm – `riderHorse`), `vigor` 1 (bez mrazu – bod 5),
   `forced` false; kdo nájezd nevede, je `deserted` (jiná skupina) či `fallen` (padl, ves ho nezná).
