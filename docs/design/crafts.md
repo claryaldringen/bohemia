@@ -475,9 +475,15 @@ nejsou ověřené).
 - **Jámy:** každá dávka otevře **jámu** kousek kolem místa (do 6 m, poloha ze seedu vsi –
   `VillageState.orePits`: poloha, kolik rudy z ní vzešlo, den posledního kopání). Jámy
   **zarůstají** a po **10 letech** zmizí (jako zbytky jam obydlí).
-- **Cesty:** kopání a nošení jde v síti pěšin z kovárny (jen domácnost kováře) – k rudišti
-  a k milíři vznikne pěšina; jízdy vozu pro rudu a uhlí jdou do ročního provozu cest (vyjeté
-  cesty). Kovář, který jede s vozem, pěšinu nevyšlape.
+- **Cesty:** ~~kopání a nošení jde v síti pěšin z kovárny (jen domácnost kováře) – k rudišti
+  a k milíři vznikne pěšina~~ (do 5. 12. 2026). **Rudiště je stavba s cestou** (Martin 5. 12. 2026:
+  „rudiště u vody je považováno také za stavbu“ – [building-paths.md](building-paths.md)): s výběrem
+  rudiště k němu vede cesta hned plná vyšlapaná (nic se nestaví); vyčerpané rudiště cestu nedrží
+  a ta zarůstá jako cesta ke stržené stavbě. Chůze na rudiště (`OreSite.walkM`) se při výběru
+  odhadne po pevných cestách a rovně, s nejbližším přepočtem po síti cest a posledním kusem od
+  dveří kovárny (building-paths.md – Chůze po síti). K milíři cesta nevede (milíř je dočasný
+  v lese – plán cest ke stavbám, Otázka 1). Jízdy vozu pro rudu a uhlí jdou dál do ročního
+  provozu cest (příznak vyjeté cesty).
 
 ### Rudiště a hliniště na očích
 
@@ -590,7 +596,7 @@ Clauda (odhad, `CLAY` v `rules/`).
   keramiky ročně vydrží na jednom místě desítky let), pak další aspoň 20 m od vyčerpaného
   (`Workshop.claySite`, `claySitesUsed`). Bez mokřiny i vody – `no-clay`, hrnčíř pracuje se vsí,
   upozornění „Hrnčíř nemá hlínu“. Na očích jako rudiště ([Rudiště a hliniště na
-  očích](#rudiště-a-hliniště-na-očích)).
+  očích](#rudiště-a-hliniště-na-očích)). **Hliniště je stavba s cestou jako rudiště** (Martin 5. 12. 2026: „ano“ – Otázka 7 plánu cest ke stavbám, [building-paths.md](building-paths.md)).
 - **Jámy:** každá dávka otevře jámu hlíny kousek kolem hliniště (`VillageState.orePits` s `clay`),
   zarůstá a po 10 letech zmizí jako jámy rudiště.
 - **Kód:** rudu i hlínu kope jedna funkce `workDug` (`smith-supply.ts` – `DugMaterial`: zásoba,

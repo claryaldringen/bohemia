@@ -11,11 +11,18 @@ pevné cesty a stromy u nich, viz [Fáze 1 – jak je postavená](#fáze-1--jak-
 **Od 22. 10. 2026 platí [Nový systém cest](#nový-systém-cest-22-10-2026)** (Martin, issue #6
 a #3; převod starých vsí Martin 23. 10. 2026). Části níž označené „nahrazeno“ jsou historie.
 
+**Od 5. 12. 2026 platí [cesty ke stavbám](building-paths.md)** (Martin 5. 12. 2026): cesta vzniká
+jen ke stavbě – vyšlapou ji stavitelé během stavby odbočkou z nejbližší cesty – a drží ji stavba,
+ne provoz; lidé chodí po síti cest a mimo ni jen posledním kusem. Vyšlapanost, vznik cest
+z chůze a úklid sítě zmizely ([historie pěšin](history/paths-history.md)). Druhy cest, vylepšení
+hráčem, vozová cesta a zemská stezka platí beze změny.
+
 ## Nový systém cest (22. 10. 2026)
 
 Pravidla 1–11 (Martin 22. 10. 2026) jsou doslova v [paths.md – Pravidla](paths.md#pravidla-martin-22-10-2026).
 Kudy se chodí, trasy, vyšlapanost, vznik cest, síť (kotvy, pahýly), křižovatky, cesty k vchodům
-a převod: [paths.md](paths.md). Tady druhy cest, zarůstání podle druhů, úprava s hatí a lávkou,
+a převod: [paths.md](paths.md); vznik cest ke stavbám a chůze po síti od 5. 12. 2026:
+[building-paths.md](building-paths.md). Tady druhy cest, zarůstání podle druhů, úprava s hatí a lávkou,
 vozová cesta po staré cestě a lidé při práci na cestě. Čísla jsou návrh Clauda (Martin 22. 10. 2026: čísla zvolí Claude sám). Plán: [2026-10-23-roads-v2.md](../superpowers/plans/2026-10-23-roads-v2.md).
 
 ### Druhy cest a rychlosti (pravidlo 5)
@@ -24,13 +31,13 @@ Martin (22. 10. 2026): „pro chodce jsou vyšlapaná a vyježděná cesta stejn
 a vozová; upravená cesta zrychluje i vozy; stromy a jabloně u cesty zrychlují všechny druhy o svůj
 koeficient.“ Dnešní čísla (Martin 19. a 20. 10. 2026) to splňují a zůstávají:
 
-| Druh                       | Pěšky                 | Vůz                                | Kdo ji založí                               |
-| -------------------------- | --------------------- | ---------------------------------- | ------------------------------------------- |
-| vyšlapaná                  | 1,5                   | 1,3                                | lidé chozením (paths.md – Vyšlapanost)      |
-| vyježděná                  | 1,5                   | 1,6                                | vyšlapaná, kudy jezdí vozy (1. 11.)         |
-| upravená (s hatí a lávkou) | 1,7, i přes mokřinu   | 1,8, hať i přes mokřinu; brod 0,33 | hráč – „Upravit cestu“                      |
-| vozová                     | 1,7, i přes mokřinu   | 2,2, i přes mokřinu; brod 0,33     | hráč – „Upravit pro vozy“ na upravené cestě |
-| zemská stezka              | beze změny (trade.md) | beze změny                         | hráč (beze změny)                           |
+| Druh                       | Pěšky                 | Vůz                                | Kdo ji založí                                   |
+| -------------------------- | --------------------- | ---------------------------------- | ----------------------------------------------- |
+| vyšlapaná                  | 1,5                   | 1,3                                | stavitelé – cesta ke stavbě (building-paths.md) |
+| vyježděná                  | 1,5                   | 1,6                                | vyšlapaná, kudy jezdí vozy (1. 11.)             |
+| upravená (s hatí a lávkou) | 1,7, i přes mokřinu   | 1,8, hať i přes mokřinu; brod 0,33 | hráč – „Upravit cestu“                          |
+| vozová                     | 1,7, i přes mokřinu   | 2,2, i přes mokřinu; brod 0,33     | hráč – „Upravit pro vozy“ na upravené cestě     |
+| zemská stezka              | beze změny (trade.md) | beze změny                         | hráč (beze změny)                               |
 
 - **Stromy +0,03, jabloně +0,05** × olemovaný podíl úseku – pro všechny druhy, pěšky i vozem
   ([Stromy u cesty zrychlí chůzi](#stromy-u-cesty-zrychlí-chůzi)). Nově i na hati a vozové cestě
@@ -41,6 +48,12 @@ koeficient.“ Dnešní čísla (Martin 19. a 20. 10. 2026) to splňují a zůst
 
 Martin (22. 10. 2026): „cesta, po které se nechodí, postupně zaroste a zmizí. Platí to pro každou
 cestu, i upravenou a vozovou, jen pro ty pomaleji.“ Návrh Clauda:
+
+> **Od 5. 12. 2026** stav kusu nedrží provoz, ale stavba ([building-paths.md](building-paths.md) –
+> Pravidlo 3): cesta ke stojící stavbě je plná, cesta, která k žádné stavbě nevede, klesá
+> o udržovací práh druhu za den – zmizí za tytéž roky (5 / 15 / 30) jako dřív cesta bez provozu.
+> Sloupec „Udrží ji“ a provoz kusu níž jsou historie; provoz pěších po síti slouží správci jen
+> k vylepšování cest.
 
 | Druh                   | Udrží ji (cest za den) | Bez provozu zmizí za | Plný stav (cesto-dny) |
 | ---------------------- | ---------------------- | -------------------- | --------------------- |
