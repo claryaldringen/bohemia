@@ -9,8 +9,8 @@ import { partyDefenders, patrolFightEnd, patrolInSight, targetPatrolSpots } from
 import {
   battleForts,
   battleTick,
-  formationSpot,
   openBattle,
+  rankSpot,
   type BattleAttacker,
   type BattleField,
   type BattleState,
@@ -212,9 +212,9 @@ function fuelOf(village: VillageState): Pos[] {
 }
 
 /**
- * Muži tažení do boje – kdo stojí na nohou na mapě cíle; šik po skupinách – pět v řadě po 2 m, ať
- * muži nestojí v jednom bodě; místo, kam boj nevstoupí (hustý les u průseku, voda, sráz, skála),
- * nahradí nejbližší průchodná buňka téže oblasti jako skupina (`formationSpot`).
+ * Muži tažení do boje – kdo stojí na nohou na mapě cíle; šik po skupinách (`rankSpot` – pět v řadě
+ * po 2 m), ať muži nestojí v jednom bodě; místo, kam boj nevstoupí (hustý les u průseku, voda, sráz,
+ * skála), nahradí nejbližší průchodná buňka téže oblasti jako skupina (`formationSpot`).
  */
 function battleAttackers(s: RaidHost, field: BattleField): BattleAttacker[] {
   const groups = new Map(s.groups.map((g) => [g.id, g]));
@@ -235,11 +235,7 @@ function battleAttackers(s: RaidHost, field: BattleField): BattleAttacker[] {
       strength: m.strength * m.vigor,
       ...(m.bowSkill !== undefined ? { bowSkill: m.bowSkill } : {}),
       health: m.health,
-      pos: formationSpot(
-        field.grid,
-        { x: g.pos.x + ((k % 5) - 2) * 2, z: g.pos.z + Math.floor(k / 5) * 2 },
-        g.pos,
-      ),
+      pos: rankSpot(field.grid, g.pos, k),
     };
   });
 }
@@ -300,7 +296,7 @@ function patrolBattle(s: RaidHost, ctx: TickContext, field: BattleField): Battle
   if (home === null) throw new MissingData([], [homeId]);
   return openBattle({
     attackers: battleAttackers(s, field),
-    defenders: partyDefenders(home, spots, s.day),
+    defenders: partyDefenders(home, spots, s.day, field.grid),
     groups: battleGroups(s),
     commander: indexOf(s, s.commander),
     deputy: s.deputy ? indexOf(s, s.deputy) : null,

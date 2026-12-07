@@ -908,6 +908,21 @@ export function formationSpot(grid: MarchGrid, p: Pos, anchor: Pos): Pos {
 }
 
 /**
+ * Místo `k`-tého muže skupiny ve formaci na začátku boje: šik `WAR.formation` kolem místa skupiny
+ * `at` – řada `perRow` mužů po `gapM` m napříč, další řady o `gapM` m dál, ať muži nestojí v jednom
+ * bodě; místo, kam boj nevstoupí, nahradí `formationSpot`. Útočníci tažení a výpravy i lidé napadené
+ * skupiny výpravy a hlídky (`partyDefenders`).
+ */
+export function rankSpot(grid: MarchGrid, at: Pos, k: number): Pos {
+  const { perRow, gapM } = WAR.formation;
+  const p = {
+    x: at.x + ((k % perRow) - Math.floor(perRow / 2)) * gapM,
+    z: at.z + Math.floor(k / perRow) * gapM,
+  };
+  return formationSpot(grid, p, at);
+}
+
+/**
  * Převod rozjetého boje na jemnou mřížku s hustým lesem (plán 2026-11-16-dense-forest – oprava
  * Úlohy 5, drobnost 6): boj uložený dřív stál i v lese, který je dnes neprůchozí – muž v buňce
  * s tempem 0 by se nepohnul (`stepToward`) a boj by zamrzl. Každý takový muž přejde na místo

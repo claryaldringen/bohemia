@@ -39,6 +39,12 @@ export const WAR = {
    * (2 s) v řadě nepohne, zahodí trasu a hledá novou.
    */
   battle: { stallTicks: 8, detourRetryTicks: 20 },
+  /**
+   * war.md – Boj (návrh Clauda): šik skupiny na začátku boje – `perRow` mužů v řadě po `gapM` m
+   * kolem místa skupiny, ať muži nestojí v jednom bodě (`rankSpot` – útočníci tažení i výpravy,
+   * lidé napadené skupiny výpravy a hlídky).
+   */
+  formation: { perRow: 5, gapM: 2 },
   /** war.md – Zima (Martin 3. 11.; čísla návrh Clauda): sníh zpomalí pochod. */
   snowPace: 0.75,
   /**

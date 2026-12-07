@@ -656,8 +656,8 @@ group, order, at)` – před bitvou kdykoli, v boji jen na doslech (jinak false)
   (Prolomení v boji), prolamující nebojují, průlom je mezera.
 - **Tažení** – `raid.ts` (nad `RaidHost` – Nájezd nad `RaidHost` níž): `raidTick` – první takt
   `villageBattle` (muži na nohou na mapě cíle
-  v šiku po pěti; místo v buňce s tempem 0 mimo stavbu a stěnu – hustý les u průseku, voda, sráz,
-  skála – nahradí `formationSpot` (`battle.ts`) středem nejbližší průchodné buňky téže oblasti jako
+  v šiku po pěti – `rankSpot` (`battle.ts`, `WAR.formation`); místo v buňce s tempem 0 mimo stavbu
+  a stěnu – hustý les u průseku, voda, sráz, skála – nahradí `formationSpot` (`battle.ts`) středem nejbližší průchodné buňky téže oblasti jako
   skupina (`nearestInArea` v `march.ts`), jinak by muž stál – boj únik nemá; obránci
   z `villageAt(cíl, den)`; ves není na mapě cíle → bez obránců),
   pak `battleTick` s `tickRandom(seed, tick, 'battle')`, `syncMembers` (zdraví, `fallen`,
@@ -1194,11 +1194,11 @@ patrols.md – Vojsko proti hlídce (návrh Clauda). Doména (12a), vyslání a 
   nevidí → `turnBack('arrived')`. Tažení bez cíle hlídka se registru neptá (Rozhodnutí plánu 9).
 - **Boj** – `raidTick` první takt: `patrolBattle` – hlídka odešla z dohledu → null a domů; jinak
   `openBattle` s muži tažení (`battleAttackers`, `battleGroups` – společné s `villageBattle`)
-  a muži hlídky `partyDefenders(home, spots, day)`: lidé `members` hloučků ze stavu domovské vsi
+  a muži hlídky `partyDefenders(home, spots, day, grid)`: lidé `members` hloučků ze stavu domovské vsi
   (`villageAt(homeVillageId, day)`, null → čeká), zraněný a kdo ve vsi není chybí; síla jako
   `defenderRoster` (muž rodu `lineManStrength` s lukem, muž 16–44 vesničan, ostatní
-  `defenderOther`), skupina domů = pořadí hloučku, „dům“ = místo hloučku (`defenderPlan` – vodítko
-  `houseGroupM`), `atHouseOnly` ani `lastLine` ne. Dál `battleTick` jako nájezd – padlý muž rodu
+  `defenderOther`), skupina domů = pořadí hloučku, „dům“ = místo muže v šiku kolem hloučku (`rankSpot` jako
+  útočníci; `defenderPlan` – vodítko `houseGroupM`), `atHouseOnly` ani `lastLine` ne. Dál `battleTick` jako nájezd – padlý muž rodu
   tažení `line-man-fell`, výsledek `attackers` / `defenders` → domů.
 - **Konec boje** – `reportRaid` u cíle hlídka jen zapíše `raidDay` a `patrolFightEnd`: do
   `TickOut` / `CampaignStep` jde `journeyCommands` (`CampaignJourneyCommand { journeyId, tick, body:

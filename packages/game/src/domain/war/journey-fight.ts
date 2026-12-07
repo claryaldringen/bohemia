@@ -3,8 +3,8 @@ import { sameCell, type GridCell } from '../village/people/world-grid';
 import type { VillageState } from '../village/types';
 import {
   battleTick,
-  formationSpot,
   openBattle,
+  rankSpot,
   type BattleAttacker,
   type BattleField,
   type BattleSide,
@@ -110,12 +110,21 @@ function presencesOn(cell: GridCell, ctx: TickContext): readonly PartyPresence[]
 /** Hloučky cíle s lidmi na mapě `cell` (pořadí z fakt) a jezdci na koni v nich. */
 type Spot = { pos: Pos; members: number[]; riders?: PartyRider[] };
 
-/** Lidé hloučků `spots` do boje (`partyDefenders`) – jezdec z fakt na koni (groups.md, bod 25). */
-function spotDefenders(home: VillageState, spots: readonly Spot[], day: number): Defender[] {
+/**
+ * Lidé hloučků `spots` do boje (`partyDefenders` – v šiku kolem místa hloučku na mřížce bojiště
+ * `field`) – jezdec z fakt na koni (groups.md, bod 25).
+ */
+function spotDefenders(
+  home: VillageState,
+  spots: readonly Spot[],
+  day: number,
+  field: BattleField,
+): Defender[] {
   return partyDefenders(
     home,
     spots,
     day,
+    field.grid,
     spots.flatMap((g) => g.riders ?? []),
   );
 }
@@ -350,7 +359,7 @@ function openFight(
     if (targetHome === null && !ctx.world.villageGone?.(t.villageId)) {
       throw new MissingData([], [t.villageId]);
     }
-    const defenders = targetHome ? spotDefenders(targetHome, spots, s.day) : [];
+    const defenders = targetHome ? spotDefenders(targetHome, spots, s.day, field) : [];
     if (defenders.length === 0) {
       endAttack(s, p, out);
       return;
@@ -405,7 +414,7 @@ function openFight(
 /**
  * Útočníci skupiny `p` do boje na mapě `cell`: živí nezranění lidé, kteří jsou ve stavu domovské vsi
  * (`member` = id osoby), silou `fightStrength` (jezdec se svým koněm – `riderHorse`); šik po
- * hloučcích – pět v řadě po 2 m (`formationSpot` jako tažení).
+ * hloučcích – pět v řadě po 2 m (`rankSpot` jako tažení).
  */
 function attackersOf(
   s: JourneyState,
@@ -435,11 +444,7 @@ function attackersOf(
       strength,
       ...(bowSkill !== undefined ? { bowSkill } : {}),
       health: m.health,
-      pos: formationSpot(
-        field.grid,
-        { x: g.pos.x + ((k % 5) - 2) * 2, z: g.pos.z + Math.floor(k / 5) * 2 },
-        g.pos,
-      ),
+      pos: rankSpot(field.grid, g.pos, k),
     });
   }
   return out;
@@ -478,7 +483,7 @@ function battleStep(
   let losses = false;
   if (b.outcome === 'ongoing') {
     const field = fieldOf(s, fight.cell, ctx);
-    admitGuests(s, fight, tick, ctx, out);
+    admitGuests(s, fight, tick, field, ctx, out);
     dropStrays(s, fight);
     releaseChosen(b);
     battleTick(b, field, tickRandom(s.seed, tick, `fight:${fight.id}`));
@@ -491,7 +496,8 @@ function battleStep(
 /**
  * Hosté boje (groups.md, bod 30; Úloha A6): skupina jiné výpravy na mapě boje, která se k němu
  * přidává (`PartyPresence.joining` na tento boj) a v boji ještě není, vstoupí na svou stranu – její
- * lidé z fakt (hloučky na mapě boje) silou ze stavu domovské vsi (`spotDefenders` jako obránci;
+ * lidé z fakt (hloučky na mapě boje, v šiku na mřížce bojiště `field`) silou ze stavu domovské vsi
+ * (`spotDefenders` jako obránci;
  * jezdec na koni silou jezdce a `mounted` na obou stranách – groups.md, bod 25), bojovníci
  * `j:<výprava>:<id osoby>` ve vlastní skupině boje (útočníci s rozkazem „útočit na vše“). Její
  * výprava dostane `engaged` v tomto taktu (`side` u útočníků). Domovská ves zanikla, nikdo zdravý – nic; ves nenačtená – `MissingData`.
@@ -500,6 +506,7 @@ function admitGuests(
   s: JourneyState,
   fight: JourneyFight,
   tick: number,
+  field: BattleField,
   ctx: TickContext,
   out: TickOut,
 ): void {
@@ -512,7 +519,7 @@ function admitGuests(
       if (ctx.world.villageGone?.(x.villageId)) continue;
       throw new MissingData([], [x.villageId]);
     }
-    const men = spotDefenders(home, spotsOf(x, fight.cell), s.day);
+    const men = spotDefenders(home, spotsOf(x, fight.cell), s.day, field);
     if (men.length === 0) continue;
     const group = -((fight.guests?.length ?? 0) + 1);
     const added =

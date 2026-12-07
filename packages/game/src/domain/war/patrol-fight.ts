@@ -1,6 +1,6 @@
 import { isInjured } from '../village/people/people';
 import type { VillageState } from '../village/types';
-import type { BattleState } from './battle';
+import { rankSpot, type BattleState } from './battle';
 import { MissingData, sameCell, type TickContext } from './campaign-tick';
 import type { CampaignAttack, CampaignJourneyCommand } from './campaign-types';
 import type { RaidHost } from './raid-host';
@@ -8,7 +8,7 @@ import type { Defender } from './defenders';
 import { fightStrength } from './fight-strength';
 import { riderHorse } from './journey-horses';
 import type { PartyRider } from './journey-types';
-import type { Pos } from './march-grid';
+import type { MarchGrid, Pos } from './march-grid';
 import { dist2 } from './orders';
 import type { PatrolPoint } from './patrol-types';
 
@@ -74,8 +74,9 @@ export interface PartySpot {
  * Lidé napadené skupiny do boje (patrols.md – Vojsko proti hlídce, bod 4; groups.md – bod 3,
  * Rozhodnutí plánu 5): lidé hloučků (`members`) ze stavu domovské vsi `home` v den `day`, silou
  * jako obránci vsi (`fightStrength` – muž rodu s lukem, muž 16–44 let silou vesničana, ostatní
- * `defenderOther`); každý hlouček je skupina domů s jediným „domem“ – místem hloučku, odkud se
- * nevzdálí víc než `houseGroupM`. Zraněný a kdo ve vsi není, nebojuje. Pořadí hloučků a lidí
+ * `defenderOther`); každý hlouček je skupina domů, lidé v ní stojí v šiku kolem místa hloučku jako
+ * útočníci (`rankSpot` na mřížce bojiště `grid` – ne v jednom bodě; návrh Clauda) a od svých míst
+ * se nevzdálí víc než `houseGroupM`. Zraněný a kdo ve vsi není, nebojuje. Pořadí hloučků a lidí
  * v nich. Jezdec na koni (`riders` – z fakt o skupině jiné výpravy; groups.md, bod 25) bojuje jako
  * útočník výpravy: síla se svým koněm (`riderHorse`), `mounted`. Hlídka napadená vojskem tažení
  * jezdce nezná – bojuje pěšky; skupina napadená Útokem výpravy i host boje (`journey-fight.ts`).
@@ -84,6 +85,7 @@ export function partyDefenders(
   home: VillageState,
   spots: readonly PartySpot[],
   day: number,
+  grid: MarchGrid,
   riders: readonly PartyRider[] = [],
 ): Defender[] {
   const people = new Map(home.people.map((p) => [p.id, p]));
@@ -91,6 +93,7 @@ export function partyDefenders(
   const taken = new Set<number>();
   const out: Defender[] = [];
   spots.forEach((spot, houseGroup) => {
+    let k = 0;
     for (const id of spot.members ?? []) {
       const p = people.get(id);
       if (!p || taken.has(id) || isInjured(p, day)) continue;
@@ -100,7 +103,7 @@ export function partyDefenders(
       const { strength, line, bowSkill } = fightStrength(home, p, day, horse);
       out.push({
         personId: id,
-        pos: { x: spot.pos.x, z: spot.pos.z },
+        pos: rankSpot(grid, spot.pos, k++),
         houseGroup,
         strength,
         line,

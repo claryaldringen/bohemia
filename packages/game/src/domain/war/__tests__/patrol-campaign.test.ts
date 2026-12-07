@@ -115,7 +115,15 @@ describe('vojsko proti hlídce', () => {
     expect(near).toBe(true);
     const defenders = r.state.battle!.fighters.filter((f) => f.side === 'defend');
     expect(defenders.map((f) => f.id)).toEqual(['d:1', 'd:2']);
-    expect(defenders.every((f) => f.home.x === SPOT.x && f.home.z === SPOT.z)).toBe(true);
+    // šik kolem místa hloučku jako útočníci (`rankSpot` – pět v řadě po 2 m; dřív všichni v bodě
+    // hloučku – ve scéně jedna postava)
+    const { perRow, gapM } = WAR.formation;
+    expect(defenders.map((f) => f.home)).toEqual(
+      [0, 1].map((k) => ({
+        x: SPOT.x + ((k % perRow) - Math.floor(perRow / 2)) * gapM,
+        z: SPOT.z,
+      })),
+    );
     expect(defenders.every((f) => !f.bow && f.strength < WAR.strength.lineBase)).toBe(true);
     // válka zatím nevznikla – útok jde ven až koncem boje
     expect(r.attacks).toEqual([]);

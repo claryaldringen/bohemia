@@ -1417,10 +1417,13 @@ skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažen
   od kteréhokoli hloučku) – `openFight`; jinak `sendGroup` k hloučku cíle nejbližšímu prvnímu
   hloučku, znovu jen u stojícího hloučku s jiným cílem.
 - **Otevření** – `openFight`: útočníci `attackersOf` (živí nezranění na mapě cíle, osoba ve stavu
-  domovské vsi, `fightStrength` – jezdec s koněm `riderHorse`; šik `formationSpot`), skupina boje =
+  domovské vsi, `fightStrength` – jezdec s koněm `riderHorse`; šik `rankSpot`), skupina boje =
   skupina výpravy s `attack-all`, bez velitele; obránci `partyDefenders` nad hloučky cíle ze stavu
-  jeho domovské vsi (`MissingData`). Nikdo k boji – `endAttack`. Boj výpravy s týmž cílem na téže
-  mapě – skupina se přidá (bojovníci z `openBattle` bez obránců); jinak nový `JourneyFight`,
+  jeho domovské vsi (`MissingData`) – v šiku kolem místa svého hloučku stejně jako útočníci
+  (`rankSpot` na mřížce bojiště, `WAR.formation` – pět v řadě po 2 m; návrh Clauda 7. 12. 2026:
+  dřív stáli všichni v bodě hloučku a ve scéně se kreslili jako jedna postava). Nikdo k boji –
+  `endAttack`. Boj výpravy s týmž cílem na téže mapě – skupina se přidá (bojovníci z `openBattle`
+  bez obránců); jinak nový `JourneyFight`,
   `TickOut.attacks` (`{ defenderHouseId, day }` → `JourneyStep.attacks`) a cíli `engaged`
   (`TickOut.fightCommands` → `JourneyStep.journeyCommands`). Pak `stopRest`, `standApart` (každý
   ve vlastním hloučku), `chooseFoe` s `personId`. Cíl v boji jiné výpravy – přidání k boji
@@ -1458,9 +1461,10 @@ skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažen
   jde dál a poslouchá, upozornění o návratu nese vůdce ze živých; starší body převede `upgradeJourney`.
 - **Síla** – `fight-strength.ts` `fightStrength(home, person, day, horse)`: muž rodu
   `lineManStrength` (s koněm), muž `WAR.defenderAges.manFrom` let do stáří `villagerStrength`
-  × štěstí vsi, ostatní `WAR.strength.defenderOther`; `partyDefenders(home, spots, day, riders)`
-  (`patrol-fight.ts`, `PartySpot` – místo a lidé hloučku) volá totéž pro hlídku napadenou tažením
-  i skupinu napadenou výpravou. Jezdec napadené skupiny (`riders` – `PartyRider` z fakt hloučku,
+  × štěstí vsi, ostatní `WAR.strength.defenderOther`;
+  `partyDefenders(home, spots, day, grid, riders)` (`patrol-fight.ts`, `PartySpot` – místo a lidé
+  hloučku, šik `rankSpot` na mřížce `grid`) volá totéž pro hlídku napadenou tažením i skupinu
+  napadenou výpravou. Jezdec napadené skupiny (`riders` – `PartyRider` z fakt hloučku,
   `presencesIn` bere členy s `mounted` a jejich `horseId`) bojuje na koni jako útočník výpravy:
   síla s koněm `riderHorse` a obránce `Defender.mounted` (v `battle.ts` rychlost jezdce
   `WAR.pace.riders`, scéna ho kreslí na koni). Hlídka napadená tažením `riders` nemá – bojuje
@@ -1650,8 +1654,8 @@ seats)` → `SceneWarView.setFight` → `ArmyRenderer.setFightSeats` (jen když 
   Shift / Ctrl / Cmd + levé tažení (`LandscapeScene.boxSelects` – jen s vlastními bojovníky ve scéně;
   kamera pak neposouvá – `leftDragPans(event)`) kreslí rámeček `fight-select-box` (DOM, `ScenePointer`)
   a přidá vlastní bojovníky v něm (`fightersIn` – lidé vsi prvního z nich; `people` v `nextSelection`,
-  na cizí mapě i `foreignJourneySelection`). Obránci jednoho hloučku stojí při otevření boje na jednom
-  místě (`partyDefenders` – místo hloučku), klik vybere jednoho z nich.
+  na cizí mapě i `foreignJourneySelection`). Obránci jednoho hloučku začnou boj v šiku kolem místa
+  hloučku jako útočníci (`partyDefenders` – `rankSpot`), klik vybere konkrétního člověka.
   Pravé tlačítko a klik v režimu Útok: `journeyHit` vrátí bojovníka (`JourneyHit` s osobou, `atWar` –
   cizí na druhé straně než lidé hráče) → `attackTarget` → Útok jako na hlouček. Tytéž kroky útočník
   i obránce – žádná zvláštní obranná větev. Testy `fight-pick.test.ts`, `village-selection.test.ts`,

@@ -15,10 +15,10 @@ import type {
   JourneyStep,
   PartyPresence,
 } from '../journey-types';
-import { MarchGridMemo, type Pos } from '../march-grid';
+import { MarchGridMemo, marchGrid, type Pos } from '../march-grid';
 import { partyDefenders } from '../patrol-fight';
 import { OPEN_DIRECTION, type PatrolSettings } from '../patrol-types';
-import { JOURNEY } from '../rules-war';
+import { JOURNEY, WAR } from '../rules-war';
 import { lineManStrength, villagerStrength } from '../strength';
 import { dayOfTick, hoursPerTick, msOfTick } from '../ticks';
 import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
@@ -212,6 +212,26 @@ describe('Útok skupiny výpravy', () => {
     }
   });
 
+  it('obránci jednoho hloučku začnou boj v šiku jako útočníci – pět v řadě po 2 m, ne v jednom bodě', () => {
+    const vs = villages({ brod: village([11, 12, 13, 14, 15, 16].map((id) => man(id))) });
+    const w = worldOf([presence('j2', 7, 'h2', 'brod', NEAR, [11, 12, 13, 14, 15, 16])], vs);
+    const opened = stepJourney(journey(), LAUNCH + 1, [attack(LAUNCH + 1, 1, T)], w).state;
+    const fight = opened.fights![0]!;
+    // místo, kde obránce boj začal (`home` – boj se už o takt rozběhl, `pos` se pohnul)
+    const start = (id: number): Pos => fight.battle.fighters.find((f) => f.id === `d:${id}`)!.home;
+    const { perRow, gapM } = WAR.formation;
+    // šik jako útočníci (`rankSpot`): řada kolem místa hloučku, další řada o 2 m dál
+    [11, 12, 13, 14, 15, 16].forEach((id, k) => {
+      expect(start(id)).toEqual({
+        x: NEAR.x + ((k % perRow) - Math.floor(perRow / 2)) * gapM,
+        z: NEAR.z + Math.floor(k / perRow) * gapM,
+      });
+    });
+    // každý stojí jinde – ve scéně jde kliknout na konkrétního člověka
+    const now = fight.battle.fighters.filter((f) => f.side === 'defend').map((f) => f.pos);
+    expect(new Set(now.map((p) => `${p.x},${p.z}`)).size).toBe(6);
+  });
+
   it('cíl odešel z mapy – útok skončí, skupina stojí, po waitDays jde domů', () => {
     const presences = [presence('j2', 7, 'h2', 'brod', FAR, [11, 12])];
     const w = worldOf(presences);
@@ -383,7 +403,8 @@ describe('Útok skupiny výpravy', () => {
     const rider = man(11, 30, { line: true, arms: { combat: 40, bow: 20, riding: 80 } });
     const steed = { ...horse(60, 8, 'male', 30, SUMMER), riderId: 11 };
     const brod = village([rider], undefined, { pens: [horsePen(91, [steed])] });
-    const [d] = partyDefenders(brod, [{ pos: NEAR, members: [11] }], SUMMER);
+    const grid = marchGrid(MEADOW.landscape, null, brod, { day: SUMMER });
+    const [d] = partyDefenders(brod, [{ pos: NEAR, members: [11] }], SUMMER, grid);
     expect(d).toMatchObject({ personId: 11, strength: lineManStrength(rider, null) });
     expect(d!.mounted).toBeUndefined();
   });
