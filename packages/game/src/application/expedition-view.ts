@@ -45,6 +45,7 @@ import {
   type JourneyReadDeps,
   type PatrolSpotView,
 } from './journey-view';
+import { fightRoster, type FightRoster } from './fight-roster';
 import type { JourneyRepository } from './journeys';
 
 // Pohled hráče na jeho výpravy (expeditions.md – Výběr a skupina, Ve scéně; plán 2026-11-14 –
@@ -72,8 +73,8 @@ export interface PartyView {
   /** Cíl Útoku skupiny (groups.md – Rozhodnutí plánu 1–8); chybí – neútočí. */
   attack?: FightTarget;
   /**
-   * Skupina je napadená a bojuje v boji jiné výpravy (groups.md – Rozhodnutí plánu 9) – hráč jí
-   * nerozkazuje (`controllable` false), ve scéně ji kreslí boj; chybí – napadená není.
+   * Skupina je napadená a bojuje v boji jiné výpravy (groups.md – Rozhodnutí plánu 9) – hráč ji
+   * řídí v boji jako útočník (Úloha B6), ve scéně ji kreslí boj; chybí – napadená není.
    */
   engaged?: FightRef;
   /**
@@ -193,8 +194,8 @@ export interface HerdView {
 /**
  * Boj útočící skupiny, jak ho vidí její hráč (plán 2026-12-06-groups – Úloha A4): mapa, cíl,
  * skupiny výpravy v boji (`parties` – ve scéně je kreslí boj, ne hloučky), skupiny jiných výprav
- * přidané k boji (`guests` – Úloha A6, také je kreslí boj) a boj pro scénu (`warSceneBattleOf` –
- * strana útočníka).
+ * přidané k boji (`guests` – Úloha A6, také je kreslí boj), boj pro scénu (`warSceneBattleOf` –
+ * strana útočníka) a kdo je který bojovník (`roster` – výběr a Útok ve scéně, Úloha B6).
  */
 export interface FightView {
   id: number;
@@ -203,6 +204,7 @@ export interface FightView {
   parties: number[];
   guests: { journeyId: string; partyId: number }[];
   battle: WarSceneBattle;
+  roster: FightRoster;
 }
 
 /**
@@ -305,7 +307,7 @@ export async function expeditionViewsFor(
       parties: state.parties.map((party) => partyView(deps, state, party, spots)),
       seen: await seenOnMaps(deps, state),
       hunt: state.hunt ? huntView(state.hunt) : null,
-      fights: fightViews(state.fights ?? [], state.day),
+      fights: fightViews(state, state.fights ?? [], state.day),
       raids: await raidViews(deps, state.raids ?? [], state.day),
       ...herdView(state),
     });
@@ -356,8 +358,12 @@ function herdView(state: JourneyState): { herd?: HerdView } {
   return livestock > 0 || led > 0 ? { herd: { group: herd.group, livestock, led } } : {};
 }
 
-/** Běžící boje výpravy pro jejího hráče – strana útočníka. */
-function fightViews(fights: readonly JourneyFight[], day: number): FightView[] {
+/** Běžící boje výpravy `state` pro jejího hráče – strana útočníka. */
+function fightViews(
+  state: JourneyState,
+  fights: readonly JourneyFight[],
+  day: number,
+): FightView[] {
   return fights.flatMap((f) => {
     const battle = warSceneBattleOf(f.battle, day, 'attack');
     return battle
@@ -369,6 +375,7 @@ function fightViews(fights: readonly JourneyFight[], day: number): FightView[] {
             parties: [...f.parties],
             guests: (f.guests ?? []).map((g) => ({ journeyId: g.journeyId, partyId: g.partyId })),
             battle,
+            roster: fightRoster(state, f, state.playerId),
           },
         ]
       : [];

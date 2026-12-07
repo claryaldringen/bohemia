@@ -27,6 +27,7 @@ import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';
 import type { JourneyRepository } from './journeys';
 import { houseName } from './negotiation-chronicle';
+import { fightRoster, type FightRoster } from './fight-roster';
 import { fightSeat } from './party-presence';
 import type { PatrolPoint, PatrolRepository } from './patrols';
 import { findPlayerVillage, type PlayerVillagesDeps } from './player-villages';
@@ -120,12 +121,12 @@ export function membersOf(state: JourneyState, party: number): JourneyState['mem
 }
 
 /**
- * Hráč skupině rozkazuje – není napadená jinou výpravou (`engaged`; groups.md – Rozhodnutí plánu 9)
- * a nejsou to dezertéři z hladu (`deserter` – plán 2026-12-06-groups, Úloha B1). Padlý vojvoda
- * nevadí (Rozhodnutí plánu 12).
+ * Hráč skupině rozkazuje – nejsou to dezertéři z hladu (`deserter` – plán 2026-12-06-groups, Úloha
+ * B1). Napadenou skupinu (`engaged`) řídí hráč v boji jako útočník (groups.md, bod 7 – Úloha B6).
+ * Padlý vojvoda nevadí (Rozhodnutí plánu 12).
  */
 export function controllable(party: JourneyParty): boolean {
-  return party.engaged === undefined && party.deserter === undefined;
+  return party.deserter === undefined;
 }
 
 /** Celé dny do návratu: 3 hned po dojetí, pak 2, 1; skupina, která jede, nebo se vrací – null. */
@@ -189,6 +190,8 @@ export interface ExpeditionVisitor {
    * napadený i host, na kterékoli straně): scéna kreslí boj místo hloučků; jinak chybí.
    */
   fight?: WarSceneBattle;
+  /** Kdo je který bojovník boje `fight` (výběr a Útok ve scéně – Úloha B6); bez boje chybí. */
+  fightRoster?: FightRoster;
   tick: number;
   /**
    * Hloučky skupiny na této mapě (cíl jen u vlastní skupiny); `patrol` – hlouček stojí a hlídá
@@ -294,8 +297,11 @@ function fightSides(
   states: readonly JourneyState[],
   playerId: string,
   cell: GridCell,
-): Map<string, { battle: BattleState; day: number; side: BattleSide }> {
-  const out = new Map<string, { battle: BattleState; day: number; side: BattleSide }>();
+): Map<string, { battle: BattleState; day: number; side: BattleSide; roster: FightRoster }> {
+  const out = new Map<
+    string,
+    { battle: BattleState; day: number; side: BattleSide; roster: FightRoster }
+  >();
   for (const state of states) {
     if (state.playerId === playerId) continue;
     for (const f of state.fights ?? []) {
@@ -304,7 +310,10 @@ function fightSides(
         f.target.playerId === playerId
           ? 'defend'
           : f.guests?.find((g) => g.playerId === playerId)?.side;
-      if (side) out.set(`${state.id}:${f.id}`, { battle: f.battle, day: state.day, side });
+      if (side) {
+        const roster = fightRoster(state, f, playerId);
+        out.set(`${state.id}:${f.id}`, { battle: f.battle, day: state.day, side, roster });
+      }
     }
   }
   return out;
@@ -360,7 +369,7 @@ async function visitorsOf(
         leaderName,
         houseName: house ? await houseName(deps, house) : (leaderName ?? ''),
         atWar: !mine && enemies.has(state.houseId),
-        ...(fight ? { fight } : {}),
+        ...(fight && fought ? { fight, fightRoster: fought.roster } : {}),
         tick: state.tick,
         groups: seen.map((g) => {
           const patrol = spots?.get(patrolKey(state.id, g.id));

@@ -124,6 +124,7 @@ export * from './steward-guards';
 export * from './expedition';
 export * from './journey-view';
 export * from './expedition-view';
+export * from './fight-roster';
 export * from './plan-campaign';
 export * from './launch-campaign';
 export * from './campaign-view';

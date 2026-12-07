@@ -336,7 +336,7 @@ describe('boj skupin v pohledu (plán 2026-12-06-groups – Úloha A4)', () => {
     expect(view!.parties[0]!.attack).toBeUndefined();
   });
 
-  it('napadená skupina – engaged s odkazem na boj, hráč jí nerozkazuje', async () => {
+  it('napadená skupina – engaged s odkazem na boj, hráč ji řídí jako útočník (Úloha B6)', async () => {
     const journeys = new InMemoryJourneys();
     const state = expedition('j1', 'lhota', [person(1)]);
     state.parties[0]!.engaged = { journeyId: 'jb', fightId: 4 };
@@ -344,7 +344,7 @@ describe('boj skupin v pohledu (plán 2026-12-06-groups – Úloha A4)', () => {
     const [view] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
     expect(view!.parties[0]).toMatchObject({
       engaged: { journeyId: 'jb', fightId: 4 },
-      controllable: false,
+      controllable: true,
     });
   });
 });

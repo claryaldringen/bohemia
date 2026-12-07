@@ -243,6 +243,7 @@ describe('commandParty – Útok', () => {
   it('lidé v cizím boji – Jdi, Domů a Útok na člověka jdou záměrem defend do výpravy boje (Úloha B6)', async () => {
     const w = await setup();
     await stranger(w, 'jb', 'pb', w.ids.b, near(w));
+    await startWar(w, w.ids.b);
     rewrite(w, 'jny-1', (s) => (s.parties[0]!.engaged = { journeyId: 'jb', fightId: 1 }));
     const before = w.journeys.intents.length;
     const commands: ExpeditionCommand[] = [
@@ -258,7 +259,7 @@ describe('commandParty – Útok', () => {
     }
     const added = w.journeys.intents.slice(before);
     expect(added.map((i) => [i.journeyId, i.byPlayer])).toEqual(commands.map(() => ['jb', 'pa']));
-    expect(added.map((i) => i.body)).toEqual([
+    expect(added.map((i) => i.body)).toMatchObject([
       { kind: 'defend', fightId: 1, journeyId: 'jny-1', people: [20, 22], order: { kind: 'home' } },
       {
         kind: 'defend',
@@ -272,29 +273,47 @@ describe('commandParty – Útok', () => {
         fightId: 1,
         journeyId: 'jny-1',
         people: [20, 22],
-        order: { kind: 'attack', journeyId: 'jb', personId: 31 },
+        order: {
+          kind: 'assault',
+          target: { kind: 'party', journeyId: 'jb', houseId: w.ids.b, personId: 31 },
+        },
       },
     ]);
     const tick = (await w.journeys.checkpoint('jb'))!.state.tick;
     for (const i of added) expect(i.tick).toBeGreaterThan(tick);
   });
 
-  it('lidé v cizím boji – Stráž, Sesednout a Útok na skupinu bez člověka zatím „V boji.“; s člověkem ze vsi rozkaz v boji i rekrutovi', async () => {
+  it('lidé v cizím boji – Stráž a Pobít do vlastní výpravy, Útok na skupinu ověřený záměrem do výpravy boje jako útočníkovi; s člověkem ze vsi rozkaz v boji i rekrutovi', async () => {
     const w = await setup();
     await stranger(w, 'jb', 'pb', w.ids.b, near(w));
     rewrite(w, 'jny-1', (s) => (s.parties[0]!.engaged = { journeyId: 'jb', fightId: 1 }));
-    const before = w.journeys.intents.length;
+    // bez války Útok odmítne jako útočníkovi
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], attack('jb')))).toEqual({
+      ok: false,
+      reason: 'not-at-war',
+    });
+    await startWar(w, w.ids.b);
+    const start = w.journeys.intents.length;
     for (const command of [
       { kind: 'patrol', settings: null },
-      { kind: 'dismount' },
+      { kind: 'surrender', order: 'lead' },
       attack('jb'),
     ] as ExpeditionCommand[]) {
       expect(await commandParty(w.deps, attackInput(w, [20, 22], command))).toEqual({
-        ok: false,
-        reason: 'engaged',
+        ok: true,
+        journeyId: 'jny-1',
       });
     }
-    expect(w.journeys.intents.length).toBe(before);
+    const sent = w.journeys.intents.slice(start);
+    expect(sent.map((i) => [i.journeyId, i.body.kind])).toEqual([
+      ['jny-1', 'patrol'],
+      ['jny-1', 'surrender'],
+      ['jb', 'defend'],
+    ]);
+    expect(sent[2]!.body).toMatchObject({
+      order: { kind: 'assault', target: { journeyId: 'jb', houseId: w.ids.b } },
+    });
+    const before = w.journeys.intents.length;
     // člověk ze vsi ve výběru – rozkaz v boji obráncům jednou, rekrut vyjde
     const home = await musterExpedition(
       w.deps,

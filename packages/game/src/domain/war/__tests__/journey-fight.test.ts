@@ -1153,6 +1153,113 @@ describe('Obránce řídí své lidi v boji (groups.md, bod 7)', () => {
     }
   });
 
+  it('Útok – na člověka druhé strany ho napadne, na skupinu druhé strany bez člověka bojuje dál, na vlastní výpravu nic', () => {
+    const w = worldOf([target()], vs());
+    const opened = stepJourney(journey(), LAUNCH + 1, open, w).state;
+    const foe: FightTarget = {
+      kind: 'party',
+      journeyId: 'j1',
+      partyId: opened.fights![0]!.parties[0]!,
+      playerId: 'p1',
+      houseId: 'h1',
+      villageId: 'lhota',
+    };
+    const intents = [
+      ...open,
+      defend(LAUNCH + 2, 2, [11], { kind: 'assault', target: { ...foe, personId: 2 } }),
+      defend(LAUNCH + 2, 3, [12], { kind: 'assault', target: foe }),
+      defend(LAUNCH + 2, 4, [13], { kind: 'assault', target: T }),
+    ];
+    const step = stepJourney(journey(), LAUNCH + 2, intents, w);
+    expect(fighter(step.state, 'd:11')).toMatchObject({ controlled: true, chosen: 'a:2' });
+    for (const id of ['d:12', 'd:13']) {
+      expect(fighter(step.state, id)).toMatchObject({ controlled: false, chosen: null });
+      expect(fighter(step.state, id).state).not.toBe('fled');
+    }
+    expect(step.journeyCommands?.filter((c) => c.body.kind === 'released') ?? []).toEqual([]);
+  });
+
+  it('Útok na jiný cíl (ves) – obránce z boje odejde jako útočník, jeho výprava dostane propuštění s Útokem', () => {
+    const raid: FightTarget = {
+      kind: 'village',
+      villageId: 'kamen',
+      name: 'Kámen',
+      cell: { ...HOME.cell },
+      pos: { x: 40, z: 90 },
+      houseId: 'h3',
+    };
+    const intents = [...open, defend(LAUNCH + 2, 2, [11], { kind: 'assault', target: raid })];
+    const step = stepJourney(journey(), LAUNCH + 2, intents, worldOf([target()], vs()));
+    expect(fighter(step.state, 'd:11').state).toBe('fled');
+    expect(step.journeyCommands?.filter((c) => c.body.kind === 'released')).toMatchObject([
+      {
+        journeyId: 'j2',
+        body: {
+          kind: 'released',
+          party: 7,
+          by,
+          left: { people: [11], order: { kind: 'assault', target: raid } },
+        },
+      },
+    ]);
+  });
+
+  it('propuštění s Útokem – odešlí tvoří skupinu s cílem Útoku, ostatní v boji dál', () => {
+    const intents = [
+      goTo(LAUNCH + 1, 1, FAR),
+      command(LAUNCH + 5, 2, { kind: 'engaged', party: 0, by: BY }),
+      command(LAUNCH + 8, 3, {
+        kind: 'released',
+        party: 0,
+        by: BY,
+        at: { cell: HOME.cell, pos: AT },
+        left: { people: [2], order: { kind: 'assault', target: T } },
+      }),
+    ];
+    const s = stepJourney(journey(), LAUNCH + 8, intents, worldOf([target()], vs())).state;
+    const partyOf = (id: number): JourneyState['parties'][number] => {
+      const m = s.members.find((x) => x.ref.personId === id)!;
+      return s.parties.find((p) => p.id === s.groups.find((g) => g.id === m.group)!.party)!;
+    };
+    expect(partyOf(2).engaged).toBeUndefined();
+    expect(partyOf(2).attack).toMatchObject({ journeyId: 'j2', partyId: 7 });
+    expect(partyOf(1)).toMatchObject({ engaged: BY });
+    expect(partyOf(1).attack).toBeUndefined();
+  });
+
+  it('Stráž a Pobít / Odvést / Nechat platí i napadené skupině – jako útočníkovi v boji', () => {
+    const intents = [
+      goTo(LAUNCH + 1, 1, FAR),
+      command(LAUNCH + 5, 2, { kind: 'engaged', party: 0, by: BY }),
+      command(LAUNCH + 6, 3, { kind: 'patrol', people: [1], settings: GUARD }),
+      command(LAUNCH + 6, 4, { kind: 'surrender', people: [1], order: 'lead' }),
+    ];
+    const s = stepJourney(journey(), LAUNCH + 6, intents, worldOf([])).state;
+    expect(s.parties[0]).toMatchObject({ engaged: BY, patrol: GUARD, surrendered: 'lead' });
+  });
+
+  it('útočník klikem napadne i hosta na straně obrany v témže boji (jako obránce kohokoli z druhé strany)', () => {
+    const presences = [target()];
+    const w = worldOf(presences, vs());
+    const opened = stepJourney(journey(), LAUNCH + 3, open, w).state;
+    presences.push({
+      ...presence('j3', 4, 'h3', 'kamen', NEAR, [21, 22]),
+      joining: { journeyId: 'j1', fightId, side: 'defend' },
+    });
+    const guest: FightTarget = {
+      kind: 'party',
+      journeyId: 'j3',
+      partyId: 4,
+      playerId: 'p-j3',
+      houseId: 'h3',
+      villageId: 'kamen',
+      personId: 21,
+    };
+    const step = stepJourney(opened, LAUNCH + 5, [...open, attack(LAUNCH + 5, 2, guest, [1])], w);
+    expect(fighter(step.state, 'a:1')).toMatchObject({ controlled: true, chosen: 'j:j3:21' });
+    expect(step.state.fights).toHaveLength(1);
+  });
+
   it('po 1 / 7 / 40 taktech přes JSON = vcelku – s rozkazy obránce', () => {
     const w = worldOf([target()], vs());
     const intents = [

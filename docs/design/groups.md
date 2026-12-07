@@ -263,9 +263,15 @@ kde Martin nerozhodl):
   bojuje zase sám (jako klik útočníka na člověka).
 - **Jdi, Domů, Přes okraj** – z boje odejde hned jako útočník (bod 8 výš) a jde podle rozkazu z místa,
   kde boj opustil; ostatní lidé skupiny bojují dál a po boji stojí na místě konce boje jako dřív.
-- **Zatím „V boji.“** (Stráž, Osedlat, Sesednout, Pobít / Odvést / Nechat, Útok na ves či na skupinu
-  bez určeného člověka) – útočník je v boji dostane, obránce zatím ne; dorovná se s rozhraním
-  (plán, Úloha B6 – Hotovo).
+- **Ostatní příkazy jako útočníkovi** (návrh Clauda – přímý důsledek „stejně jako útočník“): Útok na
+  skupinu druhé strany téhož boje bez určeného člověka – bojují dál; Útok na jinou skupinu či na ves
+  – z boje odejde a jde na cíl (cíl a válka se ověří jako útočníkovi); Stráž, Osedlat, Sesednout
+  a Pobít / Odvést / Nechat platí skupině v boji, boj neopouštějí. „V boji.“ zůstal jen u útoku na
+  zvíře lovu. Útočník klikem napadne kohokoli z druhé strany – i toho, kdo se k cizímu boji přidal.
+- **Výběr v boji** (návrh Clauda) – klik na vlastního bojovníka vybere jen jeho (jako jednotku
+  v 0 A.D.), Shift / Ctrl přidá; Shift / Ctrl + tažení obdélníkem přidá všechny vlastní bojovníky
+  v něm (samotné levé tažení dál posouvá krajinu); pravé tlačítko na nepřítele v boji je Útok na
+  něj, na zem Jdi. Útočník i obránce stejně.
 
 Doplnění při Úloze B5 (7. 12. 2026, body 9 a 14 – návrh Clauda, kde Martin nerozhodl):
 

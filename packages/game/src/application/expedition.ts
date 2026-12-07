@@ -109,8 +109,9 @@ export type ExpeditionCommand =
  * plánu 2, 9 a 10): cíl na mapě vůdce výběru není nebo ho nikdo z výběru nevidí (`no-target`), bez
  * tlačítka Útok rod mimo válku (`not-at-war`), chráněný rod (`protected` – text ochrany v `text`).
  * Cíl, který už bojuje, odmítnutý není – útok se k jeho boji přidá (groups.md, bod 30). Lidé
- * v cizím boji (napadená skupina či host – `engaged`) dostanou Jdi, Domů, Přes okraj a Útok na
- * člověka v boji (`defendInFight`, Úloha B6); ostatní příkazy jim zatím neplatí (`engaged` – „V boji.“).
+ * v cizím boji (napadená skupina či host) dostanou tytéž příkazy jako útočník v boji (Úloha B6):
+ * Jdi, Domů, Přes okraj a Útok jako záměr do výpravy boje (`defendInFight`), ostatní přímo; jen
+ * útok na zvíře lovu jim neplatí (`engaged` – „V boji.“).
  */
 export type ExpeditionRefusal =
   | ExpeditionPersonRefusal
@@ -196,14 +197,14 @@ export async function commandParty(
   }
   const defended = await defendInFight(deps, asked, picked);
   const { journeyId, journey } = picked.situation;
-  if (picked.chosen.members.length === 0) return defended ? journeyOk(journeyId!) : NOBODY;
+  if (picked.chosen.members.length === 0) return defended ?? NOBODY;
   // jen členové – výprava běží a domov je její
   const plan: Plan = { ...picked, home: journey!.home, houseId: null };
   const verdict = await verify(deps, asked, plan);
-  if (!verdict.ok) return defended ? journeyOk(journeyId!) : verdict;
+  if (!verdict.ok) return defended?.ok === true ? journeyOk(journeyId!) : verdict;
   const people = memberIds(plan.chosen);
   const queued = await queue(deps, asked, journeyId!, journey!.tick, people, [], verdict.target);
-  return queued || defended ? journeyOk(journeyId!) : NOBODY;
+  return queued || defended?.ok === true ? journeyOk(journeyId!) : NOBODY;
 }
 
 /**
@@ -228,7 +229,7 @@ export async function musterExpedition(
   deps: ExpeditionDeps,
   input: ExpeditionInput,
 ): Promise<ExpeditionResult> {
-  let defended = false;
+  let defended: ExpeditionResult | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     const selected = await select(deps, input);
     if (!selected.ok) return selected;
@@ -236,11 +237,11 @@ export async function musterExpedition(
     // lidé v cizím boji dostanou rozkaz jednou (Úloha B6), zbytek výběru jde dál
     if (attempt === 0) defended = await defendInFight(deps, asked, picked);
     const ok = (refusal: ExpeditionResult): ExpeditionResult =>
-      defended && picked.situation.journeyId !== null
+      defended?.ok === true && picked.situation.journeyId !== null
         ? journeyOk(picked.situation.journeyId)
         : refusal;
     if (picked.chosen.members.length === 0 && picked.chosen.recruits.length === 0) {
-      return ok(NOBODY);
+      return ok(defended ?? NOBODY);
     }
     const plan = await homeOf(deps, asked, picked);
     if (!plan.ok) return ok(plan);
@@ -404,9 +405,10 @@ function validPeople(people: unknown): people is number[] {
 
 /**
  * Rozdělení výběru (Rozhodnutí 3): člen = osoba s `away: journey` běžící výpravy, která je v jejím
- * bodu živá; člen skupiny v cizím boji (`engaged`) je obránce (`defenders` – rozkaz a Útok na skupinu
- * mu platí v boji, Úloha B6), s jiným příkazem vypadne s důvodem „V boji.“ (groups.md – Rozhodnutí
- * plánu 9; bod může být starší – pozdější napadení zahodí rozkaz krok); ostatní přes
+ * bodu živá; člen skupiny v cizím boji (`engaged`) dostane příkaz jako útočník v boji (Úloha B6):
+ * rozkaz a Útok jako obránce (`defenders` – záměr do výpravy boje), Stráž, Osedlat, Sesednout a Pobít
+ * / Odvést / Nechat jako ostatní členové (boj neopouštějí); na zvíře vypadne s důvodem „V boji.“
+ * (bod může být starší – pozdější napadení zahodí rozkaz krok); ostatní přes
  * `expeditionRecruit` – nezpůsobilí vypadnou (první důvod se pamatuje). Kdo z hloučku právě došel domů (v bodu už není,
  * ves ho má pryč do `away-ends`), je tak `away`. Id, které ve vsi není, se přeskočí. Na zvíře
  * (`strike`) jde člen jen bez důvodu `strikeRefusal` a člověk ze vsi přes `huntRecruit`.
@@ -427,7 +429,7 @@ function splitPeople(
     refusal: null,
     defenders: [],
   };
-  const commandsFight = defendOrderOf(command) !== null;
+  const commandsFight = command.kind === 'order' || command.kind === 'attack';
   for (const id of people) {
     const person = persons.get(id);
     if (!person) continue;
@@ -439,11 +441,12 @@ function splitPeople(
         out.defenders.push(member);
         continue;
       }
-      const refusal = engaged.has(member.group)
-        ? 'engaged'
-        : command.kind === 'strike'
-          ? strikeRefusal(journey!, member)
-          : null;
+      const refusal =
+        command.kind !== 'strike'
+          ? null
+          : engaged.has(member.group)
+            ? 'engaged'
+            : strikeRefusal(journey!, member);
       if (refusal !== null) out.refusal ??= refusal;
       else out.members.push(member);
       continue;
@@ -487,30 +490,43 @@ function commandable(s: JourneyState): Map<number, JourneyMember> {
 }
 
 /**
- * Rozkaz v cizím boji (Úloha B6 – groups.md, bod 7): Jdi, Domů, Přes okraj beze změny; Útok na
- * člověka `personId` skupiny jiné výpravy (klik na člověka v boji). Ostatní příkazy – null (zatím
- * „V boji.“: Útok na skupinu bez člověka, Útok na ves, Stráž, Osedlat, Sesednout, Pobít…).
+ * Rozkaz v cizím boji (Úloha B6 – groups.md, bod 7): Jdi, Domů, Přes okraj beze změny; Útok jako
+ * útočníkovi – cíl ověří `verifyAttack` z místa obránců (dohled, válka, ochrana; odmítnutí vrátí)
+ * a záměr nese ověřený cíl (`assault` – skupina s člověkem či bez, ves). Jiný příkaz – null.
  */
-function defendOrderOf(command: ExpeditionCommand): DefendOrder | null {
+async function defendOrderOf(
+  deps: ExpeditionDeps,
+  input: ExpeditionInput,
+  picked: Picked,
+): Promise<DefendOrder | ExpeditionRefused | null> {
+  const { command } = input;
   if (command.kind === 'order') return cleanOrder(command.order);
-  if (command.kind !== 'attack' || !('journeyId' in command.target)) return null;
-  const { journeyId, personId } = command.target;
-  return personId === undefined ? null : { kind: 'attack', journeyId, personId };
+  if (command.kind !== 'attack') return null;
+  const { journey } = picked.situation;
+  const plan: Plan = {
+    ...picked,
+    chosen: { members: picked.defenders, recruits: [] },
+    home: journey!.home,
+    houseId: null,
+  };
+  const verdict = await verifyAttack(deps, input, plan, command);
+  if (!verdict.ok) return verdict;
+  return verdict.target === null ? null : { kind: 'assault', target: verdict.target };
 }
 
 /**
  * Lidé výběru v cizím boji (`Picked.defenders`) dostanou příkaz jako rozkaz v boji (Úloha B6):
  * po bojích (`engaged` jejich skupiny – výprava a boj) záměr `defend` do výpravy, které boj patří,
- * za hráče na takt teď + `INTENT_LEAD_TICKS`, nejdřív za jejím bodem; skončená výprava nic. Vrací,
- * zda se něco zapsalo.
+ * za hráče na takt teď + `INTENT_LEAD_TICKS`, nejdřív za jejím bodem; skončená výprava nic. Vrací
+ * null bez obránců, odmítnutí Útoku (`defendOrderOf`), jinak výsledek – zapsalo se, nebo `nobody`.
  */
 async function defendInFight(
   deps: ExpeditionDeps,
   input: ExpeditionInput,
   picked: Picked,
-): Promise<boolean> {
+): Promise<ExpeditionResult | null> {
   const { journey, journeyId } = picked.situation;
-  if (picked.defenders.length === 0 || journey === null || journeyId === null) return false;
+  if (picked.defenders.length === 0 || journey === null || journeyId === null) return null;
   const byFight = new Map<string, { ref: FightRef; people: number[] }>();
   const partyOf = new Map(journey.groups.map((g) => [g.id, g.party]));
   for (const m of picked.defenders) {
@@ -524,8 +540,9 @@ async function defendInFight(
     entry.people.push(m.ref.personId);
     byFight.set(key, entry);
   }
-  const order = defendOrderOf(input.command);
-  if (order === null) return false;
+  const order = await defendOrderOf(deps, input, picked);
+  if (order === null) return NOBODY;
+  if ('ok' in order) return order;
   let queued = false;
   for (const { ref, people } of byFight.values()) {
     const point = await deps.journeys.checkpoint(ref.journeyId);
@@ -546,7 +563,7 @@ async function defendInFight(
     });
     if (added !== null) queued = true;
   }
-  return queued;
+  return queued ? journeyOk(journeyId) : NOBODY;
 }
 
 /** Hloučky napadených skupin výpravy (`engaged`) – jejich lidé jsou v boji. */

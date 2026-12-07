@@ -345,11 +345,18 @@ export interface JourneyFight {
 }
 
 /**
- * Rozkaz hráče jeho lidem v cizím boji (Úloha B6 – groups.md, bod 7): rozkaz výpravy (Jdi, Domů,
- * Přes okraj – z boje odejdou jako útočníci), nebo Útok na člověka `personId` výpravy `journeyId`
- * v témže boji.
+ * Rozkaz hráče jeho lidem v cizím boji (Úloha B6 – groups.md, bod 7): to, s čím z boje odejdou
+ * (`DefendLeave`), nebo Útok na člověka `personId` výpravy `journeyId` v témže boji (`attack` –
+ * starší záměr; web posílá Útok jako `assault`).
  */
-export type DefendOrder = JourneyOrder | { kind: 'attack'; journeyId: string; personId: number };
+export type DefendOrder = DefendLeave | { kind: 'attack'; journeyId: string; personId: number };
+
+/**
+ * Rozkaz, se kterým lidé z cizího boje odejdou jako útočník (`released.left`): rozkaz výpravy (Jdi,
+ * Domů, Přes okraj), nebo Útok na cíl `target` (`assault` – skupina či ves; skupina druhé strany
+ * téhož boje z boje nevyvede – na člověka ji napadne, bez člověka nic, jako útočníka).
+ */
+export type DefendLeave = JourneyOrder | { kind: 'assault'; target: FightTarget };
 
 /**
  * Osedlání nebo sesednutí doma (expeditions.md – Koně; plán 2026-11-14 – Rozhodnutí 7): vesničan
@@ -609,9 +616,10 @@ export type JourneyCommand =
       at: { cell: GridCell; pos: Pos } | null;
       /**
        * Z boje odešli rozkazem svého hráče jen lidé `people` (`defend` – Úloha B6): rozkaz `order`
-       * platí jim hned z místa `at`, ostatní lidé skupiny jsou v boji dál; chybí – konec boje.
+       * (i Útok – `assault`) platí jim hned z místa `at`, ostatní lidé skupiny jsou v boji dál;
+       * chybí – konec boje.
        */
-      left?: { people: number[]; order: JourneyOrder };
+      left?: { people: number[]; order: DefendLeave };
     };
 
 /**

@@ -397,7 +397,7 @@ function openFight(
     chooseFoe(
       s,
       s.members.filter((m) => people.has(m.ref.personId)),
-      t.personId,
+      { journeyId: t.journeyId, personId: t.personId },
     );
   }
 }
