@@ -50,6 +50,7 @@ import {
   villageHappiness,
   type HappinessFactors,
 } from '../people/happiness';
+import { happinessParts, type HappinessParts } from '../people/happiness-parts';
 import { dailyMilk, dairyDams, villageCheeseKg, yearlyMilk } from '../livestock/dairy';
 import {
   meatEnergy,
@@ -405,6 +406,8 @@ export interface HappinessSummary {
   target: number;
   /** Z čeho se cíl skládá (body; ubírající kladně). */
   factors: HappinessFactors;
+  /** Rozpis cíle pro lištu – body se znaménkem, součet je cíl (`happinessParts`). */
+  parts: HappinessParts;
   /** Podíl křesťanů mezi lidmi vsi (0–1; christianity.md – Štěstí). */
   christianShare: number;
   /** Nespokojenost pohanů se zničenými posvátnými místy (body, nejvýš 30). */
@@ -1329,6 +1332,7 @@ function happinessSummary(
     value,
     target: happinessTarget(factors),
     factors,
+    parts: happinessParts(factors),
     christianShare: factors.christianShare ?? 0,
     desecration: factors.desecration ?? 0,
     laborFactor: happinessLaborFactor(value),

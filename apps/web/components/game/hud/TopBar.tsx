@@ -5,6 +5,7 @@ import {
   dateOfDayIndex,
   getWorldState,
   type ComputeProgress,
+  type HappinessParts,
   type TimeSkip,
   type WorldClock,
 } from '@bohemia/game';
@@ -161,8 +162,10 @@ export function livestockTotal(view: Pick<VillageView, 'livestock' | 'horses'>):
 export function StockBreakdown({
   icon,
   name,
+  tooltip,
   total,
-  rows,
+  rows = [],
+  panel,
   testId,
   footer = null,
   format = formatInteger,
@@ -170,8 +173,12 @@ export function StockBreakdown({
 }: {
   icon: string;
   name: string;
+  /** Popisek ikony, když nestačí název (štěstí – řádky víry); výchozí `name`. */
+  tooltip?: ReactNode;
   total: number;
-  rows: readonly StockRow[];
+  rows?: readonly StockRow[];
+  /** Vlastní obsah panelu místo řádků `rows` (rozpis štěstí – slova jen v popiscích řádků). */
+  panel?: ReactNode;
   /** Číslo celku má `testId`, tlačítko `<testId>-toggle`, panel `<testId>-panel`. */
   testId: string;
   /** Řádek pod rozpisem (u plodin na jak dlouho vystačí zásoby – `FoodLastsRow`). */
@@ -202,7 +209,13 @@ export function StockBreakdown({
         onClick={() => setOpen((value) => !value)}
         className="cursor-pointer rounded hover:bg-white/5 aria-expanded:bg-white/10"
       >
-        <Resource icon={icon} name={name} testId={testId} tooltipOff={open} filter={filter}>
+        <Resource
+          icon={icon}
+          name={tooltip ?? name}
+          testId={testId}
+          tooltipOff={open}
+          filter={filter}
+        >
           {format(total)}
         </Resource>
       </button>
@@ -212,6 +225,7 @@ export function StockBreakdown({
           data-testid={`${testId}-panel`}
           className="hud-panel absolute top-full left-0 z-30 mt-1 flex w-max flex-col gap-0.5 p-1.5 text-sm whitespace-nowrap"
         >
+          {panel}
           {rows.map((row) => (
             <span key={row.key} className="flex items-center gap-2 px-1">
               <img
@@ -547,6 +561,203 @@ export function HappinessTooltip({
         </span>
       )}
     </span>
+  );
+}
+
+/** Složka rozpisu štěstí, jen pro koho platí – pohané (posvátná místa), křesťané (kostel). */
+const HAPPINESS_SOURCES: readonly {
+  key: Exclude<keyof HappinessParts, 'clamp'>;
+  icon: string;
+  name: string;
+  group?: 'pagans' | 'christians';
+}[] = [
+  { key: 'base', icon: 'resources/happiness', name: 'Základ' },
+  { key: 'stores', icon: 'resources/food', name: 'Zásoby obilí a luštěnin na víc než rok' },
+  { key: 'fruit', icon: 'resources/apples', name: 'Ovoce' },
+  { key: 'meat', icon: 'resources/meat', name: 'Maso' },
+  { key: 'honey', icon: 'resources/honey', name: 'Med' },
+  { key: 'wine', icon: 'resources/wine', name: 'Víno' },
+  { key: 'sacred', icon: 'build/haj', name: 'Posvátná místa', group: 'pagans' },
+  { key: 'church', icon: 'build/kostel-rotunda', name: 'Kostel s knězem', group: 'christians' },
+  { key: 'hunger', icon: 'house/hunger', name: 'Hlad' },
+  // ikony úmrtí, přeplněnosti, dřiny a znesvěcení zatím nejbližší existující
+  { key: 'deaths', icon: 'build/hrbitov', name: 'Úmrtí za poslední rok' },
+  { key: 'crowding', icon: 'resources/family', name: 'Přeplněná obydlí' },
+  { key: 'toil', icon: 'resources/labor', name: 'Dřina – ves nestíhá polní práce' },
+  { key: 'wool', icon: 'resources/sheep', name: 'Chybí vlna na oděv' },
+  { key: 'linen', icon: 'resources/flax', name: 'Chybí len na oděv' },
+  {
+    key: 'desecration',
+    icon: 'resources/demolish',
+    name: 'Zničená posvátná místa',
+    group: 'pagans',
+  },
+];
+
+/** Řádek rozpisu štěstí – ikona (cesta pod `/icons/` bez přípony), popisek a body se znaménkem. */
+export interface HappinessRow {
+  key: Exclude<keyof HappinessParts, 'clamp'>;
+  icon: string;
+  name: string;
+  amount: number;
+}
+
+/** Celá čísla se stejným součtem (zaokrouhleným) – největší zbytky dostanou bod navíc. */
+function roundKeepingSum(exact: readonly number[]): number[] {
+  const points = exact.map((value) => Math.floor(value));
+  const total = Math.round(exact.reduce((sum, value) => sum + value, 0));
+  const byRemainder = exact
+    .map((value, index) => ({ index, remainder: value - Math.floor(value) }))
+    .filter(({ remainder }) => remainder > 0)
+    .sort((a, b) => b.remainder - a.remainder);
+  let left = total - points.reduce((sum, value) => sum + value, 0);
+  for (let i = 0; left > 0 && i < byRemainder.length; i++, left--) {
+    const index = byRemainder[i]!.index;
+    points[index] = (points[index] ?? 0) + 1;
+  }
+  return points;
+}
+
+/**
+ * Rozpis cíle štěstí (Martin 7. 12. 2026; happiness.md – Co hráč vidí): základ, co přidává a co
+ * ubírá – body se znaménkem z `VillageHappiness.parts` (`happinessParts` jádra; posvátná místa
+ * a znesvěcení × podíl pohanů, kostel × podíl křesťanů), zaokrouhlené největšími zbytky, aby součet
+ * řádků byl cíl před ořezem; řádek, který po zaokrouhlení nedá ani bod, se nevypíše. Ve vsi
+ * s křesťany popisek řádku pohanů a křesťanů řekne, jaký díl lidí se ho týká. Chybí-li vosk na
+ * svíčky (`candlesMissing` – `VillageView.candles.missing`), řádek kostela zůstane i s nulou
+ * a popiskem „bez svíček neslouží“ (hides-honey.md – Spotřeba vosku).
+ */
+export function happinessRows(
+  happiness: Pick<VillageView['happiness'], 'parts' | 'christianShare'>,
+  candlesMissing = false,
+): HappinessRow[] {
+  const christians = happiness.christianShare ?? 0;
+  const groupName = (group: 'pagans' | 'christians' | undefined): string => {
+    if (group === undefined || christians <= 0) return '';
+    return group === 'pagans'
+      ? ` – pohané (${formatPercent(1 - christians)} lidí)`
+      : ` – křesťané (${formatPercent(christians)} lidí)`;
+  };
+  const points = roundKeepingSum(HAPPINESS_SOURCES.map(({ key }) => happiness.parts[key]));
+  const unlit = candlesMissing && christians > 0;
+  return HAPPINESS_SOURCES.map(({ key, icon, name, group }, index) => ({
+    key,
+    icon,
+    name:
+      unlit && key === 'church' ? `${name} – bez svíček neslouží` : `${name}${groupName(group)}`,
+    amount: points[index] ?? 0,
+  })).filter((row) => row.amount !== 0 || (unlit && row.key === 'church'));
+}
+
+/** Body řádku rozpisu štěstí – základ bez znaménka, ostatní s „+“ / „−“. */
+function formatHappinessRow(row: HappinessRow): string {
+  if (row.key === 'base' || row.amount === 0) return formatInteger(row.amount);
+  return row.amount > 0 ? `+${row.amount}` : `−${-row.amount}`;
+}
+
+/** Řádek panýlku štěstí – ikona a číslo, slovo jen v popisku vlevo (jako v 0 A.D.). */
+function HappinessLine({
+  icon,
+  name,
+  testId,
+  className = '',
+  children,
+}: {
+  icon: string | null;
+  name: string;
+  testId: string;
+  className?: string;
+  children: ReactNode;
+}): ReactElement {
+  return (
+    <Tooltip content={name} placement="left" block>
+      <span className="flex w-full items-center gap-2 px-1">
+        {icon === null ? (
+          <span className="h-[22px] w-[22px] shrink-0" />
+        ) : (
+          <img
+            src={`/icons/${icon}.png`}
+            alt=""
+            width={22}
+            height={22}
+            className="h-[22px] w-[22px] shrink-0"
+          />
+        )}
+        <span
+          data-testid={testId}
+          className={`ml-auto min-w-10 pl-3 text-right font-semibold tabular-nums ${className}`}
+        >
+          {children}
+        </span>
+      </span>
+    </Tooltip>
+  );
+}
+
+/**
+ * Štěstí v liště s rozpisem (Martin 7. 12. 2026: „Když v panelu rozkliknu ikonku štěstí, chtěl bych
+ * vidět panýlek, ve kterém bude nějaký přehled co štěstí přidává a co ubírá“): číslo vedle ikony,
+ * popisek `HappinessTooltip`; klik otevře řádky `happinessRows`, pod nimi cíl (ořez na 0–100 jen
+ * v popisku, když se uplatní) a dnešní štěstí se šipkou, kam se k cíli posouvá.
+ */
+export function HappinessBreakdown({
+  happiness,
+  candlesMissing = false,
+}: {
+  happiness: VillageView['happiness'];
+  /** Kostelům chybí vosk na svíčky (`VillageView.candles.missing`) – řádek kostela to řekne. */
+  candlesMissing?: boolean;
+}): ReactElement {
+  const value = Math.round(happiness.value);
+  const target = Math.round(happiness.target);
+  const trend = target > value ? 'up' : target < value ? 'down' : 'steady';
+  const clamp = happiness.parts.clamp;
+  const targetName = `Cíl – k němu se štěstí pomalu posouvá${
+    clamp < 0 ? '; víc než 100 nejde' : clamp > 0 ? '; méně než 0 nejde' : ''
+  }`;
+  const todayName = {
+    up: 'Štěstí dnes – roste k cíli',
+    down: 'Štěstí dnes – klesá k cíli',
+    steady: 'Štěstí dnes – drží se cíle',
+  }[trend];
+  return (
+    <StockBreakdown
+      icon="happiness"
+      name="Štěstí"
+      tooltip={<HappinessTooltip happiness={happiness} />}
+      total={value}
+      testId="village-happiness"
+      panel={
+        <>
+          {happinessRows(happiness, candlesMissing).map((row) => (
+            <HappinessLine
+              key={row.key}
+              icon={row.icon}
+              name={row.name}
+              testId={`village-happiness-${row.key}`}
+              className={
+                row.key === 'base' || row.amount === 0
+                  ? ''
+                  : row.amount > 0
+                    ? 'text-[#a9d48c]'
+                    : 'text-[#e8907a]'
+              }
+            >
+              {formatHappinessRow(row)}
+            </HappinessLine>
+          ))}
+          <span className="mx-1 my-0.5 border-t border-white/15" />
+          <HappinessLine icon={null} name={targetName} testId="village-happiness-target">
+            = {target}
+          </HappinessLine>
+          <HappinessLine icon="resources/date" name={todayName} testId="village-happiness-today">
+            {value}
+            {trend === 'up' && <span className="text-[#a9d48c]"> ▲</span>}
+            {trend === 'down' && <span className="text-[#e8907a]"> ▼</span>}
+          </HappinessLine>
+        </>
+      }
+    />
   );
 }
 
@@ -1003,13 +1214,10 @@ export function TopBar({
           <span data-testid="village-satiation" data-state={satiation} className="contents">
             <SatiationBreakdown view={view} filter={SATIATION_GLOW[satiation]} />
           </span>
-          <Resource
-            icon="happiness"
-            name={<HappinessTooltip happiness={view.happiness} />}
-            testId="village-happiness"
-          >
-            {Math.round(view.happiness.value)}
-          </Resource>
+          <HappinessBreakdown
+            happiness={view.happiness}
+            candlesMissing={view.candles?.missing === true}
+          />
         </div>
       )}
       <div className="ml-auto flex items-center gap-1">

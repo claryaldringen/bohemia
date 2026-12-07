@@ -213,6 +213,18 @@ Každé místo přidá k cílovému štěstí; posvátná místa dohromady nejv�
 ## Co hráč vidí
 
 - V horní liště ikona štěstí s číslem (tooltip „Štěstí“).
+- **Rozpis štěstí** (Martin 7. 12. 2026: „Když v panelu rozkliknu ikonku štěstí, chtěl bych vidět
+  panýlek, ve kterém bude nějaký přehled co štěstí přidává a co ubírá“; podoba návrh Clauda podle
+  rozpisu nasycení – [strava](diet.md), Co hráč vidí): klik na ikonu štěstí otevře u ní panýlek –
+  řádek na každou složku cíle, která něco dává: ikona a body se znaménkem („+5“, „−4“), slova jen
+  v popisku. Nahoře základ 50, pak co přidává (zásoby, ovoce, maso, med, víno, posvátná místa,
+  kostel), pak co ubírá (hlad, úmrtí, přeplněnost, dřina, chybějící vlna a len, zničená posvátná
+  místa). Ve vsi s pohany i křesťany se posvátná místa a znesvěcení násobí podílem pohanů a kostel
+  podílem křesťanů (popisek řekne „pohané (75 % lidí)“) – součet řádků je tak cíl; body se
+  zaokrouhlí největšími zbytky, řádek bez bodu se nevypíše. Pod čarou **cíl** („= 63“) a **dnešní
+  štěstí** se šipkou nahoru nebo dolů, kam se k cíli posouvá. Ořez cíle na 0–100 zmíní popisek cíle,
+  jen když se uplatní („víc než 100 nejde“). Kostel, kterému chybí vosk na svíčky, má řádek i s nulou
+  a popiskem „bez svíček neslouží“. Další klik, Esc nebo klik mimo panýlek zavře.
 - V nabídce staveb **modla** a **svatyně** (název + cena v tooltipu).
 - Posvátné duby a háje se objeví samy, když se kolem mýtí – jdou vybrat; panel výběru ukáže,
   kolik přidávají (ikona štěstí + číslo). Uschlý dub má v panelu portrét **posvátné souše**

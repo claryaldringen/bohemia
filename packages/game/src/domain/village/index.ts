@@ -258,6 +258,7 @@ export {
   withoutBuiltOverGrainPits,
 } from './fields/grain-pit-site';
 export * from './people/happiness';
+export * from './people/happiness-parts';
 export * from './crafts/crafts';
 // kovář – tavba, houba, hřivny, nástroje jako vybavení (production-chains.md – Kovář)
 export * from './crafts/iron';

@@ -285,7 +285,12 @@ describe('Lidé a kolik jich pole uživí v jedné ikoně (Martin 24. 10. 2026)'
       lord: null,
       satiation: 0.89,
       diet: diet(1),
-      happiness: { value: 50 },
+      happiness: {
+        value: 50,
+        target: 50,
+        laborFactor: 1,
+        parts: { base: 50, clamp: 0 },
+      },
       steward: { on: false, built: [] },
       crafts: {
         present: true,

@@ -750,6 +750,7 @@ export function buildVillageView(
       value: summary.happiness.value,
       target: summary.happiness.target,
       laborFactor: summary.happiness.laborFactor,
+      parts: summary.happiness.parts,
       // víra (christianity.md – Štěstí): jen když je co ukázat
       ...(summary.happiness.christianShare > 0
         ? { christianShare: summary.happiness.christianShare }

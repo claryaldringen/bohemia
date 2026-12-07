@@ -1,7 +1,7 @@
 // Typy pohledu na ves (DTO panelu) – nabídka staveb, panel, řemesla, pole, sady.
 
 import type { ChurchBuildChoice, VillageChurch } from './church-view';
-import type { VillageRight } from '@bohemia/game';
+import type { HappinessParts, VillageRight } from '@bohemia/game';
 import type { ViewPieces } from './view-pieces';
 import type { FortStoneSupply, VillageFortification } from './fort-view';
 import type { DwellingResident } from './person-view';
@@ -144,6 +144,8 @@ export interface VillageHappiness {
    * christianity.md – Štěstí); bez zničených míst chybí.
    */
   desecration?: number;
+  /** Rozpis cíle – body se znaménkem, součet je cíl (`HappinessSummary.parts`; rozpis v liště). */
+  parts: HappinessParts;
 }
 
 /**

@@ -195,6 +195,14 @@ test('nový hráč založí ves umístěním zemnice, přejmenuje ji a vybere ze
   await page.keyboard.press('Escape');
   // štěstí obyvatel v horní liště (happiness.md) – výchozí kolem 50
   await expect(page.getByTestId('village-happiness')).toHaveText(/^\d+$/);
+  // klik rozpis – co štěstí přidává a ubírá, cíl a dnešní štěstí (happiness.md – Co hráč vidí)
+  const happinessToggle = page.getByTestId('village-happiness-toggle');
+  await happinessToggle.click();
+  await expect(page.getByTestId('village-happiness-base')).toHaveText('50');
+  await expect(page.getByTestId('village-happiness-target')).toHaveText(/^= \d+$/);
+  await expect(page.getByTestId('village-happiness-today')).toHaveText(/^\d+( [▲▼])?$/);
+  await happinessToggle.click();
+  await expect(page.getByTestId('village-happiness-panel')).toHaveCount(0);
   // nasycení v procentech vedle mističky, klik rozpis po složkách stravy (diet.md – Co hráč vidí)
   await expect(page.getByTestId('village-satiation-value')).toHaveText(/^\d+ %$/);
   const satiationToggle = page.getByTestId('village-satiation-value-toggle');
