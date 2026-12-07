@@ -1042,7 +1042,8 @@ správce); stojící a rozestavěné zůstávají.
   která ve schránce čeká na den po křtu, by ves převzatou ještě před ním označila – okno jednoho
   dne se neřeší.
 - **Obrácení vesničanů** (`conversion.ts`, 1. 1., jen `rodBaptized`) a štěstí pohanů a křesťanů:
-  `village-core.md` – Víra a štěstí. Kostrové pohřby a hřbitov po křtu: `village-buildings.md`.
+  `village-core.md` – Víra a štěstí. Kostel přidá štěstí, obrácení a pohřby, jen když má kněze
+  a svíčky (`churchCandlesLit` – Martin 7. 12. 2026; `village-masonry.md` – Kostel a kněz). Kostrové pohřby a hřbitov po křtu: `village-buildings.md`.
 - **Testy:** `domain/village/people/__tests__/baptism.test.ts` (i vcelku = po kouscích přes JSON),
   `faith.test.ts` (`withHolderFaith`), `application/__tests__/baptize.test.ts`,
   `escheat.test.ts` (víra vsi při změně držitele).

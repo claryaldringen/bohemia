@@ -147,7 +147,25 @@ takže i větší spotřeba vosku“.
 - **Šlechta** (dvorec vojvody) **1 kg ročně**, víc v zimě (dlouhé večery); vesničané svítí lojem a loučemi (návrh
   Clauda).
 - **Pořadí při nedostatku:** napřed kostel, pak šlechta (jako víno – přijímání první).
-- **Chybí-li vosk**, ukáže se to jako u vína na přijímání (číslo zásoby červeně); jiný trest ne (návrh Clauda).
+- ~~**Chybí-li vosk**, ukáže se to jako u vína na přijímání (číslo zásoby červeně); jiný trest ne (návrh Clauda).~~
+  Nahrazeno 7. 12. 2026 (níž).
+
+Martin 7. 12. 2026: „Dvorec může svítit loučemi, kahany atd., ale pokud bude k dispozici vosk, ať svítí svíčkami. Bez
+svící se nedá provozovat kostel, bude tedy klesat štěstí vsi. Vosk se dá normálně nakupovat i prodávat a je jednom,
+jestli od sousedů nebo od karavany“.
+
+- **Dvorec** svítí svíčkami jen z vosku, který je k dispozici – bez vosku svítí loučemi a kahany; nic mu nechybí
+  a kvůli dvorci se nic nečervená. Aby kostelu vosk nesebral, pálí jen vosk **nad roční potřebu kostelů** (ves
+  s kostelem a 1,5 kg vosku – dvorec nepálí nic; se 2,5 kg pálí z 0,5 kg navíc – návrh Clauda).
+- **Kostel bez svíček neslouží** stejně jako kostel bez kněze ([kostely](churches.md) – Co kostel dává): žádné štěstí
+  z kostela, obrácení jako bez kostela, křesťané se pohřbívají na starém hřbitově (návrh Clauda – Martin řekl
+  „nedá se provozovat“ a „bude klesat štěstí“). Jiný trest není. Kostel má svíčky v den, kdy zásoba vosku pokryje
+  dnešní díl kostelů (2 kg ÷ 365 dní ≈ 5,5 g).
+- **Vosk se kupuje i prodává:** ves s kostelem, které vosk na rok svíček kostelů chybí, ho shání na trhu – od výprav
+  sousedů ve své vsi, výpravou správce na trh souseda i od kupců karavan, kteří ho vezou v nákladu. Jako víno na
+  přijímání za **celou minci** – nákup pod minci se na trhu ruší, vosk stojí ≈ 0,33 mince/kg: chybí-li 2 kg, koupí
+  3 kg za 1 minci (za dražší vosk méně kg, vždy celé mince); co zápočty nesehnaly, koupí za své mince (návrh Clauda).
+  Dvorec vosk neshání. Prodává dál jen vosk nad roční potřebu kostelů a dvorce.
 - **Bilance:** ves s 10 obydlími nasbírá ≈ 4 kg vosku ročně – s kostelem a dvorcem ho skoro celý spotřebuje, ves bez
   kostela prodá většinu. Vosk je vzácnější a dražší; kupci ho vykupují i proto, že za hranicí světa (na západ od Čech)
   bylo kostelů víc (Martin).
@@ -158,10 +176,11 @@ takže i větší spotřeba vosku“.
 [markets.md](markets.md) – Rozhodnutí plánu kupecké ekonomiky, bod 14). Tvar ve hře – návrh Clauda: kostel s živým
 knězem pálí rovnoměrně po dnech roku, dvorec v říjnu až březnu dvojnásobnou vahou proti dubnu až září (rok tak spálí
 přesně roční potřebu i v přestupném roce); dvorec pálí, jen když v něm někdo žije (prázdný dvorec ani vymřelá ves ne).
-Chybí-li vosk na zítřejší svíčky, je vosk v panelu zboží dvorce červeně, i když je ho 0 (při nedostatku pálí napřed
-kostel; popisek ukazuje kg/rok kostelů a dvorce a „chybí“ jedním řádkem). Ves vosk dál **nikdy nekupuje** – nabízí jen
-zásobu nad roční potřebu svíček a vlastní potřeba zdraží vosk v ceně dne. Hráč to pocítí: každá ves s obydleným
-dvorcem a bez vosku má u vosku červenou 0.
+~~Chybí-li vosk na zítřejší svíčky, je vosk v panelu zboží dvorce červeně, i když je ho 0 (…). Ves vosk dál **nikdy
+nekupuje** (…). Hráč to pocítí: každá ves s obydleným dvorcem a bez vosku má u vosku červenou 0.~~ – vyřešeno Martinem
+7. 12. 2026 (výš): chybí-li vosk na zítřejší svíčky **kostelů**, je vosk v panelu zboží dvorce červeně, i když je ho 0
+(popisek dál ukazuje kg/rok kostelů a dvorce a „chybí“ jedním řádkem); dvorec bez vosku červenou nedá. Kostel bez
+svíček neslouží a ves vosk shání za celé mince.
 
 **Změřeno 7. 12. 2026** ([markets.md](markets.md) – Rozhodnutí plánu kupecké ekonomiky, Změřeno; kopie dev světa,
 365 dní): kostel s knězem nemá žádná z 10 vsí, každý dvorec spálil 1,00 kg, celkem 10 kg, vosk nechyběl nikde. Průsmyk

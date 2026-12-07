@@ -417,9 +417,14 @@ potřebovala – **všechny návrh Clauda**, kromě míst, kde je citovaný Mart
     stav vsi převod nepotřebuje, migrace databáze žádná.
 14. **Svíčky** ([hides-honey.md](hides-honey.md) – Spotřeba vosku, Martin 6. 12. 2026): kostel s živým knězem
     2 kg/rok, bazilika 4 kg, obydlený dvorec 1 kg – kostel rovnoměrně po dnech roku, dvorec v říjnu až březnu
-    dvojnásobnou vahou proti dubnu až září; napřed kostely, pak dvorec. Chybí-li vosk na zítřejší svíčky, je zásoba
+    dvojnásobnou vahou proti dubnu až září; napřed kostely, pak dvorec. ~~Chybí-li vosk na zítřejší svíčky, je zásoba
     vosku v panelu zboží červeně (i nula); jiný trest ne. Ves nabízí vosk nad roční potřebu svíček a vosk nikdy
-    nekupuje.
+    nekupuje.~~ **Změněno Martinem 7. 12. 2026** („Dvorec může svítit loučemi, kahany atd., ale pokud bude k dispozici
+    vosk, ať svítí svíčkami. Bez svící se nedá provozovat kostel, bude tedy klesat štěstí vsi. Vosk se dá normálně
+    nakupovat i prodávat a je jednom, jestli od sousedů nebo od karavany“): dvorec pálí jen vosk nad roční potřebu
+    kostelů, bez vosku svítí loučemi (nic nechybí); kostel bez svíček neslouží jako kostel bez kněze; červeně jen
+    vosk, který chybí kostelu. Ves nabízí vosk nad roční potřebu svíček a chybějící vosk na rok kostelů shání za
+    celé mince – v zápočtu i za své mince od výprav a kupců (náklad karavany), jako víno na přijímání (návrh Clauda).
 15. **Kostra, krajina a tok karavan se nemění** – trasy karavan, tempo, hodnota map ani zlaté otisky kostry a krajiny.
 
 **Otevřené otázky** (Martin zatím neodpověděl; hra běží podle sloupce „Bez odpovědi“):
@@ -473,9 +478,10 @@ brány a Soutok), hlídky ani mýto nejsou.
   zastávky je jen mez, karavana mýto hned za poslední vsí zaplatí (otázka 4).
 - Kupec kupuje jen svůj seznam a náklad nabídne jen tam, kde je dráž, než ho koupil (bod 9, otázka 3 otevřená);
   při plné nosnosti nakládá napřed nejdražší zboží na kg (bod 10).
-- **Každá ves s obydleným dvorcem bez vosku má u vosku červenou 0** (svíčky – bod 14); dvorec pálí víc v zimě
-  (říjen–březen dvojnásob).
-- **Ves vosk nikdy nekupuje** – dvorec či kostel bez vosku zůstane bez svíček, dokud ves vosk sama nenasbírá.
+- ~~**Každá ves s obydleným dvorcem bez vosku má u vosku červenou 0**~~ – **vyřešeno Martinem 7. 12. 2026**: dvorec
+  bez vosku svítí loučemi a kahany, červeně jen vosk, který chybí kostelu (svíčky – bod 14).
+- ~~**Ves vosk nikdy nekupuje**~~ – **vyřešeno Martinem 7. 12. 2026**: kostel bez svíček neslouží (klesá štěstí),
+  ves chybějící vosk shání za celé mince u sousedů i u karavan (bod 14).
 
 ## Mýto a cesty karavan (Martin 2. 12. 2026)
 

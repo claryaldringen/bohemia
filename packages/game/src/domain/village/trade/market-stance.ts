@@ -4,7 +4,8 @@
 // výrobky dílen jejich potřeba a zásoba řemeslníků (nástroje, keramika, dřevěné nářadí, hřivny,
 // vozy – Rozhodnutí plánu 3, bod 5) a pro lidi výhled přebytku lidí a jeho obrácení (bod 10);
 // med a kožešiny nad potřebu domácností a vosk nad potřebu svíček jdou i kupcům (Rozhodnutí
-// plánu 4, bod 6; hides-honey.md – Spotřeba vosku), seno nad
+// plánu 4, bod 6; hides-honey.md – Spotřeba vosku), vosk, který chybí kostelům na rok svíček, ves
+// shání za celé mince (Martin 7. 12. 2026), seno nad
 // zimní potřebu stád kupcům karavan i výpravám (Rozhodnutí plánu mostů, bod 6), ostatní
 // zboží (jídlo, kůže…) se vyměňuje jen mezi výpravami; s dobytčím morem nablízku skot ne. Čisté
 // funkce, stav nemění.
@@ -27,7 +28,7 @@ import { breedingCows, oxenCalvesWanted } from '../livestock/husbandry';
 import { oxenComing, villageOxen } from '../livestock/oxen';
 import { stewardOutlook } from '../steward/steward-outlook';
 import { HONEY } from '../rules';
-import { waxYearNeedKg } from '../wares/candles';
+import { churchWaxMissingKg, waxYearNeedKg } from '../wares/candles';
 import { yearlyNeed } from '../wares/hides';
 import type { HorseGood, MarketStance, TradeGood, TradeGoods, VillageState } from '../types';
 import { CART_GOODS, HORSE_GOODS, PEOPLE_GOODS, cartGoodKind } from './goods';
@@ -37,7 +38,7 @@ import { emigrantGroups } from './people-trade';
 import { offeredSlaveIds } from './slaves';
 import { villageGoodStock } from './trade';
 import { coinPriceOf } from './market-prices';
-import { communionPurchaseL, wineYearNeedL } from './wine-need';
+import { communionPurchaseL, wholeCoinsPurchase, wineYearNeedL } from './wine-need';
 
 /** Tolerance proti chybám desetinných čísel. */
 const EPSILON = 1e-9;
@@ -126,8 +127,19 @@ export function marketStance(
 
   // vosk nad roční potřebu svíček kostelů a dvorce (hides-honey.md – Spotřeba vosku), kožešiny nad
   // roční potřebu domácností a med nad roční příděl – ten jen s obilím nad pojistkou (jinak je celá
-  // zásoba jídlo); nic z toho ve wants (Rozhodnutí plánu 4, bod 6)
+  // zásoba jídlo); kožešiny a med nikdy ve wants (Rozhodnutí plánu 4, bod 6)
   const wares = state.wares;
+  const market = state.market;
+  // vosk, který kostelům s knězem chybí na rok svíček, shání za celé mince – kolik kg za ně dá cena
+  // vosku na trhu vsi, jako víno na přijímání (Martin 7. 12. 2026: „Bez svící se nedá provozovat
+  // kostel… Vosk se dá normálně nakupovat i prodávat“); dvorec vosk neshání – svítí loučemi
+  want(
+    'wax',
+    wholeCoinsPurchase(
+      churchWaxMissingKg(state),
+      coinPriceOf(market?.prices, market?.level ?? 1, 'wax'),
+    ),
+  );
   if (wares) {
     give('wax', Math.floor(wares.waxKg - waxYearNeedKg(state) + EPSILON));
     give(
@@ -148,7 +160,6 @@ export function marketStance(
   // kostela nic z toho nemá
   const wine = state.wineL ?? 0;
   if (wine > 0) give('wine', Math.floor(wine - wineYearNeedL(state, day) + EPSILON));
-  const market = state.market;
   want('wine', communionPurchaseL(state, coinPriceOf(market?.prices, market?.level ?? 1, 'wine')));
 
   // dobytek: krávy a voli nad chovné jádro, chybějící krávy a vycvičení voli – s dobytčím morem na

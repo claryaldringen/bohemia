@@ -64,9 +64,19 @@ export function communionPurchaseL(
   state: Pick<VillageState, 'churches' | 'people' | 'wineL'>,
   coinsPerL: number,
 ): number {
-  const missing = communionNeedL(state) - Math.max(0, state.wineL ?? 0);
-  if (!(missing > COIN_NOISE) || !(coinsPerL > 0)) return 0;
-  return Math.max(1, Math.ceil(missing * coinsPerL - COIN_NOISE)) / coinsPerL;
+  return wholeCoinsPurchase(communionNeedL(state) - Math.max(0, state.wineL ?? 0), coinsPerL);
+}
+
+/**
+ * Nákup `missing` jednotek zboží za celé mince – nejméně jednu – za cenu `coinsPerUnit` (mince za
+ * jednotku): tolik jednotek, kolik dají celé mince nahoru; nic nechybí nebo bez ceny 0. Nákup pod
+ * minci by mincovní fáze zrušila (`basketOf` – `wholeCoinsDown`), proto víno na přijímání
+ * (`communionPurchaseL`) i vosk na svíčky kostela (`market-stance.ts` – Martin 7. 12. 2026) ves shání
+ * za celé mince (návrh Clauda u vosku).
+ */
+export function wholeCoinsPurchase(missing: number, coinsPerUnit: number): number {
+  if (!(missing > COIN_NOISE) || !(coinsPerUnit > 0)) return 0;
+  return Math.max(1, Math.ceil(missing * coinsPerUnit - COIN_NOISE)) / coinsPerUnit;
 }
 
 /** Roční potřeba vína vsi (l): pití dnešních lidí + přijímání. */

@@ -1,7 +1,10 @@
 // Svíčky v kostele a ve dvorci (hides-honey.md – Spotřeba vosku – svíčky; Martin 6. 12. 2026:
 // „Vosk se bude používat na svíčky do kostela a pro nobilitu“, k návrhu „K tomu vosku ano - takhle
 // to sedí“): kostel s živým knězem (jako přijímání – `wine-need.ts`) a obydlený dvorec pálí vosk
-// každý den, při nedostatku napřed kostel. Vesničané svítí lojem a loučemi – vosk nepálí.
+// každý den, napřed kostel. Martin 7. 12. 2026: „Dvorec může svítit loučemi, kahany atd., ale pokud
+// bude k dispozici vosk, ať svítí svíčkami. Bez svící se nedá provozovat kostel“ – dvorec pálí jen
+// vosk nad roční potřebu kostelů, bez něj nic nechybí; kostel bez svíček neslouží
+// (`churchCandlesLit`). Vesničané svítí lojem a loučemi – vosk nepálí.
 import { TOTAL_GAME_DAYS, dateOfDayIndex, monthLength } from '../../calendar';
 import { villageManorId } from '../people/manor';
 import { CANDLES } from '../rules/rules-wares';
@@ -19,7 +22,10 @@ export interface CandlesToday {
   manorKg: number;
 }
 
-/** Co ves dnes spálila (kg); `missing` – vosk nestačil na plnou dnešní spotřebu. */
+/**
+ * Co ves dnes spálila (kg); `missing` – vosk nestačil na dnešní svíčky kostelů (dvorec bez vosku
+ * svítí loučemi a kahany – nechybí mu nic).
+ */
 export interface CandleBurn extends CandlesToday {
   missing: boolean;
 }
@@ -35,9 +41,22 @@ type CandleState = Pick<
   'churches' | 'people' | 'manorId' | 'dwellings' | 'constructions'
 >;
 
+/** Kostely, vosk a lidé – kostely mají svíčky (`churchCandlesLit`). */
+type ChurchCandleState = Pick<VillageState, 'churches' | 'people' | 'wares'>;
+
 /** Kostel s živým knězem pálí svíčky – bez kněze se mše nekoná (jako přijímání – `wine-need.ts`). */
 function hasPriest(church: Church, state: Pick<VillageState, 'people'>): boolean {
   return church.priestId !== undefined && state.people.some((p) => p.id === church.priestId);
+}
+
+/** Roční potřeba vosku kostelů s knězem (kg): kostel `churchKgPerYear`, bazilika `basilicaKgPerYear`. */
+function churchWaxKgPerYear(state: Pick<VillageState, 'churches' | 'people'>): number {
+  let kg = 0;
+  for (const church of state.churches ?? []) {
+    if (!hasPriest(church, state)) continue;
+    kg += church.type === 'basilica' ? CANDLES.basilicaKgPerYear : CANDLES.churchKgPerYear;
+  }
+  return kg;
 }
 
 /**
@@ -46,11 +65,7 @@ function hasPriest(church: Church, state: Pick<VillageState, 'people'>): boolean
  * (návrh Clauda – prázdný dvorec ani vymřelá ves svíčky nepálí).
  */
 export function waxNeedKg(state: CandleState): WaxNeed {
-  let churchKg = 0;
-  for (const church of state.churches ?? []) {
-    if (!hasPriest(church, state)) continue;
-    churchKg += church.type === 'basilica' ? CANDLES.basilicaKgPerYear : CANDLES.churchKgPerYear;
-  }
+  const churchKg = churchWaxKgPerYear(state);
   const manorId = villageManorId(state);
   const manorLived = manorId !== null && state.people.some((p) => p.dwellingId === manorId);
   return { churchKg, manorKg: manorLived ? CANDLES.manorKgPerYear : 0 };
@@ -89,7 +104,11 @@ function yearWeights(year: number): { days: number; weights: number } {
  * dnů roku – rok svíček tak spálí přesně roční potřebu i v přestupném roce.
  */
 export function candlesTodayKg(state: CandleState, day: number): CandlesToday {
-  const need = waxNeedKg(state);
+  return candlesOfDay(waxNeedKg(state), day);
+}
+
+/** Dnešní svíčky z roční potřeby `need` (`candlesTodayKg`). */
+function candlesOfDay(need: WaxNeed, day: number): CandlesToday {
   if (!(need.churchKg > 0) && !(need.manorKg > 0)) return { churchKg: 0, manorKg: 0 };
   const { year, month } = dateOfDayIndex(day);
   const { days, weights } = yearWeights(year);
@@ -101,30 +120,55 @@ export function candlesTodayKg(state: CandleState, day: number): CandlesToday {
 
 /**
  * Rozdělí zásobu `stockKg` na dnešní svíčky – napřed kostel, pak dvorec (hides-honey.md – Pořadí při
- * nedostatku); `missing`, když na plnou spotřebu nevyjde. Stav nemění.
+ * nedostatku). Dvorec pálí jen vosk nad roční potřebu kostelů `reserveKg` (návrh Clauda – Martin
+ * 7. 12. 2026: „Dvorec může svítit loučemi, kahany atd., ale pokud bude k dispozici vosk, ať svítí
+ * svíčkami“), takže kostelu vosk nesebere; `missing`, když nevyjde na dnešní svíčky kostelů. Stav
+ * nemění.
  */
-function splitWax(stockKg: number, today: CandlesToday): CandleBurn {
-  let left = Math.max(0, stockKg);
+function splitWax(stockKg: number, today: CandlesToday, reserveKg: number): CandleBurn {
+  const left = Math.max(0, stockKg);
   const churchKg = Math.min(left, today.churchKg);
-  left -= churchKg;
-  const manorKg = Math.min(left, today.manorKg);
-  const missing = churchKg + manorKg < today.churchKg + today.manorKg - EPSILON;
+  const manorKg = Math.min(Math.max(0, left - churchKg - reserveKg), today.manorKg);
+  const missing = churchKg < today.churchKg - EPSILON;
   return { churchKg, manorKg, missing };
 }
 
 /**
  * Svíčky dne (`waresDay` na konci): spálí dnešní díl kostelů a dvorce ze zásoby `wares.waxKg`,
- * napřed kostel. Chybí-li vosk, spálí, co je, a vrátí `missing` – jiný trest není (návrh Clauda).
- * Ves bez zboží nic nespálí a zboží nezaloží. Mutuje stav.
+ * napřed kostel, dvorec jen nad roční potřebu kostelů (`splitWax`). Chybí-li vosk kostelu, spálí,
+ * co je, a vrátí `missing` – kostel bez svíček neslouží (`churchCandlesLit`). Ves bez zboží nic
+ * nespálí a zboží nezaloží. Mutuje stav.
  */
 export function burnCandles(state: VillageState, day: number): CandleBurn {
-  const today = candlesTodayKg(state, day);
-  const burn = splitWax(state.wares?.waxKg ?? 0, today);
+  const need = waxNeedKg(state);
+  const burn = splitWax(state.wares?.waxKg ?? 0, candlesOfDay(need, day), need.churchKg);
   const wares = state.wares;
   if (wares && burn.churchKg + burn.manorKg > 0) {
     wares.waxKg = Math.max(0, wares.waxKg - burn.churchKg - burn.manorKg);
   }
   return burn;
+}
+
+/**
+ * Mají kostely vsi v den `day` svíčky? (Martin 7. 12. 2026: „Bez svící se nedá provozovat kostel“.)
+ * Ano, když zásoba vosku v tu chvíli pokryje dnešní díl kostelů s knězem (roční potřeba ÷ dny roku –
+ * jako `candlesTodayKg`); ves bez kostela s knězem svíčky do kostela nepotřebuje. Kostel bez svíček
+ * neslouží jako kostel bez kněze – štěstí, obrácení a pohřby (`church-life.ts`, návrh Clauda).
+ */
+export function churchCandlesLit(state: ChurchCandleState, day: number): boolean {
+  const yearKg = churchWaxKgPerYear(state);
+  if (!(yearKg > 0)) return true;
+  const { days } = yearWeights(dateOfDayIndex(day).year);
+  return (state.wares?.waxKg ?? 0) >= yearKg / days - EPSILON;
+}
+
+/**
+ * Vosk, který kostelům chybí na rok svíček (kg): roční potřeba kostelů s knězem nad zásobou; ves
+ * ho shání na trhu (`market-stance.ts` – Martin 7. 12. 2026: „Vosk se dá normálně nakupovat
+ * i prodávat“). Dvorec vosk neshání – svítí loučemi.
+ */
+export function churchWaxMissingKg(state: ChurchCandleState): number {
+  return Math.max(0, churchWaxKgPerYear(state) - Math.max(0, state.wares?.waxKg ?? 0));
 }
 
 /** Svíčky pro panel zboží (hides-honey.md – Spotřeba vosku – svíčky). */
@@ -135,13 +179,16 @@ export interface CandlesSummary {
   churchKgPerYear: number;
   /** Roční potřeba dvorce (kg). */
   manorKgPerYear: number;
-  /** Na zítřejší svíčky vosk nestačí (červeně jako víno na přijímání – jiný trest ne). */
+  /**
+   * Na zítřejší svíčky kostelů vosk nestačí – kostel bez svíček neslouží (červeně jako víno na
+   * přijímání); dvorec bez vosku svítí loučemi, kvůli němu nic nechybí.
+   */
   missing: boolean;
 }
 
 /**
  * Svíčky pro souhrn v den `day` (stav dopočítaný do `day`): zásoba, roční potřeba a zda vosk
- * nestačí na příští den – jako víno na přijímání (`wineSummary`). Ves bez potřeby nic.
+ * nestačí na svíčky kostelů příští den – jako víno na přijímání (`wineSummary`). Ves bez potřeby nic.
  */
 export function candlesSummary(state: VillageState, day: number): CandlesSummary | undefined {
   const need = waxNeedKg(state);
@@ -152,6 +199,6 @@ export function candlesSummary(state: VillageState, day: number): CandlesSummary
     stockKg,
     churchKgPerYear: need.churchKg,
     manorKgPerYear: need.manorKg,
-    missing: splitWax(stockKg, candlesTodayKg(state, next)).missing,
+    missing: splitWax(stockKg, candlesOfDay(need, next), need.churchKg).missing,
   };
 }

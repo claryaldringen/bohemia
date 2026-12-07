@@ -365,7 +365,7 @@ minimum)` (životní minimum všem, pod ním všem stejně, zbytek po vrstvách 
   `(CHURCH.conversion.base + perCoverage × pokrytí kostely) × (1 + podíl křesťanů)` (`conversionBase`), los `convert:rok:id`; kronika
   `converted`. Pokrytí kostely počítá `churchCoverage` ([village-masonry.md](village-masonry.md) – Kostel ve vsi). Cíl štěstí (`happinessTarget`) je vážený průměr cíle
   pohanů (`sacred` − `desecration` z `faith.desecrated`, nejvýš 30) a křesťanů (posvátná místa 0,
-  `church` = `churchHappiness`, bez kostelů s knězem 0) podle `christianShare`; bez křesťanů a zničených míst přesně jako dřív.
+  `church` = `churchHappiness(state, day)`, bez kostelů s knězem a svíčkami 0 – `churchCandlesLit`) podle `christianShare`; bez křesťanů a zničených míst přesně jako dřív.
   Rozpis (`HappinessSummary`) nese `christianShare` a `desecration`. Správce (`sacredLaborGainPerYear`)
   počítá zisk jen z podílu pohanů.
   obstacles)`– bez ní se dub počítá jako nejmladší); krok simulace`sacredOakEvents`zapíše do

@@ -13,7 +13,8 @@ import { advanceVillage } from '../../core/simulate';
 import { craftCoverage, craftTargets, smithBarsTargetKg } from '../../crafts/crafts';
 import { toolNeedKg } from '../../crafts/iron';
 import { breedingCows, oxenCalvesWanted } from '../../livestock/husbandry';
-import { GOLD, HONEY, MARKET, TRADE } from '../../rules';
+import { GOLD, HONEY, MARKET, TRADE, WINE } from '../../rules';
+import { defaultChurchDims } from '../../buildings/church-geometry';
 import { STEWARD } from '../../rules/rules-steward';
 import { at } from '../../__tests__/horse-fixtures';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
@@ -531,6 +532,29 @@ describe('správce – roční výprava s mincemi, drahé zboží napřed (Rozho
       expect(goods[good], good).toBeCloseTo(load[good]!, 6);
     }
   }
+
+  it('ves s kostelem bez vosku veze na seznamu vosk na svíčky za celou minci (Martin 7. 12. 2026)', () => {
+    const s = settled(12);
+    s.churches = [
+      {
+        id: 50,
+        type: 'chancel',
+        dims: defaultChurchDims('chancel'),
+        position: { x: 0, z: 0, rotation: 0 },
+        finishedDay: DAY - 100,
+        priestId: s.people[1]!.id,
+      },
+    ];
+    // víno na rok přijímání ves má – shání jen vosk
+    s.wineL = WINE.communionLPerYear;
+    s.wares = { hides: 0, sheepFurs: 0, wildFurs: 0, honeyKg: 0, waxKg: 0 };
+    s.coins = 40;
+    const trip = yearlyTrip(s);
+    expect(Object.keys(trip.wants)).toEqual(['wax']);
+    // výchozí cena 1/3 mince za kg – chybí 2 kg, jedna mince dá 3 kg
+    expect(trip.wants.wax).toBeCloseTo(3, 6);
+    expect(trip.give).toEqual({ coins: 1 });
+  });
 
   it('mince nejvýš v hodnotě seznamu navíc ke zboží: 300 kg obilí = 4 ze 40 mincí (3,33 nahoru)', () => {
     const s = withWares(settled(12), 16, 123, 0);

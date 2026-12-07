@@ -656,6 +656,29 @@ function merchantSupply(hostOffer: TradeGoods, visitors: readonly MarketVisitor[
   ]);
 }
 
+/** Zboží, které hostitel kupuje za své mince: víno na přijímání a vosk na svíčky kostela. */
+const HOST_COIN_GOODS = ['wine', 'wax'] as const satisfies readonly TradeGood[];
+
+/**
+ * Co hostitel v mincovní fázi koupí za své celé mince (`HOST_COIN_GOODS`): co po zápočtech ještě
+ * shání (`hostWants` – víno na přijímání `communionPurchaseL`, vosk na svíčky kostela
+ * `churchWaxMissingKg` za celé mince), jen má-li aspoň minci a zboží na trhu jiná strana. Prázdné
+ * položky se nezapisují.
+ */
+function hostCoinWants(
+  hostWants: TradeGoods,
+  hostCoins: number,
+  guests: readonly CoinParty[],
+): TradeGoods {
+  const buys: TradeGoods = {};
+  if (hostCoins < 1) return buys;
+  for (const good of HOST_COIN_GOODS) {
+    const amount = hostWants[good] ?? 0;
+    if (amount > 0 && guests.some((p) => (p.stock[good] ?? 0) > 0)) buys[good] = amount;
+  }
+  return buys;
+}
+
 /**
  * Mincovní fáze tržního dne (mutuje stav; markets.md – Rozhodnutí plánu 4, body 2–4 a 15): co
  * výpravám po zápočtech na seznamu zbylo, koupí za mince, které vezou (`coinClearing` za ceny dne
@@ -671,10 +694,11 @@ function merchantSupply(hostOffer: TradeGoods, visitors: readonly MarketVisitor[
  * zůstane ve vsi); za mince koupí jedině zbroj, kterou si u kupců objednal hráč
  * (`armsBuyer`; o koupenou se objednávka zmenší – `reduceArmsOrder`), nic podle výpočtu potřeby
  * (Martin 25. 11. 2026: „Mince utrácí jen vojvoda/správce“) – po mincích ji kupcům doplatí zlatem vsi
- * po celých mincích, 2,4 g za minci (`goldPurse`). Výjimka je víno na přijímání, které zápočty
- * nesehnaly (`hostWants.wine` – `communionPurchaseL`): to hostitel koupí za své celé mince, kolik
- * litrů za ně dá cena vína na trhu (Martin 4. 12. 2026: „První. Ale zároveň cena musí být daná
- * tržně“); spustí fázi, má-li ho na trhu jiná strana. Zlato, které nabízí přespolní výprava, po zbroji
+ * po celých mincích, 2,4 g za minci (`goldPurse`). Výjimka je víno na přijímání a vosk na svíčky
+ * kostela, které zápočty nesehnaly (`hostWants.wine` – `communionPurchaseL`, `hostWants.wax` –
+ * `market-stance.ts`): ty hostitel koupí za své celé mince, kolik litrů či kg za ně dá cena na trhu
+ * (Martin 4. 12. 2026: „První. Ale zároveň cena musí být daná tržně“; 7. 12. 2026: „Vosk se dá
+ * normálně nakupovat i prodávat“); spustí fázi, má-li je na trhu jiná strana (`hostCoinWants`). Zlato, které nabízí přespolní výprava, po zbroji
  * vymění za mince vsi – 2,4 g za minci, po celých mincích (`exchangesGold`) – kov za kov, ne útrata
  * (Martin 22. 11. 2026:
  * „Zlato lze měnt za mince s kýmkoliv, kdo ty mince má“; gold.md – Rozhodnutí plánu 6, bod 3).
@@ -742,12 +766,11 @@ function coinPhase(
   // vsi (Rozhodnutí plánu 6, bod 3; Mince 2,4 g, bod 4); fáze se spustí i jen kvůli výměně
   const exchanges = guests.some((p) => !p.merchant && goldCoins(p.stock[GOLD_GOOD] ?? 0) >= 1);
   const hostCoins = villageGoodStock(state, COIN_GOOD, day);
-  // víno na přijímání za celé mince vsi (Martin 4. 12. 2026), jen když ho na trhu má jiná strana
-  const hostWine =
-    hostCoins >= 1 && guests.some((p) => (p.stock.wine ?? 0) > 0) ? (hostWants.wine ?? 0) : 0;
+  // víno na přijímání a vosk na svíčky kostela za celé mince vsi (Martin 4. a 7. 12. 2026)
+  const hostBuys = hostCoinWants(hostWants, hostCoins, guests);
   // objednanou zbroj ves zaplatí mincemi i zlatem po celých mincích (Rozhodnutí plánu 6, bod 3)
   const armsMeans = buyer ? buyer.coins + goldCoins(buyer.goldPurse ?? 0) : 0;
-  if (!(armsMeans > 0) && !spends && !(exchanges && hostCoins > 0) && !(hostWine > 0)) {
+  if (!(armsMeans > 0) && !spends && !(exchanges && hostCoins > 0) && !hasGoods(hostBuys)) {
     // den kupců bez zboží z jejich poptávky: nikdo nic nekoupí – prázdný výsledek jako fáze naprázdno
     // dřív, ať součty dne v `marketDay` (`totalGoods`) vyjdou bit po bitu stejně
     return ready.length > 0 ? { sold: {}, bought: {}, events: [] } : null;
@@ -765,8 +788,8 @@ function coinPhase(
         stock: withoutCoins({ ...hostOffer, ...people, [GOLD_GOOD]: hostGold }),
         ...(buyer ?? { coins: 0, wants: {} }),
         ...(exchanges ? { coins: hostCoins, exchangesGold: true as const } : {}),
-        ...(hostWine > 0
-          ? { coins: hostCoins, wants: { ...(buyer?.wants ?? {}), wine: hostWine } }
+        ...(hasGoods(hostBuys)
+          ? { coins: hostCoins, wants: { ...(buyer?.wants ?? {}), ...hostBuys } }
           : {}),
         ...(jewelleryG > 0 ? { jewelleryG } : {}),
       },

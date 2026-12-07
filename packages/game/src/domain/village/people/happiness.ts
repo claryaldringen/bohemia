@@ -86,7 +86,9 @@ export interface HappinessFactors {
   sacred: number;
   /** Nespokojenost pohanů se zničenými posvátnými místy (christianity.md), nejvýš 30; chybí = 0. */
   desecration?: number;
-  /** Kostel s knězem přidá křesťanům štěstí (`churchHappiness`, nejvýš 45); chybí = 0. */
+  /**
+   * Kostel s knězem a svíčkami přidá křesťanům štěstí (`churchHappiness`, nejvýš 45); chybí = 0.
+   */
   church?: number;
   /** Podíl křesťanů mezi lidmi vsi (0–1); chybí = 0. */
   christianShare?: number;
@@ -170,6 +172,7 @@ export function hasGoodStores(state: VillageState, day: number): boolean {
 /** Složky víry: podíl křesťanů, nespokojenost pohanů a kostel křesťanů (jen když se liší od 0). */
 function faithFactors(
   state: VillageState,
+  day: number,
 ): Pick<HappinessFactors, 'desecration' | 'church' | 'christianShare'> {
   const d = state.faith?.desecrated;
   const desecration = d
@@ -179,7 +182,7 @@ function faithFactors(
       )
     : 0;
   const share = christianShare(state);
-  const church = share > 0 ? churchHappiness(state) : 0;
+  const church = share > 0 ? churchHappiness(state, day) : 0;
   return {
     ...(desecration > 0 ? { desecration } : {}),
     ...(share > 0 ? { christianShare: share } : {}),
@@ -215,7 +218,7 @@ export function happinessFactors(
     honey: diet.honey,
     ...(diet.wine !== undefined && diet.wine > 0 ? { wine: diet.wine } : {}),
     sacred: sacredHappiness(state, day, obstacles),
-    ...faithFactors(state),
+    ...faithFactors(state, day),
     wool: woolUnhappiness(state),
     linen: linenUnhappiness(state),
   };

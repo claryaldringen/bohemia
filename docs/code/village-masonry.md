@@ -199,17 +199,23 @@ ves bez `VillageState.churches` se nemění (zlatý otisk beze změny).
 
 - `churchCoverage(state)` – `{ coverage, decorated }`: kostely s živým knězem (`Church.priestId`),
   kapacity (`churchCapacity`) ÷ `state.people.length`, nejvýš 1; `decorated` jen z kostelů
-  s `decoratedDay`. `churchHappiness(state)` = `CHURCH.happinessPerCoverage × coverage +
-decorHappinessPerCoverage × decorated` (jde do `HappinessFactors.church` v `faithFactors`,
-  `happiness.ts`, jen pro křesťany přes `christianShare`). `conversionBase(state)` =
-  `CHURCH.conversion.base + perCoverage × coverage` (`conversionDay`, `conversion.ts`).
+  s `decoratedDay` – kapacita kostelů s knězem (panel kostela, stavba dalšího kostela NPC).
+  **Kostel slouží jen s knězem a svíčkami** (churches.md – Co kostel dává; Martin 7. 12. 2026: „Bez
+  svící se nedá provozovat kostel“): `servingCoverage(state, day)` = `churchCoverage`, když
+  `churchCandlesLit(state, day)` (`wares/candles.ts` – village-livestock.md, Svíčky), jinak 0.
+  `churchHappiness(state, day)` = `CHURCH.happinessPerCoverage × coverage +
+  decorHappinessPerCoverage × decorated` ze `servingCoverage` (jde do `HappinessFactors.church`
+  v `faithFactors(state, day)`, `happiness.ts`, jen pro křesťany přes `christianShare`).
+  `conversionBase(state, day)` = `CHURCH.conversion.base + perCoverage × coverage` ze
+  `servingCoverage` (`conversionDay`, `conversion.ts`).
 - `priestDay(state, day)` (`simulate.ts`, hned za `lodgeArrivalsDay`) – kostel bez kněze dostane
   `Church.priestArrivalDay` = `finishedDay + priestAfterDays` (0, hned); mrtvý kněz (`priestId`
   není mezi lidmi) → `priestId` zmizí a nový přijde za `newPriestAfterDays` (60). V den příchodu
   `settleArrival` (`lodge.ts`, exportovaná) usadí osobu s `priest: true`, id se zapíše do
   `Church.priestId`; bez obydlí čeká dál. Los `priest:<kostel>:<den příchodu>`. Kněz se nežení
   (`isSingle` v `marriage.ts`) a nepracuje (`isLodgeIdle`).
-- `buryAtChurch(state, day, person)` (volá ho `bury` v `cemetery.ts` pro křesťany): nejbližší kostel
+- `buryAtChurch(state, day, person)` (volá ho `bury` v `cemetery.ts` pro křesťany): bez svíček
+  (`churchCandlesLit`) nic; jinak nejbližší kostel
   (od domu zemřelého) s knězem a volným hrobem (`churchyardGraves` − hroby) → `Church.graves`;
   hroby starší než `CHURCH.graveReuseYears` (30 let) se přitom uvolní (zahodí ze seznamu). Jinak
   `bury` pokračuje po staru (starý hřbitov kostrově). Pozice hrobu ve scéně dopočítá web z indexu

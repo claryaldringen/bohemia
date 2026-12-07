@@ -3698,13 +3698,14 @@ describe('manorHousehold (ženy rodiny u dvorce)', () => {
 });
 
 describe('buildVillageView – svíčky (hides-honey.md – Spotřeba vosku – svíčky)', () => {
-  it('candles ze souhrnu jádra se přenese – dvorec bez vosku chybí, s voskem ne', () => {
+  it('candles ze souhrnu jádra se přenese – dvorec bez vosku nechybí (svítí loučemi)', () => {
     const s = settled();
+    // Martin 7. 12. 2026: „Dvorec může svítit loučemi, kahany atd.“ – červená jen za kostel
     expect(buildVillageView(record(s), landscape, DAY).candles).toEqual({
       stockKg: 0,
       churchKgPerYear: 0,
       manorKgPerYear: 1,
-      missing: true,
+      missing: false,
     });
     s.wares = { hides: 0, sheepFurs: 0, wildFurs: 0, honeyKg: 0, waxKg: 5 };
     expect(buildVillageView(record(s), landscape, DAY).candles).toEqual({

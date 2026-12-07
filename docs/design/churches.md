@@ -74,7 +74,10 @@ _Přijímání: kostel s živým knězem potřebuje 10 l vína za rok; bez vína
 - **Kněz** přijde hned do dostavěného kostela (Martin, 11. 11. 2026: „Ať přijde kněz hned do
   dostavěného kostela“), ke každému kostelu jeden ([křesťanství](christianity.md)); když zemře, nový
   přijde za 60 dní. Kostel slouží (kapacita, štěstí, obrácení, pohřby, svatby), jen když v něm je
-  kněz (návrh Clauda).
+  kněz (návrh Clauda) **a svíčky** – Martin 7. 12. 2026: „Bez svící se nedá provozovat kostel, bude tedy
+  klesat štěstí vsi“. Kostel s knězem pálí 2 kg vosku ročně, bazilika 4 kg; bez vosku na dnešní svíčky
+  neslouží stejně jako bez kněze – žádné štěstí z kostela, obrácení jako bez kostela, pohřeb na starém
+  hřbitově (návrh Clauda; [svíčky](hides-honey.md) – Spotřeba vosku). Chybějící vosk ves shání na trhu.
 - **Hřbitůvek** kolem kostela – obdélník o pás 6 m větší než kostel (bere i místo pro umístění
   staveb), hrob ≈ 2,5 m² i s cestičkami (návrh Clauda);
   křesťané se pohřbívají u kostela. Hroby se po čase uvolní pro nové pohřby (Martin, 11. 11. 2026:

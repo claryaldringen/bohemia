@@ -3,7 +3,15 @@ import { dayIndexOf, dateOfDayIndex } from '../../../calendar';
 import type { VillageEvent, VillageEventBody } from '../../core/inbox';
 import { withMerchantCaravans } from '../../core/migrations';
 import { advanceVillage } from '../../core/simulate';
-import { CARAVANS, FOOD_NEED_KG_PER_YEAR, HONEY, HORSES, MARKET, MERCHANTS } from '../../rules';
+import {
+  CARAVANS,
+  FOOD_NEED_KG_PER_YEAR,
+  HONEY,
+  HORSES,
+  MARKET,
+  MERCHANTS,
+  WINE,
+} from '../../rules';
 import { defaultChurchDims } from '../../buildings/church-geometry';
 import type {
   CaravanHandout,
@@ -549,6 +557,28 @@ describe('náklad a nosnost kupce karavany (cargo, capacityKg)', () => {
     expect(entry!.coins).toBeGreaterThan(0);
     // co ves koupila, je z nákladu – vrátí se zbytek
     expect(entry!.cargo.wine).toBeCloseTo(200 - (s.wineL ?? 0), 6);
+  });
+
+  it('vosk z nákladu prodá vsi s kostelem bez vosku, kde je dráž (Martin 7. 12. 2026)', () => {
+    const s = churchHost(P0_WINE);
+    s.wares = { hides: 0, sheepFurs: 0, wildFurs: 0, honeyKg: 0, waxKg: 0 };
+    // víno na rok přijímání ves má – za mince kupuje jen vosk
+    s.wineL = WINE.communionLPerYear;
+    const P0_WAX = initialPrice('wax');
+    s.market!.prices.wax = 1.5 * P0_WAX;
+    caravanMerchantsArrive(s, DAY, KEY, 10, false, {
+      coins: 0,
+      cargo: { wax: 20 },
+      costs: { wax: P0_WAX },
+    });
+    const [merchant] = merchantsOf(s);
+    expect(merchant).toMatchObject({ cargoForSale: { wax: 20 } });
+    marketDay(s, DAY);
+    // chybí 2 kg na rok kostela – za cenu 0,5 mince/kg právě celá mince
+    expect(s.wares.waxKg).toBeCloseTo(2, 6);
+    expect(s.coins).toBe(49);
+    const [entry] = s.caravanLedger!;
+    expect(entry!.cargo.wax).toBeCloseTo(18, 6);
   });
 
   it('pod nákupní cenou náklad nenabídne a vrátí ho celý; otroky nikdy', () => {

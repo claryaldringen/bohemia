@@ -4,6 +4,7 @@ import { createRandom, deriveSeed } from '../../landscape/random';
 import { churchCapacity, churchyardGraves } from '../buildings/church-geometry';
 import { CHURCH } from '../rules';
 import type { Church, Person, VillageState } from '../types';
+import { churchCandlesLit } from '../wares/candles';
 import { settleArrival } from './lodge';
 
 const DAYS_PER_YEAR = 365.25;
@@ -38,15 +39,33 @@ export function churchCoverage(state: Pick<VillageState, 'churches' | 'people'>)
   };
 }
 
-/** Štěstí křesťanů z kostelů: `happinessPerCoverage × pokrytí + decorHappinessPerCoverage × vyzdobené`. */
-export function churchHappiness(state: Pick<VillageState, 'churches' | 'people'>): number {
-  const { coverage, decorated } = churchCoverage(state);
+/** Kostely, lidé a vosk na svíčky – kostel slouží jen s knězem a svíčkami. */
+type ChurchServiceState = Pick<VillageState, 'churches' | 'people' | 'wares'>;
+
+/**
+ * Pokrytí vsi kostely, které v den `day` slouží (churches.md – Co kostel dává): kostel s knězem
+ * slouží, jen když má svíčky (`churchCandlesLit` – Martin 7. 12. 2026: „Bez svící se nedá provozovat
+ * kostel, bude tedy klesat štěstí vsi“); bez svíček 0. Kapacitu kostelů s knězem dál ukazuje
+ * `churchCoverage` (rozhraní a stavba dalšího kostela NPC).
+ */
+function servingCoverage(state: ChurchServiceState, day: number): ChurchCoverage {
+  return churchCandlesLit(state, day) ? churchCoverage(state) : { coverage: 0, decorated: 0 };
+}
+
+/**
+ * Štěstí křesťanů z kostelů, které v den `day` slouží (`servingCoverage`):
+ * `happinessPerCoverage × pokrytí + decorHappinessPerCoverage × vyzdobené`.
+ */
+export function churchHappiness(state: ChurchServiceState, day: number): number {
+  const { coverage, decorated } = servingCoverage(state, day);
   return CHURCH.happinessPerCoverage * coverage + CHURCH.decorHappinessPerCoverage * decorated;
 }
 
-/** Obrácení: roční šance dospělého pohana před násobkem podílu křesťanů. */
-export function conversionBase(state: Pick<VillageState, 'churches' | 'people'>): number {
-  return CHURCH.conversion.base + CHURCH.conversion.perCoverage * churchCoverage(state).coverage;
+/** Obrácení v den `day`: roční šance dospělého pohana před násobkem podílu křesťanů. */
+export function conversionBase(state: ChurchServiceState, day: number): number {
+  return (
+    CHURCH.conversion.base + CHURCH.conversion.perCoverage * servingCoverage(state, day).coverage
+  );
 }
 
 function replaceChurch(state: VillageState, id: number, change: Partial<Church>): void {
@@ -95,12 +114,14 @@ function distance(a: { x: number; z: number }, b: { x: number; z: number }): num
 
 /**
  * Pohřeb křesťana na hřbitůvku (mutuje): nejbližší kostel s knězem a volným hrobem (podle domu
- * zemřelého; při shodě nižší id). Hroby starší než `CHURCH.graveReuseYears` se uvolní (odstraní
+ * zemřelého; při shodě nižší id); kostely bez svíček (`churchCandlesLit`) nepohřbívají. Hroby starší než `CHURCH.graveReuseYears` se uvolní (odstraní
  * ze seznamu). Vrací `true`, když byl pohřben; jinak se nic nezapíše a platí starý hřbitov.
  */
 export function buryAtChurch(state: VillageState, day: number, person: Person): boolean {
   const churches = state.churches;
-  if (churches === undefined || churches.length === 0) return false;
+  if (churches === undefined || churches.length === 0 || !churchCandlesLit(state, day)) {
+    return false;
+  }
   const home = state.dwellings.find((d) => d.id === person.dwellingId)?.position;
   const alive = (c: Church): boolean =>
     c.priestId !== undefined && state.people.some((p) => p.id === c.priestId);

@@ -131,7 +131,9 @@ trojpolí, ale stojí ho vedlejší manželky a nespokojenost pohanů, když jim
     **bez časové meze**, dokud jsou pohany – −15 za dub nebo háj, −20 za hřbitov, dohromady
     nejvýš −30 (čísla návrh Clauda, doladí se kalibrací se [štěstím](happiness.md)).
   - **Křesťané:** posvátná místa jim nepřidávají; kostel s knězem jim přidá štěstí
-    podle pokrytí vsi (+40 × pokrytí, vyzdobený +5 navíc – [kostely](churches.md)).
+    podle pokrytí vsi (+40 × pokrytí, vyzdobený +5 navíc – [kostely](churches.md)), jen když má
+    svíčky (Martin 7. 12. 2026: „Bez svící se nedá provozovat kostel, bude tedy klesat štěstí vsi“ –
+    [svíčky](hides-honey.md), Spotřeba vosku).
   - Jak křesťanů přibývá, váha nespokojených pohanů klesá – nespokojenost odejde sama (Martin).
     Vzpoury nejsou (Martin – zatím nedefinované).
 

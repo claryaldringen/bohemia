@@ -48,6 +48,8 @@ function villageWith(
   const state = trackedVillage([{ id: 10, age: 40, sex: 'male' }], undefined, {
     faith: { rodBaptizedDay: DAY - 100 },
     storesKg: 1e6,
+    // vosk na svíčky – kostel bez svící neslouží (Martin 7. 12. 2026)
+    wares: { hides: 0, sheepFurs: 0, wildFurs: 0, honeyKg: 0, waxKg: 100 },
     ...(churches === undefined ? {} : { churches }),
     ...extra,
   });
@@ -81,10 +83,13 @@ describe('churchCoverage', () => {
     const state = withPriest(base);
     expect(state.people).toHaveLength(2 * CAPACITY);
     expect(churchCoverage(state).coverage).toBeCloseTo(0.5, 10);
-    expect(churchHappiness(state)).toBeCloseTo(CHURCH.happinessPerCoverage * 0.5, 10);
+    expect(churchHappiness(state, DAY)).toBeCloseTo(CHURCH.happinessPerCoverage * 0.5, 10);
     expect(happinessFactors(state, DAY, 1).church).toBeCloseTo(20, 10);
     const decorated = { ...state, churches: [{ ...state.churches![0]!, decoratedDay: DAY }] };
-    expect(churchHappiness(decorated)).toBeCloseTo(20 + CHURCH.decorHappinessPerCoverage * 0.5, 10);
+    expect(churchHappiness(decorated, DAY)).toBeCloseTo(
+      20 + CHURCH.decorHappinessPerCoverage * 0.5,
+      10,
+    );
   });
 
   it('dva kostely se sčítají a pokrytí se ořízne na 1', () => {
@@ -94,15 +99,58 @@ describe('churchCoverage', () => {
     expect(churchCoverage(b).coverage).toBeCloseTo(1, 10);
     const small = withPriest(withPriest(villageWith(5, [church(), church({}, 51)]), 50), 51);
     expect(churchCoverage(small).coverage).toBe(1);
-    expect(churchHappiness(small)).toBe(CHURCH.happinessPerCoverage);
+    expect(churchHappiness(small, DAY)).toBe(CHURCH.happinessPerCoverage);
   });
 
   it('obrácení: bez pokrytí základ 0,005, s plným 0,03', () => {
-    expect(conversionBase(villageWith(10, undefined))).toBe(0.005);
+    expect(conversionBase(villageWith(10, undefined), DAY)).toBe(0.005);
     const full = withPriest(villageWith(3, [church()]));
-    expect(conversionBase(full)).toBeCloseTo(0.03, 10);
+    expect(conversionBase(full, DAY)).toBeCloseTo(0.03, 10);
     // roční los běží přes conversionDay beze změny rozhraní
     expect(conversionDay(villageWith(3, undefined), DAY + 1)).toEqual([]);
+  });
+});
+
+describe('kostel bez svíček neslouží (Martin 7. 12. 2026)', () => {
+  /** Ves s kostelem s knězem pro celou ves a se zásobou vosku `waxKg`. */
+  function lit(waxKg: number): VillageState {
+    const state = withPriest(villageWith(3, [church()]));
+    state.wares = { hides: 0, sheepFurs: 0, wildFurs: 0, honeyKg: 0, waxKg };
+    return state;
+  }
+
+  it('bez vosku: štěstí z kostela 0, obrácení jako bez kostela, pohřeb na starém hřbitově', () => {
+    const dark = lit(0);
+    // kapacita kostela s knězem zůstává – správce nestaví další kostel kvůli vosku
+    expect(churchCoverage(dark).coverage).toBe(1);
+    expect(churchHappiness(dark, DAY)).toBe(0);
+    expect(happinessFactors(dark, DAY, 1).church).toBeUndefined();
+    expect(conversionBase(dark, DAY)).toBe(CHURCH.conversion.base);
+    expect(
+      buryAtChurch(
+        dark,
+        DAY,
+        dark.people.find((p) => p.id === 100)!,
+      ),
+    ).toBe(false);
+    expect(dark.churches![0]!.graves).toBeUndefined();
+    // bez zboží vůbec – taky bez svíček
+    delete dark.wares;
+    expect(churchHappiness(dark, DAY)).toBe(0);
+  });
+
+  it('se svíčkami slouží: štěstí +40 × pokrytí, obrácení, pohřeb u kostela', () => {
+    const state = lit(1);
+    expect(churchHappiness(state, DAY)).toBe(CHURCH.happinessPerCoverage);
+    expect(happinessFactors(state, DAY, 1).church).toBe(CHURCH.happinessPerCoverage);
+    expect(conversionBase(state, DAY)).toBeCloseTo(0.03, 10);
+    expect(
+      buryAtChurch(
+        state,
+        DAY,
+        state.people.find((p) => p.id === 100)!,
+      ),
+    ).toBe(true);
   });
 });
 
