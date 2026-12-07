@@ -264,6 +264,20 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
   });
 });
 
+describe('useExpeditionOrders – Pobít / Odvést / Nechat (Úloha B4c)', () => {
+  it('tlačítko pošle volbu i s `order` – server příkaz bez ní odmítne jako neplatný', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    mount({ kind: 'person', id: 5 }, [person(5, 30)]);
+    await act(async () => latest!.command({ kind: 'surrender', order: 'leave' }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [5],
+      command: { kind: 'surrender', order: 'leave' },
+    });
+  });
+});
+
 describe('useExpeditionOrders – útok na zvíře lovu', () => {
   it('pravé tlačítko na zvíře pošle útok, ne rozkaz Jdi sem', async () => {
     commandExpedition.mockResolvedValue({ ok: true });

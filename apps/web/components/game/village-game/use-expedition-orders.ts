@@ -134,13 +134,14 @@ export interface LordAway {
 }
 
 /**
- * Rozkaz jako vstup server action (`parseExpeditionInput`): plochý rozkaz, nastavení hlídky, nebo
- * saddle / dismount / strike.
+ * Rozkaz jako vstup server action (`parseExpeditionInput`): plochý rozkaz, nastavení hlídky, Útok,
+ * Pobít / Odvést / Nechat (s volbou `order`), nebo saddle / dismount / strike.
  */
 function inputOf(c: ExpeditionCommand): unknown {
   if (c.kind === 'order') return c.order;
   if (c.kind === 'patrol') return { kind: 'patrol', settings: c.settings };
   if (c.kind === 'attack') return { kind: 'attack', target: c.target, force: c.force };
+  if (c.kind === 'surrender') return { kind: 'surrender', order: c.order };
   return { kind: c.kind };
 }
 
