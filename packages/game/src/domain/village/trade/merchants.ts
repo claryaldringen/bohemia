@@ -40,6 +40,7 @@ import type {
   MarketPrices,
   MarketStance,
   MarketVisitor,
+  TradeGood,
   TradeGoods,
   VillageMarket,
   VillageState,
@@ -47,9 +48,16 @@ import type {
   TollPlace,
   TollPlaceYear,
 } from '../types';
-import { COIN_GOOD, GOLD_GOOD, TRADE_GOODS } from './goods';
+import {
+  COIN_GOOD,
+  GOLD_GOOD,
+  TRADE_GOODS,
+  isCartGood,
+  isLivestockGood,
+  isPeopleGood,
+} from './goods';
 import { merchantVisits, nextMerchantVisit } from './merchant-plan';
-import { initialPrice, priceOf } from './market-prices';
+import { coinPriceOf, initialPrice, priceOf } from './market-prices';
 import { marketStance } from './market-stance';
 import { addGood, villageGoodStock } from './trade';
 
@@ -117,10 +125,11 @@ export function merchantsArrive(state: VillageState, day: number): ChronicleEven
  * nakazí domácnost, která tržní den hostila (`plagueHostDwelling`, `catchPlague` se zdrojem
  * `caravan`) – jen když kupci na trh opravdu přijeli (klíč, který na trhu už stojí, nic). Zavřená
  * ves (`isVillageClosed` – plán nákaz, Rozhodnutí plánu 11) zápis přeskočí – kupci projedou.
- * Díl měšce `trade` (plán kupecké ekonomiky 2026-12-06 – Rozhodnutí plánu 5) dostane kupec do
- * ruky (`goods.coins`, `caravanCoins` – platí z něj, `caravanDemand`); kupci, který s klíčem na trhu
- * už stojí, se přičte (návrh Clauda – mince karavany se neztratí, vrátí je jedno vyúčtování). Bez
- * `trade` platí kupec z měšce bez dna jako dřív.
+ * Díl zastávky `trade` (plán kupecké ekonomiky 2026-12-06 – Rozhodnutí plánu 5, 9 a 10) dostane
+ * kupec do ruky (`handOut` – mince `goods.coins` a `caravanCoins`, platí z nich – `caravanDemand`;
+ * náklad na prodej nebo držený; díl nosnosti); kupci, který s klíčem na trhu už stojí, se přičte
+ * (návrh Clauda – mince karavany se neztratí, vrátí je jedno vyúčtování). Bez `trade` platí kupec
+ * z měšce bez dna jako dřív.
  */
 export function caravanMerchantsArrive(
   state: VillageState,
@@ -132,7 +141,9 @@ export function caravanMerchantsArrive(
 ): ChronicleEvent[] {
   if (scheduledToday(state, day) || isVillageClosed(state)) return [];
   const standing = state.market?.visitors.find((v) => v.key === key);
-  if (standing?.merchant && trade) handOut(standing, trade.coins);
+  if (standing?.merchant && trade) {
+    handOut(standing, trade, state.market?.prices, state.market?.level ?? 1);
+  }
   const fresh = standing === undefined;
   const events = addMerchant(state, day, key, foodDays, trade);
   if (!plague || !fresh) return events;
@@ -141,13 +152,49 @@ export function caravanMerchantsArrive(
 }
 
 /**
- * Díl měšce karavany do ruky kupce (mutuje kupce): `coins` mincí přibude k `caravanCoins`
- * i k mincím v ruce (`goods.coins`); nula udělá z kupce kupce s dílem bez mincí.
+ * Díl zastávky do rukou kupce (mutuje kupce): `coins` mincí přibude k `caravanCoins` i k mincím
+ * v ruce (`goods.coins`) – nula udělá z kupce kupce s dílem bez mincí; díl nosnosti `capacityKg` se
+ * přičte (plán kupecké ekonomiky 2026-12-06 – Rozhodnutí plánu 10). Náklad (Rozhodnutí plánu 9;
+ * markets.md – Kupecká karavana, bod 5): zboží, jehož cena dne v mincích (`coinPriceOf` za ceny
+ * trhu `prices` a hladinu `level`) je vyšší než nákupní (`costs`, chybí = 0), kupec dá na prodej
+ * (`goods` a `cargoForSale`), ostatní drží (`cargo`) a vrátí vyúčtováním. Zlato (pevná cena – nikdy
+ * dráž), lidé, dobytek, koně a vozy (bez kusů na trhu) drží vždy.
  */
-function handOut(visitor: MarketVisitor, coins: number): void {
+function handOut(
+  visitor: MarketVisitor,
+  trade: CaravanHandout,
+  prices: MarketPrices | undefined,
+  level: number,
+): void {
+  const { coins, cargo = {}, costs = {}, capacityKg } = trade;
   visitor.caravanCoins = (visitor.caravanCoins ?? 0) + coins;
   const inHand = (visitor.goods[COIN_GOOD] ?? 0) + coins;
   if (inHand > 0) visitor.goods[COIN_GOOD] = inHand;
+  if (capacityKg !== undefined) visitor.capacityKg = (visitor.capacityKg ?? 0) + capacityKg;
+  for (const good of TRADE_GOODS) {
+    const amount = cargo[good] ?? 0;
+    if (!(amount > 0)) continue;
+    const sells = isSellableCargo(good) && coinPriceOf(prices, level, good) > (costs[good] ?? 0);
+    if (sells) {
+      visitor.goods[good] = (visitor.goods[good] ?? 0) + amount;
+      const forSale = (visitor.cargoForSale ??= {});
+      forSale[good] = (forSale[good] ?? 0) + amount;
+    } else {
+      const held = (visitor.cargo ??= {});
+      held[good] = (held[good] ?? 0) + amount;
+    }
+  }
+}
+
+/** Smí kupec zboží z nákladu dát na prodej? Ne mince, zlato, lidi, dobytek, koně ani vozy. */
+function isSellableCargo(good: TradeGood): boolean {
+  return (
+    good !== COIN_GOOD &&
+    good !== GOLD_GOOD &&
+    !isPeopleGood(good) &&
+    !isLivestockGood(good) &&
+    !isCartGood(good)
+  );
 }
 
 /** Tolerance proti chybám desetinných čísel. */
@@ -414,7 +461,8 @@ function caravanAppleDays(day: number): number {
 /**
  * Jeden cizí kupec na trhu vsi (mutuje stav): se zbrojí a seznamem, bez mincí (platí z měšce bez
  * dna – markets.md, Měšec kupců bez dna, bod 1), s dílem měšce karavany (`trade`) s jeho mincemi
- * v ruce (`handOut` – plán kupecké ekonomiky, Rozhodnutí plánu 5); kupec karavany (`foodDays`)
+ * v ruce, nákladem a dílem nosnosti (`handOut` – plán kupecké ekonomiky, Rozhodnutí plánu 5, 9
+ * a 10; náklad na prodej je v nabídce i v paměti příjezdů a kronice); kupec karavany (`foodDays`)
  * shání navíc jídlo na cestu (`caravanFoodPlan` z jídla na trhu – `caravanFoodStock` – za ceny
  * trhu) a seno na den příjezdu. Trh vznikne, chybí-li; kupec na něm stojí v pořadí příjezdu a má pobyt na den
  * (`extendMerchants`), poznámka jde do paměti příjezdů (posledních `MARKET.report.traders` –
@@ -464,7 +512,12 @@ function addMerchant(
     ...(foodDays === undefined ? {} : { foodDays }),
     ...(food?.apples ? { appleGrainKg: fruitEnergy(food.apples) } : {}),
   };
-  if (trade) handOut(merchant, trade.coins);
+  if (trade) handOut(merchant, trade, market.prices, market.level ?? 1);
+  // náklad na prodej je v nabídce kupce i v paměti příjezdů a kronice
+  for (const good of TRADE_GOODS) {
+    const amount = merchant.cargoForSale?.[good] ?? 0;
+    if (amount > 0) sells[good] = (sells[good] ?? 0) + amount;
+  }
   market.visitors.push(merchant);
   market.arrivals.push({
     name: '',

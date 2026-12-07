@@ -999,7 +999,7 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
     (`caravanBarter`, návrh Clauda), ať ji mincovní fáze z dílu neutratí podruhé. Kupci do C a W
     hladiny dál nepatří (Rozhodnutí plánu 6). **Vyúčtování:** při odjezdu (`departVisitors` →
     `settleCaravans`, i ze zavřené vsi) zapíše kupec s dílem do `VillageState.caravanLedger`
-    `CaravanLedgerEntry` – klíč, den odjezdu, mince v ruce, `bought` (i otroci), `paid`, `cargo: {}`;
+    `CaravanLedgerEntry` – klíč, den odjezdu, mince v ruce, `bought` (i otroci), `paid`, `cargo` (vrácený náklad – níž);
     zápisy starší než `CARAVANS.ledgerDays` (365 – technická mez paměti) ves s dalším odjezdem
     zapomene. Souhrn vsi je nese (`VillageDigest.caravanLedger`, verze tvaru beze změny) – svět
     karavan si je přečte (Karavany kupců – svět, Měšec níž). Zanikne-li ves s kupcem na trhu (`merchantsLeave`), díl
@@ -1009,6 +1009,35 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
     místo 100). S dílem 50 mincí koupí ≈ 10 kg medu a 2,5 kg vosku a cena stojí. Testy
     `trade/__tests__/caravan-demand.test.ts`, `market-caravans.test.ts` (kupec karavany s dílem
     měšce), `core/__tests__/digest.test.ts`.
+  - **Náklad a nosnost kupce karavany** (plán kupecké ekonomiky 2026-12-06 – Úloha 3a, Rozhodnutí
+    plánu 9 a 10; markets.md – Kupecká karavana, body 1 a 5; Martin 6. 12. 2026: „Kupec může víno
+    nakupovat i prodávat…“, „snaží se tedy naložit to nejdražší vůči objemu či hmotnosti“): díl
+    zastávky `CaravanHandout` nese i `cargo` (náklad karavany), `costs` (nákupní ceny v mincích za
+    jednotku, chybí = 0) a `capacityKg` (díl nosnosti). **Náklad** (`handOut` v `merchants.ts`): zboží,
+    jehož cena dne v mincích při příjezdu (`coinPriceOf` za ceny a hladinu trhu) je vyšší než nákupní,
+    dá kupec na prodej do `goods` vedle dovozu `MERCHANTS.goods` (`MarketVisitor.cargoForSale`,
+    paměť příjezdů a kronika `merchants-arrived` ho uvedou); ostatní drží (`MarketVisitor.cargo`).
+    Zlato (pevná cena), lidé, dobytek, koně a vozy drží vždy. Kupci, který s klíčem na trhu stojí,
+    se náklad i nosnost přičtou. Při odjezdu vrátí vyúčtováním `cargo` = držený + neprodaný
+    z nabídnutého (`unsoldCargo` v `market.ts`); prodané připadne napřed na náklad, dovoz až po
+    něm (návrh Clauda – za náklad karavana zaplatila, dovoz s odjezdem zanikne). Mince z prodeje
+    jsou v mincích v ruce (`coins` vyúčtování). **Nosnost** (`withinCapacity` v
+    `caravan-demand.ts`, volá ji `caravanDemand`): volno = `capacityKg` − `loadedKg`; zboží ze
+    seznamu, které něco váží (med, víno, vosk, kožešiny – `carryKg` > 0), dostane volno v pořadí
+    cena dne v mincích ÷ `carryKg` sestupně (za výchozí ceny vosk 30 kg obilí/kg, kožešiny 8, med 6,
+    víno 0,5), z volna ubere nejvýš to, co je na trhu ke koupi (`merchantSupply` – hostitel
+    a výpravy, ne kupci; návrh Clauda: čeho je na trhu málo, nezablokuje nosnost). Jídlo na cestu
+    (víno a med na příděl, obilí, seno…) nosnost neubírá; zlato a otroci nic neváží. Co kupec
+    koupí, připadne napřed na jídlo na cestu a zbytek zboží, které něco váží, přičte `loadBought`
+    (volá `settleTrades`) do `MarketVisitor.loadedKg` – další fáze a další dny pobytu nosnost
+    nepřekročí. Bez `capacityKg` (zápis bez nosnosti, stav z doby před ní) nosnost neomezená, bez
+    `cargo` beze změny. Příklad: kostel s knězem bez vína, 50 mincí, kupec s 200 l vína koupeného
+    za výchozí cenu – při ceně vína ve vsi rovné výchozí víno nenabídne (není dráž), ves koupí na
+    přijímání 180 l dovozu za 1 minci a vyúčtování vrátí 200 l; při ceně 1,5 × výchozí ho nabídne,
+    ves koupí 120 l (celá mince) z nákladu a vyúčtování vrátí 1 minci a 80 l. Ves s 5 kg vosku
+    a medem, díl 336 mincí a nosnost 10 kg: kupec koupí 5 kg vosku, 5 kg medu do nákladu
+    (a 0,1 kg medu na cestu) a obilí na cestu – za 3 mince. Testy `caravan-demand.test.ts`
+    (nosnost kupce karavany), `market-caravans.test.ts` (náklad a nosnost kupce karavany).
   - **Poptávka kupce** (markets.md – Měšec kupců bez dna, bod 6; Martin 27. 11. 2026: „Tam musí přece
     fungovat zákon nabídky a poptávky“): `merchantDemand(wants, bought, prices)` v `trade/merchants.ts`
     – u zboží s cenou trhu P (`priceOf`, bez hladiny) a výchozí cenou P0 (`initialPrice`) chce kupec
@@ -1087,7 +1116,8 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
     přidá na seznam seno na další den (`caravanHayWants(1)` – Seno na trhu); nekoupené seno z dřívějších
     dní na seznamu zůstane.
   - **Odjezd:** `departVisitors` kupce odebere bez zakázek (`recordOrders`) a bez zprávy do odchozí
-    schránky – neprodaná zbroj a koupené zboží odejdou ze světa (mince kupec nemá). Zbroj vzniká jen
+    schránky – neprodaná zbroj a koupené zboží odejdou ze světa (mince kupec nemá; kupec karavany
+    s dílem zapíše vyúčtování – mince, koupené zboží a vrácený náklad jdou do karavany). Zbroj vzniká jen
     příjezdem kupců a zaniká jejich odjezdem; mince vznikají jen platbou kupce a zanikají jen platbou
     kupci. Do spící vsi (`isVillageDormant`) nepřijedou.
   - **Zaniklá ves** (Rozhodnutí plánu 4, bod 9; návrh Clauda): vymře-li, odejdou-li z ní všichni, nebo

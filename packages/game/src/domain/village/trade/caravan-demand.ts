@@ -6,8 +6,11 @@
 // nejvýš svůj díl bez toho, co za něj už zaplatil – za dvojnásobnou cenu koupí polovinu, s prázdným
 // měšcem nic. Ceny tvoří jen nabídka a poptávka (bod 4 – Martin: pevná vnější cena „to je
 // nesmysl“). Kupec bez dílu (jízdní řád, stav z doby před dílem) platí dál z měšce bez dna
-// (`merchantDemand`). Čisté funkce, vstup nemění.
-import { MERCHANTS } from '../rules';
+// (`merchantDemand`). Díl nosnosti zastávky (`capacityKg` – Rozhodnutí plánu 10; markets.md – Kupecká
+// karavana, bod 1, Martin 6. 12. 2026: „snaží se tedy naložit to nejdražší vůči objemu či
+// hmotnosti“) krátí zboží ze seznamu, které něco váží, v pořadí cena dne na kg. Čisté funkce, vstup
+// nemění (kromě `addPaid` a `loadBought`).
+import { MERCHANTS, TRADE_GOOD_VALUES } from '../rules';
 import type { MarketPrices, MarketTrade, MarketVisitor, TradeGood, TradeGoods } from '../types';
 import { COIN_GOOD, TRADE_GOODS } from './goods';
 import type { CoinPayment } from './market-coins';
@@ -64,12 +67,14 @@ export function caravanBudget(visitor: MarketVisitor, reserve = 0): TradeGoods {
  * zboží ze seznamu rozpočet ÷ cena dne v mincích (`caravanBudget`, `coinPriceOf` – zlato pevnou
  * cenou). Dnešní jídlo mimo seznam (obilí, seno…) za cenu dne ubere dílu napřed. Víno a med na
  * cestu kupec platí z dílu vína a medu – chce jich aspoň tolik, kolik na cestu potřebuje (návrh
- * Clauda). Jen kladné položky v pořadí `TRADE_GOODS`; mince nikdy.
+ * Clauda). S dílem nosnosti (`capacityKg`) krátí náklad zboží, které něco váží (`withinCapacity`;
+ * `supply` – co je na trhu ke koupi). Jen kladné položky v pořadí `TRADE_GOODS`; mince nikdy.
  */
 export function caravanDemand(
   visitor: MarketVisitor,
   prices: MarketPrices | undefined,
   level: number,
+  supply?: TradeGoods,
 ): TradeGoods {
   // jídlo na cestu a seno – co je na seznamu kupce nad seznam zboží
   const tripLeft: TradeGoods = {};
@@ -84,15 +89,77 @@ export function caravanDemand(
     0,
   );
   const budget = caravanBudget(visitor, reserve);
+  const listed: TradeGoods = {};
+  for (const good of LIST_GOODS) {
+    const coins = budget[good] ?? 0;
+    if (coins > 0) listed[good] = coins / coinPriceOf(prices, level, good);
+  }
+  const loaded = withinCapacity(visitor, listed, food, prices, level, supply);
   const demand: TradeGoods = {};
   for (const good of TRADE_GOODS) {
     if (good === COIN_GOOD) continue;
-    const coins = budget[good] ?? 0;
-    const listed = coins > 0 ? coins / coinPriceOf(prices, level, good) : 0;
-    const amount = Math.max(food[good] ?? 0, listed);
+    const amount = Math.max(food[good] ?? 0, loaded[good] ?? 0);
     if (amount > 0) demand[good] = amount;
   }
   return demand;
+}
+
+/** Zboží ze seznamu, které něco váží (med, víno, vosk, kožešiny) – zlato a otroci nosnost neberou. */
+const WEIGHTY_GOODS: readonly TradeGood[] = LIST_GOODS.filter(
+  (good) => TRADE_GOOD_VALUES[good].carryKg > 0,
+);
+
+/**
+ * Poptávka zboží ze seznamu `listed` zkrácená dílem nosnosti zastávky (plán kupecké ekonomiky –
+ * Rozhodnutí plánu 10; vstup nemění): volno = `capacityKg` − `loadedKg`; zboží, které něco váží,
+ * dostane volno v pořadí cena dne v mincích ÷ `carryKg` sestupně (shoda – pořadí `TRADE_GOODS`) –
+ * kupec naloží napřed to nejdražší vůči váze. Z volna ubere jen to, co může koupit – nejvýš
+ * `supply` bez jídla na cestu (návrh Clauda: 5 kg vosku na trhu nezablokuje nosnost 10 kg, zbytek
+ * dostane med); chce-li zboží víc, než ho na trhu je, chce ho dál (cena dne). Jídlo na cestu
+ * (`food` – víno a med na příděl) nosnost neubírá, sní se cestou: krátí se jen náklad nad něj.
+ * Zlato a otroci nic neváží. Kupec bez dílu nosnosti – `listed` beze změny.
+ */
+function withinCapacity(
+  visitor: MarketVisitor,
+  listed: TradeGoods,
+  food: TradeGoods,
+  prices: MarketPrices | undefined,
+  level: number,
+  supply: TradeGoods | undefined,
+): TradeGoods {
+  if (visitor.capacityKg === undefined) return listed;
+  let free = Math.max(0, visitor.capacityKg - (visitor.loadedKg ?? 0));
+  const perKg = (good: TradeGood): number =>
+    coinPriceOf(prices, level, good) / TRADE_GOOD_VALUES[good].carryKg;
+  const order = [...WEIGHTY_GOODS].sort((a, b) => perKg(b) - perKg(a));
+  const loaded: TradeGoods = { ...listed };
+  for (const good of order) {
+    const trip = food[good] ?? 0;
+    const cargo = (listed[good] ?? 0) - trip;
+    if (!(cargo > 0)) continue;
+    const kg = TRADE_GOOD_VALUES[good].carryKg;
+    const fits = Math.min(cargo, free / kg);
+    const takes = supply ? Math.min(fits, Math.max(0, (supply[good] ?? 0) - trip)) : fits;
+    free -= takes * kg;
+    if (fits >= cargo) continue;
+    if (trip + fits > 0) loaded[good] = trip + fits;
+    else delete loaded[good];
+  }
+  return loaded;
+}
+
+/**
+ * Kupec karavany koupil `amount` zboží `good` (mutuje `visitor.loadedKg`; volá `settleTrades` před
+ * ubráním ze seznamu): koupené připadne napřed na jídlo na cestu, které ještě shání (seznam nad
+ * `MERCHANTS.wants`), zbytek zboží ze seznamu, které něco váží, naloží do dílu nosnosti – × `carryKg`.
+ * Kupec bez dílu nosnosti (`capacityKg`) nic nepočítá.
+ */
+export function loadBought(visitor: MarketVisitor, good: TradeGood, amount: number): void {
+  if (visitor.capacityKg === undefined || !WEIGHTY_GOODS.includes(good)) return;
+  const trip = Math.max(0, (visitor.wants[good] ?? 0) - (LIST[good] ?? 0));
+  const cargo = amount - trip;
+  if (!(cargo > 0)) return;
+  visitor.loadedKg = (visitor.loadedKg ?? 0) + cargo * TRADE_GOOD_VALUES[good].carryKg;
 }
 
 /**

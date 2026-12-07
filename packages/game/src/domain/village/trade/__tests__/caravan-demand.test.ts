@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MERCHANTS } from '../../rules';
 import type { MarketVisitor, TradeGoods } from '../../types';
-import { caravanBudget, caravanDemand } from '../caravan-demand';
+import { caravanBudget, caravanDemand, loadBought } from '../caravan-demand';
 import { TRADE_GOODS } from '../goods';
 import { coinPriceOf, initialPrice } from '../market-prices';
 import { merchantDemand } from '../merchants';
@@ -146,5 +146,91 @@ describe('poptávka kupce karavany (caravanDemand)', () => {
 
   it('kupec bez dílu (měšec bez dna) – caravanDemand se ho netýká: jen jídlo', () => {
     expect(caravanDemand(visitor(), undefined, 1)).toEqual({});
+  });
+});
+
+describe('nosnost kupce karavany (capacityKg, loadedKg)', () => {
+  // plán kupecké ekonomiky 2026-12-06 – Úloha 3a, Rozhodnutí plánu 10; markets.md – Kupecká
+  // karavana, bod 1 (Martin 6. 12. 2026: „snaží se tedy naložit to nejdražší vůči objemu či
+  // hmotnosti“): díl nosnosti zastávky krátí zboží, které něco váží, v pořadí cena dne ÷ `carryKg`
+
+  it('malá nosnost – napřed vosk (30 kg obilí/kg), pak kožešiny (8) a med (6)', () => {
+    const d = caravanDemand(visitor({ caravanCoins: 1_000, capacityKg: 10 }), undefined, 1);
+    expect(d.wax).toBeCloseTo(10, 9);
+    expect(d).not.toHaveProperty('honey');
+    expect(d).not.toHaveProperty('furs');
+    expect(d).not.toHaveProperty('wine');
+    // vosk celý (díl ≈ 50 kg za výchozí cenu), za ním kožešiny – na med už nezbude
+    const wax = caravanDemand(visitor({ caravanCoins: 1_000 }), undefined, 1).wax!;
+    const more = caravanDemand(visitor({ caravanCoins: 1_000, capacityKg: wax + 5 }), undefined, 1);
+    expect(more.wax).toBeCloseTo(wax, 9);
+    expect(more.furs).toBeCloseTo(5, 9);
+    expect(more).not.toHaveProperty('honey');
+  });
+
+  it('rozhoduje cena dne na kg – med za desetinásobek předběhne vosk', () => {
+    const prices = { honey: 10 * initialPrice('honey') };
+    const d = caravanDemand(visitor({ caravanCoins: 1_000, capacityKg: 10 }), prices, 1);
+    expect(d.honey).toBeCloseTo(10, 9);
+    expect(d).not.toHaveProperty('wax');
+  });
+
+  it('čeho je na trhu málo, nezablokuje nosnost – 5 kg vosku, zbytek med', () => {
+    const v = visitor({ caravanCoins: 1_000, capacityKg: 10 });
+    const d = caravanDemand(v, undefined, 1, { wax: 5, honey: 50 });
+    // vosk chce dál až do nosnosti (cena dne), naložit z něj může 5 kg – zbylých 5 kg dostane med
+    expect(d.wax).toBeCloseTo(10, 9);
+    expect(d.honey).toBeCloseTo(5, 9);
+    // med na cestu se z nabídky koupí napřed – do nákladu jen zbytek
+    const fed = visitor({ caravanCoins: 1_000, capacityKg: 10, food: { honey: 48 } });
+    expect(caravanDemand(fed, undefined, 1, { wax: 5, honey: 50 }).honey).toBeCloseTo(48 + 5, 9);
+  });
+
+  it('naložené za pobytu (loadedKg) nosnost ubírá', () => {
+    const d = caravanDemand(
+      visitor({ caravanCoins: 1_000, capacityKg: 10, loadedKg: 4 }),
+      undefined,
+      1,
+    );
+    expect(d.wax).toBeCloseTo(6, 9);
+    const full = caravanDemand(
+      visitor({ caravanCoins: 1_000, capacityKg: 10, loadedKg: 12 }),
+      undefined,
+      1,
+    );
+    expect(full).not.toHaveProperty('wax');
+  });
+
+  it('zlato a otroci nic neváží – nosnost je nekrátí', () => {
+    const free = caravanDemand(visitor({ caravanCoins: 1_000 }), undefined, 1);
+    const none = caravanDemand(visitor({ caravanCoins: 1_000, capacityKg: 0 }), undefined, 1);
+    expect(none.gold).toBeCloseTo(free.gold!, 9);
+    expect(none.slaves).toBeCloseTo(free.slaves!, 9);
+    expect(Object.keys(none).sort()).toEqual(['gold', 'slaves']);
+  });
+
+  it('jídlo na cestu a seno nosnost neubírají – víno na cestu i bez nosnosti', () => {
+    const food = { grain: 100, hay: 48, wine: 120 };
+    const v = visitor({ caravanCoins: 1_000, capacityKg: 0, food });
+    const d = caravanDemand(v, undefined, 1);
+    expect(d).toMatchObject(food);
+    expect(d).not.toHaveProperty('wax');
+  });
+
+  it('naloží jen zboží ze seznamu nad jídlo na cestu, co něco váží (loadBought)', () => {
+    const v = visitor({ caravanCoins: 100, capacityKg: 50, food: { wine: 20, grain: 100 } });
+    // 30 l vína: napřed 20 l na cestu, naloží 10
+    loadBought(v, 'wine', 30);
+    expect(v.loadedKg).toBeCloseTo(10, 9);
+    // obilí na cestu, zlato nic neváží
+    loadBought(v, 'grain', 100);
+    loadBought(v, 'gold', 100);
+    expect(v.loadedKg).toBeCloseTo(10, 9);
+    loadBought(v, 'wax', 2);
+    expect(v.loadedKg).toBeCloseTo(12, 9);
+    // kupec bez dílu nosnosti nic nepočítá
+    const free = visitor({ caravanCoins: 100 });
+    loadBought(free, 'wax', 2);
+    expect(free).not.toHaveProperty('loadedKg');
   });
 });

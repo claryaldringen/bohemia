@@ -468,7 +468,7 @@ zápisy nesou `trade`), `step-caravans-plague` (klíče zápisu i s `trade`), `r
 - Consumes: 2a (`CaravanHandout`, `caravanDemand`, `CaravanLedgerEntry.cargo`).
 - Produces: `CaravanHandout { coins; cargo?: TradeGoods; costs?: TradeGoods; capacityKg?: number }`; kupec nabídne zboží nákladu, jehož `coinPriceOf` při příjezdu > `costs[g]`, zbytek drží v `MarketVisitor.cargo`; `caravanDemand` krátí zboží s `carryKg` > 0 dílem nosnosti v pořadí cena dne ÷ `carryKg` sestupně; vyúčtování `cargo` = držený + neprodaný náklad.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 it('víno koupené levně prodá ve vsi, kde je dráž', () => {
@@ -488,8 +488,45 @@ it('malá nosnost – napřed vosk (30 kg obilí/kg), pak med', () => {
 it('zlato nosnost neubírá', ...);
 ```
 
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** podle Interfaces (dovoz `MERCHANTS.goods` beze změny, do nosnosti se nepočítá). **Step 4: Run** `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game`.
-- [ ] **Step 5: Docs** – village-trade.md. **Step 6: Commit** – `feat(game): kupec přeprodává náklad, kde je dráž, a nakládá do nosnosti`
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement** podle Interfaces (dovoz `MERCHANTS.goods` beze změny, do nosnosti se nepočítá). **Step 4: Run** `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game`.
+- [x] **Step 5: Docs** – village-trade.md. **Step 6: Commit** – `feat(game): kupec přeprodává náklad, kde je dráž, a nakládá do nosnosti`
+
+**Hotovo** (7. 12. 2026): `CaravanHandout.cargo`, `costs`, `capacityKg`; `handOut` (`merchants.ts`) dá
+náklad, jehož cena dne v mincích při příjezdu je vyšší než nákupní (`costs` chybí = 0), na prodej do
+`goods` (`MarketVisitor.cargoForSale`, i v paměti příjezdů a kronice `merchants-arrived`), ostatní drží
+(`MarketVisitor.cargo`); kupci, který s klíčem stojí, se náklad i nosnost přičtou. `caravanDemand`
+→ `withinCapacity` krátí náklad zboží ze seznamu, které něco váží, dílem nosnosti (`capacityKg` −
+`loadedKg`) v pořadí cena dne ÷ `carryKg`; `loadBought` (volá `settleTrades`) přičte do
+`MarketVisitor.loadedKg` koupené nad jídlo na cestu; `departVisitors` → `unsoldCargo` – vyúčtování
+`cargo` = držený + neprodaný z nabídnutého. **Odchylky:** `MarketVisitor.costs` se neukládá –
+nákupní ceny potřebuje jen rozhodnutí při příjezdu (`handOut`), druhý díl téhož klíče nese vlastní;
+nová pole kupce `cargoForSale` (kolik nákladu dal na prodej – bez něj nejde u vína odlišit náklad od
+dovozu) a `loadedKg` (naloženo za pobyt – jinak nejde u vína a medu odlišit náklad od jídla na cestu,
+které nosnost neubírá); `merchantWants` dostal `supply` (`merchantSupply` – hostitel a výpravy, jako
+v ceně dne). **Návrhy Clauda** (do markets.md v úloze 6): (a) prodané zboží připadne napřed na
+náklad, dovoz `MERCHANTS.goods` až po něm – za náklad karavana zaplatila, dovoz s odjezdem zanikne;
+(b) náklad bez nákupní ceny nabídne vždy, zlato (pevná cena – nikdy dráž), lidi, dobytek, koně a vozy
+drží vždy; „dráž“ = cena dne v mincích ostře vyšší (za výchozí cenu koupené víno ve vsi s výchozí cenou
+nenabídne); (c) z volna nosnosti ubere zboží jen to, co je na trhu ke koupi – 5 kg vosku na trhu
+nezablokuje nosnost 10 kg, zbytek dostane med (poptávka vosku do nosnosti zůstane – cena dne);
+(d) co kupec koupí, připadne napřed na jídlo na cestu (jako u mincí – 2a návrh a), do nosnosti jde
+jen zbytek; (e) prodej nákladu nosnost zastávky nezvětší – uvolněné kg dostanou další zastávky (díl
+z volné nosnosti karavany, úloha 3b). Příklad: kostel s knězem bez vína, 50 mincí, kupec se 200 l vína
+koupenými za výchozí cenu – cena vína ve vsi výchozí: víno nenabídne, ves koupí na přijímání 180 l
+dovozu za 1 minci, vyúčtování vrátí 1 minci a 200 l; cena 1,5 × výchozí: nabídne 200 l, ves koupí
+120 l (celá mince) z nákladu, vyúčtování vrátí 1 minci a 80 l, cena vína za den × 0,948. Ves s 50 kg
+medu a 5 kg vosku, díl 336 mincí a nosnost 10 kg: 5 kg vosku, 5 kg medu do nákladu (a 0,1 kg medu na
+cestu) a obilí na cestu za 3 mince; s nosností 3 kg jen 3 kg vosku. **Pro úlohu 3b:** `settleHanded`
+dnes přičte do nákladu karavany celé `bought` vyúčtování – i obilí, seno a víno a med na cestu,
+které kupci snědí; s nabízením nákladu (3a) by je karavana v další vsi prodávala. Vyúčtování by mělo
+nést jen naložené (`loadBought`) – nebo `settleHanded` brát jen zboží seznamu, které něco váží, a
+zlato a otroky. **Otisky:** žádný se nezměnil – zlatá ves (`village-golden`, `-long`), `market-*-years`,
+`caravans-years` i dosavadní `market-caravans` beze změny: svět karavan zatím náklad ani nosnost
+nepředává (úloha 3b), zápis bez nich je kupec jako po 2b (nosnost neomezená, bez nákladu); nové testy
+`caravan-demand.test.ts` (nosnost kupce karavany) a `market-caravans.test.ts` (náklad a nosnost kupce
+karavany). `typecheck`, `lint`, `test`, `test:slow`, `format:check`, `check:docs` prošly (v zatíženém
+stroji timeouty nesouvisejících testů – `steep-relief`, pásma prémiových krajin, `steward-slow` –
+prošly samostatně).
 
 ### Task 3b: Náklad karavany ve světě
 

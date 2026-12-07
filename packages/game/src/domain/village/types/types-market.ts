@@ -298,22 +298,50 @@ export interface MarketVisitor {
    * `caravanPaid`) – ubírají díl zboží (`caravanBudget`) a jdou do vyúčtování. Chybí = nic.
    */
   paid?: TradeGoods;
+  /**
+   * Náklad karavany, který kupec drží a nenabízí – cena dne v mincích při příjezdu nebyla vyšší než
+   * jeho nákupní cena (`CaravanHandout.costs`; plán kupecké ekonomiky 2026-12-06 – Rozhodnutí plánu
+   * 9): při odjezdu se vrátí vyúčtováním (`CaravanLedgerEntry.cargo`). Chybí = žádný.
+   */
+  cargo?: TradeGoods;
+  /**
+   * Náklad karavany, který kupec při příjezdu dal na prodej do `goods` (vedle dovozu
+   * `MERCHANTS.goods`): co z něj neprodá, vrátí vyúčtováním; prodané připadne napřed na náklad
+   * (`unsoldCargo`). Chybí = žádný.
+   */
+  cargoForSale?: TradeGoods;
+  /**
+   * Díl nosnosti karavany pro tuto zastávku v kg (`CaravanHandout.capacityKg` – Rozhodnutí plánu
+   * 10): kolik smí kupec za pobyt naložit zboží ze seznamu, které něco váží (`caravanDemand`).
+   * Chybí = nosnost neomezená (zápis bez dílu nosnosti, stav z doby před nosností).
+   */
+  capacityKg?: number;
+  /**
+   * Kolik kg z dílu nosnosti už kupec za pobyt naložil (`loadBought` – zboží ze seznamu nad jídlo
+   * na cestu); jen s `capacityKg`. Chybí = nic.
+   */
+  loadedKg?: number;
 }
 
 /**
  * Díl zastávky, který kupcům ve vsi předá karavana zápisem `merchants-arrive` (plán kupecké
- * ekonomiky 2026-12-06 – Rozhodnutí plánu 5; markets.md – Kupecká karavana, bod 4): mince z měšce
- * karavany. Chybí v zápisu = kupec s měšcem bez dna.
+ * ekonomiky 2026-12-06 – Rozhodnutí plánu 5, 9 a 10; markets.md – Kupecká karavana, body 2, 4 a 5):
+ * mince z měšce karavany, náklad k prodeji s nákupními cenami (mince za jednotku) a díl nosnosti
+ * v kg. Chybí v zápisu = kupec s měšcem bez dna; chybí `cargo` = bez nákladu, `costs[g]` = nákupní
+ * cena 0, `capacityKg` = nosnost neomezená.
  */
 export interface CaravanHandout {
   coins: number;
+  cargo?: TradeGoods;
+  costs?: TradeGoods;
+  capacityKg?: number;
 }
 
 /**
  * Vyúčtování kupce karavany při odjezdu z trhu vsi (plán kupecké ekonomiky 2026-12-06 – Rozhodnutí
  * plánu 12): mince, které mu zbyly v ruce (díl, bez zaplaceného, s utrženým za zbroj a víno), koupené
- * zboží (i otroci – `bought.slaves`), zaplacené mince po zboží a vrácený náklad (`cargo` – zatím
- * prázdný). Karavana si ho přečte ze souhrnu vsi (`VillageDigest.caravanLedger`).
+ * zboží (i otroci – `bought.slaves`), zaplacené mince po zboží a vrácený náklad (`cargo` – držený
+ * a neprodaný z nabídnutého). Karavana si ho přečte ze souhrnu vsi (`VillageDigest.caravanLedger`).
  */
 export interface CaravanLedgerEntry {
   /** Klíč karavany (`caravan:<rok vjezdu>:<i>`). */

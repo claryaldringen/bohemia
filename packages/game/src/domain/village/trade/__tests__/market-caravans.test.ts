@@ -4,14 +4,17 @@ import type { VillageEvent, VillageEventBody } from '../../core/inbox';
 import { withMerchantCaravans } from '../../core/migrations';
 import { advanceVillage } from '../../core/simulate';
 import { CARAVANS, FOOD_NEED_KG_PER_YEAR, HONEY, HORSES, MARKET, MERCHANTS } from '../../rules';
+import { defaultChurchDims } from '../../buildings/church-geometry';
 import type {
   CaravanHandout,
+  Church,
   MarketArrival,
   MarketVisitor,
   MerchantStop,
   TradeGoods,
   VillageState,
 } from '../../types';
+import { newMarket } from '../coin-rate';
 import { joinMarket, marketDay } from '../market';
 import { initialPrice } from '../market-prices';
 import { marketStance } from '../market-stance';
@@ -476,5 +479,162 @@ describe('kupec karavany s dílem měšce (caravanCoins, caravanLedger)', () => 
     expect(pieces).toStrictEqual(JSON.parse(JSON.stringify(whole)));
     expect(whole.caravanLedger!.map((e) => e.key)).toEqual(['caravan:601:1', 'caravan:601:2']);
     expect(villageGoodStock(whole, 'honey', DAY + 6)).toBeLessThan(50);
+  });
+});
+
+describe('náklad a nosnost kupce karavany (cargo, capacityKg)', () => {
+  // plán kupecké ekonomiky 2026-12-06 – Úloha 3a, Rozhodnutí plánu 9 a 10; markets.md – Kupecká
+  // karavana, body 1 a 5 (Martin 6. 12. 2026: „Kupec může víno nakupovat i prodávat. … je to jen
+  // otázkou preferencí“, „snaží se tedy naložit to nejdražší vůči objemu či hmotnosti“)
+
+  /**
+   * Lhota s kostelem a knězem bez vína, 50 mincemi a cenou vína `winePrice` (mince za litr); obilí
+   * jen na pojistku – víno na přijímání platí mincemi, ne obilím v zápočtu.
+   */
+  function churchHost(winePrice: number): VillageState {
+    const s = host(0, DAY);
+    const church: Church = {
+      id: 50,
+      type: 'chancel',
+      dims: defaultChurchDims('chancel'),
+      position: { x: 0, z: 0, rotation: 0 },
+      finishedDay: DAY - 100,
+      priestId: s.people.find((p) => p.id !== s.people[0]!.id)!.id,
+    };
+    s.churches = [church];
+    s.coins = 50;
+    (s.market ??= newMarket()).prices.wine = winePrice;
+    return s;
+  }
+
+  /** Lhota s obilím nad pojistkou, 50 kg medu a 5 kg vosku na prodej. */
+  function honeyHost(): VillageState {
+    const s = host(1_000, DAY);
+    s.wares = {
+      honeyKg: 50 + HONEY.kgPerPersonYear * s.people.length,
+      waxKg: 5,
+      sheepFurs: 0,
+      wildFurs: 0,
+      hides: 0,
+    };
+    return s;
+  }
+
+  const P0_WINE = initialPrice('wine');
+
+  it('víno koupené levně prodá ve vsi, kde je dráž – napřed z nákladu', () => {
+    const s = churchHost(1.5 * P0_WINE);
+    caravanMerchantsArrive(s, DAY, KEY, 10, false, {
+      coins: 0,
+      cargo: { wine: 200 },
+      costs: { wine: P0_WINE },
+    });
+    const [merchant] = merchantsOf(s);
+    // dovoz 180 l a 200 l nákladu na prodej
+    expect(merchant!.goods.wine).toBeCloseTo(MERCHANTS.goods.wine + 200, 9);
+    expect(merchant).toMatchObject({ cargoForSale: { wine: 200 } });
+    expect(merchant).not.toHaveProperty('cargo');
+    marketDay(s, DAY);
+    const [entry] = s.caravanLedger!;
+    expect(entry!.cargo.wine).toBeLessThan(200);
+    expect(entry!.coins).toBeGreaterThan(0);
+    // co ves koupila, je z nákladu – vrátí se zbytek
+    expect(entry!.cargo.wine).toBeCloseTo(200 - (s.wineL ?? 0), 6);
+  });
+
+  it('pod nákupní cenou náklad nenabídne a vrátí ho celý; otroky nikdy', () => {
+    const s = churchHost(1.5 * P0_WINE);
+    caravanMerchantsArrive(s, DAY, KEY, 10, false, {
+      coins: 0,
+      cargo: { wine: 200, slaves: 2 },
+      costs: { wine: 2 * P0_WINE },
+    });
+    const [merchant] = merchantsOf(s);
+    expect(merchant!.goods.wine).toBe(MERCHANTS.goods.wine);
+    expect(merchant!.goods).not.toHaveProperty('slaves');
+    expect(merchant).toMatchObject({ cargo: { wine: 200, slaves: 2 } });
+    marketDay(s, DAY);
+    const [entry] = s.caravanLedger!;
+    expect(entry!.cargo).toEqual({ wine: 200, slaves: 2 });
+    // ves víno na přijímání koupila – z dovozu
+    expect(s.wineL ?? 0).toBeGreaterThan(0);
+  });
+
+  it('cena dne rovná nákupní – nenabídne; náklad bez nákupní ceny nabídne', () => {
+    const s = churchHost(P0_WINE);
+    caravanMerchantsArrive(s, DAY, KEY, 10, false, {
+      coins: 0,
+      cargo: { wine: 200, honey: 10 },
+      costs: { wine: P0_WINE },
+    });
+    const [merchant] = merchantsOf(s);
+    expect(merchant).toMatchObject({ cargo: { wine: 200 }, cargoForSale: { honey: 10 } });
+    expect(merchant!.goods.honey).toBe(10);
+  });
+
+  it('díl pro klíč, který stojí na trhu – náklad a nosnost se přičtou', () => {
+    const s = honeyHost();
+    caravanMerchantsArrive(s, DAY, KEY, 10, false, { coins: 5, cargo: { furs: 3 }, capacityKg: 4 });
+    caravanMerchantsArrive(s, DAY, KEY, 10, false, { coins: 7, cargo: { furs: 2 }, capacityKg: 6 });
+    const [merchant] = merchantsOf(s);
+    expect(merchant).toMatchObject({
+      caravanCoins: 12,
+      capacityKg: 10,
+      cargoForSale: { furs: 5 },
+      goods: { coins: 12, furs: 5 },
+    });
+  });
+
+  it('nosnost 3 kg: naloží 3 kg vosku (nejdražší na kg), med ne – ani druhý den', () => {
+    const s = honeyHost();
+    caravanMerchantsArrive(s, DAY, KEY, 10, false, { coins: 336, capacityKg: 3 });
+    const [merchant] = merchantsOf(s);
+    merchant!.lastDay = DAY + 1;
+    marketDay(s, DAY);
+    expect(merchant!.bought.wax).toBeCloseTo(3, 9);
+    expect(merchant!.loadedKg).toBeCloseTo(3, 9);
+    // med jen na cestu (příděl) – do nákladu nic, nosnost neubral
+    expect(merchant!.wants.honey).toBeCloseTo(MERCHANTS.wants.honey, 9);
+    const tripHoney = merchant!.bought.honey ?? 0;
+    marketDay(s, DAY + 1);
+    const [entry] = s.caravanLedger!;
+    expect(entry!.bought.wax).toBeCloseTo(3, 9);
+    expect(entry!.bought.honey ?? 0).toBeCloseTo(tripHoney, 9);
+    // obilí na cestu nosnost neubírá
+    expect(entry!.bought.grain).toBeGreaterThan(caravanFoodNeedKg(10) - 1);
+  });
+
+  it('nosnost 10 kg ve vsi s 5 kg vosku a medem: vosk celý, zbytek med', () => {
+    const s = honeyHost();
+    caravanMerchantsArrive(s, DAY, KEY, 10, false, { coins: 336, capacityKg: 10 });
+    const [merchant] = merchantsOf(s);
+    const tripHoney = merchant!.wants.honey! - MERCHANTS.wants.honey;
+    marketDay(s, DAY);
+    const [entry] = s.caravanLedger!;
+    expect(entry!.bought.wax).toBeCloseTo(5, 9);
+    // med na cestu a 5 kg do nákladu
+    expect(entry!.bought.honey).toBeCloseTo(tripHoney + 5, 9);
+  });
+
+  it('ves s kupcem s nákladem a nosností po dnech s JSON = vcelku', () => {
+    const inbox = [
+      arrive(DAY + 1, 'caravan:601:1', 10, { coins: 40, cargo: { furs: 3 }, capacityKg: 2 }),
+      arrive(DAY + 4, 'caravan:601:2', 30, {
+        coins: 9,
+        cargo: { wine: 50, wax: 1 },
+        costs: { wax: 1 },
+        capacityKg: 20,
+      }),
+    ];
+    const whole = advanceVillage(honeyHost(), DAY + 6, null, null, inbox);
+    let pieces = honeyHost();
+    for (let to = DAY; to <= DAY + 6; to++) {
+      pieces = JSON.parse(JSON.stringify(advanceVillage(pieces, to, null, null, inbox)));
+    }
+    expect(pieces).toStrictEqual(JSON.parse(JSON.stringify(whole)));
+    const [first, second] = whole.caravanLedger!;
+    // vosk za 1 minci/kg ves nekoupí dráž – kupec ho drží a vrátí
+    expect(second!.cargo.wax).toBe(1);
+    expect(first!.bought.wax ?? 0).toBeLessThanOrEqual(2 + 1e-9);
   });
 });
