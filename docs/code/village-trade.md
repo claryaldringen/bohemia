@@ -1271,22 +1271,34 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     `stopShare(purse, před karavanou)` = ⌊mince v ruce ÷ zastávky před karavanou včetně této⌋ – vsi
     mapy s tržním dnem a `stopsAfter` (vsi se stezkou na zbytku plánu po výstupní bránu bez vsí
     s morem, o kterém kupci vědí – `stopsOn`; součty od každé mapy jednou na plán a stav paměti
-    moru, `planCellsOf`) – do zápisu `merchants-arrive` jako `trade: { coins }`, odečte ho z měšce
-    a zapíše do `handed` (ves, den, mince). Poslední zastávka dostane celý zbytek, prázdný měšec
-    díl 0 (kupci přijedou, zbroj a víno prodají, nic nekoupí). Měšec 3 360 a 10 zastávek: dvě vsi
-    první mapy po 336, měšec 2 688. **Vyúčtování** na začátku kroku (`stepCaravans` před během dní –
+    moru, `planCellsOf`) – do zápisu `merchants-arrive` jako `trade: { coins }`, odečte ho z ruky
+    a zapíše do `handed` (ves, den, mince). **Díl je jen mez** (oprava 7. 12. 2026 – Martin 7. 12.
+    2026 k otočení na mýtě s mincemi u kupců: „tohle je hrozná píčovina“): kolik smí kupci ve vsi
+    nejvýš utratit – mince dílu zůstávají v měšci zavázané. Měšec = `wholePurse(c)` = ruka
+    (`purse`) + díly v `handed`; další díly jsou jen z ruky (měšec bez zavázaných). Poslední
+    zastávka dostane celý zbytek ruky, prázdná ruka díl 0 (kupci přijedou, zbroj a víno prodají,
+    nic nekoupí). Měšec 3 360 a 10 zastávek: dvě vsi první mapy po 336, v ruce 2 688, měšec dál
+    3 360. **Vyúčtování** na začátku kroku (`stepCaravans` před během dní –
     fakta z okamžiku kroku, `CaravanMapVillage.ledger` ze souhrnu): `settleHanded` pokryje
     nevyúčtované díly vsi nejstarším zápisem `caravanLedger` téhož klíče s dnem odjezdu ≥ dni
-    předání (všechny díly vsi do toho dne) – mince do měšce, vrácený náklad (`cargo`) a naložené
+    předání (všechny díly vsi do toho dne) – díly přestanou být zavázané, vrácené mince jdou do ruky
+    (měšec ubude jen o utracené – díl − vrácené), vrácený náklad (`cargo`) a naložené
     (`loaded` – Náklad níž) do nákladu; `MerchantCaravan.settled` (den posledního použitého zápisu po vsích) brání, aby týž
     zápis pokryl díl předaný týž den, který ves zpracuje pozdě (návrh Clauda). Ves bez zápisu
-    (spí, souhrn neplatné verze) díl drží a karavana s ním nepočítá – další díly jsou z menšího
-    měšce; vyúčtování po výjezdu karavany se zahodí (s karavanou odjede i měšec a náklad). Karavana
-    z doby před měšcem dostane při prvním kroku plný měšec (`withPurse`, idempotentní). **Mýto
-    z měšce** (`atToll`): má-li méně mincí než mýto, otočí se jako za mýto dražší než objížďka
-    (`decideAtToll` s mýtem `Infinity`); nemůže-li se otočit (bez jiné cesty, vyčerpaná otočení dne),
-    zaplatí, co má – hlídkám v pořadí cesty (`tollShares`), hlídka bez mince zápis nedostane (návrh
-    Clauda).
+    (spí, souhrn neplatné verze) díl drží – mince zůstávají zavázané, další díly jsou z menší
+    ruky, mýto z nich zaplatit smí; vyúčtování po výjezdu karavany se zahodí (s karavanou odjede i měšec a náklad). Karavana
+    z doby před měšcem dostane při prvním kroku plný měšec (`withPurse`, idempotentní); karavany
+    jedoucí z doby před opravou převod nepotřebují (`purse` byla ruka i dřív). **Mýto z celého
+    měšce** (`atToll` – `wholePurse`, i mince u kupců): má-li celý měšec méně mincí než mýto, otočí se
+    jako za mýto dražší než objížďka (`decideAtToll` s mýtem `Infinity`); nemůže-li se otočit (bez
+    jiné cesty, vyčerpaná otočení dne), zaplatí, co má – hlídkám v pořadí cesty (`tollShares`),
+    hlídka bez mince zápis nedostane (návrh Clauda). Mýto ubere z ruky; sáhne-li na zavázané mince,
+    je ruka záporná (dluh) – další díly 0, dokud dluh nesplatí vyúčtování (kterékoli vsi). Příklad:
+    měšec 3 360, poslední ves dostane díl 3 360, hlídka hned za ní chce 15 – dřív se karavana
+    s rukou 0 otočila, teď zaplatí (ruka −15, měšec 3 345); kupci utratí 6 – vyúčtování vrátí 3 354,
+    ruka 3 339. Kupci, kteří utratí i mince, ze kterých se mýto zaplatilo (celý díl), nechají dluh –
+    splatí ho vyúčtování další vsi, jinak odjede se karavanou (ves dílu neví, že mýto sáhlo na jeho
+    mince – návrh Clauda).
   - **Náklad** (plán kupecké ekonomiky 2026-12-06 – Úloha 3b, Rozhodnutí plánu 9 a 10; markets.md –
     Kupecká karavana, body 2 a 5; `application/caravan-trade.ts`): `MerchantCaravan.cargo` – zboží
     seznamu v ruce karavany, `costs` – nákupní ceny v mincích za kg či kus. **Do nákladu** jde
@@ -1358,7 +1370,9 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     a osa stezky jednou za krok), 28 zaplacených mýt. Registr v DB (`onCells` ≈ 3 000 map grafu,
     prázdná tabulka) ≈ 2 ms (řetěz `or` byl ≈ 60 ms – proto `unnest`).
   - Testy `application/__tests__/step-caravans.test.ts` (i měšec – díly, vyúčtování, spící ves,
-    prázdný měšec, karavana bez měšce, mýto z měšce, součet dílů a mýta po pádu kroku),
+    prázdný měšec, karavana bez měšce, mýto z měšce, mýto hned za poslední zastávkou z mincí u kupců,
+    otočení jen bez mýta z celého měšce, vyúčtování po mýtu, menší další díl a vcelku = po
+    kouscích, součet dílů a mýta po pádu kroku),
     `caravan-trade.test.ts`, `trade/__tests__/caravan-purse.test.ts` a `step-caravans-plague.test.ts` (svět
     v paměti `in-memory-caravans.ts`, mýto hlídkou přes celou mapu – `testPatrol` v
     `in-memory-patrols.ts`), `step-caravans-patrol.test.ts` (osa stezky `caravanMapPath`, hlídka

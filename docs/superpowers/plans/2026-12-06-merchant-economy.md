@@ -439,10 +439,14 @@ otočit a nemá na mýto, zaplatí hlídkám v pořadí cesty, hlídka bez mince
 `caravanMerchantEvents`) dostávají zápisy bez dílu – hlídají dál kupce s měšcem bez dna (jejich
 invarianty „kupci mince nedrží“); kupce s dílem hlídají `market-caravans` a `caravans-years`;
 (e) `stopsAfter` počítá součty zastávek od každé mapy plánu jednou na plán a stav paměti moru (počítání
-po mapách při každé zastávce zpomalilo test „každá mapa zastávkou“ 2,4 → 6,9 s). **Otevřené (pro
+po mapách při každé zastávce zpomalilo test „každá mapa zastávkou“ 2,4 → 6,9 s). ~~**Otevřené (pro
 Martina):** po poslední zastávce má karavana v ruce 0 – mýto za ní zaplatí až z vyúčtování (den po
 odjezdu kupců), do té doby se před mýtem otočí; kdyby to vadilo, díl by mohl nechat stranou mýta, která
-kupci na zbytku cesty znají (nové pravidlo – jen na pokyn). Příklad: měšec 3 360, mapa se dvěma
+kupci na zbytku cesty znají (nové pravidlo – jen na pokyn).~~ **Opraveno 7. 12. 2026** (Martin 7. 12.
+2026: „tohle je hrozná píčovina“): díl zastávky je jen mez útraty kupců, mince zůstávají v měšci
+zavázané (`handed`); mýto rozhoduje a platí z celého měšce (`wholePurse` = ruka + zavázané díly),
+sáhne-li na zavázané mince, je ruka v dluhu a další díly jsou 0, dokud dluh nesplatí vyúčtování
+(markets.md – bod 7, otázka 4). Příklad: měšec 3 360, mapa se dvěma
 vsemi a hlídkou za 15 mincí, 10 zastávek před karavanou: mýto 15 (měšec 3 345), díly 334 a 334 (měšec
 2 677); ves s 50 kg medu a 5 kg vosku utratí z dílu ≈ 6 mincí – vyúčtování vrátí ≈ 328 + 328 a 100 kg
 medu a 10 kg vosku do nákladu. Dřív měšec bez dna – mince za zboží i mýto vznikaly z ničeho.
@@ -813,6 +817,7 @@ Jen co návrhy nerozhodly a mění pravidla hry. Plán běží i bez odpovědí 
 ## Oznámit Martinovi (návrhy Clauda, které hráč pocítí)
 
 - Měšec karavany ≈ 3 360 mincí, z toho ≈ 87 % na zlato; kolik se ho opravdu utratí, ukáže měření (úloha 6).
-- Mýto platí karavana z měšce; bez mincí se otočí (rozhodnutí 7).
+- Mýto platí karavana z celého měšce (i z mincí u kupců ve vsích); otočí se, jen když nemá na mýto ani celý měšec
+  (rozhodnutí 7, oprava 7. 12. 2026).
 - Ceny se s vlastní potřebou hýbou pomaleji u zboží, kterého má ves hodně, a rychleji u zboží, které jí chybí (rozhodnutí 1).
 - Dvorec pálí svíce víc v zimě (říjen–březen dvojnásob) – v zimě se vosk rychleji tenčí (rozhodnutí 14).

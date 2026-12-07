@@ -16,8 +16,10 @@ import type { CaravanHanded, MerchantCaravan } from './caravans';
 // Měšec a náklad karavany ve světě (plán kupecké ekonomiky 2026-12-06 – Rozhodnutí plánu 4, 5, 7,
 // 9, 10, 12 a 13; markets.md – Kupecká karavana, body 2–5 – Martin 6. 12. 2026: „Ano takhle to zní
 // dobře“, „Ano, rozděl měšec na zastávky“): plný měšec při vjezdu, díl zastávky, náklad a díl
-// nosnosti, vyúčtování dílů ze souhrnu vsi s nákupními cenami a mýto z měšce. Čisté pomocníky
-// kroku světa karavan (`stepCaravans`) – mutují jen karavanu.
+// nosnosti, vyúčtování dílů ze souhrnu vsi s nákupními cenami a mýto z celého měšce. Díl zastávky
+// je jen mez, kolik smí kupci ve vsi nejvýš utratit – mince jsou dál v měšci (oprava 7. 12. 2026,
+// Martin: „tohle je hrozná píčovina“ k otočení na mýtě s mincemi u kupců). Čisté pomocníky kroku
+// světa karavan (`stepCaravans`) – mutují jen karavanu.
 
 /** Zboží seznamu kupců (`MERCHANTS.wants`) – jen to karavana veze jako náklad (Rozhodnutí plánu 9). */
 const LIST: TradeGoods = MERCHANTS.wants;
@@ -136,8 +138,20 @@ export function handOutCargo(
 }
 
 /**
- * Díl zastávky (Rozhodnutí plánu 5): ⌊mince v ruce ÷ zastávky před karavanou včetně této⌋ –
- * poslední zastávka dostane celý zbytek, prázdný měšec nic (nedělí nulou).
+ * Měšec karavany (oprava 7. 12. 2026 – díl zastávky je jen mez): mince v ruce (`purse`, se dluhem
+ * za mýto záporné) a mince dílů u kupců ve vsích, které ještě nevyúčtovaly (`handed` – zavázané).
+ * Z něj karavana rozhoduje a platí mýto (`tollShares`).
+ */
+export function wholePurse(c: MerchantCaravan): number {
+  let coins = c.purse ?? 0;
+  for (const h of c.handed ?? []) coins += h.coins;
+  return coins;
+}
+
+/**
+ * Díl zastávky (Rozhodnutí plánu 5): ⌊mince v ruce ÷ zastávky před karavanou včetně této⌋ – mince
+ * v ruce jsou měšec bez zavázaných dílů (`wholePurse` − `handed`); poslední zastávka dostane celý
+ * zbytek, prázdná ruka nebo dluh za mýto nic (nedělí nulou).
  */
 export function stopShare(purse: number, stopsAhead: number): number {
   return Math.max(0, Math.floor(purse / Math.max(1, stopsAhead)));
@@ -190,11 +204,13 @@ function addLoaded(c: MerchantCaravan, entry: CaravanLedgerEntry): void {
 /**
  * Vyúčtování dílů (Rozhodnutí plánu 12; Review Focus 1): nevyúčtované díly každé vsi pokryje
  * nejstarší zápis vyúčtování téhož klíče (`ledgerOf` – souhrn vsi z okamžiku kroku) s dnem odjezdu
- * ≥ dni předání – všechny díly vsi předané do toho dne; mince jdou do měšce, vrácený náklad
+ * ≥ dni předání – všechny díly vsi předané do toho dne; díly přestanou být zavázané a mince, které
+ * kupci vrátili, jdou do ruky (splatí i dluh za mýto) – měšec tak ubude jen o utracené, vrácený náklad
  * (`cargo` – nákupní cena beze změny) a naložené (`loaded`, ne jídlo na cestu – návrh Clauda,
  * Úloha 3b) do nákladu s průměrnou nákupní cenou (`addLoaded`). Zápis s dnem nejvýš posledního použitého
  * (`MerchantCaravan.settled`) už nic nepokryje – díl předaný týž den, který ves zpracuje pozdě, čeká
- * na další zápis (návrh Clauda). Ves bez zápisu (spí) – díl čeká a karavana s ním nepočítá.
+ * na další zápis (návrh Clauda). Ves bez zápisu (spí) – díl čeká, jeho mince zůstávají zavázané
+ * v měšci (díly dalších zastávek z nich nejsou, mýto z nich zaplatit smí).
  */
 export function settleHanded(
   c: MerchantCaravan,
@@ -222,8 +238,9 @@ export function settleHanded(
 }
 
 /**
- * Mýto z měšce (Rozhodnutí plánu 7): poplatky hlídek `fees` v pořadí cesty – celé, má-li karavana
- * dost mincí, jinak, co má, napřed první hlídce na cestě.
+ * Mýto z měšce (Rozhodnutí plánu 7): poplatky hlídek `fees` v pořadí cesty z celého měšce `purse`
+ * (`wholePurse` – i z mincí u kupců, oprava 7. 12. 2026) – celé, má-li karavana dost mincí, jinak,
+ * co má, napřed první hlídce na cestě.
  */
 export function tollShares(purse: number, fees: readonly number[]): number[] {
   let left = Math.max(0, purse);

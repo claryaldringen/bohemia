@@ -577,6 +577,9 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     // Otroci karavany nesou a jedí (Úloha 4): vsi testu otroky nenabízejí (nabídka otroků je jen
     // od hráče – `slavesForSale`), karavany tu tedy otroky nemají – výpis se úlohou nemění (po svíčkách
     // – Úloha 5a: příjezdy T 29, S 37; mince na konci T 516, S 98, svět 614; 7. 12. 2026).
+    // Oprava měšce (7. 12. 2026 – díl zastávky je jen mez, mýto z celého měšce): výpis proti témuž
+    // HEAD bez opravy beze změny – u mýta T má každá karavana v ruce víc mincí než mýto, mýto tedy
+    // na mince u kupců nesáhne (mince na konci T 517, S 97, svět 614).
     console.log(
       'caravans-years',
       JSON.stringify({

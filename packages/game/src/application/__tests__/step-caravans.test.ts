@@ -1138,6 +1138,122 @@ describe('stepCaravans – měšec karavany (plán kupecké ekonomiky – Úloha
     expect(poor.caravans.caravans.get(c.d.key)!.purse).toBe(5);
   });
 
+  /** Měšec karavany – mince v ruce a mince u kupců ve vsích, které ještě nevyúčtovaly. */
+  const wholePurse = (c: { purse?: number; handed?: { coins: number }[] }): number =>
+    (c.purse ?? 0) + (c.handed ?? []).reduce((n, h) => n + h.coins, 0);
+
+  /** Zápisy karavany `caravanKey` (všech druhů) podle `ref`. */
+  const postsOf = (w: World, caravanKey: string): NewVillageEvent[] =>
+    w.inbox.events
+      .filter((e) => 'key' in e.body && e.body.key === caravanKey)
+      .sort((a, b) => a.ref.localeCompare(b.ref));
+
+  /**
+   * Ves na mapě těsně před mapou s mýtem je poslední zastávka cesty (plán kupecké ekonomiky – oprava
+   * měšce 7. 12. 2026: díl zastávky je jen mez, mýto z celého měšce); `after` – ještě ves na mapě
+   * hned za mýtem. `purse` – mince v ruce před zastávkou podle mýta (null = plný měšec); `days` –
+   * kroky po dnech (jinak jeden krok až za mýto).
+   */
+  async function stopThenToll(
+    purse: ((toll: number) => number) | null,
+    options: { after?: boolean; days?: boolean } = {},
+  ): Promise<{ w: World; tc: TollCase; toll: number; stopCell: GridCell; endDay: number }> {
+    const tc = tollCase(seed);
+    const path = routeOf(seed, tc.plan);
+    const at = path.findIndex((x) => key(x) === key(tc.cell));
+    expect(at).toBeGreaterThan(1);
+    const toll = Math.min(15, tc.turnAt - 1);
+    expect(toll).toBeGreaterThan(5);
+    const w = world(seed);
+    w.caravans.rows = quietRows(path);
+    const stopCell = path[at - 1]!;
+    w.caravans.rows[at - 1] = caravanRow(stopCell);
+    if (options.after) w.caravans.rows[at + 1] = caravanRow(path[at + 1]!);
+    tollAt(w, tc.cell, toll);
+    w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
+    await stepCaravans(w.deps, tc.d.day);
+    if (purse !== null) w.caravans.caravans.get(tc.d.key)!.purse = purse(toll);
+    const endDay = dayAt(tc.d.day, at + 2, STOP_MAP) + 1;
+    if (options.days) {
+      for (let day = tc.d.day + 1; day <= endDay; day++) await stepCaravans(w.deps, day);
+    } else await stepCaravans(w.deps, endDay);
+    return { w, tc, toll, stopCell, endDay };
+  }
+
+  it('po poslední zastávce zaplatí mýto hned za vsí z mincí u kupců a neotočí se', async () => {
+    const { w, tc, toll } = await stopThenToll(null);
+    // poslední zastávka dostala celý měšec – jen jako mez útraty
+    expect(sharesOf(w.inbox, tc.d.key)).toEqual([caravanPurse()]);
+    expect(eventsOf(w.inbox, tc.d.key, 'caravan-turned')).toEqual([]);
+    const paid = eventsOf(w.inbox, tc.d.key, 'toll-paid');
+    expect(paid).toHaveLength(1);
+    expect(paid[0]).toMatchObject({ body: { coins: toll } });
+    const c = w.caravans.caravans.get(tc.d.key)!;
+    // mýto sáhlo na mince u kupců – v ruce dluh, měšec je o mýto menší
+    expect(c.purse).toBe(-toll);
+    expect(wholePurse(c)).toBe(caravanPurse() - toll);
+  });
+
+  it('otočí se jen, když nemá na mýto z celého měšce', async () => {
+    const poor = await stopThenToll((toll) => toll - 1);
+    expect(sharesOf(poor.w.inbox, poor.tc.d.key)).toEqual([poor.toll - 1]);
+    expect(eventsOf(poor.w.inbox, poor.tc.d.key, 'toll-paid')).toEqual([]);
+    expect(eventsOf(poor.w.inbox, poor.tc.d.key, 'caravan-turned')).toHaveLength(1);
+    expect(poor.w.caravans.caravans.get(poor.tc.d.key)!.purse).toBe(0);
+    // přesně na mýto – zaplatí, i když jsou všechny mince u kupců
+    const exact = await stopThenToll((toll) => toll);
+    expect(sharesOf(exact.w.inbox, exact.tc.d.key)).toEqual([exact.toll]);
+    expect(eventsOf(exact.w.inbox, exact.tc.d.key, 'caravan-turned')).toEqual([]);
+    expect(eventsOf(exact.w.inbox, exact.tc.d.key, 'toll-paid')).toHaveLength(1);
+    const c = exact.w.caravans.caravans.get(exact.tc.d.key)!;
+    expect(c.purse).toBe(-exact.toll);
+    expect(wholePurse(c)).toBe(0);
+  });
+
+  it('vyúčtování po mýtu odečte jen utracené – utracené a mýto nikdy víc než měšec', async () => {
+    const { w, tc, toll, stopCell, endDay } = await stopThenToll(null);
+    const [handed] = w.caravans.caravans.get(tc.d.key)!.handed!;
+    const index = w.caravans.rows.findIndex((r) => key(r.cell) === key(stopCell));
+    // kupci ve vsi utratili 6 mincí za 50 kg medu, zbytek dílu vrátí
+    const spent = 6;
+    w.caravans.rows[index] = caravanRow(stopCell, {
+      ledger: [
+        {
+          key: tc.d.key,
+          day: handed!.day + 1,
+          coins: handed!.coins - spent,
+          bought: { honey: 50 },
+          paid: { honey: spent },
+          cargo: {},
+        },
+      ],
+    });
+    await stepCaravans(w.deps, endDay + 1);
+    const c = w.caravans.caravans.get(tc.d.key)!;
+    expect(c.handed).toBeUndefined();
+    expect(c.purse).toBe(caravanPurse() - spent - toll);
+    expect(c.cargo).toEqual({ honey: 50 });
+    // opakovaný krok s týmž souhrnem nic nevrátí podruhé
+    await stepCaravans(w.deps, endDay + 2);
+    expect(w.caravans.caravans.get(tc.d.key)!.purse).toBe(caravanPurse() - spent - toll);
+  });
+
+  it('mýto ze zavázaných mincí zmenší další díl; vcelku = po kouscích', async () => {
+    // měšec 2 × mýto − 4: díl mýto − 2, mýto sáhne na 2 mince u kupců – další ves dostane díl 0
+    const purse = (toll: number): number => 2 * toll - 4;
+    const whole = await stopThenToll(purse, { after: true });
+    const { tc, toll } = whole;
+    expect(sharesOf(whole.w.inbox, tc.d.key)).toEqual([toll - 2, 0]);
+    expect(eventsOf(whole.w.inbox, tc.d.key, 'toll-paid')).toHaveLength(1);
+    const c = whole.w.caravans.caravans.get(tc.d.key)!;
+    expect(c.purse).toBe(-2);
+    expect(c.handed?.map((h) => h.coins)).toEqual([toll - 2, 0]);
+    expect(wholePurse(c)).toBe(toll - 4);
+    const daily = await stopThenToll(purse, { after: true, days: true });
+    expect(daily.w.caravans.caravans.get(tc.d.key)).toEqual(c);
+    expect(postsOf(daily.w, tc.d.key)).toEqual(postsOf(whole.w, tc.d.key));
+  });
+
   it('víc vsí a opakovaný krok – díly a mýto dohromady nikdy víc, než karavana měla', async () => {
     const a = busyWorld(2);
     await stepCaravans(a.deps, a.t0);

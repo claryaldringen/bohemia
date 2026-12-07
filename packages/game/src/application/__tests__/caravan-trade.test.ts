@@ -7,6 +7,7 @@ import {
   splitCargo,
   stopShare,
   tollShares,
+  wholePurse,
   withPurse,
 } from '../caravan-trade';
 import type { MerchantCaravan } from '../caravans';
@@ -258,5 +259,80 @@ describe('tollShares – mýto z měšce', () => {
     expect(tollShares(5, [15])).toEqual([5]);
     expect(tollShares(5, [3, 12])).toEqual([3, 2]);
     expect(tollShares(0, [3, 12])).toEqual([0, 0]);
+  });
+});
+
+describe('wholePurse – díl zastávky je jen mez (oprava 7. 12. 2026)', () => {
+  /** Zastávka: díl z ruky na `ahead` zastávek, zavázaný v `handed` (jako `CaravanRun.stop`). */
+  function stopAt(c: MerchantCaravan, villageId: string, day: number, ahead: number): number {
+    const coins = stopShare(c.purse ?? 0, ahead);
+    c.purse = (c.purse ?? 0) - coins;
+    (c.handed ??= []).push({ villageId, day, coins });
+    return coins;
+  }
+
+  /** Mýto z celého měšce (jako `CaravanRun.atToll` bez otočení). */
+  function payToll(c: MerchantCaravan, fee: number): number {
+    const [paid] = tollShares(wholePurse(c), [fee]);
+    c.purse = (c.purse ?? 0) - paid!;
+    return paid!;
+  }
+
+  it('měšec = mince v ruce + díly u kupců; mýto je platí, ruka může být v dluhu', () => {
+    const c = caravan({ purse: caravanPurse() });
+    expect(stopAt(c, 'a', 600, 1)).toBe(caravanPurse());
+    expect(c.purse).toBe(0);
+    expect(wholePurse(c)).toBe(caravanPurse());
+    expect(payToll(c, 15)).toBe(15);
+    expect(c.purse).toBe(-15);
+    expect(wholePurse(c)).toBe(caravanPurse() - 15);
+    // další díl z dluhu je 0
+    expect(stopShare(c.purse ?? 0, 2)).toBe(0);
+    // kupci utratili 6 mincí – vyúčtování splatí dluh a měšec ubude jen o utracené a mýto
+    settleHanded(c, () => [entry(601, { coins: caravanPurse() - 6 })]);
+    expect(c.handed).toBeUndefined();
+    expect(c.purse).toBe(caravanPurse() - 6 - 15);
+    expect(wholePurse(c)).toBe(c.purse);
+  });
+
+  it('12 zastávek s mýtem za každou, vyúčtování o zastávku později – utracené a mýta nikdy víc než měšec', () => {
+    const c = caravan({ purse: caravanPurse() });
+    const stops = 12;
+    let spent = 0;
+    let tolls = 0;
+    for (let i = 0; i < stops; i++) {
+      const day = 600 + 2 * i;
+      const share = stopAt(c, `v${i}`, day, stops - i);
+      tolls += payToll(c, 15);
+      // předchozí ves vyúčtuje až po dalším mýtu – kupci utratili (i × 37) % 50 % dílu
+      if (i > 0) {
+        const prev = c.handed!.find((h) => h.villageId === `v${i - 1}`)!;
+        const used = Math.floor((prev.coins * ((37 * i) % 50)) / 100);
+        spent += used;
+        settleHanded(c, (v) =>
+          v === prev.villageId ? [entry(day, { coins: prev.coins - used })] : [],
+        );
+      }
+      expect(share).toBeGreaterThanOrEqual(0);
+      expect(caravanPurse() - wholePurse(c)).toBe(spent + tolls);
+      expect(spent + tolls).toBeLessThanOrEqual(caravanPurse());
+    }
+    // poslední ves mýto zaplatila z mincí u kupců – karavana se neotočila ani jednou
+    expect(tolls).toBe(15 * stops);
+  });
+
+  it('kupci utratí i mince, ze kterých se platilo mýto – dluh v ruce splatí vyúčtování další vsi', () => {
+    const c = caravan({ purse: 100 });
+    stopAt(c, 'a', 600, 2);
+    stopAt(c, 'b', 600, 1);
+    expect(c.purse).toBe(0);
+    payToll(c, 15);
+    // ves a: kupci utratili celý díl
+    settleHanded(c, (v) => (v === 'a' ? [entry(601, { coins: 0 })] : []));
+    expect(c.purse).toBe(-15);
+    expect(wholePurse(c)).toBe(100 - 50 - 15);
+    // ves b vrátí celý díl – dluh splatí
+    settleHanded(c, (v) => (v === 'b' ? [entry(601, { coins: 50 })] : []));
+    expect(c.purse).toBe(35);
   });
 });

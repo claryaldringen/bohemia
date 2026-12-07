@@ -219,11 +219,11 @@ async function main(): Promise<void> {
   if (startWorld === null) throw new Error('Kopie nemá svět karavan (caravan_world).');
   const firstDay = startWorld.day + 1;
   const lastDay = startWorld.day + days;
+  // měšec = mince v ruce + díly u kupců (oprava 7. 12. 2026 – díl je jen mez, `wholePurse`)
+  const whole = (c: MerchantCaravan): number =>
+    (c.purse ?? 0) + (c.handed ?? []).reduce((s, h) => s + h.coins, 0);
   const held = (list: readonly MerchantCaravan[]): number =>
-    list.reduce(
-      (sum, c) => sum + (c.purse ?? 0) + (c.handed ?? []).reduce((s, h) => s + h.coins, 0),
-      0,
-    );
+    list.reduce((sum, c) => sum + whole(c), 0);
   const startCaravans = await base.active();
   const heldStart = held(startCaravans);
   let prev = new Map(startCaravans.map((c) => [c.key, structuredClone(c)]));
@@ -308,19 +308,18 @@ async function main(): Promise<void> {
       } else if (body.kind === 'caravan-turned') {
         turned++;
         const c = after.get(body.key) ?? record.loaded.find((k) => k.key === body.key);
-        if ((c?.purse ?? 0) < body.coins) turnedEmpty++;
+        if ((c ? whole(c) : 0) < body.coins) turnedEmpty++;
       }
     }
 
     for (const c of saved?.caravans ?? []) {
-      const purse = c.purse ?? 0;
-      if (purse > EPSILON) continue;
+      if (whole(c) > EPSILON) continue;
       emptyCaravanDays++;
       everEmpty.add(c.key);
       const before = prev.get(c.key);
       if (
         before !== undefined &&
-        (before.purse ?? 0) <= EPSILON &&
+        whole(before) <= EPSILON &&
         JSON.stringify(before.at) !== JSON.stringify(c.at)
       )
         emptyMapEntries++;
@@ -489,7 +488,7 @@ async function main(): Promise<void> {
   );
   console.log(`(e) prázdná ruka`);
   console.log(
-    `  otočení na mýtě ${turned}, z toho bez mincí na mýto ${turnedEmpty}; karavan s 0 v ruce ${everEmpty.size}, dní karavan s 0 v ruce ${emptyCaravanDays}, vjezdů na mapu s 0 v ruce ${emptyMapEntries}`,
+    `  otočení na mýtě ${turned}, z toho bez mincí na mýto ${turnedEmpty}; karavan s prázdným měšcem ${everEmpty.size}, dní karavan s prázdným měšcem ${emptyCaravanDays}, vjezdů na mapu s prázdným měšcem ${emptyMapEntries}`,
   );
 
   await locks.close();

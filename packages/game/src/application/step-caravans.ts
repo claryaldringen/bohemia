@@ -48,6 +48,7 @@ import {
   splitCargo,
   stopShare,
   tollShares,
+  wholePurse,
   withPurse,
 } from './caravan-trade';
 import type {
@@ -497,10 +498,12 @@ class CaravanRun {
    * otočí – zaplacený poplatek (`toll-paid`) i otočení (`caravan-turned`) dostane ves každé z nich
    * a mýto si zapamatují všichni kupci. Bez objížďky k cílové bráně se za mýto dražší než cesta
    * zpět k jiné bráně otočí a vyjede tou branou (`decideAtToll`; Martin 5. 12. 2026). Mapa zdarma
-   * paměť smaže. Mýto platí z měšce (plán kupecké ekonomiky – Rozhodnutí plánu 7): nemá-li na ně
-   * mince v ruce, otočí se, jako by bylo dražší než objížďka (`decideAtToll` s mýtem `Infinity`);
-   * nemůže-li se otočit, zaplatí, co má – hlídkám v pořadí cesty (`tollShares`), hlídka bez mince
-   * zápis nedostane (návrh Clauda).
+   * paměť smaže. Mýto platí z celého měšce (plán kupecké ekonomiky – Rozhodnutí plánu 7; oprava
+   * 7. 12. 2026 – `wholePurse`, i z mincí dílů u kupců ve vsích, které ještě nevyúčtovaly): nemá-li
+   * na ně ani z celého měšce, otočí se, jako by bylo dražší než objížďka (`decideAtToll` s mýtem
+   * `Infinity`); nemůže-li se otočit, zaplatí, co má – hlídkám v pořadí cesty (`tollShares`), hlídka
+   * bez mince zápis nedostane (návrh Clauda). Mýto ubere z ruky; sáhne-li na zavázané mince, zůstane
+   * v ruce dluh (záporné `purse`) – další díly budou 0, dokud ho vyúčtování nesplatí.
    */
   private async atToll(
     c: MerchantCaravan,
@@ -515,7 +518,7 @@ class CaravanRun {
       this.remember(key, 0);
       return 'moved';
     }
-    const purse = c.purse ?? 0;
+    const purse = wholePurse(c);
     const choice = this.mayTurn(c)
       ? decideAtToll(this.live, at, c.toGate, purse < toll ? Infinity : toll)
       : null;
@@ -540,7 +543,7 @@ class CaravanRun {
       );
     });
     if (!turned) {
-      c.purse = purse - paid.reduce((sum, coins) => sum + coins, 0);
+      c.purse = (c.purse ?? 0) - paid.reduce((sum, coins) => sum + coins, 0);
       return 'moved';
     }
     // bez objížďky k cílové bráně vyjede jinou branou (Martin 5. 12. 2026) – nový cíl
@@ -611,11 +614,13 @@ class CaravanRun {
    * Rozhodnutí plánu 9): ves, o jejímž moru kupci vědí a mor v ní trvá, tržní den nemá; zapamatovanou
    * ves bez moru kupci zapomenou a zastaví. Nese-li karavana mor, zápis má `plague` (nakazí ves);
    * ve vsi s morem se karavana nakazí (`PLAGUE.carryDays` dní od dneška) a kupci si ves zapamatují.
-   * Každá ves s tržním dnem dostane díl měšce (`trade` – plán kupecké ekonomiky, Rozhodnutí plánu 5):
-   * `stopShare` z mincí v ruce na zastávky před karavanou včetně této (vsi mapy s tržním dnem
-   * a `stopsAfter`), díl nosnosti – volná nosnost (`freeLoadKg`) ÷ tytéž zastávky – a náklad
-   * k prodeji rozdělený mezi vsi mapy (`splitCargo`) s nákupními cenami (Úloha 3b, Rozhodnutí plánu
-   * 9 a 10); díl si karavana zapíše do `handed`, dokud ho ves nevyúčtuje. Má-li karavana otroky,
+   * Každá ves s tržním dnem dostane díl měšce (`trade` – plán kupecké ekonomiky, Rozhodnutí plánu 5)
+   * jako mez útraty kupců – mince zůstávají v měšci zavázané (oprava 7. 12. 2026): `stopShare`
+   * z mincí v ruce (měšec bez zavázaných dílů) na zastávky před karavanou včetně této (vsi mapy
+   * s tržním dnem a `stopsAfter`), díl nosnosti – volná nosnost (`freeLoadKg`) ÷ tytéž zastávky –
+   * a náklad k prodeji rozdělený mezi vsi mapy (`splitCargo`) s nákupními cenami (Úloha 3b,
+   * Rozhodnutí plánu 9 a 10); díl si karavana zapíše do `handed`, dokud ho ves nevyúčtuje (díl
+   * nosnosti zůstává zabraný stejně – `freeLoadKg`). Má-li karavana otroky,
    * zápis nese jedlíky (`trade.eaters` – lidé karavany a otroci, `caravanEaters`; Úloha 4,
    * Rozhodnutí plánu 11): kupci shánějí jídlo na cestu i pro otroky; bez otroků chybí.
    * true – udělala tržní den aspoň v jedné vsi (zdrží se den – `CARAVAN_STOP_MILLI_DAYS`).

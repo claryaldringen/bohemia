@@ -41,9 +41,11 @@ export interface MerchantCaravan {
   plagueUntil?: number;
   /**
    * Mince v ruce karavany (plán kupecké ekonomiky 2026-12-06 – Rozhodnutí plánu 4–7; markets.md –
-   * Kupecká karavana, body 3 a 4): při vjezdu `caravanPurse()`, ubývá díly zastávek (`handed`)
-   * a mýtem, přibývá vyúčtováním (`settleHanded`). Chybí – karavana vjela před měšcem, první krok
-   * ji doplní (`withPurse`).
+   * Kupecká karavana, body 3 a 4): při vjezdu `caravanPurse()`, ubývá díly zastávek (zavázané
+   * v `handed`) a mýtem, přibývá vyúčtováním (`settleHanded`). Měšec = ruka + zavázané díly
+   * (`wholePurse`) – mýto z něj platí i mincemi u kupců, pak je ruka záporná (dluh, který splatí
+   * vyúčtování; oprava 7. 12. 2026). Chybí – karavana vjela před měšcem, první krok ji doplní
+   * (`withPurse`).
    */
   purse?: number;
   /**
@@ -57,7 +59,10 @@ export interface MerchantCaravan {
    * za naložené, `settleHanded`); kupec ve vsi nabídne jen dráž. Chybí = žádné (cena 0).
    */
   costs?: TradeGoods;
-  /** Díly předané vsím, které ještě nevyúčtovaly (ves je drží, karavana s nimi nepočítá). */
+  /**
+   * Díly předané vsím, které ještě nevyúčtovaly – mez útraty kupců ve vsi; mince jsou dál v měšci
+   * karavany (zavázané – díly dalších zastávek z nich nejsou, mýto z nich zaplatit smí).
+   */
   handed?: CaravanHanded[];
   /**
    * Den posledního použitého vyúčtování podle vsi (návrh Clauda – Review Focus 1): zápis téhož nebo
