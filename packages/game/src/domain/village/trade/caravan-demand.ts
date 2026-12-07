@@ -111,7 +111,7 @@ const WEIGHTY_GOODS: readonly TradeGood[] = LIST_GOODS.filter(
 
 /**
  * Poptávka zboží ze seznamu `listed` zkrácená dílem nosnosti zastávky (plán kupecké ekonomiky –
- * Rozhodnutí plánu 10; vstup nemění): volno = `capacityKg` − `loadedKg`; zboží, které něco váží,
+ * Rozhodnutí plánu 10; vstup nemění): volno = `capacityKg` − váha naloženého (`loaded`); zboží, které něco váží,
  * dostane volno v pořadí cena dne v mincích ÷ `carryKg` sestupně (shoda – pořadí `TRADE_GOODS`) –
  * kupec naloží napřed to nejdražší vůči váze. Z volna ubere jen to, co může koupit – nejvýš
  * `supply` bez jídla na cestu (návrh Clauda: 5 kg vosku na trhu nezablokuje nosnost 10 kg, zbytek
@@ -128,7 +128,7 @@ function withinCapacity(
   supply: TradeGoods | undefined,
 ): TradeGoods {
   if (visitor.capacityKg === undefined) return listed;
-  let free = Math.max(0, visitor.capacityKg - (visitor.loadedKg ?? 0));
+  let free = Math.max(0, visitor.capacityKg - loadedKgOf(visitor));
   const perKg = (good: TradeGood): number =>
     coinPriceOf(prices, level, good) / TRADE_GOOD_VALUES[good].carryKg;
   const order = [...WEIGHTY_GOODS].sort((a, b) => perKg(b) - perKg(a));
@@ -148,18 +148,29 @@ function withinCapacity(
   return loaded;
 }
 
+/** Kolik kg kupec karavany za pobyt naložil (`loaded` × `carryKg`; zlato a otroci nic neváží). */
+function loadedKgOf(visitor: MarketVisitor): number {
+  let kg = 0;
+  for (const good of WEIGHTY_GOODS)
+    kg += (visitor.loaded?.[good] ?? 0) * TRADE_GOOD_VALUES[good].carryKg;
+  return kg;
+}
+
 /**
- * Kupec karavany koupil `amount` zboží `good` (mutuje `visitor.loadedKg`; volá `settleTrades` před
+ * Kupec karavany koupil `amount` zboží `good` (mutuje `visitor.loaded`; volá `settleTrades` před
  * ubráním ze seznamu): koupené připadne napřed na jídlo na cestu, které ještě shání (seznam nad
- * `MERCHANTS.wants`), zbytek zboží ze seznamu, které něco váží, naloží do dílu nosnosti – × `carryKg`.
- * Kupec bez dílu nosnosti (`capacityKg`) nic nepočítá.
+ * `MERCHANTS.wants`), zbytek zboží ze seznamu naloží do nákladu karavany (`loaded` – váha ubírá díl
+ * nosnosti, zlato a otroci nic neváží; plán kupecké ekonomiky 2026-12-06, Úloha 3b – do nákladu
+ * karavany jde jen naložené, jídlo na cestu kupci snědí). Kupec bez dílu měšce (`caravanCoins`)
+ * nic nepočítá.
  */
 export function loadBought(visitor: MarketVisitor, good: TradeGood, amount: number): void {
-  if (visitor.capacityKg === undefined || !WEIGHTY_GOODS.includes(good)) return;
+  if (visitor.caravanCoins === undefined || !LIST_GOODS.includes(good)) return;
   const trip = Math.max(0, (visitor.wants[good] ?? 0) - (LIST[good] ?? 0));
   const cargo = amount - trip;
   if (!(cargo > 0)) return;
-  visitor.loadedKg = (visitor.loadedKg ?? 0) + cargo * TRADE_GOOD_VALUES[good].carryKg;
+  const loaded = (visitor.loaded ??= {});
+  loaded[good] = (loaded[good] ?? 0) + cargo;
 }
 
 /**

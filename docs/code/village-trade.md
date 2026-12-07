@@ -1022,15 +1022,17 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
     z nabídnutého (`unsoldCargo` v `market.ts`); prodané připadne napřed na náklad, dovoz až po
     něm (návrh Clauda – za náklad karavana zaplatila, dovoz s odjezdem zanikne). Mince z prodeje
     jsou v mincích v ruce (`coins` vyúčtování). **Nosnost** (`withinCapacity` v
-    `caravan-demand.ts`, volá ji `caravanDemand`): volno = `capacityKg` − `loadedKg`; zboží ze
+    `caravan-demand.ts`, volá ji `caravanDemand`): volno = `capacityKg` − váha naloženého (`loaded`); zboží ze
     seznamu, které něco váží (med, víno, vosk, kožešiny – `carryKg` > 0), dostane volno v pořadí
     cena dne v mincích ÷ `carryKg` sestupně (za výchozí ceny vosk 30 kg obilí/kg, kožešiny 8, med 6,
     víno 0,5), z volna ubere nejvýš to, co je na trhu ke koupi (`merchantSupply` – hostitel
     a výpravy, ne kupci; návrh Clauda: čeho je na trhu málo, nezablokuje nosnost). Jídlo na cestu
     (víno a med na příděl, obilí, seno…) nosnost neubírá; zlato a otroci nic neváží. Co kupec
-    koupí, připadne napřed na jídlo na cestu a zbytek zboží, které něco váží, přičte `loadBought`
-    (volá `settleTrades`) do `MarketVisitor.loadedKg` – další fáze a další dny pobytu nosnost
-    nepřekročí. Bez `capacityKg` (zápis bez nosnosti, stav z doby před ní) nosnost neomezená, bez
+    koupí, připadne napřed na jídlo na cestu a zbytek zboží ze seznamu (i zlato a otroci) přičte
+    `loadBought` (volá `settleTrades`) do `MarketVisitor.loaded` – další fáze a další dny pobytu
+    nosnost nepřekročí; vyúčtování ho nese jako `loaded` (Úloha 3b – do nákladu karavany jde jen
+    naložené, jídlo na cestu kupci snědí; `loaded` počítá každý kupec s dílem měšce, i bez
+    `capacityKg`). Bez `capacityKg` (zápis bez nosnosti, stav z doby před ní) nosnost neomezená, bez
     `cargo` beze změny. Příklad: kostel s knězem bez vína, 50 mincí, kupec s 200 l vína koupeného
     za výchozí cenu – při ceně vína ve vsi rovné výchozí víno nenabídne (není dráž), ves koupí na
     přijímání 180 l dovozu za 1 minci a vyúčtování vrátí 200 l; při ceně 1,5 × výchozí ho nabídne,
@@ -1259,8 +1261,8 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     první mapy po 336, měšec 2 688. **Vyúčtování** na začátku kroku (`stepCaravans` před během dní –
     fakta z okamžiku kroku, `CaravanMapVillage.ledger` ze souhrnu): `settleHanded` pokryje
     nevyúčtované díly vsi nejstarším zápisem `caravanLedger` téhož klíče s dnem odjezdu ≥ dni
-    předání (všechny díly vsi do toho dne) – mince do měšce, `bought` (bez mincí) a `cargo` do
-    nákladu; `MerchantCaravan.settled` (den posledního použitého zápisu po vsích) brání, aby týž
+    předání (všechny díly vsi do toho dne) – mince do měšce, vrácený náklad (`cargo`) a naložené
+    (`loaded` – Náklad níž) do nákladu; `MerchantCaravan.settled` (den posledního použitého zápisu po vsích) brání, aby týž
     zápis pokryl díl předaný týž den, který ves zpracuje pozdě (návrh Clauda). Ves bez zápisu
     (spí, souhrn neplatné verze) díl drží a karavana s ním nepočítá – další díly jsou z menšího
     měšce; vyúčtování po výjezdu karavany se zahodí (s karavanou odjede i měšec a náklad). Karavana
@@ -1268,7 +1270,30 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     z měšce** (`atToll`): má-li méně mincí než mýto, otočí se jako za mýto dražší než objížďka
     (`decideAtToll` s mýtem `Infinity`); nemůže-li se otočit (bez jiné cesty, vyčerpaná otočení dne),
     zaplatí, co má – hlídkám v pořadí cesty (`tollShares`), hlídka bez mince zápis nedostane (návrh
-    Clauda). `MerchantCaravan.costs` a `CaravanHanded.cargo` (náklad a nákupní ceny) doplní Úloha 3b.
+    Clauda).
+  - **Náklad** (plán kupecké ekonomiky 2026-12-06 – Úloha 3b, Rozhodnutí plánu 9 a 10; markets.md –
+    Kupecká karavana, body 2 a 5; `application/caravan-trade.ts`): `MerchantCaravan.cargo` – zboží
+    seznamu v ruce karavany, `costs` – nákupní ceny v mincích za kg či kus. **Do nákladu** jde
+    z vyúčtování jen naložené (`CaravanLedgerEntry.loaded` – zboží seznamu nad jídlo na cestu, i zlato
+    a otroci) a vrácený náklad (`cargo`); obilí, seno, maso a víno a med na příděl kupci snědí (návrh
+    Clauda – vyúčtování nese naložené zvlášť). Zápis bez `loaded` (z doby před Úlohou 3b) – zboží
+    seznamu z `bought`; náklad z té doby (i s obilím) `withPurse` jednou zúží na zboží seznamu.
+    **Nákupní cena** (`addLoaded`): průměr dosavadní ceny (náklad v ruce i u vsí, které nevyúčtovaly)
+    a zaplaceného za naložené – `paid[g]` × naložené ÷ koupené (zbytek platby je jídlo na cestu);
+    vrácený náklad cenu nemění. **Nosnost:** `caravanLoadKg` = `CARAVANS.loadKg` (Úloha 4 přičte
+    otroky), `freeLoadKg` = nosnost − váha nákladu v ruce − váha předaného nákladu − díly nosnosti
+    předané vsím, které ještě nevyúčtovaly (návrh Clauda: díl spící vsi zůstává zabraný jako mince);
+    `stop` dá každé vsi s tržním dnem díl `freeLoadKg ÷ zastávky před karavanou` (jako mince – 3 400 kg
+    a 10 zastávek: 340 kg každé vsi první mapy). **Dělení nákladu:** na mapě s tržním dnem karavana
+    předá celý náklad k prodeji vsím mapy (`splitCargo` – rovným dílem, kusové zboží po celých kusech,
+    zbytek první vsi; otroci a zlato zůstanou karavaně – `isSellableCargo`, kupec je ve vsi nikdy
+    nenabídne) s nákupními cenami (`handOutCargo`) – zápis `trade: { coins, cargo, costs, capacityKg }`,
+    `CaravanHanded.cargo` a `capacityKg`; co ves neprodá, vrátí vyúčtováním. **Panel:**
+    `CaravanOnCell.cargo` (náklad v ruce karavany, kladné položky; měšec ne) → `TravellerOnCell.cargo`
+    → ikony zboží v panelu karavany (web-ui.md – Panel karavany). Testy `caravan-trade.test.ts`
+    (nosnost, dělení nákladu, naložené a nákupní ceny), `step-caravans.test.ts` (náklad a díl
+    nosnosti zastávky, součet dílů nosnosti), `caravans-on-cell.test.ts`, adaptér
+    `caravan-repository.db.test.ts` (`loaded` ze souhrnu).
   - **Návrhy Clauda:** karavana čeká u brodu na kraji mapy (mýto a zastávka až po opadnutí vody);
     po otočení vjede zpět na mapu, kterou před chvílí projela, bez kontrol (mýto, brod, zastávka);
     nejvýš 8 otočení za den (pojistka proti přelévání tam a zpět – pak zaplatí či počká); první krok

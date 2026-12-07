@@ -5,8 +5,8 @@ import { found, newPlayer, query, villageSpots } from './village-helpers';
 
 // Klik na karavanu otevře její panel (markets.md – Dálkové karavany, Panel karavany; Martin
 // 6. 12. 2026: „Nejde mi kliknot na karavanu“). Karavanu kupců na mapě vsi podstrčí odpověď
-// `/api/travellers` – svět karavan v e2e neběží; panel ukáže kupce, lidi, vozy, zvířata a ves
-// se zastávkou.
+// `/api/travellers` – svět karavan v e2e neběží; panel ukáže kupce, lidi, vozy, zvířata, náklad
+// a ves se zastávkou.
 
 test('klik na karavanu kupců – panel karavany', async ({ browser }) => {
   test.setTimeout(300_000);
@@ -36,6 +36,7 @@ test('klik na karavanu kupců – panel karavany', async ({ browser }) => {
             waiting: false,
             toVillageId: 'v-lhota',
             toName: 'Lhota',
+            cargo: { honey: 120, furs: 3 },
           },
         ],
       },
@@ -59,6 +60,10 @@ test('klik na karavanu kupců – panel karavany', async ({ browser }) => {
   await expect(panel).toBeVisible({ timeout: 10_000 });
   await expect(panel.getByTestId('caravan-to')).toContainText('Lhota');
   await expect(panel.getByTestId('caravan-carts')).not.toHaveText('0');
+  // co vezou – ikony zboží s čísly (náklad karavany, plán kupecké ekonomiky – Úloha 3b)
+  const goods = panel.getByTestId('caravan-goods');
+  await expect(goods).toContainText('120');
+  await expect(goods.locator('img')).toHaveCount(2);
   // kupci nemají v panelu žádná tlačítka (cizí karavana je jen přehled)
   await expect(panel.getByRole('button')).toHaveCount(0);
   await ctx.close();

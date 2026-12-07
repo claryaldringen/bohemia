@@ -1,5 +1,6 @@
 import { milliDayAt, realTimeOfMilliDay } from '../domain/calendar';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
+import type { TradeGoods } from '../domain/village/types';
 import type { TravelKind, TravelParty } from '../domain/world/travel-legs';
 import { caravansOnCell, type CaravansOnCellDeps } from './caravans-on-cell';
 import type { SettlementRepository } from './settlements';
@@ -42,6 +43,8 @@ export interface TravellerOnCell {
   homeName?: string;
   /** Jméno vsi `toVillageId` (panel karavany – `travellersOnPlayerVillage`). */
   toName?: string;
+  /** Karavana – co veze (`CaravanOnCell.cargo`; panel karavany). Chybí – nic. */
+  cargo?: TradeGoods;
 }
 
 export interface TravellersOnCellDeps extends CaravansOnCellDeps {

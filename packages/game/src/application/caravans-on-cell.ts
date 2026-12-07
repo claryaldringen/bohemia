@@ -1,5 +1,6 @@
 import { milliDayAt, realTimeOfMilliDay, type WorldClock } from '../domain/calendar';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
+import type { TradeGoods } from '../domain/village/types';
 import {
   CARAVAN_MAP_MILLI_DAYS,
   CARAVAN_STOP_MILLI_DAYS,
@@ -43,6 +44,22 @@ export interface CaravanOnCell {
    * žádná, jede ven ze světa.
    */
   toVillageId?: string;
+  /**
+   * Co veze (panel karavany – markets.md, Dálkové karavany – Panel karavany; plán kupecké ekonomiky
+   * 2026-12-06, Úloha 3b): náklad v ruce karavany (`MerchantCaravan.cargo`) – co právě drží kupci
+   * ve vsích, se vrátí vyúčtováním; měšec ne (panel podle schváleného návrhu – návrh Clauda).
+   * Chybí – nic neveze.
+   */
+  cargo?: TradeGoods;
+}
+
+/** Náklad karavany pro panel – jen kladné položky; prázdný – null. */
+function cargoOf(c: MerchantCaravan): TradeGoods | null {
+  const out: TradeGoods = {};
+  for (const [good, amount] of Object.entries(c.cargo ?? {}) as [keyof TradeGoods, number][]) {
+    if (amount > 0) out[good] = amount;
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 export interface CaravansOnCellDeps {
@@ -259,6 +276,7 @@ export async function caravansOnCell(
     const place = caravanPlaceAt(c, t, deps.worldSeed, milliDays, stay);
     if (place === null || !sameCell(place.cell, cell)) continue;
     const exitMs = realTimeOfMilliDay(place.exit, deps.world);
+    const cargo = cargoOf(c);
     out.push({
       key: c.key,
       prev: place.prev,
@@ -272,6 +290,7 @@ export async function caravansOnCell(
       ...(place.ahead && stopVillage.has(cellKey(place.ahead))
         ? { toVillageId: stopVillage.get(cellKey(place.ahead))! }
         : {}),
+      ...(cargo ? { cargo } : {}),
     });
   }
   return out;

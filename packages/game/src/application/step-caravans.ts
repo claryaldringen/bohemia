@@ -40,7 +40,15 @@ import {
   type CellSnapshot,
   villageCrossingMilliDays,
 } from '../domain/world';
-import { settleHanded, stopShare, tollShares, withPurse } from './caravan-trade';
+import {
+  freeLoadKg,
+  handOutCargo,
+  settleHanded,
+  splitCargo,
+  stopShare,
+  tollShares,
+  withPurse,
+} from './caravan-trade';
 import type {
   CaravanMapRow,
   CaravanMapVillage,
@@ -604,7 +612,9 @@ class CaravanRun {
    * ve vsi s morem se karavana nakazí (`PLAGUE.carryDays` dní od dneška) a kupci si ves zapamatují.
    * Každá ves s tržním dnem dostane díl měšce (`trade` – plán kupecké ekonomiky, Rozhodnutí plánu 5):
    * `stopShare` z mincí v ruce na zastávky před karavanou včetně této (vsi mapy s tržním dnem
-   * a `stopsAfter`); díl si karavana zapíše do `handed`, dokud ho ves nevyúčtuje.
+   * a `stopsAfter`), díl nosnosti – volná nosnost (`freeLoadKg`) ÷ tytéž zastávky – a náklad
+   * k prodeji rozdělený mezi vsi mapy (`splitCargo`) s nákupními cenami (Úloha 3b, Rozhodnutí plánu
+   * 9 a 10); díl si karavana zapíše do `handed`, dokud ho ves nevyúčtuje.
    * true – udělala tržní den aspoň v jedné vsi (zdrží se den – `CARAVAN_STOP_MILLI_DAYS`).
    */
   private stop(c: MerchantCaravan, cell: GridCell, day: number): boolean {
@@ -630,18 +640,32 @@ class CaravanRun {
       traded.push(villageId);
     }
     let ahead = traded.length + this.stopsAfter(c);
-    for (const villageId of traded) {
+    const parts = splitCargo(c.cargo ?? {}, traded.length);
+    traded.forEach((villageId, i) => {
+      const capacityKg = freeLoadKg(c) / Math.max(1, ahead);
       const coins = stopShare(c.purse ?? 0, ahead--);
       c.purse = (c.purse ?? 0) - coins;
-      (c.handed ??= []).push({ villageId, day, coins });
+      const load = handOutCargo(c, parts[i] ?? {});
+      (c.handed ??= []).push({
+        villageId,
+        day,
+        coins,
+        ...(load ? { cargo: load.cargo } : {}),
+        capacityKg,
+      });
       this.post(villageId, day, cell, {
         kind: 'merchants-arrive',
         key: c.key,
         foodDays,
         ...(carries ? { plague: true as const } : {}),
-        trade: { coins },
+        trade: {
+          coins,
+          ...(load ? { cargo: load.cargo } : {}),
+          ...(load && Object.keys(load.costs).length > 0 ? { costs: load.costs } : {}),
+          capacityKg,
+        },
       });
-    }
+    });
     if (caught) c.plagueUntil = Math.max(c.plagueUntil ?? 0, day + PLAGUE.carryDays);
     if (this.tell && traded.length > 0) this.narrate(c, traded, day);
     return traded.length > 0;

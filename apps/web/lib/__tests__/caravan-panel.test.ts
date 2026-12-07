@@ -41,7 +41,7 @@ const expedition: SceneExpedition = {
 };
 
 describe('caravanPanel', () => {
-  it('kupci – lidé, vozy a voli z pravidel, ves se zastávkou, náklad zatím ne', () => {
+  it('kupci – lidé, vozy a voli z pravidel, ves se zastávkou, bez nákladu nic nevezou', () => {
     expect(caravanPanel('caravan:600:1', [merchants], 'v1', [])).toEqual({
       who: 'merchants',
       home: null,
@@ -53,6 +53,14 @@ describe('caravanPanel', () => {
     });
     const out = { ...merchants, toVillageId: undefined, toName: undefined };
     expect(caravanPanel('caravan:600:1', [out], 'v1', [])?.to).toEqual({ kind: 'out' });
+  });
+
+  it('kupci s nákladem – ikony zboží s čísly (plán kupecké ekonomiky – Úloha 3b)', () => {
+    const loaded = { ...merchants, cargo: { honey: 120, wax: 0, furs: 3 } };
+    expect(caravanPanel('caravan:600:1', [loaded], 'v1', [])?.goods).toEqual([
+      { good: 'honey', amount: 120 },
+      { good: 'furs', amount: 3 },
+    ]);
   });
 
   it('lidé jiné vsi – domovská ves, posádka nohy, domů', () => {

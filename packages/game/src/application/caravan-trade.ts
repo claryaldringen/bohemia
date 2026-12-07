@@ -1,24 +1,125 @@
 import {
+  CARAVANS,
   COIN_GOOD,
+  MERCHANTS,
   TRADE_GOODS,
+  TRADE_GOOD_VALUES,
   caravanPurse,
+  isPieceGood,
+  isSellableCargo,
   type CaravanLedgerEntry,
+  type TradeGood,
   type TradeGoods,
 } from '../domain/village';
 import type { CaravanHanded, MerchantCaravan } from './caravans';
 
-// Měšec karavany ve světě (plán kupecké ekonomiky 2026-12-06 – Rozhodnutí plánu 4, 5, 7, 12 a 13;
-// markets.md – Kupecká karavana, body 3 a 4 – Martin 6. 12. 2026: „Ano takhle to zní dobře“,
-// „Ano, rozděl měšec na zastávky“): plný měšec při vjezdu, díl zastávky, vyúčtování dílů ze souhrnu
-// vsi a mýto z měšce. Čisté pomocníky kroku světa karavan (`stepCaravans`) – mutují jen karavanu.
+// Měšec a náklad karavany ve světě (plán kupecké ekonomiky 2026-12-06 – Rozhodnutí plánu 4, 5, 7,
+// 9, 10, 12 a 13; markets.md – Kupecká karavana, body 2–5 – Martin 6. 12. 2026: „Ano takhle to zní
+// dobře“, „Ano, rozděl měšec na zastávky“): plný měšec při vjezdu, díl zastávky, náklad a díl
+// nosnosti, vyúčtování dílů ze souhrnu vsi s nákupními cenami a mýto z měšce. Čisté pomocníky
+// kroku světa karavan (`stepCaravans`) – mutují jen karavanu.
+
+/** Zboží seznamu kupců (`MERCHANTS.wants`) – jen to karavana veze jako náklad (Rozhodnutí plánu 9). */
+const LIST: TradeGoods = MERCHANTS.wants;
+const isListGood = (good: TradeGood): boolean => (LIST[good] ?? 0) > 0;
 
 /**
  * Karavana, která vjela před měšcem (bez `purse`), dostane plný měšec `caravanPurse()` a prázdný
- * náklad (Rozhodnutí plánu 13). Idempotentní – karavaně s měšcem nic nezmění.
+ * náklad (Rozhodnutí plánu 13). Náklad z doby před Úlohou 3b nesl i jídlo na cestu z vyúčtování
+ * (obilí, seno…) – v nákladu zůstane jen zboží seznamu (návrh Clauda). Idempotentní.
  */
 export function withPurse(c: MerchantCaravan): void {
   c.purse ??= caravanPurse();
   c.cargo ??= {};
+  for (const good of Object.keys(c.cargo) as TradeGood[]) {
+    if (!isListGood(good)) delete c.cargo[good];
+  }
+}
+
+/**
+ * Nosnost karavany v kg (Rozhodnutí plánu 4 a 10): `CARAVANS.loadKg`. Úloha 4 přičte otroky karavany
+ * (`TRADE.porterKg` za každého) – pak dostane karavanu parametrem.
+ */
+export function caravanLoadKg(): number {
+  return CARAVANS.loadKg;
+}
+
+/** Váha zboží v kg (`TRADE_GOOD_VALUES[g].carryKg` – zlato, otroci a mince nic neváží). */
+function weightKg(goods: TradeGoods | undefined): number {
+  let kg = 0;
+  if (goods === undefined) return kg;
+  for (const [good, amount] of Object.entries(goods) as [TradeGood, number][]) {
+    kg += amount * TRADE_GOOD_VALUES[good].carryKg;
+  }
+  return kg;
+}
+
+/**
+ * Volná nosnost karavany v kg (Rozhodnutí plánu 10): nosnost bez nákladu v ruce, bez nákladu
+ * předaného vsím, které ještě nevyúčtovaly, a bez jejich dílů nosnosti – co kupci ve vsi naloží,
+ * přijde vyúčtováním (návrh Clauda: díl nosnosti spící vsi zůstává zabraný, jako mince). Nejméně 0.
+ */
+export function freeLoadKg(c: MerchantCaravan): number {
+  let used = weightKg(c.cargo);
+  for (const h of c.handed ?? []) used += weightKg(h.cargo) + (h.capacityKg ?? 0);
+  return Math.max(0, caravanLoadKg() - used);
+}
+
+/**
+ * Náklad k prodeji rozdělený mezi `villages` vsí jedné mapy (Rozhodnutí plánu 10): rovným dílem,
+ * kusové zboží (`isPieceGood`) po celých kusech, zbytek první vsi. Předá se jen zboží, které kupec
+ * smí nabídnout (`isSellableCargo`) – otroci a zlato zůstanou karavaně (návrh Clauda: kupec je ve
+ * vsi nikdy nenabídne). Vstup nemění.
+ */
+export function splitCargo(cargo: TradeGoods, villages: number): TradeGoods[] {
+  const n = Math.max(1, villages);
+  const parts: TradeGoods[] = Array.from({ length: n }, () => ({}));
+  for (const good of TRADE_GOODS) {
+    const amount = cargo[good] ?? 0;
+    if (!(amount > 0) || !isSellableCargo(good)) continue;
+    const each = isPieceGood(good) ? Math.floor(amount / n) : amount / n;
+    const first = amount - each * (n - 1);
+    parts.forEach((part, i) => {
+      const share = i === 0 ? first : each;
+      if (share > 0) part[good] = share;
+    });
+  }
+  return parts;
+}
+
+/** Ubere zboží `goods` z `from` (mutuje; nula zmizí). */
+function takeGoods(from: TradeGoods, goods: TradeGoods): void {
+  for (const good of TRADE_GOODS) {
+    const amount = goods[good] ?? 0;
+    if (!(amount > 0)) continue;
+    const left = (from[good] ?? 0) - amount;
+    if (left > 0) from[good] = left;
+    else delete from[good];
+  }
+}
+
+/** Nákupní ceny zboží `goods` z `costs` (jen známé). */
+function costsOf(costs: TradeGoods | undefined, goods: TradeGoods): TradeGoods {
+  const out: TradeGoods = {};
+  for (const good of TRADE_GOODS) {
+    const cost = costs?.[good];
+    if ((goods[good] ?? 0) > 0 && cost !== undefined) out[good] = cost;
+  }
+  return out;
+}
+
+/**
+ * Náklad karavany do ruky vsi (mutuje karavanu): ubere `part` z nákladu (`cargo`) a vrátí ho
+ * s nákupními cenami pro zápis `merchants-arrive` (`CaravanHandout.cargo`, `costs`). Prázdný díl –
+ * bez nákladu.
+ */
+export function handOutCargo(
+  c: MerchantCaravan,
+  part: TradeGoods,
+): { cargo: TradeGoods; costs: TradeGoods } | null {
+  if (Object.keys(part).length === 0) return null;
+  takeGoods((c.cargo ??= {}), part);
+  return { cargo: part, costs: costsOf(c.costs, part) };
 }
 
 /**
@@ -39,10 +140,46 @@ function addGoods(into: TradeGoods, goods: TradeGoods): void {
 }
 
 /**
+ * Naložené do nákladu ze zápisu: `loaded`; zápis z doby před Úlohou 3b (bez `loaded`) – zboží
+ * seznamu z koupeného (jídlo na cestu – obilí, seno, maso… – kupci snědí).
+ */
+function loadedOf(entry: CaravanLedgerEntry): TradeGoods {
+  if (entry.loaded) return entry.loaded;
+  const out: TradeGoods = {};
+  for (const good of TRADE_GOODS) {
+    const amount = entry.bought[good] ?? 0;
+    if (amount > 0 && isListGood(good)) out[good] = amount;
+  }
+  return out;
+}
+
+/**
+ * Naložené zboží do nákladu s nákupní cenou (mutuje karavanu; Úloha 3b): cena = průměr dosavadní
+ * ceny nákladu (v ruce i u vsí, které nevyúčtovaly) a zaplaceného za naložené – zaplacené po zboží
+ * (`paid`) připadne na naložené poměrem naložené ÷ koupené (zbytek je jídlo na cestu).
+ */
+function addLoaded(c: MerchantCaravan, entry: CaravanLedgerEntry): void {
+  const cargo = (c.cargo ??= {});
+  const loaded = loadedOf(entry);
+  for (const good of TRADE_GOODS) {
+    const amount = loaded[good] ?? 0;
+    if (good === COIN_GOOD || !(amount > 0)) continue;
+    const bought = entry.bought[good] ?? 0;
+    const paid = (entry.paid[good] ?? 0) * (bought > 0 ? Math.min(1, amount / bought) : 0);
+    let held = cargo[good] ?? 0;
+    for (const h of c.handed ?? []) held += h.cargo?.[good] ?? 0;
+    const costs = (c.costs ??= {});
+    costs[good] = ((costs[good] ?? 0) * held + paid) / (held + amount);
+    cargo[good] = (cargo[good] ?? 0) + amount;
+  }
+}
+
+/**
  * Vyúčtování dílů (Rozhodnutí plánu 12; Review Focus 1): nevyúčtované díly každé vsi pokryje
  * nejstarší zápis vyúčtování téhož klíče (`ledgerOf` – souhrn vsi z okamžiku kroku) s dnem odjezdu
- * ≥ dni předání – všechny díly vsi předané do toho dne; mince jdou do měšce, koupené zboží
- * (`bought`) a vrácený náklad (`cargo`) do nákladu. Zápis s dnem nejvýš posledního použitého
+ * ≥ dni předání – všechny díly vsi předané do toho dne; mince jdou do měšce, vrácený náklad
+ * (`cargo` – nákupní cena beze změny) a naložené (`loaded`, ne jídlo na cestu – návrh Clauda,
+ * Úloha 3b) do nákladu s průměrnou nákupní cenou (`addLoaded`). Zápis s dnem nejvýš posledního použitého
  * (`MerchantCaravan.settled`) už nic nepokryje – díl předaný týž den, který ves zpracuje pozdě, čeká
  * na další zápis (návrh Clauda). Ves bez zápisu (spí) – díl čeká a karavana s ním nepočítá.
  */
@@ -62,10 +199,9 @@ export function settleHanded(
       const covered = pending.filter((h) => h.villageId === villageId && h.day <= entry.day);
       if (covered.length === 0) continue;
       c.purse = (c.purse ?? 0) + entry.coins;
-      const cargo = (c.cargo ??= {});
-      addGoods(cargo, entry.bought);
-      addGoods(cargo, entry.cargo);
       c.handed = pending.filter((h) => !covered.includes(h));
+      addGoods((c.cargo ??= {}), entry.cargo);
+      addLoaded(c, entry);
       (c.settled ??= {})[villageId] = entry.day;
     }
   }

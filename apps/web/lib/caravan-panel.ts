@@ -26,8 +26,9 @@ export interface CaravanPanel {
   /** Zvířata – voli spřežení kupců, dobytek a vedení koně cesty. */
   animals: number;
   /**
-   * Co vezou (ikony zboží s čísly) – zatím jen výprava vsi scény; kupci náklad v uloženém stavu
-   * nemají (přibude s úlohami 2b/3b plánu 2026-12-06-merchant-economy), nohy registru taky ne.
+   * Co vezou (ikony zboží s čísly): výprava vsi scény, kupci náklad karavany v ruce
+   * (`TravellerOnCell.cargo` – plán 2026-12-06-merchant-economy, Úloha 3b; měšec ne – panel podle
+   * schváleného návrhu, návrh Clauda); nohy registru náklad nenesou.
    */
   goods: { good: TradeGood; amount: number }[];
   /** Kam jdou; null – neví se (cizí cesta tam – registr cíl nenese). */
@@ -91,7 +92,7 @@ export function caravanPanel(
       people: CARAVANS.people,
       carts: MERCHANT_CARTS,
       animals: CARAVANS.animals,
-      goods: [],
+      goods: goodsOf(t.cargo),
       to:
         t.toVillageId === undefined
           ? { kind: 'out' }

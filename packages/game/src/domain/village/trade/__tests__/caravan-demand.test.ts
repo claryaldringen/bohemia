@@ -149,7 +149,7 @@ describe('poptávka kupce karavany (caravanDemand)', () => {
   });
 });
 
-describe('nosnost kupce karavany (capacityKg, loadedKg)', () => {
+describe('nosnost kupce karavany (capacityKg, loaded)', () => {
   // plán kupecké ekonomiky 2026-12-06 – Úloha 3a, Rozhodnutí plánu 10; markets.md – Kupecká
   // karavana, bod 1 (Martin 6. 12. 2026: „snaží se tedy naložit to nejdražší vůči objemu či
   // hmotnosti“): díl nosnosti zastávky krátí zboží, které něco váží, v pořadí cena dne ÷ `carryKg`
@@ -186,15 +186,15 @@ describe('nosnost kupce karavany (capacityKg, loadedKg)', () => {
     expect(caravanDemand(fed, undefined, 1, { wax: 5, honey: 50 }).honey).toBeCloseTo(48 + 5, 9);
   });
 
-  it('naložené za pobytu (loadedKg) nosnost ubírá', () => {
+  it('naložené za pobytu (loaded) nosnost ubírá – zlato ne', () => {
     const d = caravanDemand(
-      visitor({ caravanCoins: 1_000, capacityKg: 10, loadedKg: 4 }),
+      visitor({ caravanCoins: 1_000, capacityKg: 10, loaded: { honey: 3, furs: 1, gold: 500 } }),
       undefined,
       1,
     );
     expect(d.wax).toBeCloseTo(6, 9);
     const full = caravanDemand(
-      visitor({ caravanCoins: 1_000, capacityKg: 10, loadedKg: 12 }),
+      visitor({ caravanCoins: 1_000, capacityKg: 10, loaded: { wine: 12 } }),
       undefined,
       1,
     );
@@ -217,20 +217,23 @@ describe('nosnost kupce karavany (capacityKg, loadedKg)', () => {
     expect(d).not.toHaveProperty('wax');
   });
 
-  it('naloží jen zboží ze seznamu nad jídlo na cestu, co něco váží (loadBought)', () => {
+  it('naloží jen zboží ze seznamu nad jídlo na cestu (loadBought) – i zlato, které nic neváží', () => {
     const v = visitor({ caravanCoins: 100, capacityKg: 50, food: { wine: 20, grain: 100 } });
     // 30 l vína: napřed 20 l na cestu, naloží 10
     loadBought(v, 'wine', 30);
-    expect(v.loadedKg).toBeCloseTo(10, 9);
-    // obilí na cestu, zlato nic neváží
+    expect(v.loaded).toEqual({ wine: 10 });
+    // obilí na cestu se nenaloží; zlato ano (nosnost neubere)
     loadBought(v, 'grain', 100);
     loadBought(v, 'gold', 100);
-    expect(v.loadedKg).toBeCloseTo(10, 9);
+    expect(v.loaded).toEqual({ wine: 10, gold: 100 });
     loadBought(v, 'wax', 2);
-    expect(v.loadedKg).toBeCloseTo(12, 9);
-    // kupec bez dílu nosnosti nic nepočítá
+    expect(v.loaded).toEqual({ wine: 10, gold: 100, wax: 2 });
+    // kupec s dílem bez dílu nosnosti naloží taky (vyúčtování), kupec s měšcem bez dna nic
     const free = visitor({ caravanCoins: 100 });
     loadBought(free, 'wax', 2);
-    expect(free).not.toHaveProperty('loadedKg');
+    expect(free.loaded).toEqual({ wax: 2 });
+    const endless = visitor({});
+    loadBought(endless, 'wax', 2);
+    expect(endless).not.toHaveProperty('loaded');
   });
 });

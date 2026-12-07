@@ -28,6 +28,7 @@ import {
   middleStops,
   tollTurnCase,
 } from '../../domain/world/caravans/__tests__/fixtures';
+import { freeLoadKg } from '../caravan-trade';
 import type { CellLandscapeLookup } from '../caravans';
 import { emptyCellTerrain } from '../cell-landscape';
 import {
@@ -932,9 +933,10 @@ describe('stepCaravans – měšec karavany (plán kupecké ekonomiky – Úloha
     expect(c.purse).toBe(caravanPurse() - 2 * 336);
     expect(c.purse).toBe(2_688);
     const v = `v:${key(route[0]!)}`;
+    // díl nosnosti – volná nosnost ÷ zastávky před karavanou (3 400 ÷ 10, pak 3 060 ÷ 9)
     expect(c.handed).toEqual([
-      { villageId: v, day: d.day, coins: 336 },
-      { villageId: `${v}:b`, day: d.day, coins: 336 },
+      { villageId: v, day: d.day, coins: 336, capacityKg: 340 },
+      { villageId: `${v}:b`, day: d.day, coins: 336, capacityKg: 340 },
     ]);
   });
 
@@ -969,6 +971,8 @@ describe('stepCaravans – měšec karavany (plán kupecké ekonomiky – Úloha
     const c = asleep.caravans.caravans.get(d.key)!;
     expect(c.purse).toBe(0);
     expect(c.handed?.map((h) => h.coins)).toEqual([half, half]);
+    // díl nosnosti spící vsi zůstává zabraný – poslední zastávka dostane zbytek
+    expect(c.handed?.map((h) => h.capacityKg)).toEqual([1_700, 1_700]);
   });
 
   it('vyúčtování vrátí mince a zboží jednou – další díl z většího měšce', async () => {
@@ -977,15 +981,67 @@ describe('stepCaravans – měšec karavany (plán kupecké ekonomiky – Úloha
     expect(sharesOf(w.inbox, d.key)).toEqual([half, half + 1_000]);
     const c = w.caravans.caravans.get(d.key)!;
     expect(c.purse).toBe(0);
-    expect(c.cargo).toEqual({ honey: 20 });
-    expect(c.handed).toEqual([
-      { villageId: `v:${key(route[2]!)}`, day: expect.any(Number) as number, coins: half + 1_000 },
-    ]);
+    // med z vyúčtování (20 kg za 3 mince) jde na prodej do další vsi s nákupní cenou
+    expect(c.cargo).toEqual({});
+    expect(c.costs).toEqual({ honey: 3 / 20 });
+    const handed = {
+      villageId: `v:${key(route[2]!)}`,
+      day: expect.any(Number) as number,
+      coins: half + 1_000,
+      cargo: { honey: 20 },
+      capacityKg: CARAVANS.loadKg - 20,
+    };
+    expect(c.handed).toEqual([handed]);
+    const posts = eventsOf(w.inbox, d.key, 'merchants-arrive');
+    expect(posts.at(-1)?.body).toMatchObject({
+      trade: {
+        coins: half + 1_000,
+        cargo: { honey: 20 },
+        costs: { honey: 3 / 20 },
+        capacityKg: CARAVANS.loadKg - 20,
+      },
+    });
     // další krok s týmž souhrnem nic nevrátí podruhé
     await stepCaravans(w.deps, d.day + 61);
     const again = w.caravans.caravans.get(d.key)!;
     expect(again.purse).toBe(0);
-    expect(again.cargo).toEqual({ honey: 20 });
+    expect(again.cargo).toEqual({});
+    expect(again.handed).toEqual([handed]);
+  });
+
+  it('náklad mezi dvě vsi mapy a díl nosnosti = volná nosnost ÷ zastávky (Úloha 3b)', async () => {
+    const w = world(seed);
+    w.caravans.rows = quietRows(route);
+    w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
+    await stepCaravans(w.deps, d.day);
+    // karavana je na první mapě (bez vsi) a veze 400 kg medu a 5 kožešin
+    const c0 = w.caravans.caravans.get(d.key)!;
+    c0.cargo = { honey: 400, furs: 5, slaves: 2 };
+    c0.costs = { honey: 0.2, furs: 1 };
+    const after = route.slice(2, 10);
+    w.caravans.rows = [
+      caravanRow(route[0]!, { village: false }),
+      pairRow(route[1]!),
+      ...after.map((c) => caravanRow(c)),
+    ];
+    await stepCaravans(w.deps, dayAt(d.day, 1, QUIET_MAP) + 2);
+    const stops = 2 + after.length;
+    const posts = eventsOf(w.inbox, d.key, 'merchants-arrive');
+    expect(posts).toHaveLength(2);
+    const trades = posts.map((e) => (e.body.kind === 'merchants-arrive' ? e.body.trade : null));
+    expect(trades[0]).toMatchObject({
+      cargo: { honey: 200, furs: 3 },
+      costs: { honey: 0.2, furs: 1 },
+    });
+    expect(trades[1]).toMatchObject({ cargo: { honey: 200, furs: 2 } });
+    // volná nosnost (3 400 − 400 kg medu − 5 kožešin) ÷ zastávky; předaný náklad nosnost drží dál
+    const free = CARAVANS.loadKg - 405;
+    expect(trades[0]!.capacityKg).toBeCloseTo(free / stops, 9);
+    expect(trades[1]!.capacityKg).toBeCloseTo(free / stops, 9);
+    const c = w.caravans.caravans.get(d.key)!;
+    // otroci se nepředávají – zůstanou karavaně
+    expect(c.cargo).toEqual({ slaves: 2 });
+    expect(freeLoadKg(c)).toBeCloseTo(free - (2 * free) / stops, 9);
   });
 
   it('prázdný měšec – kupci přijedou s dílem 0, nic nedělí nulou', async () => {
@@ -1060,6 +1116,10 @@ describe('stepCaravans – měšec karavany (plán kupecké ekonomiky – Úloha
       const posted = sharesOf(a.inbox, c.key).reduce<number>((n, coins) => n + (coins ?? 0), 0);
       expect(posted, c.key).toBe(handed);
       expect(c.purse! + handed + paid, c.key).toBe(caravanPurse());
+      // díly nosnosti a náklad dohromady nikdy víc než nosnost karavany
+      expect(freeLoadKg(c), c.key).toBeGreaterThanOrEqual(-1e-9);
+      const capacity = (c.handed ?? []).reduce((n, h) => n + (h.capacityKg ?? 0), 0);
+      expect(capacity, c.key).toBeLessThanOrEqual(CARAVANS.loadKg + 1e-9);
       handedTotal += handed;
     }
     expect(handedTotal).toBeGreaterThan(0);

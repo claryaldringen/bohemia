@@ -472,7 +472,7 @@ export {
 } from './trade/market-turn';
 // cizí kupci na stezkách (markets.md – Rozhodnutí plánu 4, bod 5) – plán příjezdů na zastávky vsi
 export { merchantVisits, nextMerchantVisit, type MerchantVisit } from './trade/merchant-plan';
-export { caravanFoodNeedKg, nextScheduledMerchants } from './trade/merchants';
+export { caravanFoodNeedKg, isSellableCargo, nextScheduledMerchants } from './trade/merchants';
 // měšec dálkové karavany (plán kupecké ekonomiky 2026-12-06 – Rozhodnutí plánu 4)
 export { caravanPurse } from './trade/caravan-purse';
 // objednávka zbroje u kupců ve vlastní vsi (markets.md – Rozhodnutí plánu 4, bod 15) – zadá ji hráč,

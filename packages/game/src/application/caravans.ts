@@ -46,9 +46,16 @@ export interface MerchantCaravan {
    * ji doplní (`withPurse`).
    */
   purse?: number;
-  /** Náklad karavany – zboží koupené kupci ve vsích (z vyúčtování). Chybí = prázdný. */
+  /**
+   * Náklad karavany v ruce – zboží seznamu, které kupci ve vsích naložili, a vrácený náklad
+   * (z vyúčtování); na mapě s tržním dnem ho karavana předá vsím k prodeji (`splitCargo`). Chybí =
+   * prázdný.
+   */
   cargo?: TradeGoods;
-  /** Nákupní ceny nákladu v mincích za kg či kus (Úloha 3b). Chybí = žádné. */
+  /**
+   * Nákupní ceny nákladu v mincích za kg či kus (Úloha 3b – průměr dosavadní ceny a zaplaceného
+   * za naložené, `settleHanded`); kupec ve vsi nabídne jen dráž. Chybí = žádné (cena 0).
+   */
   costs?: TradeGoods;
   /** Díly předané vsím, které ještě nevyúčtovaly (ves je drží, karavana s nimi nepočítá). */
   handed?: CaravanHanded[];
@@ -61,13 +68,16 @@ export interface MerchantCaravan {
 
 /**
  * Díl zastávky předaný vsi zápisem `merchants-arrive` (`CaravanHandout` – plán kupecké ekonomiky
- * 2026-12-06, Rozhodnutí plánu 5): ves, den zápisu, mince a náklad (Úloha 3b).
+ * 2026-12-06, Rozhodnutí plánu 5 a 10): ves, den zápisu, mince, náklad a díl nosnosti (Úloha 3b) –
+ * náklad i díl nosnosti nosnost karavany drží, dokud ves nevyúčtuje (`freeLoadKg`).
  */
 export interface CaravanHanded {
   villageId: string;
   day: number;
   coins: number;
   cargo?: TradeGoods;
+  /** Díl nosnosti v kg; chybí – díl z doby před nosností. */
+  capacityKg?: number;
 }
 
 /** Ves sídla pro karavany – živá či spící a fakta stezky ze souhrnu. */

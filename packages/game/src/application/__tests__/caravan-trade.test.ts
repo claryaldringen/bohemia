@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { caravanPurse, type CaravanLedgerEntry } from '../../domain/village';
-import { settleHanded, stopShare, tollShares, withPurse } from '../caravan-trade';
+import { CARAVANS, caravanPurse, type CaravanLedgerEntry } from '../../domain/village';
+import {
+  caravanLoadKg,
+  freeLoadKg,
+  settleHanded,
+  splitCargo,
+  stopShare,
+  tollShares,
+  withPurse,
+} from '../caravan-trade';
 import type { MerchantCaravan } from '../caravans';
 
 // Měšec karavany ve světě (plán kupecké ekonomiky 2026-12-06 – Úloha 2b, Rozhodnutí plánu 4, 5, 7,
@@ -38,6 +46,12 @@ describe('withPurse – karavana z doby před měšcem', () => {
     withPurse(c);
     expect(c.purse).toBe(12);
     expect(c.cargo).toEqual({ honey: 3 });
+  });
+
+  it('náklad z doby před nákladem (Úloha 3b) – jídlo na cestu z nákladu zmizí, zboží seznamu zůstane', () => {
+    const c = caravan({ purse: 12, cargo: { grain: 300, hay: 40, honey: 20, gold: 2.4 } });
+    withPurse(c);
+    expect(c.cargo).toEqual({ honey: 20, gold: 2.4 });
   });
 });
 
@@ -136,11 +150,97 @@ describe('settleHanded – vyúčtování dílů', () => {
     expect(c.handed).toBeUndefined();
   });
 
+  it('jídlo na cestu do nákladu nejde – jen naložené (`loaded`)', () => {
+    const c = caravan({ purse: 0, cargo: {}, handed: [{ villageId: 'a', day: 600, coins: 50 }] });
+    settleHanded(c, () => [
+      entry(600, {
+        coins: 20,
+        bought: { grain: 300, hay: 40, honey: 12, wine: 9, wax: 5 },
+        paid: { grain: 3, hay: 1, honey: 6, wine: 2, wax: 10 },
+        loaded: { honey: 10, wax: 5 },
+      }),
+    ]);
+    expect(c.cargo).toEqual({ honey: 10, wax: 5 });
+    // med: zaplaceno 6 mincí za 12 kg (i 2 kg na cestu) – nákupní cena 0,5 mince/kg
+    expect(c.costs).toEqual({ honey: 0.5, wax: 2 });
+  });
+
+  it('zápis bez `loaded` (z doby před Úlohou 3b) – do nákladu jen zboží seznamu', () => {
+    const c = caravan({ purse: 0, cargo: {}, handed: [{ villageId: 'a', day: 600, coins: 50 }] });
+    settleHanded(c, () => [entry(600, { bought: { grain: 300, hay: 40, honey: 12 } })]);
+    expect(c.cargo).toEqual({ honey: 12 });
+  });
+
+  it('nákupní cena se průměruje s nákladem', () => {
+    // v nákladu 20 kg medu po 0,1, vyúčtování koupilo 10 kg za 2 mince
+    const c = caravan({
+      purse: 0,
+      cargo: { honey: 20 },
+      costs: { honey: 0.1 },
+      handed: [{ villageId: 'a', day: 600, coins: 10 }],
+    });
+    settleHanded(c, () => [entry(600, { bought: { honey: 10 }, paid: { honey: 2 } })]);
+    expect(c.cargo!.honey).toBe(30);
+    expect(c.costs!.honey).toBeCloseTo((20 * 0.1 + 2) / 30, 12);
+  });
+
+  it('vrácený náklad ceny nemění; nevyúčtovaný náklad jiné vsi se do průměru počítá', () => {
+    const c = caravan({
+      purse: 0,
+      cargo: {},
+      costs: { honey: 0.1 },
+      handed: [
+        { villageId: 'a', day: 600, coins: 10, cargo: { honey: 10 } },
+        { villageId: 'b', day: 600, coins: 10, cargo: { honey: 10 } },
+      ],
+    });
+    // ves a vrátila 10 kg a koupila 10 kg za 3 mince; ves b spí a drží 10 kg po 0,1
+    settleHanded(c, (id) =>
+      id === 'a'
+        ? [entry(600, { bought: { honey: 10 }, paid: { honey: 3 }, cargo: { honey: 10 } })]
+        : undefined,
+    );
+    expect(c.cargo).toEqual({ honey: 20 });
+    expect(c.costs!.honey).toBeCloseTo((20 * 0.1 + 3) / 30, 12);
+  });
+
   it('mince z koupeného zboží se do nákladu nepočítají (mince jdou do měšce)', () => {
     const c = caravan({ purse: 0, cargo: {}, handed: [{ villageId: 'a', day: 600, coins: 10 }] });
     settleHanded(c, () => [entry(600, { coins: 4, bought: { coins: 3, gold: 2.4, slaves: 1 } })]);
     expect(c.purse).toBe(4);
     expect(c.cargo).toEqual({ gold: 2.4, slaves: 1 });
+  });
+});
+
+describe('nosnost a dělení nákladu (Úloha 3b)', () => {
+  it('nosnost karavany = CARAVANS.loadKg', () => {
+    expect(caravanLoadKg()).toBe(CARAVANS.loadKg);
+    expect(caravanLoadKg()).toBe(3_400);
+  });
+
+  it('volná nosnost – bez nákladu, předaného nákladu a dílů nosnosti, které vsi drží', () => {
+    expect(freeLoadKg(caravan())).toBe(3_400);
+    const c = caravan({
+      cargo: { honey: 400, gold: 500, slaves: 2 },
+      handed: [
+        { villageId: 'a', day: 600, coins: 10, cargo: { wine: 100 }, capacityKg: 300 },
+        { villageId: 'b', day: 600, coins: 10 },
+      ],
+    });
+    // zlato a otroci nic neváží
+    expect(freeLoadKg(c)).toBe(3_400 - 400 - 100 - 300);
+    const full = caravan({ cargo: { wine: 4_000 } });
+    expect(freeLoadKg(full)).toBe(0);
+  });
+
+  it('náklad mezi dvě vsi mapy – rovným dílem, kusy celé, zbytek první vsi, otroci a zlato zůstanou', () => {
+    expect(splitCargo({ wine: 301, furs: 5, slaves: 3, gold: 2.4 }, 2)).toEqual([
+      { wine: 150.5, furs: 3 },
+      { wine: 150.5, furs: 2 },
+    ]);
+    expect(splitCargo({ furs: 1 }, 3)).toEqual([{ furs: 1 }, {}, {}]);
+    expect(splitCargo({}, 2)).toEqual([{}, {}]);
+    expect(splitCargo({ honey: 7 }, 1)).toEqual([{ honey: 7 }]);
   });
 });
 

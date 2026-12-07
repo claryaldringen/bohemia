@@ -498,8 +498,8 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     expect(json(await chunked.caravans.active())).toEqual(json(await plain.caravans.active()));
     expect(await chunked.caravans.knownTolls()).toEqual(await plain.caravans.knownTolls());
     expect(chunked.caravans.worldRow).toEqual(plain.caravans.worldRow);
-    // vyúčtování vrací mince do měšců, cesty karavan ani mýto ale nemění (měšec je vždy nad mýtem
-    // T) – svět se vsemi = bez nich až na díly a měšce
+    // vyúčtování vrací mince do měšců a náklad s nákupními cenami (Úloha 3b), cesty karavan ani mýto
+    // ale nemění (měšec je vždy nad mýtem T) – svět se vsemi = bez nich až na díly, měšce a náklad
     const withoutPurse = (r: CaravanRun, list: MerchantCaravan[]): unknown => {
       const posts = json([...r.inbox.events].sort((a, b) => (a.ref < b.ref ? -1 : 1))) as {
         body: Record<string, unknown>;
@@ -507,7 +507,7 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
       for (const e of posts) delete e.body.trade;
       const caravans = json(list) as Record<string, unknown>[];
       for (const c of caravans)
-        for (const k of ['purse', 'cargo', 'handed', 'settled']) delete c[k];
+        for (const k of ['purse', 'cargo', 'costs', 'handed', 'settled']) delete c[k];
       return { posts, caravans };
     };
     expect(
@@ -570,6 +570,10 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     // (týž HEAD bez úlohy, 7. 12. 2026): obilí T (523) 1 879 → 1 880 kg, ostatní roky a S beze změny;
     // mince na konci T 522 → 523, světa 625 → 626; mýta (16 + 12 + 1 zaplacených, 0 + 6 + 1 otočení)
     // a příjezdy kupců (T 29, S 37) beze změny – měšec je u mýta T vždy nad mýtem.
+    // Náklad karavany (Úloha 3b – díl nosnosti, náklad mezi vsi mapy, nákupní ceny): čísla tohoto
+    // výpisu proti témuž HEAD bez úlohy (7. 12. 2026) beze změny – kupci v T a S naloží jen pár
+    // kožešin (nákupní cena ≈ 0,12 mince za kus) a mince vsí se nezmění (cestou je nikdo nekoupí);
+    // vsi prodávají hlavně obilí na cestu, které do nákladu nejde.
     console.log(
       'caravans-years',
       JSON.stringify({

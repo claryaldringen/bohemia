@@ -285,7 +285,7 @@ describe('CaravanRepository (Drizzle)', () => {
     expect(maps.get(healthy.settlementId)!.villages[0]!.plague).toBe(false);
   });
 
-  it('vyúčtování kupců karavan jen ze souhrnu uložené verze a jen platné zápisy (plán kupecké ekonomiky – Úloha 2b)', async () => {
+  it('vyúčtování kupců karavan jen ze souhrnu uložené verze a jen platné zápisy (plán kupecké ekonomiky – Úloha 2b, naložené 3b)', async () => {
     const facts = { milliDays: 1000, fordBridges: false };
     const entry = {
       key: 'caravan:600:3',
@@ -295,6 +295,8 @@ describe('CaravanRepository (Drizzle)', () => {
       paid: { honey: 36 },
       cargo: {},
     };
+    // naložené do nákladu (Úloha 3b) – neplatné naložené adaptér vynechá, zápis zůstane
+    const loadedEntry = { ...entry, loaded: { honey: 19.9, gold: 2.4 } };
     const withLedger = (caravanLedger: unknown): Record<string, unknown> => ({
       ...digest(facts),
       caravanLedger,
@@ -302,7 +304,19 @@ describe('CaravanRepository (Drizzle)', () => {
     const good = await settled(
       'm',
       { x: 10, y: 0 },
-      { villages: [{ digest: withLedger([entry, { key: 7, day: 1 }, { ...entry, day: '612' }]) }] },
+      {
+        villages: [
+          {
+            digest: withLedger([
+              entry,
+              { key: 7, day: 1 },
+              { ...entry, day: '612' },
+              { ...loadedEntry, day: 613 },
+              { ...entry, day: 614, loaded: 'med' },
+            ]),
+          },
+        ],
+      },
     );
     const stale = await settled(
       'n',
@@ -317,12 +331,17 @@ describe('CaravanRepository (Drizzle)', () => {
     const none = await settled('p', { x: 13, y: 0 }, { villages: [{ digest: digest(facts) }] });
     const maps = new Map((await repo.maps()).map((m) => [m.settlementId, m]));
     // neplatné zápisy (klíč, den) adaptér vynechá – herní logika ne, jen tvar
-    expect(maps.get(good.settlementId)!.villages[0]!.ledger).toEqual([entry]);
+    expect(maps.get(good.settlementId)!.villages[0]!.ledger).toEqual([
+      entry,
+      { ...loadedEntry, day: 613 },
+      { ...entry, day: 614 },
+    ]);
     expect(maps.get(stale.settlementId)!.villages[0]!.ledger).toBeUndefined();
     expect(maps.get(broken.settlementId)!.villages[0]!.ledger).toBeUndefined();
     expect(maps.get(none.settlementId)!.villages[0]!.ledger).toBeUndefined();
     const [on] = await repo.mapsOn([{ x: 10, y: 0 }]);
-    expect(on!.villages[0]!.ledger).toEqual([entry]);
+    expect(on!.villages[0]!.ledger).toHaveLength(3);
+    expect(on!.villages[0]!.ledger![0]).toEqual(entry);
   });
 
   it('paměť moru: uloží se s krokem, zapomenutá se smaže, souběh nic nezapíše, zanikne se vsí', async () => {

@@ -545,7 +545,7 @@ prošly samostatně).
   - `splitCargo(cargo: TradeGoods, villages: number): TradeGoods[]` – rovným dílem, `PIECE_GOODS` po celých kusech, zbytek první vsi; otroci se nepředávají.
   - `settleHanded` navíc `costs[g]` = (costs × v nákladu + `paid[g]`) ÷ (v nákladu + `bought[g]`).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 it('náklad mezi dvě vsi mapy', () => {
@@ -562,11 +562,53 @@ it('nákupní cena se průměruje s nákladem', () => {
 it('součet předaného nákladu ani mincí nepřesáhne, co karavana měla', ...);
 ```
 
-- [ ] **Step 2–4:** Run → FAIL, implement, `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game`.
-- [ ] **Step 5:** Náklad do panelu karavany (markets.md – Dálkové karavany, Panel karavany): náklad
+- [x] **Step 2–4:** Run → FAIL, implement, `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game`.
+- [x] **Step 5:** Náklad do panelu karavany (markets.md – Dálkové karavany, Panel karavany): náklad
       karavany v `TravellerOnCell` (`travellersOnCell`) a ikony zboží s čísly v `caravanPanel`
       (`apps/web/lib/caravan-panel.ts` – dnes kupci `goods: []`).
-- [ ] **Step 6–7:** Docs, commit `feat(game): karavana veze náklad mezi zastávkami a pamatuje si nákupní ceny`
+- [x] **Step 6–7:** Docs, commit `feat(game): karavana veze náklad mezi zastávkami a pamatuje si nákupní ceny`
+
+**Hotovo** (7. 12. 2026): `application/caravan-trade.ts` – `caravanLoadKg`, `freeLoadKg`, `splitCargo`,
+`handOutCargo`, `settleHanded` s nákupními cenami (`addLoaded`); `stop` (`step-caravans.ts`) dá každé
+vsi s tržním dnem díl nosnosti `freeLoadKg ÷ zastávky před karavanou` a náklad rozdělený mezi vsi mapy
+s nákupními cenami (`trade: { coins, cargo, costs, capacityKg }`, `CaravanHanded.cargo`, `capacityKg`);
+`CaravanOnCell.cargo` → `TravellerOnCell.cargo` → ikony zboží v panelu karavany (`caravanPanel`),
+e2e `caravan-panel.spec.ts` s nákladem. **Nález z 3a vyřešen** (návrh Clauda – jednodušší cesta):
+vyúčtování nese naložené zvlášť – `MarketVisitor.loadedKg` nahradilo `loaded` (zboží seznamu nad jídlo
+na cestu po zboží, i zlato a otroci; nosnost z něj počítá váhu), `CaravanLedgerEntry.loaded`, adaptér
+ho čte ze souhrnu; `settleHanded` dá do nákladu jen `loaded` a vrácený náklad – obilí, seno, maso
+a víno a med na příděl ne. **Odchylky:** `caravanLoadKg()` bez parametru (parametr karavany dostane
+s otroky úloha 4 – ESLint nepouštěl nepoužitý); `CaravanHanded.capacityKg` navíc; `isSellableCargo`
+z `merchants.ts` exportovaný; adaptér `caravan-repository.ts` (`loaded`) a jeho `test:db`.
+**Návrhy Clauda** (do markets.md v úloze 6): (a) do nákladu jen naložené (`loaded`), zápis bez něj
+(z doby před 3b) – zboží seznamu z `bought`; náklad z té doby `withPurse` jednou zúží na zboží
+seznamu (karavany dev světa vezly i obilí na cestu); `loaded` počítá každý kupec s dílem měšce, i bez
+dílu nosnosti; (b) díl nosnosti vsi, která ještě nevyúčtovala, zůstává zabraný jako mince (`freeLoadKg`
+odečte předaný náklad i předané díly nosnosti) – součet dílů a nákladu nikdy nepřesáhne nosnost;
+(c) `splitCargo` předá jen zboží, které kupec smí nabídnout (`isSellableCargo`) – otroci i zlato zůstanou
+karavaně (zlato má pevnou cenu, kupec by ho stejně držel a vrátil); (d) nákupní cena = průměr dosavadní
+ceny (náklad v ruce i u vsí, které nevyúčtovaly) a zaplaceného za naložené – zaplacené po zboží se dělí
+naložené ÷ koupené (zbytek je jídlo na cestu); vrácený náklad cenu nemění; (e) panel ukazuje náklad
+v ruce karavany – co na zastávce drží kupci ve vsi, se v panelu objeví po vyúčtování; měšec panel
+neukazuje (panel podle schváleného návrhu – návrh Clauda).
+Příklad (sonda nad `advanceVillage` a `settleHanded`): měšec 3 360, 10 zastávek, první mapa se dvěma
+vsemi – díly 336 mincí a 340 kg. Ves A (50 kg medu, 5 kg vosku) prodá kupcům med a vosk celé a obilí
+na cestu: naloženo 49,9 kg medu (0,1 kg na cestu) a 5 kg vosku, zaplaceno 5,5 mince, vráceno 330.
+Ves B (150 kg medu, 10 kožešin) – díl chce ≈ 70 kg medu: naloženo 70 kg medu a 1 kožešina, vráceno 330.
+Po vyúčtování měšec 3 348, náklad 119,9 kg medu, 5 kg vosku, 1 kožešina; nákupní cena medu
+0,0755 mince/kg (výchozí 0,0667 – kupci ho v obou vsích zdražili; obilí na cestu 39 kg z každé vsi
+do nákladu nejde); volná nosnost 3 274 kg → díl 409 kg na každou z 8 dalších zastávek. Další mapa se
+dvěma vsemi: každá dostane 59,95 kg medu a 2,5 kg vosku, kožešinu první ves; med nabídnou jen ve vsi,
+kde je cena dne vyšší než 0,0755 mince/kg (≈ 1,13 × výchozí), jinak ho kupci drží a vrátí. Panel
+karavany cestou: lidé 8, vozy, voli, cíl a ikony med 120, vosk 5, kožešiny 1 (měšec ne).
+**Otisky:** zlatá ves (`village-golden`, `-long`) beze změny; `step-caravans` (díly v `handed` nesou
+`capacityKg`, vyúčtovaný med jde do další vsi – `cargo` karavany prázdné, `handed[].cargo` a zápis
+`trade` s `cargo`, `costs`, `capacityKg`; nové testy nákladu a dílu nosnosti, součet dílů nosnosti
+≤ nosnost), `caravan-demand` a `market-caravans` (`loaded` místo `loadedKg`, vyúčtování bez jídla na
+cestu), `caravans-years` – čísla výpisu proti témuž HEAD bez úlohy beze změny (příjezdy T 29 / S 37,
+mýta, obilí, mince na konci T 520 / S 104 / svět 624); porovnání „svět se vsemi = bez nich“ nově
+vynechá i `costs`. `typecheck`, `lint`, `test`, `test:slow`, `test:db` (adaptér karavan), e2e `caravan-panel.spec.ts`,
+`format:check`, `check:docs` prošly.
 
 ### Task 4: Otroci karavany nesou a jedí
 

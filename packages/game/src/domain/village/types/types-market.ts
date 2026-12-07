@@ -317,10 +317,12 @@ export interface MarketVisitor {
    */
   capacityKg?: number;
   /**
-   * Kolik kg z dílu nosnosti už kupec za pobyt naložil (`loadBought` – zboží ze seznamu nad jídlo
-   * na cestu); jen s `capacityKg`. Chybí = nic.
+   * Co kupec karavany za pobyt naložil do nákladu karavany (`loadBought` – zboží ze seznamu
+   * `MERCHANTS.wants` nad jídlo na cestu, i zlato a otroci): váha ubírá díl nosnosti
+   * (`capacityKg`), při odjezdu jde do vyúčtování (`CaravanLedgerEntry.loaded`). Jen kupec s dílem
+   * měšce (`caravanCoins`). Chybí = nic.
    */
-  loadedKg?: number;
+  loaded?: TradeGoods;
 }
 
 /**
@@ -340,8 +342,8 @@ export interface CaravanHandout {
 /**
  * Vyúčtování kupce karavany při odjezdu z trhu vsi (plán kupecké ekonomiky 2026-12-06 – Rozhodnutí
  * plánu 12): mince, které mu zbyly v ruce (díl, bez zaplaceného, s utrženým za zbroj a víno), koupené
- * zboží (i otroci – `bought.slaves`), zaplacené mince po zboží a vrácený náklad (`cargo` – držený
- * a neprodaný z nabídnutého). Karavana si ho přečte ze souhrnu vsi (`VillageDigest.caravanLedger`).
+ * zboží (i otroci – `bought.slaves`), zaplacené mince po zboží, vrácený náklad (`cargo` – držený
+ * a neprodaný z nabídnutého) a naložené do nákladu (`loaded`). Karavana si ho přečte ze souhrnu vsi (`VillageDigest.caravanLedger`).
  */
 export interface CaravanLedgerEntry {
   /** Klíč karavany (`caravan:<rok vjezdu>:<i>`). */
@@ -352,6 +354,13 @@ export interface CaravanLedgerEntry {
   bought: TradeGoods;
   paid: TradeGoods;
   cargo: TradeGoods;
+  /**
+   * Co z koupeného kupec naložil do nákladu karavany (`MarketVisitor.loaded` – plán kupecké
+   * ekonomiky 2026-12-06, Úloha 3b): jen to jde do nákladu karavany, jídlo na cestu (obilí, seno,
+   * víno a med na příděl) kupci snědí. Chybí = zápis z doby před nákladem – karavana vezme z `bought`
+   * zboží seznamu `MERCHANTS.wants`.
+   */
+  loaded?: TradeGoods;
 }
 
 /**

@@ -41,18 +41,28 @@ function goodsOf(value: unknown): CaravanLedgerEntry['bought'] | null {
 /**
  * Vyúčtování kupců karavan ze souhrnu (`VillageDigest.caravanLedger` – plán kupecké ekonomiky
  * 2026-12-06, Rozhodnutí plánu 12): jen pole a v něm zápisy platného tvaru (klíč, den, mince,
- * zboží); jinak null.
+ * zboží, naložené – Úloha 3b); jinak null.
  */
 function ledgerOf(value: unknown): CaravanLedgerEntry[] | null {
   if (!Array.isArray(value)) return null;
   const out: CaravanLedgerEntry[] = [];
   for (const item of value as unknown[]) {
     if (typeof item !== 'object' || item === null) continue;
-    const { key, day, coins, bought, paid, cargo } = item as Record<string, unknown>;
+    const { key, day, coins, bought, paid, cargo, loaded } = item as Record<string, unknown>;
     if (typeof key !== 'string' || typeof day !== 'number' || typeof coins !== 'number') continue;
     const goods = [goodsOf(bought), goodsOf(paid), goodsOf(cargo)] as const;
     if (goods[0] === null || goods[1] === null || goods[2] === null) continue;
-    out.push({ key, day, coins, bought: goods[0], paid: goods[1], cargo: goods[2] });
+    // naložené do nákladu (Úloha 3b) – chybí v zápisu z doby před nákladem; neplatné = chybí
+    const load = loaded === undefined ? null : goodsOf(loaded);
+    out.push({
+      key,
+      day,
+      coins,
+      bought: goods[0],
+      paid: goods[1],
+      cargo: goods[2],
+      ...(load ? { loaded: load } : {}),
+    });
   }
   return out;
 }

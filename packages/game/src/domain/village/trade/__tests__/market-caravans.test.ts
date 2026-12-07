@@ -400,6 +400,12 @@ describe('kupec karavany s dílem měšce (caravanCoins, caravanLedger)', () => 
     expect(sold(purse).wax).toBe(5);
     const [entry] = purse.caravanLedger!;
     expect(entry!.bought).toMatchObject({ honey: 50, wax: 5 });
+    // do nákladu karavany jen naložené – med bez jídla na cestu, vosk; obilí na cestu ne
+    expect(entry!.bought.grain).toBeGreaterThan(0);
+    expect(Object.keys(entry!.loaded!).sort()).toEqual(['honey', 'wax']);
+    expect(entry!.loaded!.wax).toBe(5);
+    expect(entry!.loaded!.honey).toBeLessThan(50);
+    expect(entry!.loaded!.honey).toBeGreaterThan(49);
     expect(entry!.coins + coinsPaid(entry!.paid)).toBeCloseTo(336, 9);
     // cena medu po dni: poptávka dílu je menší než seznam – roste méně
     expect(purse.market!.prices.honey!).toBeLessThan(plain.market!.prices.honey!);
@@ -592,7 +598,8 @@ describe('náklad a nosnost kupce karavany (cargo, capacityKg)', () => {
     merchant!.lastDay = DAY + 1;
     marketDay(s, DAY);
     expect(merchant!.bought.wax).toBeCloseTo(3, 9);
-    expect(merchant!.loadedKg).toBeCloseTo(3, 9);
+    expect(Object.keys(merchant!.loaded!)).toEqual(['wax']);
+    expect(merchant!.loaded!.wax).toBeCloseTo(3, 9);
     // med jen na cestu (příděl) – do nákladu nic, nosnost neubral
     expect(merchant!.wants.honey).toBeCloseTo(MERCHANTS.wants.honey, 9);
     const tripHoney = merchant!.bought.honey ?? 0;
@@ -602,6 +609,9 @@ describe('náklad a nosnost kupce karavany (cargo, capacityKg)', () => {
     expect(entry!.bought.honey ?? 0).toBeCloseTo(tripHoney, 9);
     // obilí na cestu nosnost neubírá
     expect(entry!.bought.grain).toBeGreaterThan(caravanFoodNeedKg(10) - 1);
+    // do nákladu karavany jde jen naložený vosk – med na cestu a obilí ne
+    expect(Object.keys(entry!.loaded!)).toEqual(['wax']);
+    expect(entry!.loaded!.wax).toBeCloseTo(3, 9);
   });
 
   it('nosnost 10 kg ve vsi s 5 kg vosku a medem: vosk celý, zbytek med', () => {

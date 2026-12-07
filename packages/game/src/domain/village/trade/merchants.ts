@@ -186,8 +186,11 @@ function handOut(
   }
 }
 
-/** Smí kupec zboží z nákladu dát na prodej? Ne mince, zlato, lidi, dobytek, koně ani vozy. */
-function isSellableCargo(good: TradeGood): boolean {
+/**
+ * Smí kupec zboží z nákladu dát na prodej? Ne mince, zlato, lidi, dobytek, koně ani vozy – takové
+ * zboží karavana vsím ani nepředává (`splitCargo`).
+ */
+export function isSellableCargo(good: TradeGood): boolean {
   return (
     good !== COIN_GOOD &&
     good !== GOLD_GOOD &&

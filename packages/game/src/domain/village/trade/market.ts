@@ -551,7 +551,7 @@ function settleTrades(
       }
       const into = bought[good] ?? 0;
       if (into > 0) {
-        // kupec karavany naloží do dílu nosnosti, co nad jídlo na cestu koupil (`loadBought`)
+        // kupec karavany naloží do nákladu, co nad jídlo na cestu koupil (`loadBought`)
         loadBought(visitor, good, into);
         addTo(visitor.bought, good, into);
         takeFrom(visitor.wants, good, into);
@@ -831,8 +831,8 @@ function unsoldCargo(visitor: MarketVisitor): TradeGoods {
 /**
  * Vyúčtování kupců karavany s dílem měšce, kteří dnes odjíždějí (mutuje stav – plán kupecké
  * ekonomiky 2026-12-06, Rozhodnutí plánu 12): za každého zápis `caravanLedger` – den odjezdu, mince
- * v ruce, koupené (i otroci – `bought.slaves`), zaplacené po zboží a vrácený náklad
- * (`unsoldCargo`); zápisy starší než `CARAVANS.ledgerDays` dní ves zapomene. Kupec s měšcem bez dna
+ * v ruce, koupené (i otroci – `bought.slaves`), zaplacené po zboží, vrácený náklad
+ * (`unsoldCargo`) a naložené do nákladu karavany (`loaded` – bez jídla na cestu); zápisy starší než `CARAVANS.ledgerDays` dní ves zapomene. Kupec s měšcem bez dna
  * nic nezapíše.
  */
 function settleCaravans(state: VillageState, day: number, leaving: readonly MarketVisitor[]): void {
@@ -847,6 +847,7 @@ function settleCaravans(state: VillageState, day: number, leaving: readonly Mark
       bought: { ...visitor.bought },
       paid: { ...visitor.paid },
       cargo: unsoldCargo(visitor),
+      loaded: { ...visitor.loaded },
     });
   }
   state.caravanLedger = ledger;

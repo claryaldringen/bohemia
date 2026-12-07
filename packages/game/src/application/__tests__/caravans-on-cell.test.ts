@@ -57,6 +57,19 @@ describe('caravansOnCell', () => {
     });
   });
 
+  it('co veze – náklad v ruce karavany (panel karavany, Úloha 3b), měšec ne', async () => {
+    const loaded = { ...caravan(M), purse: 2_000, cargo: { honey: 120, wax: 0, furs: 3 } };
+    const [on] = await caravansOnCell(deps([loaded]), cells[k - 1]!, at(M - 500));
+    expect(on?.cargo).toEqual({ honey: 120, furs: 3 });
+    expect(on).not.toHaveProperty('purse');
+    const [empty] = await caravansOnCell(
+      deps([{ ...loaded, cargo: {} }]),
+      cells[k - 1]!,
+      at(M - 500),
+    );
+    expect(empty).not.toHaveProperty('cargo');
+  });
+
   it('rychlá mapa se sídlem – zpět o dvě mapy podle faktů a dne ve vsi', async () => {
     const d = deps([caravan(M)], [caravanRow(cells[k - 1]!, { milliDays: 300 })]);
     // mapa vsi: přejezd stezkou typické délky s poměrem 300 a den ve vsi

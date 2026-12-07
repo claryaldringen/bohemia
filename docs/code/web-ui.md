@@ -1417,8 +1417,10 @@ a `selectionDetails(…, travellers)` z něj a z `SceneExpedition` vsi scény sl
 `home` (jméno cizí vsi – `TravellerOnCell.homeName`), lidé, vozy a zvířata (kupci z pravidel
 `CARAVANS`, `MERCHANT_CARTS`; nohy z `party` – zvířata = dobytek + koně; výprava vsi z nohy
 registru, bez ní ze stavu – nosiči + posádky vozů), `goods` (jen výprava vsi –
-`SceneExpedition.goods` z `give` / `get`, zpátky `get`; kupci náklad nenesou – přibude s úlohami
-2b/3b plánu 2026-12-06-merchant-economy) a `to` (ves – `toName`, domů – `back`, ven ze světa –
+`SceneExpedition.goods` z `give` / `get`, zpátky `get`; kupci náklad karavany v ruce –
+`TravellerOnCell.cargo` z `CaravanOnCell.cargo` = `MerchantCaravan.cargo`, plán
+2026-12-06-merchant-economy, Úloha 3b; měšec panel neukazuje – panel podle schváleného návrhu, návrh
+Clauda) a `to` (ves – `toName`, domů – `back`, ven ze světa –
 kupci bez `toVillageId`; cizí cesta tam null). Jádro: `CaravanOnCell.toVillageId` (nejstarší ves
 nejbližší mapy se zastávkou od mapy karavany včetně – `caravanPlaceAt` vrací `ahead`),
 `TravellerOnCell.back` (noha `…:back`), `homeName` / `toName` doplní `travellersOnPlayerVillage`
