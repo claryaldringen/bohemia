@@ -307,6 +307,16 @@ Doplnění při Úloze B7 (7. 12. 2026, body 12d a 13 – návrh Clauda, kde Mar
 - **Padne-li velitel**, jeho lidé jdou domů (jako rozpad tažení bez velitele).
 - V boji s jinou skupinou (útok na skupinu, obrana) bojuje každý sám jako u skupiny hráče.
 
+Doplnění při Úloze B10 (7. 12. 2026, bod 1 a Rozhodnutí plánu 17 – návrh Clauda, kde Martin
+nerozhodl):
+
+- **Kdo se převede** – tažení, jehož muži jsou z jedné vsi (shromaždiště je domovská ves výpravy);
+  tažení s muži z víc vsí doběhne jako tažení. Má-li hráč z té vsi jinou výpravu, tažení počká.
+- **Kam skupiny jdou** – dál, kam šly: tažení na pochodu dojde k cíli a stojí, útok na ves dá hráč
+  tlačítkem Útok; vracející se jdou domů. Velitel NPC se nepřevádí – skupiny řídí hráč.
+- **Ztráty** – padlí vesničané a ranění, o kterých ves ještě nevěděla (tažení je hlásí až po
+  návratu), přijdou do vsi hned při převodu.
+
 ## Body k rozhodnutí
 
 | #   | Bod                    | Návrh Clauda                                                                                                                                                                                    | Dnes v rozporu                                                              |

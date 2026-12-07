@@ -97,4 +97,29 @@ describe('runCampaignLoop', () => {
     expect(await runCampaignLoop(deps, { campaignMs: 1000 }, stop.signal)).toBe(0);
     expect(calls).toEqual([]);
   });
+
+  it('převod tažení na výpravy jde v kole před tažením; jeho chyba tažení nezastaví', async () => {
+    const order: string[] = [];
+    const { deps, stop, warnings } = harness([
+      () => {
+        order.push('step');
+        return Promise.resolve([]);
+      },
+      () => {
+        order.push('step');
+        return Promise.resolve([]);
+      },
+    ]);
+    let rounds = 0;
+    deps.convert = () => {
+      order.push('convert');
+      rounds++;
+      if (rounds === 1) return Promise.resolve([{ campaignId: 'c1', outcome: 'converted' }]);
+      return Promise.reject(new Error('databáze spadla'));
+    };
+    expect(await runCampaignLoop(deps, { campaignMs: 1000 }, stop.signal)).toBe(2);
+    expect(order).toEqual(['convert', 'step', 'convert', 'step']);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('kolo převodu tažení selhalo: Error: databáze spadla');
+  });
 });

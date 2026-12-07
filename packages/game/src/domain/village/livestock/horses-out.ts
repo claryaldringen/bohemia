@@ -1,5 +1,5 @@
 import { horsePens, penHorses } from './horses';
-import { isAway } from '../people/people';
+import { isAway, isJourneyAway } from '../people/people';
 import type { ChronicleEvent, VillageState } from '../types';
 
 // Koně venku s výpravou (expeditions.md – Kůň; horses.md): kůň zůstává v ohradě koní (jí a má
@@ -15,7 +15,7 @@ export function horsesOut(state: Pick<VillageState, 'people'>, day: number): Rea
   const out = new Set<number>();
   for (const p of state.people) {
     const away = p.away;
-    if (away?.kind === 'journey' && away.horseId !== undefined && isAway(p, day)) {
+    if (isJourneyAway(away) && away?.horseId !== undefined && isAway(p, day)) {
       out.add(away.horseId);
     }
   }
@@ -35,7 +35,7 @@ export function applyJourneyHorse(
 ): ChronicleEvent[] {
   const p = state.people.find((x) => x.id === body.personId);
   const away = p?.away;
-  if (!away || away.kind !== 'journey' || away.refId !== body.journeyId) return [];
+  if (!away || !isJourneyAway(away) || away.refId !== body.journeyId) return [];
   if (body.horseId === null) {
     delete away.horseId;
     return [];

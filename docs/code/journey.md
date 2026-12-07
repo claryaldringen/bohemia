@@ -1920,6 +1920,14 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   ves, `activeAlarming`), web `routing.test.ts`, e2e `group-raid.spec.ts` (ves B za války uteče do
   lesa).
 
+## Převedené tažení (plán 2026-12-06-groups – Úloha B10 – `domain/war/campaign-to-journey.ts`)
+
+Běžící tažení mimo boj a nájezd převede worker na výpravu se stejným id (`docs/code/war.md` – Převod
+tažení na výpravu): každá skupina tažení je skupina výpravy, domovská ves je shromaždiště, lidé nesou
+jídlo tažení rovným dílem (`foodKg`) a kořist (`lootKg`, `lootFood`, `herd`). Ve vsi mají lidé dál
+`away: campaign` s `refId` = id výpravy – `isJourneyAway` je počítá jako výpravu (příkazy, koně, lov,
+`onExpedition`), `away-ends` je vrací podle `refId`. Lidé bez narození jedí jako dospělí.
+
 ## Skupina s NPC velitelem (plán 2026-12-06-groups – Úloha B7 – `domain/war/journey-npc.ts`)
 
 groups.md – body 12d a 13, Doplnění při Úloze B7. Skupinu s `JourneyParty.npcLead` (`personId` –

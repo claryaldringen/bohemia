@@ -1,5 +1,5 @@
 import { AGE, FOOD_NEED_KG_PER_YEAR, LABOR_PER_DAY } from '../rules';
-import type { Guest, Person, VillageState } from '../types';
+import type { Guest, Person, PersonAway, VillageState } from '../types';
 
 const DAYS_PER_YEAR = 365.25; // věk se počítá v celých letech po 365,25 dne
 const FOOD_DAYS_PER_YEAR = 365; // roční potřeba jídla se dělí 365 dny
@@ -73,7 +73,16 @@ export function isAway(person: Pick<Person, 'away'>, day: number): boolean {
  * události výpravy chodí do jeho vsi, v jiné by záznam nikdo neukončil.
  */
 export function onExpedition(person: Pick<Person, 'away'>, day: number): boolean {
-  return person.away?.kind === 'journey' && isAway(person, day);
+  return isJourneyAway(person.away) && isAway(person, day);
+}
+
+/**
+ * Je nepřítomnost výpravou (`journey`)? I tažení převedené na výpravu se stejným id (`campaign` –
+ * `refId` je id výpravy; plán 2026-12-06-groups – Úloha B10, `campaignToJourney`): ves nese u jeho
+ * lidí dál `away: campaign`, výprava je řídí jako své.
+ */
+export function isJourneyAway(away: Pick<PersonAway, 'kind'> | undefined): boolean {
+  return away?.kind === 'journey' || away?.kind === 'campaign';
 }
 
 /**

@@ -13,7 +13,7 @@ import { addMeatOrigin } from '../core/meat-stocks';
 import { deathWho } from '../people/estate';
 import { removePeople } from '../people/kinship';
 import { NO_ARMS, trainArms, trainingCap } from '../people/lord';
-import { ageGroup, ageYears } from '../people/people';
+import { ageGroup, ageYears, isJourneyAway } from '../people/people';
 import { LABOR_PER_DAY } from '../rules/rules-people';
 import { HUNT, PREDATOR_RISK } from '../rules/rules-wildlife';
 import type {
@@ -210,7 +210,7 @@ export function endHuntAway(
   const ids = new Set(personIds);
   for (const p of state.people) {
     const away = p.away;
-    if (!ids.has(p.id) || away?.kind !== 'journey' || away.refId !== journeyId) continue;
+    if (!ids.has(p.id) || !isJourneyAway(away) || away?.refId !== journeyId) continue;
     if (away.huntId === huntId) delete away.huntId;
   }
 }
@@ -233,7 +233,7 @@ export function moveHuntAway(
   let moved = 0;
   for (const p of state.people) {
     const away = p.away;
-    if (!ids.has(p.id) || away?.kind !== 'journey' || away.refId !== journeyId) continue;
+    if (!ids.has(p.id) || !isJourneyAway(away) || away?.refId !== journeyId) continue;
     if (away.huntId === undefined || away.huntId === huntId) continue;
     away.huntId = huntId;
     moved++;

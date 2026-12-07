@@ -3,8 +3,8 @@
 import {
   ageYears,
   currentLord,
-  isAway,
   isDynastyTracked,
+  onExpedition,
   leadingSons,
   lineMen,
   sonDeparturePreview,
@@ -37,7 +37,7 @@ function departingSons(state: VillageState, day: number): DepartingSon[] {
  * Kdo už je doma (`untilDay` – `isAway`), se nepočítá, i když záznam ves smaže až další den.
  */
 export function expeditionsAway(state: Pick<VillageState, 'people'>, day: number): boolean {
-  return state.people.some((p) => p.away?.kind === 'journey' && isAway(p, day));
+  return state.people.some((p) => onExpedition(p, day));
 }
 
 /** Rod vsi v den `day`; ves bez rodu null. */
@@ -67,7 +67,7 @@ export function dynastyView(state: VillageState, day: number): DynastyView | nul
     )
     .map((p) => p.name!);
   // doma od `untilDay` – záznam `away` ves smaže až další den (`returnHome` běží před schránkou)
-  const journeyAway = lord?.away?.kind === 'journey' && isAway(lord, day);
+  const journeyAway = lord !== undefined && onExpedition(lord, day);
   return {
     lordId: state.dynasty?.lordId ?? null,
     ...(journeyAway ? { journeyAway } : {}),

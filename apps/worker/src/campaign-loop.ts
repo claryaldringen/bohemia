@@ -1,12 +1,18 @@
-import type { CampaignResult, JourneyResult } from '@bohemia/game';
+import type { CampaignResult, ConversionResult, JourneyResult } from '@bohemia/game';
 import type { Logger } from './log';
 
 // Smyčka tažení (plán 2026-11-03 – rozhodnutí 12): vedle smyčky vsí, perioda `WORKER_CAMPAIGN_MS`
-// (1 s). Každé kolo dopočte aktivní tažení do teď (`stepCampaigns`) a po nich výjezdy vojvody
+// (1 s). Každé kolo napřed převede běžící tažení na výpravy (`convertCampaigns` – plán
+// 2026-12-06-groups, Úloha B10), dopočte aktivní tažení do teď (`stepCampaigns`) a po nich výjezdy vojvody
 // (`stepJourneys` – plán 2026-11-13, Úloha 4) – chyba jednoho tažení či výjezdu ani celého kola
 // smyčku nezastaví. Žádná herní logika – jen plánování.
 
 export interface CampaignLoopDeps {
+  /**
+   * Převod běžících tažení na výpravy (`convertCampaigns` – plán 2026-12-06-groups, Úloha B10) –
+   * v kole před tažením; bez něj (`WORKER_CONVERT_CAMPAIGNS=0`) se tažení počítají jako dřív.
+   */
+  convert?: (input: { nowMs: number }) => Promise<ConversionResult[]>;
   /** `stepCampaigns` s připojenými porty. */
   step: (input: { nowMs: number }) => Promise<CampaignResult[]>;
   /** `stepJourneys` s připojenými porty – v témže kole po tažení; bez něj kolo jen tažení. */
@@ -52,9 +58,25 @@ export async function runCampaignLoop(
   let rounds = 0;
   const warnCampaign = warnOnce(deps);
   const warnJourney = warnOnce(deps);
+  const warnConvert = warnOnce(deps);
 
   while (!signal.aborted) {
     const started = deps.now();
+    if (deps.convert) {
+      try {
+        for (const r of await deps.convert({ nowMs: started })) {
+          if (r.outcome === 'failed') {
+            warnConvert(`chyba převodu tažení ${r.campaignId}: `, r.error);
+          } else if (r.outcome === 'converted') {
+            deps.log.info(`tažení ${r.campaignId} je výprava`);
+          } else {
+            deps.log.debug(`převod tažení ${r.campaignId}: ${r.outcome}`);
+          }
+        }
+      } catch (error) {
+        warnConvert('kolo převodu tažení selhalo: ', error);
+      }
+    }
     try {
       const results = await deps.step({ nowMs: started });
       for (const r of results) {

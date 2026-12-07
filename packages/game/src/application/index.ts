@@ -118,6 +118,7 @@ export * from './known-map';
 export * from './journey-war';
 export * from './fight-delivery';
 export * from './party-presence';
+export * from './convert-campaigns';
 export * from './step-campaigns';
 export * from './step-journeys';
 export * from './steward-guards';

@@ -1468,6 +1468,8 @@ test('živé vedení: hráčův muž vede tažení, hráč klikne cíl na mapě 
       WORKER_PAUSE_MS: '600000',
       WORKER_IDLE_MS: '600000',
       WORKER_CAMPAIGN_MS: '250',
+      // tažení běží jako tažení – převod na výpravu má vlastní test (multiplayer-war.spec.ts)
+      WORKER_CONVERT_CAMPAIGNS: '0',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

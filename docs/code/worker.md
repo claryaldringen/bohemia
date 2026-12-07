@@ -13,7 +13,9 @@ vstupní bod (composition root) jako web – žádná herní logika, jen plánov
   `WORLD_END` se čtou i z `apps/web/.env.local` (proměnné z prostředí mají přednost) – web a worker
   musí mít stejnou databázi i stejný „dnešek“. `WORKER_STEP_DAYS` (10), `WORKER_LIMIT` (50),
   `WORKER_IDLE_MS` (5000), `WORKER_PAUSE_MS` (20), `WORKER_LANDSCAPES` (128),
-  `WORKER_CAMPAIGN_MS` (1000 – perioda smyčky tažení), `WORKER_LOG` (`info` / `debug`).
+  `WORKER_CAMPAIGN_MS` (1000 – perioda smyčky tažení), `WORKER_LOG` (`info` / `debug`),
+  `WORKER_CONVERT_CAMPAIGNS` (výchozí ano, `0` – tažení se na výpravy nepřevádějí; vypínají ho jen
+  e2e testy nájezdu tažením, `docs/code/war.md` – Převod tažení na výpravu).
 - Produkce (PM2 vedle Next, bez Caddy) se řeší až s `docs/deployment.md`.
 
 ## Soubory
@@ -54,7 +56,9 @@ Zápisy workeru (stav vsi, bod výpravy a tažení, upozornění) oznamují trig
   pro ruční zásah a do logu jde varování „schránka účinků jednání …: 10. pokus selhal“; nejvýš 50
   schránek za krok, napřed s nejméně pokusy.
 - `src/campaign-loop.ts` – `runCampaignLoop(deps, { campaignMs }, signal)`: **smyčka tažení**
-  vedle smyčky vsí (`main.ts` je pouští spolu přes `Promise.all`, signál ukončí obě). Kolo
+  vedle smyčky vsí (`main.ts` je pouští spolu přes `Promise.all`, signál ukončí obě). Kolo napřed
+  převede běžící tažení na výpravy (`convert` = `convertCampaigns` – `docs/code/war.md`, Převod
+  tažení na výpravu; převod do logu `info`, chyba jako u tažení), pak
   `stepCampaigns` (`docs/code/war.md` – Tažení po taktech) každých `campaignMs` od začátku kola;
   chyba jednoho tažení (`failed` ve výsledku) ani celého kola (např. chybějící tabulka před
   migrací) smyčku nezastaví, stejná chyba se do logu opakuje nejvýš jednou za minutu. Bez tažení a výjezdů

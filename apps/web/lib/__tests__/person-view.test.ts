@@ -113,10 +113,11 @@ describe('scenePersons – výprava (expeditions.md – Kdo smí jít)', () => {
     expect(expeditionOf(s, 20)?.strength).toBeGreaterThan(0);
   });
 
-  it('raněný a muž na tažení mají důvod', () => {
+  it('muž na tažení je ve skupině – tažení se převádí na výpravu (plán 2026-12-06-groups – B10)', () => {
     const s = village();
     s.people.find((p) => p.id === 20)!.away = { kind: 'campaign', untilDay: START + 30 };
-    expect(expeditionOf(s, 20)?.refusal).toBe('campaign');
+    expect(expeditionOf(s, 20)?.inParty).toBe(true);
+    expect(expeditionOf(s, 20)?.refusal).toBeUndefined();
   });
 
   it('zraněný (lov, válka) nese injured, zdravý ne; po uplynutí zranění zmizí (D79)', () => {

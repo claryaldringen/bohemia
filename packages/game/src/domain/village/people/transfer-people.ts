@@ -1,6 +1,7 @@
 // Lidé, kteří přecházejí do jiné vsi se svým rodem a zdravím (dosazení vojvody, zásilky mezi vsemi
 // hráčů – vassalage.md – Lidé a robota): příchozí zůstávají tytéž osoby, jen s novými místními id.
 import type { Person } from '../types';
+import { isJourneyAway } from './people';
 
 /** Dočasné obydlí příchozích, než je ves usadí. */
 export const ARRIVAL_HOME = -1;
@@ -24,7 +25,7 @@ export function rehomePeople(
     id === undefined ? undefined : idMap.get(id);
   const arrivals = people.map((p): Person => {
     const { motherId, fatherId, spouseId, ...rest } = structuredClone(p);
-    if (rest.away?.kind === 'journey') delete rest.away;
+    if (isJourneyAway(rest.away)) delete rest.away;
     const mother = mapped(motherId);
     const father = mapped(fatherId);
     const spouse = mapped(spouseId);

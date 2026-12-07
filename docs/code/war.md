@@ -754,6 +754,50 @@ capacityKg)` dostane nosnost skupiny (lidé a vozy – `capacityOf`), tažení j
 - **Worker** – `StepJourneysDeps.watchers` (upozornění `army-warned`) a `presence`
   (`answerJourneyPresence`).
 
+## Převod tažení na výpravu (plán 2026-12-06-groups – Úloha B10)
+
+groups.md – bod 1, Rozhodnutí plánu 17 (Martin 6. 12. 2026: „Ano“): tažení jako samostatná věc
+zaniká, běžící tažení jde dál jako výprava se **stejným id** – odkazy `away.refId` ve vsích sedí.
+Nová tažení zatím vznikají dál (panel Vojsko – zruší ho úloha B11) a převedou se v dalším kole.
+
+- **Doména** – `domain/war/campaign-to-journey.ts`: `canConvertCampaign(state)` – ne ve fázi
+  `raiding`, v boji (`battle.outcome` `ongoing`) ani před odesláním jeho výsledku (`raidDay`), ne
+  `done`, ne bez `houseId` a ne s muži z víc vsí (výprava má jednu domovskou ves – takové tažení
+  doběhne jako tažení; návrh Clauda). `campaignToJourney(state, clock, people?)` →
+  `CampaignConversion { journey, villageEvents }` | null; vstup nemění. Živí muži → `JourneyMember`
+  (síla, zdraví, raněný, kůň `mounted` s `horse: 'ridden'`, luk `bowSkill` → `bow`, vojvoda = velitel
+  živého vedení; jméno, narození, boj a jízda z lidí domovské vsi `people`), skupina → skupina výpravy
+  i hlouček se stejným id (`party` = `CampaignGroup.id`; poloha, cíl, trasa, úsek a paměť cesty beze
+  změny – kdo šel k cíli, dojde tam a stojí, útok na ves dá hráč tlačítkem Útok; návrh Clauda),
+  `returning` / `disbanded` → skupiny `returning` (stojící hlouček `arrived: false`, ať ho krok dovede
+  domů), `supplies.foodKg` a `loot.foodKg` rovným dílem do `foodKg` a `lootKg`, `loot.detail` → `lootFood`,
+  dobytek, odvedení a zajatci → `herd` se skupinou velitele; `alarm`, `plagueUntil`, `seen`
+  a `marchGridVersion` beze změny; záměry, `discovered`, `raidDays`, živé vedení a válka se zahodí.
+  Tažení skončí **bez svých událostí** (návrat, kronika, upozornění); `villageEvents` – padlí
+  vesničané a ranění, které tažení hlásí až návratem (`campaign-return`): `journey-casualty`
+  s `by: 'army'` na další den, jinak by padlého vrátil konec výpravy živého (návrh Clauda).
+- **Ves** – `isJourneyAway(away)` (`village/people/people.ts`): `away: campaign` se počítá jako
+  výprava – `onExpedition`, koně venku (`horsesOut`, `journey-horse`), značka lovu, přesun lidí
+  (`rehomePeople`), příkazy výpravy lidem (`expedition.ts`) a web (`expeditionsAway`, `inParty`,
+  `journeyAway`). Jídlo doma beze změny – kdo je pryč s tažením, doma nejí (jako `away.fed`).
+- **Use-case** – `application/convert-campaigns.ts`: `convertCampaigns(deps, { nowMs })` – pro každé
+  `campaigns.active()` pod `CampaignLock.tryRun`: bod bez schránky, `canConvertCampaign`, lidé
+  domovské vsi (`villages.find`), `campaignToJourney`, zápis `CampaignConversions.convert` (schránka
+  výpravy = `villageEvents`, doručí ji první kolo výprav) a `passages.voidOfCampaign` jako po konci
+  tažení. Výsledky `converted`, `kept` (zkusí se příští kolo), `taken` (hráč má z domovské vsi
+  běžící výpravu – počká), `stale`, `busy`, `failed`. Bod tažení se čte každé kolo i v boji – tažení
+  už jen dobíhají.
+- **DB** – `adapters/campaign-conversion.ts` (`createCampaignConversions`): jedna transakce pod
+  `FOR UPDATE` bodu tažení – bod na `fromTick`, bez schránky, tažení `active`, hráč bez běžící
+  výpravy z domovské vsi; pak `journey` + `journey_checkpoint` (se schránkou) a tažení `done` (bod
+  `phase: 'done'` přes `jsonb_set`).
+- **Worker** – `CampaignLoopDeps.convert` v kole před `stepCampaigns` (`docs/code/worker.md`);
+  `WORKER_CONVERT_CAMPAIGNS=0` převod vypne (jen e2e testy nájezdu tažením, než je přepíše B11).
+- **Testy** – `campaign-to-journey.test.ts` (pochod → stejní lidé, poloha, cíl a jídlo a výprava
+  jde dál; nájezd a boj null, po boji převod se ztrátami a kořistí; víc vsí null),
+  `convert-campaigns.test.ts` (druhé kolo nic, schránka a nájezd počkají, `taken`),
+  `campaign-conversion.db.test.ts`, e2e `multiplayer-war.spec.ts` (worker převede tažení na pochodu).
+
 ## Přechod hradby v boji (hradby Ú9)
 
 fortifications.md – Obrana bez násobku 1, 4, 5; Přechod hradby. Logika v `domain/war/ladders.ts`,

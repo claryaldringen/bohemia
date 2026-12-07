@@ -33,6 +33,7 @@ export { createAlarmOwners } from './alarm-owners';
 export { createStewardshipRepository } from './stewardship-repository';
 export { createEscheatRepository } from './escheat-repository';
 export { createWarRepository } from './war-repository';
+export { createCampaignConversions } from './campaign-conversion';
 export { createCampaignRepository } from './campaign-repository';
 export { createJourneyRepository } from './journey-repository';
 export { createPatrolRepository } from './patrol-repository';

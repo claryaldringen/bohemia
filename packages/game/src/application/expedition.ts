@@ -2,6 +2,7 @@ import type { WorldClock } from '../domain/calendar';
 import type { Landscape } from '../domain/landscape';
 import { villageGate } from '../domain/village/people/departure';
 import { villageManor, villageManorId } from '../domain/village/people/manor';
+import { isJourneyAway } from '../domain/village/people/people';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
 import type { Person, VillageState } from '../domain/village/types';
 import { moveHuntAway, reserveBeaters } from '../domain/village/wildlife/hunt';
@@ -441,8 +442,8 @@ function splitPeople(
     const person = persons.get(id);
     if (!person) continue;
     const away = person.away;
-    const member =
-      away?.kind === 'journey' && away.refId === journey?.id ? members.get(id) : undefined;
+    // i muž tažení převedeného na výpravu (`away: campaign` se stejným id – `isJourneyAway`)
+    const member = isJourneyAway(away) && away?.refId === journey?.id ? members.get(id) : undefined;
     if (member) {
       if (engaged.has(member.group) && commandsFight) {
         out.defenders.push(member);

@@ -78,8 +78,13 @@ interface Worker {
   stop: () => Promise<void>;
 }
 
-/** Worker se smyčkou tažení po taktech (smyčka vsí utlumená) – jako v testu živého vedení. */
-async function startWorker(): Promise<Worker> {
+/**
+ * Worker se smyčkou tažení po taktech (smyčka vsí utlumená) – jako v testu živého vedení. Tažení
+ * testů nájezdu běží jako tažení (`WORKER_CONVERT_CAMPAIGNS=0`), dokud je úloha zrušení panelu
+ * Vojsko nepřepíše na skupiny (plán 2026-12-06-groups – B11); `convert` – worker je převádí na
+ * výpravy jako ve hře.
+ */
+async function startWorker(convert = false): Promise<Worker> {
   const worker = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
     cwd: path.join(import.meta.dirname, '../../worker'),
     env: {
@@ -90,6 +95,7 @@ async function startWorker(): Promise<Worker> {
       WORKER_PAUSE_MS: '600000',
       WORKER_IDLE_MS: '600000',
       WORKER_CAMPAIGN_MS: '250',
+      WORKER_CONVERT_CAMPAIGNS: convert ? '1' : '0',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -141,6 +147,95 @@ async function notices(page: Page, text: string | RegExp): Promise<void> {
     timeout: 60_000,
   });
 }
+
+// Převod tažení (plán 2026-12-06-groups – Úloha B10): tažení A na pochodu po kole workeru zmizí
+// a jeho lidé jdou dál jako výprava se stejným id.
+test('worker převede tažení na pochodu na výpravu se stejným id', async ({ browser }) => {
+  test.setTimeout(180_000);
+  await query(`UPDATE house SET ended_at = now() WHERE ended_at IS NULL`, []);
+  const ctx = await browser.newContext();
+  await useUniqueClientIp(ctx);
+  const a = await ctx.newPage();
+  const { email, seat } = await newPlayer(a, 'prevod');
+  const spots = villageSpots(seat.landscape);
+  await found(a, spots.dwelling, 'Bořivoj');
+  const houseId = await houseIdOf(email);
+  const place = await placeOf(seat.settlementId);
+  const [player] = await query<{ id: string }>(`SELECT id FROM "user" WHERE email = $1`, [email]);
+  const state = await villageState(seat.settlementId);
+  const lord = state.people[0]!;
+  const world = resolveWorldClock(E2E_ENV);
+  const tick = tickOfMs(Date.now(), world);
+  const home = { x: spots.dwelling.x, z: spots.dwelling.z };
+  const campaignId = randomUUID();
+  const base = newCampaign(
+    {
+      id: campaignId,
+      warId: null,
+      seed: 7,
+      tick,
+      playerId: player!.id,
+      leaderName: 'Bořivoj',
+      commander: { villageId: place.villageId, personId: lord.id },
+      deputy: null,
+      assembly: { villageId: place.villageId, cell: place.cell, pos: home, name: 'Lhota' },
+      target: { villageId: place.villageId, cell: place.cell, pos: home, name: 'Lhota' },
+      members: [
+        {
+          ref: { villageId: place.villageId, personId: lord.id },
+          playerId: player!.id,
+          line: true,
+          mounted: false,
+          forced: false,
+          strength: 2,
+          health: 100,
+          vigor: 1,
+          wounded: false,
+          group: 0,
+          status: 'active',
+        },
+      ],
+      foodKg: 12,
+      liveCommand: true,
+      houseId,
+    },
+    world,
+  );
+  const campaign: CampaignState = { ...base, phase: 'marching', presenceTick: tick };
+  await query(`UPDATE campaign SET status = 'done' WHERE status = 'active'`, []);
+  await query(
+    `INSERT INTO campaign (id, war_id, player_id, status, created_at)
+     VALUES ($1, NULL, $2, 'active', now())`,
+    [campaignId, player!.id],
+  );
+  await query(
+    `INSERT INTO campaign_checkpoint (campaign_id, tick, state) VALUES ($1, $2, $3::jsonb)`,
+    [campaignId, tick, JSON.stringify(campaign)],
+  );
+  const worker = await startWorker(true);
+  try {
+    await expect
+      .poll(async () => (await checkpointOf(campaignId)).status, {
+        timeout: 60_000,
+        message: worker.output(),
+      })
+      .toBe('done');
+    const [journey] = await query<{ status: string; state: { members: { ref: unknown }[] } }>(
+      `SELECT j.status, p.state FROM journey j JOIN journey_checkpoint p ON p.journey_id = j.id
+        WHERE j.id = $1`,
+      [campaignId],
+    );
+    expect(journey?.status).toBe('active');
+    expect(journey!.state.members.map((m) => m.ref)).toEqual([
+      { villageId: place.villageId, personId: lord.id },
+    ]);
+    expect((await checkpointOf(campaignId)).state.phase).toBe('done');
+  } finally {
+    await worker.stop();
+    await query(`UPDATE journey SET status = 'done' WHERE id = $1`, [campaignId]);
+    await ctx.close();
+  }
+});
 
 test('válka dvou hráčů: A přepadne B, B uteče do lesa i s dobytkem, kronika obou, mír s tributem', async ({
   browser,

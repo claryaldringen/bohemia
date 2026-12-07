@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   createAlarmOwners,
+  createCampaignConversions,
   createCampaignLock,
   createCampaignRepository,
   createDatabase,
@@ -19,6 +20,7 @@ import {
   advanceWorldStep,
   newCampaignMemory,
   cellsInNeed,
+  convertCampaigns,
   loadVillage,
   runWorldTasks,
   settlementLandscape,
@@ -376,7 +378,23 @@ async function main(): Promise<void> {
     vassalages: gameDeps.vassalages,
     memory: newCampaignMemory<JourneyState>(),
   };
+  // běžící tažení se převedou na výpravy (docs/code/war.md – Převod tažení na výpravu)
+  const conversions = createCampaignConversions(db);
   const campaignLoop: CampaignLoopDeps = {
+    convert: config.convertCampaigns
+      ? (input) =>
+          convertCampaigns(
+            {
+              campaigns: campaignDeps.campaigns,
+              campaignLock: campaignDeps.campaignLock,
+              conversions,
+              villages: campaignVillages,
+              passages: gameDeps.passages,
+              world: currentWorld(),
+            },
+            input,
+          )
+      : undefined,
     step: (input) => {
       // mezipaměť prázdných map pojme všechny mapy, které tažení a výjezdy čtou (docs/code/worker.md
       // – Výkon) – krajina mapy se skupinou se mezi koly negeneruje znovu, ať je skupin kolik chce
