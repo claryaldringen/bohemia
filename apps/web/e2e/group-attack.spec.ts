@@ -54,6 +54,18 @@ test.afterAll(async () => {
   expect(code, output).toBe(0);
 });
 
+/** Je skupina výpravy hráče ze sídla `settlementId` v uloženém bodu napadená (`engaged`)? */
+async function engaged(settlementId: string): Promise<boolean> {
+  const rows = await query<{ engaged: boolean }>(
+    `SELECT c.state->'parties'->0 ? 'engaged' AS engaged FROM journey j
+       JOIN journey_checkpoint c ON c.journey_id = j.id
+       JOIN settlement s ON s.owner_id = j.player_id
+     WHERE s.id = $1 AND j.status = 'active'`,
+    [settlementId],
+  );
+  return rows[0]?.engaged === true;
+}
+
 /** Upozornění s textem `text` v řádcích upozornění (dotaz na ves je vyzvedne). */
 async function notice(page: Page, text: string | RegExp): Promise<void> {
   await expect
@@ -102,8 +114,22 @@ test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení, cizí vo
     )
     .toBe(true);
 
-  // B sleduje svou skupinu na mapě vsi A (odznak výjezdu) – boj uvidí hned
-  await b.getByTestId('lord-away-badge').click();
+  // B sleduje svou skupinu na mapě vsi A (odznak výjezdu) – boj uvidí hned. Přesun v DB takt bodu
+  // nemění, prohlížeč B se o něm dozví až s dalším uloženým bodem workeru – do té doby odznak ukáže
+  // skupinu doma; zápis polohy a klik se opakují, dokud scéna cizí mapu neukáže (jako expeditions.spec)
+  await expect
+    .poll(
+      async () => {
+        await placeJourney(B.seat.settlementId, cellA!, near);
+        await b.getByTestId('lord-away-badge').click();
+        return b
+          .getByTestId('foreign-scene')
+          .getAttribute('data-cell', { timeout: 1000 })
+          .catch(() => null);
+      },
+      { timeout: 120_000, intervals: [2000] },
+    )
+    .toBe(`${cellA!.x},${cellA!.y}`);
   // A pošle vojvodu a dva muže kousek od vsi; vybraní – tlačítko Útok a klik na jezdce B
   await selectPeople(a, [A.lordId, ...A.menIds]);
   await sendSelected(a, { x: A.dwelling.x - 15, z: A.dwelling.z - 25 });
@@ -115,9 +141,16 @@ test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení, cizí vo
       async () => {
         await pollVillage(a);
         const wars = Number(await a.getByTestId('war-count').getAttribute('data-wars'));
-        // boj se otevřel – worker se zastaví, ať boj v posledním bodu výpravy A trvá, než B klikne
-        if (wars > 0) worker?.kill('SIGSTOP');
-        if (wars > 0) return wars;
+        // boj se otevřel – worker se zastaví, ať boj v posledním bodu výpravy A trvá, než B klikne;
+        // napřed ale uloží napadení do bodu výpravy B: prohlížeč B dočte skupiny na cizí mapě (a s nimi
+        // boj) jen s novým bodem vlastní výpravy
+        if (wars > 0) {
+          for (let i = 0; i < 50 && !(await engaged(B.seat.settlementId)); i++) {
+            await a.waitForTimeout(200);
+          }
+          worker?.kill('SIGSTOP');
+          return wars;
+        }
         const rider = (await journeyScene(a)).riders.find((r) => !r.own);
         if (!rider) return 0;
         await attack.click();
@@ -142,7 +175,9 @@ test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení, cizí vo
         const at = await screenOf(b, mine.x, mine.z);
         await b.mouse.click(at.x, at.y - 10);
         const chosen = ((await journeyScene(b)).fighters ?? []).filter((f) => f.selected);
-        if (chosen.length !== 1 || chosen[0]!.id !== mine.id) return 'not-selected';
+        // obránci jednoho hloučku stojí v boji na jednom místě (`partyDefenders`) – klik vybere
+        // jednoho z nich, kteréhokoli
+        if (chosen.length !== 1 || !chosen[0]!.own) return 'not-selected';
         const to = await screenOf(b, foe.x, foe.z);
         await b.mouse.click(to.x, to.y - 10, { button: 'right' });
         return 'sent';
@@ -167,8 +202,9 @@ test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení, cizí vo
     .toContain('assault');
   worker?.kill('SIGCONT');
 
-  // boj se otevřel (upozornění jde jen s novým bojem) – hráč napadené skupiny se to dozví; ves A za
-  // války skupinu B spatří
+  // boj se otevřel (upozornění jde jen s novým bojem) – hráč napadené skupiny se to dozví v panelu
+  // vsi (ze sledování skupiny se vrátí domů – ⌂); ves A za války skupinu B spatří
+  await b.getByTestId('foreign-back').click();
   await notice(b, 'Bořivoj napadl naše lidi!');
   // řetěz varování (Úloha B5): vesničan nebo vojvoda doma skupinu spatří
   await notice(a, /Vesničan spatřil cizí vojsko u vsi/);
