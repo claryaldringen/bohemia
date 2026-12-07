@@ -599,13 +599,14 @@ function dropStrays(s: JourneyState, fight: JourneyFight): void {
 }
 
 /**
- * Útočník řízený klikem na člověka (`chooseFoe`), jehož cíl už nebojuje (leží, utekl), bojuje zase
- * podle rozkazu skupiny – „útočit na vše“.
+ * Bojovník řízený klikem na člověka (`chooseFoe`; obránce a host – `defend`, Úloha B6), jehož cíl už
+ * nebojuje (leží, utekl), bojuje zase sám – útočník podle rozkazu skupiny („útočit na vše“), obránce
+ * podle postoje.
  */
 function releaseChosen(b: BattleState): void {
   const byId = new Map(b.fighters.map((f) => [f.id, f]));
   for (const f of b.fighters) {
-    if (f.side !== 'attack' || !f.controlled) continue;
+    if (!f.controlled) continue;
     const foe = f.chosen === null ? undefined : byId.get(f.chosen);
     if (foe && inFight(foe)) continue;
     f.controlled = false;

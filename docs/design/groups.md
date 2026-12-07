@@ -44,7 +44,7 @@ na cestě závora a mýto, jinde držet místo), **Útok** (klik na cíl), **Ose
 | 4   | Lidé si s sebou berou jídlo na 30 dní cesty, pak přijde dezerce z hladu; vozy s jídlem dobu na cestě prodlouží; jídlo jde získat i rabováním okolních vsí                                                                                                                                                                                                                              | Martin 6. 12. 2026: „Ať sebou lidé mají jídlo na 30 dní cesty. Pak až příjdou dezerce z hladu. Skupina sebou také může mít vozy s jídlem čímže se doba strávená na cestě dá prodloužit. Jídlo jde samozřejmě získat také rabováním v okolních vesnicích“ (návrh „jí doma“ zamítnut: „Ne...“)                                                                                  |
 | 5   | Zima lidem ve skupině venku neškodí (mráz vojska odpadá), sníh skupinu zpomalí jako dnes výpravu                                                                                                                                                                                                                                                                                       | Martin 6. 12. 2026: „ano, ať neškodí, ale sníha ať zpomalí“                                                                                                                                                                                                                                                                                                                   |
 | 6   | Po dojití stojí, bez rozkazu jde po 3 dnech domů; útočící skupina bojuje, dokud má s kým, pak 3 dny a domů, při těžkých ztrátách ustoupí domů hned (bod zlomu); zástupce a rozpad odpadnou; kdo má zůstat na místě, dostane Stráž                                                                                                                                                      | Martin 6. 12. 2026: „Ano... pokud budu chtít ponechat skupinu na místě, dám jí prostě hlídání“                                                                                                                                                                                                                                                                                |
-| 7   | Hráč řídí každého člověka jako jednotku v 0 A.D.; padne-li vojvoda, řídí dál ty, kdo zbyli                                                                                                                                                                                                                                                                                             | Martin 6. 12. 2026: „Ok“                                                                                                                                                                                                                                                                                                                                                      |
+| 7   | Hráč řídí každého člověka jako jednotku v 0 A.D.; padne-li vojvoda, řídí dál ty, kdo zbyli; obránce řídí své lidi v boji stejně jako útočník                                                                                                                                                                                                                                           | Martin 6. 12. 2026: „Ok“; Martin 7. 12. 2026: „Obránce by měl řídit svoje lidi v boji stejně jako útočník a stejně jako je tomu v klasických realtimových strategiích, třeba v 0AD.“                                                                                                                                                                                          |
 | 8   | Válka začne až prvním útokem na lidi nebo hlídku cizího rodu (přepadení), ne vysláním; skupina smí i na mapu rodu, se kterým je válka                                                                                                                                                                                                                                                  | Martin 6. 12. 2026: „Ano“                                                                                                                                                                                                                                                                                                                                                     |
 | 9   | Ves reaguje (posel, útěk, obrana podle postoje) na cizí skupinu, která na ni zaútočí, a za války na každou skupinu nepřítele v dohledu; návštěva v míru se neohlašuje                                                                                                                                                                                                                  | Martin 6. 12. 2026: „Ano“                                                                                                                                                                                                                                                                                                                                                     |
 | 10  | Kořist jako dnes tažení (jídlo, dobytek, lidé – Pobít / Odvést / Nechat, šlechtici na výkupné); jídlo na 30 dní podle spotřeby vsi (dospělý ≈ 0,5 kg obilí denně ≈ 15 kg); nosnost 25 kg na člověka pro jídlo i kořist, vozy navíc; dobytek jde po svých a nosnost nepotřebuje                                                                                                         | Martin 6. 12. 2026: „Ano. Proto se taky často odháněl jako kořist dobytek - jde po svých a nepotřebuje nosnost“                                                                                                                                                                                                                                                               |
@@ -107,8 +107,8 @@ kódu. Fáze A dá Útok dnešní výpravě, fáze B převede tažení na skupin
    odejde a jde podle rozkazu; boj běží s ostatními. Skupina v boji ani skupina, která útočí,
    nečeká (lhůta 3 dnů neběží – jako při lovu).
 9. **Obránce ve fázi A** – napadená skupina zastaví a v boji ji vede boj (brání se kolem místa
-   hloučku); rozkazy hráče jejím lidem server odmítne „V boji.“, dokud boj neskončí. Řízení obránců
-   v boji přijde ve fázi B.
+   hloučku); ~~rozkazy hráče jejím lidem server odmítne „V boji.“, dokud boj neskončí~~ – od Úlohy B6
+   hráč své lidi v boji řídí (Doplnění při Úloze B6).
 10. **Dva boje o tytéž lidi** – ~~útok na skupinu, která už je v boji s jinou výpravou, se odmítne
     „Už bojují.“~~ (zrušeno bodem 30 – útočník se k běžícímu boji přidá, Úloha A6). Napadnou-li se dvě skupiny navzájem v témže okamžiku, boj napadené skupiny proti
     tomu, kdo ji napadl, skončí a počítá se jen jeden.
@@ -221,7 +221,8 @@ Nevím, proč by měl někdo dostat hlášku už bojují“; návrh Clauda, kde 
   podle jejich vsi jako u obránců; jezdec bojuje na koni silou jezdce podle bodu 25 –
   Martin 6. 12. 2026: „Kdo se přidá do cizího boje, bojuje pěšky - to je blbost, když je to jezdec
   ne?“; totéž platí pro jezdce napadené skupiny). Do konce boje jeho lidé bojují s ostatními na „útočit
-  na vše“ a hráč je jako napadené lidi neřídí („V boji.“) – řízení lidí v cizím boji přijde s řízením obránců (B6).
+  na vše“; ~~hráč je jako napadené lidi neřídí („V boji.“)~~ – od Úlohy B6 je hráč v boji řídí
+  (Doplnění při Úloze B6).
 - **Válka a upozornění** – každý nový útočník začne válku s rodem svého cíle jako přepadení (běží-li,
   jen střet); hráč napadené skupiny dostane „… napadl naše lidi!“, když se přidá útočník z rodu,
   který na té straně ještě nebojuje.
@@ -248,6 +249,23 @@ Doplnění při Úloze B4 (7. 12. 2026, body 1, 2, 4, 10 a 15 – návrh Clauda,
   Domů kořist donese hlouček, který ji nese – zajatci jsou pak ve vsi jako po tažení (výkupné stejně).
 - **Konec nájezdu** – zlomení útočníci jdou domů, vítězové stojí a po 3 dnech jdou domů (jako po
   boji skupin); rozkaz skupiny ji z nájezdu vyvede a bez ní boj skončí ústupem.
+
+Doplnění při Úloze B6 (7. 12. 2026, bod 7 – Martin 6. 12. 2026: „Ok“ k „Hráč řídí každého člověka
+jako jednotku v 0 A.D.“; Martin 7. 12. 2026: „Obránce by měl řídit svoje lidi v boji stejně jako
+útočník a stejně jako je tomu v klasických realtimových strategiích, třeba v 0AD.“; návrh Clauda,
+kde Martin nerozhodl):
+
+- **Obránce řídí své lidi v boji jako útočník** – kdo je v cizím boji (napadená skupina i ten, kdo se
+  k cizímu boji přidal, na kterékoli straně), toho jeho hráč vybere a dává mu tytéž rozkazy jako
+  útočník svým lidem v boji; odmítnutí „V boji.“ u rozkazu zmizelo. Platí jen pro jeho lidi – rozkaz
+  cizím lidem v boji se zahodí.
+- **Útok** na člověka v témže boji – napadne ho (i když zrovna bojuje s jiným); padne-li nebo uteče,
+  bojuje zase sám (jako klik útočníka na člověka).
+- **Jdi, Domů, Přes okraj** – z boje odejde hned jako útočník (bod 8 výš) a jde podle rozkazu z místa,
+  kde boj opustil; ostatní lidé skupiny bojují dál a po boji stojí na místě konce boje jako dřív.
+- **Zatím „V boji.“** (Stráž, Osedlat, Sesednout, Pobít / Odvést / Nechat, Útok na ves či na skupinu
+  bez určeného člověka) – útočník je v boji dostane, obránce zatím ne; dorovná se s rozhraním
+  (plán, Úloha B6 – Hotovo).
 
 ## Body k rozhodnutí
 

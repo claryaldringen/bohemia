@@ -231,8 +231,9 @@ untilTick, pen }`: vesničan `groomId` (null = nikdo doma), jezdci (id osob), ta
     `orderAim` od vůdce výběru (`partyLeader`, rekrut stojí doma – jako krok výpravy), `go.cell`
     musí být políčko někoho z výběru a měří se od vůdce těch na něm; nedojde nebo špatný vstup
     `unreachable`; na mapu rodu ve válce smí (groups.md, bod 8 – `war-there` zanikl v Úloze A3
-    plánu 2026-12-06-groups). Útok `verifyAttack` (Útok a boj skupin – Příkaz Útok). Člen napadené
-    skupiny (`engaged`) vypadne s důvodem `engaged` („V boji.“). Osedlat: rekrut jezdec, jezdec s koněm `led`,
+    plánu 2026-12-06-groups). Útok `verifyAttack` (Útok a boj skupin – Příkaz Útok). Člen skupiny
+    v cizím boji (`engaged`) dostane rozkaz a Útok na člověka jako rozkaz v boji (`defendInFight` –
+    Útok a boj skupin, Obránce řídí své lidi), s jiným příkazem vypadne s důvodem `engaged` („V boji.“). Osedlat: rekrut jezdec, jezdec s koněm `led`,
     nebo jezdec bez koně doma s koněm v ohradě (`riderHorse`); jinak jezdci venku s koněm v ohradě
     `horse-home`, jinak `nobody`. Sesednout: někdo `ridden`, jinak `nobody`.
   - **`commandParty`** – jen členové: záměr `{ ...příkaz, people }` na takt teď + `INTENT_LEAD_TICKS`
@@ -1446,7 +1447,8 @@ skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažen
 - **Napadená skupina** (`journey-parties.ts`) – `engage`: `JourneyParty.engaged` (`FightRef`; první
   boj zůstane, další `engaged` nic – souběh, návrh Clauda), `leaveHunt`, útok smazán, `leaveFights`
   (vlastní boj bez skupin pak skončí `withdrawn` – i proti tomu, kdo ji napadl, Rozhodnutí plánu 10),
-  `stopRest`. Rozkazy hráče jejím lidem zahodí `chosenMembers`, čekání (`waitDays`) neběží, pohled
+  `stopRest`. Rozkazy hráče jejím lidem zahodí `chosenMembers` (v boji je hráč dává záměrem `defend`
+  výpravě boje – Obránce řídí své lidi níž), čekání (`waitDays`) neběží, pohled
   ji ukáže neřiditelnou (`controllable`). `armyLosses` s `by` – `ref`
   `journey:<id>:fight:<výprava útočníka>:<boj>:<osoba>` (doručení podruhé ves zahodí), `turnHome` jen
   skupině, kterou boj `by` drží. `release` – jen se shodným `by`: `engaged` zmizí, hloučky skupiny
@@ -1594,6 +1596,35 @@ attackerHouseId, nowMs)` (`FightDeliveryDeps` – `journeys`, `war`), sdílené 
   `application/__tests__/step-journeys-fight.test.ts` (druhý útočník jiného rodu
   ve workeru – válka, `engaged` se stranou, ztráty), `expedition-attack.test.ts` (cíl v boji
   projde); web `journey-scene.test.ts` (host vlastního boje se nekreslí).
+- **Obránce řídí své lidi** (Úloha B6 – groups.md, bod 7; Martin 7. 12. 2026: „Obránce by měl řídit
+  svoje lidi v boji stejně jako útočník a stejně jako je tomu v klasických realtimových strategiích,
+  třeba v 0AD.“) – hráč napadené skupiny i hosta (obě strany) dává svým lidem v cizím boji rozkazy
+  záměrem do výpravy, které boj patří:
+  - aplikace – `commandParty` / `musterExpedition` (`expedition.ts`): člen skupiny s `engaged` je
+    v `Picked.defenders` (ne v `chosen`), platí-li příkaz v boji (`defendOrderOf` – Jdi, Domů, Přes
+    okraj; Útok na člověka `personId` skupiny jiné výpravy); `defendInFight` – po bojích `engaged`
+    záměr `{ kind: 'defend', fightId, journeyId, people, order }` (`DefendOrder`) do výpravy boje
+    za hráče, takt teď + `INTENT_LEAD_TICKS` za jejím bodem; zbytek výběru jde dál jako dřív
+    (s lidmi ze vsi jednou v `musterExpedition`). Ostatní příkazy (Útok na skupinu bez člověka, Útok
+    na ves, Stráž, Osedlat, Sesednout, Pobít / Odvést / Nechat) zatím `engaged` („V boji.“);
+  - krok – `stepJourney` cizí záměry dál zahodí, kromě `defend`; `applyCommand(…, byPlayer)` →
+    `defendPeople` (`journey-parties.ts`): jen lidem výpravy `journeyId` v boji (`fighterPrefix` –
+    cíl `d:`, host `j:<výprava>:`), jejíž hráč (`fightPlayer`) je hráč záměru; cizí lidé, neznámý či
+    skončený boj, ležící – nic. Útok na člověka (`foeId` – útočník `a:`, cíl `d:`, host) na druhé
+    straně – `commandFighter` `chosen` jako klik útočníka (`chooseFoe`; po jeho pádu `releaseChosen`
+    – i obránce a host); Jdi, Domů, Přes okraj – z boje odejdou hned jako útočníci (`leaveFights`):
+    bojovníci `fled` a jejich výprava dostane v tomto taktu `released` s `left` (lidé a rozkaz,
+    `at` – místo prvního z nich);
+  - napadená výprava – `release` s `left` → `leaveFight`: ti lidé tvoří vlastní skupinu
+    (`gatherParty`, bez `engaged`), stojí na `at` a dostanou rozkaz (`orderParty`); ostatní jsou
+    v boji dál a pustí je až konec boje.
+- **Testy B6** – `war/__tests__/journey-fight.test.ts` (Útok – `chosen`, vlastní strana a neznámý
+  nic; Jdi sem – `fled` a `released.left`, konec boje pustí zbytek; propuštění jen některých – Domů
+  hned domů, Jdi jinam, poslední – `engaged` zmizí; cizí `defend` zahozen – jiný hráč, majitel boje,
+  výprava mimo boj, lidé útočníka, neznámý boj, cizí `order`; host na obou stranách; po kouscích =
+  vcelku), `application/__tests__/expedition-attack.test.ts` (Jdi, Domů, Útok na člověka →
+  `defend` do výpravy boje; Stráž, Sesednout a Útok bez člověka „V boji.“; s člověkem ze vsi); e2e
+  `group-attack.spec.ts` (napadený vojvoda B Domů – rozkaz projde, nezůstane stát).
 
 ## Jídlo skupiny (plán 2026-12-06-groups – Úloha B1 – `domain/war/journey-food.ts`)
 

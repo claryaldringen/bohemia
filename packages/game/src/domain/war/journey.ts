@@ -173,8 +173,9 @@ export function journeyFinished(state: JourneyState | LegacyJourneyState): boole
 
 /**
  * Dopočte výpravu ze `state` do taktu `toTick` (včetně). Starší bod převede `upgradeJourney`.
- * Záměry s taktem nejvýš `state.tick` (v minulosti) a cizí záměry se zahodí; ostatní platí přesně
- * ve svém taktu v pořadí `seq` (`commandOf`, `applyCommand`). Chybí-li mapa nebo ves (`waiting`),
+ * Záměry s taktem nejvýš `state.tick` (v minulosti) a cizí záměry se zahodí – kromě rozkazu
+ * hráče jeho lidem v boji výpravy (`defend` – Úloha B6; platí jen jeho lidem, `defendPeople`);
+ * ostatní platí přesně ve svém taktu v pořadí `seq` (`commandOf`, `applyCommand`). Chybí-li mapa nebo ves (`waiting`),
  * výsledek je stav na konci posledního celého taktu. Vstupní stav ani záměry nemění.
  */
 export function stepJourney(
@@ -185,7 +186,12 @@ export function stepJourney(
 ): JourneyStep {
   const start = upgradeJourney(state);
   const pending = intents
-    .filter((i) => i.tick > start.tick && i.tick <= toTick && i.byPlayer === start.playerId)
+    .filter(
+      (i) =>
+        i.tick > start.tick &&
+        i.tick <= toTick &&
+        (i.byPlayer === start.playerId || i.body.kind === 'defend'),
+    )
     .sort((a, b) => a.tick - b.tick || a.seq - b.seq);
   const ctx = tickContext(world);
   const villageEvents: NewVillageEvent[] = [];
@@ -284,7 +290,7 @@ function journeyTick(
   let losses = false;
   for (const intent of intents) {
     const command = commandOf(intent.body);
-    applyCommand(s, command, ctx, out);
+    applyCommand(s, command, ctx, out, intent.byPlayer);
     if (command.kind === 'army-losses') losses = true;
   }
   // ztráty skupiny v boji s vojskem či jinou výpravou (Úloha 12, groups Úloha A2): hloučky bez

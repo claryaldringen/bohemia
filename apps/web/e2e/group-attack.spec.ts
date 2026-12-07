@@ -56,7 +56,7 @@ async function notice(page: Page, text: string | RegExp): Promise<void> {
     .toBeGreaterThan(0);
 }
 
-test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení a cizí vojsko u vsi', async ({
+test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení, cizí vojsko u vsi a obránce Domů', async ({
   browser,
 }) => {
   const ctxs = await Promise.all([browser.newContext(), browser.newContext()]);
@@ -117,6 +117,29 @@ test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení a cizí v
   // hlídají unit testy (`sceneFightOf` – Úloha A4).
   await notice(b, 'Bořivoj napadl naše lidi!');
   await notice(a, /Cizí vojsko u vsi/);
+
+  // obránce řídí své lidi v boji (groups.md, bod 7; Úloha B6): B vybere napadeného vojvodu (odznak
+  // výjezdu) a pošle ho Domů – rozkaz projde (dřív „V boji.“): běží-li boj, dostane ho výprava A
+  // (`defend` – útěk a domů po boji), jinak jeho výprava; vojvoda B na místě nezůstane
+  await b.getByTestId('lord-away-badge').click();
+  const home = b.getByTestId('expedition-home');
+  await expect(home).toBeVisible({ timeout: 60_000 });
+  await home.click();
+  await expect
+    .poll(
+      async () => {
+        const [row] = await query<{ phase: string | null }>(
+          `SELECT c.state->'parties'->0->>'phase' AS phase FROM journey j
+             JOIN journey_checkpoint c ON c.journey_id = j.id
+             JOIN settlement s ON s.owner_id = j.player_id
+           WHERE s.id = $1 AND j.status = 'active'`,
+          [B.seat.settlementId],
+        );
+        return row?.phase ?? 'done';
+      },
+      { timeout: 180_000, intervals: [3000] },
+    )
+    .not.toBe('out');
 
   await Promise.all(ctxs.map((ctx) => ctx.close()));
 });

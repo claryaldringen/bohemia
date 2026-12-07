@@ -343,6 +343,13 @@ export interface JourneyFight {
 }
 
 /**
+ * Rozkaz hráče jeho lidem v cizím boji (Úloha B6 – groups.md, bod 7): rozkaz výpravy (Jdi, Domů,
+ * Přes okraj – z boje odejdou jako útočníci), nebo Útok na člověka `personId` výpravy `journeyId`
+ * v témže boji.
+ */
+export type DefendOrder = JourneyOrder | { kind: 'attack'; journeyId: string; personId: number };
+
+/**
  * Osedlání nebo sesednutí doma (expeditions.md – Koně; plán 2026-11-14 – Rozhodnutí 7): vesničan
  * `groomId` dojde do ohrady `pen` a přivede koně jezdcům `riders` (`saddle`), nebo dojde k jezdcům
  * a odvede koně do ohrady (`unsaddle`). Nikdo doma (`groomId` null) – jezdec dojde pro koně sám.
@@ -553,7 +560,9 @@ export type JourneyRecruit = Pick<
  * (`attack` – groups.md, Rozhodnutí plánu 1–4; `journey-parties.ts`), nebo napadení skupiny `party`
  * v boji `by` jiné výpravy (`engaged` – stojí, rozkazy hráče neplatí; `side` – přijatá k útočníkům,
  * Úloha A6) a její propuštění po boji
- * (`released` – hloučky na místo `at`, kde obránci stáli; null – nikdo nestojí; Úloha A2).
+ * (`released` – hloučky na místo `at`, kde obránci stáli; null – nikdo nestojí; Úloha A2; `left` –
+ * z boje odešli rozkazem jen někteří, Úloha B6), nebo rozkaz hráče obránce či hosta jeho lidem v boji
+ * této výpravy (`defend` – Úloha B6).
  */
 export type JourneyCommand =
   | {
@@ -581,6 +590,11 @@ export type JourneyCommand =
     }
   | { kind: 'attack'; people?: number[]; recruits?: JourneyRecruit[]; target: FightTarget }
   | { kind: 'engaged'; party: number; by: FightRef; side?: 'attack' }
+  /**
+   * Hráč obránce či hosta řídí své lidi `people` výpravy `journeyId` v boji `fightId` této výpravy
+   * (Úloha B6) – záměr cizího hráče; platí jen jeho lidem v tom boji (`defendPeople`).
+   */
+  | { kind: 'defend'; fightId: number; journeyId: string; people: number[]; order: DefendOrder }
   /** Pobít / Odvést / Nechat – co se vzdanými po nájezdu skupin lidí `people` (Úloha B4). */
   | { kind: 'surrender'; people?: number[]; order: SurrenderOrder }
   | {
@@ -588,6 +602,11 @@ export type JourneyCommand =
       party: number;
       by: FightRef;
       at: { cell: GridCell; pos: Pos } | null;
+      /**
+       * Z boje odešli rozkazem svého hráče jen lidé `people` (`defend` – Úloha B6): rozkaz `order`
+       * platí jim hned z místa `at`, ostatní lidé skupiny jsou v boji dál; chybí – konec boje.
+       */
+      left?: { people: number[]; order: JourneyOrder };
     };
 
 /** Tělo záměru – příkaz, nebo starý záměr (rozkaz bez lidí = všem; čte ho `commandOf`). */

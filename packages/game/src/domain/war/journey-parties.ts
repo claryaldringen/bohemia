@@ -3,7 +3,7 @@ import { ageYears } from '../village/people/people';
 import { directionBetween, sameCell, type GridCell } from '../village/people/world-grid';
 import { HUNT } from '../village/rules/rules-wildlife';
 import type { Pen, VillageState } from '../village/types';
-import { commandFighter } from './battle';
+import { commandFighter, type Fighter } from './battle';
 import { cellKey, type TickContext, type TickOut } from './campaign-tick';
 import type { CampaignPlace } from './campaign-types';
 import { dropHunters } from './hunt-fight';
@@ -13,6 +13,7 @@ import { joinHunt, leaveHunt, quarryOut, startHunt } from './journey-hunt';
 import type {
   FightRef,
   JourneyCartLoad,
+  JourneyFight,
   PartyTarget,
   HorseWork,
   JourneyCommand,
@@ -23,6 +24,7 @@ import type {
   JourneyRecruit,
   JourneyState,
 } from './journey-types';
+import type { Pos } from './march-grid';
 import { sendGroup } from './movement';
 import { inFight } from './orders';
 import { cleanPatrolSettings, patrolBlocks, validPatrolSettings } from './patrol-types';
@@ -62,8 +64,9 @@ function leads(a: JourneyMember, b: JourneyMember): boolean {
  * `startHunt`, honci vyjdou v tomto taktu; běží-li jiný lov, nic), útok na zvíře (`strike`),
  * nastavení hlídání (`patrol` – `setPatrol`), ztráty skupiny v boji s vojskem či jinou výpravou
  * (`army-losses` – `armyLosses`), Útok na skupinu jiné výpravy (`attack` – `attackPeople`),
- * napadení skupiny jinou výpravou (`engaged` – `engage`) a propuštění po boji (`released` –
- * `release`). Rozkazy hráče platí jen pro skupiny bez `engaged`, `recall` pro všechny. `ctx` je
+ * napadení skupiny jinou výpravou (`engaged` – `engage`), propuštění po boji (`released` –
+ * `release`) a rozkaz hráče jeho lidem v boji této výpravy (`defend` – `defendPeople`, hráč záměru
+ * `byPlayer`; Úloha B6). Rozkazy hráče platí jen pro skupiny bez `engaged`, `recall` pro všechny. `ctx` je
  * svět taktu pro příkazy, které čtou ves (koně
  * a vesničan); `out` dostane znalost map hloučků, které příkaz zastavil (zastavení je dojetí),
  * a události do vsi (`journey-horse`, `hunt-leave`).
@@ -73,6 +76,7 @@ export function applyCommand(
   command: JourneyCommand,
   ctx: TickContext,
   out: TickOut,
+  byPlayer: string = s.playerId,
 ): void {
   switch (command.kind) {
     case 'recall':
@@ -106,7 +110,10 @@ export function applyCommand(
       engage(s, command, out);
       break;
     case 'released':
-      release(s, command);
+      release(s, command, out);
+      break;
+    case 'defend':
+      defendPeople(s, command, byPlayer, out);
       break;
     case 'surrender':
       surrenderOrder(s, command);
@@ -169,11 +176,20 @@ function engage(
  * bojem `by` – `engaged` zmizí a její hloučky na mapě `at` stojí na místě, kde obránci stáli na
  * konci boje (úsek se spočte znovu; stojící hloučky na stejném místě splynou). Skupina venku
  * stojí a čeká od tohoto taktu; zlomení obránci (`army-losses` s `turnHome` před ním) jdou domů
- * odtud. Opakované či cizí propuštění – nic.
+ * odtud. Propuštění jen některých (`left` – z boje odešli rozkazem hráče, Úloha B6) – `leaveFight`.
+ * Opakované či cizí propuštění – nic.
  */
-function release(s: JourneyState, command: Extract<JourneyCommand, { kind: 'released' }>): void {
+function release(
+  s: JourneyState,
+  command: Extract<JourneyCommand, { kind: 'released' }>,
+  out: TickOut,
+): void {
   const party = s.parties.find((p) => p.id === command.party);
   if (party?.engaged === undefined || !sameFight(party.engaged, command.by)) return;
+  if (command.left !== undefined) {
+    leaveFight(s, party, command.left, command.at, out);
+    return;
+  }
   delete party.engaged;
   const at = command.at;
   if (at !== null) {
@@ -185,6 +201,47 @@ function release(s: JourneyState, command: Extract<JourneyCommand, { kind: 'rele
     mergeGroups(s, party.id, (a, b) => a.arrived && b.arrived && samePlace(a, b));
   }
   if (party.phase === 'out') party.arrivedTick = s.tick;
+}
+
+/**
+ * Lidé `left.people` skupiny `party` v cizím boji odešli z boje rozkazem hráče (Úloha B6 – jako
+ * útočník Jdi / Domů / Přes okraj, `orderPeople`): živí z nich tvoří vlastní skupinu (`gatherParty`;
+ * celá skupina – `engaged` zmizí), její hloučky na mapě `at` stojí tam, kde z boje odešli, a dostane
+ * rozkaz `left.order` (`orderParty`; nesousední políčko či mapa mimo místní mřížku – stojí). Ostatní
+ * lidé skupiny jsou v boji dál. Pozdější doručení téhož – nikdo z nich už ve skupině není, nic.
+ */
+function leaveFight(
+  s: JourneyState,
+  party: JourneyParty,
+  left: { people: number[]; order: JourneyOrder },
+  at: { cell: GridCell; pos: Pos } | null,
+  out: TickOut,
+): void {
+  const ids = new Set(left.people);
+  const groups = new Set(s.groups.filter((g) => g.party === party.id).map((g) => g.id));
+  const chosen = s.members.filter(
+    (m) => m.status === 'active' && groups.has(m.group) && ids.has(m.ref.personId),
+  );
+  if (chosen.length === 0) return;
+  const target = gatherParty(s, chosen, [], out);
+  delete target.engaged;
+  for (const g of s.groups) {
+    if (g.party !== target.id || at === null || !sameCell(g.cell, at.cell)) continue;
+    g.pos = { x: at.pos.x, z: at.pos.z };
+    g.leg = null;
+  }
+  mergeGroups(s, target.id, (a, b) => a.arrived && b.arrived && samePlace(a, b));
+  const leader = partyLeader(chosen)!;
+  const from = s.groups.find((g) => g.id === leader.group)!;
+  const order = left.order;
+  if (
+    (order.kind === 'cross' && directionBetween(from.cell, order.cell) === null) ||
+    leavesLocalMap(s, order)
+  ) {
+    if (target.phase === 'out') target.arrivedTick = s.tick;
+    return;
+  }
+  orderParty(s, target, order, { cell: { ...from.cell }, pos: { ...from.pos } });
 }
 
 /**
@@ -259,6 +316,90 @@ export function chooseFoe(
       commandFighter(fight.battle, f.id, { strike: foe });
     }
   }
+}
+
+/**
+ * Hráč řídí své lidi v boji této výpravy stejně jako útočník svou skupinu (groups.md, bod 7 – Martin
+ * 7. 12. 2026: „Obránce by měl řídit svoje lidi v boji stejně jako útočník a stejně jako je tomu
+ * v klasických realtimových strategiích, třeba v 0AD.“; plán 2026-12-06-groups – Úloha B6): záměr
+ * `defend` hráče `byPlayer` platí jen bojovníkům jeho lidí v boji `fightId` – lidé cíle (`d:<id>`)
+ * nebo hosta (`j:<výprava>:<id>`) z výpravy `journeyId`, jejíž hráč je `byPlayer`; cizí lidé, neznámý
+ * či skončený boj – nic. Rozkaz:
+ * - Útok na člověka (`attack`) – bojovník, který bojuje, ho napadne (`commandFighter` – `chosen`), je-li
+ *   v boji na druhé straně; po jeho pádu bojuje zase sám (`releaseChosen`) – jako klik útočníka na
+ *   člověka (`chooseFoe`);
+ * - Jdi, Domů, Přes okraj – z boje odejdou hned jako útočníci (`leaveFights`): bojovníci, kteří
+ *   neleží, jsou pryč z bojiště (`fled`) a jejich výprava dostane v tomto taktu propuštění jen jich
+ *   (`released.left`) s rozkazem a místem prvního z nich; ostatní lidé skupiny bojují dál.
+ */
+function defendPeople(
+  s: JourneyState,
+  command: Extract<JourneyCommand, { kind: 'defend' }>,
+  byPlayer: string,
+  out: TickOut,
+): void {
+  const fight = (s.fights ?? []).find((f) => f.id === command.fightId);
+  if (fight?.battle.outcome !== 'ongoing') return;
+  const prefix = fighterPrefix(fight, command.journeyId);
+  if (prefix === null || fightPlayer(fight, command.journeyId) !== byPlayer) return;
+  const b = fight.battle;
+  const mine = command.people
+    .map((id) => b.fighters.find((x) => x.id === `${prefix}${id}`))
+    .filter((f) => f !== undefined && f.state !== 'down') as Fighter[];
+  const order = command.order;
+  if (order.kind === 'attack') {
+    const foe = b.fighters.find((x) => x.id === foeId(s, fight, order.journeyId, order.personId));
+    if (foe === undefined || !inFight(foe)) return;
+    for (const f of mine) {
+      if (!inFight(f) || foe.side === f.side) continue;
+      f.controlled = true;
+      commandFighter(b, f.id, { strike: foe.id });
+    }
+    return;
+  }
+  if (mine.length === 0) return;
+  for (const f of mine) {
+    f.state = 'fled';
+    f.aim = null;
+    f.chosen = null;
+    f.goal = null;
+    f.controlled = false;
+  }
+  const party =
+    fight.target.journeyId === command.journeyId
+      ? fight.target.partyId
+      : fight.guests!.find((g) => g.journeyId === command.journeyId)!.partyId;
+  const first = mine[0]!;
+  (out.fightCommands ??= []).push({
+    journeyId: command.journeyId,
+    tick: s.tick,
+    body: {
+      kind: 'released',
+      party,
+      by: { journeyId: s.id, fightId: fight.id },
+      at: { cell: { ...fight.cell }, pos: { x: first.pos.x, z: first.pos.z } },
+      left: { people: mine.map((f) => f.ref), order: cloneData(order) },
+    },
+  });
+}
+
+/** Předpona id bojovníků lidí výpravy `journeyId` v boji: cíl `d:`, host `j:<výprava>:`; jinak null. */
+function fighterPrefix(fight: JourneyFight, journeyId: string): string | null {
+  if (fight.target.journeyId === journeyId) return 'd:';
+  return (fight.guests ?? []).some((g) => g.journeyId === journeyId) ? `j:${journeyId}:` : null;
+}
+
+/** Hráč výpravy `journeyId` v boji – cíle, nebo hosta; není v něm – null. */
+function fightPlayer(fight: JourneyFight, journeyId: string): string | null {
+  if (fight.target.journeyId === journeyId) return fight.target.playerId;
+  return (fight.guests ?? []).find((g) => g.journeyId === journeyId)?.playerId ?? null;
+}
+
+/** Id bojovníka člověka `personId` výpravy `journeyId` v boji výpravy `s` (útočník, cíl, host). */
+function foeId(s: JourneyState, fight: JourneyFight, journeyId: string, personId: number): string {
+  if (journeyId === s.id) return `a:${personId}`;
+  if (journeyId === fight.target.journeyId) return `d:${personId}`;
+  return `j:${journeyId}:${personId}`;
 }
 
 /**
