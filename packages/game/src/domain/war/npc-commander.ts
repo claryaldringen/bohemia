@@ -41,8 +41,11 @@ export function npcIntents(
   if (state.phase !== 'marching' && state.phase !== 'raiding') return [];
   const reason = turnReason(state, world);
   if (reason !== null) return [{ kind: 'turn-back', reason }];
-  return state.phase === 'marching' ? marchIntents(state) : raidIntents(state, field);
+  return state.phase === 'marching' ? marchIntents(state) : npcRaidIntents(state, field);
 }
+
+/** Co NPC velitel v nájezdu čte – boj a cíl (tažení i skupina výpravy – `journey-npc.ts`). */
+export type NpcRaidHost = Pick<CampaignState, 'battle' | 'target'>;
 
 /**
  * Bojovník, kterého NPC velitel v boji řídí: velitel, dokud bojuje (i prolamuje), jinak zástupce;
@@ -171,8 +174,9 @@ function marchIntents(s: CampaignState): IntentBody[] {
  * (`fastestApproach`) – vede skupinu k místu postupu a odtud napadne; jinak vezme, co je venku
  * (`plunder`). Bez opevnění se slabší vojsko obrátí. Nevidí-li nikoho, jde k nejbližším obráncům
  * (ví, kde ves stojí). Otevře-li se průchod hradbou, pošle skupiny dovnitř (`insideOrders`).
+ * Totéž dělá NPC velitel skupiny výpravy (`npcRaidOrders` – plán 2026-12-06-groups, Úloha B7).
  */
-function raidIntents(s: CampaignState, field: BattleField | null): IntentBody[] {
+export function npcRaidIntents(s: NpcRaidHost, field: BattleField | null): IntentBody[] {
   const b = s.battle;
   if (!b || b.outcome !== 'ongoing') return [];
   const leader = npcLeader(b);
@@ -213,7 +217,7 @@ function insideOrders(field: BattleField | null, b: BattleState, leader: Fighter
 
 /** Záměry velitele samého: koho napadnout, kam jít, nebo vzít, co je venku, či se obrátit. */
 function leaderIntents(
-  s: CampaignState,
+  s: NpcRaidHost,
   field: BattleField | null,
   b: BattleState,
   leader: Fighter,

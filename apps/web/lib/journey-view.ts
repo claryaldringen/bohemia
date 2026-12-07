@@ -133,6 +133,9 @@ export function expeditionReason(reason: ExpeditionReason, female = false, strik
       return 'Rod je chráněn.';
     case 'engaged':
       return 'V boji.';
+    // skupina s NPC velitelem (groups.md, bod 12d) – jméno velitele nese text odpovědi serveru
+    case 'npc-led':
+      return 'Vede je jiný.';
     case 'no-village':
     case 'nobody':
     case 'refused':

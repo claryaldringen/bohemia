@@ -1876,3 +1876,47 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   (pohled a příkaz do výpravy), `packages/db` `village-holds.db.test.ts` (varování výpravy drží
   ves, `activeAlarming`), web `routing.test.ts`, e2e `group-raid.spec.ts` (ves B za války uteče do
   lesa).
+
+## Skupina s NPC velitelem (plán 2026-12-06-groups – Úloha B7 – `domain/war/journey-npc.ts`)
+
+groups.md – body 12d a 13, Doplnění při Úloze B7. Skupinu s `JourneyParty.npcLead` (`personId` –
+člověk výpravy) vede NPC velitel: na ves útočí jako tažení vedené NPC, hráč mu dává rozkazy jen celé
+skupině. Ve hře ji zatím nic nezakládá – svolaný vojvoda, který přijde s muži sám (12d, 12e), ji
+založí s Úlohou B8; testy ji nastaví ve stavu.
+
+- **Rozkazy hráče** – `npcLedRefusal(s, kind, people)`: výběr zasáhne skupinu s NPC velitelem jen
+  zčásti, nebo jí dává jiný příkaz než `order` (Jdi, Přes okraj, Domů), `attack` a `patrol` (Stráž) →
+  jméno velitele (`leadMember` – i padlého), jinak null. `journeyTick` pouští záměry hráče výpravy
+  přes `npcCommands`: odmítnutý se zahodí; Jdi, Útok a Stráž výběru s celou NPC skupinou i dalšími
+  lidmi se rozdělí – každá NPC skupina dostane týž příkaz zvlášť (výběr celé jedné skupiny si nechá
+  její id – `gatherParty`, takže `npcLead` zůstane), ostatní lidé a rekruti s vozy zbytek. Cizí
+  záměry (`defend`, `alarm`) i příkazy kroku beze změny. Use-case `select` (`expedition.ts`) odmítne
+  dřív, než se cokoli zapíše: `npc-led` s textem „Vede je {jméno}.“ (`ExpeditionRefused.text`; web
+  `expeditionReason` bez textu „Vede je jiný.“).
+- **Nájezd** – `npcRaidLead(s, raid)`: první skupina nájezdu se živým velitelem mezi útočníky
+  (`raid.people`). `raidHostOf` mu dá velení (`commander` = velitel, `liveCommand` false – vzdané
+  šlechtice zajme vždy, obyčejné podle Pobít / Odvést / Nechat skupiny, jako tažení vedené NPC).
+  `raidStep` před `raidTick` volá `npcRaidOrders(s, raid, host, ctx, capacityKg)` (nosnost
+  `capacityOf`): důvod obratu → `turnBack` (ústup – `leaveBattle`), konec nájezdu a NPC skupina
+  `turnHome`; jinak v běžícím boji `npcControl` (řízený je jen `npcLeader` – jako `syncControl`
+  tažení, i jako `RaidHooks.syncControl`) a záměry `npcRaidIntents` (`npc-commander.ts`): `strike`
+  a `march` velitelovu bojovníkovi (`commandFighter`), `plunder` (boj `attackers` + `plundered`),
+  `set-order` (`setGroupOrder` – dovnitř průchodem), `turn-back`. Velitel, který přišel do běžícího
+  boje s další skupinou (`joinRaid`), se stane velitelem boje (`BattleState.commander`). Skupiny hráče
+  v témže nájezdu se drží velitele (`follow-leader`).
+- **Obrat** – `npcTurnReason(s, p, world, raid)` (tytéž meze jako tažení – `WAR.npc`): bod zlomu
+  skupiny velitele v boji nebo padlá či v boji prchající polovina lidí skupiny (`routed`), kořist
+  jídla dosáhla nosnosti nájezdu (`arrived`), jídla zbývá jen na cestu domů (`supplies` –
+  `foodDaysLeft` skupiny proti dnům chůze domů vzdušnou čarou, `walkDays` od hloučku velitele).
+- **Mimo nájezd** – `npcStep(s, world)` v taktu po čekání skupin: skupina bez živého velitele
+  (`npcLeaderOf` – padl, není v ní) jde domů (jako rozpad tažení bez velitele); jinak se obrátí ze
+  stejných důvodů bez boje. Skupina na cestě domů, v nájezdu a napadená skupina se nepočítá. V boji
+  skupin (útok na skupinu, obrana) bojuje každý sám jako u skupiny hráče.
+- **Po nájezdu** – vyhraje-li (i `plunder`), skupina stojí a čeká na rozkaz hráče jako každá
+  (Rozhodnutí plánu 7); zlomená jde domů.
+- Testy: `war/__tests__/journey-npc.test.ts` (slabší ves napadne a vyhraje, velitel boje řízený
+  NPC, po kouscích; slabší skupina se obrátí bez boje, skupina hráče bojuje; silná ves za palisádou –
+  jen, co je venku; silnější skupina u palisády – brána proseknutá, dovnitř, výhra; jídlo jen na cestu
+  domů, padlý velitel; rozkaz části, Osedlat, výběr s dalšími lidmi),
+  `application/__tests__/expedition-npc.test.ts` (`npc-led` s textem, nic se nezapíše; Jdi celé
+  skupině projde).

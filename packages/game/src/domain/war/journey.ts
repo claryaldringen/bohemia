@@ -40,6 +40,7 @@ import {
   joinCarts,
   journeyCarts,
 } from './journey-carts';
+import { npcCommands, npcStep } from './journey-npc';
 import { herdHead, keepHerd, lootHome } from './journey-raid';
 import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntTick, startHunt } from './journey-hunt';
@@ -299,7 +300,9 @@ function journeyTick(
       journeyAlarmIntent(s, intent.byPlayer, command.alarm, intent.tick, ctx, out);
       continue;
     }
-    applyCommand(s, command, ctx, out, intent.byPlayer);
+    // skupina s NPC velitelem – rozkaz jen celé skupině, NPC skupina zvlášť (Úloha B7)
+    const commands = intent.byPlayer === s.playerId ? npcCommands(s, command) : [command];
+    for (const c of commands) applyCommand(s, c, ctx, out, intent.byPlayer);
     if (command.kind === 'army-losses') losses = true;
   }
   // ztráty skupiny v boji s vojskem či jinou výpravou (Úloha 12, groups Úloha A2): hloučky bez
@@ -323,6 +326,8 @@ function journeyTick(
     }
     if (p.phase === 'out' && p.arrivedTick !== null && tick - p.arrivedTick > wait) turnHome(s, p);
   }
+  // NPC velitelé mimo nájezd – obrat domů (Úloha B7)
+  npcStep(s, ctx.world);
   huntStep(s, tick, ctx, out);
   // útoky a boje skupin (plán 2026-12-06-groups – Úloha A1): ztráty jako u lovu
   if (!journeyFinished(s) && fightTick(s, tick, ctx, out)) afterLosses(s, out);

@@ -7,6 +7,7 @@ import { MissingData, villageEvent, type TickContext, type TickOut } from './cam
 import { fightStrength } from './fight-strength';
 import { journeyCarts } from './journey-carts';
 import { homeVillage, riderHorse } from './journey-horses';
+import { npcControl, npcRaidLead, npcRaidOrders } from './journey-npc';
 import { stopRest, turnHome } from './journey-parties';
 import type {
   JourneyGroup,
@@ -49,7 +50,9 @@ export function inRaid(s: JourneyState, p: JourneyParty): boolean {
  * kdo nájezd nevede (jiná skupina, padl, ves ho nezná), stojí mimo boj (`deserted`, `fallen`).
  * Hloučky jsou hloučky útočících skupin (tytéž objekty – konec boje je posune), kořist, boj
  * a objevené stavby jsou z `raid` (volající je po taktu zapíše zpět – `raidStep`). Velitel žádný:
- * bojují všichni sami, volba ke vzdaným platí i pro muže rodu (hráč vede – `liveCommand`).
+ * bojují všichni sami, volba ke vzdaným platí i pro muže rodu (hráč vede – `liveCommand`). Vede-li
+ * nájezd skupina s NPC velitelem (`npcRaidLead` – Úloha B7), je velitelem její velitel a vede NPC
+ * (`liveCommand` false – vzdané šlechtice zajme vždy, jako tažení vedené NPC).
  */
 export function raidHostOf(
   s: JourneyState,
@@ -90,6 +93,7 @@ export function raidHostOf(
     };
   });
   const surrendered = s.parties.find((p) => parties.has(p.id) && p.surrendered)?.surrendered;
+  const npc = npcRaidLead(s, raid);
   return {
     id: s.id,
     seed: deriveSeed(s.seed, `raid:${raid.id}`),
@@ -97,7 +101,9 @@ export function raidHostOf(
     day: s.day,
     playerId: s.playerId,
     leaderName: s.leaderName ?? '',
-    commander: { ...NO_COMMANDER },
+    commander: npc
+      ? { villageId: s.home.villageId, personId: npc.leader.ref.personId }
+      : { ...NO_COMMANDER },
     deputy: null,
     assembly: s.home,
     target: raid.target,
@@ -107,7 +113,7 @@ export function raidHostOf(
     loot: raid.loot,
     captives: raid.captives,
     ...(surrendered ? { surrendered } : {}),
-    liveCommand: true,
+    liveCommand: npc === null,
     ...(raid.raidDay !== undefined ? { raidDay: raid.raidDay } : {}),
     ...(s.plagueUntil !== undefined ? { plagueUntil: s.plagueUntil } : {}),
     discovered: raid.discovered,
@@ -221,7 +227,8 @@ function joinRaid(s: JourneyState, raid: JourneyRaid, p: JourneyParty, out: Tick
  * postaví bojiště). Ves dostane `raid-day` na každý den boje. Konec boje: výsledek do vsí jednou
  * (`reportRaid` s nosností skupiny – `capacityOf`), kořist lidem, vozům a stádu (`takeSpoils`),
  * útočníci zlomení jdou domů, jinak stojí a čekají (Rozhodnutí plánu 7). Ztráty útočníků jdou do
- * domovské vsi (`syncPeople`). Vrátí, zda byly.
+ * domovské vsi (`syncPeople`). Vede-li nájezd NPC velitel (Úloha B7), rozhodne před taktem boje
+ * (`npcRaidOrders`); obrátí-li se, nájezd skončí ústupem a jeho skupina jde domů. Vrátí, zda byly.
  */
 export function raidStep(
   s: JourneyState,
@@ -233,19 +240,26 @@ export function raidStep(
   const host = raidHostOf(s, raid, homeVillage(s, ctx));
   const leading = new Set(host.members.flatMap((m, i) => (m.status === 'active' ? [i] : [])));
   let ended = false;
+  const npc = npcRaidLead(s, raid);
   const hooks: RaidHooks = {
     turnBack: () => {
       ended = true;
       leaveBattle(host);
     },
-    syncControl: () => undefined,
+    syncControl: () => (npc ? npcControl(host.battle) : undefined),
     lookAtTarget: () => undefined,
   };
+  let npcHome = false;
   if (leading.size === 0) hooks.turnBack('arrived');
   else {
     dropStrays(host);
     admitAttackers(host, ctx);
-    raidTick(host, tick, ctx, out, hooks);
+    // obrat NPC velitele (důvod jen pro tažení – skupina jde domů vždy stejně): ústup z boje
+    npcHome = npc !== null && npcRaidOrders(s, raid, host, ctx, capacityOf(s, raid)) !== null;
+    if (npcHome) {
+      ended = true;
+      leaveBattle(host);
+    } else raidTick(host, tick, ctx, out, hooks);
   }
   if (host.battle?.outcome === 'ongoing' || (host.battle && raid.raidDays === undefined)) {
     raidDay(s, raid, host, out);
@@ -260,6 +274,7 @@ export function raidStep(
   if (host.plagueUntil !== undefined) s.plagueUntil = host.plagueUntil;
   const losses = syncPeople(s, host, leading, out);
   if (ended || raid.raidDay !== undefined) finishRaid(s, raid, out);
+  if (npcHome && npc && npc.party.phase === 'out') turnHome(s, npc.party);
   return losses;
 }
 

@@ -1982,7 +1982,10 @@ Rozpad). Čísla `WAR.npc` (`attackRatio` 1,5, `lostShare` 0,5) a `WAR.absentLea
   jinak `plunder` (boj `attackers` + `BattleState.plundered` → `raidResultOf` bere útočiště za
   nedobyté – kořist jen zvenku). Nevidí-li nikoho, jde k nejbližšímu obránci (`march`).
   `npcIntents(state, world, field)` – `field` je bojiště nájezdu (`battleFieldOf` v `raid.ts`);
-  bez něj (testy) velitel o hradbě neví.
+  bez něj (testy) velitel o hradbě neví. Záměry nájezdu dává `npcRaidIntents(host, field)` nad
+  `NpcRaidHost` (jen `battle` a `target`) – volá ji i nájezd skupiny výpravy s NPC velitelem
+  (plán 2026-12-06-groups – Úloha B7; `npcRaidOrders` v `journey-npc.ts`, obrat skupina počítá
+  sama – journey.md, Skupina s NPC velitelem).
 - **NPC velitel u hradby (hradby Ú20)** – `domain/war/npc-assault.ts`, `fastestApproach(field, b,
 men, from)` → `{ fort, segment, at, method, hours }` | null. Mezery, průlomy boje a nejrychlejší
   místo prolomení každého opevnění bere z boje – `fortPassages` v `battle.ts` (stejné `wallsOf`
@@ -2000,7 +2003,7 @@ men, from)` → `{ fort, segment, at, method, hours }` | null. Mezery, průlomy 
     ho `fortsContaining` měl za uvnitř) přes `leadTo`: vede-li přímka přes obvod (úseky i tětivy
     rohů, blokuje vše), napřed radiálně ven na kruh obchůzky (nejvzdálenější roh + 5 m), pak po
     kruhu (půlením k nejdelší tětivě bez hradby) – boj sám kolem hradby nechodí (`stepToward` jen
-    klouže podél stěny a na rohu uvízne). `raidIntents`: u místa (do 3 m) `strike` na nejbližšího
+    klouže podél stěny a na rohu uvízne). `npcRaidIntents`: u místa (do 3 m) `strike` na nejbližšího
     obránce nejslabší skupiny (u hradby muži volí postup místa sami – `startCrossing`,
     `chooseSpot`), jinak `march` na `approachStep` (nový bod, až se posune o víc než 3 m).
     `insideOrders` (před záměry velitele, i když drží napadeného): stojí-li obránci uvnitř obvodu

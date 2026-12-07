@@ -206,6 +206,13 @@ export interface JourneyParty {
    * odvést (jako tažení).
    */
   surrendered?: SurrenderOrder;
+  /**
+   * Skupinu vede NPC velitel – člověk `personId` výpravy (groups.md – body 12d a 13; plán
+   * 2026-12-06-groups – Úloha B7; `journey-npc.ts`): na ves útočí jako tažení vedené NPC (cíl,
+   * prolomení, ústup – `npc-commander.ts`), hráč mu dává rozkazy jen celé skupině (Jdi, Útok, Stráž,
+   * Domů), jednotlivé lidi neřídí. Chybí – skupinu řídí hráč.
+   */
+  npcLead?: { personId: number };
 }
 
 /** Boj výpravy `journeyId` s id `fightId` (`JourneyFight.id`) – odkaz napadené skupiny. */

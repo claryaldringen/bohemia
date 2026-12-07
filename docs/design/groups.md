@@ -287,6 +287,26 @@ Doplnění při Úloze B5 (7. 12. 2026, body 9 a 14 – návrh Clauda, kde Marti
 - **Bílá vlajka** (vzdání vojvody) je jen před tažením – před skupinou ji ves nemá.
 - **Obránce vidí** boj nájezdu ve své vsi, průvod uprchlíků a posla ve scéně jako u tažení.
 
+Doplnění při Úloze B7 (7. 12. 2026, body 12d a 13 – návrh Clauda, kde Martin nerozhodl):
+
+- **Kdo skupinu s NPC velitelem vyšle** – sám od sebe dnes žádný NPC rod neútočí ([válka](war.md) –
+  vsi NPC správce „samy nevyrážejí“); tažení vedl NPC velitel, jen když velel jiný muž než hráčův,
+  hráč byl pryč nebo velitel padl – v jedné skupině to odpadá (body 6 a 7). Zbývá svolaný vojvoda,
+  který přijde s muži sám (12d, 12e) – jeho skupinu založí svolání (Úloha B8, po dořešení 12c).
+  Teď je hotové, jak taková skupina jedná.
+- **Na ves útočí jako tažení vedené NPC** – tatáž pravidla a čísla: nejslabší skupinu obránců
+  v dohledu napadne při 1,5násobné přesile, slabší se obrátí domů; obránce za hradbou napadne jen
+  s postupem nejvýš 1 herní den (obejde hradbu k nejrychlejšímu místu, po prolomení pošle lidi
+  dovnitř), jinak vezme, co je venku; vzdané šlechtice zajme vždy. Útočí-li na tutéž ves i skupina
+  hráče, vede nájezd NPC velitel a lidé hráče se drží jeho.
+- **Rozkazy hráče** – celé skupině Jdi (i Přes okraj), Útok, Stráž a Domů; rozkaz části skupiny
+  a ostatní (Osedlat, Sesednout, Pobít / Odvést / Nechat, útok na zvíře) odmítne „Vede je
+  {jméno}.“. Vybere-li hráč skupinu s dalšími lidmi, jde NPC skupina na týž rozkaz zvlášť.
+- **Obrat domů** jako tažení – bod zlomu jeho skupiny, padlá či prchající polovina jeho lidí, plná
+  nosnost, jídla jen na cestu domů. Vyhraje-li, stojí a čeká na rozkaz hráče jako každá skupina.
+- **Padne-li velitel**, jeho lidé jdou domů (jako rozpad tažení bez velitele).
+- V boji s jinou skupinou (útok na skupinu, obrana) bojuje každý sám jako u skupiny hráče.
+
 ## Body k rozhodnutí
 
 | #   | Bod                    | Návrh Clauda                                                                                                                                                                                    | Dnes v rozporu                                                              |

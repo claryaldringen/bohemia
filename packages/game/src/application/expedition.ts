@@ -47,6 +47,7 @@ import {
 } from '../domain/war';
 import { takeTravelCarts } from '../domain/war/journey-carts';
 import { takeTravelFood } from '../domain/war/journey-food';
+import { npcLedRefusal } from '../domain/war/journey-npc';
 import { recruitMember } from '../domain/war/journey-parties';
 import { mapGrid } from './campaign-view';
 import { journeyCells, type CampaignRepository, type JourneyCells } from './campaigns';
@@ -126,7 +127,8 @@ export type ExpeditionRefusal =
   | 'no-target'
   | 'not-at-war'
   | 'protected'
-  | 'engaged';
+  | 'engaged'
+  | 'npc-led';
 
 /** Odmítnutý příkaz; `text` – důvod ochrany rodu (`protectedReason`) u `protected`. */
 export interface ExpeditionRefused {
@@ -335,12 +337,13 @@ interface Plan extends Picked {
 /**
  * Výběr hráče rozdělený podle příkazu (bez zápisu a bez dotazu na rod a mapy): špatný výběr
  * (`nobody`), cizí ves (`no-village`), útok bez zvířete venku (`no-quarry` – `quarryOut`), nikdo
- * nemůže (důvod prvního odmítnutého, jinak `nobody`).
+ * nemůže (důvod prvního odmítnutého, jinak `nobody`), skupině s NPC velitelem jen část nebo jiný
+ * příkaz než Jdi, Útok, Stráž a Domů (`npc-led` – „Vede je {jméno}.“; groups.md, bod 12d).
  */
 async function select(
   deps: ExpeditionDeps,
   input: ExpeditionInput,
-): Promise<Picked | { ok: false; reason: ExpeditionRefusal }> {
+): Promise<Picked | ExpeditionRefused> {
   if (!validPeople(input.people)) return NOBODY;
   const own = await findPlayerVillage(deps, input);
   if (!own) return { ok: false, reason: 'no-village' };
@@ -355,6 +358,10 @@ async function select(
   };
   if (input.command.kind === 'strike' && !(journey?.hunt && quarryOut(journey.hunt))) {
     return { ok: false, reason: 'no-quarry' };
+  }
+  const led = journey ? npcLedRefusal(journey, input.command.kind, input.people) : null;
+  if (led !== null) {
+    return { ok: false, reason: 'npc-led', text: led ? `Vede je ${led}.` : 'Vede je jiný.' };
   }
   const split = splitPeople(situation, input.people, input.command);
   const chosen = chooseFor(input.command, split, journey);
