@@ -7,6 +7,7 @@ import { useTravellers } from '@/hooks/use-travellers';
 import { setE2EHook, type E2EHooks } from '@/lib/e2e-hooks';
 import {
   sceneFightOf,
+  sceneFightSeatsOf,
   sceneHuntOf,
   sceneJourneysOf,
   type ExpeditionView,
@@ -43,9 +44,14 @@ export function useJourneyScene({
   }, [scene, journeys]);
   // boj skupin na mapě vsi (plán 2026-12-06-groups – Úloha A4) – tažení na mapě má přednost
   const fight = useMemo(() => sceneFightOf({ own, visitors, cell }), [own, visitors, cell]);
+  // kdo je který bojovník – výběr a Útok ve scéně boje (Úloha B6)
+  const seats = useMemo(
+    () => sceneFightSeatsOf({ own, visitors, cell, villageId }),
+    [own, visitors, cell, villageId],
+  );
   useEffect(() => {
-    scene?.setJourneyFight(fightWarOf(fight));
-  }, [scene, fight]);
+    scene?.setJourneyFight(fightWarOf(fight), seats);
+  }, [scene, fight, seats]);
   useEffect(() => () => scene?.setJourneyFight(null), [scene]);
 
   // kdo jde mapou vsi – karavany kupců a cesty mezi vsemi (docs/code/scene-village.md – Karavany
@@ -101,6 +107,7 @@ export function journeySceneHook(scene: LandscapeScene): NonNullable<E2EHooks['j
         speed: p.speed,
       })),
       banner: stats.banner,
+      fighters: stats.fighters,
       phase: stats.phase,
       led: stats.led,
       groom: stats.groom,

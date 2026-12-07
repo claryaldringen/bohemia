@@ -289,11 +289,11 @@ describe('expeditionPersonState', () => {
 });
 
 describe('Útok (plán 2026-12-06-groups – Úloha A4)', () => {
-  it('Útok u člena skupiny i člověka doma; zašedlý „V boji.“, jsou-li všichni v napadené skupině', () => {
+  it('Útok u člena skupiny, člověka doma i v cizím boji (obránce řídí své lidi – Úloha B6)', () => {
     expect(expeditionButtons([person({ rider: false })]).attack).toBe('enabled');
     expect(expeditionButtons([person({ inParty: true })]).attack).toBe('enabled');
     const engaged = person({ inParty: true, engaged: true });
-    expect(expeditionButtons([engaged]).attack).toEqual({ disabled: 'V boji.' });
+    expect(expeditionButtons([engaged]).attack).toBe('enabled');
     expect(expeditionButtons([engaged, person({ personId: 2 })]).attack).toBe('enabled');
     expect(expeditionButtons([]).attack).toBe('hidden');
   });
@@ -318,7 +318,7 @@ describe('Útok (plán 2026-12-06-groups – Úloha A4)', () => {
     expect(toggle).toHaveBeenCalledTimes(1);
   });
 
-  it('zaměřování běží – tlačítko stisknuté; obránce v boji – zašedlé s důvodem, klik nic', async () => {
+  it('zaměřování běží – tlačítko stisknuté; obránce v boji – Útok jde jako útočníkovi', async () => {
     const toggle = vi.fn();
     await act(async () => {
       root.render(
@@ -339,10 +339,10 @@ describe('Útok (plán 2026-12-06-groups – Úloha A4)', () => {
         />,
       );
     });
-    expect(q('expedition-attack')?.disabled).toBe(true);
-    expect(tip('expedition-attack')).toBe('Útok – V boji.');
+    // obránce v boji – Útok jde jako útočníkovi (Úloha B6)
+    expect(q('expedition-attack')?.disabled).toBe(false);
     act(() => q('expedition-attack')!.click());
-    expect(toggle).not.toHaveBeenCalled();
+    expect(toggle).toHaveBeenCalled();
   });
 
   it('bez zaměřování (attack chybí) – Útok se neukáže', async () => {

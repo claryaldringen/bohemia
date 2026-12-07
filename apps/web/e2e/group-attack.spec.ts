@@ -3,14 +3,24 @@ import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { E2E_ENV } from '../playwright.config';
 import { useUniqueClientIp } from './helpers';
-import { journeyScene, placeJourney, screenOf, sendLord, villageWithMen } from './journey-helpers';
+import {
+  journeyScene,
+  placeJourney,
+  screenOf,
+  selectPeople,
+  sendSelected,
+  villageWithMen,
+} from './journey-helpers';
 import { pollVillage, query } from './village-helpers';
 
 // Útok skupiny výpravy a ves reaguje (groups.md – body 8, 9; plán 2026-12-06-groups – Úloha A5),
 // hra s workerem: skupina rodu B stojí u vsi A; A vybere vojvodu, tlačítko Útok a klik na jezdce B
 // – přepadení bez války. Válka začne prvním bojem (počet válek 1), hráč B dostane
 // upozornění „Bořivoj napadl naše lidi!“ a ves A za války skupinu B spatří –
-// „Vesničan spatřil cizí vojsko u vsi …!“ (řetěz varování – Úloha B5).
+// „Vesničan spatřil cizí vojsko u vsi …!“ (řetěz varování – Úloha B5). Obránce řídí své lidi
+// v boji (Úloha B6): B vybere svého muže v boji klikem ve scéně, pravým tlačítkem ho pošle na
+// útočníka a pak skupinu pošle Domů. Obě skupiny jdou ve třech (vojvoda a dva muži rodu); worker
+// po otevření boje stojí (SIGSTOP), dokud B neklikne – boj v bodu výpravy A pak běží.
 
 const WORKER_DIR = path.join(import.meta.dirname, '../../worker');
 let worker: ChildProcess | null = null;
@@ -74,8 +84,9 @@ test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení, cizí vo
     [B.seat.settlementId],
   );
 
-  // výprava B (vojvoda) stojí u vsi A – A ji vidí
-  await sendLord(b, B, { x: B.dwelling.x + 45, z: B.dwelling.z });
+  // výprava B (vojvoda a dva muži) stojí u vsi A – A ji vidí
+  await selectPeople(b, [B.lordId, ...B.menIds]);
+  await sendSelected(b, { x: B.dwelling.x + 45, z: B.dwelling.z });
   const [cellA] = await query<{ x: number; y: number }>(
     'SELECT grid_x AS x, grid_y AS y FROM settlement WHERE id = $1',
     [A.seat.settlementId],
@@ -91,8 +102,11 @@ test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení, cizí vo
     )
     .toBe(true);
 
-  // A pošle vojvodu kousek od vsi; vybraný vojvoda – tlačítko Útok a klik na jezdce B
-  await sendLord(a, A, { x: A.dwelling.x - 15, z: A.dwelling.z - 25 });
+  // B sleduje svou skupinu na mapě vsi A (odznak výjezdu) – boj uvidí hned
+  await b.getByTestId('lord-away-badge').click();
+  // A pošle vojvodu a dva muže kousek od vsi; vybraní – tlačítko Útok a klik na jezdce B
+  await selectPeople(a, [A.lordId, ...A.menIds]);
+  await sendSelected(a, { x: A.dwelling.x - 15, z: A.dwelling.z - 25 });
   await a.evaluate(([x, z]) => window.__bohemiaE2E!.moveCameraTo!(x!, z!), [near.x, near.z]);
   const attack = a.getByTestId('expedition-attack');
   await expect(attack).toBeEnabled({ timeout: 60_000 });
@@ -101,6 +115,8 @@ test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení, cizí vo
       async () => {
         await pollVillage(a);
         const wars = Number(await a.getByTestId('war-count').getAttribute('data-wars'));
+        // boj se otevřel – worker se zastaví, ať boj v posledním bodu výpravy A trvá, než B klikne
+        if (wars > 0) worker?.kill('SIGSTOP');
         if (wars > 0) return wars;
         const rider = (await journeyScene(a)).riders.find((r) => !r.own);
         if (!rider) return 0;
@@ -113,16 +129,52 @@ test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení, cizí vo
     )
     .toBe(1);
 
+  // obránce řídí své lidi v boji (groups.md, bod 7; Úloha B6): B klikne na svého muže v boji ve
+  // scéně (vybere jen jeho – kroužek) a pravým tlačítkem ho pošle na útočníka – záměr `defend`
+  // s Útokem do výpravy A
+  await expect
+    .poll(
+      async () => {
+        const fighters = (await journeyScene(b)).fighters ?? [];
+        const mine = fighters.find((f) => f.own);
+        const foe = fighters.find((f) => !f.own);
+        if (!mine || !foe) return 'no-fight';
+        const at = await screenOf(b, mine.x, mine.z);
+        await b.mouse.click(at.x, at.y - 10);
+        const chosen = ((await journeyScene(b)).fighters ?? []).filter((f) => f.selected);
+        if (chosen.length !== 1 || chosen[0]!.id !== mine.id) return 'not-selected';
+        const to = await screenOf(b, foe.x, foe.z);
+        await b.mouse.click(to.x, to.y - 10, { button: 'right' });
+        return 'sent';
+      },
+      { timeout: 120_000, intervals: [500] },
+    )
+    .toBe('sent');
+  await expect
+    .poll(
+      async () => {
+        const rows = await query<{ order: string | null }>(
+          `SELECT i.body->'order'->>'kind' AS order FROM journey_intent i
+             JOIN journey j ON j.id = i.journey_id
+             JOIN settlement s ON s.owner_id = j.player_id
+           WHERE s.id = $1 AND i.body->>'kind' = 'defend'`,
+          [A.seat.settlementId],
+        );
+        return rows.map((r) => r.order);
+      },
+      { timeout: 30_000 },
+    )
+    .toContain('assault');
+  worker?.kill('SIGCONT');
+
   // boj se otevřel (upozornění jde jen s novým bojem) – hráč napadené skupiny se to dozví; ves A za
-  // války skupinu B spatří. Boj jednoho proti jednomu skončí za pár taktů, kresbu boje ve scéně
-  // hlídají unit testy (`sceneFightOf` – Úloha A4).
+  // války skupinu B spatří
   await notice(b, 'Bořivoj napadl naše lidi!');
   // řetěz varování (Úloha B5): vesničan nebo vojvoda doma skupinu spatří
   await notice(a, /Vesničan spatřil cizí vojsko u vsi/);
 
-  // obránce řídí své lidi v boji (groups.md, bod 7; Úloha B6): B vybere napadeného vojvodu (odznak
-  // výjezdu) a pošle ho Domů – rozkaz projde (dřív „V boji.“): běží-li boj, dostane ho výprava A
-  // (`defend` – útěk a domů po boji), jinak jeho výprava; vojvoda B na místě nezůstane
+  // a pak skupinu pošle Domů – rozkaz projde (dřív „V boji.“): běží-li boj, dostane ho výprava A
+  // (`defend` – z boje hned domů), jinak jeho výprava; skupina B na místě nezůstane
   await b.getByTestId('lord-away-badge').click();
   const home = b.getByTestId('expedition-home');
   await expect(home).toBeVisible({ timeout: 60_000 });

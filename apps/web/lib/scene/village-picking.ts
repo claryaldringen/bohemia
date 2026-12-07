@@ -129,7 +129,13 @@ export type VillageTarget =
    * postava zmizí (vejde domů, za kraj mapy). Id osoby je jedinečné jen ve vsi: `villageId` nese
    * člověk jiné vsi hráče (člen její výpravy ve scéně); chybí – ves scény.
    */
-  | { kind: 'person'; id: number; villageId?: string }
+  | {
+      kind: 'person';
+      id: number;
+      villageId?: string;
+      /** Jen tento člověk, ne celá jeho skupina – bojovník v boji skupin (Úloha B6). */
+      alone?: true;
+    }
   /**
    * Víc lidí jedné domovské vsi (expeditions.md – Výběr a skupina): Shift + klik, nebo klik na
    * člena skupiny venku (vybere se celá skupina). Pravé tlačítko jim dá rozkaz. `villageId` jako

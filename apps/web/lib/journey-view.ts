@@ -2,6 +2,7 @@ import type {
   ExpeditionRefusal,
   ExpeditionView,
   ExpeditionVisitor,
+  FightRoster,
   GridCell,
   HuntView,
   JourneyView,
@@ -469,16 +470,67 @@ export function sceneFightOf(input: {
   visitors: readonly ExpeditionVisitor[];
   cell: GridCell | null;
 }): WarSceneBattle | null {
+  return sceneFightSource(input)?.battle ?? null;
+}
+
+/** Boj na mapě scény (`sceneFightOf`) a kdo je který bojovník (nájezd – nikdo, Úloha B6). */
+function sceneFightSource(input: {
+  own: readonly ExpeditionView[];
+  visitors: readonly ExpeditionVisitor[];
+  cell: GridCell | null;
+}): { battle: WarSceneBattle; roster: FightRoster } | null {
   const { cell } = input;
   if (!cell) return null;
   for (const view of input.own) {
     const fight = view.fights.find((f) => sameCell(f.cell, cell));
-    if (fight) return fight.battle;
+    if (fight) return { battle: fight.battle, roster: fight.roster };
     // nájezd skupiny na ves (Úloha B4c) – boj u vsi s hradbami jako boj tažení
     const raid = view.raids?.find((r) => sameCell(r.cell, cell));
-    if (raid) return raid.battle;
+    if (raid) return { battle: raid.battle, roster: {} };
   }
-  return input.visitors.find((v) => v.fight)?.fight ?? null;
+  const visitor = input.visitors.find((v) => v.fight);
+  return visitor?.fight ? { battle: visitor.fight, roster: visitor.fightRoster ?? {} } : null;
+}
+
+/**
+ * Bojovník boje ve scéně (plán 2026-12-06-groups – Úloha B6): výprava, skupina a osoba (cíl Útoku
+ * pravým tlačítkem); `own` – člověk hráče (výběr klikem a tažením), `villageId` – jeho ves, není-li
+ * to ves scény (jako `SceneJourney.villageId`).
+ */
+export interface SceneFighterSeat {
+  journeyId: string;
+  partyId: number;
+  personId: number;
+  own: boolean;
+  villageId?: string;
+}
+
+/** Bojovníci boje ve scéně podle id bojovníka. */
+export type SceneFightSeats = Readonly<Record<string, SceneFighterSeat>>;
+
+/**
+ * Kdo je který bojovník boje, který scéna kreslí (`sceneFightOf` – vlastní boj, nájezd bez nikoho,
+ * nebo cizí boj s lidmi hráče); ves scény `villageId` se u lidí hráče vynechá.
+ */
+export function sceneFightSeatsOf(input: {
+  own: readonly ExpeditionView[];
+  visitors: readonly ExpeditionVisitor[];
+  cell: GridCell | null;
+  villageId: string | null;
+}): SceneFightSeats {
+  const roster = sceneFightSource(input)?.roster ?? {};
+  const out: Record<string, SceneFighterSeat> = {};
+  for (const [id, seat] of Object.entries(roster)) {
+    const village = seat.villageId;
+    out[id] = {
+      journeyId: seat.journeyId,
+      partyId: seat.partyId,
+      personId: seat.personId,
+      own: village !== null,
+      ...(village !== null && village !== input.villageId ? { villageId: village } : {}),
+    };
+  }
+  return out;
 }
 
 /** Odpověď `GET /api/journey?visitors=<ves>` – jezdci na mapě vsi, nebo chyba. */

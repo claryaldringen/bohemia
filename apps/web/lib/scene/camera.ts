@@ -98,8 +98,11 @@ export function createRtsCamera(
     halfExtent: number;
     start: { x: number; z: number };
     groundHeight: (x: number, z: number) => number;
-    /** Posouvá samotné levé tažení krajinou? (Ne, když se umisťuje stavba nebo maluje pole.) */
-    leftDragPans: () => boolean;
+    /**
+     * Posouvá samotné levé tažení krajinou? (Ne, když se umisťuje stavba nebo maluje pole, ani při
+     * výběru bojovníků obdélníkem.)
+     */
+    leftDragPans: (event: PointerEvent) => boolean;
   },
 ): RtsCamera {
   const { halfExtent, groundHeight } = options;
@@ -225,7 +228,7 @@ export function createRtsCamera(
     lastPressPanned = false;
     endDrag();
     const withSpace = spaceHeld;
-    if (!withSpace && !options.leftDragPans()) return;
+    if (!withSpace && !options.leftDragPans(event)) return;
     if (withSpace) {
       // Mezerník + tah posouvá vždy – umisťování a malování stisk vůbec nedostanou.
       event.stopImmediatePropagation();

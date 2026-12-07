@@ -1373,9 +1373,8 @@ kurzoru může skupina zaútočit na divoké zvíře (lov) nebo na lidi, s nimi�
 tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ověření má server
 (`commandParty` – journey.md, Útok a boj skupin), rozhraní jen vybere cíl.
 
-- **Tlačítko Útok** – `expeditionButtons(people).attack`: u každého vybraného člověka (doma i ve
-  skupině), zašedlé „V boji.“, jsou-li všichni v napadené skupině (`ExpeditionPersonState.engaged`
-  z `PartyView.engaged`). `ExpeditionButtons` s `attack` (`AttackAim` – `active`, `toggle`) ho
+- **Tlačítko Útok** – `expeditionButtons(people).attack`: u každého vybraného člověka (doma, ve
+  skupině i v cizím boji – obránce řídí své lidi jako útočník, Úloha B6; zašedlé „V boji.“ zaniklo). `ExpeditionButtons` s `attack` (`AttackAim` – `active`, `toggle`) ho
   přidá za Stráž (`AttackButton`; test id `expedition-attack`, ikona `house/sword.png`, popisek
   „Útok“, `aria-pressed`); bez `attack` se neukáže. Rozcestník jako Stráž: sám nic nepošle, klik
   zapne zaměřování, druhý klik ho vypne. `attack` jde z `useExpeditionOrders` přes `SelectionPanel`
@@ -1391,8 +1390,14 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
   je obyčejné „Jdi sem“. Cíl skládá `attackTarget(hit, ownJourneys, force)` (`lib/scene/journey-orders.ts`
   – výprava vybraných cílem není, id člověka jen u vlastních lidí). Odmítnutí serveru (`expeditionReason`
   – „Nevidí je.“, „Nejste ve válce.“, „V boji.“, text ochrany; „Už bojují.“ zaniklo s Úlohou A6) je u kurzoru jako u rozkazu.
-- **Testy** – `hud/__tests__/ExpeditionButtons.behavior.test.tsx` (Útok doma i ve skupině, zašedlý
-  v boji, ikona a popisek, přepnutí), `use-expedition-orders.behavior.test.tsx` (pravé tlačítko ve
+- **Bojovníci v boji** (Úloha B6) – klik na vlastního bojovníka ve scéně boje ho vybere samotného
+  (Shift / Ctrl přidá), Shift / Ctrl + tažení obdélníkem přidá vlastní bojovníky v něm (rámeček
+  `fight-select-box`; samotné levé tažení dál posouvá krajinu – návrh Clauda); vybraní mají kroužek.
+  Pravé tlačítko na nepřítele v boji je Útok na něj (`journeyHit` vrátí bojovníka s osobou), na zem
+  Jdi; tlačítko Útok a klik na nepřítele také. Útočník i obránce stejně – journey.md, Útok a boj
+  skupin – Scéna boje – výběr bojovníků.
+- **Testy** – `hud/__tests__/ExpeditionButtons.behavior.test.tsx` (Útok doma, ve skupině i v boji,
+  ikona a popisek, přepnutí), `use-expedition-orders.behavior.test.tsx` (pravé tlačítko ve
   válce a mimo ni, tlačítko + klik na člověka i zvíře, zrušení), `lib/scene/__tests__/journey-orders.test.ts`
   (`attackTarget`).
 

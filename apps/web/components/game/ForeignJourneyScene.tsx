@@ -7,6 +7,7 @@ import { seenSceneKey, seenVillageOf } from '@/lib/journey-scene-view';
 import {
   expeditionsKey,
   sceneFightOf,
+  sceneFightSeatsOf,
   sceneJourneysOf,
   type ExpeditionView,
   type JourneyView,
@@ -144,9 +145,14 @@ export function ForeignJourneyScene({
     () => sceneFightOf({ own: expeditions, visitors, cell }),
     [expeditions, visitors, cell],
   );
+  // kdo je který bojovník – výběr a Útok ve scéně boje (Úloha B6)
+  const seats = useMemo(
+    () => sceneFightSeatsOf({ own: expeditions, visitors, cell, villageId }),
+    [expeditions, visitors, cell, villageId],
+  );
   useEffect(() => {
-    scene?.setJourneyFight(fightWarOf(fight));
-  }, [scene, fight]);
+    scene?.setJourneyFight(fightWarOf(fight), seats);
+  }, [scene, fight, seats]);
   useEffect(() => {
     scene?.setWorldClock(clock);
   }, [scene, clock]);

@@ -106,7 +106,8 @@ function nextPeopleSelection(
   partyOf: PartyOf | undefined,
 ): VillageTarget | null {
   const village = clicked.villageId;
-  const party = partyOf?.(clicked.id, village) ?? null;
+  // bojovník v boji se vybírá sám jako jednotka v 0 A.D. (Úloha B6)
+  const party = clicked.alone ? null : (partyOf?.(clicked.id, village) ?? null);
   const group = party && party.length > 0 ? party : [clicked.id];
   // k vybranému vozu vsi scény přidá člověka vsi scény
   if (additive && current?.kind === 'cart' && village === undefined) {
@@ -144,6 +145,18 @@ export function nextSelection(
 ): VillageTarget | null {
   if (clicked?.kind === 'person') {
     return nextPeopleSelection(current, clicked, additive, partyOf);
+  }
+  // obdélník tažením přes vlastní bojovníky (Úloha B6) – s Shiftem / Ctrl přidá k lidem téže vsi
+  if (clicked?.kind === 'people') {
+    const ids = selectedPeopleIds(current);
+    if (!additive || ids.length === 0 || selectedPeopleVillage(current) !== clicked.villageId) {
+      return clicked;
+    }
+    return peopleTarget(
+      [...ids, ...clicked.ids.filter((id) => !ids.includes(id))],
+      clicked.villageId,
+      selectedPeopleCarts(current),
+    );
   }
   if (clicked?.kind === 'cart' && additive && selectedPeopleIds(current).length > 0) {
     return nextCartSelection(current, clicked);

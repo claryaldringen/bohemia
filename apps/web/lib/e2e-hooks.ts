@@ -61,6 +61,8 @@ export interface E2EHooks {
       speed: number;
     }[];
     banner: { x: number; z: number } | null;
+    /** Bojovníci boje skupin ve scéně – vlastní a vybraní (kroužek výběru; Úloha B6). */
+    fighters?: { id: string; x: number; z: number; own: boolean; selected: boolean }[];
     /** Vlastní výprava ve scéně: sedlá, sesedá, noví lidé se připojují, jede, přijíždí; žádná – null. */
     phase: 'saddling' | 'unsaddling' | 'joining' | 'riding' | 'arriving' | null;
     /** Koně bez jezdce mezi ohradou a jezdcem (sedlání, sesednutí, příjezd). */

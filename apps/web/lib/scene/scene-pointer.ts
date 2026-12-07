@@ -14,6 +14,7 @@ import { draftHitTarget } from './draft-pick';
 import { pickPremiumSite } from './premium-picking';
 import type { ScenePerf } from './scene-perf';
 import { screenProjector } from './scene-projection';
+import type { ScreenRect } from './fight-pick';
 import type { Project } from './villager-pick';
 import type { TerrainMesh } from './terrain-mesh';
 import { tileAt } from './tile-at';
@@ -87,9 +88,16 @@ export interface PointerDeps {
     y: number,
     project: Project,
   ) => {
-    pose: { journeyId: string; personId: number | null; villageId?: string };
+    pose: { journeyId: string; personId: number | null; villageId?: string; alone?: true };
     distance: number;
   } | null;
+  /**
+   * Začíná levé stisknutí výběr obdélníkem (Shift / Ctrl + tažení přes vlastní bojovníky v boji –
+   * Úloha B6)? Kamera pak neposouvá (`leftDragPans`).
+   */
+  boxSelects: (event: PointerEvent) => boolean;
+  /** Vlastní bojovníci v obdélníku (CSS px) – id osob a jejich ves; nikdo – null. */
+  fightersIn: (rect: ScreenRect, project: Project) => { ids: number[]; villageId?: string } | null;
 }
 
 /**
@@ -114,6 +122,8 @@ export class ScenePointer {
   private hovered: TileInfo | null = null;
   private pointerMoved = false;
   private pointerInside = false;
+  /** Obdélník výběru bojovníků tažením (Úloha B6): začátek a rámeček nad plátnem; jinak null. */
+  private box: { x: number; y: number; el: HTMLDivElement | null } | null = null;
   /** Paprsek pro pick terénu pod kurzorem (bez alokace při každém pohybu myši). */
   private readonly pickRay = PickingRay.Zero();
 
@@ -210,12 +220,40 @@ export class ScenePointer {
     canvas.removeEventListener('pointerleave', this.onPointerLeave);
     canvas.removeEventListener('pointerdown', this.onPointerDown);
     canvas.removeEventListener('pointerup', this.onPointerUp);
+    this.endBox();
   }
 
-  private readonly onPointerMove = (): void => {
+  private readonly onPointerMove = (event: PointerEvent): void => {
     this.pointerInside = true;
     this.pointerMoved = true;
+    if (this.box) this.drawBox(event.offsetX, event.offsetY);
   };
+
+  /** Rámeček obdélníku výběru od začátku tažení po kurzor (CSS px plátna) – jen DOM, scéna ne. */
+  private drawBox(x: number, y: number): void {
+    const box = this.box!;
+    const canvas = this.deps.canvas;
+    const parent = canvas.parentElement;
+    if (!parent) return;
+    if (!box.el) {
+      box.el = document.createElement('div');
+      box.el.dataset.testid = 'fight-select-box';
+      box.el.style.cssText =
+        'position:absolute;pointer-events:none;border:1px solid rgba(255,255,255,0.9);' +
+        'background:rgba(255,255,255,0.12);z-index:5';
+      parent.appendChild(box.el);
+    }
+    const style = box.el.style;
+    style.left = `${canvas.offsetLeft + Math.min(box.x, x)}px`;
+    style.top = `${canvas.offsetTop + Math.min(box.y, y)}px`;
+    style.width = `${Math.abs(x - box.x)}px`;
+    style.height = `${Math.abs(y - box.y)}px`;
+  }
+
+  private endBox(): void {
+    this.box?.el?.remove();
+    this.box = null;
+  }
 
   private readonly onPointerLeave = (): void => {
     this.pointerInside = false;
@@ -226,6 +264,12 @@ export class ScenePointer {
   };
 
   private readonly onPointerDown = (event: PointerEvent): void => {
+    if (event.button === 0) {
+      this.endBox();
+      if (this.deps.placement() === null && !this.gatePick && this.deps.boxSelects(event)) {
+        this.box = { x: event.offsetX, y: event.offsetY, el: null };
+      }
+    }
     this.downs.set(event.button, {
       x: event.offsetX,
       y: event.offsetY,
@@ -238,6 +282,14 @@ export class ScenePointer {
     const down = this.downs.get(event.button);
     this.downs.delete(event.button);
     const at = { x: event.offsetX, y: event.offsetY };
+    const box = event.button === 0 ? this.box : null;
+    if (box) this.endBox();
+    if (box && down !== undefined && isDrag(down, at)) {
+      // obdélník tažením vybere vlastní bojovníky a přidá je k vybraným (Shift / Ctrl)
+      this.lastClick = null;
+      this.emitSelect(this.fightersAt({ x0: box.x, y0: box.y, x1: at.x, y1: at.y }), true, false);
+      return;
+    }
     const clicked =
       down !== undefined &&
       !down.placing &&
@@ -269,6 +321,20 @@ export class ScenePointer {
       this.emitSelect(this.pickTarget(at.x, at.y), additive, this.lastClick.count >= 2);
     } else if (event.button === 2) this.emitSelect(null, false, false);
   };
+
+  /** Vlastní bojovníci v obdélníku jako výběr lidí; nikdo – null. */
+  private fightersAt(rect: ScreenRect): VillageTarget | null {
+    const camera = this.deps.camera()?.camera;
+    if (!camera) return null;
+    const found = this.deps.fightersIn(
+      rect,
+      screenProjector(this.deps.engine, this.deps.canvas, camera),
+    );
+    if (!found || found.ids.length === 0) return null;
+    return found.villageId === undefined
+      ? { kind: 'people', ids: found.ids }
+      : { kind: 'people', ids: found.ids, villageId: found.villageId };
+  }
 
   private emitSelect(target: VillageTarget | null, additive: boolean, double: boolean): void {
     for (const listener of this.selectListeners) listener(target, additive, double);
@@ -316,9 +382,12 @@ export class ScenePointer {
       const id = rider.pose.personId;
       const village = rider.pose.villageId;
       if (id === null) return { kind: 'visitor', journeyId: rider.pose.journeyId };
-      return village === undefined
-        ? { kind: 'person', id }
-        : { kind: 'person', id, villageId: village };
+      return {
+        kind: 'person',
+        id,
+        ...(village === undefined ? {} : { villageId: village }),
+        ...(rider.pose.alone ? { alone: true as const } : {}),
+      };
     }
     // karavana (markets.md – Dálkové karavany, Panel karavany): vůz, člověk nebo zvíře kupců či
     // cesty mezi vsemi, postava nebo vůz výpravy vsi – vybere celou karavanu

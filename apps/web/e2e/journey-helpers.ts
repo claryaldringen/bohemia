@@ -55,7 +55,7 @@ export async function villageWithMen(
   page: Page,
   prefix: string,
   lordName: string,
-): Promise<{ seat: Seat; dwelling: Pos; lordId: number }> {
+): Promise<{ seat: Seat; dwelling: Pos; lordId: number; menIds: number[] }> {
   const { seat: s } = await newPlayer(page, prefix);
   const dwelling = villageSpots(s.landscape).dwelling;
   await found(page, dwelling, lordName);
@@ -76,7 +76,8 @@ export async function villageWithMen(
     });
   });
   await pollVillage(page);
-  return { seat: s, dwelling, lordId: state.dynasty!.lordId! };
+  const menIds = state.people.filter((p) => p.name === 'Ctibor' || p.name === 'Neklan');
+  return { seat: s, dwelling, lordId: state.dynasty!.lordId!, menIds: menIds.map((p) => p.id) };
 }
 
 /** Vybere vojvodu portrétem v panelu dvorce a pravým tlačítkem ho pošle na bod `to`. */

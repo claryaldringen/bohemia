@@ -1602,26 +1602,59 @@ attackerHouseId, nowMs)` (`FightDeliveryDeps` – `journeys`, `war`), sdílené 
     okraj; Útok na člověka `personId` skupiny jiné výpravy); `defendInFight` – po bojích `engaged`
     záměr `{ kind: 'defend', fightId, journeyId, people, order }` (`DefendOrder`) do výpravy boje
     za hráče, takt teď + `INTENT_LEAD_TICKS` za jejím bodem; zbytek výběru jde dál jako dřív
-    (s lidmi ze vsi jednou v `musterExpedition`). Ostatní příkazy (Útok na skupinu bez člověka, Útok
-    na ves, Stráž, Osedlat, Sesednout, Pobít / Odvést / Nechat) zatím `engaged` („V boji.“);
+    (s lidmi ze vsi jednou v `musterExpedition`). Útok jde jako útočníkovi – cíl ověří `verifyAttack`
+    z místa obránců (`defendOrderOf`; dohled, válka, ochrana – odmítnutí vrátí) a záměr nese ověřený
+    cíl `{ kind: 'assault', target }` (`DefendLeave` – skupina s člověkem či bez, ves). Stráž, Osedlat,
+    Sesednout a Pobít / Odvést / Nechat jdou jako ostatním členům do vlastní výpravy (boj neopouštějí);
+    `engaged` („V boji.“) zůstal jen u útoku na zvíře lovu. Pohled ukáže napadenou skupinu řiditelnou
+    (`controllable` – jen bez dezerce);
   - krok – `stepJourney` cizí záměry dál zahodí, kromě `defend`; `applyCommand(…, byPlayer)` →
     `defendPeople` (`journey-parties.ts`): jen lidem výpravy `journeyId` v boji (`fighterPrefix` –
     cíl `d:`, host `j:<výprava>:`), jejíž hráč (`fightPlayer`) je hráč záměru; cizí lidé, neznámý či
     skončený boj, ležící – nic. Útok na člověka (`foeId` – útočník `a:`, cíl `d:`, host) na druhé
     straně – `commandFighter` `chosen` jako klik útočníka (`chooseFoe`; po jeho pádu `releaseChosen`
-    – i obránce a host); Jdi, Domů, Přes okraj – z boje odejdou hned jako útočníci (`leaveFights`):
-    bojovníci `fled` a jejich výprava dostane v tomto taktu `released` s `left` (lidé a rozkaz,
-    `at` – místo prvního z nich);
+    – i obránce a host); `assault` na skupinu druhé strany téhož boje (`seatSide`) – na člověka ho
+    napadne (`strikeFoe`), bez člověka bojují dál, na vlastní výpravu nic – jako `attackPeople`
+    útočníka; Jdi, Domů, Přes okraj a Útok na jiný cíl – z boje odejdou hned jako útočníci
+    (`leaveFights`): bojovníci `fled` a jejich výprava dostane v tomto taktu `released` s `left` (lidé
+    a rozkaz, `at` – místo prvního z nich);
   - napadená výprava – `release` s `left` → `leaveFight`: ti lidé tvoří vlastní skupinu
-    (`gatherParty`, bez `engaged`), stojí na `at` a dostanou rozkaz (`orderParty`); ostatní jsou
-    v boji dál a pustí je až konec boje.
+    (`gatherParty`, bez `engaged`), stojí na `at` a dostanou rozkaz (`orderParty`), nebo cíl Útoku
+    (`aimAt` – týž konec jako `attackPeople`); ostatní jsou v boji dál a pustí je až konec boje;
+  - Stráž, Osedlat, Sesednout, Pobít / Odvést / Nechat – `chosenMembers(…, engagedToo)` vezme
+    i napadenou skupinu (útočník je v boji dostane také – návrh Clauda: boj neopouštějí, platí jako
+    útočníkovi; kůň bojovníka je stav boje);
+  - útočník klikem napadne i hosta na straně obrany (`chooseFoe` s `foeId` – `j:<výprava>:<id>`;
+    dřív jen cíl `d:`), aby pravé tlačítko na kohokoli z druhé strany platilo stejně oběma stranám;
+  - web – výběr a rozkazy bojovníků ve scéně boje níž (Scéna boje – výběr bojovníků).
 - **Testy B6** – `war/__tests__/journey-fight.test.ts` (Útok – `chosen`, vlastní strana a neznámý
   nic; Jdi sem – `fled` a `released.left`, konec boje pustí zbytek; propuštění jen některých – Domů
   hned domů, Jdi jinam, poslední – `engaged` zmizí; cizí `defend` zahozen – jiný hráč, majitel boje,
   výprava mimo boj, lidé útočníka, neznámý boj, cizí `order`; host na obou stranách; po kouscích =
   vcelku), `application/__tests__/expedition-attack.test.ts` (Jdi, Domů, Útok na člověka →
   `defend` do výpravy boje; Stráž, Sesednout a Útok bez člověka „V boji.“; s člověkem ze vsi); e2e
-  `group-attack.spec.ts` (napadený vojvoda B Domů – rozkaz projde, nezůstane stát).
+  `group-attack.spec.ts` (napadený vojvoda B Domů – rozkaz projde, nezůstane stát). Doplnění web
+  (B6): `journey-fight.test.ts` (`assault` – člověk druhé strany, skupina bez člověka, vlastní
+  výprava; Útok na ves – `released.left`; propuštění s Útokem; Stráž a Pobít napadené skupině;
+  útočník na hosta obrany), `expedition-attack.test.ts` (`assault` s ověřeným cílem, bez války
+  `not-at-war`, Stráž a Pobít do vlastní výpravy), `fight-roster.test.ts`.
+- **Scéna boje – výběr bojovníků** (Úloha B6, web) – `fightRoster(owner, fight, playerId)`
+  (`application/fight-roster.ts`): id bojovníka → `FighterSeat` (výprava, skupina, osoba; `villageId`
+  jen u lidí hráče) – `FightView.roster`, `ExpeditionVisitor.fightRoster`. Web `sceneFightSeatsOf`
+  (`lib/journey-view.ts`, `SceneFighterSeat` – `own`, ves mimo ves scény) → `setJourneyFight(war,
+seats)` → `SceneWarView.setFight` → `ArmyRenderer.setFightSeats` (jen když scéna kreslí ten boj –
+  tažení má přednost). `ArmyRenderer` drží stojící bojovníky z `battleFigures` (`FighterSpot`;
+  `fight-pick.ts` – `pickFighter`, `fightersInRect`), kroužek výběru dostanou vybraní vlastní
+  bojovníci (`selectJourneyMen`, žádný vertex buffer navíc). Klik: `SceneWarView.peopleHit` – vlastní
+  bojovník jen sám (`VillageTarget.person.alone`, `nextSelection` bez `partyOf`), Shift / Ctrl přidá;
+  Shift / Ctrl / Cmd + levé tažení (`LandscapeScene.boxSelects` – jen s vlastními bojovníky ve scéně;
+  kamera pak neposouvá – `leftDragPans(event)`) kreslí rámeček `fight-select-box` (DOM, `ScenePointer`)
+  a přidá vlastní bojovníky v něm (`fightersIn` – lidé vsi prvního z nich; `people` v `nextSelection`).
+  Pravé tlačítko a klik v režimu Útok: `journeyHit` vrátí bojovníka (`JourneyHit` s osobou, `atWar` –
+  cizí na druhé straně než lidé hráče) → `attackTarget` → Útok jako na hlouček. Tytéž kroky útočník
+  i obránce – žádná zvláštní obranná větev. Testy `fight-pick.test.ts`, `village-selection.test.ts`,
+  `journey-scene.test.ts` (`sceneFightSeatsOf`); e2e `group-attack.spec.ts` (obránce klikne na svého
+  muže v boji, kroužek, pravé tlačítko na útočníka – `defend` s `assault`, pak Domů).
 
 ## Jídlo skupiny (plán 2026-12-06-groups – Úloha B1 – `domain/war/journey-food.ts`)
 

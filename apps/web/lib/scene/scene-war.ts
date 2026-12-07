@@ -2,7 +2,7 @@ import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { Scene } from '@babylonjs/core/scene';
 import { surfaceAt, type Landscape } from '@bohemia/game';
-import { journeyOfKey, type SceneHunt } from '../journey-view';
+import { journeyOfKey, type SceneFightSeats, type SceneHunt } from '../journey-view';
 import { ArmyRenderer, type SceneWar } from './army-renderer';
 import type { LitBand } from './fog-of-war';
 import type { ChoreoPeople, ExpeditionScenePhase, ExpeditionYard } from './expedition-choreo';
@@ -24,6 +24,7 @@ import {
   type SceneTraveller,
 } from './travellers';
 import { prepareDwellingMaterial } from './village-renderer-shared';
+import type { ScreenRect } from './fight-pick';
 import type { Project } from './villager-pick';
 
 /**
@@ -39,6 +40,9 @@ export interface JourneyHit {
   personId: number | null;
   atWar: boolean;
 }
+
+/** Žádní bojovníci boje skupin (stálý odkaz – `setFightSeats` pozná, že se nic nezměnilo). */
+const NO_SEATS: SceneFightSeats = {};
 
 /** Vstupy války ve scéně. */
 export interface WarViewDeps {
@@ -63,6 +67,8 @@ export class SceneWarView {
   private campaignWar: SceneWar | null = null;
   /** Boj skupin na mapě (`setFight` – plán 2026-12-06-groups, Úloha A4). */
   private fightWar: SceneWar | null = null;
+  /** Kdo je který bojovník boje skupin `fightWar` (Úloha B6); bez boje prázdné. */
+  private fightSeats: SceneFightSeats = {};
   /** Výjezdy vojvody na mapě (vlastní i návštěvníci – journey-riders.ts). */
   private journeys: readonly SceneJourney[] = [];
   /** Kdo jde mapou – karavany kupců a cesty mezi vsemi (travellers.ts). */
@@ -140,6 +146,7 @@ export class SceneWarView {
     this.army.setExpeditionYard(this.yard);
     this.army.setChoreoPeople(this.people);
     this.army.selectJourneyMen(this.selectedMen, this.selectedVillage);
+    this.army.setFightSeats(this.shownSeats());
     if (this.war) this.army.set(this.war, Date.now(), this.deps.reducedMotion(), null);
     if (this.journeys.length > 0) {
       this.army.setJourneys(this.journeys, Date.now(), this.deps.reducedMotion(), null);
@@ -332,9 +339,69 @@ export class SceneWarView {
    * Místa dvorce pro odjezd a příjezd výjezdu (villager-plan-lord.ts – `expeditionYard`); domov, od
    * kterého se odjezd a příjezd měří, nese výjezd ze serveru (expedition-choreo.ts).
    */
-  /** Člověk výpravy pod kurzorem a jeho skupina (`JourneyHit`); skupina bez `partyId` – null. */
+  /**
+   * Člověk pod kurzorem pro výběr klikem (`ScenePointer`): muž výjezdu (`riderHit`), nebo vlastní
+   * bojovník boje skupin – ten jen sám (`alone`, ne celá skupina; Úloha B6) – bližší průmět vyhraje.
+   */
+  peopleHit(
+    x: number,
+    y: number,
+    project: Project,
+  ): {
+    pose: { journeyId: string; personId: number | null; villageId?: string; alone?: true };
+    distance: number;
+  } | null {
+    const rider = this.riderHit(x, y, project);
+    const fighter = this.army?.fighterHit(x, y, project, true) ?? null;
+    if (!fighter || (rider && rider.distance <= fighter.distance)) return rider;
+    const { seat } = fighter;
+    return {
+      pose: {
+        journeyId: seat.journeyId,
+        personId: seat.personId,
+        ...(seat.villageId !== undefined ? { villageId: seat.villageId } : {}),
+        alone: true,
+      },
+      distance: fighter.distance,
+    };
+  }
+
+  /** Vlastní lidé v boji skupin ve scéně – výběr tažením obdélníku (Úloha B6). */
+  hasOwnFighters(): boolean {
+    return Object.values(this.shownSeats()).some((s) => s.own);
+  }
+
+  /**
+   * Vlastní bojovníci v obdélníku tažení (CSS px): id osob vsi prvního z nich (lidé jedné vsi –
+   * výběr je po vsích); nikdo – null.
+   */
+  fightersIn(rect: ScreenRect, project: Project): { ids: number[]; villageId?: string } | null {
+    const seats = this.army?.fightersIn(rect, project) ?? [];
+    const first = seats[0];
+    if (!first) return null;
+    const ids = seats.filter((s) => s.villageId === first.villageId).map((s) => s.personId);
+    return first.villageId === undefined ? { ids } : { ids, villageId: first.villageId };
+  }
+
+  /**
+   * Člověk výpravy pod kurzorem a jeho skupina (`JourneyHit`) – muž hloučku, nebo bojovník boje
+   * skupin (Úloha B6; cizí na druhé straně než lidé hráče je nepřítel – `atWar`); skupina bez
+   * `partyId` – null.
+   */
   journeyHit(x: number, y: number, project: Project): JourneyHit | null {
     const hit = this.riderHit(x, y, project);
+    const fighter = this.army?.fighterHit(x, y, project) ?? null;
+    if (fighter && (!hit || fighter.distance < hit.distance)) {
+      const { seat } = fighter;
+      return {
+        journeyId: seat.journeyId,
+        partyId: seat.partyId,
+        own: seat.own,
+        ...(seat.villageId !== undefined ? { villageId: seat.villageId } : {}),
+        personId: seat.personId,
+        atWar: !seat.own && !this.army!.ownFightSides().has(fighter.side),
+      };
+    }
     if (!hit) return null;
     const journey = this.journeys.find((j) => j.journeyId === hit.pose.journeyId);
     if (journey?.partyId === undefined) return null;
@@ -396,9 +463,11 @@ export class SceneWarView {
     gate: { x: number; z: number } | null;
     selected: { x: number; z: number } | null;
     carts: { x: number; z: number }[];
+    fighters: { id: string; x: number; z: number; own: boolean; selected: boolean }[];
   } {
     const marks = this.marker?.stats() ?? { banner: null };
     return {
+      fighters: this.army?.journeyFighters() ?? [],
       riders: this.army?.journeyRiders() ?? [],
       ...marks,
       phase: this.army?.journeyPhase() ?? null,
@@ -423,13 +492,21 @@ export class SceneWarView {
    * Boj skupin na mapě (plán 2026-12-06-groups – Úloha A4): kreslí ho vojsko jako boj tažení, jen
    * když na mapě není tažení (`SceneWar` je jeden – tažení má přednost); null – žádný.
    */
-  setFight(war: SceneWar | null): void {
+  setFight(war: SceneWar | null, seats: SceneFightSeats = {}): void {
     this.fightWar = war;
+    this.fightSeats = war ? seats : {};
     if (this.campaignWar === null) this.show(war);
+    else if (this.army?.setFightSeats(this.shownSeats())) this.deps.requestRender();
+  }
+
+  /** Bojovníci boje skupin, jen když scéna kreslí ten boj (tažení má přednost). */
+  private shownSeats(): SceneFightSeats {
+    return this.campaignWar === null && this.fightWar !== null ? this.fightSeats : NO_SEATS;
   }
 
   private show(war: SceneWar | null): void {
     this.war = war;
+    this.army?.setFightSeats(this.shownSeats());
     const dataset = this.deps.canvas.dataset;
     // kolik mužů scéna dostala (boj – bojovníci, pochod – muži skupin) – pro e2e
     const men = war ? (war.battle?.fighters.length ?? 0) + (war.march?.members.length ?? 0) : 0;

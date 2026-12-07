@@ -624,7 +624,7 @@ export function pickRider(
   return best ? { pose: best, distance: bestD } : null;
 }
 
-function segmentDistance(
+export function segmentDistance(
   x: number,
   y: number,
   a: { x: number; y: number },

@@ -98,6 +98,8 @@ import { barrierInstances, barriersKey, patrolBarriers, PATROL_BARRIER } from '.
 import { PIER_WOOD } from './pier-layout';
 import { applySeasonRelief } from './season-materials';
 import { RING_SIZE_M, SelectionRing } from './selection-ring';
+import { fightersInRect, pickFighter, type FighterSpot, type ScreenRect } from './fight-pick';
+import type { SceneFightSeats, SceneFighterSeat } from '../journey-view';
 import type { Project } from './villager-pick';
 import { loadBakedModel } from './villagers';
 
@@ -267,6 +269,9 @@ export class ArmyRenderer {
   private rings: SelectionRing[] = [];
   /** Kde kroužek výběru jezdce právě leží (e2e); null – schovaný. */
   private ringAt: { x: number; z: number } | null = null;
+  /** Bojovníci boje, kteří stojí ve scéně (výběr a Útok – Úloha B6), a kdo je kdo. */
+  private fighterSpots: FighterSpot[] = [];
+  private seats: SceneFightSeats = {};
   /** Závory stojících hlídek (patrol-barrier.ts): klíč nakreslených a meshe kůlů a břeven. */
   private barrierKey = '';
   private barriers: { post: Mesh; beam: Mesh } | null = null;
@@ -541,8 +546,74 @@ export class ArmyRenderer {
     this.selectedMen = personIds;
     this.selectedVillage = villageId;
     const was = this.ringAt;
+    const fighting = this.fighterSpots.length > 0;
     this.writeRing();
-    return was !== null || this.ringAt !== null;
+    return was !== null || this.ringAt !== null || fighting;
+  }
+
+  /**
+   * Kdo je který bojovník boje skupin (plán 2026-12-06-groups – Úloha B6): vlastní lidé v boji jdou
+   * vybrat a mají kroužek výběru, cizí jdou napadnout; prázdné – boj tažení či žádný. True – změna.
+   */
+  setFightSeats(seats: SceneFightSeats): boolean {
+    if (seats === this.seats) return false;
+    this.seats = seats;
+    this.writeRing();
+    return true;
+  }
+
+  /** Bojovník boje skupin pod kurzorem (CSS px) – vlastní i cizí; žádný – null. */
+  fighterHit(
+    x: number,
+    y: number,
+    project: Project,
+    ownOnly = false,
+  ): { seat: SceneFighterSeat; side: BattleSide; distance: number } | null {
+    const hit = pickFighter(this.fighterSpots, x, y, project, this.env.groundHeight, (id) => {
+      const seat = this.seats[id];
+      return seat !== undefined && (!ownOnly || seat.own);
+    });
+    return hit
+      ? { seat: this.seats[hit.spot.id]!, side: hit.spot.side, distance: hit.distance }
+      : null;
+  }
+
+  /** Strany boje, na kterých stojí lidé hráče (cizí bojovník na jiné straně je nepřítel). */
+  ownFightSides(): Set<BattleSide> {
+    return new Set(this.fighterSpots.filter((f) => this.seats[f.id]?.own).map((f) => f.side));
+  }
+
+  /** Vlastní bojovníci v obdélníku tažení (CSS px) – seat každého. */
+  fightersIn(rect: ScreenRect, project: Project): SceneFighterSeat[] {
+    return fightersInRect(this.fighterSpots, rect, project, this.env.groundHeight, (id) =>
+      Boolean(this.seats[id]?.own),
+    ).map((f) => this.seats[f.id]!);
+  }
+
+  /** Bojovníci boje skupin ve scéně (e2e): místo, vlastní, vybraný. */
+  journeyFighters(): { id: string; x: number; z: number; own: boolean; selected: boolean }[] {
+    const chosen = new Set(this.selectedFighters().map((f) => f.id));
+    return this.fighterSpots
+      .filter((f) => this.seats[f.id] !== undefined)
+      .map((f) => ({
+        id: f.id,
+        x: f.x,
+        z: f.z,
+        own: this.seats[f.id]!.own,
+        selected: chosen.has(f.id),
+      }));
+  }
+
+  /** Vybraní vlastní bojovníci (osoba a ves výběru – `selectJourneyMen`). */
+  private selectedFighters(): FighterSpot[] {
+    if (this.selectedMen.length === 0) return [];
+    const ids = new Set(this.selectedMen);
+    return this.fighterSpots.filter((f) => {
+      const seat = this.seats[f.id];
+      return (
+        seat?.own === true && ids.has(seat.personId) && seat.villageId === this.selectedVillage
+      );
+    });
   }
 
   /** Kde leží kroužek výběru jezdce (e2e); schovaný – null. */
@@ -755,6 +826,20 @@ export class ArmyRenderer {
       animals.push(...out.animals);
       ladders = out.ladders;
       moving ||= battle.outcome === 'ongoing' && f < 1.5;
+      // kdo v boji stojí – výběr klikem a tažením, Útok pravým tlačítkem (Úloha B6)
+      const standing = new Map(
+        battle.fighters
+          .filter((m) => m.state !== 'down' && m.state !== 'fled')
+          .map((m) => [m.id, m.side]),
+      );
+      this.fighterSpots = out.figures.flatMap((g) => {
+        const side = standing.get(g.key);
+        return side === undefined
+          ? []
+          : [{ id: g.key, x: g.x, z: g.z, hx: g.hx, hz: g.hz, mounted: g.lift > 0, side }];
+      });
+    } else {
+      this.fighterSpots = [];
     }
     this.writeSiege(battle, ladders);
     // pochod plynule mezi snímky; při omezeném pohybu stojí na posledním
@@ -1097,13 +1182,15 @@ export class ArmyRenderer {
     this.ringAt = poses[0] ? { x: poses[0].x, z: poses[0].z } : null;
     const ground = this.env.groundHeight;
     const size = RING_SIZE_M * FIGURE_SCALE;
-    poses.forEach((pose, k) => {
+    // vybraní bojovníci boje skupin mají kroužek jako jezdci (Úloha B6)
+    const marked = [...poses, ...this.selectedFighters()];
+    marked.forEach((pose, k) => {
       const ring = (this.rings[k] ??= new SelectionRing(this.scene, `journey-ring-${k}`));
       // jezdec – elipsa podél koně
       const length = pose.mounted ? size * RIDER_RING_LENGTH : size;
       ring.show(ground, pose.x, ground(pose.x, pose.z), pose.z, length, size, pose.hx, pose.hz);
     });
-    for (let k = poses.length; k < this.rings.length; k++) this.rings[k]!.hide();
+    for (let k = marked.length; k < this.rings.length; k++) this.rings[k]!.hide();
   }
 
   /**

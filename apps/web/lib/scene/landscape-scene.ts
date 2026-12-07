@@ -90,7 +90,7 @@ import { journeyHorseIds, type SceneJourney } from './journey-riders';
 import { sceneTravellers } from './travellers';
 import { HUNT_DOGS_MAX, withoutHuntDogs } from './hunt-scene';
 import type { HuntStats } from './hunt-renderer';
-import type { SceneHunt } from '../journey-view';
+import type { SceneFightSeats, SceneHunt } from '../journey-view';
 import { ShadowCasters } from './shadow-casters';
 import { chunkGrid } from './scenery-chunks';
 import { SceneryCulling } from './scenery-culling';
@@ -330,7 +330,9 @@ export class LandscapeScene {
       villagers: () => this.villagers,
       wildlife: () => this.wildlife,
       logPiles: () => this.logPile?.pickable() ?? [],
-      riderHit: (x, y, project) => this.war.riderHit(x, y, project),
+      riderHit: (x, y, project) => this.war.peopleHit(x, y, project),
+      boxSelects: (event) => this.boxSelects(event),
+      fightersIn: (rect, project) => this.war.fightersIn(rect, project),
       travellerHit: (x, y, project) =>
         this.groundHeight ? this.war.travellerHit(x, y, project, this.groundHeight) : null,
     });
@@ -675,7 +677,8 @@ export class LandscapeScene {
       start: { x: site.worldX, z: site.worldZ },
       groundHeight,
       // levé tažení posouvá krajinu, jen když se nic neumisťuje (malování pole tahem maluje)
-      leftDragPans: () => this.placement === null,
+      // a nevybírá bojovníky obdélníkem (Shift / Ctrl + tažení v boji – Úloha B6)
+      leftDragPans: (event) => this.placement === null && !this.boxSelects(event),
     });
     this.rtsCamera = camera;
     return camera;
@@ -735,9 +738,20 @@ export class LandscapeScene {
     this.war.set(war);
   }
 
-  /** Boj skupin na mapě (`SceneWarView.setFight` – tažení má přednost); null – žádný. */
-  setJourneyFight(war: SceneWar | null): void {
-    this.war.setFight(war);
+  /**
+   * Boj skupin na mapě (`SceneWarView.setFight` – tažení má přednost) a kdo je který bojovník
+   * (`seats` – výběr a Útok ve scéně, Úloha B6); null – žádný.
+   */
+  setJourneyFight(war: SceneWar | null, seats?: SceneFightSeats): void {
+    this.war.setFight(war, seats);
+  }
+
+  /**
+   * Levé tažení s Shiftem / Ctrl / Cmd vybírá obdélníkem vlastní bojovníky, je-li ve scéně boj
+   * s lidmi hráče (jako v 0 A.D. – Úloha B6, návrh Clauda: samotné levé tažení posouvá krajinu).
+   */
+  private boxSelects(event: PointerEvent): boolean {
+    return (event.shiftKey || event.ctrlKey || event.metaKey) && this.war.hasOwnFighters();
   }
 
   /** Meshe vojska, které se kreslí, a počty instancí (e2e, měření). */

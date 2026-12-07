@@ -483,3 +483,30 @@ describe('vůz ve výběru lidí (groups.md – Rozhodnutí plánu 16, Vozy s j�
     expect(presentTarget({ ...village }, kept)).toEqual(person(1));
   });
 });
+
+describe('výběr bojovníků v boji skupin (Úloha B6)', () => {
+  const partyOf = (): readonly number[] => [1, 2, 3];
+
+  it('klik na bojovníka vybere jen jeho, ne celou skupinu; Shift přidá dalšího', () => {
+    const one = nextSelection(null, { kind: 'person', id: 2, alone: true }, false, false, partyOf);
+    expect(one).toEqual({ kind: 'person', id: 2 });
+    const two = nextSelection(one, { kind: 'person', id: 3, alone: true }, true, false, partyOf);
+    expect(two).toEqual({ kind: 'people', ids: [2, 3] });
+    // člen skupiny bez boje dál vybere celou skupinu
+    expect(nextSelection(null, { kind: 'person', id: 2 }, false, false, partyOf)).toEqual({
+      kind: 'people',
+      ids: [1, 2, 3],
+    });
+  });
+
+  it('obdélník tažením přidá bojovníky k lidem téže vsi, jiná ves nebo nic vybraného – nahradí', () => {
+    const box: VillageTarget = { kind: 'people', ids: [3, 4] };
+    expect(nextSelection({ kind: 'person', id: 1 }, box, true)).toEqual({
+      kind: 'people',
+      ids: [1, 3, 4],
+    });
+    expect(nextSelection({ kind: 'person', id: 1, villageId: 'v2' }, box, true)).toBe(box);
+    expect(nextSelection({ kind: 'dwelling', id: 5 }, box, true)).toBe(box);
+    expect(nextSelection({ kind: 'person', id: 1 }, null, true)).toEqual({ kind: 'person', id: 1 });
+  });
+});

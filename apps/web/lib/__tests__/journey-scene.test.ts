@@ -7,7 +7,13 @@ import {
   type PartyView,
   type WarSceneBattle,
 } from '@bohemia/game';
-import { homeCellOf, sceneFightOf, sceneHuntOf, sceneJourneysOf } from '../journey-view';
+import {
+  homeCellOf,
+  sceneFightOf,
+  sceneFightSeatsOf,
+  sceneHuntOf,
+  sceneJourneysOf,
+} from '../journey-view';
 import { selectedPartyKeys } from '../scene/journey-marker';
 import { journeyFormation, selectedRider } from '../scene/journey-riders';
 import { sceneLabor } from '../village-view-scene';
@@ -391,7 +397,44 @@ describe('boj skupin ve scéně (plán 2026-12-06-groups – Úloha A4)', () => 
     houseId: 'hb',
     villageId: 'vb',
   };
-  const fight = { id: 3, cell: HOME, target: TARGET, parties: [0], guests: [], battle: BATTLE };
+  const ROSTER = {
+    'a:1': { journeyId: 'j1', partyId: 0, personId: 1, villageId: 'v1' },
+    'a:2': { journeyId: 'j1', partyId: 0, personId: 2, villageId: 'v2' },
+    'd:5': { journeyId: 'j2', partyId: 7, personId: 5, villageId: null },
+  };
+  const fight = {
+    id: 3,
+    cell: HOME,
+    target: TARGET,
+    parties: [0],
+    guests: [],
+    battle: BATTLE,
+    roster: ROSTER,
+  };
+
+  it('sceneFightSeatsOf – kdo je který bojovník: vlastní s vsí mimo ves scény, cizí; bez boje nikdo (Úloha B6)', () => {
+    const own = sceneFightSeatsOf({
+      own: [view({ fights: [fight] })],
+      visitors: [],
+      cell: HOME,
+      villageId: 'v1',
+    });
+    expect(own).toEqual({
+      'a:1': { journeyId: 'j1', partyId: 0, personId: 1, own: true },
+      'a:2': { journeyId: 'j1', partyId: 0, personId: 2, own: true, villageId: 'v2' },
+      'd:5': { journeyId: 'j2', partyId: 7, personId: 5, own: false },
+    });
+    const theirs = sceneFightSeatsOf({
+      own: [view()],
+      visitors: [visitor({ fight: BATTLE, fightRoster: ROSTER })],
+      cell: HOME,
+      villageId: 'v2',
+    });
+    expect(theirs['a:2']).toEqual({ journeyId: 'j1', partyId: 0, personId: 2, own: true });
+    expect(
+      sceneFightSeatsOf({ own: [view()], visitors: [visitor()], cell: HOME, villageId: 'v1' }),
+    ).toEqual({});
+  });
 
   it('rod ve válce – hlouček nese atWar (pravé tlačítko na něj je Útok)', () => {
     const [own, enemy] = sceneJourneysOf({
