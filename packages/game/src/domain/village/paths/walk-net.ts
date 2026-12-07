@@ -58,6 +58,8 @@ export interface VillageWalkNet {
   fromDoors: NetworkWalk | null;
   parts: Int32Array | null;
   partNets: Map<number, PartNet>;
+  /** Mapy chůze od míst do okolí (lesní místo – kácení), podle bodu místa (`placeWalk`). */
+  placeMaps: Map<string, LastLegMap>;
 }
 
 /** Začátek chůze po síti z posledního kusu (napojení a cena kusu). */
@@ -97,6 +99,7 @@ export function walkNetOf(
       fromDoors: null,
       parts: null,
       partNets: new Map(),
+      placeMaps: new Map(),
     };
   }
   const map = lastLegMap(grid, roadMask(grid, live)!);
@@ -119,6 +122,7 @@ export function walkNetOf(
     fromDoors: networkFrom(graph, starts, live),
     parts: graphParts(graph),
     partNets: new Map(),
+    placeMaps: new Map(),
   };
 }
 
@@ -235,6 +239,13 @@ export function doorWalkOf(net: VillageWalkNet): (cell: number) => number {
   };
 }
 
+/** Začátek chůze rovně k cíli mimo mřížku: bod a m chůze k němu. */
+interface StraightStart {
+  x: number;
+  z: number;
+  m: number;
+}
+
 /**
  * Chůze k bodu `to`, kam mřížka chodců nedojde – leží mimo okno mřížky (díl daleko za vsí) nebo
  * k němu chůze vede mimo okno (kolem skal, přes brod za okrajem okna): od dveří po síti k bodu
@@ -245,9 +256,27 @@ export function doorWalkOf(net: VillageWalkNet): (cell: number) => number {
  * oprava Úlohy 11).
  */
 export function beyondWalk(net: VillageWalkNet, to: PathPoint): number {
-  const starts: { x: number; z: number; m: number }[] = [];
-  const { graph, fromDoors } = net;
-  if (graph && fromDoors) {
+  return beyondFrom(
+    net,
+    net.fromDoors,
+    net.doors.map((d) => ({ x: d.x, z: d.z, m: 0 })),
+    to,
+  );
+}
+
+/**
+ * `beyondWalk` z chůze po síti `walk` (od dveří nebo od bodu): po síti k bodu každé cesty
+ * nejbližšímu cíli a rovně; bez cesty, kam `walk` dojde, rovně z `origins`.
+ */
+function beyondFrom(
+  net: VillageWalkNet,
+  walk: NetworkWalk | null,
+  origins: readonly StraightStart[],
+  to: PathPoint,
+): number {
+  const starts: StraightStart[] = [];
+  const { graph } = net;
+  if (graph && walk) {
     for (const chain of graph.chains) {
       let near = -1;
       let nearD = Infinity;
@@ -258,11 +287,11 @@ export function beyondWalk(net: VillageWalkNet, to: PathPoint): number {
           nearD = d;
         }
       }
-      const m = near < 0 ? Infinity : fromDoors.dist[near]!;
+      const m = near < 0 ? Infinity : walk.dist[near]!;
       if (m !== Infinity) starts.push({ x: graph.x[near]!, z: graph.z[near]!, m });
     }
   }
-  if (starts.length === 0) for (const d of net.doors) starts.push({ x: d.x, z: d.z, m: 0 });
+  if (starts.length === 0) starts.push(...origins);
   // rovně je aspoň délka úsečky (rychlosti nejvýš louka) – přesně se počítají jen začátky
   // s dolní mezí pod dosavadní nejlepší (výsledek jako průchod všemi)
   const bound = starts.map((s) => s.m + length2(to.x - s.x, to.z - s.z));
@@ -275,4 +304,54 @@ export function beyondWalk(net: VillageWalkNet, to: PathPoint): number {
     if (walk < best) best = walk;
   }
   return best;
+}
+
+/**
+ * Odhad chůze z bodu `from` k cílům `targets` po síti (building-paths.md – pravidlo 6; kácení
+ * dřeva staveb, opevnění, rudiště, milíř, náplav): z bodu posledním kusem k síti (bod na síti –
+ * dveře, staveniště s cestou – kus ≈ 0; bod mimo síť – cena u kurzoru před umístěním – jako dům bez
+ * cesty, Otázka 8 plánu), po síti k napojení cíle a jeho posledním kusem. Cíl, kam mřížka chodců
+ * nedojde nebo jehož napojení leží na části sítě, kam se z bodu po síti nedojde, po síti a rovně
+ * (`beyondWalk`). Bod mimo mřížku a ves bez cesty rovně (`straightWalkLength`).
+ */
+export function pointWalk(
+  net: VillageWalkNet,
+  from: PathPoint,
+  targets: readonly PathPoint[],
+): number[] {
+  const straight = (): number[] => targets.map((t) => straightWalkLength(net.ground, from, t));
+  const { graph } = net;
+  if (!graph) return straight();
+  const first = lastLegOf(net.map, net.roads, cellsAround(net.grid, from, ENTRANCE_REACH_M));
+  if (!first) return straight();
+  const walk = networkFrom(graph, [startOf(first)], net.roads);
+  const origin = [{ x: from.x, z: from.z, m: 0 }];
+  return targets.map((t) => {
+    const leg = lastLegOf(net.map, net.roads, cellsAround(net.grid, t, 0));
+    const on = leg ? walkAt(graph, walk, leg.attach, net.roads) : Infinity;
+    return on !== Infinity ? on + leg!.costM : beyondFrom(net, walk, origin, t);
+  });
+}
+
+/**
+ * Chůze od místa `place` (lesní místo) k bodům `targets` mimo síť (stromy ke kácení): po mřížce
+ * chodců od buněk místa (`ENTRANCE_REACH_M`) – jedno hledání pro místo, v paměti sítě podle bodu
+ * místa (`placeMaps`); bod, kam mřížka nedojde, rovně (`straightWalkLength`).
+ */
+export function placeWalk(
+  net: VillageWalkNet,
+  place: PathPoint,
+  targets: readonly PathPoint[],
+): number[] {
+  const key = `${place.x},${place.z}`;
+  let map = net.placeMaps.get(key);
+  if (!map) {
+    map = lastLegMap(net.grid, maskOf(net.grid, [cellsAround(net.grid, place, ENTRANCE_REACH_M)]));
+    net.placeMaps.set(key, map);
+  }
+  const from = map;
+  return targets.map((t) => {
+    const c = cheapest(from, cellsAround(net.grid, t, 0));
+    return c < 0 ? straightWalkLength(net.ground, place, t) : from.cost[c]!;
+  });
 }

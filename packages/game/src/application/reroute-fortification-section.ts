@@ -2,7 +2,7 @@ import { obstaclesOf, type Landscape } from '../domain/landscape';
 import {
   contestsFortification,
   startSectionReroute,
-  villageRoadWalk,
+  villageNetWalk,
   type WallKind,
 } from '../domain/village';
 import type { CampaignRepository } from './campaigns';
@@ -83,7 +83,7 @@ export async function rerouteFortificationSection(
           target: input.target,
           ...(contested ? { contested } : {}),
         },
-        villageRoadWalk(state, input.landscape),
+        villageNetWalk(state, state.lastDay, input.landscape, obstaclesOf(input.landscape)),
       ),
   );
 }

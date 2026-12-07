@@ -50,7 +50,7 @@ import {
   type CharcoalKiln,
   roadApplesOption,
   trailOptions,
-  villageRoadWalk,
+  villageNetWalk,
   HUNT_DENIED_TEXT,
 } from '@bohemia/game';
 import { manorView } from '../manor-view';
@@ -2688,7 +2688,13 @@ describe('pevné cesty v pohledu na ves (roads.md)', () => {
     const obstacles = obstaclesOf(landscape);
     expect(panelOptionsOf(s, landscape, DAY, { panel: 'trails' })).toEqual({
       panel: 'trails',
-      trails: trailOptions(s, DAY, landscape, obstacles, villageRoadWalk(s, landscape)),
+      trails: trailOptions(
+        s,
+        DAY,
+        landscape,
+        obstacles,
+        villageNetWalk(s, DAY, landscape, obstacles),
+      ),
     });
     expect(parsePanelAsk({ villageId: 'v', panel: 'road-apples', roadId: 3 })).toEqual({
       panel: 'road-apples',

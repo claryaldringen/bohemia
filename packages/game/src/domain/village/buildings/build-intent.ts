@@ -24,7 +24,7 @@ import {
 import { startSectionUpgrade } from '../fortification/state/fortification-upgrade';
 import { startMoatFill, startRampartAddition } from '../fortification/state/fortification-rampart';
 import { HORSE_PEN_NO_SURPLUS } from '../livestock/horse-pen-payment';
-import { villageRoadWalk } from '../paths/walking';
+import { villageNetWalk } from '../paths/village';
 import {
   checkDwellingPlacement,
   checkPlotPlacement,
@@ -417,7 +417,7 @@ function applyIntent(
         landscape,
         obstacles,
         { points: intent.points, kind: intent.fortKind },
-        villageRoadWalk(state, landscape),
+        villageNetWalk(state, day, landscape, obstacles),
         place(),
       );
       return r.ok ? r : { ok: false, reason: r.reason };
@@ -434,7 +434,7 @@ function applyIntent(
             segment: intent.segment ?? null,
             target: intent.target,
           },
-          villageRoadWalk(state, landscape),
+          villageNetWalk(state, day, landscape, obstacles),
           place(),
         );
       }
@@ -444,7 +444,7 @@ function applyIntent(
         landscape,
         obstacles,
         { fortificationId: intent.fortificationId, work: intent.work, top: intent.top },
-        villageRoadWalk(state, landscape),
+        villageNetWalk(state, day, landscape, obstacles),
         place(),
       );
     case 'fortification-rampart':
@@ -454,7 +454,7 @@ function applyIntent(
         landscape,
         obstacles,
         { fortificationId: intent.fortificationId, segment: intent.segment },
-        villageRoadWalk(state, landscape),
+        villageNetWalk(state, day, landscape, obstacles),
         place(),
       );
     case 'fortification-moat':
@@ -586,8 +586,8 @@ function buildDwelling(
         sacred: check.spared,
         // pole a sady pod obydlím se o zabranou plochu zmenší
         takenLand: check.takenLand,
-        // kácení dřeva chůzí po pevných cestách (roads.md)
-        walk: villageRoadWalk(state, landscape),
+        // kácení dřeva chůzí po síti cest od lesního místa (building-paths.md – pravidlo 6)
+        walk: villageNetWalk(state, day, landscape, obstacles),
       },
     ),
   };
@@ -711,7 +711,7 @@ function buildWorkshop(
         sacred: check.spared,
         // pole a sady pod obydlím se o zabranou plochu zmenší
         takenLand: check.takenLand,
-        walk: villageRoadWalk(state, landscape),
+        walk: villageNetWalk(state, day, landscape, obstacles),
       },
       intent.type,
     ),
@@ -754,7 +754,7 @@ function buildSacred(
         {
           obstacles,
           clearedTrees: check.clearedTrees,
-          walk: villageRoadWalk(state, landscape),
+          walk: villageNetWalk(state, day, landscape, obstacles),
           // díly polí pod půdorysem se zmenší (fields.md – Pole jako krajina)
           takenLand: check.takenLand,
         },
@@ -794,7 +794,7 @@ function buildThreshingFloor(
         obstacleIds: check.obstacleIds,
         clearedTrees: check.clearedTrees,
         takenLand: check.takenLand,
-        walk: villageRoadWalk(state, landscape),
+        walk: villageNetWalk(state, day, landscape, obstacles),
       }),
     };
   } catch (error) {
@@ -829,7 +829,7 @@ function buildPier(
         obstacleIds: check.obstacleIds,
         clearedTrees: check.clearedTrees,
         takenLand: check.takenLand,
-        walk: villageRoadWalk(state, landscape),
+        walk: villageNetWalk(state, day, landscape, obstacles),
       }),
     };
   } catch (error) {
@@ -869,7 +869,7 @@ function buildBridge(
       obstacleIds: check.obstacleIds,
       clearedTrees: check.clearedTrees,
       takenLand: check.takenLand,
-      walk: villageRoadWalk(state, landscape),
+      walk: villageNetWalk(state, day, landscape, obstacles),
     });
   }
   const { affordable, missing } = buildAffordability(state, 'bridge', obstacles, bridgeCosts(site));
@@ -884,7 +884,7 @@ function buildBridge(
         obstacleIds: check.obstacleIds,
         clearedTrees: check.clearedTrees,
         takenLand: check.takenLand,
-        walk: villageRoadWalk(state, landscape),
+        walk: villageNetWalk(state, day, landscape, obstacles),
       }),
     };
   } catch (error) {
@@ -923,7 +923,7 @@ function buildChurch(
       obstacleIds: check.obstacleIds,
       clearedTrees: check.clearedTrees,
       takenLand: check.takenLand,
-      walk: villageRoadWalk(state, landscape),
+      walk: villageNetWalk(state, day, landscape, obstacles),
     },
   );
 }
@@ -1102,7 +1102,7 @@ function buildPen(
           takenLand: check.takenLand,
         },
         obstacles,
-        villageRoadWalk(state, landscape),
+        villageNetWalk(state, day, landscape, obstacles),
       ),
     };
   } catch (error) {
@@ -1119,7 +1119,7 @@ function buildPen(
 
 /**
  * Zemská stezka ke kraji mapy – stezka se naplánuje (`planTrail` – trasa, úseky, dřevo hatě
- * a lávek) a vrátí důvod česky, když nejde; dřevo kácí chůzí po pevných cestách.
+ * a lávek) a vrátí důvod česky, když nejde; dřevo kácí chůzí po síti cest.
  */
 function buildTrail(
   state: VillageState,
@@ -1131,7 +1131,7 @@ function buildTrail(
   // záměrná dvojí kontrola: use-case hráče odmítá neznámý směr dřív, než načte ves; doména musí
   // být bezpečná i pro správce, který use-case nevolá
   if (!DIRECTIONS.includes(intent.direction)) return { ok: false, reason: UNKNOWN_DIRECTION };
-  const walk = villageRoadWalk(state, landscape);
+  const walk = villageNetWalk(state, day, landscape, obstacles);
   const plan = planTrail(state, intent.direction, day, landscape, obstacles, walk);
   if (!plan.ok) return { ok: false, reason: plan.reason };
   return {
@@ -1161,7 +1161,7 @@ function buildWagonRoad(
 
 /**
  * Vylepšení pevné cesty – ověří ho nabídka úseku (`roadUpgradeOptions`) a vrátí důvod česky,
- * když nejde; dřevo vezme z hromady, zbytek vyhradí ke kácení chůzí po pevných cestách.
+ * když nejde; dřevo vezme z hromady, zbytek vyhradí ke kácení chůzí po síti cest.
  */
 function buildRoadUpgrade(
   state: VillageState,
@@ -1170,7 +1170,7 @@ function buildRoadUpgrade(
   obstacles: ObstacleLayer,
   intent: RoadUpgradeIntent,
 ): BuildResult {
-  const walk = villageRoadWalk(state, landscape);
+  const walk = villageNetWalk(state, day, landscape, obstacles);
   const option = roadUpgradeOptions(state, intent.roadId, day, obstacles, walk, landscape).find(
     (o) => o.upgrade === intent.upgrade,
   );

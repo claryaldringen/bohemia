@@ -847,7 +847,7 @@ export interface DwellingSiteOptions {
    * se o ně zmenší (population.md – Obydlí na poli a v sadu).
    */
   takenLand?: readonly TakenLand[];
-  /** Chůze ke stromům ke kácení po pevných cestách (roads.md); bez ní vzdušná vzdálenost. */
+  /** Chůze ke stromům ke kácení (`villageNetWalk` – od lesního místa); bez ní vzdušná vzdálenost. */
   walk?: Walk;
 }
 
@@ -1380,7 +1380,7 @@ export interface SacredSiteOptions {
   obstacles?: ObstacleLayer;
   /** Dospělé stromy mezi `obstacleIds` – osadníci je skácí na hromadu klád. */
   clearedTrees?: number;
-  /** Chůze k dubům ke kácení po pevných cestách (roads.md); bez ní vzdušná vzdálenost. */
+  /** Chůze k dubům ke kácení po síti cest (`villageNetWalk`); bez ní vzdušná vzdálenost. */
   walk?: Walk;
   /**
    * Kusy dílů polí pod půdorysem (`takenLand` z kontroly) – díly se zmenší, pod prahem zmizí
@@ -1465,7 +1465,7 @@ export interface ThreshingFloorSiteOptions {
    * (fields.md – Pole jako krajina).
    */
   takenLand?: readonly TakenLand[];
-  /** Chůze ke stromům ke kácení po pevných cestách (roads.md); bez ní vzdušná vzdálenost. */
+  /** Chůze ke stromům ke kácení (`villageNetWalk` – od lesního místa); bez ní vzdušná vzdálenost. */
   walk?: Walk;
 }
 

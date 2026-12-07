@@ -10,12 +10,12 @@ import {
   obstaclesOf,
   roadApplesOption,
   trailOptions,
-  villageRoadWalk,
   type Landscape,
   type RoadApplesOption,
   type TrailOption,
   type VillageState,
 } from '@bohemia/game';
+import { viewNetWalk } from './scene-routes';
 
 /** Který panel se ptá: kompas zemských stezek dvorce, nebo „Vysadit jabloně“ u cesty. */
 export type PanelAsk = { panel: 'trails' } | { panel: 'road-apples'; roadId: number };
@@ -62,7 +62,7 @@ export function panelOptionsOf(
   const state = abandonedVillageAt(own, day);
   const obstacles = obstaclesOf(landscape);
   if (ask.panel === 'trails') {
-    const walk = villageRoadWalk(state, landscape);
+    const walk = viewNetWalk(state, day, landscape, obstacles);
     return { panel: 'trails', trails: trailOptions(state, day, landscape, obstacles, walk) };
   }
   return {

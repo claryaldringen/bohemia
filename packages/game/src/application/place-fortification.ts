@@ -1,5 +1,5 @@
 import { obstaclesOf, type Landscape } from '../domain/landscape';
-import { startFortification, villageRoadWalk, type FortKind } from '../domain/village';
+import { startFortification, villageNetWalk, type FortKind } from '../domain/village';
 import { updateLivingVillage } from './update-village';
 import type { VillageRepository, VillageResult } from './villages';
 
@@ -36,7 +36,7 @@ export function placeFortification(
         input.landscape,
         obstaclesOf(input.landscape),
         { points: input.points, kind: input.kind },
-        villageRoadWalk(state, input.landscape),
+        villageNetWalk(state, state.lastDay, input.landscape, obstaclesOf(input.landscape)),
       ),
   );
 }

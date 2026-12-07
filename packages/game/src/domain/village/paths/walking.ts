@@ -1265,24 +1265,29 @@ function nearestNode(graph: WalkGraph, chain: readonly number[], p: PathPoint): 
 }
 
 /**
- * Chůze po pevných cestách (bez pěšin dne) s půdou – pro kácení dřeva stavby (roads.md): z místa
- * stavby ke stromům. Stejná data na serveru i v prohlížeči (pevné cesty a krajina), takže cena
- * u kurzoru sedí. Vrátí vzdálenosti chůze z `from` ke každému cíli.
+ * Lesní místo vsi pro kácení (building-paths.md – Rozhodnutí Martina 5. 12. 2026: lesní místo
+ * u okraje lesa nejblíž vsi pro dříví na topení i klády pro stavbu): bod místa a chůze od něj do
+ * lesa ke stromům (m, v pořadí `targets`).
  */
-export type Walk = (from: PathPoint, targets: readonly PathPoint[]) => number[];
+export interface ForestSpot {
+  at: PathPoint;
+  walk: (targets: readonly PathPoint[]) => number[];
+}
+
+/**
+ * Odhad chůze z bodu `from` ke každému cíli (m) – kácení dřeva staveb, opevnění, rudiště,
+ * milíř, náplav. Ve vsi po síti cest (`villageNetWalk` – building-paths.md, pravidlo 6), u kurzoru
+ * v prohlížeči po pevných cestách (`roadWalk`). `forest` – lesní místo vsi: klády, které hromada
+ * nedá, se kácí od něj (`planWoodFrom`); bez něj od staveniště.
+ */
+export type Walk = ((from: PathPoint, targets: readonly PathPoint[]) => number[]) & {
+  readonly forest?: ForestSpot;
+};
 
 /** Chůze po pevných cestách `roads` s půdou `ground` (bez pěšin dne). */
 export function roadWalk(roads: readonly WalkRoad[], ground: WalkGround | null): Walk {
   const graph = walkGraph([], { roads, ground });
   return (from, targets) => walkingDistances(graph, [from], targets, ground);
-}
-
-/** Chůze po pevných cestách vsi s půdou krajiny sídla – kácení dřeva staveb (roads.md). */
-export function villageRoadWalk(
-  state: { roads?: { roads: readonly WalkRoad[] } },
-  landscape: Landscape,
-): Walk {
-  return roadWalk(state.roads?.roads ?? [], walkGroundOf(landscape));
 }
 
 /** Chůze rovně krajinou s půdou `ground` (bez pěšin dne i pevných cest). */

@@ -974,7 +974,8 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
   (`woodLogs`, staré vsi 0, hnijí 4 % ročně), obydlí, první zemnice i přestavby berou dřevo
   (`DWELLING_TREES` 7 / 18) nejdřív z hromady, zbytek vyhradí při zahájení mezi nejbližšími
   dospělými stromy (`planDwellingWood`, bez stavu vsi `planDwellingWoodFrom` s `WoodSource` – cena
-  u kurzoru; `nearestMatureTrees` – hledá po políčkách) a kácí je jako
+  u kurzoru; `nearestMatureTrees` – hledá po políčkách; ves s lesním místem od 6. 12. 2026 nejbližší
+  k lesnímu místu a chůze po síti – village-roads.md, Kácení a odhady chůze po síti) a kácí je jako
   první část práce stavby (`fellAsWorked` → pařezy). Simulace proto povinně dostává vrstvu
   překážek (`advanceVillage(state, day, obstacles)`; `null` = kácení bez polohy jen v testech),
   use-casy krajinu (`updateVillage`, `loadVillage`, `renameVillage`); kalibrace les skutečné

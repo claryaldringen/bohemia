@@ -8,7 +8,8 @@ import { goldPlacers } from '../../core/premium-effects';
 import { NO_CRAFTS } from '../../core/productivity';
 import { advanceVillage } from '../../core/simulate';
 import { distanceFactor } from '../../fields/fields';
-import { villageRoadWalk, type Walk } from '../../paths/walking';
+import { villageNetWalk } from '../../paths/village';
+import type { Walk } from '../../paths/walking';
 import { CRAFT_BASE } from '../../rules/rules-crafts';
 import { PANNING } from '../../rules/rules-gold';
 import type { Dwelling, Person, VillageState } from '../../types';
@@ -269,7 +270,7 @@ describe('rýžování – krajina se zlatonosným potokem (seed 11)', () => {
   });
   /** Chůze z dílny k náplavům po pevných cestách s půdou (na cm). */
   const walks = (s: VillageState): number[] =>
-    villageRoadWalk(s, gold)(FROM, placers).map((m) => Math.round(m * 100) / 100);
+    villageNetWalk(s, s.lastDay, gold, null)(FROM, placers).map((m) => Math.round(m * 100) / 100);
 
   it('restingCrafters vybere nejbližší náplav po cestách v sezóně; 1. 4. zahodí placer: null', () => {
     const s = pannerVillage(at(3, 30), FROM);
@@ -370,7 +371,13 @@ describe('rýžování – krajina se zlatonosným potokem (seed 11)', () => {
     expect(pieces).toEqual(whole);
     const fresh = w.map((m, i) => (i === nearest ? Infinity : m));
     const richest = fresh.indexOf(Math.min(...fresh));
-    expect(panner(whole).workshop!.placer).toEqual({ index: richest, walkM: w[richest] });
+    // chůze po síti cest vsi v den výběru – do 1. 4. ves vyšlape cesty k místům (building-paths.md)
+    const eve = advanceVillage(start, at(3, 31), null, gold);
+    const atChoice = villageNetWalk(eve, at(4, 1), gold, null)(FROM, placers);
+    expect(panner(whole).workshop!.placer).toEqual({
+      index: richest,
+      walkM: Math.round(atChoice[richest]! * 100) / 100,
+    });
     expect(whole.goldPanned![nearest]).toBe(700);
     expect(whole.goldPanned![richest]).toBeGreaterThan(0);
     expect(whole.gold).toBeCloseTo(whole.goldPanned![richest]!, 9);

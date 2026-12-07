@@ -7,7 +7,7 @@ import {
   tileCenterWorld,
 } from '../../domain/landscape';
 import {
-  villageRoadWalk,
+  villageNetWalk,
   advanceVillage,
   checkDwellingPlacement,
   checkPlotPlacement,
@@ -967,19 +967,24 @@ describe('překážky krajiny ve vsi (vrstva překážek)', () => {
     const reserved = new Set(
       before.constructions.flatMap((c) => c.wood?.fell.map((t) => t.id) ?? []),
     );
+    // klády od lesního místa vsi (building-paths.md – Rozhodnutí Martina 5. 12. 2026: lesní místo
+    // pro dříví na topení i klády pro stavbu) – vznikne s dopočtem vsi do dne stavby
+    const ready = advanceVillage(before, TODAY + 1, obstaclesOf(real), real);
+    const place = ready.places!.find((p) => p.kind === 'forest')!;
     const nearest = matureTreesByDistance(
       obstaclesOf(real),
       obstacleChangesAt(before, TODAY + 1),
-      spot,
+      place,
       // posvátné duby a stromy hájů se pro stavby nekácí (happiness.md)
       { exclude: sacredSitesOf(obstaclesOf(real)).protectedTrees },
     )
       .filter((t) => !check.obstacleIds.includes(t.id) && !reserved.has(t.id))
       .slice(0, 18 - Math.min(18, siteTrees));
     expect(construction.wood!.fell.map((t) => t.id)).toEqual(nearest.map((t) => t.id));
-    // kácení podle chůze ke stromu (roads.md – mokřina ×2, brod + 30 m) po pevných cestách vsi
-    // v den stavby – cesty k místu pro vodu a lesnímu místu vznikly večer předtím (building-paths.md)
-    const walks = villageRoadWalk(state, real)(spot, nearest);
+    // kácení podle chůze: od staveniště po síti cest k lesnímu místu a od něj ke stromu
+    const walk = villageNetWalk(ready, TODAY + 1, real, obstaclesOf(real));
+    const toPlace = walk(spot, [place])[0]!;
+    const walks = walk.forest!.walk(nearest).map((m) => toPlace + m);
     construction.wood!.fell.forEach((t, i) => {
       expect(walks[i]!).toBeGreaterThanOrEqual(nearest[i]!.distanceM - 1e-9);
       expect(t.cost).toBeCloseTo(fellingCost(walks[i]!), 9);

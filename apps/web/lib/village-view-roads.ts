@@ -41,7 +41,6 @@ import {
   roadKind,
   ROAD_KIND_ORDER,
   type RoadKind,
-  villageRoadWalk,
   orePitOvergrowth,
   squareCenter,
   type ConstructionSummary,
@@ -56,6 +55,7 @@ import {
   villageWoods,
   woodAgeYears,
 } from '@bohemia/game';
+import { viewNetWalk } from './scene-routes';
 import { fruitVisible, treeGrowth } from './orchard-look';
 
 import { trailRoadWork } from './trail-view';
@@ -386,7 +386,7 @@ export function roadViews(
   const roads = state.roads?.roads ?? [];
   if (roads.length === 0) return [];
   const obstacles = obstaclesOf(landscape);
-  const walk = villageRoadWalk(state, landscape);
+  const walk = viewNetWalk(state, day, landscape, obstacles);
   const standing = (state.roads?.trees ?? []).filter((t) => {
     const look = roadTreeLook(t, day);
     return look !== null && (look.stage === 'shrub' || look.stage === 'tree');

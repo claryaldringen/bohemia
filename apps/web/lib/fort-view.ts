@@ -22,7 +22,6 @@ import {
   startGateUpgrade,
   startMoatFill,
   startRampartAddition,
-  villageRoadWalk,
   type AssaultMethod,
   type GateLevel,
   type ObstacleLayer,
@@ -68,6 +67,7 @@ import {
   type VillageState,
   type WallKind,
 } from '@bohemia/game';
+import { viewNetWalk } from './scene-routes';
 import { fortSectionSpans } from './fort-sections';
 
 /** Bod světa (x, z) v m. */
@@ -658,7 +658,7 @@ interface FortViewContext {
   landscape: Landscape;
   day: number;
   obstacles: ObstacleLayer;
-  walk: () => ReturnType<typeof villageRoadWalk>;
+  walk: () => ReturnType<typeof viewNetWalk>;
 }
 
 /** Kusy úseku jako díly – celé díly a z dílů s branou pohled na kus (`gatePartView`). */
@@ -719,13 +719,13 @@ export function fortificationViews(
   obstacles: ObstacleLayer = obstaclesOf(landscape),
 ): VillageFortification[] {
   const result: VillageFortification[] = [];
-  let walk: ReturnType<typeof villageRoadWalk> | undefined;
+  let walk: ReturnType<typeof viewNetWalk> | undefined;
   const ctx: FortViewContext = {
     state,
     landscape,
     day,
     obstacles,
-    walk: () => (walk ??= villageRoadWalk(state, landscape)),
+    walk: () => (walk ??= viewNetWalk(state, day, landscape, obstacles)),
   };
   const men = fortDefenders(state, day);
   for (const fort of villageFortifications(state)) {

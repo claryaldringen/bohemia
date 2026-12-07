@@ -1,5 +1,5 @@
 import { obstaclesOf, type Landscape } from '../domain/landscape';
-import { startGateUpgrade, villageRoadWalk, type GateLevel } from '../domain/village';
+import { startGateUpgrade, villageNetWalk, type GateLevel } from '../domain/village';
 import { updateLivingVillage } from './update-village';
 import type { VillageRepository, VillageResult } from './villages';
 
@@ -36,7 +36,7 @@ export function upgradeFortificationGate(
         input.landscape,
         obstaclesOf(input.landscape),
         { fortificationId: input.fortificationId, segment: input.segment, level: input.level },
-        villageRoadWalk(state, input.landscape),
+        villageNetWalk(state, state.lastDay, input.landscape, obstaclesOf(input.landscape)),
       ),
   );
 }

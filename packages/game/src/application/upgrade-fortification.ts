@@ -2,7 +2,7 @@ import { obstaclesOf, type Landscape } from '../domain/landscape';
 import {
   startFortificationUpgrade,
   startSectionUpgrade,
-  villageRoadWalk,
+  villageNetWalk,
   type FortTop,
   type WallKind,
 } from '../domain/village';
@@ -55,7 +55,7 @@ export function upgradeFortification(
               segment: input.segment ?? null,
               target: input.target,
             },
-            villageRoadWalk(state, input.landscape),
+            villageNetWalk(state, state.lastDay, input.landscape, obstaclesOf(input.landscape)),
           )
         : startFortificationUpgrade(
             state,
@@ -67,7 +67,7 @@ export function upgradeFortification(
               work: input.work,
               ...(input.top ? { top: input.top } : {}),
             },
-            villageRoadWalk(state, input.landscape),
+            villageNetWalk(state, state.lastDay, input.landscape, obstaclesOf(input.landscape)),
           ),
   );
 }

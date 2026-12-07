@@ -144,6 +144,8 @@ export function dayPeople(ctx: WorkDay): DayPeople {
     state,
     burnerDraws(state, day, coverage, productivity, burners),
     landscape,
+    day,
+    obstacles,
   );
   return {
     households,

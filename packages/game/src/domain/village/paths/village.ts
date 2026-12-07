@@ -71,12 +71,14 @@ import {
 } from './terrain';
 import {
   groundWalkLength,
+  roadWalk,
   walkGroundOf,
   withBridgeWalk,
   withClosedFordsWalk,
   withFieldWalk,
   withFloodedRoads,
   withFortWalk,
+  type Walk,
   type WalkGround,
 } from './walking';
 import { villageFordsClosed } from '../disasters/ford-closure';
@@ -91,7 +93,15 @@ import {
 import { heldRoadIds } from './held-roads';
 import { type Grid, cellX, cellZ, cellsAround, squareCellsOf, villageGrid } from './network-grid';
 import { ENTRANCE_REACH_M } from './network-types';
-import { type VillageWalkNet, beyondWalk, doorsTo, unitWalk, walkNetOf } from './walk-net';
+import {
+  type VillageWalkNet,
+  beyondWalk,
+  doorsTo,
+  placeWalk,
+  pointWalk,
+  unitWalk,
+  walkNetOf,
+} from './walk-net';
 import { villageBuildings } from './network-search';
 import { errandGroups, households, tripGroups, type TripGroup } from './network-targets';
 import { networkRoadTraffic, visitReach, visitTrips } from './network-visits';
@@ -1040,6 +1050,47 @@ export function villageWalkNet(
   const net = computeWalkNet(state, day, landscape, obstacles, closed, village);
   walkNets.set(state, { key, landscape, obstacles, net });
   return net;
+}
+
+/**
+ * Odhad chůze ve vsi v den `day` po síti cest (building-paths.md – pravidlo 6): kácení dřeva
+ * staveb, opevnění, rudiště, milíř, náplav, zemská stezka – z bodu posledním kusem k síti, po síti
+ * a posledním kusem k cíli (`pointWalk`). Síť chůze (`villageWalkNet`, bez povodně – odhad jako
+ * dřív bez ní) až při první chůzi. Lesní místo vsi (`forest`): klády, které hromada nedá, se kácí
+ * od něj (`planWoodFrom`; Martin 5. 12. 2026 – lesní místo pro dříví na topení i klády pro stavbu).
+ * Ves bez obydlí po pevných cestách a rovně (`roadWalk`). `source` – odkud vzít síť chůze (pohled
+ * na ves ji drží v paměti procesu podle krajiny a otisku mapy – web `viewNetWalk`).
+ */
+export function villageNetWalk(
+  state: VillageState,
+  day: number,
+  landscape: Landscape,
+  obstacles: ObstacleLayer | null,
+  source: () => VillageWalkNet | null = () =>
+    villageWalkNet(state, day, landscape, obstacles, false),
+): Walk {
+  let net: VillageWalkNet | null | undefined;
+  const netOf = (): VillageWalkNet | null => (net === undefined ? (net = source()) : net);
+  let roads: Walk | undefined;
+  const walk: Walk = (from, targets) => {
+    const n = netOf();
+    if (n) return pointWalk(n, from, targets);
+    roads ??= roadWalk(state.roads?.roads ?? [], walkGroundOf(landscape));
+    return roads(from, targets);
+  };
+  const place = state.places?.find((p) => p.kind === 'forest');
+  if (!place) return walk;
+  const at = { x: place.x, z: place.z };
+  const forest = {
+    at,
+    walk: (targets: readonly PathPoint[]): number[] => {
+      const n = netOf();
+      return n
+        ? placeWalk(n, at, targets)
+        : targets.map((t) => groundWalkLength(walkGroundOf(landscape), at, t));
+    },
+  };
+  return Object.assign(walk, { forest });
 }
 
 /** `villageWalkNet` bez paměti – síť přesně z dnešního stavu (`villageRoadTraffic`). */

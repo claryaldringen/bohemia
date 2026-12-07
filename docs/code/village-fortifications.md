@@ -948,7 +948,7 @@ gateCloseTick)` (bere plochu místo opevnění): příchozí po zavření brány
   `upgrade-fortification.ts` (`upgradeFortification`), `add-fortification-gate.ts`
   (`addFortificationGate`), `demolish-fortification-section.ts` (`demolishFortificationSection`
   – díl `segment`, úsek dohledá `startSectionDemolition`) – `updateLivingVillage` v den `state.lastDay`, chůze ke stromům
-  `villageRoadWalk`. Testy `application/__tests__/fortification-use-cases.test.ts`, doména
+  `villageNetWalk` (po síti cest od lesního místa – village-roads.md, Kácení a odhady chůze po síti). Testy `application/__tests__/fortification-use-cases.test.ts`, doména
   `domain/village/fortification/state/__tests__/fortifications.test.ts`, adaptér `village-repository.db.test.ts`.
 - Web: server actions `placeFortification` (vstup `{ points: [x, z][], kind }`),
   `upgradeFortification`, `addFortificationGate`, `demolishFortificationSection` (vstup

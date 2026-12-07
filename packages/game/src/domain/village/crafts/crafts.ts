@@ -112,7 +112,7 @@ import {
   workPanner,
 } from './gold-crafts';
 import type { CampSiteFinder } from './burner-camp';
-import { villageRoadWalk } from '../paths/walking';
+import { villageNetWalk } from '../paths/village';
 import {
   availableTrees,
   claimedObstacles,
@@ -524,7 +524,7 @@ export function smithsForgeCharcoalKg(
  *   a není kdy a kam sázet; uhlíř bez milíře nový začne – odpočívá, jen když nejsou buky,
  * - rýžovník (gold.md – Pravidla 1 a 2) mimo sezónu rýžování (`resting`) a bez dosažitelného
  *   náplavu se zlatem (`no-placer`) – náplav na den vybere `pannerPlacer` (náplavy `goldPlacers`
- *   krajiny `landscape`, chůze po pevných cestách; mutuje jen `Workshop.placer`, jako
+ *   krajiny `landscape`, chůze po síti cest; mutuje jen `Workshop.placer`, jako
  *   `migrateBurners` před ním).
  * Rozhoduje se na začátku dne ze včerejších zásob; hodnota = co dílna dnes ukáže (`resting` –
  * plná zásoba, `no-charcoal` / `no-wood` – chybí vstup, upozornění pro hráče). `obstacles` =
@@ -570,7 +570,7 @@ export function restingCrafters(
   if (panners.length > 0) {
     const season = inPanningSeason(day);
     const placers = season ? goldPlacers(landscape) : [];
-    const walk = pannerWalk(state, landscape);
+    const walk = pannerWalk(state, day, landscape, obstacles);
     for (const d of panners) {
       if (!season) resting.set(d.id, 'resting');
       else if (pannerPlacer(state, d, day, placers, walk) === null) resting.set(d.id, 'no-placer');
@@ -1495,7 +1495,7 @@ export function workCrafts(
         labor,
         day,
         goldPlacers(landscape),
-        pannerWalk(state, landscape),
+        pannerWalk(state, day, landscape, obstacles),
       );
       workshop.activity = pan.activity;
       days.push({
@@ -1527,11 +1527,9 @@ export function workCrafts(
         // kolik uhlí dnes vytahá kovářům a jestli začne další milíř (crafts.md – Rovnováha)
         plans.get(dwelling.id) ?? IDLE_BURNER,
         {
-          // chůze ze zemnice k milíři po pevných cestách s půdou krajiny (paths/walking.ts) –
-          // graf cest až při výběru dávky; bez krajiny vzdušně
-          ...(landscape
-            ? { walk: (from, targets) => villageRoadWalk(state, landscape)(from, targets) }
-            : {}),
+          // chůze ze zemnice k milíři po síti cest (building-paths.md – pravidlo 6) – síť chůze
+          // až při výběru dávky; bez krajiny vzdušně
+          ...(landscape ? { walk: villageNetWalk(state, day, landscape, obstacles) } : {}),
           ...(kilnSite ? { site: kilnSite } : {}),
           ...(campSite ? { camp: campSite } : {}),
           ...(carry > 0 ? { carry } : {}),

@@ -86,8 +86,8 @@ function activeKilnPoints(state: VillageState): { x: number; z: number }[] {
 }
 
 /**
- * Chůze ke stromům ke kácení po pevných cestách vsi s půdou krajiny (roads.md) – stejná na
- * serveru (`villageRoadWalk`) i u kurzoru v prohlížeči.
+ * Chůze ke stromům ke kácení u kurzoru v prohlížeči po pevných cestách vsi s půdou krajiny
+ * (roads.md) – odhad; server počítá po síti cest od lesního místa (`villageNetWalk`).
  */
 export function placementWalk(landscape: Landscape, village: PlacementVillage | null): Walk {
   return roadWalk(village?.walkRoads ?? [], walkGroundOf(landscape));

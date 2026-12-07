@@ -25,7 +25,7 @@ import { builtSiteKey, finishSiteRoad } from '../paths/site-roads';
 import { currentLord } from '../people/dynasty';
 import { chronicleRoadEnds } from '../paths/road-chronicle';
 import { roadEndsNetwork } from '../paths/road-ends';
-import { roadWalk, walkGroundOf } from '../paths/walking';
+import { villageNetWalk } from '../paths/village';
 import { finishRoadApples, workRoadApples, roadApplesNeed } from '../roads/road-apples';
 import { finishRoadUpgrade } from '../roads/road-upgrades';
 import {
@@ -790,8 +790,8 @@ export function decideRebuilds(
       landscape && obstacles && needsSite && !craft
         ? relocationPlot(state, landscape, obstacles, d, type, day)
         : null;
-    // kácení chůzí po pevných cestách (roads.md) – jen s krajinou
-    const walk = landscape ? roadWalk(state.roads?.roads ?? [], walkGroundOf(landscape)) : null;
+    // kácení chůzí po síti cest od lesního místa (building-paths.md – pravidlo 6) – jen s krajinou
+    const walk = landscape ? villageNetWalk(state, day, landscape, obstacles) : null;
     const plan = planDwellingWood(state, type, site?.position ?? d.position, day, {
       obstacles,
       ...(walk ? { walk } : {}),

@@ -325,7 +325,7 @@ export function kilnCycleDays(
 
 /**
  * Násobek práce u milíře za chůzi ze zemnice (crafts.md – Milíř u skácených buků): o 1 % dražší
- * za každých 10 m nad 100 m od zemnice (DISTANCE) – po pevných cestách s půdou (`walkM`), bez
+ * za každých 10 m nad 100 m od zemnice (DISTANCE) – po síti cest (`walkM` – `villageNetWalk`), bez
  * údaje vzdušně; milíř bez polohy 1.
  */
 export function kilnWalkFactor(kiln: Pick<CharcoalKiln, 'site' | 'walkM'>, home: Position): number {

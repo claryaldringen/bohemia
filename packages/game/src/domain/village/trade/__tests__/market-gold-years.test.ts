@@ -23,7 +23,7 @@ import type { VillageEvent } from '../../core/inbox';
 import { goldPlacers } from '../../core/premium-effects';
 import { advanceVillage } from '../../core/simulate';
 import { newWorkshop } from '../../crafts/crafts';
-import { villageRoadWalk } from '../../paths/walking';
+import { villageNetWalk } from '../../paths/village';
 import { checkWorkshopPlacement } from '../../placement/placement-dwellings';
 import { CRAFT_BASE, GOLD, MERCHANTS, PANNING } from '../../rules';
 import { DISCOVERY_YEARS } from '../../../world/rules-discoveries';
@@ -260,7 +260,12 @@ function workshopSpot(state: VillageState, craft: Craft, world: World): Dwelling
     const check = checkWorkshopPlacement(world.gold, state, craft, position, world.obstacles);
     if (!check.ok || check.obstacleIds.length > 0 || check.takenLand.length > 0) continue;
     if (craft === 'panner') {
-      const walks = villageRoadWalk(state, world.gold)(position, placers);
+      const walks = villageNetWalk(
+        state,
+        state.lastDay,
+        world.gold,
+        world.obstacles,
+      )(position, placers);
       if (!walks.some(Number.isFinite)) continue;
     }
     return position;
@@ -381,7 +386,12 @@ async function runWorld(world: World, mint: boolean): Promise<RunSummary> {
   g0.nearby = nearbyOfG(START);
   g0.news = [{ villageId: 't', name: 'Trhovka', report: villageReport(t0, START) }];
   const placers = goldPlacers(world.gold);
-  const walks = villageRoadWalk(g0, world.gold)(panner.position, placers).map(round);
+  const walks = villageNetWalk(
+    g0,
+    g0.lastDay,
+    world.gold,
+    world.obstacles,
+  )(panner.position, placers).map(round);
 
   // výpravy G: první a třetí den kupců každého herního roku, odeslané den předem (na trhu T jsou
   // v den kupců – jako market-merchants-years)

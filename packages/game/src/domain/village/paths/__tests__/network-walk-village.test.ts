@@ -6,12 +6,13 @@ import { squareCenter } from '../../placement/square-grid';
 import { ENTRANCE_REACH_M } from '../network-types';
 import { cellX, cellZ, cellsAround, squareCellsOf } from '../network-grid';
 import { lastLegOf } from '../last-legs';
-import { walkAt } from '../network-walk';
+import { networkFrom, walkAt } from '../network-walk';
 import { emptyRoads } from '../roads-form';
 import { placesDay } from '../village-places';
 import {
   pathVillageOf,
   refreshWalkDistances,
+  villageNetWalk,
   villageWalkNet,
   walkDistancesTo,
   walkKeyOf,
@@ -350,5 +351,27 @@ describe('cíl, kam mřížka chodců nedojde (oprava Úlohy 11)', () => {
       expect(p.walkDistanceM).toBe(Math.floor(best * 10) / 10);
       expect(p.walkDistanceM!).toBeGreaterThan(Math.hypot(center.x - 18, center.z + 4));
     }
+  });
+});
+
+// Odhady chůze po síti (building-paths.md – pravidlo 6; Úloha 14 plánu): kácení, opevnění,
+// rudiště, milíř a náplav – z bodu napřed posledním kusem k síti, po síti a posledním kusem k cíli.
+describe('odhady chůze po síti (Úloha 14)', () => {
+  it('cena u kurzoru – kus k síti, síť a poslední kus', () => {
+    const s = withRoads(trunk());
+    const net = villageWalkNet(s, START, LANDSCAPE, LAYER, false)!;
+    const from = { x: 60, z: 10 };
+    const to = { x: -70, z: 62 };
+    const [walk] = villageNetWalk(s, START, LANDSCAPE, LAYER)(from, [to]);
+    const first = lastLegOf(net.map, net.roads, cellsAround(net.grid, from, ENTRANCE_REACH_M))!;
+    const onNet = networkFrom(net.graph!, [{ ...first.attach, costM: first.costM }], net.roads);
+    const last = lastLegOf(net.map, net.roads, cellsAround(net.grid, to, 0))!;
+    expect(first.costM).toBeGreaterThan(20);
+    expect(last.costM).toBeGreaterThan(15);
+    expect(walk).toBeCloseTo(walkAt(net.graph!, onNet, last.attach, net.roads) + last.costM, 9);
+    // bod mimo okno mřížky chodců – po síti a rovně, ne nedosažitelný
+    const [far] = villageNetWalk(s, START, LANDSCAPE, LAYER)(from, [{ x: 140, z: -140 }]);
+    expect(Number.isFinite(far)).toBe(true);
+    expect(far).toBeGreaterThanOrEqual(Math.hypot(80, 150));
   });
 });

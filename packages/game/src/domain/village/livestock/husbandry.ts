@@ -80,8 +80,7 @@ import {
   type OxenGoal,
 } from './oxen';
 import { herdRoom, homesteadRoom, penCapacity, pensLimitHerds } from './pens';
-import { walkDistancesTo } from '../paths/village';
-import { villageRoadWalk } from '../paths/walking';
+import { villageNetWalk, walkDistancesTo } from '../paths/village';
 import type { ChronicleEvent, HerdSpecies, VillageState } from '../types';
 import { recordWool, woolSheep } from './wool';
 
@@ -479,7 +478,7 @@ export function husbandryDay(
     day,
     obstacles,
     oxenGoal(state),
-    landscape ? () => villageRoadWalk(state, landscape) : undefined,
+    landscape ? () => villageNetWalk(state, day, landscape, obstacles) : undefined,
   );
   if (isOn(date, MOWING_DAY)) {
     // stoh přes rok – zbytek loňského sena se zkazil (oxen.md – Seno)

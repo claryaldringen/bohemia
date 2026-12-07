@@ -1,10 +1,11 @@
 // Dílny zlata (plán 6, issue #13; gold.md – Pravidla 1–4): rýžovník, šperkař a mincíř.
 import { dateOfDayIndex } from '../../calendar';
-import { length2, type Landscape } from '../../landscape';
+import { length2, type Landscape, type ObstacleLayer } from '../../landscape';
 import { knowsDiscovery, NOT_YET_KNOWN } from '../core/discoveries';
 import { goldPlacers } from '../core/premium-effects';
 import { distanceFactor } from '../fields/fields';
-import { villageRoadWalk, type Walk } from '../paths/walking';
+import { villageNetWalk } from '../paths/village';
+import type { Walk } from '../paths/walking';
 import { GOLD, JEWELLER, MINT, PANNING } from '../rules/rules-gold';
 import { addGood } from '../trade/trade';
 import { jewelleryMaterialG } from '../trade/jewellery';
@@ -88,13 +89,16 @@ function panningSeasonStart(day: number): boolean {
 }
 
 /**
- * Chůze rýžovníka k náplavům po pevných cestách vsi s půdou krajiny (`villageRoadWalk`); graf cest
- * se staví až při výběru náplavu. Bez krajiny undefined – vzdušně.
+ * Chůze rýžovníka k náplavům po síti cest vsi (`villageNetWalk` – building-paths.md, pravidlo 6);
+ * síť chůze se staví až při výběru náplavu. Bez krajiny undefined – vzdušně.
  */
-export function pannerWalk(state: VillageState, landscape: Landscape | null): Walk | undefined {
-  return landscape
-    ? (from, targets) => villageRoadWalk(state, landscape)(from, targets)
-    : undefined;
+export function pannerWalk(
+  state: VillageState,
+  day: number,
+  landscape: Landscape | null,
+  obstacles: ObstacleLayer | null,
+): Walk | undefined {
+  return landscape ? villageNetWalk(state, day, landscape, obstacles) : undefined;
 }
 
 /**

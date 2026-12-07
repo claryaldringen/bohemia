@@ -13,7 +13,8 @@ import { obstacleChangesAt, obstacleStatus, type ObstacleStatus } from '../core/
 import { PolygonIndex, villageLandSquares } from '../placement/squares';
 import { ageGroup, ageYears, isAway, laborPerDay } from '../people/people';
 import { PATH_FOREST, PATH_WATER_SPOT, PATH_WETLAND } from '../paths/terrain';
-import { groundSpots, villageRoadWalk, walkGroundOf } from '../paths/walking';
+import { villageNetWalk } from '../paths/village';
+import { groundSpots, walkGroundOf } from '../paths/walking';
 import { kilnPoint, workshopKilns } from './charcoal';
 import { smeltOreKg } from './iron-rates';
 import { premiumDugSpot } from '../core/premium-effects';
@@ -250,13 +251,15 @@ export interface CharcoalDelivery {
  * Dodávky uhlí dne (mutuje stav – uloží vzdálenost chůze u milíře `CharcoalKiln.carry`): ke
  * každému milíři, ze kterého uhlíř dnes vytahá uhlí (`draws` – v pořadí plánu uhlířů), nejbližší
  * obývaná kovárna (vzdušnou čarou, při shodě menší id) a vzdálenost chůze z ní k milíři – po
- * pevných cestách s půdou krajiny (paths/walking.ts), bez krajiny vzdušně. Pro uhlí se chodí
+ * síti cest (`villageNetWalk` – building-paths.md, pravidlo 6), bez krajiny vzdušně. Pro uhlí se chodí
  * k milíři (crafts.md – Milíř u skácených buků). Bez kovárny nic.
  */
 export function charcoalDeliveries(
   state: VillageState,
   draws: readonly { burnerId: number; kilnId?: number; kg: number }[],
   landscape: Landscape | null,
+  day: number,
+  obstacles: ObstacleLayer | null,
 ): CharcoalDelivery[] {
   if (draws.length === 0) return [];
   const smiths = occupiedSmiths(state);
@@ -270,7 +273,7 @@ export function charcoalDeliveries(
     const smith = nearestSmith(smiths, at);
     if (kiln.carry?.smithId !== smith.id) {
       const walkM = landscape
-        ? villageRoadWalk(state, landscape)(smith.position, [at])[0]!
+        ? villageNetWalk(state, day, landscape, obstacles)(smith.position, [at])[0]!
         : length2(smith.position.x - at.x, smith.position.z - at.z);
       kiln.carry = { smithId: smith.id, walkM: Math.round(walkM * 100) / 100 };
     }
@@ -362,8 +365,8 @@ function awayFromUsed(
  * (PATH_WATER_SPOT). Ne na čtvercích staveb vsi (pole, sad, hřbitov, ohrada, les vsi) ani u domů.
  * Místo má být na mapě vidět (crafts.md – Rudiště a hliniště na očích): mimo les a koruny stromů
  * (`inView`), les a koruny jen když volné místo není do rozumné vzdálenosti (DUG_SITE_VIEW).
- * Vzdálenost chůze po pevných cestách s půdou krajiny (mokřina a brody –
- * paths/walking.ts). Bez krajiny (testy, kalibrace) místo bez polohy ve vzdálenosti dílny k vodě
+ * Vzdálenost chůze od dveří dílny po síti cest (`villageNetWalk` – building-paths.md,
+ * pravidlo 6). Bez krajiny (testy, kalibrace) místo bez polohy ve vzdálenosti dílny k vodě
  * (`waterDistanceM`). Když není mokřina ani voda, null. `obstacles` = vrstva překážek krajiny
  * (koruny stromů); bez ní `obstaclesOf(landscape)`.
  */
@@ -453,7 +456,12 @@ export function chooseDugSite(
   // keramická hlína): dílna kope na prvku typu, dokud tam nekope jiná dílna a místo je volné
   const rich = premiumDugSpot(landscape, material);
   if (rich && awayFromUsed(rich, others) && free(rich)) {
-    const walkM = villageRoadWalk(state, landscape)(from, [rich])[0]!;
+    const walkM = villageNetWalk(
+      state,
+      day,
+      landscape,
+      obstacles ?? obstaclesOf(landscape),
+    )(from, [rich])[0]!;
     if (Number.isFinite(walkM)) {
       return { ...rich, minedKg: 0, day, walkM: Math.round(walkM * 100) / 100, rich: true };
     }
@@ -491,7 +499,12 @@ export function chooseDugSite(
     spot =
       nearest(PATH_WETLAND, visible, reach) ?? nearest(PATH_WATER_SPOT, visible, reach) ?? closest;
   }
-  const walkM = villageRoadWalk(state, landscape)(from, [spot])[0]!;
+  const walkM = villageNetWalk(
+    state,
+    day,
+    landscape,
+    obstacles ?? obstaclesOf(landscape),
+  )(from, [spot])[0]!;
   if (!Number.isFinite(walkM)) return null;
   return {
     x: spot.x,

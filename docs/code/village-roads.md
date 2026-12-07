@@ -331,8 +331,8 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   `Dwelling.forestWalkM` (palivo) a `Dwelling.waterWalkM` – od 6. 12. 2026 po síti cest k lesnímu
   místu a místu pro vodu (Chůze po síti – Vzdálenosti práce; dřív k nejbližšímu břehu vzdušnou
   čarou – `waterWalkDistance(ground, walk, from)` zůstává pro jiné měření); kácení staveb přes `walk` v plánu
-  dřeva (`roadWalk` / `villageRoadWalk` jen po pevných cestách, u kurzoru `placementWalk`
-  s `PlacementVillage.walkRoads`). Bez krajiny (kalibrace) se nic z toho nepočítá. Web:
+  dřeva (od 6. 12. 2026 `villageNetWalk` po síti cest od lesního místa – Kácení a odhady chůze po
+  síti níž; u kurzoru `placementWalk` – `roadWalk` po pevných cestách s `PlacementVillage.walkRoads`). Bez krajiny (kalibrace) se nic z toho nepočítá. Web:
   `VillageView.roads` (`VillageRoad` – panel), `SceneRoad.ground` a `upgrade` (průběh pro fáze),
   výběr `{ kind: 'road' }` (`nearestRoad`, `ROAD_PICK_M`), panel `RoadBody` (ikony `cesta`,
   `cesta-upravena`, `hat`). **Upravená cesta je jen širší vyšlapaná** (Martin, 19. 10. 2026:
@@ -1729,3 +1729,44 @@ a paths.md – Jedno rozhodnutí: mapu posledních kusů počítá server, prohl
   (`networkRoute`), `path-router.test.ts` (dveře → síť → poslední kus kolem plotu, vstup pole,
   bod mimo okno, krátký pohyb, pochůzka k místům), `scene-routes.test.ts` (walkNet jen se změnou
   otisku), `village-input.test.ts` (`walkNetKey`).
+
+### Kácení a odhady chůze po síti (Úloha 14, 6. 12. 2026)
+
+Pravidlo 6 (building-paths.md – kácení je poslední kus) a lesní místo i pro klády (Martin 5. 12.
+2026: lesní místo u okraje lesa nejblíž vsi „dříví na topení i klády pro stavbu“).
+
+- **Odhad chůze** `villageNetWalk(state, day, landscape, obstacles): Walk` (`paths/village.ts`,
+  dřív jen po pevných cestách): síť chůze vsi (`villageWalkNet` bez
+  povodně – odhad jako dřív bez ní) až při první chůzi, z ní `pointWalk(net, from, targets)`
+  (`walk-net.ts`) – z bodu posledním kusem k síti (buňky do `ENTRANCE_REACH_M`; bod na síti –
+  dveře, staveniště s cestou – kus ≈ 0, bod mimo síť – cena u kurzoru před umístěním – jako dům
+  bez cesty, Otázka 8), `networkFrom` od napojení a k cíli `walkAt` + jeho poslední kus (buňka cíle
+  `cellsAround(grid, bod, 0)`). Cíl, kam mřížka nedojde nebo jehož napojení leží na části sítě, kam
+  se z bodu nedojde, po síti a rovně (`beyondWalk` – společné `beyondFrom`); bod mimo mřížku a ves
+  bez cesty rovně (`straightWalkLength`); ves bez obydlí `roadWalk` jako dřív. Podpis `Walk` beze
+  změny, navíc volitelné `Walk.forest` (`ForestSpot` – bod lesního místa a chůze od něj).
+- **Kdo ho volá:** plány dřeva staveb (`build-intent.ts` – obydlí, dílny, ohrady, humna, molo,
+  mosty, cesty, stezka, kostel; `simulate-build.ts` – stavby vsi bez hráče), use-casy opevnění
+  (`application/*fortification*.ts`), rudiště a hliniště (`smith-supply.ts` – výběr místa a uhlí
+  ke kováři `charcoalDeliveries`), milíř (`crafts.ts` – `kiln.walkM`), náplav (`pannerWalk`),
+  rádla a výcvik volů (`husbandry.ts`), pohled na ves (`village-view-roads.ts`, `fort-view.ts`,
+  `panel-options.ts` – cena vylepšení cest, opevnění a stezky jako na serveru) přes `viewNetWalk`
+  (`apps/web/lib/scene-routes.ts` – síť chůze v paměti procesu podle krajiny a otisku mapy
+  `walkKeyOf`, volitelný zdroj sítě `villageNetWalk`; mřížka chodců 220–370 ms se nestaví
+  s každým pohledem). Prohlížeč u kurzoru
+  dál `placementWalk` (`roadWalk` po pevných cestách – odhad, síť chůze v prohlížeči není).
+- **Klády od lesního místa** (`planWoodFrom` v `forest/wood.ts`): klády, které hromada nedá (ani
+  stromy z vyklízené plochy – ty jdou na hromadu beze změny), se kácí z nejbližších dospělých
+  stromů k lesnímu místu (`nearestMatureTrees(…, walk.forest.at, …)`), vzdálenost stromu = chůze od
+  staveniště po síti k lesnímu místu + od místa do lesa ke stromu (`forestFellings`). Chůze od
+  místa: `placeWalk(net, místo, stromy)` – mapa posledních kusů od buněk místa (jedno hledání po
+  mřížce chodců pro místo, v síti chůze `VillageWalkNet.placeMaps` podle bodu místa – síť je
+  v paměti podle otisku a dne), strom mimo mřížku rovně. Ves bez lesního místa, staveniště, odkud
+  se k místu nedojde, nebo strom, ke kterému se od místa nedojde – nejbližší stromy ke staveništi
+  jako dřív (chůze po síti). Duby modly a svatyně (`planSacredWood`) dál nejbližší ke staveništi
+  (rostou jen v lese krajiny), chůze po síti.
+- **Testy:** `forest/__tests__/wood.test.ts` (klády od lesního místa – stromy nejblíž místu,
+  vzdálenost síť + od místa; ves bez místa jako dřív; kácení na pozemku stavby beze změny),
+  `paths/__tests__/network-walk-village.test.ts` (cena u kurzoru – kus k síti, síť a poslední kus;
+  bod mimo okno), `application/__tests__/villages.test.ts` (nové obydlí – stromy od lesního místa),
+  `crafts/__tests__/panning.test.ts` (náplav podle chůze po síti v den výběru).

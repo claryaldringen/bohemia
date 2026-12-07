@@ -1,5 +1,5 @@
 import { obstaclesOf, type Landscape } from '../domain/landscape';
-import { startMoatFill, startRampartAddition, villageRoadWalk } from '../domain/village';
+import { startMoatFill, startRampartAddition, villageNetWalk } from '../domain/village';
 import { updateLivingVillage } from './update-village';
 import type { VillageRepository, VillageResult } from './villages';
 
@@ -35,7 +35,7 @@ export function addFortificationRampart(
         input.landscape,
         obstaclesOf(input.landscape),
         { fortificationId: input.fortificationId, segment: input.segment },
-        villageRoadWalk(state, input.landscape),
+        villageNetWalk(state, state.lastDay, input.landscape, obstaclesOf(input.landscape)),
       ),
   );
 }

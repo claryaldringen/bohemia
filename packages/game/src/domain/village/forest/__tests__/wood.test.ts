@@ -50,6 +50,14 @@ import {
 } from '../wood';
 import { makeLandscape } from '../../__tests__/placement-fixtures';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
+import { Y1, village as walkVillage } from '../../__tests__/abandonment-fixtures';
+import { LANDSCAPE as PATH_LANDSCAPE } from '../../__tests__/paths-fixtures';
+import { lastLegMap } from '../../paths/last-legs';
+import { cellsAround } from '../../paths/network-grid';
+import { ENTRANCE_REACH_M } from '../../paths/network-types';
+import { emptyRoads } from '../../paths/roads-form';
+import { villageNetWalk, villageWalkNet } from '../../paths/village';
+import { placesDay } from '../../paths/village-places';
 
 const at = (year: number, month: number, day: number): number => dayIndexOf({ year, month, day });
 const DAY = at(600, 10, 1);
@@ -741,5 +749,100 @@ describe('přestavba a determinismus', () => {
     expect(chunked).toEqual(viaJson(whole));
     expect(whole.felledTrees!.length).toBeGreaterThan(0);
     expect(whole.constructions.length + whole.dwellings.length).toBeGreaterThan(1);
+  });
+});
+
+// Klády od lesního místa (building-paths.md – Rozhodnutí Martina 5. 12. 2026: lesní místo u okraje
+// lesa nejblíž vsi pro dříví na topení i klády pro stavbu; Úloha 14 plánu). Krajina cest: les pro
+// x < −90, čtyři zemnice kolem počátku, kmen cesty z = 40 od x = −80 do 80.
+describe('klády od lesního místa', () => {
+  /** Les krajiny cest (x < −90): dospělé stromy po 6 m. */
+  const LAYER = ((): ObstacleLayer => {
+    const trees: ObstaclePlacement[] = [];
+    let id = 1;
+    for (let x = -147; x < -90; x += 6)
+      for (let z = -147; z < 150; z += 6) trees.push(tree(id++, x, z));
+    return packObstacles(trees, 20, 15);
+  })();
+  const START = Y1 - 30;
+  /** Staveniště na jihozápadě – nejbližší stromy jsou jižně od lesního místa. */
+  const FAR_SITE = { x: -60, z: -120 };
+
+  function forestVillage(): VillageState {
+    const s = walkVillage(START);
+    s.roads = {
+      ...emptyRoads(START),
+      roads: [
+        {
+          id: 1,
+          points: [
+            { x: -80, z: 40 },
+            { x: 80, z: 40 },
+          ],
+          bornDay: START - 365,
+          grade: 'trodden',
+          traffic: [0],
+          spots: [],
+        },
+      ],
+      nextId: 2,
+      settledDay: START,
+    };
+    s.woodLogs = 0;
+    delete s.logStacks;
+    placesDay(s, START, PATH_LANDSCAPE, LAYER);
+    return s;
+  }
+
+  it('klády pro stavbu od lesního místa', () => {
+    const s = forestVillage();
+    const place = s.places!.find((p) => p.kind === 'forest')!;
+    const walk = villageNetWalk(s, START, PATH_LANDSCAPE, LAYER);
+    const plan = planDwellingWood(s, 'zemnice', FAR_SITE, START, { obstacles: LAYER, walk });
+    expect(plan.fell.length).toBe(DWELLING_TREES.zemnice);
+    // stromy nejblíž lesnímu místu, ne staveništi
+    const changes = obstacleChangesAt(s, START);
+    const atPlace = nearestMatureTrees(LAYER, changes, place, plan.fell.length);
+    const atSite = nearestMatureTrees(LAYER, changes, FAR_SITE, plan.fell.length);
+    expect(plan.fell.map((f) => f.id)).toEqual(atPlace.map((t) => t.id));
+    expect(atSite.map((t) => t.id)).not.toEqual(atPlace.map((t) => t.id));
+    // vzdálenost = od staveniště po síti k lesnímu místu + od místa do lesa ke stromu
+    const toPlace = walk(FAR_SITE, [place])[0]!;
+    const net = villageWalkNet(s, START, PATH_LANDSCAPE, LAYER, false)!;
+    const mask = new Uint8Array(net.grid.width * net.grid.height);
+    for (const c of cellsAround(net.grid, place, ENTRANCE_REACH_M)) mask[c] = 1;
+    const fromPlace = lastLegMap(net.grid, mask);
+    plan.fell.forEach((f, k) => {
+      const t = atPlace[k]!;
+      const leg = Math.min(...cellsAround(net.grid, t, 0).map((c) => fromPlace.cost[c]!));
+      expect(f.distanceM).toBeCloseTo(toPlace + leg, 6);
+      expect(f.cost).toBeCloseTo(fellingCost(toPlace + leg), 9);
+    });
+    // ves bez lesního místa jako dřív – nejbližší stromy ke staveništi
+    const none = forestVillage();
+    none.places = none.places!.filter((p) => p.kind !== 'forest');
+    const before = planDwellingWood(none, 'zemnice', FAR_SITE, START, {
+      obstacles: LAYER,
+      walk: villageNetWalk(none, START, PATH_LANDSCAPE, LAYER),
+    });
+    expect(before.fell.map((f) => f.id)).toEqual(atSite.map((t) => t.id));
+  });
+
+  it('kácení na pozemku stavby beze změny', () => {
+    const s = forestVillage();
+    const walk = villageNetWalk(s, START, PATH_LANDSCAPE, LAYER);
+    // dva dospělé stromy na vyklízené ploše jdou na hromadu a nekácí se pro stavbu
+    const cleared = nearestMatureTrees(LAYER, obstacleChangesAt(s, START), FAR_SITE, 2);
+    const options = {
+      obstacles: LAYER,
+      clearedTrees: cleared.length,
+      clearedIds: cleared.map((t) => t.id),
+    };
+    const plan = planDwellingWood(s, 'zemnice', FAR_SITE, START, { ...options, walk });
+    const plain = planDwellingWood(s, 'zemnice', FAR_SITE, START, options);
+    expect(plan.clearedTrees).toBe(2);
+    expect(plan.fromPile).toBe(plain.fromPile);
+    expect(plan.fell.length).toBe(plain.fell.length);
+    expect(plan.fell.some((f) => cleared.some((t) => t.id === f.id))).toBe(false);
   });
 });

@@ -26,7 +26,7 @@ import {
   SACRED_BUILDINGS,
 } from '../rules';
 import { TORNADO } from '../rules/rules-disasters';
-import type { Walk } from '../paths/walking';
+import type { ForestSpot, Walk } from '../paths/walking';
 import { logArrivalPoint, logPilePlace } from './log-piles';
 import { sacredSitesOf } from '../people/sacred';
 import { isWoodTreeId } from './woods';
@@ -540,8 +540,10 @@ export interface WoodPlanOptions {
   /** Kolik dřeva (stromů) stavba chce – řemeslná dílna víc (crafts.md); bez údaje podle obydlí. */
   trees?: number;
   /**
-   * Chůze ke stromům po pevných cestách s půdou (roads.md – kácení chůzí, `roadWalk`): cena
-   * kácení podle ní místo vzdušné vzdálenosti. Bez ní (kalibrace, testy) vzdušná vzdálenost.
+   * Chůze ke stromům (ve vsi po síti cest – `villageNetWalk`, building-paths.md, pravidlo 6;
+   * u kurzoru po pevných cestách – `roadWalk`): cena kácení podle ní místo vzdušné vzdálenosti.
+   * S lesním místem vsi (`Walk.forest`) se kácí nejbližší stromy k němu. Bez ní (kalibrace, testy)
+   * vzdušná vzdálenost od staveniště.
    */
   walk?: Walk;
   /**
@@ -605,7 +607,8 @@ export function planDwellingWoodFrom(
 
 /**
  * Plán `need` stromů dřeva stavby u `position` (obydlí, ohrada, rádlo – oxen.md): nejdřív celé
- * klády z hromady, zbytek nejbližší stojící dospělé stromy, které nepatří jiné stavbě.
+ * klády z hromady, zbytek nejbližší stojící dospělé stromy, které nepatří jiné stavbě – ve vsi
+ * s lesním místem (`walk.forest`) nejbližší k lesnímu místu (`forestFellings`), jinak ke staveništi.
  */
 export function planWoodFrom(
   need: number,
@@ -628,9 +631,50 @@ export function planWoodFrom(
   }
   const exclude = source.claimed();
   for (const id of options.clearedIds ?? []) exclude.add(id);
-  const trees = nearestMatureTrees(options.obstacles, source.changes(), position, toFell, exclude);
-  const fell = fellingsOf(trees, position, options.walk, options.fellManDaysPerTree);
+  const changes = source.changes();
+  const forest = options.walk?.forest;
+  const fromForest = forest
+    ? forestFellings(
+        nearestMatureTrees(options.obstacles, changes, forest.at, toFell, exclude),
+        position,
+        options.walk!,
+        forest,
+        options.fellManDaysPerTree,
+      )
+    : null;
+  const fell =
+    fromForest ??
+    fellingsOf(
+      nearestMatureTrees(options.obstacles, changes, position, toFell, exclude),
+      position,
+      options.walk,
+      options.fellManDaysPerTree,
+    );
   return { clearedTrees, fromPile, fell, missing: toFell - fell.length };
+}
+
+/**
+ * Kácení od lesního místa (building-paths.md – Rozhodnutí Martina 5. 12. 2026: lesní místo pro
+ * dříví na topení i klády pro stavbu): vzdálenost stromu = chůze od staveniště po síti k lesnímu
+ * místu + od místa do lesa ke stromu. Když se od staveniště k místu nebo od místa ke stromu
+ * nedojde, null – kácí se jako bez lesního místa (od staveniště).
+ */
+function forestFellings(
+  trees: readonly TreeAtDistance[],
+  position: { x: number; z: number },
+  walk: Walk,
+  forest: ForestSpot,
+  perTree?: number,
+): PlannedFelling[] | null {
+  if (trees.length === 0) return [];
+  const toPlace = walk(position, [forest.at])[0]!;
+  if (!Number.isFinite(toPlace)) return null;
+  const legs = forest.walk(trees);
+  if (legs.some((m) => !Number.isFinite(m))) return null;
+  return trees.map((t, k) => {
+    const distanceM = toPlace + legs[k]!;
+    return { id: t.id, distanceM, cost: fellingCost(distanceM, perTree) };
+  });
 }
 
 /**
@@ -687,8 +731,8 @@ export function planSacredWood(
 }
 
 /**
- * Stromy ke kácení s cenou: vzdálenost chůze ke stromu (`walk` – po pevných cestách s půdou,
- * roads.md), bez ní vzdušná vzdálenost; `perTree` – práce na blízký strom (`fellingCost`).
+ * Stromy ke kácení s cenou: vzdálenost chůze od `position` ke stromu (`walk` – ve vsi po síti
+ * cest), bez ní vzdušná vzdálenost; `perTree` – práce na blízký strom (`fellingCost`).
  */
 export function fellingsOf(
   trees: readonly TreeAtDistance[],

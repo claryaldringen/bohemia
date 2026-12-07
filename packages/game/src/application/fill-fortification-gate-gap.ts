@@ -1,5 +1,5 @@
 import { obstaclesOf, type Landscape } from '../domain/landscape';
-import { startGateGapFill, villageRoadWalk, type FortKind } from '../domain/village';
+import { startGateGapFill, villageNetWalk, type FortKind } from '../domain/village';
 import { updateLivingVillage } from './update-village';
 import type { VillageRepository, VillageResult } from './villages';
 
@@ -37,7 +37,7 @@ export function fillFortificationGateGap(
         input.landscape,
         obstaclesOf(input.landscape),
         { fortificationId: input.fortificationId, segment: input.segment, target: input.target },
-        villageRoadWalk(state, input.landscape),
+        villageNetWalk(state, state.lastDay, input.landscape, obstaclesOf(input.landscape)),
       ),
   );
 }

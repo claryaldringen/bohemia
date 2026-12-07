@@ -5,10 +5,15 @@
 
 import {
   obstaclesOf,
+  villageNetWalk,
+  villageWalkNet,
+  walkKeyOf,
   walkNetFieldKey,
   walkNetFieldOf,
   type Landscape,
+  type ObstacleLayer,
   type VillageState,
+  type Walk,
   type WalkNetField,
 } from '@bohemia/game';
 import type { SceneVillage } from './village-view-scene-types';
@@ -41,6 +46,31 @@ export function sceneWalkNet(
   const net = walkNetFieldOf(state, day, landscape, obstaclesOf(landscape));
   walkNets.set(landscape, { key, net });
   return net;
+}
+
+/** Sítě chůze pro odhady v pohledu na ves v paměti procesu podle krajiny (jedna ves na krajinu). */
+const viewNets = new WeakMap<Landscape, { key: string; net: ReturnType<typeof villageWalkNet> }>();
+
+/**
+ * Odhad chůze v pohledu na ves (cena vylepšení cest, opevnění a stezky – building-paths.md,
+ * pravidlo 6): `villageNetWalk` jako na serveru, síť chůze v paměti podle krajiny a otisku mapy
+ * (`walkKeyOf`) – mřížka chodců se nestaví s každým pohledem (jako `sceneWalkNet`), až při první
+ * chůzi.
+ */
+export function viewNetWalk(
+  state: VillageState,
+  day: number,
+  landscape: Landscape,
+  obstacles: ObstacleLayer,
+): Walk {
+  return villageNetWalk(state, day, landscape, obstacles, () => {
+    const key = walkKeyOf(state, day);
+    const known = viewNets.get(landscape);
+    if (known?.key === key) return known.net;
+    const net = villageWalkNet(state, day, landscape, obstacles, false);
+    viewNets.set(landscape, { key, net });
+    return net;
+  });
 }
 
 /** Klíč sítě chůze pohledu (pro dotaz na ves). */

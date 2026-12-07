@@ -464,7 +464,7 @@ const TRAIL_SACRED = 'Stezce v cestě stojí posvátný dub – kácet se nesmí
 /**
  * Naplánuje stezku ve směru `direction` (bez změny vstupního stavu): trasa od dvorce, osy jako
  * pevné cesty (`addTrailRoads` na kopii cest), úseky se stupněm a prací, dřevo hatě a lávek
- * (klády z hromady, zbytek nejbližší dospělé stromy k mokřinám – chůzí po pevných cestách).
+ * (klády z hromady, zbytek dospělé stromy od lesního místa, bez něj nejbližší k mokřinám – chůzí po síti cest).
  */
 export function planTrail(
   state: VillageState,
