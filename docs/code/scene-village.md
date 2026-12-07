@@ -1399,7 +1399,10 @@ x, y, project, groundHeight)` (travellers.ts) – pomocníci, lidé a dobytek z 
   (`VillageVillagers.selectCaravan` s předponou `ownCaravanFigures(key)` = `caravan:<id>:` – každá
   jízda výpravy; nosiče a pomocníky vsi kreslí rozvrh jako `person:<id>`, klíč karavany postavy
   proto dává `caravanFigureKey` (caravan.ts – postava dne svůj klíč, člověk vsi klíč své úlohy
-  karavany z obsazení dne `PersonTask`), týž i pro klik `pickCaravanFigure`; kroužky se posunou
+  karavany z obsazení dne `PersonTask`), týž i pro klik `pickCaravanFigure`; činnost karavany, která
+  začne, když je karavana za krajem mapy (póza úlohy skrytá – `activityPose` ve
+  `villager-schedule.ts`), nejde ode dveří k začátku stezky – nosič je pryč celý den, a vrací-li
+  se, ukáže ho póza karavany až na kraji mapy; kroužky se posunou
   při každém zápisu postav, skrytá postava kroužek nemá; modely postav se načtou i ve vsi bez práce
   dne, má-li výpravu – `VillageVillagers.update`; dobytek
   výpravy a voli vozů kroužky nemají – návrh Clauda). Kamera se za karavanou nedrží (výběr klikem
@@ -1408,7 +1411,7 @@ x, y, project, groundHeight)` (travellers.ts) – pomocníci, lidé a dobytek z 
   `expeditionOfFigure`). Testy `scene/__tests__/travellers.test.ts` (klik na karavanu),
   `lib/__tests__/caravan-panel.test.ts` (`ownCaravanFigures`), `scene/__tests__/caravan.test.ts`
   (karavana lidí vsi – jedna postava tam i zpátky, svatba ani pohřeb nebere nosiče,
-  `caravanFigureKey`), e2e
+  `caravanFigureKey`), `scene/__tests__/villager-events.test.ts` (nosič za krajem mapy), e2e
   Domů (`e2e/caravan-panel.spec.ts`).
 - **Kreslení** – `SceneWarView.setTravellers`: vozy se spřežením a vozkou vlastní
   `CartRenderer` (cart-renderer.ts, modely vozů a volů vsi), pomocníky (a lidi a dobytek cest

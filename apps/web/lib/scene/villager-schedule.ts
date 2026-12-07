@@ -785,6 +785,20 @@ export function activityPose(
   let coming: Route | null | undefined;
   const routed = (cached: Route | null | undefined, from: Point, to: Point): Route | null =>
     cached !== undefined ? cached : (walk?.routeOf(from, to) ?? null);
+  // karavana na začátku činnosti za krajem mapy (caravanFigures – u souseda skrytá): nosič je
+  // pryč – ode dveří k začátku stezky nejde (undefined = ještě nezjištěno)
+  let away: boolean | undefined;
+  const awayAtStart = (herds: readonly HerdView[]): boolean => {
+    if (away === undefined) {
+      probe.hidden = false;
+      away =
+        task?.job.kind === 'caravan' &&
+        task.pose !== null &&
+        Number.isFinite(a.start) &&
+        task.pose(a.start, herds, probe).hidden === true;
+    }
+    return away;
+  };
   return (t, herds, out) => {
     out.hidden = false;
     delete out.stage;
@@ -805,6 +819,8 @@ export function activityPose(
       if (since >= task.errand.homeS) return inside(out, door);
       return task.pose(since - task.errand.shiftS, herds, out);
     }
+    // nosič za krajem mapy – póza karavany ho ukáže, až se vrací přes kraj mapy
+    if (t < a.arrive && task.pose && awayAtStart(herds)) return task.pose(t, herds, out);
     if (t >= a.arrive && t < a.leave) {
       if (!task.pose) return inside(out, door);
       const phase = phaseOf(t);

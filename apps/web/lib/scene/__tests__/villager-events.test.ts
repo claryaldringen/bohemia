@@ -230,6 +230,56 @@ describe('události přerušují (villager-schedule.ts – settle, nextActivity)
     }
   });
 
+  it('nosič karavany za krajem mapy je pryč – ode dveří k začátku stezky nejde, objeví se na stezce', () => {
+    // karavana za krajem mapy: póza skrytá v bodě začátku stezky (caravanFigures – x0, z0); od
+    // `backAt` jde po stezce od kraje mapy (x = 300) zpátky ke vsi
+    const START = { x: 40, z: 0 };
+    const caravan = (backAt: number): PersonTask => ({
+      key: 'caravan:3:500000:out:porter:0',
+      job: { kind: 'caravan', trip: null, porter: true },
+      kind: 'hold',
+      range: 'long',
+      pose: (t, _herds, out) => {
+        const visible = t >= backAt;
+        out.x = visible ? Math.max(START.x, 300 - (t - backAt)) : START.x;
+        out.z = START.z;
+        out.clip = visible ? 'walk' : 'idle';
+        out.pace = 1;
+        out.hidden = !visible;
+        return out;
+      },
+      errand: null,
+      at: START,
+      interrupt: 'all',
+    });
+    const water = waterTask();
+    const errand = find(
+      timetable([new Map([[ID, water]])]),
+      T0 + HISTORY_S,
+      (a) => a.kind === 'errand' && a.end - a.start > 400,
+    );
+    const cutAt = errand.start + 200;
+    const withCaravan = (backAt: number): Timetable => {
+      const tt = timetable([new Map([[ID, water]])]);
+      tt.setDay(2, cutAt, new Map([[ID, caravan(backAt)]]));
+      return tt;
+    };
+    // celý den za krajem mapy – nikde není vidět (dřív šel k začátku stezky a tam zmizel)
+    const away = withCaravan(Infinity);
+    expect(away.activity(ID, cutAt + 1).task?.key).toBe('caravan:3:500000:out:porter:0');
+    for (let t = cutAt + 0.5; t < cutAt + DAY_S; t += 0.5) {
+      expect(poseAt(away, t).hidden).toBe(true);
+    }
+    // vrací se: skrytý, dokud karavana nepřijde přes kraj mapy, pak jde po stezce s ní
+    const back = withCaravan(cutAt + 20);
+    for (let t = cutAt + 0.5; t < cutAt + 20; t += 0.5) {
+      expect(poseAt(back, t).hidden).toBe(true);
+    }
+    const coming = poseAt(back, cutAt + 25);
+    expect(coming.hidden).toBe(false);
+    expect(coming.x).toBeCloseTo(295, 6);
+  });
+
   it('řetězy s událostmi z různých počátků splynou (stejný čas = stejná činnost)', () => {
     const water = waterTask();
     const funeral = eventTask('funeral', { x: -60, z: 20 });
