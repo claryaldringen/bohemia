@@ -654,7 +654,8 @@ group, order, at)` – před bitvou kdykoli, v boji jen na doslech (jinak false)
   ano. Útočník, kterému k cíli vadí stěna, jde nejbližším průchodem (`route` – 3 m před a za ním;
   když se zavře, cesta neplatí); bez průchodu hradbu přejde nebo prolomí nejrychlejším postupem
   (Prolomení v boji), prolamující nebojují, průlom je mezera.
-- **Tažení** – `campaign.ts`: `raidTick` – první takt `campaignBattle` (muži na nohou na mapě cíle
+- **Tažení** – `raid.ts` (nad `RaidHost` – Nájezd nad `RaidHost` níž): `raidTick` – první takt
+  `villageBattle` (muži na nohou na mapě cíle
   v šiku po pěti; místo v buňce s tempem 0 mimo stavbu a stěnu – hustý les u průseku, voda, sráz,
   skála – nahradí `formationSpot` (`battle.ts`) středem nejbližší průchodné buňky téže oblasti jako
   skupina (`nearestInArea` v `march.ts`), jinak by muž stál – boj únik nemá; obránci
@@ -686,6 +687,35 @@ bojovníci, pose, rng, dovednost?)` – dovednost `Fighter.bowSkill` (muž rodu 
   u nováčka a hloučku, výběr podle ploch, jen vlastní v kruhu = nestřílí), `orders.test.ts` (za velitelem, obrana
   velitele, útočit na vše mimo dohled, držet místo ≤ 30 m, změna rozkazu na doslech),
   `defenders.test.ts` (skupiny domů, soupis, poslední muž rodu); přípravky `battle-fixtures.ts`.
+
+## Nájezd nad `RaidHost` (plán 2026-12-06-groups – Úloha B3)
+
+- **Proč** – nájezd (boj u vsi či s hlídkou, výsledek, kořist, zajetí) a varování, posli a útěk
+  běží nad částí stavu `RaidHost` (`raid-host.ts` – výběr polí `CampaignState`), ne nad celým
+  tažením. Tažení ho splní beze změny, skupina výpravy ho dostane v Úloze B4 (útok skupiny na ves).
+  Přesun beze změny chování – testy tažení se nezměnily.
+- **Pole** – `id`, `seed`, `tick`, `day`, `playerId`, `leaderName`, `commander`, `deputy`,
+  `assembly`, `target`, `members`, `groups`, `supplies`, `loot`, `captives`, `surrendered`,
+  `liveCommand`, `ambush`, `raidDay`, `plagueUntil`, `discovered`, `battle`, `guards`, `alarm`,
+  `phase` (`armyThreatens` – vojsko ještě nejde domů) a `returnReason` (`alarmEnded` – Začít
+  znovu): přesně pole, která funkce nad ním čtou nebo mění.
+- **`raid.ts`** (z `campaign.ts`) – `raidTick`, `villageBattle` (dřív `campaignBattle`),
+  `patrolBattle`, `battleAttackers`, `battleGroups`, `battleFieldOf`, `targetOnMap`,
+  `targetBridges`, `fuelOf`, `guardGuestsOf`, `refugeeFighter`, `refugeLoadOf`, `syncMembers`,
+  `leaveBattle`, `discover`, `attackEyes`, `post`, `reportRaid`, `reportGuards`, `guardPrisoner`,
+  `raidHeader`, `raidResultOf`, `yieldedOf`, `breachesOf`, `capturedPrisoners`, `ledPeople`.
+  `campaign.ts` z nich volá `raidTick`, `battleFieldOf`, `leaveBattle`, `reportRaid`, `post`,
+  `targetOnMap`, `sameRef` a při vzdání vojvody `raidHeader` a `capturedPrisoners`.
+- **`RaidHooks`** – co `raidTick` nechá na hostiteli: `turnBack(reason)` (obrat domů – `arrived`,
+  `routed`), `syncControl()` (kdo z útočníků v boji poslouchá – živé vedení, NPC velitel)
+  a `lookAtTarget(eyes)` (pohled bojujících na mapu cíle – znalost rodu). Tažení je předá
+  z `campaignTick` (`turnBack`, `syncControl`, `lookAtTarget` z `campaign-knowledge.ts`); volají
+  se ve stejném pořadí jako dřív.
+- **Nad `RaidHost`** jsou i `alarm.ts`, `alarm-steward.ts`, `messenger.ts`, `evacuation.ts` a to,
+  co volají: `patrol-fight.ts` (`targetPatrolSpots`, `patrolInSight`, `meetsPatrol`,
+  `patrolFightEnd`), `startBridgeBurns` (`bridge-burn.ts`), `setGroupOrder` a `setGroupAssault`
+  (`orders.ts`), `lordHomeAt` (`lord-home.ts`) a `villageEvent` (`campaign-tick.ts`).
+  `surrender.ts` a `captives.ts` stav tažení nečtou – beze změny.
 
 ## Přechod hradby v boji (hradby Ú9)
 
@@ -782,7 +812,7 @@ z `assault.ts` (`crossingLayers`, `assaultSteps`, `assaultHours`, `mineUndergrou
   lesa – průchodná buňka, která v 8 směrech sousedí s neprůchodnou buňkou `MARCH_FOREST`
   (`atDenseForest`; hustý les je neprůchozí i v boji, muž bere dřevo na jeho kraji – plán
   2026-11-16-dense-forest, Rozhodnutí 11, návrh Clauda; `nearestForestOf` – buňky jednou na mřížku v kbelících 8 × 8 buněk (jen indexy, střed dopočítá `marchCellCenter`), hledání po prstencích kbelíků, dokud dolní mez prstence nepřekročí nejlepší `dist2`; výsledek týž jako lineární průchod včetně shody – vyhraje nejmenší index buňky; vzdálenost se pamatuje na mřížku a místo) nebo hromada klád vsi
-  (`BattleField.fuel` – `campaign.ts` `fuelOf`, `logStacks` s kládami); keře zatím ne. Bez valu
+  (`BattleField.fuel` – `raid.ts` `fuelOf`, `logStacks` s kládami); keře zatím ne. Bez valu
   vyhraje oheň (12 h), s valem odkopání (20 h; oheň napřed zasypat val 20 h), bez otepí odkopání.
 - **`BattleBreach`** – `method` (`cut` | `burn` | `dig` | `mine` | `ladder`), `phase` (`fill` →
   `fuel` → `burn` → `work` → `done`), `need` (mužohodiny fází: zasypat, otepi × max(1, vzdálenost ÷
@@ -800,7 +830,7 @@ z `assault.ts` (`crossingLayers`, `assaultSteps`, `assaultHours`, `mineUndergrou
 - **Podkop** – po pětině práce (`mineUnderground`) má kopáč u místa `Fighter.underground` (nastaví
   `breachWorkStep` každý takt): `canAttack` ho vyloučí (nikdo na něj nemíří ani nebije), `poseOf`
   = `'underground'` (plocha 0). Zřícení = průlom 4 m.
-- **Po boji** – `campaign.ts` `breachesOf`: `fortification-breach` nese `segments`, `burned?`
+- **Po boji** – `raid.ts` `breachesOf`: `fortification-breach` nese `segments`, `burned?`
   (průlom ohněm) a `gatesBurned?` (vypálená brána). `applyFortificationBreach`: `burnedDay` (scéna
   – ohořelý průlom), vypálená brána smaže `towerDay` (věž shořela; klešťová zůstává). Přestavba
   a zboření dílu `burnedDay` smažou.
@@ -910,7 +940,7 @@ shromáždění do 6 m nejvýš 60 s).
   bez průchodu přes hradbu). NPC velitel (`npc-commander.ts` – `emptyRefuge`): nedobyté útočiště
   bez obránců s nejrychlejším postupem nad 1 herní den → `plunder`. `fortPassages` bere otevřené
   brány jako průchod.
-- **Po boji** (`campaign.ts` – `raidResultOf`): útočiště dobyté = `taken` neprázdné (dřív stačilo,
+- **Po boji** (`raid.ts` – `raidResultOf`): útočiště dobyté = `taken` neprázdné (dřív stačilo,
   že někdo z útočiště bojoval); vzdaní z boje a lidé dobytého útočiště podle `refugeRout`
   (`rout.ts`) se odvedou jako vzdaní.
 - **Rozkaz hráče „Probít se“** (`application/order-breakout.ts` – `orderBreakout(deps, { playerId,
@@ -1128,7 +1158,7 @@ patrols.md – Vojsko proti hlídce (návrh Clauda). Doména (12a), vyslání a 
   (i před dojitím všech skupin – kdo není na mapě cíle, v boji nestojí); všichni došli a hlídku
   nevidí → `turnBack('arrived')`. Tažení bez cíle hlídka se registru neptá (Rozhodnutí plánu 9).
 - **Boj** – `raidTick` první takt: `patrolBattle` – hlídka odešla z dohledu → null a domů; jinak
-  `openBattle` s muži tažení (`battleAttackers`, `battleGroups` – společné s `campaignBattle`)
+  `openBattle` s muži tažení (`battleAttackers`, `battleGroups` – společné s `villageBattle`)
   a muži hlídky `partyDefenders(home, spots, day)`: lidé `members` hloučků ze stavu domovské vsi
   (`villageAt(homeVillageId, day)`, null → čeká), zraněný a kdo ve vsi není chybí; síla jako
   `defenderRoster` (muž rodu `lineManStrength` s lukem, muž 16–44 vesničan, ostatní
@@ -1213,7 +1243,7 @@ Plán 2026-11-03 – rozhodnutí 13, Úloha 6.7. Ves čeká jen na tažení u se
   cíle `army-seen` (`CampaignWorld.messengerTo`, `messengerSent`). **Zrušeno v Ú2** plánu 2026-11-09:
   posla do hradiště posílá hráč nebo správce (Ú5); `messengerTo` tažení už nevolá, `messengerSent`
   a `VillageState.armySeen` zůstaly kvůli starým bodům (čtou se – nedoručený `army-seen` ves zapíše,
-  `campaignBattle` ho bere jako varování). Při otevření boje `planDefense({ warned })` – postoj platí
+  `villageBattle` ho bere jako varování). Při otevření boje `planDefense({ warned })` – postoj platí
   dřív, do útočiště doběhnou všichni, kdo se vejdou (brány se zavřou až za nimi).
 - **Worker** – přednostní vsi `WorldQueue.priorityVillages()` a jejich meze jdou do
   `behind(worldDay, limit, holds)` (docs/code/worker.md – Přednostní vsi).
@@ -1253,7 +1283,7 @@ from)` totéž jen mezi dveřmi ve stejné souvislé oblasti (`marchAreas`, O(1)
   seedu jámy po 1 herním dni ve skupině domů), `returnDayAfter(dnes)` (+1 den), `isOverpowered`
   (útočníků > 1,5× obránců, jezdec za dva), `isHarmlessArmy(armyHouse, villageHouse, edges)`
   (vlastní rod, pán a vazalové = strom `treeBelow` na kterékoli straně).
-- `domain/war/stance.ts` – `planDefense` se zavolá **jednou při otevření boje** (`campaignBattle`):
+- `domain/war/stance.ts` – `planDefense` se zavolá **jednou při otevření boje** (`villageBattle`):
   1. s opevněním s plochou jdou **všichni** přítomní lidé a dobytek napřed do útočiště – nejbližší
      opevnění, doběh tempem vojska, brány se zavřou, jakmile je první útočník do 30 m (takt
      `gateCloseTick`), `refugeAdmit` rozhodne, kdo se vejde. Muži uvnitř obsadí hradbu
@@ -1328,7 +1358,7 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   `alarmVillage(s, villageId)`. Mezipaměti volání v `TickContext` (`lookouts` – ves@den, `runs` –
   ves@den:oko). Společné součástky taktu (`MissingData`, `TickOut`, `TickContext`, `tickContext`,
   `gridOf`, `villageEvent`, `cellKey`, `sameCell`) jsou v `domain/war/campaign-tick.ts`.
-  `campaignBattle`: `warned` = `isWarned(cíl)` nebo starý `armySeen`. Testy `lookouts.test.ts`,
+  `villageBattle`: `warned` = `isWarned(cíl)` nebo starý `armySeen`. Testy `lookouts.test.ts`,
   `alarm-sight.test.ts` (dům 140 m, uhlíř 600 m – varování o doběh dřív než z domů, les 50 m,
   `raid-day` až od varování, neškodné vojsko, po 1 / 7 / 40 taktech přes JSON = vcelku, upozornění
   jednou, nenačtený vlastník).
@@ -1406,7 +1436,7 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   těle události `prisonerId`; starší událost bez něj `prisonerKey` – Ú9; NPC velitel zajme vždy –
   jako po nájezdu), nechat – běží dál; `s.captives`, `messenger-caught` domů den nato, majiteli
   upozornění `messenger-caught` (`fate`). `reportRaid` kořist s poslem slučuje (dřív ji přepsal).
-  **Den odchodu** (Review Focus 2): `campaignBattle` bere stav cíle bez lidí z
+  **Den odchodu** (Review Focus 2): `villageBattle` bere stav cíle bez lidí z
   `alarmTaken(s, ves, den)` – posel, který dnes vyběhl, v `planDefense` / `defenderRoster` není
   (skupiny, zásoby a stádo – Ú8). Správce a NPC posílají posla pravidlem správce (Ú11). Test
   `messenger.test.ts` (tři mapy v řadě: záměr majitele, cizí záměr, neškodné vojsko, jezdec z rodu
@@ -1530,7 +1560,7 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   (`s.captives` bez ohledu na den – jdou s vojskem do konce tažení, ves o nich ví až po zprávě;
   plán 2026-11-14, Úloha 5b), `withoutTaken` je odečte stejně jako
   `applyRefugeDepart` (`takeGrain`, `takeHerd` – exportované z `village/fortification/state/refugees.ts`);
-  `campaignBattle` i `reportRaid` (kořist, odvedení, zajatí) počítají se stavem bez nich. **Prázdná
+  `villageBattle` i `reportRaid` (kořist, odvedení, zajatí) počítají se stavem bez nich. **Prázdná
   ves**: odešli-li všichni, v boji nikdo nestojí a útočník vezme, co zůstalo (zásoby mimo nesené,
   nesehnaný dobytek, osivo a zapečetěné jámy jako dřív). `alarmTaken` / `withoutTaken` jsou nově v
   `evacuation.ts` (`messenger.ts` je reexportuje). Testy `evacuation.test.ts` (se vším – zásoby po
@@ -1539,7 +1569,7 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   mužů rodu; den odchodu – boj téhož dne; blokovaná volba a cizí záměr; po 1 / 7 / 40 / 400 taktech
   přes JSON = vcelku).
 - **Pobyt v hradišti – útočiště a obrana (Ú9).** Uprchlíci bydlí v hradišti jako hosté druhu
-  `refuge` (Ú7 – `applyRefugeArrive`); když vojsko hradiště napadne, `campaignBattle` je bere z
+  `refuge` (Ú7 – `applyRefugeArrive`); když vojsko hradiště napadne, `villageBattle` je bere z
   hostů jako hosty z ochrany: `guardGuestsOf` – přítomní (osoba ve stavu domovské vsi je pryč s
   `refuge` u hradiště; domov nenačtený = takt čeká), **muži od 16 let** (`refugeeFighter` –
   `WAR.army.minAge`; muž rodu v každém věku, vesničan do `AGE.elder`) jsou obránci pod zápornými
@@ -1782,7 +1812,7 @@ rozhodnutí.
 
 - **Vzdání** – `domain/war/surrender.ts`: `surrenders(member, situation, rng)` – bezvýchodná situace
   (`hopeless`) → `WAR.lineSurrenderChance` (80 %, los ze seedu); jezdec s volnou cestou uteče.
-  `reportRaid` (`campaign.ts`, `raidResultOf`) ho hází o raněné muže rodu na bojišti (hloučky
+  `reportRaid` (`raid.ts`, `raidResultOf`) ho hází o raněné muže rodu na bojišti (hloučky
   `shelter.surrendered` jsou bezvýchodné z definice). Poslední muž rodu doma se nevzdá ani nezajme.
 - **Co s nimi útočník** – muži rodu a šlechtici (`Person.line` / `noble`) vzdaných skupin: u NPC
   velitele **vždy zajmout** (bez ohledu na `surrendered`), u živého podle `CampaignState.surrendered`
@@ -1917,7 +1947,7 @@ Rozpad). Čísla `WAR.npc` (`attackRatio` 1,5, `lostShare` 0,5) a `WAR.absentLea
   a postupem přes hradbu nejvýš `WAR.npc.maxAssaultHours` (24 h – NPC velitel u hradby níž),
   jinak `plunder` (boj `attackers` + `BattleState.plundered` → `raidResultOf` bere útočiště za
   nedobyté – kořist jen zvenku). Nevidí-li nikoho, jde k nejbližšímu obránci (`march`).
-  `npcIntents(state, world, field)` – `field` je bojiště nájezdu (`battleFieldOf` v `campaign.ts`);
+  `npcIntents(state, world, field)` – `field` je bojiště nájezdu (`battleFieldOf` v `raid.ts`);
   bez něj (testy) velitel o hradbě neví.
 - **NPC velitel u hradby (hradby Ú20)** – `domain/war/npc-assault.ts`, `fastestApproach(field, b,
 men, from)` → `{ fort, segment, at, method, hours }` | null. Mezery, průlomy boje a nejrychlejší
@@ -2022,7 +2052,7 @@ today })` (pán, jen muži rodu schopní služby z vlastních vsí, do vsi vazal
   `guests-leave` (dnes, `dismissGuests`), domovské vsi `away-ends` (`endAway` – návrat za dny cesty
   tempem výprav, `sendGuardsHome`; noha zpět do registru cest – world.md, Registr cest);
   `protection-recalled`. Odkaz `protectionRef` = `protection:<dohoda>:<ves>`.
-- **Hosté z ochrany a ze svolání v boji** – `campaignBattle` → `guardGuestsOf`: hosté cílové vsi
+- **Hosté z ochrany a ze svolání v boji** – `villageBattle` → `guardGuestsOf`: hosté cílové vsi
   druhu `protection` i `service` (svolání; `CampaignGuard.kind = 'service'`, `guests-leave` se pošle
   zvlášť pro každý druh; muž, který odešel s tažením, má `away.kind = 'campaign'` a nebrání), jejichž osoba (stav domovské vsi ke dni `d − 1` přes `villageAt`, jinak
   `MissingData` – takt čeká) je pryč právě u cíle a má 16 let; čísla v boji −1, −2, … (pořadí ves,

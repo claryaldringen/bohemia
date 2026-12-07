@@ -2,7 +2,8 @@ import { villageCentre } from '../village/people/departure';
 import type { AlarmOwner, AlarmVillage, CampaignAlarm } from './alarm-types';
 import { cellKey, gatherMissing, gridOf, MissingData, villageEvent } from './campaign-tick';
 import type { TickContext, TickOut } from './campaign-tick';
-import type { CampaignState, IntentBody } from './campaign-types';
+import type { IntentBody } from './campaign-types';
+import type { RaidHost } from './raid-host';
 import { villageLookouts, runTicks, type Lookout } from './lookouts';
 import { lordHomeAt } from './lord-home';
 import { refugeHostOf, type RefugeHost } from './refuge-choice';
@@ -68,7 +69,7 @@ export function alarmCellOf(v: AlarmVillage): GridCell {
 }
 
 /** Ví ves `villageId` v taktu `tick` o vojsku tažení (doběh vesničana, příchod posla)? */
-export function isWarned(s: CampaignState, villageId: string, tick: number): boolean {
+export function isWarned(s: RaidHost, villageId: string, tick: number): boolean {
   const v = alarmVillage(s, villageId);
   return v !== null && v.warnTick <= tick;
 }
@@ -81,12 +82,12 @@ export function isWarned(s: CampaignState, villageId: string, tick: number): boo
  * k ní je jen přítomnost (`applyAlarm`) a `decideAlarms` ji přeskočí. Kdo už odešel nebo běží,
  * jde dál; ves o vojsku dál ví (`isWarned` – bariéra dnů nájezdu, dokud vojsko stojí na její mapě).
  */
-export function alarmEnded(s: CampaignState, villageId: string): boolean {
+export function alarmEnded(s: RaidHost, villageId: string): boolean {
   return s.returnReason === 'yielded' && villageId === s.target.villageId;
 }
 
 /** Záznam varování vsi v tažení; chybí – ves vojsko nespatřila. */
-export function alarmVillage(s: CampaignState, villageId: string): AlarmVillage | null {
+export function alarmVillage(s: RaidHost, villageId: string): AlarmVillage | null {
   return s.alarm?.villages.find((v) => v.villageId === villageId) ?? null;
 }
 
@@ -103,7 +104,7 @@ export function alarmVillage(s: CampaignState, villageId: string): AlarmVillage 
  * taktu, ne jedné. Ves, která už ve varování je (vesničan běží domů), má vlastníka zapsaného –
  * svět se na něj znovu neptá.
  */
-export function sightAlarms(s: CampaignState, tick: number, ctx: TickContext, out: TickOut): void {
+export function sightAlarms(s: RaidHost, tick: number, ctx: TickContext, out: TickOut): void {
   const sights: { villageId: string; cell: GridCell; eyes: Pos[] }[] = [];
   for (const { cell, eyes } of armyEyes(s)) {
     const map = ctx.world.landscapeOf(cell);
@@ -121,7 +122,7 @@ export function sightAlarms(s: CampaignState, tick: number, ctx: TickContext, ou
 
 /** Spatření vojska vsí `villageId` na mapě `cell` (`sightAlarms`); chybí-li data, `MissingData`. */
 function sightVillage(
-  s: CampaignState,
+  s: RaidHost,
   villageId: string,
   cell: GridCell,
   eyes: readonly Pos[],
@@ -156,7 +157,7 @@ function sightVillage(
  * Polohy skupin s aktivním mužem podle políčka (pořadí skupin podle stavu – pevné); i pohled tažení
  * (`lookOut` – znalost rodu).
  */
-export function armyEyes(s: CampaignState): { cell: GridCell; eyes: Pos[] }[] {
+export function armyEyes(s: RaidHost): { cell: GridCell; eyes: Pos[] }[] {
   const byCell = new Map<string, { cell: GridCell; eyes: Pos[] }>();
   for (const g of s.groups) {
     if (!s.members.some((m) => m.group === g.id && m.status === 'active')) continue;
@@ -176,7 +177,7 @@ export function armyEyes(s: CampaignState): { cell: GridCell; eyes: Pos[] }[] {
  * (`villageCentre`), a kde vojsko viděli; nikdo nevidí – null.
  */
 function spot(
-  s: CampaignState,
+  s: RaidHost,
   villageId: string,
   cell: GridCell,
   eyes: readonly Pos[],
@@ -209,7 +210,7 @@ function spot(
  * v `armyEyes`). Vojvoda pryč (nebo ho tažení odvedlo) – null, rozhodne `spot`.
  */
 function lordSighting(
-  s: CampaignState,
+  s: RaidHost,
   villageId: string,
   owner: AlarmOwner,
   eyes: readonly Pos[],
@@ -292,7 +293,7 @@ export function hostCandidates(
  * s plochou ke dni tažení. `ids` = všichni kandidáti v dosahu (čte se jejich stav – bariéra).
  */
 export function refugeHosts(
-  s: CampaignState,
+  s: RaidHost,
   villageId: string,
   cell: GridCell,
   ctx: TickContext,
@@ -320,7 +321,7 @@ export function cellsBetween(a: GridCell, b: GridCell): number {
 }
 
 /** Zapíše ves do varování – seřazené podle `villageId` (stav je JSON, pořadí pevné). */
-export function addVillage(s: CampaignState, v: AlarmVillage): void {
+export function addVillage(s: RaidHost, v: AlarmVillage): void {
   const alarm: CampaignAlarm = (s.alarm ??= {
     villages: [],
     messengers: [],
@@ -338,7 +339,7 @@ export function addVillage(s: CampaignState, v: AlarmVillage): void {
  * bariéra), ves daleko varovaná poslem den nato (rozhodnutí 13).
  */
 export function warn(
-  s: CampaignState,
+  s: RaidHost,
   villageId: string,
   ctx: TickContext,
   out: TickOut,

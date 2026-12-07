@@ -2,7 +2,7 @@ import type { Point } from '../village/placement/polygon';
 import { FORTIFICATIONS } from '../village/rules/rules-fortifications';
 import type { BridgeKind } from '../village/types';
 import { fuelDistanceM, type BattleField, type BattleState } from './battle';
-import type { CampaignState } from './campaign-types';
+import type { RaidHost } from './raid-host';
 import type { Pos } from './march-grid';
 import { dist2, groupCenter, inFight, setGroupOrder } from './orders';
 import { WAR } from './rules-war';
@@ -71,7 +71,7 @@ function bridgeDist2(ends: readonly [Point, Point], p: Pos): number {
  * mostu. Jeden most zapaluje jedna skupina (nová převezme rozdělanou práci), skupina jeden most.
  * Mění stav na místě.
  */
-export function startBridgeBurns(s: CampaignState, field: BattleField): void {
+export function startBridgeBurns(s: RaidHost, field: BattleField): void {
   const b = s.battle;
   if (!b?.bridgeOrders) return;
   const orders = b.bridgeOrders;

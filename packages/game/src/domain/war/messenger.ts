@@ -22,7 +22,7 @@ import {
   villageStart,
 } from './campaign-tick';
 import type { TickContext, TickOut } from './campaign-tick';
-import type { CampaignState } from './campaign-types';
+import type { RaidHost } from './raid-host';
 import { stepMover } from './movement';
 import { guardPrisonerKey } from './raid-apply';
 import { alarmTaken, messengerBackTick, withoutTaken } from './evacuation';
@@ -49,7 +49,7 @@ export { alarmTaken, withoutTaken, type AlarmTaken } from './evacuation';
  * týž den (ves drží bariéra – je ve varování). Vrací, zda posel vyběhl.
  */
 export function sendMessenger(
-  s: CampaignState,
+  s: RaidHost,
   villageId: string,
   ctx: TickContext,
   out: TickOut,
@@ -97,7 +97,7 @@ export function sendMessenger(
  * `messenger-out` na týž den; ostatní vsi na mapě výchozí vsi se dozví hned, jak vyběhne.
  */
 function launch(
-  s: CampaignState,
+  s: RaidHost,
   ctx: TickContext,
   out: TickOut,
   spec: Pick<
@@ -147,7 +147,7 @@ function addMessenger(alarm: CampaignAlarm, m: AlarmMessenger): void {
  * varuje vsi, v cíli hradiště (`arrived`, `messenger-back` domů za tolik, kolik běžel). Kdo nemá
  * kudy, vrátí se domů (`recalled`).
  */
-export function moveMessengers(s: CampaignState, ctx: TickContext, out: TickOut): void {
+export function moveMessengers(s: RaidHost, ctx: TickContext, out: TickOut): void {
   // poslové, které hradiště v tomto taktu rozešle do domény, vyběhnou až v dalším taktu
   for (const m of [...(s.alarm?.messengers ?? [])]) {
     if (m.status !== 'running') continue;
@@ -170,7 +170,7 @@ export function moveMessengers(s: CampaignState, ctx: TickContext, out: TickOut)
  * (`decideDomain`, plán 2026-11-14): vojvoda není doma – nastavení hned; vojvoda doma – hráč
  * u hry volí sám (`alarm-domain`), bez přítomnosti déle než `absentTicks` rozhodne nastavení.
  */
-function hillfortHeard(s: CampaignState, m: AlarmMessenger, ctx: TickContext, out: TickOut): void {
+function hillfortHeard(s: RaidHost, m: AlarmMessenger, ctx: TickContext, out: TickOut): void {
   if (alarmVillage(s, m.fromVillageId)?.messenger !== m.refId) return;
   const hillfort = alarmVillage(s, m.toVillageId);
   if (!hillfort || !hillfort.owner.npc || hillfort.domain !== undefined) return;
@@ -189,7 +189,7 @@ function hillfortHeard(s: CampaignState, m: AlarmMessenger, ctx: TickContext, ou
  * nic; svět doménu ještě nenačetl – takt čeká. Vrací počet poslů.
  */
 export function warnDomain(
-  s: CampaignState,
+  s: RaidHost,
   villageId: string,
   ctx: TickContext,
   out: TickOut,
@@ -251,7 +251,7 @@ export interface DomainTarget {
  * (pohled – Úloha 12).
  */
 export function domainTargets(
-  s: CampaignState,
+  s: RaidHost,
   av: AlarmVillage,
   domain: readonly { villageId: string; cell: GridCell }[],
 ): DomainTarget[] {
@@ -282,7 +282,7 @@ export function domainTargets(
  * Vsi na mapě posla (kromě hradiště – to se dozví, až posel doběhne) se o vojsku dozví; co ze světa
  * chybí, ohlásí za všechny vsi najednou (`gatherMissing`).
  */
-function warnMap(s: CampaignState, m: AlarmMessenger, ctx: TickContext, out: TickOut): void {
+function warnMap(s: RaidHost, m: AlarmMessenger, ctx: TickContext, out: TickOut): void {
   const map = ctx.world.landscapeOf(m.cell);
   if (map === null) throw new MissingData([{ ...m.cell }], []);
   const others = map.villageIds.filter((id) => id !== m.toVillageId);
@@ -296,7 +296,7 @@ function warnMap(s: CampaignState, m: AlarmMessenger, ctx: TickContext, out: Tic
  * ves daleko od vojska bariéra držet nemusí).
  */
 function warnByMessenger(
-  s: CampaignState,
+  s: RaidHost,
   m: AlarmMessenger,
   villageId: string,
   ctx: TickContext,
@@ -329,7 +329,7 @@ function warnByMessenger(
 }
 
 /** Posel se vrací domů – `messenger-back` na den návratu (vrací se tak dlouho, jak běžel). */
-function comeBack(s: CampaignState, m: AlarmMessenger, ctx: TickContext, out: TickOut): void {
+function comeBack(s: RaidHost, m: AlarmMessenger, ctx: TickContext, out: TickOut): void {
   villageEvent(s, out, m.fromVillageId, dayOfTick(messengerBackTick(m), ctx.world.clock), {
     kind: 'messenger-back',
     campaignId: s.id,
@@ -339,7 +339,7 @@ function comeBack(s: CampaignState, m: AlarmMessenger, ctx: TickContext, out: Ti
 }
 
 /** Posel nedoběhne (nemá kudy, tažení skončilo) – vrátí se domů (návrh Clauda). */
-function recall(s: CampaignState, m: AlarmMessenger, ctx: TickContext, out: TickOut): void {
+function recall(s: RaidHost, m: AlarmMessenger, ctx: TickContext, out: TickOut): void {
   m.status = 'recalled';
   m.doneTick = s.tick;
   comeBack(s, m, ctx, out);
@@ -349,7 +349,7 @@ function recall(s: CampaignState, m: AlarmMessenger, ctx: TickContext, out: Tick
  * Konec tažení (`finish`): kdo ještě běží, se vrátí domů – vojsko odtáhlo, další takty nebudou
  * (návrh Clauda).
  */
-export function recallMessengers(s: CampaignState, ctx: TickContext, out: TickOut): void {
+export function recallMessengers(s: RaidHost, ctx: TickContext, out: TickOut): void {
   for (const m of s.alarm?.messengers ?? []) {
     if (m.status === 'running') recall(s, m, ctx, out);
   }
@@ -362,7 +362,7 @@ export function recallMessengers(s: CampaignState, ctx: TickContext, out: TickOu
  * kořisti (odvedený), muž rodu a šlechtic do zajetí (NPC velitel je zajme vždy – jako po nájezdu),
  * nechat – běží dál. Domů `messenger-caught` den nato, majiteli vsi upozornění.
  */
-export function catchMessengers(s: CampaignState, ctx: TickContext, out: TickOut): void {
+export function catchMessengers(s: RaidHost, ctx: TickContext, out: TickOut): void {
   for (const m of s.alarm?.messengers ?? []) {
     if (m.status !== 'running' || !caught(s, m, ctx)) continue;
     const home = ctx.world.villageAt(m.fromVillageId, s.day);
@@ -414,7 +414,7 @@ export function catchMessengers(s: CampaignState, ctx: TickContext, out: TickOut
 }
 
 /** Chytí posla některá skupina vojska (do 30 m, nebo jezdci na dohled)? */
-function caught(s: CampaignState, m: AlarmMessenger, ctx: TickContext): boolean {
+function caught(s: RaidHost, m: AlarmMessenger, ctx: TickContext): boolean {
   const reach = WAR.alarm.catchM * WAR.alarm.catchM;
   for (const g of s.groups) {
     if (!sameCell(g.cell, m.cell)) continue;

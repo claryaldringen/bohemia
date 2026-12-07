@@ -16,7 +16,8 @@ import { alarmCellOf, alarmVillage, isWarned, refugeHosts } from './alarm';
 import type { AlarmFlight, AlarmMessenger, CampaignAlarm } from './alarm-types';
 import { gridOf, MissingData, sameCell, villageEvent, villageStart } from './campaign-tick';
 import type { TickContext, TickOut } from './campaign-tick';
-import type { CampaignLeg, CampaignPlace, CampaignState } from './campaign-types';
+import type { CampaignLeg, CampaignPlace } from './campaign-types';
+import type { RaidHost } from './raid-host';
 import { isOverpowered } from './flight';
 import { nearestReachableForest } from './forest-doors';
 import { marchSpeed, type GroupPace } from './march';
@@ -71,7 +72,7 @@ export function messengerBackTick(m: AlarmMessenger): number {
  * ohledu na den).
  */
 export function alarmTaken(
-  s: CampaignState,
+  s: RaidHost,
   villageId: string,
   day: number,
   clock: WorldClock,
@@ -153,7 +154,7 @@ export function refugeLeg(
  * zda skupina odešla.
  */
 export function departFlight(
-  s: CampaignState,
+  s: RaidHost,
   villageId: string,
   mode: FlightMode,
   ctx: TickContext,
@@ -284,7 +285,7 @@ function eatOnTheWay(f: AlarmFlight, day: number): void {
 }
 
 /** Denní krok tažení (`dailyStep`): skupiny na cestě do hradiště snědí jídlo dne. */
-export function flightFoodDay(s: CampaignState): void {
+export function flightFoodDay(s: RaidHost): void {
   for (const f of s.alarm?.flights ?? []) {
     if (f.status === 'marching') eatOnTheWay(f, s.day);
   }
@@ -299,7 +300,7 @@ export function flightFoodDay(s: CampaignState): void {
  * změnila), stojí, kde je, a další den to zkusí znovu (`stuckDay`; návrh Clauda) – do hradiště se
  * nepřenese. Konec tažení ji pošle, kam šla (`settleFlights`).
  */
-export function moveFlights(s: CampaignState, ctx: TickContext, out: TickOut): void {
+export function moveFlights(s: RaidHost, ctx: TickContext, out: TickOut): void {
   for (const f of s.alarm?.flights ?? []) {
     if (f.status !== 'marching') continue;
     const stepM = marchSpeed(flightPace(f), s.day) / TICKS_PER_SECOND;
@@ -312,7 +313,7 @@ export function moveFlights(s: CampaignState, ctx: TickContext, out: TickOut): v
  * Konec tažení (`finish`): skupiny na cestě dojdou, kam šly – vojsko odtáhlo, další takty nebudou
  * (návrh Clauda; zbytek cesty se nesimuluje – jako návrat z hradiště, Otevřené 11).
  */
-export function settleFlights(s: CampaignState, ctx: TickContext, out: TickOut): void {
+export function settleFlights(s: RaidHost, ctx: TickContext, out: TickOut): void {
   for (const f of s.alarm?.flights ?? []) {
     if (f.status === 'marching') settle(s, f, ctx, out);
   }
@@ -323,7 +324,7 @@ export function settleFlights(s: CampaignState, ctx: TickContext, out: TickOut):
  * hradiště – `refuge-arrive` hostiteli den nato (rozhodnutí 13) se zbylými lidmi, zásobami
  * a stádem, majiteli vsi upozornění `refuge-arrived`.
  */
-function settle(s: CampaignState, f: AlarmFlight, ctx: TickContext, out: TickOut): void {
+function settle(s: RaidHost, f: AlarmFlight, ctx: TickContext, out: TickOut): void {
   f.doneTick = s.tick;
   if (f.hostVillageId === null) {
     f.status = 'hidden';
@@ -373,7 +374,7 @@ function settle(s: CampaignState, f: AlarmFlight, ctx: TickContext, out: TickOut
  * (`isOverpowered` – muži těch skupin vojska proti mužům uprchlíků) → skupina se vzdá (`surrender`);
  * bez přesily jde dál. Skupina se vzdá nejvýš jednou.
  */
-export function catchFlights(s: CampaignState, ctx: TickContext, out: TickOut): void {
+export function catchFlights(s: RaidHost, ctx: TickContext, out: TickOut): void {
   for (const f of s.alarm?.flights ?? []) {
     if (f.status !== 'marching' || f.caughtTick !== undefined) continue;
     const attackers = catchersOf(s, f);
@@ -384,7 +385,7 @@ export function catchFlights(s: CampaignState, ctx: TickContext, out: TickOut): 
 }
 
 /** Kořist do tažení (mutuje): součty a rozpis po druzích (`CampaignLoot.detail` – sloučí se). */
-export function takeLoot(s: CampaignState, loot: RaidLoot): void {
+export function takeLoot(s: RaidHost, loot: RaidLoot): void {
   const totals = lootTotals(loot);
   s.loot = {
     ...s.loot,
@@ -395,7 +396,7 @@ export function takeLoot(s: CampaignState, loot: RaidLoot): void {
 }
 
 /** Muži skupin vojska (s aktivním mužem) na mapě skupiny uprchlíků do `catchM` od ní. */
-function catchersOf(s: CampaignState, f: AlarmFlight): { mounted: boolean }[] {
+function catchersOf(s: RaidHost, f: AlarmFlight): { mounted: boolean }[] {
   const reach = WAR.alarm.catchM * WAR.alarm.catchM;
   const out: { mounted: boolean }[] = [];
   for (const g of s.groups) {
@@ -418,7 +419,7 @@ function catchersOf(s: CampaignState, f: AlarmFlight): { mounted: boolean }[] {
  * (`lootCapacity` bez už nesené kořisti) a celé stádo do kořisti, zbytek zásob zahodí. Domů
  * `refuge-caught` den nato (někdo-li padl, byl odveden nebo zajat), majiteli upozornění.
  */
-function surrender(s: CampaignState, f: AlarmFlight, ctx: TickContext, out: TickOut): void {
+function surrender(s: RaidHost, f: AlarmFlight, ctx: TickContext, out: TickOut): void {
   const home = ctx.world.villageAt(f.villageId, s.day);
   if (home === null) throw new MissingData([], [f.villageId]);
   const persons = new Map(home.people.map((p) => [p.id, p]));

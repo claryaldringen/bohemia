@@ -2,7 +2,8 @@ import { isInjured } from '../village/people/people';
 import type { VillageState } from '../village/types';
 import type { BattleState } from './battle';
 import { MissingData, sameCell, type TickContext } from './campaign-tick';
-import type { CampaignAttack, CampaignJourneyCommand, CampaignState } from './campaign-types';
+import type { CampaignAttack, CampaignJourneyCommand } from './campaign-types';
+import type { RaidHost } from './raid-host';
 import type { Defender } from './defenders';
 import { fightStrength } from './fight-strength';
 import { riderHorse } from './journey-horses';
@@ -21,7 +22,7 @@ import type { PatrolPoint } from './patrol-types';
  * Hloučky napadené hlídky na mapě cíle – body registru (`CampaignWorld.patrolsOn`) téže výpravy
  * a skupiny, v pořadí hloučků. Svět bez registru – žádné; registr mapy nenačtený – `MissingData`.
  */
-export function targetPatrolSpots(s: CampaignState, ctx: TickContext): PatrolPoint[] {
+export function targetPatrolSpots(s: RaidHost, ctx: TickContext): PatrolPoint[] {
   const t = s.target.patrol;
   const on = ctx.world.patrolsOn;
   if (t === undefined || on === undefined) return [];
@@ -39,7 +40,7 @@ export function targetPatrolSpots(s: CampaignState, ctx: TickContext): PatrolPoi
  * Stojí kterýkoli muž vojska (skupina s živými muži na mapě cíle) v dohledu některého z hloučků
  * `spots` (`sightM` hloučku)?
  */
-export function patrolInSight(s: CampaignState, spots: readonly PatrolPoint[]): boolean {
+export function patrolInSight(s: RaidHost, spots: readonly PatrolPoint[]): boolean {
   if (spots.length === 0) return false;
   const manned = new Set(s.members.filter((m) => m.status === 'active').map((m) => m.group));
   return s.groups.some(
@@ -54,7 +55,7 @@ export function patrolInSight(s: CampaignState, spots: readonly PatrolPoint[]): 
  * Narazilo vojsko na pochodu na napadenou hlídku (`patrolInSight`)? Registr se čte jen, stojí-li
  * některá skupina s živými muži na mapě cíle.
  */
-export function meetsPatrol(s: CampaignState, ctx: TickContext): boolean {
+export function meetsPatrol(s: RaidHost, ctx: TickContext): boolean {
   const manned = new Set(s.members.filter((m) => m.status === 'active').map((m) => m.group));
   if (!s.groups.some((g) => manned.has(g.id) && sameCell(g.cell, s.target.cell))) return false;
   return patrolInSight(s, targetPatrolSpots(s, ctx));
@@ -120,7 +121,7 @@ export function partyDefenders(
  * aby odvolání výjezdů při vzniku války hlídku nestáhlo dřív).
  */
 export function patrolFightEnd(
-  s: CampaignState,
+  s: RaidHost,
   b: BattleState,
 ): { command: CampaignJourneyCommand; attack: CampaignAttack } {
   const t = s.target.patrol!;

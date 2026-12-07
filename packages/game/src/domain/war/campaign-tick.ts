@@ -8,13 +8,13 @@ import type {
   CampaignJourneyCommand,
   FightCommand,
   CampaignNotice,
-  CampaignState,
   CampaignWorld,
 } from './campaign-types';
 import { mapFordsClosed, marchGrid, type MarchGrid, type Pos } from './march-grid';
 import type { Lookout } from './lookouts';
 import type { KnowledgeOut } from './seen';
 import { continuationsOf } from './trail-continuation';
+import type { RaidHost } from './raid-host';
 
 // Společné součástky taktu tažení (plán 2026-11-09 – Rozhodnutí plánu: přesun z `campaign.ts`, ať je
 // sdílí varování – `alarm.ts` – bez kruhového importu). Chování beze změny.
@@ -92,7 +92,7 @@ export const sameCell = (a: GridCell, b: GridCell): boolean => a.x === b.x && a.
 
 /** Událost do schránky vsi – `ref` je jedinečný: takt a pořadí v něm. */
 export function villageEvent(
-  s: CampaignState,
+  s: RaidHost,
   out: TickOut,
   villageId: string,
   day: number,

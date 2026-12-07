@@ -5,7 +5,8 @@ import { alarmCellOf, alarmEnded, alarmVillage, armyEyes, refugeHosts } from './
 import type { AlarmVillage } from './alarm-types';
 import { gridOf, MissingData, sameCell } from './campaign-tick';
 import type { TickContext, TickOut } from './campaign-tick';
-import type { CampaignPlace, CampaignState } from './campaign-types';
+import type { CampaignPlace } from './campaign-types';
+import type { RaidHost } from './raid-host';
 import { alarmTaken, departFlight, withoutTaken } from './evacuation';
 import { stanceOf } from './flight';
 import { lordHomeAt } from './lord-home';
@@ -48,7 +49,7 @@ import { absentTicks } from './ticks';
  * vojvoda ves opustil), rozhodne jen, dokud jí vojsko hrozí (`armyThreatens`); jinak čekající
  * rozhodnutí propadne – žádný posel ani útěk (Ruling 9; hrozí-li znovu, rozhodne pak).
  */
-export function decideAlarms(s: CampaignState, tick: number, ctx: TickContext, out: TickOut): void {
+export function decideAlarms(s: RaidHost, tick: number, ctx: TickContext, out: TickOut): void {
   const alarm = s.alarm;
   if (!alarm) return;
   const done = new Set<string>();
@@ -70,7 +71,7 @@ export function decideAlarms(s: CampaignState, tick: number, ctx: TickContext, o
  * pořadí nemění (Martin 14. 11. 2026: „Pokud je hráč ve své vesnici, tak jí ovládá.“).
  */
 export function deciderOf(
-  s: CampaignState,
+  s: RaidHost,
   v: AlarmVillage,
   tick: number,
   ctx: TickContext,
@@ -90,7 +91,7 @@ export function deciderOf(
  * uprchlíků nebo do zajetí). Zapnutý správce na tom nic nemění (Martin 14. 11. 2026: „Pokud je
  * hráč ve své vesnici, tak jí ovládá.“ – Úloha 5b, přebíjí Rozhodnutí plánu 3).
  */
-function withoutPlayer(s: CampaignState, v: AlarmVillage, ctx: TickContext): boolean {
+function withoutPlayer(s: RaidHost, v: AlarmVillage, ctx: TickContext): boolean {
   return v.owner.npc || !lordHomeAt(s, v.villageId, v.owner, ctx);
 }
 
@@ -114,7 +115,7 @@ export function notePresence(v: AlarmVillage, seen: number | null): void {
  * rozhodnout (`presenceMatters`); jinak null. NPC ves nic; hráč u hry nebyl (`presenceTick` null) –
  * za ves už rozhodl správce, obnova nic nezmění.
  */
-export function presenceWanted(s: CampaignState, v: AlarmVillage): 'ask' | 'refresh' | null {
+export function presenceWanted(s: RaidHost, v: AlarmVillage): 'ask' | 'refresh' | null {
   if (v.owner.npc || v.owner.playerId === null) return null;
   if (v.askedTick !== undefined) return 'ask';
   if (typeof v.presenceTick !== 'number') return null;
@@ -129,13 +130,13 @@ export function presenceWanted(s: CampaignState, v: AlarmVillage): 'ask' | 'refr
  * vojvody (`alarmEnded` – varování skončilo) a ne, když se vojsko vrací domů (`armyOut` – nastavení
  * by za ves už nerozhodlo, Ruling 9); vojsko, které ves jen minulo, se vrátit může.
  */
-function presenceMatters(s: CampaignState, v: AlarmVillage): boolean {
+function presenceMatters(s: RaidHost, v: AlarmVillage): boolean {
   if (alarmEnded(s, v.villageId) || !armyOut(s)) return false;
   if (v.decided === undefined || (v.decided === 'player' && v.flight === undefined)) return true;
   return v.domain === undefined && heardTick(s, v.villageId) !== null;
 }
 
-function stateOf(s: CampaignState, villageId: string, ctx: TickContext): VillageState {
+function stateOf(s: RaidHost, villageId: string, ctx: TickContext): VillageState {
   const state = ctx.world.villageAt(villageId, s.day);
   if (state === null) throw new MissingData([], [villageId]);
   return state;
@@ -150,7 +151,7 @@ function stateOf(s: CampaignState, villageId: string, ctx: TickContext): Village
  * i když nic nešlo. 'ask' – dotaz na přítomnost (`askedTick`).
  */
 function decideVillage(
-  s: CampaignState,
+  s: RaidHost,
   v: AlarmVillage,
   tick: number,
   ctx: TickContext,
@@ -176,7 +177,7 @@ function decideVillage(
  * `messengerSent`, útěk – tato podmínka). Přítomnost po volbě obnovuje worker (Úloha 6).
  */
 function playerLeft(
-  s: CampaignState,
+  s: RaidHost,
   v: AlarmVillage,
   tick: number,
   ctx: TickContext,
@@ -202,7 +203,7 @@ export interface AlarmChoices {
  * skupina. `messengerId` = posel, kterého vybral hráč. Chybí-li data, takt čeká (`MissingData`).
  */
 export function alarmChoices(
-  s: CampaignState,
+  s: RaidHost,
   v: AlarmVillage,
   tick: number,
   ctx: TickContext,
@@ -237,7 +238,7 @@ export function alarmChoices(
  * rozesílá samo při příchodu (`hillfortHeard`); bez portu domény nic.
  */
 function decideDomain(
-  s: CampaignState,
+  s: RaidHost,
   v: AlarmVillage,
   tick: number,
   ctx: TickContext,
@@ -270,7 +271,7 @@ function waitedForPlayer(v: AlarmVillage): boolean {
  * posel (kde vojsko je, ves neví). Vojsko ves minulo (mapu opustilo a ves není cíl), nebo se vrací
  * domů – nehrozí.
  */
-export function armyThreatens(s: CampaignState, v: AlarmVillage): boolean {
+export function armyThreatens(s: RaidHost, v: AlarmVillage): boolean {
   if (!armyOut(s)) return false;
   if (v.villageId === s.target.villageId || v.by === 'messenger') return true;
   const cell = alarmCellOf(v);
@@ -278,7 +279,7 @@ export function armyThreatens(s: CampaignState, v: AlarmVillage): boolean {
 }
 
 /** Tažení ještě nejde domů – pochod nebo nájezd (ne návrat, rozpad, konec). */
-function armyOut(s: CampaignState): boolean {
+function armyOut(s: RaidHost): boolean {
   return s.phase === 'marching' || s.phase === 'raiding';
 }
 
@@ -286,7 +287,7 @@ function armyOut(s: CampaignState): boolean {
  * Takt, kdy do hradiště `villageId` doběhl první posel vsi (ne posel jiného hradiště do domény –
  * `AlarmVillage.messenger` odesílatele); žádný – null.
  */
-export function heardTick(s: CampaignState, villageId: string): number | null {
+export function heardTick(s: RaidHost, villageId: string): number | null {
   let heard: number | null = null;
   for (const m of s.alarm?.messengers ?? []) {
     if (m.toVillageId !== villageId || m.status !== 'arrived' || m.doneTick === undefined) continue;

@@ -3,7 +3,7 @@ import type { VillageState } from '../village/types';
 import { MissingData } from './campaign-tick';
 import type { TickContext } from './campaign-tick';
 import type { AlarmOwner } from './alarm-types';
-import type { CampaignState } from './campaign-types';
+import type { RaidHost } from './raid-host';
 import { alarmTaken } from './evacuation';
 
 // Vojvoda doma (war.md – Hráč ve vsi a mimo ni; plán 2026-11-14 – Úloha 3): hráčův muž (hlava rodu
@@ -23,7 +23,7 @@ export function lordAtHome(
 
 /** Totéž v taktu: stav `villageAt(villageId, s.day)` (chybí → MissingData), `gone` = lidé z `alarmTaken`. */
 export function lordHomeAt(
-  s: CampaignState,
+  s: RaidHost,
   villageId: string,
   owner: AlarmOwner,
   ctx: TickContext,

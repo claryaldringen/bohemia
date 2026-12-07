@@ -1,5 +1,6 @@
 import type { BattleGroup, BattleState, Fighter } from './battle';
-import type { CampaignState, GroupAssault, GroupOrder } from './campaign-types';
+import type { GroupAssault, GroupOrder } from './campaign-types';
+import type { RaidHost } from './raid-host';
 import type { Pos } from './march-grid';
 import { WAR } from './rules-war';
 
@@ -133,7 +134,7 @@ export function groupCenter(b: BattleState, groupId: number): Pos | null {
  * Mění `state` na místě (volající má kopii taktu).
  */
 export function setGroupOrder(
-  state: CampaignState,
+  state: RaidHost,
   groupId: number,
   order: GroupOrder,
   at: Pos | null,
@@ -164,7 +165,7 @@ export function setGroupOrder(
  * volba platí. Mění `state` na místě. Rozhraní – Úloha 17 plánu hradeb.
  */
 export function setGroupAssault(
-  state: CampaignState,
+  state: RaidHost,
   groupId: number,
   assault: GroupAssault | null,
 ): boolean {

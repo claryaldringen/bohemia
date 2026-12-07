@@ -1,19 +1,13 @@
 import type { WorldClock } from '../calendar';
-import type { NewVillageEvent, VillageEventBody } from '../village/core/inbox';
+import type { NewVillageEvent } from '../village/core/inbox';
 import { cloneData } from '../village/core/clone';
-import type { HerdSpecies, Person, PersonRef, Prisoner, VillageState } from '../village/types';
-import { isLineMan } from '../village/people/dynasty';
-import { AGE } from '../village/rules';
-import { createRandom, deriveSeed } from '../landscape/random';
-import { surrenders } from './surrender';
+import type { PersonRef } from '../village/types';
 import type { GridCell } from '../village/people/world-grid';
 import type {
   CampaignAttack,
   CampaignGroup,
-  CampaignGuard,
   CampaignIntent,
   CampaignJourneyCommand,
-  CampaignMap,
   CampaignMember,
   CampaignNotice,
   CampaignPlace,
@@ -25,56 +19,17 @@ import type {
   CampaignVillage,
   CampaignWorld,
 } from './campaign-types';
-import {
-  meetsPatrol,
-  partyDefenders,
-  patrolFightEnd,
-  patrolInSight,
-  targetPatrolSpots,
-} from './patrol-fight';
+import { meetsPatrol } from './patrol-fight';
 import { deserterHomeDay, deserters, starving } from './desertion';
-import {
-  battleForts,
-  battleTick,
-  commandFighter,
-  formationSpot,
-  openBattle,
-  settleFighters,
-  type BattleAttacker,
-  type BattleField,
-  type BattleState,
-  type NewBattle,
-} from './battle';
-import { defenderRoster, type Defender, type GuardGuest } from './defenders';
-import { ageYears, isAway } from '../village/people/people';
+import { commandFighter, settleFighters } from './battle';
 import {
   carriesPlague,
   plagueCarriedUntil,
   villageHasPlague,
 } from '../village/disasters/plague-carriers';
-import { stanceOf } from './flight';
-import { refugeRout, slipAway } from './rout';
-import { planDefense, type RefugeLoad } from './stance';
-import {
-  lootCapacity,
-  lootTotals,
-  guardPrisonerKey,
-  noLoot,
-  prisonerKey,
-  raidChronicle,
-  raidLoot,
-  sumLoot,
-  type CampaignReturn,
-  type RaidResult,
-} from './raid-apply';
-import {
-  MARCH_GRID_VERSION,
-  mapFordsClosed,
-  marchBridgesOf,
-  withoutBridges,
-  type Pos,
-} from './march-grid';
-import { bridgeBurnStep, startBridgeBurns, type BattleBridge } from './bridge-burn';
+import { slipAway } from './rout';
+import { noLoot, raidChronicle, type CampaignReturn, type RaidResult } from './raid-apply';
+import { MARCH_GRID_VERSION } from './march-grid';
 import { marchSpeed, type GroupPace } from './march';
 import {
   missingMaps,
@@ -86,7 +41,6 @@ import {
 } from './movement';
 import { WAR } from './rules-war';
 import type { KnowledgeOut, SeenCell } from './seen';
-import { discoverBuildings } from './sight';
 import {
   discoveredSeen,
   lookAtTarget,
@@ -97,8 +51,8 @@ import {
 } from './campaign-knowledge';
 import { frostDay } from './season';
 import { npcIntents, npcLeader } from './npc-commander';
-import { inFight, setGroupOrder } from './orders';
-import { absentTicks, dayOfTick, hoursPerTick, TICKS_PER_SECOND, tickRandom } from './ticks';
+import { setGroupOrder } from './orders';
+import { absentTicks, dayOfTick, TICKS_PER_SECOND } from './ticks';
 import {
   alarmEnded,
   alarmVillage,
@@ -121,17 +75,14 @@ import {
   warnDomain,
 } from './messenger';
 import {
-  alarmTaken,
   catchFlights,
   departFlight,
   flightFoodDay,
   moveFlights,
   settleFlights,
-  withoutTaken,
 } from './evacuation';
 import {
   cellKey,
-  gridOf,
   MissingData,
   sameCell,
   tickContext,
@@ -140,6 +91,17 @@ import {
   type TickOut,
   stampNotices,
 } from './campaign-tick';
+import {
+  battleFieldOf,
+  capturedPrisoners,
+  leaveBattle,
+  post,
+  raidHeader,
+  raidTick,
+  reportRaid,
+  sameRef,
+  targetOnMap,
+} from './raid';
 
 // Tažení po taktech (plán 2026-11-03 – rozhodnutí 12, Úloha 6.5): čistá funkce výchozího stavu,
 // seedu a záznamu záměrů s číslem taktu. Takt po taktu: denní krok (jídlo, mráz) na začátku
@@ -364,7 +326,11 @@ function campaignTick(
       }
       break;
     case 'raiding':
-      raidTick(s, tick, ctx, out);
+      raidTick(s, tick, ctx, out, {
+        turnBack: (reason) => turnBack(s, reason),
+        syncControl: () => syncControl(s),
+        lookAtTarget: (eyes) => lookAtTarget(s, eyes, ctx),
+      });
       break;
     case 'returning':
     case 'disbanded':
@@ -890,399 +856,10 @@ function patrolMarch(s: CampaignState, ctx: TickContext): void {
   }
 }
 
-/**
- * Takt na mapě cíle – boj muž po muži (war.md – Boj; Ú6.8). První takt postaví bojiště: obránce
- * vsi ve výchozím postoji u domů (`defenderRoster`; postoje, včasný útěk a skryté jámy – Ú6.9)
- * a muže tažení u jejich skupin; každý takt pak `battleTick` s náhodou taktu.
- * Konec boje: útočníci drží bojiště → kořist a škody ve vsi (Ú6.10), zajetí raněných mužů rodu
- * a vzdaných (Ú6.11), pak domů; útočníci poraženi → domů (rozpad po hloučcích, prchající domů
- * a rozhodnutí NPC velitele – Ú6.12; raněné na bojišti zajme obránce – Ú6.11). Cíl hlídka
- * (Úloha 12): obránci jsou muži hlídky (`patrolBattle`); odešla-li z dohledu, vojsko jde domů.
- */
-function raidTick(s: CampaignState, tick: number, ctx: TickContext, out: TickOut): void {
-  // vlastní vojska a vojska pána a vazalů jsou neškodná – nikdo neútočí ani neutíká
-  if (!s.battle && ctx.world.harmless?.(s.target.villageId, s.playerId)) {
-    turnBack(s, 'arrived');
-    return;
-  }
-  const field = battleFieldOf(s, ctx);
-  if (!s.battle) {
-    const battle = s.target.patrol ? patrolBattle(s, ctx, field) : campaignBattle(s, ctx, field);
-    if (battle === null) {
-      turnBack(s, 'arrived');
-      return;
-    }
-    s.battle = battle;
-    s.battle.openTick = tick;
-    // přítomný hráč se dozví, že u vsi stojí cizí vojsko (war.md – Obránci: Přítomný hráč)
-    const watcher = s.target.patrol ? null : ctx.world.watcherOf?.(s.target.villageId);
-    if (watcher && watcher.playerId !== s.playerId) {
-      out.notices.push({
-        playerId: watcher.playerId,
-        kind: 'foreign-army',
-        payload: { villageId: s.target.villageId, name: watcher.name },
-        gameDay: s.day,
-      });
-    }
-  }
-  syncControl(s);
-  startBridgeBurns(s, field);
-  battleTick(s.battle, field, tickRandom(s.seed, tick, 'battle'));
-  bridgeBurnStep(s.battle, field);
-  discover(s, s.battle, field, ctx);
-  lookAtTarget(s, attackEyes(s.battle), ctx);
-  const fallenBefore = new Set(s.members.flatMap((m, i) => (m.status === 'fallen' ? [i] : [])));
-  syncMembers(s, s.battle);
-  // padlý muž rodu – smrt a nástupnictví ve vsi hned (war.md – Ztráty), ne až po návratu
-  s.members.forEach((m, i) => {
-    if (m.line && m.status === 'fallen' && !fallenBefore.has(i)) {
-      post(s, out, m.ref.villageId, {
-        kind: 'line-man-fell',
-        personId: m.ref.personId,
-        campaignId: s.id,
-      });
-    }
-  });
-  // padlí, ranění, odvedení, kořist a průlomy jdou do vsí jako vnější události (rozhodnutí 13 –
-  // `reportRaid` na konci taktu)
-  if (s.battle.outcome === 'attackers') turnBack(s, 'arrived');
-  else if (s.battle.outcome === 'defenders') turnBack(s, 'routed');
-}
-
-/**
- * Mlha války (war.md – Mlha války; Ú6.14): stavby cílové vsi, na které dohlédl kterýkoli muž
- * tažení na nohou, zůstanou objevené (`discovered`). Ves, která už na mapě není, nemá co objevit.
- */
-function discover(
-  s: CampaignState,
-  battle: BattleState,
-  field: BattleField,
-  ctx: TickContext,
-): void {
-  const map = ctx.world.landscapeOf(s.target.cell);
-  if (!map || !targetOnMap(s, map)) return;
-  const village = ctx.world.villageAt(s.target.villageId, s.day);
-  if (village === null) throw new MissingData([], [s.target.villageId]);
-  s.discovered = discoverBuildings(s.discovered, village.dwellings, attackEyes(battle), field.grid);
-}
-
-/** Oči útoku v boji – muži tažení, kteří bojují (ne ležící ani prchající). */
-function attackEyes(battle: BattleState): Pos[] {
-  return battle.fighters.filter((f) => f.side === 'attack' && inFight(f)).map((f) => f.pos);
-}
-
 /** Id bojovníka velitele tažení (pokyny hráče v boji). */
 function commanderFighter(s: CampaignState): string {
   const i = s.members.findIndex((m) => sameRef(m.ref, s.commander));
   return `a:${i}`;
-}
-
-const sameRef = (a: PersonRef, b: PersonRef): boolean =>
-  a.villageId === b.villageId && a.personId === b.personId;
-
-/**
- * Bojiště v den `s.day`: mřížka mapy cíle (bez mostů zapálených v boji – `withoutBridges`),
- * opevnění a stojící mosty cílové vsi.
- */
-function battleFieldOf(s: CampaignState, ctx: TickContext): BattleField {
-  const map = ctx.world.landscapeOf(s.target.cell);
-  if (map === null) throw new MissingData([{ ...s.target.cell }], []);
-  const bridges = targetBridges(s, ctx);
-  const burned = s.battle?.bridgesBurned ?? [];
-  const grid =
-    burned.length === 0
-      ? gridOf(s.target.cell, s.day, ctx)
-      : withoutBridges(
-          gridOf(s.target.cell, s.day, ctx),
-          map.landscape,
-          bridges.filter((b) => burned.includes(b.id)),
-          mapFordsClosed(map, ctx.world.villageAt(s.target.villageId, s.day), s.day),
-        );
-  const key = `${s.target.villageId}@${s.day}`;
-  const onMap = targetOnMap(s, map);
-  let forts = onMap ? ctx.forts.get(key) : [];
-  if (!forts) {
-    const village = ctx.world.villageAt(s.target.villageId, s.day);
-    if (village === null) throw new MissingData([], [s.target.villageId]);
-    forts = battleForts(map.landscape, village.fortifications ?? []);
-    ctx.forts.set(key, forts);
-    ctx.fuel.set(key, forts.length > 0 ? fuelOf(village) : []);
-  }
-  const fuel = onMap ? (ctx.fuel.get(key) ?? []) : [];
-  return {
-    grid,
-    geo: map.landscape,
-    forts,
-    day: s.day,
-    hoursPerTick: hoursPerTick(ctx.world.clock),
-    ...(fuel.length > 0 ? { fuel } : {}),
-    ...(bridges.length > 0 ? { bridges } : {}),
-  };
-}
-
-/**
- * Je cílová ves na mapě cíle? Cíl hlídka (Úloha 12) nikdy – boj bez vsi, i když tam stojí ves
- * hlídky.
- */
-function targetOnMap(s: CampaignState, map: CampaignMap): boolean {
-  return s.target.patrol === undefined && map.villageIds.includes(s.target.villageId);
-}
-
-/** Stojící mosty cílové vsi v den `s.day` (`marchBridgesOf`); ves na mapě cíle není – žádné. */
-function targetBridges(s: CampaignState, ctx: TickContext): BattleBridge[] {
-  const map = ctx.world.landscapeOf(s.target.cell);
-  if (!map || !targetOnMap(s, map)) return [];
-  const village = ctx.world.villageAt(s.target.villageId, s.day);
-  if (village === null) throw new MissingData([], [s.target.villageId]);
-  return marchBridgesOf(village, s.day).map((b) => ({ id: b.id, kind: b.kind, ends: b.ends }));
-}
-
-/**
- * Dříví vsi na otepi (fortifications.md – Přechod hradby – Oheň): hromady klád s kládami; les
- * bere boj z mřížky.
- */
-function fuelOf(village: VillageState): Pos[] {
-  return (village.logStacks ?? []).filter((x) => x.logs > 0).map((x) => ({ x: x.x, z: x.z }));
-}
-
-/**
- * Muži tažení do boje – kdo stojí na nohou na mapě cíle; šik po skupinách – pět v řadě po 2 m, ať
- * muži nestojí v jednom bodě; místo, kam boj nevstoupí (hustý les u průseku, voda, sráz, skála),
- * nahradí nejbližší průchodná buňka téže oblasti jako skupina (`formationSpot`).
- */
-function battleAttackers(s: CampaignState, field: BattleField): BattleAttacker[] {
-  const groups = new Map(s.groups.map((g) => [g.id, g]));
-  const attackers = s.members.flatMap((m, member) => {
-    const g = groups.get(m.group);
-    if (m.status !== 'active' || m.wounded || !g || !sameCell(g.cell, s.target.cell)) return [];
-    return [{ member, group: m.group, m, g }];
-  });
-  const rank = new Map<number, number>();
-  return attackers.map(({ member, group, m, g }) => {
-    const k = rank.get(group) ?? 0;
-    rank.set(group, k + 1);
-    return {
-      member,
-      group,
-      line: m.line,
-      mounted: m.mounted,
-      strength: m.strength * m.vigor,
-      ...(m.bowSkill !== undefined ? { bowSkill: m.bowSkill } : {}),
-      health: m.health,
-      pos: formationSpot(
-        field.grid,
-        { x: g.pos.x + ((k % 5) - 2) * 2, z: g.pos.z + Math.floor(k / 5) * 2 },
-        g.pos,
-      ),
-    };
-  });
-}
-
-/** Skupiny tažení do boje – rozkaz, místo držení a způsob prolomení. */
-function battleGroups(s: CampaignState): NewBattle['groups'] {
-  return s.groups.map((g) => ({
-    id: g.id,
-    order: g.order,
-    holdAt: g.holdAt ?? null,
-    ...(g.assault ? { assault: g.assault } : {}),
-  }));
-}
-
-/**
- * Výchozí boj s hlídkou (patrols.md – Vojsko proti hlídce, bod 4): muži tažení na mapě cíle proti
- * mužům všech hloučků napadené hlídky (`partyDefenders` – síla ze stavu domovské vsi). Hlídka,
- * kterou žádný muž vojska nevidí (odešla z dohledu), boj nezačne – null.
- */
-function patrolBattle(s: CampaignState, ctx: TickContext, field: BattleField): BattleState | null {
-  const spots = targetPatrolSpots(s, ctx);
-  if (!patrolInSight(s, spots)) return null;
-  const homeId = s.target.patrol!.homeVillageId;
-  const home = ctx.world.villageAt(homeId, s.day);
-  if (home === null) throw new MissingData([], [homeId]);
-  return openBattle({
-    attackers: battleAttackers(s, field),
-    defenders: partyDefenders(home, spots, s.day),
-    groups: battleGroups(s),
-    commander: indexOf(s, s.commander),
-    deputy: s.deputy ? indexOf(s, s.deputy) : null,
-    liveCommand: s.liveCommand,
-  });
-}
-
-/** Výchozí boj: muži tažení na mapě cíle, kteří stojí na nohou, a obránci vsi. */
-function campaignBattle(s: CampaignState, ctx: TickContext, field: BattleField): BattleState {
-  // ves na mapě cíle už není (zanikla, odešla) – nikdo nebrání
-  const onMap = ctx.world.landscapeOf(s.target.cell)?.villageIds.includes(s.target.villageId);
-  const village = onMap ? ctx.world.villageAt(s.target.villageId, s.day) : null;
-  if (onMap && village === null) throw new MissingData([], [s.target.villageId]);
-  const fighters = battleAttackers(s, field);
-  // Ú6.10 / aplikace: muži rodu v jiných vsích hráče (`lineMenElsewhere`) – zatím jen tato ves.
-  // Ves se podle postoje rozdělí dřív, než dojde na boj (útěk, útočiště, vzdání – Ú6.9).
-  // hosté z ochrany pánem se brání se vsí podle jejího postoje (vassalage.md – Ochrana vojskem);
-  // muži uprchlíků v hradišti také (war.md – Varování – Místo v hradišti; plán 2026-11-09, Úloha 9)
-  const { guests, refugees } = village
-    ? guardGuestsOf(s, village, ctx)
-    : { guests: [], refugees: 0 };
-  if (guests.length > 0) {
-    s.guards = guests.map(({ guard }) => guard);
-  }
-  // kdo dnes s tažením odešel (posel – Úloha 5), v boji nestojí (stav vsi je ze včerejška)
-  const home = village
-    ? withoutTaken(village, alarmTaken(s, s.target.villageId, s.day, ctx.world.clock))
-    : null;
-  const defenders = home
-    ? defenderRoster(home, s.day, { guests: guests.map(({ guest }) => guest) })
-    : [];
-  const refugeLoad = home ? refugeLoadOf(home, guests, defenders, refugees) : undefined;
-  const plan = home
-    ? planDefense({
-        state: home,
-        day: s.day,
-        stance: stanceOf(home),
-        defenders,
-        attackers: fighters.map((a) => ({ pos: a.pos, mounted: a.mounted })),
-        field,
-        // ves o vojsku ví (vesničan, posel – Úloha 2 plánu 2026-11-09), nebo ji varoval posel
-        // starého tažení (Ú6.7 – `armySeen` jen ze starých bodů) – postoj dřív
-        warned: isWarned(s, s.target.villageId, s.tick) || home.armySeen?.campaignId === s.id,
-        ...(refugeLoad ? { refugeLoad } : {}),
-      })
-    : null;
-  return openBattle({
-    attackers: fighters,
-    ...(plan ? { shelter: plan.shelter } : {}),
-    defenders: plan ? plan.fighters : [],
-    groups: battleGroups(s),
-    commander: indexOf(s, s.commander),
-    deputy: s.deputy ? indexOf(s, s.deputy) : null,
-    liveCommand: s.liveCommand,
-  });
-}
-
-/**
- * Hosté z ochrany i ze svolání v cílové vsi (`guests` druhu `protection` / `service`), kteří jsou
- * opravdu tam: osoba ve stavu domovské vsi (ke dni `s.day − 1` – jinak takt čeká) je pryč u této vsi s týmž druhem a od 16 let.
- * Uprchlíci v hradišti (druh `refuge` – war.md, Varování – Místo v hradišti): muži od 16 let
- * (`refugeeFighter`) jsou hosté v boji, ostatní přítomní jen v počtu `refugees` (zabírají útočiště).
- * Pořadí podle domovské vsi a osoby; čísla v boji −1, −2, …
- */
-function guardGuestsOf(
-  s: CampaignState,
-  village: VillageState,
-  ctx: TickContext,
-): { guests: { guest: GuardGuest; guard: CampaignGuard }[]; refugees: number } {
-  const entries = (village.guests ?? [])
-    .filter((g) => g.kind === 'protection' || g.kind === 'service' || g.kind === 'refuge')
-    .map((g) => ({ ref: g.ref, kind: g.kind as 'protection' | 'service' | 'refuge' }))
-    .sort((a, b) =>
-      a.ref.villageId === b.ref.villageId
-        ? a.ref.personId - b.ref.personId
-        : a.ref.villageId < b.ref.villageId
-          ? -1
-          : 1,
-    );
-  const refs = entries.map((e) => e.ref);
-  const missing = [...new Set(refs.map((r) => r.villageId))].filter(
-    (id) => ctx.world.villageAt(id, s.day) === null,
-  );
-  if (missing.length > 0) throw new MissingData([], missing);
-  const out: { guest: GuardGuest; guard: CampaignGuard }[] = [];
-  let refugees = 0;
-  for (const { ref, kind } of entries) {
-    const home = ctx.world.villageAt(ref.villageId, s.day)!;
-    const p = home.people.find((x) => x.id === ref.personId);
-    if (!p || p.away?.kind !== kind || p.away.hostVillageId !== s.target.villageId) continue;
-    if (!isAway(p, s.day)) continue;
-    const refugee = kind === 'refuge';
-    if (refugee && !refugeeFighter(p, s.day)) {
-      refugees++;
-      continue;
-    }
-    if (ageYears(p.bornDay, s.day) < WAR.army.minAge) continue;
-    const id = -(out.length + 1);
-    out.push({
-      guest: { id, person: structuredClone(p), ...(refugee ? { refugee: true as const } : {}) },
-      guard: {
-        id,
-        ...(kind === 'protection' ? {} : { kind }),
-        ref: { ...ref },
-        ...(p.name === undefined ? {} : { name: p.name }),
-        ...(p.noble ? { noble: true as const } : {}),
-        ...(refugee && !p.line && !p.noble ? { villager: true as const } : {}),
-      },
-    });
-  }
-  return { guests: out, refugees };
-}
-
-/**
- * Bojuje uprchlík v hradišti (plán 2026-11-09 – Otevřené 9)? Muž od 16 let (`WAR.army.minAge`) – muž
- * rodu v každém věku, vesničan do stáří (`AGE.elder` – jako obránce doma); ženy, děti a starší
- * nebojují.
- */
-function refugeeFighter(p: Person, day: number): boolean {
-  const age = ageYears(p.bornDay, day);
-  return p.sex === 'male' && age >= WAR.army.minAge && (isLineMan(p) || age < AGE.elder);
-}
-
-/**
- * Uprchlíci v hradišti, kteří nebojují (`StanceInput.refugeLoad`): ženy, děti a starší (`refugees`)
- * a ranění muži (host bez místa v soupisu obránců), se stády pobytů (`RefugeStay.herd`). Bez
- * uprchlíků undefined – rozdělení vsi jako dřív.
- */
-function refugeLoadOf(
-  village: VillageState,
-  guests: readonly { guest: GuardGuest }[],
-  defenders: readonly Defender[],
-  refugees: number,
-): RefugeLoad | undefined {
-  const men = guests.filter(({ guest }) => guest.refugee).length;
-  const herd: Record<HerdSpecies, number> = { sheep: 0, goat: 0, pig: 0, cow: 0 };
-  for (const stay of village.refugeStays ?? []) {
-    for (const sp of Object.keys(herd) as HerdSpecies[]) herd[sp] += Math.max(0, stay.herd[sp]);
-  }
-  if (men === 0 && refugees === 0 && !Object.values(herd).some((n) => n > 0)) return undefined;
-  const wounded = men - defenders.filter((d) => d.refugee).length;
-  return { people: refugees + wounded, herd };
-}
-
-function indexOf(s: CampaignState, ref: PersonRef): number | null {
-  const i = s.members.findIndex((m) => sameRef(m.ref, ref));
-  return i < 0 ? null : i;
-}
-
-/** Zdraví a ztráty mužů tažení z boje: padlý `fallen`, raněný `wounded` (zpomalí návrat). */
-function syncMembers(s: CampaignState, b: BattleState): void {
-  for (const f of b.fighters) {
-    const m = f.side === 'attack' ? s.members[f.ref] : undefined;
-    if (!m || m.status !== 'active') continue;
-    m.health = f.health;
-    if (f.state !== 'down') continue;
-    if (f.killed) m.status = 'fallen';
-    else {
-      m.wounded = true;
-      m.woundedDay ??= s.day;
-    }
-  }
-}
-
-/**
- * Konec boje pro tažení: skupiny se sejdou tam, kde stojí jejich muži (velitel, jinak první
- * na nohou), a jdou odtud. Ustoupí-li velitel, jeho muži spořádaně s ním (war.md – Boj).
- */
-function leaveBattle(s: CampaignState): void {
-  const b = s.battle;
-  if (!b) return;
-  if (b.outcome === 'ongoing') b.outcome = 'withdrawn';
-  syncMembers(s, b);
-  const lead = b.fighters.find((f) => f.id === b.commander && f.state !== 'down');
-  for (const g of s.groups) {
-    const men = b.fighters.filter(
-      (f) => f.side === 'attack' && f.group === g.id && f.state !== 'down',
-    );
-    const at = men.find((f) => f.id === lead?.id) ?? men[0];
-    if (at) g.pos = { ...at.pos };
-  }
 }
 
 /**
@@ -1337,11 +914,6 @@ function chronicle(
   });
 }
 
-/** Událost do schránky vsi na následující den (rozhodnutí 13); `ref` = takt a pořadí v něm. */
-function post(s: CampaignState, out: TickOut, villageId: string, body: VillageEventBody): void {
-  villageEvent(s, out, villageId, s.day + 1, body);
-}
-
 /**
  * Návrat do vsi `villageId`: její muži zpět (ne zajatí; ne dezertéři, kteří šli domů hned –
  * `homeDay`, `sendHome`), ranění, padlí vesničané, kořist; nese-li vojsko mor, i příznak `plague`.
@@ -1364,342 +936,6 @@ function returnOf(s: CampaignState, villageId: string): CampaignReturn {
     // vojsko s morem ho přinese domů v den návratu (`post` – následující den)
     ...(carriesPlague(s.plagueUntil, s.day + 1) ? { plague: true as const } : {}),
   };
-}
-
-/**
- * Výsledek nájezdu (war.md – Ztráty, Kořist; Ú6.10) – jednou, když boj skončí: padlí a ranění
- * obránci; drží-li útočníci bojiště, i odvedení (vzdaní – rozkaz `surrendered`, výchozí odvést;
- * muže rodu a šlechtice zajme až Ú6.11) a kořist do nosnosti. Napadená ves dostane `raid-result`
- * a průlomy opevnění, ves shromaždiště zápis do kroniky; kořist a odvedení jdou s vojskem.
- */
-function reportRaid(s: CampaignState, ctx: TickContext, out: TickOut): void {
-  const b = s.battle;
-  if (!b || b.outcome === 'ongoing' || s.raidDay !== undefined) return;
-  if (s.target.patrol) {
-    // boj s hlídkou (Úloha 12): ztráty výpravě a útok, kterým vzniká válka – bez vsi a kořisti
-    s.raidDay = s.day;
-    const { command, attack } = patrolFightEnd(s, b);
-    (out.journeyCommands ??= []).push(command);
-    (out.attacks ??= []).push(attack);
-    return;
-  }
-  const map = ctx.world.landscapeOf(s.target.cell);
-  if (map === null) throw new MissingData([{ ...s.target.cell }], []);
-  let village: VillageState | null = null;
-  if (map.villageIds.includes(s.target.villageId)) {
-    village = ctx.world.villageAt(s.target.villageId, s.day);
-    if (village === null) throw new MissingData([], [s.target.villageId]);
-  }
-  s.raidDay = s.day;
-  if (village === null) return;
-  // co tažení z vsi dnes odvedlo (posel, skupina uprchlíků – Úloha 8), stav vsi ještě nezná
-  const home = withoutTaken(village, alarmTaken(s, s.target.villageId, s.day, ctx.world.clock));
-  const full = raidResultOf(s, b, home, ctx);
-  // hosté z ochrany: ztráty jdou do domovských vsí, napadená ves dostane jen své lidi
-  const guards = new Map((s.guards ?? []).map((g) => [g.id, g]));
-  const own = (ids: readonly number[]): number[] => ids.filter((id) => !guards.has(id));
-  const result: RaidResult = { ...full, fallen: own(full.fallen), wounded: own(full.wounded) };
-  const hostCaptured = own(full.captured ?? []);
-  if (hostCaptured.length > 0) result.captured = hostCaptured;
-  else {
-    delete result.captured;
-    delete result.captorVillageId;
-  }
-  // mosty zapálené v boji (bridges.md – Kdo smí most zničit) ztratí napadená ves
-  if (b.bridgesBurned?.length) result.bridgesBurned = [...b.bridgesBurned];
-  // mor (disasters.md – Mor; plán nákaz – Úloha 11): nakažené vojsko ho přinese do vyplenené vsi
-  // (i zavřené), ves s morem nakazí vojsko – kořist, odvedení a zajatci jdou s ním
-  if (carriesPlague(s.plagueUntil, s.day)) result.plague = true;
-  if (villageHasPlague(village)) s.plagueUntil = plagueCarriedUntil(s.plagueUntil, s.day);
-  post(s, out, s.target.villageId, { kind: 'raid-result', result });
-  const guardCaptured = reportGuards(s, out, full, guards);
-  for (const [fortificationId, report] of breachesOf(b, village)) {
-    post(s, out, s.target.villageId, { kind: 'fortification-breach', fortificationId, ...report });
-  }
-  // kronika útočníka počítá i hosty z ochrany – padli a byli zajati v tomto nájezdu
-  const counts = {
-    fallen: full.fallen.length,
-    wounded: full.wounded.length,
-    led: full.led.length,
-    loot: full.loot,
-  };
-  post(s, out, s.assembly.villageId, {
-    kind: 'chronicle',
-    event: raidChronicle(s.day + 1, full, counts),
-  });
-  const totals = lootTotals(result.loot);
-  const prisoners = [
-    ...capturedPrisoners(s, home, hostCaptured),
-    ...guardCaptured.map((g) => guardPrisoner(s, g)),
-  ];
-  const people = [...(s.loot.people ?? []), ...ledPeople(home, result.led)];
-  const allPrisoners = [...(s.loot.prisoners ?? []), ...prisoners];
-  s.loot = {
-    foodKg: s.loot.foodKg + totals.foodKg,
-    herd: s.loot.herd + totals.herd,
-    // kořist z dostižených uprchlíků (Úloha 8) se sloučí
-    detail: s.loot.detail ? sumLoot(s.loot.detail, result.loot) : structuredClone(result.loot),
-    // odvedení a zajatí poslové a uprchlíci (Úloha 5, 8) zůstávají v kořisti
-    ...(people.length > 0 ? { people } : {}),
-    ...(allPrisoners.length > 0 ? { prisoners: allPrisoners } : {}),
-  };
-  for (const personId of [...result.led, ...hostCaptured]) {
-    s.captives.push({ villageId: s.target.villageId, personId });
-  }
-  for (const g of guardCaptured) s.captives.push({ ...g.ref });
-}
-
-/**
- * Ztráty hostů z ochrany (vassalage.md – Ochrana vojskem): domovská ves dostane `guard-losses`
- * (padlý muž rodu = smrt s nástupnictvím, ranění, zajatí), chráněná ves `guests-leave` za padlé
- * a zajaté. Vrací zajaté hosty (pořadí podle čísla v boji).
- */
-function reportGuards(
-  s: CampaignState,
-  out: TickOut,
-  full: RaidResult,
-  guards: ReadonlyMap<number, CampaignGuard>,
-): CampaignGuard[] {
-  if (guards.size === 0) return [];
-  const pick = (ids: readonly number[] | undefined): CampaignGuard[] =>
-    (ids ?? [])
-      .filter((id) => guards.has(id))
-      .sort((a, b) => b - a)
-      .map((id) => guards.get(id)!);
-  const fallen = pick(full.fallen);
-  const wounded = pick(full.wounded);
-  const captured = pick(full.captured);
-  const homes = [...new Set([...fallen, ...wounded, ...captured].map((g) => g.ref.villageId))];
-  const idsAt = (list: readonly CampaignGuard[], villageId: string): number[] =>
-    list.filter((g) => g.ref.villageId === villageId).map((g) => g.ref.personId);
-  for (const villageId of homes.sort()) {
-    post(s, out, villageId, {
-      kind: 'guard-losses',
-      campaignId: s.id,
-      villageId,
-      fallen: idsAt(fallen, villageId),
-      wounded: idsAt(wounded, villageId),
-      captured: idsAt(captured, villageId),
-      captorVillageId: s.assembly.villageId,
-    });
-  }
-  for (const away of ['protection', 'service', 'refuge'] as const) {
-    const gone = [...fallen, ...captured]
-      .filter((g) => (g.kind ?? 'protection') === away)
-      .map((g) => ({ ...g.ref }));
-    if (gone.length > 0) {
-      post(s, out, s.target.villageId, { kind: 'guests-leave', away, guests: gone });
-    }
-  }
-  return captured;
-}
-
-/** Zajatec z hostů ochrany pro ves shromaždiště (klíč s domovskou vsí – `guardPrisonerKey`). */
-function guardPrisoner(s: CampaignState, g: CampaignGuard): Prisoner {
-  return {
-    id: guardPrisonerKey(s.id, g.ref),
-    ref: { ...g.ref },
-    ...(g.name === undefined ? {} : { name: g.name }),
-    ...(g.noble ? { noble: true as const } : {}),
-    sinceDay: s.day + 1,
-  };
-}
-
-/** Hlavička výsledku nájezdu (kronika): tažení, vůdce, jeho ves, napadená ves a opověď. */
-function raidHeader(
-  s: CampaignState,
-): Pick<RaidResult, 'campaignId' | 'leader' | 'from' | 'target' | 'declared'> {
-  return {
-    campaignId: s.id,
-    leader: s.leaderName,
-    ...(s.assembly.name === undefined ? {} : { from: s.assembly.name }),
-    ...(s.target.name === undefined ? {} : { target: s.target.name }),
-    declared: s.ambush !== true,
-  };
-}
-
-/** Padlí, ranění, odvedení a kořist z boje a stavu napadené vsi v den konce boje (bez toho, co tažení dnes odvedlo). */
-function raidResultOf(
-  s: CampaignState,
-  b: BattleState,
-  village: VillageState,
-  ctx: TickContext,
-): RaidResult {
-  const fallen: number[] = [];
-  const wounded: number[] = [];
-  for (const f of b.fighters) {
-    if (f.side !== 'defend' || f.state !== 'down') continue;
-    (f.killed ? fallen : wounded).push(f.ref);
-  }
-  const won = b.outcome === 'attackers';
-  const led: number[] = [];
-  const captured: number[] = [];
-  const shelter = b.shelter;
-  if (won) {
-    const people = new Map(village.people.map((p) => [p.id, p]));
-    const order = s.surrendered ?? 'lead';
-    // vzdaný nebo raněný muž rodu / šlechtic: útočník ho zajme (NPC vždy), pobije, nebo nechá
-    const takeMan = (id: number): void => {
-      const choice = s.liveCommand ? order : 'lead';
-      const w = wounded.indexOf(id);
-      if (choice === 'lead') captured.push(id);
-      else if (choice === 'kill') fallen.push(id);
-      else return;
-      if (w >= 0) wounded.splice(w, 1);
-    };
-    // host z ochrany je muž rodu pána – zajme se jako muž rodu; muž uprchlíků, který není muž rodu
-    // ani šlechtic, padne při „pobít“, jinak zůstane v hradišti (odvést ho zatím nelze – Později)
-    const guard = new Set((s.guards ?? []).map((g) => g.id));
-    const villagers = new Set((s.guards ?? []).filter((g) => g.villager).map((g) => g.id));
-    for (const id of yieldedOf(b, village, s.day)) {
-      if (villagers.has(id)) {
-        if (order === 'kill') fallen.push(id);
-        continue;
-      }
-      if (guard.has(id)) {
-        takeMan(id);
-        continue;
-      }
-      const p = people.get(id);
-      if (!p) continue;
-      if (p.line || p.noble) takeMan(id);
-      else if (order === 'lead') led.push(id);
-      else if (order === 'kill') fallen.push(id);
-    }
-    // raněný muž rodu na bojišti, kterého útočník obklíčil, se vzdá s pravděpodobností 80 %
-    for (const f of b.fighters) {
-      if (f.side !== 'defend' || f.state !== 'down' || f.killed) continue;
-      const p = people.get(f.ref);
-      const lineMan =
-        (guard.has(f.ref) && !villagers.has(f.ref)) || (p !== undefined && (p.line || p.noble));
-      if (!lineMan || captured.includes(f.ref) || fallen.includes(f.ref)) continue;
-      const rng = createRandom(deriveSeed(s.seed, `surrender:${f.ref}`));
-      if (surrenders({ mounted: false }, { hopeless: true, freeRoute: false }, rng)) {
-        takeMan(f.ref);
-      }
-    }
-  }
-  // vojvoda, kterého hráč vzdal (`yieldLord`): zajat vždy – volba ke vzdaným se ho netýká
-  const lord = b.lordYielded;
-  if (lord !== undefined && !captured.includes(lord) && !fallen.includes(lord)) {
-    captured.push(lord);
-    const w = wounded.indexOf(lord);
-    if (w >= 0) wounded.splice(w, 1);
-  }
-  const base = {
-    ...raidHeader(s),
-    fallen: fallen.sort((x, y) => x - y),
-    wounded: wounded.sort((x, y) => x - y),
-    led: led.sort((x, y) => x - y),
-    ...(captured.length > 0
-      ? {
-          captured: captured.sort((x, y) => x - y),
-          captorVillageId: s.assembly.villageId,
-        }
-      : {}),
-  };
-  if (!won) return { ...base, loot: noLoot(), pitsFound: [] };
-  // útočiště je dobyté, až útočník stál uvnitř obvodu (fortifications.md – Bod zlomu a probíjení);
-  // NPC velitel silné opevnění nenapadl – vzal jen, co je venku (`plunder`)
-  const refugeTaken = b.plundered !== true && (b.taken ?? []).length > 0;
-  const fit = s.members.filter((m) => m.status === 'active' && !m.wounded).length;
-  const { loot, pitsFound } = raidLoot({
-    village,
-    day: s.day,
-    shelter,
-    refugeTaken,
-    // nosnost bez kořisti, kterou už nesou (dostižení uprchlíci – Úloha 8)
-    capacityKg: Math.max(0, lootCapacity(fit, s.supplies.foodKg) - s.loot.foodKg),
-    seed: s.seed,
-    daysInVillage: (b.ticks * hoursPerTick(ctx.world.clock)) / 24,
-  });
-  return { ...base, loot, pitsFound };
-}
-
-/**
- * Vzdaní (id): skupiny domů před bojem (`ShelterReport.surrendered`), obránci za hradbou, kteří se
- * při bodu zlomu vzdali (`Fighter.surrendered`), a lidé v dobytém útočišti, kteří neutekli
- * (`refugeRout` – děti, matky malých dětí, staří, ranění; zdraví dospělí utečou).
- */
-function yieldedOf(b: BattleState, village: VillageState, day: number): number[] {
-  const shelter = b.shelter;
-  const out = [...(shelter?.surrendered ?? [])];
-  const fighters = new Set<number>();
-  for (const f of b.fighters) {
-    if (f.side !== 'defend') continue;
-    fighters.add(f.ref);
-    if (f.surrendered && !out.includes(f.ref)) out.push(f.ref);
-  }
-  const taken = new Set(b.taken ?? []);
-  if (b.plundered === true || taken.size === 0 || !shelter) return out;
-  const at = shelter.refugeAt;
-  const inside = shelter.refuge.filter(
-    (id, i) =>
-      !fighters.has(id) && !out.includes(id) && (at === undefined || taken.has(at[i] ?? -1)),
-  );
-  return [...out, ...refugeRout(village.people, day, inside).surrendered];
-}
-
-/** Průlomy opevnění pro schránku vsi: prolomené díly, z nich vypálené a díly s vypálenou branou. */
-interface BreachReport {
-  segments: number[];
-  burned?: number[];
-  gatesBurned?: number[];
-}
-
-/** Prolomené úseky po opevněních vsi (id opevnění → průlomy); pořadí jako `battleForts`. */
-function breachesOf(b: BattleState, village: VillageState): Map<number, BreachReport> {
-  const forts = village.fortifications ?? [];
-  const byFort = new Map<number, BreachReport>();
-  const add = (list: number[], segment: number): void => {
-    if (!list.includes(segment)) list.push(segment);
-  };
-  for (const br of b.breaches) {
-    const fort = forts[br.fort];
-    if (!br.progress.breached || !fort) continue;
-    const report = byFort.get(fort.id) ?? { segments: [] };
-    add(report.segments, br.segment);
-    if (br.method === 'burn') {
-      add((report.burned ??= []), br.segment);
-      if (br.spot === 'gate') add((report.gatesBurned ??= []), br.segment);
-    }
-    byFort.set(fort.id, report);
-  }
-  const bySegment = (x: number, y: number): number => x - y;
-  for (const r of byFort.values()) {
-    r.segments.sort(bySegment);
-    r.burned?.sort(bySegment);
-    r.gatesBurned?.sort(bySegment);
-  }
-  return byFort;
-}
-
-/** Zajatci z nájezdu (muži rodu a šlechtici napadené vsi) pro ves shromaždiště. */
-function capturedPrisoners(
-  s: CampaignState,
-  village: VillageState,
-  ids: readonly number[],
-): Prisoner[] {
-  const wanted = new Set(ids);
-  return village.people
-    .filter((p) => wanted.has(p.id))
-    .sort((a, b) => a.id - b.id)
-    .map((p) => ({
-      id: prisonerKey(s.id, p.id),
-      ref: { villageId: s.target.villageId, personId: p.id },
-      ...(p.name === undefined ? {} : { name: p.name }),
-      ...(p.noble ? { noble: true as const } : {}),
-      sinceDay: s.day + 1,
-    }));
-}
-
-/** Snímek odvedených lidí ze stavu napadené vsi (v pořadí id). */
-function ledPeople(village: VillageState, ids: readonly number[]): Person[] {
-  const wanted = new Set(ids);
-  return village.people
-    .filter((p) => wanted.has(p.id))
-    .sort((a, b) => a.id - b.id)
-    .map((p) => structuredClone(p));
 }
 
 function allArrived(s: CampaignState): boolean {
