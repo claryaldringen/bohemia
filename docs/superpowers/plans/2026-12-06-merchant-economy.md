@@ -776,11 +776,27 @@ s obydleným dvorcem a bez vosku má v panelu dvorce vosk 0 červeně. `typechec
 - Consumes: celý plán.
 - Produces: čísla do markets.md – Změřeno.
 
-- [ ] **Step 1: Kopie** – `/opt/homebrew/opt/postgresql@17/bin/createdb -U postgres bohemia_measure_merchants` a `pg_dump -U postgres bohemia_play | psql -U postgres bohemia_measure_merchants` (plné cesty; `createdb -T` nejde, na `bohemia_play` běží dev server). `npm run db:migrate` s `DATABASE_URL` kopie.
-- [ ] **Step 2: Skript** – den po dni 365 herních dnů od dne světa kopie: `stepCaravans` a dopočet všech vsí (táž cesta jako worker – `advanceWorldStep`, hodiny posunuté o den). Výstup: (a) mince, které karavany utratily ve vsích, a mince, které odvezly ze světa (prodej zbroje, nákladu, zbytek měšce při výjezdu); (b) průměrný díl zastávky a zbytek měšce při výjezdu; (c) cena masa, vosku a medu v mincích na trhu vsi s nejvíc příjezdy karavan – první, poslední a nejvyšší za rok; (d) vosk spálený a chybějící ve vsích. Nic nepíše mimo kopii. Bez vsi na trase s karavanami změřit totéž na světě z `caravans-years.test.ts` (vsi T a S) a uvést to.
-- [ ] **Step 3: Run** – `NODE_OPTIONS=--conditions=react-server nice -n 19 npx tsx apps/web/scripts/measure-merchant-economy.ts --db bohemia_measure_merchants --days 365 | tail -40`; pak `dropdb -U postgres bohemia_measure_merchants`.
-- [ ] **Step 4: Docs** – markets.md, hides-honey.md; čísla do Změřeno; „Oznámit Martinovi“ (body 2, 4, 7, 9, 10, 14 rozhodnutí a změřený přítok mincí). `npm run check:docs`, `npm run format:check`.
-- [ ] **Step 5: Commit** – `docs(markets): kupecká ekonomika ve hře, měření přítoku mincí`
+- [x] **Step 1: Kopie** – `/opt/homebrew/opt/postgresql@17/bin/createdb -U postgres bohemia_measure_merchants` a `pg_dump -U postgres bohemia_play | psql -U postgres bohemia_measure_merchants` (plné cesty; `createdb -T` nejde, na `bohemia_play` běží dev server). `npm run db:migrate` s `DATABASE_URL` kopie.
+- [x] **Step 2: Skript** – den po dni 365 herních dnů od dne světa kopie: `stepCaravans` a dopočet všech vsí (táž cesta jako worker – `advanceWorldStep`, hodiny posunuté o den). Výstup: (a) mince, které karavany utratily ve vsích, a mince, které odvezly ze světa (prodej zbroje, nákladu, zbytek měšce při výjezdu); (b) průměrný díl zastávky a zbytek měšce při výjezdu; (c) cena masa, vosku a medu v mincích na trhu vsi s nejvíc příjezdy karavan – první, poslední a nejvyšší za rok; (d) vosk spálený a chybějící ve vsích. Nic nepíše mimo kopii. Bez vsi na trase s karavanami změřit totéž na světě z `caravans-years.test.ts` (vsi T a S) a uvést to.
+- [x] **Step 3: Run** – `NODE_OPTIONS=--conditions=react-server nice -n 19 npx tsx apps/web/scripts/measure-merchant-economy.ts --db bohemia_measure_merchants --days 365 | tail -40`; pak `dropdb -U postgres bohemia_measure_merchants`.
+- [x] **Step 4: Docs** – markets.md, hides-honey.md; čísla do Změřeno; „Oznámit Martinovi“ (body 2, 4, 7, 9, 10, 14 rozhodnutí a změřený přítok mincí). `npm run check:docs`, `npm run format:check`.
+- [x] **Step 5: Commit** – `docs(markets): kupecká ekonomika ve hře, měření přítoku mincí`
+
+**Hotovo** (7. 12. 2026): skript `apps/web/scripts/measure-merchant-economy.ts` (`--db bohemia_measure*`, svět jen
+z `WORLD_START` a `WORLD_END` v `.env.local`; krok světa karavan s obalem portů – co krok načetl, uložil a zapsal do
+schránek – a `advanceWorldStep` do dne světa; dnešní svíčky z `wares/candles.ts`). Kopie `bohemia_measure_merchants`
+(`createdb` + `pg_dump bohemia_play`, `db:migrate` s DATABASE_URL kopie), 365 dní od dne světa 1681, ≈ 4,7 min se
+zátěží 4–5, pak `dropdb`; do `bohemia` ani `bohemia_play` se nic nezapsalo. Vsi na trase s karavanami v kopii jsou
+(Cestice, Průsmyk, Soutok) – svět z `caravans-years.test.ts` netřeba. Čísla: vjelo 100 karavan (336 000 mincí),
+vyjelo 96 se zbytkem 305 705 a 16 800 v nevyúčtovaných dílech; 15 příjezdů kupců, díl vždy 3 360 (jediná zastávka
+na trase), kupci utratili čistě 68 mincí (799 kg medu, 16 kg vosku, 235 kg obilí, 96 kg sena), vsi od nich nekoupily
+nic; Průsmyk vosk 0,406 → 0,480 a med 0,067 → 0,086 mince, maso výchozí 0,033; svíčky 10 kg spáleno, 0 chybí;
+otočení na mýtě 0 (mýto v kopii není), 10 karavan s 0 v ruce po jednom dni. Docs: markets.md – nová sekce
+„Rozhodnutí plánu kupecké ekonomiky (návrh Clauda, 6. 12. 2026 – ve hře)“ (body 1–15 s návrhy Clauda z „Hotovo“,
+otevřené otázky 1–3 a nález 2b jako otázka 4, Změřeno, Oznámit Martinovi), poznámka v „Měšec kupců bez dna“, bod 4
+plánu mostů (mýto z měšce); hides-honey.md – Spotřeba vosku ve hře a Změřeno; gold.md bod 8 – odkaz (zmiňoval měšec
+bez dna); wine.md kupce bez dna nezmiňuje – beze změny. `typecheck` (web), `lint` skriptu, `format:check` vlastních
+souborů a `check:docs` prošly.
 
 ---
 

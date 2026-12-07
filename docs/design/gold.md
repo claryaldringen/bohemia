@@ -142,7 +142,7 @@ Plán 6 přinesl zlato: zboží `gold`, tři dílny (rýžovník, šperkař, min
 6. **Šperkař na výpravě:** výprava veze kapacitu `min(šperky, mince + zlato v nákladu)`, použije ji a nepoužitou přiveze zpět.
 7. **Mincovna od roku 950** (Martin; od 4. 12. 2026 prostřední rok novinky – ves ji pozná podle své mapy,
    [novinky](discoveries.md)): razí všechno zlato vsi, **200 g na člověkoden** vyučeného, gram za minci.
-8. **Kupci:** `wants` = zlato 1 000 g, med, vosk, kožešiny, otroci; měšec 60 mincí se nemění. **Od 27. 11. 2026 má kupec měšec bez dna** (Martin: „Kupcům neomezuj měšec.“ – [markets.md](markets.md), Měšec kupců bez dna): za průjezd vykoupí až 1 000 g zlata.
+8. **Kupci:** `wants` = zlato 1 000 g, med, vosk, kožešiny, otroci; měšec 60 mincí se nemění. **Od 27. 11. 2026 má kupec měšec bez dna** (Martin: „Kupcům neomezuj měšec.“ – [markets.md](markets.md), Měšec kupců bez dna): za průjezd vykoupí až 1 000 g zlata. **Od 7. 12. 2026 má kupec karavany omezený měšec** ([markets.md](markets.md) – Kupecká karavana, Martin 6. 12. 2026; Rozhodnutí plánu kupecké ekonomiky, body 4 a 5 – návrh Clauda): zlato kupuje z dílu zastávky, na zlato připadá ≈ 87 % dílu.
 9. **Pošta a odchod:** zlato jde z výsledku pro zaniklou ves hostiteli jako mince; odchod celé vsi bere zlato i kapacitu šperkaře („berou si úplně vše“, Martin 25. 11. 2026), syn a část lidí je nechají.
 10. **Správce** platí obilí v nouzi zlatem až nakonec, na roční výpravu přidá zlato, chybí-li mince; dílny zlata nestaví (`workshopValue` dá 0).
 11. **Rozhraní a scéna** jako 0 A.D.: tři tlačítka dílen (zkratky 3–5), zlato a šperky ve dvorci, zlato v panelu Trh; dílny zlata používají dnešní modely.

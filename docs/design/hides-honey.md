@@ -152,3 +152,18 @@ takže i větší spotřeba vosku“.
   kostela prodá většinu. Vosk je vzácnější a dražší; kupci ho vykupují i proto, že za hranicí světa (na západ od Čech)
   bylo kostelů víc (Martin).
 - Vlastní potřeba vosku jde do poptávky ceny dne (markets.md – Kupecká karavana, bod 6).
+
+**Ve hře** (7. 12. 2026, větev `feat/boats`; plán
+[2026-12-06-merchant-economy.md](../superpowers/plans/2026-12-06-merchant-economy.md) – úlohy 5a a 5b,
+[markets.md](markets.md) – Rozhodnutí plánu kupecké ekonomiky, bod 14). Tvar ve hře – návrh Clauda: kostel s živým
+knězem pálí rovnoměrně po dnech roku, dvorec v říjnu až březnu dvojnásobnou vahou proti dubnu až září (rok tak spálí
+přesně roční potřebu i v přestupném roce); dvorec pálí, jen když v něm někdo žije (prázdný dvorec ani vymřelá ves ne).
+Chybí-li vosk na zítřejší svíčky, je vosk v panelu zboží dvorce červeně, i když je ho 0 (při nedostatku pálí napřed
+kostel; popisek ukazuje kg/rok kostelů a dvorce a „chybí“ jedním řádkem). Ves vosk dál **nikdy nekupuje** – nabízí jen
+zásobu nad roční potřebu svíček a vlastní potřeba zdraží vosk v ceně dne. Hráč to pocítí: každá ves s obydleným
+dvorcem a bez vosku má u vosku červenou 0.
+
+**Změřeno 7. 12. 2026** ([markets.md](markets.md) – Rozhodnutí plánu kupecké ekonomiky, Změřeno; kopie dev světa,
+365 dní): kostel s knězem nemá žádná z 10 vsí, každý dvorec spálil 1,00 kg, celkem 10 kg, vosk nechyběl nikde. Průsmyk
+u stezky prodal kupcům 16 kg vosku a na konci roku měl 1,18 kg; cena vosku tam vzrostla z 0,41 na 0,48 mince/kg
+(výchozí 0,33).

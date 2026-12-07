@@ -270,6 +270,13 @@ Plán 5 přivedl na trh otroky: příznak odvedeného pohana, otroky jako zbož�
 Martin 27. 11. 2026: „Kupcům neomezuj měšec.“ Rozhodnutí níž jsou **návrh Clauda** (mění Rozhodnutí plánu 4, bod 5,
 a čísla měšce v plánech 5 a 6):
 
+> **Od 7. 12. 2026 (ve hře) má kupec karavany omezený měšec** – [Kupecká karavana](#kupecká-karavana--co-veze-a-kupuje-martin-6-12-2026)
+> (Martin 6. 12. 2026) a [Rozhodnutí plánu kupecké ekonomiky](#rozhodnutí-plánu-kupecké-ekonomiky-návrh-clauda-6-12-2026--ve-hře).
+> Co z bodů níž platí dál (návrh Clauda): bod 3 (cena v den kupců roste o `MARKET.priceStep`, dokud ji nezastaví
+> poptávka), bod 4 (mince kupců hladinou nehýbou) a bod 6 (za dvojnásobnou cenu polovinu – jen z dílu zastávky místo
+> seznamu). Body 1 a 2 platí už jen pro kupce z jízdního řádu (dny před převodem na karavany) a kupce, který stál na
+> trhu z doby před změnou – kupec karavany drží díl mincí, utratí nejvýš ten a co mu zbude, vrátí karavaně.
+
 1. **Kupec mince nedrží.** Za nákup platí z měšce bez dna, mince za prodanou zbroj u něj hned zaniknou – jako dřív při
    odjezdu (kupci jsou cizí). Mince tak vznikají jen platbou kupce a zanikají jen platbou kupci; stav vsi ani trhu kupci
    žádné mince nepřipíše (bez dna se do stavu zapsat nedá).
@@ -328,6 +335,135 @@ Z toho (návrh Clauda, k doladění po bodech):
    zboží“. Do poptávky ceny dne jde i to, co ves sama potřebuje (maso a sýr do příští zabíjačky, med na příděl, víno na
    rok a na přijímání…), do nabídky celá její zásoba; zboží, kterého má ves málo vůči vlastní potřebě, zdraží a kupci ho
    koupí méně (za levnější jídlo – Karavana jí).
+
+### Rozhodnutí plánu kupecké ekonomiky (návrh Clauda, 6. 12. 2026 – ve hře)
+
+Stav: **ve hře** (větev `feat/boats`, 7. 12. 2026); plán
+[2026-12-06-merchant-economy.md](../superpowers/plans/2026-12-06-merchant-economy.md), kód
+v [village-trade.md](../code/village-trade.md) (Trh – ceny, Cizí kupci ve vsi, Karavany kupců – svět). Co řekl Martin,
+je výš s datem (body 1–6) a ve [svíčkách](hides-honey.md) (Spotřeba vosku); níž jsou doplňky, které implementace
+potřebovala – **všechny návrh Clauda**, kromě míst, kde je citovaný Martin.
+
+1. **Vlastní potřeba v ceně dne** (bod 6): u hostitele jde do nabídky ceny (S) celá zásoba a do poptávky (D) vlastní
+   potřeba = zásoba − nabídka + seznam vsi. Rozdíl D − S zůstává seznam − nabídka, jen se dělí větším D + S: ves
+   s velkou zásobou vůči potřebě hýbe cenou méně, ves, které zboží chybí, ho zdraží. S je nejméně nabídka (proti šumu)
+   a počítá se jen u zboží, se kterým ten den někdo obchoduje – zboží, které ves jen má, cenou nehne. Lidé (i otroci),
+   mince a zlato zůstávají na nabídce a seznamu (zásoba lidí není zboží). Co ves prodá, se nemění – dál jen nabídka vsi.
+2. **Maso, sýr a luštěniny** jsou celé vlastní potřebou vsi (uzené ves rozkládá do zkažení 1. 9., sýr a luštěniny
+   počítá pojistka obilí) – kupcům je ves nenabízí, kupec je koupí jen od výprav, které je na trh přivezou. Platí bez
+   odpovědi na otázku 1 (níž); kdyby Martin řekl „prodá“, stačí vrátit maso, sýr a luštěniny do
+   `CARAVANS.hostTripFoods`. Jablka dál jako dřív – ves k nabídce přidá obilí za jablka.
+3. **Náhrada levnějším jídlem** (Karavana jí): plán jídla na cestu bere ceny trhu – potravina v pořadí šlechty se
+   plánuje jako dřív, ale energie se jí započte jen × min(1, výchozí cena ÷ cena dne), zbytek přechází na další
+   potravinu, nakonec obilí. Kolik kupec za cenu dne opravdu koupí, krátí poptávka stejným poměrem – nic se nezkrátí
+   dvakrát. Příklad: ves s obilím nazbyt a 200 kg uzeného – dřív kupec chtěl 197 kg masa, teď 118 kg obilí a uzené
+   zůstane; výprava s 30 kg masa za dvojnásobnou cenu – kupec koupí 15 kg masa a zbytek obilí.
+4. **Měšec karavany** = cena plného nákladu za výchozí ceny v poměru seznamu (bod 3; Martin 6. 12. 2026: „Ano takhle
+   to zní dobře“): ⌊Σ seznam × výchozí cena × nosnost ÷ Σ seznam × váha⌋. Nosnost = 4 čtyřkoláky (8 zvířat, 4 × 800 kg)
+   a 8 lidí × 25 kg = **3 400 kg**; měšec seznamu (zlato 1 000 g, med 100 kg, víno 300 l, vosk 24 kg, kožešiny 60,
+   otroci 10) = **3 360 mincí**, ≈ 87 % hodnoty na zlato.
+5. **Díl zastávky** (bod 4; Martin 6. 12. 2026: „Ano, rozděl měšec na zastávky“): zastávka = ves s tržním dnem (mapa
+   se dvěma vsemi jsou dvě zastávky); díl = ⌊mince v ruce ÷ zastávky před karavanou včetně této⌋ (vsi na zbytku plánu
+   bez vsí s morem, o kterém kupci vědí) – poslední zastávka dostane celý zbytek. Ve vsi kupec platí napřed jídlo na
+   cestu a seno (nejvýš 30 dní), zbytek dílu dělí mezi zboží seznamu váhou seznam × výchozí cena: zboží chce nejvýš
+   (díl × váha − už zaplacené za ně) ÷ cena dne – za dvojnásobnou cenu polovinu. Víno a med na cestu platí z dílu vína
+   a medu (chce jich aspoň tolik, kolik na cestu potřebuje). Kupec z jízdního řádu (dny před převodem na karavany)
+   a kupec, který stál na trhu z doby před změnou, platí dál z měšce bez dna.
+6. **Mince kupců hladinou nehýbou** (Měšec kupců bez dna, bod 4 platí dál): mince kupce zdraží zboží, které shání
+   (přes poptávku dílu), hladinu trhu hýbou, až je ves utratí. Mince za prodanou zbroj a náklad jdou do měšce (bod 3:
+   „za prodané zboží jí přibývá“); co karavana při výjezdu má, odjede ze světa.
+7. **Mýto platí karavana z měšce.** Nemá-li na mýto dost mincí v ruce, otočí se (jako by mýto bylo dražší než
+   objížďka); nemůže-li se otočit, zaplatí, co má – hlídkám v pořadí cesty, hlídka bez mince zápis nedostane. Mince
+   mýta dál dostane ves hlídky (mění Rozhodnutí plánu mostů, bod 4 – mince z mýta už nevznikají z ničeho).
+8. **Dovoz beze změny:** zbroj a víno (180 l) vzniknou s kupcem v každé vsi a neprodané s odjezdem zaniknou (Martin 3. 12. 2026: „Obojí“ – kupci víno vezou i shánějí; bod 5: „zbroj do světa veze dál“); do nosnosti se nepočítají.
+   Prodané zboží připadne napřed na náklad karavany, dovoz až po něm – za náklad karavana zaplatila, dovoz s odjezdem
+   zanikne. Co kupec koupí v zápočtu (zbraní nebo vínem), zaplatí zbožím za cenu dne v mincích.
+9. **Kupec kupuje podle seznamu, prodává cokoli, co veze** (bod 5): kupuje jen zboží seznamu `MERCHANTS.wants`
+   (preference = váhy dílu), jídlo a seno; šperky bere jako zlato (výhodu dává šperkař – [zlato](gold.md), Pravidla 4,
+   Martin). Náklad koupený cestou nabídne ve vsi, kde je cena dne v mincích ostře vyšší než jeho průměrná nákupní
+   cena, jinak ho veze dál; náklad bez nákupní ceny nabídne vždy, zlato (pevná cena), lidi, dobytek, koně a vozy drží.
+   Platí bez odpovědi na otázku 3.
+10. **Nosnost a pořadí nakládky:** díl nosnosti zastávky = volná nosnost ÷ zastávky před karavanou (jako mince);
+    volná nosnost odečte náklad v ruce i díly nosnosti a náklad u vsí, které ještě nevyúčtovaly – součet nikdy
+    nepřesáhne nosnost. Když nosnost nestačí, kupec nakládá napřed zboží s nejvyšší cenou dne na kg (zlato a otroci
+    nic neváží) a z volné nosnosti ubere jen to, co je na trhu ke koupi. Jídlo a seno se do nosnosti nepočítají; co
+    kupec koupí, připadne napřed na jídlo na cestu. Prodej nákladu nosnost zastávky nezvětší – uvolněné kg dostanou
+    další zastávky. Náklad k prodeji se mezi vsi jedné mapy dělí rovným dílem, kusové zboží po celých kusech (zbytek
+    první vsi); otroci i zlato zůstávají karavaně. Panel karavany ukazuje náklad v ruce (ikony zboží), měšec ne.
+11. **Otroci karavany** (bod 2, Martin 6. 12. 2026): každý přidá 25 kg nosnosti a jí jako dospělý ve vsi – jedlíci =
+    8 lidí + otroci; jablka do 5 % energie všech jedlíků, víno a med na příděl jen pro 8 lidí karavany, seno beze změny
+    (otroci nejsou tažná zvířata). Kupec je kupuje z dílu zastávky jako ostatní zboží – „průběžně“ vychází z dělení
+    měšce na zastávky; nosnost i jedlíka otrok přidá až vyúčtováním. Otroky dál neprodává. Příklad: 10 otroků –
+    nosnost 3 400 → 3 650 kg, obilí na 30 dní 99 → 247 kg (≈ +1,6 mince), víno a med beze změny.
+12. **Vyúčtování:** kupec karavany při odjezdu zapíše do vsi mince, které mu zbyly, koupené zboží, zaplacené po zboží
+    (mincemi nebo zbožím), co naložil do nákladu (bez jídla na cestu) a vrácený náklad; ves zápis drží 365 dní
+    (technická mez paměti, ne pravidlo). Karavana si zápis přečte na začátku kroku a pokryje jím všechny nevyúčtované
+    díly téže vsi předané do dne odjezdu; den posledního použitého zápisu brání, aby týž zápis pokryl díl, který ves
+    zpracuje pozdě. Vyúčtování po výjezdu se zahodí; zanikne-li ves s kupcem na trhu, díl propadne. Díl pro kupce,
+    který s týmž klíčem na trhu stojí, se přičte. S prázdným měšcem přijedou kupci s dílem 0 – prodají zbroj a víno
+    a utržené se vrátí vyúčtováním. Nákupní cena nákladu = průměr dosavadní ceny a zaplaceného za naložené; vrácený
+    náklad cenu nemění.
+13. **Převody:** karavana bez měšce dostane při prvním kroku 3 360 mincí a náklad zúžený na zboží seznamu (jednou);
+    stav vsi převod nepotřebuje, migrace databáze žádná.
+14. **Svíčky** ([hides-honey.md](hides-honey.md) – Spotřeba vosku, Martin 6. 12. 2026): kostel s živým knězem
+    2 kg/rok, bazilika 4 kg, obydlený dvorec 1 kg – kostel rovnoměrně po dnech roku, dvorec v říjnu až březnu
+    dvojnásobnou vahou proti dubnu až září; napřed kostely, pak dvorec. Chybí-li vosk na zítřejší svíčky, je zásoba
+    vosku v panelu zboží červeně (i nula); jiný trest ne. Ves nabízí vosk nad roční potřebu svíček a vosk nikdy
+    nekupuje.
+15. **Kostra, krajina a tok karavan se nemění** – trasy karavan, tempo, hodnota map ani zlaté otisky kostry a krajiny.
+
+**Otevřené otázky** (Martin zatím neodpověděl; hra běží podle sloupce „Bez odpovědi“):
+
+| #   | Otázka (příklad ze hry)                                                                                                                                                                    | Doporučení Clauda                                                                                        | Bez odpovědi                    |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| 1   | Ves má 200 kg uzeného (sní ho do 1. 9.) a obilí nazbyt. Přijedou kupci a chtějí na cestu maso. Prodá jim ho? Dřív jim ves s obilím nazbyt prodala celou zásobu masa, sýra i luštěnin.      | Neprodá – maso, sýr a luštěniny si ves nechá (počítá s nimi i pojistka obilí); kupci je koupí od výprav. | Neprodá (bod 2).                |
+| 2   | 6. 12. Martin vyjmenoval, co kupci vykupují: zlato, šperky, vosk, med, víno, otroky – kožešiny ne, 22. 11. ano. Mají kupci kožešiny dál kupovat?                                           | Ano – kožešina je lehká a drahá jako med.                                                                | Kupují dál (seznam beze změny). |
+| 3   | Kupec cestou kupuje levně a prodává draze. Má kupovat i zboží, které ven ze světa nepoveze (např. železo), jen aby ho o pár vsí dál prodal dráž? Musel by si pamatovat ceny vsí, kudy jel. | Zatím ne – kupuje jen svůj seznam, jídlo a seno; prodává cokoli z nákladu, kde je dráž, než koupil.      | Kupuje jen seznam (bod 9).      |
+| 4   | Po poslední zastávce dá karavana vsi celý zbytek měšce a do vyúčtování (den či dva po odjezdu kupců) má v ruce 0 mincí – na mýtě za poslední vsí se otočí. Vadí to?                        | Díl by nechal stranou mýta, která kupci na zbytku cesty znají (nové pravidlo – jen na pokyn).            | Otočí se (bod 7).               |
+
+**Změřeno 7. 12. 2026** (skript `apps/web/scripts/measure-merchant-economy.ts` na kopii dev světa `bohemia_play`,
+svět 1, den světa 1681 → 2046 – 365 dní den po dni krok světa karavan a dopočet všech 10 vsí jako worker; kopie pak
+smazaná; zátěž stroje 4–5). Svět je skoro prázdný: na stezce leží jen 3 vsi rodu Krok (Cestice, Průsmyk u hraniční
+brány a Soutok), hlídky ani mýto nejsou.
+
+- **Mince:** vjelo 100 karavan × 3 360 = **336 000 mincí**, vyjelo 96 se zbytkem měšce **305 705 mincí** a 16 800
+  mincemi v nevyúčtovaných dílech (5 karavan vyjelo branou u Průsmyku dřív, než ves vyúčtovala – kupec s mincemi
+  odjel ze světa). Kupci karavan přijeli jen 15× (Průsmyk 9, Cestice 6, Soutok 0) a ve vsích **utratili čistě
+  68 mincí za rok** – koupili 799 kg medu a 16 kg vosku do nákladu, 235 kg obilí a 96 kg sena na cestu; zbroj, víno
+  ani náklad od nich vsi nekoupily (0 mincí). Mince vsí 549 → 617; mince v ruce karavan 1 034 816 → 1 048 243
+  (vjezdy 336 000, utraceno 68, výjezdy 322 505, mýto 0 – bilance sedí).
+- **Díl zastávky:** každý díl byl celý měšec **3 360 mincí** – v prázdném světě má karavana na trase nejvýš jednu ves
+  s tržním dnem, je to tedy vždy poslední zastávka; vyúčtováním se vrátilo 50 332 z 50 400 mincí (99,9 %). Zbytek
+  měšce při výjezdu: průměr 3 184, medián 3 360, s 0 mincemi 5 karavan z 96 (výš).
+- **Ceny v Průsmyku** (nejvíc příjezdů; v mincích, výchozí maso 0,033, vosk 0,333, med 0,067): maso 0,033 celý rok
+  (s masem nikdo neobchoduje), vosk 0,406 → **0,480** (nejvýš na konci roku, 1,44 × výchozí), med 0,067 → **0,086**
+  (1,29 ×); hladina trhu 1. V Cesticích (kupci tam koupili jen obilí) ceny stály – vosk 0,588, med 0,136.
+- **Svíčky:** kostel s knězem nemá žádná ves; 10 dvorců spálilo po 1,00 kg, celkem **10 kg**, **chybělo 0 kg**
+  ([svíčky](hides-honey.md) – Změřeno).
+- **Prázdná ruka:** na mýtě se neotočila žádná karavana (v kopii nikdo mýto nevybírá); s 0 mincemi v ruce bylo
+  10 karavan, každá jeden den (mezi poslední zastávkou a vyúčtováním či výjezdem), na novou mapu tak nevjela žádná.
+  Ve světě testu `caravans-years.test.ts` (ves T s mýtem 3) se po zavedení měšce mýta ani příjezdy nezměnily.
+- **Co z toho plyne** (návrh Clauda): v řídkém světě je díl celý měšec a kupec chce ≈ 7 × seznam (za výchozí cenu
+  ≈ 700 kg medu a ≈ 170 kg vosku) – ves u stezky mu prodá, co má, a cena medu a vosku za rok vzroste o 30–45 %.
+  Přítok mincí do světa tak určuje, co vsi u stezky mají na prodej (68 mincí ročně ze tří vsí), ne měšec. Měšec
+  3 360 stojí za nové měření, až bude na trasách víc vsí (víc zastávek = menší díl).
+
+**Oznámit Martinovi** (návrhy Clauda, které hráč pocítí):
+
+- Kupecká karavana veze 3 360 mincí, ≈ 87 % na zlato (bod 4); v dnešním dev světě z nich kupci ve vsích utratili čistě
+  68 mincí za rok, zbytek odvezli ze světa (Změřeno).
+- V řídkém světě dá karavana jediné vsi na trase celý měšec – kupci tam za rok zdraží vosk o ≈ 45 % a med o ≈ 30 %.
+- Ceny s vlastní potřebou se hýbou pomaleji u zboží, kterého má ves hodně, a rychleji u zboží, které jí chybí
+  (bod 1).
+- Maso, sýr a luštěniny ves kupcům neprodá – nechá si je; kupci je koupí jen od výprav (bod 2, otázka 1 otevřená).
+- Mýto platí karavana z měšce; bez mincí v ruce se otočí (bod 7).
+- **Po poslední zastávce má karavana v ruce 0 mincí** a na mýtě za ní se otočí, dokud nepřijde vyúčtování (den či dva
+  po odjezdu kupců) – otázka 4 je otevřená, doporučení: díl nechá stranou mýta, která kupci na zbytku cesty znají.
+- Kupec kupuje jen svůj seznam a náklad nabídne jen tam, kde je dráž, než ho koupil (bod 9, otázka 3 otevřená);
+  při plné nosnosti nakládá napřed nejdražší zboží na kg (bod 10).
+- **Každá ves s obydleným dvorcem bez vosku má u vosku červenou 0** (svíčky – bod 14); dvorec pálí víc v zimě
+  (říjen–březen dvojnásob).
+- **Ves vosk nikdy nekupuje** – dvorec či kostel bez vosku zůstane bez svíček, dokud ves vosk sama nenasbírá.
 
 ## Mýto a cesty karavan (Martin 2. 12. 2026)
 
@@ -523,7 +659,8 @@ výš s datem; níž jsou jen doplňky, které plán potřeboval.
 4. **Volba trasy a mýto:** nejlevnější cesta; na mapě s mýtem karavana zaplatí, když mýto plus zbytek
    cesty nepřekročí nejlepší objížďku, jinak se otočí; obojí si kupci pamatují (Martin 4. 12.:
    „Ano“). Karavana zaplatí mýto i uprostřed spojení – když už k mapě dojela, je cesta zpět dražší.
-   Mince z mýta vznikají (měšec bez dna) – vysoké mýto zvedne cenovou hladinu trhu vsi.
+   Mince z mýta vznikají (měšec bez dna) – vysoké mýto zvedne cenovou hladinu trhu vsi. Od 7. 12. 2026 platí
+   karavana mýto z měšce a bez mincí v ruce se otočí (Rozhodnutí plánu kupecké ekonomiky, bod 7).
 5. **U zatopeného brodu** (řeka i potok) počká do opadnutí vody, nebo objede, co je levnější; při
    shodě počká. Povodeň pozná až u brodu.
 6. **Jídlo:** na každém trhu u cesty chce obilí a seno na dny do další vsi s trhem – ves u stezky
