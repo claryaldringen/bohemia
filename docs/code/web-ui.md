@@ -1435,9 +1435,12 @@ v `caravan.tsx` (ikona `alarm-return` jako Domů u skupiny výpravy, popis v `To
 vstup `parseTurnTripHomeInput` – `{ villageId, expeditionId }`) → `turnTripHomeForPlayer`
 (`lib/village.ts`, `guardedAction` s akcí `turnTripHome`, právo `trade`) → use-case `turnTripHome`
 (village-trade.md – Výprava na trh, Domů). Testy `lib/__tests__/caravan-panel.test.ts`,
-`caravan-view.test.ts`, e2e `e2e/caravan-panel.spec.ts` (odpověď `/api/travellers` podstrčí
-`page.route`; klik na Domů e2e zatím nemá – nohu vlastní výpravy kreslí scéna vsi, ne registr,
-a háček pro výběr její karavany chybí).
+`caravan-view.test.ts`, e2e `e2e/caravan-panel.spec.ts` (kupci – odpověď `/api/travellers`
+podstrčí `page.route`; Domů – výprava na trh z panelu Trh, posun času hráče na den odchodu, klik na
+nosiče karavany vsi z háčku `travellerSpots` – klíč `own:<id>`, nosiče kreslí rozvrh, klíč karavany
+dává `caravanFigureKey`; modely lidí se načtou, bez nich ves postavy nekreslí –, Domů, posun na den
+návratu a kronika `market-returned`; `homeMilli` výpravy test prodlouží, ať je karavana na mapě
+celý den).
 
 ## Cizí mapa ve scéně (`ForeignWarScene.tsx`, `hooks/use-army.ts`, `lib/war-scene-view.ts`)
 

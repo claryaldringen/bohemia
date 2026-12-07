@@ -1,10 +1,11 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
-import { nextMerchantVisit, type MerchantStop, type Position } from '@bohemia/game';
+import { test, expect } from '@playwright/test';
+import { nextMerchantVisit, type MerchantStop } from '@bohemia/game';
 import { useUniqueClientIp } from './helpers';
 import {
   changeVillageState,
   found,
   newPlayer,
+  openManor,
   pollVillage,
   query,
   readyScene,
@@ -25,28 +26,6 @@ test.beforeEach(async ({ context, page }) => {
 });
 
 test.describe.configure({ timeout: 180_000 });
-
-/** Klik na dvorec ve scéně – panel dvorce s vylepšeními vsi. */
-async function openManor(page: Page, manor: Position): Promise<Locator> {
-  await page.keyboard.press('r');
-  const panel = page.getByTestId('selection-panel');
-  await expect
-    .poll(
-      async () => {
-        const point = await page.evaluate(
-          (p) => window.__bohemiaE2E!.projectToScreen!(p.x, p.z),
-          manor,
-        );
-        if (!point) return null;
-        await page.mouse.move(point.x - 3, point.y);
-        await page.mouse.click(point.x, point.y);
-        return panel.getByTestId('manor-upgrades').count();
-      },
-      { timeout: 60_000 },
-    )
-    .toBe(1);
-  return panel;
-}
 
 /** Zastávka stezky, na kterou kupci ode dne `today` nejdřív dojedou právě v den `day`. */
 function stopWithVisit(today: number, day: number): MerchantStop {

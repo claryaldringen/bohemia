@@ -469,6 +469,28 @@ export async function newPlayer(
   return { email, seat: await seat(email) };
 }
 
+/** Klik na dvorec ve scéně – panel dvorce s vylepšeními vsi. */
+export async function openManor(page: Page, manor: { x: number; z: number }): Promise<Locator> {
+  await page.keyboard.press('r');
+  const panel = page.getByTestId('selection-panel');
+  await expect
+    .poll(
+      async () => {
+        const point = await page.evaluate(
+          (p) => window.__bohemiaE2E!.projectToScreen!(p.x, p.z),
+          manor,
+        );
+        if (!point) return null;
+        await page.mouse.move(point.x - 3, point.y);
+        await page.mouse.click(point.x, point.y);
+        return panel.getByTestId('manor-upgrades').count();
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(1);
+  return panel;
+}
+
 /** Pojmenuje vojvodu v panelu jména před založením vsi (lord.md – Kde se jméno zadává). */
 export async function nameLord(page: Page, name: string): Promise<void> {
   const panel = page.getByTestId('line-name-panel');
