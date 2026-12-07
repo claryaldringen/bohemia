@@ -15,6 +15,9 @@ describe('CARAVANS', () => {
       // ekonomiky 2026-12-06 – Rozhodnutí plánu 4)
       carts: 4,
       loadKg: 3_400,
+      // otrok karavany nese 25 kg jako nosič (markets.md – Kupecká karavana, bod 2 – Martin
+      // 6. 12. 2026; plán kupecké ekonomiky – Úloha 4)
+      slaveCarryKg: 25,
       hayKgPerAnimalDay: 6,
       // jídlo na cestu do druhé další vsi, nejvýš 30 dní (markets.md – Karavana jí, Martin 6. 12. 2026)
       foodStops: 2,

@@ -85,6 +85,14 @@ export const CARAVANS = {
    */
   loadKg: CARAVAN_CARTS * CARTS.loadKg['four-wheel'] + CARAVAN_PEOPLE * TRADE.porterKg,
   /**
+   * Kolik kg přidá nosnosti každý otrok karavany (markets.md – Kupecká karavana, bod 2; Martin
+   * 6. 12. 2026: „Pokud má karavana otroky, unese víc věcí - 25 kg na každého otroka. Jenže také
+   * každého otroka musí živit“): jako nosič (`TRADE.porterKg`). Otroci karavany i jedí – jedlíci jsou
+   * lidé karavany a otroci (`caravanEaters`, `caravanFoodNeedKg`; plán kupecké ekonomiky 2026-12-06 –
+   * Rozhodnutí plánu 11).
+   */
+  slaveCarryKg: TRADE.porterKg,
+  /**
    * Seno zvířete karavany na den, kdy karavana ve vsi stojí (markets.md – Rozhodnutí plánu mostů,
    * bod 6, Seno je zboží trhu – Martin 5. 12. 2026; dávka návrh Clauda): jako kůň doma
    * (`HORSES.hayKg.horse` – horses.md, Krmení, 6 kg); na cestě se zvířata pasou.

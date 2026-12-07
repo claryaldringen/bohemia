@@ -574,6 +574,9 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     // výpisu proti témuž HEAD bez úlohy (7. 12. 2026) beze změny – kupci v T a S naloží jen pár
     // kožešin (nákupní cena ≈ 0,12 mince za kus) a mince vsí se nezmění (cestou je nikdo nekoupí);
     // vsi prodávají hlavně obilí na cestu, které do nákladu nejde.
+    // Otroci karavany nesou a jedí (Úloha 4): vsi testu otroky nenabízejí (nabídka otroků je jen
+    // od hráče – `slavesForSale`), karavany tu tedy otroky nemají – výpis se úlohou nemění (po svíčkách
+    // – Úloha 5a: příjezdy T 29, S 37; mince na konci T 516, S 98, svět 614; 7. 12. 2026).
     console.log(
       'caravans-years',
       JSON.stringify({

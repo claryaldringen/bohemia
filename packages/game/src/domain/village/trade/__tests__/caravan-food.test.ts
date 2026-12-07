@@ -42,6 +42,14 @@ describe('potřeba na cestu (caravanFoodNeedKg)', () => {
     expect(caravanFoodNeedKg(818)).toBeCloseTo(30 * PER_DAY, 12);
     expect(caravanFoodNeedKg(0)).toBe(0);
   });
+
+  // Otroci karavany jedí (Úloha 4; markets.md – Kupecká karavana, bod 2 – Martin 6. 12. 2026: „Jenže
+  // také každého otroka musí živit“): jedlíci = lidé karavany + otroci, jako dospělí ve vsi
+  it('otroci jedí – potřeba roste s jedlíky', () => {
+    expect(caravanFoodNeedKg(30, 18)).toBeCloseTo((caravanFoodNeedKg(30) * 18) / 8, 9);
+    expect(caravanFoodNeedKg(30, CARAVANS.people)).toBe(caravanFoodNeedKg(30));
+    expect(caravanFoodNeedKg(818, 12)).toBeCloseTo(30 * 12 * (PER_DAY / 8), 9);
+  });
 });
 
 describe('pořadí jídla jako šlechta (caravanFoodPlan)', () => {
@@ -56,6 +64,27 @@ describe('pořadí jídla jako šlechta (caravanFoodPlan)', () => {
     const rest = 30 * PER_DAY - wineEnergy(wine) - honeyEnergy(honey) - fruitEnergy(apples);
     expect(plan.meat).toBeCloseTo(rest / meatEnergy(1), 9);
     expect(Object.keys(plan).sort()).toEqual(['apples', 'honey', 'meat', 'wine']);
+  });
+
+  it('s otroky – víno a med jen na příděl lidí karavany, zbytek energie všech jedlíků dál v pořadí', () => {
+    const plan = caravanFoodPlan(
+      30,
+      { wine: 10_000, honey: 1_000, grain: Infinity },
+      0,
+      undefined,
+      18,
+    );
+    const wine = CARAVANS.people * WINE.ration.noble * 30;
+    const honey = ((CARAVANS.people * HONEY.kgPerPersonYear) / 365) * 30;
+    expect(plan.wine).toBeCloseTo(wine, 9);
+    expect(plan.honey).toBeCloseTo(honey, 9);
+    // 18 jedlíků (8 lidí + 10 otroků) jako dospělí ve vsi
+    const rest = (30 * PER_DAY * 18) / 8 - wineEnergy(wine) - honeyEnergy(honey);
+    expect(plan.grain).toBeCloseTo(rest, 9);
+    // bez jedlíků jako lidé karavany
+    expect(caravanFoodPlan(30, PLENTY, 365, undefined, CARAVANS.people)).toEqual(
+      caravanFoodPlan(30, PLENTY, 365),
+    );
   });
 
   it('strop 30 dní – cesta na 818 dní chce totéž co na 30', () => {
@@ -231,6 +260,15 @@ describe('ves prodá kupcům karavany jídlo na cestu', () => {
     const stores = s.storesKg;
     marketDay(s, DAY);
     expect(stores - s.storesKg).toBeCloseTo(caravanFoodNeedKg(30), 6);
+  });
+
+  it('kupec karavany s otroky (`trade.eaters`) chce obilí na všechny jedlíky; zápis bez jedlíků – lidé karavany', () => {
+    const s = host(1_000);
+    caravanMerchantsArrive(s, DAY, KEY, 818, false, { coins: 0, eaters: 12 });
+    expect(merchant(s).wants.grain).toBeCloseTo((caravanFoodNeedKg(30) * 12) / 8, 9);
+    const old = host(1_000);
+    caravanMerchantsArrive(old, DAY, KEY, 818, false, { coins: 0 });
+    expect(merchant(old).wants.grain).toBeCloseTo(caravanFoodNeedKg(30), 9);
   });
 
   it('bez obilí nad pojistku ves maso, sýr ani jablka neprodá – jinak je celá zásoba jídlo', () => {

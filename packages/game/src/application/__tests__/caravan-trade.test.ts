@@ -214,8 +214,16 @@ describe('settleHanded – vyúčtování dílů', () => {
 
 describe('nosnost a dělení nákladu (Úloha 3b)', () => {
   it('nosnost karavany = CARAVANS.loadKg', () => {
-    expect(caravanLoadKg()).toBe(CARAVANS.loadKg);
-    expect(caravanLoadKg()).toBe(3_400);
+    expect(caravanLoadKg(caravan())).toBe(CARAVANS.loadKg);
+    expect(caravanLoadKg(caravan())).toBe(3_400);
+  });
+
+  // Otroci karavany (Úloha 4; markets.md – Kupecká karavana, bod 2 – Martin 6. 12. 2026: „Pokud má
+  // karavana otroky, unese víc věcí - 25 kg na každého otroka“)
+  it('10 otroků přidá 250 kg nosnosti', () => {
+    expect(CARAVANS.slaveCarryKg).toBe(25);
+    expect(caravanLoadKg(caravan({ cargo: { slaves: 10 } }))).toBe(3_650);
+    expect(caravanLoadKg(caravan({ cargo: { honey: 100 } }))).toBe(3_400);
   });
 
   it('volná nosnost – bez nákladu, předaného nákladu a dílů nosnosti, které vsi drží', () => {
@@ -227,8 +235,8 @@ describe('nosnost a dělení nákladu (Úloha 3b)', () => {
         { villageId: 'b', day: 600, coins: 10 },
       ],
     });
-    // zlato a otroci nic neváží
-    expect(freeLoadKg(c)).toBe(3_400 - 400 - 100 - 300);
+    // zlato a otroci nic neváží; 2 otroci nesou 50 kg (Úloha 4)
+    expect(freeLoadKg(c)).toBe(3_400 + 2 * 25 - 400 - 100 - 300);
     const full = caravan({ cargo: { wine: 4_000 } });
     expect(freeLoadKg(full)).toBe(0);
   });

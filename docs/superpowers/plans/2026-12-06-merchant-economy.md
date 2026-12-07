@@ -625,7 +625,7 @@ vynechá i `costs`. `typecheck`, `lint`, `test`, `test:slow`, `test:db` (adapté
 - Consumes: 2b, 3b (`c.cargo.slaves` z vyúčtování).
 - Produces: `caravanLoadKg(c)` = `CARAVANS.loadKg + (c.cargo?.slaves ?? 0) × CARAVANS.slaveCarryKg`; `trade.eaters` = `CARAVANS.people + slaves` (chybí = `CARAVANS.people`); `caravanFoodNeedKg(foodDays: number, eaters = CARAVANS.people): number`; `caravanFoodPlan(foodDays, stock, appleDays, prices?, eaters?)` – víno a med jen na `CARAVANS.people`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 it('10 otroků přidá 250 kg nosnosti', () => {
@@ -640,8 +640,30 @@ it('karavana se 4 otroky pošle eaters 12', ...);
 it('otroci se nepředávají vsi k prodeji', ...);
 ```
 
-- [ ] **Step 2–4:** Run → FAIL, implement, `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game`.
-- [ ] **Step 5–6:** Docs, commit `feat(game): otroci karavany nesou náklad a jedí`
+- [x] **Step 2–4:** Run → FAIL, implement, `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game`.
+- [x] **Step 5–6:** Docs, commit `feat(game): otroci karavany nesou náklad a jedí`
+
+**Hotovo** (7. 12. 2026): `CARAVANS.slaveCarryKg` = `TRADE.porterKg` (25 kg); `application/caravan-trade.ts` –
+`caravanLoadKg(c)` = `CARAVANS.loadKg` + otroci v nákladu (`cargo.slaves`) × 25 kg, nový `caravanEaters(c)` =
+`CARAVANS.people` + otroci; `freeLoadKg` počítá s nosností otroků; `stop` (`step-caravans.ts`) dá do zápisu
+`trade.eaters`, má-li karavana otroky; `CaravanHandout.eaters`; `caravanFoodNeedKg(dny, jedlíci = CARAVANS.people)`
+a `caravanFoodPlan(…, prices?, eaters?)` – potřeba energie pro všechny jedlíky, víno a med na příděl jen pro
+8 lidí karavany; `addMerchant` předá `trade.eaters`. **Odchylky:** `MarketVisitor.eaters` se neukládá – jídlo
+na cestu se plánuje jen při příjezdu (`addMerchant`), kupec jedlíky dál nepotřebuje (jako `costs` v 3a);
+`trade.eaters` jen u karavany s otroky (chybí = lidé karavany – zápisy bez otroků beze změny);
+`rules-merchants.test.ts` (nové pole). **Návrhy Clauda** (do markets.md v úloze 6): (a) otrok jí jako
+dospělý ve vsi (`FOOD_NEED_KG_PER_YEAR.adult`) – kupec ho platí jako dospělého (`TRADE_GOOD_VALUES.slaves`);
+(b) jablka do 5 % energie všech jedlíků (otroci jedí i jablka), víno a med jen lidé karavany; (c) seno
+beze změny – otroci nejsou tažná zvířata; (d) otrok přidá nosnost i jedlíka až vyúčtováním (zápis
+`loaded.slaves`), ne ještě v den nákupu ve vsi – „průběžně“ dává dělení měšce na zastávky. Příklad:
+karavana s 10 otroky – nosnost 3 400 → 3 650 kg (díl nosnosti 10 zastávek 340 → 365 kg), jídlo na 30 dní
+118,4 → 266,3 kg energie obilí: obilí 98,9 → 246,8 kg (+148 kg ≈ 1,6 mince za výchozí cenu), víno 120 l
+a med 0,33 kg beze změny (jen 8 lidí). **Otisky:** zlatá ves (`village-golden`, `-long`) beze změny;
+`caravan-food` (nové testy jedlíků), `caravan-trade` (nosnost s otroky, volná nosnost se 2 otroky +50 kg),
+`step-caravans` (díl nosnosti se 2 otroky, nový test jedlíků 12 a zápis bez otroků bez `eaters`),
+`rules-merchants`; `caravans-years` beze změny (jen komentář) – vsi testu otroky nenabízejí (nabídka otroků
+jen od hráče), karavany tu otroky nemají: příjezdy T 29 / S 37, mince na konci (po svíčkách – 5a) T 516 / S 98 / svět 614. `typecheck`, `lint`, `test`, `test:slow`, `format:check`, `check:docs`
+prošly; adaptér se nemění (`trade` jde schránkou vsi jako jsonb) – `test:db` netřeba.
 
 ### Task 5a: Svíčky – spotřeba vosku
 

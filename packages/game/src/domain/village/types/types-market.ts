@@ -337,6 +337,13 @@ export interface CaravanHandout {
   cargo?: TradeGoods;
   costs?: TradeGoods;
   capacityKg?: number;
+  /**
+   * Jedlíci karavany – lidé karavany a otroci (plán kupecké ekonomiky 2026-12-06 – Rozhodnutí plánu
+   * 11; markets.md – Kupecká karavana, bod 2): kupec shání jídlo na cestu pro všechny
+   * (`caravanFoodPlan`), víno a med na příděl jen pro lidi karavany. Chybí = `CARAVANS.people`
+   * (karavana bez otroků, zápis z doby před otroky).
+   */
+  eaters?: number;
 }
 
 /**

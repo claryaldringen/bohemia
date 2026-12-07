@@ -255,13 +255,14 @@ function caravanFoodDays(foodDays: number): number {
 }
 
 /**
- * Energie (kg obilí), kterou lidé karavany sní za `foodDays` dní cesty (markets.md – Karavana jí;
- * plán mostů – Rozhodnutí plánu 8): `CARAVANS.people` jako dospělí ve vsi
- * (`FOOD_NEED_KG_PER_YEAR.adult`), nejvýš na `CARAVANS.foodDaysMax` dní (Martin 6. 12. 2026: „Ok.
- * Dejme strop.“). Žádné dny – nula.
+ * Energie (kg obilí), kterou `eaters` jedlíků karavany sní za `foodDays` dní cesty (markets.md –
+ * Karavana jí; plán mostů – Rozhodnutí plánu 8): jako dospělí ve vsi (`FOOD_NEED_KG_PER_YEAR.adult`),
+ * nejvýš na `CARAVANS.foodDaysMax` dní (Martin 6. 12. 2026: „Ok. Dejme strop.“). Jedlíci = lidé
+ * karavany (`CARAVANS.people`) a otroci (markets.md – Kupecká karavana, bod 2; plán kupecké
+ * ekonomiky 2026-12-06 – Rozhodnutí plánu 11); chybí = lidé karavany. Žádné dny – nula.
  */
-export function caravanFoodNeedKg(foodDays: number): number {
-  return ((CARAVANS.people * FOOD_NEED_KG_PER_YEAR.adult) / 365) * caravanFoodDays(foodDays);
+export function caravanFoodNeedKg(foodDays: number, eaters: number = CARAVANS.people): number {
+  return ((eaters * FOOD_NEED_KG_PER_YEAR.adult) / 365) * caravanFoodDays(foodDays);
 }
 
 /**
@@ -276,16 +277,20 @@ export function caravanFoodNeedKg(foodDays: number): number {
  * se započte jen × min(1, P0 ÷ P) za ceny trhu `prices` (`priceOf`, `initialPrice`; jablka cenou
  * obilí – kupec je platí jako obilí) – zbytek přejde na další potravinu, nakonec obilí. Kolik kupec za
  * cenu dne opravdu koupí, krátí `merchantDemand` týmž poměrem – nic se nezkrátí dvakrát. Bez cen
- * (`prices` chybí) jako za výchozí ceny. Čistá funkce; jen kladné položky.
+ * (`prices` chybí) jako za výchozí ceny. Otroci karavany (`eaters` – jedlíci, plán kupecké ekonomiky
+ * 2026-12-06 – Rozhodnutí plánu 11): potřeba energie i jablka (podíl energie) jsou pro všechny
+ * jedlíky, víno a med na příděl šlechty jen pro lidi karavany (`CARAVANS.people`). Čistá funkce;
+ * jen kladné položky.
  */
 export function caravanFoodPlan(
   foodDays: number,
   stock: CaravanFoods,
   appleDays: number,
   prices?: MarketPrices,
+  eaters: number = CARAVANS.people,
 ): CaravanFoods {
   const days = caravanFoodDays(foodDays);
-  const perDay = caravanFoodNeedKg(1);
+  const perDay = caravanFoodNeedKg(1, eaters);
   const caps: CaravanFoods = {
     wine: CARAVANS.people * WINE.ration.noble * days,
     honey: ((CARAVANS.people * HONEY.kgPerPersonYear) / 365) * days,
@@ -467,7 +472,7 @@ function caravanAppleDays(day: number): number {
  * v ruce, nákladem a dílem nosnosti (`handOut` – plán kupecké ekonomiky, Rozhodnutí plánu 5, 9
  * a 10; náklad na prodej je v nabídce i v paměti příjezdů a kronice); kupec karavany (`foodDays`)
  * shání navíc jídlo na cestu (`caravanFoodPlan` z jídla na trhu – `caravanFoodStock` – za ceny
- * trhu) a seno na den příjezdu. Trh vznikne, chybí-li; kupec na něm stojí v pořadí příjezdu a má pobyt na den
+ * trhu – pro jedlíky karavany `trade.eaters`, i otroky) a seno na den příjezdu. Trh vznikne, chybí-li; kupec na něm stojí v pořadí příjezdu a má pobyt na den
  * (`extendMerchants`), poznámka jde do paměti příjezdů (posledních `MARKET.report.traders` –
  * technický strop paměti vsi, ne pravidlo hry). Vrací zápis kroniky `merchants-arrived` – jen za
  * první příjezd v herním roce (`VillageMarket.merchantsYear`; návrh Clauda: na křižovatce by kupci
@@ -491,6 +496,7 @@ function addMerchant(
           caravanFoodStock(state, day, state.market?.visitors ?? []),
           caravanAppleDays(day),
           state.market?.prices,
+          trade?.eaters,
         );
   const market = (state.market ??= newMarket());
   const sells: TradeGoods = { ...MERCHANTS.goods };

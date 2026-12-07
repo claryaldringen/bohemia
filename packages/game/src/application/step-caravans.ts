@@ -41,6 +41,7 @@ import {
   villageCrossingMilliDays,
 } from '../domain/world';
 import {
+  caravanEaters,
   freeLoadKg,
   handOutCargo,
   settleHanded,
@@ -614,7 +615,9 @@ class CaravanRun {
    * `stopShare` z mincí v ruce na zastávky před karavanou včetně této (vsi mapy s tržním dnem
    * a `stopsAfter`), díl nosnosti – volná nosnost (`freeLoadKg`) ÷ tytéž zastávky – a náklad
    * k prodeji rozdělený mezi vsi mapy (`splitCargo`) s nákupními cenami (Úloha 3b, Rozhodnutí plánu
-   * 9 a 10); díl si karavana zapíše do `handed`, dokud ho ves nevyúčtuje.
+   * 9 a 10); díl si karavana zapíše do `handed`, dokud ho ves nevyúčtuje. Má-li karavana otroky,
+   * zápis nese jedlíky (`trade.eaters` – lidé karavany a otroci, `caravanEaters`; Úloha 4,
+   * Rozhodnutí plánu 11): kupci shánějí jídlo na cestu i pro otroky; bez otroků chybí.
    * true – udělala tržní den aspoň v jedné vsi (zdrží se den – `CARAVAN_STOP_MILLI_DAYS`).
    */
   private stop(c: MerchantCaravan, cell: GridCell, day: number): boolean {
@@ -641,6 +644,8 @@ class CaravanRun {
     }
     let ahead = traded.length + this.stopsAfter(c);
     const parts = splitCargo(c.cargo ?? {}, traded.length);
+    // otroci zůstávají karavaně (`splitCargo`) – jedlíci jsou pro všechny vsi mapy stejní
+    const eaters = caravanEaters(c);
     traded.forEach((villageId, i) => {
       const capacityKg = freeLoadKg(c) / Math.max(1, ahead);
       const coins = stopShare(c.purse ?? 0, ahead--);
@@ -663,6 +668,7 @@ class CaravanRun {
           ...(load ? { cargo: load.cargo } : {}),
           ...(load && Object.keys(load.costs).length > 0 ? { costs: load.costs } : {}),
           capacityKg,
+          ...(eaters > CARAVANS.people ? { eaters } : {}),
         },
       });
     });

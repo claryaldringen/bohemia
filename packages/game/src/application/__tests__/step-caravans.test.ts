@@ -1034,14 +1034,54 @@ describe('stepCaravans – měšec karavany (plán kupecké ekonomiky – Úloha
       costs: { honey: 0.2, furs: 1 },
     });
     expect(trades[1]).toMatchObject({ cargo: { honey: 200, furs: 2 } });
-    // volná nosnost (3 400 − 400 kg medu − 5 kožešin) ÷ zastávky; předaný náklad nosnost drží dál
-    const free = CARAVANS.loadKg - 405;
+    // volná nosnost (3 400 + 2 otroci po 25 kg − 400 kg medu − 5 kožešin) ÷ zastávky; předaný
+    // náklad nosnost drží dál
+    const free = CARAVANS.loadKg + 2 * CARAVANS.slaveCarryKg - 405;
     expect(trades[0]!.capacityKg).toBeCloseTo(free / stops, 9);
     expect(trades[1]!.capacityKg).toBeCloseTo(free / stops, 9);
     const c = w.caravans.caravans.get(d.key)!;
     // otroci se nepředávají – zůstanou karavaně
     expect(c.cargo).toEqual({ slaves: 2 });
     expect(freeLoadKg(c)).toBeCloseTo(free - (2 * free) / stops, 9);
+  });
+
+  it('karavana se 4 otroky pošle jedlíky 12 a nosnost o 100 kg větší; bez otroků zápis jedlíky nenese (Úloha 4)', async () => {
+    const w = world(seed);
+    w.caravans.rows = quietRows(route);
+    w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
+    await stepCaravans(w.deps, d.day);
+    w.caravans.caravans.get(d.key)!.cargo = { slaves: 4 };
+    const after = route.slice(2, 10);
+    w.caravans.rows = [
+      caravanRow(route[0]!, { village: false }),
+      pairRow(route[1]!),
+      ...after.map((c) => caravanRow(c)),
+    ];
+    await stepCaravans(w.deps, dayAt(d.day, 1, QUIET_MAP) + 2);
+    const posts = eventsOf(w.inbox, d.key, 'merchants-arrive');
+    expect(posts).toHaveLength(2);
+    const stops = 2 + after.length;
+    for (const e of posts) {
+      const trade = e.body.kind === 'merchants-arrive' ? e.body.trade : undefined;
+      // otroci se vsím nepředávají – kupci je jen živí
+      expect(trade).toMatchObject({ eaters: CARAVANS.people + 4 });
+      expect(trade?.eaters).toBe(12);
+      expect(trade).not.toHaveProperty('cargo');
+    }
+    const first = posts[0]!.body.kind === 'merchants-arrive' ? posts[0]!.body.trade : undefined;
+    expect(first?.capacityKg).toBeCloseTo((CARAVANS.loadKg + 100) / stops, 9);
+    expect(w.caravans.caravans.get(d.key)!.cargo).toEqual({ slaves: 4 });
+
+    // bez otroků – zápis bez `eaters` (chybí = lidé karavany)
+    const bare = world(seed);
+    bare.caravans.rows = [pairRow(route[0]!)];
+    bare.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
+    await stepCaravans(bare.deps, d.day);
+    const plain = eventsOf(bare.inbox, d.key, 'merchants-arrive');
+    expect(plain.length).toBeGreaterThan(0);
+    for (const e of plain) {
+      expect(e.body.kind === 'merchants-arrive' ? e.body.trade : null).not.toHaveProperty('eaters');
+    }
   });
 
   it('prázdný měšec – kupci přijedou s dílem 0, nic nedělí nulou', async () => {

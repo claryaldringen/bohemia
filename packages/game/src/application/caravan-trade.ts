@@ -36,12 +36,25 @@ export function withPurse(c: MerchantCaravan): void {
   }
 }
 
+/** Otroci karavany – v nákladu z vyúčtování (`cargo.slaves`); vsím se nepředávají (`splitCargo`). */
+function caravanSlaves(c: MerchantCaravan): number {
+  return Math.max(0, c.cargo?.slaves ?? 0);
+}
+
 /**
- * Nosnost karavany v kg (Rozhodnutí plánu 4 a 10): `CARAVANS.loadKg`. Úloha 4 přičte otroky karavany
- * (`TRADE.porterKg` za každého) – pak dostane karavanu parametrem.
+ * Nosnost karavany v kg (Rozhodnutí plánu 4, 10 a 11; markets.md – Kupecká karavana, bod 2):
+ * `CARAVANS.loadKg` a `CARAVANS.slaveCarryKg` (25 kg) za každého otroka karavany.
  */
-export function caravanLoadKg(): number {
-  return CARAVANS.loadKg;
+export function caravanLoadKg(c: MerchantCaravan): number {
+  return CARAVANS.loadKg + caravanSlaves(c) * CARAVANS.slaveCarryKg;
+}
+
+/**
+ * Jedlíci karavany (Rozhodnutí plánu 11; markets.md – Kupecká karavana, bod 2): lidé karavany
+ * (`CARAVANS.people`) a otroci – kupci ve vsi pro ně shánějí jídlo na cestu (`trade.eaters`).
+ */
+export function caravanEaters(c: MerchantCaravan): number {
+  return CARAVANS.people + caravanSlaves(c);
 }
 
 /** Váha zboží v kg (`TRADE_GOOD_VALUES[g].carryKg` – zlato, otroci a mince nic neváží). */
@@ -62,7 +75,7 @@ function weightKg(goods: TradeGoods | undefined): number {
 export function freeLoadKg(c: MerchantCaravan): number {
   let used = weightKg(c.cargo);
   for (const h of c.handed ?? []) used += weightKg(h.cargo) + (h.capacityKg ?? 0);
-  return Math.max(0, caravanLoadKg() - used);
+  return Math.max(0, caravanLoadKg(c) - used);
 }
 
 /**

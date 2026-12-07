@@ -921,12 +921,13 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
     převodu). Den příštích kupců (zpráva o vsi, panel dvorce – `nextScheduledMerchants`) zná ves jen
     z jízdního řádu před převodem – kdy přijede karavana, předem neví.
     **Jídlo karavany** (markets.md – Karavana jí, Jídlo na cestu; Martin 6. 12. 2026): kupec karavany
-    shání k `MERCHANTS.wants` (`sumWants` – víno a med se sčítají) jídlo pro lidi karavany na
-    `foodDays` dní, nejvýš `CARAVANS.foodDaysMax` (30): potřeba `caravanFoodNeedKg` =
-    `CARAVANS.people` × `FOOD_NEED_KG_PER_YEAR.adult` ÷ 365 × dny se v `addMerchant` plní
-    `caravanFoodPlan(foodDays, caravanFoodStock(stav, den, návštěvníci), caravanAppleDays(den), ceny)`
-    v pořadí `CARAVAN_FOOD_ORDER` (víno ≤ `WINE.ration.noble` na člověka a den, med ≤ `HONEY.kgPerPersonYear`
-    ÷ 365, jablka ≤ `DIET.fruitShare` energie na dny do zkažení – `daysUntilAppleRot` bez nádob, od 1. 3.
+    shání k `MERCHANTS.wants` (`sumWants` – víno a med se sčítají) jídlo pro jedlíky karavany na
+    `foodDays` dní, nejvýš `CARAVANS.foodDaysMax` (30): potřeba `caravanFoodNeedKg(dny, jedlíci)` =
+    jedlíci × `FOOD_NEED_KG_PER_YEAR.adult` ÷ 365 × dny se v `addMerchant` plní
+    `caravanFoodPlan(foodDays, caravanFoodStock(stav, den, návštěvníci), caravanAppleDays(den), ceny, jedlíci)`
+    v pořadí `CARAVAN_FOOD_ORDER` (víno ≤ `WINE.ration.noble` na člověka karavany a den, med ≤
+    `HONEY.kgPerPersonYear` ÷ 365 – oba jen pro `CARAVANS.people` –, jablka ≤ `DIET.fruitShare`
+    energie všech jedlíků na dny do zkažení – `daysUntilAppleRot` bez nádob, od 1. 3.
     nula – uzené maso, sýr, luštěniny, obilí; energie `wineEnergy`, `honeyEnergy`, `fruitEnergy`,
     `meatEnergy`, `DAIRY.cheeseEnergy`, `legumeEnergy`). **Náhrada levnějším jídlem** (plán kupecké
     ekonomiky 2026-12-06 – Rozhodnutí plánu 3; markets.md – Kupecká karavana, bod 6): potravina se
@@ -948,6 +949,11 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
     koupil, napřed dá jablka (vsi se obilí vrátí, `applesKg` ubude, kronika `market-held` prodané
     obilí bez nich – `lessGrain`). Seno zvířat na den příjezdu (`caravanHayWants(1)`, další dny pobytu
     `extendMerchants` – Seno na trhu); co kupec nekoupí, má ze zásob z domova (Rozhodnutí plánu 8).
+    **Otroci karavany jedí** (plán kupecké ekonomiky 2026-12-06 – Úloha 4, Rozhodnutí plánu 11;
+    markets.md – Kupecká karavana, bod 2): jedlíci = `CaravanHandout.eaters` ze zápisu
+    `merchants-arrive` (lidé karavany a otroci – Karavany kupců – svět), chybí = `CARAVANS.people`;
+    jídlo na cestu se plánuje jen při příjezdu (kupec jedlíky nedrží). 8 lidí a 10 otroků na 30 dní
+    chce 18 ÷ 8 energie, víno a med jako 8 lidí.
     Mincovní fáze obchoduje po celých mincích, takže jídlo na krátkou cestu (3 dny ≈ 12 kg obilí – pod
     minci) kupec nekoupí, na dlouhou (30 dní ≈ 118 kg) ano. Testy
     `trade/__tests__/caravan-food.test.ts`. **Dopad:** kupci stojí ve vsi tolikrát, kolik
@@ -1285,15 +1291,20 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     seznamu z `bought`; náklad z té doby (i s obilím) `withPurse` jednou zúží na zboží seznamu.
     **Nákupní cena** (`addLoaded`): průměr dosavadní ceny (náklad v ruce i u vsí, které nevyúčtovaly)
     a zaplaceného za naložené – `paid[g]` × naložené ÷ koupené (zbytek platby je jídlo na cestu);
-    vrácený náklad cenu nemění. **Nosnost:** `caravanLoadKg` = `CARAVANS.loadKg` (Úloha 4 přičte
-    otroky), `freeLoadKg` = nosnost − váha nákladu v ruce − váha předaného nákladu − díly nosnosti
+    vrácený náklad cenu nemění. **Nosnost:** `caravanLoadKg(karavana)` = `CARAVANS.loadKg` +
+    `CARAVANS.slaveCarryKg` (25 kg – `TRADE.porterKg`) za každého otroka v nákladu (Úloha 4,
+    Rozhodnutí plánu 11), `freeLoadKg` = nosnost − váha nákladu v ruce − váha předaného nákladu − díly nosnosti
     předané vsím, které ještě nevyúčtovaly (návrh Clauda: díl spící vsi zůstává zabraný jako mince);
     `stop` dá každé vsi s tržním dnem díl `freeLoadKg ÷ zastávky před karavanou` (jako mince – 3 400 kg
     a 10 zastávek: 340 kg každé vsi první mapy). **Dělení nákladu:** na mapě s tržním dnem karavana
     předá celý náklad k prodeji vsím mapy (`splitCargo` – rovným dílem, kusové zboží po celých kusech,
     zbytek první vsi; otroci a zlato zůstanou karavaně – `isSellableCargo`, kupec je ve vsi nikdy
     nenabídne) s nákupními cenami (`handOutCargo`) – zápis `trade: { coins, cargo, costs, capacityKg }`,
-    `CaravanHanded.cargo` a `capacityKg`; co ves neprodá, vrátí vyúčtováním. **Panel:**
+    `CaravanHanded.cargo` a `capacityKg`; co ves neprodá, vrátí vyúčtováním. **Otroci karavany**
+    (Úloha 4; markets.md – Kupecká karavana, bod 2): přibývají vyúčtováním (`loaded.slaves`), vsím
+    se nepředávají a karavana je odveze ze světa; každý přidá nosnost (výš) a jí – má-li karavana
+    otroky, zápis nese `trade.eaters` = `caravanEaters` (`CARAVANS.people` + otroci; bez otroků
+    chybí). Karavana s 10 otroky: nosnost 3 650 kg, jedlíci 18. **Panel:**
     `CaravanOnCell.cargo` (náklad v ruce karavany, kladné položky; měšec ne) → `TravellerOnCell.cargo`
     → ikony zboží v panelu karavany (web-ui.md – Panel karavany). Testy `caravan-trade.test.ts`
     (nosnost, dělení nákladu, naložené a nákupní ceny), `step-caravans.test.ts` (náklad a díl
