@@ -713,6 +713,15 @@ describe('newNotices – porážka a spřežení (diet.md, oxen.md)', () => {
     expect(newNotices(view({ dayIndex: 1000 }), masked)).toEqual([
       { kind: 'bride-from-outside', tone: 'info', text: 'Nevěsta ze sousední vsi' },
     ]);
+    // kovář nebo partner se na rozkaz otočil domů (trade.md – Návrat výpravy)
+    const turned = (fields: Partial<VillageView['chronicle'][number]>): string[] =>
+      newNotices(
+        view({ dayIndex: 1000 }),
+        view({ dayIndex: 1010, chronicle: [e(1001, 'trip-turned', fields)] }),
+      ).map((n) => n.text);
+    expect(turned({ villageName: 'Lhota', smith: true })).toEqual(['Kovář z Lhoty nepřijde']);
+    expect(turned({ villageName: 'Lhota', groom: true })).toEqual(['Ženich z Lhoty nepřijde']);
+    expect(turned({ villageName: '' })).toEqual(['Nevěsta ze sousední vsi nepřijde']);
   });
 
   it('otrokyně – upozornění v ženském rodě', () => {

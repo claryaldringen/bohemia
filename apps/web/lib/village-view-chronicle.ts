@@ -1062,6 +1062,10 @@ function marketReturnedText(event: Extract<ChronicleEvent, { kind: 'market-retur
   const exchange = exchangeParts(event.sold, event.bought);
   // otočená na rozkaz (tlačítko Domů – trade.md, Návrat výpravy) – na trh nedošla
   if (event.turned) {
+    // kovář a partner na žádost jiné vsi (Martin 7. 12. 2026: „Ano, mají“)
+    const to = event.villageName ? ` do vsi ${event.villageName}` : '';
+    if (event.by === 'smith') return `Kovář na cestě${to} se na rozkaz vrátil – koně neokoval.`;
+    if (event.by === 'kin') return `Výprava na svatbu${to} se na rozkaz vrátila – svatba nebude.`;
     return event.villageName
       ? `Výprava na cestě do vsi ${event.villageName} se na rozkaz vrátila se vším, co nesla.`
       : 'Výprava se na rozkaz vrátila se vším, co nesla.';
@@ -1411,6 +1415,10 @@ export function chronicleText(event: ChronicleEvent, villageName: string, seed?:
         const cattle =
           event.goods.cattle.cows + event.goods.cattle.youngOxen + event.goods.cattle.trainedOxen;
         return `Jídlo${event.villageName === '' ? '' : ` ze vsi ${event.villageName}`}: ${shipmentText(event.goods)}${cattle > 0 ? ', dobytek poražen' : ''}.`;
+      }
+      // zásilka dávek otočená domů (tlačítko Domů – trade.md, Návrat výpravy)
+      if (event.turned) {
+        return `Zásilka na cestě${event.villageName === '' ? '' : ` do vsi ${event.villageName}`} se na rozkaz vrátila – ${shipmentText(event.goods)}.`;
       }
       return event.returned
         ? `Zásilka se vrátila${event.villageName === '' ? '' : ` ze vsi ${event.villageName}`} – ${shipmentText(event.goods)}.`
@@ -1833,6 +1841,14 @@ export function chronicleText(event: ChronicleEvent, villageName: string, seed?:
       return marketDepartedText(event);
     case 'market-returned':
       return marketReturnedText(event);
+    case 'trip-turned': {
+      // kovář nebo partner, o kterého ves žádala, se na rozkaz otočil (trade.md – Návrat výpravy)
+      const from = event.villageName === '' ? 'ze sousední vsi' : `ze vsi ${event.villageName}`;
+      if (event.by === 'smith') return `Kovář ${from} se na cestě vrátil domů – koně neokuje.`;
+      return event.groom
+        ? `Ženich ${from} se na cestě vrátil domů – svatba nebude.`
+        : `Nevěsta ${from} se na cestě vrátila domů – svatba nebude.`;
+    }
     case 'order-ready':
       // hotová zakázka u řemeslníka jiné vsi (markets.md – Rozhodnutí plánu 3, bod 6)
       return `Zakázka ${inVillage(event.villageName)} je hotová.`;

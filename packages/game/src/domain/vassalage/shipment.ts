@@ -419,6 +419,8 @@ export function dispatchShipment(
     cost: porters * roundTrip,
     done: 0,
     homeMilli: stages[0] ?? 0,
+    ...(input.purpose === undefined ? {} : { purpose: input.purpose }),
+    arriveDay: day + arrive,
     ...(boat ? { boats: boat.ids } : {}),
     ...(members.length > 0
       ? {
@@ -523,6 +525,7 @@ export function receiveShipment(
     goods: manifestOfBody(body),
     ...(body.purpose === undefined ? {} : { purpose: body.purpose }),
     ...(body.returned ? { returned: true as const } : {}),
+    ...(body.returned && body.turned ? { turned: true as const } : {}),
   });
   return events;
 }

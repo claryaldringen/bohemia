@@ -210,6 +210,8 @@ export type ChronicleEvent = { day: number } & (
       goods: ShipmentManifest;
       purpose?: string;
       returned?: true;
+      /** Vrátila se na rozkaz hráče (tlačítko Domů) – do vsi `villageName` nedošla. */
+      turned?: true;
     }
   /**
    * Lidé odešli na čas do vsi `villageName` (vassalage.md – Lidé a robota): `people` lidí, druh
@@ -649,6 +651,18 @@ export type ChronicleEvent = { day: number } & (
       direction?: Direction8;
       villageName?: string;
       villageId?: string;
+    }
+  /**
+   * Kovář (`by` `'smith'`) nebo partner (`'kin'`, `groom` – ženich) ze vsi `villageName`, o kterého
+   * ves žádala, se na rozkaz svého pána na cestě otočil domů – nepřijde, kování ani svatba nebude
+   * (trade.md – Návrat výpravy; Martin 7. 12. 2026: „Ano, mají“).
+   */
+  | {
+      kind: 'trip-turned';
+      by: 'smith' | 'kin';
+      groom?: true;
+      villageName: string;
+      villageId: string;
     }
   /**
    * Koně šli 1. 11. na maso (horses.md – Chov): dosloužili ve 20 letech (`age`), nebo jich ves má

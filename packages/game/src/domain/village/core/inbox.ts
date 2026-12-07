@@ -608,6 +608,19 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       );
     case 'toll-paid':
       return tollPaid(state, day, body.coins, body.at);
+    case 'trip-turned':
+      // kovář nebo partner, o kterého ves žádala, se na rozkaz otočil domů (trade.md – Návrat
+      // výpravy) – jen zpráva do kroniky; dotaz na kováře vyprší jako dosud
+      return [
+        {
+          day,
+          kind: 'trip-turned',
+          by: body.by,
+          ...(body.groom ? { groom: true as const } : {}),
+          villageName: body.fromName,
+          villageId: body.fromVillageId,
+        },
+      ];
     case 'travel-leg':
     case 'market-turn':
       // nohy cesty jdou do registru cest a otočení výpravy vyřídí pošta (`deliverVillageMail`), do

@@ -27,6 +27,12 @@ export class InMemoryShipments implements ShipmentRepository {
     return found ? structuredClone(found) : null;
   }
 
+  async byId(id: string): Promise<ShipmentRecord | null> {
+    await Promise.resolve();
+    const found = this.rows.find((r) => r.id === id);
+    return found ? structuredClone(found) : null;
+  }
+
   async unposted(): Promise<ShipmentRecord[]> {
     await Promise.resolve();
     return structuredClone(this.rows.filter((r) => r.postedAt === null));

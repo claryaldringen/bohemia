@@ -100,6 +100,8 @@ export interface ShipmentRepository {
     input: Omit<ShipmentRecord, 'id' | 'postedAt' | 'settledAt'>,
   ): Promise<{ record: ShipmentRecord; created: boolean }>;
   findByRef(refId: string): Promise<ShipmentRecord | null>;
+  /** Řádek podle id (`TradeExpedition.shipmentId` – tlačítko Domů). */
+  byId(id: string): Promise<ShipmentRecord | null>;
   /** Řádky bez zapsané události (po pádu), nejstarší napřed. */
   unposted(): Promise<ShipmentRecord[]>;
   /** Zapsané a nevyřízené zásilky (na cestě). */
@@ -135,7 +137,7 @@ export interface ShipmentDeps extends TravelReportDeps, RouteMapDeps {
    * Registr cest – nohy zásilek a lidí po zemi pro scénu mapy (plán 2026-12-05-travel-tempo –
    * Úloha 6). Chybí (testy jádra) – nic se nezapisuje.
    */
-  travel?: Pick<TravelRepository, 'record'>;
+  travel?: Pick<TravelRepository, 'record'> & Partial<Pick<TravelRepository, 'turn'>>;
   villages: VillageRepository;
   settlements: SettlementRepository;
   locks: PlayerLock;
@@ -503,6 +505,64 @@ async function returnToSender(
 }
 
 /**
+ * Zásilka dávek otočená domů (tlačítko Domů – trade.md, Návrat výpravy; Martin 7. 12. 2026: „Ano,
+ * mají“; stav vsi už nese `TradeExpedition.turnedDay` – `turnShipmentHome`): nepoužitý příchod ze
+ * schránky cíle (den po jeho `lastDay`) se vrátí odesílateli zpáteční událostí `ship-back:<id>`
+ * (`returned` + `turned`) v den návratu nosičů `returnDay`, teprve pak zmizí ze schránky cíle
+ * (`withdraw`) – pád mezi tím příště zapíše týž `ref` a smaže. Noha tam v registru cest končí ráno
+ * dne otočení, zpět je zrcadlo (`TravelRepository.turn`). Řádek se vyřídí (seznam „na cestě“ pána
+ * ho nemá). Příchod, který cíl už použil, zůstane doručený. true = zásilka se vrací.
+ */
+export async function turnShipment(
+  deps: Pick<ShipmentDeps, 'villages' | 'travel' | 'now'> & {
+    shipments: Pick<ShipmentRepository, 'settle'>;
+  },
+  record: ShipmentRecord,
+  turn: { turnedDay: number; returnDay: number },
+): Promise<boolean> {
+  if (record.settledAt !== null) return false;
+  await deps.travel?.turn?.({
+    there: `ship:${record.refId}:there`,
+    back: `ship:${record.refId}:back`,
+    atMilli: turn.turnedDay * 1000,
+  });
+  const target = await deps.villages.find(record.toVillageId);
+  const back = await unconsumed(deps, record);
+  if (back) {
+    await deps.villages.inbox.post({
+      villageId: record.fromVillageId,
+      day: turn.returnDay,
+      ref: `ship-back:${record.id}`,
+      body: {
+        kind: 'shipment',
+        shipment: {
+          ...withoutDomain(record.body),
+          key: `${record.body.key}:back`,
+          fromVillageId: record.toVillageId,
+          fromName: target?.name ?? '',
+          direction: OPPOSITE[record.body.direction],
+          returned: true,
+          turned: true,
+        },
+      },
+    });
+    await deps.villages.inbox.withdraw(record.toVillageId, `ship:${record.id}`);
+  }
+  await deps.shipments.settle(record.id, deps.now());
+  return back;
+}
+
+/** Odesílatel zásilku `record` otočil domů (`turnShipmentHome`) – den otočení a návratu; jinak null. */
+function turnedOf(
+  sender: VillageRecord | null,
+  record: ShipmentRecord,
+): { turnedDay: number; returnDay: number } | null {
+  const e = sender?.state.trade?.expeditions.find((x) => x.shipmentId === record.id);
+  if (e?.turnedDay === undefined) return null;
+  return { turnedDay: e.turnedDay, returnDay: e.startedDay + e.days };
+}
+
+/**
  * Dokončí řádek bez zapsané události: odesílající ves už zásilku nese (`shipmentId` ve výpravě)
  * → událost do schránky cíle (nebo zpět odesílateli, zanikl-li cíl); jinak se ves neuložila
  * a rezervace se zruší (zboží ve vsi zůstalo). Volající drží zámek držitele odesílatele.
@@ -528,7 +588,10 @@ async function finishUnposted(
 }
 
 /** Zapsala schránka cíle událost téhle zásilky a ještě ji nepoužila? */
-async function unconsumed(deps: ShipmentDeps, record: ShipmentRecord): Promise<boolean> {
+async function unconsumed(
+  deps: Pick<ShipmentDeps, 'villages'>,
+  record: ShipmentRecord,
+): Promise<boolean> {
   const target = await deps.villages.find(record.toVillageId);
   if (!target) return true;
   const pending = await deps.villages.inbox.pending(
@@ -563,6 +626,9 @@ export async function reconcileShipments(
     fixed += await underLock(deps, record, async (ownerId) => {
       const target = await deps.villages.find(record.toVillageId);
       if (await unconsumed(deps, record)) {
+        // otočená domů, ale use-case spadl po uložení vsi – dokončit (`turnShipment`)
+        const turned = turnedOf(await deps.villages.find(record.fromVillageId), record);
+        if (turned) return (await turnShipment(deps, record, turned)) ? 1 : 0;
         if (!sleeps(target)) return 0;
         await returnToSender(deps, record, target, await dayOf(ownerId));
         return 1;

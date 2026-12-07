@@ -463,12 +463,14 @@ export {
 // návrat výpravy na rozkaz – tlačítko Domů (trade.md – Jak je postavené, Návrat výpravy)
 export {
   TURN_AT_MARKET,
-  TURN_ERRAND,
+  TURN_AT_TARGET,
   TURN_GONE,
   TURN_HOMEWARD,
   TURN_NOT_TRIP,
+  turnExpeditionHome,
   turnHomeRefusal,
   turnMarketTripHome,
+  turnShipmentHome,
   turnedReturnDay,
 } from './trade/market-turn';
 // cizí kupci na stezkách (markets.md – Rozhodnutí plánu 4, bod 5) – plán příjezdů na zastávky vsi

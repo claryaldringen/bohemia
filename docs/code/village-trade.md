@@ -581,21 +581,30 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
     dostane celé `unsold` i s nimi. Výsledek přijde nejdřív v `returnDay`.
   - **Domů** (trade.md – Jak je postavené, Návrat výpravy – tlačítko Domů; Martin 6. 12. 2026: „U
     výpravy tvé vsi bude navíc tlačítko Domů.“ – „Ano“; `trade/market-turn.ts`, use-case
-    `application/turn-trip-home.ts`). `turnHomeRefusal(e, day)` – jen výprava na trh (`TURN_NOT_TRIP`
-    – zásilka, výprava k dřívějšímu sousedovi), neotočená (`TURN_HOMEWARD`), ne kovář a partner
-    (`TURN_ERRAND`), otočení ráno `day + 1` před `arriveDay` (`TURN_AT_MARKET`). `turnMarketTripHome(state,
+    `application/turn-trip-home.ts`; Martin 7. 12. 2026: „Ano, mají“ – i kovář, partner a zásilka
+    dávek). `turnHomeRefusal(e, day)` – výprava na trh i kovář a partner, neotočená (`TURN_HOMEWARD`),
+    otočení ráno `day + 1` před `arriveDay` (`TURN_AT_MARKET`); zásilka jen s `purpose` `'levy'`,
+    `arriveDay` a `shipmentId`, před `arriveDay` (`TURN_AT_TARGET`) – ostatní zásilky a výprava
+    k dřívějšímu sousedovi `TURN_NOT_TRIP`. `turnExpeditionHome` rozhodne podle druhu: zásilka
+    `turnShipmentHome` (vassalage.md – Zásilky, Domů), jinak `turnMarketTripHome(state,
 day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedReturnDay` (po zemi
     den otočení + dny cesty ven, člunem ⌈dny ven × `backDays` ÷ `travelDays`⌉), `days` a `cost` do
     návratu a do odchozí schránky `market-turn` { `key`, `returnDay` } na hostitele (den otočení,
     `ref` `<klíč>:turn`). Vozy, čluny a voli doma v nový `returnDay` (`marketTripsDay`), nosiči jen do
-    něj (`expeditionLaborNeed`). Pošta (`turnTrip` ve `village-mail.ts`): noha tam v registru končí
+    něj (`expeditionLaborNeed`); kovář (`by` `'smith'`) – `away` `'craft'` se starým `returnDay`
+    (první v pořadí lidí) je pryč do nového. Pošta (`turnTrip` ve `village-mail.ts`): noha tam v registru končí
     ráno dne otočení, zpět zrcadlo (`TravelRepository.turn` – world.md, Registr cest); nepoužitý
     příjezd ze schránky hostitele (den po jeho `lastDay`) → domů `marketResult(příjezd, { turned })`
-    na `returnDay` (`returnedMail`, týž `ref` jako výsledek trhu), pak `inbox.withdraw` příjezd smaže
-    (pád mezi tím příště zapíše týž `ref` a smaže). Příjezd ještě v odchozí schránce je před
+    na `returnDay` (`returnedMail`, týž `ref` jako výsledek trhu); kovář (`service`) a partner (`kin`,
+    `groom` – skupina `men`) ještě zprávu `trip-turned` do schránky hostitele (`turnedErrand`, `ref`
+    `<klíč>:turned`, den otočení, nejdřív den po jeho `lastDay`) → kronika `trip-turned` { `by`,
+    `groom`, `villageName`, `villageId` } („Kovář ze vsi … se na cestě vrátil domů – koně neokuje.“,
+    upozornění „Kovář / Ženich / Nevěsta z … nepřijde“); dotaz na kováře vyprší jako dosud. Pak
+    `inbox.withdraw` příjezd smaže (pád mezi tím příště zapíše týž `ref` a smaže). Příjezd ještě v odchozí schránce je před
     `market-turn` – hostiteli ho zapíše dřív. `applyMarketResult` s `turned`: vše zpět jako
-    nepoužitý příjezd, kronika `market-returned.turned` („Výprava na cestě do vsi … se na rozkaz
-    vrátila se vším, co nesla.“), zakázky (`rememberOrders`) ani rotace cílů správce beze změny.
+    nepoužitý příjezd (partner zpět s původním id – `restorePeople`), kronika `market-returned.turned`
+    („Výprava na cestě do vsi … se na rozkaz vrátila se vším, co nesla.“, kovář „… – koně neokoval.“,
+    partner „Výprava na svatbu … – svatba nebude.“), zakázky (`rememberOrders`) ani rotace cílů správce beze změny.
     Mýto zaplacené při odjezdu zůstane zaplacené. Scéna: `SceneExpedition.home` (`ready` / `turned`),
     otočená nese zpátky `give`, okna `homeWindows` do nového `returnDay` jsou zrcadlem cesty ven;
     člun otočené výpravy od rána dne otočení pluje proti proudu k molu (`SceneBoat.job.home` –
@@ -1869,7 +1878,7 @@ Počasí kraje mění hodnotu zboží od 1. 11. – [village-disasters.md](villa
     a jedno načtení vsi navíc (nový pokus); dopočet bez dne obnovy nic navíc.
   - **Úklid schránky** (Úloha 10 plánu 3): když `post` snímek zapsal, smaže použité snímky vsi se
     dnem ≤ `afterDay − NEARBY_KEEP_DAYS` a se snímky i použité zprávy bez nákladu (`inbox.pruneUsed`
-    – jen druhy `PRUNED_INBOX_KINDS`: `nearby`, `kin-ask`, `smith-ask`, `order-ready`, zápisy světa
+    – jen druhy `PRUNED_INBOX_KINDS`: `nearby`, `kin-ask`, `smith-ask`, `order-ready`, `trip-turned`, zápisy světa
     karavan, zpráva o moru `plague-news`, uzavření vsi hlídkami `patrol-closure` a mýto výpravy
     pěšky `toll-spent`; jejich `ref`
     je ze dne a po dni použití se znovu nezapisuje; verzi vsi nemění – plán 3, závěrečná kontrola

@@ -129,15 +129,30 @@ Návrh Clauda (18. 10. 2026) – detaily, které návrh výš nechal otevřené:
   - V den návratu je ves zase má: lidé pracují doma, vozy, čluny a voli jsou ve vsi, zboží, koně,
     vozy na prodej i lidé jdou zpátky do vsi. Kronika: „Výprava na cestě do vsi … se na rozkaz vrátila
     se vším, co nesla.“
-  - Tlačítko jen u výpravy na trh, která k hostiteli ještě nedošla (ani nedojde dřív, než se
-    otočí) – hráčova, správcova i výprava vesničanů. **Kovář** (jde kovat koně jiné vsi) a **partner**
-    (jde za hledajícím do jiné vsi) jdou na žádost jiné vsi – tlačítko nemají. Hostitel o otočené
-    výpravě nic neví (příjezd se zruší).
+  - Tlačítko jen u výpravy, která do cíle ještě nedošla (ani nedojde dřív, než se otočí) – hráčova,
+    správcova i výprava vesničanů. Hostitel o otočené výpravě na trh nic neví (příjezd se zruší).
+  - **Kovář, partner a zásilka dávek** (Martin 7. 12. 2026 k otázce „Výpravu své vsi na trh teď
+    můžeš tlačítkem Domů otočit zpátky. Stejně po mapě chodí i zásilka dávek pánovi, kovář, který jde
+    kovat koně do jiné vsi, a partner, který jde za nevěstou nebo ženichem. Mají mít tlačítko Domů
+    i oni?“: „Ano, mají“ – **mění dřívější doporučení Clauda**, které bylo ne). Podrobnosti (návrh
+    Clauda 7. 12. 2026, ze stávajících pravidel):
+    - **Kovář** (jde kovat koně jiné vsi) se vrátí s hřivnami, které nesl – kování se neudělá. Ves,
+      která o něj žádala, dostane zprávu do kroniky a upozornění („Kovář z … nepřijde“); její dotaz
+      vyprší jako dosud a pak se zeptá jiné vsi.
+    - **Partner** (jde za nevěstou nebo ženichem) se vrátí domů – sňatek se nekoná. Druhá ves dostane
+      zprávu („Ženich / Nevěsta z … nepřijde“), hledající zůstane svobodný a může se ptát dál.
+    - **Zásilka dávek pánovi** se otočí stejně jako výprava (den návratu = den otočení + tolik dní,
+      kolik šla ven) a vrátí se se vším, co nesla – zboží, dobytek, koně i lidé – jako zásilka
+      vrácená ze zaniklé vsi („Zásilka na cestě do vsi … se na rozkaz vrátila – …“). Dávka pánovi
+      nedorazí – jako by ji vazal neposlal: **neplnění** jako u odpovědi na Odvody s méně, než bylo
+      domluveno ([vazalství](vassalage.md) – Neformální výpověď; dohoda trvá, pán vidí zlomenou
+      pečeť). Ostatní zásilky (výkupné, dar, splátka, jídlo domény) tlačítko nemají – jejich
+      účinek nastal už při odeslání.
+    - **Výprava k dřívějšímu sousedovi** tlačítko nemá: nová nevyrazí od konce smyšlených sousedů
+      (23. 11. 2026) a stará je dávno doma.
   - **Zakázky:** zakázka se zapisuje a platí až na trhu u hostitele, předem se nic neplatí – otočená
     výprava zakázku nemění (otevřená i hotová zůstane, jak byla, a vyprší jako dosud). **Mýto**
     zaplacené při odchodu (tam i zpět) zůstane zaplacené.
-  - **Zásilka do vsi jiného hráče** (dávky pánovi, zboží jiné vsi) tlačítko zatím nemá – otázka pro
-    Martina.
 
 - **Kdo je dvorec:** `VillageState.manorId` (id obydlí = domácnosti). Nová ves – první zemnice
   zakladatelů (`foundVillage`); starší ves – nejstarší obydlí (den dostavění, při shodě nižší

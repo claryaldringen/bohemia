@@ -87,6 +87,9 @@ describe('ShipmentRepository (Drizzle)', () => {
     expect(again.record.id).toBe(first.record.id);
     expect(await shipments.findByRef('r1')).toEqual(first.record);
     expect(await shipments.findByRef('nikdy')).toBeNull();
+    // podle id (tlačítko Domů – `TradeExpedition.shipmentId`)
+    expect(await shipments.byId(first.record.id)).toEqual(first.record);
+    expect(await shipments.byId('00000000-0000-4000-8000-000000000000')).toBeNull();
   });
 
   it('životní cyklus: unposted → open/onTheWay → settled', async () => {

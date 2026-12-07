@@ -126,16 +126,48 @@ describe('vlastní výprava ve scéně – okna z výpočtu', () => {
 });
 
 describe('výprava na trh a tlačítko Domů (trade.md – Návrat výpravy)', () => {
-  it('jde ven a ještě nedošla – Domů jde; u cíle, kováře a zásilky ne', () => {
+  it('jde ven a ještě nedošla – Domů jde i kovář a partner; u cíle a zásilka bez dávek ne', () => {
     // ves spočtená do 502, výprava u cíle 505 – otočí se ráno 503
     expect(sceneExpeditions(state([market()]))[0]!.home).toBe('ready');
     const atMarket = market();
     atMarket.market!.arriveDay = 503;
     expect(sceneExpeditions(state([atMarket]))[0]!.home).toBeUndefined();
-    expect(sceneExpeditions(state([market({ by: 'smith' })]))[0]!.home).toBeUndefined();
+    // Martin 7. 12. 2026: „Ano, mají“
+    expect(sceneExpeditions(state([market({ by: 'smith' })]))[0]!.home).toBe('ready');
+    expect(sceneExpeditions(state([market({ by: 'kin' })]))[0]!.home).toBe('ready');
     const shipment = market({ kind: 'shipment', days: 8 });
     delete shipment.market;
     expect(sceneExpeditions(state([shipment]))[0]!.home).toBeUndefined();
+  });
+
+  it('zásilka dávek pánovi – Domů, dokud nedošla; otočená nese zpátky vše a lidi', () => {
+    const levy = market({
+      kind: 'shipment',
+      purpose: 'levy',
+      arriveDay: 504,
+      shipmentId: 's1',
+      days: 8,
+      homeMilli: 1_000,
+      give: { grain: 300, cows: 1 },
+      givePeople: {
+        families: 0,
+        men: 1,
+        women: 0,
+        people: 1,
+        members: [{ sex: 'male', bornDay: 0, group: 'man' }],
+      },
+    });
+    delete levy.market;
+    expect(sceneExpeditions(state([levy]))[0]!.home).toBe('ready');
+    // otočená ráno 502 (šla 2 dny) – nosiči doma 504
+    const turned = { ...levy, turnedDay: 502, days: 4, cost: 12 };
+    const [e] = sceneExpeditions(state([turned]));
+    expect(e!.home).toBe('turned');
+    expect(e!.goods).toEqual({ out: { grain: 300, cows: 1 }, back: { grain: 300, cows: 1 } });
+    expect(e!.carriesBack).toBe(true);
+    expect(e!.cattle).toEqual({ out: { cows: 1, oxen: 0 }, back: { cows: 1, oxen: 0 } });
+    expect(e!.coming).toEqual([{ sex: 'male', age: 1 }]);
+    expect(e!.back).toEqual({ fromMilli: 503_000, toMilli: 504_000 });
   });
 
   it('otočená – jde domů se vším, co nesla; okna zrcadlem do nového dne návratu', () => {

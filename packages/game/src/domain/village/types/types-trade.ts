@@ -145,6 +145,19 @@ export interface TradeExpedition {
    * vsi odešlo; obnova po pádu podle ní pozná, že zásilku stačí dopsat do schránky.
    */
   shipmentId?: string;
+  /**
+   * Zásilka: k čemu slouží (`'levy'` – dávky pánovi; `sendShipment` – `purpose`) a den příchodu do
+   * cílové vsi (`arrivesDay`). Zásilka dávek, která ještě nedošla, se dá otočit domů (tlačítko Domů
+   * – trade.md, Návrat výpravy; Martin 7. 12. 2026: „Ano, mají“). Zásilka uložená dřív je nemá.
+   */
+  purpose?: string;
+  arriveDay?: number;
+  /**
+   * Zásilka otočená domů na rozkaz hráče (`turnShipmentHome`): den otočení – nosiči jsou doma
+   * v `startedDay + days`, zboží a lidé se vrátí zpáteční událostí (`ship-back`). Výprava na trh
+   * ho má v `market.turnedDay`.
+   */
+  turnedDay?: number;
   direction: Direction8;
   trailId: number;
   startedDay: number;
@@ -310,6 +323,8 @@ export interface ShipmentBody {
   purpose?: string;
   /** Zásilka se vrací odesílateli (cíl zanikl) – kronika to řekne. */
   returned?: true;
+  /** Vrací se, protože ji hráč otočil domů (tlačítko Domů) – kronika to řekne; jen s `returned`. */
+  turned?: true;
   /**
    * Jídlo domény (hillfort.md – Jídlo domény; Martin 8. 11. 2026): dobytek se v cílové vsi hned
    * porazí do zásob masa a do stád se nepřidá. Chybí = obyčejná zásilka.

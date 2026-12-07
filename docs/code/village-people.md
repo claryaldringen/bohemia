@@ -367,6 +367,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
     `bride-from-outside` / `groom-from-outside` (`widow`) s vsí; jinak svobodný nováček
     (`newcomerHome`, kronika `newcomer`). Doprovod do zápočtu nevstupuje (`marketDay`), večer
     posledního dne odjede s prázdným výsledkem (`visitor.people` se vyprázdní).
+  - **Domů** (trade.md – Návrat výpravy; Martin 7. 12. 2026: „Ano, mají“): výpravu partnera hráč smí
+    otočit jako výpravu na trh – partner se vrátí s původním id (`restorePeople`), sňatek se nekoná,
+    ves hledajícího dostane kroniku `trip-turned` (`groom` u ženicha; village-trade.md – Výprava na
+    trh, Domů). Hledající zůstane svobodný a ptá se dál jako dosud.
   - **Svobodní pro okolí** (`kinSingles` – `{ sex, ageFrom: 5 × floor(věk ÷ 5) }` každého
     z `kinCandidates`): ukládá je souhrn vsi (`VillageDigest.singles` ve dni vsi) a sken okolí
     (`nearbyVillages`) je přepíše do `NearbyVillage.singles` (village-trade.md – Okolí vsi).

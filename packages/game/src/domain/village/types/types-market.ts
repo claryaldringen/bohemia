@@ -675,7 +675,20 @@ export type MarketMailBody =
    * příjezd ze schránky hostitele, domovské vsi zapíše výsledek `turned` na `returnDay` a otočí nohy
    * v registru cest (`turnTrip` v `application/village-mail.ts`). Do schránky hostitele nejde.
    */
-  | { kind: 'market-turn'; key: string; returnDay: number };
+  | { kind: 'market-turn'; key: string; returnDay: number }
+  /**
+   * Kovář nebo partner `key` (výprava `by` `'smith'` / `'kin'`, `groom` – ženich) ze vsi
+   * `fromVillageId` se na rozkaz otočil domů: pošta (`turnTrip`) ji zapíše do schránky vsi, která
+   * o něj žádala, když vzala jeho nepoužitý příjezd – ves dostane zprávu do kroniky (`trip-turned`).
+   */
+  | {
+      kind: 'trip-turned';
+      key: string;
+      by: 'smith' | 'kin';
+      groom?: true;
+      fromVillageId: string;
+      fromName: string;
+    };
 
 /**
  * Zpráva v odchozí schránce vsi (`VillageState.outbox`) – do schránky vsi `villageId` na den `day`

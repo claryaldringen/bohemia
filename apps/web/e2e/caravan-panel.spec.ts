@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
 import { useUniqueClientIp } from './helpers';
 import { screenOf } from './journey-helpers';
@@ -188,5 +189,92 @@ test('Domů – vlastní výprava na cestě se otočí a vrátí se vším, co n
     .getByTestId('chronicle-panel')
     .locator('[data-testid="chronicle-entry"][data-kind="market-returned"]');
   await expect(entry).toContainText('se na rozkaz vrátila se vším, co nesla', { timeout: 30_000 });
+  await ctx.close();
+});
+
+// Domů i pro zásilku dávek pánovi (trade.md – Návrat výpravy; Martin 7. 12. 2026: „Ano, mají“):
+// zásilku na cestě (podvrženou do stavu vsi – vazalství a Odvody e2e nestaví) hráč vybere klikem
+// ve scéně, klikne Domů a zásilka se otočí. Řádek zásilky v databázi není – vrácení zboží
+// a neplnění hlídají testy use-casu (turn-shipment-home.test.ts).
+test('Domů – zásilka dávek na cestě se otočí', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const ctx = await browser.newContext();
+  await useUniqueClientIp(ctx);
+  const page = await ctx.newPage();
+  await page.route(/\/models\/(?!people\/)/, (route) => route.abort());
+  const { seat: s } = await newPlayer(page, 'domu-davky');
+  const spots = villageSpots(s.landscape);
+  await found(page, spots.dwelling);
+  await twoHouseholds(s, spots.dwelling);
+  const before = await villageState(s.settlementId);
+  const id = before.trade?.nextId ?? 1;
+  const day = before.lastDay;
+  // zásilka 100 kg obilí ven z mapy: na domovské mapě 30 dní (`homeMilli` – den hry je ≈ 86 s, test
+  // nesmí záviset na tom, kolik dní mezitím uteče), v cíli za 30 dní
+  await changeVillageState(s.settlementId, (st) => ({
+    ...st,
+    storesKg: 3000,
+    merchantStops: [],
+    trade: {
+      ...(st.trade ?? { expeditions: [] }),
+      nextId: id + 1,
+      expeditions: [
+        ...(st.trade?.expeditions ?? []),
+        {
+          id,
+          kind: 'shipment',
+          purpose: 'levy',
+          arriveDay: day + 30,
+          shipmentId: randomUUID(),
+          destination: { cells: 1, firstStep: 'E' },
+          direction: 'E',
+          trailId: -1,
+          startedDay: day,
+          give: { grain: 100 },
+          get: {},
+          porters: 2,
+          days: 60,
+          cost: 120,
+          done: 0,
+          homeMilli: 30_000,
+        },
+      ],
+    },
+  }));
+  await page.reload();
+  await expect(readyScene(page)).toBeVisible({ timeout: 90_000 });
+  await pollVillage(page);
+
+  const key = `own:${id}`;
+  const ownSpot = async (): Promise<{ x: number; z: number } | undefined> =>
+    page.evaluate((k) => window.__bohemiaE2E?.travellerSpots?.().find((t) => t.key === k), key);
+  await expect.poll(async () => (await ownSpot()) !== undefined, { timeout: 90_000 }).toBe(true);
+  const first = (await ownSpot())!;
+  await page.evaluate(
+    ([x, z]) => window.__bohemiaE2E!.moveCameraTo!(x!, z!, 40),
+    [first.x, first.z],
+  );
+  const panel = page.getByTestId('caravan-panel');
+  await expect
+    .poll(
+      async () => {
+        const now = await ownSpot();
+        if (!now) return false;
+        const at = await screenOf(page, now.x, now.z);
+        await page.mouse.click(at.x, at.y - 8);
+        return panel.isVisible();
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+
+  const home = panel.getByTestId('caravan-home-order');
+  await expect(home).toBeVisible();
+  await home.click();
+  await expect(home).toHaveCount(0, { timeout: 30_000 });
+  const turned = await villageState(s.settlementId);
+  const e = turned.trade?.expeditions.find((x) => x.id === id);
+  expect(e?.turnedDay).toBeGreaterThan(day);
+  expect(e?.days).toBe(2 * (e!.turnedDay! - day));
   await ctx.close();
 });

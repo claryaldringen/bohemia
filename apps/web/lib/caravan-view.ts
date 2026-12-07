@@ -163,6 +163,9 @@ function tradeCaravans(state: VillageState): SceneExpedition[] {
     // zásilka do vsi jiného hráče (vassalage.md – Doprava a cílová ves): bez stezky rovně ke kraji
     // mapy ve směru první mapy cesty, zpátky jdou nosiči bez nákladu; lidé a dobytek jen tam
     const shipment = e.kind === 'shipment';
+    // zásilka dávek otočená domů (tlačítko Domů – trade.md, Návrat výpravy; Martin 7. 12. 2026:
+    // „Ano, mají“) nese zpátky vše, co nesla tam, i lidi; okna do návratu nosičů (`days`)
+    const turned = shipment && e.turnedDay !== undefined;
     return {
       id: e.id,
       trailId: shipment ? null : e.trailId,
@@ -173,14 +176,22 @@ function tradeCaravans(state: VillageState): SceneExpedition[] {
       cartCrew: CARTS.tradeCrew,
       ...(trips > 1 ? { trips } : {}),
       leaving: trip === 0 && !byBoat(e) ? leavingOf(e, day) : [],
-      coming: (trip === trips - 1 && !byBoat(e) ? coming : []).flatMap((p) =>
-        p.members.map((m) => ({ sex: m.sex, age: m.ageYears })),
-      ),
+      coming: turned
+        ? byBoat(e)
+          ? []
+          : leavingOf(e, day)
+        : (trip === trips - 1 && !byBoat(e) ? coming : []).flatMap((p) =>
+            p.members.map((m) => ({ sex: m.sex, age: m.ageYears })),
+          ),
       carriesOut: !byBoat(e) && carries(e.give),
-      carriesBack: shipment || byBoat(e) ? false : carries(e.get),
+      carriesBack: turned
+        ? !byBoat(e) && carries(e.give)
+        : shipment || byBoat(e)
+          ? false
+          : carries(e.get),
       // dobytek jde po svých – prodaný tam, koupený zpátky (trade.md – Dobytek ve třech druzích)
       ...(Object.keys({ ...e.give, ...e.get }).some(isCattleGood)
-        ? { cattle: { out: herdOf(e.give), back: herdOf(e.get) } }
+        ? { cattle: { out: herdOf(e.give), back: herdOf(turned ? e.give : e.get) } }
         : {}),
       // běžící jízda – jízdy vozu jdou za sebou po dnech výpravy; zásilka je doma za `days`
       ...homeWindows(
@@ -191,8 +202,13 @@ function tradeCaravans(state: VillageState): SceneExpedition[] {
       ...(shipment
         ? {}
         : { trip: { kind: 'trade', to: legacyNeighbourName(state.seed, e.direction) } }),
-      // náklad pro panel karavany – zásilka jde zpátky prázdná
-      goods: { out: { ...e.give }, back: shipment ? {} : { ...e.get } },
+      // náklad pro panel karavany – zásilka jde zpátky prázdná, otočená se vším
+      goods: { out: { ...e.give }, back: turned ? { ...e.give } : shipment ? {} : { ...e.get } },
+      ...(turned
+        ? { home: 'turned' as const }
+        : shipment && turnHomeRefusal(e, day) === null
+          ? { home: 'ready' as const }
+          : {}),
     };
   });
 }

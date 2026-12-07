@@ -686,13 +686,14 @@ export function sceneBoats(
 }
 
 /**
- * Čluny výprav na trh otočených domů (tlačítko Domů – trade.md, Návrat výpravy): od rána dne
- * otočení (`MarketTrip.turnedDay`) plují ve scéně zpět k molu, do té doby ještě ven.
+ * Čluny výprav na trh a zásilek dávek otočených domů (tlačítko Domů – trade.md, Návrat výpravy): od
+ * rána dne otočení (`MarketTrip.turnedDay`, `TradeExpedition.turnedDay`) plují ve scéně zpět k molu,
+ * do té doby ještě ven.
  */
 function homewardBoats(state: VillageState, day: number): Set<number> {
   const ids = new Set<number>();
   for (const e of state.trade?.expeditions ?? []) {
-    const turned = e.market?.turnedDay;
+    const turned = e.market?.turnedDay ?? e.turnedDay;
     if (turned !== undefined && turned <= day) for (const id of e.boats ?? []) ids.add(id);
   }
   return ids;

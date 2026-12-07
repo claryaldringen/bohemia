@@ -190,6 +190,19 @@ trailId: -1, give, porters, days = cesta tam a zpět, cost = porters × days, ho
   zpáteční událostí `ref = ship-back:<id>` v den `today + doba cesty`, v kronice odesílatele
   „Zásilka se vrátila z vsi …“ (`returned`). Je-li zaniklý i odesílatel, nemá komu a zásilka
   zanikne s ním.
+- **Domů** (trade.md – Návrat výpravy; Martin 7. 12. 2026: „Ano, mají“): zásilka nese `purpose`
+  a `arriveDay` (`dispatchShipment`); dá se otočit jen zásilka dávek (`'levy'`) před `arriveDay`
+  (`turnHomeRefusal`). `turnShipmentHome(state, day, id)` (kopie): `turnedDay` = `day + 1`, `days`
+  a `cost` do návratu nosičů – po zemi den otočení + dny cesty ven, člunem poměrem dní zpět a tam
+  (tam = `arriveDay − startedDay`). Use-case `turnTripHome` (`TurnTripHomeDeps` – `shipments`, `now`,
+  `dialogs`, `vassalages`) po uložení vsi `turnShipment(deps, record, { turnedDay, returnDay })`
+  (`ShipmentRepository.byId`): `TravelRepository.turn` nohy `ship:<refId>:there/back`; nepoužitý
+  příchod (`unconsumed`) → zpáteční událost `ship-back:<id>` na den návratu (`returned` + `turned` –
+  kronika „Zásilka na cestě do vsi … se na rozkaz vrátila – …“), pak `withdraw` příchodu; řádek se
+  vyřídí. Vrácená dávka = **neplnění** (`addBreach(vazalství, 'levy', dnes)` – vazalství z dialogu
+  klíče `levy:<dialog>:<ves>`; jako odpověď s méně, než bylo domluveno). Pád po uložení vsi dokončí
+  `reconcileShipments` (otevřený řádek s nepoužitým příchodem, výprava odesílatele s `turnedDay` –
+  `turnedOf`), bez neplnění. Test `application/__tests__/turn-shipment-home.test.ts`.
 - **Po konci vazalství** zásilka dojde: nezávisí na stavu vazalství, jen na řádku a události.
 - **Tabulka** `shipment` (migrace `0023_shipment`): `id`, `from_village_id`, `to_village_id`,
   `bundle` (= `ShipmentBody`), `purpose`, `ref_id` (unique), `sent_day`, `arrives_day`, `posted_at`,
@@ -243,7 +256,8 @@ Háček `onVassalageEnded(hook)` + `runVassalageEnded` – registr je zatím pr�
 
 `VassalageRepository.addBreach(id, kind: 'levy' | 'repay' | 'summons' | 'judgment', day)` zvedne
 `Vassalage.breaches`; neplnění dohodu **neukončí** (vassalage.md – Neformální výpověď), vidí ho pán
-v panelu (zlomená pečeť s počtem). DB zatím ukládá jen počet (druh a den drží port pro pozdější
+v panelu (zlomená pečeť s počtem). Zásilka dávek otočená tlačítkem Domů je neplnění `levy`
+(`turnTripHome` – Zásilky, Domů). DB zatím ukládá jen počet (druh a den drží port pro pozdější
 záznamy; zapisují 4.4, 4.6, 6.13, 6.16).
 
 ## Data pro panel a výhled

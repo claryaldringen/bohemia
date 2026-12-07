@@ -795,8 +795,10 @@ export interface VillageView {
      * vidět nesmí; chybí u starších záznamů a smyšleného okolí.
      */
     villageName?: string;
-    /** Dcera se vdala (`married-away`): syn se přiženil pryč. */
+    /** Dcera se vdala (`married-away`): syn se přiženil pryč; ženich nepřijde (`trip-turned`). */
     groom?: true;
+    /** Nepřijde kovář, ne partner (`trip-turned` – trade.md, Návrat výpravy). */
+    smith?: true;
     /** Lidé z `newcomer` jsou vrácení – ves je prodala a zpět se vrátili. */
     returned?: true;
     /** Otrokyně z `newcomer` – věty v ženském rodě. */

@@ -19,7 +19,8 @@ type Named = Extract<
       | 'married-away'
       | 'newcomer'
       | 'stranded-coins'
-      | 'horses-shod';
+      | 'horses-shod'
+      | 'trip-turned';
   }
 >;
 
@@ -35,6 +36,7 @@ const NAMED_KINDS: ReadonlySet<ChronicleEvent['kind']> = new Set<Named['kind']>(
   'newcomer',
   'stranded-coins',
   'horses-shod',
+  'trip-turned',
 ]);
 
 /** Má událost jméno vsi, které smí být maskované? */

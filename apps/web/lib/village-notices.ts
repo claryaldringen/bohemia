@@ -119,6 +119,8 @@ export type NoticeKind =
   /** K ženě se přiženil muž z okolí (kinship.md – Sňatky z okolí, Martin 19. 10. 2026). */
   | 'groom-from-outside'
   | 'married-away'
+  /** Kovář nebo partner, o kterého ves žádala, se na rozkaz otočil domů (trade.md – Návrat výpravy). */
+  | 'trip-turned'
   | 'part-forest'
   /** Zemská stezka a obchod se sousedy (trade.md). */
   | 'trail-built'
@@ -569,6 +571,11 @@ const CHRONICLE_NOTICES: Partial<
       entry.villageName === undefined
         ? 'Ženich z okolí'
         : `Ženich ${fromVillage(entry.villageName)}`,
+  }),
+  'trip-turned': (entry) => ({
+    kind: 'trip-turned',
+    tone: 'info',
+    text: `${entry.smith ? 'Kovář' : entry.groom ? 'Ženich' : 'Nevěsta'} ${fromVillage(entry.villageName ?? '')} nepřijde`,
   }),
   'married-away': (entry) => ({
     kind: 'married-away',

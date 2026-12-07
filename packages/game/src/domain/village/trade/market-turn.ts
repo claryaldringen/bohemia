@@ -6,7 +6,9 @@ import type { MarketTrip, TradeExpedition, VillageState } from '../types';
 // se otočí a vrátí se stejnou cestou se vším, co nese – nic neprodá ani nekoupí. Záměr hráče je ve
 // stavu (`MarketTrip.turnedDay`, nový `returnDay`); co výprava nese (koně, vozy, lidé po kusech), je
 // v příjezdu ve schránce hostitele – pošta ho odtud vezme a domů zapíše výsledek `turned` na den
-// návratu (`market-turn` v odchozí schránce, `application/village-mail.ts`).
+// návratu (`market-turn` v odchozí schránce, `application/village-mail.ts`). Martin 7. 12. 2026
+// („Ano, mají“): Domů má i kovář a partner, kteří jdou na žádost jiné vsi (ves, která žádala, dostane
+// zprávu – `trip-turned`), a zásilka dávek pánovi (`turnShipmentHome`).
 
 /** Výprava už ve vsi není (vrátila se, nebo neexistuje). */
 export const TURN_GONE = 'Výprava už není na cestě.';
@@ -14,21 +16,30 @@ export const TURN_GONE = 'Výprava už není na cestě.';
 export const TURN_AT_MARKET = 'Výprava už došla na trh.';
 /** Výprava se už vrací. */
 export const TURN_HOMEWARD = 'Výprava už jde domů.';
-/** Kovář jde kovat koně jiné vsi, partner za hledajícím – jdou na žádost jiné vsi. */
-export const TURN_ERRAND = 'Výprava jde na žádost jiné vsi.';
-/** Zásilka (dávky, zboží jiné vsi) a výprava k dřívějšímu sousedovi. */
+/** Výprava k dřívějšímu sousedovi a zásilka jiná než dávky pánovi. */
 export const TURN_NOT_TRIP = 'Tahle výprava se vrátit nedá.';
+/** Zásilka je v cílové vsi (nebo tam bude dřív, než se otočí). */
+export const TURN_AT_TARGET = 'Zásilka už došla.';
 
 /**
  * Proč se výprava `e` na rozkaz Domů v den `day` (spočtený den vsi – otočí se ráno dne `day + 1`)
- * vrátit nedá; null – dá. Jen výprava na trh, která ještě nedošla k hostiteli (`arriveDay`) a nevrací
- * se; kovář a partner (jdou na žádost jiné vsi) ne – návrh Clauda. Zásilka (dávky pánovi) ne – otázka
- * pro Martina (trade.md – Návrat výpravy).
+ * vrátit nedá; null – dá. Výprava na trh (i kovář a partner, kteří jdou na žádost jiné vsi – Martin
+ * 7. 12. 2026: „Ano, mají“), která ještě nedošla k hostiteli (`arriveDay`) a nevrací se; zásilka
+ * dávek pánovi (`purpose` `'levy'`) zapsaná v databázi (`shipmentId`), která ještě nedošla do cíle.
+ * Jiné zásilky (výkupné, dar, splátka…) a výprava k dřívějšímu sousedovi ne (trade.md – Návrat
+ * výpravy).
  */
 export function turnHomeRefusal(e: TradeExpedition, day: number): string | null {
+  if (e.kind === 'shipment') {
+    if (e.purpose !== 'levy' || e.arriveDay === undefined || e.shipmentId === undefined) {
+      return TURN_NOT_TRIP;
+    }
+    if (e.turnedDay !== undefined) return TURN_HOMEWARD;
+    if (day + 1 >= e.arriveDay) return TURN_AT_TARGET;
+    return null;
+  }
   if (e.kind !== 'market' || !e.market) return TURN_NOT_TRIP;
   if (e.market.turnedDay !== undefined) return TURN_HOMEWARD;
-  if (e.by === 'smith' || e.by === 'kin') return TURN_ERRAND;
   if (day + 1 >= e.market.arriveDay) return TURN_AT_MARKET;
   return null;
 }
@@ -69,6 +80,14 @@ export function turnMarketTripHome(
   const market = e.market!;
   const turnDay = day + 1;
   const returnDay = turnedReturnDay({ startedDay: e.startedDay, market }, turnDay);
+  // kovář je pryč do dne návratu (`away` – smith-visit.ts); dva kováři se stejným dnem návratu
+  // jsou si rovni – domů jde ten s nižším id
+  if (e.by === 'smith') {
+    const smith = next.people.find(
+      (p) => p.away?.kind === 'craft' && p.away.untilDay === market.returnDay,
+    );
+    if (smith) smith.away = { kind: 'craft', untilDay: returnDay };
+  }
   market.turnedDay = turnDay;
   market.returnDay = returnDay;
   e.days = returnDay - e.startedDay;
@@ -80,4 +99,68 @@ export function turnMarketTripHome(
     body: { kind: 'market-turn', key: market.key, returnDay },
   });
   return { ok: true, state: next, returnDay };
+}
+
+/**
+ * Den návratu zásilky otočené ráno dne `turnDay` – jako výprava na trh (`turnedReturnDay`): po zemi
+ * den otočení + tolik dní, kolik šla ven; člunem poměrem dní zpět a tam (tam = `arriveDay −
+ * startedDay`, zpět zbytek `days`).
+ */
+function turnedShipmentReturnDay(
+  e: Pick<TradeExpedition, 'startedDay' | 'days' | 'boats'> & { arriveDay: number },
+  turnDay: number,
+): number {
+  const out = Math.max(0, turnDay - e.startedDay);
+  const there = e.arriveDay - e.startedDay;
+  if ((e.boats?.length ?? 0) === 0 || there <= 0) return turnDay + out;
+  return turnDay + Math.ceil((out * Math.max(0, e.days - there)) / there);
+}
+
+/**
+ * Hráč otočí zásilku dávek `expeditionId` domů (kopie stavu; den `day` je spočtený – otočí se ráno
+ * dne `day + 1`): `turnedDay`, `days` a `cost` do návratu nosičů (čluny a voli doma s nimi). Zboží
+ * a lidé už ze vsi odešli – vrátí je zpáteční událost zásilky (`ship-back`) v den návratu, kterou
+ * zapíše use-case (`turnShipment` v `application/shipments.ts`) i se zrušením příchodu do cíle.
+ */
+export function turnShipmentHome(
+  state: VillageState,
+  day: number,
+  expeditionId: number,
+):
+  | { ok: true; state: VillageState; returnDay: number; turnedDay: number; shipmentId: string }
+  | { ok: false; reason: string } {
+  const found = state.trade?.expeditions.find((e) => e.id === expeditionId);
+  if (!found) return { ok: false, reason: TURN_GONE };
+  const refusal = turnHomeRefusal(found, day);
+  if (refusal !== null) return { ok: false, reason: refusal };
+  const next = cloneState(state);
+  const e = next.trade!.expeditions.find((x) => x.id === expeditionId)!;
+  const turnDay = day + 1;
+  const returnDay = turnedShipmentReturnDay({ ...e, arriveDay: e.arriveDay! }, turnDay);
+  e.turnedDay = turnDay;
+  e.days = returnDay - e.startedDay;
+  e.cost = e.porters * e.days;
+  return { ok: true, state: next, returnDay, turnedDay: turnDay, shipmentId: e.shipmentId! };
+}
+
+/**
+ * Tlačítko Domů u výpravy vsi (trade.md – Návrat výpravy): zásilka dávek (`turnShipmentHome` – vrátí
+ * i `shipmentId` a den otočení pro use-case), jinak výprava na trh (`turnMarketTripHome`).
+ */
+export function turnExpeditionHome(
+  state: VillageState,
+  day: number,
+  expeditionId: number,
+):
+  | {
+      ok: true;
+      state: VillageState;
+      returnDay: number;
+      turnedDay?: number;
+      shipmentId?: string;
+    }
+  | { ok: false; reason: string } {
+  const found = state.trade?.expeditions.find((e) => e.id === expeditionId);
+  if (found?.kind === 'shipment') return turnShipmentHome(state, day, expeditionId);
+  return turnMarketTripHome(state, day, expeditionId);
 }

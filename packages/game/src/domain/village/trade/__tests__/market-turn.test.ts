@@ -6,13 +6,16 @@ import { applyMarketResult, departMarket } from '../market-trip';
 import { marketResult } from '../market';
 import {
   TURN_AT_MARKET,
-  TURN_ERRAND,
+  TURN_AT_TARGET,
   TURN_GONE,
   TURN_HOMEWARD,
   TURN_NOT_TRIP,
+  turnExpeditionHome,
   turnHomeRefusal,
   turnMarketTripHome,
 } from '../market-turn';
+import { dispatchShipment, receiveShipment } from '../../../vassalage/shipment';
+import { DAY, bundle, sender, stagesOf } from '../../../vassalage/__tests__/shipment-fixtures';
 import { D, homeVillage, target } from './market-fixtures';
 
 // Návrat výpravy na rozkaz – tlačítko Domů (trade.md – Jak je postavené, Návrat výpravy; Martin
@@ -56,7 +59,7 @@ describe('turnMarketTripHome – výprava se otočí domů', () => {
     expect(turned).toMatchObject({ ok: true, returnDay: D + 1 });
   });
 
-  it('odmítne výpravu na trhu, vracející se, neznámou a výpravu na žádost jiné vsi', () => {
+  it('odmítne výpravu na trhu, vracející se a neznámou', () => {
     const { state, id } = sent();
     // ráno D + 7 je na trhu – v den D + 6 už se otočit nestihne
     expect(turnMarketTripHome(state, D + 6, id)).toEqual({ ok: false, reason: TURN_AT_MARKET });
@@ -68,15 +71,31 @@ describe('turnMarketTripHome – výprava se otočí domů', () => {
       reason: TURN_HOMEWARD,
     });
     const e = state.trade!.expeditions.find((x) => x.id === id)!;
-    expect(turnHomeRefusal({ ...e, by: 'smith' }, D + 2)).toBe(TURN_ERRAND);
-    expect(turnHomeRefusal({ ...e, by: 'kin' }, D + 2)).toBe(TURN_ERRAND);
+    // kovář a partner na žádost jiné vsi Domů mají (Martin 7. 12. 2026: „Ano, mají“)
+    expect(turnHomeRefusal({ ...e, by: 'smith' }, D + 2)).toBeNull();
+    expect(turnHomeRefusal({ ...e, by: 'kin' }, D + 2)).toBeNull();
     expect(turnHomeRefusal({ ...e, by: 'villagers' }, D + 2)).toBeNull();
     expect(turnHomeRefusal({ ...e, by: 'steward' }, D + 2)).toBeNull();
-    // zásilka (dávky pánovi) a výprava k dřívějšímu sousedovi tlačítko nemají
+    // výprava k dřívějšímu sousedovi (nová nevyrazí) a zásilka bez dávek tlačítko nemají
     const plain = structuredClone(e);
     delete plain.market;
     expect(turnHomeRefusal({ ...plain, kind: 'shipment' }, D + 2)).toBe(TURN_NOT_TRIP);
     expect(turnHomeRefusal({ ...plain, kind: undefined }, D + 2)).toBe(TURN_NOT_TRIP);
+  });
+
+  it('kovář jde domů s výpravou – doma je v nový den návratu', () => {
+    const { state, id } = sent();
+    const s = structuredClone(state);
+    s.trade!.expeditions.find((x) => x.id === id)!.by = 'smith';
+    const smith = s.people.find((p) => p.sex === 'male' && !p.away)!;
+    smith.away = { kind: 'craft', untilDay: D + 14 };
+    const turned = turnMarketTripHome(s, D + 2, id);
+    if (!turned.ok) throw new Error(turned.reason);
+    expect(turned.returnDay).toBe(D + 5);
+    expect(turned.state.people.find((p) => p.id === smith.id)!.away).toEqual({
+      kind: 'craft',
+      untilDay: D + 5,
+    });
   });
 
   it('člunem zpět proti proudu – cesta zpět poměrem dní tam a zpět', () => {
@@ -158,5 +177,123 @@ describe('otočená výprava doma', () => {
     expect(s.orders).toEqual([
       { villageId: 'm', name: 'Lhota', good: 'pottery', amount: 5, day: D - 3, status: 'open' },
     ]);
+  });
+});
+
+describe('zásilka dávek pánovi – Domů (Martin 7. 12. 2026: „Ano, mají“)', () => {
+  /** Ves poslala v den DAY zásilku dávek 400 kg obilí 3 mapy daleko (zásilka v databázi `s1`). */
+  function shipped(purpose = 'levy'): { state: VillageState; id: number; arrivesDay: number } {
+    const out = dispatchShipment(sender(), DAY, {
+      bundle: bundle({ grainKg: 400 }),
+      cells: 3,
+      stages: stagesOf(3),
+      firstStep: 'E',
+      purpose,
+    });
+    if (!out.ok) throw new Error(out.reason);
+    const e = out.state.trade!.expeditions.at(-1)!;
+    e.shipmentId = 's1';
+    return { state: out.state, id: e.id, arrivesDay: out.arrivesDay };
+  }
+
+  it('zásilka si pamatuje účel a den příchodu do cíle', () => {
+    const { state, id, arrivesDay } = shipped();
+    const e = state.trade!.expeditions.find((x) => x.id === id)!;
+    expect(e).toMatchObject({ kind: 'shipment', purpose: 'levy', arriveDay: arrivesDay });
+    expect(arrivesDay).toBeGreaterThan(DAY + 2);
+  });
+
+  it('otočí se ráno dne po kliknutí a doma je za tolik dní, kolik šla ven', () => {
+    const { state, id } = shipped();
+    const turned = turnExpeditionHome(state, DAY + 1, id);
+    if (!turned.ok) throw new Error(turned.reason);
+    // otočí se ráno DAY + 2, šla 2 dny – doma DAY + 4
+    expect(turned).toMatchObject({ returnDay: DAY + 4, shipmentId: 's1', turnedDay: DAY + 2 });
+    const e = turned.state.trade!.expeditions.find((x) => x.id === id)!;
+    expect(e.turnedDay).toBe(DAY + 2);
+    expect(e.days).toBe(4);
+    expect(e.cost).toBe(e.porters * 4);
+    expect(state.trade!.expeditions.find((x) => x.id === id)!.turnedDay).toBeUndefined();
+  });
+
+  it('odmítne došlou, otočenou a zásilku jiného účelu', () => {
+    const { state, id, arrivesDay } = shipped();
+    expect(turnExpeditionHome(state, arrivesDay - 1, id)).toEqual({
+      ok: false,
+      reason: TURN_AT_TARGET,
+    });
+    const turned = turnExpeditionHome(state, DAY + 1, id);
+    if (!turned.ok) throw new Error(turned.reason);
+    expect(turnExpeditionHome(turned.state, DAY + 2, id)).toEqual({
+      ok: false,
+      reason: TURN_HOMEWARD,
+    });
+    const ransom = shipped('ransom');
+    expect(turnExpeditionHome(ransom.state, DAY + 1, ransom.id)).toEqual({
+      ok: false,
+      reason: TURN_NOT_TRIP,
+    });
+  });
+
+  it('vrácená otočená zásilka – kronika řekne, že se vrátila na rozkaz', () => {
+    const { state } = shipped();
+    const s = structuredClone(state);
+    const body = dispatchShipment(sender(), DAY, {
+      bundle: bundle({ grainKg: 400 }),
+      cells: 3,
+      stages: stagesOf(3),
+      firstStep: 'E',
+      purpose: 'levy',
+      toName: 'Lhota',
+    });
+    if (!body.ok) throw new Error(body.reason);
+    const events = receiveShipment(s, DAY + 4, {
+      ...body.body,
+      fromName: 'Lhota',
+      returned: true,
+      turned: true,
+    });
+    expect(events.at(-1)).toMatchObject({
+      kind: 'shipment-received',
+      villageName: 'Lhota',
+      returned: true,
+      turned: true,
+    });
+  });
+});
+
+describe('kovář a partner otočení domů – zpráva vsi, která o ně žádala', () => {
+  function told(body: Extract<VillageEvent['body'], { kind: 'trip-turned' }>): VillageState {
+    const events: VillageEvent[] = [{ id: 't', seq: 1, villageId: 'h', day: D + 1, body }];
+    return advanceVillage(homeVillage(), D + 1, null, null, events);
+  }
+
+  it('kovář nepřijde – kronika se jménem jeho vsi', () => {
+    const next = told({
+      kind: 'trip-turned',
+      key: 'market:m:3',
+      by: 'smith',
+      fromVillageId: 'm',
+      fromName: 'Lhota',
+    });
+    expect(next.chronicle.filter((e) => e.kind === 'trip-turned')).toEqual([
+      { day: D + 1, kind: 'trip-turned', by: 'smith', villageName: 'Lhota', villageId: 'm' },
+    ]);
+  });
+
+  it('ženich nepřijde – svatba se nekoná', () => {
+    const next = told({
+      kind: 'trip-turned',
+      key: 'market:m:4',
+      by: 'kin',
+      fromVillageId: 'm',
+      fromName: 'Lhota',
+      groom: true,
+    });
+    expect(next.chronicle.find((e) => e.kind === 'trip-turned')).toMatchObject({
+      by: 'kin',
+      groom: true,
+      villageName: 'Lhota',
+    });
   });
 });

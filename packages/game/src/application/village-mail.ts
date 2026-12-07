@@ -7,6 +7,7 @@ import {
   marketResultRef,
   roundGold,
   type MarketArrival,
+  type MarketMailBody,
   type MarketResult,
   type MarketTrip,
   type VillageMail,
@@ -489,8 +490,33 @@ async function turnTrip(
   if (arrival?.kind !== 'market-arrive') return false;
   const result = marketResult(arrival.arrival, { turned: true });
   const written = await post(deps, returnedMail(homeId, returnDay, result));
+  const errand = turnedErrand(arrival.arrival);
+  if (errand) {
+    // kovář nebo partner nepřijde – ves, která o něj žádala, dostane zprávu (Martin 7. 12. 2026:
+    // „Ano, mají“); den, který hostitel ještě nespočítal
+    await post(deps, {
+      villageId: host.id,
+      day: Math.max(mail.day, host.state.lastDay + 1),
+      ref: `${key}:turned`,
+      body: { kind: 'trip-turned', key, ...errand },
+    });
+  }
   await deps.villages.inbox.withdraw(host.id, ref);
   return written;
+}
+
+/**
+ * Kovář (`service`) nebo partner (`kin` – ženich, když jde muž) z příjezdu otočené výpravy – pro
+ * zprávu `trip-turned` vsi, která o něj žádala; obyčejná výprava na trh null.
+ */
+function turnedErrand(
+  arrival: MarketArrival,
+): Omit<Extract<MarketMailBody, { kind: 'trip-turned' }>, 'kind' | 'key'> | null {
+  const from = { fromVillageId: arrival.fromVillageId, fromName: arrival.fromName };
+  if (arrival.service) return { by: 'smith', ...from };
+  if (!arrival.kin) return null;
+  const groom = arrival.people?.some((g) => g.good === 'men') === true;
+  return { by: 'kin', ...(groom ? { groom: true as const } : {}), ...from };
 }
 
 /**

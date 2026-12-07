@@ -1435,7 +1435,9 @@ jedním `stampsOfVillages`. Panel jen ikony s čísly, slova v popiscích; cizí
 **Tlačítko Domů** (trade.md – Jak je postavené, Návrat výpravy): `CaravanPanel.turnable` – id výpravy
 vsi, která jde ven a dá se otočit (`SceneExpedition.home` `'ready'` z `turnHomeRefusal` ve
 `lib/caravan-view.ts`; u nohy registru jiné mapy podle `expeditionId`, jen vlastní ves a cesta tam);
-otočená (`home` `'turned'`) jde v panelu domů s nákladem `give` bez tlačítka. `TurnHomeButton`
+otočená (`home` `'turned'`) jde v panelu domů s nákladem `give` bez tlačítka. Totéž kovář, partner
+a zásilka dávek (`tradeCaravans` – otočená zásilka nese zpět `give` i lidi `leavingOf`, čluny
+`homewardBoats` podle `TradeExpedition.turnedDay`; Martin 7. 12. 2026: „Ano, mají“). `TurnHomeButton`
 v `caravan.tsx` (ikona `alarm-return` jako Domů u skupiny výpravy, popis v `Tooltip`, právo `trade`
 – `useRightDenied`, odmítnutí serveru u kurzoru přes `Tooltip.denied`) → `onTurnCaravanHome`
 (`SelectionPanel`, `village-commands.ts`) → server action `turnTripHome` (`app/game/actions/market.ts`,

@@ -46,6 +46,10 @@ export function createShipmentRepository(db: Database): ShipmentRepository {
       const [row] = await db.select().from(shipment).where(eq(shipment.refId, refId)).limit(1);
       return row ? toRecord(row) : null;
     },
+    async byId(id) {
+      const [row] = await db.select().from(shipment).where(eq(shipment.id, id)).limit(1);
+      return row ? toRecord(row) : null;
+    },
     async unposted() {
       const rows = await db
         .select()

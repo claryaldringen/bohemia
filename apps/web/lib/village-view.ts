@@ -206,6 +206,14 @@ export function chronicle(state: VillageState, name: string): VillageView['chron
         ? { villageName: event.villageName }
         : {}),
       ...(event.kind === 'married-away' && event.groom ? { groom: true as const } : {}),
+      // kovář nebo partner, o kterého ves žádala, se otočil domů (trade.md – Návrat výpravy)
+      ...(event.kind === 'trip-turned'
+        ? {
+            villageName: event.villageName,
+            ...(event.by === 'smith' ? { smith: true as const } : {}),
+            ...(event.groom ? { groom: true as const } : {}),
+          }
+        : {}),
       ...(event.kind === 'emergency-slaughter' ? { animals: event.animals } : {}),
       ...(event.kind === 'led-settled' ? { slaves: event.slaves, free: event.free } : {}),
       ...((event.kind === 'team-ready' ||

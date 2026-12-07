@@ -182,3 +182,59 @@ describe('turnTripHome – výprava na trh se na rozkaz vrátí domů', () => {
     ]);
   });
 });
+
+describe('turnTripHome – kovář a partner na žádost jiné vsi (Martin 7. 12. 2026: „Ano, mají“)', () => {
+  /** Výprava z D jako kovář nebo partner – `by` doma i služba / partner v příjezdu u hostitele. */
+  async function errand(w: World, by: 'smith' | 'kin'): Promise<{ id: number; key: string }> {
+    const trip = await sent(w);
+    const rec = (await w.villages.find(w.h))!;
+    const state = structuredClone(rec.state);
+    state.trade!.expeditions.find((e) => e.id === trip.id)!.by = by;
+    await w.villages.save(w.h, state, rec.version);
+    const event = w.villages.inbox.events.find(
+      (e) => e.body.kind === 'market-arrive' && e.body.arrival.key === trip.key,
+    )!;
+    if (event.body.kind !== 'market-arrive') throw new Error('Chybí příjezd.');
+    if (by === 'smith') event.body.arrival.service = { kind: 'shoeing', horses: 2 };
+    else {
+      event.body.arrival.kin = { seekerId: 5 };
+      event.body.arrival.people = [{ good: 'men', people: [] }];
+    }
+    return trip;
+  }
+
+  it('kovář se vrátí a ves, která o něj žádala, dostane zprávu v den otočení', async () => {
+    const w = await world();
+    const { id, key } = await errand(w, 'smith');
+    await load(w, w.h, D + 2);
+    expect(await turn(w, id, D + 2)).toEqual({ ok: true, returnDay: D + 5 });
+    const hostMail = await w.villages.inbox.pending(w.m, D - 6, TOTAL_GAME_DAYS);
+    expect(hostMail.map((e) => [e.body.kind, e.day])).toEqual([['trip-turned', D + 3]]);
+    expect(hostMail[0]!.body).toEqual({
+      kind: 'trip-turned',
+      key,
+      by: 'smith',
+      fromVillageId: w.h,
+      fromName: 'Vlkov',
+    });
+    const host = await advance(w, w.m, D + 3);
+    expect(host.chronicle.find((e) => e.kind === 'trip-turned')).toEqual({
+      day: D + 3,
+      kind: 'trip-turned',
+      by: 'smith',
+      villageName: 'Vlkov',
+      villageId: w.h,
+    });
+  });
+
+  it('ženich se vrátí – nevěstina ves dostane zprávu, že svatba nebude', async () => {
+    const w = await world();
+    const { id } = await errand(w, 'kin');
+    await load(w, w.h, D + 2);
+    expect(await turn(w, id, D + 2)).toEqual({ ok: true, returnDay: D + 5 });
+    const hostMail = await w.villages.inbox.pending(w.m, D - 6, TOTAL_GAME_DAYS);
+    expect(hostMail.map((e) => e.body)).toEqual([
+      expect.objectContaining({ kind: 'trip-turned', by: 'kin', groom: true }),
+    ]);
+  });
+});

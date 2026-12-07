@@ -421,5 +421,40 @@ describe('kronika – výprava na trh (markets.md – Pravidla 2 a 3)', () => {
     expect(returned({ villageName: '', turned: true })).toBe(
       'Výprava se na rozkaz vrátila se vším, co nesla.',
     );
+    // kovář a partner na žádost jiné vsi (Martin 7. 12. 2026: „Ano, mají“)
+    expect(returned({ unsold: { ironBars: 2 }, turned: true, by: 'smith' })).toBe(
+      'Kovář na cestě do vsi Lhota se na rozkaz vrátil – koně neokoval.',
+    );
+    expect(returned({ turned: true, by: 'kin' })).toBe(
+      'Výprava na svatbu do vsi Lhota se na rozkaz vrátila – svatba nebude.',
+    );
+    expect(returned({ villageName: '', turned: true, by: 'kin' })).toBe(
+      'Výprava na svatbu se na rozkaz vrátila – svatba nebude.',
+    );
+  });
+
+  it('kovář nebo partner, o kterého ves žádala, se otočil domů', () => {
+    const turned = (fields: Partial<Extract<ChronicleEvent, { kind: 'trip-turned' }>>): string =>
+      chronicleText(
+        {
+          day: DAY,
+          kind: 'trip-turned',
+          by: 'smith',
+          villageName: 'Lhota',
+          villageId: 'l',
+          ...fields,
+        },
+        'Ves',
+      );
+    expect(turned({})).toBe('Kovář ze vsi Lhota se na cestě vrátil domů – koně neokuje.');
+    expect(turned({ by: 'kin', groom: true })).toBe(
+      'Ženich ze vsi Lhota se na cestě vrátil domů – svatba nebude.',
+    );
+    expect(turned({ by: 'kin' })).toBe(
+      'Nevěsta ze vsi Lhota se na cestě vrátila domů – svatba nebude.',
+    );
+    expect(turned({ villageName: '' })).toBe(
+      'Kovář ze sousední vsi se na cestě vrátil domů – koně neokuje.',
+    );
   });
 });

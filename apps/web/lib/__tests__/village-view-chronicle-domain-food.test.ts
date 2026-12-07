@@ -38,6 +38,21 @@ describe('kronika – jídlo domény', () => {
     );
   });
 
+  it('zásilka dávek otočená domů (tlačítko Domů)', () => {
+    const e: ChronicleEvent = {
+      day: 1,
+      kind: 'shipment-received',
+      villageName: 'Dub',
+      goods,
+      purpose: 'levy',
+      returned: true,
+      turned: true,
+    };
+    expect(chronicleText(e, 'Ves')).toBe(
+      'Zásilka na cestě do vsi Dub se na rozkaz vrátila – 500 kg obilí a 2 ks dobytka.',
+    );
+  });
+
   it('obyčejná zásilka zůstává beze změny', () => {
     const e: ChronicleEvent = { day: 1, kind: 'shipment-received', villageName: 'Dub', goods };
     expect(chronicleText(e, 'Ves')).toBe(
