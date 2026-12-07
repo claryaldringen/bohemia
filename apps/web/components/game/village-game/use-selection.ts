@@ -113,7 +113,7 @@ export function useSelection({
 
   useEffect(() => {
     setE2EHook('selectPerson', (id) => setSelected({ kind: 'person', id }));
-    setE2EHook('selectPeople', (ids) => setSelected(peopleTarget(ids)));
+    setE2EHook('selectPeople', (ids, carts) => setSelected(peopleTarget(ids, undefined, carts)));
     setE2EHook('selectRoad', (id) => setSelected({ kind: 'road', id }));
     setE2EHook('selectBridge', (id) => setSelected({ kind: 'bridge', id }));
     return () => {

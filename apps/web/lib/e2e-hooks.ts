@@ -73,6 +73,8 @@ export interface E2EHooks {
     awayHorses: number[];
     /** Kroužek výběru pod vybraným mužem výjezdu (jede s ním); nikdo vybraný na výjezdu – null. */
     selected: { x: number; z: number } | null;
+    /** Jha vozů s jídlem za hloučky výprav (journey-carts.ts); skrytý vůz ne. */
+    carts: { x: number; z: number }[];
   };
   /**
    * Mlha cizí mapy výjezdu i tažení v bodě (x, z) (journey.md – Scéna cizí mapy): neobjevené,
@@ -102,8 +104,11 @@ export interface E2EHooks {
   dropServerEvents?: () => void;
   /** Vybere člověka vsi (id), jako by hráč klikl na jeho postavu – postavy ve scéně chodí. */
   selectPerson?: (id: number) => void;
-  /** Vybere víc lidí vsi najednou (výsledek Shift + kliku) – postavy chodí a v e2e bývají uvnitř domů. */
-  selectPeople?: (ids: readonly number[]) => void;
+  /**
+   * Vybere víc lidí vsi najednou (výsledek Shift + kliku) – postavy chodí a v e2e bývají uvnitř domů;
+   * `carts` – i vozy vsi (Shift + klik na vůz – vozy s jídlem).
+   */
+  selectPeople?: (ids: readonly number[], carts?: readonly number[]) => void;
   /** Postava člověka vsi (id) na obrazovce v CSS px, nebo null, když není vidět – kam kliknout (i se Shiftem). */
   personOnScreen?: (id: number) => { x: number; y: number } | null;
   /** Vybere cestu hráče (id kteréhokoli úseku) – úzký pás cesty se v softwarovém kreslení špatně trefuje. */

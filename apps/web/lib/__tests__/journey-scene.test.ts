@@ -170,6 +170,17 @@ describe('sceneJourneysOf', () => {
     expect(list.map((j) => j.men.length)).toEqual([1, 2]);
   });
 
+  it('vozy s jídlem jedou se svým hloučkem (Úloha B2); hlouček bez vozu je nemá', () => {
+    const carted = view();
+    const party = carted.parties[0]!;
+    party.groups.push({ id: 1, cell: HOME, pos: { x: 9, z: 9 }, goal: null, arrived: true });
+    party.people = [person(7, 0), person(8, 1)];
+    party.carts = [{ cartId: 4, kind: 'four-wheel', group: 1, foodKg: 640 }];
+    const list = sceneJourneysOf({ own: [carted], visitors: [], cell: HOME, villageId: 'v1' });
+    expect(list[0]!.carts).toBeUndefined();
+    expect(list[1]!.carts).toEqual([{ cartId: 4, kind: 'four-wheel', foodKg: 640 }]);
+  });
+
   it('hlouček, který vyrazil, nese, kde a kdy naposledy stál (setOut); stojící ne', () => {
     const going = view();
     const party = going.parties[0]!;

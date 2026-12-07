@@ -73,7 +73,7 @@ function visitorsDeps(): VisitorsDeps {
  */
 export async function commandExpeditionForPlayer(
   playerId: string,
-  input: { villageId: string; people: number[]; command: ExpeditionCommand },
+  input: { villageId: string; people: number[]; carts?: number[]; command: ExpeditionCommand },
 ): Promise<ExpeditionResult | { error: string }> {
   const full = { ...input, playerId, now: new Date() };
   const first = await commandParty(launchDeps(), full);

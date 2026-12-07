@@ -1084,6 +1084,47 @@ describe('selectionDetails – víc vybraných lidí', () => {
       expect.objectContaining({ personId: 6, rider: false, inParty: false }),
     ]);
   });
+
+  it('vozy (Úloha B2): vybraný vůz doma bez obilí (bez volů zašedlý), vůz skupiny s obilím', () => {
+    const withCarts = {
+      ...scene,
+      labor: { persons: [person(5, 'villager'), person(6, 'villager')] },
+      carts: [
+        { id: 7, kind: 'four-wheel', x: 0, z: 0, condition: 1, job: null },
+        { id: 8, kind: 'two-wheel', x: 0, z: 0, condition: 1, job: null, unhitched: true },
+      ],
+    } as unknown as SceneVillage;
+    const member = { group: 1, lord: false, rider: false, mounted: false, horse: null };
+    const parties = [
+      {
+        id: 1,
+        phase: 'out',
+        groups: [{ id: 1, cell: { x: 2, y: 2 }, pos: { x: 0, z: 0 }, goal: null, arrived: true }],
+        people: [{ ...member, personId: 6, strength: 0.4 }],
+        foodDays: 40,
+        carts: [
+          { cartId: 3, kind: 'two-wheel', group: 1, foodKg: 312.6 },
+          { cartId: 4, kind: 'two-wheel', group: 2, foodKg: 400 },
+        ],
+      },
+    ] as unknown as Parameters<typeof selectionDetails>[5];
+    const details = selectionDetails(
+      view,
+      withCarts,
+      { kind: 'people', ids: [5, 6], carts: [7, 8, 9] },
+      null,
+      null,
+      parties,
+      [],
+      { x: 1, y: 1 },
+    );
+    if (details?.kind !== 'people') throw new Error('people');
+    expect(details.carts).toEqual([
+      { id: 7, kind: 'four-wheel', foodKg: null, unhitched: false },
+      { id: 8, kind: 'two-wheel', foodKg: null, unhitched: true },
+      { id: 3, kind: 'two-wheel', foodKg: 313, unhitched: false },
+    ]);
+  });
 });
 
 describe('selectionDetails – vinice', () => {

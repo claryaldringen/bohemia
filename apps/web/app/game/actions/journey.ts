@@ -11,8 +11,9 @@ import { INVALID_INPUT, NOT_SIGNED_IN, playerId } from './_shared';
 // logika tady.
 
 /**
- * Příkaz vybraným lidem vsi (expeditions.md – Výběr a skupina) `{ villageId, people, command }`:
- * Jdi sem, Přes okraj, Domů, Osedlat, Sesednout. Napřed rozkaz lidem, kteří už jsou ve výpravě
+ * Příkaz vybraným lidem vsi (expeditions.md – Výběr a skupina) `{ villageId, people, carts?,
+ * command }`: Jdi sem, Přes okraj, Domů, Osedlat, Sesednout; vybrané vozy vsi (`carts` – vozy
+ * s jídlem, groups.md – Rozhodnutí plánu 16) jedou s lidmi ze vsi při rozkazu. Napřed rozkaz lidem, kteří už jsou ve výpravě
  * (bez zámku vsi – jen záměr), jsou-li ve výběru lidé ze vsi, přidá je `musterExpedition` pod
  * zámkem hráče (právo `war`). `{ ok }`, nebo důvod odmítnutí česky.
  */

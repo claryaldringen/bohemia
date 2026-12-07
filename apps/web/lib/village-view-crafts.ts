@@ -23,6 +23,8 @@ import {
   cartCondition,
   cartOrigin,
   cartsAway,
+  DRAFT_OXEN,
+  oxenHome,
   obstacleIndex,
   seasonCrops,
   ploughBlockEndPart,
@@ -497,10 +499,12 @@ export function sceneCarts(
   landscape: Landscape,
   fields: SceneVillage['fields'],
 ): SceneCart[] {
-  const carts = villageCarts(state);
+  // vůz s výpravou (vozy s jídlem – `Cart.journeyId`) ves doma nemá – kreslí ho scéna za skupinou
+  const carts = villageCarts(state).filter((c) => c.journeyId === undefined);
   if (carts.length === 0) return [];
   const home = cartOrigin(state) ?? (state.pens ?? []).find((p) => p.builtDay !== null) ?? null;
   const away = cartsAway(state);
+  const oxen = oxenHome(state, day);
   const jobs = new Map<number, NonNullable<SceneCart['job']>>();
   for (const e of state.trade?.expeditions ?? []) {
     const ids = e.carts ?? [];
@@ -562,6 +566,7 @@ export function sceneCarts(
       x: home?.x ?? 0,
       z: home?.z ?? 0,
       condition: Math.round(cartCondition(c, day) * 10) / 10,
+      ...(oxen < DRAFT_OXEN[c.kind] ? { unhitched: true as const } : {}),
       job,
       ...(goal ? { goal } : {}),
     };

@@ -107,6 +107,7 @@ export function journeySceneHook(scene: LandscapeScene): NonNullable<E2EHooks['j
       gate: stats.gate,
       awayHorses: stats.awayHorses,
       selected: stats.selected,
+      carts: stats.carts,
     };
   };
 }

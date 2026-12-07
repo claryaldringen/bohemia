@@ -133,9 +133,11 @@ export type VillageTarget =
   /**
    * Víc lidí jedné domovské vsi (expeditions.md – Výběr a skupina): Shift + klik, nebo klik na
    * člena skupiny venku (vybere se celá skupina). Pravé tlačítko jim dá rozkaz. `villageId` jako
-   * u `person` (chybí – ves scény).
+   * u `person` (chybí – ves scény). `carts` – vozy vsi scény vybrané s nimi (Shift + klik na vůz;
+   * vozy s jídlem, groups.md – Rozhodnutí plánu 16): jedou s rozkazem; chybí – žádné (pak i jeden
+   * člověk je `person`).
    */
-  | { kind: 'people'; ids: readonly number[]; villageId?: string }
+  | { kind: 'people'; ids: readonly number[]; villageId?: string; carts?: readonly number[] }
   /**
    * Spřežení volů s rádlem na poli (oxen.md – Výběr spřežení): pořadí spřežení dne
    * (plough-team-renderer.ts) – klik na voly nebo rádlo.

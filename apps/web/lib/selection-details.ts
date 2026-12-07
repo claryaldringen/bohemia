@@ -247,6 +247,12 @@ type SelectionKinds =
        * body 21–23); null – nikdo z nich jídlo nenese (lidé doma, výprava vyslaná dřív).
        */
       foodDays: number | null;
+      /**
+       * Vozy s jídlem (groups.md – Rozhodnutí plánu 16): vybrané vozy vsi doma (`foodKg` null –
+       * obilí naloží při odjezdu; `unhitched` – voli nejsou doma, vůz nevyjede) a za nimi vozy
+       * hloučků vybraných lidí venku s obilím na voze (kg, zaokrouhleno).
+       */
+      carts: { id: number; kind: CartKind; foodKg: number | null; unhitched: boolean }[];
       /** Co o nich ví tlačítka Osedlat, Sesednout a Domů (`expeditionButtons`). */
       states: ExpeditionPersonState[];
     }
@@ -1145,7 +1151,9 @@ function selectionKinds(
   if (target.kind === 'plough-team') return teamDetails(scene, target.team, draft);
   if (target.kind === 'cart') return cartDetails(scene, target.id, draft);
   if (target.kind === 'dwellings') return dwellingsDetails(view, scene, target.ids);
-  if (target.kind === 'people') return peopleDetails(scene, target.ids, parties, homeCell);
+  if (target.kind === 'people') {
+    return peopleDetails(scene, target.ids, target.carts ?? [], parties, homeCell);
+  }
   if (target.kind === 'fields') {
     const fields = (view?.fields ?? []).filter((f) => target.ids.includes(f.id));
     if (fields.length === 0) return null;
@@ -1701,11 +1709,12 @@ function fieldPartDetails(
 
 /**
  * Víc vybraných lidí (expeditions.md – Výběr a skupina): řada portrétů, síla do meče (člen skupiny
- * podle skupiny, jinak podle ves) a stavy tlačítek Osedlat, Sesednout a Domů.
+ * podle skupiny, jinak podle ves), vozy (`peopleCarts`) a stavy tlačítek Osedlat, Sesednout a Domů.
  */
 function peopleDetails(
   scene: SceneVillage,
   ids: readonly number[],
+  cartIds: readonly number[],
   parties: readonly PartyView[],
   homeCell: GridCell | null,
 ): SelectionDetails | null {
@@ -1727,7 +1736,32 @@ function peopleDetails(
     if (state) states.push(state);
   }
   if (people.length === 0) return null;
-  return { kind: 'people', people, strength, foodDays, states };
+  const carts = peopleCarts(scene, ids, cartIds, parties);
+  return { kind: 'people', people, strength, foodDays, carts, states };
+}
+
+/**
+ * Vozy výběru lidí (groups.md – Rozhodnutí plánu 16, Vozy s jídlem): vybrané vozy, které ves má
+ * doma (`SceneVillage.carts` – vůz pryč tam není), a vozy hloučků, ve kterých vybraní lidé venku
+ * jsou (`PartyView.carts`), s obilím na voze.
+ */
+function peopleCarts(
+  scene: SceneVillage,
+  ids: readonly number[],
+  cartIds: readonly number[],
+  parties: readonly PartyView[],
+): Extract<SelectionDetails, { kind: 'people' }>['carts'] {
+  const home = cartIds.flatMap((id) => {
+    const cart = scene.carts?.find((c) => c.id === id);
+    return cart ? [{ id, kind: cart.kind, foodKg: null, unhitched: cart.unhitched === true }] : [];
+  });
+  const away = parties.flatMap((p) => {
+    const groups = new Set(p.people.filter((m) => ids.includes(m.personId)).map((m) => m.group));
+    return (p.carts ?? [])
+      .filter((c) => groups.has(c.group))
+      .map((c) => ({ id: c.cartId, kind: c.kind, foodKg: Math.round(c.foodKg), unhitched: false }));
+  });
+  return [...home, ...away];
 }
 
 /**

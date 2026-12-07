@@ -180,6 +180,19 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
     });
   });
 
+  it('vybraný vůz (Úloha B2) jede s rozkazem – volání nese id vozů', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    const { mode } = mount({ kind: 'people', ids: [5], carts: [7] }, [person(5, 30)]);
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [5],
+      carts: [7],
+      command: { kind: 'go', pos: { x: 10, z: 20 }, cell: { x: 2, y: 3 } },
+    });
+  });
+
   it('dvojité pravé kliknutí nevyšle dvakrát', async () => {
     let finish: (v: unknown) => void = () => undefined;
     commandExpedition.mockReturnValue(new Promise((resolve) => (finish = resolve)));

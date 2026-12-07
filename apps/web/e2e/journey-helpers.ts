@@ -45,6 +45,7 @@ export async function journeyScene(page: Page): Promise<JourneyScene> {
         gate: null,
         awayHorses: [],
         selected: null,
+        carts: [],
       },
   );
 }

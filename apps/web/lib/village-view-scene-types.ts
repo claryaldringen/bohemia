@@ -739,6 +739,11 @@ export interface SceneCart {
   /** Stav vozu 0–1 po desetinách (opotřebení – po CARTS.lifespanYears doslouží). */
   condition: number;
   /**
+   * Voli nejsou doma (`oxenHome` < `DRAFT_OXEN` druhu) – vůz s výpravou nevyjede (vozy s jídlem,
+   * groups.md – Rozhodnutí plánu 16; panel výběru lidí ho ukáže zašedlý). Jinak chybí.
+   */
+  unhitched?: true;
+  /**
    * Co vůz dnes dělá – svoz (`haul`: pole, louka, stromy; i jízdy mimo svoz – uhlí od milíře,
    * osivo na pole, voda od břehu, wagons.md – Co vozy vozí) nebo výprava po stezce (`trade`)
    * s cílem z rozdělení práce dne a nákladem, který veze (snopy ze žně, seno ze seče, klády ke

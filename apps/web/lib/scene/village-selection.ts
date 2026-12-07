@@ -43,16 +43,48 @@ export function selectedPeopleVillage(target: VillageTarget | null): string | un
   return target?.kind === 'person' || target?.kind === 'people' ? target.villageId : undefined;
 }
 
+/** Id vozů vybraných s lidmi (vozy s jídlem – groups.md, Rozhodnutí plánu 16); jinak žádné. */
+export function selectedPeopleCarts(target: VillageTarget | null): readonly number[] {
+  return target?.kind === 'people' ? (target.carts ?? []) : [];
+}
+
 /**
- * Výběr z id lidí vsi `villageId` (chybí – ves scény): nikdo → nic, jeden → člověk, víc → víc lidí.
+ * Výběr z id lidí vsi `villageId` (chybí – ves scény) a vozů vsi scény `carts`: nikdo → nic (bez
+ * lidí zbude první vůz), jeden člověk bez vozů → člověk, jinak víc lidí (s vozy).
  */
-export function peopleTarget(ids: readonly number[], villageId?: string): VillageTarget | null {
+export function peopleTarget(
+  ids: readonly number[],
+  villageId?: string,
+  carts: readonly number[] = [],
+): VillageTarget | null {
   const [first] = ids;
-  if (first === undefined) return null;
+  if (first === undefined) return carts[0] === undefined ? null : { kind: 'cart', id: carts[0] };
   const village = villageId === undefined ? {} : { villageId };
+  if (carts.length > 0) return { kind: 'people', ids, ...village, carts };
   return ids.length === 1
     ? { kind: 'person', id: first, ...village }
     : { kind: 'people', ids, ...village };
+}
+
+/**
+ * Shift / Ctrl + klik na vůz vsi (vozy s jídlem – groups.md, Rozhodnutí plánu 16; jako jednotky
+ * v 0 A.D.) při vybraných lidech: k lidem vsi scény vůz přidá, vybraný ubere; k vybranému vozu lidi přidá klik
+ * na člověka (`nextPeopleSelection`). Lidé jiné vsi vůz vsi scény nevezmou (výběr zůstane).
+ */
+function nextCartSelection(
+  current: VillageTarget | null,
+  clicked: Extract<VillageTarget, { kind: 'cart' }>,
+): VillageTarget | null {
+  const ids = selectedPeopleIds(current);
+  if (selectedPeopleVillage(current) !== undefined) return current;
+  const carts = selectedPeopleCarts(current);
+  return carts.includes(clicked.id)
+    ? peopleTarget(
+        ids,
+        undefined,
+        carts.filter((id) => id !== clicked.id),
+      )
+    : peopleTarget(ids, undefined, [...carts, clicked.id]);
 }
 
 /**
@@ -76,16 +108,22 @@ function nextPeopleSelection(
   const village = clicked.villageId;
   const party = partyOf?.(clicked.id, village) ?? null;
   const group = party && party.length > 0 ? party : [clicked.id];
+  // k vybranému vozu vsi scény přidá člověka vsi scény
+  if (additive && current?.kind === 'cart' && village === undefined) {
+    return peopleTarget(group, undefined, [current.id]);
+  }
   const ids = selectedPeopleIds(current);
   if (!additive || ids.length === 0) return peopleTarget(group, village);
   if (selectedPeopleVillage(current) !== village) return peopleTarget(group, village);
+  const carts = selectedPeopleCarts(current);
   const allIn = group.every((id) => ids.includes(id));
   return allIn
     ? peopleTarget(
         ids.filter((id) => !group.includes(id)),
         village,
+        carts,
       )
-    : peopleTarget([...ids, ...group.filter((id) => !ids.includes(id))], village);
+    : peopleTarget([...ids, ...group.filter((id) => !ids.includes(id))], village, carts);
 }
 
 /**
@@ -95,7 +133,7 @@ function nextPeopleSelection(
  * / Shift (`additive`) přidá obydlí k vybraným obydlím, nebo ho z výběru ubere, když už vybrané
  * je; prázdná zem výběr nechá. Jiný cíl než obydlí (úsek cesty mezi domy, pole…) vybraná obydlí
  * nezruší – klik vedle domu výběr nerozbije; když obydlí vybraná nejsou, vybere se sám (víc
- * najednou jde vybrat jen obydlí a lidi – ti přes `partyOf`).
+ * najednou jde vybrat jen obydlí a lidi – ti přes `partyOf` – a k lidem vozy vsi).
  */
 export function nextSelection(
   current: VillageTarget | null,
@@ -106,6 +144,9 @@ export function nextSelection(
 ): VillageTarget | null {
   if (clicked?.kind === 'person') {
     return nextPeopleSelection(current, clicked, additive, partyOf);
+  }
+  if (clicked?.kind === 'cart' && additive && selectedPeopleIds(current).length > 0) {
+    return nextCartSelection(current, clicked);
   }
   const picked = double && clicked !== null ? wholeTarget(clicked) : clicked;
   if (!additive) return picked;
@@ -238,10 +279,15 @@ export function presentTarget(
     if ((target.kind === 'person' || target.kind === 'people') && target.villageId) return target;
     // zemřelý člověk (villagers.md – Výběr postavy)
     if (target.kind === 'person') return personExists(village, target.id) ? target : null;
-    // víc lidí: zemřelí z výběru vypadnou
+    // víc lidí: zemřelí z výběru vypadnou, vozy, které ves doma nemá (odjely s výpravou,
+    // doslouží – `SceneVillage.carts`), také
     if (target.kind === 'people') {
       const ids = target.ids.filter((id) => personExists(village, id));
-      return ids.length === target.ids.length ? target : peopleTarget(ids);
+      const carts = selectedPeopleCarts(target).filter((id) =>
+        (village.carts ?? []).some((c) => c.id === id),
+      );
+      const same = ids.length === target.ids.length && carts.length === (target.carts ?? []).length;
+      return same ? target : peopleTarget(ids, undefined, carts);
     }
     // spřežení, když se dnes neorá; vůz, který ves už nemá (doslouží)
     if (target.kind === 'plough-team' || target.kind === 'cart') {

@@ -201,6 +201,13 @@ describe('co klik vybere a co ves zvýrazní', () => {
       cart: 5,
       figure: 'drover',
     });
+    // vůz vybraný s lidmi (vozy s jídlem) – kroužek kolem prvního vozu
+    expect(draftSelectionFor({ kind: 'people', ids: [1, 2], carts: [6, 7] }, null)).toEqual({
+      kind: 'cart',
+      cart: 6,
+      figure: 'cart',
+    });
+    expect(draftSelectionFor({ kind: 'people', ids: [1, 2] }, null)).toBeNull();
     expect(draftSelectionFor({ kind: 'cart', id: 5 }, null)).toEqual({
       kind: 'cart',
       cart: 5,

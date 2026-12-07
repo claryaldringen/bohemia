@@ -1668,7 +1668,8 @@ den, carts)` počítá s vozy hloučků den po dni → `PartyView.foodDays`; `Pa
   vsi (`withoutClearings(…, 0)` – jen buňky paseky) – kromě průseků cest a mostů (`MARCH_ROAD`,
   `MARCH_BRIDGE`); paměť v `ctx.grids` (`cart:` + políčko a den). Cíl v lese se posune na nejbližší
   místo, kam vůz dojede (`settleGoal`). Paseky nejsou det-math – jen server; kurzor v prohlížeči
-  zatím ukazuje průchodnost pěších.
+  ukazuje průchodnost pěších (návrh Clauda, Úloha B2b – mřížka vozu v prohlížeči by potřebovala
+  paseky vsi v det-math; cíl, kam vůz nedojede, server posune a hlouček dojde na nejbližší místo).
 - **Hloučky** – spojení (`mergeGroups`) vezme vozy s sebou (`moveCarts`); z hloučku, ze kterého odejde
   jen část, vůz zůstane zbytku (`gatherParty` – celý hlouček si nechá id i vůz); dezertuje-li celý
   hlouček, vůz jde s dezertéry domů (`desert`). Hlouček bez živých (`afterLosses`) – vozy výprava
@@ -1676,6 +1677,37 @@ den, carts)` počítá s vozy hloučků den po dni → `PartyView.foodDays`; `Pa
 - **Návrat** – `finishGroup`: `cartsHome` vozy hloučku z výpravy odebere, obilí na nich jde s jídlem
   lidí do vsi (`bringFoodHome` – `cartKg`) a `away-ends` nese `cartIds`; ves (`returnCarts` v `inbox.ts`)
   smaže `journeyId` vozům `cartIds`, `away-ends` bez `personIds` (konec výpravy) všem vozům výpravy.
+- **Web – výběr a rozkaz** (Úloha B2b) – `VillageTarget` `people` nese `carts` (vozy vsi scény):
+  Shift / Ctrl + klik na vůz k vybraným lidem vsi scény vůz přidá, znovu ho ubere; Shift + klik na
+  člověka k vybranému vozu udělá výběr lidí s vozem (`nextSelection` → `nextCartSelection`,
+  `nextPeopleSelection`; `peopleTarget(ids, villageId, carts)` – s vozy je i jeden člověk `people`,
+  bez lidí zbude vůz; `selectedPeopleCarts`). Lidé jiné vsi vůz nevezmou. Kroužek dostane první
+  vybraný vůz (`draftSelectionFor` – celý vůz se spřežením). `presentTarget` vyřadí vůz,
+  který ves doma nemá – `sceneCarts` (`village-view-crafts.ts`) vůz s `journeyId` vynechá (ohrada
+  ho nekreslí) a vozu doma bez volů (`oxenHome` < `DRAFT_OXEN`) dá `SceneCart.unhitched`.
+  `useExpeditionOrders` pošle `carts` výběru s každým příkazem (`commandExpedition({ villageId,
+people, carts?, command })`); `parseExpeditionInput` – `carts` volitelné, 1–50 celých nezáporných
+  čísel bez duplicit; use-case je použije jen s rozkazem a lidmi ze vsi.
+- **Panel** – `SelectionDetails` `people.carts` (`peopleCarts` v `selection-details.ts`): vybrané
+  vozy doma (`foodKg` null, `unhitched`) a vozy hloučků vybraných lidí (`PartyView.carts`, obilí
+  zaokrouhlené na kg). `GroupBody` – `CartIcon` (`resources/cart.png`): venku s číslem obilí na voze,
+  doma bez čísla, bez volů zašedlý; název vozu a důvod jen v `Tooltip` (test id
+  `selection-people-cart-<id>`, `selection-people-cart-food-<id>`). Vůz bez spřežení server tiše
+  vynechá – důvod je v popisku zašedlé ikony, ne u kurzoru (návrh Clauda).
+- **Scéna** – `SceneJourney.carts` (`SceneJourneyCart` – `cartId`, `kind`, `foodKg`;
+  `sceneJourneysOf` – vozy hloučku). `lib/scene/journey-carts.ts` – `JourneyCartTrails.plans(journeys,
+riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`riders` – `ArmyRenderer.journeyRiders`),
+  jho `gap` za středem (poslední muž rozestavení + `CART_BEHIND_M` + `TEAM_AHEAD_M`, další vůz za zádí
+  předchozího), korba za jhem po téže stopě (`cartRoute` s obloukem `CART_TURN_M`). Bod stopy po
+  `TRAIL_STEP_M`, skok nad `TRAIL_JUMP_M` (jiná mapa) stopu založí znovu rovně za hloučkem, stopa se
+  zkrátí po `TRAIL_MAX_POINTS`. Plány jsou `CartCaravan` (trasu `at` přepíše) bez id – klik vůz
+  nevybere. `SceneWarView` je kreslí týmž `CartRenderer` jako vozy cest (`mapCartPlans`);
+  `animateTravellerCarts` je zapisuje bez kamery (obal trasy pro ně neplatí) jen, když vůz jede,
+  a jednou po zastavení. Náklad `goods` (prázdný vůz `empty`). E2e háček `journeyScene().carts` (jha).
 - **Testy** – `journey-carts.test.ts` (naložení, spřežení, ves a `away-ends`, jídlo z vozu, prázdný
   vůz a dezerce, `foodDaysLeft`, tempo, návrat s obilím, rozdělení, vcelku = po kouscích, `cartGridOf`
-  a hlouček s vozem u lesa), `expedition.test.ts` (vůz s lidmi ze vsi, záměr s vozem, pád `create`).
+  a hlouček s vozem u lesa), `expedition.test.ts` (vůz s lidmi ze vsi, záměr s vozem, pád `create`);
+  web – `lib/scene/__tests__/journey-carts.test.ts` (vůz za hloučkem, stopa v zatáčce, skrytí a skok,
+  dva vozy), `village-selection.test.ts`, `expedition-input.test.ts`, `selection-details.test.ts`,
+  `journey-scene.test.ts`, `use-expedition-orders.behavior.test.tsx`; e2e `expeditions.spec.ts`
+  „vůz s jídlem“.

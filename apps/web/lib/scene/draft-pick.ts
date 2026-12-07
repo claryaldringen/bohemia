@@ -245,8 +245,9 @@ export function draftHitTarget(hit: DraftPick, crew: CrewLookup | null): Village
 }
 
 /**
- * Co má ves ze spřežení a vozů zvýraznit pro výběr rozhraní: spřežení / vůz celé, člověk u nich
- * (`job` – oráč, honák, vozka z plánu postav) kroužkem pod ním; jinak nic.
+ * Co má ves ze spřežení a vozů zvýraznit pro výběr rozhraní: spřežení / vůz celé (i první vůz
+ * vybraný s lidmi), člověk u nich (`job` – oráč, honák, vozka z plánu postav) kroužkem pod ním;
+ * jinak nic.
  */
 export function draftSelectionFor(
   target: VillageTarget | null,
@@ -254,6 +255,9 @@ export function draftSelectionFor(
 ): DraftSelection | null {
   if (target?.kind === 'plough-team') return { kind: 'team', team: target.team, figure: 'team' };
   if (target?.kind === 'cart') return { kind: 'cart', cart: target.id, figure: 'cart' };
+  // vůz vybraný s lidmi (vozy s jídlem – groups.md, Rozhodnutí plánu 16): kroužek kolem prvního
+  const cart = target?.kind === 'people' ? target.carts?.[0] : undefined;
+  if (cart !== undefined) return { kind: 'cart', cart, figure: 'cart' };
   if (target?.kind !== 'person') return null;
   if (job?.kind === 'plough') return { kind: 'team', team: job.team, figure: job.role };
   if (job?.kind === 'cart') return { kind: 'cart', cart: job.cart, figure: 'drover' };

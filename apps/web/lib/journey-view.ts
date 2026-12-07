@@ -11,7 +11,7 @@ import type {
   WarSceneBattle,
 } from '@bohemia/game';
 import type { LandscapeTransfer } from './landscape-transfer';
-import type { JourneyLook, SceneJourney } from './scene/journey-riders';
+import type { JourneyLook, SceneJourney, SceneJourneyCart } from './scene/journey-riders';
 
 // Pohled na výjezd vojvody pro prohlížeč (lord-control.md; expeditions.md): typy jsou
 // z jádra (`application/{journey,expedition}-view.ts`), tady jen texty důvodů a interpolace mezi dvěma dotazy.
@@ -311,6 +311,14 @@ export const journeyOfKey = (key: string): string => key.slice(0, key.lastIndexO
 export const sceneManKey = (journeyId: string, personId: number): string =>
   `${journeyId}:${personId}`;
 
+/** Vozy s jídlem hloučku `group` (`PartyView.carts`); bez vozu nic. */
+function groupCarts(party: PartyView, group: number): { carts?: SceneJourneyCart[] } {
+  const carts = (party.carts ?? [])
+    .filter((c) => c.group === group)
+    .map((c) => ({ cartId: c.cartId, kind: c.kind, foodKg: c.foodKg }));
+  return carts.length > 0 ? { carts } : {};
+}
+
 /**
  * Hloučky výprav na mapě vsi `cell` pro scénu (journey.md – Scéna vsi): jeden `SceneJourney` na
  * hlouček (klíč `${journeyId}:${groupId}`, `partyId` skupiny – praporek a výběr celé skupiny), muži
@@ -320,7 +328,7 @@ export const sceneManKey = (journeyId: string, personId: number): string =>
  * (ves scény, jejíž výběr se drží) nese svou ves (`SceneJourney.villageId` – id lidí platí jen v ní).
  * `home` (odjezd a příjezd s postavami vsi) má jen skupina vsi scény na své domovské mapě.
  * Stojící hlouček hlídky (`patrol` – bod registru hlídek, vlastní i cizí) ho nese dál – scéna u něj
- * kreslí závory.
+ * kreslí závory. Vlastní hlouček s vozy s jídlem nese `carts` (scéna je kreslí za ním).
  */
 export function sceneJourneysOf(input: {
   own: readonly ExpeditionView[];
@@ -391,6 +399,7 @@ export function sceneJourneysOf(input: {
             ? { setOut: { tick: g.setOut.tick, pos: { x: g.setOut.pos.x, z: g.setOut.pos.z } } }
             : {}),
           ...(g.patrol ? { patrol: structuredClone(g.patrol) } : {}),
+          ...groupCarts(party, g.id),
         });
       }
     }

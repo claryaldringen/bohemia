@@ -9,6 +9,7 @@ import {
   followConstruction,
   nextSelection,
   peopleTarget,
+  selectedPeopleCarts,
   selectedPeopleIds,
   selectedPeopleVillage,
   presentTarget,
@@ -421,5 +422,64 @@ describe('výběr lidí (expeditions.md – Výběr a skupina)', () => {
     const people = { kind: 'people', ids: [1, 2] } as const;
     expect(nextSelection(people, null, true)).toEqual(people);
     expect(nextSelection(people, null, false)).toBeNull();
+  });
+});
+
+describe('vůz ve výběru lidí (groups.md – Rozhodnutí plánu 16, Vozy s jídlem)', () => {
+  const person = (id: number): VillageTarget => ({ kind: 'person', id });
+  const cart = (id: number): VillageTarget => ({ kind: 'cart', id });
+  const cartAt = (id: number): NonNullable<SceneVillage['carts']>[number] => ({
+    id,
+    kind: 'two-wheel',
+    x: 0,
+    z: 0,
+    condition: 1,
+    job: null,
+  });
+
+  it('Shift + klik na vůz přidá vůz k vybraným lidem vsi, znovu ho ubere', () => {
+    const one = nextSelection(person(1), cart(7), true);
+    expect(one).toEqual({ kind: 'people', ids: [1], carts: [7] });
+    expect(selectedPeopleIds(one)).toEqual([1]);
+    expect(selectedPeopleCarts(one)).toEqual([7]);
+    const two = nextSelection(one, cart(8), true);
+    expect(selectedPeopleCarts(two)).toEqual([7, 8]);
+    expect(nextSelection(two, cart(7), true)).toEqual({ kind: 'people', ids: [1], carts: [8] });
+    expect(nextSelection(one, cart(7), true)).toEqual(person(1));
+  });
+
+  it('Shift + klik na člověka k vybranému vozu; lidé přibývají a vozy zůstanou', () => {
+    const one = nextSelection(cart(7), person(1), true);
+    expect(one).toEqual({ kind: 'people', ids: [1], carts: [7] });
+    expect(nextSelection(one, person(2), true)).toEqual({
+      kind: 'people',
+      ids: [1, 2],
+      carts: [7],
+    });
+    // poslední člověk ubraný – zbude vůz
+    expect(nextSelection(one, person(1), true)).toEqual(cart(7));
+  });
+
+  it('bez Shiftu vůz i člověk výběr nahradí; člověk jiné vsi vozy nevezme', () => {
+    const both: VillageTarget = { kind: 'people', ids: [1], carts: [7] };
+    expect(nextSelection(both, cart(8), false)).toEqual(cart(8));
+    expect(nextSelection(both, person(2), false)).toEqual(person(2));
+    expect(nextSelection(both, { kind: 'person', id: 3, villageId: 'v2' }, true)).toEqual({
+      kind: 'person',
+      id: 3,
+      villageId: 'v2',
+    });
+    // lidé jiné vsi vůz vsi scény nevezmou
+    const other: VillageTarget = { kind: 'person', id: 3, villageId: 'v2' };
+    expect(nextSelection(other, cart(7), true)).toEqual(other);
+  });
+
+  it('vůz, který ves už doma nemá (odjel s výpravou), z výběru vypadne', () => {
+    const scene: SceneVillage = { ...village, carts: [cartAt(7)] };
+    const both: VillageTarget = { kind: 'people', ids: [1], carts: [7, 8] };
+    expect(presentTarget(scene, both)).toEqual({ kind: 'people', ids: [1], carts: [7] });
+    const kept: VillageTarget = { kind: 'people', ids: [1], carts: [7] };
+    expect(presentTarget(scene, kept)).toBe(kept);
+    expect(presentTarget({ ...village }, kept)).toEqual(person(1));
   });
 });

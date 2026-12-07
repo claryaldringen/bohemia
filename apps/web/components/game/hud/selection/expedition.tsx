@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import type { ExpeditionCommand } from '@bohemia/game';
+import { CART_NAMES, type ExpeditionCommand } from '@bohemia/game';
 import type { AttackAim, PatrolPanel } from '@/lib/expedition-buttons';
 import type { SelectionDetails } from '@/lib/selection-details';
 import { formatInteger } from '@/lib/village-format';
@@ -9,7 +9,8 @@ import { Tooltip } from '../Tooltip';
 
 /**
  * Panel víc vybraných lidí (expeditions.md – Co hráč vidí): řada portrétů (klik vybere jen toho
- * člověka), meč se součtem síly, obilí s počtem dní jídla (groups.md – body 21–23) a tlačítka Osedlat, Sesednout a Domů; stojí-li jejich skupina,
+ * člověka), meč se součtem síly, obilí s počtem dní jídla (groups.md – body 21–23), vozy s jídlem
+ * (`CartIcon` – Rozhodnutí plánu 16) a tlačítka Osedlat, Sesednout a Domů; stojí-li jejich skupina,
  * vedle Domů rozcestník Stráž (patrols.md – Rozhraní hlídky). Jako v 0 A.D. – ikony, slova jen
  * v popiscích.
  */
@@ -69,6 +70,9 @@ export function GroupBody({
             </span>
           </Tooltip>
         )}
+        {details.carts.map((c) => (
+          <CartIcon key={c.id} cart={c} />
+        ))}
         {expeditionCommand && (
           <ExpeditionButtons
             people={details.states}
@@ -79,5 +83,40 @@ export function GroupBody({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Vůz ve výběru lidí (groups.md – Rozhodnutí plánu 16, Vozy s jídlem): ikona vozu, venku s číslem
+ * obilí na voze (kg); vůz doma bez čísla (obilí naloží při odjezdu), bez volů doma zašedlý – důvod
+ * jen v popisku.
+ */
+function CartIcon({
+  cart,
+}: {
+  cart: Extract<SelectionDetails, { kind: 'people' }>['carts'][number];
+}): ReactElement {
+  const name = CART_NAMES[cart.kind];
+  const tip =
+    cart.foodKg !== null
+      ? `${name} – obilí na voze (kg)`
+      : cart.unhitched
+        ? `${name} – voli nejsou doma, vůz nevyjede`
+        : `${name} – naloží obilí na cestu`;
+  return (
+    <Tooltip content={tip}>
+      <span
+        className={`flex items-center gap-1 ${cart.unhitched ? 'opacity-40 grayscale' : ''}`}
+        tabIndex={0}
+        data-testid={`selection-people-cart-${cart.id}`}
+      >
+        <img src="/icons/resources/cart.png" alt="" width={20} height={20} />
+        {cart.foodKg !== null && (
+          <span data-testid={`selection-people-cart-food-${cart.id}`}>
+            {formatInteger(cart.foodKg)}
+          </span>
+        )}
+      </span>
+    </Tooltip>
   );
 }

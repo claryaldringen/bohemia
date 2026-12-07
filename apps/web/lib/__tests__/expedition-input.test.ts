@@ -110,4 +110,25 @@ describe('parseExpeditionInput', () => {
       expect(command(bad)).toBeUndefined();
     }
   });
+
+  it('vozy s jídlem (Úloha B2): carts – 1–50 celých nezáporných čísel bez duplicit; chybí – žádné', () => {
+    expect(parseExpeditionInput(input({ carts: [4, 7] }))).toEqual({
+      villageId: ID,
+      people: [1, 2, 3],
+      carts: [4, 7],
+      command: { kind: 'order', order: { kind: 'go', pos: { x: 10, z: 20 } } },
+    });
+    expect(parseExpeditionInput(input())).not.toHaveProperty('carts');
+    for (const carts of [
+      [],
+      [1, 1],
+      [-1],
+      [1.5],
+      ['1'],
+      null,
+      Array.from({ length: 51 }, (_, i) => i),
+    ]) {
+      expect(parseExpeditionInput(input({ carts }))).toBeNull();
+    }
+  });
 });

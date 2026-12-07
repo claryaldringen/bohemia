@@ -139,6 +139,92 @@ test('dva vesničané: Shift + klik, pravé tlačítko, výběr jede se skupinou
   expect(done?.status).toBe('done');
 });
 
+test('vůz s jídlem: lidé a vůz ve výběru, rozkaz, obilí na voze v panelu a vůz za skupinou', async ({
+  page,
+}) => {
+  const { seat: s } = await newPlayer(page, 'vuz');
+  const l = s.landscape;
+  const spots = villageSpots(l);
+  await found(page, spots.dwelling, 'Bořivoj');
+  const tile = tileOfWorldPoint(l, spots.dwelling.x, spots.dwelling.z)!;
+  const penCell = { x: tile.x + 2, y: tile.y + 2 };
+  const pen = tileCenterWorld(l, penCell.x, penCell.y);
+  await changeVillageState(s.settlementId, (st) => ({
+    ...withBuiltFirstDwelling(st),
+    storesKg: 3000,
+    reservedSeedKg: 0,
+    // ohrada spřežení s vycvičeným volem a dvoukolák (groups.md – Rozhodnutí plánu 16)
+    pens: [
+      ...(st.pens ?? []),
+      {
+        id: 91,
+        species: 'team',
+        cell: penCell,
+        x: pen.x,
+        z: pen.z,
+        builtDay: 0,
+        oxen: [{ trainedDay: 0 }],
+      },
+    ],
+    carts: [{ id: 1, kind: 'two-wheel', builtDay: st.lastDay - 10 }],
+  }));
+  const ids = await addVillagers(s.settlementId, 2);
+  await pollVillage(page);
+
+  // lidé a vůz ve výběru (výsledek Shift + kliku): ikona vozu bez čísla – obilí naloží při odjezdu
+  await page.evaluate((list) => window.__bohemiaE2E!.selectPeople!(list, [1]), ids);
+  await expect(page.getByTestId('selection-panel')).toHaveAttribute('data-kind', 'people', {
+    timeout: 30_000,
+  });
+  await expect(page.getByTestId('selection-people-cart-1')).toBeVisible();
+  await expect(page.getByTestId('selection-people-cart-food-1')).toHaveCount(0);
+
+  // pravé tlačítko: vůz jede s nimi naložený obilím
+  await sendSelected(page, { x: spots.dwelling.x + 45, z: spots.dwelling.z });
+  await expect
+    .poll(async () => (await villageState(s.settlementId)).carts?.[0]?.journeyId ?? null, {
+      timeout: 60_000,
+    })
+    .not.toBeNull();
+  await expect
+    .poll(
+      async () => {
+        const [row] = await query<{ carts: { cartId: number; foodKg: number }[] | null }>(
+          `SELECT c.state->'carts' AS carts FROM journey j
+             JOIN journey_checkpoint c ON c.journey_id = j.id
+             JOIN settlement s ON s.owner_id = j.player_id
+            WHERE s.id = $1 AND j.status = 'active'`,
+          [s.settlementId],
+        );
+        return row?.carts?.[0] ?? null;
+      },
+      { timeout: 60_000 },
+    )
+    .toMatchObject({ cartId: 1, foodKg: 400 });
+
+  // panel skupiny: vůz s číslem obilí na voze
+  await expect(page.getByTestId('selection-people-cart-food-1')).toHaveText('400', {
+    timeout: 60_000,
+  });
+
+  // vůz jede ve scéně za svou skupinou
+  await expect
+    .poll(
+      async () => {
+        const scene = await journeyScene(page);
+        const own = scene.riders.filter((r) => r.own);
+        const [cart] = scene.carts;
+        if (!cart || own.length === 0) return Infinity;
+        const cx = own.reduce((sum, r) => sum + r.x, 0) / own.length;
+        const cz = own.reduce((sum, r) => sum + r.z, 0) / own.length;
+        return Math.hypot(cart.x - cx, cart.z - cz);
+      },
+      { timeout: 60_000 },
+    )
+    .toBeLessThan(15);
+  if (process.env.JOURNEY_SHOT) await page.screenshot({ path: process.env.JOURNEY_SHOT });
+});
+
 /** Hráč s dvorcem, ohradou se dvěma koňmi (vojvoda a syn Ctibor jsou jezdci) a vesničanem doma. */
 async function manorWithHorses(
   page: Page,

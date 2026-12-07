@@ -23,6 +23,17 @@ function parsePeople(value: unknown): number[] | null {
   return new Set(ids).size === ids.length ? ids : null;
 }
 
+/** Nejvíc vozů v jednom výběru – jako `MAX_CARTS` use-casu (ochrana vstupu). */
+const MAX_CARTS = 50;
+
+/** Id vozů vsi (Úloha B2 – vozy s jídlem): 1–50 nezáporných celých čísel bez duplicit. */
+function parseCarts(value: unknown): number[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_CARTS) return null;
+  if (!value.every((id) => Number.isSafeInteger(id) && (id as number) >= 0)) return null;
+  const ids = value as number[];
+  return new Set(ids).size === ids.length ? ids : null;
+}
+
 /**
  * Útok na skupinu (groups.md – Rozhodnutí plánu 2 a 3): `{ kind: 'attack', target: { journeyId,
  * partyId, personId? }, force }` – id výpravy neprázdný řetězec (nejvýš 64 znaků), skupina a člověk
@@ -79,18 +90,24 @@ function parseCommand(value: unknown): ExpeditionCommand | null {
 }
 
 /**
- * `{ villageId, people, command }` – příkaz vybraným lidem vsi. `command` je rozkaz jako
+ * `{ villageId, people, carts?, command }` – příkaz vybraným lidem vsi. `command` je rozkaz jako
  * u `parseJourneyOrder` (`go` smí mít navíc `cell`), `{ kind: 'saddle' | 'dismount' | 'strike' }`,
  * `{ kind: 'patrol', settings }` (patrols.md – Co hráč vidí), nebo Útok na skupinu (`attack`).
+ * `carts` – vybrané vozy vsi (Úloha B2 – vozy s jídlem, `parseCarts`); co s nimi, rozhodne use-case.
  */
-export function parseExpeditionInput(
-  raw: unknown,
-): { villageId: string; people: number[]; command: ExpeditionCommand } | null {
-  if (!isRecord(raw) || Object.keys(raw).length !== 3) return null;
+export function parseExpeditionInput(raw: unknown): {
+  villageId: string;
+  people: number[];
+  carts?: number[];
+  command: ExpeditionCommand;
+} | null {
+  if (!isRecord(raw)) return null;
+  const withCarts = 'carts' in raw;
+  if (Object.keys(raw).length !== (withCarts ? 4 : 3)) return null;
   const villageId = villageIdOf(raw);
   const people = parsePeople(raw.people);
+  const carts = withCarts ? parseCarts(raw.carts) : [];
   const command = parseCommand(raw.command);
-  return villageId !== null && people !== null && command !== null
-    ? { villageId, people, command }
-    : null;
+  if (villageId === null || people === null || carts === null || command === null) return null;
+  return { villageId, people, ...(carts.length > 0 ? { carts } : {}), command };
 }

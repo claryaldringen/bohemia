@@ -6,6 +6,7 @@
 import { TICK_MS } from '@bohemia/game';
 import type {
   HorseWork,
+  JourneyCart,
   JourneyPhase,
   JourneyView,
   JourneyVisitor,
@@ -98,7 +99,15 @@ export interface SceneJourney extends Pick<
    * lidi je Útok (groups.md – Rozhodnutí Martina, bod 2); jinak chybí.
    */
   atWar?: true;
+  /**
+   * Vozy s jídlem hloučku (groups.md – Rozhodnutí plánu 16; `PartyView.carts` – vůz vsi, druh,
+   * obilí na voze v kg) – scéna je kreslí za hloučkem (journey-carts.ts). Bez vozu chybí.
+   */
+  carts?: SceneJourneyCart[];
 }
+
+/** Vůz s jídlem hloučku ve scéně (`SceneJourney.carts`). */
+export type SceneJourneyCart = Pick<JourneyCart, 'cartId' | 'kind' | 'foodKg'>;
 
 /** Muž výjezdu nakreslený ve scéně – poloha, směr a rychlost. */
 export interface RiderPose {

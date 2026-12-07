@@ -41,6 +41,7 @@ import { FORBIDDEN_CURSOR, cursorBlocked } from '@/lib/scene/march-cursor';
 import type { VillageTarget } from '@/lib/scene/village-picking';
 import {
   peopleTarget,
+  selectedPeopleCarts,
   selectedPeopleIds,
   selectedPeopleVillage,
   type PartyOf,
@@ -206,6 +207,8 @@ export function useExpeditionOrders({
   const [bound, bindForeign] = useState<ForeignLordScene | null>(null);
   const foreign = foreignProp ?? bound;
   const ids = useMemo(() => selectedPeopleIds(selection), [selection]);
+  // vozy vsi vybrané s lidmi jedou s rozkazem (vozy s jídlem – groups.md, Rozhodnutí plánu 16)
+  const carts = useMemo(() => selectedPeopleCarts(selection), [selection]);
   // Id osoby je jedinečné jen ve vsi (D2): vybraní lidé jsou z jiné vsi hráče (`villageId` výběru –
   // člen její výpravy), nebo ze vsi scény. Skupiny, rozkaz i tlačítka jen z výpravy jejich vsi.
   const chosenVillage = selectedPeopleVillage(selection);
@@ -294,9 +297,11 @@ export function useExpeditionOrders({
   // Rozkaz běží (dvojité pravé kliknutí nevyšle dvakrát)
   const sending = useRef(false);
   const idsRef = useRef(ids);
+  const cartsRef = useRef(carts);
   useEffect(() => {
     idsRef.current = ids;
-  }, [ids]);
+    cartsRef.current = carts;
+  }, [ids, carts]);
   // `done` – rozkaz doběhl (true – server ho přijal); vrací, jestli se rozkaz poslal
   const send = useCallback(
     (
@@ -309,7 +314,8 @@ export function useExpeditionOrders({
       if (people.length === 0 || village === null || sending.current) return false;
       sending.current = true;
       let ok = false;
-      void commandExpedition({ villageId: village, people, command: inputOf(c) })
+      const withCarts = cartsRef.current.length > 0 ? { carts: [...cartsRef.current] } : {};
+      void commandExpedition({ villageId: village, people, ...withCarts, command: inputOf(c) })
         .then((result) => {
           if ('error' in result) {
             showError(result.error, screen);
