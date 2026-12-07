@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { dayIndexOf } from '../../calendar';
 import { applyInboxDay, type VillageEvent } from '../../village/core/inbox';
 import { advanceVillage } from '../../village/core/simulate';
 import type { Person, VillageState } from '../../village/types';
 import { dispatchShipment, receiveShipment, shipmentDays } from '../shipment';
 import { DAY, bundle, receiver, sender, stock, stagesOf } from './shipment-fixtures';
+
+/** Letní den (červenec roku 500) – bez sněhu. */
+const SUMMER = dayIndexOf({ year: 500, month: 7, day: 1 });
 
 // Zásilky mezi vsemi (vassalage.md – Doprava a cílová ves): bilance zboží, příjezd, lidé s novými id.
 
@@ -144,13 +148,27 @@ describe('zásilka (dispatchShipment, receiveShipment)', () => {
   });
 
   it('zásilka k sousedovi dojde za dny tempa výprav', () =>
-    expect(shipmentDays([2582, 2582])).toEqual({ arrive: 6, roundTrip: 12 }));
+    expect(shipmentDays([2582, 2582], SUMMER)).toEqual({ arrive: 6, roundTrip: 12 }));
 
   it('zásilka uvnitř mapy – polovina přejezdu', () =>
-    expect(shipmentDays([2582])).toEqual({ arrive: 3, roundTrip: 6 }));
+    expect(shipmentDays([2582], SUMMER)).toEqual({ arrive: 3, roundTrip: 6 }));
 
-  it('příjezd za dny úseků, nosiči se vrátí za dvakrát tolik – noha tam a zpět, homeMilli', () => {
-    // domov 2 600, tři mapy mezi, cíl 2 584 – 20,685 dne → 21 dní (travel.md – Pravidla 1)
+  // sníh (travel.md – Pravidla 1, sníh; Martin 7. 12. 2026): mapa vstoupená v zimě ÷ 0,75
+  it('zásilka v lednu sněhem, z konce listopadu tam bez sněhu a zpět v prosinci sněhem', () => {
+    expect(shipmentDays([2582, 2582], dayIndexOf({ year: 501, month: 1, day: 10 }))).toEqual({
+      arrive: 7,
+      roundTrip: 14,
+    });
+    expect(shipmentDays([2582, 2582], dayIndexOf({ year: 500, month: 11, day: 25 }))).toEqual({
+      arrive: 6,
+      roundTrip: 13,
+    });
+  });
+
+  it('příjezd za dny úseků se sněhem, nosiči zpět od dne příjezdu – noha tam a zpět, homeMilli', () => {
+    // domov 2 600, tři mapy mezi, cíl 2 584 – 20,685 dne (travel.md – Pravidla 1). Sníh – travel.md,
+    // Martin 7. 12. 2026: DAY je 10. 1., tam všechny mapy ÷ 0,75 – 27,579 → 28 dní; zpět od 7. 2.
+    // sněhem až po mapu vstoupenou 24. 2., dvorec domova 3. 3. už bez – 26,712 → 27 dní, celkem 55
     const stages = [2_600, 5_167, 5_167, 5_167, 2_584];
     const sent = dispatchShipment(sender(), DAY, {
       bundle: bundle({ grainKg: 100 }),
@@ -159,11 +177,14 @@ describe('zásilka (dispatchShipment, receiveShipment)', () => {
       firstStep: 'N',
     });
     if (!sent.ok) throw new Error('čekalo se odeslání');
-    expect(sent.arrivesDay).toBe(DAY + 21);
-    expect(sent.legs).toEqual({ there: { stages }, back: { stages: [...stages].reverse() } });
+    expect(sent.arrivesDay).toBe(DAY + 28);
+    expect(sent.legs).toEqual({
+      there: { stages, snow: [0, 1, 2, 3, 4] },
+      back: { stages: [...stages].reverse(), snow: [0, 1, 2, 3] },
+    });
     const e = sent.state.trade!.expeditions[0]!;
-    expect(e).toMatchObject({ kind: 'shipment', days: 42, direction: 'N', homeMilli: 2_600 });
-    expect(e.cost).toBe(e.porters * 42);
+    expect(e).toMatchObject({ kind: 'shipment', days: 55, direction: 'N', homeMilli: 2_600 });
+    expect(e.cost).toBe(e.porters * 55);
     expect(e.give).toEqual({ grain: 100 });
   });
 

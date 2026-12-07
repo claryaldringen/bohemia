@@ -23,6 +23,7 @@ import {
   caravanFordOpenFrom,
   caravanGraph,
   caravanOutsideMaps,
+  caravanOutsideMilliDays,
   caravanTraversedCells,
   cellWeatherSeed,
   decideAtFord,
@@ -39,6 +40,7 @@ import {
   type CaravanWorldView,
   type CellReport,
   type CellSnapshot,
+  mapMilliDaysAt,
   villageCrossingMilliDays,
 } from '../domain/world';
 import {
@@ -450,11 +452,13 @@ class CaravanRun {
     return edge.path;
   }
 
-  private outsideMilliDays(leg: Extract<CaravanLeg, { kind: 'outside' }>): number {
-    return (
-      (caravanOutsideMaps(this.deps.worldSeed, leg.fromGate, leg.toGate) ?? 0) *
-      CARAVAN_MAP_MILLI_DAYS
-    );
+  /** Cesta za hranicí od `startMilli` – v zimě sněhem (`caravanOutsideMilliDays`). */
+  private outsideMilliDays(
+    leg: Extract<CaravanLeg, { kind: 'outside' }>,
+    startMilli: number,
+  ): number {
+    const maps = caravanOutsideMaps(this.deps.worldSeed, leg.fromGate, leg.toGate) ?? 0;
+    return caravanOutsideMilliDays(maps, startMilli);
   }
 
   private milliDaysOf(cell: GridCell, quiet: boolean): number {
@@ -468,13 +472,15 @@ class CaravanRun {
     const leg = c.plan.legs[c.leg]!;
     delete c.waitUntil;
     if (leg.kind === 'outside' || c.at.kind !== 'trail') {
-      if (leg.kind === 'outside') c.milliDay += this.outsideMilliDays(leg);
+      if (leg.kind === 'outside') c.milliDay += this.outsideMilliDays(leg, c.milliDay);
       c.leg++;
       return this.startLeg(c) ? 'moved' : 'gone';
     }
     const at = c.at;
     const cell = this.pathOf(at)[at.index]!;
     const day = Math.floor(c.milliDay / 1000);
+    // vstup na mapu – v zimě ji karavana projede sněhem (travel.md – Pravidla 1, sníh)
+    const entered = c.milliDay;
     const reentry = c.reentry === true;
     delete c.reentry;
     if (!quiet && !reentry) {
@@ -485,7 +491,7 @@ class CaravanRun {
       // den ve vsi (Martin 5. 12. 2026) – jen kde karavana udělala tržní den
       if (this.stop(c, cell, day)) c.milliDay += CARAVAN_STOP_MILLI_DAYS;
     }
-    c.milliDay += this.milliDaysOf(cell, quiet);
+    c.milliDay += mapMilliDaysAt(this.milliDaysOf(cell, quiet), entered);
     if (at.index !== leg.to) {
       c.at = { ...at, index: at.index + (leg.to > leg.from ? 1 : -1) };
       return 'moved';
@@ -892,7 +898,10 @@ class CaravanRun {
       if (i > from && this.tradesAt(keys[i]!) && ++stops >= CARAVANS.foodStops) {
         return days(milliDays);
       }
-      milliDays += this.milliDaysOf(cells[i]!, false);
+      // v zimě sněhem podle vjezdu na mapu (travel.md – Pravidla 1, sníh): na dnešní mapu vjela
+      // v `c.milliDay`, na další po dni ve vsi a přejezdech před ní
+      const entered = c.milliDay + (i === from ? 0 : milliDays);
+      milliDays += mapMilliDaysAt(this.milliDaysOf(cells[i]!, false), entered);
       // nad strop už další mapy jídlo nezmění
       if (milliDays >= CARAVANS.foodDaysMax * 1000) return CARAVANS.foodDaysMax;
     }

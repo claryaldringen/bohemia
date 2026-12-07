@@ -16,6 +16,8 @@ import {
   newcomerProfiles,
   purchaseLine,
   turnHomeRefusal,
+  mapEnterBefore,
+  mapMilliDaysAt,
   villageCrossingMilliDays,
   villageTravelFacts,
   type CraftPurchase,
@@ -33,8 +35,9 @@ const MILLI = 1000;
 /**
  * Okna cesty na domovské mapě (travel.md – Pravidla 4; plán tempa cest – Úloha 9): ven od začátku
  * dne odchodu `fromDay` po čas na domovské mapě `home` (tisíciny dne), domů `home` před začátkem
- * dne návratu `toDay`. Čas na mapě nejvýš polovina cesty (zbytky starých cest kratších než přejezd
- * mapy – nevrací se dřív, než odešly), nejméně tisícina.
+ * dne návratu `toDay`; v zimě sněhem jako noha cesty (`mapMilliDaysAt` ven, `mapEnterBefore` domů –
+ * travel.md, Pravidla 1, sníh). Čas na mapě nejvýš polovina cesty (zbytky starých cest kratších než
+ * přejezd mapy – nevrací se dřív, než odešly), nejméně tisícina.
  */
 function homeWindows(
   fromDay: number,
@@ -43,8 +46,13 @@ function homeWindows(
 ): Pick<SceneExpedition, 'out' | 'back'> {
   const from = fromDay * MILLI;
   const to = Math.max(fromDay + 1, toDay) * MILLI;
-  const h = Math.max(1, Math.min(Math.round(home), Math.floor((to - from) / 2)));
-  return { out: { fromMilli: from, toMilli: from + h }, back: { fromMilli: to - h, toMilli: to } };
+  const half = Math.floor((to - from) / 2);
+  const out = Math.max(1, Math.min(mapMilliDaysAt(Math.round(home), from), half));
+  const back = Math.max(1, Math.min(to - mapEnterBefore(Math.round(home), to), half));
+  return {
+    out: { fromMilli: from, toMilli: from + out },
+    back: { fromMilli: to - back, toMilli: to },
+  };
 }
 
 /**

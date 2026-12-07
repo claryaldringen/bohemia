@@ -118,7 +118,8 @@ export async function autoPlayerDeparture(
   const landscape = settlementLandscape(found.settlement, deps.landscapes);
   const seeds = derivedSeeds(deriveSeed(found.village.state.seed, `departure:${pending.deathDay}`));
   let last: PlayerDepartureResult | null = null;
-  for (const { direction } of stewardDirections(found.village.state, landscape)) {
+  const directions = stewardDirections(found.village.state, landscape, found.village.state.lastDay);
+  for (const { direction } of directions) {
     const result = await leaveVillage(
       { ...deps, seeds },
       {

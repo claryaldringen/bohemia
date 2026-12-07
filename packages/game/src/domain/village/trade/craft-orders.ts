@@ -281,7 +281,7 @@ export function fillOrders(state: VillageState, day: number): void {
     const buyer = nearby.villages.find((v) => v.villageId === order.villageId);
     (state.outbox ??= []).push({
       villageId: order.villageId,
-      day: day + 1 + messengerDays(state, buyer ? nearbyLeg(buyer) : { cells: 1 }),
+      day: day + 1 + messengerDays(state, buyer ? nearbyLeg(buyer) : { cells: 1 }, day + 1),
       ref: orderReadyRef(nearby.self.villageId, order),
       body: {
         kind: 'order-ready',

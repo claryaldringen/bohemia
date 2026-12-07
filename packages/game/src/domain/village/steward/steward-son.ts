@@ -318,12 +318,17 @@ export function departureFed(
  * výprav (`migrationTravel`). Vlastní vsi na sousedních mapách doména nezná – směr s vlastní vsí
  * přeskočí use-case.
  */
-export function stewardDirections(state: VillageState, landscape: Landscape): StewardDirection[] {
+export function stewardDirections(
+  state: VillageState,
+  landscape: Landscape,
+  day: number,
+): StewardDirection[] {
   const centre = villageCentre(state);
   return DIRECTIONS.map((direction, order) => {
     const trail = builtTrail(state, direction) !== null;
     const edge = edgeDistanceM(landscape, centre, direction);
-    return { direction, travel: migrationTravel(state, landscape, direction), trail, edge, order };
+    const travel = migrationTravel(state, landscape, direction, day);
+    return { direction, travel, trail, edge, order };
   })
     .sort((a, b) => Number(b.trail) - Number(a.trail) || a.edge - b.edge || a.order - b.order)
     .map(({ direction, travel }) => ({ direction, travelDays: travel.days, milli: travel.milli }));
@@ -369,7 +374,7 @@ export function stewardDeparture(
   if (!son) return false;
   const seed = deriveSeed(state.seed, `steward-son:${day}`);
   const name = suggestVillageName(seed);
-  const directions = stewardDirections(state, landscape);
+  const directions = stewardDirections(state, landscape, day);
   const direction = directions[0]?.direction;
   // akce běží na vsi dopočítané do dneška (`lastDay` uprostřed dopočtu drží den jeho začátku)
   const lastDay = state.lastDay;

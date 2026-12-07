@@ -13,10 +13,13 @@ import { skeletonSlice } from '../skeleton/slice';
 const WORLD = 106;
 const RIVER = { x: -1, y: 0 };
 
-/** Seed počasí 1 má v roce 600 povodeň (11. 3.). */
+/**
+ * Seed počasí 1 má v roce 601 povodeň (26. 7.) – cesty k brodu v létě, bez sněhu (sníh – travel.md,
+ * Martin 7. 12. 2026; povodeň roku 600 – 11. 3. – by čekala na cestu vyšlou ještě v únoru).
+ */
 const WEATHER = 1;
-const flood = yearWeather(WEATHER, 600).flood!;
-const FLOOD_DAY = dayIndexOf({ year: 600, month: flood.month, day: flood.day });
+const flood = yearWeather(WEATHER, 601).flood!;
+const FLOOD_DAY = dayIndexOf({ year: 601, month: flood.month, day: flood.day });
 
 describe('routeRiverSteps – mapy cesty, kde trasa přechází řeku kostry', () => {
   it('řeka od východu na západ: cesta od jihu na sever ji na prostřední mapě přejde', () => {

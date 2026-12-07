@@ -71,7 +71,7 @@ export interface MarketVillage {
    * mapy z faktů map cesty (`crossingsOfRoutes`) – náhled výpravy ve webu je předá kontrole jádra.
    */
   stages: number[];
-  /** Dny cesty tam po zemi (`travelLegDays` úseků). */
+  /** Dny cesty tam po zemi (`travelLegDays` úseků, odjezd zítra – v zimě sněhem). */
   travelDays: number;
   /** Proč tam výprava nejede; null – jede. */
   blocked: string | null;
@@ -249,7 +249,8 @@ async function collect(
         own,
         cells,
         stages,
-        travelDays: travelLegDays({ stages }),
+        // výprava by vyrazila zítra – v zimě sněhem (travel.md – Pravidla 1, sníh)
+        travelDays: travelLegDays({ stages }, (home.state.lastDay + 1) * 1000),
         blocked: blockedReason(record, cells),
         news: newsOf(home, id),
         seen,

@@ -92,9 +92,10 @@ export function askSmithDay(state: VillageState, day: number): void {
   const key = `smith:${nearby.self.villageId}:${day}`;
   const leg = nearbyLeg(target);
   // posel běží po týchž úsecích jako kovář (travel.md – Pravidla 1; Martin 6. 12. 2026)
-  const askDay = day + 1 + messengerDays(state, leg);
-  // kovář jde tempem výprav (travel.md – Pravidla 1) – ves odhadne jeho cestu svými úseky
-  const travelDays = travelLegDays({ stages: marketTargetStages(state, leg) });
+  const askDay = day + 1 + messengerDays(state, leg, day + 1);
+  // kovář jde tempem výprav (travel.md – Pravidla 1) – ves odhadne jeho cestu svými úseky, vyrazí
+  // den po dotazu (v zimě sněhem)
+  const travelDays = travelLegDays({ stages: marketTargetStages(state, leg) }, (askDay + 1) * 1000);
   const ask: SmithAsk = {
     key,
     fromVillageId: nearby.self.villageId,

@@ -280,7 +280,7 @@ describe('leaveVillage – tempo výprav', () => {
   it('příjezd za dny migrationTravel a noha v registru', async () => {
     const { deps, villageId, sonHome } = await player();
     const before = deps.villages.records.get(villageId)!.state;
-    const expected = migrationTravel(before, landscape, 'N');
+    const expected = migrationTravel(before, landscape, 'N', TODAY + 1);
     const travel = new InMemoryTravel();
     const result = await leaveVillage(
       { ...deps, travel },

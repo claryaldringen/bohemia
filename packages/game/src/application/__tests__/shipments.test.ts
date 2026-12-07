@@ -24,7 +24,11 @@ import { legEndMilli, legStartMilli, type TravelLegRecord } from '../travel-legs
 import { routeMaps } from '../../domain/war/patrol-route';
 import { InMemoryTravel } from './in-memory-travel';
 import { homeTravelStages } from '../../domain/village/trade/travel-stages';
-import { TRAVEL_MAP_MILLI_DAYS, travelLegDays } from '../../domain/world/travel-tempo';
+import {
+  TRAVEL_MAP_MILLI_DAYS,
+  snowMilliDays,
+  travelLegDays,
+} from '../../domain/world/travel-tempo';
 import { InMemoryCaravans, caravanRow } from './in-memory-caravans';
 import { runWorldTasks } from '../succession-credits';
 import { InMemoryActivity } from './in-memory-activity';
@@ -45,8 +49,13 @@ import { InMemoryWorldReports } from './in-memory-world-reports';
 const FROM_PLAYER = 'hrac-od';
 const TO_PLAYER = 'hrac-do';
 const REF = 'levy:1:a';
-/** Dny cesty zásilky (0,0) → (3,1) přes typické mapy tempem výprav (travel.md – Pravidla 1). */
-const ARRIVE = travelLegDays({ stages: typicalStages(3) });
+/**
+ * Dny cesty zásilky (0,0) → (3,1) přes typické mapy tempem výprav (travel.md – Pravidla 1). Sníh –
+ * travel.md, Martin 7. 12. 2026: DAY je 10. 1. – tam i zpět všechny mapy sněhem, 21 dní místo 16.
+ */
+const ARRIVE = travelLegDays({ stages: typicalStages(3) }, DAY * 1000);
+/** Tisíciny pobytu na mapách cesty vyslané v DAY – všechny vstoupené sněhem (÷ 0,75). */
+const snowy = (stages: readonly number[]): number[] => stages.map((m) => snowMilliDays(m));
 
 async function world(
   toState: VillageState = receiver(),
@@ -430,13 +439,15 @@ describe('zásilky a lidé ve službě tempem výprav (travel.md – Pravidla 1)
       refId: 'corvee:1',
       today: DAY,
     });
-    expect(result).toEqual({ ok: true, arrivesDay: DAY + travelLegDays({ stages }) });
+    expect(result).toEqual({ ok: true, arrivesDay: DAY + travelLegDays({ stages }, DAY * 1000) });
   });
 
   it('muži ve službě – u hostitele za dny tempa výprav, doma po službě a cestě zpět', async () => {
     const w = await tempoWorld();
     const stages = await stagesOf(w);
-    const days = travelLegDays({ stages });
+    const days = travelLegDays({ stages }, DAY * 1000);
+    // zpět od konce služby (≈ 20. 2.) – zčásti sněhem
+    const back = travelLegDays({ stages: [...stages].reverse() }, (DAY + days + 20) * 1000);
     const man = (await w.villages.find(w.fromId))!.state.people.find(
       (p) => p.sex === 'male' && DAY - p.bornDay > 20 * 365,
     )!;
@@ -451,7 +462,7 @@ describe('zásilky a lidé ve službě tempem výprav (travel.md – Pravidla 1)
     });
     expect(result).toEqual({ ok: true, arrivesDay: DAY + days });
     const away = (await w.villages.find(w.fromId))!.state.people.find((p) => p.id === man.id)!;
-    expect(away.away?.untilDay).toBe(DAY + days + 20 + days);
+    expect(away.away?.untilDay).toBe(DAY + days + 20 + back);
     // jídlo na cestu z domova (Otázka 3 plánu cest): u pána od příchodu do konce služby
     expect(away.away).toMatchObject({ atHostFrom: DAY + days, atHostUntil: DAY + days + 20 });
   });
@@ -459,7 +470,8 @@ describe('zásilky a lidé ve službě tempem výprav (travel.md – Pravidla 1)
   it('zásilka – příjezd a návrat nosičů ze stejných úseků', async () => {
     const w = await tempoWorld();
     const stages = await stagesOf(w);
-    const days = travelLegDays({ stages });
+    // tam i zpět všechny mapy sněhem – zpět tolik dní jako tam
+    const days = travelLegDays({ stages }, DAY * 1000);
     const result = await sendShipment(w.deps, {
       fromVillageId: w.fromId,
       toVillageId: w.toId,
@@ -498,7 +510,7 @@ describe('zásilky a lidé ve službě tempem výprav (travel.md – Pravidla 1)
     const there = travel.legs.get('ship:tempo:1:there')!;
     expect(there).toMatchObject({ kind: 'shipment', homeVillageId: w.fromId });
     expect(cellsOf(there)).toEqual(ROUTE);
-    expect(there.maps.map((m) => m.exit - m.enter)).toEqual(stages);
+    expect(there.maps.map((m) => m.exit - m.enter)).toEqual(snowy(stages));
     expect(legStartMilli(there)).toBe(DAY * 1000);
     expect(legEndMilli(there)).toBeLessThanOrEqual(result.arrivesDay * 1000);
     expect(there.party).toEqual({ people: e.porters, carts: 0, cattle: 2, horses: 0 });
@@ -545,7 +557,7 @@ describe('zásilky a lidé ve službě tempem výprav (travel.md – Pravidla 1)
     const there = travel.legs.get(`corvee:1:${w.fromId}:there`)!;
     expect(there).toMatchObject({ kind: 'people', homeVillageId: w.fromId });
     expect(cellsOf(there)).toEqual(ROUTE);
-    expect(there.maps.map((m) => m.exit - m.enter)).toEqual(stages);
+    expect(there.maps.map((m) => m.exit - m.enter)).toEqual(snowy(stages));
     expect(legStartMilli(there)).toBe(DAY * 1000);
     expect(legEndMilli(there)).toBeLessThanOrEqual(result.arrivesDay * 1000);
     expect(there.party).toEqual({ people: away.length, carts: 0, cattle: 0, horses: 0 });
@@ -584,7 +596,9 @@ describe('zásilky a lidé ve službě tempem výprav (travel.md – Pravidla 1)
     expect([...travel.legs.keys()].filter((k) => k.startsWith('protection:'))).toHaveLength(1);
     // ochrana u pána od příchodu do odvolání – konec dá až propuštění (away-ends)
     const guard = (await w.villages.find(w.fromId))!.state.people.find((p) => p.id === men[1]!.id)!;
-    expect(guard.away?.atHostFrom).toBe(DAY + travelLegDays({ stages: await stagesOf(w) }));
+    expect(guard.away?.atHostFrom).toBe(
+      DAY + travelLegDays({ stages: await stagesOf(w) }, DAY * 1000),
+    );
     expect(guard.away).not.toHaveProperty('atHostUntil');
   });
 
@@ -608,7 +622,7 @@ describe('zásilky a lidé ve službě tempem výprav (travel.md – Pravidla 1)
     );
     const ends = villages.inbox.events.find((e) => e.body.kind === 'away-ends')!.body;
     if (ends.kind !== 'away-ends') throw new Error('čekal se návrat');
-    expect(ends.untilDay).toBe(DAY + travelLegDays({ stages }));
+    expect(ends.untilDay).toBe(DAY + travelLegDays({ stages }, DAY * 1000));
     const leg = travel.legs.get(`protection:v:host:${home.id}:back:${ends.untilDay}`)!;
     expect(legEndMilli(leg)).toBe(ends.untilDay * 1000);
     expect(cellsOf(leg)).toEqual([
@@ -672,7 +686,7 @@ describe('zásilka do zaniklé vsi', () => {
     );
     expect(back).toHaveLength(1);
     expect(back[0]!.day).toBe(DAY + 2 + ARRIVE);
-    const from = await deliver(w, w.fromId, DAY + 20);
+    const from = await deliver(w, w.fromId, DAY + 2 + ARRIVE);
     expect(stock(from)).toEqual({ ...before, people: before.people! });
     // vrátili se tytéž lidé (pohlaví a den narození), ne nově vylosovaní
     expect(sexAndBirth(from.people)).toEqual(kinBefore);

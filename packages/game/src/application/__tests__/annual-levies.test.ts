@@ -48,8 +48,13 @@ function named(state: VillageState, name: string): VillageState {
   return state;
 }
 
-/** Dny cesty vazal (0,0) → pán (3,1) přes typické mapy tempem výprav (travel.md – Pravidla 1). */
-const ARRIVE = travelLegDays({ stages: stagesOf(3) });
+/**
+ * Dny cesty vazal (0,0) → pán (3,1) přes typické mapy tempem výprav (travel.md – Pravidla 1). Sníh
+ * – travel.md, Martin 7. 12. 2026: odpověď v DAY (10. 1.) – všechny mapy sněhem, 21 dní místo 16.
+ */
+const ARRIVE = travelLegDays({ stages: stagesOf(3) }, DAY * 1000);
+/** Robotníci zpět od konce 30 dní roboty (2. 3.) – už bez sněhu (sníh – travel.md, 7. 12. 2026). */
+const CORVEE_BACK = travelLegDays({ stages: stagesOf(3) });
 
 async function world(): Promise<{
   deps: LevyDeps;
@@ -254,7 +259,8 @@ describe('roční dialog Odvody', () => {
       message: null,
       today: DAY,
     };
-    // vzdálenost 3 políčka = 6 dní cesty
+    expect(ARRIVE).toBe(21);
+    expect(CORVEE_BACK).toBe(16);
     expect(await answerLevy(w.deps, input)).toMatchObject({ ok: true, arrivesDay: DAY + ARRIVE });
     expect(w.shipments.rows).toHaveLength(0);
     const home = (await w.villages.find(w.vassalVillage))!.state;
@@ -262,7 +268,7 @@ describe('roční dialog Odvody', () => {
     expect(away).toHaveLength(1);
     expect(away[0]!.away).toMatchObject({
       kind: 'labor',
-      untilDay: DAY + ARRIVE + 30 + ARRIVE,
+      untilDay: DAY + ARRIVE + 30 + CORVEE_BACK,
       hostVillageId: w.lordVillage,
     });
     const arrive = w.villages.inbox.events.filter((e) => e.body.kind === 'guests-arrive');

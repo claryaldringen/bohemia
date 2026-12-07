@@ -46,7 +46,7 @@ import { coinsOfWorld } from './market-world';
 // 2,−1,E) a její hlídka na stezce vybírá mýto 15 mincí (patrols.md – Rozhodnutí plánu 6), po roce má most přes brod (fakta mapy `fordBridges` jako souhrn
 // vsi – `trailFordsBridged` hlídá bridge-build.test.ts); ves S stojí na témže spojení bez mýta; ves V
 // na vedlejší stezce, kudy žádná nejlevnější cesta mezi branami nevede (tok 0). Seed počasí mapy T
-// (ves i svět karavan) 245 má povodeň 17.–19. 6. 523 a 7.–9. 3. 524 – vynucená voda v prvním roce
+// (ves i svět karavan) 192 má povodeň 9.–11. 7. 523 a 18.–20. 7. 524 – vynucená voda v prvním roce
 // i zkouška mostu ve druhém. Kontrolní běhy jen světa karavan: bez mostu, bez povodně, bez mýta
 // a po kouscích. Pomalý test (`packages/game/slow-tests.ts`).
 
@@ -58,8 +58,10 @@ const V_CELL: GridCell = { x: 67, y: -13 };
 // objížďka je ≈ 5× dražší, s 3 mincemi by se neotočil nikdo
 const TOLL = 15;
 // seed, jehož povodně padnou na příjezdy karavan k T i tempem výprav (dřív 9 – karavany tehdy
-// přijížděly jindy; hledání v obou rocích – skript mimo repo, 5. 12. 2026)
-const FLOOD_SEED = 245;
+// přijížděly jindy; hledání v obou rocích – skript mimo repo, 5. 12. 2026); sníh (travel.md – Sníh,
+// Martin 7. 12. 2026) karavany v zimě zdrží a u brodu T za povodní 245 už žádná nečekala – 192
+// (hledání skriptem mimo repo, 7. 12. 2026; vyhoví i 184, jeho první povodeň je ale v březnu)
+const FLOOD_SEED = 192;
 const DAYS = 730;
 const CHUNK = 90;
 /** Šum plovoucí čárky u zboží v kg. */
@@ -615,6 +617,15 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     // a 1 408 → 1 141 kg (524), S 1 998 → 1 913 a 2 118 → 1 837 kg, rok 525 beze změny; mince na konci
     // T 517 → 535, S 97 → 112, svět 614 → 647 (maso je za výchozí ceny za tutéž energii 5 × dražší než
     // obilí); zásoby obilí T 29 187 → 29 201 kg, S 28 211 → 28 249 kg; příjezdy kupců a mýta beze změny.
+    // Sníh (travel.md – Sníh, Martin 7. 12. 2026): karavany jdou v zimě mapou ≈ 6,9 dne místo ≈ 5,2,
+    // přijíždějí tedy jindy a seed počasí T je 192 místo 245 (výš `FLOOD_SEED` – počasí vsi T se mění
+    // s ním): za povodně 9.–11. 7. 523 čeká u brodu T jedna karavana 2 dny, bez mostu i jedna
+    // 20. 7. 524 den, s mostem ten den projede. Příjezdy kupců T 29 → 31, S 37 → 38 (bez mýta T 41,
+    // S 41); mýta 16 + 12 + 1 → 17 + 14 zaplacených, 0 + 6 + 1 → 1 + 6 otočení (523 + 524 + 525 –
+    // v roce 525 do konce běhu v únoru už k hlídce T nikdo nepřijede); obilí prodané kupcům T
+    // 1 767 → 1 768 kg (523) a 1 141 → 1 237 kg (524), S 1 913 → 2 040 a 1 837 → 2 088 kg; mince na
+    // konci T 535 → 580, S 112 → 116, svět 647 → 696; zásoby obilí T 29 201 → 27 667 kg, S 28 249 →
+    // 28 111 kg.
     console.log(
       'caravans-years',
       JSON.stringify({

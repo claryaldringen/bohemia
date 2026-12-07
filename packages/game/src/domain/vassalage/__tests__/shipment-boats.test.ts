@@ -53,10 +53,11 @@ describe('dispatchShipment po řece', () => {
     const e = by.state.trade!.expeditions[0]!;
     expect(e.boats).toEqual([1, 2]);
     expect(e.porters).toBe(2);
-    // tempem výprav (boatLegDays): po proudu 8 dní, zpět 21; pěšky 16 tam
+    // tempem výprav (boatLegDays): po proudu 8 dní, zpět 21; pěšky 16 tam – sníh (travel.md, Martin
+    // 7. 12. 2026): DAY je 10. 1., pěšky sněhem 21 dní, člun sníh nezdrží
     expect(e.days).toBe(29);
     expect(by.arrivesDay).toBe(DAY + 8);
-    expect(land.arrivesDay).toBe(DAY + 16);
+    expect(land.arrivesDay).toBe(DAY + 21);
     expect(land.state.trade!.expeditions[0]!.boats).toBeUndefined();
     expect(by.body.grainKg).toBe(land.body.grainKg);
     // čluny jsou pryč, dokud se veslaři nevrátí

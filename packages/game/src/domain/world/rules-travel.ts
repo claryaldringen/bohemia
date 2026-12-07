@@ -29,4 +29,10 @@ export const TRAVEL = {
    * „předpokládejme, že posel běží“), běh ≈ dvojnásobek svižné chůze. Jde po týchž úsecích map.
    */
   messengerSpeedup: 2,
+  /**
+   * Sníh (travel.md – Pravidla 1, sníh; Martin 7. 12. 2026: „Ano“): úsek cesty, který na mapu vstoupí
+   * v zimě (prosinec až únor – zima tažení, `isMarchWinter`), trvá ÷ tento násobek – jedno číslo
+   * s vojskem a vojvodou (`WAR.snowPace` – war.md, Zima; lord-control.md, Pohyb).
+   */
+  snowPace: WAR.snowPace,
 } as const;

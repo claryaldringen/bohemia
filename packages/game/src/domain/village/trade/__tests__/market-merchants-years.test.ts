@@ -23,7 +23,7 @@ import type {
 import { ARMS_GOODS, COIN_GOOD, TRADE_GOODS, isPeopleGood } from '../goods';
 import { coinPriceOf, initialPrice } from '../market-prices';
 import { travelLegDays } from '../../../world/travel-tempo';
-import { departMarket, marketTargetStages } from '../market-trip';
+import { departMarket, landTripDays, marketTargetStages } from '../market-trip';
 import { addGood, villageGoodStock } from '../trade';
 import { villageReport } from '../village-report';
 import { CARAVAN_FOOD_ORDER } from '../merchants';
@@ -206,12 +206,24 @@ describe('trh s cizími kupci a mincemi po tři roky (markets.md – Co se ově�
     s0.news = [{ villageId: 't', name: 'Trhovka', report: villageReport(t0, start) }];
 
     // výpravy S: na první tři dny kupců v každém herním roce, odeslané den předem
-    // výprava S jde k T tempem výprav (travel.md – Pravidla 1): odeslaná `travel` + 1 dní před dnem
-    // kupců je na trhu v ten den; další až po návratu nosičů (pobyt 1 den a cesta zpět)
-    const travel = travelLegDays({ stages: marketTargetStages(world.start, TARGET) });
-    const visits = caravanDays.filter(
-      (day) => day >= start + 2 + travel && day <= end - 3 - travel,
-    );
+    // výprava S jde k T tempem výprav (travel.md – Pravidla 1) a v zimě ji zdrží sníh (travel.md –
+    // Sníh, Martin 7. 12. 2026): odeslaná v den `send` vyjde nazítří a na trhu je za `there` dní
+    // podle dne odjezdu (`landTripDays`); další až po návratu nosičů (pobyt 1 den a cesta zpět)
+    const stages = marketTargetStages(world.start, TARGET);
+    const travel = travelLegDays({ stages });
+    const tripOf = (send: number): { there: number; back: number } =>
+      landTripDays(stages, send + 1, 1);
+    // den odeslání, s nímž je výprava na trhu právě v den `x` (sníh cestu jen prodlouží), jinak null
+    const sendFor = (x: number): number | null => {
+      for (let send = x - 1 - travel; send >= x - 1 - 3 * travel; send--) {
+        if (send + 1 + tripOf(send).there === x) return send;
+      }
+      return null;
+    };
+    const visits = caravanDays.filter((day) => {
+      const send = sendFor(day);
+      return send !== null && send >= start + 1 && day + 1 + tripOf(send).back <= end - 2;
+    });
     const byYear = new Map<number, number[]>();
     for (const day of visits) {
       const { year } = dateOfDayIndex(day);
@@ -223,17 +235,20 @@ describe('trh s cizími kupci a mincemi po tři roky (markets.md – Co se ově�
       let free = -Infinity;
       let sent = 0;
       for (const x of days) {
-        const send = x - 1 - travel;
+        const send = sendFor(x)!;
         if (sent >= 3 || send < free) continue;
         departures.add(send);
-        free = x + travel;
+        free = x + tripOf(send).back;
         sent++;
       }
     }
     // karavany světa v paměti (14–16 ročně, dřív 4 průjezdy jízdního řádu) – první tři dny kupců
     // ve čtyřech herních rocích tří let, v posledním jen jeden před koncem (dřív 10); karavany tempem
-    // výprav (markets.md – Tempo výprav) přijíždějí jindy – 9 (i s výpravou S tempem výprav)
-    expect(departures.size).toBe(9);
+    // výprav (markets.md – Tempo výprav) přijíždějí jindy – 9 (i s výpravou S tempem výprav); sníh
+    // (travel.md – Sníh, Martin 7. 12. 2026) posune zimní karavany i výpravy S (v zimě 7 dní tam
+    // i zpět, jinak 6) – 10: 3 + 3 + 3 a v roce 526 karavana 8. 1., kterou výprava odeslaná
+    // 31. 12. 525 stihne a je doma před koncem
+    expect(departures.size).toBe(10);
 
     const t: Side = {
       id: 't',
@@ -481,7 +496,7 @@ describe('trh s cizími kupci a mincemi po tři roky (markets.md – Co se ově�
     expect(hostCoinsPaid).toBe(sword?.paid ?? 0);
     expect(t.state.arms ?? {}).toEqual(sword ? { swords: 1 } : {});
     // zbroj ve vsích je jen ta od kupců (všechny výpravy jsou doma)
-    // výpravy S na dny kupců – tempem výprav 9 (výš `departures`)
+    // výpravy S na dny kupců – tempem výprav a se sněhem 10 (výš `departures`)
     expect(trips.size).toBe(departures.size);
     expect(tripResults).toHaveLength(departures.size);
     const armsOf = (x: VillageState): number =>

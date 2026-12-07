@@ -21,6 +21,8 @@ export {
   caravanGatePoint,
   caravanLegCells,
   caravanOutsideMaps,
+  caravanOutsideMilliDays,
+  caravanOutsideStart,
   caravanPlanCells,
   caravanPlanNet,
   caravanTraversedCells,

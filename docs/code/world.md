@@ -688,6 +688,33 @@ na trh (Úlohy 2 a 3 plánu), zásilky a lidé ve službě (Úloha 4) a stěhov�
 - **Okna map** – `travelWindows(startMilli, leg)` → `TravelWindow` { `enter`, `exit`,
   `waitFrom?`, `detour?` } v absolutních tisícinách dne; okna navazují, konec posledního =
   `startMilli + travelLegMilliDays(leg)`.
+- **Sníh** (Úloha 14; travel.md – Pravidla 1, sníh; Martin 7. 12. 2026: „Ano“) – úsek, který na
+  mapu vstoupí v zimě (`isTravelSnow(milli)` = `isMarchWinter` dne – prosinec až únor jako
+  u vojska), trvá ÷ `TRAVEL.snowPace` (= `WAR.snowPace` 0,75, jedno číslo): `snowMilliDays(base)`,
+  pobyt na mapě `mapMilliDaysAt(base, enterMilli)`, opak od konce `mapEnterBefore(base, exitMilli)`.
+  Noha nese příznaky `TravelLeg.snow?` (indexy úseků vstoupených sněhem – i s objížďkou; čekání
+  u brodu se nezdrží): `snowLeg(leg, startMilli)` od začátku (vstup po čekání), `snowLegEndingAt(leg,
+endMilli)` od konce (úsek sněhem, vstoupila-li by na mapu bez sněhu v zimě – návrh Clauda; na hraně
+  zimy může noha začít o čtvrtinu úseku dřív). Obojí příznaky počítá znovu – opakovaný výpočet nic
+  nezdvojí. `stageOnMapMilliDays`, `travelWindows` a `travelLegMilliDays(leg)` čtou příznaky;
+  `travelLegMilliDays(leg, startMilli)` / `travelLegDays(leg, startMilli)` /
+  `messengerLegDays(leg, startMilli)` je spočítají z kalendáře. `legFloodWaits` počítá den průchodu
+  se sněhem (týž vstup jako `snowLeg`), `tripLeg` (`market-trip.ts`) vrací nohu s čekáním i sněhem.
+  Registr: `outboundLegPlan` – `snowLeg` od dne odchodu, `returnLegPlan` – `snowLegEndingAt` od dne
+  návratu. Volající s dnem odchodu: výprava na trh (`checkMarketTrip`, volba dopravy
+  `marketTransport` a odhad vesničanů – `landTripDays(stages, departDay, stayDays)`), přehled trhu
+  (`MarketVillage.travelDays` – odjezd zítra), kovář souseda, posel (`messengerDays(state, target,
+startDay)`), zásilky (`shipmentDays(stages, startDay)`, `boatShipmentDays(…, startDay)`), robota
+  a služba (tam od odeslání, zpět `returnLegDays(stages, fromDay)` od konce u pána –
+  `CorveeInput.returnDays`), ochrana a stráž domů od propuštění, propuštěný zajatec, stěhování
+  (`migrationTravel(…, departDay)` – `milli` bez sněhu, `days` se sněhem; `stewardDirections(…, day)`).
+  Karavany kupců: krok (`step-caravans.ts`) přičte přejezd mapy `mapMilliDaysAt` podle vjezdu na mapu
+  (před dnem ve vsi), cestu za hranicí `caravanOutsideMilliDays(maps, startMilli)` po mapách, odhad
+  jídla také; scéna (`caravanPlaceAt`) týmž výpočtem dopředu a `mapEnterBefore` /
+  `caravanOutsideStart` zpět. Vlastní výprava ve scéně (`homeWindows`, `apps/web/lib/caravan-view.ts`)
+  – domovská mapa ven `mapMilliDaysAt`, domů `mapEnterBefore`. **Beze sněhu (návrh Clauda):** čluny
+  (plují po řece), mez dopravy dávek (`landShipmentDays(stages)` bez dne – práce listopadu), popis světa
+  (`typicalTravelDays`), plán trasy karavany a nejvzdálenější příjemce dárce (`domain-food.ts`).
 - **Člun** – `boatLegDays(riverCells, mps)` (`travel-stages.ts`): chůze přes mapy řeky
   (`TRAVEL_MAP_MILLI_DAYS` na mapu) v metrech `TEAM_TRAVEL.speedMps` ÷ rychlost člunu, nahoru na
   dny, nejméně 1 (Návrh Clauda 4) – jedno místo pro výpravu i zásilku.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dateOfDayIndex, dayIndexOf } from '../../domain/calendar';
 import {
+  CARAVANS,
   PLAGUE,
   contagionSeed,
   isPlagueCaravan,
@@ -13,6 +14,7 @@ import {
   caravanPlanCells,
   CARAVAN_MAP_MILLI_DAYS,
   CARAVAN_STOP_MILLI_DAYS,
+  mapMilliDaysAt,
   planCaravanRoute,
   type CaravanDeparture,
   type CaravanPlan,
@@ -31,8 +33,27 @@ import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
 const YEAR = 600;
 const START = dayIndexOf({ year: YEAR, month: 1, day: 1 });
 const key = (c: GridCell): string => `${c.x},${c.y}`;
-/** Mapa s živou vsí – přejezd tempem výprav + den ve vsi (markets.md – Tempo výprav, Den ve vsi). */
-const STOP_MAP = CARAVAN_MAP_MILLI_DAYS + CARAVAN_STOP_MILLI_DAYS;
+
+/**
+ * Tisícina vjezdu na mapu `i` cesty vyjeté ve dni `from`, každá předchozí mapa se vsí – den ve vsi
+ * a přejezd tempem výprav (markets.md – Tempo výprav, Den ve vsi); přejezd mapy vstoupené v zimě
+ * sněhem ÷ 0,75 (travel.md – Pravidla 1, sníh; Martin 7. 12. 2026) – jako step-caravans.test.ts.
+ */
+const milliAt = (from: number, i: number): number => {
+  let t = from * 1000;
+  for (let k = 0; k < i; k++)
+    t += CARAVAN_STOP_MILLI_DAYS + mapMilliDaysAt(CARAVAN_MAP_MILLI_DAYS, t);
+  return t;
+};
+
+/** Jídlo kupců při vjezdu v `enter`: den ve vsi a `maps` přejezdů, sněhem podle vjezdu (`foodDays`). */
+const foodFrom = (enter: number, maps: number): number => {
+  let milli = CARAVAN_STOP_MILLI_DAYS;
+  for (let k = 0; k < maps; k++) {
+    milli += mapMilliDaysAt(CARAVAN_MAP_MILLI_DAYS, enter + (k === 0 ? 0 : milli));
+  }
+  return Math.min(CARAVANS.foodDaysMax, Math.max(1, Math.ceil(milli / 1000)));
+};
 
 /** První seed světa, jehož seed nákaz má v roce `YEAR` vlnu moru. */
 function waveSeed(): number {
@@ -177,6 +198,15 @@ describe('stepCaravans – ves s morem a paměť kupců', () => {
   }
 
   /**
+   * Jídlo kupců ve vsi před X (`foodFrom`): přes X až do druhé další vsi (3 přejezdy), a když
+   * o moru ve X ještě nevědí, do vsi za X (2 přejezdy).
+   */
+  interface FoodBeforeX {
+    acrossX: number;
+    toX: number;
+  }
+
+  /**
    * Všechny mapy cest karavan roku jsou zastávky (každá na den); mapa X uprostřed cest, kterou
    * projede nejvíc karavan v různé dny, má ves s morem a mýto `tollCoins` (hlídka vsi, která vidí
    * celou mapu).
@@ -184,7 +214,13 @@ describe('stepCaravans – ves s morem a paměť kupců', () => {
   function plagueCase(
     seed: number,
     tollCoins: number,
-  ): { w: World; passes: Pass[]; cell: GridCell; village: string } {
+  ): {
+    w: World;
+    passes: Pass[];
+    food: Map<string, FoodBeforeX>;
+    cell: GridCell;
+    village: string;
+  } {
     const cells = new Map<string, GridCell>();
     const passes = new Map<string, Pass[]>();
     for (const d of caravanDepartures(seed, YEAR)) {
@@ -194,7 +230,7 @@ describe('stepCaravans – ves s morem a paměť kupců', () => {
         if (i < 3 || i >= route.length - 3) return;
         const list = passes.get(key(c)) ?? [];
         // tempem výprav – každá předchozí mapa je zastávka: CARAVAN_MAP_MILLI_DAYS + den ve vsi
-        list.push({ key: d.key, day: d.day + Math.floor((i * STOP_MAP) / 1000) });
+        list.push({ key: d.key, day: Math.floor(milliAt(d.day, i) / 1000) });
         passes.set(key(c), list);
       });
     }
@@ -204,6 +240,17 @@ describe('stepCaravans – ves s morem a paměť kupců', () => {
     )[0]!;
     expect(days(list)).toBeGreaterThanOrEqual(4);
     const cell = cells.get(x)!;
+    // jídlo před X každé karavany přes X do posledního průjezdu – i karavan dalších let
+    const food = new Map<string, FoodBeforeX>();
+    const lastYear = dateOfDayIndex(Math.max(...list.map((p) => p.day))).year;
+    for (let year = YEAR; year <= lastYear; year++) {
+      for (const d of caravanDepartures(seed, year)) {
+        const i = routeOf(seed, d).findIndex((c) => key(c) === x);
+        if (i < 1) continue;
+        const enter = milliAt(d.day, i - 1);
+        food.set(d.key, { acrossX: foodFrom(enter, 3), toX: foodFrom(enter, 2) });
+      }
+    }
     const w = world(seed);
     w.caravans.rows = [...cells.values()].map((c) =>
       key(c) === x ? caravanRow(c, { plague: true }) : caravanRow(c),
@@ -216,11 +263,11 @@ describe('stepCaravans – ves s morem a paměť kupců', () => {
     });
     if (tollCoins > 0) w.patrols.rows.set(patrol.key, JSON.stringify(patrol));
     const sorted = [...list].sort((a, b) => a.day - b.day || (a.key < b.key ? -1 : 1));
-    return { w, passes: sorted, cell, village: `v:${x}` };
+    return { w, passes: sorted, food, cell, village: `v:${x}` };
   }
 
   it('ves s morem nakazí zdravou karavanu, kupci si ji pamatují – další karavany tam tržní den nedělají, ale mýto zaplatí', async () => {
-    const { w, passes, village } = plagueCase(CALM_SEED, 1);
+    const { w, passes, food, village } = plagueCase(CALM_SEED, 1);
     await stepCaravans(w.deps, passes.at(-1)!.day + 1);
     const atX = arrivals(w, village);
     // jen první karavana na mapě X udělala tržní den – nakazila se a kupci si ves zapamatovali
@@ -242,13 +289,17 @@ describe('stepCaravans – ves s morem a paměť kupců', () => {
     for (const e of infected) expect(carries(e)).toBe(e.day < first.day + PLAGUE.carryDays);
     // ostatní mor nenesou a jídlo shánějí přes X až do druhé další vsi (markets.md – Karavana jí,
     // Jídlo na cestu): den ve vsi před X a přejezd mapy před X, mapy X a první vsi za X (tempem
-    // výprav CARAVAN_MAP_MILLI_DAYS každá)
-    const foodAcrossX = Math.ceil((CARAVAN_STOP_MILLI_DAYS + 3 * CARAVAN_MAP_MILLI_DAYS) / 1000);
+    // výprav CARAVAN_MAP_MILLI_DAYS každá, v zimě sněhem)
     for (const toll of paid) {
       const own = arrivals(w).filter((e) => keyOf(e) === keyOf(toll));
       expect(own.some(carries)).toBe(false);
       const before = own.filter((e) => e.day < toll.day).at(-1)!;
-      expect(before.body.kind === 'merchants-arrive' && before.body.foodDays).toBe(foodAcrossX);
+      const expected = food.get(keyOf(toll))!;
+      // kdo byl ve vsi před X dřív, než se tam první karavana nakazila, o moru ve X nevěděl – jídlo
+      // jen do vsi za X (sníh posunul karavany tak, že jedna dojede k X v týž den jako první)
+      expect(before.body.kind === 'merchants-arrive' && before.body.foodDays).toBe(
+        before.day < first.day ? expected.toX : expected.acrossX,
+      );
     }
     expect(w.inbox.events.some((e) => e.body.kind === 'caravan-turned')).toBe(false);
   });

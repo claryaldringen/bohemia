@@ -29,31 +29,56 @@ import { villageSpare } from './spare';
 const EPSILON = 1e-9;
 
 /**
- * Dny cesty tam a zpět po úsecích `stages` (travel.md – Pravidla 1; plán 2026-12-05-travel-tempo
- * – Úloha 4): dvakrát dny jedné cesty tempem výprav (`travelLegDays`); uvnitř mapy jeden úsek –
- * polovina jejího přejezdu.
+ * Dny cesty po zemi po úsecích `stages` tam (`arrive`) a tam i zpět (`roundTrip`) tempem výprav
+ * (travel.md – Pravidla 1; plán 2026-12-05-travel-tempo – Úloha 4; uvnitř mapy jeden úsek –
+ * polovina jejího přejezdu). S dnem odchodu `startDay` (na začátku dne) se sněhem – úsek vstoupený
+ * v zimě ÷ `TRAVEL.snowPace`, zpět od dne příchodu (travel.md – Pravidla 1, sníh); bez něj dvakrát
+ * cesta tam bez sněhu – mez dopravy počítá práci listopadu (`VASSALAGE.transportMonth`, návrh Clauda).
  */
+export function landShipmentDays(
+  stages: readonly number[],
+  startDay?: number,
+): { arrive: number; roundTrip: number } {
+  if (startDay === undefined) {
+    const arrive = travelLegDays({ stages });
+    return { arrive, roundTrip: 2 * arrive };
+  }
+  const arrive = travelLegDays({ stages }, startDay * 1000);
+  return { arrive, roundTrip: arrive + returnLegDays(stages, startDay + arrive) };
+}
+
+/**
+ * Dny cesty zpět po úsecích `stages` cesty tam (zpět pozpátku) s odchodem na začátku dne `startDay`
+ * – se sněhem (travel.md – Pravidla 1, sníh): robota, služba a ochrana domů od konce u pána.
+ */
+export function returnLegDays(stages: readonly number[], startDay: number): number {
+  return travelLegDays({ stages: [...stages].reverse() }, startDay * 1000);
+}
+
+/** Dny cesty tam a zpět bez sněhu (mez dopravy – práce listopadu, `landShipmentDays`). */
 function roundTripDays(stages: readonly number[]): number {
-  return 2 * travelLegDays({ stages });
+  return landShipmentDays(stages).roundTrip;
 }
 
 /**
  * Dny cesty zásilky člunem po řece `river` (boats.md – Vozí všechno, co vůz; návrh Clauda): dny
  * člunem ve směru jízdy (`boatLegDays` – `BOATS.downMps` po proudu, `BOATS.upMps` proti; tytéž
- * jako výprava na trh) proti dnům po zemi z úseků `stages`. null – člun se nevyplatí: dorazil by
- * později než nosiči, nebo by se vrátil později než nosiči pěšky; uvnitř mapy člun nejede.
+ * jako výprava na trh) proti dnům po zemi z úseků `stages` (`landShipmentDays` – s dnem odchodu
+ * `startDay` se sněhem). null – člun se nevyplatí: dorazil by později než nosiči, nebo by se vrátil
+ * později než nosiči pěšky; uvnitř mapy člun nejede.
  */
 export function boatShipmentDays(
   stages: readonly number[],
   river: RiverPath,
+  startDay?: number,
 ): { arrive: number; roundTrip: number } | null {
   if (stages.length < 2 || !(river.cells > 0)) return null;
   const down = boatLegDays(river.cells, BOATS.downMps);
   const up = boatLegDays(river.cells, BOATS.upMps);
   const there = river.direction === 'down' ? down : up;
   const back = river.direction === 'down' ? up : down;
-  const land = roundTripDays(stages);
-  if (there > land / 2 + EPSILON || there + back > land + EPSILON) return null;
+  const land = landShipmentDays(stages, startDay);
+  if (there > land.arrive + EPSILON || there + back > land.roundTrip + EPSILON) return null;
   return { arrive: there, roundTrip: there + back };
 }
 

@@ -18,7 +18,7 @@ a ve vsi se den zdržet“, „zpomal je na tempo výprav“, k obchodním výpr
 i zásilky a stěhování“ a k tomu, zda všichni mají kráčet po mapě krok za krokem, nebo jet stejným
 tempem a být vidět ve scéně: „2, stejné tempo a vidět je ve scéně“.
 
-## Rozhodnutí Martina (5. a 6. 12. 2026)
+## Rozhodnutí Martina (5.–7. 12. 2026)
 
 | Rozhodnutí                                                                                                                                                                              | Kdo a kdy                                                                                            |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -28,6 +28,7 @@ tempem a být vidět ve scéně: „2, stejné tempo a vidět je ve scéně“.
 | Cesty zůstávají výpočtem podle map a dnů (ne krok za krokem jako výprava hráče); scéna je na mapě, kterou hráč vidí, kreslí, jak jdou po cestě či stezce, v čase, který sedí s výpočtem | „2, stejné tempo a vidět je ve scéně“                                                                |
 | Propuštěný zajatec jde domů tempem výprav; posel (dotaz na kováře a na partnera, zpráva o hotové zakázce) je rychlejší – běží                                                           | 6. 12. 2026: „zajatec ano, poslové můžou být o nco rychlejší, předpokládejme, že posel běží“         |
 | Lidé na robotě, ve službě a na ochraně jedí ve dnech cesty tam i zpět ze zásob domova (jak říká návrh vazalství), u pána je živí pánova ves                                             | 6. 12. 2026 k otázce „Mají si jídlo na cestu nést ze zásob domova, jak říká návrh vazalství?“: „Ano“ |
+| V zimě zpomalí sníh všechny cesty mezi vsemi – výpravy na trh, karavany kupců, posly, propuštěné zajatce, zásilky, lidi ve službě i stěhování – na tři čtvrtiny jako skupiny a vojvodu  | 7. 12. 2026 k otázce „Mají v zimě zpomalit všechny cesty…?“: „Ano“                                   |
 
 ## Pravidla
 
@@ -38,6 +39,16 @@ tempem a být vidět ve scéně: „2, stejné tempo a vidět je ve scéně“.
    zakázce) běží (Martin 6. 12. 2026: „předpokládejme, že posel běží“): jde po týchž úsecích jako
    výprava, ale dvakrát rychleji – běh ≈ dvojnásobek svižné chůze (návrh Clauda). K sousední mapě
    tak ≈ 2,6 dne (3 dny) místo ≈ 5,2 dne výpravy (6 dní); dřív došel týž den.
+   **Sníh** (Martin 7. 12. 2026 k otázce „Mají v zimě zpomalit všechny cesty – výpravy na trh,
+   karavany kupců, poslové, propuštění zajatci – na tři čtvrtiny jako skupiny a vojvoda?“: „Ano“):
+   mapu, na kterou cesta vstoupí v zimě (1. 12. až konec února – zima jako u vojska, war.md –
+   Zima), jde tempem × 0,75 – tedy ÷ 0,75 déle; jedno číslo se sněhem vojska a výjezdu vojvody.
+   Rozhoduje vstup na mapu (po čekání u brodu): mapa vstoupená v únoru se jde celá sněhem, mapa
+   vstoupená v březnu už ne (návrh Clauda). Platí pro všechny cesty z Pravidel 2 i pro posla
+   a karavany kupců (i cestou za hranicí světa, mapu po mapě); zpáteční cesta podle dne, kdy
+   vyrazí domů. Bez sněhu zůstávají čluny (plují po řece – návrh Clauda) a mez dopravy dávek (počítá
+   s prací listopadu). Příklad: výprava k sousedovi (typické úseky 2 × 2 582 tisícin) v červenci
+   6 dní tam a 6 zpět, v lednu 7 a 7; karavana přes typickou mapu ≈ 5,2 dne, v zimě ≈ 6,9 dne.
 2. **Kdo.** Karavany kupců ([obchod](markets.md) – Dálkové karavany), obchodní výpravy vsí na trh
    (vlastní i cizí, vesničané, správce, kovář, partner), zásilky dávek a darů
    ([vazalství](vassalage.md) – Doprava a cílová ves) a stěhování ([odchod](migration.md)); lidé na robotu, ve službě, na ochranu a pomoc (dřív
@@ -117,7 +128,7 @@ Plán `2026-12-05-travel-tempo` – volby, které Martin nerozhodoval; měření
 - Otázka 2 (posel a zajatec) – Martin 6. 12. 2026: „zajatec ano, poslové můžou být o nco
   rychlejší, předpokládejme, že posel běží“ – hotovo (Úloha 12).
 - Otázka 3 (jídlo na cestu lidí ve službě) – Martin 6. 12. 2026: „Ano“ – hotovo (Úloha 13).
-- Otázka 4 (sníh na cestách mezi vsemi) – bez odpovědi, Úloha 14 odložena (pro skupiny na mapě Martin 6. 12. 2026 řekl „sníha ať zpomalí“ – groups.md, bod 5 –, pro cesty mezi vsemi to nerozhodl).
+- Otázka 4 (sníh na cestách mezi vsemi) – Martin 7. 12. 2026: „Ano“ – hotovo (Úloha 14, Pravidla 1 – Sníh).
 - Otázka 1 (hodnota prémiové krajiny) – bez odpovědi, viz Otevřené.
 
 ## Otevřené

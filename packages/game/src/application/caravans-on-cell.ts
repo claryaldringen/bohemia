@@ -6,7 +6,11 @@ import {
   CARAVAN_STOP_MILLI_DAYS,
   caravanGraph,
   caravanOutsideMaps,
+  caravanOutsideMilliDays,
+  caravanOutsideStart,
   caravanPlanCells,
+  mapEnterBefore,
+  mapMilliDaysAt,
   type CaravanPlan,
 } from '../domain/world';
 import type { CaravanRepository, MerchantCaravan } from './caravans';
@@ -77,10 +81,29 @@ interface Stop {
   readonly cell: GridCell | null;
   readonly prev: GridCell | null;
   readonly next: GridCell | null;
-  /** Tisíciny dne na mapě – přejezd a den ve vsi (`stay`). */
-  readonly dur: number;
+  /** Tisíciny dne přejezdu mapy bez sněhu (za hranicí 0). */
+  readonly crossing: number;
+  /** Mapy cesty za hranicí (`caravanOutsideMaps`; na mapě 0). */
+  readonly outsideMaps: number;
   /** Tisíciny dne ve vsi se zastávkou (0 – projede). */
   readonly stay: number;
+}
+
+/**
+ * Tisíciny dne kusu vstoupeného v `enter` – den ve vsi a přejezd, v zimě sněhem (jako krok karavan:
+ * sníh podle vjezdu na mapu – travel.md, Pravidla 1, sníh).
+ */
+function durFrom(stop: Stop, enter: number): number {
+  return stop.cell === null
+    ? caravanOutsideMilliDays(stop.outsideMaps, enter)
+    : stop.stay + mapMilliDaysAt(stop.crossing, enter);
+}
+
+/** Vjezd na kus, z něhož karavana vyjede v `exit` – opak `durFrom` (`mapEnterBefore`). */
+function enterBefore(stop: Stop, exit: number): number {
+  return stop.cell === null
+    ? caravanOutsideStart(stop.outsideMaps, exit)
+    : mapEnterBefore(stop.crossing, exit - stop.stay);
 }
 
 const cellKey = (c: GridCell): string => `${c.x},${c.y}`;
@@ -110,7 +133,8 @@ function stopsOf(
         cell: null,
         prev: null,
         next: null,
-        dur: maps * CARAVAN_MAP_MILLI_DAYS,
+        crossing: 0,
+        outsideMaps: maps,
         stay: 0,
       });
       return;
@@ -135,7 +159,8 @@ function stopsOf(
         cell,
         prev: path[j - step] ?? null,
         next,
-        dur: milliDays(cell) + days,
+        crossing: milliDays(cell),
+        outsideMaps: 0,
         stay: days,
       });
     }
@@ -173,6 +198,7 @@ export interface CaravanPlace {
 function placed(
   stop: Stop,
   enter: number,
+  exit: number,
   waiting: boolean,
   rest: readonly Stop[],
 ): CaravanPlace | null {
@@ -187,7 +213,7 @@ function placed(
     prev,
     next,
     enter,
-    exit: enter + stop.dur,
+    exit,
     waiting,
     stay: stop.stay,
     ...(ahead ? { ahead } : {}),
@@ -213,33 +239,35 @@ export function caravanPlaceAt(
   if (p < 0) return null;
   if (c.reentry === true && t >= c.milliDay) {
     const s = stops[p]!;
-    stops[p] = { ...s, dur: s.dur - s.stay, stay: 0 };
+    stops[p] = { ...s, stay: 0 };
   }
   let enter = c.milliDay;
-  if (c.waitUntil !== undefined && t < enter) return placed(stops[p]!, enter, true, stops.slice(p));
+  const at = (q: number, from: number, waiting: boolean): CaravanPlace | null =>
+    placed(stops[q]!, from, from + durFrom(stops[q]!, from), waiting, stops.slice(q));
+  if (c.waitUntil !== undefined && t < enter) return at(p, enter, true);
   if (t >= enter) {
-    while (t >= enter + stops[p]!.dur) {
-      enter += stops[p]!.dur;
+    while (t >= enter + durFrom(stops[p]!, enter)) {
+      enter += durFrom(stops[p]!, enter);
       p++;
       if (p >= stops.length) return null;
     }
-    return placed(stops[p]!, enter, false, stops.slice(p));
+    return at(p, enter, false);
   }
   while (t < enter) {
     if (p === 0) {
       const first = stops[0]!;
       if (c.reentry !== true || first.cell === null) return null;
       // před otočením jela po téže mapě k mapě, kde se otočila (`prev` nového plánu)
-      const back = first.dur;
-      if (t < enter - back) return null;
+      const from = enterBefore(first, enter);
+      if (t < from) return null;
       // na mapě před otočením se nestojí – ves se zastávkou až po vjezdu zpět
       const turned = { ...first, prev: first.next, next: first.prev, stay: 0 };
-      return placed(turned, enter - back, false, stops);
+      return placed(turned, from, enter, false, stops);
     }
     p--;
-    enter -= stops[p]!.dur;
+    enter = enterBefore(stops[p]!, enter);
   }
-  return placed(stops[p]!, enter, false, stops.slice(p));
+  return at(p, enter, false);
 }
 
 /**

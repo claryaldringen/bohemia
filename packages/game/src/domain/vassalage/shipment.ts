@@ -44,7 +44,13 @@ import type { RouteFord } from '../world/route-floods';
 import { TRAVEL_MAP_MILLI_DAYS, travelLegDays, type TravelLeg } from '../world/travel-tempo';
 import type { TravelParty } from '../world/travel-legs';
 import { routeTolls, tripDayCoins, type RoutePatrols } from '../war/patrol-route';
-import { boatShipmentDays, boatsFor, boatTransportLimit, landTransportLimit } from './transport';
+import {
+  boatShipmentDays,
+  boatsFor,
+  boatTransportLimit,
+  landShipmentDays,
+  landTransportLimit,
+} from './transport';
 
 // Zásilky mezi vsemi různých hráčů (vassalage.md – Doprava a cílová ves, Lidé a robota; plán
 // 2026-11-03 – rozhodnutí 10). Odesílatel: zboží a lidé ze vsi zmizí hned a ves pošle výpravu
@@ -60,11 +66,14 @@ const EPSILON = 1e-9;
  * (`travelLegDays`; travel.md – Pravidla 1; Martin 5. 12. 2026: „ano, zpomal i zásilky
  * a stěhování“) – a za kolik se nosiči vrátí (tam a zpět). Uvnitř mapy jeden úsek – polovina
  * jejího přejezdu, aspoň den. Totéž platí pro lidi na robotě, ve službě, na ochraně a na pomoc
- * (Martin 5. 12. 2026: „ano, zpomal i je“) – ti jdou přes `arrive`.
+ * (Martin 5. 12. 2026: „ano, zpomal i je“) – ti jdou přes `arrive`. Odchod na začátku dne
+ * `startDay` – v zimě cestu zdrží sníh (`landShipmentDays`; travel.md – Pravidla 1, sníh).
  */
-export function shipmentDays(stages: readonly number[]): { arrive: number; roundTrip: number } {
-  const arrive = travelLegDays({ stages });
-  return { arrive, roundTrip: 2 * arrive };
+export function shipmentDays(
+  stages: readonly number[],
+  startDay: number,
+): { arrive: number; roundTrip: number } {
+  return landShipmentDays(stages, startDay);
 }
 
 /** Souhrn svazku bez roboty (robota nejde zásilkou, ale prací v pánově vsi). */
@@ -234,14 +243,14 @@ function boatRoute(
   if (!river) return null;
   const kg = boatKg(bundle);
   if (kg === null) return null;
-  const days = boatShipmentDays(stages, river);
+  const days = boatShipmentDays(stages, river, day);
   if (!days) return null;
   const ids = tradeHomeBoats(state).slice(0, boatsFor(kg));
   if (ids.length < boatsFor(kg)) return null;
   if (overTransport(boatTransportLimit(state, day, stages, river), bundle) !== null) return null;
   const crew = ids.length * BOATS.crew;
   if (landOk) {
-    const land = shipmentDays(stages);
+    const land = shipmentDays(stages, day);
     const boatWork = crew * days.roundTrip;
     if (!(boatWork < carriers(bundle) * land.roundTrip - EPSILON)) return null;
   }

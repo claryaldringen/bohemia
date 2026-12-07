@@ -27,7 +27,8 @@ import { InMemoryPatrols } from './in-memory-patrols';
 
 const SEED = 1;
 const WORLD = OFFICIAL_WORLD;
-const START = dayIndexOf({ year: 600, month: 1, day: 1 });
+/** Léto – mapy bez sněhu (sníh hlídá step-caravans.test.ts; travel.md – Pravidla 1, sníh). */
+const START = dayIndexOf({ year: 600, month: 7, day: 1 });
 const key = (c: GridCell): string => `${c.x},${c.y}`;
 const at = (milliDay: number): number => realTimeOfMilliDay(milliDay, WORLD);
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { dayIndexOf } from '../../../calendar';
 import { CARAVAN_DAY_KG } from '../../../landscape/premium/value';
 import { MARKET } from '../../../village/rules/rules-market';
 import { borderGates } from '../../skeleton/border';
@@ -6,6 +7,8 @@ import { trailPath } from '../../skeleton/trail-stops';
 import { caravanDepartures } from '../departures';
 import { caravanGraph } from '../graph';
 import {
+  caravanOutsideMilliDays,
+  caravanOutsideStart,
   CARAVAN_MAP_MILLI_DAYS,
   caravanPlanCells,
   caravanPointCell,
@@ -324,5 +327,26 @@ describe('planCaravanRoute – zisk zastávek (markets.md – Zisk karavany; Mar
     expect(huge.cost).toBe(big.cost);
     expect(huge.cost).toBeGreaterThan(0);
     expect(huge.gainCoins).toBe(1e9);
+  });
+});
+
+// Sníh (travel.md – Pravidla 1, sníh; Martin 7. 12. 2026: „Ano“): karavana za hranicí jde mapu po
+// mapě – mapa vstoupená v zimě ÷ 0,75; od konce týž výpočet pozpátku.
+describe('cesta za hranicí sněhem', () => {
+  const NOV_28 = dayIndexOf({ year: 500, month: 11, day: 28 }) * 1000;
+  const JUL = dayIndexOf({ year: 501, month: 7, day: 1 }) * 1000;
+
+  it('v létě mapy × přejezd, v zimě ÷ 0,75 od mapy vstoupené v prosinci', () => {
+    expect(caravanOutsideMilliDays(3, JUL)).toBe(3 * CARAVAN_MAP_MILLI_DAYS);
+    const snowy = Math.round(CARAVAN_MAP_MILLI_DAYS / 0.75);
+    // 28. 11. první mapa bez sněhu, druhá vstoupená v prosinci a třetí sněhem
+    expect(caravanOutsideMilliDays(3, NOV_28)).toBe(CARAVAN_MAP_MILLI_DAYS + 2 * snowy);
+  });
+
+  it('začátek od konce – opak cesty dopředu', () => {
+    for (const start of [NOV_28, JUL]) {
+      const end = start + caravanOutsideMilliDays(3, start);
+      expect(caravanOutsideStart(3, end)).toBe(start);
+    }
   });
 });

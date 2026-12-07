@@ -82,16 +82,20 @@ describe('dispatchShipment u hlídek', () => {
     );
     if (!plain.ok || !sent.ok) throw new Error('zásilka měla jít');
     const stages = stagesOf(3);
-    // mapa 1 tam je úsek 1, zpět (pozpátku) úsek 2 – každá objížďka + přejezd mapy
-    const there = travelLegDays({ stages, detours: [1] });
-    expect(plain.arrivesDay).toBe(DAY + travelLegDays({ stages }));
+    // mapa 1 tam je úsek 1, zpět (pozpátku) úsek 2 – každá objížďka + přejezd mapy. Sníh – travel.md,
+    // Martin 7. 12. 2026: DAY je 10. 1. – tam všechny mapy sněhem (28 dní), zpět od 7. 2. sněhem až
+    // po objížďku, dvorec domova 3. 3. bez (27 dní)
+    const there = travelLegDays({ stages, detours: [1] }, DAY * 1000);
+    expect(plain.arrivesDay).toBe(DAY + travelLegDays({ stages }, DAY * 1000));
     expect(sent.arrivesDay).toBe(DAY + there);
+    expect(there).toBe(28);
     expect(days(sent.state)).toBe(
-      there + travelLegDays({ stages: [...stages].reverse(), detours: [2] }),
+      there + travelLegDays({ stages: [...stages].reverse(), detours: [2] }, (DAY + there) * 1000),
     );
+    expect(days(sent.state)).toBe(55);
     expect(sent.legs).toEqual({
-      there: { stages, detours: [1] },
-      back: { stages: [...stages].reverse(), detours: [2] },
+      there: { stages, detours: [1], snow: [0, 1, 2, 3] },
+      back: { stages: [...stages].reverse(), detours: [2], snow: [0, 1, 2] },
     });
     expect(sent.state.coins).toBe(10);
     expect(sent.state.outbox).toBeUndefined();

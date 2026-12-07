@@ -257,7 +257,7 @@ async function depart(
           ? departureBlock(current, input.dwellingIds, day)
           : checkSonLeader(current, sonId, day, undefined, fatherId).reason;
       if (block) return { ok: false, reason: block };
-      const travel = migrationTravel(state, landscape, direction);
+      const travel = migrationTravel(state, landscape, direction, day);
       const departed =
         sonId === undefined
           ? departVillage(state, day, input.dwellingIds, direction)

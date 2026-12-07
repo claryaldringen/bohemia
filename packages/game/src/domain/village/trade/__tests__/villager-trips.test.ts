@@ -229,11 +229,21 @@ describe('vesničané na trhu – víc cílů v jeden den (lidé a vozy se děl�
   }
 
   // napřed nejlepší nákup (nástroje) – odnese ho všech 8 volných dospělých; keramiku vesničané
-  // zkusí, až se nosiči vrátí (výprava 13 dní), a vyrazí v den jejich návratu
-  it('nástroje a keramika k různým vsím – obě odjedou, druhá až s nosiči zpět', () => {
+  // zkusí, až se nosiči vrátí (výprava 13 dní), s odjezdem v den jejich návratu (29. 11.). Sníh –
+  // travel.md, Martin 7. 12. 2026: z 29. 11. vstoupí na mapu Hrnčíř už v prosinci a zpět také
+  // sněhem – práce cesty (154,6 dne) převáží úsporu (154,4), keramika se nekoupí (bez sněhu jela)
+  it('nástroje a keramika k různým vsím – keramiku zkusí až s nosiči zpět, sněhem se nevyplatí', () => {
     const s = twoCrafts();
     const plans = planVillagerPurchases(s, NOV15, craftCoverage(s, NOV15));
     expect(plans[0]).toMatchObject({ good: 'tools', villageId: 'm', worthIt: true });
+    const waiting = advanceVillage(s, NOV15 + 12, null, null);
+    expect(waiting.trade!.villagersRetry).toEqual({
+      day: NOV15 + 13,
+      goods: ['tools', 'pottery'],
+    });
+    const back = advanceVillage(s, NOV15 + 13, null, null);
+    const pottery = planVillagerPurchases(back, NOV15 + 14, craftCoverage(back, NOV15 + 14));
+    expect(pottery).toMatchObject([{ good: 'pottery', villageId: 'p', worthIt: false }]);
     const after = advanceVillage(s, NOV15 + 20, null, null);
     const trips = marketTrips(after)
       .filter((e) => e.by === 'villagers')
@@ -242,10 +252,7 @@ describe('vesničané na trhu – víc cílů v jeden den (lidé a vozy se děl�
         wants: Object.keys(e.market!.wants),
         started: e.startedDay,
       }));
-    expect(trips).toEqual([
-      { to: 'm', wants: ['tools'], started: NOV15 + 1 },
-      { to: 'p', wants: ['pottery'], started: NOV15 + 14 },
-    ]);
+    expect(trips).toEqual([{ to: 'm', wants: ['tools'], started: NOV15 + 1 }]);
     // nástroje výprava unesla jen zčásti – zbytek čeká na její výsledek (v testu bez hostitele
     // nepřijde), pak pojede další cestou
     expect(after.trade!.villagersRetry?.goods).toEqual(['tools']);

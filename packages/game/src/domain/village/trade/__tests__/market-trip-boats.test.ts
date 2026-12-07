@@ -71,6 +71,7 @@ describe('dny cesty člunem (Rozhodnutí plánu, bod 6; plán 2026-12-05-travel-
     expect(
       marketTransport({ grain: 600 }, {}, [], {
         stages,
+        departDay: 200,
         stayDays: 1,
         boats: 2,
         river: { direction: 'down', cells: 2 },
@@ -191,6 +192,7 @@ describe('výprava na trh člunem – kontrola (Rozhodnutí plánu, bod 4)', () 
     expect(
       marketTransport({ grain: 600 }, {}, ['four-wheel'], {
         stages: typicalStages(3),
+        departDay: 200,
         stayDays: 1,
         boats: 0,
         river: down(3),

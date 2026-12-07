@@ -4,7 +4,7 @@ import type { GridCell } from '../village/people/world-grid';
 import { createSkeletonCache, type SkeletonCache } from './skeleton/drainage';
 import { perimeterPosition } from './skeleton/sites';
 import { skeletonSlice } from './skeleton/slice';
-import { stageOnMapMilliDays, type TravelLeg } from './travel-tempo';
+import { isTravelSnow, snowMilliDays, stageOnMapMilliDays, type TravelLeg } from './travel-tempo';
 
 // Výpravy a zásilky mezi mapami za povodně (plán mostů, mýta a karavan – Úloha 18; Martin
 // 2. 12. 2026: „v průběhu jakýchkoliv povodní jsou brody na mapě neprůchodzí“; Martin 4. 12. 2026
@@ -93,7 +93,8 @@ export function routeRiverSteps(
  * výprava dojde doprostřed té mapy: `startDay + ⌊(úseky před ní + objížďky + čekání + půlka pobytu
  * na mapě) ÷ 1000⌋` – pobyt na objeté mapě je úsek + `TRAVEL_MAP_MILLI_DAYS` (návrh Clauda). Stojí-li
  * ten den voda (`fordsOpenFrom`), výprava čeká na kraji mapy, než na ni vstoupí – čekání posune
- * další mapy. Bez brodů samé nuly.
+ * další mapy. Mapa vstoupená v zimě trvá ÷ `TRAVEL.snowPace` (sníh – jako `snowLeg` od začátku dne
+ * `startDay`). Bez brodů samé nuly.
  */
 export function legFloodWaits(
   fords: readonly RouteFord[] | undefined,
@@ -104,17 +105,21 @@ export function legFloodWaits(
   const n = leg.stages.length;
   if (!fords || fords.length === 0) return new Array<number>(n).fill(0);
   const waits: number[] = [];
+  const bare = { stages: leg.stages, ...(leg.detours ? { detours: leg.detours } : {}) };
   let elapsed = 0;
   for (let i = 0; i < n; i++) {
-    const onMap = stageOnMapMilliDays(leg, i);
+    const base = stageOnMapMilliDays(bare, i);
+    // sníh podle vstupu na mapu po čekání (`snowLeg` – týž výpočet)
+    const onMapAfter = (wait: number): number =>
+      isTravelSnow(startDay * 1000 + elapsed + 1000 * wait) ? snowMilliDays(base) : base;
     let wait = 0;
     for (const ford of fords) {
       if ((back ? n - 1 - ford.step : ford.step) !== i) continue;
-      const day = startDay + Math.floor((elapsed + 1000 * wait + onMap / 2) / 1000);
+      const day = startDay + Math.floor((elapsed + 1000 * wait + onMapAfter(wait) / 2) / 1000);
       wait += fordsOpenFrom(ford.weatherSeed, day) - day;
     }
     waits.push(wait);
-    elapsed += 1000 * wait + onMap;
+    elapsed += 1000 * wait + onMapAfter(wait);
   }
   return waits;
 }

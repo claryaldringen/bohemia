@@ -81,13 +81,13 @@ import {
   marketCrew,
   marketFreeAdults,
   marketTransport,
+  landTripDays,
   marketTargetStages,
   oxenForCarts,
   tradeHomeBoats,
   type TransportTrip,
 } from './market-trip';
 import { nearbyLeg, nearbyTarget, nearestNearby, nearestWith, travelNearby } from './nearby';
-import { travelLegDays } from '../../world/travel-tempo';
 import { expeditionLaborNeed, villageGoodStock } from './trade';
 
 /** Tolerance proti chybám desetinných čísel. */
@@ -181,14 +181,18 @@ function stagesTo(t: TripDay, village: NearbyVillage): number[] {
   return stages;
 }
 
-/** Dny cesty po zemi jedním směrem do vsi okolí (`travelLegDays` úseků `stagesTo`). */
-function legDays(t: TripDay, village: NearbyVillage): number {
-  return travelLegDays({ stages: stagesTo(t, village) });
+/**
+ * Dny cesty po zemi tam a zpět do vsi okolí (`landTripDays` úseků `stagesTo`, odjezd zítra – v zimě
+ * se sněhem) s pobytem `MARKET.minStayDays`.
+ */
+function landDays(t: TripDay, village: NearbyVillage): number {
+  const d = landTripDays(stagesTo(t, village), t.day + 1, MARKET.minStayDays);
+  return d.there + d.back;
 }
 
 /** Dny výpravy do vsi okolí – cesta tam a zpět tempem výprav a pobyt `MARKET.minStayDays`. */
 function tripDays(t: TripDay, village: NearbyVillage): number {
-  return 2 * legDays(t, village) + MARKET.minStayDays;
+  return landDays(t, village) + MARKET.minStayDays;
 }
 
 /**
@@ -198,6 +202,7 @@ function tripDays(t: TripDay, village: NearbyVillage): number {
 function tripTo(t: TripDay, village: NearbyVillage, boats: number, adults: number): TransportTrip {
   return {
     stages: stagesTo(t, village),
+    departDay: t.day + 1,
     stayDays: MARKET.minStayDays,
     boats,
     ...(village.river ? { river: village.river } : {}),
@@ -212,7 +217,7 @@ function tripTo(t: TripDay, village: NearbyVillage, boats: number, adults: numbe
 function boatReaches(t: TripDay, village: NearbyVillage): boolean {
   if (!village.river) return false;
   const legs = boatTravelDays(village.river);
-  return legs.there + legs.back <= 2 * legDays(t, village);
+  return legs.there + legs.back <= landDays(t, village);
 }
 
 /** Co vesničané dnes do jedné vsi vezou a shánějí (jedna výprava na cíl a den). */

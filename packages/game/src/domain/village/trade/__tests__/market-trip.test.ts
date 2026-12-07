@@ -889,19 +889,21 @@ describe('výprava na trh tempem výprav (travel.md – Pravidla 1; plán 2026-1
   });
 
   it('posel běží – úseky výpravy, tisíciny ÷ 2 nahoru (Martin 6. 12. 2026 – Otázka 2)', () => {
+    // léto – bez sněhu (travel.md – Pravidla 1, sníh)
+    const SUMMER = 200;
     const state = homeVillage();
     for (const cells of [1, 2, 3]) {
       const stages = marketTargetStages(state, { cells });
-      expect(messengerDays(state, { cells })).toBe(messengerLegDays({ stages }));
-      expect(messengerDays(state, { cells })).toBe(
+      expect(messengerDays(state, { cells }, SUMMER)).toBe(messengerLegDays({ stages }));
+      expect(messengerDays(state, { cells }, SUMMER)).toBe(
         Math.ceil(travelLegMilliDays({ stages }) / 2000 - 1e-9),
       );
     }
     // k sousední mapě s typickými přejezdy 3 dny (výprava 6), přes 3 mapy 8 dní (výprava 16)
-    expect(messengerDays(state, { cells: 1 })).toBe(3);
-    expect(messengerDays(state, { cells: 3 })).toBe(8);
+    expect(messengerDays(state, { cells: 1 }, SUMMER)).toBe(3);
+    expect(messengerDays(state, { cells: 3 }, SUMMER)).toBe(8);
     // fakta mapy hostitele platí i pro posla
-    expect(messengerDays(state, { cells: 1, crossings: [9000] })).toBe(
+    expect(messengerDays(state, { cells: 1, crossings: [9000] }, SUMMER)).toBe(
       messengerLegDays({ stages: marketTargetStages(state, { cells: 1, crossings: [9000] }) }),
     );
   });

@@ -337,7 +337,7 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
     }
     const ready = mk.outbox!.find((x) => x.body.kind === 'order-ready')!;
     // posel běží k sousedovi (Martin 6. 12. 2026) – tisíciny cesty výpravy ÷ 2 nahoru, 3 dny
-    const M = messengerDays(mk, { cells: 1 });
+    const M = messengerDays(mk, { cells: 1 }, mk.lastDay + 1);
     expect(M).toBe(3);
     expect(ready).toEqual({
       villageId: 'h',

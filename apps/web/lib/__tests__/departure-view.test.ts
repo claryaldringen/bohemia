@@ -45,9 +45,9 @@ describe('leaveOptions, journeyView, villageAbandonment', () => {
       'W',
       'NW',
     ]);
-    // dny tempem výprav (travel.md – Pravidla 2)
+    // dny tempem výprav (travel.md – Pravidla 2), odchod dnes – v zimě sněhem (Pravidla 1)
     for (const d of leave.directions) {
-      expect(d.days).toBe(migrationTravel(state, landscape, d.direction).days);
+      expect(d.days).toBe(migrationTravel(state, landscape, d.direction, state.lastDay).days);
     }
     expect(leave.directions.find((d) => d.direction === 'E')!.blocked).toBe(
       ownVillageThere('Budeč'),

@@ -1,5 +1,10 @@
 import { CARAVANS } from '../../village/rules/rules-merchants';
-import { TRAVEL_MAP_MILLI_DAYS, villageCrossingMilliDays } from '../travel-tempo';
+import {
+  TRAVEL_MAP_MILLI_DAYS,
+  mapEnterBefore,
+  mapMilliDaysAt,
+  villageCrossingMilliDays,
+} from '../travel-tempo';
 import type { GridCell } from '../../village/people/world-grid';
 import { trailPath } from '../skeleton/trail-stops';
 import { caravanGraph, type CaravanEdge, type CaravanGateEdge, type CaravanGraph } from './graph';
@@ -442,6 +447,28 @@ export function caravanPointCell(worldSeed: number, at: CaravanPoint): GridCell 
 /** Bod vjezdu na mapu branou (pro rozhodnutí na přechodu hranice) – `gate` jako bod spojení. */
 export function caravanGatePoint(worldSeed: number, gate: number): CaravanPoint | null {
   return gateEntryPoint(caravanGraph(worldSeed), gate);
+}
+
+/**
+ * Tisíciny dne cesty karavany za hranicí přes `maps` map (`caravanOutsideMaps`) od absolutní tisíciny
+ * `startMilli`: každá celá mapa vstoupená v zimě sněhem (`mapMilliDaysAt`; travel.md – Pravidla 1,
+ * sníh), zbytek mapy podle vstupu na něj.
+ */
+export function caravanOutsideMilliDays(maps: number, startMilli: number): number {
+  let t = startMilli;
+  for (let i = 0; i < Math.floor(maps); i++) t += mapMilliDaysAt(CARAVAN_MAP_MILLI_DAYS, t);
+  const rest = maps - Math.floor(maps);
+  if (rest > 0) t += mapMilliDaysAt(rest * CARAVAN_MAP_MILLI_DAYS, t);
+  return t - startMilli;
+}
+
+/** Začátek cesty za hranicí přes `maps` map, která skončí v `endMilli` – opak `caravanOutsideMilliDays`. */
+export function caravanOutsideStart(maps: number, endMilli: number): number {
+  let t = endMilli;
+  const rest = maps - Math.floor(maps);
+  if (rest > 0) t = mapEnterBefore(rest * CARAVAN_MAP_MILLI_DAYS, t);
+  for (let i = 0; i < Math.floor(maps); i++) t = mapEnterBefore(CARAVAN_MAP_MILLI_DAYS, t);
+  return t;
 }
 
 /**

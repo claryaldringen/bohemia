@@ -43,7 +43,7 @@ import { sheavesOutlook, takeSheaves } from '../fields/threshing';
 import { DIRECTION_VECTORS, builtTrail } from '../trade/trail';
 import { TRAVEL } from '../../world/rules-travel';
 import { outboundLegPlan, type TravelLegPlan, type TravelParty } from '../../world/travel-legs';
-import { travelMilliDays } from '../../world/travel-tempo';
+import { travelLegDays, travelMilliDays } from '../../world/travel-tempo';
 import type {
   Ancestor,
   Cart,
@@ -942,9 +942,9 @@ export function edgeDistanceM(
 
 /** Čas cesty na novou mapu – tisíciny dne a celé dny (`migrationTravel`). */
 export interface MigrationTravel {
-  /** Tisíciny dne od dvorce ke kraji mapy (nejméně 1). */
+  /** Tisíciny dne od dvorce ke kraji mapy (nejméně 1) – bez sněhu, ten přidá noha (`snowLeg`). */
   milli: number;
-  /** Dny cesty – tisíciny nahoru na celé, nejméně 1. */
+  /** Dny cesty – tisíciny nahoru na celé, nejméně 1; v zimě sněhem (`travelLegDays`). */
   days: number;
 }
 
@@ -953,18 +953,20 @@ export interface MigrationTravel {
  * 5. 12. 2026: „ano, zpomal i zásilky a stěhování“; plán 2026-12-05-travel-tempo – Návrh Clauda 6):
  * jen od dvorce ke kraji staré mapy – po hotové zemské stezce tím směrem její délka tempem vyšlapané
  * cesty (`TRAVEL.roadPace.trodden`), jinak vzdálenost ke kraji (`edgeDistanceM`) tempem louky (× 1).
- * Na nové mapě zemnici hráč umístí, kde chce – bez dní navíc.
+ * Na nové mapě zemnici hráč umístí, kde chce – bez dní navíc. Odchod na začátku dne `departDay` – v zimě
+ * cestu zdrží sníh (travel.md – Pravidla 1, sníh; Martin 7. 12. 2026: „Ano“).
  */
 export function migrationTravel(
   state: VillageState,
   landscape: Landscape,
   direction: Direction8,
+  departDay: number,
 ): MigrationTravel {
   const trail = builtTrail(state, direction);
   const milli = trail
     ? travelMilliDays(trail.lengthM, TRAVEL.roadPace.trodden)
     : travelMilliDays(edgeDistanceM(landscape, villageCentre(state), direction), 1);
-  return { milli, days: Math.max(1, Math.ceil(milli / 1000)) };
+  return { milli, days: travelLegDays({ stages: [milli] }, departDay * 1000) };
 }
 
 /**

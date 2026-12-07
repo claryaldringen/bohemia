@@ -22,6 +22,7 @@ import {
   type CaravanPlan,
   type CaravanPoint,
   type CellReport,
+  mapMilliDaysAt,
 } from '../../domain/world';
 import {
   caravanView,
@@ -55,9 +56,30 @@ const QUIET_MAP = CARAVAN_MAP_MILLI_DAYS;
 /** Mapa s živou vsí – přejezd tempem výprav + den ve vsi (markets.md – Den ve vsi). */
 const STOP_MAP = CARAVAN_MAP_MILLI_DAYS + CARAVAN_STOP_MILLI_DAYS;
 
-/** Den vjezdu na mapu `i` cesty vyjeté ve dni `from`, když každá předchozí mapa trvá `perMap` tisícin dne. */
+/**
+ * Tisícina vjezdu na mapu `i` cesty vyjeté ve dni `from`, když každá předchozí mapa trvá `perMap`
+ * tisícin dne (den ve vsi a přejezd); přejezd mapy vstoupené v zimě sněhem ÷ 0,75 (travel.md –
+ * Pravidla 1, sníh; Martin 7. 12. 2026).
+ */
+const milliAt = (from: number, i: number, perMap: number): number => {
+  const stay = perMap - CARAVAN_MAP_MILLI_DAYS;
+  let t = from * 1000;
+  for (let k = 0; k < i; k++) t += stay + mapMilliDaysAt(CARAVAN_MAP_MILLI_DAYS, t);
+  return t;
+};
+
+/** Den vjezdu na mapu `i` (`milliAt`). */
 const dayAt = (from: number, i: number, perMap: number): number =>
-  from + Math.floor((i * perMap) / 1000);
+  Math.floor(milliAt(from, i, perMap) / 1000);
+
+/** Jídlo kupců při vjezdu v `enter`: den ve vsi a `maps` přejezdů, sněhem podle vjezdu (`foodDays`). */
+const foodFrom = (enter: number, maps: number): number => {
+  let milli = CARAVAN_STOP_MILLI_DAYS;
+  for (let k = 0; k < maps; k++) {
+    milli += mapMilliDaysAt(QUIET_MAP, enter + (k === 0 ? 0 : milli));
+  }
+  return Math.min(CARAVANS.foodDaysMax, Math.max(1, Math.ceil(milli / 1000)));
+};
 
 interface World {
   caravans: InMemoryCaravans;
@@ -157,9 +179,8 @@ describe('stepCaravans – cesta bez mýt, povodní a faktů', () => {
         const food = arrivals.map((e) =>
           e.body.kind === 'merchants-arrive' ? e.body.foodDays : 0,
         );
-        const toSecond = Math.ceil((STOP_MAP + QUIET_MAP) / 1000);
         expect(food).toEqual(
-          route.map((_, i) => (i < route.length - 1 ? toSecond : Math.ceil(STOP_MAP / 1000))),
+          route.map((_, i) => foodFrom(milliAt(d.day, i, STOP_MAP), i < route.length - 1 ? 2 : 1)),
         );
       }
       // karavana přes Nový rok dojede s klíčem roku vjezdu a všechny svět opustily
@@ -187,11 +208,7 @@ describe('stepCaravans – cesta bez mýt, povodní a faktů', () => {
       e.body.kind === 'merchants-arrive' ? e.body.foodDays : 0,
     );
     // z 0 přes ves 2 do vsi 4: den ve vsi + 4 mapy; z 2 jen do 4 a pak k bráně – strop 30; z 4 k bráně
-    const days = (maps: number): number =>
-      Math.min(
-        CARAVANS.foodDaysMax,
-        Math.ceil((CARAVAN_STOP_MILLI_DAYS + maps * QUIET_MAP) / 1000),
-      );
+    const days = (maps: number): number => foodFrom(milliAt(d.day, 0, QUIET_MAP), maps);
     expect(route.length).toBeGreaterThan(20);
     expect(food).toEqual([days(4), CARAVANS.foodDaysMax, CARAVANS.foodDaysMax]);
     expect(days(4)).toBeLessThan(CARAVANS.foodDaysMax);
@@ -519,17 +536,16 @@ function busyWorld(seed: number): World & { t0: number } {
   tollAt(w, c.cell, c.turnAt);
   w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
   // tempem výprav – mapa trvá podle nejrychlejší vsi (CARAVAN_MAP_MILLI_DAYS bez vsi) a ve vsi se
-  // zastaví na den navíc; příjezd k mýtu = součet dob map před ním
+  // zastaví na den navíc; příjezd k mýtu = součet dob map před ním (přejezd v zimě sněhem)
   const route = routeOf(seed, c.plan);
   const at = route.findIndex((x) => key(x) === key(c.cell));
-  let milli = 0;
+  let t = c.d.day * 1000;
   for (const x of route.slice(0, at)) {
     const row = stops.get(key(x));
-    milli += row
-      ? caravanMapMilliDays(row) + (caravanMapStops(row).length > 0 ? CARAVAN_STOP_MILLI_DAYS : 0)
-      : CARAVAN_MAP_MILLI_DAYS;
+    const stay = row && caravanMapStops(row).length > 0 ? CARAVAN_STOP_MILLI_DAYS : 0;
+    t += stay + mapMilliDaysAt(row ? caravanMapMilliDays(row) : CARAVAN_MAP_MILLI_DAYS, t);
   }
-  return { ...w, t0: c.d.day + Math.floor(milli / 1000) - 15 };
+  return { ...w, t0: Math.floor(t / 1000) - 15 };
 }
 
 describe('stepCaravans – kroky', () => {

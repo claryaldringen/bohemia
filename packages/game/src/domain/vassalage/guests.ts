@@ -271,8 +271,13 @@ export const CORVEE_NO_HANDS = 'Ves nemá tolik lidí na robotu.';
 /** Vstup odeslání roboty: kolik člověkodní, kam a jak daleko (dní cesty tam). */
 export interface CorveeInput {
   laborDays: number;
-  /** Dní cesty do hostitelské vsi (stejně zpět) – do dní roboty se nepočítají. */
+  /** Dní cesty do hostitelské vsi – do dní roboty se nepočítají. */
   travelDays: number;
+  /**
+   * Dní cesty zpět s odchodem od pána v den `fromDay` (sníh – travel.md, Pravidla 1; `returnLegDays`);
+   * chybí = `travelDays`.
+   */
+  returnDays?: (fromDay: number) => number;
   homeVillageId: string;
   hostVillageId: string;
   hostName: string;
@@ -287,7 +292,7 @@ export function corveeGuests(state: VillageState, input: CorveeInput): Guest[] {
     .map((p) => ({
       ref: { villageId: input.homeVillageId, personId: p.id },
       kind: p.away!.kind,
-      untilDay: p.away!.untilDay! - input.travelDays,
+      untilDay: p.away!.atHostUntil ?? p.away!.untilDay! - input.travelDays,
       adult: true as const,
     }));
 }
@@ -296,8 +301,9 @@ export function corveeGuests(state: VillageState, input: CorveeInput): Guest[] {
  * Pošle lidi na robotu do pánovy vsi (vassalage.md – Lidé a robota) po dni `day` (ves je spočítaná
  * do `day`): vybere lidi (`corveeWorkers`), rozdělí dny (`corveeStints`) a pošle je pryč
  * (`sendAway`). Kdo odpracuje `d` dní, je u pána od dne `day + travelDays` do `day + travelDays + d`
- * (host; `away.atHostFrom` / `atHostUntil` – ve dnech cesty jí doma) a doma zase v den
- * `day + 2 × travelDays + d` – cesta se do dní nepočítá. Vrací novou ves
+ * (host; `away.atHostFrom` / `atHostUntil` – ve dnech cesty jí doma) a doma zase po cestě zpět
+ * (`returnDays` od konce u pána – v zimě sněhem; bez ní `day + 2 × travelDays + d`) – cesta se do
+ * dní nepočítá. Vrací novou ves
  * (vstupní stav nemění) a hosty pro hostitele (`guests-arrive`). Bez koho poslat → `ok: false`.
  */
 export function dispatchCorvee(
@@ -319,7 +325,7 @@ export function dispatchCorvee(
   stints.forEach((days, i) => {
     const person = workers[i]!;
     const hostUntil = day + input.travelDays + days;
-    const homeUntil = hostUntil + input.travelDays;
+    const homeUntil = hostUntil + (input.returnDays?.(hostUntil) ?? input.travelDays);
     lastHome = Math.max(lastHome, homeUntil);
     sendAway(next, day, [person.id], {
       kind: 'labor',

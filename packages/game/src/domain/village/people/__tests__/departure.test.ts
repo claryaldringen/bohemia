@@ -85,6 +85,8 @@ function twoHouseholds(): VillageState {
 
 const sonHome = (s: VillageState): number => s.dwellings[1]!.id;
 
+/** Letní den (červenec roku 500) – bez sněhu (travel.md – Pravidla 1, sníh). */
+const SUMMER = 200;
 describe('departVillage', () => {
   it('domácnost odejde celá i s rodokmenem, jídlem a dílem stád; stará ves zůstane', () => {
     const s = twoHouseholds();
@@ -491,38 +493,43 @@ describe('cesta na novou mapu', () => {
     const landscape = makeLandscape({ size: 120 }); // 1800 m, kraje ±900 m
     const state = withTrail('E', 1100);
     const milli = travelMilliDays(1100, TRAVEL.roadPace.trodden);
-    expect(migrationTravel(state, landscape, 'E')).toEqual({
+    expect(migrationTravel(state, landscape, 'E', SUMMER)).toEqual({
       milli,
       days: Math.max(1, Math.ceil(milli / 1000)),
     });
     // tempo výprav: 1100 m po stezce je víc než den (dřív 1 den)
-    expect(migrationTravel(state, landscape, 'E').days).toBeGreaterThan(1);
+    expect(migrationTravel(state, landscape, 'E', SUMMER).days).toBeGreaterThan(1);
+    // v lednu sněhem (travel.md – Pravidla 1, sníh): úsek ÷ 0,75, tisíciny cesty se nemění
+    expect(migrationTravel(state, landscape, 'E', 10)).toEqual({
+      milli,
+      days: Math.ceil(Math.round(milli / TRAVEL.snowPace) / 1000),
+    });
   });
 
   it('stěhování bez stezky – vzdálenost ke kraji tempem louky', () => {
     const landscape = makeLandscape({ size: 120 });
     const state = withTrail('E', 1100);
     const milli = travelMilliDays(edgeDistanceM(landscape, villageCentre(state), 'W'), 1);
-    expect(migrationTravel(state, landscape, 'W').milli).toBe(milli);
+    expect(migrationTravel(state, landscape, 'W', SUMMER).milli).toBe(milli);
     // rozestavěná stezka se nepočítá
     const south = travelMilliDays(edgeDistanceM(landscape, villageCentre(state), 'S'), 1);
-    expect(migrationTravel(state, landscape, 'S').milli).toBe(south);
+    expect(migrationTravel(state, landscape, 'S', SUMMER).milli).toBe(south);
     // ves u samého kraje – nejméně den
     const edge = makeLandscape({ size: 2 });
-    expect(migrationTravel(twoHouseholds(), edge, 'N').days).toBe(1);
+    expect(migrationTravel(twoHouseholds(), edge, 'N', SUMMER).days).toBe(1);
   });
 
   it('správce – směry v pořadí jako dřív, dny z migrationTravel', () => {
     const landscape = makeLandscape({ size: 120 });
     const state = withTrail('W', 1500);
-    const directions = stewardDirections(state, landscape);
+    const directions = stewardDirections(state, landscape, SUMMER);
     // stezka napřed, pak kratší cesta ke kraji (ves stojí u x 10, z 20 – východ a sever blíž)
     expect(directions[0]!.direction).toBe('W');
     const centre = villageCentre(state);
     const rest = directions.slice(1).map((d) => edgeDistanceM(landscape, centre, d.direction));
     expect(rest).toEqual([...rest].sort((a, b) => a - b));
     for (const d of directions) {
-      const travel = migrationTravel(state, landscape, d.direction);
+      const travel = migrationTravel(state, landscape, d.direction, SUMMER);
       expect(d).toEqual({ direction: d.direction, travelDays: travel.days, milli: travel.milli });
     }
   });

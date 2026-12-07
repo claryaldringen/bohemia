@@ -205,7 +205,7 @@ export function askKinDay(state: VillageState, day: number, storesFill: () => nu
     (state.outbox ??= []).push({
       villageId: target.villageId,
       // posel běží po úsecích výpravy k té vsi (travel.md – Pravidla 1; Martin 6. 12. 2026)
-      day: day + 1 + messengerDays(state, nearbyLeg(target)),
+      day: day + 1 + messengerDays(state, nearbyLeg(target), day + 1),
       ref: `${key}:ask`,
       body: { kind: 'kin-ask', ask },
     });

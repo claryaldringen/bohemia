@@ -28,9 +28,10 @@ const PRISONER = 'c1:38';
 const TODAY = DAY + 20;
 /**
  * Dny cesty propuštěného domů tempem výprav (travel.md – Pravidla 1; Martin 6. 12. 2026: „zajatec
- * ano“): 3 typické mapy – 2,584 + 2 × 5,167 + 2,584 dne → 16 dní.
+ * ano“): 3 typické mapy – 2,584 + 2 × 5,167 + 2,584 dne. Sníh – travel.md, Martin 7. 12. 2026:
+ * TODAY je 30. 1., na všechny mapy vstoupí v zimě – ÷ 0,75: 3,445 + 2 × 6,889 + 3,445 → 21 dní.
  */
-const HOME_DAYS = 16;
+const HOME_DAYS = 21;
 
 /** Zásilky, které při rezervaci – uprostřed platby – pustí ke slovu souběžný požadavek. */
 class InterruptedShipments extends InMemoryShipments {
@@ -141,13 +142,16 @@ describe('rozhodnutí o zajatci', () => {
     expect((await atDay(w, w.captorId, TODAY + 1)).prisoners).toBeUndefined();
     // 3 mapy bez faktů (typické): z dvorce věznitele ke kraji, 2 mapy mezi, ke dvorci domova
     const captor = w.villages.records.get(w.captorId)!.state;
-    const days = travelLegDays({
-      stages: homeTravelStages(captor, [
-        TRAVEL_MAP_MILLI_DAYS,
-        TRAVEL_MAP_MILLI_DAYS,
-        TRAVEL_MAP_MILLI_DAYS,
-      ]),
-    });
+    const days = travelLegDays(
+      {
+        stages: homeTravelStages(captor, [
+          TRAVEL_MAP_MILLI_DAYS,
+          TRAVEL_MAP_MILLI_DAYS,
+          TRAVEL_MAP_MILLI_DAYS,
+        ]),
+      },
+      TODAY * 1000,
+    );
     expect(days).toBe(HOME_DAYS);
     // den před příchodem je ještě v zajetí, v den příchodu doma
     const before = await atDay(w, w.homeId, TODAY + HOME_DAYS - 1);

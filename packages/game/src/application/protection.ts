@@ -1,4 +1,4 @@
-import { guardsLegPlan, shipmentDays } from '../domain/vassalage';
+import { guardsLegPlan, returnLegDays } from '../domain/vassalage';
 import type { PersonRef } from '../domain/village';
 import { lineCandidates } from '../domain/war';
 import { NEGOTIATION } from '../domain/negotiation';
@@ -174,7 +174,7 @@ export async function sendProtection(
 
 /**
  * Muži pána z ochrany `refId` ze vsi `homeId` odejdou z chráněné vsi `hostId` domů: ta je dnes
- * propustí (`guests-leave`) a doma jsou za dny cesty tempem výprav (`away-ends` – `shipmentDays`
+ * propustí (`guests-leave`) a doma jsou za dny cesty tempem výprav (`away-ends` – `returnLegDays`
  * úseků `route.stages` od domova k chráněné vsi; bez trasy – sídlo bez mapy světa – hned). Cesta
  * odvolání pánem (`recallProtection`) i konce ochrany při vzdání vsi (Začít znovu obránce –
  * `surrenderRaidedVillages`); `refs` – klíče obou událostí (opakování nic nezdvojí). Noha zpět jde do
@@ -195,7 +195,8 @@ export async function sendGuardsHome(
     refs: { leave: string; home: string };
   },
 ): Promise<void> {
-  const untilDay = input.today + (input.route ? shipmentDays(input.route.stages).arrive : 0);
+  // domů od propuštění – v zimě sněhem (travel.md – Pravidla 1, sníh)
+  const untilDay = input.today + (input.route ? returnLegDays(input.route.stages, input.today) : 0);
   await deps.villages.inbox.post({
     villageId: input.hostId,
     day: input.today,
@@ -231,8 +232,8 @@ export async function sendGuardsHome(
 
 /**
  * Pán odvolá muže z ochrany vsi `villageId`: chráněná ves je dnes propustí (`guests-leave`) a doma
- * jsou za dny cesty tempem výprav (`away-ends` – tytéž dny jako cesta k chráněné vsi,
- * `shipmentDays`). Vrací, kolik mužů se vrací.
+ * jsou za dny cesty tempem výprav (`away-ends` – tytéž úseky jako cesta k chráněné vsi, pozpátku
+ * a v zimě sněhem – `returnLegDays`). Vrací, kolik mužů se vrací.
  */
 export async function recallProtection(
   deps: ProtectionDeps,

@@ -1,5 +1,11 @@
 import type { GridCell } from '../village/people/world-grid';
-import { travelLegMilliDays, travelWindows, type TravelLeg } from './travel-tempo';
+import {
+  snowLeg,
+  snowLegEndingAt,
+  travelLegMilliDays,
+  travelWindows,
+  type TravelLeg,
+} from './travel-tempo';
 
 // Registr cest (travel.md – Pravidla 4 Scéna; plán 2026-12-05-travel-tempo – Úloha 5, Návrh
 // Clauda 8): každá cesta po zemi mezi vsemi zapíše při odeslání nohy tam a zpět s okny map z téhož
@@ -68,18 +74,23 @@ interface LegPlanInput {
 }
 
 /**
- * Noha tam: vyráží na začátku dne `departDay` (plán 2026-12-05-travel-tempo – Návrh Clauda 3).
+ * Noha tam: vyráží na začátku dne `departDay` (plán 2026-12-05-travel-tempo – Návrh Clauda 3); sníh
+ * podle vstupu na mapy od začátku (`snowLeg` – týž výpočet jako dny cesty).
  */
 export function outboundLegPlan(input: LegPlanInput & { departDay: number }): TravelLegPlan {
-  return legPlan(input, false, input.departDay * 1000);
+  const start = input.departDay * 1000;
+  return legPlan({ ...input, leg: snowLeg(input.leg, start) }, false, start);
 }
 
 /**
  * Noha zpět: skončí na začátku dne `homeDay` – lidé jsou doma od něj (plán 2026-12-05-travel-tempo
- * – Návrh Clauda 3); začátek = konec − tisíciny nohy (`travelLegMilliDays`).
+ * – Návrh Clauda 3); sníh od konce (`snowLegEndingAt`), začátek = konec − tisíciny nohy
+ * (`travelLegMilliDays`).
  */
 export function returnLegPlan(input: LegPlanInput & { homeDay: number }): TravelLegPlan {
-  return legPlan(input, true, input.homeDay * 1000 - travelLegMilliDays(input.leg));
+  const end = input.homeDay * 1000;
+  const leg = snowLegEndingAt(input.leg, end);
+  return legPlan({ ...input, leg }, true, end - travelLegMilliDays(leg));
 }
 
 function legPlan(input: LegPlanInput, back: boolean, startMilli: number): TravelLegPlan {

@@ -25,6 +25,7 @@ import {
 import {
   TRAVEL_MAP_MILLI_DAYS,
   messengerLegDays,
+  snowLeg,
   travelLegDays,
   type TravelLeg,
 } from '../../world/travel-tempo';
@@ -117,13 +118,33 @@ export const MARKET_WORLD_END = 'Výprava by se do konce světa nevrátila.';
 /**
  * Dny cesty posla k vsi `target` – dotaz na kováře jiné vsi, dotaz na partnera, zpráva o hotové
  * zakázce (travel.md – Pravidla 1; Martin 6. 12. 2026: „předpokládejme, že posel běží“): tytéž
- * úseky jako výprava (`marketTargetStages`) dvakrát rychleji – `messengerLegDays`.
+ * úseky jako výprava (`marketTargetStages`) dvakrát rychleji – `messengerLegDays`; posel vyráží
+ * na začátku dne `startDay` a v zimě ho zdrží sníh (travel.md – Pravidla 1, sníh).
  */
 export function messengerDays(
   state: Pick<VillageState, 'trails' | 'roads'>,
   target: Pick<MarketTarget, 'cells' | 'crossings'>,
+  startDay: number,
 ): number {
-  return messengerLegDays({ stages: marketTargetStages(state, target) });
+  return messengerLegDays({ stages: marketTargetStages(state, target) }, startDay * 1000);
+}
+
+/**
+ * Dny cesty po zemi tam a zpět po úsecích `stages` (zpět pozpátku) s odjezdem na začátku dne
+ * `departDay` a pobytem `stayDays` (bez brodů a objížděk – odhad volby dopravy a práce vesničanů):
+ * `travelLegDays` se sněhem (travel.md – Pravidla 1, sníh) – mimo zimu tam i zpět stejně.
+ */
+export function landTripDays(
+  stages: readonly number[],
+  departDay: number,
+  stayDays: number,
+): { there: number; back: number } {
+  const there = travelLegDays({ stages }, departDay * 1000);
+  const back = travelLegDays(
+    { stages: [...stages].reverse() },
+    (departDay + there + stayDays) * 1000,
+  );
+  return { there, back };
 }
 
 /**
@@ -273,8 +294,10 @@ export interface MarketTransport {
 
 /** Co o cestě výpravy potřebuje volba dopravy (`marketTransport`). */
 export interface TransportTrip {
-  /** Úseky cesty po zemi (`marketTargetStages`) – dny `travelLegDays` tam i zpět. */
+  /** Úseky cesty po zemi (`marketTargetStages`) – dny `landTripDays` tam i zpět. */
   stages: readonly number[];
+  /** Den odjezdu – v zimě cestu po zemi zdrží sníh (`landTripDays`). */
+  departDay: number;
   stayDays: number;
   /** Čluny doma, které smějí plout (`tradeHomeBoats` – ves s molem v provozu; jinak 0). */
   boats: number;
@@ -299,15 +322,15 @@ export function marketTransport(
   trip: TransportTrip,
 ): MarketTransport {
   const land = marketCrew(give, wants, carts);
-  const days = travelLegDays({ stages: trip.stages });
-  const byLand = { ...land, boats: 0, travelDays: days, backDays: days };
+  const days = landTripDays(trip.stages, trip.departDay, trip.stayDays);
+  const byLand = { ...land, boats: 0, travelDays: days.there, backDays: days.back };
   if (trip.boats < 1 || !trip.river) return byLand;
   const crew = boatCrew(give, wants, trip.boats);
   if (!crew || crew.porters > trip.adults) return byLand;
   const legs = boatTravelDays(trip.river);
-  if (legs.there + legs.back > 2 * days) return byLand;
+  if (legs.there + legs.back > days.there + days.back) return byLand;
   const boatWork = crew.porters * (legs.there + trip.stayDays + legs.back);
-  const landWork = land.porters * (2 * days + trip.stayDays);
+  const landWork = land.porters * (days.there + trip.stayDays + days.back);
   if (!(boatWork < landWork - EPSILON)) return byLand;
   return {
     porters: crew.porters,
@@ -544,15 +567,17 @@ export function checkMarketTrip(order: MarketOrder, input: MarketTripCheck): Mar
   if (reserved > oxen) return { ok: false, reason: MARKET_NO_OXEN };
   // kovář jde sám – bez nosičů a vozů, volní dospělí se nekontrolují
   const stages = input.stages;
-  const days = travelLegDays({ stages });
+  const departDay = input.day + 1;
+  const days = landTripDays(stages, departDay, order.stayDays);
   const transport: MarketTransport = input.alone
-    ? { porters: 0, carts: 0, boats: 0, travelDays: days, backDays: days }
+    ? { porters: 0, carts: 0, boats: 0, travelDays: days.there, backDays: days.back }
     : marketTransport(
         order.give,
         order.wants,
         tripCarts(input.homeCarts, input.oxenHome, order.give, order.wants),
         {
           stages,
+          departDay,
           stayDays: order.stayDays,
           boats: input.hasPier ? (input.homeBoats ?? 0) : 0,
           ...(input.river ? { river: input.river } : {}),
@@ -570,7 +595,6 @@ export function checkMarketTrip(order: MarketOrder, input: MarketTripCheck): Mar
       })
     : null;
   if (toll && !toll.ok) return toll;
-  const departDay = input.day + 1;
   const detoursThere = toll?.detourMaps.there ?? [];
   // objeté mapy cesty zpět: index `routeMaps` → úsek cesty zpět (pozpátku)
   const detoursBack = (toll?.detourMaps.back ?? []).map((i) => stages.length - 1 - i);
@@ -637,7 +661,8 @@ export function tripLeg(
     ...(detours.length > 0 ? { detours: [...detours] } : {}),
   };
   const waits = legFloodWaits(fords, leg, startDay, back);
-  return waits.some((w) => w > 0) ? { ...leg, waitDays: waits } : leg;
+  // sníh (travel.md – Pravidla 1): mapa vstoupená v zimě ÷ `TRAVEL.snowPace` – týž výpočet jako brody
+  return snowLeg(waits.some((w) => w > 0) ? { ...leg, waitDays: waits } : leg, startDay * 1000);
 }
 
 export type MarketPlan =

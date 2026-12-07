@@ -4,6 +4,7 @@ import {
   sendAway,
   dispatchShipment,
   peopleLegPlans,
+  returnLegDays,
   shipmentDays,
   type CorveeInput,
   type MacroBundle,
@@ -711,10 +712,12 @@ async function sendCorveeLocked(
       return { ok: false, reason: NEWCOMER_REASONS.isolatedTarget };
     }
     const stages = await shipmentStages(deps, fromPlace, toPlace, from!.state, to!.id);
-    const travelDays = shipmentDays(stages).arrive;
+    const travelDays = shipmentDays(stages, input.today).arrive;
     const corvee: CorveeInput = {
       laborDays: input.laborDays,
       travelDays,
+      // zpět od konce roboty – v zimě sněhem (travel.md – Pravidla 1, sníh)
+      returnDays: (fromDay) => returnLegDays(stages, fromDay),
       homeVillageId: from!.id,
       hostVillageId: to!.id,
       hostName: to!.name,
@@ -818,7 +821,7 @@ async function sendMenLocked(
       return { ok: false, reason: NEWCOMER_REASONS.isolatedTarget };
     }
     const stages = await shipmentStages(deps, fromPlace, toPlace, from!.state, to!.id);
-    const travelDays = shipmentDays(stages).arrive;
+    const travelDays = shipmentDays(stages, input.today).arrive;
     const arrivesDay = input.today + travelDays;
     // ochrana trvá do odvolání – host do konce světa, doma bez dne návratu
     const guestUntil = input.days === null ? FAR_DAY : arrivesDay + input.days;
@@ -850,7 +853,8 @@ async function sendMenLocked(
     const next = cloneState(from!.state);
     sendAway(next, input.today, input.personIds, {
       kind: input.kind,
-      ...(input.days === null ? {} : { untilDay: guestUntil + travelDays }),
+      // zpět od konce služby – v zimě sněhem (travel.md – Pravidla 1, sníh)
+      ...(input.days === null ? {} : { untilDay: guestUntil + returnLegDays(stages, guestUntil) }),
       hostVillageId: to!.id,
       refId: input.refId,
       // na cestě jedí ze zásob domova (Otázka 3 plánu cest); ochrana u pána do propuštění

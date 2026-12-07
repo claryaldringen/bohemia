@@ -170,7 +170,8 @@ export function leaveOptions(
       const own = ownMaps[direction];
       return {
         direction,
-        days: migrationTravel(state, landscape, direction).days,
+        // odchod dnes – v zimě sněhem (travel.md – Pravidla 1, sníh)
+        days: migrationTravel(state, landscape, direction, state.lastDay).days,
         blocked: mapsBlocked ?? (own === undefined ? null : ownVillageThere(own)),
       };
     }),

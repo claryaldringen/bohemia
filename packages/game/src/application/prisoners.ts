@@ -91,12 +91,14 @@ const UNKNOWN_PLACE: ShipmentPlace = { cell: { x: 0, y: 0 }, ownerId: '', isolat
 /**
  * Dny cesty propuštěného domů tempem výprav (travel.md – Pravidla 1; Martin 6. 12. 2026: „zajatec
  * ano“): úseky map od dvorce věznitele k domovu (`shipmentStages` – fakta map z úložiště karavan,
- * v místní mřížce odříznutého rodu typické mapy), dny `travelLegDays`.
+ * v místní mřížce odříznutého rodu typické mapy), dny `travelLegDays` s odchodem v den propuštění
+ * `today` – v zimě sněhem (travel.md – Pravidla 1, sníh).
  */
 async function travelDays(
   deps: Pick<PrisonerDeps, 'settlements' | 'caravans'>,
   captor: VillageRecord,
   home: VillageRecord,
+  today: number,
 ): Promise<number> {
   const [from, to] = await Promise.all([placeOf(deps, captor), placeOf(deps, home)]);
   const stages = await shipmentStages(
@@ -106,7 +108,7 @@ async function travelDays(
     captor.state,
     home.id,
   );
-  return travelLegDays({ stages });
+  return travelLegDays({ stages }, today * 1000);
 }
 
 /**
@@ -158,7 +160,7 @@ async function conclude(
     await captorEvent();
     return { ok: true };
   }
-  const homeDay = today + (await travelDays(deps, captor, home));
+  const homeDay = today + (await travelDays(deps, captor, home, today));
   // z vsi věznitele s morem ho propuštěný nese domů, dojde-li tam do `PLAGUE.carryDays` (plán nákaz
   // – Úloha 11)
   const plague =
