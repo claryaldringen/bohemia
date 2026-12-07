@@ -666,8 +666,8 @@ chybějící hodnota je 0, převod není potřeba. Jmenuje se `wares`, ne `goods
 ### Svíčky – spotřeba vosku (`wares/candles.ts`)
 
 Návrh: hides-honey.md – Spotřeba vosku – svíčky (Martin 6. 12. 2026: „Vosk se bude používat na
-svíčky do kostela a pro nobilitu“, „K tomu vosku ano - takhle to sedí“; čísla návrh Clauda; Martin
-7. 12. 2026 – dvorec svítí loučemi, kostel bez svící nejde provozovat, vosk se kupuje). Čísla
+svíčky do kostela a pro nobilitu“, „K tomu vosku ano - takhle to sedí“; čísla návrh Clauda;
+Martin 7. 12. 2026 – dvorec svítí loučemi, kostel bez svící nejde provozovat, vosk se kupuje). Čísla
 `CANDLES` (`rules/rules-wares.ts`): kostel 2 kg, bazilika 4 kg, dvorec 1 kg vosku ročně, zimní
 váha dvorce 2 (říjen–březen). Nová část stavu není – ubývá jen `wares.waxKg`.
 
@@ -694,6 +694,9 @@ váha dvorce 2 (říjen–březen). Nová část stavu není – ubývá jen `wa
 - Trh: postoj trhu nabízí vosk nad `waxYearNeedKg` a shání `churchWaxMissingKg` za celé mince
   (village-trade.md – Trh – co ves nabízí a shání) – vlastní potřeba svíček tak jde i do poptávky
   ceny dne (`hostPriceTotals`). Testy `wares/__tests__/candles.test.ts`.
+- Měření `apps/web/scripts/measure-merchant-economy.ts` (d) počítá chybějící vosk a dny bez svíček
+  jen kostelům (jako `churchCandlesLit`); dvorec zvlášť – spálený vosk nad roční potřebu kostelů
+  a dny s loučemi.
 
 ### Med ve stravě (`core/diet.ts`)
 

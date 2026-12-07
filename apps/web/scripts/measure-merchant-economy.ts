@@ -6,7 +6,7 @@
  * Vypíše: (a) přítok a odtok mincí – měšce při vjezdu, díly zastávek, co kupci ve vsích utratili
  * a vrátili vyúčtováním, mýto, zbytek měšce při výjezdu; (b) průměrný díl zastávky a zbytek měšce
  * při výjezdu; (c) ceny masa, vosku a medu v mincích ve vsi s nejvíc příjezdy karavan; (d) vosk
- * spálený na svíčky a chybějící; (e) karavany s prázdnou rukou (otočení na mýtě, vjezd na mapu).
+ * spálený na svíčky a chybějící kostelům (dvorec bez vosku svítí loučemi); (e) karavany s prázdnou rukou (otočení na mýtě, vjezd na mapu).
  *
  * Databáze: jen kopie `bohemia_measure*` (`--db`) připravená předem – `createdb`, `pg_dump`
  * dev světa do ní a `npm run db:migrate` s DATABASE_URL kopie. Skript kopii krokuje (svět karavan
@@ -52,7 +52,7 @@ import {
   worldDayOf,
 } from '@bohemia/server';
 // dnešní svíčky vsi – jádro je ven nevyvádí, měření je potřebuje den po dni
-import { candlesTodayKg } from '../../../packages/game/src/domain/village/wares/candles';
+import { candlesTodayKg, waxNeedKg } from '../../../packages/game/src/domain/village/wares/candles';
 
 function arg(name: string, fallback: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -150,11 +150,17 @@ interface PricePoint {
   coins: number;
 }
 
+/** Svíčky vsi za měření (kg vosku): kostely (vosk chybí jen jim) a dvorec (jinak louče). */
 interface CandleTotals {
   needKg: number;
   burnedKg: number;
   missingKg: number;
+  /** Dny, kdy kostel neměl svíčky (`churchCandlesLit`) – neslouží. */
   missingDays: number;
+  manorNeedKg: number;
+  manorBurnedKg: number;
+  /** Dny, kdy dvorec svítil (aspoň zčásti) loučemi. */
+  torchDays: number;
 }
 
 async function main(): Promise<void> {
@@ -365,25 +371,41 @@ async function main(): Promise<void> {
         levelList.push({ day: v.lastDay, coins: level });
         levels.set(v.id, levelList);
       }
-      // svíčky dne: s voskem na konci dne spálila plnou potřebu, bez něj nejvýš včerejší zásobu
+      // svíčky dne (`burnCandles` – Martin 7. 12. 2026): vosk chybí jen kostelům (`churchCandlesLit`,
+      // `VillageSummary.candles.missing`), dvorec pálí jen vosk nad roční potřebu kostelů, jinak
+      // svítí loučemi. Kostel: s voskem na konci dne spálil plný díl, bez něj nejvýš včerejší
+      // zásobu. Dvorec: se zásobou na konci dne nad roční potřebou kostelů plný díl, pod ní nic,
+      // na ní nejvýš včerejší zásobu nad díl kostelů a roční potřebu kostelů
       const today = candlesTodayKg(state, v.lastDay);
-      const needKg = today.churchKg + today.manorKg;
+      const reserveKg = waxNeedKg(state).churchKg;
       const waxKg = state.wares?.waxKg ?? 0;
-      if (needKg > EPSILON) {
+      const before = waxPrev.get(v.id) ?? 0;
+      if (today.churchKg + today.manorKg > EPSILON) {
         const totals = candles.get(v.id) ?? {
           needKg: 0,
           burnedKg: 0,
           missingKg: 0,
           missingDays: 0,
+          manorNeedKg: 0,
+          manorBurnedKg: 0,
+          torchDays: 0,
         };
-        totals.needKg += needKg;
-        if (waxKg > EPSILON) totals.burnedKg += needKg;
-        else {
-          const burned = Math.min(needKg, waxPrev.get(v.id) ?? 0);
-          totals.burnedKg += burned;
-          totals.missingKg += needKg - burned;
+        const church = waxKg > EPSILON ? today.churchKg : Math.min(today.churchKg, before);
+        totals.needKg += today.churchKg;
+        totals.burnedKg += church;
+        if (today.churchKg - church > EPSILON) {
+          totals.missingKg += today.churchKg - church;
           totals.missingDays++;
         }
+        const manor =
+          waxKg > reserveKg + EPSILON
+            ? today.manorKg
+            : waxKg < reserveKg - EPSILON
+              ? 0
+              : Math.min(today.manorKg, Math.max(0, before - church - reserveKg));
+        totals.manorNeedKg += today.manorKg;
+        totals.manorBurnedKg += manor;
+        if (today.manorKg - manor > EPSILON) totals.torchDays++;
         candles.set(v.id, totals);
       }
       waxPrev.set(v.id, waxKg);
@@ -470,21 +492,25 @@ async function main(): Promise<void> {
     );
   }
 
-  console.log(`(d) svíčky (kg vosku za ${days} dní)`);
+  console.log(`(d) svíčky (kg vosku za ${days} dní; vosk chybí jen kostelům, dvorec jinak louče)`);
   let need = 0;
   let burned = 0;
   let missing = 0;
+  let manorNeed = 0;
+  let manorBurned = 0;
   for (const [id, t] of candles) {
     need += t.needKg;
     burned += t.burnedKg;
     missing += t.missingKg;
+    manorNeed += t.manorNeedKg;
+    manorBurned += t.manorBurnedKg;
     const end = endVillages.find((v) => v.id === id)?.state.wares?.waxKg ?? 0;
     console.log(
-      `  ${names.get(id) ?? id}: potřeba ${fmt(t.needKg, 2)}, spáleno ${fmt(t.burnedKg, 2)}, chybí ${fmt(t.missingKg, 2)} (${t.missingDays} dní), zásoba na konci ${fmt(end, 2)}`,
+      `  ${names.get(id) ?? id}: kostely potřeba ${fmt(t.needKg, 2)}, spáleno ${fmt(t.burnedKg, 2)}, chybí ${fmt(t.missingKg, 2)} (${t.missingDays} dní bez svíček); dvorec svíčky ${fmt(t.manorBurnedKg, 2)} z ${fmt(t.manorNeedKg, 2)} (${t.torchDays} dní louče); zásoba na konci ${fmt(end, 2)}`,
     );
   }
   console.log(
-    `  celkem potřeba ${fmt(need, 2)}, spáleno ${fmt(burned, 2)}, chybí ${fmt(missing, 2)}; vsí bez potřeby ${endVillages.length - candles.size}`,
+    `  celkem kostely potřeba ${fmt(need, 2)}, spáleno ${fmt(burned, 2)}, chybí ${fmt(missing, 2)}; dvorce svíčky ${fmt(manorBurned, 2)} z ${fmt(manorNeed, 2)}; vsí bez potřeby ${endVillages.length - candles.size}`,
   );
   console.log(`(e) prázdná ruka`);
   console.log(
