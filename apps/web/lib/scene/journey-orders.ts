@@ -1,6 +1,7 @@
 import type { Direction8, ExpeditionCommand, GridCell, JourneyOrder, Pos } from '@bohemia/game';
 import { GRID_STEPS } from '@bohemia/game';
 import type { JourneyHit } from './scene-war';
+import type { VillageTarget } from './village-picking';
 
 // Rozkaz vybraným lidem z kliknutí do scény (expeditions.md – Výběr a skupina): pravé tlačítko na
 // zem dá `go` (s mapou, kterou scéna ukazuje), u okraje mapy `cross` na souseda v tom směru
@@ -86,4 +87,39 @@ export function attackTarget(
     partyId: hit.partyId,
     ...(hit.personId !== null ? { personId: hit.personId } : {}),
   };
+}
+
+/** Co ve scéně patří vsi – stavby, lidé a dobytek (klik na ně je Útok na ves – Úloha B4b). */
+const VILLAGE_KINDS: ReadonlySet<VillageTarget['kind']> = new Set<VillageTarget['kind']>([
+  'dwelling',
+  'pen',
+  'kiln',
+  'grain-pit',
+  'threshing-floor',
+  'fortification',
+  'fortification-section',
+  'fortification-gate',
+  'church',
+  'cemetery',
+  'pier',
+  'person',
+  'plough-team',
+  'cart',
+]);
+
+/**
+ * Cíl Útoku z vsi pod kurzorem (groups.md – body 1, 2 a 15; plán 2026-12-06-groups – Úloha B4b):
+ * stavba, člověk nebo dobytek vsi mapy (`village` – ves scény a válka s jejím rodem) – pravé
+ * tlačítko (`force` false) jen za války, tlačítko Útok na kteroukoli. Zvěř, jezdci výprav jiné vsi
+ * a prázdno cílem nejsou; mapa bez vsi také ne. Rozkaz míří na ves na mapě vůdce – ověří server.
+ */
+export function villageAttackTarget(
+  hit: VillageTarget | null,
+  village: { villageId: string; atWar: boolean } | null,
+  force: boolean,
+): AttackTarget | null {
+  if (!hit || !village || !VILLAGE_KINDS.has(hit.kind)) return null;
+  if (hit.kind === 'person' && hit.villageId !== undefined) return null;
+  if (!force && !village.atWar) return null;
+  return { villageId: village.villageId };
 }

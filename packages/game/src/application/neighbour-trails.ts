@@ -17,6 +17,7 @@ import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';
 import type { VassalageRepository } from './vassalages';
 import type { VillageRepository } from './villages';
+import { warOpponent, type WarRepository } from './wars';
 
 // Pokračování zemských stezek sousedních vsí (trade.md – Zemská stezka, Pokračování na sousední
 // mapě; plán 2026-11-16-dense-forest – Rozhodnutí 13): mapa čte výstupy stezek ze souhrnů vsí na
@@ -118,6 +119,35 @@ export async function foreignMapTrails(
   const known = houseId === null ? null : await deps.knowledge.of(houseId, input.cell);
   const trail = [...(known?.trail ?? []), ...(input.seen ?? []).flatMap((s) => s.trail)];
   return { axes: axesInSight(axes, trail, forestOf(input.map.landscape)), friendly: false };
+}
+
+/** Ves na cizí mapě pro rozkaz Útok (plán 2026-12-06-groups – Úloha B4b): id a válka s jejím rodem. */
+export interface ForeignMapVillage {
+  villageId: string;
+  atWar: boolean;
+}
+
+/**
+ * Ves na mapě `map` (jedna ves na mapu) a je-li její rod ve válce s rodem hráče – pravé tlačítko
+ * na její stavbu je pak Útok (groups.md – Rozhodnutí Martina, bod 2); ves NPC, ves bez rodu i hráč
+ * bez rodu válku nemají. Mapa bez vsi – null.
+ */
+export async function foreignMapVillage(
+  deps: {
+    alarmOwners: Pick<AlarmOwnerPort, 'ownerOf'>;
+    houses: Pick<HouseRepository, 'activeOf'>;
+    wars: Pick<WarRepository, 'activeOf'>;
+  },
+  input: { playerId: string; map: CampaignMap },
+): Promise<ForeignMapVillage | null> {
+  const villageId = input.map.villageIds[0];
+  if (villageId === undefined) return null;
+  const owner = await deps.alarmOwners.ownerOf(villageId);
+  const house = await deps.houses.activeOf(input.playerId);
+  if (!owner || owner.npc || owner.houseId === null || !house) return { villageId, atWar: false };
+  const wars = await deps.wars.activeOf(house.id);
+  const atWar = wars.some((w) => warOpponent(w, house.id) === owner.houseId);
+  return { villageId, atWar };
 }
 
 /**

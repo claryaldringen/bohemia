@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   attackTarget,
+  villageAttackTarget,
   EDGE_BAND_M,
   edgeDirection,
   orderClick,
@@ -118,5 +119,33 @@ describe('attackTarget (plán 2026-12-06-groups – Úloha A4)', () => {
   it('vlastní výprava vybraných a prázdno nejsou cíl', () => {
     expect(attackTarget({ ...ENEMY, journeyId: 'j1' }, ['j1'], true)).toBeNull();
     expect(attackTarget(null, ['j1'], true)).toBeNull();
+  });
+});
+
+describe('villageAttackTarget (plán 2026-12-06-groups – Úloha B4b)', () => {
+  const WAR = { villageId: 'knezice', atWar: true };
+  const PEACE = { villageId: 'knezice', atWar: false };
+
+  it('stavba, člověk nebo dobytek vsi za války – Útok na ves i pravým tlačítkem', () => {
+    expect(villageAttackTarget({ kind: 'dwelling', id: 3 }, WAR, false)).toEqual({
+      villageId: 'knezice',
+    });
+    expect(villageAttackTarget({ kind: 'person', id: 4 }, WAR, false)).toEqual({
+      villageId: 'knezice',
+    });
+    expect(villageAttackTarget({ kind: 'pen', id: 1 }, WAR, false)).toEqual({
+      villageId: 'knezice',
+    });
+  });
+
+  it('bez války jen tlačítkem Útok (force); zvěř, cizí jezdec, prázdno a mapa bez vsi nic', () => {
+    expect(villageAttackTarget({ kind: 'dwelling', id: 3 }, PEACE, false)).toBeNull();
+    expect(villageAttackTarget({ kind: 'dwelling', id: 3 }, PEACE, true)).toEqual({
+      villageId: 'knezice',
+    });
+    expect(villageAttackTarget({ kind: 'wildlife', species: 'deer' }, WAR, true)).toBeNull();
+    expect(villageAttackTarget({ kind: 'person', id: 4, villageId: 'x' }, WAR, true)).toBeNull();
+    expect(villageAttackTarget(null, WAR, true)).toBeNull();
+    expect(villageAttackTarget({ kind: 'dwelling', id: 3 }, null, true)).toBeNull();
   });
 });

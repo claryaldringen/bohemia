@@ -29,6 +29,7 @@ import {
   type Pos,
   type QuarryState,
   type SeenCell,
+  type SurrenderOrder,
   type WarSceneBattle,
 } from '../domain/war';
 import { cellKey } from '../domain/war/campaign-tick';
@@ -82,6 +83,14 @@ export interface PartyView {
    * na něm (kg). Chybí – žádný.
    */
   carts?: JourneyCart[];
+  /**
+   * Útok na ves a kořist skupiny (plán 2026-12-06-groups – Úloha B4b): `target` – ves, na kterou
+   * útočí (jde k ní, nebo vede nájezd – `JourneyState.raids`; null – jen nese kořist), volba ke vzdaným
+   * (`surrendered`, bez volby Odvést – jako tažení), kořist jejích lidí a vozů (`foodKg`, celé kg)
+   * a stádo za jejím hloučkem (`livestock` kusů, `led` odvedení a zajatci). Chybí – skupina na ves
+   * neútočí a nic nenese.
+   */
+  raid?: PartyRaidView;
   groups: {
     id: number;
     cell: GridCell;
@@ -111,6 +120,15 @@ export interface PartyView {
     female: boolean;
     child: boolean;
   }[];
+}
+
+/** Útok skupiny na ves a její kořist (`PartyView.raid`). */
+export interface PartyRaidView {
+  target: string | null;
+  surrendered: SurrenderOrder;
+  foodKg: number;
+  livestock: number;
+  led: number;
 }
 
 /** Pohled hráče na jednu jeho výpravu (jedna domovská ves). */
@@ -307,6 +325,39 @@ function huntView(hunt: JourneyHunt): HuntView {
   };
 }
 
+/**
+ * Útok skupiny na ves a kořist (`PartyView.raid`): nájezd, který vede, volba ke vzdaným, kořist
+ * jejích živých lidí a vozů jejích hloučků a stádo výpravy, jde-li za jejím hloučkem; null –
+ * neútočí na ves a nic nenese.
+ */
+function partyRaid(
+  state: JourneyState,
+  party: JourneyParty,
+  people: readonly JourneyMember[],
+  carts: readonly JourneyCart[],
+  groupIds: ReadonlySet<number>,
+): PartyRaidView | null {
+  const raiding = (state.raids ?? []).find((r) => r.parties.includes(party.id));
+  const kg =
+    people.reduce((sum, m) => sum + (m.lootKg ?? 0), 0) +
+    carts.reduce((sum, c) => sum + (c.lootKg ?? 0), 0);
+  const herd = state.herd && groupIds.has(state.herd.group) ? state.herd : null;
+  const livestock = herd ? Object.values(herd.livestock).reduce((a, b) => a + b, 0) : 0;
+  const led = herd ? (herd.people?.length ?? 0) + (herd.prisoners?.length ?? 0) : 0;
+  const foodKg = Math.round(kg);
+  const attacking = party.attack?.kind === 'village' || raiding !== undefined;
+  if (!attacking && foodKg === 0 && livestock === 0 && led === 0) return null;
+  const target =
+    raiding?.target.villageId ?? (party.attack?.kind === 'village' ? party.attack.villageId : null);
+  return {
+    target,
+    surrendered: party.surrendered ?? 'lead',
+    foodKg,
+    livestock,
+    led,
+  };
+}
+
 function partyView(
   deps: JourneyReadDeps,
   state: JourneyState,
@@ -318,6 +369,7 @@ function partyView(
   const groupIds = new Set(groups.map((g) => g.id));
   const carts = (state.carts ?? []).filter((c) => groupIds.has(c.group));
   const foodDays = foodDaysLeft(people, state.day, carts);
+  const raid = partyRaid(state, party, people, carts, groupIds);
   return {
     id: party.id,
     phase: party.phase,
@@ -330,6 +382,7 @@ function partyView(
     ...(party.engaged ? { engaged: { ...party.engaged } } : {}),
     ...(foodDays === null ? {} : { foodDays }),
     ...(carts.length > 0 ? { carts: carts.map((c) => ({ ...c })) } : {}),
+    ...(raid ? { raid } : {}),
     groups: groups.map((g) => {
       const setOut = groupSetOut(state, g);
       const patrol = spots?.get(patrolKey(state.id, g.id));

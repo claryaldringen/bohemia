@@ -85,6 +85,28 @@ describe('parseExpeditionInput', () => {
     ).toBeNull();
   });
 
+  it('Útok na ves a Pobít / Odvést / Nechat (plán 2026-12-06-groups – Úloha B4b)', () => {
+    const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
+    expect(command({ kind: 'attack', target: { villageId: 'v-2' }, force: false })).toEqual({
+      kind: 'attack',
+      target: { villageId: 'v-2' },
+      force: false,
+    });
+    for (const order of ['kill', 'lead', 'leave']) {
+      expect(command({ kind: 'surrender', order })).toEqual({ kind: 'surrender', order });
+    }
+    for (const bad of [
+      { kind: 'attack', target: { villageId: '' }, force: true },
+      { kind: 'attack', target: { villageId: 5 }, force: true },
+      { kind: 'attack', target: { villageId: 'v', partyId: 0 }, force: true },
+      { kind: 'surrender', order: 'burn' },
+      { kind: 'surrender', order: 'kill', x: 1 },
+      { kind: 'surrender' },
+    ]) {
+      expect(command(bad)).toBeUndefined();
+    }
+  });
+
   it('Útok na skupinu: cíl s id výpravy a skupiny (i člověk), force boolean; jinak null', () => {
     const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
     const target = { journeyId: 'j2', partyId: 0 };

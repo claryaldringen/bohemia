@@ -3,7 +3,9 @@ import {
   sameCell,
   type GridCell,
   type MemberHorse,
+  type PartyRaidView,
   type PatrolSettings,
+  type SurrenderOrder,
 } from '@bohemia/game';
 import type { PartyView } from './journey-view';
 import type { ScenePerson } from './person-view';
@@ -34,6 +36,11 @@ export interface ExpeditionPersonState {
    * není.
    */
   engaged?: boolean;
+  /**
+   * Útok jeho skupiny na ves a její kořist (`PartyView.raid` s id skupiny – plán 2026-12-06-groups,
+   * Úloha B4b); chybí – skupina na ves neútočí a nic nenese.
+   */
+  raid?: PartyRaidView & { party: number };
 }
 
 /** Důvod zašedlého Osedlat a Sesednout u útočníka v souboji se zvěří. */
@@ -48,6 +55,43 @@ export interface ExpeditionButtonStates {
   home: ButtonState;
   /** Útok (plán 2026-12-06-groups – Úloha A4). */
   attack: ButtonState;
+  /**
+   * Pobít / Odvést / Nechat (Úloha B4b): volba první skupiny výběru, která útočí na ves; null –
+   * nikdo z vybraných na ves neútočí (tlačítka nejsou).
+   */
+  surrender: SurrenderOrder | null;
+  /** Kořist skupin vybraných – součet za skupiny (`PartyRaidView`); null – nic nenesou. */
+  loot: RaidLoot | null;
+}
+
+/** Kořist skupin v panelu: jídlo (kg), dobytek (kusů) a odvedení se zajatci. */
+export type RaidLoot = Pick<PartyRaidView, 'foodKg' | 'livestock' | 'led'>;
+
+/** Pobít / Odvést / Nechat – ikony jako u zajatců (`PrisonersPanel`), název v popisku. */
+export const SURRENDER_CHOICES: readonly { order: SurrenderOrder; icon: string; label: string }[] =
+  [
+    { order: 'kill', icon: '/icons/war/execute.png', label: 'Pobít' },
+    { order: 'lead', icon: '/icons/war/captive.png', label: 'Odvést' },
+    { order: 'leave', icon: '/icons/war/release.png', label: 'Nechat' },
+  ];
+
+/** Volba ke vzdaným a kořist skupin vybraných (každá skupina jednou). */
+function raidStates(
+  people: readonly ExpeditionPersonState[],
+): Pick<ExpeditionButtonStates, 'surrender' | 'loot'> {
+  const seen = new Set<number>();
+  let surrender: SurrenderOrder | null = null;
+  const loot: RaidLoot = { foodKg: 0, livestock: 0, led: 0 };
+  for (const { raid } of people) {
+    if (!raid || seen.has(raid.party)) continue;
+    seen.add(raid.party);
+    if (surrender === null && raid.target !== null) surrender = raid.surrendered;
+    loot.foodKg += raid.foodKg;
+    loot.livestock += raid.livestock;
+    loot.led += raid.led;
+  }
+  const any = loot.foodKg > 0 || loot.livestock > 0 || loot.led > 0;
+  return { surrender, loot: any ? loot : null };
 }
 
 /** Důvod zašedlého Útoku – všichni vybraní bojují jako obránci (text z A3 – „V boji.“). */
@@ -92,6 +136,7 @@ export function expeditionButtons(
     dismount,
     home: people.some((p) => p.inParty) ? 'enabled' : 'hidden',
     attack,
+    ...raidStates(people),
   };
 }
 
@@ -123,6 +168,7 @@ export function expeditionPersonState(
       horseWork: party.horseWork !== null,
       striking: strikers.includes(id),
       ...(party.engaged ? { engaged: true } : {}),
+      ...(party.raid ? { raid: { ...party.raid, party: party.id } } : {}),
     };
   }
   if (!person?.expedition || person.expedition.inParty) return null;

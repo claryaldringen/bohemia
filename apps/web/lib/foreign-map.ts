@@ -1,6 +1,7 @@
 import 'server-only';
 import {
   foreignMapTrails,
+  foreignMapVillage,
   sameCell,
   type CampaignMap,
   type GridCell,
@@ -34,6 +35,11 @@ export interface ForeignMapTrails {
    * Chybí = ne.
    */
   friendly?: true;
+  /**
+   * Ves na mapě a válka s jejím rodem (plán 2026-12-06-groups – Úloha B4b): klik na její stavbu,
+   * člověka nebo dobytek je Útok na ves – pravé tlačítko jen za války. Chybí – mapa bez vsi.
+   */
+  village?: { villageId: string; atWar: boolean };
 }
 
 /** Krajina mapy tažení pro prohlížeč – políčko a krajina bez staveb. */
@@ -82,7 +88,15 @@ export async function foreignMapOf(
   trailsOnly: boolean,
 ): Promise<ForeignMap | ForeignMapTrails> {
   const map = await campaignCells().mapOf(cell);
-  const trails = await trailsOnMap(playerId, cell, map, seen);
+  const deps = gameDeps();
+  const village = await foreignMapVillage(
+    { alarmOwners: createAlarmOwners(getDatabase()), houses: deps.houses, wars: deps.wars },
+    { playerId, map },
+  );
+  const trails = {
+    ...(await trailsOnMap(playerId, cell, map, seen)),
+    ...(village ? { village } : {}),
+  };
   if (trailsOnly) return trails;
   return { cell: { x: cell.x, y: cell.y }, landscape: encodeLandscape(map.landscape), ...trails };
 }

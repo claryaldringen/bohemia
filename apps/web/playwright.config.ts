@@ -37,13 +37,13 @@ export default defineConfig({
     // Hra bez workeru – web dopočítává sám (záložní cesta, plán workeru – Globální omezení).
     {
       name: 'chromium',
-      testIgnore: /\/(worker|expeditions|journey-worker|patrol|group-attack)\.spec\.ts$/,
+      testIgnore: /\/(worker|expeditions|journey-worker|patrol|group-attack|group-raid)\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'] },
     },
     // Hra s workerem: spec ho pustí vedle `next start` se stejným prostředím a na konci čistě ukončí.
     {
       name: 'worker',
-      testMatch: /\/(worker|expeditions|journey-worker|patrol|group-attack)\.spec\.ts$/,
+      testMatch: /\/(worker|expeditions|journey-worker|patrol|group-attack|group-raid)\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'] },
     },
   ],

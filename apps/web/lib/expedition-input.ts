@@ -37,12 +37,19 @@ function parseCarts(value: unknown): number[] | null {
 /**
  * Útok na skupinu (groups.md – Rozhodnutí plánu 2 a 3): `{ kind: 'attack', target: { journeyId,
  * partyId, personId? }, force }` – id výpravy neprázdný řetězec (nejvýš 64 znaků), skupina a člověk
- * nezáporná celá čísla, `force` boolean; jinak null.
+ * nezáporná celá čísla, `force` boolean; nebo Útok na ves `target: { villageId }`; jinak null.
  */
 function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
   const { target, force } = value;
   if (Object.keys(value).length !== 3 || typeof force !== 'boolean' || !isRecord(target)) {
     return null;
+  }
+  // Útok na ves (Úloha B4b): `{ villageId }` – neprázdné id vsi (nejvýš 64 znaků), nic navíc
+  if ('villageId' in target) {
+    const { villageId } = target;
+    if (Object.keys(target).length !== 1 || typeof villageId !== 'string') return null;
+    if (villageId.length === 0 || villageId.length > 64) return null;
+    return { kind: 'attack', target: { villageId }, force };
   }
   const { journeyId, partyId, personId } = target;
   const keys = Object.keys(target).length;
@@ -60,11 +67,19 @@ function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
 /**
  * Příkaz: Jdi sem (i s mapou `cell`), Přes okraj, Domů, Osedlat, Sesednout, Útok na zvíře,
  * nastavení hlídky (`patrol` – platné `PatrolSettings` jen s poli tvaru, nebo null), Útok na
- * skupinu (`parseAttack`); jinak null.
+ * skupinu nebo ves (`parseAttack`), Pobít / Odvést / Nechat (`surrender`); jinak null.
  */
 function parseCommand(value: unknown): ExpeditionCommand | null {
   if (!isRecord(value)) return null;
   if (value.kind === 'attack') return parseAttack(value);
+  // Pobít / Odvést / Nechat (Úloha B4b)
+  if (value.kind === 'surrender') {
+    const { order } = value;
+    if (Object.keys(value).length !== 2) return null;
+    return order === 'kill' || order === 'lead' || order === 'leave'
+      ? { kind: 'surrender', order }
+      : null;
+  }
   if (value.kind === 'saddle' || value.kind === 'dismount' || value.kind === 'strike') {
     return Object.keys(value).length === 1 ? { kind: value.kind } : null;
   }

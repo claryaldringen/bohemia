@@ -84,6 +84,8 @@ export function ForeignJourneyScene({
   const [axes, setAxes] = useState<ForeignMap['trailContinuations'] | null>(null);
   // mapa rodu nebo vazala: pokračování stezky je nad mlhou celé (scéna.setFriendlyMap)
   const [friendly, setFriendly] = useState(false);
+  // ves mapy a válka s jejím rodem – cíl Útoku na ves (plán 2026-12-06-groups – Úloha B4b)
+  const [mapVillage, setMapVillage] = useState<ForeignMap['village'] | null>(null);
   const [knownSeen, setKnownSeen] = useState<SeenCell | null>(null);
   const [scene, setScene] = useState<LandscapeScene | null>(null);
   const isKnown = known !== undefined;
@@ -107,6 +109,7 @@ export function ForeignJourneyScene({
           setLandscape(body.map.landscape);
           setAxes('trailContinuations' in body.map ? (body.map.trailContinuations ?? null) : null);
           setFriendly('friendly' in body.map && body.map.friendly === true);
+          setMapVillage('village' in body.map ? (body.map.village ?? null) : null);
           if ('seen' in body) setKnownSeen(body.seen);
         }
       })
@@ -123,9 +126,9 @@ export function ForeignJourneyScene({
   const mapSizeM = landscape ? landscape.size * landscape.cellSizeM : 0;
   useEffect(() => {
     if (!scene || mapSizeM <= 0 || !bindForeign) return;
-    bindForeign({ scene, mapSizeM });
+    bindForeign({ scene, mapSizeM, village: mapVillage });
     return () => bindForeign(null);
-  }, [scene, mapSizeM, bindForeign]);
+  }, [scene, mapSizeM, bindForeign, mapVillage]);
 
   // jen výjezd na této mapě – jezdci a praporek v cíli
   const here = journey && journey.cell.x === cell.x && journey.cell.y === cell.y ? journey : null;
@@ -167,6 +170,7 @@ export function ForeignJourneyScene({
     (trails) => {
       setAxes(trails.trailContinuations ?? null);
       setFriendly(trails.friendly === true);
+      if (trails.village) setMapVillage(trails.village);
     },
   );
 

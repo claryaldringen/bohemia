@@ -89,6 +89,8 @@ describe('expeditionButtons', () => {
       dismount: 'hidden',
       home: 'hidden',
       attack: 'enabled',
+      surrender: null,
+      loot: null,
     });
   });
 
@@ -99,6 +101,8 @@ describe('expeditionButtons', () => {
       dismount: 'enabled',
       home: 'enabled',
       attack: 'enabled',
+      surrender: null,
+      loot: null,
     });
   });
 });
@@ -375,6 +379,96 @@ describe('Útok (plán 2026-12-06-groups – Úloha A4)', () => {
     expect(expeditionPersonState(undefined, 3, [party], null)).toMatchObject({
       inParty: true,
       engaged: true,
+    });
+  });
+});
+
+describe('Útok na ves – Pobít / Odvést / Nechat a kořist (plán 2026-12-06-groups – Úloha B4b)', () => {
+  const raid = (o: Partial<NonNullable<ExpeditionPersonState['raid']>> = {}) => ({
+    party: 0,
+    target: 'knezice' as string | null,
+    surrendered: 'lead' as const,
+    foodKg: 0,
+    livestock: 0,
+    led: 0,
+    ...o,
+  });
+
+  it('skupina útočí na ves – volba ke vzdaným; kořist součtem za skupiny (bez zdvojení)', () => {
+    const states = expeditionButtons([
+      person({ personId: 1, inParty: true, raid: raid({ foodKg: 40, livestock: 6, led: 2 }) }),
+      person({ personId: 2, inParty: true, raid: raid({ foodKg: 40, livestock: 6, led: 2 }) }),
+      person({ personId: 3, inParty: true, raid: raid({ party: 1, target: null, foodKg: 5 }) }),
+    ]);
+    expect(states.surrender).toBe('lead');
+    expect(states.loot).toEqual({ foodKg: 45, livestock: 6, led: 2 });
+  });
+
+  it('bez útoku na ves a bez kořisti nic; jen kořist – číslo bez volby', () => {
+    expect(expeditionButtons([person({ inParty: true })])).toMatchObject({
+      surrender: null,
+      loot: null,
+    });
+    const home = expeditionButtons([
+      person({ inParty: true, raid: raid({ target: null, foodKg: 12 }) }),
+    ]);
+    expect(home.loot).toEqual({ foodKg: 12, livestock: 0, led: 0 });
+    expect(home.surrender).toBeNull();
+  });
+
+  it('tlačítka bez slov s názvem v popisku, stisknutá volba skupiny, klik pošle surrender', async () => {
+    const command = vi.fn();
+    await mount(
+      [person({ inParty: true, raid: raid({ surrendered: 'kill', foodKg: 20, livestock: 3 }) })],
+      command,
+    );
+    expect(q('expedition-surrender-kill')?.getAttribute('aria-pressed')).toBe('true');
+    expect(q('expedition-surrender-lead')?.getAttribute('aria-pressed')).toBe('false');
+    expect(tip('expedition-surrender-leave')).toBe('Nechat');
+    expect(q('expedition-surrender-lead')?.textContent).toBe('');
+    await act(async () => q('expedition-surrender-lead')!.click());
+    expect(command).toHaveBeenCalledWith(
+      { kind: 'surrender', order: 'lead' },
+      expect.objectContaining({ x: expect.any(Number) }),
+    );
+    expect(host.querySelector('[data-testid="expedition-loot-food"]')?.textContent).toBe('20');
+    expect(host.querySelector('[data-testid="expedition-loot-livestock"]')?.textContent).toBe('3');
+    expect(host.querySelector('[data-testid="expedition-loot-led"]')).toBeNull();
+  });
+
+  it('člen skupiny, která vede nájezd – raid ze skupiny', () => {
+    const party = {
+      id: 2,
+      phase: 'out' as const,
+      controllable: true,
+      leaderId: 3,
+      waitDaysLeft: null,
+      horseWork: null,
+      raid: { target: 'knezice', surrendered: 'leave' as const, foodKg: 9, livestock: 0, led: 1 },
+      groups: [{ id: 0, cell: { x: 1, y: 0 }, pos: { x: 0, z: 0 }, goal: null, arrived: true }],
+      people: [
+        {
+          personId: 3,
+          group: 0,
+          lord: true,
+          rider: false,
+          mounted: false,
+          horse: null,
+          horseId: null,
+          wounded: false,
+          strength: 2,
+          female: false,
+          child: false,
+        },
+      ],
+    };
+    expect(expeditionPersonState(undefined, 3, [party], null)?.raid).toEqual({
+      party: 2,
+      target: 'knezice',
+      surrendered: 'leave',
+      foodKg: 9,
+      livestock: 0,
+      led: 1,
     });
   });
 });

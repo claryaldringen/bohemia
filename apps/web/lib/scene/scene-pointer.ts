@@ -275,6 +275,14 @@ export class ScenePointer {
   }
 
   /**
+   * Co by vybral levý klik na pixel plátna (CSS px) – cíl Útoku na ves (plán 2026-12-06-groups –
+   * Úloha B4b: stavba, člověk nebo dobytek vsi scény).
+   */
+  targetAt(x: number, y: number): VillageTarget | null {
+    return this.pickTarget(x, y);
+  }
+
+  /**
    * Postava, obydlí, pole nebo hřbitov pod pixelem plátna (CSS px) – postavy mají přednost před
    * stavbami pod nimi (villagers.md – Výběr postavy).
    */

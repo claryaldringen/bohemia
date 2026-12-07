@@ -3,11 +3,14 @@ import { patrolBlocks, type ExpeditionCommand } from '@bohemia/game';
 import { useDismiss } from '@/hooks/use-dismiss';
 import {
   expeditionButtons,
+  SURRENDER_CHOICES,
   type AttackAim,
   type ButtonState,
   type ExpeditionPersonState,
   type PatrolPanel,
+  type RaidLoot,
 } from '@/lib/expedition-buttons';
+import { formatInteger } from '@/lib/village-format';
 import { PatrolRows } from './selection/patrol';
 import { Tooltip } from './Tooltip';
 
@@ -71,6 +74,41 @@ function AttackButton({
         <img src={ATTACK_ICON} alt="" width={64} height={64} className="h-full w-full" />
       </button>
     </Tooltip>
+  );
+}
+
+/** Kořist skupin (Úloha B4b): jídlo, dobytek a odvedení – ikony s čísly, slova jen v popisku. */
+const LOOT_ITEMS = [
+  { key: 'foodKg', icon: '/icons/resources/food.png', label: 'Kořist – jídlo (kg)', always: true },
+  {
+    key: 'livestock',
+    icon: '/icons/resources/sheep.png',
+    label: 'Kořist – dobytek',
+    always: false,
+  },
+  { key: 'led', icon: '/icons/war/captive.png', label: 'Odvedení', always: false },
+] as const;
+
+function LootNumbers({
+  loot,
+  placement,
+}: {
+  loot: RaidLoot;
+  placement: 'above' | 'below';
+}): ReactElement {
+  return (
+    <div className="flex items-center gap-2" data-testid="expedition-loot">
+      {LOOT_ITEMS.filter((item) => item.always || loot[item.key] > 0).map((item) => (
+        <Tooltip key={item.key} content={item.label} placement={placement}>
+          <span className="flex items-center gap-1" tabIndex={0}>
+            <img src={item.icon} alt="" width={20} height={20} />
+            <span data-testid={`expedition-loot-${item.key === 'foodKg' ? 'food' : item.key}`}>
+              {formatInteger(loot[item.key])}
+            </span>
+          </span>
+        </Tooltip>
+      ))}
+    </div>
   );
 }
 
@@ -170,7 +208,8 @@ export function ExpeditionButtons({
   const states = expeditionButtons(people);
   const kinds = (['saddle', 'dismount', 'home'] as const).filter((k) => states[k] !== 'hidden');
   const attacks = attack !== null && states.attack !== 'hidden';
-  if (kinds.length === 0 && !patrol && !attacks) return null;
+  const { surrender, loot } = states;
+  if (kinds.length === 0 && !patrol && !attacks && surrender === null && loot === null) return null;
   return (
     <div className="flex items-center gap-1.5" data-testid="expedition-buttons">
       {kinds.map((kind) => {
@@ -197,6 +236,25 @@ export function ExpeditionButtons({
       })}
       {patrol && <PatrolGuide patrol={patrol} placement={placement} />}
       {attack && <AttackButton state={states.attack} attack={attack} placement={placement} />}
+      {surrender !== null &&
+        SURRENDER_CHOICES.map((c) => (
+          <Tooltip key={c.order} content={c.label} placement={placement}>
+            <button
+              type="button"
+              data-testid={`expedition-surrender-${c.order}`}
+              aria-label={c.label}
+              aria-pressed={surrender === c.order}
+              className={`hud-icon-button h-9 w-9 ${surrender === c.order ? 'ring-2 ring-amber-300' : ''}`}
+              onClick={(e) => {
+                command({ kind: 'surrender', order: c.order }, { x: e.clientX, y: e.clientY });
+                e.currentTarget.blur();
+              }}
+            >
+              <img src={c.icon} alt="" width={64} height={64} className="h-full w-full" />
+            </button>
+          </Tooltip>
+        ))}
+      {loot && <LootNumbers loot={loot} placement={placement} />}
     </div>
   );
 }

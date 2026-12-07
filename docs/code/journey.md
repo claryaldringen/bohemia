@@ -1764,7 +1764,31 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   tažení – výkupné beze změny (`application/prisoners.ts`, `negotiation/ransom.ts`).
 - **Bariéra vsí** – adaptér `village-holds` drží cílové vsi nájezdů (`state->'raids'`) jako domov
   výpravy; `abandonFights` nájezdy výpravy bez domova zahodí.
+- **Web** (Úloha B4b) – cíl: na cizí mapě (scéna `ForeignJourneyScene`) klik na stavbu, člověka nebo
+  dobytek vsi mapy (`villageAttackTarget` v `lib/scene/journey-orders.ts` nad
+  `LandscapeScene.villageTargetAt` – co by vybral levý klik; druhy `VILLAGE_KINDS`) – pravé tlačítko
+  jen za války s jejím rodem, tlačítko Útok na kteroukoli (`useExpeditionOrders` – `targetAt`,
+  kurzor Útoku nad ní jako nad skupinou ve válce). Ves mapy a válku nese odpověď
+  `GET /api/journey?map=` (i `&trails`) – `ForeignMap.village` z use-casu `foreignMapVillage`
+  (`application/neighbour-trails.ts`: rod vsi `alarmOwners.ownerOf`, války rodu hráče) →
+  `bindForeign({ …, village })`. Vstup server action (`lib/expedition-input.ts` – `parseAttack`)
+  bere cíl `{ villageId }` a příkaz `surrender` (`order` `kill` / `lead` / `leave`). Důvod
+  odmítnutí serveru u kurzoru jako u Útoku na skupinu. Panel:
+  `PartyView.raid` (`PartyRaidView` – cíl `target`, volba `surrendered`, kořist `foodKg` lidí a vozů,
+  `livestock` a `led` ze stáda za hloučkem skupiny) → `ExpeditionPersonState.raid` →
+  `expeditionButtons` `surrender` (volba první útočící skupiny výběru) a `loot` (součet za skupiny);
+  `ExpeditionButtons` – tlačítka Pobít / Odvést / Nechat (`SURRENDER_CHOICES`, ikony zajatců,
+  `expedition-surrender-<kill|lead|leave>`, `aria-pressed` = volba skupiny) a kořist ikonami s čísly
+  (`expedition-loot-food` / `-livestock` / `-led`, slova jen v popisku) – v panelu skupiny ve vsi
+  i v rohu cizí mapy. Nájezd ve scéně (boj u vsi, stádo a odvedení za hloučkem) zatím ne – lidé
+  nájezdu se kreslí jako hloučky.
 - **Testy** – `domain/war/__tests__/journey-raid.test.ts` (nájezd, kořist lidí a vozu, Pobít,
-  Nechat, raid-day, jídlo z kořisti, návrat kořisti, vcelku = po kouscích, `raidHostOf`),
+  Nechat, raid-day, jídlo z kořisti, návrat kořisti, vcelku = po kouscích, `raidHostOf`, druhá
+  skupina naráz i za boje), `application/__tests__/expedition-view.test.ts` (`PartyView.raid`),
+  `foreign-map-village.test.ts`, web `journey-orders.test.ts` (`villageAttackTarget`),
+  `expedition-input.test.ts` (Útok na ves, `surrender`),
+  `ExpeditionButtons.behavior.test.tsx` (Pobít / Odvést / Nechat, kořist), e2e
+  `e2e/group-raid.spec.ts` (projekt `worker`: Útok a klik na dům cizí vsi, Nechat a Odvést, válka,
+  kořist v panelu, Domů a návrat),
   `application/__tests__/expedition-attack.test.ts` (Útok na ves, Pobít / Odvést / Nechat),
   `packages/db` `village-holds.db.test.ts` (cílová ves nájezdu).

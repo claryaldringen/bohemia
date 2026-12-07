@@ -13,6 +13,7 @@ import {
 } from '../../domain/war';
 import { LAUNCH, world } from '../../domain/war/__tests__/campaign-fixtures';
 import { expeditionViewsFor, huntRunning, huntRunningIn } from '../expedition-view';
+import type { Person } from '../../domain/village/types';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryKnowledge } from './in-memory-knowledge';
 
@@ -341,6 +342,87 @@ describe('boj skupin v pohledu (plán 2026-12-06-groups – Úloha A4)', () => {
     expect(view!.parties[0]).toMatchObject({
       engaged: { journeyId: 'jb', fightId: 4 },
       controllable: false,
+    });
+  });
+});
+
+describe('nájezd a kořist skupiny v pohledu (plán 2026-12-06-groups – Úloha B4b)', () => {
+  it('skupina vede nájezd – ves, volba ke vzdaným, kořist lidí a vozů, stádo za hloučkem', async () => {
+    const journeys = new InMemoryJourneys();
+    const state = expedition('j1', 'lhota', [person(1), person(2)]);
+    const party = state.parties[0]!;
+    const g = state.groups[0]!;
+    const cell = { x: 1, y: 0 };
+    party.attack = {
+      kind: 'village',
+      villageId: 'knezice',
+      cell,
+      pos: { x: 5, z: 5 },
+      houseId: 'h2',
+    };
+    party.surrendered = 'kill';
+    state.raids = [
+      {
+        id: 9,
+        target: { villageId: 'knezice', cell, pos: { x: 5, z: 5 } },
+        houseId: 'h2',
+        parties: [party.id],
+        people: [1, 2],
+        openedTick: 3,
+        loot: { foodKg: 0, herd: 0 },
+        captives: [],
+        discovered: [],
+      },
+    ];
+    state.members[0]!.lootKg = 12.4;
+    state.members[1]!.lootKg = 8;
+    state.carts = [{ cartId: 4, kind: 'two-wheel', group: g.id, foodKg: 0, lootKg: 30.3 }];
+    state.herd = {
+      group: g.id,
+      livestock: { sheep: 6, goat: 0, pig: 1, cow: 0 },
+      people: [{ id: 7 } as Person],
+    };
+    await journeys.create(state);
+    const [view] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    expect(view!.parties[0]!.raid).toEqual({
+      target: 'knezice',
+      surrendered: 'kill',
+      foodKg: 51,
+      livestock: 7,
+      led: 1,
+    });
+  });
+
+  it('bez útoku na ves a bez kořisti – raid chybí; jde k vsi – cíl; jen kořist – cíl null', async () => {
+    const journeys = new InMemoryJourneys();
+    const state = expedition('j1', 'lhota', [person(1)]);
+    await journeys.create(state);
+    const [quiet] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    expect(quiet!.parties[0]!.raid).toBeUndefined();
+    const going = expedition('j2', 'brod', [person(1)]);
+    going.parties[0]!.attack = {
+      kind: 'village',
+      villageId: 'knezice',
+      cell: { x: 1, y: 0 },
+      pos: { x: 5, z: 5 },
+      houseId: 'h2',
+    };
+    await journeys.create(going);
+    const views = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    expect(views.find((v) => v.journeyId === 'j2')!.parties[0]!.raid).toEqual({
+      target: 'knezice',
+      surrendered: 'lead',
+      foodKg: 0,
+      livestock: 0,
+      led: 0,
+    });
+    const back = expedition('j3', 'zdar', [person(1)]);
+    back.members[0]!.lootKg = 3.6;
+    await journeys.create(back);
+    const all = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    expect(all.find((v) => v.journeyId === 'j3')!.parties[0]!.raid).toMatchObject({
+      target: null,
+      foodKg: 4,
     });
   });
 });

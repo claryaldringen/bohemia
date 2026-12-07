@@ -32,6 +32,7 @@ import type { JourneyView } from '@/lib/journey-view';
 import type { ScenePerson } from '@/lib/person-view';
 import {
   attackTarget,
+  villageAttackTarget,
   edgeDirection,
   orderClick,
   orderFromClick,
@@ -90,6 +91,11 @@ export interface CursorNote {
 export interface ForeignLordScene {
   scene: LandscapeScene;
   mapSizeM: number;
+  /**
+   * Ves cizí mapy a válka s jejím rodem (`/api/journey?map=` – `village`; Úloha B4b): klik na její
+   * stavbu, člověka nebo dobytek je Útok na ves. Chybí – mapa bez vsi.
+   */
+  village?: { villageId: string; atWar: boolean } | null;
 }
 
 export interface ExpeditionOrders {
@@ -402,10 +408,14 @@ export function useExpeditionOrders({
   const [aiming, setAiming] = useState(false);
   const aimingRef = useRef(aiming);
   const ownJourneysRef = useRef<readonly string[]>([]);
+  // ves cizí mapy jako cíl Útoku (Úloha B4b) – jen na cizí mapě, kterou scéna ukazuje
+  const foreignVillage = watching ? (foreign?.village ?? null) : null;
+  const foreignVillageRef = useRef(foreignVillage);
   useEffect(() => {
     aimingRef.current = aiming;
     ownJourneysRef.current = homeViews.map((v) => v.journeyId);
-  }, [aiming, homeViews]);
+    foreignVillageRef.current = foreignVillage;
+  }, [aiming, homeViews, foreignVillage]);
   useEffect(() => {
     if (!active) setAiming(false);
   }, [active]);
@@ -422,12 +432,21 @@ export function useExpeditionOrders({
       if (strikeRefusalRef.current !== null) showError(strikeRefusalRef.current, screen);
       else send({ kind: 'strike' }, screen);
     };
-    // člověk skupiny pod kurzorem jako cíl Útoku (`force` – tlačítkem Útok na kohokoli živého)
+    // člověk skupiny pod kurzorem jako cíl Útoku (`force` – tlačítkem Útok na kohokoli živého),
+    // jinak stavba, člověk nebo dobytek vsi cizí mapy – Útok na ves (Úloha B4b)
     const targetAt = (
       screen: { x: number; y: number },
       force: boolean,
-    ): ReturnType<typeof attackTarget> =>
-      attackTarget(orderScene.journeyAt(screen.x, screen.y), ownJourneysRef.current, force);
+    ): ReturnType<typeof attackTarget> => {
+      const party = attackTarget(
+        orderScene.journeyAt(screen.x, screen.y),
+        ownJourneysRef.current,
+        force,
+      );
+      const village = foreignVillageRef.current;
+      if (party || !village) return party;
+      return villageAttackTarget(orderScene.villageTargetAt(screen.x, screen.y), village, force);
+    };
     orderScene.setOrderMode({
       order: (point, screen) => {
         const { watching, orderCell, orderMapSizeM, send, showError } = modeRef.current;

@@ -830,6 +830,14 @@ export class LandscapeScene {
     return this.war.journeyHit(x, y, screenProjector(this.engine, this.canvas, camera));
   }
 
+  /**
+   * Stavba, člověk, dobytek či jiný cíl výběru pod kurzorem (jako levý klik) – cíl Útoku na ves
+   * scény (plán 2026-12-06-groups – Úloha B4b); jinak null.
+   */
+  villageTargetAt(x: number, y: number): VillageTarget | null {
+    return this.pointer.targetAt(x, y);
+  }
+
   /** Lov ve scéně pro e2e – zvíře (i na tyči), honci, psi a tyč. */
   huntStats(): HuntStats {
     return this.war.huntStats();
