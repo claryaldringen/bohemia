@@ -104,12 +104,17 @@ export async function sendLord(
   await expect(page.getByTestId('lord-away-badge')).toBeVisible({ timeout: 30_000 });
 }
 
-/** Postaví skupinu běžícího výjezdu hráče ze sídla `settlementId` na políčko `cell` do bodu `pos`. */
+/**
+ * Postaví skupinu běžícího výjezdu hráče ze sídla `settlementId` na políčko `cell` do bodu `pos`.
+ * Vrátí takt zapsaného (či už postaveného) stavu; bez výjezdu null. Zápis platí, až ho worker
+ * převezme: jeho krok rozběhnutý před zápisem se uloží proti stejnému taktu kontrolního bodu a zápis
+ * přepíše – kdo potřebuje, aby skupina na místě zůstala, čeká na pozdější takt (`placedJourney`).
+ */
 export async function placeJourney(
   settlementId: string,
   cell: { x: number; y: number },
   pos: Pos,
-): Promise<void> {
+): Promise<number | null> {
   const [row] = await query<{ id: string; state: JourneyState }>(
     `SELECT j.id, c.state FROM journey j
        JOIN journey_checkpoint c ON c.journey_id = j.id
@@ -117,11 +122,11 @@ export async function placeJourney(
      WHERE s.id = $1 AND j.status = 'active'`,
     [settlementId],
   );
-  if (!row) return;
+  if (!row) return null;
   const state = row.state;
   const group = state.groups[0]!;
   const here = group.cell.x === cell.x && group.cell.y === cell.y;
-  if (here && Math.hypot(group.pos.x - pos.x, group.pos.z - pos.z) < 1) return;
+  if (here && Math.hypot(group.pos.x - pos.x, group.pos.z - pos.z) < 1) return state.tick;
   group.cell = { ...cell };
   group.pos = { x: pos.x, z: pos.z };
   group.goal = { cell: { ...cell }, pos: { x: pos.x, z: pos.z } };
@@ -133,6 +138,33 @@ export async function placeJourney(
   // čekání běží skupině hloučku (plán 2026-11-14 – Úloha 1)
   for (const party of state.parties) if (party.id === group.party) party.arrivedTick = state.tick;
   await query('UPDATE journey_checkpoint SET state = $2 WHERE journey_id = $1', [row.id, state]);
+  return state.tick;
+}
+
+/**
+ * Jeden pokus postavit skupinu výjezdu (`placeJourney`) pro `expect.poll`: true, až worker po zápisu
+ * udělal krok a skupina je pořád na políčku `cell` (krok rozběhnutý před zápisem by ho přepsal
+ * a skupina by se vrátila, kde byla). Jinak (znovu) zapíše a vrátí false. `placed` nese takt
+ * posledního zápisu mezi pokusy.
+ */
+export async function placedJourney(
+  settlementId: string,
+  cell: { x: number; y: number },
+  pos: Pos,
+  placed: { tick: number | null },
+): Promise<boolean> {
+  const [row] = await query<{ state: JourneyState }>(
+    `SELECT c.state FROM journey j
+       JOIN journey_checkpoint c ON c.journey_id = j.id
+       JOIN settlement s ON s.owner_id = j.player_id
+     WHERE s.id = $1 AND j.status = 'active'`,
+    [settlementId],
+  );
+  const state = row?.state;
+  const there = state?.groups.some((g) => g.cell.x === cell.x && g.cell.y === cell.y) ?? false;
+  if (state && there && placed.tick !== null && state.tick > placed.tick) return true;
+  if (!there || placed.tick === null) placed.tick = await placeJourney(settlementId, cell, pos);
+  return false;
 }
 
 /** Lov běžící výpravy hráče ze sídla `settlementId` (stav v kontrolním bodu); žádný – null. */

@@ -6,6 +6,7 @@ import { E2E_ENV } from '../playwright.config';
 import { useUniqueClientIp } from './helpers';
 import {
   placeJourney,
+  placedJourney,
   placeReturning,
   screenOf,
   sendLord,
@@ -239,18 +240,16 @@ test('Varování před skupinou rodu ve válce: ves B ji spatří a uteče do le
   await changeVillageState(seatB.settlementId, (st) => withBuiltFirstDwelling(st));
   const cellB = await cellOf(seatB.settlementId);
 
-  // skupina A (zápisem do bodu výjezdu) na mapě B 100 m od domu B – v dohledu vsi
+  // skupina A (zápisem do bodu výjezdu) na mapě B 100 m od domu B – v dohledu vsi; čeká se, až
+  // worker zápis převezme (krok rozběhnutý před zápisem by skupinu vrátil na mapu A – `placedJourney`)
   await sendLord(a, A, { x: A.dwelling.x + 45, z: A.dwelling.z });
   const start = { x: dwellingB.x + 100, z: dwellingB.z };
+  const placed = { tick: null as number | null };
   await expect
-    .poll(
-      async () => {
-        await placeJourney(A.seat.settlementId, cellB, start);
-        const s = await journeyOf(A.seat.settlementId);
-        return s?.groups.some((g) => g.cell.x === cellB.x && g.cell.y === cellB.y) ?? false;
-      },
-      { timeout: 180_000, intervals: [2000] },
-    )
+    .poll(() => placedJourney(A.seat.settlementId, cellB, start, placed), {
+      timeout: 180_000,
+      intervals: [2000],
+    })
     .toBe(true);
 
   // válka rodů A a B (zápisem – dnešní střet, jinak by válka bez střetu utichla)
