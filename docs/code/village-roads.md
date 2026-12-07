@@ -846,10 +846,11 @@ Návrh `docs/design/paths.md` – Stálé trasy (25. 10. 2026), Úloha A1.
   a idempotentně.
 - **Mapa tras a klíč** (A2b, [paths.md – Stálé trasy, pravidlo 5](../design/paths.md#stálé-trasy-25-10-2026)):
   `refreshWalkDistances` (`paths/village.ts`) drží v `VillageState.walkLayoutKey` = `routes.key`
-  otisk `walkKeyOf` = `routeMapKey | místa bez stavění | WALK_VERSION` (`routes-v16` – jeden otisk
+  otisk `walkKeyOf` = `routeMapKey | místa bez stavění | WALK_VERSION` (`routes-v17` – jeden otisk
   pro trasy i vzdálenosti, Chůze po síti – Vzdálenosti práce níž; v15 – oprava 6. 12. 2026: díly
   označené nedosažitelné se přeměří a místa se posoudí znovu; v16 – návštěvy staveb ze sítě, bez
-  tras domácností – Bez tras domácností níž). Převážení stálých tras níž platí do 6. 12. 2026 – od
+  tras domácností – Bez tras domácností níž; v17 – oprava 7. 12. 2026: díl u vody a za okrajem
+  okna se přeměří – Vzdálenosti práce níž). Převážení stálých tras níž platí do 6. 12. 2026 – od
   Úlohy 13 obsazenost a 1. den v měsíci přepočtou jen návštěvy staveb (`villageVisits`).
   - **Přepočet hned** (Otázka 9 plánu cest ke stavbám – Martin 6. 12. 2026: „ano, hned“; do 6. 12. 2026 přepočet 1. dne měsíce – Martin 8. 11. 2026 „a“): otisk `walkKeyOf` se počítá
     denně a jiný otisk přepočítá trasy i vzdálenosti chůze týž den (větev platných tras staré mapy
@@ -1512,7 +1513,14 @@ a posledních kusů, ne z tras domácností (ty se do Úlohy 13 hledají dál �
   jeden cíl – buňky `squareCellsOf` (uvnitř i na hraně), `unitWalk` = `walkAt(fromDoors, napojení)`
   - poslední kus k vstupní buňce; díl = to + `groundWalkLength` od středu vstupní buňky ke středu
     dílu (`squareCenter`, půda s poli a za povodně bez brodů). Pole s cestou k okraji (Úloha 10)
-    má vstup u konce té cesty (kus ≈ 0). **Díl, kam mřížka chodců nedojde** (oprava 6. 12. 2026,
+    má vstup u konce té cesty (kus ≈ 0). Nejkratší z toho a dvou cest k dílu samému: `unitWalk`
+    na buňky čtverce dílu + rovně ke středu, a `unitWalk` na buňku středu dílu
+    (`cellsAround(grid, střed, 0)`) + zbytek rovně (oprava 7. 12. 2026 – building-paths.md, Výkon:
+    vstup čtverce nejblíž síti u vody – úsečka z něj ke středu zavadí o vodu – `groundWalkLength`
+    jde oklikou brodem, i když se k dílu dojde suchou nohou; Cestice díl 292 568 → 206 m). Díl,
+    jehož střed nemá buňku v okně mřížky (`cellsAround` prázdné), = kratší z `beyondWalk` a cesty
+    přes vstup celku v okně (oprava 7. 12. 2026 – dřív vyhrála cesta přes vstup celku, která
+    uvnitř okna může vést oklikou: Soutok díl 1092 1 885 → 741 m). **Díl, kam mřížka chodců nedojde** (oprava 6. 12. 2026,
     návrh Clauda – building-paths.md, Díl za okrajem okna): okno mřížky sahá nejvýš
     `MAX_WINDOW_HALF_M` (650 m) od středu vsi – díl dál za ním nebo díl, ke kterému chůze vede
     mimo okno (kolem skal, přes brod za okrajem), dával Infinity (vsi testovacího světa 13–38 dílů,

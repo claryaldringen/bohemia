@@ -292,5 +292,18 @@ pole, které jsou v obou):
   ves): díl, jehož čtverec sahá přes vodu, vezme vstup na druhém břehu a jde přes brod (Cestice
   díl 292: 168 → 568 m, správně ≈ 204 m); díl za okrajem okna na poli, jehož část v okně je, jde
   dlouhou oklikou ke vstupu pole v okně místo „po síti a rovně“ (Soutok díl 1092: 740 → 1 885 m,
-  rovně 741 m; Suchdol díl 1021: 2 112 → 3 146 m, rovně 2 283 m). Neopravené – otázka pro
-  Martina (Úloha 17 plánu).
+  rovně 741 m; Suchdol díl 1021: 2 112 → 3 146 m, rovně 2 283 m).
+- **Obě vady opravené 7. 12. 2026** (commit „fix(game): chůze k dílu přes vodu a za okrajem okna
+  mřížky“, pravidla beze změny). Příčiny: (1) vstup do čtverce dílu se vybíral jen podle
+  nejkratšího posledního kusu – buňka u břehu je pro mřížku chodců suchá, ale úsečka z ní ke
+  středu dílu zavadí o vodu vedle a „rovně“ (`groundWalkLength`) jde oklikou přes brod; teď se
+  k dílu jde i posledním kusem po mřížce až do jeho středu a platí nejkratší z cest (návrh
+  Clauda); (2) díl bez buňky v okně neměl vlastní cestu, ale vyhrála cesta přes vstup pole v okně
+  – i když k němu mřížka vede oklikou uvnitř okna; teď díl mimo okno = kratší z „po síti a rovně“
+  a cesty přes vstup pole. Přeměřeno na týchž výpisech (2. den po načtení): Cestice díl 292
+  168 → 206 m, Soutok díl 1092 740 → 741 m, Suchdol díl 1021 2 112 → 2 283 m. Poměr po/před –
+  medián a p90: Cestice 1,07 a 1,52, Meandr 1,04 a 1,46, Niva 1,14 a 1,45, Poříčí 1,12 a 1,42,
+  Průsmyk 1,02 a 1,39, Soutok 1,18 a 1,50, Suchdol 1,22 a 1,47 (před opravou p90 1,40–1,53);
+  součet chůze k dílům +4 až +36 % (dřív +5 až +39 %). Proti stavu před opravou je kratší 44–205
+  dílů na ves (medián o 1–5 m – poslední kus do středu dílu bývá o kus kratší než k okraji
+  a rovně), o 10 % a víc 6–51 dílů; žádný díl delší, nedosažitelné 0.

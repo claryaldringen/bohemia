@@ -243,13 +243,14 @@ describe('vinice u cest a křižovatek', () => {
  * trasy (nesou otisk) a vzdálenosti sadu po síti cest od Úlohy 11 plánu cest ke stavbám; otisk
  * chůze `routes-v15` (oprava Úlohy 11 – nesou ho i trasy), dřív 4047770f91149288 a 3d4371f2;
  * otisk chůze `routes-v16` a trasy bez tras domácností s dosahem návštěv (Úloha 13), dřív
- * 3f47757c9214917b a 239c02f4.
+ * 3f47757c9214917b a 239c02f4; otisk chůze `routes-v17` (oprava chůze k dílu u vody a za okrajem
+ * okna – nesou ho i trasy; vzdálenosti sadu beze změny), dřív 42477a35931497e6 a 5c6aaf31.
  */
 const GOLDEN = {
   routeMapKey: '85339ba745918061',
   networkKey: '6828cd383032c484',
   village: 'c8704963',
-  walkLayoutKey: '42477a35931497e6',
-  routes: '5c6aaf31',
+  walkLayoutKey: '414778a294149651',
+  routes: '5dbb4777',
   orchardWalks: [58.7, 72, 52.5],
 };

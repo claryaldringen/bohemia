@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { obstaclesOf } from '../../../landscape';
+import { type Landscape, type StreamPoint, obstaclesOf } from '../../../landscape';
 import { foundField } from '../../core/actions';
 import { advanceVillage } from '../../core/simulate';
 import { squareCenter } from '../../placement/square-grid';
@@ -18,7 +18,7 @@ import {
   walkKeyOf,
 } from '../village';
 import { groundWalkLength } from '../walking';
-import { doorsTo } from '../walk-net';
+import { beyondWalk, doorsTo, unitWalk } from '../walk-net';
 import type { Road, RoadPoint, TileCell, VillageState } from '../../types';
 import { Y1, json, village } from '../../__tests__/abandonment-fixtures';
 import { LANDSCAPE } from '../../__tests__/paths-fixtures';
@@ -351,6 +351,106 @@ describe('cíl, kam mřížka chodců nedojde (oprava Úlohy 11)', () => {
       expect(p.walkDistanceM).toBe(Math.floor(best * 10) / 10);
       expect(p.walkDistanceM!).toBeGreaterThan(Math.hypot(center.x - 18, center.z + 4));
     }
+  });
+});
+
+// Chůze k dílu (oprava Úlohy 17 – building-paths.md, Výkon): poslední kus k dílu vede po mřížce
+// chodců až k jeho středu – ne k okraji jeho čtverce a odtud rovně přes vodu oklikou brodem;
+// díl za okrajem okna mřížky po síti a rovně, i když jeho pole má část v okně.
+describe('chůze k dílu (oprava Úlohy 17)', () => {
+  it('díl u potoka – poslední kus k dílu, ne přes vodu oklikou brodem dál', () => {
+    // potok v řadě políček y = 15 od x ≈ 48 m na východ, brod daleko na východě (x ≈ 110 m);
+    // cesta podél břehu z = 75 končí u levého horního rohu čtverce dílu (45, 75) – buňka rohu je
+    // suchá, ale úsečka z ní ke středu dílu zavadí o vodu vedle (Cestice, díl 292)
+    const base = makeLandscape({
+      size: 20,
+      surface: (x, y) => (y === 15 && x >= 13 ? 'water' : x <= 3 ? 'forest' : 'meadow'),
+    });
+    const stream: StreamPoint[] = [];
+    for (let x = 13.75; x <= 19.5; x += 0.25) {
+      stream.push({
+        x,
+        y: 15,
+        halfWidthLeft: 0.53,
+        halfWidthRight: 0.53,
+        level: 0,
+        shallow: x >= 17 && x <= 18,
+      });
+    }
+    const land: Landscape = { ...base, stream };
+    const layer = obstaclesOf(land);
+    const s = village(START);
+    const bank = road(2, [
+      { x: 30, z: 40 },
+      { x: 30, z: 75 },
+      { x: 41, z: 75 },
+    ]);
+    s.roads = { ...emptyRoads(START), roads: [trunk(), bank], nextId: 3, settledDay: START };
+    placesDay(s, START, land, layer);
+    const state = foundField(s, START, {
+      parts: [13, 14, 15, 16, 17, 18].map((x) => ({
+        cell: { x, y: 14 },
+        areaM2: 225,
+        distanceM: 70,
+        naturalFertility: 60,
+        surface: 'meadow' as const,
+        obstacleCost: 0,
+      })),
+    });
+    for (const f of state.fields) f.roadDone = true;
+    refreshWalkDistances(state, START, land, layer);
+    const net = villageWalkNet(state, START, land, layer, false)!;
+    const p = state.parts.find((q) => q.cell?.x === 13)!;
+    const center = squareCenter(land, undefined, p.cell!);
+    // předpoklad: vstup do čtverce dílu nejblíž síti je roh u vody – rovně z něj ke středu dílu
+    // se jde oklikou přes brod
+    const square = pathVillageOf(state, START, land).fields[0]!.parts.find((q) => q.cell.x === 13)!;
+    const own = squareCellsOf(net.grid, [square]);
+    const corner = lastLegOf(net.map, net.roads, [...own.inside, ...own.edge])!;
+    const from = { x: cellX(net.grid, corner.from), z: cellZ(net.grid, corner.from) };
+    expect(groundWalkLength(net.ground, from, center)).toBeGreaterThan(150);
+    // po síti k napojení středu dílu a posledním kusem do něj (cesta podél břehu je část sítě
+    // bez dveří – od dveří posledním kusem k ní, `unitWalk`)
+    const cell = unitWalk(net, cellsAround(net.grid, center, 0))!;
+    const at = { x: cellX(net.grid, cell.entry), z: cellZ(net.grid, cell.entry) };
+    const direct = cell.m + groundWalkLength(net.ground, at, center);
+    expect(p.walkDistanceM).toBe(Math.floor(direct * 10) / 10);
+    expect(p.walkDistanceM!).toBeLessThan(150);
+  });
+
+  it('díl za okrajem okna u pole s částí v okně – po síti a rovně, ne přes vstup pole v okně', () => {
+    // louka 1800 × 1800 m: okno mřížky sahá na východ do x = 720 m, pole x ≈ 645–795 m (Soutok,
+    // díl 1092; Suchdol, díl 1021)
+    const BIG = makeLandscape({ size: 120 });
+    const BIG_LAYER = obstaclesOf(BIG);
+    const s = village(START);
+    s.roads = { ...emptyRoads(START), roads: [trunk()], nextId: 2, settledDay: START };
+    const state = foundField(s, START, {
+      parts: [103, 104, 105, 106, 107, 108, 109, 110, 111, 112].map((x) => ({
+        cell: { x, y: 60 },
+        areaM2: 225,
+        distanceM: 700,
+        naturalFertility: 60,
+        surface: 'meadow' as const,
+        obstacleCost: 0,
+      })),
+    });
+    for (const f of state.fields) f.roadDone = true;
+    refreshWalkDistances(state, START, BIG, BIG_LAYER);
+    const net = villageWalkNet(state, START, BIG, BIG_LAYER, false)!;
+    const field = pathVillageOf(state, START, BIG).fields[0]!;
+    let beyond = 0;
+    for (const p of state.parts.filter((q) => q.cell)) {
+      const square = field.parts.find((q) => q.cell.x === p.cell!.x)!;
+      const { inside, edge } = squareCellsOf(net.grid, [square]);
+      if (inside.length + edge.length > 0) continue;
+      beyond++;
+      const center = squareCenter(BIG, undefined, p.cell!);
+      expect(p.walkDistanceM).toBe(Math.floor(beyondWalk(net, center) * 10) / 10);
+    }
+    // část pole v okně, část za ním
+    expect(beyond).toBeGreaterThan(0);
+    expect(beyond).toBeLessThan(state.parts.length);
   });
 });
 
