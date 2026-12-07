@@ -511,7 +511,8 @@ v bodech všech výprav.
   osa stezky `landscapeTrailLines` od strany k `prev` ke straně k `next` – osa od kraje ke kraji
   (prémiová krajina) otočená podle stran, nebo úsek stezky kostry od strany `prev` k bodu obejití
   vsi a úsek od něj ke straně `next` (strana konce osy = bod do 0,5 m od okraje). Bez krajiny, bez
-  stezky k některé straně, krok šikmo nebo táž strana → `straightMapPath`. Volá ji svět karavan
+  stezky k některé straně, krok šikmo nebo táž strana → `straightMapPath`, s krajinou přes vodu
+  brodem (`fordedSegment` – scene-village.md – Cesty mezi vsemi ve scéně, Brodem). Volá ji svět karavan
   (village-trade.md – Mýto).
 - **Testy** – `war/__tests__/patrol-encounter.test.ts` (100 m potká a 200 m ne, `sightM` 50 – 80 m
   nepotká, jiná mapa, lomená cesta, dvě hlídky v pořadí cesty, ke dvorci a od dvorce, hlídka na

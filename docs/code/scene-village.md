@@ -1434,6 +1434,19 @@ výš), kreslí scéna týmž kódem jako karavany kupců (`scene/travellers.ts`
   (úsek stezky kostry od kraje k místu vsi, prémiová osa), do jejího vrcholu nejblíž branky
   a odtud rovně k brance – a opačně. Bez krajiny, bez stezky k té straně nebo s krokem šikmo
   úsečka `straightMapPath` (od branky ke středu strany, resp. k rohu).
+- **Brodem** (design travel.md – Pravidla 4 Scéna, Brodem; návrh Clauda 7. 12. 2026):
+  úsečka mimo stezku (`straightMapPath` i kus od vrcholu stezky k brance) jde přes
+  `fordedSegment` (`domain/war/travel-fords.ts`, det-math): vede-li vodou mimo brod
+  (`lineClear` po buňkách `BASE_WATER` terénu pochodu `marchTerrain` – 2,5 m, voda do půl
+  úhlopříčky, brod = mělčina od `WAR.march.fordShallow`), nahradí ji nejkratší trasa po mřížce,
+  kde je neprůchodná jen voda mimo brod (`gridSearch`, vyhlazení `smoothCells` jako pochod;
+  mřížka jednou na krajinu, `WeakMap`; hledání přes mapu 10–190 ms, proto paměť úseků na krajinu
+  podle konců). Konec ve vodě (okraj mapy v řece) – hledání z nejbližší
+  suché buňky do 40 buněk (`dryCellNear`); cíl nedosažitelný (jiná oblast `marchArea`) – úsečka.
+  Osy stezky se nemění (brodem vedou samy – landscape.md – Brod stezky). Bez vody stejné body
+  jako dřív. Meandr (seed 42, výřez s řekou a stezkou přes brod): přes mapu od jihu k severu dřív
+  113 m korytem řeky (2,1 m), teď 51 m mělčinou a o 100 m delší; od branky k jihu dřív 180 m
+  korytem, teď 42 m mělčinou a o 680 m delší.
 - **Kdy** – čelo na podílu (teď − `enterMs`) ÷ (`exitMs` − `enterMs`) délky osy (`travellerHead`),
   okna z registru cest (výpočet cesty v jádru – tempo výprav). Kdo je za krajem mapy nebo v brance
   (před čelem ještě nevyšel, za koncem už vešel), se nekreslí; čeká-li noha u brodu (`waiting`),
@@ -1455,7 +1468,9 @@ výš), kreslí scéna týmž kódem jako karavany kupců (`scene/travellers.ts`
 - **Nedodělky:** vedené koně (`party.horses`) se nekreslí – neumí to ani karavana vlastní výpravy;
   cizí čluny na řece registr nemá ([world.md](world.md) – Registr cest); bez popisků; klik vybere
   celou karavanu (Karavany kupců ve scéně – Klik na karavanu).
-- **Testy:** `domain/war/__tests__/patrol-path.test.ts` (`travelMapPath`),
+- **Testy:** `domain/war/__tests__/patrol-path.test.ts` (`travelMapPath`, bez stezky ke straně
+  přes potok brodem), `scene/__tests__/travel-ford-water.test.ts` (Meandr – na ose cest ke
+  stranám bez stezky voda jen na mělčině, ne hlubší než brod),
   `scene/__tests__/travellers.test.ts` (cizí výprava k nám, od nás ke kraji, naše výprava a
   zásilka se nekreslí dvakrát, brod, bez posádky).
 

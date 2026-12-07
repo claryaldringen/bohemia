@@ -63,6 +63,14 @@ tempem a být vidět ve scéně: „2, stejné tempo a vidět je ve scéně“.
    karavany kupců dnes ([scéna vsi](../code/scene-village.md) – Karavany kupců ve scéně, Cesty
    mezi vsemi ve scéně): cizí výpravy, zásilky, lidé ve službě a stěhování jdou od kraje mapy po
    stezce k brance vsi a od ní ke kraji, vlastní výpravy a zásilky kreslí karavana vsi.
+   **Brodem** (návrh Clauda 7. 12. 2026; Martin 7. 12. 2026 u karavany v Cesticích: „cesta jako
+   by vedla po dně a i karavana … zmizela pod hladinou“): kus cesty mimo stezku – ke straně
+   mapy, kam stezka nevede, přes mapu bez stezky, od stezky rovně k brance – přejde potok či řeku
+   brodem (mělčinou), ne dnem: objížďkou k nejbližšímu brodu, takže je o kus delší (Meandr: přes
+   mapu od jihu k severu o 100 m, od branky k jihu o 680 m). Sráz, skály a les cestu dál
+   neobcházejí. Kde se k cíli suchou zemí a brody nedojde (konec cesty v řece, voda bez brodu –
+   generátor dává brod každému potoku i řece), jde rovně jako dřív. Čas cesty se nemění – počítá
+   se z délky stezky mapy (Pravidla 1).
 
 ## Dopad (měření)
 

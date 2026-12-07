@@ -113,7 +113,9 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
      který se nevyleze; Martin 2. 12. 2026, dřív až sráz 0,45). Předběžná síta
      výsledek nemění (test „terén se sítem = terén bez síta“, seedy 1–3): voda se přesně počítá jen
      u buněk, jejichž bod hrubé sítě po 10 m leží blízko břehu, svah jen tam, kde ho dovolí mez
-     spádu čtverců výšek 3 × 3 kolem (výška je bilineární mezi středy políček). Průsek **stezky
+     spádu čtverců výšek 3 × 3 kolem (výška je bilineární mezi středy políček). Vodu a brody terénu
+     bere i cesta mezi vsemi mimo stezku (`fordedSegment` v `travel-fords.ts` – scene-village.md –
+     Cesty mezi vsemi ve scéně, Brodem). Průsek **stezky
      krajiny** (`landscapeTrailLines` v `trade/premium-route.ts` – osa prvku `route` prémiové
      krajiny, jinak úseky `skeletonFeaturesOf(l).route.legs`; tytéž zdroje jako
      `withSkeletonRoute`) je v terénu – pás `BASE_TRAIL`, osa `BASE_AXIS` (`supercover`), buňky

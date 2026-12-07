@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CELL_SIZE_M, LANDSCAPE_SIZE } from '../../landscape/types';
 import { landscapeTrailLines } from '../../village/trade/premium-route';
+import type { Pos } from '../march-grid';
+import { BASE_WATER, marchTerrain, supercover } from '../march-terrain';
 import { caravanMapPath, mapEdgePoint, straightMapPath, travelMapPath } from '../patrol-path';
 import { port, withRoute } from './continuation-fixtures';
 
@@ -84,10 +86,38 @@ describe('travelMapPath', () => {
     expect(travelMapPath(null, CELL, gate, south)).toEqual(straightMapPath(CELL, gate, south));
     const diagonal = { x: CELL.x + 1, y: CELL.y + 1 };
     expect(travelMapPath(l, CELL, gate, diagonal)).toEqual(straightMapPath(CELL, gate, diagonal));
-    const east = { x: CELL.x + 1, y: CELL.y };
-    expect(travelMapPath(l, CELL, east, gate)).toEqual(straightMapPath(CELL, east, gate));
     expect(travelMapPath(l, CELL, gate, { x: 9, z: 9 })).toEqual(
       straightMapPath(CELL, gate, { x: 9, z: 9 }),
     );
+  });
+
+  it('bez stezky ke straně přes potok brodem, ne korytem (travel.md – Pravidla 4 Scéna)', () => {
+    const l = withRoute([port('S', 64), port('N', 64)]);
+    const t = marchTerrain(l);
+    // buňky mřížky pochodu s vodou mimo brod, kterými vede lomená čára
+    const wetCells = (path: readonly Pos[]): number => {
+      let n = 0;
+      for (let k = 1; k < path.length; k++) {
+        supercover(t, path[k - 1]!, path[k]!, (c) => {
+          if ((t.base[c]! & BASE_WATER) !== 0) n++;
+        });
+      }
+      return n;
+    };
+    const length = (path: readonly Pos[]): number =>
+      path.slice(1).reduce((s, p, k) => s + Math.hypot(p.x - path[k]!.x, p.z - path[k]!.z), 0);
+    const gate = { x: 40, z: -30 };
+    const east = { x: CELL.x + 1, y: CELL.y };
+    // úsečka od východní strany k brance přejde potok mapy korytem
+    const straight = straightMapPath(CELL, east, gate);
+    expect(wetCells(straight)).toBeGreaterThan(0);
+    // cesta jde objížďkou přes brod – od téhož bodu okraje k brance, delší než úsečka
+    const path = travelMapPath(l, CELL, east, gate);
+    expect(path[0]).toEqual(straight[0]);
+    expect(path.at(-1)).toEqual(gate);
+    expect(wetCells(path)).toBe(0);
+    expect(length(path)).toBeGreaterThan(length(straight));
+    // opačně táž objížďka (ke straně od branky)
+    expect(wetCells(travelMapPath(l, CELL, gate, east))).toBe(0);
   });
 });
