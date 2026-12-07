@@ -33,6 +33,7 @@ import {
   withWorkshop,
   withoutLegs,
 } from '../../trade/__tests__/market-fixtures';
+import { waxYearNeedKg } from '../../wares/candles';
 import { yearlyNeed } from '../../wares/hides';
 import type {
   MarketArrival,
@@ -484,14 +485,17 @@ describe('správce – roční výprava s mincemi, drahé zboží napřed (Rozho
     return s;
   }
 
-  /** Ves nad svou potřebu nabídne `waxKg` vosku, `furs` kožešin a (s obilím) `honeyKg` medu. */
+  /**
+   * Ves nad svou potřebu nabídne `waxKg` vosku, `furs` kožešin a (s obilím) `honeyKg` medu.
+   * 7. 12. 2026 – vosk nad roční potřebu svíček (`waxYearNeedKg` – hides-honey.md, Spotřeba vosku).
+   */
   function withWares(s: VillageState, waxKg: number, furs: number, honeyKg: number): VillageState {
     s.wares = {
       hides: 0,
       sheepFurs: 0,
       wildFurs: furs + yearlyNeed(s, DAY).furs,
       honeyKg: honeyKg + HONEY.kgPerPersonYear * s.people.length,
-      waxKg,
+      waxKg: waxKg + waxYearNeedKg(s),
     };
     return s;
   }
@@ -834,7 +838,9 @@ describe('správce – roční výprava s mincemi, drahé zboží napřed (Rozho
     }
     expect(JSON.stringify(parts)).toBe(JSON.stringify(whole));
     const yearly = stewardTrips(whole).find((e) => e.startedDay === DAY + 1)!;
-    expect(yearly.give.wax).toBe(16);
+    // 7. 12. 2026 – dvorec od 5. 11. pálí svíčky (≈ 0,04 kg do výpravy – hides-honey.md, Spotřeba
+    // vosku), nad roční potřebu tak zbude 15 celých kg; dřív 16
+    expect(yearly.give.wax).toBe(15);
     expect(yearly.give.coins).toBeGreaterThan(0);
     expect(coinsOf(whole)).toBe(30);
   });

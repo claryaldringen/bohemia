@@ -63,6 +63,7 @@ import { mealMeatOrigin } from './meat-origin';
 import { dietHappiness, tierMeal, type DietHappiness } from './tier-meal';
 import { hungerSplit, rationMinimum } from '../people/hunger-groups';
 import { communionTodayL, drinkWine, drunkL, type WineDrink } from '../people/wine-drink';
+import { candlesSummary, type CandlesSummary } from '../wares/candles';
 import { foodLastsDays } from './food-lasts';
 import { villageHayKg } from '../livestock/hay';
 import { horsesInPlaces, villageHorses } from '../livestock/horses';
@@ -528,6 +529,9 @@ export interface WaresView {
   arms?: Partial<Record<ArmsGood, number>>;
 }
 
+/** Svíčky z vosku pro panel zboží (`candlesSummary` – hides-honey.md, Spotřeba vosku). */
+export type { CandlesSummary } from '../wares/candles';
+
 /** Víno vsi pro panel jídla (wine.md – K čemu víno je, Co hráč vidí). */
 export interface WineSummary {
   /** Zásoba vína (l). */
@@ -631,6 +635,11 @@ export interface VillageSummary {
   vineyards: VineyardSummary[];
   /** Víno v panelu jídla (`wineSummary`); ves bez vína a bez kostela s knězem – chybí. */
   wine?: WineSummary;
+  /**
+   * Svíčky z vosku (`candlesSummary` – hides-honey.md, Spotřeba vosku); ves bez kostela s knězem
+   * a bez obydleného dvorce – chybí.
+   */
+  candles?: CandlesSummary;
   /** Štěstí obyvatel (happiness.md). */
   happiness: HappinessSummary;
   /** Posvátná místa – ušetřené duby a háje, hotové modly a svatyně. */
@@ -1074,6 +1083,7 @@ export function summarizeVillage(
   const needPerDay = state.people.reduce((sum, p) => sum + foodNeedPerDay(p, day), 0);
   const { diet, parts: satiationPartsOf, points: dietPoints, drink } = nextDayDiet(state, day);
   const wine = wineSummary(state, drink);
+  const candles = candlesSummary(state, day);
   const history = state.commonLaborHistory;
   const deathsPerYear = recentDeathsPerYear(state, day);
   const starvationDays = state.starvationDays ?? 0;
@@ -1126,6 +1136,7 @@ export function summarizeVillage(
     })),
     vineyards: villageVineyards(state).map((v) => vineyardSummary(v, day)),
     ...(wine ? { wine } : {}),
+    ...(candles ? { candles } : {}),
     happiness: happinessSummary(state, day, diet.satiation, dietPoints, obstacles),
     sacred: sacredSummary(state, day, obstacles),
     crafts: craftsSummary(state, day, landscape),

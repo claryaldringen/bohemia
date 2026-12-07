@@ -9,7 +9,9 @@ import { waresDay } from '../wares';
 import { waresWorkDay } from '../wares-work';
 
 const at = (month: number, day: number): number => dayIndexOf({ year: 500, month, day });
-const village = (): VillageState => ({ dwellings: [] }) as unknown as VillageState;
+// lidé a stavby kvůli svíčkám na konci `waresDay` (`burnCandles` – ves bez dvorce nic nepálí)
+const village = (): VillageState =>
+  ({ dwellings: [], people: [], constructions: [] }) as unknown as VillageState;
 
 describe('brtě', () => {
   it('walks [300, 600]: 15. 6. přibyde 2 × roční ÷ 153', () => {

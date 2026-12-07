@@ -67,3 +67,19 @@ export const HIDES = {
   fromMonth: 11,
   toMonth: 3,
 } as const;
+
+/**
+ * hides-honey.md – Spotřeba vosku – svíčky (Martin 6. 12. 2026: „Vosk se bude používat na svíčky
+ * do kostela a pro nobilitu“, k návrhu „K tomu vosku ano - takhle to sedí“; čísla návrh Clauda):
+ * kostel s knězem pálí 2 kg vosku ročně (bazilika 4 kg) rovnoměrně po dnech roku, dvorec vojvody
+ * 1 kg – víc v zimě (dlouhé večery): den v měsících `winterFromMonth`–`winterToMonth` (říjen–březen,
+ * přes Nový rok) má váhu `winterWeight` proti dni dubna–září.
+ */
+export const CANDLES = {
+  churchKgPerYear: 2,
+  basilicaKgPerYear: 4,
+  manorKgPerYear: 1,
+  winterWeight: 2,
+  winterFromMonth: 10,
+  winterToMonth: 3,
+} as const;

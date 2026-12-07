@@ -13,6 +13,7 @@ import type {
   TradeGoods,
   VillageState,
 } from '../../types';
+import { waxYearNeedKg } from '../../wares/candles';
 import { yearlyNeed } from '../../wares/hides';
 import { TRADE_GOODS } from '../goods';
 import { joinMarket, marketDay, marketResultRef } from '../market';
@@ -68,7 +69,8 @@ function host(fields: HostFields = {}): VillageState {
   }
   s.wares = {
     honeyKg: honey + HONEY.kgPerPersonYear * s.people.length,
-    waxKg: wax,
+    // 7. 12. 2026 – vosk nad roční potřebu svíček (hides-honey.md – Spotřeba vosku)
+    waxKg: wax + waxYearNeedKg(s),
     sheepFurs: furs + yearlyNeed(s, DAY).furs,
     wildFurs: 0,
     hides: 0,

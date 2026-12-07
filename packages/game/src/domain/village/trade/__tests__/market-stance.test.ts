@@ -238,12 +238,14 @@ describe('med, vosk a kožešiny na trhu (marketStance – Rozhodnutí plánu 4,
     return s;
   }
 
-  it('med nad roční příděl, celý vosk a kožešiny nad potřebu – celé dolů', () => {
+  it('med nad roční příděl, vosk nad svíčky a kožešiny nad potřebu – celé dolů', () => {
     const s = withWares(30);
     expect(villageSpare(s, day).grainKg).toBeGreaterThan(0);
     const { offer, wants } = marketStance(s, day);
     expect(offer.honey).toBe(Math.floor(100 - HONEY.kgPerPersonYear * s.people.length));
-    expect(offer.wax).toBe(12);
+    // 7. 12. 2026 – vosk nad roční potřebu svíček: dvorec 1 kg (hides-honey.md – Spotřeba vosku);
+    // dřív celý vosk 12
+    expect(offer.wax).toBe(11);
     expect(offer.furs).toBe(30);
     expect(wants).not.toHaveProperty('honey');
     expect(wants).not.toHaveProperty('wax');
@@ -268,7 +270,8 @@ describe('med, vosk a kožešiny na trhu (marketStance – Rozhodnutí plánu 4,
     expect(villageSpare(s, day).grainKg).toBe(0);
     const { offer } = marketStance(s, day);
     expect(offer).not.toHaveProperty('honey');
-    expect(offer.wax).toBe(12);
+    // vosk nad svíčky dvorce (1 kg – hides-honey.md, Spotřeba vosku); dřív 12
+    expect(offer.wax).toBe(11);
     expect(offer.furs).toBe(30);
   });
 

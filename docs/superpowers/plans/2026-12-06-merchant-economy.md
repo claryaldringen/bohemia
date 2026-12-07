@@ -663,7 +663,7 @@ it('otroci se nepředávají vsi k prodeji', ...);
   - `waxYearNeedKg(state: VillageState): number`; `candlesTodayKg(state: VillageState, day: number): { churchKg: number; manorKg: number }`; `burnCandles(state: VillageState, day: number): CandleBurn` (`{ churchKg; manorKg; missing: boolean }`, mutuje `wares.waxKg`).
   - `VillageSummary.candles?: { stockKg: number; churchKgPerYear: number; manorKgPerYear: number; missing: boolean }` – ves bez potřeby klíč nemá.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 it('kostel s knězem 2 kg, bazilika 4 kg, dvorec 1 kg ročně', () => {
@@ -681,11 +681,31 @@ it('trh nabízí vosk nad roční potřebu svíček', () => {
 });
 ```
 
-- [ ] **Step 2: Run** – `npm run test -w @bohemia/game -- src/domain/village/wares/__tests__/candles.test.ts` → FAIL.
-- [ ] **Step 3: Implement** podle Interfaces; denní díl kostela = roční ÷ dny roku, dvorce = roční × váha dne ÷ Σ vah dnů roku (říjen–březen `winterWeight`, jinak 1).
-- [ ] **Step 4: Run** – `npm run test -w @bohemia/game`; zlatá ves (`village-golden`) a v `npm run test:slow -w @bohemia/game` `village-golden-long` a další otisky se `wares` změní – nové otisky zapsat s komentářem „14. … 6. 12. 2026 – svíčky: dvorec pálí 1 kg vosku ročně (hides-honey.md – Spotřeba vosku)“.
-- [ ] **Step 5: Docs** – village-livestock.md, village-trade.md.
-- [ ] **Step 6: Commit** – `feat(game): svíčky v kostele a ve dvorci spotřebují vosk`
+- [x] **Step 2: Run** – `npm run test -w @bohemia/game -- src/domain/village/wares/__tests__/candles.test.ts` → FAIL.
+- [x] **Step 3: Implement** podle Interfaces; denní díl kostela = roční ÷ dny roku, dvorce = roční × váha dne ÷ Σ vah dnů roku (říjen–březen `winterWeight`, jinak 1).
+- [x] **Step 4: Run** – `npm run test -w @bohemia/game`; zlatá ves (`village-golden`) a v `npm run test:slow -w @bohemia/game` `village-golden-long` a další otisky se `wares` změní – nové otisky zapsat s komentářem „14. … 6. 12. 2026 – svíčky: dvorec pálí 1 kg vosku ročně (hides-honey.md – Spotřeba vosku)“.
+- [x] **Step 5: Docs** – village-livestock.md, village-trade.md.
+- [x] **Step 6: Commit** – `feat(game): svíčky v kostele a ve dvorci spotřebují vosk`
+
+**Hotovo** (7. 12. 2026): `wares/candles.ts` – `waxNeedKg` / `waxYearNeedKg`, `candlesTodayKg`,
+`burnCandles` (konec `waresDay`) a `candlesSummary` → `VillageSummary.candles?` (typ
+`CandlesSummary`). Odchylky a návrhy Clauda: `CANDLES` má navíc `winterFromMonth: 10`
+a `winterToMonth: 3` (čísla jen v rules); dny roku jsou skutečná délka roku (365 nebo 366) – rok
+spálí přesně roční potřebu i v přestupném roce; dvorec pálí, jen když v něm někdo žije (prázdný
+dvorec ani vymřelá ves ne); `missing` se neukládá do stavu – souhrn ho počítá jako víno na přijímání
+(vosk nestačí na příští den); ves bez `wares` nic nespálí a zboží nezaloží; vosk ves dál nikdy
+neshání. Vlastní potřeba vosku jde do ceny dne sama přes `hostPriceTotals` (D = zásoba − nabídka)
+– `price-stance.ts` beze změny, ověřuje `candles.test.ts`. hides-honey.md – Zboží a Obchod: vosk na
+svíčky, nabídka nad roční potřebu svíček. Otisky: zlatá ves rok 1 `e24c83c3a060f4bb` (dřív
+`b23e0928213b305c`), roky 2 a 3 `db6f6fe302ccd149` a `f199bbf47dc29f09` (dřív `ebb0f0970708c252`
+a `e76c9304459e203c`) – vcelku = po kouscích = po dnech s JSON; stav bez `wares.waxKg` je shodný
+s HEAD (zlatá ves kostel nemá, vosk po 20 letech 0,58 kg místo 14,9 kg). Testy se zbožím na trhu:
+fixtury dávají vosk nad roční potřebu (`+ waxYearNeedKg`) – `market-stance` (nabídka 12 → 11 kg),
+`market-merchants`, `market-merchants-purse`, `market-caravans`, `steward-market` (výprava po
+kouscích 16 → 15 kg – dvorec od 5. 11. spálí ≈ 0,04 kg); `bee-trees` – fixtura s lidmi a stavbami.
+Ostatní otisky v `test:slow` (`market-*-years`, `caravans-years`) beze změny. S nulovou potřebou
+svíček dá zlatá ves bit po bitu otisky HEAD. `typecheck`, `lint`, `test`, `test:slow`,
+`format:check`, `check:docs` prošly.
 
 ### Task 5b: Svíčky v rozhraní
 

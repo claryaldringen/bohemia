@@ -20,6 +20,7 @@ import { ARMS_GOODS, TRADE_GOODS } from '../goods';
 import { joinMarket, marketDay, marketResultRef } from '../market';
 import { totalGoods } from '../market-clearing';
 import { coinPriceOf, initialPrice } from '../market-prices';
+import { waxYearNeedKg } from '../../wares/candles';
 import { yearlyNeed } from '../../wares/hides';
 import { marketStance } from '../market-stance';
 import { merchantVisits, nextMerchantVisit } from '../merchant-plan';
@@ -517,7 +518,8 @@ describe('tržní den s kupci (marketDay)', () => {
     const need = yearlyNeed(s, DAY).furs;
     s.wares = {
       honeyKg: 20 + HONEY.kgPerPersonYear * people,
-      waxKg: 2.5,
+      // 7. 12. 2026 – vosk nad roční potřebu svíček (hides-honey.md – Spotřeba vosku)
+      waxKg: 2.5 + waxYearNeedKg(s),
       sheepFurs: need + 20,
       wildFurs: 0,
       hides: 0,
@@ -539,7 +541,7 @@ describe('tržní den s kupci (marketDay)', () => {
     // kupec odjel bez mincí – ve světě jsou jen 4 mince hostitele
     expect(allCoins(s)).toBe(4);
     expect(s.wares!.honeyKg).toBeCloseTo(HONEY.kgPerPersonYear * people, 9);
-    expect(s.wares!.waxKg).toBeCloseTo(0.5, 9);
+    expect(s.wares!.waxKg).toBeCloseTo(0.5 + waxYearNeedKg(s), 9);
     expect(s.wares!.sheepFurs + s.wares!.wildFurs).toBeCloseTo(need, 9);
   });
 

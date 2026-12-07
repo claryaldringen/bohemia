@@ -3,7 +3,8 @@
 // `vassalage/spare.ts`) existuje pro makrokomodity – obilí, dobytek, koně, klády a kámen – a pro
 // výrobky dílen jejich potřeba a zásoba řemeslníků (nástroje, keramika, dřevěné nářadí, hřivny,
 // vozy – Rozhodnutí plánu 3, bod 5) a pro lidi výhled přebytku lidí a jeho obrácení (bod 10);
-// med, vosk a kožešiny nad potřebu domácností jdou i kupcům (Rozhodnutí plánu 4, bod 6), seno nad
+// med a kožešiny nad potřebu domácností a vosk nad potřebu svíček jdou i kupcům (Rozhodnutí
+// plánu 4, bod 6; hides-honey.md – Spotřeba vosku), seno nad
 // zimní potřebu stád kupcům karavan i výpravám (Rozhodnutí plánu mostů, bod 6), ostatní
 // zboží (jídlo, kůže…) se vyměňuje jen mezi výpravami; s dobytčím morem nablízku skot ne. Čisté
 // funkce, stav nemění.
@@ -26,6 +27,7 @@ import { breedingCows, oxenCalvesWanted } from '../livestock/husbandry';
 import { oxenComing, villageOxen } from '../livestock/oxen';
 import { stewardOutlook } from '../steward/steward-outlook';
 import { HONEY } from '../rules';
+import { waxYearNeedKg } from '../wares/candles';
 import { yearlyNeed } from '../wares/hides';
 import type { HorseGood, MarketStance, TradeGood, TradeGoods, VillageState } from '../types';
 import { CART_GOODS, HORSE_GOODS, PEOPLE_GOODS, cartGoodKind } from './goods';
@@ -122,11 +124,12 @@ export function marketStance(
   // wants (markets.md – Rozhodnutí plánu mostů, bod 6, Seno je zboží trhu – Martin 5. 12. 2026)
   give('hay', haySpareKg(state, day, coverage));
 
-  // vosk celý, kožešiny nad roční potřebu domácností a med nad roční příděl – ten jen s obilím nad
-  // pojistkou (jinak je celá zásoba jídlo); nic z toho ve wants (Rozhodnutí plánu 4, bod 6)
+  // vosk nad roční potřebu svíček kostelů a dvorce (hides-honey.md – Spotřeba vosku), kožešiny nad
+  // roční potřebu domácností a med nad roční příděl – ten jen s obilím nad pojistkou (jinak je celá
+  // zásoba jídlo); nic z toho ve wants (Rozhodnutí plánu 4, bod 6)
   const wares = state.wares;
   if (wares) {
-    give('wax', Math.floor(wares.waxKg + EPSILON));
+    give('wax', Math.floor(wares.waxKg - waxYearNeedKg(state) + EPSILON));
     give(
       'furs',
       Math.floor(wares.sheepFurs + wares.wildFurs - yearlyNeed(state, day).furs + EPSILON),

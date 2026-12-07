@@ -197,7 +197,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
     nabídky po 120 průjezdech ≈ 5 × výchozí místo 32,9 × (`market-merchants.test.ts`). Co ves prodá
     a koupí, se nemění –
     zápočty, mincovní fáze, `othersWant` a `sellable` v `priceTotals` dál berou nabídku a seznam
-    `marketStance`. Testy `price-stance.test.ts`.
+    `marketStance`. Testy `price-stance.test.ts`. Vosk (hides-honey.md – Spotřeba vosku): nabídka je
+    zásoba nad roční potřebou svíček, do D tak jde potřeba svíček kostelů a dvorce (`waxYearNeedKg`)
+    – ves, které vosk na svíčky chybí, ho zdraží, ves bez kostela hýbe cenou jen dvorcem
+    (`candles.test.ts`).
   - **Cena v mincích a hladina** (Rozhodnutí plánu 4, bod 3): za mince se platí `coinPriceOf` =
     `priceOf` × hladina trhu `VillageMarket.level` (kolik mincí proti zboží na trhu je; chybí = 1,
     nikdy pod 1). Po mincovní fázi ji posune `nextLevel(level, C, W)` = level ×
@@ -257,7 +260,9 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   (`idleCartsOf`) nad vozy, které ves chce (`cartsWanted` = `cartTargets[druh]`, `draft.ts`), bez
   vlastního pracujícího tesaře shání jeden vůz druhu `missingCart`. Nabídku výrobků dílen a vozů
   počítá `craftOffer(state, day)` – bez výhledu správce, levně; volá ji i `fillOrders`. Med, vosk a kožešiny (plán 4, Rozhodnutí 6 –
-  jen `state.wares`, nikdy ve wants, vždy celé dolů): vosk celá zásoba `waxKg`, kožešiny
+  jen `state.wares`, nikdy ve wants, vždy celé dolů): vosk zásoba `waxKg` nad roční potřebu svíček
+  `waxYearNeedKg` (`wares/candles.ts` – village-livestock.md, Svíčky; hides-honey.md – Spotřeba
+  vosku), kožešiny
   `sheepFurs + wildFurs − yearlyNeed(…).furs` (`wares/hides.ts`), med `honeyKg − HONEY.kgPerPersonYear ×
 lidé` a jen s obilím nad pojistkou (`grainSpareKg > 0`; výhled `outlook` už ve `marketStance` je).
   Seno (Seno na trhu níž): nabídka `haySpareKg` (`vassalage/spare.ts` – zásoba nad zimní potřebu

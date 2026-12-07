@@ -152,8 +152,10 @@ import { goldenWorld, stateFingerprint, YEAR } from './village-golden-fixture';
 // 7. 12. 2026 – objížďka stavby přes cestu – kus pod plochou stavby se opustí prvním dnem práce
 // a mezi konci přerušení se vyšlape objížďka (jako rok 1 v village-golden.test.ts); dřív
 // e53d36952a91e2f0 a 17876763bd6123ea
-const EXPECTED_YEAR_2 = 'ebb0f0970708c252';
-const EXPECTED_YEAR_3 = 'e76c9304459e203c';
+// 7. 12. 2026 – svíčky: dvorec pálí 1 kg vosku ročně (jako rok 1 v village-golden.test.ts – jen
+// jiná zásoba vosku); dřív ebb0f0970708c252 a e76c9304459e203c
+const EXPECTED_YEAR_2 = 'db6f6fe302ccd149';
+const EXPECTED_YEAR_3 = 'f199bbf47dc29f09';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 168010dd35f7c1c7 a a499594da5514b49 (viz
 // village-golden.test.ts)
 // 18. 11. 2026 – D95 výmlat (výmlat podle kg snopů, rod v zimě dorovná tempo okna – viz

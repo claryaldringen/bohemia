@@ -4,6 +4,7 @@ import { HIVES } from '../rules/rules-wares';
 import type { HerdSpecies, VillageState, WaresState } from '../types';
 import { finishCuring, setWaresNeed } from './hides';
 import { beeTreesDay, beeTreeWalksM } from './bee-trees';
+import { burnCandles } from './candles';
 import { hivesDay } from './hives';
 
 const EPSILON = 1e-9;
@@ -48,11 +49,13 @@ export function beesFlying(day: number): boolean {
 
 /**
  * Zboží vsi ráno (volá `storesAndHerdsDay` po porážce): hotové várky kůží a kožešin, med a vosk
- * z klátů a 1. 11. roční potřeba domácností (hides-honey.md). Práce je až ve `waresWorkDay`.
+ * z klátů, 1. 11. roční potřeba domácností a nakonec svíčky kostela a dvorce z vosku
+ * (hides-honey.md – Spotřeba vosku). Práce je až ve `waresWorkDay`.
  */
 export function waresDay(state: VillageState, day: number, landscape: Landscape | null): void {
   finishCuring(state, day);
   hivesDay(state, day);
   if (landscape) beeTreesDay(state, day, beeTreeWalksM(landscape));
   setWaresNeed(state, day);
+  burnCandles(state, day);
 }

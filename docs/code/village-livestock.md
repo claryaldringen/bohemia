@@ -656,11 +656,35 @@ chybějící hodnota je 0, převod není potřeba. Jmenuje se `wares`, ne `goods
   do `honeyKg`/`waxKg`, když zbytek práce stačí na obchůzku všech brtí
   (`Σ 2 × walk ÷ WATER_FETCHING.speedMps ÷ 3600 ÷ dayHours`) a vrátí ji; jinak 0 a med čeká dál.
 - Pořadí dne: `storesAndHerdsDay` (`core/simulate.ts`) volá `waresDay(state, day, landscape)` hned za
-  `husbandryDay` (porážka 1. 11. i zimní už proběhla): `finishCuring`, `hivesDay` a `setWaresNeed`.
+  `husbandryDay` (porážka 1. 11. i zimní už proběhla): `finishCuring`, `hivesDay`, `setWaresNeed`
+  a nakonec `burnCandles` (Svíčky níž).
   Práce je až ve `freeLaborDay` (`core/simulate-work-apply.ts`) – `waresWorkDay`
   (`wares/wares-work.ts`) ze zbytku `freeLabor − weedMen − extraMow`, i v hladu: brtě z celého
   zbytku, zpracování kůží jen z volné práce žen (`women`, níž – Zpracování v domácnosti); ryby
   a oka (`smallGameDay`) jen z toho, co po ní zbude.
+
+### Svíčky – spotřeba vosku (`wares/candles.ts`)
+
+Návrh: hides-honey.md – Spotřeba vosku – svíčky (Martin 6. 12. 2026: „Vosk se bude používat na
+svíčky do kostela a pro nobilitu“, „K tomu vosku ano - takhle to sedí“; čísla návrh Clauda). Čísla
+`CANDLES` (`rules/rules-wares.ts`): kostel 2 kg, bazilika 4 kg, dvorec 1 kg vosku ročně, zimní
+váha dvorce 2 (říjen–březen). Nová část stavu není – ubývá jen `wares.waxKg`.
+
+- `waxNeedKg(state)` / `waxYearNeedKg(state)` – roční potřeba: kostely s živým knězem (jako
+  přijímání – `wine-need.ts`), bazilika (`ChurchType` `basilica`) víc; dvorec (`villageManorId`),
+  jen když v něm někdo žije (návrh Clauda – prázdný dvorec ani vymřelá ves nepálí).
+- `candlesTodayKg(state, day)` – dnešní díl: kostely roční ÷ dny roku (365 nebo 366), dvorec
+  roční × váha dne ÷ součet vah dnů roku – rok spálí přesně roční potřebu, zimní den dvojnásob
+  letního.
+- `burnCandles(state, day)` (konec `waresDay`) spálí díl ze zásoby, napřed kostel, pak dvorec;
+  vrátí `CandleBurn` (`churchKg`, `manorKg`, `missing` – vosk nestačil). Ves bez `wares` nic
+  nespálí a zboží nezaloží. Jiný trest za chybějící vosk není (návrh Clauda).
+- Souhrn: `VillageSummary.candles?` (`candlesSummary`) – zásoba, roční potřeba kostelů a dvorce
+  a `missing` = vosk nestačí na příští den (jako víno na přijímání – `wineSummary`); ves bez potřeby
+  klíč nemá. Rozhraní (červený vosk v panelu zboží) je Úloha 5b plánu kupecké ekonomiky.
+- Trh: postoj trhu nabízí vosk nad `waxYearNeedKg` (village-trade.md – Trh – co ves nabízí
+  a shání) – vlastní potřeba svíček tak jde i do poptávky ceny dne (`hostPriceTotals`). Testy
+  `wares/__tests__/candles.test.ts`.
 
 ### Med ve stravě (`core/diet.ts`)
 

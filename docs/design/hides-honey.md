@@ -19,7 +19,7 @@ Nové zboží vsi. Martin 14. 11. 2026:
 | kůže     | porážka skotu, koz a prasat (kůže z kusu); úlovky rodu vojvody (jelen, divoké prase)                                       | ves část zpracuje (obuv, řemení, postroje), přebytek prodá |
 | kožešiny | ovčí z porážky ovcí; z lovu drobné zvěře – zajíc a liška do ok; kuna a bobr jen v prémiové krajině „Hojná zvěř a kožešiny“ | ves zpracuje hlavně ovčí, kožešiny z lovu spíš prodá       |
 | med      | klát u každého obydlí; v prémiové krajině „Brtě a lesní včely“ i brtě v lese                                               | ves ho jí ([strava](diet.md)) a přebytek prodá             |
-| vosk     | klát a brtě                                                                                                                | obchod                                                     |
+| vosk     | klát a brtě                                                                                                                | svíčky v kostele a dvorci (níž), přebytek prodá            |
 
 ## Klát u obydlí
 
@@ -112,7 +112,7 @@ jsou to kalorie jako každé jiné.“
 
 - Nové zboží ves má, proto ho smí měnit na trhu (markets.md; smyšlení sousedé zanikli 23. 11. 2026).
   Ceny v obchodní stupnici – určí implementace podle dnešních cen surovin.
-- **Kupci na stezkách** (plán 4 obchodu, 26. 11. 2026 – markets.md, Rozhodnutí plánu 4, body 5 a 6) kupují med, vosk a kožešiny nad vlastní potřebu vsi za mince: ves nabízí celý vosk, kožešiny nad roční potřebu domácností a med nad roční příděl, a to jen s obilím nad dva roky zásob (jinak je med jídlo). Tím je nabízí i v zápočtu ostatním vsím.
+- **Kupci na stezkách** (plán 4 obchodu, 26. 11. 2026 – markets.md, Rozhodnutí plánu 4, body 5 a 6) kupují med, vosk a kožešiny nad vlastní potřebu vsi za mince: ves nabízí vosk nad roční potřebu svíček (Spotřeba vosku – svíčky níž), kožešiny nad roční potřebu domácností a med nad roční příděl, a to jen s obilím nad dva roky zásob (jinak je med jídlo). Tím je nabízí i v zápočtu ostatním vsím.
 - Dávky vazalů v novém zboží později.
 
 ## Ve scéně

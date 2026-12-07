@@ -194,7 +194,10 @@ import { advanceChunked, goldenWorld, stateFingerprint, YEAR } from './village-g
 // cesta za svatyní končila, objížďka žádná) a mezi konci přerušení se vyšlape objížďka (přestavba
 // 1209 na nový pozemek přes rozcestí 17. 11. 521 – dvě objížďky 30 a 22,5 m místo opuštěných 26
 // a 20 m) – jiné cesty a tím chůze a práce; dřív 49caeedd9830acc8
-const EXPECTED_YEAR_1 = 'b23e0928213b305c';
+// 7. 12. 2026 – svíčky: dvorec pálí 1 kg vosku ročně (hides-honey.md – Spotřeba vosku, plán kupecké
+// ekonomiky, Úloha 5a): zlatá ves kostel nemá, dvorec obydlený – jiná zásoba vosku (po 20 letech
+// 0,58 kg, po roce otisku 0,78 kg); bez `wares.waxKg` týž stav jako dřív; dřív b23e0928213b305c
+const EXPECTED_YEAR_1 = 'e24c83c3a060f4bb';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 82b12dd84c08dd63 (vyšlapaná cesta přes plochu
 // staveb nevznikne a napojení ji obejde – jiné cesty a id; roky chůze nejvýš doba vyšlapání)
 // 18. 11. 2026 – D95 výmlat (Martin: „A, C, E“ – výmlat podle kg snopů, rod v zimě dorovná tempo

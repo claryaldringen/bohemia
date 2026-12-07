@@ -14,6 +14,7 @@ import type {
   TradeGoods,
   VillageState,
 } from '../../types';
+import { waxYearNeedKg } from '../../wares/candles';
 import { newMarket } from '../coin-rate';
 import { joinMarket, marketDay } from '../market';
 import { initialPrice } from '../market-prices';
@@ -343,7 +344,8 @@ describe('kupec karavany s dílem měšce (caravanCoins, caravanLedger)', () => 
     const s = host(1_000, DAY);
     s.wares = {
       honeyKg: 50 + HONEY.kgPerPersonYear * s.people.length,
-      waxKg: 5,
+      // 7. 12. 2026 – 5 kg vosku nad roční potřebu svíček (hides-honey.md – Spotřeba vosku)
+      waxKg: 5 + waxYearNeedKg(s),
       sheepFurs: 0,
       wildFurs: 0,
       hides: 0,
@@ -518,7 +520,8 @@ describe('náklad a nosnost kupce karavany (cargo, capacityKg)', () => {
     const s = host(1_000, DAY);
     s.wares = {
       honeyKg: 50 + HONEY.kgPerPersonYear * s.people.length,
-      waxKg: 5,
+      // 7. 12. 2026 – 5 kg vosku nad roční potřebu svíček (hides-honey.md – Spotřeba vosku)
+      waxKg: 5 + waxYearNeedKg(s),
       sheepFurs: 0,
       wildFurs: 0,
       hides: 0,
