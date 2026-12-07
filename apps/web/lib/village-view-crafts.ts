@@ -627,6 +627,7 @@ export function sceneBoats(
   if (boats.length === 0 || piers.length === 0) return [];
   const net = riverNetwork(landscape);
   const away = boatsAway(state);
+  const homeward = homewardBoats(state, day);
   const sorted = [...boats].sort((a, b) => a.id - b.id);
   const moors = new Map(
     sorted.map((b, i) => [
@@ -656,14 +657,18 @@ export function sceneBoats(
     if (!net) return { ...base, job: null };
     if (away.has(b.id)) {
       // výprava: po proudu od kotviště k okraji osy řeky
+      // otočená výprava (tou trasou zpět proti proudu) – boat-layout.ts, `boatAt`
+      const job: SceneBoat['job'] = homeward.has(b.id)
+        ? { activity: 'trade', home: true }
+        : { activity: 'trade' };
       const from = riverSpotNear(net, moor.x, moor.z, 40);
       const axis = from ? net.axes[from.river] : undefined;
-      if (!from || !axis) return { ...base, job: { activity: 'trade' } };
+      if (!from || !axis) return { ...base, job };
       const tail = axis.slice(from.segment + 1).map((v) => ({ x: v.x, z: v.z }));
       const route = [{ x: moor.x, z: moor.z }, { x: from.x, z: from.z }, ...tail];
       return {
         ...base,
-        job: { activity: 'trade' },
+        job,
         ...(route.length >= 2 ? { route, down: route.slice(1).map(() => true) } : {}),
       };
     }
@@ -678,6 +683,19 @@ export function sceneBoats(
       ...(track ?? {}),
     };
   });
+}
+
+/**
+ * Čluny výprav na trh otočených domů (tlačítko Domů – trade.md, Návrat výpravy): od rána dne
+ * otočení (`MarketTrip.turnedDay`) plují ve scéně zpět k molu, do té doby ještě ven.
+ */
+function homewardBoats(state: VillageState, day: number): Set<number> {
+  const ids = new Set<number>();
+  for (const e of state.trade?.expeditions ?? []) {
+    const turned = e.market?.turnedDay;
+    if (turned !== undefined && turned <= day) for (const id of e.boats ?? []) ids.add(id);
+  }
+  return ids;
 }
 
 /**

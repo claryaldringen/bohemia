@@ -717,14 +717,15 @@ export interface SceneOrePit {
  * střed člunu a natočení podél mola) a dnešní jízda. Bez `route` stojí u mola. Trasu spočítal
  * server z uložené sítě řek (`boatRoute`): body od mola k místu přistání, `down[i]` = úsek
  * `i` → `i + 1` jede po proudu (rychleji). Člun na výpravě (`trade`) pluje jen ven po proudu
- * k okraji mapy a zmizí.
+ * k okraji mapy a zmizí; otočený domů (`home` – tlačítko Domů, trade.md – Návrat výpravy) připluje
+ * od okraje mapy proti proudu k molu.
  */
 export interface SceneBoat {
   id: number;
   /** Stav člunu 0–1 po desetinách (opotřebení – po BOATS.lifespanYears doslouží). */
   condition: number;
   moor: { x: number; z: number; rotation: number };
-  job: { activity: 'haul' | 'trade'; load?: CartLoad } | null;
+  job: { activity: 'haul' | 'trade'; load?: CartLoad; home?: true } | null;
   route?: { x: number; z: number }[];
   down?: boolean[];
 }

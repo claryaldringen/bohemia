@@ -587,7 +587,9 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
     nepoužitý příjezd, kronika `market-returned.turned` („Výprava na cestě do vsi … se na rozkaz
     vrátila se vším, co nesla.“), zakázky (`rememberOrders`) ani rotace cílů správce beze změny.
     Mýto zaplacené při odjezdu zůstane zaplacené. Scéna: `SceneExpedition.home` (`ready` / `turned`),
-    otočená nese zpátky `give`, okna `homeWindows` do nového `returnDay` jsou zrcadlem cesty ven.
+    otočená nese zpátky `give`, okna `homeWindows` do nového `returnDay` jsou zrcadlem cesty ven;
+    člun otočené výpravy od rána dne otočení pluje proti proudu k molu (`SceneBoat.job.home` –
+    scene-village.md, Molo a čluny).
     Testy `trade/__tests__/market-turn.test.ts`, `application/__tests__/turn-trip-home.test.ts`.
   - **Mor** (plán nákaz 2026-12-04 – Úloha 9; village-contagion.md – Nositelé moru): výprava z vsi
     s morem, která dojde do `PLAGUE.carryDays` od odchodu, má příjezd s `plague` a nakazí hostitele

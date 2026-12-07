@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARAVANS, type TravellerOnCell } from '@bohemia/game';
-import { caravanPanel, ownCaravanKey } from '../caravan-panel';
+import { caravanPanel, ownCaravanFigures, ownCaravanKey } from '../caravan-panel';
 import { MERCHANT_CARTS } from '../scene/travellers';
 import type { SceneExpedition } from '../village-view';
 
@@ -166,5 +166,19 @@ describe('caravanPanel – tlačítko Domů (trade.md – Návrat výpravy)', ()
     expect(caravanPanel(there.key, [there], 'v1', [expedition])?.turnable).toBeUndefined();
     const turned: SceneExpedition = { ...expedition, home: 'turned' };
     expect(caravanPanel(there.key, [there], 'v1', [turned])?.to).toEqual({ kind: 'home' });
+  });
+});
+
+describe('ownCaravanFigures – kroužky pod lidmi výpravy vsi (markets.md – Panel karavany)', () => {
+  it('výběr výpravy vsi – předpona klíčů postav její karavany (každá jízda)', () => {
+    expect(ownCaravanFigures(ownCaravanKey(9))).toBe('caravan:9:');
+    expect(ownCaravanFigures(ownCaravanKey('purchase:N:5'))).toBe('caravan:purchase:N:5:');
+    // předpona s dvojtečkou – výprava 1 nevybere postavy výpravy 12
+    expect('caravan:12:5000:porter:0'.startsWith(ownCaravanFigures(ownCaravanKey(1))!)).toBe(false);
+  });
+
+  it('karavana kupců, cesta jiné vsi a žádný výběr – nic (kroužky kreslí vojsko)', () => {
+    expect(ownCaravanFigures('caravan:600:0')).toBeNull();
+    expect(ownCaravanFigures(null)).toBeNull();
   });
 });

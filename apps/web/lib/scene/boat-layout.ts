@@ -85,10 +85,16 @@ function along(list: readonly Leg[], t: number): BoatPose {
   return { x: 0, z: 0, rotation: 0, moving: false };
 }
 
-/** Doba celého oběhu člunu (s): tam, stání, zpět, stání; člun výpravy tam a pryč z mapy. */
+/**
+ * Doba celého oběhu člunu (s): tam, stání, zpět, stání; člun výpravy tam a pryč z mapy, otočený
+ * domů (`home`) pryč z mapy a zpět k molu.
+ */
 export function boatCycleS(boat: SceneBoat): number {
   const out = legs(boat, false).reduce((sum, l) => sum + l.s, 0);
   if (!boat.job || out <= 0) return 0;
+  if (boat.job.activity === 'trade' && boat.job.home) {
+    return BOAT_AWAY_S + legs(boat, true).reduce((sum, l) => sum + l.s, 0);
+  }
   if (boat.job.activity === 'trade') return out + BOAT_AWAY_S;
   const back = legs(boat, true).reduce((sum, l) => sum + l.s, 0);
   return out + back + 2 * BOAT_DWELL_S;
@@ -96,7 +102,7 @@ export function boatCycleS(boat: SceneBoat): number {
 
 /**
  * Kde člun je v čase `nowS` (s). Bez trasy, nebo bez dnešní jízdy stojí u mola; člun výpravy je
- * po doplutí za okrajem mapy (null – nekreslí se). Člun má vlastní posun oběhu podle `id`, ať
+ * po doplutí za okrajem mapy (null – nekreslí se), otočený domů za okrajem, než připluje. Člun má vlastní posun oběhu podle `id`, ať
  * nejedou všechny najednou.
  */
 export function boatAt(boat: SceneBoat, nowS: number): BoatPose | null {
@@ -106,6 +112,11 @@ export function boatAt(boat: SceneBoat, nowS: number): BoatPose | null {
   const out = legs(boat, false);
   const outS = out.reduce((sum, l) => sum + l.s, 0);
   const t = (((nowS + boat.id * 7.3) % cycle) + cycle) % cycle;
+  // otočený domů (tlačítko Domů – trade.md, Návrat výpravy): za okrajem mapy, pak proti proudu
+  // od konce trasy k molu – zrcadlo cesty ven
+  if (boat.job.activity === 'trade' && boat.job.home) {
+    return t < BOAT_AWAY_S ? null : along(legs(boat, true), t - BOAT_AWAY_S);
+  }
   if (t < outS) return along(out, t);
   if (boat.job.activity === 'trade') return null;
   const end = boat.route![boat.route!.length - 1]!;

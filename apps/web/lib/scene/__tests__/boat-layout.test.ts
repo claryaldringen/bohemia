@@ -103,6 +103,24 @@ describe('poloha člunu v čase', () => {
     expect(boatCycleS(away)).toBeCloseTo(DOWN_S + BOAT_AWAY_S, 6);
   });
 
+  it('člun otočené výpravy (Domů) připluje od okraje mapy proti proudu k molu', () => {
+    const home = boat({
+      job: { activity: 'trade', home: true },
+      route: route.slice(0, 2),
+      down: [true, true],
+    });
+    // za okrajem mapy, pak se objeví na konci trasy a pluje k molu rychlostí proti proudu
+    expect(boatAt(home, 1)).toBeNull();
+    const back = boatAt(home, BOAT_AWAY_S + 1)!;
+    expect(back.moving).toBe(true);
+    expect(back.z).toBeCloseTo(100 - BOATS.upMps, 3);
+    // příď k molu (proti směru cesty ven – po −z)
+    expect(Math.cos(back.rotation)).toBeCloseTo(-1, 6);
+    expect(boatAt(home, BOAT_AWAY_S + UP_S - 1)!.z).toBeCloseTo(BOATS.upMps, 3);
+    expect(boatCycleS(home)).toBeCloseTo(BOAT_AWAY_S + UP_S, 6);
+    expect(boatsKey([home])).not.toBe(boatsKey([boat({ ...home, job: { activity: 'trade' } })]));
+  });
+
   it('klíč nezávisí na stavu člunu, jen na tom, co je vidět', () => {
     expect(boatsKey([boat({ condition: 0.2 })])).toBe(boatsKey([boat({ condition: 0.9 })]));
     expect(boatsKey([boat()])).not.toBe(boatsKey([boat({ job: null })]));

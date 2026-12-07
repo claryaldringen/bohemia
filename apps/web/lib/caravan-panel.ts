@@ -12,6 +12,16 @@ export function ownCaravanKey(expeditionId: number | string): string {
   return `own:${expeditionId}`;
 }
 
+/**
+ * Předpona klíčů postav karavany výpravy vsi vybrané klíčem `key` (`ownCaravanKey` – postavy
+ * `caravan:<id>:<začátek jízdy>:…`, scene/caravan.ts – `caravanKey`): kroužky pod jejími lidmi
+ * kreslí ves (villagers.ts). Karavana kupců, cesta jiné vsi a žádný výběr – null.
+ */
+export function ownCaravanFigures(key: string | null): string | null {
+  const prefix = ownCaravanKey('');
+  return key?.startsWith(prefix) ? `caravan:${key.slice(prefix.length)}:` : null;
+}
+
 /** Kam karavana jde: do vsi (jméno), domů, ven ze světa. */
 export type CaravanDestination =
   { kind: 'village'; name: string } | { kind: 'home' } | { kind: 'out' };

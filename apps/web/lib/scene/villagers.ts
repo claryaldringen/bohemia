@@ -229,6 +229,12 @@ export class VillageVillagers {
   /** Další vybraní lidé (víc lidí – expeditions.md, Výběr): jen kroužky pod postavami. */
   private more: readonly number[] = [];
   private moreRings: SelectionRing[] = [];
+  /**
+   * Vybraná karavana výpravy vsi – předpona klíčů jejích postav (`ownCaravanFigures`); kroužky pod
+   * jejími lidmi jedou s nimi (markets.md – Dálkové karavany, Panel karavany). Žádná – null.
+   */
+  private caravan: string | null = null;
+  private caravanRings: SelectionRing[] = [];
   private personState: PersonFigureState | null = null;
   /** Spřežení a vozy dne, které kreslí ves (village-renderer.ts – `draftCrews`). */
   private draft: DraftCrews = { teams: 0, carts: [] };
@@ -482,6 +488,41 @@ export class VillageVillagers {
     return true;
   }
 
+  /**
+   * Vybere karavanu výpravy vsi (předpona klíčů postav `caravan:<id>:` – `ownCaravanFigures`):
+   * žluté kroužky pod všemi jejími lidmi, které jsou vidět; null výběr zruší. True při změně.
+   */
+  selectCaravan(prefix: string | null): boolean {
+    if (prefix === this.caravan) return false;
+    this.caravan = prefix;
+    this.showCaravan();
+    return true;
+  }
+
+  /** Kroužky pod lidmi vybrané karavany podle posledních poloh postav. */
+  private showCaravan(): void {
+    const prefix = this.caravan;
+    let used = 0;
+    this.people.forEach((p, i) => {
+      const o = i * 3;
+      if (prefix === null || !p.key.startsWith(prefix) || o + 2 >= this.spots.length) return;
+      if (Number.isNaN(this.spots[o]!)) return;
+      const ring = (this.caravanRings[used] ??= new SelectionRing(
+        this.scene,
+        `villagers-caravan-ring-${used}`,
+      ));
+      ring.show(
+        this.env.groundHeight,
+        this.spots[o]!,
+        this.spots[o + 1]!,
+        this.spots[o + 2]!,
+        RING_SIZE_M * p.scale,
+      );
+      used++;
+    });
+    for (let k = used; k < this.caravanRings.length; k++) this.caravanRings[k]!.hide();
+  }
+
   /** Kroužky dalších vybraných podle posledních poloh postav. */
   private showMore(): void {
     let used = 0;
@@ -510,6 +551,8 @@ export class VillageVillagers {
     this.disposed = true;
     for (const ring of this.moreRings) ring.dispose();
     this.moreRings = [];
+    for (const ring of this.caravanRings) ring.dispose();
+    this.caravanRings = [];
     this.lines?.dispose();
     for (const kind of this.kinds.values()) {
       kind.mesh.material?.dispose();
@@ -610,6 +653,7 @@ export class VillageVillagers {
     if (fishing !== this.fishingKey) this.setFishingLines(t);
     if (selected !== null) this.showSelected(t, herds);
     if (this.more.length > 0 || this.moreRings.length > 0) this.showMore();
+    if (this.caravan !== null) this.showCaravan();
   }
 
   /** Kroužek a stav vybraného člověka podle posledních poloh postav (bez nového pohybu). */

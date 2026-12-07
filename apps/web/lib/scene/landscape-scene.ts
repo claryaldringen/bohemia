@@ -129,6 +129,7 @@ import type { SceneChurch } from '../church-view';
 import type { PlacementHandlers, PlacementMode } from './village-types';
 import { createWaterMesh, type WaterSurface } from './water';
 import { PremiumSites } from './premium-sites';
+import { ownCaravanFigures } from '../caravan-panel';
 
 type ViewListener = (view: ViewFootprint) => void;
 /** Vymýcený les vsi (null = žádný) – minimapa ho kreslí jako paseku. */
@@ -618,6 +619,8 @@ export class LandscapeScene {
       },
     });
     this.villagers.select(this.selection.personId);
+    const target = this.selection.target;
+    this.villagers.selectCaravan(ownCaravanFigures(target?.kind === 'caravan' ? target.key : null));
     this.selection.syncDraft();
     // Pevné cesty a stromy u nich z dat vsi (roads.md) – lidé chodí po trasách a cestách; pěšiny
     // dne nejsou (building-paths.md – Pravidlo 2).
@@ -1198,8 +1201,11 @@ export class LandscapeScene {
     this.villagers?.selectMore(home.slice(1));
     // lidé na výpravě – kroužek jede s jezdcem (journey.md – Výběr)
     this.war.selectJourneyMen(people, village);
-    // karavana – kroužky pod jejími lidmi (markets.md – Dálkové karavany, Panel karavany)
-    this.war.selectTraveller(target?.kind === 'caravan' ? target.key : null);
+    // karavana – kroužky pod jejími lidmi (markets.md – Dálkové karavany, Panel karavany): kupce
+    // a cesty kreslí vojsko, výpravu vsi scény ves
+    const caravan = target?.kind === 'caravan' ? target.key : null;
+    this.war.selectTraveller(caravan);
+    this.villagers?.selectCaravan(ownCaravanFigures(caravan));
     this.selection.syncDraft();
     this.loop.renderWhenReady();
   }

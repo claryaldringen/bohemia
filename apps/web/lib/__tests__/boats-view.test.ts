@@ -104,6 +104,28 @@ describe('čluny ve scéně', () => {
   });
 });
 
+describe('člun otočené výpravy (trade.md – Návrat výpravy, tlačítko Domů)', () => {
+  const turnedTrip = (turnedDay: number): VillageState['trade'] =>
+    ({
+      expeditions: [{ id: 9, kind: 'market', boats: [2], carts: [], market: { turnedDay } }],
+    }) as unknown as VillageState['trade'];
+
+  it('od rána dne otočení pluje člun domů – trasa jako cesta ven, job s home', () => {
+    const s = riverVillage(2);
+    s.trade = turnedTrip(DAY);
+    const away = sceneBoats(s, DAY, landscape, []).find((b) => b.id === 2)!;
+    expect(away.job).toEqual({ activity: 'trade', home: true });
+    expect(away.route!.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('před dnem otočení pluje dál ven', () => {
+    const s = riverVillage(2);
+    s.trade = turnedTrip(DAY + 1);
+    const away = sceneBoats(s, DAY, landscape, []).find((b) => b.id === 2)!;
+    expect(away.job).toEqual({ activity: 'trade' });
+  });
+});
+
 describe('výprava člunem v karavaně', () => {
   it('jede-li člunem, po stezce nejdou nosiči ani vozy', () => {
     const s = riverVillage(2);

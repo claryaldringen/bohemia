@@ -404,11 +404,15 @@ PIER.widthM` 0,45 m nad hladinou, kůly sahají pod hladinu, paluba začíná ta
   čluny): čluny doma v pořadí id střídavě u mol v provozu (`boatSlot`), podíl práce `haul` s `boat`
   vezme jeden volný člun, cíl jízdy dává `cartGoalToday` jako u vozu, trasa je `boatRoute` po síti
   řek (`riverNetwork`) od kotviště k okraji vody u cíle (`down[i]` = úsek `i → i + 1` jede po
-  proudu podle hladiny osy); člun na výpravě (`boatsAway`) pluje po proudu k okraji osy řeky.
+  proudu podle hladiny osy); člun na výpravě (`boatsAway`) pluje po proudu k okraji osy řeky,
+  člun výpravy na trh otočené tlačítkem Domů (trade.md – Návrat výpravy) od rána dne otočení
+  (`MarketTrip.turnedDay` ≤ den scény – `homewardBoats`) tutéž trasu zpět s `job.home`.
 - `scene/boat-layout.ts` – `boatSlot` (kotviště `k`-tého člunu u mola: bokem k palubě před špicí,
   strany střídavě, další vedle prvních), `boatAt(boat, nowS)` (čistá funkce času: po proudu
   `BOATS.downMps`, proti `BOATS.upMps` ve skutečném čase; na konci trasy stání `BOAT_DWELL_S`,
-  oběh tam–stání–zpět–stání s posunem podle `id`; člun výpravy po doplutí mimo mapu – null),
+  oběh tam–stání–zpět–stání s posunem podle `id`; člun výpravy po doplutí mimo mapu – null;
+  otočený domů – `job.home` – je `BOAT_AWAY_S` za okrajem a pak pluje proti proudu od konce trasy
+  k molu, oběh `BOAT_AWAY_S` + zpět),
   `boatsMove`, `boatsKey`. `scene/boat-renderer.ts` (`BoatRenderer`) – jedna šablona sítě z
   `addDugout` a kopie se sdílenou geometrií pro každý člun; `animate` (volá ho `animateOxen`) člun
   jen posune a natočí na hladinu (`riverWaterY`) a vrací true jen dokud se některý hýbe
@@ -1390,10 +1394,14 @@ x, y, project, groundHeight)` (travellers.ts) – pomocníci, lidé a dobytek z 
   (`VillageVillagers.pickCaravanFigure` – klíč `caravan:<caravanKey>:…`, i lidé, kteří se stěhují)
   a vůz výpravy (`SceneExpedition.carts`) → `expeditionOfFigure` (caravan.ts) →
   `ownCaravanKey(e.id)` (caravan-panel.ts). Kroužky pod lidmi a dobytkem vybrané karavany kupců
-  a cest jedou s nimi (`ArmyRenderer.selectTraveller` – figury `mc:<klíč>:…`); karavana výpravy vsi
-  kroužky zatím nemá. Kamera se za karavanou nedrží (výběr klikem ve scéně ji nedrží ani jinde).
-  E2E háček `travellerSpots` (lidé karavan a klíč). Test `scene/__tests__/travellers.test.ts`
-  (klik na karavanu).
+  a cest jedou s nimi (`ArmyRenderer.selectTraveller` – figury `mc:<klíč>:…`); pod lidmi karavany
+  výpravy vsi (nosiči, pomocníci u vozů, lidé, kteří se stěhují) je kreslí ves
+  (`VillageVillagers.selectCaravan` s předponou `ownCaravanFigures(key)` = `caravan:<id>:` – každá
+  jízda výpravy; kroužky se posunou při každém zápisu postav, skrytá postava kroužek nemá; dobytek
+  výpravy a voli vozů kroužky nemají – návrh Clauda). Kamera se za karavanou nedrží (výběr klikem
+  ve scéně ji nedrží ani jinde). E2E háček `travellerSpots` (lidé karavan kupců a cest a klíč).
+  Testy `scene/__tests__/travellers.test.ts` (klik na karavanu),
+  `lib/__tests__/caravan-panel.test.ts` (`ownCaravanFigures`).
 - **Kreslení** – `SceneWarView.setTravellers`: vozy se spřežením a vozkou vlastní
   `CartRenderer` (cart-renderer.ts, modely vozů a volů vsi), pomocníky (a lidi a dobytek cest
   mezi vsemi) `ArmyRenderer.setTravellers` (postavy a krávy vojska; 8 vertex bufferů beze změny).
