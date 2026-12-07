@@ -2157,6 +2157,25 @@ nová pravidla (návrh Clauda).
   e2e `village.spec.ts` – „panel Kronika“ (zápis o založení vsi, střídání s panelem rodu, Esc,
   zápis trvalého stavu „Kovář nemá uhlí.“).
 
+## Řádky upozornění (`hud/NoticeLines.tsx`)
+
+Mizející řádky nahoře uprostřed (upozornění vsi, upozornění mezi hráči, chyby akcí, trvalé
+`pinned` a `status`) – nejvýš 4 naráz (`MAX_NOTICES` v `useNoticeLines`), každý `NOTICE_MS` = 6 s.
+
+- **Na každé obrazovce hry:** `VillageGame` kreslí tytéž řádky (`noticeLines`) ve vsi, na cizí mapě
+  za skupinou (`ForeignJourneyScene`), na známé mapě i při sledování tažení (`ForeignWarScene`).
+  Dotaz na ves běží i mimo ves a server upozornění mezi hráči při doručení označí za přečtená
+  (`takeUnread`, world.md – Upozornění mezi hráči) – dřív je cizí mapa nekreslila a řádek mezitím
+  vytlačily novější, takže ho hráč neviděl nikde (kromě panelu Upozornění). Doručené upozornění
+  je teď vždy na obrazovce; víc než 4 naráz vytlačí starší jako ve vsi (zůstanou v panelu).
+- **Klik mimo ves** (návrh Clauda): panely vsi tam nejsou, a tak klik na řádek s cílem (`onOpen`)
+  nebo na trvalé upozornění napřed vrátí scénu domů jako ⌂ (`away` – zpět ze sledování skupiny,
+  známé mapy nebo tažení), pak otevře, kam upozornění vede (rod, válka, odvody, dvorec vsi
+  s varováním – i jiné vsi rodu, `openAlarm`). Ve vsi je `away` null a klik jen otevře. Upozornění
+  z jiné vsi rodu (`otherVillageNotices`) zůstávají jen textem.
+- **Testy:** `hud/__tests__/NoticeLines.behavior.test.tsx` (klik mimo ves – napřed domů, pak panel),
+  e2e `group-attack.spec.ts` („Bořivoj napadl naše lidi!“ na cizí mapě, kde hráč sleduje skupinu).
+
 ## Panel Upozornění (absence.md – Návrat, `hud/NoticesPanel.tsx`, `lib/notice-page.ts`)
 
 Rozhraní nad uloženými upozorněními mezi hráči (`player_notice`, `lib/player-notices.ts` – texty

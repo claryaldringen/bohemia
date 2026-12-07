@@ -351,6 +351,27 @@ export function VillageGame({
   const restart = (abandon: boolean): Promise<string | null> =>
     restartFrom(viewRef.current, abandon);
   const { foundingName, lineNotice } = naming;
+  // Řádky upozornění na každé obrazovce hry (web-ui.md – Řádky upozornění), i na cizí mapě: dotaz
+  // na ves upozornění doručí (a server je označí za přečtená) kdekoli. Mimo ves `away` – návrat
+  // scény domů jako ⌂ – klik na řádek napřed vrátí ves, pak otevře panel (návrh Clauda).
+  const noticeLines = (away: (() => void) | null): ReactElement => (
+    <NoticeLines
+      notices={notices}
+      status={villageError === null ? null : `Ves teď nejde zobrazit: ${villageError}`}
+      pinned={
+        lineNotice
+          ? {
+              kind: lineNotice.kind,
+              text: lineNotice.text,
+              count: lineNotice.count,
+              onOpen: () => naming.openLineName(lineNotice.personId),
+            }
+          : null
+      }
+      away={away}
+      onExpire={expireNotice}
+    />
+  );
 
   if (war.watching && !gameOver) {
     return (
@@ -362,6 +383,7 @@ export function VillageGame({
           clock={clock}
           onBack={war.backHome}
         />
+        {noticeLines(war.backHome)}
       </ArmyActionsContext.Provider>
     );
   }
@@ -369,30 +391,36 @@ export function VillageGame({
   // Babylonu naráz: scéna a rozhraní vsi se odpojí, návrat je načte znovu
   if (orders.watching && !gameOver) {
     return (
-      <ForeignJourneyScene
-        key={`${orders.watching.x},${orders.watching.y}`}
-        cell={orders.watching}
-        journey={orders.followed}
-        focus={panelFocus.request}
-        expeditions={expeditions.latest}
-        villageId={view?.id ?? null}
-        clock={clock}
-        orders={orders}
-      />
+      <>
+        <ForeignJourneyScene
+          key={`${orders.watching.x},${orders.watching.y}`}
+          cell={orders.watching}
+          journey={orders.followed}
+          focus={panelFocus.request}
+          expeditions={expeditions.latest}
+          villageId={view?.id ?? null}
+          clock={clock}
+          orders={orders}
+        />
+        {noticeLines(orders.back)}
+      </>
     );
   }
 
   // Známá mapa z domova (journey.md – Známá mapa): tatáž scéna bez jezdců, otevřená okem u rodu
   if (knownMap.cell && !gameOver) {
     return (
-      <ForeignJourneyScene
-        key={`known-${knownMap.cell.x},${knownMap.cell.y}`}
-        cell={knownMap.cell}
-        journey={null}
-        clock={clock}
-        orders={null}
-        known={{ onBack: knownMap.back }}
-      />
+      <>
+        <ForeignJourneyScene
+          key={`known-${knownMap.cell.x},${knownMap.cell.y}`}
+          cell={knownMap.cell}
+          journey={null}
+          clock={clock}
+          orders={null}
+          known={{ onBack: knownMap.back }}
+        />
+        {noticeLines(knownMap.back)}
+      </>
     );
   }
 
@@ -496,21 +524,7 @@ export function VillageGame({
                   : {})}
                 onBuild={startBuild}
               />
-              <NoticeLines
-                notices={notices}
-                status={villageError === null ? null : `Ves teď nejde zobrazit: ${villageError}`}
-                pinned={
-                  lineNotice
-                    ? {
-                        kind: lineNotice.kind,
-                        text: lineNotice.text,
-                        count: lineNotice.count,
-                        onOpen: () => naming.openLineName(lineNotice.personId),
-                      }
-                    : null
-                }
-                onExpire={expireNotice}
-              />
+              {noticeLines(null)}
               <FoundingPanels
                 view={view}
                 languageChoice={languageChoice}

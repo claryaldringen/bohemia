@@ -16,7 +16,8 @@ import { pollVillage, query } from './village-helpers';
 // Útok skupiny výpravy a ves reaguje (groups.md – body 8, 9; plán 2026-12-06-groups – Úloha A5),
 // hra s workerem: skupina rodu B stojí u vsi A; A vybere vojvodu, tlačítko Útok a klik na jezdce B
 // – přepadení bez války. Válka začne prvním bojem (počet válek 1), hráč B dostane
-// upozornění „Bořivoj napadl naše lidi!“ a ves A za války skupinu B spatří –
+// upozornění „Bořivoj napadl naše lidi!“ (vidí ho i na cizí mapě, kde sleduje skupinu – web-ui.md –
+// Řádky upozornění) a ves A za války skupinu B spatří –
 // „Vesničan spatřil cizí vojsko u vsi …!“ (řetěz varování – Úloha B5). Obránce řídí své lidi
 // v boji (Úloha B6): B vybere svého muže v boji klikem ve scéně, pravým tlačítkem ho pošle na
 // útočníka a pak skupinu pošle Domů. Obě skupiny jdou ve třech (vojvoda a dva muži rodu); worker
@@ -130,6 +131,25 @@ test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení, cizí vo
       { timeout: 120_000, intervals: [2000] },
     )
     .toBe(`${cellA!.x},${cellA!.y}`);
+  // B upozornění napadení uvidí i na cizí mapě (řádek žije `NOTICE_MS`, proto se hlídá souběžně
+  // s útokem A); dřív se tam řádky nekreslily a upozornění, které server už označil za přečtené,
+  // se ztratilo
+  const attackedSeen = expect
+    .poll(
+      async () => {
+        await pollVillage(b);
+        const onForeign = await b.getByTestId('foreign-scene').count();
+        const lines = await b
+          .getByTestId('village-notice')
+          .filter({ hasText: 'Bořivoj napadl naše lidi!' })
+          .count();
+        return onForeign > 0 && lines > 0;
+      },
+      { timeout: 240_000, intervals: [1000] },
+    )
+    .toBe(true);
+  // chyba se ohlásí až u `await` níž, ne jako neobsloužené odmítnutí
+  attackedSeen.catch(() => undefined);
   // A pošle vojvodu a dva muže kousek od vsi; vybraní – tlačítko Útok a klik na jezdce B
   await selectPeople(a, [A.lordId, ...A.menIds]);
   await sendSelected(a, { x: A.dwelling.x - 15, z: A.dwelling.z - 25 });
@@ -202,10 +222,10 @@ test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení, cizí vo
     .toContain('assault');
   worker?.kill('SIGCONT');
 
-  // boj se otevřel (upozornění jde jen s novým bojem) – hráč napadené skupiny se to dozví v panelu
-  // vsi (ze sledování skupiny se vrátí domů – ⌂); ves A za války skupinu B spatří
+  // boj se otevřel (upozornění jde jen s novým bojem) – hráč napadené skupiny se to dozvěděl řádkem
+  // na cizí mapě; ze sledování skupiny se vrátí domů (⌂); ves A za války skupinu B spatří
+  await attackedSeen;
   await b.getByTestId('foreign-back').click();
-  await notice(b, 'Bořivoj napadl naše lidi!');
   // řetěz varování (Úloha B5): vesničan nebo vojvoda doma skupinu spatří
   await notice(a, /Vesničan spatřil cizí vojsko u vsi/);
 

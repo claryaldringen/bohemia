@@ -1046,6 +1046,9 @@ na mapu jako za vojskem (web-ui.md – Cizí mapa ve scéně).
   ves, ještě než výjezd skončí, a „Bořivoj se vrátil.“ (v liště jen 6 s – hlídá se od návratu
   scény). `JOURNEY_FOREIGN_SHOT=<cesta>` uloží snímek (kamera oddálená háčkem `moveCameraTo` s
   vzdáleností). Sdílené kroky e2e výjezdu jsou v `e2e/journey-helpers.ts`.
+- **Upozornění** – řádky upozornění (`NoticeLines`) jsou i na cizí mapě; klik na řádek, který vede
+  na panel vsi, napřed vrátí scénu domů jako ⌂, pak panel otevře (návrh Clauda – web-ui.md –
+  Řádky upozornění).
 - **Testy** – `lib/__tests__/journey-scene-view.test.ts` (`watchedJourneyCell`, `seenSceneKey`,
   `foreignJourneySelection`),
   `lib/scene/__tests__/fog-of-war.test.ts` (`exploreTrail`).

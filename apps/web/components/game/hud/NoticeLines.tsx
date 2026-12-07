@@ -24,9 +24,12 @@ const TONES: Record<NoticeLine['tone'], string> = {
 
 function Line({
   notice,
+  onOpen,
   onExpire,
 }: {
   notice: NoticeLine;
+  /** Klik na řádek – `notice.onOpen`, mimo ves s návratem domů napřed (`homeFirst`). */
+  onOpen: (() => void) | undefined;
   onExpire: (id: number) => void;
 }): ReactElement {
   useEffect(() => {
@@ -40,10 +43,10 @@ function Line({
       className={`hud-notice font-serif text-base ${TONES[notice.tone]}`}
       style={{ '--hud-notice-ms': `${NOTICE_MS}ms` } as CSSProperties}
     >
-      {notice.onOpen ? (
+      {onOpen ? (
         <button
           type="button"
-          onClick={notice.onOpen}
+          onClick={onOpen}
           className="pointer-events-auto cursor-pointer underline-offset-2 hover:underline"
         >
           {notice.text}
@@ -67,19 +70,35 @@ export interface PinnedNotice {
   onOpen: () => void;
 }
 
+/** Klik mimo ves: napřed `away` (scéna domů), pak `open`; ve vsi (`away` null) jen `open`. */
+function homeFirst(open: () => void, away: (() => void) | null): () => void {
+  if (!away) return open;
+  return () => {
+    away();
+    open();
+  };
+}
+
 /**
  * Krátká oznámení nahoře uprostřed, která po pár sekundách zmizí (jako zprávy v 0 A.D.).
  * `status` je trvalý řádek (ves teď nejde zobrazit), nemizí; `pinned` také ne – čeká na hráče.
+ * Řádky jsou na každé obrazovce hry, i na cizí mapě (web-ui.md – Řádky upozornění).
  */
 export function NoticeLines({
   notices,
   status,
   pinned = null,
+  away = null,
   onExpire,
 }: {
   notices: readonly NoticeLine[];
   status: string | null;
   pinned?: PinnedNotice | null;
+  /**
+   * Mimo ves (cizí mapa, tažení, známá mapa) panely vsi nejsou vidět: klik na řádek nebo trvalé
+   * upozornění napřed vrátí scénu domů (jako ⌂), pak otevře, kam vede (návrh Clauda). Ve vsi null.
+   */
+  away?: (() => void) | null;
   onExpire: (id: number) => void;
 }): ReactElement {
   // Oblast aria-live existuje pořád – čtečka pak ohlásí i první oznámení.
@@ -102,7 +121,7 @@ export function NoticeLines({
           type="button"
           data-testid="pinned-notice"
           data-kind={pinned.kind}
-          onClick={pinned.onOpen}
+          onClick={homeFirst(pinned.onOpen, away)}
           className="pointer-events-auto cursor-pointer font-serif text-base text-[#ffb35c] underline-offset-2 [text-shadow:0_1px_2px_rgb(0_0_0/0.95)] hover:underline"
         >
           {pinned.text}
@@ -115,7 +134,12 @@ export function NoticeLines({
       )}
       <ol className="flex flex-col items-center gap-0.5">
         {notices.map((notice) => (
-          <Line key={notice.id} notice={notice} onExpire={onExpire} />
+          <Line
+            key={notice.id}
+            notice={notice}
+            onOpen={notice.onOpen ? homeFirst(notice.onOpen, away) : undefined}
+            onExpire={onExpire}
+          />
         ))}
       </ol>
     </div>
