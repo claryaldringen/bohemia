@@ -3696,3 +3696,28 @@ describe('manorHousehold (ženy rodiny u dvorce)', () => {
     expect(manorHousehold([w(2, 1), w(9, 1)], new Set([2]), 1)).toEqual([9]);
   });
 });
+
+describe('buildVillageView – svíčky (hides-honey.md – Spotřeba vosku – svíčky)', () => {
+  it('candles ze souhrnu jádra se přenese – dvorec bez vosku chybí, s voskem ne', () => {
+    const s = settled();
+    expect(buildVillageView(record(s), landscape, DAY).candles).toEqual({
+      stockKg: 0,
+      churchKgPerYear: 0,
+      manorKgPerYear: 1,
+      missing: true,
+    });
+    s.wares = { hides: 0, sheepFurs: 0, wildFurs: 0, honeyKg: 0, waxKg: 5 };
+    expect(buildVillageView(record(s), landscape, DAY).candles).toEqual({
+      stockKg: 5,
+      churchKgPerYear: 0,
+      manorKgPerYear: 1,
+      missing: false,
+    });
+  });
+
+  it('ves bez potřeby svíček (nikdo nežije ve dvorci) klíč nemá', () => {
+    const s = settled();
+    s.people = [];
+    expect('candles' in buildVillageView(record(s), landscape, DAY)).toBe(false);
+  });
+});

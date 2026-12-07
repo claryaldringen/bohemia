@@ -1,11 +1,12 @@
 /**
- * Zásoby zboží vsi v panelu dvorce: kůže, kožešiny, med a vosk (hides-honey.md), zlato a šperky (gold.md), mince a zbroj
- * (markets.md – Rozhodnutí plánu 4, bod 12).
+ * Zásoby zboží vsi v panelu dvorce: kůže, kožešiny, med a vosk se svíčkami (hides-honey.md), zlato a šperky (gold.md),
+ * mince a zbroj (markets.md – Rozhodnutí plánu 4, bod 12).
  */
 import { type ReactElement } from 'react';
-import { ARMS_GOODS, COIN_GOOD, type WaresView } from '@bohemia/game';
+import { ARMS_GOODS, COIN_GOOD, type CandlesSummary, type WaresView } from '@bohemia/game';
 import { TRADE_GOOD_NAMES } from '@/lib/trade-names';
 import { formatFactor, formatGrams, formatInteger } from '@/lib/village-format';
+import { FaithCross } from '../BaptizeButton';
 import { ROW, Stat } from './parts';
 
 /**
@@ -20,12 +21,53 @@ const goodLook = (good: keyof typeof TRADE_GOOD_NAMES): { icon: string; name: st
 });
 
 /**
+ * Popisek vosku se svíčkami (hides-honey.md – Spotřeba vosku – svíčky): pod „Vosk“ jen ikony s čísly
+ * – kříž víry kg/rok kostelů s knězem, dvorec kg/rok – a když vosk na příští den nestačí, červeně
+ * „chybí“ (jako víno na přijímání – `WineTooltip`).
+ */
+function WaxTooltip({ candles }: { candles: CandlesSummary }): ReactElement {
+  const church = Math.round(candles.churchKgPerYear);
+  const manor = Math.round(candles.manorKgPerYear);
+  return (
+    <span className="flex flex-col gap-0.5">
+      <span>Vosk</span>
+      {church > 0 && (
+        <span data-testid="wares-wax-church" className="flex items-center gap-1 tabular-nums">
+          <FaithCross size={16} className="h-4 w-4" />
+          {formatInteger(church)} kg/rok
+        </span>
+      )}
+      {manor > 0 && (
+        <span data-testid="wares-wax-manor" className="flex items-center gap-1 tabular-nums">
+          <img src="/icons/resources/manor.png" alt="" width={16} height={16} />
+          {formatInteger(manor)} kg/rok
+        </span>
+      )}
+      {candles.missing && (
+        <span data-testid="wares-wax-missing" className="font-semibold text-red-400">
+          Vosk na svíčky chybí
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
  * Čtyři ikony zboží s čísly a k nim mince a každý druh zbroje, který ves má. Zboží se samými nulami,
  * mince ani zbroj s nulou ani zlato a šperky, které by na desetiny byly 0 (`shownGrams`), se
- * nevykreslí – ves jen s mincemi ukáže jen je.
+ * nevykreslí – ves jen s mincemi ukáže jen je. Chybí-li vosk na svíčky (`candles.missing`), vosk se
+ * ukáže i se zásobou 0 a číslo je červeně (hides-honey.md – Spotřeba vosku – svíčky).
  */
-export function WaresStock({ wares }: { wares: WaresView | null }): ReactElement | null {
-  if (!wares) return null;
+export function WaresStock({
+  wares,
+  candles,
+}: {
+  wares: WaresView | null;
+  /** Svíčky vsi (`VillageView.candles`); chybí = ves vosk na svíčky nepotřebuje. */
+  candles?: CandlesSummary | undefined;
+}): ReactElement | null {
+  const missing = candles?.missing === true;
+  if (!wares && !missing) return null;
   const {
     hides,
     furs,
@@ -38,7 +80,7 @@ export function WaresStock({ wares }: { wares: WaresView | null }): ReactElement
     goldG = 0,
     jewelleryG = 0,
     jewelleryFactor,
-  } = wares;
+  } = wares ?? { hides: 0, furs: 0, sheepFurs: 0, honeyKg: 0, waxKg: 0 };
   const anyWares = hides + furs + honeyKg + waxKg > 0;
   const pieces = [
     {
@@ -63,7 +105,7 @@ export function WaresStock({ wares }: { wares: WaresView | null }): ReactElement
       ...goodLook(good),
     })),
   ].filter(({ count }) => count > 0);
-  if (!anyWares && pieces.length === 0) return null;
+  if (!anyWares && !missing && pieces.length === 0) return null;
   const hideName =
     smallHides === undefined ? 'Kůže' : `Kůže – v přepočtu na skot, z toho malých ${smallHides}`;
   return (
@@ -79,10 +121,17 @@ export function WaresStock({ wares }: { wares: WaresView | null }): ReactElement
           <Stat icon="honey" name="Med" testId="wares-honey">
             {honeyKg}
           </Stat>
-          <Stat icon="wax" name="Vosk" testId="wares-wax">
-            {waxKg}
-          </Stat>
         </>
+      )}
+      {(anyWares || missing) && (
+        <Stat
+          icon="wax"
+          name={candles ? <WaxTooltip candles={candles} /> : 'Vosk'}
+          testId="wares-wax"
+          alert={missing}
+        >
+          {waxKg}
+        </Stat>
       )}
       {pieces.map(({ id, icon, name, text }) => (
         <Stat key={id} icon={icon} name={name} testId={`wares-${id}`}>

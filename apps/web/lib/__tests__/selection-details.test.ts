@@ -328,6 +328,19 @@ describe('selectionDetails', () => {
     });
   });
 
+  it('dvorec nese svíčky pro panel zboží (hides-honey.md – Spotřeba vosku – svíčky)', () => {
+    const candles = { stockKg: 0, churchKgPerYear: 2, manorKgPerYear: 1, missing: true };
+    const withManor = { ...view, manor: { dwellingId: 1 }, candles } as unknown as VillageView;
+    expect(selectionDetails(withManor, scene, { kind: 'dwelling', id: 1 })).toMatchObject({
+      candles,
+    });
+    // jiné obydlí než dvorec svíčky nenese
+    const elsewhere = { ...view, manor: { dwellingId: 2 }, candles } as unknown as VillageView;
+    expect(selectionDetails(elsewhere, scene, { kind: 'dwelling', id: 1 })).not.toHaveProperty(
+      'candles',
+    );
+  });
+
   it('odchod s vozem s voly: vůz uveze víc jídla (migration.md – Vůz při odchodu)', () => {
     const withCart = {
       ...view,

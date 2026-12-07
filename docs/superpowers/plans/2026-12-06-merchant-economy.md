@@ -721,9 +721,26 @@ svíček dá zlatá ves bit po bitu otisky HEAD. `typecheck`, `lint`, `test`, `t
 - Consumes: `VillageSummary.candles` (5a).
 - Produces: vosk v panelu zboží i při zásobě 0, když `candles.missing`; číslo červeně (`missing`); popisek jen ikonami a čísly – kříž víry (ikona z `WineTooltip`) = kg/rok kostelů, ikona dvorce = kg/rok, červeně „chybí“.
 
-- [ ] **Step 1: Failing tests** – `WaresStock.test.tsx`: `missing` → `wares-wax` má třídu červené jako víno na přijímání v `TopBar`; popisek ukazuje 2 a 1. `village-view.test.ts`: `candles` se přenese.
-- [ ] **Step 2–4:** Run (`npm run test -w @bohemia/web -- components/game/hud/__tests__/WaresStock.test.tsx`) → FAIL, implement, PASS; `npm run test:e2e` (sériově).
-- [ ] **Step 5–6:** Docs, commit `feat(web): chybějící vosk na svíčky červeně v panelu zboží`
+- [x] **Step 1: Failing tests** – `WaresStock.test.tsx`: `missing` → `wares-wax` má třídu červené jako víno na přijímání v `TopBar`; popisek ukazuje 2 a 1. `village-view.test.ts`: `candles` se přenese.
+- [x] **Step 2–4:** Run (`npm run test -w @bohemia/web -- components/game/hud/__tests__/WaresStock.test.tsx`) → FAIL, implement, PASS; `npm run test:e2e` (sériově).
+- [x] **Step 5–6:** Docs, commit `feat(web): chybějící vosk na svíčky červeně v panelu zboží`
+
+**Hotovo** (7. 12. 2026): `VillageSummary.candles` → `VillageView.candles` (`village-view.ts`, typ
+v `village-view-types.ts`; ves bez potřeby klíč nemá) → `SelectionDetails` dvorce `candles`
+(`selection-details.ts`) → `WaresStock` prop `candles` (`dwelling.tsx`). Chybí-li vosk
+(`missing`), `wares-wax` se ukáže i se zásobou 0 a číslo je červeně (`Stat` `alert` –
+`text-red-400` jako víno na přijímání v liště). Popisek `WaxTooltip`: „Vosk“, kříž víry
+(`FaithCross`) kg/rok kostelů s knězem (`wares-wax-church`), ikona dvorce kg/rok
+(`wares-wax-manor`), při `missing` červeně „Vosk na svíčky chybí“ (`wares-wax-missing`). Odchylky:
+soubory navíc `village-view-types.ts` (typ `VillageView` žije tam), `selection-details.ts`
+a `dwelling.tsx` (panel dvorce bere zboží ze `SelectionDetails`), `parts.tsx` (`Stat` bere
+`name` jako `ReactNode`) a test `selection-details.test.ts`; e2e pro panel zboží není, celé
+`test:e2e` se pustí před sloučením větve. Návrhy Clauda: chybí-li vosk a ostatní zboží je nula,
+ukáže se jen vosk (ne kůže, kožešiny a med s nulou); „chybí“ je jeden řádek pod oběma místy –
+souhrn neříká, komu vosk chybí (při nedostatku pálí napřed kostel); kg/rok na celé; ves bez
+potřeby svíček má popisek jen „Vosk“ jako dřív. Důsledek 5a, který hráč uvidí: každá ves
+s obydleným dvorcem a bez vosku má v panelu dvorce vosk 0 červeně. `typecheck`, `lint`, `test`
+(web 3504 testů), `format:check`, `check:docs` prošly.
 
 ### Task 6: Měření na kopii `bohemia_play` a dokumenty
 

@@ -694,6 +694,7 @@ export function buildVillageView(
     applesKg: summary.applesKg,
     wineL: Math.floor(summary.wine?.stockL ?? 0),
     ...(summary.wine ? { wine: summary.wine } : {}),
+    ...(summary.candles ? { candles: summary.candles } : {}),
     wares: summary.wares,
     meatKg: summary.meatKg,
     legumesKg: summary.legumesKg,

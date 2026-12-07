@@ -83,7 +83,8 @@ export function Stat({
   icon?: string;
   /** Jiná ikona – celá cesta (dub z `public/icons/build/`). */
   src?: string;
-  name: string;
+  /** Popisek – text, nebo ikony s čísly (svíčky u vosku – `WaresStock`). */
+  name: ReactNode;
   testId?: string;
   /** Číslo červeně (něco chybí). */
   alert?: boolean;

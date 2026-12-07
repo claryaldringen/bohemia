@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { WaresView } from '@bohemia/game';
+import type { CandlesSummary, WaresView } from '@bohemia/game';
 import { WaresStock } from '../selection/wares';
 
 // Zásoby zboží na dvorci (hides-honey.md), mince a zbroj (markets.md – Rozhodnutí plánu 4, bod 12):
@@ -107,5 +107,58 @@ describe('WaresStock – zlato a šperky (plán 6)', () => {
     expect(text(tenth, 'wares-gold')).toBe('0,1');
     expect(text(tenth, 'wares-jewellery')).toBe('0,1');
     expect(tenth).toContain('>Zlato – 0,1 g<');
+  });
+});
+
+describe('WaresStock – svíčky (hides-honey.md – Spotřeba vosku – svíčky)', () => {
+  const none: WaresView = { hides: 0, furs: 0, sheepFurs: 0, honeyKg: 0, waxKg: 0 };
+  const lacking: CandlesSummary = {
+    stockKg: 0,
+    churchKgPerYear: 2,
+    manorKgPerYear: 1,
+    missing: true,
+  };
+  const withCandles = (w: WaresView | null, candles: CandlesSummary): string =>
+    renderToStaticMarkup(<WaresStock wares={w} candles={candles} />);
+
+  it('chybí vosk: vosk i při zásobě 0 a číslo červeně jako víno na přijímání', () => {
+    for (const w of [null, none]) {
+      const html = withCandles(w, lacking);
+      expect(text(html, 'wares-wax')).toBe('0');
+      expect(html).toMatch(/data-testid="wares-wax"[^>]*text-red-400/);
+      // ostatní zboží s nulou se neukáže – jen vosk, který chybí
+      expect(html).not.toContain('wares-hides');
+      expect(html.match(/<img[^>]*\/icons\/resources\//g)).toHaveLength(2); // vosk a dvorec v popisku
+    }
+  });
+
+  it('popisek jen ikonami a čísly: kříž víry kg/rok kostelů, dvorec kg/rok, chybí červeně', () => {
+    const html = withCandles(none, lacking);
+    expect(html).toMatch(/data-testid="wares-wax-church"[^>]*>.*faith-cross\.png.*2 kg\/rok</);
+    expect(html).toMatch(/data-testid="wares-wax-manor"[^>]*>.*manor\.png.*1 kg\/rok</);
+    expect(html).toMatch(/data-testid="wares-wax-missing"[^>]*text-red-400/);
+    expect(html).toContain('>Vosk<');
+  });
+
+  it('vosku dost: číslo bez červené, popisek bez „chybí“; jen dvorec – bez kříže', () => {
+    const html = withCandles(wares, { ...lacking, stockKg: 3.4, missing: false });
+    expect(text(html, 'wares-wax')).toBe('3');
+    expect(html).not.toMatch(/data-testid="wares-wax"[^>]*text-red-400/);
+    expect(html).not.toContain('wares-wax-missing');
+    expect(html).toMatch(/data-testid="wares-wax-church"[^>]*>.*2 kg\/rok</);
+    const manorOnly = withCandles(wares, {
+      ...lacking,
+      stockKg: 3,
+      churchKgPerYear: 0,
+      missing: false,
+    });
+    expect(manorOnly).not.toContain('wares-wax-church');
+    expect(manorOnly).not.toContain('faith-cross');
+    expect(manorOnly).toMatch(/data-testid="wares-wax-manor"[^>]*>.*1 kg\/rok</);
+  });
+
+  it('vosk nechybí a zboží nic – řádek se nevykreslí', () => {
+    expect(withCandles(null, { ...lacking, missing: false })).toBe('');
+    expect(withCandles(none, { ...lacking, missing: false })).toBe('');
   });
 });

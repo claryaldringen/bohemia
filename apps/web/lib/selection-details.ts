@@ -34,6 +34,7 @@ import {
   type TileCell,
   type WorkshopActivity,
   type WaresView,
+  type CandlesSummary,
 } from '@bohemia/game';
 import type { VillageChurch } from './church-view';
 import type { PremiumSource } from './premium-view';
@@ -215,6 +216,8 @@ type SelectionKinds =
       manor: VillageManor | null;
       /** Zásoby zboží vsi na dvorci (hides-honey.md); jiné obydlí nebo ves bez zboží null. */
       wares?: WaresView | null;
+      /** Svíčky na dvorci (hides-honey.md – Spotřeba vosku – svíčky); jiné obydlí nebo ves bez potřeby chybí. */
+      candles?: CandlesSummary;
       /**
        * Popisek domu vedlejší manželky vojvody, který vojvodu jmenuje (lord.md – Kde se jméno
        * ukazuje); jiný dům null.
@@ -1198,6 +1201,9 @@ function selectionKinds(
       workshop: view ? workshopDetails(view, household.dwellingId) : null,
       manor: view?.manor?.dwellingId === household.dwellingId ? view.manor : null,
       ...(view?.manor?.dwellingId === household.dwellingId ? { wares: view.wares } : {}),
+      ...(view?.manor?.dwellingId === household.dwellingId && view.candles
+        ? { candles: view.candles }
+        : {}),
       lordWifeHome: lordWifeHome(view, scene, household.dwellingId),
       ...(view?.manor?.dwellingId === household.dwellingId && view.crafts.sources
         ? { buying: buyingDetails(view, view.crafts.sources) }

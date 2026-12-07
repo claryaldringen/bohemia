@@ -22,6 +22,7 @@ import {
   type ChronicleEvent,
   type FamilyCounts,
   type ConstructionKind,
+  type CandlesSummary,
   type CartKind,
   type Craft,
   type CraftCoverage,
@@ -541,6 +542,11 @@ export interface VillageView {
   wineL: number;
   /** Víno v panelu jídla – zásoba, pití a přijímání příštího dne; chybí bez vína a bez kostela s knězem. */
   wine?: WineSummary;
+  /**
+   * Svíčky z vosku pro panel zboží (hides-honey.md – Spotřeba vosku – svíčky) – zásoba, roční potřeba
+   * kostelů a dvorce, zda vosk chybí; chybí bez kostela s knězem a bez obydleného dvorce.
+   */
+  candles?: CandlesSummary;
   /** Mince vsi – celé kusy (`VillageState.coins`; markets.md – Rozhodnutí plánu 4, bod 1). */
   coins: number;
   /** Zásoba sýra (kg) a mléko dne (l, když se podojí všechny dojné samice – diet.md). */
