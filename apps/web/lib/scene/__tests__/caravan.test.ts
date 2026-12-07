@@ -24,6 +24,7 @@ import { LIVESTOCK_EPOCH_MS, createLivestockPose, livestockClock } from '../live
 import { villageCartPlans } from '../village-carts';
 import { createVillagerPose } from '../villager-motion';
 import {
+  planFunerals,
   planVillagers,
   planVillagersWithCrew,
   planWeddings,
@@ -678,6 +679,63 @@ describe('karavana lidí vsi – nosiče kreslí rozvrh (villagers.md – Výbě
     }
     // ostatní svatebčané, kteří nejdou s karavanou, jsou na svatbě
     expect(p.people.some((f) => f.job?.kind === 'wedding' && f.person! > 2)).toBe(true);
+  });
+
+  it('pohřeb nebere nosiče karavany vsi – za márami jde, kdo s karavanou nejde', () => {
+    // ves s málo lidmi: za márami jde celá domácnost – dřív si ji vzal pohřeb (před karavanou)
+    // a karavana neměla nikoho; nosič na cestě na pohřbu být nemůže
+    const base = withPeople(e);
+    const v: SceneVillage = {
+      ...base,
+      cemeteries: [
+        {
+          id: 8,
+          squares: [{ cell: { x: -3, y: -3 }, x: -37.5, z: -37.5, size: 15 }],
+          built: true,
+          progress: 1,
+          graves: 10,
+        },
+      ],
+      funerals: [
+        {
+          key: '8:-3:-3:3:4',
+          cemeteryId: 8,
+          cell: { x: -3, y: -3 },
+          column: 3,
+          row: 4,
+          size: 'normal',
+          rank: 'adult',
+          day: 500,
+          x: -37,
+          z: -36,
+          from: 1,
+          mourners: base.labor!.persons!.map((p) => ({
+            id: p.id,
+            sex: p.sex,
+            age: p.age,
+            home: p.home,
+          })),
+        },
+      ],
+    };
+    const funerals = planFunerals(v, GROUND, { seed: 1, dayWindow: () => WINDOW });
+    expect(funerals).toHaveLength(1);
+    const p = planVillagersWithCrew(v, GROUND, {
+      seed: 1,
+      herds: 0,
+      dayWindow: () => WINDOW,
+      funerals,
+    });
+    const carrying = p.people.filter((f) => f.key.startsWith('caravan:') && f.person !== undefined);
+    // tíž nosiči jako ve dnech bez pohřbu – karavana je na cestě celé dny
+    expect(carrying.map((f) => f.person).sort()).toEqual(porters.map((f) => f.person).sort());
+    expect([...p.tasks.values()].filter((t) => t.job.kind === 'caravan')).toHaveLength(
+      porters.length,
+    );
+    const mourners = p.people.filter((f) => f.job?.kind === 'funeral' && f.person !== undefined);
+    expect(mourners.length).toBeGreaterThan(0);
+    const carriers = new Set(carrying.map((f) => f.person));
+    for (const m of mourners) expect(carriers.has(m.person)).toBe(false);
   });
 
   it('klíč karavany i pro nosiče, kterého kreslí rozvrh jako `person:<id>` (klik, kroužky)', () => {

@@ -1045,7 +1045,7 @@ Data `SceneVillage.fire` jen v den požáru – [village-disasters.md – Scéna
   vylije, u vody se nabere. Větší rozestup – **chodí**: každý tam a zpět po svém úseku (od souseda
   k sousedovi, 1,15 m/s, tempo klipu `walk` podle velikosti postavy), sousedé v protifázi – na
   konci úseku se potkají a 0,8 s stojí proti sobě (předají si vědro), k ohni nese plné, zpět
-  prázdné. Postavy `fireChainFigures` hned po pohřbech (dospělí z `DayRoster`, jádro jim ten den
+  prázdné. Postavy `fireChainFigures` před karavanami, pohřby a svatbami (dospělí z `DayRoster`, jádro jim ten den
   jinou práci nedává), klíč `fire:<i>`, činnost v panelu „hasí požár“ (`PersonJob` `fire`);
   nejvýš `MAX_FIRE_FIGURES` (80) – víc dospělých: řada od ohně s rozestupem jádra. Při změně
   plánu nepřecházejí pěšky (`walkThen`), modely postav se načtou i při prázdné práci vsi.
@@ -1407,7 +1407,8 @@ x, y, project, groundHeight)` (travellers.ts) – pomocníci, lidé a dobytek z 
   z `/api/travellers`, výpravy vsi `own:<id>` z `VillageVillagers.caravanSpots` přes
   `expeditionOfFigure`). Testy `scene/__tests__/travellers.test.ts` (klik na karavanu),
   `lib/__tests__/caravan-panel.test.ts` (`ownCaravanFigures`), `scene/__tests__/caravan.test.ts`
-  (karavana lidí vsi – jedna postava tam i zpátky, svatba nebere nosiče, `caravanFigureKey`), e2e
+  (karavana lidí vsi – jedna postava tam i zpátky, svatba ani pohřeb nebere nosiče,
+  `caravanFigureKey`), e2e
   Domů (`e2e/caravan-panel.spec.ts`).
 - **Kreslení** – `SceneWarView.setTravellers`: vozy se spřežením a vozkou vlastní
   `CartRenderer` (cart-renderer.ts, modely vozů a volů vsi), pomocníky (a lidi a dobytek cest

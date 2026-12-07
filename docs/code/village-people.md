@@ -580,7 +580,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   huti), i když bydlí jako host v cizím domě; dům rolníka s mistrem je jeho domácností – žena
   a děti jsou „Kameníkova žena“, „Žena kněze“ apod.), `planVillagers` přiřadí každé postavě člověka (`DayRoster` ve
   `villager-roster.ts` – los ze seedu vsi a id člověka, stejný napříč dny, nikdo dvakrát; `cast` ve `villager-plan-cast.ts`) v pořadí
-  pohřeb → karavany (tesař na cestě pro kování podle `SceneExpedition.trip.travellerId`) → nosiči
+  karavany (tesař na cestě pro kování podle `SceneExpedition.trip.travellerId`) → pohřeb → nosiči
   kováře podle věku → pasáci → dílny u své práce → první člověk u stavby → práce vsi → provoz na
   cestách (z domácnosti proudu) → domácí práce a nečinní → starší; na koho nezbude člověk, ta
   postava není. Postava nese `person` a `job` (`PersonJob`), póza úsek pochůzky
@@ -737,9 +737,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   jen kdo je ten den vidět – `weddingMembersIn`; lidé z okolí jako cizí postavy), jde vybrat
   kliknutím; činnost `PersonJob` `wedding` – „jde na svatbu“, „je oddávána“ / „je oddáván“,
   „stojí u obřadu“, „vrací se ze svatby“ (úseky `wait` / `ring` / `home` ve `weddingPose`).
-  Svatebčané dostanou lidi až po řetězu s vědry a karavanách výprav vsi (návrh Clauda – nosiči
-  jsou podle jádra na cestě a na svatbu nejdou; ve vsi s málo lidmi by svatba vzala všechny
-  dospělé a karavana by se nekreslila); ženicha a nevěstu `planVillagersWithCrew` předem podrží
+  Svatebčané i lidé pohřbu dostanou lidi až po řetězu s vědry a karavanách výprav vsi (návrh
+  Clauda – nosiči jsou podle jádra na cestě a na svatbu ani pohřeb nejdou, v den pohřbu jsou to
+  tíž nosiči jako na celé cestě; máry se kreslí i bez nosičů; ve vsi s málo lidmi by svatba či
+  pohřeb vzaly všechny dospělé a karavana by se nekreslila); ženicha a nevěstu `planVillagersWithCrew` předem podrží
   (`roster.takeId` / `release`), na svatbě jsou vždy. Svatebčan, na kterého nezbude člověk,
   postavu nemá.
   **Provoz na cestách** (villagers.md – Provoz na cestách; Martin 19. 10. 2026: „Chci vidět
