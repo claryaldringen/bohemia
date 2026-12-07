@@ -156,7 +156,8 @@ export function villageArds(state: Pick<VillageState, 'pens' | 'ards'>): number 
  * Voli, kteří táhnou vozy výprav na cestě (wagons.md – Obchod): čtyřkolák dva, dvoukolák jeden
  * (DRAFT_OXEN) – i vozy nákupu u sousedů a voli, kteří jdou se skupinou nákupu pro koupený vůz
  * (crafts.md – Nákup u sousedů, Vozy), a voli bez vozu, kteří jdou s výpravou na trh a potáhnou
- * koupené vozy domů (`MarketTrip.oxen` – markets.md, Rozhodnutí plánu 3, bod 4). S `workDay` jen
+ * koupené vozy domů (`MarketTrip.oxen` – markets.md, Rozhodnutí plánu 3, bod 4), i voli vozů
+ * skupiny na mapě (`Cart.journeyId` – groups.md, bod 4). S `workDay` jen
  * výpravy, které už vyrazily (`departedBy`) – voli práce dne; bez něj všechny (plán výpravy).
  */
 export function oxenAway(
@@ -168,6 +169,8 @@ export function oxenAway(
 ): number {
   const kinds = new Map((state.carts ?? []).map((c) => [c.id, c.kind]));
   let n = 0;
+  // vozy s jídlem skupiny na mapě (groups.md – bod 4)
+  for (const c of state.carts ?? []) if (c.journeyId !== undefined) n += DRAFT_OXEN[c.kind];
   for (const e of state.trade?.expeditions ?? []) {
     if (!departedBy(e, workDay)) continue;
     for (const id of e.carts ?? []) {

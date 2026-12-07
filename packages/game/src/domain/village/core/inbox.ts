@@ -139,6 +139,11 @@ export type VillageEventBody =
       refId: string;
       untilDay: number;
       personIds?: number[];
+      /**
+       * Vozy výpravy `refId`, které se vrací s lidmi `personIds` (groups.md – bod 4; Úloha B2); bez
+       * `personIds` se vrací všechny vozy výpravy.
+       */
+      cartIds?: number[];
       deserted?: true;
       plague?: true;
     }
@@ -430,11 +435,28 @@ const QUARANTINE_AT_AWAY_END: ReadonlySet<string> = new Set(['journey', 'campaig
  * `returnHome`). Jinak výjezd s morem (`plague`) nakazí domácnosti lidí, kteří se vracejí – onemocní
  * zítra, kdy jsou doma.
  */
+/**
+ * Vozy výpravy se vrátí (mutuje): vozy `cartIds` s `journeyId === refId`, bez `personIds` všechny vozy
+ * výpravy (konec výpravy – groups.md, bod 4). Druhé doručení nic nezmění.
+ */
+function returnCarts(
+  state: VillageState,
+  body: Extract<VillageEventBody, { kind: 'away-ends' }>,
+): void {
+  const only = body.personIds === undefined ? null : new Set(body.cartIds ?? []);
+  for (const cart of state.carts ?? []) {
+    if (cart.journeyId === body.refId && (only === null || only.has(cart.id))) {
+      delete cart.journeyId;
+    }
+  }
+}
+
 function awayEnds(
   state: VillageState,
   day: number,
   body: Extract<VillageEventBody, { kind: 'away-ends' }>,
 ): ChronicleEvent[] {
+  returnCarts(state, body);
   const only = body.personIds === undefined ? undefined : new Set(body.personIds);
   const coming = state.people.filter(
     (p) => p.away?.refId === body.refId && (only === undefined || only.has(p.id)),

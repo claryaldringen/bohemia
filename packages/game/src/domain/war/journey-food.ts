@@ -7,8 +7,15 @@ import { sameCell } from '../village/people/world-grid';
 import type { VillageState } from '../village/types';
 import { MissingData, type TickOut } from './campaign-tick';
 import type { CampaignWorld } from './campaign-types';
+import { eatFromCarts, journeyCarts, moveCarts } from './journey-carts';
 import { turnHome } from './journey-parties';
-import type { JourneyGroup, JourneyMember, JourneyParty, JourneyState } from './journey-types';
+import type {
+  JourneyCart,
+  JourneyGroup,
+  JourneyMember,
+  JourneyParty,
+  JourneyState,
+} from './journey-types';
 import { GROUP, WAR } from './rules-war';
 
 // Jídlo skupiny na cestu (groups.md – body 4, 10, 21–23; plán 2026-12-06-groups – Úloha B1): kdo
@@ -25,6 +32,8 @@ import { GROUP, WAR } from './rules-war';
 
 /** Odchylka pro součty desetinných kg (jídlo „na den“ z 10 dní nemusí vyjít přesně). */
 const EPS = 1e-9;
+/** Pojistka počtu dní v `foodDaysLeft` (vůz 800 kg vydrží jednomu člověku ≈ 1 600 dní). */
+const MAX_FOOD_DAYS = 100_000;
 
 /**
  * Jídlo na cestu (kg obilí) pro člověka narozeného `bornDay` (chybí – dospělý) ve dni `day`:
@@ -173,16 +182,22 @@ function refill(members: readonly JourneyMember[], availableKg: number, day: num
 
 /**
  * Den jídla na cestě: každý živý člověk se zásobou sní denní potřebu své věkové skupiny
- * (`foodNeedOf`), nejvýš co má. Vrací id lidí, kterým jídlo dnes nestačilo (hladoví).
+ * (`foodNeedOf`) – napřed ze svého, co chybí, z vozů svého hloučku (Úloha B2 – `eatFromCarts`).
+ * Vrací id lidí, kterým jídlo dnes nestačilo (hladoví).
  */
 function eatOnRoad(s: JourneyState, day: number): Set<number> {
   const hungry = new Set<number>();
+  const carts = journeyCarts(s);
   for (const m of s.members) {
     if (m.status !== 'active' || m.foodKg === undefined) continue;
     const need = foodNeedOf(m.bornDay, day);
-    if (m.foodKg + EPS < need) hungry.add(m.ref.personId);
-    const left = m.foodKg - need;
+    const own = Math.min(m.foodKg, need);
+    const left = m.foodKg - own;
     m.foodKg = left > EPS ? left : 0;
+    if (own + EPS >= need) continue;
+    const mine = carts.filter((c) => c.group === m.group);
+    const eaten = mine.length > 0 ? eatFromCarts(mine, need - own) : 0;
+    if (own + eaten + EPS < need) hungry.add(m.ref.personId);
   }
   return hungry;
 }
@@ -241,34 +256,67 @@ function desert(s: JourneyState, gone: readonly JourneyMember[]): void {
     s.parties.push(party);
     s.groups.push(group);
     for (const m of people) m.group = group.id;
+    // dezertuje celý hlouček – vozy jdou s ním domů (Úloha B2)
+    if (!s.members.some((m) => m.group === groupId && m.status === 'active')) {
+      moveCarts(s, groupId, group.id);
+    }
     turnHome(s, party);
   }
 }
 
 /**
  * Na kolik celých dní mají jídlo lidé `members` ve dni `day` (číslo u obilí v panelu skupiny): nejméně
- * ze živých se zásobou – od něj začne hlad. Nikdo se zásobou (výprava vyslaná dřív) – null.
+ * ze živých se zásobou – od něj začne hlad. S vozy `carts` (Úloha B2) jedí lidé hloučku vozu z něj,
+ * když jim vlastní dojde – počítá se den po dni jako `eatOnRoad`. Nikdo se zásobou (výprava vyslaná
+ * dřív) – null.
  */
-export function foodDaysLeft(members: readonly JourneyMember[], day: number): number | null {
-  let days: number | null = null;
-  for (const m of members) {
-    if (m.status !== 'active' || m.foodKg === undefined) continue;
-    const left = Math.floor(m.foodKg / foodNeedOf(m.bornDay, day) + EPS);
-    days = days === null ? left : Math.min(days, left);
+export function foodDaysLeft(
+  members: readonly JourneyMember[],
+  day: number,
+  carts: readonly JourneyCart[] = [],
+): number | null {
+  const fed = members.filter((m) => m.status === 'active' && m.foodKg !== undefined);
+  if (fed.length === 0) return null;
+  const groups = new Set(fed.map((m) => m.group));
+  const pool = new Map<number, number>();
+  for (const c of carts) {
+    if (groups.has(c.group)) pool.set(c.group, (pool.get(c.group) ?? 0) + c.foodKg);
   }
-  return days;
+  let days = Infinity;
+  for (const m of fed) {
+    days = Math.min(days, Math.floor(m.foodKg! / foodNeedOf(m.bornDay, day) + EPS));
+  }
+  if (pool.size === 0) return days;
+  // s vozem: den po dni – každý napřed ze svého, pak z vozu hloučku; hlad = první den, kdy nestačí
+  const own = fed.map((m) => m.foodKg!);
+  const need = fed.map((m) => foodNeedOf(m.bornDay, day));
+  // potřeba je kladná – jídlo dojde; mez jen pojistka proti nekonečné smyčce
+  for (let d = 0; d < MAX_FOOD_DAYS; d++) {
+    for (let i = 0; i < fed.length; i++) {
+      const eat = Math.min(own[i]!, need[i]!);
+      own[i] = own[i]! - eat;
+      const short = need[i]! - eat;
+      if (short <= EPS) continue;
+      const g = fed[i]!.group;
+      const left = pool.get(g) ?? 0;
+      if (left + EPS < short) return d;
+      pool.set(g, left - short);
+    }
+  }
+  return MAX_FOOD_DAYS;
 }
 
 /**
- * Zbytek jídla lidí `living`, kteří došli domů (`finishGroup`), do zásob domovské vsi
- * (`journey-food` se záporným kg). Bez zbytku nic.
+ * Zbytek jídla lidí `living`, kteří došli domů (`finishGroup`), a obilí na vozech hloučku `cartKg`
+ * do zásob domovské vsi (`journey-food` se záporným kg). Bez zbytku nic.
  */
 export function bringFoodHome(
   s: JourneyState,
   living: readonly JourneyMember[],
   out: TickOut,
+  cartKg = 0,
 ): void {
-  let kg = 0;
+  let kg = cartKg;
   for (const m of living) kg += m.foodKg ?? 0;
   if (kg > EPS) foodEvent(s, -kg, out, s.home.villageId);
 }

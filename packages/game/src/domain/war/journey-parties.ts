@@ -7,10 +7,12 @@ import { commandFighter } from './battle';
 import { cellKey, type TickContext, type TickOut } from './campaign-tick';
 import type { CampaignPlace } from './campaign-types';
 import { dropHunters } from './hunt-fight';
+import { joinCarts, moveCarts } from './journey-carts';
 import { homeVillage, horseWorkTicks, pickGroom, riderHorse, sendHorse } from './journey-horses';
 import { joinHunt, leaveHunt, quarryOut, startHunt } from './journey-hunt';
 import type {
   FightRef,
+  JourneyCartLoad,
   FightTarget,
   HorseWork,
   JourneyCommand,
@@ -371,14 +373,16 @@ function freshMembers(s: JourneyState, recruits: readonly JourneyRecruit[]): Jou
 }
 
 /**
- * Noví lidé stojí doma v novém hloučku skupiny `party` (id z `nextId`). Jezdec, který vyjel rovnou na
- * koni (starý adaptér s `horseId`), hned ohlásí vsi koně venku (`journey-horse`).
+ * Noví lidé stojí doma v novém hloučku skupiny `party` (id z `nextId`), s nimi vozy ze vsi `carts`
+ * (Úloha B2). Jezdec, který vyjel rovnou na koni (starý adaptér s `horseId`), hned ohlásí vsi koně
+ * venku (`journey-horse`).
  */
 function joinAtHome(
   s: JourneyState,
   party: number,
   fresh: readonly JourneyMember[],
   out: TickOut,
+  carts: readonly JourneyCartLoad[] = [],
 ): void {
   const g: JourneyGroup = {
     id: s.nextId++,
@@ -393,6 +397,7 @@ function joinAtHome(
     crossings: [],
   };
   s.groups.push(g);
+  joinCarts(s, carts, g.id);
   for (const m of fresh) {
     m.group = g.id;
     s.members.push(m);
@@ -406,11 +411,16 @@ function joinAtHome(
  * Noví lidé bez rozkazu stojí doma v nové skupině; její lhůta (3 dny, pak jde domů sama) běží od
  * tohoto taktu – hráč je mezitím může poslat znovu. Nikdo nový – nic.
  */
-function standAtHome(s: JourneyState, fresh: readonly JourneyMember[], out: TickOut): void {
+function standAtHome(
+  s: JourneyState,
+  fresh: readonly JourneyMember[],
+  out: TickOut,
+  carts: readonly JourneyCartLoad[] = [],
+): void {
   if (fresh.length === 0) return;
   const party: JourneyParty = { id: s.nextId++, phase: 'out', arrivedTick: s.tick };
   s.parties.push(party);
-  joinAtHome(s, party.id, fresh, out);
+  joinAtHome(s, party.id, fresh, out, carts);
 }
 
 /**
@@ -440,11 +450,11 @@ function orderPeople(
     (order.kind === 'cross' && directionBetween(from.cell, order.cell) === null) ||
     leavesLocalMap(s, order)
   ) {
-    standAtHome(s, fresh, out);
+    standAtHome(s, fresh, out, command.carts);
     return;
   }
   quitHunt(s, chosen, order.kind !== 'home', out);
-  const target = gatherParty(s, chosen, fresh, out);
+  const target = gatherParty(s, chosen, fresh, out, command.carts);
   mergeGroups(s, target.id, (a, b) => a.arrived && b.arrived && samePlace(a, b));
   orderParty(s, target, order, from);
 }
@@ -462,6 +472,7 @@ function gatherParty(
   chosen: readonly JourneyMember[],
   fresh: readonly JourneyMember[],
   out: TickOut,
+  carts: readonly JourneyCartLoad[] = [],
 ): JourneyParty {
   const parties = new Map(s.parties.map((p) => [p.id, p]));
   const groups = new Map(s.groups.map((g) => [g.id, g]));
@@ -495,7 +506,7 @@ function gatherParty(
     s.groups.push(part);
     for (const m of mine) m.group = part.id;
   }
-  if (fresh.length > 0) joinAtHome(s, target.id, fresh, out);
+  if (fresh.length > 0) joinAtHome(s, target.id, fresh, out, carts);
   for (const p of touched) if (p !== target) stopRest(s, p, out);
   s.parties = s.parties.filter((p) => s.groups.some((g) => g.party === p.id));
   return target;
@@ -982,6 +993,7 @@ export function mergeGroups(
       // stojí na stejném místě – paměť cesty druhého vede sem také
       if (!a.crossings && b.crossings) a.crossings = b.crossings;
       for (const m of s.members) if (m.group === b.id) m.group = a.id;
+      moveCarts(s, b.id, a.id);
     }
   }
   if (gone.size > 0) s.groups = s.groups.filter((g) => !gone.has(g));

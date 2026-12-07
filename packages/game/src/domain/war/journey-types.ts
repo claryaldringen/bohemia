@@ -1,6 +1,6 @@
 import type { NewVillageEvent } from '../village/core/inbox';
 import type { GridCell } from '../village/people/world-grid';
-import type { PersonRef } from '../village/types';
+import type { CartKind, PersonRef } from '../village/types';
 import type { BattleSide, BattleState } from './battle';
 import type {
   CampaignAttack,
@@ -390,6 +390,11 @@ export interface JourneyState {
   /** Boje útočících skupin (`journey-fight.ts`); chybí – žádný neběží (i starší body). */
   fights?: JourneyFight[];
   /**
+   * Vozy s jídlem (groups.md – body 4, 10 a 26; plán 2026-12-06-groups – Úloha B2,
+   * `journey-carts.ts`) – každý jede s jedním hloučkem. Chybí – žádný (i starší body).
+   */
+  carts?: JourneyCart[];
+  /**
    * Vsi rodů ve válce, které výpravu spatřily (`foreign-army` majiteli – groups.md, bod 9; plán
    * 2026-12-06-groups – Úloha A5): každá jednou za výpravu. Chybí – žádná.
    */
@@ -425,6 +430,22 @@ export type JourneyOrder =
   | { kind: 'home' };
 
 /**
+ * Vůz vsi se spřežením ve výpravě (groups.md – body 4, 10 a 26; plán 2026-12-06-groups – Úloha B2):
+ * vůz `cartId` domovské vsi druhu `kind` (táhne ho `DRAFT_OXEN[kind]` volů – voli id nemají) jede
+ * s hloučkem `group` a veze `foodKg` obilí – z něj jedí lidé hloučku, kterým vlastní jídlo
+ * nestačí. Ves ho má pryč (`Cart.journeyId`) do `away-ends`.
+ */
+export interface JourneyCart {
+  cartId: number;
+  kind: CartKind;
+  group: number;
+  foodKg: number;
+}
+
+/** Vůz ze vsi do výpravy – naložený při vyslání (`takeTravelCarts`), zatím bez hloučku. */
+export type JourneyCartLoad = Omit<JourneyCart, 'group'>;
+
+/**
  * Nový člověk ze vsi do výpravy – data z vyslání; jezdec nese `horseId` a `strengthMounted`, muž rodu
  * `line` a luk, kdo cvičil, jízdu.
  */
@@ -450,7 +471,14 @@ export type JourneyRecruit = Pick<
  * (`released` – hloučky na místo `at`, kde obránci stáli; null – nikdo nestojí; Úloha A2).
  */
 export type JourneyCommand =
-  | { kind: 'order'; order: JourneyOrder; people?: number[]; recruits?: JourneyRecruit[] }
+  | {
+      kind: 'order';
+      order: JourneyOrder;
+      people?: number[];
+      recruits?: JourneyRecruit[];
+      /** Vozy ze vsi – jedou s hloučkem nových lidí `recruits` (Úloha B2). */
+      carts?: JourneyCartLoad[];
+    }
   | { kind: 'recall'; cells: GridCell[] }
   | { kind: 'saddle'; people?: number[]; recruits?: JourneyRecruit[] }
   | { kind: 'dismount'; people?: number[] }

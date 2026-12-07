@@ -1637,3 +1637,45 @@ dne narození dospělý), nosnost `WAR.carryKg.man`, dezerce `WAR.hungerDesertPe
   (`fed`), `inbox.test.ts` (`journey-food`, dvě výpravy nad pojistku), `expedition.test.ts` (odběr
   plná a poloprázdná sýpka, pád `create`), `step-journeys-food.test.ts` (worker – ves pána s živou
   dohodou, ukončená dohoda).
+
+## Vozy s jídlem (plán 2026-12-06-groups – Úloha B2 – `domain/war/journey-carts.ts`)
+
+Pravidla: groups.md – body 4, 10, 26 a Rozhodnutí plánu 16 (Vozy). Čísla `CARTS.loadKg` (nosnost),
+`DRAFT_OXEN` (voli vozu), `WAR.pace.herd` (tempo spřežení – voli jako stádo).
+
+- **Stav** – `JourneyState.carts` (`JourneyCart` – `cartId` vozu domovské vsi, `kind`, hlouček
+  `group`, obilí `foodKg`; chybí – žádný). Voli id nemají – vůz jich táhne `DRAFT_OXEN[kind]`. Ves
+  má vůz pryč s `Cart.journeyId`: `cartsAway` ho vynechá z práce, prodeje, stěhování i útěku,
+  `oxenAway` jeho voly (`oxenHome`, `oxenAtWork`, orba). Scéna vsi ho tak u ohrady nekreslí.
+- **Vyslání** – `ExpeditionInput.carts` (id vozů vsi, `cartIds` – celá čísla bez duplicit, nejvýš
+  50); `musterExpedition` (`carryOut`) je pod zámkem vsi pošle jen s rozkazem (`order`) a s lidmi ze
+  vsi, po jejich jídle: `takeTravelCarts(state, ids, journeyId, den)` (mutuje) – vůz vsi, který není
+  pryč, se spřežením doma (`oxenHome` ≥ `DRAFT_OXEN`), naloží obilí do `CARTS.loadKg` z volného obilí
+  (`freeGrainKg` – ves dá, co má) a dostane `journeyId`; ostatní vypadnou. Naložené vozy
+  (`JourneyCartLoad`) jdou do `newJourney` (`NewJourney.carts` – hlouček 0), nebo v záměru `order`
+  (`carts` vedle `recruits`) – `joinAtHome` je přidá k hloučku nových lidí (`joinCarts`, vůz už ve
+  výpravě se přeskočí). Výprava se nezaloží nebo mezitím skončila – `release` vrátí vozy
+  i s obilím. Bez lidí ze vsi (jen členové výpravy) vůz nejede.
+- **Jídlo** – `eatOnRoad`: každý napřed ze svého, co chybí, z vozů svého hloučku (`eatFromCarts`,
+  v pořadí vozů); hladový je, komu nestačí ani vůz. Vůz se po cestě nedoplňuje. `foodDaysLeft(members,
+den, carts)` počítá s vozy hloučků den po dni → `PartyView.foodDays`; `PartyView.carts` – vozy
+  skupiny.
+- **Tempo** – `paceOf` přidá voly vozů skupiny do `herd` (`cartOxen`) – skupina s vozem jde tempem
+  stáda (`marchSpeed`, × `WAR.pace.herd`); po cestě rychleji podle mřížky (průsek × 1,5–1,7).
+- **Kudy** – `moveGroups` dá hloučku s vozem mřížku `cartGridOf` (`gridForGroup`; `settleGoal`,
+  `stepMover` a `planMoverLeg` berou `GridFn`, výchozí `gridOf`): mřížka mapy, v níž je neprůchodný
+  i řidší okraj lesa – `forestInterior(…, 0)` (celý les; mez `limitM`, paměť po buňce a mezi) bez pasek
+  vsi (`withoutClearings(…, 0)` – jen buňky paseky) – kromě průseků cest a mostů (`MARCH_ROAD`,
+  `MARCH_BRIDGE`); paměť v `ctx.grids` (`cart:` + políčko a den). Cíl v lese se posune na nejbližší
+  místo, kam vůz dojede (`settleGoal`). Paseky nejsou det-math – jen server; kurzor v prohlížeči
+  zatím ukazuje průchodnost pěších.
+- **Hloučky** – spojení (`mergeGroups`) vezme vozy s sebou (`moveCarts`); z hloučku, ze kterého odejde
+  jen část, vůz zůstane zbytku (`gatherParty` – celý hlouček si nechá id i vůz); dezertuje-li celý
+  hlouček, vůz jde s dezertéry domů (`desert`). Hlouček bez živých (`afterLosses`) – vozy výprava
+  dál nevede (`dropLostCarts`), obilí propadne a ves je dostane zpět s koncem výpravy.
+- **Návrat** – `finishGroup`: `cartsHome` vozy hloučku z výpravy odebere, obilí na nich jde s jídlem
+  lidí do vsi (`bringFoodHome` – `cartKg`) a `away-ends` nese `cartIds`; ves (`returnCarts` v `inbox.ts`)
+  smaže `journeyId` vozům `cartIds`, `away-ends` bez `personIds` (konec výpravy) všem vozům výpravy.
+- **Testy** – `journey-carts.test.ts` (naložení, spřežení, ves a `away-ends`, jídlo z vozu, prázdný
+  vůz a dezerce, `foodDaysLeft`, tempo, návrat s obilím, rozdělení, vcelku = po kouscích, `cartGridOf`
+  a hlouček s vozem u lesa), `expedition.test.ts` (vůz s lidmi ze vsi, záměr s vozem, pád `create`).

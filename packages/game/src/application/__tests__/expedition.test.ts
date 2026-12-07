@@ -6,7 +6,7 @@ import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { horse, horseVillage, START, YEAR } from '../../domain/village/__tests__/horse-fixtures';
 import { isAway } from '../../domain/village/people/people';
 import { WILDLIFE_LAND } from '../../domain/village/rules/rules-wildlife';
-import type { Person, VillageState } from '../../domain/village/types';
+import type { Pen, Person, VillageState } from '../../domain/village/types';
 import { freshWildlife } from '../../domain/village/wildlife/wildlife';
 import { endAway } from '../../domain/vassalage/guests';
 import {
@@ -112,6 +112,19 @@ const input = (homeId: string, people: number[], command: ExpeditionCommand): Ex
   command,
   now: NOW,
 });
+
+/** Ohrada spřežení s `oxen` vycvičenými voly (Úloha B2). */
+function oxPen(oxen: number): Pen {
+  return {
+    id: 91,
+    species: 'team',
+    cell: { x: 2, y: 2 },
+    x: 30,
+    z: 30,
+    builtDay: 0,
+    oxen: Array.from({ length: oxen }, () => ({ trainedDay: 0 })),
+  };
+}
 
 async function villageOf(w: World): Promise<VillageState> {
   return (await w.villages.find(w.homeId))!.state;
@@ -480,6 +493,59 @@ describe('musterExpedition – přidání lidí ze vsi', () => {
     expect((await villageOf(w)).people.some((p) => p.away !== undefined)).toBe(false);
     expect((await villageOf(w)).storesKg).toBeCloseTo(before, 9);
     expect(w.journeys.rows.size).toBe(0);
+  });
+
+  it('vozy s jídlem (Úloha B2): vůz se spřežením vyjede naložený s lidmi ze vsi', async () => {
+    const w = await setup((s) => {
+      s.storesKg = 2000;
+      s.reservedSeedKg = 0;
+      s.pens = [...(s.pens ?? []), oxPen(2)];
+      s.carts = [
+        { id: 1, kind: 'two-wheel', builtDay: s.lastDay - 10 },
+        { id: 2, kind: 'four-wheel', builtDay: s.lastDay - 10 },
+      ];
+    });
+    const before = await villageOf(w);
+    const day = before.lastDay;
+    const food = travelFoodKg(personOf(before, 20).bornDay, day);
+    // čtyřkolák vezme oba voly – dvoukolák už nemá spřežení
+    await musterExpedition(w.deps, { ...input(w.homeId, [20], GO), carts: [2, 1] });
+    const after = await villageOf(w);
+    expect(after.carts!.map((c) => c.journeyId)).toEqual([undefined, 'jny-1']);
+    expect(after.storesKg).toBeCloseTo(2000 - food - 800, 9);
+    const j = await journeyOf(w, 'jny-1');
+    expect(j.carts).toEqual([{ cartId: 2, kind: 'four-wheel', group: 0, foodKg: 800 }]);
+
+    // s výpravou: vůz jde záměrem s novými lidmi; bez lidí ze vsi vůz nejede
+    const w2 = await setup((s) => {
+      s.storesKg = 2000;
+      s.reservedSeedKg = 0;
+      s.pens = [...(s.pens ?? []), oxPen(2)];
+      s.carts = [{ id: 1, kind: 'two-wheel', builtDay: s.lastDay - 10 }];
+    });
+    await musterExpedition(w2.deps, input(w2.homeId, [20], GO));
+    await musterExpedition(w2.deps, { ...input(w2.homeId, [20], GO), carts: [1] });
+    expect((await villageOf(w2)).carts![0]!.journeyId).toBeUndefined();
+    await musterExpedition(w2.deps, { ...input(w2.homeId, [22], GO), carts: [1] });
+    expect((await villageOf(w2)).carts![0]!.journeyId).toBe('jny-1');
+    const body = w2.journeys.intents.at(-1)!.body as Extract<JourneyCommand, { kind: 'order' }>;
+    expect(body.carts).toEqual([{ cartId: 1, kind: 'two-wheel', foodKg: 400 }]);
+  });
+
+  it('pád create → vůz zpět doma i s obilím', async () => {
+    const w = await setup((s) => {
+      s.storesKg = 2000;
+      s.reservedSeedKg = 0;
+      s.pens = [...(s.pens ?? []), oxPen(1)];
+      s.carts = [{ id: 1, kind: 'two-wheel', builtDay: s.lastDay - 10 }];
+    });
+    w.journeys.failCreate = new Error('db');
+    await expect(
+      musterExpedition(w.deps, { ...input(w.homeId, [20], GO), carts: [1] }),
+    ).rejects.toThrow('db');
+    const after = await villageOf(w);
+    expect(after.carts![0]!.journeyId).toBeUndefined();
+    expect(after.storesKg).toBeCloseTo(2000, 9);
   });
 
   it('člověk z hloučku, který právě došel domů → away; s dalšími jde jen zbytek', async () => {

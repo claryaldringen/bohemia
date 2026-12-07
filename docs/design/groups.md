@@ -151,6 +151,19 @@ kódu. Fáze A dá Útok dnešní výpravě, fáze B převede tažení na skupin
       nevezmou víc, než ves má nad pojistkou. Obě vidí stav vsi ke konci předchozího dne – co by
       druhé ves už nedala, lidé nesou (nejvýš jedno doplnění).
     - Dohoda se bere k okamžiku kroku – po vypovězení ves pána ani vazala nic nedá.
+    - Vozy s jídlem (Úloha B2, 7. 12. 2026, návrh Clauda – body 4, 10 a 26): vůz vsi jede se
+      spřežením, které ho táhne (dvoukolák jeden vůl, čtyřkolák dva), jen když jsou voli doma; vyjede
+      s lidmi ze vsi při rozkazu a naloží obilí do své nosnosti (dvoukolák 400 kg, čtyřkolák 800 kg)
+      z toho, co ves dá po jídle lidí (ves dá, co má). Doma pak vůz ani jeho voli nepracují.
+    - Vůz jede s jedním hloučkem; jeho lidé z něj jedí, až jim vlastní jídlo dojde. Po cestě se vůz
+      nedoplňuje. Číslo dní u obilí v panelu skupiny počítá i s vozy.
+    - Tempo spřežení je tempo stáda (polovina pěšího) – voli jsou dobytek; po cestě je skupina
+      s vozem rychlejší než přes louku jako každá skupina. Kam vůz nesmí (les i řidší okraj mimo
+      cestu), hlouček s vozem nejde – dojde na nejbližší místo, kam vůz dojede.
+    - Při rozdělení zůstane vůz s těmi, kdo v hloučku zůstali; při spojení jde s nimi. Dezertuje-li
+      celý hlouček, odveze vůz domů. Padne-li celý hlouček, obilí na voze propadne a vůz se vrátí
+      do vsi až s koncem výpravy – kořist vozů přijde s rabováním (Úloha B4).
+    - Vůz se vrátí s hloučkem i s obilím, které na něm zbylo.
 17. **Převod tažení** – běžící tažení mimo boj se převede na výpravu se stejným id; tažení v boji
     doběhne a převede se po něm. Nová tažení pak nevznikají.
 

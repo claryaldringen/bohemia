@@ -81,18 +81,21 @@ export function addCart(state: VillageState, kind: CartKind, day: number): Cart 
 
 /**
  * Vozy, které jsou s výpravou na cestě (id) – i vůz, který veze platbu za kování k vozu (wagons.md
- * – Kování vozů; `ironTrip.cartId` u dílny tesaře – bez obydlí ve vstupu jen výpravy) a vozy
- * s nákupem u sousedů (crafts.md – Nákup u sousedů, Vozy). S `workDay` jen výpravy, které už
- * vyrazily (`departedBy` – vozy práce dne); bez něj všechny (plán výpravy).
+ * – Kování vozů; `ironTrip.cartId` u dílny tesaře – bez obydlí ve vstupu jen výpravy), vozy
+ * s nákupem u sousedů (crafts.md – Nákup u sousedů, Vozy) a vozy s jídlem skupiny na mapě
+ * (`Cart.journeyId` – groups.md, bod 4). S `workDay` jen výpravy, které už vyrazily (`departedBy` –
+ * vozy práce dne); bez něj všechny (plán výpravy).
  */
 export function cartsAway(
   state: Pick<VillageState, 'trade'> & {
     dwellings?: VillageState['dwellings'];
     purchases?: VillageState['purchases'];
+    carts?: VillageState['carts'];
   },
   workDay?: number,
 ): Set<number> {
   const away = new Set<number>();
+  for (const c of state.carts ?? []) if (c.journeyId !== undefined) away.add(c.id);
   for (const e of state.trade?.expeditions ?? []) {
     if (departedBy(e, workDay)) for (const id of e.carts ?? []) away.add(id);
   }

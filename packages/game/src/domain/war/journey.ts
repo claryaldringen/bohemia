@@ -27,6 +27,7 @@ import type {
 } from './campaign-types';
 import type { HuntStart } from './hunt-beaters';
 import { abandonFights, fightTick } from './journey-fight';
+import { cartOxen, cartsHome, dropLostCarts, gridForGroup, joinCarts } from './journey-carts';
 import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntTick, startHunt } from './journey-hunt';
 import { finishHorseWork, loseHorses } from './journey-horses';
@@ -41,6 +42,7 @@ import {
   turnHome,
 } from './journey-parties';
 import type {
+  JourneyCartLoad,
   JourneyGroup,
   JourneyIntent,
   JourneyOrder,
@@ -95,6 +97,8 @@ export interface NewJourney {
   startMs: number;
   /** Lidé výpravy – všichni ve skupině 0 a hloučku 0 doma. */
   recruits: JourneyRecruit[];
+  /** Vozy s jídlem ze vsi (Úloha B2) – jedou s hloučkem 0; chybí – žádné. */
+  carts?: JourneyCartLoad[];
   /** První rozkaz (lord-control.md – Rozkazy); chybí – skupina stojí doma a čeká. */
   order?: JourneyOrder;
   /**
@@ -148,6 +152,7 @@ export function newJourney(input: NewJourney, clock: WorldClock): JourneyState {
     parties: people ? [{ id: 0, phase: 'out', arrivedTick: tick }] : [],
     nextId: 1,
   };
+  if (people) joinCarts(state, input.carts ?? [], 0);
   if (input.order && people) orderParty(state, state.parties[0]!, input.order, state.groups[0]!);
   if (input.hunt) startHunt(state, input.hunt, tick);
   return state;
@@ -397,6 +402,7 @@ function afterLosses(s: JourneyState, out: TickOut): void {
     s.groups = s.groups.filter((g) => !gone.has(g.id));
     s.members = s.members.filter((m) => !gone.has(m.group));
     s.parties = s.parties.filter((p) => s.groups.some((g) => g.party === p.id));
+    dropLostCarts(s);
   }
   settleDone(s, out);
 }
@@ -487,10 +493,13 @@ function predators(s: JourneyState, ctx: TickContext, out: TickOut): void {
   if (hit) afterLosses(s, out);
 }
 
-/** Složení skupiny `party` pro tempo (`marchSpeed`) – živí ze všech jejích hloučků; stádo nevede. */
+/**
+ * Složení skupiny `party` pro tempo (`marchSpeed`) – živí ze všech jejích hloučků; stádo nevede.
+ * Voli vozů skupiny jdou jako stádo (tempo spřežení – groups.md, bod 26; Úloha B2, návrh Clauda).
+ */
 function paceOf(s: JourneyState, party: number): GroupPace {
   const groups = new Set(s.groups.filter((g) => g.party === party).map((g) => g.id));
-  const pace: GroupPace = { onFoot: 0, riders: 0, woundedOnFoot: 0, herd: 0 };
+  const pace: GroupPace = { onFoot: 0, riders: 0, woundedOnFoot: 0, herd: cartOxen(s, groups) };
   for (const m of s.members) {
     if (m.status !== 'active' || !groups.has(m.group)) continue;
     if (m.mounted) pace.riders++;
@@ -552,13 +561,15 @@ function moveGroups(s: JourneyState, ctx: TickContext, out: TickOut): void {
     // hlouček zastavený hlídkou to zkusí znovu až další den (`patrolStep`)
     if (g.patrolHeld === s.day) continue;
     const returning = party.phase === 'returning';
-    if (!returning) settleGoal(g, s.day, ctx);
+    // hlouček s vozem jde jen tudy, kudy vůz smí (groups.md – bod 26)
+    const grids = gridForGroup(s, g.id);
+    if (!returning) settleGoal(g, s.day, ctx, grids);
     const before = g.cell;
     const start = stepStart(g);
     const speed = speeds.get(party.id)!;
-    let step = stepMover(g, g.goal.pos, speed, s.day, ctx);
+    let step = stepMover(g, g.goal.pos, speed, s.day, ctx, grids);
     if (step === 'stuck' && returning && retraceCrossings(g, g.goal)) {
-      step = stepMover(g, g.goal.pos, speed, s.day, ctx);
+      step = stepMover(g, g.goal.pos, speed, s.day, ctx, grids);
     }
     // uvízlý návrat stojí, ale nedošel – výprava běží dál
     if (step === 'stuck' && returning) continue;
@@ -730,7 +741,8 @@ function bringPlague(s: JourneyState, villageId: string, out: TickOut): void {
 function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out: TickOut): void {
   const living = s.members.filter((m) => m.group === g.id && m.status === 'active');
   shareKnowledge(s, g.cell, out);
-  bringFoodHome(s, living, out);
+  const carts = cartsHome(s, g.id);
+  bringFoodHome(s, living, out, carts.foodKg);
   const day = s.day + 1;
   // poslední hlouček bez lovu ohlásí konec výpravy (`settleDone` níž)
   const last = s.hunt === undefined && s.groups.every((x) => x === g);
@@ -744,6 +756,7 @@ function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out:
         refId: s.id,
         untilDay: day,
         personIds: living.map((m) => m.ref.personId),
+        ...(carts.cartIds.length > 0 ? { cartIds: carts.cartIds } : {}),
         ...(carriesPlague(s.plagueUntil, day) ? { plague: true as const } : {}),
       },
     });

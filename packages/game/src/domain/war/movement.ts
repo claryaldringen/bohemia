@@ -70,6 +70,12 @@ export interface Mover {
 export type MoverStep = 'moved' | 'crossed' | 'arrived' | 'stuck';
 
 /**
+ * Mřížka pochodu mapy políčka v den – výchozí `gridOf`; hlouček s vozem `cartGridOf` (les bez cesty
+ * neprůchodný – groups.md, bod 26).
+ */
+export type GridFn = (cell: GridCell, day: number, ctx: TickContext) => MarchGrid;
+
+/**
  * Úsek po mapě: k okraji ve směru dalšího políčka trasy, nebo k cíli `goal` (poloha na poslední
  * mapě); null = nemá kudy. Okrajem jen tam, kde je protějšek okrajové buňky na sousední mapě
  * (`edgeCrossing` středu buňky) průchozí (Rozhodnutí 8) – mřížku sousední mapy dá `gridOf` (mapu
@@ -84,14 +90,15 @@ export function planMoverLeg(
   goal: Pos,
   day: number,
   ctx: TickContext,
+  gridFor: GridFn = gridOf,
 ): CampaignLeg | null {
-  const grid = gridOf(m.cell, day, ctx);
+  const grid = gridFor(m.cell, day, ctx);
   const nextCell = m.route[0];
   let path;
   const back = nextCell === undefined ? null : retraced(m, nextCell);
   if (back !== null && nextCell !== undefined) {
     // zpět, kudy přišel: k místu přechodu a přes okraj – jen je-li místo, odkud přišel, průchozí
-    const there = gridOf(nextCell, day, ctx);
+    const there = gridFor(nextCell, day, ctx);
     const at = edgeCrossing(back.from, back.to, back.pos);
     path = there.pace[marchCellAt(there, back.pos)]! > 0 ? marchPath(grid, m.pos, at) : null;
   } else if (nextCell !== undefined) {
@@ -99,7 +106,7 @@ export function planMoverLeg(
     if (direction === null) {
       path = null;
     } else {
-      const next = gridOf(nextCell, day, ctx);
+      const next = gridFor(nextCell, day, ctx);
       const there = (c: number): number =>
         marchCellAt(next, edgeCrossing(m.cell, nextCell, marchCellCenter(grid, c)));
       const onward = onwardArea(next, nextCell, m.route[1], goal);
@@ -229,10 +236,11 @@ export function stepMover(
   stepM: number,
   day: number,
   ctx: TickContext,
+  gridFor: GridFn = gridOf,
 ): MoverStep {
   if (m.leg === null) {
     if (m.stuckDay === day) return 'stuck';
-    m.leg = planMoverLeg(m, goal, day, ctx);
+    m.leg = planMoverLeg(m, goal, day, ctx, gridFor);
     if (m.leg === null) {
       m.stuckDay = day;
       return 'stuck';
@@ -299,10 +307,15 @@ export function sendGroup(g: CampaignGroup, to: CampaignPlace): void {
  * plánu 2026-11-16-dense-forest). Průchodný cíl beze změny; když dosažitelné místo není žádné, cíl
  * zůstane a skupina stojí (záměr hráče k takovému místu odmítne už use-case).
  */
-export function settleGoal(g: CampaignGroup, day: number, ctx: TickContext): void {
+export function settleGoal(
+  g: CampaignGroup,
+  day: number,
+  ctx: TickContext,
+  gridFor: GridFn = gridOf,
+): void {
   const goal = g.goal;
   if (goal === null || g.leg !== null || g.route.length > 0 || !sameCell(g.cell, goal.cell)) return;
-  const pos = reachableGoal(gridOf(g.cell, day, ctx), g.pos, goal.pos);
+  const pos = reachableGoal(gridFor(g.cell, day, ctx), g.pos, goal.pos);
   if (pos === null || pos === goal.pos) return;
   g.orderedPos ??= { x: goal.pos.x, z: goal.pos.z };
   g.goal = { cell: { ...goal.cell }, pos };

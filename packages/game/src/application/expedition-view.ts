@@ -20,6 +20,7 @@ import {
   type JourneyFight,
   type JourneyHunt,
   type JourneyMember,
+  type JourneyCart,
   type JourneyParty,
   type JourneyState,
   type MemberHorse,
@@ -75,6 +76,11 @@ export interface PartyView {
    * nikdo nenese jídlo (výprava vyslaná dřív, jí doma).
    */
   foodDays?: number;
+  /**
+   * Vozy s jídlem hloučků skupiny (Úloha B2 – `JourneyState.carts`): vůz vsi, druh, hlouček a obilí
+   * na něm (kg). Chybí – žádný.
+   */
+  carts?: JourneyCart[];
   groups: {
     id: number;
     cell: GridCell;
@@ -308,7 +314,9 @@ function partyView(
 ): PartyView {
   const groups = state.groups.filter((g) => g.party === party.id);
   const people = membersOf(state, party.id).filter((m) => m.status === 'active');
-  const foodDays = foodDaysLeft(people, state.day);
+  const groupIds = new Set(groups.map((g) => g.id));
+  const carts = (state.carts ?? []).filter((c) => groupIds.has(c.group));
+  const foodDays = foodDaysLeft(people, state.day, carts);
   return {
     id: party.id,
     phase: party.phase,
@@ -320,6 +328,7 @@ function partyView(
     ...(party.attack ? { attack: structuredClone(party.attack) } : {}),
     ...(party.engaged ? { engaged: { ...party.engaged } } : {}),
     ...(foodDays === null ? {} : { foodDays }),
+    ...(carts.length > 0 ? { carts: carts.map((c) => ({ ...c })) } : {}),
     groups: groups.map((g) => {
       const setOut = groupSetOut(state, g);
       const patrol = spots?.get(patrolKey(state.id, g.id));

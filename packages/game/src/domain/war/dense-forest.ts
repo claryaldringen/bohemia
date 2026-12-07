@@ -14,33 +14,38 @@ import { WAR } from './rules-war';
 // prohlížeč je obtiskne jen pro nápovědu kurzoru (`browserMarchGrid`), jiný engine tam smí
 // hranici lesa posunout o buňku.
 
-/** Vnitřky lesa po krajinách a velikostech buňky (krajina se nemění – vrstva platí stále). */
-const interiorCache = new WeakMap<Landscape, Map<number, Uint8Array>>();
+/** Vnitřky lesa po krajinách, velikostech buňky a mezích (krajina se nemění – vrstva platí stále). */
+const interiorCache = new WeakMap<Landscape, Map<string, Uint8Array>>();
 
 /**
- * Vnitřek lesa v buňkách mřížky: 1 = vzdálenost středu buňky od okraje lesa je větší než
- * `WAR.march.denseForestM`. Pole lesa je bilineární mezi body sítě, takže čtverec sítě se všemi
+ * Vnitřek lesa v buňkách mřížky: 1 = vzdálenost středu buňky od okraje lesa je větší než `limitM`
+ * (výchozí `WAR.march.denseForestM`; 0 – celý les i s řidším okrajem, kudy vůz nesmí – groups.md,
+ * bod 26). Pole lesa je bilineární mezi body sítě, takže čtverec sítě se všemi
  * rohy nad mezí je vnitřek celý a se všemi pod mezí není vnitřkem nikde – přesný dotaz se
  * ptá jen u čtverců s rohy na obou stranách (výsledek se neliší od dotazu u každé buňky).
  */
-export function forestInterior(l: Landscape, geo: MarchGeometry): Uint8Array {
+export function forestInterior(
+  l: Landscape,
+  geo: MarchGeometry,
+  limitM: number = WAR.march.denseForestM,
+): Uint8Array {
   let bySize = interiorCache.get(l);
   if (!bySize) {
     bySize = new Map();
     interiorCache.set(l, bySize);
   }
-  const known = bySize.get(geo.cellM);
+  const key = `${geo.cellM}:${limitM}`;
+  const known = bySize.get(key);
   if (known) return known;
-  const result = computeInterior(l, geo);
-  bySize.set(geo.cellM, result);
+  const result = computeInterior(l, geo, limitM);
+  bySize.set(key, result);
   return result;
 }
 
-function computeInterior(l: Landscape, geo: MarchGeometry): Uint8Array {
+function computeInterior(l: Landscape, geo: MarchGeometry, limit: number): Uint8Array {
   // krajina bez lesního políčka les nemá (maska 0, šum ji nad hranici 0,5 nezvedne) – pole lesa
   // se nestaví
   if (!l.surface.includes(SURFACE_CODES.forest)) return new Uint8Array(geo.width * geo.height);
-  const limit = WAR.march.denseForestM;
   const field = buildForestField(l, { remember: false });
   const n = field.resolution;
   const extent = l.size * l.cellSizeM;
@@ -79,8 +84,9 @@ function computeInterior(l: Landscape, geo: MarchGeometry): Uint8Array {
 }
 
 /**
- * Vnitřek lesa bez pasek: buňka se středem do `WAR.march.denseForestM` od vymýceného políčka
- * (čtverec) nebo plochy pod stavbou (mnohoúhelník) hustým lesem není. Bez pasek vrátí týž objekt,
+ * Vnitřek lesa bez pasek: buňka se středem do `reachM` (výchozí `WAR.march.denseForestM`; 0 – jen
+ * buňky paseky, les vozu) od vymýceného políčka (čtverec) nebo plochy pod stavbou (mnohoúhelník)
+ * hustým lesem není. Bez pasek vrátí týž objekt,
  * jinak kopii. Paseky se nejdřív převedou na buňky (střed buňky uvnitř; u plochy i buňka, ve
  * které leží její roh – úzký pás opevnění, plot 1 m, mine středy buněk 2,5 m celý) a pak se každá
  * obtiskne kruhem o poloměru meze v buňkách (`dx² + dy² ≤ r²`, celá čísla).
@@ -89,6 +95,7 @@ export function withoutClearings(
   interior: Uint8Array,
   geo: MarchGeometry,
   cleared: ClearedForest,
+  reachM: number = WAR.march.denseForestM,
 ): Uint8Array {
   if (cleared.tiles.length === 0 && cleared.areas.length === 0) return interior;
   const { width, height, cellM } = geo;
@@ -132,7 +139,7 @@ export function withoutClearings(
     }
   }
   // kruh meze v buňkách: posuny (dx, dy) s dx² + dy² ≤ r²
-  const reach = WAR.march.denseForestM / cellM;
+  const reach = reachM / cellM;
   const r2 = Math.floor(reach * reach + 1e-9);
   const span = Math.floor(reach + 1e-9);
   const offsets: number[] = [];

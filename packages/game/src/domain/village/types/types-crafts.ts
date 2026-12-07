@@ -398,6 +398,11 @@ export interface Cart {
   id: number;
   kind: CartKind;
   builtDay: number;
+  /**
+   * Výprava (id), se kterou vůz i se spřežením jede (groups.md – bod 4; plán 2026-12-06-groups –
+   * Úloha B2) – doma nevozí, voli neorají, dokud se nevrátí (`away-ends`). Chybí – doma.
+   */
+  journeyId?: string;
 }
 
 /**
