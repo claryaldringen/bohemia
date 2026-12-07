@@ -1,4 +1,4 @@
-import type { NewVillageEvent, VillageEvent } from '../../domain/village';
+import type { CaravanLedgerEntry, NewVillageEvent, VillageEvent } from '../../domain/village';
 import type { GridCell } from '../../domain/village/people/world-grid';
 import type {
   CaravanDaySave,
@@ -84,7 +84,10 @@ export class CaravanInbox implements Pick<VillageInbox, 'post'> {
   }
 }
 
-/** Sídlo na mapě: jedna ves se stezkou kostry (zastávka, s morem `plague`), nebo bez vsi; bez povodní. */
+/**
+ * Sídlo na mapě: jedna ves se stezkou kostry (zastávka, s morem `plague`, s vyúčtováním kupců
+ * karavan `ledger` ze souhrnu vsi), nebo bez vsi; bez povodní.
+ */
 export function caravanRow(
   cell: GridCell,
   options: {
@@ -92,6 +95,7 @@ export function caravanRow(
     weatherSeed?: number | null;
     milliDays?: number;
     plague?: boolean;
+    ledger?: CaravanLedgerEntry[];
   } = {},
 ): CaravanMapRow {
   const key = `${cell.x},${cell.y}`;
@@ -108,6 +112,7 @@ export function caravanRow(
               asleep: false,
               caravanFacts: { milliDays: options.milliDays ?? 1000, fordBridges: false },
               ...(options.plague ? { plague: true } : {}),
+              ...(options.ledger ? { ledger: options.ledger } : {}),
             },
           ],
   };

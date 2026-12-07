@@ -1,4 +1,5 @@
 import type { Landscape } from '../domain/landscape';
+import type { CaravanLedgerEntry, TradeGoods } from '../domain/village';
 import type { GridCell } from '../domain/village/people/world-grid';
 import type { CaravanPlan, CaravanPoint } from '../domain/world';
 
@@ -38,6 +39,35 @@ export interface MerchantCaravan {
    * den – vždy na `PLAGUE.carryDays` dní. Chybí – nikdy mor nenesla.
    */
   plagueUntil?: number;
+  /**
+   * Mince v ruce karavany (plán kupecké ekonomiky 2026-12-06 – Rozhodnutí plánu 4–7; markets.md –
+   * Kupecká karavana, body 3 a 4): při vjezdu `caravanPurse()`, ubývá díly zastávek (`handed`)
+   * a mýtem, přibývá vyúčtováním (`settleHanded`). Chybí – karavana vjela před měšcem, první krok
+   * ji doplní (`withPurse`).
+   */
+  purse?: number;
+  /** Náklad karavany – zboží koupené kupci ve vsích (z vyúčtování). Chybí = prázdný. */
+  cargo?: TradeGoods;
+  /** Nákupní ceny nákladu v mincích za kg či kus (Úloha 3b). Chybí = žádné. */
+  costs?: TradeGoods;
+  /** Díly předané vsím, které ještě nevyúčtovaly (ves je drží, karavana s nimi nepočítá). */
+  handed?: CaravanHanded[];
+  /**
+   * Den posledního použitého vyúčtování podle vsi (návrh Clauda – Review Focus 1): zápis téhož nebo
+   * staršího dne už díl nepokryje, ani když ves nový díl zpracuje pozdě. Chybí = žádné.
+   */
+  settled?: Record<string, number>;
+}
+
+/**
+ * Díl zastávky předaný vsi zápisem `merchants-arrive` (`CaravanHandout` – plán kupecké ekonomiky
+ * 2026-12-06, Rozhodnutí plánu 5): ves, den zápisu, mince a náklad (Úloha 3b).
+ */
+export interface CaravanHanded {
+  villageId: string;
+  day: number;
+  coins: number;
+  cargo?: TradeGoods;
 }
 
 /** Ves sídla pro karavany – živá či spící a fakta stezky ze souhrnu. */
@@ -59,6 +89,11 @@ export interface CaravanMapVillage {
    * Chybí – bez moru.
    */
   readonly plague?: boolean;
+  /**
+   * Vyúčtování kupců karavan, kteří z trhu vsi odjeli (`VillageDigest.caravanLedger` souhrnu uložené
+   * verze – plán kupecké ekonomiky 2026-12-06, Rozhodnutí plánu 12). Chybí – žádné.
+   */
+  readonly ledger?: readonly CaravanLedgerEntry[];
 }
 
 /** Aktivní sídlo na mapě světa – co svět karavan ví o mapě se sídlem. */

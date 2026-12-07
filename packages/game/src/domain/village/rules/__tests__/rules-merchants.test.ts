@@ -11,6 +11,10 @@ describe('CARAVANS', () => {
     expect(CARAVANS).toEqual({
       people: 8,
       animals: 8,
+      // 4 čtyřkoláky (8 zvířat = 4 spřežení) a 8 lidí po 25 kg – nosnost karavany (plán kupecké
+      // ekonomiky 2026-12-06 – Rozhodnutí plánu 4)
+      carts: 4,
+      loadKg: 3_400,
       hayKgPerAnimalDay: 6,
       // jídlo na cestu do druhé další vsi, nejvýš 30 dní (markets.md – Karavana jí, Martin 6. 12. 2026)
       foodStops: 2,

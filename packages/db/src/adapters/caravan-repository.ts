@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import {
   isCurrentDigest,
+  type CaravanLedgerEntry,
   type CaravanMapRow,
   type CaravanMapVillage,
   type CaravanRepository,
@@ -27,6 +28,35 @@ function factsOf(value: unknown): CaravanMapVillage['caravanFacts'] {
   return { milliDays, fordBridges, ...(typeof trailM === 'number' ? { trailM } : {}) };
 }
 
+/** Zboží zápisu vyúčtování – jen číselné položky (tvar, ne obsah). */
+function goodsOf(value: unknown): CaravanLedgerEntry['bought'] | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const out: Record<string, number> = {};
+  for (const [good, amount] of Object.entries(value)) {
+    if (typeof amount === 'number' && Number.isFinite(amount)) out[good] = amount;
+  }
+  return out as CaravanLedgerEntry['bought'];
+}
+
+/**
+ * Vyúčtování kupců karavan ze souhrnu (`VillageDigest.caravanLedger` – plán kupecké ekonomiky
+ * 2026-12-06, Rozhodnutí plánu 12): jen pole a v něm zápisy platného tvaru (klíč, den, mince,
+ * zboží); jinak null.
+ */
+function ledgerOf(value: unknown): CaravanLedgerEntry[] | null {
+  if (!Array.isArray(value)) return null;
+  const out: CaravanLedgerEntry[] = [];
+  for (const item of value as unknown[]) {
+    if (typeof item !== 'object' || item === null) continue;
+    const { key, day, coins, bought, paid, cargo } = item as Record<string, unknown>;
+    if (typeof key !== 'string' || typeof day !== 'number' || typeof coins !== 'number') continue;
+    const goods = [goodsOf(bought), goodsOf(paid), goodsOf(cargo)] as const;
+    if (goods[0] === null || goods[1] === null || goods[2] === null) continue;
+    out.push({ key, day, coins, bought: goods[0], paid: goods[1], cargo: goods[2] });
+  }
+  return out;
+}
+
 /**
  * Fakta map jedním dotazem `settlement` ⋈ `village` – aktivní sídla s políčkem (`onCells` – jen na
  * zadaných mapách) a jejich vsi v pořadí založení.
@@ -45,6 +75,7 @@ async function mapRows(db: Database, onCells?: SQL): Promise<CaravanMapRow[]> {
       shape: sql<number | null>`(${village.digest}->>'v')::int`,
       facts: sql<unknown>`${village.digest}->'caravanFacts'`,
       plague: sql<unknown>`${village.digest}->'plague'`,
+      ledger: sql<unknown>`${village.digest}->'caravanLedger'`,
     })
     .from(settlement)
     .leftJoin(village, eq(village.settlementId, settlement.id))
@@ -72,11 +103,13 @@ async function mapRows(db: Database, onCells?: SQL): Promise<CaravanMapRow[]> {
     }
     if (row.villageId === null) continue;
     const current = row.digestVersion === row.version && isCurrentDigest({ v: row.shape });
+    const ledger = current ? ledgerOf(row.ledger) : null;
     map.villages.push({
       id: row.villageId,
       asleep: row.asleep ?? false,
       caravanFacts: current ? factsOf(row.facts) : null,
       plague: current && row.plague === true,
+      ...(ledger ? { ledger } : {}),
     });
   }
   return [...out.values()];
@@ -86,8 +119,8 @@ async function mapRows(db: Database, onCells?: SQL): Promise<CaravanMapRow[]> {
  * Drizzle adaptér portu CaravanRepository (markets.md – Mýto a cesty karavan; plán mostů –
  * Úloha 5): karavany jako jsonb po klíči, jeden řádek stavu světa, paměť mýt po políčkách a paměť
  * moru po vsích (plán nákaz – Úloha 6). Fakta map jedním dotazem `settlement` ⋈ `village` – ze
- * souhrnu jen verze tvaru a pole `caravanFacts` a `plague` (stav vsi se nepřenáší); souhrn starší
- * verze stavu nebo jiného tvaru → fakta null a bez moru.
+ * souhrnu jen verze tvaru a pole `caravanFacts`, `plague` a `caravanLedger` (stav vsi se
+ * nepřenáší); souhrn starší verze stavu nebo jiného tvaru → fakta null, bez moru a bez vyúčtování.
  */
 export function createCaravanRepository(db: Database): CaravanRepository {
   return {

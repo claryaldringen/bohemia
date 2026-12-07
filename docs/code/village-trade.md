@@ -1002,7 +1002,7 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
     `CaravanLedgerEntry` – klíč, den odjezdu, mince v ruce, `bought` (i otroci), `paid`, `cargo: {}`;
     zápisy starší než `CARAVANS.ledgerDays` (365 – technická mez paměti) ves s dalším odjezdem
     zapomene. Souhrn vsi je nese (`VillageDigest.caravanLedger`, verze tvaru beze změny) – svět
-    karavan si je přečte (Úloha 2b). Zanikne-li ves s kupcem na trhu (`merchantsLeave`), díl
+    karavan si je přečte (Karavany kupců – svět, Měšec níž). Zanikne-li ves s kupcem na trhu (`merchantsLeave`), díl
     propadne. Ves s 50 kg medu a 5 kg vosku na prodej, kupec s dílem 336 mincí (měšec 3 360 ÷ 10
     zastávek): koupí med i vosk celé a obilí na 10 dní za 6 mincí (jako kupec bez dna), 330 mincí
     vrátí vyúčtováním; cena medu za den × 1,015 místo × 1,031 (díl chce za výchozí cenu ≈ 70 kg medu
@@ -1213,6 +1213,32 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     `CARAVAN_DAY_COINS` 0,088) dřív jen otáčela (0 zaplaceno / 14 otočeno za 2 roky), teď 56 / 7,
     100 mincí 0 / 14 → 6 / 56 (karavany na cestě mají plán z vjezdu, mýto poznají až na místě);
     mor karavany (`PLAGUE.carryDays` 30 dní) nese ≈ 6 map místo 30; krok světa 3 → 10 ms na den.
+  - **Měšec** (plán kupecké ekonomiky 2026-12-06 – Úloha 2b, Rozhodnutí plánu 4, 5, 7, 12 a 13;
+    markets.md – Kupecká karavana, body 2–4 – Martin 6. 12. 2026: „Ano takhle to zní dobře“, „Ano,
+    rozděl měšec na zastávky“; `application/caravan-trade.ts`): karavana vjede s
+    `MerchantCaravan.purse` = `caravanPurse()` (`trade/caravan-purse.ts` – ⌊Σ `MERCHANTS.wants` ×
+    výchozí cena × `CARAVANS.loadKg` ÷ Σ seznam × `carryKg`⌋; nosnost 4 čtyřkoláky × 800 kg + 8 lidí
+    × 25 kg = 3 400 kg, seznam 484 kg → **3 360 mincí**) a prázdným nákladem `cargo`. **Díl
+    zastávky:** zastávka = ves s tržním dnem (mapa se dvěma vsemi jsou dvě); `stop` dá každé
+    `stopShare(purse, před karavanou)` = ⌊mince v ruce ÷ zastávky před karavanou včetně této⌋ – vsi
+    mapy s tržním dnem a `stopsAfter` (vsi se stezkou na zbytku plánu po výstupní bránu bez vsí
+    s morem, o kterém kupci vědí – `stopsOn`; součty od každé mapy jednou na plán a stav paměti
+    moru, `planCellsOf`) – do zápisu `merchants-arrive` jako `trade: { coins }`, odečte ho z měšce
+    a zapíše do `handed` (ves, den, mince). Poslední zastávka dostane celý zbytek, prázdný měšec
+    díl 0 (kupci přijedou, zbroj a víno prodají, nic nekoupí). Měšec 3 360 a 10 zastávek: dvě vsi
+    první mapy po 336, měšec 2 688. **Vyúčtování** na začátku kroku (`stepCaravans` před během dní –
+    fakta z okamžiku kroku, `CaravanMapVillage.ledger` ze souhrnu): `settleHanded` pokryje
+    nevyúčtované díly vsi nejstarším zápisem `caravanLedger` téhož klíče s dnem odjezdu ≥ dni
+    předání (všechny díly vsi do toho dne) – mince do měšce, `bought` (bez mincí) a `cargo` do
+    nákladu; `MerchantCaravan.settled` (den posledního použitého zápisu po vsích) brání, aby týž
+    zápis pokryl díl předaný týž den, který ves zpracuje pozdě (návrh Clauda). Ves bez zápisu
+    (spí, souhrn neplatné verze) díl drží a karavana s ním nepočítá – další díly jsou z menšího
+    měšce; vyúčtování po výjezdu karavany se zahodí (s karavanou odjede i měšec a náklad). Karavana
+    z doby před měšcem dostane při prvním kroku plný měšec (`withPurse`, idempotentní). **Mýto
+    z měšce** (`atToll`): má-li méně mincí než mýto, otočí se jako za mýto dražší než objížďka
+    (`decideAtToll` s mýtem `Infinity`); nemůže-li se otočit (bez jiné cesty, vyčerpaná otočení dne),
+    zaplatí, co má – hlídkám v pořadí cesty (`tollShares`), hlídka bez mince zápis nedostane (návrh
+    Clauda). `MerchantCaravan.costs` a `CaravanHanded.cargo` (náklad a nákupní ceny) doplní Úloha 3b.
   - **Návrhy Clauda:** karavana čeká u brodu na kraji mapy (mýto a zastávka až po opadnutí vody);
     po otočení vjede zpět na mapu, kterou před chvílí projela, bez kontrol (mýto, brod, zastávka);
     nejvýš 8 otočení za den (pojistka proti přelévání tam a zpět – pak zaplatí či počká); první krok
@@ -1232,7 +1258,9 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     v jedné transakci
     se zamčeným řádkem `caravan_world` – krok, který načetl jiný den (souběh dvou workerů), nic
     nezapíše (`raced`). Fakta map `maps()` jedním dotazem `settlement` ⋈ `village` (aktivní sídla
-    s políčkem; ze souhrnu jen `caravanFacts` a `plague` uložené verze).
+    s políčkem; ze souhrnu jen `caravanFacts`, `plague` a `caravanLedger` uložené verze – vyúčtování
+    jen pole a v něm zápisy platného tvaru, `ledgerOf`). Karavana (jsonb) nese i `purse`, `cargo`,
+    `handed` a `settled` – migrace není potřeba.
   - **Krajina pro potok a hlídky** (`packages/server/src/caravan-landscapes.ts` – `createCaravanLandscapes`):
     sídlo ze sdílené mezipaměti krajin, prázdná mapa `emptyCellTerrain` (krajina bez vrstvy
     překážek, `application/cell-landscape.ts`).
@@ -1253,15 +1281,19 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     bez krajiny 2,0 ms, navíc 22 dní s krajinou prázdné mapy hlídky (medián ≈ 130 ms – krajina
     a osa stezky jednou za krok), 28 zaplacených mýt. Registr v DB (`onCells` ≈ 3 000 map grafu,
     prázdná tabulka) ≈ 2 ms (řetěz `or` byl ≈ 60 ms – proto `unnest`).
-  - Testy `application/__tests__/step-caravans.test.ts` a `step-caravans-plague.test.ts` (svět
+  - Testy `application/__tests__/step-caravans.test.ts` (i měšec – díly, vyúčtování, spící ves,
+    prázdný měšec, karavana bez měšce, mýto z měšce, součet dílů a mýta po pádu kroku),
+    `caravan-trade.test.ts`, `trade/__tests__/caravan-purse.test.ts` a `step-caravans-plague.test.ts` (svět
     v paměti `in-memory-caravans.ts`, mýto hlídkou přes celou mapu – `testPatrol` v
     `in-memory-patrols.ts`), `step-caravans-patrol.test.ts` (osa stezky `caravanMapPath`, hlídka
     na stezce vybere poplatek, drahá hlídka – otočení, mimo dohled nic, dvě hlídky – každá svůj
     poplatek a rozhoduje součet, poplatek 0 nic, paměť součtu a zapomenutí po odchodu hlídek),
     `packages/db/src/adapters/__tests__/caravan-repository.db.test.ts`; pomalý
     `caravans-years.test.ts` – tři vsi zlatého otisku po dva roky se světem karavan a poštou po
-    každém dni (mýto hlídky vsi T, otočení, povodeň u brodu a most, mince světa, po kouscích –
-    markets.md, Co se ověří).
+    každém dni (mýto hlídky vsi T, otočení, povodeň u brodu a most, mince světa – i díly měšců
+    a vyúčtování ze stavu vsí, po kouscích – markets.md, Co se ověří). Testy trhu s kupci z karavan
+    (`market-merchants-years`, `-slaves-years`, `-gold-years` – `caravanMerchantEvents`) dostávají
+    zápisy bez dílu – hlídají kupce s měšcem bez dna (návrh Clauda).
   - **Ve scéně** – kde karavana teď je (`caravansOnCell`, `application/caravans-on-cell.ts`) a jak
     jde po mapě vsi: [scene-village.md](scene-village.md) – Karavany kupců ve scéně.
 

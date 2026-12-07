@@ -282,7 +282,10 @@ describe('stepCaravans – ves s morem a paměť kupců', () => {
     await stepCaravans(w.deps, START + 400);
     const all = arrivals(w);
     expect(all.length).toBeGreaterThan(100);
-    for (const e of all) expect(Object.keys(e.body).sort()).toEqual(['foodDays', 'key', 'kind']);
+    // bez příznaku moru – jen díl měšce (`trade`, plán kupecké ekonomiky – Úloha 2b)
+    for (const e of all) {
+      expect(Object.keys(e.body).sort()).toEqual(['foodDays', 'key', 'kind', 'trade']);
+    }
     for (const c of w.caravans.caravans.values()) expect('plagueUntil' in c).toBe(false);
     expect(w.caravans.plague.size).toBe(0);
     expect(w.saves.every((s) => s.plague.size === 0)).toBe(true);

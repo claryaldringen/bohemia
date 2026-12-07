@@ -6,7 +6,12 @@ import { advanceVillage } from '../../domain/village/core/simulate';
 import { fordsClosedOn } from '../../domain/village/disasters/ford-closure';
 import { COIN_GOOD, TRADE_GOODS, isPeopleGood } from '../../domain/village/trade/goods';
 import { villageGoodStock } from '../../domain/village/trade/trade';
-import type { ChronicleEvent, VillageMail, VillageState } from '../../domain/village/types';
+import type {
+  CaravanLedgerEntry,
+  ChronicleEvent,
+  VillageMail,
+  VillageState,
+} from '../../domain/village/types';
 import type { GridCell } from '../../domain/village/people/world-grid';
 import { straightMapPath } from '../../domain/war/patrol-path';
 import type { PatrolPoint } from '../../domain/war/patrol-types';
@@ -80,21 +85,32 @@ interface CaravanCase {
   bridgeDay: number;
 }
 
-/** Mapy se sídly pro svět karavan v den `day` – vsi T, S a V se stezkou kostry. */
-function rowsOn(c: CaravanCase, day: number): CaravanMapRow[] {
-  const row = (id: Id, cell: GridCell, extra: Partial<CaravanMapRow> = {}): CaravanMapRow => ({
-    cell,
-    settlementId: `sídlo-${id}`,
-    weatherSeed: null,
-    villages: [
-      {
-        id,
-        asleep: false,
-        caravanFacts: { milliDays: 1000, fordBridges: id === 't' && day >= c.bridgeDay },
-      },
-    ],
-    ...extra,
-  });
+/**
+ * Mapy se sídly pro svět karavan v den `day` – vsi T, S a V se stezkou kostry; `ledgerOf` –
+ * vyúčtování kupců karavan ze stavu vsi (souhrn – plán kupecké ekonomiky, Úloha 2b).
+ */
+function rowsOn(
+  c: CaravanCase,
+  day: number,
+  ledgerOf: (id: Id) => CaravanLedgerEntry[] | undefined = () => undefined,
+): CaravanMapRow[] {
+  const row = (id: Id, cell: GridCell, extra: Partial<CaravanMapRow> = {}): CaravanMapRow => {
+    const ledger = ledgerOf(id);
+    return {
+      cell,
+      settlementId: `sídlo-${id}`,
+      weatherSeed: null,
+      villages: [
+        {
+          id,
+          asleep: false,
+          caravanFacts: { milliDays: 1000, fordBridges: id === 't' && day >= c.bridgeDay },
+          ...(ledger ? { ledger: structuredClone(ledger) } : {}),
+        },
+      ],
+      ...extra,
+    };
+  };
   return [row('t', T_CELL, { weatherSeed: c.weatherSeed }), row('s', S_CELL), row('v', V_CELL)];
 }
 
@@ -343,10 +359,15 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     const grainSold = new Map<string, number>();
     const tollByYear = new Map<number, { coins: number; paid: number; turned: number }>();
     const merchants = new Map<Id, number>(sides.map((x) => [x.id, 0]));
+    // měšec karavan (plán kupecké ekonomiky – Úloha 2b): díly zastávek vsím a mince vrácené
+    // vyúčtováním při odjezdu kupců
+    const handedTo = new Map<Id, number>(sides.map((x) => [x.id, 0]));
+    const returnedBy = new Map<Id, number>(sides.map((x) => [x.id, 0]));
 
     for (let day = start + 1; day <= end; day++) {
-      // svět karavan – den dřív než vsi (zápisy do schránek vsí na mapách s fakty dne)
-      const rows = rowsOn(main, day);
+      // svět karavan – den dřív než vsi (zápisy do schránek vsí na mapách s fakty dne; vyúčtování
+      // kupců ze stavu vsí po včerejšku – jako souhrn)
+      const rows = rowsOn(main, day, (id) => sides.find((x) => x.id === id)!.state.caravanLedger);
       run.caravans.rows = rows;
       const before = new Map(
         (await run.caravans.active()).map((c): [string, MerchantCaravan] => [c.key, c]),
@@ -355,11 +376,20 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
       const fresh = run.inbox.events.slice(posted);
       posted = run.inbox.events.length;
       let tollToday = 0;
+      let sharesToday = 0;
       for (const e of fresh) {
         const side = sides.find((x) => x.id === e.villageId)!;
         expect(e.day, e.ref).toBe(day);
         deliver(side, { id: e.ref, villageId: e.villageId, day: e.day, body: e.body });
-        if (e.body.kind === 'merchants-arrive') merchants.set(side.id, merchants.get(side.id)! + 1);
+        if (e.body.kind === 'merchants-arrive') {
+          merchants.set(side.id, merchants.get(side.id)! + 1);
+          // každá zastávka dostane díl měšce (plán kupecké ekonomiky – Rozhodnutí plánu 5)
+          expect(e.body.trade, e.ref).toBeDefined();
+          const coins = e.body.trade!.coins;
+          expect(Number.isInteger(coins) && coins >= 0, e.ref).toBe(true);
+          sharesToday += coins;
+          handedTo.set(side.id, handedTo.get(side.id)! + coins);
+        }
         if (e.body.kind !== 'toll-paid' && e.body.kind !== 'caravan-turned') continue;
         // mýto jen ve vsi T, vždy celé a jen od karavany, která právě vjíždí na mapu T
         expect(e.villageId).toBe('t');
@@ -380,7 +410,7 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
         expect(fresh.filter((e) => e.villageId === 't')).toHaveLength(0);
       }
 
-      let coinsFromMerchants = 0;
+      let departedToday = 0;
       for (const side of sides) {
         const due = side.pending.filter((e) => e.day <= day);
         side.pending = side.pending.filter((e) => e.day > day);
@@ -391,7 +421,7 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
         side.state = next;
         deliverMails(mails);
 
-        // mince vsi: jen tržní den s kupci (kupci mince nedrží – měšec bez dna) a mýto v T
+        // mince vsi: jen tržní den s kupci a mýto v T
         const held = next.chronicle.filter(
           (e): e is Held => e.kind === 'market-held' && e.day === day,
         );
@@ -403,10 +433,17 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
         expect((next.coins ?? 0) - (prev.coins ?? 0), `${side.name} den ${day - start}`).toBe(
           fromMerchants + toll,
         );
-        coinsFromMerchants += fromMerchants;
         for (const visitor of next.market?.visitors ?? []) {
           expect(visitor.merchant, `${side.name} – jen kupci karavan`).toBe(true);
-          expect(visitor.goods[COIN_GOOD] ?? 0).toBe(0);
+          // kupec karavany s dílem měšce – mince v ruce (plán kupecké ekonomiky – Úloha 2a)
+          expect(visitor.caravanCoins, visitor.key).toBeDefined();
+          expect(visitor.goods[COIN_GOOD] ?? 0).toBeGreaterThanOrEqual(0);
+        }
+        for (const entry of next.caravanLedger ?? []) {
+          if (entry.day !== day) continue;
+          expect(entry.coins, entry.key).toBeGreaterThanOrEqual(0);
+          departedToday += entry.coins;
+          returnedBy.set(side.id, returnedBy.get(side.id)! + entry.coins);
         }
         for (const h of held) {
           const year = dateOfDayIndex(day).year;
@@ -426,10 +463,11 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
       }
       if (t.state.toll) tollByYear.set(t.state.toll.year, { ...t.state.toll });
 
-      // mince světa se mění jen u kupců a mýtem T
+      // mince světa (vsi a kupci na trzích) přibývají díly měšců karavan a mýtem T, ubývají
+      // odjezdem kupců (vyúčtování) – mezi vsí a kupcem se jen přesouvají
       sides.forEach(store);
       const next = await coinsOfWorld({ villages });
-      expect(next - coins, `den ${day - start}`).toBe(coinsFromMerchants + tollToday);
+      expect(next - coins, `den ${day - start}`).toBe(sharesToday - departedToday + tollToday);
       coins = next;
     }
 
@@ -446,8 +484,9 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
 
     expect(hungerDeaths).toBe(0);
 
-    // kontrolní běhy jen světa karavan
+    // kontrolní běhy jen světa karavan (bez vsí – bez vyúčtování)
     const daily = Array.from({ length: DAYS }, (_, i) => start + 1 + i);
+    const plain = await caravansOnly(main, daily);
     const noBridge = await caravansOnly({ ...main, bridgeDay: Infinity }, daily);
     const noFlood = await caravansOnly({ ...main, weatherSeed: null }, daily);
     const free = await caravansOnly({ toll: 0, weatherSeed: null, bridgeDay: Infinity }, daily);
@@ -455,10 +494,28 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     const chunked = await caravansOnly(main, [start + 1, bridgeDay - 1, end]);
     const sortedPosts = (r: CaravanRun): unknown =>
       json([...r.inbox.events].sort((a, b) => (a.ref < b.ref ? -1 : 1)));
-    expect(firstDifference(sortedPosts(chunked), sortedPosts(run))).toBeNull();
-    expect(json(await chunked.caravans.active())).toEqual(json(await run.caravans.active()));
-    expect(await chunked.caravans.knownTolls()).toEqual(await run.caravans.knownTolls());
-    expect(chunked.caravans.worldRow).toEqual(run.caravans.worldRow);
+    expect(firstDifference(sortedPosts(chunked), sortedPosts(plain))).toBeNull();
+    expect(json(await chunked.caravans.active())).toEqual(json(await plain.caravans.active()));
+    expect(await chunked.caravans.knownTolls()).toEqual(await plain.caravans.knownTolls());
+    expect(chunked.caravans.worldRow).toEqual(plain.caravans.worldRow);
+    // vyúčtování vrací mince do měšců, cesty karavan ani mýto ale nemění (měšec je vždy nad mýtem
+    // T) – svět se vsemi = bez nich až na díly a měšce
+    const withoutPurse = (r: CaravanRun, list: MerchantCaravan[]): unknown => {
+      const posts = json([...r.inbox.events].sort((a, b) => (a.ref < b.ref ? -1 : 1))) as {
+        body: Record<string, unknown>;
+      }[];
+      for (const e of posts) delete e.body.trade;
+      const caravans = json(list) as Record<string, unknown>[];
+      for (const c of caravans)
+        for (const k of ['purse', 'cargo', 'handed', 'settled']) delete c[k];
+      return { posts, caravans };
+    };
+    expect(
+      firstDifference(
+        withoutPurse(plain, await plain.caravans.active()),
+        withoutPurse(run, await run.caravans.active()),
+      ),
+    ).toBeNull();
 
     // povodeň: bez mostu karavany u brodu T čekají (v obou letech), s mostem ve druhém roce projedou
     const tMain = tDays(run);
@@ -507,6 +564,12 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     // obilí. Obilí prodané kupcům T 1 752 → 1 879 kg (523) a 1 081 → 1 408 kg (524), S 1 910 → 1 998
     // a 1 712 → 2 118 kg; mince na konci T 542 → 523, S 116 → 103 (obilí na tutéž energii je levnější
     // než maso); zásoby obilí T 36 559 → 36 542 kg, S 35 087 → 34 970 kg (maso a sýr si vsi nechají).
+    // Měšec karavany (plán kupecké ekonomiky – Úloha 2b): kupci přijedou s dílem měšce a vrátí ho
+    // vyúčtováním – T dostala za 2 roky díly 73 551 mincí a vráceno je 73 463, S 85 415 a 85 312
+    // (kupci utratí jen ≈ 90–100 mincí – vsi prodávají hlavně obilí na cestu). Proti měšci bez dna
+    // (týž HEAD bez úlohy, 7. 12. 2026): obilí T (523) 1 879 → 1 880 kg, ostatní roky a S beze změny;
+    // mince na konci T 522 → 523, světa 625 → 626; mýta (16 + 12 + 1 zaplacených, 0 + 6 + 1 otočení)
+    // a příjezdy kupců (T 29, S 37) beze změny – měšec je u mýta T vždy nad mýtem.
     console.log(
       'caravans-years',
       JSON.stringify({
@@ -524,6 +587,7 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
         overBridge: overBridge.map((d) => d - start),
         flood: { first: flood1.map((d) => d - start), second: flood2.map((d) => d - start) },
         grainSoldKg: Object.fromEntries([...grainSold].map(([k, kg]) => [k, Math.round(kg)])),
+        purse: { handed: Object.fromEntries(handedTo), returned: Object.fromEntries(returnedBy) },
         coinsEnd: {
           t: t.state.coins ?? 0,
           s: s.state.coins ?? 0,

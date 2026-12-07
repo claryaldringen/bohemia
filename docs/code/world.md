@@ -499,6 +499,10 @@ version + 1, digest_version = digest_version + 1`. Duplicitní `ref` = `null` a 
   verzí selže na kontrole verze a `updateVillage` ho zopakuje i s novou událostí (`pending`).
   `digest_version` jde s `version`, protože zápis do schránky stav vsi nemění – souhrn zůstává
   platný (`NULL + 1` zůstane `NULL`). Zámek hráče-příjemce se nebere (jen řádek vsi).
+- **Díl měšce karavany tam a zpět** (plán kupecké ekonomiky 2026-12-06 – Úloha 2b): zápis
+  `merchants-arrive` nese díl měšce (`trade`), vyúčtování kupce se vrací souhrnem vsi
+  (`VillageDigest.caravanLedger` → `CaravanMapVillage.ledger` v `CaravanRepository.maps()`, jen
+  souhrn platné verze – village-trade.md, Karavany kupců – svět, Měšec).
 - **`pending(villageId, afterDay, toDay)`:** `afterDay < day ≤ toDay`, `ORDER BY day, seq`.
 - **`pruneUsed(villageId, upToDay)`:** `DELETE … WHERE village_id = … AND day ≤ upToDay AND
 body ->> 'kind' IN (PRUNED_INBOX_KINDS)` (po indexu vsi a dne) – jen použité snímky okolí a zprávy

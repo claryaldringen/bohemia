@@ -413,7 +413,10 @@ export function cowsOf(state: VillageState): number {
  * dozadu bez zápisů, ať jsou karavany na cestě jako v běžícím světě) a dojede do `toDay`. Vrací
  * zápisy do schránky vsi (`merchants-arrive`, mýto) jako události schránky seřazené podle dne
  * (`seq` záporné – svět karavan zapsal dřív než pošta dne) – den prvního kroku je den převodu vsi
- * (`merchantsFromInbox`).
+ * (`merchantsFromInbox`). Zápisy `merchants-arrive` jsou bez dílu měšce (`trade` – plán kupecké
+ * ekonomiky 2026-12-06, Úloha 2b): testy trhu, které je používají, hlídají kupce s měšcem bez dna
+ * (kupec z doby před dílem – Rozhodnutí plánu 5); kupce s dílem hlídají `market-caravans.test.ts`
+ * a `caravans-years.test.ts` (návrh Clauda).
  */
 export async function caravanMerchantEvents(
   worldSeed: number,
@@ -444,8 +447,17 @@ export async function caravanMerchantEvents(
       villageId: id,
       day,
       seq: i - 1_000_000,
-      body,
+      body: body.kind === 'merchants-arrive' ? withoutShare(body) : body,
     }));
+}
+
+/** Zápis `merchants-arrive` bez dílu měšce – kupec s měšcem bez dna. */
+function withoutShare(
+  body: Extract<VillageEventBody, { kind: 'merchants-arrive' }>,
+): VillageEventBody {
+  const out = { ...body };
+  delete out.trade;
+  return out;
 }
 
 /** Dny příjezdu kupců karavan ze zápisů `events` (`merchants-arrive`), vzestupně i s opakováním. */

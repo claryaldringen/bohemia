@@ -285,6 +285,46 @@ describe('CaravanRepository (Drizzle)', () => {
     expect(maps.get(healthy.settlementId)!.villages[0]!.plague).toBe(false);
   });
 
+  it('vyúčtování kupců karavan jen ze souhrnu uložené verze a jen platné zápisy (plán kupecké ekonomiky – Úloha 2b)', async () => {
+    const facts = { milliDays: 1000, fordBridges: false };
+    const entry = {
+      key: 'caravan:600:3',
+      day: 612,
+      coins: 300,
+      bought: { honey: 20, gold: 2.4 },
+      paid: { honey: 36 },
+      cargo: {},
+    };
+    const withLedger = (caravanLedger: unknown): Record<string, unknown> => ({
+      ...digest(facts),
+      caravanLedger,
+    });
+    const good = await settled(
+      'm',
+      { x: 10, y: 0 },
+      { villages: [{ digest: withLedger([entry, { key: 7, day: 1 }, { ...entry, day: '612' }]) }] },
+    );
+    const stale = await settled(
+      'n',
+      { x: 11, y: 0 },
+      { villages: [{ digest: withLedger([entry]), stale: true }] },
+    );
+    const broken = await settled(
+      'o',
+      { x: 12, y: 0 },
+      { villages: [{ digest: withLedger({ entry }) }] },
+    );
+    const none = await settled('p', { x: 13, y: 0 }, { villages: [{ digest: digest(facts) }] });
+    const maps = new Map((await repo.maps()).map((m) => [m.settlementId, m]));
+    // neplatné zápisy (klíč, den) adaptér vynechá – herní logika ne, jen tvar
+    expect(maps.get(good.settlementId)!.villages[0]!.ledger).toEqual([entry]);
+    expect(maps.get(stale.settlementId)!.villages[0]!.ledger).toBeUndefined();
+    expect(maps.get(broken.settlementId)!.villages[0]!.ledger).toBeUndefined();
+    expect(maps.get(none.settlementId)!.villages[0]!.ledger).toBeUndefined();
+    const [on] = await repo.mapsOn([{ x: 10, y: 0 }]);
+    expect(on!.villages[0]!.ledger).toEqual([entry]);
+  });
+
   it('paměť moru: uloží se s krokem, zapomenutá se smaže, souběh nic nezapíše, zanikne se vsí', async () => {
     const a = (await settled('k', { x: 1, y: 0 }, { villages: [{ digest: digest() }] }))
       .villageIds[0]!;

@@ -6,6 +6,7 @@ import {
   FLOODED_FORDS,
   MARKET,
   PLAGUE,
+  caravanPurse,
   contagionSeed,
   fordsClosedOn,
   isPlagueCaravan,
@@ -39,8 +40,10 @@ import {
   type CellSnapshot,
   villageCrossingMilliDays,
 } from '../domain/world';
+import { settleHanded, stopShare, tollShares, withPurse } from './caravan-trade';
 import type {
   CaravanMapRow,
+  CaravanMapVillage,
   CaravanRepository,
   CellLandscapeLookup,
   MerchantCaravan,
@@ -60,6 +63,9 @@ import { snapshotsOn, type WorldReportRepository } from './world-reports';
 // Úloha 4) – registr se čte jednou za krok.
 // Mor (plán nákaz 2026-12-04 – Rozhodnutí plánu 3 a 9, Úloha 6): karavana roku vlny ho nese od
 // vjezdu, nakazí se ve vsi s morem a kupci si takovou ves pamatují – tržní den v ní nedělají.
+// Měšec (plán kupecké ekonomiky 2026-12-06 – Rozhodnutí plánu 4, 5, 7 a 12, Úloha 2b): karavana
+// vjede s `caravanPurse()`, každé vsi s tržním dnem dá díl zastávky, mýto platí z měšce a díly
+// se jí vracejí vyúčtováním ze souhrnu vsi na začátku kroku (`settleHanded`).
 
 /** Cena dne cesty karavany v mincích (Rozhodnutí plánu 3): jídlo a krmení dne ÷ kurz obilí. */
 export const CARAVAN_DAY_COINS = CARAVAN_DAY_KG / MARKET.grainKgPerCoin;
@@ -242,6 +248,13 @@ function legStart(leg: CaravanLeg): CaravanPoint {
   };
 }
 
+/** Mapy plánu uvnitř hranice v pořadí jízdy a index první mapy každého úseku (za hranicí – další). */
+interface PlanCells {
+  readonly cells: readonly GridCell[];
+  readonly keys: readonly string[];
+  readonly legStart: readonly number[];
+}
+
 /** Výsledek vjezdu na mapu: jede dál, zůstala (čeká, otočila se), nebo opustila svět. */
 type Entry = 'moved' | 'held' | 'gone';
 
@@ -268,6 +281,15 @@ class CaravanRun {
   private readonly patrolLandscapes = new Map<string, Landscape | null>();
   /** Seed nákaz světa (`contagionSeed`) – vlna moru a nakažené karavany. */
   private readonly contagion: number;
+  /** Mapy plánů karavan v kroku (`planCellsOf`). */
+  private readonly planCells = new WeakMap<CaravanPlan, PlanCells>();
+  /** Zastávky od mapy plánu po výstup (`stopsAfter`) a verze paměti moru, ze které jsou. */
+  private readonly planStops = new WeakMap<
+    CaravanPlan,
+    { readonly version: number; readonly from: readonly number[] }
+  >();
+  /** Verze paměti moru – každá změna `plague` v kroku ji zvýší (zastávky plánů se přepočtou). */
+  private plagueVersion = 0;
 
   constructor(
     private readonly deps: StepCaravansDeps,
@@ -349,6 +371,8 @@ class CaravanRun {
       leg: 0,
       at: { kind: 'gate', gate: d.fromGate },
       milliDay: d.day * 1000,
+      purse: caravanPurse(),
+      cargo: {},
     };
     if (isPlagueCaravan(this.contagion, d.key, dateOfDayIndex(d.day).year)) {
       caravan.plagueUntil = d.day + PLAGUE.carryDays;
@@ -464,7 +488,10 @@ class CaravanRun {
    * otočí – zaplacený poplatek (`toll-paid`) i otočení (`caravan-turned`) dostane ves každé z nich
    * a mýto si zapamatují všichni kupci. Bez objížďky k cílové bráně se za mýto dražší než cesta
    * zpět k jiné bráně otočí a vyjede tou branou (`decideAtToll`; Martin 5. 12. 2026). Mapa zdarma
-   * paměť smaže.
+   * paměť smaže. Mýto platí z měšce (plán kupecké ekonomiky – Rozhodnutí plánu 7): nemá-li na ně
+   * mince v ruce, otočí se, jako by bylo dražší než objížďka (`decideAtToll` s mýtem `Infinity`);
+   * nemůže-li se otočit, zaplatí, co má – hlídkám v pořadí cesty (`tollShares`), hlídka bez mince
+   * zápis nedostane (návrh Clauda).
    */
   private async atToll(
     c: MerchantCaravan,
@@ -479,19 +506,34 @@ class CaravanRun {
       this.remember(key, 0);
       return 'moved';
     }
-    const choice = this.mayTurn(c) ? decideAtToll(this.live, at, c.toGate, toll) : null;
+    const purse = c.purse ?? 0;
+    const choice = this.mayTurn(c)
+      ? decideAtToll(this.live, at, c.toGate, purse < toll ? Infinity : toll)
+      : null;
     this.remember(key, toll);
-    const kind = choice !== null && !choice.pay ? 'caravan-turned' : 'toll-paid';
-    for (const fee of fees) {
+    const turned = choice !== null && !choice.pay;
+    const kind = turned ? 'caravan-turned' : 'toll-paid';
+    const paid = turned
+      ? fees.map((fee) => fee.coins)
+      : tollShares(
+          purse,
+          fees.map((f) => f.coins),
+        );
+    fees.forEach((fee, i) => {
+      const coins = paid[i]!;
+      if (!turned && coins <= 0) return;
       this.post(
         fee.point.homeVillageId,
         day,
         cell,
-        { kind, key: c.key, coins: fee.coins, at: tollPlaceOf(fee.point) },
+        { kind, key: c.key, coins, at: tollPlaceOf(fee.point) },
         fee.point.key,
       );
+    });
+    if (!turned) {
+      c.purse = purse - paid.reduce((sum, coins) => sum + coins, 0);
+      return 'moved';
     }
-    if (choice === null || choice.pay) return 'moved';
     // bez objížďky k cílové bráně vyjede jinou branou (Martin 5. 12. 2026) – nový cíl
     c.toGate = choice.toGate;
     return this.replan(c, choice.plan);
@@ -560,6 +602,9 @@ class CaravanRun {
    * Rozhodnutí plánu 9): ves, o jejímž moru kupci vědí a mor v ní trvá, tržní den nemá; zapamatovanou
    * ves bez moru kupci zapomenou a zastaví. Nese-li karavana mor, zápis má `plague` (nakazí ves);
    * ve vsi s morem se karavana nakazí (`PLAGUE.carryDays` dní od dneška) a kupci si ves zapamatují.
+   * Každá ves s tržním dnem dostane díl měšce (`trade` – plán kupecké ekonomiky, Rozhodnutí plánu 5):
+   * `stopShare` z mincí v ruce na zastávky před karavanou včetně této (vsi mapy s tržním dnem
+   * a `stopsAfter`); díl si karavana zapíše do `handed`, dokud ho ves nevyúčtuje.
    * true – udělala tržní den aspoň v jedné vsi (zdrží se den – `CARAVAN_STOP_MILLI_DAYS`).
    */
   private stop(c: MerchantCaravan, cell: GridCell, day: number): boolean {
@@ -575,17 +620,26 @@ class CaravanRun {
         if (sick) continue;
         this.plague.delete(villageId);
         this.changedPlague.set(villageId, null);
+        this.plagueVersion++;
       } else if (sick) {
         this.plague.set(villageId, day);
         this.changedPlague.set(villageId, day);
+        this.plagueVersion++;
       }
       if (sick) caught = true;
       traded.push(villageId);
+    }
+    let ahead = traded.length + this.stopsAfter(c);
+    for (const villageId of traded) {
+      const coins = stopShare(c.purse ?? 0, ahead--);
+      c.purse = (c.purse ?? 0) - coins;
+      (c.handed ??= []).push({ villageId, day, coins });
       this.post(villageId, day, cell, {
         kind: 'merchants-arrive',
         key: c.key,
         foodDays,
         ...(carries ? { plague: true as const } : {}),
+        trade: { coins },
       });
     }
     if (caught) c.plagueUntil = Math.max(c.plagueUntil ?? 0, day + PLAGUE.carryDays);
@@ -597,9 +651,64 @@ class CaravanRun {
    * Udělá karavana na mapě tržní den? Ano, je-li tu ves se stezkou kostry, o jejímž moru kupci
    * nevědí (návrh Clauda – jídlo na cestu shánějí jen do vsi, kde zastaví).
    */
-  private tradesAt(cell: GridCell): boolean {
-    const stops = this.maps.get(cellKey(cell))?.stops ?? [];
-    return stops.some((id) => !this.plague.has(id));
+  private tradesAt(key: string): boolean {
+    return this.stopsOn(key) > 0;
+  }
+
+  /** Vsi mapy `key`, kde karavana udělá tržní den – se stezkou kostry, o jejichž moru kupci nevědí. */
+  private stopsOn(key: string): number {
+    const stops = this.maps.get(key)?.stops;
+    if (stops === undefined || stops.length === 0) return 0;
+    let n = 0;
+    for (const id of stops) if (!this.plague.has(id)) n++;
+    return n;
+  }
+
+  /**
+   * Zastávky na zbytku plánu za mapou `at` (plán kupecké ekonomiky – Rozhodnutí plánu 5): vsi
+   * `stopsOn` na mapách plánu po výstupní bránu – jako `foodDays`, cesta za hranicí se nepočítá.
+   */
+  private stopsAfter(c: MerchantCaravan): number {
+    let known = this.planStops.get(c.plan);
+    if (known === undefined || known.version !== this.plagueVersion) {
+      // zastávky od každé mapy plánu po výstup – jednou na plán a stav paměti moru
+      const { keys } = this.planCellsOf(c.plan);
+      const from = new Array<number>(keys.length + 1).fill(0);
+      for (let i = keys.length - 1; i >= 0; i--) from[i] = from[i + 1]! + this.stopsOn(keys[i]!);
+      known = { version: this.plagueVersion, from };
+      this.planStops.set(c.plan, known);
+    }
+    return known.from[this.planPosition(c) + 1] ?? 0;
+  }
+
+  /** Mapy plánu uvnitř hranice v pořadí jízdy – jednou na plán (plán se mění jen otočením). */
+  private planCellsOf(plan: CaravanPlan): PlanCells {
+    const known = this.planCells.get(plan);
+    if (known !== undefined) return known;
+    const cells: GridCell[] = [];
+    const legStart: number[] = [];
+    for (const leg of plan.legs) {
+      legStart.push(cells.length);
+      if (leg.kind === 'outside') continue;
+      const path = this.pathOf(leg);
+      const step = leg.to > leg.from ? 1 : -1;
+      for (let j = leg.from + step; step > 0 ? j <= leg.to : j >= leg.to; j += step) {
+        cells.push(path[j]!);
+      }
+    }
+    const out: PlanCells = { cells, keys: cells.map(cellKey), legStart };
+    this.planCells.set(plan, out);
+    return out;
+  }
+
+  /** Index mapy `at` v `planCellsOf` – mimo mapu spojení první mapa úseku `leg`. */
+  private planPosition(c: MerchantCaravan): number {
+    const { cells, legStart } = this.planCellsOf(c.plan);
+    const start = legStart[c.leg] ?? cells.length;
+    const leg = c.plan.legs[c.leg];
+    if (leg?.kind !== 'trail' || c.at.kind !== 'trail') return start;
+    const step = leg.to > leg.from ? 1 : -1;
+    return start + (c.at.index - (leg.from + step)) * step;
   }
 
   /**
@@ -641,23 +750,16 @@ class CaravanRun {
     const days = (milli: number): number =>
       Math.min(CARAVANS.foodDaysMax, Math.max(1, Math.ceil(milli / 1000)));
     let milliDays = CARAVAN_STOP_MILLI_DAYS;
-    let first = true;
     let stops = 0;
-    const legs = c.plan.legs;
-    for (let i = c.leg; i < legs.length; i++) {
-      const leg = legs[i]!;
-      if (leg.kind === 'outside') continue;
-      const path = this.pathOf(leg);
-      const step = leg.to > leg.from ? 1 : -1;
-      const start = i === c.leg && c.at.kind === 'trail' ? c.at.index : leg.from + step;
-      for (let j = start; step > 0 ? j <= leg.to : j >= leg.to; j += step) {
-        const cell = path[j]!;
-        if (!first && this.tradesAt(cell) && ++stops >= CARAVANS.foodStops) return days(milliDays);
-        first = false;
-        milliDays += this.milliDaysOf(cell, false);
-        // nad strop už další mapy jídlo nezmění
-        if (milliDays >= CARAVANS.foodDaysMax * 1000) return CARAVANS.foodDaysMax;
+    const { cells, keys } = this.planCellsOf(c.plan);
+    const from = this.planPosition(c);
+    for (let i = from; i < cells.length; i++) {
+      if (i > from && this.tradesAt(keys[i]!) && ++stops >= CARAVANS.foodStops) {
+        return days(milliDays);
       }
+      milliDays += this.milliDaysOf(cells[i]!, false);
+      // nad strop už další mapy jídlo nezmění
+      if (milliDays >= CARAVANS.foodDaysMax * 1000) return CARAVANS.foodDaysMax;
     }
     return days(milliDays);
   }
@@ -745,6 +847,12 @@ export async function stepCaravans(
     deps.caravans.maps(),
     deps.patrols.onCells(caravanRoadCells(deps.worldSeed)),
   ]);
+  // měšec karavan z doby před ním a vyúčtování dílů ze souhrnů vsí – fakta z okamžiku kroku
+  const ledgers = villageLedgers(rows);
+  for (const c of caravans) {
+    withPurse(c);
+    settleHanded(c, (villageId) => ledgers.get(villageId));
+  }
   const run = new CaravanRun(
     deps,
     caravans,
@@ -777,6 +885,15 @@ export async function stepCaravans(
     raced: !saved,
     reports,
   };
+}
+
+/** Vyúčtování kupců karavan podle vsi ze souhrnů (`CaravanMapVillage.ledger`) – jen vsi, které ho mají. */
+function villageLedgers(rows: readonly CaravanMapRow[]): Map<string, CaravanMapVillage['ledger']> {
+  const out = new Map<string, CaravanMapVillage['ledger']>();
+  for (const row of rows) {
+    for (const v of row.villages) if (v.ledger !== undefined) out.set(v.id, v.ledger);
+  }
+  return out;
 }
 
 /**

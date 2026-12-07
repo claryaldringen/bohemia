@@ -1,7 +1,9 @@
 // Cizí kupci na dálkových stezkách – průjezdy, zboží, seznam a pobyt (část rozdělených pravidel,
 // rozcestník je rules.ts).
 
+import { CARTS } from './rules-crafts';
 import { HORSES } from './rules-livestock';
+import { TRADE } from './rules-trade';
 
 /**
  * markets.md – Rozhodnutí plánu 4, bod 5 (čísla návrh Clauda; na doporučení Clauda, že karavana jede
@@ -57,16 +59,31 @@ export const MERCHANTS = {
   maxStayDays: 3,
 } as const;
 
+/** Lidé karavany (návrh Clauda, nejisté – dřív `PREMIUM_VALUE.caravan`). */
+const CARAVAN_PEOPLE = 8;
+/**
+ * Vozy karavany – čtyřkoláky (plán kupecké ekonomiky 2026-12-06 – Rozhodnutí plánu 4, návrh
+ * Clauda): 8 tažných zvířat jsou 4 spřežení.
+ */
+const CARAVAN_CARTS = 4;
+
 /**
  * Dálkové karavany kupců (markets.md – Mýto a cesty karavan, Dálkové karavany; Martin 4. 12. 2026
  * na „≈ 100 karavan ročně vjede náhodným průsmykem a vyjede jiným“: „Ano“) – kolik karavan ročně
  * vjede do světa hraniční branou (`caravanDepartures`).
  */
 export const CARAVANS = {
-  /** Lidé karavany (návrh Clauda, nejisté – dřív `PREMIUM_VALUE.caravan`). */
-  people: 8,
+  people: CARAVAN_PEOPLE,
   /** Tažná zvířata vozů (Martin 4. 12. 2026: „Vozy“; markets.md – Karavana jí). */
   animals: 8,
+  carts: CARAVAN_CARTS,
+  /**
+   * Nosnost karavany v kg (markets.md – Kupecká karavana, bod 2; plán kupecké ekonomiky 2026-12-06 –
+   * Rozhodnutí plánu 4): vozy (`CARTS.loadKg` čtyřkoláku 800 kg) a lidé po `TRADE.porterKg` 25 kg
+   * = 3 400 kg. Z ní měšec karavany (`caravanPurse` – cena plného nákladu zbožím seznamu; Martin
+   * 6. 12. 2026: „Ano takhle to zní dobře“).
+   */
+  loadKg: CARAVAN_CARTS * CARTS.loadKg['four-wheel'] + CARAVAN_PEOPLE * TRADE.porterKg,
   /**
    * Seno zvířete karavany na den, kdy karavana ve vsi stojí (markets.md – Rozhodnutí plánu mostů,
    * bod 6, Seno je zboží trhu – Martin 5. 12. 2026; dávka návrh Clauda): jako kůň doma

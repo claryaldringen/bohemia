@@ -391,7 +391,7 @@ kupci jsou dál s měšcem bez dna; nové testy `caravan-demand.test.ts`, `marke
   - `settleHanded(c: MerchantCaravan, ledgerOf: (villageId: string) => readonly CaravanLedgerEntry[] | undefined): void` – pokryje nevyúčtované díly vsi zápisem téhož klíče s `day` ≥ den předání (nejstarší takový), mince do `purse`, `bought` a `cargo` do `cargo`.
   - `stopShare(purse: number, stopsAhead: number): number` = ⌊purse ÷ max(1, stopsAhead)⌋.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 it('měšec = plný náklad zbožím seznamu za výchozí ceny', () => {
@@ -417,11 +417,42 @@ it('mýto 15, měšec 5 – karavana se otočí; bez objížďky zaplatí 5', ..
 it('opakovaný krok téhož dne nic nezdvojí (ref)', ...);
 ```
 
-- [ ] **Step 2: Run** – `npm run test -w @bohemia/game -- src/application/__tests__/caravan-trade.test.ts` → FAIL.
-- [ ] **Step 3: Implement** – `CARAVANS.loadKg` = `CARAVANS.carts × CARTS.loadKg['four-wheel'] + CARAVANS.people × TRADE.porterKg` s komentářem (markets.md – Kupecká karavana, bod 2; rozhodnutí 4). `depart` nové karavaně dá `caravanPurse()`; na začátku zpracování karavany v kroku `withPurse` a `settleHanded` z `this.maps`; `stop()` za každou ves s tržním dnem díl `stopShare(c.purse, stopsAhead)` → `trade.coins`, `purse −=`, `handed.push`; `stopsAhead` jako `foodDays` (vsi `tradesAt` od této mapy po výstup, nejvýš plán). `atToll`: `purse < toll` → otočení (`decideAtToll` s mýtem `Infinity`), bez objížďky zaplatí `min(toll, purse)`; zaplacené odečte. Při odchodu karavany ze světa nic nezapisovat (mince a náklad odjedou). Adaptér: `ledger` z `digest->'caravanLedger'` jen pro souhrn platné verze (`isCurrentDigest`), neplatné pole → bez vyúčtování.
-- [ ] **Step 4: Run** – `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game` (`caravans-years`: nová čísla mýta a nákupů zapsat s komentářem), `npm run test:db` (adaptér vrací `ledger`).
-- [ ] **Step 5: Docs** – village-trade.md (Karavany kupců – svět: měšec, díl, vyúčtování, mýto z měšce), world.md (souhrn vsi – `caravanLedger`).
-- [ ] **Step 6: Commit** – `feat(game): karavana veze omezený měšec a dělí ho na zastávky`
+- [x] **Step 2: Run** – `npm run test -w @bohemia/game -- src/application/__tests__/caravan-trade.test.ts` → FAIL.
+- [x] **Step 3: Implement** – `CARAVANS.loadKg` = `CARAVANS.carts × CARTS.loadKg['four-wheel'] + CARAVANS.people × TRADE.porterKg` s komentářem (markets.md – Kupecká karavana, bod 2; rozhodnutí 4). `depart` nové karavaně dá `caravanPurse()`; na začátku zpracování karavany v kroku `withPurse` a `settleHanded` z `this.maps`; `stop()` za každou ves s tržním dnem díl `stopShare(c.purse, stopsAhead)` → `trade.coins`, `purse −=`, `handed.push`; `stopsAhead` jako `foodDays` (vsi `tradesAt` od této mapy po výstup, nejvýš plán). `atToll`: `purse < toll` → otočení (`decideAtToll` s mýtem `Infinity`), bez objížďky zaplatí `min(toll, purse)`; zaplacené odečte. Při odchodu karavany ze světa nic nezapisovat (mince a náklad odjedou). Adaptér: `ledger` z `digest->'caravanLedger'` jen pro souhrn platné verze (`isCurrentDigest`), neplatné pole → bez vyúčtování.
+- [x] **Step 4: Run** – `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game` (`caravans-years`: nová čísla mýta a nákupů zapsat s komentářem), `npm run test:db` (adaptér vrací `ledger`).
+- [x] **Step 5: Docs** – village-trade.md (Karavany kupců – svět: měšec, díl, vyúčtování, mýto z měšce), world.md (souhrn vsi – `caravanLedger`).
+- [x] **Step 6: Commit** – `feat(game): karavana veze omezený měšec a dělí ho na zastávky`
+
+**Hotovo** (7. 12. 2026): `CARAVANS.carts` 4 a `loadKg` 3 400, `trade/caravan-purse.ts` – `caravanPurse()`
+= 3 360; `application/caravan-trade.ts` – `withPurse`, `stopShare`, `settleHanded`, `tollShares`;
+`MerchantCaravan.purse`, `cargo`, `costs` (jen typ – Úloha 3b), `handed`, `settled`;
+`CaravanMapVillage.ledger` (adaptér ze souhrnu platné verze, jen zápisy platného tvaru). `depart` dá
+`caravanPurse()`, `stepCaravans` na začátku kroku `withPurse` a `settleHanded` z faktů map, `stop` dá
+každé vsi s tržním dnem díl `stopShare(měšec, vsi mapy s tržním dnem + stopsAfter)` do `trade.coins`
+a `handed`, `atToll` platí z měšce. **Návrhy Clauda** (do markets.md v úloze 6): (a) vyúčtování
+pokrývá díly na začátku kroku (fakta z okamžiku kroku); `MerchantCaravan.settled` (den posledního
+použitého zápisu po vsích) brání, aby týž zápis pokryl díl předaný týž den, který ves zpracuje pozdě
+(jinak by se mince započetly dvakrát – Review Focus 1); (b) prázdný měšec – kupci přijedou s dílem 0
+(prodají zbroj a víno, utržené se vrátí vyúčtováním), díl se zapíše i tak; (c) nemůže-li se karavana
+otočit a nemá na mýto, zaplatí hlídkám v pořadí cesty, hlídka bez mince zápis `toll-paid` nedostane;
+(d) testy trhu s kupci z karavan (`market-merchants-years`, `-slaves-years`, `-gold-years` přes
+`caravanMerchantEvents`) dostávají zápisy bez dílu – hlídají dál kupce s měšcem bez dna (jejich
+invarianty „kupci mince nedrží“); kupce s dílem hlídají `market-caravans` a `caravans-years`;
+(e) `stopsAfter` počítá součty zastávek od každé mapy plánu jednou na plán a stav paměti moru (počítání
+po mapách při každé zastávce zpomalilo test „každá mapa zastávkou“ 2,4 → 6,9 s). **Otevřené (pro
+Martina):** po poslední zastávce má karavana v ruce 0 – mýto za ní zaplatí až z vyúčtování (den po
+odjezdu kupců), do té doby se před mýtem otočí; kdyby to vadilo, díl by mohl nechat stranou mýta, která
+kupci na zbytku cesty znají (nové pravidlo – jen na pokyn). Příklad: měšec 3 360, mapa se dvěma
+vsemi a hlídkou za 15 mincí, 10 zastávek před karavanou: mýto 15 (měšec 3 345), díly 334 a 334 (měšec
+2 677); ves s 50 kg medu a 5 kg vosku utratí z dílu ≈ 6 mincí – vyúčtování vrátí ≈ 328 + 328 a 100 kg
+medu a 10 kg vosku do nákladu. Dřív měšec bez dna – mince za zboží i mýto vznikaly z ničeho.
+**Otisky:** zlatá ves (`village-golden`, `-long`) beze změny; `step-caravans` (nové testy měšce,
+zápisy nesou `trade`), `step-caravans-plague` (klíče zápisu i s `trade`), `rules-merchants` (nová pole),
+`caravans-years` (pevný otisk nemá; nové kontroly – díl v každém zápisu, mince světa = díly − vyúčtování
+
+- mýto, svět se vsemi = bez nich až na díly; čísla v komentáři: T dostala za 2 roky díly 73 551 mincí,
+  vráceno 73 463, S 85 415 / 85 312; obilí T (523) 1 879 → 1 880 kg, mince na konci T 522 → 523, mýta
+  a příjezdy beze změny); `market-*-years` beze změny (bez dílu).
 
 ### Task 3a: Náklad a nosnost kupce ve vsi
 

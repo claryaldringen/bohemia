@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../domain/calendar';
 import type { NewVillageEvent } from '../../domain/village';
-import { CARAVANS, FLOOD, fordsClosedOn, fordsOpenFrom } from '../../domain/village';
+import { CARAVANS, FLOOD, caravanPurse, fordsClosedOn, fordsOpenFrom } from '../../domain/village';
 import type { GridCell } from '../../domain/village/people/world-grid';
 import {
   caravanDepartures,
@@ -899,5 +899,169 @@ describe('stepCaravans – vyprávění kupců (popis světa, Úloha 7)', () => 
     await expect(stepCaravans(w.deps, w.t0 + 40)).rejects.toThrow();
     expect(w.reports.merges).toHaveLength(merges);
     expect(await allReports(w.reports)).toEqual(before);
+  });
+});
+
+/** Díly zápisů `merchants-arrive` karavany `caravanKey` podle dne (bez dílu null). */
+function sharesOf(inbox: CaravanInbox, caravanKey: string): (number | null)[] {
+  return eventsOf(inbox, caravanKey, 'merchants-arrive').map((e) =>
+    e.body.kind === 'merchants-arrive' ? (e.body.trade?.coins ?? null) : null,
+  );
+}
+
+/** Sídlo se dvěma vsemi se stezkou kostry (`v:x,y` a `v:x,y:b`) – dvě zastávky na jedné mapě. */
+function pairRow(cell: GridCell): ReturnType<typeof caravanRow> {
+  const row = caravanRow(cell);
+  const [first] = row.villages;
+  return { ...row, villages: [first!, { ...first!, id: `${first!.id}:b` }] };
+}
+
+describe('stepCaravans – měšec karavany (plán kupecké ekonomiky – Úloha 2b)', () => {
+  const seed = 1;
+  const d = caravanDepartures(seed, YEAR)[0]!;
+  const route = routeOf(seed, barePlan(seed, d));
+
+  it('dvě vsi na mapě, 10 zastávek před karavanou – díly 336 a 336', async () => {
+    const w = world(seed);
+    // dvě vsi na první mapě cesty, po jedné na dalších 8 mapách
+    w.caravans.rows = [pairRow(route[0]!), ...route.slice(1, 9).map((c) => caravanRow(c))];
+    w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
+    await stepCaravans(w.deps, d.day);
+    expect(sharesOf(w.inbox, d.key)).toEqual([336, 336]);
+    const c = w.caravans.caravans.get(d.key)!;
+    expect(c.purse).toBe(caravanPurse() - 2 * 336);
+    expect(c.purse).toBe(2_688);
+    const v = `v:${key(route[0]!)}`;
+    expect(c.handed).toEqual([
+      { villageId: v, day: d.day, coins: 336 },
+      { villageId: `${v}:b`, day: d.day, coins: 336 },
+    ]);
+  });
+
+  /** Vsi na mapách 0 a 2 cesty; po první zastávce ves 0 vyúčtuje (`ledger`), nebo spí. */
+  async function twoStops(ledger: boolean): Promise<World> {
+    const w = world(seed);
+    w.caravans.rows = [caravanRow(route[0]!), caravanRow(route[2]!)];
+    w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
+    await stepCaravans(w.deps, d.day);
+    if (ledger) {
+      w.caravans.rows[0] = caravanRow(route[0]!, {
+        ledger: [
+          {
+            key: d.key,
+            day: d.day + 1,
+            coins: 1_000,
+            bought: { honey: 20 },
+            paid: { honey: 3 },
+            cargo: {},
+          },
+        ],
+      });
+    }
+    await stepCaravans(w.deps, d.day + 60);
+    return w;
+  }
+
+  it('ves bez vyúčtování (spí) – díl se nepočítá do mincí v ruce, poslední zastávka dostane zbytek', async () => {
+    const asleep = await twoStops(false);
+    const half = caravanPurse() / 2;
+    expect(sharesOf(asleep.inbox, d.key)).toEqual([half, half]);
+    const c = asleep.caravans.caravans.get(d.key)!;
+    expect(c.purse).toBe(0);
+    expect(c.handed?.map((h) => h.coins)).toEqual([half, half]);
+  });
+
+  it('vyúčtování vrátí mince a zboží jednou – další díl z většího měšce', async () => {
+    const w = await twoStops(true);
+    const half = caravanPurse() / 2;
+    expect(sharesOf(w.inbox, d.key)).toEqual([half, half + 1_000]);
+    const c = w.caravans.caravans.get(d.key)!;
+    expect(c.purse).toBe(0);
+    expect(c.cargo).toEqual({ honey: 20 });
+    expect(c.handed).toEqual([
+      { villageId: `v:${key(route[2]!)}`, day: expect.any(Number) as number, coins: half + 1_000 },
+    ]);
+    // další krok s týmž souhrnem nic nevrátí podruhé
+    await stepCaravans(w.deps, d.day + 61);
+    const again = w.caravans.caravans.get(d.key)!;
+    expect(again.purse).toBe(0);
+    expect(again.cargo).toEqual({ honey: 20 });
+  });
+
+  it('prázdný měšec – kupci přijedou s dílem 0, nic nedělí nulou', async () => {
+    const w = world(seed);
+    w.caravans.rows = [caravanRow(route[0]!), caravanRow(route[2]!)];
+    w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
+    await stepCaravans(w.deps, d.day);
+    w.caravans.caravans.get(d.key)!.purse = 0;
+    await stepCaravans(w.deps, d.day + 60);
+    expect(sharesOf(w.inbox, d.key)).toEqual([caravanPurse() / 2, 0]);
+    expect(w.caravans.caravans.get(d.key)!.purse).toBe(0);
+  });
+
+  it('karavana bez měšce (vjela před změnou) dostane při prvním kroku plný měšec', async () => {
+    const w = world(seed);
+    w.caravans.rows = quietRows(route);
+    w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
+    await stepCaravans(w.deps, d.day);
+    const stored = w.caravans.caravans.get(d.key)!;
+    expect(stored.purse).toBe(caravanPurse());
+    delete stored.purse;
+    delete stored.cargo;
+    await stepCaravans(w.deps, d.day + 1);
+    const c = w.caravans.caravans.get(d.key)!;
+    expect(c.purse).toBe(caravanPurse());
+    expect(c.cargo).toEqual({});
+  });
+
+  it('mýto platí z měšce; s měšcem pod mýtem se otočí', async () => {
+    const c = tollCase(seed);
+    const at = routeOf(seed, c.plan).findIndex((x) => key(x) === key(c.cell));
+    expect(at).toBeGreaterThan(0);
+    const toll = Math.min(15, c.turnAt - 1);
+    expect(toll).toBeGreaterThan(5);
+    const run = async (purse: number | null): Promise<World> => {
+      const w = world(seed);
+      // mapa s mýtem bez vsi – karavana nikde nezastaví, měšec mění jen mýto
+      w.caravans.rows = quietRows(routeOf(seed, c.plan));
+      tollAt(w, c.cell, toll);
+      w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
+      await stepCaravans(w.deps, c.d.day);
+      if (purse !== null) w.caravans.caravans.get(c.d.key)!.purse = purse;
+      await stepCaravans(w.deps, dayAt(c.d.day, at, QUIET_MAP) + 1);
+      return w;
+    };
+    const full = await run(null);
+    expect(eventsOf(full.inbox, c.d.key, 'toll-paid')).toHaveLength(1);
+    expect(full.caravans.caravans.get(c.d.key)!.purse).toBe(caravanPurse() - toll);
+    const poor = await run(5);
+    expect(eventsOf(poor.inbox, c.d.key, 'toll-paid')).toEqual([]);
+    const turned = eventsOf(poor.inbox, c.d.key, 'caravan-turned');
+    expect(turned).toHaveLength(1);
+    expect(turned[0]).toMatchObject({ body: { coins: toll } });
+    expect(poor.caravans.caravans.get(c.d.key)!.purse).toBe(5);
+  });
+
+  it('víc vsí a opakovaný krok – díly a mýto dohromady nikdy víc, než karavana měla', async () => {
+    const a = busyWorld(2);
+    await stepCaravans(a.deps, a.t0);
+    a.caravans.failSave = true;
+    await expect(stepCaravans(a.deps, a.t0 + 30)).rejects.toThrow();
+    a.caravans.failSave = false;
+    await stepCaravans(a.deps, a.t0 + 30);
+    let handedTotal = 0;
+    for (const c of a.caravans.caravans.values()) {
+      const handed = (c.handed ?? []).reduce((n, h) => n + h.coins, 0);
+      const paid = eventsOf(a.inbox, c.key, 'toll-paid').reduce(
+        (n, e) => n + (e.body.kind === 'toll-paid' ? e.body.coins : 0),
+        0,
+      );
+      // zápisy schránky se po pádu zopakovaly se stejným `ref` – díl ve schránce jednou
+      const posted = sharesOf(a.inbox, c.key).reduce<number>((n, coins) => n + (coins ?? 0), 0);
+      expect(posted, c.key).toBe(handed);
+      expect(c.purse! + handed + paid, c.key).toBe(caravanPurse());
+      handedTotal += handed;
+    }
+    expect(handedTotal).toBeGreaterThan(0);
   });
 });
