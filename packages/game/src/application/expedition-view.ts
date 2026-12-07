@@ -45,7 +45,7 @@ import {
   type JourneyReadDeps,
   type PatrolSpotView,
 } from './journey-view';
-import { fightRoster, type FightRoster } from './fight-roster';
+import { fightRoster, raidRoster, type FightRoster } from './fight-roster';
 import type { JourneyRepository } from './journeys';
 
 // Pohled hráče na jeho výpravy (expeditions.md – Výběr a skupina, Ve scéně; plán 2026-11-14 –
@@ -182,6 +182,11 @@ export interface RaidView {
   villageId: string;
   parties: number[];
   battle: WarSceneBattle;
+  /**
+   * Kdo je kdo v boji nájezdu (`raidRoster` – výběr a Útok na vesničana ve scéně); starší pohledy
+   * a testy bez něj.
+   */
+  roster?: FightRoster;
 }
 
 /** Stádo za hloučkem `group` (`ExpeditionView.herd`): kusy dobytka a odvedení se zajatci. */
@@ -308,7 +313,7 @@ export async function expeditionViewsFor(
       seen: await seenOnMaps(deps, state),
       hunt: state.hunt ? huntView(state.hunt) : null,
       fights: fightViews(state, state.fights ?? [], state.day),
-      raids: await raidViews(deps, state.raids ?? [], state.day),
+      raids: await raidViews(deps, state),
       ...herdView(state),
     });
   }
@@ -319,15 +324,12 @@ export async function expeditionViewsFor(
  * Běžící boje nájezdů výpravy pro jejího hráče – strana útočníka, s opevněním napadené vsi
  * (`villages` a `cells` – jinak bez hradeb). Nájezd bez boje a rozhodnutý boj – nic.
  */
-async function raidViews(
-  deps: JourneyReadDeps,
-  raids: readonly JourneyRaid[],
-  day: number,
-): Promise<RaidView[]> {
+async function raidViews(deps: JourneyReadDeps, state: JourneyState): Promise<RaidView[]> {
   const out: RaidView[] = [];
-  for (const raid of raids) {
+  for (const raid of state.raids ?? []) {
     if (!raid.battle || raid.battle.outcome !== 'ongoing') continue;
-    const battle = warSceneBattleOf(raid.battle, day, 'attack', await raidForts(deps, raid));
+    const forts = await raidForts(deps, raid);
+    const battle = warSceneBattleOf(raid.battle, state.day, 'attack', forts);
     if (!battle) continue;
     out.push({
       id: raid.id,
@@ -335,6 +337,7 @@ async function raidViews(
       villageId: raid.target.villageId,
       parties: [...raid.parties],
       battle,
+      roster: raidRoster(state, raid, state.playerId, null),
     });
   }
   return out;

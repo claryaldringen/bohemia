@@ -265,6 +265,11 @@ export interface PartyTarget {
 export interface VillageTarget extends CampaignVillage {
   kind: 'village';
   houseId: string;
+  /**
+   * Vesničan, na kterého útočník v běžícím nájezdu ukázal (obránce `d:<id>` boje nájezdu – řízení
+   * mužů v nájezdu, groups.md – bod 7); muži výběru v nájezdu na tu ves ho napadnou. Chybí – nikdo.
+   */
+  personId?: number;
 }
 
 /** Cíl Útoku – skupina jiné výpravy, nebo cizí ves (Úloha B4). */
@@ -364,6 +369,14 @@ export type DefendOrder = DefendLeave | { kind: 'attack'; journeyId: string; per
  * téhož boje z boje nevyvede – na člověka ji napadne, bez člověka nic, jako útočníka).
  */
 export type DefendLeave = JourneyOrder | { kind: 'assault'; target: FightTarget };
+
+/**
+ * Rozkaz hráče napadené vsi jeho vesničanům v boji nájezdu (`defend-raid` – groups.md, bod 7): Jdi
+ * na místo `pos` na bojišti (vesničan z boje neodejde – ves je jeho domov), Domů (zpět k domům, brání
+ * se zase sám podle postoje vsi), nebo Útok na útočníka – člověka `personId` domovské vsi výpravy.
+ */
+export type RaidDefendOrder =
+  { kind: 'go'; pos: Pos } | { kind: 'home' } | { kind: 'attack'; personId: number };
 
 /**
  * Osedlání nebo sesednutí doma (expeditions.md – Koně; plán 2026-11-14 – Rozhodnutí 7): vesničan
@@ -579,7 +592,8 @@ export type JourneyRecruit = Pick<
  * Úloha A6) a její propuštění po boji
  * (`released` – hloučky na místo `at`, kde obránci stáli; null – nikdo nestojí; Úloha A2; `left` –
  * z boje odešli rozkazem jen někteří, Úloha B6), nebo rozkaz hráče obránce či hosta jeho lidem v boji
- * této výpravy (`defend` – Úloha B6).
+ * této výpravy (`defend` – Úloha B6), nebo rozkaz hráče napadené vsi jeho vesničanům v boji nájezdu
+ * (`defend-raid`).
  */
 export type JourneyCommand =
   | {
@@ -614,6 +628,18 @@ export type JourneyCommand =
    * (Úloha B6) – záměr cizího hráče; platí jen jeho lidem v tom boji (`defendPeople`).
    */
   | { kind: 'defend'; fightId: number; journeyId: string; people: number[]; order: DefendOrder }
+  /**
+   * Hráč napadené vsi `villageId` řídí své vesničany `people` (id osob vsi) v boji nájezdu `raidId`
+   * této výpravy – záměr cizího hráče; platí jen majiteli vsi a jen bojovníkům `d:<id>` toho boje
+   * (`defendRaid`).
+   */
+  | {
+      kind: 'defend-raid';
+      raidId: number;
+      villageId: string;
+      people: number[];
+      order: RaidDefendOrder;
+    }
   /** Pobít / Odvést / Nechat – co se vzdanými po nájezdu skupin lidí `people` (Úloha B4). */
   | { kind: 'surrender'; people?: number[]; order: SurrenderOrder }
   | {

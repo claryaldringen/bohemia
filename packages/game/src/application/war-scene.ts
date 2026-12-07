@@ -32,6 +32,7 @@ import {
   type SightGridCache,
 } from './campaign-view';
 import { mayHandleCampaign, type CampaignCells, type CampaignRepository } from './campaigns';
+import { raidRoster, type FightRoster } from './fight-roster';
 import type { JourneyRepository } from './journeys';
 import type { SettlementRepository } from './settlements';
 import type { VillageRepository } from './villages';
@@ -109,7 +110,7 @@ export async function warSceneFor(
   if (village) {
     // napadená ves z pohledu obránce – tažení i výprava (`host`), jejíž vojsko na mapě stojí, nebo
     // na ní běží útěk či posel
-    const defend = async (host: RaidHost): Promise<void> => {
+    const defend = async (host: RaidHost, roster?: FightRoster): Promise<void> => {
       // vlastní vojsko proti vlastní vsi nejde – útočník je jiný hráč (nebo NPC)
       if (host.playerId === input.playerId || !(present(host, cell) || alarmOn(host, cell))) return;
       const defender = await defenderOf(deps, village.id, cell, host.day);
@@ -128,6 +129,7 @@ export async function warSceneFor(
         );
       const view = await viewOn(deps, host, cell, 'defend', defender, input.playerId, seesAll);
       if (view) {
+        if (roster && view.battle !== null) view.roster = roster;
         views.push(view);
         if (host.target.villageId === village.id) targets.add(view.campaignId);
       }
@@ -143,7 +145,12 @@ export async function warSceneFor(
     // 2026-12-06-groups – Úloha B5); napadená ves je ve varování vždy
     for (const id of (await deps.journeys?.activeAlarming(village.id)) ?? []) {
       const point = await deps.journeys?.checkpoint(id);
-      if (point) await defend(journeyAlarmHost(upgradeJourney(point.state), village.id));
+      if (!point) continue;
+      const s = upgradeJourney(point.state);
+      // boj nájezdu na ves – obránce řídí své vesničany (groups.md, bod 7): kdo je kdo v boji
+      const raid = s.raids?.find((r) => r.target.villageId === village.id && r.battle);
+      const roster = raid ? raidRoster(s, raid, input.playerId, input.playerId) : undefined;
+      await defend(journeyAlarmHost(s, village.id), roster);
     }
     // boj > cíl > ostatní
     const ranked = [

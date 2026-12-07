@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { OFFICIAL_WORLD } from '../../domain/calendar';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { horse, horseVillage } from '../../domain/village/__tests__/horse-fixtures';
+import { villageManor } from '../../domain/village/people/manor';
 import type { VillageState } from '../../domain/village/types';
 import {
   houseProtectedUntil,
@@ -10,6 +11,7 @@ import {
   protectionDaysLeft,
   type CampaignMap,
   type JourneyCommand,
+  type JourneyRaid,
   type JourneyState,
   type Pos,
 } from '../../domain/war';
@@ -19,6 +21,7 @@ import {
   musterExpedition,
   type ExpeditionCommand,
   type ExpeditionDeps,
+  type ExpeditionInput,
 } from '../expedition';
 import { houseName } from '../negotiation-chronicle';
 import { InMemoryCampaigns } from './in-memory-campaigns';
@@ -379,6 +382,97 @@ describe('commandParty – Útok na ves (Úloha B4)', () => {
     });
     expect((await commandParty(w.deps, attackInput(w, [20], raid(id, true)))).ok).toBe(true);
     expect(await w.wars.listActive()).toEqual([]);
+  });
+
+  it('Útok na vesničana v nájezdu – cíl ves s člověkem (řízení mužů v nájezdu, bod 7)', async () => {
+    const w = await setup();
+    const id = await brod(w);
+    await startWar(w, w.ids.b);
+    const at = { kind: 'attack', target: { villageId: id, personId: 20 }, force: false } as const;
+    expect((await commandParty(w.deps, attackInput(w, [20], at))).ok).toBe(true);
+    expect(intentBodies(w).at(-1)).toMatchObject({
+      kind: 'attack',
+      people: [20],
+      target: { kind: 'village', villageId: id, personId: 20 },
+    });
+  });
+
+  it('obránce: vesničané v boji nájezdu dostanou Jdi, Domů a Útok záměrem defend-raid do výpravy útočníka; jiný příkaz V boji.', async () => {
+    const w = await setup();
+    const id = await brod(w);
+    // výprava Lhoty (jny-1) vede nájezd na Brod hráče pb: vesničan 20 bojuje, 12 leží
+    rewrite(w, 'jny-1', (s) => {
+      s.raids = [
+        {
+          id: 3,
+          target: { villageId: id, name: 'Brod', cell: ORIGIN, pos: { x: 0, z: 0 } },
+          houseId: w.ids.b,
+          parties: [0],
+          people: [20, 22],
+          openedTick: s.tick,
+          loot: {} as JourneyRaid['loot'],
+          captives: [],
+          discovered: [],
+          battle: {
+            outcome: 'ongoing',
+            fighters: [
+              { id: 'd:20', side: 'defend', state: 'fight' },
+              { id: 'd:12', side: 'defend', state: 'down' },
+            ],
+          } as unknown as JourneyRaid['battle'],
+        },
+      ];
+      s.alarm = {
+        villages: [{ villageId: id, owner: { playerId: 'pb', npc: false, houseId: w.ids.b } }],
+        flights: [],
+      } as unknown as JourneyState['alarm'];
+    });
+    const asB = (people: number[], command: ExpeditionCommand): ExpeditionInput => ({
+      playerId: 'pb',
+      villageId: id,
+      people,
+      command,
+      now: NOW,
+    });
+    const pos = { x: 40, z: 60 };
+    const go: ExpeditionCommand = { kind: 'order', order: { kind: 'go', pos } };
+    expect(await commandParty(w.deps, asB([20], go))).toEqual({ ok: true, journeyId: 'jny-1' });
+    const last = (): unknown => w.journeys.intents.at(-1);
+    expect(last()).toMatchObject({
+      byPlayer: 'pb',
+      body: {
+        kind: 'defend-raid',
+        raidId: 3,
+        villageId: id,
+        people: [20],
+        order: { kind: 'go', pos },
+      },
+    });
+    const home: ExpeditionCommand = { kind: 'order', order: { kind: 'home' } };
+    expect((await musterExpedition(w.deps, asB([20], home))).ok).toBe(true);
+    expect(last()).toMatchObject({ body: { kind: 'defend-raid', order: { kind: 'home' } } });
+    expect((await commandParty(w.deps, asB([20], attack('jny-1', false, 22)))).ok).toBe(true);
+    expect(last()).toMatchObject({
+      body: { kind: 'defend-raid', people: [20], order: { kind: 'attack', personId: 22 } },
+    });
+    // „Jdi sem“ do dvorce vsi je Domů (jako pro lidi výpravy – `homeByManor`)
+    const manor = villageManor((await w.villages.find(id))!.state)!.position;
+    const toManor: ExpeditionCommand = {
+      kind: 'order',
+      order: { kind: 'go', pos: { x: manor.x, z: manor.z } },
+    };
+    expect((await commandParty(w.deps, asB([20], toManor))).ok).toBe(true);
+    expect(last()).toMatchObject({ body: { kind: 'defend-raid', order: { kind: 'home' } } });
+    const count = w.journeys.intents.length;
+    expect(await commandParty(w.deps, asB([20], { kind: 'saddle' }))).toEqual({
+      ok: false,
+      reason: 'engaged',
+    });
+    // cizí hráč s vesničany Brodu – nic do výpravy útočníka
+    await commandParty(w.deps, { ...asB([20], go), playerId: 'pc' });
+    expect(w.journeys.intents).toHaveLength(count);
+    // výprava pro obránce nevznikla
+    expect(await w.journeys.activeIn('pb', id)).toBeNull();
   });
 
   it('Pobít / Odvést / Nechat – záměr surrender lidem výpravy; špatná volba nobody', async () => {

@@ -64,6 +64,7 @@ import {
   type PlayerVillagesDeps,
 } from './player-villages';
 import { partiesOnCell } from './party-presence';
+import { defendRaid, raidDefenders } from './raid-defense';
 import type { SeedSource } from './settlements';
 import { villagePlace } from './plan-campaign';
 import type { VillageRepository } from './villages';
@@ -96,7 +97,10 @@ export type ExpeditionCommand =
   | { kind: 'patrol'; settings: PatrolSettings | null }
   | {
       kind: 'attack';
-      target: { journeyId: string; partyId: number; personId?: number } | { villageId: string };
+      /** Ves – `personId`: vesničan v boji nájezdu, na kterého útočník ukázal (groups.md, bod 7). */
+      target:
+        | { journeyId: string; partyId: number; personId?: number }
+        | { villageId: string; personId?: number };
       force: boolean;
     }
   /** Pobít / Odvést / Nechat – co skupiny vybraných udělají po nájezdu se vzdanými (Úloha B4). */
@@ -161,7 +165,12 @@ export interface ExpeditionDeps extends PlayerVillagesDeps {
   houses: Pick<HouseRepository, 'activeOf' | 'byId'>;
   villages: VillageRepository;
   /** Výpravy; `onCell` – skupiny jiných výprav na mapě, cíl Útoku (`partiesOnCell`). */
-  journeys: Pick<JourneyRepository, 'activeIn' | 'checkpoint' | 'create' | 'addIntent' | 'onCell'>;
+  /**
+   * `activeAlarming` – výpravy s nájezdem na ves hráče (vesničané v boji – `raidDefenders`); bez něj
+   * (správce) jdou vesničané jako dřív.
+   */
+  journeys: Pick<JourneyRepository, 'activeIn' | 'checkpoint' | 'create' | 'addIntent' | 'onCell'> &
+    Partial<Pick<JourneyRepository, 'activeAlarming'>>;
   /**
    * Mapy políček – krajina a překážky pro ověření rozkazu a domov výpravy; výprava místní mřížky
    * rodu (lov odříznutého nováčka) z krajiny vsi (`journeyCells`).
@@ -189,6 +198,22 @@ const MAX_PEOPLE = 200;
  * z výběru vypadnou; nemůže-li nikdo, důvod prvního z nich (jinak `nobody`).
  */
 export async function commandParty(
+  deps: ExpeditionDeps,
+  input: ExpeditionInput,
+): Promise<ExpeditionResult | { ok: false; reason: 'recruits' }> {
+  // vesničané v boji nájezdu na ves hráče – rozkaz do výpravy útočníka (`defendRaid`); se zbytkem
+  // výběru, který jde ze vsi, až v `musterExpedition` (jinak by šel záměr dvakrát)
+  const raid = await raidDefenders(deps, input);
+  if (raid === null) return commandMembers(deps, input);
+  if (raid.rest.length === 0) return defendRaid(deps, input, raid);
+  const result = await commandMembers(deps, { ...input, people: raid.rest });
+  if (!result.ok && result.reason === 'recruits') return result;
+  const defended = await defendRaid(deps, input, raid);
+  return result.ok || !defended.ok ? result : defended;
+}
+
+/** `commandParty` bez vesničanů v boji nájezdu. */
+async function commandMembers(
   deps: ExpeditionDeps,
   input: ExpeditionInput,
 ): Promise<ExpeditionResult | { ok: false; reason: 'recruits' }> {
@@ -229,6 +254,20 @@ export async function commandParty(
  * výpravy bez `personIds` (vrátí každého s jejím id – `journey.ts`, `finishGroup`).
  */
 export async function musterExpedition(
+  deps: ExpeditionDeps,
+  input: ExpeditionInput,
+): Promise<ExpeditionResult> {
+  // vesničané v boji nájezdu na ves hráče – rozkaz do výpravy útočníka (`defendRaid`), zbytek dál
+  const raid = await raidDefenders(deps, input);
+  if (raid === null) return musterPeople(deps, input);
+  const defended = await defendRaid(deps, input, raid);
+  if (raid.rest.length === 0) return defended;
+  const result = await musterPeople(deps, { ...input, people: raid.rest });
+  return result.ok || !defended.ok ? result : defended;
+}
+
+/** `musterExpedition` bez vesničanů v boji nájezdu. */
+async function musterPeople(
   deps: ExpeditionDeps,
   input: ExpeditionInput,
 ): Promise<ExpeditionResult> {
@@ -716,7 +755,17 @@ async function verifyAttack(
   const cell = places.find((p) => p.who === leader)?.at.cell;
   if (!cell) return refused('no-target');
   if ('villageId' in command.target) {
-    return verifyRaid(deps, input, plan, cell, command.target.villageId, command.force);
+    const verdict = await verifyRaid(
+      deps,
+      input,
+      plan,
+      cell,
+      command.target.villageId,
+      command.force,
+    );
+    const { personId } = command.target;
+    if (!verdict.ok || verdict.target?.kind !== 'village' || personId === undefined) return verdict;
+    return { ok: true, target: { ...verdict.target, personId } };
   }
   const wanted = command.target;
   const presence = (await partiesOnCell(deps, cell, journeyId ?? '')).find(

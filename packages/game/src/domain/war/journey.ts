@@ -41,7 +41,7 @@ import {
   journeyCarts,
 } from './journey-carts';
 import { npcCommands, npcStep } from './journey-npc';
-import { herdHead, keepHerd, lootHome } from './journey-raid';
+import { defendRaid, herdHead, keepHerd, lootHome } from './journey-raid';
 import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntTick, startHunt } from './journey-hunt';
 import { finishHorseWork, loseHorses } from './journey-horses';
@@ -239,11 +239,13 @@ export function stepJourney(
 
 /**
  * Přijme výprava záměr? Od hráče výpravy každý, od cizího hráče jen rozkaz obránce v boji výpravy
- * (`defend` – Úloha B6) a záměr obránce varované vsi (`alarm` – groups.md, Rozhodnutí plánu 14;
- * zda ho dal majitel vsi, ověří `applyDefenderAlarm`).
+ * (`defend` – Úloha B6), rozkaz hráče napadené vsi vesničanům v boji nájezdu (`defend-raid` – zda ho
+ * dal majitel vsi, ověří `defendRaid`) a záměr obránce varované vsi (`alarm` – groups.md, Rozhodnutí
+ * plánu 14; zda ho dal majitel vsi, ověří `applyDefenderAlarm`).
  */
 function accepted(i: JourneyIntent, playerId: string): boolean {
-  return i.byPlayer === playerId || i.body.kind === 'defend' || i.body.kind === 'alarm';
+  const kind = i.body.kind;
+  return i.byPlayer === playerId || kind === 'defend' || kind === 'defend-raid' || kind === 'alarm';
 }
 
 /**
@@ -298,6 +300,10 @@ function journeyTick(
     const command = commandOf(intent.body);
     if (command.kind === 'alarm') {
       journeyAlarmIntent(s, intent.byPlayer, command.alarm, intent.tick, ctx, out);
+      continue;
+    }
+    if (command.kind === 'defend-raid') {
+      defendRaid(s, command, intent.byPlayer, ctx);
       continue;
     }
     // skupina s NPC velitelem – rozkaz jen celé skupině, NPC skupina zvlášť (Úloha B7)

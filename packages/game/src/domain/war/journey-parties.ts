@@ -257,8 +257,10 @@ function leaveFight(
  * `attack` – krok taktu ji pošle k cíli a v dohledu otevře boj; čekání neběží (`arrivedTick` null).
  * Kdo útočí na zvíře, lov opustí (`quitHunt`), kdo bojuje jinde, z boje odejde (`leaveFights`).
  * Lidé, jejichž skupina s týmž cílem už bojuje, se nedělí – klik na člověka cíle (`personId`) jim
- * dá jeho jako cíl (`chooseFoe`). Útok na vlastní výpravu se zahodí – noví lidé ze vsi už odešli,
- * stojí doma v nové skupině (`standAtHome`).
+ * dá jeho jako cíl (`chooseFoe`). Stejně lidé, jejichž skupina už vede nájezd na cílovou ves: z něj
+ * neodejdou a klik na vesničana v boji (`VillageTarget.personId`) jim dá jeho jako cíl (`strikeFoe`).
+ * Útok na vlastní výpravu se zahodí – noví lidé ze vsi už odešli, stojí doma v nové skupině
+ * (`standAtHome`).
  */
 function attackPeople(
   s: JourneyState,
@@ -281,6 +283,23 @@ function attackPeople(
     const busy = chosen.filter((m) => fighting.has(partyOfGroup.get(m.group)!));
     if (t.personId !== undefined)
       chooseFoe(s, busy, { journeyId: t.journeyId, personId: t.personId });
+    rest = chosen.filter((m) => !busy.includes(m));
+  } else {
+    // lidé, jejichž skupina už vede nájezd na tu ves, z něj neodejdou: Útok na vesničana – napadnou
+    // ho (řízení mužů v nájezdu, groups.md – bod 7), bez vesničana bojují dál sami
+    const raid = (s.raids ?? []).find((r) => r.target.villageId === t.villageId);
+    const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
+    const busy = raid
+      ? chosen.filter((m) => raid.parties.includes(partyOfGroup.get(m.group)!))
+      : [];
+    if (raid?.battle?.outcome === 'ongoing' && t.personId !== undefined) {
+      const b = raid.battle;
+      const mine = busy.flatMap((m) => {
+        const f = b.fighters.find((x) => x.id === `a:${raid.people.indexOf(m.ref.personId)}`);
+        return f ? [f] : [];
+      });
+      strikeFoe(b, mine, `d:${t.personId}`);
+    }
     rest = chosen.filter((m) => !busy.includes(m));
   }
   if (rest.length === 0 && fresh.length === 0) return;
@@ -422,7 +441,7 @@ function defendPeople(
 }
 
 /** Bojovníci `mine`, kteří bojují, napadnou bojovníka `foe` druhé strany (`commandFighter`). */
-function strikeFoe(b: JourneyFight['battle'], mine: readonly Fighter[], foe: string): void {
+export function strikeFoe(b: JourneyFight['battle'], mine: readonly Fighter[], foe: string): void {
   const target = b.fighters.find((x) => x.id === foe);
   if (target === undefined || !inFight(target)) return;
   for (const f of mine) {

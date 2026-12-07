@@ -2,14 +2,16 @@ import { CARTS } from '../village/rules';
 import { sameCell } from '../village/people/world-grid';
 import type { RaidLoot, VillageState } from '../village/types';
 import { deriveSeed } from '../landscape/random';
+import { commandFighter, type BattleState } from './battle';
 import type { CampaignLoot, CampaignMember } from './campaign-types';
 import { MissingData, villageEvent, type TickContext, type TickOut } from './campaign-tick';
 import { fightStrength } from './fight-strength';
 import { journeyCarts } from './journey-carts';
 import { homeVillage, riderHorse } from './journey-horses';
 import { npcControl, npcRaidLead, npcRaidOrders } from './journey-npc';
-import { stopRest, turnHome } from './journey-parties';
+import { stopRest, strikeFoe, turnHome } from './journey-parties';
 import type {
+  JourneyCommand,
   JourneyGroup,
   JourneyMember,
   JourneyParty,
@@ -22,6 +24,7 @@ import { sendGroup } from './movement';
 import { lootTotals } from './raid-apply';
 import type { RaidHooks, RaidHost } from './raid-host';
 import { admitAttackers, leaveBattle, raidTick, reportRaid } from './raid';
+import { inFight } from './orders';
 import { WAR } from './rules-war';
 
 // Útok skupiny výpravy na ves (groups.md – body 1, 2, 4, 10 a 15; plán 2026-12-06-groups – Úloha
@@ -253,6 +256,7 @@ export function raidStep(
   if (leading.size === 0) hooks.turnBack('arrived');
   else {
     dropStrays(host);
+    if (npc === null && host.battle) releaseStruck(host.battle);
     admitAttackers(host, ctx);
     // obrat NPC velitele (důvod jen pro tažení – skupina jde domů vždy stejně): ústup z boje
     npcHome = npc !== null && npcRaidOrders(s, raid, host, ctx, capacityOf(s, raid)) !== null;
@@ -296,6 +300,87 @@ function dropStrays(host: RaidHost): void {
     f.goal = null;
     f.controlled = false;
   }
+}
+
+/**
+ * Bojovník řízený hráčem na člověka (útočník – Útok na vesničana, obránce – `defend-raid`), jehož cíl
+ * už nebojuje (leží, utekl), bojuje zase sám – útočník „útočit na vše“, vesničan podle postoje vsi
+ * (jako `releaseChosen` boje skupin). Vesničan poslaný na místo (Jdi – `goal`) řízený zůstane: stojí,
+ * kam ho hráč poslal, a brání se, dokud ho hráč nepošle Domů (jako jednotka v 0 A.D.).
+ */
+function releaseStruck(b: BattleState): void {
+  const byId = new Map(b.fighters.map((f) => [f.id, f]));
+  for (const f of b.fighters) {
+    if (!f.controlled || f.chosen === null) continue;
+    const foe = byId.get(f.chosen);
+    if (foe && inFight(foe)) continue;
+    f.controlled = false;
+    f.chosen = null;
+    f.goal = null;
+  }
+}
+
+/**
+ * Hráč napadené vsi řídí své vesničany v boji nájezdu (groups.md, bod 7 – Martin 7. 12. 2026:
+ * „Obránce by měl řídit svoje lidi v boji stejně jako útočník a stejně jako je tomu v klasických
+ * realtimových strategiích, třeba v 0AD.“): záměr `defend-raid` platí jen majiteli vsi nájezdu
+ * (`raidOwner`) a jen jeho bojovníkům `d:<id>` v běžícím boji, kteří stojí na nohou. Útok na
+ * útočníka – vesničan ho napadne (`strikeFoe` – jako klik útočníka na člověka); Jdi – jde na místo
+ * na bojišti a brání se tomu, kdo na něj útočí (`commandFighter` – `goal`; vesnice je jeho domov,
+ * z boje neodchází – návrh Clauda); Domů – zpět k domům, brání se zase sám podle postoje vsi.
+ * Neznámý či rozhodnutý nájezd, jiná ves, cizí hráč – nic.
+ */
+export function defendRaid(
+  s: JourneyState,
+  command: Extract<JourneyCommand, { kind: 'defend-raid' }>,
+  byPlayer: string,
+  ctx: TickContext,
+): void {
+  const raid = (s.raids ?? []).find((r) => r.id === command.raidId);
+  const b = raid?.battle;
+  if (!raid || b?.outcome !== 'ongoing' || raid.target.villageId !== command.villageId) return;
+  if (raidOwner(s, raid, ctx) !== byPlayer || byPlayer === s.playerId) return;
+  const mine = command.people.flatMap((id) => {
+    const f = b.fighters.find((x) => x.id === `d:${id}`);
+    return f && inFight(f) ? [f] : [];
+  });
+  const order = command.order;
+  switch (order.kind) {
+    case 'attack': {
+      const i = raid.people.indexOf(order.personId);
+      if (i >= 0) strikeFoe(b, mine, `a:${i}`);
+      return;
+    }
+    case 'go':
+      for (const f of mine) {
+        f.controlled = true;
+        commandFighter(b, f.id, { goal: order.pos });
+      }
+      return;
+    case 'home':
+      for (const f of mine) {
+        f.controlled = false;
+        f.chosen = null;
+        f.goal = null;
+      }
+      return;
+  }
+}
+
+/**
+ * Hráč, kterému patří napadená ves nájezdu: z varování výpravy (napadená ves je ve varování –
+ * Úloha B5), jinak z rodu vsi ve světě kroku (`alarmOf`; ještě nenačtený – takt čeká, `MissingData`);
+ * bez portu – nikdo.
+ */
+function raidOwner(s: JourneyState, raid: JourneyRaid, ctx: TickContext): string | null {
+  const villageId = raid.target.villageId;
+  const warned = s.alarm?.villages.find((v) => v.villageId === villageId);
+  if (warned) return warned.owner.playerId;
+  const ask = ctx.world.alarmOf;
+  if (!ask) return null;
+  const owner = ask(villageId);
+  if (owner === null) throw new MissingData([], [villageId]);
+  return owner.playerId;
 }
 
 /**

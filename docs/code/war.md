@@ -732,6 +732,12 @@ capacityKg)` dostane nosnost skupiny (lidé a vozy – `capacityOf`), tažení j
   (`battleForts` z mapy a `fortifications` vsi – hradby `battleWallsOf`, brány, průlomy a žebříky
   z boje); pohled `ExpeditionView.raids` → `sceneFightOf` → `fightWarOf` → `SceneWarView.setFight`.
   Boj skupin (Úloha A4) volá `warSceneBattleOf` bez opevnění (`forts` výchozí []).
+- **Řízení mužů v nájezdu** (groups.md – Doplnění při Úloze B6; journey.md – Útok skupiny na ves:
+  Řízení mužů v nájezdu) – útočník (`a:<pořadí>`) i vesničan napadené vsi (`d:<id>`) může být
+  `controlled` s `chosen` (Útok na člověka – `controlledPlan`) či vesničan s `goal` (Jdi v boji);
+  `raidTick` beze změny, uvolnění po pádu cíle (`releaseStruck`) volá jen `raidStep` výpravy bez NPC
+  velitele – tažení řízení nemá (živé vedení velitele beze změny). Obránce vidí bojovníky ve scéně
+  své vsi z `WarSceneView.roster` (`warSceneFor` – nájezd výpravy).
 
 ## Varování před skupinou výpravy (plán 2026-12-06-groups – Úloha B5)
 

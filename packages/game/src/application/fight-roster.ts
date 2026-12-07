@@ -1,22 +1,11 @@
-import type { JourneyFight, JourneyState } from '../domain/war/journey-types';
+import type { JourneyFight, JourneyRaid, JourneyState } from '../domain/war/journey-types';
+import type { FightRoster } from '../domain/war/scene-view';
 
 // Kdo je kdo v boji skupin pro scénu (plán 2026-12-06-groups – Úloha B6, web): hráč vybírá své
 // bojovníky klikem a pravým tlačítkem napadne člověka druhé strany – web potřebuje k id bojovníka
 // výpravu, skupinu a osobu (cíl Útoku) a u lidí hráče jejich ves (výběr).
 
-/**
- * Bojovník boje skupin: výprava `journeyId`, skupina `partyId` a osoba `personId` (id v její vsi);
- * `villageId` – domovská ves u lidí hráče (smí je vybrat a řídit), cizí null.
- */
-export interface FighterSeat {
-  journeyId: string;
-  partyId: number;
-  personId: number;
-  villageId: string | null;
-}
-
-/** Bojovníci boje podle id bojovníka (`a:`, `d:`, `j:<výprava>:` – `journey-fight.ts`). */
-export type FightRoster = Record<string, FighterSeat>;
+export type { FighterSeat, FightRoster } from '../domain/war/scene-view';
 
 /**
  * Bojovníci boje `fight` výpravy `owner`, jak je vidí hráč `playerId`: útočníci výpravy (`a:` –
@@ -62,6 +51,48 @@ export function fightRoster(
         partyId: g.partyId,
         personId,
         villageId: own(g.playerId, g.villageId),
+      };
+    }
+  }
+  return out;
+}
+
+/**
+ * Bojovníci boje nájezdu `raid` výpravy `owner` (řízení mužů v nájezdu – groups.md, bod 7), jak je
+ * vidí hráč `playerId`: útočníci (`a:<pořadí v raid.people>` – osoba, skupina, jeho ves u hráče
+ * výpravy) a vesničané napadené vsi (`d:<id>` – `raidVillageId`; ves u jejího hráče
+ * `villageOwner`). Útočník, který už ve výpravě není, se vynechá.
+ */
+export function raidRoster(
+  owner: JourneyState,
+  raid: JourneyRaid,
+  playerId: string,
+  villageOwner: string | null,
+): FightRoster {
+  const partyOfGroup = new Map(owner.groups.map((g) => [g.id, g.party]));
+  const partyOfPerson = new Map(
+    owner.members.map((m) => [m.ref.personId, partyOfGroup.get(m.group)]),
+  );
+  const villageId = raid.target.villageId;
+  const out: FightRoster = {};
+  for (const f of raid.battle?.fighters ?? []) {
+    if (f.id.startsWith('a:')) {
+      const personId = raid.people[f.ref];
+      const partyId = personId === undefined ? undefined : partyOfPerson.get(personId);
+      if (personId === undefined || partyId === undefined) continue;
+      out[f.id] = {
+        journeyId: owner.id,
+        partyId,
+        personId,
+        villageId: owner.playerId === playerId ? owner.home.villageId : null,
+      };
+    } else if (f.id.startsWith('d:')) {
+      out[f.id] = {
+        journeyId: owner.id,
+        partyId: -1,
+        personId: f.ref,
+        villageId: villageOwner === playerId ? villageId : null,
+        raidVillageId: villageId,
       };
     }
   }

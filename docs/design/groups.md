@@ -240,7 +240,8 @@ Doplnění při Úloze B4 (7. 12. 2026, body 1, 2, 4, 10 a 15 – návrh Clauda,
   (bod 15). Další skupina téže výpravy, která dojde k vsi, na kterou už jde nájezd, se k němu přidá –
   útočníci na jedné straně, do běžícího boje vstoupí u svého hloučku (bod 30; Úloha B4b, návrh
   Clauda pro nájezd). Skupiny jiných výprav zatím jedou na tutéž ves vlastní nájezd.
-- **V nájezdu bojuje každý sám** jako v boji skupin – nikdo není velitel řízený hráčem; ze zimy
+- **V nájezdu bojuje každý sám** jako v boji skupin – nikdo není velitel řízený hráčem (hráč ale
+  řídí jednotlivé muže jako v boji skupin – Doplnění při Úloze B6: Řízení mužů v nájezdu); ze zimy
   únava není (bod 5). Pobít / Odvést / Nechat platí pro všechny vzdané i pro raněné a vzdané muže
   rodu a šlechtice (hráč vede jako živé tažení); bez volby se odvádí.
 - **Kořist** – jídlo nesou lidé do 25 kg spolu se svým jídlem a vozy do své nosnosti spolu
@@ -272,6 +273,18 @@ kde Martin nerozhodl):
   v 0 A.D.), Shift / Ctrl přidá; Shift / Ctrl + tažení obdélníkem přidá všechny vlastní bojovníky
   v něm (samotné levé tažení dál posouvá krajinu); pravé tlačítko na nepřítele v boji je Útok na
   něj, na zem Jdi. Útočník i obránce stejně.
+- **Řízení mužů v nájezdu na ves** (Martin 7. 12. 2026: „Obránce by měl řídit svoje lidi v boji stejně
+  jako útočník a stejně jako je tomu v klasických realtimových strategiích, třeba v 0AD.“ – platí
+  i pro nájezd; návrh Clauda, kde Martin nerozhodl): útočník v nájezdu vybere své muže v boji jako
+  v boji skupin – pravé tlačítko na vesničana v boji je Útok na něj (muž z nájezdu neodejde), Útok
+  na ves bez vesničana – bojuje dál sám; Jdi a Domů ho z nájezdu vyvedou jako dosud. Hráč napadené
+  vsi vybere ve scéně své vsi vesničany v boji a dává jim rozkazy: pravé tlačítko na útočníka – Útok
+  na něj; Jdi – vesničan jde na to místo v boji a tam se brání (z boje neodchází – ves je jeho
+  domov, jako jednotka v 0 A.D. zůstane, kam ji hráč poslal); „Jdi sem“ do dvorce je Domů – zpět
+  k domům, brání se zase sám podle postoje vsi. Jiný rozkaz (Jdi na jinou mapu, Stráž…) vesničanovi
+  v boji neplatí („V boji.“). Komu cíl padne, bojuje zase sám. Vesnici bez hráče (NPC, správce) a muže
+  vedené NPC velitelem dál řídí postoj a velitel jako dosud; opevnění, brány, prolomení, kořist
+  a vzdání beze změny.
 
 Doplnění při Úloze B5 (7. 12. 2026, body 9 a 14 – návrh Clauda, kde Martin nerozhodl):
 

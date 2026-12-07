@@ -1866,6 +1866,27 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   a 24; jdou a stojí s hloučkem. Dohled boje nájezdu je celý (`seesAll` jako boj skupin – návrh
   Clauda); obránce boj nájezdu ve své vsi vidí z `warSceneFor` (Úloha B5 – war.md, Varování před skupinou
   výpravy).
+- **Řízení mužů v nájezdu** (groups.md – Doplnění při Úloze B6; Martin 7. 12. 2026: „Obránce by
+  měl řídit svoje lidi v boji stejně jako útočník…“) – útočník: `attackPeople` (`journey-parties.ts`)
+  s cílem ves – lidé, jejichž skupina vede nájezd na tu ves (`raid.parties`), z něj neodejdou;
+  s `VillageTarget.personId` je jejich bojovníci `a:<pořadí v raid.people>` napadnou (`strikeFoe` na
+  `d:<id>`), bez něj nic. Obránce: příkaz `{ kind: 'defend-raid', raidId, villageId, people, order }`
+  (`RaidDefendOrder`) jde z `journey.ts` (jako `alarm`, mimo `applyCommand`) do `defendRaid`
+  (`journey-raid.ts`): majitel vsi (`raidOwner` – varování výpravy, jinak `alarmOf`, nenačtený –
+  `MissingData`), ne hráč výpravy, jen bojovníci `d:<id>` na nohou; `attack` – `strikeFoe` na
+  `a:<pořadí>`, `go` – `controlled` a `commandFighter` `goal` (z boje neodchází, po dojití stojí
+  řízený – `controlledPlan`), `home` – řízení zmizí (postoj vsi). `raidStep` bez NPC velitele volá
+  před `raidTick` `releaseStruck` (řízený s padlým či uteklým cílem bojuje zase sám; `goal` bez
+  cíle zůstane). Aplikace: `raid-defense.ts` – `raidDefenders` (výpravy `activeAlarming` vsi
+  hráče, běžící boj nájezdu na ni, vybraní s bojovníkem `d:<id>` na nohou; ExpeditionDeps
+  `journeys.activeAlarming` volitelné – správce bez něj) a `defendRaid` (Jdi na mapě nájezdu,
+  do dvorce – `manorArea` – Domů, Domů, Útok na člověka výpravy nájezdu; jinak `engaged`) –
+  `commandParty` a `musterExpedition` je volají před výběrem (se zbytkem ze vsi zapíše jen
+  `musterExpedition`); `verifyAttack` předá `personId` cíli ves. Pohled: `raidRoster`
+  (`fight-roster.ts` – `a:` osoba a skupina, `d:` `raidVillageId`) v `RaidView.roster` (útočník)
+  a `WarSceneView.roster` (obránce – `warSceneFor`, jen s bojem); web je zatím nečte.
+  Testy `journey-raid-control.test.ts`, `expedition-attack.test.ts` (Útok na vesničana, obránce `defend-raid`, dvorec = Domů),
+  `fight-roster.test.ts` (`raidRoster`).
 - **Testy** – `domain/war/__tests__/journey-raid.test.ts` (nájezd, kořist lidí a vozu, Pobít,
   Nechat, raid-day, jídlo z kořisti, návrat kořisti, vcelku = po kouscích, `raidHostOf`, druhá
   skupina naráz i za boje), `application/__tests__/expedition-view.test.ts` (`PartyView.raid`),

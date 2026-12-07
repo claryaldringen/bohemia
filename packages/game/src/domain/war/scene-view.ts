@@ -194,6 +194,25 @@ export interface WarSceneBuilding {
 }
 
 /** Válka na jedné mapě z pohledu jedné strany. */
+/**
+ * Bojovník boje skupin: výprava `journeyId`, skupina `partyId` a osoba `personId` (id v její vsi);
+ * `villageId` – domovská ves u lidí hráče (smí je vybrat a řídit), cizí null.
+ */
+export interface FighterSeat {
+  journeyId: string;
+  partyId: number;
+  personId: number;
+  villageId: string | null;
+  /**
+   * Vesničan napadené vsi v boji nájezdu (`raidRoster`): Útok na něj je Útok na tu ves s člověkem
+   * (`VillageTarget.personId`); `journeyId` je výprava nájezdu, `partyId` -1. Chybí – člověk výpravy.
+   */
+  raidVillageId?: string;
+}
+
+/** Bojovníci boje podle id bojovníka (`a:`, `d:`, `j:<výprava>:` – `journey-fight.ts`). */
+export type FightRoster = Record<string, FighterSeat>;
+
 export interface WarSceneView {
   campaignId: string;
   /** Takt stavu – klient se ptá `since`. */
@@ -230,6 +249,11 @@ export interface WarSceneView {
   refugeMarch?: WarSceneRefugeMarch[];
   /** Běžící poslové na mapě – vlastní vždy, cizí jen v dohledu. Chybí – žádný vidět není. */
   messengers?: WarSceneMessenger[];
+  /**
+   * Obránce na mapě své vsi v boji nájezdu skupiny (groups.md, bod 7): kdo je kdo v boji (výběr
+   * vesničanů a Útok na útočníka ve scéně – `raidRoster`). Chybí – tažení, nebo boj není.
+   */
+  roster?: FightRoster;
 }
 
 /** Vstup: mapa, strana hráče, mřížka mapy (dohled v lese) a oči mimo boj (domy vsi obránce). */
