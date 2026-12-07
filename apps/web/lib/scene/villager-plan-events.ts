@@ -33,6 +33,7 @@ import {
   WOMEN,
   type Context,
   type HairLook,
+  type Identity,
   type PlannedVillager,
   type VillagerGround,
   type VillagerPlanOptions,
@@ -125,6 +126,17 @@ export function funeralFigures(ctx: Context, plan: FuneralPlan): PlannedVillager
   });
 }
 
+/** Cesta člena karavany jednou postavou: kdo jde, kde v zástupu, klip a rychlost klipu. */
+interface CaravanStep {
+  leg: 'out' | 'back';
+  member: CaravanMember;
+  /** Pořadí v zástupu cesty. */
+  index: number;
+  clip: VillagerClip;
+  /** Rychlost chůze klipu podle postavy (m/s – `walkSpeed`). */
+  base: number;
+}
+
 /** Klip chůze se v karavaně přehrává nejvýš tolikrát rychleji (svižná chůze, ne běh). */
 const MAX_CLIP_PACE = 1.3;
 
@@ -179,6 +191,10 @@ export function caravanFigures(
     walkers.set(id, person);
     return person;
   };
+  // člověk vsi, který jde tam i zpátky (nosič, pomocník u vozu, tesař pro kování), je jedna
+  // postava s oběma cestami – rozvrh dne mu dá jen jednu úlohu (`personTasks`), s postavou jen
+  // cesty tam by na cestě domů nebyl vidět
+  const byPerson = new Map<number, { who: Identity; steps: CaravanStep[] }>();
   for (const leg of ['out', 'back'] as const) {
     plan[leg].members.forEach((member, index) => {
       const key = `caravan:${caravanKey(e)}:${member.key}`;
@@ -194,23 +210,38 @@ export function caravanFigures(
         stranger ? STRANGER : (sex) => walker(role, slot, sex),
       );
       if (!c) return;
-      const who = c.who;
+      const id = c.person?.id;
+      const known = id !== undefined ? byPerson.get(id) : undefined;
+      const who = known?.who ?? c.who;
+      const clip = caravanClip(member);
+      const step: CaravanStep = {
+        leg,
+        member,
+        index,
+        clip,
+        base: walkSpeed(who.kind, clip, who.scale),
+      };
+      if (known) {
+        known.steps.push(step);
+        return;
+      }
+      const steps = [step];
+      if (id !== undefined) byPerson.set(id, { who, steps });
       const hair: HairLook =
         (member.age ?? 0) >= 45 ? 'grey' : child ? 'natural' : adultHair(who, ctx.sexes.married);
-      const clip = caravanClip(member);
-      const base = walkSpeed(who.kind, clip, who.scale);
       const pose: PoseFn = (t, _herds, o) => {
         const nowMs = t * 1000 + LIVESTOCK_EPOCH_MS;
         const head = caravanHead(timeline, nowMs, L, columns);
-        o.hidden = head.leg !== leg;
-        if (o.hidden) {
+        const now = steps.find((s) => s.leg === head.leg);
+        o.hidden = now === undefined;
+        if (!now) {
           o.x = x0;
           o.z = z0;
           o.clip = 'idle';
           o.pace = 1;
           return o;
         }
-        const spot = memberSpot(head, member.behind, L, index);
+        const spot = memberSpot(head, now.member.behind, L, now.index);
         o.hidden = !spot.visible;
         if (spot.waiting !== null) {
           const w = waitingOffset(spot.waiting);
@@ -223,15 +254,15 @@ export function caravanFigures(
           o.stage = 'wait';
           return o;
         }
-        alongRoute(path, spot.s, leg === 'back', o);
+        alongRoute(path, spot.s, now.leg === 'back', o);
         // vedle osy (pomocník u vozu) – vlevo od směru chůze
-        o.x -= o.headingZ * member.side;
-        o.z += o.headingX * member.side;
+        o.x -= o.headingZ * now.member.side;
+        o.z += o.headingX * now.member.side;
         const speed = head.speed;
-        o.clip = speed > 0 ? clip : 'idle';
+        o.clip = speed > 0 ? now.clip : 'idle';
         o.pace =
-          speed > 0 ? Math.min(MAX_CLIP_PACE, Math.max(0.6, speed / Math.max(0.1, base))) : 1;
-        o.stage = leg;
+          speed > 0 ? Math.min(MAX_CLIP_PACE, Math.max(0.6, speed / Math.max(0.1, now.base))) : 1;
+        o.stage = now.leg;
         return o;
       };
       out.push(

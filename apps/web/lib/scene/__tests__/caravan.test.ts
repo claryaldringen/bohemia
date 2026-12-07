@@ -12,7 +12,9 @@ import {
   CARAVAN_GAP_M,
   CARAVAN_LINGER_S,
   caravanHead,
+  caravanFigureKey,
   caravanPlan,
+  expeditionOfFigure,
   expeditionTimeline,
   expeditionTimelineIn,
   memberSpot,
@@ -21,7 +23,12 @@ import { caravanAnimalPose, caravanHerds } from '../caravan-cattle';
 import { LIVESTOCK_EPOCH_MS, createLivestockPose, livestockClock } from '../livestock-motion';
 import { villageCartPlans } from '../village-carts';
 import { createVillagerPose } from '../villager-motion';
-import { planVillagers, type VillagerGround } from '../villager-plan';
+import {
+  planVillagers,
+  planVillagersWithCrew,
+  planWeddings,
+  type VillagerGround,
+} from '../villager-plan';
 
 // Karavana výpravy k sousedovi ve scéně (trade.md – Ve scéně; Martin 19. 10. 2026: „Měl bych
 // vidět skupinu lidí, jak jde po té zemské stezce s nákladem… Zpátky by se mělo vracet o dva lidi
@@ -592,5 +599,103 @@ describe('dobytek v karavaně (trade.md – Dobytek ve třech druzích)', () => 
     const away = livestockClock(sec(400));
     expect(caravanAnimalPose(herd!, 0, WINDOW, away, pose)).toBe(false);
     expect(caravanAnimalPose(herd!, 1, WINDOW, away, pose)).toBe(false);
+  });
+});
+
+describe('karavana lidí vsi – nosiče kreslí rozvrh (villagers.md – Výběr postavy)', () => {
+  const people = (n: number): NonNullable<SceneVillage['labor']>['persons'] =>
+    Array.from({ length: n }, (_, i) => ({
+      id: i + 1,
+      age: 30,
+      sex: i % 2 === 0 ? ('male' as const) : ('female' as const),
+      home: 1,
+      role: 'farmer' as const,
+    }));
+  const withPeople = (e: SceneExpedition): SceneVillage => {
+    const v = village(e);
+    return { ...v, labor: { ...v.labor!, homes: [{ id: 1, people: 8 }], persons: people(8) } };
+  };
+  const e = expedition({ leaving: [], coming: [] });
+  const plan = planVillagersWithCrew(withPeople(e), GROUND, {
+    seed: 1,
+    herds: 0,
+    dayWindow: () => WINDOW,
+  });
+  const porters = plan.people.filter((p) => p.key.startsWith('caravan:') && p.person !== undefined);
+  const visible = (p: { pose: (typeof porters)[number]['pose'] }, nowMs: number): boolean =>
+    !p.pose((nowMs - LIVESTOCK_EPOCH_MS) / 1000, [], { ...createVillagerPose(), hidden: false })
+      .hidden;
+
+  it('nosič vsi jde tam i zpátky jako jedna postava – úloha dne ho ukáže i na cestě domů', () => {
+    expect(porters.length).toBeGreaterThan(2);
+    // každý člověk nejvýš jedna postava (rozvrh bere jen první úlohu člověka)
+    expect(new Set(porters.map((p) => p.person)).size).toBe(porters.length);
+    for (const p of porters) {
+      const task = plan.tasks.get(p.person!)!;
+      expect(task.key).toBe(p.key);
+      expect(visible({ pose: task.pose! }, sec(100))).toBe(true);
+      // zpátky – dřív skrytý: úloha člověka byla jen postava cesty tam
+      expect(visible({ pose: task.pose! }, sec(550))).toBe(true);
+      // u souseda není vidět
+      expect(visible({ pose: task.pose! }, sec(300))).toBe(false);
+    }
+  });
+
+  it('svatba nebere nosiče karavany vsi – ženich a nevěsta jsou na svatbě', () => {
+    // ves s málo lidmi: svatebčané jsou všichni ostatní – dřív si je vzala svatba (průvod před
+    // karavanou) a karavana neměla nikoho (e2e Domů)
+    const base = withPeople(e);
+    const guests = base.labor!.persons!.filter((p) => p.id > 2);
+    const v: SceneVillage = {
+      ...base,
+      sacred: { oaks: [{ id: 77, x: 10, z: 60 }], groves: [], buildings: [] },
+      weddings: [
+        {
+          key: '500:0',
+          day: 500,
+          bride: { id: 2, age: 30, from: 1 },
+          groom: { id: 1, age: 30, from: 1 },
+          home: 1,
+          guests: guests.map((p) => ({ id: p.id, sex: p.sex, age: p.age, home: p.home })),
+        },
+      ],
+    };
+    const weddings = planWeddings(v, GROUND, { seed: 1, dayWindow: () => WINDOW });
+    expect(weddings).toHaveLength(1);
+    const p = planVillagersWithCrew(v, GROUND, {
+      seed: 1,
+      herds: 0,
+      dayWindow: () => WINDOW,
+      weddings,
+    });
+    const carrying = p.people.filter((f) => f.key.startsWith('caravan:') && f.person !== undefined);
+    expect(carrying.length).toBe(porters.length);
+    expect([...p.tasks.values()].filter((t) => t.job.kind === 'caravan')).toHaveLength(
+      porters.length,
+    );
+    for (const id of [1, 2]) {
+      expect(p.people.filter((f) => f.person === id).map((f) => f.job?.kind)).toEqual(['wedding']);
+    }
+    // ostatní svatebčané, kteří nejdou s karavanou, jsou na svatbě
+    expect(p.people.some((f) => f.job?.kind === 'wedding' && f.person! > 2)).toBe(true);
+  });
+
+  it('klíč karavany i pro nosiče, kterého kreslí rozvrh jako `person:<id>` (klik, kroužky)', () => {
+    const porter = porters[0]!;
+    const key = caravanFigureKey(
+      { key: `person:${porter.person}`, person: porter.person },
+      plan.tasks,
+    );
+    expect(key).toBe(porter.key);
+    expect(expeditionOfFigure([e], key!)?.id).toBe(3);
+    const other = [...plan.tasks].find(([, task]) => task.job.kind !== 'caravan');
+    expect(other).toBeDefined();
+    expect(caravanFigureKey({ key: `person:${other![0]}`, person: other![0] }, plan.tasks)).toBe(
+      null,
+    );
+    // postava dne (cizí lidé karavany) má klíč karavany sama
+    const stranger = { key: 'caravan:3:500000:out:leaving:0' };
+    expect(caravanFigureKey(stranger, plan.tasks)).toBe(stranger.key);
+    expect(caravanFigureKey({ key: 'trade:trail:40:0' }, plan.tasks)).toBe(null);
   });
 });

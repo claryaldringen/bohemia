@@ -390,7 +390,8 @@ describe('planVillagers s lidmi vsi – kdo je která postava', () => {
     const people = planAt({ ...village(), expeditions: [iron] });
     const caravan = people.filter((p) => p.key.startsWith('caravan:'));
     const traveller = caravan.filter((p) => p.person === 404);
-    expect(traveller.length).toBe(2); // tam a zpátky – vidět je vždy nejvýš jedna
+    // tam i zpátky jedna postava – rozvrh dne dá člověku jen jednu úlohu (`personTasks`)
+    expect(traveller.length).toBe(1);
     expect(traveller.every((p) => p.job?.kind === 'caravan' && !p.job.porter)).toBe(true);
     const porters = caravan.filter((p) => p.person !== 404);
     expect(new Set(porters.map((p) => p.person)).size).toBe(2);
@@ -425,7 +426,8 @@ describe('planVillagers s lidmi vsi – kdo je která postava', () => {
       p.key.startsWith('caravan:'),
     );
     expect(caravan.filter((p) => p.person === undefined)).toHaveLength(1);
-    expect(caravan.filter((p) => p.person !== undefined)).toHaveLength(2);
+    // nosič vsi tam i zpátky jako jedna postava
+    expect(caravan.filter((p) => p.person !== undefined)).toHaveLength(1);
   });
 
   it('pohřeb: za márami jdou lidé z jádra (id), máry nesou muži vsi', () => {

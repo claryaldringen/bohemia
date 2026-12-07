@@ -145,7 +145,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   (`SeenCaravan.known`, nejvýš `coming.length`, ne novorozenci) z `labor.persons`, dokud nedojde); tam
   nosiči s nákladem a lidé, kteří odcházejí (`givePeople.members`), zpátky nosiči a lidé od
   souseda (`newcomerProfiles`); postavy `caravanFigures` ve `villager-plan.ts` (podíl `trade`
-  se pak nekreslí; `VillagerPose.hidden` za krajem mapy), vůz v čele `caravanCartPlan`
+  se pak nekreslí; `VillagerPose.hidden` za krajem mapy; člověk vsi, který jde tam i zpátky –
+  nosič, pomocník u vozu, tesař pro kování –, je jedna postava s oběma cestami `CaravanStep`:
+  rozvrh dne dá člověku jedinou úlohu – `personTasks` – a s postavou jen cesty tam by se na cestě
+  domů nekreslil), vůz v čele `caravanCartPlan`
   (`CartCaravan` v `cart-layout.ts`, `CartPose.hidden`); obal postav zahrne celé stezky
   s karavanou (`caravanExtent`). **Karavana nákupu u sousedů** (`purchaseCaravan` – crafts.md,
   Nákup u sousedů): `porters` = skupina nákupu (i posádky vozů), jede-li vozem, `carts` z

@@ -129,7 +129,8 @@ import type { SceneChurch } from '../church-view';
 import type { PlacementHandlers, PlacementMode } from './village-types';
 import { createWaterMesh, type WaterSurface } from './water';
 import { PremiumSites } from './premium-sites';
-import { ownCaravanFigures } from '../caravan-panel';
+import { ownCaravanFigures, ownCaravanKey } from '../caravan-panel';
+import { expeditionOfFigure } from './caravan';
 
 type ViewListener = (view: ViewFootprint) => void;
 /** Vymýcený les vsi (null = žádný) – minimapa ho kreslí jako paseku. */
@@ -760,9 +761,17 @@ export class LandscapeScene {
    * výpravy a zásilky kreslí karavana vsi. Osy cest z krajiny scény (`travelMapPath`), pohyb
    * kreslí vojsko (army-renderer.ts) a vozy (cart-renderer.ts).
    */
-  /** Lidé karavan na mapě – klíč karavany a bod (e2e – klik na karavanu). */
+  /**
+   * Lidé karavan na mapě – klíč karavany a bod (e2e – klik na karavanu): kupci a cesty (klíč
+   * z `/api/travellers`) i výpravy vsi scény (`ownCaravanKey`).
+   */
   travellerSpots(): { key: string; x: number; z: number }[] {
-    return this.war.travellerSpots();
+    const expeditions = this.villageState?.expeditions ?? [];
+    const own = (this.villagers?.caravanSpots() ?? []).flatMap((f) => {
+      const e = expeditionOfFigure(expeditions, f.key);
+      return e ? [{ key: ownCaravanKey(e.id), x: f.x, z: f.z }] : [];
+    });
+    return [...this.war.travellerSpots(), ...own];
   }
 
   setTravellers(list: readonly TravellerOnCell[], cell: GridCell, villageId: string | null): void {

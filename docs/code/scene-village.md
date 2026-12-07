@@ -1397,11 +1397,18 @@ x, y, project, groundHeight)` (travellers.ts) – pomocníci, lidé a dobytek z 
   a cest jedou s nimi (`ArmyRenderer.selectTraveller` – figury `mc:<klíč>:…`); pod lidmi karavany
   výpravy vsi (nosiči, pomocníci u vozů, lidé, kteří se stěhují) je kreslí ves
   (`VillageVillagers.selectCaravan` s předponou `ownCaravanFigures(key)` = `caravan:<id>:` – každá
-  jízda výpravy; kroužky se posunou při každém zápisu postav, skrytá postava kroužek nemá; dobytek
+  jízda výpravy; nosiče a pomocníky vsi kreslí rozvrh jako `person:<id>`, klíč karavany postavy
+  proto dává `caravanFigureKey` (caravan.ts – postava dne svůj klíč, člověk vsi klíč své úlohy
+  karavany z obsazení dne `PersonTask`), týž i pro klik `pickCaravanFigure`; kroužky se posunou
+  při každém zápisu postav, skrytá postava kroužek nemá; modely postav se načtou i ve vsi bez práce
+  dne, má-li výpravu – `VillageVillagers.update`; dobytek
   výpravy a voli vozů kroužky nemají – návrh Clauda). Kamera se za karavanou nedrží (výběr klikem
-  ve scéně ji nedrží ani jinde). E2E háček `travellerSpots` (lidé karavan kupců a cest a klíč).
-  Testy `scene/__tests__/travellers.test.ts` (klik na karavanu),
-  `lib/__tests__/caravan-panel.test.ts` (`ownCaravanFigures`).
+  ve scéně ji nedrží ani jinde). E2E háček `travellerSpots` (lidé karavan a klíč – kupci a cesty
+  z `/api/travellers`, výpravy vsi `own:<id>` z `VillageVillagers.caravanSpots` přes
+  `expeditionOfFigure`). Testy `scene/__tests__/travellers.test.ts` (klik na karavanu),
+  `lib/__tests__/caravan-panel.test.ts` (`ownCaravanFigures`), `scene/__tests__/caravan.test.ts`
+  (karavana lidí vsi – jedna postava tam i zpátky, svatba nebere nosiče, `caravanFigureKey`), e2e
+  Domů (`e2e/caravan-panel.spec.ts`).
 - **Kreslení** – `SceneWarView.setTravellers`: vozy se spřežením a vozkou vlastní
   `CartRenderer` (cart-renderer.ts, modely vozů a volů vsi), pomocníky (a lidi a dobytek cest
   mezi vsemi) `ArmyRenderer.setTravellers` (postavy a krávy vojska; 8 vertex bufferů beze změny).

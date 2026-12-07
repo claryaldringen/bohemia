@@ -39,7 +39,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { obstacleIndex, obstacleStatus, obstaclesNear, type ObstacleLayer } from '@bohemia/game';
 import { squareObstacles } from './clearing-slash-layout';
 import type { SceneVillage } from '../village-view';
-import { caravanPoints } from './caravan';
+import { caravanFigureKey, caravanPoints } from './caravan';
 import type { FuneralPlan } from './funeral-plan';
 import type { SlaughterPlan } from './slaughter-plan';
 import type { WeddingPlan } from './wedding-plan';
@@ -58,7 +58,7 @@ import { LIVESTOCK_EPOCH_MS } from './livestock-motion';
 import { carryErrands } from './villager-errands';
 import { personFigure } from './villager-plan-cast';
 import { phaseWalking, type PhaseName } from './villager-phases';
-import { activityStage } from './villager-schedule';
+import { activityStage, type PersonTask } from './villager-schedule';
 import { dayExtent, scheduledState, Timetable } from './villager-timetable';
 import type { ScenePerson } from '../person-view';
 import { samePersonState, type PersonFigureState } from '../person-activity';
@@ -234,6 +234,8 @@ export class VillageVillagers {
    * jejími lidmi jedou s nimi (markets.md – Dálkové karavany, Panel karavany). Žádná – null.
    */
   private caravan: string | null = null;
+  /** Obsazení dne (člověk → úloha) – nosiče karavany kreslí rozvrh (`caravanFigureKey`). */
+  private tasks: ReadonlyMap<number, PersonTask> = new Map();
   private caravanRings: SelectionRing[] = [];
   private personState: PersonFigureState | null = null;
   /** Spřežení a vozy dne, které kreslí ves (village-renderer.ts – `draftCrews`). */
@@ -290,8 +292,10 @@ export class VillageVillagers {
     const key = villageKey(village, draft);
     if (key === this.key) return false;
     this.key = key;
-    // v den požáru hasí všichni dospělí – práce vsi může být prázdná, postavy řetězu ne
-    if (village.labor && (village.labor.shares.length > 0 || village.fire?.chain)) void this.load();
+    // v den požáru hasí všichni dospělí – práce vsi může být prázdná, postavy řetězu ne; karavana
+    // výpravy jde i ve vsi bez práce dne
+    const busy = village.labor && (village.labor.shares.length > 0 || village.fire?.chain);
+    if (busy || (village.expeditions?.length ?? 0) > 0) void this.load();
     return this.rebuild(nowMs);
   }
 
@@ -359,22 +363,23 @@ export class VillageVillagers {
   }
 
   /**
-   * Postava karavany výpravy vsi pod kurzorem (klíč postavy `caravan:…` – i lidé, kteří se
-   * stěhují, a nejdou vybrat sami) a vzdálenost průmětu (px) – klik vybere celou karavanu
-   * (markets.md – Dálkové karavany, Panel karavany).
+   * Postava karavany výpravy vsi pod kurzorem (klíč karavany `caravan:…` – `caravanFigureKey`:
+   * nosiči vsi z rozvrhu i lidé, kteří se stěhují, a nejdou vybrat sami) a vzdálenost průmětu (px)
+   * – klik vybere celou karavanu (markets.md – Dálkové karavany, Panel karavany).
    */
   pickCaravanFigure(
     x: number,
     y: number,
     project: Project,
   ): { key: string; distance: number } | null {
+    const keys = this.people.map((p) => caravanFigureKey(p, this.tasks));
     const people = this.people.map((p, i) => ({
-      ...(p.key.startsWith('caravan:') ? { person: i } : {}),
+      ...(keys[i] !== null ? { person: i } : {}),
       scale: p.scale,
     }));
     const hit = pickPersonHit(people, this.spots, x, y, project);
-    const figure = hit ? this.people[hit.person] : undefined;
-    return hit && figure ? { key: figure.key, distance: hit.distance } : null;
+    const key = hit ? keys[hit.person] : null;
+    return hit && key ? { key, distance: hit.distance } : null;
   }
 
   /** Jako `pick`, i se vzdáleností průmětu od kurzoru (px) – porovná se se spřežením a vozem. */
@@ -499,13 +504,26 @@ export class VillageVillagers {
     return true;
   }
 
+  /** Lidé karavan výprav vsi, kteří jsou teď vidět – klíč karavany (`caravanFigureKey`) a bod (e2e). */
+  caravanSpots(): { key: string; x: number; z: number }[] {
+    return this.people.flatMap((p, i) => {
+      const key = caravanFigureKey(p, this.tasks);
+      const x = this.spots[i * 3];
+      const z = this.spots[i * 3 + 2];
+      return key !== null && x !== undefined && z !== undefined && !Number.isNaN(x)
+        ? [{ key, x, z }]
+        : [];
+    });
+  }
+
   /** Kroužky pod lidmi vybrané karavany podle posledních poloh postav. */
   private showCaravan(): void {
     const prefix = this.caravan;
     let used = 0;
     this.people.forEach((p, i) => {
       const o = i * 3;
-      if (prefix === null || !p.key.startsWith(prefix) || o + 2 >= this.spots.length) return;
+      if (prefix === null || o + 2 >= this.spots.length) return;
+      if (!caravanFigureKey(p, this.tasks)?.startsWith(prefix)) return;
       if (Number.isNaN(this.spots[o]!)) return;
       const ring = (this.caravanRings[used] ??= new SelectionRing(
         this.scene,
@@ -794,6 +812,7 @@ export class VillageVillagers {
     if (!village || !this.models || !ground) {
       this.people = [];
       this.dayFigures = [];
+      this.tasks = new Map();
       this.scheduled.clear();
       this.setCrew({ teams: [], carts: [] });
       this.setSlaughter(null);
@@ -819,6 +838,7 @@ export class VillageVillagers {
     });
     this.setCrew(plan.crew);
     this.setSlaughter(plan.slaughter);
+    this.tasks = plan.tasks;
     const persons = village.labor?.persons;
     const living = persons ? new Set(persons.map((person) => person.id)) : undefined;
     const timetable = persons && village.labor ? this.scheduleDay(village, persons, plan, t) : null;

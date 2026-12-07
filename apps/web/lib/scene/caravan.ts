@@ -197,6 +197,20 @@ export function expeditionOfFigure(
 }
 
 /**
+ * Klíč postavy karavany (`caravan:<caravanKey>:…`) pro klik a kroužky: postava dne (cizí lidé
+ * karavany) ho nese sama, člověka vsi (nosič, pomocník u vozu) kreslí rozvrh jako `person:<id>` –
+ * klíč je jeho úloha karavany dne (`tasks` – obsazení dne). Jinak null.
+ */
+export function caravanFigureKey(
+  figure: { key: string; person?: number },
+  tasks: ReadonlyMap<number, { key: string; job: { kind: string } }>,
+): string | null {
+  if (figure.key.startsWith('caravan:')) return figure.key;
+  const task = figure.person !== undefined ? tasks.get(figure.person) : undefined;
+  return task?.job.kind === 'caravan' ? task.key : null;
+}
+
+/**
  * Převod herního času (tisíciny dne) na skutečný (ms) z okna dne `day` – herní den má stálou
  * délku (herní čas je čistá funkce skutečného – calendar.ts), dny před ním a po něm navazují.
  */

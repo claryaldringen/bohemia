@@ -737,6 +737,11 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   jen kdo je ten den vidět – `weddingMembersIn`; lidé z okolí jako cizí postavy), jde vybrat
   kliknutím; činnost `PersonJob` `wedding` – „jde na svatbu“, „je oddávána“ / „je oddáván“,
   „stojí u obřadu“, „vrací se ze svatby“ (úseky `wait` / `ring` / `home` ve `weddingPose`).
+  Svatebčané dostanou lidi až po řetězu s vědry a karavanách výprav vsi (návrh Clauda – nosiči
+  jsou podle jádra na cestě a na svatbu nejdou; ve vsi s málo lidmi by svatba vzala všechny
+  dospělé a karavana by se nekreslila); ženicha a nevěstu `planVillagersWithCrew` předem podrží
+  (`roster.takeId` / `release`), na svatbě jsou vždy. Svatebčan, na kterého nezbude člověk,
+  postavu nemá.
   **Provoz na cestách** (villagers.md – Provoz na cestách; Martin 19. 10. 2026: „Chci vidět
   vesničany, jak chodí pro vodu nebo na pole.“): `road-traffic.ts` (čisté funkce) – proud lidí
   pro vodu (`waterTrips` – `WATER_FETCHING.tripsPerPerson` × lidé z `SceneLabor.homes`, bez vody

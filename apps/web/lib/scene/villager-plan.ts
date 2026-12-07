@@ -226,7 +226,18 @@ export function planVillagersWithCrew(
   const staff = draftStaff(ctx, options.draft ?? null, crew);
   // lidé s pevným místem dne napřed – pohřeb, karavany, nosiči kováře a pasáci
   const mourners = funerals.flatMap((plan) => funeralFigures(ctx, plan));
-  const celebrants = weddings.flatMap((plan) => weddingFigures(ctx, plan, dayWindow));
+  // ženich a nevěsta jdou vždy na svatbu – řetěz s vědry ani karavana si je nevezmou
+  const couples = ctx.roster
+    ? weddings.flatMap((plan) =>
+        plan.members.flatMap((m) =>
+          (m.role === 'bride' || m.role === 'groom') &&
+          m.person !== undefined &&
+          ctx.roster!.takeId(m.person)
+            ? [m.person]
+            : [],
+        ),
+      )
+    : [];
   // řetěz s vědry v den požáru (disasters.md – Hašení): všichni dospělí vsi – jádro jim ten den
   // jinou práci nedává, proto berou lidi napřed (před rodinou vojvody a karavanami)
   const firefighters = fireChainFigures(ctx, fireChainLayout(village.fire));
@@ -237,6 +248,11 @@ export function planVillagersWithCrew(
   }
   // vozka vozu výpravy jde s karavanou
   staff.caravanCarts();
+  for (const id of couples) ctx.roster!.release(id);
+  // svatebčané až po řetězu s vědry a karavanách výprav vsi (návrh Clauda): nosiči jsou podle
+  // jádra na cestě (práce výpravy) a na svatbu nejdou – ve vsi s málo lidmi by svatba vzala všechny
+  // dospělé a karavana by se nekreslila; svatebčan, na kterého nezbude člověk, postavu nemá
+  const celebrants = weddings.flatMap((plan) => weddingFigures(ctx, plan, dayWindow));
   // vojvodova rodina na dvorku (lord.md – Ve scéně): jediní, kdo stojí na oploceném pozemku
   // dvorce – cvičí, nebo vede domácnost; do práce vsi nejde
   const family = lordFigures(ctx, labor, dayWindow);
