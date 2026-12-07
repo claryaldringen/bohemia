@@ -31,3 +31,12 @@ export function skeletonFeaturesOf(l: Landscape): SkeletonFeatures | null {
   cache.set(l, features);
   return features;
 }
+
+/**
+ * Krajina `to` dostane prvky kostry krajiny `from` (spočítané, je-li třeba) – jen pro krajinu, která
+ * se od `from` liší ničím, na čem prvky závisí (brod stezky – `trail-fords.ts`: jen mělčiny potoka).
+ */
+export function shareSkeletonFeatures(from: Landscape, to: Landscape): void {
+  const features = skeletonFeaturesOf(from);
+  if (features) cache.set(to, features);
+}

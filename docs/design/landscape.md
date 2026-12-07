@@ -794,6 +794,19 @@ Martin 14. 11. 2026: „Zároveň by každá mapa s potokem měla mít alespoň 
 - Dnešní vývojové vsi (např. Vlkov) brod dostanou taky; pole za potokem jsou pak dosažitelná přes
   brod. Mapa bez potoka brod nepotřebuje.
 
+### Brod stezky (návrh Clauda, 7. 12. 2026)
+
+Martin 7. 12. 2026 (Cestice): „Přijde mi, že teď nejsou brody přes vodu nikde vykreslené – cesta
+jako by vedla po dně a i karavana v Cesticích, když jela přes potok, tak zmizela pod hladinou
+a na druhé straně se zase objevila.“ Stezka kostry potok mapy přebrodí tam, kudy vede
+(world-skeleton.md – Mapa z kostry; řeku jen brodem), jenže místo přechodu mělčinou nebylo – od 4. 12. tam vede vyšlapaná cesta stezky (markets.md – „tamtudy chodí karavany od nepaměti“), od 5. 12. karavany kupců a cesty mezi vsemi ve scéně, a koryto je tam metr hluboké.
+
+**Návrh Clauda:** kde stezka kostry přejde potok mapy (i přítok), je brod – mělčina ± 3 políčka
+podél toku od přechodu, jako brod mapy bez mělčiny výš: bez losu, bez změny šířky koryta, vody
+a terénu, i v tůni (stezka tudy vede). Trasa stezky se nemění, takže uložené cesty stezky
+v dnešních vsích sedí. Prémiové krajiny ne – jejich stezka je osa prvku a brodem už vede. Mění
+současnou vrstvu zpětně (před ostrým spuštěním, jako výš).
+
 ## Tvary krajiny a drobné dekorace podle 0 A.D. (schváleno 29. 11. 2026)
 
 Martin 29. 11. 2026 (na otázku, co převzít z map 0 A.D. – dekorace a tvarování krajiny):

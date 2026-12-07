@@ -254,6 +254,13 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   tentýž objekt – zlaté otisky krajin a překážek se nezměnily. Brody celé mapy:
   `landscapeFordSpots` (`paths/terrain.ts`, mezipaměť podle krajiny). Testy `stream-ford.test.ts`,
   `landscape-fords.test.ts`.
+  **Brod stezky** (design landscape.md – Brod stezky, návrh Clauda 7. 12. 2026): `assemble` vrací
+  `withTrailFords` (`skeleton/trail-fords.ts`) – mapa z kostry se stezkou bez prémiového typu:
+  `withFordsAtCrossings` najde průsečíky úseků trasy (`skeletonFeaturesOf(l).route.legs`) s osou
+  potoka i přítoku a body osy do `SHALLOW_LENGTH` podél toku od nich označí `shallow` (šířky, voda
+  a terén zůstanou). Trasa na mělčinách potoka nezávisí, nová krajina dostane tytéž prvky kostry
+  (`shareSkeletonFeatures`). Bez toho vedla cesta stezky a karavana ve scéně metr hlubokým korytem
+  (Cestice). Testy `trail-fords.test.ts`, ve scéně `trail-ford-water.test.ts`.
 
 - **Seed krajiny z políčka světa:** nová mapa (`enterGame`, `targetSettlement`) bere seed z
   `cellLandscapeSeed(worldSeed, cell)` (`domain/world/cell-seed.ts`) – odvozený seed
@@ -602,7 +609,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   (`fordCrossings`: přímka kolmo na osu ve středu mělčiny – prostřední bod souvislého úseku
   `shallow` –, přes vodu a `bankCells + fordLandCells` za ni; průchozí jen políčka do
   `fordCorridorCells` 0,75 od ní) a prvních 4 políček od okraje; potok mapy se přebrodí
-  s příplatkem 6 ×. Přechod se v úseku nahradí přesnou přímkou přes střed mělčiny a úsek se
+  s příplatkem 6 × (v místě přechodu je brod – Brod stezky, `withTrailFords`). Přechod se v úseku nahradí přesnou přímkou přes střed mělčiny a úsek se
   vyhladí (2 průchody) po kusech od středu brodu ke středu brodu – voda se přejde rovně, střed
   mělčiny leží na stezce. První bod se přisune na okraj mapy, každý úsek musí vést ≥ 150 m od
   vsi. `SkeletonRoute { legs, ends, fords }` – `fords` = středy mělčin (osa řeky ve světě),

@@ -25,6 +25,7 @@ import { goldPlacerSites } from './premium/water';
 import type { PremiumType } from './premium/types';
 import { deriveSeed } from './random';
 import { generateSkeletonTerrain } from './skeleton/terrain';
+import { withTrailFords } from './skeleton/trail-fords';
 import type { SkeletonSlice } from './skeleton/types';
 import { generateTerrain, type Terrain } from './terrain';
 import { keepWetlands } from './wetlands';
@@ -513,7 +514,8 @@ function assemble(
 ): Landscape {
   // obchodní stezka nivy a meandru na brodu – asset z kostry, generátor ji nepokládá
   const all = [...skeletonAssets(premium, slice), ...assets];
-  return {
+  // brod stezky – kde stezka kostry přebrodí potok mapy (landscape.md – Brod stezky, 7. 12. 2026)
+  return withTrailFords({
     size: terrain.size,
     cellSizeM: CELL_SIZE_M,
     heights: terrain.heights,
@@ -542,5 +544,5 @@ function assemble(
     ...(premium !== undefined ? { premium } : {}),
     ...(all.length > 0 ? { assets: all } : {}),
     ...(slice ? { skeleton: slice } : {}),
-  };
+  });
 }
