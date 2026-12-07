@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { foundVillage } from '../actions';
 import { cloneState } from '../clone';
 import { applyInboxDay, type VillageEvent } from '../inbox';
+import { grainForTravelKg } from '../../../vassalage/spare';
 import { advanceVillage, advanceVillageSteps } from '../simulate';
 import { WILDLIFE_LAND } from '../../rules/rules-wildlife';
 import type { ChronicleEvent, HuntResult, Person, VillageState } from '../../types';
@@ -261,5 +262,26 @@ describe('journey-food – jídlo skupiny na cestu (groups.md – body 21–23; 
     expect(s.storesKg).toBeCloseTo(100, 9);
     applyInboxDay(s, FOUNDED + 1, [food(-30)]);
     expect(s.storesKg).toBeCloseTo(130, 9);
+  });
+
+  it('doplnění ve vsi rodu, pána či vazala (spare – bod 22, Úloha B1b): dvě výpravy v jednom dni dohromady nejvýš obilí nad pojistku', () => {
+    const s = village();
+    // pojistka vsi: nejmenší zásoba, ze které ves výpravě ještě nic nedá, + 10 kg nad ni
+    s.storesKg = 0;
+    while (grainForTravelKg(s, FOUNDED + 1) === 0) s.storesKg += 50;
+    while (grainForTravelKg(s, FOUNDED + 1) > 10) s.storesKg -= 1;
+    const spare = grainForTravelKg(s, FOUNDED + 1);
+    expect(spare).toBeGreaterThan(5);
+    const before = s.storesKg;
+    const take = (id: string, kg: number): VillageEvent => ({
+      id,
+      villageId: 'v1',
+      day: FOUNDED + 1,
+      seq: id === 'a' ? 1 : 2,
+      body: { kind: 'journey-food', journeyId: id, kg, spare: true },
+    });
+    applyInboxDay(s, FOUNDED + 1, [take('a', spare - 2), take('b', spare - 2)]);
+    expect(before - s.storesKg).toBeCloseTo(spare, 9);
+    expect(grainForTravelKg(s, FOUNDED + 1)).toBe(0);
   });
 });

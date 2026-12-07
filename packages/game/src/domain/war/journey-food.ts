@@ -1,10 +1,12 @@
 import { createRandom, deriveSeed } from '../landscape/random';
+import { grainForTravelKg } from '../vassalage/spare';
 import { cloneData } from '../village/core/clone';
 import { freeGrainKg, takeGrain } from '../village/fortification/state/refugees';
 import { foodNeedOf } from '../village/people/people';
 import { sameCell } from '../village/people/world-grid';
 import type { VillageState } from '../village/types';
-import type { TickOut } from './campaign-tick';
+import { MissingData, type TickOut } from './campaign-tick';
+import type { CampaignWorld } from './campaign-types';
 import { turnHome } from './journey-parties';
 import type { JourneyGroup, JourneyMember, JourneyParty, JourneyState } from './journey-types';
 import { GROUP, WAR } from './rules-war';
@@ -13,8 +15,9 @@ import { GROUP, WAR } from './rules-war';
 // odchází ze vsi, vezme si obilí na `GROUP.foodDays` dní podle potřeby své věkové skupiny, nejvýš
 // nosnost muže; nemá-li ves dost, dá, co má (Martin 6. 12. 2026: „Ať ves dá co má“) – každému
 // stejný díl jeho potřeby. Na cestě jí každý den ze svého, doma (ve vsi) nejí (`PersonAway.fed`).
-// Na mapě domovské vsi si jídlo doplní ze zásob vsi (bod 22 – nejpozději ve vsi na shromaždišti;
-// ostatní vsi rodu, pána a vazalů – Úloha B1b). Kdo vyjí, dezertuje ≈ 5 % denně
+// Na mapě domovské vsi si jídlo doplní ze zásob vsi (bod 21 – nejpozději ve vsi na shromaždišti),
+// na mapě vsi vlastního rodu, pána nebo vazala s dohodou z jejího obilí nad pojistku (bod 22 – Úloha
+// B1b); z cizí vsi jen rabováním (Úloha B4). Kdo vyjí, dezertuje ≈ 5 % denně
 // (`WAR.hungerDesertPerDay`), vojvoda nikdy; dezertér jde sám domů a rozkazy hráče neplatí. Kdo
 // dojde domů, přinese zbytek jídla zpět do zásob. Člověk bez `foodKg` (výprava vyslaná dřív) jí
 // doma jako dřív. Los dezerce je ze seedu výpravy, dne a id člověka – výsledek nezávisí na tom, po
@@ -63,11 +66,19 @@ export function takeTravelFood(
 
 /**
  * Jídlo na začátku dne `s.day` (`homeDay`, po kontrole lidí doma): doplnění na mapě domovské vsi
- * (`refillAtHome`), den jídla (`eatOnRoad`) a dezerce z hladu (`hungerDeserters`, `desert`).
- * `village` je stav domovské vsi téhož dne. Padlí a skupiny bez živých řeší volající (`afterLosses`).
+ * (`refillAtHome`) a ve vsích rodu, pána a vazalů (`refillOnRoad`), den jídla (`eatOnRoad`)
+ * a dezerce z hladu (`hungerDeserters`, `desert`). `village` je stav domovské vsi téhož dne, `world`
+ * svět kroku (cizí vsi a jejich rody). Padlí a skupiny bez živých řeší volající (`afterLosses`).
+ * Chybí-li mapa, ves nebo rod vsi, krok zastaví (`MissingData`).
  */
-export function roadFoodDay(s: JourneyState, village: VillageState, out: TickOut): void {
+export function roadFoodDay(
+  s: JourneyState,
+  village: VillageState,
+  world: CampaignWorld,
+  out: TickOut,
+): void {
   refillAtHome(s, village, out);
+  refillOnRoad(s, world, out);
   const hungry = eatOnRoad(s, s.day);
   const gone = hungerDeserters(s, s.day, hungry);
   if (gone.length > 0) desert(s, gone);
@@ -77,28 +88,87 @@ export function roadFoodDay(s: JourneyState, village: VillageState, out: TickOut
  * Lidé hloučků na mapě domovské vsi si doplní jídlo na `travelFoodKg` ze zásob vsi (groups.md –
  * bod 22; ves dá, co má – jako při odchodu, návrh Clauda). Ves dostane `journey-food` s odebraným
  * obilím na další den (schránka jako výsledky výpravy); kolik jí zbude, čte krok ze stavu vsi téhož
- * dne – výprava domovské vsi je jedna, nikdo jiný si ve stejném dni z jejích zásob nebere.
+ * dne – výprava domovské vsi je jedna; výpravy jiných vsí rodu, pána a vazalů si tu berou jen nad
+ * pojistku a jejich odběr hlídá ves (`refillOnRoad`, `journey-food` se `spare`).
  */
 function refillAtHome(s: JourneyState, village: VillageState, out: TickOut): void {
   const atHome = new Set(s.groups.filter((g) => sameCell(g.cell, s.home.cell)).map((g) => g.id));
   if (atHome.size === 0) return;
+  const given = refill(
+    s.members.filter((m) => atHome.has(m.group)),
+    freeGrainKg(village),
+    s.day,
+  );
+  if (given > 0) foodEvent(s, given, out, s.home.villageId);
+}
+
+/**
+ * Doplnění po cestě (groups.md – bod 22; plán 2026-12-06-groups – Úloha B1b): lidé hloučků na mapě
+ * cizí vsi vlastního rodu, pána nebo vazala s živou dohodou (rod vsi z `alarmOf` je ve
+ * `CampaignWorld.foodHouses`) si doplní jídlo na `travelFoodKg` z jejího obilí nad pojistku
+ * (`grainForTravelKg` – jako na prodej a dávky) ze stavu vsi téhož dne; nestačí-li, každý stejný díl.
+ * Cizí ves nic (jen rabováním – Úloha B4); svět bez `foodHouses` taky nic. Hloučky výpravy na mapě
+ * téže vsi berou spolu. Ves dostane `journey-food` se `spare` na další den – odběr ze zásob dělá až
+ * ona a nejvýš nad pojistku, takže dvě výpravy v jednom dni dohromady nevezmou víc, než ves má.
+ * Rod vsi se čte jen u vsi, kde někomu jídlo chybí.
+ */
+function refillOnRoad(s: JourneyState, world: CampaignWorld, out: TickOut): void {
+  const houses = world.foodHouses;
+  if (!houses || houses.size === 0 || !world.alarmOf) return;
+  // lidé, kterým chybí jídlo, podle vsi na mapě jejich hloučku (v pořadí hloučků)
+  const byVillage = new Map<string, JourneyMember[]>();
+  for (const g of s.groups) {
+    if (sameCell(g.cell, s.home.cell)) continue;
+    const short = s.members.filter((m) => m.group === g.id && shortOf(m, s.day) > EPS);
+    if (short.length === 0) continue;
+    const map = world.landscapeOf(g.cell);
+    if (map === null) throw new MissingData([{ ...g.cell }], []);
+    const villageId = map.villageIds[0];
+    if (villageId === undefined || villageId === s.home.villageId) continue;
+    byVillage.set(villageId, [...(byVillage.get(villageId) ?? []), ...short]);
+  }
+  for (const [villageId, members] of byVillage) {
+    const owner = world.alarmOf(villageId);
+    if (owner === null) throw new MissingData([], [villageId]);
+    if (owner.houseId === null || !houses.has(owner.houseId)) continue;
+    const village = world.villageAt(villageId, s.day);
+    if (village === null) {
+      if (world.villageGone?.(villageId)) continue;
+      throw new MissingData([], [villageId]);
+    }
+    const given = refill(members, grainForTravelKg(village, s.day), s.day);
+    if (given > 0) foodEvent(s, given, out, villageId, true);
+  }
+}
+
+/** Kolik jídla chybí živému člověku se zásobou do `travelFoodKg` (bez zásoby – 0). */
+function shortOf(m: JourneyMember, day: number): number {
+  if (m.status !== 'active' || m.foodKg === undefined) return 0;
+  return travelFoodKg(m.bornDay, day) - m.foodKg;
+}
+
+/**
+ * Doplní lidem `members` jídlo na `travelFoodKg` z `availableKg` (mutuje): nestačí-li, každému
+ * stejný díl toho, co mu chybí (návrh Clauda – jako při odchodu). Vrací, kolik dali (bez nikoho, komu
+ * chybí, nebo bez obilí 0).
+ */
+function refill(members: readonly JourneyMember[], availableKg: number, day: number): number {
   const short: { m: JourneyMember; kg: number }[] = [];
   let total = 0;
-  for (const m of s.members) {
-    if (m.status !== 'active' || m.foodKg === undefined || !atHome.has(m.group)) continue;
-    const kg = travelFoodKg(m.bornDay, s.day) - m.foodKg;
+  for (const m of members) {
+    const kg = shortOf(m, day);
     if (kg <= EPS) continue;
     short.push({ m, kg });
     total += kg;
   }
-  const share = total > 0 ? Math.min(1, freeGrainKg(village) / total) : 0;
-  if (share <= 0) return;
+  const share = total > 0 ? Math.min(1, availableKg / total) : 0;
+  if (share <= 0) return 0;
   let given = 0;
   for (const { m, kg } of short) {
     m.foodKg! += kg * share;
     given += kg * share;
   }
-  foodEvent(s, given, out);
+  return given;
 }
 
 /**
@@ -200,15 +270,24 @@ export function bringFoodHome(
 ): void {
   let kg = 0;
   for (const m of living) kg += m.foodKg ?? 0;
-  if (kg > EPS) foodEvent(s, -kg, out);
+  if (kg > EPS) foodEvent(s, -kg, out, s.home.villageId);
 }
 
-/** Událost `journey-food` domovské vsi na další den (`ref` jako ostatní události výpravy). */
-function foodEvent(s: JourneyState, kg: number, out: TickOut): void {
+/**
+ * Událost `journey-food` vsi `villageId` na další den (`ref` jako ostatní události výpravy); `spare`
+ * – ves dá nejvýš obilí nad pojistku (doplnění ve vsi rodu, pána nebo vazala).
+ */
+function foodEvent(
+  s: JourneyState,
+  kg: number,
+  out: TickOut,
+  villageId: string,
+  spare = false,
+): void {
   out.events.push({
-    villageId: s.home.villageId,
+    villageId,
     day: s.day + 1,
     ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
-    body: { kind: 'journey-food', journeyId: s.id, kg },
+    body: { kind: 'journey-food', journeyId: s.id, kg, ...(spare ? { spare: true as const } : {}) },
   });
 }

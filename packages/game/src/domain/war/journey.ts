@@ -347,8 +347,9 @@ function waitTicks(clock: WorldClock): number {
  * Denní krok na začátku herního dne `s.day` – kontrola lidí doma a jídlo na cestě (lord-control.md –
  * Zásoby a zima: mráz ani dezerce z mrazu ne). Lidé zůstávají ve stavu domovské vsi a mohou tam
  * zemřít (stáří, hlad): kdo ve stavu vsi není, je `fallen` (`afterLosses`). Kdo si vzal jídlo na
- * cestu (`foodKg`), jí ze svého, doma si ho doplní a po vyjedení může dezertovat (`roadFoodDay` –
- * groups.md, body 4, 21–23); člověk výpravy vyslané dřív jí ze zásob vsi. Jezdec,
+ * cestu (`foodKg`), jí ze svého, doma a ve vsích rodu, pána a vazalů s dohodou si ho doplní a po
+ * vyjedení může dezertovat (`roadFoodDay` – groups.md, body 4, 21–23); člověk výpravy vyslané dřív
+ * jí ze zásob vsi. Jezdec,
  * jehož kůň ve vsi už není, ho ztratí (`loseHorses`). Domovská ves, která zanikla (`villageGone`),
  * výpravu ukončí bez událostí i s lovem – není, komu je poslat; co lidé věděli o mapách, kde stojí,
  * jde rodu; boje skupin skončí a napadené výpravy dostanou propuštění (`abandonFights`). Ves, která
@@ -371,7 +372,7 @@ function homeDay(s: JourneyState, ctx: TickContext, out: TickOut): void {
   for (const m of s.members) {
     if (m.status === 'active' && !living.has(m.ref.personId)) m.status = 'fallen';
   }
-  roadFoodDay(s, village, out);
+  roadFoodDay(s, village, ctx.world, out);
   afterLosses(s, out);
   if (!journeyFinished(s)) loseHorses(s, village, out);
 }

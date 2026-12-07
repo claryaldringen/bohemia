@@ -348,6 +348,12 @@ untilTick, pen }`: vesničan `groomId` (null = nikdo doma), jezdci (id osob), ta
   (`StepJourneysDeps.fightDelivery`; rod útočníka `state.houseId`, čas taktu bodu) – i při doručení
   po pádu. Válka skupinu z mapy rodu ve válce nevrací – odvolání při vjezdu na mapu rodu ve
   válce i při začátku války zaniklo (groups.md – Rozhodnutí plánu 11).
+- **Jídlo po cestě** (plán 2026-12-06-groups – Úloha B1b) – výprava mimo místní mřížku, jejíž lidé
+  nesou jídlo (`carriesFood`), dostane do světa dopočtu rody, v jejichž vsích si ho doplní
+  (`StepJourneysDeps.vassalages` – `activeOf` jednou za kolo → `foodHousesOf`: vlastní rod a druhá
+  strana každého živého vazalství → `LoadingDeps.foodHouses` → `CampaignWorld.foodHouses`); rod vsi
+  na mapě hloučku čte krok z portu varování (`alarmOwners` – `alarmOf`). Worker obojí zapojí
+  (`apps/worker/src/main.ts`).
 - **Paměť workeru** – vlastní instance `newCampaignMemory<JourneyState>()` (`CampaignMemory` má
   typ stavu jako parametr; poslední spočtený stav, mapy a vsi minulého kola, mřížky pochodu): konec
   kola (`forgetEnded`) zapomene záznamy, jejichž id mezi aktivními není, takže sdílená paměť
@@ -1600,9 +1606,9 @@ dne narození dospělý), nosnost `WAR.carryKg.man`, dezerce `WAR.hungerDesertPe
   `refugees.ts`, bez osiva a zapečetěných jam; nestačí-li, každému stejný díl); rekrut nese
   `JourneyRecruit.foodKg` → `JourneyMember.foodKg` (`recruitMember`), ve vsi má `away.fed` –
   `foodNeedPerDay` ho doma nepočítá. Nepovede-li se výpravu založit (`release`), jídlo jde zpět.
-- **Den na cestě** – `roadFoodDay(s, village, out)` z `homeDay`: `refillAtHome` (hloučky na mapě
-  domovské vsi si doplní na `travelFoodKg` z volného obilí vsi téhož dne, ves dostane
-  `journey-food` s kladným `kg` na další den), `eatOnRoad` (každý živý se zásobou sní denní
+- **Den na cestě** – `roadFoodDay(s, village, world, out)` z `homeDay`: `refillAtHome` (hloučky na
+  mapě domovské vsi si doplní na `travelFoodKg` z volného obilí vsi téhož dne, ves dostane
+  `journey-food` s kladným `kg` na další den), `refillOnRoad` (doplnění po cestě – níž), `eatOnRoad` (každý živý se zásobou sní denní
   potřebu; komu nestačila, je hladový), `hungerDeserters` (hladoví kromě vojvody; ne v dezertérské
   skupině, v boji – `fights[].parties`, `engaged`, `joining` – ani na lovu; los
   `deriveSeed(seed, 'hunger:<den>:<id osoby>')`) a `desert` (dezertéři hloučku v novém hloučku
@@ -1614,8 +1620,20 @@ dne narození dospělý), nosnost `WAR.carryKg.man`, dezerce `WAR.hungerDesertPe
 - **Pohled** – `foodDaysLeft(members, den)` → `PartyView.foodDays` (celé dny, nejméně ze živých se
   zásobou; chybí – nikdo nenese); web `peopleDetails` → `foodDays` panelu skupiny (obilí s číslem
   v `GroupBody`).
-- **Úloha B1b (doplnění po cestě)** – doplnění ve vsích vlastního rodu a ve vsích pána a vazalů
-  s dohodou ze zásoby nad pojistku (bod 22) rozšíří `refillAtHome` o další vsi na mapě hloučku.
-- **Testy** – `journey-food.test.ts` (odběr, den cesty, dezerce, doplnění doma, návrat, vcelku =
-  po kouscích), `journey-away.test.ts` (`fed`), `inbox.test.ts` (`journey-food`),
-  `expedition.test.ts` (odběr plná a poloprázdná sýpka, pád `create`).
+- **Doplnění po cestě** (Úloha B1b – groups.md, bod 22 a Rozhodnutí plánu 16) – `refillOnRoad`:
+  hloučky mimo domovskou mapu podle vsi na své mapě (`landscapeOf(cell).villageIds[0]`, domovská ves
+  ne); jen u vsi, kde někomu jídlo chybí (`shortOf`), se čte rod vsi (`alarmOf`; null –
+  `MissingData` s vsí) a smí-li výprava brát (`CampaignWorld.foodHouses` – vlastní rod, pán, vazal
+  s živou dohodou; bez faktu nic), stav vsi téhož dne (`villageAt`; null – `MissingData`, zaniklá
+  ves nic). Ves dá obilí nad pojistku `grainForTravelKg` (`vassalage/spare.ts` – `grainSpareKg`
+  s `stewardOutlook` jako trh a dávky, nejvýš `freeGrainKg`); lidé všech hloučků výpravy u téže vsi
+  se dělí společně (`refill` – nestačí-li, každému stejný díl). Ves dostane `journey-food` se
+  `spare: true` na další den; `inbox.ts` vezme nejvýš `grainForTravelKg` v den použití – dvě výpravy
+  v jedné vsi v jednom dni dohromady nevezmou víc, než ves má nad pojistkou (každá počítá ze stavu
+  vsi ke konci předchozího dne; co by druhé ves nedala, lidé už nesou – rozdíl nejvýš jednoho
+  doplnění). Cizí ves nic – jen rabováním (Úloha B4).
+- **Testy** – `journey-food.test.ts` (odběr, den cesty, dezerce, doplnění doma, návrat, doplnění ve
+  vsi rodu, pána a vazala, cizí ves, pojistka, vcelku = po kouscích), `journey-away.test.ts`
+  (`fed`), `inbox.test.ts` (`journey-food`, dvě výpravy nad pojistku), `expedition.test.ts` (odběr
+  plná a poloprázdná sýpka, pád `create`), `step-journeys-food.test.ts` (worker – ves pána s živou
+  dohodou, ukončená dohoda).

@@ -24,6 +24,7 @@ import type {
   VillageState,
 } from '../village/types';
 import { stoneOnHand } from '../village/fortification/state/stone';
+import { freeGrainKg } from '../village/fortification/state/refugees';
 import { woodLogs } from '../village/forest/wood';
 import { wineYearNeedL } from '../village/trade/wine-need';
 import { roundGold } from '../village/trade/market-prices';
@@ -62,6 +63,17 @@ export function grainSpareKg(state: VillageState, day: number, outlook: StewardO
   if (state.hungry) return 0;
   const reserve = grainReserveKg(state, day, outlook);
   return Math.max(0, Math.floor(grainOnHandKg(state) - reserve + EPSILON));
+}
+
+/**
+ * Obilí, které ves dá skupině výpravy vlastního rodu, pána nebo vazala s dohodou na cestu (groups.md
+ * – bod 22; plán 2026-12-06-groups – Úloha B1b): obilí nad pojistku jako na prodej a dávky
+ * (`grainSpareKg`), nejvýš volné obilí ve sýpce (`freeGrainKg` – snopy, osivo a zapečetěné jámy ne).
+ * Počítá skupina výpravy ze stavu vsi i ves sama, když odběr dostane (`journey-food` se `spare`).
+ */
+export function grainForTravelKg(state: VillageState, day: number): number {
+  const outlook = stewardOutlook(state, day, craftCoverage(state, day));
+  return Math.min(grainSpareKg(state, day, outlook), freeGrainKg(state));
 }
 
 /**

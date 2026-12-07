@@ -577,6 +577,11 @@ export type LoadingDeps = Pick<
   parties?: (cell: GridCell) => Promise<PartyPresence[]>;
   /** Rody ve válce s rodem výpravy (`CampaignWorld.enemyHouses`); bez něj žádné. */
   enemyHouses?: ReadonlySet<string>;
+  /**
+   * Rody, v jejichž vsích si skupiny výpravy doplní jídlo (`CampaignWorld.foodHouses` – groups.md,
+   * bod 22); bez něj jen domovská ves.
+   */
+  foodHouses?: ReadonlySet<string>;
 };
 
 /**
@@ -672,6 +677,7 @@ export async function computeWithLoads<
     ...(patrols ? { patrolsOn: patrols.on } : {}),
     ...(parties ? { partiesOn: parties.on } : {}),
     ...(deps.enemyHouses ? { enemyHouses: deps.enemyHouses } : {}),
+    ...(deps.foodHouses ? { foodHouses: deps.foodHouses } : {}),
     ...(deps.memory ? { grids: deps.memory.grids } : {}),
   };
 

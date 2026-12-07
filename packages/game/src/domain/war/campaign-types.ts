@@ -555,6 +555,12 @@ export interface CampaignWorld {
    */
   enemyHouses?: ReadonlySet<string>;
   /**
+   * Rody, v jejichž vsích si skupiny výpravy doplní jídlo na cestu (groups.md – bod 22; plán
+   * 2026-12-06-groups – Úloha B1b): vlastní rod výpravy, pán a vazalové s živou dohodou v okamžiku
+   * kroku; rod vsi na mapě hloučku z `alarmOf`. Chybí – jen v domovské vsi.
+   */
+  foodHouses?: ReadonlySet<string>;
+  /**
    * Mřížky pochodu napříč voláními (worker) – jen zrychlení; bez ní se mřížka staví jednou na
    * volání.
    */

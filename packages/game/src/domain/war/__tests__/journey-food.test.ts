@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { GridCell } from '../../village/people/world-grid';
+import { grainForTravelKg } from '../../vassalage/spare';
+import { sameCell, type GridCell } from '../../village/people/world-grid';
 import type { VillageState } from '../../village/types';
 import { DAY, kin, village } from '../../village/__tests__/kin-fixtures';
 import type { CampaignMap, CampaignWorld } from '../campaign-types';
@@ -13,7 +14,9 @@ import { LAUNCH, MEADOW, world as clock } from './campaign-fixtures';
 
 // Jídlo skupiny na cestu (groups.md – body 4, 10, 21–23; plán 2026-12-06-groups – Úloha B1): odběr
 // na 10 dní ze zásob vsi (poměrně, nemá-li ves dost), jídlo na cestě, doplnění doma, dezerce z hladu
-// po vyjedení (vojvoda nikdy), dezertér jde domů a neposlouchá, zbytek jídla zpět do vsi.
+// po vyjedení (vojvoda nikdy), dezertér jde domů a neposlouchá, zbytek jídla zpět do vsi. Doplnění
+// po cestě (bod 22; Úloha B1b): ve vsích vlastního rodu, pána a vazalů s dohodou nad pojistku,
+// v cizí vsi nic.
 
 const HOME = { villageId: 'lhota', name: 'Lhota', cell: { x: 0, y: 0 }, pos: { x: 5, z: 5 } };
 const EAST: GridCell = { x: 1, y: 0 };
@@ -255,5 +258,147 @@ describe('jídlo na cestě a dezerce z hladu (homeDay)', () => {
     expect(current).toEqual(JSON.parse(JSON.stringify(whole.state)));
     expect(events).toEqual(whole.villageEvents);
     expect(whole.state.parties.some((p) => p.deserter)).toBe(true);
+  });
+});
+
+describe('doplnění po cestě – vsi rodu, pána a vazalů (groups.md – bod 22; Úloha B1b)', () => {
+  /** Mapa EAST s Brodem. */
+  const BROD_MAP: CampaignMap = { ...MEADOW, villageIds: ['brod'] };
+  /** Rody, u kterých výprava rodu h1 smí brát: vlastní, pán a vazal s dohodou. */
+  const FOOD_HOUSES = ['h1', 'h-pan', 'h-vazal'];
+
+  /** Brod rodu `house` na mapě EAST; `foodHouses` – fakt světa (chybí – svět ho nezná). */
+  function roadWorld(brod: VillageState, house: string, foodHouses?: string[]): CampaignWorld {
+    return {
+      ...worldOf({ lhota: lhota([1, 2, 3]), brod }),
+      landscapeOf: (cell): CampaignMap => (sameCell(cell, EAST) ? BROD_MAP : MEADOW),
+      alarmOf: (id) => (id === 'brod' ? { playerId: 'p2', npc: false, houseId: house } : null),
+      ...(foodHouses ? { foodHouses: new Set(foodHouses) } : {}),
+    };
+  }
+
+  /** Brod s obilím `storesKg` (lidé 11 a 12). */
+  function brod(storesKg: number): VillageState {
+    const v = village([11, 12].map((id) => kin({ id, age: 30, sex: 'male' })));
+    v.storesKg = storesKg;
+    return v;
+  }
+
+  /** Výprava (lidé 1–3) stojí na mapě Brodu; každý má jídlo na den. */
+  function atBrod(): JourneyState {
+    const s = party(
+      [1, 2, 3].map((id) => recruit(id, ADULT)),
+      EAST,
+    );
+    const g = s.groups[0]!;
+    g.cell = { ...EAST };
+    g.pos = { x: 150, z: 150 };
+    g.goal = null;
+    g.route = [];
+    g.leg = null;
+    g.arrived = true;
+    s.parties[0]!.arrivedTick = s.tick;
+    return s;
+  }
+
+  /** Jeden den na mapě Brodu: stav a jídlo do vsí (`journey-food`). */
+  function dayAtBrod(world: CampaignWorld): {
+    state: JourneyState;
+    food: JourneyStep['villageEvents'];
+  } {
+    const start = atBrod();
+    const step = stepJourney(start, firstTickOf(start.day + 1) + 1, [], world);
+    expect(step.waiting).toBeNull();
+    return {
+      state: step.state,
+      food: step.villageEvents.filter((e) => e.body.kind === 'journey-food'),
+    };
+  }
+
+  it.each([
+    ['vlastního rodu', 'h1'],
+    ['pána s dohodou', 'h-pan'],
+    ['vazala s dohodou', 'h-vazal'],
+  ])('ves %s: doplní na 10 dní nad pojistkou, ves dostane journey-food se spare', (_, house) => {
+    const { state, food } = dayAtBrod(roadWorld(brod(20_000), house, FOOD_HOUSES));
+    // doplnění na 10 dní, pak den jídla
+    for (const m of state.members) expect(m.foodKg).toBeCloseTo(9 * ADULT, 9);
+    expect(food).toHaveLength(1);
+    expect(food[0]!.villageId).toBe('brod');
+    expect(food[0]!.body).toEqual({
+      kind: 'journey-food',
+      journeyId: 'j1',
+      kg: expect.any(Number),
+      spare: true,
+    });
+    expect((food[0]!.body as { kg: number }).kg).toBeCloseTo(3 * 9 * ADULT, 9);
+  });
+
+  it('cizí ves (bez dohody) nic nedá – jen rabováním; svět bez faktu o rodech taky nic', () => {
+    for (const world of [
+      roadWorld(brod(20_000), 'h-cizi', FOOD_HOUSES),
+      roadWorld(brod(20_000), 'h1'),
+    ]) {
+      const { state, food } = dayAtBrod(world);
+      for (const m of state.members) expect(m.foodKg).toBe(0);
+      expect(food).toEqual([]);
+    }
+  });
+
+  it('ves dá jen obilí nad pojistku (jako na prodej a dávky); nestačí-li, každý stejný díl', () => {
+    const day = atBrod().day + 1;
+    const v = brod(0);
+    // pojistka vsi: obilí, které ves ještě nedá (grainForTravelKg = 0), + 3 kg nad ní
+    let reserve = 0;
+    while (grainForTravelKg({ ...v, storesKg: reserve }, day) === 0) reserve += 50;
+    v.storesKg = reserve;
+    while (grainForTravelKg(v, day) > 3) v.storesKg -= 1;
+    const spare = grainForTravelKg(v, day);
+    expect(spare).toBeGreaterThan(0);
+    expect(spare).toBeLessThan(3 * 9 * ADULT);
+    const { state, food } = dayAtBrod(roadWorld(v, 'h-pan', FOOD_HOUSES));
+    expect((food[0]!.body as { kg: number }).kg).toBeCloseTo(spare, 9);
+    for (const m of state.members) expect(m.foodKg).toBeCloseTo(spare / 3, 9);
+    // ves bez obilí nad pojistku nic nedá
+    const poor = dayAtBrod(roadWorld(brod(0), 'h-pan', FOOD_HOUSES));
+    expect(poor.food).toEqual([]);
+  });
+
+  it('domovská ves dál dává volné obilí; doplnění ve vsi rodu ji nezatíží', () => {
+    const { food } = dayAtBrod(roadWorld(brod(20_000), 'h1', FOOD_HOUSES));
+    expect(food.some((e) => e.villageId === 'lhota')).toBe(false);
+  });
+
+  it('vcelku = po kouscích přes JSON (cesta k Brodu pána, doplnění, hlad po vyjedení Brodu)', () => {
+    const rich = brod(20_000);
+    const empty = brod(0);
+    rich.lastDay = dayOfTick(LAUNCH, clock);
+    const base = roadWorld(rich, 'h-pan', FOOD_HOUSES);
+    const ids = Array.from({ length: 12 }, (_, i) => i + 1);
+    const home = lhota(ids);
+    const world: CampaignWorld = {
+      ...base,
+      // první dny má Brod obilí nad pojistku, pak nic
+      villageAt: (id, d) =>
+        id === 'brod' ? (d < rich.lastDay + 6 ? rich : empty) : id === 'lhota' ? home : null,
+    };
+    const start = party(
+      ids.map((id) => recruit(id, ADULT)),
+      EAST,
+    );
+    const intents = keepOut(12, EAST);
+    const toTick = firstTickOf(start.day + 12) + 5;
+    const whole = stepJourney(start, toTick, intents, world);
+    let current = start;
+    const events: JourneyStep['villageEvents'] = [];
+    while (current.tick < toTick && !journeyFinished(current)) {
+      const step = stepJourney(current, Math.min(toTick, current.tick + 333), intents, world);
+      expect(step.waiting).toBeNull();
+      events.push(...step.villageEvents);
+      current = JSON.parse(JSON.stringify(step.state)) as JourneyState;
+    }
+    expect(current).toEqual(JSON.parse(JSON.stringify(whole.state)));
+    expect(events).toEqual(whole.villageEvents);
+    expect(whole.villageEvents.some((e) => e.villageId === 'brod')).toBe(true);
   });
 });

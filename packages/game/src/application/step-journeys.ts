@@ -44,6 +44,7 @@ import {
   type CampaignOutcome,
   type LoadingDeps,
 } from './step-campaigns';
+import type { VassalageRepository } from './vassalages';
 import type { VillageRepository } from './villages';
 import type { WarRepository } from './wars';
 
@@ -68,6 +69,9 @@ import type { WarRepository } from './wars';
 // hlídek (`syncJourney` – plán 2026-12-05-patrols, Úloha 2): hlídka, která se pohnula nebo skončila,
 // z registru hned zmizí. Změní-li se tím úplné uzavření domovské vsi hlídkami, kolo to zapíše do
 // její schránky (`patrol-closure` – Úloha 6, patrols.md – Rozhodnutí plánu 10).
+// Jídlo po cestě (groups.md – bod 22; Úloha B1b): výpravě, jejíž lidé nesou jídlo, kolo dá rody,
+// v jejichž vsích si ho doplní – vlastní, pána a vazaly s živou dohodou (`foodHouses` z
+// `vassalages.activeOf`); rod vsi na mapě je z portu varování (`alarmOwners`).
 
 export interface StepJourneysDeps {
   journeys: JourneyRepository;
@@ -93,6 +97,12 @@ export interface StepJourneysDeps {
    * ve válce v dohledu – groups.md, Rozhodnutí plánu 7); čte se jednou za kolo. Bez něj žádné.
    */
   wars?: Pick<WarRepository, 'activeOf'>;
+  /**
+   * Vazalství rodu výpravy (`activeOf`) – fakt kroku `foodHouses` (jídlo ve vsích pána a vazalů
+   * s živou dohodou – groups.md, bod 22); čte se jednou za kolo a jen výpravě, jejíž lidé nesou
+   * jídlo. Bez něj jídlo jen doma.
+   */
+  vassalages?: Pick<VassalageRepository, 'activeOf'>;
   /**
    * Doručení záměrů z boje jiným výpravám a války prvním útokem (`deliverFightOutbox`); bez něj se
    * ze schránky zahodí.
@@ -178,8 +188,11 @@ async function stepOne(
   else {
     loading.parties = (cell) => partiesOnCell(deps, cell, journeyId);
     // starší bod (bez skupin) převede `upgradeJourney` – stav z paměti workeru je už nový
-    if (needsWars(upgradeJourney(start), intents))
-      loading.enemyHouses = await enemiesOf(deps, from.houseId);
+    const current = upgradeJourney(start);
+    if (needsWars(current, intents)) loading.enemyHouses = await enemiesOf(deps, from.houseId);
+    if (deps.vassalages && carriesFood(current)) {
+      loading.foodHouses = await foodHousesOf(deps.vassalages, from.houseId);
+    }
   }
   // `toTick` – vlastníci vsí (`alarmOf`, cizí vojsko u vsi) se berou z paměti workeru
   const step = await computeWithLoads(
@@ -307,6 +320,26 @@ async function namedNotices(
     out.push(name === null ? n : { ...n, payload: { ...n.payload, name } });
   }
   return out;
+}
+
+/** Nese někdo z výpravy jídlo na cestu (`foodKg`)? Jen pak kolo čte rody pro doplnění. */
+function carriesFood(s: JourneyState): boolean {
+  return s.members.some((m) => m.status === 'active' && m.foodKg !== undefined);
+}
+
+/**
+ * Rody, v jejichž vsích si skupiny výpravy rodu `houseId` doplní jídlo (groups.md – bod 22): vlastní
+ * rod a druhá strana každého živého vazalství rodu – pán i vazal.
+ */
+async function foodHousesOf(
+  vassalages: Pick<VassalageRepository, 'activeOf'>,
+  houseId: string,
+): Promise<ReadonlySet<string>> {
+  const houses = new Set([houseId]);
+  for (const v of await vassalages.activeOf(houseId)) {
+    houses.add(v.lordHouseId === houseId ? v.vassalHouseId : v.lordHouseId);
+  }
+  return houses;
 }
 
 /** Rody ve válce s rodem `houseId` v okamžiku kola (bez portu válek žádné). */

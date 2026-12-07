@@ -12,6 +12,7 @@ import { isVillageClosed, patrolClosure, quarantineReturn } from '../disasters/v
 import { settleNoble } from '../../vassalage/ennoble';
 import { dismissGuests, endAway, hostGuests } from '../../vassalage/guests';
 import { receiveShipment } from '../../vassalage/shipment';
+import { grainForTravelKg } from '../../vassalage/spare';
 import { applyJourneyHorse } from '../livestock/horses-out';
 import { answerSmithAsk } from '../livestock/smith-visit';
 import { answerKinAsk } from '../people/kin-match';
@@ -368,9 +369,11 @@ export type VillageEventBody =
    * Jídlo skupiny výpravy `journeyId` (groups.md – body 21–23; plán 2026-12-06-groups – Úloha B1;
    * zapisuje krok výpravy s `ref` `journey:<id>:<takt>:<n>`): kladné `kg` – lidé si doma doplnili
    * jídlo na cestu, ves dá nejvýš volné obilí (`takeGrain` – osivo a zapečetěné jámy zůstanou);
-   * záporné – lidé, kteří došli domů, přinesli zbytek jídla zpět do zásob.
+   * záporné – lidé, kteří došli domů, přinesli zbytek jídla zpět do zásob. `spare` – skupina si
+   * doplnila jídlo ve vsi vlastního rodu, pána nebo vazala (bod 22; Úloha B1b): ves dá nejvýš obilí
+   * nad pojistku (`grainForTravelKg`) – dvě výpravy v jednom dni tak dohromady nevezmou víc.
    */
-  | { kind: 'journey-food'; journeyId: string; kg: number }
+  | { kind: 'journey-food'; journeyId: string; kg: number; spare?: true }
   /**
    * Trh (markets.md – Rozhodnutí plánu 2, bod 6) – zprávy z odchozí schránky jiné vsi
    * (`VillageMail`): výprava přijela na trh vsi (`market-arrive` – `joinMarket`), výsledek trhu
@@ -591,8 +594,9 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'toll-spent':
       return tollSpent(state, body.coins);
     case 'journey-food':
-      if (body.kg > 0) takeGrain(state, body.kg);
-      else state.storesKg += -body.kg;
+      if (body.kg > 0) {
+        takeGrain(state, body.spare ? Math.min(body.kg, grainForTravelKg(state, day)) : body.kg);
+      } else state.storesKg += -body.kg;
       return [];
     case 'caravan-turned':
       return caravanTurned(state, day, body.coins, body.at);

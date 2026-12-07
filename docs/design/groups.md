@@ -138,11 +138,19 @@ kódu. Fáze A dá Útok dnešní výpravě, fáze B převede tažení na skupin
       10 dní tedy jedenáctý den).
     - Nedezertuje se z boje, z lovu ani z napadené skupiny – boj i lov drží lidi na místě.
     - Skupina na mapě domovské vsi si každý den doplní jídlo na 10 dní ze zásob vsi (ves dá, co
-      má, jako při odchodu) – hlídky a hlídači správce u vsi tak nehladoví. Doplnění ve vsích rodu,
-      pána a vazalů po cestě (bod 22) přijde v Úloze B1b.
+      má, jako při odchodu) – hlídky a hlídači správce u vsi tak nehladoví.
     - Kdo dojde domů, přinese zbytek jídla zpět do zásob vsi; jídlo padlého propadne.
     - Na kolik dní mají vybraní lidé jídlo, ukazuje panel skupiny číslem u obilí (nejméně z nich –
       od toho dne začne hlad).
+    - Doplnění po cestě (Úloha B1b, 7. 12. 2026, návrh Clauda – bod 22): skupina na mapě jiné vsi
+      vlastního rodu, vsi pána nebo vazala s živou dohodou si každý den doplní jídlo na 10 dní. Ves
+      dá jen obilí nad pojistku – tutéž, jakou drží při prodeji na trhu a při dávkách (dva roky
+      jídla a osiva); ves v hladu nedá nic. Nestačí-li, každý dostane stejný díl toho, co mu chybí.
+      Cizí ves nedá nic (jen rabováním – Úloha B4).
+    - Odběr ze zásob dělá ves sama další den: dvě výpravy v jedné vsi v jednom dni tak dohromady
+      nevezmou víc, než ves má nad pojistkou. Obě vidí stav vsi ke konci předchozího dne – co by
+      druhé ves už nedala, lidé nesou (nejvýš jedno doplnění).
+    - Dohoda se bere k okamžiku kroku – po vypovězení ves pána ani vazala nic nedá.
 17. **Převod tažení** – běžící tažení mimo boj se převede na výpravu se stejným id; tažení v boji
     doběhne a převede se po něm. Nová tažení pak nevznikají.
 

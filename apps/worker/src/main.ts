@@ -368,6 +368,8 @@ async function main(): Promise<void> {
     // napadené skupině (docs/code/journey.md – Útok a boj skupin, Ves reaguje)
     alarmOwners: campaignDeps.alarmOwners,
     houses: gameDeps.houses,
+    // jídlo po cestě ve vsích pána a vazalů s dohodou (docs/code/journey.md – Jídlo skupiny)
+    vassalages: gameDeps.vassalages,
     memory: newCampaignMemory<JourneyState>(),
   };
   const campaignLoop: CampaignLoopDeps = {
