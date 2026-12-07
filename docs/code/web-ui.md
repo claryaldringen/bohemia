@@ -270,8 +270,9 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   barva ikony podle energie – `satiationState`, hlad; popisek jen „Nasycení“; klik otevře rozpis
   `satiationRows` – procentní body po potravinách z `VillageView.diet.parts`
   (`satiationParts` jádra; `SATIATION_SOURCES` v pořadí obilí, luštěniny, čerstvé maso, uzené
-  maso, ryby, zvěřina, mléko, sýr, vejce, ovoce, med, víno – ikony čerstvého masa, zvěřiny
-  a mléka zatím `pig`, `deer`, `cow`), zaokrouhlené největšími zbytky na číslo u mističky, nulové
+  maso, ryby, zvěřina, mléko, sýr, vejce, ovoce, med, víno – čerstvé maso má ikonu `fresh-meat`
+  (syrová kotleta), mléko `milk` (vědro s mlékem) – Martin 7. 12. 2026; zvěřina zatím `deer`),
+  zaokrouhlené největšími zbytky na číslo u mističky, nulové
   řádky vynechá; `StockBreakdown` s `format` a `filter` – diet.md, Co hráč vidí), štěstí
   (`HappinessBreakdown`, klik otevře rozpis – viz Štěstí níž), datum – obnoví se
   na začátku dalšího herního dne, ne každou sekundu (`dateRefreshDelay` v `lib/game-date.ts`);
@@ -1923,8 +1924,9 @@ a jediná věta jsou v `lib/premium-view.ts` (`PREMIUM_TEXTS`, `PREMIUM_ASSET_TE
   100 nejde“ / „méně než 0 nejde“) a dnešní štěstí `village-happiness-today` se šipkou ▲ / ▼ podle
   zaokrouhleného cíle (popisek roste / klesá k cíli, drží se cíle). Chybí-li kostelům vosk na svíčky
   (`VillageView.candles.missing` → `candlesMissing`), řádek kostela zůstane ve vsi s křesťany i s nulou
-  a popiskem „Kostel s knězem – bez svíček neslouží“. Ikony úmrtí (`hrbitov`),
-  přeplněnosti (`family`), dřiny (`labor`) a znesvěcení (`demolish`) jsou zatím nejbližší existující.
+  a popiskem „Kostel s knězem – bez svíček neslouží“. Úmrtí má ikonu `death` (jeden hrob s kamenem)
+  a dřina `toil` (shrbený vesničan s motykou a potem) – Martin 7. 12. 2026; ikony přeplněnosti
+  (`family`) a znesvěcení (`demolish`) jsou zatím nejbližší existující.
 - **Hřbitov:** ves pokřtěného rodu (`rodBaptized`) dává hřbitovu `use` (`structureUseOf`); hřbitov
   se neopouští, proto `StructureUseButtons` ukáže jen Zbourat a `block` je důvod bourání
   (`demolitionBlock` – „Hřbitov ještě slouží.“, dokud `cemeteryMayGo` neplatí). Pohanský rod

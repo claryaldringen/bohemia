@@ -78,7 +78,7 @@ describe('satiationRows – rozpis nasycení po složkách stravy', () => {
       ['legumes', 'legumes', 8],
       ['smokedMeat', 'meat', 10],
       ['fish', 'fish', 7],
-      ['milk', 'cow', 6],
+      ['milk', 'milk', 6],
       ['cheese', 'cheese', 4],
       ['eggs', 'eggs', 4],
     ]);
@@ -129,7 +129,7 @@ describe('satiationRows – rozpis nasycení po složkách stravy', () => {
       'Med',
       'Víno',
     ]);
-    expect(all.find((r) => r.key === 'freshMeat')?.icon).toBe('pig');
+    expect(all.find((r) => r.key === 'freshMeat')?.icon).toBe('fresh-meat');
     expect(all.find((r) => r.key === 'game')?.icon).toBe('deer');
     expect(all.find((r) => r.key === 'honey')?.icon).toBe('honey');
     expect(all.find((r) => r.key === 'wine')?.icon).toBe('wine');

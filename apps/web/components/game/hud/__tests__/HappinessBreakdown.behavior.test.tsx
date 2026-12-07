@@ -100,6 +100,10 @@ it('řádky: základ, plusy, minusy; body se znaménkem, nuly vynechané, souče
   ]);
   // zaokrouhleno největšími zbytky – součet řádků je zaokrouhlený cíl 62,6
   expect(rows.reduce((total, r) => total + r.amount, 0)).toBe(63);
+  // úmrtí a dřina mají vlastní ikony (Martin 7. 12. 2026) – hrob a shrbený vesničan s potem
+  expect(rows.find((r) => r.key === 'deaths')?.icon).toBe('resources/death');
+  const toil = happinessRows(happiness({ parts: { ...ZERO, toil: -2 } }));
+  expect(toil.find((r) => r.key === 'toil')?.icon).toBe('resources/toil');
 });
 
 it('posvátná místa a znesvěcení jen pohanům, kostel jen křesťanům – podíl v popisku', () => {

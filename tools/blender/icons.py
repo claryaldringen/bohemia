@@ -67,7 +67,11 @@ denár s křížem a perlovcem, za ním menší), sword (meč úhlopříčně a 
 s barevnými balíky) a slave (otrok – vesničan se železným obojkem, z jehož oka mu po hrudi visí řetěz;
 ruce volně, na rozdíl od zajatce `war/captive` – markets.md, plán 5) a zlato a šperk (plán 6) – gold
 (kupka zlatých zrnek a před ní nuget) a jewellery (zlatý prsten s granátem a granulací); ikony dílen
-zlata (rýžovník, šperkař, mincovna) z nich skládá `tools/blender/gold_badges.py`.
+zlata (rýžovník, šperkař, mincovna) z nich skládá `tools/blender/gold_badges.py`; rozpis nasycení
+a štěstí v liště (Martin 7. 12. 2026) – fresh-meat (syrová kotleta s pruhem sádla a žebrem), milk
+(dřevěné vědro s obručemi plné mléka, kapka stéká po dužině), death (jeden hrob – mohylka hlíny
+s kamenem v hlavách a kytičkou, jiné než hřbitov) a toil (dřina – shrbený vesničan nad motykou,
+klip `hoe` z `apps/web/public/models/people/`, z hlavy mu odlétají kapky potu).
 (128 × 128 PNG) – `premium/` portréty 4 typů prémiové krajiny a 7 assetů (premium-landscapes.md –
 Co hráč vidí; klíč = typ nebo asset, např. `iron-ore`): kruh krajiny s výškovým polem, na něm
 prvek – sedlo s mohylou, soutok, ostrožna nad meandrem; assety zlatá žíla ve skalnatém hřbetu,
@@ -6827,6 +6831,216 @@ RESOURCES["cattle-plague"] = icon_cattle_plague
 RESOURCES["locusts"] = icon_locusts
 RESOURCES["village-closed"] = icon_village_closed
 RESOURCES["village-open"] = icon_village_open
+
+
+# ------------------------------------------- rozpis nasycení a štěstí (Martin 7. 12. 2026) ----
+
+
+def chop_outline(t):
+    """Obrys syrové kotlety v rovině (x, y) pro úhel `t`: kapka – široký konec vlevo, úzký vpravo."""
+    x, y = math.cos(t), math.sin(t) * 0.74
+    y *= 1.0 - 0.42 * (x + 1) / 2  # k úzkému konci (u kosti) se zužuje
+    wob = 1.0 + 0.035 * math.sin(3 * t + 0.7) + 0.02 * math.sin(7 * t)
+    return x * wob, y * wob
+
+
+def icon_fresh_meat():
+    """Čerstvé maso: syrová kotleta – červené maso s mramorováním, po boku pruh bílého sádla
+    a z úzkého konce trčí žebro s rovně uříznutým koncem (jiné než uzená kýta `meat`)."""
+    segs, h = 64, 0.3
+    meat, bone = bmesh.new(), bmesh.new()
+    # kroužky od spodku přes bok k hornímu středu: (podíl obrysu, výška)
+    rings_def = [(0.95, 0.0), (1.0, 0.07), (1.0, h - 0.07), (0.96, h), (0.86, h + 0.02), (0.6, h + 0.05),
+                 (0.3, h + 0.06)]
+    rings = []
+    for k, z in rings_def:
+        ring = []
+        for i in range(segs):
+            x, y = chop_outline(2 * math.pi * i / segs)
+            ring.append(meat.verts.new((x * k, y * k, z)))
+        rings.append(ring)
+    for r, (lo, hi) in enumerate(zip(rings, rings[1:])):
+        for i in range(segs):
+            j = (i + 1) % segs
+            f = meat.faces.new((lo[i], lo[j], hi[j], hi[i]))
+            a = 2 * math.pi * (i + 0.5) / segs
+            # pruh sádla – bok a okraj vršku na přední straně (ke kameře) – druhý materiál
+            if r <= 3 and math.radians(165) < a < math.radians(345):
+                f.material_index = 1
+    bottom, top = meat.verts.new((0, 0, 0)), meat.verts.new((0, 0, h + 0.06))
+    for i in range(segs):
+        j = (i + 1) % segs
+        meat.faces.new((bottom, rings[0][j], rings[0][i]))
+        meat.faces.new((top, rings[-1][i], rings[-1][j]))
+    bmesh.ops.recalc_face_normals(meat, faces=meat.faces)
+    # žebro z úzkého konce, konec rovně uříznutý (řez světlejší – dřeň)
+    cyl(bone, (0.55, 0.02, h * 0.55), (1.42, 0.1, h * 0.62), 0.075, 0.068, 14)
+    lean = Euler((0, 0, math.radians(-12))).to_matrix()
+    for bm in (meat, bone):
+        for v in bm.verts:
+            v.co = lean @ v.co
+    o = to_obj(meat, "meat", mat("raw", (0.62, 0.06, 0.05), 0.38, noise=9, bump=0.35))
+    o.data.materials.append(mat("fat", (0.95, 0.9, 0.82), 0.5, noise=30, bump=0.15))
+    b = to_obj(bone, "bone", mat("bone", (0.9, 0.86, 0.76), 0.55))
+    sun(az=-40, el=55, strength=4.0)
+    camera(world_points([o, b]), az=-10, el=44, margin=1.06)
+    return True
+
+
+def icon_milk():
+    """Mléko: dřevěné vědro (dížka) z dužin se dvěma obručemi, po okraj bílé mléko a po dužině
+    stéká kapka; jedna dužina je delší – držadlo."""
+    n, gap, wall = 16, 0.025, 0.07
+    rb, rt, hh = 0.6, 0.74, 1.0
+
+    def radius(z):
+        return rb + (rt - rb) * z / hh
+
+    light, dark, milk, iron = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    for i in range(n):
+        a0, a1 = 2 * math.pi * i / n + gap / 2, 2 * math.pi * (i + 1) / n - gap / 2
+        top = hh + (0.36 if i == n // 4 else 0.0)  # držadlo vzadu vpravo
+        bm = light if i % 2 else dark
+        quad = []
+        for z in (0.0, top):
+            for r in (radius(z), radius(z) - wall):
+                quad.append([bm.verts.new((math.cos(a) * r, math.sin(a) * r, z)) for a in (a0, a1)])
+        (ob, ib, ot, it) = quad
+        for f in ((ob[0], ob[1], ot[1], ot[0]), (it[0], it[1], ib[1], ib[0]), (ot[0], ot[1], it[1], it[0]),
+                  (ib[0], ib[1], ob[1], ob[0]), (ob[0], ot[0], it[0], ib[0]), (ib[1], it[1], ot[1], ob[1])):
+            bm.faces.new(f)
+    for bm in (light, dark):
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # obruče z kovaného železa
+    for z in (0.17, 0.8):
+        r = radius(z) + 0.012
+        pts = [(math.cos(2 * math.pi * k / 48) * r, math.sin(2 * math.pi * k / 48) * r, z) for k in range(48)]
+        for p0, p1 in zip(pts, pts[1:] + pts[:1]):
+            cyl(iron, p0, p1, 0.032, 0.032, 6)
+    # hladina mléka s lehce zvlněným okrajem a kapka stékající po přední dužině
+    zm = hh - 0.08
+    rim = [milk.verts.new((math.cos(2 * math.pi * k / 48) * (radius(zm) - wall + 0.01),
+                           math.sin(2 * math.pi * k / 48) * (radius(zm) - wall + 0.01), zm)) for k in range(48)]
+    c = milk.verts.new((0, 0, zm + 0.015))
+    for k in range(48):
+        milk.faces.new((c, rim[k], rim[(k + 1) % 48]))
+    front = math.radians(-100)
+    fx, fy = math.cos(front), math.sin(front)
+    cyl(milk, (fx * (radius(hh) + 0.01), fy * (radius(hh) + 0.01), hh + 0.02),
+        (fx * (radius(0.62) + 0.03), fy * (radius(0.62) + 0.03), 0.62), 0.035, 0.03, 8)
+    blob(milk, ((fx * (radius(0.6) + 0.035), fy * (radius(0.6) + 0.035), 0.6), (0, 0, 0)), (0.05, 0.05, 0.065), 10, 6)
+    objs = [
+        to_obj(light, "staves", mat("stave", (0.66, 0.46, 0.26), 0.8, noise=16, bump=0.35), smooth=False),
+        to_obj(dark, "staves2", mat("stave2", (0.55, 0.37, 0.2), 0.8, noise=16, bump=0.35), smooth=False),
+        to_obj(iron, "hoops", mat("hoop", (0.24, 0.23, 0.23), 0.45, noise=20)),
+        to_obj(milk, "milk", mat("milk", (0.97, 0.96, 0.92), 0.3)),
+    ]
+    sun(az=-40, el=50, strength=4.0)
+    camera(world_points(objs), az=0, el=34, margin=1.06)
+    return True
+
+
+def icon_death():
+    """Úmrtí: jeden čerstvý hrob – podlouhlá mohylka hlíny, v hlavách neotesaný kámen se zaobleným
+    vrchem a na hrobě kytička polních květin (jiné než hřbitov `build/hrbitov` – kruh hrobů)."""
+    rng = random.Random(7)
+    earth, stone, stems, grass = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    petals = [bmesh.new(), bmesh.new()]  # vlčí mák a chrpa
+    # mohylka jako výšková mapa nad obdélníkem 1,7 × 0,9: svahy k okraji, nahoře oblá, hrudovitá
+    gx, gy, hm = 0.85, 0.45, 0.38
+    bmesh.ops.create_grid(earth, x_segments=44, y_segments=22, size=1.0)
+    off = Vector((rng.uniform(0, 50), rng.uniform(0, 50), 0.0))
+    for v in earth.verts:
+        x, y = v.co.x * gx, v.co.y * gy
+        u, w = abs(x) / gx, abs(y) / gy
+        shape = max(0.0, 1 - u ** 4) ** 0.5 * max(0.0, 1 - w ** 2.2) ** 0.8
+        lumps = 0.07 * noise.noise(Vector((x, y, 0)) * 4.0 + off) + 0.03 * noise.noise(Vector((x, y, 0)) * 9.0 + off)
+        v.co = Vector((x + 0.15, y, hm * shape + lumps * shape ** 0.5))
+    # tráva kolem hrobu – hrob je čerstvě nasypaný, ne holá zem všude
+    for k in range(46):
+        t = 2 * math.pi * k / 46 + rng.uniform(-0.05, 0.05)
+        bx, by = math.cos(t) * (gx + 0.06) + 0.15, math.sin(t) * (gy + 0.06)
+        for _ in range(3):
+            a = rng.uniform(0, 2 * math.pi)
+            d = (math.cos(t) * 0.5 + math.cos(a) * 0.35, math.sin(t) * 0.5 + math.sin(a) * 0.35, 1.0)
+            blade(grass, (bx, by, 0.0), d, rng.uniform(0.14, 0.24), 0.018, rng.uniform(0.02, 0.06), 4)
+    # kámen v hlavách: obrys s obloukem nahoře, vytažený do tloušťky, lehce nakloněný
+    w, hs, th = 0.36, 1.1, 0.16
+    prof = [(-w, 0.0), (w, 0.0), (w, hs - w)]
+    prof += [(math.cos(math.pi * k / 12) * w, hs - w + math.sin(math.pi * k / 12) * w) for k in range(1, 12)]
+    prof += [(-w, hs - w)]
+    back = [stone.verts.new((-th / 2, y, z)) for y, z in prof]
+    frnt = [stone.verts.new((th / 2, y, z)) for y, z in prof]
+    stone.faces.new(back[::-1])
+    stone.faces.new(frnt)
+    for i in range(len(prof)):
+        j = (i + 1) % len(prof)
+        stone.faces.new((back[i], back[j], frnt[j], frnt[i]))
+    bmesh.ops.subdivide_edges(stone, edges=stone.edges[:], cuts=2, use_grid_fill=True)
+    off = Vector((3.1, 7.7, 1.3))
+    for v in stone.verts:
+        v.co += Vector((noise.noise(v.co * 3.0 + off) * 0.035, 0, noise.noise(v.co * 2.5) * 0.02))
+    bmesh.ops.recalc_face_normals(stone, faces=stone.faces)
+    tilt = Matrix.Translation((-0.86, 0, -0.08)) @ Euler((0, math.radians(-7), math.radians(4))).to_matrix().to_4x4()
+    for v in stone.verts:
+        v.co = tilt @ v.co
+    # kytička položená na hrobě: stonky a hlavičky květů (vlčí mák a chrpa)
+    for k, (dy, col) in enumerate(((-0.08, 0), (0.0, 1), (0.08, 0), (0.03, 1))):
+        p0 = Vector((0.45, 0.04 + dy * 0.4, 0.4))
+        p1 = Vector((-0.15, -0.04 + dy * 2.2, 0.44 + 0.02 * k))
+        cyl(stems, p0, p1, 0.014, 0.012, 5)
+        blob(petals[col], ((p1.x, p1.y, p1.z + 0.02), (0, 0, 0)), (0.09, 0.09, 0.05), 10, 6)
+    objs = [
+        to_obj(earth, "earth", mat("earth", (0.29, 0.19, 0.11), 0.95, noise=26, bump=1.0)),
+        to_obj(grass, "grass", mat("grass", (0.3, 0.46, 0.15), 0.8), smooth=False),
+        to_obj(stone, "stone", mat("headstone", (0.58, 0.57, 0.53), 0.85, noise=11, bump=0.5), smooth=False),
+        to_obj(stems, "stems", mat("stem", (0.25, 0.42, 0.14), 0.8)),
+        to_obj(petals[0], "poppies", mat("poppy", (0.85, 0.12, 0.08), 0.6)),
+        to_obj(petals[1], "cornflowers", mat("cornflower", (0.2, 0.35, 0.9), 0.6)),
+    ]
+    sun(az=-45, el=45, strength=4.2)
+    camera(world_points(objs), az=58, el=26, margin=1.05)
+    return True
+
+
+TOIL_FRAME = 42  # snímek klipu `hoe` – vesničan nejvíc shrbený nad motykou
+
+
+def drop(bm, centre, r, away):
+    """Kapka potu: koule protažená do špičky, která míří proti směru letu (`away` – od hlavy)."""
+    sphere = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=1.0)
+    q = (-Vector(away)).to_track_quat("Z", "Y")
+    for v in sphere["verts"]:
+        x, y, z = v.co
+        if z > 0:
+            x, y, z = x * (1 - 0.9 * z), y * (1 - 0.9 * z), z * 1.9
+        v.co = Vector(centre) + q @ (Vector((x, y, z)) * r)
+
+
+def icon_toil():
+    """Dřina: shrbený vesničan nad motykou (klip `hoe`) a z hlavy mu odlétají kapky potu – jiné než
+    `labor` (samotná motyka, volná práce)."""
+    meshes = place_person("man", turn=0.0, frame=TOIL_FRAME, clip="hoe")
+    rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+    head = rig.pose.bones["head"]
+    base, tip = rig.matrix_world @ head.head, rig.matrix_world @ head.tail
+    centre = base + (tip - base) * 0.6
+    sweat = bmesh.new()
+    a = math.radians(-58)
+    side = Vector((math.cos(a), math.sin(a), 0.0))  # napříč pohledu kamery
+    for (s, u, r) in ((-1.0, 0.55, 0.055), (1.0, 0.75, 0.06), (-0.35, 1.0, 0.05), (0.75, 0.15, 0.05)):
+        d = (side * s + Vector((0, 0, u))).normalized()
+        drop(sweat, centre + d * 0.27, r, d)
+    drops = to_obj(sweat, "sweat", mat("sweat", (0.55, 0.8, 1.0), 0.12))
+    sun(az=-40, el=48, strength=4.0)
+    camera(world_points(meshes + [drops]), az=-58, el=16, margin=1.04)
+    return True
+
+
+RESOURCES["fresh-meat"] = icon_fresh_meat
+RESOURCES["milk"] = icon_milk
+RESOURCES["death"] = icon_death
+RESOURCES["toil"] = icon_toil
 
 
 def backdrop(src, dst, size):

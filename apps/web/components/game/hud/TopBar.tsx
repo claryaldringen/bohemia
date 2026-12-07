@@ -419,12 +419,13 @@ const SATIATION_SOURCES: readonly {
 }[] = [
   { key: 'grain', icon: 'food', name: 'Obilí' },
   { key: 'legumes', icon: 'legumes', name: 'Luštěniny' },
-  // ikony čerstvého masa, zvěřiny a mléka zatím nejbližší existující (prase, jelen, kráva)
-  { key: 'freshMeat', icon: 'pig', name: 'Čerstvé maso' },
+  // ikona zvěřiny zatím nejbližší existující (jelen); čerstvé maso a mléko mají vlastní
+  // (Martin 7. 12. 2026)
+  { key: 'freshMeat', icon: 'fresh-meat', name: 'Čerstvé maso' },
   { key: 'smokedMeat', icon: 'meat', name: 'Uzené maso' },
   { key: 'fish', icon: 'fish', name: 'Ryby' },
   { key: 'game', icon: 'deer', name: 'Zvěřina' },
-  { key: 'milk', icon: 'cow', name: 'Mléko' },
+  { key: 'milk', icon: 'milk', name: 'Mléko' },
   { key: 'cheese', icon: 'cheese', name: 'Sýr' },
   { key: 'eggs', icon: 'eggs', name: 'Vejce' },
   { key: 'fruit', icon: 'apples', name: 'Ovoce' },
@@ -580,10 +581,11 @@ const HAPPINESS_SOURCES: readonly {
   { key: 'sacred', icon: 'build/haj', name: 'Posvátná místa', group: 'pagans' },
   { key: 'church', icon: 'build/kostel-rotunda', name: 'Kostel s knězem', group: 'christians' },
   { key: 'hunger', icon: 'house/hunger', name: 'Hlad' },
-  // ikony úmrtí, přeplněnosti, dřiny a znesvěcení zatím nejbližší existující
-  { key: 'deaths', icon: 'build/hrbitov', name: 'Úmrtí za poslední rok' },
+  // ikony přeplněnosti a znesvěcení zatím nejbližší existující; úmrtí a dřina mají vlastní
+  // (Martin 7. 12. 2026)
+  { key: 'deaths', icon: 'resources/death', name: 'Úmrtí za poslední rok' },
   { key: 'crowding', icon: 'resources/family', name: 'Přeplněná obydlí' },
-  { key: 'toil', icon: 'resources/labor', name: 'Dřina – ves nestíhá polní práce' },
+  { key: 'toil', icon: 'resources/toil', name: 'Dřina – ves nestíhá polní práce' },
   { key: 'wool', icon: 'resources/sheep', name: 'Chybí vlna na oděv' },
   { key: 'linen', icon: 'resources/flax', name: 'Chybí len na oděv' },
   {
