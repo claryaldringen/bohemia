@@ -286,6 +286,44 @@ export interface MarketVisitor {
    * den bez moru. Dojde-li výsledek domů dřív, nese mor (`MarketResult.plague`). Chybí – nenese.
    */
   plagueUntil?: number;
+  /**
+   * Díl měšce karavany, který kupec do vsi přivezl (`CaravanHandout.coins` – plán kupecké ekonomiky
+   * 2026-12-06, Rozhodnutí plánu 5; markets.md – Kupecká karavana, body 3 a 4): mince v ruce jsou
+   * `goods.coins`, z dílu platí napřed jídlo na cestu a seno, zbytek mezi zboží ze seznamu
+   * (`caravanDemand`). Chybí = kupec s měšcem bez dna (z jízdního řádu nebo z doby před dílem).
+   */
+  caravanCoins?: number;
+  /**
+   * Mince, které kupec karavany zaplatil po zboží (součet za pobyt; zápočet v mincích za cenu dne –
+   * `caravanPaid`) – ubírají díl zboží (`caravanBudget`) a jdou do vyúčtování. Chybí = nic.
+   */
+  paid?: TradeGoods;
+}
+
+/**
+ * Díl zastávky, který kupcům ve vsi předá karavana zápisem `merchants-arrive` (plán kupecké
+ * ekonomiky 2026-12-06 – Rozhodnutí plánu 5; markets.md – Kupecká karavana, bod 4): mince z měšce
+ * karavany. Chybí v zápisu = kupec s měšcem bez dna.
+ */
+export interface CaravanHandout {
+  coins: number;
+}
+
+/**
+ * Vyúčtování kupce karavany při odjezdu z trhu vsi (plán kupecké ekonomiky 2026-12-06 – Rozhodnutí
+ * plánu 12): mince, které mu zbyly v ruce (díl, bez zaplaceného, s utrženým za zbroj a víno), koupené
+ * zboží (i otroci – `bought.slaves`), zaplacené mince po zboží a vrácený náklad (`cargo` – zatím
+ * prázdný). Karavana si ho přečte ze souhrnu vsi (`VillageDigest.caravanLedger`).
+ */
+export interface CaravanLedgerEntry {
+  /** Klíč karavany (`caravan:<rok vjezdu>:<i>`). */
+  key: string;
+  /** Den odjezdu kupce z trhu. */
+  day: number;
+  coins: number;
+  bought: TradeGoods;
+  paid: TradeGoods;
+  cargo: TradeGoods;
 }
 
 /**

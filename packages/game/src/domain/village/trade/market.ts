@@ -26,7 +26,7 @@ import { isVillageClosed } from '../disasters/village-closed';
 import { serveShoeing } from '../livestock/smith-visit';
 import { receiveKin } from '../people/kin-match';
 import { OPPOSITE } from '../people/world-grid';
-import { MARKET } from '../rules';
+import { CARAVANS, MARKET } from '../rules';
 import type {
   ChronicleEvent,
   CartGood,
@@ -77,7 +77,8 @@ import { jewelleryOf, useJewellery } from './jewellery';
 import { clearMarket, partyTotals, totalGoods } from './market-clearing';
 import { coinClearing, type CoinParty, type CoinPayment } from './market-coins';
 import { leavingGroups, sendPeople, settlePeople } from './market-people';
-import { goldCoins, nextLevel, nextPrices, roundGold } from './market-prices';
+import { coinPriceOf, goldCoins, nextLevel, nextPrices, roundGold } from './market-prices';
+import { addPaid, caravanDemand, caravanPayments } from './caravan-demand';
 import { newMarket } from './coin-rate';
 import { marketStance } from './market-stance';
 import { hostPriceTotals } from './price-stance';
@@ -579,8 +580,10 @@ function addCoins(goods: TradeGoods, coins: number): void {
  * výpravy (`goods.coins`) do nákladu prodávající, hostitel je platí ze zásoby vsi a bere do ní
  * (`addGood`). Do `sold` a `bought` výpravy se nepíšou – domů jdou s nákladem (`unsold`) a podruhé
  * vzniknout nesmějí; součty pro kroniku návratu má výprava v `coinsPaid` a `coinsGot` (Rozhodnutí
- * plánu 4, bod 9). Cizímu kupci se nepřipíše ani neubere nic (markets.md – Měšec kupců bez dna, body
- * 1 a 5): jeho platbou mince vznikají, platbou jemu zanikají a mince ze starého stavu nechá ležet.
+ * plánu 4, bod 9). Cizímu kupci s měšcem bez dna se nepřipíše ani neubere nic (markets.md – Měšec
+ * kupců bez dna, body 1 a 5): jeho platbou mince vznikají, platbou jemu zanikají a mince ze starého
+ * stavu nechá ležet. Kupec karavany s dílem měšce (`caravanCoins` – plán kupecké ekonomiky,
+ * Rozhodnutí plánu 5 a 6) platí z mincí v ruce a utržené za zbroj a víno do nich přijdou.
  * Vrací, kolik mincí hostitel zaplatil a získal.
  */
 function payCoins(
@@ -592,7 +595,8 @@ function payCoins(
   const byKey = new Map(visitors.map((v) => [v.key, v]));
   const give = (key: string, coins: number): void => {
     const visitor = byKey.get(key);
-    if (visitor?.merchant) return; // měšec bez dna – mince od kupce vznikly, kupci zanikly
+    // měšec bez dna – mince od kupce vznikly, kupci zanikly
+    if (visitor?.merchant && visitor.caravanCoins === undefined) return;
     if (visitor) addCoins(visitor.goods, coins);
     else addGood(state, COIN_GOOD, coins, day);
   };
@@ -617,15 +621,21 @@ function payCoins(
  * zápočet (strop V) i mincovní fázi, takže nekoupí víc, než za cenu dne chce. V den, kdy na trhu nikdo
  * otroky nenabízí (`slavesOnMarket` – hostitel podle `stance.offer.slaves`, výpravy z nákladu), kupec
  * otroky neshání (Rozhodnutí plánu 5, bod 7) – zápočet, cena dne, hladina ani mincovní fáze je
- * nepočítají a trh je bit po bitu jako po plánu 4.
+ * nepočítají a trh je bit po bitu jako po plánu 4. Kupec karavany s dílem měšce (`caravanCoins`)
+ * chce, na co mu díl stačí za ceny dne a hladinu `level` (`caravanDemand` – plán kupecké ekonomiky,
+ * Rozhodnutí plánu 5).
  */
 function merchantWants(
   visitor: MarketVisitor,
   slavesOnMarket: boolean,
   prices: MarketPrices,
+  level: number,
 ): TradeGoods {
   if (!visitor.merchant) return visitor.wants;
-  const wants = merchantDemand(visitor.wants, visitor.bought, prices);
+  const wants =
+    visitor.caravanCoins === undefined
+      ? merchantDemand(visitor.wants, visitor.bought, prices)
+      : caravanDemand(visitor, prices, level);
   if (!slavesOnMarket) delete wants.slaves;
   return wants;
 }
@@ -636,7 +646,9 @@ function merchantWants(
  * a hladinu trhu), obchody se vyrovnají jako zápočet (`settleTrades`) a mince přejdou (`payCoins`).
  * Cizí kupec koupí, co na trhu je, nejvýš svou poptávku za ceny dne (`merchantWants` – za drahé zboží
  * méně, bez koupeného v zápočtu a v dřívějších dnech průjezdu; markets.md – Měšec kupců bez dna,
- * bod 6) – platí z měšce bez dna (`Infinity` jen ve straně fáze, ve stavu mince nemá; body 1 a 2).
+ * bod 6) – platí z měšce bez dna (`Infinity` jen ve straně fáze, ve stavu mince nemá; body 1 a 2);
+ * kupec karavany s dílem měšce platí mincemi v ruce (`goods.coins`) a zaplacené po zboží se mu
+ * zapíše (`caravanPayments`, `MarketVisitor.paid` – plán kupecké ekonomiky, Rozhodnutí plánu 5).
  * Výprava prodává, co veze (`coinPhaseStock` – vesničané, kteří ještě shánějí výrobek dílny, si
  * nechají obilí a luštěniny na zakázku). Hostitel prodává, co mu z nabídky zbylo (`hostOffer`), a své
  * zlato – zásobu na setiny gramu po celých mincích, 2,4 g za minci (`hostGold`; zbytek pod minci
@@ -679,13 +691,16 @@ function coinPhase(
   // výprava vesničanů mince jen vydělá, nekoupí nic (Martin 25. 11. 2026) – nemá seznam
   const guests = visitors.map((v): CoinParty => ({
     key: v.key,
-    // kupec platí z měšce bez dna – mince ze starého stavu nepoužije (Měšec kupců bez dna, bod 5)
-    coins: v.merchant ? Infinity : (v.goods[COIN_GOOD] ?? 0),
+    // kupec platí z měšce bez dna – mince ze starého stavu nepoužije (Měšec kupců bez dna, bod 5);
+    // kupec karavany s dílem měšce mincemi v ruce (plán kupecké ekonomiky, Rozhodnutí plánu 5)
+    coins: v.merchant && v.caravanCoins === undefined ? Infinity : (v.goods[COIN_GOOD] ?? 0),
     // vesničané si obilí a luštěniny na zakázku nechají (`coinPhaseStock`, návrh Clauda)
     stock: coinPhaseStock(state, v),
     // výprava vesničanů mince jen vydělá, nekoupí nic (Martin 25. 11. 2026) – nemá seznam
     wants:
-      v.by === 'villagers' ? {} : withoutCoins(merchantWants(v, slavesOnMarket, market.prices)),
+      v.by === 'villagers'
+        ? {}
+        : withoutCoins(merchantWants(v, slavesOnMarket, market.prices, market.level ?? 1)),
     ...(v.merchant ? { merchant: true as const } : {}),
     ...(v.jewelleryG ? { jewelleryG: v.jewelleryG } : {}),
   }));
@@ -750,6 +765,17 @@ function coinPhase(
     reserved,
   );
   const { paid, earned } = payCoins(state, day, visitors, payments);
+  // zaplacené po zboží kupcům karavany s dílem měšce – ubere díl zboží (`caravanBudget`)
+  const caravans = new Set(visitors.filter((v) => v.caravanCoins !== undefined).map((v) => v.key));
+  if (caravans.size > 0) {
+    const spent = caravanPayments(caravans, trades, payments, (good) =>
+      coinPriceOf(market.prices, level, good),
+    );
+    for (const visitor of visitors) {
+      const goods = spent.get(visitor.key);
+      if (goods) addPaid(visitor, goods);
+    }
+  }
   reduceArmsOrder(state, bought);
   // spotřebovaná kapacita šperkaře – ve vsi a ve výpravách (nula pole smaže)
   const holders = new Map(visitors.map((v) => [v.key, v]));
@@ -765,6 +791,29 @@ function coinPhase(
     bought: { ...bought, ...(earned > 0 ? { [COIN_GOOD]: earned } : {}) },
     events,
   };
+}
+
+/**
+ * Vyúčtování kupců karavany s dílem měšce, kteří dnes odjíždějí (mutuje stav – plán kupecké
+ * ekonomiky 2026-12-06, Rozhodnutí plánu 12): za každého zápis `caravanLedger` – den odjezdu, mince
+ * v ruce, koupené (i otroci – `bought.slaves`), zaplacené po zboží a vrácený náklad (zatím nic);
+ * zápisy starší než `CARAVANS.ledgerDays` dní ves zapomene. Kupec s měšcem bez dna nic nezapíše.
+ */
+function settleCaravans(state: VillageState, day: number, leaving: readonly MarketVisitor[]): void {
+  const caravans = leaving.filter((v) => v.merchant && v.caravanCoins !== undefined);
+  if (caravans.length === 0) return;
+  const ledger = (state.caravanLedger ?? []).filter((e) => day - e.day <= CARAVANS.ledgerDays);
+  for (const visitor of caravans) {
+    ledger.push({
+      key: visitor.key,
+      day,
+      coins: visitor.goods[COIN_GOOD] ?? 0,
+      bought: { ...visitor.bought },
+      paid: { ...visitor.paid },
+      cargo: {},
+    });
+  }
+  state.caravanLedger = ledger;
 }
 
 /**
@@ -792,6 +841,7 @@ function departVisitors(
   const leaving = market.visitors.filter((v) => v.lastDay <= day);
   if (leaving.length === 0) return;
   market.visitors = market.visitors.filter((v) => v.lastDay > day);
+  settleCaravans(state, day, leaving);
   const trips = leaving.filter((v) => !v.merchant);
   if (trips.length === 0) return;
   const report = villageReport(state, day);
@@ -861,6 +911,7 @@ function priceTotals(
   visitors: readonly MarketVisitor[],
   slavesOnMarket: boolean,
   prices: MarketPrices,
+  level: number,
 ): { offered: TradeGoods; wanted: TradeGoods } {
   // co ostatní strany (hostitel, jeho řemeslníci, výpravy) shánějí – kupec, který zboží vozí i shání
   // (víno), ho sám sobě ani jinému kupci neprodá, takže jeho nabídka cenu pohne, jen když ho někdo
@@ -887,7 +938,7 @@ function priceTotals(
     ...visitors.filter((v) => !v.merchant).map((v) => withoutMoney(v.goods)),
   ]);
   const forSale = TRADE_GOODS.filter((good) => (sellable[good] ?? 0) > 0);
-  const lists = visitors.map((v) => merchantWants(v, slavesOnMarket, prices));
+  const lists = visitors.map((v) => merchantWants(v, slavesOnMarket, prices, level));
   const demand = visitors.map((v, i) => {
     const list = lists[i] ?? v.wants;
     return v.merchant ? onlyGoods(list, forSale) : withoutMoney(list);
@@ -910,6 +961,37 @@ function priceTotals(
     visitors.some((v, i) => (v.goods[good] ?? 0) > 0 || (lists[i]?.[good] ?? 0) > 0),
   );
   return { offered: onlyGoods(offered, traded), wanted: onlyGoods(wanted, traded) };
+}
+
+/** Co kupci karavany s dílem měšce koupili před zápočty dne (kopie `bought` podle klíče). */
+function boughtOfCaravans(visitors: readonly MarketVisitor[]): Map<string, TradeGoods> {
+  return new Map(
+    visitors.filter((v) => v.caravanCoins !== undefined).map((v) => [v.key, { ...v.bought }]),
+  );
+}
+
+/**
+ * Zápočet kupce karavany s dílem měšce (mutuje kupce; plán kupecké ekonomiky – Rozhodnutí plánu 5,
+ * návrh Clauda): co v zápočtech dne koupil (zbrojí nebo vínem), zaplatil zbožím – hodnota za cenu
+ * dne v mincích (`coinPriceOf`) jde do zaplaceného (`MarketVisitor.paid`), takže ji mincovní fáze
+ * z dílu zboží znovu neutratí. `before` – co kupci koupili před zápočty (`boughtOfCaravans`).
+ */
+function caravanBarter(
+  visitors: readonly MarketVisitor[],
+  before: ReadonlyMap<string, TradeGoods>,
+  prices: MarketPrices,
+  level: number,
+): void {
+  for (const visitor of visitors) {
+    const had = before.get(visitor.key);
+    if (!had) continue;
+    const value: TradeGoods = {};
+    for (const good of TRADE_GOODS) {
+      const got = (visitor.bought[good] ?? 0) - (had[good] ?? 0);
+      if (got > 0) value[good] = got * coinPriceOf(prices, level, good);
+    }
+    addPaid(visitor, value);
+  }
 }
 
 /**
@@ -957,6 +1039,7 @@ export function marketDay(state: VillageState, day: number): ChronicleEvent[] {
     return [];
   }
   const prices = market.prices;
+  const level = market.level ?? 1;
   // otroci z nabídky vsi jednou z celé vsi – platí pro nabídku i všechny fáze dne (Rozhodnutí plánu 5,
   // bod 8); `stance.offer.slaves` je jejich počet, takže je vidí i `slavesOnMarket`
   const reserved = offeredSlaveIds(state, day);
@@ -979,7 +1062,10 @@ export function marketDay(state: VillageState, day: number): ChronicleEvent[] {
     visitors,
     slavesOnMarket,
     prices,
+    level,
   );
+  // co kupci karavany s dílem měšce koupí v zápočtech, zaplatí zbožím (`caravanBarter`)
+  const barterFrom = boughtOfCaravans(visitors);
   const first = craft
     ? settleTrades(
         state,
@@ -1001,7 +1087,7 @@ export function marketDay(state: VillageState, day: number): ChronicleEvent[] {
         ...(v.merchant ? { merchant: true as const } : {}),
         offer: withoutMoney(v.goods),
         // strop V = min(nabídka, seznam) – kupec bez otroků v den, kdy je nikdo nenabízí
-        wants: withoutMoney(merchantWants(v, slavesOnMarket, prices)),
+        wants: withoutMoney(merchantWants(v, slavesOnMarket, prices, level)),
       })),
     ],
     prices,
@@ -1013,6 +1099,7 @@ export function marketDay(state: VillageState, day: number): ChronicleEvent[] {
         bought: totalGoods([first.bought, second.bought]),
       }
     : second;
+  caravanBarter(visitors, barterFrom, prices, level);
   // ještě za ceny dne – ceny trhu se posunou až po všech fázích
   const third = coinPhase(
     state,

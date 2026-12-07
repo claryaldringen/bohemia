@@ -95,4 +95,10 @@ export const CARAVANS = {
    * travel.md – Pravidla 3; Martin 5. 12. 2026: „ve vsi se den zdržet“).
    */
   stopDays: 1,
+  /**
+   * Dní, po které ves drží vyúčtování kupce karavany (`VillageState.caravanLedger` – plán kupecké
+   * ekonomiky 2026-12-06, Rozhodnutí plánu 12): karavana si ho přečte ze souhrnu vsi. Technická mez
+   * paměti vsi, ne pravidlo hry – karavana je ve světě kratší dobu.
+   */
+  ledgerDays: 365,
 } as const;

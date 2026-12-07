@@ -35,6 +35,7 @@ import {
 } from '../rules';
 import { newMarket } from './coin-rate';
 import type {
+  CaravanHandout,
   ChronicleEvent,
   MarketPrices,
   MarketStance,
@@ -116,6 +117,10 @@ export function merchantsArrive(state: VillageState, day: number): ChronicleEven
  * nakazí domácnost, která tržní den hostila (`plagueHostDwelling`, `catchPlague` se zdrojem
  * `caravan`) – jen když kupci na trh opravdu přijeli (klíč, který na trhu už stojí, nic). Zavřená
  * ves (`isVillageClosed` – plán nákaz, Rozhodnutí plánu 11) zápis přeskočí – kupci projedou.
+ * Díl měšce `trade` (plán kupecké ekonomiky 2026-12-06 – Rozhodnutí plánu 5) dostane kupec do
+ * ruky (`goods.coins`, `caravanCoins` – platí z něj, `caravanDemand`); kupci, který s klíčem na trhu
+ * už stojí, se přičte (návrh Clauda – mince karavany se neztratí, vrátí je jedno vyúčtování). Bez
+ * `trade` platí kupec z měšce bez dna jako dřív.
  */
 export function caravanMerchantsArrive(
   state: VillageState,
@@ -123,13 +128,26 @@ export function caravanMerchantsArrive(
   key: string,
   foodDays: number,
   plague = false,
+  trade?: CaravanHandout,
 ): ChronicleEvent[] {
   if (scheduledToday(state, day) || isVillageClosed(state)) return [];
-  const fresh = !state.market?.visitors.some((v) => v.key === key);
-  const events = addMerchant(state, day, key, foodDays);
+  const standing = state.market?.visitors.find((v) => v.key === key);
+  if (standing?.merchant && trade) handOut(standing, trade.coins);
+  const fresh = standing === undefined;
+  const events = addMerchant(state, day, key, foodDays, trade);
   if (!plague || !fresh) return events;
   const host = plagueHostDwelling(state, day);
   return host === null ? events : [...events, ...catchPlague(state, day, [host], 'caravan')];
+}
+
+/**
+ * Díl měšce karavany do ruky kupce (mutuje kupce): `coins` mincí přibude k `caravanCoins`
+ * i k mincím v ruce (`goods.coins`); nula udělá z kupce kupce s dílem bez mincí.
+ */
+function handOut(visitor: MarketVisitor, coins: number): void {
+  visitor.caravanCoins = (visitor.caravanCoins ?? 0) + coins;
+  const inHand = (visitor.goods[COIN_GOOD] ?? 0) + coins;
+  if (inHand > 0) visitor.goods[COIN_GOOD] = inHand;
 }
 
 /** Tolerance proti chybám desetinných čísel. */
@@ -395,9 +413,10 @@ function caravanAppleDays(day: number): number {
 
 /**
  * Jeden cizí kupec na trhu vsi (mutuje stav): se zbrojí a seznamem, bez mincí (platí z měšce bez
- * dna – markets.md, Měšec kupců bez dna, bod 1); kupec karavany (`foodDays`) shání navíc jídlo na
- * cestu (`caravanFoodPlan` z jídla na trhu – `caravanFoodStock` – za ceny trhu) a seno na den
- * příjezdu. Trh vznikne, chybí-li; kupec na něm stojí v pořadí příjezdu a má pobyt na den
+ * dna – markets.md, Měšec kupců bez dna, bod 1), s dílem měšce karavany (`trade`) s jeho mincemi
+ * v ruce (`handOut` – plán kupecké ekonomiky, Rozhodnutí plánu 5); kupec karavany (`foodDays`)
+ * shání navíc jídlo na cestu (`caravanFoodPlan` z jídla na trhu – `caravanFoodStock` – za ceny
+ * trhu) a seno na den příjezdu. Trh vznikne, chybí-li; kupec na něm stojí v pořadí příjezdu a má pobyt na den
  * (`extendMerchants`), poznámka jde do paměti příjezdů (posledních `MARKET.report.traders` –
  * technický strop paměti vsi, ne pravidlo hry). Vrací zápis kroniky `merchants-arrived` – jen za
  * první příjezd v herním roce (`VillageMarket.merchantsYear`; návrh Clauda: na křižovatce by kupci
@@ -408,6 +427,7 @@ function addMerchant(
   day: number,
   key: string,
   foodDays?: number,
+  trade?: CaravanHandout,
 ): ChronicleEvent[] {
   if (state.market?.visitors.some((v) => v.key === key)) return [];
   // kupec karavany: jídlo na cestu v pořadí šlechty z toho, co je na trhu, za ceny trhu, a seno na
@@ -426,7 +446,7 @@ function addMerchant(
   const buys: TradeGoods = food
     ? sumWants(MERCHANTS.wants, caravanFoodWants(food), caravanHayWants(1))
     : { ...MERCHANTS.wants };
-  market.visitors.push({
+  const merchant: MarketVisitor = {
     key,
     fromVillageId: '',
     fromName: '',
@@ -443,7 +463,9 @@ function addMerchant(
     merchant: true,
     ...(foodDays === undefined ? {} : { foodDays }),
     ...(food?.apples ? { appleGrainKg: fruitEnergy(food.apples) } : {}),
-  });
+  };
+  if (trade) handOut(merchant, trade.coins);
+  market.visitors.push(merchant);
   market.arrivals.push({
     name: '',
     day,

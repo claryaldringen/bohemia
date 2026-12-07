@@ -67,6 +67,7 @@ import type {
 import type { CartDrive, RoadGrade, VillageRoads, VillagePlace } from './types-roads';
 import type { VillageRoutes } from './types-routes';
 import type {
+  CaravanLedgerEntry,
   MerchantStop,
   PlacedOrder,
   VillageMail,
@@ -809,6 +810,12 @@ export interface VillageState {
    * načtení `merchant-caravans`. Chybí = vždy jízdní řád (ves bez světa karavan – testy, kalibrace).
    */
   merchantsFromInbox?: number;
+  /**
+   * Vyúčtování kupců karavan, kteří z trhu vsi odjeli (plán kupecké ekonomiky 2026-12-06 –
+   * Rozhodnutí plánu 12; `departVisitors`): ves je drží `CARAVANS.ledgerDays` dní od odjezdu,
+   * starší smaže s dalším odjezdem; souhrn vsi je nese světu karavan. Chybí = žádné.
+   */
+  caravanLedger?: CaravanLedgerEntry[];
   /**
    * Mýto vsi za herní rok `year` (markets.md – Mýto a cesty karavan; plán mostů – Rozhodnutí plánu
    * 5 a 7): vybráno `coins` mincí, `paid` karavan zaplatilo, `turned` se otočilo. Nový rok začne

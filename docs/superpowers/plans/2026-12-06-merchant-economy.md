@@ -305,7 +305,7 @@ testu (obilí prodané kupcům T 1 081 → 1 408 kg v roce 524, S 1 712 → 2 11
   - `caravanDemand(visitor: MarketVisitor, prices: MarketPrices | undefined, level: number): TradeGoods` – jídlo a seno jako `merchantDemand`, zboží ze seznamu rozpočet ÷ `coinPriceOf`.
   - `caravanMerchantsArrive(state, day, key, foodDays, plague = false, trade?: CaravanHandout): ChronicleEvent[]`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 const listValue = TRADE_GOODS.reduce((s, g) => s + (MERCHANTS.wants[g] ?? 0) * initialPrice(g), 0);
@@ -335,11 +335,36 @@ it('souhrn nese caravanLedger stavu', () => {
 });
 ```
 
-- [ ] **Step 2: Run** – `npm run test -w @bohemia/game -- src/domain/village/trade/__tests__/caravan-demand.test.ts` → FAIL.
-- [ ] **Step 3: Implement** – kupec karavany (`caravanCoins` je) dostane `goods.coins` = díl; `merchantWants` pro něj volá `caravanDemand`; `coinPhase` mu dá skutečné mince místo `Infinity` (jen kupci bez `caravanCoins` dál `Infinity`); platba kupce mince v ruce sníží a zapíše do `paid`, platba kupci (zbroj, víno) je přičte. `departVisitors` za odcházejícího kupce karavany přidá `CaravanLedgerEntry` (den odjezdu, mince v ruce, `bought`, `paid`, `cargo: {}`) a smaže zápisy starší než `CARAVANS.ledgerDays`; koupení otroci jsou v `bought.slaves`. `villageDigest` přenese `caravanLedger` (pole volitelné, verze souhrnu beze změny).
-- [ ] **Step 4: Run** – nové testy PASS; `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game` (zlatá ves beze změny – kupce nemá).
-- [ ] **Step 5: Docs** – village-trade.md: díl měšce, `caravanDemand`, vyúčtování; zmínit, že kupec bez `caravanCoins` platí z měšce bez dna.
-- [ ] **Step 6: Commit** – `feat(game): kupec karavany platí z dílu měšce a při odjezdu zapíše vyúčtování`
+- [x] **Step 2: Run** – `npm run test -w @bohemia/game -- src/domain/village/trade/__tests__/caravan-demand.test.ts` → FAIL.
+- [x] **Step 3: Implement** – kupec karavany (`caravanCoins` je) dostane `goods.coins` = díl; `merchantWants` pro něj volá `caravanDemand`; `coinPhase` mu dá skutečné mince místo `Infinity` (jen kupci bez `caravanCoins` dál `Infinity`); platba kupce mince v ruce sníží a zapíše do `paid`, platba kupci (zbroj, víno) je přičte. `departVisitors` za odcházejícího kupce karavany přidá `CaravanLedgerEntry` (den odjezdu, mince v ruce, `bought`, `paid`, `cargo: {}`) a smaže zápisy starší než `CARAVANS.ledgerDays`; koupení otroci jsou v `bought.slaves`. `villageDigest` přenese `caravanLedger` (pole volitelné, verze souhrnu beze změny).
+- [x] **Step 4: Run** – nové testy PASS; `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game` (zlatá ves beze změny – kupce nemá).
+- [x] **Step 5: Docs** – village-trade.md: díl měšce, `caravanDemand`, vyúčtování; zmínit, že kupec bez `caravanCoins` platí z měšce bez dna.
+- [x] **Step 6: Commit** – `feat(game): kupec karavany platí z dílu měšce a při odjezdu zapíše vyúčtování`
+
+**Hotovo** (7. 12. 2026): `trade/caravan-demand.ts` – `caravanBudget(visitor, reserve = 0)`,
+`caravanDemand`, `caravanPayments` (platba dvojice kupec → prodávající rozdělená mezi zboží poměrem
+množství × cena, i s mincí nahoru) a `addPaid`; `caravanMerchantsArrive(…, trade?)` dá díl do ruky
+(`handOut` – `caravanCoins` a `goods.coins`, kupci se stejným klíčem na trhu se přičte); `merchantWants`
+(i v ceně dne – `priceTotals` dostal hladinu) volá pro kupce s dílem `caravanDemand`; `coinPhase` mu dá
+mince v ruce, `payCoins` je ubere a utržené za zbroj a víno přidá; `departVisitors` → `settleCaravans`
+zapíše `CaravanLedgerEntry` do `VillageState.caravanLedger` a zapomene zápisy starší než
+`CARAVANS.ledgerDays`; `villageDigest` nese `caravanLedger`. **Návrhy Clauda** (do markets.md v úloze 6):
+(a) „napřed jídlo“ – z dílu odejde zaplacené za jídlo mimo seznam (obilí, luštěniny, maso, sýr, seno)
+a dnešní jídlo za cenu dne (`reserve`), teprve zbytek se dělí váhou; co kupec ze zboží koupí, připadne
+napřed na jídlo (zbytek jídla = seznam kupce nad `MERCHANTS.wants`); (b) víno a med na cestu platí
+z dílu vína a medu – chce jich aspoň tolik, kolik na cestu potřebuje; (c) co kupec koupí v zápočtech
+(zbrojí nebo vínem), zaplatí zbožím – hodnota za cenu dne v mincích jde do `paid` (`caravanBarter`),
+jinak by mincovní fáze díl zboží utratila podruhé; vyúčtování `paid` je tedy „zaplaceno mincemi nebo
+zbožím“; (d) díl pro klíč, který na trhu stojí, se přičte i kupci s měšcem bez dna (stane se kupcem
+s dílem – mince karavany se vrátí vyúčtováním). Ves s 50 kg medu a 5 kg vosku, kupec karavany
+s 10 dny cesty: dřív (měšec bez dna) koupí med i vosk celé a obilí na cestu, dá 6 mincí, cena medu za
+den × 1,031; teď s dílem 336 mincí (měšec 3 360 ÷ 10 zastávek) koupí totéž za 6 mincí, 330 vrátí
+vyúčtováním a med zdraží jen × 1,015 (díl chce ≈ 70 kg medu místo 100); s dílem 50 mincí koupí ≈ 10 kg
+medu a 2,5 kg vosku (2 mince) a cena stojí. **Otisky:** zlatá ves, `market-*-years` a dosavadní
+`market-caravans` beze změny – zápis `trade` zatím nikdo nepíše (svět karavan ho dostane v úloze 2b),
+kupci jsou dál s měšcem bez dna; nové testy `caravan-demand.test.ts`, `market-caravans.test.ts`
+(kupec karavany s dílem měšce), `digest.test.ts`, `rules-merchants` (nové pole `ledgerDays`).
+`typecheck`, `lint`, `test`, `test:slow`, `format:check`, `check:docs` prošly.
 
 ### Task 2b: Měšec karavany ve světě
 
@@ -471,8 +496,8 @@ it('součet předaného nákladu ani mincí nepřesáhne, co karavana měla', ..
 
 - [ ] **Step 2–4:** Run → FAIL, implement, `npm run test -w @bohemia/game`, `npm run test:slow -w @bohemia/game`.
 - [ ] **Step 5:** Náklad do panelu karavany (markets.md – Dálkové karavany, Panel karavany): náklad
-  karavany v `TravellerOnCell` (`travellersOnCell`) a ikony zboží s čísly v `caravanPanel`
-  (`apps/web/lib/caravan-panel.ts` – dnes kupci `goods: []`).
+      karavany v `TravellerOnCell` (`travellersOnCell`) a ikony zboží s čísly v `caravanPanel`
+      (`apps/web/lib/caravan-panel.ts` – dnes kupci `goods: []`).
 - [ ] **Step 6–7:** Docs, commit `feat(game): karavana veze náklad mezi zastávkami a pamatuje si nákupní ceny`
 
 ### Task 4: Otroci karavany nesou a jedí

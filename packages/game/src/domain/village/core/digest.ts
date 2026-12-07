@@ -12,7 +12,7 @@ import { trailFordsBridged, villageTravelFacts } from '../trade/trail-crossing';
 import { trailExitsOf, type TrailExit } from '../trade/trail-exits';
 import type { ChronicleEvent } from '../types/types-chronicle';
 import type { DisasterState, FloodRecord } from '../types/types-disasters';
-import type { NearbySingle } from '../types/types-market';
+import type { CaravanLedgerEntry, NearbySingle } from '../types/types-market';
 import type { VillageState } from '../types/types-state';
 
 // Souhrn vsi (plán workeru – Mimo plán: souhrn vsi pro přepínač): co pohled a akce potřebují
@@ -142,6 +142,12 @@ export interface VillageDigest extends LineFacts {
    * uložený dřív; verze tvaru se nemění.
    */
   riverBridge?: true;
+  /**
+   * Vyúčtování kupců karavan, kteří z trhu vsi odjeli (`VillageState.caravanLedger` – plán kupecké
+   * ekonomiky 2026-12-06, Rozhodnutí plánu 12): svět karavan z něj vrátí karavaně mince a zboží.
+   * Chybí = žádné, nebo souhrn uložený dřív; verze tvaru se nemění.
+   */
+  caravanLedger?: CaravanLedgerEntry[];
 }
 
 /** Poslední místní pohroma v kronice; žádná – undefined. */
@@ -226,6 +232,7 @@ export function villageDigest(state: VillageState): VillageDigest {
     ...(standingBridges(state).some((b) => b.over === 'river')
       ? { riverBridge: true as const }
       : {}),
+    ...(state.caravanLedger ? { caravanLedger: state.caravanLedger } : {}),
   };
 }
 

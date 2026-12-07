@@ -21,6 +21,9 @@ describe('CARAVANS', () => {
       perYear: 100,
       // den ve vsi – travel.md, Pravidla 3 (Martin 5. 12. 2026)
       stopDays: 1,
+      // vyúčtování kupce karavany ve vsi – technická mez paměti (plán kupecké ekonomiky,
+      // Rozhodnutí plánu 12)
+      ledgerDays: 365,
     });
   });
 

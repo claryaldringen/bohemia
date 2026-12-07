@@ -221,3 +221,22 @@ describe('villageDigest – mor pro svět karavan (plán nákaz, Úloha 6)', () 
     expect('plague' in villageDigest(s)).toBe(false);
   });
 });
+
+describe('villageDigest – vyúčtování kupců karavan (plán kupecké ekonomiky, Úloha 2a)', () => {
+  it('souhrn nese caravanLedger stavu; bez něj pole nemá a verze tvaru se nemění', () => {
+    const s = village(SEP_15);
+    expect('caravanLedger' in villageDigest(s)).toBe(false);
+    s.caravanLedger = [
+      {
+        key: 'caravan:600:1',
+        day: SEP_15,
+        coins: 3,
+        bought: { honey: 20 },
+        paid: { honey: 2 },
+        cargo: {},
+      },
+    ];
+    expect(villageDigest(s).caravanLedger).toEqual(s.caravanLedger);
+    expect(villageDigest(s).v).toBe(VILLAGE_DIGEST_VERSION);
+  });
+});

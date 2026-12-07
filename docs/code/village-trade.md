@@ -975,6 +975,40 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
     poptávky (mezí je poptávka a nabídka, ne mince). `payCoins` kupci nic nepřipíše ani neubere:
     jeho platbou mince vznikají, platbou jemu (objednaná zbroj, meč výpravě) zanikají. Kupec ze
     starého stavu s `goods.coins` je nepoužije a zaniknou s jeho odjezdem (převod stavu žádný).
+    Platí pro kupce z jízdního řádu a kupce karavany bez dílu (zápis `merchants-arrive` bez `trade`,
+    kupec, který stojí na trhu z doby před dílem).
+  - **Díl měšce karavany** (plán kupecké ekonomiky 2026-12-06 – Úloha 2a, Rozhodnutí plánu 5, 6
+    a 12; markets.md – Kupecká karavana, body 3 a 4; Martin 6. 12. 2026: „Ano, rozděl měšec na
+    zastávky“; `trade/caravan-demand.ts`): zápis `merchants-arrive` s `trade: CaravanHandout`
+    (`{ coins }`) dá kupci díl do ruky – `MarketVisitor.caravanCoins` a mince v `goods.coins`
+    (`handOut` v `caravanMerchantsArrive`); kupci, který s klíčem na trhu už stojí, se díl přičte.
+    **Poptávka** `caravanDemand(visitor, prices, level)` (přes `merchantWants` ve všech fázích
+    i v ceně dne): jídlo na cestu a seno jako u kupce bez dna (`merchantDemand` ze zbytku seznamu nad
+    `MERCHANTS.wants` – co kupec ze zboží koupí, připadne napřed na jídlo), zboží ze seznamu
+    rozpočet ÷ cena dne v mincích (`coinPriceOf` – i s hladinou, zlato pevnou cenou): za
+    dvojnásobnou cenu polovinu. **Rozpočet** `caravanBudget(visitor, reserve)` = (díl − zaplacené za
+    jídlo mimo seznam − `reserve`) × váha − zaplacené za zboží, nejvýš mince v ruce bez `reserve`;
+    váha = seznam × výchozí cena ÷ hodnota seznamu (zlato ≈ 87 %, otroci 8,4 %, vosk 1,7 %, med
+    1,4 %, kožešiny 1,1 %, víno 0,35 %). `reserve` je dnešní jídlo mimo seznam (obilí, seno…) za cenu
+    dne – jídlo platí kupec napřed (návrh Clauda). Víno a med na cestu platí z dílu vína a medu
+    a chce jich aspoň tolik, kolik na cestu potřebuje (návrh Clauda). **Placení:** v `coinPhase`
+    má strana kupce mince v ruce (ne `Infinity`), `payCoins` mu je ubere a utržené za zbroj a víno
+    přidá; zaplacené po zboží zapíše `MarketVisitor.paid` (`caravanPayments` – platba dvojice se
+    dělí mezi zboží poměrem množství × cena, i s mincí nahoru). Co kupec koupí v zápočtech (zbrojí
+    nebo vínem), zaplatí zbožím – hodnota za cenu dne v mincích jde do `paid` taky
+    (`caravanBarter`, návrh Clauda), ať ji mincovní fáze z dílu neutratí podruhé. Kupci do C a W
+    hladiny dál nepatří (Rozhodnutí plánu 6). **Vyúčtování:** při odjezdu (`departVisitors` →
+    `settleCaravans`, i ze zavřené vsi) zapíše kupec s dílem do `VillageState.caravanLedger`
+    `CaravanLedgerEntry` – klíč, den odjezdu, mince v ruce, `bought` (i otroci), `paid`, `cargo: {}`;
+    zápisy starší než `CARAVANS.ledgerDays` (365 – technická mez paměti) ves s dalším odjezdem
+    zapomene. Souhrn vsi je nese (`VillageDigest.caravanLedger`, verze tvaru beze změny) – svět
+    karavan si je přečte (Úloha 2b). Zanikne-li ves s kupcem na trhu (`merchantsLeave`), díl
+    propadne. Ves s 50 kg medu a 5 kg vosku na prodej, kupec s dílem 336 mincí (měšec 3 360 ÷ 10
+    zastávek): koupí med i vosk celé a obilí na 10 dní za 6 mincí (jako kupec bez dna), 330 mincí
+    vrátí vyúčtováním; cena medu za den × 1,015 místo × 1,031 (díl chce za výchozí cenu ≈ 70 kg medu
+    místo 100). S dílem 50 mincí koupí ≈ 10 kg medu a 2,5 kg vosku a cena stojí. Testy
+    `trade/__tests__/caravan-demand.test.ts`, `market-caravans.test.ts` (kupec karavany s dílem
+    měšce), `core/__tests__/digest.test.ts`.
   - **Poptávka kupce** (markets.md – Měšec kupců bez dna, bod 6; Martin 27. 11. 2026: „Tam musí přece
     fungovat zákon nabídky a poptávky“): `merchantDemand(wants, bought, prices)` v `trade/merchants.ts`
     – u zboží s cenou trhu P (`priceOf`, bez hladiny) a výchozí cenou P0 (`initialPrice`) chce kupec

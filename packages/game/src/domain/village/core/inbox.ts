@@ -50,6 +50,7 @@ import { applyNearby } from '../trade/nearby';
 import { admitsGuests, guestsBringPlague, receiveGuestsPlague } from '../disasters/plague-trips';
 import type {
   AwayKind,
+  CaravanHandout,
   ChronicleEvent,
   FlightMode,
   Guest,
@@ -334,9 +335,16 @@ export type VillageEventBody =
    * (`caravan:<rok vjezdu>:<i>`) a `foodDays` dní cesty do další vsi na její trase – na tolik chtějí
    * obilí (`caravanMerchantsArrive`; ves před převodem `merchantsFromInbox` zápis přeskočí – kupce
    * má z jízdního řádu). `plague` – karavana nese mor (plán nákaz 2026-12-04, Rozhodnutí plánu 9):
-   * tržní den nakazí domácnost, která kupce hostila.
+   * tržní den nakazí domácnost, která kupce hostila. `trade` – díl měšce karavany pro tuto zastávku
+   * (plán kupecké ekonomiky 2026-12-06, Rozhodnutí plánu 5); chybí = kupec s měšcem bez dna.
    */
-  | { kind: 'merchants-arrive'; key: string; foodDays: number; plague?: true }
+  | {
+      kind: 'merchants-arrive';
+      key: string;
+      foodDays: number;
+      plague?: true;
+      trade?: CaravanHandout;
+    }
   /**
    * Karavana `key` se kvůli mýtu `coins` otočila a jede jinudy (Rozhodnutí plánu 5) – jen pro panel
    * mýta a kroniku (`caravanTurned`).
@@ -565,7 +573,14 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'nearby':
       return applyNearby(state, day, body.nearby);
     case 'merchants-arrive':
-      return caravanMerchantsArrive(state, day, body.key, body.foodDays, body.plague === true);
+      return caravanMerchantsArrive(
+        state,
+        day,
+        body.key,
+        body.foodDays,
+        body.plague === true,
+        body.trade,
+      );
     case 'toll-paid':
       return tollPaid(state, day, body.coins, body.at);
     case 'travel-leg':

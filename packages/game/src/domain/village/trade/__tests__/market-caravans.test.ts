@@ -3,8 +3,9 @@ import { dayIndexOf, dateOfDayIndex } from '../../../calendar';
 import type { VillageEvent, VillageEventBody } from '../../core/inbox';
 import { withMerchantCaravans } from '../../core/migrations';
 import { advanceVillage } from '../../core/simulate';
-import { CARAVANS, FOOD_NEED_KG_PER_YEAR, HORSES, MARKET, MERCHANTS } from '../../rules';
+import { CARAVANS, FOOD_NEED_KG_PER_YEAR, HONEY, HORSES, MARKET, MERCHANTS } from '../../rules';
 import type {
+  CaravanHandout,
   MarketArrival,
   MarketVisitor,
   MerchantStop,
@@ -25,6 +26,7 @@ import {
   tollPaid,
 } from '../merchants';
 import { villageReport } from '../village-report';
+import { villageGoodStock } from '../trade';
 import { D, marketVillage, report } from './market-fixtures';
 
 // Kupci jen z dálkových karavan, mýto a jídlo karavany (plán mostů – Úloha 6, Rozhodnutí plánu 5, 8,
@@ -63,8 +65,8 @@ function event(day: number, body: VillageEventBody): VillageEvent {
   return { id: `e${seq}`, villageId: 'm', day, seq, body };
 }
 
-const arrive = (day: number, key = KEY, foodDays = 3): VillageEvent =>
-  event(day, { kind: 'merchants-arrive', key, foodDays });
+const arrive = (day: number, key = KEY, foodDays = 3, trade?: CaravanHandout): VillageEvent =>
+  event(day, { kind: 'merchants-arrive', key, foodDays, ...(trade ? { trade } : {}) });
 
 const merchantsOf = (s: VillageState): MarketVisitor[] =>
   (s.market?.visitors ?? []).filter((v) => v.merchant);
@@ -326,5 +328,153 @@ describe('převod načtení merchant-caravans (withMerchantCaravans)', () => {
     ] as const) {
       expect(withMerchantCaravans(s, start)).toBe(s);
     }
+  });
+});
+
+describe('kupec karavany s dílem měšce (caravanCoins, caravanLedger)', () => {
+  // plán kupecké ekonomiky 2026-12-06 – Úloha 2a, Rozhodnutí plánu 5, 6 a 12; markets.md – Kupecká
+  // karavana, body 3 a 4 (Martin 6. 12. 2026: „Ano, rozděl měšec na zastávky“)
+
+  /** Lhota s obilím nad pojistkou, 50 kg medu a 5 kg vosku na prodej. */
+  function honeyHost(): VillageState {
+    const s = host(1_000, DAY);
+    s.wares = {
+      honeyKg: 50 + HONEY.kgPerPersonYear * s.people.length,
+      waxKg: 5,
+      sheepFurs: 0,
+      wildFurs: 0,
+      hides: 0,
+    };
+    return s;
+  }
+
+  /** Hodnota seznamu kupce za výchozí ceny (mince). */
+  const LIST_VALUE = Object.entries(MERCHANTS.wants).reduce(
+    (sum, [good, amount]) => sum + amount * initialPrice(good as keyof TradeGoods),
+    0,
+  );
+
+  /** Mince zaplacené kupcem po zboží dohromady. */
+  const coinsPaid = (paid: TradeGoods): number => Object.values(paid).reduce((a, c) => a + c, 0);
+
+  it('kupec karavany nezaplatí víc, než má, a při odjezdu zapíše vyúčtování', () => {
+    const next = advanceVillage(honeyHost(), DAY + 1, null, null, [
+      arrive(DAY, KEY, 10, { coins: 50 }),
+    ]);
+    expect(merchantsOf(next)).toEqual([]);
+    const [entry, ...rest] = next.caravanLedger!;
+    expect(rest).toEqual([]);
+    expect(entry).toMatchObject({ key: KEY, day: DAY, cargo: {} });
+    expect(entry!.coins).toBeGreaterThanOrEqual(0);
+    // bez prodeje zbroje: mince v ruce + zaplacené = díl
+    expect(entry!.coins + coinsPaid(entry!.paid)).toBeCloseTo(50, 9);
+    // z 50 mincí bez jídla na cestu (obilí na 10 dní a seno ≈ 0,6 mince) dá za med ≈ 0,7 mince
+    // (váha seznamu 1,4 %) – ≈ 10 kg, ne celých 100 kg seznamu; obilí, med a vosk (≈ 2 mince)
+    // zaplatí 2 mincemi nahoru
+    const share = (50 * 100 * initialPrice('honey')) / LIST_VALUE / initialPrice('honey');
+    expect(entry!.bought.honey).toBeGreaterThan(share - 0.2);
+    expect(entry!.bought.honey).toBeLessThan(share);
+    // obilí na cestu (bez energie medu na cestu z nabídky vsi)
+    expect(entry!.bought.grain).toBeGreaterThan(caravanFoodNeedKg(10) - 1);
+    expect(entry!.coins).toBe(48);
+    // ves dostala zaplacené mince – vznikly jen ty, které kupec dal
+    expect(next.coins ?? 0).toBe(50 - entry!.coins);
+  });
+
+  it('dřív × teď: kupec z měšce bez dna koupí víc medu než kupec s dílem', () => {
+    const plain = advanceVillage(honeyHost(), DAY + 1, null, null, [arrive(DAY, KEY, 10)]);
+    const purse = advanceVillage(honeyHost(), DAY + 1, null, null, [
+      arrive(DAY, KEY, 10, { coins: 336 }),
+    ]);
+    // dřív: med a vosk celé (ves nabízí 50 kg medu a 5 kg vosku, kupec chce 100 a 24)
+    const sold = (s: VillageState): TradeGoods =>
+      (s.chronicle.find((e) => e.kind === 'market-held') as { sold: TradeGoods }).sold;
+    expect(sold(plain).honey).toBe(50);
+    expect(sold(plain).wax).toBe(5);
+    expect(plain).not.toHaveProperty('caravanLedger');
+    // teď: díl 336 mincí (měšec ÷ 10 zastávek) – med ≈ 4,7 mince ≈ 70 kg za výchozí cenu
+    expect(sold(purse).honey).toBe(50);
+    expect(sold(purse).wax).toBe(5);
+    const [entry] = purse.caravanLedger!;
+    expect(entry!.bought).toMatchObject({ honey: 50, wax: 5 });
+    expect(entry!.coins + coinsPaid(entry!.paid)).toBeCloseTo(336, 9);
+    // cena medu po dni: poptávka dílu je menší než seznam – roste méně
+    expect(purse.market!.prices.honey!).toBeLessThan(plain.market!.prices.honey!);
+    expect(purse.market!.prices.honey!).toBeGreaterThan(initialPrice('honey'));
+  });
+
+  it('zápis bez `trade` – kupec s měšcem bez dna jako dřív', () => {
+    const s = honeyHost();
+    caravanMerchantsArrive(s, DAY, KEY, 10);
+    const [merchant] = merchantsOf(s);
+    expect(merchant).not.toHaveProperty('caravanCoins');
+    expect(merchant!.goods).not.toHaveProperty('coins');
+    marketDay(s, DAY);
+    expect(merchant).not.toHaveProperty('paid');
+    expect(s).not.toHaveProperty('caravanLedger');
+  });
+
+  it('díl pro klíč, který na trhu už stojí, se přičte k němu', () => {
+    const s = honeyHost();
+    caravanMerchantsArrive(s, DAY, KEY, 10, false, { coins: 5 });
+    expect(caravanMerchantsArrive(s, DAY, KEY, 10, false, { coins: 7 })).toEqual([]);
+    const [merchant, ...others] = merchantsOf(s);
+    expect(others).toEqual([]);
+    expect(merchant).toMatchObject({ caravanCoins: 12, goods: { coins: 12 } });
+  });
+
+  it('prodaná zbroj přidá mince do měšce kupce, ne do prázdna', () => {
+    const s = honeyHost();
+    s.coins = 100;
+    s.armsOrder = { swords: 1 };
+    caravanMerchantsArrive(s, DAY, KEY, 10, false, { coins: 0 });
+    marketDay(s, DAY);
+    const [entry] = s.caravanLedger!;
+    // ves zaplatila meč – mince má kupec, s prázdným dílem nic nekoupil
+    expect(s.arms?.swords).toBe(1);
+    expect(entry!.coins).toBe(100 - (s.coins ?? 0));
+    expect(entry!.coins).toBeGreaterThan(0);
+    expect(entry!.paid).toEqual({});
+    expect(entry!.bought).toEqual({});
+  });
+
+  it('vyúčtování starší než CARAVANS.ledgerDays ves zapomene', () => {
+    const s = honeyHost();
+    s.caravanLedger = [
+      {
+        key: 'caravan:600:1',
+        day: DAY - CARAVANS.ledgerDays - 1,
+        coins: 1,
+        bought: {},
+        paid: {},
+        cargo: {},
+      },
+      {
+        key: 'caravan:600:2',
+        day: DAY - CARAVANS.ledgerDays,
+        coins: 2,
+        bought: {},
+        paid: {},
+        cargo: {},
+      },
+    ];
+    caravanMerchantsArrive(s, DAY, KEY, 10, false, { coins: 5 });
+    marketDay(s, DAY);
+    expect(s.caravanLedger!.map((e) => e.key)).toEqual(['caravan:600:2', KEY]);
+  });
+
+  it('ves s kupcem karavany po dnech s JSON = vcelku', () => {
+    const inbox = [
+      arrive(DAY + 1, 'caravan:601:1', 10, { coins: 40 }),
+      arrive(DAY + 4, 'caravan:601:2', 30, { coins: 9 }),
+    ];
+    const whole = advanceVillage(honeyHost(), DAY + 6, null, null, inbox);
+    let pieces = honeyHost();
+    for (let to = DAY; to <= DAY + 6; to++) {
+      pieces = JSON.parse(JSON.stringify(advanceVillage(pieces, to, null, null, inbox)));
+    }
+    expect(pieces).toStrictEqual(JSON.parse(JSON.stringify(whole)));
+    expect(whole.caravanLedger!.map((e) => e.key)).toEqual(['caravan:601:1', 'caravan:601:2']);
+    expect(villageGoodStock(whole, 'honey', DAY + 6)).toBeLessThan(50);
   });
 });
