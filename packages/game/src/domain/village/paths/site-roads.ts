@@ -13,6 +13,7 @@ import type {
   Construction,
   ConstructionKind,
   LegacyRoadFields,
+  Road,
   RoadPoint,
   VillageRoads,
   VillageState,
@@ -34,9 +35,18 @@ import {
 } from './network-grid';
 import { NEIGHBOURS_8, PathHeap, stepCostBetween } from './network-search';
 import { ENTRANCE_REACH_M, type PathVillage } from './network-types';
+import { constructionPlanned, plannedBlockedAt } from './planned-blocked';
+import { overgrownRoadNote } from './road-chronicle';
 import { roadFullCondition, roadPieces } from './road-condition';
+import { roadEndsNetwork, type RoadEndsNetwork } from './road-ends';
 import { refreshJunctions } from './roads';
-import { emptyRoads, formRoad, splitRoadWork, splitTrailPieces } from './roads-form';
+import { emptyRoads, endKey, formRoad, splitRoadWork, splitTrailPieces } from './roads-form';
+import {
+  BLOCK_MIN_RUN_M,
+  abandonBlockedStretches,
+  blockedRun,
+  type OvergrownNote,
+} from './roads-overgrow';
 import { ATTACH_M, axisDistance } from './roads-geometry';
 import { dropLegacyRoadFields } from './roads-v2';
 import { plantingBlocker, type SpotContext } from './roads-trees';
@@ -269,7 +279,8 @@ export function siteRoadContext(
  * vchod nejbližší stojící stavby (Otázka 2 plánu – první stavba vsi cestu nemá). Nedosažitelný
  * vchod (za vodou bez brodu, v ohradě) nebo osa kratší než `ROAD_ACCESS.minM` – žádná cesta.
  * První cesta vsi nese klíč sousední stavby (`Road.from`) – drží ji obě stavby (návrh Clauda).
- * Nakonec křižovatky (`refreshJunctions`). Mřížka chodců jen, když je co hledat. Bez krajiny nic.
+ * Stavba přes cestu napřed dostane objížďku (`detourAround` – Otázka 4 plánu). Nakonec křižovatky
+ * (`refreshJunctions`). Mřížka chodců jen, když je co hledat. Bez krajiny nic.
  */
 export function siteRoadsDay(
   state: VillageState,
@@ -288,6 +299,13 @@ export function siteRoadsDay(
   let context: SpotContext | null = null;
   let formed = false;
   for (const c of due) {
+    // stavba přes cestu – kus pod ní se opustí a vyšlape se objížďka (Otázka 4 plánu); síť se
+    // změnila, ves pro pěšiny a mřížka chodců se spočtou znovu
+    if (detourAround(state, day, landscape, obstacles, c.id).changed) {
+      village = null;
+      walk = undefined;
+      formed = true;
+    }
     const key = siteKeyOf(c);
     if (key === null) continue;
     village ??= pathVillageOf(state, day, landscape);
@@ -334,6 +352,139 @@ export function siteRoadsDay(
     formed = true;
   }
   if (formed) refreshJunctions(state, day, landscape);
+}
+
+/** Výsledek objížďky stavby přes cestu (`detourAround`). */
+export interface SiteDetour {
+  /** Síť se změnila – kus pod plochou stavby se opustil nebo vznikla objížďka. */
+  changed: boolean;
+  /** Nové cesty objížďky (stopa stavby – `Road.siteId`). */
+  roads: Road[];
+}
+
+/**
+ * Objížďka stavby přes cestu (building-paths.md – Rozhodnutí Martina: „objížďka stavby přes cestu se
+ * vyšlape během stavby“; plán – Otázka 4: „od jednoho konce přerušené cesty k druhému; bez ní
+ * zůstane cesta přerušená“; mutuje). Volá `siteRoadsDay` prvním dnem práce na stavbě. Plocha stavby
+ * (`constructionPlanned` → `plannedBlockedAt` – táž jako v náhledu u kurzoru a v měsíční kontrole)
+ * přeruší živé cesty: kus pod ní se opustí hned (`abandonBlockedStretches` – jinak až 1. den
+ * v měsíci; kus mohla opustit už měsíční kontrola před prvním dnem práce). Konce přerušení
+ * (`breakEnds`) se spojí po řadě: od druhého (a dalšího) konce nejrychlejší chůze (`siteRoadAxis`,
+ * plocha stavby neprůchodná) k buňkám konců, které už objížďka spojila, nebo k její ose → vyšlapaná
+ * cesta se `siteId` stavby – stopa tmavne s postupem stavby a s dokončením dostane klíč stavby
+ * (`finishSiteRoad`), takže ji drží stojící stavba. Méně než dva konce (cesta v ploše končí) nebo
+ * nedosažitelný konec – cesta zůstane přerušená. Druh objížďky – vyšlapaná (návrh Clauda).
+ */
+export function detourAround(
+  state: VillageState,
+  day: number,
+  landscape: Landscape,
+  obstacles: ObstacleLayer | null,
+  constructionId: number,
+): SiteDetour {
+  const roads = state.roads;
+  const c = state.constructions.find((x) => x.id === constructionId);
+  if (!roads || !c || !roads.roads.some((r) => !r.abandoned)) return { changed: false, roads: [] };
+  const planned = constructionPlanned(state, c, landscape);
+  const own = planned ? plannedBlockedAt(landscape, planned) : null;
+  if (!own) return { changed: false, roads: [] };
+  // konce cesty hráče pro kroniku opuštěného kusu (D67) – síť konců jen, když se řeže
+  let net: RoadEndsNetwork | null = null;
+  const noteOf = (roadId: number): OvergrownNote =>
+    overgrownRoadNote(state, (net ??= roadEndsNetwork(state, landscape)), roadId);
+  const cut = abandonBlockedStretches(roads, state.constructions, state.trails, own, noteOf);
+  const ends = breakEnds(roads.roads, own);
+  if (ends.length < 2) return { changed: cut, roads: [] };
+  const walk = villageWalkGrid(state, day, landscape, obstacles);
+  if (!walk) return { changed: cut, roads: [] };
+  const grid = withBlocked(walk.grid, own);
+  const context = siteRoadContext(state, day, landscape, obstacles);
+  const made: Road[] = [];
+  const linked: RoadPoint[] = [ends[0]!];
+  for (const from of ends.slice(1)) {
+    const atEnd = entranceMask(grid, linked);
+    const goal = atEnd.slice();
+    const onDetour = roadMask(grid, made);
+    if (onDetour) for (let i = 0; i < goal.length; i++) if (onDetour[i] === 1) goal[i] = 1;
+    const axis = siteRoadAxis(grid, cellsAround(grid, from), goal);
+    if (!axis) continue;
+    // osa došla ke konci (přesně do něj) nebo k ose objížďky (napojení do ATTACH_M)
+    const last = axis[axis.length - 1]!;
+    const lastCell =
+      Math.round((last.z - grid.originZ) / grid.cellM) * grid.width +
+      Math.round((last.x - grid.originX) / grid.cellM);
+    const to = atEnd[lastCell] === 1 ? nearestPoint(linked, last) : null;
+    const points: RoadPoint[] = [{ x: from.x, z: from.z }, ...axis];
+    if (to) points.push({ x: to.x, z: to.z });
+    const road = formRoad(
+      roads,
+      points,
+      false,
+      to ? false : ATTACH_M,
+      day,
+      () => 0,
+      context,
+      ROAD_ACCESS.minM,
+    );
+    if (!road) continue;
+    road.siteId = c.id;
+    made.push(road);
+    linked.push(from);
+  }
+  return { changed: cut || made.length > 0, roads: made };
+}
+
+/**
+ * Konce přerušení cest plochou `blocked` (`detourAround`): konce opuštěných kusů pod plochou
+ * (souvislý běh aspoň `BLOCK_MIN_RUN_M`), ve kterých končí živá cesta – bez opakování, v pořadí
+ * cest ve stavu (začátek osy před koncem). Nic nemění.
+ */
+export function breakEnds(
+  roads: readonly Road[],
+  blocked: (x: number, z: number) => boolean,
+): RoadPoint[] {
+  const live = new Set<string>();
+  for (const r of roads) {
+    if (r.abandoned || r.points.length < 2) continue;
+    live.add(endKey(r.points[0]!));
+    live.add(endKey(r.points[r.points.length - 1]!));
+  }
+  const out: RoadPoint[] = [];
+  const seen = new Set<string>();
+  for (const r of roads) {
+    if (!r.abandoned || r.points.length < 2) continue;
+    if (blockedRun(r.points, blocked) < BLOCK_MIN_RUN_M) continue;
+    for (const p of [r.points[0]!, r.points[r.points.length - 1]!]) {
+      const key = endKey(p);
+      if (!live.has(key) || seen.has(key)) continue;
+      seen.add(key);
+      out.push({ x: p.x, z: p.z });
+    }
+  }
+  return out;
+}
+
+/** Mřížka chodců `grid`, ve které je navíc neprůchodná plocha `blocked` (středy buněk). */
+function withBlocked(grid: Grid, blocked: (x: number, z: number) => boolean): Grid {
+  const base = grid.base.slice();
+  for (let c = 0; c < base.length; c++) {
+    if (base[c]! !== Infinity && blocked(cellX(grid, c), cellZ(grid, c))) base[c] = Infinity;
+  }
+  return { ...grid, base };
+}
+
+/** Bod z `points` nejbližší bodu `p` (při shodě první). */
+function nearestPoint(points: readonly RoadPoint[], p: RoadPoint): RoadPoint {
+  let best = points[0]!;
+  let bestD = Infinity;
+  for (const q of points) {
+    const d = length2(q.x - p.x, q.z - p.z);
+    if (d < bestD) {
+      best = q;
+      bestD = d;
+    }
+  }
+  return best;
 }
 
 /**

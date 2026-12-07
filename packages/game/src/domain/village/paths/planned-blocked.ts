@@ -6,7 +6,15 @@
 
 import type { Landscape } from '../../landscape';
 import { HUMNO, SACRED_BUILDINGS } from '../rules';
-import type { Craft, DwellingPlot, DwellingType, Position, SacredBuildingKind } from '../types';
+import type {
+  Construction,
+  Craft,
+  DwellingPlot,
+  DwellingType,
+  Position,
+  SacredBuildingKind,
+  VillageState,
+} from '../types';
 import { buildingBounds, dwellingBox } from './network-grid';
 import { HOUSE_MARGIN_M, type PathSquare, type PathVillage } from './network-types';
 import { pathPlotOf } from './network';
@@ -26,6 +34,8 @@ export type PlannedBuilding =
       position: Position;
       plot?: DwellingPlot;
       craft?: Craft;
+      /** Obydlí bez prodloužení (`Dwelling.plainShape`) – jiný půdorys domu. */
+      plainShape?: true;
     }
   | { kind: 'sacred'; type: SacredBuildingKind; position: Position }
   | { kind: 'threshing-floor'; position: Position }
@@ -45,6 +55,7 @@ function plannedVillage(landscape: Landscape, planned: PlannedBuilding): PathVil
         position: planned.position,
         ...(planned.plot ? { plot: pathPlotOf(landscape, planned.plot) } : {}),
         ...(planned.craft ? { craft: planned.craft } : {}),
+        ...(planned.plainShape ? { plainShape: true } : {}),
       };
       return {
         ...empty,
@@ -131,4 +142,69 @@ export function plannedBlockedAt(
     grid ??= gridBlockedAt(village, pathTerrainOf(landscape, pathWindowFor(landscape, bounds)));
     return grid(x, z);
   };
+}
+
+/**
+ * Rozestavěná stavba `c` jako plánovaná stavba náhledu (`PlannedBuilding`) – její plocha je táž
+ * jako v náhledu u kurzoru (objížďka stavby přes cestu – building-paths.md, Otázka 4 plánu):
+ * obydlí (i dílna) a přestavba na novém pozemku, modla, svatyně, humno, ohrada (první čtverec
+ * a čtverce hotové nebo ohrazované touto stavbou) a hřbitov (totéž). Přestavba na místě (dům tam
+ * už stojí), kostel, molo, lom, most a ostatní stavby null – neprůchodnou plochu ve vsi nemají.
+ */
+export function constructionPlanned(
+  state: Pick<VillageState, 'pens' | 'cemeteries'>,
+  c: Construction,
+  landscape: Landscape,
+): PlannedBuilding | null {
+  switch (c.kind) {
+    case 'dwelling':
+    case 'rebuild':
+      // přestavba bez nového pozemku stojí na místě starého domu
+      if (c.dwellingType === null || c.position === null) return null;
+      if (c.kind === 'rebuild' && !c.plot) return null;
+      return {
+        kind: 'dwelling',
+        type: c.dwellingType,
+        position: c.position,
+        ...(c.plot ? { plot: c.plot } : {}),
+        ...(c.craft ? { craft: c.craft } : {}),
+        ...(c.plainShape ? { plainShape: true } : {}),
+      };
+    case 'idol':
+    case 'shrine':
+      return c.position === null ? null : { kind: 'sacred', type: c.kind, position: c.position };
+    case 'threshing-floor':
+      return c.position === null ? null : { kind: 'threshing-floor', position: c.position };
+    case 'pen': {
+      const pen = (state.pens ?? []).find((p) => p.id === c.penId);
+      if (!pen) return null;
+      const square = (q: { cell: { x: number; y: number }; x: number; z: number }): PathSquare => ({
+        cell: { x: q.cell.x, y: q.cell.y },
+        x: q.x,
+        z: q.z,
+        size: landscape.cellSizeM,
+        ...(pen.grid ? { rotation: pen.grid.rotation } : {}),
+      });
+      const extra = (pen.extraSquares ?? []).filter(
+        (q) => q.constructionId === undefined || q.constructionId === c.id,
+      );
+      return { kind: 'pen', squares: [square(pen), ...extra.map(square)] };
+    }
+    case 'cemetery': {
+      const cemetery = (state.cemeteries ?? []).find((x) => x.id === c.cemeteryId);
+      if (!cemetery) return null;
+      const squares = cemetery.squares
+        .filter((q) => q.constructionId === undefined || q.constructionId === c.id)
+        .map((q): PathSquare => ({
+          cell: { x: q.cell.x, y: q.cell.y },
+          x: q.x,
+          z: q.z,
+          size: cemetery.squareSizeM,
+          ...(cemetery.grid ? { rotation: cemetery.grid.rotation } : {}),
+        }));
+      return squares.length === 0 ? null : { kind: 'cemetery', squares };
+    }
+    default:
+      return null;
+  }
 }

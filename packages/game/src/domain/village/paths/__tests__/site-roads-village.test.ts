@@ -9,7 +9,10 @@ import { villageEntrances } from '../building-entrances';
 import { emptyRoads, hitAlongRoad, mergeRoadChains, splitRoad } from '../roads-form';
 import type { SpotContext } from '../roads-trees';
 import { roadFullCondition } from '../road-condition';
-import { siteRoadsDay } from '../site-roads';
+import { finishSiteRoad, siteRoadsDay } from '../site-roads';
+import { plannedBlockedAt } from '../planned-blocked';
+import { BLOCK_MIN_RUN_M, abandonBlockedStretches, blockedRun } from '../roads-overgrow';
+import { plotHousePosition } from '../../placement/placement-geometry';
 import { pathVillageOf, settleVillageRoads } from '../village';
 import type { ChurchSite, Construction, Road, RoadPoint, VillageState } from '../../types';
 import { Y1, json, village } from '../../__tests__/abandonment-fixtures';
@@ -474,6 +477,111 @@ describe('cesty ke kostelu, molu, lomu a mostu (Otázka 1 plánu – Martin 5. 1
     s.bridges = [{ ...s.bridges[0]!, goneDay: START + 61, gone: 'flood' }];
     settleVillageRoads(s, START + 120, LANDSCAPE);
     expect(toBridge.condition!.every((p) => p.c < roadFullCondition(toBridge))).toBe(true);
+  });
+});
+
+/** Klíč bodu na cm – uzel sítě (jako `endKey` v roads-form.ts). */
+const nodeOf = (p: RoadPoint): string => `${Math.round(p.x * 100)},${Math.round(p.z * 100)}`;
+
+/** Leží body `a` a `b` (konce živých cest) v jedné souvislé síti živých cest? */
+function joined(roads: readonly Road[], a: RoadPoint, b: RoadPoint): boolean {
+  const parent = new Map<string, string>();
+  const find = (k: string): string => {
+    while (parent.has(k) && parent.get(k) !== k) k = parent.get(k)!;
+    return k;
+  };
+  for (const r of roads) {
+    if (r.abandoned || r.points.length < 2) continue;
+    const x = find(nodeOf(r.points[0]!));
+    const y = find(nodeOf(r.points[r.points.length - 1]!));
+    parent.set(x, x);
+    parent.set(y, x);
+  }
+  return find(nodeOf(a)) === find(nodeOf(b));
+}
+
+describe('objížďka stavby přes cestu (Otázka 4 plánu – Martin 5. 12. 2026 podle doporučení)', () => {
+  // pozemek polozemnice na políčku (10, 12) – čtverec x ∈ [0, 15], z ∈ [30, 45]; kmen z = 40
+  // (x −80 až 80) ho přetíná 15 m
+  const PLOT = { cell: { x: 10, y: 12 }, variant: 'center' as const };
+  const POSITION = plotHousePosition(LANDSCAPE, PLOT);
+  const blocked = plannedBlockedAt(LANDSCAPE, {
+    kind: 'dwelling',
+    type: 'polozemnice',
+    position: POSITION,
+    plot: PLOT,
+  })!;
+  const A = { x: -80, z: 40 };
+  const B = { x: 80, z: 40 };
+
+  /** Polozemnice na pozemku přes kmen. */
+  const across = (done: number): Construction => ({
+    ...site(100, 'dwelling', 0, 0, done),
+    dwellingType: 'polozemnice',
+    position: POSITION,
+    plot: PLOT,
+  });
+
+  /** Objížďka a stopa stavby 100 (cesty se `siteId`) – plochou pozemku nevedou. */
+  function expectDetour(s: VillageState): void {
+    const roads = s.roads!.roads;
+    // kus pod pozemkem je opuštěný, živé cesty pozemkem nevedou
+    const abandoned = roads.filter((r) => r.abandoned);
+    expect(abandoned).toHaveLength(1);
+    expect(blockedRun(abandoned[0]!.points, blocked)).toBeGreaterThanOrEqual(BLOCK_MIN_RUN_M);
+    for (const r of roads.filter((x) => !x.abandoned)) {
+      expect(blockedRun(r.points, blocked)).toBeLessThan(BLOCK_MIN_RUN_M);
+    }
+    // objížďka je vyšlapaná stopa téže stavby a síť A–B je zase souvislá
+    const stops = roads.filter((r) => r.siteId === 100);
+    expect(stops.length).toBeGreaterThan(0);
+    expect(stops.every((r) => r.grade === 'trodden' && !r.abandoned)).toBe(true);
+    expect(joined(roads, A, B)).toBe(true);
+    // bez stopy stavby by síť byla přerušená
+    expect(
+      joined(
+        roads.filter((r) => r.siteId !== 100),
+        A,
+        B,
+      ),
+    ).toBe(false);
+  }
+
+  it('stavba přes cestu – objížďka kolem staveniště se vyšlape během stavby', () => {
+    const s = withTrunk(across(0));
+    // bez práce nic
+    siteRoadsDay(s, START, LANDSCAPE, LAYER);
+    expect(s.roads!.roads).toHaveLength(1);
+    s.constructions[0]!.done = 5;
+    siteRoadsDay(s, START, LANDSCAPE, LAYER);
+    expectDetour(s);
+    // s dokončením drží objížďku stojící obydlí (klíč stavby)
+    finishSiteRoad(s.roads, 100, 'dwelling:7');
+    const detour = s.roads!.roads.filter((r) => r.to === 'dwelling:7');
+    expect(detour.length).toBeGreaterThan(0);
+    expect(s.roads!.roads.some((r) => r.siteId === 100)).toBe(false);
+  });
+
+  it('kus opuštěný měsíční kontrolou před prvním dnem práce – objížďka vznikne i tak', () => {
+    const s = withTrunk(across(0));
+    // 1. den v měsíci před prvním dnem práce: kus pod staveništěm je opuštěný, síť přerušená
+    abandonBlockedStretches(s.roads!, s.constructions, s.trails, blocked);
+    expect(joined(s.roads!.roads, A, B)).toBe(false);
+    s.constructions[0]!.done = 5;
+    siteRoadsDay(s, START, LANDSCAPE, LAYER);
+    expectDetour(s);
+  });
+
+  it('cesta jen končí v ploše stavby – objížďka nevznikne', () => {
+    const s = withTrunk(across(5));
+    // kmen končí uprostřed pozemku – za stavbou nic není
+    s.roads!.roads[0]!.points = [A, { x: 7.5, z: 40 }];
+    siteRoadsDay(s, START, LANDSCAPE, LAYER);
+    const roads = s.roads!.roads;
+    expect(roads.filter((r) => r.abandoned)).toHaveLength(1);
+    // jen cesta ke stavbě (od brány k nejbližší cestě), žádná objížďka k neexistujícímu konci
+    const stops = roads.filter((r) => r.siteId === 100);
+    expect(stops.length).toBeLessThanOrEqual(1);
   });
 });
 

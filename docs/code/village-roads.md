@@ -677,6 +677,32 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   `site-roads-village.test.ts` (křižovatka, jeden pokus, hotová za den, zrušení, první cesta vsi
   drží obě stavby, přestavba na novém pozemku, vcelku i po kouscích).
 
+- **Objížďka stavby přes cestu** (building-paths.md – Rozhodnutí Martina, 5. 12. 2026 podle
+  doporučení: „objížďka stavby přes cestu se vyšlape během stavby“; plán building-paths – Otázka 4
+  a Úloha 16; `detourAround` v `paths/site-roads.ts`). `siteRoadsDay` ji zkusí u každé stavby
+  s prvním dnem práce **před** cestou ke stavbě (jednou – týž příznak `siteRoadDone`). Plocha stavby
+  je táž jako v náhledu u kurzoru: `constructionPlanned` (`planned-blocked.ts` – obydlí i dílna,
+  přestavba na novém pozemku, modla, svatyně, humno, ohrada a hřbitov s čtverci hotovými nebo
+  ohrazovanými touto stavbou; přestavba na místě, kostel, molo, lom a most plochu nemají – null) →
+  `plannedBlockedAt`. Kus živé cesty pod plochou se opustí hned (`abandonBlockedStretches` s plochou
+  jen této stavby, konce cesty hráče pro kroniku jako v měsíční kontrole), ne až 1. dne v měsíci.
+  Konce přerušení `breakEnds` = konce opuštěných kusů pod plochou (běh ≥ `BLOCK_MIN_RUN_M`), ve
+  kterých končí živá cesta – najde i kus, který opustila měsíční kontrola ještě před prvním dnem
+  práce (staveniště stojí na cestě od umístění). Konce se spojí po řadě: od druhého (a dalšího)
+  konce `siteRoadAxis` po mřížce chodců s plochou stavby neprůchodnou (`withBlocked` – středy buněk)
+  k buňkám už spojených konců (`entranceMask`; osa končí přesně v konci – uzel sítě na cm) nebo
+  k ose objížďky (`roadMask`, napojení `ATTACH_M`). Z osy `formRoad` vyšlapaná cesta se `siteId`
+  stavby – stopa tmavne s postupem stavby, s dokončením dostane klíč stavby (`finishSiteRoad`)
+  a drží ji stojící stavba; se zrušením zarůstá jako stopa (`releaseSiteRoad`), se zánikem stavby
+  jako cesta ke stržené stavbě – přerušený kus pod ní se neobnoví. Méně než dva konce (cesta
+  v ploše končí) nebo nedosažitelný konec – cesta zůstane přerušená. Změněná síť (`SiteDetour.changed`)
+  – ves pro pěšiny a mřížka cesty ke stavbě se spočtou znovu a křižovatky `refreshJunctions`. Příklad
+  (test `stavba přes cestu – objížďka…`): polozemnice s pozemkem 15 × 15 m přes rovnou cestu –
+  opuštěný kus 21 m (pod plochou s plotem 18 m, zbytek řez kousek od plochy), objížďka 40 m podél plotu
+  na bližší straně, souvislá od prvního dne práce; cesta od brány na druhé straně se napojí do
+  konce přerušení (křižovatka). Testy `site-roads-village.test.ts` (objížďka, kus opuštěný měsíční
+  kontrolou, cesta končící v ploše).
+
 - **Kostel, molo, lom a most** (building-paths.md – Kostel, molo, lom a most; Martin 5. 12. 2026
   podle doporučení: „cestu dostanou i kostel, molo a lom, most se napojí bližším koncem, milíř
   a obilné jámy ne“; plán building-paths – Úloha 15). Vchody `villageStructurePoints`
@@ -740,7 +766,8 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   `held-village.test.ts`).
   Provoz tras ani jízdy vozů stav nedrží (roční provoz `Road.traffic` z provozního pole tras –
   traffic-field.ts, políčka `ROAD_TRAFFIC.cellM` – stav nemění). **Opuštěný úsek** se nedrží nikdy – bledne podle druhu. Kus pod hotovou stavbou: `capUnderBuilding` z `abandonBlockedStretches` (každý měsíc
-  pro všechny opuštěné; kus osy s během ≥ `BLOCK_MIN_RUN_M` v neprůchodné ploše) – stav nejvýš
+  pro všechny opuštěné; kus osy s během ≥ `BLOCK_MIN_RUN_M` v neprůchodné ploše; u stavby přes
+  cestu už prvním dnem práce – `detourAround`, bod **Objížďka stavby přes cestu** výš) – stav nejvýš
   `keep × ROAD_TRAFFIC.underBuildingDays` (330), zmizí do roka. **Náhled zásahu u kurzoru**
   (paths.md – Stavba přes cestu, Náhled u kurzoru; D96 – Martin 18. 11. 2026): `underBuilding`
   v `roads-overgrow.ts` (vzorky po 1 m a běhy pod `BLOCK_MIN_RUN_M` pryč) sdílí pravidlo
