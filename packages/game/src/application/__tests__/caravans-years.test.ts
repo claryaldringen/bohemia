@@ -589,8 +589,8 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     expect(firstDifference(json(inParts(s)), json(s.state))).toBeNull();
 
     // Jídlo kupců jako ostatní zboží (plán kupecké ekonomiky 2026-12-06 – Úloha 1b; návrh Clauda –
-    // Otázka 1 bez odpovědi): ves kupcům maso, sýr ani luštěniny zvlášť nenabízí, kupci si vezmou
-    // obilí. Obilí prodané kupcům T 1 752 → 1 879 kg (523) a 1 081 → 1 408 kg (524), S 1 910 → 1 998
+    // Otázka 1 bez odpovědi – od 7. 12. 2026 prodá, níž): ves kupcům maso, sýr ani luštěniny zvlášť
+    // nenabízí, kupci si vezmou obilí. Obilí prodané kupcům T 1 752 → 1 879 kg (523) a 1 081 → 1 408 kg (524), S 1 910 → 1 998
     // a 1 712 → 2 118 kg; mince na konci T 542 → 523, S 116 → 103 (obilí na tutéž energii je levnější
     // než maso); zásoby obilí T 36 559 → 36 542 kg, S 35 087 → 34 970 kg (maso a sýr si vsi nechají).
     // Měšec karavany (plán kupecké ekonomiky – Úloha 2b): kupci přijedou s dílem měšce a vrátí ho
@@ -609,6 +609,12 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     // Oprava měšce (7. 12. 2026 – díl zastávky je jen mez, mýto z celého měšce): výpis proti témuž
     // HEAD bez opravy beze změny – u mýta T má každá karavana v ruce víc mincí než mýto, mýto tedy
     // na mince u kupců nesáhne (mince na konci T 517, S 97, svět 614).
+    // Maso, sýr a luštěniny kupcům (Martin 7. 12. 2026 – Otázka 1: ves je prodá, kolik jich nahradí
+    // obilí nad pojistkou; návrh Clauda – `hostTripFoodOffer`, `tripFoodOwed`): proti témuž HEAD bez
+    // změny kupci berou uzené místo části obilí – obilí prodané kupcům T 1 881 → 1 767 kg (523)
+    // a 1 408 → 1 141 kg (524), S 1 998 → 1 913 a 2 118 → 1 837 kg, rok 525 beze změny; mince na konci
+    // T 517 → 535, S 97 → 112, svět 614 → 647 (maso je za výchozí ceny za tutéž energii 5 × dražší než
+    // obilí); zásoby obilí T 29 187 → 29 201 kg, S 28 211 → 28 249 kg; příjezdy kupců a mýta beze změny.
     console.log(
       'caravans-years',
       JSON.stringify({

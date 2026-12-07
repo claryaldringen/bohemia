@@ -49,7 +49,8 @@ Co řekl Martin, je v návrzích s datem; tady jsou jen doplňky, které impleme
    (1. 9., vždy před zabíjačkou 1. 11. – `daysUntilMeatEnd`), sýr a luštěniny jsou ve výhledu jídla
    (`grainAheadForOutlookKg` s nimi počítá – prodej by rozbil pojistku obilí). `withCaravanFood`
    zaniká: ves je kupcům zvlášť nenabízí; kupec je koupí jen od výprav, které je na trh přivezou
-   (Otázka 1).
+   (Otázka 1). ~~Neprodá~~ – **Martin 7. 12. 2026** (Otázka 1): „To si musí vyhodnotit vesnice - vyžije
+   i z obilí a kupci mohou za maso nabídnout zajímavou cenu“ – ves je kupcům prodá, kolik jich nahradí obilí nad pojistkou (Úloha 1b – Odpověď na otázku 1).
 3. **Náhrada levnějším jídlem (Karavana jí)** – plán jídla na cestu (`caravanFoodPlan`) bere ceny
    trhu: potravina v pořadí šlechty se plánuje jako dnes, ale energie se jí započte jen
    × min(1, P0 ÷ P) – zbytek přechází na další potravinu, nakonec obilí. Kolik kupec za cenu dne
@@ -279,6 +280,33 @@ beze změny, `market-caravans` beze změny, `caravan-food` nové testy (staré �
 převrácené), `rules-merchants` (nové pole), `caravans-years` pevný otisk nemá – čísla v komentáři
 testu (obilí prodané kupcům T 1 081 → 1 408 kg v roce 524, S 1 712 → 2 118 kg; mince na konci světa
 658 → 626). `typecheck`, `lint`, `test`, `test:slow`, `format:check`, `check:docs` prošly.
+
+**Odpověď na otázku 1** (Martin 7. 12. 2026: „To si musí vyhodnotit vesnice - vyžije i z obilí a kupci
+mohou za maso nabídnout zajímavou cenu“): ves maso, sýr a luštěniny kupcům prodá, když jí to vyjde –
+`CARAVANS.hostTripFoods` = `['meat', 'cheese', 'legumes']`.
+**Podoba – návrh Clauda** (bez pevné minimální ceny a jiných mezí): (a) „vyžije i z obilí“ – ves nabídne
+nejvýš tolik, kolik energie nahradí obilí nad pojistkou (`hostTripFoodOffer` v `merchants.ts`; pojistka
+`grainSpareKg` jako u trhu a dávek), v pořadí maso → sýr → luštěniny, nejvýš zásobu a seznam kupců; obilí,
+které je nahradí, z nabídky ubere (`withTripFood`); (b) paměť náhrady – tržní den zapíše energii prodaného
+(`addTripFoodOwed` → `VillageState.tripFoodOwed`, `trade/trip-food-owed.ts`), ta ubývá rovnoměrně do konce
+masa (uzené ves rozkládá do zkažení) a `grainSpareKg` ji od obilí nad pojistkou odečte – bez ní by ves
+s 60 kg obilí nad pojistkou prodala 100 kg uzeného jedněm kupcům a týž den dalších 98 kg druhým;
+(c) „zajímavá cena“ – cena dne: maso, sýr a luštěniny jsou dál celé vlastní potřebou vsi
+(`hostPriceTotals` – D = zásoba + seznam kupců, nabídka se neodečte), takže co kupci chtějí, cenu zvedne,
+tím víc, čím méně ho ves má, a dražší kupci koupí méně (`merchantDemand`) a energii navíc chtějí v obilí
+(`caravanFoodPlan`). Příklad (sonda nad `caravanMerchantsArrive` a `marketDay`, kupci na 30 dní cesty
+chtějí 118,4 kg energie): ves s 200 kg uzeného a 1 000 kg obilí nad pojistkou prodá prvním kupcům 197,3 kg
+uzeného za 7 mincí (za tutéž energii v obilí by dali 2), obilí nad pojistkou 1 000 → 881 kg (sní ho místo
+masa), cena masa × 1,033; druzí kupci koupí zbylé 2 kg a 117 kg obilí, cena × 1,067. Kupci na 10 dní
+(66 kg uzeného): cena × 1,014 → 1,034 → 1,067, jak maso ubývá. Ves s 60 kg obilí nad pojistkou prodá 100 kg
+uzeného (4 mince), druhým kupcům už nic; ves s obilím jen na pojistku maso nechá (kupci chtějí obilí
+a nedostanou ho).
+**Otisky:** zlatá ves (`village-golden`, `-long`), `market-*-years` a `market-caravans` beze změny;
+`caravan-food` (testy otázky 1 převrácené, nové: nejvýš energie obilí nad pojistkou, paměť náhrady, cena
+roste s ubýváním, dražší maso, po dnech = vcelku), `rules-merchants` (`hostTripFoods`); `caravans-years`
+pevný otisk nemá – čísla v komentáři: obilí prodané kupcům T 1 881 → 1 767 kg (523), 1 408 → 1 141 kg
+(524), S 1 998 → 1 913 a 2 118 → 1 837 kg; mince na konci T 517 → 535, S 97 → 112, svět 614 → 647;
+příjezdy a mýta beze změny.
 
 ### Task 2a: Kupec s dílem měšce ve vsi a vyúčtování
 
@@ -808,11 +836,11 @@ souborů a `check:docs` prošly.
 
 Jen co návrhy nerozhodly a mění pravidla hry. Plán běží i bez odpovědí (sloupec „Bez odpovědi“).
 
-| #   | Otázka (příklad ze hry)                                                                                                                                                                                                                                                                        | Doporučení                                                                                                                                                                         | Bez odpovědi                      |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| 1   | Ves má 200 kg uzeného (sní ho do 1. 9.) a obilí nazbyt. Přijedou kupci a chtějí na cestu maso. Prodá jim ho? Podle „vlastní potřeby do příští zabíjačky“ je celé uzené potřeba vsi, takže ne – kupci si vezmou obilí; dřív jim ves s obilím nazbyt prodala celou zásobu masa, sýra i luštěnin. | Neprodá – maso, sýr a luštěniny si ves nechá (počítá s nimi i pojistka obilí); kupci je koupí jen od výprav.                                                                       | Neprodá (rozhodnutí 2).           |
-| 2   | 6. 12. jsi vyjmenoval, co kupci vykupují: zlato, šperky, vosk, med, víno, otroky – kožešiny ne, 22. 11. ano. Mají kupci kožešiny dál kupovat?                                                                                                                                                  | Ano – kožešina je lehká a drahá jako med.                                                                                                                                          | Kupují dál (seznam beze změny).   |
-| 3   | Kupec cestou kupuje levně a prodává draze. Má kupovat i zboží, které ven ze světa nepoveze (např. železo za 45 kg obilí/kg), jen aby ho o pár vsí dál prodal dráž? Musel by si pamatovat ceny vsí, kudy jel.                                                                                   | Zatím ne – kupuje jen zboží svého seznamu (zlato, víno, med, vosk, kožešiny, otroci), jídlo a seno; prodává cokoli z nákladu, kde je dráž, než koupil – víno tak kupuje i prodává. | Kupuje jen seznam (rozhodnutí 9). |
+| #   | Otázka (příklad ze hry)                                                                                                                                                                                                                                                                        | Doporučení                                                                                                                                                                                                | Bez odpovědi                                                               |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 1   | Ves má 200 kg uzeného (sní ho do 1. 9.) a obilí nazbyt. Přijedou kupci a chtějí na cestu maso. Prodá jim ho? Podle „vlastní potřeby do příští zabíjačky“ je celé uzené potřeba vsi, takže ne – kupci si vezmou obilí; dřív jim ves s obilím nazbyt prodala celou zásobu masa, sýra i luštěnin. | ~~Neprodá – maso, sýr a luštěniny si ves nechá; kupci je koupí jen od výprav.~~ **Martin 7. 12. 2026:** „To si musí vyhodnotit vesnice - vyžije i z obilí a kupci mohou za maso nabídnout zajímavou cenu“ | Prodá, kolik nahradí obilí nad pojistkou (Úloha 1b – Odpověď na otázku 1). |
+| 2   | 6. 12. jsi vyjmenoval, co kupci vykupují: zlato, šperky, vosk, med, víno, otroky – kožešiny ne, 22. 11. ano. Mají kupci kožešiny dál kupovat?                                                                                                                                                  | Ano – kožešina je lehká a drahá jako med.                                                                                                                                                                 | Kupují dál (seznam beze změny).                                            |
+| 3   | Kupec cestou kupuje levně a prodává draze. Má kupovat i zboží, které ven ze světa nepoveze (např. železo za 45 kg obilí/kg), jen aby ho o pár vsí dál prodal dráž? Musel by si pamatovat ceny vsí, kudy jel.                                                                                   | Zatím ne – kupuje jen zboží svého seznamu (zlato, víno, med, vosk, kožešiny, otroci), jídlo a seno; prodává cokoli z nákladu, kde je dráž, než koupil – víno tak kupuje i prodává.                        | Kupuje jen seznam (rozhodnutí 9).                                          |
 
 ## Oznámit Martinovi (návrhy Clauda, které hráč pocítí)
 
@@ -820,4 +848,6 @@ Jen co návrhy nerozhodly a mění pravidla hry. Plán běží i bez odpovědí 
 - Mýto platí karavana z celého měšce (i z mincí u kupců ve vsích); otočí se, jen když nemá na mýto ani celý měšec
   (rozhodnutí 7, oprava 7. 12. 2026).
 - Ceny se s vlastní potřebou hýbou pomaleji u zboží, kterého má ves hodně, a rychleji u zboží, které jí chybí (rozhodnutí 1).
+- Ves prodá kupcům uzené, sýr a luštěniny, kolik jich nahradí obilí nad pojistkou, a pak to obilí sní sama – kupci
+  za maso platí 5 × víc než za obilí téže energie (za výchozí ceny); s každým prodejem maso zdraží (Odpověď na otázku 1).
 - Dvorec pálí svíce víc v zimě (říjen–březen dvojnásob) – v zimě se vosk rychleji tenčí (rozhodnutí 14).

@@ -22,9 +22,9 @@ describe('CARAVANS', () => {
       // jídlo na cestu do druhé další vsi, nejvýš 30 dní (markets.md – Karavana jí, Martin 6. 12. 2026)
       foodStops: 2,
       foodDaysMax: 30,
-      // jídlo vsi kupcům navíc k nabídce trhu – návrh Clauda – Otázka 1 bez odpovědi: žádné (plán
-      // kupecké ekonomiky – Rozhodnutí plánu 2)
-      hostTripFoods: [],
+      // jídlo vsi kupcům navíc k nabídce trhu, když vyžije z obilí (Martin 7. 12. 2026 – Otázka 1:
+      // „To si musí vyhodnotit vesnice - vyžije i z obilí a kupci mohou za maso nabídnout zajímavou cenu“)
+      hostTripFoods: ['meat', 'cheese', 'legumes'],
       perYear: 100,
       // den ve vsi – travel.md, Pravidla 3 (Martin 5. 12. 2026)
       stopDays: 1,

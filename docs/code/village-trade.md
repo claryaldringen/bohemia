@@ -192,7 +192,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
     (`marketStance`, nejméně 0) u všeho zboží kromě lidí (`PEOPLE_GOODS` i s otroky), mincí a zlata –
     ty zůstávají na nabídce a seznamu (zásoba lidí není zboží). D − S je tedy totéž co seznam −
     nabídka, jen se dělí větším D + S: ves s velkou zásobou vůči potřebě hýbe cenou méně, ves, které
-    zboží chybí, ho zdraží. `priceTotals` přičte vlastní potřebu jen u zboží, se kterým ten den někdo
+    zboží chybí, ho zdraží. Maso, sýr a luštěniny pro kupce karavany (`CARAVANS.hostTripFoods`,
+    `isTripFood` – Cizí kupci ve vsi níž) jsou dál celé vlastní potřebou: D = zásoba + seznam (nabídka
+    se neodečte – návrh Clauda k Otázce 1), takže co kupci chtějí, cenu zvedne, tím víc, čím méně
+    ho ves má. `priceTotals` přičte vlastní potřebu jen u zboží, se kterým ten den někdo
     obchoduje (`dealt` – hostitel ho nabízí nebo shání, strana ho veze nebo shání; návrh Clauda):
     zboží, které ves jen má (maso, seno pro vlastní stáda), by cenou nehnulo (D = S), jen by zapsalo
     výchozí cenu do zprávy o trhu (`PricesLine`). Rovnováha ceny v den kupců zůstává (kupci chtějí
@@ -947,12 +950,23 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
     (`marketStance` – víno a med), zboží výprav na trhu (návštěvníci bez kupců, kovářů souseda
     a doprovodu) a jablka vsi jen s obilím nad pojistkou (`offer.grain > 0`), obilí bez meze (zbytek
     potřeby vždy na seznamu – kolik ho kupec dostane, rozhodne trh). Uzené maso, sýr a luštěniny vsi
-    jen `CARAVANS.hostTripFoods` – **návrh Clauda – Otázka 1 bez odpovědi** (Rozhodnutí plánu 2):
-    prázdné, vlastní potřeba vsi je celá zásoba (`hostPriceTotals`), kupec je koupí jen od výprav;
-    kdyby Martin řekl „prodá“, stačí do pravidla vrátit `['meat', 'cheese', 'legumes']` (chování
-    před 6. 12. 2026 – s obilím nad pojistkou celou zásobu; test „Otázka 1 – kdyby ves prodala“).
-    Na tržní den `withTripFood` přidá k nabídce hostitele obilí za jablka a jídlo `hostTripFoods`
-    ze seznamů kupců karavany (nejvýš zásobu; `marketStance` je nemá, takže je správce nenakládá).
+    `CARAVANS.hostTripFoods` (`['meat', 'cheese', 'legumes']`) – **ves je prodá, když vyžije
+    z obilí** (Martin 7. 12. 2026 – Otázka 1: „To si musí vyhodnotit vesnice - vyžije i z obilí
+    a kupci mohou za maso nabídnout zajímavou cenu“; podoba návrh Clauda): `hostTripFoodOffer(stav,
+den, obilí nad pojistkou, seznam?)` dá v pořadí pravidla nejvýš tolik, kolik energie
+    (`tripFoodEnergyPerKg`) nahradí obilí nad pojistkou (`offer.grain` – `grainSpareKg`), nejvýš zásobu
+    a seznam kupců; bez obilí nad pojistkou nic. Na tržní den `withTripFood` přidá k nabídce
+    hostitele obilí za jablka a `hostTripFoodOffer` ze seznamů kupců karavany a obilí, které je
+    nahradí (`tripFoodEnergy`), z nabídky ubere – ves ho sní sama (`marketStance` je nemá, takže je
+    správce nenakládá). **Paměť náhrady** (`trade/trip-food-owed.ts` – návrh Clauda): `marketDay`
+    zapíše energii prodaného masa, sýra a luštěnin (`addTripFoodOwed` → `VillageState.tripFoodOwed`
+    `{ day, grainKg }`, k dosavadnímu zbytku); `tripFoodOwedKg(stav, den)` ubývá rovnoměrně do konce
+    masa (`daysUntilMeatEnd` dne prodeje – uzené ves rozkládá do té doby, sýr a luštěniny stejně)
+    a `grainSpareKg` (`vassalage/spare.ts`) ho od obilí nad pojistkou odečte – dalším kupcům, výpravám
+    ani na dávky ho ves neprodá podruhé (60 kg obilí nad pojistkou: první kupci koupí 100 kg uzeného,
+    druzí týž den nic). Cenu hlídá cena dne: vlastní potřebou zůstává celá zásoba (`hostPriceTotals`
+    – Trh – ceny a zápočet výš), takže maso s každým prodejem zdraží a kupci ho pak koupí méně
+    (`merchantDemand`) a za víc.
     Jablka zbožím trhu nejsou: kupec je má v seznamu obilí (`fruitEnergy`) a
     `MarketVisitor.appleGrainKg`; po mincovní fázi `sellCaravanApples` z obilí, které kupec ten den
     koupil, napřed dá jablka (vsi se obilí vrátí, `applesKg` ubude, kronika `market-held` prodané

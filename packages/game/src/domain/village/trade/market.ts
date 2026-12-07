@@ -84,6 +84,7 @@ import { marketStance } from './market-stance';
 import { hostPriceTotals } from './price-stance';
 import { offeredSlaveIds, reduceSlavesForSale } from './slaves';
 import { extendMerchants, merchantDemand, sellCaravanApples, withTripFood } from './merchants';
+import { addTripFoodOwed, tripFoodEnergy } from './trip-food-owed';
 import { addGood, addMarketCarts, takeCarts, villageGoodStock } from './trade';
 import { villageReport } from './village-report';
 
@@ -1101,7 +1102,8 @@ export function marketDay(state: VillageState, day: number): ChronicleEvent[] {
   // bod 8); `stance.offer.slaves` je jejich počet, takže je vidí i `slavesOnMarket`
   const reserved = offeredSlaveIds(state, day);
   // kupci karavany: s obilím nad pojistkou obilí za jablka na cestu (markets.md – Karavana jí, Jídlo
-  // na cestu); maso, sýr a luštěniny vsi ne – návrh Clauda – Otázka 1 bez odpovědi (`withTripFood`)
+  // na cestu) a maso, sýr a luštěniny vsi, kolik jich nahradí obilí nad pojistkou (`withTripFood` –
+  // Martin 7. 12. 2026, Otázka 1)
   const stance = withTripFood(state, day, marketStance(state, day, reserved), visitors);
   const craft = craftStance(state, stance, visitors, prices);
   // obilí, které kupci karavany koupili před dneškem – dnešní nákup připadne napřed na jablka
@@ -1181,6 +1183,8 @@ export function marketDay(state: VillageState, day: number): ChronicleEvent[] {
   const host = apples > 0 ? { ...traded, sold: lessGrain(traded.sold, apples) } : traded;
   // o otroky prodané za den se nabídka zmenší, zbytek čeká na další trh (vzor `reduceArmsOrder`)
   reduceSlavesForSale(state, host.sold.slaves ?? 0);
+  // prodané maso, sýr a luštěniny ves nahradí obilím – to obilí už nazbyt není (Otázka 1)
+  addTripFoodOwed(state, day, tripFoodEnergy(host.sold));
   const chronicle: ChronicleEvent[] =
     hasGoods(host.sold) || hasGoods(host.bought)
       ? [{ day, kind: 'market-held', sold: host.sold, bought: host.bought }]

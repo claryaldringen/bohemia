@@ -353,9 +353,16 @@ potřebovala – **všechny návrh Clauda**, kromě míst, kde je citovaný Mart
    a počítá se jen u zboží, se kterým ten den někdo obchoduje – zboží, které ves jen má, cenou nehne. Lidé (i otroci),
    mince a zlato zůstávají na nabídce a seznamu (zásoba lidí není zboží). Co ves prodá, se nemění – dál jen nabídka vsi.
 2. **Maso, sýr a luštěniny** jsou celé vlastní potřebou vsi (uzené ves rozkládá do zkažení 1. 9., sýr a luštěniny
-   počítá pojistka obilí) – kupcům je ves nenabízí, kupec je koupí jen od výprav, které je na trh přivezou. Platí bez
-   odpovědi na otázku 1 (níž); kdyby Martin řekl „prodá“, stačí vrátit maso, sýr a luštěniny do
-   `CARAVANS.hostTripFoods`. Jablka dál jako dřív – ves k nabídce přidá obilí za jablka.
+   počítá pojistka obilí). ~~Kupcům je ves nenabízí, kupec je koupí jen od výprav.~~ **Martin 7. 12. 2026**
+   (otázka 1): „To si musí vyhodnotit vesnice - vyžije i z obilí a kupci mohou za maso nabídnout zajímavou
+   cenu“ – ves je kupcům prodá, když jí to vyjde. Podoba (návrh Clauda, bez pevné minimální ceny a jiných mezí): nabídne nejvýš tolik, kolik energie nahradí obilí nad pojistkou (pojistka
+   jako u trhu a dávek – 2 roky jídla z pole a osivo), v pořadí maso → sýr → luštěniny; to obilí pak sní sama
+   a dokud ho nesní, není nazbyt (náhrada ubývá rovnoměrně do konce masa) – neprodá ho kupcům, výpravám ani na dávky.
+   Cenu určuje cena dne: maso, sýr a luštěniny zůstávají celé vlastní potřebou, takže co kupci chtějí, cenu zvedne,
+   tím víc, čím méně ho ves má, a dražší ho kupci koupí méně (energii navíc chtějí v obilí). Ves s 200 kg uzeného
+   a 1 000 kg obilí nad pojistkou prodá kupcům na 30 dní cesty 197 kg uzeného za 7 mincí (za tutéž energii v obilí by
+   dali 2), obilí nad pojistkou klesne na 881 kg a maso zdraží × 1,033; ves s 60 kg obilí nad pojistkou prodá 100 kg
+   a dalším kupcům nic; ves s obilím jen na pojistku nic. Jablka dál jako dřív – ves k nabídce přidá obilí za jablka.
 3. **Náhrada levnějším jídlem** (Karavana jí): plán jídla na cestu bere ceny trhu – potravina v pořadí šlechty se
    plánuje jako dřív, ale energie se jí započte jen × min(1, výchozí cena ÷ cena dne), zbytek přechází na další
    potravinu, nakonec obilí. Kolik kupec za cenu dne opravdu koupí, krátí poptávka stejným poměrem – nic se nezkrátí
@@ -429,12 +436,12 @@ potřebovala – **všechny návrh Clauda**, kromě míst, kde je citovaný Mart
 
 **Otevřené otázky** (Martin zatím neodpověděl; hra běží podle sloupce „Bez odpovědi“):
 
-| #   | Otázka (příklad ze hry)                                                                                                                                                                    | Doporučení Clauda                                                                                        | Bez odpovědi                    |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| 1   | Ves má 200 kg uzeného (sní ho do 1. 9.) a obilí nazbyt. Přijedou kupci a chtějí na cestu maso. Prodá jim ho? Dřív jim ves s obilím nazbyt prodala celou zásobu masa, sýra i luštěnin.      | Neprodá – maso, sýr a luštěniny si ves nechá (počítá s nimi i pojistka obilí); kupci je koupí od výprav. | Neprodá (bod 2).                |
-| 2   | 6. 12. Martin vyjmenoval, co kupci vykupují: zlato, šperky, vosk, med, víno, otroky – kožešiny ne, 22. 11. ano. Mají kupci kožešiny dál kupovat?                                           | Ano – kožešina je lehká a drahá jako med.                                                                | Kupují dál (seznam beze změny). |
-| 3   | Kupec cestou kupuje levně a prodává draze. Má kupovat i zboží, které ven ze světa nepoveze (např. železo), jen aby ho o pár vsí dál prodal dráž? Musel by si pamatovat ceny vsí, kudy jel. | Zatím ne – kupuje jen svůj seznam, jídlo a seno; prodává cokoli z nákladu, kde je dráž, než koupil.      | Kupuje jen seznam (bod 9).      |
-| 4   | ~~Po poslední zastávce má karavana v ruce 0 mincí a na mýtě za vsí se otočí.~~ **Vyřešeno 7. 12. 2026** (Martin: „tohle je hrozná píčovina“) – díl je jen mez.                             | –                                                                                                        | Zaplatí (bod 7).                |
+| #   | Otázka (příklad ze hry)                                                                                                                                                                                                                               | Doporučení Clauda                                                                                   | Bez odpovědi                                      |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| 1   | ~~Ves má 200 kg uzeného (sní ho do 1. 9.) a obilí nazbyt. Přijedou kupci a chtějí na cestu maso. Prodá jim ho?~~ **Vyřešeno 7. 12. 2026** (Martin: „To si musí vyhodnotit vesnice - vyžije i z obilí a kupci mohou za maso nabídnout zajímavou cenu“) | –                                                                                                   | Prodá, kolik nahradí obilí nad pojistkou (bod 2). |
+| 2   | 6. 12. Martin vyjmenoval, co kupci vykupují: zlato, šperky, vosk, med, víno, otroky – kožešiny ne, 22. 11. ano. Mají kupci kožešiny dál kupovat?                                                                                                      | Ano – kožešina je lehká a drahá jako med.                                                           | Kupují dál (seznam beze změny).                   |
+| 3   | Kupec cestou kupuje levně a prodává draze. Má kupovat i zboží, které ven ze světa nepoveze (např. železo), jen aby ho o pár vsí dál prodal dráž? Musel by si pamatovat ceny vsí, kudy jel.                                                            | Zatím ne – kupuje jen svůj seznam, jídlo a seno; prodává cokoli z nákladu, kde je dráž, než koupil. | Kupuje jen seznam (bod 9).                        |
+| 4   | ~~Po poslední zastávce má karavana v ruce 0 mincí a na mýtě za vsí se otočí.~~ **Vyřešeno 7. 12. 2026** (Martin: „tohle je hrozná píčovina“) – díl je jen mez.                                                                                        | –                                                                                                   | Zaplatí (bod 7).                                  |
 
 **Změřeno 7. 12. 2026** (skript `apps/web/scripts/measure-merchant-economy.ts` na kopii dev světa `bohemia_play`,
 svět 1, den světa 1681 → 2046 – 365 dní den po dni krok světa karavan a dopočet všech 10 vsí jako worker; kopie pak
@@ -471,7 +478,9 @@ brány a Soutok), hlídky ani mýto nejsou.
 - V řídkém světě dá karavana jediné vsi na trase celý měšec – kupci tam za rok zdraží vosk o ≈ 45 % a med o ≈ 30 %.
 - Ceny s vlastní potřebou se hýbou pomaleji u zboží, kterého má ves hodně, a rychleji u zboží, které jí chybí
   (bod 1).
-- Maso, sýr a luštěniny ves kupcům neprodá – nechá si je; kupci je koupí jen od výprav (bod 2, otázka 1 otevřená).
+- ~~Maso, sýr a luštěniny ves kupcům neprodá~~ – **vyřešeno Martinem 7. 12. 2026**: ves je kupcům prodá, kolik jich
+  nahradí obilí nad pojistkou, a to obilí pak sní sama; za výchozí ceny kupci za maso platí 5 × víc než za obilí téže
+  energie a s každým prodejem maso zdraží (bod 2, otázka 1).
 - Mýto platí karavana z celého měšce (i z mincí u kupců ve vsích); otočí se, jen když nemá na mýto ani celý měšec
   (bod 7).
 - ~~**Po poslední zastávce má karavana v ruce 0 mincí** a na mýtě za ní se otočí~~ – **opraveno 7. 12. 2026**: díl

@@ -14,6 +14,7 @@ import { oxenOf } from '../village/livestock/pens';
 import { ageGroup } from '../village/people/people';
 import { NO_PEOPLE, emigrantGroups, emigrantList } from '../village/trade/people-trade';
 import { NO_RESERVED } from '../village/trade/slaves';
+import { tripFoodOwedKg } from '../village/trade/trip-food-owed';
 import { SEED_KG_PER_HA } from '../village/rules/rules-fields';
 import { stewardOutlook, type StewardOutlook } from '../village/steward/steward-outlook';
 import type {
@@ -58,10 +59,14 @@ export function grainReserveKg(state: VillageState, day: number, outlook: Stewar
   return VASSALAGE.reserveYears * (yearlyFieldNeed(state, day) + seedKg);
 }
 
-/** Obilí nad pojistku (kg) – zásoby bez `grainReserveKg`. Ves v hladu nedá nic. */
+/**
+ * Obilí nad pojistku (kg) – zásoby bez `grainReserveKg` a bez obilí, které ves ještě sní místo masa,
+ * sýra a luštěnin prodaných kupcům (`tripFoodOwedKg` – Martin 7. 12. 2026, Otázka 1 plánu kupecké
+ * ekonomiky). Ves v hladu nedá nic.
+ */
 export function grainSpareKg(state: VillageState, day: number, outlook: StewardOutlook): number {
   if (state.hungry) return 0;
-  const reserve = grainReserveKg(state, day, outlook);
+  const reserve = grainReserveKg(state, day, outlook) + tripFoodOwedKg(state, day);
   return Math.max(0, Math.floor(grainOnHandKg(state) - reserve + EPSILON));
 }
 

@@ -107,13 +107,13 @@ export const CARAVANS = {
   foodStops: 2,
   foodDaysMax: 30,
   /**
-   * Jídlo na cestu, které ves s obilím nad pojistkou prodá kupcům karavany navíc k nabídce trhu – celou
-   * zásobu (`caravanFoodStock`, `withTripFood`). Návrh Clauda – Otázka 1 bez odpovědi (plán kupecké
-   * ekonomiky 2026-12-06 – Rozhodnutí plánu 2): nic – vlastní potřeba vsi je celá zásoba masa
-   * (do zkažení), sýra a luštěnin (výhled jídla, pojistka obilí), kupec je koupí jen od výprav na trhu.
-   * Kdyby Martin řekl „prodá“: `['meat', 'cheese', 'legumes']` (chování před 6. 12. 2026).
+   * Jídlo vsi, které ves prodá kupcům karavany navíc k nabídce trhu, když vyžije i z obilí (Martin
+   * 7. 12. 2026 – Otázka 1 plánu kupecké ekonomiky 2026-12-06: „To si musí vyhodnotit vesnice - vyžije
+   * i z obilí a kupci mohou za maso nabídnout zajímavou cenu“): v tomto pořadí, nejvýš tolik, kolik
+   * energie nahradí obilí nad pojistkou (`hostTripFoodOffer` – návrh Clauda), za cenu dne – vlastní
+   * potřebou zůstává celá zásoba (`hostPriceTotals`), takže s prodejem zdražuje.
    */
-  hostTripFoods: [] as readonly ('meat' | 'cheese' | 'legumes')[],
+  hostTripFoods: ['meat', 'cheese', 'legumes'] as readonly ('meat' | 'cheese' | 'legumes')[],
   perYear: 100,
   /**
    * Dní, které karavana stojí ve vsi, kde udělá tržní den (markets.md – Dálkové karavany, Den ve vsi;

@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../../calendar';
-import { DIET, fruitEnergy, honeyEnergy, meatEnergy, wineEnergy } from '../../core/diet';
+import {
+  DIET,
+  daysUntilMeatEnd,
+  fruitEnergy,
+  honeyEnergy,
+  meatEnergy,
+  wineEnergy,
+} from '../../core/diet';
 import { legumeEnergy } from '../../fields/legumes';
 import { DAIRY } from '../../livestock/dairy';
-import { CARAVANS, FOOD_NEED_KG_PER_YEAR, HONEY, MERCHANTS, WINE } from '../../rules';
-import type { MarketArrival, MarketVisitor, MerchantStop, VillageState } from '../../types';
-import { joinMarket, marketDay } from '../market';
-import { initialPrice } from '../market-prices';
+import { CARAVANS, FOOD_NEED_KG_PER_YEAR, HONEY, MARKET, MERCHANTS, WINE } from '../../rules';
+import type { VillageEvent, VillageEventBody } from '../../core/inbox';
+import { advanceVillage } from '../../core/simulate';
+import type { CaravanHandout, MarketVisitor, MerchantStop, VillageState } from '../../types';
+import { newMarket } from '../coin-rate';
+import { marketDay } from '../market';
+import { initialPrice, priceOf } from '../market-prices';
 import { marketStance } from '../market-stance';
 import { nextMerchantVisit } from '../merchant-plan';
 import {
@@ -15,8 +25,8 @@ import {
   caravanHayWants,
   caravanMerchantsArrive,
 } from '../merchants';
-import { villageGoodStock } from '../trade';
-import { D, marketVillage, report } from './market-fixtures';
+import { addTripFoodOwed, tripFoodOwedKg } from '../trip-food-owed';
+import { D, marketVillage } from './market-fixtures';
 
 // Jídlo kupců karavany na cestu (markets.md – Karavana jí, Jídlo na cestu; Martin 6. 12. 2026: „O něco
 // více …“, „A na místě ať pro sebe kupci kupují jídlo v takovém pořadí jako ho jí nobilita.“, „Ok.
@@ -182,75 +192,120 @@ describe('ves prodá kupcům karavany jídlo na cestu', () => {
     return s;
   }
   const merchant = (s: VillageState): MarketVisitor => s.market!.visitors.find((v) => v.merchant)!;
-  /** Výprava z Vlkova s 30 kg uzeného na prodej za mince. */
-  const meatTrip: MarketArrival = {
-    key: 'market:h:1',
-    fromVillageId: 'h',
-    fromName: 'Vlkov',
-    stayDays: 1,
-    travelDays: 0,
-    goods: { meat: 30 },
-    horses: [],
-    wants: {},
-    report,
+  let seq = 0;
+  /** Příjezd kupců karavany ze schránky vsi v den `day`. */
+  const arrive = (
+    day: number,
+    key: string,
+    foodDays: number,
+    trade: CaravanHandout,
+  ): VillageEvent => {
+    seq += 1;
+    const body: VillageEventBody = { kind: 'merchants-arrive', key, foodDays, trade };
+    return { id: `e${seq}`, villageId: 'm', day, seq, body };
   };
 
-  // Maso, sýr a luštěniny vsi – návrh Clauda – Otázka 1 bez odpovědi (plán kupecké ekonomiky –
-  // Rozhodnutí plánu 2): vlastní potřeba vsi je celá zásoba (uzené do zkažení, sýr a luštěniny ve
-  // výhledu jídla), takže je ves kupcům zvlášť nenabízí (`CARAVANS.hostTripFoods` prázdné); kupec je
-  // koupí jen od výprav, které je na trh přivezou.
-  it('ves s masem a sýrem je kupcům nenabídne – kupec chce obilí (návrh Clauda – Otázka 1 bez odpovědi)', () => {
-    const s = host(1_000, { meatKg: 500, cheeseKg: 200 });
+  // Maso, sýr a luštěniny vsi (Martin 7. 12. 2026 – Otázka 1: „To si musí vyhodnotit vesnice - vyžije
+  // i z obilí a kupci mohou za maso nabídnout zajímavou cenu“; návrh Clauda – plán kupecké ekonomiky,
+  // Otázka 1): ves je kupcům prodá (`CARAVANS.hostTripFoods`), nejvýš tolik, kolik energie nahradí obilí
+  // nad pojistkou (`hostTripFoodOffer` – obilí, které je nahradí, už neprodá), za cenu dne; vlastní
+  // potřebou zůstává celá zásoba (`hostPriceTotals`), takže s každým prodejem zdraží – tím víc, čím
+  // méně ho ves má, a kupci ho pak koupí méně a za víc.
+  it('ves s obilím nad pojistkou prodá kupcům uzené místo obilí (Martin 7. 12. 2026 – Otázka 1)', () => {
+    const s = host(1_000, { meatKg: 200, cheeseKg: 200 });
     caravanMerchantsArrive(s, DAY, KEY, 30);
+    const meat = caravanFoodNeedKg(30) / meatEnergy(1);
+    expect(merchant(s).wants).toEqual({ ...MERCHANTS.wants, meat, ...caravanHayWants(1) });
+    const m = merchant(s);
+    const stores = s.storesKg;
+    const held = marketDay(s, DAY).find((e) => e.kind === 'market-held');
+    expect(held).toMatchObject({ sold: { meat: expect.closeTo(meat, 6) } });
+    expect(m.bought.meat).toBeCloseTo(meat, 6);
+    expect(200 - s.meatKg!).toBeCloseTo(meat, 6);
+    expect(s.cheeseKg).toBe(200);
+    expect(s.storesKg).toBe(stores);
+    // obilí za prodané maso ves sní sama – do konce masa ho nikomu neprodá
+    expect(s.tripFoodOwed).toEqual({ day: DAY, grainKg: expect.closeTo(caravanFoodNeedKg(30), 9) });
+  });
+
+  it('nejvýš tolik masa, kolik energie nahradí obilí nad pojistkou – to obilí ves už neprodá', () => {
+    // 60 kg obilí nad pojistkou nahradí 100 kg uzeného; zbytek potřeby chce kupec v obilí
+    const s = host(60, { meatKg: 200 });
+    caravanMerchantsArrive(s, DAY, KEY, 30);
+    const meat = 60 / meatEnergy(1);
     expect(merchant(s).wants).toEqual({
       ...MERCHANTS.wants,
-      grain: caravanFoodNeedKg(30),
+      meat: expect.closeTo(meat, 9),
+      grain: expect.closeTo(caravanFoodNeedKg(30) - 60, 9),
       ...caravanHayWants(1),
     });
     const stores = s.storesKg;
     marketDay(s, DAY);
-    expect(s.meatKg).toBe(500);
-    expect(s.cheeseKg).toBe(200);
-    expect(stores - s.storesKg).toBeCloseTo(caravanFoodNeedKg(30), 6);
+    expect(200 - s.meatKg!).toBeCloseTo(meat, 6);
+    // obilí nad pojistkou ves sní místo prodaného masa – kupcům ho neprodá
+    expect(s.storesKg).toBeCloseTo(stores, 6);
   });
 
-  it('ves kupcům maso, sýr ani luštěniny nenabídne – koupí je jen od výpravy (návrh Clauda – Otázka 1 bez odpovědi)', () => {
-    // ves s obilím nad pojistkou a 200 kg uzeného; výprava Vlkova přiveze 30 kg masa
-    const s = host(1_000, { meatKg: 200 });
-    joinMarket(s, DAY, meatTrip);
+  it('obilí, které ves sní za prodané maso, už nazbyt není – další kupci dostanou jen zbytek', () => {
+    // 60 kg obilí nad pojistkou nahradí 100 kg uzeného: první kupci je koupí, druzí týž den už ne
+    const s = host(60, { meatKg: 300 });
     caravanMerchantsArrive(s, DAY, KEY, 30);
-    const m = merchant(s);
-    expect(m.wants.meat).toBe(30);
     marketDay(s, DAY);
-    expect(m.bought.meat ?? 0).toBeGreaterThan(0);
-    expect(m.bought.meat ?? 0).toBeLessThanOrEqual(30);
-    expect(villageGoodStock(s, 'meat', DAY)).toBeCloseTo(200);
+    expect(300 - s.meatKg!).toBeCloseTo(100, 6);
+    expect(s.tripFoodOwed).toEqual({ day: DAY, grainKg: expect.closeTo(60, 9) });
+    s.market!.visitors = s.market!.visitors.filter((v) => !v.merchant);
+    const stores = s.storesKg;
+    caravanMerchantsArrive(s, DAY, 'caravan:601:4', 30);
+    expect(merchant(s).wants.meat ?? 0).toBe(0);
+    marketDay(s, DAY);
+    expect(300 - s.meatKg!).toBeCloseTo(100, 6);
+    expect(s.storesKg).toBe(stores);
   });
 
-  it('Otázka 1 – kdyby ves prodala (`CARAVANS.hostTripFoods`): s obilím nad pojistkou maso místo obilí', () => {
-    // jediné místo, kterým se prodej vsi kupcům vrátí – test hlídá, že ta cesta dál funguje
-    const rules = CARAVANS as unknown as { hostTripFoods: readonly string[] };
-    const before = rules.hostTripFoods;
-    rules.hostTripFoods = ['meat', 'cheese', 'legumes'];
-    try {
-      const s = host(1_000, { meatKg: 500, cheeseKg: 200 });
-      caravanMerchantsArrive(s, DAY, KEY, 30);
-      const need = caravanFoodNeedKg(30);
-      expect(merchant(s).wants).toEqual({
-        ...MERCHANTS.wants,
-        meat: need / meatEnergy(1),
-        ...caravanHayWants(1),
-      });
-      const m = merchant(s);
-      const stores = s.storesKg;
-      const held = marketDay(s, DAY).find((e) => e.kind === 'market-held');
-      expect(held).toMatchObject({ sold: { meat: need / meatEnergy(1) } });
-      expect(500 - s.meatKg!).toBeCloseTo(need / meatEnergy(1), 6);
-      expect(s.storesKg).toBe(stores);
-      expect(m.bought).toMatchObject({ meat: need / meatEnergy(1) });
-    } finally {
-      rules.hostTripFoods = before;
+  it('cena masa roste, jak ho ubývá – vlastní potřebou zůstává celá zásoba', () => {
+    // kupci na 10 dní cesty chtějí ≈ 66 kg uzeného: ves se 400 kg ho zdraží méně než ves se 100 kg
+    const priceAfter = (meatKg: number): number => {
+      const s = host(1_000, { meatKg });
+      caravanMerchantsArrive(s, DAY, KEY, 10);
+      const wanted = merchant(s).wants.meat!;
+      const p0 = priceOf(s.market?.prices, 'meat');
+      marketDay(s, DAY);
+      // P' = P × (1 + krok × (D − S) ÷ (D + S)), S = zásoba, D = zásoba + seznam kupce
+      const step = (MARKET.priceStep * wanted) / (2 * meatKg + wanted);
+      expect(priceOf(s.market?.prices, 'meat')).toBeCloseTo(p0 * (1 + step), 12);
+      return priceOf(s.market?.prices, 'meat') / p0;
+    };
+    const plenty = priceAfter(400);
+    const scarce = priceAfter(100);
+    expect(plenty).toBeGreaterThan(1);
+    expect(scarce).toBeGreaterThan(plenty);
+  });
+
+  it('dražší maso kupci koupí méně – energii, kterou za cenu nekoupí, chtějí v obilí', () => {
+    const s = host(1_000, { meatKg: 200 });
+    s.market = { ...(s.market ?? newMarket()), prices: { meat: 2 * initialPrice('meat') } };
+    caravanMerchantsArrive(s, DAY, KEY, 10);
+    const planned = caravanFoodNeedKg(10) / meatEnergy(1);
+    expect(merchant(s).wants.meat).toBeCloseTo(planned, 9);
+    expect(merchant(s).wants.grain).toBeCloseTo(caravanFoodNeedKg(10) / 2, 9);
+    marketDay(s, DAY);
+    expect(200 - s.meatKg!).toBeCloseTo(planned / 2, 6);
+  });
+
+  it('ves prodá kupcům uzené po dnech s JSON = vcelku', () => {
+    const inbox = [
+      arrive(DAY + 1, 'caravan:601:1', 30, { coins: 100 }),
+      arrive(DAY + 4, 'caravan:601:2', 30, { coins: 100 }),
+    ];
+    const start = (): VillageState => host(1_000, { meatKg: 300 });
+    const whole = advanceVillage(start(), DAY + 6, null, null, inbox);
+    let pieces = start();
+    for (let to = DAY; to <= DAY + 6; to++) {
+      pieces = JSON.parse(JSON.stringify(advanceVillage(pieces, to, null, null, inbox)));
     }
+    expect(pieces).toStrictEqual(JSON.parse(JSON.stringify(whole)));
+    expect(whole.caravanLedger!.map((e) => e.key)).toEqual(['caravan:601:1', 'caravan:601:2']);
+    for (const entry of whole.caravanLedger!) expect(entry.bought.meat ?? 0).toBeGreaterThan(0);
   });
 
   it('ves jen s obilím prodá obilí na celou potřebu (nejvýš 30 dní)', () => {
@@ -271,7 +326,7 @@ describe('ves prodá kupcům karavany jídlo na cestu', () => {
     expect(merchant(old).wants.grain).toBeCloseTo(caravanFoodNeedKg(30), 9);
   });
 
-  it('bez obilí nad pojistku ves maso, sýr ani jablka neprodá – jinak je celá zásoba jídlo', () => {
+  it('bez obilí nad pojistku ves maso, sýr ani jablka neprodá – nevyžila by z obilí (Otázka 1)', () => {
     const s = host(0, { meatKg: 500, cheeseKg: 200, applesKg: 300 });
     caravanMerchantsArrive(s, DAY, KEY, 30);
     // zbytek potřeby kupec chce v obilí vždy – kolik ho dostane, rozhodne trh
@@ -300,5 +355,30 @@ describe('ves prodá kupcům karavany jídlo na cestu', () => {
     expect(held).toMatchObject({ sold: { grain: expect.closeTo(grain, 6) } });
     expect(m.bought.grain).toBeCloseTo(grain, 6);
     expect(m).not.toHaveProperty('appleGrainKg');
+  });
+});
+
+describe('obilí za prodané jídlo (tripFoodOwedKg)', () => {
+  it('ubývá rovnoměrně od prodeje do konce masa', () => {
+    const day = dayIndexOf({ year: 601, month: 3, day: 1 });
+    const span = daysUntilMeatEnd(day);
+    const s = { tripFoodOwed: { day, grainKg: 60 } };
+    expect(tripFoodOwedKg(s, day)).toBe(60);
+    expect(tripFoodOwedKg(s, day + 10)).toBeCloseTo((60 * (span - 10)) / span, 12);
+    expect(tripFoodOwedKg(s, day + span)).toBe(0);
+    expect(tripFoodOwedKg({}, day)).toBe(0);
+  });
+
+  it('další prodej se přičte ke zbytku', () => {
+    const day = dayIndexOf({ year: 601, month: 3, day: 1 });
+    const s = marketVillage(0);
+    addTripFoodOwed(s, day, 60);
+    addTripFoodOwed(s, day + 10, 30);
+    expect(s.tripFoodOwed).toEqual({
+      day: day + 10,
+      grainKg: expect.closeTo(30 + (60 * (daysUntilMeatEnd(day) - 10)) / daysUntilMeatEnd(day), 12),
+    });
+    addTripFoodOwed(s, day + 11, 0);
+    expect(s.tripFoodOwed!.day).toBe(day + 10);
   });
 });

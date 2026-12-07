@@ -817,6 +817,12 @@ export interface VillageState {
    */
   caravanLedger?: CaravanLedgerEntry[];
   /**
+   * Obilí, které ves sní místo masa, sýra a luštěnin prodaných kupcům karavany (`trade/trip-food-owed.ts`
+   * – Martin 7. 12. 2026, Otázka 1 plánu kupecké ekonomiky; návrh Clauda): `grainKg` ke dni `day`,
+   * ubývá rovnoměrně do konce masa. Není nazbyt (`grainSpareKg`). Chybí = nic.
+   */
+  tripFoodOwed?: { day: number; grainKg: number };
+  /**
    * Mýto vsi za herní rok `year` (markets.md – Mýto a cesty karavan; plán mostů – Rozhodnutí plánu
    * 5 a 7): vybráno `coins` mincí, `paid` karavan zaplatilo, `turned` se otočilo. Nový rok začne
    * od nuly; chybí = letos ani dřív žádná karavana u mýta.

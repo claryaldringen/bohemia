@@ -32,7 +32,9 @@ Z dnešních zásob (nejvíc vypovídá 1. 11. po výmlatu) nad pojistku vsi (n�
   na osev `min(landHa, laborHa)` ze `stewardOutlook` × `SEED_KG_PER_HA`). Ves v hladu (`hungry`) 0.
 - **Obilí – součásti** – `grainOnHandKg` (zásoby + zrno snopů), `grainReserveKg` (pojistka s osivem
   z `outlook`) a `grainSpareKg` jsou vytažené a exportované (trh – `marketStance`); výsledek výhledu
-  se nezměnil.
+  se nezměnil. `grainSpareKg` nepočítá obilí, které ves ještě sní místo masa, sýra a luštěnin
+  prodaných kupcům karavany (`tripFoodOwedKg` – village-trade.md, Cizí kupci ve vsi;
+  Martin 7. 12. 2026, Otázka 1 plánu kupecké ekonomiky) – to obilí není nazbyt pro trh, dávky ani výpravy.
 - **Seno** – zásoba − `winterHayNeedKg` (stáda, voli, koně) ÷ `winterHayAvailable(1)` (ztráty ve stohu).
 - **Dobytek** – krávy `surplusCows` (chovné + na telata do výcviku); voli nad `oxenTrainingTarget`
   – napřed mladí, pak vycvičení prodejní (`cattleForSale`).
