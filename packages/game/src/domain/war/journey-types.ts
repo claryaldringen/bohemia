@@ -396,6 +396,11 @@ export interface CaravanPresence {
   cargo: TradeGoods;
   coins: number;
   held: boolean;
+  /**
+   * Kolik kupců se brání (uprchlý kupec – news.md – Přepadení karavany, bod 1: 1). Chybí –
+   * `CARAVANS.people`.
+   */
+  people?: number;
 }
 
 /**
@@ -415,6 +420,11 @@ export interface JourneyCaravanRaid {
   to?: number;
   battle?: BattleState;
   robbed?: true;
+  /**
+   * Kolik kupců z vyhraného přepadení uteklo nebo je skupina nechala (Nechat) – uprchlý kupec
+   * (news.md – Přepadení karavany, bod 1). Chybí – nikdo.
+   */
+  fled?: number;
 }
 
 /**

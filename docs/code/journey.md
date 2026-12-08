@@ -2351,6 +2351,11 @@ groups.md – bod 24 (Martin 6. 12. 2026: „Ano smí“) a Doplnění při Úlo
   Útok ve scéně, boj, kupci sražení zápisem do bodu – jen při zastaveném workeru a s taktem o jeden
   dál –, kořist ve stádu, karavana zmizí z pohledu – záznam světa smaže až další krok karavan –, Domů
   – kořist ve schránce vsi, ves po konci workeru dopočte dnešek znovu: vozy a mince ve vsi).
+- **Uprchlí kupci** (news.md – Přepadení karavany, bod 1; plán zpráv 2026-12-08 – Úloha 4;
+  docs/code/news.md – Přepadení): `finishCaravanRaid` zapíše `JourneyCaravanRaid.fled` (útěk z boje
+  a ranění, které skupina nechala); uprchlík jde po mapách do nejbližší vsi jako karavana s klíčem
+  `refugee:<klíč>` a `CaravanPresence.people` (`caravanGuards` s počtem) – Útok na něj je přepadení
+  karavany; vyhraný bez útěku ho chytí.
 - **Testy** – `domain/war/__tests__/journey-caravan.test.ts` (přiblížení a boj v dohledu, kupci
   a síla, bez války, vítězství s kořistí, odvedení kupci svobodní křesťané, porážka, karavana mimo mapu či držená, vcelku = po kouscích,
   nosnost), `application/__tests__/caravan-raid.test.ts` (zdržení ve světě, čas karavany, fakta

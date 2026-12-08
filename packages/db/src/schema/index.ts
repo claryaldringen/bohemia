@@ -25,5 +25,6 @@ export * from './prisoner';
 export * from './passage';
 export * from './domain-food';
 export * from './merchant-caravan';
+export * from './caravan-raid';
 export * from './world-report';
 export * from './travel-leg';

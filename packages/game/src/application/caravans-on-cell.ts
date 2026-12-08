@@ -74,7 +74,9 @@ function cargoOf(c: MerchantCaravan): TradeGoods | null {
 }
 
 export interface CaravansOnCellDeps {
-  caravans: Pick<CaravanRepository, 'active' | 'maps' | 'knownPlague'>;
+  /** `raids` – uprchlí kupci (`travellersOnCell`); chybí – žádní. */
+  caravans: Pick<CaravanRepository, 'active' | 'maps' | 'knownPlague'> &
+    Partial<Pick<CaravanRepository, 'raids'>>;
   worldSeed: number;
   /** Hodiny světa (jako worker) – ne posun času hráče. */
   world: WorldClock;

@@ -111,7 +111,10 @@ const MAX_STEP_M_S = TRAVEL.marchMetersPerSecond * TRAVEL.roadPace.wagon;
  */
 function columnOf(t: TravellerOnCell): TravellerColumn | null {
   // karavana v boji přepadení (Úloha B14): kupci jsou v boji (kreslí je boj), u vozů nejdou
-  if (t.kind === 'caravan') return t.heldMs !== undefined ? HELD_COLUMN : MERCHANT_COLUMN;
+  if (t.kind === 'caravan' && !t.party)
+    return t.heldMs !== undefined ? HELD_COLUMN : MERCHANT_COLUMN;
+  // uprchlí kupci (news.md – Přepadení karavany, bod 1) jdou pěšky z posádky; v boji je kreslí boj
+  if (t.kind === 'caravan' && t.heldMs !== undefined) return null;
   const party = t.party;
   if (!party) return null;
   const people = Math.max(0, party.people);

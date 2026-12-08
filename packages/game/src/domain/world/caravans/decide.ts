@@ -43,8 +43,9 @@ const PAY: CaravanTollChoice = Object.freeze({ pay: true });
 /**
  * Nejlevnější cesta otočené karavany z bodu `at` bez mapy `cell` k jiné bráně než `toGate` –
  * kterékoli, i té, kterou vjela (otočit se zpět jde vždy); při shodě brána s menším indexem.
+ * Karavana, která se vyhýbá mapě přepadení, se otočí stejně (news.md – Přepadení karavany, bod 4).
  */
-function turnAway(
+export function turnAway(
   view: CaravanWorldView,
   at: CaravanPoint,
   toGate: number,

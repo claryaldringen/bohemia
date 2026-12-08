@@ -141,6 +141,7 @@ export * from './protection';
 export * from './caravans';
 export * from './caravans-on-cell';
 export * from './caravan-presence';
+export * from './caravan-raids';
 export * from './travel-legs';
 export * from './travellers-on-cell';
 export * from './step-caravans';

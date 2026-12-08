@@ -47,6 +47,8 @@ import { msOfTick, tickRandom } from './ticks';
 // Po dobu boje karavana stojí – svět karavan čte záznam `JourneyState.caravanRaids` (`from` – `to`).
 
 const EPS = 1e-9;
+/** Klíč uprchlého kupce ve světě karavan (`refugeeKey` v `application/caravan-raids.ts`). */
+const REFUGEE_PREFIX = 'refugee:';
 /** Věk odvedených kupců (návrh Clauda – stav kupce nenese). */
 const LED_MERCHANT_AGE_DAYS = 30 * 365;
 
@@ -115,6 +117,7 @@ export function approachCaravan(
   const running = (s.caravanRaids ?? []).find((r) => r.key === t.key && r.battle !== undefined);
   const here = own.filter((g) => sameCell(g.cell, cell));
   let pos: Pos;
+  let people: number | undefined;
   if (running) {
     pos = raidCenter(running);
   } else {
@@ -126,11 +129,12 @@ export function approachCaravan(
     const map = ctx.world.landscapeOf(cell);
     if (map === null) throw new MissingData([{ ...cell }], []);
     pos = caravanPos(map.landscape, caravan);
+    people = caravan.people;
   }
   const grid = gridOf(cell, s.day, ctx);
   if (here.some((g) => inSight(grid, g.pos, pos))) {
     if (running) joinCaravanRaid(s, p, running, ctx, out);
-    else openCaravanRaid(s, p, t, pos, tick, ctx, out);
+    else openCaravanRaid(s, p, t, pos, people ?? CARAVANS.people, tick, ctx, out);
     return;
   }
   // karavana jede – skupina jde za jejím místem z fakt kroku (nové fakty = nový cíl cesty)
@@ -157,12 +161,18 @@ function raidCenter(raid: JourneyCaravanRaid): Pos {
 }
 
 /**
- * Kupci a honáci karavany do boje (`CARAVANS.people` silou `CARAVANS.guardStrength`) – pěšky,
- * v šiku kolem místa karavany (`rankSpot` jako obránci skupiny), čísla `1…`.
+ * Kupci a honáci karavany do boje (`people` – `CARAVANS.people`, uprchlý kupec 1; silou
+ * `CARAVANS.guardStrength`) – pěšky, v šiku kolem místa karavany (`rankSpot` jako obránci
+ * skupiny), čísla `1…`. Kupec má zbraň – brání se, dokud neklesne pod `WAR.rout.fleeMinHealth`
+ * zdraví (groups.md – bod 43).
  */
-export function caravanGuards(grid: Parameters<typeof rankSpot>[0], at: Pos): Defender[] {
+export function caravanGuards(
+  grid: Parameters<typeof rankSpot>[0],
+  at: Pos,
+  people: number = CARAVANS.people,
+): Defender[] {
   const out: Defender[] = [];
-  for (let k = 0; k < CARAVANS.people; k++) {
+  for (let k = 0; k < people; k++) {
     out.push({
       personId: k + 1,
       pos: rankSpot(grid, at, k),
@@ -182,6 +192,7 @@ function openCaravanRaid(
   p: JourneyParty,
   t: CaravanTarget,
   at: Pos,
+  people: number,
   tick: number,
   ctx: TickContext,
   out: TickOut,
@@ -197,7 +208,7 @@ function openCaravanRaid(
   }
   const battle = openBattle({
     attackers,
-    defenders: caravanGuards(field.grid, at),
+    defenders: caravanGuards(field.grid, at, people),
     groups: [{ id: p.id, order: 'attack-all', holdAt: null }],
     commander: null,
     deputy: null,
@@ -283,7 +294,9 @@ export function caravanRaidStep(
 /**
  * Konec přepadení: karavana stojala do `to`. Vyhráli útočníci – karavana je přepadená (`robbed`,
  * svět karavan ji smaže), skupiny vezmou kořist (`takeCaravanSpoils`) a stojí; zlomení útočníci jdou
- * domů a karavana jede dál.
+ * domů a karavana jede dál. Uprchlí kupci (`fled` – news.md – Přepadení karavany, bod 1): kdo z boje
+ * utekl, a ranění, které skupina nechala (Nechat); uprchlý kupec, kterého dohonili (klíč
+ * `refugee:…`), je chycený, i když ho nechají – uteče jen ten, kdo z boje utekl.
  */
 function finishCaravanRaid(
   s: JourneyState,
@@ -305,6 +318,11 @@ function finishCaravanRaid(
     const order = parties.find((x) => x.surrendered)?.surrendered ?? 'lead';
     const led = order === 'lead' ? wounded.map((_, i) => ledMerchant(i + 1, s.day)) : [];
     takeCaravanSpoils(s, raid.parties, caravan?.cargo ?? {}, caravan?.coins ?? 0, led);
+    const escaped = b.fighters.filter(
+      (f) => f.side === 'defend' && (f.state === 'flee' || f.state === 'fled') && !f.killed,
+    ).length;
+    const left = order === 'leave' && !raid.key.startsWith(REFUGEE_PREFIX) ? wounded.length : 0;
+    if (escaped + left > 0) raid.fled = escaped + left;
   }
   delete raid.battle;
   for (const p of parties) {

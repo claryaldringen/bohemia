@@ -10,6 +10,7 @@ import { caravanPos, takeCaravanSpoils } from '../journey-caravan';
 import type {
   CaravanPresence,
   FightTarget,
+  JourneyCaravanRaid,
   JourneyIntent,
   JourneyRecruit,
   JourneyState,
@@ -194,6 +195,40 @@ describe('Přepadení karavany kupců', () => {
       slaves: 2,
       free: merchants.length,
     });
+  });
+
+  it('uprchlí kupci (news.md – Přepadení karavany, bod 1): kdo utekl a koho nechali, ne odvedení', () => {
+    const home = village([knight(1), knight(2), knight(3), knight(4)]);
+    const w = worldOf([caravan(alongAt(60))], home);
+    const won = (order: 'lead' | 'leave'): { raid: JourneyCaravanRaid; led: number } => {
+      const start = journey([1, 2, 3, 4]);
+      start.parties[0]!.surrendered = order;
+      const done = run(start, w, (s) => s.caravanRaids === undefined || raiding(s));
+      const led = (done.state.herd?.people ?? []).filter((p) => p.id <= CARAVANS.people).length;
+      return { raid: done.state.caravanRaids![0]!, led };
+    };
+    // týž boj (volba platí až po něm): Nechat – uprchlí jsou i ranění, Odvést – ranění jdou se skupinou
+    const left = won('leave');
+    const lead = won('lead');
+    expect(left.raid.robbed).toBe(true);
+    expect(left.led).toBe(0);
+    expect(lead.led).toBeGreaterThan(0);
+    expect(left.raid.fled).toBe((lead.raid.fled ?? 0) + lead.led);
+  });
+
+  it('uprchlý kupec (`people` 1) se brání sám – boj s jedním kupcem', () => {
+    const home = village([knight(1), knight(2)]);
+    const w = worldOf([caravan(alongAt(60), { key: 'refugee:' + KEY, people: 1 })], home);
+    const target: JourneyIntent = {
+      ...attack,
+      body: { kind: 'attack', target: { ...T, key: 'refugee:' + KEY } },
+    };
+    let s = journey([1, 2]);
+    for (let i = 0; i < 6000 && s.caravanRaids === undefined && !journeyFinished(s); i++) {
+      s = stepJourney(s, s.tick + 1, [target], w).state;
+    }
+    const guards = s.caravanRaids![0]!.battle!.fighters.filter((f) => f.side === 'defend');
+    expect(guards.map((f) => f.id)).toEqual(['d:1']);
   });
 
   it('porážka – skupina jde domů, karavana jede dál bez kořisti', () => {

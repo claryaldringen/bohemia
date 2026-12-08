@@ -138,6 +138,22 @@ describe('karavana v boji přepadení (plán 2026-12-06-groups – Úloha B14)',
   });
 });
 
+describe('uprchlí kupci (news.md – Přepadení karavany, bod 1; plán zpráv – Úloha 4)', () => {
+  const party = { people: 2, carts: 0, cattle: 0, horses: 0 };
+  it('jdou pěšky jako noha s posádkou – bez vozů; v boji je kreslí boj', () => {
+    const [walk] = sceneTravellers([{ ...base, key: 'refugee:k', party }], null, CELL, null, NONE);
+    expect(walk!.column).toMatchObject({ carts: 0, helpers: 0, walkers: 2 });
+    const held = sceneTravellers(
+      [{ ...base, key: 'refugee:k', party, heldMs: 1_050_000 }],
+      null,
+      CELL,
+      null,
+      NONE,
+    );
+    expect(held).toEqual([]);
+  });
+});
+
 describe('kupci ve vsi zajedou k brance dvorce (markets.md – Dálkové karavany, Den ve vsi)', () => {
   const gate = { x: 120, z: 300 };
   const visit = (): SceneTraveller =>

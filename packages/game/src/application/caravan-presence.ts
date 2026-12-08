@@ -8,6 +8,8 @@ import { caravanPlaceAt, type CaravanPlace } from './caravans-on-cell';
 import type { JourneyRepository } from './journeys';
 import { upgradeJourney } from '../domain/war';
 import { caravanMapMilliDays, caravanMapStops } from './step-caravans';
+import { refugeeClock, refugeeKey, refugeePlaceAt, type RefugeePlace } from './caravan-raids';
+import { TIDINGS } from '../domain/world';
 
 // Přepadení karavany kupců (groups.md – bod 24; plán 2026-12-06-groups – Úloha B14): karavana na
 // mapě jako cíl Útoku (fakta kroku výpravy `CampaignWorld.caravansOn`, ověření Útoku) a zdržení
@@ -27,6 +29,10 @@ export interface CaravanHold {
   from: number;
   to: number | null;
   robbed: boolean;
+  /** Kolik kupců z vyhraného boje uteklo či je skupina nechala (`JourneyCaravanRaid.fled`). */
+  fled?: number;
+  /** Mapa boje (`JourneyCaravanRaid.cell`) – stopy přepadení. */
+  cell?: GridCell;
 }
 
 /** Zdržení karavan ze stavu výpravy `s` (záznamy přepadení; skončená výprava je nese dál). */
@@ -38,6 +44,8 @@ export function holdsOf(s: JourneyState): CaravanHold[] {
     from: r.from,
     to: r.battle !== undefined ? null : (r.to ?? r.from),
     robbed: r.robbed === true,
+    ...(r.fled !== undefined ? { fled: r.fled } : {}),
+    cell: { x: r.cell.x, y: r.cell.y },
   }));
 }
 
@@ -100,7 +108,9 @@ export function caravanAlong(place: CaravanPlace, t: number): number {
 }
 
 export interface CaravanPresenceDeps {
-  caravans: Pick<CaravanRepository, 'active' | 'maps' | 'knownPlague'>;
+  /** `raids` – uprchlí kupci (news.md – Přepadení karavany, bod 1); chybí – žádní. */
+  caravans: Pick<CaravanRepository, 'active' | 'maps' | 'knownPlague'> &
+    Partial<Pick<CaravanRepository, 'raids'>>;
   worldSeed: number;
   world: WorldClock;
   journeys: Pick<JourneyRepository, 'onCell' | 'checkpoint'>;
@@ -109,7 +119,8 @@ export interface CaravanPresenceDeps {
 /**
  * Karavany kupců na mapě `cell` ve skutečném okamžiku `nowMs` (fakta kroku výpravy a ověření Útoku):
  * poloha na ose (`along`), náklad v ruce, mince v ruce (nejméně 0) a zda ji drží běžící boj jiné
- * výpravy než `exceptJourneyId` (`held`). Přepadená karavana chybí.
+ * výpravy než `exceptJourneyId` (`held`). Přepadená karavana chybí. Za karavanami uprchlí kupci
+ * na mapě (`refugeePresencesOn` – jeden kupec, nic neveze).
  */
 export async function caravanPresencesOn(
   deps: CaravanPresenceDeps,
@@ -118,10 +129,11 @@ export async function caravanPresencesOn(
   exceptJourneyId: string,
 ): Promise<CaravanPresence[]> {
   if (nowMs < deps.world.startMs || nowMs >= deps.world.endMs) return [];
+  const refugees = await refugeePresencesOn(deps, cell, nowMs, exceptJourneyId);
   const near = (await deps.caravans.active()).filter((c) =>
     caravanPlanCells(deps.worldSeed, c.plan).some((p) => sameCell(p, cell)),
   );
-  if (near.length === 0) return [];
+  if (near.length === 0) return refugees;
   const [rows, plague, holds] = await Promise.all([
     deps.caravans.maps(),
     deps.caravans.knownPlague(),
@@ -153,6 +165,78 @@ export async function caravanPresencesOn(
       cargo: cargoOf(c),
       coins: Math.max(0, c.purse ?? 0),
       held,
+    });
+  }
+  return [...out, ...refugees];
+}
+
+/** Sousední mapa za `cell` na opačné straně než `from`. */
+const beyond = (cell: GridCell, from: GridCell): GridCell => ({
+  x: 2 * cell.x - from.x,
+  y: 2 * cell.y - from.y,
+});
+
+/**
+ * Uprchlí kupci, kteří jdou mapou `cell` (`refugeeOnCell`): bod osy mapy jako u karavany (mapa
+ * přepadení od půlky osy ke straně další mapy, mapa vsi od strany předchozí do půlky), jeden kupec
+ * se zbraní (`people` – kolik jich uteklo), nic neveze; v běžícím boji jiné výpravy `held`.
+ */
+async function refugeePresencesOn(
+  deps: CaravanPresenceDeps,
+  cell: GridCell,
+  nowMs: number,
+  exceptJourneyId: string,
+): Promise<CaravanPresence[]> {
+  const t = milliDayAt(nowMs, deps.world);
+  const found = await refugeesOnCell(deps, cell, t);
+  return found.map(({ key, place, held, people }) => ({
+    key,
+    cell: { ...cell },
+    prev: place.prev ?? beyond(cell, place.next!),
+    next: place.next ?? beyond(cell, place.prev!),
+    along: place.along,
+    cargo: {},
+    coins: 0,
+    held: held.some((h) => h.journeyId !== exceptJourneyId),
+    people,
+  }));
+}
+
+/** Uprchlí kupci na mapě (`refugeesOnCell`) – klíč, místo, boje, které je drží, a kolik jich jde. */
+export interface RefugeeOnCell {
+  key: string;
+  place: RefugeePlace;
+  held: CaravanHold[];
+  people: number;
+}
+
+/**
+ * Uprchlí kupci na mapě `cell` v herním čase `t` (tisíciny dne): klíč (`refugeeKey`), místo na cestě
+ * v jeho čase (`refugeeClock` – boj ho zdrží, chycený chybí) a běžící boje, které ho drží.
+ */
+export async function refugeesOnCell(
+  deps: Pick<CaravanPresenceDeps, 'caravans'> & Partial<Pick<CaravanPresenceDeps, 'journeys'>>,
+  cell: GridCell,
+  t: number,
+): Promise<RefugeeOnCell[]> {
+  if (deps.caravans.raids === undefined) return [];
+  const day = Math.floor(t / 1000);
+  const walking = (await deps.caravans.raids(day - TIDINGS.raidDays)).filter(
+    (r) => r.refugee !== undefined && !r.refugee.caught && !r.refugee.delivered,
+  );
+  if (walking.length === 0) return [];
+  const holds = deps.journeys ? await cellCaravanHolds(deps.journeys, cell) : [];
+  const out: RefugeeOnCell[] = [];
+  for (const trace of walking) {
+    const tc = refugeeClock(trace, holds, t);
+    const place = tc === null ? null : refugeePlaceAt(trace.refugee!, tc);
+    if (place === null || !sameCell(place.cell, cell)) continue;
+    const key = refugeeKey(trace.key);
+    out.push({
+      key,
+      place,
+      held: holds.filter((h) => h.key === key && h.to === null),
+      people: Math.max(1, trace.refugee!.people ?? 1),
     });
   }
   return out;

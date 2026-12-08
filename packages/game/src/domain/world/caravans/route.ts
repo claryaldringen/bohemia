@@ -123,7 +123,8 @@ function spanCost(ctx: Context, edge: CaravanEdge, from: number, to: number): Co
   let cost: Cost | null = ZERO;
   for (let i = from + step; step > 0 ? i <= to : i >= to; i += step) {
     const cell = edge.path[i]!;
-    if (ctx.avoid !== null && cellKey(cell) === ctx.avoid) {
+    const k = cellKey(cell);
+    if ((ctx.avoid !== null && k === ctx.avoid) || ctx.view.avoidCells?.has(k) === true) {
       cost = null;
       break;
     }

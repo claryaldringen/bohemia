@@ -36,6 +36,12 @@ export interface CaravanWorldView {
    * nákladů).
    */
   gain?(cell: GridCell): number;
+  /**
+   * Mapy přepadení, které kupci znají (news.md – Přepadení karavany, bod 4; Martin 8. 12. 2026) –
+   * klíče `x,y`; trasa přes ně nevede, kromě mapy, na které karavana stojí (bod plánu). Chybí –
+   * žádné.
+   */
+  readonly avoidCells?: ReadonlySet<string>;
 }
 
 /** Odjezd karavany roku – los ze seedu světa (`caravanDepartures`). */

@@ -95,6 +95,23 @@ describe('planCaravanRoute – bez faktů', () => {
   });
 });
 
+describe('planCaravanRoute – mapy přepadení (`avoidCells`; news.md – Přepadení karavany, bod 4)', () => {
+  it('objede mapu přepadení; prázdná množina = plán beze změny', () => {
+    const { plan, fromGate, toGate } = route(1, 0);
+    const gate = { kind: 'gate' as const, gate: fromGate };
+    const same = planCaravanRoute({ ...caravanView(1), avoidCells: new Set() }, gate, toGate);
+    expect(same).toEqual(plan);
+    const inner = { ...plan, legs: plan.legs.slice(1, -1) };
+    const cells = caravanPlanCells(1, inner).slice(0, -1);
+    const raided = cells[Math.floor(cells.length / 2)]!;
+    const view = { ...caravanView(1), avoidCells: new Set([key(raided)]) };
+    const other = planCaravanRoute(view, gate, toGate);
+    expect(other).not.toBeNull();
+    expect(caravanPlanCells(1, other!).map(key)).not.toContain(key(raided));
+    expect(other!.cost).toBeGreaterThan(plan.cost);
+  });
+});
+
 describe('planCaravanRoute – vozová cesta (milliDays)', () => {
   it('rychlejší mapy (590) zkrátí cestu a volba trasy je použije', () => {
     const { plan, fromGate, toGate } = route(1, 1);

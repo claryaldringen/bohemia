@@ -9,6 +9,8 @@ import type {
   MerchantCaravan,
 } from '../caravans';
 import type { VillageInbox } from '../inbox';
+import type { CaravanRaidTrace } from '../caravan-raids';
+import { TIDINGS } from '../../domain/world';
 
 // Svět karavan v paměti pro testy kroku (`stepCaravans`) – chová se jako adaptér DB: uložení jen
 // z dne, který byl načten (souběh), karavany, mýta a paměť moru jako kopie.
@@ -20,6 +22,8 @@ export class InMemoryCaravans implements CaravanRepository {
   /** Paměť kupců o moru – id vsi → den, kdy ho karavana poznala. */
   readonly plague = new Map<string, number>();
   rows: CaravanMapRow[] = [];
+  /** Stopy přepadení podle klíče karavany (`caravan_raid`). */
+  readonly traces = new Map<string, CaravanRaidTrace>();
   /** Uložení spadne (pád mezi zápisy do schránek a uložením světa). */
   failSave = false;
 
@@ -67,7 +71,18 @@ export class InMemoryCaravans implements CaravanRepository {
       if (seenDay === null) this.plague.delete(villageId);
       else this.plague.set(villageId, seenDay);
     }
+    for (const t of save.raids ?? []) this.traces.set(t.key, structuredClone(t));
+    for (const [k, t] of this.traces) {
+      if (t.day < save.day - TIDINGS.raidDays) this.traces.delete(k);
+    }
     return Promise.resolve(true);
+  }
+
+  raids(fromDay: number): Promise<CaravanRaidTrace[]> {
+    const list = [...this.traces.values()]
+      .filter((t) => t.day >= fromDay)
+      .sort((a, b) => (a.key < b.key ? -1 : 1));
+    return Promise.resolve(structuredClone(list));
   }
 }
 

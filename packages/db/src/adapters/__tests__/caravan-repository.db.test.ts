@@ -27,14 +27,16 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.execute(
-    sql`TRUNCATE "user", merchant_caravan, caravan_world, caravan_toll, caravan_plague CASCADE`,
+    sql`TRUNCATE "user", merchant_caravan, caravan_world, caravan_toll, caravan_plague, caravan_raid CASCADE`,
   );
 });
 
 afterAll(async () => {
   // svět karavan na dni 100–130 nenechávat – e2e worker na stejné databázi by ho dopočítával
   // do dneška (≈ 49 000 dní v jednom kroku – apps/web/e2e/global-setup.ts)
-  await db.execute(sql`TRUNCATE merchant_caravan, caravan_world, caravan_toll, caravan_plague`);
+  await db.execute(
+    sql`TRUNCATE merchant_caravan, caravan_world, caravan_toll, caravan_plague, caravan_raid`,
+  );
   await db.$client.end();
 });
 
@@ -441,5 +443,29 @@ describe('CaravanRepository (Drizzle)', () => {
     expect(await repo.knownPlague()).toEqual(new Map([[b, 139]]));
     await db.delete(schema.village).where(sql`${schema.village.id} = ${b}`);
     expect(await repo.knownPlague()).toEqual(new Map());
+  });
+  it('stopy přepadení: uloží se s krokem, uprchlík se přepíše, starší než rok se smažou (plán zpráv – Úloha 4)', async () => {
+    const refugee = {
+      villageId: 'v:1,1',
+      cells: [
+        { x: 0, y: 0 },
+        { x: 1, y: 1 },
+      ],
+      start: 99_400,
+      people: 2,
+    };
+    const old = { key: 'caravan:599:4', cell: { x: -3, y: 2 }, day: 10 };
+    const fresh = { key: 'caravan:600:1', cell: { x: 0, y: 0 }, day: 99, refugee };
+    expect(await repo.saveDay(save({ day: 50, startedDay: 50, raids: [old] }))).toBe(true);
+    expect(await repo.raids(0)).toEqual([old]);
+    expect(await repo.saveDay(save({ fromDay: 50, raids: [fresh] }))).toBe(true);
+    expect(await repo.raids(0)).toEqual([old, fresh]);
+    expect(await repo.raids(11)).toEqual([fresh]);
+    const caught = { ...fresh, refugee: { ...refugee, caught: true as const, holds: ['j:1'] } };
+    expect(await repo.saveDay(save({ fromDay: 100, day: 101, raids: [caught] }))).toBe(true);
+    expect(await repo.raids(0)).toEqual([old, caught]);
+    // rok po přepadení stopy zmizí (`TIDINGS.raidDays`)
+    expect(await repo.saveDay(save({ fromDay: 101, day: 10 + 366 }))).toBe(true);
+    expect(await repo.raids(0)).toEqual([caught]);
   });
 });

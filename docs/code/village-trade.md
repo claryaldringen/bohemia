@@ -1294,6 +1294,8 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     (`caravan-turned` vsi každé hlídky; nový plán s `avoid` a `turnBack`; bez objížďky k cílové
     bráně nový cíl `MerchantCaravan.toGate` – jiná brána, uloží se s karavanou); obojí si kupci
     zapamatují (`caravan_toll` = součet, mapa zdarma záznam smaže).
+    Stopy přepadení a karavana, která se mapě přepadení vyhne (`avoidKnownRaids`,
+    `CaravanWorldView.avoidCells`) – docs/code/news.md – Přepadení.
     Nakonec zastávka – `merchants-arrive` (klíč karavany, `foodDays` – celé dny cesty do vjezdu na
     `CARAVANS.foodStops`. (druhou) další mapu se zastávkou na plánu – první projede bez dne ve vsi –,
     bez ní do výstupní brány, nejméně 1, nejvýš `CARAVANS.foodDaysMax`) každé živé vsi mapy, jejíž

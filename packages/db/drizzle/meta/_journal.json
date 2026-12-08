@@ -435,6 +435,13 @@
       "when": 1796695123453,
       "tag": "0062_journey_per_player",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796725582820,
+      "tag": "0063_caravan_raid",
+      "breakpoints": true
     }
   ]
 }

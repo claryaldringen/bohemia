@@ -2,6 +2,7 @@ import type { Landscape } from '../domain/landscape';
 import type { CaravanLedgerEntry, TradeGoods } from '../domain/village';
 import type { GridCell } from '../domain/village/people/world-grid';
 import type { CaravanPlan, CaravanPoint, Tiding } from '../domain/world';
+import type { CaravanRaidTrace } from './caravan-raids';
 
 // Svět dálkových karavan kupců (markets.md – Mýto a cesty karavan, Dálkové karavany; plán mostů
 // 2026-12-04 – Úloha 5): karavany na cestě, paměť kupců o mýtech a fakta map se sídly. Krok světa
@@ -168,11 +169,17 @@ export interface CaravanDaySave {
    * zapomenout (karavana tam mor už nenašla).
    */
   readonly plague: ReadonlyMap<string, number | null>;
+  /**
+   * Nové a změněné stopy přepadení (news.md – Přepadení karavany; plán zpráv – Úloha 4) – nahradí
+   * uložené podle klíče; stopy starší než `TIDINGS.raidDays` od dne kroku úložiště smaže. Chybí –
+   * žádné.
+   */
+  readonly raids?: readonly CaravanRaidTrace[];
 }
 
 /**
  * Port: úložiště světa karavan (`merchant_caravan`, `caravan_world`, `caravan_toll`,
- * `caravan_plague`) a fakta map
+ * `caravan_plague`, `caravan_raid`) a fakta map
  * se sídly (`settlement` ⋈ `village`).
  */
 export interface CaravanRepository {
@@ -203,6 +210,11 @@ export interface CaravanRepository {
    * a nic se nezapsalo.
    */
   saveDay(save: CaravanDaySave): Promise<boolean>;
+  /**
+   * Stopy přepadení ze dne `fromDay` a pozdějších (news.md – Přepadení karavany, body 1 a 2),
+   * seřazené podle klíče.
+   */
+  raids(fromDay: number): Promise<CaravanRaidTrace[]>;
 }
 
 /**

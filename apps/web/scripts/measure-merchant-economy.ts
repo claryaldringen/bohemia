@@ -196,6 +196,7 @@ async function main(): Promise<void> {
     knownPlague: () => base.knownPlague(),
     maps: () => base.maps(),
     mapsOn: (cells) => base.mapsOn(cells),
+    raids: (fromDay) => base.raids(fromDay),
     saveDay: async (save) => {
       record.saved = save;
       return base.saveDay(save);

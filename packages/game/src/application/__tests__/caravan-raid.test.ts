@@ -106,7 +106,15 @@ describe('Zdržení karavany bojem – svět karavan', () => {
   it('záznamy výpravy – běžící bez `to`, skončené s ním', () => {
     const running = holdsOf(raidState('j2', 'k', 1000));
     expect(running).toEqual([
-      { id: 'j2:3', key: 'k', journeyId: 'j2', from: 1000, to: null, robbed: false },
+      {
+        id: 'j2:3',
+        key: 'k',
+        journeyId: 'j2',
+        from: 1000,
+        to: null,
+        robbed: false,
+        cell: { x: 0, y: 0 },
+      },
     ]);
     expect(holdsOf(raidState('j2', 'k', 1000, 1200, true))[0]).toMatchObject({
       to: 1200,

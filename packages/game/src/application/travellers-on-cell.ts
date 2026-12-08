@@ -2,6 +2,7 @@ import { milliDayAt, realTimeOfMilliDay } from '../domain/calendar';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
 import type { TradeGoods } from '../domain/village/types';
 import type { TravelKind, TravelParty } from '../domain/world/travel-legs';
+import { refugeesOnCell } from './caravan-presence';
 import { caravansOnCell, type CaravansOnCellDeps } from './caravans-on-cell';
 import type { SettlementRepository } from './settlements';
 import type { TravelLegRecord, TravelRepository } from './travel-legs';
@@ -89,7 +90,9 @@ function legTraveller(
 
 /**
  * Kdo jde mapou `cell` ve skutečném okamžiku `nowMs` (hodiny světa): karavany kupců
- * (`caravansOnCell`) a za nimi nohy registru cest podle klíče. Mimo běh světa nic.
+ * (`caravansOnCell`), uprchlí kupci (`refugeesOnCell` – karavana s posádkou jednoho člověka, jde
+ * od místa boje či ke vsi – `prev` / `next` null; news.md – Přepadení karavany, bod 1) a za nimi
+ * nohy registru cest podle klíče. Mimo běh světa nic.
  */
 export async function travellersOnCell(
   deps: TravellersOnCellDeps,
@@ -98,8 +101,9 @@ export async function travellersOnCell(
 ): Promise<TravellerOnCell[]> {
   if (nowMs < deps.world.startMs || nowMs >= deps.world.endMs) return [];
   const t = milliDayAt(nowMs, deps.world);
-  const [caravans, legs] = await Promise.all([
+  const [caravans, refugees, legs] = await Promise.all([
     caravansOnCell(deps, cell, nowMs),
+    refugeesOnCell(deps, cell, t),
     deps.travel.onCell(cell, t),
   ]);
   const out: TravellerOnCell[] = caravans.map(({ held, ...c }) => ({
@@ -107,6 +111,19 @@ export async function travellersOnCell(
     kind: 'caravan',
     ...(held ? { heldMs: nowMs } : {}),
   }));
+  for (const { key, place, held, people } of refugees) {
+    out.push({
+      key,
+      kind: 'caravan',
+      prev: place.prev,
+      next: place.next,
+      enterMs: realTimeOfMilliDay(place.enter, deps.world),
+      exitMs: realTimeOfMilliDay(place.exit, deps.world),
+      waiting: false,
+      party: { people, carts: 0, cattle: 0, horses: 0 },
+      ...(held.length > 0 ? { heldMs: nowMs } : {}),
+    });
+  }
   for (const leg of [...legs].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))) {
     const traveller = legTraveller(leg, cell, t, deps);
     if (traveller) out.push(traveller);

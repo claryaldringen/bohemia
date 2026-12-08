@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import {
   DISCOVERIES,
   isCurrentDigest,
@@ -10,10 +10,13 @@ import {
   type MerchantCaravan,
   type Tiding,
   type TidingFact,
+  TIDINGS,
+  type CaravanRaidTrace,
 } from '@bohemia/game';
 import type { Database } from '../client';
 import {
   caravanPlague,
+  caravanRaid,
   caravanToll,
   caravanWorld,
   merchantCaravan,
@@ -241,6 +244,20 @@ export function createCaravanRepository(db: Database): CaravanRepository {
       );
     },
 
+    async raids(fromDay): Promise<CaravanRaidTrace[]> {
+      const rows = await db
+        .select()
+        .from(caravanRaid)
+        .where(gte(caravanRaid.day, fromDay))
+        .orderBy(asc(caravanRaid.key));
+      return rows.map((r) => ({
+        key: r.key,
+        cell: { x: r.x, y: r.y },
+        day: r.day,
+        ...(r.refugee ? { refugee: r.refugee } : {}),
+      }));
+    },
+
     async saveDay(save): Promise<boolean> {
       return db.transaction(async (tx) => {
         const locked = await tx.execute<{ day: number }>(
@@ -312,6 +329,26 @@ export function createCaravanRepository(db: Database): CaravanRepository {
         if (healed.length > 0) {
           await tx.delete(caravanPlague).where(inArray(caravanPlague.villageId, healed));
         }
+        // stopy přepadení (plán zpráv – Úloha 4): nové a změněné celé, starší než rok pryč
+        const raids = save.raids ?? [];
+        if (raids.length > 0) {
+          await tx
+            .insert(caravanRaid)
+            .values(
+              raids.map((r) => ({
+                key: r.key,
+                x: r.cell.x,
+                y: r.cell.y,
+                day: r.day,
+                refugee: r.refugee ?? null,
+              })),
+            )
+            .onConflictDoUpdate({
+              target: caravanRaid.key,
+              set: { refugee: sql`excluded.refugee` },
+            });
+        }
+        await tx.delete(caravanRaid).where(lt(caravanRaid.day, save.day - TIDINGS.raidDays));
         return true;
       });
     },
