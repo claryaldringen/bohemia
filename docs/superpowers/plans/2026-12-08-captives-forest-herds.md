@@ -631,6 +631,14 @@ export interface StrayHerd {
 
 ---
 
+## Odpovědi Martina (8. 12. 2026)
+
+- **Otázky 1 a 2 – hlídka:** „Hlídka funguje stejně jako jakákoliv jiná hlídka ve hře - bude prostě
+  hlídat cestu od domu či domů se zajatci“ (groups.md, řádek 50). Žádná zvláštní vzdálenost ani
+  zvláštní hlídka: hlídka = obyčejný rozkaz Stráž (trvá jako každá Stráž); zajatec, který se
+  pokusí odejít, je na cestě obyčejný člověk cizího rodu a Stráž ho dostihne jako kohokoli
+  (neozbrojený se vzdá – řádek 43). `CAPTIVES` nemá číslo dosahu hlídky.
+
 ## Otevřené otázky pro Martina
 
 Každá mění hru a v bodech 39–49 není. Plán zatím staví na doporučení (jedno číslo či podmínka v `CAPTIVES`, snadno se změní).
