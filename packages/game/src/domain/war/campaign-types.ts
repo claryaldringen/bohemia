@@ -15,7 +15,12 @@ import type { FlightMode } from '../village/types';
 import type { GridCell } from '../village/people/world-grid';
 import type { AlarmOwner, CampaignAlarm } from './alarm-types';
 import type { BattleState } from './battle';
-import type { CaravanPresence, JourneyCommand, PartyPresence } from './journey-types';
+import type {
+  CaravanPresence,
+  JourneyCommand,
+  JourneyRecruit,
+  PartyPresence,
+} from './journey-types';
 import type { MarchGridMemo, Pos } from './march-grid';
 import type { PatrolPoint } from './patrol-types';
 import type { KnowledgeOut, SeenCell } from './seen';
@@ -141,6 +146,45 @@ export interface FightCommand {
   journeyId: string;
   tick: number;
   body: Extract<JourneyCommand, { kind: 'army-losses' | 'engaged' | 'released' }>;
+}
+
+/**
+ * Předání jednotek výpravě jiného hráče (plán 2026-12-08-captives-forest-herds – Úloha 2; groups.md –
+ * Zajetí, les a dobytek – rozhodnutí plánu 3): lidé `body` přejdou k hráči `playerId` – do jeho
+ * výpravy (`JourneyRepository.activeIn` hráče a vsi `villageId`), nebo do nové s domovem `villageId`
+ * (`deliverAdoptions`). `tick` = takt výpravy, která lidi předala.
+ */
+export interface UnitAdoption {
+  playerId: string;
+  /** Ves, ke které výprava patří (`JourneyRepository.activeIn`); u nové výpravy její domov. */
+  villageId: string;
+  tick: number;
+  body: AdoptBody;
+}
+
+/**
+ * Záměr předání (`adoptUnits`): předaní lidé `people` stojí v nové skupině na místě `pos` mapy `cell`
+ * a dostanou rozkaz `then` (chybí – stojí a čekají jako každá skupina bez rozkazu). `adoptId` je
+ * jedinečné – totéž předání podruhé (doručení po pádu) nic.
+ */
+export interface AdoptBody {
+  kind: 'adopt';
+  adoptId: string;
+  cell: GridCell;
+  pos: Pos;
+  people: AdoptedPerson[];
+  then?: { kind: 'home' };
+}
+
+/** Předaný člověk – ves nese `recruit.ref`, `home` je dvorec jeho vsi (`addHome`). */
+export interface AdoptedPerson {
+  recruit: JourneyRecruit;
+  home: CampaignVillage;
+  /**
+   * Uprchlý zajatec – klíč zajetí (`Prisoner.id`): ves ho má pryč v zajetí, ne s výpravou – doma
+   * dostane `captive-returns` místo `away-ends` (`JourneyMember.escapee`).
+   */
+  escapee?: string;
 }
 
 /**
@@ -620,6 +664,8 @@ export interface CampaignOutbox {
   journeyCommands?: FightCommand[];
   /** Útoky, kterými vzniká válka (boj s hlídkou, otevření boje skupin); `startWarByAttack`. */
   attacks?: CampaignAttack[];
+  /** Předání jednotek výpravám jiných hráčů (`deliverAdoptions`); chybí – žádné. */
+  adoptions?: UnitAdoption[];
 }
 
 /** Výsledek `stepCampaign`. */

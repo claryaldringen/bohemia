@@ -36,6 +36,7 @@ import {
   type PlayerLockOptions,
 } from '@bohemia/db';
 import {
+  adoptionJourneyStart,
   cedeVillages,
   checkCede,
   houseAtWarOn,
@@ -333,5 +334,22 @@ export function warDepsOf(deps: GameDeps): WarDeps {
  * výprav; docs/code/journey.md – Útok a boj skupin): záměry cílovým výpravám a válka prvním útokem.
  */
 export function fightDeliveryDeps(deps: GameDeps): FightDeliveryDeps {
-  return { journeys: deps.journeys, war: warDepsOf(deps) };
+  const messengers = deps.messengers;
+  return {
+    journeys: deps.journeys,
+    war: warDepsOf(deps),
+    // předání jednotek výpravě jiného hráče – nová výprava od dvorce jeho vsi (docs/code/journey.md
+    // – Předání jednotek jinému hráči)
+    ...(messengers
+      ? {
+          adoption: {
+            journeys: deps.journeys,
+            get world(): WorldClock {
+              return messengers.world;
+            },
+            journeyStart: adoptionJourneyStart(messengers),
+          },
+        }
+      : {}),
+  };
 }

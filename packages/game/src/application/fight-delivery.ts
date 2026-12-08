@@ -1,6 +1,7 @@
 import type { CampaignOutbox, FightCommand } from '../domain/war';
 import { startWarByAttack, type WarDeps } from './declare-war';
 import type { JourneyRepository } from './journeys';
+import { deliverAdoptions, type UnitAdoptionDeps } from './unit-adoption';
 
 // Doručení konce boje ze schránky bodu – společné pro tažení u hlídky (patrols.md – Vojsko proti
 // hlídce, body 3 a 4) a boj skupin výprav (groups.md – Rozhodnutí plánu 7, 9 a 11; plán
@@ -11,6 +12,8 @@ import type { JourneyRepository } from './journeys';
 export interface FightDeliveryDeps {
   journeys: Pick<JourneyRepository, 'checkpoint' | 'intentsAfter' | 'addIntent'>;
   war: WarDeps;
+  /** Předání jednotek výpravám jiných hráčů (`deliverAdoptions`); chybí – předání se nedoručí. */
+  adoption?: UnitAdoptionDeps;
 }
 
 /**
@@ -25,6 +28,8 @@ export interface FightDeliveryDeps {
  *   válka, jen střet (opakované doručení tak válku nezdvojí). Boj uvnitř rodu (groups.md, bod 15)
  *   válku nezačne – prozatímně, nahradí ho Úloha B13 (body 16–19 – odtržení s válkou). Chráněný
  *   nebo zaniklý rod – válka nevznikne, boj už proběhl (rozkaz ochranu ověřil).
+ * - **předání jednotek** (`adoptions` – plán 2026-12-08-captives-forest-herds, Úloha 2) výpravám
+ *   hráčů, kteří lidi dostávají (`deliverAdoptions`), po záměrech z boje.
  */
 export async function deliverFightOutbox(
   deps: FightDeliveryDeps,
@@ -37,6 +42,7 @@ export async function deliverFightOutbox(
     const tick = await queueFightCommand(deps.journeys, command, after.get(command.journeyId));
     if (tick !== null) after.set(command.journeyId, tick);
   }
+  if (deps.adoption && outbox.adoptions) await deliverAdoptions(deps.adoption, outbox.adoptions);
   if (attackerHouseId === null) return;
   for (const attack of outbox.attacks ?? []) {
     if (attack.defenderHouseId === attackerHouseId) continue;

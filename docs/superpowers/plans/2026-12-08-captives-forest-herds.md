@@ -167,7 +167,7 @@ export interface UnitAdoptionDeps {
 }
 ```
 
-- [ ] **Step 1: Failing testy jádra** (`journey-adopt.test.ts`):
+- [x] **Step 1: Failing testy jádra** (`journey-adopt.test.ts`):
 
 ```ts
 it('předané lidi postaví v nové skupině na pos a s then home je pošle domů', …
@@ -178,13 +178,24 @@ it('escapee doma pošle captive-returns home, ne away-ends', …
 it('vcelku = po 1 / 7 / 40 taktech přes JSON', …
 ```
 
-- [ ] **Step 2:** `npm test -w @bohemia/game -- journey-adopt` → FAIL (`adoptUnits` neexistuje).
-- [ ] **Step 3: Implementovat `adoptUnits`** – záměr `{ kind: 'adopt', … }` jako `JourneyCommand` přijatý i od cizího hráče (jako `alarm` – `stepJourney` `accepted`); nová skupina z `nextId`, hlouček na `pos` s pamětí cesty (`joinAtHome` vzor), `addHome` pro ves každého člověka, `then` přes `orderParty` (`home`) nebo `enter` (Úloha 7 – do té doby jen `home`); `adoptId` do `adopted`. `newJourney` s `adopt` udělá totéž místo `recruits`. `finishGroup` člověku s `escapee` pošle `captive-returns { role: 'home', prisonerId, personId }`.
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5: Failing test aplikace** (`unit-adoption.test.ts`, repozitář v paměti): hráč s výpravou ve vsi → záměr v taktu `max(tick, bod + 1)`; bez výpravy → `create` s `newJourney({ adopt })`; skončená výprava → nová; doručení podruhé → žádný druhý záměr ani výprava (Review Focus 4).
-- [ ] **Step 6:** FAIL → implementovat `deliverAdoptions` (vzor `queueFightCommand` – stejné tělo už zapsané se nezapíše; souběžné založení: po neúspěšném `create` znovu `activeIn` a záměr) a zavolat ji z `deliverFightOutbox` (`outbox.adoptions`); `step-journeys.ts` dá `step.adoptions` do schránky. Port `journeyStart` složí worker (`apps/worker/src/main.ts`) z `journeyHome` v `expedition.ts`.
-- [ ] **Step 7:** PASS, `npm run typecheck && npm run lint && npm run test`.
-- [ ] **Step 8:** `docs/code/journey.md` – nová sekce „Předání jednotek jinému hráči“; commit `feat(game): předání jednotek výpravě jiného hráče`.
+- [x] **Step 2:** `npm test -w @bohemia/game -- journey-adopt` → FAIL (`adoptUnits` neexistuje).
+- [x] **Step 3: Implementovat `adoptUnits`** – záměr `{ kind: 'adopt', … }` jako `JourneyCommand` přijatý i od cizího hráče (jako `alarm` – `stepJourney` `accepted`); nová skupina z `nextId`, hlouček na `pos` s pamětí cesty (`joinAtHome` vzor), `addHome` pro ves každého člověka, `then` přes `orderParty` (`home`) nebo `enter` (Úloha 7 – do té doby jen `home`); `adoptId` do `adopted`. `newJourney` s `adopt` udělá totéž místo `recruits`. `finishGroup` člověku s `escapee` pošle `captive-returns { role: 'home', prisonerId, personId }`.
+- [x] **Step 4:** PASS.
+- [x] **Step 5: Failing test aplikace** (`unit-adoption.test.ts`, repozitář v paměti): hráč s výpravou ve vsi → záměr v taktu `max(tick, bod + 1)`; bez výpravy → `create` s `newJourney({ adopt })`; skončená výprava → nová; doručení podruhé → žádný druhý záměr ani výprava (Review Focus 4).
+- [x] **Step 6:** FAIL → implementovat `deliverAdoptions` (vzor `queueFightCommand` – stejné tělo už zapsané se nezapíše; souběžné založení: po neúspěšném `create` znovu `activeIn` a záměr) a zavolat ji z `deliverFightOutbox` (`outbox.adoptions`); `step-journeys.ts` dá `step.adoptions` do schránky. Port `journeyStart` složí worker (`apps/worker/src/main.ts`) z `journeyHome` v `expedition.ts`.
+- [x] **Step 7:** PASS, `npm run typecheck && npm run lint && npm run test`.
+- [x] **Step 8:** `docs/code/journey.md` – nová sekce „Předání jednotek jinému hráči“; commit `feat(game): předání jednotek výpravě jiného hráče`.
+
+Hotovo – odchylky: `AdoptBody` zatím bez `animals` a `then.enter`, `AdoptedPerson` bez `captive`
+(přidají Úlohy 4, 7 a 13) a bez `foodKg` (nese ho `recruit.foodKg`); `adoptUnits(s, body, tick)` bez
+`out`. `accepted` se nemění – záměr `adopt` zapisuje doručení za hráče cílové výpravy (jako
+`queueFightCommand`) a `journeyTick` ho přijme jen od něj (jako `muster`). `UnitAdoptionDeps` má
+navíc `world` (založení nové výpravy); port `journeyStart` je `adoptionJourneyStart` v aplikaci
+(z `placeOf` svolání, teď exportovaného jako `journeyPlaceOf`) a zapojuje ho `fightDeliveryDeps`
+v `packages/server/src/deps.ts`, odkud ho bere worker. Navíc: `strandedIntents` vrátí nepřijaté
+předání do `adoptions` (výprava skončila dřív, doručení založí novou) a `LoadedStep` sčítá
+`adoptions` přes načítání map. Člověk, jehož číslo už ve výpravě má člověk jiné vsi, se při předání
+přeskočí (čísla lidí jsou ve výpravě jedinečná) – musí vyřešit Úloha 4 (zajatci z cizích vsí).
 
 ---
 

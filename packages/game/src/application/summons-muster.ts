@@ -36,7 +36,10 @@ interface MusterJourney {
 type Muster = Extract<JourneyCommand, { kind: 'muster' }>;
 
 /** Místo vsi na mapě světa (dvorec) – odříznutý nováček a sídlo bez místa: null. */
-async function placeOf(deps: MessengerDeps, v: VillageRecord): Promise<CampaignVillage | null> {
+export async function journeyPlaceOf(
+  deps: MessengerDeps,
+  v: VillageRecord,
+): Promise<CampaignVillage | null> {
   const settlement = await deps.settlements.find(v.settlementId);
   if (!settlement || isIsolated(settlement) || !settlement.worldCell) return null;
   const cell = { x: settlement.worldCell.x, y: settlement.worldCell.y };
@@ -69,12 +72,12 @@ export async function musterMen(
   },
 ): Promise<PersonRef[] | null> {
   const target = await deps.villages.find(input.targetVillageId);
-  const to = target ? await placeOf(deps, target) : null;
+  const to = target ? await journeyPlaceOf(deps, target) : null;
   if (!to) return null;
   const order: JourneyOrder = { kind: 'go', cell: { ...to.cell }, pos: { ...to.pos } };
   const homeId = input.home ?? input.men[0]?.villageId;
   const homeRecord = homeId === undefined ? null : await deps.villages.find(homeId);
-  const journeyHomePlace = homeRecord ? await placeOf(deps, homeRecord) : null;
+  const journeyHomePlace = homeRecord ? await journeyPlaceOf(deps, homeRecord) : null;
   if (!journeyHomePlace) return null;
   const homes: CampaignVillage[] = [];
   const byVillage = new Map<string, number[]>();
@@ -83,7 +86,7 @@ export async function musterMen(
   }
   for (const villageId of byVillage.keys()) {
     const record = await deps.villages.find(villageId);
-    const place = record ? await placeOf(deps, record) : null;
+    const place = record ? await journeyPlaceOf(deps, record) : null;
     if (!place) return null;
     homes.push(place);
   }
@@ -132,7 +135,7 @@ export async function leadServiceMen(
   if ((await deps.settlements.find(host?.settlementId ?? ''))?.ownerId !== input.playerId) {
     return [];
   }
-  const at = host ? await placeOf(deps, host) : null;
+  const at = host ? await journeyPlaceOf(deps, host) : null;
   if (!host || !at) return null;
   const guests = (host.state.guests ?? []).filter(
     (g) => g.kind === 'service' && input.men.some((r) => sameRef(r, g.ref)),
@@ -140,7 +143,7 @@ export async function leadServiceMen(
   const homes: CampaignVillage[] = [];
   for (const villageId of new Set(guests.map((g) => g.ref.villageId))) {
     const record = await deps.villages.find(villageId);
-    const place = record ? await placeOf(deps, record) : null;
+    const place = record ? await journeyPlaceOf(deps, record) : null;
     if (place) homes.push(place);
   }
   const ok = new Set(homes.map((h) => h.villageId));

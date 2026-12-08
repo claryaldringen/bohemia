@@ -9,6 +9,7 @@ import type {
   FightCommand,
   CampaignNotice,
   CampaignWorld,
+  UnitAdoption,
 } from './campaign-types';
 import { mapFordsClosed, marchGrid, type MarchGrid, type Pos } from './march-grid';
 import type { Lookout } from './lookouts';
@@ -59,6 +60,8 @@ export interface TickOut {
   /** Záměry napadeným výpravám z boje skupin (`JourneyStep.journeyCommands` – groups Úloha A2). */
   fightCommands?: FightCommand[];
   attacks?: CampaignAttack[];
+  /** Předání jednotek výpravám jiných hráčů (`JourneyStep.adoptions` – `adoptUnits`). */
+  adoptions?: UnitAdoption[];
 }
 
 /** Mřížky pochodu jednoho volání (políčko a den; napříč voláními `world.grids`). */

@@ -2185,7 +2185,7 @@ jen pošle muže a nebo je sám vede“). Svolaní muži jdou jako nová skupina
   neplatí, se zahodí a skupina stojí. `newMusterJourney(input, command, clock)` – nová výprava jen
   se svolanými (`newJourney` bez lidí, prázdná skupina 0 se zahodí).
 - **Vede je sám** – `musterMen(deps, { playerId, men, targetVillageId, npcLead?, home?, serviceDays? })`
-  (`MessengerDeps`): místo vsi srazu a vsí mužů (`placeOf` – sídlo s místem na mapě světa, dvorec
+  (`MessengerDeps`): místo vsi srazu a vsí mužů (`journeyPlaceOf` – sídlo s místem na mapě světa, dvorec
   `journeyHome`); muži doma a zdraví (`away` žádné, ne `isInjured`, číslo, které ve výpravě má
   člověk jiné vsi, ne) odejdou s výpravou (`away` `journey`), rozkaz Jdi k dvorci vsi srazu. Běží-li
   výprava hráče (`activeIn` s vsí `home`), záměr `muster` (takt jako posel – den po `lastDay` vsí
@@ -2363,3 +2363,39 @@ groups.md – bod 24 (Martin 6. 12. 2026: „Ano smí“) a Doplnění při Úlo
   a síla, bez války, vítězství s kořistí, odvedení kupci svobodní křesťané, porážka, karavana mimo mapu či držená, vcelku = po kouscích,
   nosnost), `application/__tests__/caravan-raid.test.ts` (zdržení ve světě, čas karavany, fakta
   a pohled).
+
+## Předání jednotek jinému hráči (plán 2026-12-08-captives-forest-herds – Úloha 2 – `domain/war/journey-adopt.ts`, `application/unit-adoption.ts`)
+
+groups.md – Zajetí, les a dobytek – rozhodnutí plánu 3. Společný základ pro lidi, kteří přestanou
+patřit jedné výpravě a přejdou k jinému hráči (uprchlý zajatec domů; později útěk do lesa
+a cizí stádo). Kdo předání vytvoří, pošle i událost do vsi – tady se jen postaví nová skupina.
+
+- **Tvar** (`campaign-types.ts`) – `UnitAdoption { playerId, villageId, tick, body }`: komu, ke
+  které vsi výprava patří (`JourneyRepository.activeIn`; domov nové výpravy) a takt výpravy, která
+  lidi předala. `AdoptBody { kind: 'adopt', adoptId, cell, pos, people, then? }` je zároveň příkaz
+  `JourneyCommand`; `AdoptedPerson { recruit, home, escapee? }` – `home` je dvorec vsi člověka.
+  Výstup: `TickOut.adoptions`, `JourneyStep.adoptions`, `LoadedStep.adoptions`,
+  `CampaignOutbox.adoptions`.
+- **Příjem** – `adoptUnits(s, body, tick)`: `adoptId` v `JourneyState.adopted` – nic (doručení po
+  pádu); jinak domov každého (`addHome`), nová skupina s jedním hloučkem na `pos` mapy `cell`
+  (paměť cesty prázdná), `then` „Domů“ přes `orderParty`, bez `then` skupina stojí od `tick`
+  (`JOURNEY.waitDays`). Kdo ve výpravě už je – nebo jehož číslo má člověk jiné vsi (čísla lidí jsou
+  ve výpravě jedinečná – Lidé z víc vsí) –, se přeskočí. Záměr `adopt` přijme `journeyTick` jen od
+  hráče výpravy (doručení ho zapisuje za něj), z webu nejde. `newJourney` s `adopt` založí výpravu,
+  jejíž jedinou skupinou jsou předaní (`recruits` se nečtou).
+- **Uprchlý zajatec** – `JourneyMember.escapee` (klíč zajetí): ves ho má pryč v zajetí, ne
+  s výpravou – `finishGroup` mu po dojetí pošle `captive-returns` (`role: 'home'`) a do `away-ends`
+  ho nedá.
+- **Výprava skončí dřív** – záměr `adopt`, na který skončená výprava nedošla (a `adopted` ho nemá),
+  dá `strandedIntents` zpět do `adoptions` (hráč výpravy, ves `home`) – doručení založí novou.
+- **Doručení** – `deliverAdoptions(deps, adoptions)` z `deliverFightOutbox` (po záměrech z boje;
+  `FightDeliveryDeps.adoption`, ve workeru `fightDeliveryDeps` z `messengers`): běží-li výprava hráče
+  ve vsi, záměr `adopt` v taktu `max(tick, bod + 1)` za hráče výpravy – ne, má-li ho už v `adopted`
+  nebo v záměrech od taktu předání; jinak `journeyStart` (`adoptionJourneyStart` – rod hráče a dvorec
+  vsi `journeyPlaceOf`, null – předání se zahodí) a `create`. Výprava mezitím skončila nebo ji založil
+  souběžný zápis (jedna běžící na hráče) – znovu, nejvýš `TRIES`, pak chyba a schránka zůstane.
+- **Testy** – `war/__tests__/journey-adopt.test.ts` (nová skupina na místě, Domů, čekání, stejné
+  `adoptId`, cizí hráč, `escapee`, nová výprava, skončená výprava, vcelku = po 1 / 7 / 40 taktech),
+  `application/__tests__/unit-adoption.test.ts` (záměr, bod za taktem, nová výprava, skončená,
+  doručení podruhé, souběh, zaniklý rod), `step-journeys-fight.test.ts` (schránka bodu doručená
+  dvakrát – jeden záměr).

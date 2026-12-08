@@ -19,13 +19,16 @@ import {
   stampNotices,
 } from './campaign-tick';
 import type {
+  AdoptBody,
   CampaignAttack,
   FightCommand,
   CampaignNotice,
   CampaignVillage,
   CampaignWorld,
+  UnitAdoption,
 } from './campaign-types';
 import type { HuntStart } from './hunt-beaters';
+import { adoptUnits } from './journey-adopt';
 import {
   journeyAlarmDay,
   journeyAlarmEnd,
@@ -120,6 +123,11 @@ export interface NewJourney {
   hunt?: HuntStart;
   /** Výprava v místní mřížce rodu – lov odříznutého nováčka (`JourneyState.localGrid`). */
   localGrid?: true;
+  /**
+   * Předání od jiné výpravy (`deliverAdoptions` – hráč výpravu nemá): jediná skupina výpravy jsou
+   * předaní lidé (`adoptUnits`), `recruits` se nečtou.
+   */
+  adopt?: AdoptBody;
 }
 
 /**
@@ -130,7 +138,8 @@ export interface NewJourney {
  */
 export function newJourney(input: NewJourney, clock: WorldClock): JourneyState {
   const tick = tickOfMs(input.startMs, clock);
-  const people = input.recruits.length > 0 || input.hunt === undefined;
+  const people =
+    input.adopt === undefined && (input.recruits.length > 0 || input.hunt === undefined);
   const state: JourneyState = {
     kind: 'journey',
     id: input.id,
@@ -143,7 +152,7 @@ export function newJourney(input: NewJourney, clock: WorldClock): JourneyState {
     houseId: input.houseId,
     home: structuredClone(input.home),
     ...(input.localGrid ? { localGrid: true as const } : {}),
-    members: input.recruits.map((r) => recruitMember(r, 0)),
+    members: input.adopt === undefined ? input.recruits.map((r) => recruitMember(r, 0)) : [],
     groups: people
       ? [
           {
@@ -167,6 +176,7 @@ export function newJourney(input: NewJourney, clock: WorldClock): JourneyState {
   if (people) joinCarts(state, input.carts ?? [], 0);
   if (input.order && people) orderParty(state, state.parties[0]!, input.order, state.groups[0]!);
   if (input.hunt) startHunt(state, input.hunt, tick);
+  if (input.adopt) adoptUnits(state, input.adopt, tick);
   return state;
 }
 
@@ -198,10 +208,15 @@ export function stepJourney(
   const knowledge: KnowledgeOut[] = [];
   const journeyCommands: FightCommand[] = [];
   const attacks: CampaignAttack[] = [];
-  const withOutbox = (): Pick<JourneyStep, 'knowledge' | 'journeyCommands' | 'attacks'> => ({
+  const adoptions: UnitAdoption[] = [];
+  const withOutbox = (): Pick<
+    JourneyStep,
+    'knowledge' | 'journeyCommands' | 'attacks' | 'adoptions'
+  > => ({
     ...(knowledge.length > 0 ? { knowledge } : {}),
     ...(journeyCommands.length > 0 ? { journeyCommands } : {}),
     ...(attacks.length > 0 ? { attacks } : {}),
+    ...(adoptions.length > 0 ? { adoptions } : {}),
   });
   let current = start;
   let next = 0;
@@ -240,6 +255,7 @@ export function stepJourney(
     knowledge.push(...(out.knowledge ?? []));
     journeyCommands.push(...(out.fightCommands ?? []));
     attacks.push(...(out.attacks ?? []));
+    adoptions.push(...(out.adoptions ?? []));
   }
   return withPatrols(
     { state: current, villageEvents, notices, ...withOutbox(), waiting: null },
@@ -324,6 +340,11 @@ function journeyTick(
     // svolaní muži – jen ze svolání pod jménem hráče výpravy, z webu takový příkaz nejde (Úloha B8)
     if (command.kind === 'muster') {
       if (intent.byPlayer === s.playerId) musterParty(s, command, out);
+      continue;
+    }
+    // předání lidí od jiné výpravy – jen z doručení pod jménem hráče výpravy, z webu nejde
+    if (command.kind === 'adopt') {
+      if (intent.byPlayer === s.playerId) adoptUnits(s, command, tick);
       continue;
     }
     // skupina s NPC velitelem – rozkaz jen celé skupině, NPC skupina zvlášť (Úloha B7)
@@ -815,7 +836,23 @@ function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out:
   lootHome(s, g, living, cartLoot, carriesPlague(s.plagueUntil, day), out, home);
   // poslední hlouček bez lovu ohlásí konec výpravy (`settleDone` níž)
   const last = s.hunt === undefined && s.groups.every((x) => x === g);
-  if (!last && living.length > 0) {
+  // uprchlý zajatec (předání – Úloha 2 plánu 2026-12-08) je doma v zajetí, ne s výpravou
+  for (const m of living) {
+    if (m.escapee === undefined) continue;
+    out.events.push({
+      villageId: memberHomeId(s, m),
+      day,
+      ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
+      body: {
+        kind: 'captive-returns',
+        role: 'home',
+        prisonerId: m.escapee,
+        personId: m.ref.personId,
+      },
+    });
+  }
+  const back = living.filter((m) => m.escapee === undefined);
+  if (!last && back.length > 0) {
     out.events.push({
       villageId: home,
       day,
@@ -824,7 +861,7 @@ function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out:
         kind: 'away-ends',
         refId: s.id,
         untilDay: day,
-        personIds: living.map((m) => m.ref.personId),
+        personIds: back.map((m) => m.ref.personId),
         ...(carts.cartIds.length > 0 ? { cartIds: carts.cartIds } : {}),
         ...(carriesPlague(s.plagueUntil, day) ? { plague: true as const } : {}),
       },

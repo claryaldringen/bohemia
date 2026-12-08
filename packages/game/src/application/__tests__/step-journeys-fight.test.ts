@@ -4,6 +4,7 @@ import type { VillageState } from '../../domain/village/types';
 import {
   msOfTick,
   newJourney,
+  type AdoptBody,
   type FightTarget,
   type JourneyRecruit,
   type JourneyState,
@@ -319,5 +320,35 @@ describe('stepJourneys – víc útočníků v jednom boji (groups.md, bod 30)',
     const j3 = await stored(s, 'j3');
     expect(j3.parties.some((p) => p.engaged || p.joining || p.attack)).toBe(false);
     expect(s.notices.notices.filter((n) => n.kind === 'party-attacked')).toHaveLength(2);
+  });
+});
+
+describe('stepJourneys – předání jednotek (plán 2026-12-08-captives-forest-herds, Úloha 2)', () => {
+  it('schránka bodu s předáním – výprava hráče dostane záměr adopt jednou, i při doručení znovu', async () => {
+    const s = await setup();
+    s.deps.fightDelivery = {
+      ...s.deps.fightDelivery!,
+      adoption: { journeys: s.journeys, world, journeyStart: () => Promise.resolve(null) },
+    };
+    const brod = { villageId: 'brod', name: 'brod', cell: CELL, pos: { x: 85, z: 5 } };
+    const body: AdoptBody = {
+      kind: 'adopt',
+      adoptId: 'x1',
+      cell: CELL,
+      pos: { x: 40, z: 5 },
+      people: [{ recruit: recruit('brod', 13), home: brod }],
+    };
+    const outbox = JSON.stringify({
+      villageEvents: [],
+      notices: [],
+      adoptions: [{ playerId: 'pb', villageId: 'brod', tick: LAUNCH + 1, body }],
+    });
+    s.journeys.rows.get('j1')!.outbox = outbox;
+    await stepJourneys(s.deps, { nowMs: msOfTick(LAUNCH + 2, world) });
+    // pád před smazáním schránky – doručí se znovu
+    s.journeys.rows.get('j1')!.outbox = outbox;
+    await stepJourneys(s.deps, { nowMs: msOfTick(LAUNCH + 3, world) });
+    const adopts = s.journeys.intents.filter((i) => i.body.kind === 'adopt');
+    expect(adopts).toEqual([expect.objectContaining({ journeyId: 'j2', byPlayer: 'pb', body })]);
   });
 });

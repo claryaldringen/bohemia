@@ -17,6 +17,7 @@ import {
   type AlarmOwner,
   type CampaignIntent,
   type CampaignJourneyCommand,
+  type UnitAdoption,
   type CampaignMap,
   type CampaignOutbox,
   type CampaignState,
@@ -557,6 +558,8 @@ export type LoadedStep<S, C = CampaignJourneyCommand> = Omit<
   journeyCommands?: C[];
   /** Znalost map pro rod (`JourneyStep.knowledge`, `CampaignStep.knowledge`). */
   knowledge?: KnowledgeOut[];
+  /** Předání jednotek výpravám jiných hráčů (`JourneyStep.adoptions`); tažení je nemá. */
+  adoptions?: UnitAdoption[];
 };
 
 /** Porty dopočtu s načítáním; paměť workeru kteréhokoli druhu stavu (čte jen mapy, vsi a mřížky). */
@@ -751,6 +754,7 @@ export async function computeWithLoads<
     if (next.knowledge) (result.knowledge ??= []).push(...next.knowledge);
     if (next.journeyCommands) (result.journeyCommands ??= []).push(...next.journeyCommands);
     if (next.attacks) (result.attacks ??= []).push(...next.attacks);
+    if (next.adoptions) (result.adoptions ??= []).push(...next.adoptions);
     result.waiting = next.waiting;
     // dotaz na přítomnost (`waiting.presence`) nic nenačítá – kolo končí
     if (!next.waiting || next.waiting.presence || round === MAX_LOADS) break;

@@ -12,6 +12,7 @@ import type {
 import type { CampaignAlarm } from './alarm-types';
 import type { BattleSide, BattleState } from './battle';
 import type {
+  AdoptBody,
   CampaignAttack,
   CampaignGroup,
   CampaignGuard,
@@ -23,6 +24,7 @@ import type {
   CampaignPlace,
   CampaignVillage,
   IntentBody,
+  UnitAdoption,
 } from './campaign-types';
 import type { HuntBeaters, HuntStart } from './hunt-beaters';
 import type { HuntFight } from './hunt-fight';
@@ -123,6 +125,12 @@ export interface JourneyMember {
    * vlastní dojde (`eatOnRoad`); po návratu jde do zásob vsi. Chybí – nic.
    */
   lootKg?: number;
+  /**
+   * Uprchlý zajatec, který jde domů sám (předání – `adoptUnits`; plán 2026-12-08-captives-forest-herds,
+   * Úloha 2): klíč zajetí – ves ho má pryč v zajetí, po dojetí domů dostane `captive-returns`
+   * (`finishGroup`), ne `away-ends`. Chybí – člověk výpravy jako jiní.
+   */
+  escapee?: string;
 }
 
 /** Hlouček – lidé jedné skupiny na jednom místě (tvar tažení, bariéra vsí čte `groups[].cell`). */
@@ -692,6 +700,10 @@ export interface JourneyState {
    * z kořisti se zmenší poměrně, domů jde podíl podle nesených kg. Chybí – žádné.
    */
   lootFood?: LootFood;
+  /**
+   * Přijatá předání (`AdoptBody.adoptId` – `adoptUnits`): totéž předání podruhé nic. Chybí – žádné.
+   */
+  adopted?: string[];
 }
 
 /** Uloupené jídlo po druzích (kg) – část `RaidLoot` bez dobytka. */
@@ -775,7 +787,8 @@ export type JourneyRecruit = Pick<
  * (`released` – hloučky na místo `at`, kde obránci stáli; null – nikdo nestojí; Úloha A2; `left` –
  * z boje odešli rozkazem jen někteří, Úloha B6), nebo rozkaz hráče obránce či hosta jeho lidem v boji
  * této výpravy (`defend` – Úloha B6), nebo rozkaz hráče napadené vsi jeho vesničanům v boji nájezdu
- * (`defend-raid`).
+ * (`defend-raid`), nebo předání lidí od jiné výpravy (`adopt` – `adoptUnits`; plán
+ * 2026-12-08-captives-forest-herds, Úloha 2).
  */
 export type JourneyCommand =
   | {
@@ -877,7 +890,9 @@ export type JourneyCommand =
        * chybí – konec boje.
        */
       left?: { people: number[]; order: DefendLeave };
-    };
+    }
+  /** Předání lidí od jiné výpravy – zapíše ho jen doručení (`deliverAdoptions`), z webu nejde. */
+  | AdoptBody;
 
 /**
  * Záměr obránce varované vsi do výpravy útočníka (groups.md – Rozhodnutí plánu 14; Úloha B5): posel,
@@ -928,4 +943,9 @@ export interface JourneyStep {
    * `startWarByAttack`); bez nich chybí.
    */
   attacks?: CampaignAttack[];
+  /**
+   * Předání jednotek výpravám jiných hráčů (`adoptUnits` – i záměr `adopt`, na který skončená
+   * výprava už nedošla, `strandedIntents`); bez nich chybí.
+   */
+  adoptions?: UnitAdoption[];
 }

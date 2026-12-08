@@ -10,7 +10,9 @@ import { commandOf } from './journey-upgrade';
  * pošta v den `postDay` (jako posel, který jít nemohl), nejdřív den po konci; svolaní muži se vrátí
  * bez dalšího (pánovi stačí, že nepřišli). Platí záměry hráče výpravy z taktu konce i pozdější –
  * výprava mohla skončit na začátku dne dřív, než se záměry taktu provedly; záměr, který se provedl,
- * tu nic nezdvojí (lidé jsou doma s `everyoneHome`, zpráva má svůj `ref`).
+ * tu nic nezdvojí (lidé jsou doma s `everyoneHome`, zpráva má svůj `ref`). Předání (`adopt` – plán
+ * 2026-12-08-captives-forest-herds, Úloha 2), které výprava nepřijala, jde zpět do schránky
+ * (`adoptions`) – výprava hráče skončila, doručení založí novou.
  */
 export function strandedIntents(
   s: JourneyState,
@@ -22,6 +24,13 @@ export function strandedIntents(
   for (const intent of intents) {
     if (intent.tick < tick || intent.byPlayer !== s.playerId) continue;
     const command = commandOf(intent.body);
+    // předání, na které výprava nedošla, jde do schránky znovu – doručení založí novou výpravu
+    if (command.kind === 'adopt') {
+      if (s.adopted?.includes(command.adoptId) === true) continue;
+      const again = { playerId: s.playerId, villageId: s.home.villageId, tick: intent.tick };
+      (out.adoptions ??= []).push({ ...again, body: command });
+      continue;
+    }
     if (command.kind !== 'messenger' && command.kind !== 'muster') continue;
     const recruits = command.kind === 'messenger' ? [command.recruit] : command.recruits;
     const byVillage = new Map<string, number[]>();

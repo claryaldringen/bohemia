@@ -256,19 +256,22 @@ async function stepOne(
       }));
   const journeyCommands = step.journeyCommands ?? [];
   const attacks = step.attacks ?? [];
+  const adoptions = step.adoptions ?? [];
   const notices = await namedNotices(deps, step.notices);
   const outbox: CampaignOutbox | null =
     step.villageEvents.length > 0 ||
     notices.length > 0 ||
     knowledge.length > 0 ||
     journeyCommands.length > 0 ||
-    attacks.length > 0
+    attacks.length > 0 ||
+    adoptions.length > 0
       ? {
           villageEvents: step.villageEvents,
           notices,
           ...(knowledge.length > 0 ? { knowledge } : {}),
           ...(journeyCommands.length > 0 ? { journeyCommands } : {}),
           ...(attacks.length > 0 ? { attacks } : {}),
+          ...(adoptions.length > 0 ? { adoptions } : {}),
         }
       : null;
   // výjezd čeká na ves (bariéra Ú6.7) – bod se uloží hned, ať mez vsi povyroste (jako u tažení)
