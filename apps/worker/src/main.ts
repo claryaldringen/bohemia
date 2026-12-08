@@ -18,6 +18,7 @@ import {
 } from '@bohemia/db';
 import {
   advanceWorldStep,
+  journeyCaravanHolds,
   newCampaignMemory,
   cellsInNeed,
   convertCampaigns,
@@ -165,6 +166,8 @@ async function main(): Promise<void> {
     streamFords: new Map<string, boolean>(),
     worldReports: gameDeps.worldReports,
     worldDirectory: gameDeps.worldDirectory,
+    // karavana v boji skupiny stojí, přepadená zmizí (docs/code/journey.md – Přepadení karavany)
+    holds: () => journeyCaravanHolds(gameDeps.journeys),
   };
 
   // hlídky správce při moru (docs/code/village-steward.md – Hlídky při moru): výprava držitele vsi
@@ -366,6 +369,8 @@ async function main(): Promise<void> {
     // (docs/code/journey.md – Útok a boj skupin)
     wars: gameDeps.wars,
     fightDelivery: fightDeliveryDeps(gameDeps),
+    // přepadení karavany kupců – karavany na mapách skupin (docs/code/journey.md – Přepadení karavany)
+    caravanWorld: { caravans: gameDeps.caravans, worldSeed: gameDeps.worldSeed },
     // ves reaguje na skupinu za války (rod vsi – `foreign-army`) a jméno rodu útočníka v upozornění
     // napadené skupině (docs/code/journey.md – Útok a boj skupin, Ves reaguje)
     alarmOwners: campaignDeps.alarmOwners,

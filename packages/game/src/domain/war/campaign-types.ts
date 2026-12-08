@@ -15,7 +15,7 @@ import type { FlightMode } from '../village/types';
 import type { GridCell } from '../village/people/world-grid';
 import type { AlarmOwner, CampaignAlarm } from './alarm-types';
 import type { BattleState } from './battle';
-import type { JourneyCommand, PartyPresence } from './journey-types';
+import type { CaravanPresence, JourneyCommand, PartyPresence } from './journey-types';
 import type { MarchGridMemo, Pos } from './march-grid';
 import type { PatrolPoint } from './patrol-types';
 import type { KnowledgeOut, SeenCell } from './seen';
@@ -549,6 +549,12 @@ export interface CampaignWorld {
    * nenačetl (takt čeká – `MissingData` s políčkem); bez dotazu žádné skupiny.
    */
   partiesOn?(cell: GridCell): readonly PartyPresence[] | null;
+  /**
+   * Karavany kupců na mapě `cell` v okamžiku kroku (groups.md – bod 24; plán 2026-12-06-groups –
+   * Úloha B14; `journey-caravan.ts` – cíl Útoku a kořist). `null` = svět je ještě nenačetl (takt
+   * čeká); bez dotazu žádné karavany.
+   */
+  caravansOn?(cell: GridCell): readonly CaravanPresence[] | null;
   /**
    * Rody ve válce s rodem výpravy v okamžiku kroku (groups.md – Rozhodnutí plánu 7: po vyhraném
    * boji další skupina rodu ve válce v dohledu); chybí – žádné.

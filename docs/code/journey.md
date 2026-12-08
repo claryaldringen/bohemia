@@ -2037,3 +2037,42 @@ založí s Úlohou B8; testy ji nastaví ve stavu.
   dvakrát rychleji, rozkaz hráče ho neodkloní, napadený zprávu nedonese, příkaz do běžící výpravy,
   vcelku = po kouscích), `application/__tests__/messengers.test.ts` (pošta: posel místo zprávy, záměr
   do běžící výpravy, nikdo – zpráva nejde, ves bez políčka světa po dnech cesty).
+
+## Přepadení karavany (plán 2026-12-06-groups – Úloha B14 – `domain/war/journey-caravan.ts`, `application/caravan-presence.ts`)
+
+groups.md – bod 24 (Martin 6. 12. 2026: „Ano smí“) a Doplnění při Úloze B14 (návrhy Clauda).
+
+- **Cíl** `CaravanTarget` (`{ kind: 'caravan', key, cell }` – část `FightTarget`). Use-case
+  (`verifyCaravan` v `expedition.ts`, vstup `{ caravanKey }`): karavana právě projíždí mapu vůdce
+  výběru (`caravanPresencesOn` v okamžiku příkazu) a nedrží ji boj jiné výpravy, jinak `no-target`;
+  jen tlačítkem Útok (bez něj `not-at-war` – karavana není rod). Válka ani `attacks` nevzniknou.
+  `ExpeditionDeps.caravanWorld` a `StepJourneysDeps.caravanWorld` (`caravans`, `worldSeed`) – bez nich
+  karavana cílem není.
+- **Fakta kroku** `CampaignWorld.caravansOn` (`LoadingDeps.caravans` – `caravanPresencesOn` v čase
+  `toTick` kola, mapy jako `partiesOn`): `CaravanPresence` – osa (`prev`, `next` → `caravanMapPath`),
+  podíl osy `along` (den ve vsi v půli osy – `caravanAlong`), náklad a mince v ruce, `held` (boj jiné
+  výpravy). Poloha `caravanPos(krajina, fakta)`.
+- **Boj** (`fightTick` → `approachCaravan`, `caravanRaidStep`): skupina jde za místem karavany,
+  v dohledu (`inSight`) otevře `JourneyCaravanRaid` (`JourneyState.caravanRaids`) – útočníci
+  `attackersOf` jako boj skupin, kupci `caravanGuards` (`CARAVANS.people` × `CARAVANS.guardStrength`
+  0,6, šik `rankSpot` u karavany, `d:1…8`), náhoda `caravan:<id>`, propis `syncAttackers`. Další
+  skupina výpravy se k běžícímu přepadení přidá (`joinCaravanRaid`). Jdi / Domů / jiný Útok z boje
+  vyvedou (`leaveFights`); konec výpravy uprostřed boje (`abandonFights`) boj ukončí bez kořisti.
+- **Konec** (`finishCaravanRaid`): `to` (herní tisíciny dne). Vyhráli útočníci – `robbed`, kořist
+  `takeCaravanSpoils` do stáda výpravy (`JourneyHerd.goods`): vozy `CARAVANS.carts` (čtyřkoláky)
+  a voli `CARAVANS.animals` (`trainedOxen`), mince v ruce a zlato celé, zboží nákladu do nosnosti vozů
+  karavany, lidí a vozů skupin po druzích v pořadí `TRADE_GOODS` (zbytek odjede s kupci); otroci
+  karavany a ranění kupci při volbě Odvést (`surrendered` – výchozí Odvést, Pobít a Nechat nikoho
+  nevezmou) jako odvedení (`herd.people`). Skupiny stojí. Vyhráli kupci – zlomení jdou domů
+  (`turnHome`), karavana jede dál. Domů jde kořist v `campaign-return` (`RaidLoot.goods` → `addGood`
+  v `applyCampaignReturn` – vozy nové, voli do ohrad, mince do měšce vsi).
+- **Svět karavan** (village-trade.md – Karavany kupců – svět, Přepadení): záznam zůstává ve stavu
+  i po boji (bez `battle`); `stepCaravans` čte zdržení `journeyCaravanHolds` (běžící výpravy) –
+  karavana v boji stojí (`frozen`), po boji další vjezd o `to − from` později (`MerchantCaravan.holds`
+  – idempotentně), přepadená svět opustí. Pohled `caravansOnCell` (s `journeys`) a fakta
+  (`cellCaravanHolds` – výpravy na mapě) posunou čas karavany `caravanClock`; v boji `held`,
+  přepadená chybí.
+- **Testy** – `domain/war/__tests__/journey-caravan.test.ts` (přiblížení a boj v dohledu, kupci
+  a síla, bez války, vítězství s kořistí, porážka, karavana mimo mapu či držená, vcelku = po kouscích,
+  nosnost), `application/__tests__/caravan-raid.test.ts` (zdržení ve světě, čas karavany, fakta
+  a pohled).

@@ -1,3 +1,4 @@
+import type { BattleState } from './battle';
 import { cloneData } from '../village/core/clone';
 import { ageYears } from '../village/people/people';
 import { directionBetween, sameCell, type GridCell } from '../village/people/world-grid';
@@ -284,6 +285,11 @@ function attackPeople(
     if (t.personId !== undefined)
       chooseFoe(s, busy, { journeyId: t.journeyId, personId: t.personId });
     rest = chosen.filter((m) => !busy.includes(m));
+  } else if (t.kind === 'caravan') {
+    // lidé, jejichž skupina už karavanu přepadla, z boje neodejdou (Úloha B14)
+    const raid = (s.caravanRaids ?? []).find((r) => r.key === t.key && r.battle !== undefined);
+    const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
+    rest = raid ? chosen.filter((m) => !raid.parties.includes(partyOfGroup.get(m.group)!)) : chosen;
   } else {
     // lidé, jejichž skupina už vede nájezd na tu ves, z něj neodejdou: Útok na vesničana – napadnou
     // ho (řízení mužů v nájezdu, groups.md – bod 7), bez vesničana bojují dál sami
@@ -478,12 +484,17 @@ function foeId(s: JourneyState, fight: JourneyFight, journeyId: string, personId
 export function leaveFights(s: JourneyState, party: JourneyParty): void {
   // nájezd na ves (Úloha B4): skupina ho přestane vést – její bojovníky z boje vyvede krok nájezdu
   for (const raid of s.raids ?? []) raid.parties = raid.parties.filter((id) => id !== party.id);
-  if (s.fights === undefined) return;
+  const caravans = (s.caravanRaids ?? []).flatMap((r) => (r.battle ? [r] : []));
+  if (s.fights === undefined && caravans.length === 0) return;
   const groups = new Set(s.groups.filter((g) => g.party === party.id).map((g) => g.id));
   const ids = new Set(
     s.members.filter((m) => groups.has(m.group)).map((m) => `a:${m.ref.personId}`),
   );
-  for (const fight of s.fights) {
+  // boje skupin a přepadení karavan kupců (Úloha B14) – tytéž bojovníky `a:<id osoby>`
+  for (const fight of [...(s.fights ?? []), ...caravans] as {
+    parties: number[];
+    battle: BattleState;
+  }[]) {
     fight.parties = fight.parties.filter((id) => id !== party.id);
     for (const f of fight.battle.fighters) {
       if (f.side !== 'attack' || !ids.has(f.id) || f.state === 'down') continue;

@@ -106,6 +106,11 @@ export interface RaidLoot {
   meatKg: number;
   cheeseKg: number;
   livestock: Record<HerdSpecies, number>;
+  /**
+   * Zboží z přepadené karavany kupců (groups.md – bod 24; plán 2026-12-06-groups – Úloha B14):
+   * náklad, mince, vozy a voli – ves je přičte jako koupené (`addGood`). Chybí – žádné.
+   */
+  goods?: TradeGoods;
 }
 
 /**

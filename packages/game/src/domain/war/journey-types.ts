@@ -7,6 +7,7 @@ import type {
   PersonRef,
   Prisoner,
   RaidLoot,
+  TradeGoods,
 } from '../village/types';
 import type { CampaignAlarm } from './alarm-types';
 import type { BattleSide, BattleState } from './battle';
@@ -291,8 +292,55 @@ export interface VillageTarget extends CampaignVillage {
   personId?: number;
 }
 
-/** Cíl Útoku – skupina jiné výpravy, nebo cizí ves (Úloha B4). */
-export type FightTarget = PartyTarget | VillageTarget;
+/**
+ * Cíl Útoku – karavana kupců `key` na mapě `cell` (groups.md – bod 24; plán 2026-12-06-groups –
+ * Úloha B14; `journey-caravan.ts`): skupina k ní dojde a v dohledu ji přepadne. Kupci nemají rod –
+ * válka nevznikne (návrh Clauda).
+ */
+export interface CaravanTarget {
+  kind: 'caravan';
+  key: string;
+  cell: GridCell;
+}
+
+/** Cíl Útoku – skupina jiné výpravy, cizí ves (Úloha B4), nebo karavana kupců (Úloha B14). */
+export type FightTarget = PartyTarget | VillageTarget | CaravanTarget;
+
+/**
+ * Karavana kupců na mapě – fakta světa kroku (`CampaignWorld.caravansOn`; Úloha B14): kudy jede
+ * (osa `caravanMapPath` od strany k mapě `prev` ke straně k mapě `next`), kde na ní je (`along` –
+ * podíl délky 0–1), co veze (`cargo` – náklad v ruce, `coins` – mince v ruce měšce, nejméně 0)
+ * a zda ji už přepadla jiná výprava (`held` – stojí v jejím boji).
+ */
+export interface CaravanPresence {
+  key: string;
+  cell: GridCell;
+  prev: GridCell;
+  next: GridCell;
+  along: number;
+  cargo: TradeGoods;
+  coins: number;
+  held: boolean;
+}
+
+/**
+ * Přepadení karavany kupců skupinami výpravy (groups.md – bod 24; Úloha B14; `journey-caravan.ts`):
+ * boj s kupci (`battle` – útočníci `a:<id osoby>`, kupci `d:1…`) na mapě `cell`; `parties` – skupiny,
+ * které v něm jsou. Záznam zůstává i po boji (bez `battle`) – svět karavan podle něj karavanu po dobu
+ * boje drží na místě (`from` – `to`, herní tisíciny dne) a přepadenou (`robbed`) ze světa smaže.
+ */
+export interface JourneyCaravanRaid {
+  /** Z `nextId` výpravy – náhoda boje `caravan:<id>`. */
+  id: number;
+  key: string;
+  cell: GridCell;
+  parties: number[];
+  openedTick: number;
+  from: number;
+  to?: number;
+  battle?: BattleState;
+  robbed?: true;
+}
 
 /**
  * Nájezd skupin výpravy na ves (groups.md – body 1, 2 a 10; plán 2026-12-06-groups – Úloha B4;
@@ -325,6 +373,11 @@ export interface JourneyRaid {
 export interface JourneyHerd {
   group: number;
   livestock: Record<HerdSpecies, number>;
+  /**
+   * Zboží z karavany kupců (Úloha B14): náklad, mince, vozy a voli – jde za hloučkem a domů
+   * v `campaign-return` (`RaidLoot.goods`). Chybí – žádné.
+   */
+  goods?: TradeGoods;
   people?: Person[];
   prisoners?: Prisoner[];
 }
@@ -530,6 +583,8 @@ export interface JourneyState {
   raids?: JourneyRaid[];
   /** Dobytek, odvedení a zajatci z nájezdů – jdou za hloučkem (Úloha B4). Chybí – nic. */
   herd?: JourneyHerd;
+  /** Přepadení karavan kupců (`journey-caravan.ts`; Úloha B14). Chybí – žádné. */
+  caravanRaids?: JourneyCaravanRaid[];
   /**
    * Skladba uloupeného jídla, které nesou lidé a vozy (`lootKg`; kg po druzích – Úloha B4): po jídle
    * z kořisti se zmenší poměrně, domů jde podíl podle nesených kg. Chybí – žádné.

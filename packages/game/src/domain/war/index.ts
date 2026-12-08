@@ -33,6 +33,7 @@ export {
   type StrikeRefusal,
 } from './journey-parties';
 export { quarryOut } from './journey-hunt';
+export { caravanPos, takeCaravanSpoils } from './journey-caravan';
 export { horseWorkTicks, pickGroom, riderHorse } from './journey-horses';
 export * from './expedition-people';
 export * from './muster';

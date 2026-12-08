@@ -1302,6 +1302,11 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     o `CARAVAN_STOP_MILLI_DAYS` později (Tempo níž); `foodDays` ten den počítá. Čas mapy
     `facts.milliDays` (`caravanMapMilliDays` – nejrychlejší ves se stezkou, jinak
     `CARAVAN_MAP_MILLI_DAYS`).
+  - **Přepadení** (plán 2026-12-06-groups – Úloha B14; journey.md – Přepadení karavany):
+    `StepCaravansDeps.holds` (`journeyCaravanHolds`) – karavana v běžícím boji skupiny v kroku stojí,
+    po boji vjede na další mapy o dobu boje později (`applyHolds`, `MerchantCaravan.holds`), přepadená
+    svět opustí (`gone`). Zápisy, které krok poslal dopředu v rámci dne před bojem (zastávka na další
+    mapě), zůstanou (návrh Clauda – krok je napřed nejvýš den).
   - **Tempo a den ve vsi** (markets.md – Dálkové karavany, Tempo výprav a Den ve vsi; Martin 5. 12. 2026: „zpomal je na tempo výprav“, „ve vsi se den zdržet“): čas mapy
     `caravanCrossingMilliDays(trailM, poměr)` (`world/caravans/route.ts`) = přejezd mapy všech cest
     mezi vsemi `villageCrossingMilliDays(facts)` (world.md – Tempo cest mezi vsemi; `caravanMapMilliDays`

@@ -78,6 +78,12 @@ export const CARAVANS = {
   animals: 8,
   carts: CARAVAN_CARTS,
   /**
+   * Síla kupce či honáka v boji, když skupinu karavanu přepadne (groups.md – bod 24, Rozhodnutí
+   * plánu – Doplnění při Úloze B14; návrh Clauda): vesničan se zbraní – `WAR.strength.villager`
+   * 0,4 × plná výzbroj `WAR.strength.smithMax` 1,5. Všech `people` se brání v šiku u karavany.
+   */
+  guardStrength: 0.6,
+  /**
    * Nosnost karavany v kg (markets.md – Kupecká karavana, bod 2; plán kupecké ekonomiky 2026-12-06 –
    * Rozhodnutí plánu 4): vozy (`CARTS.loadKg` čtyřkoláku 800 kg) a lidé po `TRADE.porterKg` 25 kg
    * = 3 400 kg. Z ní měšec karavany (`caravanPurse` – cena plného nákladu zbožím seznamu; Martin

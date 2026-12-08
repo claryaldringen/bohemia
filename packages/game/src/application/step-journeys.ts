@@ -32,6 +32,7 @@ import type { KnowledgeRepository } from './knowledge';
 import { houseName } from './negotiation-chronicle';
 import type { NoticeRepository } from './notices';
 import { partiesOnCell } from './party-presence';
+import { caravanPresencesOn, type CaravanPresenceDeps } from './caravan-presence';
 import type { PatrolRepository } from './patrols';
 import type { PresenceRepository } from './presence';
 import { gistOf, type TravelReportDeps } from './world-reports';
@@ -78,6 +79,11 @@ import type { WarRepository } from './wars';
 
 export interface StepJourneysDeps {
   journeys: JourneyRepository;
+  /**
+   * Svět karavan kupců – cíl Útoku karavana a kořist (plán 2026-12-06-groups – Úloha B14;
+   * `caravanPresencesOn`). Chybí – skupiny karavany nevidí (útok na ni skončí).
+   */
+  caravanWorld?: Pick<CaravanPresenceDeps, 'caravans' | 'worldSeed'>;
   campaignLock: CampaignLock;
   cells: JourneyCells;
   /** Vsi výjezdu – s pamětí workeru se celý stav načte jen u vsí, jejichž otisk se změnil. */
@@ -200,6 +206,18 @@ async function stepOne(
   if (local) delete loading.patrols;
   else {
     loading.parties = (cell) => partiesOnCell(deps, cell, journeyId);
+    // karavany kupců na mapách (přepadení – plán 2026-12-06-groups, Úloha B14) v okamžiku kroku
+    const caravanWorld = deps.caravanWorld;
+    if (caravanWorld) {
+      const nowMs = msOfTick(toTick, deps.world);
+      loading.caravans = (cell) =>
+        caravanPresencesOn(
+          { ...caravanWorld, world: deps.world, journeys: deps.journeys },
+          cell,
+          nowMs,
+          journeyId,
+        );
+    }
     // starší bod (bez skupin) převede `upgradeJourney` – stav z paměti workeru je už nový
     const current = upgradeJourney(start);
     if (needsWars(current, intents)) loading.enemyHouses = await enemiesOf(deps, from.houseId);

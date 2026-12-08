@@ -23,6 +23,7 @@ import {
   type CampaignStep,
   type CampaignWorld,
   type KnowledgeOut,
+  type CaravanPresence,
   type PartyPresence,
 } from '../domain/war';
 import type {
@@ -575,6 +576,11 @@ export type LoadingDeps = Pick<
    * plánu 4): `partiesOnCell` bez výpravy, která se počítá. Bez něj žádné skupiny.
    */
   parties?: (cell: GridCell) => Promise<PartyPresence[]>;
+  /**
+   * Karavany kupců na mapě – svět výjezdu (`CampaignWorld.caravansOn`; plán 2026-12-06-groups –
+   * Úloha B14): `caravanPresencesOn` v okamžiku kroku. Bez něj žádné karavany.
+   */
+  caravans?: (cell: GridCell) => Promise<CaravanPresence[]>;
   /** Rody ve válce s rodem výpravy (`CampaignWorld.enemyHouses`); bez něj žádné. */
   enemyHouses?: ReadonlySet<string>;
   /**
@@ -631,6 +637,7 @@ export async function computeWithLoads<
   const alarms = deps.alarmOwners ? alarmWorld(deps.alarmOwners, kept) : null;
   const patrols = deps.patrols ? patrolWorld(deps.patrols) : null;
   const parties = deps.parties ? partyWorld(deps.parties) : null;
+  const caravans = deps.caravans ? partyWorld(deps.caravans) : null;
   const key = (c: GridCell): string => `${c.x},${c.y}`;
   const world: CampaignWorld = {
     clock: deps.world,
@@ -676,6 +683,7 @@ export async function computeWithLoads<
     ...(alarms ? alarms.world : {}),
     ...(patrols ? { patrolsOn: patrols.on } : {}),
     ...(parties ? { partiesOn: parties.on } : {}),
+    ...(caravans ? { caravansOn: caravans.on } : {}),
     ...(deps.enemyHouses ? { enemyHouses: deps.enemyHouses } : {}),
     ...(deps.foodHouses ? { foodHouses: deps.foodHouses } : {}),
     ...(deps.memory ? { grids: deps.memory.grids } : {}),
@@ -750,6 +758,7 @@ export async function computeWithLoads<
     if (alarms && (await alarms.load())) loaded = true;
     if (patrols && (await patrols.load())) loaded = true;
     if (parties && (await parties.load())) loaded = true;
+    if (caravans && (await caravans.load())) loaded = true;
     if (!loaded) break;
   }
   // co takty četly (i ves, která neexistuje) – mapa nebo ves, na kterou se už neptají, vypadne
@@ -800,11 +809,11 @@ function patrolWorld(port: Pick<PatrolRepository, 'onCells'>): {
  * `load` ji dočte z kontrolních bodů. Načtené skupiny platí do konce dopočtu – fakta kroku, ne
  * takt po taktu (bod cizí výpravy se v kole nemění).
  */
-function partyWorld(read: (cell: GridCell) => Promise<PartyPresence[]>): {
-  on: (cell: GridCell) => readonly PartyPresence[] | null;
+function partyWorld<T>(read: (cell: GridCell) => Promise<T[]>): {
+  on: (cell: GridCell) => readonly T[] | null;
   load: () => Promise<boolean>;
 } {
-  const known = new Map<string, PartyPresence[]>();
+  const known = new Map<string, T[]>();
   const asked = new Map<string, GridCell>();
   const key = (c: GridCell): string => `${c.x},${c.y}`;
   return {

@@ -1,0 +1,168 @@
+import { milliDayAt, type WorldClock } from '../domain/calendar';
+import { sameCell, type GridCell } from '../domain/village/people/world-grid';
+import type { TradeGoods } from '../domain/village/types';
+import { CARAVAN_MAP_MILLI_DAYS, CARAVAN_STOP_MILLI_DAYS, caravanPlanCells } from '../domain/world';
+import type { CaravanPresence, JourneyState } from '../domain/war';
+import type { CaravanRepository, MerchantCaravan } from './caravans';
+import { caravanPlaceAt, type CaravanPlace } from './caravans-on-cell';
+import type { JourneyRepository } from './journeys';
+import { upgradeJourney } from '../domain/war';
+import { caravanMapMilliDays, caravanMapStops } from './step-caravans';
+
+// Přepadení karavany kupců (groups.md – bod 24; plán 2026-12-06-groups – Úloha B14): karavana na
+// mapě jako cíl Útoku (fakta kroku výpravy `CampaignWorld.caravansOn`, ověření Útoku) a zdržení
+// karavany bojem – záznamy `JourneyState.caravanRaids` výprav. Svět karavan (`stepCaravans`) karavanu
+// v boji drží, po boji posune o dobu boje a přepadenou smaže; pohled (`caravansOnCell`) ji kreslí
+// stát. Zdržení čte z kontrolních bodů výprav (bod může být až `CHECKPOINT_TICKS` starý).
+
+/**
+ * Zdržení karavany `key` bojem výpravy (`JourneyCaravanRaid`): od `from` do `to` (herní tisíciny
+ * dne; běžící boj – null), `robbed` – kupci boj prohráli (karavana ze světa zmizí). `id` –
+ * `<výprava>:<id záznamu>` (svět karavan si pamatuje, která zdržení už započetl).
+ */
+export interface CaravanHold {
+  id: string;
+  key: string;
+  journeyId: string;
+  from: number;
+  to: number | null;
+  robbed: boolean;
+}
+
+/** Zdržení karavan ze stavu výpravy `s` (záznamy přepadení; skončená výprava je nese dál). */
+export function holdsOf(s: JourneyState): CaravanHold[] {
+  return (s.caravanRaids ?? []).map((r) => ({
+    id: `${s.id}:${r.id}`,
+    key: r.key,
+    journeyId: s.id,
+    from: r.from,
+    to: r.battle !== undefined ? null : (r.to ?? r.from),
+    robbed: r.robbed === true,
+  }));
+}
+
+/** Zdržení karavan z běžících výprav (`active`) – pro krok světa karavan. */
+export async function journeyCaravanHolds(
+  journeys: Pick<JourneyRepository, 'active' | 'checkpoint'>,
+): Promise<CaravanHold[]> {
+  const out: CaravanHold[] = [];
+  for (const id of await journeys.active()) {
+    const point = await journeys.checkpoint(id);
+    if (point?.state.caravanRaids) out.push(...holdsOf(point.state));
+  }
+  return out;
+}
+
+/** Zdržení karavan z výprav na mapě `cell` (`onCell`) – pro pohled a fakta kroku výpravy. */
+export async function cellCaravanHolds(
+  journeys: Pick<JourneyRepository, 'onCell' | 'checkpoint'>,
+  cell: GridCell,
+): Promise<CaravanHold[]> {
+  const out: CaravanHold[] = [];
+  for (const id of await journeys.onCell(cell)) {
+    const point = await journeys.checkpoint(id);
+    if (point?.state.caravanRaids) out.push(...holdsOf(upgradeJourney(point.state)));
+  }
+  return out;
+}
+
+/**
+ * Čas karavany `c` v herním čase `t` po zdrženích `holds` (jen její, ještě nezapočtená krokem světa –
+ * `MerchantCaravan.holds`): běžící boj čas zastaví v `from`, skončený nezapočtený ho vrátí o délku
+ * boje. Přepadená karavana – null (zmizela).
+ */
+export function caravanClock(
+  c: Pick<MerchantCaravan, 'key' | 'holds'>,
+  holds: readonly CaravanHold[],
+  t: number,
+): number | null {
+  const done = new Set(c.holds ?? []);
+  let clock = t;
+  for (const h of holds) {
+    if (h.key !== c.key || done.has(h.id) || t < h.from) continue;
+    if (h.robbed && h.to !== null) return null;
+    clock -= Math.min(t, h.to ?? t) - h.from;
+  }
+  return clock;
+}
+
+/** Podíl osy mapy, kde karavana v čase `t` je – den ve vsi stojí v půli osy (jako scéna bez dvorce). */
+export function caravanAlong(place: CaravanPlace, t: number): number {
+  if (t < place.enter) return 0;
+  const span = Math.max(1, place.exit - place.enter - place.stay);
+  let elapsed = t - place.enter;
+  if (place.stay > 0) {
+    const arrive = span / 2;
+    if (elapsed >= arrive && elapsed < arrive + place.stay) return 0.5;
+    if (elapsed >= arrive + place.stay) elapsed -= place.stay;
+  }
+  return Math.min(1, Math.max(0, elapsed / span));
+}
+
+export interface CaravanPresenceDeps {
+  caravans: Pick<CaravanRepository, 'active' | 'maps' | 'knownPlague'>;
+  worldSeed: number;
+  world: WorldClock;
+  journeys: Pick<JourneyRepository, 'onCell' | 'checkpoint'>;
+}
+
+/**
+ * Karavany kupců na mapě `cell` ve skutečném okamžiku `nowMs` (fakta kroku výpravy a ověření Útoku):
+ * poloha na ose (`along`), náklad v ruce, mince v ruce (nejméně 0) a zda ji drží běžící boj jiné
+ * výpravy než `exceptJourneyId` (`held`). Přepadená karavana chybí.
+ */
+export async function caravanPresencesOn(
+  deps: CaravanPresenceDeps,
+  cell: GridCell,
+  nowMs: number,
+  exceptJourneyId: string,
+): Promise<CaravanPresence[]> {
+  if (nowMs < deps.world.startMs || nowMs >= deps.world.endMs) return [];
+  const near = (await deps.caravans.active()).filter((c) =>
+    caravanPlanCells(deps.worldSeed, c.plan).some((p) => sameCell(p, cell)),
+  );
+  if (near.length === 0) return [];
+  const [rows, plague, holds] = await Promise.all([
+    deps.caravans.maps(),
+    deps.caravans.knownPlague(),
+    cellCaravanHolds(deps.journeys, cell),
+  ]);
+  const key = (c: GridCell): string => `${c.x},${c.y}`;
+  const speeds = new Map(rows.map((r) => [key(r.cell), caravanMapMilliDays(r)]));
+  const trades = new Set(
+    rows.filter((r) => caravanMapStops(r).some((v) => !plague.has(v))).map((r) => key(r.cell)),
+  );
+  const milliDays = (c: GridCell): number => speeds.get(key(c)) ?? CARAVAN_MAP_MILLI_DAYS;
+  const stay = (c: GridCell): number => (trades.has(key(c)) ? CARAVAN_STOP_MILLI_DAYS : 0);
+  const t = milliDayAt(nowMs, deps.world);
+  const out: CaravanPresence[] = [];
+  for (const c of near) {
+    const tc = caravanClock(c, holds, t);
+    if (tc === null) continue;
+    const place = caravanPlaceAt(c, tc, deps.worldSeed, milliDays, stay);
+    if (place === null || !sameCell(place.cell, cell)) continue;
+    const held = holds.some(
+      (h) => h.key === c.key && h.to === null && h.journeyId !== exceptJourneyId,
+    );
+    out.push({
+      key: c.key,
+      cell: { ...cell },
+      prev: { ...place.prev },
+      next: { ...place.next },
+      along: caravanAlong(place, tc),
+      cargo: cargoOf(c),
+      coins: Math.max(0, c.purse ?? 0),
+      held,
+    });
+  }
+  return out;
+}
+
+/** Náklad v ruce karavany – jen kladné položky. */
+function cargoOf(c: MerchantCaravan): TradeGoods {
+  const out: TradeGoods = {};
+  for (const [good, amount] of Object.entries(c.cargo ?? {}) as [keyof TradeGoods, number][]) {
+    if (amount > 0) out[good] = amount;
+  }
+  return out;
+}

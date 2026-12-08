@@ -8,6 +8,8 @@ import { removePeople } from '../village/people/kinship';
 import { ensureLivestock } from '../village/livestock/livestock';
 import { ageGroup, ageYears, isAway } from '../village/people/people';
 import { newcomerHome } from '../village/trade/people-trade';
+import { isPeopleGood } from '../village/trade/goods';
+import { addGood } from '../village/trade/trade';
 import { segmentBuilt } from '../village/fortification';
 import { setStewardOn } from '../village/steward/steward-state';
 import { rehomePeople } from '../village/people/transfer-people';
@@ -26,6 +28,7 @@ import type {
   Person,
   Prisoner,
   RaidLoot,
+  TradeGood,
   VillageState,
 } from '../village/types';
 import { hostGuests } from '../vassalage/guests';
@@ -611,7 +614,7 @@ export function applyCampaignReturn(
     if (p && !dead.has(p.id)) wound(p, state.seed, w.day, day);
   }
   removePeople(state, dead);
-  if (body.loot) addLoot(state, body.loot);
+  if (body.loot) addLoot(state, body.loot, day);
   if (body.people && body.people.length > 0) {
     // odvedení pohané jsou otroci (markets.md – Rozhodnutí plánu 5, bod 1)
     const before = new Set(state.people.map((p) => p.id));
@@ -657,11 +660,15 @@ function holdPrisoner(state: VillageState, day: number, prisoner: Prisoner): voi
 const CAPTIVITY_OPEN_END = 1_000_000_000;
 
 /** Kořist do zásob a stád (dobytek jako dospělé kusy). */
-function addLoot(state: VillageState, loot: RaidLoot): void {
+function addLoot(state: VillageState, loot: RaidLoot, day: number): void {
   state.storesKg += Math.max(0, loot.grainKg);
   if (loot.legumesKg > 0) state.legumesKg = (state.legumesKg ?? 0) + loot.legumesKg;
   if (loot.meatKg > 0) state.meatKg = (state.meatKg ?? 0) + loot.meatKg;
   if (loot.cheeseKg > 0) state.cheeseKg = (state.cheeseKg ?? 0) + loot.cheeseKg;
+  // zboží karavany kupců (Úloha B14) jako koupené – vozy nové, voli do ohrad, mince do měšce vsi
+  for (const [good, amount] of Object.entries(loot.goods ?? {}) as [TradeGood, number][]) {
+    if (amount > 0 && !isPeopleGood(good)) addGood(state, good, amount, day);
+  }
   if (!SPECIES.some((sp) => loot.livestock[sp] > 0)) return;
   const herds = ensureLivestock(state).herds;
   for (const sp of SPECIES) herds[sp] += Math.max(0, loot.livestock[sp]);

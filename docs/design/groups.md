@@ -354,6 +354,23 @@ Posel – skutečný člověk na mapě (bod 27; Úloha B15, 7. 12. 2026, návrh 
   Martina), posli obránců při varování (běží dál v bodu útočníka – war.md), svolání po pyramidě
   (12c, 12h – Úloha B9) a žádost o pomoc (bod 18 – Úloha B13) – napojí se na tentýž posel.
 
+Doplnění při Úloze B14 (8. 12. 2026, bod 24 – Martin 6. 12. 2026: „Ano smí“; návrh Clauda, kde
+Martin nerozhodl):
+
+- **Jak** – jen tlačítkem Útok a klikem na karavanu na mapě, kterou karavana právě projíždí. Pravé
+  tlačítko na karavanu zůstává „Jdi sem“ – karavana kupců není rod, válka s ní není.
+- **Válka nevznikne** – kupci z ciziny nemají rod; přepadení nikomu válku nezačne a žádná ves ani rod
+  se o něm nedozví.
+- **Kupci se brání** – všech 8 kupců a honáků silou vesničana se zbraní (0,4 × výzbroj 1,5 = 0,6)
+  v šiku u karavany; boj muž po muži jako s jinou skupinou. Po dobu boje karavana stojí.
+- **Kořist** – vyhraje-li skupina, vezme 4 vozy a 8 volů karavany, mince, které kupci mají v ruce
+  (díly předané vsím na trase zůstanou vsím), a zboží nákladu, kolik unesou vozy karavany, lidé
+  a vozy skupiny; co se nevejde, odvezou kupci. Otroky karavany a raněné kupce skupina odvede
+  (Odvést – výchozí), pobije (Pobít), nebo nechá (Nechat) jako u nájezdu; odvedení jsou doma otroci.
+  Kořist jde se stádem skupiny domů.
+- **Karavana zmizí** – přeživší kupci odejdou ze světa, karavana dál nejede. Prohraje-li skupina, jde
+  domů a karavana jede dál (o dobu boje později).
+
 ## Body k rozhodnutí
 
 | #   | Bod                    | Návrh Clauda                                                                                                                                                                                    | Dnes v rozporu                                                              |

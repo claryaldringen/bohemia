@@ -62,6 +62,7 @@ import type {
   CellLandscapeLookup,
   MerchantCaravan,
 } from './caravans';
+import type { CaravanHold } from './caravan-presence';
 import type { VillageInbox } from './inbox';
 import type { PatrolPoint, PatrolRepository } from './patrols';
 import type { WorldDirectory } from './world-directory';
@@ -124,6 +125,12 @@ export interface StepCaravansDeps {
     'merge' | 'settlementsOn' | 'housesOfVillages'
   >;
   readonly worldDirectory?: Pick<WorldDirectory, 'entriesOf'>;
+  /**
+   * Zdržení karavan boji výprav (přepadení – plán 2026-12-06-groups, Úloha B14;
+   * `journeyCaravanHolds`): karavana v běžícím boji v kroku stojí, po boji vjede na další mapy o dobu
+   * boje později, přepadená svět opustí. Chybí – žádná.
+   */
+  readonly holds?: () => Promise<readonly CaravanHold[]>;
 }
 
 export interface StepCaravansResult {
@@ -320,6 +327,8 @@ type Tales = Map<string, { readonly cell: GridCell; day: number }>;
 class CaravanRun {
   readonly active = new Map<string, MerchantCaravan>();
   readonly goneKeys: string[] = [];
+  /** Karavany v běžícím boji výpravy – krok je nepohne (Úloha B14). */
+  frozen: ReadonlySet<string> = new Set();
   readonly posts: NewVillageEvent[] = [];
   readonly changedTolls = new Map<string, number>();
   /** Změny paměti moru – ves → den, kdy ho karavana poznala; null zapomenout. */
@@ -379,7 +388,7 @@ class CaravanRun {
     for (;;) {
       let next: MerchantCaravan | null = null;
       for (const c of this.active.values()) {
-        if (c.milliDay >= end) continue;
+        if (c.milliDay >= end || this.frozen.has(c.key)) continue;
         if (
           next === null ||
           c.milliDay < next.milliDay ||
@@ -997,6 +1006,10 @@ export async function stepCaravans(
     withPurse(c);
     settleHanded(c, (villageId) => ledgers.get(villageId));
   }
+  // zdržení boji výprav (Úloha B14): přepadená karavana odjede ze světa, v boji stojí, po boji
+  // pojede o dobu boje později
+  const held = applyHolds(caravans, deps.holds ? await deps.holds() : []);
+  const robbed = caravans.filter((c) => held.robbed.has(c.key));
   const run = new CaravanRun(
     deps,
     caravans,
@@ -1007,6 +1020,11 @@ export async function stepCaravans(
     deps.streamFords ?? new Map<string, boolean>(),
     deps.worldReports !== undefined && deps.worldDirectory !== undefined,
   );
+  for (const c of robbed) {
+    run.active.delete(c.key);
+    run.goneKeys.push(c.key);
+  }
+  run.frozen = held.frozen;
   for (let day = from; day <= today; day++) await run.day(day, day < startedDay);
   for (const event of run.posts) await deps.inbox.post(event);
   const saved = await deps.caravans.saveDay({
@@ -1029,6 +1047,37 @@ export async function stepCaravans(
     raced: !saved,
     reports,
   };
+}
+
+/**
+ * Zdržení karavan boji výprav (plán 2026-12-06-groups – Úloha B14; mutuje karavany): skončené
+ * nezapočtené zdržení posune další vjezd o dobu boje (`to − from`) a zapíše se do `holds`
+ * (idempotentně); přepadená karavana (`robbed`) a karavana v běžícím boji (`frozen` – krok ji
+ * nepohne) se vrátí zvlášť.
+ */
+export function applyHolds(
+  caravans: readonly MerchantCaravan[],
+  holds: readonly CaravanHold[],
+): { robbed: Set<string>; frozen: Set<string> } {
+  const robbed = new Set<string>();
+  const frozen = new Set<string>();
+  if (holds.length === 0) return { robbed, frozen };
+  const byKey = new Map(caravans.map((c) => [c.key, c]));
+  for (const h of holds) {
+    const c = byKey.get(h.key);
+    if (c === undefined || (c.holds ?? []).includes(h.id)) continue;
+    if (h.to === null) {
+      frozen.add(c.key);
+      continue;
+    }
+    if (h.robbed) {
+      robbed.add(c.key);
+      continue;
+    }
+    c.milliDay += Math.max(0, h.to - h.from);
+    (c.holds ??= []).push(h.id);
+  }
+  return { robbed, frozen };
 }
 
 /** Vyúčtování kupců karavan podle vsi ze souhrnů (`CaravanMapVillage.ledger`) – jen vsi, které ho mají. */

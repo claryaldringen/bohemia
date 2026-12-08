@@ -16,6 +16,7 @@ import type { Defender } from './defenders';
 import { fightStrength } from './fight-strength';
 import { homeVillage, riderHorse } from './journey-horses';
 import { chooseFoe, sameTarget, standApart, stopRest, turnHome } from './journey-parties';
+import { approachCaravan, caravanRaidStep, inCaravanRaid } from './journey-caravan';
 import { approachVillage, inRaid, raidStep } from './journey-raid';
 import type {
   FightGuest,
@@ -58,6 +59,9 @@ import { hoursPerTick, tickRandom } from './ticks';
 // (`joinFight` – skupina stojí v dohledu, `joining`); výprava, které boj patří, ji z fakt přijme
 // (`admitGuests` – host boje `FightGuest`) a pošle jí `engaged`, na konci ztráty a propuštění.
 
+/** Část boje, kterou sdílí boj skupin a přepadení karavany (`journey-caravan.ts`). */
+type FightBody = Pick<JourneyFight, 'battle' | 'parties'>;
+
 /**
  * Takt útoků a bojů výpravy (`journeyTick` po příkazech a čekání, před pohybem): napřed Stráž za
  * války (`guard` – nepřítel blízko dostane útok), pak skupiny s útokem mimo boj (přiblížení,
@@ -71,9 +75,10 @@ export function fightTick(s: JourneyState, tick: number, ctx: TickContext, out: 
     }
   }
   for (const p of [...s.parties]) {
-    if (p.attack === undefined || inBattle(s, p) || inRaid(s, p)) continue;
+    if (p.attack === undefined || inBattle(s, p) || inRaid(s, p) || inCaravanRaid(s, p)) continue;
     // cíl ves (Úloha B4): přiblížení a nájezd (`journey-raid.ts`)
     if (p.attack.kind === 'village') approachVillage(s, p, tick, ctx, out);
+    else if (p.attack.kind === 'caravan') approachCaravan(s, p, tick, ctx, out);
     else approach(s, p, tick, ctx, out);
   }
   let losses = false;
@@ -84,6 +89,10 @@ export function fightTick(s: JourneyState, tick: number, ctx: TickContext, out: 
   for (const raid of [...(s.raids ?? [])]) {
     if (raidStep(s, raid, tick, ctx, out)) losses = true;
   }
+  // přepadení karavan kupců (Úloha B14)
+  for (const raid of s.caravanRaids ?? []) {
+    if (caravanRaidStep(s, raid, tick, ctx, out)) losses = true;
+  }
   return losses;
 }
 
@@ -93,7 +102,7 @@ function inBattle(s: JourneyState, p: JourneyParty): boolean {
 }
 
 /** Hloučky skupiny s živými lidmi (pořadí `groups`). */
-function mannedGroups(s: JourneyState, p: JourneyParty): JourneyGroup[] {
+export function mannedGroups(s: JourneyState, p: JourneyParty): JourneyGroup[] {
   const alive = new Set(s.members.filter((m) => m.status === 'active').map((m) => m.group));
   return s.groups.filter((g) => g.party === p.id && alive.has(g.id));
 }
@@ -232,7 +241,7 @@ function approach(
  * Útok skončí (cíl odešel, nemá lidi, nikdo nemůže bojovat, boj vyhraný bez dalšího cíle) – skupina
  * stojí a čeká. Stráž, která útočila sama (`guardAt`) a hlídá dál, jde zpátky na své místo.
  */
-function endAttack(s: JourneyState, p: JourneyParty, out: TickOut): void {
+export function endAttack(s: JourneyState, p: JourneyParty, out: TickOut): void {
   const post = p.patrol !== undefined ? p.guardAt : undefined;
   delete p.attack;
   delete p.joining;
@@ -416,7 +425,7 @@ function openFight(
  * (`member` = id osoby), silou `fightStrength` (jezdec se svým koněm – `riderHorse`); šik po
  * hloučcích – pět v řadě po 2 m (`rankSpot` jako tažení).
  */
-function attackersOf(
+export function attackersOf(
   s: JourneyState,
   p: JourneyParty,
   home: VillageState,
@@ -451,7 +460,7 @@ function attackersOf(
 }
 
 /** Bojiště: mřížka pochodu mapy v den taktu, bez opevnění (jako boj s hlídkou). */
-function fieldOf(s: JourneyState, cell: GridCell, ctx: TickContext): BattleField {
+export function fieldOf(s: JourneyState, cell: GridCell, ctx: TickContext): BattleField {
   const map = ctx.world.landscapeOf(cell);
   if (map === null) throw new MissingData([{ ...cell }], []);
   return {
@@ -577,7 +586,7 @@ function admitGuests(
 }
 
 /** Živí lidé výpravy ve skupinách boje – podle id bojovníka. */
-function fightingPeople(s: JourneyState, fight: JourneyFight): Set<string> {
+function fightingPeople(s: JourneyState, fight: FightBody): Set<string> {
   const parties = new Set(fight.parties);
   const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
   return new Set(
@@ -592,7 +601,7 @@ function fightingPeople(s: JourneyState, fight: JourneyFight): Set<string> {
  * odešel rozkazem), v boji dál nejedná – je pryč z bojiště (`fled`). Hosty boje vede jejich výprava
  * až po propuštění – zůstávají.
  */
-function dropStrays(s: JourneyState, fight: JourneyFight): void {
+export function dropStrays(s: JourneyState, fight: FightBody): void {
   const on = fightingPeople(s, fight);
   for (const f of fight.battle.fighters) {
     if (f.side !== 'attack' || !f.id.startsWith('a:') || on.has(f.id)) continue;
@@ -610,7 +619,7 @@ function dropStrays(s: JourneyState, fight: JourneyFight): void {
  * nebojuje (leží, utekl), bojuje zase sám – útočník podle rozkazu skupiny („útočit na vše“), obránce
  * podle postoje.
  */
-function releaseChosen(b: BattleState): void {
+export function releaseChosen(b: BattleState): void {
   const byId = new Map(b.fighters.map((f) => [f.id, f]));
   for (const f of b.fighters) {
     if (!f.controlled) continue;
@@ -627,7 +636,7 @@ function releaseChosen(b: BattleState): void {
  * stojí na místě jeho bojovníka, zdraví podle boje; ležící zabitý je `fallen`, raněný `wounded`
  * – domovská ves dostane `journey-casualty` s `by: 'army'` jednou za člověka.
  */
-function syncAttackers(s: JourneyState, fight: JourneyFight, out: TickOut): boolean {
+export function syncAttackers(s: JourneyState, fight: FightBody, out: TickOut): boolean {
   const on = fightingPeople(s, fight);
   const fighters = new Map(fight.battle.fighters.map((f) => [f.id, f]));
   const groups = new Map(s.groups.map((g) => [g.id, g]));
@@ -696,6 +705,12 @@ export function abandonFights(s: JourneyState, out: TickOut): void {
   delete s.fights;
   // nájezd na ves bez výpravy (zaniklá domovská ves) skončí bez výsledku – kořist propadne (Úloha B4)
   delete s.raids;
+  // přepadení karavany skončí – karavana jede dál (stála do konce boje; Úloha B14)
+  for (const raid of s.caravanRaids ?? []) {
+    if (raid.battle === undefined) continue;
+    delete raid.battle;
+    raid.to ??= raid.from;
+  }
 }
 
 /**

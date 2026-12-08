@@ -64,6 +64,7 @@ import {
   type PlayerVillagesDeps,
 } from './player-villages';
 import { partiesOnCell } from './party-presence';
+import { caravanPresencesOn, type CaravanPresenceDeps } from './caravan-presence';
 import { defendRaid, raidDefenders } from './raid-defense';
 import type { SeedSource } from './settlements';
 import { villagePlace } from './plan-campaign';
@@ -100,7 +101,8 @@ export type ExpeditionCommand =
       /** Ves – `personId`: vesničan v boji nájezdu, na kterého útočník ukázal (groups.md, bod 7). */
       target:
         | { journeyId: string; partyId: number; personId?: number }
-        | { villageId: string; personId?: number };
+        | { villageId: string; personId?: number }
+        | { caravanKey: string };
       force: boolean;
     }
   /** Pobít / Odvést / Nechat – co skupiny vybraných udělají po nájezdu se vzdanými (Úloha B4). */
@@ -182,6 +184,11 @@ export interface ExpeditionDeps extends PlayerVillagesDeps {
   newId: () => string;
   /** Války a ochrana rodu cíle Útoku (`activeBetween`, `ownAttackAt` – `protectionReason`). */
   wars: Pick<WarRepository, 'activeBetween' | 'ownAttackAt'>;
+  /**
+   * Svět karavan kupců – cíl Útoku karavana (plán 2026-12-06-groups – Úloha B14). Chybí – karavana
+   * cílem není (`no-target`).
+   */
+  caravanWorld?: Pick<CaravanPresenceDeps, 'caravans' | 'worldSeed'>;
 }
 
 const SURRENDER_ORDERS: readonly SurrenderOrder[] = ['kill', 'lead', 'leave'];
@@ -754,6 +761,9 @@ async function verifyAttack(
   const leader = partyLeader(places.map((p) => p.who));
   const cell = places.find((p) => p.who === leader)?.at.cell;
   if (!cell) return refused('no-target');
+  if ('caravanKey' in command.target) {
+    return verifyCaravan(deps, input, cell, command.target.caravanKey, command.force, journeyId);
+  }
   if ('villageId' in command.target) {
     const verdict = await verifyRaid(
       deps,
@@ -841,6 +851,35 @@ async function verifyRaid(
       houseId: house.id,
     },
   };
+}
+
+/**
+ * Útok na karavanu kupců (groups.md – bod 24, Martin 6. 12. 2026: „Ano smí“; plán 2026-12-06-groups –
+ * Úloha B14): karavana právě projíždí mapu vůdce výběru `cell` (`caravanPresencesOn` – jinak, i když
+ * ji už drží boj jiné výpravy, `no-target`). Jen tlačítkem Útok (návrh Clauda – karavana není rod,
+ * válka s ní není; pravé tlačítko na ni zůstává „Jdi sem“, bez tlačítka `not-at-war`). Válka
+ * nevznikne.
+ */
+async function verifyCaravan(
+  deps: ExpeditionDeps,
+  input: ExpeditionInput,
+  cell: GridCell,
+  key: string,
+  force: boolean,
+  journeyId: string | null | undefined,
+): Promise<Verdict> {
+  if (!deps.caravanWorld) return refused('no-target');
+  const presence = (
+    await caravanPresencesOn(
+      { ...deps.caravanWorld, world: deps.world, journeys: deps.journeys },
+      cell,
+      input.now.getTime(),
+      journeyId ?? '',
+    )
+  ).find((c) => c.key === key);
+  if (!presence || presence.held) return refused('no-target');
+  if (!force) return refused('not-at-war');
+  return { ok: true, target: { kind: 'caravan', key, cell: { ...cell } } };
 }
 
 /** Vidí někdo z výběru na mapě `cell` některý hlouček cíle (`inSight` na mřížce pochodu mapy)? */

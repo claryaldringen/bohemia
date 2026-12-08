@@ -69,6 +69,12 @@ export interface MerchantCaravan {
    * staršího dne už díl nepokryje, ani když ves nový díl zpracuje pozdě. Chybí = žádné.
    */
   settled?: Record<string, number>;
+  /**
+   * Zdržení bojem, která krok světa už započetl (`CaravanHold.id` – přepadení karavany skupinou
+   * výpravy, plán 2026-12-06-groups – Úloha B14): vjezd na další mapu se posunul o dobu boje.
+   * Chybí = žádné.
+   */
+  holds?: string[];
 }
 
 /**

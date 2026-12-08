@@ -47,6 +47,8 @@ function launchDeps(): ExpeditionDeps {
     seeds: deps.seeds,
     newId: randomUUID,
     wars: deps.wars,
+    // Útok na karavanu kupců (docs/code/journey.md – Přepadení karavany)
+    caravanWorld: { caravans: deps.caravans, worldSeed: deps.worldSeed },
   };
 }
 
