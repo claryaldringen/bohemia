@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { dayIndexOf, finishBridge, placementVillageOf, type VillageState } from '@bohemia/game';
+import { finishBridge, placementVillageOf, type VillageState } from '@bohemia/game';
 import { bridgeSite, riverMap } from './bridge-helpers';
 import { useUniqueClientIp } from './helpers';
 import {
@@ -8,17 +8,19 @@ import {
   found,
   newPlayer,
   pollVillage,
-  query,
   readyScene,
   seat,
   villageSpots,
   villageState,
+  withDiscoveryHeard,
+  withoutDiscovery,
 } from './village-helpers';
 
 // Most (bridges.md; plán Mosty, mýto a karavany – Úlohy 16 a 19): dokud ves novinku `woodenBridge`
-// nezná, Dřevěný most v nabídce vůbec není; po poznání jde klávesou 8 postavit přes řeku
-// (klik na vodu – server osu a konce dopočítá znovu), hotový most má panel s délkou a stavem. Kamenný
-// most (klávesa 9) pokrývají unit testy – tady se jen zapíše hotový a ukáže se jeho panel a snímek.
+// nezná (zprávu přinesou lidé – news.md – Objevy z ciziny), Dřevěný most v nabídce vůbec není; po
+// zprávě jde klávesou 8 postavit přes řeku (klik na vodu – server osu a konce dopočítá znovu),
+// hotový most má panel s délkou a stavem. Kamenný most (klávesa 9) pokrývají unit testy – tady se
+// jen zapíše hotový a ukáže se jeho panel a snímek.
 // Snímky: `E2E_SHOTS_DIR` (jinak se nepořizují).
 
 test.beforeEach(async ({ context }) => {
@@ -39,35 +41,6 @@ async function shot(page: Page, name: string, at: { x: number; z: number }): Pro
   });
 }
 
-/** Posun času hráče na rok `year` (jako vinice); ves se posune s ním. */
-async function shiftTo(
-  page: Page,
-  email: string,
-  settlementId: string,
-  year: number,
-): Promise<void> {
-  const state = await villageState(settlementId);
-  const shift = dayIndexOf({ year, month: 4, day: 15 }) - state.lastDay;
-  const [row] = await query<{ offset_days: number }>(
-    `SELECT COALESCE((SELECT offset_days FROM player_time_offset t JOIN "user" u ON u.id = t.player_id
-                       WHERE u.email = $1), 0) AS offset_days`,
-    [email],
-  );
-  await query(
-    `INSERT INTO player_time_offset (player_id, offset_days)
-       SELECT id, $2 FROM "user" WHERE email = $1
-     ON CONFLICT (player_id) DO UPDATE SET offset_days = $2, updated_at = now()`,
-    [email, shift + Number(row?.offset_days ?? 0)],
-  );
-  await changeVillageState(settlementId, (st) => ({
-    ...st,
-    lastDay: st.lastDay + shift,
-    people: st.people.map((p) => ({ ...p, bornDay: p.bornDay + shift })),
-  }));
-  await page.reload();
-  await expect(readyScene(page)).toBeVisible({ timeout: 120_000 });
-}
-
 test('dřevěný most – před novinkou zašedlý, pak klávesa 8, stavba přes řeku, hotový most a panel', async ({
   page,
 }) => {
@@ -78,26 +51,28 @@ test('dřevěný most – před novinkou zašedlý, pak klávesa 8, stavba přes
   const s = await seat(email);
   const spots = villageSpots(s.landscape);
   await found(page, spots.dwelling);
-  await changeVillageState(s.settlementId, (st) => ({ ...st, woodLogs: 200 }));
-
-  const known = (await villageState(s.settlementId)).discoveries?.woodenBridge;
-  expect(known).toBeDefined();
+  // ves o mostu zprávu nemá (cizina ho v roce založení znát může – news.md – Objevy z ciziny)
+  await changeVillageState(s.settlementId, (st) => ({
+    ...withoutDiscovery(st, 'woodenBridge'),
+    woodLogs: 200,
+  }));
+  await pollVillage(page);
   const grid = page.getByTestId('build-grid');
   const bridge = grid.getByRole('button', { name: 'Dřevěný most', exact: true });
+  await expect(grid.getByRole('button', { name: 'Obydlí', exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
 
   // kamenný most ves nezná – nikde není a dřevěný most je tlačítko sám, bez rozcestníku Mosty
   await expect(grid.getByRole('button', { name: 'Kamenný most' })).toHaveCount(0);
   await expect(grid.getByRole('button', { name: 'Mosty' })).toHaveCount(0);
 
-  // rok před novinkou: tlačítko v nabídce vůbec není (Martin 5. 12. 2026)
-  await shiftTo(page, email, s.settlementId, known! - 1);
-  await expect(bridge).toHaveCount(0, { timeout: 60_000 });
+  // dokud zpráva o mostu nedorazí, tlačítko v nabídce vůbec není (Martin 5. 12. 2026)
+  await expect(bridge).toHaveCount(0);
 
-  // rok novinky: klávesa 8 vybere most, klik na vodu zahájí stavbu
-  await shiftTo(page, email, s.settlementId, known!);
-  await changeVillageState(s.settlementId, (st) => ({ ...st, woodLogs: 200 }));
-  await page.reload();
-  await expect(readyScene(page)).toBeVisible({ timeout: 120_000 });
+  // zprávu přinesli lidé: klávesa 8 vybere most, klik na vodu zahájí stavbu
+  await changeVillageState(s.settlementId, (st) => withDiscoveryHeard(st, 'woodenBridge'));
+  await pollVillage(page);
   await expect(bridge).toBeEnabled({ timeout: 60_000 });
   await page.keyboard.press('Digit8');
   await expect(bridge).toHaveAttribute('aria-pressed', 'true');

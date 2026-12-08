@@ -1954,11 +1954,11 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   (`raids` s hradbami, `herd`), `journey-scene.test.ts` (boj nájezdu, stádo u hloučku),
   `journey-riders.test.ts` (`journeyHerdFigures`), e2e
   `e2e/group-raid.spec.ts` (projekt `worker`: Útok a klik na dům cizí vsi, Nechat a Odvést, válka,
-  kořist v panelu, Domů a návrat; **známé riziko:** `placedJourney` a `placeReturning` zapisují bod
-  za běhu workeru – uloží-li worker bod mezi čtením a zápisem testu, takt stavu nesouhlasí s taktem
-  řádku a každé další uložení je `stale`; návrat domů pak občas nedojde – 8. 12. 2026 jednou z dvou
-  běhů; bezpečný vzor je zápis při zastaveném workeru s taktem o jeden dál – `placeStopped`
-  v `bridge-attack.spec.ts`),
+  kořist v panelu, Domů a návrat; `placeJourney` a `placeReturning` zapisují bod za běhu workeru jen
+  podmíněně – `tick` řádku stejný jako při čtení; uložil-li worker bod mezi čtením a zápisem testu,
+  zápis se vzdá a poll zkusí znovu – jinak by takt stavu nesouhlasil s taktem řádku a každé další
+  uložení by bylo `stale` (8. 12. 2026 jednou z dvou běhů, pod zátěží i Řízení mužů v nájezdu);
+  zápis při zastaveném workeru s taktem o jeden dál – `placeStopped` v `bridge-attack.spec.ts`),
   `application/__tests__/expedition-attack.test.ts` (Útok na ves, Pobít / Odvést / Nechat),
   `packages/db` `village-holds.db.test.ts` (cílová ves nájezdu).
 
@@ -2077,7 +2077,8 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   podle lesa, okamžitá viditelnost), `expedition-bridge.test.ts` (Útok na stavbu), `fire.test.ts`
   (zapálení nepřítelem), web `journey-wrecks.test.ts`, `journey-riders.test.ts`,
   `journey-orders.test.ts`, `expedition-input.test.ts`, `village-notices.test.ts`; e2e
-  `building-burn.spec.ts`.
+  `building-burn.spec.ts` (práci zrychlí zápisem `burns[].done` jako `bridge-attack.spec.ts` –
+  v e2e by vojvoda sám došky zapaloval 12 minut).
 
 ## Varování vsí před skupinou (plán 2026-12-06-groups – Úloha B5 – `domain/war/journey-alarm.ts`)
 

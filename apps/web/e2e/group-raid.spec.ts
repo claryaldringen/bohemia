@@ -18,6 +18,7 @@ import {
   newPlayer,
   query,
   readyScene,
+  villageIdOf,
   villageSpots,
   withBuiltFirstDwelling,
 } from './village-helpers';
@@ -118,22 +119,32 @@ async function intentsOf(
 
 /**
  * Zastaví worker (SIGSTOP), aby boj nájezdu stál, dokud prohlížeč nevyklikal rozkazy – nájezd trvá
- * jen pár vteřin skutečného času. Ne uprostřed uložení kontrolního bodu výpravy: zámek bodu by
- * zdržel záměry hráče (`addIntent` – FOR SHARE) až do SIGCONT.
+ * jen pár vteřin skutečného času. Ne uprostřed uložení kontrolního bodu výpravy: zámek bodu či
+ * řádku výpravy by zdržel záměry hráče (`addIntent` – FOR SHARE) až do SIGCONT; s `villageIds` ani
+ * uprostřed zápisu těch vsí (načtení vsi obránce, rozkaz pod zámkem vsi). Dotaz odeslaný těsně
+ * před zastavením databáze ještě dokončí (i se zámky) – zkouší se proto až po chvíli.
  */
-async function pauseWorker(settlementId: string): Promise<void> {
+async function pauseWorker(
+  settlementId: string,
+  villageIds: readonly string[] = [],
+): Promise<void> {
   for (;;) {
     worker?.kill('SIGSTOP');
+    await new Promise((resolve) => setTimeout(resolve, 300));
     const free = await query(
       `SELECT 1 FROM journey_checkpoint c
          JOIN journey j ON j.id = c.journey_id
          JOIN settlement s ON s.owner_id = j.player_id
-       WHERE s.id = $1 FOR SHARE OF c NOWAIT`,
+       WHERE s.id = $1 FOR SHARE OF c, j NOWAIT`,
       [settlementId],
-    ).then(
-      () => true,
-      () => false,
-    );
+    )
+      .then(() =>
+        query('SELECT 1 FROM village WHERE id = ANY($1::uuid[]) FOR SHARE NOWAIT', [villageIds]),
+      )
+      .then(
+        () => true,
+        () => false,
+      );
     if (free) return;
     worker?.kill('SIGCONT');
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -439,6 +450,10 @@ test('Řízení mužů v nájezdu: útočník i obránce posílají své muže n
   );
 
   // Útok a klik na dům B; jakmile je boj nájezdu v bodu výpravy (obránci stojí), worker stojí
+  const raidVillages = [
+    await villageIdOf(A.seat.settlementId),
+    await villageIdOf(seatB.settlementId),
+  ];
   const attack = a.getByTestId('expedition-attack');
   await expect(attack).toBeEnabled({ timeout: 60_000 });
   await expect
@@ -447,7 +462,7 @@ test('Řízení mužů v nájezdu: útočník i obránce posílají své muže n
         const s = await journeyOf(A.seat.settlementId);
         const battle = s?.raids?.[0]?.battle;
         if (battle?.outcome === 'ongoing' && battle.fighters.some((f) => f.side === 'defend')) {
-          await pauseWorker(A.seat.settlementId);
+          await pauseWorker(A.seat.settlementId, raidVillages);
           return true;
         }
         if (!s?.parties.some((p) => p.attack?.kind === 'village') && !s?.raids?.length) {

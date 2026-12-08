@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
   checkPlotPlacement,
-  dayIndexOf,
   placementVillageOf,
   tileOfWorldPoint,
   type DwellingPlot,
@@ -12,49 +11,39 @@ import {
   confirmPlacement,
   found,
   newPlayer,
-  query,
-  readyScene,
+  pollVillage,
   dwellingVariant,
   villageSpots,
   villageState,
+  withDiscoveryHeard,
+  withoutDiscovery,
 } from './village-helpers';
 
-// Srub (log-house.md – Dům; plán 2026-11-12-log-house – Úloha 5): dokud ho ves nezná, je tlačítko
-// v rozcestníku obydlí vůbec není, po posunu času hráče do roku, kdy ho mapa vsi pozná
-// (discoveries.md – Šíření), jde umístit klávesou 1.
+// Srub (log-house.md – Dům; plán 2026-11-12-log-house – Úloha 5): dokud ho ves nezná, tlačítko
+// v rozcestníku obydlí vůbec není; když zprávu o něm přinesou lidé (news.md – Objevy z ciziny),
+// jde umístit klávesou 1.
 test('nadzemní dům – dokud ho ves nezná zašedlý, pak klávesa 1 a umístění na pozemku', async ({
   page,
 }) => {
   test.setTimeout(300_000);
-  const { email, seat: s } = await newPlayer(page, 'srub');
+  const { seat: s } = await newPlayer(page, 'srub');
   const spots = villageSpots(s.landscape);
   await found(page, spots.dwelling);
+  // ves o srubu zprávu nemá (cizina ho v roce založení znát může – news.md – Objevy z ciziny)
+  await changeVillageState(s.settlementId, (st) => withoutDiscovery(st, 'logHouse'));
+  await pollVillage(page);
 
   const grid = page.getByTestId('build-grid');
+  await expect(grid.getByRole('button', { name: 'Obydlí', exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
   const srub = await dwellingVariant(page, 'Srub');
   // neznámý druh v rozcestníku obydlí vůbec není (Martin 5. 12. 2026)
   await expect(srub).toHaveCount(0);
 
-  // posun času hráče do jara roku, kdy ves srub pozná (player_time_offset jako šipky vývojového
-  // režimu); ves se posune s ním – lidé o stejný kus později narození, ať 300 let nedopočítává
-  const before = await villageState(s.settlementId);
-  const known = before.discoveries?.logHouse;
-  expect(known).toBeDefined();
-  const target = dayIndexOf({ year: known!, month: 4, day: 15 });
-  const shift = target - before.lastDay;
-  await query(
-    `INSERT INTO player_time_offset (player_id, offset_days)
-       SELECT id, $2 FROM "user" WHERE email = $1
-     ON CONFLICT (player_id) DO UPDATE SET offset_days = $2, updated_at = now()`,
-    [email, shift],
-  );
-  await changeVillageState(s.settlementId, (state) => ({
-    ...state,
-    lastDay: state.lastDay + shift,
-    people: state.people.map((p) => ({ ...p, bornDay: p.bornDay + shift })),
-  }));
-  await page.reload();
-  await expect(readyScene(page)).toBeVisible({ timeout: 120_000 });
+  // zprávu o srubu přinesli lidé – ves ho od toho dne zná
+  await changeVillageState(s.settlementId, (st) => withDiscoveryHeard(st, 'logHouse'));
+  await pollVillage(page);
   await expect(await dwellingVariant(page, 'Srub')).toBeEnabled({ timeout: 60_000 });
 
   // pozemek pro srub u první zemnice (stejná kontrola jako server)

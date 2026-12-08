@@ -25,6 +25,7 @@ import {
   marchArea,
   marchPathToEdge,
   marchReachable,
+  mergeTidings,
   nearestPassable,
   obstaclesOf,
   planTrail,
@@ -36,7 +37,9 @@ import {
   trailEntriesOf,
   trailExitsOf,
   villageGate,
+  DISCOVERY_PREREQUISITE,
   type Direction8,
+  type Discovery,
   type DwellingPlot,
   type RoadPoint,
   type Pos,
@@ -350,6 +353,32 @@ export async function changeVillageState(
   change: (state: VillageState) => VillageState,
 ): Promise<VillageState> {
   return changeVillageStateById(await villageIdOf(settlementId), change);
+}
+
+/**
+ * Ves ve světě zná novinku jen ze zprávy (docs/design/news.md – Objevy z ciziny): zpráva o novince
+ * `discovery` dorazí v den `lastDay` – jako by ji přinesli kupci (s ní i předchůdkyně).
+ */
+export function withDiscoveryHeard(state: VillageState, discovery: Discovery): VillageState {
+  return {
+    ...state,
+    tidings: mergeTidings(state.tidings, [{ kind: 'discovery', discovery }], state.lastDay).next,
+  };
+}
+
+/**
+ * Ves o novince `discovery` (ani o těch, které na ní stojí) zprávu nemá – nová ves zná, co v roce
+ * založení zná cizina (news.md – Objevy z ciziny, bod 8), a ta už novinku znát může.
+ */
+export function withoutDiscovery(state: VillageState, discovery: Discovery): VillageState {
+  const gone = (d: Discovery): boolean =>
+    d === discovery || (DISCOVERY_PREREQUISITE[d] !== undefined && gone(DISCOVERY_PREREQUISITE[d]));
+  return {
+    ...state,
+    tidings: (state.tidings ?? []).filter(
+      (t) => t.fact.kind !== 'discovery' || !gone(t.fact.discovery),
+    ),
+  };
 }
 
 /**

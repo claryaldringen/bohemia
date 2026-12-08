@@ -1193,14 +1193,32 @@ test('ochrana: vazal požádá pána o ochranu, pán pošle muže rodu, vazal je
   await expect(warA.getByTestId('war-protection-error')).toHaveCount(0);
   await expect(row.getByTestId('war-guard-sent')).toHaveText('1', { timeout: 30_000 });
 
-  // B o pár dní později (cesta mezi mapami) vidí muže pána ve vsi
+  // B o dny cesty později (cesta mezi mapami tempem výprav – podle toho, jak daleko sídla padla)
+  // vidí muže pána ve vsi
+  const [arrival] = await query<{ day: number }>(
+    `SELECT i.day FROM village_inbox i JOIN village v ON v.id = i.village_id
+     WHERE v.settlement_id = $1 AND i.body->>'kind' = 'guests-arrive'`,
+    [seatB.settlementId],
+  );
+  const shift = arrival!.day + 2 - (await villageState(seatB.settlementId)).lastDay;
   await query(
     `INSERT INTO player_time_offset (player_id, offset_days)
-       SELECT id, 30 FROM "user" WHERE email = $1`,
-    [emailB],
+       SELECT id, $2 FROM "user" WHERE email = $1`,
+    [emailB, Math.max(30, shift)],
   );
   await b.reload();
   await expect(readyScene(b)).toBeVisible({ timeout: 60_000 });
+  // panel války bere ochranu při otevření – napřed ať ves B dny cesty dopočte
+  await expect
+    .poll(
+      async () => {
+        await pollVillage(b);
+        const st = await villageState(seatB.settlementId);
+        return (st.guests ?? []).filter((g) => g.kind === 'protection').length;
+      },
+      { timeout: 60_000, intervals: [2000] },
+    )
+    .toBe(1);
   await b.getByTestId('war-toggle').click();
   await expect(b.getByTestId('war-panel').getByTestId('war-guards')).toHaveText('1', {
     timeout: 60_000,

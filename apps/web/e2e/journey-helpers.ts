@@ -109,14 +109,16 @@ export async function sendLord(
  * Vrátí takt zapsaného (či už postaveného) stavu; bez výjezdu null. Zápis platí, až ho worker
  * převezme: jeho krok rozběhnutý před zápisem se uloží proti stejnému taktu kontrolního bodu a zápis
  * přepíše – kdo potřebuje, aby skupina na místě zůstala, čeká na pozdější takt (`placedJourney`).
+ * Zapíše jen do bodu, který se od čtení nezměnil (takt řádku) – jinak by starší stav v novějším
+ * řádku nesouhlasil s jeho taktem a worker by bod už nikdy neuložil; pak null a volající zkusí znovu.
  */
 export async function placeJourney(
   settlementId: string,
   cell: { x: number; y: number },
   pos: Pos,
 ): Promise<number | null> {
-  const [row] = await query<{ id: string; state: JourneyState }>(
-    `SELECT j.id, c.state FROM journey j
+  const [row] = await query<{ id: string; tick: string; state: JourneyState }>(
+    `SELECT j.id, c.tick, c.state FROM journey j
        JOIN journey_checkpoint c ON c.journey_id = j.id
        JOIN settlement s ON s.owner_id = j.player_id
      WHERE s.id = $1 AND j.status = 'active'`,
@@ -137,8 +139,11 @@ export async function placeJourney(
   group.arrived = true;
   // čekání běží skupině hloučku (plán 2026-11-14 – Úloha 1)
   for (const party of state.parties) if (party.id === group.party) party.arrivedTick = state.tick;
-  await query('UPDATE journey_checkpoint SET state = $2 WHERE journey_id = $1', [row.id, state]);
-  return state.tick;
+  const written = await query(
+    'UPDATE journey_checkpoint SET state = $2 WHERE journey_id = $1 AND tick = $3 RETURNING 1',
+    [row.id, state, row.tick],
+  );
+  return written.length === 1 ? state.tick : null;
 }
 
 /**
@@ -231,15 +236,16 @@ export async function sendSelected(page: Page, to: Pos): Promise<void> {
  * postavil zápisem, nemusí vést k brance domova – hustý les náhodné krajiny je neprůchodný
  * a skupina pak přejde okrajem do kapsy, odkud domů nedojde (domů se nepřenese – Martin 17. 11.
  * 2026, „Vrátit se, kudy přišla“). Den uvíznutí smaže vždy – jinak by ten den úsek z nového místa
- * nehledala (`stepMover`) a v pomalém světě e2e by stála hodiny.
+ * nehledala (`stepMover`) a v pomalém světě e2e by stála hodiny. Zapíše jen do bodu, který se od
+ * čtení nezměnil (jako `placeJourney`) – jinak false a volající zkusí znovu.
  */
 export async function placeReturning(
   settlementId: string,
   cell: { x: number; y: number },
   pos: Pos,
 ): Promise<boolean> {
-  const [row] = await query<{ id: string; state: JourneyState }>(
-    `SELECT j.id, c.state FROM journey j
+  const [row] = await query<{ id: string; tick: string; state: JourneyState }>(
+    `SELECT j.id, c.tick, c.state FROM journey j
        JOIN journey_checkpoint c ON c.journey_id = j.id
        JOIN settlement s ON s.owner_id = j.player_id
      WHERE s.id = $1 AND j.status = 'active'`,
@@ -258,9 +264,9 @@ export async function placeReturning(
   delete group.stuckDay;
   delete group.retrace;
   group.arrived = false;
-  await query('UPDATE journey_checkpoint SET state = $2 WHERE journey_id = $1', [
-    row.id,
-    row.state,
-  ]);
-  return true;
+  const written = await query(
+    'UPDATE journey_checkpoint SET state = $2 WHERE journey_id = $1 AND tick = $3 RETURNING 1',
+    [row.id, row.state, row.tick],
+  );
+  return written.length === 1;
 }

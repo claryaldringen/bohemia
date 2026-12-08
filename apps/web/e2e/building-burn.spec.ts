@@ -243,6 +243,28 @@ test('Útok na zemnici cizí vsi: muži ji zapálí, výprava ji vidí hořet, v
     )
     .toBe(true);
 
+  // muži zapalují: práce na střeše začala. V e2e je práce v boji ≈ 200× pomalejší než v ostrém
+  // světě (web-ui.md – e2e) – vojvoda sám by došky zapaloval 12 minut. Zrychlení jako u mostu
+  // (bridge-attack.spec.ts): práce nad celou do bodu výpravy jen při zastaveném workeru, takt bodu
+  // i stavu o jeden dál (krok rozběhnutý před zastavením uložení vzdá); krok ji srovná na celou.
+  await expect
+    .poll(async () => ((await journeyOf(A.seat.settlementId))?.burns?.[0]?.done ?? 0) > 0, {
+      timeout: 180_000,
+      intervals: [1000],
+    })
+    .toBe(true);
+  await pauseWorker(A.seat.settlementId);
+  const lighting = (await journeyOf(A.seat.settlementId))!;
+  lighting.burns![0]!.done = 1e6;
+  lighting.tick += 1;
+  await query(
+    `UPDATE journey_checkpoint SET state = $2, tick = $3 WHERE journey_id = (SELECT j.id
+       FROM journey j JOIN settlement st ON st.owner_id = j.player_id
+       WHERE st.id = $1 AND j.status = 'active')`,
+    [A.seat.settlementId, lighting, lighting.tick],
+  );
+  worker?.kill('SIGCONT');
+
   // doškovou střechu zapálí hned: ves B má událost `building-fire`, výprava stavbu zapálila
   const villageB = await villageIdOf(seatB.settlementId);
   const fireEvents = (): Promise<{ day: number }[]> =>
@@ -251,7 +273,7 @@ test('Útok na zemnici cizí vsi: muži ji zapálí, výprava ji vidí hořet, v
       [villageB],
     );
   await expect
-    .poll(async () => (await fireEvents()).length, { timeout: 240_000, intervals: [1000] })
+    .poll(async () => (await fireEvents()).length, { timeout: 180_000, intervals: [1000] })
     .toBe(1);
   expect((await journeyOf(A.seat.settlementId))?.burns?.[0]).toMatchObject({
     dwellingId: house.id,

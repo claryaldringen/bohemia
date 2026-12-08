@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
+  dateOfDayIndex,
   dayIndexOf,
   placementVillageOf,
   tileCenterWorld,
@@ -21,6 +22,8 @@ import {
   readyScene,
   villageSpots,
   villageState,
+  withDiscoveryHeard,
+  withoutDiscovery,
 } from './village-helpers';
 
 // Vinice a víno (wine.md; plán 2026-12-03-wine – Úloha 17): dokud ves novinku `vineyard` nezná,
@@ -82,18 +85,21 @@ test('vinice – před poznáním v nabídce chybí, pak klávesa 7, svah ke slu
     await expect(readyScene(page)).toBeVisible({ timeout: 120_000 });
   };
 
-  const known = (await villageState(s.settlementId)).discoveries?.vineyard;
-  expect(known).toBeDefined();
+  // jaro příštího roku – vinobraní pak proběhne v témže roce
+  const year = dateOfDayIndex((await villageState(s.settlementId)).lastDay).year + 1;
+  // ves o vinici zprávu nemá (cizina ji v roce založení znát může – news.md – Objevy z ciziny)
+  await changeVillageState(s.settlementId, (st) => withoutDiscovery(st, 'vineyard'));
 
-  // rok před poznáním: vinice v mřížce staveb není (ani zašedlá)
-  await shiftTo(known! - 1, 4, 15);
+  // bez zprávy: vinice v mřížce staveb není (ani zašedlá)
+  await shiftTo(year, 4, 15);
   await expect(grid.getByRole('button', { name: 'Obydlí', exact: true })).toBeVisible({
     timeout: 60_000,
   });
   await expect(grid.getByRole('button', { name: 'Vinice' })).toHaveCount(0);
 
-  // rok poznání: vinice v nabídce, klávesa 7 ji vybere
-  await shiftTo(known!, 4, 15);
+  // zprávu o vinici přinesli lidé: vinice v nabídce, klávesa 7 ji vybere
+  await changeVillageState(s.settlementId, (st) => withDiscoveryHeard(st, 'vineyard'));
+  await pollVillage(page);
   await expect(grid.getByRole('button', { name: 'Vinice' })).toBeEnabled({ timeout: 60_000 });
   await page.keyboard.press('Digit7');
   await expect(grid.getByRole('button', { name: 'Vinice' })).toHaveAttribute(
@@ -165,16 +171,12 @@ test('vinice – před poznáním v nabídce chybí, pak klávesa 7, svah ke slu
   await query(
     `UPDATE player_time_offset SET offset_days = offset_days + $2
        WHERE player_id = (SELECT id FROM "user" WHERE email = $1)`,
-    [
-      email,
-      dayIndexOf({ year: known!, month: 11, day: 1 }) -
-        (await villageState(s.settlementId)).lastDay,
-    ],
+    [email, dayIndexOf({ year, month: 11, day: 1 }) - (await villageState(s.settlementId)).lastDay],
   );
   await page.reload();
   await expect(readyScene(page)).toBeVisible({ timeout: 120_000 });
   await pollVillage(page);
-  const end = dayIndexOf({ year: known!, month: 11, day: 1 });
+  const end = dayIndexOf({ year, month: 11, day: 1 });
   await expect
     .poll(async () => (await villageState(s.settlementId)).lastDay, { timeout: 180_000 })
     .toBeGreaterThanOrEqual(end);
