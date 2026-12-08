@@ -416,10 +416,11 @@ Martin nerozhodl):
   nikdo, zůstanou na místě stopy přepadení a ves se to dozví, až je někdo z jejích lidí spatří.
 - **Zpráva se šíří a karavany se místu vyhnou** (Martin 8. 12. 2026: „Ta zpráva se bude šířit
   (podobně jako teď objevy). Když se dostane do vesnice, kde je nějaká karavana, tato karavana se
-  místu přepadení vyhne“) – zpráva jde od vsi, která se to dozvěděla, po okolních mapách jako
+  místu přepadení vyhne“) – zpráva jde od vsi, která se to dozvěděla, dál s lidmi jako
   [novinky](discoveries.md); karavana, která stojí ve vsi, kam zpráva dorazila, si naplánuje cestu
-  mimo místo přepadení. Rychlost šíření a jak dlouho se karavany místu vyhýbají – zatím
-  nerozhodnuto.
+  mimo místo přepadení. Rychlost šíření dává pohyb lidí – zprávu nesou karavany, výpravy, posli
+  a další, kdo jde ze vsi do vsi (Martin 8. 12. 2026: „Ano“ – [zprávy se šíří s lidmi](news.md)).
+  Jak dlouho se karavany místu vyhýbají – zatím nerozhodnuto (news.md – Otevřené otázky, bod 1).
 - **Kupci se brání** – všech 8 kupců a honáků silou vesničana se zbraní (0,4 × výzbroj 1,5 = 0,6)
   v šiku u karavany; boj muž po muži jako s jinou skupinou. Po dobu boje karavana stojí.
 - **Kořist** – vyhraje-li skupina, vezme 4 vozy a 8 volů karavany, mince, které kupci mají v ruce

@@ -3,6 +3,11 @@
 Stav: **schváleno směrem** (Martin 4. 12. 2026), podrobnosti jsou návrh Clauda. Martinova slova
 citovaná s datem, ostatní návrh Clauda.
 
+> **Od 8. 12. 2026 se novinky nešíří po mapách – přinášejí je lidé** (Martin 8. 12. 2026: „Ano“ –
+> [zprávy se šíří s lidmi](news.md)). Do světa je vozí karavany kupců z ciziny; rok z pravidla 1 je
+> rok, kdy novinku zná cizina. Neplatné části (vznik u středu světa, šíření o prstenec map, převod
+> podle map) jsou v [historii](history/discoveries-history.md).
+
 ## Zadání
 
 - Martin 4. 12. 2026 na seznam věcí s pevným rokem: „Spíš bych tu mechaniku chtěl udělat podobně
@@ -47,30 +52,26 @@ později. Dřív to byl pevný rok, od kterého věc šla všude.
    začátku, takže **rok vzniku = rok z tabulky − 299 + t**. Rozptyl: čtvrtina světů ji má o 46 let
    a víc dřív, čtvrtina o 37 let a víc později; 5 % o 131 let dřív, 5 % o 78 let později; nejdřív
    298 let před rokem z tabulky, nejpozději 235 let po něm.
-2. **Kde novinka vznikne:** na políčku nejvýš **6 políček** (8 směrů) od sídla prvního hráče –
-   středu světa, odkud se svět zaplňuje (návrh Clauda). Je to nejstarší a nejhustěji osídlená část
-   světa: první hráči tam sedí od spuštění a novinky vznikají nejdřív kolem roku 450 + 300 let, kdy
-   je okolí dávno osídlené. Pevný poloměr nezávisí na tom, kolik hráčů přijde. Každá novinka má
-   vlastní políčko, takže různé novinky přicházejí z různých stran.
-3. **Šíření:** mapa ve vzdálenosti _d_ políček (sousedé i úhlopříčně – „okolní mapy“) novinku zná od
-   roku vzniku + _d_ (Martin – „během jednoho roku … na okolní mapy“). Čistá funkce, žádná simulace
-   ani stav světa – rok poznání každé mapy jde spočítat kdykoli. Příklad: vinice vznikne v roce 850
-   na políčku (2, −1); ves o 10 map dál (např. na políčku (12, 5)) ji pozná 1. 1. 860.
-4. **Kdo ji zná:** všechny vsi na mapě od 1. 1. toho roku – hráči i NPC.
+2. **Kde novinka vznikne:** v cizině – rok vzniku z pravidla 1 je rok, kdy ji zná cizina; do světa
+   ji přivezou karavany kupců z ciziny (od 8. 12. 2026 – [news.md](news.md), Objevy z ciziny).
+3. **Šíření:** s lidmi, kteří jdou ze vsi do vsi – rychlost dává provoz (od 8. 12. 2026 – news.md,
+   Pravidla). Dřívější šíření o prstenec map za rok v [historii](history/discoveries-history.md).
+4. **Kdo ji zná:** ves, ke které ji někdo donese, od dne příchodu (od 8. 12. 2026 – news.md).
 5. **Odříznutý nováček** (mimo mapu světa – [nováčci](newcomers.md)) zná novinku od roku vzniku
    (Martin – bez výrazného zpoždění). **Jednou známou novinku ves neztratí** (návrh Clauda) – ani
    po umístění do světa daleko od místa vzniku.
+   Od 8. 12. 2026 otevřené – [news.md](news.md), Otevřené otázky, bod 4 (doporučení: první ves nového
+   rodu zná, co zná cizina).
 6. **Návaznost** (Martin 4. 12. 2026: „ano“ – na návrh „pokročilejší novinka nevznikne dřív než ta,
    na kterou navazuje“): srub a dvorec navazují na vypletený dům, komorová hradba na roštovou,
    kamenný most na dřevěný. Další zjevné páry v tabulce nejsou (vinice, mincovna, trojpolí,
    chomout a hlubinné zlato na ničem nestojí – chomout bez trojpolí jen nic nemění, návrh Clauda).
-   Platí na **každé mapě**: rok, kdy mapa pozná pokročilou novinku,
+   Platila na **každé mapě** (od 8. 12. 2026 v cizině – kdo nese pokročilou novinku, nese i předchozí, news.md – Pravidla 3): rok, kdy mapa pozná pokročilou novinku,
    je nejméně rok, kdy tatáž mapa pozná předchozí – `rok mapy = max(vlastní, rok mapy předchozí
 novinky)` (návrh Clauda; místa vzniku jsou různá, takže jen rok vzniku by to nezaručil).
-7. **Nová ves** (syn, správce, stěhování) zná u každé novinky **dřívější z obou roků** – co znala
-   stará ves a co zná nová mapa (Martin 4. 12. 2026: „Ano“ – na návrh „osadníci si znalost odnesou –
-   nová ves zná vše, co znala stará, plus co zná nová mapa“). Osadníci nesou roky staré vsi
-   (`Settlers.discoveries`).
+7. **Nová ves** (syn, správce, stěhování) zná, co znala stará ves (Martin 4. 12. 2026: „Ano“ –
+   osadníci si znalost odnesou). Od 8. 12. 2026 nová mapa sama nic nepřidá ([news.md](news.md) –
+   Objevy z ciziny, bod 4; dřívější „dřívější z obou roků“ v [historii](history/discoveries-history.md)).
 
 ## Rozhraní
 
@@ -80,10 +81,14 @@ novinky)` (návrh Clauda; místa vzniku jsou různá, takže jen rok vzniku by t
   nabídky“). Rozcestník s jediným známým druhem staví rovnou ten druh. Server neznámou stavbu dál
   odmítne s důvodem „Zatím neznámé“ (u hradby „Roštová hradba – zatím neznámá.“). Zašednutí z jiných
   důvodů (suroviny, huť, lom) zůstává. Dřív bylo tlačítko zašedlé s důvodem u kurzoru (návrh Clauda).
-- **Kronika vsi:** 1. 1. roku, kdy ves novinku pozná, zápis „Ves poznala …“ (návrh Clauda) – jen
+- **Kronika vsi:** v den, kdy ves novinku pozná (od 8. 12. 2026 – dřív 1. 1. roku poznání), zápis
+  „Ves poznala …“ (návrh Clauda; kdo ji přinesl – news.md, Co hráč vidí) – jen
   ves, která roky novinek zná (ne testovací ani kalibrační ves).
 
 ## Kalibrace krajiny
+
+Od 8. 12. 2026 je rok mapy sídla jen odhad pro cenu krajiny – novinky přinášejí lidé ([news.md](news.md)
+– Objevy z ciziny, bod 7); krajiny se tím nemění.
 
 - Hodnota hlubinného zlata a lomu (kámen až s roštovou hradbou) v kalibraci prémiové krajiny se
   počítá od roku, kdy novinku pozná **mapa sídla** – generátor dostane roky s výřezem kostry sídla
@@ -92,11 +97,9 @@ novinky)` (návrh Clauda; místa vzniku jsou různá, takže jen rok vzniku by t
 
 ## Převod uložených vsí
 
-- Ves uložená před novinkami dostane roky své mapy při prvním načtení. Novinku, jejíž pevný rok už
-  prožila (dřív ji uměla), si ponechá od toho pevného roku, je-li dřívější (návrh Clauda) – nic, co
-  hráč už stavěl, mu nezmizí.
-- Ves bez roků novinek (testy, kalibrace, ves ještě nenačtená) zná novinky od prostředního roku –
-  zlaté otisky vsí se nemění.
+Od 8. 12. 2026 platí [news.md](news.md) – Objevy z ciziny, bod 6: co ves už zná, si nechá; novinky,
+které by jí teprve přišly po mapách, přinesou lidé. Ves bez zpráv (testy, kalibrace) zná novinky od
+prostředního roku – zlaté otisky vsí se nemění. Dřívější text v [historii](history/discoveries-history.md).
 
 ## Otevřené otázky
 
@@ -113,16 +116,17 @@ novinky)` (návrh Clauda; místa vzniku jsou různá, takže jen rok vzniku by t
 | Rozhodnutí                                                                               | Kdo                 |
 | ---------------------------------------------------------------------------------------- | ------------------- |
 | Novinky jako objev křesťanství (roční los, exponenciální šance)                          | Martin, 4. 12. 2026 |
-| Šíření po mapách: rok na každý prstenec okolních map                                     | Martin, 4. 12. 2026 |
+| ~~Šíření po mapách: rok na každý prstenec okolních map~~ (od 8. 12. 2026 news.md)        | Martin, 4. 12. 2026 |
 | Nováček bez výrazného zpoždění – odříznutý zná novinku od vzniku                         | Martin, 4. 12. 2026 |
 | Trojpolí od roku 1150 (dřív 1100)                                                        | Martin, 4. 12. 2026 |
 | Hlubinné zlato od roku 1100                                                              | Martin, 4. 12. 2026 |
 | Chomout ≈ 1250 – koně do těžkého pluhu                                                   | Martin, 4. 12. 2026 |
 | Dřevěný most 800, kamenný 1130                                                           | Martin, 4. 12. 2026 |
-| Políčko vzniku do 6 políček od středu světa, rok z tabulky − 299 + t                     | návrh Clauda        |
+| ~~Políčko vzniku do 6 políček od středu světa~~, rok z tabulky − 299 + t                 | návrh Clauda        |
 | Důvod „Zatím neznámé“, zápis do kroniky                                                  | návrh Clauda        |
 | Návaznost: srub po vypleteném domě, komorová hradba po roštové, kamenný most po dřevěném | Martin, 4. 12. 2026 |
-| Nová ves zná dřívější z obou roků (stará ves, nová mapa)                                 | Martin, 4. 12. 2026 |
+| Nová ves zná, co stará ves (~~dřívější z obou roků – nová mapa~~ od 8. 12. 2026)         | Martin, 4. 12. 2026 |
 | Další novinky nepřidávat (kostel, zdivo, vozy, kování, monoxyly)                         | Martin, 4. 12. 2026 |
 | Rok mapy = max(vlastní, rok mapy předchozí novinky)                                      | návrh Clauda        |
-| Stará ves si ponechá novinky, jejichž pevný rok prožila                                  | návrh Clauda        |
+| ~~Stará ves si ponechá novinky, jejichž pevný rok prožila~~ (od 8. 12. 2026 news.md)     | návrh Clauda        |
+| Novinky přinášejí lidé a karavany z ciziny ([news.md](news.md))                          | Martin, 8. 12. 2026 |
