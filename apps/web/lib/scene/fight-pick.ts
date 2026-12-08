@@ -62,12 +62,26 @@ export function fightersInRect(
   groundHeight: (x: number, z: number) => number,
   allowed: (id: string) => boolean,
 ): FighterSpot[] {
+  return standingInRect(
+    spots.filter((s) => allowed(s.id)),
+    rect,
+    project,
+    groundHeight,
+  );
+}
+
+/** Postavy (bojovníci, lidé výjezdů), jejichž nohy leží v obdélníku `rect` (výběr tažením). */
+export function standingInRect<T extends { x: number; z: number }>(
+  spots: readonly T[],
+  rect: ScreenRect,
+  project: Project,
+  groundHeight: (x: number, z: number) => number,
+): T[] {
   const left = Math.min(rect.x0, rect.x1);
   const right = Math.max(rect.x0, rect.x1);
   const top = Math.min(rect.y0, rect.y1);
   const bottom = Math.max(rect.y0, rect.y1);
   return spots.filter((s) => {
-    if (!allowed(s.id)) return false;
     const at = project(s.x, groundHeight(s.x, s.z), s.z);
     return at !== null && at.x >= left && at.x <= right && at.y >= top && at.y <= bottom;
   });

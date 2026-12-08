@@ -8,6 +8,7 @@ import {
   selectedVineyardSquare,
   wholeTarget,
   type CaptiveRef,
+  type CaptivesPick,
   type VillageTarget,
 } from './village-picking';
 
@@ -99,10 +100,57 @@ export type CaptivesOf = (journeyId: string, ref: CaptiveRef) => readonly Captiv
 
 const captiveKey = (r: CaptiveRef): string => `${r.villageId}:${r.personId}`;
 
+/** Vybraní zajatci – samotní (`captives`), nebo s vlastními lidmi (`people.captives`); jinak null. */
+export function selectedCaptives(target: VillageTarget | null): CaptivesPick | null {
+  if (target?.kind === 'captives') return { journeyId: target.journeyId, refs: target.refs };
+  return target?.kind === 'people' ? (target.captives ?? null) : null;
+}
+
+/**
+ * Výběr lidí `people` (člověk, lidé, vůz, nebo nic) se zajatci `pick`: bez zajatců lidé; bez lidí
+ * zajatci (`captives`); s obojím lidé se zajatci – i jeden člověk (`people`). Vozy bez lidí zajatci
+ * nevezmou.
+ */
+function withCaptives(
+  people: VillageTarget | null,
+  pick: CaptivesPick | null,
+): VillageTarget | null {
+  if (pick === null || pick.refs.length === 0) return people;
+  const ids = selectedPeopleIds(people);
+  if (ids.length === 0) return { kind: 'captives', journeyId: pick.journeyId, refs: pick.refs };
+  const village = selectedPeopleVillage(people);
+  const carts = selectedPeopleCarts(people);
+  return {
+    kind: 'people',
+    ids,
+    ...(village === undefined ? {} : { villageId: village }),
+    ...(carts.length > 0 ? { carts } : {}),
+    captives: pick,
+  };
+}
+
+/** Výběr bez zajatců – lidé a vozy (`peopleTarget`); vybrané není nikdo z lidí – null. */
+function withoutCaptives(target: VillageTarget | null): VillageTarget | null {
+  if (target?.kind === 'person') return target;
+  if (target?.kind !== 'people') return null;
+  return peopleTarget(target.ids, target.villageId, target.carts ?? []);
+}
+
+/** Zajatci `pick` a `more` téže výpravy dohromady (každý jednou); jiná výprava – jen `more`. */
+function joinCaptives(pick: CaptivesPick | null, more: CaptivesPick): CaptivesPick {
+  if (pick === null || pick.journeyId !== more.journeyId) return more;
+  const had = new Set(pick.refs.map(captiveKey));
+  return {
+    journeyId: pick.journeyId,
+    refs: [...pick.refs, ...more.refs.filter((r) => !had.has(captiveKey(r)))],
+  };
+}
+
 /**
  * Klik na zajatce (Úloha 6 plánu 2026-12-08-captives-forest-herds; jako jednotky v 0 A.D.): bez
  * modifikátoru vybere zajatce jeho skupiny (`captivesOf`), s Ctrl / Shift je k vybraným zajatcům
- * téže výpravy přidá, nebo ubere, jsou-li všichni vybraní. Jiný výběr nahradí.
+ * téže výpravy přidá, nebo ubere, jsou-li všichni vybraní; vybraní vlastní lidé zůstanou (lidé se
+ * zajatci – `withCaptives`). Jiný výběr nahradí.
  */
 function nextCaptivesSelection(
   current: VillageTarget | null,
@@ -113,15 +161,16 @@ function nextCaptivesSelection(
   const [first] = clicked.refs;
   const party = first ? (captivesOf?.(clicked.journeyId, first) ?? null) : null;
   const group = party && party.length > 0 ? party : clicked.refs;
-  const whole: VillageTarget = { kind: 'captives', journeyId: clicked.journeyId, refs: group };
-  if (!additive || current?.kind !== 'captives' || current.journeyId !== clicked.journeyId) {
-    return whole;
-  }
-  const had = new Set(current.refs.map(captiveKey));
+  const whole: CaptivesPick = { journeyId: clicked.journeyId, refs: group };
+  if (!additive) return withCaptives(null, whole);
+  const people = withoutCaptives(current);
+  const pick = selectedCaptives(current);
+  if (pick === null || pick.journeyId !== clicked.journeyId) return withCaptives(people, whole);
+  const had = new Set(pick.refs.map(captiveKey));
   const refs = group.every((r) => had.has(captiveKey(r)))
-    ? current.refs.filter((r) => !group.some((g) => captiveKey(g) === captiveKey(r)))
-    : [...current.refs, ...group.filter((r) => !had.has(captiveKey(r)))];
-  return refs.length > 0 ? { kind: 'captives', journeyId: clicked.journeyId, refs } : null;
+    ? pick.refs.filter((r) => !group.some((g) => captiveKey(g) === captiveKey(r)))
+    : [...pick.refs, ...group.filter((r) => !had.has(captiveKey(r)))];
+  return withCaptives(people, { journeyId: clicked.journeyId, refs });
 }
 
 /**
@@ -131,6 +180,18 @@ function nextCaptivesSelection(
  * nahradí, obydlí a lidé se nemíchají (člověk k obydlím výběr nahradí).
  */
 function nextPeopleSelection(
+  current: VillageTarget | null,
+  clicked: Extract<VillageTarget, { kind: 'person' }>,
+  additive: boolean,
+  partyOf: PartyOf | undefined,
+): VillageTarget | null {
+  // vybraní zajatci s Shiftem zůstanou – lidé se zajatci v jednom výběru (jako v 0 A.D.)
+  const people = nextOwnPeople(withoutCaptives(current) ?? current, clicked, additive, partyOf);
+  return withCaptives(people, additive ? selectedCaptives(current) : null);
+}
+
+/** `nextPeopleSelection` bez zajatců. */
+function nextOwnPeople(
   current: VillageTarget | null,
   clicked: Extract<VillageTarget, { kind: 'person' }>,
   additive: boolean,
@@ -181,20 +242,29 @@ export function nextSelection(
   if (clicked?.kind === 'person') {
     return nextPeopleSelection(current, clicked, additive, partyOf);
   }
-  // obdélník tažením přes vlastní bojovníky (Úloha B6) – s Shiftem / Ctrl přidá k lidem téže vsi
+  // obdélník tažením přes vlastní bojovníky (Úloha B6), lidi výpravy a zajatce – s Shiftem / Ctrl
+  // přidá k lidem téže vsi a k zajatcům téže výpravy
   if (clicked?.kind === 'people') {
-    const ids = selectedPeopleIds(current);
-    if (!additive || ids.length === 0 || selectedPeopleVillage(current) !== clicked.villageId) {
-      return clicked;
+    const pick = additive ? selectedCaptives(current) : null;
+    const captives = clicked.captives ? joinCaptives(pick, clicked.captives) : pick;
+    if (clicked.ids.length === 0) {
+      return withCaptives(additive ? withoutCaptives(current) : null, captives);
     }
-    return peopleTarget(
+    const ids = selectedPeopleIds(current);
+    const boxed = clicked.captives ? peopleTarget(clicked.ids, clicked.villageId) : clicked;
+    if (!additive || ids.length === 0 || selectedPeopleVillage(current) !== clicked.villageId) {
+      return withCaptives(boxed, captives);
+    }
+    const merged = peopleTarget(
       [...ids, ...clicked.ids.filter((id) => !ids.includes(id))],
       clicked.villageId,
       selectedPeopleCarts(current),
     );
+    return withCaptives(merged, captives);
   }
   if (clicked?.kind === 'cart' && additive && selectedPeopleIds(current).length > 0) {
-    return nextCartSelection(current, clicked);
+    // vybraní zajatci u lidí zůstanou
+    return withCaptives(nextCartSelection(current, clicked), selectedCaptives(current));
   }
   const picked = double && clicked !== null ? wholeTarget(clicked) : clicked;
   if (!additive) return picked;

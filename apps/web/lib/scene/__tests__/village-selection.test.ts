@@ -9,6 +9,7 @@ import {
   followConstruction,
   nextSelection,
   peopleTarget,
+  selectedCaptives,
   selectedPeopleCarts,
   selectedPeopleIds,
   selectedPeopleVillage,
@@ -539,8 +540,67 @@ describe('výběr zajatců (plán 2026-12-08-captives-forest-herds – Úloha 6)
       journeyId: 'j2',
       refs: [c],
     });
-    // vybraní lidé – klik na zajatce výběr nahradí (nemíchají se)
+    // vybraní lidé – klik bez Shiftu na zajatce výběr nahradí
     const people: VillageTarget = { kind: 'people', ids: [1, 2] };
-    expect(nextSelection(people, click(c), true, false, undefined, captivesOf)).toEqual(click(c));
+    expect(nextSelection(people, click(c), false, false, undefined, captivesOf)).toEqual(click(c));
+  });
+
+  it('vlastní lidé a zajatci v jednom výběru: Shift + klik přidá zajatce k lidem i lidi k zajatcům', () => {
+    const partyOf = (id: number): readonly number[] | null => (id === 7 ? [7, 8] : null);
+    const one: VillageTarget = { kind: 'person', id: 3 };
+    // k jednomu člověku zajatci jeho skupiny – výběr lidí se zajatci (i s jedním člověkem)
+    const mixed = nextSelection(one, click(a), true, false, partyOf, captivesOf);
+    expect(mixed).toEqual({
+      kind: 'people',
+      ids: [3],
+      captives: { journeyId: 'j1', refs: [a, b] },
+    });
+    // Shift + klik na člena skupiny – lidé přibudou, zajatci zůstanou
+    const more = nextSelection(mixed, { kind: 'person', id: 7 }, true, false, partyOf, captivesOf);
+    expect(more).toEqual({
+      kind: 'people',
+      ids: [3, 7, 8],
+      captives: { journeyId: 'j1', refs: [a, b] },
+    });
+    // k vybraným zajatcům člověk – lidé se zajatci; ubrat všechny lidi – zbudou zajatci
+    const captivesOnly = nextSelection(null, click(a), false, false, partyOf, captivesOf);
+    const back = nextSelection(captivesOnly, one, true, false, partyOf, captivesOf);
+    expect(back).toEqual(mixed);
+    expect(nextSelection(back, one, true, false, partyOf, captivesOf)).toEqual(captivesOnly);
+    // ubrat zajatce – zbude člověk sám
+    expect(nextSelection(mixed, click(b), true, false, partyOf, captivesOf)).toEqual(one);
+    // klik bez Shiftu na člověka – jen on
+    expect(nextSelection(mixed, one, false, false, partyOf, captivesOf)).toEqual(one);
+    expect(selectedCaptives(more)).toEqual({ journeyId: 'j1', refs: [a, b] });
+    expect(selectedCaptives(captivesOnly)).toEqual({ journeyId: 'j1', refs: [a, b] });
+    expect(selectedCaptives(one)).toBeNull();
+  });
+
+  it('rámeček s lidmi a zajatci přidá obojí; jen zajatci v rámečku – výběr zajatců', () => {
+    const boxed: VillageTarget = {
+      kind: 'people',
+      ids: [3],
+      captives: { journeyId: 'j1', refs: [c] },
+    };
+    const current: VillageTarget = {
+      kind: 'people',
+      ids: [1, 2],
+      captives: { journeyId: 'j1', refs: [a] },
+    };
+    expect(nextSelection(current, boxed, true)).toEqual({
+      kind: 'people',
+      ids: [1, 2, 3],
+      captives: { journeyId: 'j1', refs: [a, c] },
+    });
+    const onlyCaptives: VillageTarget = {
+      kind: 'people',
+      ids: [],
+      captives: { journeyId: 'j1', refs: [c] },
+    };
+    expect(nextSelection(null, onlyCaptives, true)).toEqual({
+      kind: 'captives',
+      journeyId: 'j1',
+      refs: [c],
+    });
   });
 });

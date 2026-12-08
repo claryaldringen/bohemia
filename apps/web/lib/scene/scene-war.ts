@@ -25,6 +25,7 @@ import {
 } from './travellers';
 import { prepareDwellingMaterial } from './village-renderer-shared';
 import type { ScreenRect } from './fight-pick';
+import type { CaptivesPick } from './village-picking';
 import type { Project } from './villager-pick';
 
 /**
@@ -399,21 +400,48 @@ export class SceneWarView {
     };
   }
 
-  /** Vlastní lidé v boji skupin ve scéně – výběr tažením obdélníku (Úloha B6). */
+  /**
+   * Vlastní lidé v boji skupin (Úloha B6), lidé výjezdů a zajatci ve scéně – výběr tažením
+   * obdélníku.
+   */
   hasOwnFighters(): boolean {
-    return Object.values(this.shownSeats()).some((s) => s.own);
+    return (
+      Object.values(this.shownSeats()).some((s) => s.own) || this.army?.hasOwnRiders() === true
+    );
   }
 
   /**
-   * Vlastní bojovníci v obdélníku tažení (CSS px): id osob vsi prvního z nich (lidé jedné vsi –
-   * výběr je po vsích); nikdo – null.
+   * Vlastní bojovníci a lidé výjezdů v obdélníku tažení (CSS px): id osob vsi prvního z nich (lidé
+   * jedné vsi – výběr je po vsích) a zajatci výpravy prvního z nich (ves a číslo – jako v 0 A.D. jde
+   * vybrat obojí); nikdo – null.
    */
-  fightersIn(rect: ScreenRect, project: Project): { ids: number[]; villageId?: string } | null {
+  fightersIn(
+    rect: ScreenRect,
+    project: Project,
+  ): { ids: number[]; villageId?: string; captives?: CaptivesPick } | null {
     const seats = this.army?.fightersIn(rect, project) ?? [];
-    const first = seats[0];
-    if (!first) return null;
-    const ids = seats.filter((s) => s.villageId === first.villageId).map((s) => s.personId);
-    return first.villageId === undefined ? { ids } : { ids, villageId: first.villageId };
+    const riders = this.army?.ridersIn(rect, project) ?? [];
+    const own = [
+      ...seats.map((s) => ({ personId: s.personId, villageId: s.villageId })),
+      ...riders
+        .filter((p) => !p.captive)
+        .map((p) => ({ personId: p.personId!, villageId: p.villageId })),
+    ];
+    const first = own[0];
+    const ids = [
+      ...new Set(own.filter((s) => s.villageId === first?.villageId).map((s) => s.personId)),
+    ];
+    const held = riders.filter((p) => p.captive && p.villageId !== undefined);
+    const journeyId = held[0] ? journeyOfKey(held[0].journeyId) : null;
+    const refs = held
+      .filter((p) => journeyOfKey(p.journeyId) === journeyId)
+      .map((p) => ({ villageId: p.villageId!, personId: p.personId! }));
+    if (ids.length === 0 && refs.length === 0) return null;
+    return {
+      ids,
+      ...(first?.villageId === undefined ? {} : { villageId: first.villageId }),
+      ...(journeyId === null ? {} : { captives: { journeyId, refs } }),
+    };
   }
 
   /**

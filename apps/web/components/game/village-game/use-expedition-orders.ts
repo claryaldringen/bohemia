@@ -46,6 +46,7 @@ import { FORBIDDEN_CURSOR, cursorBlocked } from '@/lib/scene/march-cursor';
 import type { CaptiveRef, VillageTarget } from '@/lib/scene/village-picking';
 import {
   peopleTarget,
+  selectedCaptives,
   selectedPeopleCarts,
   selectedPeopleIds,
   selectedPeopleVillage,
@@ -152,16 +153,17 @@ function inputOf(c: ExpeditionCommand): unknown {
 }
 
 /**
- * Vybraní zajatci a ves výpravy, která je vězní (`ExpeditionView.villageId` – rozkaz jde jí;
- * Úloha 6 plánu 2026-12-08-captives-forest-herds); výběr bez zajatců nebo výprava zmizela – null.
+ * Vybraní zajatci (samotní i s vlastními lidmi – `selectedCaptives`) a ves výpravy, která je vězní
+ * (`ExpeditionView.villageId` – rozkaz samotným zajatcům jde jí; Úloha 6 plánu
+ * 2026-12-08-captives-forest-herds); výběr bez zajatců nebo výprava zmizela – null.
  */
-function selectedCaptives(
+function chosenCaptives(
   selection: VillageTarget | null,
   views: readonly ExpeditionView[],
 ): { villageId: string; refs: readonly CaptiveRef[] } | null {
-  if (selection?.kind !== 'captives') return null;
-  const view = views.find((v) => v.journeyId === selection.journeyId);
-  return view ? { villageId: view.villageId, refs: selection.refs } : null;
+  const pick = selectedCaptives(selection);
+  const view = pick ? views.find((v) => v.journeyId === pick.journeyId) : undefined;
+  return pick && view ? { villageId: view.villageId, refs: pick.refs } : null;
 }
 
 /** Zajatci skupiny zajatce `ref` výpravy `journeyId` (ves a číslo); není – null. */
@@ -287,8 +289,8 @@ export function useExpeditionOrders({
       captivesOfParty(viewsRef.current, journeyId, ref),
     [],
   );
-  // vybraní zajatci (Úloha 6 plánu 2026-12-08-captives-forest-herds) – jen rozkaz, s lidmi se nemíchají
-  const captives = useMemo(() => selectedCaptives(selection, views), [selection, views]);
+  // vybraní zajatci (Úloha 6 plánu 2026-12-08-captives-forest-herds) – samotní, nebo s vlastními lidmi
+  const captives = useMemo(() => chosenCaptives(selection, views), [selection, views]);
 
   // Scéna za skupinou (expeditions.md – Scéna): klik na portrét vojvody v liště přepne scénu na
   // cizí mapu, kde je jeho skupina; scéna jde za hloučkem vůdce vybrané skupiny z mapy na mapu.
@@ -372,15 +374,23 @@ export function useExpeditionOrders({
     ): boolean => {
       const people = idsRef.current;
       const captured = captivesRef.current;
-      const village = captured?.villageId ?? homeRef.current;
-      if ((people.length === 0 && !captured) || village === null || sending.current) return false;
+      // zajatcům jde jen rozkaz (Jdi sem, Domů) s jejich vsí a číslem (Úloha 6); s vlastními lidmi
+      // v témž záměru (skupina se nedělí), jiný rozkaz (Útok, Stráž, Osedlat) jen lidem – zajatci stojí
+      const refs = captured && c.kind === 'order' ? [...captured.refs] : null;
+      // samotní zajatci – ves výpravy, která je vězní; s vlastními lidmi ves lidí
+      const village = people.length === 0 ? (captured?.villageId ?? null) : homeRef.current;
+      if ((people.length === 0 && !refs) || village === null || sending.current) return false;
       sending.current = true;
       let ok = false;
       const withCarts = cartsRef.current.length > 0 ? { carts: [...cartsRef.current] } : {};
-      // zajatcům jde rozkaz s vsí výpravy, která je vězní, a s jejich vsí a číslem (Úloha 6)
-      const input = captured
-        ? { villageId: village, people: [], captives: [...captured.refs], command: inputOf(c) }
-        : { villageId: village, people, ...withCarts, command: inputOf(c) };
+      const withCaptives = refs ? { captives: refs } : {};
+      const input = {
+        villageId: village,
+        people,
+        ...withCarts,
+        ...withCaptives,
+        command: inputOf(c),
+      };
       void commandExpedition(input)
         .then((result) => {
           if ('error' in result) {
@@ -622,12 +632,14 @@ export function useExpeditionOrders({
     // lidé jiné vsi: jen podle její výpravy (lidi vsi scény `persons` nemají), doma = její mapa
     const atHome = chosenVillage === undefined ? homeCell : (homeViews[0]?.home ?? null);
     const strikers = homeViews.flatMap((v) => v.hunt?.strikers ?? []);
-    // zajatci – Domů ano, Osedlat, Stráž a Útok ne (Úloha 6 plánu 2026-12-08-captives-forest-herds)
+    // zajatci – Domů ano, Osedlat, Stráž a Útok ne (Úloha 6 plánu 2026-12-08-captives-forest-herds);
+    // s vlastními lidmi za nimi
+    let held: ExpeditionPersonState[] = [];
     if (captives) {
       const view = views.find((v) => v.villageId === captives.villageId);
-      const held = (view?.parties ?? []).flatMap((p) => p.captives ?? []);
-      return captives.refs
-        .filter((r) => held.some((c) => c.villageId === r.villageId && c.personId === r.personId))
+      const kept = (view?.parties ?? []).flatMap((p) => p.captives ?? []);
+      held = captives.refs
+        .filter((r) => kept.some((c) => c.villageId === r.villageId && c.personId === r.personId))
         .map((r) => ({
           personId: r.personId,
           rider: false,
@@ -640,11 +652,12 @@ export function useExpeditionOrders({
           captive: true as const,
         }));
     }
-    return ids.flatMap((id) => {
+    const own = ids.flatMap((id) => {
       const person = chosenVillage === undefined ? persons.find((p) => p.id === id) : undefined;
       const state = expeditionPersonState(person, id, parties, atHome, strikers);
       return state ? [state] : [];
     });
+    return [...own, ...held];
   }, [ids, homeViews, home, chosenVillage, persons, homeCell, captives, views]);
 
   // Panel hlídky (patrols.md – Co hráč vidí): stojící skupina vybraných lidí. Nastavení platí až

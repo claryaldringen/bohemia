@@ -120,7 +120,7 @@ import { HoldingsOverlay, type HoldingsOverlaySector } from './holdings-overlay'
 import type { SceneWar } from './army-renderer';
 import { SelectionHighlight } from './selection-highlight';
 import type { VillageTarget } from './village-picking';
-import { selectedPeopleIds, selectedPeopleVillage } from './village-selection';
+import { selectedCaptives, selectedPeopleIds, selectedPeopleVillage } from './village-selection';
 import type { ActivePlacement } from './village-placement';
 import { ChurchPlacer } from './church-placer';
 import { createPlacement } from './placement-factory';
@@ -1264,7 +1264,7 @@ export class LandscapeScene {
     // lidé na výpravě – kroužek jede s jezdcem (journey.md – Výběr)
     this.war.selectJourneyMen(people, village);
     // zajatci vlastní výpravy – kroužek pod nimi (Úloha 6 plánu 2026-12-08-captives-forest-herds)
-    this.war.selectJourneyCaptives(target?.kind === 'captives' ? target.refs : []);
+    this.war.selectJourneyCaptives(selectedCaptives(target)?.refs ?? []);
     // karavana – kroužky pod jejími lidmi (markets.md – Dálkové karavany, Panel karavany): kupce
     // a cesty kreslí vojsko, výpravu vsi scény ves
     const caravan = target?.kind === 'caravan' ? target.key : null;

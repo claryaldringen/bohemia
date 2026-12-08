@@ -1705,7 +1705,8 @@ seats)` → `SceneWarView.setFight` → `ArmyRenderer.setFightSeats` (jen když 
   `fight-pick.ts` – `pickFighter`, `fightersInRect`), kroužek výběru dostanou vybraní vlastní
   bojovníci (`selectJourneyMen`, žádný vertex buffer navíc). Klik: `SceneWarView.peopleHit` – vlastní
   bojovník jen sám (`VillageTarget.person.alone`, `nextSelection` bez `partyOf`), Shift / Ctrl přidá;
-  Shift / Ctrl / Cmd + levé tažení (`LandscapeScene.boxSelects` – jen s vlastními bojovníky ve scéně;
+  Shift / Ctrl / Cmd + levé tažení (`LandscapeScene.boxSelects` – jen s vlastními bojovníky, lidmi
+  výjezdů nebo zajatci ve scéně – `ArmyRenderer.hasOwnRiders`;
   kamera pak neposouvá – `leftDragPans(event)`) kreslí rámeček `fight-select-box` (DOM, `ScenePointer`)
   a přidá vlastní bojovníky v něm (`fightersIn` – lidé vsi prvního z nich; `people` v `nextSelection`,
   na cizí mapě i `foreignJourneySelection`). Obránci jednoho hloučku začnou boj v šiku kolem místa
@@ -2505,7 +2506,7 @@ person }`; `CaptiveHome { villageId, playerId, houseId, home }`, `home` null –
   zajatce nevezme); scénáře výprav (`expedition-choreo.ts`) zajatce nepřipojují od postav vsi
   a u domova je vedou k brance dvorce (jejich číslo patří cizí vsi). Výběr: klik na zajatce vlastní výpravy → `VillageTarget` `captives`
   (`journeyId`, `refs` – ves a číslo; `scene-pointer.ts`), `nextSelection` s `captivesOf` vybere
-  zajatce jeho skupiny, Shift přidá či ubere; s vlastními lidmi se nemíchají. Panel `CaptivesBody`
+  zajatce jeho skupiny, Shift přidá či ubere. Panel `CaptivesBody`
   (`selection-captives`, pouta s počtem, tlačítko Domů – `captivesDetails`, `ExpeditionPersonState.captive`:
   Osedlat, Stráž a Útok ne). Rozkaz: `useExpeditionOrders` pošle `commandExpedition` s vsí výpravy,
   `people: []` a `captives` (pravé tlačítko jen „Jdi sem“ – zvíře ani nepřítel; Domů) →
@@ -2517,4 +2518,24 @@ person }`; `CaptiveHome { villageId, playerId, houseId, home }`, `home` null –
   (zajatci – rozkaz a Útok), web `expedition-input.test.ts`, `ExpeditionButtons.behavior.test.tsx`,
   `use-expedition-orders.behavior.test.tsx`, `journey-scene.test.ts`, `journey-orders.test.ts`,
   `village-selection.test.ts`, e2e `captives.spec.ts` (projekt `worker` – zajaté ženy zapsané do bodu,
-  pouta, výběr, Jdi sem, Domů ke dvorci).
+  pouta, výběr, Jdi sem, s vlastními lidmi, Domů ke dvorci).
+- **Vlastní lidé a zajatci v jednom výběru** (jako v 0 A.D.) – výběr `people` nese i zajatce
+  (`VillageTarget` `people.captives` – `CaptivesPick`: výprava a ves a číslo každého). `nextSelection`:
+  Shift + klik na zajatce přidá či ubere zajatce jeho skupiny k vybraným lidem, Shift + klik na
+  člověka přidá či ubere lidi k vybraným zajatcům (`withCaptives` – bez lidí zbude výběr `captives`,
+  bez zajatců lidé; s obojím i jeden člověk je `people`; klik bez Shiftu výběr nahradí). Rámeček
+  (`ScenePointer.fightersAt` → `SceneWarView.fightersIn`: bojovníci, lidé výjezdů a zajatci výpravy
+  prvního z nich – `ArmyRenderer.ridersIn`, `standingInRect`) přidá obojí. Kroužky zajatců
+  `selectJourneyCaptives(selectedCaptives(target))`. Panel `GroupBody` ukáže za silou pouta s počtem
+  zajatců (`selection-people-captives` – `SelectionDetails.people.captives`, jen ti, kdo ve skupině
+  ještě jsou) a stavy tlačítek zajatců za lidmi (Útok jen s vlastními lidmi). Rozkaz:
+  `useExpeditionOrders` (`chosenCaptives`) pošle Jdi sem a Domů jedním záměrem – ves lidí, `people`
+  i `captives`; Útok (i pravé tlačítko na nepřítele), Stráž, Osedlat a ostatní jen lidem – zajatci
+  stojí. Use-case: `commandParty` vede samotné zajatce `commandCaptives`, s lidmi jde `select` –
+  `Chosen.captives` (`heldCaptives` – živí zajatci výpravy mimo cizí boj, jen s rozkazem `order`;
+  špatný vstup zajatců – `nobody`), vůdce výběru pro ověření a „Jdi sem“ do dvorce včetně zajatců
+  (`placesOf`, `homeByManor`), záměr `order` s `people` a `captives` (`captiveRefs`; i s novými lidmi
+  ze vsi – `carryOut`). Krok výpravy je vezme do jedné skupiny (`gatherParty` – celá skupina si nechá
+  id), skupina se nerozdělí. Testy: `expedition-attack.test.ts` (záměr a krok, Útok a Stráž bez
+  zajatců, s novými lidmi), web `village-selection.test.ts`, `use-expedition-orders.behavior.test.tsx`,
+  `selection-details.test.ts`, e2e `captives.spec.ts` (Shift + klik, Jdi sem – jedna skupina).

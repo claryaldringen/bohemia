@@ -254,7 +254,15 @@ type SelectionKinds =
        * hloučků vybraných lidí venku s obilím na voze (kg, zaokrouhleno).
        */
       carts: { id: number; kind: CartKind; foodKg: number | null; unhitched: boolean }[];
-      /** Co o nich ví tlačítka Osedlat, Sesednout a Domů (`expeditionButtons`). */
+      /**
+       * Zajatci vybraní s lidmi (`people.captives`) – počet těch, kdo ve skupinách výpravy ještě
+       * jsou (pouta s číslem); chybí – žádní.
+       */
+      captives?: number;
+      /**
+       * Co o nich ví tlačítka Osedlat, Sesednout a Domů (`expeditionButtons`); za lidmi zajatci
+       * (`captive` – Útok jen s vlastními lidmi).
+       */
       states: ExpeditionPersonState[];
     }
   | {
@@ -1163,7 +1171,8 @@ function selectionKinds(
   if (target.kind === 'cart') return cartDetails(scene, target.id, draft);
   if (target.kind === 'dwellings') return dwellingsDetails(view, scene, target.ids);
   if (target.kind === 'people') {
-    return peopleDetails(scene, target.ids, target.carts ?? [], parties, homeCell);
+    const captives = target.captives?.refs ?? [];
+    return peopleDetails(scene, target.ids, target.carts ?? [], parties, homeCell, captives);
   }
   if (target.kind === 'fields') {
     const fields = (view?.fields ?? []).filter((f) => target.ids.includes(f.id));
@@ -1727,6 +1736,15 @@ function captivesDetails(
   refs: readonly CaptiveRef[],
   parties: readonly PartyView[],
 ): SelectionDetails | null {
+  const states = captiveStates(refs, parties);
+  return states.length > 0 ? { kind: 'captives', count: states.length, states } : null;
+}
+
+/** Stavy tlačítek zajatců `refs`, kteří ve skupinách výpravy ještě jsou (jen Domů). */
+function captiveStates(
+  refs: readonly CaptiveRef[],
+  parties: readonly PartyView[],
+): ExpeditionPersonState[] {
   const states: ExpeditionPersonState[] = [];
   for (const ref of refs) {
     const party = parties.find((p) =>
@@ -1746,12 +1764,13 @@ function captivesDetails(
       ...(party.engaged ? { engaged: true } : {}),
     });
   }
-  return states.length > 0 ? { kind: 'captives', count: states.length, states } : null;
+  return states;
 }
 
 /**
  * Víc vybraných lidí (expeditions.md – Výběr a skupina): řada portrétů, síla do meče (člen skupiny
- * podle skupiny, jinak podle ves), vozy (`peopleCarts`) a stavy tlačítek Osedlat, Sesednout a Domů.
+ * podle skupiny, jinak podle ves), vozy (`peopleCarts`), zajatci vybraní s nimi (`captiveRefs` –
+ * počet) a stavy tlačítek Osedlat, Sesednout a Domů.
  */
 function peopleDetails(
   scene: SceneVillage,
@@ -1759,6 +1778,7 @@ function peopleDetails(
   cartIds: readonly number[],
   parties: readonly PartyView[],
   homeCell: GridCell | null,
+  captiveRefs: readonly CaptiveRef[] = [],
 ): SelectionDetails | null {
   if (ids.length === 0) return null;
   const persons = scene.labor?.persons ?? [];
@@ -1779,7 +1799,18 @@ function peopleDetails(
   }
   if (people.length === 0) return null;
   const carts = peopleCarts(scene, ids, cartIds, parties);
-  return { kind: 'people', people, strength, foodDays, carts, states };
+  // zajatci vybraní s lidmi – pouta s počtem a tlačítka (Jdi a Domů jdou i jim)
+  const held = captiveStates(captiveRefs, parties);
+  const captives = held.length > 0 ? { captives: held.length } : {};
+  return {
+    kind: 'people',
+    people,
+    strength,
+    foodDays,
+    carts,
+    ...captives,
+    states: [...states, ...held],
+  };
 }
 
 /**

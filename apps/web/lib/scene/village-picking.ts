@@ -17,6 +17,12 @@ export interface CaptiveRef {
   villageId: string;
   personId: number;
 }
+
+/** Vybraní zajatci vlastní výpravy `journeyId` (ves a číslo každého). */
+export interface CaptivesPick {
+  journeyId: string;
+  refs: readonly CaptiveRef[];
+}
 import { isRotatedSquare, squareContains, type CellSquare } from './field-cells';
 import { insideOreSite, oreHeapRadius, oreSiteDiscs } from './ore-site-layout';
 import { insideGrainPit } from './grain-pit-layout';
@@ -149,12 +155,22 @@ export type VillageTarget =
    * vozy s jídlem, groups.md – Rozhodnutí plánu 16): jedou s rozkazem; chybí – žádné (pak i jeden
    * člověk je `person`).
    */
-  | { kind: 'people'; ids: readonly number[]; villageId?: string; carts?: readonly number[] }
+  | {
+      kind: 'people';
+      ids: readonly number[];
+      villageId?: string;
+      carts?: readonly number[];
+      /**
+       * Zajatci vlastní výpravy vybraní s lidmi (Shift + klik, rámeček – jako v 0 A.D.): Jdi sem
+       * a Domů jdou jim i lidem jedním rozkazem, ostatní rozkazy jen lidem; chybí – žádní.
+       */
+      captives?: CaptivesPick;
+    }
   /**
    * Zajatci vlastní výpravy `journeyId` (groups.md, řádky 39–40; Úloha 6 plánu
    * 2026-12-08-captives-forest-herds): ves a číslo každého – čísla lidí se mezi vsemi opakují. Klik
-   * na zajatce vybere zajatce jeho skupiny (Shift přidá či ubere), pravé tlačítko jim dá rozkaz; s
-   * vlastními lidmi se nemíchají.
+   * na zajatce vybere zajatce jeho skupiny (Shift přidá či ubere), pravé tlačítko jim dá rozkaz;
+   * Shift + klik na vlastního člověka z nich udělá výběr lidí se zajatci (`people.captives`).
    */
   | { kind: 'captives'; journeyId: string; refs: readonly CaptiveRef[] }
   /**

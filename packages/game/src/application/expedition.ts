@@ -227,9 +227,12 @@ export async function commandParty(
   deps: ExpeditionDeps,
   input: ExpeditionInput,
 ): Promise<ExpeditionResult | { ok: false; reason: 'recruits' }> {
+  // jen zajatci – jen rozkaz; s vlastními lidmi jdou v jejich záměru (`select` – `Chosen.captives`)
+  if (input.captives !== undefined && input.people.length === 0) {
+    return commandCaptives(deps, input);
+  }
   // vesničané v boji nájezdu na ves hráče – rozkaz do výpravy útočníka (`defendRaid`); se zbytkem
   // výběru, který jde ze vsi, až v `musterExpedition` (jinak by šel záměr dvakrát)
-  if (input.captives !== undefined) return commandCaptives(deps, input);
   const raid = await raidDefenders(deps, input);
   if (raid === null) return commandMembers(deps, input);
   if (raid.rest.length === 0) return defendRaid(deps, input, raid);
@@ -252,13 +255,25 @@ async function commandMembers(
   }
   const defended = await defendInFight(deps, asked, picked);
   const { journeyId, journey } = picked.situation;
-  if (picked.chosen.members.length === 0) return defended ?? NOBODY;
-  // jen členové – výprava běží a domov je její
+  if (picked.chosen.members.length === 0 && !picked.chosen.captives) return defended ?? NOBODY;
+  // jen členové (a zajatci) – výprava běží a domov je její
   const plan: Plan = { ...picked, home: journey!.home, houseId: null };
   const verdict = await verify(deps, asked, plan);
   if (!verdict.ok) return defended?.ok === true ? journeyOk(journeyId!) : verdict;
   const people = memberIds(plan.chosen);
-  const queued = await queue(deps, asked, journeyId!, journey!.tick, people, [], verdict.target);
+  const captives = captiveRefs(plan.chosen);
+  const queued = await queue(
+    deps,
+    asked,
+    journeyId!,
+    journey!.tick,
+    people,
+    [],
+    verdict.target,
+    [],
+    undefined,
+    captives,
+  );
   return queued || defended?.ok === true ? journeyOk(journeyId!) : NOBODY;
 }
 
@@ -268,6 +283,7 @@ async function commandMembers(
  * vsi věznitele) živým zajatcům výpravy vsi `villageId` (ves a číslo – `memberKey`) mimo cizí boj,
  * ověřený jako rozkaz členům (`verify`; „Jdi sem“ do dvorce je Domů – `homeByManor`). Záměr `order`
  * s `people: []` a `captives`. Jiný příkaz, vlastní lidé ve výběru, špatný vstup a nikdo – `nobody`.
+ * Zajatce s vlastními lidmi vede jejich záměr (`select` – `Chosen.captives`).
  */
 async function commandCaptives(
   deps: ExpeditionDeps,
@@ -281,15 +297,7 @@ async function commandCaptives(
   const point = id === null ? null : await deps.journeys.checkpoint(id);
   if (id === null || point === null) return NOBODY;
   const journey = upgradeJourney(point.state);
-  const wanted = new Set(refs.map((ref) => memberKey({ ref })));
-  const engaged = engagedGroups(journey);
-  const members = journey.members.filter(
-    (m) =>
-      m.status === 'active' &&
-      m.captive !== undefined &&
-      wanted.has(memberKey(m)) &&
-      !engaged.has(m.group),
-  );
+  const members = heldCaptives(journey, refs);
   if (members.length === 0) return NOBODY;
   const situation: Situation = { own, day: own.village.state.lastDay, journeyId: id, journey };
   const picked: Picked = {
@@ -302,9 +310,29 @@ async function commandCaptives(
   const { asked } = await homeByManor(deps, input, picked);
   const verdict = await verify(deps, asked, { ...picked, home: journey.home, houseId: null });
   if (!verdict.ok) return verdict;
-  const captives = members.map((m) => ({ villageId: m.ref.villageId, personId: m.ref.personId }));
+  const captives = captiveRefs({ members: [], recruits: [], captives: members });
   const queued = await queue(deps, asked, id, journey.tick, [], [], null, [], undefined, captives);
   return queued ? journeyOk(id) : NOBODY;
+}
+
+/** Živí zajatci výpravy z `refs` (ves a číslo – `memberKey`) mimo cizí boj (`engaged`). */
+function heldCaptives(journey: JourneyState, refs: readonly PersonRef[]): JourneyMember[] {
+  const wanted = new Set(refs.map((ref) => memberKey({ ref })));
+  const engaged = engagedGroups(journey);
+  return journey.members.filter(
+    (m) =>
+      m.status === 'active' &&
+      m.captive !== undefined &&
+      wanted.has(memberKey(m)) &&
+      !engaged.has(m.group),
+  );
+}
+
+/** Zajatci výběru pro záměr (ves a číslo); žádní – undefined (záměr je nenese). */
+function captiveRefs(chosen: Chosen): PersonRef[] | undefined {
+  const held = chosen.captives ?? [];
+  if (held.length === 0) return undefined;
+  return held.map((m) => ({ villageId: m.ref.villageId, personId: m.ref.personId }));
 }
 
 /** Zajatci od klienta: 1–`MAX_PEOPLE` dvojic ves a číslo bez duplicit; jinak null. */
@@ -374,7 +402,8 @@ async function musterPeople(
       defended?.ok === true && picked.situation.journeyId !== null
         ? journeyOk(picked.situation.journeyId)
         : refusal;
-    if (picked.chosen.members.length === 0 && picked.chosen.recruits.length === 0) {
+    const { members, recruits, captives } = picked.chosen;
+    if (members.length === 0 && recruits.length === 0 && !captives) {
       return ok(defended ?? NOBODY);
     }
     const plan = await homeOf(deps, asked, picked);
@@ -405,8 +434,10 @@ async function homeByManor(
   const { command } = input;
   const { journey, own } = picked.situation;
   const { members } = picked.chosen;
-  // lidé v cizím boji (Úloha B6) – „Jdi sem“ do dvorce je pro ně také Domů
-  const leader = partyLeader(members.length > 0 ? members : picked.defenders);
+  // lidé v cizím boji (Úloha B6) – „Jdi sem“ do dvorce je pro ně také Domů; zajatci s vlastními
+  // lidmi se měří jako v kroku výpravy (`Chosen.captives`)
+  const led = [...members, ...(picked.chosen.captives ?? [])];
+  const leader = partyLeader(led.length > 0 ? led : picked.defenders);
   if (command.kind !== 'order' || command.order.kind !== 'go' || !journey || !leader) return same;
   const cell = command.order.cell ?? journey.groups.find((g) => g.id === leader.group)!.cell;
   if (!sameCell(cell, journey.home.cell)) return same;
@@ -415,7 +446,7 @@ async function homeByManor(
   if (!area || !inManorArea(area, command.order.pos)) return same;
   return {
     asked: { ...input, command: { kind: 'order', order: { kind: 'home' } } },
-    picked: { ...picked, chosen: { members, recruits: [] } },
+    picked: { ...picked, chosen: { ...picked.chosen, recruits: [] } },
   };
 }
 
@@ -443,6 +474,12 @@ interface Situation {
 interface Chosen {
   members: JourneyMember[];
   recruits: JourneyRecruit[];
+  /**
+   * Zajatci výpravy vybraní s vlastními lidmi (`ExpeditionInput.captives`; jako v 0 A.D. – jeden
+   * výběr): jen s rozkazem (`order`) jdou v témž záměru, aby se skupina nedělila; jiný příkaz platí
+   * jen vlastním lidem a zajatci stojí. Chybí – žádní (nikdy prázdné).
+   */
+  captives?: JourneyMember[];
 }
 
 /** Výběr rozdělený podle příkazu (`select`) – bez domova výpravy. */
@@ -482,6 +519,8 @@ async function select(
   input: ExpeditionInput,
 ): Promise<Picked | ExpeditionRefused> {
   if (!validPeople(input.people)) return NOBODY;
+  const refs = input.captives === undefined ? null : validCaptives(input.captives);
+  if (input.captives !== undefined && refs === null) return NOBODY;
   const own = await findPlayerVillage(deps, input);
   if (!own) return { ok: false, reason: 'no-village' };
   const id = await deps.journeys.activeIn(input.playerId, own.village.id);
@@ -502,8 +541,16 @@ async function select(
   }
   const split = splitPeople(situation, input.people, input.command);
   const chosen = chooseFor(input.command, split, journey);
+  // zajatci s vlastními lidmi – jen rozkaz, v témž záměru (Jdi sem, Domů)
+  const held = journey && refs && input.command.kind === 'order' ? heldCaptives(journey, refs) : [];
+  if (held.length > 0) chosen.captives = held;
   const { defenders } = split;
-  if (chosen.members.length === 0 && chosen.recruits.length === 0 && defenders.length === 0) {
+  if (
+    chosen.members.length === 0 &&
+    chosen.recruits.length === 0 &&
+    held.length === 0 &&
+    defenders.length === 0
+  ) {
     return { ok: false, reason: split.refusal ?? 'nobody' };
   }
   return { ok: true, situation, chosen, defenders, maps: new Map() };
@@ -857,7 +904,10 @@ async function verifyOrder(
 function placesOf(plan: Plan): { who: JourneyMember; at: CampaignPlace }[] {
   const groups = new Map(plan.situation.journey?.groups.map((g) => [g.id, g]) ?? []);
   return [
-    ...plan.chosen.members.map((m) => ({ who: m, at: groups.get(m.group)! as CampaignPlace })),
+    ...[...plan.chosen.members, ...(plan.chosen.captives ?? [])].map((m) => ({
+      who: m,
+      at: groups.get(m.group)! as CampaignPlace,
+    })),
     ...plan.chosen.recruits.map((r) => ({ who: recruitMember(r, -1), at: plan.own ?? plan.home })),
   ];
 }
@@ -1220,7 +1270,9 @@ async function carryOut(
   if (chosen.recruits.length === 0 && rejoin.length === 0) {
     const id = situation.journeyId!;
     const since = situation.journey!.tick;
-    const queued = await queue(deps, input, id, since, memberIds(chosen), [], target);
+    const captives = captiveRefs(chosen);
+    const people = memberIds(chosen);
+    const queued = await queue(deps, input, id, since, people, [], target, [], undefined, captives);
     return queued ? journeyOk(id) : 'ended';
   }
   const villageId = situation.own.village.id;
@@ -1298,7 +1350,9 @@ async function carryOut(
   }
   const since = situation.journey!.tick;
   const from = plan.own;
-  if (await queue(deps, input, journeyId, since, memberIds(chosen), sent, target, carts, from)) {
+  const people = memberIds(chosen);
+  const captives = captiveRefs(chosen);
+  if (await queue(deps, input, journeyId, since, people, sent, target, carts, from, captives)) {
     return journeyOk(journeyId);
   }
   await release(deps.villages, villageId, journeyId, back);

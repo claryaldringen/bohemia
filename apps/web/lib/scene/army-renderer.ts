@@ -106,7 +106,13 @@ import { barrierInstances, barriersKey, patrolBarriers, PATROL_BARRIER } from '.
 import { PIER_WOOD } from './pier-layout';
 import { applySeasonRelief } from './season-materials';
 import { RING_SIZE_M, SelectionRing } from './selection-ring';
-import { fightersInRect, pickFighter, type FighterSpot, type ScreenRect } from './fight-pick';
+import {
+  fightersInRect,
+  pickFighter,
+  standingInRect,
+  type FighterSpot,
+  type ScreenRect,
+} from './fight-pick';
 import type { SceneFightSeats, SceneFighterSeat } from '../journey-view';
 import { FIGURE_HEIGHT_M, type Project } from './villager-pick';
 import { loadBakedModel } from './villagers';
@@ -621,6 +627,24 @@ export class ArmyRenderer {
     return fightersInRect(this.fighterSpots, rect, project, this.env.groundHeight, (id) =>
       Boolean(this.seats[id]?.own),
     ).map((f) => this.seats[f.id]!);
+  }
+
+  /**
+   * Vlastní lidé výjezdů a zajatci vlastních výprav v obdélníku tažení (CSS px) – výběr rámečkem
+   * jako v 0 A.D.; návštěvníci a cizí ne.
+   */
+  ridersIn(rect: ScreenRect, project: Project): RiderPose[] {
+    return standingInRect(
+      this.riders.filter((p) => p.own && p.personId !== null),
+      rect,
+      project,
+      this.env.groundHeight,
+    );
+  }
+
+  /** Jsou ve scéně vlastní lidé výjezdů nebo zajatci (rámeček výběru)? */
+  hasOwnRiders(): boolean {
+    return this.riders.some((p) => p.own && p.personId !== null);
   }
 
   /** Bojovníci boje skupin ve scéně (e2e): místo, vlastní, vybraný. */

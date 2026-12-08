@@ -1125,6 +1125,44 @@ describe('selectionDetails – víc vybraných lidí', () => {
       { id: 3, kind: 'two-wheel', foodKg: 313, unhitched: false },
     ]);
   });
+
+  it('lidé se zajatci: pouta s počtem zajatců, kteří ve skupině ještě jsou; tlačítka i jim', () => {
+    const withPeople = {
+      ...scene,
+      labor: { persons: [person(5, 'villager')] },
+    } as unknown as SceneVillage;
+    const member = { group: 1, lord: false, rider: false, mounted: false, horse: null };
+    const captive = { group: 1, female: true, child: false, wounded: false, homeVillageId: 'vk' };
+    const parties = [
+      {
+        id: 1,
+        phase: 'out',
+        groups: [{ id: 1, cell: { x: 2, y: 2 }, pos: { x: 0, z: 0 }, goal: null, arrived: true }],
+        people: [{ ...member, personId: 5, strength: 1 }],
+        captives: [{ ...captive, villageId: 'vk', personId: 5, sinceDay: 1 }],
+      },
+    ] as unknown as Parameters<typeof selectionDetails>[5];
+    const refs = [
+      { villageId: 'vk', personId: 5 },
+      { villageId: 'vk', personId: 9 },
+    ];
+    const details = selectionDetails(
+      view,
+      withPeople,
+      { kind: 'people', ids: [5], captives: { journeyId: 'j1', refs } },
+      null,
+      null,
+      parties,
+      [],
+      { x: 1, y: 1 },
+    );
+    if (details?.kind !== 'people') throw new Error('people');
+    expect(details.captives).toBe(1);
+    expect(details.states.map((s) => [s.personId, s.captive === true])).toEqual([
+      [5, false],
+      [5, true],
+    ]);
+  });
 });
 
 describe('selectionDetails – vinice', () => {

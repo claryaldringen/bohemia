@@ -336,6 +336,42 @@ describe('useExpeditionOrders – zajatci (Úloha 6 plánu 2026-12-08-captives-f
     ]);
     expect(latest!.captivesOf('j1', { villageId: 'v1', personId: 5 })).toBeNull();
   });
+
+  // vlastní lidé a zajatci v jednom výběru (jako v 0 A.D.)
+  const mixed: VillageTarget = {
+    kind: 'people',
+    ids: [5],
+    captives: { journeyId: 'j1', refs: [{ villageId: 'vk', personId: 5 }] },
+  };
+
+  it('lidé se zajatci – Jdi sem jedním rozkazem: ves lidí, lidé i zajatci', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    const { mode } = mount(mixed, [person(5, 30)], { views: [withCaptive()] });
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [5],
+      captives: [{ villageId: 'vk', personId: 5 }],
+      command: { kind: 'go', pos: { x: 10, z: 20 }, cell: { x: 2, y: 3 } },
+    });
+    // tlačítka: vlastní člověk i zajatec (Útok jen s vlastními lidmi – `expeditionButtons`)
+    expect(latest!.buttons.map((b) => b.captive === true)).toEqual([false, true]);
+  });
+
+  it('lidé se zajatci – pravé tlačítko na nepřítele: Útok jen vlastním lidem, zajatci stojí', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    hitUnderCursor = { journeyId: 'jb', partyId: 2, own: false, personId: null, atWar: true };
+    const { mode } = mount(mixed, [person(5, 30)], { views: [withCaptive()] });
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe('crosshair');
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [5],
+      command: { kind: 'attack', target: { journeyId: 'jb', partyId: 2 }, force: false },
+    });
+  });
 });
 
 describe('useExpeditionOrders – útok na zvíře lovu', () => {

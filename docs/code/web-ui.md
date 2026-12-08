@@ -1339,7 +1339,8 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
   – výprava vybraných cílem není, id člověka jen u vlastních lidí). Odmítnutí serveru (`expeditionReason`
   – „Nevidí je.“, „Nejste ve válce.“, „V boji.“, text ochrany; „Už bojují.“ zaniklo s Úlohou A6) je u kurzoru jako u rozkazu.
 - **Bojovníci v boji** (Úloha B6) – klik na vlastního bojovníka ve scéně boje ho vybere samotného
-  (Shift / Ctrl přidá), Shift / Ctrl + tažení obdélníkem přidá vlastní bojovníky v něm (rámeček
+  (Shift / Ctrl přidá), Shift / Ctrl + tažení obdélníkem přidá vlastní bojovníky, lidi výjezdů
+  a zajatce v něm (rámeček
   `fight-select-box`; samotné levé tažení dál posouvá krajinu – návrh Clauda); vybraní mají kroužek.
   Pravé tlačítko na nepřítele v boji je Útok na něj (`journeyHit` vrátí bojovníka s osobou), na zem
   Jdi; tlačítko Útok a klik na nepřítele také. Útočník i obránce stejně – journey.md, Útok a boj
@@ -1352,6 +1353,9 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
   Zajatec jako jednotka – Web): zajatci vlastní výpravy stojí ve scéně jako její lidé s pouty nad
   hlavou; klik vybere zajatce jeho skupiny (výběr `captives` – ves a číslo, Shift přidá), panel
   `CaptivesBody` ukáže pouta s počtem a Domů (do vsi věznitele), pravé tlačítko je „Jdi sem“.
+  S vlastními lidmi jdou vybrat dohromady (Shift + klik, rámeček – `people.captives`): panel lidí
+  s pouty a počtem, Jdi sem a Domů jedním rozkazem, Útok, Stráž a Osedlat jen lidem (journey.md –
+  Vlastní lidé a zajatci v jednom výběru).
   Osedlat, Stráž ani Útok zajatec nemá. Tlačítko Útok vlastních lidí a klik na vlastního zajatce ho
   zabije (cíl `{ captive }`; kurzor Útoku jako nad nepřítelem). Tlačítka Pobít / Odvést / Nechat
   zrušena – vzdaný je zajatec.

@@ -19,6 +19,9 @@ import { query, villageIdOf, villageState } from './village-helpers';
 // bodu výpravy zapíše při zastaveném workeru). Ženy stojí ve scéně jako lidé A s pouty nad hlavou,
 // klik na jednu vybere obě (panel zajatců bez Osedlat, Stráže a Útoku), pravé tlačítko je pošle
 // („Jdi sem“ – záměr se zajatci vsí a číslem) a Domů je dovede ke dvorci vsi A, kde zůstanou stát.
+// Jako v 0 A.D. jdou vybrat vlastní lidé i zajatci dohromady: klik na muže A a Shift + klik na
+// zajatou ženu – panel lidí s pouty a počtem, pravé tlačítko je pošle jedním záměrem (lidé i zajatci)
+// a skupina se nerozdělí – lidé A i ženy jdou v jedné skupině.
 // Snímek zajatců: `E2E_SHOTS_DIR` (scéna pak načte modely; jinak se snímek nepořizuje).
 
 const WORKER_DIR = path.join(import.meta.dirname, '../../worker');
@@ -167,7 +170,9 @@ async function captivesAt(settlementId: string): Promise<{ pos: Pos; count: numb
 
 const far = (a: Pos, b: Pos): number => Math.hypot(a.x - b.x, a.z - b.z);
 
-test('Zajatci jako jednotky: pouta, výběr, Jdi sem a Domů ke dvorci', async ({ browser }) => {
+test('Zajatci jako jednotky: pouta, výběr, Jdi sem, s vlastními lidmi a Domů ke dvorci', async ({
+  browser,
+}) => {
   const ctx = await browser.newContext();
   await useUniqueClientIp(ctx);
   const a: Page = await ctx.newPage();
@@ -251,7 +256,94 @@ test('Zajatci jako jednotky: pouta, výběr, Jdi sem a Domů ke dvorci', async (
     await a.screenshot({ path: path.join(SHOTS, 'captives.png'), scale: 'css' });
   }
 
-  // Domů – do vsi věznitele: ženy dojdou ke dvorci A a zůstanou stát jako jeho lidé
+  // vlastní lidé a zajatci v jednom výběru: klik na muže A vybere jeho skupinu, Shift + klik na
+  // zajatou ženu přidá zajatce – panel lidí s pouty a počtem
+  const own = async (): Promise<{ x: number; z: number } | undefined> =>
+    (await journeyScene(a)).riders.find((r) => r.own && !r.captive);
+  await expect
+    .poll(
+      async () => {
+        const rider = await own();
+        if (!rider) return null;
+        const at = await screenOf(a, rider.x, rider.z);
+        await a.mouse.click(at.x, at.y - 10);
+        return a
+          .getByTestId('selection-panel')
+          .getAttribute('data-kind', { timeout: 1000 })
+          .catch(() => null);
+      },
+      { timeout: 60_000, intervals: [1000] },
+    )
+    .toBe('people');
+  const chained = a.getByTestId('selection-people-captives');
+  await expect
+    .poll(
+      async () => {
+        // Shift + klik zajatce přidá i ubere – kliká se jen, dokud pouta v panelu nejsou
+        if (await chained.isVisible()) return chained.textContent();
+        const rider = (await journeyScene(a)).riders.find((r) => r.captive);
+        if (!rider) return null;
+        const at = await screenOf(a, rider.x, rider.z);
+        await a.keyboard.down('Shift');
+        await a.mouse.click(at.x, at.y - 10);
+        await a.keyboard.up('Shift');
+        return null;
+      },
+      { timeout: 60_000, intervals: [1000] },
+    )
+    .toBe('2');
+  await expect(a.getByTestId('selection-panel')).toHaveAttribute('data-kind', 'people');
+
+  // pravé tlačítko – „Jdi sem“ jedním záměrem: vlastní lidé i zajatci; jedna skupina
+  const meet = { x: A.dwelling.x + 40, z: A.dwelling.z - 25 };
+  const meetAt = await screenOf(a, meet.x, meet.z);
+  await a.mouse.click(meetAt.x, meetAt.y, { button: 'right' });
+  await expect
+    .poll(
+      async () => {
+        const rows = await query<{ body: { captives: unknown[]; people: number[] } }>(
+          `SELECT i.body FROM journey_intent i
+             JOIN journey j ON j.id = i.journey_id
+             JOIN settlement s ON s.owner_id = j.player_id
+           WHERE s.id = $1 AND i.body->>'kind' = 'order' AND i.body ? 'captives'
+             AND jsonb_array_length(i.body->'people') > 0`,
+          [A.seat.settlementId],
+        );
+        return rows.map((r) => [[...r.body.people].sort(), r.body.captives.length]);
+      },
+      { timeout: 30_000 },
+    )
+    .toContainEqual([[A.lordId, ...A.menIds].sort(), 2]);
+  await expect
+    .poll(
+      async () => {
+        const s = await journeyOf(A.seat.settlementId);
+        const active = s?.members.filter((m) => m.status === 'active') ?? [];
+        const party = (m: JourneyMember): number | undefined =>
+          s?.groups.find((g) => g.id === m.group)?.party;
+        return new Set(active.map(party)).size;
+      },
+      { timeout: 120_000, intervals: [2000] },
+    )
+    .toBe(1);
+
+  // Domů – do vsi věznitele: klik na ženu vybere jen zajatce, ženy dojdou ke dvorci A a zůstanou
+  // stát jako jeho lidé
+  await expect
+    .poll(
+      async () => {
+        const rider = (await journeyScene(a)).riders.find((r) => r.captive);
+        if (!rider) return null;
+        const at = await screenOf(a, rider.x, rider.z);
+        await a.mouse.click(at.x, at.y - 10);
+        return a
+          .getByTestId('selection-panel')
+          .getAttribute('data-kind', { timeout: 1000 })
+          .catch(() => null);
+      },
+      { timeout: 60_000, intervals: [1000] },
+    )
+    .toBe('captives');
   await a.getByTestId('expedition-home').click();
   const home = (await journeyOf(A.seat.settlementId))!.home.pos;
   await expect

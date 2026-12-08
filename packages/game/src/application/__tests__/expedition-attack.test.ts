@@ -12,6 +12,8 @@ import {
   type CampaignMap,
   type JourneyCommand,
   type JourneyRaid,
+  stepJourney,
+  type CampaignWorld,
   type JourneyState,
   type Pos,
 } from '../../domain/war';
@@ -601,7 +603,87 @@ describe('zajatci – rozkaz a Útok (plán 2026-12-08-captives-forest-herds –
     expect(await commandParty(w.deps, { ...input, command: { kind: 'saddle' } })).toEqual(nobody);
     const stranger = { ...input, captives: [{ villageId: 'v-x', personId: 20 }] };
     expect(await commandParty(w.deps, stranger)).toEqual(nobody);
-    expect(await commandParty(w.deps, { ...input, people: [20] })).toEqual(nobody);
     expect(w.journeys.intents.length).toBe(before + 1);
+  });
+
+  it('vlastní lidé se zajatci – jeden záměr order s people i captives; skupina se nerozdělí', async () => {
+    const w = await setup();
+    // zajatá žena stojí v hloučku vlastních lidí 20 a 22 (skupina 0)
+    rewrite(w, 'jny-1', (s) => {
+      s.members.push({
+        ...structuredClone(s.members[0]!),
+        ref: BROD_20,
+        female: true,
+        captive: {
+          prisonerId: 'journey:jny-1:v-brod:20',
+          home: null,
+          captorVillageId: w.homeId,
+          sinceDay: 1,
+          person: structuredClone(lhota().people[0]!),
+        },
+      });
+    });
+    const before = w.journeys.intents.length;
+    const go: ExpeditionCommand = { kind: 'order', order: { kind: 'go', pos: { x: 100, z: 120 } } };
+    const input = { ...attackInput(w, [20, 22], go), captives: [BROD_20] };
+    expect(await commandParty(w.deps, input)).toEqual({ ok: true, journeyId: 'jny-1' });
+    expect(intentBodies(w).slice(before)).toEqual([
+      {
+        kind: 'order',
+        order: { kind: 'go', pos: { x: 100, z: 120 } },
+        people: [20, 22],
+        captives: [BROD_20],
+      },
+    ]);
+    // krok výpravy: celá skupina i se zajatou jde dál pod svým id – nic se neoddělí
+    const point = (await w.journeys.checkpoint('jny-1'))!;
+    const village = (await w.villages.find(w.homeId))!.state;
+    const world: CampaignWorld = {
+      clock: OFFICIAL_WORLD,
+      landscapeOf: () => MAP,
+      villageAt: () => village,
+    };
+    const intents = await w.journeys.intentsAfter('jny-1', point.state.tick);
+    const { state } = stepJourney(point.state, point.state.tick + 5, intents, world);
+    const partyIds = state.members.map((m) => state.groups.find((g) => g.id === m.group)!.party);
+    expect(new Set(partyIds)).toEqual(new Set([point.state.parties[0]!.id]));
+    expect(state.parties).toHaveLength(1);
+  });
+
+  it('vlastní lidé se zajatci – Útok a Stráž jen vlastním lidem, zajatci stojí', async () => {
+    const w = await setup();
+    withCaptive(w);
+    const before = w.journeys.intents.length;
+    const patrol: ExpeditionCommand = { kind: 'patrol', settings: null };
+    const mixed = { ...attackInput(w, [20, 22], patrol), captives: [BROD_20] };
+    expect(await commandParty(w.deps, mixed)).toEqual({ ok: true, journeyId: 'jny-1' });
+    expect(await commandParty(w.deps, { ...mixed, command: kill() })).toEqual({
+      ok: true,
+      journeyId: 'jny-1',
+    });
+    const bodies = intentBodies(w).slice(before) as Record<string, unknown>[];
+    expect(bodies.map((b) => [b.kind, b.people, 'captives' in b])).toEqual([
+      ['patrol', [20, 22], false],
+      ['attack', [20, 22], false],
+    ]);
+    // špatný vstup zajatců (dvakrát týž) – nobody i s vlastními lidmi
+    const twice = { ...mixed, command: { kind: 'order', order: { kind: 'home' } } as const };
+    expect(await commandParty(w.deps, { ...twice, captives: [BROD_20, BROD_20] })).toEqual({
+      ok: false,
+      reason: 'nobody',
+    });
+  });
+
+  it('lidé ze vsi, lidé výpravy a zajatci – záměr s novými lidmi i se zajatci', async () => {
+    const w = await setup();
+    withCaptive(w);
+    const before = w.journeys.intents.length;
+    const go: ExpeditionCommand = { kind: 'order', order: { kind: 'go', pos: { x: 100, z: 120 } } };
+    const input = { ...attackInput(w, [10, 22], go), captives: [BROD_20] };
+    expect(await commandParty(w.deps, input)).toEqual({ ok: false, reason: 'recruits' });
+    expect(await musterExpedition(w.deps, input)).toEqual({ ok: true, journeyId: 'jny-1' });
+    const [body] = intentBodies(w).slice(before) as Record<string, unknown>[];
+    expect(body).toMatchObject({ kind: 'order', people: [22], captives: [BROD_20] });
+    expect((body!.recruits as unknown[]).length).toBe(1);
   });
 });

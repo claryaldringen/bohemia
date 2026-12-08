@@ -20,7 +20,12 @@ import type { Project } from './villager-pick';
 import type { TerrainMesh } from './terrain-mesh';
 import { tileAt } from './tile-at';
 import type { VillageVillagers } from './villagers';
-import { pickVillageTarget, type Ray, type VillageTarget } from './village-picking';
+import {
+  pickVillageTarget,
+  type CaptivesPick,
+  type Ray,
+  type VillageTarget,
+} from './village-picking';
 import type { ActivePlacement } from './village-placement';
 import type { VillageRenderer } from './village-renderer';
 import type { VillageWildlife } from './wildlife';
@@ -104,7 +109,10 @@ export interface PointerDeps {
    */
   boxSelects: (event: PointerEvent) => boolean;
   /** Vlastní bojovníci v obdélníku (CSS px) – id osob a jejich ves; nikdo – null. */
-  fightersIn: (rect: ScreenRect, project: Project) => { ids: number[]; villageId?: string } | null;
+  fightersIn: (
+    rect: ScreenRect,
+    project: Project,
+  ) => { ids: number[]; villageId?: string; captives?: CaptivesPick } | null;
 }
 
 /**
@@ -329,7 +337,10 @@ export class ScenePointer {
     } else if (event.button === 2) this.emitSelect(null, false, false);
   };
 
-  /** Vlastní bojovníci v obdélníku jako výběr lidí; nikdo – null. */
+  /**
+   * Vlastní bojovníci, lidé výjezdů a zajatci v obdélníku jako výběr lidí (i se zajatci – bez lidí
+   * `ids` prázdné, `nextSelection` z nich udělá výběr zajatců); nikdo – null.
+   */
   private fightersAt(rect: ScreenRect): VillageTarget | null {
     const camera = this.deps.camera()?.camera;
     if (!camera) return null;
@@ -337,10 +348,13 @@ export class ScenePointer {
       rect,
       screenProjector(this.deps.engine, this.deps.canvas, camera),
     );
-    if (!found || found.ids.length === 0) return null;
-    return found.villageId === undefined
-      ? { kind: 'people', ids: found.ids }
-      : { kind: 'people', ids: found.ids, villageId: found.villageId };
+    if (!found || (found.ids.length === 0 && !found.captives)) return null;
+    return {
+      kind: 'people',
+      ids: found.ids,
+      ...(found.villageId === undefined ? {} : { villageId: found.villageId }),
+      ...(found.captives ? { captives: found.captives } : {}),
+    };
   }
 
   private emitSelect(target: VillageTarget | null, additive: boolean, double: boolean): void {

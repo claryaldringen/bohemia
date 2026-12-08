@@ -10,7 +10,8 @@ import { Tooltip } from '../Tooltip';
 /**
  * Panel víc vybraných lidí (expeditions.md – Co hráč vidí): řada portrétů (klik vybere jen toho
  * člověka), meč se součtem síly, obilí s počtem dní jídla (groups.md – body 21–23), vozy s jídlem
- * (`CartIcon` – Rozhodnutí plánu 16) a tlačítka Osedlat, Sesednout a Domů; stojí-li jejich skupina,
+ * (`CartIcon` – Rozhodnutí plánu 16), pouta s počtem zajatců vybraných s nimi a tlačítka Osedlat,
+ * Sesednout a Domů; stojí-li jejich skupina,
  * vedle Domů rozcestník Stráž (patrols.md – Rozhraní hlídky). Jako v 0 A.D. – ikony, slova jen
  * v popiscích.
  */
@@ -62,6 +63,14 @@ export function GroupBody({
             </span>
           </span>
         </Tooltip>
+        {details.captives !== undefined && (
+          <Tooltip content="Zajatci">
+            <span className="flex items-center gap-1" tabIndex={0}>
+              <img src="/icons/war/captive.png" alt="" width={20} height={20} />
+              <span data-testid="selection-people-captives">{formatInteger(details.captives)}</span>
+            </span>
+          </Tooltip>
+        )}
         {details.foodDays !== null && (
           <Tooltip content="Jídlo na cestu – dny">
             <span className="flex items-center gap-1" tabIndex={0}>
