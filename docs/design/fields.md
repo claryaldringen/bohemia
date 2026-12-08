@@ -1609,6 +1609,14 @@ První sezónu po vymýcení lesa se díl **neplete** (viz Úroda).
   v jamách nezná – počítá jako doma (opatrnější, návrh Clauda). Čísla v `GRAIN_PITS` (rules.ts),
   rešerše [2026-10-20-production-chains.md](research/2026-10-20-production-chains.md) – Obilné
   jámy.
+  **Změna 8. 12. 2026** (Martin: „Snad není rozdíl mezi tím donést zrno domů a donést ho do
+  jámy“; „Jámy můžou vykopat už dřív než na podzim. Musí tušit, že jim ty stávající nebudou
+  stačit“): vymlácené zrno jde z humna **rovnou do prázdné jámy** v kterémkoli měsíci – naplnění
+  a zapečetění už není zvláštní práce (dřív 1 čd na jámu); doma zůstane jen zrno z otevřené jámy
+  a zbytek, na který jáma nezbyla. **Jámy se kopou dopředu** – kdykoli země není zamrzlá, ne až po
+  žni –, aby prázdné jámy stačily na zrno, které ves čeká: ve snopech a na osetých polích
+  s obvyklým výnosem (odhad návrh Clauda). Dřív plnila ves jámy jen od srpna do listopadu za
+  výmlatem a malým vsím na ně nezbyla práce – Soutok měl v prosinci 518 mimo jámy 5,7 t z 15 t.
 - **Na jaře se nejdřív seje, co je zkopané,** a teprve zbytek práce jde do dalšího kopání
   (kalibrace). Pole, které se do konce dubna nedokope, tak dá aspoň úrodu zkopané části – dřív
   kopání předbíhalo setí a nedokopané pole nedalo nic.
