@@ -1,8 +1,8 @@
-import { sameCell } from '../village/people/world-grid';
 import type { Point } from '../village/placement/polygon';
 import { WOODEN_BRIDGE } from '../village/rules/rules-bridges';
 import { MissingData, type TickContext, type TickOut } from './campaign-tick';
 import { endAttack, mannedGroups } from './journey-fight';
+import { atSite, menAtSite } from './journey-site';
 import type {
   BridgeTarget,
   JourneyBridgeCut,
@@ -11,7 +11,6 @@ import type {
   JourneyState,
 } from './journey-types';
 import { marchBridgesOf, type Pos } from './march-grid';
-import { sendGroup } from './movement';
 import { dist2 } from './orders';
 import { WAR } from './rules-war';
 import { hoursPerTick } from './ticks';
@@ -60,24 +59,7 @@ export function approachBridge(
     endAttack(s, p, out);
     return;
   }
-  const reach = WAR.bridge.reachM * WAR.bridge.reachM;
-  const near = (g: JourneyGroup): boolean =>
-    sameCell(g.cell, t.cell) && dist2(g.pos, t.pos) <= reach;
-  const sent = (g: JourneyGroup): boolean =>
-    g.goal !== null && sameCell(g.goal.cell, t.cell) && samePos(g.orderedPos ?? g.goal.pos, t.pos);
-  const at = own.filter(near);
-  for (const g of own) {
-    if (!near(g) && !sent(g)) sendGroup(g, { cell: { ...t.cell }, pos: { ...t.pos } });
-  }
-  if (at.length === 0) {
-    // k pilíři se nedá dojít (hloučky stojí v cíli mimo dosah)
-    if (own.every((g) => sent(g) && g.arrived)) endAttack(s, p, out);
-    return;
-  }
-  const groups = new Set(at.map((g) => g.id));
-  const men = s.members.filter(
-    (m) => m.status === 'active' && !m.wounded && groups.has(m.group),
-  ).length;
+  const men = menAtSite(s, p, own, t, WAR.bridge.reachM, out);
   if (men === 0) return;
   if (cut(s, t, job, men * hoursPerTick(ctx.world.clock), out)) endAttack(s, p, out);
 }
@@ -90,8 +72,7 @@ export function approachBridge(
  */
 export function bridgeCutAt(s: JourneyState, g: JourneyGroup): Pos | null {
   const t = s.parties.find((p) => p.id === g.party)?.attack;
-  if (t?.kind !== 'bridge' || !sameCell(g.cell, t.cell)) return null;
-  if (dist2(g.pos, t.pos) > WAR.bridge.reachM * WAR.bridge.reachM) return null;
+  if (t?.kind !== 'bridge' || !atSite(g, t, WAR.bridge.reachM)) return null;
   const job = (s.bridgeCuts ?? []).find(
     (c) => c.villageId === t.villageId && c.bridgeId === t.bridgeId,
   );
@@ -136,8 +117,4 @@ function cut(
     body: { kind: 'bridge-cut', journeyId: s.id, bridgeId: t.bridgeId },
   });
   return true;
-}
-
-function samePos(a: Pos, b: Pos): boolean {
-  return a.x === b.x && a.z === b.z;
 }

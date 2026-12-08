@@ -97,6 +97,11 @@ export interface SeenDwelling {
   craft?: Craft;
   /** Tvar bez varianty rozměrů. */
   plainShape?: true;
+  /**
+   * Obydlí hoří – zapálila ho výprava, ves se to dozví až následující den (`seenWithWrecks`,
+   * groups.md – 31–35); scéna kreslí plameny.
+   */
+  burning?: true;
   /** Dům se bourá – průběh bourání 0–1. */
   demolition?: number;
 }

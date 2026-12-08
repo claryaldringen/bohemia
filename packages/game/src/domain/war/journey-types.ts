@@ -346,10 +346,40 @@ export interface JourneyBridgeCut {
 }
 
 /**
- * Cíl Útoku – skupina jiné výpravy, cizí ves (Úloha B4), karavana kupců (Úloha B14), nebo dřevěný
- * most (`BridgeTarget`).
+ * Cíl Útoku – dřevěná stavba vsi `villageId` (rod `houseId`): obydlí `dwellingId` – i dílna a dvorec
+ * (groups.md – Rozhodnutí Martina 31–35; `journey-burn.ts`): skupina dojde ke stavbě `pos` a zapálí
+ * ji – doškovou střechu hned, srub se šindelem nanošenou slámou, senem či otepi.
  */
-export type FightTarget = PartyTarget | VillageTarget | CaravanTarget | BridgeTarget;
+export interface BuildingTarget {
+  kind: 'building';
+  villageId: string;
+  dwellingId: number;
+  houseId: string;
+  cell: GridCell;
+  pos: Pos;
+}
+
+/**
+ * Zapalovaná stavba (`journey-burn.ts`): práce `need` v člověkohodinách (zapálení došků, nebo
+ * nanošení paliva podle vzdálenosti zdroje) a odvedená `done` – zůstane, když skupina odejde;
+ * `stackKg` – sláma a seno ze stohu vsi, které muži nanesou (ubude vsi); `litDay` – den výpravy, kdy stavba chytla (ves dostane
+ * `building-fire` následující den, požár podle pravidel náhodného požáru).
+ */
+export interface JourneyBurn {
+  villageId: string;
+  dwellingId: number;
+  need: number;
+  done: number;
+  stackKg?: number;
+  litDay?: number;
+}
+
+/**
+ * Cíl Útoku – skupina jiné výpravy, cizí ves (Úloha B4), karavana kupců (Úloha B14), nebo dřevěný
+ * most (`BridgeTarget`), nebo dřevěná stavba (`BuildingTarget`).
+ */
+export type FightTarget =
+  PartyTarget | VillageTarget | CaravanTarget | BridgeTarget | BuildingTarget;
 
 /**
  * Karavana kupců na mapě – fakta světa kroku (`CampaignWorld.caravansOn`; Úloha B14): kudy jede
@@ -640,6 +670,8 @@ export interface JourneyState {
   caravanRaids?: JourneyCaravanRaid[];
   /** Přesekávané mosty (`journey-bridge.ts`; bridges.md – Zničení ve válce). Chybí – žádný. */
   bridgeCuts?: JourneyBridgeCut[];
+  /** Zapalované stavby (`journey-burn.ts`; groups.md – 31–35). Chybí – žádná. */
+  burns?: JourneyBurn[];
   /**
    * Skladba uloupeného jídla, které nesou lidé a vozy (`lootKg`; kg po druzích – Úloha B4): po jídle
    * z kořisti se zmenší poměrně, domů jde podíl podle nesených kg. Chybí – žádné.

@@ -37,6 +37,8 @@ import {
 } from '../domain/war';
 import { cellKey } from '../domain/war/campaign-tick';
 import { bridgeCutAt } from '../domain/war/journey-bridge';
+import { buildingBurnAt } from '../domain/war/journey-burn';
+import { journeyWrecks, seenWithWrecks } from '../domain/war/journey-site';
 import { foodDaysLeft } from '../domain/war/journey-food';
 import {
   controllable,
@@ -115,6 +117,11 @@ export interface PartyView {
      * práce); jinak chybí.
      */
     cutting?: Pos;
+    /**
+     * Muži hloučku zapalují stavbu u tohoto místa (`buildingBurnAt` – pochodeň; groups.md – 31–35);
+     * jinak chybí.
+     */
+    lighting?: Pos;
   }[];
   people: {
     personId: number;
@@ -530,6 +537,7 @@ function partyView(
       const setOut = groupSetOut(state, g);
       const patrol = spots?.get(patrolKey(state.id, g.id));
       const cutting = bridgeCutAt(state, g);
+      const lighting = buildingBurnAt(state, g);
       return {
         id: g.id,
         cell: { ...g.cell },
@@ -539,6 +547,7 @@ function partyView(
         ...(setOut ? { setOut } : {}),
         ...(patrol ? { patrol } : {}),
         ...(cutting ? { cutting } : {}),
+        ...(lighting ? { lighting } : {}),
       };
     }),
     people: people.map((m) => personView(m, state.day)),
@@ -576,7 +585,13 @@ async function seenOnMaps(
     const known = (await deps.knowledge?.of(state.houseId, g.cell)) ?? null;
     const merged =
       known === null || fresh === null ? (fresh ?? known) : mergeKnowledge(known, fresh);
-    if (merged !== null) seen[cellKey(g.cell)] = merged;
+    // co výprava zničila, ves se dozví až další den – pohled to ukáže hned (groups.md – 31–35)
+    if (merged !== null) {
+      seen[cellKey(g.cell)] =
+        merged.villageId === undefined
+          ? merged
+          : seenWithWrecks(merged, journeyWrecks(state, merged.villageId));
+    }
   }
   return seen;
 }

@@ -106,7 +106,9 @@ export type ExpeditionCommand =
         | { villageId: string; personId?: number }
         | { caravanKey: string }
         /** Dřevěný most `bridgeId` vsi `villageId` – přeseknout pilíře (bridges.md – Zničení ve válce). */
-        | { villageId: string; bridgeId: number };
+        | { villageId: string; bridgeId: number }
+        /** Dřevěné obydlí `dwellingId` vsi `villageId` (i dílna a dvorec) – zapálit (groups.md – 31–35). */
+        | { villageId: string; dwellingId: number };
       force: boolean;
     }
   /** Pobít / Odvést / Nechat – co skupiny vybraných udělají po nájezdu se vzdanými (Úloha B4). */
@@ -805,6 +807,10 @@ async function verifyAttack(
     const { villageId, bridgeId } = command.target;
     return verifyBridge(deps, input, plan, at!, villageId, bridgeId, command.force);
   }
+  if ('dwellingId' in command.target) {
+    const { villageId, dwellingId } = command.target;
+    return verifyBuilding(deps, input, plan, at!, villageId, dwellingId, command.force);
+  }
   if ('caravanKey' in command.target) {
     return verifyCaravan(deps, input, cell, command.target.caravanKey, command.force, journeyId);
   }
@@ -932,6 +938,38 @@ async function verifyBridge(
       houseId: verdict.target.houseId,
       cell: { ...from.cell },
       pos: bridgeCutSpot(bridge.ends, from.pos),
+    },
+  };
+}
+
+/**
+ * Útok na dřevěnou stavbu (groups.md – Rozhodnutí Martina 31–35): obydlí `dwellingId` vsi
+ * `villageId` (i dílna a dvorec) stojí v den výběru, jinak `no-target`. Ves a rod podle Útoku na ves
+ * (`verifyRaid`). Cíl je střed stavby; válku začne až první práce na zapálení (`journey-burn.ts`).
+ */
+async function verifyBuilding(
+  deps: ExpeditionDeps,
+  input: ExpeditionInput,
+  plan: Plan,
+  from: CampaignPlace,
+  villageId: string,
+  dwellingId: number,
+  force: boolean,
+): Promise<Verdict> {
+  const record = await deps.villages.find(villageId);
+  const dwelling = record?.state.dwellings.find((d) => d.id === dwellingId);
+  if (!dwelling) return refused('no-target');
+  const verdict = await verifyRaid(deps, input, plan, from.cell, villageId, force);
+  if (!verdict.ok || verdict.target?.kind !== 'village') return verdict;
+  return {
+    ok: true,
+    target: {
+      kind: 'building',
+      villageId,
+      dwellingId,
+      houseId: verdict.target.houseId,
+      cell: { ...from.cell },
+      pos: { x: dwelling.position.x, z: dwelling.position.z },
     },
   };
 }

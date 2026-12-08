@@ -980,6 +980,8 @@ export type ChronicleEvent = { day: number } & (
   | {
       kind: 'fire';
       startedDwellingId: number;
+      /** Požár založil nepřítel – útok skupiny na stavbu (groups.md – 34); náhodný chybí. */
+      arson?: true;
       burnedDwellingIds: number[];
       /** Z nich zřícená (dům na nulu) – ostatní stojí ohořelé; chybí v kronice uložené dřív (všechna). */
       collapsedDwellingIds?: number[];

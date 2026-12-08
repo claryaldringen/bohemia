@@ -529,6 +529,30 @@ Martin nerozhodl):
 - **Karavana zmizí** – přeživší kupci odejdou ze světa, karavana dál nejede. Prohraje-li skupina, jde
   domů a karavana jede dál (o dobu boje později).
 
+Doplnění při 31–35 (8. 12. 2026, návrh Clauda, kde Martin nerozhodl):
+
+- **Na co zatím** – dřevěná obydlí: zemnice, polozemnice, vypletený dům, srub, dílna a dvorec (dílna
+  i dvorec jsou obydlí). Ohrady, ploty, palisáda a ostatní dřevěné stavby přijdou zvlášť (požár je
+  zatím jen u obydlí); kamenné stavby zůstávají otevřené (33).
+- **Došky nebo šindel** – srub a roubený dvorec mají šindel (32: „srub se šindelem“), ostatní
+  obydlí došky – i vypletená dílna a dvorec před rokem 800.
+- **Kolik práce** – doškovou střechu muži zapálí za 1 člověkohodinu (vykřesat oheň a podpálit).
+  Srub obloží palivem za 8 člověkohodin jako bránu palisády ohněm: napřed sláma a seno ze stohu vsi
+  (100 kg, napřed sláma – stohy stojí u obydlí), jinak otepi z nejbližšího hustého lesa – nad 100 m
+  práce poroste se vzdáleností (200 m = 16 člověkohodin). Bez paliva zapálit nejde – útok skončí.
+  Zapalují muži do 10 m od středu stavby, živí a nezranění; kdo je v boji, nezapaluje; rozdělaná
+  práce zůstane.
+- **Kdy hoří** – stavba hoří hned: výprava i vlastník vidí plameny od chvíle zapálení (stejně
+  přeseknutý most zmizí hned); ves sama požár odpočítá následující den podle pravidel náhodného
+  požáru (přeskok, zásoby, hašení řetězem). Zapálená stavba je napořád jako po náhodném požáru –
+  dům postaví znovu hráč.
+- **Jak hráč zaútočí** – tlačítko Útok a klik na obydlí vsi rodu, se kterým je rod ve válce. V míru
+  je Útok na obydlí dál Útok na ves (nájezd začne válku), pravé tlačítko na obydlí za války také –
+  jinak by na cizí mapě nešlo zahájit nájezd (lidé cizí vsi nejsou z dálky vidět). Most zůstává
+  jen tlačítkem Útok, i v míru (první sekání začne válku).
+- **Lidé a dobytek** (35) – zatím jako u náhodného požáru: obyvatelé jdou k příbuzným, nikdo
+  neumírá; zajetí těch, kdo vyběhnou, a odehnání dobytka přijde se zajetím (body 39–43).
+
 ## Body k rozhodnutí
 
 | #   | Bod                    | Návrh Clauda                                                                                                                                                                                    | Dnes v rozporu                                                              |

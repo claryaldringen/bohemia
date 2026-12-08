@@ -157,6 +157,15 @@ export const WAR = {
    */
   bridge: { reachM: 10 },
   /**
+   * Útok na dřevěnou stavbu (groups.md – Rozhodnutí Martina 32; čísla návrh Clauda – Doplnění při
+   * 31–35): zapalují muži do `reachM` od středu stavby. Doškovou střechu zapálí za
+   * `thatchManHours` (vykřesat oheň a podpálit došky). Srub se šindelem obloží palivem:
+   * `fuelManHours` (jako brána palisády ohněm – `FORTIFICATIONS.assault`) × vzdálenost zdroje nad
+   * `fuelM` – stoh vsi (sláma, pak seno; stohy stojí u obydlí – vzdálenost 0) dá `stackKg`, jinak
+   * otepi z nejbližšího hustého lesa; bez paliva zapálit nejde.
+   */
+  burn: { reachM: 10, thatchManHours: 1, fuelManHours: 8, fuelM: 100, stackKg: 100 },
+  /**
    * war.md – Síla (návrh Clauda): obránci – muži vsi 16–44 let silou vesničana; ženy, starší
    * a chlapci od 14 let `strength.defenderOther` jen u domu.
    */

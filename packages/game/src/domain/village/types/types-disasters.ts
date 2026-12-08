@@ -176,6 +176,11 @@ export interface FloodRecord {
 export interface DisasterState {
   /** Řetěz s vědry posledního požáru (platí jen v jeho den). */
   fireFight?: FireFight;
+  /**
+   * Obydlí, která dnes zapálil nepřítel (událost `building-fire`; groups.md – Rozhodnutí Martina
+   * 34): požár dne `day` podle pravidel náhodného požáru (`fireDay`). Starší den `fireDay` smaže.
+   */
+  arson?: { day: number; dwellingIds: number[] };
   /** Ochrana dílů před počasím, jednou za rok 1. 4. (jen ves se `weatherSeed`). */
   protection?: PartProtections;
   /** Poslední krupobití (jen ves se `weatherSeed` nebo vynucené). */

@@ -5,7 +5,14 @@ import { foundVillage } from '../../core/actions';
 import { DWELLING_FOOTPRINT_M } from '../../rules';
 import { craftHouseholds } from '../../crafts/crafts';
 import { evacuationTarget } from '../../people/population';
-import { collapseDwellings, dwellingFireChance, fireDay, jumpChance, spreadFire } from '../fire';
+import {
+  collapseDwellings,
+  dwellingFireChance,
+  fireDay,
+  igniteDwelling,
+  jumpChance,
+  spreadFire,
+} from '../fire';
 import { occupyEmptyDwellings } from '../../people/households';
 import { withCharredRuins } from '../../buildings/ruins';
 import { advanceVillage } from '../../core/simulate';
@@ -497,5 +504,49 @@ describe('ohořelá ruina', () => {
     expect(once.ruins!.map((r) => r.charred ?? false)).toEqual([true, false]);
     expect(withCharredRuins(once)).toBe(once);
     expect(state.ruins[0]!.charred).toBeUndefined();
+  });
+});
+
+describe('zapálení nepřítelem (groups.md – 31–35)', () => {
+  // ves v ochraně nové vsi a bez počasí kraje – náhodný požár by nebyl, zapálení ano
+  function young(): VillageState {
+    const a = house(1, 0);
+    const state = village([a, beside(a, 2, 3), house(3, 400)]);
+    delete state.weatherSeed;
+    state.foundedDay = FOUNDED;
+    state.storesKg = 1000;
+    state.hay = { kg: 300, mowing: null, straw: { kg: 60, yearKg: 60 } } as VillageState['hay'];
+    state.people = [{ id: 1, bornDay: FOUNDED - 30 * 365, dwellingId: 1, sex: 'male' }];
+    return state;
+  }
+  const DAY1 = FOUNDED + 30;
+
+  it('požár téhož dne jako náhodný: přeskok, zásoby, nikdo neumírá; kronika „arson“', () => {
+    const state = young();
+    igniteDwelling(state, DAY1, 1, 0);
+    const [event] = fireDay(state, DAY1, null, null, 0);
+    expect(event).toMatchObject({ kind: 'fire', arson: true, startedDwellingId: 1 });
+    expect(event?.kind === 'fire' && event.burnedDwellingIds).toContain(1);
+    expect(state.dwellings.some((d) => d.id === 1)).toBe(false);
+    expect(state.storesKg).toBeLessThan(1000);
+    expect(state.people).toHaveLength(1);
+  });
+
+  it('nanesená sláma a seno ubudou ze stohu (napřed sláma), událost jednou', () => {
+    const state = young();
+    igniteDwelling(state, DAY1, 3, 100);
+    igniteDwelling(state, DAY1, 3, 100);
+    expect(state.hay?.straw?.kg).toBe(0);
+    expect(state.hay?.kg).toBe(260);
+    expect(state.disasters?.arson).toEqual({ day: DAY1, dwellingIds: [3] });
+  });
+
+  it('jiný den nic; starší záznam fireDay smaže', () => {
+    const state = young();
+    igniteDwelling(state, DAY1, 1, 0);
+    expect(fireDay(state, DAY1 - 1, null, null)).toEqual([]);
+    expect(fireDay(state, DAY1 + 1, null, null)).toEqual([]);
+    expect(state.disasters?.arson).toBeUndefined();
+    expect(state.dwellings).toHaveLength(3);
   });
 });

@@ -343,6 +343,16 @@ z + ':' + na)`, nezávisí na pořadí průchodu): každá nově hořící stavb
   ochrana 5 let, ves bez počasí, dopočet po kouscích, zásoby dílen, ruina a nový dům hráče,
   365 dní po požáru bez výjimky, nezávislý los dvojice.
 
+### Zapálení nepřítelem (groups.md – Rozhodnutí Martina 34)
+
+- **Událost** `building-fire` (`inbox.ts`; výprava – `journey-burn.ts`) → `igniteDwelling(state,
+day, dwellingId, stackKg)`: zapíše `disasters.arson` (`{ day, dwellingIds }`) a ubere ze stohu
+  nanesenou slámu a seno (napřed sláma). Idempotentní pro týž den a obydlí.
+- **Požár** – `fireDay` téhož dne (`arsonToday`) jede jako vynucený: přebije los, ochranu nové vsi
+  i ves bez počasí; další zapálená obydlí téhož dne šíří oheň také (`spreadFire` od každého).
+  Dopad, hašení a lidé jako u náhodného požáru; zápis kroniky `fire` má `arson: true`. Záznam
+  staršího dne `fireDay` smaže.
+
 ## Hašení řetězem (P8)
 
 `firefighting.ts`, čísla `FIRE.firefighting` (`spreadCut` 0,7, `damageShare` 0,5, `handoverM` 2,5).

@@ -1,0 +1,105 @@
+import { sameCell, type GridCell } from '../village/people/world-grid';
+import type { TickOut } from './campaign-tick';
+import { endAttack } from './journey-fight';
+import type { JourneyGroup, JourneyParty, JourneyState } from './journey-types';
+import type { Pos } from './march-grid';
+import { sendGroup } from './movement';
+import { dist2 } from './orders';
+import type { SeenCell, SeenPart } from './seen';
+
+// Útok skupiny na stavbu (groups.md – Rozhodnutí Martina 31–35): společné části útoku na most
+// (`journey-bridge.ts`) a na dřevěnou stavbu (`journey-burn.ts`) – přiblížení mužů k místu práce
+// a co výprava na mapě zničila dřív, než se to ves dozví (`journeyWrecks`): ves dostane událost až
+// následující herní den, pohled scény útočníka i vlastníka zánik a požár bere hned ze stavu výpravy.
+// Jen det-math.
+
+/** Místo práce útoku na stavbu – mapa a bod. */
+export interface SiteTarget {
+  cell: GridCell;
+  pos: Pos;
+}
+
+/** Stojí hlouček `g` u místa `t` (na jeho mapě do `reachM`)? */
+export function atSite(g: JourneyGroup, t: SiteTarget, reachM: number): boolean {
+  return sameCell(g.cell, t.cell) && dist2(g.pos, t.pos) <= reachM * reachM;
+}
+
+/**
+ * Muži skupiny `p` u místa práce `t`: hloučky `own` mimo dosah `reachM` jdou k němu; nedojde-li
+ * žádný (všechny stojí v cíli mimo dosah) – útok skončí (`endAttack`). Vrátí počet živých
+ * nezraněných mužů hloučků u místa (0 – dnes nikdo nepracuje).
+ */
+export function menAtSite(
+  s: JourneyState,
+  p: JourneyParty,
+  own: readonly JourneyGroup[],
+  t: SiteTarget,
+  reachM: number,
+  out: TickOut,
+): number {
+  const sent = (g: JourneyGroup): boolean =>
+    g.goal !== null && sameCell(g.goal.cell, t.cell) && samePos(g.orderedPos ?? g.goal.pos, t.pos);
+  const at = own.filter((g) => atSite(g, t, reachM));
+  for (const g of own) {
+    if (!atSite(g, t, reachM) && !sent(g)) {
+      sendGroup(g, { cell: { ...t.cell }, pos: { ...t.pos } });
+    }
+  }
+  if (at.length === 0) {
+    // k místu se nedá dojít (hloučky stojí v cíli mimo dosah)
+    if (own.every((g) => sent(g) && g.arrived)) endAttack(s, p, out);
+    return 0;
+  }
+  const groups = new Set(at.map((g) => g.id));
+  return s.members.filter((m) => m.status === 'active' && !m.wounded && groups.has(m.group)).length;
+}
+
+/** Přeseknuté mosty (id) a zapálená obydlí (id a den zapálení) – `journeyWrecks`. */
+export interface JourneyWrecks {
+  bridges: number[];
+  burning: { id: number; day: number }[];
+}
+
+/**
+ * Co výprava `s` ve vsi `villageId` zničila a ves to ještě nemusí vědět (událost dostane až
+ * následující herní den): přeseknuté mosty (`bridgeCuts` – `fell`) a zapálené stavby (`burns` –
+ * `lit`; jen do dne po zapálení – pak už hoří, nebo leží, podle stavu vsi). Pohled scény je bere
+ * hned – nikdo nesmí vidět stát stavbu, která už padla nebo hoří.
+ */
+export function journeyWrecks(s: JourneyState, villageId: string): JourneyWrecks {
+  const bridges = (s.bridgeCuts ?? [])
+    .filter((c) => c.fell && c.villageId === villageId)
+    .map((c) => c.bridgeId);
+  const burning = (s.burns ?? [])
+    .filter((b) => b.villageId === villageId && b.litDay !== undefined && s.day <= b.litDay + 1)
+    .map((b) => ({ id: b.dwellingId, day: b.litDay! }));
+  return { bridges, burning };
+}
+
+/**
+ * Znalost mapy `seen` se zničeným od výpravy (`journeyWrecks`): přeseknutý most má `gone: 'cut'`,
+ * zapálené obydlí `burning`. Mění jen viděné stavby; nezměnilo-li se nic, vrátí `seen` (týž objekt).
+ */
+export function seenWithWrecks(seen: SeenCell, wrecks: JourneyWrecks): SeenCell {
+  if (wrecks.bridges.length === 0 && wrecks.burning.length === 0) return seen;
+  let changed = false;
+  const parts = seen.parts.map((p): SeenPart => {
+    const d = p.data;
+    if (d.kind === 'bridge' && d.gone === undefined && wrecks.bridges.includes(d.id)) {
+      changed = true;
+      return { ...p, data: { ...d, gone: 'cut' } };
+    }
+    const lit = d.kind === 'dwelling' ? wrecks.burning.find((b) => b.id === d.id) : undefined;
+    if (d.kind === 'dwelling' && d.burning === undefined && lit) {
+      changed = true;
+      // den záznamu = den zapálení (scéna podle něj kreslí požár)
+      return { ...p, day: Math.max(p.day, lit.day), data: { ...d, burning: true } };
+    }
+    return p;
+  });
+  return changed ? { ...seen, parts } : seen;
+}
+
+function samePos(a: Pos, b: Pos): boolean {
+  return a.x === b.x && a.z === b.z;
+}

@@ -6,6 +6,7 @@
 import { settleAppointee, type AppointeeParty } from '../people/appoint-lord';
 import { baptizeVillage, type RodBaptism } from '../people/baptism';
 import { cutBridge } from '../bridges/bridge';
+import { igniteDwelling } from '../disasters/fire';
 import { cloneState } from './clone';
 import { applyPlagueNews } from '../disasters/plague-news';
 import { bringPlagueHome, journeyBringsPlague } from '../disasters/plague-carriers';
@@ -195,6 +196,12 @@ export type VillageEventBody =
    * Zničení ve válce; `journey-bridge.ts`): most se zřítil (`cutBridge`). Idempotentní.
    */
   | { kind: 'bridge-cut'; journeyId: string; bridgeId: number }
+  /**
+   * Skupina výpravy `journeyId` zapálila obydlí `dwellingId` vsi (groups.md – Rozhodnutí Martina
+   * 31–35; `journey-burn.ts`): ten den požár jako náhodný (`igniteDwelling` → `fireDay`); sláma
+   * a seno `stackKg` nanesené ke stěnám ubude ze stohu. Idempotentní.
+   */
+  | { kind: 'building-fire'; journeyId: string; dwellingId: number; stackKg?: number }
   /**
    * Posel z jiné vsi rodu, kterou cizí vojsko tažení `campaignId` prošlo (war.md – Obránci, Kdy):
    * ves se podle postoje zachová dřív, než vojsko spatří (`VillageState.armySeen`). Signál hrozby
@@ -564,6 +571,8 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return [];
     case 'bridge-cut':
       return cutBridge(state, day, body.bridgeId);
+    case 'building-fire':
+      return igniteDwelling(state, day, body.dwellingId, body.stackKg ?? 0);
     case 'army-seen':
       state.armySeen = { day, campaignId: body.campaignId, fromVillageId: body.fromVillageId };
       return [];

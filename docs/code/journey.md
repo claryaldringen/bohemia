@@ -2034,6 +2034,51 @@ postupně“ – nahrazuje dřívější rozkaz tažení „Zapálit most“. Č
   předchozí pohled hry), A ho vidí jako zbytky. Pomocníci mapy s řekou a místa mostu
   `e2e/bridge-helpers.ts`.
 
+## Útok skupiny na stavbu (groups.md – Rozhodnutí Martina 31–35 – `domain/war/journey-burn.ts`)
+
+Martin 8. 12. 2026: útok jde na každou stavbu; doškovou střechu muži zapálí, nic nenosí; srub se
+šindelem zapálí nanošenou slámou, senem či otepi; zapálení je týž požár jako náhodný. Zatím
+dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda a kamenné stavby ne
+(groups.md – Doplnění při 31–35).
+
+- **Cíl** – `FightTarget` je i `BuildingTarget` (`kind: 'building'`, ves `villageId`, obydlí
+  `dwellingId`, rod `houseId`, mapa `cell`, střed stavby `pos`).
+- **Příkaz** (`application/expedition.ts` – `verifyBuilding`) – `ExpeditionCommand` `attack`
+  s cílem `{ villageId, dwellingId }`: obydlí stojí ve stavu vsi, jinak `no-target`; ves a rod
+  podle Útoku na ves (`verifyRaid`). Válku začne až první práce.
+- **Krok** (`approachBuilding` z `fightTick`) – společné přiblížení s mostem (`journey-site.ts` –
+  `menAtSite`, `atSite`): hloučky jdou ke stavbě, muži do `WAR.burn.reachM` od středu (živí,
+  nezranění) odvedou za takt člověkohodiny taktu. Práce `burnNeed`: došky (`thatchedRoof` – vše
+  kromě `srub` a `dvorec-srub`) `WAR.burn.thatchManHours`; šindel – stoh vsi (sláma a seno aspoň
+  `WAR.burn.stackKg`) `fuelManHours`, jinak otepi z nejbližšího hustého lesa (`nearestForestOf` na
+  mřížce mapy) `fuelManHours` × vzdálenost nad `fuelM`; bez paliva útok skončí. Rozdělaná práce
+  v `JourneyState.burns` (`JourneyBurn` – `need`, `done`, `stackKg`, `litDay`). První práce =
+  `attacks` (válka); ves stavby je napadená (`journey-alarm.ts`). Hotovo – `litDay`, ves dostane
+  `building-fire` na následující den, útok skončí. Stavba, která nestojí, nebo už zapálená – útok
+  skončí.
+- **Okamžitá viditelnost** (`journey-site.ts` – `journeyWrecks`, `seenWithWrecks`) – přeseknutý
+  most (`bridgeCuts` `fell`) a zapálené obydlí (`burns` `litDay`, do dne po zapálení) se ve vsi
+  projeví až událostí další den; pohled je bere hned: znalost mapy výpravy (`seenOnMaps`
+  v `expedition-view.ts`) má most `gone: 'cut'` a obydlí `burning` (den záznamu = den zapálení),
+  návštěvníci vsi vlastníka (`expeditionVisitorsOn`) nesou `wrecks` – i výprava mimo dohled (pak
+  bez hloučků a lidí). Uložená znalost se nemění.
+- **Pohled** – `buildingBurnAt` (`PartyView.groups[].lighting`, `ExpeditionVisitor.groups[].lighting`):
+  hlouček u stavby, kterou výprava ještě nezapálila.
+- **Web** – cíl tlačítkem Útok na obydlí vsi rodu ve válce (`buildingAttackTarget` v
+  `journey-orders.ts`; v míru je to dál Útok na ves, pravé tlačítko za války také), vstup
+  `parseAttack` s `dwellingId`.
+  Scéna: podpalovači v kruhu kolem stavby (`lightFormation` v `journey-riders.ts`, klip `seed`,
+  `LIGHT_FRONT_MEN`); cizí mapa kreslí obydlí s `burning` jako požár (`seenVillageOf` –
+  `SceneVillage.fire`, klíč `seenSceneKey` s `~burning`); ves vlastníka bere `wrecks` návštěvníků
+  (`wrecksOf`, `withWrecks` v `lib/journey-wrecks.ts`, `LandscapeScene.setJourneyWrecks`) – most
+  zbytky pilot, obydlí hoří ode dne zapálení (požár z kroniky vsi má přednost). Kronika
+  „Nepřítel zapálil dům. Požár – …“ a upozornění `arson` „Nepřítel zapálil dům“.
+- **Testy** – `journey-burn.test.ts` (došky, stoh, bez paliva, nestojící stavba, střechy, palivo
+  podle lesa, okamžitá viditelnost), `expedition-bridge.test.ts` (Útok na stavbu), `fire.test.ts`
+  (zapálení nepřítelem), web `journey-wrecks.test.ts`, `journey-riders.test.ts`,
+  `journey-orders.test.ts`, `expedition-input.test.ts`, `village-notices.test.ts`; e2e
+  `building-burn.spec.ts`.
+
 ## Varování vsí před skupinou (plán 2026-12-06-groups – Úloha B5 – `domain/war/journey-alarm.ts`)
 
 - **Proč** (groups.md – body 9 a 14, Rozhodnutí plánu 14) – ves reaguje na skupinu jako na tažení:

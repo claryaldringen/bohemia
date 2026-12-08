@@ -196,3 +196,53 @@ describe('commandParty – Útok na most', () => {
     );
   });
 });
+
+// Útok na dřevěnou stavbu (groups.md – Rozhodnutí Martina 31–35): cíl je obydlí vsi na mapě vůdce
+// výběru (i dílna a dvorec) – ves a rod podle Útoku na ves; cíl je střed stavby.
+describe('commandParty – Útok na stavbu', () => {
+  async function brod(w: World): Promise<string> {
+    const seat = await w.deps.settlements.createSeat({
+      ownerId: 'pb',
+      landscapeSeed: 2,
+      layerVersions: CURRENT_LAYER_VERSIONS,
+      worldCell: { x: 1, y: 0 },
+    });
+    const v = await w.villages.add(seat!.id, 'Brod', lhota());
+    const map: CampaignMap = { ...MAP, villageIds: [w.homeId, v.id] };
+    w.deps.cells = { mapOf: () => Promise.resolve(map), villageMapOf: () => Promise.resolve(map) };
+    return v.id;
+  }
+  const burnAt = (villageId: string, dwellingId: number, force = false): ExpeditionCommand => ({
+    kind: 'attack',
+    target: { villageId, dwellingId },
+    force,
+  });
+
+  it('obydlí rodu ve válce: záměr attack s cílem stavba u jejího středu; neznámé – no-target', async () => {
+    const w = await setup();
+    const id = await brod(w);
+    const house = (await w.villages.find(id))!.state.dwellings[0]!;
+    expect(await commandParty(w.deps, attackInput(w, [20], burnAt(id, house.id)))).toEqual({
+      ok: false,
+      reason: 'not-at-war',
+    });
+    await startWar(w, w.ids.b);
+    expect((await commandParty(w.deps, attackInput(w, [20], burnAt(id, house.id)))).ok).toBe(true);
+    expect(intentBodies(w).at(-1)).toEqual({
+      kind: 'attack',
+      people: [20],
+      target: {
+        kind: 'building',
+        villageId: id,
+        dwellingId: house.id,
+        houseId: w.ids.b,
+        cell: ORIGIN,
+        pos: { x: house.position.x, z: house.position.z },
+      },
+    });
+    expect(await commandParty(w.deps, attackInput(w, [20], burnAt(id, 999)))).toEqual({
+      ok: false,
+      reason: 'no-target',
+    });
+  });
+});

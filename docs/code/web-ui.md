@@ -1346,6 +1346,11 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
   ikona a popisek, přepnutí), `use-expedition-orders.behavior.test.tsx` (pravé tlačítko ve
   válce a mimo ni, tlačítko + klik na člověka i zvíře, zrušení), `lib/scene/__tests__/journey-orders.test.ts`
   (`attackTarget`).
+- **Útok na stavbu** (groups.md – Rozhodnutí Martina 31–35; journey.md – Útok skupiny na stavbu):
+  tlačítko Útok a klik na most vsi (`bridgeAttackTarget`) – přeseknout; na obydlí, dílnu nebo dvorec
+  vsi rodu, se kterým je rod ve válce (`buildingAttackTarget`), – zapálit. V míru je Útok na obydlí
+  dál Útok na ves (nájezd začne válku); pravé tlačítko na obydlí za války také, na most „Jdi sem“. Ostatní stavby vsi (ohrada, palisáda, kostel…) zůstávají Útokem na ves.
+  Upozornění vsi „Nepřítel přesekal most“ a „Nepřítel zapálil dům“ (`village-notices.ts`).
 
 ## Kdo jde mapou vsi – `GET /api/travellers` (`hooks/use-travellers.ts`)
 

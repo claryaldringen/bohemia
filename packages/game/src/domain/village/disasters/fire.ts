@@ -185,6 +185,47 @@ function forcedFire(state: VillageState, day: number): number | undefined {
 }
 
 /**
+ * Stojící obydlí, která dnes zapálil nepřítel (`disasters.arson` – událost `building-fire`;
+ * groups.md – 34) – jako vynucený požár přebijí los i ochranu nové vsi. Záznam staršího dne smaže.
+ */
+function arsonToday(state: VillageState, day: number): number[] {
+  const arson = state.disasters?.arson;
+  if (!arson) return [];
+  if (arson.day < day) {
+    delete state.disasters!.arson;
+    return [];
+  }
+  if (arson.day > day) return [];
+  return arson.dwellingIds.filter((id) => state.dwellings.some((d) => d.id === id));
+}
+
+/**
+ * Zapálení obydlí `dwellingId` nepřítelem (událost `building-fire` na začátku dne `day`; groups.md –
+ * Rozhodnutí Martina 34): požár téhož dne (`fireDay`) jde jako náhodný – přeskok, zásoby, lidé
+ * neumírají; sláma a seno `stackKg`, které muži nanesli ke stěnám, ubude ze stohu (napřed sláma).
+ * Idempotentní pro týž den a obydlí (seno ubude jednou – událost je jedna).
+ */
+export function igniteDwelling(
+  state: VillageState,
+  day: number,
+  dwellingId: number,
+  stackKg: number,
+): ChronicleEvent[] {
+  const disasters = (state.disasters ??= {});
+  const arson =
+    disasters.arson?.day === day ? disasters.arson : (disasters.arson = { day, dwellingIds: [] });
+  if (arson.dwellingIds.includes(dwellingId)) return [];
+  arson.dwellingIds.push(dwellingId);
+  const hay = state.hay;
+  if (hay && stackKg > 0) {
+    const straw = Math.min(hay.straw?.kg ?? 0, stackKg);
+    if (hay.straw) hay.straw.kg -= straw;
+    hay.kg = Math.max(0, hay.kg - (stackKg - straw));
+  }
+  return [];
+}
+
+/**
  * Den požáru (disasters.md – Požár): ze seedu vsi a dne se zkusí vznik (hazard dne = Σ šance
  * obydlí s násobky ÷ délka roku), pak řetězové šíření a dopad. Mutuje stav, vrátí zápis do kroniky.
  * Ves bez počasí kraje (testy, kalibrace) nehoří. Hasí všichni dospělí, kdo jsou dnes ve vsi, řetězem od nejbližší vody
@@ -201,7 +242,8 @@ export function fireDay(
   // plán hašení starší než dnešek je pryč – stav nenese starý požár (idempotentně)
   const old = state.disasters?.fireFight;
   if (old && old.day < day) delete state.disasters!.fireFight;
-  const forced = forcedFire(state, day);
+  const lit = arsonToday(state, day);
+  const forced = forcedFire(state, day) ?? lit[0];
   if (forced === undefined) {
     if (state.weatherSeed === undefined) return [];
     if (inDisasterProtection(state.foundedDay, day)) return [];
@@ -244,15 +286,15 @@ export function fireDay(
   const used = efficiency ?? fight.efficiency;
   // plán nese použitou účinnost (testy ji mohou přebít)
   fight.efficiency = used;
-  const burning = spreadFire(
-    state.dwellings,
-    startId,
-    state.seed,
-    day,
-    greeneryOf(state, day, obstacles, landscape),
-    used,
-  );
-  return [burnDown(state, day, startId, burning, used)];
+  const greenery = greeneryOf(state, day, obstacles, landscape);
+  const burning = spreadFire(state.dwellings, startId, state.seed, day, greenery, used);
+  // další obydlí zapálená nepřítelem týž den – oheň se šíří i od nich (los dvojice je nezávislý)
+  for (const id of lit) {
+    if (burning.includes(id)) continue;
+    const from = spreadFire(state.dwellings, id, state.seed, day, greenery, used);
+    for (const b of from) if (!burning.includes(b)) burning.push(b);
+  }
+  return [burnDown(state, day, startId, burning, used, lit.length > 0)];
 }
 
 /**
@@ -269,6 +311,7 @@ function burnDown(
   startId: number,
   burningIds: readonly number[],
   efficiency: number,
+  arson = false,
 ): ChronicleEvent {
   const damage = 1 - FIRE.firefighting.damageShare * efficiency;
   const total = state.dwellings.length;
@@ -294,6 +337,7 @@ function burnDown(
     day,
     kind: 'fire',
     startedDwellingId: startId,
+    ...(arson ? { arson: true as const } : {}),
     burnedDwellingIds: [...burningIds],
     collapsedDwellingIds: destroyed.map((d) => d.id),
     lostGrainKg: Math.round(lostGrain),

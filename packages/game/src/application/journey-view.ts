@@ -3,6 +3,8 @@ import type { GridCell } from '../domain/village/people/world-grid';
 import { ageGroupOf } from '../domain/village/people/people';
 import { sameCell } from '../domain/village/people/world-grid';
 import { bridgeCutAt } from '../domain/war/journey-bridge';
+import { buildingBurnAt } from '../domain/war/journey-burn';
+import { journeyWrecks, type JourneyWrecks } from '../domain/war/journey-site';
 import {
   hoursPerTick,
   inSight,
@@ -209,6 +211,8 @@ export interface ExpeditionVisitor {
      * jak mu sekají most); jinak chybí.
      */
     cutting?: Pos;
+    /** Muži hloučku zapalují stavbu u tohoto místa (`buildingBurnAt` – pochodeň); jinak chybí. */
+    lighting?: Pos;
   }[];
   people: {
     /** Id osoby v její vsi – jen u vlastní skupiny; cizí id hostitel nezná (null). */
@@ -222,6 +226,12 @@ export interface ExpeditionVisitor {
     female: boolean;
     child: boolean;
   }[];
+  /**
+   * Co výprava ve vsi hráče zničila a ves se to dozví až další herní den (`journeyWrecks`; groups.md
+   * – 31–35): přeseknuté mosty a hořící obydlí – scéna je ukáže hned. Výprava, která něco zničila,
+   * je ve výsledku i mimo dohled – pak bez hloučků a lidí. Jinak chybí.
+   */
+  wrecks?: JourneyWrecks;
 }
 
 /**
@@ -248,7 +258,14 @@ export async function expeditionVisitorsOn(
     ? own.village.state.dwellings.map((d) => ({ x: d.position.x, z: d.position.z }))
     : [];
   const grid = own ? await mapGrid(deps, cell, own.village.state.lastDay) : null;
-  return visitorsOf(deps, { playerId: input.playerId, cell, states, eyes, grid });
+  return visitorsOf(deps, {
+    playerId: input.playerId,
+    cell,
+    states,
+    eyes,
+    grid,
+    villageId: input.villageId,
+  });
 }
 
 /**
@@ -343,9 +360,11 @@ async function visitorsOf(
     states: readonly JourneyState[];
     eyes: readonly Pos[];
     grid: Awaited<ReturnType<typeof mapGrid>> | null;
+    /** Ves hráče na mapě – co v ní výprava zničila (`wrecks`); cizí mapa chybí. */
+    villageId?: string;
   },
 ): Promise<ExpeditionVisitor[]> {
-  const { playerId, cell, states, eyes, grid } = input;
+  const { playerId, cell, states, eyes, grid, villageId } = input;
   // hlídky na mapě jen, stojí-li tu některá skupina, která hlídá
   const patrolling = states.some((s) => s.parties.some((p) => patrolBlocks(p.patrol)));
   const spots =
@@ -358,6 +377,9 @@ async function visitorsOf(
   for (const state of states) {
     const mine = state.playerId === playerId;
     const house = await deps.houses.byId(state.houseId);
+    const found = villageId === undefined ? null : journeyWrecks(state, villageId);
+    const wrecks = found && found.bridges.length + found.burning.length > 0 ? found : null;
+    const before = visitors.length;
     for (const party of state.parties) {
       // boj na této mapě, ve kterém jsou lidé hráče a skupina v něm bojuje – ze strany lidí hráče
       const seat = fightSeat(state, party);
@@ -386,6 +408,7 @@ async function visitorsOf(
         groups: seen.map((g) => {
           const patrol = spots?.get(patrolKey(state.id, g.id));
           const cutting = bridgeCutAt(state, g);
+          const lighting = buildingBurnAt(state, g);
           return {
             id: g.id,
             pos: { ...g.pos },
@@ -393,6 +416,7 @@ async function visitorsOf(
             goal: mine && g.goal && sameCell(g.goal.cell, cell) ? { ...g.goal.pos } : null,
             ...(patrol ? { patrol } : {}),
             ...(cutting ? { cutting } : {}),
+            ...(lighting ? { lighting } : {}),
           };
         }),
         people: active
@@ -406,6 +430,24 @@ async function visitorsOf(
             female: m.female === true,
             child: m.bornDay !== undefined && ageGroupOf(m.bornDay, state.day) === 'child',
           })),
+        ...(wrecks ? { wrecks } : {}),
+      });
+    }
+    // zničené je vidět, i když útočníci nejsou – jen zánik, bez hloučků a lidí
+    const first = state.parties[0];
+    if (wrecks && visitors.length === before && first) {
+      visitors.push({
+        journeyId: state.id,
+        partyId: first.id,
+        own: mine,
+        villageId: mine ? state.home.villageId : null,
+        leaderName: null,
+        houseName: house ? await houseName(deps, house) : '',
+        atWar: !mine && enemies.has(state.houseId),
+        tick: state.tick,
+        groups: [],
+        people: [],
+        wrecks,
       });
     }
   }
