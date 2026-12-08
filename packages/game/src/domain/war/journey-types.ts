@@ -213,7 +213,26 @@ export interface JourneyParty {
    * Domů), jednotlivé lidi neřídí. Chybí – skupinu řídí hráč.
    */
   npcLead?: { personId: number };
+  /**
+   * Skupina je posel (groups.md, bod 27; plán 2026-12-06-groups – Úloha B15; `journey-messenger.ts`):
+   * jeden člověk vsi běží k cílové vsi a nese zprávu – hráč ji neřídí. Chybí – není posel.
+   */
+  messenger?: JourneyMessenger;
 }
+
+/**
+ * Posel se zprávou (groups.md, bod 27; Martin 6. 12. 2026: „Posel je vždy skutečný člověk se
+ * zprávou“): cílová ves `to` (dvorec na její mapě) a zpráva `mail` – při dojití jde do schránky
+ * cílové vsi. `caught` – posla napadli, zprávu nedonese a po boji jde domů.
+ */
+export interface JourneyMessenger {
+  to: CampaignVillage;
+  mail: JourneyMail;
+  caught?: true;
+}
+
+/** Zpráva, kterou nese posel – událost do schránky vsi `villageId` (den = den doručení). */
+export type JourneyMail = Omit<NewVillageEvent, 'day'>;
 
 /** Boj výpravy `journeyId` s id `fightId` (`JourneyFight.id`) – odkaz napadené skupiny. */
 export interface FightRef {
@@ -642,6 +661,8 @@ export type JourneyCommand =
     }
   /** Pobít / Odvést / Nechat – co se vzdanými po nájezdu skupin lidí `people` (Úloha B4). */
   | { kind: 'surrender'; people?: number[]; order: SurrenderOrder }
+  /** Posel ze vsi se zprávou – nová skupina o jednom člověku (Úloha B15; `addMessenger`). */
+  | { kind: 'messenger'; recruit: JourneyRecruit; to: CampaignVillage; mail: JourneyMail }
   | {
       kind: 'released';
       party: number;

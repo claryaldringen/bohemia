@@ -19,6 +19,7 @@ import { sameCell } from '../domain/village/people/world-grid';
 import { ringCells } from '../domain/world/placement';
 import type { SettledMail } from './inbox';
 import { isIsolated, type Settlement, type SettlementRepository } from './settlements';
+import { sendMessenger, type MessengerDeps } from './messengers';
 import { placeOf, settlementCell, sleeps } from './shipments';
 import { recordTravelLegs, type TravelRepository } from './travel-legs';
 import type { VillageRecord, VillageRepository, VillageStamp } from './villages';
@@ -67,6 +68,11 @@ export interface VillageMailDeps {
   villages: VillageRepository;
   settlements: Pick<SettlementRepository, 'find' | 'holderAt' | 'listActive'>;
   travel?: Pick<TravelRepository, 'record'> & Partial<Pick<TravelRepository, 'turn'>>;
+  /**
+   * Posel jako skutečný člověk na mapě (groups.md, bod 27; `messengers.ts`): dotazy a ohlášení
+   * (`isQuery`) nese posel ve výpravě vsi. Bez něj (testy, místa bez výprav) jdou po dnech cesty.
+   */
+  messengers?: MessengerDeps;
 }
 
 /**
@@ -421,6 +427,11 @@ export async function deliverVillageMail(
           if (await post(deps, returnedMail(villageId, returnDay, result))) written++;
         }
         // výsledek bez lidí a mincí a ostatní zprávy do zmizelé vsi se zahodí
+      } else if (deps.messengers && isQuery(mail) && !gone.has(mail.villageId)) {
+        // posel běží po mapách – zpráva přijde s ním; nemá-li ves koho poslat, nejde
+        const sent = await sendMessenger(deps.messengers, village, mail);
+        if (sent === 'sent') written++;
+        else if (sent === 'unreachable' && (await post(deps, mail))) written++;
       } else if (!(isQuery(mail) && gone.has(mail.villageId))) {
         if (await post(deps, withSender(mail, villageId))) written++;
       }

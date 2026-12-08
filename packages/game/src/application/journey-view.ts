@@ -122,11 +122,12 @@ export function membersOf(state: JourneyState, party: number): JourneyState['mem
 
 /**
  * Hráč skupině rozkazuje – nejsou to dezertéři z hladu (`deserter` – plán 2026-12-06-groups, Úloha
- * B1). Napadenou skupinu (`engaged`) řídí hráč v boji jako útočník (groups.md, bod 7 – Úloha B6).
+ * B1) ani posel se zprávou (`messenger` – Úloha B15; po doručení nebo napadení už posel není).
+ * Napadenou skupinu (`engaged`) řídí hráč v boji jako útočník (groups.md, bod 7 – Úloha B6).
  * Padlý vojvoda nevadí (Rozhodnutí plánu 12).
  */
 export function controllable(party: JourneyParty): boolean {
-  return party.deserter === undefined;
+  return party.deserter === undefined && party.messenger === undefined;
 }
 
 /** Celé dny do návratu: 3 hned po dojetí, pak 2, 1; skupina, která jede, nebo se vrací – null. */

@@ -624,6 +624,11 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
   (`stamp.lastDay ≥ cíl` – worker.md, Pošta mezi vsemi), takže pád webu mezi uložením vsi
   a doručením dožene příští kolo. Každá zpráva výpravy má pevný `ref` (`…:in`, `…:out`) – domů
   přijde nejvýš jeden výsledek, i když ho zapíše hostitel i domovská ves.
+  - **Posel** (groups.md – bod 27; plán 2026-12-06-groups – Úloha B15): dotaz na kováře, dotaz na
+    partnera a ohlášení hotové zakázky (`isQuery`) pošta nezapíše hned – nese je posel ve výpravě
+    vsi (`sendMessenger`, `VillageMailDeps.messengers`) a do schránky cíle přijdou, až dojde; nemá-li
+    ves koho poslat, zpráva nejde; ves bez místa na mapě světa jako dřív po dnech cesty. Podrobnosti
+    journey.md – Posel.
   - **Nohy do registru cest** (`travel-leg` – plán 2026-12-05-travel-tempo, Úloha 5;
     world.md – Registr cest): výprava po zemi (ne člunem) dá při odjezdu do odchozí schránky zprávu
     na hostitele s `day` = den odjezdu, `ref` `<klíč výpravy>:travel` a dvěma plány nohou

@@ -40,6 +40,7 @@ import {
   joinCarts,
   journeyCarts,
 } from './journey-carts';
+import { addMessenger, deliverMessages, messengerPace, messengerTick } from './journey-messenger';
 import { npcCommands, npcStep } from './journey-npc';
 import { defendRaid, herdHead, keepHerd, lootHome } from './journey-raid';
 import { bringFoodHome, roadFoodDay } from './journey-food';
@@ -306,6 +307,11 @@ function journeyTick(
       defendRaid(s, command, intent.byPlayer, ctx);
       continue;
     }
+    // posel ze vsi – jen od pošty vsi, hráč ho poslat nemůže (Úloha B15)
+    if (command.kind === 'messenger') {
+      if (intent.byPlayer === s.playerId) addMessenger(s, command);
+      continue;
+    }
     // skupina s NPC velitelem – rozkaz jen celé skupině, NPC skupina zvlášť (Úloha B7)
     const commands = intent.byPlayer === s.playerId ? npcCommands(s, command) : [command];
     for (const c of commands) applyCommand(s, c, ctx, out, intent.byPlayer);
@@ -338,7 +344,10 @@ function journeyTick(
   // útoky a boje skupin (plán 2026-12-06-groups – Úloha A1): ztráty jako u lovu
   if (!journeyFinished(s) && fightTick(s, tick, ctx, out)) afterLosses(s, out);
   const atHome = s.groups.filter((g) => sameCell(g.cell, s.home.cell)).map((g) => g.id);
+  // posel nasedne, napadený zprávu ztratí; po pohybu ten, kdo došel, zprávu doručí (Úloha B15)
+  messengerTick(s, out);
   moveGroups(s, ctx, out);
+  deliverMessages(s, out);
   leaveHome(s, atHome, ctx);
   // po pohybu: ves rodu ve válce či napadená ves skupinu spatří, posli, útěk (Úloha B5)
   journeyAlarmStep(s, tick, ctx, out);
@@ -554,7 +563,8 @@ function paceOf(s: JourneyState, party: number): GroupPace {
 
 /** Metry louky, které skupina `party` ujde za takt (`marchSpeed` jejích živých – `moveGroups`). */
 function partyStepM(s: JourneyState, party: number): number {
-  return marchSpeed(paceOf(s, party), s.day) / TICKS_PER_SECOND;
+  const run = messengerPace(s.parties.find((p) => p.id === party));
+  return (marchSpeed(paceOf(s, party), s.day) * run) / TICKS_PER_SECOND;
 }
 
 /**

@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import {
   createLockPool,
   createPlayerLock,
@@ -43,7 +43,9 @@ import {
   type GridCell,
   type LanguageGroup,
   type FightDeliveryDeps,
+  type MessengerDeps,
   type WarDeps,
+  type WorldClock,
 } from '@bohemia/game';
 import type {
   ActivityRepository,
@@ -82,7 +84,8 @@ import type {
   WorldQueue,
 } from '@bohemia/game';
 import { cachedVillages } from './village-cache';
-import { worldSeed } from './world';
+import { createCampaignCells } from './campaign-cells';
+import { currentWorld, worldSeed } from './world';
 
 /**
  * Kolik krajin sídel držet v paměti serveru. Krajina sama má ≈ 0,1 MB, s vrstvou překážek
@@ -201,6 +204,11 @@ export interface GameDeps {
   locks: PlayerLock;
   /** Fronta vsí pozadu – používá worker (`advanceWorldStep`), web ji nepotřebuje. */
   queue: WorldQueue;
+  /**
+   * Posel pošty jako skutečný člověk na mapě (`deliverVillageMail` – groups.md, bod 27): výprava
+   * vsi s poslem. Chybí (ruční skládání v testech) – dotazy jdou po dnech cesty.
+   */
+  messengers?: MessengerDeps;
 }
 
 /**
@@ -226,6 +234,8 @@ export function createGameDeps(
   const settlements = createSettlementRepository(db);
   const villages = cachedVillages(createVillageRepository(db, seed));
   const cedeDeps = { houses, settlements, villages, locks: options.locks };
+  const journeys = createJourneyRepository(db);
+  const seedSource = seeds();
   return {
     settlements,
     houses,
@@ -247,7 +257,7 @@ export function createGameDeps(
     passages: createPassageRepository(db),
     disputes: createDisputeRepository(db),
     campaigns: createCampaignRepository(db),
-    journeys: createJourneyRepository(db),
+    journeys,
     patrols: createPatrolRepository(db),
     caravans: createCaravanRepository(db),
     travel: createTravelRepository(db),
@@ -276,10 +286,29 @@ export function createGameDeps(
     villages,
     landscapes: options.landscapes,
     pause: options.pause,
-    seeds: seeds(),
+    seeds: seedSource,
     worldSeed: seed,
     locks: options.locks,
     queue: createWorldQueue(db),
+    // posel pošty (groups.md, bod 27) – mapy jen pro dvorec vsi (`journeyHome`), stezky netřeba
+    messengers: {
+      villages,
+      settlements,
+      houses,
+      journeys,
+      cells: createCampaignCells({
+        settlements,
+        villages,
+        landscapes: options.landscapes,
+        worldSeed: seed,
+      }),
+      // hodiny světa při každém použití (`currentWorld` – „volat při každém požadavku“)
+      get world(): WorldClock {
+        return currentWorld();
+      },
+      seeds: seedSource,
+      newId: randomUUID,
+    },
   };
 }
 

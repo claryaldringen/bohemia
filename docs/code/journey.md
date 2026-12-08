@@ -1992,3 +1992,48 @@ založí s Úlohou B8; testy ji nastaví ve stavu.
   domů, padlý velitel; rozkaz části, Osedlat, výběr s dalšími lidmi),
   `application/__tests__/expedition-npc.test.ts` (`npc-led` s textem, nic se nezapíše; Jdi celé
   skupině projde).
+
+## Posel (plán 2026-12-06-groups – Úloha B15 – `domain/war/journey-messenger.ts`, `application/messengers.ts`)
+
+- **Proč** (groups.md – bod 27; Martin 6. 12. 2026: „Posel je vždy skutečný člověk se zprávou“, „A musí
+  být vidět ve scéně“) – dotaz na kováře (`smith-ask`), dotaz na partnera (`kin-ask`) a ohlášení
+  hotové zakázky (`order-ready`) nese člověk vsi po mapách; zpráva přijde, až dojde.
+- **Stav** – `JourneyParty.messenger` (`JourneyMessenger`): cílová ves `to` (`CampaignVillage` – dvorec
+  na její mapě), zpráva `mail` (`JourneyMail` = událost schránky bez dne), `caught` (napadený).
+  Příkaz `{ kind: 'messenger', recruit, to, mail }` – jen od majitele výpravy (pošta), hráč ho poslat
+  nemůže (`bodyOf` v `expedition.ts` ho nestaví).
+- **Vznik** – `newMessengerJourney(input, start, clock)`: výprava se skupinou 0 o jednom člověku
+  a rozkazem Jdi k dvorci cílové vsi; `addMessenger(s, command)` (krok – příkaz `messenger`): nová
+  skupina a hlouček doma (id z `nextId`), týž rozkaz; člověk, který už ve výpravě je, nic.
+- **Krok** (`journeyTick`): před pohybem `messengerTick` – jezdec s `horseId` nasedne (`journey-horse`
+  domů), napadený (`engaged`) dostane `caught`, po boji nebo při návratu bez zprávy přestane být
+  poslem (napadený jde domů hned – `turnHome`). Tempo `partyStepM` × `messengerPace` –
+  `TRAVEL.messengerSpeedup` (2) pro posla se zprávou; sníh jako u každé skupiny (`marchSpeed` –
+  `WAR.snowPace`). Po pohybu `deliverMessages`: všechny hloučky
+  skupiny stojí na mapě cíle (`arrived`) → zpráva do `out.events` na den taktu (`ref` zprávy –
+  opakované doručení nic nezdvojí), `messenger` zmizí a skupina jde domů krokem (`turnHome`).
+  Rozkazy hráče posla neodkloní (`chosenMembers` – skupina s `messenger` neposlouchá; pohled
+  `controllable` false). Za války ho vidí vsi nepřítele jako každou skupinu (varování – bod 9).
+- **Kdo jde** – `pickMessenger(state, day, villageId)` (návrh Clauda): nejmladší vesničan 16–44 let
+  pěšky (bez koně), jinak nejmladší muž rodu (s koněm, má-li ho – `expeditionRecruit`), jinak
+  nejmladší, kdo smí na výpravu (od `JOURNEY.minAge`); vojvoda (`currentLord`) ne; nikdo – null.
+- **Pošta** – `deliverVillageMail` (village-trade.md – Pošta mezi vsemi) s `VillageMailDeps.messengers`:
+  zprávu `isQuery` do živé vsi pošle `sendMessenger(deps, odesílatel, zpráva)` → `sent` (zpráva
+  z `outbox` zmizí, do schránky cíle ji zapíše krok výpravy), `nobody` (nikdo – zpráva se zahodí),
+  `unreachable` (ves či cíl bez místa na mapě světa, odříznutá nebo spící ves, rod hráče chybí,
+  souběh zápisu výpravy) → jako dřív po dnech cesty (`VillageMail.day`). Bez `messengers` (testy) vše
+  jako dřív.
+- **Use-case** `sendMessenger` (`messengers.ts`): výprava držitele vsi (`settlement.ownerId`);
+  běží-li z vsi výprava a nese-li už tutéž zprávu, `sent`; domov z běžící výpravy, jinak dvorec vsi
+  (`journeyHome` z krajiny `cells.mapOf`), cíl = dvorec cílové vsi. Ves (`editVillage`) vybere posla
+  a pošle ho pryč (`away` `journey` s id výpravy – domů s `away-ends`). Vyrazí ráno dne
+  `lastDay + 1` vsi (`realTimeOfMilliDay`) – ne podle hodin workeru: běžící výprava dostane záměr
+  `messenger` (nejdřív za svým bodem + `INTENT_LEAD_TICKS`), jinak vznikne nová (`create`); nevyjde-li
+  zápis, posel je zase doma (`comeBack`) a `unreachable`.
+- **Složení** – `createGameDeps` (`packages/server`) dává `GameDeps.messengers` (vsi, sídla, rody,
+  výpravy, mapy `createCampaignCells` bez stezek – stačí krajina pro dvorec, `currentWorld`, seedy,
+  `randomUUID`); worker i web ho předávají poště beze změny (`advanceWorldStep` a další).
+- **Testy** – `domain/war/__tests__/journey-messenger.test.ts` (běží k cíli, zpráva až s ním a domů,
+  dvakrát rychleji, rozkaz hráče ho neodkloní, napadený zprávu nedonese, příkaz do běžící výpravy,
+  vcelku = po kouscích), `application/__tests__/messengers.test.ts` (pošta: posel místo zprávy, záměr
+  do běžící výpravy, nikdo – zpráva nejde, ves bez políčka světa po dnech cesty).

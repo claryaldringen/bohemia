@@ -576,7 +576,8 @@ function setPatrol(s: JourneyState, command: Extract<JourneyCommand, { kind: 'pa
 
 /**
  * Komu příkaz hráče platí: živí lidé výpravy z `people` (chybí = všichni), jejichž skupina hráče
- * poslouchá – nejsou to dezertéři (`deserter` – plán 2026-12-06-groups, Úloha B1) a skupina není
+ * poslouchá – nejsou to dezertéři (`deserter` – plán 2026-12-06-groups, Úloha B1) ani posel se zprávou
+ * (`messenger` – Úloha B15) a skupina není
  * napadená (bez `engaged`; rozkaz, Útok a lov jí dává hráč záměrem `defend` do výpravy boje). Příkazy,
  * které boj neopouštějí (Stráž, Osedlat, Sesednout, Pobít / Odvést / Nechat), platí i napadené
  * skupině (`engagedToo` – jako útočníkovi v boji; Úloha B6, návrh Clauda); v pořadí `members`.
@@ -588,7 +589,7 @@ function chosenMembers(
 ): JourneyMember[] {
   const deaf = new Set(
     s.parties
-      .filter((p) => (p.engaged !== undefined && !engagedToo) || p.deserter)
+      .filter((p) => (p.engaged !== undefined && !engagedToo) || p.deserter || p.messenger)
       .map((p) => p.id),
   );
   const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));

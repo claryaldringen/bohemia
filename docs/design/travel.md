@@ -38,7 +38,11 @@ tempem a být vidět ve scéně: „2, stejné tempo a vidět je ve scéně“.
    (návrh Clauda). **Posel** (dotaz na kováře jiné vsi, dotaz na partnera, zpráva o hotové
    zakázce) běží (Martin 6. 12. 2026: „předpokládejme, že posel běží“): jde po týchž úsecích jako
    výprava, ale dvakrát rychleji – běh ≈ dvojnásobek svižné chůze (návrh Clauda). K sousední mapě
-   tak ≈ 2,6 dne (3 dny) místo ≈ 5,2 dne výpravy (6 dní); dřív došel týž den.
+   tak ≈ 2,6 dne (3 dny) místo ≈ 5,2 dne výpravy (6 dní); dřív došel týž den. Od 7. 12. 2026 je
+   posel skutečný člověk na mapě – skupina o jednom člověku výpravy vsi, která běží po mapách tímto
+   tempem a zprávu doručí, až dojde ([skupiny](groups.md) – bod 27; Martin 6. 12. 2026: „Posel je
+   vždy skutečný člověk se zprávou“); dny posla zůstávají jen jako odhad vsi a pro ves bez místa na
+   mapě světa.
    **Sníh** (Martin 7. 12. 2026 k otázce „Mají v zimě zpomalit všechny cesty – výpravy na trh,
    karavany kupců, poslové, propuštění zajatci – na tři čtvrtiny jako skupiny a vojvoda?“: „Ano“):
    mapu, na kterou cesta vstoupí v zimě (1. 12. až konec února – zima jako u vojska, war.md –

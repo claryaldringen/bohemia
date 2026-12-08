@@ -1,6 +1,6 @@
 # Skupiny lidí na mapě – jedna skupina, stejné rozkazy
 
-Stav: **schvalování po bodech** – Martin 6. 12. 2026 body 1–12c (tabulka Rozhodnutí Martina); shromažďování po pyramidě (12c) se dořešuje; body 13 a 14 návrh Clauda.
+Stav: **schvalování po bodech** – Martin 6. 12. 2026 body 1–12c (tabulka Rozhodnutí Martina); shromažďování po pyramidě (12c) doplněno 7. 12. 2026 (12h, 12i); body 13 a 14 návrh Clauda.
 
 ## Proč
 
@@ -57,6 +57,8 @@ na cestě závora a mýto, jinde držet místo), **Útok** (klik na cíl), **Ose
 | 12e | Svoláním pán chce nejlépe vyzbrojené a vycvičené muže – typicky vojvodu a jeho rodinu; svolaný vojvoda proto přijde sám s muži svého rodu a vede je (12d)                                                                                                                                                                                                                              | Martin 6. 12. 2026: „Já budu chtít samozřejmě co nejlépe vyzbrojené a vycvičené muže, což bude typicky vojvoda a jeho rodina.“ (k návrhu, aby svolávající volil „pošli muže“ / „přijď s nimi“)                                                                                                                                                                                |
 | 12f | Svolávající má rámcovou představu o síle povolávaných rodů a řekne, kolik vyzbrojených mužů chce; do roku 1350 hlavně jezdce na koních a střelce; každý jezdec k sobě potřebuje aspoň tři pěšáky                                                                                                                                                                                       | Martin 6. 12. 2026: „Většinou to bylo tak, že svolávající měl alespoň rámcovou představu o síle jednotlivých povolávaných rodů, takže si řekl, kolik vyzbrojencý mužů chce. Až do roku 1350 to bude znamenat hlavně jezdce na koních a střelce. Každý jezdec k sobě však potřebuje alespoň tři pěšáky“                                                                        |
 | 12g | Tři pěšáci na jezdce jen u svolání (samotný jezdec smí vyjet); hráč, který výzvu uposlechne, smí jet jako samotný jezdec nebo poslat nevycvičené rolníky atd.; NPC se chová korektně a pošle vždy vše, co může                                                                                                                                                                         | Martin 6. 12. 2026: „Ano, jak říkáš. Navíc hráč, který uposlechne výzvu, může jet jako samotný jezdec nebo se může rozhodnout, že pošle nevycvičené rolníky atd. NPC se bude chovat korektně a pošle vždy vše, co může“                                                                                                                                                       |
+| 12h | K 12c: do vsi dorazí posel pána a řekne, kolik mužů chce a kde se mají shromáždit (hráč to uvidí jako upozornění); vojvoda vsi (např. Přemysl) pak vyšle vlastní posly ke svým vazalům s požadavkem na počet mužů a místo shromáždění (svolání po pyramidě – posel je skutečný člověk, bod 27)                                                                                         | Martin 7. 12. 2026: „Do obce dorazí posel, řekne kolik mužů a kde je požadováno (to se zobrazí jako notifikace). Přemysl pak vyšle vlastní posly ke svým vazalům s požadavkem na počet mužů a místo shromáždění“                                                                                                                                                              |
+| 12i | K 12c: kolik mužů chce vojvoda po svých vazalech, rozhodne sám – zhruba ví, kolik jsou schopní dodat, vidí to v přehledu svých vazalů                                                                                                                                                                                                                                                  | Martin 7. 12. 2026: „Tak Přemysl zhrubá ví, kolik můžů jsou jeho vazalové schopní dodat, vidí to v přehledu svých vazalů“                                                                                                                                                                                                                                                     |
 | 15  | Tlačítko Útok smí i na lidi vlastního rodu (skupinu z jiné vsi rodu)                                                                                                                                                                                                                                                                                                                   | Martin 6. 12. 2026 k otázce plánu 2 („Smí tlačítko Útok i na lidi vlastního rodu?“, doporučení Ne): „Ano. Např. války mezi Přemyslovci byly zcela běžné“                                                                                                                                                                                                                      |
 | 16  | Součástí vazalství je slib míru vůči ostatním vazalům téhož pána; při konfliktu dvou jeho vazalů smí pán jednomu z nich vazalství vypovědět a pak ho znovu podrobit (např. válkou), což konflikt ukončí                                                                                                                                                                                | Martin 6. 12. 2026: „Součástí vazalství je zároveň slib míru vůči ostatním vazalům dotyčného. Pokud tedy dojde ke konfliktu mezi dvěma vazaly nějakého pána, tento pán může vyzalství jednomu z nich vypovědět a následně nějakým způsobem znovu vymoci, což ukončí konflik.“                                                                                                 |
 | 17  | Vazal, který napadne jiného vazala téhož pána, tím slib míru porušil; pán dostane upozornění a rozhodne: vypovědět útočníkovi, vypovědět napadenému, nebo nic; NPC pán vypoví vždy útočníkovi                                                                                                                                                                                          | Martin 6. 12. 2026: „Ano, platí“ (návrh Clauda)                                                                                                                                                                                                                                                                                                                               |
@@ -329,6 +331,28 @@ nerozhodl):
   tlačítkem Útok; vracející se jdou domů. Velitel NPC se nepřevádí – skupiny řídí hráč.
 - **Ztráty** – padlí vesničané a ranění, o kterých ves ještě nevěděla (tažení je hlásí až po
   návratu), přijdou do vsi hned při převodu.
+
+Posel – skutečný člověk na mapě (bod 27; Úloha B15, 7. 12. 2026, návrh Clauda):
+
+- Dotaz na kováře jiné vsi, dotaz na partnera a ohlášení hotové zakázky nese posel ze vsi
+  odesílatele: skupina o jednom člověku výpravy vsi (výprava hráče, který ves drží), běží po mapách
+  dvakrát rychleji než výprava ([cesty](travel.md) – Pravidla 1) k dvorci cílové vsi a zpráva
+  přijde, až tam doběhne. V zimě ho sníh zpomalí jako každou skupinu ([cesty](travel.md) – Pravidla 1,
+  Sníh). Je vidět jako každá skupina – doma, na mapě vsi hráče i na cizí mapě, kde
+  ji vidí jeho lidé. Hráč ho neřídí.
+- **Kdo jde:** nejmladší vesničan 16–44 let pěšky, jinak nejmladší muž rodu (na svém jezdeckém
+  koni, má-li ho), jinak nejmladší, kdo smí na výpravu (od 12 let – běžet umí každý). Vojvoda za
+  posla nejde.
+- **Návrat:** po doručení jde domů stejnou cestou krokem (zprávu už nenese); doma je zase v práci.
+- **Nemá-li ves koho poslat** (všichni pryč, ranění, malé děti), zpráva nejde – dotaz vyprší jako
+  bez odpovědi a ves to později zkusí znovu; ohlášená zakázka počká, dokud nevyprší.
+- **Napadený posel** (válka, tlačítko Útok – bod 2) zprávu nedonese, brání se jako každá napadená
+  skupina a po boji jde domů.
+- Vyrazí ráno dne po posledním spočteném dni vsi. Ves bez místa na mapě světa (odříznutý nováček)
+  a spící ves posílají zprávy jako dřív po dnech cesty.
+- Zatím ne: zpráva o moru (jde do všech vsí do 3 map – posel do každé by vynesl mor; otázka pro
+  Martina), posli obránců při varování (běží dál v bodu útočníka – war.md), svolání po pyramidě
+  (12c, 12h – Úloha B9) a žádost o pomoc (bod 18 – Úloha B13) – napojí se na tentýž posel.
 
 ## Body k rozhodnutí
 
