@@ -8,7 +8,6 @@ import {
   type PlayerNotice,
   type WorldClock,
 } from '@bohemia/game';
-import { ArmyActionsContext } from '@/hooks/use-army';
 import { PanelOptionsContext } from '@/hooks/use-panel-options';
 import { usePlacement } from '@/hooks/use-placement';
 import { decodeLandscape, type LandscapeTransfer } from '@/lib/landscape-transfer';
@@ -17,7 +16,6 @@ import { selectionDetails } from '@/lib/selection-details';
 import { WORLD_ISOLATED } from '@/lib/world-description-text';
 import { ForeignJourneyScene } from './ForeignJourneyScene';
 import { KnownMapContext } from './hud/KnownMapEye';
-import { ForeignWarScene } from './ForeignWarScene';
 import { GameView } from './GameView';
 import { ScenePerfPanel, usePerfFlag } from './ScenePerfPanel';
 import { BreakoutButton } from './hud/BreakoutButton';
@@ -31,7 +29,7 @@ import { JourneyCursorNote } from './hud/JourneyCursorNote';
 import { Minimap } from './hud/Minimap';
 import { NoticeLines } from './hud/NoticeLines';
 import { JourneyBanner, PlayerDeparturePanel } from './hud/RelocationControls';
-import { RightsProvider, VillageIdProvider } from './hud/rights';
+import { RightsProvider } from './hud/rights';
 import { SelectionPanel } from './hud/SelectionPanel';
 import { TopBar } from './hud/TopBar';
 import { FoundingPanels } from './village-game/FoundingPanels';
@@ -193,9 +191,7 @@ export function VillageGame({
     settlementId,
     gameOver,
     world,
-    homeCell,
     villageId: view?.id ?? null,
-    refreshVillage,
   });
   // Po konci hry je přes všechno obrazovka porážky – nabídka se neukáže.
   const menuShown = panels.menuOpen && !gameOver;
@@ -373,22 +369,8 @@ export function VillageGame({
     />
   );
 
-  if (war.watching && !gameOver) {
-    return (
-      <ArmyActionsContext.Provider value={war.armyActions}>
-        <ForeignWarScene
-          key={`${war.watching.campaignId}@${war.watching.cell.x},${war.watching.cell.y}`}
-          watch={war.watching}
-          world={world}
-          clock={clock}
-          onBack={war.backHome}
-        />
-        {noticeLines(war.backHome)}
-      </ArmyActionsContext.Provider>
-    );
-  }
-  // Scéna za vojvodou na cizí mapě (journey.md – Scéna cizí mapy) – jako u tažení jen jedna scéna
-  // Babylonu naráz: scéna a rozhraní vsi se odpojí, návrat je načte znovu
+  // Scéna za vojvodou na cizí mapě (journey.md – Scéna cizí mapy) – jen jedna scéna Babylonu
+  // naráz: scéna a rozhraní vsi se odpojí, návrat je načte znovu
   if (orders.watching && !gameOver) {
     return (
       <>
@@ -428,181 +410,173 @@ export function VillageGame({
     <PanelOptionsContext.Provider value={panelSource}>
       <KnownMapContext.Provider value={knownMap.actions}>
         <RightsProvider value={view?.rights ?? null}>
-          <VillageIdProvider value={view?.id ?? null}>
-            <ArmyActionsContext.Provider value={war.armyActions}>
-              <GameView landscape={landscape} onSceneReady={setScene} overlays={false} />
-              {perfOn && <ScenePerfPanel scene={scene} showLoad />}
-              <TopBar
-                view={view}
-                world={clock}
-                initialNowMs={initialNowMs}
-                menuOpen={menuShown}
-                onToggleMenu={() => (menuShown ? panels.closeMenu() : openMenu())}
-                onRename={commands.rename}
-                onSelectVillage={switchVillage}
-                onSetSteward={commands.toggleSteward}
-                house={{
-                  vassals: house.view?.vassals.length ?? 0,
-                  waiting: house.view?.waiting ?? 0,
-                  open: panels.houseOpen,
-                  onToggle: () => (panels.houseOpen ? panels.closeHouse() : panels.openHouse()),
-                }}
-                war={{
-                  wars: house.view?.wars.length ?? 0,
-                  open: panels.warOpen,
-                  onToggle: () => (panels.warOpen ? panels.closeWar() : panels.openWar()),
-                }}
-                lordAway={orders.away}
-                chronicle={
-                  view && !view.extinct
-                    ? { open: chronicle.open, onToggle: chronicle.toggle }
-                    : null
-                }
-                worldText={
-                  view && !view.extinct && view.rights.reason !== STEWARD_ONLY
-                    ? {
-                        open: worldPanel.open,
-                        onToggle: worldPanel.toggle,
-                        blocked: worldIsolated ? WORLD_ISOLATED : null,
-                      }
-                    : null
-                }
-                notices={{
-                  unread: noticeHistory.unread,
-                  open: noticeHistory.open,
-                  onToggle: noticeHistory.toggle,
-                }}
-                devTime={devMode ? { pending: dev.skipping, onSkip: dev.skipTimeBy } : null}
-              />
-              {war.breakout && (
-                <BreakoutButton denied={war.breakout.denied} onOrder={war.orderDefenderBreakout} />
-              )}
-              <Minimap
-                landscape={decoded}
-                scene={scene}
-                village={sceneVillage}
-                isolated={house.view?.isolated === true}
-              />
-              <SelectionPanel
-                details={selectionDetails(
-                  view,
-                  sceneVillage,
-                  current,
-                  personState,
-                  draftState,
-                  partiesOf(expeditions.views, view?.id ?? null),
-                  journeys,
-                  homeCell,
-                  travellers,
-                )}
-                expeditionCommand={orders.command}
-                patrol={orders.patrol}
-                attack={orders.attack}
-                alarm={alarmActions}
-                ennoble={{
-                  targets: (view?.villages ?? []).filter(
-                    (v) => v.awaitingLord && v.id !== view?.id,
-                  ),
-                  onEnnoble: commands.ennoble,
-                }}
-                onSelectTarget={panelFocus.select}
-                onPreviewSon={setSonPreview}
-                gateFort={gateFort}
-                onGateMode={setGateFort}
-                wagonPlan={wagonPlan}
-                {...commands.selection}
-                onOpenMarket={() => void panels.openMarket()}
-              />
-              <BuildGrid
-                options={build.options}
-                active={placement.active || build.churchDraft ? build.placingItem : null}
-                disabled={scene === null || foundingName}
-                group={buildGroup}
-                extendingVariant={build.extendingVariant}
-                {...(view?.blockedFortVariants && buildGroup === 'fortification'
-                  ? { blockedVariants: view.blockedFortVariants }
-                  : {})}
-                onBuild={startBuild}
-              />
-              {noticeLines(null)}
-              <FoundingPanels
-                view={view}
-                languageChoice={languageChoice}
-                house={house}
-                naming={naming}
-              />
-              <CursorReason preview={placement.active ? placement.preview : null} />
-              <JourneyCursorNote note={orders.note} />
-              {placement.active === 'fort-points' ? (
-                <FortConfirm
-                  reason={
-                    placement.preview?.check.ok
-                      ? null
-                      : (placement.preview?.check.reason ?? 'Obvod ještě nejde položit.')
+          <GameView landscape={landscape} onSceneReady={setScene} overlays={false} />
+          {perfOn && <ScenePerfPanel scene={scene} showLoad />}
+          <TopBar
+            view={view}
+            world={clock}
+            initialNowMs={initialNowMs}
+            menuOpen={menuShown}
+            onToggleMenu={() => (menuShown ? panels.closeMenu() : openMenu())}
+            onRename={commands.rename}
+            onSelectVillage={switchVillage}
+            onSetSteward={commands.toggleSteward}
+            house={{
+              vassals: house.view?.vassals.length ?? 0,
+              waiting: house.view?.waiting ?? 0,
+              open: panels.houseOpen,
+              onToggle: () => (panels.houseOpen ? panels.closeHouse() : panels.openHouse()),
+            }}
+            war={{
+              wars: house.view?.wars.length ?? 0,
+              open: panels.warOpen,
+              onToggle: () => (panels.warOpen ? panels.closeWar() : panels.openWar()),
+            }}
+            lordAway={orders.away}
+            chronicle={
+              view && !view.extinct ? { open: chronicle.open, onToggle: chronicle.toggle } : null
+            }
+            worldText={
+              view && !view.extinct && view.rights.reason !== STEWARD_ONLY
+                ? {
+                    open: worldPanel.open,
+                    onToggle: worldPanel.toggle,
+                    blocked: worldIsolated ? WORLD_ISOLATED : null,
                   }
-                  onConfirm={placement.confirm}
-                />
-              ) : null}
-              {build.churchDraft && !placement.active ? (
-                <ChurchDimsPanel
-                  type={build.churchDraft.type}
-                  dims={build.churchDraft.dims}
-                  onDims={build.setChurchDraftDims}
-                  onPlace={build.placeChurchDraft}
-                  onClose={build.closeChurchDraft}
-                />
-              ) : null}
-              {placement.active === 'church' && placement.preview?.church ? (
-                <ChurchConfirm
-                  type={placement.preview.church.type}
-                  dims={placement.preview.church.dims}
-                  reason={
-                    placement.preview.check.ok
-                      ? null
-                      : (placement.preview.check.reason ?? 'Kostel sem postavit nejde.')
-                  }
-                  onDims={(next) => {
-                    placement.setChurchDims(next);
-                    if (view) rememberChurchDims(view.id, placement.preview!.church!.type, next);
-                  }}
-                  onConfirm={placement.confirm}
-                />
-              ) : null}
-              <VillagePanels
-                view={view}
-                viewRef={viewRef}
-                menuShown={menuShown}
-                email={email}
-                onRestart={() => restart(true)}
-                onSignOut={signOutToHome}
-                soundOn={soundOn}
-                onToggleSound={toggleSound}
-                devMenu={
-                  devMode && view && !view.extinct
-                    ? { pending: dev.forcingDisaster, onForce: dev.forceDisasterChoice }
-                    : null
-                }
-                panels={panels}
-                house={house}
-                chronicle={chronicle}
-                noticeHistory={noticeHistory}
-                world={worldPanel}
-                onSelectVillage={switchVillage}
-                onSendMarket={commands.sendMarket}
-                onOrderArms={commands.orderArms}
-                onOfferSlaves={commands.offerSlaves}
-              />
-              {view?.journey && <JourneyBanner journey={view.journey} />}
-              {view?.pendingDeparture && !view.journey && (
-                <PlayerDeparturePanel
-                  departure={view.pendingDeparture}
-                  onPreview={setSonPreview}
-                  onChoose={commands.choosePlayerDeparture}
-                />
-              )}
-              <GameOverScreen view={view} onRestart={() => restart(false)} />
-            </ArmyActionsContext.Provider>
-          </VillageIdProvider>
+                : null
+            }
+            notices={{
+              unread: noticeHistory.unread,
+              open: noticeHistory.open,
+              onToggle: noticeHistory.toggle,
+            }}
+            devTime={devMode ? { pending: dev.skipping, onSkip: dev.skipTimeBy } : null}
+          />
+          {war.breakout && (
+            <BreakoutButton denied={war.breakout.denied} onOrder={war.orderDefenderBreakout} />
+          )}
+          <Minimap
+            landscape={decoded}
+            scene={scene}
+            village={sceneVillage}
+            isolated={house.view?.isolated === true}
+          />
+          <SelectionPanel
+            details={selectionDetails(
+              view,
+              sceneVillage,
+              current,
+              personState,
+              draftState,
+              partiesOf(expeditions.views, view?.id ?? null),
+              journeys,
+              homeCell,
+              travellers,
+            )}
+            expeditionCommand={orders.command}
+            patrol={orders.patrol}
+            attack={orders.attack}
+            alarm={alarmActions}
+            ennoble={{
+              targets: (view?.villages ?? []).filter((v) => v.awaitingLord && v.id !== view?.id),
+              onEnnoble: commands.ennoble,
+            }}
+            onSelectTarget={panelFocus.select}
+            onPreviewSon={setSonPreview}
+            gateFort={gateFort}
+            onGateMode={setGateFort}
+            wagonPlan={wagonPlan}
+            {...commands.selection}
+            onOpenMarket={() => void panels.openMarket()}
+          />
+          <BuildGrid
+            options={build.options}
+            active={placement.active || build.churchDraft ? build.placingItem : null}
+            disabled={scene === null || foundingName}
+            group={buildGroup}
+            extendingVariant={build.extendingVariant}
+            {...(view?.blockedFortVariants && buildGroup === 'fortification'
+              ? { blockedVariants: view.blockedFortVariants }
+              : {})}
+            onBuild={startBuild}
+          />
+          {noticeLines(null)}
+          <FoundingPanels
+            view={view}
+            languageChoice={languageChoice}
+            house={house}
+            naming={naming}
+          />
+          <CursorReason preview={placement.active ? placement.preview : null} />
+          <JourneyCursorNote note={orders.note} />
+          {placement.active === 'fort-points' ? (
+            <FortConfirm
+              reason={
+                placement.preview?.check.ok
+                  ? null
+                  : (placement.preview?.check.reason ?? 'Obvod ještě nejde položit.')
+              }
+              onConfirm={placement.confirm}
+            />
+          ) : null}
+          {build.churchDraft && !placement.active ? (
+            <ChurchDimsPanel
+              type={build.churchDraft.type}
+              dims={build.churchDraft.dims}
+              onDims={build.setChurchDraftDims}
+              onPlace={build.placeChurchDraft}
+              onClose={build.closeChurchDraft}
+            />
+          ) : null}
+          {placement.active === 'church' && placement.preview?.church ? (
+            <ChurchConfirm
+              type={placement.preview.church.type}
+              dims={placement.preview.church.dims}
+              reason={
+                placement.preview.check.ok
+                  ? null
+                  : (placement.preview.check.reason ?? 'Kostel sem postavit nejde.')
+              }
+              onDims={(next) => {
+                placement.setChurchDims(next);
+                if (view) rememberChurchDims(view.id, placement.preview!.church!.type, next);
+              }}
+              onConfirm={placement.confirm}
+            />
+          ) : null}
+          <VillagePanels
+            view={view}
+            viewRef={viewRef}
+            menuShown={menuShown}
+            email={email}
+            onRestart={() => restart(true)}
+            onSignOut={signOutToHome}
+            soundOn={soundOn}
+            onToggleSound={toggleSound}
+            devMenu={
+              devMode && view && !view.extinct
+                ? { pending: dev.forcingDisaster, onForce: dev.forceDisasterChoice }
+                : null
+            }
+            panels={panels}
+            house={house}
+            chronicle={chronicle}
+            noticeHistory={noticeHistory}
+            world={worldPanel}
+            onSelectVillage={switchVillage}
+            onSendMarket={commands.sendMarket}
+            onOrderArms={commands.orderArms}
+            onOfferSlaves={commands.offerSlaves}
+          />
+          {view?.journey && <JourneyBanner journey={view.journey} />}
+          {view?.pendingDeparture && !view.journey && (
+            <PlayerDeparturePanel
+              departure={view.pendingDeparture}
+              onPreview={setSonPreview}
+              onChoose={commands.choosePlayerDeparture}
+            />
+          )}
+          <GameOverScreen view={view} onRestart={() => restart(false)} />
         </RightsProvider>
       </KnownMapContext.Provider>
     </PanelOptionsContext.Provider>

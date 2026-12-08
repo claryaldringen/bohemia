@@ -140,7 +140,7 @@ export interface CampaignView {
   /**
    * Co rod hráče ví o mapě cíle (plán 2026-11-13 – Úloha 11, `knownTarget`): stopa k odkrytí mlhy
    * (znalost rodu i stopa tažení) a stavby naposled viděné – bez objevených obydlí (`discovered`)
-   * a opevnění. Doplní use-case `campaignViewFor`; chybí – rod mapu nezná a tažení na ní nebylo.
+   * a opevnění. Doplní use-case války ve scéně; chybí – rod mapu nezná a tažení na ní nebylo.
    */
   known?: SeenCell;
   /** Volba ke vzdaným (u živého vedení). */

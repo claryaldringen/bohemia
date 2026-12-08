@@ -31,7 +31,7 @@ export interface KnownMapActions {
   register: () => () => void;
 }
 
-/** Oko jako maska v barvě textu – táž ikona jako v `CampaignMap` (`public/icons/war/eye.svg`, CC0). */
+/** Oko jako maska v barvě textu (`public/icons/war/eye.svg`, CC0). */
 const EYE_ICON: CSSProperties = {
   maskImage: 'url(/icons/war/eye.svg)',
   WebkitMaskImage: 'url(/icons/war/eye.svg)',
@@ -46,7 +46,7 @@ const EYE_ICON: CSSProperties = {
 export const KnownMapContext = createContext<KnownMapActions | null>(null);
 
 /**
- * Panel s oky (Rod a vazalové, Vojsko): dokud je otevřený, hra drží seznam známých map – načte ho
+ * Panel s oky (Rod a vazalové): dokud je otevřený, hra drží seznam známých map – načte ho
  * při otevření panelu a po návratu ze známé mapy (journey.md – Známá mapa).
  */
 export function useKnownMapList(): void {

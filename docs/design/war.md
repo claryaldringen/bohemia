@@ -15,6 +15,13 @@ a prolomení; hradby a obrana jsou implementované 8. 11. 2026
 Přechod hradby, Prolomení, Obránci na hradbě, Brány v bitvě, NPC velitel). Historické opory:
 [rešerše](research/2026-11-02-war.md).
 
+**Změna 6. 12. 2026 ([skupiny](groups.md), body 1 a 3):** Martin: „Tažení jako samostatná věc
+zaniká – útok na ves je rozkaz Útok pro skupinu vedenou ve scéně; panel Vojsko a mapa tažení
+zmizí.“ Zrušené jsou panel Vojsko, mapa tažení se živým vedením, plán a vyslání tažení, nábor
+dobrovolníků a nucených i dezerce nucených („hráč bere, koho vybere“). Sekce Vojsko, Velení
+a příprava tažení a Co hráč vidí tu zůstávají jako popis dřívějšího stavu; běžící tažení worker
+převádí na skupiny a jádro tažení doběhne, než ho úklid smaže (návrh Clauda).
+
 ## Proč
 
 - Martin 2. 11. 2026: „**Na začátku na vrcholu nestojí nikdo. Všichni hráči jsou si rovni a pokud
@@ -917,8 +924,8 @@ Martin 2. 11. 2026 – „ok“ (doplňky návrh Clauda):
 | Píce v zimě                        | 6 kg sena na koně denně (horses.md)                                                                                                                                                                                                    |
 | Jídlo                              | ≈ 1 kg obilí na muže a den                                                                                                                                                                                                             |
 | Nosnost                            | muž 25 kg, kůň bez jezdce 80 kg, dvoukolák 400 kg                                                                                                                                                                                      |
-| Dobrovolníci (nábor)               | 30 % + 0,5 % za bod štěstí nad 50, hlad +15 %, vdovská domácnost × 0,5, nejvýš 95 % (návrh Clauda)                                                                                                                                     |
-| Dezerce nucených                   | 5 % denně, s příbuznými v cíli 15 % (návrh Clauda – výchozí z 18. 10.)                                                                                                                                                                 |
+| ~~Dobrovolníci (nábor)~~           | ~~30 % + 0,5 % za bod štěstí nad 50, hlad +15 %, vdovská domácnost × 0,5, nejvýš 95 % (návrh Clauda)~~ zrušeno 6. 12. 2026 ([skupiny](groups.md), bod 3)                                                                               |
+| ~~Dezerce nucených~~               | ~~5 % denně, s příbuznými v cíli 15 % (návrh Clauda – výchozí z 18. 10.)~~ zrušeno 6. 12. 2026 ([skupiny](groups.md), bod 3)                                                                                                           |
 | Dezerce z hladu (živé vedení)      | 5 % mužů denně, když jídlo klesne pod jídlo na cestu domů; vůdce ne; u nuceného se přičte (návrh Clauda – Martin 14. 11. 2026 „Jo zkusme to takto“)                                                                                    |
 | Hráč mimo tažení                   | 1 herní den, pak zástupce, nebo rozpad                                                                                                                                                                                                 |
 | NPC velitel                        | ≥ 1,5 × síla obránců (bez násobku – 8. 11.); hradbu při postupu ≤ 1 den (8. 11.); obrat při ztrátě ½ vojska                                                                                                                            |

@@ -182,15 +182,10 @@ describe('los dezerce z hladu (deserters)', () => {
     expect(at(10, false)).toEqual([]);
   });
 
-  it('nucený: jeden los na muže a den – hlad se přičte (≈ 10 %), kdo utekl bez hladu, uteče i s ním', () => {
+  it('nucený (starší tažení) dezertuje jen z hladu jako ostatní – dezerce nucených odpadla', () => {
     const forced = many.map((m, i) => (i === 0 ? m : { ...m, forced: true }));
-    const plain = at(10, false, forced);
-    const hungry = at(10, true, forced);
-    expect(plain.length).toBeGreaterThan(70);
-    expect(plain.length).toBeLessThan(130);
-    expect(hungry.length).toBeGreaterThan(160);
-    expect(hungry.length).toBeLessThan(240);
-    for (const m of plain) expect(hungry).toContain(m);
+    expect(at(10, false, forced)).toEqual([]);
+    expect(at(10, true, forced).length).toBe(at(10, true).length);
   });
 });
 
@@ -393,21 +388,11 @@ describe('živé vedení bez rozkazu u vsi za palisádou', () => {
     expect(fed.members.every((m) => m.status === 'active')).toBe(true);
   });
 
-  it('nucení při jídle nad cestou domů dezertují jako dřív (bez hladu)', () => {
+  it('nucení při jídle nad cestou domů nedezertují (dezerce nucených odpadla)', () => {
     const s = raid(1000, SEED);
     s.members = s.members.map((m, i) => (i === 0 ? m : { ...m, forced: true }));
     const step = stepCampaign(s, END, INTENTS, fortWorld).state;
-    // los bez hladu: kdo měl utéct do konce běhu, utekl, nikdo jiný ne
-    const expected = s.members.map((m, index) => {
-      if (index === 0) return 'active';
-      for (let day = SUMMER + 1; day <= dayOfTick(END, world); day++) {
-        const out = deserters({ ...s, day, members: s.members }, false);
-        if (out.includes(m)) return 'deserted';
-      }
-      return 'active';
-    });
-    expect(expected).toContain('deserted');
-    expect(step.members.map((m) => m.status)).toEqual(expected);
+    expect(step.members.every((m) => m.status === 'active')).toBe(true);
   });
 });
 

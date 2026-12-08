@@ -5,11 +5,11 @@ import type { CampaignMember, CampaignState, CampaignWorld } from './campaign-ty
 import { homeFoodKg, walkDays } from './npc-commander';
 import { WAR } from './rules-war';
 
-// Dezerce (war.md – Vojsko; Zásoby tažení: Živé vedení bez rozkazu): každý nucený muž na tažení
-// uteče ≈ 5 % denně, s příbuznými v cílové vsi ≈ 15 %. Tažení vedenému živě, kterému jídlo klesne
-// pod jídlo na cestu domů, utíká navíc ≈ 5 % mužů denně – kromě vůdce (Martin 14. 11. 2026). Los muže
-// je jeden na den, jen ze seedu tažení, dne a pořadí muže – výsledek nezávisí na tom, po jakých
-// kouscích taktů se tažení počítá; hlad šanci nuceného jen zvětší (kdo by utekl bez hladu, uteče).
+// Dezerce z hladu (war.md – Zásoby tažení: Živé vedení bez rozkazu): tažení vedenému živě, kterému
+// jídlo klesne pod jídlo na cestu domů, utíká ≈ 5 % mužů denně – kromě vůdce (Martin 14. 11. 2026).
+// Dezerce nucených odpadla s náborem (groups.md, bod 3 – hráč bere, koho vybere). Los muže je jeden
+// na den, jen ze seedu tažení, dne a pořadí muže – výsledek nezávisí na tom, po jakých kouscích
+// taktů se tažení počítá.
 // Dezertér jde domů hned, ne s koncem tažení (Martin 15. 11. 2026) – `deserterHomeDay`.
 
 /**
@@ -24,22 +24,21 @@ export function starving(s: CampaignState, world: CampaignWorld): boolean {
 }
 
 /**
- * Kdo dnes (den `state.day`) dezertuje – aktivní nucení, a hladoví-li (`starving`), i ostatní muži
- * kromě vůdce (`commander`); šance se sčítají, los je jeden. Stav nemění.
+ * Kdo dnes (den `state.day`) dezertuje – hladoví-li tažení (`starving`), aktivní muži kromě vůdce
+ * (`commander`); bez hladu nikdo. Stav nemění.
  */
 export function deserters(
   state: Pick<CampaignState, 'seed' | 'day' | 'members' | 'commander'>,
   hungry = false,
 ): CampaignMember[] {
   const out: CampaignMember[] = [];
+  if (!hungry) return out;
   const leader = state.commander;
   state.members.forEach((m, index) => {
     if (m.status !== 'active') return;
     if (m.ref.villageId === leader.villageId && m.ref.personId === leader.personId) return;
-    const chance = forcedChance(m) + (hungry ? WAR.hungerDesertPerDay : 0);
-    if (chance <= 0) return;
     const draw = createRandom(deriveSeed(state.seed, `desert:${state.day}:${index}`)).next();
-    if (draw < chance) out.push(m);
+    if (draw < WAR.hungerDesertPerDay) out.push(m);
   });
   return out;
 }
@@ -63,10 +62,4 @@ export function deserterHomeDay(
   const home = state.homes?.[m.ref.villageId] ?? state.assembly;
   const days = from ? walkDays(from, home, MAP_SIDE_M, clock) : 0;
   return state.day + Math.max(1, Math.ceil(days));
-}
-
-/** Denní šance nuceného na útěk (war.md – Vojsko); dobrovolník a muž rodu 0. */
-function forcedChance(m: CampaignMember): number {
-  if (!m.forced) return 0;
-  return m.kin === true ? WAR.desertion.withKinPerDay : WAR.desertion.perDay;
 }

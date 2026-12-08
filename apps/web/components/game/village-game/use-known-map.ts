@@ -7,7 +7,7 @@ import type { KnownMapActions } from '../hud/KnownMapEye';
 
 // Známá mapa z domova (journey.md – Známá mapa): seznam map, které rod zná, pro oka v panelech,
 // a otevřená mapa (scéna `ForeignJourneyScene` ve známém režimu). Seznam se čte jen pro otevřený
-// panel s oky (Rod a vazalové, Vojsko – `useKnownMapList`): při jeho otevření a po návratu ze známé
+// panel s oky (Rod a vazalové – `useKnownMapList`): při jeho otevření a po návratu ze známé
 // mapy, bez dotazování na pozadí (závěrečná recenze – Important 5).
 
 export interface KnownMap {

@@ -2,25 +2,22 @@ import 'server-only';
 import {
   foreignMapTrails,
   foreignMapVillage,
-  sameCell,
   type CampaignMap,
   type GridCell,
   type RoadPoint,
   type SeenCell,
 } from '@bohemia/game';
 import { createAlarmOwners } from '@bohemia/db';
-import { campaignCells, campaignViewForPlayer } from './campaign';
+import { campaignCells } from './campaign';
 import { getDatabase } from './db';
 import { gameDeps, playerToday } from './game';
 import { encodeLandscape, type LandscapeTransfer } from './landscape-transfer';
-import { warSceneOnMapForPlayer } from './war-scene';
 
-// Cizí mapa tažení (war.md – Mlha války, Pohyb – mapu po mapě; plán 2026-11-03 – Úloha 6.14):
-// krajina políčka je veřejná – prázdné políčko z `cellLandscapeSeed`, políčko se vsí z uloženého
-// seedu sídla (tatáž, po které jde vojsko na serveru). Do prohlížeče jde jen krajina se seedem vrstvy
-// překážek (stromy si prohlížeč vygeneruje sám, `decodeLandscape` + vrstva překážek); stavby cizí
-// vsi nese jen pohled na tažení, a to jen objevené (`CampaignView.discovered`). Co z pokračování
-// stezek sousedů prohlížeč dostane, rozhoduje use-case `foreignMapTrails`.
+// Cizí mapa výjezdu (journey.md – Scéna cizí mapy): krajina políčka je veřejná – prázdné políčko
+// z `cellLandscapeSeed`, políčko se vsí z uloženého seedu sídla (tatáž, po které jdou lidé na
+// serveru). Do prohlížeče jde jen krajina se seedem vrstvy překážek (stromy si prohlížeč vygeneruje
+// sám, `decodeLandscape` + vrstva překážek). Co z pokračování stezek sousedů prohlížeč dostane,
+// rozhoduje use-case `foreignMapTrails`.
 
 /** Pokračování stezek sousedů na cizí mapě pro prohlížeč (`foreignMapTrails`). */
 export interface ForeignMapTrails {
@@ -78,7 +75,7 @@ async function trailsOnMap(
 }
 
 /**
- * Mapa políčka s pokračováním stezek sousedů – společné pro mapu tažení a výjezdu; `trailsOnly`
+ * Mapa políčka s pokračováním stezek sousedů pro výjezd (`lib/journey.ts`); `trailsOnly`
  * – jen pokračování stezek bez krajiny (prohlížeč je dočte, když muži objeví víc).
  */
 export async function foreignMapOf(
@@ -99,24 +96,4 @@ export async function foreignMapOf(
   };
   if (trailsOnly) return trails;
   return { cell: { x: cell.x, y: cell.y }, landscape: encodeLandscape(map.landscape), ...trails };
-}
-
-/**
- * Krajina políčka `cell`, jen pro účastníka tažení a jen pro mapu, kterou jeho vojsko zná: políčko
- * vlastního muže, jeho sousedy a mapu cíle. Jinak null. Pokračování stezek objevené podle toho, co
- * o mapě ví rod a vojsko (`WarSceneView.known`; mapa bez vojska jen znalost rodu).
- */
-export async function foreignMapForPlayer(
-  playerId: string,
-  campaignId: string,
-  cell: GridCell,
-  trailsOnly = false,
-): Promise<ForeignMap | ForeignMapTrails | null> {
-  const view = await campaignViewForPlayer(playerId, campaignId, 0);
-  if (view === null) return null;
-  const near = (c: GridCell): boolean => Math.abs(c.x - cell.x) <= 1 && Math.abs(c.y - cell.y) <= 1;
-  const known = sameCell(view.target.cell, cell) || view.men.some((m) => near(m.cell));
-  if (!known) return null;
-  const war = await warSceneOnMapForPlayer(playerId, campaignId, cell);
-  return foreignMapOf(playerId, cell, war?.known ? [war.known] : [], trailsOnly);
 }

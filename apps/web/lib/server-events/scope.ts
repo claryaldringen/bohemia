@@ -1,6 +1,5 @@
 import 'server-only';
 import type {
-  CampaignRepository,
   HouseRepository,
   SettlementRepository,
   StewardshipRepository,
@@ -11,9 +10,8 @@ import type { ConnectionScope } from './routing';
 
 // Ověření rozsahu při připojení (docs/code/server-events.md – Spojení /api/events; plán 2026-11-15 –
 // Rozhodnutí 4): hráč nedostane nic, co by přes route neviděl. Ves jen vlastní, nebo spravovaná
-// hráčovým rodem (jako `stewardAccess` v `application/rights.ts`), jinak 403; tažení a cizí mapa
-// jen mezi běžícími taženími hráče, jinak se ta část rozsahu tiše zahodí (tažení mohlo právě
-// skončit). Stav vsi se nenačítá – stačí otisk a sídlo.
+// hráčovým rodem (jako `stewardAccess` v `application/rights.ts`), jinak 403. Stav vsi se
+// nenačítá – stačí otisk a sídlo.
 
 /** Porty pro ověření rozsahu – route je předá z `gameDeps()`. */
 export interface ScopeDeps {
@@ -21,7 +19,6 @@ export interface ScopeDeps {
   settlements: Pick<SettlementRepository, 'find'>;
   stewardships: Pick<StewardshipRepository, 'of'>;
   houses: Pick<HouseRepository, 'activeOf'>;
-  campaigns: Pick<CampaignRepository, 'activeOf'>;
 }
 
 /** Spravuje ves hráčův rod (živá správa hráče, ne NPC)? */
@@ -38,33 +35,20 @@ export async function resolveConnectionScope(
   playerId: string,
   scope: EventScope,
 ): Promise<ConnectionScope | 'forbidden'> {
-  let village: Pick<ConnectionScope, 'villageId' | 'settlementId' | 'cell'> = {
-    villageId: null,
-    settlementId: null,
-    cell: null,
-  };
-  if (scope.villageId !== null) {
-    const [stamp] = await deps.villages.stampsOfVillages([scope.villageId]);
-    // archivované sídlo `find` nevrací – jako cizí ves
-    const settlement = stamp ? await deps.settlements.find(stamp.settlementId) : null;
-    if (!stamp || !settlement) return 'forbidden';
-    if (settlement.ownerId !== playerId && !(await stewards(deps, playerId, stamp.id))) {
-      return 'forbidden';
-    }
-    const cell = settlement.worldCell;
-    village = {
-      villageId: stamp.id,
-      settlementId: settlement.id,
-      cell: cell ? { x: cell.x, y: cell.y } : null,
-    };
+  if (scope.villageId === null)
+    return { playerId, villageId: null, settlementId: null, cell: null };
+  const [stamp] = await deps.villages.stampsOfVillages([scope.villageId]);
+  // archivované sídlo `find` nevrací – jako cizí ves
+  const settlement = stamp ? await deps.settlements.find(stamp.settlementId) : null;
+  if (!stamp || !settlement) return 'forbidden';
+  if (settlement.ownerId !== playerId && !(await stewards(deps, playerId, stamp.id))) {
+    return 'forbidden';
   }
-  const wanted = scope.campaignId !== null || scope.scene !== null;
-  const running = new Set(wanted ? await deps.campaigns.activeOf(playerId) : []);
+  const cell = settlement.worldCell;
   return {
     playerId,
-    ...village,
-    campaignId:
-      scope.campaignId !== null && running.has(scope.campaignId) ? scope.campaignId : null,
-    scene: scope.scene !== null && running.has(scope.scene.campaignId) ? scope.scene : null,
+    villageId: stamp.id,
+    settlementId: settlement.id,
+    cell: cell ? { x: cell.x, y: cell.y } : null,
   };
 }

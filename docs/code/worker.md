@@ -14,8 +14,8 @@ vstupní bod (composition root) jako web – žádná herní logika, jen plánov
   musí mít stejnou databázi i stejný „dnešek“. `WORKER_STEP_DAYS` (10), `WORKER_LIMIT` (50),
   `WORKER_IDLE_MS` (5000), `WORKER_PAUSE_MS` (20), `WORKER_LANDSCAPES` (128),
   `WORKER_CAMPAIGN_MS` (1000 – perioda smyčky tažení), `WORKER_LOG` (`info` / `debug`),
-  `WORKER_CONVERT_CAMPAIGNS` (výchozí ano, `0` – tažení se na výpravy nepřevádějí; vypínají ho jen
-  e2e testy nájezdu tažením, `docs/code/war.md` – Převod tažení na výpravu).
+  `WORKER_CONVERT_CAMPAIGNS` (výchozí ano, `0` – tažení se na výpravy nepřevádějí; e2e ho už
+  nevypínají, `docs/code/war.md` – Převod tažení na výpravu).
 - Produkce (PM2 vedle Next, bez Caddy) se řeší až s `docs/deployment.md`.
 
 ## Soubory

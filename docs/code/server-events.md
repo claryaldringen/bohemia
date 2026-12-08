@@ -67,15 +67,15 @@ signály pro spojení a výpočty bez opakování podle `computeKey` (hráč a p
 hráče s toutéž vsí dají jeden výpočet). Rozsah spojení `ConnectionScope` = hráč, zobrazená ves
 s jejím sídlem a políčkem světa, otevřené tažení a cizí mapa ve scéně.
 
-| Změna | Komu                                                                       | Co                                           |
-| ----- | -------------------------------------------------------------------------- | -------------------------------------------- |
-| `v`   | hráč `p` a spojení se zobrazenou vsí `id` (i správce)                      | signál `village { villageId, version }`      |
-| `s`   | hráči `p` a `op`                                                           | signál `village` s null – dočíst vždy        |
-| `n`   | hráč `p`                                                                   | signál `notices {}`                          |
-| `x`   | hráč `p`                                                                   | signál `skip { progress }`                   |
-| `j`   | připojený vlastník `p`; spojení s políčkem v `c`                           | výpočet `journeys`; `visitors` (ves spojení) |
-| `c`   | spojení s tažením `id`; s jeho cizí mapou; s políčkem v `c` nebo vsí v `a` | výpočty `campaign`, `war-scene`, `war-home`  |
-| `c`   | spojení se vsí v `a`                                                       | signál `alarm { villageId }`                 |
+| Změna | Komu                                                  | Co                                           |
+| ----- | ----------------------------------------------------- | -------------------------------------------- |
+| `v`   | hráč `p` a spojení se zobrazenou vsí `id` (i správce) | signál `village { villageId, version }`      |
+| `s`   | hráči `p` a `op`                                      | signál `village` s null – dočíst vždy        |
+| `n`   | hráč `p`                                              | signál `notices {}`                          |
+| `x`   | hráč `p`                                              | signál `skip { progress }`                   |
+| `j`   | připojený vlastník `p`; spojení s políčkem v `c`      | výpočet `journeys`; `visitors` (ves spojení) |
+| `c`   | spojení s políčkem v `c` nebo vsí v `a`               | výpočet `war-home`                           |
+| `c`   | spojení se vsí v `a`                                  | signál `alarm { villageId }`                 |
 
 - `big` – `c` a `a` platí pro všechna spojení s políčkem / vsí.
 - **Výpočty:** počítadla `Computers` podle druhu úlohy (`pushers.ts` – `serverComputers()`; výpravy
@@ -84,7 +84,7 @@ s jejím sídlem a políčkem světa, otevřené tažení a cizí mapa ve scén�
   klíč běží nejvýš jeden naráz a volání během běhu dají nejvýš jeden další. Výsledek
   `{ name, data, key }` jde spojením hráče se shodným předmětem (`scopeWantsTask`) – každému,
   jehož vlastní naposled poslaný `key` se liší; první výsledek spojení jde vždy. Proto `add`
-  spočte novému spojení hned stav rozsahu (`scopeTasks` – `war-home`, `war-scene`, `campaign`, `visitors`;
+  spočte novému spojení hned stav rozsahu (`scopeTasks` – `war-home`, `visitors`;
   revize Úlohy 5): první výsledek tak nepřijde až s první změnou, která se dotkne rozsahu (osamělé
   `war: null` by prozradilo, že se políčka vsi něco dotklo), a změna mezi dotazem prohlížeče při
   otevření a vstupem spojení do rozbočovače se neztratí (konec tažení). Paměť klíčů je
@@ -101,15 +101,14 @@ s jejím sídlem a políčkem světa, otevřené tažení a cizí mapa ve scén�
 - **Protokol** (`protocol.ts`, čisté): `SERVER_EVENTS_PROTOCOL = 1` v `sync`, `EVENTS_PATH`,
   `EventScope` s `eventsUrl` / `parseEventScope` (id jen UUID, sjednocené na malá písmena; políčko
   `-?\d{1,4}`; dvojí hodnota je vadná), `ServerEvents` (náklady událostí podle Rozhodnutí 3 plánu),
-  `formatServerEvent` (`event: …\ndata: <json>\n\n`), klíče války `warKeyOfSettlement` /
-  `warKeyOfScene`. Signál `village` ze změny sídla (`s`) nese `villageId: null, version: null`.
+  `formatServerEvent` (`event: …\ndata: <json>\n\n`), klíč války `warKeyOfSettlement`. Signál `village` ze změny sídla (`s`) nese `villageId: null, version: null`.
   Událost `evicted` (`{}`) dostane spojení vyhozené novějším panelem téhož hráče těsně před
   zavřením.
 - Testy: `apps/web/lib/server-events/__tests__/` – `protocol`, `routing`, `coalesce`, `hub`.
 
 ## Spojení `/api/events`
 
-`GET /api/events?village=<id>&campaign=<id>&scene=<id>@<x>,<y>` (`app/api/events/route.ts`) –
+`GET /api/events?village=<id>` (`app/api/events/route.ts`) –
 Route Handler ve výchozím `runtime` `nodejs`, dynamický čtením session:
 
 - bez session 401 (`{ error }` jako `/api/journey`), vadný dotaz 400, cizí ves 403
@@ -117,8 +116,7 @@ Route Handler ve výchozím `runtime` `nodejs`, dynamický čtením session:
 - rozsah ověří `resolveConnectionScope` (`scope.ts`, porty z `gameDeps()`): ves – otisk
   (`stampsOfVillages`) a aktivní sídlo, vlastník, nebo živá správa hráčova rodu (`kind 'player'`,
   jako `stewardAccess`), jinak 403; políčko je `worldCell` sídla (odříznuté null), stav vsi se
-  nenačítá. Tažení a cizí mapa – id mezi `campaigns.activeOf(hráč)`, jinak se ta část rozsahu
-  tiše zahodí (tažení mohlo právě skončit);
+  nenačítá. Rozsah tažení a cizí mapy zrušen (groups.md, bod 1);
 - hlavičky `Content-Type: text/event-stream; charset=utf-8`,
   `Cache-Control: no-cache, no-transform` (komprese Next.js odpověď přeskočí – jinak by události
   držela a poslala pozdě a najednou), `X-Accel-Buffering: no`.
@@ -127,8 +125,8 @@ Route Handler ve výchozím `runtime` `nodejs`, dynamický čtením session:
 rozbočovače, `sync`, hned tep – v tomto pořadí, takže změna mezi přidáním a dočtením se neztratí.
 
 - Tep po `SSE_HEARTBEAT_MS = 20_000`: komentář `: ping` a `notePlayerActive(hráč)` – otevřené
-  spojení je přítomnost hráče (war.md – Hráč ve vsi a mimo ni); s tažením v rozsahu navíc
-  `campaignPresence` (Válka níž). Chyba zápisu přítomnosti spojení nezavře.
+  spojení je přítomnost hráče (war.md – Hráč ve vsi a mimo ni); přítomnost vůdce u tažení
+  zrušena (Válka níž). Chyba zápisu přítomnosti spojení nezavře.
 - Session se každých `SESSION_RECHECK_MS = 300_000` ověří z cookie zachycené při připojení
   a s ní znovu práva rozsahu (`rescope` – `resolveConnectionScope` nad původním dotazem). Neplatná
   session, `'forbidden'` (sesazený správce, ztracené sídlo) i jiný rozsah než při připojení
@@ -231,13 +229,10 @@ zobrazené vsi i všechny posluchače.
 ## Válka
 
 - **Počítadla** `createWarComputers(deps)` (`lib/server-events/push-war.ts`; `serverComputers()` jim
-  v `pushers.ts` předá `campaignViewForPlayer(…, -1)` z `lib/campaign.ts`, `warSceneForPlayer`
-  a `warSceneOnMapForPlayer` z `lib/war-scene.ts` – tytéž funkce jako `GET /api/campaign/<id>`,
-  `GET /api/war-scene/<sídlo>` a `?scene=x,y`, takže hráč nedostane nic, co by přes route neviděl):
-  - `campaign` → `{ name: 'campaign', data: { campaignId, view }, key }` – klíč `tick@phase`,
-    `view: null` (hráč tažení nezná, route 404) má klíč `none`;
-  - `war-home` → `{ name: 'war', data: { key: warKeyOfSettlement(sídlo), war }, key: warSceneKey(war) }`;
-  - `war-scene` → totéž s `warKeyOfScene(tažení, políčko)`.
+  v `pushers.ts` předá `warSceneForPlayer` z `lib/war-scene.ts` – tutéž funkci jako
+  `GET /api/war-scene/<sídlo>`, takže hráč nedostane nic, co by přes route neviděl): jediný výpočet
+  `war-home` → `{ name: 'war', data: { key: warKeyOfSettlement(sídlo), war }, key: warSceneKey(war) }`.
+  Výpočty `campaign` (mapa tažení) a `war-scene` (cizí mapa) zrušeny (groups.md, bod 1; Martin 6. 12. 2026) – rozsah spojení je jen zobrazená ves.
   - `warSceneKey` (`protocol.ts`, re-export v `lib/war-scene-view.ts` – rozbočovač tak do serveru
     nenatáhne převody pro scénu): `none`, jinak `<tažení>@<takt>` – stejný takt spojení podruhé
     nejde, `null` po válce jde (`war: null` – scéna válku smaže).
@@ -256,31 +251,16 @@ zobrazené vsi i všechny posluchače.
   s políčkem vsi v `c` spočte cizímu hráči `war-home` (nájezd skupiny, útěk a posel před ní – war.md,
   Varování před skupinou výpravy; plán 2026-12-06-groups, Úloha B5); signál `alarm` ne – šel by při
   každém kroku cizí skupiny i v míru, panel varování obnoví změna vsi (`threat-signal`).
-- **Přítomnost vůdce:** spojení s tažením v rozsahu (`ConnectionScope.campaignId`, otevřená
-  `CampaignMap`) v každém tepu i při připojení zavolá `campaignPresence` – route
-  `commandCampaignForPlayer(hráč, tažení, { kind: 'presence' })`; odmítnutí (hráč nevede živě,
-  tažení skončilo) se zahodí. Nahrazuje maják, který dřív po 20 s posílal prohlížeč přes server
-  action; skrytý panel spojení nemá, takže ani přítomnost (war.md – Velení).
+- **Přítomnost vůdce** u tažení (z otevřené mapy tažení) zrušena (groups.md, bod 1) – spojení
+  zapisuje jen přítomnost hráče (war.md – Velení).
 - **Klient:**
-  - `useCampaign(campaignId)` (`hooks/use-campaign.ts`) – jeden `GET /api/campaign/<id>?since=-1`
-    při otevření, na `sync` a `refresh`; událost `campaign` téhož id se použije jako dřív tělo
-    dotazu (starší nebo týž takt se zahodí, v témž taktu jen jiná fáze projde), `view: null`
-    i 404 dají `gone`. Odpověď dotazu, během kterého přišla událost, se zahodí (`eventsRef` jako
-    `useWarScene`) – pohled spočtený před koncem tažení nevrátí mapu v témž taktu na pochod. Interpolace s rozpětím
-    `clamp(now − received, FRAME_MS, CAMPAIGN_SPAN_MAX_MS)` (15 s – body tažení chodí po ≥ 40
-    taktech ≈ 10 s); snímek po 100 ms zůstává místní. Rozsah `campaignId` nastaví `CampaignMap`
-    (`useEventScope`).
   - `useWarScene(key, url, enabled)` (`hooks/use-war-scene.ts`) – jeden dotaz na `url` při
     zapnutí, změně klíče a na `sync` (jen se zapnutím); událost `war` se shodným `key` se použije
     vždy (nezávisle na `enabled`), jen když se liší tažení nebo takt; jiný klíč se zahodí.
     Odpověď dotazu, během kterého přišla událost téhož klíče, se zahodí (událost je stejně čerstvá
-    nebo novější a novější stav server pošle sám). Vlastní mapa `useWarWatch` –
-    `warKeyOfSettlement(sídlo)`, `/api/war-scene/<sídlo>`, zapnutí se scénou a bez konce hry; cizí
-    mapa `ForeignWarScene` – `warKeyOfScene(tažení, políčko)`, `?scene=x,y` a rozsah
-    `useEventScope({ scene })`.
+    nebo novější a novější stav server pošle sám). Vlastní mapa `useWarWatch` – `warKeyOfSettlement(sídlo)`, `/api/war-scene/<sídlo>`, zapnutí se scénou a bez konce hry; cizí mapa zrušena.
 - Testy: `lib/server-events/__tests__/push-war.test.ts` (klíče, stejný takt podruhé nejde, `null`
-  po válce jde), `stream.test.ts` (přítomnost s tažením při připojení a po 20 s, bez něj ne),
-  `hooks/__tests__/use-campaign.behavior.test.tsx`, `use-war-scene.behavior.test.tsx`.
+  po válce jde), `stream.test.ts`, `hooks/__tests__/use-war-scene.behavior.test.tsx`.
 
 ## Den bez workeru
 
@@ -330,7 +310,7 @@ načtení právě jedno.
 `git grep -n "setInterval" apps/web` (mimo testy a vývojové stránky) smí najít jen místní časovače
 v prohlížeči, které se na server neptají:
 
-- snímky interpolace pohybu – `hooks/use-journey.ts`, `hooks/use-campaign.ts` (100 ms);
+- snímky interpolace pohybu – `hooks/use-journey.ts` (100 ms);
 - hodiny – `TopBar.tsx` (datum), `NewcomerPanel.tsx` (odpočet);
 - `ScenePerfPanel.tsx` (ladicí čítač), `lib/scene/ambient-sound.ts` (plánovač zvuků);
 - vývojové stránky `app/dev/landscape/`.

@@ -2,8 +2,6 @@ import 'server-only';
 import {
   orderBreakout,
   warSceneFor,
-  warSceneOnMap,
-  type GridCell,
   type MarchGrid,
   type OrderBreakoutDeps,
   type WarSceneDefender,
@@ -49,18 +47,6 @@ export function warSceneForPlayer(
   settlementId: string,
 ): Promise<WarSceneView | null> {
   return warSceneFor(warSceneDeps(), { playerId, settlementId });
-}
-
-/**
- * Válka na cizí mapě `cell` z pohledu útočníka – účastníka tažení (mlha války); null = hráč tažení
- * nezná, nebo na mapě jeho vojsko nestojí.
- */
-export function warSceneOnMapForPlayer(
-  playerId: string,
-  campaignId: string,
-  cell: GridCell,
-): Promise<WarSceneView | null> {
-  return warSceneOnMap(warSceneDeps(), { playerId, campaignId, cell });
 }
 
 function breakoutDeps(): OrderBreakoutDeps {

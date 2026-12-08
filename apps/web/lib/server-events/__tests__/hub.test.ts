@@ -23,8 +23,6 @@ function scope(over: Partial<ConnectionScope> & { playerId: string }): Connectio
     villageId: null,
     settlementId: null,
     cell: null,
-    campaignId: null,
-    scene: null,
     ...over,
   };
 }
@@ -189,59 +187,22 @@ describe('rozbočovač událostí', () => {
         key: 'none',
       }));
     const home = war('s:s1');
-    const onMap = war('c:c2@5,5');
-    const campaign = vi.fn(async (): Promise<ComputeResult> => ({
-      name: 'campaign',
-      data: { campaignId: 'c1', view: null },
-      key: 'none',
-    }));
-    const { hub } = hubWith({ 'war-home': home, 'war-scene': onMap, campaign });
+    const { hub } = hubWith({ 'war-home': home });
     const sink = recorder(
-      scope({
-        playerId: 'p',
-        villageId: 'v1',
-        settlementId: 's1',
-        cell: { x: 1, y: 1 },
-        campaignId: 'c1',
-        scene: { campaignId: 'c2', cell: { x: 5, y: 5 } },
-      }),
+      scope({ playerId: 'p', villageId: 'v1', settlementId: 's1', cell: { x: 1, y: 1 } }),
     );
     const plain = recorder(scope({ playerId: 'q' }));
     hub.add(sink);
     hub.add(plain);
     await vi.advanceTimersByTimeAsync(COALESCE_MS);
     expect(home).toHaveBeenCalledTimes(1);
-    expect(onMap).toHaveBeenCalledTimes(1);
-    expect(campaign).toHaveBeenCalledTimes(1);
-    expect(sink.sent).toEqual(
-      expect.arrayContaining([
-        { name: 'war', data: { key: 's:s1', war: null } },
-        { name: 'war', data: { key: 'c:c2@5,5', war: null } },
-        { name: 'campaign', data: { campaignId: 'c1', view: null } },
-      ]),
-    );
-    expect(sink.sent).toHaveLength(3);
+    expect(sink.sent).toEqual([{ name: 'war', data: { key: 's:s1', war: null } }]);
     expect(plain.sent).toEqual([]);
     // tažení cizího hráče se dotkne políčka vsi – stav se nezměnil, spojení nic nedostane
     hub.dispatch({ k: 'c', id: 'c9', t: 5, c: [[1, 1]], a: [], big: false });
     await vi.advanceTimersByTimeAsync(COALESCE_MS);
     expect(home).toHaveBeenCalledTimes(2);
-    expect(sink.sent).toHaveLength(3);
-  });
-
-  it('konec tažení mezi dotazem prohlížeče a připojením přijde novému spojení hned (revize Úlohy 5)', async () => {
-    // prohlížeč se zeptal ještě starým spojením a dostal pochod; tažení pak skončilo – další změna
-    // z databáze už nepřijde
-    const campaign = vi.fn(async (): Promise<ComputeResult> => ({
-      name: 'campaign',
-      data: { campaignId: 'c1', view: null },
-      key: 'none',
-    }));
-    const { hub } = hubWith({ campaign });
-    const sink = recorder(scope({ playerId: 'p', campaignId: 'c1' }));
-    hub.add(sink);
-    await vi.advanceTimersByTimeAsync(COALESCE_MS);
-    expect(sink.sent).toEqual([{ name: 'campaign', data: { campaignId: 'c1', view: null } }]);
+    expect(sink.sent).toHaveLength(1);
   });
 
   it('po resync dostane každé spojení stav rozsahu znovu i bez změny z databáze', async () => {
@@ -291,23 +252,25 @@ describe('rozbočovač událostí', () => {
   });
 
   it('úloha bez počítadla se přeskočí; chyba výpočtu jde do logu s [events] nejvýš jednou za minutu', async () => {
-    const campaign = vi.fn(async (): Promise<never> => {
+    const home = vi.fn(async (): Promise<never> => {
       throw new Error('databáze spí');
     });
-    const { hub, log } = hubWith({ campaign });
-    hub.add(recorder(scope({ playerId: 'p', campaignId: 'c1' })));
+    const { hub, log } = hubWith({ 'war-home': home });
+    hub.add(
+      recorder(scope({ playerId: 'p', villageId: 'v1', settlementId: 's1', cell: { x: 1, y: 1 } })),
+    );
     // výprava (journeys) počítadlo nemá – nic se nestane
     hub.dispatch(journeyChange);
-    const change: DbChange = { k: 'c', id: 'c1', t: 1, c: [], a: [], big: false };
+    const change: DbChange = { k: 'c', id: 'c1', t: 1, c: [[1, 1]], a: [], big: false };
     hub.dispatch(change);
     await vi.advanceTimersByTimeAsync(COALESCE_MS);
-    expect(campaign).toHaveBeenCalledTimes(1);
+    expect(home).toHaveBeenCalledTimes(1);
     expect(log).toHaveBeenCalledTimes(1);
     expect(log.mock.calls[0]?.[0]).toMatch(/^\[events\] .*databáze spí/);
 
     hub.dispatch(change);
     await vi.advanceTimersByTimeAsync(COALESCE_MS);
-    expect(campaign).toHaveBeenCalledTimes(2);
+    expect(home).toHaveBeenCalledTimes(2);
     expect(log).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(60_000);

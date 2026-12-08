@@ -130,9 +130,7 @@ export const ACTION_RIGHTS = {
   orderArms: 'trade',
   // nabídka otroků na trhu vlastní vsi (markets.md – Rozhodnutí plánu 5, bod 8) – obchod vsi
   offerSlaves: 'trade',
-  // vojsko a tažení (war.md) – jen držitel vlastní vsi; správce cizí vsi válčit nesmí
-  planCampaign: 'war',
-  launchCampaign: 'war',
+  // svolání vazalů (vassalage.md – Svolání) – jen držitel vlastní vsi; správce cizí vsi válčit nesmí
   summonVassals: 'war',
   // výpravy (expeditions.md) – vyslání lidí a příkazy: jen držitel vlastní vsi
   launchExpedition: 'war',

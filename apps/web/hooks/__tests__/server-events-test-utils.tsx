@@ -24,7 +24,7 @@ export interface FakeServerEvents {
 export function fakeServerEvents(): FakeServerEvents {
   const handlers = new Map<ServerEventName, Set<(data: never) => void>>();
   const resyncs = new Set<() => void>();
-  let scope: EventScope = { villageId: null, campaignId: null, scene: null };
+  let scope: EventScope = { villageId: null };
   const channel: ServerEventsChannel = {
     on(name, fn) {
       const set = handlers.get(name) ?? new Set();

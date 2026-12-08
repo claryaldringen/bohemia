@@ -21,7 +21,7 @@ začátku svého dne, zápis zvedá verzi vsi) – `docs/code/village-core.md`, 
   nejbližším políčku uvnitř do `WORLD.sonDryRings`, jinak null (tím směrem odejít nejde). Uložená
   sídla venku (vývojová DB) zůstávají. Cíl za hranicí: `sendShipment` – „Tam nedojde.“
   (`NEWCOMER_REASONS.beyondBorder`), `collect` přehledu trhu (`market.ts`) mapu za hranicí
-  vynechá, `prepareCampaign` (`loadTarget`) cíl tažení odmítne.
+  vynechá, tažení se zrušilo (groups.md, bod 1).
 - Každé sídlo má `grid_x` / `grid_y` v tabulce `settlement`; na políčku leží nejvýš jedna aktivní
   mapa (unikátní index `settlement_grid_idx`). Seed světa: `packages/server/src/world.ts`.
 
@@ -313,8 +313,7 @@ hráč)`) a rod s `house.placed_at` null. Pozvaný je na mapě hned (`placed_at`
   větví světa s čerstvým sídlem (`settlements.find`).
 - **Nikdo ho nevidí:** adresář (`nearestHouses`, `entriesOf` – jen `placed_at IS NOT NULL` a sídlo
   s `grid_*`), `openNegotiation` (odříznutý jen žádá o pána – `newcomer: true`; na odříznutý cíl
-  `NEWCOMER_REASONS.isolatedTarget`), `declareWar`, `prepareCampaign` (plán i vyslání tažení –
-  útočník `notPlaced`, cíl `isolatedTarget`, poloha vsí jen z mapy světa, žádné `?? (0, 0)`),
+  `NEWCOMER_REASONS.isolatedTarget`), `declareWar`, plán a vyslání tažení (zrušeno, groups.md, bod 1),
   `announcePassage` (oba rody), zásilky mezi hráči (`crossesIsolation` v `shipments.ts`),
   `issueInvite` (`INVITE_NEEDS_PLACEMENT`). Ochrana nováčka: dokud `placedAt` null, je rod chráněn
   vždy (`houseProtectedUntil` → `ISOLATED_PROTECTION_UNTIL`, štít v panelu se neukáže), pak běží od

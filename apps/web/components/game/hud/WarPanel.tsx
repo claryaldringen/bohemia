@@ -16,8 +16,8 @@ const PEOPLE = [
 ] as const;
 
 // Panel války (war.md – Co hráč vidí): textový přehled válek rodu – s kým, od kdy, jak začala
-// a v jakém je stavu. Panel je textový záměrně (výjimka z pravidla „bez popisků“ stejně jako
-// panel Vojsko); mírové jednání a svolání vazalů přibudou s dalšími úlohami války.
+// a v jakém je stavu. Panel je textový záměrně (výjimka z pravidla „bez popisků“); mírové jednání
+// a svolání vazalů přibudou s dalšími úlohami války.
 
 const ICON = '/icons/house';
 

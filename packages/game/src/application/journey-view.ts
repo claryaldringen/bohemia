@@ -21,7 +21,7 @@ import {
   type SeenCell,
   type WarSceneBattle,
 } from '../domain/war';
-import { mapGrid, type SightGridCache } from './campaign-view';
+import { mapGrid, type SightGridCache } from './map-sight';
 import type { CampaignCells } from './campaigns';
 import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';

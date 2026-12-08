@@ -1604,22 +1604,6 @@ function warResult<T>(done: Awaited<ReturnType<typeof guardedAction<T>>>): T | {
   return 'error' in done.result ? { error: done.result.error } : { error: 'Hra skončila.' };
 }
 
-/**
- * Odhad tažení (war.md) nad shromaždištěm `villageId`, kterou smí hráč řídit s právem `war` – pod
- * zámkem hráče jako ostatní akce. Chyba (cizí ves, správce, konec hry) jako `{ error }` česky.
- */
-export async function planCampaignActionForPlayer<T>(
-  playerId: string,
-  villageId: string,
-  run: (ctx: WarContext) => Promise<T>,
-): Promise<T | { error: string }> {
-  const done = await guardedAction(playerId, villageId, 'planCampaign', (ctx) =>
-    run({ playerId: ctx.playerId, villageId: ctx.villageId, day: ctx.day }),
-  );
-  return warResult(done);
-}
-
-/** Vyslání tažení (war.md) ze shromaždiště `villageId` – stejně jako odhad, s vlastním právem. */
 /** Svolání vazalů do cílové vsi `villageId` – právo `war` (vassalage.md – Svolání). */
 export async function summonVassalsActionForPlayer<T>(
   playerId: string,
@@ -1650,17 +1634,6 @@ export async function requestProtectionActionForPlayer<T>(
   run: (ctx: WarContext) => Promise<T>,
 ): Promise<T | { error: string }> {
   const done = await guardedAction(playerId, villageId, 'requestProtection', (ctx) =>
-    run({ playerId: ctx.playerId, villageId: ctx.villageId, day: ctx.day }),
-  );
-  return warResult(done);
-}
-
-export async function launchCampaignActionForPlayer<T>(
-  playerId: string,
-  villageId: string,
-  run: (ctx: WarContext) => Promise<T>,
-): Promise<T | { error: string }> {
-  const done = await guardedAction(playerId, villageId, 'launchCampaign', (ctx) =>
     run({ playerId: ctx.playerId, villageId: ctx.villageId, day: ctx.day }),
   );
   return warResult(done);

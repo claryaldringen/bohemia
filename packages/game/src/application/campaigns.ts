@@ -182,7 +182,7 @@ export interface AlarmOwnerPort {
 /**
  * Záměr hráče do tažení na takt teď + 2 (rozhodnutí 12) – nezávisí na tom, kdy ho worker
  * uvidí. Úložiště odmítne takt, který už je za kontrolním bodem (null). Ověření, smí-li hráč
- * záměr dát (vlastní muž, dohled, mlha války), dělá `commandCampaign` (Ú6.14).
+ * záměr dát, dělá volající use-case (`orderBreakout`, příkaz obránce).
  */
 export async function queueCampaignIntent(
   deps: { campaigns: Pick<CampaignRepository, 'addIntent'>; world: WorldClock },
@@ -222,8 +222,8 @@ export async function queueIntentPastPoint(
 
 /**
  * Staré vojsko (war.md – Začít znovu během nájezdu): tažení vede rod `houseId` (`CampaignState`)
- * a ten už není živým rodem hráče `living` – hráč dal Začít znovu, nová hra tažení nevede (panel
- * Vojsko, upozornění vůdci). Bod bez rodu (starší než Úloha 11) patří živému rodu hráče.
+ * a ten už není živým rodem hráče `living` – hráč dal Začít znovu, nová hra tažení nevede
+ * (upozornění vůdci). Bod bez rodu (starší než Úloha 11) patří živému rodu hráče.
  */
 export function ledByEndedHouse(
   houseId: string | undefined,

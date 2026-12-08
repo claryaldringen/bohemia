@@ -260,7 +260,7 @@ Skupina lidí nese mor `PLAGUE.carryDays` (30) dní od nákazy (Rozhodnutí plá
     `stewardArrival`) před `plagueUntil`, nakazí se všechny domácnosti (`settlersBringPlague`,
     zdroj `settlers`).
   - Testy `war/__tests__/raid-plague.test.ts`, `journey-plague.test.ts`,
-    `application/__tests__/leave-village-plague.test.ts`, `launch-campaign.test.ts`,
+    `application/__tests__/leave-village-plague.test.ts`,
     `prisoners.test.ts`.
 
 ## Zpráva o moru

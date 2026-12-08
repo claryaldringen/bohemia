@@ -63,25 +63,15 @@ export const WAR = {
   foodKgPerManDay: 1,
   carryKg: { man: 25, horse: 80, cart: 400, child: 10 },
   /**
-   * war.md – Vojsko: kdo smí na tažení (muži od 16 let; vesničané 16–44 let), kdo se přihlásí
-   * (≈ 30 % + 0,5 % za bod štěstí nad 50, hladová ves víc – kořist, čerstvě vdovská domácnost méně)
-   * a dezerce nucených (≈ 5 % denně, s příbuznými v cíli ≈ 15 %). Nařídit muži útok na jeho
-   * příbuzné sníží štěstí vsi o 5 na rok za každého (Martin 18. 10. 2026; čísla návrh Clauda).
+   * war.md – Vojsko: muž bojuje a slouží od 16 let (obránci, svolání); posel vsi je přednostně
+   * vesničan 16–44 let (`messengerOf`). Nábor dobrovolníků a nucených z tažení a jejich dezerce
+   * odpadly (groups.md, bod 3).
    */
-  army: { minAge: 16, villagerMaxAge: 44, kinHappinessPoints: 5 },
-  muster: {
-    baseShare: 0.3,
-    perHappinessPoint: 0.005,
-    happinessBase: 50,
-    hungryBonus: 0.15,
-    widowFactor: 0.5,
-    maxShare: 0.95,
-  },
-  desertion: { perDay: 0.05, withKinPerDay: 0.15 },
+  army: { minAge: 16, villagerMaxAge: 44 },
   /**
    * war.md – Zásoby tažení: Živé vedení bez rozkazu (Martin 14. 11. 2026; číslo návrh Clauda –
    * „Jo zkusme to takto“): tažení vedené živě, kterému jídlo klesne pod jídlo na cestu domů, ztrácí
-   * denně ≈ 5 % mužů (vůdce ne); u nuceného se přičte k jeho dezerci (jeden los na muže a den).
+   * denně ≈ 5 % mužů (vůdce ne; jeden los na muže a den).
    */
   hungerDesertPerDay: 0.05,
   /** war.md – Čísla: hráč mimo tažení vydrží 1 herní den, pak zástupce, nebo rozpad. */

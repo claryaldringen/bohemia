@@ -5,8 +5,7 @@ import { useDismiss } from '@/hooks/use-dismiss';
 import type { VillageManor } from '@/lib/manor-view';
 import { DIRECTION_NAMES, goodsNames } from '@/lib/trade-names';
 import { formatDecimal, formatInteger, plural } from '@/lib/village-format';
-import { useRightDenied, useVillageId } from './rights';
-import { ArmyPanel } from './ArmyPanel';
+import { useRightDenied } from './rights';
 import { Tooltip } from './Tooltip';
 import { PrisonersPanel, type PrisonerAction } from './PrisonersPanel';
 import { Stat } from './selection/parts';
@@ -248,9 +247,8 @@ export function ManorUpgrades({
   /** Otevře panel Trh (markets.md – Pravidla 9); bez obsluhy je tlačítko zašedlé. */
   onOpenMarket?: () => void;
 }): ReactElement {
-  const [open, setOpen] = useState<'trail' | 'army' | null>(null);
+  const [open, setOpen] = useState<'trail' | null>(null);
   const warDenied = useRightDenied('war');
-  const villageId = useVillageId();
   const [busy, setBusy] = useState(false);
   const huntDenied = useRightDenied('steward');
   const tradeDenied = useRightDenied('trade');
@@ -264,7 +262,7 @@ export function ManorUpgrades({
   // stezky do 8 směrů server spočítá až pro otevřený kompas (panel-options.ts)
   const asked = usePanelOptions(open === 'trail' ? { panel: 'trails' } : null);
   const trails = asked?.panel === 'trails' ? asked.trails : null;
-  const toggle = (what: 'trail' | 'army'): void => setOpen((o) => (o === what ? null : what));
+  const toggle = (what: 'trail'): void => setOpen((o) => (o === what ? null : what));
   return (
     <div ref={rootRef} data-testid="manor-upgrades" className="flex items-center gap-1.5">
       <Tooltip placement="above" content="Zemská stezka">
@@ -340,28 +338,6 @@ export function ManorUpgrades({
       </Tooltip>
       <MerchantsStat market={manor.market} />
       {manor.slaves && <SlavesStat slaves={manor.slaves} />}
-      <Tooltip placement="above" denied={warDenied} content="Vojsko">
-        <button
-          type="button"
-          data-testid="manor-army"
-          aria-label="Vojsko"
-          aria-expanded={open === 'army'}
-          disabled={villageId === null || warDenied !== null}
-          onClick={() => toggle('army')}
-          className={iconButton(false)}
-        >
-          <img
-            src="/icons/resources/boj.png"
-            alt=""
-            width={40}
-            height={40}
-            className="h-full w-full object-contain p-1"
-          />
-        </button>
-      </Tooltip>
-      {open === 'army' && villageId !== null && (
-        <ArmyPanel villageId={villageId} onClose={() => setOpen(null)} />
-      )}
       <div data-testid="manor-stance" className="ml-1 flex items-center gap-1.5">
         {STANCES.map((st) => (
           <Tooltip

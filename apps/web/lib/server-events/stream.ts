@@ -30,12 +30,6 @@ export function openEventStream(input: {
   scope: ConnectionScope;
   signal: AbortSignal;
   onHeartbeat(): Promise<void>;
-  /**
-   * Přítomnost vůdce u tažení otevřeného v rozsahu (záměr `presence` – war.md – Velení): při
-   * připojení a v každém tepu, jen s `scope.campaignId`. Odmítnutí (hráč nevede živě) i chyba se
-   * zahodí – nahrazuje maják, který dřív posílal prohlížeč po 20 s.
-   */
-  campaignPresence(campaignId: string): Promise<unknown>;
   sessionValid(): Promise<boolean>;
   /**
    * Rozsah znovu ověřený (`resolveConnectionScope`) – sesazený správce, ztracené sídlo nebo
@@ -81,11 +75,11 @@ export function openEventStream(input: {
     if ((controller.desiredSize ?? 0) < 0) end('error');
   };
 
-  /** Spustí zápis a chybu zahodí – přítomnost je jen nápověda, výpadek databáze ukáže jiný log. */
+  /** Spustí zápis a chybu zahodí – tep je jen nápověda, výpadek databáze ukáže jiný log. */
   const quietly = (run: () => Promise<unknown>): void => {
     try {
       run().catch(() => {
-        // přítomnost je jen nápověda pro workera
+        // tep je jen nápověda
       });
     } catch {
       // totéž pro chybu vyhozenou hned
@@ -94,8 +88,6 @@ export function openEventStream(input: {
 
   const beat = (): void => {
     quietly(() => input.onHeartbeat());
-    const campaignId = input.scope.campaignId;
-    if (campaignId !== null) quietly(() => input.campaignPresence(campaignId));
   };
 
   /** Session a pak práva rozsahu; neplatné spojení zavře (prohlížeč se připojí s čerstvým). */

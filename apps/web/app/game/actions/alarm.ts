@@ -3,7 +3,8 @@
 import { alarmViewForPlayer, commandAlarmForPlayer, returnFromRefugeForPlayer } from '@/lib/alarm';
 import { parseAlarmCommand, parseAlarmVillage } from '@/lib/alarm-input';
 import { type AlarmView } from '@/lib/alarm-view';
-import { NOT_SIGNED_IN, INVALID_INPUT, playerId } from './_shared';
+import { orderBreakoutForPlayer } from '@/lib/war-scene';
+import { NOT_SIGNED_IN, INVALID_INPUT, isId, isRecord, playerId } from './_shared';
 
 /**
  * Pohled na varování vsi `{ villageId }` (war.md – Varování, poslové a útěk do hradiště): volby
@@ -45,4 +46,15 @@ export async function returnFromRefuge(
   const parsed = parseAlarmVillage(input);
   if (parsed === null) return { error: INVALID_INPUT };
   return returnFromRefugeForPlayer(id, parsed.villageId);
+}
+
+/**
+ * Rozkaz „Probít se“ obráncům napadené vsi `{ villageId }` (fortifications.md – Obrana bez násobku
+ * 3, Bod zlomu a probíjení): jen držitel vsi (právo `war`) při boji u ní; jinak důvod česky.
+ */
+export async function orderBreakout(input: unknown): Promise<{ ok: true } | { error: string }> {
+  const id = await playerId();
+  if (id === null) return { error: NOT_SIGNED_IN };
+  if (!isRecord(input) || !isId(input.villageId)) return { error: INVALID_INPUT };
+  return orderBreakoutForPlayer(id, input.villageId);
 }

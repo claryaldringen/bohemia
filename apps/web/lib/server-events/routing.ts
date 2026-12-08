@@ -4,7 +4,7 @@ import type { ServerEvents } from './protocol';
 
 // Komu jde změna z databáze (docs/code/server-events.md – Rozbočovač; plán 2026-11-15 – Rozhodnutí
 // 4). Čistá funkce nad rozsahy spojení: signály (prohlížeč si dočte sám) jdou rovnou, stav (výpravy,
-// tažení, válka) se počítá jednou na hráče a předmět – výpočty bez opakování podle `computeKey`.
+// válka) se počítá jednou na hráče a předmět – výpočty bez opakování podle `computeKey`.
 
 /** Rozsah spojení ověřený při připojení (`resolveConnectionScope`). */
 export interface ConnectionScope {
@@ -15,19 +15,13 @@ export interface ConnectionScope {
   settlementId: string | null;
   /** Políčko světa zobrazené vsi; odříznuté sídlo null. */
   cell: GridCell | null;
-  /** Otevřený pohled na tažení hráče. */
-  campaignId: string | null;
-  /** Cizí mapa ve scéně (tažení a políčko). */
-  scene: { campaignId: string; cell: GridCell } | null;
 }
 
 /** Výpočet stavu pro hráče a předmět – počítá ho rozbočovač (počítadla v `pushers.ts`). */
 export type ComputeTask =
   | { what: 'journeys'; playerId: string }
   | { what: 'visitors'; playerId: string; villageId: string }
-  | { what: 'campaign'; playerId: string; campaignId: string }
-  | { what: 'war-home'; playerId: string; settlementId: string }
-  | { what: 'war-scene'; playerId: string; campaignId: string; cell: GridCell };
+  | { what: 'war-home'; playerId: string; settlementId: string };
 
 /** Signál – událost, po které si prohlížeč stav dočte sám. */
 export type SignalName = 'village' | 'notices' | 'alarm' | 'skip';
@@ -46,12 +40,8 @@ export function computeKey(task: ComputeTask): string {
       return `journeys:${task.playerId}`;
     case 'visitors':
       return `visitors:${task.playerId}:${task.villageId}`;
-    case 'campaign':
-      return `campaign:${task.playerId}:${task.campaignId}`;
     case 'war-home':
       return `war-home:${task.playerId}:${task.settlementId}`;
-    case 'war-scene':
-      return `war-scene:${task.playerId}:${task.campaignId}@${task.cell.x},${task.cell.y}`;
   }
 }
 
@@ -76,11 +66,7 @@ export function sameScope(a: ConnectionScope, b: ConnectionScope): boolean {
     a.playerId === b.playerId &&
     a.villageId === b.villageId &&
     a.settlementId === b.settlementId &&
-    sameOptionalCell(a.cell, b.cell) &&
-    a.campaignId === b.campaignId &&
-    (a.scene === null || b.scene === null
-      ? a.scene === b.scene
-      : a.scene.campaignId === b.scene.campaignId && sameCell(a.scene.cell, b.scene.cell))
+    sameOptionalCell(a.cell, b.cell)
   );
 }
 
@@ -92,23 +78,14 @@ export function scopeWantsTask(scope: ConnectionScope, task: ComputeTask): boole
       return true;
     case 'visitors':
       return scope.villageId === task.villageId;
-    case 'campaign':
-      return scope.campaignId === task.campaignId;
     case 'war-home':
       return scope.settlementId === task.settlementId;
-    case 'war-scene':
-      return (
-        scope.scene !== null &&
-        scope.scene.campaignId === task.campaignId &&
-        sameCell(scope.scene.cell, task.cell)
-      );
   }
 }
 
 /**
  * Stav rozsahu, který spojení dostane hned při připojení a po `resync` (revize Úlohy 5): válka na
- * vlastní mapě (`war-home`), na cizí mapě (`war-scene`), otevřené tažení (`campaign`) a jezdci na
- * mapě zobrazené vsi (`visitors` – návrh Clauda: bez `MapWatch.riders`, který cizí výpravy
+ * vlastní mapě (`war-home`) a jezdci na mapě zobrazené vsi (`visitors` – návrh Clauda: bez `MapWatch.riders`, který cizí výpravy
  * prozrazoval bez zkoušky dohledu). První
  * výsledek spojení jde vždy – kdyby šel až s první směrovanou změnou, osamělé `war: null` by
  * prozradilo, že se políčka vsi něčeho dotklo (mlha války); dotaz prohlížeče při otevření navíc
@@ -121,13 +98,6 @@ export function scopeTasks(scope: ConnectionScope): ComputeTask[] {
   if (scope.settlementId !== null) {
     tasks.push({ what: 'war-home', playerId, settlementId: scope.settlementId });
   }
-  if (scope.scene !== null) {
-    const { campaignId, cell } = scope.scene;
-    tasks.push({ what: 'war-scene', playerId, campaignId, cell });
-  }
-  if (scope.campaignId !== null) {
-    tasks.push({ what: 'campaign', playerId, campaignId: scope.campaignId });
-  }
   if (scope.villageId !== null) {
     tasks.push({ what: 'visitors', playerId, villageId: scope.villageId });
   }
@@ -139,8 +109,8 @@ export function scopeTasks(scope: ConnectionScope): ComputeTask[] {
  * - `v` a `s` – `village` hráči `p` (`op`) a spojením se zobrazenou vsí `id`;
  * - `n` – `notices`, `x` – `skip` hráči `p`;
  * - `j` – výpočet `journeys` připojenému vlastníkovi, `visitors` spojením s políčkem v `c`;
- * - `c` – `campaign` spojením s tažením, `war-scene` spojením s jeho cizí mapou, `war-home`
- *   spojením s políčkem v `c` nebo vsí v `a`, signál `alarm` spojením se vsí v `a`;
+ * - `c` – `war-home` spojením s políčkem v `c` nebo vsí v `a`, signál `alarm` spojením se vsí
+ *   v `a`;
  * - `big` (náklad se nevešel do NOTIFY) – `c` a `a` platí pro všechna spojení s políčkem / vsí.
  */
 export function routeChange(
@@ -211,12 +181,6 @@ export function routeChange(
     case 'c': {
       for (const { id, scope } of list) {
         const { playerId } = scope;
-        if (scope.campaignId === change.id) {
-          compute({ what: 'campaign', playerId, campaignId: change.id });
-        }
-        if (scope.scene !== null && scope.scene.campaignId === change.id) {
-          compute({ what: 'war-scene', playerId, campaignId: change.id, cell: scope.scene.cell });
-        }
         const cellHit = scope.cell !== null && (change.big || hasCell(change.c, scope.cell));
         const alarmed =
           scope.villageId !== null && (change.big || change.a.includes(scope.villageId));

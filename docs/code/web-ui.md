@@ -29,8 +29,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   nabídka, rod, válka a odvody se střídají; průchody, ochrana, `warAction`, dialog Odvody),
   `use-player-notices.ts` (`noticeTick`, `showPlayerNotices`, `openNoticePanel`),
   `use-history-panels.ts` (kronika a upozornění, `closeNoticesRef`, zkratky J / U; panel Kronika `hud/ChroniclePanel.tsx` je standardní dialog `hud/Dialog.tsx` (společný s nabídkou hry: titulek, křížek vpravo nahoře „Zavřít (Esc)“, závoj, klik mimo a Esc zavírají, obsah se posouvá; kronika je široká 48 rem, nejvýš 92 % šířky okna) – a záznamy jednoho dne seskupuje pod jedno datum, `groupByDay`),
-  `use-war-watch.ts` (`useWarScene` → `setWar`, „Probít se“, sledování cizí mapy,
-  `armyActions`), `use-line-naming.ts` (jména rodu, `founderNameRef`), `use-pending-sites.ts`
+  `use-war-watch.ts` (`useWarScene` → `setWar`, „Probít se“),
+  `use-line-naming.ts` (jména rodu, `founderNameRef`), `use-pending-sites.ts`
   (staveniště čekající na server, `sceneVillage`, `placementScene`, `buildDwelling` …),
   `use-scene-sync.ts` (hodiny, ves a návrat R do scény; e2e háčky scény), `use-selection.ts`
   (výběr, `followConstruction` při vykreslení, postava a spřežení, `sonPreview`),
@@ -1233,77 +1233,23 @@ segment | null, FortAction)` (`upgrade` s `target`, `rampart`, `moat`, `gate` s 
 - Server: akce správce jdou stejnými server actions jako vlastní (`actOn` → `guardedAction`); právo i zámek
   řeší `lib/village.ts`, viz [vassalage.md](vassalage.md) – Správa cizí vsi.
 
-## Panel Vojsko (úloha 6.6, `hud/ArmyPanel.tsx`, `lib/army.ts`, `lib/army-view.ts`, `lib/army-input.ts`)
+## Panel Vojsko (zrušeno)
 
-Textový panel bez mapy (Martin 2. 11. 2026 – výjimka z „bez popisků“). Vstup: tlačítko **Vojsko**
-(`manor-army`, ikona boje) v `ManorUpgrades` (`ManorPanel.tsx`) vedle stezky, lovu a obchodu; zašedlé
-bez práva `war` (`useRightDenied`) – ves bere z `VillageIdProvider` (`hud/rights.tsx`, nastavuje
-`VillageGame`). Volání serveru dostává panel z `ArmyActionsContext` (`hooks/use-army.ts`), takže
-se vykreslí i v testech bez serveru.
+Zrušeno (groups.md, bod 1 a 3; Martin 6. 12. 2026: „Tažení jako samostatná věc zaniká – útok na ves
+je rozkaz Útok pro skupinu vedenou ve scéně; panel Vojsko a mapa tažení zmizí“): panel Vojsko
+(tlačítko `manor-army` v `ManorPanel`), plán a vyslání tažení, výběr cíle hlídky v panelu, nábor
+dobrovolníků a nucených. Útok na ves i na hlídku je rozkaz Útok skupiny ve scéně (sekce „Útok
+v rozhraní“ níž, `journey.md` – Útok skupiny na ves). Server actions pro tažení smazány, `orderBreakout`
+(Probít se) je v `app/game/actions/alarm.ts`.
 
-- Server actions `getArmyPanel`, `planArmyCampaign`, `launchArmyCampaign` (`app/game/actions.ts`,
-  vstup `lib/army-input.ts`); data panelu `armyPanelForPlayer` (`lib/army.ts`): vsi rodu (muži rodu
-  způsobilí tažení, počet způsobilých vesničanů; s vybraným cílem dobrovolníci a ochotní / neochotní),
-  cíle = vsi rodů ve válce, hráčův muž.
-- Panel: cíl, velitel (výchozí hráčův muž), zástupce, shromaždiště, u každé vsi muži rodu zaškrtávátkem
-  a počty dobrovolníků a nucených, skupiny, rozkaz ke vzdaným, jídlo; odhad síly a cesty se po
-  každé změně ptá serveru (`planCampaign`, odpověď nebo důvod červeně), **Vyslat** je zašedlé bez
-  odhadu. Ověření a pravidla jsou na serveru – panel posílá jen plán (`war.md` kód – Ú6.6).
-- **Cíl hlídka** (patrols.md – Vojsko proti hlídce; plán 2026-12-05-patrols, Úloha 12c): mezi cíli
-  jsou i cizí hlídky na mapách vsí hráče – `armyPanelForPlayer` sbírá políčka sídel hráče (mapa →
-  jméno první živé vsi), registr hlídek `patrols.onCells`, jen živé cizí rody (`houses.byId`);
-  čistá `patrolTargetViews` (`lib/army-view.ts`) z bodů dělá `ArmyTargetView` s `villageId` =
-  domovská ves hlídky a `patrolKey` = klíč bodu, popis „Hlídka rodu X na mapě Y“ (každé místo
-  hlídání zvlášť, stejný popis s pořadím). Smí-li rod hlídku napadnout, neověřuje panel – odhad
-  vrátí důvod (`CAMPAIGN_REASONS.noPatrol`, `patrolOffMap`, `ownPatrol`, ochrana…). Výběr cíle drží
-  celý `ArmyTargetView` (hodnota `targetKeyOf` – klíč hlídky, nebo id vsi; text `targetLabelOf`),
-  dobrovolníci se počítají k domovské vsi hlídky, plán nese `targetVillageId` a `targetPatrolKey`
-  (parser `parseCampaignPlanInput` – volitelný, neprázdný do 64 znaků). U vybrané hlídky je vedle
-  výběru závora z panelu hlídky (`army-target-patrol`, `village-closed.png`, popis v `Tooltip`).
-  `launchDeps` předává `patrols: deps.patrols` (bez něj `planCampaign` hlídku nenajde).
-- Testy: e2e `multiplayer.spec.ts` (vojsko); serverové `action-rights.test.ts` hlídá klíče práv;
-  `lib/__tests__/army-targets.test.ts` (cíle hlídky, klíč a text cíle, plán s klíčem hlídky).
+## Válka ve scéně a zrušená mapa tažení (úloha 6.14)
 
-## Dotazování na tažení a mapa tažení (úloha 6.14, `hooks/use-campaign.ts`, `hud/CampaignMap.tsx`)
-
-- **Route** `GET /api/campaign/<id>?since=<takt>` (`app/api/campaign/[id]/route.ts`, `no-store`,
-  session povinná) → `{ view: CampaignView }`; `?map=<x>,<y>` → `{ map: ForeignMap }` (krajina
-  políčka, `lib/foreign-map.ts`); `?scene=<x>,<y>` → `{ war: WarSceneView | null }` (válka na té
-  mapě z pohledu útočníka – `warSceneOnMapForPlayer`, cizí tažení i mapa bez vojska = `null`).
-  Cizí i neexistující tažení = stejná 404. Route Handler, ne server
-  action – server actions jednoho klienta jdou za sebou a dotaz by čekal za pokynem.
-- **`useCampaign(id)`** (plán 2026-11-15 – Úloha 5; server-events.md – Válka): pohled nese událost
-  serveru `campaign`, jeden `GET /api/campaign/<id>?since=-1` jde při otevření, na obnovu po mezeře
-  (`sync`) a na `refresh` (po pokynu) – bez dotazování; starší nebo týž takt se zahodí. Polohy mezi
-  dvěma stavy interpoluje `interpolateCampaign` (`lib/campaign-view.ts` – typy z jádra pro scénu)
-  po dobu mezi body, nejvýš `CAMPAIGN_SPAN_MAX_MS` (15 s); `view` se překreslí po 100 ms, scéna si
-  bere `sample(performance.now())`. `CampaignMap` dá tažení do rozsahu spojení událostí
-  (`useEventScope({ campaignId })`) – přítomnost vůdce pak hlásí server z tepu spojení (záměr
-  `presence` při připojení a po 20 s); skrytý panel prohlížeče spojení nemá = žádná přítomnost.
-- **Server actions** (`app/game/actions.ts`, vstup `lib/campaign-input.ts`, composition root
-  `lib/campaign.ts`): `getMyCampaigns`, `commandLeader` (`{ campaignId, target }`), `setGroupOrder`,
-  `chooseSurrendered`; přijatý pokyn `{ ok: true, tick }` (takt záměru), odmítnutí
-  „Rozkaz nelze dát.“ (nic neprozradí) – kromě místa, kam skupina velitele nedojde vůbec
-  (`commandCampaign` → `unreachable`): „Tam vojsko nedojde.“ (war.md – Pohyb – Cíl v neprůchodné
-  buňce).
-- **Mapa tažení** (minimální, scénu vojska kreslí `lib/scene`): v panelu Vojsko řádek běžících
-  tažení (`army-campaign`, ikona s cílem v popisku) → `CampaignMap` – pohled shora na mapu velitele
-  (SVG v metrech mapy): velitel (`campaign-commander`, `data-x` / `data-z`), vlastní muži, spojenci,
-  cizí v dohledu (klik = napadni), objevené domy (klik = jdi k domu), cíl (`campaign-goal`); klik
-  na mapu = velitel jde. Cíl ukazuje místo kliku jen do taktu záměru z odpovědi (`PendingGoal.until`;
-  odmítnutý klik značku nenechá, důvod je v `campaign-reason`), pak cíl skupiny velitele ze stavu
-  – klik do vody tak ukáže cíl posunutý na nejbližší dosažitelné místo (jako v 0 A.D.). Ikony Domů, tři rozkazy skupiny velitele a v boji Pobít / Odvést / Nechat,
-  slova jen v `Tooltip`; nevede-li hráč živě, vše zašedlé („Velí jiný muž.“). Oko
-  (`campaign-watch`, „Ve scéně“ / „Zpět na ves“, `aria-pressed`) přepne scénu na cizí mapu – výš.
-  Pohled nese i `CampaignView.flights` (Ú14 – skupiny uprchlíků na cestě a běžící poslové v dohledu
-  vlastních mužů: políčko, poloha, lidí, kusů, posel na koni); ikonu na `CampaignMap` doplní práce
-  na rozhraní (ikony Ú13).
+Mapa tažení (`CampaignMap`, živé vedení z mapy), route `GET /api/campaign/<id>`, hook s interpolací tažení a jejich server actions zrušeny (groups.md, bod 1; Martin 6. 12. 2026) – skupinu vede hráč ve scéně
+rozkazy výpravy.
 
 - **Válka ve scéně** (`hooks/use-war-scene.ts`, war.md – Ve scéně – napojení na hru; plán
   2026-11-15 – Úloha 5, server-events.md – Válka): `useWarScene(key, url, enabled)` – stav nese
-  událost serveru `war` s klíčem mapy (vlastní `warKeyOfSettlement(sídlo)`, cizí
-  `warKeyOfScene(tažení, políčko)`), po mlze války. Jeden dotaz na `url` (vlastní mapa
-  `GET /api/war-scene/<sídlo>`, cizí `GET /api/campaign/<id>?scene=x,y`) jde při zapnutí, změně
+  událost serveru `war` s klíčem mapy (`warKeyOfSettlement(sídlo)`), po mlze války. Jeden dotaz na `url` (`GET /api/war-scene/<sídlo>`) jde při zapnutí, změně
   klíče a na `sync`; `enabled` řídí jen dotaz, událost svého klíče platí vždy. Nový stav jen
   s novým taktem nebo jiným tažením (`warSceneKey`); odpověď dotazu, během kterého přišla událost,
   se zahodí. `undefined` = ještě nic nepřišlo, `null` = na mapě nic. Dotazování po ½ s a po 5 s
@@ -1315,7 +1261,7 @@ se vykreslí i v testech bez serveru.
   vlastní i cizí výpravy na políčku vsi bez zkoušky dohledu – obojí by vojsko a výpravy prozradilo
   dřív, než je ve vsi kdo spatří. Válku nese událost `war` po mlze války, jezdce událost `visitors`
   (`scopeTasks` ji spočte hned při připojení a po `sync`; journey.md).
-  Testy `use-war-scene.behavior.test.tsx`, `use-campaign.behavior.test.tsx`.
+  Testy `use-war-scene.behavior.test.tsx`.
 
 ## Výjezd vojvody a výpravy – akce, cesta API a dotazování (plán 2026-11-13 – Úloha 7)
 
@@ -1451,47 +1397,15 @@ dává `caravanFigureKey`; modely lidí se načtou, bez nich ves postavy nekresl
 návratu a kronika `market-returned`; `homeMilli` výpravy test prodlouží, ať je karavana na mapě
 celý den).
 
-## Cizí mapa ve scéně (`ForeignWarScene.tsx`, `hooks/use-army.ts`, `lib/war-scene-view.ts`)
+## Cizí mapa ve scéně (zrušeno pro tažení)
 
-War.md – Ve scéně – cizí mapa. Útočník (vůdce i vazal ve službě) sleduje své vojsko ve 3D na mapě,
-na které stojí.
+Cizí mapa ze sledování tažení (oko, mapa tažení a jejich hook) zrušena
+(groups.md, bod 1; Martin 6. 12. 2026) – `use-war-watch.ts` kreslí válku jen na mapě sídla a rozkaz
+„Probít se“. Zůstává cizí mapa výjezdu a výpravy:
 
-- **Výběr mapy** (`watchCellOf(view, home)`): políčko velitele na nohou, jinak prvního vlastního muže
-  na nohou, jinak muže spojence; `null` – tažení skončilo, nikdo nestojí, nebo vojsko stojí na
-  mapě sídla ve scéně (`homeCell` z `app/game/page.tsx` – tam ho ukazuje scéna vsi). Tlačítko oka
-  v `CampaignMap` je pak zašedlé („Vojsko není na cizí mapě.“).
-- **Přepnutí** (`ArmyActions.scene` – `SceneWatch`: `home`, `watching`, `watch`, `back`; bez něj
-  tlačítko chybí): `VillageGame` při `watching` vrátí místo hry jen `ForeignWarScene` – scéna a rozhraní
-  vsi se odpojí (dvě scény Babylonu naráz ne – návrh Clauda), návrat ji načte znovu.
-- **`ForeignWarScene`** (`foreign-scene`, `data-cell`): krajina z `?map=x,y` (404 = zpět) do
-  `GameView`, válka z `useWarScene(warKeyOfScene(…), …?scene=x,y)` (rozsah spojení
-  `useEventScope({ scene })` – dál ji nese událost `war`) → `sceneWarOf(war, world, true)` – se závojem
-  mlhy strany hráče; objevené domy `foreignVillageOf` → `setVillage` (jen stojící domy, bez lidí,
-  polí a všeho dalšího; přestaví se jen novým objevem; co rod zná – níž). Kamera poprvé na vojsko (`armyFocusOf`,
-  R se k němu vrací). Rozhraní: ⌂ zpět na ves (`foreign-back`), ⚔ mapa tažení (`CampaignMap` –
-  živé vedení dál). `war === null` (vojsko z mapy odešlo, tažení skončilo) → jednou
-  `GET /api/campaign/<id>` a `followCellOf(view, cell, home)`: vojsko stojí na jiné cizí mapě =
-  scéna jde za ním (`SceneWatch.watch` – nový klíč, nová krajina z `?map=` a kamera znovu na
-  vojsko), jinak (konec tažení, vojsko na mapě sídla, chyba) zpět na ves. Pochod i boj jdou mezi
-  snímky plynule a rány z vynechaných taktů se nakreslí (war.md – Ve scéně – Plynulost mezi
-  snímky). E2e háček `armyStats` míří na scénu cizí mapy.
-- **Co rod zná** (plán 2026-11-13 – Úloha 12b; `WarSceneView.known` na mapě cíle i po cestě):
-  ves `foreignVillageOf(buildings, known, krajina)` – objevené domy a stavby, jak je rod naposled
-  viděl (`seenVillageOf` s krajinou dekódovanou z `?map=`), objevený dům má přednost před známým
-  téhož id; opevnění ze znalosti se na mapě cíle nekreslí (útočník ho vidí ze stavu vsi), na mapě po
-  cestě ano (`onTargetMap` – pohled s objevenými domy nebo bojem je z mapy cíle). Ves se přestaví jen
-  při změně objevených domů nebo známých staveb (klíč z id domů a `seenSceneKey`); zmizí-li vše
-  nakreslené, prázdná ves ho smaže, bez znalosti i objevu se `setVillage` nevolá jako dřív. Stopa
-  rodu jde do `setJourneyFog` jen při změně (`known.trail`; prázdná – null, mlha jako dřív):
-  `ArmyRenderer.updateFog` ji odkryje (šeré, `exploreTrail`) i s mlhou války a dohled (jasno)
-  dává vojsko – jedna mlha. E2e háčky `foreignVillage`, `journeyFog` a `moveCameraTo` míří i na
-  scénu tažení; `multiplayer-war.spec.ts` (rod A zná dům B a stopu u něj, vojsko 400 m od domu:
-  dům ve scéně, u něj šeré, u vojska jasno, jinde mlha; `WAR_KNOWN_SHOT=<cesta>` – snímek).
-- **Oko** v `CampaignMap` je jednobarevná maska `public/icons/war/eye.svg` (CC0, `LICENSES.md`)
-  v barvě textu tlačítka (`EYE_ICON`) – jako znaky ⌂, ⚔, ✕ ostatních tlačítek.
 - **Výjezd vojvody** jde za vojvodou stejně – `ForeignJourneyScene` (journey.md – Scéna cizí mapy).
   **Známá mapa z domova** (journey.md – Známá mapa): oko `KnownMapEye` u rodu v panelu Rod a vazalové
-  a u cíle v panelu Vojsko otevře táž scéna (`ForeignJourneyScene` s `known`, `GET /api/journey?known=x,y`)
+  otevře táž scéna (`ForeignJourneyScene` s `known`, `GET /api/journey?known=x,y`)
   bez jezdců; stav drží `useKnownMap`, e2e `expeditions.spec.ts`.
 
 ## Postoj vsi ve dvorci (úloha 6.9, `hud/ManorPanel.tsx`)
@@ -1802,12 +1716,7 @@ to – vojsko tu bude za ≈ 2 dny, z mapy jim to potrvá ≈ 3 dny.“):
   bez práva), `lib/__tests__/alarm-view.test.ts` (texty), `lib/__tests__/player-notices.test.ts`
   (`noticeOpener`).
 
-**Mapa tažení, výkon a e2e (Úloha 15).** `CampaignMap` kreslí skupiny uprchlíků a běžící posly
-cizích vsí v dohledu vlastních mužů (`CampaignView.flights`, jen na ukázané mapě) ikonami z panelu
-dvorce zmenšenými na 110 m mapy (`FlightMarks`: uprchlíci se stádem `alarm-all`, jen lidé
-`alarm-people`, posel `alarm-messenger`); počty lidí a dobytka jen v popisku (`title`),
-`interpolateCampaign` je posouvá mezi dotazy jako muže. Test `hud/__tests__/CampaignMap.test.tsx`.
-**Dotaz na varování** (`use-alarm.ts` – při výběru vsi, na `sync` a na událost `alarm`, tedy
+**Výkon a e2e (Úloha 15).** Ikony uprchlíků a poslů na mapě tažení zmizely s mapou (groups.md, bod 1). **Dotaz na varování** (`use-alarm.ts` – při výběru vsi, na `sync` a na událost `alarm`, tedy
 ≈ s každým uložením bodu tažení, o kterém ves ví – server-events.md – Válka) čte stavy vsi a hradiště z paměti přes dotazy
 (`VillageMemory` 8 vsí – `withVillageMemory` v `lib/alarm.ts`, platnost hlídá otisk verze jako
 `withVillageCache`) a mřížky pochodu z `MarchGridMemo` (`AlarmViewDeps.grids`) – u vsi velikosti
@@ -2165,7 +2074,7 @@ Mizející řádky nahoře uprostřed (upozornění vsi, upozornění mezi hrá�
 `pinned` a `status`) – nejvýš 4 naráz (`MAX_NOTICES` v `useNoticeLines`), každý `NOTICE_MS` = 6 s.
 
 - **Na každé obrazovce hry:** `VillageGame` kreslí tytéž řádky (`noticeLines`) ve vsi, na cizí mapě
-  za skupinou (`ForeignJourneyScene`), na známé mapě i při sledování tažení (`ForeignWarScene`).
+  za skupinou (`ForeignJourneyScene`), na známé mapě.
   Dotaz na ves běží i mimo ves a server upozornění mezi hráči při doručení označí za přečtená
   (`takeUnread`, world.md – Upozornění mezi hráči) – dřív je cizí mapa nekreslila a řádek mezitím
   vytlačily novější, takže ho hráč neviděl nikde (kromě panelu Upozornění). Doručené upozornění

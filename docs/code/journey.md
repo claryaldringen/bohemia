@@ -668,9 +668,8 @@ Boj počítá tažení (`docs/code/war.md` – Vojsko proti hlídce); výprava j
   `cross` na nesousední políčko) / `unreachable` (`reachableGoal` – skupina tam nedojde). Vyslání
   obojí hlásí jako `unreachable`, pozdější rozkaz `invalid` jako `refused`.
 - **Za hranicí světa** (plán mostů, Úloha 2b; Rozhodnutí 24): `cross` na políčko mimo `insideWorld`
-  je `unreachable` (ne `invalid`; nesousední políčko zůstává `invalid`); tažení: `leadIntent`
-  (`campaign-view.ts`) vrací `unreachable` pro cílové políčko za hranicí, `prepareCampaign` cíl
-  na mapě za hranicí odmítne (`beyondBorder`).
+  je `unreachable` (ne `invalid`; nesousední políčko zůstává `invalid`); tažení se plánem
+  a živým vedením zrušilo (groups.md, bod 1), cíl za hranicí tak řeší výprava (`unreachable`).
 - **Most a povodeň** (plán mostů – Úloha 17) – výjezd jde stejnou mřížkou jako vojsko (`gridOf`,
   `gridOn` v `expedition.ts`, `declare-hunt.ts`): po mostě přes řeku × 1,7, za povodně mapy
   (`mapFordsClosed`) brodem ne – objede jiným brodem nebo mostem, jinak hlouček stojí; po cestě
@@ -1059,7 +1058,7 @@ hlouček. Nahradilo dřívější odjezd a příjezd výjezdu vojvody z dvorce.
 ## Scéna cizí mapy (Úloha 9b – `apps/web`)
 
 lord-control.md – Co vojvoda vidí, Co hráč vidí (Na cestě), Ve scéně. Scéna jde za vojvodou z mapy
-na mapu jako za vojskem (web-ui.md – Cizí mapa ve scéně).
+na mapu jako za vojskem (web-ui.md – Cizí mapa ve scéně, zrušeno pro tažení).
 
 - **Přepnutí** – `watchedJourneyCell(following, view)` (`lib/journey-scene-view.ts`, čistá): sleduje-li
   hráč vojvodu, políčko cizí mapy, na které skupina je; null – scéna vsi (nesleduje, výjezd skončil,
@@ -1166,16 +1165,9 @@ seen)`) a adaptér `createKnowledgeRepository` (`adapters/knowledge-repository.t
   znalost dostane jen rod vůdce (`CampaignState.houseId`, u starších bodů podle hráče objevená
   obydlí) a útočník na mapě cíle vidí, co rod zná – podrobně `docs/code/war.md` (Živé vedení
   a pohled na tažení – Znalost rodu).
-- **Tažení ve scéně (Úloha 12b)** – pohled útočníka (`warSceneOnMap`) nese znalost rodu na každé
-  mapě, kde vojsko stojí (`WarSceneView.known` – na mapě cíle `knownTarget`, na mapě po cestě
-  `knowledgeOfCell` sloučená se `CampaignState.seen` té mapy – `knownOnWay`, jako výjezd; jeden
-  dotaz na pohled, obránce nic). Scéna tažení
-  (`ForeignWarScene`) kreslí stavby, jak je rod naposled viděl, tak jako výjezd (`seenVillageOf`
-  ve `foreignVillageOf` – objevené domy mají přednost; opevnění ze znalosti se na mapě cíle
-  nekreslí, na mapě po cestě ano – `onTargetMap`) a stopu rodu odkryje
-  stejnou mlhou (`setJourneyFog` → `exploreTrail` – šeré) k mlze války – dohled vojska jasný.
-  Podrobně `docs/code/war.md` (Ve scéně – Cizí mapa – Co rod zná) a `docs/code/web-ui.md` (Cizí
-  mapa ve scéně).
+- **Tažení ve scéně (Úloha 12b)** – zrušeno (groups.md, bod 1; Martin 6. 12. 2026): cizí mapa
+  ze sledování tažení zmizela, útok na ves je rozkaz Útok
+  skupiny ve scéně (sekce „Útok skupiny na ves“).
 - **Tabulka `house_knowledge`** (migrace `0046_house_knowledge`): `house_id` (FK `house`, při zániku
   rodu se smaže), `grid_x`, `grid_y`, `state` jsonb (`SeenCell`), `updated_at`; primární klíč všech
   tří sloupců.

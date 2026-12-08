@@ -36,8 +36,6 @@ function sink(scope: Partial<ConnectionScope>): {
       villageId: null,
       settlementId: null,
       cell: null,
-      campaignId: null,
-      scene: null,
       ...scope,
     },
     send: (name, data) => sent.push({ name, data }),

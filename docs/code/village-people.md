@@ -856,7 +856,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   - `smithBellows` (`iron.ts`) – pryč nešlape měch;
   - `nextFamily` / `nextSingle` (`people-trade.ts`) – ves pryč nikoho sousedovi nevymění;
   - `lordRides` (`lord.ts`) – jezdec pryč neobjíždí pole (hlídka polí `riderPatrol` ho nepočítá);
-  - `lineCandidates` / `villagerCandidates` (`muster.ts`) a `laborPerDay` už `isAway` znaly.
+  - `lineCandidates` (`muster.ts`) a `laborPerDay` už `isAway` znaly.
 - Koně venku: `docs/code/village-livestock.md` – Koně venku s výpravou.
 
 ## Jezdec a výcvik (klipy a rekvizity `man.glb` – lord-horses Úloha 8; luk a boj kreslí Úloha 9)

@@ -53,7 +53,6 @@ const EVENT_NAMES = Object.keys({
   alarm: true,
   journeys: true,
   visitors: true,
-  campaign: true,
   war: true,
   skip: true,
   evicted: true,
@@ -70,7 +69,7 @@ type Listener = (data: never) => void;
 
 export class ServerEventsClient {
   private readonly deps: ServerEventsDeps;
-  private scope: EventScope = { villageId: null, campaignId: null, scene: null };
+  private scope: EventScope = { villageId: null };
   private readonly listeners = new Map<ServerEventName, Set<Listener>>();
   private readonly resyncs = new Set<() => void>();
   private started = false;

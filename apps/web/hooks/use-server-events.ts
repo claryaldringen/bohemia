@@ -27,7 +27,7 @@ export function useServerEvent<K extends ServerEventName>(
 }
 
 /**
- * Část rozsahu spojení, kterou tato komponenta ukazuje (ves, tažení, cizí mapa). Při odpojení
+ * Část rozsahu spojení, kterou tato komponenta ukazuje (ves). Při odpojení
  * nebo změně vrátí své klíče na null – klient výměny jednoho vykreslení sloučí.
  */
 export function useEventScope(part: Partial<EventScope>): void {

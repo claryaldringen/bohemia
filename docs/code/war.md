@@ -153,7 +153,7 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
      `trailContinuations` vede po terénu stezek k brance, bez ní k nejbližšímu místu největší
      souvislé oblasti mřížky mapy bez vsi (`largestRegion` v `march-search.ts` – 1 = buňka
      největší oblasti `marchAreas`, remíza oblast s nižším indexem buňky). Mřížku s pokračováním
-     skládají `gridOf` (`campaign-tick.ts`), `mapGrid` (`campaign-view.ts`) a `gridOn`
+     skládají `gridOf` (`campaign-tick.ts`), `mapGrid` (`application/map-sight.ts`) a `gridOn`
      (`expedition.ts`); `MarchGridMemo.gridOf(…, day, continuations = NO_CONTINUATIONS)` má další
      úroveň `WeakMap` podle identity pole os (paměť `trailContinuations` vrací pro tentýž vstup
      tentýž objekt), a povodní (`fordsClosed` – u mapy bez vsi klíč místo dne);
@@ -351,8 +351,8 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
   (`movement.ts` – sdílí ho tažení, `moveGroups` v `campaign.ts`, i výprava, `moveGroups`
   v `journey.ts`): skupina na mapě cíle bez úseku (hned po záměru `march`,
   `turnBack`, rozpadu, nebo po vstupu na mapu cíle) si cíl posune před plánováním úseku – stav pak
-  nese posunutý cíl a mapa tažení ho ukáže. Use-case `commandCampaign` záměr k místu na mapě
-  skupiny velitele na pochodu odmítne jako `unreachable`, když `reachableGoal` vrátí null.
+  nese posunutý cíl. Rozkaz k místu na mapě skupiny na pochodu se odmítne jako `unreachable`,
+  když `reachableGoal` vrátí null.
   Chování se oproti dřívějšku mění u případů, které dřív skončily `stuck`, a všude, kde dřív trasa vedla hustým lesem (ten je teď neprůchozí) – otisky tažení proto nejsou zárukou beze změny. Skupina z neprůchodné
   buňky unikne do oblasti nejbližší průchodné buňky k cíli (Úloha 5), cíl tak neskončí v pasece.
 - **Tempo** – `marchSpeed(group: GroupPace, day)` (m/s skutečného času): 3,5 m/s, nejpomalejší
@@ -504,79 +504,35 @@ campaignId, playerId, body, nowMs })` – záměr na takt `tickOfMs(now) + 2`; �
 
 ## Příprava a vyslání tažení (Ú6.6)
 
-Panel Vojsko (`web-ui.md`) posílá **plán** (`CampaignPlan`, `application/plan-campaign.ts`): velitel
-(`PersonRef` – muž rodu od 16 let), volitelně zástupce, vsi rodu s výběrem (`lineMen`, přihlášení
-`villagers`, nucení `forced`), shromaždiště, cíl, `groups` (`together` / `by-village`), rozkaz
-ke vzdaným (`surrendered`: `kill` / `lead` / `leave`, uloží se do `CampaignState.surrendered`)
-a `food` (kg obilí ze zásob shromaždiště).
+**Zrušeno** (groups.md, bod 1 a 3; Martin 6. 12. 2026: „Tažení jako samostatná věc zaniká – útok na
+ves je rozkaz Útok pro skupinu vedenou ve scéně“): plán a vyslání tažení z panelu Vojsko (plán,
+odhad, ověření cesty, nábor dobrovolníků a nucených, vyslání) zmizely i s panelem. Útok na ves je
+rozkaz Útok skupiny ve scéně (`journey.md` – Útok skupiny na ves), muže do skupiny bere hráč, koho
+vybere. Tažení vzniklá dřív běží dál a worker je převádí na výpravu (`convert-campaigns.ts`).
+Z poloh vsí zůstává `villagePlace` a `villageStandingPlace` (`application/village-place.ts`): branka
+dvorce `villageGate` (`departure.ts`; bez hotového dvorce `villageCentre`), odtud vyráží výprava
+(`journeyHome`), útěk a posel (`villageStart` v `campaign-tick.ts`); ves bez obydlí má střed místa
+pro ves.
 
-- **`prepareCampaign`** je jediné ověření, které používá odhad i vyslání: rod hráče, jen **vlastní
-  vsi** (`findPlayerVillage` přes aktivní sídla držitele – ves spravovaná cizí hráčem sem nepatří,
-  právo `war` ve `STEWARD_RIGHTS` chybí), žijící vsi, velitel a zástupce mezi vybranými muži rodu,
-  cíl (ves cizího rodu, žijící; **cíl v ochraně se odmítne** – nová ves `villageProtected`, rod
-  nováčka `houseProtectedUntil` + `protectedReason`, ochrana rodu platí jen když mezi rody neběží
-  válka), jídlo (nejvýš zásoba shromaždiště bez osiva a nosnost mužů), **cesta ze vsi ke
-  shromaždišti** (Martin 17. 11. 2026 – „Nesmí do tažení“; `routeLeads`: `routeLeg` z branky
-  dvorce `villageStandingPlace` po trase `worldRoute` a mřížkách dne `today` – týž test jako průvod
-  do hradiště `refugeLeg`; mapy a vsi načte `PlanWorld` přes `PlanDeps.cells` jako pohled varování,
-  mřížky `PlanDeps.grids`; ves shromaždiště se nezkouší) – odříznutá ves dá `CAMPAIGN_REASONS.noRoute`
-  „Ze vsi ke shromaždišti cesta nevede – otevře ji až zemská stezka.“ (panel Vojsko ho ukáže jako
-  ostatní důvody a vyslání zašedne). Napřed, ještě před vsemi plánu, **cesta ze shromaždiště
-  k cíli** (návrh Clauda – plyne z „Nesmí do tažení“; `routeLeads` z branky shromaždiště k brance
-  cíle `villageStandingPlace`) – odříznuté shromaždiště nebo cíl dá `CAMPAIGN_REASONS.noTargetRoute`
-  „K cíli cesta nevede – otevře ji až zemská stezka.“ (jinak by vojsko stálo u okraje navždy).
-  Tažení vzniká jen přes `launchCampaign` (`newCampaign` nikdo jiný nevolá) – NPC velitel
-  (`npc-commander.ts`) jen vede vzniklá tažení, nová nezakládá. Odhad: `CampaignEstimate`
-  (síla `armyStrength` po vsích s pokrytím nástroji, počty mužů, cesta ve dnech vzdušnou čarou
-  ≈ 3,5 m/s, na kolik dní vystačí jídlo, `ambush`, `liveCommand`). **Poloha shromaždiště, cíle
-  i domovů** (`villageStandingPlace` v `plan-campaign.ts`): branka dvorce `villageGate`
-  (`departure.ts` – `dwellingGatePoint` dvorce; bez hotového dvorce `villageCentre`) – odtud vyráží
-  i výprava (`journeyHome`), útěk a posel (`villageStart` v `campaign-tick.ts` – evakuace, posel,
-  volby `refugeOptions` i správce); dřív kotva `villageAnchor` – střed dvorce v buňce stavby, únik
-  z ní (oprava Úlohy 5 plánu 2026-11-16-dense-forest). Ves bez obydlí má střed místa pro ves
-  (`villagePlace`). Jen nově plánovaná tažení – běžící nesou uložené body.
-- **`musterOf`** (`domain/war/muster.ts`): vesničané 16–44 let (`villagerCandidates`); příbuzní
-  v cíli (`kinInTarget` – příchozí ze sousední mapy ve směru cíle: muž, jeho žena nebo rodiče) →
-  neochotný; ostatní losují vlastním losem (`musterSeed` = seed vsi + cíl) s pravděpodobností
-  `volunteerShare` (30 % + 0,5 % za bod štěstí nad 50, hlad +15 %, vdovská domácnost × 0,5 – čísla
-  `WAR.muster`). `volunteers` jsou id přihlášených, `others` ostatní způsobilí (kandidáti na rozkaz).
-  Server přijme v `villagers` jen dobrovolníky a v `forced` jen ostatní způsobilé.
-- **`launchCampaign`** (`application/launch-campaign.ts`; **volající drží zámek hráče** – web
-  `guardedAction`): ověří, `startWarByAttack` (mezi rody neběží válka = přepadení, válka začne
-  vysláním), pro každou ves **verzovaným zápisem** pošle muže pryč (`sendAway`, `away: campaign`
-  s `refId` = id tažení, bez `untilDay` – návrat řeší tažení; doma pak nepracují ani nejí), shromaždiště
-  odečte jídlo, nařízený útok na příbuzné (nucený, nebo muž rodu s příbuznými v cíli) přidá vsi
-  `{ day, points: 5 }` do `happiness.deaths` (−5 štěstí na rok za každého, strop úmrtí 20), založí
-  tažení (`newCampaign`, seed z `SeedSource`) a záměr `set-out` (`queueCampaignIntent`). Nepovede-li
-  se uložit další ves, vrátí muže, jídlo i štěstí do vsí, kam už sáhl (`release`). Koně zůstávají
-  ve vsi (jezdec má `mounted`, síla z koně se počítá).
 - **Zásoby** (`domain/war/supplies.ts`): `campaignSupplies(men, horses, carts, days)` → potřeba
   1 kg/muž/den, nosnost 25 / 80 / 400 kg. Zatím se vezou jen muži (koně a vozy v plánu nejsou).
-- **Dezerce** (`domain/war/desertion.ts`, `desert` v `campaign.ts`): v denním kroku venku nucený
-  (`CampaignMember.forced`) dezertuje s los ze seedu tažení, dne a pořadí muže – 5 % denně, s příbuznými
-  v cíli (`CampaignMember.kin`) 15 % (`WAR.desertion`); `status: 'deserted'`. Dezertér s příbuznými
-  v cíli cíl varuje: do schránky cílové vsi jde `threat-signal` s `army-seen` (den po dni dezerce;
-  body `army-seen` vlastní schránka zatím nemá – signál hrozby je stávající tělo). Dezerce z hladu
-  živě vedeného tažení a odchod dezertéra z bojiště: Hráč ve vsi a mimo ni – Živé vedení bez rozkazu.
+- **Dezerce** (`domain/war/desertion.ts`, `desert` v `campaign.ts`): dezerce nucených odpadla s náborem;
+  zůstává jen dezerce z hladu (`deserters` – ≈ 5 % mužů denně kromě vůdce, `status: 'deserted'`).
+  Dezerce z hladu živě vedeného tažení a odchod dezertéra z bojiště: Hráč ve vsi a mimo ni – Živé
+  vedení bez rozkazu.
 - **Dezertér jde domů hned** (Martin 15. 11. 2026; `sendHome` v `campaign.ts`, `deserterHomeDay`
-  v `desertion.ts`): v den dezerce (hlad i nucení) dostane jeho ves den nato `away-ends`
-  (`refId` = id tažení, `personIds`, `untilDay`, `deserted`) – ve vsi je pryč jen do dne dezerce +
-  cesta domů (`endAway` – `PersonAway.deserted`, `returnHome` – kronika „Z tažení utekl domů sedlák
-  Bořivoj.“, `people-back` s `deserted` a `who`). Řádný návrat zapíše `applyCampaignReturn`
-  (`people-back` s `who` – „Z tažení se vrátili vojvoda Bořivoj a 2 sedláci.“; web-ui.md – Panel
-  Kronika). Cesta = `walkDays` (vzdušnou čarou
-  tempem pěšího jako `daysHome`; návrh Clauda) z místa jeho skupiny do jeho vsi (`homes`, jinak
-  shromaždiště), nejméně 1 den; strana mapy je konstanta `LANDSCAPE_SIZE × CELL_SIZE_M`, mapy se
-  nečtou. Dezertéři téže vsi se stejným dnem jdou jednou událostí. Den si nese
-  `CampaignMember.homeDay` a návrat tažení (`returnOf`) takového dezertéra už nevrací; dezertér ze
-  staršího bodu bez `homeDay` se vrací s koncem tažení jako dřív. Raněný dezertér (`wounded`) přijde
-  domů zdravý (`returnOf.wounded` bere jen aktivní) – neměněno.
-- Právo: `ACTION_RIGHTS` `planCampaign` a `launchCampaign` = `war`; ve web `lib/village.ts`
-  `planCampaignActionForPlayer` / `launchCampaignActionForPlayer` (přes `guardedAction`),
-  `lib/army.ts` je skládá s `LaunchDeps` (`GameDeps.campaigns`).
-- Testy: `domain/war/__tests__/muster.test.ts` (nábor, zásoby, dezerce, varování),
-  `application/__tests__/launch-campaign.test.ts` (plán, vlastní vsi, velitel, ochrana, jídlo,
-  vyslání, přepadení, štěstí, vrácení při selhání), e2e `multiplayer.spec.ts` (panel Vojsko).
+  v `desertion.ts`): v den dezerce dostane jeho ves den nato `away-ends` (`refId` = id tažení,
+  `personIds`, `untilDay`, `deserted`) – ve vsi je pryč jen do dne dezerce + cesta domů (`endAway`
+  – `PersonAway.deserted`, `returnHome` – kronika „Z tažení utekl domů sedlák Bořivoj.“,
+  `people-back` s `deserted` a `who`). Řádný návrat zapíše `applyCampaignReturn` (`people-back`
+  s `who` – „Z tažení se vrátili vojvoda Bořivoj a 2 sedláci.“; web-ui.md – Panel Kronika). Cesta
+  = `walkDays` (vzdušnou čarou tempem pěšího jako `daysHome`; návrh Clauda) z místa jeho skupiny
+  do jeho vsi (`homes`, jinak shromaždiště), nejméně 1 den; strana mapy je konstanta
+  `LANDSCAPE_SIZE × CELL_SIZE_M`, mapy se nečtou. Dezertéři téže vsi se stejným dnem jdou jednou
+  událostí. Den si nese `CampaignMember.homeDay` a návrat tažení (`returnOf`) takového dezertéra
+  už nevrací; dezertér ze staršího bodu bez `homeDay` se vrací s koncem tažení jako dřív. Raněný
+  dezertér (`wounded`) přijde domů zdravý (`returnOf.wounded` bere jen aktivní) – neměněno.
+- Testy: `domain/war/__tests__/` (zásoby, dezerce, varování).
 
 ## Boj muž po muži (Ú6.8)
 
@@ -679,7 +635,7 @@ roll, pick)` – zásah, když `roll` < šance, zasažený váhou podle plochy. 
 bojovníci, pose, rng, dovednost?)` – dovednost `Fighter.bowSkill` (muž rodu z `CampaignMember.bowSkill` /
   `Defender.bowSkill`; chybí = vesničan 20; hod z ochozu pevně 20); **v kruhu žádný viditelný nepřítel → nestřílí**
   (`{ fired: false }`, cooldown zůstane, žádný los), jinak dva losy taktu (`roll`, `pick`) – šíp smí
-  trefit vlastního. `CampaignMember.bowSkill` nastaví `launchCampaign` (`bowSkillOf` muže rodu);
+  trefit vlastního. `CampaignMember.bowSkill` nastavilo zrušené vyslání tažení;
   starší tažení ho nemají.
 - **Testy** – `__tests__/battle.test.ts` (příklad war.md 5 vs. 25 ran, u domu 5 ran po 2 s; bod
   zlomu 30 % / 45 %, velitel zůstane; poslední muž rodu doma pod řízením hráče – nejníž 10, uteče
@@ -764,7 +720,7 @@ capacityKg)` dostane nosnost skupiny (lidé a vozy – `capacityOf`), tažení j
 
 groups.md – bod 1, Rozhodnutí plánu 17 (Martin 6. 12. 2026: „Ano“): tažení jako samostatná věc
 zaniká, běžící tažení jde dál jako výprava se **stejným id** – odkazy `away.refId` ve vsích sedí.
-Nová tažení zatím vznikají dál (panel Vojsko – zruší ho úloha B11) a převedou se v dalším kole.
+Nová tažení nevznikají (panel Vojsko je zrušený, groups.md, bod 1); běžící se převedou v dalším kole.
 
 - **Doména** – `domain/war/campaign-to-journey.ts`: `canConvertCampaign(state)` – ne ve fázi
   `raiding`, v boji (`battle.outcome` `ongoing`) ani před odesláním jeho výsledku (`raidDay`), ne
@@ -801,7 +757,7 @@ clock, people?, others?)` →
   výpravy z domovské vsi; pak `journey` + `journey_checkpoint` (se schránkou) a tažení `done` (bod
   `phase: 'done'` přes `jsonb_set`).
 - **Worker** – `CampaignLoopDeps.convert` v kole před `stepCampaigns` (`docs/code/worker.md`);
-  `WORKER_CONVERT_CAMPAIGNS=0` převod vypne (jen e2e testy nájezdu tažením, než je přepíše B11).
+  `WORKER_CONVERT_CAMPAIGNS=0` převod vypne (e2e ho už nepoužívají).
 - **Testy** – `campaign-to-journey.test.ts` (pochod → stejní lidé, poloha, cíl a jídlo a výprava
   jde dál; nájezd a boj null, po boji převod se ztrátami a kořistí; víc vsí bez `others` null, s nimi
   výprava s `homes` a cestou domů každý hlouček do své vsi),
@@ -1233,7 +1189,7 @@ výchozí návrh Clauda; tempo, rány, šíp a padlí z `WAR.pace`, `WAR.combat`
 ## Vojsko proti hlídce (plán 2026-12-05-patrols – Úlohy 12a až 12c)
 
 patrols.md – Vojsko proti hlídce (návrh Clauda). Doména (12a), vyslání a doručení (12b); web
-(12c – cíl v panelu Vojsko) `docs/code/web-ui.md` – Panel Vojsko – Cíl hlídka.
+(12c – cíl v panelu Vojsko, zrušeno).
 
 - **Cíl** – `CampaignState.target` je `CampaignTarget` (`CampaignVillage` + `patrol?`):
   `CampaignPatrolTarget { key, journeyId, partyId, houseId, homeVillageId }` – bod registru
@@ -1262,16 +1218,7 @@ army-losses }` – padlí `killed`, ranění ležící obránci, `turnHome` jen 
   (`CampaignAttack { defenderHouseId, day }` – válka koncem boje jako přepadení, `startWarByAttack`).
   Obojí i po ústupu (`withdrawn`). Výprava ztráty převezme – `docs/code/journey.md` – Vojsko proti
   hlídce. `CampaignOutbox` má pro doručení pole `journeyCommands?` a `attacks?` (plní Úloha 12b).
-- **Vyslání** (12b – `plan-campaign.ts`, `launch-campaign.ts`) – `CampaignPlan.targetPatrolKey`
-  (klíč bodu registru) s `targetVillageId` = domovská ves hlídky; `PlanDeps.patrols`
-  (`PatrolRepository.byKey`). `loadPatrolTarget`: bod stojí a patří té vsi (`noPatrol`), mapu
-  hlídky drží hráč (`settlements.holderAt` – `patrolOffMap`), rod hlídky není vlastní (`ownPatrol`),
-  domovská ves a rod jako cílová ves (`loadTarget` – živý cizí rod mimo ochranu, rod hlídky = rod
-  vsi); příbuzní (`kinInTarget`) podle mapy domovské vsi, cesta ze shromaždiště k místu hlídky
-  (`routeLeads`). `targetPlace` = `CampaignTarget` s `patrol`, `cell`/`pos` = místo hlídky.
-  `launchCampaign` na hlídku válku nezačne – tažení nese běžící válku (`wars.activeBetween`),
-  nebo `warId` null (`CampaignState.warId`, `LaunchResult.warId`; sloupec `campaign.war_id` bez
-  `NOT NULL` – migrace `0060_campaign_patrol_war`).
+- **Vyslání** (12b) – zrušeno (groups.md, bod 1; Martin 6. 12. 2026): plán a vyslání tažení na hlídku zmizely, hlídku napadá skupina rozkazem Útok (`journey.md` – Útok skupiny na ves). Registr hlídek (`PatrolRepository.byKey`) a smyčka níž zůstávají pro běžící tažení.
 - **Smyčka** (12b – `step-campaigns.ts`) – `StepCampaignsDeps.patrols` dostane jen tažení s cílem
   hlídka a jen mapu cíle (`computeCampaign` filtruje políčka `onCells`); domovskou ves si takt
   vyžádá sám (`MissingData`). `computeWithLoads` slučuje `journeyCommands` a `attacks` přes kola,
@@ -1286,8 +1233,7 @@ army-losses }` – padlí `killed`, ranění ležící obránci, `turnHome` jen 
   `patrols: gameDeps.patrols` a `fightDeliveryDeps(gameDeps)` (`packages/server` – `warDepsOf`).
 - **Testy** – `war/__tests__/patrol-campaign.test.ts` (vojsko u hlídky zahájí boj, po boji ztráty
   a útok, hlídka odešla → domů, tažení bez cíle hlídka se registru neptá, po kouscích = vcelku,
-  `applyArmyCasualty`); `application/__tests__/launch-campaign.test.ts` – cíl hlídka (místo hlídky,
-  válka nezačne, s běžící válkou ji nese, odmítnutí); `step-campaigns-patrol.test.ts` (ztráty
+  `applyArmyCasualty`); `step-campaigns-patrol.test.ts` (ztráty
   a přepadení jednou i po pádu před smazáním schránky, výprava za taktem boje, registr jen mapy
   cíle, tažení na ves se neptá); `patrol-repository.db.test.ts` (`byKey`).
 
@@ -1364,7 +1310,7 @@ from)` totéž jen mezi dveřmi ve stejné souvislé oblasti (`marchAreas`, O(1)
   Start v neprůchodné buňce: oblasti průchodných sousedů (muž na hradbě, ve vodě); ze stavby nebo
   stěny bez průchodného souseda oblast nejbližší průchodné buňky (`nearestPassable`) – lidé stojí
   ve středu domu a dům s pozemkem zabere v mřížce 2,5 m mnoho buněk (oprava Úlohy 8, e2e
-  `multiplayer-war` – útěk do lesa).
+  `group-raid` – útěk do lesa).
   Použití: `refugeOptions` (les → `no-forest`), `Evakuace – Ukrýt v lese`, postoj `planDefense` (null
   → při přesile vzdání, jinak obrana); bod zlomu v bitvě (`rout.ts`) míří k nejbližším dveřím bez
   ohledu na dosažitelnost (levný dotaz po tiku).
@@ -1821,7 +1767,7 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   stačí průvod nebo posel (`alarmOn`). **Mapa tažení:** `campaignView` – `CampaignView.flights`
   (`CampaignViewFlight` – `refugees` | `messenger`, políčko, poloha, lidí, kusů, `mounted`) jen v
   dohledu vlastních mužů na nohou na téže mapě (mřížka jen na mapě cíle, jinde dohled jako v lese);
-  ikony v `CampaignMap` – Ú15. Scéna: scene.md – Průvod uprchlíků a posel. Testy
+  ikony na mapě tažení (zrušena) – Ú15. Scéna: scene.md – Průvod uprchlíků a posel. Testy
   `scene-view.test.ts` (vlastní vždy – vzhled, směr, stádo, vozy, bez padlých; „jen lidé“ a ukrytí;
   útočník mimo dohled nic, v dohledu skupina, posel; ukrytou ne; cizí hráč jen z domů; jiná mapa,
   hradiště a chycení nic; `campaignView.flights`), `application/__tests__/war-scene.test.ts`
@@ -1829,15 +1775,16 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   (`alarmOf`, scéna bez boje a pochodu), `refugee-march.test.ts` (hlouček, děti, stádo za lidmi,
   posel pěšky i na koni, `alarmAt`), e2e `multiplayer-war.spec.ts` (varovaná ves B – deset uprchlíků
   se stádem a posel, vojsko A doma – `data-war-refugees`, `army-cow`, snímek `uprchlici.png`).
-- **Mapa tažení, měření a e2e (Ú15).** Ikony skupin uprchlíků a poslů na mapě tažení
-  (`CampaignMap` – `FlightMarks` z `CampaignView.flights`; web-ui.md – Varování a útěk v rozhraní).
+- **Mapa tažení, měření a e2e (Ú15).** Ikony uprchlíků a poslů na mapě tažení zmizely s mapou
+  (groups.md, bod 1; web-ui.md – Varování a útěk v rozhraní).
   Pohled na varování levněji: volitelný `AlarmViewDeps.grids` (`MarchGridMemo` – `AlarmWorld` ho
   předá světu tažení) a web drží stavy vsí přes dotazy (`VillageMemory`, `withVillageMemory` –
   `packages/server/village-cache.ts`); měření `apps/worker/scripts/measure-alarm-view.ts`
   a `measure-campaigns.ts` (scénáře „varování 5“ a „pochod 15 + varování 5“) – worker.md – Výkon.
-  E2E `multiplayer-war.spec.ts` – „ves B varovaná utíká do hradiště pána a po odtažení vojska se
-  vrátí“ (záměr `alarm-flee`, `refuge-arrive` v hradišti pána, hosté `refuge`, Vrátit se zašedlé
-  s vojskem na mapě, po odtažení lidé doma).
+  E2E `multiplayer-war.spec.ts` – „ves B varovaná před skupinou utíká do hradiště pána a po odchodu
+  skupiny se vrátí“ (varování v bodu výpravy A, záměr `alarm-flee` ve výpravě, `refuge-arrive`
+  v hradišti pána, hosté `refuge`, po konci výpravy Vrátit se a lidé doma). Skupinu na mapě vsi
+  „Vrátit se“ zatím nehlídá – `threatOf` (`refuge-return.ts`) čte jen tažení.
 
 ## Výsledky nájezdu a kořist (Ú6.10)
 
@@ -1881,7 +1828,7 @@ co se stalo, a pošle to do schránek vsí na **následující den** (rozhodnut�
   `led-settled`, jen když je součet > 0 (ves bez obydlí nic). Podrobnosti: village-people.md – Otroci.
 - **Kronika obou rodů**: napadená ves z `applyRaidResult`, ves shromaždiště událostí `chronicle`
   se stejným zápisem (`raidChronicle`). Jména vsí `CampaignVillage.name` a `CampaignState.ambush`
-  plní `plan-campaign.ts` / `launch-campaign.ts`; text `raidText` v `village-view-chronicle.ts`
+  plnilo zrušené vyslání tažení; text `raidText` v `village-view-chronicle.ts`
   („Nájezd Bořivoje z vsi Lhota na ves Kněžice bez opovědi: padli 3, …“).
 - **Kořist s vojskem**: `CampaignLoot.detail` (rozpis), `people` (snímky odvedených ke dni nájezdu),
   `foodKg`/`herd` součty (stádo zpomalí návrat); odvedení i v `captives`.
@@ -1987,7 +1934,7 @@ disasters.md – Mor („Skupina lidí … se nakazí ve vsi, kde je mor, a nese
 
 - **Vojsko se nakazí** (`CampaignState.plagueUntil` = první den bez moru, `plagueCarriedUntil` – den
   styku + `PLAGUE.carryDays`, delší zůstane): při vyslání, má-li některá ves mužů mor
-  (`villageHasPlague` – nemocná nebo nakažená domácnost; `launch-campaign.ts`, den odchodu = `lastDay`
+  (`villageHasPlague` – nemocná nebo nakažená domácnost; zrušené vyslání, den odchodu = `lastDay`
   vsi), a při výsledku nájezdu ve vsi s morem (`reportRaid`; vzdání vojvody bez boje taky –
   `yieldLord`). Ves čte tažení stejně jako dřív (`villageAt` cíle), žádné další čekání.
 - **Vojsko mor přinese** (`carriesPlague`): do vyplenené vsi `RaidResult.plague` – `applyRaidResult`
@@ -2009,8 +1956,7 @@ disasters.md – Mor („Skupina lidí … se nakazí ve vsi, kde je mor, a nese
   z ochrany a uprchlíci v hradišti mor nenesou.
 - Testy `war/__tests__/raid-plague.test.ts` (nájezd na ves s morem – vojsko nese 30 dní, návrat
   nakazí muže i odvedené; nakažené vojsko nakazí i zavřenou ves; po 30 dnech tažení beze změny;
-  zavřená ves – karanténa; zajatci; výjezd; útočiště a posel), `launch-campaign.test.ts` (muži z vsi
-  s morem), `prisoners.test.ts` (propuštěný z vsi s morem).
+  zavřená ves – karanténa; zajatci; výjezd; útočiště a posel), `prisoners.test.ts` (propuštěný z vsi s morem).
 
 ## NPC velitel, zástupce a rozpad (Ú6.12)
 
@@ -2083,7 +2029,7 @@ men, from)` → `{ fort, segment, at, method, hours }` | null. Mezery, průlomy 
   i zástupce). Vede-li jiný muž, hráčův `turn-back` se zahodí.
 - **Rozpad** (`disband`): boj končí (`leaveBattle`), `phase = 'disbanded'`, živí muži se rozdělí do
   hloučků podle domovské vsi (nová id skupin, hlouček stojí u skupiny svého prvního muže) a jdou
-  domů – `CampaignState.homes` (místa vsí z přípravy, `homePlaces` v `plan-campaign.ts`), chybí-li,
+  domů – `CampaignState.homes` (místa vsí z přípravy, `villagePlace` v `village-place.ts`), chybí-li,
   do shromaždiště. Kronika všech domovských vsí a shromaždiště `campaign { step: 'disbanded' }` →
   „Výprava Bořivoje se rozpadla.“ (`village-view-chronicle.ts`), upozornění `campaign-disbanded
 { campaignId, leader }` vůdci i vazalům, jejichž muži jdou („Výprava se rozpadla.“ –
@@ -2110,7 +2056,7 @@ playerId, passageId, trust, message, today })` (jen oslovený rod, jednou; `pass
   `worldCell`); bez odpovědi platí (spící hráč nic nedělá), „Nevěřit“ = ves podle postoje (dny
   nájezdu, signál hrozby). **Zrušení:** `WarDeps.passages` – `declareWar` i `startWarByAttack`
   (přepadení po ohlášení) zavolají `voidBetween`; web `launchDeps` ho předává. **Jedno tažení**
-  (Martin 7. 11. 2026): `launchCampaign` po `campaigns.create` zavolá `bindToCampaign(houseId,
+  (Martin 7. 11. 2026): vyslání tažení po `campaigns.create` volalo `bindToCampaign(houseId,
 campaignId)` (čekající ohlášení rodu dostanou `campaignId`); `harmless(…, campaignId)` bere jen
   ohlášení téhož tažení; `stepCampaigns` (`endPassages`, `StepCampaignsDeps.passages`) po uložení
   tažení ve fázi `done` / `disbanded` (i u už skončeného) zavolá `voidOfCampaign`. DB `schema/passage.ts`,
@@ -2223,7 +2169,7 @@ expected, reply?)` (odpověď se přidá do `body` – `body || reply`); stav `c
   (souběh tří odpovědí – projde jedna, zrušení v obou směrech, odpověď dialogu v těle jednou),
   e2e `multiplayer.spec.ts` („svolání: …“, „ochrana: …“), `domain/war/__tests__/guard-campaign.test.ts`
   (hosté „bránit se“ / evakuace bez lesa = vzdání, ztráty domů, po kouscích = vcelku, padlý host = nástupnictví),
-  `summons.test.ts` (NPC vazal přesně), `launch-campaign.test.ts` (přepadení přes rozsudek).
+  `summons.test.ts` (NPC vazal přesně).
 
 ## Živé vedení a pohled na tažení (Ú6.14)
 
@@ -2238,29 +2184,10 @@ expected, reply?)` (odpověď se přidá do `body` – `body || reply`); stav `c
   druh, poloha); nic dalšího o cizí vsi. `fresh` = stav je novější než `sinceTick` dotazu.
   `leadsLive` = hráč je vůdce, velí jeho muž a ten stojí na nohou (padlý, zajatý, dezertér = ne);
   hráč bez vůdcovství i bez vlastního muže dostane null.
-- **Use-casy** (`application/campaign-view.ts`): `campaignViewFor(deps, { playerId, campaignId,
-sinceTick })` – kontrolní bod z úložiště, mřížka mapy cíle jen při boji (mezipaměť `grids`, klíč
-  `políčko@den`), domy cílové vsi jen s něčím objeveným. `commandCampaign` – pokyn
-  (`CampaignCommand`: `lead` s cílem `place` / `building` / `fighter` / `home`, `order`,
-  `surrendered`, `presence`) → záměr na takt teď + 2 (`queueCampaignIntent`), výsledek
-  `CampaignCommandResult` – `{ queued: true, tick }` (takt záměru), nebo `{ queued: false, reason }`.
-  Odmítne (`refused`, bez důvodu): hráč, který živě nevede (vazal, cizí hráč, velí jiný muž, padlý
-  či zajatý velitel), místo mimo mapu nebo dál než sousední políčko velitele (kromě mapy cíle),
-  neobjevený dům, cizí muž mimo dohled nebo ležící, neznámá skupina. `unreachable` (důvod u kurzoru):
-  místo na mapě, na které skupina velitele na pochodu stojí, kam nedojde vůbec (`reachableGoal` →
-  null – Pohyb vojska); cíl ve vodě, ke kterému dosažitelné místo je, přijme s místem kliku a posune
-  ho tažení. Přítomnost smí poslat jen vůdce živého tažení.
-- **Seznam v panelu Vojsko** (`campaignsOf` → `CampaignSummary` s `leads`; Úloha 6.17, návrh
-  Clauda v mezích specu – vlastní muže hráč vidí vždy): běžící tažení, která hráč vede, i ta, ve
-  kterých jdou jeho muži jako vazala ve službě. Vazal tažení otevře a sleduje svými muži (pohled
-  výš), vést smí jen vůdce (`liveCommand` jen u vůdce, tlačítko nese `data-leads`).
+- **Use-casy a rozkazy z mapy tažení** (pohled na tažení a pokyny vůdce `lead`, `order`, `surrendered`, `presence`) a **seznam tažení v panelu Vojsko** zrušeny (groups.md, bod 1; Martin 6. 12. 2026) – živé vedení z mapy zmizelo, skupinu vede hráč ve scéně rozkazy výpravy (`journey.md`). Běžící tažení se převádějí na výpravu.
 - **Úložiště:** `CampaignRepository.activeOf(playerId)` – běžící tažení vůdce nebo s muži hráče
   (`state->'members' @> [{ playerId }]` v kontrolním bodu).
-- **Cizí mapa** (`apps/web/lib/foreign-map.ts`): krajina políčka (veřejná – prázdné z
-  `cellLandscapeSeed`, se vsí z uloženého seedu sídla přes `createCampaignCells`) jako
-  `LandscapeTransfer`; vrstvu překážek si prohlížeč vygeneruje ze seedu vrstvy. Jen pro účastníka
-  a jen mapu cíle, políčko vlastního muže a jeho sousedy; stavby nese `CampaignView.discovered`
-  a od Úlohy 11 i `CampaignView.known`.
+- **Cizí mapa** (`apps/web/lib/foreign-map.ts`) pro sledování tažení zrušena (groups.md, bod 1).
 - **Znalost rodu** (lord-control.md – Co vojvoda vidí: Znalost rodu, Tažení se jinak nemění; plán
   2026-11-13 – Úloha 11 a kolo oprav; `domain/war/campaign-knowledge.ts`). Boj, pohyb, kořist,
   varování ani výsledek nájezdu se nemění; opevnění cíle vidí útočník v boji jako dřív.
@@ -2276,8 +2203,8 @@ sinceTick })` – kontrolní bod z úložiště, mřížka mapy cíle jen při b
     a pohled hráče; takt ji nekopíruje (`campaignTick` – mění se jen novým objektem). Bod, který
     znalost nezapisuje (`recordsKnowledge` – bez `houseId`, z doby před Úlohou 11), pokračuje bit po
     bitu jako dřív (hlídá otisk v `alarm-types.test.ts`).
-  - **Rod vůdce** `CampaignState.houseId` (volitelné, `newCampaign` – `launchCampaign` ho dá
-    z `prepared.house`): znalost z tažení dostane jen on (muži vazalů ve službě ji svému rodu
+  - **Rod vůdce** `CampaignState.houseId` (volitelné, `newCampaign` – dávalo ho zrušené
+    vyslání tažení): znalost z tažení dostane jen on (muži vazalů ve službě ji svému rodu
     nedoplní – návrh Clauda, `docs/design/lord-control.md` – Co vojvoda vidí: Znalost rodu).
   - **Vydání** `CampaignStep.knowledge` (`KnowledgeOut[]`): v taktu, kdy nájezd skončí (výhra,
     porážka, obrat, rozpad – fáze přestane být `raiding`), `shareTarget` – `seen` mapy cíle; bod
@@ -2291,34 +2218,19 @@ sinceTick })` – kontrolní bod z úložiště, mřížka mapy cíle jen při b
     – dům ze starší znalosti, na jehož místo muži jistě dohlédli a neviděli ho, zmizí;
     `docs/code/journey.md` – Znalost rodu). Bez `StepCampaignsDeps.knowledge` se zahodí a bod se
     kvůli ní neukládá. Worker obojí předává v `campaignDeps`.
-  - **Pohled** – `knowledgeOfTarget` (`KnowledgeOfTargetDeps`: `knowledge`, `houses`) přečte znalost
-    rodu hráče o mapě cíle – jeden dotaz na pohled; rod vůdce ze stavu, vazal ve službě vidí znalost
-    svého rodu. `knownTarget` ji sloučí s tím, co viděli muži tažení na mapě cíle (`targetSeenOf`;
-    `mergeKnowledge` i s pokrytím – znalost jiné vsi jen stopou) a vynechá objevená obydlí (pohled je
-    nese živě), opevnění (útočník ho vidí ze stavu vsi jako dřív) a obydlí, na jejichž místo muži
-    tažení dohlédli (stopa, `inSight` s mřížkou pohledu) a ve vsi už nejsou; jinak „stará zpráva“ –
-    dům, který už nestojí, zůstane. Výsledek nese `CampaignView.known` a `WarSceneView.known`
-    (`warSceneOnMap`, útočník na mapě cíle); bez znalosti i pohledu tažení pole chybí. Na mapě po
-    cestě nese `WarSceneView.known` znalost rodu té mapy, jak je (`knowledgeOfCell` – rod jako
-    `knowledgeOfTarget`, jeden dotaz na pohled; Úloha 12b), kreslení ve scéně tažení – Ve scéně –
-    Cizí mapa. `campaignViewFor` načte obydlí cílové vsi (s něčím objeveným, nebo
-    se stopou tažení na mapě cíle – kvůli zániku) z mezipaměti po dnech `CampaignViewDeps.targets`
-    (`TargetDwelling`, klíč `villageId@den` – jako `defenders` scény války; web `TARGETS` v
-    `apps/web/lib/campaign.ts`) a znalost, mřížku i obydlí čte souběžně. `commandCampaign` s cílem
-    `building` přijme i dům ze znalosti (`dwelling:<id>` – pochod na místo, kde ho rod viděl).
+  - **Pohled** – `knowledgeOfTarget` (`KnowledgeOfTargetDeps`: `knowledge`, `houses`; `application/map-sight.ts`)
+    přečte znalost rodu hráče o mapě cíle – jeden dotaz na pohled. `knownTarget` ji sloučí s tím, co
+    viděli muži tažení na mapě cíle (`targetSeenOf`; `mergeKnowledge` i s pokrytím) a vynechá
+    objevená obydlí, opevnění a obydlí, na jejichž místo muži dohlédli a ve vsi už nejsou; jinak
+    „stará zpráva“. Výsledek nese `WarSceneView.known` (`warSceneOnMap`, útočník na mapě cíle); na
+    mapě po cestě `knowledgeOfCell` (Úloha 12b).
   - **Testy** – `campaign.test.ts` (znalost jen na cizích mapách, vydání na konci, opevnění, ohrady,
     kostel a další stavby v dohledu, pohled nečte žádnou ves navíc – ves po cestě se stavbami,
     prázdná mapa se stopou, po kouscích, z JSON a ze zmraženého bodu = vcelku; s rodem i bez něj
     stejné – vzdání, boj s padlými, rozpad, bod bez znalosti), `step-campaigns.test.ts` (rod ze
-    stavu i podle hráče), `campaign-view.test.ts` (známé domy dřív, než je vojsko spatří, rozkaz
-    k nim, zaniklý dům do pohledu na jeho místo, vazal, obydlí z mezipaměti po dnech),
-    `war-scene.test.ts` (útočník na mapě cíle, vlastní stopa, obránce bez znalosti).
-- **Testy:** `application/__tests__/campaign-view.test.ts` (Review Focus 4 – cizí muž, mrtvý
-  a zajatý velitel, neobjevený dům, obránce skrytý v lese, cizí hráč = null; místo ve vodě – takt
-  záměru a `unreachable`), `domain/war/__tests__/campaign.test.ts` (cíl ve vodě – skupiny dojdou na
-  břeh),
-  `domain/war/__tests__/sight.test.ts`, `raid-campaign.test.ts` (objevený dům), e2e
-  `multiplayer.spec.ts` („živé vedení: …“ – tažení zapsané přímo do DB, worker vedle).
+    stavu i podle hráče), `war-scene.test.ts` (útočník na mapě cíle, vlastní stopa, obránce bez znalosti).
+- **Testy:** `domain/war/__tests__/campaign.test.ts` (cíl ve vodě – skupiny dojdou na břeh),
+  `domain/war/__tests__/sight.test.ts`, `raid-campaign.test.ts` (objevený dům).
 
 ## Ve scéně – napojení na hru
 
@@ -2381,36 +2293,7 @@ alarm.owner.lordId, den)` (`people` ve `WarSceneDefender` z téže mezipaměti);
   poslední, kdo z vsi vyšel (`drivenHerd` za ním), a zmizí s posledním, kdo doběhl; stádo
   s vojskem `herdOf` za skupinou (poloha a směr chůze). Scéna kreslí nejvýš `SCENE_HERD_MAX` (24)
   kusů – krávy (jiný dobytek scéna vojska nemá).
-- **Cizí mapa** (`warSceneOnMap(deps, { playerId, campaignId, cell })`; web `?scene=x,y` na route
-  tažení, web-ui.md – Cizí mapa ve scéně): útočník – účastník tažení (vůdce i vazal ve službě,
-  `isCampaignParticipant`) – vidí ve 3D mapu, na které jeho vojsko stojí. Pohled `attack`: vojsko
-  tažení celé, obránci jen v dohledu jeho mužů na nohou (mřížka mapy cíle při boji jako
-  `campaignView`), hradby bojiště, z cílové vsi jen objevené domy (`WarSceneView.buildings` –
-  `discovered`, poloha a natočení; nic dalšího o cizí vsi). Domy a opevnění cílové vsi z mezipaměti
-  `defenders` (`WarSceneDefender.buildings`, klíč `ves@den`). null – cizí hráč, konec tažení
-  (`done`, `disbanded`) nebo vojsko na mapě nestojí → scéna jde za vojskem (design „mapu po mapě“):
-  zeptá se na pohled na tažení a přepne se na mapu, kde teď stojí velitel, jinak vlastní muž, jinak
-  spojenec (web `followCellOf`); na ves se vrátí jen po konci tažení, když vojsko přijde na mapu
-  sídla ve scéně, nebo když ho pohled nemá nikde jinde. Dokud na mapě stojí kterákoli skupina
-  vojska, scéna zůstane (návrh Clauda – za velitelem jde, až mapu opustí všichni). Scéna se závojem mlhy
-  (design „Mlha války na cizí mapě“); vlastní vsi útočník vidí jen na své mapě. Vazal vidí jako
-  vlastní stranu celé vojsko tažení i se zdravím mužů pána (návrh Clauda – je jeho součástí).
-  - **Co rod zná** (lord-control.md – Co vojvoda vidí: „Při dalším výjezdu i tažení je mapa od
-    začátku odkrytá tam, kde už rod byl, a stavby na ní stojí.“; plán 2026-11-13 – Úloha 12b):
-    `WarSceneView.known` na každé mapě, kde vojsko stojí – jeden dotaz na pohled, v taktu workeru
-    se nečte. Na mapě cíle `knownTarget` jako dřív (objevená obydlí mají přednost, opevnění ze
-    stavu vsi, dům, na jehož místo muži dohlédli a ve vsi není, se nepošle), na mapě po cestě
-    znalost rodu té mapy (`knowledgeOfCell`; rod vůdce ze stavu, vazal ve službě svůj, bod bez
-    `houseId` podle hráče) sloučená s tím, co tam tažení vidí teď (`knownOnWay` –
-    `mergeKnowledge` se `CampaignState.seen` té mapy, jako výjezd): stará zpráva platí jen mimo
-    dohled – dům, který mezitím shořel, v dohledu vojska nestojí a nový ano (návrh Clauda po
-    závěrečné recenzi). Obránce znalost útočníkova rodu nedostane (`warSceneFor` ji nečte,
-    `warSceneOnMap` jen pro účastníka). Scéna: stavby, jak je rod naposled viděl, stojí od začátku
-    vedle objevených domů (opevnění ze znalosti jen na mapě po cestě – na mapě cíle ho útočník vidí ze stavu vsi) a stopa rodu odkryje šeré místo k mlze války –
-    dohled vojska zůstává jasný (web-ui.md – Cizí mapa ve scéně). Boj, pohyb, kořist, varování ani
-    výsledek se nemění. Testy `war-scene.test.ts` (mapa po cestě, shořelý dům v dohledu, vazal, bod
-    bez rodu, obránce),
-    `war-scene-view.test.ts` (`foreignVillageOf`), e2e `multiplayer-war.spec.ts`.
+- **Cizí mapa** (`warSceneOnMap`; web `?scene=x,y` na route tažení) zrušena (groups.md, bod 1; Martin 6. 12. 2026) – scéna vsi ukazuje jen válku na mapě sídla, útok na cizí ves vede skupina rozkazem Útok (`journey.md` – Útok skupiny na ves). Znalost rodu o mapě cíle (`knownTarget`, `knowledgeOfCell`) zůstává v jádru: `WarSceneView.known`, Co rod zná – Znalost rodu výš.
 - **Plynulost mezi snímky** (scene.md – Vojsko, boj a mlha války): snímek je uložený kontrolní bod
   tažení, který worker uloží po ≥ 40 taktech (10 s) nebo s událostí – a ten přijde rovnou
   (událost `war`, server-events.md – Válka; dřív se scéna ptala 2× za sekundu na týž bod). Snímky
@@ -2434,14 +2317,11 @@ alarm.owner.lordId, den)` (`people` ve `WarSceneDefender` z téže mezipaměti);
   a útěk ze stavu vsi i po odchodu vojska, další den nic;
   útočník na své mapě; cizí sídlo; `warSceneOnMap` – obránci v dohledu, jen objevené domy, obránce
   cizí domy nedostane, cizí hráč / jiná mapa / konec tažení = null, vazal ve službě), web
-  `lib/__tests__/war-scene-view.test.ts` (i výběr mapy `watchCellOf`, další mapa `followCellOf`,
-  závoj na cizí mapě, cizí ves z domů, takt pochodu, útěk po okrajích lesa, stádo za skupinou,
+  `lib/__tests__/war-scene-view.test.ts` (takt pochodu, útěk po okrajích lesa, stádo za skupinou,
   rozhodnutý boj s padlými), `army.test.ts` (plynulý pochod `marchAt`), `battle-fx.test.ts` (rána
   podle zásahů, rány z vynechaných taktů `strikeTicks`), e2e `multiplayer-war.spec.ts` (napadená
   ves B má ve scéně vojsko – `data-war-men` na plátně, útěk do lesa se stádem – `armyStats`
-  `army-cow` = ovce v lese, vojsko doma u A, B ho pak nevidí; útočník A přepne scénu na mapu vsi
-  B – `foreign-scene`, `data-war-men`, `armyStats`, vojsko přejde na sousední mapu – nová
-  `data-cell` a vojsko dál, po návratu domů zpět na ves), db
+  `army-cow` = ovce v lese, vojsko doma u A, B ho pak nevidí), db
   `campaign-repository.db.test.ts` (`activeAgainst`).
 
 ## Začít znovu během nájezdu (14. 11. 2026)
@@ -2509,11 +2389,9 @@ escheat.ts` – `escheatVillage` + konec vlády vojvody dnem vzdání, `endedDay
   stav pro jakýkoli den (jako spící ves – Ruling 40). Výjezd (bez volby) dál `villageAt` null
   a `villageGone`.
 - **Staré vojsko** – `ledByEndedHouse(houseId, živý rod)` (`application/campaigns.ts`): tažení
-  s `houseId`, které není živým rodem hráče. `campaignsOf` s `houses` ho vůdci nevrací (vazal ve
-  službě své muže vidí dál; web `campaignsOfPlayer`); `deliverOutbox(deps, outbox, leader)`
+  s `houseId`, které není živým rodem hráče. seznam tažení (zrušený panel Vojsko) ho vůdci nevracel; `deliverOutbox(deps, outbox, leader)`
   upozornění vůdci ze starého vojska zahodí (rod se hledá, jen když nějaké jde vůdci; `stepOne`
-  předává stav tažení, výjezd ne). Pohled (`campaignViewFor`), pokyny (`commandCampaign`), panel
-  (`campaignsOf`) i scéna (`warSceneOnMap`, pohled `attack` ve `warScene`) jdou přes jednu kontrolu
+  předává stav tažení, výjezd ne). Scéna (`warSceneOnMap`, pohled `attack` ve `warScene`) jde přes kontrolu
   `mayHandleCampaign(deps, state, playerId)` (`HandleCampaignDeps`): vůdce – rod tažení je živý rod
   hráče; vazal – aspoň jeden jeho muž žije ve vsi, kterou hráč drží (sídlo vsi ze
   `stampsOfVillages` je v `settlements.listActive` – ne archiv, ne vzdaná ani čekající na převod).
@@ -2527,8 +2405,7 @@ escheat.ts` – `escheatVillage` + konec vlády vojvody dnem vzdání, `endedDay
   (vedené tažení × vazal, odmítnutý takt, pád a opakovaný restart; obránce ve třech fázích,
   zpáteční cesta = archiv, dva nájezdy, uprchlíci z archivovaného hradiště, pád po převodu),
   `step-campaigns.test.ts` (worker ve všech fázích s archivovanou vsí domova, muži vazala domů
-  jednou, dvojitý restart; archiv v loaderu, upozornění starého vojska), `campaign-view.test.ts`
-  (panel bez starého vojska).
+  jednou, dvojitý restart; archiv v loaderu, upozornění starého vojska).
 
 ## Hráč ve vsi a mimo ni (14. 11. 2026)
 
@@ -2543,11 +2420,7 @@ a každých `SSE_HEARTBEAT_MS` (20 s), dokud má hráč hru otevřenou ve vidite
 (`absentTicks` je 1 herní den ≈ 86 s, tep ho bezpečně drží; server-events.md – Spojení
 `/api/events`). `GET /api/war-scene/<sídlo>` přítomnost nezapisuje (scéna se na válku ptá jen po
 otevření a mezeře, dál ji nese událost `war`). Přítomnost je po hráči, ne po vsi. Čte ji worker
-(Odpověď workeru níž). **Přítomnost vůdce u tažení** (záměr `presence`, Velení) posílá také
-spojení: s tažením v rozsahu (otevřená mapa tažení) při připojení a v každém tepu
-`commandCampaignForPlayer(hráč, tažení, { kind: 'presence' })`, odmítnutí (nevede živě) se
-zahodí – dřívější maják z prohlížeče po 20 s a server action `presence` jsou pryč (server-events.md
-– Válka).
+(Odpověď workeru níž). **Přítomnost vůdce u tažení** (záměr `presence`, Velení) se z prohlížeče už neposílá (zrušeno s mapou tažení, groups.md, bod 1) – spojení událostí zapisuje jen přítomnost hráče.
 
 **Vojvoda doma (`war/lord-home.ts`).** `AlarmOwner.lordId` = hráčův muž (`house.lord_person_id`) jen
 u sídelní vsi rodu (`house.lord_village_id`); jiná ves rodu a NPC ves ho nemají. `ownerOf`

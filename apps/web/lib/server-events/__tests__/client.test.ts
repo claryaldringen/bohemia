@@ -107,7 +107,7 @@ function harness({ visible = true }: { visible?: boolean } = {}): Harness {
 }
 
 const V1 = '11111111-1111-4111-8111-111111111111';
-const C1 = '22222222-2222-4222-8222-222222222222';
+const V2 = '22222222-2222-4222-8222-222222222222';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -133,7 +133,7 @@ describe('ServerEventsClient', () => {
     expect(h.client.status()).toBe('off');
     expect(vi.getTimerCount()).toBe(0);
     // ani výměna rozsahu ve skrytém panelu nic nezaloží
-    h.client.setScope({ campaignId: C1 });
+    h.client.setScope({ villageId: V2 });
     expect(vi.getTimerCount()).toBe(0);
     vi.advanceTimersByTime(5 * FALLBACK_MS);
     expect(h.sources).toHaveLength(1);
@@ -142,7 +142,7 @@ describe('ServerEventsClient', () => {
     // návrat do panelu: hned nové spojení se současným rozsahem, jeho `sync` = mezera → obnovy
     h.setVisible(true);
     expect(h.sources).toHaveLength(2);
-    expect(h.last().url).toBe(`/api/events?village=${V1}&campaign=${C1}`);
+    expect(h.last().url).toBe(`/api/events?village=${V2}`);
     h.last().sync();
     expect(h.resyncs).toHaveBeenCalledTimes(2);
   });
@@ -259,13 +259,13 @@ describe('ServerEventsClient', () => {
     h.last().sync();
     expect(h.resyncs).toHaveBeenCalledTimes(1);
 
-    h.client.setScope({ campaignId: C1 });
+    h.client.setScope({ villageId: V2 });
     vi.advanceTimersByTime(SCOPE_DEBOUNCE_MS - 1);
     expect(h.sources).toHaveLength(1);
     vi.advanceTimersByTime(1);
     expect(h.sources).toHaveLength(2);
     const [old, fresh] = h.sources as [FakeSource, FakeSource];
-    expect(fresh.url).toBe(`/api/events?village=${V1}&campaign=${C1}`);
+    expect(fresh.url).toBe(`/api/events?village=${V2}`);
     // starý doručuje, dokud nový nenaběhne
     expect(old.closed).toBe(false);
     expect(h.client.status()).toBe('open');
@@ -291,9 +291,9 @@ describe('ServerEventsClient', () => {
     vi.advanceTimersByTime(SCOPE_DEBOUNCE_MS);
     expect(h.sources).toHaveLength(1);
 
-    h.client.setScope({ campaignId: C1 });
+    h.client.setScope({ villageId: V2 });
     vi.advanceTimersByTime(50);
-    h.client.setScope({ campaignId: null });
+    h.client.setScope({ villageId: V1 });
     h.client.setScope({ villageId: null });
     vi.advanceTimersByTime(SCOPE_DEBOUNCE_MS);
     expect(h.sources.map((s) => s.url)).toEqual([`/api/events?village=${V1}`, '/api/events']);

@@ -30,7 +30,7 @@ import {
   sightGrid,
   type KnowledgeOfTargetDeps,
   type SightGridCache,
-} from './campaign-view';
+} from './map-sight';
 import { mayHandleCampaign, type CampaignCells, type CampaignRepository } from './campaigns';
 import { raidRoster, type FightRoster } from './fight-roster';
 import type { JourneyRepository } from './journeys';

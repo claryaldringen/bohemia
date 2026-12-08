@@ -68,7 +68,7 @@ v boji).
   a do `WAR.bridge.guardM` není obránce; kamenný ne. Ves ho ztratí výsledkem nájezdu
   (`gone: 'burned'`). **Obránce** most strhne jen předem příkazem Strhnout (Stavba), v boji ho jen
   brání.
-- **Tlačítko „Zapálit most“** (`CampaignMap.tsx`, 🔥 u rozkazů skupiny; jen v boji a jen při živém vedení): pohled na tažení nese `CampaignView.bridges` (`campaign-view.ts` – `targetBridges`: stojící dřevěné mosty cílové vsi bez už zapálených, mezipaměť `bridges` po dnech) → server action `burnBridge` → `parseBurnBridgeInput` (`campaign-input.ts`) → záměr `burn-bridge`.
+- **Tlačítko „Zapálit most“** zrušeno (groups.md, bod 1; Martin 6. 12. 2026) – mapa tažení zmizela; záměr `burn-bridge` zůstává v jádru tažení (`campaign.ts`), ve scéně skupiny zatím žádné tlačítko není.
 - **Testy:** `war/__tests__/march-bridges.test.ts`.
 
 ## Kamenný most

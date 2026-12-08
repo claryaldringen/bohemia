@@ -63,7 +63,7 @@ export function huntRecruit(
  * neumí, má vyšší riziko), jméno, žena, den narození a síla do meče (Rozhodnutí 8; war.md – Síla:
  * bojují muži od 16 let): muž rodu `lineManStrength` pěšky, na svém jezdeckém koni
  * `strengthMounted`; vesničan `villagerStrength` podle štěstí vsi (jako nábor) taky od `HUNT.minAge` let – sílu čte jen lov,
- * vojsko bere lidi přes `muster.ts` s `WAR.army.minAge`; ženy a mladší 0.
+ * svolání bere muže rodu přes `muster.ts` s `WAR.army.minAge`; ženy a mladší 0.
  * Muž rodu má sílu už od `HUNT.minAge` let jako obránce (`defenderRoster` – muži rodu od 14 let;
  * plán 2026-11-22-hunting – Úloha 8: útočník 14–15 let by jinak na lovu nic nezabil).
  * Jezdec (`horseId`) – kdo má v ohradě jezdeckého koně se svým `riderId` (`ridingHorseOf`). Pro lov

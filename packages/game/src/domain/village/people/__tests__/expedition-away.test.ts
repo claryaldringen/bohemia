@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { youngsterCount } from '../../livestock/herding';
 import { foodNeedPerDay, laborPerDay } from '../people';
-import { lineCandidates, villagerCandidates } from '../../../war/muster';
+import { lineCandidates } from '../../../war/muster';
 import { at, horseVillage, LORD_ID, SON_ID } from '../../__tests__/horse-fixtures';
 import type { Person, VillageState } from '../../types';
 
@@ -40,7 +40,7 @@ describe('člen výpravy ve vsi', () => {
     expect(youngsterCount(s, DAY)).toBe(1);
   });
 
-  it('lineCandidates a villagerCandidates člena výpravy nevrátí', () => {
+  it('lineCandidates člena výpravy nevrátí', () => {
     const s = horseVillage(null, 1, 4);
     byId(s, SON_ID).line = true;
     byId(s, LORD_ID).line = true;
@@ -50,9 +50,5 @@ describe('člen výpravy ve vsi', () => {
     byId(s, LORD_ID).away = { kind: 'journey', refId: 'j1' };
     expect(lineCandidates(s, DAY).map((p) => p.id)).not.toContain(SON_ID);
     expect(lineCandidates(s, DAY).map((p) => p.id)).not.toContain(LORD_ID);
-    const villagerBefore = villagerCandidates(s, DAY).map((p) => p.id);
-    expect(villagerBefore.length).toBeGreaterThan(0);
-    byId(s, villagerBefore[0]!).away = { kind: 'journey', refId: 'j1' };
-    expect(villagerCandidates(s, DAY).map((p) => p.id)).not.toContain(villagerBefore[0]);
   });
 });

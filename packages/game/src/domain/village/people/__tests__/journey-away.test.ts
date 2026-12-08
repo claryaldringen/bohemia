@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { horseVillage, START } from '../../__tests__/horse-fixtures';
 import { sendAway } from '../../../vassalage';
-import { lineCandidates, villagerCandidates } from '../../../war';
+import { lineCandidates } from '../../../war';
 import { foodNeedPerDay, isAway, laborPerDay } from '../people';
 
 // Muž na výjezdu (lord-control.md – Kdo jede): doma nepracuje a není k mání pro tažení, ale jí
@@ -53,12 +53,10 @@ describe('nepřítomnost journey', () => {
     ).toBe(0);
   });
 
-  it('není mezi muži způsobilými na tažení', () => {
+  it('není mezi muži rodu způsobilými ke službě', () => {
     const s = village();
     expect(lineCandidates(s, START).map((p) => p.id)).toEqual([10, 12]);
     sendAway(s, START, [10], { kind: 'journey', refId: 'j1' });
     expect(lineCandidates(s, START).map((p) => p.id)).toEqual([12]);
-    sendAway(s, START, [20], { kind: 'journey', refId: 'j1' });
-    expect(villagerCandidates(s, START).map((p) => p.id)).not.toContain(20);
   });
 });

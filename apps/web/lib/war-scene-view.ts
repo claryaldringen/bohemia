@@ -3,23 +3,15 @@ import {
   dateOfDayIndex,
   msOfTick,
   realTimeOf,
-  type GridCell,
-  type Landscape,
-  type Pos,
-  type SeenCell,
   type WarSceneBattle,
-  type WarSceneBuilding,
   type WarSceneView,
   type WorldClock,
 } from '@bohemia/game';
-import type { CampaignView } from './campaign-view';
 import type { ForeignMap, ForeignMapTrails } from './foreign-map';
-import { seenVillageOf } from './journey-scene-view';
 import { sceneBattle } from './scene/army';
 import type { SceneWar } from './scene/army-renderer';
 import type { SceneAlarm } from './scene/refugee-march';
 import { planFlight, type FleeWalk } from './scene/villager-plan';
-import type { SceneVillage } from './village-view-scene-types';
 
 // Válka ve scéně vlastní mapy (war.md – Ve scéně – napojení na hru): odpověď serveru
 // (`WarSceneView` – už po mlze války) na snímek pro scénu (`LandscapeScene.setWar`). Jen převod,
@@ -33,30 +25,19 @@ export type WarSceneResponse = { war: WarSceneView | null } | { error: string };
 /** Klíč stavu války ve scéně (`none`, jinak `<tažení>@<takt>`) – server-events.md – Válka. */
 export { warSceneKey } from './server-events/protocol';
 
-/** Odpověď `GET /api/campaign/[id]?map=x,y` – krajina cizí mapy, nebo chyba (404 – mapu nezná). */
+/** Odpověď `GET /api/journey?map=x,y` – krajina cizí mapy, nebo chyba (404 – mapu nezná). */
 export type ForeignMapResponse = { map: ForeignMap } | { error: string };
-/** Odpověď `?map=<x>,<y>&trails` – jen pokračování stezek cizí mapy (výjezd i tažení). */
+/** Odpověď `?map=<x>,<y>&trails` – jen pokračování stezek cizí mapy výjezdu. */
 export type ForeignTrailsResponse = { trails: ForeignMapTrails } | { error: string };
-
-/** Cizí mapa ve scéně – tažení a políčko, na kterém jeho vojsko stojí. */
-export interface WatchedMap {
-  campaignId: string;
-  cell: GridCell;
-}
 
 /**
  * Snímek války pro scénu: boj (hradby z odpovědi), nebo pochod. Na vlastní mapě bez závoje mlhy
- * (návrh Clauda – svou zem hráč zná; cizí muže mimo dohled server neposlal), na cizí mapě
- * (`foreign`) se závojem z pohledu strany hráče (war.md – Ve scéně: mlha války na cizí mapě).
+ * (návrh Clauda – svou zem hráč zná; cizí muže mimo dohled server neposlal).
  * Padlí leží do konce herního dne boje (server pošle rozhodnutý boj jen s padlými a raněnými).
  * Útěk vsi do lesa (`flightOf`), odehnané stádo s vojskem (`herdOf`), průvod uprchlíků a posel
  * (`alarmOf`) – scéna se zapne i bez vojska na mapě.
  */
-export function sceneWarOf(
-  view: WarSceneView | null,
-  world: WorldClock,
-  foreign = false,
-): SceneWar | null {
+export function sceneWarOf(view: WarSceneView | null, world: WorldClock): SceneWar | null {
   const alarm = view ? alarmOf(view) : null;
   if (!view || (!view.battle && !view.march && !alarm)) return null;
   return {
@@ -76,7 +57,7 @@ export function sceneWarOf(
     flight: flightOf(view, world),
     herd: herdOf(view),
     alarm,
-    fog: foreign ? { side: view.side } : null,
+    fog: null,
     dayEndMs: realTimeOf(dateOfDayIndex(view.day + 1), world),
   };
 }
@@ -168,83 +149,6 @@ export function alarmOf(view: WarSceneView): SceneAlarm | null {
 }
 
 /**
- * Cizí mapa, na kterou se hráč může z mapy tažení podívat ve scéně: políčko velitele (stojí-li na
- * nohou), jinak prvního vlastního muže na nohou, jinak muže spojence (vazal ve službě, jehož muži
- * padli, sleduje tažení dál). null – tažení skončilo, nikdo nestojí, nebo vojsko stojí na mapě
- * sídla, kterou má hráč ve scéně (`home` – tam ho scéna ukazuje sama).
- */
-export function watchCellOf(view: CampaignView, home: GridCell | null): GridCell | null {
-  if (view.phase === 'done' || view.phase === 'disbanded') return null;
-  const active = <T extends { status: string }>(m: T): boolean => m.status === 'active';
-  const man =
-    view.men.find((m) => m.commander && active(m)) ??
-    view.men.find(active) ??
-    view.allies.find(active);
-  if (!man) return null;
-  if (home && man.cell.x === home.x && man.cell.y === home.y) return null;
-  return { x: man.cell.x, y: man.cell.y };
-}
-
-/**
- * Kam jde scéna cizí mapy `current`, když na ní vojsko už nestojí (design „mapu po mapě“ – scéna jde
- * za vojskem): na mapu, kde je teď (`watchCellOf` – velitel, jinak vlastní muž, jinak spojenec).
- * null – zpět na ves: tažení skončilo, vojsko přišlo na mapu sídla ve scéně (ukáže ho scéna vsi),
- * nikdo nestojí, nebo pohled ho má pořád na téže mapě (nic nového k ukázání).
- */
-export function followCellOf(
-  view: CampaignView,
-  current: GridCell,
-  home: GridCell | null,
-): GridCell | null {
-  const next = watchCellOf(view, home);
-  if (!next || (next.x === current.x && next.y === current.y)) return null;
-  return next;
-}
-
-/**
- * Cizí ves ve scéně tažení (co z ní hráč smí vidět, rozhodl server): objevené domy (stojící, bez
- * lidí, polí a všeho dalšího) a stavby, jak je rod naposled viděl (`known` – `seenVillageOf`
- * s krajinou cizí mapy `landscape`; plán 2026-11-13 – Úloha 12b). Objevený dům má přednost před
- * známým téhož id. Na mapě cíle (`onTarget`) se opevnění ze znalosti nekreslí – útočník ho vidí
- * ze stavu vsi (zdvojené nikdy); na mapě po cestě ho ze stavu nedostává, takže se kreslí i známé
- * hradby, brány a věže jako u výjezdu. null – nic objeveného ani známého.
- */
-export function foreignVillageOf(
-  buildings: readonly WarSceneBuilding[] | undefined,
-  known: SeenCell | null = null,
-  landscape: Landscape | null = null,
-  onTarget = false,
-): SceneVillage | null {
-  const found = (buildings ?? []).map((b): SceneVillage['dwellings'][number] => ({
-    id: b.id,
-    type: b.type,
-    position: { ...b.position },
-    built: true,
-    progress: 1,
-  }));
-  const ids = new Set(found.map((d) => d.id));
-  const parts = (landscape ? (known?.parts ?? []) : []).filter(
-    (p) =>
-      (!onTarget || p.data.kind !== 'fortification') &&
-      !(p.data.kind === 'dwelling' && ids.has(p.data.id)),
-  );
-  const seen =
-    known && landscape && parts.length > 0 ? seenVillageOf({ ...known, parts }, landscape) : null;
-  if (found.length === 0) return seen;
-  return seen
-    ? { ...seen, dwellings: [...found, ...seen.dwellings] }
-    : { dwellings: found, fields: [] };
-}
-
-/**
- * Je pohled z mapy cíle tažení? Objevené domy cílové vsi (`buildings`) a boj (`battle`) nese jen
- * pohled z mapy cíle; na mapě po cestě chybí obojí.
- */
-export function onTargetMap(view: WarSceneView): boolean {
-  return view.buildings !== undefined || view.battle !== null;
-}
-
-/**
  * Tlačítko „Probít se“ obránce na mapě své vsi (fortifications.md – Obrana bez násobku 3, Bod zlomu
  * a probíjení): null – ves nemá opevnění s branou nebo se u ní nebojuje (tlačítko chybí); jinak
  * důvod, proč rozkaz nejde (`denied` null – jde). Rozhodl server (`WarSceneView.breakout`).
@@ -255,13 +159,4 @@ export function breakoutOf(
   if (!view || view.side !== 'defend' || !view.breakout) return null;
   const blocked = view.breakout.blocked;
   return { denied: blocked === null ? null : BREAKOUT_BLOCKED[blocked] };
-}
-
-/** Kam se podívat na cizí mapě: první vlastní bojovník na nohou, jinak první skupina pochodu. */
-export function armyFocusOf(view: WarSceneView): Pos | null {
-  const own = view.battle?.fighters.find(
-    (f) => f.side === view.side && f.state !== 'down' && !f.killed,
-  );
-  const at = own?.pos ?? view.march?.groups[0]?.pos ?? view.battle?.fighters[0]?.pos;
-  return at ? { x: at.x, z: at.z } : null;
 }

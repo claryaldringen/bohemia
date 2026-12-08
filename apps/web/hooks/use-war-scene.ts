@@ -5,10 +5,10 @@ import { warSceneKey, type WarSceneResponse, type WarSceneView } from '@/lib/war
 import { useSerialRefresh, useServerEvent, useServerResync } from './use-server-events';
 
 // Válka ve scéně (war.md – Ve scéně – napojení na hru; web-ui.md – Válka ve scéně): stav nese
-// událost serveru `war` s klíčem mapy (`warKeyOfSettlement` / `warKeyOfScene`, server-events.md –
-// Válka) – po mlze války, jen když hráč smí vidět. Jeden dotaz na `url` (vlastní mapa
-// `GET /api/war-scene/<sídlo>`, cizí `GET /api/campaign/<id>?scene=x,y`) jde při zapnutí, změně
-// klíče a na obnovu po mezeře (`sync`); `enabled` řídí jen dotaz, událost svého klíče platí vždy.
+// událost serveru `war` s klíčem mapy (`warKeyOfSettlement`, server-events.md – Válka) – po mlze
+// války, jen když hráč smí vidět. Jeden dotaz na `url` (`GET /api/war-scene/<sídlo>`) jde při
+// zapnutí, změně klíče a na obnovu po mezeře (`sync`); `enabled` řídí jen dotaz, událost svého
+// klíče platí vždy.
 // Nový stav jen při novém taktu nebo jiném tažení (scéna se zbytečně nepřekresluje).
 
 /**

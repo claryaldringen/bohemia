@@ -20,8 +20,6 @@ const FOREIGN_VILLAGE = '00000000-0000-4000-8000-000000000002';
 const STEWARDED_VILLAGE = '00000000-0000-4000-8000-000000000003';
 const ISOLATED_VILLAGE = '00000000-0000-4000-8000-000000000004';
 const NPC_STEWARDED = '00000000-0000-4000-8000-000000000005';
-const OWN_CAMPAIGN = '00000000-0000-4000-8000-0000000000c1';
-const FOREIGN_CAMPAIGN = '00000000-0000-4000-8000-0000000000c2';
 
 function settlement(id: string, ownerId: string, worldCell: Settlement['worldCell']): Settlement {
   return {
@@ -99,10 +97,6 @@ function deps(): ScopeDeps {
     [PLAYER, house('rod-hrace', PLAYER)],
     [STRANGER, house('rod-ciziho', STRANGER)],
   ]);
-  const campaigns = new Map<string, string[]>([
-    [PLAYER, [OWN_CAMPAIGN]],
-    [STRANGER, [FOREIGN_CAMPAIGN]],
-  ]);
   return {
     villages: {
       stampsOfVillages: async (ids) =>
@@ -111,12 +105,11 @@ function deps(): ScopeDeps {
     settlements: { find: async (id) => settlements.get(id) ?? null },
     stewardships: { of: async (villageId) => stewardships.get(villageId) ?? null },
     houses: { activeOf: async (playerId) => houses.get(playerId) ?? null },
-    campaigns: { activeOf: async (playerId) => campaigns.get(playerId) ?? [] },
   };
 }
 
 function ask(over: Partial<EventScope>): EventScope {
-  return { villageId: null, campaignId: null, scene: null, ...over };
+  return { villageId: null, ...over };
 }
 
 describe('rozsah spojení – ověření při připojení', () => {
@@ -126,8 +119,6 @@ describe('rozsah spojení – ověření při připojení', () => {
       villageId: OWN_VILLAGE,
       settlementId: 's-own',
       cell: { x: 3, y: -2 },
-      campaignId: null,
-      scene: null,
     });
   });
 
@@ -165,33 +156,6 @@ describe('rozsah spojení – ověření při připojení', () => {
       villageId: STEWARDED_VILLAGE,
       settlementId: 's-foreign',
       cell: { x: 9, y: 9 },
-    });
-  });
-
-  it('cizí tažení v campaignId i scene se zahodí, vlastní běžící zůstane', async () => {
-    const foreign = await resolveConnectionScope(
-      deps(),
-      PLAYER,
-      ask({
-        villageId: OWN_VILLAGE,
-        campaignId: FOREIGN_CAMPAIGN,
-        scene: { campaignId: FOREIGN_CAMPAIGN, cell: { x: 9, y: 9 } },
-      }),
-    );
-    expect(foreign).toMatchObject({ villageId: OWN_VILLAGE, campaignId: null, scene: null });
-
-    const own = await resolveConnectionScope(
-      deps(),
-      PLAYER,
-      ask({ campaignId: OWN_CAMPAIGN, scene: { campaignId: OWN_CAMPAIGN, cell: { x: 9, y: 9 } } }),
-    );
-    expect(own).toEqual({
-      playerId: PLAYER,
-      villageId: null,
-      settlementId: null,
-      cell: null,
-      campaignId: OWN_CAMPAIGN,
-      scene: { campaignId: OWN_CAMPAIGN, cell: { x: 9, y: 9 } },
     });
   });
 });

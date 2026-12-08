@@ -18,8 +18,6 @@ function scope(over: Partial<ConnectionScope> & { playerId: string }): Connectio
     villageId: null,
     settlementId: null,
     cell: null,
-    campaignId: null,
-    scene: null,
     ...over,
   };
 }
@@ -113,14 +111,12 @@ describe('směrování změn na spojení (Rozhodnutí 4)', () => {
     ]);
   });
 
-  it('c dá campaign, war-scene, war-home (políčko v c i ves v a) a alarm', () => {
+  it('c dá war-home (políčko v c i ves v a) a alarm', () => {
     const list = sinks(
-      scope({ playerId: 'leader', campaignId: CAMPAIGN }),
-      scope({ playerId: 'leader', scene: { campaignId: CAMPAIGN, cell: { x: 4, y: 4 } } }),
       inVillage('defender', 'v-defender', { x: 4, y: 4 }),
       inVillage('warned', V_ALARMED, { x: 7, y: 1 }),
       inVillage('stranger', V_OTHER, { x: 20, y: 20 }),
-      scope({ playerId: 'other', campaignId: 'c-other' }),
+      scope({ playerId: 'other' }),
     );
     const change: DbChange = {
       k: 'c',
@@ -132,12 +128,10 @@ describe('směrování změn na spojení (Rozhodnutí 4)', () => {
     };
     const { signals, computes } = routeChange(change, list);
     expect(computes).toEqual<ComputeTask[]>([
-      { what: 'campaign', playerId: 'leader', campaignId: CAMPAIGN },
-      { what: 'war-scene', playerId: 'leader', campaignId: CAMPAIGN, cell: { x: 4, y: 4 } },
       { what: 'war-home', playerId: 'defender', settlementId: 's-v-defender' },
       { what: 'war-home', playerId: 'warned', settlementId: `s-${V_ALARMED}` },
     ]);
-    expect(signals).toEqual([{ sinkId: 4, name: 'alarm', data: { villageId: V_ALARMED } }]);
+    expect(signals).toEqual([{ sinkId: 2, name: 'alarm', data: { villageId: V_ALARMED } }]);
   });
 
   it('big platí pro všechna spojení s políčkem nebo vsí', () => {
@@ -188,32 +182,22 @@ describe('směrování změn na spojení (Rozhodnutí 4)', () => {
           { what: 'journeys', playerId: 'p' },
           { what: 'journeys', playerId: 'q' },
           { what: 'visitors', playerId: 'p', villageId: 'v' },
-          { what: 'campaign', playerId: 'p', campaignId: 'c' },
           { what: 'war-home', playerId: 'p', settlementId: 's' },
-          { what: 'war-scene', playerId: 'p', campaignId: 'c', cell: { x: 1, y: 2 } },
-          { what: 'war-scene', playerId: 'p', campaignId: 'c', cell: { x: 2, y: 1 } },
         ] satisfies ComputeTask[]
       ).map(computeKey),
     );
-    expect(keys.size).toBe(7);
+    expect(keys.size).toBe(4);
   });
 
-  it('scopeTasks – stav rozsahu při připojení: válka na vlastní i cizí mapě a tažení (revize Úlohy 5)', () => {
+  it('scopeTasks – stav rozsahu při připojení: válka na vlastní mapě a jezdci (revize Úlohy 5)', () => {
     expect(scopeTasks(scope({ playerId: 'p' }))).toEqual([]);
     expect(scopeTasks(inVillage('p', V_OWN, null))).toEqual([
       { what: 'war-home', playerId: 'p', settlementId: `s-${V_OWN}` },
       { what: 'visitors', playerId: 'p', villageId: V_OWN },
     ]);
-    const full = scope({
-      ...inVillage('p', V_OWN, { x: 1, y: 1 }),
-      campaignId: CAMPAIGN,
-      scene: { campaignId: 'c-2', cell: { x: 5, y: 5 } },
-    });
     // jezdci na mapě vsi jdou taky (bez `MapWatch.riders`); vlastní výpravy ne – pokryje je dotaz
-    expect(scopeTasks(full)).toEqual([
+    expect(scopeTasks(inVillage('p', V_OWN, { x: 1, y: 1 }))).toEqual([
       { what: 'war-home', playerId: 'p', settlementId: `s-${V_OWN}` },
-      { what: 'war-scene', playerId: 'p', campaignId: 'c-2', cell: { x: 5, y: 5 } },
-      { what: 'campaign', playerId: 'p', campaignId: CAMPAIGN },
       { what: 'visitors', playerId: 'p', villageId: V_OWN },
     ]);
   });

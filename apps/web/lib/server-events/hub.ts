@@ -38,7 +38,7 @@ export interface Sink {
 
 /** Výsledek výpočtu: událost, náklad a klíč (takt, seznam jezdců…) – stejný klíč se znovu neposílá. */
 export interface ComputeResult {
-  name: 'journeys' | 'visitors' | 'campaign' | 'war';
+  name: 'journeys' | 'visitors' | 'war';
   data: unknown;
   key: string;
 }
