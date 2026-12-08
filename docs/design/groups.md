@@ -386,7 +386,9 @@ Martin nerozhodl):
 - **Kořist** – vyhraje-li skupina, vezme 4 vozy a 8 volů karavany, mince, které kupci mají v ruce
   (díly předané vsím na trase zůstanou vsím), a zboží nákladu, kolik unesou vozy karavany, lidé
   a vozy skupiny; co se nevejde, odvezou kupci. Otroky karavany a raněné kupce skupina odvede
-  (Odvést – výchozí), pobije (Pobít), nebo nechá (Nechat) jako u nájezdu; odvedení jsou doma otroci.
+  (Odvést – výchozí), pobije (Pobít), nebo nechá (Nechat) jako u nájezdu; odvedení otroci karavany
+  jsou doma dál otroci, odvedení kupci jsou křesťané (Martin 8. 12. 2026: „Kupci jsou vždycky
+  křesťané“) a usadí se svobodní jako každý odvedený křesťan ([válka](war.md) – Kořist, Odvedení).
   Kořist jde se stádem skupiny domů.
 - **Karavana zmizí** – přeživší kupci odejdou ze světa, karavana dál nejede. Prohraje-li skupina, jde
   domů a karavana jede dál (o dobu boje později).
