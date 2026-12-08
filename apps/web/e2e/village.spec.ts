@@ -31,7 +31,7 @@ import {
 } from '@bohemia/game';
 import { worldSeed } from '@bohemia/server';
 import { huntOfSettlement } from './journey-helpers';
-import { openDevTime, openGameMenu, useUniqueClientIp } from './helpers';
+import { openBook, openDevTime, openGameMenu, useUniqueClientIp } from './helpers';
 import {
   block,
   changeVillageState,
@@ -1875,9 +1875,12 @@ test('panel Kronika – ikona v liště otevře kroniku vsi se zápisem o založ
   await found(page, villageSpots(s.landscape).dwelling);
   const name = suggestVillageName(s.seed);
 
-  const toggle = page.getByTestId('chronicle-toggle');
+  // kniha v liště (web-ui.md – Kniha) – bez nepřečtených upozornění otevře Kroniku
+  const toggle = page.getByTestId('book-toggle');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('book-tab-chronicle')).toHaveAttribute('aria-selected', 'true');
+  const book = page.getByTestId('book-panel');
   const panel = page.getByTestId('chronicle-panel');
   const founded = panel.locator('[data-testid="chronicle-entry"][data-kind="village-founded"]');
   await expect(founded).toHaveText(new RegExp(`Osadníci založili ves ${name}\\.`));
@@ -1885,28 +1888,36 @@ test('panel Kronika – ikona v liště otevře kroniku vsi se zápisem o založ
   await expect(panel.getByTestId('chronicle-year').first()).toHaveAttribute('data-year', /^\d+$/);
   await expect(panel.getByTestId('chronicle-older')).toHaveCount(0);
 
-  // panel je modální uprostřed obrazovky: kliknutí mimo ho zavře, Esc zavře znovu otevřenou kroniku
-  const box = (await panel.boundingBox())!;
+  // kniha je modální uprostřed obrazovky: kliknutí mimo ji zavře, Esc zavře znovu otevřenou kroniku
+  const box = (await book.boundingBox())!;
   const viewport = page.viewportSize()!;
   expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(2);
-  await page.getByTestId('chronicle-backdrop').click({ position: { x: 4, y: 100 } });
-  await expect(panel).toHaveCount(0);
+  await page.getByTestId('book-backdrop').click({ position: { x: 4, y: 100 } });
+  await expect(book).toHaveCount(0);
   await toggle.click();
   await expect(panel).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(book).toHaveCount(0);
+  // záložky: Svět a Upozornění vystřídají Kroniku, znovu otevřená kniha ukáže naposledy otevřenou
+  await openBook(page, 'world');
+  await expect(page.getByTestId('world-panel')).toBeVisible();
   await expect(panel).toHaveCount(0);
-  // zkratka J (popisek „Kronika [J]“) otevře a druhým stiskem zavře; U ji vystřídá Upozorněními
-  await expect(toggle).toHaveAttribute('aria-keyshortcuts', 'J');
+  await page.keyboard.press('Escape');
+  await toggle.click();
+  await expect(page.getByTestId('book-tab-world')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+  // zkratka J (popisek záložky „Kronika [J]“) otevře knihu na Kronice a druhým stiskem ji zavře;
+  // U přepne na Upozornění
   await page.keyboard.press('j');
   await expect(panel).toBeVisible();
   await page.keyboard.press('j');
-  await expect(panel).toHaveCount(0);
+  await expect(book).toHaveCount(0);
   await page.keyboard.press('j');
   await page.keyboard.press('u');
   await expect(page.getByTestId('notices-panel')).toBeVisible();
   await expect(panel).toHaveCount(0);
   await page.keyboard.press('u');
-  await expect(page.getByTestId('notices-panel')).toHaveCount(0);
+  await expect(book).toHaveCount(0);
 
   // trvalý stav vsi z upozornění v kronice s dnem začátku (absence.md – Upozornění vsi do kroniky)
   await changeVillageState(s.settlementId, (v) => ({
@@ -1914,7 +1925,7 @@ test('panel Kronika – ikona v liště otevře kroniku vsi se zápisem o založ
     chronicle: [...v.chronicle, { day: v.lastDay, kind: 'notice-began', notice: 'no-charcoal' }],
   }));
   await page.waitForFunction(() => typeof window.__bohemiaE2E?.pollVillage === 'function');
-  await toggle.click();
+  await openBook(page, 'chronicle');
   const began = panel.locator('[data-testid="chronicle-entry"][data-kind="notice-began"]');
   // Jeden dotaz nestačí: dotaz během běžícího dopočtu téže vsi a dne (dotaz po založení, panel
   // rodu) dostane jeho výsledek sestavený před zápisem (`exclusivePlayerShared`) a během akce se
@@ -2011,7 +2022,7 @@ test('křest rodu – tlačítko u vojvody, potvrzení, zápis v kronice a kří
   const entry = page
     .getByTestId('chronicle-panel')
     .locator('[data-testid="chronicle-entry"][data-kind="lord-baptized"]');
-  await page.getByTestId('chronicle-toggle').click();
+  await openBook(page, 'chronicle');
   await expect
     .poll(
       async () => {
@@ -2022,7 +2033,9 @@ test('křest rodu – tlačítko u vojvody, potvrzení, zápis v kronice a kří
     )
     .toBeGreaterThan(0);
   await expect(entry).toHaveText(/^Vojvoda( \S+)? se dal pokřtít\.$/);
-  await page.keyboard.press('Escape');
+  // kniha se zavře křížkem – Esc ji tady (po křtu, s vybraným vojvodou) nezavřel, viz web-ui.md – Kniha
+  await page.getByTestId('book-close').click();
+  await expect(page.getByTestId('book-panel')).toHaveCount(0);
   await page.evaluate((id) => window.__bohemiaE2E!.selectPerson!(id), lordId);
   const christian = selection.getByTestId('selection-person-christian');
   await expect(christian).toBeVisible();

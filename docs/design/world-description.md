@@ -92,6 +92,8 @@ Doplňky, které Martin neřekl a plán je potřeboval (číslování podle plá
     tažení, okolí); kupci ráz nevyprávějí.
 12. **Lišta:** svitek s větrnou růžicí vpravo od Kroniky, popisek „Svět“, **bez klávesové
     zkratky** (všechna písmena jsou obsazená stavbami, kamerou a panely J, U); panel jako Kronika.
+    Od 8. 12. 2026 je Svět záložkou knihy v liště spolu s Kronikou a Upozorněními (Martin: „Pojďme
+    to sloučit do jedné knihy se záložkami“; `docs/code/web-ui.md` – Kniha).
 13. **Vyprávění vět** (oprava po prvním provedení): vzdálenost u každé mapy („Den cesty …“, „O dva
     dny dál …“), ráz okolí krajem po směrech, ne šablona.
 14. **Grafická mapa** `/game/world-map` jen s vývojovým módem (hranice, brány, řeky, stezky podle

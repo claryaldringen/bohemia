@@ -79,6 +79,10 @@ a kroniku.“
   stránkách ze serveru; nová od posledního otevření jsou zvýrazněná a jejich počet je číslem u
   ikony. Upozornění vsi (hlad, nedostatek surovin…) se odvozují z pohledu a stav vsi ukazují
   řádky nahoře. Kód: `docs/code/web-ui.md` – Panel Upozornění.
+- **Kniha** (Martin 8. 12. 2026: „Teď máme ikonku pro kroniku, svět a upozornění. Pojďme to
+  sloučit do jedné knihy se záložkami“): Kronika, Svět a Upozornění jsou záložky jedné knihy
+  v liště; číslo nepřečtených upozornění je u knihy a klik na ni je otevře, jinak naposledy
+  otevřenou záložku (návrh Clauda). Kód: `docs/code/web-ui.md` – Kniha.
 - **Upozornění vsi do kroniky** (Martin 9. 11. 2026: „Ano, ať se zapisují do kroniky“;
   implementováno): trvalé stavy vsi z upozornění (hlad a šetření jídlem, chybějící suroviny
   dílen, koně bez obilí, stáda bez místa…) zapíše simulace do kroniky vsi **při začátku a konci

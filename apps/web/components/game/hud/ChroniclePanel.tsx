@@ -2,7 +2,6 @@
 
 import type { ReactElement } from 'react';
 import type { ChronicleEntryView, ChroniclePage } from '@/lib/chronicle-view';
-import { Dialog } from './Dialog';
 import { Tooltip } from './Tooltip';
 
 /** Záznamy jednoho dne za sebou – datum se píše jednou (Martin 14. 11. 2026). */
@@ -17,8 +16,9 @@ export function groupByDay(entries: readonly ChronicleEntryView[]): ChronicleEnt
 }
 
 /**
- * Panel Kronika (absence.md – Návrat): zápisy kroniky zobrazené vsi od nejnovějších, po herních
- * letech a v nich po dnech. Standardní `Dialog` (křížek vpravo nahoře, Esc, klik mimo). Kronika je ze své podstaty text; ovládání jen ikonami s popiskem. Starší roky se
+ * Záložka Kronika knihy (absence.md – Návrat, web-ui.md – Kniha): zápisy kroniky zobrazené vsi od
+ * nejnovějších, po herních letech a v nich po dnech. Okno, křížek, Esc a klik mimo dává kniha
+ * (`BookPanel`). Kronika je ze své podstaty text; ovládání jen ikonami s popiskem. Starší roky se
  * načítají po stránkách (`onOlder`).
  */
 export function ChroniclePanel({
@@ -26,7 +26,6 @@ export function ChroniclePanel({
   loading,
   error,
   onOlder,
-  onClose,
 }: {
   /** Načtené roky; null – první stránka se teprve načítá. */
   page: ChroniclePage | null;
@@ -34,20 +33,9 @@ export function ChroniclePanel({
   loading: boolean;
   error: string | null;
   onOlder: () => void;
-  onClose: () => void;
 }): ReactElement {
   return (
-    <Dialog
-      title="Kronika"
-      icon={
-        <img src="/icons/resources/chronicle.png" alt="" width={24} height={24} draggable={false} />
-      }
-      onClose={onClose}
-      widthClass="w-[48rem]"
-      testId="chronicle-panel"
-      backdropTestId="chronicle-backdrop"
-      closeTestId="chronicle-close"
-    >
+    <div data-testid="chronicle-panel">
       {error && (
         <p data-testid="chronicle-error" className="pb-2 text-sm text-red-400">
           {error}
@@ -132,6 +120,6 @@ export function ChroniclePanel({
           )}
         </div>
       )}
-    </Dialog>
+    </div>
   );
 }

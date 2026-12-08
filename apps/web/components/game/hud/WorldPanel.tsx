@@ -2,35 +2,22 @@
 
 import type { ReactElement } from 'react';
 import type { WorldTextSection } from '@/lib/world-description-text';
-import { Dialog } from './Dialog';
 
 /**
- * Panel Svět (world-description.md – Rozhodnutí 3): slovní popis okolí vsi po směrech světa a po
- * řece – co rod ví od kupců, z výprav a od sousedů. Popis světa je text (výjimka z „jako v 0 A.D.“,
- * kterou chtěl Martin 4. 12. 2026). Standardní `Dialog` jako Kronika; text jde označit.
+ * Záložka Svět knihy (world-description.md – Rozhodnutí 3, web-ui.md – Kniha): slovní popis okolí
+ * vsi po směrech světa a po řece – co rod ví od kupců, z výprav a od sousedů. Popis světa je text
+ * (výjimka z „jako v 0 A.D.“, kterou chtěl Martin 4. 12. 2026); text jde označit. Okno dává kniha.
  */
 export function WorldPanel({
   sections,
   error,
-  onClose,
 }: {
   /** Úseky popisu; null – popis se teprve načítá. */
   sections: WorldTextSection[] | null;
   error: string | null;
-  onClose: () => void;
 }): ReactElement {
   return (
-    <Dialog
-      title="Svět"
-      icon={
-        <img src="/icons/resources/world.png" alt="" width={24} height={24} draggable={false} />
-      }
-      onClose={onClose}
-      widthClass="w-[40rem]"
-      testId="world-panel"
-      backdropTestId="world-backdrop"
-      closeTestId="world-close"
-    >
+    <div data-testid="world-panel">
       {error && (
         <p data-testid="world-error" className="pb-2 text-sm text-red-400">
           {error}
@@ -59,6 +46,6 @@ export function WorldPanel({
           ))}
         </div>
       )}
-    </Dialog>
+    </div>
   );
 }

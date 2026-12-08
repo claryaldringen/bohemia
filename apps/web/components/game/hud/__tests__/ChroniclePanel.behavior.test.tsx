@@ -6,7 +6,8 @@ import { dayIndexOf, type ChronicleEvent } from '@bohemia/game';
 import { appendOlder, chroniclePage, type ChroniclePage } from '@/lib/chronicle-view';
 import { ChroniclePanel } from '../ChroniclePanel';
 
-// Panel Kronika (absence.md – Návrat): roky od nejnovějšího, starší stránky na vyžádání, Esc zavře.
+// Záložka Kronika knihy (absence.md – Návrat): roky od nejnovějšího, starší stránky na vyžádání;
+// zavírání knihy hlídá BookPanel.behavior.test.tsx.
 
 let host: HTMLDivElement;
 let root: Root;
@@ -36,23 +37,14 @@ function events(): ChronicleEvent[] {
 
 function render(props: Partial<Parameters<typeof ChroniclePanel>[0]>): {
   onOlder: ReturnType<typeof vi.fn>;
-  onClose: ReturnType<typeof vi.fn>;
 } {
   const onOlder = vi.fn();
-  const onClose = vi.fn();
   act(() =>
     root.render(
-      <ChroniclePanel
-        page={null}
-        loading={false}
-        error={null}
-        onOlder={onOlder}
-        onClose={onClose}
-        {...props}
-      />,
+      <ChroniclePanel page={null} loading={false} error={null} onOlder={onOlder} {...props} />,
     ),
   );
-  return { onOlder, onClose };
+  return { onOlder };
 }
 
 const years = (): string[] =>
@@ -154,19 +146,5 @@ describe('panel Kronika', () => {
     render({ page: chroniclePage(events(), 'Lhota', { before: null }) });
     const years = host.querySelector('[data-testid="chronicle-years"]');
     expect(years?.classList.contains('select-text')).toBe(true);
-  });
-
-  it('kliknutí mimo panel (na závoj) ho zavře', () => {
-    const { onClose } = render({ page: chroniclePage(events(), 'Lhota', { before: null }) });
-    act(() => host.querySelector<HTMLElement>('[data-testid="chronicle-backdrop"]')!.click());
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('Esc i křížek panel zavřou', () => {
-    const { onClose } = render({ page: chroniclePage(events(), 'Lhota', { before: null }) });
-    act(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })));
-    expect(onClose).toHaveBeenCalledTimes(1);
-    act(() => host.querySelector<HTMLButtonElement>('[data-testid="chronicle-close"]')!.click());
-    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

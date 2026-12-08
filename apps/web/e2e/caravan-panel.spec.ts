@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
-import { useUniqueClientIp } from './helpers';
+import { openBook, useUniqueClientIp } from './helpers';
 import { screenOf } from './journey-helpers';
 import {
   changeVillageState,
@@ -184,7 +184,7 @@ test('Domů – vlastní výprava na cestě se otočí a vrátí se vším, co n
   await laterDays(page, email, market2!.returnDay - turned.lastDay);
   const back = await villageState(s.settlementId);
   expect(back.trade?.expeditions.some((e) => e.id === trip!.id) ?? false).toBe(false);
-  await page.getByTestId('chronicle-toggle').click();
+  await openBook(page, 'chronicle');
   const entry = page
     .getByTestId('chronicle-panel')
     .locator('[data-testid="chronicle-entry"][data-kind="market-returned"]');

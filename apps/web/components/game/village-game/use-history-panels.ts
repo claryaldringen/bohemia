@@ -1,16 +1,18 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { useBook, type BookControl } from '@/hooks/use-book';
 import { useChronicle, type ChronicleControl } from '@/hooks/use-chronicle';
 import { useNotices, type NoticesControl } from '@/hooks/use-notices';
 import { useWorldDescription, type WorldDescriptionControl } from '@/hooks/use-world-description';
 import { usePanelHotkeys } from '@/hooks/use-panel-hotkeys';
+import type { BookTabs } from '@/lib/book';
 import type { VillageView } from '@/lib/village-view';
 
 /**
- * Panely Kronika, Upozornění a Svět (web-ui.md – Panel Kronika, Panel Upozornění, Panel Svět, Zkratky panelů):
- * střídají se navzájem i s nabídkou a panely rodu a války (`othersOpen`, `closeOthers`); zkratky
- * J a U jako tlačítka v liště – kronika jen u živé vsi.
+ * Kniha – záložky Kronika, Upozornění a Svět (web-ui.md – Kniha, Panel Kronika, Panel Upozornění,
+ * Panel Svět, Zkratky panelů): střídají se navzájem i s nabídkou a panely rodu a války
+ * (`othersOpen`, `closeOthers`); zkratky J a U otevřou knihu na své záložce – kronika jen u živé vsi.
  */
 export function useHistoryPanels({
   view,
@@ -18,6 +20,7 @@ export function useHistoryPanels({
   othersOpen,
   closeOthers,
   hotkeys,
+  tabs,
 }: {
   view: VillageView | null;
   /** Čítač doručených upozornění mezi hráči (`usePlayerNotices`). */
@@ -28,7 +31,14 @@ export function useHistoryPanels({
   closeOthers: () => void;
   /** Zkratky panelů platí (nabídka zavřená a hra neskončila). */
   hotkeys: boolean;
-}): { chronicle: ChronicleControl; noticeHistory: NoticesControl; world: WorldDescriptionControl } {
+  /** Které záložky kniha má (kronika u živé vsi, svět u vsi hráče a zda je zašedlý). */
+  tabs: BookTabs;
+}): {
+  chronicle: ChronicleControl;
+  noticeHistory: NoticesControl;
+  world: WorldDescriptionControl;
+  book: BookControl;
+} {
   const closeNoticesRef = useRef<() => void>(() => undefined);
   const closeWorldRef = useRef<() => void>(() => undefined);
   // Panel Kronika (absence.md – Návrat) – střídá se s panely rodu, války a nabídkou
@@ -67,10 +77,13 @@ export function useHistoryPanels({
     closeNoticesRef.current = noticeHistory.close;
     closeWorldRef.current = world.close;
   }, [noticeHistory.close, world.close]);
-  // Zkratky J (Kronika) a U (Upozornění) jako tlačítka v liště – kronika jen u živé vsi
-  usePanelHotkeys((panel) => {
-    if (panel === 'notices') noticeHistory.toggle();
-    else if (view && !view.extinct) chronicle.toggle();
-  }, hotkeys);
-  return { chronicle, noticeHistory, world };
+  // Kniha v liště – záložka = otevřený panel; po kliku nepřečtená upozornění, jinak naposledy otevřená
+  const book = useBook({
+    panels: { chronicle, world, notices: noticeHistory },
+    tabs,
+    unread: noticeHistory.unread,
+  });
+  // Zkratky J (Kronika) a U (Upozornění) otevřou knihu na své záložce – kronika jen u živé vsi
+  usePanelHotkeys(book.toggleTab, hotkeys);
+  return { chronicle, noticeHistory, world, book };
 }

@@ -20,7 +20,6 @@ import {
 } from '@/lib/game-date';
 import { dayHourAt } from '@/lib/scene/day-light';
 import { MENU_HOTKEY } from '@/lib/game-menu';
-import { PANEL_HOTKEYS } from '@/lib/panel-keys';
 import { formatDecimal, formatInteger, formatPercent } from '@/lib/village-format';
 import type { VillageListItem } from '@/lib/village-list';
 import type { VillageView } from '@/lib/village-view';
@@ -1091,9 +1090,7 @@ export function TopBar({
   house = null,
   war = null,
   lordAway = null,
-  chronicle = null,
-  worldText = null,
-  notices = null,
+  book = null,
 }: {
   view: VillageView | null;
   /** Hodiny světa hráče – ve vývojovém režimu posunuté o jeho posun času. */
@@ -1117,14 +1114,10 @@ export function TopBar({
     open: boolean;
     onToggle: () => void;
   } | null;
-  /** Kniha panelu Kronika (absence.md – Návrat): otevření panelu; bez vsi null. */
   /** Vojvoda na výjezdu (lord-control.md): portrét s podkovou v liště; klik ho vybere. */
   lordAway?: { name: string | null; selected: boolean; onSelect: () => void } | null;
-  chronicle?: { open: boolean; onToggle: () => void } | null;
-  /** Svitek panelu Svět (world-description.md): vedle Kroniky; `blocked` = důvod, proč je zašedlý (odříznutá krajina). Bez vsi a u cizí vsi null. */
-  worldText?: { open: boolean; onToggle: () => void; blocked: string | null } | null;
-  /** Zvonek panelu Upozornění: počet nových (mezi nejnovějšími načtenými) a otevření panelu. */
-  notices?: { unread: number; open: boolean; onToggle: () => void } | null;
+  /** Kniha (web-ui.md – Kniha) – Kronika, Svět a Upozornění: počet nových upozornění a otevření. */
+  book?: { open: boolean; unread: number; onToggle: () => void } | null;
 }): ReactElement {
   const [nowMs, setNowMs] = useState(initialNowMs);
   // Datum se obnoví na začátku dalšího herního dne (ostrý svět ≈ 86 s), ne každou sekundu –
@@ -1232,65 +1225,28 @@ export function TopBar({
           world={world}
         />
         <span className="mx-1 h-6 border-l border-[#5c4526]" aria-hidden />
-        {chronicle && (
+        {book && (
           <IconButton
-            label="Kronika"
-            tooltip={<HotkeyTip name="Kronika" hotkey={PANEL_HOTKEYS.chronicle.label} />}
-            keyshortcuts={PANEL_HOTKEYS.chronicle.label}
-            testId="chronicle-toggle"
-            expanded={chronicle.open}
-            onClick={chronicle.onToggle}
-          >
-            <img
-              src="/icons/resources/chronicle.png"
-              alt=""
-              width={22}
-              height={22}
-              className="h-[22px] w-[22px]"
-            />
-          </IconButton>
-        )}
-        {worldText && (
-          <IconButton
-            label="Svět"
-            tooltip={worldText.blocked ?? 'Svět'}
-            testId="world-toggle"
-            expanded={worldText.open}
-            disabled={worldText.blocked !== null}
-            onClick={worldText.onToggle}
-          >
-            <img
-              src="/icons/resources/world.png"
-              alt=""
-              width={22}
-              height={22}
-              className="h-[22px] w-[22px]"
-            />
-          </IconButton>
-        )}
-        {notices && (
-          <IconButton
-            label="Upozornění"
-            tooltip={<HotkeyTip name="Upozornění" hotkey={PANEL_HOTKEYS.notices.label} />}
-            keyshortcuts={PANEL_HOTKEYS.notices.label}
-            testId="notices-toggle"
-            expanded={notices.open}
-            onClick={notices.onToggle}
+            label="Kniha"
+            tooltip="Kniha"
+            testId="book-toggle"
+            expanded={book.open}
+            onClick={book.onToggle}
           >
             <span className="relative flex h-6 items-center">
               <img
-                src="/icons/resources/bell.png"
+                src="/icons/resources/chronicle.png"
                 alt=""
                 width={22}
                 height={22}
                 className="h-[22px] w-[22px]"
               />
-              {notices.unread > 0 && (
+              {book.unread > 0 && (
                 <span
                   data-testid="notices-unread"
                   className="absolute -top-1.5 -right-2.5 min-w-[14px] rounded-full bg-[#f3cf86] px-1 text-center text-[10px] leading-[14px] font-bold text-[#2b2219] tabular-nums"
                 >
-                  {notices.unread}
+                  {book.unread}
                 </span>
               )}
             </span>

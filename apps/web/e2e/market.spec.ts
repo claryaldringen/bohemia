@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { nextMerchantVisit, type MerchantStop } from '@bohemia/game';
-import { useUniqueClientIp } from './helpers';
+import { openBook, useUniqueClientIp } from './helpers';
 import {
   changeVillageState,
   found,
@@ -119,7 +119,7 @@ test('trh – výprava z dvorce do vlastní vsi na sousední mapě', async ({ pa
   // kronika výpravu s mincemi ukáže
   await page.keyboard.press('Escape');
   await expect(market).toHaveCount(0);
-  await page.getByTestId('chronicle-toggle').click();
+  await openBook(page, 'chronicle');
   const entry = page
     .getByTestId('chronicle-panel')
     .locator('[data-testid="chronicle-entry"][data-kind="market-departed"]');

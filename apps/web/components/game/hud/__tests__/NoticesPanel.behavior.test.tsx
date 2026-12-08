@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NoticePage } from '@/lib/notice-page';
 import { NoticesPanel } from '../NoticesPanel';
 
-// Panel Upozornění (absence.md – Návrat): od nejnovějších, nová zvýrazněná, starší na vyžádání.
+// Záložka Upozornění knihy (absence.md – Návrat): od nejnovějších, nová zvýrazněná, starší na
+// vyžádání; zavírání knihy hlídá BookPanel.behavior.test.tsx.
 
 let host: HTMLDivElement;
 let root: Root;
@@ -32,10 +33,8 @@ const page: NoticePage = {
 
 function render(props: Partial<Parameters<typeof NoticesPanel>[0]>): {
   onOlder: ReturnType<typeof vi.fn>;
-  onClose: ReturnType<typeof vi.fn>;
 } {
   const onOlder = vi.fn();
-  const onClose = vi.fn();
   act(() =>
     root.render(
       <NoticesPanel
@@ -44,12 +43,11 @@ function render(props: Partial<Parameters<typeof NoticesPanel>[0]>): {
         loading={false}
         error={null}
         onOlder={onOlder}
-        onClose={onClose}
         {...props}
       />,
     ),
   );
-  return { onOlder, onClose };
+  return { onOlder };
 }
 
 const entries = (): Element[] => [...host.querySelectorAll('[data-testid="notice-entry"]')];
@@ -83,14 +81,8 @@ describe('panel Upozornění', () => {
     expect(host.querySelector('[data-testid="notices-older"]')).toBeNull();
   });
 
-  it('křížek i Esc panel zavřou, chyba se ukáže', () => {
-    const { onClose } = render({ page, error: 'Spojení se serverem selhalo.' });
+  it('chyba se ukáže', () => {
+    render({ page, error: 'Spojení se serverem selhalo.' });
     expect(host.querySelector('[data-testid="notices-error"]')?.textContent).toContain('Spojení');
-    act(() => host.querySelector<HTMLButtonElement>('[data-testid="notices-close"]')!.click());
-    expect(onClose).toHaveBeenCalledTimes(1);
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
-    });
-    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

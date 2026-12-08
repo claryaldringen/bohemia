@@ -198,12 +198,21 @@ export function VillageGame({
     chronicle,
     noticeHistory,
     world: worldPanel,
+    book,
   } = useHistoryPanels({
     view,
     noticeTick: playerNotices.tick,
     othersOpen: panels.houseOpen || panels.warOpen || menuShown,
     closeOthers: panels.closeAll,
     hotkeys: !menuShown && !gameOver,
+    // kronika jen u živé vsi; svět u živé vsi hráče (ne u správce), v odříznuté krajině zašedlý
+    tabs: {
+      chronicle: view !== null && !view.extinct,
+      world:
+        view && !view.extinct && view.rights.reason !== STEWARD_ONLY
+          ? { blocked: worldIsolated ? WORLD_ISOLATED : null }
+          : null,
+    },
   });
   const naming = useLineNaming({
     village,
@@ -433,23 +442,7 @@ export function VillageGame({
               onToggle: () => (panels.warOpen ? panels.closeWar() : panels.openWar()),
             }}
             lordAway={orders.away}
-            chronicle={
-              view && !view.extinct ? { open: chronicle.open, onToggle: chronicle.toggle } : null
-            }
-            worldText={
-              view && !view.extinct && view.rights.reason !== STEWARD_ONLY
-                ? {
-                    open: worldPanel.open,
-                    onToggle: worldPanel.toggle,
-                    blocked: worldIsolated ? WORLD_ISOLATED : null,
-                  }
-                : null
-            }
-            notices={{
-              unread: noticeHistory.unread,
-              open: noticeHistory.open,
-              onToggle: noticeHistory.toggle,
-            }}
+            book={{ open: book.open, unread: noticeHistory.unread, onToggle: book.toggle }}
             devTime={devMode ? { pending: dev.skipping, onSkip: dev.skipTimeBy } : null}
           />
           <Minimap
@@ -560,6 +553,7 @@ export function VillageGame({
             chronicle={chronicle}
             noticeHistory={noticeHistory}
             world={worldPanel}
+            book={book}
             onSelectVillage={switchVillage}
             onSendMarket={commands.sendMarket}
             onOrderArms={commands.orderArms}

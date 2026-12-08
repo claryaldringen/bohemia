@@ -96,3 +96,16 @@ export async function sceneSettled(page: Page): Promise<void> {
       }),
   );
 }
+
+/**
+ * Otevře knihu v liště (web-ui.md – Kniha) na záložce Kronika, Svět nebo Upozornění: klik na
+ * knihu (je-li zavřená), pak na záložku.
+ */
+export async function openBook(page: Page, tab: 'chronicle' | 'world' | 'notices'): Promise<void> {
+  const book = page.getByTestId('book-panel');
+  if (!(await book.isVisible())) await page.getByTestId('book-toggle').click();
+  await expect(book).toBeVisible();
+  const tabButton = page.getByTestId(`book-tab-${tab}`);
+  await tabButton.click();
+  await expect(tabButton).toHaveAttribute('aria-selected', 'true');
+}

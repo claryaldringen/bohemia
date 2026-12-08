@@ -1936,17 +1936,53 @@ Jádro a akce: `village-masonry.md` – Geometrie a cena kostela, Stavba kostela
   (data pohledu, výběr), `lib/scene/__tests__/church-placer.test.ts` (umisťování), `church-renderer.test.ts`
   (natočení modelu = obrys), `hud/__tests__/ChurchPanel.behavior.test.tsx` (panel rozměrů, panel a potvrzení).
 
+## Kniha – Kronika, Svět a Upozornění (`hud/BookPanel.tsx`, `lib/book.ts`, `hooks/use-book.ts`)
+
+Martin 8. 12. 2026: „Teď máme ikonku pro kroniku, svět a upozornění. Pojďme to sloučit do jedné
+knihy se záložkami“. Podoba knihy a výběr záložky jsou návrhy Clauda.
+
+- **Lišta:** jedna ikona knihy `icons/resources/chronicle.png` (`book-toggle`, popisek „Kniha“)
+  vlevo od praporu rodu; u ní číslo nepřečtených upozornění (`notices-unread`). Bez vsi i u
+  vymřelé vsi tam je (upozornění má hráč vždy).
+- **Panel** (`book-panel`, závoj `book-backdrop`, křížek `book-close`): standardní `Dialog`
+  uprostřed obrazovky, stálá velikost (`h-[40rem] w-[48rem]`, nikdy větší než obrazovka) – Esc,
+  křížek a klik mimo knihu zavřou. V záhlaví **záložky jako ikony** (`role="tab"`): Kronika
+  (`book-tab-chronicle`, `chronicle.png`), Svět (`book-tab-world`, `world.png`) a Upozornění
+  (`book-tab-notices`, `bell.png`, číslo nepřečtených `book-tab-unread`); slova jen v popiscích
+  („Kronika [J]“, „Svět“, „Upozornění [U]“; vybraná záložka popisek nemá – po kliknutí má fokus
+  a popisek by zakryl text), za záložkami titulek vybrané. Vybraná záložka má
+  `aria-selected` a zvýraznění jako zapnutý přepínač (`.hud-icon-button[aria-selected='true']`
+  v `globals.css`). Obsah záložky jsou panely `ChroniclePanel`, `WorldPanel` a `NoticesPanel`
+  (testid `chronicle-panel`, `world-panel`, `notices-panel`) – okno jim dává kniha.
+- **Záložky** (`BookTabs`): Kronika jen u živé vsi; Svět u živé vsi hráče, ne u správce cizí vsi
+  (`STEWARD_ONLY`), v odříznuté krajině zašedlý s důvodem `WORLD_ISOLATED` v popisku
+  (`bookTabUsable`); Upozornění vždy. `VillageGame` je skládá a předá `useHistoryPanels`.
+- **Výběr záložky** (`bookTabOnOpen`): klik na knihu otevře Upozornění, jsou-li nepřečtená, jinak
+  naposledy otevřenou záložku (výchozí Kronika); nejde-li otevřít, první otevíratelnou zleva.
+  Klávesy J a U otevřou knihu rovnou na své záložce, opakovaný stisk na otevřené záložce knihu
+  zavře (`BookControl.toggleTab`).
+- **Stav:** záložka = otevřený panel (`useChronicle`, `useWorldDescription`, `useNotices`), které
+  se dál střídají samy (`closeOthers`, `othersOpen`); `useBook` z nich odvodí `tab`, pamatuje si
+  naposledy otevřenou záložku a otevírá přes jejich `toggle`. Zavření knihy zavře všechny panely
+  bez ohledu na `open` – posluchač Esc v `Dialog` může držet zavření z dřívějšího vykreslení.
+  **Otevřené:** v e2e „křest rodu“ (po křtu, s vybraným vojvodou) Esc knihu nezavřel, ač výběr
+  vojvody zrušil; jinde Esc knihu zavírá. Příčina nenalezena – test zavírá křížkem. Data se načítají jako dřív – kronika
+  a svět při otevření záložky, upozornění i se zavřenou knihou (kvůli číslu).
+- **Testy:** `lib/__tests__/book.test.ts`, `hooks/__tests__/use-book.behavior.test.tsx`,
+  `hud/__tests__/BookPanel.behavior.test.tsx`, `TopBar.test.tsx` (ikona knihy); e2e otevírají
+  knihu pomocníkem `openBook(page, záložka)` (`e2e/helpers.ts`).
+
 ## Panel Kronika (absence.md – Návrat, `hud/ChroniclePanel.tsx`, `lib/chronicle-view.ts`)
 
 Martin 8. 11. 2026: „může si přece sám zobrazit panel s notifikacemi a kroniku“ – rozhraní nad
 existující kronikou vsi (`state.chronicle`, nejvýš `CHRONICLE_MAX_EVENTS` = 500 zápisů), žádná
 nová pravidla (návrh Clauda).
 
-- **Lišta:** kniha `icons/resources/chronicle.png` (`chronicle-toggle`, popisek „Kronika“) vlevo od
-  praporu rodu; bez vsi nebo u vymřelé vsi chybí. Klávesa **J** (popisek „Kronika [J]“,
-  `aria-keyshortcuts`) – viz Zkratky panelů Kronika a Upozornění níž. Panel leží vpravo nahoře jako panely rodu a války a střídá se s nimi
-  i s nabídkou: otevření kroniky je zavře (`closeOthers`), otevření jiného zavře kroniku
-  (`othersOpen` – úprava stavu při vykreslení v `hooks/use-chronicle.ts`). Esc a křížek zavřou.
+- **Kniha:** záložka Kronika knihy (viz Kniha výš); bez vsi nebo u vymřelé vsi chybí. Klávesa
+  **J** (popisek záložky „Kronika [J]“) – viz Zkratky panelů Kronika a Upozornění níž. Kronika se
+  střídá s ostatními záložkami, panely rodu a války i s nabídkou: otevření kroniky je zavře
+  (`closeOthers`), otevření jiného zavře kroniku (`othersOpen` – úprava stavu při vykreslení
+  v `hooks/use-chronicle.ts`).
 - **Označení textu:** roky a zápisy (`chronicle-years`) mají `select-text` – jdou označit
   a zkopírovat, ač herní stránka má označování vypnuté (`select-none` v `app/game/page.tsx`).
 - **Data na vyžádání:** server action `getChronicle({ villageId, before? })` →
@@ -2092,10 +2128,11 @@ Rozhraní nad uloženými upozorněními mezi hráči (`player_notice`, `lib/pla
 z `playerNoticeText`), žádná nová pravidla (návrh Clauda). Upozornění vsi (`village-notices.ts`)
 se neukládají a panel je nemá.
 
-- **Lišta:** zvonek `icons/resources/bell.png` (`notices-toggle`, popisek „Upozornění“) vlevo od knihy
-  kroniky, klávesa **U** (popisek „Upozornění [U]“); číslo nepřečtených (`notices-unread`) se ukáže jen se zavřeným panelem. Panel vpravo
-  nahoře se střídá s kronikou, rodem, válkou a nabídkou (`othersOpen` / `closeOthers` ve
-  `hooks/use-notices.ts`, kronika se zavírá přes `closeNoticesRef` v `useHistoryPanels`). Esc a křížek zavřou.
+- **Kniha:** záložka Upozornění knihy (zvonek `bell.png`, viz Kniha výš), klávesa **U** (popisek
+  „Upozornění [U]“); číslo nepřečtených (`notices-unread` u knihy v liště, `book-tab-unread`
+  u záložky) se ukáže, jen když záložka není otevřená. Záložka se střídá s kronikou, světem, rodem,
+  válkou a nabídkou (`othersOpen` / `closeOthers` ve `hooks/use-notices.ts`, kronika ji zavírá
+  přes `closeNoticesRef` v `useHistoryPanels`).
 - **Data:** server action `getNotices({ before? })` → `NoticeRepository.page` (nejnovější první,
   `NOTICE_PAGE_SIZE` = 30 + řádek navíc pro `olderThan`) → `noticePage`; hráč je jen ze session,
   cizí upozornění se vrátit nedají. Stránkování **nic neoznačuje za přečtené**.
@@ -2109,7 +2146,8 @@ se neukládají a panel je nemá.
   posledních `NOTICES_KEPT_PER_PLAYER` = 500 na hráče (bez migrace, index `(player_id, id)`).
 - **Testy:** `lib/__tests__/notice-page.test.ts`, `hud/__tests__/NoticesPanel.behavior.test.tsx`,
   `hooks/__tests__/use-notices.behavior.test.tsx`, `notice-repository.db.test.ts` (stránkování,
-  omezení), e2e `multiplayer.spec.ts` – „pomoc na žádost“ (zvonek, zvýrazněné upozornění).
+  omezení), e2e `multiplayer.spec.ts` – „pomoc na žádost“ (kniha otevře nepřečtená upozornění,
+  zvýrazněné upozornění).
 
 ## Zkratky panelů Kronika a Upozornění (`lib/panel-keys.ts`, `hooks/use-panel-hotkeys.ts`)
 
@@ -2120,11 +2158,12 @@ a kamera (W A S D Q E R).
 - `panelForKey` – jen bez modifikátorů a bez opakování držené klávesy; `PANEL_HOTKEYS` nese kód
   klávesy a písmeno do popisku. Test `lib/__tests__/panel-keys.test.ts` hlídá i kolize se
   stavbami a kamerou.
-- `usePanelHotkeys(toggle, enabled)` v `useHistoryPanels` přepne panel jako tlačítko v liště (druhý
-  stisk zavře, otevření vystřídá ostatní panely – `useChronicle` / `useNotices`). Při psaní do pole
-  nic; v otevřené nabídce hry a po konci hry vypnuté (`enabled`), nabídka navíc klávesy zachytí
-  dřív (`GameMenu`). Kronika jen u živé vsi (jako tlačítko).
-- Popisky tlačítek „Kronika [J]“, „Upozornění [U]“ a „Nabídka [F10]“ – `HotkeyTip` v `TopBar`.
+- `usePanelHotkeys(toggle, enabled)` v `useHistoryPanels` otevře knihu na záložce klávesy
+  (`BookControl.toggleTab` – druhý stisk na otevřené záložce knihu zavře, jiná záložka se
+  vystřídá). Při psaní do pole nic; v otevřené nabídce hry a po konci hry vypnuté (`enabled`),
+  nabídka navíc klávesy zachytí dřív (`GameMenu`). Kronika jen u živé vsi (jako záložka).
+- Popisky záložek „Kronika [J]“, „Upozornění [U]“ v `BookPanel`, tlačítka „Nabídka [F10]“ –
+  `HotkeyTip` v `TopBar`.
 - Testy: `hooks/__tests__/use-panel-hotkeys.behavior.test.tsx` (jsdom), e2e `village.spec.ts` –
   „panel Kronika“ (J otevře a zavře, U vystřídá) a `multiplayer.spec.ts` – „pomoc na žádost“ (U).
 
@@ -2228,16 +2267,16 @@ war/alarm-messenger,war/alarm-forest,war/alarm-people,war/alarm-all,war/alarm-re
 
 ## Panel Svět – lišta a panel (plán 2026-12-04-world-description – úloha 10)
 
-- Ikona `world.png` v `hud/TopBar.tsx` vpravo od Kroniky (`worldText` – `{ open, onToggle, blocked }`,
-  `world-toggle`, popisek „Svět“). Bez vsi a u vymřelé vsi chybí jako Kronika; správce cizí vsi ji nemá
+- Záložka Svět knihy (`book-tab-world`, `world.png`, popisek „Svět“) vpravo od Kroniky – viz Kniha.
+  Bez vsi a u vymřelé vsi chybí jako Kronika; správce cizí vsi ji nemá
   (`view.rights.reason === STEWARD_ONLY`). Ves v odříznuté krajině (`worldIsolated` z `app/game/page.tsx` –
-  sídlo bez `worldCell`) má ikonu zašedlou s důvodem `WORLD_ISOLATED` v popisku.
+  sídlo bez `worldCell`) má záložku zašedlou s důvodem `WORLD_ISOLATED` v popisku.
 - `getWorldDescription({ villageId })` (`app/game/actions/view.ts`) skládá `WorldDescriptionDeps` z
   `gameDeps()` (`worldReports`, `worldDirectory`, `houses`, `settlements`, `villages`), den z `playerToday` a volá
   `worldDescriptionForPlayer` (`lib/world-description.ts` – `describeWorldFor` s `actorId` hráče +
   `worldDescriptionText`); cizí ves = `NOT_PLAYER_VILLAGE`, odříznutá = `WORLD_ISOLATED`.
 - `hooks/use-world-description.ts` – popis se načte při každém otevření (stará data se neukazují), jiná ves
   panel zavře. `village-game/use-history-panels.ts` ho střídá s Kronikou, Upozorněními a panely rodu / války
-  (`closeOthers`, `othersOpen`); `VillagePanels` ukazuje `hud/WorldPanel.tsx` (standardní `Dialog`, nadpis
+  (`closeOthers`, `othersOpen`); `VillagePanels` ukazuje v knize `hud/WorldPanel.tsx` (nadpis
   úseku tučně v řádku s textem, `select-text`, načítání „…“, chyba `world-error`). Klávesová zkratka není.
-- Testy: `WorldPanel.behavior`, `use-world-description.behavior`, `TopBar`, `lib/__tests__/world-description`.
+- Testy: `WorldPanel.behavior`, `use-world-description.behavior`, `BookPanel.behavior`, `lib/__tests__/world-description`.

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { useUniqueClientIp } from './helpers';
+import { openBook, useUniqueClientIp } from './helpers';
 import { found, newPlayer, query, readyScene, villageSpots } from './village-helpers';
 
 // Popis světa a mapa světa (world-description.md; plán 2026-12-04 – Úloha 13): ikona Svět v liště
@@ -23,16 +23,17 @@ test('panel Svět: otevření, okolí ve větách, zavření Esc a Kronikou', as
   const { email, seat: s } = await newPlayer(page, 'svet');
   await found(page, villageSpots(s.landscape).dwelling);
 
-  const toggle = page.getByTestId('world-toggle');
-  const chronicle = page.getByTestId('chronicle-toggle');
-  await expect(toggle).toBeVisible();
-  await expect(toggle).toBeEnabled();
-  // ikona Svět je vpravo od Kroniky
-  const [c, w] = await Promise.all([chronicle.boundingBox(), toggle.boundingBox()]);
+  // záložka Svět knihy (web-ui.md – Kniha) je vpravo od Kroniky a jde otevřít
+  await page.getByTestId('book-toggle').click();
+  const tab = page.getByTestId('book-tab-world');
+  const chronicle = page.getByTestId('book-tab-chronicle');
+  await expect(tab).toBeVisible();
+  await expect(tab).toBeEnabled();
+  const [c, w] = await Promise.all([chronicle.boundingBox(), tab.boundingBox()]);
   expect(w!.x).toBeGreaterThan(c!.x);
 
   const panel = page.getByTestId('world-panel');
-  await toggle.click();
+  await openBook(page, 'world');
   await expect(panel).toBeVisible();
   await expect(page.getByTestId('world-sections')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('world-error')).toHaveCount(0);
@@ -67,16 +68,17 @@ test('panel Svět: otevření, okolí ve větách, zavření Esc a Kronikou', as
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
 
-  await toggle.click();
+  // klik na knihu otevře naposledy otevřenou záložku – Svět
+  await page.getByTestId('book-toggle').click();
   await expect(panel).toBeVisible();
-  // panel je modální (závoj blokuje klik) – Kronika se otevře klávesou J
+  // kniha je modální (závoj blokuje klik) – Kronika se otevře klávesou J nebo záložkou
   await page.keyboard.press('j');
   await expect(panel).toHaveCount(0);
   await expect(page.getByTestId('chronicle-panel')).toBeVisible();
   await page.keyboard.press('Escape');
 
   // znovu otevřený popis se načte znovu a zná okolí (bez chyby)
-  await toggle.click();
+  await openBook(page, 'world');
   await expect(page.getByTestId('world-sections')).toBeVisible({ timeout: 60_000 });
   await expect(readyScene(page)).toBeVisible();
 });

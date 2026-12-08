@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WorldPanel } from '../WorldPanel';
 
-// Panel Svět (world-description.md): úseky s tučným nadpisem, načítání, chyba, Esc zavře.
+// Záložka Svět knihy (world-description.md): úseky s tučným nadpisem, načítání, chyba.
 
 let host: HTMLDivElement;
 let root: Root;
@@ -21,10 +21,8 @@ afterEach(() => {
   host.remove();
 });
 
-function render(props: Partial<Parameters<typeof WorldPanel>[0]>): ReturnType<typeof vi.fn> {
-  const onClose = vi.fn();
-  act(() => root.render(<WorldPanel sections={null} error={null} onClose={onClose} {...props} />));
-  return onClose;
+function render(props: Partial<Parameters<typeof WorldPanel>[0]>): void {
+  act(() => root.render(<WorldPanel sections={null} error={null} {...props} />));
 }
 
 const q = (id: string): NodeListOf<Element> => document.querySelectorAll(`[data-testid="${id}"]`);
@@ -53,13 +51,5 @@ describe('WorldPanel', () => {
     render({ error: 'Kolem je jen odříznutá krajina.' });
     expect(q('world-error')[0]?.textContent).toBe('Kolem je jen odříznutá krajina.');
     expect(document.querySelector('[aria-busy]')).toBeNull();
-  });
-
-  it('Esc panel zavře', () => {
-    const onClose = render({ sections: [] });
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
-    });
-    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

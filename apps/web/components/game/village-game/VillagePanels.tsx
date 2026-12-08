@@ -26,10 +26,12 @@ import {
   summonVassals,
   unblockHouse,
 } from '@/app/game/actions';
+import type { BookControl } from '@/hooks/use-book';
 import type { ChronicleControl } from '@/hooks/use-chronicle';
 import type { NoticesControl } from '@/hooks/use-notices';
 import type { VillageListItem } from '@/lib/village-list';
 import type { VillageView } from '@/lib/village-view';
+import { BookPanel } from '../hud/BookPanel';
 import { ChroniclePanel } from '../hud/ChroniclePanel';
 import { WorldPanel } from '../hud/WorldPanel';
 import type { WorldDescriptionControl } from '@/hooks/use-world-description';
@@ -65,6 +67,7 @@ export function VillagePanels({
   chronicle,
   noticeHistory,
   world,
+  book,
   onSelectVillage,
   onSendMarket,
   onOrderArms,
@@ -89,6 +92,8 @@ export function VillagePanels({
   chronicle: ChronicleControl;
   noticeHistory: NoticesControl;
   world: WorldDescriptionControl;
+  /** Kniha – záložka Kronika, Svět nebo Upozornění (web-ui.md – Kniha). */
+  book: BookControl;
   onSelectVillage: (village: VillageListItem) => void;
   /** Pošle výpravu na trh; vrátí důvod odmítnutí, nebo null. */
   onSendMarket: (targetVillageId: string, order: MarketOrder) => Promise<string | null>;
@@ -163,27 +168,33 @@ export function VillagePanels({
           }}
         />
       )}
-      {chronicle.open && !menuShown && (
-        <ChroniclePanel
-          page={chronicle.page}
-          loading={chronicle.loading}
-          error={chronicle.error}
-          onOlder={chronicle.loadOlder}
-          onClose={chronicle.close}
-        />
-      )}
-      {world.open && !menuShown && (
-        <WorldPanel sections={world.sections} error={world.error} onClose={world.close} />
-      )}
-      {noticeHistory.open && !menuShown && (
-        <NoticesPanel
-          page={noticeHistory.page}
-          highlightAfter={noticeHistory.highlightAfter}
-          loading={noticeHistory.loading}
-          error={noticeHistory.error}
-          onOlder={noticeHistory.loadOlder}
-          onClose={noticeHistory.close}
-        />
+      {book.tab !== null && !menuShown && (
+        <BookPanel
+          tab={book.tab}
+          tabs={book.tabs}
+          unread={noticeHistory.unread}
+          onSelect={book.select}
+          onClose={book.close}
+        >
+          {book.tab === 'chronicle' && (
+            <ChroniclePanel
+              page={chronicle.page}
+              loading={chronicle.loading}
+              error={chronicle.error}
+              onOlder={chronicle.loadOlder}
+            />
+          )}
+          {book.tab === 'world' && <WorldPanel sections={world.sections} error={world.error} />}
+          {book.tab === 'notices' && (
+            <NoticesPanel
+              page={noticeHistory.page}
+              highlightAfter={noticeHistory.highlightAfter}
+              loading={noticeHistory.loading}
+              error={noticeHistory.error}
+              onOlder={noticeHistory.loadOlder}
+            />
+          )}
+        </BookPanel>
       )}
       {panels.houseOpen && !menuShown && (
         <HousePanel

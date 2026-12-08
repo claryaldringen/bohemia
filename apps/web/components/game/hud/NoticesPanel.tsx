@@ -1,15 +1,14 @@
 'use client';
 
-import { useEffect, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import type { NoticePage } from '@/lib/notice-page';
 import { Tooltip } from './Tooltip';
 
-const ICON = '/icons/house';
-
 /**
- * Panel Upozornění (absence.md – Návrat): uložená upozornění mezi hráči od nejnovějších, s herním
- * datem; nová od posledního otevření zvýrazněná. Upozornění je ze své podstaty text; ovládání jen
- * ikonami s popiskem. Starší se načítají po stránkách (`onOlder`), Esc panel zavře.
+ * Záložka Upozornění knihy (absence.md – Návrat, web-ui.md – Kniha): uložená upozornění mezi hráči
+ * od nejnovějších, s herním datem; nová od posledního otevření zvýrazněná. Upozornění je ze své
+ * podstaty text; ovládání jen ikonami s popiskem. Starší se načítají po stránkách (`onOlder`);
+ * okno, křížek a Esc dává kniha (`BookPanel`).
  */
 export function NoticesPanel({
   page,
@@ -17,7 +16,6 @@ export function NoticesPanel({
   loading,
   error,
   onOlder,
-  onClose,
 }: {
   /** Načtená upozornění; null – první stránka se teprve načítá. */
   page: NoticePage | null;
@@ -26,39 +24,9 @@ export function NoticesPanel({
   loading: boolean;
   error: string | null;
   onOlder: () => void;
-  onClose: () => void;
 }): ReactElement {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.code === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
   return (
-    <div
-      role="dialog"
-      aria-label="Upozornění"
-      data-testid="notices-panel"
-      data-hud-block
-      className="hud-panel fixed top-12 right-2 z-40 flex max-h-[calc(100vh-4rem)] w-[22rem] max-w-[calc(100vw-1rem)] flex-col p-3"
-    >
-      <div className="flex items-center gap-1.5 pb-2">
-        <Tooltip content="Upozornění">
-          <img src="/icons/resources/bell.png" alt="" width={24} height={24} draggable={false} />
-        </Tooltip>
-        <Tooltip content="Zavřít">
-          <button
-            type="button"
-            aria-label="Zavřít"
-            data-testid="notices-close"
-            className="hud-icon-button ml-auto flex h-6 w-6 items-center justify-center"
-            onClick={onClose}
-          >
-            <img src={`${ICON}/cross.png`} alt="" width={12} height={12} draggable={false} />
-          </button>
-        </Tooltip>
-      </div>
+    <div data-testid="notices-panel">
       {error && (
         <p data-testid="notices-error" className="pb-2 text-sm text-red-400">
           {error}

@@ -443,8 +443,8 @@ describe('víno v liště a v popiscích (wine.md – Co hráč vidí)', () => {
   });
 });
 
-describe('TopBar – ikona Svět (world-description.md)', () => {
-  const bar = (worldText: Parameters<typeof TopBar>[0]['worldText']): string =>
+describe('TopBar – kniha (web-ui.md – Kniha)', () => {
+  const bar = (book: Parameters<typeof TopBar>[0]['book']): string =>
     renderToStaticMarkup(
       <TopBar
         view={null}
@@ -454,24 +454,27 @@ describe('TopBar – ikona Svět (world-description.md)', () => {
         onToggleMenu={() => {}}
         onRename={async () => null}
         devTime={null}
-        worldText={worldText}
+        book={book}
       />,
     );
 
-  it('bez vsi ikona chybí', () => {
-    expect(bar(null)).not.toContain('world-toggle');
+  it('jedna ikona knihy místo Kroniky, Světa a Upozornění', () => {
+    const html = bar({ open: false, unread: 0, onToggle: () => {} });
+    expect(html).toContain('data-testid="book-toggle"');
+    expect(html).toContain('/icons/resources/chronicle.png');
+    expect(html).toContain('Kniha');
+    expect(html).not.toContain('/icons/resources/world.png');
+    expect(html).not.toContain('/icons/resources/bell.png');
+    expect(html).not.toMatch(/chronicle-toggle|world-toggle|notices-toggle/);
+    expect(html).not.toContain('notices-unread');
   });
 
-  it('s vsí je ikona, zašedlá jen v odříznuté krajině', () => {
-    const open = bar({ open: false, onToggle: () => {}, blocked: null });
-    expect(open).toContain('data-testid="world-toggle"');
-    expect(open).toContain('/icons/resources/world.png');
-    expect(open).not.toMatch(/<button[^>]*world-toggle[^>]*\sdisabled=""/);
-    const cut = bar({
-      open: false,
-      onToggle: () => {},
-      blocked: 'Kolem je jen odříznutá krajina.',
-    });
-    expect(cut).toMatch(/<button[^>]*world-toggle[^>]*\sdisabled=""/);
+  it('u knihy číslo nepřečtených upozornění', () => {
+    const html = bar({ open: false, unread: 3, onToggle: () => {} });
+    expect(html).toMatch(/data-testid="notices-unread"[^>]*>3</);
+  });
+
+  it('bez knihy (před vstupem do hry) ikona chybí', () => {
+    expect(bar(null)).not.toContain('book-toggle');
   });
 });

@@ -500,23 +500,24 @@ test('pomoc na žádost: B požádá A o obilí, A dá půjčku, B přijme → z
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('[data-testid$="-kind"]')).toBeVisible();
 
-  // panel Upozornění: uložené upozornění (už doručené jako řádek) je v historii, nové a s číslem
+  // záložka Upozornění knihy: uložené upozornění (už doručené jako řádek) je v historii, nové
+  // a s číslem u knihy; klik na knihu s nepřečtenými otevře rovnou Upozornění (web-ui.md – Kniha)
   await b.keyboard.press('Escape');
   await expect(b.getByTestId('notices-unread')).toBeVisible();
-  await b.getByTestId('notices-toggle').click();
+  await b.getByTestId('book-toggle').click();
+  await expect(b.getByTestId('book-tab-notices')).toHaveAttribute('aria-selected', 'true');
   const noticesPanel = b.getByTestId('notices-panel');
   await expect(noticesPanel).toBeVisible();
   const entry = noticesPanel.getByTestId('notice-entry').filter({ hasText: 'splátku půjčky' });
   await expect(entry).toHaveAttribute('data-unread', 'true');
-  await b.getByTestId('notices-close').click();
+  await b.getByTestId('book-close').click();
   await expect(noticesPanel).toHaveCount(0);
   await expect(b.getByTestId('notices-unread')).toHaveCount(0);
-  // zkratka U otevře panel Upozornění a druhým stiskem ho zavře
-  await expect(b.getByTestId('notices-toggle')).toHaveAttribute('aria-keyshortcuts', 'U');
+  // zkratka U otevře knihu na Upozorněních a druhým stiskem ji zavře
   await b.keyboard.press('u');
   await expect(noticesPanel).toBeVisible();
   await b.keyboard.press('u');
-  await expect(noticesPanel).toHaveCount(0);
+  await expect(b.getByTestId('book-panel')).toHaveCount(0);
 
   await Promise.all(ctxs.map((ctx) => ctx.close()));
 });
