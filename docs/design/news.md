@@ -85,7 +85,7 @@ Každá ves má seznam zpráv, které zná, a u každé den, odkdy ji zná.
 4. **Karavana se místu vyhne** (Martin 8. 12. 2026): karavana, která zprávu zná (dozví se ji ve vsi,
    kde stojí, nebo na mapě se stopami), si naplánuje cestu mimo mapu přepadení. Nevede-li jiná cesta,
    otočí se a vyjede jinou branou jako před mýtem dražším než cesta zpět (návrh Clauda). Jak dlouho
-   se vyhýbá – otázka 1.
+   se vyhýbá – rok (Martin 8. 12. 2026: „Ano, rok“).
 5. **Karavana z ciziny o přepadení neví** – zná jen novinky; zprávy ze světa sbírá až ve světě.
 6. **Výpravy hráčů a vesničanů se místu nevyhýbají** – Martin žádal jen karavany; zpráva jim jen
    prochází.
@@ -125,7 +125,7 @@ Jako v 0 A.D. – bez průvodce a vysvětlování.
 
 | Co                                                 | Hodnota                                            |
 | -------------------------------------------------- | -------------------------------------------------- |
-| Jak dlouho platí zpráva o přepadení a vydrží stopy | 365 dní (otázka 1)                                 |
+| Jak dlouho platí zpráva o přepadení a vydrží stopy | 365 dní (Martin 8. 12.)                            |
 | Ves na mapě přepadení se ho dozví                  | druhý den                                          |
 | Uprchlý kupec jde do nejbližší vsi                 | tempem cest mezi vsemi pěšky – mapa ≈ 5 dní        |
 | Zpráva o moru bez novější se zapomene              | po 365 dnech (otázka 5)                            |
@@ -141,6 +141,7 @@ Jako v 0 A.D. – bez průvodce a vysvětlování.
 | Nositelé: karavany, výpravy na trh, posli, zásilky, skupiny, stěhování a sňatky            | Martin, 8. 12. 2026 („Ano“)      |
 | Novinky přinášejí karavany z ciziny místo vzniku u středu světa                            | Martin, 8. 12. 2026 („Ano“)      |
 | Ves bez styků se nedozví nic; rychlost dává provoz, ne číslo                               | Martin, 8. 12. 2026 („Ano“)      |
+| Karavany se místu přepadení vyhýbají rok od přepadení, pak zpráva zastará a stopy zmizí    | Martin, 8. 12. 2026 („Ano, rok“) |
 | Návrat domů nese zprávy vsi, odkud se vrací                                                | návrh Clauda                     |
 | Skupina vymění zprávy s každou vsí, na jejíž mapu vstoupí                                  | návrh Clauda                     |
 | O téže věci platí novější zpráva                                                           | návrh Clauda                     |
@@ -153,10 +154,7 @@ Jako v 0 A.D. – bez průvodce a vysvětlování.
 
 ## Otevřené otázky
 
-1. **Jak dlouho se karavany místu přepadení vyhýbají?** Krok přepadne 3. 5. 640 karavanu u brodu pod
-   Lipnicí. Karavana, která o tom uslyší v Brodě v červnu, objede Lipnici – ale do kdy? Doporučení:
-   rok od přepadení, pak zpráva zastará a stopy zmizí; přepadávat na téže stezce pořád dokola se tak
-   nevyplatí, jedno přepadení ji ale nezavře navždy.
+1. ~~Jak dlouho se karavany místu přepadení vyhýbají?~~ – rozhodnuto: rok (Rozhodnutí).
 2. **Dozví se hráč o přepadení upozorněním?** Do Lipnice přijde kupec s tím, že u Brodu přepadli
    karavanu. Doporučení: bez upozornění – jen zápis v kronice a značka na mapě světa, dokud zpráva
    platí; hráče se to přímo netýká a upozornění by bylo vodění.
@@ -168,7 +166,7 @@ Jako v 0 A.D. – bez průvodce a vysvětlování.
    rodu (odříznutá i s pozvánkou) zná, co zná cizina v roce založení – lidé přišli zvenku; po umístění
    do světa si znalost nechá a dál se učí od lidí.
 5. **Zapomíná se?** Lipnice slyšela „V Brodě je mor“ a pak už z Brodu nikdo nepřišel. Doporučení:
-   novinky nikdy; zpráva o přepadení po době z otázky 1; zpráva o moru, dokud nepřijde novější –
+   novinky nikdy; zpráva o přepadení po roce; zpráva o moru, dokud nepřijde novější –
    a když o té vsi rok nikdo nic nepřinese, zapomene se, aby se vesničané Brodu nevyhýbali navždy.
 6. **Uprchlého kupce je vidět a jde chytit?** Posel je skutečný člověk, kterého jde chytit (Martin 6. 12. 2026 – skupiny, bod 27). Doporučení: zatím ne – kupec jen dojde za dny chůze; honit svědky
    je samostatná mechanika na později.
