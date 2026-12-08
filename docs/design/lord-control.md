@@ -295,27 +295,28 @@ Návrh Clauda.
 
 ## Rozhodnutí
 
-| Co                                                                           | Kdo a kdy           |
-| ---------------------------------------------------------------------------- | ------------------- |
-| Hráč řídí vojvodu a smí s ním navštívit sousední ves                         | Martin 12. 11. 2026 |
-| Účel: podívat se, jak ves vypadá; místní znalost pro tažení                  | Martin 12. 11. 2026 |
-| Návštěva se neohlašuje – bez upozornění a zápisu v kronice                   | Martin 12. 11. 2026 |
-| Poslat jde kamkoli, i za okraj mapy                                          | Martin 12. 11. 2026 |
-| Na místě stojí 3 herní dny, pak se vrátí sám                                 | Martin 12. 11. 2026 |
-| Jede vždy na koni, má-li ho                                                  | Martin 12. 11. 2026 |
-| Družinu vybírá hráč – sám, nebo s muži                                       | Martin 13. 11. 2026 |
-| Nebezpečí: ves ve válce, nepřátelské tažení, šelmy v lese na nejvýš dva muže | Martin 13. 11. 2026 |
-| Prohraný boj: dědic, zajetí a výkupné, útěk na koních jen pěším              | Martin 13. 11. 2026 |
-| Zásoby na cestu s dosahem a mráz jako u tažení – zrušeno                     | Martin 13. 11. 2026 |
-| Známou mapu jde otevřít kdykoli z domova                                     | Martin 13. 11. 2026 |
-| Rozkaz „Navštiv ves“ ze seznamu vsí – zrušeno                                | Martin 13. 11. 2026 |
-| Hostitel vidí cizího vojvodu i s družinou ve své scéně                       | Martin 13. 11. 2026 |
-| Družina jen z mužů rodu od 16 let; vesničané ne                              | návrh Clauda        |
-| Výjezd neveze zásoby, dosah není omezen, muži jedí dál doma; mráz neplatí    | návrh Clauda        |
-| Znalost rodu se ukládá a slouží i tažení; mimo dohled stará zpráva           | návrh Clauda        |
-| Na cizí mapě jen krajina, stavby a opevnění – lidé a pole později            | návrh Clauda        |
-| Hostitel ho vidí v dohledu svých lidí a domů; klik ukáže jméno a rod         | návrh Clauda        |
-| Družina neútočí; výpad obránců od 1,5 × síly; domácí jezdci × 1,2            | návrh Clauda        |
-| Boj v poli jednou pro výpad i tažení, jako poslední krok                     | návrh Clauda        |
-| Věznitelem ves mapy, po střetu s tažením jeho shromaždiště                   | návrh Clauda        |
-| Šelmy podle čísel lovu; zvěř ze stavu vsi, na prázdné mapě ze stropu krajiny | návrh Clauda        |
+| Co                                                                            | Kdo a kdy           |
+| ----------------------------------------------------------------------------- | ------------------- |
+| Hráč řídí vojvodu a smí s ním navštívit sousední ves                          | Martin 12. 11. 2026 |
+| Účel: podívat se, jak ves vypadá; místní znalost pro tažení                   | Martin 12. 11. 2026 |
+| Návštěva se neohlašuje – bez upozornění a zápisu v kronice                    | Martin 12. 11. 2026 |
+| Poslat jde kamkoli, i za okraj mapy                                           | Martin 12. 11. 2026 |
+| Na místě stojí 3 herní dny, pak se vrátí sám                                  | Martin 12. 11. 2026 |
+| Jede vždy na koni, má-li ho                                                   | Martin 12. 11. 2026 |
+| Družinu vybírá hráč – sám, nebo s muži                                        | Martin 13. 11. 2026 |
+| Nebezpečí: ves ve válce, nepřátelské tažení, šelmy v lese na nejvýš dva muže  | Martin 13. 11. 2026 |
+| Prohraný boj: dědic, zajetí a výkupné, útěk na koních jen pěším               | Martin 13. 11. 2026 |
+| Zásoby na cestu s dosahem a mráz jako u tažení – zrušeno                      | Martin 13. 11. 2026 |
+| Známou mapu jde otevřít kdykoli z domova                                      | Martin 13. 11. 2026 |
+| Rozkaz „Navštiv ves“ ze seznamu vsí – zrušeno                                 | Martin 13. 11. 2026 |
+| Hostitel vidí cizího vojvodu i s družinou ve své scéně                        | Martin 13. 11. 2026 |
+| Kamera za vybraným jdoucím člověkem nejede – zůstane stát („Ať zůstane stát“) | Martin 8. 12. 2026  |
+| Družina jen z mužů rodu od 16 let; vesničané ne                               | návrh Clauda        |
+| Výjezd neveze zásoby, dosah není omezen, muži jedí dál doma; mráz neplatí     | návrh Clauda        |
+| Znalost rodu se ukládá a slouží i tažení; mimo dohled stará zpráva            | návrh Clauda        |
+| Na cizí mapě jen krajina, stavby a opevnění – lidé a pole později             | návrh Clauda        |
+| Hostitel ho vidí v dohledu svých lidí a domů; klik ukáže jméno a rod          | návrh Clauda        |
+| Družina neútočí; výpad obránců od 1,5 × síly; domácí jezdci × 1,2             | návrh Clauda        |
+| Boj v poli jednou pro výpad i tažení, jako poslední krok                      | návrh Clauda        |
+| Věznitelem ves mapy, po střetu s tažením jeho shromaždiště                    | návrh Clauda        |
+| Šelmy podle čísel lovu; zvěř ze stavu vsi, na prázdné mapě ze stropu krajiny  | návrh Clauda        |
