@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import { TIDINGS } from '../rules-tidings';
+import type { Discovery } from '../rules-discoveries';
+import { carriedTidings, mergeTidings, tidingKey, type Tiding, type TidingFact } from '../tidings';
+
+const disc = (discovery: Discovery): TidingFact => ({ kind: 'discovery', discovery });
+const vine = disc('vineyard');
+const plague = (villageId: string, seen: number, sick: boolean): TidingFact => ({
+  kind: 'plague',
+  villageId,
+  name: villageId,
+  cell: null,
+  seen,
+  sick,
+});
+const raid = (x: number, day: number): TidingFact => ({ kind: 'raid', cell: { x, y: 0 }, day });
+
+describe('zprávy – klíč (news.md – Co je zpráva)', () => {
+  it('novinka podle jména, přepadení podle místa a dne, mor podle vsi', () => {
+    expect(tidingKey(vine)).toBe('discovery:vineyard');
+    expect(tidingKey({ kind: 'raid', cell: { x: 3, y: -2 }, day: 40 })).toBe('raid:3,-2:40');
+    expect(tidingKey(plague('brod', 10, true))).toBe('plague:brod');
+  });
+});
+
+describe('zprávy – sloučení (news.md – Pravidla)', () => {
+  it('nová novinka od dne, známá se neučí znovu', () => {
+    const a = mergeTidings(undefined, [vine], 100);
+    expect(a.next).toEqual([{ fact: vine, since: 100 }]);
+    expect(a.learned).toEqual([vine]);
+    const b = mergeTidings(a.next, [vine], 200);
+    expect(b.learned).toEqual([]);
+    expect(b.next).toEqual(a.next);
+  });
+
+  it('srub přinese i vypletený dům', () => {
+    const { next, learned } = mergeTidings(undefined, [disc('logHouse')], 5);
+    expect(next.map((t) => tidingKey(t.fact))).toEqual([
+      'discovery:logHouse',
+      'discovery:wattleHouse',
+    ]);
+    expect(learned).toHaveLength(2);
+    // známá předchůdkyně se neučí znovu a zůstane od svého dne
+    const known: Tiding[] = [{ fact: disc('wattleHouse'), since: 2 }];
+    const again = mergeTidings(known, [disc('logHouse')], 5);
+    expect(again.learned).toEqual([disc('logHouse')]);
+    expect(again.next.find((t) => tidingKey(t.fact) === 'discovery:wattleHouse')!.since).toBe(2);
+  });
+
+  it('mor: novější pozorování vyhrává, starší ne', () => {
+    const sick = plague('brod', 10, true),
+      healed = plague('brod', 40, false);
+    const first = mergeTidings(undefined, [sick], 11).next;
+    const updated = mergeTidings(first, [healed], 41);
+    expect(updated.next).toEqual([{ fact: healed, since: 41 }]);
+    expect(updated.learned).toEqual([healed]);
+    expect(mergeTidings(mergeTidings(undefined, [healed], 41).next, [sick], 42).learned).toEqual(
+      [],
+    );
+  });
+
+  it('mor: při shodě dne vyhrává nemoc', () => {
+    const healthy = plague('brod', 10, false),
+      sick = plague('brod', 10, true);
+    expect(mergeTidings(mergeTidings(undefined, [healthy], 11).next, [sick], 12).next).toEqual([
+      { fact: sick, since: 12 },
+    ]);
+    expect(mergeTidings(mergeTidings(undefined, [sick], 11).next, [healthy], 12).learned).toEqual(
+      [],
+    );
+    expect(mergeTidings(undefined, [sick, healthy], 11).next).toEqual(
+      mergeTidings(undefined, [healthy, sick], 11).next,
+    );
+  });
+
+  it('zastaralé přepadení a mor zmizí, ze slyšených i ze známých', () => {
+    const day = 1000;
+    const fresh = raid(1, day - TIDINGS.raidDays);
+    const old = raid(2, day - TIDINGS.raidDays - 1);
+    const heard = mergeTidings(
+      undefined,
+      [fresh, old, plague('a', day - TIDINGS.plagueDays - 1, true)],
+      day,
+    );
+    expect(heard.next.map((t) => t.fact)).toEqual([fresh]);
+    expect(heard.learned).toEqual([fresh]);
+    const known: Tiding[] = [
+      { fact: old, since: 10 },
+      { fact: plague('b', day - TIDINGS.plagueDays - 1, false), since: 10 },
+      { fact: plague('c', day - TIDINGS.plagueDays, true), since: 10 },
+    ];
+    expect(mergeTidings(known, [], day).next.map((t) => tidingKey(t.fact))).toEqual(['plague:c']);
+  });
+
+  it('strop 50 nejnovějších přepadení, pořadí vstupu nehraje roli', () => {
+    const raids = Array.from({ length: TIDINGS.maxRaids + 5 }, (_, i) => raid(i, 100 + i));
+    const day = 200;
+    const forward = mergeTidings(undefined, raids, day);
+    const backward = mergeTidings(undefined, [...raids].reverse(), day);
+    expect(forward).toEqual(backward);
+    expect(forward.next).toHaveLength(TIDINGS.maxRaids);
+    expect(forward.next.some((t) => t.fact.kind === 'raid' && t.fact.day === 104)).toBe(false);
+    expect(forward.next.some((t) => t.fact.kind === 'raid' && t.fact.day === 105)).toBe(true);
+    const keys = forward.next.map((t) => tidingKey(t.fact));
+    expect(keys).toEqual([...keys].sort());
+  });
+
+  it('vstup nemění', () => {
+    const known: Tiding[] = [{ fact: plague('brod', 10, true), since: 11 }];
+    const heard = [plague('brod', 40, false), disc('stoneBridge')];
+    const before = JSON.stringify([known, heard]);
+    mergeTidings(known, heard, 41);
+    expect(JSON.stringify([known, heard])).toBe(before);
+  });
+});
+
+describe('zprávy – co nositel nese (news.md – Pravidla)', () => {
+  it('jen známé do dne, nezastaralé a bez vzdálenosti', () => {
+    const near: TidingFact = { ...plague('brod', 10, true), cells: 3 } as TidingFact;
+    const known: Tiding[] = [
+      { fact: vine, since: 50 },
+      { fact: near, since: 11 },
+      { fact: raid(1, 1), since: 5 },
+      { fact: disc('mint'), since: 60 },
+    ];
+    expect(carriedTidings(known, 50)).toEqual([vine, plague('brod', 10, true), raid(1, 1)]);
+    expect(carriedTidings(known, 1 + TIDINGS.raidDays + 1)).toEqual(
+      expect.not.arrayContaining([raid(1, 1)]),
+    );
+    expect(carriedTidings(undefined, 50)).toEqual([]);
+  });
+});

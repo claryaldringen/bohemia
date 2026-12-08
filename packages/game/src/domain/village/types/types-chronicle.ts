@@ -13,6 +13,7 @@ import type { FloodLevel, SummerWeather, TornadoStrength, WinterWeather } from '
 import type { PlagueSource } from './types-contagion';
 import type { CartJob, CartKind, JunctionShape } from './types-roads';
 import type { Discovery } from '../../world/rules-discoveries';
+import type { TidingFact, TidingSource } from '../../world/tidings';
 import type { OrderGood } from './types-market';
 import type { Direction8 } from './types-state';
 import type {
@@ -342,6 +343,11 @@ export type ChronicleEvent = { day: number } & (
   | { kind: 'christianity-known' }
   /** Ves poznala novinku (discoveries.md – Rozhraní) – 1. 1. roku poznání. */
   | { kind: 'discovery'; discovery: Discovery }
+  /**
+   * Ves se dozvěděla zprávu (news.md – Co hráč vidí; plán zpráv – Úloha 1): novinku, kterou ještě
+   * neznala, nebo přepadení karavany; `source` – kdo ji přinesl (slovo jen v kronice). Mor ne.
+   */
+  | { kind: 'tiding'; fact: TidingFact; source: TidingSource }
   /**
    * Vojvoda se dal pokřtít (christianity.md – Křest rodu); jméno a postavení jako u žen muže rodu
    * (Martin 15. 11. 2026) – starší zápisy je nemají.

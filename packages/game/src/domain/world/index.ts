@@ -17,3 +17,5 @@ export * from './discoveries';
 export * from './rules-discoveries';
 export * from './caravans';
 export * from './description';
+export * from './tidings';
+export * from './rules-tidings';

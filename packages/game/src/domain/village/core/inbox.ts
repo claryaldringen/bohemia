@@ -49,6 +49,8 @@ import { caravanMerchantsArrive, caravanTurned, tollPaid, tollSpent } from '../t
 import { receiveStranded } from '../trade/market-people';
 import { applyMarketResult } from '../trade/market-trip';
 import { applyNearby } from '../trade/nearby';
+import type { TidingFact, TidingSource } from '../../world/tidings';
+import { hearTidings } from './tidings';
 import { admitsGuests, guestsBringPlague, receiveGuestsPlague } from '../disasters/plague-trips';
 import type {
   AwayKind,
@@ -386,6 +388,12 @@ export type VillageEventBody =
    */
   | { kind: 'journey-food'; journeyId: string; kg: number; spare?: true }
   /**
+   * Nositel přinesl vsi zprávy (news.md – Pravidla; plán zpráv 2026-12-08 – Úloha 1): novinky,
+   * přepadení karavan a mor v cizích vsích, které zná `source` (kupci, výprava, posel…); `ref`
+   * odvozený od nositele – opakované doručení nic nezdvojí (`hearTidings`).
+   */
+  | { kind: 'tidings'; tidings: TidingFact[]; source: TidingSource }
+  /**
    * Trh (markets.md – Rozhodnutí plánu 2, bod 6) – zprávy z odchozí schránky jiné vsi
    * (`VillageMail`): výprava přijela na trh vsi (`market-arrive` – `joinMarket`), výsledek trhu
    * pro výpravu, která se vrací domů (`market-result` – `applyMarketResult`), hotová zakázka
@@ -646,6 +654,10 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return caravanTurned(state, day, body.coins, body.at);
     case 'patrol-closure':
       return patrolClosure(state, day, body.closed, body.by);
+    case 'tidings':
+      // zápisy do kroniky přidá `hearTidings` sám
+      hearTidings(state, body.tidings, day, body.source);
+      return [];
     default:
       return unknownBody(body);
   }

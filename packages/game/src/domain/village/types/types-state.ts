@@ -10,6 +10,7 @@ import type {
 import type { Boat, BoatDemandState, Pier } from './types-boats';
 import type { Bridge } from './types-bridges';
 import type { Discovery } from '../../world/rules-discoveries';
+import type { Tiding } from '../../world/tidings';
 import type { StewardState } from './types-steward';
 import type { WaresState } from './types-wares';
 import type { Church, Lodge } from './types-masonry';
@@ -834,6 +835,13 @@ export interface VillageState {
    * novinka) = prostřední rok vzniku `DISCOVERY_YEARS` (testy, kalibrace, ves ještě nenačtená).
    */
   discoveries?: Partial<Record<Discovery, number>>;
+  /**
+   * Zprávy, které ves zná (news.md – Co je zpráva; plán zpráv 2026-12-08 – Úloha 1): novinky,
+   * přepadení karavan a mor v cizích vsích, každá ode dne, kdy ji ves poznala – jen událostí
+   * schránky `tidings` (`hearTidings`). Seřazené podle klíče (`tidingKey`). Novinku ze zprávy ves
+   * zná od `since`, i když rok mapy v `discoveries` je pozdější (`discoveryDayOf`). Chybí = žádné.
+   */
+  tidings?: Tiding[];
   /** Kolik zbroje má ves ještě koupit od cizích kupců (Rozhodnutí plánu 4, bod 15) – celé kusy; chybí = nic. */
   armsOrder?: Partial<Record<ArmsGood, number>>;
   /** Kolik otroků ves nabízí na svém trhu (markets.md – Rozhodnutí plánu 5, bod 8) – celé; chybí = žádní. */

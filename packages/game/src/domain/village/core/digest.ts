@@ -14,6 +14,7 @@ import type { ChronicleEvent } from '../types/types-chronicle';
 import type { DisasterState, FloodRecord } from '../types/types-disasters';
 import type { CaravanLedgerEntry, NearbySingle } from '../types/types-market';
 import type { VillageState } from '../types/types-state';
+import type { Tiding } from '../../world/tidings';
 
 // Souhrn vsi (plán workeru – Mimo plán: souhrn vsi pro přepínač): co pohled a akce potřebují
 // o ostatních vsích hráče (přepínač vsí, konec hry) bez celého stavu – u velké vsi přes 2 MB JSON.
@@ -125,6 +126,12 @@ export interface VillageDigest extends LineFacts {
    */
   caravanFacts?: { milliDays: number; fordBridges: boolean; trailM?: number };
   /**
+   * Zprávy, které ves zná do dne `lastDay` (`VillageState.tidings` – news.md; plán zpráv – Úloha 1):
+   * svět karavan a nositelé je čtou bez celého stavu. Chybí = žádné, nebo souhrn uložený dřív;
+   * verze tvaru se nemění.
+   */
+  tidings?: Tiding[];
+  /**
    * Ve vsi je mor – nemocná domácnost, nebo nakažená, která zítra onemocní (plán nákaz 2026-12-04,
    * Rozhodnutí plánu 9): svět karavan (`stepCaravans`) podle něj nakazí karavanu a kupci si ves
    * zapamatují. Chybí = bez moru, nebo souhrn uložený dřív; verze tvaru se nemění.
@@ -233,7 +240,14 @@ export function villageDigest(state: VillageState): VillageDigest {
       ? { riverBridge: true as const }
       : {}),
     ...(state.caravanLedger ? { caravanLedger: state.caravanLedger } : {}),
+    ...tidingsOf(state),
   };
+}
+
+/** Zprávy známé do dne vsi – bez nich nic. */
+function tidingsOf(state: VillageState): Pick<VillageDigest, 'tidings'> {
+  const known = (state.tidings ?? []).filter((t) => t.since <= state.lastDay);
+  return known.length > 0 ? { tidings: known } : {};
 }
 
 /** Je ve vsi mor – aspoň jedna domácnost nemocná nebo nakažená (`plague.sick`)? */

@@ -1,6 +1,6 @@
 // Texty kroniky a pojmenování staveb pro panel.
 
-import { Crop, type Discovery } from '@bohemia/game';
+import { Crop, type Discovery, type TidingSource } from '@bohemia/game';
 import { accusativeOf } from './player-notices';
 import { LEVY_UNITS } from './levy-labels';
 import {
@@ -118,6 +118,49 @@ const DISCOVERY_NAMES: Record<Discovery, string> = {
   deepGold: 'hlubinné dobývání zlata',
   stoneBridge: 'kamenný most',
 };
+
+/**
+ * Kdo zprávu přinesl – slovo jen v kronice (news.md – Co hráč vidí; plán zpráv – Úloha 1): přípona
+ * novinky „Ves poznala … – přinesli kupci.“ a vypravěč přepadení „Kupci vyprávějí o přepadení
+ * karavany.“ (místo doplní úloha 8). Ves sama a stopy novinku nepřinášejí – bez přípony.
+ */
+const TIDING_SOURCES: Record<TidingSource, { brought: string; told: string }> = {
+  merchants: { brought: ' – přinesli kupci', told: 'Kupci vyprávějí o přepadení karavany.' },
+  trip: {
+    brought: ' – přinesla výprava z trhu',
+    told: 'Výprava z trhu vypráví o přepadení karavany.',
+  },
+  messenger: { brought: ' – přinesl posel', told: 'Posel vypráví o přepadení karavany.' },
+  shipment: {
+    brought: ' – přinesli vozkové se zásilkou',
+    told: 'Vozkové se zásilkou vyprávějí o přepadení karavany.',
+  },
+  group: { brought: ' – přinesla výprava', told: 'Výprava vypráví o přepadení karavany.' },
+  settlers: { brought: ' – přinesli osadníci', told: 'Osadníci vyprávějí o přepadení karavany.' },
+  guests: { brought: ' – přinesli hosté', told: 'Hosté vyprávějí o přepadení karavany.' },
+  refugee: {
+    brought: ' – přinesl uprchlý kupec',
+    told: 'Uprchlý kupec vypráví o přepadení karavany.',
+  },
+  traces: { brought: '', told: 'Lidé našli stopy přepadené karavany.' },
+  abroad: { brought: ' z ciziny', told: 'Z ciziny přišla zpráva o přepadení karavany.' },
+  self: { brought: '', told: 'Lidé ze vsi viděli přepadení karavany.' },
+};
+
+/** Zpráva v kronice – novinka, nebo přepadení karavany (mor do kroniky nejde – text jen pro úplnost). */
+function tidingText(event: Extract<ChronicleEvent, { kind: 'tiding' }>): string {
+  const source = TIDING_SOURCES[event.source];
+  switch (event.fact.kind) {
+    case 'discovery':
+      return `Ves poznala ${DISCOVERY_NAMES[event.fact.discovery]}${source.brought}.`;
+    case 'raid':
+      return source.told;
+    case 'plague':
+      return event.fact.sick
+        ? `Lidé vyprávějí o moru ve vsi ${event.fact.name}.`
+        : `Lidé vyprávějí, že ve vsi ${event.fact.name} mor není.`;
+  }
+}
 
 /**
  * Postavení v kronice (Martin 15. 11. 2026: „sedlák“, „vojvodova žena“, „selka / kovářka“): muž,
@@ -1511,6 +1554,8 @@ export function chronicleText(event: ChronicleEvent, villageName: string, seed?:
       return 'Rod se dozvěděl o novém Bohu.';
     case 'discovery':
       return `Ves poznala ${DISCOVERY_NAMES[event.discovery]}.`;
+    case 'tiding':
+      return tidingText(event);
     case 'lord-baptized':
       return `${lordLine(event)} se dal pokřtít.`;
     case 'converted':

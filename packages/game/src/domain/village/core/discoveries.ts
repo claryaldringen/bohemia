@@ -2,7 +2,7 @@
 // novinku zná, nese stav vsi (`VillageState.discoveries`); spočítá ho use-case z políčka mapy
 // (`discoveryYearsAt`) – ves sama svět nezná.
 
-import { dateOfDayIndex } from '../../calendar';
+import { dateOfDayIndex, dayIndexOf, TOTAL_GAME_DAYS } from '../../calendar';
 import type { DiscoveryYears } from '../../world/discoveries';
 import { DISCOVERIES, DISCOVERY_YEARS, type Discovery } from '../../world/rules-discoveries';
 import type { VillageState } from '../types';
@@ -10,21 +10,39 @@ import type { VillageState } from '../types';
 /** Důvod u kurzoru, proč novinka ještě nejde (discoveries.md – Rozhraní; návrh Clauda). */
 export const NOT_YET_KNOWN = 'Zatím neznámé';
 
-/** Co o novinkách ví ves – stačí jejich roky. */
-export type KnownDiscoveries = Pick<VillageState, 'discoveries'>;
+/** Co o novinkách ví ves – roky z mapy a zprávy (news.md – Objevy z ciziny). */
+export type KnownDiscoveries = Pick<VillageState, 'discoveries' | 'tidings'>;
 
 /** Rok, od kterého ves novinku zná; bez údaje prostřední rok vzniku (`DISCOVERY_YEARS`). */
 export function discoveryYearOf(known: KnownDiscoveries, discovery: Discovery): number {
   return known.discoveries?.[discovery] ?? DISCOVERY_YEARS[discovery];
 }
 
-/** Zná ves novinku v den `day` (od 1. 1. roku poznání)? */
+/** 1. 1. roku `year` jako herní den; roky mimo svět na jeho okraj (0, 1. 1. 1500). */
+function firstDayOfYear(year: number): number {
+  if (year >= 1500) return TOTAL_GAME_DAYS;
+  return dayIndexOf({ year: Math.max(500, year), month: 1, day: 1 });
+}
+
+/**
+ * Den, od kterého ves novinku zná (news.md – Objevy z ciziny; plán zpráv – Úloha 1): dřívější
+ * z 1. 1. roku poznání (`discoveryYearOf`) a dne, kdy se o ní dozvěděla zprávou (`tidings`).
+ */
+export function discoveryDayOf(known: KnownDiscoveries, discovery: Discovery): number {
+  const fromYear = firstDayOfYear(discoveryYearOf(known, discovery));
+  const heard = known.tidings?.find(
+    (t) => t.fact.kind === 'discovery' && t.fact.discovery === discovery,
+  );
+  return heard === undefined ? fromYear : Math.min(fromYear, heard.since);
+}
+
+/** Zná ves novinku v den `day` (od 1. 1. roku poznání, nebo ode dne zprávy)? */
 export function knowsDiscovery(
   known: KnownDiscoveries,
   discovery: Discovery,
   day: number,
 ): boolean {
-  return dateOfDayIndex(day).year >= discoveryYearOf(known, discovery);
+  return day >= discoveryDayOf(known, discovery);
 }
 
 /** Chybí vsi rok některé novinky – má se zeptat úložiště (`VillageRepository.discoveriesOf`)? */
@@ -79,7 +97,8 @@ export function withDiscoveries(state: VillageState, years: DiscoveryYears | nul
 
 /**
  * 1. 1. roku, kdy ves novinku pozná (discoveries.md – Rozhraní): zápis do kroniky „Ves poznala …“
- * (mutuje stav). Jen ves s roky novinek – ves bez nich (testy, kalibrace) kroniku nepíše.
+ * (mutuje stav). Jen ves s roky novinek – ves bez nich (testy, kalibrace) kroniku nepíše. Novinku,
+ * kterou ves zná dřív ze zprávy (`discoveryDayOf` – zápis `tiding` v kronice), znovu nezapíše.
  */
 export function discoveriesDay(state: VillageState, day: number): void {
   const known = state.discoveries;
@@ -87,6 +106,8 @@ export function discoveriesDay(state: VillageState, day: number): void {
   const date = dateOfDayIndex(day);
   if (date.month !== 1 || date.day !== 1) return;
   for (const discovery of DISCOVERIES) {
-    if (known[discovery] === date.year) state.chronicle.push({ day, kind: 'discovery', discovery });
+    if (known[discovery] === date.year && discoveryDayOf(state, discovery) === day) {
+      state.chronicle.push({ day, kind: 'discovery', discovery });
+    }
   }
 }
