@@ -1,13 +1,14 @@
 'use client';
 
-import { useEffect, type ReactElement, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, type ReactElement, type ReactNode, type Ref } from 'react';
 import { Tooltip } from './Tooltip';
 
 /**
  * Standardní dialog hry (Martin 14. 11. 2026 ke kronice: „ať je to prostě nějaký standardní
  * dialog“): modální okno uprostřed obrazovky se ztmaveným pozadím, nahoře titulek a vpravo
  * křížek (popisek „Zavřít (Esc)“). Zavírá křížek, Esc i klik mimo okno; obsah se posouvá a okno
- * nikdy nepřeteče obrazovku. Používá ho Kronika i nabídka hry.
+ * nikdy nepřeteče obrazovku. Používá ho Kronika i nabídka hry. Esc patří otevřenému dialogu –
+ * klávesy vsi (Esc zruší výběr) ho nedostanou, takže výběr ve scéně zůstane.
  */
 export function Dialog({
   title,
@@ -41,14 +42,24 @@ export function Dialog({
   panelRef?: Ref<HTMLElement>;
   children: ReactNode;
 }): ReactElement {
+  // Obsluha zavření přes ref: volající (kniha) ji dává novou s každým vykreslením a posluchač
+  // odebraný uprostřed stisku by Esc nedostal – vykreslení vyvolá i dřívější posluchač téhož stisku.
+  const onCloseRef = useRef(onClose);
   useEffect(() => {
-    if (!closeOnEscape || locked) return;
+    onCloseRef.current = onClose;
+  });
+  useEffect(() => {
+    if (!closeOnEscape) return;
     const onKey = (event: KeyboardEvent): void => {
-      if (event.code === 'Escape') onClose();
+      if (event.code !== 'Escape') return;
+      // zachytávací fáze okna – klávesy vsi (`use-village-hotkeys`: Esc zruší výběr) stisk nedostanou;
+      // zamčený dialog se nezavře, ale Esc mu taky patří
+      event.stopPropagation();
+      if (!locked) onCloseRef.current();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [closeOnEscape, locked, onClose]);
+    window.addEventListener('keydown', onKey, { capture: true });
+    return () => window.removeEventListener('keydown', onKey, { capture: true });
+  }, [closeOnEscape, locked]);
   return (
     <>
       {/* Kliknutí mimo okno dialog zavře a do krajiny ani lišty nedojde. Zavírá až click – po

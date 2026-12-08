@@ -3,6 +3,7 @@ import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MarketVillage } from '@bohemia/game';
+import type { ProtectionView } from '@/lib/protection';
 import type { VillageView } from '@/lib/village-view';
 import { usePanels, type Panels } from '../use-panels';
 import { CONNECTION_FAILED } from '../village-data';
@@ -14,23 +15,26 @@ import { CONNECTION_FAILED } from '../village-data';
 
 const getMarketOverview = vi.fn();
 const getMarketPeople = vi.fn();
+const protectionView = vi.fn();
 vi.mock('@/app/game/actions', () => ({
   getMarketOverview: (input: unknown): Promise<unknown> => getMarketOverview(input),
   getMarketPeople: (input: unknown): Promise<unknown> => getMarketPeople(input),
   levyDialogs: vi.fn(),
   passagesToAnswer: vi.fn(),
-  protectionView: vi.fn(),
+  protectionView: (input: unknown): Promise<unknown> => protectionView(input),
 }));
 
 let panels: Panels | null = null;
 let root: Root;
-const viewRef = { current: { id: 'v1' } as VillageView };
+const first = { id: 'v1', stamp: 'v1@1' } as VillageView;
+const viewRef = { current: first };
 
-function Host(): ReactElement | null {
+function Host({ view = first }: { view?: VillageView }): ReactElement | null {
   panels = usePanels({
     refreshHouse: () => Promise.resolve(),
     refreshEscheats: () => Promise.resolve(),
     setHouseError: () => undefined,
+    view,
     viewRef,
   });
   return null;
@@ -59,6 +63,7 @@ function deferred(): { promise: Promise<unknown>; resolve: (value: unknown) => v
 beforeEach(() => {
   getMarketOverview.mockReset();
   getMarketPeople.mockReset();
+  protectionView.mockReset();
   root = createRoot(document.createElement('div'));
   act(() => root.render(<Host />));
 });
@@ -127,5 +132,50 @@ describe('usePanels – lidé na prodej pro náhled výpravy (plán 3, Úloha 11
     await expect(panels!.market.askPeople({ families: 1, men: 0, women: 0 })).resolves.toEqual({
       error: CONNECTION_FAILED,
     });
+  });
+});
+
+describe('usePanels – strážní pána v panelu války (vassalage.md – Ochrana vojskem)', () => {
+  const guarded = (guards: number): { protection: ProtectionView } => ({
+    protection: { lords: [], guards, vassalVillages: [], serviceMen: 0 },
+  });
+  /** Nová data vsi ze serveru (událost nebo `pollVillage`) – jiný otisk pohledu. */
+  const rerender = async (view: VillageView): Promise<void> => {
+    await act(async () => root.render(<Host view={view} />));
+  };
+
+  it('otevřený panel války obnoví strážné s novými daty vsi', async () => {
+    protectionView.mockResolvedValueOnce(guarded(0)).mockResolvedValueOnce(guarded(1));
+    await act(async () => panels!.openWar());
+    expect(panels!.protection?.guards).toBe(0);
+    // muž pána do vsi dorazil – ves se uložila s novou verzí, panel zůstal otevřený
+    await rerender({ id: 'v1', stamp: 'v1@2' } as VillageView);
+    expect(panels!.protection?.guards).toBe(1);
+    expect(protectionView).toHaveBeenCalledTimes(2);
+    expect(protectionView).toHaveBeenLastCalledWith({ villageId: 'v1' });
+  });
+
+  it('zavřený panel války se s novými daty vsi na ochranu neptá', async () => {
+    await rerender({ id: 'v1', stamp: 'v1@2' } as VillageView);
+    expect(protectionView).not.toHaveBeenCalled();
+  });
+
+  it('týž pohled znovu (trasy vozů dopočtené v prohlížeči) se na ochranu znovu neptá', async () => {
+    protectionView.mockResolvedValue(guarded(0));
+    await act(async () => panels!.openWar());
+    await rerender({ ...first });
+    expect(protectionView).toHaveBeenCalledTimes(1);
+  });
+
+  it('pozdní odpověď staršího dotazu nepřepíše novější', async () => {
+    let late!: (value: unknown) => void;
+    protectionView
+      .mockReturnValueOnce(new Promise((resolve) => (late = resolve)))
+      .mockResolvedValueOnce(guarded(1));
+    await act(async () => panels!.openWar());
+    await rerender({ id: 'v1', stamp: 'v1@2' } as VillageView);
+    expect(panels!.protection?.guards).toBe(1);
+    await act(async () => late(guarded(0)));
+    expect(panels!.protection?.guards).toBe(1);
   });
 });

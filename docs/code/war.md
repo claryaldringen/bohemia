@@ -2152,7 +2152,11 @@ limit)` – napřed každý jezdec jednoho muže ze své vsi (bez něj nejede a 
   den dnes). Server actions `protectionView`, `requestProtection`, `sendProtection`,
   `recallProtection`, `announceWarPassage`. `WarPanel` – `war-protection` (štít s hosty
   `war-guards`, sepjaté ruce `war-request-protection`, řádky `war-guard-village` se štítem
-  `war-guard-sent`, počtem `war-guard-count`, `war-guard-send`, `war-guard-recall`), u války
+  `war-guard-sent`, počtem `war-guard-count`, `war-guard-send`, `war-guard-recall`). Ochranu
+  načte `usePanels` (`use-panels.ts`) při otevření panelu a za otevřeného panelu znovu s každým
+  novým otiskem pohledu vsi (`VillageView.stamp` – událost ze serveru nebo `pollVillage`), takže
+  muž pána, který do vsi dorazí, se v `war-guards` ukáže bez zavření panelu; pozdní odpověď
+  staršího dotazu stav nepřepíše. U války
   stopy `war-passage-open` → `war-passage-list` (vzkaz, `war-announce-passage` u rodů). Ikony
   `house/{passage,guard-send,guard-recall}.svg` (CC0).
 - **Port dialogů** – nové `listFor(refId, kind)`, `openOfKind(kind)`, `lapse(id)`, `answer(id,

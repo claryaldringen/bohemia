@@ -62,6 +62,65 @@ describe('Dialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('Esc zavře dialog dřív, než ho dostanou klávesy vsi – výběr ve scéně zůstane', () => {
+    // klávesy vsi (`use-village-hotkeys`: Esc zruší výběr) poslouchají okno v bublací fázi
+    const villageKeys = vi.fn();
+    window.addEventListener('keydown', villageKeys);
+    try {
+      const onClose = render();
+      act(() => {
+        document.body.dispatchEvent(
+          new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }),
+        );
+      });
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(villageKeys).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', villageKeys);
+    }
+  });
+
+  it('Esc zavře, i když se během stisku dialog vykreslí s novou obsluhou zavření', () => {
+    // dřívější posluchač téhož stisku (zachytávací fáze okna, např. smyčka scény) vykreslí znovu
+    // a kniha dostane novou obsluhu zavření – posluchač dialogu se uprostřed stisku nesmí odebrat
+    // (odebraný ani nově přidaný by ve stejné fázi stisk nedostal)
+    const first = vi.fn();
+    const second = vi.fn();
+    const show = (onClose: () => void): void =>
+      root.render(
+        <Dialog title="Zkouška" onClose={onClose}>
+          <p>obsah</p>
+        </Dialog>,
+      );
+    const rerender = (): void => act(() => show(second));
+    window.addEventListener('keydown', rerender, { capture: true });
+    try {
+      act(() => show(first));
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }));
+      expect(first).not.toHaveBeenCalled();
+      expect(second).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('keydown', rerender, { capture: true });
+    }
+  });
+
+  it('zamčený dialog Esc nezavře, ale klávesám vsi ho nepustí', () => {
+    const villageKeys = vi.fn();
+    window.addEventListener('keydown', villageKeys);
+    try {
+      const onClose = render({ locked: true });
+      act(() => {
+        document.body.dispatchEvent(
+          new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }),
+        );
+      });
+      expect(onClose).not.toHaveBeenCalled();
+      expect(villageKeys).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', villageKeys);
+    }
+  });
+
   it('klik mimo okno zavře', () => {
     const onClose = render();
     act(() => host.querySelector<HTMLElement>('[data-testid="bd"]')!.click());

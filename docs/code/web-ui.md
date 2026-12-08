@@ -1948,7 +1948,12 @@ knihy se záložkami“. Podoba knihy a výběr záložky jsou návrhy Clauda.
   vymřelé vsi tam je (upozornění má hráč vždy).
 - **Panel** (`book-panel`, závoj `book-backdrop`, křížek `book-close`): standardní `Dialog`
   uprostřed obrazovky, stálá velikost (`h-[40rem] w-[48rem]`, nikdy větší než obrazovka) – Esc,
-  křížek a klik mimo knihu zavřou. V záhlaví **záložky jako ikony** (`role="tab"`): Kronika
+  křížek a klik mimo knihu zavřou. Esc chytá `Dialog` na okně v zachytávací fázi a zastaví ho –
+  klávesy vsi (`use-village-hotkeys`, Esc zruší výběr) ho nedostanou, takže s vybraným pánem
+  zavře Esc napřed knihu a výběr zůstane (druhé Esc ho zruší). Obsluhu zavření čte posluchač přes
+  ref: kniha ji dává novou s každým vykreslením a posluchač odebraný a přidaný uprostřed stisku
+  (vykreslení po dřívějším posluchači téhož stisku) by Esc nedostal. Zamčený dialog Esc nezavře,
+  ale taky ho dál nepustí. V záhlaví **záložky jako ikony** (`role="tab"`): Kronika
   (`book-tab-chronicle`, `chronicle.png`), Svět (`book-tab-world`, `world.png`) a Upozornění
   (`book-tab-notices`, `bell.png`, číslo nepřečtených `book-tab-unread`); slova jen v popiscích
   („Kronika [J]“, „Svět“, „Upozornění [U]“; vybraná záložka popisek nemá – po kliknutí má fokus

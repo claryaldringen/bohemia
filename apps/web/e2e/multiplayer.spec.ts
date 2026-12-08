@@ -1206,22 +1206,19 @@ test('ochrana: vazal požádá pána o ochranu, pán pošle muže rodu, vazal je
        SELECT id, $2 FROM "user" WHERE email = $1`,
     [emailB, Math.max(30, shift)],
   );
-  await b.reload();
-  await expect(readyScene(b)).toBeVisible({ timeout: 60_000 });
-  // panel války bere ochranu při otevření – napřed ať ves B dny cesty dopočte
+  // panel války B zůstal otevřený od žádosti – počet strážných je živý: obnoví se s daty vsi
+  // (dotaz na ves dopočte dny cesty s novým posunem času), bez zavření a nového otevření panelu
+  await expect(warB.getByTestId('war-guards')).toHaveText('0');
   await expect
     .poll(
       async () => {
         await pollVillage(b);
-        const st = await villageState(seatB.settlementId);
-        return (st.guests ?? []).filter((g) => g.kind === 'protection').length;
+        return warB.getByTestId('war-guards').textContent();
       },
       { timeout: 60_000, intervals: [2000] },
     )
-    .toBe(1);
-  await b.getByTestId('war-toggle').click();
-  await expect(b.getByTestId('war-panel').getByTestId('war-guards')).toHaveText('1', {
-    timeout: 60_000,
-  });
+    .toBe('1');
+  const st = await villageState(seatB.settlementId);
+  expect((st.guests ?? []).filter((g) => g.kind === 'protection')).toHaveLength(1);
   await Promise.all(ctxs.map((ctx) => ctx.close()));
 });

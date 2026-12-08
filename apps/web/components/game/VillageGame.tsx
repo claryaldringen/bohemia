@@ -168,6 +168,7 @@ export function VillageGame({
     refreshHouse: house.refresh,
     refreshEscheats: house.refreshEscheats,
     setHouseError: house.setError,
+    view,
     viewRef,
   });
   // Klik na upozornění varování otevře panel dvorce té vsi (plán 2026-11-09 – Úloha 13); funkce

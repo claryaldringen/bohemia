@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { LevyDialogView, MarketVillage, TradePeople } from '@bohemia/game';
 import {
   getMarketOverview,
@@ -32,7 +32,10 @@ export interface Panels {
   /** Ohlášené průchody vojsk, na které hráč odpovídá (panel války). */
   passages: PassageView[];
   refreshPassages: () => Promise<void>;
-  /** Ochrana vojskem zobrazené vsi (vassalage.md – Ochrana vojskem). */
+  /**
+   * Ochrana vojskem zobrazené vsi (vassalage.md – Ochrana vojskem) – načte se při otevření panelu
+   * války a za otevřeného panelu znovu s každými novými daty vsi (strážní pána, kteří dorazí).
+   */
   protection: ProtectionView | null;
   /** Akce panelu války se serverem: chyba spojení = hláška, po úspěchu nové načtení ochrany. */
   warAction: (
@@ -64,18 +67,22 @@ export interface Panels {
 /**
  * Panely z lišty, které se střídají (web-ui.md – Panel „Rod a vazalové“, Panel války, Dialog
  * Odvody): nabídka hry, rod, válka a odvody. Otevření jednoho zavře nabídku (a rod s válkou
- * jeden druhý); data panelu války a odvodů se načítají až při otevření. Kronika a upozornění
- * se s nimi střídají přes `closeAll` (`useHistoryPanels`).
+ * jeden druhý); data panelu války a odvodů se načítají až při otevření, ochrana v panelu války
+ * pak ještě s každými novými daty vsi. Kronika a upozornění se s nimi střídají přes `closeAll`
+ * (`useHistoryPanels`).
  */
 export function usePanels({
   refreshHouse,
   refreshEscheats,
   setHouseError,
+  view,
   viewRef,
 }: {
   refreshHouse: () => Promise<void>;
   refreshEscheats: () => Promise<void>;
   setHouseError: (error: string | null) => void;
+  /** Zobrazená ves – nová data ze serveru (jiný otisk) obnoví ochranu v otevřeném panelu války. */
+  view: VillageView | null;
   viewRef: RefObject<VillageView | null>;
 }): Panels {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -102,12 +109,16 @@ export function usePanels({
   }, []);
   // ochrana vojskem (vassalage.md – Ochrana vojskem) – pro zobrazenou ves
   const [protection, setProtection] = useState<ProtectionView | null>(null);
+  // číslo posledního dotazu – pozdní odpověď staršího (otevření, akce, nová data vsi) stav nepřepíše
+  const protectionRequest = useRef(0);
   const refreshProtection = useCallback(async (): Promise<void> => {
+    const request = ++protectionRequest.current;
     try {
       const result = await protectionView({ villageId: viewRef.current?.id ?? null });
+      if (request !== protectionRequest.current) return;
       if ('protection' in result) setProtection(result.protection);
     } catch {
-      // ochrana se ukáže při dalším otevření panelu
+      // ochrana se ukáže s dalšími daty vsi nebo při dalším otevření panelu
     }
   }, [viewRef]);
   const warAction = useCallback(
@@ -131,9 +142,16 @@ export function usePanels({
     setWarOpen(true);
     void refreshHouse();
     void refreshPassages();
-    void refreshProtection();
-  }, [refreshHouse, refreshPassages, refreshProtection]);
+  }, [refreshHouse, refreshPassages]);
   const closeWar = useCallback((): void => setWarOpen(false), []);
+  // Ochrana je živá s daty vsi (server-events.md – Klient): při otevření panelu a za otevřeného
+  // panelu s každými novými daty zobrazené vsi (událost ze serveru, `pollVillage`) se načte znovu –
+  // muž pána, který do vsi dorazí, se ukáže hned. Otisk pohledu (`stamp`) se mění jen s novými
+  // daty ze serveru, ne s trasami vozů dopočtenými v prohlížeči.
+  const viewKey = view ? `${view.id}|${view.stamp ?? view.dayIndex}` : null;
+  useEffect(() => {
+    if (warOpen) void refreshProtection();
+  }, [warOpen, viewKey, refreshProtection]);
   const [levyOpen, setLevyOpen] = useState(false);
   const [levy, setLevy] = useState<LevyDialogView[] | null>(null);
   const [summons, setSummons] = useState<SummonsDialogView[]>([]);
