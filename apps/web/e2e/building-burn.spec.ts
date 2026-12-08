@@ -17,6 +17,7 @@ import {
   villageSpots,
   villageState,
   villageStateById,
+  withBuiltFirstDwelling,
 } from './village-helpers';
 
 // Útok skupiny na dřevěnou stavbu (groups.md – Rozhodnutí Martina 31–35), hra s workerem: skupina
@@ -172,6 +173,8 @@ test('Útok na zemnici cizí vsi: muži ji zapálí, výprava ji vidí hořet, v
      WHERE ended_at IS NULL AND player_id = (SELECT owner_id FROM settlement WHERE id = $1)`,
     [seatB.settlementId],
   );
+  // zemnice B stojí (hned po založení je to staveniště)
+  await changeVillageStateById(await villageIdOf(seatB.settlementId), withBuiltFirstDwelling);
   const stateB = await villageState(seatB.settlementId);
   const house = stateB.dwellings[0]!;
   // válka rodů A a B (zápisem – dnešní střet, jinak by válka bez střetu utichla)
