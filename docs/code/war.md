@@ -1630,13 +1630,16 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   vesničan zůstane; po kouscích přes JSON = vcelku).
 - **Návrat (Ú10).** Use-case mimo tažení `application/refuge-return.ts` (test
   `application/__tests__/refuge-return.test.ts`), čistá pravidla `domain/war/refuge-return.ts`
-  (`armyOnCell`, `armyApproaching`, `refugeReturnDays`, `stewardMayReturn` – test
+  (`armyOnCell`, `armyApproaching`, `groupApproaching`, `refugeReturnDays`, `stewardMayReturn` – test
   `war/__tests__/refuge-return.test.ts`). `returnFromRefuge(deps, { playerId, villageId, today })`
   (tlačítko **Vrátit se** – Ú12, Ú13) – právo `war` (`requireRight`; klíč
   `ACTION_RIGHTS.returnFromRefuge` – Ú12, akce webu bez zámku hráče), ves má `refuge`, skupina
   dorazila (les – `refuge.hidden`; hradiště – pobyt `RefugeStay` u hostitele) a žádné tažení z
-  `activeAlarming(ves)` nemá skupinu s aktivním mužem na políčku vsi; důvody (návrh Clauda) „Ves
-  nikoho neodvedla.“, „Lidé ještě nedorazili.“, „Vojsko je ještě na mapě.“. **Les:** `refuge-back` s
+  `activeAlarming(ves)` nemá skupinu s aktivním mužem na políčku vsi – ani výprava z
+  `JourneyRepository.activeAlarming(ves)` (útok = skupina: skupina nepřítele na mapě vsi blokuje
+  jako vojsko, týž důvod; port `RefugeReturnDeps.journeys`, výprava v místní mřížce rodu ne);
+  důvody (návrh Clauda) „Ves nikoho neodvedla.“, „Lidé ještě nedorazili.“, „Vojsko je ještě na
+  mapě.“. **Les:** `refuge-back` s
   0 domů na dnešek (ukryté vrátí ves sama). **Hradiště:** pod zámkem držitele hradiště
   `updateVillage` s `departRefuge` (`leaveRefuge` + záznam `VillageState.refugeLeaving` –
   `RefugeLeaving` se zbylými zásobami, stádem a dnem příchodu; simulace ho nečte), pak `refuge-back`
@@ -1652,7 +1655,8 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   sloupci `refuge_ref_id` / `refuge_host_village_id` odvozenými z `VillageState.refuge`, spící vsi ne): ves se zapnutým správcem (`steward.on`) nebo se správou
   NPC rodu vrátí, když `stewardMayReturn` – vojsko na mapě nestojí, **na ves teprve netáhne** (cíl
   tažení ve shromáždění, na pochodu nebo v nájezdu – návrh Clauda nad plán, jinak by lidi vrátil
-  vstříc vojsku) a uplynul den po posledním dni nájezdu (`returnDayAfter` – `raidDay`, bez nájezdu
+  vstříc vojsku; u výpravy `groupApproaching` – skupina má Útok na ves, nebo na ni běží nájezd)
+  a uplynul den po posledním dni nájezdu (`returnDayAfter` – `raidDay`, bez nájezdu
   den odchodu); tělo nese `steward: true` → kronika `people-back` se `steward` („Správce vrátil lidi
   domů.“). Hráčovu ves bez správce nevrací – jen jí dopíše návrat po pádu.
 - **Kdo rozhoduje – hráč ve vsi, nebo nastavení (Ú11, plán 2026-11-14 – Úloha 5, 5b).**

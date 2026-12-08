@@ -7,14 +7,17 @@ import {
 } from '../domain/village/fortification/state/refugees';
 import type { VillageEventBody } from '../domain/village/core/inbox';
 import type { HerdSpecies, RefugeLeaving } from '../domain/village/types';
+import { upgradeJourney } from '../domain/war/journey-upgrade';
 import {
   armyApproaching,
   armyOnCell,
+  groupApproaching,
   refugeReturnDays,
   stewardMayReturn,
 } from '../domain/war/refuge-return';
 import type { CampaignRepository } from './campaigns';
 import { settlementLandscape } from './enter-game';
+import type { JourneyRepository } from './journeys';
 import type { PlayerLock } from './locks';
 import { playerDays, type PlayerTimeDeps } from './player-time';
 import { ACTION_RIGHTS, requireRight, type RightsDeps } from './rights';
@@ -55,6 +58,11 @@ export interface RefugeRepository {
 
 export interface RefugeReturnDeps extends RightsDeps {
   campaigns: Pick<CampaignRepository, 'activeAlarming' | 'checkpoint'>;
+  /**
+   * Výpravy, které ves varovaly (`activeAlarming`) – skupina nepřítele na mapě vsi zablokuje návrat
+   * jako vojsko (útok = skupina). Bez něj jen tažení.
+   */
+  journeys?: Pick<JourneyRepository, 'activeAlarming' | 'checkpoint'>;
   /** Zámek držitele hradiště – změna jeho vsi; volající zámek hráče nedrží. */
   locks: PlayerLock;
   landscapes?: LandscapeSource;
@@ -73,8 +81,9 @@ const CENTER = { x: 0, z: 0 };
 /**
  * Hráč vrátí uprchlíky vsi `villageId` domů (tlačítko **Vrátit se**): právo `war` (správce cizí vsi
  * ho nemá), ves má `refuge`, skupina dorazila (ukrytá v lese, nebo pobyt u hradiště) a vojsko
- * žádného tažení, které ves varuje nebo cílí (`activeAlarming`), na mapě vsi nestojí. Vrací den
- * příchodu domů; opakování (dvojklik, po pádu) vrátí týž den a druhou událost nezapíše.
+ * žádného tažení ani skupina žádné výpravy, které ves varují nebo cílí (`activeAlarming`), na mapě
+ * vsi nestojí. Vrací den příchodu domů; opakování (dvojklik, po pádu) vrátí týž den a druhou
+ * událost nezapíše.
  */
 export async function returnFromRefuge(
   deps: RefugeReturnDeps,
@@ -260,9 +269,13 @@ async function pendingReturn(
   return back ? back.day : null;
 }
 
-/** Vojsko tažení, která ves varují nebo cílí: stojí na mapě vsi, nebo na ves teprve jde? */
+/**
+ * Vojsko tažení a skupiny výprav, které ves varují nebo cílí (útok = skupina – skupina nepřítele
+ * blokuje jako vojsko): stojí na mapě vsi, nebo na ves teprve jde? Výprava v místní mřížce rodu
+ * (`localGrid`) má políčka mimo svět – nepočítá se.
+ */
 async function threatOf(
-  deps: Pick<RefugeReturnDeps, 'campaigns'>,
+  deps: Pick<RefugeReturnDeps, 'campaigns' | 'journeys'>,
   villageId: string,
   cell: { x: number; y: number },
 ): Promise<{ onMap: boolean; approaching: boolean }> {
@@ -273,6 +286,13 @@ async function threatOf(
     if (!s) continue;
     onMap ||= armyOnCell(s, cell);
     approaching ||= armyApproaching(s, villageId);
+  }
+  for (const id of (await deps.journeys?.activeAlarming(villageId)) ?? []) {
+    const point = await deps.journeys?.checkpoint(id);
+    if (!point || point.state.localGrid) continue;
+    const s = upgradeJourney(point.state);
+    onMap ||= armyOnCell(s, cell);
+    approaching ||= groupApproaching(s, villageId);
   }
   return { onMap, approaching };
 }
@@ -291,7 +311,7 @@ export interface RefugeReturnState {
  * příchodu; po pádu rozdělaný návrat (záznam u hradiště) jde vždy.
  */
 export async function refugeReturnState(
-  deps: Pick<RefugeReturnDeps, 'villages' | 'settlements' | 'campaigns'>,
+  deps: Pick<RefugeReturnDeps, 'villages' | 'settlements' | 'campaigns' | 'journeys'>,
   home: VillageRecord,
 ): Promise<RefugeReturnState | null> {
   const refuge = home.state.refuge;

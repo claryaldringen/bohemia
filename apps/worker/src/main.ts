@@ -257,6 +257,7 @@ async function main(): Promise<void> {
             houses: gameDeps.houses,
             stewardships: gameDeps.stewardships,
             campaigns: gameDeps.campaigns,
+            journeys: gameDeps.journeys,
             locks,
             landscapes: gameDeps.landscapes,
             world: currentWorld(),

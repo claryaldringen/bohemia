@@ -10,8 +10,9 @@ import {
 import type { VillageState } from '../../domain/village/types';
 import { dwelling, kin, village } from '../../domain/village/__tests__/kin-fixtures';
 import { makeLandscape } from '../../domain/village/__tests__/placement-fixtures';
-import type { CampaignState } from '../../domain/war';
+import { msOfTick, type CampaignState, type JourneyState } from '../../domain/war';
 import { campaign } from '../../domain/war/__tests__/campaign-fixtures';
+import { newJourney } from '../../domain/war/journey';
 import { NOT_PLAYER_VILLAGE } from '../player-villages';
 import {
   REFUGE_RETURN_REASONS,
@@ -21,6 +22,7 @@ import {
 } from '../refuge-return';
 import { InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryHouses } from './in-memory-houses';
+import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryPlayerLock } from './in-memory-locks';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryStewardships } from './in-memory-stewardships';
@@ -173,6 +175,70 @@ function armyLeaves(w: World): void {
   row.state = JSON.stringify(army(w.homeId, { x: 0, y: 0 }, 'returning'));
 }
 
+/**
+ * Výprava j1 cizího rodu p7, která ves `homeId` varovala (útok = skupina, commit bf700b037) –
+ * hloučky na políčku `cell`; `attack` – skupina má Útok na tu ves.
+ */
+function enemyJourney(homeId: string, cell = HOME_CELL, attack = false): JourneyState {
+  const j = newJourney(
+    {
+      id: 'j1',
+      seed: 7,
+      playerId: 'p7',
+      houseId: 'h7',
+      home: { villageId: 'lhota', cell: { x: 6, y: 0 }, pos: { x: 0, z: 0 } },
+      recruits: [{ ref: { villageId: 'lhota', personId: 1 }, lord: true, strength: 1, fight: 50 }],
+      startMs: msOfTick(campaign().tick, OFFICIAL_WORLD),
+    },
+    OFFICIAL_WORLD,
+  );
+  for (const g of j.groups) g.cell = { ...cell };
+  j.alarm = {
+    villages: [
+      {
+        villageId: homeId,
+        owner: { playerId: 'p9', npc: false, houseId: 'h9' },
+        seenTick: j.tick,
+        seenAt: { cell: { ...HOME_CELL }, pos: { x: 0, z: 0 } },
+        warnTick: j.tick,
+        by: 'villager',
+        hosts: [],
+      },
+    ],
+    messengers: [],
+    flights: [],
+    nextRef: 0,
+  };
+  if (attack) {
+    j.parties[0]!.attack = {
+      kind: 'village',
+      villageId: homeId,
+      houseId: 'h9',
+      cell: { ...HOME_CELL },
+      pos: { x: 0, z: 0 },
+    };
+  }
+  return j;
+}
+
+/** Vojsko tažení odtáhlo, na mapě vsi (nebo na cestě k ní) je skupina nepřítele. */
+async function withEnemyGroup(
+  w: World,
+  cell = HOME_CELL,
+  attack = false,
+): Promise<InMemoryJourneys> {
+  armyLeaves(w);
+  const journeys = new InMemoryJourneys();
+  await journeys.create(enemyJourney(w.homeId, cell, attack));
+  w.deps = { ...w.deps, journeys };
+  return journeys;
+}
+
+/** Skupina nepřítele odejde z mapy vsi (a od vsi). */
+function groupLeaves(journeys: InMemoryJourneys, w: World): void {
+  journeys.rows.get('j1')!.state = JSON.stringify(enemyJourney(w.homeId, { x: 0, y: 0 }));
+}
+
 async function inboxOf(w: World, villageId: string): Promise<VillageEvent[]> {
   return w.villages.inbox.pending(villageId, -1, TOTAL_GAME_DAYS);
 }
@@ -207,6 +273,15 @@ describe('returnFromRefuge – hradiště', () => {
     expect(home.livestock!.herds).toEqual(HERD);
     expect(home.people.every((p) => p.away === undefined)).toBe(true);
     expect(home.refuge).toBeUndefined();
+  });
+
+  it('skupina nepřítele na mapě vsi – odmítnuto jako vojsko; po jejím odchodu smí', async () => {
+    const w = await setup();
+    const journeys = await withEnemyGroup(w);
+    expect(await ask(w)).toEqual({ ok: false, reason: REFUGE_RETURN_REASONS.army });
+    expect(await inboxOf(w, w.homeId)).toEqual([]);
+    groupLeaves(journeys, w);
+    expect((await ask(w)).ok).toBe(true);
   });
 
   it('(c) opakované volání – jedna událost, týž den příchodu', async () => {
@@ -335,6 +410,16 @@ describe('returnStewardRefugees', () => {
     const w = await setup({ home: stewardOn });
     w.campaigns.rows.get('c1')!.state = JSON.stringify(army(w.homeId, { x: 0, y: 0 }, 'marching'));
     expect(await returnStewardRefugees(w.deps, { today: TODAY })).toBe(0);
+  });
+
+  it('skupina nepřítele na mapě nebo s Útokem na ves – správce čeká; po jejím odchodu vrátí', async () => {
+    const w = await setup({ home: { ...stewardOn, raidDay: TODAY - 1 } });
+    const journeys = await withEnemyGroup(w);
+    expect(await returnStewardRefugees(w.deps, { today: TODAY })).toBe(0);
+    journeys.rows.get('j1')!.state = JSON.stringify(enemyJourney(w.homeId, { x: 0, y: 0 }, true));
+    expect(await returnStewardRefugees(w.deps, { today: TODAY })).toBe(0);
+    groupLeaves(journeys, w);
+    expect(await returnStewardRefugees(w.deps, { today: TODAY })).toBe(1);
   });
 
   it('obnova po pádu i u hráčovy vsi bez správce', async () => {

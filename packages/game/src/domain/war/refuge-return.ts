@@ -2,6 +2,7 @@ import type { WorldClock } from '../calendar';
 import type { HerdSpecies } from '../village/types/types-livestock';
 import type { GridCell } from '../village/people/world-grid';
 import type { CampaignPlace, CampaignState } from './campaign-types';
+import type { JourneyState } from './journey-types';
 import { returnDayAfter } from './flight';
 import { flightEtaTicks } from './refuge-choice';
 import { hoursPerTick } from './ticks';
@@ -10,8 +11,17 @@ import { hoursPerTick } from './ticks';
 // odtáhne z jejich mapy – rozhodne hráč, za nepřítomného správce“; plán 2026-11-09 – Úloha 10,
 // Otevřené 11). Čistá pravidla pro use-case `returnFromRefuge` – stav tažení jen čtou.
 
-/** Stojí na políčku `cell` skupina tažení `s` s aktivním mužem – vojsko je ještě na mapě? */
-export function armyOnCell(s: CampaignState, cell: GridCell): boolean {
+/** Hloučky a lidé vojska – tažení (`CampaignState`) i výpravy nepřítele (`JourneyState`). */
+export interface ArmyOnMap {
+  readonly groups: readonly { readonly id: number; readonly cell: GridCell }[];
+  readonly members: readonly { readonly group: number; readonly status: string }[];
+}
+
+/**
+ * Stojí na políčku `cell` hlouček tažení či výpravy `s` s aktivním mužem – vojsko (i skupina
+ * nepřítele – útok = skupina) je ještě na mapě?
+ */
+export function armyOnCell(s: ArmyOnMap, cell: GridCell): boolean {
   return s.groups.some(
     (g) =>
       g.cell.x === cell.x &&
@@ -28,6 +38,17 @@ export function armyOnCell(s: CampaignState, cell: GridCell): boolean {
 export function armyApproaching(s: CampaignState, villageId: string): boolean {
   if (s.target.villageId !== villageId) return false;
   return s.phase === 'assembling' || s.phase === 'marching' || s.phase === 'raiding';
+}
+
+/**
+ * Jde skupina výpravy `s` teprve na ves `villageId` – má na ni Útok, nebo na ni běží nájezd (jako
+ * `armyApproaching` u tažení)?
+ */
+export function groupApproaching(s: JourneyState, villageId: string): boolean {
+  const attack = s.parties.some(
+    (p) => p.attack?.kind === 'village' && p.attack.villageId === villageId,
+  );
+  return attack || (s.raids ?? []).some((r) => r.target.villageId === villageId);
 }
 
 /**
@@ -61,9 +82,12 @@ export interface StewardReturnInput {
   /** Poslední den, kdy vojsko stálo na mapě vsi (`VillageState.raidDay`); chybí – nestálo. */
   raidDay?: number;
   today: number;
-  /** Stojí vojsko některého tažení na mapě vsi (`armyOnCell`)? */
+  /** Stojí vojsko některého tažení či skupina nepřítele na mapě vsi (`armyOnCell`)? */
   armyOnMap: boolean;
-  /** Jde vojsko některého tažení teprve na ves (`armyApproaching`)? */
+  /**
+   * Jde vojsko některého tažení či skupina nepřítele teprve na ves (`armyApproaching`,
+   * `groupApproaching`)?
+   */
   approaching: boolean;
 }
 

@@ -49,6 +49,8 @@ function returnDeps(): RefugeReturnDeps {
   return {
     ...villageRightsDeps(),
     campaigns: deps.campaigns,
+    // skupina nepřítele na mapě vsi blokuje návrat jako vojsko (útok = skupina)
+    journeys: deps.journeys,
     // zámek držitele hradiště i s frontou v procesu (jako akce nad vsí) – volající ho nedrží
     locks: {
       run: (playerId, run) => exclusivePlayer(locks, playerId, run),
