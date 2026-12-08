@@ -1,8 +1,9 @@
-import type { ChronicleEvent, VillageState } from '../village/types';
+import type { ChronicleEvent, PersonRef, VillageState } from '../village/types';
 import { setStewardOn } from '../village/steward/steward-state';
+import { hostGuests } from '../vassalage/guests';
 import { bringPlagueHome } from '../village/disasters/plague-carriers';
 import { isVillageClosed, quarantineReturn } from '../village/disasters/village-closed';
-import { markCaptive } from './raid-apply';
+import { CAPTIVITY_OPEN_END, markCaptive } from './raid-apply';
 
 // Konec zajetí (war.md – Vzdaní, zajetí a výkupné): propuštěný zajatec jde domů mapu po mapě
 // (příchod domů za 2 × vzdálenost dní), popravený umírá (`line-man-fell`). Tělo schránky
@@ -98,4 +99,54 @@ export function releasePrisoner(state: VillageState, prisonerId: string): void {
   );
   if (guests.length === 0) delete state.guests;
   else state.guests = guests;
+}
+
+/**
+ * Tělo schránky `captive-housed` (plán 2026-12-08-captives-forest-herds – Úloha 7; groups.md,
+ * řádky 40 a 42): zajatec jednotky výpravy `journeyId` vešel do domu `dwellingId` vsi věznitele.
+ */
+export interface CaptiveHoused {
+  prisonerId: string;
+  journeyId: string;
+  dwellingId: number;
+  ref: PersonRef;
+  name?: string;
+  noble?: true;
+  pagan?: true;
+  bornDay: number;
+  sinceDay: number;
+}
+
+/**
+ * Zajatec vešel do domu vsi věznitele (mutuje stav): zapíše se do `prisoners` s domem, ve kterém
+ * zabírá místo (`dwellingId`), a je hostem `captive` bez data odchodu – jí ze zásob vsi a jeho práce
+ * se připočte k práci vsi (`guestLaborToday`; groups.md, řádek 42); ve scéně nechodí (není
+ * v `people`). Známý zajatec jen změní dům – opakování je neškodné.
+ */
+export function applyCaptiveHoused(state: VillageState, day: number, body: CaptiveHoused): void {
+  const list = (state.prisoners ??= []);
+  const known = list.find((x) => x.id === body.prisonerId);
+  if (known) {
+    known.dwellingId = body.dwellingId;
+    return;
+  }
+  list.push({
+    id: body.prisonerId,
+    ref: { ...body.ref },
+    ...(body.name === undefined ? {} : { name: body.name }),
+    ...(body.noble ? { noble: true as const } : {}),
+    sinceDay: body.sinceDay,
+    dwellingId: body.dwellingId,
+    journeyId: body.journeyId,
+    ...(body.pagan ? { pagan: true as const } : {}),
+  });
+  hostGuests(state, day, [
+    {
+      ref: { ...body.ref },
+      kind: 'captive',
+      untilDay: CAPTIVITY_OPEN_END,
+      adult: true,
+      bornDay: body.bornDay,
+    },
+  ]);
 }

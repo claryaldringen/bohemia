@@ -13,7 +13,7 @@ import { pruneDisplaced } from './displaced';
 import { currentLord, holdsManor, isLineMan } from './dynasty';
 import { byAge, unmarriedHere } from './families';
 import { moveIn } from './move-in';
-import { householdBreaksUp, occupants } from './people';
+import { dwellingResidents, householdBreaksUp, occupants } from './people';
 import type { Dwelling, Person, VillageState } from '../types';
 
 /**
@@ -28,9 +28,7 @@ export function isLogHouse(dwelling: Dwelling): boolean {
 /** Je `dwelling` prázdný nadzemní dům, který jde osídlit (v provozu, bez dílny)? */
 export function isEmptyLogHouse(state: VillageState, dwelling: Dwelling): boolean {
   return (
-    isLogHouse(dwelling) &&
-    !isDisused(dwelling) &&
-    !state.people.some((p) => p.dwellingId === dwelling.id)
+    isLogHouse(dwelling) && !isDisused(dwelling) && dwellingResidents(state, dwelling.id) === 0
   );
 }
 

@@ -50,6 +50,7 @@ import { serviceStep, waitsForService } from './journey-service';
 import { defendRaid, herdHead, keepHerd, lootHome } from './journey-raid';
 import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntHome, huntTick, startHunt } from './journey-hunt';
+import { partyInside, settleInside } from './journey-inside';
 import {
   personVillageId,
   releaseCaptives,
@@ -379,8 +380,9 @@ function journeyTick(
     ) {
       continue;
     }
-    // svolaní čekají na rozkazy pána do konce služby (groups.md – 12k)
-    if (waitsForService(s, p)) continue;
+    // svolaní čekají na rozkazy pána do konce služby (groups.md – 12k); zajatci v domě čekají, dokud
+    // je hráč nepustí ven (Úloha 7 plánu 2026-12-08-captives-forest-herds)
+    if (waitsForService(s, p) || partyInside(s, p)) continue;
     if (p.phase !== 'out' || p.arrivedTick === null || tick - p.arrivedTick <= wait) continue;
     // zajatci ponechaní 3 dny jdou domů sami (groups.md, řádek 40 – Úloha 4 plánu
     // 2026-12-08-captives-forest-herds); skupina jen ze zajatců tím zmizí
@@ -396,6 +398,8 @@ function journeyTick(
   // posel nasedne, napadený zprávu ztratí; po pohybu ten, kdo došel, zprávu doručí (Úloha B15)
   messengerTick(s, out);
   moveGroups(s, ctx, out);
+  // došlí ke dveřím vejdou, z domu, který zanikl, vyjdou (Úloha 7)
+  settleInside(s, tick, ctx, out);
   deliverMessages(s, out);
   leaveHome(s, atHome, ctx);
   // po pohybu: ves rodu ve válce či napadená ves skupinu spatří, posli, útěk (Úloha B5)

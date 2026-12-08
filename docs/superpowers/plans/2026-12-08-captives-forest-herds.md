@@ -466,11 +466,26 @@ export function dwellingResidents(state: VillageState, dwellingId: number): numb
 //                 { kind: 'captive-left'; prisonerId }
 ```
 
-- [ ] **Step 1: Failing testy** (`journey-inside.test.ts`): hlouček se zajatci a příkazem `enter` dům vlastní vsi dojde ke dveřím a má `inside` (z `partiesOn` zmizí); ves dostane `captive-housed` za každého zajatce; dům cizí vsi nebo cizí rod → příkaz zahozen; `exit` – vyjdou na `door`, ves `captive-left`; dům zanikne (`dwellingAt` null – shořel, zbořen) → hlouček vyjde na `door` a stojí, ves `captive-left` (Review Focus 1); vcelku = po kouscích.
-- [ ] **Step 2: Failing testy vsi:** `guestLaborToday` počítá dospělého hosta `captive` (bod 42 – mění dnešní „zajatci nepracují“); `dwellingResidents` přičte zajatce; obsazování obydlí (`occupyEmptyDwellings`, `settleNewDwelling`) ho bere jako obyvatele; převod `prisoner-dwelling` dá starším zajatcům dům vojvody, podruhé nic.
-- [ ] **Step 3:** FAIL → implementovat. Jen zajatci a lidé věznitele smí do domu vlastní vsi výpravy (`homeVillageIds`); lidé, kteří nejsou zajatci, do domu nevcházejí (příkaz pro ně = jít ke dveřím). Dny zajatce v domě: host `captive` (`untilDay` 1e9 jako dnes) – jí ze zásob; scéna ho nekreslí (není v `people`). Výprava, jejíž všichni lidé jsou uvnitř a nikdo nejde, se počítá po dnech (spánek do dalšího dne – `docs/code/worker.md`).
-- [ ] **Step 4:** PASS; `npm run test && npm run test:slow` (simulace vsi).
-- [ ] **Step 5:** `docs/code/journey.md` – „Budova – dům a les“, `village-people.md` – „Zajatec v domě“, `war.md` – Zajetí a výkupné; commit `feat(game): zajatec v domě věznitele`.
+- [x] **Step 1: Failing testy** (`journey-inside.test.ts`): hlouček se zajatci a příkazem `enter` dům vlastní vsi dojde ke dveřím a má `inside` (z `partiesOn` zmizí); ves dostane `captive-housed` za každého zajatce; dům cizí vsi nebo cizí rod → příkaz zahozen; `exit` – vyjdou na `door`, ves `captive-left`; dům zanikne (`dwellingAt` null – shořel, zbořen) → hlouček vyjde na `door` a stojí, ves `captive-left` (Review Focus 1); vcelku = po kouscích.
+- [x] **Step 2: Failing testy vsi:** `guestLaborToday` počítá dospělého hosta `captive` (bod 42 – mění dnešní „zajatci nepracují“); `dwellingResidents` přičte zajatce; obsazování obydlí (`occupyEmptyDwellings`, `settleNewDwelling`) ho bere jako obyvatele; převod `prisoner-dwelling` dá starším zajatcům dům vojvody, podruhé nic.
+- [x] **Step 3:** FAIL → implementovat. Jen zajatci a lidé věznitele smí do domu vlastní vsi výpravy (`homeVillageIds`); lidé, kteří nejsou zajatci, do domu nevcházejí (příkaz pro ně = jít ke dveřím). Dny zajatce v domě: host `captive` (`untilDay` 1e9 jako dnes) – jí ze zásob; scéna ho nekreslí (není v `people`). Výprava, jejíž všichni lidé jsou uvnitř a nikdo nejde, se počítá po dnech (spánek do dalšího dne – `docs/code/worker.md`).
+- [x] **Step 4:** PASS; `npm run test && npm run test:slow` (simulace vsi).
+- [x] **Step 5:** `docs/code/journey.md` – „Budova – dům a les“, `village-people.md` – „Zajatec v domě“, `war.md` – Zajetí a výkupné; commit `feat(game): zajatec v domě věznitele`.
+
+Hotovo – odchylky: `EnterTarget` a `GroupInside` mají zatím jen dům – les přidá Úloha 10. Port
+`CampaignWorld.dwellingAt` nepřibyl – dveře domu (`houseDoor`) jsou místo obydlí ze stavu vsi
+(`villageAt`, jako cíl útoku na stavbu); dům, který nestojí, nebo zaniklá ves = dům není. Příkazy
+`enter` a `exit` vybírají jako `order` (`people`, zajatci `captives` – ves a číslo), bez `recruits`.
+Zajatci vejdou v nové skupině (`settleInside` za `moveGroups`), vlastní lidé stojí u dveří; uvnitř
+rozkazy neplatí (jen Vyjít) a skupině neběží čekání – zajatec v domě zůstane, dokud ho hráč nepustí
+(útěk po 3 dnech a hlídka jsou Úloha 8). Uvnitř nejí z výpravy (`eatOnRoad`). `captive-housed` nese
+i `journeyId` a `pagan`; `Prisoner.dwellingId`, `journeyId`, `pagan`. `guestLaborToday` počítá dospělé
+zajatce z výprav (`Prisoner.journeyId`); starší zajatci z tažení dožijí po staru a nepracují
+(Rozhodnutí plánu 11).
+Převod `prisoner-dwelling` dá starším zajatcům dvorec (`villageManorId`); jeho test je
+v `captive-guests.test.ts`, ne v `migrations.test.ts`. Výprava se zajatci v domě se dál počítá po
+taktech – spánek po dnech nepřibyl (výkon, ne pravidlo). Web `enter` / `exit` zatím neposílá
+a pohled `inside` nezná (zajatci v domě stojí ve scéně na dveřích) – patří úloze webu.
 
 ---
 

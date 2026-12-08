@@ -33,8 +33,11 @@ import {
   type RaidResult,
 } from '../../war/raid-apply';
 import {
+  applyCaptiveHoused,
   applyCaptiveReturns,
   applyCaptivesTaken,
+  releasePrisoner,
+  type CaptiveHoused,
   type CaptiveReturns,
   type CaptivesTaken,
 } from '../../war/captives';
@@ -232,6 +235,13 @@ export type VillageEventBody =
    * (`captive-returns`) nebo nezemře.
    */
   | ({ kind: 'captives-taken' } & CaptivesTaken)
+  /**
+   * Zajatec jednotky výpravy vešel do domu vsi věznitele (`applyCaptiveHoused` – plán
+   * 2026-12-08-captives-forest-herds, Úloha 7): bydlí v něm, jí ze zásob, jeho práce se připočte.
+   */
+  | ({ kind: 'captive-housed' } & CaptiveHoused)
+  /** Zajatec vyšel z domu vsi věznitele (rozkaz, zánik domu) – ves ho přestane vést a živit. */
+  | { kind: 'captive-left'; prisonerId: string }
   /** Muž rodu padl na tažení (war.md – Ztráty; `applyLineManFell`): smrt a nástupnictví. */
   | { kind: 'line-man-fell'; personId: number; campaignId: string }
   /**
@@ -607,6 +617,12 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return applyCaptiveReturns(state, day, body);
     case 'captives-taken':
       applyCaptivesTaken(state, day, body);
+      return [];
+    case 'captive-housed':
+      applyCaptiveHoused(state, day, body);
+      return [];
+    case 'captive-left':
+      releasePrisoner(state, body.prisonerId);
       return [];
     case 'line-man-fell':
       return applyLineManFell(state, day, body);

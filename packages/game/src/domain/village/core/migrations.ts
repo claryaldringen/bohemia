@@ -25,7 +25,7 @@ import { craftCoverage } from '../crafts/crafts';
 import { withKinship } from '../people/kinship';
 import { withRoadLogPiles } from '../forest/log-piles-migration';
 import { withoutSowingHelp } from '../people/lord';
-import { withManor } from '../people/manor';
+import { villageManorId, withManor } from '../people/manor';
 import { withoutSurplusCrops } from '../fields/merge-surplus';
 import { withObstacleClearing } from './obstacles';
 import { withOxen } from '../livestock/oxen';
@@ -367,7 +367,26 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
   // úseky cest z jediného bodu pryč (building-paths.md – Doplnění – oprava 8. 12. 2026): nemají
   // délku a zarůstání je přeskakuje, takže by ve stavu zůstaly navždy
   { id: 'point-roads', since: '2026-12-08', run: withoutPointRoads },
+  // starší zajatci (z tažení, bez výpravy) bydlí ve dvorci a zabírají v něm místo (groups.md –
+  // Zajetí, les a dobytek – rozhodnutí plánu 11; plán 2026-12-08-captives-forest-herds – Úloha 7)
+  { id: 'prisoner-dwelling', since: '2026-12-09', run: withPrisonerDwellings },
 ];
+
+/**
+ * Zajatci bez domu (`Prisoner.dwellingId`) dostanou dvorec vsi (`villageManorId`) – starší zajatci
+ * z tažení bydlí ve dvorci. Idempotentní; ves bez dvorce i bez zajatců beze změny.
+ */
+export function withPrisonerDwellings(state: VillageState): VillageState {
+  if (!state.prisoners?.some((p) => p.dwellingId === undefined)) return state;
+  const manor = villageManorId(state);
+  if (manor === null || !state.dwellings.some((d) => d.id === manor)) return state;
+  return {
+    ...state,
+    prisoners: state.prisoners.map((p) =>
+      p.dwellingId === undefined ? { ...p, dwellingId: manor } : p,
+    ),
+  };
+}
 
 /**
  * Ves dostane kopii seedu nákaz světa a políčka své mapy (převod při načtení a nová ves – plán

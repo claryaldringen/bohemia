@@ -1,4 +1,4 @@
-import { occupants } from '../people/people';
+import { dwellingResidents } from '../people/people';
 import { BETTER_DWELLING, COMMON_LABOR_YEAR_DAYS, DWELLINGS, DWELLING_TREES } from '../rules';
 import type { Dwelling, DwellingType, VillageState } from '../types';
 
@@ -11,7 +11,7 @@ function findDwelling(state: VillageState, dwellingId: number): Dwelling | undef
 
 /** Počet lidí v obydlí minus jeho kapacita (kladné = přeplněno). */
 function crowding(state: VillageState, dwelling: Dwelling): number {
-  return occupants(state, dwelling.id).length - DWELLINGS[dwelling.type].capacity;
+  return dwellingResidents(state, dwelling.id) - DWELLINGS[dwelling.type].capacity;
 }
 
 /** Plná domácnost: lidí aspoň tolik, kolik je kapacita obydlí. */

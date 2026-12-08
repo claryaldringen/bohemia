@@ -29,6 +29,7 @@ import {
   ageYears,
   canBear,
   craftsmanOf,
+  dwellingResidents,
   holdsHousehold,
   householdBreaksUp,
   occupants,
@@ -36,6 +37,7 @@ import {
 import { AGE } from '../rules';
 import type { Dwelling, Person, VillageState } from '../types';
 
+export { dwellingResidents } from './people';
 export {
   byCrowding,
   departingFamilies,
@@ -189,7 +191,11 @@ export function occupyEmptyDwellings(state: VillageState, day: number): void {
     }
   }
   const empty = (): Dwelling[] => {
-    const occupied = new Set(state.people.map((p) => p.dwellingId));
+    // dům se zajatci není prázdný – bydlí v něm (groups.md, řádek 42)
+    const occupied = new Set([
+      ...state.people.map((p) => p.dwellingId),
+      ...(state.prisoners ?? []).map((p) => p.dwellingId),
+    ]);
     // opuštěné obydlí se neosídlí (demolition.md – Opuštění); nadzemní dům jen z pořadí (výš)
     return state.dwellings
       .filter((d) => !occupied.has(d.id) && !isDisused(d) && !isLogHouse(d))
@@ -239,7 +245,7 @@ export function availableSettlers(state: VillageState, day: number): number {
       (c.craft !== undefined || c.dwellingType === null || !isHouseType(c.dwellingType)),
   ).length;
   const empty = state.dwellings.filter(
-    (d) => occupants(state, d.id).length === 0 && !isDisused(d) && !isLogHouse(d),
+    (d) => dwellingResidents(state, d.id) === 0 && !isDisused(d) && !isLogHouse(d),
   ).length;
   // ves z doby před příbuzenstvím se počítá, jako by už měla pohlaví a manžele (`withKinship`)
   // dočasně ubytovaní hostitele nezakládají rodinu; jejich domácnost čeká na dům (+ displacedCount)

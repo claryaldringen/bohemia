@@ -177,7 +177,34 @@ export interface JourneyGroup extends CampaignGroup {
    * průchod a nový rozkaz. Chybí – nikdo ho nedrží.
    */
   patrolHeld?: number;
+  /**
+   * Hlouček jde vejít do budovy (`journey-inside.ts`; groups.md, řádky 40 a 44; plán
+   * 2026-12-08-captives-forest-herds – Úloha 7): až dojde ke dveřím, zajatci vejdou (`inside`),
+   * ostatní stojí u dveří. Smaže ho nový rozkaz (`orderParty`). Chybí – nikam nevchází.
+   */
+  entering?: EnterTarget;
+  /**
+   * Hlouček je uvnitř budovy (`journey-inside.ts`): nejde, nejí z výpravy a nikdo ho nevidí; ven ho
+   * pustí rozkaz Vyjít (`exit`), nebo zánik budovy – vyjde na `door`. Chybí – venku.
+   */
+  inside?: GroupInside;
 }
+
+/**
+ * Budova, do které hráč pošle lidi (pravé tlačítko na dům vlastní vsi – groups.md, řádek 40): dům
+ * `dwellingId` vsi `villageId`. Hustý les přibude s Úlohou 10 plánu
+ * 2026-12-08-captives-forest-herds.
+ */
+export type EnterTarget = { kind: 'house'; villageId: string; dwellingId: number };
+
+/** Kde hlouček uvnitř je: dům a jeho dveře (`door` – kam vyjde), takt, kdy vešel. */
+export type GroupInside = {
+  kind: 'house';
+  villageId: string;
+  dwellingId: number;
+  door: Pos;
+  enteredTick: number;
+};
 
 /**
  * Skupina hráče (expeditions.md – Výběr a skupina): lidé, kteří dostali společný rozkaz. Všechny
@@ -942,6 +969,13 @@ export type JourneyCommand =
        */
       left?: { people: number[]; order: DefendLeave };
     }
+  /**
+   * Vejít do budovy `target` (`journey-inside.ts` – Úloha 7 plánu
+   * 2026-12-08-captives-forest-herds): vybraní (`people`, zajatci `captives` – jako u `order`) jdou
+   * ke dveřím, zajatci vejdou. Vyjít (`exit`) pustí vybrané z budov ven (bez výběru všechny).
+   */
+  | { kind: 'enter'; people?: number[]; captives?: PersonRef[]; target: EnterTarget }
+  | { kind: 'exit'; people?: number[]; captives?: PersonRef[] }
   /** Předání lidí od jiné výpravy – zapíše ho jen doručení (`deliverAdoptions`), z webu nejde. */
   | AdoptBody;
 

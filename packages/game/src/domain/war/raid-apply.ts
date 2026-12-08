@@ -633,7 +633,7 @@ function holdPrisoner(state: VillageState, day: number, prisoner: Prisoner): voi
 }
 
 /** Zajetí nemá datum konce – host druhu `captive` neodchází, dokud ho nepropustí rozhodnutí. */
-const CAPTIVITY_OPEN_END = 1_000_000_000;
+export const CAPTIVITY_OPEN_END = 1_000_000_000;
 
 /** Kořist do zásob a stád (dobytek jako dospělé kusy). */
 function addLoot(state: VillageState, loot: RaidLoot, day: number): void {

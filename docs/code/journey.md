@@ -2539,3 +2539,35 @@ person }`; `CaptiveHome { villageId, playerId, houseId, home }`, `home` null –
   id), skupina se nerozdělí. Testy: `expedition-attack.test.ts` (záměr a krok, Útok a Stráž bez
   zajatců, s novými lidmi), web `village-selection.test.ts`, `use-expedition-orders.behavior.test.tsx`,
   `selection-details.test.ts`, e2e `captives.spec.ts` (Shift + klik, Jdi sem – jedna skupina).
+
+## Budova – dům a les (plán 2026-12-08-captives-forest-herds – Úloha 7 – `domain/war/journey-inside.ts`)
+
+Spec: [groups.md](../design/groups.md) – Rozhodnutí Martina, řádky 40, 42 a 44; Zajetí, les
+a dobytek – rozhodnutí plánu. Hustý les jako budova přibude s Úlohou 10.
+
+- **Stav** – `JourneyGroup.entering` (`EnterTarget` – dům `dwellingId` vsi `villageId`; hlouček jde ke
+  dveřím) a `JourneyGroup.inside` (`GroupInside` – dům, dveře `door`, `enteredTick`). Obojí volitelné,
+  starší body beze změny.
+- **Vejít** – příkaz `enter { people?, captives?, target }` (`enterHouse` v `journey-parties.ts`):
+  jen dům vsi výpravy (`homeVillageIds` – dům cizí vsi či rodu se zahodí), který stojí (`houseDoor`
+  – místo obydlí na mapě vsi ze `villageAt`, ves nenačtená – `MissingData`). Vybraní jako u `order`
+  (`orderPeople` teď vrací skupinu) jdou Jdi ke dveřím, hloučky skupiny nesou `entering`; nový
+  rozkaz ho smaže (`orderParty`).
+- **Po pohybu** (`settleInside` za `moveGroups`): došlý hlouček s `entering` na mapě vsi domu –
+  jeho živí zajatci vejdou v nové skupině (stojí na dveřích, `inside`; celý hlouček ze zajatců vejde
+  sám), vlastní lidé stojí u dveří (do domu nevcházejí – návrh Clauda); ves domu dostane
+  `captive-housed` za každého (klíč zajetí, výprava, dům, ves a číslo, jméno, `noble` – muž rodu,
+  `pagan` – bez křtu, den narození, den zajetí). Hlouček uvnitř, jehož dům zanikl (shořel, zbořen,
+  ves zanikla), vyjde (Review Focus 1).
+- **Uvnitř** – rozkazy neplatí (`chosenMembers`, `chosenCaptives` vynechají hloučky `inside`), skupině
+  neběží čekání (`partyInside` – zajatec v domě čeká, dokud ho hráč nepustí; útěk z domu po 3 dnech
+  je Úloha 8), z výpravy nejí (`eatOnRoad`) – jí ve vsi jako host. Skupina jen ze zajatců není ve
+  faktech skupin (`presencesIn`).
+- **Vyjít** – příkaz `exit { people?, captives? }` (`exitGroups`; výběr jako u `order`, bez výběru
+  všichni): vybraní vyjdou na dveře v nové stojící skupině (celý hlouček ve své), čekání jim běží od
+  tohoto taktu; ves domu dostane `captive-left` (`releasePrisoner`).
+- **Web** zatím `enter` / `exit` neposílá a pohled `inside` nezná (zajatci v domě stojí ve scéně na
+  dveřích) – patří úloze webu.
+- **Testy** – `war/__tests__/journey-inside.test.ts` (vejít, vlastní lidé u dveří, uvnitř nečekají
+  a Jdi je nevyvede, cizí dům a dům, který nestojí, vcelku = po kouscích, Vyjít jen jednoho, zánik
+  domu), `village/people/__tests__/captive-guests.test.ts`.

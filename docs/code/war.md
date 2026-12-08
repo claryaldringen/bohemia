@@ -1845,7 +1845,11 @@ rozhodnutí.
   v nájezdu, Varování vsí před skupinou – Zajetí). Klíč zajetí `captivePrisonerKey`
   (`journey:<výprava>:<ves>:<osoba>`); ves ho dostane z `captives-taken` (nájezd), nebo
   z `messenger-caught` / `refuge-caught` s věznitelem a klíčem (posel, uprchlíci). `raid-result`
-  bez `captorVillageId` = zajatci jednotkou (`captureMen` je jen nechá ve vsi a počítá). Volba
+  bez `captorVillageId` = zajatci jednotkou (`captureMen` je jen nechá ve vsi a počítá). Zajatec
+  jednotkou ve vsi věznitele až v domě (Úloha 7 – docs/code/journey.md, Budova – dům a les):
+  `captive-housed` (`applyCaptiveHoused`) ho zapíše do `prisoners` s domem `dwellingId`, výpravou
+  `journeyId` a `pagan` a hostí ho (`captive`, bez data odchodu, s dnem narození); `captive-left`
+  (`releasePrisoner`) ho smaže. Volba
   Pobít / Odvést / Nechat (`surrendered`), níž popsané odvedení a zajetí ve vsi platí jen tažení
   a starším bodům výprav, které volbu nesou.
 

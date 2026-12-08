@@ -1072,3 +1072,24 @@ Soubor `domain/village/people/displaced.ts`, stav `VillageState.displaced?: Disp
 - `settleNewDwelling` napřed zkusí `rehouseDisplaced` (nejstarší záznam, pak nižší `household`);
   `occupyEmptyDwellings` záznamy uklidí (`pruneDisplaced` – mrtví a ti, co už bydlí jinde).
 - V indexu je `freePlaces` exportováno jako `freeDwellingPlaces` (kolize s hřbitovem).
+
+## Zajatec v domě (groups.md, řádek 42; plán 2026-12-08-captives-forest-herds – Úloha 7)
+
+Zajatec jednotky výpravy, kterého hráč pošle do domu vlastní vsi (docs/code/journey.md – Budova –
+dům a les), je ve vsi věznitele `Prisoner` s domem `dwellingId` (`captive-housed` –
+`applyCaptiveHoused` v `war/captives.ts`; `journeyId`, `pagan`) a hostem `captive` bez data odchodu
+s dnem narození – osoba zůstává ve stavu své vsi a ve scéně nechodí (není v `people`).
+
+- **Jídlo** – jako každý host ze zásob vsi (`guestFoodNeed`).
+- **Práce** – `guestLaborToday` počítá i hosty `captive`, jejichž zajatec je z výpravy
+  (`Prisoner.journeyId`; dospělý 14–44 let, dítě ne) – výkon se připočte k práci vsi (Martin 8. 12. 2026: „jeho výkon ať se připočte k výkonu vsi“). Starší zajatci z tažení dožijí po staru
+  a nepracují (groups.md – Zajetí, les a dobytek – rozhodnutí plánu 11).
+- **Místo v domě** – `dwellingResidents` (`people.ts`, přes `households.ts`) = obyvatelé + zajatci
+  s `dwellingId`: plnost domu (`isFull`, `isOvercrowded` – `crowding` v `buildings/dwellings.ts`),
+  prázdné obydlí k osídlení (`occupyEmptyDwellings`, `availableSettlers`, `isEmptyLogHouse`) – dům
+  se zajatcem není prázdný.
+- **Odchod** – `captive-left` (Vyjít, zánik domu) a `captive-returns` smažou zajatce i hosta
+  (`releasePrisoner`).
+- **Převod `prisoner-dwelling`** (`withPrisonerDwellings`, konec `VILLAGE_MIGRATIONS`) – starší
+  zajatci bez domu bydlí ve dvorci (`villageManorId`); idempotentní, ves bez dvorce beze změny.
+- **Testy** – `people/__tests__/captive-guests.test.ts`.

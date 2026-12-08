@@ -8,6 +8,7 @@ import type { VillageState } from '../village/types';
 import { MissingData, type TickOut } from './campaign-tick';
 import type { CampaignWorld } from './campaign-types';
 import { eatFromCarts, journeyCarts, moveCarts } from './journey-carts';
+import { insideGroupIds } from './journey-inside';
 import { spendLoot } from './journey-raid';
 import { turnHome } from './journey-parties';
 import type {
@@ -209,8 +210,10 @@ function refill(members: readonly JourneyMember[], availableKg: number, day: num
 function eatOnRoad(s: JourneyState, day: number): Set<number> {
   const hungry = new Set<number>();
   const carts = journeyCarts(s);
+  // uvnitř domu jí ze zásob vsi (host `captive` – Úloha 7)
+  const inside = insideGroupIds(s);
   for (const m of s.members) {
-    if (m.status !== 'active' || m.foodKg === undefined) continue;
+    if (m.status !== 'active' || m.foodKg === undefined || inside.has(m.group)) continue;
     const need = foodNeedOf(m.bornDay, day);
     const own = Math.min(m.foodKg, need);
     const left = m.foodKg - own;

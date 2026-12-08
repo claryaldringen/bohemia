@@ -14,12 +14,14 @@ import { killCaptive } from './journey-captives';
 import {
   addHome,
   homeOf,
+  homeVillageIds,
   isCaptive,
   memberHomeId,
   memberKey,
   sendPartyHome,
   villageOfPerson,
 } from './journey-homes';
+import { exitGroups, houseDoor, insideGroupIds } from './journey-inside';
 import { huntHome, joinHunt, leaveHunt, quarryOut, startHunt } from './journey-hunt';
 import type {
   DefendLeave,
@@ -132,6 +134,12 @@ export function applyCommand(
       break;
     case 'defend':
       defendPeople(s, command, byPlayer, out);
+      break;
+    case 'enter':
+      enterHouse(s, command, ctx, out);
+      break;
+    case 'exit':
+      exitGroups(s, command, s.tick, out);
       break;
     case 'surrender':
       // Pobít / Odvést / Nechat zaniká (groups.md, řádek 40 – vzdaní jsou zajatci; plán
@@ -626,10 +634,13 @@ function chosenMembers(
   );
   const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
   const wanted = people === undefined ? null : new Set(people);
+  // uvnitř budovy rozkazy neplatí – ven jen Vyjít (Úloha 7 plánu 2026-12-08-captives-forest-herds)
+  const inside = insideGroupIds(s);
   return s.members.filter(
     (m) =>
       m.status === 'active' &&
       !isCaptive(m) &&
+      !inside.has(m.group) &&
       !deaf.has(partyOfGroup.get(m.group)!) &&
       (wanted === null || wanted.has(m.ref.personId)),
   );
@@ -653,10 +664,12 @@ function chosenCaptives(
     s.parties.filter((p) => p.engaged !== undefined || p.messenger).map((p) => p.id),
   );
   const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
+  const inside = insideGroupIds(s);
   return s.members.filter(
     (m) =>
       m.status === 'active' &&
       isCaptive(m) &&
+      !inside.has(m.group) &&
       !deaf.has(partyOfGroup.get(m.group)!) &&
       (wanted === null || wanted.has(memberKey(m))),
   );
@@ -805,10 +818,10 @@ function orderPeople(
   s: JourneyState,
   command: Extract<JourneyCommand, { kind: 'order' }>,
   out: TickOut,
-): void {
+): JourneyParty | null {
   const chosen = [...chosenMembers(s, command.people), ...chosenCaptives(s, command)];
   const fresh = freshMembers(s, command.recruits ?? []);
-  if (chosen.length === 0 && fresh.length === 0) return;
+  if (chosen.length === 0 && fresh.length === 0) return null;
   // místo vůdce výběru (nový člověk stojí doma) – k němu se měří „Jdi sem“ i „Přes okraj“
   const leader = partyLeader([...chosen, ...fresh])!;
   const at =
@@ -822,12 +835,43 @@ function orderPeople(
     leavesLocalMap(s, order)
   ) {
     standAtHome(s, fresh, out, command.carts);
-    return;
+    return null;
   }
   quitHunt(s, chosen, order.kind !== 'home', out);
   const target = gatherParty(s, chosen, fresh, out, command.carts);
   mergeGroups(s, target.id, (a, b) => a.arrived && b.arrived && samePlace(a, b));
   orderParty(s, target, order, from);
+  return target;
+}
+
+/**
+ * Vejít do domu (groups.md, řádek 40; Úloha 7 plánu 2026-12-08-captives-forest-herds): jen dům vsi
+ * výpravy (`homeVillageIds` – dům cizí vsi či cizího rodu se zahodí), který stojí (`houseDoor`).
+ * Vybraní (jako `order`) jdou ke dveřím rozkazem Jdi a hloučky jejich skupiny nesou `entering` – po
+ * dojití zajatci vejdou, ostatní stojí u dveří (`settleInside`).
+ */
+function enterHouse(
+  s: JourneyState,
+  command: Extract<JourneyCommand, { kind: 'enter' }>,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  const t = command.target;
+  if (!homeVillageIds(s).includes(t.villageId)) return;
+  const door = houseDoor(s, t.villageId, t.dwellingId, ctx);
+  if (door === null) return;
+  const party = orderPeople(
+    s,
+    {
+      kind: 'order',
+      order: { kind: 'go', pos: door, cell: { ...homeOf(s, t.villageId).cell } },
+      ...(command.people === undefined ? {} : { people: command.people }),
+      ...(command.captives === undefined ? {} : { captives: command.captives }),
+    },
+    out,
+  );
+  if (party === null) return;
+  for (const g of s.groups) if (g.party === party.id) g.entering = { ...t };
 }
 
 /**
@@ -1305,8 +1349,12 @@ export function orderParty(
   delete party.guardAt;
   leaveFights(s, party);
   // nový rozkaz platí hned i u hloučku, který zastavila hlídka (`patrolStep`) – i u hloučků, které
-  // Domů oddělilo podle vsí
-  for (const g of s.groups) if (g.party === party.id) delete g.patrolHeld;
+  // Domů oddělilo podle vsí; vchod do budovy ruší (Úloha 7 – `enterHouse` ho dá znovu)
+  for (const g of s.groups) {
+    if (g.party !== party.id) continue;
+    delete g.patrolHeld;
+    delete g.entering;
+  }
 }
 
 /**

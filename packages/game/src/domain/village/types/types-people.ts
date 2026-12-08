@@ -264,8 +264,9 @@ export interface ArmsSkills {
 }
 /**
  * Zajatec ve vsi věznitele (war.md – Vzdaní, zajetí a výkupné): osoba zůstává ve stavu domovské
- * vsi s `away` druhu `captive`; věznitelova ves ho vede, krmí ze svých zásob a nechá ho nepracovat
- * ani necvičit. `id` je jedinečný klíč zajetí (`<tažení>:<osoba>`).
+ * vsi s `away` druhu `captive`; věznitelova ves ho vede, krmí ze svých zásob, jeho práce se připočte
+ * k práci vsi (host `captive` – `guestLaborToday`; groups.md, řádek 42) a necvičí. `id` je jedinečný
+ * klíč zajetí (`<tažení>:<osoba>`, zajatec jednotkou `journey:<výprava>:<ves>:<osoba>`).
  */
 export interface Prisoner {
   id: string;
@@ -276,6 +277,16 @@ export interface Prisoner {
   noble?: true;
   /** Den zajetí. */
   sinceDay: number;
+  /**
+   * Dům, ve kterém zajatec bydlí – zabírá v něm místo jako obyvatel (`dwellingResidents`; groups.md,
+   * řádek 42). Zajatce jednotkou zapíše `captive-housed`, starší zajatce převod `prisoner-dwelling`
+   * do dvorce. Chybí – vsi bez domu (dvorec ještě nestojí).
+   */
+  dwellingId?: number;
+  /** Výprava věznitele, ve které je zajatec jednotkou (`captive-housed`). Chybí – starší zajatec. */
+  journeyId?: string;
+  /** Pohan – smí ho prodat kupcům jako otroka (groups.md, řádek 41). Chybí – křesťan, či neznámo. */
+  pagan?: true;
 }
 /**
  * Dcera, která se vdala pryč (kinship.md – Sňatky z okolí), nebo člověk, kterého ves dala sousedovi

@@ -161,13 +161,25 @@ export function guestFoodNeedPerDay(state: Pick<VillageState, 'guests'>, day: nu
 }
 
 /**
- * Práce hostů na den (čd) – dospělý 1 (`LABOR_PER_DAY.adult`); zajatci nepracují, host se dnem
- * narození jen jako dospělý 14–44 let (dítě a starší uprchlík ne – jako `laborPerDay`).
+ * Práce hostů na den (čd) – dospělý 1 (`LABOR_PER_DAY.adult`); host se dnem narození jen jako
+ * dospělý 14–44 let (dítě a starší uprchlík ne – jako `laborPerDay`). Zajatec jednotky výpravy
+ * v domě (`Prisoner.journeyId`) ve scéně na práci nechodí, ale jeho výkon se připočte k výkonu vsi
+ * (groups.md, řádek 42 – Martin 8. 12. 2026); starší zajatci z tažení dožijí po staru a nepracují
+ * (groups.md – Zajetí, les a dobytek – rozhodnutí plánu 11).
  */
-export function guestLaborToday(state: Pick<VillageState, 'guests'>, day: number): number {
+export function guestLaborToday(
+  state: Pick<VillageState, 'guests' | 'prisoners'>,
+  day: number,
+): number {
+  const working = new Set(
+    (state.prisoners ?? [])
+      .filter((p) => p.journeyId !== undefined)
+      .map((p) => `${p.ref.villageId}:${p.ref.personId}`),
+  );
   let n = 0;
   for (const g of state.guests ?? []) {
-    if (g.untilDay <= day || g.kind === 'captive') continue;
+    if (g.untilDay <= day) continue;
+    if (g.kind === 'captive' && !working.has(`${g.ref.villageId}:${g.ref.personId}`)) continue;
     if (g.bornDay === undefined || ageGroupOf(g.bornDay, day) === 'adult') n++;
   }
   return n * LABOR_PER_DAY.adult;
@@ -248,4 +260,19 @@ export function craftsmanOf(
 /** Obyvatelé obydlí seřazení podle id. */
 export function occupants(state: VillageState, dwellingId: number): Person[] {
   return state.people.filter((p) => p.dwellingId === dwellingId).sort((a, b) => a.id - b.id);
+}
+
+/**
+ * Kolik lidí v obydlí bydlí – obyvatelé a zajatci, kteří v něm bydlí (`Prisoner.dwellingId`;
+ * zajatec zabírá místo jako obyvatel – groups.md, řádek 42). Plnost domu (`isFull`) a prázdné
+ * obydlí k osídlení počítají s nimi.
+ */
+export function dwellingResidents(
+  state: Pick<VillageState, 'people' | 'prisoners'>,
+  dwellingId: number,
+): number {
+  let n = 0;
+  for (const p of state.people) if (p.dwellingId === dwellingId) n++;
+  for (const p of state.prisoners ?? []) if (p.dwellingId === dwellingId) n++;
+  return n;
 }
