@@ -2121,7 +2121,9 @@ groups.md – bod 24 (Martin 6. 12. 2026: „Ano smí“) a Doplnění při Úlo
   a voli `CARAVANS.animals` (`trainedOxen`), mince v ruce a zlato celé, zboží nákladu do nosnosti vozů
   karavany, lidí a vozů skupin po druzích v pořadí `TRADE_GOODS` (zbytek odjede s kupci); otroci
   karavany a ranění kupci při volbě Odvést (`surrendered` – výchozí Odvést, Pobít a Nechat nikoho
-  nevezmou) jako odvedení (`herd.people`). Skupiny stojí. Vyhráli kupci – zlomení jdou domů
+  nevezmou) jako odvedení (`herd.people`) – otroci karavany pohané (`ledSlave`, doma dál otroci),
+  kupci křesťané (`ledMerchant` s `faith: 'christian'` – Martin 8. 12. 2026: „Kupci jsou vždycky
+  křesťané“; doma se usadí svobodní, `enslaveLed`). Skupiny stojí. Vyhráli kupci – zlomení jdou domů
   (`turnHome`), karavana jede dál. Domů jde kořist v `campaign-return` (`RaidLoot.goods` → `addGood`
   v `applyCampaignReturn` – vozy nové, voli do ohrad, mince do měšce vsi).
 - **Svět karavan** (village-trade.md – Karavany kupců – svět, Přepadení): záznam zůstává ve stavu
@@ -2131,6 +2133,6 @@ groups.md – bod 24 (Martin 6. 12. 2026: „Ano smí“) a Doplnění při Úlo
   (`cellCaravanHolds` – výpravy na mapě) posunou čas karavany `caravanClock`; v boji `held`,
   přepadená chybí.
 - **Testy** – `domain/war/__tests__/journey-caravan.test.ts` (přiblížení a boj v dohledu, kupci
-  a síla, bez války, vítězství s kořistí, porážka, karavana mimo mapu či držená, vcelku = po kouscích,
+  a síla, bez války, vítězství s kořistí, odvedení kupci svobodní křesťané, porážka, karavana mimo mapu či držená, vcelku = po kouscích,
   nosnost), `application/__tests__/caravan-raid.test.ts` (zdržení ve světě, čas karavany, fakta
   a pohled).

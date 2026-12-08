@@ -316,8 +316,17 @@ function finishCaravanRaid(
   }
 }
 
-/** Odvedený kupec – muž ve věku `LED_MERCHANT_AGE_DAYS` (snímek s id v rámci karavany). */
+/**
+ * Odvedený kupec – muž ve věku `LED_MERCHANT_AGE_DAYS` (snímek s id v rámci karavany), křesťan
+ * (Martin 8. 12. 2026: „Kupci jsou vždycky křesťané“ – groups.md, Doplnění při Úloze B14): doma se
+ * usadí svobodný (`enslaveLed`).
+ */
 function ledMerchant(id: number, day: number): Person {
+  return { ...ledSlave(id, day), faith: 'christian' };
+}
+
+/** Odvedený otrok karavany – muž ve věku `LED_MERCHANT_AGE_DAYS`, pohan: doma zůstane otrokem. */
+function ledSlave(id: number, day: number): Person {
   return { id, bornDay: day - LED_MERCHANT_AGE_DAYS, dwellingId: -1, sex: 'male' };
 }
 
@@ -333,7 +342,8 @@ function bearers(s: JourneyState, parties: readonly number[]): JourneyMember[] {
  * stádo; zboží nákladu v ruce karavany do nosnosti – vozy karavany (`CARTS.loadKg`), lidé skupin
  * (`WAR.carryKg.man` bez jídla a kořisti, kterou nesou) a vozy skupin (bez jídla a kořisti) – po
  * druzích v pořadí `TRADE_GOODS`, kusové po celých kusech; zbytek zůstane kupcům. Mince a zlato nic
- * neváží – vezmou všechny. Otroci karavany a odvedení kupci jdou jako odvedení (`herd.people`).
+ * neváží – vezmou všechny. Otroci karavany (pohané) a odvedení kupci (křesťané) jdou jako odvedení
+ * (`herd.people`).
  * Všechno jde se stádem výpravy (`JourneyHerd.goods`) a domů v `campaign-return`. Mutuje.
  */
 export function takeCaravanSpoils(
@@ -363,7 +373,7 @@ export function takeCaravanSpoils(
       // otroci karavany jdou s kořistí jako odvedení (návrh Clauda)
       if (good === 'slaves') {
         const n = Math.floor(amount);
-        for (let i = 0; i < n; i++) slaves.push(ledMerchant(CARAVANS.people + 1 + i, s.day));
+        for (let i = 0; i < n; i++) slaves.push(ledSlave(CARAVANS.people + 1 + i, s.day));
       }
       continue;
     }

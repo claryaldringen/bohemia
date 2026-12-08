@@ -15,6 +15,7 @@ import type {
   JourneyState,
 } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
+import { applyCampaignReturn } from '../raid-apply';
 import { WAR } from '../rules-war';
 import { msOfTick } from '../ticks';
 import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
@@ -157,6 +158,42 @@ describe('Přepadení karavany kupců', () => {
     });
     expect(done.state.parties[0]!.attack).toBeUndefined();
     expect(done.state.parties[0]!.phase).toBe('out');
+  });
+
+  it('odvedení kupci jsou křesťané – doma svobodní; otroci karavany doma dál otroci', () => {
+    // Martin 8. 12. 2026: „Kupci jsou vždycky křesťané“ (groups.md – Doplnění při Úloze B14)
+    const home = village([knight(1), knight(2), knight(3), knight(4)]);
+    const w = worldOf([caravan(alongAt(60), { cargo: { wine: 200, slaves: 2 } })], home);
+    const done = run(journey([1, 2, 3, 4]), w, (s) => s.caravanRaids === undefined || raiding(s));
+    const led = done.state.herd?.people ?? [];
+    const merchants = led.filter((p) => p.id <= CARAVANS.people);
+    const slaves = led.filter((p) => p.id > CARAVANS.people);
+    expect(merchants.length).toBeGreaterThan(0);
+    expect(slaves).toHaveLength(2);
+    expect(merchants.every((p) => p.faith === 'christian')).toBe(true);
+    expect(slaves.every((p) => p.faith === undefined)).toBe(true);
+    // doma (`campaign-return`) se kupci usadí svobodní, otroci karavany jako otroci
+    const victor = village([man(1)]);
+    const before = new Set(victor.people.map((p) => p.id));
+    const events = applyCampaignReturn(victor, SUMMER, {
+      campaignId: 'j1',
+      back: [],
+      wounded: [],
+      fallen: [],
+      people: led,
+    });
+    const arrived = victor.people.filter((p) => !before.has(p.id));
+    expect(arrived).toHaveLength(led.length);
+    const free = arrived.filter((p) => p.faith === 'christian');
+    expect(free).toHaveLength(merchants.length);
+    expect(free.every((p) => p.slave === undefined)).toBe(true);
+    expect(arrived.filter((p) => p.slave === true)).toHaveLength(2);
+    expect(events).toContainEqual({
+      day: SUMMER,
+      kind: 'led-settled',
+      slaves: 2,
+      free: merchants.length,
+    });
   });
 
   it('porážka – skupina jde domů, karavana jede dál bez kořisti', () => {
