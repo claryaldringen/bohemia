@@ -43,6 +43,7 @@ import {
 } from './journey-carts';
 import { addMessenger, deliverMessages, messengerPace, messengerTick } from './journey-messenger';
 import { npcCommands, npcStep } from './journey-npc';
+import { serviceStep, waitsForService } from './journey-service';
 import { defendRaid, herdHead, keepHerd, lootHome } from './journey-raid';
 import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntHome, huntTick, startHunt } from './journey-hunt';
@@ -334,6 +335,8 @@ function journeyTick(
   // živých zmizí
   if (losses) afterLosses(s, out);
   if (journeyFinished(s)) return s;
+  // svolaní: začátek služby na srazu, s jejím koncem domů (groups.md – 12k)
+  serviceStep(s);
   const wait = waitTicks(ctx.world.clock);
   for (const p of s.parties) {
     // při práci s koňmi lhůta neběží – po ní začne znovu (`finishHorseWork`); při útoku na zvíře
@@ -349,6 +352,8 @@ function journeyTick(
     ) {
       continue;
     }
+    // svolaní čekají na rozkazy pána do konce služby (groups.md – 12k)
+    if (waitsForService(s, p)) continue;
     if (p.phase === 'out' && p.arrivedTick !== null && tick - p.arrivedTick > wait) turnHome(s, p);
   }
   // NPC velitelé mimo nájezd – obrat domů (Úloha B7)

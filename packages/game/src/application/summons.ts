@@ -60,8 +60,13 @@ export interface SummonsBody {
   lordHouseId: string;
   vassalHouseId: string;
   targetVillageId: string;
-  /** Domluvený počet mužů. */
+  /** Kolik mužů pán chce (domluvený počet, nebo co pán zvolil); u `max` domluvený počet. */
   men: number;
+  /**
+   * Pán chce všechny muže, kdo můžou (groups.md – 12j): NPC vazal přivede všechny schopné služby,
+   * hráč-vazal rozhodne sám. Chybí – chce `men`.
+   */
+  max?: true;
   /** Dny služby tohoto svolání (nejvýš zbytek dní roku). */
   days: number;
   /**
@@ -201,8 +206,11 @@ export async function summonVassals(
     vassalageIds: readonly string[];
     targetVillageId: string;
     days?: number;
-    /** Kolik mužů pán chce po vazalství (id → počet); chybí – domluvený počet. */
-    men?: Readonly<Record<string, number>>;
+    /**
+     * Kolik mužů pán chce po vazalství (id → počet, nebo `'max'` – všechny, kdo můžou; groups.md –
+     * 12j); chybí – domluvený počet.
+     */
+    men?: Readonly<Record<string, SummonsMen>>;
     today: number;
   },
 ): Promise<SummonResult> {
@@ -241,6 +249,9 @@ export async function summonVassals(
   });
 }
 
+/** Kolik mužů pán chce po vazalovi: počet, nebo `'max'` – všechny, kdo můžou (groups.md – 12j). */
+export type SummonsMen = number | 'max';
+
 /** Svolání vazalů rodu `lord` – hráče (`summonVassals`) i NPC rodu (`relayNpcSummons`). */
 interface SummonsCall {
   lord: House;
@@ -253,7 +264,7 @@ interface SummonsCall {
   fromVillageId: string;
   vassalageIds: readonly string[];
   days?: number;
-  men?: Readonly<Record<string, number>>;
+  men?: Readonly<Record<string, SummonsMen>>;
   today: number;
 }
 
@@ -317,9 +328,10 @@ async function summonFrom(deps: SummonsDeps, call: SummonsCall): Promise<SummonR
       vassalHouseId: vassal.id,
       targetVillageId: call.targetVillageId,
       men:
-        asked !== undefined && Number.isFinite(asked) && asked >= 1
+        typeof asked === 'number' && Number.isFinite(asked) && asked >= 1
           ? Math.floor(asked)
           : service.men,
+      ...(asked === 'max' ? { max: true as const } : {}),
       days,
       openedDay: today,
       ...(war.forDialog ? { forDialogId: war.forDialog.id } : {}),
@@ -440,6 +452,7 @@ async function announceSummons(
       dialogId: dialog.id,
       name: lord ? await houseName(deps, lord) : '',
       men: body.men,
+      ...(body.max ? { max: true } : {}),
       targetName: target?.name ?? '',
     },
     gameDay: day,
@@ -540,6 +553,13 @@ export async function stepSummons(deps: SummonsDeps, input: { today: number }): 
   }
 }
 
+/** Porty, ze kterých se počítají muži rodu schopní služby (jen čtení uložených vsí). */
+export interface ServiceMenDeps {
+  settlements: Pick<SettlementRepository, 'listActive'>;
+  villages: Pick<VillageRepository, 'listBySettlement' | 'find'>;
+  stewardships: Pick<StewardshipRepository, 'listByStewardHouse'>;
+}
+
 /** Muž rodu schopný služby – do dialogu Svolání (předvyplnění podle výcviku). */
 export interface ServiceMan {
   ref: PersonRef;
@@ -554,7 +574,7 @@ export interface ServiceMan {
  * a nižší id). Stav vsí uložený (nedopočítaný).
  */
 export async function serviceMenOf(
-  deps: Pick<SummonsDeps, 'settlements' | 'villages'>,
+  deps: Pick<ServiceMenDeps, 'settlements' | 'villages'>,
   input: { playerId: string; today: number },
 ): Promise<ServiceMan[]> {
   const out: ServiceMan[] = [];
@@ -571,6 +591,20 @@ export async function serviceMenOf(
     }
   }
   return out.sort((a, b) => b.strength - a.strength);
+}
+
+/**
+ * Muži rodu `house` schopní služby (stav vsí uložený): hráč ze všech svých vsí (`serviceMenOf`),
+ * NPC rod ze vsí, které spravuje (`npcServiceMen`). Z toho je odhad pána (`serviceEstimate` –
+ * groups.md, 12j) a to přivede NPC vazal na maximum.
+ */
+export async function houseServiceMen(
+  deps: ServiceMenDeps,
+  house: House,
+  today: number,
+): Promise<ServiceMan[]> {
+  if (house.playerId !== null) return serviceMenOf(deps, { playerId: house.playerId, today });
+  return house.kind === 'npc' ? npcServiceMen(deps, house, today, false) : [];
 }
 
 /** Kolik mužů poslali do služby vazala `houseId` jeho vazalové na svolání `dialogId`. */
@@ -721,6 +755,8 @@ async function dispatchSummons(
           targetVillageId: a.body.targetVillageId,
           npcLead: lead.npcLead ?? null,
           ...(lead.home !== undefined ? { home: lead.home } : {}),
+          // slouží dny svolání od srazu, pak jdou domů sami (groups.md – 12k)
+          serviceDays: a.body.days,
         })
       : null;
   for (const [villageId, ids] of led === null ? a.byVillage : []) {
@@ -738,7 +774,8 @@ async function dispatchSummons(
     arrivesDay = Math.max(arrivesDay ?? 0, result.arrivesDay);
   }
   const relayed = await relayedMen(deps, a.vassal.id, a.dialog.id);
-  const short = sent + relayed < a.body.men;
+  // u maxima rozhoduje vazal sám, kolik pošle – „míň“ není (groups.md – 12j)
+  const short = !a.body.max && sent + relayed < a.body.men;
   const lord = await deps.houses.byId(a.body.lordHouseId);
   if (lord?.playerId) {
     await deps.notices.post({
@@ -789,7 +826,9 @@ export async function answerNpcSummons(
   const head = pool.find(
     (m) => m.ref.villageId === npc.lord?.villageId && m.ref.personId === npc.lord.personId,
   );
-  const men = (head ? [head, ...pool.filter((m) => m !== head)] : pool).slice(0, body.men);
+  // maximum – všichni, kdo můžou (groups.md – 12j), jinak nejvýš žádaný počet
+  const ordered = head ? [head, ...pool.filter((m) => m !== head)] : pool;
+  const men = body.max ? ordered : ordered.slice(0, body.men);
   const byVillage = refsByVillage(men.map((m) => m.ref));
   const lead: SummonsLead | undefined = men[0]
     ? { playerId: dialog.playerId, npcLead: men[0].ref, home: body.targetVillageId }
@@ -806,14 +845,15 @@ export async function answerNpcSummons(
  * napřed dopočítá k dnešku (před odesláním), jinak stav uložený (odhad jako přehled vazalů).
  */
 async function npcServiceMen(
-  deps: Pick<SummonsDeps, 'stewardships' | 'villages' | 'prepareVillage'>,
+  deps: Pick<ServiceMenDeps, 'stewardships' | 'villages'> &
+    Partial<Pick<SummonsDeps, 'prepareVillage'>>,
   npc: House,
   today: number,
   prepare: boolean,
 ): Promise<ServiceMan[]> {
   const pool: ServiceMan[] = [];
   for (const s of await deps.stewardships.listByStewardHouse(npc.id)) {
-    if (prepare) await deps.prepareVillage(s.villageId, today);
+    if (prepare) await deps.prepareVillage?.(s.villageId, today);
     const village = await deps.villages.find(s.villageId);
     if (!village) continue;
     for (const p of nobleLineCandidates(village.state, today, npc.id)) {
@@ -842,16 +882,13 @@ async function relayNpcSummons(
 ): Promise<void> {
   const fromVillageId = await seatOf(deps, a.npc);
   if (fromVillageId === null) return;
-  const men: Record<string, number> = {};
+  const men: Record<string, SummonsMen> = {};
   for (const v of await deps.vassalages.activeOf(a.npc.id)) {
     if (v.lordHouseId !== a.npc.id) continue;
     const vassal = await deps.houses.byId(v.vassalHouseId);
     if (!vassal || vassal.endedAt !== null) continue;
-    const fit =
-      vassal.playerId !== null
-        ? (await serviceMenOf(deps, { playerId: vassal.playerId, today: a.today })).length
-        : (await npcServiceMen(deps, vassal, a.today, false)).length;
-    if (fit > 0) men[v.id] = fit;
+    // NPC vojvoda přesné číslo nezná – chce všechny, kdo můžou (12j; návrh Clauda)
+    if ((await houseServiceMen(deps, vassal, a.today)).length > 0) men[v.id] = 'max';
   }
   const vassalageIds = Object.keys(men);
   if (vassalageIds.length === 0) return;

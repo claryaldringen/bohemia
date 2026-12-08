@@ -109,3 +109,16 @@ export const VASSALAGE = {
   /** Rozsudek „mír“ platí tolik herních let (návrh Clauda – „mír na dobu“). */
   judgmentPeaceYears: 5,
 } as const;
+
+/**
+ * Odhad mužů schopných služby, jak ho vidí pán u vazala (groups.md – 12j, Doplnění při 12j a 12k;
+ * Martin 8. 12. 2026: „Tak já vidím, že jich má schopných třeba 6 - 8“; čísla návrh Clauda):
+ * rozpětí široké `widthShare` skutečného počtu, aspoň `minWidth`; s pravděpodobností `outside`
+ * leží skutečnost o jednoho mimo („ukáže se třeba, že má 9“). Los je stálý pro pána, rod a herní
+ * rok – odhad neposkakuje při každém načtení.
+ */
+export const SERVICE_ESTIMATE = {
+  minWidth: 2,
+  widthShare: 0.25,
+  outside: 0.2,
+} as const;

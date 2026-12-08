@@ -2102,7 +2102,7 @@ jen pošle muže a nebo je sám vede“). Svolaní muži jdou jako nová skupina
   skupině `JourneyParty.npcLead`. Rozkaz `order` jde od místa velitele (jinak prvního); rozkaz, který
   neplatí, se zahodí a skupina stojí. `newMusterJourney(input, command, clock)` – nová výprava jen
   se svolanými (`newJourney` bez lidí, prázdná skupina 0 se zahodí).
-- **Vede je sám** – `musterMen(deps, { playerId, men, targetVillageId, npcLead?, home? })`
+- **Vede je sám** – `musterMen(deps, { playerId, men, targetVillageId, npcLead?, home?, serviceDays? })`
   (`MessengerDeps`): místo vsi srazu a vsí mužů (`placeOf` – sídlo s místem na mapě světa, dvorec
   `journeyHome`); muži doma a zdraví (`away` žádné, ne `isInjured`, číslo, které ve výpravě má
   člověk jiné vsi, ne) odejdou s výpravou (`away` `journey`), rozkaz Jdi k dvorci vsi srazu. Běží-li
@@ -2118,9 +2118,24 @@ jen pošle muže a nebo je sám vede“). Svolaní muži jdou jako nová skupina
   stojí u dvorce jeho vsi (`at`), jdou podle rozkazu; doma `away` `journey` místo `service`, pánova ves
   je přestane živit (`dismissGuests`). Ztráty, smrt i Domů jdou do vsi vazala (Lidé z víc vsí). Web
   ho zatím nevolá – scéna hosty ve výběru neukazuje.
+- **Doba služby** (groups.md – 12k; Martin 8. 12. 2026: „Ano“ na návrh Clauda; `journey-service.ts`) –
+  `musterMen(…, serviceDays)` (odpověď na svolání – dny svolání) dá příkazu `muster` `serviceDays`
+  a `musterParty` novým lidem `JourneyMember.serviceDays`; `leadServiceMen` dá každému `JourneyRecruit`
+  `serviceUntil` = `Guest.untilDay` hosta (služba skončí, kdy by skončila u hosta) a `musterParty`
+  ho přenese na člověka. `serviceStep(s)` (v taktu po příkazech, před čekáním): člověk se
+  `serviceDays`, jehož hlouček poprvé stojí (`arrived`), dostane `serviceUntil` = dnes + dny; komu
+  služba skončila (`s.day ≥ serviceUntil`), jde domů – skupina jen ze svolaných `turnHome`, jinak
+  z každého hloučku nová skupina (celý hlouček, odcházejí-li všichni jeho živí, jinak nový hlouček
+  na stejném místě), vždy `JourneyParty.serviceOver` (rozkazy neplatí – `chosenMembers`); zbytku
+  skupiny začne čekání znovu (`arrivedTick`). Skupinu v boji (`engaged`, `joining`, běžící boj
+  skupin `fights`, nájezd `raids`) služba nepřeruší – domů jde po boji; útok, který boj ještě
+  nezačal, skončí (`turnHome`). `waitsForService(s, p)` – skupina se svolaným, kterému služba
+  běží (nebo ještě nezačala), nečeká `JOURNEY.waitDays`.
 - **Testy** – `war/__tests__/journey-muster.test.ts` (NPC vojvoda od svého dvorce do vsi srazu,
-  záměr do běžící výpravy a rozkaz části zahozen, muži ze služby u pána a Domů do své vsi),
-  `application/__tests__/summons.test.ts` (vede je sám, NPC vojvoda vede, pán vezme muže ze služby).
+  záměr do běžící výpravy a rozkaz části zahozen, muži ze služby u pána a Domů do své vsi; služba –
+  skupina nečeká 3 dny, s koncem služby domů a rozkazy neplatí, muž ze služby odejde ze skupiny
+  pána), `application/__tests__/summons.test.ts` (vede je sám, NPC vojvoda vede, pán vezme muže ze
+  služby; `serviceDays` a `serviceUntil` v příkazu).
 
 ## Posel (plán 2026-12-06-groups – Úloha B15 – `domain/war/journey-messenger.ts`, `application/messengers.ts`)
 

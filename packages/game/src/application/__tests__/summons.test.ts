@@ -9,6 +9,7 @@ import {
   answerSummons,
   lapseSummons,
   serviceMenOf,
+  houseServiceMen,
   stepSummons,
   summonsArrived,
   summonsByPost,
@@ -758,7 +759,7 @@ describe('svolání nese posel (groups.md – 12h, 12i, 28, 29; Úloha B9)', () 
     expect(w.notices.notices.filter((n) => n.kind === 'summons-open')).toHaveLength(1);
   });
 
-  it('NPC vojvoda po doručení pošle muže a obešle své vazaly poslem – počet podle mužů schopných služby', async () => {
+  it('NPC vojvoda po doručení pošle muže a obešle své vazaly poslem – chce maximum', async () => {
     const w = await world(undefined, { messengers: true, npcSub: true });
     expect((await summon(w, { vassalageIds: [w.npcVassalageId] })).ok).toBe(true);
     const [m] = carried(w);
@@ -772,15 +773,15 @@ describe('svolání nese posel (groups.md – 12h, 12i, 28, 29; Úloha B9)', () 
     const npcDialog = w.dialogs.rows.find((d) => d.refId === w.npcVassalageId)!;
     expect(npcDialog.status).toBe('answered');
     expect(summonsBody(npcDialog).sent).toBe(2);
-    // posel NPC rodu ke svému vazalovi – tatáž cílová ves, počet = muži rodu vazala schopní služby
+    // posel NPC rodu ke svému vazalovi – tatáž cílová ves; přesný počet NPC nezná, chce maximum
+    // (12j) – vazal má muže schopné služby (Radim a dva synové)
     const relay = w.dialogs.rows.find((d) => d.refId === w.npcSubVassalageId)!;
     expect(relay.status).toBe('carried');
     expect(relay.playerId).toBe(SUB);
     expect(summonsBody(relay)).toMatchObject({
       targetVillageId: w.lordVillage,
       forDialogId: npcDialog.id,
-      // Radim a dva synové
-      men: 3,
+      max: true,
     });
     const out = carried(w).filter((c) => c.to === w.subVillage);
     expect(out).toMatchObject([{ from: w.npcVillage }]);
@@ -865,6 +866,8 @@ describe('vazal pošle muže, nebo je vede sám (groups.md – 12, 12d, 12e; Úl
     expect(own.home.villageId).toBe(w.vassalVillage);
     // jdou k dvorci vsi srazu (Lhota na políčku 0,0)
     expect(own.groups.map((g) => g.goal?.cell)).toEqual([{ x: 0, y: 0 }]);
+    // slouží dny svolání od srazu (groups.md – 12k): čekají na rozkazy pána, pak jdou domů sami
+    expect(own.members.map((m) => m.serviceDays)).toEqual([30, 30]);
     expect(away.every((p) => p.away!.refId === own.id)).toBe(true);
     expect(summonsBody((await w.dialogs.byId(dialog!.id))!)).toMatchObject({ sent: 2, lead: true });
     const notice = w.notices.notices.find((n) => n.kind === 'summons-sent');
@@ -897,6 +900,7 @@ describe('vazal pošle muže, nebo je vede sám (groups.md – 12, 12d, 12e; Úl
       npcLead: 921,
       homes: [{ villageId: w.npcVillage }],
       order: { kind: 'go', cell: { x: 0, y: 0 } },
+      serviceDays: 30,
     });
     const refs = (m!.body.recruits as { ref: { personId: number } }[]).map((r) => r.ref.personId);
     expect(refs.sort()).toEqual([921, 923]);
@@ -955,5 +959,89 @@ describe('vazal pošle muže, nebo je vede sám (groups.md – 12, 12d, 12e; Úl
       order,
     });
     expect(m?.body.npcLead).toBeUndefined();
+    // služba muže skončí, kdy by skončila u hosta (12k) – i ve skupině pána se pak vrátí domů
+    const until = guests.find((g) => g.ref.personId === 903)!.untilDay;
+    expect(
+      (m!.body.recruits as { ref: { personId: number }; serviceUntil?: number }[]).map((r) => [
+        r.ref.personId,
+        r.serviceUntil,
+      ]),
+    ).toEqual([[903, until]]);
+  });
+});
+
+describe('svolání – počet nebo maximum (groups.md – 12j)', () => {
+  it('NPC vazal: počet přivede právě tolik, maximum všechny, kdo můžou', async () => {
+    const one = await world();
+    const a = await summonVassals(one.deps, {
+      playerId: LORD,
+      warId: one.warId,
+      vassalageIds: [one.npcVassalageId],
+      targetVillageId: one.lordVillage,
+      men: { [one.npcVassalageId]: 1 },
+      today: DAY,
+    });
+    if (!a.ok) throw new Error(a.reason);
+    expect(
+      await answerNpcSummons(one.deps, { dialogId: a.npcDialogIds[0]!, today: DAY }),
+    ).toMatchObject({
+      ok: true,
+      sent: 1,
+    });
+    const all = await world();
+    const b = await summonVassals(all.deps, {
+      playerId: LORD,
+      warId: all.warId,
+      vassalageIds: [all.npcVassalageId],
+      targetVillageId: all.lordVillage,
+      men: { [all.npcVassalageId]: 'max' },
+      today: DAY,
+    });
+    if (!b.ok) throw new Error(b.reason);
+    expect(summonsBody(b.opened[0]!)).toMatchObject({ max: true });
+    expect(
+      await answerNpcSummons(all.deps, { dialogId: b.npcDialogIds[0]!, today: DAY }),
+    ).toMatchObject({
+      ok: true,
+      sent: 3,
+      short: false,
+    });
+  });
+
+  it('hráč-vazal dostane ve svolání maximum a rozhodne sám; upozornění řekne „všechny muže“', async () => {
+    const w = await world();
+    await summonVassals(w.deps, {
+      playerId: LORD,
+      warId: w.warId,
+      vassalageIds: [w.vassalageId],
+      targetVillageId: w.lordVillage,
+      men: { [w.vassalageId]: 'max' },
+      today: DAY,
+    });
+    const [dialog] = await w.dialogs.listOpen(VASSAL);
+    expect(summonsBody(dialog!)).toMatchObject({ max: true, men: 2 });
+    const open = w.notices.notices.find((n) => n.kind === 'summons-open');
+    expect(open?.payload).toMatchObject({ max: true });
+    const answered = await answerSummons(w.deps, {
+      playerId: VASSAL,
+      dialogId: dialog!.id,
+      men: [{ villageId: w.vassalVillage, personId: 903 }],
+      message: null,
+      today: DAY,
+    });
+    // jeden muž ze tří – rozhodl sám, neplnění ani „míň“ to není
+    expect(answered).toMatchObject({ ok: true, sent: 1, short: false });
+  });
+
+  it('muži schopní služby rodu – hráč i NPC rod (základ odhadu pána a maxima)', async () => {
+    const w = await world();
+    const npc = (await w.vassalages.byId(w.npcVassalageId))!.vassalHouseId;
+    const house = (await w.deps.houses.byId(npc))!;
+    const fit = (await houseServiceMen(w.deps, house, DAY)).length;
+    expect(fit).toBe(3);
+    const vassal = (await w.deps.houses.activeOf(VASSAL))!;
+    expect((await houseServiceMen(w.deps, vassal, DAY)).map((m) => m.ref.personId)).toEqual(
+      (await serviceMenOf(w.deps, { playerId: VASSAL, today: DAY })).map((m) => m.ref.personId),
+    );
   });
 });

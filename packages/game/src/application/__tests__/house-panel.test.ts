@@ -38,6 +38,10 @@ function digest(
   return { id, settlementId: `s-${id}`, name: `Ves ${id}`, version: 1, digest: d };
 }
 
+/** Skutečný počet je v odhadu, nebo o jednoho mimo (`serviceEstimate`). */
+const near = (e: { low: number; high: number }, actual: number): boolean =>
+  e.low - 1 <= actual && actual <= e.high + 1 && e.low <= e.high;
+
 async function setup() {
   const houses = new InMemoryHouses();
   const settlements = new InMemorySettlements();
@@ -198,6 +202,35 @@ describe('housePanel', () => {
     expect(unnamed.vassals.map((h) => h.lordName)).toEqual([null]);
   });
 
+  it('odhad u přímého vazala ze stavu jeho vsí – muži pryč nebo ranění se nepočítají (12j)', async () => {
+    const { deps, make, vassalages } = await setup();
+    const me = await make('me', 0, 0, [30]);
+    // dvanáct mužů v rodokmenu, ale ve vsích nikdo schopný služby
+    const child = await make(
+      'child',
+      2,
+      0,
+      Array.from({ length: 12 }, () => 30),
+    );
+    await vassalages.create({
+      lordHouseId: me.id,
+      vassalHouseId: child.id,
+      terms: {},
+      origin: 'negotiation',
+      sinceAt: NOW,
+      sinceDay: TODAY,
+    });
+    const publicView = await housePanel(deps, { playerId: 'me', today: TODAY });
+    expect(publicView.status[child.id]!.shield.low).toBeGreaterThan(5);
+    deps.serviceMen = {
+      settlements: deps.settlements,
+      villages: { listBySettlement: () => Promise.resolve([]), find: () => Promise.resolve(null) },
+      stewardships: { listByStewardHouse: () => Promise.resolve([]) },
+    };
+    const fitView = await housePanel(deps, { playerId: 'me', today: TODAY });
+    expect(near(fitView.status[child.id]!.shield, 0)).toBe(true);
+  });
+
   it('strom pod hráčem s hloubkou, podmínky, neplnění, hlad a štít', async () => {
     const { deps, make, vassalages, dialogs } = await setup();
     const me = await make('me', 0, 0, [30, 20, 12]);
@@ -230,8 +263,11 @@ describe('housePanel', () => {
       [child.id, 1, me.id],
       [grandchild.id, 2, child.id],
     ]);
-    expect(data.tree[0]).toMatchObject({ terms, breaches: 1, shield: 1 });
-    expect(data.tree[1]).toMatchObject({ hunger: 'starving', shield: 2 });
+    expect(data.tree[0]).toMatchObject({ terms, breaches: 1 });
+    expect(data.tree[1]).toMatchObject({ hunger: 'starving' });
+    // cizí rod jen odhadem (groups.md – 12j): rozpětí, skutečnost uvnitř nebo o jednoho mimo
+    expect(near(data.tree[0]!.shield, 1)).toBe(true);
+    expect(near(data.tree[1]!.shield, 2)).toBe(true);
     expect(data.agreements).toEqual([
       expect.objectContaining({
         vassalageId: first,
@@ -253,14 +289,18 @@ describe('housePanel', () => {
     expect(waiting.agreements[0]?.levyYears).toBe(1);
     // štít vlastního rodu: muži od 16 let
     expect(data.own?.shield).toBe(2);
-    expect(data.status[child.id]).toMatchObject({ shield: 1 });
+    expect(data.status[child.id]!.shield).toEqual(data.tree[0]!.shield);
 
     // vazal nevidí hlad svého pána – jen štít
     for (const e of hungry.entries) {
       if (e.house.id === me.id) (e.digests[0]!.digest as { hunger: string }).hunger = 'starving';
     }
     const childView = await housePanel(deps, { playerId: 'child', today: TODAY });
-    expect(childView.status[me.id]).toEqual({ hunger: null, shield: 2 });
+    expect(childView.status[me.id]?.hunger).toBeNull();
+    expect(near(childView.status[me.id]!.shield, 2)).toBe(true);
+    // odhad je stálý – další načtení ukáže totéž
+    const again = await housePanel(deps, { playerId: 'child', today: TODAY });
+    expect(again.status[me.id]!.shield).toEqual(childView.status[me.id]!.shield);
   });
 
   it('pozvánky: volná místa, využitá s rozehraným pozvaným', async () => {

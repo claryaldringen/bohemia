@@ -208,7 +208,13 @@ function textOf(n: PlayerNotice): string {
         : `${otherName(n.payload)} vzal ohlášení průchodu na vědomí.`;
     case 'summons-open': {
       // posel pána: kolik mužů a kam (groups.md – 12h); starší upozornění bez počtu a vsi
-      const men = typeof n.payload.men === 'number' ? ` ${menText(n.payload.men)}` : '';
+      // maximum – pán chce všechny muže, kdo můžou (groups.md – 12j)
+      const men =
+        n.payload.max === true
+          ? ' všechny muže'
+          : typeof n.payload.men === 'number'
+            ? ` ${menText(n.payload.men)}`
+            : '';
       const target = stringOf(n.payload.targetName);
       return `${otherName(n.payload)} svolává${men}${target === null ? '' : ` do vsi ${target}`}.`;
     }

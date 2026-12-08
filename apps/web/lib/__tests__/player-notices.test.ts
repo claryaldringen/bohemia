@@ -40,6 +40,10 @@ describe('playerNoticeLine', () => {
       'Bořivoj svolává 5 mužů do vsi Lhota.',
     );
     expect(open({ name: 'Bořivoj' })).toBe('Bořivoj svolává.');
+    // maximum (12j)
+    expect(open({ name: 'Bořivoj', men: 2, max: true, targetName: 'Lhota' })).toBe(
+      'Bořivoj svolává všechny muže do vsi Lhota.',
+    );
   });
 
   it('svolání: vazal muže poslal, nebo je vede sám (groups.md – 12)', () => {

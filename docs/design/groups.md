@@ -410,6 +410,31 @@ Clauda, kde Martin nerozhodl):
   jako by je vazal poslal.
 - Tři pěšáci na jezdce (12f, 12g) v kódu zatím nejsou – svolání je nehlídá.
 
+Doplnění při 12j a 12k – odhad, maximum a doba služby (8. 12. 2026; Martin 8. 12. 2026: „Tak já
+vidím, že jich má schopných třeba 6 - 8, takže pokud po něm budu chtít 3, přivede tři. Pokud vyberu
+maximum, tak přivede vše co může - ukáže se třeba, že má 9 bojeschopných mužů“ a „Ano“ na dobu
+služby; návrh Clauda, kde Martin nerozhodl):
+
+- **Rozpětí odhadu** – široké čtvrtinu skutečného počtu, aspoň 2 (6–8, u 40 mužů 35–45); skutečnost
+  leží uvnitř, v pětině případů o jednoho mimo (pod i nad). Je stálé pro pána a vazala po celý herní
+  rok – při každém načtení stejné; změní se, jen když se změní skutečnost (muž padne, dospěje). Vlastní
+  rod hráč vidí přesně.
+- **Z čeho se odhaduje** – u přímých vazalů muži schopní služby (doma, zdraví, od 16 let) ze stavu
+  jejich vsí; u vzdálenějších rodů (vazalové vazalů) a u pánů hráč zná jen veřejný rodokmen – odhad
+  vychází z mužů od 16 let.
+- **Maximum** – NPC vazal přivede všechny, kdo můžou; hráč-vazal ve svolání uvidí „všechny muže“
+  a rozhodne sám (12g) – míň to není. Správce za nepřítomného hráče pošle domluvený počet.
+- **NPC vojvoda svolává své vazaly na maximum** (mění Doplnění při Úloze B9 – počet podle přehledu):
+  přesné číslo nezná, chce všechny; vazala, který nemá nikoho schopného služby, nesvolá.
+- **Kdy služba začne** – muži, které vazal jen poslal, slouží dny svolání od příchodu do pánovy
+  vsi (jako dosud). Vede-li je vazal sám nebo NPC vojvoda, začne služba dnem, kdy jejich skupina
+  poprvé stane (sraz).
+- **Konec služby v boji** – skupina, která zrovna bojuje (napadená, v boji, v nájezdu), boj
+  dobojuje a domů jde po něm; útok, ke kterému ještě nedošlo, s koncem služby končí. Po konci služby
+  jdou domů sami a rozkazy pána (ani vazala) už neplatí.
+- **Smíšená skupina** – pán ve skupině se svými lidmi a muži ze služby čeká do konce jejich služby;
+  muži ze služby pak odejdou a lidem pána začne obvyklé čekání (3 dny) znovu.
+
 Posel – skutečný člověk na mapě (bod 27; Úloha B15, 7. 12. 2026, návrh Clauda):
 
 - Dotaz na kováře jiné vsi, dotaz na partnera a ohlášení hotové zakázky nese posel ze vsi

@@ -45,7 +45,12 @@ export async function housePanelForPlayer(
 ): Promise<HouseView | { error: string }> {
   const today = await playerToday(playerId);
   if (!today.ok) return { error: today.error };
-  const data: HousePanelData = await housePanel(gameDeps(), { playerId, today: today.day });
+  const deps = gameDeps();
+  // odhad mužů přímých vazalů ze stavu jejich vsí (groups.md – 12j)
+  const data: HousePanelData = await housePanel(
+    { ...deps, serviceMen: deps },
+    { playerId, today: today.day },
+  );
   return houseView(data, Date.now());
 }
 

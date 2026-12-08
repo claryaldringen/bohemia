@@ -2039,6 +2039,10 @@ campaignId)` (čekající ohlášení rodu dostanou `campaignId`); `harmless(…
   vazalství, pán, vazal, cílová ves, žádaní muži, dny; `forDialogId` u vazala vazalů; `fromVillageId`
   – odkud vyšel posel, `arrivesDay` – po dnech cesty; po odpovědi `sent`, `message`).
   `summonVassals(deps, { playerId, warId, vassalageIds, targetVillageId, days?, men?, today })` –
+  `men` po vazalství je `SummonsMen` – počet, nebo `'max'` (groups.md – 12j: v těle `max: true`
+  a `men` domluvený počet; NPC vazal přivede všechny schopné služby, hráč-vazal rozhodne sám –
+  `short` u maxima není, upozornění `summons-open` s `max` – „svolává všechny muže“; správce za
+  nepřítomného pošle domluvený počet) –
   válka rodu, nebo otevřené svolání od pána se stejnou válkou adresované jeho rodu (vazal vazalů –
   cíl se převezme od pána); jen vlastní vazalové s `terms.service`, jedno čekající svolání na
   vazalství (otevřené i nesené; klíč `summons:<vazalství>:<pořadí>` – souběh projde jeden), počet
@@ -2060,7 +2064,11 @@ caught? })` – krok výpravy (`StepJourneysDeps.summons`, `deliverAll` – udá
   `stepSummons(deps, { today })` (úloha světa před `answerAbsentSummons`, `runWorldTasks.stewards`)
   – nesená svolání s `arrivesDay` ≤ dnes (den držitele dialogu) a otevřená svolání NPC vazalů
   (`answerNpcSummons`). `serviceMenOf` – muži rodu schopní služby ze všech vsí hráče (`lineCandidates`),
-  nejzdatnější první (`lineManStrength`). `answerSummons(deps, { playerId, dialogId, men, message,
+  nejzdatnější první (`lineManStrength`); `houseServiceMen(deps, house, today)` (`ServiceMenDeps` –
+  jen čtení) – hráč `serviceMenOf`, NPC rod `npcServiceMen` ze spravovaných vsí; základ odhadu pána
+  (vassalage.md – Panel rodu) a maxima NPC. **Doba služby** (12k): vedení muži (`lead`, NPC vojvoda)
+  dostanou `serviceDays` = dny svolání (`musterMen`), muži ze služby ve výpravě pána konec služby
+  hosta – journey.md, Svolaní muži. `answerSummons(deps, { playerId, dialogId, men, message,
 today })` – jen muži rodu schopní služby z vlastních vsí, podmíněné `answer` s odpovědí v těle,
   pak `sendMen` (shipments.ts – `away` `service`, host `guests-arrive` na `days` dní, cesta 2 dny
   na políčko tam i zpět, kronika `people-away`); `short` (míň, než pán chtěl, i s muži vazalů na
@@ -2103,9 +2111,9 @@ today })` (pán, jen muži rodu schopní služby z vlastních vsí, do vsi vazal
   `answerNpcSummons`; svolání, které dorazilo hned, vrátí `npcDialogIds` a web je po zámku vsi
   splní sám. `answerNpcSummons` napřed obešle vazaly NPC rodu (`relayNpcSummons` – groups.md, 12h
   a 12i: `summonFrom` se stejnou cílovou vsí, `forDialogId`, dny jako jeho svolání, počet po vazalovi
-  = jeho muži schopní služby – `serviceMenOf` / `npcServiceMen` bez dopočtu, vazal bez nich se
-  nesvolá, posli z vsi NPC rodu), pak přijde sám se žádaným počtem mužů NPC rodu ze vsí, které
-  spravuje (`npcServiceMen` – `stewardships.listByStewardHouse`, `nobleLineCandidates`), a vede je
+  `'max'` – NPC vojvoda přesné číslo nezná (12j), vazal bez mužů schopných služby
+  (`houseServiceMen` bez dopočtu) se nesvolá, posli z vsi NPC rodu), pak přijde sám se žádaným počtem mužů NPC rodu ze vsí, které
+  spravuje (`npcServiceMen` – `stewardships.listByStewardHouse`, `nobleLineCandidates`; u `max` všechny), a vede je
   (12d, 12e): hlava rodu (`House.lord`) první, je-li schopná služby, pak nejzdatnější; `musterMen`
   s `npcLead` (hlava, jinak nejzdatnější) do výpravy hráče, který svolání drží, domov nové výpravy
   ves srazu – skupina s NPC velitelem (journey.md). Společné

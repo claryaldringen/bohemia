@@ -198,3 +198,98 @@ describe('svolaní muži jdou na sraz (Úloha B8)', () => {
     expect(home.groups.map((g) => g.goal)).toEqual([{ cell: BROD.cell, pos: BROD.pos }]);
   });
 });
+
+describe('svolaní slouží do konce služby (groups.md – 12k)', () => {
+  const groupOf = (s: JourneyState, personId: number): number =>
+    s.members.find((m) => m.ref.personId === personId)!.group;
+  const partyOf = (s: JourneyState, personId: number) =>
+    s.parties.find((p) => p.id === s.groups.find((g) => g.id === groupOf(s, personId))!.party)!;
+
+  it('skupina na srazu nečeká 3 dny, ale do konce služby – pak jde domů sama a rozkazy neplatí', () => {
+    const start = newMusterJourney(
+      {
+        id: 'j1',
+        seed: 42,
+        playerId: 'p1',
+        houseId: 'h1',
+        home: LHOTA,
+        startMs: msOfTick(LAUNCH, clock),
+      },
+      {
+        kind: 'muster',
+        recruits: BROD_MEN,
+        homes: [BROD],
+        order: GO_LHOTA,
+        npcLead: 11,
+        serviceDays: 6,
+      },
+      clock,
+    );
+    expect(start.members.map((m) => m.serviceDays)).toEqual([6, 6, 6]);
+    const met = stepUntil(
+      start,
+      [],
+      (s) => brodAtLhota(s) && s.members[0]!.serviceUntil !== undefined,
+    );
+    const until = met.members[0]!.serviceUntil!;
+    expect(until - met.day).toBeGreaterThanOrEqual(5);
+    expect(until - met.day).toBeLessThanOrEqual(6);
+    expect(met.members.every((m) => m.serviceDays === undefined)).toBe(true);
+    // po 4 dnech na srazu (víc než `waitDays`) stojí dál
+    const waited = stepUntil(met, [], (s) => s.day >= met.day + 4);
+    expect(waited.parties.map((p) => p.phase)).toEqual(['out']);
+    const over = stepUntil(waited, [], (s) => s.parties.some((p) => p.phase === 'returning'));
+    expect(over.day).toBe(until);
+    expect(over.parties[0]).toMatchObject({ phase: 'returning', serviceOver: true });
+    // rozkaz pána je už nezastaví
+    const tick = over.tick + 1;
+    const after = stepJourney(
+      over,
+      tick,
+      [command(tick, 1, { kind: 'order', order: GO_LHOTA })],
+      worldOf(),
+    ).state;
+    expect(after.parties[0]!.phase).toBe('returning');
+  });
+
+  it('muži ze služby ve skupině pána se s koncem služby vrátí domů, muž pána zůstane', () => {
+    const start = newJourney(
+      {
+        id: 'j1',
+        seed: 42,
+        playerId: 'p1',
+        houseId: 'h1',
+        home: LHOTA,
+        recruits: [recruit('lhota', 1)],
+        startMs: msOfTick(LAUNCH, clock),
+      },
+      clock,
+    );
+    const until = start.day + 2;
+    const intents = [
+      command(LAUNCH + 1, 1, {
+        kind: 'muster',
+        recruits: [{ ...recruit('brod', 12), serviceUntil: until }],
+        homes: [BROD],
+        at: { cell: LHOTA.cell, pos: LHOTA.pos },
+        order: { kind: 'go', cell: LHOTA.cell, pos: LHOTA.pos },
+      }),
+      // pán vezme všechny do jedné skupiny a pošle je kus dál
+      command(LAUNCH + 3, 2, {
+        kind: 'order',
+        people: [1, 12],
+        order: { kind: 'go', cell: LHOTA.cell, pos: { x: 200, z: 5 } },
+      }),
+    ];
+    const joined = stepUntil(start, intents, (s) => s.tick > LAUNCH + 3);
+    expect(groupOf(joined, 12)).toBe(groupOf(joined, 1));
+    const over = stepUntil(joined, intents, (s) => partyOf(s, 12).phase === 'returning');
+    expect(over.day).toBe(until);
+    expect(partyOf(over, 12)).toMatchObject({ phase: 'returning', serviceOver: true });
+    expect(partyOf(over, 1).phase).toBe('out');
+    expect(over.groups.find((g) => g.id === groupOf(over, 12))!.goal).toEqual({
+      cell: BROD.cell,
+      pos: BROD.pos,
+    });
+  });
+});

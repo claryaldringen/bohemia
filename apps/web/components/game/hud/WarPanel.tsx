@@ -258,14 +258,16 @@ function SummonList({
             <span className="min-w-0 flex-1 truncate">
               {node.house.lordName ?? 'Rod bez jména'}
             </span>
-            <Tooltip content="Muži schopní služby">
+            <Tooltip content="Muži schopní služby – odhad">
               <span
                 tabIndex={0}
                 data-testid="war-vassal-shield"
                 className="inline-flex items-center gap-0.5"
               >
                 <img src={`${ICON}/shield.png`} alt="" width={14} height={14} draggable={false} />
-                {node.shield}
+                {node.shield.low === node.shield.high
+                  ? node.shield.low
+                  : `${node.shield.low}–${node.shield.high}`}
               </span>
             </Tooltip>
             <Tooltip

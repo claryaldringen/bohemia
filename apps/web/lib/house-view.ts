@@ -5,6 +5,7 @@ import {
   formatInviteCode,
   type HousePanelData,
   type HungerLevel,
+  type ServiceEstimate,
   type LanguageGroup,
   type PanelAgreement,
   type PanelDispute,
@@ -157,8 +158,11 @@ export interface HouseView {
   agreements: PanelAgreement[];
   /** Strom vazalů pod hráčem po patrech (hloubka, pán, podmínky, hlad, štít). */
   tree: PanelTreeNode[];
-  /** Hlad a štít (muži schopní služby) hráčova rodu a jeho přímých pánů a vazalů podle id rodu. */
-  status: Record<string, { hunger: HungerLevel | null; shield: number }>;
+  /**
+   * Hlad a štít (muži schopní služby) hráčova rodu a jeho přímých pánů a vazalů podle id rodu – cizí
+   * rody jen odhadem (groups.md – 12j), vlastní přesně (`low` = `high`).
+   */
+  status: Record<string, { hunger: HungerLevel | null; shield: ServiceEstimate }>;
   /** Vsi rodu ve správě jiných rodů (Odvolat): ves a jméno správce. */
   stewardships: StewardshipView[];
   /** Aktivní války rodu (zkřížené oštěpy v liště, panel války). */
@@ -279,7 +283,12 @@ export function houseView(data: HousePanelData, nowMs: number): HouseView {
     status: {
       ...data.status,
       ...(data.own
-        ? { [data.own.houseId]: { hunger: data.own.hunger, shield: data.own.shield } }
+        ? {
+            [data.own.houseId]: {
+              hunger: data.own.hunger,
+              shield: { low: data.own.shield, high: data.own.shield },
+            },
+          }
         : {}),
     },
     lords: data.lords.map((h) => houseLinkOf(h)),

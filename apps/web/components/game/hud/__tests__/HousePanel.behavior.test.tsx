@@ -304,7 +304,7 @@ describe('podmínky vazalství v panelu', () => {
     terms: depth === 1 ? terms : {},
     breaches: depth === 1 ? 2 : 0,
     hunger: depth === 1 ? 'hungry' : 'fed',
-    shield: 1,
+    shield: { low: 1, high: 1 },
   });
   const WITH_TREE: HouseView = {
     ...VIEW,

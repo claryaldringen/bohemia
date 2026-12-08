@@ -25,6 +25,7 @@ import type { VillageRecord } from './villages';
 // vojvoda vede muže svého rodu ve výpravě pána, který mu dává rozkazy jen pro celou skupinu
 // (`npcLead`). Muži ze služby (vazal je jen poslal) stojí v pánově vsi jako hosté – pán je vezme
 // do své výpravy jako své lidi (`leadServiceMen`); ztráty, smrt i návrat jdou do vsi vazala.
+// S koncem služby jdou svolaní domů sami (groups.md – 12k; `journey-service.ts`).
 
 /** Hráč, do jehož výpravy svolaní muži přijdou (nová výprava – jeho rod). */
 interface MusterJourney {
@@ -58,6 +59,8 @@ export async function musterMen(
     targetVillageId: string;
     npcLead?: PersonRef | null;
     home?: string;
+    /** Dny služby svolání – běží od srazu, pak jdou muži domů sami (groups.md – 12k). */
+    serviceDays?: number;
   },
 ): Promise<PersonRef[] | null> {
   const target = await deps.villages.find(input.targetVillageId);
@@ -93,6 +96,7 @@ export async function musterMen(
       homes,
       order,
       ...(lead && recruits.some((r) => sameRef(r.ref, lead)) ? { npcLead: lead.personId } : {}),
+      ...(input.serviceDays !== undefined ? { serviceDays: input.serviceDays } : {}),
     }),
   }));
 }
@@ -134,7 +138,14 @@ export async function leadServiceMen(
         const p = state.people.find((x) => x.id === ref.personId);
         // jen muž, který je u pána ve službě
         if (p?.away?.kind !== 'service' || p.away.hostVillageId !== input.villageId) return [];
-        return [recruitOf(state, p, day, villageId)];
+        // služba skončí, kdy by skončila u hosta – pak jde domů sám (groups.md – 12k)
+        const until = guests.find((g) => sameRef(g.ref, ref))?.untilDay;
+        return [
+          {
+            ...recruitOf(state, p, day, villageId),
+            ...(until !== undefined ? { serviceUntil: until } : {}),
+          },
+        ];
       }),
     command: (recruits) => ({
       kind: 'muster',

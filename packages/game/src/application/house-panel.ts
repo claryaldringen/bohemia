@@ -1,6 +1,8 @@
 import { canOpen, respondingHouse, type TermItem } from '../domain/negotiation';
 import { treeBelowDepths } from '../domain/vassalage/tree';
 import { VASSALAGE } from '../domain/vassalage/rules-vassalage';
+import { serviceEstimate, type ServiceEstimate } from '../domain/vassalage/service-estimate';
+import { dateOfDayIndex } from '../domain/calendar';
 import { cattleFoodKg } from '../domain/vassalage/domain-food';
 import type { VassalTerms } from '../domain/vassalage/terms';
 import type { HungerLevel } from '../domain/village';
@@ -22,6 +24,7 @@ import { houseName, UNNAMED_HOUSE } from './negotiation-chronicle';
 import { NEWCOMER_REASONS } from './newcomers';
 import { warOpponent, type War, type WarHow, type WarRepository } from './wars';
 import type { VillageRepository } from './villages';
+import { houseServiceMen, type ServiceMenDeps } from './summons';
 import {
   publicHouseOf,
   type DirectoryEntry,
@@ -109,8 +112,8 @@ export interface PanelTreeNode {
   breaches: number;
   /** Nejhorší hlad ve vsích rodu (souhrn vsi), null = rod nemá aktivní ves. */
   hunger: HungerLevel | null;
-  /** Muži rodu schopní služby. */
-  shield: number;
+  /** Odhad mužů rodu schopných služby („6–8“ – groups.md, 12j); přesně je hráč vidí jen u sebe. */
+  shield: ServiceEstimate;
 }
 
 /** Co smí hráč vůči cizímu rodu: důvod zašednutí (null = smí) u obou druhů nabídky a blokování. */
@@ -202,8 +205,8 @@ export interface HousePanelData {
   agreements: PanelAgreement[];
   /** Strom vazalů pod hráčem do `VASSALAGE.panelTreeDepth` pater, po patrech. */
   tree: PanelTreeNode[];
-  /** Ikony stavu přímých pánů a vazalů podle id rodu (hlad, štít). */
-  status: Record<string, { hunger: HungerLevel | null; shield: number }>;
+  /** Ikony stavu přímých pánů a vazalů podle id rodu (hlad, odhad štítu). */
+  status: Record<string, { hunger: HungerLevel | null; shield: ServiceEstimate }>;
   lords: PublicHouse[];
   vassals: PublicHouse[];
   /** Cizí hráči podle vzdálenosti; pány a vazaly neopakují. */
@@ -249,6 +252,11 @@ export interface HousePanelDeps {
   wars?: Pick<WarRepository, 'activeOf' | 'activeBetween' | 'ownAttackAt'>;
   /** Spory a rozsudky pána (bez nich panel spory neukazuje). */
   disputes?: Pick<DisputeRepository, 'listOf'>;
+  /**
+   * Muži schopní služby přímých vazalů ze stavu jejich vsí – základ odhadu pána (groups.md, 12j);
+   * bez něj (a u ostatních rodů) odhad z veřejného rodokmenu (muži od 16 let).
+   */
+  serviceMen?: ServiceMenDeps;
   now: () => Date;
 }
 
@@ -473,9 +481,25 @@ export async function housePanel(
         .slice(0, PANEL_OTHERS_LIMIT)
     : [];
 
-  const statusOf = (houseId: string): { hunger: HungerLevel | null; shield: number } => ({
+  // odhad mužů schopných služby (groups.md – 12j): u přímých vazalů ze stavu vsí, jinak
+  // z veřejného rodokmenu; stálý pro hráče, rod a herní rok
+  const fitOf = new Map<string, number>();
+  if (deps.serviceMen) {
+    for (const id of vassalIds) {
+      const house = await deps.houses.byId(id);
+      if (house) fitOf.set(id, (await houseServiceMen(deps.serviceMen, house, input.today)).length);
+    }
+  }
+  const year = dateOfDayIndex(input.today).year;
+  const shieldOf = (houseId: string): ServiceEstimate =>
+    serviceEstimate(fitOf.get(houseId) ?? serviceMen(publicOf(houseId)), {
+      viewerHouseId: own.id,
+      houseId,
+      year,
+    });
+  const statusOf = (houseId: string): { hunger: HungerLevel | null; shield: ServiceEstimate } => ({
     hunger: worstHunger(entries.find((e) => e.house.id === houseId)),
-    shield: serviceMen(publicOf(houseId)),
+    shield: shieldOf(houseId),
   });
   const status: HousePanelData['status'] = {};
   // hlad vidí jen pán u svých vazalů (vassalage.md – Co hráč vidí); u pánů jen štít
@@ -597,7 +621,9 @@ export async function housePanel(
       senior: own.senior,
       lord: own.lord,
       successionCredits: await deps.successionCredits.unused(input.playerId),
-      ...statusOf(own.id),
+      // vlastní rod hráč vidí přesně
+      hunger: worstHunger(entries.find((e) => e.house.id === own.id)),
+      shield: serviceMen(publicOf(own.id)),
     },
     agreements,
     tree,

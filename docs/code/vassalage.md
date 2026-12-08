@@ -272,8 +272,14 @@ záznamy; zapisují 4.4, 4.6, 6.13, 6.16).
 neplnění, id pro vypovězení), `tree` (`PanelTreeNode` – vazalové pod hráčem do `panelTreeDepth` pater
 přes `treeBelowDepths`, s hloubkou, pánem, podmínkami, neplněním, hladem a štítem), `status` (hlad a
 štít přímých pánů a vazalů) a `own.hunger` / `own.shield`. Hlad = nejhorší `VillageDigest.hunger`
-aktivních vsí rodu, štít = muži rodu od 16 let z veřejného rodokmenu (`serviceMen`; raněné a muže ve
-službě odečte F6). Výhled pro formulář: `houseSpareOutlook` (`application/house-spare.ts`) – počítá
+aktivních vsí rodu, štít vlastního rodu = muži rodu od 16 let z veřejného rodokmenu (`serviceMen`;
+raněné a muže ve službě odečte F6). Cizí rod (`status`, `tree`) jen odhadem `ServiceEstimate`
+`{ low, high }` (groups.md – 12j; `domain/vassalage/service-estimate.ts` – `serviceEstimate(actual,
+{ viewerHouseId, houseId, year })`, čísla `SERVICE_ESTIMATE`): šířka max(2, ¼ počtu), skutečnost
+s pravděpodobností 0,2 o jednoho mimo, los stálý pro hráče, rod a herní rok. Základ u přímých
+vazalů jsou muži schopní služby ze stavu jejich vsí (`HousePanelDeps.serviceMen` →
+`houseServiceMen`, web `housePanelForPlayer`), u ostatních veřejný rodokmen. Web: `HouseView.status`
+nese rozpětí (vlastní rod `low` = `high`), `WarPanel` u vazala „6–8“ (`war-vassal-shield`). Výhled pro formulář: `houseSpareOutlook` (`application/house-spare.ts`) – počítá
 se **jen na vyžádání** (server action `houseSpare`), načítá stavy vsí rodu, odečítá dávky jiným
 pánům. Akce serveru: `houseSpare`, `renounceVassalage` (`apps/web/app/game/actions.ts`,
 `lib/house.ts`, vstupy `lib/house-input.ts`).

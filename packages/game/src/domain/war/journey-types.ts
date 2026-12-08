@@ -92,6 +92,18 @@ export interface JourneyMember {
   /** Muž rodu (`isLineMan`) – na lovu nosí luk a padlý zemře 1 : 3; chybí = vesničan. */
   line?: true;
   /**
+   * Svolaný na službu, která začne až na srazu (groups.md – 12k; `journey-service.ts`): vazal ho
+   * vede sám nebo ho vede NPC vojvoda – služba trvá tolik dní od dne, kdy jeho hlouček poprvé stane
+   * (pak `serviceUntil`). Chybí – nesvolaný, nebo služba už běží.
+   */
+  serviceDays?: number;
+  /**
+   * Den konce služby svolaného (groups.md – 12k): do té doby jeho skupina na srazu bez rozkazu
+   * nečeká jen `JOURNEY.waitDays`; v tento den jde domů sám (skupina `serviceOver`), i když je ve
+   * skupině pána. Chybí – nesvolaný.
+   */
+  serviceUntil?: number;
+  /**
    * Ves ho počítá jako útočníka lovu `huntId` (`away.huntId` – práce vsi ho bere jako doma;
    * plán 2026-11-22-hunting – Rozhodnutí 3): nový člověk ze vsi, který přišel povelem `strike`.
    * Zůstane-li venku jako běžná výprava (rozkaz ven), ves dostane `hunt-leave` a značka zmizí;
@@ -174,6 +186,11 @@ export interface JourneyParty {
    * (`returning`) a rozkazy hráče neplatí. Chybí – skupina poslouchá.
    */
   deserter?: true;
+  /**
+   * Svolaným skončila služba (groups.md – 12k; `journey-service.ts`): jdou sami domů (`returning`)
+   * a rozkazy pána neplatí. Chybí – skupina poslouchá.
+   */
+  serviceOver?: true;
   /**
    * Útok (groups.md – Rozhodnutí plánu 1–8; `journey-fight.ts`): skupina jde k cíli, v dohledu
    * s ním bojuje (`JourneyState.fights`); čekání (`waitDays`) neběží. Rozkaz Jdi, Přes okraj a Domů
@@ -686,7 +703,13 @@ export type JourneyCartLoad = Omit<JourneyCart, 'group'>;
 export type JourneyRecruit = Pick<
   JourneyMember,
   'ref' | 'lord' | 'strength' | 'fight' | 'name' | 'female' | 'bornDay' | 'bow' | 'riding' | 'line'
-> & { horseId?: number; strengthMounted?: number; foodKg?: number };
+> & {
+  horseId?: number;
+  strengthMounted?: number;
+  foodKg?: number;
+  /** Muž ze služby (host pána) – den konce služby (`JourneyMember.serviceUntil`). */
+  serviceUntil?: number;
+};
 
 /**
  * Příkaz kroku výpravy: rozkaz lidem `people` (id osob; chybí = všem, koho hráč řídí) s novými lidmi
@@ -776,6 +799,11 @@ export type JourneyCommand =
       at?: CampaignPlace;
       order: JourneyOrder;
       npcLead?: number;
+      /**
+       * Dny služby svolaných (groups.md – 12k): běží od srazu (`JourneyMember.serviceDays`); muži ze
+       * služby nesou konec služby v `recruits` (`serviceUntil`). Chybí – nejsou svolaní.
+       */
+      serviceDays?: number;
     }
   /** Posel ze vsi se zprávou – nová skupina o jednom člověku (Úloha B15; `addMessenger`). */
   | {

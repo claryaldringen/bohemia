@@ -596,7 +596,7 @@ function setPatrol(s: JourneyState, command: Extract<JourneyCommand, { kind: 'pa
 /**
  * Komu příkaz hráče platí: živí lidé výpravy z `people` (chybí = všichni), jejichž skupina hráče
  * poslouchá – nejsou to dezertéři (`deserter` – plán 2026-12-06-groups, Úloha B1) ani posel se zprávou
- * (`messenger` – Úloha B15) a skupina není
+ * (`messenger` – Úloha B15) ani svolaní po konci služby (`serviceOver` – groups.md, 12k) a skupina není
  * napadená (bez `engaged`; rozkaz, Útok a lov jí dává hráč záměrem `defend` do výpravy boje). Příkazy,
  * které boj neopouštějí (Stráž, Osedlat, Sesednout, Pobít / Odvést / Nechat), platí i napadené
  * skupině (`engagedToo` – jako útočníkovi v boji; Úloha B6, návrh Clauda); v pořadí `members`.
@@ -608,7 +608,10 @@ function chosenMembers(
 ): JourneyMember[] {
   const deaf = new Set(
     s.parties
-      .filter((p) => (p.engaged !== undefined && !engagedToo) || p.deserter || p.messenger)
+      .filter(
+        (p) =>
+          (p.engaged !== undefined && !engagedToo) || p.deserter || p.serviceOver || p.messenger,
+      )
       .map((p) => p.id),
   );
   const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
@@ -710,6 +713,12 @@ export function musterParty(
   for (const home of command.homes) addHome(s, home);
   const fresh = freshMembers(s, command.recruits);
   if (fresh.length === 0) return;
+  // služba svolaných (groups.md – 12k): muž ze služby nese její konec, vedení muži dny od srazu
+  for (const m of fresh) {
+    const until = command.recruits.find((r) => r.ref.personId === m.ref.personId)?.serviceUntil;
+    if (until !== undefined) m.serviceUntil = until;
+    else if (command.serviceDays !== undefined) m.serviceDays = command.serviceDays;
+  }
   const lead = fresh.find((m) => m.ref.personId === command.npcLead);
   const party: JourneyParty = {
     id: s.nextId++,

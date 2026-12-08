@@ -38,6 +38,8 @@ export interface SummonsDialogView {
   targetName: string;
   men: number;
   days: number;
+  /** Pán chce všechny muže, kdo můžou (groups.md – 12j); `men` = všichni schopní služby. */
+  max?: true;
   /** Herní den, kdy za hráče pošle domluvené muže správce (absence.md). */
   stewardDay?: number;
   candidates: SummonsManView[];
@@ -98,7 +100,9 @@ export async function summonsDialogsForPlayer(playerId: string): Promise<Summons
       dialogId: dialog.id,
       lordName: lord ? await houseName(deps, lord) : '',
       targetName: target?.name ?? '',
-      men: body.men,
+      // maximum (groups.md – 12j): vazal rozhodne sám – předvybraní jsou všichni schopní služby
+      men: body.max ? candidates.length : body.men,
+      ...(body.max ? { max: true as const } : {}),
       days: body.days,
       stewardDay: summonsStewardDay(dialog),
       candidates,
