@@ -642,6 +642,13 @@ export interface StrayHerd {
   jako jakýkoliv jiný někde ponechaný člověk (kromě vojáků na tažení)“ (groups.md, řádek 51).
   Žádný denní pokus: zajatec v domě je „ponechaný člověk“ – po 3 dnech bez rozkazu jde domů; chycený
   hlídkou je znovu zajatec a odpočet 3 dnů začíná znovu.
+- **Otázka 4 – kdy lidé vyjdou z lesa / útěk při varování:** postoj vsi se ruší (Martin: „Ves bude
+  řídit hráč (správce) ten rozhodne, co se bude dít. Postoj vsi zrušíme“ – groups.md, řádek 52).
+  Hráč u hry řídí ves sám (vejít do lesa, vyjít). Za nepřítomného hráče rozhoduje správce
+  (groups.md, řádek 53 – „Ano“): ≥ 1,5× síla → obrana (muži proti útočníkům, ženy, děti a staří do
+  hustého lesa), jinak posel k pánovi a odvod lidí, zásob a dobytka do hradiště, stihnou-li to,
+  jinak do nejbližšího hustého lesa; den po odchodu nepřítele z mapy je vyvede domů. Úloha 12 plánu
+  staví na tomhle místo postoje vsi; zrušení postoje (panel dvorce, `posture`) patří do úlohy 12.
 
 ## Otevřené otázky pro Martina
 
