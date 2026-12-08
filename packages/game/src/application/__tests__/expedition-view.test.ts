@@ -269,7 +269,8 @@ describe('pohled na lov (plán 2026-11-22-hunting, Úloha 9)', () => {
     expect(await running('pa', 'lhota')).toBe(true);
     // skončená výprava – záměr už neplatí
     await journeys.end('j0');
-    expect(await running('pa', 'brod')).toBe(false);
+    // lov je jeden na hráče (Úloha B9) – běží ve výpravě hráče, Brod druhý nevyhlásí
+    expect(await running('pa', 'brod')).toBe(true);
   });
 });
 

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, lte, or, isNotNull, count, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, lte, not, or, isNotNull, count, sql } from 'drizzle-orm';
 import type {
   CampaignOutbox,
   CheckpointSave,
@@ -48,16 +48,19 @@ export function createJourneyRepository(db: Database): JourneyRepository {
     },
 
     async activeIn(playerId: string, villageId: string): Promise<string | null> {
+      // výprava hráče (jedna – Úloha B9); starší výprava z té vsi (`per_village`) má přednost
       const [row] = await db
         .select({ id: journey.id })
         .from(journey)
         .where(
           and(
             eq(journey.playerId, playerId),
-            eq(journey.homeVillageId, villageId),
             eq(journey.status, 'active'),
+            or(not(journey.perVillage), eq(journey.homeVillageId, villageId)),
           ),
-        );
+        )
+        .orderBy(desc(journey.perVillage), asc(journey.createdAt), asc(journey.id))
+        .limit(1);
       return row?.id ?? null;
     },
 

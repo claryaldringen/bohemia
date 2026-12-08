@@ -12,14 +12,18 @@ function versionOf(row: { tick: number; state: string; outbox: string | null }):
 function activeInRows(
   rows: ReadonlyMap<string, { status: 'active' | 'done'; state: string }>,
   playerId: string,
-  villageId: string,
+  villageId: string | null,
 ): string | null {
+  // výprava hráče – starší výprava z vsi `villageId` napřed (jako adaptér), jinak první běžící
+  let first: string | null = null;
   for (const [id, r] of rows) {
     if (r.status !== 'active') continue;
     const s = JSON.parse(r.state) as JourneyState;
-    if (s.playerId === playerId && s.home.villageId === villageId) return id;
+    if (s.playerId !== playerId) continue;
+    if (s.home.villageId === villageId) return id;
+    first ??= id;
   }
-  return null;
+  return first;
 }
 
 /** Úložiště výjezdů v paměti – stav ukládá jako JSON (jako jsonb v DB). */
@@ -37,10 +41,17 @@ export class InMemoryJourneys implements JourneyRepository {
 
   create(state: JourneyState): Promise<void> {
     if (this.failCreate) return Promise.reject(this.failCreate);
-    // jedna běžící výprava na dvojici hráč × domovská ves (jako unikátní index v DB)
-    if (activeInRows(this.rows, state.playerId, state.home.villageId) !== null) {
-      return Promise.reject(new Error('journey_player_home_active_idx'));
-    }
+    // jedna běžící výprava na dvojici hráč × domovská ves; jedna na hráče (index v DB od Úlohy B9
+    // plánu 2026-12-06-groups) hlídá jen DB – testy tu drží i starší výpravy za ves (`per_village`)
+    const same = [...this.rows.values()].some((r) => {
+      const s = JSON.parse(r.state) as JourneyState;
+      return (
+        r.status === 'active' &&
+        s.playerId === state.playerId &&
+        s.home.villageId === state.home.villageId
+      );
+    });
+    if (same) return Promise.reject(new Error('journey_player_home_active_idx'));
     this.rows.set(state.id, {
       status: 'active',
       tick: state.tick,

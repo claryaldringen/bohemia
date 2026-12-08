@@ -140,6 +140,8 @@ export function expeditionReason(reason: ExpeditionReason, female = false, strik
     case 'no-village':
     case 'nobody':
     case 'refused':
+    // číslo člověka má ve výpravě člověk jiné vsi (Úloha B9 plánu 2026-12-06-groups – vzácné)
+    case 'clash':
       return 'Rozkaz nelze dát.';
   }
 }
@@ -258,7 +260,7 @@ export function partyMembersOf(
   personId: number,
 ): number[] | null {
   for (const view of views) {
-    if (view.villageId !== villageId) continue;
+    if (villageId === null || !viewOfVillage(view, villageId)) continue;
     for (const party of view.parties) {
       if (party.people.some((p) => p.personId === personId)) {
         return party.people.map((p) => p.personId);
@@ -271,8 +273,19 @@ export function partyMembersOf(
 /** Skupiny výpravy vsi `villageId` (null = všech výprav) – panel osoby podle její skupiny. */
 export function partiesOf(views: readonly ExpeditionView[], villageId: string | null): PartyView[] {
   return views
-    .filter((v) => villageId === null || v.villageId === villageId)
+    .filter((v) => villageId === null || viewOfVillage(v, villageId))
     .flatMap((v) => v.parties);
+}
+
+/**
+ * Výprava, ve které jdou lidé vsi `villageId` – domovská ves výpravy, nebo další ves jejích lidí
+ * (lidé z víc vsí – plán 2026-12-06-groups, Úloha B9).
+ */
+export function viewOfVillage(
+  view: Pick<ExpeditionView, 'villageId' | 'villages'>,
+  villageId: string,
+): boolean {
+  return view.villageId === villageId || (view.villages?.includes(villageId) ?? false);
 }
 
 /**
@@ -292,7 +305,7 @@ export function sceneHuntOf(
   villageId: string | null,
 ): SceneHunt | null {
   if (villageId === null) return null;
-  const view = own.find((v) => v.villageId === villageId && v.hunt !== null);
+  const view = own.find((v) => (v.huntVillageId ?? v.villageId) === villageId && v.hunt !== null);
   if (!view?.hunt) return null;
   return { ...view.hunt, journeyId: view.journeyId, tick: Math.max(view.hunt.tick, view.tick) };
 }

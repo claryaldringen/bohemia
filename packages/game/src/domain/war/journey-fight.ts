@@ -30,6 +30,7 @@ import type {
   PartyPresence,
   PartyRider,
 } from './journey-types';
+import { memberHomeId } from './journey-homes';
 import type { Pos } from './march-grid';
 import { sendGroup } from './movement';
 import { dist2, inFight } from './orders';
@@ -333,7 +334,7 @@ function openFight(
   const home = homeVillage(s, ctx);
   if (home === null) return;
   const field = fieldOf(s, cell, ctx);
-  const attackers = attackersOf(s, p, home, cell, field);
+  const attackers = attackersOf(s, p, home, cell, field, (id) => homeVillage(s, ctx, id));
   const running = (s.fights ?? []).find(
     (f) =>
       sameCell(f.cell, cell) &&
@@ -431,6 +432,7 @@ export function attackersOf(
   home: VillageState,
   cell: GridCell,
   field: BattleField,
+  villageOf?: (villageId: string) => VillageState | null,
 ): BattleAttacker[] {
   const groups = new Map(s.groups.map((g) => [g.id, g]));
   const people = new Map(home.people.map((x) => [x.id, x]));
@@ -439,10 +441,14 @@ export function attackersOf(
   for (const m of s.members) {
     const g = groups.get(m.group);
     if (!g || g.party !== p.id || m.status !== 'active' || m.wounded) continue;
-    const person = people.get(m.ref.personId);
-    if (!person || !sameCell(g.cell, cell)) continue;
-    const horse = m.mounted ? (riderHorse(home, person.id, m.horseId, s.day)?.horse ?? null) : null;
-    const { strength, line, bowSkill } = fightStrength(home, person, s.day, horse);
+    // člověk jiné vsi – síla a kůň z jeho vsi (Úloha B9)
+    const villageId = memberHomeId(s, m);
+    const own = villageId === s.home.villageId ? home : (villageOf?.(villageId) ?? null);
+    const person =
+      own === home ? people.get(m.ref.personId) : own?.people.find((x) => x.id === m.ref.personId);
+    if (!own || !person || !sameCell(g.cell, cell)) continue;
+    const horse = m.mounted ? (riderHorse(own, person.id, m.horseId, s.day)?.horse ?? null) : null;
+    const { strength, line, bowSkill } = fightStrength(own, person, s.day, horse);
     const k = rank.get(g.id) ?? 0;
     rank.set(g.id, k + 1);
     out.push({
@@ -656,7 +662,7 @@ export function syncAttackers(s: JourneyState, fight: FightBody, out: TickOut): 
     } else continue;
     losses = true;
     out.events.push({
-      villageId: s.home.villageId,
+      villageId: memberHomeId(s, m),
       day: s.day,
       ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
       body: {

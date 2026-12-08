@@ -2,7 +2,8 @@ import type { WorldClock } from '../calendar';
 import type { NewVillageEvent } from '../village/core/inbox';
 import { HERD_SPECIES } from '../village/livestock/livestock';
 import type { Person } from '../village/types';
-import type { CampaignMember, CampaignState } from './campaign-types';
+import type { CampaignMember, CampaignState, CampaignVillage } from './campaign-types';
+import { sendPartyHome } from './journey-homes';
 import type {
   JourneyGroup,
   JourneyHerd,
@@ -31,17 +32,36 @@ export interface CampaignConversion {
   villageEvents: NewVillageEvent[];
 }
 
+/** Další domovská ves mužů tažení – místo (dvorec) a lidé (jména a dovednosti; Úloha B9). */
+export interface ConversionHome {
+  home: CampaignVillage;
+  people: ReadonlyMap<number, Person>;
+}
+
 /**
  * Jde tažení převést teď? Ne v nájezdu, v boji ani před odesláním výsledku boje (`raidDay`), ne
- * skončené a ne s muži z víc vsí – výprava má jednu domovskou ves (návrh Clauda: takové tažení
- * doběhne jako tažení). Bez rodu vůdce (`houseId` – bod z doby před znalostí rodu) taky ne.
+ * skončené. Muži z víc vsí (Úloha B9) jen se známými domovy ostatních vsí (`homes` – id vsí;
+ * chybí – jen muži shromaždiště) a s různými čísly živých mužů (čísla lidí jsou ve výpravě
+ * jedinečná; jinak tažení doběhne jako tažení – návrh Clauda). Bez rodu vůdce (`houseId` – bod
+ * z doby před znalostí rodu) taky ne.
  */
-export function canConvertCampaign(state: CampaignState): boolean {
+export function canConvertCampaign(state: CampaignState, homes?: ReadonlySet<string>): boolean {
   if (state.phase === 'done' || state.phase === 'raiding') return false;
   const battle = state.battle;
   if (battle && (battle.outcome === 'ongoing' || state.raidDay === undefined)) return false;
   if (state.houseId === undefined) return false;
-  return state.members.every((m) => m.ref.villageId === state.assembly.villageId);
+  const active = state.members.filter((m) => m.status === 'active');
+  if (new Set(active.map((m) => m.ref.personId)).size !== active.length) return false;
+  return state.members.every(
+    (m) => m.ref.villageId === state.assembly.villageId || homes?.has(m.ref.villageId) === true,
+  );
+}
+
+/** Domovské vsi mužů tažení mimo shromaždiště – načte je volající (`ConversionHome`). */
+export function campaignVillages(state: CampaignState): string[] {
+  const ids = new Set(state.members.map((m) => m.ref.villageId));
+  ids.delete(state.assembly.villageId);
+  return [...ids];
 }
 
 /**
@@ -52,18 +72,30 @@ export function canConvertCampaign(state: CampaignState): boolean {
  * `supplies.foodKg` a uloupené jídlo rovným dílem lidem, skladba kořisti do `lootFood`, dobytek,
  * odvedení a zajatci do stáda se skupinou velitele, varování, mor a co muži viděli beze změny.
  * `people` – lidé domovské vsi (jméno, pohlaví, narození, boj a jízda; chybí – výprava je nezná).
+ * `others` – další domovské vsi mužů (Úloha B9): výprava je dostane do `homes`; vracející se
+ * skupiny s muži víc vsí jdou každý hlouček do své vsi (`sendPartyHome`).
  */
 export function campaignToJourney(
   state: CampaignState,
   clock: WorldClock,
   people?: ReadonlyMap<number, Person>,
+  others: ReadonlyMap<string, ConversionHome> = new Map(),
 ): CampaignConversion | null {
-  if (!canConvertCampaign(state)) return null;
+  if (!canConvertCampaign(state, new Set(others.keys()))) return null;
   const s = structuredClone(state);
   const active = s.members.filter((m) => m.status === 'active');
   const foodKg = active.length > 0 ? s.supplies.foodKg / active.length : 0;
   const lootKg = active.length > 0 ? s.loot.foodKg / active.length : 0;
-  const members = active.map((m) => memberOf(s, m, people?.get(m.ref.personId), foodKg, lootKg));
+  const personOf = (m: CampaignMember): Person | undefined =>
+    m.ref.villageId === s.assembly.villageId
+      ? people?.get(m.ref.personId)
+      : others.get(m.ref.villageId)?.people.get(m.ref.personId);
+  const members = active.map((m) => memberOf(s, m, personOf(m), foodKg, lootKg));
+  const homes = Object.fromEntries(
+    [...others]
+      .filter(([id]) => active.some((m) => m.ref.villageId === id))
+      .map(([id, h]) => [id, structuredClone(h.home)]),
+  );
   const alive = new Set(active.map((m) => m.group));
   const returning = s.phase === 'returning' || s.phase === 'disbanded';
   const home = s.assembly;
@@ -98,6 +130,7 @@ export function campaignToJourney(
     ...(s.marchGridVersion !== undefined ? { marchGridVersion: s.marchGridVersion } : {}),
     parties,
     nextId: Math.max(-1, ...groups.map((g) => g.id)) + 1,
+    ...(Object.keys(homes).length > 0 ? { homes } : {}),
     ...(s.seen ? { seen: s.seen } : {}),
     ...(s.plagueUntil !== undefined ? { plagueUntil: s.plagueUntil } : {}),
     ...(s.alarm ? { alarm: s.alarm } : {}),
@@ -113,6 +146,8 @@ export function campaignToJourney(
         }
       : {}),
   };
+  // muži víc vsí na cestě domů – každý hlouček do své vsi
+  if (returning && journey.homes) for (const p of parties) sendPartyHome(journey, p.id);
   return { journey, villageEvents: casualties(s) };
 }
 

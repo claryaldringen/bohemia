@@ -135,10 +135,17 @@ export interface PartyRaidView {
   led: number;
 }
 
-/** Pohled hráče na jednu jeho výpravu (jedna domovská ves). */
+/** Pohled hráče na jednu jeho výpravu (domovská ves `villageId`, lidé i z dalších vsí). */
 export interface ExpeditionView {
   journeyId: string;
   villageId: string;
+  /**
+   * Další domovské vsi lidí výpravy (`JourneyState.homes` – plán 2026-12-06-groups, Úloha B9);
+   * chybí – jen `villageId`.
+   */
+  villages?: string[];
+  /** Ves lovu, je-li jiná než `villageId` (`JourneyHunt.villageId` – Úloha B9). */
+  huntVillageId?: string;
   tick: number;
   day: number;
   home: GridCell;
@@ -304,6 +311,8 @@ export async function expeditionViewsFor(
     views.push({
       journeyId: state.id,
       villageId: state.home.villageId,
+      ...(state.homes ? { villages: Object.keys(state.homes) } : {}),
+      ...(state.hunt?.villageId ? { huntVillageId: state.hunt.villageId } : {}),
       tick: state.tick,
       day: state.day,
       home: { ...state.home.cell },

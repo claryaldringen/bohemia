@@ -3,6 +3,7 @@ import type { Landscape } from '../domain/landscape';
 import { villageGate } from '../domain/village/people/departure';
 import { villageManor, villageManorId } from '../domain/village/people/manor';
 import { isJourneyAway } from '../domain/village/people/people';
+import { homeOf as homeOfVillage } from '../domain/war/journey-homes';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
 import type { Person, VillageState } from '../domain/village/types';
 import { moveHuntAway, reserveBeaters } from '../domain/village/wildlife/hunt';
@@ -119,7 +120,8 @@ export type ExpeditionCommand =
  * Cíl, který už bojuje, odmítnutý není – útok se k jeho boji přidá (groups.md, bod 30). Lidé
  * v cizím boji (napadená skupina či host) dostanou tytéž příkazy jako útočník v boji (Úloha B6):
  * Jdi, Domů, Přes okraj a Útok jako záměr do výpravy boje (`defendInFight`), ostatní přímo; jen
- * útok na zvíře lovu jim neplatí (`engaged` – „V boji.“).
+ * útok na zvíře lovu jim neplatí (`engaged` – „V boji.“). Člověk, jehož číslo ve vsi má už člověk
+ * jiné vsi ve výpravě hráče (čísla lidí jsou ve výpravě jedinečná – Úloha B9), nejde (`clash`).
  */
 export type ExpeditionRefusal =
   | ExpeditionPersonRefusal
@@ -135,7 +137,8 @@ export type ExpeditionRefusal =
   | 'not-at-war'
   | 'protected'
   | 'engaged'
-  | 'npc-led';
+  | 'npc-led'
+  | 'clash';
 
 /** Odmítnutý příkaz; `text` – důvod ochrany rodu (`protectedReason`) u `protected`. */
 export interface ExpeditionRefused {
@@ -379,6 +382,11 @@ interface Plan extends Picked {
   home: CampaignVillage;
   /** Rod hráče pro novou výpravu; s běžící výpravou null. */
   houseId: string | null;
+  /**
+   * Domov vsi výběru (dvorec – odtud vyjdou noví lidé), je-li jiná než `home` běžící výpravy hráče
+   * (lidé z víc vsí – Úloha B9); chybí – `home`.
+   */
+  own?: CampaignVillage;
 }
 
 /**
@@ -431,9 +439,22 @@ async function homeOf(
   picked: Picked,
 ): Promise<Plan | { ok: false; reason: ExpeditionRefusal }> {
   const { own, journey } = picked.situation;
-  if (journey) return { ...picked, home: journey.home, houseId: null };
-  const house = await deps.houses.activeOf(input.playerId);
   const cell = own.settlement.worldCell;
+  if (journey) {
+    // výprava hráče z jiné vsi – lidé téhle vsi vyjdou od jejího dvorce (Úloha B9)
+    const known = homeOfVillage(journey, own.village.id);
+    if (known.villageId === own.village.id) return { ...picked, home: journey.home, houseId: null };
+    if (!cell || journey.localGrid) return { ok: false, reason: 'unreachable' };
+    const map = await mapOn(deps, picked.maps, cell, null);
+    const place: CampaignVillage = {
+      villageId: own.village.id,
+      name: own.village.name,
+      cell: { ...cell },
+      pos: journeyHome(own.village.state, cell, map.landscape),
+    };
+    return { ...picked, home: journey.home, houseId: null, own: place };
+  }
+  const house = await deps.houses.activeOf(input.playerId);
   if (!house) return { ok: false, reason: 'no-village' };
   if (house.placedAt === null || !cell) return { ok: false, reason: 'unreachable' };
   const map = await mapOn(deps, picked.maps, cell, null);
@@ -486,10 +507,21 @@ function splitPeople(
   const commandsFight = command.kind === 'order' || command.kind === 'attack';
   for (const id of people) {
     const person = persons.get(id);
-    if (!person) continue;
-    const away = person.away;
+    // člověk jiné vsi ve výpravě hráče – scéna ho posílá s vsí domova výpravy (pohled výpravy;
+    // Úloha B9 – čísla jsou ve výpravě jedinečná); z jiné vsi platí číslo jejího člověka
+    const other = members.get(id);
+    const foreign =
+      other !== undefined &&
+      other.ref.villageId !== own.village.id &&
+      own.village.id === journey?.home.villageId;
+    if (!person && !foreign) continue;
+    const away = person?.away;
     // i muž tažení převedeného na výpravu (`away: campaign` se stejným id – `isJourneyAway`)
-    const member = isJourneyAway(away) && away?.refId === journey?.id ? members.get(id) : undefined;
+    const member = foreign
+      ? other
+      : isJourneyAway(away) && away?.refId === journey?.id
+        ? members.get(id)
+        : undefined;
     if (member) {
       if (engaged.has(member.group) && commandsFight) {
         out.defenders.push(member);
@@ -505,7 +537,11 @@ function splitPeople(
       else out.members.push(member);
       continue;
     }
-    const recruit = recruitFor(command, state, person, day, own.village.id);
+    if (!person) continue;
+    const taken = journey?.members.some(
+      (m) => m.ref.personId === id && m.ref.villageId !== own.village.id,
+    );
+    const recruit = taken ? 'clash' : recruitFor(command, state, person, day, own.village.id);
     if (typeof recruit === 'string') out.refusal ??= recruit;
     else out.recruits.push(recruit);
   }
@@ -734,7 +770,7 @@ function placesOf(plan: Plan): { who: JourneyMember; at: CampaignPlace }[] {
   const groups = new Map(plan.situation.journey?.groups.map((g) => [g.id, g]) ?? []);
   return [
     ...plan.chosen.members.map((m) => ({ who: m, at: groups.get(m.group)! as CampaignPlace })),
-    ...plan.chosen.recruits.map((r) => ({ who: recruitMember(r, -1), at: plan.home })),
+    ...plan.chosen.recruits.map((r) => ({ who: recruitMember(r, -1), at: plan.own ?? plan.home })),
   ];
 }
 
@@ -911,12 +947,27 @@ function saddleRefusal(plan: Plan): ExpeditionRefusal | null {
   for (const m of plan.chosen.members) {
     if (m.horse === 'led') return null;
     if (m.horse !== undefined) continue;
-    const penned = riderHorse(own.village.state, m.ref.personId, m.horseId, day) !== null;
+    // kůň člověka jiné vsi je v ohradě jeho vsi – ta tu není (Úloha B9)
+    const penned =
+      m.ref.villageId === own.village.id &&
+      riderHorse(own.village.state, m.ref.personId, m.horseId, day) !== null;
     if (!penned) continue;
-    if (sameCell(groups.get(m.group)!.cell, plan.home.cell)) return null;
+    const mine = ownPlaceOf(plan);
+    if (mine && sameCell(groups.get(m.group)!.cell, mine.cell)) return null;
     horseHome = true;
   }
   return horseHome ? 'horse-home' : 'nobody';
+}
+
+/**
+ * Místo vsi výběru ve výpravě (Úloha B9): nové místo (`own`), domov výpravy, nebo další domov
+ * z `homes`; ves, kterou výprava nezná – null.
+ */
+function ownPlaceOf(plan: Plan): CampaignVillage | null {
+  const id = plan.situation.own.village.id;
+  const journey = plan.situation.journey;
+  const place = plan.own ?? (journey ? homeOfVillage(journey, id) : plan.home);
+  return place.villageId === id ? place : null;
 }
 
 /**
@@ -944,7 +995,8 @@ async function mapOn(
  */
 async function gridOn(deps: ExpeditionDeps, plan: Plan, cell: GridCell): Promise<MarchGrid> {
   const { own, day } = plan.situation;
-  if (!sameCell(cell, plan.home.cell)) return mapGrid(deps, cell, day);
+  const mine = ownPlaceOf(plan);
+  if (!mine || !sameCell(cell, mine.cell)) return mapGrid(deps, cell, day);
   const map = await mapOn(deps, plan.maps, cell, plan.situation.journey);
   return marchGrid(map.landscape, map.obstacles, own.village.state, {
     day,
@@ -1046,7 +1098,8 @@ async function carryOut(
     return journeyOk(journeyId);
   }
   const since = situation.journey!.tick;
-  if (await queue(deps, input, journeyId, since, memberIds(chosen), sent, target, carts)) {
+  const from = plan.own;
+  if (await queue(deps, input, journeyId, since, memberIds(chosen), sent, target, carts, from)) {
     return journeyOk(journeyId);
   }
   await release(deps.villages, villageId, journeyId, back);
@@ -1107,9 +1160,10 @@ async function queue(
   recruits: JourneyRecruit[],
   target: FightTarget | null,
   carts: JourneyCartLoad[] = [],
+  home?: CampaignVillage,
 ): Promise<boolean> {
   const tick = Math.max(tickOfMs(input.now.getTime(), deps.world), since) + INTENT_LEAD_TICKS;
-  const body = bodyOf(input.command, people, recruits, target, carts);
+  const body = bodyOf(input.command, people, recruits, target, carts, home);
   return (
     (await deps.journeys.addIntent(journeyId, { tick, byPlayer: input.playerId, body })) !== null
   );
@@ -1125,8 +1179,10 @@ function bodyOf(
   recruits: JourneyRecruit[],
   target: FightTarget | null,
   carts: JourneyCartLoad[] = [],
+  home?: CampaignVillage,
 ): JourneyCommand {
-  const fresh = recruits.length > 0 ? { recruits } : {};
+  // noví lidé z jiné vsi než domov výpravy nesou domov své vsi (Úloha B9)
+  const fresh = recruits.length > 0 ? { recruits, ...(home === undefined ? {} : { home }) } : {};
   switch (command.kind) {
     case 'order':
       return {

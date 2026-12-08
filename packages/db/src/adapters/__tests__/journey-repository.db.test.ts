@@ -101,38 +101,46 @@ describe('journey repository', () => {
     expect(await journeys.activeIn('a', 'v')).toBe('00000000-0000-4000-8000-0000000000e3');
   });
 
-  it('dvě vsi hráče = dvě běžící výpravy; activeOfPlayer podle založení, activeIn každou', async () => {
+  it('výprava jedna na hráče (Úloha B9): druhá z jiné vsi se nezaloží, activeIn ji dá každé vsi', async () => {
     const home = (villageId: string): JourneyState['home'] => ({
       ...state(100).home,
       villageId,
     });
     await journeys.create(state(100, { home: home('v1') }), NOW);
+    // lidé z druhé vsi jdou do výpravy hráče – druhá výprava vyhodí chybu databáze
+    await expect(journeys.create(state(100, { id: ID2, home: home('v2') }), NOW)).rejects.toThrow();
+    expect(await journeys.activeOfPlayer('a')).toEqual([ID]);
+    expect(await journeys.activeIn('a', 'v1')).toBe(ID);
+    expect(await journeys.activeIn('a', 'v2')).toBe(ID);
+    expect(await journeys.activeIn('b', 'v1')).toBeNull();
+  });
+
+  it('starší výprava za ves (per_village) doběhne: index ji nepočítá, její ves ji dostane napřed', async () => {
+    const home = (villageId: string): JourneyState['home'] => ({
+      ...state(100).home,
+      villageId,
+    });
+    // jako po migraci 0062: druhá běžící výprava hráče z doby výpravy za ves
+    await journeys.create(state(100, { home: home('v2') }), NOW);
+    await db.execute(sql`UPDATE journey SET per_village = true WHERE id = ${ID}`);
     await journeys.create(
-      state(100, { id: ID2, home: home('v2') }),
+      state(100, { id: ID2, home: home('v1') }),
       new Date(NOW.getTime() + 1000),
     );
     expect(await journeys.activeOfPlayer('a')).toEqual([ID, ID2]);
-    expect(await journeys.activeIn('a', 'v1')).toBe(ID);
-    expect(await journeys.activeIn('a', 'v2')).toBe(ID2);
-    expect(await journeys.activeIn('a', 'v3')).toBeNull();
-    // druhá výprava téže dvojice hráč × ves vyhodí chybu databáze
+    expect(await journeys.activeIn('a', 'v2')).toBe(ID);
+    expect(await journeys.activeIn('a', 'v1')).toBe(ID2);
+    expect(await journeys.activeIn('a', 'v3')).toBe(ID2);
+    // výprava hráče je dál jen jedna
     await expect(
       journeys.create(
-        state(100, { id: '00000000-0000-4000-8000-0000000000e4', home: home('v2') }),
+        state(100, { id: '00000000-0000-4000-8000-0000000000e4', home: home('v3') }),
         NOW,
       ),
     ).rejects.toThrow();
-    // po skončení jedné jde ves založit znovu a druhá výprava běží dál
+    // po skončení starší výpravy dostane ves v2 výpravu hráče
     await journeys.end(ID);
-    expect(await journeys.activeOfPlayer('a')).toEqual([ID2]);
-    await journeys.create(
-      state(110, { id: '00000000-0000-4000-8000-0000000000e5', home: home('v1') }),
-      new Date(NOW.getTime() + 2000),
-    );
-    expect(await journeys.activeOfPlayer('a')).toEqual([
-      ID2,
-      '00000000-0000-4000-8000-0000000000e5',
-    ]);
+    expect(await journeys.activeIn('a', 'v2')).toBe(ID2);
   });
 
   it('onCell najde výpravu se dvěma hloučky přes kterékoli z jejich políček', async () => {

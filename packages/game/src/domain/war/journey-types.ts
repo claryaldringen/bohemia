@@ -485,6 +485,8 @@ export interface JourneyHunt {
   fight: HuntFight;
   /** `hunt-result` už vydán. */
   reported?: true;
+  /** Ves lovu (honci, dvorec, výsledek – Úloha B9); chybí = `home` výpravy. */
+  villageId?: string;
   /**
    * Útočníci při vstupu do souboje (`joinHunt`) – jméno a jezdecký kůň pro výsledek (`fightResult`):
    * padlého odebere `afterLosses` z lidí výpravy a padlému koni se `horseId` maže hned. Každý jednou.
@@ -541,6 +543,12 @@ export interface JourneyState {
   parties: JourneyParty[];
   /** Další volné id skupiny i hloučku (jedna řada). */
   nextId: number;
+  /**
+   * Další domovské vsi lidí výpravy (groups.md – bod 12b; plán 2026-12-06-groups – Úloha B9): ves
+   * člověka je `ref.villageId`, její místo (dvorec – `journeyHome`) je `home`, nebo tady podle id vsi.
+   * Chybí – všichni jsou z `home` (i starší body).
+   */
+  homes?: Record<string, CampaignVillage>;
   /**
    * Co lidé cestou viděli (lord-control.md – Co vojvoda vidí; Úloha 6) – podle políčka `x,y`:
    * stopa a naposled viděné stavby a opevnění. Domovská mapa tu není – hráč ji zná celou. Chybí =
@@ -677,12 +685,15 @@ export type JourneyCommand =
       recruits?: JourneyRecruit[];
       /** Vozy ze vsi – jedou s hloučkem nových lidí `recruits` (Úloha B2). */
       carts?: JourneyCartLoad[];
+      /** Domov nových lidí `recruits`, jsou-li z jiné vsi než `home` výpravy (Úloha B9). */
+      home?: CampaignVillage;
     }
   | { kind: 'recall'; cells: GridCell[] }
-  | { kind: 'saddle'; people?: number[]; recruits?: JourneyRecruit[] }
+  | { kind: 'saddle'; people?: number[]; recruits?: JourneyRecruit[]; home?: CampaignVillage }
   | { kind: 'dismount'; people?: number[] }
-  | { kind: 'hunt'; start: HuntStart }
-  | { kind: 'strike'; people?: number[]; recruits?: JourneyRecruit[] }
+  /** Lov vsi `home` (Úloha B9 – chybí = `home` výpravy). */
+  | { kind: 'hunt'; start: HuntStart; home?: CampaignVillage }
+  | { kind: 'strike'; people?: number[]; recruits?: JourneyRecruit[]; home?: CampaignVillage }
   | { kind: 'patrol'; people?: number[]; settings: PatrolSettings | null; bySteward?: true }
   | {
       kind: 'army-losses';
@@ -693,7 +704,13 @@ export type JourneyCommand =
       /** Boj skupin, ze kterého ztráty jsou – události do vsi mají `ref` podle něj; chybí – tažení. */
       by?: FightRef;
     }
-  | { kind: 'attack'; people?: number[]; recruits?: JourneyRecruit[]; target: FightTarget }
+  | {
+      kind: 'attack';
+      people?: number[];
+      recruits?: JourneyRecruit[];
+      target: FightTarget;
+      home?: CampaignVillage;
+    }
   /** Záměr obránce vsi, kterou výprava varovala (posel, útěk, doména, přítomnost – Úloha B5). */
   | { kind: 'alarm'; alarm: JourneyAlarmBody }
   | { kind: 'engaged'; party: number; by: FightRef; side?: 'attack' }
@@ -717,7 +734,14 @@ export type JourneyCommand =
   /** Pobít / Odvést / Nechat – co se vzdanými po nájezdu skupin lidí `people` (Úloha B4). */
   | { kind: 'surrender'; people?: number[]; order: SurrenderOrder }
   /** Posel ze vsi se zprávou – nová skupina o jednom člověku (Úloha B15; `addMessenger`). */
-  | { kind: 'messenger'; recruit: JourneyRecruit; to: CampaignVillage; mail: JourneyMail }
+  | {
+      kind: 'messenger';
+      recruit: JourneyRecruit;
+      to: CampaignVillage;
+      mail: JourneyMail;
+      /** Ves posla, je-li jiná než `home` výpravy (Úloha B9). */
+      home?: CampaignVillage;
+    }
   | {
       kind: 'released';
       party: number;

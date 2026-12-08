@@ -6,6 +6,7 @@ import {
   villageHasPlague,
 } from '../village/disasters/plague-carriers';
 import type { NewVillageEvent } from '../village/core/inbox';
+import type { VillageState } from '../village/types';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import {
   cellKey,
@@ -44,7 +45,8 @@ import { addMessenger, deliverMessages, messengerPace, messengerTick } from './j
 import { npcCommands, npcStep } from './journey-npc';
 import { defendRaid, herdHead, keepHerd, lootHome } from './journey-raid';
 import { bringFoodHome, roadFoodDay } from './journey-food';
-import { huntTick, startHunt } from './journey-hunt';
+import { huntHome, huntTick, startHunt } from './journey-hunt';
+import { groupAtHome, groupHome, homeVillageIds, memberHomeId } from './journey-homes';
 import { finishHorseWork, loseHorses } from './journey-horses';
 import {
   applyCommand,
@@ -201,8 +203,8 @@ export function stepJourney(
   let current = start;
   let next = 0;
   const upfront = missingMaps(start, world);
-  // lov běží na domovské mapě, i když na ní žádný hlouček nestojí
-  const home = start.home.cell;
+  // lov běží na domovské mapě své vsi, i když na ní žádný hlouček nestojí
+  const home = huntHome(start).cell;
   if (start.hunt && !upfront.some((c) => sameCell(c, home)) && world.landscapeOf(home) === null) {
     upfront.push({ ...home });
   }
@@ -343,7 +345,7 @@ function journeyTick(
   huntStep(s, tick, ctx, out);
   // útoky a boje skupin (plán 2026-12-06-groups – Úloha A1): ztráty jako u lovu
   if (!journeyFinished(s) && fightTick(s, tick, ctx, out)) afterLosses(s, out);
-  const atHome = s.groups.filter((g) => sameCell(g.cell, s.home.cell)).map((g) => g.id);
+  const atHome = s.groups.filter((g) => groupAtHome(s, g)).map((g) => g.id);
   // posel nasedne, napadený zprávu ztratí; po pohybu ten, kdo došel, zprávu doručí (Úloha B15)
   messengerTick(s, out);
   moveGroups(s, ctx, out);
@@ -362,15 +364,20 @@ function journeyTick(
  */
 function leaveHome(s: JourneyState, atHome: readonly number[], ctx: TickContext): void {
   if (journeyFinished(s)) return;
-  const left = s.groups.some((g) => atHome.includes(g.id) && !sameCell(g.cell, s.home.cell));
-  if (!left) return;
-  const home = s.home.villageId;
-  const village = ctx.world.villageAt(home, s.day);
-  if (village === null) {
-    if (ctx.world.villageGone?.(home)) return;
-    throw new MissingData([], [home]);
+  // každý hlouček ze své domovské mapy (Úloha B9) – vsi, z jejichž map někdo odešel
+  const homes = new Set<string>();
+  for (const g of s.groups) {
+    const own = groupHome(s, g);
+    if (atHome.includes(g.id) && !sameCell(g.cell, own.cell)) homes.add(own.villageId);
   }
-  if (villageHasPlague(village)) s.plagueUntil = plagueCarriedUntil(s.plagueUntil, s.day);
+  for (const home of homes) {
+    const village = ctx.world.villageAt(home, s.day);
+    if (village === null) {
+      if (ctx.world.villageGone?.(home)) continue;
+      throw new MissingData([], [home]);
+    }
+    if (villageHasPlague(village)) s.plagueUntil = plagueCarriedUntil(s.plagueUntil, s.day);
+  }
 }
 
 /**
@@ -402,29 +409,53 @@ function waitTicks(clock: WorldClock): number {
  * jí ze zásob vsi. Jezdec,
  * jehož kůň ve vsi už není, ho ztratí (`loseHorses`). Domovská ves, která zanikla (`villageGone`),
  * výpravu ukončí bez událostí i s lovem – není, komu je poslat; co lidé věděli o mapách, kde stojí,
- * jde rodu; boje skupin skončí a napadené výpravy dostanou propuštění (`abandonFights`). Ves, která
+ * jde rodu; boje skupin skončí a napadené výpravy dostanou propuštění (`abandonFights`); další
+ * domovské vsi (`homes` – Úloha B9) dostanou `away-ends`, zaniklá další ves jen ztratí své lidi
+ * (`goneHome`). Lidé, jídlo a koně se kontrolují ve vsi každého člověka. Ves, která
  * den ještě nemá spočtený, krok zastaví jako u tažení (`MissingData`).
  */
 function homeDay(s: JourneyState, ctx: TickContext, out: TickOut): void {
-  const home = s.home.villageId;
-  const village = ctx.world.villageAt(home, s.day);
-  if (village === null) {
-    if (!ctx.world.villageGone?.(home)) throw new MissingData([], [home]);
-    const cells = new Map(s.groups.map((g) => [cellKey(g.cell), g.cell]));
-    for (const cell of cells.values()) shareKnowledge(s, cell, out);
-    // hloučky ve stavu zůstávají (konec přímo, ne `settleDone`)
-    delete s.hunt;
-    abandonFights(s, out);
-    s.phase = 'done';
-    return;
+  const villages = new Map<string, VillageState>();
+  const missing: string[] = [];
+  for (const home of homeVillageIds(s)) {
+    const village = ctx.world.villageAt(home, s.day);
+    if (village !== null) villages.set(home, village);
+    else if (!ctx.world.villageGone?.(home)) missing.push(home);
+    else if (home === s.home.villageId) {
+      const cells = new Map(s.groups.map((g) => [cellKey(g.cell), g.cell]));
+      for (const cell of cells.values()) shareKnowledge(s, cell, out);
+      // hloučky ve stavu zůstávají (konec přímo, ne `settleDone`); ostatní domovské vsi dostanou
+      // své lidi zpět (Úloha B9)
+      delete s.hunt;
+      abandonFights(s, out);
+      s.phase = 'done';
+      everyoneHome(s, out, true);
+      return;
+    } else goneHome(s, home);
   }
-  const living = new Set(village.people.map((p) => p.id));
+  if (missing.length > 0) throw new MissingData([], missing);
   for (const m of s.members) {
-    if (m.status === 'active' && !living.has(m.ref.personId)) m.status = 'fallen';
+    const village = villages.get(memberHomeId(s, m));
+    if (m.status !== 'active' || village === undefined) continue;
+    if (!village.people.some((p) => p.id === m.ref.personId)) m.status = 'fallen';
   }
-  roadFoodDay(s, village, ctx.world, out);
+  roadFoodDay(s, villages, ctx.world, out);
   afterLosses(s, out);
-  if (!journeyFinished(s)) loseHorses(s, village, out);
+  for (const [villageId, village] of villages) {
+    if (!journeyFinished(s)) loseHorses(s, village, out, villageId);
+  }
+}
+
+/**
+ * Další domovská ves `villageId` zanikla (Úloha B9, návrh Clauda): její lidé výpravu opustí bez
+ * událostí (není, komu je poslat – jako zánik `home`), ves zmizí z `homes`.
+ */
+function goneHome(s: JourneyState, villageId: string): void {
+  for (const m of s.members) if (memberHomeId(s, m) === villageId) m.status = 'fallen';
+  const rest = { ...s.homes };
+  delete rest[villageId];
+  if (Object.keys(rest).length > 0) s.homes = rest;
+  else delete s.homes;
 }
 
 /**
@@ -467,25 +498,30 @@ function settleDone(s: JourneyState, out: TickOut): void {
 }
 
 /**
- * Výprava končí (poslední hlouček doma, nebo už nikdo nežije, a lov neběží) – domovská ves dostane
+ * Výprava končí (poslední hlouček doma, nebo už nikdo nežije, a lov neběží) – každá domovská ves
+ * (`homeVillageIds` – Úloha B9) dostane
  * `away-ends` bez `personIds`: od začátku dalšího dne je doma každý, kdo je pryč s touto výpravou
  * (plán 2026-11-14 – Review Focus 2; návrh Clauda). Kryje i lidi, které hráč přidal záměrem
  * přijatým těsně před koncem výpravy, na který už krok nedojde (`musterExpedition` je ve vsi
  * poslal pryč dřív, než výprava skončila) – nikdo tak nezůstane `away: journey` bez běžící výpravy.
  */
-function everyoneHome(s: JourneyState, out: TickOut): void {
+function everyoneHome(s: JourneyState, out: TickOut, othersOnly = false): void {
   const day = s.day + 1;
-  out.events.push({
-    villageId: s.home.villageId,
-    day,
-    ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
-    body: {
-      kind: 'away-ends',
-      refId: s.id,
-      untilDay: day,
-      ...(carriesPlague(s.plagueUntil, day) ? { plague: true as const } : {}),
-    },
-  });
+  // každá domovská ves (Úloha B9); po zániku `home` jen ostatní
+  for (const villageId of homeVillageIds(s)) {
+    if (othersOnly && villageId === s.home.villageId) continue;
+    out.events.push({
+      villageId,
+      day,
+      ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
+      body: {
+        kind: 'away-ends',
+        refId: s.id,
+        untilDay: day,
+        ...(carriesPlague(s.plagueUntil, day) ? { plague: true as const } : {}),
+      },
+    });
+  }
 }
 
 /**
@@ -522,7 +558,7 @@ function predators(s: JourneyState, ctx: TickContext, out: TickOut): void {
         m.woundedDay = s.day;
       }
       out.events.push({
-        villageId: s.home.villageId,
+        villageId: memberHomeId(s, m),
         day: s.day,
         ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
         body: {
@@ -692,7 +728,7 @@ function discover(s: JourneyState, ctx: TickContext, out: TickOut): void {
   const parties = new Map(s.parties.map((p) => [p.id, p]));
   const maps = new Map<string, { cell: GridCell; eyes: Pos[]; stays: boolean }>();
   for (const g of s.groups) {
-    if (sameCell(g.cell, s.home.cell)) continue;
+    if (sameCell(g.cell, s.home.cell) || groupAtHome(s, g)) continue;
     const key = cellKey(g.cell);
     const map = maps.get(key) ?? { cell: g.cell, eyes: [], stays: false };
     map.eyes.push(g.pos);
@@ -755,15 +791,17 @@ function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out:
     .filter((c) => c.group === g.id)
     .reduce((sum, c) => sum + (c.lootKg ?? 0), 0);
   const carts = cartsHome(s, g.id);
-  bringFoodHome(s, living, out, carts.foodKg);
+  // do vsi lidí hloučku (Úloha B9 – po `splitByVillage` jedné)
+  const home = groupHome(s, g).villageId;
+  bringFoodHome(s, living, out, carts.foodKg, home);
   const day = s.day + 1;
   // kořist z nájezdů (Úloha B4) – jídlo lidí a vozů hloučku, stádo, odvedení a zajatci
-  lootHome(s, g, living, cartLoot, carriesPlague(s.plagueUntil, day), out);
+  lootHome(s, g, living, cartLoot, carriesPlague(s.plagueUntil, day), out, home);
   // poslední hlouček bez lovu ohlásí konec výpravy (`settleDone` níž)
   const last = s.hunt === undefined && s.groups.every((x) => x === g);
   if (!last && living.length > 0) {
     out.events.push({
-      villageId: s.home.villageId,
+      villageId: home,
       day,
       ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
       body: {

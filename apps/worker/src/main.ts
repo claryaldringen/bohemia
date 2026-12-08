@@ -395,6 +395,9 @@ async function main(): Promise<void> {
               conversions,
               villages: campaignVillages,
               passages: gameDeps.passages,
+              // tažení s muži z víc vsí – místa jejich vsí (plán 2026-12-06-groups, Úloha B9)
+              settlements: gameDeps.settlements,
+              cells: campaignDeps.cells,
               world: currentWorld(),
             },
             input,

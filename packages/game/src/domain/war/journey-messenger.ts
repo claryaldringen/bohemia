@@ -18,6 +18,7 @@ import type {
   JourneyRecruit,
   JourneyState,
 } from './journey-types';
+import { addHome, homeOf } from './journey-homes';
 
 // Posel je skutečný člověk na mapě (groups.md, bod 27; Martin 6. 12. 2026: „Posel je vždy skutečný
 // člověk se zprávou“ a „A musí být vidět ve scéně“; plán 2026-12-06-groups – Úloha B15): skupina
@@ -44,11 +45,13 @@ export function pickMessenger(
   state: VillageState,
   day: number,
   villageId: string,
+  taken: ReadonlySet<number> = new Set(),
 ): JourneyRecruit | null {
   const lord = currentLord(state);
   const youngest = [...state.people].sort((a, b) => b.bornDay - a.bornDay || a.id - b.id);
   const recruits = youngest.flatMap((p) => {
-    if (p.id === lord?.id) return [];
+    // číslo, které ve výpravě už má člověk jiné vsi, nejde (Úloha B9 – čísla jsou ve výpravě jedinečná)
+    if (p.id === lord?.id || taken.has(p.id)) return [];
     const r = expeditionRecruit(state, p, day, villageId);
     return typeof r === 'string' ? [] : [{ p, r }];
   });
@@ -103,6 +106,9 @@ export function addMessenger(
   command: Extract<JourneyCommand, { kind: 'messenger' }>,
 ): void {
   if (s.members.some((m) => m.ref.personId === command.recruit.ref.personId)) return;
+  // posel jiné vsi než `home` vyjde od svého dvorce (Úloha B9)
+  addHome(s, command.home);
+  const home = homeOf(s, command.recruit.ref.villageId);
   const party: JourneyParty = {
     id: s.nextId++,
     phase: 'out',
@@ -115,8 +121,8 @@ export function addMessenger(
     id: group,
     party: party.id,
     order: 'follow-leader',
-    cell: { ...s.home.cell },
-    pos: { ...s.home.pos },
+    cell: { ...home.cell },
+    pos: { ...home.pos },
     goal: null,
     route: [],
     leg: null,
@@ -125,7 +131,7 @@ export function addMessenger(
   });
   s.members.push(recruitMember(command.recruit, group));
   const to = command.to;
-  orderParty(s, party, { kind: 'go', cell: { ...to.cell }, pos: { ...to.pos } }, s.home);
+  orderParty(s, party, { kind: 'go', cell: { ...to.cell }, pos: { ...to.pos } }, home);
 }
 
 function messengerOf(start: MessengerStart): NonNullable<JourneyParty['messenger']> {

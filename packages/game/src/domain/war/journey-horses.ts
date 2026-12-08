@@ -4,6 +4,7 @@ import { ageGroup, isAway, isInjured } from '../village/people/people';
 import type { Horse, Pen, VillageState } from '../village/types';
 import { MissingData, type TickContext, type TickOut } from './campaign-tick';
 import type { JourneyState } from './journey-types';
+import { memberHomeId, villageOfPerson } from './journey-homes';
 import { marchSpeed } from './march';
 import type { Pos } from './march-grid';
 import { JOURNEY } from './rules-war';
@@ -101,19 +102,22 @@ function distance(a: Pos, b: Pos): number {
 }
 
 /**
- * Domovská ves pro den výpravy (`world.villageAt`) – příkazy s koňmi ji čtou jen, když jezdec stojí
- * doma. Ves bez spočteného dne krok zastaví (`MissingData`) jako denní krok; ves, která zanikla, je
+ * Domovská ves `id` (chybí – `home`) pro den výpravy (`world.villageAt`) – příkazy s koňmi ji čtou
+ * jen, když jezdec stojí doma. Ves bez spočteného dne krok zastaví (`MissingData`) jako denní krok; ves, která zanikla, je
  * null (výpravu ukončí další denní krok).
  */
-export function homeVillage(s: JourneyState, ctx: TickContext): VillageState | null {
-  const id = s.home.villageId;
+export function homeVillage(
+  s: JourneyState,
+  ctx: TickContext,
+  id: string = s.home.villageId,
+): VillageState | null {
   const village = ctx.world.villageAt(id, s.day);
   if (village === null && !ctx.world.villageGone?.(id)) throw new MissingData([], [id]);
   return village;
 }
 
 /**
- * Událost do domovské vsi `journey-horse` (Rozhodnutí 6): kůň jezdce `personId` je venku s výpravou
+ * Událost do domovské vsi jezdce (`villageOfPerson` – Úloha B9) `journey-horse` (Rozhodnutí 6): kůň jezdce `personId` je venku s výpravou
  * (`horseId`), nebo zase v ohradě (null). Platí ode dne taktu (`ref` jako ostatní události výpravy).
  */
 export function sendHorse(
@@ -123,7 +127,7 @@ export function sendHorse(
   horseId: number | null,
 ): void {
   out.events.push({
-    villageId: s.home.villageId,
+    villageId: villageOfPerson(s, personId),
     day: s.day,
     ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
     body: { kind: 'journey-horse', journeyId: s.id, personId, horseId },
@@ -166,13 +170,20 @@ export function finishHorseWork(s: JourneyState, out: TickOut): void {
  * teprve vede – `journey-horse` šel v taktu Osedlat), dostane `journey-horse` null – kůň, který ve
  * vsi zůstal, je zase volný (chov, porážka). Práce, které nezbyl žádný živý jezdec, skončí hned
  * a lhůta běží od tohoto taktu (jako po `finishHorseWork`). Krok to kontroluje na začátku dne
- * (`homeDay`) se stavem vsi dne. Jezdec bez `horseId` (starší bod – ves o koni neví) beze změny.
+ * (`homeDay`) se stavem vsi dne – pro každou domovskou ves `villageId` jen její lidi. Jezdec bez `horseId` (starší bod – ves o koni neví) beze změny.
  */
-export function loseHorses(s: JourneyState, village: VillageState, out: TickOut): void {
+export function loseHorses(
+  s: JourneyState,
+  village: VillageState,
+  out: TickOut,
+  villageId: string = s.home.villageId,
+): void {
   const working = new Set(s.parties.flatMap((p) => p.horseWork?.riders ?? []));
   const gone = new Set<number>();
   for (const m of s.members) {
     if (m.status !== 'active' || m.horseId === undefined) continue;
+    // koně lidí jiné vsi kontroluje jejich ves (Úloha B9)
+    if (memberHomeId(s, m) !== villageId) continue;
     if (riderHorse(village, m.ref.personId, m.horseId, s.day) !== null) continue;
     if (m.horse !== undefined || working.has(m.ref.personId)) {
       sendHorse(s, out, m.ref.personId, null);

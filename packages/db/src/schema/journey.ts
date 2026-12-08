@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   index,
   jsonb,
   pgTable,
@@ -15,9 +16,11 @@ import { user } from './auth';
 
 /**
  * Výprava (expeditions.md; plán 2026-11-14 – Úloha 4). `status` = `active`, dokud výprava
- * neskončí (`done`); celý stav je v kontrolním bodu. Hráč má nejvýš jednu běžící výpravu z každé
- * domovské vsi (`home_village_id` = `state.home.villageId`, zapíše ho adaptér při založení) – hlídá
- * částečný unikátní index, i při souběžných požadavcích.
+ * neskončí (`done`); celý stav je v kontrolním bodu. Hráč má nejvýš jednu běžící výpravu – lidé
+ * z víc jeho vsí jdou v ní (plán 2026-12-06-groups – Úloha B9) – hlídá částečný unikátní index,
+ * i při souběžných požadavcích. `home_village_id` = `state.home.villageId` (zapíše adaptér při
+ * založení). `per_village` – starší výprava z doby výpravy za každou ves (migrace
+ * `0062_journey_per_player` ji označí, má-li hráč víc běžících): doběhne a index ji nepočítá.
  */
 export const journey = pgTable(
   'journey',
@@ -28,13 +31,14 @@ export const journey = pgTable(
       .references(() => user.id, { onDelete: 'cascade' }),
     homeVillageId: text('home_village_id').notNull(),
     status: text('status').$type<'active' | 'done'>().notNull().default('active'),
+    perVillage: boolean('per_village').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
   (table) => [
     index('journey_status_idx').on(table.status),
-    uniqueIndex('journey_player_home_active_idx')
-      .on(table.playerId, table.homeVillageId)
-      .where(sql`${table.status} = 'active'`),
+    uniqueIndex('journey_player_active_idx')
+      .on(table.playerId)
+      .where(sql`${table.status} = 'active' AND NOT ${table.perVillage}`),
   ],
 );
 

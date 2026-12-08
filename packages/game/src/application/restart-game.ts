@@ -1,4 +1,5 @@
 import type { WorldClock } from '../domain/calendar';
+import { homeVillageIds } from '../domain/war/journey-homes';
 import type { Landscape } from '../domain/landscape';
 import {
   abandonForLineEnd,
@@ -288,17 +289,22 @@ async function endJourneyAtHome(
   today: number,
 ): Promise<void> {
   const point = await deps.journeys.checkpoint(journeyId);
-  const homeId = point?.state.home.villageId;
-  if (homeId === undefined) return;
-  const [home] = await deps.villages.stampsOfVillages([homeId]);
-  if (!home || (await deps.villages.archivedOf([homeId])).includes(homeId)) return;
-  const day = today + 1;
-  await deps.villages.inbox.post({
-    villageId: homeId,
-    day,
-    ref: `journey:${journeyId}:restart`,
-    body: { kind: 'away-ends', refId: journeyId, untilDay: day },
-  });
+  if (!point) return;
+  // každá domovská ves lidí výpravy (lidé z víc vsí – Úloha B9 plánu 2026-12-06-groups)
+  for (const homeId of homeVillageIds(point.state)) {
+    const [home] = await deps.villages.stampsOfVillages([homeId]);
+    if (!home || (await deps.villages.archivedOf([homeId])).includes(homeId)) continue;
+    const day = today + 1;
+    await deps.villages.inbox.post({
+      villageId: homeId,
+      day,
+      ref:
+        homeId === point.state.home.villageId
+          ? `journey:${journeyId}:restart`
+          : `journey:${journeyId}:restart:${homeId}`,
+      body: { kind: 'away-ends', refId: journeyId, untilDay: day },
+    });
+  }
 }
 
 /**

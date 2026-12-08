@@ -27,6 +27,7 @@ import {
   partiesOf,
   partyJourneyViewOf,
   partyMembersOf,
+  viewOfVillage,
 } from '@/lib/journey-view';
 import type { JourneyView } from '@/lib/journey-view';
 import type { ScenePerson } from '@/lib/person-view';
@@ -220,9 +221,13 @@ export function useExpeditionOrders({
   // člen její výpravy), nebo ze vsi scény. Skupiny, rozkaz i tlačítka jen z výpravy jejich vsi.
   const chosenVillage = selectedPeopleVillage(selection);
   const home = chosenVillage ?? villageId;
-  const homeViews = useMemo(() => views.filter((v) => v.villageId === home), [views, home]);
+  // výprava hráče nese lidi z víc jeho vsí (Úloha B9) – patří ke každé z nich
+  const homeViews = useMemo(
+    () => views.filter((v) => home !== null && viewOfVillage(v, home)),
+    [views, home],
+  );
   const sceneViews = useMemo(
-    () => views.filter((v) => v.villageId === villageId),
+    () => views.filter((v) => villageId !== null && viewOfVillage(v, villageId)),
     [views, villageId],
   );
 
@@ -613,7 +618,9 @@ export function useExpeditionOrders({
               // pohled na skupinu vojvody (web-ui.md – Výběr z panelu)
               selectFromPanel(peopleTarget(partyOf(lord.id, undefined) ?? [lord.id]));
               // skupina vojvody na cizí mapě – scéna jde za ní
-              const own = viewsRef.current.filter((v) => v.villageId === villageIdRef.current);
+              const own = viewsRef.current.filter(
+                (v) => villageIdRef.current !== null && viewOfVillage(v, villageIdRef.current),
+              );
               const view = partyJourneyViewOf(own, [lord.id]);
               if (watchedJourneyCell(true, view) !== null) setFollowing(true);
             },

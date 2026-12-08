@@ -428,6 +428,13 @@
       "when": 1796527835516,
       "tag": "0061_travel_leg",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796695123453,
+      "tag": "0062_journey_per_player",
+      "breakpoints": true
     }
   ]
 }

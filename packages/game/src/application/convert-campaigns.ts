@@ -1,7 +1,15 @@
 import type { WorldClock } from '../domain/calendar';
 import type { CampaignOutbox, JourneyState } from '../domain/war';
-import { campaignToJourney, canConvertCampaign } from '../domain/war/campaign-to-journey';
-import type { CampaignLock, CampaignRepository } from './campaigns';
+import {
+  campaignToJourney,
+  campaignVillages,
+  canConvertCampaign,
+  type ConversionHome,
+} from '../domain/war/campaign-to-journey';
+import type { CampaignState } from '../domain/war/campaign-types';
+import type { CampaignCells, CampaignLock, CampaignRepository } from './campaigns';
+import { journeyHome } from './expedition';
+import type { SettlementRepository } from './settlements';
 import type { PassageRepository } from './passages';
 import type { VillageRepository } from './villages';
 
@@ -45,6 +53,12 @@ export interface ConvertCampaignsDeps {
   villages: Pick<VillageRepository, 'find'>;
   /** Ohlášení průchodu tažení přestanou platit jako po jeho konci. */
   passages?: Pick<PassageRepository, 'voidOfCampaign'>;
+  /**
+   * Místa dalších vsí mužů tažení z víc vsí (Úloha B9 – dvorec, `journeyHome`); chybí – takové
+   * tažení doběhne jako tažení.
+   */
+  settlements?: Pick<SettlementRepository, 'find'>;
+  cells?: Pick<CampaignCells, 'mapOf'>;
   world: WorldClock;
 }
 
@@ -88,10 +102,12 @@ async function convertOne(
   nowMs: number,
 ): Promise<ConversionOutcome> {
   const point = await deps.campaigns.checkpoint(campaignId);
-  if (!point || point.outbox !== null || !canConvertCampaign(point.state)) return 'kept';
+  if (!point || point.outbox !== null) return 'kept';
+  const others = await otherHomes(deps, point.state);
+  if (others === null || !canConvertCampaign(point.state, new Set(others.keys()))) return 'kept';
   const home = await deps.villages.find(point.state.assembly.villageId);
   const people = new Map((home?.state.people ?? []).map((p) => [p.id, p]));
-  const conversion = campaignToJourney(point.state, deps.world, people);
+  const conversion = campaignToJourney(point.state, deps.world, people, others);
   if (!conversion) return 'kept';
   const outbox: CampaignOutbox | null =
     conversion.villageEvents.length > 0
@@ -105,4 +121,35 @@ async function convertOne(
   });
   if (saved === 'converted') await deps.passages?.voidOfCampaign(campaignId, new Date(nowMs));
   return saved;
+}
+
+/**
+ * Další domovské vsi mužů tažení (Úloha B9): dvorec (`journeyHome` na políčku sídla) a lidé. Bez
+ * repozitářů sídel a map, nebo ves bez sídla na mapě světa – null (tažení doběhne).
+ */
+async function otherHomes(
+  deps: ConvertCampaignsDeps,
+  state: CampaignState,
+): Promise<Map<string, ConversionHome> | null> {
+  const out = new Map<string, ConversionHome>();
+  const ids = campaignVillages(state);
+  if (ids.length === 0) return out;
+  if (!deps.settlements || !deps.cells) return null;
+  for (const id of ids) {
+    const village = await deps.villages.find(id);
+    const settlement = village ? await deps.settlements.find(village.settlementId) : null;
+    const cell = settlement?.worldCell;
+    if (!village || !cell) return null;
+    const map = await deps.cells.mapOf(cell);
+    out.set(id, {
+      home: {
+        villageId: id,
+        name: village.name,
+        cell: { ...cell },
+        pos: journeyHome(village.state, cell, map.landscape),
+      },
+      people: new Map(village.state.people.map((p) => [p.id, p])),
+    });
+  }
+  return out;
 }

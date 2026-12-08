@@ -197,6 +197,38 @@ describe('musterExpedition – přidání lidí ze vsi', () => {
     expect(personOf(v, 23).away).toEqual(AWAY_1);
   });
 
+  it('lidé z víc vsí (Úloha B9): druhá ves hráče přidá lidi do jeho výpravy s domovem své vsi; stejné číslo jako člověk první vsi – clash', async () => {
+    const w = await setup();
+    const seat = await w.deps.settlements.create({
+      ownerId: 'pa',
+      landscapeSeed: 2,
+      layerVersions: CURRENT_LAYER_VERSIONS,
+      worldCell: { x: 1, y: 0 },
+    });
+    const brod = await w.villages.add(seat!.id, 'Brod', lhota());
+    await musterExpedition(w.deps, input(w.homeId, [20, 22], GO));
+    // z Brodu jdou do výpravy hráče – žádná druhá výprava
+    expect(await musterExpedition(w.deps, input(brod.id, [21, 23], go(50, 50)))).toEqual({
+      ok: true,
+      journeyId: 'jny-1',
+    });
+    expect(w.journeys.rows.size).toBe(1);
+    const body = w.journeys.intents[0]!.body as Extract<JourneyCommand, { kind: 'order' }>;
+    expect(body.recruits!.map((r) => r.ref)).toEqual([
+      { villageId: brod.id, personId: 21 },
+      { villageId: brod.id, personId: 23 },
+    ]);
+    expect(body.home).toMatchObject({ villageId: brod.id, name: 'Brod', cell: { x: 1, y: 0 } });
+    const b = (await w.villages.find(brod.id))!.state;
+    expect(personOf(b, 21).away).toEqual(AWAY_1);
+    // muž 20 Brodu má stejné číslo jako muž 20 Lhoty ve výpravě – nejde
+    expect(await musterExpedition(w.deps, input(brod.id, [20], go(50, 50)))).toEqual({
+      ok: false,
+      reason: 'clash',
+    });
+    expect(personOf((await w.villages.find(brod.id))!.state, 20).away).toBeUndefined();
+  });
+
   it('nezpůsobilí zůstanou doma: {dítě 8 let, raněný, zdravý} → jde jen zdravý; jen dítě → young', async () => {
     const child = (s: VillageState): void => {
       s.people.push({ ...personOf(s, 14), id: 30, bornDay: START - Math.ceil(8 * YEAR) });

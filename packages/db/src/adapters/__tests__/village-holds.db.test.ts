@@ -200,6 +200,13 @@ describe('VillageHolds a přednostní vsi', () => {
     expect((await holds.limitOf(all)).has(ids.far)).toBe(false);
   });
 
+  it('další domovská ves lidí z víc vsí (homes) drží jako domov výjezdu (Úloha B9)', async () => {
+    const journeys = createJourneyRepository(db);
+    const homes = { [ids.far]: { villageId: ids.far, cell: { x: 8, y: 0 }, pos: { x: 0, z: 0 } } };
+    await journeys.create(journeyState({ homes }), NOW);
+    expect((await holds.limitOf([ids.far])).get(ids.far)).toBe(DAY - 2);
+  });
+
   it('cílová ves nájezdu skupiny drží do throughDay, i když skupina stojí daleko (Úloha B4)', async () => {
     const journeys = createJourneyRepository(db);
     const all = [ids.near, ids.adjacent, ids.far];

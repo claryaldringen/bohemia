@@ -48,10 +48,12 @@ const LIVE = sql`
     -- skupinami (alarm – plán 2026-12-06-groups, Úloha B5); id výjezdu
     -- se s id tažení nepotkají (uuid), sloupec se jmenuje podle tažení. Domovskou ves běžícího
     -- výjezdu (homes) výjezd čte každý den (homeDay) – drží ji jako ves u skupiny; stejně cílové
-    -- vsi nájezdů skupin (raids – plán 2026-12-06-groups, Úloha B4), i když skupina stojí dál
+    -- vsi nájezdů skupin (raids – plán 2026-12-06-groups, Úloha B4), i když skupina stojí dál;
+    -- další domovské vsi lidí z víc vsí (homes – Úloha B9) taky
     SELECT jp.journey_id, jp.state->'groups', coalesce(jp.state->'alarm', '{}'::jsonb),
            CASE WHEN jp.state->>'phase' = 'done' THEN '[]'::jsonb
                 ELSE jsonb_build_array(jp.state->'home'->'villageId')
+                     || jsonb_path_query_array(jp.state, '$.homes.*.villageId')
                      || jsonb_path_query_array(jp.state, '$.raids[*].target.villageId') END,
            coalesce((jp.state->>'throughDay')::int, (jp.state->>'day')::int - 1),
            coalesce(jp.outbox->'villageEvents', '[]'::jsonb)

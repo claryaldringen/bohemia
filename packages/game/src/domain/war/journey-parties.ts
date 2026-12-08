@@ -10,7 +10,8 @@ import type { CampaignPlace } from './campaign-types';
 import { dropHunters } from './hunt-fight';
 import { joinCarts, moveCarts } from './journey-carts';
 import { homeVillage, horseWorkTicks, pickGroom, riderHorse, sendHorse } from './journey-horses';
-import { joinHunt, leaveHunt, quarryOut, startHunt } from './journey-hunt';
+import { addHome, homeOf, memberHomeId, sendPartyHome, villageOfPerson } from './journey-homes';
+import { huntHome, joinHunt, leaveHunt, quarryOut, startHunt } from './journey-hunt';
 import type {
   DefendLeave,
   FightRef,
@@ -86,18 +87,22 @@ export function applyCommand(
       recall(s, command.cells);
       break;
     case 'order':
+      addHome(s, command.home);
       orderPeople(s, command, out);
       break;
     case 'saddle':
+      addHome(s, command.home);
       saddle(s, command, ctx, out);
       break;
     case 'dismount':
       dismount(s, command, ctx);
       break;
     case 'hunt':
-      startHunt(s, command.start, s.tick);
+      addHome(s, command.home);
+      startHunt(s, command.start, s.tick, command.home?.villageId);
       break;
     case 'strike':
+      addHome(s, command.home);
       strike(s, command, out);
       break;
     case 'patrol':
@@ -107,6 +112,7 @@ export function applyCommand(
       armyLosses(s, command, out);
       break;
     case 'attack':
+      addHome(s, command.home);
       attackPeople(s, command, out);
       break;
     case 'engaged':
@@ -535,7 +541,7 @@ function armyLosses(
       m.woundedDay ??= s.day;
     }
     out.events.push({
-      villageId: s.home.villageId,
+      villageId: villageOfPerson(s, id),
       day: s.day,
       ref:
         by === undefined
@@ -637,25 +643,36 @@ function joinAtHome(
   out: TickOut,
   carts: readonly JourneyCartLoad[] = [],
 ): void {
-  const g: JourneyGroup = {
-    id: s.nextId++,
-    party,
-    order: 'follow-leader',
-    cell: { ...s.home.cell },
-    pos: { ...s.home.pos },
-    goal: null,
-    route: [],
-    leg: null,
-    arrived: true,
-    crossings: [],
-  };
-  s.groups.push(g);
-  joinCarts(s, carts, g.id);
+  // lidé z víc vsí – hlouček za každou ves u jejího dvorce (Úloha B9); vozy jedou s prvním
+  const byVillage = new Map<string, JourneyMember[]>();
   for (const m of fresh) {
-    m.group = g.id;
-    s.members.push(m);
-    if (m.horse === 'ridden' && m.horseId !== undefined) {
-      sendHorse(s, out, m.ref.personId, m.horseId);
+    const v = memberHomeId(s, m);
+    byVillage.set(v, [...(byVillage.get(v) ?? []), m]);
+  }
+  let first = true;
+  for (const [villageId, people] of byVillage) {
+    const home = homeOf(s, villageId);
+    const g: JourneyGroup = {
+      id: s.nextId++,
+      party,
+      order: 'follow-leader',
+      cell: { ...home.cell },
+      pos: { ...home.pos },
+      goal: null,
+      route: [],
+      leg: null,
+      arrived: true,
+      crossings: [],
+    };
+    s.groups.push(g);
+    if (first) joinCarts(s, carts, g.id);
+    first = false;
+    for (const m of people) {
+      m.group = g.id;
+      s.members.push(m);
+      if (m.horse === 'ridden' && m.horseId !== undefined) {
+        sendHorse(s, out, m.ref.personId, m.horseId);
+      }
     }
   }
 }
@@ -696,7 +713,10 @@ function orderPeople(
   if (chosen.length === 0 && fresh.length === 0) return;
   // místo vůdce výběru (nový člověk stojí doma) – k němu se měří „Jdi sem“ i „Přes okraj“
   const leader = partyLeader([...chosen, ...fresh])!;
-  const at = leader.group < 0 ? s.home : s.groups.find((g) => g.id === leader.group)!;
+  const at =
+    leader.group < 0
+      ? homeOf(s, leader.ref.villageId)
+      : s.groups.find((g) => g.id === leader.group)!;
   const from: CampaignPlace = { cell: { ...at.cell }, pos: { ...at.pos } };
   const order = command.order;
   if (
@@ -808,7 +828,7 @@ function releaseStrikers(s: JourneyState, members: readonly JourneyMember[], out
   }
   for (const [huntId, personIds] of byHunt) {
     out.events.push({
-      villageId: s.home.villageId,
+      villageId: huntHome(s).villageId,
       day: s.day + 1,
       ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
       body: { kind: 'hunt-leave', journeyId: s.id, huntId, personIds },
@@ -829,9 +849,9 @@ export function strikeRefusal(s: JourneyState, m: JourneyMember): StrikeRefusal 
   if (m.female === true) return 'woman';
   if (m.bornDay !== undefined && ageYears(m.bornDay, s.day) < HUNT.minAge) return 'young';
   if (m.wounded) return 'wounded';
-  const cell = s.groups.find((g) => g.id === m.group)?.cell ?? s.home.cell;
+  const cell = s.groups.find((g) => g.id === m.group)?.cell ?? homeOf(s, m.ref.villageId).cell;
   const saddling = s.parties.some((p) => p.horseWork?.riders.includes(m.ref.personId) === true);
-  if (saddling || !sameCell(cell, s.home.cell)) return 'away';
+  if (saddling || !sameCell(cell, huntHome(s).cell)) return 'away';
   return null;
 }
 
@@ -988,14 +1008,17 @@ function saddle(
         m.horse = 'ridden';
         continue;
       }
-      if (m.horse !== undefined || m.horseId === undefined || !sameCell(g.cell, s.home.cell)) {
+      const own = homeOf(s, m.ref.villageId);
+      if (m.horse !== undefined || m.horseId === undefined || !sameCell(g.cell, own.cell)) {
         continue;
       }
-      const village = home();
+      // koně z ohrady vede jeden vesničan – za skupinu jen jezdci jedné vsi (Úloha B9)
+      if (waiting.length > 0 && memberHomeId(s, waiting[0]!.m) !== own.villageId) continue;
+      const village = home(own.villageId);
       const found = village && riderHorse(village, m.ref.personId, m.horseId, s.day);
       if (found) waiting.push({ m, horseId: m.horseId, pen: found.pen });
     }
-    const village = waiting.length > 0 ? home() : null;
+    const village = waiting.length > 0 ? home(memberHomeId(s, waiting[0]!.m)) : null;
     if (village === null) continue;
     const near = groups.get(partyLeader(waiting.map((w) => w.m))!.group)!.pos;
     const pen = { x: waiting[0]!.pen.x, z: waiting[0]!.pen.z };
@@ -1044,12 +1067,14 @@ function dismount(
     const riding = chosen.filter((m) => groups.get(m.group)!.party === party.id);
     const atHome: { m: JourneyMember; pen: Pen }[] = [];
     for (const m of riding) {
-      if (!sameCell(groups.get(m.group)!.cell, s.home.cell)) continue;
-      const village = home();
+      const own = homeOf(s, m.ref.villageId);
+      if (!sameCell(groups.get(m.group)!.cell, own.cell)) continue;
+      if (atHome.length > 0 && memberHomeId(s, atHome[0]!.m) !== own.villageId) continue;
+      const village = home(own.villageId);
       const found = village && riderHorse(village, m.ref.personId, m.horseId, s.day);
       if (found) atHome.push({ m, pen: found.pen });
     }
-    const village = atHome.length > 0 ? home() : null;
+    const village = atHome.length > 0 ? home(memberHomeId(s, atHome[0]!.m)) : null;
     if (village !== null) {
       const near = groups.get(partyLeader(atHome.map((h) => h.m))!.group)!.pos;
       const groom = pickGroom(village, s.day, near, skip);
@@ -1092,12 +1117,15 @@ function offHunt(s: JourneyState, members: JourneyMember[]): JourneyMember[] {
   return members.filter((m) => !hunting.has(partyOfGroup.get(m.group)!));
 }
 
-/** Domovská ves taktu (`homeVillage`) načtená jen jednou a jen tehdy, když ji příkaz potřebuje. */
-function lazyHomeVillage(s: JourneyState, ctx: TickContext): () => VillageState | null {
-  let village: VillageState | null | undefined;
-  return () => {
-    if (village === undefined) village = homeVillage(s, ctx);
-    return village;
+/**
+ * Domovské vsi taktu (`homeVillage`) – každá načtená jen jednou a jen tehdy, když ji příkaz
+ * potřebuje (id vsi; chybí – `home`).
+ */
+function lazyHomeVillage(s: JourneyState, ctx: TickContext): (id?: string) => VillageState | null {
+  const villages = new Map<string, VillageState | null>();
+  return (id = s.home.villageId) => {
+    if (!villages.has(id)) villages.set(id, homeVillage(s, ctx, id));
+    return villages.get(id)!;
   };
 }
 
@@ -1158,7 +1186,8 @@ export function orderParty(
       break;
     }
     case 'home':
-      for (const g of groups) sendGroup(g, s.home);
+      // každý hlouček do vsi svých lidí – skupinu z víc vsí Domů rozdělí (Úloha B9)
+      sendPartyHome(s, party.id);
       party.phase = 'returning';
       delete party.crossing;
       break;
@@ -1171,8 +1200,9 @@ export function orderParty(
   delete party.joining;
   delete party.guardAt;
   leaveFights(s, party);
-  // nový rozkaz platí hned i u hloučku, který zastavila hlídka (`patrolStep`)
-  for (const g of groups) delete g.patrolHeld;
+  // nový rozkaz platí hned i u hloučku, který zastavila hlídka (`patrolStep`) – i u hloučků, které
+  // Domů oddělilo podle vsí
+  for (const g of s.groups) if (g.party === party.id) delete g.patrolHeld;
 }
 
 /**
@@ -1220,11 +1250,8 @@ export function turnHome(s: JourneyState, party: JourneyParty): void {
   delete party.crossing;
   delete party.patrol;
   delete party.bySteward;
-  for (const g of s.groups) {
-    if (g.party !== party.id) continue;
-    sendGroup(g, s.home);
-    delete g.patrolHeld;
-  }
+  sendPartyHome(s, party.id);
+  for (const g of s.groups) if (g.party === party.id) delete g.patrolHeld;
 }
 
 /**

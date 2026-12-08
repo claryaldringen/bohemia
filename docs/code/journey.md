@@ -7,8 +7,9 @@ tempo a svět `CampaignWorld`.
 
 ## Stav a krok (Úloha 1; výpravy – plán 2026-11-14, Úloha 1)
 
-Výjezd vojvody je od výprav (`docs/design/expeditions.md`) jedna výprava na domovskou ves hráče
-s libovolně skupinami hráče (`parties`) a jejich hloučky (`groups`).
+Výjezd vojvody je od výprav (`docs/design/expeditions.md`) jedna výprava hráče (od Úlohy B9 plánu
+2026-12-06-groups – lidé z víc jeho vsí; Lidé z víc vsí níž) s libovolně skupinami hráče (`parties`)
+a jejich hloučky (`groups`).
 
 - **Stav** – `journey-types.ts`: `JourneyState` je JSON (kontrolní bod): `kind: 'journey'`, `seed`,
   `tick` a `day` posledního spočteného taktu, `throughDay` (jako u tažení – mez bariéry vsí),
@@ -267,8 +268,61 @@ untilTick, pen }`: vesničan `groomId` (null = nikdo doma), jezdci (id osob), ta
   sňatky (`marriage.ts`) a odchody (`departure.ts`, `son-departure.ts`) `away` nečtou, stejně jako
   u mužů na tažení. Krok výjezdu proto hledá člena jen ve vsi `home`; stěhování nechráněno ani u tažení.
 
+## Lidé z víc vsí (plán 2026-12-06-groups – Úloha B9 – `domain/war/journey-homes.ts`)
+
+groups.md – bod 12b (Martin 6. 12. 2026: „jedna skupina smí mít lidi z víc vsí rodu – sejdou se, kam
+je hráč pošle“). Výprava je jedna na hráče; ves člověka je `ref.villageId`, místo (dvorec) jeho vsi
+`home`, nebo `JourneyState.homes[id vsi]` (chybí – všichni z `home`, i starší body).
+
+- **Pomocníci** – `homeOf(s, villageId)` (neznámá ves → `home`), `memberHomeId`, `villageOfPerson`
+  (ves člověka podle čísla – čísla lidí jsou ve výpravě jedinečná), `homeVillageIds` (`home` napřed),
+  `addHome` (příkaz s nováčky jiné vsi, posel, lov), `groupHome` / `groupAtHome` (ves prvního živého
+  člověka hloučku), `splitByVillage` (lidé jiné vsi v novém hloučku na stejném místě, vozy a stádo
+  zůstanou), `sendPartyHome` (rozdělí a každý hlouček pošle ke dvorci své vsi).
+- **Příkazy** – `order`, `saddle`, `strike`, `attack` s nováčky jiné vsi nesou `home` (místo jejich vsi
+  – `addHome`); nováčci stojí v hloučku za každou ves u jejího dvorce (`joinAtHome`). Posel jiné vsi
+  (`messenger.home`) vyjde od svého dvorce. Lov jiné vsi (`hunt.home`) – `JourneyHunt.villageId`,
+  `huntHome(s)` (honci, mapa lovu, `hunt-result`, `hunt-leave`); lov je jeden na výpravu, tedy na
+  hráče (lov je věc rodu vojvody).
+- **Domů a návrat** – Domů, čekání, odvolání i konec lovu (`orderParty` `home`, `turnHome`) jdou přes
+  `sendPartyHome`: skupina zůstane jedna (`returning`), její hloučky jdou každý do své vsi. Došlý
+  hlouček (`finishGroup`) vrací lidi, jídlo, vozy i kořist (`bringFoodHome`, `lootHome` s `villageId`)
+  do vsi hloučku; konec výpravy (`everyoneHome`) dá `away-ends` každé domovské vsi.
+- **Denní krok** (`homeDay`) – čte všechny domovské vsi: člověk je padlý, není-li ve stavu své vsi;
+  jídlo doma bere každý ze své vsi (`refillAtHome` po vsích), na mapě jiné vsi rodu jako host
+  (`refillOnRoad`); koně kontroluje jejich ves (`loseHorses(…, villageId)`). Zanikne-li `home`, výprava
+  skončí jako dřív a ostatní vsi dostanou `away-ends`; zaniklá další ves jen ztratí své lidi
+  (`goneHome` – bez událostí, návrh Clauda).
+- **Ztráty a boj** – `journey-casualty` (šelmy, boj skupin, nájezd, `army-losses`) a `journey-horse`
+  dostane ves člověka; síla útočníka v boji skupin a v nájezdu ze stavu jeho vsi (`attackersOf`
+  a `raidHostOf` s `villageOf`). Osedlat a Sesednout doma – za skupinu jezdci jedné vsi (koně vede
+  jeden vesničan). Zatím ne: síla obránců napadené skupiny z víc vsí (`PartyFacts.villageId` je ves
+  výpravy – návrh Clauda, doplní další úloha).
+- **Vyslání** (`musterExpedition`) – lidé vsi výběru jdou do výpravy hráče (`activeIn`); jiná ves než
+  domov výpravy – `Plan.own` (dvorec vsi – `journeyHome`) a záměr s `home`. Člověk jiné vsi ve výpravě
+  přijde s vsí domova výpravy (scéna lidi výpravy posílá s `view.villageId`) – číslo z výpravy pak
+  má přednost před člověkem té vsi. Člověk vsi, jehož
+  číslo má ve výpravě člověk jiné vsi, nejde (`clash` – „Rozkaz nelze dát.“; vzácné – návrh Clauda,
+  čísla lidí jsou jedinečná jen ve vsi). Posel (`pickMessenger(…, taken)`) taková čísla přeskočí.
+- **Pohled a web** – `ExpeditionView.villages` (další vsi z `homes`) a `huntVillageId`; web bere
+  výpravu za výpravu vsi scény, je-li ves jejím domovem nebo v `villages` (`viewOfVillage` –
+  `apps/web/lib/journey-view.ts`).
+- **Bariéra** – `village-holds.ts` drží i vsi z `homes` (`$.homes.*.villageId`).
+- **Převod tažení** – tažení s muži z víc vsí se převede s `homes` (war.md – Převod tažení na výpravu).
+- **Testy** – `journey-villages.test.ts` (sraz dvou vsí, Domů podle vsí, ztráty a smrt doma podle
+  vsí), `expedition.test.ts` (druhá ves – záměr s `home`, `clash`), `journey-repository.db.test.ts`,
+  `village-holds.db.test.ts`, e2e `group-muster.spec.ts`.
+
 ## Úložiště (Úloha 3 – `packages/db`)
 
+- **Výprava jedna na hráče** (Úloha B9 plánu 2026-12-06-groups, migrace `0062_journey_per_player`):
+  částečný unikátní index `journey_player_active_idx` (`player_id WHERE status = 'active' AND NOT
+per_village`) místo dvojice hráč × ves níž. Sloupec `per_village` – starší výprava z doby výpravy
+  za každou ves: migrace ho nastaví všem běžícím výpravám hráče kromě nejstarší; doběhnou jako dřív
+  (po čekání jdou domů), index je nepočítá (návrh Clauda – sloučit dva body v SQL nejde a dnes žádný
+  hráč dvě běžící nemá). `activeIn(hráč, ves)` vrací starší výpravu té vsi, jinak výpravu hráče;
+  `create` druhé výpravy hráče vyhodí chybu databáze; převod tažení (`campaign-conversion.ts`) vrátí
+  `taken`, má-li hráč výpravu (ne `per_village`). Text níž o výpravě za ves platí pro starší výpravy.
 - **Tabulky** (`schema/journey.ts`, migrace `0045_journey_storage`, `0052_journey_home_village`):
   `journey` (`id`, `player_id`, `home_village_id`, `status` `active` / `done`, `created_at`),
   `journey_checkpoint` (`journey_id` = PK a FK, `tick`, `state`, `outbox`, `updated_at`) a

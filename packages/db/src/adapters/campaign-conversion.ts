@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, not, sql } from 'drizzle-orm';
 import type { CampaignConversions, ConversionSave } from '@bohemia/game';
 import type { Database } from '../client';
 import { campaign, campaignCheckpoint, journey, journeyCheckpoint } from '../schema';
@@ -6,7 +6,8 @@ import { campaign, campaignCheckpoint, journey, journeyCheckpoint } from '../sch
 /**
  * Drizzle adaptér portu CampaignConversions (plán 2026-12-06-groups – Úloha B10): v jedné transakci
  * pod zámkem bodu tažení (`FOR UPDATE` jako `saveCheckpoint`) ověří, že bod stojí na `fromTick`, nemá
- * schránku a tažení běží, a že hráč z domovské vsi nemá běžící výpravu (`taken` – jinak by narazil
+ * schránku a tažení běží, a že hráč nemá běžící výpravu (`taken` – jedna na hráče, Úloha B9; starší
+ * výprava za ves `per_village` nevadí – jinak by narazil
  * částečný unikátní index); pak založí výpravu s bodem a schránkou a tažení ukončí (`done`, bod
  * `phase: 'done'`) – bez událostí.
  */
@@ -32,8 +33,8 @@ export function createCampaignConversions(db: Database): CampaignConversions {
           .where(
             and(
               eq(journey.playerId, state.playerId),
-              eq(journey.homeVillageId, state.home.villageId),
               eq(journey.status, 'active'),
+              not(journey.perVillage),
             ),
           );
         if (taken) return 'taken';

@@ -19,9 +19,13 @@ export interface JourneyRepository {
   create(state: JourneyState, createdAt: Date): Promise<void>;
   /** Id výjezdů, které se počítají – běžící, nebo s nedoručenými událostmi. */
   active(): Promise<string[]>;
-  /** Id běžící výpravy hráče z domovské vsi `villageId`; z jedné vsi má hráč nejvýš jednu. */
+  /**
+   * Id běžící výpravy, ke které se přidávají lidé vsi `villageId` hráče: výprava hráče (od Úlohy B9
+   * plánu 2026-12-06-groups jedna na hráče – lidé z víc vsí); starší výprava z té vsi (z doby
+   * výpravy za každou ves – doběhne) má přednost.
+   */
   activeIn(playerId: string, villageId: string): Promise<string | null>;
-  /** Id všech běžících výprav hráče (z různých vsí), podle založení a id. */
+  /** Id všech běžících výprav hráče (jeho výprava a starší výpravy za ves), podle založení a id. */
   activeOfPlayer(playerId: string): Promise<string[]>;
   /**
    * Id běžících výjezdů, jejichž hlouček stojí na políčku světa `cell` – výprava místní mřížky rodu

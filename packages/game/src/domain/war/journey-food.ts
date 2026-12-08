@@ -17,6 +17,7 @@ import type {
   JourneyParty,
   JourneyState,
 } from './journey-types';
+import { homeOf, memberHomeId } from './journey-homes';
 import { GROUP, WAR } from './rules-war';
 
 // Jídlo skupiny na cestu (groups.md – body 4, 10, 21–23; plán 2026-12-06-groups – Úloha B1): kdo
@@ -83,11 +84,11 @@ export function takeTravelFood(
  */
 export function roadFoodDay(
   s: JourneyState,
-  village: VillageState,
+  villages: ReadonlyMap<string, VillageState>,
   world: CampaignWorld,
   out: TickOut,
 ): void {
-  refillAtHome(s, village, out);
+  for (const [villageId, village] of villages) refillAtHome(s, villageId, village, out);
   refillOnRoad(s, world, out);
   const hungry = eatOnRoad(s, s.day);
   const gone = hungerDeserters(s, s.day, hungry);
@@ -95,21 +96,28 @@ export function roadFoodDay(
 }
 
 /**
- * Lidé hloučků na mapě domovské vsi si doplní jídlo na `travelFoodKg` ze zásob vsi (groups.md –
+ * Lidé hloučků na mapě své domovské vsi `villageId` (Úloha B9 – každá ves své lidi) si doplní jídlo na `travelFoodKg` ze zásob vsi (groups.md –
  * bod 22; ves dá, co má – jako při odchodu, návrh Clauda). Ves dostane `journey-food` s odebraným
  * obilím na další den (schránka jako výsledky výpravy); kolik jí zbude, čte krok ze stavu vsi téhož
  * dne – výprava domovské vsi je jedna; výpravy jiných vsí rodu, pána a vazalů si tu berou jen nad
  * pojistku a jejich odběr hlídá ves (`refillOnRoad`, `journey-food` se `spare`).
  */
-function refillAtHome(s: JourneyState, village: VillageState, out: TickOut): void {
-  const atHome = new Set(s.groups.filter((g) => sameCell(g.cell, s.home.cell)).map((g) => g.id));
+function refillAtHome(
+  s: JourneyState,
+  villageId: string,
+  village: VillageState,
+  out: TickOut,
+): void {
+  const home = homeOf(s, villageId);
+  const atHome = new Set(s.groups.filter((g) => sameCell(g.cell, home.cell)).map((g) => g.id));
   if (atHome.size === 0) return;
   const given = refill(
-    s.members.filter((m) => atHome.has(m.group)),
+    // lidé jiné vsi tu berou jako ve vsi rodu po cestě (`refillOnRoad` – Úloha B9)
+    s.members.filter((m) => atHome.has(m.group) && memberHomeId(s, m) === villageId),
     freeGrainKg(village),
     s.day,
   );
-  if (given > 0) foodEvent(s, given, out, s.home.villageId);
+  if (given > 0) foodEvent(s, given, out, villageId);
 }
 
 /**
@@ -128,14 +136,21 @@ function refillOnRoad(s: JourneyState, world: CampaignWorld, out: TickOut): void
   // lidé, kterým chybí jídlo, podle vsi na mapě jejich hloučku (v pořadí hloučků)
   const byVillage = new Map<string, JourneyMember[]>();
   for (const g of s.groups) {
-    if (sameCell(g.cell, s.home.cell)) continue;
-    const short = s.members.filter((m) => m.group === g.id && shortOf(m, s.day) > EPS);
+    // doma (mapa vlastní vsi) bere každý ze své vsi (`refillAtHome`)
+    const short = s.members.filter(
+      (m) =>
+        m.group === g.id &&
+        shortOf(m, s.day) > EPS &&
+        !sameCell(g.cell, homeOf(s, m.ref.villageId).cell),
+    );
     if (short.length === 0) continue;
     const map = world.landscapeOf(g.cell);
     if (map === null) throw new MissingData([{ ...g.cell }], []);
     const villageId = map.villageIds[0];
-    if (villageId === undefined || villageId === s.home.villageId) continue;
-    byVillage.set(villageId, [...(byVillage.get(villageId) ?? []), ...short]);
+    if (villageId === undefined) continue;
+    const guests = short.filter((m) => memberHomeId(s, m) !== villageId);
+    if (guests.length === 0) continue;
+    byVillage.set(villageId, [...(byVillage.get(villageId) ?? []), ...guests]);
   }
   for (const [villageId, members] of byVillage) {
     const owner = world.alarmOf(villageId);
@@ -335,17 +350,18 @@ export function foodDaysLeft(
 
 /**
  * Zbytek jídla lidí `living`, kteří došli domů (`finishGroup`), a obilí na vozech hloučku `cartKg`
- * do zásob domovské vsi (`journey-food` se záporným kg). Bez zbytku nic.
+ * do zásob domovské vsi hloučku `villageId` (`journey-food` se záporným kg). Bez zbytku nic.
  */
 export function bringFoodHome(
   s: JourneyState,
   living: readonly JourneyMember[],
   out: TickOut,
   cartKg = 0,
+  villageId: string = s.home.villageId,
 ): void {
   let kg = cartKg;
   for (const m of living) kg += m.foodKg ?? 0;
-  if (kg > EPS) foodEvent(s, -kg, out, s.home.villageId);
+  if (kg > EPS) foodEvent(s, -kg, out, villageId);
 }
 
 /**

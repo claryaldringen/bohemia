@@ -768,8 +768,11 @@ Nová tažení zatím vznikají dál (panel Vojsko – zruší ho úloha B11) a 
 
 - **Doména** – `domain/war/campaign-to-journey.ts`: `canConvertCampaign(state)` – ne ve fázi
   `raiding`, v boji (`battle.outcome` `ongoing`) ani před odesláním jeho výsledku (`raidDay`), ne
-  `done`, ne bez `houseId` a ne s muži z víc vsí (výprava má jednu domovskou ves – takové tažení
-  doběhne jako tažení; návrh Clauda). `campaignToJourney(state, clock, people?)` →
+  `done`, ne bez `houseId`; muži z víc vsí jen se známými místy ostatních vsí (`homes` – id vsí)
+  a s různými čísly živých mužů (jinak doběhne jako tažení; návrh Clauda – Úloha B9). Ostatní vsi
+  vrátí `campaignVillages(state)`, use-case jim načte místo (`journeyHome` na políčku sídla –
+  `ConvertCampaignsDeps.settlements`, `cells`) a lidi (`ConversionHome`). `campaignToJourney(state,
+clock, people?, others?)` →
   `CampaignConversion { journey, villageEvents }` | null; vstup nemění. Živí muži → `JourneyMember`
   (síla, zdraví, raněný, kůň `mounted` s `horse: 'ridden'`, luk `bowSkill` → `bow`, vojvoda = velitel
   živého vedení; jméno, narození, boj a jízda z lidí domovské vsi `people`), skupina → skupina výpravy
@@ -800,7 +803,8 @@ Nová tažení zatím vznikají dál (panel Vojsko – zruší ho úloha B11) a 
 - **Worker** – `CampaignLoopDeps.convert` v kole před `stepCampaigns` (`docs/code/worker.md`);
   `WORKER_CONVERT_CAMPAIGNS=0` převod vypne (jen e2e testy nájezdu tažením, než je přepíše B11).
 - **Testy** – `campaign-to-journey.test.ts` (pochod → stejní lidé, poloha, cíl a jídlo a výprava
-  jde dál; nájezd a boj null, po boji převod se ztrátami a kořistí; víc vsí null),
+  jde dál; nájezd a boj null, po boji převod se ztrátami a kořistí; víc vsí bez `others` null, s nimi
+  výprava s `homes` a cestou domů každý hlouček do své vsi),
   `convert-campaigns.test.ts` (druhé kolo nic, schránka a nájezd počkají, `taken`),
   `campaign-conversion.db.test.ts`, e2e `multiplayer-war.spec.ts` (worker převede tažení na pochodu).
 

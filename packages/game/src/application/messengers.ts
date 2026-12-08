@@ -73,12 +73,19 @@ export async function sendMessenger(
   if (running?.parties.some((p) => p.messenger?.mail.ref === mail.ref)) return 'sent';
   const houseId = running?.houseId ?? (await deps.houses.activeOf(playerId))?.id;
   if (houseId === undefined) return 'unreachable';
-  const home: CampaignVillage = running?.home ?? {
+  const own: CampaignVillage = {
     villageId: sender.id,
     name: sender.name,
     cell: from.cell,
     pos: journeyHome(sender.state, from.cell, (await deps.cells.mapOf(from.cell)).landscape),
   };
+  const home = running?.home ?? own;
+  // čísla lidí jiných vsí výpravy hráče (Úloha B9)
+  const taken = new Set(
+    (running?.members ?? [])
+      .filter((m) => m.ref.villageId !== sender.id)
+      .map((m) => m.ref.personId),
+  );
   const toVillage: CampaignVillage = {
     villageId: target.id,
     name: target.name,
@@ -92,7 +99,7 @@ export async function sendMessenger(
     sender.id,
     (state) => {
       const day = state.lastDay;
-      const recruit = pickMessenger(state, day, sender.id);
+      const recruit = pickMessenger(state, day, sender.id, taken);
       if (recruit === null) return 'nobody';
       sendAway(state, day, [recruit.ref.personId], { kind: 'journey', refId: journeyId });
       picked.day = day;
@@ -107,7 +114,14 @@ export async function sendMessenger(
   const startMs = realTimeOfMilliDay((picked.day! + 1) * 1000, deps.world);
   if (running && runningId !== null) {
     const tick = Math.max(tickOfMs(startMs, deps.world), running.tick) + INTENT_LEAD_TICKS;
-    const body = { kind: 'messenger', recruit, to: toVillage, mail: message } as const;
+    const body = {
+      kind: 'messenger',
+      recruit,
+      to: toVillage,
+      mail: message,
+      // posel jiné vsi než domov výpravy hráče (Úloha B9)
+      ...(home.villageId === sender.id ? {} : { home: own }),
+    } as const;
     if ((await deps.journeys.addIntent(runningId, { tick, byPlayer: playerId, body })) !== null) {
       return 'sent';
     }

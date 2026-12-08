@@ -107,11 +107,13 @@ export async function declareHuntInVillage(
 
   // domov výpravy: běžící, jinak nové – ves v místní mřížce rodu, nebo rod hráče s místem na mapě
   // světa (jako `musterExpedition`)
-  const from: NewHome | 'no-village' | 'unreachable' = journey
+  // výprava hráče z jiné vsi (lidé z víc vsí – Úloha B9): lov vyjde z dvorce téhle vsi
+  const ownHome = journey?.home.villageId === villageId ? journey.home : null;
+  const from: NewHome | 'no-village' | 'unreachable' = ownHome
     ? {
-        cell: journey.home.cell,
-        houseId: journey.houseId,
-        ...(journey.localGrid ? { localGrid: true as const } : {}),
+        cell: ownHome.cell,
+        houseId: journey!.houseId,
+        ...(journey!.localGrid ? { localGrid: true as const } : {}),
       }
     : await newHome(deps, input.playerId, own.settlement);
   if (from === 'no-village') return NO_VILLAGE;
@@ -132,7 +134,7 @@ export async function declareHuntInVillage(
       const w = state.wildlife;
       const quarry = w ? pickQuarry(w, state.seed, day, w.hunt?.declared ?? 0) : null;
       if (quarry === null) return 'no-game';
-      const home: CampaignVillage = journey?.home ?? {
+      const home: CampaignVillage = ownHome ?? {
         villageId,
         name: own.village.name,
         cell: { ...cell },
@@ -197,7 +199,12 @@ async function startHunt(
   if (journey && id !== null) {
     const tick =
       Math.max(tickOfMs(input.now.getTime(), deps.world), journey.tick) + INTENT_LEAD_TICKS;
-    const body = { kind: 'hunt', start } as const;
+    // lov jiné vsi než domov výpravy nese domov své vsi (Úloha B9)
+    const body = {
+      kind: 'hunt',
+      start,
+      ...(run.home.villageId === journey.home.villageId ? {} : { home: run.home }),
+    } as const;
     if ((await deps.journeys.addIntent(id, { tick, byPlayer: input.playerId, body })) !== null) {
       return { ok: true, journeyId: id };
     }

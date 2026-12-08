@@ -189,7 +189,8 @@ function openCaravanRaid(
   const home = homeVillage(s, ctx);
   if (home === null) return;
   const field = fieldOf(s, t.cell, ctx);
-  const attackers = attackersOf(s, p, home, t.cell, field);
+  // lidé z víc vsí – síla každého ze stavu jeho vsi (Úloha B9)
+  const attackers = attackersOf(s, p, home, t.cell, field, (id) => homeVillage(s, ctx, id));
   if (attackers.length === 0) {
     endAttack(s, p, out);
     return;
@@ -229,7 +230,8 @@ function joinCaravanRaid(
   const b = raid.battle;
   if (home === null || b === undefined) return;
   const field = fieldOf(s, raid.cell, ctx);
-  const attackers = attackersOf(s, p, home, raid.cell, field);
+  // lidé z víc vsí – síla každého ze stavu jeho vsi (Úloha B9)
+  const attackers = attackersOf(s, p, home, raid.cell, field, (id) => homeVillage(s, ctx, id));
   if (attackers.length === 0) {
     endAttack(s, p, out);
     return;

@@ -20,6 +20,7 @@ import type {
   LootFood,
   VillageTarget,
 } from './journey-types';
+import { memberHomeId } from './journey-homes';
 import { sendGroup } from './movement';
 import { lootTotals } from './raid-apply';
 import type { RaidHooks, RaidHost } from './raid-host';
@@ -61,6 +62,7 @@ export function raidHostOf(
   s: JourneyState,
   raid: JourneyRaid,
   home: VillageState | null,
+  villageOf?: (villageId: string) => VillageState | null,
 ): RaidHost {
   const parties = new Set(raid.parties);
   const groups = s.groups.filter((g) => parties.has(g.party));
@@ -69,10 +71,13 @@ export function raidHostOf(
   const people = new Map((home?.people ?? []).map((p) => [p.id, p]));
   const members = raid.people.map((id): CampaignMember => {
     const m = byPerson.get(id);
-    const person = people.get(id);
+    // člověk jiné vsi – síla a kůň z jeho vsi (Úloha B9)
+    const villageId = m ? memberHomeId(s, m) : s.home.villageId;
+    const own = villageId === s.home.villageId ? home : (villageOf?.(villageId) ?? null);
+    const person = own === home ? people.get(id) : own?.people.find((p) => p.id === id);
     const horse =
-      m?.mounted && home && person ? (riderHorse(home, id, m.horseId, s.day)?.horse ?? null) : null;
-    const power = home && person ? fightStrength(home, person, s.day, horse) : null;
+      m?.mounted && own && person ? (riderHorse(own, id, m.horseId, s.day)?.horse ?? null) : null;
+    const power = own && person ? fightStrength(own, person, s.day, horse) : null;
     const status =
       !m || !person || m.status !== 'active'
         ? 'fallen'
@@ -80,7 +85,7 @@ export function raidHostOf(
           ? 'active'
           : 'deserted';
     return {
-      ref: { villageId: s.home.villageId, personId: id },
+      ref: { villageId, personId: id },
       playerId: s.playerId,
       line: power?.line ?? false,
       mounted: m?.mounted ?? false,
@@ -240,7 +245,7 @@ export function raidStep(
   ctx: TickContext,
   out: TickOut,
 ): boolean {
-  const host = raidHostOf(s, raid, homeVillage(s, ctx));
+  const host = raidHostOf(s, raid, homeVillage(s, ctx), (id) => homeVillage(s, ctx, id));
   const leading = new Set(host.members.flatMap((m, i) => (m.status === 'active' ? [i] : [])));
   let ended = false;
   const npc = npcRaidLead(s, raid);
@@ -412,7 +417,7 @@ function syncPeople(
     losses = true;
     if (outcome === 'dead' && h.line) return;
     out.events.push({
-      villageId: s.home.villageId,
+      villageId: memberHomeId(s, m),
       day: s.day,
       ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
       body: {
@@ -551,7 +556,7 @@ const mixKg = (m: LootFood): number => m.grainKg + m.legumesKg + m.meatKg + m.ch
 /**
  * Kořist hloučku `g`, který došel domů (`finishGroup` – mutuje): uloupené jídlo jeho lidí `living`
  * a vozů (`cartLootKg`) po druzích (podíl `lootFood` podle kg), a je-li stádo s ním, dobytek,
- * odvedení a zajatci – domovská ves je dostane v `campaign-return` (bez lidí – ty vrací `away-ends`)
+ * odvedení a zajatci – domovská ves hloučku `villageId` je dostane v `campaign-return` (bez lidí – ty vrací `away-ends`)
  * na další den; nese-li výprava mor, s příznakem.
  */
 export function lootHome(
@@ -561,6 +566,7 @@ export function lootHome(
   cartLootKg: number,
   plague: boolean,
   out: TickOut,
+  villageId: string = s.home.villageId,
 ): void {
   let kg = cartLootKg;
   for (const m of living) kg += m.lootKg ?? 0;
@@ -585,7 +591,7 @@ export function lootHome(
   }
   if (loot === null) return;
   out.events.push({
-    villageId: s.home.villageId,
+    villageId,
     day: s.day + 1,
     ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
     body: {

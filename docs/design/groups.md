@@ -332,6 +332,26 @@ nerozhodl):
 - **Ztráty** – padlí vesničané a ranění, o kterých ves ještě nevěděla (tažení je hlásí až po
   návratu), přijdou do vsi hned při převodu.
 
+Doplnění při Úloze B9 – lidé z víc vsí (8. 12. 2026, bod 12b – Martin 6. 12. 2026: „Ano“; návrh
+Clauda, kde Martin nerozhodl; posel k vojvodovi a svolání po pyramidě – 12c, 12h – přijdou zvlášť):
+
+- **Jedna výprava hráče** – lidé ze všech vsí hráče (jeho sídla – vojvoda nebo správce) jdou v jedné
+  výpravě; hráč přepne ves, vybere lidi a pošle je, kam chce (Jdi) – vyjdou od dvorce své vsi
+  a sejdou se tam. Vybere-li pak všechny spolu, jsou jedna skupina. Lidi vsi jiného rodu hráč
+  neposílá (12c).
+- **Domů** rozdělí skupinu podle vsí – každý jde do své vsi a ta ho dostane zpět i s jeho jídlem,
+  vozy a kořistí hloučku; ztráty (padlý, raněný, kůň) dostane ves člověka. Jídlo si každý bere
+  ze své vsi; na mapě jiné vsi rodu si doplní jako host (nad pojistku).
+- **Lov** je dál jeden – teď na hráče (lov je věc rodu vojvody); běží ve vsi, kde ho hráč vyhlásil.
+- **Dvě běžící výpravy hráče** z doby výpravy za ves (dnes žádné nejsou) doběhnou samy – po čekání
+  jdou domů; nová výprava hráče vznikne vedle nich. Sloučit dva rozběhnuté stavy nejde rozumně
+  udělat jednou změnou databáze.
+- **Tažení s muži z víc vsí** se převede na výpravu jako ostatní (Úloha B10); vracející se muži
+  jdou každý do své vsi.
+- **Stejné číslo** – lidé se ve vsi rozlišují číslem a dvě vsi mohou mít stejné; člověk, jehož
+  číslo už má ve výpravě člověk jiné vsi, do výpravy nejde („Rozkaz nelze dát.“). Je to vzácné;
+  odstraní to až čísla lidí jedinečná napříč výpravou (otázka na později).
+
 Posel – skutečný člověk na mapě (bod 27; Úloha B15, 7. 12. 2026, návrh Clauda):
 
 - Dotaz na kováře jiné vsi, dotaz na partnera a ohlášení hotové zakázky nese posel ze vsi

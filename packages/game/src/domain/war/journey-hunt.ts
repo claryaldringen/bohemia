@@ -1,5 +1,6 @@
 import type { NewVillageEvent } from '../village/core/inbox';
 import { gridOf, type TickContext } from './campaign-tick';
+import type { CampaignVillage } from './campaign-types';
 import { beatersPlan, endBeaters, type HuntStart } from './hunt-beaters';
 import {
   addHunters,
@@ -13,6 +14,7 @@ import {
   type QuarryState,
 } from './hunt-fight';
 import type { JourneyHunt, JourneyMember, JourneyState } from './journey-types';
+import { homeOf } from './journey-homes';
 import { dayOfTick, hoursPerTick, tickRandom } from './ticks';
 
 // Lov ve výpravě (hunting.md – Pravidla 3, 7; plán 2026-11-22-hunting – Rozhodnutí 1, 4, 6): lov
@@ -35,11 +37,21 @@ export interface HuntTickOut {
   ended: boolean;
 }
 
+/** Ves lovu výpravy (`JourneyHunt.villageId`, chybí – `home`; Úloha B9). */
+export function huntHome(s: Pick<JourneyState, 'home' | 'homes' | 'hunt'>): CampaignVillage {
+  return homeOf(s, s.hunt?.villageId ?? s.home.villageId);
+}
+
 /**
  * Nový lov ve výpravě; běží-li jiný, nic. Honci vyjdou ze dvorce (`home.pos`) v taktu `tick`,
  * zvíře čeká skryté u dveří lesa (`newHuntFight`); id lovu je z `nextId` výpravy.
  */
-export function startHunt(s: JourneyState, start: HuntStart, tick: number): void {
+export function startHunt(
+  s: JourneyState,
+  start: HuntStart,
+  tick: number,
+  villageId: string = s.home.villageId,
+): void {
   // jen pojistka: vyhlášení pod zámkem hráče druhý lov odmítne, dokud první běží v bodu výpravy
   // i dokud čeká jeho záměr (`already` – `villageJourneyHunt`), takže druhý záměr `hunt` běžně
   // nevznikne; kdyby přece, ves by jeho honce zaplatila zbytečně
@@ -49,8 +61,10 @@ export function startHunt(s: JourneyState, start: HuntStart, tick: number): void
     day: start.day,
     dogs: start.dogs,
     out: { x: start.out.x, z: start.out.z },
-    beaters: beatersPlan(s.home.pos, start.door, tick),
+    beaters: beatersPlan(homeOf(s, villageId).pos, start.door, tick),
     fight: newHuntFight(start.quarry, start.door, tick),
+    // lov jiné vsi než `home` výpravy (Úloha B9)
+    ...(villageId === s.home.villageId ? {} : { villageId }),
   };
 }
 
@@ -73,7 +87,7 @@ export function huntTick(s: JourneyState, tick: number, ctx: TickContext): HuntT
     }
     // souboj vzniklý v tomto taktu je už spočtený (`f.tick`); skryté zvíře mřížku nepotřebuje
     if (f.tick < tick) {
-      const grid = f.quarry.state === 'hidden' ? null : gridOf(s.home.cell, s.day, ctx);
+      const grid = f.quarry.state === 'hidden' ? null : gridOf(huntHome(s).cell, s.day, ctx);
       const field = { grid, hoursPerTick: hoursPerTick(ctx.world.clock) };
       dropStrays(s, f);
       huntFightTick(f, field, tickRandom(s.seed, tick, `hunt:${hunt.id}`));
@@ -252,7 +266,7 @@ function resultEvent(
     if (m.horseId !== undefined) horses.set(id, m.horseId);
   }
   return {
-    villageId: s.home.villageId,
+    villageId: huntHome(s).villageId,
     day: dayOfTick(tick, ctx.world.clock),
     ref: `journey:${s.id}:hunt:${hunt.id}`,
     body: {
