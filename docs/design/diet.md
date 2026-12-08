@@ -1698,8 +1698,9 @@ _Víno (od novinky vinic, [víno](wine.md)): pevný příděl šlechtě 0,5 l, v
   polí), **mléko**, **sýr**, vejce, ovoce, med, víno. Ryby a zvěřina čerstvé i uzené – ves si
   u zásob masa pamatuje, kolik z nich jsou ryby a zvěřina; co se sní, vyudí nebo ubude (oheň,
   prodej, kořist), se dělí poměrně (návrh Clauda). Kolik se sní a v jakém pořadí, se tím nemění.
-  Výhled nasycení je na příští den – zítřejší úlovek ryb a ok v něm ještě není (chytá se z volné
-  práce dne), ryby a zvěřina se v něm ukážou z uzeného.
+  Výhled nasycení je na příští den; zítřejší úlovek ryb a ok (chytá se z volné práce dne) v něm je
+  jako odhad podle průměru posledních 7 dnů, aby číslo odpovídalo skutečnosti a neskákalo
+  (Martin 8. 12. 2026: „Ano“ k návrhu Clauda).
 - **Rozdělení nasycení na složky (návrh Clauda):** nasycení = E × (0,60 + 0,34 × P + 0,06 × F)
   (Bílkoviny a nasycení), tedy 0,60 × E + 0,34 × E × P + 0,06 × E × F. Díl složky = 0,60 × její
   podíl na energii + 0,34 × E × její podíl na pokrytí bílkovin + 0,06 × E × pokrytí ovoce (jen
