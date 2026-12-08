@@ -582,7 +582,8 @@ export async function foundVillageForPlayer(
     const choose = await newcomerFoundingReason(gameDeps().houses, playerId);
     if (choose !== null) return { kind: 'failed' as const, error: choose };
     const result = await foundVillageForSettlement(
-      { villages: villages(), seeds: gameDeps().seeds },
+      // první ves nového rodu zná, co v roce založení zná cizina (news.md – Objevy z ciziny, bod 8)
+      { villages: villages(), seeds: gameDeps().seeds, worldSeed: worldSeed() },
       { settlementId: settlement.id, landscape, today: today.day, ...input },
     );
     return { kind: 'found' as const, result, today, settlement, landscape };

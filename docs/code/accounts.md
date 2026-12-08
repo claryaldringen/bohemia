@@ -13,33 +13,35 @@ Pravidla v [docs/design/calendar.md](../design/calendar.md). Hlavní API z `@boh
 Testovací svět: zkopíruj `apps/web/.env.example` do `apps/web/.env.local` a nastav obě
 proměnné – příklady (svět od dneška, zrychlený svět) jsou přímo v souboru.
 
-## Novinky – šíření po mapách
+## Novinky – roky ciziny a odhad mapy
 
-Pravidla v [docs/design/discoveries.md](../design/discoveries.md). Věci, které dřív šly od pevného
-roku (vypletený dům, srub a dvorec, roštová a komorová hradba, vinice, mincovna, trojpolí,
-hlubinné zlato, mosty), jsou novinky: vzniknou na jednom políčku světa a šíří se o prstenec map
-za rok.
+Pravidla v [docs/design/discoveries.md](../design/discoveries.md) a
+[news.md](../design/news.md) – Objevy z ciziny. Věci, které dřív šly od pevného roku (vypletený
+dům, srub a dvorec, roštová a komorová hradba, vinice, mincovna, trojpolí, hlubinné zlato, mosty),
+jsou novinky. Cizina zná novinku od roku vzniku; **ves ve světě ji zná jen ze zprávy** – přinesou
+ji lidé (karavany, osadníci a další nositelé – [news.md](news.md)). Šíření po mapách zůstalo jen
+jako odhad pro kalibraci krajin.
 
 - **Doména světa** (`domain/world/discoveries.ts`, čísla `rules-discoveries.ts` – `DISCOVERY_YEARS`
   prostřední roky, `DISCOVERY`): `discoveryOrigin(worldSeed, novinka)` místo a rok vzniku (los
   `'discovery:' + jméno`, rok po roku `'year:' + t`, `discoveryChance` s `detExp` – soubor je
   v deterministické vrstvě ESLintu), `discoveryYearAt(origin, cell)` (Čebyševova vzdálenost; `null`
-  = odříznutý nováček → rok vzniku), `discoveryYearsAt(worldSeed, cell)` všechny novinky mapy
-  s návazností (`DISCOVERY_PREREQUISITE`: srub po vypleteném domě, komorová hradba po roštové,
-  kamenný most po dřevěném – rok mapy je nejméně rok její předchůdkyně).
-- **Ves** (`village/core/discoveries.ts`): rok poznání nese `VillageState.discoveries`; chybí =
-  prostřední rok (testy, kalibrace, zlaté otisky). `knowsDiscovery(state, novinka, day)` hlídá
-  brány – `dwellingYearReason`, `bestHouseTypeOn`, `manorTypeOn` (log-house.ts),
-  `vineyardYearReason`, `workshopBlocked` a `startWorkshop` (mincovna), `wallAvailable` /
-  `wallYearReason` (fortification/cost.ts), `threeFieldAllowed` (faith.ts); důvod `NOT_YET_KNOWN`
-  („Zatím neznámé“).
-- **Kde se roky berou:** port `VillageRepository.discoveriesOf(settlementId)` – adaptér
-  `discoveryYearsAt(worldSeed, políčko sídla)` (sídlo bez políčka = odříznutý). Nová ves je dostane
-  při založení (`withMapDiscoveries` ve found-village.ts; i `leave-village`,
-  `settle-steward-departures`; osadníci nesou roky staré vsi v `Settlers.discoveries`
-  a `foundedWithDiscoveries` vezme u každé novinky dřívější z obou roků), ves bez nich při načtení – `updateVillage` se ptá jen vsi, které
-  některá novinka chybí, převod `discoveries` (`withDiscoveries` – dřívější rok vyhrává, stará ves si
-  ponechá pevné roky, které už prožila).
+  = rok vzniku – rok ciziny), `discoveryYearsAt(worldSeed, cell)` všechny novinky s návazností
+  (`DISCOVERY_PREREQUISITE`: srub po vypleteném domě, komorová hradba po roštové, kamenný most po
+  dřevěném – rok je nejméně rok její předchůdkyně). Roky ciziny (`cell` null) bere i
+  `abroadTidings` (news.md – Karavany).
+- **Ves** (`village/core/discoveries.ts`): `knowsDiscovery(state, novinka, day)` = den ≥
+  `discoveryDayOf` – dřívější z 1. 1. roku `discoveryYearOf` a dne zprávy v `tidings`. Ves se
+  zprávami a bez roků (`knowsFromTidingsOnly` – ves ve světě) rok nemá (`discoveryYearOf` → null),
+  zná jen ze zprávy; odříznutý nováček má roky ciziny v `VillageState.discoveries`; ves bez obou
+  zná prostřední rok (testy, kalibrace, zlaté otisky). Brány – `dwellingYearReason`,
+  `bestHouseTypeOn`, `manorTypeOn` (log-house.ts), `vineyardYearReason`, `workshopBlocked`
+  a `startWorkshop` (mincovna), `wallAvailable` / `wallYearReason` (fortification/cost.ts),
+  `threeFieldAllowed` (faith.ts); důvod `NOT_YET_KNOWN` („Zatím neznámé“).
+- **Port** `VillageRepository.discoveriesOf(settlementId)` – adaptér: sídlo s políčkem světa
+  `'in-world'`, odříznutý nováček (sídlo bez políčka) `discoveryYearsAt(worldSeed, null)` (roky
+  ciziny), neznámé sídlo null. Založení (`withFoundingKnowledge`) a převod při načtení: news.md
+  (Převod, Založení).
 - **Rozhraní:** zašedlé varianty opevnění počítá server do `VillageView.blockedFortVariants`
   (`fortVariantsBlocked`) – roky novinek klient nedostává; náhled přestavby úseku je bere
   z `FortRerouteContext.blocked`.

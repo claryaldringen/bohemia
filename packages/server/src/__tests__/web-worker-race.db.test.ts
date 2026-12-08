@@ -225,8 +225,10 @@ async function seedPlayers(log: SaveLog): Promise<Seeded[]> {
           ? await settlements.createSeat({ ...place, worldCell: { x: 16 * index, y: 0 } })
           : await settlements.create({ ...place, worldCell: { x: 16 * index + i, y: 0 } });
       let seed = 4242 + seeded.length;
+      // první ves rodu zná novinky ciziny jako ve hře (news.md – Objevy z ciziny, bod 8) – ves
+      // se zprávami se při načtení nepřevádí, dopočet z DB i v paměti tak začíná ze stejného stavu
       const founded = await foundVillageForSettlement(
-        { villages, seeds: { nextSeed: () => seed++ } },
+        { villages, seeds: { nextSeed: () => seed++ }, worldSeed: worldSeed() },
         {
           settlementId: settlement!.id,
           landscape,

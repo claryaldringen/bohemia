@@ -8,6 +8,7 @@ import {
   advanceVillage,
   contagionSeed,
   dayIndexOf,
+  discoveryYearsAt,
   foundVillage,
   isVillageAbandoned,
   isVillageExtinct,
@@ -397,6 +398,34 @@ describe('createVillageRepository', () => {
     it('neznámé sídlo i řetězec, který není UUID, vrátí null', async () => {
       expect(await villages.merchantStopsOf!(UNKNOWN)).toBeNull();
       expect(await villages.merchantStopsOf!('neni-uuid')).toBeNull();
+    });
+  });
+
+  describe('discoveriesOf – novinky jen s lidmi (news.md – Objevy z ciziny; plán zpráv – Úloha 3)', () => {
+    it('sídlo ve světě – ves zná novinky jen ze zpráv', async () => {
+      const created = await createSettlementRepository(db).create({
+        ownerId: 'hrac-1',
+        landscapeSeed: 5,
+        layerVersions: CURRENT_LAYER_VERSIONS,
+        worldCell: { x: 4, y: -3 },
+      });
+      expect(await villages.discoveriesOf!(created!.id)).toBe('in-world');
+    });
+
+    it('odříznutý nováček (sídlo bez políčka) – roky ciziny ze seedu světa', async () => {
+      await db.insert(schema.user).values({ id: 'hrac-3', name: '', email: 'hrac-3@example.com' });
+      const seat = await createSettlementRepository(db).createSeat({
+        ownerId: 'hrac-3',
+        landscapeSeed: 6,
+        layerVersions: CURRENT_LAYER_VERSIONS,
+        localCell: { x: 0, y: 0 },
+      });
+      expect(await villages.discoveriesOf!(seat!.id)).toEqual(discoveryYearsAt(WORLD_SEED, null));
+    });
+
+    it('neznámé sídlo i řetězec, který není UUID, vrátí null', async () => {
+      expect(await villages.discoveriesOf!(UNKNOWN)).toBeNull();
+      expect(await villages.discoveriesOf!('neni-uuid')).toBeNull();
     });
   });
 

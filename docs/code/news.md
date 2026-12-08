@@ -24,11 +24,14 @@ převod a osadníci, přepadení, výpravy a pošta, mor jako zpráva, skupiny a
     přepadení nejvýš `maxRaids` nejnovějších. Výsledek `next` seřazený podle klíče a `learned`
     (co se dnes naučila); nezávisí na pořadí slyšených, vstup nemění.
   - `carriedTidings` – co nositel dostane: `since ≤ den`, nezastaralé, bez `cells`, podle klíče.
-- **Stav vsi** – `VillageState.tidings` (volitelné, chybí = žádné; převod starších vsí není
-  potřeba). Novinku ze zprávy ves zná ode dne zprávy, i když rok mapy (`VillageState.discoveries`)
+- **Stav vsi** – `VillageState.tidings` (volitelné; ves ve světě je má vždy, aspoň `[]` – Převod,
+  Založení). Novinku ze zprávy ves zná ode dne zprávy, i když rok (`VillageState.discoveries`)
   je pozdější: `discoveryDayOf` (`village/core/discoveries.ts`) = dřívější z 1. 1. roku
-  `discoveryYearOf` a `since` zprávy; `knowsDiscovery` = den ≥ `discoveryDayOf`. Ves bez zpráv
-  i roků zná novinku od prostředního roku (`DISCOVERY_YEARS`) – zlatý otisk vsi se nemění.
+  `discoveryYearOf` a `since` zprávy; `knowsDiscovery` = den ≥ `discoveryDayOf`. Ves se zprávami
+  a bez roků (`knowsFromTidingsOnly`) zná novinku **jen ze zprávy** (`discoveryYearOf` → null);
+  ves bez zpráv i roků (testy, kalibrace) od prostředního roku (`DISCOVERY_YEARS`) – zlatý otisk
+  vsi se nemění. `hearTidings` drží zprávy vsi i prázdné, když všechny zastarají – jinak by ves
+  znala novinky od prostředního roku.
 
 ## Příjem
 
@@ -100,6 +103,45 @@ převod a osadníci, přepadení, výpravy a pošta, mor jako zpráva, skupiny a
 - Testy: `domain/world/__tests__/tidings-abroad.test.ts`, `application/__tests__/step-caravans.test.ts`
   (zprávy), `domain/village/trade/__tests__/market-caravans.test.ts` (kupci přinesou zprávy),
   `packages/db/src/adapters/__tests__/caravan-repository.db.test.ts` (zprávy vsi).
+
+## Převod
+
+- **`tidingsFromDiscoveries`** (`village/core/discoveries.ts`; news.md – Objevy z ciziny, bod 6):
+  ves ve světě zná, co už prožila – novinka s rokem (`discoveryYearOf`: rok mapy, bez údaje
+  prostřední rok) ≤ rok `lastDay` je zpráva ode dne 1. 1. toho roku, nebo dřívější, kterou ves už
+  slyšela (kupci z úlohy 2); předchůdkyně nejpozději od téhož dne. Budoucí roky zmizí – novinky
+  přinesou lidé. `discoveries` pryč, `tidings` aspoň `[]`, bez kroniky; ves už převedená – týž
+  objekt.
+- **Převod při načtení** `tidings-from-discoveries` (konec `VILLAGE_MIGRATIONS`, `loadOnly`,
+  2026-12-08) – jen když port vrátí `'in-world'`; starší převod `discoveries` (`withDiscoveries`)
+  pak nic nedělá a běží dál jen pro odříznutého nováčka (roky ciziny; ves už převedenou nemění).
+- **Port** `discoveriesOf` (`application/villages.ts`, adaptér `village-repository.ts`): sídlo
+  s políčkem světa `'in-world'`, bez políčka roky ciziny (`discoveryYearsAt(seed, null)`),
+  neznámé null. `updateVillage` se ptá jen vsi ještě nepřevedené (`needsDiscoveries` = ne
+  `knowsFromTidingsOnly`) – odříznutý nováček tedy při každém načtení (pozná umístění do světa),
+  ves se zprávami nikdy.
+- **Dopad na uložené vsi:** ves ve světě zapomene novinky, které by jí teprve přišly po mapách
+  (rok mapy po roce `lastDay`); co prožila, zná dál. Vsi mimo kupecké stezky se je dozvědí od
+  lidí. Zlaté otisky vsí se nemění (ves bez portu se nepřevádí).
+
+## Založení
+
+- **`withFoundingKnowledge`** (`application/found-village.ts`) – co ví nová ves (news.md – Objevy
+  z ciziny, body 4 a 8): port `'in-world'` + osadníci (zprávy nebo roky) → `tidingsFromDiscoveries`;
+  bez osadníků (první ves nového rodu – hráč s pozvánkou; Martin 8. 12. 2026: „Ano, souhlasím“)
+  `abroadTidings(worldSeed, den založení)` ode dne založení, bez kroniky; odříznutý nováček roky
+  ciziny (`foundedWithDiscoveries`); port null nebo chybí seed světa u první vsi – týž stav. Volá ji
+  `foundVillageForSettlement` (deps `worldSeed` – web `foundVillage`, `seed-test-world`),
+  `leaveVillage` a `settleStewardDepartures`.
+- **Osadníci** (`people/departure.ts`): `Settlers.tidings` = `tidingsToCarry` staré vsi v den
+  odchodu (`departLeavers`; ves na cestě při založení `settlersOf` v den `lastDay`), vedle
+  `Settlers.discoveries` (roky – jen ves, která je ještě nese). `knowledgeOfSettlers(settlers, den)`
+  – nová ves (ves na cestě `travellingVillage`, založení `foundVillage`) je zná ode dne založení
+  (`mergeTidings`), bez kroniky. Cizinu osadníci nepřidají – nová mapa sama nic nezná.
+- Testy: `domain/village/core/__tests__/discoveries.test.ts` (převod),
+  `application/__tests__/update-village-discoveries.test.ts` (načtení, odříznutý nováček),
+  `application/__tests__/found-village.test.ts` (první ves rodu, syn nese zprávy otce),
+  `packages/db/src/adapters/__tests__/village-repository.db.test.ts` (`discoveriesOf`).
 
 ## Přepadení
 

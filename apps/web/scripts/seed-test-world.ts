@@ -702,7 +702,7 @@ async function createHouse(
     const dwelling = freeVillageSite(landscape);
     if (!dwelling) throw new Error(`Na mapě ${cellKey(cell)} není místo pro první zemnici.`);
     const founded = await foundVillageForSettlement(
-      { villages: deps.villages, seeds: deps.seeds },
+      { villages: deps.villages, seeds: deps.seeds, worldSeed: deps.worldSeed },
       {
         settlementId: settlement.id,
         landscape,

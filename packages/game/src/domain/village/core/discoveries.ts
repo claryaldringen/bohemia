@@ -1,10 +1,17 @@
-// Novinky ve vsi (docs/design/discoveries.md – Kdo novinku zná) – čisté funkce. Rok, od kterého ves
-// novinku zná, nese stav vsi (`VillageState.discoveries`); spočítá ho use-case z políčka mapy
-// (`discoveryYearsAt`) – ves sama svět nezná.
+// Novinky ve vsi (docs/design/discoveries.md – Kdo novinku zná; news.md – Objevy z ciziny) – čisté
+// funkce. Ves ve světě zná novinku jen ze zprávy (`VillageState.tidings` – přinesli ji lidé);
+// odříznutý nováček zná novinky od roku ciziny (`VillageState.discoveries` – spočítá je use-case,
+// ves sama svět nezná); ves bez obou (testy, kalibrace) od prostředního roku.
 
 import { dateOfDayIndex, dayIndexOf, TOTAL_GAME_DAYS } from '../../calendar';
 import type { DiscoveryYears } from '../../world/discoveries';
-import { DISCOVERIES, DISCOVERY_YEARS, type Discovery } from '../../world/rules-discoveries';
+import {
+  DISCOVERIES,
+  DISCOVERY_PREREQUISITE,
+  DISCOVERY_YEARS,
+  type Discovery,
+} from '../../world/rules-discoveries';
+import { tidingKey, type Tiding } from '../../world/tidings';
 import type { VillageState } from '../types';
 
 /** Důvod u kurzoru, proč novinka ještě nejde (discoveries.md – Rozhraní; návrh Clauda). */
@@ -13,8 +20,21 @@ export const NOT_YET_KNOWN = 'Zatím neznámé';
 /** Co o novinkách ví ves – roky z mapy a zprávy (news.md – Objevy z ciziny). */
 export type KnownDiscoveries = Pick<VillageState, 'discoveries' | 'tidings'>;
 
-/** Rok, od kterého ves novinku zná; bez údaje prostřední rok vzniku (`DISCOVERY_YEARS`). */
-export function discoveryYearOf(known: KnownDiscoveries, discovery: Discovery): number {
+/**
+ * Ves zná novinky jen ze zpráv (news.md – Objevy z ciziny; plán zpráv – Úloha 3): ves ve světě
+ * převedená při načtení (`tidingsFromDiscoveries`) nebo založená po změně – má zprávy a nemá roky.
+ */
+export function knowsFromTidingsOnly(known: KnownDiscoveries): boolean {
+  return known.tidings !== undefined && known.discoveries === undefined;
+}
+
+/**
+ * Rok, od kterého ves novinku zná: rok z `discoveries` (odříznutý nováček), bez údaje prostřední
+ * rok vzniku (`DISCOVERY_YEARS`); ves ve světě rok nemá (`knowsFromTidingsOnly`) – null, zná jen
+ * ze zprávy.
+ */
+export function discoveryYearOf(known: KnownDiscoveries, discovery: Discovery): number | null {
+  if (knowsFromTidingsOnly(known)) return null;
   return known.discoveries?.[discovery] ?? DISCOVERY_YEARS[discovery];
 }
 
@@ -25,11 +45,13 @@ function firstDayOfYear(year: number): number {
 }
 
 /**
- * Den, od kterého ves novinku zná (news.md – Objevy z ciziny; plán zpráv – Úloha 1): dřívější
- * z 1. 1. roku poznání (`discoveryYearOf`) a dne, kdy se o ní dozvěděla zprávou (`tidings`).
+ * Den, od kterého ves novinku zná (news.md – Objevy z ciziny; plán zpráv – Úlohy 1 a 3): dřívější
+ * z 1. 1. roku poznání (`discoveryYearOf`) a dne, kdy se o ní dozvěděla zprávou (`tidings`). Ves
+ * ve světě, ke které zpráva ještě nedošla, ji nezná nikdy (`Infinity`).
  */
 export function discoveryDayOf(known: KnownDiscoveries, discovery: Discovery): number {
-  const fromYear = firstDayOfYear(discoveryYearOf(known, discovery));
+  const year = discoveryYearOf(known, discovery);
+  const fromYear = year === null ? Number.POSITIVE_INFINITY : firstDayOfYear(year);
   const heard = known.tidings?.find(
     (t) => t.fact.kind === 'discovery' && t.fact.discovery === discovery,
   );
@@ -45,9 +67,13 @@ export function knowsDiscovery(
   return day >= discoveryDayOf(known, discovery);
 }
 
-/** Chybí vsi rok některé novinky – má se zeptat úložiště (`VillageRepository.discoveriesOf`)? */
+/**
+ * Má se ves zeptat úložiště (`VillageRepository.discoveriesOf`)? Každá ještě nepřevedená na zprávy
+ * (plán zpráv – Úloha 3) – i odříznutý nováček s roky ciziny, ať pozná, že už stojí ve světě. Ves
+ * se zprávami bez roků se neptá.
+ */
 export function needsDiscoveries(state: KnownDiscoveries): boolean {
-  return DISCOVERIES.some((d) => state.discoveries?.[d] === undefined);
+  return !knowsFromTidingsOnly(state);
 }
 
 /**
@@ -78,7 +104,7 @@ export function foundedWithDiscoveries(
  * `years` null (neznámé sídlo, úložiště bez světa) – týž stav.
  */
 export function withDiscoveries(state: VillageState, years: DiscoveryYears | null): VillageState {
-  if (years === null) return state;
+  if (years === null || knowsFromTidingsOnly(state)) return state;
   const stored = state.discoveries;
   const lived = dateOfDayIndex(Math.max(0, state.lastDay)).year;
   const next: Partial<Record<Discovery, number>> = { ...stored };
@@ -93,6 +119,45 @@ export function withDiscoveries(state: VillageState, years: DiscoveryYears | nul
     changed = true;
   }
   return changed ? { ...state, discoveries: next } : state;
+}
+
+/**
+ * Převod vsi ve světě na zprávy (news.md – Objevy z ciziny, bod 6; plán zpráv – Úloha 3): co ves
+ * zná z roků (`discoveryYearOf` – rok mapy, bez údaje prostřední rok), pokud ten rok už prožila
+ * (rok `lastDay`), zná dál – zpráva ode dne 1. 1. toho roku, nebo dřívější, kterou už slyšela;
+ * předchůdkyni nejpozději od téhož dne (návaznost). Budoucí roky zmizí – novinky přinesou lidé.
+ * Klíč `discoveries` pryč, `tidings` aspoň `[]`; bez kroniky. Ves už převedená (zprávy bez roků) –
+ * týž objekt. Na kopii.
+ */
+export function tidingsFromDiscoveries(state: VillageState): VillageState {
+  if (knowsFromTidingsOnly(state)) return state;
+  const lived = dateOfDayIndex(Math.max(0, state.lastDay)).year;
+  const byKey = new Map<string, Tiding>();
+  for (const t of state.tidings ?? []) byKey.set(tidingKey(t.fact), t);
+  const since = new Map<Discovery, number>();
+  for (const d of DISCOVERIES) {
+    const year = discoveryYearOf(state, d);
+    if (year !== null && year <= lived) since.set(d, firstDayOfYear(year));
+  }
+  // návaznost: předchůdkyni zná nejpozději od dne pokročilé novinky (řetěz projde odzadu)
+  for (const d of [...DISCOVERIES].reverse()) {
+    const before = DISCOVERY_PREREQUISITE[d];
+    const day = since.get(d);
+    if (before === undefined || day === undefined) continue;
+    since.set(before, Math.min(since.get(before) ?? day, day));
+  }
+  for (const [d, day] of since) {
+    const fact = { kind: 'discovery' as const, discovery: d };
+    const key = tidingKey(fact);
+    const heard = byKey.get(key);
+    byKey.set(key, { fact, since: heard === undefined ? day : Math.min(heard.since, day) });
+  }
+  const tidings = [...byKey.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([, t]) => t);
+  const next: VillageState = { ...state, tidings };
+  delete next.discoveries;
+  return next;
 }
 
 /**

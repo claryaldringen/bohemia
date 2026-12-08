@@ -58,7 +58,7 @@ import { partsByIdOf } from './parts-by-id';
 import { needsPloughRate, setPloughRate, withSeason } from './year-plan';
 import { withPeopleNames } from '../people/people-names';
 import type { DiscoveryYears } from '../../world/discoveries';
-import { withDiscoveries } from './discoveries';
+import { tidingsFromDiscoveries, withDiscoveries } from './discoveries';
 
 // Převody starších vsí (village-core.md – Převody starších vsí): jeden seřazený seznam, který
 // volá načtení vsi (`updateVillage`) i dopočet (`advanceVillage`) – každý převod jednou, vždy ve
@@ -74,8 +74,11 @@ export interface VillageLoadContext {
   readonly weatherSeed: number | null;
   /** Zastávky dálkových stezek mapy (`VillageRepository.merchantStopsOf`); chybí nebo null = neznámé. */
   readonly merchantStops?: readonly MerchantStop[] | null;
-  /** Roky novinek mapy (`VillageRepository.discoveriesOf`); chybí nebo null = neznámé. */
-  readonly discoveries?: DiscoveryYears | null;
+  /**
+   * Co úložiště ví o novinkách sídla (`VillageRepository.discoveriesOf`): roky ciziny odříznutého
+   * nováčka, `'in-world'` – ves stojí ve světě a zná novinky jen ze zpráv; chybí nebo null = neznámé.
+   */
+  readonly discoveries?: DiscoveryYears | 'in-world' | null;
   /**
    * Den prvního kroku světa dálkových karavan (`VillageRepository.caravanStartDay`); chybí nebo null
    * = svět karavan ještě nejede (kupci dál podle jízdního řádu).
@@ -291,12 +294,14 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
   // prasata vsi potřebují méně lesa (diet.md – prasata)
   { id: 'oak-forest', since: '2026-11-30', run: (s, ctx) => withOakForestLand(s, ctx.landscape) },
   // novinky se šíří po mapách (discoveries.md – Převod uložených vsí) – roky zná úložiště; ves
-  // uložená dřív si ponechá novinky, jejichž pevný rok už prožila
+  // uložená dřív si ponechá novinky, jejichž pevný rok už prožila. Od zpráv (news.md) roky dostane
+  // jen odříznutý nováček – ves ve světě převede `tidings-from-discoveries`
   {
     id: 'discoveries',
     since: '2026-12-04',
     loadOnly: true,
-    run: (s, ctx) => withDiscoveries(s, ctx.discoveries ?? null),
+    run: (s, ctx) =>
+      ctx.discoveries === 'in-world' ? s : withDiscoveries(s, ctx.discoveries ?? null),
   },
   // kupci jen z dálkových karavan (plán mostů – Rozhodnutí plánu 11 a 23) – den prvního kroku světa
   // karavan zná úložiště
@@ -350,6 +355,14 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
   // trasy domácností pryč (building-paths.md – pravidlo 7; plán 2026-12-05-building-paths –
   // Úloha 13): návštěvy staveb z uložených tras, trasy a starý otisk vzdáleností se smažou
   { id: 'walk-network', since: '2026-12-06', run: withoutStoredRoutes },
+  // novinky jen s lidmi (news.md – Objevy z ciziny, bod 6; plán zpráv – Úloha 3): ves ve světě zná,
+  // co už prožila, jako zprávy – roky mapy a budoucí novinky zmizí; odříznutý nováček až po umístění
+  {
+    id: 'tidings-from-discoveries',
+    since: '2026-12-08',
+    loadOnly: true,
+    run: (s, ctx) => (ctx.discoveries === 'in-world' ? tidingsFromDiscoveries(s) : s),
+  },
 ];
 
 /**

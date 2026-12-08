@@ -1185,7 +1185,7 @@ založení (`foundVillage` / `foundedState`), převod ji doplní jen starším v
 | `plough-rate` – `setPloughRate`                       | sazba orby letošního plánu (25. 11. 2026, oxen.md)           | ano (`perHa`)      | –                        | ne (`createCropWork`)        | oba     |
 | `merchant-stops` – `withMerchantStops`                | zastávky dálkových stezek mapy, i prázdné (markets.md)       | ano                | zastávky z úložiště      | **ano**                      | načtení |
 | `oak-forest` – `withOakForestLand`                    | lužní les a doubravy mapy nivy (`land.oakForest`)            | ano (`oakForest`)  | krajina                  | ne (`livestockLandAt`)       | oba     |
-| `discoveries` – `withDiscoveries`                     | roky novinek mapy, prožité si nechá (discoveries.md)         | ano                | roky z úložiště          | ne (`withMapDiscoveries`)    | načtení |
+| `discoveries` – `withDiscoveries`                     | roky ciziny odříznutého nováčka (discoveries.md)             | ano                | roky z úložiště          | ne (`withFoundingKnowledge`) | načtení |
 | `merchant-caravans` – `withMerchantCaravans`          | kupci jen z karavan od `merchantsFromInbox` (plán mostů)     | ano                | den startu karavan       | ne                           | načtení |
 | `contagion` – `withContagion`                         | kopie seedu nákaz a políčka mapy (plán nákaz, bod 2)         | ano (při každém)   | mapa z úložiště          | ne (`foundedVillageState`)   | načtení |
 | `building-paths` – `withBuildingPaths`                | cesty ke stavbám: pryč vyšlapanost, klíče cest u vchodů      | ano (`settledDay`) | krajina                  | ne                           | načtení |
@@ -1193,6 +1193,7 @@ založení (`foundVillage` / `foundedState`), převod ji doplní jen starším v
 | `field-roads` – `withFieldRoads`                      | `roadDone` celkům s prací, klíč cesty k vzdálenému celku     | ano (`roadDone`)   | krajina, překážky        | ne (`fieldRoadsDay`)         | načtení |
 | `structure-roads` – `withStructureRoads`              | klíč cesty u kostela, mola, lomu, mostu; `siteRoadDone`      | ano (při každém)   | –                        | ne (`siteRoadsDay`)          | načtení |
 | `walk-network` – `withoutStoredRoutes`                | návštěvy z uložených tras, trasy a `walkDistanceKey` pryč    | ano (bez `list`)   | –                        | ne                           | oba     |
+| `tidings-from-discoveries` – `tidingsFromDiscoveries` | ves ve světě: prožité novinky jako zprávy, roky pryč (news)  | ano                | `'in-world'` z úložiště  | ne (`withFoundingKnowledge`) | načtení |
 
 „Zakládá novou ves“ = jedná na právě založené vsi; v závorce, kde tu část nová ves dostane při
 založení. „Při každém“ = bez příznaku, hlídá podmínku při každém průchodu (levné).

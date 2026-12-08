@@ -158,7 +158,7 @@ export async function updateVillage(
   const obstacles = obstaclesOf(landscape);
   let weatherSeed: number | null | undefined;
   let merchantStops: readonly MerchantStop[] | null | undefined;
-  let discoveries: DiscoveryYears | null | undefined;
+  let discoveries: DiscoveryYears | 'in-world' | null | undefined;
   let caravanStartDay: number | null | undefined;
   let contagion: ContagionMap | null | undefined;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
@@ -179,7 +179,7 @@ export async function updateVillage(
     ) {
       merchantStops = await villages.merchantStopsOf(record.settlementId);
     }
-    // roky novinek mapy (discoveries.md – Šíření) – ptá se jen ves, které některá chybí, a jednou
+    // novinky sídla (news.md – Objevy z ciziny) – ptá se jen ves ještě nepřevedená na zprávy, jednou
     if (villages.discoveriesOf && discoveries === undefined && needsDiscoveries(record.state)) {
       discoveries = await villages.discoveriesOf(record.settlementId);
     }

@@ -94,10 +94,11 @@ export class InMemoryVillages implements VillageRepository {
    */
   merchantStopsOf?: (settlementId: string) => Promise<readonly MerchantStop[] | null>;
   /**
-   * Roky novinek mapy (`VillageRepository.discoveriesOf`) – test je dá jako úložiště v DB. Bez nich
-   * port chybí jako v kalibraci: ves zná novinky od prostředního roku.
+   * Co sídlo ví o novinkách (`VillageRepository.discoveriesOf` – `'in-world'` nebo roky ciziny) –
+   * test je dá jako úložiště v DB. Bez nich port chybí jako v kalibraci: ves zná novinky od
+   * prostředního roku.
    */
-  discoveriesOf?: (settlementId: string) => Promise<DiscoveryYears | null>;
+  discoveriesOf?: (settlementId: string) => Promise<DiscoveryYears | 'in-world' | null>;
   /**
    * Den prvního kroku světa karavan (`VillageRepository.caravanStartDay`) – test ho dá jako úložiště
    * v DB. Bez něj port chybí jako v kalibraci: kupci dál podle jízdního řádu.

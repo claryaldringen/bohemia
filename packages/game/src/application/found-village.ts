@@ -13,7 +13,9 @@ import {
   type ContagionMap,
   withContagion,
 } from '../domain/village';
-import { foundedWithDiscoveries } from '../domain/village/core/discoveries';
+import { foundedWithDiscoveries, tidingsFromDiscoveries } from '../domain/village/core/discoveries';
+import { abroadTidings } from '../domain/world/tidings-abroad';
+import { mergeTidings } from '../domain/world/tidings';
 import type { SeedSource } from './settlements';
 import type { VillageRepository, VillageResult } from './villages';
 
@@ -52,7 +54,7 @@ export const ALREADY_FOUNDED = 'Ves už je založená.';
  * hned dopočítá do dneška – den založení už proběhl, jako po každé akci.
  */
 export async function foundVillageForSettlement(
-  deps: { villages: VillageRepository; seeds: SeedSource },
+  deps: { villages: VillageRepository; seeds: SeedSource; worldSeed?: number },
   input: FoundVillageInput,
 ): Promise<VillageResult> {
   let lord: { name?: string } = {};
@@ -68,21 +70,38 @@ export async function foundVillageForSettlement(
   const contagion = (await deps.villages.contagionOf?.(input.settlementId)) ?? null;
   const founded = foundedVillage(deps.seeds, input, weatherSeed, lord, contagion);
   if (!founded.ok) return founded;
-  const state = await withMapDiscoveries(deps.villages, input.settlementId, founded.state);
+  const state = await withFoundingKnowledge(deps, input.settlementId, founded.state, input.today);
   const created = await deps.villages.create(input.settlementId, founded.name, state);
   return created === null ? { ok: false, reason: ALREADY_FOUNDED } : { ok: true, village: created };
 }
 
 /**
- * Stav nové vsi s roky novinek její mapy (discoveries.md – Kdo novinku zná) – ves pak nepřevádí
- * jako uložená před novinkami. Úložiště bez světa (testy) – týž stav.
+ * Co ví nová ves na sídle `settlementId` založená v den `day` (news.md – Objevy z ciziny, body 4
+ * a 8; plán zpráv – Úloha 3) – ves pak nepřevádí jako uložená před zprávami:
+ * - ve světě (`discoveriesOf` → `'in-world'`): co přinesli osadníci (`Settlers.tidings`, případně
+ *   roky – převod `tidingsFromDiscoveries`); bez osadníků (první ves nového rodu – Martin 8. 12.
+ *   2026: „Ano, souhlasím“) novinky, které v roce založení zná cizina (`abroadTidings`), od dne
+ *   založení a bez kroniky;
+ * - odříznutý nováček (roky ciziny): roky jako dosud (`foundedWithDiscoveries`);
+ * - úložiště bez světa (testy) nebo bez seedu světa u první vsi – týž stav.
  */
-export async function withMapDiscoveries(
-  villages: Pick<VillageRepository, 'discoveriesOf'>,
+export async function withFoundingKnowledge(
+  deps: { villages: Pick<VillageRepository, 'discoveriesOf'>; worldSeed?: number },
   settlementId: string,
   state: VillageState,
+  day: number,
 ): Promise<VillageState> {
-  return foundedWithDiscoveries(state, (await villages.discoveriesOf?.(settlementId)) ?? null);
+  const known = (await deps.villages.discoveriesOf?.(settlementId)) ?? null;
+  if (known === null) return state;
+  if (known !== 'in-world') return foundedWithDiscoveries(state, known);
+  if (state.tidings !== undefined || state.discoveries !== undefined) {
+    return tidingsFromDiscoveries(state);
+  }
+  if (deps.worldSeed === undefined) return state;
+  return {
+    ...state,
+    tidings: mergeTidings(undefined, abroadTidings(deps.worldSeed, day), day).next,
+  };
 }
 
 /** Stav nové vsi dopočítaný do dneška a její jméno, nebo důvod odmítnutí česky. */

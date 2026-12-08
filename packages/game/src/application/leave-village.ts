@@ -27,7 +27,7 @@ import {
   type Settlers,
 } from '../domain/village';
 import { settlementLandscape } from './enter-game';
-import { foundedVillageState, withMapDiscoveries } from './found-village';
+import { foundedVillageState, withFoundingKnowledge } from './found-village';
 import { NOT_PLAYER_VILLAGE, findPlayerVillage } from './player-villages';
 import type { LandscapeSource, SeedSource, Settlement, SettlementRepository } from './settlements';
 import { updateLivingVillage, updateVillage } from './update-village';
@@ -155,8 +155,8 @@ export async function leaveVillage(
   const to = await deps.villages.create(
     target.settlement.id,
     sonVillageName ?? suggestVillageName(seed),
-    await withMapDiscoveries(
-      deps.villages,
+    await withFoundingKnowledge(
+      deps,
       target.settlement.id,
       travellingVillage(
         departed.settlers,
@@ -170,6 +170,7 @@ export async function leaveVillage(
         },
         input.afterFuneral?.stewardOnTheWay ?? false,
       ),
+      departed.day,
     ),
   );
   if (!to) throw new Error(`Na nové mapě ${target.settlement.id} už ves stojí.`);

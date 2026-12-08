@@ -128,12 +128,13 @@ export interface VillageRepository {
    */
   readonly merchantStopsOf?: (settlementId: string) => Promise<readonly MerchantStop[] | null>;
   /**
-   * Roky novinek mapy (sídla), na které ves stojí (discoveries.md – Šíření): `discoveryYearsAt` ze
-   * seedu světa a políčka sídla, odříznutý nováček (sídlo bez políčka) roky vzniku; neznámé sídlo →
-   * null. Ptá se ves, které některá novinka chybí (`updateVillage`), a založení vsi. Chybí (testy
-   * jádra, kalibrace) – ves zná novinky od prostředního roku (`DISCOVERY_YEARS`).
+   * Co sídlo ví o novinkách (news.md – Objevy z ciziny; plán zpráv – Úloha 3): sídlo s políčkem
+   * světa → `'in-world'` (ves zná novinky jen ze zpráv – přinesou je lidé), odříznutý nováček
+   * (sídlo bez políčka) roky ciziny (`discoveryYearsAt` bez políčka); neznámé sídlo → null. Ptá se
+   * ves ještě nepřevedená na zprávy (`updateVillage`) a založení vsi. Chybí (testy jádra,
+   * kalibrace) – ves zná novinky od prostředního roku (`DISCOVERY_YEARS`).
    */
-  readonly discoveriesOf?: (settlementId: string) => Promise<DiscoveryYears | null>;
+  readonly discoveriesOf?: (settlementId: string) => Promise<DiscoveryYears | 'in-world' | null>;
   /**
    * Den prvního kroku světa dálkových karavan (`caravan_world.started_day` – plán mostů, Rozhodnutí
    * plánu 11); svět karavan ještě nejede → null. Ptá se ves se zastávkami stezky, která kupce ještě

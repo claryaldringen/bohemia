@@ -560,7 +560,7 @@ export function foundVillage(input: VillageFounding): VillageState {
     steward: newSteward(day, settlers?.stewarded === true),
     // nová ves pokřtěného rodu je pokřtěná (christianity.md – Křest rodu)
     ...(settlers ? faithOfSettlers(settlers) : {}),
-    ...(settlers ? knowledgeOfSettlers(settlers) : {}),
+    ...(settlers ? knowledgeOfSettlers(settlers, day) : {}),
     dwellings: [],
     fields: [],
     parts: [],

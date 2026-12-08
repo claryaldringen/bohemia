@@ -1,21 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../../calendar';
 import { discoveryYearsAt, type DiscoveryYears } from '../../../world/discoveries';
-import { DISCOVERY_YEARS } from '../../../world/rules-discoveries';
+import { DISCOVERIES, DISCOVERY_YEARS } from '../../../world/rules-discoveries';
+import { tidingKey, type Tiding } from '../../../world/tidings';
 import { dwellingYearReason } from '../../buildings/log-house';
 import type { VillageState } from '../../types';
 import {
   discoveriesDay,
+  discoveryDayOf,
   discoveryYearOf,
   foundedWithDiscoveries,
   knowsDiscovery,
   needsDiscoveries,
   NOT_YET_KNOWN,
+  tidingsFromDiscoveries,
   withDiscoveries,
 } from '../discoveries';
+import { hearTidings } from '../tidings';
 import { generateLandscape, obstaclesOf, tileCenterWorld } from '../../../landscape';
 import { foundVillage } from '../actions';
-import { migrateVillage } from '../migrations';
+import { migrateVillage, type VillageMigrationContext } from '../migrations';
 
 const jan1 = (year: number): number => dayIndexOf({ year, month: 1, day: 1 });
 
@@ -47,10 +51,19 @@ describe('ves zná novinku (discoveries.md – Kdo novinku zná)', () => {
     expect(dwellingYearReason('srub', jan1(817), known)).toBeNull();
   });
 
-  it('chybí-li některá novinka, ves se ptá úložiště', () => {
+  it('ves ještě nepřevedená na zprávy se ptá úložiště, ves se zprávami ne', () => {
     expect(needsDiscoveries({})).toBe(true);
     expect(needsDiscoveries({ discoveries: { vineyard: 850 } })).toBe(true);
-    expect(needsDiscoveries({ discoveries: { ...DISCOVERY_YEARS } })).toBe(false);
+    // odříznutý nováček s roky ciziny – ptá se, zda už stojí ve světě (plán zpráv – Úloha 3)
+    expect(needsDiscoveries({ discoveries: { ...DISCOVERY_YEARS } })).toBe(true);
+    expect(needsDiscoveries({ tidings: [] })).toBe(false);
+  });
+
+  it('ves ve světě (se zprávami) zná novinku jen ze zprávy (news.md – Objevy z ciziny)', () => {
+    expect(knowsDiscovery({ tidings: [] }, 'wattleHouse', jan1(1499))).toBe(false);
+    const heard: Tiding = { fact: { kind: 'discovery', discovery: 'vineyard' }, since: 4000 };
+    expect(discoveryDayOf({ tidings: [heard] }, 'vineyard')).toBe(4000);
+    expect(knowsDiscovery({ tidings: [heard] }, 'mint', jan1(1499))).toBe(false);
   });
 });
 
@@ -119,6 +132,106 @@ describe('převod a založení (discoveries.md – Převod uložených vsí)', (
     const load = { today: 410, weatherSeed: null, landscape, obstacles, discoveries: years };
     expect(migrateVillage(state, { obstacles, landscape, load }).discoveries).toEqual(years);
     expect(migrateVillage(state, { obstacles, landscape }).discoveries).toBeUndefined();
+  });
+});
+
+describe('novinky jen s lidmi – převod na zprávy (news.md – Objevy z ciziny, bod 6)', () => {
+  const discovery = (d: (typeof DISCOVERIES)[number]): Tiding['fact'] => ({
+    kind: 'discovery',
+    discovery: d,
+  });
+
+  it('ves s roky mapy zná, co prožila, od 1. 1. toho roku; budoucí roky zmizí', () => {
+    const s = tidingsFromDiscoveries(village(jan1(800) + 100, { wattleHouse: 760, vineyard: 870 }));
+    expect(s).not.toHaveProperty('discoveries');
+    expect(discoveryDayOf(s, 'wattleHouse')).toBe(jan1(760));
+    expect(knowsDiscovery(s, 'vineyard', jan1(1499))).toBe(false);
+    // chybějící rok = prostřední rok (jako dosud) – roštová hradba 790 a srub 800 prožité
+    expect(discoveryDayOf(s, 'cribWall')).toBe(jan1(790));
+    expect(discoveryDayOf(s, 'logHouse')).toBe(jan1(800));
+    expect(knowsDiscovery(s, 'chamberWall', jan1(1499))).toBe(false);
+    // podruhé týž objekt
+    expect(tidingsFromDiscoveries(s)).toBe(s);
+  });
+
+  it('ves bez roků i zpráv ve světě zná prostřední roky, které už prožila', () => {
+    const s = tidingsFromDiscoveries(village(jan1(820) + 40));
+    for (const d of DISCOVERIES) {
+      if (DISCOVERY_YEARS[d] <= 820) expect(discoveryDayOf(s, d)).toBe(jan1(DISCOVERY_YEARS[d]));
+      else expect(knowsDiscovery(s, d, jan1(1499))).toBe(false);
+    }
+    // v roce 500 neprožila nic – zprávy prázdné, ale převedená
+    const young = tidingsFromDiscoveries(village(0));
+    expect(young.tidings).toEqual([]);
+    expect(knowsDiscovery(young, 'wattleHouse', jan1(1499))).toBe(false);
+  });
+
+  it('zprávy, které ves už slyšela, zůstanou – dřívější den z roku a ze zprávy', () => {
+    const early: Tiding = { fact: discovery('vineyard'), since: jan1(852) + 90 };
+    const late: Tiding = { fact: discovery('mint'), since: jan1(864) + 90 };
+    const raid: Tiding = { fact: { kind: 'raid', cell: { x: 2, y: 1 }, day: 9 }, since: 10 };
+    const s = tidingsFromDiscoveries({
+      ...village(jan1(865), { vineyard: 860, mint: 862 }),
+      tidings: [late, raid, early],
+    });
+    expect(discoveryDayOf(s, 'vineyard')).toBe(early.since);
+    expect(discoveryDayOf(s, 'mint')).toBe(jan1(862));
+    expect(s.tidings).toContainEqual(raid);
+    // seřazené podle klíče
+    const keys = s.tidings!.map((t) => tidingKey(t.fact));
+    expect(keys).toEqual([...keys].sort());
+  });
+
+  it('pokročilá novinka s předchůdkyní – předchůdkyni zná nejpozději od téhož dne', () => {
+    const s = tidingsFromDiscoveries(village(jan1(900), { logHouse: 780, wattleHouse: 790 }));
+    expect(discoveryDayOf(s, 'logHouse')).toBe(jan1(780));
+    expect(discoveryDayOf(s, 'wattleHouse')).toBe(jan1(780));
+  });
+
+  it('ves se zprávami a bez roků je převedená – týž objekt', () => {
+    const done = { ...village(jan1(855)), tidings: [] } as VillageState;
+    expect(tidingsFromDiscoveries(done)).toBe(done);
+  });
+
+  it('převedená ves zprávy neztratí, ani když všechny zastarají', () => {
+    const s = { ...village(jan1(900)), chronicle: [], tidings: [] } as unknown as VillageState;
+    hearTidings(
+      s,
+      [{ kind: 'raid', cell: { x: 1, y: 1 }, day: jan1(890) }],
+      jan1(900),
+      'merchants',
+    );
+    expect(s.tidings).toEqual([]);
+  });
+
+  it('převod při načtení: odříznutá ves dál roky ciziny, po umístění do světa zprávy', () => {
+    const landscape = generateLandscape(42);
+    const obstacles = obstaclesOf(landscape);
+    const site = tileCenterWorld(landscape, landscape.villageSite.x, landscape.villageSite.y);
+    const state = foundVillage({
+      seed: 7,
+      day: jan1(820),
+      dwellingPosition: { x: site.x, z: site.z, rotation: 0 },
+      obstacles,
+    });
+    const abroad = discoveryYearsAt(5, null);
+    const load = (discoveries: DiscoveryYears | 'in-world'): VillageMigrationContext => ({
+      obstacles,
+      landscape,
+      load: { today: jan1(820) + 10, weatherSeed: null, landscape, obstacles, discoveries },
+    });
+    // odříznutý nováček dostane roky ciziny při založení (`withFoundingKnowledge`)
+    const cut = migrateVillage(foundedWithDiscoveries(state, abroad), load(abroad));
+    expect(cut.discoveries).toEqual(abroad);
+    expect(cut).not.toHaveProperty('tidings');
+    const placed = migrateVillage(cut, load('in-world'));
+    expect(placed).not.toHaveProperty('discoveries');
+    for (const d of DISCOVERIES) {
+      expect(knowsDiscovery(placed, d, jan1(1499))).toBe(abroad[d] <= 820);
+    }
+    // ves se zprávami převod nemění
+    expect(migrateVillage(placed, load('in-world'))).toBe(placed);
+    expect(migrateVillage(placed, load(abroad))).toBe(placed);
   });
 });
 

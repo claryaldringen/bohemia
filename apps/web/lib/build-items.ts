@@ -981,7 +981,7 @@ export const FORT_VARIANTS: readonly (SquaresVariant & { id: FortKind })[] = [
  */
 export function fortVariantsBlocked(
   day: number,
-  known: Pick<VillageState, 'discoveries'>,
+  known: Pick<VillageState, 'discoveries' | 'tidings'>,
 ): Record<string, string> {
   const blocked: Record<string, string> = {};
   for (const v of FORT_VARIANTS) {

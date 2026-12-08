@@ -16,7 +16,7 @@ import {
   OWN_MAP_THERE,
   targetSettlement,
 } from './new-village';
-import { withMapDiscoveries } from './found-village';
+import { withFoundingKnowledge } from './found-village';
 import { recordMigrationLeg } from './migration-leg';
 import type { TravelRepository } from './travel-legs';
 import { findPlayerVillage } from './player-villages';
@@ -145,7 +145,7 @@ async function createVillage(
       // syn odešel z vsi s morem (plán nákaz – Úloha 11)
       ...(record.plague ? { plagueUntil: plagueCarriedUntil(undefined, record.id) } : {}),
     });
-    const known = await withMapDiscoveries(deps.villages, target.settlement.id, state);
+    const known = await withFoundingKnowledge(deps, target.settlement.id, state, record.id);
     const village = await deps.villages.addOnce(target.settlement.id, record.name, {
       ...known,
       origin,

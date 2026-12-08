@@ -146,8 +146,8 @@ function toStamp(row: Omit<VillageStamp, 'lastDay'> & { lastDay: number | null }
 /**
  * Drizzle adaptér portu VillageRepository – optimistické zamykání přes sloupec version. Sídlo
  * může mít víc vsí; první ves sídla zakládá `create` atomicky (zámek řádku sídla). Ze seedu světa
- * `worldSeed` jsou zastávky stezek (`merchantStopsOf`), roky novinek mapy (`discoveriesOf`), seed
- * nákaz s políčkem mapy (`contagionOf`) a řeky kostry k sousedům v okolí vsi;
+ * `worldSeed` jsou zastávky stezek (`merchantStopsOf`), roky ciziny odříznutého nováčka
+ * (`discoveriesOf`), seed nákaz s políčkem mapy (`contagionOf`) a řeky kostry k sousedům v okolí vsi;
  * den prvního kroku světa karavan (`caravanStartDay`) z `caravan_world`
  * (`nearbyRefresh`) – povinný na všech místech, kde se úložiště zakládá.
  */
@@ -220,7 +220,7 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
       return row?.startedDay ?? null;
     },
 
-    async discoveriesOf(settlementId): Promise<DiscoveryYears | null> {
+    async discoveriesOf(settlementId): Promise<DiscoveryYears | 'in-world' | null> {
       if (!UUID.test(settlementId)) return null;
       const [row] = await db
         .select({ x: settlement.gridX, y: settlement.gridY })
@@ -228,9 +228,10 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
         .where(eq(settlement.id, settlementId))
         .limit(1);
       if (!row) return null;
-      // odříznutý nováček (sídlo bez políčka) zná novinky od roku vzniku (discoveries.md – Šíření)
-      const cell = row.x === null || row.y === null ? null : { x: row.x, y: row.y };
-      return discoveryYearsAt(worldSeed, cell);
+      // ves ve světě zná novinky jen ze zpráv (news.md – Objevy z ciziny); odříznutý nováček (sídlo
+      // bez políčka) od roku ciziny (plán zpráv – Rozhodnutí plánu 4)
+      if (row.x !== null && row.y !== null) return 'in-world';
+      return discoveryYearsAt(worldSeed, null);
     },
 
     async contagionOf(settlementId): Promise<ContagionMap | null> {

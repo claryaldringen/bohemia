@@ -1,5 +1,7 @@
 import { TOTAL_GAME_DAYS } from '../../calendar';
 import type { Discovery } from '../../world/rules-discoveries';
+import { mergeTidings, type TidingFact } from '../../world/tidings';
+import { tidingsToCarry } from '../core/tidings';
 import { newSteward } from '../steward/steward-state';
 import type { Landscape } from '../../landscape';
 import { cloneState } from '../core/clone';
@@ -146,10 +148,16 @@ export interface Settlers {
    */
   rodBaptizedDay?: number;
   /**
-   * Roky novinek staré vsi (discoveries.md – Kdo novinku zná): osadníci si znalost odnesou, nová ves
-   * zná, co znala stará, plus co zná její mapa. Chybí – stará ves roky nenesla.
+   * Roky novinek staré vsi (discoveries.md – Kdo novinku zná): osadníci si znalost odnesou – jen ves,
+   * která roky ještě nese (odříznutý nováček, ves uložená před zprávami). Chybí – stará ves roky
+   * nenesla.
    */
   discoveries?: Partial<Record<Discovery, number>>;
+  /**
+   * Zprávy staré vsi v den odchodu (news.md – Objevy z ciziny, bod 4; `tidingsToCarry`): nová ves
+   * je zná od založení. Chybí – stará ves zprávy nevedla.
+   */
+  tidings?: TidingFact[];
 }
 
 /**
@@ -690,7 +698,7 @@ export function departLeavers(
         : {}),
       ...(options.stewarded ? { stewarded: true as const } : {}),
       ...settlersFaith(state),
-      ...settlersKnowledge(state),
+      ...settlersKnowledge(state, day),
     },
   };
 }
@@ -701,18 +709,34 @@ function settlersFaith(state: Pick<VillageState, 'faith'>): { rodBaptizedDay?: n
   return day === undefined ? {} : { rodBaptizedDay: day };
 }
 
-/** Roky novinek staré vsi, které si osadníci nesou (`Settlers.discoveries`). */
-function settlersKnowledge(state: Pick<VillageState, 'discoveries'>): {
-  discoveries?: Partial<Record<Discovery, number>>;
-} {
-  return state.discoveries === undefined ? {} : { discoveries: { ...state.discoveries } };
+/**
+ * Co si osadníci odnesou ze staré vsi v den `day` (news.md – Objevy z ciziny, bod 4): roky novinek
+ * (`Settlers.discoveries`) a zprávy (`Settlers.tidings` – `tidingsToCarry`).
+ */
+function settlersKnowledge(
+  state: Pick<VillageState, 'discoveries' | 'tidings'>,
+  day: number,
+): Pick<Settlers, 'discoveries' | 'tidings'> {
+  return {
+    ...(state.discoveries === undefined ? {} : { discoveries: { ...state.discoveries } }),
+    ...(state.tidings === undefined ? {} : { tidings: tidingsToCarry(state, day) }),
+  };
 }
 
-/** Roky novinek nové vsi z osadníků (mapa je pak sníží `foundedWithDiscoveries`). */
-export function knowledgeOfSettlers(settlers: Pick<Settlers, 'discoveries'>): {
-  discoveries?: Partial<Record<Discovery, number>>;
-} {
-  return settlersKnowledge(settlers);
+/**
+ * Co nová ves ví od osadníků v den založení `day`: roky novinek (mapa je pak sníží
+ * `foundedWithDiscoveries`) a zprávy – od dne `day`, bez kroniky (`mergeTidings`).
+ */
+export function knowledgeOfSettlers(
+  settlers: Pick<Settlers, 'discoveries' | 'tidings'>,
+  day: number,
+): Pick<VillageState, 'discoveries' | 'tidings'> {
+  return {
+    ...(settlers.discoveries === undefined ? {} : { discoveries: { ...settlers.discoveries } }),
+    ...(settlers.tidings === undefined
+      ? {}
+      : { tidings: mergeTidings(undefined, settlers.tidings, day).next }),
+  };
 }
 
 /** Víra nové vsi z osadníků – jen den křtu rodu (zničená posvátná místa patří staré vsi). */
@@ -824,7 +848,7 @@ export function travellingVillage(
     ...(settlers.emigrants.length > 0 ? { emigrants: settlers.emigrants } : {}),
     ...(horses.length > 0 ? { looseHorses: horses } : {}),
     ...faithOfSettlers(settlers),
-    ...knowledgeOfSettlers(settlers),
+    ...knowledgeOfSettlers(settlers, day),
     // vůdce odchodu ves na cestě drží až do založení (`settlersOf`)
     journey: {
       ...journey,
@@ -892,7 +916,7 @@ export function settlersOf(state: VillageState): Settlers {
       ? { stewarded: true as const }
       : {}),
     ...settlersFaith(state),
-    ...settlersKnowledge(state),
+    ...settlersKnowledge(state, state.lastDay),
   };
 }
 

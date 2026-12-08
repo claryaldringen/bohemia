@@ -323,7 +323,7 @@ function workshopVariants(
   stock: Record<StockResource, number>,
   day: number,
   locked: string | null,
-  known: Pick<VillageState, 'discoveries'>,
+  known: Pick<VillageState, 'discoveries' | 'tidings'>,
 ): NonNullable<BuildOption['variants']> {
   const variants: NonNullable<BuildOption['variants']> = {};
   for (const type of ['vypleteny', 'srub'] as const) {
