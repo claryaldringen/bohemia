@@ -787,6 +787,8 @@ export interface VillageView {
     structure?: AbandonedStructure;
     /** Jak zanikl most (`bridge-lost` – bridges.md; `cut` – přesekal nepřítel). */
     cause?: BridgeLoss;
+    /** Požár založil nepřítel (`fire` – útok skupiny na stavbu, groups.md 31–35). */
+    arson?: true;
     /** Kolik kusů kterého druhu se porazilo navíc (`emergency-slaughter` – diet.md). */
     animals?: Partial<Record<HerdSpecies, number>>;
     /** Kdo přišel od souseda a odkud (`newcomer` – trade.md, Výměna lidí). */

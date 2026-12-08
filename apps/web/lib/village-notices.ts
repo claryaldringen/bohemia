@@ -157,6 +157,8 @@ export type NoticeKind =
   | 'bridge-repaired'
   /** Nepřítel přesekal pilíře dřevěného mostu vsi (bridges.md – Zničení ve válce). */
   | 'bridge-cut'
+  /** Nepřítel zapálil stavbu vsi (groups.md – Rozhodnutí Martina 31–35). */
+  | 'arson'
   /** Upozornění z jiné vsi hráče (migration.md – Víc vsí jednoho hráče). */
   | 'other-rationing'
   | 'other-hungry'
@@ -510,6 +512,9 @@ const CHRONICLE_NOTICES: Partial<
     entry.cause === 'cut'
       ? { kind: 'bridge-cut', tone: 'warn', text: 'Nepřítel přesekal most' }
       : null,
+  // požár založil nepřítel (groups.md – 31–35); náhodný požár bez upozornění
+  fire: (entry) =>
+    entry.arson ? { kind: 'arson', tone: 'warn', text: 'Nepřítel zapálil dům' } : null,
   slaughter: (entry) => ({
     kind: 'slaughter',
     tone: 'info',

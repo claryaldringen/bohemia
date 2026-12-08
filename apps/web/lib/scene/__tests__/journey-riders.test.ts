@@ -14,6 +14,7 @@ import {
   selectedRider,
   withCutAxes,
   CUT_FRONT_MEN,
+  LIGHT_FRONT_MEN,
   type SceneJourney,
 } from '../journey-riders';
 
@@ -487,5 +488,27 @@ describe('journeyHerdFigures – stádo a odvedení za hloučkem (plán 2026-12-
     expect(still.figures.every((f) => f.clip === 'idle')).toBe(true);
     expect(still.animals.every((a) => a.speed === 0)).toBe(true);
     expect(journeyHerdFigures(poses, [journey()])).toEqual({ figures: [], animals: [] });
+  });
+});
+
+describe('zapalování stavby (groups.md – 31–35)', () => {
+  const HOUSE = { x: 200, z: 80 };
+  const men = ['1', '2', '3', '4', '5', '6', '7'].map((k) => man(k, k === '1', k === '1'));
+  const lighting = journey({ pos: HOUSE, arrived: true, men, lighting: HOUSE });
+
+  it('první kruh po obvodu podpaluje čelem ke stavbě, další čekají dál', () => {
+    const poses = journeyFormation(lighting, { x: 0, z: 1 });
+    const working = poses.filter((p) => p.work === 'seed');
+    expect(working).toHaveLength(LIGHT_FRONT_MEN);
+    for (const p of working) {
+      const d = Math.hypot(p.x - HOUSE.x, p.z - HOUSE.z);
+      expect(d).toBeGreaterThan(3);
+      expect(d).toBeLessThan(6);
+      // hledí ke středu stavby
+      expect(p.hx * (HOUSE.x - p.x) + p.hz * (HOUSE.z - p.z)).toBeGreaterThan(0);
+    }
+    expect(poses.find((p) => p.key === '7')?.work).toBeUndefined();
+    const { figures } = journeyFigures(poses);
+    expect(figures.filter((f) => f.clip === 'seed')).toHaveLength(LIGHT_FRONT_MEN);
   });
 });

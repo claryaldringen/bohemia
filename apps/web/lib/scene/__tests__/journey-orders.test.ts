@@ -4,6 +4,7 @@ import {
   caravanAttackTarget,
   villageAttackTarget,
   bridgeAttackTarget,
+  buildingAttackTarget,
   EDGE_BAND_M,
   edgeDirection,
   orderClick,
@@ -201,5 +202,22 @@ describe('bridgeAttackTarget (bridges.md – Zničení ve válce)', () => {
     expect(bridgeAttackTarget({ kind: 'dwelling', id: 3 }, VILLAGE, true)).toBeNull();
     expect(bridgeAttackTarget(null, VILLAGE, true)).toBeNull();
     expect(bridgeAttackTarget({ kind: 'bridge', id: 7 }, null, true)).toBeNull();
+  });
+});
+
+describe('buildingAttackTarget (groups.md – 31–35)', () => {
+  const VILLAGE = { villageId: 'knezice', atWar: true };
+
+  it('obydlí vsi ve válce jen tlačítkem Útok – zapálit; v míru a pravým tlačítkem nájezd', () => {
+    expect(
+      buildingAttackTarget({ kind: 'dwelling', id: 3 }, { ...VILLAGE, atWar: false }, true),
+    ).toBeNull();
+    expect(buildingAttackTarget({ kind: 'dwelling', id: 3 }, VILLAGE, true)).toEqual({
+      villageId: 'knezice',
+      dwellingId: 3,
+    });
+    expect(buildingAttackTarget({ kind: 'dwelling', id: 3 }, VILLAGE, false)).toBeNull();
+    expect(buildingAttackTarget({ kind: 'bridge', id: 7 }, VILLAGE, true)).toBeNull();
+    expect(buildingAttackTarget({ kind: 'dwelling', id: 3 }, null, true)).toBeNull();
   });
 });

@@ -191,6 +191,8 @@ export function chronicle(state: VillageState, name: string): VillageView['chron
         : {}),
       // zánik mostu – upozornění, když most přesekal nepřítel (bridges.md – Zničení ve válce)
       ...(event.kind === 'bridge-lost' ? { cause: event.cause } : {}),
+      // požár založil nepřítel – upozornění (groups.md 31–35)
+      ...(event.kind === 'fire' && event.arson ? { arson: true as const } : {}),
       ...(event.kind === 'newcomer'
         ? {
             group: event.group,

@@ -137,6 +137,23 @@ describe('parseExpeditionInput', () => {
     }
   });
 
+  it('Útok na stavbu: ves a id obydlí (groups.md – 31–35); jinak null', () => {
+    const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
+    const target = { villageId: 'v7', dwellingId: 4 };
+    expect(command({ kind: 'attack', target, force: true })).toEqual({
+      kind: 'attack',
+      target,
+      force: true,
+    });
+    for (const bad of [
+      { kind: 'attack', target: { villageId: 'v7', dwellingId: -1 }, force: true },
+      { kind: 'attack', target: { villageId: '', dwellingId: 4 }, force: true },
+      { kind: 'attack', target: { villageId: 'v7', dwellingId: 4, bridgeId: 1 }, force: true },
+    ]) {
+      expect(command(bad)).toBeUndefined();
+    }
+  });
+
   it('Útok na most: ves a id mostu (bridges.md – Zničení ve válce); jinak null', () => {
     const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
     const target = { villageId: 'v7', bridgeId: 12 };

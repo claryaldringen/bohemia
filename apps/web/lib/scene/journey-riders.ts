@@ -117,6 +117,11 @@ export interface SceneJourney extends Pick<
    * Hlouček, který neseká, – chybí.
    */
   cutting?: { pos: Pos; axis?: Pos };
+  /**
+   * Muži hloučku zapalují stavbu (groups.md – 31–35; `PartyView.groups[].lighting`): střed stavby.
+   * Hlouček, který nezapaluje, – chybí.
+   */
+  lighting?: Pos;
 }
 
 /** Vůz s jídlem hloučku ve scéně (`SceneJourney.carts`). */
@@ -143,8 +148,11 @@ export interface RiderPose {
   led: boolean;
   /** Rychlost (m/s) – klip postavy a krok koně; 0 stojí. */
   speed: number;
-  /** Seká pilíř mostu (klip sekery – `fell`, cestou `walk-axe`); jinak chybí. */
-  work?: 'fell';
+  /**
+   * Seká pilíř mostu (klip sekery – `fell`, cestou `walk-axe`), nebo podpaluje stavbu (`seed` –
+   * pohyb paže jako u palisády ohněm ve fázi hoření); jinak chybí.
+   */
+  work?: 'fell' | 'seed';
 }
 
 /** Bod hloučku ve světě: střed, směr a místo (vpravo, vpřed) – jako pochod (army.ts). */
@@ -168,6 +176,7 @@ function rank(m: SceneJourneyMan): number {
  */
 export function journeyFormation(j: SceneJourney, heading: Pos): RiderPose[] {
   if (j.cutting) return cutFormation(j, j.cutting, heading);
+  if (j.lighting) return lightFormation(j, j.lighting);
   const men = j.men
     .map((m, index) => ({ m, index }))
     .sort((a, b) => rank(a.m) - rank(b.m) || a.index - b.index);
@@ -250,6 +259,50 @@ function cutFormation(
       led: m.led || (m.mounted && works),
       speed: 0,
       ...(works ? { work: 'fell' as const } : {}),
+    };
+  });
+}
+
+/** Kolik mužů podpaluje stavbu najednou – po obvodu (návrh Clauda). */
+export const LIGHT_FRONT_MEN = 6;
+/** Poloměr kruhu podpalovačů kolem středu stavby a odstup dalších řad (m). */
+const LIGHT_RADIUS_M = 4.5;
+const LIGHT_ROW_M = 2;
+
+/**
+ * Muži u zapalované stavby (groups.md – Rozhodnutí Martina 31–35): první kruh (nejvýš
+ * `LIGHT_FRONT_MEN`, ne ranění) stojí po obvodu stavby čelem k ní a podpaluje (`work` – `seed`;
+ * jezdec sesedl, kůň stojí vedle); ostatní v dalším kruhu, ranění vzadu.
+ */
+function lightFormation(j: SceneJourney, at: Pos): RiderPose[] {
+  const men = j.men
+    .map((m, index) => ({ m, index }))
+    .sort((a, b) => Number(a.m.wounded) - Number(b.m.wounded) || a.index - b.index);
+  return men.map(({ m }, i) => {
+    const ring = Math.floor(i / LIGHT_FRONT_MEN);
+    const inRing = Math.min(LIGHT_FRONT_MEN, men.length - ring * LIGHT_FRONT_MEN);
+    const angle = (2 * Math.PI * (i % LIGHT_FRONT_MEN)) / inRing + ring * 0.4;
+    const r = LIGHT_RADIUS_M + ring * LIGHT_ROW_M;
+    const out = { x: Math.sin(angle), z: Math.cos(angle) };
+    const works = ring === 0 && !m.wounded;
+    return {
+      journeyId: j.journeyId,
+      own: j.own,
+      key: m.key,
+      personId: m.personId,
+      ...(j.villageId === undefined ? {} : { villageId: j.villageId }),
+      x: at.x + out.x * r,
+      z: at.z + out.z * r,
+      // čelem ke stavbě
+      hx: -out.x,
+      hz: -out.z,
+      mounted: m.mounted && !works,
+      lord: m.lord,
+      wounded: m.wounded,
+      look: m.look,
+      led: m.led || (m.mounted && works),
+      speed: 0,
+      ...(works ? { work: 'seed' as const } : {}),
     };
   });
 }

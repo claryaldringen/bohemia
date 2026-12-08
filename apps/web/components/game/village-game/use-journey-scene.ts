@@ -14,6 +14,7 @@ import {
   type ExpeditionView,
 } from '@/lib/journey-view';
 import { fightWarOf } from '@/lib/war-scene-view';
+import { wrecksOf } from '@/lib/journey-wrecks';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import type { SceneJourney } from '@/lib/scene/journey-riders';
 
@@ -43,6 +44,10 @@ export function useJourneyScene({
   useEffect(() => {
     scene?.setJourneys(journeys);
   }, [scene, journeys]);
+  // most padl, obydlí hoří – hned z výprav, ne až ves dostane událost (groups.md 31–35)
+  useEffect(() => {
+    scene?.setJourneyWrecks(villageId === null ? null : wrecksOf(visitors));
+  }, [scene, visitors, villageId]);
   // boj skupin na mapě vsi (plán 2026-12-06-groups – Úloha A4) – tažení na mapě má přednost
   const fight = useMemo(() => sceneFightOf({ own, visitors, cell }), [own, visitors, cell]);
   // kdo je který bojovník – výběr a Útok ve scéně boje (Úloha B6)

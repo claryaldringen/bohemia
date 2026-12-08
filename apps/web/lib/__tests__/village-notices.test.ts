@@ -819,6 +819,19 @@ describe('newNotices – porážka a spřežení (diet.md, oxen.md)', () => {
     ]);
   });
 
+  it('nepřítel zapálil dům – upozornění; náhodný požár ne (groups.md 31–35)', () => {
+    const fire = (day: number, arson: boolean): VillageView['chronicle'][number] => ({
+      ...entry(day, 'fire', ''),
+      ...(arson ? { arson: true as const } : {}),
+    });
+    const after = view({ dayIndex: 1010, chronicle: [fire(1009, true), fire(1008, false)] });
+    const notices = newNotices(view({ dayIndex: 1000 }), after);
+    // požár má vlastní upozornění; nepřítel navíc jedno
+    expect(notices.filter((n) => n.kind === 'arson')).toEqual([
+      { kind: 'arson', tone: 'warn', text: 'Nepřítel zapálil dům' },
+    ]);
+  });
+
   it('nepřítel přesekal most – upozornění vsi, které most patřil; jiný zánik mostu ne (bridges.md)', () => {
     const lost = (
       day: number,

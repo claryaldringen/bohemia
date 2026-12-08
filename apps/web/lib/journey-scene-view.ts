@@ -13,6 +13,7 @@ import { demolitionSiteProgress } from './demolition-view';
 import { sceneFortifications } from './fort-view';
 import type {
   SceneKiln,
+  SceneBurningHouse,
   SceneKilnRemnant,
   SceneSacred,
   SceneThreshingFloor,
@@ -79,10 +80,13 @@ export function foreignJourneySelection(
 export function seenSceneKey(seen: SeenCell | null): string {
   if (!seen) return '';
   // most, který týž den padl, má týž den záznamu – klíč nese i zánik (scéna nakreslí zbytky pilot)
+  // týž den chycené obydlí (zapálila ho výprava – groups.md 31–35) také
   const part = (p: SeenPart): string =>
     p.data.kind === 'bridge' && p.data.gone
       ? `${p.key}@${p.day}~${p.data.gone}`
-      : `${p.key}@${p.day}`;
+      : p.data.kind === 'dwelling' && p.data.burning
+        ? `${p.key}@${p.day}~burning`
+        : `${p.key}@${p.day}`;
   return `${seen.villageId ?? ''}|${seen.parts.map(part).join(',')}`;
 }
 
@@ -102,6 +106,7 @@ export function seenVillageOf(seen: SeenCell | null, landscape: Landscape): Scen
   const ruins: NonNullable<SceneVillage['ruins']> = [];
   const forts: NonNullable<SceneVillage['forts']> = [];
   const bridges: NonNullable<SceneVillage['bridges']> = [];
+  const burning: SceneBurningHouse[] = [];
   for (const part of seen.parts) {
     const d: SeenData = part.data;
     switch (d.kind) {
@@ -131,6 +136,17 @@ export function seenVillageOf(seen: SeenCell | null, landscape: Landscape): Scen
                 ...(d.condition < 1 ? { condition: Math.round(d.condition * 1000) / 1000 } : {}),
               },
         );
+        // obydlí zapálené výpravou hoří hned (`seenWithWrecks`; groups.md 31–35) – den záznamu
+        if (d.burning && d.demolition === undefined) {
+          burning.push({
+            id: d.id,
+            x: d.position.x,
+            z: d.position.z,
+            type: d.type,
+            rotation: d.position.rotation,
+            started: true,
+          });
+        }
         break;
       }
       case 'site':
@@ -253,6 +269,8 @@ export function seenVillageOf(seen: SeenCell | null, landscape: Landscape): Scen
   if (ruins.length > 0) scene.ruins = ruins;
   if (forts.length > 0) scene.forts = forts;
   if (bridges.length > 0) scene.bridges = bridges;
+  const fireDay = seen.parts.find((p) => p.data.kind === 'dwelling' && p.data.burning)?.day;
+  if (burning.length > 0 && fireDay !== undefined) scene.fire = { day: fireDay, burning };
   return scene;
 }
 

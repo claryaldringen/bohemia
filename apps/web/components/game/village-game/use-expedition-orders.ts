@@ -34,6 +34,7 @@ import type { ScenePerson } from '@/lib/person-view';
 import {
   attackTarget,
   bridgeAttackTarget,
+  buildingAttackTarget,
   caravanAttackTarget,
   villageAttackTarget,
   edgeDirection,
@@ -455,8 +456,8 @@ export function useExpeditionOrders({
     };
     // člověk skupiny pod kurzorem jako cíl Útoku (`force` – tlačítkem Útok na kohokoli živého),
     // jinak karavana kupců (jen tlačítkem Útok – Úloha B14), jinak most vsi (jen tlačítkem Útok –
-    // přeseknout pilíře, bridges.md – Zničení ve válce), jinak stavba, člověk nebo dobytek vsi
-    // cizí mapy – Útok na ves (Úloha B4b)
+    // přeseknout pilíře, bridges.md – Zničení ve válce), jinak obydlí vsi (jen tlačítkem Útok –
+    // zapálit za války, groups.md – 31–35), jinak stavba, člověk nebo dobytek vsi cizí mapy – Útok na ves
     const targetAt = (
       screen: { x: number; y: number },
       force: boolean,
@@ -476,7 +477,11 @@ export function useExpeditionOrders({
       if (!village && bridgeVillageId === null) return null;
       const hit = orderScene.villageTargetAt(screen.x, screen.y);
       const bridge = bridgeVillageId === null ? null : { villageId: bridgeVillageId };
-      return bridgeAttackTarget(hit, bridge, force) ?? villageAttackTarget(hit, village, force);
+      return (
+        bridgeAttackTarget(hit, bridge, force) ??
+        buildingAttackTarget(hit, village, force) ??
+        villageAttackTarget(hit, village, force)
+      );
     };
     orderScene.setOrderMode({
       order: (point, screen) => {

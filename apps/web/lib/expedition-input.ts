@@ -38,8 +38,8 @@ function parseCarts(value: unknown): number[] | null {
  * Útok na skupinu (groups.md – Rozhodnutí plánu 2 a 3): `{ kind: 'attack', target: { journeyId,
  * partyId, personId? }, force }` – id výpravy neprázdný řetězec (nejvýš 64 znaků), skupina a člověk
  * nezáporná celá čísla, `force` boolean; nebo Útok na ves `target: { villageId, personId? }`, na
- * karavanu kupců `target: { caravanKey }`, nebo na most vsi `target: { villageId, bridgeId }`; jinak
- * null.
+ * karavanu kupců `target: { caravanKey }`, na most vsi `target: { villageId, bridgeId }`, nebo na
+ * dřevěnou stavbu `target: { villageId, dwellingId }`; jinak null.
  */
 function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
   const { target, force } = value;
@@ -63,6 +63,16 @@ function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
     }
     if (villageId.length === 0 || villageId.length > 64) return null;
     return { kind: 'attack', target: { villageId, bridgeId }, force };
+  }
+  // Útok na stavbu (groups.md – 31–35): `{ villageId, dwellingId }` – jako most, obydlí nezáporné
+  // celé číslo, nic navíc
+  if ('dwellingId' in target) {
+    const { villageId, dwellingId } = target;
+    if (Object.keys(target).length !== 2 || typeof villageId !== 'string' || !id(dwellingId)) {
+      return null;
+    }
+    if (villageId.length === 0 || villageId.length > 64) return null;
+    return { kind: 'attack', target: { villageId, dwellingId }, force };
   }
   // Útok na ves (Úloha B4b): `{ villageId, personId? }` – neprázdné id vsi (nejvýš 64 znaků),
   // vesničan v boji nájezdu (řízení mužů v nájezdu) nezáporné celé číslo, nic navíc

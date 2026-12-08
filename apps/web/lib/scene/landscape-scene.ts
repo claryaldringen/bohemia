@@ -87,6 +87,7 @@ import { SceneSelection, type DraftListener, type PersonListener } from './scene
 import { SceneWarView, type JourneyHit } from './scene-war';
 import { withoutMen } from './expedition-choreo';
 import { journeyHorseIds, withCutAxes, type SceneJourney } from './journey-riders';
+import { withWrecks, wrecksKey, type SceneWrecks } from '../journey-wrecks';
 import { sceneTravellers } from './travellers';
 import { HUNT_DOGS_MAX, withoutHuntDogs } from './hunt-scene';
 import type { HuntStats } from './hunt-renderer';
@@ -240,6 +241,8 @@ export class LandscapeScene {
   /** Prvky prémiové krajiny (premium-sites.ts) – obtisky, přístaviště, kůly, úly, tůňky. */
   private premiumSites: PremiumSites | null = null;
   private village: VillageRenderer | null = null;
+  /** Zničené od výprav, o kterém ves ještě neví (`setJourneyWrecks`). */
+  private wrecks: SceneWrecks | null = null;
   /** Domácí zvířata vsi (ozdoba) – slepice u obydlí, stáda na loukách a v lese. */
   private livestock: VillageLivestock | null = null;
   /** Divoká zvěř u vsi (wildlife.md – Ve scéně) – terén sdílí s dobytkem. */
@@ -710,6 +713,16 @@ export class LandscapeScene {
    * Vykreslí ves (inkrementálně – přestaví jen obydlí a pole, která se změnila; krajina zůstane).
    * Jde volat kdykoli, i před dokončením `setLandscape` – ves se pak ukáže s krajinou.
    */
+  /**
+   * Zničené od výprav ve vsi scény (`wrecksOf` z návštěvníků – groups.md 31–35): přeseknutý most
+   * a hořící obydlí hned, ne až ves dostane událost. Změna ves přestaví; null – nic.
+   */
+  setJourneyWrecks(wrecks: SceneWrecks | null): void {
+    if (this.disposed || wrecksKey(wrecks) === wrecksKey(this.wrecks)) return;
+    this.wrecks = wrecks;
+    if (this.villageSource) this.setVillage(this.villageSource);
+  }
+
   setVillage(source: SceneVillage): void {
     if (this.disposed) return;
     this.villageSource = source;
@@ -717,9 +730,17 @@ export class LandscapeScene {
     if (source.churches || this.churchList.length > 0) this.setChurches(source.churches ?? []);
     // karavany se dohrají ve skutečném čase, i když je data dalšího dne už nemají; psi s honci
     // lovu nejsou u dvorce
-    const village = withoutHuntDogs(
-      this.activities.apply(source, Date.now(), (day) => this.village?.gameDayWindow(day) ?? null),
-      this.huntDogs,
+    // co výpravy ve vsi zničily dřív, než se to ves dozví – most padl, obydlí hoří (groups.md 31–35)
+    const village = withWrecks(
+      withoutHuntDogs(
+        this.activities.apply(
+          source,
+          Date.now(),
+          (day) => this.village?.gameDayWindow(day) ?? null,
+        ),
+        this.huntDogs,
+      ),
+      this.wrecks,
     );
     this.villageState = village;
     this.syncLitBands();

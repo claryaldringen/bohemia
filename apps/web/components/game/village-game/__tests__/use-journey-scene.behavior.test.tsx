@@ -18,6 +18,7 @@ vi.mock('@/hooks/use-travellers', () => ({ useTravellers: (): unknown[] => [] })
 const setHunt = vi.fn();
 const scene = {
   setJourneys: vi.fn(),
+  setJourneyWrecks: vi.fn(),
   setHunt,
   setJourneyFight: vi.fn(),
   setTravellers: vi.fn(),

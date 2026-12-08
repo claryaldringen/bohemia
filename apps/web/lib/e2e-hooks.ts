@@ -60,7 +60,7 @@ export interface E2EHooks {
       led: boolean;
       speed: number;
       /** Seká pilíř mostu (klip sekery). */
-      work?: 'fell';
+      work?: 'fell' | 'seed';
     }[];
     banner: { x: number; z: number } | null;
     /** Bojovníci boje skupin ve scéně – vlastní a vybraní (kroužek výběru; Úloha B6). */

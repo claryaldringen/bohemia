@@ -160,3 +160,18 @@ export function bridgeAttackTarget(
   if (hit?.kind !== 'bridge' || !village || !force) return null;
   return { villageId: village.villageId, bridgeId: hit.id };
 }
+
+/**
+ * Cíl Útoku z obydlí pod kurzorem (groups.md – Rozhodnutí Martina 31–35; i dílna a dvorec): obydlí
+ * cizí vsi scény (`village`), s jejímž rodem je rod hráče ve válce, tlačítkem Útok (`force`) – muži
+ * ho zapálí. V míru je tlačítko Útok na obydlí dál Útok na ves (nájezd začne válku), pravé tlačítko
+ * za války také (návrh Clauda – Doplnění při 31–35). Zda stavba stojí, ověří server.
+ */
+export function buildingAttackTarget(
+  hit: VillageTarget | null,
+  village: { villageId: string; atWar: boolean } | null,
+  force: boolean,
+): AttackTarget | null {
+  if (hit?.kind !== 'dwelling' || !village?.atWar || !force) return null;
+  return { villageId: village.villageId, dwellingId: hit.id };
+}

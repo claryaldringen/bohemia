@@ -1943,11 +1943,14 @@ export function chronicleText(event: ChronicleEvent, villageName: string, seed?:
         : 'Stavba zbourána.';
     case 'weather':
       return weatherText(event.summer, event.winter);
-    case 'fire':
-      return fireText(
+    case 'fire': {
+      const text = fireText(
         event.burnedDwellingIds.length,
         event.collapsedDwellingIds?.length ?? event.burnedDwellingIds.length,
       );
+      // požár založil nepřítel (groups.md – 31–35)
+      return event.arson ? `Nepřítel zapálil dům. ${text}` : text;
+    }
     case 'flood':
       return floodText(event);
     case 'bridge-lost':
