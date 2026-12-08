@@ -244,7 +244,6 @@ export {
   currentGrainPits,
   grainInPitsKg,
   grainStoresKeep,
-  isPitFillingDay,
   looseGrainKg,
   openGrainPits,
   villageGrainPits,

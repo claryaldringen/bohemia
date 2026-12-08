@@ -9,6 +9,7 @@ import { ironTripHelpers } from '../crafts/cart-iron';
 import { craftHarvestLabor, craftLightLabor } from '../crafts/crafts';
 import { harvestHelperLabor, weedingChildren } from '../fields/harvest-hands';
 import { tillableRemaining } from '../fields/field-progress';
+import { expectedNetKg } from '../fields/fields';
 import { daylightFactor } from './daylight';
 import {
   lordApartIds,
@@ -42,7 +43,6 @@ import { morningWater, ploughWindowsToday } from './morning-water';
 import { grainPitTask } from '../fields/grain-pits';
 import { chooseGrainPitSite } from '../fields/grain-pit-site';
 import {
-  canThresh,
   villageSheaves,
   threshForFoodKg,
   threshSeasonTasks,
@@ -61,9 +61,7 @@ import {
   DAY_WORK_ORDER,
   DOMESTIC,
   GRAIN_PITS,
-  HARVEST_DAY,
   LABOR_PER_DAY,
-  LATE_HARVEST_DAY,
   ORCHARD_WINDOWS,
   VINEYARD_WINDOWS,
   WEEDING_CHILDREN,
@@ -87,14 +85,14 @@ import {
   cropTaskDone,
   cropTaskRemaining,
   cropTaskWindows,
+  cropsAfield,
   lateSpringCrop,
   ploughRemaining,
-  seasonCrop,
   seasonCrops,
   sowPerTill,
+  sownShare,
   windowEndOf,
   type CropTask,
-  springCrop,
   withOnceWeedingRates,
   withoutWinterWeeding,
 } from './year-plan';
@@ -271,21 +269,6 @@ export function fieldTasks(
  */
 function flaxHarvest(crop: Crop, name: CropTask): boolean {
   return crop === 'flax' && name === 'harvest';
-}
-
-/**
- * Čeká ves letos ještě na žeň obilí (plán letošního roku jař, nebo ozim žatý i v srpnu – fields.md,
- * Žně i v srpnu – nesklidil, do HARVEST_DAY; v září jař, kterou srpen nedosklidil – Žeň jaře
- * i v září)? Pak přijde další vymlácené zrno a neúplná obilná jáma počká (production-chains.md –
- * Obilné jámy).
- */
-export function springHarvestAhead(state: VillageState, month: number): boolean {
-  if (month === LATE_HARVEST_DAY.month && lateSpringCrop(state)) return true;
-  const plan = state.season;
-  if (!plan || month > HARVEST_DAY.month) return false;
-  const ahead = (work: CropWork | undefined): boolean =>
-    work !== undefined && work.harvestedKg === null && work.partIds.length > 0;
-  return ahead(springCrop(plan)) || ahead(seasonCrop(plan, 'winter'));
 }
 
 /** Pořadí výmlatu za všemi polními úlohami všech plodin (shoda konce okna ve skupině dne). */
@@ -537,7 +520,7 @@ function dayTaskList(ctx: WorkDay, plough: PloughDay): DayTaskList {
   dayTasks.push(...villageDayTasks(ctx));
   // pořadí důležitosti prací dne (fields.md – Pořadí důležitosti polních prací a výmlat do zimy)
   dayTasks.sort(dayTaskOrder);
-  return { owned, dayTasks, moreGrain: pits.moreGrain, pitSite: pits.pitSite };
+  return { owned, dayTasks, pitSite: pits.pitSite };
 }
 
 /**
@@ -566,34 +549,56 @@ function threshDayTasks(ctx: WorkDay): DayTask[] {
 }
 
 /**
- * Obilné jámy (production-chains.md – Obilné jámy): vymlácené zrno z humna do jam po polních
- * pracích a výmlatu – v době plnění jam (do zámrazu) za setím ozimu, před stavbami; neúplnou
- * jámu až po výmlatu letošní úrody (ve snopech nic, co ves vymlátí, a jař sklizená).
+ * Zrno, které ves čeká (kg – fields.md, Obilné jámy, Změna 8. 12. 2026; odhad návrh Clauda): ve
+ * snopech a na osetých polích obilí (ozim a jař letošní práce i jař, kterou srpen nedosklidil –
+ * `cropsAfield`), které ještě nejsou sklizené: zasetý podíl dílů s obvyklou čistou úrodou
+ * (`expectedNetKg` – jak ji ves odhaduje při osevu), bez toho, co z nich už šlo do snopů.
+ */
+export function awaitedGrainKg(
+  state: VillageState,
+  day: number,
+  partsById: ReadonlyMap<number, FieldPart>,
+): number {
+  let kg = villageSheaves(state).grainKg;
+  for (const { crop, work } of cropsAfield(state)) {
+    if ((crop !== 'winter' && crop !== 'spring') || work.harvestedKg !== null) continue;
+    const sown = sownShare(work);
+    if (sown <= EPSILON) continue;
+    let fieldKg = 0;
+    for (const id of work.partIds) {
+      const part = partsById.get(id);
+      if (part) fieldKg += Math.max(0, expectedNetKg(part, day));
+    }
+    kg += Math.max(0, sown * fieldKg - (work.sheaved?.kg ?? 0));
+  }
+  return kg;
+}
+
+/**
+ * Obilné jámy (fields.md – Obilné jámy, Změna 8. 12. 2026): kopání jam dopředu po polních pracích
+ * a výmlatu, před stavbami – když země není zamrzlá a prázdné jámy nestačí na zrno, které ves čeká
+ * (`awaitedGrainKg`). Zrno z humna do jam práci nebere (`storeThreshedGrain` po práci dne).
  */
 function grainPitDay(ctx: WorkDay): {
-  moreGrain: boolean;
   pitSite: () => { x: number; z: number } | null;
   task: DayTask | null;
 } {
-  const { state, day, obstacles, landscape, month } = ctx;
-  const moreGrain =
-    (villageSheaves(state).grainKg > EPSILON && canThresh(state, day)) ||
-    springHarvestAhead(state, month);
+  const { state, day, obstacles, landscape, partsById } = ctx;
   // místo nové jámy (jen server – krajina a stavby vsi); bez vhodného místa se letos nekope
   const pitSite = (): { x: number; z: number } | null =>
     chooseGrainPitSite(state, day, landscape, obstacles);
-  const pitWork = grainPitTask(state, day, moreGrain, pitSite);
+  const pitWork = grainPitTask(state, day, awaitedGrainKg(state, day, partsById), pitSite);
   const task: DayTask | null =
     pitWork > EPSILON
       ? {
           name: 'grain-pit',
           remaining: pitWork,
-          end: GRAIN_PITS.fillTo,
+          end: GRAIN_PITS.digTo,
           tie: 1,
           rank: THRESH_RANK + CROP_ORDER.length,
         }
       : null;
-  return { moreGrain, pitSite, task };
+  return { pitSite, task };
 }
 
 /** Úlohy dne mimo pole a výmlat: hlídka polí, dospělý pasák, sady, nutná seč a porážka. */

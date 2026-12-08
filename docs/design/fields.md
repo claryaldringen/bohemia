@@ -1343,8 +1343,9 @@ návrhem Clauda):
   jablky (od 18. 11. 2026 – porážka celý rok, [strava](diet.md) – Porážka za žní: maso je k jídlu
   hned, práce porážky jen spotřebuje ruce a počká; v zimě se nežne ani neseče – tam zůstává hned
   za výmlatem na dnešní jídlo; ~~hned za výmlatem na dnešní jídlo celý rok~~, maso se muselo
-  zpracovat hned); péče o sad za přípravou půdy, před hlídkou; obilné jámy
-  (potřebují vymlácené zrno) a dospělý pasák za výmlatem – před stavbami jako dřív. Seč navíc pro
+  zpracovat hned); péče o sad za přípravou půdy, před hlídkou; kopání obilných jam (dopředu –
+  Obilné jámy, Změna 8. 12. 2026; ~~potřebují vymlácené zrno~~) a dospělý pasák za výmlatem – před
+  stavbami jako dřív. Seč navíc pro
   růst stád, pletí mužů a ryby zůstávají za stavbami.
 - **Uvnitř skupiny** nejbližší konec okna (v srpnu dosklizeň ozimu před žní jaře), v přípravě půdy
   **orba rádlem první** – spřežení potřebuje jen oráče, jinak voli stojí ([oxen.md](oxen.md) –
@@ -1367,8 +1368,9 @@ návrhem Clauda):
   výmlat na dnešní jídlo) – nejvýš osivo ideálního zbytku okna a nad přežívací zásobu do žní. Bez
   něj by ves za výmlatem v hubeném roce orala a kopala bez osiva (Vlkov 873: 1. 9. 0,2 t zrna
   a 14 t ve snopech).
-- **Humno** (`THRESHING.floorManDaysPerDay`) beze změny – přes zimu má dost dní; obilné jámy se dál
-  plní jen do listopadu (zámraz), co se vymlátí později, čeká v zásobách. Výhled zásob počítá snopy
+- **Humno** (`THRESHING.floorManDaysPerDay`) beze změny – přes zimu má dost dní; ~~obilné jámy se dál
+  plní jen do listopadu (zámraz), co se vymlátí později, čeká v zásobách~~ – od 8. 12. 2026 jde
+  zrno z humna do jam i v zimě (Obilné jámy, Změna 8. 12. 2026). Výhled zásob počítá snopy
   jako zrno (`sheavesOutlook` – v okně bez ztráty).
 - **Plán osevu** výmlat z podzimní práce neodečítá a do zátěže srpna (pomoc rodiny vojvody) ho
   nepočítá – výmlat čeká za polními pracemi. **Deník vsí** zapisuje zásoby na konci roku i se zrnem
@@ -1441,8 +1443,8 @@ nesklidilo, propadlo.
   žeň bere práci setí ozimu (návrh Clauda).
 - **Žňový den** (Žně všemi rukama) je i v září, dokud ves dožíná jař, a v říjnu, když mlátí
   zářijové snopy – s poloviční skladbou dne a žňovými rukama.
-- Obilné jámy v září počkají na zrno jaře, kterou ves ještě dožne (production-chains.md – Obilné
-  jámy); vazalská dávka z úrody je hotová, až je jař sklizená a vymlácená (nejpozději 1. 10.).
+- ~~Obilné jámy v září počkají na zrno jaře, kterou ves ještě dožne~~ (od 8. 12. 2026 jde zrno do
+  jam rovnou z humna – Obilné jámy, Změna 8. 12. 2026); vazalská dávka z úrody je hotová, až je jař sklizená a vymlácená (nejpozději 1. 10.).
 
 **Naměřeno** (Vlkov, ze stavu DB, 3 roky po dnech; dřív = feat/landscape 0b7a4d7b; podíl hotové žně
 jaře 31. 8. → 30. 9.; t úrody do snopů v roce žně; oseto = ozim na podzim a jař na jaře před žní;
@@ -1599,11 +1601,10 @@ První sezónu po vymýcení lesa se díl **neplete** (viz Úroda).
   [2026-10-20-production-chains.md](research/2026-10-20-production-chains.md) – Výmlat na humně.
 - **Obilné jámy** ([production-chains.md](production-chains.md) – Obilné jámy; Martin, 20. 10.
   2026: „na příhodném místě obilné jámy po sklizni vykopou, naplní obilím a utěsní/zamaskují“):
-  vymlácené obilí čeká na humně a vesničané ho od srpna do listopadu uloží do jam na 1 500 kg
-  u humna – sezónní práce dne za polními pracemi a výmlatem (s koncem v listopadu – setí ozimu má
-  přednost), před stavbami: nová jáma 2,5 čd, naplnit a zapečetit 1 čd; po plných jamách, neúplnou
-  až po výmlatu letošní úrody (zbytek pod 300 kg zůstane doma). Prázdná jáma se znovu naplní, po
-  10 letech se zasype. Zásoby obilí zůstávají jedno číslo (jámy + zrno na humně a doma); jí se
+  ~~vymlácené obilí čeká na humně a vesničané ho od srpna do listopadu uloží do jam~~ jámy na
+  1 500 kg u humna – kopání je práce dne za polními pracemi a výmlatem, před stavbami: nová jáma
+  2,5 čd; ~~naplnit a zapečetit 1 čd; po plných jamách, neúplnou až po výmlatu letošní úrody~~
+  (Změna 8. 12. 2026 níž). Prázdná jáma se znovu naplní, po 10 letech se zasype. Zásoby obilí zůstávají jedno číslo (jámy + zrno na humně a doma); jí se
   napřed zrno mimo jámy, pak z jedné otevřené jámy, po ní se otevře další. V zapečetěné jámě ubývá
   3 % zrna za rok, v otevřené jámě a doma jako dosud (Ztráty při skladování). Plán osevu ztráty
   v jamách nezná – počítá jako doma (opatrnější, návrh Clauda). Čísla v `GRAIN_PITS` (rules.ts),
@@ -1615,7 +1616,14 @@ První sezónu po vymýcení lesa se díl **neplete** (viz Úroda).
   a zapečetění už není zvláštní práce (dřív 1 čd na jámu); doma zůstane jen zrno z otevřené jámy
   a zbytek, na který jáma nezbyla. **Jámy se kopou dopředu** – kdykoli země není zamrzlá, ne až po
   žni –, aby prázdné jámy stačily na zrno, které ves čeká: ve snopech a na osetých polích
-  s obvyklým výnosem (odhad návrh Clauda). Dřív plnila ves jámy jen od srpna do listopadu za
+  s obvyklým výnosem (odhad návrh Clauda: zasetý podíl dílů ozimu a jaře, které ještě nejsou
+  sklizené, s čistou úrodou, jak ji ves odhaduje při osevu – `expectedNetKg`, bez toho, co už
+  leží ve snopech). Země je zamrzlá od prosince do února jako vodní příkop (`GRAIN_PITS.digFrom`
+  – `digTo` březen–listopad, návrh Clauda); pro zbytek pod 300 kg (`minFillKg`) se jáma nekope.
+  Jáma, do které začali nosit zrno, je hned zapečetěná a plní se dál, dokud je plná; když ji ves
+  otevře k jídlu, další zrno jde do prázdné jámy. Osivo, které ves drží (`reservedSeedKg`), zůstane
+  doma. Zrno, které starší ves měla v den změny na humně, jde první den do prázdných jam, zbytek
+  zůstane doma. Dřív plnila ves jámy jen od srpna do listopadu za
   výmlatem a malým vsím na ně nezbyla práce – Soutok měl v prosinci 518 mimo jámy 5,7 t z 15 t.
 - **Na jaře se nejdřív seje, co je zkopané,** a teprve zbytek práce jde do dalšího kopání
   (kalibrace). Pole, které se do konce dubna nedokope, tak dá aspoň úrodu zkopané části – dřív
@@ -3089,7 +3097,7 @@ Ovládání a vzhled jsou **návrh k potvrzení na náčrtech** (obydlí se umis
 | Snopy, které se nemlátí, se kazí 10 % za měsíc; v okně výmlatu na řadu čekají bez ztráty                                                                                                                                                                                  | návrh Clauda                                         |
 | Starší vsi rok odkladu – nouzový výmlat na udusané zemi +30 % práce, −10 % zrna                                                                                                                                                                                           | Martin (20. 10. 2026), čísla návrh Clauda            |
 | Výhled jídla a plán osevu počítají snopy, jen když je ves smí vymlátit; plán odečte výmlat z podzimu a srpna                                                                                                                                                              | návrh Clauda                                         |
-| Obilné jámy srpen–listopad po polních pracích, v zapečetěné jámě 3 % za rok; plán osevu ztráty jako doma                                                                                                                                                                  | návrh Clauda                                         |
+| Obilné jámy: zrno z humna rovnou do jam bez práce, kopou se dopředu (březen–listopad); v zapečetěné jámě 3 % za rok; plán osevu ztráty jako doma                                                                                                                          | Martin 8. 12. 2026, odhad úrody návrh Clauda         |
 | Osevní postup po dílech (po ozimu jař, po jaři úhor) a setí do konce okna místo plánu k 1. 9.; nad potřebu celá práce po stavbách                                                                                                                                         | návrh Clauda, Martin schválil (25. 10. 2026)         |
 | Osivo ze zásob v den setí, sklizeň ho neodečítá; osivo do roční potřeby od přídělu 0,50, nad ni od 1; osivo v plánu se nejí (v hladu ano); luštěniny chybějící na osivo za obilí; start + osivo na půl roční potřeby; převod starých prací – osivo zaseté části odpuštěné | Martin (27. 10. 2026), pravidla a čísla návrh Clauda |
 | Osivo pro ves bez zásob: osadníci nesou osivo na první osev (půl roční potřeby, 20 kg na nosiče, zbytek na voze); ves 1. 9. a 1. 3. koupí chybějící osivo za hřivny a krávy nad chovné (nejvýš jedna za nákup); to ves nesní (do 1. 6., při hladu ano)                    | Martin (27. 10. 2026), pravidla a čísla návrh Clauda |

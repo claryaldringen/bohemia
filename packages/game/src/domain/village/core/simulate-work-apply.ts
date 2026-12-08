@@ -28,7 +28,7 @@ import { herdingDay, recordHerding } from '../livestock/herding';
 import { workSlaughter } from '../livestock/livestock';
 import { villageOxen } from '../livestock/oxen';
 import { markThreshed, threshingFloorHaulPoints } from '../fields/threshing-floors';
-import { workGrainPits } from '../fields/grain-pits';
+import { storeThreshedGrain, workGrainPits } from '../fields/grain-pits';
 import { threshCrop } from '../fields/threshing';
 import { afterConstructions, type DayAllocation } from './labor';
 import type { HaulWork } from './labor-report';
@@ -242,7 +242,7 @@ export function applyDayTasks(
   allocation: DayAllocation,
 ): AppliedTasks {
   const { state, day, coverage, landscape, partsById, demand } = ctx;
-  const { dayTasks, moreGrain, pitSite } = tasks;
+  const { dayTasks, pitSite } = tasks;
   const { access, roadAccess, hauls } = carts;
   const fieldWork: FieldWorkDone[] = [];
   const haulWork: HaulWork[] = [];
@@ -317,7 +317,7 @@ export function applyDayTasks(
     } else if (task.name === 'slaughter') {
       workSlaughter(state, amount);
     } else if (task.name === 'grain-pit') {
-      grainPits = workGrainPits(state, day, amount, moreGrain, pitSite);
+      grainPits = workGrainPits(state, day, amount, pitSite);
     } else if (task.name === 'watch') {
       payWatch(state, day, task.remaining, amount);
     } else if (task.name === 'herding') {
@@ -332,6 +332,8 @@ export function applyDayTasks(
   }
   // humna, na kterých se dnes mlátilo, nechátrají (demolition.md – Chátrání humna)
   markThreshed(state, threshing.floor);
+  // vymlácené zrno dne rovnou do jam, i do dnes vykopaných (fields.md – Obilné jámy, Změna 8. 12.)
+  storeThreshedGrain(state, day);
   return {
     fieldWork,
     haulWork,

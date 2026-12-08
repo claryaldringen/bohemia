@@ -202,7 +202,12 @@ import { advanceChunked, goldenWorld, stateFingerprint, YEAR } from './village-g
 // přes brod), díl mimo okno mřížky po síti a rovně i u pole s částí v okně – zlatá ves za 21 let
 // 49 421 přepočtů dílu kratších (medián o 4,3 m, p90 o 10,8 m, 33 o víc než 50 m, 5 mimo okno),
 // žádný delší – jiná práce; `routes-v17` v otisku mapy; dřív e24c83c3a060f4bb
-const EXPECTED_YEAR_1 = 'e26153f654febbde';
+// 8. 12. 2026 – zrno z humna rovnou do jam, jámy se kopou dopředu (fields.md – Obilné jámy, Změna
+// 8. 12. 2026): naplnění jámy nestojí práci a jde v kterémkoli měsíci, jámy se kopou v nezamrzlé
+// zemi podle zrna, které ves čeká – zlatá ves v roce otisku vykope v březnu 3 jámy (7,4 čd) a na
+// konci roku má 14,3 t obilí celé v jamách (dřív 10,2 t v jamách a 4,2 t mimo, bez práce na
+// jamách – do listopadu na ně nezbyly ruce); jiná práce, zásoby a id; dřív e26153f654febbde
+const EXPECTED_YEAR_1 = '81490f7b96d17840';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 82b12dd84c08dd63 (vyšlapaná cesta přes plochu
 // staveb nevznikne a napojení ji obejde – jiné cesty a id; roky chůze nejvýš doba vyšlapání)
 // 18. 11. 2026 – D95 výmlat (Martin: „A, C, E“ – výmlat podle kg snopů, rod v zimě dorovná tempo

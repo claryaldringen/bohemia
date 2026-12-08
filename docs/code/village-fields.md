@@ -197,8 +197,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
     Plán a výhled: `SOWING_CAPACITY_WINDOWS.july` = okno žně ozimu bez měsíců žně jaře
     (`withoutMonths`), přetečení července do srpna `harvestOverflow` (`lordHarvestHelp`,
     `seasonShortfalls` – výhled dílu má jedno okno žně do konce srpna); ruce výmlatu
-    (`threshHands`) odečtou v srpnu nutnou žeň všech plodin, obilné jámy čekají i na zbytek ozimu
-    (`springHarvestAhead`). **Kde se násobí
+    (`threshHands`) odečtou v srpnu nutnou žeň všech plodin. **Kde se násobí
     úroda:** `cropYieldKg` (`year-plan.ts`) – hrubá úroda dílu × `kept` = 1 − `PartLosses[id].share`,
     osivo se odečte celé. Ztráty skládá `dayPartLosses` (`disasters.ts`) – počasí dílu
     (`partWeatherFactor`) × (1 − škoda zvěře); volají ho `harvestWinter` (ozim, luštěniny),
@@ -726,7 +725,7 @@ double)` je dvojklikem rozšíří na celé pole / sad (`wholeTarget`; první kl
   `activeTasks(…, late)` – žeň v září (`PLANNING_DAY.month`) jen pro ni, plodina letošní práce se
   žne až za rok. Práce dne: `fieldTasks` přidá její žeň (konec okna 9); `dayTaskOrder(…, reaping)`
   – ve dni, kdy ves žne, orba přednost nemá (žeň před orbou a setím; Martin 9. 11. 2026: „Je
-  lepší za každou cenu sklidit…“). `harvestHandsDay`, `threshHands`, `springHarvestAhead`,
+  lepší za každou cenu sklidit…“). `harvestHandsDay`, `threshHands`, `awaitedGrainKg`,
   zvěř (`cerealCrops`, v září jen ona – `dailyThreatShare`), scéna (`partYearWork`,
   `fieldPartLooks` přes `yearCrops`), výhled (`fieldOutlook` – okno `september`) a příděl
   (`baseMealInput` – `unharvestedKg` jako snopy) ji počítají. Plán: `SowingCapacity.september`
@@ -815,8 +814,8 @@ double)` je dvojklikem rozšíří na celé pole / sad (`wholeTarget`; první kl
   jámy): `grain-pits.ts` (zásoba a práce), `grain-pit-site.ts` (místo, převod, jáma pod stavbou).
   `VillageState.grainPits` (`GrainPit` – id z `nextId`, střed, `capacityKg` 1 500, `grainKg`,
   `state` `sealed` / `open` / `empty`, `dugDay`, `filledDay`) a `grainPitWork` (`GrainPitWork` –
-  vymlácené zrno čekající na humně `queueKg`, práce vložená do další dávky, místo kopané jámy
-  `site` s id). **Zásoba zůstává `storesKg`** – jídlo, osev, obchod, platby i odchod o jamách
+  vymlácené zrno dne `queueKg`, jáma, kterou plní `fillingId`, práce vložená do kopané jámy
+  `manDays`, místo kopané jámy `site` s id). **Zásoba zůstává `storesKg`** – jídlo, osev, obchod, platby i odchod o jamách
   nevědí; zrno mimo jámy = `storesKg` − jámy (`looseGrainKg`). Odběr `drawGrainPits`: co zásoby
   ubyly víc, než bylo mimo jámy, jde z otevřené jámy, prázdná → `empty`, otevře se zapečetěná
   nejdéle (jedna otevřená); v `eat` napřed (prodej a platby dne) a po jídle `settleGrainPits`
@@ -824,13 +823,20 @@ double)` je dvojklikem rozšíří na celé pole / sad (`wholeTarget`; první kl
   `lifeYears` 10 let se zasypou). Jídlo dne bere ztrátu podle jam (`grainKeepInput` →
   `DietInput.grainKeepPerDay` v `villageMeal` a `dayMealInput`; bez zapečetěného zrna jako dřív
   bit po bitu); plán osevu a cílová zásoba počítají ztráty jako doma. Výmlat (`threshCrop`,
-  `addSheaves` bez práce) přidá zrno do fronty (`addThreshedGrain` – jen ves s jamami). Práce dne
-  `grain-pit` (`LaborTaskName`, `grainPitTask` / `workGrainPits` ve `work()`): v době plnění
-  (`fillFrom`–`fillTo` srpen–listopad, `isPitFillingDay`) dávky po plných jamách, napřed do
-  prázdných (jen naplnit `fillManDays` 1 čd), pak nové (+ `digManDays` 2,5 čd); neúplná (aspoň
-  `minFillKg`) až po výmlatu letošní úrody (snopy, které ves vymlátí, a `springHarvestAhead` –
-  jař do 31. 8.), v listopadu vždy; konec úlohy listopad – za setím ozimu, před stavbami; práce se
-  střádá. Místo nové jámy `chooseGrainPitSite` / `grainPitSites` (jen server – scéna dostane
+  `addSheaves` bez práce) přidá zrno dne do `queueKg` (`addThreshedGrain` – jen ves s jamami); po
+  práci dne (`applyDayTasks` za `markThreshed`) ho `storeThreshedGrain` odnese rovnou do jam
+  (fields.md – Obilné jámy, Změna 8. 12. 2026) – v kterémkoli měsíci a bez práce: napřed do jámy
+  `fillingId` (zapečetěná, ještě se do ní vejde – otevřená k jídlu se už neplní), pak do prázdných
+  (`usableEmptyPits` – ne opuštěné ani dosloužilé, i dnes vykopané); jáma se zapečetí s prvním
+  zrnem (`filledDay`). Osivo `reservedSeedKg` a zbytek, na který jáma nezbyla, zůstanou doma
+  (`queueKg` 0 – do později vykopané jámy se nenosí; tak se první den převede i fronta starší vsi).
+  Práce dne `grain-pit` (`LaborTaskName`, `grainPitTask` / `workGrainPits` ve `work()`) je jen
+  kopání dopředu: `pitsToDig` – v nezamrzlé zemi (`digFrom`–`digTo` březen–listopad) a mimo rok
+  bez místa, kolik jam po `capacityKg` chybí na zrno, které ves čeká (`awaitedGrainKg`
+  v simulate-work.ts – snopy + zasetý podíl nesklizeného ozimu a jaře z `cropsAfield` ×
+  `expectedNetKg` dílů − `CropWork.sheaved`), nad místo v jámě `fillingId` a prázdných jamách;
+  na zbytek pod `minFillKg` jáma ne. Jáma za `digManDays` 2,5 čd, vznikne prázdná; konec úlohy
+  listopad (`digTo`) – za výmlatem, před stavbami; práce se střádá. Místo nové jámy `chooseGrainPitSite` / `grainPitSites` (jen server – scéna dostane
   polohy): od humna (bez humna od dvorce – `grainPitCenter`) po kružnicích do 60 m (bez místa až do
   180 m, pak null – `GrainPitWork.noSiteYear`: letos jen do prázdných jam, zrno navíc mimo jámy),
   suché (terén pěšin – ne voda, břeh, brod, mokřina, les), mimo čtverce staveb, `structureShapes`
@@ -854,7 +860,7 @@ double)` je dvojklikem rozšíří na celé pole / sad (`wholeTarget`; první kl
   výběr `{ kind: 'grain-pit', id }` (`pickVillageTarget` na zemi, kruh v `selection-highlight.ts`),
   panel `GrainPitBody` (zrno v kg, stáří, plnost; portrét `icons/build/obilna-jama.png` –
   `icons.py obilna-jama`), postavy u hrdla (`grainPitWorkers` ve `villager-plan-crafts.ts`, činnost
-  „ukládá zrno do obilné jámy“), ukázka `/dev/panels?panel=jama`.
+  „kope obilnou jámu“), ukázka `/dev/panels?panel=jama`.
 - **Výhled osetých dílů – očekávaná úroda a jestli práce stačí** (fields.md – Co hráč vidí,
   Očekávaná úroda a jestli práce stačí; návrh Clauda 2. 11. 2026; `field-outlook.ts`):
   `fieldOutlook(state, day, coverage, landscape, yearWork?)` → díl id → `PartOutlook` jen pro

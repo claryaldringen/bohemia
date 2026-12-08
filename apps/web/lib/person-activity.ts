@@ -484,7 +484,7 @@ function shareText(
         ? 'nakládá kámen na vůz'
         : 'odnáší kameny na hromadu';
     case 'grain-pit':
-      return 'ukládá zrno do obilné jámy';
+      return 'kope obilnou jámu';
     case 'fetch':
       return 'nosí uhlí';
     case 'idle':

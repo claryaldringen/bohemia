@@ -395,7 +395,10 @@ describe('dva roky vsi s vinicí (wine.md – Ověření)', () => {
     // také 5); dřív 6
     // 6. 12. 2026 – provoz pěších ze sítě cest zapojený (Úloha 13 – oprava): správce vylepšuje cesty
     // i podle chůze a nová vinice má zase 6 čtverců; dřív 5
-    expect(young!.squares.length).toBe(6);
+    // 8. 12. 2026 – zrno z humna rovnou do jam, jámy se kopou dopředu (fields.md – Obilné jámy,
+    // Změna 8. 12. 2026): ves světa testu má za 10 let jiné jámy a pole, volné místo pro novou
+    // vinici (`region` 3 × 3 mimo pole) dá 4 čtverce, všechny vysazené v dubnu 857; dřív 6
+    expect(young!.squares.length).toBe(4);
     for (const q of young!.squares) {
       expect(q.plantedDay).not.toBeNull();
       expect(yearOf(q.plantedDay!)).toBe(857);

@@ -14,10 +14,14 @@ import type { GrainPit, VillageState } from '../types';
 // o slupku u stěn – GRAIN_PITS.sealedLossPerYear), v otevřené jámě a mimo jámy (na humně a doma –
 // ztráty jako dřív podle nádob). Zrno mimo jámy = zásoby bez zrna v jamách; co zásoby ubude
 // (jídlo, prodej, platby), jde napřed z něj, pak z otevřené jámy a po ní se otevře další
-// (`drawGrainPits`). Vymlácené zrno čeká na humně (`GrainPitWork.queueKg`), dokud ho vesničané
-// v době plnění jam (GRAIN_PITS.fillFrom–fillTo) neuloží – práce dne `grain-pit` po polních
-// pracích (`grainPitTask`, `workGrainPits`): napřed do prázdných jam, pak do nových, které vykopou
-// (místo – grain-pit-site.ts). Prázdná jáma po GRAIN_PITS.lifeYears od vykopání se zasype.
+// (`drawGrainPits`). Vymlácené zrno jde z humna rovnou do jam (fields.md – Obilné jámy, Změna
+// 8. 12. 2026; Martin: „Snad není rozdíl mezi tím donést zrno domů a donést ho do jámy“) – po práci
+// dne napřed do jámy, kterou plní, pak do prázdných, v kterémkoli měsíci a bez práce navíc
+// (`storeThreshedGrain`); zbytek, na který jáma nezbyla, zůstane doma. Jámy se kopou dopředu
+// (Martin: „Jámy můžou vykopat už dřív než na podzim. Musí tušit, že jim ty stávající nebudou
+// stačit“) – práce dne `grain-pit` po polních pracích (`grainPitTask`, `workGrainPits`), když země
+// není zamrzlá a prázdné jámy nestačí na zrno, které ves čeká (místo – grain-pit-site.ts). Prázdná
+// jáma po GRAIN_PITS.lifeYears od vykopání se zasype.
 
 const DAYS_PER_YEAR = 365;
 /** Méně zrna (kg) se nepočítá – zaokrouhlení. */
@@ -198,8 +202,8 @@ export function pitOvergrown(pit: GrainPit, day: number): boolean {
 
 /**
  * Vymlácené obilí přibylo do zásob (mutuje stav – výmlat, production-chains.md – Obilné jámy):
- * ve vsi s jamami čeká na humně, než ho vesničané uloží do jam. Ves bez jam (uložená před
- * jamami – převod v use-case) nic.
+ * ve vsi s jamami ho vesničané po práci dne odnesou rovnou do jam (`storeThreshedGrain`). Ves bez
+ * jam (uložená před jamami – převod v use-case) nic.
  */
 export function addThreshedGrain(state: VillageState, kg: number): void {
   if (!state.grainPits || kg <= 0) return;
@@ -207,78 +211,90 @@ export function addThreshedGrain(state: VillageState, kg: number): void {
   work.queueKg += kg;
 }
 
-/** Je den `day` v době plnění jam (GRAIN_PITS.fillFrom–fillTo – po výmlatu, než zamrzne zem)? */
-export function isPitFillingDay(day: number): boolean {
+/** Je den `day` v době, kdy země není zamrzlá a jámy se kopou (GRAIN_PITS.digFrom–digTo)? */
+function isPitDiggingDay(day: number): boolean {
   const month = dateOfDayIndex(day).month;
-  return month >= GRAIN_PITS.fillFrom && month <= GRAIN_PITS.fillTo;
+  return month >= GRAIN_PITS.digFrom && month <= GRAIN_PITS.digTo;
 }
 
-/** Jedna dávka zrna do jámy – kolik, do které prázdné jámy (null – vykopat novou) a práce. */
-interface PitLoad {
-  kg: number;
-  pit: GrainPit | null;
-  cost: number;
+/** Prázdné jámy, do kterých jde zrno – ne opuštěné ani dosloužilé, v pořadí jam vsi. */
+function usableEmptyPits(pits: readonly GrainPit[], day: number): GrainPit[] {
+  return pits.filter(
+    (p) => p.state === 'empty' && p.disusedDay === undefined && !pitWornOut(p, day),
+  );
+}
+
+/** Jáma, kterou vesničané plní (`GrainPitWork.fillingId`) – zapečetěná a ještě se do ní vejde. */
+function fillingPit(state: PitsState): GrainPit | null {
+  const id = state.grainPitWork?.fillingId;
+  if (id === undefined) return null;
+  const pit = (state.grainPits ?? []).find((p) => p.id === id);
+  return pit && pit.state === 'sealed' && pit.grainKg < pit.capacityKg - EPSILON_KG ? pit : null;
 }
 
 /**
- * Dávky, které vesničané dnes chtějí uložit (production-chains.md – Obilné jámy): v době plnění jam
- * vymlácené zrno čekající na humně – po plných jamách, napřed do prázdných (ne dosloužilých), pak do
- * nových. Neúplnou dávku (aspoň GRAIN_PITS.minFillKg) až po výmlatu (`moreGrain` – ve snopech je
- * obilí, které ves ještě vymlátí), v posledním měsíci plnění vždy; menší zbytek zůstane doma.
- * Když letos pro novou jámu místo není (`GrainPitWork.noSiteYear`), nové jámy se letos nekopou –
- * zrno navíc zůstane mimo jámy.
+ * Vymlácené zrno dne do jam (mutuje stav – fields.md, Obilné jámy, Změna 8. 12. 2026): napřed do
+ * jámy, kterou vesničané plní, pak do prázdných (ne opuštěných ani dosloužilých) – jáma se
+ * zapečetí, jakmile do ní přijde zrno. V kterémkoli měsíci a bez práce. Osivo, které ves drží
+ * (`reservedSeedKg`), a zbytek, na který jáma nezbyla, zůstanou doma (do později vykopané jámy se
+ * nenosí). Ves bez jam nic.
  */
-function pitLoads(state: PitsState, day: number, moreGrain: boolean): PitLoad[] {
+export function storeThreshedGrain(state: PitsState, day: number): void {
   const pits = state.grainPits;
   const work = state.grainPitWork;
-  if (!pits || !work || work.queueKg <= EPSILON_KG || !isPitFillingDay(day)) return [];
-  let queue = Math.min(
-    work.queueKg,
-    Math.max(
-      0,
-      state.storesKg -
-        grainInPitsKg(pits) -
-        Math.min(Math.max(0, state.reservedSeedKg ?? 0), state.storesKg),
-    ),
-  );
-  const { year, month } = dateOfDayIndex(day);
-  const lastMonth = month === GRAIN_PITS.fillTo;
-  const digging = work.noSiteYear !== year;
-  const empties = pits.filter(
-    (p) => p.state === 'empty' && p.disusedDay === undefined && !pitWornOut(p, day),
-  );
-  const loads: PitLoad[] = [];
-  while (queue > EPSILON_KG) {
-    const pit = empties[loads.length] ?? null;
-    if (!pit && !digging) break;
-    const capacity = pit?.capacityKg ?? GRAIN_PITS.capacityKg;
-    const kg = Math.min(queue, capacity);
-    const partial = kg < capacity - EPSILON_KG;
-    if (partial && (kg < GRAIN_PITS.minFillKg || (moreGrain && !lastMonth))) break;
-    loads.push({
-      kg,
-      pit,
-      cost: (pit ? 0 : GRAIN_PITS.digManDays) + GRAIN_PITS.fillManDays,
-    });
-    queue -= kg;
+  if (!pits || !work || work.queueKg <= EPSILON_KG) return;
+  const seed = Math.min(Math.max(0, state.reservedSeedKg ?? 0), state.storesKg);
+  let left = Math.min(work.queueKg, Math.max(0, looseGrainKg(state) - seed));
+  work.queueKg = 0;
+  const filling = fillingPit(state);
+  const targets = [...(filling ? [filling] : []), ...usableEmptyPits(pits, day)];
+  for (const pit of targets) {
+    if (left <= EPSILON_KG) break;
+    const kg = Math.min(left, pit.capacityKg - pit.grainKg);
+    if (pit.state === 'empty') {
+      pit.state = 'sealed';
+      pit.filledDay = day;
+    }
+    pit.grainKg += kg;
+    left -= kg;
+    if (pit.grainKg < pit.capacityKg - EPSILON_KG) work.fillingId = pit.id;
+    else delete work.fillingId;
   }
-  return loads;
+}
+
+/**
+ * Kolik nových jam ves potřebuje (fields.md – Obilné jámy, Změna 8. 12. 2026): kolik zrna, které
+ * čeká (`awaitedKg` – ve snopech a na osetých polích), se nevejde do jámy, kterou plní, a do
+ * prázdných jam – po celých jamách, na zbytek aspoň GRAIN_PITS.minFillKg ještě jedna. V zamrzlé
+ * zemi (mimo GRAIN_PITS.digFrom–digTo) a v roce bez místa pro jámu (`noSiteYear`) 0.
+ */
+function pitsToDig(state: PitsState, day: number, awaitedKg: number): number {
+  const pits = state.grainPits;
+  if (!pits || !isPitDiggingDay(day)) return 0;
+  if (state.grainPitWork?.noSiteYear === dateOfDayIndex(day).year) return 0;
+  const filling = fillingPit(state);
+  let room = filling ? filling.capacityKg - filling.grainKg : 0;
+  for (const p of usableEmptyPits(pits, day)) room += p.capacityKg;
+  const short = awaitedKg - room;
+  if (short < GRAIN_PITS.minFillKg) return 0;
+  const full = Math.floor(short / GRAIN_PITS.capacityKg);
+  return full + (short - full * GRAIN_PITS.capacityKg >= GRAIN_PITS.minFillKg ? 1 : 0);
 }
 
 /** Místo nové jámy (grain-pit-site.ts – `chooseGrainPitSite`); null = vhodné místo není. */
 export type GrainPitSiteFn = () => { x: number; z: number } | null;
 
 /**
- * Místo nové jámy pro dávku, která ji potřebuje (mutuje stav): drží se místo, které vesničané už
- * kopou; jinak se vybere (`site`) a dostane id z `nextId`. Když vhodné místo není, letos se nové
- * jámy nekopou (`noSiteYear`) a vrátí null.
+ * Místo nové jámy (mutuje stav): drží se místo, které vesničané už kopou; jinak se vybere (`site`)
+ * a dostane id z `nextId`. Když vhodné místo není, letos se nové jámy nekopou (`noSiteYear`)
+ * a vrátí null.
  */
 function reserveSite(
   state: VillageState,
   day: number,
   site: GrainPitSiteFn,
 ): { id: number; x: number; z: number } | null {
-  const work = state.grainPitWork!;
+  const work = (state.grainPitWork ??= { queueKg: 0, manDays: 0 });
   if (work.site) return work.site;
   const spot = site();
   if (!spot) {
@@ -290,79 +306,62 @@ function reserveSite(
 }
 
 /**
- * Práce dne na obilných jamách (člověkodny – úloha `grain-pit`): dávky, které vesničané dnes chtějí
- * uložit (`pitLoads`), bez práce, kterou do další dávky už vložili. Mimo dobu plnění jam 0.
- * Potřebuje-li první nová jáma místo (`site`), vybere se hned (mutuje stav); bez vhodného místa
- * jen dávky do prázdných jam (zrno navíc zůstane mimo jámy).
+ * Práce dne na obilných jamách (člověkodny – úloha `grain-pit`, fields.md – Obilné jámy, Změna
+ * 8. 12. 2026): kopání jam, které ves potřebuje (`pitsToDig` – zrno, které čeká, `awaitedKg`), po
+ * GRAIN_PITS.digManDays bez práce, kterou do jámy už vložili. Potřebuje-li ves jámu, vybere se
+ * hned místo (`site` – mutuje stav); bez vhodného místa se letos nekope (0).
  */
 export function grainPitTask(
   state: VillageState,
   day: number,
-  moreGrain: boolean,
+  awaitedKg: number,
   site?: GrainPitSiteFn,
 ): number {
-  let loads = pitLoads(state, day, moreGrain);
-  if (site && loads.some((l) => l.pit === null) && !reserveSite(state, day, site)) {
-    loads = pitLoads(state, day, moreGrain);
-  }
-  if (loads.length === 0) return 0;
-  const cost = loads.reduce((sum, l) => sum + l.cost, 0);
-  return Math.max(0, cost - (state.grainPitWork?.manDays ?? 0));
+  const count = pitsToDig(state, day, awaitedKg);
+  if (count === 0 || (site && !reserveSite(state, day, site))) return 0;
+  return Math.max(0, count * GRAIN_PITS.digManDays - (state.grainPitWork?.manDays ?? 0));
 }
 
 /** Práce dne na obilných jamách – kolik a u které jámy (rozdělení práce – labor-report.ts). */
 export interface GrainPitDay {
   manDays: number;
-  /** Jáma, do které jde dávka (i nová, kterou kopou) – id a střed (m). */
+  /** Jáma, kterou kopou – id a střed (m). */
   pit: { id: number; x: number; z: number };
 }
 
 /**
- * Práce dne na obilných jamách (mutuje stav – production-chains.md, Obilné jámy): `labor`
- * člověkodnů přibude k práci vložené do další dávky; každá dávka, na kterou práce stačí, se uloží –
- * do prázdné jámy, nebo do nové (vykopané na místě `site()` – vybere se, když se na ní začne
- * pracovat, a drží se, dokud se jáma nevykope; bez vhodného místa se letos nové jámy nekopou
- * a dávka zůstane mimo jámy); jáma se zapečetí. Vrátí, kde se dnes pracovalo (jáma první dávky
- * dne), bez práce null.
+ * Kopání obilných jam dne (mutuje stav – fields.md, Obilné jámy, Změna 8. 12. 2026): `labor`
+ * člověkodnů přibude k práci vložené do jámy, kterou kopou; za každých GRAIN_PITS.digManDays je
+ * jedna prázdná jáma hotová – na místě `site()` (vybere se, když se na jámě začne pracovat, a drží
+ * se, dokud není vykopaná). Vrátí, kde se dnes kopalo (první jáma dne), bez práce null.
  */
 export function workGrainPits(
   state: VillageState,
   day: number,
   labor: number,
-  moreGrain: boolean,
   site: GrainPitSiteFn,
 ): GrainPitDay | null {
-  const work = state.grainPitWork;
   const pits = state.grainPits;
-  if (!work || !pits || labor <= EPSILON) return null;
+  if (!pits || labor <= EPSILON) return null;
+  const work = (state.grainPitWork ??= { queueKg: 0, manDays: 0 });
   work.manDays += labor;
   let place: GrainPitDay['pit'] | null = null;
-  for (;;) {
-    const load = pitLoads(state, day, moreGrain)[0];
-    if (!load) break;
-    const where = load.pit ?? reserveSite(state, day, site);
-    if (!where) continue;
+  while (work.manDays >= EPSILON) {
+    const where = reserveSite(state, day, site);
+    if (!where) break;
     place ??= { id: where.id, x: where.x, z: where.z };
-    if (work.manDays + EPSILON < load.cost) break;
-    work.manDays -= load.cost;
-    let pit = load.pit;
-    if (!pit) {
-      pit = {
-        id: where.id,
-        x: where.x,
-        z: where.z,
-        capacityKg: GRAIN_PITS.capacityKg,
-        grainKg: 0,
-        state: 'empty',
-        dugDay: day,
-      };
-      pits.push(pit);
-      delete work.site;
-    }
-    pit.grainKg = load.kg;
-    pit.state = 'sealed';
-    pit.filledDay = day;
-    work.queueKg = Math.max(0, work.queueKg - load.kg);
+    if (work.manDays + EPSILON < GRAIN_PITS.digManDays) break;
+    work.manDays -= GRAIN_PITS.digManDays;
+    pits.push({
+      id: where.id,
+      x: where.x,
+      z: where.z,
+      capacityKg: GRAIN_PITS.capacityKg,
+      grainKg: 0,
+      state: 'empty',
+      dugDay: day,
+    });
+    delete work.site;
   }
   if (work.manDays < EPSILON) work.manDays = 0;
   return place ? { manDays: labor, pit: place } : null;

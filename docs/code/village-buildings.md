@@ -424,7 +424,7 @@ umístění a dokončení.
   s prvním výmlatem). Bourání: `HUMNO.laborManDays` × `DEMOLITION.laborShare`, klády 0.
 - **Obilná jáma.** Opustit jámu **vyprázdní** (`grainKg = 0`, `state: 'empty'`, bez `filledDay`):
   zrno je pak zásoba mimo jámy (`looseGrainKg` roste), `storesKg` se nemění. Opuštěná jáma se
-  neplní (`pitLoads` bere jen prázdné jámy bez `disusedDay`) a po
+  neplní (`usableEmptyPits` bere jen prázdné jámy bez `disusedDay`) a po
   `ABANDONMENT.overgrowYears['grain-pit']` = 5 letech od pokynu se zasype (`settleGrainPits`,
   `pitOvergrown`, `structure-overgrown`). Bourání: `GRAIN_PITS.digManDays` × `laborShare`, klády 0,
   po dokončení jáma zmizí. Návrh Clauda: zavřená jáma ve scéně a v pohledu není vidět (Martin 20. 10. 2026), opuštěná jáma je ale vidět a jde vrátit nebo zbourat (`grain-pit-view.ts`,

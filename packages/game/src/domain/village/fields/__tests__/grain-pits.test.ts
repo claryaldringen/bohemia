@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayIndexOf } from '../../../calendar';
+import { dateOfDayIndex, dayIndexOf } from '../../../calendar';
 import { foundVillage, type PartInput } from '../../core/actions';
 import { eatDiet } from '../../core/diet';
 import {
@@ -13,6 +13,7 @@ import {
   moveGrainFromPits,
   openGrainPits,
   settleGrainPits,
+  storeThreshedGrain,
   workGrainPits,
 } from '../grain-pits';
 import {
@@ -105,102 +106,158 @@ function withPits(day: number, pits: GrainPit[], looseKg = 0): VillageState {
   s.lastDay = day;
   s.grainPits = pits.map((p) => ({ ...p }));
   s.storesKg = grainInPitsKg(pits) + looseKg;
+  delete s.reservedSeedKg;
   return s;
 }
 
-describe('jámy po výmlatu', () => {
-  it('vymlácené zrno čeká na humně; v době plnění se po plných jamách uloží, zásoby se nemění', () => {
-    const day = at(600, 8, 20);
-    const s = withPits(day, []);
-    s.storesKg = 500;
-    // výmlat přidá do zásob 3 500 kg – čekají na uložení do jam
-    s.storesKg += 3500;
-    addThreshedGrain(s, 3500);
-    expect(s.grainPitWork).toEqual({ queueKg: 3500, manDays: 0 });
-    // ještě se mlátí – dvě plné jámy, zbytek 500 kg počká na konec výmlatu
-    const full = GRAIN_PITS.digManDays + GRAIN_PITS.fillManDays;
-    expect(grainPitTask(s, day, true)).toBeCloseTo(2 * full, 9);
-    let id = 0;
-    const work = workGrainPits(s, day, 2 * full, true, () => ({ x: 30 + 3 * id++, z: 5 }));
-    expect(work?.pit).toMatchObject({ x: 30, z: 5 });
-    expect(s.grainPits!.map((p) => [p.state, p.grainKg])).toEqual([
-      ['sealed', 1500],
-      ['sealed', 1500],
-    ]);
-    expect(s.storesKg).toBe(4000);
-    expect(grainInPitsKg(s.grainPits) + looseGrainKg(s)).toBe(s.storesKg);
-    expect(s.grainPitWork!.queueKg).toBeCloseTo(500, 9);
-    // po výmlatu jde do jámy i neúplná dávka (aspoň GRAIN_PITS.minFillKg)
-    expect(grainPitTask(s, day, false)).toBeCloseTo(full, 9);
-    workGrainPits(s, day, full, false, () => ({ x: 40, z: 5 }));
-    expect(s.grainPits!.map((p) => p.grainKg)).toEqual([1500, 1500, 500]);
-    expect(looseGrainKg(s)).toBeCloseTo(500, 9);
-    expect(grainPitTask(s, day, false)).toBe(0);
-  });
-
-  it('menší zbytek než GRAIN_PITS.minFillKg zůstane doma; mimo dobu plnění se jámy neplní', () => {
-    const s = withPits(at(600, 9, 10), []);
-    s.storesKg = GRAIN_PITS.minFillKg - 1;
-    addThreshedGrain(s, GRAIN_PITS.minFillKg - 1);
-    expect(grainPitTask(s, at(600, 9, 10), false)).toBe(0);
+describe('zrno z humna rovnou do jam', () => {
+  it('vymlácené zrno jde rovnou do prázdné jámy i v lednu – bez práce, zásoby se nemění', () => {
+    const day = at(601, 1, 15);
+    const s = withPits(day, [pit(1, 0, 'empty'), pit(2, 0, 'empty')]);
     s.storesKg = 2000;
-    addThreshedGrain(s, 1000);
-    expect(grainPitTask(s, at(600, 12, 1), false)).toBe(0);
-    expect(grainPitTask(s, at(600, 7, 31), false)).toBe(0);
-    expect(grainPitTask(s, at(600, 11, 30), true)).toBeGreaterThan(0);
-  });
-
-  it('práce se střádá – jáma je hotová, až na ni práce stačí; místo nové jámy se drží', () => {
-    const day = at(600, 8, 25);
-    const s = withPits(day, []);
-    s.storesKg = 1500;
-    addThreshedGrain(s, 1500);
-    let picks = 0;
-    const site = (): { x: number; z: number } => ({ x: 10 + picks++, z: 0 });
-    const first = workGrainPits(s, day, 1, true, site);
-    expect(s.grainPits).toEqual([]);
-    expect(s.grainPitWork!.site).toMatchObject({ x: 10, z: 0 });
-    expect(first?.pit).toEqual(s.grainPitWork!.site);
-    workGrainPits(s, day, 1, true, site);
-    expect(picks).toBe(1);
-    workGrainPits(s, day, GRAIN_PITS.digManDays + GRAIN_PITS.fillManDays - 2, true, site);
-    expect(s.grainPits).toEqual([
-      expect.objectContaining({ id: first!.pit.id, x: 10, grainKg: 1500, state: 'sealed' }),
+    addThreshedGrain(s, 2000);
+    storeThreshedGrain(s, day);
+    expect(s.grainPits!.map((p) => [p.state, p.grainKg, p.filledDay])).toEqual([
+      ['sealed', 1500, day],
+      ['sealed', 500, day],
     ]);
-    expect(s.grainPitWork!.site).toBeUndefined();
-    expect(s.grainPitWork!.manDays).toBe(0);
+    expect(s.storesKg).toBe(2000);
+    expect(looseGrainKg(s)).toBe(0);
+    expect(s.grainPitWork!.queueKg).toBe(0);
+    // další den se plní jáma, kterou začali – nic se nekope, práce žádná
+    s.storesKg += 400;
+    addThreshedGrain(s, 400);
+    expect(grainPitTask(s, day + 1, 0)).toBe(0);
+    storeThreshedGrain(s, day + 1);
+    expect(s.grainPits!.map((p) => [p.grainKg, p.filledDay])).toEqual([
+      [1500, day],
+      [900, day],
+    ]);
   });
 
-  it('ves s humnem po žni vykope jámy a uloží do nich zrno; zásoby = jámy + zrno mimo ně', () => {
-    // první sklizeň vsi založené v březnu je malá – jámy po druhé
-    let s = advanceVillage(withThreshingFloor(village(at(600, 3, 1))), at(601, 7, 31), null);
-    const activities = new Set<string>();
-    for (let day = at(601, 8, 1); day <= at(601, 11, 30); day++) {
-      s = advanceVillage(s, day, null);
-      for (const share of s.labor?.shares ?? []) {
-        if (share.activity === 'grain-pit') activities.add(share.target.kind);
-      }
-      expect(grainInPitsKg(s.grainPits) + looseGrainKg(s)).toBeCloseTo(s.storesKg, 6);
-      expect(s.grainPits!.filter((p) => p.state === 'open').length).toBeLessThanOrEqual(1);
-      // do žně jaře jen plné jámy – neúplná počká na zrno jaře
-      if (day <= at(601, 8, 31)) {
-        for (const p of s.grainPits!.filter((q) => q.state === 'sealed')) {
-          expect(p.grainKg).toBeGreaterThan(p.capacityKg * 0.99);
-        }
-      }
-    }
-    expect(activities).toEqual(new Set(['grain-pit']));
-    expect(s.grainPits!.length).toBeGreaterThan(0);
-    expect(grainInPitsKg(s.grainPits)).toBeGreaterThan(0);
-    // vymlácené zrno je uložené (zbytek pod GRAIN_PITS.minFillKg zůstane doma)
-    expect(s.grainPitWork?.queueKg ?? 0).toBeLessThan(GRAIN_PITS.minFillKg);
-  }, 120_000);
+  it('zbytek, na který jáma nezbyla, zůstane doma – do později vykopané jámy se nenosí', () => {
+    const day = at(600, 9, 10);
+    const s = withPits(day, [pit(1, 0, 'empty')]);
+    s.storesKg = 3000;
+    addThreshedGrain(s, 3000);
+    storeThreshedGrain(s, day);
+    expect(s.grainPits!.map((p) => p.grainKg)).toEqual([1500]);
+    expect(looseGrainKg(s)).toBe(1500);
+    expect(s.grainPitWork!.queueKg).toBe(0);
+    s.grainPits!.push({ ...pit(2, 0, 'empty'), dugDay: day });
+    storeThreshedGrain(s, day + 1);
+    expect(s.grainPits!.map((p) => p.grainKg)).toEqual([1500, 0]);
+    expect(looseGrainKg(s)).toBe(1500);
+  });
+
+  it('osivo, které ves drží, zůstane doma', () => {
+    const day = at(600, 9, 10);
+    const s = withPits(day, [pit(1, 0, 'empty')]);
+    s.storesKg = 1500;
+    s.reservedSeedKg = 400;
+    addThreshedGrain(s, 1500);
+    storeThreshedGrain(s, day);
+    expect(s.grainPits![0]!.grainKg).toBe(1100);
+    expect(looseGrainKg(s)).toBe(400);
+  });
+
+  it('starší ves se zrnem čekajícím na humně: první den se uloží, co se vejde do prázdných jam, zbytek zůstane doma', () => {
+    const day = at(600, 12, 10);
+    const s = withPits(day, [pit(1, 0, 'empty')], 2000);
+    s.grainPitWork = { queueKg: 2000, manDays: 0 };
+    const next = advanceVillage(s, day + 1, null);
+    expect(next.grainPits![0]).toMatchObject({ id: 1, state: 'sealed' });
+    expect(next.grainPits![0]!.grainKg).toBeGreaterThan(1400);
+    expect(next.grainPitWork!.queueKg).toBe(0);
+    expect(looseGrainKg(next)).toBeGreaterThan(0);
+    expect(grainInPitsKg(next.grainPits) + looseGrainKg(next)).toBeCloseTo(next.storesKg, 9);
+  });
 
   it('ves bez výmlatu jámy nekope – zásoby osadníků leží doma', () => {
     const s = advanceVillage(village(at(600, 3, 1), false), at(601, 2, 1), null);
     expect(s.grainPits).toEqual([]);
     expect(s.grainPitWork).toBeUndefined();
   });
+});
+
+describe('jámy se kopou dopředu', () => {
+  it('kope se, když prázdné jámy nestačí na čekané zrno; na zbytek pod GRAIN_PITS.minFillKg ne', () => {
+    const day = at(600, 5, 10);
+    const s = withPits(day, [pit(1, 0, 'empty')]);
+    const dig = GRAIN_PITS.digManDays;
+    expect(grainPitTask(s, day, 1500)).toBe(0);
+    expect(grainPitTask(s, day, 1500 + GRAIN_PITS.minFillKg - 1)).toBe(0);
+    expect(grainPitTask(s, day, 1500 + GRAIN_PITS.minFillKg)).toBeCloseTo(dig, 9);
+    expect(grainPitTask(s, day, 3000 + GRAIN_PITS.minFillKg)).toBeCloseTo(2 * dig, 9);
+    // jáma, kterou plní, se počítá s místem, které v ní zbývá
+    const filling = withPits(day, [pit(1, 1000, 'sealed')]);
+    filling.grainPitWork = { queueKg: 0, manDays: 0, fillingId: 1 };
+    expect(grainPitTask(filling, day, 500)).toBe(0);
+    expect(grainPitTask(filling, day, 500 + GRAIN_PITS.minFillKg)).toBeCloseTo(dig, 9);
+  });
+
+  it('v zamrzlé zemi se nekope – od prosince do února', () => {
+    const s = withPits(at(600, 5, 10), []);
+    expect(grainPitTask(s, at(600, 11, 30), 3000)).toBeGreaterThan(0);
+    expect(grainPitTask(s, at(600, 12, 1), 3000)).toBe(0);
+    expect(grainPitTask(s, at(601, 1, 15), 3000)).toBe(0);
+    expect(grainPitTask(s, at(601, 2, 28), 3000)).toBe(0);
+    expect(grainPitTask(s, at(601, 3, 1), 3000)).toBeGreaterThan(0);
+  });
+
+  it('práce se střádá – jáma je hotová, až na ni práce stačí; místo nové jámy se drží', () => {
+    const day = at(600, 6, 5);
+    const s = withPits(day, []);
+    let picks = 0;
+    const site = (): { x: number; z: number } => ({ x: 10 + picks++, z: 0 });
+    const first = workGrainPits(s, day, 1, site);
+    expect(s.grainPits).toEqual([]);
+    expect(s.grainPitWork!.site).toMatchObject({ x: 10, z: 0 });
+    expect(first?.pit).toEqual(s.grainPitWork!.site);
+    workGrainPits(s, day, 1, site);
+    expect(picks).toBe(1);
+    workGrainPits(s, day + 1, GRAIN_PITS.digManDays - 2, site);
+    expect(s.grainPits).toEqual([
+      expect.objectContaining({
+        id: first!.pit.id,
+        x: 10,
+        grainKg: 0,
+        state: 'empty',
+        dugDay: day + 1,
+      }),
+    ]);
+    expect(s.grainPitWork!.site).toBeUndefined();
+    expect(s.grainPitWork!.manDays).toBe(0);
+  });
+
+  it('ves, které jámy nestačí na čekanou úrodu, kope před žní, když má volnou práci; naplnění nestojí práci', () => {
+    // první sklizeň vsi založené v březnu je malá – sleduje se druhý rok
+    let s = advanceVillage(withThreshingFloor(village(at(600, 3, 1))), at(601, 2, 28), null);
+    expect(s.grainPits).toEqual([]);
+    const dugIn = (from: number, to: number): number =>
+      s.grainPits!.filter((p) => p.dugDay >= from && p.dugDay <= to).length;
+    let pitLabor = 0;
+    for (let day = at(601, 3, 1); day <= at(601, 11, 30); day++) {
+      s = advanceVillage(s, day, null);
+      for (const share of s.labor?.shares ?? []) {
+        if (share.activity === 'grain-pit') pitLabor += share.manDays;
+      }
+      expect(grainInPitsKg(s.grainPits) + looseGrainKg(s)).toBeCloseTo(s.storesKg, 6);
+      expect(s.grainPits!.filter((p) => p.state === 'open').length).toBeLessThanOrEqual(1);
+      expect(s.grainPitWork?.queueKg ?? 0).toBe(0);
+    }
+    // jáma na ozim a jař je vykopaná dřív, než se žne
+    expect(dugIn(at(601, 3, 1), at(601, 7, 31))).toBeGreaterThan(0);
+    // práce na jamách je jen kopání – zrno z humna do jam nic nestojí
+    const dug = dugIn(at(601, 3, 1), at(601, 11, 30));
+    expect(pitLabor).toBeGreaterThan((dug - 1) * GRAIN_PITS.digManDays);
+    expect(pitLabor).toBeLessThan((dug + 1) * GRAIN_PITS.digManDays);
+    expect(grainInPitsKg(s.grainPits)).toBeGreaterThan(0);
+    // v zamrzlé zemi (prosinec–únor) se nekopalo
+    for (const p of s.grainPits!) {
+      expect([12, 1, 2]).not.toContain(dateOfDayIndex(p.dugDay).month);
+    }
+  }, 120_000);
 });
 
 describe('jedna otevřená jáma', () => {
@@ -289,15 +346,16 @@ describe('ztráty v zapečetěné jámě', () => {
 });
 
 describe('prázdná jáma se použije znovu, dosloužilá se zasype', () => {
-  it('dávka jde napřed do prázdné jámy – jen naplnit a zapečetit', () => {
+  it('zrno jde napřed do prázdné jámy – nová se nekope', () => {
     const day = at(600, 9, 15);
     const s = withPits(day, [pit(1, 0, 'empty')]);
+    const noDig = (): never => {
+      throw new Error('nová jáma se nekope');
+    };
+    expect(grainPitTask(s, day, 1500, noDig)).toBe(0);
     s.storesKg = 1500;
     addThreshedGrain(s, 1500);
-    expect(grainPitTask(s, day, false)).toBeCloseTo(GRAIN_PITS.fillManDays, 9);
-    workGrainPits(s, day, GRAIN_PITS.fillManDays, false, () => {
-      throw new Error('nová jáma se nekope');
-    });
+    storeThreshedGrain(s, day);
     expect(s.grainPits).toEqual([
       expect.objectContaining({ id: 1, grainKg: 1500, state: 'sealed', filledDay: day }),
     ]);
@@ -307,12 +365,7 @@ describe('prázdná jáma se použije znovu, dosloužilá se zasype', () => {
     const day = at(600, 9, 15);
     const old = { ...pit(1, 0, 'empty'), dugDay: day - GRAIN_PITS.lifeYears * 365 };
     const s = withPits(day, [old]);
-    s.storesKg = 1500;
-    addThreshedGrain(s, 1500);
-    expect(grainPitTask(s, day, false)).toBeCloseTo(
-      GRAIN_PITS.digManDays + GRAIN_PITS.fillManDays,
-      9,
-    );
+    expect(grainPitTask(s, day, 1500)).toBeCloseTo(GRAIN_PITS.digManDays, 9);
     settleGrainPits(s, day, 0);
     expect(s.grainPits).toEqual([]);
   });
@@ -466,30 +519,30 @@ describe('místo jámy', () => {
 });
 
 describe('bez místa pro novou jámu', () => {
-  it('letos jen do prázdných jam, zbytek mimo jámy; příští rok se místo hledá znovu', () => {
+  it('letos se nekope, zrno jde jen do prázdných jam, zbytek domů; příští rok se místo hledá znovu', () => {
     const day = at(600, 9, 15);
     const s = withPits(day, [pit(1, 0, 'empty')]);
-    s.storesKg = 3000;
-    addThreshedGrain(s, 3000);
     let asked = 0;
     const none = (): null => {
       asked++;
       return null;
     };
-    expect(grainPitTask(s, day, false, none)).toBeCloseTo(GRAIN_PITS.fillManDays, 9);
+    expect(grainPitTask(s, day, 3000, none)).toBe(0);
     expect(asked).toBe(1);
     expect(s.grainPitWork!.noSiteYear).toBe(600);
     expect(s.grainPitWork!.site).toBeUndefined();
-    workGrainPits(s, day, GRAIN_PITS.fillManDays, false, none);
+    s.storesKg = 3000;
+    addThreshedGrain(s, 3000);
+    storeThreshedGrain(s, day);
     expect(s.grainPits!.map((p) => [p.id, p.grainKg, p.state])).toEqual([[1, 1500, 'sealed']]);
     expect(looseGrainKg(s)).toBe(1500);
     // letos už nic – místo se nehledá znovu
-    expect(grainPitTask(s, day + 1, false, none)).toBe(0);
+    expect(grainPitTask(s, day + 1, 3000, none)).toBe(0);
     expect(asked).toBe(1);
     // příští rok znovu
-    const next = at(601, 8, 20);
-    expect(grainPitTask(s, next, false, () => ({ x: 9, z: 9 }))).toBeCloseTo(
-      GRAIN_PITS.digManDays + GRAIN_PITS.fillManDays,
+    const next = at(601, 5, 20);
+    expect(grainPitTask(s, next, 3000, () => ({ x: 9, z: 9 }))).toBeCloseTo(
+      2 * GRAIN_PITS.digManDays,
       9,
     );
     expect(s.grainPitWork!.site).toMatchObject({ x: 9, z: 9 });

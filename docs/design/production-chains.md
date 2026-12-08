@@ -241,17 +241,24 @@ Beze změny (milíř u buků – crafts.md); nošení uhlí ke kováři je dnes 
 
 ### Obilné jámy (kopou vesničané sami)
 
-- **Po výmlatu** vesničané vykopou na vhodném místě jámy, naplní je zrnem, utěsní a zamaskují
-  (rešerše – Obilné jámy: jáma na **1 500 kg** zrna, hruškovitý tvar, vypálená, pečeť z hlíny).
-  Zavřená jáma **není vidět**. Vymlácené zrno čeká na humně, jámy se plní od srpna do listopadu
+- **Z humna rovnou do jam** (Změna 8. 12. 2026 – Martin: „Snad není rozdíl mezi tím donést zrno
+  domů a donést ho do jámy“): vymlácené zrno jde z humna rovnou do jámy, kterou vesničané plní,
+  a pak do prázdných jam (rešerše – Obilné jámy: jáma na **1 500 kg** zrna, hruškovitý tvar,
+  vypálená, pečeť z hlíny) – v kterémkoli měsíci, i v zimě. Naplnění a zapečetění není zvláštní
+  práce. Zavřená jáma **není vidět**. Doma zůstane jen zrno z otevřené jámy, osivo, které ves drží,
+  a zbytek, na který jáma nezbyla – sní se napřed a do později vykopané jámy se nenosí; obilí
+  koupené na trhu leží doma. ~~Vymlácené zrno čeká na humně, jámy se plní od srpna do listopadu
   (po výmlatu, než zamrzne zem): po plných jamách, neúplnou jámu (aspoň 300 kg) až po výmlatu
-  letošní úrody (snopy vymlácené a jař sklizená), v listopadu vždy; menší zbytek zůstane doma
-  a sní se napřed (návrh Clauda). Mimo tuto dobu se jámy neplní – obilí koupené v zimě leží doma.
-- **Práce** (rešerše – Obilné jámy): vykopat novou jámu **2,5 člověkodne**, vyčistit a vypálit
-  jámu, nanosit do ní zrno z humna a zapečetit **1 člověkoden** (i stará jáma). Je to sezónní
-  práce dne jako výmlat – v době plnění jam za polními pracemi a výmlatem (s koncem v listopadu –
-  setí ozimu má přednost), před stavbami; práce se střádá, jáma je hotová, až na ni stačí
-  (návrh Clauda). Ves s 10 t úrody vykope první rok ≈ 7 jam (≈ 25 čd), pak jen plní staré.
+  letošní úrody, v listopadu vždy; naplnit a zapečetit 1 člověkoden~~ – malé vsi na to od srpna do
+  listopadu neměly práci (Soutok měl v prosinci 518 mimo jámy 5,7 t z 15 t).
+- **Jámy se kopou dopředu** (Martin 8. 12. 2026: „Jámy můžou vykopat už dřív než na podzim. Musí
+  tušit, že jim ty stávající nebudou stačit“): vykopat novou jámu **2,5 člověkodne** (rešerše –
+  Obilné jámy). Kope se, kdykoli země není zamrzlá (březen–listopad; v prosinci až únoru zamrzá
+  jako vodní příkop – návrh Clauda), když prázdné jámy a místo v jámě, kterou plní, nestačí na
+  zrno, které ves čeká: ve snopech a na osetých polích obilí s obvyklou úrodou (zasetý podíl dílů
+  s čistou úrodou, jak ji ves odhaduje při osevu – odhad návrh Clauda); pro zbytek pod 300 kg se
+  jáma nekope. Je to práce dne za polními pracemi a výmlatem, před stavbami; práce se střádá,
+  jáma je hotová, až na ni stačí (návrh Clauda).
 - **Kde** (návrh Clauda): nejbližší vhodné místo od humna (bez humna od dvorce vojvody) po
   kružnicích do 60 m – suché (ne voda, břeh, brod ani mokřina), ne v lese, mimo pole, sady,
   hřbitovy, ohrady a les vsi, mimo rudiště a hliniště (jámy po kopání rudy a hlíny – Martin 31. 10. 2026:
@@ -276,8 +283,8 @@ Beze změny (milíř u buků – crafts.md); nošení uhlí ke kováři je dnes 
   neodstraní – změnila by stav dvou vsí naráz; jámy se proto kopou jen na vlastní půdě, mimo
   stavby a půdu jiných vsí (návrh Clauda; jiné vsi na téže mapě od 1. 11. 2026 nejsou – jedna ves,
   jedna mapa).
-- **Opakovaně:** prázdná jáma se znovu naplní příští sklizní (jen naplnit a zapečetit); nové se
-  kopou, jen když staré nestačí. Prázdná jáma po **10 letech** od vykopání se zasype a kope se
+- **Opakovaně:** prázdná jáma se znovu naplní (bez práce); nové se kopou, jen když staré
+  nestačí. Prázdná jáma po **10 letech** od vykopání se zasype a kope se
   nová (rešerše: jámy na Butser vydržely i 17 let – stěny se ale čištěním a vypalováním drolí).
 - **Zásoby obilí v liště** = zrno v jamách + v otevřené jámě + na humně a doma (nevymláceno ne).
   Zásoba vsi zůstává jedno číslo (`storesKg`) – jídlo, osev, obchod a platby o jamách nevědí;

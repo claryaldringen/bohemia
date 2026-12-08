@@ -452,9 +452,9 @@ export type GrainPitState = 'sealed' | 'open' | 'empty';
 
 /**
  * Obilná jáma (production-chains.md – Obilné jámy; Martin 20. 10. 2026: „na příhodném místě obilné
- * jámy po sklizni vykopou, naplní obilím a utěsní/zamaskují“): vesničané ji vykopou u humna,
- * naplní vymláceným zrnem a zapečetí; během roku otvírají jednu jámu po druhé a zrno z ní
- * spotřebovávají. Prázdná jáma se příští sklizní naplní znovu, po GRAIN_PITS.lifeYears od
+ * jámy po sklizni vykopou, naplní obilím a utěsní/zamaskují“): vesničané ji vykopou u humna dopředu
+ * a vymlácené zrno do ní nosí rovnou z humna (Změna 8. 12. 2026); během roku otvírají jednu jámu
+ * po druhé a zrno z ní spotřebovávají. Prázdná jáma se naplní znovu, po GRAIN_PITS.lifeYears od
  * vykopání se zasype. Id z `VillageState.nextId`.
  */
 export interface GrainPit {
@@ -470,8 +470,8 @@ export interface GrainPit {
   /** Den, kdy jámu vykopali – po GRAIN_PITS.lifeYears se prázdná zasype. */
   dugDay: number;
   /**
-   * Den, kdy jámu naposledy naplnili a zapečetili – otvírá se ta, která je zapečetěná nejdéle;
-   * prázdná ho nemá.
+   * Den, kdy do jámy naposledy začali nosit zrno (zapečetěná je od něj) – otvírá se ta, která je
+   * zapečetěná nejdéle; prázdná ho nemá.
    */
   filledDay?: number;
   /**
@@ -482,15 +482,23 @@ export interface GrainPit {
 }
 
 /**
- * Ukládání vymláceného obilí do jam (production-chains.md – Obilné jámy): co z vymláceného zrna
- * ještě čeká na humně, kolik práce už vesničané vložili do další dávky (vykopat jámu, vypálit ji,
- * nanosit do ní zrno a zapečetit) a kde kopou novou jámu.
+ * Obilné jámy vsi v práci (production-chains.md – Obilné jámy; fields.md – Obilné jámy, Změna
+ * 8. 12. 2026): vymlácené zrno dne, které jde z humna rovnou do jam, jáma, kterou vesničané plní,
+ * a jáma, kterou kopou dopředu (práce v ní a místo).
  */
 export interface GrainPitWork {
-  /** Vymlácené obilí, které čeká na uložení do jam (kg – část zásob mimo jámy). */
+  /**
+   * Vymlácené obilí dne (kg – část zásob mimo jámy): po práci dne jde rovnou do jam, zbytek, na
+   * který jáma nezbyla, zůstane doma (`storeThreshedGrain`).
+   */
   queueKg: number;
-  /** Práce vložená do další dávky (člověkodny). */
+  /** Práce vložená do jámy, kterou kopou (člověkodny). */
   manDays: number;
+  /**
+   * Jáma, kterou plní – zapečetěná, vejde se do ní ještě zrno; vymlácené zrno jde napřed do ní.
+   * Chybí = další zrno jde do prázdné jámy.
+   */
+  fillingId?: number;
   /** Nová jáma, kterou vesničané kopou – id (z `nextId`) a místo; chybí, když se plní stará. */
   site?: { id: number; x: number; z: number };
   /**

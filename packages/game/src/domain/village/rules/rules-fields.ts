@@ -362,7 +362,7 @@ export const CROP_ORDER: readonly Crop[] = ['flax', 'winter', 'legume', 'spring'
  * maso je k jídlu hned, práce porážky jen spotřebuje ruce a počká, „za každou cenu sklidit“; v zimě
  * se nežne ani neseče – tam zůstává hned za výmlatem na jídlo; dřív porážka hned za výmlatem na
  * jídlo i v létě), výmlat na osivo (THRESHING.seedDays – ve snopech zrno na setí není) před
- * přípravou půdy, péče o sad za přípravou půdy, obilné jámy (zrno z výmlatu) a dospělý pasák za
+ * přípravou půdy, péče o sad za přípravou půdy, kopání obilných jam (dopředu) a dospělý pasák za
  * výmlatem. Vinobraní hned za jablky – před pletím, výmlatem na osivo a setím ozimu (wine.md – Práce
  * a úroda; Martin 3. 12. 2026: „ano“), péče o vinici hned za péčí o sad (plán vína, Rozhodnutí
  * plánu, bod 3). Stavby a opravy až po všech úlohách dne (Osevní postup po dílech, bod 3). Vybíjení
@@ -591,13 +591,16 @@ export const THRESHING = {
  * sklizni vykopou, naplní obilím a utěsní/zamaskují … Jámy lze používat opakovaně.“; čísla návrh
  * Clauda podle rešerše 2026-10-20-production-chains.md – Obilné jámy): jáma na `capacityKg` zrna
  * (≈ 1,6 m³ – Butser 1,2 m³ = 1,12 t ječmene, Danebury průměrně 2,18 m³). Vykopat novou jámu stojí
- * `digManDays` (Reynolds 1974: standardní jáma 25 člověkohodin zkušeného kopáče), vyčistit
- * a vypálit jámu, nanosit do ní zrno z humna a zapečetit ji hlínou `fillManDays` (i stará jáma).
+ * `digManDays` (Reynolds 1974: standardní jáma 25 člověkohodin zkušeného kopáče). Vymlácené zrno
+ * jde z humna rovnou do jámy, kterou vesničané plní, pak do prázdných – v kterémkoli měsíci a bez
+ * práce navíc (fields.md – Obilné jámy, Změna 8. 12. 2026; Martin: „Snad není rozdíl mezi tím
+ * donést zrno domů a donést ho do jámy“); zbytek, na který jáma nezbyla, zůstane doma.
  * V zapečetěné jámě se ztrácí jen slupka vyklíčeného zrna u stěn – `sealedLossPerYear` (Reynolds:
  * 3 % u hruškovité jámy za uložení); otevřená jáma a zrno mimo jámy ztrácí jako dosud
- * (STORAGE_LOSS_PER_YEAR). Jámy se plní od `fillFrom` do `fillTo` (měsíce – po výmlatu, než
- * zamrzne zem): plné dávky průběžně, zbytek aspoň `minFillKg` až po výmlatu (v posledním měsíci
- * vždy); prázdná jáma `lifeYears` let od vykopání se zasype a kope se nová. Místo do `siteM` od
+ * (STORAGE_LOSS_PER_YEAR). Jámy se kopou dopředu od `digFrom` do `digTo` (měsíce – v prosinci až
+ * únoru je zem zamrzlá jako vodní příkop – FORTIFICATIONS.moat.frozenMonths), když prázdné jámy
+ * nestačí na zrno, které ves čeká (ve snopech a na osetých polích); pro zbytek pod `minFillKg` se
+ * jáma nekope. Prázdná jáma `lifeYears` let od vykopání se zasype a kope se nová. Místo do `siteM` od
  * humna (bez humna od dvorce), jámy aspoň `spacingM` od sebe, hledá se po kružnicích po `stepM`.
  * Rudiště a hliniště kovářů a hrnčířů (Martin 31. 10. 2026: „na rudišti ani hliništi by vzniknout
  * neměla, v háji je to jedno“) jáma míjí o `orePitClearM` od středu jejich jam.
@@ -605,10 +608,9 @@ export const THRESHING = {
 export const GRAIN_PITS = {
   capacityKg: 1500,
   digManDays: 2.5,
-  fillManDays: 1,
   sealedLossPerYear: 0.03,
-  fillFrom: 8,
-  fillTo: 11,
+  digFrom: 3,
+  digTo: 11,
   minFillKg: 300,
   lifeYears: 10,
   siteM: 60,

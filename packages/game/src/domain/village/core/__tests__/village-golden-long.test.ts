@@ -157,8 +157,11 @@ import { goldenWorld, stateFingerprint, YEAR } from './village-golden-fixture';
 // 7. 12. 2026 – oprava chůze k dílu – k dílu i posledním kusem až do jeho středu, díl mimo okno
 // mřížky po síti a rovně (jako rok 1 v village-golden.test.ts – díly kratší, jiná práce;
 // `routes-v17` v otisku mapy); dřív db6f6fe302ccd149 a f199bbf47dc29f09
-const EXPECTED_YEAR_2 = 'cecd31cb0515f509';
-const EXPECTED_YEAR_3 = 'd973dacca711192d';
+// 8. 12. 2026 – zrno z humna rovnou do jam, jámy se kopou dopředu (jako rok 1
+// v village-golden.test.ts – obilí v jamách, kopání jam v nezamrzlé zemi); dřív cecd31cb0515f509
+// a d973dacca711192d
+const EXPECTED_YEAR_2 = '1d80ac37dc6a9aa5';
+const EXPECTED_YEAR_3 = 'c0446f038bdc9ae9';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 168010dd35f7c1c7 a a499594da5514b49 (viz
 // village-golden.test.ts)
 // 18. 11. 2026 – D95 výmlat (výmlat podle kg snopů, rod v zimě dorovná tempo okna – viz

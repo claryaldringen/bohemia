@@ -103,7 +103,7 @@ export const WOMEN: Record<LaborActivity, number> = {
   // lámání a nošení kamene v lomu (fortifications.md – Kámen) – těžká práce, muži
   // (villager-plan-quarry.ts)
   quarry: 0,
-  // obilné jámy – kopání, nošení zrna z humna a pečetění (production-chains.md – Obilné jámy)
+  // obilné jámy – kopání dopředu (production-chains.md – Obilné jámy; zrno z humna bez práce)
   'grain-pit': 0.3,
   fetch: 0,
   domestic: 0.85,

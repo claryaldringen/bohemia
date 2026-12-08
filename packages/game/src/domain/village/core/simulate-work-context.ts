@@ -70,8 +70,6 @@ export interface DayTaskList {
   /** polní úlohy dne (`fieldTasks`) */
   readonly owned: FieldTaskEntry[];
   readonly dayTasks: DayTask[];
-  /** do obilných jam ještě přibude zrno (`grainPitTask`) */
-  readonly moreGrain: boolean;
   readonly pitSite: () => { x: number; z: number } | null;
 }
 
