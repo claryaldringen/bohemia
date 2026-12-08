@@ -71,6 +71,8 @@ Slovanů: posvátné duby, dubové háje, dřevěné modly a nakonec svatyni jak
   vezme průměr přes jedlíky (lidi jedoucí ze zásob vsi i hosty; kdo je pryč, se nepočítá).
 - **Hlad** počítá s nasycením se stravou (energie × pestrost – [strava](diet.md)): ves jen
   s obilím je nasycená na 80 % a ubere si tak ≈ 4 body.
+  V rozpisu štěstí se položka jmenuje **Strava** (Martin 8. 12. 2026: „Napiš tam jen strava“) –
+  ves sytá jednotvárnou stravou (např. Soutok: obilí a trochu masa, nasycení 86 %, −2) nehladoví.
 - **Účinek na práci** (Martin – „nechme to tak, doladíme později“): veškerá práce vsi se násobí
   - štěstí 0 → **× 0,8**, štěstí 50 → **× 1**, štěstí 100 → **× 1,1** (mezi tím lineárně).
   - Násobí se s mezemi produktivity od řemeslníků ([řemesla](crafts.md) – zatím nejsou).

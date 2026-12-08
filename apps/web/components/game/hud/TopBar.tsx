@@ -580,7 +580,9 @@ const HAPPINESS_SOURCES: readonly {
   { key: 'wine', icon: 'resources/wine', name: 'Víno' },
   { key: 'sacred', icon: 'build/haj', name: 'Posvátná místa', group: 'pagans' },
   { key: 'church', icon: 'build/kostel-rotunda', name: 'Kostel s knězem', group: 'christians' },
-  { key: 'hunger', icon: 'house/hunger', name: 'Hlad' },
+  // nasycení se stravou (energie × pestrost) – „Strava“, ne „Hlad“: ves sytá jednotvárnou stravou
+  // by jinak „hladověla“ při zásobách na roky (Martin 8. 12. 2026: „Napiš tam jen strava“)
+  { key: 'hunger', icon: 'house/hunger', name: 'Strava' },
   // ikony přeplněnosti a znesvěcení zatím nejbližší existující; úmrtí a dřina mají vlastní
   // (Martin 7. 12. 2026)
   { key: 'deaths', icon: 'resources/death', name: 'Úmrtí za poslední rok' },
