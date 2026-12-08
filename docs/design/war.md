@@ -505,7 +505,7 @@ o evakuaci (defaultní nastavení).“
 - **Hráč mimo ves:** lidé se hned zachovají podle nastavení, jakmile vojsko spatří vesničan nebo
   přijde posel (jako dnes). Lhůta, ve které ves bez správce čeká na rozhodnutí hráče (1 herní
   den – Varování, poslové a útěk do hradiště), odpadá.
-- **Nastavení vsi** (postoj vsi v panelu dvorce) má dvě možnosti: **obrana** (dnešní „Bránit se“
+- ~~**Nastavení vsi**~~ – **zrušeno 8. 12. 2026** (Martin: „Ves bude řídit hráč (správce) ten rozhodne, co se bude dít. Postoj vsi zrušíme“ – [skupiny](groups.md), řádek 52); dřív: (postoj vsi v panelu dvorce) mělo dvě možnosti: **obrana** (dnešní „Bránit se“
   – skupiny domů se brání do bodu zlomu) a **evakuace** (výchozí – dnešní „Raději utéct“
   s pravidlem správce: posel do hradiště pána, lidé do hradiště, stihnou-li to, jinak do lesa).
   Postoj „Vzdát se při přesile“ zmizí a vsi s ním dostanou evakuaci (návrh Clauda z výčtu „buď
