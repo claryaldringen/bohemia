@@ -10,7 +10,7 @@ import type {
 import type { Boat, BoatDemandState, Pier } from './types-boats';
 import type { Bridge } from './types-bridges';
 import type { Discovery } from '../../world/rules-discoveries';
-import type { Tiding } from '../../world/tidings';
+import type { Tiding, TidingFact } from '../../world/tidings';
 import type { StewardState } from './types-steward';
 import type { WaresState } from './types-wares';
 import type { Church, Lodge } from './types-masonry';
@@ -842,6 +842,14 @@ export interface VillageState {
    * zná od `since`, i když rok mapy v `discoveries` je pozdější (`discoveryDayOf`). Chybí = žádné.
    */
   tidings?: Tiding[];
+  /**
+   * Stopy přepadení karavan na mapě vsi, o kterých ves ještě neví (news.md – Přepadení karavany,
+   * bod 2; Martin 8. 12. 2026: „ves se to dozví až když kolem místa přepadení někdo projde“):
+   * zpráva (`fact`) a místo boje na mapě (m). Přibudou událostí schránky `raid-traces`; ves se
+   * zprávu dozví první den, kdy je někdo z jejích lidí do `TIDINGS.traceReachM` od místa
+   * (`raidTracesDay`), stopy starší než `TIDINGS.raidDays` zmizí. Chybí = žádné.
+   */
+  raidTraces?: { fact: Extract<TidingFact, { kind: 'raid' }>; x: number; z: number }[];
   /** Kolik zbroje má ves ještě koupit od cizích kupců (Rozhodnutí plánu 4, bod 15) – celé kusy; chybí = nic. */
   armsOrder?: Partial<Record<ArmsGood, number>>;
   /** Kolik otroků ves nabízí na svém trhu (markets.md – Rozhodnutí plánu 5, bod 8) – celé; chybí = žádní. */

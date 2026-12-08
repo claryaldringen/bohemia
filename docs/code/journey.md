@@ -2355,7 +2355,9 @@ groups.md – bod 24 (Martin 6. 12. 2026: „Ano smí“) a Doplnění při Úlo
   docs/code/news.md – Přepadení): `finishCaravanRaid` zapíše `JourneyCaravanRaid.fled` (útěk z boje
   a ranění, které skupina nechala); uprchlík jde po mapách do nejbližší vsi jako karavana s klíčem
   `refugee:<klíč>` a `CaravanPresence.people` (`caravanGuards` s počtem) – Útok na něj je přepadení
-  karavany; vyhraný bez útěku ho chytí.
+  karavany; vyhraný bez útěku ho chytí. Místo boje `JourneyCaravanRaid.at` (kde karavana stála při
+  přepadení – `caravanPos`; `openCaravanRaid`) jde se zdržením (`CaravanHold.at`) do stop přepadení
+  – stopy vidí jen ten, kdo projde do 150 m (docs/code/news.md – Přepadení, Do 150 m).
 - **Testy** – `domain/war/__tests__/journey-caravan.test.ts` (přiblížení a boj v dohledu, kupci
   a síla, bez války, vítězství s kořistí, odvedení kupci svobodní křesťané, porážka, karavana mimo mapu či držená, vcelku = po kouscích,
   nosnost), `application/__tests__/caravan-raid.test.ts` (zdržení ve světě, čas karavany, fakta

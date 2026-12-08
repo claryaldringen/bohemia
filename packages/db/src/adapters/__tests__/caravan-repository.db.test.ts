@@ -454,8 +454,15 @@ describe('CaravanRepository (Drizzle)', () => {
       start: 99_400,
       people: 2,
     };
+    // starší stopa bez místa boje; nová s místem (stopy vidí jen kdo projde do 150 m)
     const old = { key: 'caravan:599:4', cell: { x: -3, y: 2 }, day: 10 };
-    const fresh = { key: 'caravan:600:1', cell: { x: 0, y: 0 }, day: 99, refugee };
+    const fresh = {
+      key: 'caravan:600:1',
+      cell: { x: 0, y: 0 },
+      day: 99,
+      at: { x: -412, z: 37 },
+      refugee,
+    };
     expect(await repo.saveDay(save({ day: 50, startedDay: 50, raids: [old] }))).toBe(true);
     expect(await repo.raids(0)).toEqual([old]);
     expect(await repo.saveDay(save({ fromDay: 50, raids: [fresh] }))).toBe(true);

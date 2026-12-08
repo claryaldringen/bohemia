@@ -526,8 +526,9 @@ class CaravanRun {
       if (ford !== 'moved') return ford;
       const toll = await this.atToll(c, at, cell, day);
       if (toll !== 'moved') return toll;
-      // stopy přepadení na mapě – kupci je spatří (news.md – Přepadení karavany, bod 2)
-      this.seeTraces(c, cell, day);
+      // stopy přepadení na mapě – kupci je spatří, projedou-li kolem (news.md – Přepadení
+      // karavany, bod 2)
+      await this.seeTraces(c, at, cell, day);
       // den ve vsi (Martin 5. 12. 2026) – jen kde karavana udělala tržní den
       if (this.stop(c, cell, day)) c.milliDay += CARAVAN_STOP_MILLI_DAYS;
       // zná přepadení na zbytku cesty – vyhne se mu (news.md – Přepadení karavany, bod 4)
@@ -703,7 +704,7 @@ class CaravanRun {
     return { prev: prev ?? beyond(next), next: next ?? beyond(prev) };
   }
 
-  /** Krajina mapy s hlídkou – jednou za krok na mapu. */
+  /** Krajina mapy s hlídkou nebo se stopami přepadení – jednou za krok na mapu. */
   private async patrolLandscape(cell: GridCell): Promise<Landscape | null> {
     const key = cellKey(cell);
     const known = this.patrolLandscapes.get(key);
@@ -975,19 +976,35 @@ class CaravanRun {
 
   /**
    * Karavana vjíždí na mapu se stopami přepadení, které ještě jsou (`raidTracesOn` – rok od
-   * přepadení): kupci zprávu znají od dne vjezdu (news.md – Přepadení karavany, bod 2).
+   * přepadení): kupci zprávu znají od dne vjezdu, vede-li jejich cesta po mapě (osa stezky
+   * `caravanMapPath` – jako scéna a mýto) do `TIDINGS.traceReachM` od místa boje (news.md –
+   * Přepadení karavany, bod 2; Martin 8. 12. 2026). Krajina mapy jen pro stopy s místem.
    */
-  private seeTraces(c: MerchantCaravan, cell: GridCell, day: number): void {
+  private async seeTraces(
+    c: MerchantCaravan,
+    at: Extract<CaravanPoint, { kind: 'trail' }>,
+    cell: GridCell,
+    day: number,
+  ): Promise<void> {
     if (this.traces.size === 0) return;
-    const seen = raidTracesOn([...this.traces.values()], cell, day).map(raidFact);
-    if (seen.length > 0) c.tidings = mergeTidings(c.tidings, seen, day).next;
+    const here = raidTracesOn([...this.traces.values()], cell, day);
+    if (here.length === 0) return;
+    let seen = here;
+    if (here.some((t) => t.at !== undefined)) {
+      const { prev, next } = this.neighbours(c, at);
+      const path = caravanMapPath(await this.patrolLandscape(cell), cell, prev, next);
+      seen = raidTracesOn(here, cell, day, path);
+    }
+    if (seen.length > 0) c.tidings = mergeTidings(c.tidings, seen.map(raidFact), day).next;
   }
 
   /**
-   * Přepadená karavana (zdržení `hold` s `robbed`): stopy na mapě boje ze dne konce boje; vsi na té
-   * mapě se to dozví druhý den (`tidings` ze stop, ref `raid:<klíč>:<ves>`); kupec, který utekl
-   * nebo ho skupina nechala (`fled`), jde do nejbližší vsi (`refugeeTarget`). Stopa, která už je,
-   * nic nezmění. Den zápisu nejdřív `from` (první den kroku).
+   * Přepadená karavana (zdržení `hold` s `robbed`): stopy na mapě boje ze dne konce boje. Vsi na té
+   * mapě (news.md – Přepadení karavany, bod 2; Martin 8. 12. 2026): stopa s místem boje (`at`) –
+   * zápis `raid-traces` na den přepadení (ves se to dozví, až kolem místa projde někdo z jejích
+   * lidí – `raidTracesDay`); starší stopa bez místa – `tidings` druhý den jako dřív; ref obou
+   * `raid:<klíč>:<ves>`. Kupec, který utekl nebo ho skupina nechala (`fled`), jde do nejbližší vsi
+   * (`refugeeTarget`). Stopa, která už je, nic nezmění. Den zápisu nejdřív `from` (první den kroku).
    */
   recordRaid(
     c: MerchantCaravan,
@@ -998,7 +1015,12 @@ class CaravanRun {
     const cell = hold.cell;
     if (cell === undefined || hold.to === null || this.traces.has(c.key)) return;
     const day = Math.floor(hold.to / 1000);
-    const trace: CaravanRaidTrace = { key: c.key, cell: { x: cell.x, y: cell.y }, day };
+    const trace: CaravanRaidTrace = {
+      key: c.key,
+      cell: { x: cell.x, y: cell.y },
+      day,
+      ...(hold.at ? { at: { x: Math.round(hold.at.x), z: Math.round(hold.at.z) } } : {}),
+    };
     const target =
       (hold.fled ?? 0) > 0 ? refugeeTarget(rows, cell, this.deps.worldSeed, c.key) : null;
     if (target) {
@@ -1016,12 +1038,21 @@ class CaravanRun {
       if (!sameCell(row.cell, cell)) continue;
       for (const v of row.villages) {
         if (v.asleep) continue;
-        this.posts.push({
-          villageId: v.id,
-          day: Math.max(day + 1, from),
-          body: { kind: 'tidings', tidings: [fact], source: 'traces' },
-          ref: `raid:${c.key}:${v.id}`,
-        });
+        this.posts.push(
+          trace.at
+            ? {
+                villageId: v.id,
+                day: Math.max(day, from),
+                body: { kind: 'raid-traces', fact, at: { ...trace.at } },
+                ref: `raid:${c.key}:${v.id}`,
+              }
+            : {
+                villageId: v.id,
+                day: Math.max(day + 1, from),
+                body: { kind: 'tidings', tidings: [fact], source: 'traces' },
+                ref: `raid:${c.key}:${v.id}`,
+              },
+        );
       }
     }
   }

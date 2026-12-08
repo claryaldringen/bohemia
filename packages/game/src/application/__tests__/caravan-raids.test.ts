@@ -13,8 +13,10 @@ import {
 import { caravanView } from '../../domain/world/caravans/__tests__/fixtures';
 import type { CaravanHold } from '../caravan-presence';
 import { caravanPresencesOn } from '../caravan-presence';
+import { caravanMapPath } from '../../domain/war';
 import {
   avoidKnownRaids,
+  distanceToPath,
   raidTracesOn,
   refugeeArrival,
   refugeeKey,
@@ -73,10 +75,26 @@ function firstCaravan(year = YEAR): {
 const tidingsEvents = (inbox: CaravanInbox): NewVillageEvent[] =>
   inbox.events.filter((e) => e.body.kind === 'tidings').sort((a, b) => a.day - b.day);
 
+/** Zápisy stop přepadení vsím na mapě (`raid-traces`). */
+const traceEvents = (inbox: CaravanInbox): NewVillageEvent[] =>
+  inbox.events.filter((e) => e.body.kind === 'raid-traces').sort((a, b) => a.day - b.day);
+
+/** Místo boje na mapě (m) v testech světa karavan. */
+const SPOT = { x: 120, z: -340 };
+
 const raidOf = (cell: GridCell, day: number): TidingFact => ({ kind: 'raid', cell, day });
 
-/** Přepadení karavany `caravanKey` na mapě `cell` skončené v tisícině `to`. */
-const robbed = (caravanKey: string, cell: GridCell, to: number, fled: number): CaravanHold => ({
+/**
+ * Přepadení karavany `caravanKey` na mapě `cell` skončené v tisícině `to` na místě `at` (bez něj –
+ * přepadení z doby před místem boje).
+ */
+const robbed = (
+  caravanKey: string,
+  cell: GridCell,
+  to: number,
+  fled: number,
+  at?: { x: number; z: number },
+): CaravanHold => ({
   id: 'j1:7',
   key: caravanKey,
   journeyId: 'j1',
@@ -85,6 +103,7 @@ const robbed = (caravanKey: string, cell: GridCell, to: number, fled: number): C
   robbed: true,
   fled,
   cell,
+  ...(at ? { at } : {}),
 });
 
 /** Svět, ve kterém karavana `d` jede 20 dní a pak ji na mapě `raid` přepadnou. */
@@ -92,6 +111,7 @@ async function raidedWorld(
   raid: GridCell,
   villages: readonly GridCell[],
   fled: number,
+  at: { x: number; z: number } | null = SPOT,
 ): Promise<{ w: World; d: ReturnType<typeof firstCaravan>['d']; to: number }> {
   const w = world();
   const { d } = firstCaravan();
@@ -101,7 +121,7 @@ async function raidedWorld(
   expect(w.caravans.caravans.has(d.key)).toBe(true);
   // boj skončil v den, který krok ještě nepočítal (další krok začne jím)
   const to = (d.day + 21) * 1000 + 400;
-  w.holds.push(robbed(d.key, raid, to, fled));
+  w.holds.push(robbed(d.key, raid, to, fled, at ?? undefined));
   return { w, d, to };
 }
 
@@ -176,6 +196,20 @@ describe('Uprchlý kupec jde po mapách (`refugeePlaceAt`)', () => {
     expect(raidTracesOn([trace], { x: 10, y: 10 }, 101 + TIDINGS.raidDays)).toEqual([]);
     expect(raidTracesOn([trace], { x: 11, y: 10 }, 120)).toEqual([]);
   });
+
+  it('stopy s místem vidí jen ten, kdo projde do 150 m; starší stopy bez místa celá mapa', () => {
+    const path = [
+      { x: -960, z: 0 },
+      { x: 960, z: 0 },
+    ];
+    const near: CaravanRaidTrace = { ...trace, at: { x: 300, z: TIDINGS.traceReachM } };
+    const far: CaravanRaidTrace = { ...trace, key: 'k2', at: { x: 300, z: 151 } };
+    const cell = { x: 10, y: 10 };
+    expect(raidTracesOn([near, far, trace], cell, 120, path)).toEqual([near, trace]);
+    // nositel bez cesty po mapě – celá mapa (jako dřív)
+    expect(raidTracesOn([near, far], cell, 120)).toEqual([near, far]);
+    expect(distanceToPath(path, { x: 1000, z: 30 })).toBeCloseTo(50, 9);
+  });
 });
 
 describe('Přepadená karavana – stopy a uprchlý kupec v kroku světa karavan', () => {
@@ -190,7 +224,7 @@ describe('Přepadená karavana – stopy a uprchlý kupec v kroku světa karavan
     await stepCaravans(w.deps, raidDay + 15);
     expect(w.caravans.caravans.has(d.key)).toBe(false);
     const trace = w.caravans.traces.get(d.key)!;
-    expect(trace).toMatchObject({ key: d.key, cell: raid, day: raidDay });
+    expect(trace).toMatchObject({ key: d.key, cell: raid, day: raidDay, at: SPOT });
     expect(trace.refugee).toMatchObject({ villageId: vid(villageAway), start: to, people: 2 });
     const events = tidingsEvents(w.inbox);
     expect(events).toEqual([
@@ -204,14 +238,32 @@ describe('Přepadená karavana – stopy a uprchlý kupec v kroku světa karavan
     expect(w.caravans.traces.get(d.key)!.refugee!.delivered).toBe(true);
   });
 
-  it('přepadení na mapě vsi – ves druhý den ze stop, uprchlík tentýž den', async () => {
+  it('přepadení na mapě vsi – ves dostane stopy s místem v den přepadení, uprchlík tentýž den', async () => {
     const { w, d, to } = await raidedWorld(raid, [villageThere], 1);
     const raidDay = Math.floor(to / 1000);
     await stepCaravans(w.deps, raidDay + 3);
-    const events = tidingsEvents(w.inbox);
-    expect(events.map((e) => [e.day, e.ref, e.body.kind === 'tidings' && e.body.source])).toEqual([
-      [raidDay, `raid:${d.key}:refugee`, 'refugee'],
-      [raidDay + 1, `raid:${d.key}:${vid(villageThere)}`, 'traces'],
+    expect(
+      tidingsEvents(w.inbox).map((e) => [e.day, e.ref, e.body.kind === 'tidings' && e.body.source]),
+    ).toEqual([[raidDay, `raid:${d.key}:refugee`, 'refugee']]);
+    // ves se to dozví, až kolem místa projde někdo z jejích lidí (news.md – Přepadení, bod 2)
+    expect(traceEvents(w.inbox)).toEqual([
+      {
+        villageId: vid(villageThere),
+        day: raidDay,
+        ref: `raid:${d.key}:${vid(villageThere)}`,
+        body: { kind: 'raid-traces', fact: raidOf(raid, raidDay), at: SPOT },
+      },
+    ]);
+  });
+
+  it('starší přepadení bez místa boje – ves na mapě druhý den jako dřív', async () => {
+    const { w, d, to } = await raidedWorld(raid, [villageThere], 0, null);
+    const raidDay = Math.floor(to / 1000);
+    await stepCaravans(w.deps, raidDay + 3);
+    expect(w.caravans.traces.get(d.key)!.at).toBeUndefined();
+    expect(traceEvents(w.inbox)).toEqual([]);
+    expect(tidingsEvents(w.inbox).map((e) => [e.day, e.ref])).toEqual([
+      [raidDay + 1, `raid:${d.key}:${vid(villageThere)}`],
     ]);
   });
 
@@ -219,7 +271,8 @@ describe('Přepadená karavana – stopy a uprchlý kupec v kroku světa karavan
     const { w, d, to } = await raidedWorld(raid, [villageThere, villageAway], 0);
     await stepCaravans(w.deps, Math.floor(to / 1000) + 30);
     expect(w.caravans.traces.get(d.key)?.refugee).toBeUndefined();
-    expect(tidingsEvents(w.inbox).map((e) => e.villageId)).toEqual([vid(villageThere)]);
+    expect(tidingsEvents(w.inbox)).toEqual([]);
+    expect(traceEvents(w.inbox).map((e) => e.villageId)).toEqual([vid(villageThere)]);
   });
 
   it('chycený uprchlík zprávu nedonese – zůstanou jen stopy', async () => {
@@ -243,7 +296,9 @@ describe('Přepadená karavana – stopy a uprchlý kupec v kroku světa karavan
     const sorted = (e: NewVillageEvent[]): NewVillageEvent[] =>
       [...e].sort((x, y) => (x.ref < y.ref ? -1 : 1));
     expect(sorted(tidingsEvents(a.w.inbox))).toEqual(sorted(tidingsEvents(b.w.inbox)));
-    expect(tidingsEvents(a.w.inbox)).toHaveLength(2);
+    expect(sorted(traceEvents(a.w.inbox))).toEqual(sorted(traceEvents(b.w.inbox)));
+    expect(tidingsEvents(a.w.inbox)).toHaveLength(1);
+    expect(traceEvents(a.w.inbox)).toHaveLength(1);
     expect([...a.w.caravans.traces]).toEqual([...b.w.caravans.traces]);
   });
 });
@@ -281,22 +336,60 @@ describe('Karavana se mapě přepadení vyhne (news.md – Přepadení karavany,
     expect(avoidKnownRaids(view, knowing({ x: -50, y: -50 }, day - 1, day), day, route)).toBeNull();
   });
 
-  it('další karavana, která mapou se stopami projede do roka, zprávu zná a nese ji dál', async () => {
+  /**
+   * Karavana projede mapou trasy `i` se stopami ze dne `raidDay` na místě `at` (bez něj – starší
+   * stopa) a dojede do vsi o pět map dál: zprávy, které tam kupci řeknou.
+   */
+  async function passTraces(
+    i: number,
+    at?: (path: { x: number; z: number }[]) => { x: number; z: number },
+  ): Promise<{ told: TidingFact[]; raid: TidingFact }> {
     const w = world();
     const { d, route } = firstCaravan();
-    const raidCell = route[3]!;
-    const next = route[8]!;
-    w.caravans.rows = [caravanRow(next)];
+    const raidCell = route[i]!;
+    w.caravans.rows = [caravanRow(route[i + 5]!)];
     const raidDay = d.day - 30;
-    w.caravans.traces.set('caravan:599:9', { key: 'caravan:599:9', cell: raidCell, day: raidDay });
+    const path = caravanMapPath(null, raidCell, route[i - 1]!, route[i + 1]!);
+    w.caravans.traces.set('caravan:599:9', {
+      key: 'caravan:599:9',
+      cell: raidCell,
+      day: raidDay,
+      ...(at ? { at: at(path) } : {}),
+    });
     w.caravans.worldRow = { day: d.day - 1, startedDay: d.day - 1 };
     await stepCaravans(w.deps, d.day + 60);
     const arrive = w.inbox.events.find(
       (e) => e.body.kind === 'merchants-arrive' && e.body.key === d.key,
     );
-    expect(arrive?.body.kind === 'merchants-arrive' && arrive.body.tidings).toContainEqual(
-      raidOf(raidCell, raidDay),
-    );
+    const told = arrive?.body.kind === 'merchants-arrive' ? (arrive.body.tidings ?? []) : [];
+    return { told, raid: raidOf(raidCell, raidDay) };
+  }
+
+  /** Bod `m` metrů kolmo od půlky cesty (`path` – dva body osy). */
+  const aside =
+    (m: number) =>
+    (path: { x: number; z: number }[]): { x: number; z: number } => {
+      const [a, b] = [path[0]!, path[path.length - 1]!];
+      const len = Math.sqrt((b.x - a.x) ** 2 + (b.z - a.z) ** 2);
+      const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+      return {
+        x: Math.round(mid.x - ((b.z - a.z) / len) * m),
+        z: Math.round(mid.z + ((b.x - a.x) / len) * m),
+      };
+    };
+
+  it('další karavana, která mapou se stopami projede do roka, zprávu zná a nese ji dál', async () => {
+    // starší stopa bez místa – celá mapa
+    const old = await passTraces(3);
+    expect(old.told).toContainEqual(old.raid);
+    // kolem místa do 150 m
+    const near = await passTraces(3, aside(100));
+    expect(near.told).toContainEqual(near.raid);
+  });
+
+  it('karavana, která mapou projede dál než 150 m od místa, stopy nevidí', async () => {
+    const far = await passTraces(3, aside(500));
+    expect(far.told).not.toContainEqual(far.raid);
   });
 
   it('karavana ve vsi, která zprávu zná, změní plán mimo mapu přepadení', async () => {

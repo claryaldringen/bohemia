@@ -33,6 +33,8 @@ export interface CaravanHold {
   fled?: number;
   /** Mapa boje (`JourneyCaravanRaid.cell`) – stopy přepadení. */
   cell?: GridCell;
+  /** Místo boje na mapě v m (`JourneyCaravanRaid.at`); chybí u přepadení z doby před ním. */
+  at?: { x: number; z: number };
 }
 
 /** Zdržení karavan ze stavu výpravy `s` (záznamy přepadení; skončená výprava je nese dál). */
@@ -46,6 +48,7 @@ export function holdsOf(s: JourneyState): CaravanHold[] {
     robbed: r.robbed === true,
     ...(r.fled !== undefined ? { fled: r.fled } : {}),
     cell: { x: r.cell.x, y: r.cell.y },
+    ...(r.at ? { at: { x: r.at.x, z: r.at.z } } : {}),
   }));
 }
 

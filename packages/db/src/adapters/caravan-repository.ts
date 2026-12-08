@@ -254,6 +254,7 @@ export function createCaravanRepository(db: Database): CaravanRepository {
         key: r.key,
         cell: { x: r.x, y: r.y },
         day: r.day,
+        ...(r.atX !== null && r.atZ !== null ? { at: { x: r.atX, z: r.atZ } } : {}),
         ...(r.refugee ? { refugee: r.refugee } : {}),
       }));
     },
@@ -340,6 +341,8 @@ export function createCaravanRepository(db: Database): CaravanRepository {
                 x: r.cell.x,
                 y: r.cell.y,
                 day: r.day,
+                atX: r.at?.x ?? null,
+                atZ: r.at?.z ?? null,
                 refugee: r.refugee ?? null,
               })),
             )

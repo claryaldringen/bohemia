@@ -52,6 +52,7 @@ import { applyMarketResult } from '../trade/market-trip';
 import { applyNearby } from '../trade/nearby';
 import type { TidingFact, TidingSource } from '../../world/tidings';
 import { hearTidings } from './tidings';
+import { noteRaidTraces } from './raid-traces';
 import { admitsGuests, guestsBringPlague, receiveGuestsPlague } from '../disasters/plague-trips';
 import type {
   AwayKind,
@@ -404,6 +405,17 @@ export type VillageEventBody =
    */
   | { kind: 'tidings'; tidings: TidingFact[]; source: TidingSource }
   /**
+   * Stopy přepadení karavany na mapě vsi (news.md – Přepadení karavany, bod 2; Martin 8. 12. 2026;
+   * zapisuje svět karavan `stepCaravans` s `ref` `raid:<klíč>:<ves>` na den přepadení): zpráva
+   * a místo boje na mapě (m). Ves si stopy poznamená (`VillageState.raidTraces`) a zprávu se dozví,
+   * až kolem místa projde někdo z jejích lidí (`raidTracesDay`).
+   */
+  | {
+      kind: 'raid-traces';
+      fact: Extract<TidingFact, { kind: 'raid' }>;
+      at: { x: number; z: number };
+    }
+  /**
    * Trh (markets.md – Rozhodnutí plánu 2, bod 6) – zprávy z odchozí schránky jiné vsi
    * (`VillageMail`): výprava přijela na trh vsi (`market-arrive` – `joinMarket`), výsledek trhu
    * pro výpravu, která se vrací domů (`market-result` – `applyMarketResult`), hotová zakázka
@@ -670,6 +682,9 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'tidings':
       // zápisy do kroniky přidá `hearTidings` sám
       hearTidings(state, body.tidings, day, body.source);
+      return [];
+    case 'raid-traces':
+      noteRaidTraces(state, body.fact, body.at);
       return [];
     default:
       return unknownBody(body);

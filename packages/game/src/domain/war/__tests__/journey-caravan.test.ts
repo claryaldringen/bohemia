@@ -131,6 +131,8 @@ describe('Přepadení karavany kupců', () => {
     const met = run(step.state, w, (s) => s.caravanRaids === undefined);
     const raid = met.state.caravanRaids?.[0];
     expect(raid).toMatchObject({ key: KEY, cell: { x: 0, y: 0 }, parties: [0] });
+    // místo boje = kde karavana stála (stopy přepadení – news.md, Přepadení karavany, bod 2)
+    expect(raid!.at).toEqual(caravanPos(MEADOW.landscape, caravan(alongAt(400))));
     const guards = raid!.battle!.fighters.filter((f) => f.side === 'defend');
     expect(guards.map((f) => f.id).sort()).toEqual(
       Array.from({ length: CARAVANS.people }, (_, i) => `d:${i + 1}`).sort(),

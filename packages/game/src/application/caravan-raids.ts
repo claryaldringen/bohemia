@@ -48,17 +48,31 @@ export interface CaravanRefugee {
   delivered?: true;
 }
 
+/** Bod na mapě (m, osy mapy – střed mapy `{ x: 0, z: 0 }`, sever = +z). */
+export interface MapSpot {
+  x: number;
+  z: number;
+}
+
 /** Stopy přepadení karavany `key` na mapě `cell` ze dne `day` (`caravan_raid`). */
 export interface CaravanRaidTrace {
   key: string;
   cell: GridCell;
   day: number;
+  /**
+   * Místo boje na mapě (m, celé metry – `JourneyCaravanRaid.at`): stopy uvidí jen ten, kdo projde
+   * do `TIDINGS.traceReachM` (news.md – Přepadení karavany, bod 2). Chybí u stop z doby před
+   * 8. 12. 2026 – ty vidí každý, kdo mapou projde (do roka zmizí).
+   */
+  at?: MapSpot;
   /** Uprchlý kupec; chybí – nikdo neutekl (jen stopy). */
   refugee?: CaravanRefugee;
 }
 
 /** Zpráva o přepadení – jen místo a den (Martin 8. 12. 2026: „Ano, jen místo a den“). */
-export function raidFact(trace: Pick<CaravanRaidTrace, 'cell' | 'day'>): TidingFact {
+export function raidFact(
+  trace: Pick<CaravanRaidTrace, 'cell' | 'day'>,
+): Extract<TidingFact, { kind: 'raid' }> {
   return { kind: 'raid', cell: { x: trace.cell.x, y: trace.cell.y }, day: trace.day };
 }
 
@@ -67,13 +81,41 @@ export function raidValid(raidDay: number, day: number): boolean {
   return raidDay <= day && day <= raidDay + TIDINGS.raidDays;
 }
 
-/** Stopy na mapě `cell`, které ve dni `day` ještě jsou (od dne přepadení `TIDINGS.raidDays` dní). */
+/** Vzdálenost bodu `p` od lomené čáry `path` (m); prázdná čára – nekonečno, jeden bod – k němu. */
+export function distanceToPath(path: readonly MapSpot[], p: MapSpot): number {
+  let best = Infinity;
+  for (let i = 0; i < path.length; i++) {
+    const a = path[i]!;
+    const b = path[i + 1] ?? a;
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const len2 = dx * dx + dz * dz;
+    const f = len2 > 0 ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / len2)) : 0;
+    const ex = a.x + dx * f - p.x;
+    const ez = a.z + dz * f - p.z;
+    best = Math.min(best, Math.sqrt(ex * ex + ez * ez));
+  }
+  return best;
+}
+
+/**
+ * Stopy na mapě `cell`, které ve dni `day` ještě jsou (od dne přepadení `TIDINGS.raidDays` dní)
+ * a které vidí ten, kdo jde mapou po `path` (news.md – Přepadení karavany, bod 2; Martin 8. 12.
+ * 2026): místo boje do `TIDINGS.traceReachM` od cesty. Stopa bez místa (starší) i nositel bez
+ * cesty po mapě (`path` null) – celá mapa.
+ */
 export function raidTracesOn(
   traces: readonly CaravanRaidTrace[],
   cell: GridCell,
   day: number,
+  path: readonly MapSpot[] | null = null,
 ): CaravanRaidTrace[] {
-  return traces.filter((t) => sameCell(t.cell, cell) && raidValid(t.day, day));
+  return traces.filter(
+    (t) =>
+      sameCell(t.cell, cell) &&
+      raidValid(t.day, day) &&
+      (t.at === undefined || path === null || distanceToPath(path, t.at) <= TIDINGS.traceReachM),
+  );
 }
 
 /** Mapy cesty od `from` do `to` po krocích mřížkou v 8 směrech (napřed šikmo) – obě včetně. */

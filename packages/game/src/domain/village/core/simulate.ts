@@ -65,6 +65,7 @@ import { gateRoadCrossings } from '../fortification/state/fortifications';
 import { isVillageDormant, isVillageTravelling } from '../people/departure';
 import { endVillage } from './extinction';
 import { applyInboxDay, inboxByDay, withJourneyInbox, type VillageEvent } from './inbox';
+import { raidTracesDay } from './raid-traces';
 import { woundDeathsDay } from '../../war/raid-apply';
 import { returnHome } from '../../vassalage/guests';
 import { refugeFoodDay } from '../fortification/state/refugees';
@@ -205,6 +206,9 @@ export function* advanceVillageSteps(
       landscape,
       morning.filter((e) => e.kind === 'death'),
     );
+    // stopy přepadení karavan na mapě vsi (news.md – Přepadení karavany, bod 2): kdo z lidí vsi
+    // byl dnes kolem místa (doma, při práci dne, na cestách vsi), ves zprávu zná – po práci dne
+    raidTracesDay(next, day, landscape, obstacles);
     // jméno každému, kdo dnes přišel bez jména (population.md – Jména) – na konci dne, ať výsledek
     // nezávisí na kouscích dopočtu (narození a další manželky ho dostanou hned)
     nameUnnamed(next);

@@ -219,6 +219,7 @@ function openCaravanRaid(
     id: s.nextId++,
     key: t.key,
     cell: { ...t.cell },
+    at: { x: at.x, z: at.z },
     parties: [p.id],
     openedTick: tick,
     from: milliDayOfTick(tick, ctx),

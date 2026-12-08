@@ -11,8 +11,12 @@ export const TIDINGS = {
    * 8. 12. 2026: „Ano, souhlasím“) – herní dny od dne pozorování.
    */
   plagueDays: 365,
-  /** Ves na mapě přepadení se ho dozví druhý den (news.md – Čísla) – dny po přepadení. */
-  sameMapDays: 1,
+  /**
+   * Kolem místa přepadení – kdo projde do této vzdálenosti (m) od místa boje, stopy uvidí
+   * (news.md – Přepadení karavany, bod 2, a Čísla; Martin 8. 12. 2026): karavana a další nositelé
+   * cestou po mapě, ves, když tam někdo z jejích lidí je (doma, při práci, cestou k ní).
+   */
+  traceReachM: 150,
   /** Kolik zpráv o přepadení ves drží – nejnovější (news.md – Čísla; technický strop, ne pravidlo hry). */
   maxRaids: 50,
 } as const;

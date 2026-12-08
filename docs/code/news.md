@@ -9,8 +9,8 @@ převod a osadníci, přepadení, výpravy a pošta, mor jako zpráva, skupiny a
 
 - **`rules-tidings.ts`** (`domain/world/`) – jediné místo čísel zpráv (news.md – Čísla): `TIDINGS`
   – přepadení platí `raidDays` = 365 dní, zpráva o moru `plagueDays` = 365 dní od pozorování,
-  ves na mapě přepadení se ho dozví za `sameMapDays` = 1 den, ves drží nejvýš `maxRaids` = 50
-  nejnovějších přepadení (technický strop).
+  stopy přepadení vidí, kdo projde do `traceReachM` = 150 m od místa boje (Martin 8. 12. 2026),
+  ves drží nejvýš `maxRaids` = 50 nejnovějších přepadení (technický strop).
 - **`tidings.ts`** (`domain/world/`) – čisté funkce zpráv:
   - `TidingFact` – fakt zprávy: novinka (`discovery`), přepadení karavany (`raid` – políčko a den,
     rod útočníka ne), mor ve vsi (`plague` – `villageId`, jméno, políčko, den pozorování `seen`,
@@ -147,20 +147,44 @@ převod a osadníci, přepadení, výpravy a pošta, mor jako zpráva, skupiny a
 
 news.md – Přepadení karavany (Martin 8. 12. 2026; uprchlý kupec je skutečný člověk na mapě – „Ano.
 Karavana je normální skupina lidí a vozů“). Pravidla v `application/caravan-raids.ts`, krok
-v `application/step-caravans.ts`, úložiště `caravan_raid` (migrace `0063_caravan_raid`).
+v `application/step-caravans.ts`, úložiště `caravan_raid` (migrace `0063_caravan_raid`, místo boje
+`0064_caravan_raid_place`), ves `domain/village/core/raid-traces.ts`.
 
 - **Boj** (`domain/war/journey-caravan.ts` – `finishCaravanRaid`): vyhrané přepadení zapíše do
   `JourneyCaravanRaid.fled`, kolik kupců z boje uteklo (`flee` / `fled`) a kolik raněných skupina
   nechala (Nechat); odvedení (Odvést) ne. U uprchlíka (klíč `refugee:…`) se počítá jen útěk z boje –
-  koho dohonili a nechali, je chycený. Zdržení (`CaravanHold` – `holdsOf`) nese `fled` a mapu boje
-  `cell`.
-- **Stopa** (`CaravanRaidTrace` – klíč karavany, mapa, den konce boje): krok světa karavan ji zapíše
-  u přepadené karavany (`recordRaid`, zdržení s `robbed`); vsi na mapě přepadení dostanou
-  `tidings` se zdrojem `traces` druhý den (nejdřív první den kroku), ref `raid:<klíč>:<ves>`. Stopa
-  platí rok (`raidTracesOn`, `raidValid` – `TIDINGS.raidDays`); úložiště starší maže v `saveDay`.
-  Karavana, která na mapu se stopami vjede (`seeTraces` – po brodu a mýtu, ne při opětovném vjezdu),
-  zprávu zná ode dne vjezdu a nese ji dál (`mergeTidings`). Ostatní nositelé (výpravy, posli…) –
-  úlohy 5 a 7.
+  koho dohonili a nechali, je chycený. Místo boje `JourneyCaravanRaid.at` (m na mapě – kde karavana
+  stála, když ji skupina přepadla, `caravanPos`; zapíše `openCaravanRaid`). Zdržení (`CaravanHold` –
+  `holdsOf`) nese `fled`, mapu boje `cell` a místo `at`.
+- **Stopa** (`CaravanRaidTrace` – klíč karavany, mapa, den konce boje, místo boje `at` v celých m –
+  sloupce `at_x`, `at_z`): krok světa karavan ji zapíše u přepadené karavany (`recordRaid`, zdržení
+  s `robbed`). Stopa platí rok (`raidTracesOn`, `raidValid` – `TIDINGS.raidDays`); úložiště starší
+  maže v `saveDay`.
+- **Do 150 m** (news.md – Přepadení karavany, bod 2; Martin 8. 12. 2026): stopy vidí jen ten, kdo
+  projde do `TIDINGS.traceReachM` od místa boje – `raidTracesOn(traces, cell, day, path)` s cestou
+  nositele po mapě (`distanceToPath` – vzdálenost od lomené čáry). Stopa bez místa (z doby před 8. 12. 2026) a nositel bez cesty po mapě (`path` null) – celá mapa jako dřív. Karavana, která na
+  mapu se stopami vjede (`seeTraces` – po brodu a mýtu, ne při opětovném vjezdu), zprávu zná ode dne
+  vjezdu a nese ji dál (`mergeTidings`), vede-li její cesta po mapě kolem: osa stezky
+  `caravanMapPath` od strany předchozí mapy ke straně další (`neighbours`, krajina `patrolLandscape`
+  – jako mýto a scéna; krajina se načte jen pro stopy s místem). Ostatní nositelé (výpravy na trh,
+  posli, zásilky, skupiny) zprávy zatím nenesou vůbec – úlohy 5 a 7; až je ponesou, použijí
+  `raidTracesOn` s cestou po mapě.
+- **Ves na mapě přepadení** (Martin 8. 12. 2026: „ves se to dozví až když kolem místa přepadení
+  někdo projde“): stopa s místem – vsi na mapě dostanou zápis `raid-traces` (zpráva a místo) na den
+  přepadení (nejdřív první den kroku), ref `raid:<klíč>:<ves>`; stopa bez místa – `tidings` se
+  zdrojem `traces` druhý den jako dřív. Ves si stopy poznamená (`noteRaidTraces` →
+  `VillageState.raidTraces`; o přepadení, které už zná, ne) a na konci každého dne (`raidTracesDay`
+  v `advanceVillageSteps` po práci dne) zprávu slyší se zdrojem `traces`, byl-li dnes někdo z jejích
+  lidí do 150 m od místa (`peopleSpotsOf`, návrh Clauda): **doma** – obydlí, kde někdo bydlí;
+  **při práci** – cíle rozdělení práce dne (`VillageState.labor` téhož dne): díly pole, přes které
+  práce dnes postoupila (bez nich celé pole), sad, vinice, hřbitov, ohrada, louka v seči, kácené
+  stromy (vrstva překážek), obydlí a staveniště, svatyně, humno, lom, milíř, rudiště, hliniště,
+  obilná jáma, voda pro vůz, tůň na ryby (`fishingPools`), čelo vozové cesty, kraj mapy, pevná cesta
+  a zemská stezka (její úseky, bez nich stezky krajiny); čtverce jako kruh opsaný; **cestou** – cesty
+  vsi, po kterých se chodí (ne opuštěné, s provozem v poslední roční kontrole `Road.traffic`, nebo
+  nové bez ní). Bez krajiny (testy) jen domy, body a cesty. Stopy starší než rok a přepadení, které
+  ves mezitím slyšela jinak, zmizí. Výsledek závisí jen na stavu na konci dne – dopočet po kouscích
+  dává totéž.
 - **Uprchlý kupec** (`CaravanRefugee` v `caravan_raid.refugee`): je-li `fled` > 0, jde do nejbližší
   živé vsi (`refugeeTarget` – nejméně map Čebyševovy vzdálenosti, při shodě los
   `deriveSeed(seed, 'refugee:' + klíč)`; žádná živá ves – jen stopy) po mapách `cells` (krok
@@ -197,7 +221,11 @@ v `application/step-caravans.ts`, úložiště `caravan_raid` (migrace `0063_car
 - Testy: `application/__tests__/caravan-raids.test.ts` (nejbližší ves a los, cesta uprchlíka, stopy
   a jejich rok, stopy a příchod uprchlíka v kroku, přepadení na mapě vsi, Odvést – jen stopy,
   chycený uprchlík, krok po dnech = naráz a opakovaný krok, karavana se vyhne a po roce ne,
-  karavana přes stopy zprávu nese, karavana ve vsi změní plán, uprchlík ve faktech výpravy),
-  `domain/war/__tests__/journey-caravan.test.ts` (`fled`, boj s uprchlíkem), `route.test.ts`
-  (`avoidCells`), `apps/web/lib/scene/__tests__/travellers.test.ts` (uprchlí kupci pěšky),
-  `caravan-repository.db.test.ts` (stopy).
+  karavana přes stopy zprávu nese, karavana ve vsi změní plán, uprchlík ve faktech výpravy; do
+  150 m – stopy s místem a bez, karavana kolem a daleko, ves dostane `raid-traces` v den přepadení,
+  starší přepadení bez místa druhý den), `domain/village/core/__tests__/raid-traces.test.ts` (práce
+  dne na dílu do 150 m – zpráva ten den, pole 500 m a dům 600 m nic, rozdělení práce z jiného dne,
+  rok, cesta a opuštěná cesta, dopočet po dnech = vcelku), `domain/war/__tests__/journey-caravan.test.ts`
+  (`fled`, místo boje `at`, boj s uprchlíkem), `route.test.ts` (`avoidCells`),
+  `apps/web/lib/scene/__tests__/travellers.test.ts` (uprchlí kupci pěšky),
+  `caravan-repository.db.test.ts` (stopy s místem i bez).

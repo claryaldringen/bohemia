@@ -414,6 +414,11 @@ export interface JourneyCaravanRaid {
   id: number;
   key: string;
   cell: GridCell;
+  /**
+   * Místo boje na mapě (m) – kde karavana stála, když ji skupina přepadla (`caravanPos`); stopy
+   * přepadení (news.md – Přepadení karavany, bod 2). Chybí u přepadení z doby před 8. 12. 2026.
+   */
+  at?: Pos;
   parties: number[];
   openedTick: number;
   from: number;
