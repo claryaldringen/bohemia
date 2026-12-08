@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { TravellerOnCell } from '@bohemia/game';
+import type { GridCell, TravellerOnCell } from '@bohemia/game';
 import { travellersKey, type TravellersResponse } from '@/lib/travellers-view';
 
 // Kdo právě jde mapou vsi (docs/code/scene-village.md – Karavany kupců ve scéně): `GET
@@ -14,23 +14,53 @@ export const TRAVELLERS_POLL_MS = 30_000;
 
 const NONE: TravellerOnCell[] = [];
 
-/** Kdo jde mapou vsi `villageId`; vypnuté dotazování nebo bez vsi = prázdno. */
-export function useTravellers(villageId: string | null, enabled: boolean): TravellerOnCell[] {
+/**
+ * Kdo jde mapou vsi `villageId`; vypnuté dotazování nebo bez vsi = prázdno. Změna `refresh` (začátek
+ * či konec přepadení karavany na mapě – `caravanRaidsKey`) seznam načte hned znovu.
+ */
+export function useTravellers(
+  villageId: string | null,
+  enabled: boolean,
+  refresh = '',
+): TravellerOnCell[] {
+  return useTravellersAt(
+    villageId === null ? null : `village=${encodeURIComponent(villageId)}`,
+    enabled,
+    refresh,
+  );
+}
+
+/**
+ * Karavany kupců na cizí mapě `cell`, kde stojí hlouček hráče (`GET /api/travellers?map=` – plán
+ * 2026-12-06-groups, Úloha B14); vypnuté dotazování nebo bez mapy = prázdno.
+ */
+export function useMapCaravans(
+  cell: GridCell | null,
+  enabled: boolean,
+  refresh = '',
+): TravellerOnCell[] {
+  return useTravellersAt(cell === null ? null : `map=${cell.x},${cell.y}`, enabled, refresh);
+}
+
+/** Kdo jde mapou podle dotazu `query` (`village=…` nebo `map=x,y`); bez dotazu = prázdno. */
+function useTravellersAt(
+  query: string | null,
+  enabled: boolean,
+  refresh: string,
+): TravellerOnCell[] {
   const [state, setState] = useState<{
-    village: string | null;
+    query: string | null;
     key: string;
     list: TravellerOnCell[];
-  }>({ village: null, key: '', list: NONE });
+  }>({ query: null, key: '', list: NONE });
   useEffect(() => {
-    if (!enabled || villageId === null) return;
+    if (!enabled || query === null) return;
     let alive = true;
     const load = async (): Promise<void> => {
       // výpadek sítě nebo vadná odpověď nesmí nic rozbít – seznam doplní další dotaz
       let body: TravellersResponse;
       try {
-        const response = await fetch(`/api/travellers?village=${encodeURIComponent(villageId)}`, {
-          cache: 'no-store',
-        });
+        const response = await fetch(`/api/travellers?${query}`, { cache: 'no-store' });
         body = (await response.json()) as TravellersResponse;
       } catch (error) {
         console.warn('Kdo jde mapou, se nepodařilo načíst.', error);
@@ -40,9 +70,9 @@ export function useTravellers(villageId: string | null, enabled: boolean): Trave
       const list = body.travellers;
       const key = travellersKey(list);
       setState((prev) =>
-        prev.village === villageId && prev.key === key
+        prev.query === query && prev.key === key
           ? prev
-          : { village: villageId, key, list: list.length > 0 ? list : NONE },
+          : { query, key, list: list.length > 0 ? list : NONE },
       );
     };
     void load();
@@ -51,7 +81,7 @@ export function useTravellers(villageId: string | null, enabled: boolean): Trave
       alive = false;
       clearInterval(timer);
     };
-  }, [villageId, enabled]);
-  // seznam jiné vsi (hráč přepnul) se neukáže
-  return state.village === villageId && enabled ? state.list : NONE;
+  }, [query, enabled, refresh]);
+  // seznam jiné vsi či mapy (hráč přepnul) se neukáže
+  return state.query === query && enabled ? state.list : NONE;
 }

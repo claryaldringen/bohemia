@@ -9,6 +9,7 @@ import {
   knownEyeState,
   nextKnownCell,
   partyNearCell,
+  partyOnCell,
   UNKNOWN_MAP,
 } from '../journey-view';
 
@@ -182,5 +183,18 @@ describe('partyNearCell', () => {
     expect(partyNearCell([at({ x: 0, y: 0 })], { x: 0, y: 0 })).toBe(true);
     expect(partyNearCell([at({ x: 0, y: 0 })], { x: 1, y: -1 })).toBe(true);
     expect(partyNearCell([at({ x: 0, y: 0 })], { x: 2, y: 0 })).toBe(false);
+  });
+});
+
+describe('partyOnCell – karavany na cizí mapě (plán 2026-12-06-groups – Úloha B14)', () => {
+  it('hlouček výpravy světa přímo na políčku; soused ani místní mřížka ne', () => {
+    const at = (cell: { x: number; y: number }, localGrid = false): ExpeditionView => ({
+      ...view({ x: 0, z: 0 }, cell),
+      ...(localGrid ? { localGrid: true as const } : {}),
+    });
+    expect(partyOnCell([at({ x: 3, y: 1 })], { x: 3, y: 1 })).toBe(true);
+    expect(partyOnCell([at({ x: 3, y: 1 })], { x: 4, y: 1 })).toBe(false);
+    expect(partyOnCell([at({ x: 3, y: 1 }, true)], { x: 3, y: 1 })).toBe(false);
+    expect(partyOnCell([], { x: 3, y: 1 })).toBe(false);
   });
 });

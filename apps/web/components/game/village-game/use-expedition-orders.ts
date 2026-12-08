@@ -33,6 +33,7 @@ import type { JourneyView } from '@/lib/journey-view';
 import type { ScenePerson } from '@/lib/person-view';
 import {
   attackTarget,
+  caravanAttackTarget,
   villageAttackTarget,
   edgeDirection,
   orderClick,
@@ -443,7 +444,8 @@ export function useExpeditionOrders({
       else send({ kind: 'strike' }, screen);
     };
     // člověk skupiny pod kurzorem jako cíl Útoku (`force` – tlačítkem Útok na kohokoli živého),
-    // jinak stavba, člověk nebo dobytek vsi cizí mapy – Útok na ves (Úloha B4b)
+    // jinak karavana kupců (jen tlačítkem Útok – Úloha B14), jinak stavba, člověk nebo dobytek vsi
+    // cizí mapy – Útok na ves (Úloha B4b)
     const targetAt = (
       screen: { x: number; y: number },
       force: boolean,
@@ -453,8 +455,12 @@ export function useExpeditionOrders({
         ownJourneysRef.current,
         force,
       );
+      if (party) return party;
+      const caravan = force
+        ? caravanAttackTarget(orderScene.caravanAt(screen.x, screen.y), force)
+        : null;
       const village = foreignVillageRef.current;
-      if (party || !village) return party;
+      if (caravan || !village) return caravan;
       return villageAttackTarget(orderScene.villageTargetAt(screen.x, screen.y), village, force);
     };
     orderScene.setOrderMode({
@@ -493,7 +499,7 @@ export function useExpeditionOrders({
       },
       primary: (_point, screen) => {
         if (!aimingRef.current) return false;
-        // levý klik zaměřování: člověk skupiny, nebo zvíře lovu; do prázdna jen zruší
+        // levý klik zaměřování: člověk skupiny, karavana, ves, nebo zvíře lovu; do prázdna jen zruší
         setAiming(false);
         if (sending.current) return true;
         const target = targetAt(screen, true);

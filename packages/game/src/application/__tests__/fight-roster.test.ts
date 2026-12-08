@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { JourneyFight, JourneyRaid, JourneyState } from '../../domain/war/journey-types';
-import { fightRoster, raidRoster } from '../fight-roster';
+import type {
+  JourneyCaravanRaid,
+  JourneyFight,
+  JourneyRaid,
+  JourneyState,
+} from '../../domain/war/journey-types';
+import { caravanRoster, fightRoster, raidRoster } from '../fight-roster';
 
 describe('fightRoster – kdo je který bojovník (Úloha B6, web)', () => {
   const owner = {
@@ -79,5 +84,39 @@ describe('raidRoster – kdo je kdo v boji nájezdu (řízení mužů v nájezdu
     const seats = raidRoster(owner, raid, 'p2', 'p2');
     expect(seats['d:20']!.villageId).toBe('brod');
     expect(seats['a:1']!.villageId).toBeNull();
+  });
+});
+
+describe('caravanRoster – kdo je kdo v přepadení karavany (Úloha B14, web)', () => {
+  const owner = {
+    id: 'j1',
+    playerId: 'p1',
+    home: { villageId: 'lhota' },
+    groups: [{ id: 3, party: 5 }],
+    members: [{ ref: { personId: 7 }, group: 3 }],
+  } as unknown as JourneyState;
+  const raid = {
+    key: 'caravan:501:3',
+    battle: {
+      fighters: [
+        { id: 'a:7', ref: 7 },
+        { id: 'a:9', ref: 9 },
+        { id: 'd:2', ref: 2 },
+      ],
+    },
+  } as unknown as JourneyCaravanRaid;
+
+  it('útočníci se skupinou a vsí u hráče výpravy, kupci s klíčem karavany; neznámý vynechán', () => {
+    expect(caravanRoster(owner, raid, 'p1')).toEqual({
+      'a:7': { journeyId: 'j1', partyId: 5, personId: 7, villageId: 'lhota' },
+      'd:2': {
+        journeyId: 'j1',
+        partyId: -1,
+        personId: 2,
+        villageId: null,
+        caravanKey: 'caravan:501:3',
+      },
+    });
+    expect(caravanRoster(owner, raid, 'p2')['a:7']!.villageId).toBeNull();
   });
 });

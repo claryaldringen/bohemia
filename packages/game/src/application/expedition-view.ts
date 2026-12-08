@@ -45,7 +45,8 @@ import {
   type JourneyReadDeps,
   type PatrolSpotView,
 } from './journey-view';
-import { fightRoster, raidRoster, type FightRoster } from './fight-roster';
+import type { JourneyCaravanRaid } from '../domain/war/journey-types';
+import { caravanRoster, fightRoster, raidRoster, type FightRoster } from './fight-roster';
 import type { JourneyRepository } from './journeys';
 
 // Pohled hráče na jeho výpravy (expeditions.md – Výběr a skupina, Ve scéně; plán 2026-11-14 –
@@ -172,6 +173,11 @@ export interface ExpeditionView {
    */
   raids?: RaidView[];
   /**
+   * Běžící přepadení karavan kupců skupinami výpravy (plán 2026-12-06-groups – Úloha B14); chybí
+   * nebo [] – žádné.
+   */
+  caravanRaids?: CaravanRaidView[];
+  /**
    * Stádo výpravy (`JourneyState.herd` – Úloha B4c): hlouček, za kterým jde, kusy dobytka a odvedení
    * se zajatci. Chybí – výprava nic nežene ani nevede.
    */
@@ -194,6 +200,20 @@ export interface RaidView {
    * a testy bez něj.
    */
   roster?: FightRoster;
+}
+
+/**
+ * Přepadení karavany kupců, jak ho vidí hráč výpravy (plán 2026-12-06-groups – Úloha B14): mapa,
+ * karavana (`key` – scéna ji kreslí stát), skupiny v boji (ve scéně je kreslí boj, ne hloučky), boj
+ * pro scénu (`warSceneBattleOf` – strana útočníka) a kdo je kdo (`caravanRoster`).
+ */
+export interface CaravanRaidView {
+  id: number;
+  cell: GridCell;
+  key: string;
+  parties: number[];
+  battle: WarSceneBattle;
+  roster: FightRoster;
 }
 
 /** Stádo za hloučkem `group` (`ExpeditionView.herd`): kusy dobytka a odvedení se zajatci. */
@@ -323,6 +343,7 @@ export async function expeditionViewsFor(
       hunt: state.hunt ? huntView(state.hunt) : null,
       fights: fightViews(state, state.fights ?? [], state.day),
       raids: await raidViews(deps, state),
+      caravanRaids: caravanRaidViews(state),
       ...herdView(state),
     });
   }
@@ -350,6 +371,25 @@ async function raidViews(deps: JourneyReadDeps, state: JourneyState): Promise<Ra
     });
   }
   return out;
+}
+
+/** Běžící přepadení karavan výpravy `state` pro jejího hráče – strana útočníka; po boji nic. */
+export function caravanRaidViews(state: JourneyState): CaravanRaidView[] {
+  return (state.caravanRaids ?? []).flatMap((raid: JourneyCaravanRaid) => {
+    const battle = raid.battle ? warSceneBattleOf(raid.battle, state.day, 'attack') : null;
+    return battle
+      ? [
+          {
+            id: raid.id,
+            cell: { ...raid.cell },
+            key: raid.key,
+            parties: [...raid.parties],
+            battle,
+            roster: caravanRoster(state, raid, state.playerId),
+          },
+        ]
+      : [];
+  });
 }
 
 /** Opevnění napadené vsi na mapě nájezdu; bez úložišť, bez vsi a bez hradeb – []. */

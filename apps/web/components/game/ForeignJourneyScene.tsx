@@ -5,6 +5,7 @@ import type { GridCell, SeenCell, WorldClock } from '@bohemia/game';
 import { setE2EHook } from '@/lib/e2e-hooks';
 import { seenSceneKey, seenVillageOf } from '@/lib/journey-scene-view';
 import {
+  caravanRaidsKey,
   expeditionsKey,
   sceneFightOf,
   sceneFightSeatsOf,
@@ -19,6 +20,7 @@ import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import { axesKey, withTrailContinuations } from '@/lib/trail-view';
 import { useForeignTrails } from '@/hooks/use-foreign-trails';
 import { useCellVisitors } from '@/hooks/use-journey-visitors';
+import { useMapCaravans } from '@/hooks/use-travellers';
 import type { SceneVillage } from '@/lib/village-view-scene-types';
 import { fightWarOf, type ForeignMapResponse } from '@/lib/war-scene-view';
 import { GameView } from './GameView';
@@ -51,6 +53,7 @@ const E2E_KEYS = [
   'journeyScene',
   'journeyFog',
   'foreignVillage',
+  'travellerSpots',
 ] as const;
 
 export function ForeignJourneyScene({
@@ -153,6 +156,17 @@ export function ForeignJourneyScene({
   useEffect(() => {
     scene?.setJourneyFight(fightWarOf(fight), seats);
   }, [scene, fight, seats]);
+  // karavany kupců na mapě hloučku (přepadení – plán 2026-12-06-groups, Úloha B14); začátek a konec
+  // přepadení je načte hned; známý režim bez nich
+  const caravans = useMapCaravans(
+    isKnown ? null : cell,
+    scene !== null,
+    caravanRaidsKey(expeditions, cell),
+  );
+  const { x: cx, y: cy } = cell;
+  useEffect(() => {
+    scene?.setTravellers(caravans, { x: cx, y: cy }, null);
+  }, [scene, caravans, cx, cy]);
   useEffect(() => {
     scene?.setWorldClock(clock);
   }, [scene, clock]);
@@ -223,6 +237,7 @@ export function ForeignJourneyScene({
     setE2EHook('armyStats', () => scene.armyStats());
     setE2EHook('journeyScene', journeySceneHook(scene));
     setE2EHook('journeyFog', (x, z) => scene.fogAt(x, z));
+    setE2EHook('travellerSpots', () => scene.travellerSpots());
     setE2EHook('foreignVillage', () => ({
       dwellings: (shown.current?.village.dwellings ?? []).map((d) => ({
         id: d.id,

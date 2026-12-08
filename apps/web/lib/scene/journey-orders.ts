@@ -74,7 +74,8 @@ export type AttackTarget = Extract<ExpeditionCommand, { kind: 'attack' }>['targe
  * tlačítko (`force` false) jen na skupinu rodu ve válce, tlačítko Útok (`force` true) na kohokoli
  * živého – i skupinu vlastního rodu z jiné vsi. Vlastní výprava vybraných (`ownJourneys`) a prázdno
  * cílem nejsou (null). Id člověka jen u vlastních lidí – cizí id hráč nezná. Vesničan v boji
- * nájezdu (`raidVillageId`) je Útok na jeho ves s ním jako cílem (řízení mužů v nájezdu).
+ * nájezdu (`raidVillageId`) je Útok na jeho ves s ním jako cílem (řízení mužů v nájezdu), kupec
+ * v boji přepadení (`caravanKey`) Útok na jeho karavanu (`caravanAttackTarget`).
  */
 export function attackTarget(
   hit: JourneyHit | null,
@@ -82,6 +83,8 @@ export function attackTarget(
   force: boolean,
 ): AttackTarget | null {
   if (!hit) return null;
+  // kupec v boji přepadení (Úloha B14): Útok na jeho karavanu – jen tlačítkem Útok (karavana není rod)
+  if (hit.caravanKey !== undefined) return force ? { caravanKey: hit.caravanKey } : null;
   // vesničan v boji nájezdu (řízení mužů v nájezdu): Útok na jeho ves s ním jako cílem
   if (hit.raidVillageId !== undefined) {
     if (hit.own || (!force && !hit.atWar)) return null;
@@ -132,4 +135,13 @@ export function villageAttackTarget(
   if (hit.kind === 'person' && hit.villageId !== undefined) return null;
   if (!force && !village.atWar) return null;
   return { villageId: village.villageId };
+}
+
+/**
+ * Cíl Útoku z karavany kupců pod kurzorem (groups.md – bod 24; plán 2026-12-06-groups – Úloha B14):
+ * jen tlačítkem Útok (`force`) – karavana není rod, pravé tlačítko na ni zůstává „Jdi sem“. Klíč
+ * karavany z `/api/travellers`; zda karavana na mapě vůdce ještě je, ověří server (`verifyCaravan`).
+ */
+export function caravanAttackTarget(key: string | null, force: boolean): AttackTarget | null {
+  return key !== null && force ? { caravanKey: key } : null;
 }

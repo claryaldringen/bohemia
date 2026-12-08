@@ -29,6 +29,7 @@ beforeEach(() => {
   commandExpedition.mockReset();
   quarryUnderCursor = false;
   hitUnderCursor = null;
+  caravanUnderCursor = null;
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -59,6 +60,8 @@ const MANOR = {
 let quarryUnderCursor = false;
 /** Člověk výpravy pod kurzorem (zkušební scéna). */
 let hitUnderCursor: JourneyHit | null = null;
+/** Karavana kupců pod kurzorem – klíč (zkušební scéna). */
+let caravanUnderCursor: string | null = null;
 
 function fakeScene(grid: MarchGrid | null = null): {
   scene: LandscapeScene;
@@ -72,6 +75,7 @@ function fakeScene(grid: MarchGrid | null = null): {
     marchGrid: (): MarchGrid | null => grid,
     quarryAt: (): boolean => quarryUnderCursor,
     journeyAt: (): JourneyHit | null => hitUnderCursor,
+    caravanAt: (): string | null => caravanUnderCursor,
     manorArea: () => MANOR,
     dwellingPoint: (): { x: number; z: number } => ({ x: -50, z: 0 }),
     setOrderMode: (m: OrderMode | null): void => {
@@ -595,6 +599,32 @@ describe('useExpeditionOrders – Útok na skupinu (plán 2026-12-06-groups – 
     await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
     expect(latest!.attack.active).toBe(false);
     expect(commandExpedition).not.toHaveBeenCalled();
+  });
+
+  it('tlačítko Útok + klik na karavanu kupců pošle Útok na karavanu (Úloha B14)', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    caravanUnderCursor = 'caravan:501:3';
+    const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
+    act(() => latest!.attack.toggle());
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe('crosshair');
+    await act(async () => void mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [5],
+      command: { kind: 'attack', target: { caravanKey: 'caravan:501:3' }, force: true },
+    });
+  });
+
+  it('pravé tlačítko na karavanu kupců je rozkaz Jdi sem – karavana není rod (Úloha B14)', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    caravanUnderCursor = 'caravan:501:3';
+    const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).not.toBe('crosshair');
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    const sent = commandExpedition.mock.calls[0]![0] as { command: { kind: string } };
+    expect(sent.command.kind).toBe('go');
   });
 
   it('vlastní výprava vybraných není cíl – klik zaměřování zruší', async () => {

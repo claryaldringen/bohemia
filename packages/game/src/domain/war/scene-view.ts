@@ -207,6 +207,11 @@ export interface FighterSeat {
    * (`VillageTarget.personId`); `journeyId` je výprava nájezdu, `partyId` -1. Chybí – člověk výpravy.
    */
   raidVillageId?: string;
+  /**
+   * Kupec karavany v přepadení (`caravanRoster` – plán 2026-12-06-groups, Úloha B14): Útok na něj je
+   * Útok na karavanu `caravanKey` (`CaravanTarget`); `journeyId` je výprava přepadení, `partyId` -1.
+   */
+  caravanKey?: string;
 }
 
 /** Bojovníci boje podle id bojovníka (`a:`, `d:`, `j:<výprava>:` – `journey-fight.ts`). */

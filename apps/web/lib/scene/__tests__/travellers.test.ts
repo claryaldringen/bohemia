@@ -123,6 +123,21 @@ describe('karavany kupců ve scéně – vzhled jako dřív', () => {
   });
 });
 
+describe('karavana v boji přepadení (plán 2026-12-06-groups – Úloha B14)', () => {
+  it('stojí, kde byla v okamžiku pohledu (`heldMs`); vozy stojí, pomocníci jsou v boji', () => {
+    const held = scene({ heldMs: 1_050_000 });
+    expect(held.heldMs).toBe(1_050_000);
+    const head = travellerHead(held, 1920, 1_090_000);
+    expect(head.s).toBeCloseTo(960);
+    expect(head.speed).toBe(0);
+    const at = travellerCartPlans([held]).map((p) => p.at(1_200_000));
+    expect(at.every((a) => a.visible && a.speed === 0)).toBe(true);
+    expect(at[0]!.s).toBeCloseTo(960, -1);
+    expect(travellerFigures([held], 1_090_000).figures).toEqual([]);
+    expect(scene().heldMs).toBeUndefined();
+  });
+});
+
 describe('kupci ve vsi zajedou k brance dvorce (markets.md – Dálkové karavany, Den ve vsi)', () => {
   const gate = { x: 120, z: 300 };
   const visit = (): SceneTraveller =>

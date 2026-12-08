@@ -60,7 +60,7 @@ export interface TravellerColumn {
 /** Kdo jde mapou pro scénu – ze serveru, osa cesty na mapě scény a zástup. */
 export interface SceneTraveller extends Pick<
   TravellerOnCell,
-  'key' | 'kind' | 'enterMs' | 'exitMs' | 'waiting' | 'stayMs'
+  'key' | 'kind' | 'enterMs' | 'exitMs' | 'waiting' | 'stayMs' | 'heldMs'
 > {
   /** Osa cesty po mapě (m, střed mapy 0,0). */
   path: readonly Pos[];
@@ -94,6 +94,8 @@ const MERCHANT_COLUMN: TravellerColumn = {
   cattle: 0,
   walkers: 0,
 };
+/** Karavana kupců v boji přepadení – vozy se spřežením stojí, pomocníci bojují. */
+const HELD_COLUMN: TravellerColumn = { ...MERCHANT_COLUMN, helpers: 0 };
 /** Druh vozu cesty mezi vsemi – noha druh nenese (návrh Clauda: dvoukolák jede všude). */
 export const TRAVEL_CART_KIND = 'two-wheel';
 /**
@@ -108,7 +110,8 @@ const MAX_STEP_M_S = TRAVEL.marchMetersPerSecond * TRAVEL.roadPace.wagon;
  * `CARTS.tradeCrew − 1` na vůz), zbytek lidí pěšky; dobytek po dvou. Karavana kupců jako dřív.
  */
 function columnOf(t: TravellerOnCell): TravellerColumn | null {
-  if (t.kind === 'caravan') return MERCHANT_COLUMN;
+  // karavana v boji přepadení (Úloha B14): kupci jsou v boji (kreslí je boj), u vozů nejdou
+  if (t.kind === 'caravan') return t.heldMs !== undefined ? HELD_COLUMN : MERCHANT_COLUMN;
   const party = t.party;
   if (!party) return null;
   const people = Math.max(0, party.people);
@@ -164,6 +167,7 @@ export function sceneTravellers(
       exitMs: t.exitMs,
       waiting: t.waiting,
       ...(t.stayMs !== undefined ? { stayMs: t.stayMs } : {}),
+      ...(t.heldMs !== undefined ? { heldMs: t.heldMs } : {}),
       path,
       stopS:
         visit?.stopS ??
@@ -281,15 +285,21 @@ export function pointAlong(
 /**
  * Čelo zástupu v okamžiku `nowMs`: vzdálenost po ose (m; může být za koncem – řada dojde ven)
  * a rychlost (m/s). U brodu stojí s celou řadou (`columnLength`) uvnitř mapy. Den ve vsi
- * (`stayMs`) stojí čelem v `stopS` – jede jen zbytek doby na mapě.
+ * (`stayMs`) stojí čelem v `stopS` – jede jen zbytek doby na mapě. V boji přepadení (`heldMs`)
+ * stojí, kde byla v okamžiku pohledu.
  */
 export function travellerHead(
-  c: Pick<SceneTraveller, 'enterMs' | 'exitMs' | 'waiting' | 'stayMs'>,
+  c: Pick<SceneTraveller, 'enterMs' | 'exitMs' | 'waiting' | 'stayMs' | 'heldMs'>,
   total: number,
   nowMs: number,
   stopS = total / 2,
   columnLength = merchantColumnLength(),
 ): { s: number; speed: number } {
+  // karavana v boji přepadení (Úloha B14) stojí, kde byla v okamžiku pohledu `heldMs`
+  if (c.heldMs !== undefined) {
+    const { heldMs, ...moving } = c;
+    return { s: travellerHead(moving, total, heldMs, stopS, columnLength).s, speed: 0 };
+  }
   const stay = Math.max(0, c.stayMs ?? 0);
   const span = Math.max(1, c.exitMs - c.enterMs - stay);
   const speed = (total / span) * 1000;

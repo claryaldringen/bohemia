@@ -1354,9 +1354,13 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
 s hodinami světa `currentWorld()`, ne posunem času hráče; typy `lib/travellers-view.ts`) – karavany
 kupců i nohy registru cest na mapě vsi ([world.md](world.md) – Registr cest; plán
 2026-12-05-travel-tempo – Úloha 8). Jen vlastní ves (kontrola jako `expeditionVisitorsOn` –
-vlastník sídla); cizí, neexistující i neplatné id a odříznutý rod = prázdný seznam, nepřihlášený 401. Route Handler, ne server action – dotaz nečeká za rozkazy hráče. `useTravellers(villageId,
-enabled)` se ptá při zapnutí (scéna je), změně vsi a pak každých `TRAVELLERS_POLL_MS` (30 s, návrh
-Clauda); nový seznam jen při změně (`travellersKey`). Volá ho `useJourneyScene` a scéně předá
+vlastník sídla); cizí, neexistující i neplatné id a odříznutý rod = prázdný seznam, nepřihlášený 401.
+`GET /api/travellers?map=x,y` – jen karavany kupců na cizí mapě, kde stojí hlouček hráče
+(`caravansOnJourneyMap`; přepadení karavany – [journey.md](journey.md) – Přepadení karavany, Web),
+jinak prázdno; hook `useMapCaravans(cell, enabled, refresh)` ve `ForeignJourneyScene`. Route Handler, ne server action – dotaz nečeká za rozkazy hráče. `useTravellers(villageId,
+enabled, refresh)` se ptá při zapnutí (scéna je), změně vsi a pak každých `TRAVELLERS_POLL_MS` (30 s, návrh
+Clauda) a hned při změně `refresh` (začátek a konec přepadení karavany na mapě – `caravanRaidsKey`);
+nový seznam jen při změně (`travellersKey`, i `heldMs`). Volá ho `useJourneyScene` a scéně předá
 celý seznam (`setTravellers(list, cell, villageId)` – [scene-village.md](scene-village.md) –
 Karavany kupců ve scéně, Cesty mezi vsemi ve scéně). Testy `lib/__tests__/travellers-view.test.ts`,
 `hooks/__tests__/use-travellers.behavior.test.tsx`.

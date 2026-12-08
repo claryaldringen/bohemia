@@ -45,6 +45,12 @@ export interface TravellerOnCell {
   toName?: string;
   /** Karavana – co veze (`CaravanOnCell.cargo`; panel karavany). Chybí – nic. */
   cargo?: TradeGoods;
+  /**
+   * Karavana stojí v boji – přepadla ji skupina výpravy (`CaravanOnCell.held`; plán
+   * 2026-12-06-groups – Úloha B14): okamžik pohledu (ms) – čelo stojí tam, kde podle `enterMs`
+   * a `exitMs` bylo v tu chvíli. Chybí – jede.
+   */
+  heldMs?: number;
 }
 
 export interface TravellersOnCellDeps extends CaravansOnCellDeps {
@@ -96,7 +102,11 @@ export async function travellersOnCell(
     caravansOnCell(deps, cell, nowMs),
     deps.travel.onCell(cell, t),
   ]);
-  const out: TravellerOnCell[] = caravans.map((c) => ({ ...c, kind: 'caravan' }));
+  const out: TravellerOnCell[] = caravans.map(({ held, ...c }) => ({
+    ...c,
+    kind: 'caravan',
+    ...(held ? { heldMs: nowMs } : {}),
+  }));
   for (const leg of [...legs].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))) {
     const traveller = legTraveller(leg, cell, t, deps);
     if (traveller) out.push(traveller);

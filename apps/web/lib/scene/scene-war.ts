@@ -41,6 +41,8 @@ export interface JourneyHit {
   atWar: boolean;
   /** Vesničan napadené vsi v boji nájezdu – Útok na ves s člověkem (`attackTarget`). */
   raidVillageId?: string;
+  /** Kupec v boji přepadení karavany – Útok na karavanu (`attackTarget`, Úloha B14). */
+  caravanKey?: string;
 }
 
 /** Žádní bojovníci boje skupin (stálý odkaz – `setFightSeats` pozná, že se nic nezměnilo). */
@@ -320,6 +322,19 @@ export class SceneWarView {
     return pickTraveller(this.travellers, Date.now(), x, y, project, groundHeight);
   }
 
+  /** Karavana kupců pod kurzorem (CSS px) – cíl Útoku (plán 2026-12-06-groups – Úloha B14); nic – null. */
+  caravanHit(
+    x: number,
+    y: number,
+    project: Project,
+    groundHeight: (x: number, z: number) => number,
+  ): { key: string; distance: number } | null {
+    const caravans = this.travellers.filter((t) => t.kind === 'caravan');
+    return caravans.length > 0
+      ? pickTraveller(caravans, Date.now(), x, y, project, groundHeight)
+      : null;
+  }
+
   /** Lidé karavan v tuto chvíli – klíč karavany a bod (e2e). */
   travellerSpots(): { key: string; x: number; z: number }[] {
     const nowMs = Date.now();
@@ -405,6 +420,7 @@ export class SceneWarView {
         personId: seat.personId,
         atWar: !seat.own && !this.army!.ownFightSides().has(fighter.side),
         ...(seat.raidVillageId !== undefined ? { raidVillageId: seat.raidVillageId } : {}),
+        ...(seat.caravanKey !== undefined ? { caravanKey: seat.caravanKey } : {}),
       };
     }
     if (!hit) return null;

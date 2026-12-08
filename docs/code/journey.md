@@ -2224,6 +2224,32 @@ groups.md – bod 24 (Martin 6. 12. 2026: „Ano smí“) a Doplnění při Úlo
   – idempotentně), přepadená svět opustí. Pohled `caravansOnCell` (s `journeys`) a fakta
   (`cellCaravanHolds` – výpravy na mapě) posunou čas karavany `caravanClock`; v boji `held`,
   přepadená chybí.
+- **Web** (`apps/web`): hráč vybere své lidi, tlačítkem Útok a klikem na karavanu (vůz, pomocník –
+  `LandscapeScene.caravanAt` → `SceneWarView.caravanHit`, jen `kind: 'caravan'` z `pickTraveller`)
+  pošle `{ kind: 'attack', target: { caravanKey }, force: true }` (`caravanAttackTarget`
+  v `scene/journey-orders.ts`, vstup `parseExpeditionInput` – klíč 1–64 znaků, nic navíc); kurzor
+  zaměřování jako u jiných cílů (`ATTACK_CURSOR`), důvod odmítnutí serverem u kurzoru. Pravé
+  tlačítko na karavanu zůstává „Jdi sem“ (`useExpeditionOrders` – `targetAt` bez `force` karavanu
+  nevrací). **Pohled boje** `ExpeditionView.caravanRaids` (`CaravanRaidView` – `caravanRaidViews`
+  v `application/expedition-view.ts`: běžící boj strany útočníka, `caravanRoster` ve
+  `fight-roster.ts` – útočníci `a:` se skupinou a vsí, kupci `d:` s `caravanKey`, `FighterSeat.caravanKey`);
+  `sceneFightOf` / `sceneFightSeatsOf` ho kreslí jako boj skupin (`setJourneyFight`), skupiny
+  přepadení kreslí boj, ne hloučky (`sceneJourneysOf`). Kupec v boji je cíl Útoku na karavanu
+  (`attackTarget` – `JourneyHit.caravanKey`, jen tlačítkem Útok). **Karavana ve scéně** – `heldMs`
+  (`TravellerOnCell`, `travellersOnCell` z `CaravanOnCell.held` – okamžik pohledu): scéna ji kreslí
+  stát, kde v tu chvíli byla (`travellerHead`), s vozy a spřežením bez pomocníků (kupce kreslí
+  boj); přepadená v pohledu chybí. Web předá pohledu `journeys` (`lib/travellers.ts`), začátek
+  a konec přepadení na mapě (`caravanRaidsKey`) seznam načte hned (`useTravellers` / `useMapCaravans`
+  – `refresh`). **Cizí mapa** – `GET /api/travellers?map=x,y` (`caravansOnJourneyMap`: jen hlouček
+  hráče přímo na mapě – `partyOnCell`, jen karavany kupců), `ForeignJourneyScene` je předá scéně.
+  Testy `lib/__tests__/expedition-input.test.ts`, `scene/__tests__/journey-orders.test.ts`,
+  `lib/__tests__/journey-scene.test.ts`, `journey-view.test.ts`, `travellers-view.test.ts`,
+  `scene/__tests__/travellers.test.ts`, `use-expedition-orders.behavior.test.tsx`, jádro
+  `application/__tests__/caravan-raid.test.ts` (`heldMs`, pohled boje) a `fight-roster.test.ts`;
+  e2e `e2e/caravan-raid.spec.ts` (karavana zapsaná do `merchant_caravan` na cizí mapě, skupina u ní,
+  Útok ve scéně, boj, kupci sražení zápisem do bodu – jen při zastaveném workeru a s taktem o jeden
+  dál –, kořist ve stádu, karavana zmizí z pohledu – záznam světa smaže až další krok karavan –, Domů
+  – kořist ve schránce vsi, ves po konci workeru dopočte dnešek znovu: vozy a mince ve vsi).
 - **Testy** – `domain/war/__tests__/journey-caravan.test.ts` (přiblížení a boj v dohledu, kupci
   a síla, bez války, vítězství s kořistí, odvedení kupci svobodní křesťané, porážka, karavana mimo mapu či držená, vcelku = po kouscích,
   nosnost), `application/__tests__/caravan-raid.test.ts` (zdržení ve světě, čas karavany, fakta

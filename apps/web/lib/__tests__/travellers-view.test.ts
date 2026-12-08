@@ -35,5 +35,7 @@ describe('travellers-view', () => {
     expect(travellersKey([caravan, { ...trip, exitMs: 6001 }])).not.toBe(base);
     expect(travellersKey([caravan, { ...trip, prev: { x: 0, y: 0 } }])).not.toBe(base);
     expect(travellersKey([{ ...caravan, waiting: true }, trip])).not.toBe(base);
+    // karavana v boji přepadení (Úloha B14) – stojí
+    expect(travellersKey([{ ...caravan, heldMs: 3000 }, trip])).not.toBe(base);
   });
 });

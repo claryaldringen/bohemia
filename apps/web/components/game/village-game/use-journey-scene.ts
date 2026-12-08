@@ -6,6 +6,7 @@ import { useJourneyVisitors } from '@/hooks/use-journey-visitors';
 import { useTravellers } from '@/hooks/use-travellers';
 import { setE2EHook, type E2EHooks } from '@/lib/e2e-hooks';
 import {
+  caravanRaidsKey,
   sceneFightOf,
   sceneFightSeatsOf,
   sceneHuntOf,
@@ -55,8 +56,10 @@ export function useJourneyScene({
   useEffect(() => () => scene?.setJourneyFight(null), [scene]);
 
   // kdo jde mapou vsi – karavany kupců a cesty mezi vsemi (docs/code/scene-village.md – Karavany
-  // kupců ve scéně, Cesty mezi vsemi ve scéně); výpravy a zásilky vsi kreslí karavana vsi
-  const travellers = useTravellers(villageId, scene !== null && cell !== null);
+  // kupců ve scéně, Cesty mezi vsemi ve scéně); výpravy a zásilky vsi kreslí karavana vsi; začátek
+  // a konec přepadení karavany na mapě vsi je načte hned (Úloha B14)
+  const raids = caravanRaidsKey(own, cell);
+  const travellers = useTravellers(villageId, scene !== null && cell !== null, raids);
   const cx = cell?.x;
   const cy = cell?.y;
   useEffect(() => {

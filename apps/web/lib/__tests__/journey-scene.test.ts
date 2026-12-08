@@ -8,6 +8,7 @@ import {
   type WarSceneBattle,
 } from '@bohemia/game';
 import {
+  caravanRaidsKey,
   homeCellOf,
   sceneFightOf,
   sceneFightSeatsOf,
@@ -533,6 +534,52 @@ describe('boj skupin ve scéně (plán 2026-12-06-groups – Úloha A4)', () => 
       villageId: 'v1',
     });
     expect(drawn.map((j) => j.journeyId.split(':')[0])).toEqual(['j4']);
+  });
+
+  // přepadení karavany kupců (plán 2026-12-06-groups – Úloha B14)
+  const caravanRaid = {
+    id: 11,
+    cell: HOME,
+    key: 'caravan:501:3',
+    parties: [0],
+    battle: BATTLE,
+    roster: {
+      'a:2': { journeyId: 'j1', partyId: 0, personId: 2, villageId: 'v1' },
+      'd:1': {
+        journeyId: 'j1',
+        partyId: -1,
+        personId: 1,
+        villageId: null,
+        caravanKey: 'caravan:501:3',
+      },
+    },
+  };
+
+  it('přepadení karavany – boj scény, skupiny kreslí boj; kupci jako cíl Útoku na karavanu', () => {
+    const own = [view({ caravanRaids: [caravanRaid] })];
+    expect(sceneFightOf({ own, visitors: [], cell: HOME })).toBe(BATTLE);
+    expect(sceneFightOf({ own, visitors: [], cell: { x: 9, y: 9 } })).toBeNull();
+    const drawn = sceneJourneysOf({
+      own,
+      visitors: [visitor({ journeyId: 'j1', partyId: 0, own: true }), visitor({ journeyId: 'j4' })],
+      cell: HOME,
+      villageId: 'v1',
+    });
+    expect(drawn.map((j) => j.journeyId.split(':')[0])).toEqual(['j4']);
+    // začátek a konec přepadení na mapě scény znovu načte karavany (`caravanRaidsKey`)
+    expect(caravanRaidsKey(own, HOME)).toBe('j1:11');
+    expect(caravanRaidsKey(own, { x: 9, y: 9 })).toBe('');
+    expect(caravanRaidsKey([view()], HOME)).toBe('');
+    expect(sceneFightSeatsOf({ own, visitors: [], cell: HOME, villageId: 'v1' })).toEqual({
+      'a:2': { journeyId: 'j1', partyId: 0, personId: 2, own: true },
+      'd:1': {
+        journeyId: 'j1',
+        partyId: -1,
+        personId: 1,
+        own: false,
+        caravanKey: 'caravan:501:3',
+      },
+    });
   });
 
   it('stádo a odvedení jdou za hloučkem `herd.group`; jiný hlouček ani cizí skupina je nemají', () => {

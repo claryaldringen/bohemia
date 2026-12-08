@@ -1,4 +1,9 @@
-import type { JourneyFight, JourneyRaid, JourneyState } from '../domain/war/journey-types';
+import type {
+  JourneyCaravanRaid,
+  JourneyFight,
+  JourneyRaid,
+  JourneyState,
+} from '../domain/war/journey-types';
 import type { FightRoster } from '../domain/war/scene-view';
 
 // Kdo je kdo v boji skupin pro scénu (plán 2026-12-06-groups – Úloha B6, web): hráč vybírá své
@@ -93,6 +98,45 @@ export function raidRoster(
         personId: f.ref,
         villageId: villageOwner === playerId ? villageId : null,
         raidVillageId: villageId,
+      };
+    }
+  }
+  return out;
+}
+
+/**
+ * Bojovníci přepadení karavany `raid` výpravy `owner` (plán 2026-12-06-groups – Úloha B14), jak je
+ * vidí hráč `playerId`: útočníci výpravy (`a:<id osoby>` – skupina, ves u hráče výpravy) a kupci
+ * (`d:<číslo>` – klíč karavany, Útok na ně je Útok na karavanu). Útočník, který už ve výpravě
+ * není, se vynechá.
+ */
+export function caravanRoster(
+  owner: JourneyState,
+  raid: JourneyCaravanRaid,
+  playerId: string,
+): FightRoster {
+  const partyOfGroup = new Map(owner.groups.map((g) => [g.id, g.party]));
+  const partyOfPerson = new Map(
+    owner.members.map((m) => [m.ref.personId, partyOfGroup.get(m.group)]),
+  );
+  const out: FightRoster = {};
+  for (const f of raid.battle?.fighters ?? []) {
+    if (f.id.startsWith('a:')) {
+      const partyId = partyOfPerson.get(f.ref);
+      if (partyId === undefined) continue;
+      out[f.id] = {
+        journeyId: owner.id,
+        partyId,
+        personId: f.ref,
+        villageId: owner.playerId === playerId ? owner.home.villageId : null,
+      };
+    } else if (f.id.startsWith('d:')) {
+      out[f.id] = {
+        journeyId: owner.id,
+        partyId: -1,
+        personId: f.ref,
+        villageId: null,
+        caravanKey: raid.key,
       };
     }
   }

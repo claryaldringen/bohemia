@@ -55,6 +55,16 @@ export function partyNearCell(views: readonly ExpeditionView[], cell: GridCell):
 }
 
 /**
+ * Stojí některý hlouček výpravy světa přímo na políčku `cell`? (Karavany kupců na cizí mapě – plán
+ * 2026-12-06-groups, Úloha B14.) Výprava místní mřížky rodu se nepočítá.
+ */
+export function partyOnCell(views: readonly ExpeditionView[], cell: GridCell): boolean {
+  return views.some(
+    (v) => !v.localGrid && v.parties.some((p) => p.groups.some((g) => sameCell(g.cell, cell))),
+  );
+}
+
+/**
  * Jak často přibývá nový stav výpravy ze serveru – kolo workeru, které ukládá jedoucí skupinu
  * (journey.md – Worker); podle toho se mezi dvěma stavy interpoluje.
  */
@@ -368,6 +378,10 @@ export function sceneJourneysOf(input: {
   const raiding = own.flatMap((v) =>
     (v.raids ?? []).filter((r) => sameCell(r.cell, cell)).map((r) => ({ view: v, raid: r })),
   );
+  // skupiny přepadení karavan vlastních výprav na této mapě (Úloha B14) – kreslí je boj
+  const robbing = own.flatMap((v) =>
+    (v.caravanRaids ?? []).filter((r) => sameCell(r.cell, cell)).map((r) => ({ view: v, raid: r })),
+  );
   const fighting = (journeyId: string, partyId: number): boolean =>
     fights.some(
       ({ view, fight }) =>
@@ -375,7 +389,7 @@ export function sceneJourneysOf(input: {
         (fight.target.journeyId === journeyId && fight.target.partyId === partyId) ||
         fight.guests.some((g) => g.journeyId === journeyId && g.partyId === partyId),
     ) ||
-    raiding.some(
+    [...raiding, ...robbing].some(
       ({ view, raid }) => view.journeyId === journeyId && raid.parties.includes(partyId),
     );
   for (const view of own) {
@@ -474,7 +488,8 @@ export function sceneJourneysOf(input: {
 
 /**
  * Boj skupin na mapě `cell` pro scénu (plán 2026-12-06-groups – Úloha A4): běžící boj vlastní
- * útočící skupiny či nájezdu vlastní výpravy na ves (Úloha B4c) na této mapě, jinak boj cizí
+ * útočící skupiny, nájezdu vlastní výpravy na ves (Úloha B4c) či přepadení karavany kupců (Úloha
+ * B14) na této mapě, jinak boj cizí
  * skupiny, která útočí na lidi hráče (`ExpeditionVisitor.fight`); žádný – null. Scéna ho kreslí jen bez tažení na mapě (tažení má
  * přednost – `SceneWar` je jeden).
  */
@@ -500,6 +515,9 @@ function sceneFightSource(input: {
     // nájezd skupiny na ves (Úloha B4c) – boj u vsi s hradbami jako boj tažení
     const raid = view.raids?.find((r) => sameCell(r.cell, cell));
     if (raid) return { battle: raid.battle, roster: raid.roster ?? {} };
+    // přepadení karavany kupců (Úloha B14)
+    const robbery = view.caravanRaids?.find((r) => sameCell(r.cell, cell));
+    if (robbery) return { battle: robbery.battle, roster: robbery.roster };
   }
   const visitor = input.visitors.find((v) => v.fight);
   return visitor?.fight ? { battle: visitor.fight, roster: visitor.fightRoster ?? {} } : null;
@@ -518,6 +536,8 @@ export interface SceneFighterSeat {
   villageId?: string;
   /** Vesničan napadené vsi v boji nájezdu – Útok na něj je Útok na ves s člověkem. */
   raidVillageId?: string;
+  /** Kupec v boji přepadení karavany – Útok na něj je Útok na karavanu (Úloha B14). */
+  caravanKey?: string;
 }
 
 /** Bojovníci boje ve scéně podle id bojovníka. */
@@ -551,9 +571,25 @@ export function fightSeatsOf(roster: FightRoster, villageId: string | null): Sce
       own: village !== null,
       ...(village !== null && village !== villageId ? { villageId: village } : {}),
       ...(seat.raidVillageId !== undefined ? { raidVillageId: seat.raidVillageId } : {}),
+      ...(seat.caravanKey !== undefined ? { caravanKey: seat.caravanKey } : {}),
     };
   }
   return out;
+}
+
+/**
+ * Klíč přepadení karavan vlastních výprav na mapě `cell` (plán 2026-12-06-groups – Úloha B14): jeho
+ * změna (boj začal či skončil) znovu načte karavany mapy – v boji stojí, přepadená zmizí.
+ */
+export function caravanRaidsKey(views: readonly ExpeditionView[], cell: GridCell | null): string {
+  if (!cell) return '';
+  return views
+    .flatMap((v) =>
+      (v.caravanRaids ?? [])
+        .filter((r) => sameCell(r.cell, cell))
+        .map((r) => `${v.journeyId}:${r.id}`),
+    )
+    .join('|');
 }
 
 /** Odpověď `GET /api/journey?visitors=<ves>` – jezdci na mapě vsi, nebo chyba. */

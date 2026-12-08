@@ -118,6 +118,25 @@ describe('parseExpeditionInput', () => {
     }
   });
 
+  it('Útok na karavanu kupců: klíč karavany (plán 2026-12-06-groups – Úloha B14); jinak null', () => {
+    const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
+    const target = { caravanKey: 'caravan:501:3' };
+    expect(command({ kind: 'attack', target, force: true })).toEqual({
+      kind: 'attack',
+      target,
+      force: true,
+    });
+    for (const bad of [
+      { kind: 'attack', target: { caravanKey: '' }, force: true },
+      { kind: 'attack', target: { caravanKey: 3 }, force: true },
+      { kind: 'attack', target: { caravanKey: 'x'.repeat(65) }, force: true },
+      { kind: 'attack', target: { caravanKey: 'k', personId: 1 }, force: true },
+      { kind: 'attack', target: { caravanKey: 'k', villageId: 'v' }, force: true },
+    ]) {
+      expect(command(bad)).toBeUndefined();
+    }
+  });
+
   it('Útok na skupinu: cíl s id výpravy a skupiny (i člověk), force boolean; jinak null', () => {
     const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
     const target = { journeyId: 'j2', partyId: 0 };

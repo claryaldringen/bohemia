@@ -845,6 +845,14 @@ export class LandscapeScene {
     return this.war.journeyHit(x, y, screenProjector(this.engine, this.canvas, camera));
   }
 
+  /** Karavana kupců pod kurzorem – cíl Útoku (plán 2026-12-06-groups – Úloha B14); jinak null. */
+  caravanAt(x: number, y: number): string | null {
+    const camera = this.rtsCamera?.camera;
+    if (!camera || !this.groundHeight) return null;
+    const project = screenProjector(this.engine, this.canvas, camera);
+    return this.war.caravanHit(x, y, project, this.groundHeight)?.key ?? null;
+  }
+
   /**
    * Stavba, člověk, dobytek či jiný cíl výběru pod kurzorem (jako levý klik) – cíl Útoku na ves
    * scény (plán 2026-12-06-groups – Úloha B4b); jinak null.

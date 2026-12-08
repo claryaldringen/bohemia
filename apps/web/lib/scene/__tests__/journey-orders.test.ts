@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   attackTarget,
+  caravanAttackTarget,
   villageAttackTarget,
   EDGE_BAND_M,
   edgeDirection,
@@ -132,6 +133,27 @@ describe('attackTarget (plán 2026-12-06-groups – Úloha A4)', () => {
   it('vlastní výprava vybraných a prázdno nejsou cíl', () => {
     expect(attackTarget({ ...ENEMY, journeyId: 'j1' }, ['j1'], true)).toBeNull();
     expect(attackTarget(null, ['j1'], true)).toBeNull();
+  });
+});
+
+describe('Útok na karavanu kupců (plán 2026-12-06-groups – Úloha B14)', () => {
+  it('karavana pod kurzorem jen tlačítkem Útok (není rod) – pravé tlačítko zůstává Jdi sem', () => {
+    expect(caravanAttackTarget('caravan:501:3', true)).toEqual({ caravanKey: 'caravan:501:3' });
+    expect(caravanAttackTarget('caravan:501:3', false)).toBeNull();
+    expect(caravanAttackTarget(null, true)).toBeNull();
+  });
+
+  it('kupec v boji přepadení: Útok na jeho karavanu, pravé tlačítko nic', () => {
+    const merchant: JourneyHit = {
+      journeyId: 'j1',
+      partyId: -1,
+      own: false,
+      personId: 2,
+      atWar: true,
+      caravanKey: 'caravan:501:3',
+    };
+    expect(attackTarget(merchant, ['j1'], true)).toEqual({ caravanKey: 'caravan:501:3' });
+    expect(attackTarget(merchant, ['j1'], false)).toBeNull();
   });
 });
 

@@ -6,6 +6,9 @@ import type { JourneyState } from '../../domain/war';
 import { caravanClock, caravanPresencesOn, holdsOf, type CaravanHold } from '../caravan-presence';
 import type { MerchantCaravan } from '../caravans';
 import { caravansOnCell } from '../caravans-on-cell';
+import { caravanRaidViews } from '../expedition-view';
+import { travellersOnCell } from '../travellers-on-cell';
+import { openBattle } from '../../domain/war/battle';
 import { applyHolds } from '../step-caravans';
 import { caravanOnMiddleMap } from './caravan-on-map';
 import { InMemoryCaravans } from './in-memory-caravans';
@@ -164,5 +167,104 @@ describe('Karavana na mapě – pohled a fakta výpravy', () => {
       at(M - 500),
     );
     expect(robbed).toEqual([]);
+  });
+});
+
+describe('Přepadení karavany – pohled pro web (Úloha B14, web)', () => {
+  const { cells, k, caravan } = caravanOnMiddleMap(SEED);
+  const M = (START + 10) * 1000;
+  const cell = cells[k - 1]!;
+
+  it('kdo jde mapou: karavana v boji stojí od okamžiku pohledu (`heldMs`), jinak bez něj', async () => {
+    const c = caravan(M);
+    const caravans = new InMemoryCaravans();
+    caravans.caravans.set(c.key, structuredClone(c));
+    const deps = {
+      caravans,
+      worldSeed: SEED,
+      world: WORLD,
+      travel: { onCell: async () => [] },
+    };
+    const now = at(M - 500);
+    const free = await travellersOnCell(deps, cell, now);
+    expect(free[0]?.heldMs).toBeUndefined();
+    const from = M - CARAVAN_MAP_MILLI_DAYS / 2;
+    const held = await travellersOnCell(
+      { ...deps, journeys: journeysWith([raidState('j2', c.key, from)]) },
+      cell,
+      now,
+    );
+    expect(held[0]).toMatchObject({ key: c.key, kind: 'caravan', heldMs: now });
+    expect('held' in held[0]!).toBe(false);
+  });
+
+  it('běžící přepadení: mapa, karavana, skupiny, boj strany útočníka a kdo je kdo', () => {
+    const battle = openBattle({
+      attackers: [
+        {
+          member: 7,
+          group: 5,
+          line: false,
+          mounted: false,
+          strength: 1,
+          health: 1,
+          pos: { x: 0, z: 0 },
+        },
+      ],
+      // kupci jako `caravanGuards` (d:1…) – bez mřížky mapy
+      defenders: [1, 2].map((personId) => ({
+        personId,
+        pos: { x: 20, z: personId },
+        houseGroup: 0,
+        strength: 0.6,
+        line: false,
+        bow: false,
+        atHouseOnly: false,
+        lastLine: false,
+      })),
+      groups: [{ id: 5, order: 'attack-all', holdAt: null }],
+      commander: null,
+      deputy: null,
+      liveCommand: false,
+    });
+    const state = {
+      id: 'j1',
+      playerId: 'p1',
+      day: 3,
+      home: { villageId: 'lhota' },
+      groups: [{ id: 3, party: 5 }],
+      members: [{ ref: { personId: 7 }, group: 3 }],
+      caravanRaids: [
+        {
+          id: 4,
+          key: 'caravan:501:3',
+          cell: { x: 2, y: 1 },
+          parties: [5],
+          openedTick: 1,
+          from: 0,
+          battle,
+        },
+        {
+          id: 6,
+          key: 'caravan:501:4',
+          cell: { x: 2, y: 1 },
+          parties: [5],
+          openedTick: 1,
+          from: 0,
+          to: 9,
+        },
+      ],
+    } as unknown as JourneyState;
+    const views = caravanRaidViews(state);
+    expect(views).toHaveLength(1);
+    expect(views[0]).toMatchObject({
+      id: 4,
+      key: 'caravan:501:3',
+      cell: { x: 2, y: 1 },
+      parties: [5],
+    });
+    expect(views[0]!.battle.fighters.length).toBeGreaterThan(1);
+    expect(views[0]!.roster['a:7']).toMatchObject({ partyId: 5, villageId: 'lhota' });
+    expect(views[0]!.roster['d:1']).toMatchObject({ caravanKey: 'caravan:501:3' });
   });
 });

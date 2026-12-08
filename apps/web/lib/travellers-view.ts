@@ -9,12 +9,12 @@ export type TravellersResponse = { travellers: TravellerOnCell[] } | { error: st
 
 const cellKey = (c: GridCell | null): string => (c === null ? '-' : `${c.x},${c.y}`);
 
-/** Klíč seznamu – nový seznam jen při změně poutníků, jejich směru, času nebo čekání. */
+/** Klíč seznamu – nový seznam jen při změně poutníků, jejich směru, času, čekání nebo boje. */
 export function travellersKey(list: readonly TravellerOnCell[]): string {
   return list
     .map(
       (t) =>
-        `${t.key}:${cellKey(t.prev)}>${cellKey(t.next)}:${t.enterMs}-${t.exitMs}:${t.waiting ? 'w' : ''}`,
+        `${t.key}:${cellKey(t.prev)}>${cellKey(t.next)}:${t.enterMs}-${t.exitMs}:${t.waiting ? 'w' : ''}${t.heldMs !== undefined ? `h${t.heldMs}` : ''}`,
     )
     .join('|');
 }
