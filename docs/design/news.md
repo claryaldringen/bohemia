@@ -109,8 +109,10 @@ Jako v 0 A.D. – bez průvodce a vysvětlování.
 
 - **Novinka**: stavba se v nabídce objeví v den, kdy ji ves pozná (neznámá v nabídce není – Martin 5. 12. 2026). Kronika vsi: „Ves poznala … – přinesli kupci“ / „… – přinesla výprava z Lipnice“
   (návrh Clauda).
-- **Přepadení**: zápis do kroniky vsi „Kupci vyprávějí o přepadení u …“ (návrh Clauda); upozornění
-  a značka na mapě – otázka 2.
+- **Přepadení**: zápis do kroniky vsi „Kupci vyprávějí o přepadení u …“ (návrh Clauda); hráč vsi, kam
+  zpráva dorazí, dostane **upozornění** (Martin 8. 12. 2026: „Chci upozornění - to že někdo přepadl
+  karavanu je důležitá věc, která se musí řešit“) – jednou za přepadení na hráče, v první jeho vsi,
+  kam zpráva dojde (návrh Clauda); značka na mapě světa, dokud zpráva platí (návrh Clauda).
 - **Mor**: jako dnes – jen zpráva přichází s lidmi.
 
 ## Co se nemění
@@ -133,31 +135,31 @@ Jako v 0 A.D. – bez průvodce a vysvětlování.
 
 ## Rozhodnutí
 
-| Rozhodnutí                                                                                 | Kdo                              |
-| ------------------------------------------------------------------------------------------ | -------------------------------- |
-| Okolí se o přepadení dozví – uprchlý kupec v nejbližší vsi, nebo kdo narazí na stopy       | Martin, 8. 12. 2026              |
-| Zpráva o přepadení se šíří; karavana ve vsi, kam dorazí, se místu vyhne                    | Martin, 8. 12. 2026              |
-| Zprávy, novinky a zprávy o moru jsou jedna kategorie a šíří se s lidmi                     | Martin, 8. 12. 2026 („Ano“)      |
-| Nositelé: karavany, výpravy na trh, posli, zásilky, skupiny, stěhování a sňatky            | Martin, 8. 12. 2026 („Ano“)      |
-| Novinky přinášejí karavany z ciziny místo vzniku u středu světa                            | Martin, 8. 12. 2026 („Ano“)      |
-| Ves bez styků se nedozví nic; rychlost dává provoz, ne číslo                               | Martin, 8. 12. 2026 („Ano“)      |
-| Karavany se místu přepadení vyhýbají rok od přepadení, pak zpráva zastará a stopy zmizí    | Martin, 8. 12. 2026 („Ano, rok“) |
-| Návrat domů nese zprávy vsi, odkud se vrací                                                | návrh Clauda                     |
-| Skupina vymění zprávy s každou vsí, na jejíž mapu vstoupí                                  | návrh Clauda                     |
-| O téže věci platí novější zpráva                                                           | návrh Clauda                     |
-| Rok ciziny = dnešní rok vzniku; uložené vsi si nechají, co už znají                        | návrh Clauda                     |
-| Kalibrace krajin dál s dnešním odhadem roku                                                | návrh Clauda                     |
-| Nejbližší ves uprchlého kupce, ves na mapě přepadení druhý den, stopy jako platnost zprávy | návrh Clauda                     |
-| Bez objížďky se karavana otočí k jiné bráně                                                | návrh Clauda                     |
-| Pošta zprávy o moru do 3 map končí, každá karavana zná mor jen sama                        | návrh Clauda (z jedné kategorie) |
-| Zprávy na pivo a vyprávění kupců o mapách beze změny                                       | návrh Clauda                     |
+| Rozhodnutí                                                                                       | Kdo                              |
+| ------------------------------------------------------------------------------------------------ | -------------------------------- |
+| Okolí se o přepadení dozví – uprchlý kupec v nejbližší vsi, nebo kdo narazí na stopy             | Martin, 8. 12. 2026              |
+| Zpráva o přepadení se šíří; karavana ve vsi, kam dorazí, se místu vyhne                          | Martin, 8. 12. 2026              |
+| Zprávy, novinky a zprávy o moru jsou jedna kategorie a šíří se s lidmi                           | Martin, 8. 12. 2026 („Ano“)      |
+| Nositelé: karavany, výpravy na trh, posli, zásilky, skupiny, stěhování a sňatky                  | Martin, 8. 12. 2026 („Ano“)      |
+| Novinky přinášejí karavany z ciziny místo vzniku u středu světa                                  | Martin, 8. 12. 2026 („Ano“)      |
+| Ves bez styků se nedozví nic; rychlost dává provoz, ne číslo                                     | Martin, 8. 12. 2026 („Ano“)      |
+| Karavany se místu přepadení vyhýbají rok od přepadení, pak zpráva zastará a stopy zmizí          | Martin, 8. 12. 2026 („Ano, rok“) |
+| Zpráva o přepadení přijde hráči jako upozornění – je to důležitá věc, která se musí řešit        | Martin, 8. 12. 2026              |
+| Upozornění jednou za přepadení na hráče (první jeho ves, kam zpráva dojde); značka na mapě světa | návrh Clauda                     |
+| Návrat domů nese zprávy vsi, odkud se vrací                                                      | návrh Clauda                     |
+| Skupina vymění zprávy s každou vsí, na jejíž mapu vstoupí                                        | návrh Clauda                     |
+| O téže věci platí novější zpráva                                                                 | návrh Clauda                     |
+| Rok ciziny = dnešní rok vzniku; uložené vsi si nechají, co už znají                              | návrh Clauda                     |
+| Kalibrace krajin dál s dnešním odhadem roku                                                      | návrh Clauda                     |
+| Nejbližší ves uprchlého kupce, ves na mapě přepadení druhý den, stopy jako platnost zprávy       | návrh Clauda                     |
+| Bez objížďky se karavana otočí k jiné bráně                                                      | návrh Clauda                     |
+| Pošta zprávy o moru do 3 map končí, každá karavana zná mor jen sama                              | návrh Clauda (z jedné kategorie) |
+| Zprávy na pivo a vyprávění kupců o mapách beze změny                                             | návrh Clauda                     |
 
 ## Otevřené otázky
 
 1. ~~Jak dlouho se karavany místu přepadení vyhýbají?~~ – rozhodnuto: rok (Rozhodnutí).
-2. **Dozví se hráč o přepadení upozorněním?** Do Lipnice přijde kupec s tím, že u Brodu přepadli
-   karavanu. Doporučení: bez upozornění – jen zápis v kronice a značka na mapě světa, dokud zpráva
-   platí; hráče se to přímo netýká a upozornění by bylo vodění.
+2. ~~Dozví se hráč o přepadení upozorněním?~~ – rozhodnuto: ano (Rozhodnutí).
 3. **Zná zpráva rod útočníka?** Kupec, který uteče, ví, že ho přepadli „muži z Kroku“? Doporučení:
    ne – kupci z ciziny útočníky neznají a stopy nemluví; jméno rodu by chtělo další pravidla (pomsta,
    pověst), o kterých jsme nemluvili.
