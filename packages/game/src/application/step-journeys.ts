@@ -48,6 +48,7 @@ import {
   type VillageWatchers,
   type LoadingDeps,
 } from './step-campaigns';
+import { summonsArrived, type SummonsArrivalDeps } from './summons';
 import type { VassalageRepository } from './vassalages';
 import type { VillageRepository } from './villages';
 import type { WarRepository } from './wars';
@@ -117,6 +118,12 @@ export interface StepJourneysDeps {
    * ze schránky zahodí.
    */
   fightDelivery?: FightDeliveryDeps;
+  /**
+   * Svolání, které nesl posel (plán 2026-12-06-groups – Úloha B9; `summonsArrived`): událost
+   * `summons` ze schránky bodu otevře dialog vazalovi (nebo ho zavře, posla-li chytili); do schránky
+   * vsi nejde. Bez něj se zahodí.
+   */
+  summons?: SummonsArrivalDeps;
   /**
    * Rod vsi na mapě skupiny (`CampaignWorld.alarmOf` – `foreign-army` za války; groups.md, bod 9).
    * Bez něj se vsi neozývají.
@@ -302,15 +309,31 @@ async function stepOne(
 }
 
 /**
- * Schránka bodu: události do vsí, upozornění a znalost (`deliverOutbox`), pak záměry z boje
- * a válka prvním útokem rodem výpravy (`deliverFightOutbox`) v den boje.
+ * Schránka bodu: události do vsí, upozornění a znalost (`deliverOutbox`), svolání, které donesl
+ * posel (`summonsArrived`), pak záměry z boje a válka prvním útokem rodem výpravy
+ * (`deliverFightOutbox`) v den boje.
  */
 async function deliverAll(
   deps: StepJourneysDeps,
   outbox: CampaignOutbox,
   state: JourneyState,
 ): Promise<void> {
-  await deliverOutbox(deps, outbox);
+  const toVillages = outbox.villageEvents.filter((e) => e.body.kind !== 'summons');
+  await deliverOutbox(
+    deps,
+    toVillages.length === outbox.villageEvents.length
+      ? outbox
+      : { ...outbox, villageEvents: toVillages },
+  );
+  for (const event of outbox.villageEvents) {
+    if (event.body.kind !== 'summons' || !deps.summons) continue;
+    await summonsArrived(deps.summons, {
+      vassalageId: event.body.vassalageId,
+      key: event.body.key,
+      day: event.day,
+      caught: event.body.caught === true,
+    });
+  }
   if (deps.fightDelivery) {
     const nowMs = msOfTick(state.tick, deps.world);
     await deliverFightOutbox(deps.fightDelivery, outbox, state.houseId, nowMs);

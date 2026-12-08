@@ -2120,20 +2120,37 @@ campaignId)` (čekající ohlášení rodu dostanou `campaignId`); `harmless(…
   a ohlášení průchodu ji musí pokrýt (`worldRoute` ji v `cells` vrací); `WAR.passage.maxCells` tak
   na úhlopříčce dosáhne jen na polovinu dřívější vzdálenosti.
 - **Svolání** – `application/summons.ts`, dialog `summons` (`SummonsBody`: válka a její strany,
-  vazalství, pán, vazal, cílová ves, domluvení muži, dny; `forDialogId` u vazala vazalů; po odpovědi
-  `sent`, `message`). `summonVassals(deps, { playerId, warId, vassalageIds, targetVillageId, days?,
-today })` – válka rodu, nebo otevřené svolání od pána se stejnou válkou (vazal vazalů – cíl se
-  převezme od pána); jen vlastní vazalové s `terms.service`, jedno čekající svolání na vazalství
-  (klíč `summons:<vazalství>:<pořadí>` – souběh projde jeden), dny = zbytek roku (součet `days`
-  nepropadlých svolání roku, `DialogRepository.listFor`) nebo menší `days`; upozornění
-  `summons-open`. `serviceMenOf` – muži rodu schopní služby ze všech vsí hráče (`lineCandidates`),
+  vazalství, pán, vazal, cílová ves, žádaní muži, dny; `forDialogId` u vazala vazalů; `fromVillageId`
+  – odkud vyšel posel, `arrivesDay` – po dnech cesty; po odpovědi `sent`, `message`).
+  `summonVassals(deps, { playerId, warId, vassalageIds, targetVillageId, days?, men?, today })` –
+  válka rodu, nebo otevřené svolání od pána se stejnou válkou adresované jeho rodu (vazal vazalů –
+  cíl se převezme od pána); jen vlastní vazalové s `terms.service`, jedno čekající svolání na
+  vazalství (otevřené i nesené; klíč `summons:<vazalství>:<pořadí>` – souběh projde jeden), počet
+  mužů `men[vazalství]` (pán volí – groups.md, 12f a 12i), jinak domluvený; dny = zbytek roku
+  (součet `days` nepropadlých svolání roku, `DialogRepository.listFor`) nebo menší `days`. Společné
+  jádro `summonFrom` (i pro NPC rod). **Posel** (plán 2026-12-06-groups – Úloha B9; groups.md, 12h
+  a 28): `carry` – `sendMessenger` ze vsi, kde se muži sejdou (vazal vazalů ze své vsi – `seatOf`),
+  k dvorci vsi vojvody vazala (`House.lord`, jinak první ves hráče, NPC první spravovaná) se zprávou
+  `{ kind: 'summons', vassalageId, key }` (`ref` = klíč dialogu); `sent` → dialog `openOnce`
+  se stavem `carried` (hráč ho nevidí – `listOpen`/`openOfKind` jen `open`), `nobody` → vazal se
+  přeskočí (`noMessenger`), `unreachable` → `carried` s `arrivesDay` = dnes + 1 + `messengerDays`
+  přes `cellDistance` sídel (bez místa 1 políčko) jako pošta; bez `SummonsDeps.messengers` nebo do
+  téže vsi hned otevřený (`summons-open` hned). `summonsArrived(deps, { vassalageId, key, day,
+caught? })` – krok výpravy (`StepJourneysDeps.summons`, `deliverAll` – událost `summons` jde mimo
+  schránku vsi) nebo `stepSummons` (po dnech cesty): podmíněné `reveal` s `openedDay` = den
+  doručení a `summons-open` vazalovi s `men` a `targetName` (ref `summons-open:<dialog>`); válka či
+  dohoda skončila → jen `lapse`; `caught` (chycený posel – `messengerTick`, ref `…:caught`) →
+  `lapse` a pánovi `messenger-caught` (`villageId`, `name` vsi posla) – smí svolat znovu.
+  `stepSummons(deps, { today })` (úloha světa před `answerAbsentSummons`, `runWorldTasks.stewards`)
+  – nesená svolání s `arrivesDay` ≤ dnes (den držitele dialogu) a otevřená svolání NPC vazalů
+  (`answerNpcSummons`). `serviceMenOf` – muži rodu schopní služby ze všech vsí hráče (`lineCandidates`),
   nejzdatnější první (`lineManStrength`). `answerSummons(deps, { playerId, dialogId, men, message,
 today })` – jen muži rodu schopní služby z vlastních vsí, podmíněné `answer` s odpovědí v těle,
   pak `sendMen` (shipments.ts – `away` `service`, host `guests-arrive` na `days` dní, cesta 2 dny
-  na políčko tam i zpět, kronika `people-away`); míň než domluveno (i s muži vazalů na jeho
-  svolání – `forDialogId`) = `addBreach('summons')`; `summons-sent` pánovi. `lapseSummons` (úloha
-  světa ve `runWorldTasks.summons`, worker) – otevřené svolání po konci války `lapse` → neplnění,
-  kronika obou rodů `no-show` „Ctibor nepřišel do války.“, `summons-lapsed`.
+  na políčko tam i zpět, kronika `people-away`); `short` (míň, než pán chtěl, i s muži vazalů na
+  jeho svolání – `forDialogId`) je jen údaj – neplnění ani kronika nejsou (groups.md, bod 29);
+  `summons-sent` pánovi. `lapseSummons(deps)` (úloha světa ve `runWorldTasks.summons`, worker) –
+  otevřené i nesené svolání po konci války jen `lapse`.
   Bez odpovědi do 30 herních dní pošle muže správce – `answerAbsentSummons` (úloha světa před
   `lapseSummons`; `vassalage.md` – Správce za nepřítomného hráče).
 - **Ochrana pánem** – `application/protection.ts`: `requestProtection(deps, { playerId,
@@ -2159,11 +2176,16 @@ today })` (pán, jen muži rodu schopní služby z vlastních vsí, do vsi vazal
   pohřbu (muž rodu – nástupnictví jako `line-man-fell`), ranění `wound`, zajatí `markCaptive` s
   klíčem `guardPrisonerKey` (`<tažení>:<ves>:<osoba>` – číslo osoby by se mohlo potkat s lidmi
   napadené vsi); vězeň u útočníka `guardPrisoner`. Kronika útočníka počítá i hosty.
-- **NPC vazal na svolání** – `summonVassals` otevře dialog i NPC rodu (drží ho svolávající, tělo
-  stejné), vrátí `npcDialogIds`; web je hned po zámku vsi splní `answerNpcSummons` (domluvený počet
-  nejzdatnějších mužů NPC rodu ze vsí, které spravuje – `stewardships.listByStewardHouse`,
-  `nobleLineCandidates`; míň mužů = neplnění jako u hráče). Společné odeslání `dispatchSummons`.
-  Panel Svolání (`summonsDialogsForPlayer`) ukáže jen svolání vlastního rodu.
+- **NPC vazal na svolání** – `summonVassals` otevře dialog i NPC rodu (drží ho svolávající – u NPC
+  pána hráč, jehož svolání předává; tělo stejné). Po doručení ho splní `stepSummons` →
+  `answerNpcSummons`; svolání, které dorazilo hned, vrátí `npcDialogIds` a web je po zámku vsi
+  splní sám. `answerNpcSummons` napřed obešle vazaly NPC rodu (`relayNpcSummons` – groups.md, 12h
+  a 12i: `summonFrom` se stejnou cílovou vsí, `forDialogId`, dny jako jeho svolání, počet po vazalovi
+  = jeho muži schopní služby – `serviceMenOf` / `npcServiceMen` bez dopočtu, vazal bez nich se
+  nesvolá, posli z vsi NPC rodu), pak pošle žádaný počet nejzdatnějších mužů NPC rodu ze vsí, které
+  spravuje (`npcServiceMen` – `stewardships.listByStewardHouse`, `nobleLineCandidates`). Společné
+  odeslání `dispatchSummons`. Panel Svolání (`summonsDialogsForPlayer`) ukáže jen otevřená svolání
+  vlastního rodu.
 - **Rozsudky ve válce** – `WarDeps.disputes` a `vassalages` jsou povinné; `launchDeps` (web) je
   předává, takže přepadení tažením přes rozsudek „mír“ zapíše neposlušnost. Smyčka tažení válku
   nezačíná (vše začne vysláním) – nic dalšího nepotřebuje.
@@ -2179,7 +2201,9 @@ today })` (pán, jen muži rodu schopní služby z vlastních vsí, do vsi vazal
   stopy `war-passage-open` → `war-passage-list` (vzkaz, `war-announce-passage` u rodů). Ikony
   `house/{passage,guard-send,guard-recall}.svg` (CC0).
 - **Port dialogů** – nové `listFor(refId, kind)`, `openOfKind(kind)`, `lapse(id)`, `answer(id,
-expected, reply?)` (odpověď se přidá do `body` – `body || reply`).
+expected, reply?)` (odpověď se přidá do `body` – `body || reply`); stav `carried` (Úloha B9 –
+  `NewDialog.status`, `carriedOfKind(kind)`, `reveal(id, patch?)` podmíněně `carried` → `open`;
+  `lapse`, `dropFor` a `dropOpenOf` berou i `carried`; sloupec je text – bez migrace).
 - **Web** – `lib/summons.ts` (composition root; `summonVassalsForPlayer` přes
   `summonVassalsActionForPlayer` = `guardedAction` s `ACTION_RIGHTS.summonVassals` = `war` na cílové
   vsi; odpověď na svolání jako u Odvodů bez zámku – `sendMen` bere zámek sám), server actions
@@ -2190,8 +2214,11 @@ expected, reply?)` (odpověď se přidá do `body` – `body || reply`).
   `LevyDialog` – řádek `summons-row` (muži rodu se zaškrtnutím, předvybraní nejzdatnější, štít
   vybraní / domluvení, hodiny s dny, vzkaz, roh Odeslat). Ikona `house/horn.png`.
 - **Testy** – `application/__tests__/summons.test.ts` (jen muži rodu, nejzdatnější první, víc svolání
-  do vyčerpání dnů, vazal vazala do služby B, míň = neplnění, propadnutí s koncem války – kronika
-  a neplnění jednou), `passage.test.ts` (ohlášení, neškodné na ohlášené mapě, „Nevěřit“, jedna
+  do vyčerpání dnů, vazal vazala do služby B, míň ani propadnutí neplnění nejsou; blok „svolání nese
+  posel“ – vazal svolání vidí až po doručení, opakované doručení, počet od pána, chycený posel,
+  konec války, po dnech cesty, NPC obešle své vazaly, hráč-vazal svolá poslem ze své vsi),
+  `step-journeys.test.ts` (událost `summons` ze schránky bodu otevře dialog, do schránky vsi nejde),
+  `db/adapters/__tests__/dialog-repository.db.test.ts` (`carried`, `reveal` jednou), `passage.test.ts` (ohlášení, neškodné na ohlášené mapě, „Nevěřit“, jedna
   odpověď, útok = přepadení a zrušení), `db/adapters/__tests__/passage-repository.db.test.ts`
   (souběh tří odpovědí – projde jedna, zrušení v obou směrech, odpověď dialogu v těle jednou),
   e2e `multiplayer.spec.ts` („svolání: …“, „ochrana: …“), `domain/war/__tests__/guard-campaign.test.ts`

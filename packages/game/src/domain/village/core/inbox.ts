@@ -623,8 +623,9 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       ];
     case 'travel-leg':
     case 'market-turn':
-      // nohy cesty jdou do registru cest a otočení výpravy vyřídí pošta (`deliverVillageMail`), do
-      // schránky je nezapíše
+    case 'summons':
+      // nohy cesty jdou do registru cest, otočení výpravy vyřídí pošta (`deliverVillageMail`)
+      // a svolání krok výpravy (`summonsArrived`) – do schránky je nezapíší
       return [];
     case 'toll-spent':
       return tollSpent(state, body.coins);

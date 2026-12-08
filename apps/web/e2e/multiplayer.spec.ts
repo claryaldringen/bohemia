@@ -1257,26 +1257,30 @@ test('svolání: pán ve válce svolá vazala rohem, vazal dialog vidí, potvrd�
   await war.getByTestId('war-summon').click();
   await expect(war.getByTestId('war-vassal-shield')).toBeVisible();
   await war.getByTestId('war-summon-vassal').click();
-  // Vazal se zeptá, až server svolání zapíše. Server actions jednoho klienta jdou za sebou, takže
-  // svolání čeká za načtením, které panel války spustil při otevření (rod, průchody, ochrana) –
-  // pod zátěží stroje doběhne až po dotazu vazala, který upozornění ještě nenajde, a další dotaz
-  // přijde v pomalém světě e2e až s dalším herním dnem (≤ 86 s), déle než čekání níž.
-  await expect
-    .poll(
-      async () =>
-        (
-          await query<{ n: number }>(
-            `SELECT count(*)::int AS n FROM player_notice
-              WHERE kind = 'summons-open' AND player_id = (SELECT player_id FROM house WHERE id = $1)`,
-            [idB],
-          )
-        )[0]?.n,
-      { timeout: 60_000 },
-    )
-    .toBe(1);
+  // Svolání nese posel ze vsi A (docs/code/war.md – Svolání): dialog vznikne na cestě a vazal ho
+  // nevidí. Server actions jednoho klienta jdou za sebou, takže svolání čeká za načtením, které
+  // panel války spustil při otevření (rod, průchody, ochrana) – proto čekání na zápis.
+  const carried = (): Promise<{ id: string }[]> =>
+    query<{ id: string }>(
+      `SELECT id FROM dialog WHERE kind = 'summons' AND status = 'carried'
+        AND player_id = (SELECT player_id FROM house WHERE id = $1)`,
+      [idB],
+    );
+  await expect.poll(async () => (await carried()).length, { timeout: 60_000 }).toBe(1);
   await expect(war.getByTestId('war-summon-error')).toHaveCount(0);
+  // posel dojde – bez workeru (projekt chromium) ho doručení kroku výpravy zastoupí zápisem
+  // (`summonsArrived`: dialog se otevře, vazal dostane upozornění, kolik mužů a kam)
+  const [summons] = await carried();
+  await query(`UPDATE dialog SET status = 'open' WHERE id = $1`, [summons!.id]);
+  await query(
+    `INSERT INTO player_notice (player_id, kind, payload, game_day)
+     VALUES ((SELECT player_id FROM house WHERE id = $1), 'summons-open',
+       jsonb_build_object('dialogId', $2::text, 'name', 'Bořivoj', 'men', 1, 'targetName', 'Ves'), 0)`,
+    [idB, summons!.id],
+  );
 
-  // B dostane upozornění „Bořivoj svolává.“, otevře z něj dialog s předvybraným mužem a odešle
+  // B dostane upozornění „Bořivoj svolává 1 muže do vsi …“, otevře z něj dialog s předvybraným
+  // mužem a odešle
   await pollVillage(b);
   const notice = b.getByTestId('village-notice').filter({ hasText: 'svolává' });
   await expect(notice).toBeVisible({ timeout: 60_000 });

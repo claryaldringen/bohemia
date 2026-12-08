@@ -177,6 +177,37 @@ describe('posel – skutečný člověk na mapě', () => {
     expect(r.state.phase).toBe('done');
   });
 
+  it('chycený posel se svoláním – svolání nedorazí, pán se to dozví jednou (Úloha B9)', () => {
+    const summons: VillageMail = {
+      villageId: 'brod',
+      day: 0,
+      ref: 'summons:v1:0',
+      body: { kind: 'summons', vassalageId: 'v1', key: 'summons:v1:0' },
+    };
+    const start = newMessengerJourney(
+      {
+        id: 'j1',
+        seed: 42,
+        playerId: 'p1',
+        houseId: 'h1',
+        home: HOME,
+        startMs: msOfTick(LAUNCH, clock),
+      },
+      { recruit: recruit(2), to: BROD, mail: summons },
+      clock,
+    );
+    const by = { journeyId: 'j9', fightId: 1 };
+    const caught = [
+      command(LAUNCH + 100, 1, { kind: 'engaged', party: 0, by }),
+      command(LAUNCH + 150, 1, { kind: 'released', party: 0, by, at: null }),
+    ];
+    const r = walk(start, LAUNCH + 3000, caught);
+    expect(r.events.filter((e) => e.ref === summons.ref)).toEqual([]);
+    const lost = r.events.filter((e) => e.ref === `${summons.ref}:caught`);
+    expect(lost).toHaveLength(1);
+    expect(lost[0]!.body).toEqual({ ...summons.body, caught: true });
+  });
+
   it('příkaz `messenger` přidá posla do běžící výpravy vsi jako novou skupinu', () => {
     const start = messenger();
     const second: JourneyCommand = {

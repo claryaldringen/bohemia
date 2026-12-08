@@ -30,6 +30,18 @@ describe('playerNoticeLine', () => {
     expect(line.text).not.toContain('—');
   });
 
+  it('svolání: posel pána řekne, kolik mužů a kam (groups.md – 12h); starší bez počtu', () => {
+    const open = (payload: Record<string, unknown>): string =>
+      playerNoticeLine(notice({ kind: 'summons-open', payload })).text;
+    expect(open({ name: 'Bořivoj', men: 3, targetName: 'Lhota' })).toBe(
+      'Bořivoj svolává 3 muže do vsi Lhota.',
+    );
+    expect(open({ name: 'Bořivoj', men: 5, targetName: 'Lhota' })).toBe(
+      'Bořivoj svolává 5 mužů do vsi Lhota.',
+    );
+    expect(open({ name: 'Bořivoj' })).toBe('Bořivoj svolává.');
+  });
+
   it('bez jména použije náhradní oslovení', () => {
     expect(playerNoticeLine(notice({ kind: 'invitee-played', payload: {} })).text).toBe(
       'Pozvaný se rozehrál.',

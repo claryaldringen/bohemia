@@ -9,13 +9,19 @@ import {
   answerSummons,
   lapseSummons,
   serviceMenOf,
+  stepSummons,
+  summonsArrived,
   summonVassals,
   SUMMONS_REASONS,
   summonsBody,
   summonsStewardDay,
   type SummonsDeps,
 } from '../summons';
+import { OFFICIAL_WORLD } from '../../domain/calendar';
+import type { CampaignMap, JourneyMail, JourneyState } from '../../domain/war';
+import { land } from '../../domain/war/__tests__/battle-fixtures';
 import { InMemoryDialogs } from './in-memory-dialogs';
+import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryPlayerLock } from './in-memory-locks';
 import { InMemoryNotices } from './in-memory-notices';
@@ -34,6 +40,7 @@ const VASSAL = 'hrac-vazal';
 const SUB = 'hrac-podvazal';
 const ENEMY = 'hrac-nepritel';
 const NOW = new Date('2026-11-05T12:00:00Z');
+const MAP: CampaignMap = { landscape: land(), obstacles: null, villageIds: [] };
 const YEAR = 365.25;
 
 /** Muž rodu ve věku `age` s výcvikem boje `combat`. */
@@ -57,9 +64,25 @@ function withMen(state: VillageState, head: string, ids: number[]): VillageState
   return state;
 }
 
-async function world(service = { men: 2, days: 30 }): Promise<{
+interface WorldOptions {
+  /** Svolání nese posel (Úloha B9) – výpravy v paměti a mapy políček. */
+  messengers?: boolean;
+  /** Sídlo vazala bez místa na mapě světa – posel jít nemůže, svolání dorazí po dnech cesty. */
+  vassalOffMap?: boolean;
+  /** NPC rod má vlastního vazala – hráče `SUB` (služba 1 muž, 20 dní). */
+  npcSub?: boolean;
+}
+
+async function world(
+  service = { men: 2, days: 30 },
+  opts: WorldOptions = {},
+): Promise<{
   deps: SummonsDeps;
   dialogs: InMemoryDialogs;
+  notices: InMemoryNotices;
+  journeys: InMemoryJourneys;
+  settlements: InMemorySettlements;
+  npcSubVassalageId: string | null;
   vassalages: InMemoryVassalages;
   villages: InMemoryVillages;
   wars: InMemoryWars;
@@ -84,7 +107,10 @@ async function world(service = { men: 2, days: 30 }): Promise<{
       ownerId,
       landscapeSeed: seed,
       layerVersions: CURRENT_LAYER_VERSIONS,
-      worldCell: { x, y: 0 },
+      // odříznutý vazal – sídlo jen na místní mřížce, bez místa na mapě světa
+      ...(opts.vassalOffMap && ownerId === VASSAL
+        ? { localCell: { x, y: 0 } }
+        : { worldCell: { x, y: 0 } }),
     }))!.id;
   const lordVillage = await villages.add(
     await seat(LORD, 0, 1),
@@ -143,6 +169,14 @@ async function world(service = { men: 2, days: 30 }): Promise<{
     sinceAt: NOW,
     sinceDay: DAY - 400,
   });
+  const nsv = opts.npcSub
+    ? await vassalages.create({
+        lordHouseId: npc.id,
+        vassalHouseId: sub,
+        terms: { service: { men: 1, days: 20 } },
+        ...since,
+      })
+    : null;
   const stewardships = new InMemoryStewardships();
   await stewardships.start({
     villageId: npcVillage.id,
@@ -176,9 +210,27 @@ async function world(service = { men: 2, days: 30 }): Promise<{
     stewardships,
     prepareVillage: () => Promise.resolve(null),
   };
+  const journeys = new InMemoryJourneys();
+  if (opts.messengers) {
+    let n = 0;
+    deps.messengers = {
+      villages,
+      settlements,
+      houses,
+      journeys,
+      cells: { mapOf: () => Promise.resolve(MAP), villageMapOf: () => Promise.resolve(MAP) },
+      world: OFFICIAL_WORLD,
+      seeds: { nextSeed: () => 77 },
+      newId: () => `jny-${++n}`,
+    };
+  }
   return {
     deps,
     dialogs,
+    notices,
+    journeys,
+    settlements,
+    npcSubVassalageId: nsv?.id ?? null,
     vassalages,
     villages,
     wars,
@@ -380,7 +432,7 @@ describe('svolání vazalů', () => {
     expect(w.vassalages.breachLog).toEqual([]);
   });
 
-  it('míň mužů = neplnění; bez odpovědi do konce války – kronika „nepřišel do války“ a neplnění', async () => {
+  it('splnění hra neposuzuje (bod 29): míň mužů ani propadlé svolání nejsou neplnění, propadlé se po válce jen zavře', async () => {
     const w = await world({ men: 2, days: 30 });
     const summon = (): ReturnType<typeof summonVassals> =>
       summonVassals(w.deps, {
@@ -399,18 +451,19 @@ describe('svolání vazalů', () => {
       message: 'Nemáme koho.',
       today: DAY,
     });
-    expect(short).toMatchObject({ ok: true, sent: 0, short: true });
-    expect(w.vassalages.breachLog).toHaveLength(1);
+    expect(short).toMatchObject({ ok: true, sent: 0 });
+    expect(w.vassalages.breachLog).toEqual([]);
     await summon();
-    expect(await lapseSummons(w.deps, { today: DAY + 1 })).toBe(0);
+    expect(await lapseSummons(w.deps)).toBe(0);
     await w.wars.end(w.warId, 'peace', NOW);
-    expect(await lapseSummons(w.deps, { today: DAY + 2 })).toBe(1);
-    expect(await lapseSummons(w.deps, { today: DAY + 3 })).toBe(0);
-    expect(w.vassalages.breachLog.map((b) => b.kind)).toEqual(['summons', 'summons']);
+    expect(await lapseSummons(w.deps)).toBe(1);
+    expect(await lapseSummons(w.deps)).toBe(0);
+    expect(w.vassalages.breachLog).toEqual([]);
     const noShow = w.villages.inbox.events.filter(
       (e) => e.body.kind === 'chronicle' && e.body.event.kind === 'no-show',
     );
-    expect(noShow.map((e) => e.villageId).sort()).toEqual([w.lordVillage, w.vassalVillage].sort());
+    expect(noShow).toEqual([]);
+    expect(w.notices.notices.filter((n) => n.kind === 'summons-lapsed')).toEqual([]);
   });
 });
 
@@ -473,14 +526,14 @@ describe('správce za nepřítomného vazala (absence.md)', () => {
     });
   });
 
-  it('nemá-li dost mužů doma a zdravých, pošle všechny a míň je neplnění', async () => {
+  it('nemá-li dost mužů doma a zdravých, pošle všechny – neplnění to není (bod 29)', async () => {
     const w = await world({ men: 6, days: 30 });
     await summon(w);
     expect(await answerAbsentSummons(w.deps, { today: DAY + 40 })).toBe(1);
     const home = (await w.villages.find(w.vassalVillage))!.state;
     // hlava rodu a tři synové – vesničan do služby nesmí
     expect(home.people.filter((p) => p.away?.kind === 'service')).toHaveLength(4);
-    expect(w.vassalages.breachLog.map((b) => b.kind)).toEqual(['summons']);
+    expect(w.vassalages.breachLog).toEqual([]);
   });
 
   it('odpověď hráče do lhůty má přednost; po konci války správce nejedná – svolání propadne', async () => {
@@ -499,10 +552,10 @@ describe('správce za nepřítomného vazala (absence.md)', () => {
     await summon(v);
     await v.wars.end(v.warId, 'peace', NOW);
     expect(await answerAbsentSummons(v.deps, { today: DAY + 100 })).toBe(0);
-    expect(await lapseSummons(v.deps, { today: DAY + 100 })).toBe(1);
+    expect(await lapseSummons(v.deps)).toBe(1);
   });
 
-  it('cílová ves zanikla: svolání se uzavře jako neplnění, druhé kolo nic', async () => {
+  it('cílová ves zanikla: svolání se uzavře (bez neplnění – bod 29), druhé kolo nic', async () => {
     const w = await world();
     const dialogId = await summon(w);
     const row = w.dialogs.rows.find((d) => d.id === dialogId)!;
@@ -511,9 +564,9 @@ describe('správce za nepřítomného vazala (absence.md)', () => {
     expect((await w.dialogs.byId(dialogId))!.status).toBe('answered');
     const home = (await w.villages.find(w.vassalVillage))!.state;
     expect(home.people.filter((p) => p.away?.kind === 'service')).toHaveLength(0);
-    expect(w.vassalages.breachLog.map((b) => b.kind)).toEqual(['summons']);
+    expect(w.vassalages.breachLog).toEqual([]);
     expect(await answerAbsentSummons(w.deps, { today: DAY + 41 })).toBe(0);
-    expect(w.vassalages.breachLog).toHaveLength(1);
+    expect(w.vassalages.breachLog).toEqual([]);
   });
 });
 
@@ -545,5 +598,195 @@ describe('správce za nepřítomného s posunem času hráče', () => {
     expect(prepared.every((day) => day === due + 3)).toBe(true);
     expect(notices.notices.find((n) => n.kind === 'summons-steward')?.gameDay).toBe(due + 3);
     expect((await w.dialogs.byId(dialogId))!.status).toBe('answered');
+  });
+});
+
+type World = Awaited<ReturnType<typeof world>>;
+
+/** Zprávy, které nesou posli (skupiny výprav i záměry `messenger` do běžících výprav). */
+function carried(w: World): { playerId: string; from: string; to: string; mail: JourneyMail }[] {
+  const out: { playerId: string; from: string; to: string; mail: JourneyMail }[] = [];
+  const homes = new Map<string, string>();
+  for (const [id, row] of w.journeys.rows) {
+    const s = JSON.parse(row.state) as JourneyState;
+    homes.set(id, s.home.villageId);
+    for (const p of s.parties) {
+      if (!p.messenger) continue;
+      out.push({
+        playerId: s.playerId,
+        from: s.home.villageId,
+        to: p.messenger.to.villageId,
+        mail: p.messenger.mail,
+      });
+    }
+  }
+  for (const i of w.journeys.intents) {
+    const body = i.body as {
+      kind: string;
+      to?: { villageId: string };
+      mail?: JourneyMail;
+      home?: { villageId: string };
+    };
+    if (body.kind !== 'messenger') continue;
+    out.push({
+      playerId: i.byPlayer,
+      from: body.home?.villageId ?? homes.get(i.journeyId)!,
+      to: body.to!.villageId,
+      mail: body.mail!,
+    });
+  }
+  return out;
+}
+
+/** Posel se svoláním dojde (krok výpravy – `summonsArrived`). */
+async function arrive(w: World, mail: JourneyMail, day: number, caught = false): Promise<void> {
+  const body = mail.body as { kind: 'summons'; vassalageId: string; key: string };
+  expect(body.kind).toBe('summons');
+  await summonsArrived(w.deps, { vassalageId: body.vassalageId, key: body.key, day, caught });
+}
+
+describe('svolání nese posel (groups.md – 12h, 12i, 28, 29; Úloha B9)', () => {
+  const summon = (w: World, input: Partial<Parameters<typeof summonVassals>[1]> = {}) =>
+    summonVassals(w.deps, {
+      playerId: LORD,
+      warId: w.warId,
+      vassalageIds: [w.vassalageId],
+      targetVillageId: w.lordVillage,
+      today: DAY,
+      ...input,
+    });
+
+  it('posel vyjde z cílové vsi k vsi vazala; vazal svolání uvidí, až posel dojde – upozornění, kolik mužů a kam', async () => {
+    const w = await world(undefined, { messengers: true });
+    expect((await summon(w)).ok).toBe(true);
+    expect(await w.dialogs.listOpen(VASSAL)).toEqual([]);
+    expect(w.notices.notices.filter((n) => n.kind === 'summons-open')).toEqual([]);
+    const [m, ...rest] = carried(w);
+    expect(rest).toEqual([]);
+    expect(m).toMatchObject({ playerId: LORD, from: w.lordVillage, to: w.vassalVillage });
+    expect(m!.mail.body).toMatchObject({ kind: 'summons', vassalageId: w.vassalageId });
+    // dokud posel jde, svolání čeká – druhé nejde a správce za vazala nejedná
+    expect(await summon(w)).toEqual({ ok: false, reason: SUMMONS_REASONS.waiting });
+    expect(await answerAbsentSummons(w.deps, { today: DAY + 100 })).toBe(0);
+
+    await arrive(w, m!.mail, DAY + 3);
+    const [open] = await w.dialogs.listOpen(VASSAL);
+    expect(summonsBody(open!)).toMatchObject({ men: 2, openedDay: DAY + 3 });
+    const told = w.notices.notices.filter((n) => n.kind === 'summons-open');
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({
+      playerId: VASSAL,
+      gameDay: DAY + 3,
+      payload: { dialogId: open!.id, name: 'Bořivoj', men: 2, targetName: 'Lhota' },
+    });
+    // opakované doručení nic nezdvojí
+    await arrive(w, m!.mail, DAY + 4);
+    expect(w.notices.notices.filter((n) => n.kind === 'summons-open')).toHaveLength(1);
+    expect(summonsBody((await w.dialogs.listOpen(VASSAL))[0]!).openedDay).toBe(DAY + 3);
+  });
+
+  it('pán zvolí, kolik mužů chce po vazalovi (12i); bez volby domluvený počet', async () => {
+    const w = await world(undefined, { messengers: true });
+    const r = await summon(w, { men: { [w.vassalageId]: 3 } });
+    expect(r.ok && summonsBody(r.opened[0]!).men).toBe(3);
+  });
+
+  it('chycený posel: svolání nedorazí, pán se to dozví a smí svolat znovu', async () => {
+    const w = await world(undefined, { messengers: true });
+    await summon(w);
+    const [m] = carried(w);
+    await arrive(w, m!.mail, DAY + 2, true);
+    expect(await w.dialogs.listOpen(VASSAL)).toEqual([]);
+    expect(w.dialogs.rows.map((d) => d.status)).toEqual(['dropped']);
+    expect(w.notices.notices.filter((n) => n.kind === 'messenger-caught')).toMatchObject([
+      { playerId: LORD, payload: { villageId: w.lordVillage } },
+    ]);
+    await arrive(w, m!.mail, DAY + 2, true);
+    expect(w.notices.notices.filter((n) => n.kind === 'messenger-caught')).toHaveLength(1);
+    expect((await summon(w, { today: DAY + 3 })).ok).toBe(true);
+  });
+
+  it('posel dojde po konci války – svolání se jen zavře; propadne i svolání, které posel ještě nese', async () => {
+    const w = await world(undefined, { messengers: true });
+    await summon(w);
+    const [m] = carried(w);
+    await w.wars.end(w.warId, 'peace', NOW);
+    await arrive(w, m!.mail, DAY + 3);
+    expect(await w.dialogs.listOpen(VASSAL)).toEqual([]);
+    expect(w.notices.notices.filter((n) => n.kind === 'summons-open')).toEqual([]);
+
+    const v = await world(undefined, { messengers: true });
+    await summon(v);
+    await v.wars.end(v.warId, 'peace', NOW);
+    expect(await lapseSummons(v.deps)).toBe(1);
+    expect(v.dialogs.rows.map((d) => d.status)).toEqual(['dropped']);
+    expect(v.vassalages.breachLog).toEqual([]);
+  });
+
+  it('ves vazala bez místa na mapě světa – posel jít nemůže, svolání dorazí po dnech cesty', async () => {
+    const w = await world(undefined, { messengers: true, vassalOffMap: true });
+    expect((await summon(w)).ok).toBe(true);
+    expect(carried(w)).toEqual([]);
+    const due = summonsBody(w.dialogs.rows[0]!).arrivesDay!;
+    expect(due).toBeGreaterThan(DAY);
+    await stepSummons(w.deps, { today: due - 1 });
+    expect(await w.dialogs.listOpen(VASSAL)).toEqual([]);
+    await stepSummons(w.deps, { today: due });
+    const [open] = await w.dialogs.listOpen(VASSAL);
+    expect(summonsBody(open!).openedDay).toBe(due);
+    expect(w.notices.notices.filter((n) => n.kind === 'summons-open')).toHaveLength(1);
+  });
+
+  it('NPC vojvoda po doručení pošle muže a obešle své vazaly poslem – počet podle mužů schopných služby', async () => {
+    const w = await world(undefined, { messengers: true, npcSub: true });
+    expect((await summon(w, { vassalageIds: [w.npcVassalageId] })).ok).toBe(true);
+    const [m] = carried(w);
+    expect(m).toMatchObject({ from: w.lordVillage, to: w.npcVillage });
+    // NPC nic nepošle, dokud posel nedojde
+    await stepSummons(w.deps, { today: DAY + 1 });
+    expect((await w.villages.find(w.npcVillage))!.state.people.some((p) => p.away)).toBe(false);
+
+    await arrive(w, m!.mail, DAY + 2);
+    await stepSummons(w.deps, { today: DAY + 2 });
+    const npcDialog = w.dialogs.rows.find((d) => d.refId === w.npcVassalageId)!;
+    expect(npcDialog.status).toBe('answered');
+    expect(summonsBody(npcDialog).sent).toBe(2);
+    // posel NPC rodu ke svému vazalovi – tatáž cílová ves, počet = muži rodu vazala schopní služby
+    const relay = w.dialogs.rows.find((d) => d.refId === w.npcSubVassalageId)!;
+    expect(relay.status).toBe('carried');
+    expect(relay.playerId).toBe(SUB);
+    expect(summonsBody(relay)).toMatchObject({
+      targetVillageId: w.lordVillage,
+      forDialogId: npcDialog.id,
+      // Radim a dva synové
+      men: 3,
+    });
+    const out = carried(w).filter((c) => c.to === w.subVillage);
+    expect(out).toMatchObject([{ from: w.npcVillage }]);
+    // další kolo nic nezdvojí
+    await stepSummons(w.deps, { today: DAY + 3 });
+    expect(w.dialogs.rows.filter((d) => d.refId === w.npcSubVassalageId)).toHaveLength(1);
+    expect(carried(w).filter((c) => c.to === w.subVillage)).toHaveLength(1);
+
+    await arrive(w, out[0]!.mail, DAY + 5);
+    expect(await w.dialogs.listOpen(SUB)).toHaveLength(1);
+  });
+
+  it('hráč-vazal po doručení svolá své vazaly – posel jde z jeho vsi, sraz u pána', async () => {
+    const w = await world(undefined, { messengers: true });
+    await summon(w);
+    await arrive(w, carried(w)[0]!.mail, DAY + 2);
+    const relay = await summonVassals(w.deps, {
+      playerId: VASSAL,
+      warId: w.warId,
+      vassalageIds: [w.subVassalageId],
+      targetVillageId: w.vassalVillage,
+      today: DAY + 2,
+    });
+    expect(relay.ok && summonsBody(relay.opened[0]!).targetVillageId).toBe(w.lordVillage);
+    expect(relay.ok && relay.opened[0]!.status).toBe('carried');
+    expect(carried(w).filter((c) => c.to === w.subVillage)).toMatchObject([
+      { playerId: VASSAL, from: w.vassalVillage },
+    ]);
   });
 });

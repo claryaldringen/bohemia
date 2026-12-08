@@ -366,10 +366,17 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
 - Vede-li pán válku, smí vazaly **svolat** – vazalovi se objeví dialog **Svolání**: domluvený
   počet mužů a dní a cílová ves (z dohody, nebo ves, odkud pán vede výpravu – návrh Clauda);
   předvyplnění nejzdatnějšími muži rodu podle výcviku (návrh Clauda).
+- **Svolání nese posel** ([skupiny](groups.md), body 12h, 12i, 27, 28; Martin 7. 12. 2026: „Do obce
+  dorazí posel, řekne kolik mužů a kde je požadováno (to se zobrazí jako notifikace). Přemysl pak
+  vyšle vlastní posly ke svým vazalům s požadavkem na počet mužů a místo shromáždění“) – dialog se
+  vazalovi objeví, až posel dojde, s upozorněním, kolik mužů pán chce a kam. Kolik mužů chce po
+  kterém vazalovi, volí pán („zhruba ví, kolik můžů jsou jeho vazalové schopní dodat“). Podrobnosti
+  a návrhy Clauda: [skupiny](groups.md) – Doplnění při Úloze B9 – svolání poslem.
 - Vazal smí poslat **domluvené, míň, nebo víc** mužů a připojit vzkaz; pán to vidí
   v upozorněních (Martin).
 - **Neodpoví-li vazal**, dialog počká jako u dávek – nejdéle do konce pánovy války; pak propadne
-  a kronika zapíše „Ctibor nepřišel do války“ (návrh Clauda). Změna 8. 11. 2026
+  ~~a kronika zapíše „Ctibor nepřišel do války“ (návrh Clauda)~~ – jen se zavře, kronika ani
+  neplnění nejsou (bod 29 níž). Změna 8. 11. 2026
   ([nepřítomnost](absence.md)): neodpoví-li do 30 herních dní, pošle za něj domluvené muže rodu,
   kteří jsou doma a zdraví, formální správce.
 - **Kolik:** za herní rok nejvýš domluvené dny služby; pán smí během války svolat i víckrát, dokud
@@ -484,7 +491,8 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
 - Martin 2. 11. 2026: „**Ale výpověď může být i neformální – vazal prostě přestane plnit své
   závazky. Pak může pán vazala buď přinutit k poslušnosti nebo mu také vypovědět vazalství.**“
 - **Neplnění není odchod** – vazalství trvá, dokud ho jedna strana formálně nevypoví.
-- Neplnění se zapíše (méně než domluveno, nepřišel do války, nesplatil, neposlechl pána) a pán ho
+- Neplnění se zapíše (méně než domluveno, ~~nepřišel do války~~, nesplatil, neposlechl pána –
+  svolání ne: splnění hra neposuzuje, [skupiny](groups.md), bod 29) a pán ho
   vidí u vazala; **přinutit k poslušnosti** jde válkou ([válka](war.md) – výzva vlastnímu
   vazalovi).
 - Pomoc a ochrana jsou na žádost – pán, který nepomohl, nic neporušil; vazal smí vypovědět.
@@ -803,7 +811,7 @@ pozvaný vazal):
   funguje s [válkou](war.md) – „Ano. Bude to hlavní věc na vazalství.“ (Martin 2. 11. 2026).
 
 - **Svolání do války:** stejně jako u dávek (dialog, domluvený počet, míň / víc, vzkaz, pán vidí
-  v upozorněních) – „Stejně jako u dávek, ale vazal musí poslat muže schopné vojenské služby, tj.
+  v upozorněních; nese ho posel a splnění hra neposuzuje – [skupiny](groups.md), body 28 a 29) – „Stejně jako u dávek, ale vazal musí poslat muže schopné vojenské služby, tj.
   příslušníky svého rodu, protože nikdo jiný vojenské zkušenosti nemá“ (Martin 2. 11. 2026) –
   službu konají jen muži rodu (zohlednit i ve [válce](war.md), kde návrh počítá s vesničany).
 

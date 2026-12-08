@@ -21,6 +21,7 @@ import type { JourneyCells } from '../campaigns';
 import { newCampaignMemory, stepCampaigns } from '../step-campaigns';
 import { playerSeesChange, stepJourneys, type StepJourneysDeps } from '../step-journeys';
 import { InMemoryCampaignLock, InMemoryCampaigns } from './in-memory-campaigns';
+import { InMemoryDialogs } from './in-memory-dialogs';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryKnowledge } from './in-memory-knowledge';
@@ -29,6 +30,7 @@ import { InMemoryNotices } from './in-memory-notices';
 import { InMemoryPatrols } from './in-memory-patrols';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryVillages } from './in-memory-villages';
+import { InMemoryVassalages } from './in-memory-vassalages';
 import { InMemoryWars } from './in-memory-wars';
 
 // Smyčka výjezdů nad porty v paměti (plán 2026-11-13 – Úloha 4): výjezd dojede a vrátí se přes
@@ -385,6 +387,72 @@ describe('stepJourneys', () => {
       expect(JSON.stringify(await knowledge.of('h-pa', EAST))).toBe(before);
       expect((await journeys.checkpoint('j1'))?.outbox).toBeNull();
     });
+  });
+
+  it('svolání, které donesl posel, se otevře vazalovi – do schránky vsi nejde (plán 2026-12-06-groups, Úloha B9)', async () => {
+    const s = await setup();
+    await s.journeys.create(journey());
+    await startWar(s);
+    const [lord, vassal] = await warHouses(s);
+    const war = (await s.wars.activeOf(lord))[0]!;
+    const vassalages = new InMemoryVassalages();
+    const v = await vassalages.create({
+      lordHouseId: lord,
+      vassalHouseId: vassal,
+      terms: { service: { men: 1, days: 20 } },
+      origin: 'negotiation',
+      sinceAt: NOW,
+      sinceDay: 0,
+    });
+    const dialogs = new InMemoryDialogs();
+    const key = `summons:${v.id}:0`;
+    const carried = (await dialogs.openOnce(key, {
+      playerId: 'pb',
+      kind: 'summons',
+      refId: v.id,
+      year: 501,
+      body: {
+        warId: war.id,
+        warHouses: [...war.houses],
+        vassalageId: v.id,
+        lordHouseId: lord,
+        vassalHouseId: vassal,
+        targetVillageId: 'lhota',
+        men: 1,
+        days: 20,
+      },
+      status: 'carried',
+    }))!;
+    s.deps.summons = {
+      dialogs,
+      houses: s.houses,
+      wars: s.wars,
+      vassalages,
+      notices: s.notices,
+      villages: s.villages,
+    };
+    const state = await stored(s.journeys);
+    const event = {
+      villageId: 'brod',
+      day: 7,
+      ref: key,
+      body: { kind: 'summons' as const, vassalageId: v.id, key },
+    };
+    await s.journeys.saveCheckpoint('j1', {
+      fromTick: state.tick,
+      seenIntents: 0,
+      state,
+      outbox: { villageEvents: [event], notices: [] },
+    });
+    await stepJourneys(s.deps, { nowMs: msOfTick(state.tick, world) });
+    expect(await dialogs.byId(carried.id)).toMatchObject({
+      status: 'open',
+      body: { openedDay: 7 },
+    });
+    expect(s.notices.notices.filter((n) => n.kind === 'summons-open')).toMatchObject([
+      { playerId: 'pb', gameDay: 7, payload: { men: 1, targetName: 'Lhota' } },
+    ]);
+    expect(s.villages.inbox.events.filter((e) => e.body.kind === 'summons')).toEqual([]);
   });
 
   it('pád po doručení, před smazáním schránky – upozornění o návratu právě jednou', async () => {

@@ -1,9 +1,12 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { Dialog, DialogKind, DialogRepository, DialogStatus } from '@bohemia/game';
 import type { Database } from '../client';
 import { dialog } from '../schema';
 
 type Row = typeof dialog.$inferSelect;
+
+/** Dialog ještě bez odpovědi – otevřený, nebo ho nese posel (`carried`). */
+const WAITING: DialogStatus[] = ['open', 'carried'];
 
 function toDialog(row: Row): Dialog {
   return {
@@ -33,6 +36,7 @@ export function createDialogRepository(db: Database): DialogRepository {
           refId: input.refId,
           year: input.year,
           body: input.body,
+          ...(input.status ? { status: input.status } : {}),
         })
         .onConflictDoNothing({ target: dialog.key })
         .returning();
@@ -97,11 +101,30 @@ export function createDialogRepository(db: Database): DialogRepository {
         .orderBy(asc(dialog.createdAt), asc(dialog.id));
       return rows.map(toDialog);
     },
+    async carriedOfKind(kind) {
+      const rows = await db
+        .select()
+        .from(dialog)
+        .where(and(eq(dialog.kind, kind), eq(dialog.status, 'carried')))
+        .orderBy(asc(dialog.createdAt), asc(dialog.id));
+      return rows.map(toDialog);
+    },
+    async reveal(id, patch) {
+      const updated = await db
+        .update(dialog)
+        .set({
+          status: 'open',
+          ...(patch ? { body: sql`${dialog.body} || ${JSON.stringify(patch)}::jsonb` } : {}),
+        })
+        .where(and(eq(dialog.id, id), eq(dialog.status, 'carried')))
+        .returning({ id: dialog.id });
+      return updated.length > 0;
+    },
     async lapse(id) {
       const updated = await db
         .update(dialog)
         .set({ status: 'dropped' })
-        .where(and(eq(dialog.id, id), eq(dialog.status, 'open')))
+        .where(and(eq(dialog.id, id), inArray(dialog.status, WAITING)))
         .returning({ id: dialog.id });
       return updated.length > 0;
     },
@@ -109,13 +132,13 @@ export function createDialogRepository(db: Database): DialogRepository {
       await db
         .update(dialog)
         .set({ status: 'dropped' })
-        .where(and(eq(dialog.playerId, playerId), eq(dialog.status, 'open')));
+        .where(and(eq(dialog.playerId, playerId), inArray(dialog.status, WAITING)));
     },
     async dropFor(refId) {
       await db
         .update(dialog)
         .set({ status: 'dropped' })
-        .where(and(eq(dialog.refId, refId), eq(dialog.status, 'open')));
+        .where(and(eq(dialog.refId, refId), inArray(dialog.status, WAITING)));
     },
   };
 }

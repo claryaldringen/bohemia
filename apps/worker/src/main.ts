@@ -142,6 +142,8 @@ async function main(): Promise<void> {
       stewardships: gameDeps.stewardships,
       prepareVillage: loadDomainVillage,
       offsets,
+      // svolání nese posel (docs/code/war.md – Svolání)
+      messengers: gameDeps.messengers,
     },
   };
 
@@ -214,14 +216,7 @@ async function main(): Promise<void> {
             villages: gameDeps.villages,
             notices: gameDeps.notices,
           },
-          summons: {
-            dialogs: gameDeps.dialogs,
-            wars: gameDeps.wars,
-            vassalages: gameDeps.vassalages,
-            houses: gameDeps.houses,
-            notices: gameDeps.notices,
-            villages: gameDeps.villages,
-          },
+          summons: { dialogs: gameDeps.dialogs, wars: gameDeps.wars },
           newcomers: {
             houses: gameDeps.houses,
             negotiations: gameDeps.negotiations,
@@ -369,6 +364,8 @@ async function main(): Promise<void> {
     // (docs/code/journey.md – Útok a boj skupin)
     wars: gameDeps.wars,
     fightDelivery: fightDeliveryDeps(gameDeps),
+    // svolání, které donesl posel, se otevře vazalovi (docs/code/war.md – Svolání)
+    summons: stewards.summons,
     // přepadení karavany kupců – karavany na mapách skupin (docs/code/journey.md – Přepadení karavany)
     caravanWorld: { caravans: gameDeps.caravans, worldSeed: gameDeps.worldSeed },
     // ves reaguje na skupinu za války (rod vsi – `foreign-army`) a jméno rodu útočníka v upozornění

@@ -261,7 +261,8 @@ Háček `onVassalageEnded(hook)` + `runVassalageEnded` – registr je zatím pr�
 
 `VassalageRepository.addBreach(id, kind: 'levy' | 'repay' | 'summons' | 'judgment', day)` zvedne
 `Vassalage.breaches`; neplnění dohodu **neukončí** (vassalage.md – Neformální výpověď), vidí ho pán
-v panelu (zlomená pečeť s počtem). Zásilka dávek otočená tlačítkem Domů je neplnění `levy`
+v panelu (zlomená pečeť s počtem). Svolání neplnění nezapisuje (groups.md, bod 29 – splnění posoudí
+hráč; druh `summons` zůstává kvůli starším záznamům). Zásilka dávek otočená tlačítkem Domů je neplnění `levy`
 (`turnTripHome` – Zásilky, Domů). DB zatím ukládá jen počet (druh a den drží port pro pozdější
 záznamy; zapisují 4.4, 4.6, 6.13, 6.16).
 
@@ -361,15 +362,15 @@ nenaroste), Svolání správce **před** `lapseSummons`, pak `expireNegotiations
   a už uzavřeného dialogu), odpoví správce prázdně – „nic neodvedl“ = neplnění; dohoda, která už
   neplatí (bez výhledu nebo `LEVY_ENDED`), dialog zahodí (`lapse`); souběh se zkusí příští kolo.
 - **Svolání** – `answerAbsentSummons(deps, { today })` (`summons.ts`): otevřená svolání hráčů od
-  `summonsStewardDay(dialog)` (`SummonsBody.openedDay` + lhůta; starší svolání bez `openedDay` od
-  1. 1. roku dialogu). Válka musí trvat, vazalství také (jinak nic – propadne `lapseSummons`). Dopočet
-        vsí rodu, `serviceMenOf` (muži rodu doma a zdraví, nejzdatnější první), prvních `men` →
-        `dispatchSummons` se `steward` (v těle odpovědi `steward: true`, pánovi `summons-sent` se
-        `steward`), vazalovi `summons-steward` (`name` = pán, `men`). NPC svolání zůstávají na
-        `answerNpcSummons`. Skončilá dohoda svolání zahodí (`lapse`); cílová ves, která nepřijímá
-        (`canReceive` – zanikla, nemá sídlo), = správce nikoho nepošle → neplnění; selže-li `sendMen` až
-        po zapsané odpovědi, zapíše se neplnění. `SummonsDialogView.stewardDay` → datum v popisku rohu
-        svolání.
+  `summonsStewardDay(dialog)` (`SummonsBody.openedDay` + lhůta – u svolání, které nesl posel, od
+  doručení; starší svolání bez `openedDay` od 1. 1. roku dialogu). Válka musí trvat, vazalství také (jinak nic – propadne `lapseSummons`). Dopočet
+  vsí rodu, `serviceMenOf` (muži rodu doma a zdraví, nejzdatnější první), prvních `men` →
+  `dispatchSummons` se `steward` (v těle odpovědi `steward: true`, pánovi `summons-sent` se
+  `steward`), vazalovi `summons-steward` (`name` = pán, `men`). NPC svolání zůstávají na
+  `stepSummons`. Skončilá dohoda svolání zahodí (`lapse`); cílová ves, která nepřijímá
+  (`canReceive` – zanikla, nemá sídlo), = správce nikoho nepošle; neplnění se nezapisuje
+  (groups.md, bod 29). `SummonsDialogView.stewardDay` → datum v popisku rohu
+  svolání.
 - **Jednání** – `expireNegotiations(deps, { now, today })` (`negotiation-expiry.ts`): port
   `NegotiationRepository.allOpen()` (adaptér: `status = 'open'`, nejstarší první), herní den kola
   přes `dayOf` (`worldDayOf`). Bez žádostí nováčka (`newcomer`). V transakci `getForUpdate` – jen
@@ -378,7 +379,7 @@ nenaroste), Svolání správce **před** `lapseSummons`, pak `expireNegotiations
   upozornění `negotiation-expired` oběma; po transakci kronika `negotiation` krok `expired`
   (`actor` = autor posledního kola). Pauza po odmítnutí se nezapisuje.
 - **Testy:** `annual-levies.test.ts` a `summons.test.ts` (blok „správce za nepřítomného vazala“ –
-  lhůta, přednost hráče, míň = neplnění, konec války), `negotiation-expiry.test.ts`, `levy.test.ts`
+  lhůta, přednost hráče, míň není neplnění, konec války), `negotiation-expiry.test.ts`, `levy.test.ts`
   (`spareSplit`), db `negotiation-repository.db.test.ts` (`allOpen`, `expired`).
 
 ## Lidé a robota (`domain/vassalage/guests.ts`, `application/shipments.ts` – `sendCorvee`, úloha 4.5)

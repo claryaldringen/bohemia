@@ -12,8 +12,12 @@ export type DialogKind =
   | 'summons'
   | 'judgment';
 
-/** `open` – čeká na odpověď, `answered` – hráč odpověděl, `dropped` – zmizel (dohoda skončila). */
-export type DialogStatus = 'open' | 'answered' | 'dropped';
+/**
+ * `open` – čeká na odpověď, `answered` – hráč odpověděl, `dropped` – zmizel (dohoda skončila),
+ * `carried` – zprávu ještě nese posel (svolání – plán 2026-12-06-groups, Úloha B9): hráč dialog
+ * nevidí, dokud posel nedojde (`reveal`).
+ */
+export type DialogStatus = 'open' | 'answered' | 'dropped' | 'carried';
 
 export interface Dialog {
   id: string;
@@ -38,6 +42,8 @@ export interface NewDialog {
   refId: string;
   year: number;
   body: Record<string, unknown>;
+  /** `carried` – dialog vznikne na cestě (nese ho posel); chybí – hned otevřený. */
+  status?: 'carried';
 }
 
 /** Port repozitáře dialogů. */
@@ -67,10 +73,17 @@ export interface DialogRepository {
   listFor(refId: string, kind: DialogKind): Promise<Dialog[]>;
   /** Všechny otevřené dialogy druhu `kind` (úloha světa – propadnutí Svolání s koncem války). */
   openOfKind(kind: DialogKind): Promise<Dialog[]>;
-  /** Podmíněně nechá otevřený dialog propadnout (stav `dropped`); true při změně. */
+  /** Všechny dialogy druhu `kind`, které nese posel (`carried` – úloha světa svolání). */
+  carriedOfKind(kind: DialogKind): Promise<Dialog[]>;
+  /**
+   * Posel došel: podmíněně (jen `carried`) otevře dialog a přidá `patch` do `body`; true při změně
+   * – opakované doručení nic nezdvojí.
+   */
+  reveal(id: string, patch?: Record<string, unknown>): Promise<boolean>;
+  /** Podmíněně nechá otevřený nebo nesený dialog propadnout (stav `dropped`); true při změně. */
   lapse(id: string): Promise<boolean>;
-  /** Otevřené dialogy k `refId` zmizí (stav `dropped`). */
+  /** Otevřené a nesené dialogy k `refId` zmizí (stav `dropped`). */
   dropFor(refId: string): Promise<void>;
-  /** Všechny otevřené dialogy hráče zmizí (jeho rod skončil). */
+  /** Všechny otevřené a nesené dialogy hráče zmizí (jeho rod skončil). */
   dropOpenOf(playerId: string): Promise<void>;
 }

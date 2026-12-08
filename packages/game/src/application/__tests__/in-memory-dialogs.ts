@@ -1,5 +1,8 @@
 import type { Dialog, DialogKind, DialogRepository, DialogStatus, NewDialog } from '../dialogs';
 
+/** Dialog ještě bez odpovědi – otevřený, nebo ho nese posel. */
+const waiting = (status: DialogStatus): boolean => status === 'open' || status === 'carried';
+
 /** Dialogy v paměti – jedinečný klíč a podmíněné odpovědi jako v databázi. */
 export class InMemoryDialogs implements DialogRepository {
   readonly rows: Dialog[] = [];
@@ -13,7 +16,7 @@ export class InMemoryDialogs implements DialogRepository {
       id: `dialog-${this.nextId++}`,
       key,
       years: 1,
-      status: 'open',
+      status: input.status ?? 'open',
       createdAt: new Date(0),
     };
     this.rows.push(dialog);
@@ -72,22 +75,36 @@ export class InMemoryDialogs implements DialogRepository {
     return structuredClone(this.rows.filter((d) => d.kind === kind && d.status === 'open'));
   }
 
+  async carriedOfKind(kind: DialogKind): Promise<Dialog[]> {
+    await Promise.resolve();
+    return structuredClone(this.rows.filter((d) => d.kind === kind && d.status === 'carried'));
+  }
+
+  async reveal(id: string, patch?: Record<string, unknown>): Promise<boolean> {
+    await Promise.resolve();
+    const found = this.rows.find((d) => d.id === id);
+    if (!found || found.status !== 'carried') return false;
+    found.status = 'open';
+    if (patch) found.body = { ...found.body, ...structuredClone(patch) };
+    return true;
+  }
+
   async lapse(id: string): Promise<boolean> {
     await Promise.resolve();
     const found = this.rows.find((d) => d.id === id);
-    if (!found || found.status !== 'open') return false;
+    if (!found || !waiting(found.status)) return false;
     found.status = 'dropped';
     return true;
   }
 
   async dropFor(refId: string): Promise<void> {
     await Promise.resolve();
-    for (const d of this.rows) if (d.refId === refId && d.status === 'open') d.status = 'dropped';
+    for (const d of this.rows) if (d.refId === refId && waiting(d.status)) d.status = 'dropped';
   }
 
   async dropOpenOf(playerId: string): Promise<void> {
     await Promise.resolve();
     for (const d of this.rows)
-      if (d.playerId === playerId && d.status === 'open') d.status = 'dropped';
+      if (d.playerId === playerId && waiting(d.status)) d.status = 'dropped';
   }
 }

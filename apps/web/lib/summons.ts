@@ -64,6 +64,8 @@ function summonsDeps(): SummonsDeps {
     shipments: levy.shipments,
     stewardships: deps.stewardships,
     prepareVillage: levy.prepareVillage,
+    // svolání nese posel (docs/code/war.md – Svolání)
+    messengers: deps.messengers,
   };
 }
 

@@ -145,14 +145,24 @@ export function messengerPace(party: JourneyParty | undefined): number {
 
 /**
  * Posel před pohybem taktu: jezdec s koněm nasedne (domů `journey-horse` – kůň je venku); posel,
- * kterého napadli (`engaged`), zprávu ztratí (`caught`); po boji (bez `engaged`) a při návratu domů
- * bez zprávy přestane být poslem – napadený jde domů hned.
+ * kterého napadli (`engaged`), zprávu ztratí (`caught` – svolání pak jde zpět jako událost
+ * `summons` s `caught`, ref `…:caught`); po boji (bez `engaged`) a při návratu domů bez zprávy
+ * přestane být poslem – napadený jde domů hned.
  */
 export function messengerTick(s: JourneyState, out: TickOut): void {
   for (const party of s.parties) {
     const m = party.messenger;
     if (!m) continue;
     if (party.engaged !== undefined) {
+      // chycený posel se svoláním – svolání nedorazí, pán se to dozví (Úloha B9); jen jednou
+      if (!m.caught && m.mail.body.kind === 'summons') {
+        out.events.push({
+          ...m.mail,
+          ref: `${m.mail.ref}:caught`,
+          day: s.day,
+          body: { ...m.mail.body, caught: true },
+        });
+      }
       m.caught = true;
       continue;
     }

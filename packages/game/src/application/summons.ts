@@ -1,31 +1,37 @@
 import { dateOfDayIndex, dayIndexOf } from '../domain/calendar';
 import { NEGOTIATION } from '../domain/negotiation';
 import { ABSENT_VASSAL } from '../domain/vassalage/rules-absence';
-import type { PersonRef } from '../domain/village';
+import { messengerDays, type PersonRef } from '../domain/village';
+import type { VillageMail } from '../domain/village/types';
 import { lineCandidates, lineManStrength, nobleLineCandidates } from '../domain/war';
+import { cellDistance } from '../domain/world/placement';
 import type { Dialog, DialogRepository } from './dialogs';
 import type { House, HouseRepository } from './houses';
+import { sendMessenger, type MessengerDeps } from './messengers';
 import { NO_HOUSE } from './negotiate';
-import { chronicleHouses, houseName, type NegotiationVillages } from './negotiation-chronicle';
+import { houseName, type NegotiationVillages } from './negotiation-chronicle';
 import type { NoticeRepository } from './notices';
-import { findPlayerVillage } from './player-villages';
+import { findPlayerVillage, firstPlayerVillage } from './player-villages';
 import { playerDays, type PlayerTimeDeps } from './player-time';
 import type { SettlementRepository } from './settlements';
 import { canReceive, sendMen, type ShipmentDeps } from './shipments';
 import type { StewardshipRepository } from './stewardships';
-import type { Vassalage, VassalageRepository } from './vassalages';
-import type { VillageRepository } from './villages';
+import type { VassalageRepository } from './vassalages';
+import type { VillageRecord, VillageRepository } from './villages';
 import type { WarRepository } from './wars';
 
 // Svolání vazalů do války (vassalage.md – Svolání; Martin 2. 11. 2026: „Stejně jako u dávek, ale
 // vazal musí poslat muže schopné vojenské služby, tj. příslušníky svého rodu“). Pán ve válce
-// svolá vazaly – každý dostane dialog `summons` s domluveným počtem mužů a dny služby; pošle
-// domluvené, míň nebo víc mužů rodu (se vzkazem), míň = neplnění. Dny služby za herní rok jsou
-// strop, pán smí svolat víckrát, dokud je nevyčerpá. Bez odpovědi dialog propadne s koncem války –
-// kronika „Ctibor nepřišel do války“ a neplnění. Vazal B smí na svolání pána A svolat své vazaly
-// s cílem rovnou u A; jejich muži se počítají do služby B. NPC vazal (povýšený) plní přesně a bez
-// dialogu (vassalage.md – Povýšení vesničana) – `answerNpcSummons`. Neodpoví-li hráč do lhůty, pošle
-// za něj domluvené muže formální správce (absence.md – Povinnosti vazala) – `answerAbsentSummons`.
+// svolá vazaly – svolání (dialog `summons` s počtem mužů, který pán chce, a dny služby) nese ke
+// každému vazalovi posel (groups.md – 12h, 28; Úloha B9 – `summonsArrived`); vazal pošle
+// domluvené, míň nebo víc mužů rodu (se vzkazem). Splnění hra neposuzuje (groups.md – bod 29;
+// Martin 6. 12. 2026: „Jestli tu povinnost považuje hráč za splněnou je přece jen jeho subjektivní
+// volba“) – žádné neplnění. Dny služby za herní rok jsou strop, pán smí svolat víckrát, dokud je
+// nevyčerpá. Bez odpovědi dialog s koncem války jen propadne. Vazal B smí na svolání pána A svolat
+// své vazaly s cílem rovnou u A; jejich muži se počítají do služby B. NPC vazal (povýšený) po
+// doručení pošle muže bez dialogu a obešle své vazaly (`answerNpcSummons` – 12h, 12i). Neodpoví-li
+// hráč do lhůty, pošle za něj domluvené muže formální správce (absence.md – Povinnosti vazala) –
+// `answerAbsentSummons`.
 
 export const SUMMONS_REASONS = {
   notAtWar: 'Svolávat smíš jen ve válce.',
@@ -41,6 +47,7 @@ export const SUMMONS_REASONS = {
   notLineMan: 'Do služby smí jen muži rodu schopní služby.',
   messageTooLong: 'Vzkaz je příliš dlouhý.',
   ended: 'Vazalství už skončilo.',
+  noMessenger: 'Ve vsi není koho poslat jako posla.',
 } as const;
 
 /** Tělo dialogu Svolání. */
@@ -57,12 +64,20 @@ export interface SummonsBody {
   /** Dny služby tohoto svolání (nejvýš zbytek dní roku). */
   days: number;
   /**
-   * Herní den svolání – od něj běží lhůta, po které za hráče odpoví správce (absence.md). Starší
-   * svolání ho nemají – lhůta běží od 1. 1. roku dialogu.
+   * Herní den svolání (u svolání, které nese posel, den doručení) – od něj běží lhůta, po které
+   * za hráče odpoví správce (absence.md). Starší svolání ho nemají – lhůta běží od 1. 1. roku
+   * dialogu.
    */
   openedDay?: number;
   /** Svolání vazala vazala: dialog svolání pána, do jehož služby se muži počítají. */
   forDialogId?: string;
+  /** Ves, odkud vyšel posel se svoláním (Úloha B9); chybí – svolání se otevřelo hned. */
+  fromVillageId?: string;
+  /**
+   * Posel jít nemohl (ves bez místa na mapě světa, spící ves) – svolání dorazí po dnech cesty
+   * v tento den (`stepSummons`), jako pošta.
+   */
+  arrivesDay?: number;
   /** Odpověď: kolik mužů vazal poslal a vzkaz; `steward` – za nepřítomného poslal správce. */
   sent?: number;
   message?: string | null;
@@ -83,9 +98,17 @@ export function summonsStewardDay(dialog: Pick<Dialog, 'body' | 'year'>): number
 export interface SummonsDeps extends NegotiationVillages, PlayerTimeDeps {
   dialogs: Pick<
     DialogRepository,
-    'openOnce' | 'openFor' | 'listFor' | 'listOpen' | 'byId' | 'answer' | 'openOfKind' | 'lapse'
+    | 'openOnce'
+    | 'listFor'
+    | 'listOpen'
+    | 'byId'
+    | 'answer'
+    | 'openOfKind'
+    | 'carriedOfKind'
+    | 'reveal'
+    | 'lapse'
   >;
-  vassalages: Pick<VassalageRepository, 'activeOf' | 'byId' | 'addBreach'>;
+  vassalages: Pick<VassalageRepository, 'activeOf' | 'byId'>;
   houses: Pick<HouseRepository, 'activeOf' | 'byId'>;
   wars: Pick<WarRepository, 'activeOf' | 'activeBetween'>;
   notices: Pick<NoticeRepository, 'post'>;
@@ -96,6 +119,11 @@ export interface SummonsDeps extends NegotiationVillages, PlayerTimeDeps {
   stewardships: Pick<StewardshipRepository, 'listByStewardHouse'>;
   /** Dopočítá ves k dnešku před odesláním mužů (jako u Odvodů). */
   prepareVillage: (villageId: string, today: number) => Promise<unknown>;
+  /**
+   * Posel se svoláním (groups.md – bod 27; Úloha B9 – `sendMessenger`). Bez něj svolání dorazí
+   * hned (testy, starší složení).
+   */
+  messengers?: MessengerDeps;
 }
 
 const fail = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
@@ -104,28 +132,29 @@ export function summonsBody(dialog: Pick<Dialog, 'body'>): SummonsBody {
   return dialog.body as unknown as SummonsBody;
 }
 
+/** Svolání ještě bez odpovědi – otevřené, nebo ho nese posel. */
+const waiting = (d: Pick<Dialog, 'status'>): boolean =>
+  d.status === 'open' || d.status === 'carried';
+
 /** Dny služby, které už svolání vazalství `vassalageId` v herním roce `year` vzala. */
-async function usedDays(
-  deps: Pick<SummonsDeps, 'dialogs'>,
-  vassalageId: string,
-  year: number,
-): Promise<{ days: number; count: number }> {
-  const all = await deps.dialogs.listFor(vassalageId, 'summons');
-  const days = all
+function usedDays(all: readonly Dialog[], year: number): number {
+  return all
     .filter((d) => d.status !== 'dropped' && d.year === year)
     .reduce((sum, d) => sum + summonsBody(d).days, 0);
-  return { days, count: all.length };
 }
 
 /** Válka, kterou svolání slouží: vlastní válka rodu, nebo svolání od pána (vazal vazalů). */
 async function warFor(
   deps: Pick<SummonsDeps, 'wars' | 'dialogs'>,
   input: { playerId: string; houseId: string; warId: string },
-): Promise<{ warHouses: [string, string]; forDialog: Dialog | null } | null> {
+): Promise<SummonsWar | null> {
   const own = (await deps.wars.activeOf(input.houseId)).find((w) => w.id === input.warId);
   if (own) return { warHouses: [...own.houses], forDialog: null };
   const relay = (await deps.dialogs.listOpen(input.playerId)).find(
-    (d) => d.kind === 'summons' && summonsBody(d).warId === input.warId,
+    (d) =>
+      d.kind === 'summons' &&
+      summonsBody(d).warId === input.warId &&
+      summonsBody(d).vassalHouseId === input.houseId,
   );
   if (!relay) return null;
   const body = summonsBody(relay);
@@ -133,21 +162,32 @@ async function warFor(
   return war?.id === input.warId ? { warHouses: body.warHouses, forDialog: relay } : null;
 }
 
+/** Strany války svolání a dialog pána, na jehož svolání vazal svolává své vazaly. */
+interface SummonsWar {
+  warHouses: [string, string];
+  forDialog: Dialog | null;
+}
+
 export type SummonResult =
   | {
       ok: true;
       opened: Dialog[];
       skipped: { vassalageId: string; reason: string }[];
-      /** Svolání NPC vazalů – vstupní bod je hned splní `answerNpcSummons` (mimo zámek vsi). */
+      /**
+       * Svolání NPC vazalů, která dorazila hned (bez posla) – vstupní bod je splní
+       * `answerNpcSummons` (mimo zámek vsi); ostatní splní po doručení úloha světa `stepSummons`.
+       */
       npcDialogIds: string[];
     }
   | { ok: false; reason: string };
 
 /**
  * Pán ve válce `warId` svolá vazaly `vassalageIds` do vsi `targetVillageId` (u vazala vazalů cíl
- * u pána, který svolává jeho – `forDialogId`). Každému otevře dialog Svolání (domluvení muži,
- * dny služby – nejvýš zbytek roku, `days` je volitelný menší počet). Vazal s čekajícím svoláním
- * nebo vyčerpanými dny se přeskočí; neotevře-li se nic, vrátí důvod prvního.
+ * u pána, který svolává jeho – `forDialogId`). Každému vazalovi nese svolání posel (`carry`):
+ * dialog vznikne na cestě (`carried`) a vazal ho uvidí, až posel dojde (`summonsArrived`). Počet
+ * mužů volí pán po každém vazalovi (`men` – groups.md, 12f a 12i), jinak domluvený; dny služby
+ * nejvýš zbytek roku, `days` je volitelný menší počet. Vazal s čekajícím svoláním (otevřeným
+ * i neseným) nebo vyčerpanými dny se přeskočí; neotevře-li se nic, vrátí důvod prvního.
  */
 export async function summonVassals(
   deps: SummonsDeps,
@@ -157,6 +197,8 @@ export async function summonVassals(
     vassalageIds: readonly string[];
     targetVillageId: string;
     days?: number;
+    /** Kolik mužů pán chce po vazalství (id → počet); chybí – domluvený počet. */
+    men?: Readonly<Record<string, number>>;
     today: number;
   },
 ): Promise<SummonResult> {
@@ -170,19 +212,54 @@ export async function summonVassals(
   });
   if (!war) return fail(SUMMONS_REASONS.notAtWar);
   let targetVillageId = input.targetVillageId;
+  // posli vyjdou ze vsi, kde se muži sejdou; vazal vazalů je posílá ze své vsi (návrh Clauda)
+  let fromVillageId: string | null = targetVillageId;
   if (war.forDialog) {
     targetVillageId = summonsBody(war.forDialog).targetVillageId;
+    fromVillageId = await seatOf(deps, lord);
   } else if (
     !(await findPlayerVillage(deps, { playerId: input.playerId, villageId: targetVillageId }))
   ) {
     return fail(SUMMONS_REASONS.noTarget);
   }
-  const year = dateOfDayIndex(input.today).year;
-  const lordName = await houseName(deps, lord);
+  if (fromVillageId === null) return fail(SUMMONS_REASONS.noTarget);
+  return summonFrom(deps, {
+    lord,
+    holderPlayerId: input.playerId,
+    warId: input.warId,
+    war,
+    targetVillageId,
+    fromVillageId,
+    vassalageIds: input.vassalageIds,
+    ...(input.days !== undefined ? { days: input.days } : {}),
+    ...(input.men ? { men: input.men } : {}),
+    today: input.today,
+  });
+}
+
+/** Svolání vazalů rodu `lord` – hráče (`summonVassals`) i NPC rodu (`relayNpcSummons`). */
+interface SummonsCall {
+  lord: House;
+  /** Hráč, který drží dialog NPC vazala (NPC rod hráče nemá) – svolávající nebo jeho svolání. */
+  holderPlayerId: string;
+  warId: string;
+  war: SummonsWar;
+  targetVillageId: string;
+  /** Ves, odkud vyjdou poslové. */
+  fromVillageId: string;
+  vassalageIds: readonly string[];
+  days?: number;
+  men?: Readonly<Record<string, number>>;
+  today: number;
+}
+
+async function summonFrom(deps: SummonsDeps, call: SummonsCall): Promise<SummonResult> {
+  const { lord, war, today } = call;
+  const year = dateOfDayIndex(today).year;
   const opened: Dialog[] = [];
   const npcDialogIds: string[] = [];
   const skipped: { vassalageId: string; reason: string }[] = [];
-  for (const vassalageId of new Set(input.vassalageIds)) {
+  for (const vassalageId of new Set(call.vassalageIds)) {
     const skip = (reason: string): void => {
       skipped.push({ vassalageId, reason });
     };
@@ -198,60 +275,246 @@ export async function summonVassals(
     }
     const vassal = await deps.houses.byId(v.vassalHouseId);
     const npc = vassal?.kind === 'npc';
-    if (!vassal || vassal.endedAt !== null || (vassal.playerId === null && !npc)) {
+    const seat = vassal ? await seatOf(deps, vassal) : null;
+    if (!vassal || vassal.endedAt !== null || (vassal.playerId === null && !npc) || !seat) {
       skip(SUMMONS_REASONS.ended);
       continue;
     }
-    if (await deps.dialogs.openFor(v.id, 'summons')) {
+    const all = await deps.dialogs.listFor(v.id, 'summons');
+    if (all.some(waiting)) {
       skip(SUMMONS_REASONS.waiting);
       continue;
     }
-    const used = await usedDays(deps, v.id, year);
-    const left = service.days - used.days;
-    const days = Math.min(left, Math.floor(input.days ?? left));
+    const left = service.days - usedDays(all, year);
+    const days = Math.min(left, Math.floor(call.days ?? left));
     if (days <= 0) {
       skip(SUMMONS_REASONS.exhausted);
       continue;
     }
+    // klíč podle pořadí svolání vazalství – ze dvou souběžných svolání projde jedno
+    const key = `summons:${v.id}:${all.length}`;
+    const route = await carry(deps, {
+      key,
+      vassalageId: v.id,
+      fromVillageId: call.fromVillageId,
+      toVillageId: seat,
+      today,
+    });
+    if (route.kind === 'nobody') {
+      skip(SUMMONS_REASONS.noMessenger);
+      continue;
+    }
+    const asked = call.men?.[v.id];
     const body: SummonsBody = {
-      warId: input.warId,
+      warId: call.warId,
       warHouses: war.warHouses,
       vassalageId: v.id,
       lordHouseId: lord.id,
       vassalHouseId: vassal.id,
-      targetVillageId,
-      men: service.men,
+      targetVillageId: call.targetVillageId,
+      men:
+        asked !== undefined && Number.isFinite(asked) && asked >= 1
+          ? Math.floor(asked)
+          : service.men,
       days,
-      openedDay: input.today,
+      openedDay: today,
       ...(war.forDialog ? { forDialogId: war.forDialog.id } : {}),
+      ...(route.kind === 'now' ? {} : { fromVillageId: call.fromVillageId }),
+      ...(route.kind === 'days' ? { arrivesDay: route.arrivesDay } : {}),
     };
-    // klíč podle pořadí svolání vazalství – ze dvou souběžných svolání projde jedno
     // NPC rod hráče nemá – dialog drží svolávající (hned se splní, nikdo ho neuvidí otevřený)
-    const dialog = await deps.dialogs.openOnce(`summons:${v.id}:${used.count}`, {
-      playerId: vassal.playerId ?? input.playerId,
+    const dialog = await deps.dialogs.openOnce(key, {
+      playerId: vassal.playerId ?? call.holderPlayerId,
       kind: 'summons',
       refId: v.id,
       year,
       body: { ...body },
+      ...(route.kind === 'now' ? {} : { status: 'carried' as const }),
     });
     if (!dialog) {
       skip(SUMMONS_REASONS.waiting);
       continue;
     }
     opened.push(dialog);
-    if (vassal.playerId === null) {
-      npcDialogIds.push(dialog.id);
-      continue;
-    }
-    await deps.notices.post({
-      playerId: vassal.playerId,
-      kind: 'summons-open',
-      payload: { dialogId: dialog.id, name: lordName },
-      gameDay: input.today,
-    });
+    if (route.kind !== 'now') continue;
+    if (vassal.playerId === null) npcDialogIds.push(dialog.id);
+    else await announceSummons(deps, dialog, today);
   }
   if (opened.length === 0) return fail(skipped[0]?.reason ?? SUMMONS_REASONS.noVassals);
   return { ok: true, opened, skipped, npcDialogIds };
+}
+
+/**
+ * Ves rodu, kam dojde posel se svoláním (dvorec vojvody – `House.lord`); rod bez hlavy první ves
+ * hráče, NPC rod první ves, kterou spravuje. Žádná – null.
+ */
+async function seatOf(
+  deps: Pick<SummonsDeps, 'settlements' | 'villages' | 'stewardships'>,
+  house: House,
+): Promise<string | null> {
+  if (house.lord) return house.lord.villageId;
+  if (house.playerId !== null) {
+    return (await firstPlayerVillage(deps, house.playerId))?.village.id ?? null;
+  }
+  return (await deps.stewardships.listByStewardHouse(house.id))[0]?.villageId ?? null;
+}
+
+/**
+ * Jak svolání dorazí: `messenger` – nese ho posel ze vsi `fromVillageId` (dialog na cestě),
+ * `days` – posel jít nemůže (`unreachable`), dorazí po dnech cesty jako pošta, `nobody` – ve vsi
+ * není koho poslat, `now` – hned (bez portu posla, nebo táž ves).
+ */
+type SummonsRoute =
+  | { kind: 'now' }
+  | { kind: 'messenger' }
+  | { kind: 'days'; arrivesDay: number }
+  | { kind: 'nobody' };
+
+async function carry(
+  deps: SummonsDeps,
+  a: {
+    key: string;
+    vassalageId: string;
+    fromVillageId: string;
+    toVillageId: string;
+    today: number;
+  },
+): Promise<SummonsRoute> {
+  const from = await deps.villages.find(a.fromVillageId);
+  if (!deps.messengers || !from || a.fromVillageId === a.toVillageId) return { kind: 'now' };
+  const mail: VillageMail = {
+    villageId: a.toVillageId,
+    day: a.today,
+    ref: a.key,
+    body: { kind: 'summons', vassalageId: a.vassalageId, key: a.key },
+  };
+  const sent = await sendMessenger(deps.messengers, from, mail);
+  if (sent === 'sent') return { kind: 'messenger' };
+  if (sent === 'nobody') return { kind: 'nobody' };
+  return { kind: 'days', arrivesDay: await postDay(deps, from, a.toVillageId, a.today) };
+}
+
+/**
+ * Den, kdy svolání dorazí po dnech cesty (posel jít nemohl): dnes + 1 + dny posla
+ * (`messengerDays` – jako pošta) přes políčka mapy světa mezi vsemi; ves bez místa – 1 políčko.
+ */
+async function postDay(
+  deps: Pick<SummonsDeps, 'settlements' | 'villages'>,
+  from: VillageRecord,
+  toVillageId: string,
+  today: number,
+): Promise<number> {
+  const cellOf = async (village: VillageRecord | null): Promise<{ x: number; y: number } | null> =>
+    village ? ((await deps.settlements.find(village.settlementId))?.worldCell ?? null) : null;
+  const a = await cellOf(from);
+  const b = await cellOf(await deps.villages.find(toVillageId));
+  const cells = a && b ? Math.max(1, cellDistance(a, b)) : 1;
+  return today + 1 + messengerDays(from.state, { cells }, today + 1);
+}
+
+/**
+ * Svolání došlo vazalovi – hráč dostane upozornění, kolik mužů pán chce a kam (groups.md – 12h);
+ * NPC vazal nic (splní ho `stepSummons`). Opakování nic nezdvojí (`ref`).
+ */
+async function announceSummons(
+  deps: Pick<SummonsDeps, 'houses' | 'villages' | 'notices'>,
+  dialog: Dialog,
+  day: number,
+): Promise<void> {
+  const body = summonsBody(dialog);
+  const vassal = await deps.houses.byId(body.vassalHouseId);
+  if (!vassal?.playerId) return;
+  const lord = await deps.houses.byId(body.lordHouseId);
+  const target = await deps.villages.find(body.targetVillageId);
+  await deps.notices.post({
+    playerId: vassal.playerId,
+    kind: 'summons-open',
+    payload: {
+      dialogId: dialog.id,
+      name: lord ? await houseName(deps, lord) : '',
+      men: body.men,
+      targetName: target?.name ?? '',
+    },
+    gameDay: day,
+    ref: `summons-open:${dialog.id}`,
+  });
+}
+
+/** Porty doručení svolání (`summonsArrived` – krok výpravy). */
+export type SummonsArrivalDeps = Pick<
+  SummonsDeps,
+  'dialogs' | 'houses' | 'wars' | 'vassalages' | 'notices' | 'villages'
+>;
+
+/**
+ * Posel se svoláním `key` vazalství `vassalageId` došel v den `day` (krok výpravy – událost
+ * `summons`; groups.md – 12h): svolání se vazalovi otevře (lhůta správce běží ode dne doručení)
+ * a hráč dostane upozornění. Skončila-li mezitím válka nebo dohoda, svolání se jen zavře.
+ * `caught` – posla chytili: svolání nedorazí a pán dostane `messenger-caught` (návrh Clauda); smí
+ * svolat znovu. Opakované doručení nic nezdvojí (podmíněné `reveal` a `lapse`).
+ */
+export async function summonsArrived(
+  deps: SummonsArrivalDeps,
+  input: { vassalageId: string; key: string; day: number; caught?: boolean },
+): Promise<void> {
+  const dialog = (await deps.dialogs.listFor(input.vassalageId, 'summons')).find(
+    (d) => d.key === input.key,
+  );
+  if (dialog?.status !== 'carried') return;
+  const body = summonsBody(dialog);
+  if (input.caught) {
+    if (!(await deps.dialogs.lapse(dialog.id))) return;
+    const lord = await deps.houses.byId(body.lordHouseId);
+    if (!lord?.playerId) return;
+    const from = body.fromVillageId ? await deps.villages.find(body.fromVillageId) : null;
+    await deps.notices.post({
+      playerId: lord.playerId,
+      kind: 'messenger-caught',
+      payload: { villageId: body.fromVillageId ?? '', name: from?.name ?? '', dialogId: dialog.id },
+      gameDay: input.day,
+      ref: `summons-caught:${dialog.id}`,
+    });
+    return;
+  }
+  const war = await deps.wars.activeBetween(body.warHouses[0], body.warHouses[1]);
+  const v = await deps.vassalages.byId(body.vassalageId);
+  if (war?.id !== body.warId || !v || v.endedAt !== null) {
+    await deps.dialogs.lapse(dialog.id);
+    return;
+  }
+  if (!(await deps.dialogs.reveal(dialog.id, { openedDay: input.day }))) return;
+  await announceSummons(deps, dialog, input.day);
+}
+
+/**
+ * Úloha světa svolání: svolání, které posel nesl po dnech cesty (`arrivesDay`), dorazí v ten den
+ * (ve dni hráče, který dialog drží); otevřená svolání NPC vazalů splní `answerNpcSummons` (pošle
+ * muže a obešle své vazaly). Opakování nic nezdvojí.
+ */
+export async function stepSummons(deps: SummonsDeps, input: { today: number }): Promise<void> {
+  const dayOf = playerDays(deps, input.today);
+  for (const dialog of await deps.dialogs.carriedOfKind('summons')) {
+    const body = summonsBody(dialog);
+    if (body.arrivesDay === undefined || (await dayOf(dialog.playerId)) < body.arrivesDay) {
+      continue;
+    }
+    await summonsArrived(deps, {
+      vassalageId: body.vassalageId,
+      key: dialog.key,
+      day: body.arrivesDay,
+    });
+  }
+  for (const dialog of await deps.dialogs.openOfKind('summons')) {
+    const vassal = await deps.houses.byId(summonsBody(dialog).vassalHouseId);
+    if (vassal?.kind !== 'npc') continue;
+    const today = await dayOf(dialog.playerId);
+    const result = await answerNpcSummons(deps, { dialogId: dialog.id, today });
+    // dohoda nebo rod NPC skončily – svolání zmizí, ať se nezkouší každé kolo (konec války zavře
+    // svolání `lapseSummons`)
+    if (!result.ok && result.reason !== SUMMONS_REASONS.warOver) {
+      await deps.dialogs.lapse(dialog.id);
+    }
+  }
 }
 
 /** Muž rodu schopný služby – do dialogu Svolání (předvyplnění podle výcviku). */
@@ -310,8 +573,8 @@ export type AnswerSummonsResult =
 
 /**
  * Vazal odpoví na Svolání: pošle muže rodu `men` (z kterékoli své vsi, jen schopné služby) do
- * cílové vsi na dny služby a připojí vzkaz. Míň než domluveno (i se svými vazaly, kteří přišli
- * na jeho svolání) = neplnění; víc smí. Pán dostane upozornění „Ctibor poslal 3 muže.“.
+ * cílové vsi na dny služby a připojí vzkaz. Míň i víc smí – splnění hra neposuzuje (groups.md,
+ * bod 29). Pán dostane upozornění „Ctibor poslal 3 muže.“.
  */
 export async function answerSummons(
   deps: SummonsDeps,
@@ -346,11 +609,7 @@ export async function answerSummons(
     const fit = new Set(lineCandidates(own.village.state, input.today).map((p) => p.id));
     if (ids.some((id) => !fit.has(id))) return fail(SUMMONS_REASONS.notLineMan);
   }
-  return dispatchSummons(
-    deps,
-    { dialog, body, vassal, vassalage: v, byVillage, message },
-    input.today,
-  );
+  return dispatchSummons(deps, { dialog, body, vassal, byVillage, message }, input.today);
 }
 
 /** Odkazy na muže po vsích (každý muž jednou). */
@@ -370,8 +629,8 @@ function refsByVillage(refs: readonly PersonRef[]): Map<string, number[]> {
 
 /**
  * Odpověď na Svolání: podmíněné `answer` s počtem a vzkazem, pak muži odejdou do cílové vsi
- * (`sendMen` – služba na dny svolání). Míň než domluveno (i se svými vazaly) = neplnění; pán
- * dostane „Ctibor poslal 3 muže.“.
+ * (`sendMen` – služba na dny svolání). `short` – míň než pán chtěl (i se svými vazaly) – jen
+ * údaj, neplnění to není (groups.md, bod 29); pán dostane „Ctibor poslal 3 muže.“.
  */
 async function dispatchSummons(
   deps: SummonsDeps,
@@ -379,7 +638,6 @@ async function dispatchSummons(
     dialog: Dialog;
     body: SummonsBody;
     vassal: House;
-    vassalage: Vassalage;
     byVillage: Map<string, number[]>;
     message: string;
     /** Za nepřítomného hráče posílá správce (absence.md) – pán to vidí v upozornění. */
@@ -410,7 +668,6 @@ async function dispatchSummons(
   }
   const relayed = await relayedMen(deps, a.vassal.id, a.dialog.id);
   const short = sent + relayed < a.body.men;
-  if (short) await deps.vassalages.addBreach(a.vassalage.id, 'summons', today);
   const lord = await deps.houses.byId(a.body.lordHouseId);
   if (lord?.playerId) {
     await deps.notices.post({
@@ -430,11 +687,12 @@ async function dispatchSummons(
 }
 
 /**
- * NPC vazal splní Svolání přesně a bez dialogu (vassalage.md – Povýšení vesničana: „NPC rod vždy
- * přijme a plní přesně – neposílá míň ani víc“): pošle domluvený počet nejzdatnějších mužů rodu
- * ze vsí, které spravuje (jako předvyplnění dialogu u hráče). Nemá-li jich tolik, pošle všechny
- * a chybějící = neplnění jako u každého vazala (návrh Clauda). Vstupní bod volá hned po
- * `summonVassals` mimo zámek vsi (`sendMen` bere zámek sám); opakování nic nezdvojí.
+ * NPC vazal splní Svolání bez dialogu (vassalage.md – Povýšení vesničana: „NPC rod vždy přijme
+ * a plní přesně – neposílá míň ani víc“): napřed obešle své vazaly (`relayNpcSummons` – 12h),
+ * pak pošle žádaný počet nejzdatnějších mužů rodu ze vsí, které spravuje (jako předvyplnění
+ * dialogu u hráče); nemá-li jich tolik, pošle všechny. Volá úloha světa `stepSummons` po doručení
+ * (a vstupní bod u svolání, které dorazilo hned) mimo zámek vsi (`sendMen` bere zámek sám);
+ * opakování nic nezdvojí.
  */
 export async function answerNpcSummons(
   deps: SummonsDeps,
@@ -450,12 +708,28 @@ export async function answerNpcSummons(
   if (war?.id !== body.warId) return fail(SUMMONS_REASONS.warOver);
   const v = await deps.vassalages.byId(body.vassalageId);
   if (!v || v.endedAt !== null) return fail(SUMMONS_REASONS.ended);
+  await relayNpcSummons(deps, { npc, dialog, body, today: input.today });
+  const pool = await npcServiceMen(deps, npc, input.today, true);
+  const byVillage = refsByVillage(pool.slice(0, body.men).map((m) => m.ref));
+  return dispatchSummons(deps, { dialog, body, vassal: npc, byVillage, message: '' }, input.today);
+}
+
+/**
+ * Muži NPC rodu schopní služby ve vsích, které spravuje, nejzdatnější první; `prepare` – vsi
+ * napřed dopočítá k dnešku (před odesláním), jinak stav uložený (odhad jako přehled vazalů).
+ */
+async function npcServiceMen(
+  deps: Pick<SummonsDeps, 'stewardships' | 'villages' | 'prepareVillage'>,
+  npc: House,
+  today: number,
+  prepare: boolean,
+): Promise<ServiceMan[]> {
   const pool: ServiceMan[] = [];
   for (const s of await deps.stewardships.listByStewardHouse(npc.id)) {
-    await deps.prepareVillage(s.villageId, input.today);
+    if (prepare) await deps.prepareVillage(s.villageId, today);
     const village = await deps.villages.find(s.villageId);
     if (!village) continue;
-    for (const p of nobleLineCandidates(village.state, input.today, npc.id)) {
+    for (const p of nobleLineCandidates(village.state, today, npc.id)) {
       pool.push({
         ref: { villageId: village.id, personId: p.id },
         name: p.name ?? null,
@@ -464,24 +738,59 @@ export async function answerNpcSummons(
       });
     }
   }
-  pool.sort((x, y) => y.strength - x.strength);
-  const byVillage = refsByVillage(pool.slice(0, body.men).map((m) => m.ref));
-  return dispatchSummons(
-    deps,
-    { dialog, body, vassal: npc, vassalage: v, byVillage, message: '' },
-    input.today,
-  );
+  return pool.sort((x, y) => y.strength - x.strength);
+}
+
+/**
+ * NPC vojvoda, ke kterému došlo svolání, vyšle vlastní posly ke svým vazalům se stejným místem
+ * shromáždění (groups.md – 12h; Martin 7. 12. 2026: „Přemysl pak vyšle vlastní posly ke svým
+ * vazalům s požadavkem na počet mužů a místo shromáždění“). Počet po každém vazalovi = jeho muži
+ * rodu schopní služby (12i – „zhruba ví, kolik můžů jsou jeho vazalové schopní dodat“; stav vsí
+ * uložený); vazal bez nich se nesvolá, dny služby jako jeho vlastní svolání (návrh Clauda).
+ * Posli vyjdou z jeho vsi. Opakování nic nezdvojí (svolání na cestě čeká).
+ */
+async function relayNpcSummons(
+  deps: SummonsDeps,
+  a: { npc: House; dialog: Dialog; body: SummonsBody; today: number },
+): Promise<void> {
+  const fromVillageId = await seatOf(deps, a.npc);
+  if (fromVillageId === null) return;
+  const men: Record<string, number> = {};
+  for (const v of await deps.vassalages.activeOf(a.npc.id)) {
+    if (v.lordHouseId !== a.npc.id) continue;
+    const vassal = await deps.houses.byId(v.vassalHouseId);
+    if (!vassal || vassal.endedAt !== null) continue;
+    const fit =
+      vassal.playerId !== null
+        ? (await serviceMenOf(deps, { playerId: vassal.playerId, today: a.today })).length
+        : (await npcServiceMen(deps, vassal, a.today, false)).length;
+    if (fit > 0) men[v.id] = fit;
+  }
+  const vassalageIds = Object.keys(men);
+  if (vassalageIds.length === 0) return;
+  await summonFrom(deps, {
+    lord: a.npc,
+    holderPlayerId: a.dialog.playerId,
+    warId: a.body.warId,
+    war: { warHouses: a.body.warHouses, forDialog: a.dialog },
+    targetVillageId: a.body.targetVillageId,
+    fromVillageId,
+    vassalageIds,
+    days: a.body.days,
+    men,
+    today: a.today,
+  });
 }
 
 /**
  * Úloha světa (absence.md – Povinnosti vazala, když hráč nehraje): na Svolání, na které hráč
- * neodpověděl do lhůty (`ABSENT_VASSAL.summonsAnswerDays` od svolání), pošle formální správce rodu
- * domluvený počet nejzdatnějších mužů rodu, kteří jsou doma a zdraví (`lineCandidates` ve vsích
+ * neodpověděl do lhůty (`ABSENT_VASSAL.summonsAnswerDays` od doručení), pošle formální správce rodu
+ * žádaný počet nejzdatnějších mužů rodu, kteří jsou doma a zdraví (`lineCandidates` ve vsích
  * rodu dopočítaných do dneška – předvyplnění dialogu, jako NPC rod). Nemá-li jich tolik, pošle
- * všechny a míň = neplnění; své vazaly správce nesvolává. Po konci války nic – svolání propadne
+ * všechny; své vazaly správce nesvolává. Po konci války nic – svolání propadne
  * (`lapseSummons`); skončilá dohoda svolání zahodí. Zanikla-li cílová ves (chyba, která se sama
- * nespraví), uzavře se svolání jako „nikoho neposlal“ = neplnění. NPC svolání splní vstupní bod
- * hned (`answerNpcSummons`). Odpověď hráče do lhůty
+ * nespraví), uzavře se svolání jako „nikoho neposlal“. Neplnění žádné (groups.md, bod 29). NPC
+ * svolání splní `stepSummons` (`answerNpcSummons`); svolání, které nese posel, čeká. Odpověď hráče do lhůty
  * má přednost (podmíněné `answer`). Vazal dostane `summons-steward`. Vrací počet odpovědí správce.
  * Lhůta běží ve dni pána, který svolal (den svolání je v jeho čase), odpověď správce ve dni vazala
  * (posun času hráče – návrh Clauda).
@@ -513,7 +822,7 @@ export async function answerAbsentSummons(
       }
     }
     // cílová ves zanikla (nebo nemá sídlo) – chyba, která se sama nespraví: uzavřít jako
-    // „nikoho neposlal“ = neplnění
+    // „nikoho neposlal“
     const reachable = await canReceive(deps.shipments, body.targetVillageId);
     const men = reachable
       ? await serviceMenOf(deps, { playerId: vassal.playerId, today: today })
@@ -521,16 +830,11 @@ export async function answerAbsentSummons(
     const byVillage = refsByVillage(men.slice(0, body.men).map((m) => m.ref));
     const result = await dispatchSummons(
       deps,
-      { dialog, body, vassal, vassalage: v, byVillage, message: '', steward: true },
+      { dialog, body, vassal, byVillage, message: '', steward: true },
       today,
     );
-    if (!result.ok) {
-      // odpověď je zapsaná, ale muži neodešli – neplnění (opakovat nejde, dialog je uzavřený)
-      if (result.reason !== SUMMONS_REASONS.answered) {
-        await deps.vassalages.addBreach(v.id, 'summons', today);
-      }
-      continue;
-    }
+    // odpověď je zapsaná, ale muži neodešli – opakovat nejde, dialog je uzavřený
+    if (!result.ok) continue;
     answered++;
     const lord = await deps.houses.byId(body.lordHouseId);
     await deps.notices.post({
@@ -544,40 +848,21 @@ export async function answerAbsentSummons(
 }
 
 /**
- * Úloha světa: Svolání bez odpovědi propadne s koncem války (vassalage.md – Svolání): kronika obou
- * rodů „Ctibor nepřišel do války.“, neplnění a upozornění pánovi. Opakování nic nezdvojí
- * (podmíněné `lapse`). Vrací počet propadlých.
+ * Úloha světa: Svolání bez odpovědi (otevřené i to, které ještě nese posel) se s koncem války jen
+ * zavře – splnění hra neposuzuje, kronika ani neplnění nejsou (groups.md, bod 29; Martin 6. 12. 2026:
+ * „Tohle bych neřešil.“). Opakování nic nezdvojí (podmíněné `lapse`). Vrací počet propadlých.
  */
-export async function lapseSummons(
-  deps: Pick<SummonsDeps, 'dialogs' | 'wars' | 'vassalages' | 'houses' | 'notices' | 'villages'>,
-  input: { today: number },
-): Promise<number> {
+export async function lapseSummons(deps: Pick<SummonsDeps, 'dialogs' | 'wars'>): Promise<number> {
   let lapsed = 0;
-  for (const dialog of await deps.dialogs.openOfKind('summons')) {
+  const waitingDialogs = [
+    ...(await deps.dialogs.openOfKind('summons')),
+    ...(await deps.dialogs.carriedOfKind('summons')),
+  ];
+  for (const dialog of waitingDialogs) {
     const body = summonsBody(dialog);
     const war = await deps.wars.activeBetween(body.warHouses[0], body.warHouses[1]);
     if (war?.id === body.warId) continue;
-    if (!(await deps.dialogs.lapse(dialog.id))) continue;
-    lapsed++;
-    const v = await deps.vassalages.byId(body.vassalageId);
-    if (v && v.endedAt === null) await deps.vassalages.addBreach(v.id, 'summons', input.today);
-    const vassal = await deps.houses.byId(body.vassalHouseId);
-    const lord = await deps.houses.byId(body.lordHouseId);
-    if (!vassal) continue;
-    const name = await houseName(deps, vassal);
-    await chronicleHouses(deps, [vassal, ...(lord ? [lord] : [])], `no-show:${dialog.id}`, {
-      day: input.today,
-      kind: 'no-show',
-      name,
-    });
-    if (lord?.playerId) {
-      await deps.notices.post({
-        playerId: lord.playerId,
-        kind: 'summons-lapsed',
-        payload: { dialogId: dialog.id, name },
-        gameDay: input.today,
-      });
-    }
+    if (await deps.dialogs.lapse(dialog.id)) lapsed++;
   }
   return lapsed;
 }

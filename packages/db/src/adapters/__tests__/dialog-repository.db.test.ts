@@ -77,4 +77,36 @@ describe('DialogRepository (Drizzle)', () => {
     expect(await dialogs.openFor('v1', 'levy')).toBeNull();
     expect(await dialogs.listOpen('hrac-2')).toHaveLength(1);
   });
+
+  it('dialog, který nese posel: hráč ho nevidí, reveal ho otevře jednou s doplněným tělem', async () => {
+    const carried = (await dialogs.openOnce('summons:v1:0', {
+      ...input('v1'),
+      kind: 'summons',
+      status: 'carried',
+    }))!;
+    expect(carried.status).toBe('carried');
+    expect(await dialogs.listOpen('hrac-1')).toEqual([]);
+    expect(await dialogs.openOfKind('summons')).toEqual([]);
+    expect((await dialogs.carriedOfKind('summons')).map((d) => d.id)).toEqual([carried.id]);
+    const reveals = await Promise.all(
+      Array.from({ length: 4 }, () => dialogs.reveal(carried.id, { openedDay: 7 })),
+    );
+    expect(reveals.filter(Boolean)).toHaveLength(1);
+    const [open] = await dialogs.listOpen('hrac-1');
+    expect(open).toMatchObject({ id: carried.id, body: { vassalageId: 'v1', openedDay: 7 } });
+    expect(await dialogs.carriedOfKind('summons')).toEqual([]);
+  });
+
+  it('lapse, dropFor a dropOpenOf berou i dialogy, které nese posel', async () => {
+    const carried = { ...input('v1'), kind: 'summons' as const, status: 'carried' as const };
+    const a = (await dialogs.openOnce('summons:v1:0', carried))!;
+    expect(await dialogs.lapse(a.id)).toBe(true);
+    expect(await dialogs.lapse(a.id)).toBe(false);
+    const b = (await dialogs.openOnce('summons:v1:1', carried))!;
+    await dialogs.dropFor('v1');
+    expect((await dialogs.byId(b.id))?.status).toBe('dropped');
+    const c = (await dialogs.openOnce('summons:v1:2', carried))!;
+    await dialogs.dropOpenOf('hrac-1');
+    expect((await dialogs.byId(c.id))?.status).toBe('dropped');
+  });
 });

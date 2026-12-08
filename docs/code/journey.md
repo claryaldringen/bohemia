@@ -2068,6 +2068,11 @@ založí s Úlohou B8; testy ji nastaví ve stavu.
   opakované doručení nic nezdvojí), `messenger` zmizí a skupina jde domů krokem (`turnHome`).
   Rozkazy hráče posla neodkloní (`chosenMembers` – skupina s `messenger` neposlouchá; pohled
   `controllable` false). Za války ho vidí vsi nepřítele jako každou skupinu (varování – bod 9).
+- **Svolání** (Úloha B9 – war.md, Svolání) – zpráva `{ kind: 'summons', vassalageId, key }`
+  (`MarketMailBody`; `applyInboxDay` ji jako `travel-leg` přeskočí): `deliverAll` v `step-journeys.ts`
+  ji do schránky vsi nedá, ale předá `summonsArrived` (`StepJourneysDeps.summons`, worker
+  `stewards.summons`; bez něj se zahodí). Chycený posel se svoláním (`messengerTick` – první takt
+  s `engaged`) pošle jednou událost `summons` s `caught` (ref `<ref>:caught`) – pán se to dozví.
 - **Kdo jde** – `pickMessenger(state, day, villageId)` (návrh Clauda): nejmladší vesničan 16–44 let
   pěšky (bez koně), jinak nejmladší muž rodu (s koněm, má-li ho – `expeditionRecruit`), jinak
   nejmladší, kdo smí na výpravu (od `JOURNEY.minAge`); vojvoda (`currentLord`) ne; nikdo – null.

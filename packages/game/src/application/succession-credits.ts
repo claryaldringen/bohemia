@@ -26,7 +26,7 @@ import { sendDomainFood, type DomainFoodDeps } from './domain-food';
 import { returnStewardRefugees, type StewardRefugeDeps } from './refuge-return';
 import { stepStewardGuards, type StewardGuardsDeps } from './steward-guards';
 import { reconcileShipments, type ShipmentDeps } from './shipments';
-import { answerAbsentSummons, lapseSummons, type SummonsDeps } from './summons';
+import { answerAbsentSummons, lapseSummons, stepSummons, type SummonsDeps } from './summons';
 import { returnStrandedPeople, type VillageMailDeps } from './village-mail';
 
 /** Port kreditů nástupnictví bez losu (vassalage.md – Pozvaný jako vazal). */
@@ -88,7 +88,7 @@ export type WorldTaskDeps = SuccessionCreditDeps & {
   levies?: AnnualLevyDeps;
   /** Války a ochrana nováčka (war.md): utichání válek, upozornění na konec ochrany. */
   wars?: QuietWarsDeps & ProtectionNoticeDeps;
-  /** Svolání bez odpovědi propadne s koncem války (vassalage.md – Svolání). */
+  /** Svolání bez odpovědi se s koncem války zavře (vassalage.md – Svolání; groups.md, bod 29). */
   summons?: Parameters<typeof lapseSummons>[0];
   /** Nováček po týdnu čekání dostane pána losem, nebo začne svobodný (newcomers.md). */
   newcomers?: NewcomerWorldDeps;
@@ -102,7 +102,8 @@ export type WorldTaskDeps = SuccessionCreditDeps & {
   villageMail?: VillageMailDeps;
   /**
    * Za nepřítomného hráče jedná po lhůtě formální správce (absence.md – Povinnosti vazala, když
-   * hráč nehraje): odvede roční Odvody a pošle muže na Svolání.
+   * hráč nehraje): odvede roční Odvody a pošle muže na Svolání. Týmiž porty svolání dorazí po dnech
+   * cesty a NPC vazal po doručení pošle muže a obešle své vazaly (`stepSummons` – Úloha B9).
    */
   stewards?: { levies: LevyDeps; summons: SummonsDeps };
   /** Návrh v jednání bez odpovědi vyprší po lhůtě (absence.md). */
@@ -195,8 +196,11 @@ async function runOrderedTasks(
     await quietWars(deps.wars, input);
     await notifyProtectionEnding(deps.wars, input);
   }
-  if (deps.stewards) await answerAbsentSummons(deps.stewards.summons, { today: input.today });
-  if (deps.summons) await lapseSummons(deps.summons, input);
+  if (deps.stewards) {
+    await stepSummons(deps.stewards.summons, { today: input.today });
+    await answerAbsentSummons(deps.stewards.summons, { today: input.today });
+  }
+  if (deps.summons) await lapseSummons(deps.summons);
   if (deps.negotiationExpiry) await expireNegotiations(deps.negotiationExpiry, input);
   if (deps.newcomers) await expireNewcomerWaits(deps.newcomers, input);
   if (deps.christianity) await advanceChristianity(deps.christianity, input.today);

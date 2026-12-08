@@ -92,8 +92,8 @@ přítomný hráč velí obraně sám; mřížka map s přechodem okrajem.
 - **Bývalý pán proti vazalovi, který vypověděl**, smí táhnout kdykoli jako proti komukoli jinému –
   žádné zvláštní pravidlo; výpověď je v kronice (Martin 2. 11. 2026 – „Ano smí“).
 - **Přinucení k poslušnosti** (Martin 2. 11. 2026: pán vazala „přinutí k poslušnosti“): vazala,
-  který neplní (dávky, splátky, svolání, rozsudek – [vazalství](vassalage.md), Neformální
-  výpověď), pán napadne jako kohokoli. Opověď smí nést požadavek **splnit dlužné**; splní-li ho
+  který neplní (dávky, splátky, rozsudek – [vazalství](vassalage.md), Neformální výpověď; zda
+  vazal splnil svolání, posoudí pán sám – [skupiny](groups.md), bod 29), pán napadne jako kohokoli. Opověď smí nést požadavek **splnit dlužné**; splní-li ho
   vazal, válka skončí (návrh Clauda).
 - **Kdo táhne:** rod; tažení připraví hráč – **vůdce tažení** (Velení níž). Vsi rodu, které vede
   NPC [správce](steward.md), se brání podle postoje a samy nevyrážejí. Ze vsi, kterou hráč

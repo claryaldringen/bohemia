@@ -352,6 +352,35 @@ Clauda, kde Martin nerozhodl; posel k vojvodovi a svolání po pyramidě – 12c
   číslo už má ve výpravě člověk jiné vsi, do výpravy nejde („Rozkaz nelze dát.“). Je to vzácné;
   odstraní to až čísla lidí jedinečná napříč výpravou (otázka na později).
 
+Doplnění při Úloze B9 – svolání poslem (8. 12. 2026, body 12h, 12i, 28 a 29 – Martin 7. 12. 2026:
+„Do obce dorazí posel, řekne kolik mužů a kde je požadováno (to se zobrazí jako notifikace). Přemysl
+pak vyšle vlastní posly ke svým vazalům s požadavkem na počet mužů a místo shromáždění“; návrh Clauda,
+kde Martin nerozhodl):
+
+- **Odkud a kam posel jde** – ze vsi, kam pán muže svolává (tam se sejdou); vazal vazalů, který
+  svolává na svolání svého pána, posílá posly ze své vsi. Jde k dvorci vsi vojvody vazala (ves
+  hlavy rodu; NPC rod – ves, kterou spravuje). Je to týž posel jako u pošty (bod 27): výprava
+  hráče, který ves drží, nejmladší vesničan 16–44 let, běží dvakrát rychleji, sníh ho zpomalí.
+- **Do té doby vazal nic nevidí** – svolání je na cestě, nepropadá a správce za nepřítomného
+  vazala nejedná; lhůta správce (absence.md) běží ode dne, kdy posel dojde. Svolání na cestě se
+  počítá jako čekající – téhož vazala znovu svolat nejde, dny služby bere.
+- **Kolik mužů** – pán zvolí po každém vazalovi (12f, 12i); nezvolí-li, chce domluvený počet.
+  NPC vojvoda chce po každém svém vazalovi tolik, kolik má jeho rod mužů schopných služby (co ukazuje
+  přehled vazalů); vazala bez nich nesvolá. Dny služby jako jeho vlastní svolání, sraz tamtéž.
+- **NPC vojvoda po doručení** napřed vyšle posly svým vazalům, pak pošle své muže (12g – vše, co
+  může, nejvýš kolik pán chce). Hráč-vazal svolá své vazaly sám jako dosud – i jeho svolání nese
+  posel.
+- **Chycený posel** – svolání nedorazí; pán dostane upozornění „Posel ze vsi … byl chycen.“ a smí
+  téhož vazala svolat znovu.
+- **Posel jít nemůže** (ves bez místa na mapě světa, spící ves) – svolání dorazí po dnech cesty jako
+  pošta. **Nemá-li ves koho poslat**, vazal se nesvolá („Ve vsi není koho poslat jako posla.“).
+  Svolává-li pán do vsi, kde vazal sám sídlí, posel nejde – svolání je tam hned.
+- **Skončí-li válka**, svolání na cestě i bez odpovědi se jen zavře. Splnění hra neposuzuje (bod 29):
+  žádné neplnění za míň mužů ani za propadlé svolání, kronika „nepřišel do války“ odpadá.
+- Zatím ne: u každého vazala vidět, na muže z jakého sídla se ještě čeká (bod 29 – přehled pána ve
+  webu), volba počtu mužů po vazalovi v panelu války (jádro ji umí) a NPC vojvoda, který přijde
+  s muži sám a vede je (12d, 12e – Úloha B8).
+
 Posel – skutečný člověk na mapě (bod 27; Úloha B15, 7. 12. 2026, návrh Clauda):
 
 - Dotaz na kováře jiné vsi, dotaz na partnera a ohlášení hotové zakázky nese posel ze vsi
@@ -371,8 +400,9 @@ Posel – skutečný člověk na mapě (bod 27; Úloha B15, 7. 12. 2026, návrh 
 - Vyrazí ráno dne po posledním spočteném dni vsi. Ves bez místa na mapě světa (odříznutý nováček)
   a spící ves posílají zprávy jako dřív po dnech cesty.
 - Zatím ne: zpráva o moru (jde do všech vsí do 3 map – posel do každé by vynesl mor; otázka pro
-  Martina), posli obránců při varování (běží dál v bodu útočníka – war.md), svolání po pyramidě
-  (12c, 12h – Úloha B9) a žádost o pomoc (bod 18 – Úloha B13) – napojí se na tentýž posel.
+  Martina), posli obránců při varování (běží dál v bodu útočníka – war.md) a žádost o pomoc (bod 18
+  – Úloha B13) – napojí se na tentýž posel. Svolání po pyramidě (12c, 12h) už nese (Doplnění při
+  Úloze B9 – svolání poslem).
 
 Doplnění při Úloze B14 (8. 12. 2026, bod 24 – Martin 6. 12. 2026: „Ano smí“; návrh Clauda, kde
 Martin nerozhodl):

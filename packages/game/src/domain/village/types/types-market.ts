@@ -698,6 +698,12 @@ export type MarketMailBody =
    */
   | { kind: 'market-turn'; key: string; returnDay: number }
   /**
+   * Posel pána nese svolání `key` vazalství `vassalageId` (groups.md – 12h, 28; plán
+   * 2026-12-06-groups, Úloha B9): doručení vyřídí krok výpravy (`summonsArrived` – dialog se otevře
+   * vazalovi), do schránky vsi nejde. `caught` – posla chytili, svolání nedorazí (pán se to dozví).
+   */
+  | { kind: 'summons'; vassalageId: string; key: string; caught?: true }
+  /**
    * Kovář nebo partner `key` (výprava `by` `'smith'` / `'kin'`, `groom` – ženich) ze vsi
    * `fromVillageId` se na rozkaz otočil domů: pošta (`turnTrip`) ji zapíše do schránky vsi, která
    * o něj žádala, když vzala jeho nepoužitý příjezd – ves dostane zprávu do kroniky (`trip-turned`).
