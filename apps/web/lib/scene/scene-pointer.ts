@@ -4,6 +4,7 @@ import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { premiumFeaturesOf, surfaceAt, tileOfWorldPoint, type Landscape } from '@bohemia/game';
+import { journeyOfKey } from '../journey-view';
 import type { TileInfo } from '../tile-info';
 import type { SceneVillage } from '../village-view';
 import type { RtsCamera } from './camera';
@@ -88,7 +89,13 @@ export interface PointerDeps {
     y: number,
     project: Project,
   ) => {
-    pose: { journeyId: string; personId: number | null; villageId?: string; alone?: true };
+    pose: {
+      journeyId: string;
+      personId: number | null;
+      villageId?: string;
+      alone?: true;
+      captive?: true;
+    };
     distance: number;
   } | null;
   /**
@@ -382,6 +389,14 @@ export class ScenePointer {
       const id = rider.pose.personId;
       const village = rider.pose.villageId;
       if (id === null) return { kind: 'visitor', journeyId: rider.pose.journeyId };
+      // zajatec vlastní výpravy – ves a číslo (Úloha 6 plánu 2026-12-08-captives-forest-herds)
+      if (rider.pose.captive && village !== undefined) {
+        return {
+          kind: 'captives',
+          journeyId: journeyOfKey(rider.pose.journeyId),
+          refs: [{ villageId: village, personId: id }],
+        };
+      }
       return {
         kind: 'person',
         id,

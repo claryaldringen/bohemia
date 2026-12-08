@@ -421,9 +421,9 @@ export function horseWorkScript(
  */
 export function joinScripts(people: readonly RiderPose[], ctx: ChoreoContext): Chase[] {
   return people.map((p): Chase => {
-    const from =
-      (p.personId === null ? null : (ctx.figureAt(p.personId) ?? ctx.yard.entryOf(p.personId))) ??
-      ctx.yard.door;
+    // zajatec postavu vsi nemá – číslo patří jeho vsi (Úloha 6 plánu 2026-12-08-captives-forest-herds)
+    const id = p.captive ? null : p.personId;
+    const from = (id === null ? null : (ctx.figureAt(id) ?? ctx.yard.entryOf(id))) ?? ctx.yard.door;
     const pace = p.mounted ? CATCH_M_S.mounted : CATCH_M_S.foot;
     // ke hloučku po cestě postav (dveřmi a brankou dvorce – D49), ne rovně přes zdi a ploty
     const points = route(ctx, from, { x: p.x, z: p.z });
@@ -434,7 +434,7 @@ export function joinScripts(people: readonly RiderPose[], ctx: ChoreoContext): C
     const viaS = walked / pace;
     return {
       key: p.key,
-      personId: p.personId,
+      personId: id,
       mounted: p.mounted,
       // hlouček mezitím popojede – na dohnání stejně dlouho jako cesta (nejméně MIN_S)
       total: viaS + Math.max(MIN_S, viaS),
@@ -529,7 +529,8 @@ export function arrivalScript(
   const yard = ctx.yard;
   const taken = new Set<number>();
   for (const p of group) {
-    const entry = (p.personId === null ? null : yard.entryOf(p.personId)) ?? yard.door;
+    // zajatec dům ve vsi nemá – jde k brance dvorce (Úloha 6 plánu 2026-12-08-captives-forest-herds)
+    const entry = (p.personId === null || p.captive ? null : yard.entryOf(p.personId)) ?? yard.door;
     const pace = p.mounted ? CATCH_M_S.mounted : CATCH_M_S.foot;
     const path = new Path({ x: p.x, z: p.z });
     const horse =
@@ -773,7 +774,10 @@ export class ExpeditionLeave {
         }
       }
       // noví lidé u domova se připojí od své postavy vsi (jakmile je hlouček nakreslí)
-      const arrivals = j.men.filter((m) => !this.known.has(m.key) && m.personId !== null);
+      // zajatec postavu vsi nemá – nepřipojuje se od ní (Úloha 6 plánu 2026-12-08-captives-forest-herds)
+      const arrivals = j.men.filter(
+        (m) => !this.known.has(m.key) && m.personId !== null && m.captive === undefined,
+      );
       if (play && arrivals.length > 0 && near(j.pos, j.home, HOME_REACH_M)) {
         this.leaves.push({
           kind: 'joining',

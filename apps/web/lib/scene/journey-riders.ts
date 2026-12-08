@@ -48,6 +48,12 @@ export interface SceneJourneyMan extends Pick<
   look: JourneyLook;
   /** Sesedl a vede koně za uzdu (jde pěšky, kůň vedle něj). */
   led: boolean;
+  /**
+   * Zajatec (groups.md, řádky 39–40; Úloha 6 plánu 2026-12-08-captives-forest-herds) – pouta nad
+   * hlavou; `villageId` – jeho ves (u vlastní skupiny s `personId` ho výběr adresuje vsí a číslem,
+   * u cizí prázdné). Chybí – člověk skupiny.
+   */
+  captive?: { villageId: string };
 }
 
 /** Vzhled člověka výpravy ve scéně. */
@@ -133,8 +139,10 @@ export interface RiderPose {
   own: boolean;
   key: string;
   personId: number | null;
-  /** Ves osoby `personId`, není-li to ves scény (`SceneJourney.villageId`). */
+  /** Ves osoby `personId`, není-li to ves scény (`SceneJourney.villageId`); zajatec – jeho ves. */
   villageId?: string;
+  /** Zajatec (`SceneJourneyMan.captive`) – pouta nad hlavou, výběr jako zajatec; jinak chybí. */
+  captive?: true;
   x: number;
   z: number;
   /** Kam hledí (jednotkový vektor). */
@@ -153,6 +161,21 @@ export interface RiderPose {
    * pohyb paže jako u palisády ohněm ve fázi hoření); jinak chybí.
    */
   work?: 'fell' | 'seed';
+}
+
+/**
+ * Kdo je postava: osoba a ves hloučku (`SceneJourney.villageId`), zajatec – jeho ves a značka (výběr
+ * ho adresuje vsí a číslem – čísla lidí se mezi vsemi opakují).
+ */
+function identityOf(
+  j: SceneJourney,
+  m: SceneJourneyMan,
+): Pick<RiderPose, 'personId' | 'villageId' | 'captive'> {
+  if (m.captive) return { personId: m.personId, villageId: m.captive.villageId, captive: true };
+  return {
+    personId: m.personId,
+    ...(j.villageId === undefined ? {} : { villageId: j.villageId }),
+  };
 }
 
 /** Bod hloučku ve světě: střed, směr a místo (vpravo, vpřed) – jako pochod (army.ts). */
@@ -190,8 +213,7 @@ export function journeyFormation(j: SceneJourney, heading: Pos): RiderPose[] {
     journeyId: j.journeyId,
     own: j.own,
     key: m.key,
-    personId: m.personId,
-    ...(j.villageId === undefined ? {} : { villageId: j.villageId }),
+    ...identityOf(j, m),
     x: p.x,
     z: p.z,
     hx: heading.x,
@@ -245,8 +267,7 @@ function cutFormation(
       journeyId: j.journeyId,
       own: j.own,
       key: m.key,
-      personId: m.personId,
-      ...(j.villageId === undefined ? {} : { villageId: j.villageId }),
+      ...identityOf(j, m),
       x: p.x,
       z: p.z,
       hx: axis.x,
@@ -289,8 +310,7 @@ function lightFormation(j: SceneJourney, at: Pos): RiderPose[] {
       journeyId: j.journeyId,
       own: j.own,
       key: m.key,
-      personId: m.personId,
-      ...(j.villageId === undefined ? {} : { villageId: j.villageId }),
+      ...identityOf(j, m),
       x: at.x + out.x * r,
       z: at.z + out.z * r,
       // čelem ke stavbě
@@ -725,7 +745,26 @@ export function selectedRider(
   villageId?: string,
 ): RiderPose | null {
   if (personId === null) return null;
-  return poses.find((p) => p.own && p.personId === personId && p.villageId === villageId) ?? null;
+  return (
+    poses.find(
+      (p) => p.own && !p.captive && p.personId === personId && p.villageId === villageId,
+    ) ?? null
+  );
+}
+
+/**
+ * Vybraný zajatec vlastní výpravy (ves a číslo – Úloha 6 plánu 2026-12-08-captives-forest-herds),
+ * jak je nakreslený; není-li ve scéně, null.
+ */
+export function selectedCaptive(
+  poses: readonly RiderPose[],
+  ref: { villageId: string; personId: number },
+): RiderPose | null {
+  return (
+    poses.find(
+      (p) => p.own && p.captive && p.personId === ref.personId && p.villageId === ref.villageId,
+    ) ?? null
+  );
 }
 
 /** Klik do tolika CSS px od průmětu muže výjezdu (od nohou po hlavu) ho vybere. */

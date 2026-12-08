@@ -26,8 +26,8 @@ import {
 // Útok skupiny na ves (groups.md – body 1, 2, 10 a 15; plán 2026-12-06-groups – Úloha B4b), hra
 // s workerem: skupina vojvody A stojí na mapě vsi B (B před vojskem utíká – výchozí postoj). A přejde
 // na cizí mapu (portrét v liště), tlačítko Útok a klik na dům B – nájezd, válka prvním útokem.
-// Pobít / Odvést / Nechat v panelu skupiny (Nechat, pak Odvést), po boji kořist v panelu, Domů
-// a návrat.
+// Tlačítka Pobít / Odvést / Nechat nejsou (vzdaný je zajatec – groups.md, řádek 39), po boji kořist
+// v panelu, Domů a návrat.
 
 const WORKER_DIR = path.join(import.meta.dirname, '../../worker');
 let worker: ChildProcess | null = null;
@@ -97,10 +97,6 @@ async function cellOf(settlementId: string): Promise<{ x: number; y: number }> {
   return cell!;
 }
 
-/** Stisknutá volba ke vzdaným v panelu skupiny (`aria-pressed`). */
-const pressed = (page: Page, order: string): Promise<string | null> =>
-  page.getByTestId(`expedition-surrender-${order}`).getAttribute('aria-pressed');
-
 /** Záměry druhu `kind` ve výpravě hráče ze sídla `settlementId` v pořadí (takt a tělo). */
 async function intentsOf(
   settlementId: string,
@@ -151,7 +147,7 @@ async function pauseWorker(
   }
 }
 
-test('Útok skupiny na cizí ves: boj, kořist v panelu, Odvést, návrat', async ({ browser }) => {
+test('Útok skupiny na cizí ves: boj, kořist v panelu, návrat', async ({ browser }) => {
   const ctxs = await Promise.all([browser.newContext(), browser.newContext()]);
   for (const ctx of ctxs) await useUniqueClientIp(ctx);
   const [a, b] = (await Promise.all(ctxs.map((ctx) => ctx.newPage()))) as [Page, Page];
@@ -230,29 +226,10 @@ test('Útok skupiny na cizí ves: boj, kořist v panelu, Odvést, návrat', asyn
     )
     .toBe(true);
 
-  // Pobít / Odvést / Nechat v panelu skupiny – výchozí Odvést; Nechat, pak zpět Odvést. Nájezd na
-  // vyklizenou ves trvá jen pár vteřin skutečného času, a tak worker od útoku stojí (`pauseWorker`)
-  // – tlačítka zůstanou, volby jdou záměrem `surrender` a krok je po rozběhnutí převezme v pořadí
-  await expect.poll(() => pressed(a, 'lead'), { timeout: 60_000 }).toBe('true');
-  const surrenders = async (): Promise<unknown[]> =>
-    (await intentsOf(A.seat.settlementId, 'surrender')).map((i) => i.body.order);
-  await a.getByTestId('expedition-surrender-leave').click();
-  await expect.poll(surrenders, { timeout: 60_000 }).toEqual(['leave']);
-  await a.getByTestId('expedition-surrender-lead').click();
-  await expect.poll(surrenders, { timeout: 60_000 }).toEqual(['leave', 'lead']);
-  const lastTick = Math.max(
-    ...(await intentsOf(A.seat.settlementId, 'surrender')).map((i) => i.tick),
-  );
+  // Pobít / Odvést / Nechat zrušeno (groups.md, řádek 39 – vzdaný je zajatec; Úloha 6 plánu
+  // 2026-12-08-captives-forest-herds): tlačítka v panelu nejsou, nájezd běží dál
+  await expect(a.getByTestId('expedition-surrender-lead')).toHaveCount(0);
   worker?.kill('SIGCONT');
-  await expect
-    .poll(
-      async () => {
-        const s = await journeyOf(A.seat.settlementId);
-        return s && s.tick >= lastTick ? (s.parties[0]?.surrendered ?? 'lead') : null;
-      },
-      { timeout: 120_000, intervals: [1000] },
-    )
-    .toBe('lead');
 
   // válka prvním útokem a po boji kořist v panelu (ikona s číslem)
   await expect

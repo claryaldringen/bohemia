@@ -371,11 +371,25 @@ zajatce zatím neznají – Úloha 6.
 - Consumes: `MemberCaptive` (Úloha 4).
 - Produces: `PartyMemberView.captive?: { homeVillageId: string | null; sinceDay: number }`; `ExpeditionPersonState.captive?: true` (tlačítka Osedlat a Stráž skryté, Útok na něj = zabít).
 
-- [ ] **Step 1: Failing testy:** pohled nese `captive`; `expeditionButtons` se zajatcem – Domů ano, Osedlat a Stráž ne; `ExpeditionButtons` nemá `expedition-surrender-*`; `verifyAttack` na vlastního zajatce projde (jiný vlastní člověk `no-target`).
-- [ ] **Step 2:** FAIL → implementovat; kurzor Útoku nad vlastním zajatcem jako nad nepřítelem.
-- [ ] **Step 3:** e2e `captives.spec.ts` (projekt `worker`, zápis bodu při zastaveném workeru – `placeStopped` z `bridge-attack.spec.ts`): skupina hráče napadne ženy cizí skupiny → ženy stojí jako jeho lidé s pouty, výběr a „Jdi sem“ je pošle, Domů je dovede ke dvorci. `group-raid.spec.ts` – kroky Nechat a Odvést nahradit zajatci u vsi.
-- [ ] **Step 4:** `npm run test && npm run test:e2e` (sériově); snímek obrazovky zajatců (malý) na konec hlášení.
-- [ ] **Step 5:** `docs/code/web-ui.md` (Útok v rozhraní) a `journey.md` (Útok skupiny na ves – Web); commit `feat(web): zajatci jako jednotky ve scéně`.
+- [x] **Step 1: Failing testy:** pohled nese `captive`; `expeditionButtons` se zajatcem – Domů ano, Osedlat a Stráž ne; `ExpeditionButtons` nemá `expedition-surrender-*`; `verifyAttack` na vlastního zajatce projde (jiný vlastní člověk `no-target`).
+- [x] **Step 2:** FAIL → implementovat; kurzor Útoku nad vlastním zajatcem jako nad nepřítelem.
+- [x] **Step 3:** e2e `captives.spec.ts` (projekt `worker`, zápis bodu při zastaveném workeru – `placeStopped` z `bridge-attack.spec.ts`): skupina hráče napadne ženy cizí skupiny → ženy stojí jako jeho lidé s pouty, výběr a „Jdi sem“ je pošle, Domů je dovede ke dvorci. `group-raid.spec.ts` – kroky Nechat a Odvést nahradit zajatci u vsi.
+- [x] **Step 4:** `npm run test && npm run test:e2e` (sériově); snímek obrazovky zajatců (malý) na konec hlášení.
+- [x] **Step 5:** `docs/code/web-ui.md` (Útok v rozhraní) a `journey.md` (Útok skupiny na ves – Web); commit `feat(web): zajatci jako jednotky ve scéně`.
+
+Hotovo – odchylky: zajatci jsou v pohledu zvlášť – `PartyView.captives` (`CaptiveView` – ves
+a číslo, hlouček, vzhled, `homeVillageId`, `sinceDay`), ne `captive` u člena `people`: čísla lidí se
+mezi vsemi opakují a web hledá lidi skupin podle čísla na mnoha místech (tlačítka, hlídka, skupina,
+vůdce). Výběr zajatců je vlastní druh `VillageTarget` `captives` (výprava a ves a číslo každého);
+s vlastními lidmi se zatím nemíchá – klik na zajatce výběr lidí nahradí (otázka pro Martina). Rozkaz
+zajatcům jde `ExpeditionInput.captives` s `people: []` (`commandCaptives` – jen rozkaz), Útok na
+vlastního zajatce cílem `{ captive: PersonRef }` (`verifyCaptive` – zajatec na mapě vůdce výběru),
+ne `journeyId` + `personId` (číslo samo zajatce neurčí). Ikona pout je `war/captive.png` (svg není).
+Pobít / Odvést / Nechat zmizely z webu a vstupu server action; příkaz `surrender` v `application`
+zůstává pro Úlohu 5. e2e `captives.spec.ts` zapíše zajaté ženy do bodu výpravy při zastaveném
+workeru (zajetí po boji ověřují testy jádra Úlohy 4) – boj se ženami cizí skupiny v e2e není;
+`group-raid.spec.ts` jen ověří, že tlačítka Pobít / Odvést / Nechat nejsou – zajatce u vsi doplní
+Úloha 5 (zajetí v nájezdu).
 
 ---
 

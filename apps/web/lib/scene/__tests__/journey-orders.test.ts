@@ -221,3 +221,22 @@ describe('buildingAttackTarget (groups.md – 31–35)', () => {
     expect(buildingAttackTarget({ kind: 'dwelling', id: 3 }, null, true)).toBeNull();
   });
 });
+
+describe('attackTarget – vlastní zajatec (plán 2026-12-08-captives-forest-herds – Úloha 6)', () => {
+  const captive: JourneyHit = {
+    journeyId: 'j1',
+    partyId: 3,
+    own: true,
+    villageId: 'vk',
+    personId: 5,
+    atWar: false,
+    captive: true,
+  };
+  it('tlačítkem Útok – zabít (ves a číslo); pravé tlačítko ani cizí zajatec cílem nejsou', () => {
+    expect(attackTarget(captive, ['j1'], true)).toEqual({
+      captive: { villageId: 'vk', personId: 5 },
+    });
+    expect(attackTarget(captive, ['j1'], false)).toBeNull();
+    expect(attackTarget({ ...captive, own: false, personId: null }, ['j1'], true)).toBeNull();
+  });
+});

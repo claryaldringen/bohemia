@@ -87,6 +87,34 @@ export function GroupBody({
 }
 
 /**
+ * Panel vybraných zajatců (groups.md, řádky 39–40; Úloha 6 plánu 2026-12-08-captives-forest-herds):
+ * pouta s počtem a tlačítko Domů (do vsi věznitele) – Osedlat, Stráž ani Útok zajatec nemá; Jdi
+ * pravým tlačítkem do krajiny. Jako v 0 A.D. – ikony, slova jen v popiscích.
+ */
+export function CaptivesBody({
+  details,
+  expeditionCommand,
+}: {
+  details: Extract<SelectionDetails, { kind: 'captives' }>;
+  expeditionCommand?:
+    ((c: ExpeditionCommand, screen?: { x: number; y: number }) => void) | undefined;
+}): ReactElement {
+  return (
+    <div className="flex items-center gap-3" data-testid="selection-captives">
+      <Tooltip content="Zajatci">
+        <span className="flex items-center gap-1" tabIndex={0}>
+          <img src="/icons/war/captive.png" alt="" width={20} height={20} />
+          <span data-testid="selection-captives-count">{formatInteger(details.count)}</span>
+        </span>
+      </Tooltip>
+      {expeditionCommand && (
+        <ExpeditionButtons people={details.states} command={expeditionCommand} />
+      )}
+    </div>
+  );
+}
+
+/**
  * Vůz ve výběru lidí (groups.md – Rozhodnutí plánu 16, Vozy s jídlem): ikona vozu, venku s číslem
  * obilí na voze (kg); vůz doma bez čísla (obilí naloží při odjezdu), bez volů doma zašedlý – důvod
  * jen v popisku.

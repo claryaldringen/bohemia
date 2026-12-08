@@ -1348,6 +1348,13 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
   ikona a popisek, přepnutí), `use-expedition-orders.behavior.test.tsx` (pravé tlačítko ve
   válce a mimo ni, tlačítko + klik na člověka i zvíře, zrušení), `lib/scene/__tests__/journey-orders.test.ts`
   (`attackTarget`).
+- **Zajatci** (groups.md, řádky 39–40; Úloha 6 plánu 2026-12-08-captives-forest-herds; journey.md –
+  Zajatec jako jednotka – Web): zajatci vlastní výpravy stojí ve scéně jako její lidé s pouty nad
+  hlavou; klik vybere zajatce jeho skupiny (výběr `captives` – ves a číslo, Shift přidá), panel
+  `CaptivesBody` ukáže pouta s počtem a Domů (do vsi věznitele), pravé tlačítko je „Jdi sem“.
+  Osedlat, Stráž ani Útok zajatec nemá. Tlačítko Útok vlastních lidí a klik na vlastního zajatce ho
+  zabije (cíl `{ captive }`; kurzor Útoku jako nad nepřítelem). Tlačítka Pobít / Odvést / Nechat
+  zrušena – vzdaný je zajatec.
 - **Útok na stavbu** (groups.md – Rozhodnutí Martina 31–35; journey.md – Útok skupiny na stavbu):
   tlačítko Útok a klik na most vsi (`bridgeAttackTarget`) – přeseknout; na obydlí, dílnu nebo dvorec
   vsi rodu, se kterým je rod ve válce (`buildingAttackTarget`), – zapálit. V míru je Útok na obydlí

@@ -1893,16 +1893,15 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   `GET /api/journey?map=` (i `&trails`) – `ForeignMap.village` z use-casu `foreignMapVillage`
   (`application/neighbour-trails.ts`: rod vsi `alarmOwners.ownerOf`, války rodu hráče) →
   `bindForeign({ …, village })`. Vstup server action (`lib/expedition-input.ts` – `parseAttack`)
-  bere cíl `{ villageId }` a příkaz `surrender` (`order` `kill` / `lead` / `leave`). Důvod
-  odmítnutí serveru u kurzoru jako u Útoku na skupinu. Panel:
-  `PartyView.raid` (`PartyRaidView` – cíl `target`, volba `surrendered`, kořist `foodKg` lidí a vozů,
-  `livestock` a `led` ze stáda za hloučkem skupiny) → `ExpeditionPersonState.raid` →
-  `expeditionButtons` `surrender` (volba první útočící skupiny výběru) a `loot` (součet za skupiny);
-  `ExpeditionButtons` – tlačítka Pobít / Odvést / Nechat (`SURRENDER_CHOICES`, ikony zajatců,
-  `expedition-surrender-<kill|lead|leave>`, `aria-pressed` = volba skupiny) a kořist ikonami s čísly
-  (`expedition-loot-food` / `-livestock` / `-led`, slova jen v popisku) – v panelu skupiny ve vsi
-  i v rohu cizí mapy. Příkaz z tlačítka nese volbu (`inputOf` v `use-expedition-orders.ts` –
-  `{ kind: 'surrender', order }`; bez `order` ho server odmítl „Neplatný požadavek.“ – oprava B4c).
+  bere cíl `{ villageId }`; příkaz `surrender` už nebere (Pobít / Odvést / Nechat zrušeno – groups.md,
+  řádek 39; Úloha 6 plánu 2026-12-08-captives-forest-herds – vzdaný je zajatec, jednotka věznitele;
+  use-case ho dál přijme, jádro ho od Úlohy 5 v novém bodu zahodí). Důvod odmítnutí serveru
+  u kurzoru jako u Útoku na skupinu. Panel: `PartyView.raid` (`PartyRaidView` – cíl `target`, volba
+  `surrendered` starších bodů, kořist `foodKg` lidí a vozů, `livestock` a `led` ze stáda za hloučkem
+  skupiny) → `ExpeditionPersonState.raid` → `expeditionButtons` `loot` (součet za skupiny);
+  `ExpeditionButtons` – kořist ikonami s čísly (`expedition-loot-food` / `-livestock` / `-led`, slova
+  jen v popisku) – v panelu skupiny ve vsi i v rohu cizí mapy. Zajatce nájezdu ukazuje scéna jako
+  jednotky (Zajatec jako jednotka – Web).
 - **Nájezd ve scéně** (Úloha B4c) – pohled `ExpeditionView.raids` (`RaidView` – `id`, `cell`,
   `villageId`, `parties`, `battle`): běžící boje nájezdů výpravy, boj pro scénu
   `warSceneBattleOf(battle, day, 'attack', forts)` s opevněním napadené vsi (`raidForts` –
@@ -1948,9 +1947,9 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   Nechat, raid-day, jídlo z kořisti, návrat kořisti, vcelku = po kouscích, `raidHostOf`, druhá
   skupina naráz i za boje), `application/__tests__/expedition-view.test.ts` (`PartyView.raid`),
   `foreign-map-village.test.ts`, web `journey-orders.test.ts` (`villageAttackTarget`),
-  `expedition-input.test.ts` (Útok na ves, `surrender`),
-  `ExpeditionButtons.behavior.test.tsx` (Pobít / Odvést / Nechat, kořist),
-  `use-expedition-orders.behavior.test.tsx` (volba s `order`), `expedition-view.test.ts`
+  `expedition-input.test.ts` (Útok na ves, `surrender` neplatný),
+  `ExpeditionButtons.behavior.test.tsx` (kořist, tlačítka Pobít / Odvést / Nechat nejsou),
+  `expedition-view.test.ts`
   (`raids` s hradbami, `herd`), `journey-scene.test.ts` (boj nájezdu, stádo u hloučku),
   `journey-riders.test.ts` (`journeyHerdFigures`), e2e
   `e2e/group-raid.spec.ts` (projekt `worker`: Útok a klik na dům cizí vsi, Nechat a Odvést, válka,
@@ -2451,3 +2450,27 @@ person }`; `CaptiveHome { villageId, playerId, houseId, home }`, `home` null –
   a `captives-taken`, vzdaný útočník předáním hráči cíle, ves zajatého, omezení příkazů, Jdi se
   zajatci, Domů do vsi věznitele, 3 dny – útěk a kupec, Útok na zajatce, jídlo z vozu, vcelku = po
   1 / 7 / 40 taktech).
+- **Web** (Úloha 6 plánu 2026-12-08-captives-forest-herds) – pohled `PartyView.captives`
+  (`CaptiveView` – ves a číslo, hlouček, žena, dítě, raněný, `homeVillageId`, `sinceDay`; v `people`
+  zajatci nejsou – čísla by se pletla s vlastními lidmi, vůdce `leaderId` jen z vlastních);
+  návštěvníci (`ExpeditionVisitor.people`) nesou `captive: true` bez čísla. Scéna: `sceneJourneysOf`
+  přidá zajatce k mužům hloučku (`captiveMen`, klíč `sceneCaptiveKey` – výprava, ves a číslo,
+  `SceneJourneyMan.captive`), postava (`RiderPose`) nese `captive` a ves zajatce (`identityOf`);
+  `ArmyRenderer.writeCaptiveIcons` kreslí pouta `war/captive.png` nad hlavou (natočená ke kameře
+  jako ikony rozkazů), `selectJourneyCaptives` kroužky vybraných (`selectedCaptive`; `selectedRider`
+  zajatce nevezme); scénáře výprav (`expedition-choreo.ts`) zajatce nepřipojují od postav vsi
+  a u domova je vedou k brance dvorce (jejich číslo patří cizí vsi). Výběr: klik na zajatce vlastní výpravy → `VillageTarget` `captives`
+  (`journeyId`, `refs` – ves a číslo; `scene-pointer.ts`), `nextSelection` s `captivesOf` vybere
+  zajatce jeho skupiny, Shift přidá či ubere; s vlastními lidmi se nemíchají. Panel `CaptivesBody`
+  (`selection-captives`, pouta s počtem, tlačítko Domů – `captivesDetails`, `ExpeditionPersonState.captive`:
+  Osedlat, Stráž a Útok ne). Rozkaz: `useExpeditionOrders` pošle `commandExpedition` s vsí výpravy,
+  `people: []` a `captives` (pravé tlačítko jen „Jdi sem“ – zvíře ani nepřítel; Domů) →
+  `commandCaptives` v `expedition.ts` (jen rozkaz, živí zajatci mimo cizí boj, ověření jako rozkaz
+  členům, „Jdi sem“ do dvorce = Domů; záměr `order` s `people: []` a `captives`). Útok na vlastního
+  zajatce: tlačítko Útok a klik na něj (`attackTarget` – `JourneyHit.captive`) → cíl `{ captive }` →
+  `verifyCaptive` (zajatec na mapě vůdce výběru, jinak `no-target`) → `PartyTarget` vlastní výpravy
+  s jeho vsí a číslem (`killCaptive`). Testy: `expedition-view.test.ts`, `expedition-attack.test.ts`
+  (zajatci – rozkaz a Útok), web `expedition-input.test.ts`, `ExpeditionButtons.behavior.test.tsx`,
+  `use-expedition-orders.behavior.test.tsx`, `journey-scene.test.ts`, `journey-orders.test.ts`,
+  `village-selection.test.ts`, e2e `captives.spec.ts` (projekt `worker` – zajaté ženy zapsané do bodu,
+  pouta, výběr, Jdi sem, Domů ke dvorci).

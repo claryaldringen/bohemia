@@ -76,7 +76,14 @@ import { createAnimalMesh, standOnGround, writeAnimalPose } from './livestock';
 import { createBakedFigure, createBlobShadow, type BakedKind } from './plough-team-renderer';
 import { villagerSeconds } from './villager-motion';
 import { FIGURE_SCALE, drivenHerd, type FleeWalk } from './villager-plan';
-import { alarmAt, alarmFigures, alarmMoving, fleeFigures, type SceneAlarm } from './refugee-march';
+import {
+  alarmAt,
+  alarmFigures,
+  alarmMoving,
+  CHILD_FIGURE_SCALE,
+  fleeFigures,
+  type SceneAlarm,
+} from './refugee-march';
 import {
   ExpeditionLeave,
   type ChoreoContext,
@@ -89,6 +96,7 @@ import {
   journeyFigures,
   journeyHerdFigures,
   pickRider,
+  selectedCaptive,
   selectedRider,
   type RiderPose,
   type SceneJourney,
@@ -100,7 +108,7 @@ import { applySeasonRelief } from './season-materials';
 import { RING_SIZE_M, SelectionRing } from './selection-ring';
 import { fightersInRect, pickFighter, type FighterSpot, type ScreenRect } from './fight-pick';
 import type { SceneFightSeats, SceneFighterSeat } from '../journey-view';
-import type { Project } from './villager-pick';
+import { FIGURE_HEIGHT_M, type Project } from './villager-pick';
 import { loadBakedModel } from './villagers';
 
 /** Válka ve scéně – co kreslit (vstup odvozený z jádra – army.ts, villager-plan.ts). */
@@ -168,6 +176,9 @@ const VEIL_CELLS = 160;
 const ICON_M = 2.6;
 const ICON_PX = 64;
 const ORDERS: readonly GroupOrder[] = ['follow-leader', 'attack-all', 'hold-place'];
+/** Pouta nad hlavou zajatce – velikost ikony (m) a odstup nad hlavou (m) (návrh Clauda). */
+const CAPTIVE_ICON_M = 0.9;
+const CAPTIVE_ICON_LIFT_M = 0.5;
 /** Díly obléhání ze `siege.glb` (tools/blender/siege.py) – žebříky a otep. */
 const SIEGE_PARTS = ['ladder-5', 'ladder-7', 'fagot'] as const;
 type SiegePart = (typeof SIEGE_PARTS)[number];
@@ -227,7 +238,11 @@ export class ArmyRenderer {
   private readonly siege = new Map<SiegePart, Mesh>();
   private readonly fire: ClearingFireRenderer;
   private dust: { mesh: Mesh; matrices: Float32Array } | null = null;
-  private readonly icons = new Map<GroupOrder, { mesh: Mesh; matrices: Float32Array }>();
+  /** Ikony rozkazů skupin a pouta zajatců (`captive` – Úloha 6 plánu 2026-12-08-captives-forest-herds). */
+  private readonly icons = new Map<
+    GroupOrder | 'captive',
+    { mesh: Mesh; matrices: Float32Array }
+  >();
   private fog: FogGrid | null = null;
   private seen: Uint8Array | null = null;
   /**
@@ -265,6 +280,8 @@ export class ArmyRenderer {
   /** Vybraná osoba vsi – je-li mužem vlastního výjezdu, kroužek výběru jede s ním. */
   private selectedMen: readonly number[] = [];
   private selectedVillage: string | undefined = undefined;
+  /** Vybraní zajatci vlastní výpravy (ves a číslo) – kroužek pod nimi jako u mužů. */
+  private selectedCaptives: readonly { villageId: string; personId: number }[] = [];
   /** Kroužky výběru mužů výpravy (první – `journeyRing`). */
   private rings: SelectionRing[] = [];
   /** Kde kroužek výběru jezdce právě leží (e2e); null – schovaný. */
@@ -549,6 +566,22 @@ export class ArmyRenderer {
     const fighting = this.fighterSpots.length > 0;
     this.writeRing();
     return was !== null || this.ringAt !== null || fighting;
+  }
+
+  /**
+   * Vybraní zajatci vlastní výpravy (Úloha 6 plánu 2026-12-08-captives-forest-herds): kroužek jede
+   * s nimi jako u mužů. True – změna (překreslit).
+   */
+  selectJourneyCaptives(refs: readonly { villageId: string; personId: number }[]): boolean {
+    const same =
+      this.selectedCaptives.length === refs.length &&
+      this.selectedCaptives.every(
+        (r, k) => r.villageId === refs[k]!.villageId && r.personId === refs[k]!.personId,
+      );
+    if (same) return false;
+    this.selectedCaptives = refs;
+    this.writeRing();
+    return true;
   }
 
   /**
@@ -907,6 +940,7 @@ export class ArmyRenderer {
       this.writeTravellerRings(out.figures, out.animals);
     }
     const icons = orderIcons(battle, march);
+    this.writeCaptiveIcons(camera);
     this.writeFigures(figures, t, frozen);
     this.writeAnimals(animals, t, frozen);
     this.writeShadows(figures, animals);
@@ -1140,6 +1174,37 @@ export class ArmyRenderer {
     }
   }
 
+  /**
+   * Pouta nad hlavou zajatců výprav (groups.md, řádky 39–40; Úloha 6 plánu
+   * 2026-12-08-captives-forest-herds) – ikona `war/captive.png` natočená ke kameře jako ikony rozkazů.
+   */
+  private writeCaptiveIcons(camera: Camera | null): void {
+    const icon = this.icons.get('captive');
+    if (!icon) return;
+    const list = this.riders.filter((p) => p.captive);
+    const view = camera?.getViewMatrix().m;
+    const [rx, ry, rz] = view ? [view[0]!, view[4]!, view[8]!] : [1, 0, 0];
+    const [ux, uy, uz] = view ? [view[1]!, view[5]!, view[9]!] : [0, 1, 0];
+    if (icon.matrices.length < Math.max(1, list.length) * 16) {
+      icon.matrices = new Float32Array(Math.max(1, list.length) * 2 * 16);
+      icon.mesh.thinInstanceSetBuffer('matrix', icon.matrices, 16, false);
+    }
+    const m = CAPTIVE_ICON_M;
+    list.forEach((p, i) => {
+      const o = i * 16;
+      const tall = FIGURE_HEIGHT_M * (p.look === 'child' ? CHILD_FIGURE_SCALE : 1);
+      const y = this.env.groundHeight(p.x, p.z) + tall + CAPTIVE_ICON_LIFT_M;
+      icon.matrices.set([rx * m, ry * m, rz * m, 0, ux * m, uy * m, uz * m, 0], o);
+      icon.matrices.set(
+        [ry * uz - rz * uy, rz * ux - rx * uz, rx * uy - ry * ux, 0, p.x, y, p.z, 1],
+        o + 8,
+      );
+    });
+    icon.mesh.thinInstanceCount = list.length;
+    icon.mesh.setEnabled(list.length > 0);
+    if (list.length > 0) icon.mesh.thinInstanceBufferUpdated('matrix');
+  }
+
   /** Ikony rozkazů – čtverce natočené ke kameře (bez kamery k jihu). */
   private writeIcons(icons: readonly OrderIcon[], camera: Camera | null): void {
     const view = camera?.getViewMatrix().m;
@@ -1176,9 +1241,10 @@ export class ArmyRenderer {
 
   /** Kroužky výběru pod vybranými muži výpravy, jak jsou nakreslení; nikdo – schované. */
   private writeRing(): void {
-    const poses = this.selectedMen
-      .map((id) => selectedRider(this.riders, id, this.selectedVillage))
-      .filter((pose): pose is RiderPose => pose !== null);
+    const poses = [
+      ...this.selectedMen.map((id) => selectedRider(this.riders, id, this.selectedVillage)),
+      ...this.selectedCaptives.map((ref) => selectedCaptive(this.riders, ref)),
+    ].filter((pose): pose is RiderPose => pose !== null);
     this.ringAt = poses[0] ? { x: poses[0].x, z: poses[0].z } : null;
     const ground = this.env.groundHeight;
     const size = RING_SIZE_M * FIGURE_SCALE;
@@ -1394,6 +1460,7 @@ export class ArmyRenderer {
       }
       this.pits = pit;
       for (const order of ORDERS) this.icons.set(order, this.createIcon(order));
+      this.icons.set('captive', this.createCaptiveIcon());
       for (const m of [
         this.shadow,
         this.dust,
@@ -1418,17 +1485,14 @@ export class ArmyRenderer {
     return this.loading;
   }
 
+  /** Pouta zajatce – čtverec s ikonou `war/captive.png` (jako ikona rozkazu). */
+  private createCaptiveIcon(): { mesh: Mesh; matrices: Float32Array } {
+    const texture = new Texture('/icons/war/captive.png', this.scene, false, true);
+    return this.iconMesh('army-captive', texture);
+  }
+
   /** Ikona rozkazu – čtverec s texturou (kreslí se přes vše, bez světla). */
   private createIcon(order: GroupOrder): { mesh: Mesh; matrices: Float32Array } {
-    const mesh = new Mesh(`army-order-${order}`, this.scene);
-    const data = new VertexData();
-    data.positions = [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0];
-    data.uvs = [0, 0, 1, 0, 1, 1, 0, 1];
-    data.indices = [0, 1, 2, 0, 2, 3];
-    data.applyToMesh(mesh);
-    mesh.isPickable = false;
-    mesh.alwaysSelectAsActiveMesh = true;
-    mesh.alphaIndex = 9;
     const texture = RawTexture.CreateRGBATexture(
       orderIconPixels(order, ICON_PX),
       ICON_PX,
@@ -1438,9 +1502,23 @@ export class ArmyRenderer {
       false,
       Texture.TRILINEAR_SAMPLINGMODE,
     );
+    return this.iconMesh(`army-order-${order}`, texture);
+  }
+
+  /** Čtverec s texturou `texture` natočený ke kameře maticí instance (přes vše, bez světla). */
+  private iconMesh(name: string, texture: Texture): { mesh: Mesh; matrices: Float32Array } {
+    const mesh = new Mesh(name, this.scene);
+    const data = new VertexData();
+    data.positions = [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0];
+    data.uvs = [0, 0, 1, 0, 1, 1, 0, 1];
+    data.indices = [0, 1, 2, 0, 2, 3];
+    data.applyToMesh(mesh);
+    mesh.isPickable = false;
+    mesh.alwaysSelectAsActiveMesh = true;
+    mesh.alphaIndex = 9;
     texture.hasAlpha = true;
-    texture.name = `army-order-${order}`;
-    const material = new StandardMaterial(`army-order-${order}-material`, this.scene);
+    texture.name = name;
+    const material = new StandardMaterial(`${name}-material`, this.scene);
     material.diffuseTexture = texture;
     material.useAlphaFromDiffuseTexture = true;
     material.disableLighting = true;

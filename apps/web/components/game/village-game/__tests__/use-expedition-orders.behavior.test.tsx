@@ -289,17 +289,52 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
   });
 });
 
-describe('useExpeditionOrders – Pobít / Odvést / Nechat (Úloha B4c)', () => {
-  it('tlačítko pošle volbu i s `order` – server příkaz bez ní odmítne jako neplatný', async () => {
+describe('useExpeditionOrders – zajatci (Úloha 6 plánu 2026-12-08-captives-forest-herds)', () => {
+  /** Výprava Lhoty (v1) s vlastním člověkem 5 a zajatou ženou Kněžic s týmž číslem 5. */
+  function withCaptive(): ExpeditionView {
+    const view = expedition('v1', 'j1', [5]);
+    view.parties[0]!.captives = [
+      {
+        villageId: 'vk',
+        personId: 5,
+        group: 0,
+        female: true,
+        child: false,
+        wounded: false,
+        homeVillageId: 'vk',
+        sinceDay: 1,
+      },
+    ];
+    return view;
+  }
+  const captives: VillageTarget = {
+    kind: 'captives',
+    journeyId: 'j1',
+    refs: [{ villageId: 'vk', personId: 5 }],
+  };
+
+  it('pravé tlačítko pošle rozkaz zajatcům – ves výpravy, lidé prázdní, zajatci vsí a číslem', async () => {
     commandExpedition.mockResolvedValue({ ok: true });
-    mount({ kind: 'person', id: 5 }, [person(5, 30)]);
-    await act(async () => latest!.command({ kind: 'surrender', order: 'leave' }));
+    const { mode } = mount(captives, [person(5, 30)], { views: [withCaptive()] });
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
     await flush();
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
-      people: [5],
-      command: { kind: 'surrender', order: 'leave' },
+      people: [],
+      captives: [{ villageId: 'vk', personId: 5 }],
+      command: { kind: 'go', pos: { x: 10, z: 20 }, cell: { x: 2, y: 3 } },
     });
+  });
+
+  it('tlačítka zajatce – Domů ano; klik na zajatce vybere zajatce jeho skupiny', () => {
+    mount(captives, [person(5, 30)], { views: [withCaptive()] });
+    expect(latest!.buttons).toEqual([
+      expect.objectContaining({ personId: 5, captive: true, inParty: true, rider: false }),
+    ]);
+    expect(latest!.captivesOf('j1', { villageId: 'vk', personId: 5 })).toEqual([
+      { villageId: 'vk', personId: 5 },
+    ]);
+    expect(latest!.captivesOf('j1', { villageId: 'v1', personId: 5 })).toBeNull();
   });
 });
 

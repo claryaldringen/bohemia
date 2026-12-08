@@ -225,6 +225,11 @@ export interface ExpeditionVisitor {
     led: boolean;
     female: boolean;
     child: boolean;
+    /**
+     * Zajatec skupiny (Úloha 6 plánu 2026-12-08-captives-forest-herds) – scéna ho kreslí s pouty
+     * (i u cizí skupiny); `personId` je pak null. Chybí – vlastní člověk skupiny.
+     */
+    captive?: true;
   }[];
   /**
    * Co výprava ve vsi hráče zničila a ves se to dozví až další herní den (`journeyWrecks`; groups.md
@@ -394,7 +399,7 @@ async function visitorsOf(
       if (seen.length === 0) continue;
       const ids = new Set(seen.map((g) => g.id));
       const active = membersOf(state, party.id).filter((m) => m.status === 'active');
-      const leaderName = partyLeader(active)?.name ?? null;
+      const leaderName = partyLeader(active.filter((m) => m.captive === undefined))?.name ?? null;
       visitors.push({
         journeyId: state.id,
         partyId: party.id,
@@ -422,13 +427,15 @@ async function visitorsOf(
         people: active
           .filter((m) => ids.has(m.group))
           .map((m) => ({
-            personId: mine ? m.ref.personId : null,
+            // zajatce výběr čísla neadresuje – čísla lidí se mezi vsemi opakují (Úloha 6)
+            personId: mine && m.captive === undefined ? m.ref.personId : null,
             group: m.group,
             lord: m.lord,
             mounted: m.mounted,
             led: m.horse === 'led',
             female: m.female === true,
             child: m.bornDay !== undefined && ageGroupOf(m.bornDay, state.day) === 'child',
+            ...(m.captive === undefined ? {} : { captive: true as const }),
           })),
         ...(wrecks ? { wrecks } : {}),
       });

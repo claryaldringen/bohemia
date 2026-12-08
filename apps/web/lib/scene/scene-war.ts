@@ -43,6 +43,11 @@ export interface JourneyHit {
   raidVillageId?: string;
   /** Kupec v boji přepadení karavany – Útok na karavanu (`attackTarget`, Úloha B14). */
   caravanKey?: string;
+  /**
+   * Zajatec (Úloha 6 plánu 2026-12-08-captives-forest-herds) – `villageId` je jeho ves; Útok na
+   * vlastního ho zabije (`attackTarget`). Jinak chybí.
+   */
+  captive?: true;
 }
 
 /** Žádní bojovníci boje skupin (stálý odkaz – `setFightSeats` pozná, že se nic nezměnilo). */
@@ -103,6 +108,8 @@ export class SceneWarView {
   private selectedMen: readonly number[] = [];
   /** Ves vybraných lidí, není-li to ves scény (`VillageTarget.villageId`). */
   private selectedVillage: string | undefined = undefined;
+  /** Vybraní zajatci vlastní výpravy (ves a číslo) – kroužek pod nimi. */
+  private selectedCaptives: readonly { villageId: string; personId: number }[] = [];
   /** Stopa rodu pro mlhu cizí mapy výjezdu; null – bez mlhy výjezdu (army-renderer.ts). */
   private trail: readonly (readonly [number, number])[] | null = null;
   /** Pásy cest nad závojem (mapa rodu nebo vazala – army-renderer.ts `setLitBands`). */
@@ -152,6 +159,7 @@ export class SceneWarView {
     this.army.setExpeditionYard(this.yard);
     this.army.setChoreoPeople(this.people);
     this.army.selectJourneyMen(this.selectedMen, this.selectedVillage);
+    this.army.selectJourneyCaptives(this.selectedCaptives);
     this.army.setFightSeats(this.shownSeats());
     if (this.war) this.army.set(this.war, Date.now(), this.deps.reducedMotion(), null);
     if (this.journeys.length > 0) {
@@ -367,7 +375,13 @@ export class SceneWarView {
     y: number,
     project: Project,
   ): {
-    pose: { journeyId: string; personId: number | null; villageId?: string; alone?: true };
+    pose: {
+      journeyId: string;
+      personId: number | null;
+      villageId?: string;
+      alone?: true;
+      captive?: true;
+    };
     distance: number;
   } | null {
     const rider = this.riderHit(x, y, project);
@@ -426,13 +440,16 @@ export class SceneWarView {
     if (!hit) return null;
     const journey = this.journeys.find((j) => j.journeyId === hit.pose.journeyId);
     if (journey?.partyId === undefined) return null;
+    // zajatec – ves a číslo z postavy (čísla lidí se mezi vsemi opakují)
+    const village = hit.pose.captive ? hit.pose.villageId : journey.villageId;
     return {
       journeyId: journeyOfKey(journey.journeyId),
       partyId: journey.partyId,
       own: journey.own,
-      ...(journey.villageId !== undefined ? { villageId: journey.villageId } : {}),
+      ...(village !== undefined ? { villageId: village } : {}),
       personId: hit.pose.personId,
       atWar: journey.atWar === true,
+      ...(hit.pose.captive ? { captive: true as const } : {}),
     };
   }
 
@@ -452,6 +469,12 @@ export class SceneWarView {
    * sebou kroužek výběru, který jede s ním – vybraný zůstane vybraný i po odjezdu z vsi (journey.md
    * – Výběr).
    */
+  /** Vybraní zajatci vlastní výpravy – kroužek jede s nimi (Úloha 6 plánu 2026-12-08-captives-forest-herds). */
+  selectJourneyCaptives(refs: readonly { villageId: string; personId: number }[]): void {
+    this.selectedCaptives = refs;
+    if (this.army?.selectJourneyCaptives(refs)) this.deps.requestRender();
+  }
+
   selectJourneyMen(personIds: readonly number[], villageId?: string): void {
     this.selectedMen = personIds;
     this.selectedVillage = villageId;

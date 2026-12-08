@@ -17,7 +17,7 @@ import {
   sceneJourneysOf,
 } from '../journey-view';
 import { selectedPartyKeys } from '../scene/journey-marker';
-import { journeyFormation, selectedRider } from '../scene/journey-riders';
+import { journeyFormation, selectedCaptive, selectedRider } from '../scene/journey-riders';
 import { sceneLabor } from '../village-view-scene';
 import { dayRoster } from '../scene/villager-plan';
 
@@ -618,5 +618,33 @@ describe('boj skupin ve scéně (plán 2026-12-06-groups – Úloha A4)', () => 
       villageId: 'v1',
     });
     expect(other?.herd).toBeUndefined();
+  });
+});
+
+describe('zajatci ve scéně (plán 2026-12-08-captives-forest-herds – Úloha 6)', () => {
+  it('zajatec je postava hloučku s pouty, vlastním klíčem a vsí; výběr vlastního čísla ho nevezme', () => {
+    const own = view();
+    own.parties[0]!.captives = [
+      {
+        villageId: 'vk',
+        personId: 9,
+        group: 0,
+        female: true,
+        child: false,
+        wounded: false,
+        homeVillageId: 'vk',
+        sinceDay: 3,
+      },
+    ];
+    const [hlouček] = sceneJourneysOf({ own: [own], visitors: [], cell: HOME, villageId: 'v1' });
+    const captive = hlouček!.men.find((m) => m.captive)!;
+    expect(captive).toMatchObject({ personId: 9, look: 'woman', captive: { villageId: 'vk' } });
+    expect(captive.key).not.toBe(hlouček!.men.find((m) => m.personId === 9 && !m.captive)!.key);
+    const poses = journeyFormation(hlouček!, { x: 1, z: 0 });
+    expect(poses.find((p) => p.captive)).toMatchObject({ personId: 9, villageId: 'vk' });
+    // vlastní člověk 9 (ves scény) je jiná postava než zajatá žena 9 z Kněžic
+    expect(selectedRider(poses, 9)?.captive).toBeUndefined();
+    expect(selectedCaptive(poses, { villageId: 'vk', personId: 9 })?.captive).toBe(true);
+    expect(selectedCaptive(poses, { villageId: 'v1', personId: 9 })).toBeNull();
   });
 });

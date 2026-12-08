@@ -11,6 +11,7 @@ import {
   followConstruction,
   nextSelection,
   peopleTarget,
+  type CaptivesOf,
   type PartyOf,
   presentTarget,
 } from '@/lib/scene/village-selection';
@@ -48,7 +49,7 @@ export function useSelection({
   sceneVillage: SceneVillage;
   viewRef: RefObject<VillageView | null>;
   /** Kdo je ve které skupině venku (klik na člena vybere celou skupinu; plní `VillageGame`). */
-  partiesRef?: RefObject<{ partyOf: PartyOf } | null>;
+  partiesRef?: RefObject<{ partyOf: PartyOf; captivesOf?: CaptivesOf } | null>;
 }): Selection {
   const [selected, setSelected] = useState<VillageTarget | null>(null);
   // Výběr kliknutím do scény (s Ctrl / Shift přidá nebo ubere obydlí; klik na pole či sad vybere
@@ -64,7 +65,14 @@ export function useSelection({
             describeTarget(target, sceneVillageRef.current, viewRef.current?.roads),
           );
         setSelected((prev) =>
-          nextSelection(prev, target, additive, double, partiesRef?.current?.partyOf),
+          nextSelection(
+            prev,
+            target,
+            additive,
+            double,
+            partiesRef?.current?.partyOf,
+            partiesRef?.current?.captivesOf,
+          ),
         );
       }),
     [scene, viewRef, partiesRef],

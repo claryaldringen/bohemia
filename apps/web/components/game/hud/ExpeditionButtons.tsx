@@ -3,7 +3,6 @@ import { patrolBlocks, type ExpeditionCommand } from '@bohemia/game';
 import { useDismiss } from '@/hooks/use-dismiss';
 import {
   expeditionButtons,
-  SURRENDER_CHOICES,
   type AttackAim,
   type ButtonState,
   type ExpeditionPersonState,
@@ -208,8 +207,8 @@ export function ExpeditionButtons({
   const states = expeditionButtons(people);
   const kinds = (['saddle', 'dismount', 'home'] as const).filter((k) => states[k] !== 'hidden');
   const attacks = attack !== null && states.attack !== 'hidden';
-  const { surrender, loot } = states;
-  if (kinds.length === 0 && !patrol && !attacks && surrender === null && loot === null) return null;
+  const { loot } = states;
+  if (kinds.length === 0 && !patrol && !attacks && loot === null) return null;
   return (
     <div className="flex items-center gap-1.5" data-testid="expedition-buttons">
       {kinds.map((kind) => {
@@ -236,24 +235,6 @@ export function ExpeditionButtons({
       })}
       {patrol && <PatrolGuide patrol={patrol} placement={placement} />}
       {attack && <AttackButton state={states.attack} attack={attack} placement={placement} />}
-      {surrender !== null &&
-        SURRENDER_CHOICES.map((c) => (
-          <Tooltip key={c.order} content={c.label} placement={placement}>
-            <button
-              type="button"
-              data-testid={`expedition-surrender-${c.order}`}
-              aria-label={c.label}
-              aria-pressed={surrender === c.order}
-              className={`hud-icon-button h-9 w-9 ${surrender === c.order ? 'ring-2 ring-amber-300' : ''}`}
-              onClick={(e) => {
-                command({ kind: 'surrender', order: c.order }, { x: e.clientX, y: e.clientY });
-                e.currentTarget.blur();
-              }}
-            >
-              <img src={c.icon} alt="" width={64} height={64} className="h-full w-full" />
-            </button>
-          </Tooltip>
-        ))}
       {loot && <LootNumbers loot={loot} placement={placement} />}
     </div>
   );

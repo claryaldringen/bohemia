@@ -1,4 +1,9 @@
-import { cleanPatrolSettings, validPatrolSettings, type ExpeditionCommand } from '@bohemia/game';
+import {
+  cleanPatrolSettings,
+  validPatrolSettings,
+  type ExpeditionCommand,
+  type PersonRef,
+} from '@bohemia/game';
 import { parseJourneyOrder } from './journey-input';
 import { villageIdOf } from './village-input';
 
@@ -21,6 +26,31 @@ function parsePeople(value: unknown): number[] | null {
     ids.push(id as number);
   }
   return new Set(ids).size === ids.length ? ids : null;
+}
+
+/**
+ * Zajatci (Úloha 6 plánu 2026-12-08-captives-forest-herds): 1–200 dvojic `{ villageId, personId }`
+ * (neprázdné id vsi nejvýš 64 znaků, nezáporné celé číslo, nic navíc) bez duplicit; jinak null.
+ */
+function parseCaptives(value: unknown): PersonRef[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_PEOPLE) return null;
+  const out: PersonRef[] = [];
+  for (const item of value) {
+    const ref = parseRef(item);
+    if (ref === null) return null;
+    out.push(ref);
+  }
+  const keys = new Set(out.map((r) => `${r.villageId}:${r.personId}`));
+  return keys.size === out.length ? out : null;
+}
+
+/** Člověk `{ villageId, personId }` – zajatec (ves a číslo); jinak null. */
+function parseRef(value: unknown): PersonRef | null {
+  if (!isRecord(value) || Object.keys(value).length !== 2) return null;
+  const { villageId, personId } = value;
+  if (typeof villageId !== 'string' || villageId.length === 0 || villageId.length > 64) return null;
+  if (!Number.isSafeInteger(personId) || (personId as number) < 0) return null;
+  return { villageId, personId: personId as number };
 }
 
 /** Nejvíc vozů v jednom výběru – jako `MAX_CARTS` use-casu (ochrana vstupu). */
@@ -47,6 +77,12 @@ function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
     return null;
   }
   const id = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+  // Útok na vlastního zajatce (Úloha 6 plánu 2026-12-08-captives-forest-herds): `{ captive: { villageId,
+  // personId } }`, nic navíc
+  if ('captive' in target) {
+    const captive = Object.keys(target).length === 1 ? parseRef(target.captive) : null;
+    return captive === null ? null : { kind: 'attack', target: { captive }, force };
+  }
   // Útok na karavanu kupců (Úloha B14): `{ caravanKey }` – neprázdný klíč (nejvýš 64 znaků), nic navíc
   if ('caravanKey' in target) {
     const { caravanKey } = target;
@@ -102,19 +138,12 @@ function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
 /**
  * Příkaz: Jdi sem (i s mapou `cell`), Přes okraj, Domů, Osedlat, Sesednout, Útok na zvíře,
  * nastavení hlídky (`patrol` – platné `PatrolSettings` jen s poli tvaru, nebo null), Útok na
- * skupinu nebo ves (`parseAttack`), Pobít / Odvést / Nechat (`surrender`); jinak null.
+ * skupinu nebo ves (`parseAttack`); jinak null. Pobít / Odvést / Nechat zrušeno (groups.md,
+ * řádek 39 – vzdaný je zajatec).
  */
 function parseCommand(value: unknown): ExpeditionCommand | null {
   if (!isRecord(value)) return null;
   if (value.kind === 'attack') return parseAttack(value);
-  // Pobít / Odvést / Nechat (Úloha B4b)
-  if (value.kind === 'surrender') {
-    const { order } = value;
-    if (Object.keys(value).length !== 2) return null;
-    return order === 'kill' || order === 'lead' || order === 'leave'
-      ? { kind: 'surrender', order }
-      : null;
-  }
   if (value.kind === 'saddle' || value.kind === 'dismount' || value.kind === 'strike') {
     return Object.keys(value).length === 1 ? { kind: value.kind } : null;
   }
@@ -140,7 +169,9 @@ function parseCommand(value: unknown): ExpeditionCommand | null {
 }
 
 /**
- * `{ villageId, people, carts?, command }` – příkaz vybraným lidem vsi. `command` je rozkaz jako
+ * `{ villageId, people, carts?, captives?, command }` – příkaz vybraným lidem vsi. Se zajatci
+ * (`captives` – `parseCaptives`) je `people` prázdné: zajatcům výpravy vsi jde jen rozkaz (rozhodne
+ * use-case). `command` je rozkaz jako
  * u `parseJourneyOrder` (`go` smí mít navíc `cell`), `{ kind: 'saddle' | 'dismount' | 'strike' }`,
  * `{ kind: 'patrol', settings }` (patrols.md – Co hráč vidí), nebo Útok na skupinu (`attack`).
  * `carts` – vybrané vozy vsi (Úloha B2 – vozy s jídlem, `parseCarts`); co s nimi, rozhodne use-case.
@@ -149,15 +180,28 @@ export function parseExpeditionInput(raw: unknown): {
   villageId: string;
   people: number[];
   carts?: number[];
+  captives?: PersonRef[];
   command: ExpeditionCommand;
 } | null {
   if (!isRecord(raw)) return null;
   const withCarts = 'carts' in raw;
-  if (Object.keys(raw).length !== (withCarts ? 4 : 3)) return null;
+  const withCaptives = 'captives' in raw;
+  if (Object.keys(raw).length !== 3 + Number(withCarts) + Number(withCaptives)) return null;
   const villageId = villageIdOf(raw);
-  const people = parsePeople(raw.people);
+  const captives = withCaptives ? parseCaptives(raw.captives) : null;
+  const people =
+    withCaptives && Array.isArray(raw.people) && raw.people.length === 0
+      ? []
+      : parsePeople(raw.people);
   const carts = withCarts ? parseCarts(raw.carts) : [];
   const command = parseCommand(raw.command);
   if (villageId === null || people === null || carts === null || command === null) return null;
-  return { villageId, people, ...(carts.length > 0 ? { carts } : {}), command };
+  if (withCaptives && captives === null) return null;
+  return {
+    villageId,
+    people,
+    ...(carts.length > 0 ? { carts } : {}),
+    ...(captives === null ? {} : { captives }),
+    command,
+  };
 }

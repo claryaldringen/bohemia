@@ -7,6 +7,7 @@ import {
   selectedOrchardSquare,
   selectedVineyardSquare,
   wholeTarget,
+  type CaptiveRef,
   type VillageTarget,
 } from './village-picking';
 
@@ -93,6 +94,36 @@ function nextCartSelection(
  */
 export type PartyOf = (personId: number, villageId: string | undefined) => readonly number[] | null;
 
+/** Zajatci skupiny, ve které je zajatec `ref` výpravy `journeyId`; není – null. */
+export type CaptivesOf = (journeyId: string, ref: CaptiveRef) => readonly CaptiveRef[] | null;
+
+const captiveKey = (r: CaptiveRef): string => `${r.villageId}:${r.personId}`;
+
+/**
+ * Klik na zajatce (Úloha 6 plánu 2026-12-08-captives-forest-herds; jako jednotky v 0 A.D.): bez
+ * modifikátoru vybere zajatce jeho skupiny (`captivesOf`), s Ctrl / Shift je k vybraným zajatcům
+ * téže výpravy přidá, nebo ubere, jsou-li všichni vybraní. Jiný výběr nahradí.
+ */
+function nextCaptivesSelection(
+  current: VillageTarget | null,
+  clicked: Extract<VillageTarget, { kind: 'captives' }>,
+  additive: boolean,
+  captivesOf: CaptivesOf | undefined,
+): VillageTarget | null {
+  const [first] = clicked.refs;
+  const party = first ? (captivesOf?.(clicked.journeyId, first) ?? null) : null;
+  const group = party && party.length > 0 ? party : clicked.refs;
+  const whole: VillageTarget = { kind: 'captives', journeyId: clicked.journeyId, refs: group };
+  if (!additive || current?.kind !== 'captives' || current.journeyId !== clicked.journeyId) {
+    return whole;
+  }
+  const had = new Set(current.refs.map(captiveKey));
+  const refs = group.every((r) => had.has(captiveKey(r)))
+    ? current.refs.filter((r) => !group.some((g) => captiveKey(g) === captiveKey(r)))
+    : [...current.refs, ...group.filter((r) => !had.has(captiveKey(r)))];
+  return refs.length > 0 ? { kind: 'captives', journeyId: clicked.journeyId, refs } : null;
+}
+
 /**
  * Klik na člověka (expeditions.md – Výběr a skupina; jako jednotky v 0 A.D.): bez modifikátoru
  * vybere člověka, člena skupiny venku celou skupinu; s Ctrl / Shift (`additive`) člověka přidá
@@ -142,7 +173,11 @@ export function nextSelection(
   additive: boolean,
   double = false,
   partyOf?: PartyOf,
+  captivesOf?: CaptivesOf,
 ): VillageTarget | null {
+  if (clicked?.kind === 'captives') {
+    return nextCaptivesSelection(current, clicked, additive, captivesOf);
+  }
   if (clicked?.kind === 'person') {
     return nextPeopleSelection(current, clicked, additive, partyOf);
   }

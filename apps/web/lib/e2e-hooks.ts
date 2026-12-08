@@ -61,6 +61,9 @@ export interface E2EHooks {
       speed: number;
       /** Seká pilíř mostu (klip sekery). */
       work?: 'fell' | 'seed';
+      /** Zajatec s pouty nad hlavou (`RiderPose.captive`); `villageId` – jeho ves. */
+      captive?: true;
+      villageId?: string;
     }[];
     banner: { x: number; z: number } | null;
     /** Bojovníci boje skupin ve scéně – vlastní a vybraní (kroužek výběru; Úloha B6). */

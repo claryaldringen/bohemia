@@ -1263,6 +1263,8 @@ export class LandscapeScene {
     this.villagers?.selectMore(home.slice(1));
     // lidé na výpravě – kroužek jede s jezdcem (journey.md – Výběr)
     this.war.selectJourneyMen(people, village);
+    // zajatci vlastní výpravy – kroužek pod nimi (Úloha 6 plánu 2026-12-08-captives-forest-herds)
+    this.war.selectJourneyCaptives(target?.kind === 'captives' ? target.refs : []);
     // karavana – kroužky pod jejími lidmi (markets.md – Dálkové karavany, Panel karavany): kupce
     // a cesty kreslí vojsko, výpravu vsi scény ves
     const caravan = target?.kind === 'caravan' ? target.key : null;

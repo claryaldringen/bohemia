@@ -75,7 +75,8 @@ export type AttackTarget = Extract<ExpeditionCommand, { kind: 'attack' }>['targe
  * živého – i skupinu vlastního rodu z jiné vsi. Vlastní výprava vybraných (`ownJourneys`) a prázdno
  * cílem nejsou (null). Id člověka jen u vlastních lidí – cizí id hráč nezná. Vesničan v boji
  * nájezdu (`raidVillageId`) je Útok na jeho ves s ním jako cílem (řízení mužů v nájezdu), kupec
- * v boji přepadení (`caravanKey`) Útok na jeho karavanu (`caravanAttackTarget`).
+ * v boji přepadení (`caravanKey`) Útok na jeho karavanu (`caravanAttackTarget`). Vlastní zajatec
+ * (`captive`) jen tlačítkem Útok – zabít; cizí zajatec cílem není.
  */
 export function attackTarget(
   hit: JourneyHit | null,
@@ -83,6 +84,12 @@ export function attackTarget(
   force: boolean,
 ): AttackTarget | null {
   if (!hit) return null;
+  // vlastní zajatec (groups.md, řádek 40): jen tlačítkem Útok – padne bez boje (Úloha 6 plánu
+  // 2026-12-08-captives-forest-herds); pravé tlačítko na něj je „Jdi sem“
+  if (hit.captive) {
+    if (!hit.own || !force || hit.personId === null || !hit.villageId) return null;
+    return { captive: { villageId: hit.villageId, personId: hit.personId } };
+  }
   // kupec v boji přepadení (Úloha B14): Útok na jeho karavanu – jen tlačítkem Útok (karavana není rod)
   if (hit.caravanKey !== undefined) return force ? { caravanKey: hit.caravanKey } : null;
   // vesničan v boji nájezdu (řízení mužů v nájezdu): Útok na jeho ves s ním jako cílem

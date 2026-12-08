@@ -94,6 +94,7 @@ import {
   selectedFieldPart,
   selectedOrchardSquare,
   selectedVineyardSquare,
+  type CaptiveRef,
   type VillageTarget,
 } from './scene/village-picking';
 import {
@@ -254,6 +255,15 @@ type SelectionKinds =
        */
       carts: { id: number; kind: CartKind; foodKg: number | null; unhitched: boolean }[];
       /** Co o nich ví tlačítka Osedlat, Sesednout a Domů (`expeditionButtons`). */
+      states: ExpeditionPersonState[];
+    }
+  | {
+      /**
+       * Vybraní zajatci vlastní výpravy (groups.md, řádky 39–40; Úloha 6 plánu
+       * 2026-12-08-captives-forest-herds): kolik jich je a tlačítka (Domů – do vsi věznitele).
+       */
+      kind: 'captives';
+      count: number;
       states: ExpeditionPersonState[];
     }
   | {
@@ -1121,6 +1131,7 @@ function selectionKinds(
   travellers: readonly TravellerOnCell[] = [],
 ): SelectionKinds | null {
   if (!target) return null;
+  if (target.kind === 'captives') return captivesDetails(target.refs, parties);
   if (target.kind === 'caravan') {
     const panel = caravanPanel(target.key, travellers, view?.id ?? null, scene.expeditions ?? []);
     return panel ? { kind: 'caravan', ...panel } : null;
@@ -1705,6 +1716,37 @@ function fieldPartDetails(
     ...(part.outlook ? { outlook: part.outlook } : {}),
     fieldIds: view?.fields.map((f) => f.id) ?? [],
   };
+}
+
+/**
+ * Vybraní zajatci (Úloha 6 plánu 2026-12-08-captives-forest-herds): ti, kdo ve skupinách výpravy
+ * ještě jsou (ves a číslo – `PartyView.captives`), jako členové skupiny se značkou zajatce (tlačítko
+ * Domů; Osedlat, Stráž a Útok ne). Nikdo – null.
+ */
+function captivesDetails(
+  refs: readonly CaptiveRef[],
+  parties: readonly PartyView[],
+): SelectionDetails | null {
+  const states: ExpeditionPersonState[] = [];
+  for (const ref of refs) {
+    const party = parties.find((p) =>
+      (p.captives ?? []).some((c) => c.villageId === ref.villageId && c.personId === ref.personId),
+    );
+    if (!party) continue;
+    states.push({
+      personId: ref.personId,
+      rider: false,
+      mounted: false,
+      horse: null,
+      inParty: true,
+      atHomeMap: true,
+      horseWork: false,
+      striking: false,
+      captive: true,
+      ...(party.engaged ? { engaged: true } : {}),
+    });
+  }
+  return states.length > 0 ? { kind: 'captives', count: states.length, states } : null;
 }
 
 /**

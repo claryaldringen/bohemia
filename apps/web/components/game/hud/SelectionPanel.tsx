@@ -24,7 +24,7 @@ import { StructureUseButtons, type StructureUseActions } from './StructureUseBut
 import { CancelConstructionButton } from './RelocationControls';
 import type { ExpeditionCommand } from '@bohemia/game';
 import type { AttackAim, PatrolPanel } from '@/lib/expedition-buttons';
-import { GroupBody } from './selection/expedition';
+import { CaptivesBody, GroupBody } from './selection/expedition';
 import { Tooltip } from './Tooltip';
 import { StewardBuiltMark } from './StewardToggle';
 import {
@@ -451,6 +451,12 @@ export function SelectionPanel({
         attack={attack}
       />
     );
+  } else if (details.kind === 'captives') {
+    // zajatci vlastní výpravy (groups.md, řádky 39–40) – poslouchají jen Jdi a Domů
+    portrait = (
+      <Portrait icon="captive" name={`Zajatci (${details.count})`} src="/icons/war/captive.png" />
+    );
+    body = <CaptivesBody details={details} expeditionCommand={expeditionCommand} />;
   } else if (details.kind === 'dwellings') {
     portrait = <Portrait icon="zemnice" name={`Obydlí (${details.ids.length})`} />;
     body = <DwellingsBody details={details} onLeave={onLeave} />;

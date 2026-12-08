@@ -114,6 +114,8 @@ export function journeySceneHook(scene: LandscapeScene): NonNullable<E2EHooks['j
         led: p.led,
         speed: p.speed,
         ...(p.work ? { work: p.work } : {}),
+        // zajatec s pouty a jeho ves (Úloha 6 plánu 2026-12-08-captives-forest-herds)
+        ...(p.captive ? { captive: true as const, villageId: p.villageId ?? '' } : {}),
       })),
       banner: stats.banner,
       fighters: stats.fighters,

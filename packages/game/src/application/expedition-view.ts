@@ -138,6 +138,28 @@ export interface PartyView {
     female: boolean;
     child: boolean;
   }[];
+  /**
+   * Zajatci skupiny (groups.md, řádky 39–40; Úloha 6 plánu 2026-12-08-captives-forest-herds –
+   * `JourneyMember.captive`): v `people` nejsou – čísla lidí se mezi vsemi opakují, zajatce určuje
+   * ves a číslo. Chybí – skupina nikoho nevězní.
+   */
+  captives?: CaptiveView[];
+}
+
+/** Zajatec ve skupině, jak ho vidí věznitel (`PartyView.captives`). */
+export interface CaptiveView {
+  /** Ves a číslo zajatce (`JourneyMember.ref`) – rozkaz a Útok ho adresují oběma. */
+  villageId: string;
+  personId: number;
+  /** Hlouček (`groups[].id`), ve kterém je. */
+  group: number;
+  female: boolean;
+  child: boolean;
+  wounded: boolean;
+  /** Jeho ves (`MemberCaptive.home`); null – kupec bez domova. */
+  homeVillageId: string | null;
+  /** Den zajetí. */
+  sinceDay: number;
 }
 
 /** Útok skupiny na ves a její kořist (`PartyView.raid`). */
@@ -515,11 +537,14 @@ function partyView(
   spots: ReadonlyMap<string, PatrolSpotView> | null,
 ): PartyView {
   const groups = state.groups.filter((g) => g.party === party.id);
-  const people = membersOf(state, party.id).filter((m) => m.status === 'active');
+  const active = membersOf(state, party.id).filter((m) => m.status === 'active');
+  // zajatci jdou zvlášť (`captives`) – jejich čísla by se pletla s vlastními lidmi (Úloha 6)
+  const people = active.filter((m) => m.captive === undefined);
+  const captives = active.filter((m) => m.captive !== undefined);
   const groupIds = new Set(groups.map((g) => g.id));
   const carts = (state.carts ?? []).filter((c) => groupIds.has(c.group));
-  const foodDays = foodDaysLeft(people, state.day, carts);
-  const raid = partyRaid(state, party, people, carts, groupIds);
+  const foodDays = foodDaysLeft(active, state.day, carts);
+  const raid = partyRaid(state, party, active, carts, groupIds);
   return {
     id: party.id,
     phase: party.phase,
@@ -551,6 +576,21 @@ function partyView(
       };
     }),
     people: people.map((m) => personView(m, state.day)),
+    ...(captives.length > 0 ? { captives: captives.map((m) => captiveView(m, state.day)) } : {}),
+  };
+}
+
+function captiveView(m: JourneyMember, day: number): CaptiveView {
+  const { captive } = m;
+  return {
+    villageId: m.ref.villageId,
+    personId: m.ref.personId,
+    group: m.group,
+    female: m.female === true,
+    child: m.bornDay !== undefined && ageGroupOf(m.bornDay, day) === 'child',
+    wounded: m.wounded,
+    homeVillageId: captive?.home?.villageId ?? null,
+    sinceDay: captive?.sinceDay ?? day,
   };
 }
 

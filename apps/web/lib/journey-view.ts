@@ -12,7 +12,12 @@ import type {
   WarSceneBattle,
 } from '@bohemia/game';
 import type { LandscapeTransfer } from './landscape-transfer';
-import type { JourneyLook, SceneJourney, SceneJourneyCart } from './scene/journey-riders';
+import type {
+  JourneyLook,
+  SceneJourney,
+  SceneJourneyCart,
+  SceneJourneyMan,
+} from './scene/journey-riders';
 
 // Pohled na výjezd vojvody pro prohlížeč (lord-control.md; expeditions.md): typy jsou
 // z jádra (`application/{journey,expedition}-view.ts`), tady jen texty důvodů a interpolace mezi dvěma dotazy.
@@ -338,6 +343,29 @@ export const journeyOfKey = (key: string): string => key.slice(0, key.lastIndexO
 export const sceneManKey = (journeyId: string, personId: number): string =>
   `${journeyId}:${personId}`;
 
+/**
+ * Klíč zajatce vlastní výpravy ve scéně – ves a číslo (čísla lidí se mezi vsemi opakují; Úloha 6
+ * plánu 2026-12-08-captives-forest-herds).
+ */
+export const sceneCaptiveKey = (journeyId: string, villageId: string, personId: number): string =>
+  `${journeyId}:${villageId}:${personId}`;
+
+/** Zajatci skupiny `party` v hloučku `group` jako postavy scény (pouta, ves a číslo). */
+function captiveMen(journeyId: string, party: PartyView, group: number): SceneJourneyMan[] {
+  return (party.captives ?? [])
+    .filter((c) => c.group === group)
+    .map((c) => ({
+      key: sceneCaptiveKey(journeyId, c.villageId, c.personId),
+      personId: c.personId,
+      lord: false,
+      mounted: false,
+      wounded: c.wounded,
+      look: lookOf(c, false),
+      led: false,
+      captive: { villageId: c.villageId },
+    }));
+}
+
 /** Vozy s jídlem hloučku `group` (`PartyView.carts`); bez vozu nic. */
 function groupCarts(party: PartyView, group: number): { carts?: SceneJourneyCart[] } {
   const carts = (party.carts ?? [])
@@ -414,17 +442,21 @@ export function sceneJourneysOf(input: {
           tick: view.tick,
           pos: { x: g.pos.x, z: g.pos.z },
           goal: goal && sameCell(goal.cell, g.cell) ? { x: goal.pos.x, z: goal.pos.z } : null,
-          men: party.people
-            .filter((m) => m.group === g.id)
-            .map((m) => ({
-              key: sceneManKey(view.journeyId, m.personId),
-              personId: m.personId,
-              lord: m.lord,
-              mounted: m.mounted,
-              wounded: m.wounded,
-              look: lookOf(m, m.lord || m.rider),
-              led: m.horse === 'led',
-            })),
+          men: [
+            ...party.people
+              .filter((m) => m.group === g.id)
+              .map((m) => ({
+                key: sceneManKey(view.journeyId, m.personId),
+                personId: m.personId,
+                lord: m.lord,
+                mounted: m.mounted,
+                wounded: m.wounded,
+                look: lookOf(m, m.lord || m.rider),
+                led: m.horse === 'led',
+              })),
+            // zajatci s pouty – výběr vsí a číslem (Úloha 6 plánu 2026-12-08-captives-forest-herds)
+            ...captiveMen(view.journeyId, party, g.id),
+          ],
           arrived: g.arrived,
           phase: party.phase,
           waitDaysLeft: party.waitDaysLeft,
@@ -477,6 +509,8 @@ export function sceneJourneysOf(input: {
             wounded: false,
             look: lookOf(m, m.lord || m.mounted || m.led),
             led: m.led,
+            // zajatec s pouty i u cizí skupiny – vybrat ani adresovat se nedá (číslo chybí)
+            ...(m.captive ? { captive: { villageId: '' } } : {}),
           })),
         arrived: null,
         phase: null,

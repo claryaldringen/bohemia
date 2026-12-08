@@ -5,7 +5,6 @@ import {
   type MemberHorse,
   type PartyRaidView,
   type PatrolSettings,
-  type SurrenderOrder,
 } from '@bohemia/game';
 import type { PartyView } from './journey-view';
 import type { ScenePerson } from './person-view';
@@ -41,6 +40,11 @@ export interface ExpeditionPersonState {
    * Úloha B4b); chybí – skupina na ves neútočí a nic nenese.
    */
   raid?: PartyRaidView & { party: number };
+  /**
+   * Zajatec (groups.md, řádky 39–40; Úloha 6 plánu 2026-12-08-captives-forest-herds): poslouchá
+   * jen Jdi a Domů – Osedlat, Stráž ani Útok nemá; chybí – vlastní člověk.
+   */
+  captive?: true;
 }
 
 /** Důvod zašedlého Osedlat a Sesednout u útočníka v souboji se zvěří. */
@@ -53,13 +57,8 @@ export interface ExpeditionButtonStates {
   saddle: ButtonState;
   dismount: ButtonState;
   home: ButtonState;
-  /** Útok (plán 2026-12-06-groups – Úloha A4). */
+  /** Útok (plán 2026-12-06-groups – Úloha A4); jen zajatci – skrytý. */
   attack: ButtonState;
-  /**
-   * Pobít / Odvést / Nechat (Úloha B4b): volba první skupiny výběru, která útočí na ves; null –
-   * nikdo z vybraných na ves neútočí (tlačítka nejsou).
-   */
-  surrender: SurrenderOrder | null;
   /** Kořist skupin vybraných – součet za skupiny (`PartyRaidView`); null – nic nenesou. */
   loot: RaidLoot | null;
 }
@@ -67,31 +66,24 @@ export interface ExpeditionButtonStates {
 /** Kořist skupin v panelu: jídlo (kg), dobytek (kusů) a odvedení se zajatci. */
 export type RaidLoot = Pick<PartyRaidView, 'foodKg' | 'livestock' | 'led'>;
 
-/** Pobít / Odvést / Nechat – ikony jako u zajatců (`PrisonersPanel`), název v popisku. */
-export const SURRENDER_CHOICES: readonly { order: SurrenderOrder; icon: string; label: string }[] =
-  [
-    { order: 'kill', icon: '/icons/war/execute.png', label: 'Pobít' },
-    { order: 'lead', icon: '/icons/war/captive.png', label: 'Odvést' },
-    { order: 'leave', icon: '/icons/war/release.png', label: 'Nechat' },
-  ];
-
-/** Volba ke vzdaným a kořist skupin vybraných (každá skupina jednou). */
+/**
+ * Kořist skupin vybraných (každá skupina jednou). Pobít / Odvést / Nechat zrušeno – vzdaný je
+ * zajatec, jednotka věznitele (groups.md, řádek 39; Úloha 6 plánu 2026-12-08-captives-forest-herds).
+ */
 function raidStates(
   people: readonly ExpeditionPersonState[],
-): Pick<ExpeditionButtonStates, 'surrender' | 'loot'> {
+): Pick<ExpeditionButtonStates, 'loot'> {
   const seen = new Set<number>();
-  let surrender: SurrenderOrder | null = null;
   const loot: RaidLoot = { foodKg: 0, livestock: 0, led: 0 };
   for (const { raid } of people) {
     if (!raid || seen.has(raid.party)) continue;
     seen.add(raid.party);
-    if (surrender === null && raid.target !== null) surrender = raid.surrendered;
     loot.foodKg += raid.foodKg;
     loot.livestock += raid.livestock;
     loot.led += raid.led;
   }
   const any = loot.foodKg > 0 || loot.livestock > 0 || loot.led > 0;
-  return { surrender, loot: any ? loot : null };
+  return { loot: any ? loot : null };
 }
 
 /**
@@ -126,7 +118,8 @@ export function expeditionButtons(
   if (mounted.length > 0)
     dismount = mounted.some((p) => p.striking) ? { disabled: STRIKING_REASON } : 'enabled';
   let attack: ButtonState = 'hidden';
-  if (people.length > 0) attack = 'enabled';
+  // zajatec nemůže útočit (groups.md, řádek 39)
+  if (people.some((p) => p.captive !== true)) attack = 'enabled';
   return {
     saddle,
     dismount,

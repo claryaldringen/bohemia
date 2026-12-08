@@ -519,3 +519,48 @@ describe('nájezd ve scéně (plán 2026-12-06-groups – Úloha B4c)', () => {
     expect(after!.herd).toBeUndefined();
   });
 });
+
+describe('zajatci v pohledu (plán 2026-12-08-captives-forest-herds – Úloha 6)', () => {
+  it('zajatec jde do captives s vsí a číslem, ne do people; vůdce jen z vlastních', async () => {
+    const journeys = new InMemoryJourneys();
+    const state = expedition('j1', 'lhota', [person(1), person(2)]);
+    // zajatá žena z Kněžic má stejné číslo jako vlastní člověk 2
+    const captive = structuredClone(state.members[1]!);
+    captive.ref = { villageId: 'knezice', personId: 2 };
+    captive.lord = false;
+    captive.female = true;
+    delete captive.bornDay;
+    captive.captive = {
+      prisonerId: 'journey:j1:knezice:2',
+      home: null,
+      captorVillageId: 'lhota',
+      sinceDay: 17,
+      person: {} as Person,
+    };
+    state.members.push(captive);
+    await journeys.create(state);
+    const [view] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    const party = view!.parties[0]!;
+    expect(party.people.map((p) => p.personId)).toEqual([1, 2]);
+    expect(party.leaderId).toBe(1);
+    expect(party.captives).toEqual([
+      {
+        villageId: 'knezice',
+        personId: 2,
+        group: state.groups[0]!.id,
+        female: true,
+        child: false,
+        wounded: false,
+        homeVillageId: null,
+        sinceDay: 17,
+      },
+    ]);
+  });
+
+  it('skupina bez zajatců – captives chybí', async () => {
+    const journeys = new InMemoryJourneys();
+    await journeys.create(expedition('j1', 'lhota', [person(1)]));
+    const [view] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    expect(view!.parties[0]!.captives).toBeUndefined();
+  });
+});

@@ -3,9 +3,9 @@ import type { Landscape } from '../domain/landscape';
 import { villageGate } from '../domain/village/people/departure';
 import { villageManor, villageManorId } from '../domain/village/people/manor';
 import { isJourneyAway } from '../domain/village/people/people';
-import { homeOf as homeOfVillage } from '../domain/war/journey-homes';
+import { homeOf as homeOfVillage, memberKey } from '../domain/war/journey-homes';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
-import type { Person, VillageState } from '../domain/village/types';
+import type { Person, PersonRef, VillageState } from '../domain/village/types';
 import { moveHuntAway, reserveBeaters } from '../domain/village/wildlife/hunt';
 import { sendAway } from '../domain/vassalage';
 import {
@@ -108,7 +108,12 @@ export type ExpeditionCommand =
         /** Dřevěný most `bridgeId` vsi `villageId` – přeseknout pilíře (bridges.md – Zničení ve válce). */
         | { villageId: string; bridgeId: number }
         /** Dřevěné obydlí `dwellingId` vsi `villageId` (i dílna a dvorec) – zapálit (groups.md – 31–35). */
-        | { villageId: string; dwellingId: number };
+        | { villageId: string; dwellingId: number }
+        /**
+         * Vlastní zajatec (ves a číslo) – padne bez boje (groups.md, řádek 40; Úloha 6 plánu
+         * 2026-12-08-captives-forest-herds – `verifyCaptive`).
+         */
+        | { captive: PersonRef };
       force: boolean;
     }
   /** Pobít / Odvést / Nechat – co skupiny vybraných udělají po nájezdu se vzdanými (Úloha B4). */
@@ -166,6 +171,12 @@ export interface ExpeditionInput {
    */
   carts?: number[];
   command: ExpeditionCommand;
+  /**
+   * Vybraní zajatci výpravy vsi `villageId` (ves a číslo – čísla lidí se mezi vsemi opakují; Úloha 6
+   * plánu 2026-12-08-captives-forest-herds): poslouchají jen rozkaz (`commandCaptives`), `people` je
+   * pak prázdné. Chybí – žádní.
+   */
+  captives?: PersonRef[];
   now: Date;
 }
 
@@ -218,6 +229,7 @@ export async function commandParty(
 ): Promise<ExpeditionResult | { ok: false; reason: 'recruits' }> {
   // vesničané v boji nájezdu na ves hráče – rozkaz do výpravy útočníka (`defendRaid`); se zbytkem
   // výběru, který jde ze vsi, až v `musterExpedition` (jinak by šel záměr dvakrát)
+  if (input.captives !== undefined) return commandCaptives(deps, input);
   const raid = await raidDefenders(deps, input);
   if (raid === null) return commandMembers(deps, input);
   if (raid.rest.length === 0) return defendRaid(deps, input, raid);
@@ -248,6 +260,71 @@ async function commandMembers(
   const people = memberIds(plan.chosen);
   const queued = await queue(deps, asked, journeyId!, journey!.tick, people, [], verdict.target);
   return queued || defended?.ok === true ? journeyOk(journeyId!) : NOBODY;
+}
+
+/**
+ * Rozkaz zajatcům výpravy (groups.md, řádek 39 – zajatec poslouchá, nemůže útočit; Úloha 6 plánu
+ * 2026-12-08-captives-forest-herds): jen rozkaz (Jdi sem, Přes okraj, Domů – „Domů“ zajatce vede do
+ * vsi věznitele) živým zajatcům výpravy vsi `villageId` (ves a číslo – `memberKey`) mimo cizí boj,
+ * ověřený jako rozkaz členům (`verify`; „Jdi sem“ do dvorce je Domů – `homeByManor`). Záměr `order`
+ * s `people: []` a `captives`. Jiný příkaz, vlastní lidé ve výběru, špatný vstup a nikdo – `nobody`.
+ */
+async function commandCaptives(
+  deps: ExpeditionDeps,
+  input: ExpeditionInput,
+): Promise<ExpeditionResult> {
+  const refs = validCaptives(input.captives);
+  if (refs === null || input.people.length > 0 || input.command.kind !== 'order') return NOBODY;
+  const own = await findPlayerVillage(deps, input);
+  if (!own) return { ok: false, reason: 'no-village' };
+  const id = await deps.journeys.activeIn(input.playerId, own.village.id);
+  const point = id === null ? null : await deps.journeys.checkpoint(id);
+  if (id === null || point === null) return NOBODY;
+  const journey = upgradeJourney(point.state);
+  const wanted = new Set(refs.map((ref) => memberKey({ ref })));
+  const engaged = engagedGroups(journey);
+  const members = journey.members.filter(
+    (m) =>
+      m.status === 'active' &&
+      m.captive !== undefined &&
+      wanted.has(memberKey(m)) &&
+      !engaged.has(m.group),
+  );
+  if (members.length === 0) return NOBODY;
+  const situation: Situation = { own, day: own.village.state.lastDay, journeyId: id, journey };
+  const picked: Picked = {
+    ok: true,
+    situation,
+    chosen: { members, recruits: [] },
+    defenders: [],
+    maps: new Map(),
+  };
+  const { asked } = await homeByManor(deps, input, picked);
+  const verdict = await verify(deps, asked, { ...picked, home: journey.home, houseId: null });
+  if (!verdict.ok) return verdict;
+  const captives = members.map((m) => ({ villageId: m.ref.villageId, personId: m.ref.personId }));
+  const queued = await queue(deps, asked, id, journey.tick, [], [], null, [], undefined, captives);
+  return queued ? journeyOk(id) : NOBODY;
+}
+
+/** Zajatci od klienta: 1–`MAX_PEOPLE` dvojic ves a číslo bez duplicit; jinak null. */
+function validCaptives(captives: unknown): PersonRef[] | null {
+  if (!Array.isArray(captives) || captives.length === 0 || captives.length > MAX_PEOPLE) {
+    return null;
+  }
+  const out: PersonRef[] = [];
+  const keys = new Set<string>();
+  for (const c of captives as unknown[]) {
+    if (typeof c !== 'object' || c === null) return null;
+    const { villageId, personId } = c as Record<string, unknown>;
+    if (typeof villageId !== 'string' || !Number.isInteger(personId)) return null;
+    const ref = { villageId, personId: personId as number };
+    const key = memberKey({ ref });
+    if (keys.has(key)) return null;
+    keys.add(key);
+    out.push(ref);
+  }
+  return out;
 }
 
 /**
@@ -809,6 +886,9 @@ async function verifyAttack(
   const at = places.find((p) => p.who === leader)?.at;
   const cell = at?.cell;
   if (!cell) return refused('no-target');
+  if ('captive' in command.target) {
+    return verifyCaptive(plan, input.playerId, command.target.captive, cell);
+  }
   if ('bridgeId' in command.target) {
     const { villageId, bridgeId } = command.target;
     return verifyBridge(deps, input, plan, at!, villageId, bridgeId, command.force);
@@ -862,6 +942,34 @@ async function verifyAttack(
       houseId,
       villageId,
       ...(chosen ? { personId } : {}),
+    },
+  };
+}
+
+/**
+ * Útok na vlastního zajatce (groups.md, řádek 40; Úloha 6 plánu 2026-12-08-captives-forest-herds):
+ * živý zajatec výpravy výběru (ves a číslo) na mapě vůdce výběru `cell`; cíl je skupina vlastní
+ * výpravy s jeho číslem a vsí – krok výpravy ho zabije bez boje (`killCaptive`). Jinak `no-target`.
+ */
+function verifyCaptive(plan: Plan, playerId: string, ref: PersonRef, cell: GridCell): Verdict {
+  const { journey, journeyId } = plan.situation;
+  if (!journey || journeyId === null) return refused('no-target');
+  const key = memberKey({ ref });
+  const m = journey.members.find(
+    (x) => x.status === 'active' && x.captive !== undefined && memberKey(x) === key,
+  );
+  const group = m && journey.groups.find((g) => g.id === m.group);
+  if (!m || !group || !sameCell(group.cell, cell)) return refused('no-target');
+  return {
+    ok: true,
+    target: {
+      kind: 'party',
+      journeyId,
+      partyId: group.party,
+      playerId,
+      houseId: journey.houseId,
+      villageId: m.ref.villageId,
+      personId: m.ref.personId,
     },
   };
 }
@@ -1252,9 +1360,10 @@ async function queue(
   target: FightTarget | null,
   carts: JourneyCartLoad[] = [],
   home?: CampaignVillage,
+  captives?: PersonRef[],
 ): Promise<boolean> {
   const tick = Math.max(tickOfMs(input.now.getTime(), deps.world), since) + INTENT_LEAD_TICKS;
-  const body = bodyOf(input.command, people, recruits, target, carts, home);
+  const body = bodyOf(input.command, people, recruits, target, carts, home, captives);
   return (
     (await deps.journeys.addIntent(journeyId, { tick, byPlayer: input.playerId, body })) !== null
   );
@@ -1262,7 +1371,7 @@ async function queue(
 
 /**
  * Tělo záměru – rozkaz lidem `people` (nikdy bez nich – chybí = všem), noví lidé jen s nimi, vozy
- * ze vsi `carts` jen s rozkazem a novými lidmi.
+ * ze vsi `carts` jen s rozkazem a novými lidmi, zajatci `captives` jen s rozkazem (`commandCaptives`).
  */
 function bodyOf(
   command: ExpeditionCommand,
@@ -1271,6 +1380,7 @@ function bodyOf(
   target: FightTarget | null,
   carts: JourneyCartLoad[] = [],
   home?: CampaignVillage,
+  captives?: PersonRef[],
 ): JourneyCommand {
   // noví lidé z jiné vsi než domov výpravy nesou domov své vsi (Úloha B9)
   const fresh = recruits.length > 0 ? { recruits, ...(home === undefined ? {} : { home }) } : {};
@@ -1282,6 +1392,7 @@ function bodyOf(
         people,
         ...fresh,
         ...(recruits.length > 0 && carts.length > 0 ? { carts } : {}),
+        ...(captives === undefined ? {} : { captives }),
       };
     case 'saddle':
       return { kind: 'saddle', people, ...fresh };

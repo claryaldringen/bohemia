@@ -21,7 +21,7 @@ import type {
 } from './village-view-scene-types';
 import { scenePlot } from './village-view-scene-types';
 import type { VillageTarget } from './scene/village-picking';
-import { nextSelection, type PartyOf } from './scene/village-selection';
+import { nextSelection, type CaptivesOf, type PartyOf } from './scene/village-selection';
 import { sceneSacredRuinOf } from './village-view-buildings';
 import { sceneKilnRemnantOf, sceneKilnStateOf } from './village-view-crafts';
 import { sceneRuinOf } from './village-view-scene';
@@ -52,7 +52,8 @@ export function watchedJourneyCell(following: boolean, view: JourneyView | null)
  * Výběr klikem ve scéně cizí mapy výjezdu (lord-control.md – Co hráč vidí: klik na vojvodu ve
  * scéně): jako ve vsi (`nextSelection`) – klik na muže vlastní výpravy ho vybere (celou skupinu, s Shiftem
  * přidá; pravé tlačítko dává rozkazy), obdélník přes vlastní bojovníky v boji je přidá (Úloha B6),
- * klik do prázdna výběr zruší, s Ctrl / Shift nechá. Stavby
+ * klik na zajatce vlastní výpravy vybere zajatce jeho skupiny (`captivesOf` – Úloha 6 plánu
+ * 2026-12-08-captives-forest-herds), klik do prázdna výběr zruší, s Ctrl / Shift nechá. Stavby
  * cizí vsi a zvěř se z vlastní vsi nevybírají – jejich id patří cizí vsi, ne té, jejíž výběr se drží
  * – proto jsou klik do prázdna.
  */
@@ -62,14 +63,17 @@ export function foreignJourneySelection(
   additive: boolean,
   double = false,
   partyOf?: PartyOf,
+  captivesOf?: CaptivesOf,
 ): VillageTarget | null {
+  const kind = clicked?.kind;
   return nextSelection(
     current,
-    // člověk, nebo obdélník přes vlastní bojovníky v boji (Úloha B6)
-    clicked?.kind === 'person' || clicked?.kind === 'people' ? clicked : null,
+    // člověk, obdélník přes vlastní bojovníky v boji (Úloha B6), nebo zajatec
+    kind === 'person' || kind === 'people' || kind === 'captives' ? clicked : null,
     additive,
     double,
     partyOf,
+    captivesOf,
   );
 }
 

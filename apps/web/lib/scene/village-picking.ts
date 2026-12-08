@@ -11,6 +11,12 @@ import {
   type TileCell,
 } from '@bohemia/game';
 import type { PremiumSource } from '../premium-view';
+
+/** Zajatec výpravy ve výběru – ves a číslo (`CaptiveView`). */
+export interface CaptiveRef {
+  villageId: string;
+  personId: number;
+}
 import { isRotatedSquare, squareContains, type CellSquare } from './field-cells';
 import { insideOreSite, oreHeapRadius, oreSiteDiscs } from './ore-site-layout';
 import { insideGrainPit } from './grain-pit-layout';
@@ -144,6 +150,13 @@ export type VillageTarget =
    * člověk je `person`).
    */
   | { kind: 'people'; ids: readonly number[]; villageId?: string; carts?: readonly number[] }
+  /**
+   * Zajatci vlastní výpravy `journeyId` (groups.md, řádky 39–40; Úloha 6 plánu
+   * 2026-12-08-captives-forest-herds): ves a číslo každého – čísla lidí se mezi vsemi opakují. Klik
+   * na zajatce vybere zajatce jeho skupiny (Shift přidá či ubere), pravé tlačítko jim dá rozkaz; s
+   * vlastními lidmi se nemíchají.
+   */
+  | { kind: 'captives'; journeyId: string; refs: readonly CaptiveRef[] }
   /**
    * Spřežení volů s rádlem na poli (oxen.md – Výběr spřežení): pořadí spřežení dne
    * (plough-team-renderer.ts) – klik na voly nebo rádlo.
@@ -702,6 +715,8 @@ export function targetExists(village: SceneVillage, target: VillageTarget): bool
   if (target.kind === 'wildlife') return true;
   // návštěvníka hlídá panel – zmizí-li z mapy, výběr nemá co ukázat
   if (target.kind === 'visitor') return true;
+  // zajatce také – panel zmizí, když zajatci z výpravy zmizí (`captivesDetails`)
+  if (target.kind === 'captives') return true;
   // karavanu taky – panel karavany zmizí, když karavana z mapy odejde (caravan-panel.ts)
   if (target.kind === 'caravan') return true;
   // prvek prémiové krajiny je v krajině pořád

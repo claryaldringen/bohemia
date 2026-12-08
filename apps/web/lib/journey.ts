@@ -16,6 +16,7 @@ import {
   type ExpeditionVisitor,
   type GridCell,
   type MarchGrid,
+  type PersonRef,
   type SeenCell,
   type VisitorsDeps,
 } from '@bohemia/game';
@@ -75,7 +76,13 @@ function visitorsDeps(): VisitorsDeps {
  */
 export async function commandExpeditionForPlayer(
   playerId: string,
-  input: { villageId: string; people: number[]; carts?: number[]; command: ExpeditionCommand },
+  input: {
+    villageId: string;
+    people: number[];
+    carts?: number[];
+    captives?: PersonRef[];
+    command: ExpeditionCommand;
+  },
 ): Promise<ExpeditionResult | { error: string }> {
   const full = { ...input, playerId, now: new Date() };
   const first = await commandParty(launchDeps(), full);

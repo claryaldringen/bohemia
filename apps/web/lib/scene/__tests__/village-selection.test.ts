@@ -510,3 +510,37 @@ describe('výběr bojovníků v boji skupin (Úloha B6)', () => {
     expect(nextSelection({ kind: 'person', id: 1 }, null, true)).toEqual({ kind: 'person', id: 1 });
   });
 });
+
+describe('výběr zajatců (plán 2026-12-08-captives-forest-herds – Úloha 6)', () => {
+  const a = { villageId: 'vk', personId: 5 };
+  const b = { villageId: 'vk', personId: 6 };
+  const c = { villageId: 'vb', personId: 5 };
+  const click = (ref: typeof a, journeyId = 'j1'): VillageTarget => ({
+    kind: 'captives',
+    journeyId,
+    refs: [ref],
+  });
+  // skupina zajatců: a a b spolu, c sám
+  const captivesOf = (_j: string, ref: typeof a): readonly (typeof a)[] =>
+    ref === c ? [c] : [a, b];
+
+  it('klik vybere zajatce skupiny, Shift přidá jinou skupinu a ubere vybranou; jiná výprava nahradí', () => {
+    const group = nextSelection(null, click(a), false, false, undefined, captivesOf);
+    expect(group).toEqual({ kind: 'captives', journeyId: 'j1', refs: [a, b] });
+    const more = nextSelection(group, click(c), true, false, undefined, captivesOf);
+    expect(more).toEqual({ kind: 'captives', journeyId: 'j1', refs: [a, b, c] });
+    expect(nextSelection(more, click(b), true, false, undefined, captivesOf)).toEqual({
+      kind: 'captives',
+      journeyId: 'j1',
+      refs: [c],
+    });
+    expect(nextSelection(more, click(c, 'j2'), true, false, undefined, captivesOf)).toEqual({
+      kind: 'captives',
+      journeyId: 'j2',
+      refs: [c],
+    });
+    // vybraní lidé – klik na zajatce výběr nahradí (nemíchají se)
+    const people: VillageTarget = { kind: 'people', ids: [1, 2] };
+    expect(nextSelection(people, click(c), true, false, undefined, captivesOf)).toEqual(click(c));
+  });
+});

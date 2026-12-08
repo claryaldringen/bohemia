@@ -60,7 +60,7 @@ import { useVillageSync } from './village-game/use-village-sync';
 import { useWagonPreview } from './village-game/use-wagon-preview';
 import { useWarWatch } from './village-game/use-war-watch';
 import { partiesOf } from '@/lib/journey-view';
-import type { PartyOf } from '@/lib/scene/village-selection';
+import type { CaptivesOf, PartyOf } from '@/lib/scene/village-selection';
 import { useJourneyScene } from './village-game/use-journey-scene';
 import { villageCommands } from './village-game/village-commands';
 import type { VillageData } from './village-game/village-data';
@@ -242,7 +242,7 @@ export function VillageGame({
     sceneVillage,
     home: view?.scene.dwellings[0]?.position ?? null,
   });
-  const partiesRef = useRef<{ partyOf: PartyOf } | null>(null);
+  const partiesRef = useRef<{ partyOf: PartyOf; captivesOf: CaptivesOf } | null>(null);
   const {
     selected,
     setSelected,
@@ -287,8 +287,8 @@ export function VillageGame({
     raidFighters: war.raidFighters,
   });
   useEffect(() => {
-    partiesRef.current = { partyOf: orders.partyOf };
-  }, [orders.partyOf]);
+    partiesRef.current = { partyOf: orders.partyOf, captivesOf: orders.captivesOf };
+  }, [orders.partyOf, orders.captivesOf]);
   const { journeys, travellers } = useJourneyScene({
     scene,
     villageId: view?.id ?? null,

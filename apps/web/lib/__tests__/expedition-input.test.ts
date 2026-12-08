@@ -100,9 +100,8 @@ describe('parseExpeditionInput', () => {
       target: { villageId: 'v-2', personId: 7 },
       force: false,
     });
-    for (const order of ['kill', 'lead', 'leave']) {
-      expect(command({ kind: 'surrender', order })).toEqual({ kind: 'surrender', order });
-    }
+    // Pobít / Odvést / Nechat zrušeno (groups.md, řádek 39 – Úloha 6 plánu 2026-12-08-captives-forest-herds)
+    expect(command({ kind: 'surrender', order: 'kill' })).toBeUndefined();
     for (const bad of [
       { kind: 'attack', target: { villageId: '' }, force: true },
       { kind: 'attack', target: { villageId: 5 }, force: true },
@@ -110,9 +109,9 @@ describe('parseExpeditionInput', () => {
       { kind: 'attack', target: { villageId: 'v', personId: -1 }, force: true },
       { kind: 'attack', target: { villageId: 'v', personId: 1.5 }, force: true },
       { kind: 'attack', target: { villageId: 'v', personId: 1, x: 1 }, force: true },
-      { kind: 'surrender', order: 'burn' },
-      { kind: 'surrender', order: 'kill', x: 1 },
-      { kind: 'surrender' },
+      { kind: 'attack', target: { captive: { villageId: 'v', personId: -1 } }, force: true },
+      { kind: 'attack', target: { captive: { villageId: '', personId: 1 } }, force: true },
+      { kind: 'attack', target: { captive: { villageId: 'v', personId: 1 }, x: 1 }, force: true },
     ]) {
       expect(command(bad)).toBeUndefined();
     }
@@ -220,5 +219,28 @@ describe('parseExpeditionInput', () => {
     ]) {
       expect(parseExpeditionInput(input({ carts }))).toBeNull();
     }
+  });
+
+  it('zajatci (Úloha 6 plánu 2026-12-08-captives-forest-herds): rozkaz s prázdnými lidmi, Útok na zajatce', () => {
+    const ref = { villageId: 'v-2', personId: 3 };
+    expect(parseExpeditionInput(input({ people: [], captives: [ref] }))).toEqual({
+      villageId: ID,
+      people: [],
+      captives: [ref],
+      command: { kind: 'order', order: { kind: 'go', pos: { x: 10, z: 20 } } },
+    });
+    for (const captives of [
+      [],
+      [ref, ref],
+      [{ ...ref, x: 1 }],
+      [{ villageId: 'v', personId: -2 }],
+      'v',
+    ]) {
+      expect(parseExpeditionInput(input({ people: [], captives }))).toBeNull();
+    }
+    // bez zajatců prázdný výběr neprojde
+    expect(parseExpeditionInput(input({ people: [] }))).toBeNull();
+    const attack = { kind: 'attack', target: { captive: ref }, force: true };
+    expect(parseExpeditionInput(input({ command: attack }))?.command).toEqual(attack);
   });
 });
