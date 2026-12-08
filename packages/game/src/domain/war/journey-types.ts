@@ -257,8 +257,9 @@ export interface JourneyParty {
   joining?: FightSeat;
   /**
    * Co se vzdanými po nájezdu skupiny na ves (groups.md – bod 10; plán 2026-12-06-groups – Úloha B4;
-   * tlačítka Pobít / Odvést / Nechat): platí i pro vzdané a raněné muže rodu a šlechtice. Chybí –
-   * odvést (jako tažení).
+   * tlačítka Pobít / Odvést / Nechat): platí i pro vzdané a raněné muže rodu a šlechtice. Jen starší
+   * body – od Úlohy 5 plánu 2026-12-08-captives-forest-herds se nenastavuje a skupina bez ní zajímá
+   * vzdané jako jednotky (`RaidHost.captivesAsUnits`).
    */
   surrendered?: SurrenderOrder;
   /**
@@ -891,7 +892,10 @@ export type JourneyCommand =
       people: number[];
       order: RaidDefendOrder;
     }
-  /** Pobít / Odvést / Nechat – co se vzdanými po nájezdu skupin lidí `people` (Úloha B4). */
+  /**
+   * Pobít / Odvést / Nechat – co se vzdanými po nájezdu skupin lidí `people` (Úloha B4); od Úlohy 5
+   * plánu 2026-12-08-captives-forest-herds se zahodí (starší záměry).
+   */
   | { kind: 'surrender'; people?: number[]; order: SurrenderOrder }
   /**
    * Svolaní muži (groups.md – body 12, 12d a 12e; Úloha B8; `musterParty`): noví lidé `recruits`

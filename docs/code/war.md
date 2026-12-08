@@ -621,7 +621,8 @@ group, order, at)` – před bitvou kdykoli, v boji jen na doslech (jinak false)
   tažení bez značky jsou ozbrojení – `battleAttackers`); `caravanGuards` všichni kupci a honáci.
   Bojovník bez `armed` (boj otevřený před Úlohou 3) nikoho nezajme – rozběhnutý boj doběhne bez
   vzdání. Los `WAR.lineSurrenderChance` (`surrender.ts`) zůstává jen starému tažení. Co se se
-  vzdanými stane, řeší výsledky boje (zatím odvedení u nájezdu; zajetí – Úlohy 4–5). Testy
+  vzdanými stane, řeší výsledky boje – u výprav zajetí jednotkou (Úlohy 4–5, Zajetí a výkupné –
+  Zajatci výprav), u tažení odvedení a zajetí ve vsi. Testy
   `yield.test.ts`, `battle.test.ts` – Vzdání v boji (ženy u domu, raněný útočník, jezdec, po
   kouscích přes JSON).
 - **Opevnění v boji** – `battleForts(geo, forts)` (tvar úseků a střed); stěny jsou úsečky úseků,
@@ -1835,6 +1836,18 @@ co se stalo, a pošle to do schránek vsí na **následující den** (rozhodnut�
 
 Spec: [war.md](../design/war.md) – Vzdaní, zajetí a výkupné. Zajetí žije ve stavech vsí, DB drží jen
 rozhodnutí.
+
+- **Zajatci výprav** (plán 2026-12-08-captives-forest-herds – Úlohy 4–5; groups.md, řádky 39–43) –
+  hostitel nájezdu a varování z výpravy bez volby ke vzdaným (`RaidHost.captivesAsUnits`) nikoho
+  neodvádí ani nebere do zajetí ve vsi: vzdaní v nájezdu, chycený posel a dostižení uprchlíci jdou
+  do `RaidHost.taken` (`RaidTaken`) a výprava je zajme jako jednotky (`seizeTaken` →
+  `takeCaptives`; docs/code/journey.md – Zajatec jako jednotka, Útok skupiny na ves – Zajetí
+  v nájezdu, Varování vsí před skupinou – Zajetí). Klíč zajetí `captivePrisonerKey`
+  (`journey:<výprava>:<ves>:<osoba>`); ves ho dostane z `captives-taken` (nájezd), nebo
+  z `messenger-caught` / `refuge-caught` s věznitelem a klíčem (posel, uprchlíci). `raid-result`
+  bez `captorVillageId` = zajatci jednotkou (`captureMen` je jen nechá ve vsi a počítá). Volba
+  Pobít / Odvést / Nechat (`surrendered`), níž popsané odvedení a zajetí ve vsi platí jen tažení
+  a starším bodům výprav, které volbu nesou.
 
 - **Vzdání** – `domain/war/surrender.ts`: `surrenders(member, situation, rng)` – bezvýchodná situace
   (`hopeless`) → `WAR.lineSurrenderChance` (80 %, los ze seedu); jezdec s volnou cestou uteče.

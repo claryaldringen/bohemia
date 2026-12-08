@@ -63,6 +63,9 @@ export interface RaidResult {
   /**
    * Zajatí muži rodu a šlechtici (war.md – Vzdaní, zajetí a výkupné): zůstávají ve stavu vsi
    * s `away` druhu `captive` u vsi shromaždiště `captorVillageId`; klíč zajetí je `<tažení>:<osoba>`.
+   * Bez `captorVillageId` jsou to zajatci jednotkou výpravy (každý vzdaný – plán
+   * 2026-12-08-captives-forest-herds, Úloha 5): zajetí zapíše `captives-taken`, tady jen zůstanou ve
+   * vsi a počítají se do kroniky.
    */
   captured?: number[];
   captorVillageId?: string;
@@ -353,7 +356,12 @@ export function markCaptive(
  * Správce je šlechtic): přepínač se zapne a po návratu vojvody vypne. Vrací počet zajatých.
  */
 function captureMen(state: VillageState, day: number, body: RaidResult): number {
-  if (!body.captured || !body.captorVillageId) return 0;
+  if (!body.captured) return 0;
+  if (!body.captorVillageId) {
+    // zajatci jednotkou výpravy – v zajetí je zapíše `captives-taken`
+    const present = new Set(state.people.map((p) => p.id));
+    return [...new Set(body.captured)].filter((id) => present.has(id)).length;
+  }
   let n = 0;
   for (const id of new Set(body.captured)) {
     const p = state.people.find((x) => x.id === id);

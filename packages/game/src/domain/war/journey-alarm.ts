@@ -4,6 +4,7 @@ import { applyDefenderAlarm, decideAlarms } from './alarm-steward';
 import { MissingData, type TickContext, type TickOut } from './campaign-tick';
 import type { CampaignMember, CampaignTarget } from './campaign-types';
 import { catchFlights, flightFoodDay, moveFlights, settleFlights } from './evacuation';
+import { seizeTaken } from './journey-captives';
 import { takeSpoils } from './journey-raid';
 import type { JourneyAlarmBody, JourneyMember, JourneyState } from './journey-types';
 import { catchMessengers, moveMessengers, recallMessengers } from './messenger';
@@ -25,8 +26,11 @@ const NO_COMMANDER = { villageId: '', personId: -1 } as const;
  * u vsi rozhoduje postoj – jako u tažení), bez nájezdu cíl žádný. Fáze: nájezd, skupina venku
  * (pochod), jinak návrat. Kořist a zajatci jsou prázdní – co skupiny chytí, převezme výprava
  * (`takeBack`); zajatci nájezdů jsou v `captives` (stav napadené vsi je ještě nezná – `alarmTaken`).
- * Volba ke vzdaným je z první skupiny, která ji má (výchozí odvést). S `villageId` je cílem nájezd
- * na tu ves (scéna obránce – boj nájezdu v jeho vsi), jinak první.
+ * Volba ke vzdaným je z první skupiny, která ji má (starší bod, výchozí odvést); bez ní zajetí
+ * jednotkami (`captivesAsUnits` – Úloha 5 plánu 2026-12-08-captives-forest-herds: chycený posel
+ * i dostižení uprchlíci jsou zajatci výpravy – `takeBack`). Zajatci výpravy v hostiteli nejsou –
+ * nevidí, nechytají a nenesou. S `villageId` je cílem nájezd na tu ves (scéna obránce – boj nájezdu
+ * v jeho vsi), jinak první.
  */
 export function journeyAlarmHost(s: JourneyState, villageId?: string): RaidHost {
   const raid = s.raids?.find((r) => r.target.villageId === villageId) ?? s.raids?.[0];
@@ -45,12 +49,12 @@ export function journeyAlarmHost(s: JourneyState, villageId?: string): RaidHost 
     deputy: null,
     assembly: s.home,
     target,
-    members: s.members.map((m) => memberOf(s, m)),
+    members: s.members.filter((m) => m.captive === undefined).map((m) => memberOf(s, m)),
     groups: s.groups,
     supplies: { foodKg: 0 },
     loot: { foodKg: 0, herd: 0 },
     captives: (s.raids ?? []).flatMap((r) => r.captives),
-    ...(surrendered ? { surrendered } : {}),
+    ...(surrendered ? { surrendered } : { captivesAsUnits: true as const }),
     liveCommand: true,
     ...(s.plagueUntil !== undefined ? { plagueUntil: s.plagueUntil } : {}),
     ...(raid?.raidDay !== undefined ? { raidDay: raid.raidDay } : {}),
@@ -138,7 +142,7 @@ export function journeyAlarmStep(
   decideAlarms(host, tick, actx, out);
   moveFlights(host, actx, out);
   catchFlights(host, actx, out);
-  takeBack(s, host);
+  takeBack(s, host, tick, ctx, out);
 }
 
 /**
@@ -156,7 +160,7 @@ export function journeyAlarmIntent(
   if (!s.alarm) return;
   const host = journeyAlarmHost(s);
   applyDefenderAlarm(host, byPlayer, body, tick, threatContext(s, ctx), out);
-  takeBack(s, host);
+  takeBack(s, host, tick, ctx, out);
 }
 
 /** Denní krok: skupiny uprchlíků na cestě do hradiště jedí ze svého (`flightFoodDay`). */
@@ -178,11 +182,19 @@ export function journeyAlarmEnd(s: JourneyState, ctx: TickContext, out: TickOut)
 
 /**
  * Co se v hostiteli změnilo, do výpravy: varování a kořist z chycených poslů a dostižených uprchlíků
- * (`takeSpoils` – jídlo lidem do nosnosti v pořadí výpravy, pak vozům, dobytek, odvedení a zajatci
- * do stáda za hloučkem).
+ * (`takeSpoils` – jídlo lidem do nosnosti v pořadí výpravy, pak vozům, dobytek, u staršího bodu
+ * odvedení a zajatci do stáda za hloučkem); chycení zajatci jednotkou (`host.taken` – `seizeTaken`
+ * na místě chycení, věznitel ves skupiny, která je chytila).
  */
-function takeBack(s: JourneyState, host: RaidHost): void {
+function takeBack(
+  s: JourneyState,
+  host: RaidHost,
+  tick: number,
+  ctx: TickContext,
+  out: TickOut,
+): void {
   if (host.alarm) s.alarm = host.alarm;
+  if (host.taken?.length) seizeTaken(s, host.taken, s.home.villageId, tick, ctx, out);
   const loot = host.loot;
   if (!loot.detail && !loot.people?.length && !loot.prisoners?.length) return;
   takeSpoils(s, loot, {

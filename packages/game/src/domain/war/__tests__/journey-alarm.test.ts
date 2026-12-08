@@ -257,3 +257,60 @@ describe('varování vsi před skupinou (groups.md – bod 9, Rozhodnutí plánu
     expect(raidHostOf(state, raid, null).alarm).toEqual(state.alarm);
   });
 });
+
+describe('chycený posel je zajatec výpravy (plán 2026-12-08-captives-forest-herds – Úloha 5)', () => {
+  /** Kněžice ví o skupině a jejich posel (muž 4) běží těsně kolem ní k Hradci. */
+  function withMessenger(): JourneyState {
+    const s = stepJourney(journey(), LAUNCH + 20, [], worldOf(['h2'])).state;
+    const at = s.groups[0]!;
+    s.alarm!.messengers.push({
+      refId: 'j1:m9',
+      fromVillageId: 'knezice',
+      personId: 4,
+      toVillageId: 'hradec',
+      mounted: false,
+      status: 'running',
+      departTick: s.tick - 10,
+      cell: { ...at.cell },
+      pos: { x: at.pos.x, z: at.pos.z + 5 },
+      route: [{ x: 2, y: 0 }],
+      leg: null,
+      target: { cell: { x: 2, y: 0 }, pos: { x: 0, z: 0 } },
+    });
+    return s;
+  }
+
+  it('posel je člen výpravy se značkou captive na místě chycení; ves se to dozví z messenger-caught', () => {
+    const start = withMessenger();
+    const step = stepJourney(start, start.tick + 1, [], worldOf(['h2']));
+    const captive = step.state.members.find((m) => m.captive !== undefined);
+    const key = 'journey:j1:knezice:4';
+    expect(captive).toMatchObject({
+      ref: { villageId: 'knezice', personId: 4 },
+      strength: 0,
+      captive: {
+        prisonerId: key,
+        captorVillageId: 'lhota',
+        home: { villageId: 'knezice', playerId: 'p2', houseId: 'h2' },
+        person: { id: 4 },
+      },
+    });
+    const caught = step.villageEvents.filter((e) => e.villageId === 'knezice');
+    expect(caught.map((e) => e.body.kind)).toContain('messenger-caught');
+    expect(caught.map((e) => e.body.kind)).not.toContain('captives-taken');
+    expect(caught.find((e) => e.body.kind === 'messenger-caught')!.body).toMatchObject({
+      fate: 'captured',
+      captorVillageId: 'lhota',
+      prisonerId: key,
+    });
+    expect(step.state.herd).toBeUndefined();
+  });
+
+  it('vcelku = po kouscích přes JSON', () => {
+    const start = withMessenger();
+    const whole = stepJourney(start, start.tick + 40, [], worldOf(['h2']));
+    const parts = inChunks(start, start.tick + 40, 7, [], worldOf(['h2']));
+    expect(parts.state).toEqual(whole.state);
+    expect(parts.events).toEqual(whole.villageEvents);
+  });
+});

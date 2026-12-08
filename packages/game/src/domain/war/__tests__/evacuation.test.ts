@@ -14,7 +14,9 @@ import type {
   CampaignState,
   CampaignWorld,
 } from '../campaign-types';
-import { alarmTaken } from '../evacuation';
+import { alarmTaken, catchFlights } from '../evacuation';
+import { tickContext, type TickOut } from '../campaign-tick';
+import { captivePrisonerKey, type RaidHost } from '../raid-host';
 import { nearestForestDoor } from '../forest-doors';
 import { marchCellAt, marchGrid, MarchGridMemo } from '../march-grid';
 import { dayOfTick } from '../ticks';
@@ -544,6 +546,35 @@ describe('dostižení skupiny (Otevřené 8)', () => {
     const later = stepCampaign(step.state, step.state.tick + 1, [], worldWith(sameA));
     expect(later.villageEvents.filter((e) => e.body.kind === 'refuge-caught')).toEqual([]);
     expect(later.state.loot.foodKg).toBe(55);
+  });
+
+  it('výprava bez volby (Úloha 5 plánu zajetí): dostižení jsou zajatci jednotky – taken, refuge-caught s klíčem jednotky', () => {
+    const start = crossing({ x: 0, z: 20 }, { x: 0, z: -20 });
+    const host: CampaignState & RaidHost = { ...structuredClone(start), captivesAsUnits: true };
+    const out: TickOut = { events: [], notices: [] };
+    catchFlights(host, tickContext(worldWith(sameA)), out);
+    expect(flightOf(host)).toMatchObject({ lost: [1, 3, 4, 5, 6], foodKg: 0, herd: NO_HERD });
+    expect(host.loot.people).toBeUndefined();
+    expect(host.loot.prisoners).toBeUndefined();
+    expect(host.loot.detail?.livestock).toMatchObject({ sheep: 10, cow: 2 });
+    const captor = host.members.find((m) => m.group === host.groups[0]!.id)!.ref.villageId;
+    const keys = [1, 3, 4, 5, 6].map((personId) => ({
+      personId,
+      prisonerId: captivePrisonerKey('c1', { villageId: 'a', personId }),
+    }));
+    expect(bodyOf(out.events, 'refuge-caught')).toEqual({
+      kind: 'refuge-caught',
+      campaignId: 'c1',
+      refId: 'c1:a0',
+      killed: [],
+      led: [],
+      captured: keys,
+      captorVillageId: captor,
+    });
+    expect(
+      host.taken?.map((t) => [t.villageId, t.person.id, t.captorVillageId, t.reported]),
+    ).toEqual([1, 3, 4, 5, 6].map((id) => ['a', id, captor, true]));
+    expect(host.taken?.[0]).toMatchObject({ cell: A, pos: { x: 0, z: 0 } });
   });
 
   it('(d) bez přesily jde skupina dál; pobít – padnou; muže rodu zajmou', () => {

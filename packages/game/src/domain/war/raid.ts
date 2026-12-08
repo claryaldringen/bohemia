@@ -497,10 +497,9 @@ export function reportRaid(s: RaidHost, ctx: TickContext, out: TickOut, capacity
   const result: RaidResult = { ...full, fallen: own(full.fallen), wounded: own(full.wounded) };
   const hostCaptured = own(full.captured ?? []);
   if (hostCaptured.length > 0) result.captured = hostCaptured;
-  else {
-    delete result.captured;
-    delete result.captorVillageId;
-  }
+  else delete result.captured;
+  // jednotky výpravy: zajetí vsi zapíše `captives-taken` od výpravy (klíč a věznitel jednotky)
+  if (hostCaptured.length === 0 || s.captivesAsUnits) delete result.captorVillageId;
   // mor (disasters.md – Mor; plán nákaz – Úloha 11): nakažené vojsko ho přinese do vyplenené vsi
   // (i zavřené), ves s morem nakazí vojsko – kořist, odvedení a zajatci jdou s ním
   if (carriesPlague(s.plagueUntil, s.day)) result.plague = true;
@@ -514,7 +513,7 @@ export function reportRaid(s: RaidHost, ctx: TickContext, out: TickOut, capacity
   const counts = {
     fallen: full.fallen.length,
     wounded: full.wounded.length,
-    led: full.led.length,
+    led: full.led.length + (s.captivesAsUnits ? (full.captured?.length ?? 0) : 0),
     loot: full.loot,
   };
   post(s, out, s.assembly.villageId, {
@@ -522,10 +521,13 @@ export function reportRaid(s: RaidHost, ctx: TickContext, out: TickOut, capacity
     event: raidChronicle(s.day + 1, full, counts),
   });
   const totals = lootTotals(result.loot);
-  const prisoners = [
-    ...capturedPrisoners(s, home, hostCaptured),
-    ...guardCaptured.map((g) => guardPrisoner(s, g)),
-  ];
+  if (s.captivesAsUnits) takeUnits(s, b, home, hostCaptured, guardCaptured, ctx);
+  const prisoners = s.captivesAsUnits
+    ? []
+    : [
+        ...capturedPrisoners(s, home, hostCaptured),
+        ...guardCaptured.map((g) => guardPrisoner(s, g)),
+      ];
   const people = [...(s.loot.people ?? []), ...ledPeople(home, result.led)];
   const allPrisoners = [...(s.loot.prisoners ?? []), ...prisoners];
   s.loot = {
@@ -541,6 +543,42 @@ export function reportRaid(s: RaidHost, ctx: TickContext, out: TickOut, capacity
     s.captives.push({ villageId: s.target.villageId, personId });
   }
   for (const g of guardCaptured) s.captives.push({ ...g.ref });
+}
+
+/**
+ * Zajatí nájezdu výpravy do `taken` (Úloha 5): lidé napadené vsi ze stavu `home`, hosté z ochrany
+ * ze stavu své vsi (ke dni nájezdu – nenačtená, takt čeká); místo a zdraví bojovníka, kdo nebojoval
+ * (vzdaní doma, v útočišti), stojí u vsi (`target.pos`).
+ */
+function takeUnits(
+  s: RaidHost,
+  b: BattleState,
+  home: VillageState,
+  captured: readonly number[],
+  guards: readonly CampaignGuard[],
+  ctx: TickContext,
+): void {
+  const fighters = new Map(b.fighters.filter((f) => f.side === 'defend').map((f) => [f.ref, f]));
+  const people = new Map(home.people.map((p) => [p.id, p]));
+  const take = (id: number, villageId: string, person: Person | undefined): void => {
+    if (person === undefined) return;
+    const f = fighters.get(id);
+    (s.taken ??= []).push({
+      villageId,
+      person: structuredClone(person),
+      cell: { ...s.target.cell },
+      pos: f ? { x: f.pos.x, z: f.pos.z } : { ...s.target.pos },
+      ...(f ? { health: f.health } : {}),
+    });
+  };
+  for (const id of [...captured].sort((x, y) => x - y))
+    take(id, s.target.villageId, people.get(id));
+  for (const g of guards) {
+    const village = ctx.world.villageAt(g.ref.villageId, s.day);
+    if (village === null) throw new MissingData([], [g.ref.villageId]);
+    const person = village.people.find((p) => p.id === g.ref.personId);
+    take(g.id, g.ref.villageId, person);
+  }
 }
 
 /**
@@ -630,7 +668,11 @@ function raidResultOf(
   const led: number[] = [];
   const captured: number[] = [];
   const shelter = b.shelter;
-  if (won) {
+  if (won && s.captivesAsUnits) {
+    // zajetí jednotkami (Úloha 5 plánu 2026-12-08-captives-forest-herds; groups.md, řádek 39):
+    // každý vzdaný (i host z ochrany a muž uprchlíků) je zajatec výpravy – volba ani los 80 % nejsou
+    for (const id of yieldedOf(b, village, s.day)) captured.push(id);
+  } else if (won) {
     const people = new Map(village.people.map((p) => [p.id, p]));
     const order = s.surrendered ?? 'lead';
     // vzdaný nebo raněný muž rodu / šlechtic: útočník ho zajme (NPC vždy), pobije, nebo nechá

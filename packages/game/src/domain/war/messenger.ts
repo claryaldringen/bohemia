@@ -22,7 +22,7 @@ import {
   villageStart,
 } from './campaign-tick';
 import type { TickContext, TickOut } from './campaign-tick';
-import type { RaidHost } from './raid-host';
+import { captivePrisonerKey, type RaidHost } from './raid-host';
 import { stepMover } from './movement';
 import { guardPrisonerKey } from './raid-apply';
 import { alarmTaken, messengerBackTick, withoutTaken } from './evacuation';
@@ -360,29 +360,48 @@ export function recallMessengers(s: RaidHost, ctx: TickContext, out: TickOut): v
  * `WAR.alarm.catchM`, nebo skupina s jezdcem, která posla vidí (`inSight`). Osud podle volby ke
  * vzdaným (`CampaignState.surrendered`, výchozí odvést): pobít – padne, odvést – vesničan do
  * kořisti (odvedený), muž rodu a šlechtic do zajetí (NPC velitel je zajme vždy – jako po nájezdu),
- * nechat – běží dál. Domů `messenger-caught` den nato, majiteli vsi upozornění.
+ * nechat – běží dál. Domů `messenger-caught` den nato, majiteli vsi upozornění. Hostitel z výpravy
+ * bez volby (`captivesAsUnits` – Úloha 5 plánu 2026-12-08-captives-forest-herds): posel je vždy
+ * zajatec jednotky – `taken` na místě chycení, věznitel ves skupiny, která ho chytila, klíč
+ * `captivePrisonerKey` (zajetí zapíše `messenger-caught`).
  */
 export function catchMessengers(s: RaidHost, ctx: TickContext, out: TickOut): void {
   for (const m of s.alarm?.messengers ?? []) {
-    if (m.status !== 'running' || !caught(s, m, ctx)) continue;
+    if (m.status !== 'running') continue;
+    const by = catcherOf(s, m, ctx);
+    if (by === null) continue;
     const home = ctx.world.villageAt(m.fromVillageId, s.day);
     if (home === null) throw new MissingData([], [m.fromVillageId]);
     const p = home.people.find((x) => x.id === m.personId);
     const noble = p !== undefined && (p.line === true || p.noble !== undefined);
     const order = s.surrendered ?? 'lead';
-    const choice = noble && !s.liveCommand ? 'lead' : order;
+    const choice = s.captivesAsUnits ? 'lead' : noble && !s.liveCommand ? 'lead' : order;
     if (choice === 'leave') continue;
-    const fate = choice === 'kill' ? 'killed' : noble ? 'captured' : 'led';
+    const fate = choice === 'kill' ? 'killed' : noble || s.captivesAsUnits ? 'captured' : 'led';
     m.status = 'caught';
     m.doneTick = s.tick;
     const ref = { villageId: m.fromVillageId, personId: m.personId };
     // klíč zajetí s vsí posla – číslo osoby by se mohlo potkat s lidmi napadené vsi (jako uprchlíci)
-    const prisonerId = guardPrisonerKey(s.id, ref);
+    const prisonerId = s.captivesAsUnits
+      ? captivePrisonerKey(s.id, ref)
+      : guardPrisonerKey(s.id, ref);
+    const captorVillageId = s.captivesAsUnits ? by : s.assembly.villageId;
+    if (s.captivesAsUnits && p) {
+      (s.taken ??= []).push({
+        villageId: m.fromVillageId,
+        person: structuredClone(p),
+        cell: { ...m.cell },
+        pos: { ...m.pos },
+        captorVillageId,
+        reported: true,
+      });
+      s.captives.push(ref);
+    }
     if (fate === 'led' && p) {
       s.loot.people = [...(s.loot.people ?? []), structuredClone(p)];
       s.captives.push(ref);
     }
-    if (fate === 'captured' && p) {
+    if (fate === 'captured' && p && !s.captivesAsUnits) {
       const prisoner: Prisoner = {
         id: prisonerId,
         ref,
@@ -399,7 +418,7 @@ export function catchMessengers(s: RaidHost, ctx: TickContext, out: TickOut): vo
       refId: m.refId,
       personId: m.personId,
       fate,
-      ...(fate === 'captured' ? { captorVillageId: s.assembly.villageId, prisonerId } : {}),
+      ...(fate === 'captured' ? { captorVillageId, prisonerId } : {}),
     });
     const watcher = ctx.world.watcherOf?.(m.fromVillageId);
     if (watcher && watcher.playerId !== s.playerId) {
@@ -413,19 +432,23 @@ export function catchMessengers(s: RaidHost, ctx: TickContext, out: TickOut): vo
   }
 }
 
-/** Chytí posla některá skupina vojska (do 30 m, nebo jezdci na dohled)? */
-function caught(s: RaidHost, m: AlarmMessenger, ctx: TickContext): boolean {
+/**
+ * Která skupina vojska posla chytí (do 30 m, nebo jezdci na dohled) – ves jejího prvního živého
+ * člověka (věznitel jednotky – Úloha 5); žádná – null.
+ */
+function catcherOf(s: RaidHost, m: AlarmMessenger, ctx: TickContext): string | null {
   const reach = WAR.alarm.catchM * WAR.alarm.catchM;
   for (const g of s.groups) {
     if (!sameCell(g.cell, m.cell)) continue;
     const men = s.members.filter((x) => x.group === g.id && x.status === 'active');
-    if (men.length === 0) continue;
+    const first = men[0];
+    if (first === undefined) continue;
     const dx = g.pos.x - m.pos.x;
     const dz = g.pos.z - m.pos.z;
-    if (dx * dx + dz * dz <= reach) return true;
+    if (dx * dx + dz * dz <= reach) return first.ref.villageId;
     if (men.some((x) => x.mounted) && inSight(gridOf(m.cell, s.day, ctx), g.pos, m.pos)) {
-      return true;
+      return first.ref.villageId;
     }
   }
-  return false;
+  return null;
 }

@@ -1,7 +1,7 @@
 import type { Person, PersonRef } from '../village/types';
 import { sameCell, type GridCell } from '../village/people/world-grid';
-import type { UnitAdoption } from './campaign-types';
-import type { TickOut } from './campaign-tick';
+import type { CampaignVillage, UnitAdoption } from './campaign-types';
+import { MissingData, type TickContext, type TickOut } from './campaign-tick';
 import { dropLostCarts } from './journey-carts';
 import { isCaptive, memberHomeId, memberKey } from './journey-homes';
 import { recruitMember } from './journey-parties';
@@ -14,8 +14,10 @@ import type {
   JourneyRecruit,
   JourneyState,
   MemberCaptive,
+  VillageTarget,
 } from './journey-types';
 import type { Pos } from './march-grid';
+import { captivePrisonerKey, type RaidTaken } from './raid-host';
 import { WAR } from './rules-war';
 
 // Zajatec jako jednotka věznitele (groups.md – řádky 39–40; Zajetí, les a dobytek – rozhodnutí plánu
@@ -43,7 +45,7 @@ export interface TakenPerson {
 
 /** Klíč zajetí `journey:<id výpravy>:<ves>:<osoba>` (kupec `…:caravan:<n>`). */
 export function prisonerKey(journeyId: string, ref: PersonRef): string {
-  return `journey:${journeyId}:${ref.villageId}:${ref.personId}`;
+  return captivePrisonerKey(journeyId, ref);
 }
 
 /**
@@ -61,7 +63,8 @@ export function personVillageId(s: JourneyState, m: JourneyMember): string | nul
  * zajat dnes, nebojuje (síla 0), jídlo nemá (jí z vozů a kořisti hloučku). Stojí v nové skupině
  * (id z `nextId`, `arrivedTick` = `tick` – čeká jako každá bez rozkazu) v hloučku na místě vzdání
  * (lidé na stejném místě v jednom). Ves každého zajatého dostane `captives-taken` – osoba je od té
- * chvíle pryč v zajetí; kupec bez domova nic.
+ * chvíle pryč v zajetí; kupec bez domova nic. S `report` false se ves nedozví (zajetí jí zapíše
+ * jiná událost – chycený posel, dostižení uprchlíci; Úloha 5).
  */
 export function takeCaptives(
   s: JourneyState,
@@ -69,6 +72,7 @@ export function takeCaptives(
   captorVillageId: string,
   tick: number,
   out: TickOut,
+  report = true,
 ): void {
   const known = new Set(s.members.filter((m) => m.status === 'active').map(memberKey));
   let party: JourneyParty | null = null;
@@ -97,7 +101,127 @@ export function takeCaptives(
     });
     reported.push(captive);
   }
-  reportCaptives(s, captorVillageId, reported, out);
+  if (report) reportCaptives(s, captorVillageId, reported, out);
+}
+
+/**
+ * Vzdaní z hostitele nájezdu či varování (`RaidHost.taken` – Úloha 5) jsou zajatci výpravy (mutuje
+ * stav; `takeCaptives`): věznitel je `captorVillageId` zajatého, jinak `captor`; ves zajatého se to
+ * dozví `captives-taken`, kromě `reported` (posel, uprchlíci – zapíše jejich událost). Domov
+ * zajatého (`captiveHomeOf`) – majitel vsi z varování výpravy, jinak `alarmOf` (nenačtený – takt
+ * čeká, `MissingData`).
+ */
+export function seizeTaken(
+  s: JourneyState,
+  taken: readonly RaidTaken[],
+  captor: string,
+  tick: number,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  const buckets = new Map<string, { captor: string; report: boolean; list: TakenPerson[] }>();
+  for (const t of taken) {
+    const by = t.captorVillageId ?? captor;
+    const report = t.reported !== true;
+    const key = `${by}:${report}`;
+    let bucket = buckets.get(key);
+    if (bucket === undefined) {
+      bucket = { captor: by, report, list: [] };
+      buckets.set(key, bucket);
+    }
+    bucket.list.push({
+      person: t.person,
+      home: captiveHomeOf(s, t.villageId, t, ctx),
+      cell: { ...t.cell },
+      pos: { ...t.pos },
+      ...(t.health === undefined ? {} : { health: t.health }),
+    });
+  }
+  for (const b of buckets.values()) takeCaptives(s, b.list, b.captor, tick, out, b.report);
+}
+
+/**
+ * Domov zajatého z vsi `villageId` (Úloha 5): hráč a rod z varování výpravy, jinak z `alarmOf`
+ * (nenačtený – `MissingData`; bez portu nikdo – předání útěku se nedoručí). Místo vsi: cíl nájezdu
+ * či útoku výpravy na tu ves, jinak buňka vsi z varování a místo zajetí `at` – útěk jde do výpravy
+ * vsi zajatého (`activeIn`), která domov zná (návrh Clauda).
+ */
+export function captiveHomeOf(
+  s: JourneyState,
+  villageId: string,
+  at: { cell: GridCell; pos: Pos },
+  ctx: TickContext,
+): CaptiveHome {
+  const target = villageTargetOf(s, villageId);
+  const warned = s.alarm?.villages.find((v) => v.villageId === villageId);
+  let owner = warned?.owner ?? null;
+  if (owner === null && ctx.world.alarmOf !== undefined) {
+    owner = ctx.world.alarmOf(villageId);
+    if (owner === null) throw new MissingData([], [villageId]);
+  }
+  const home: CampaignVillage = target
+    ? {
+        villageId,
+        cell: { ...target.cell },
+        pos: { ...target.pos },
+        ...(target.name === undefined ? {} : { name: target.name }),
+      }
+    : { villageId, cell: { ...(warned?.cell ?? at.cell) }, pos: { ...at.pos } };
+  return {
+    villageId,
+    playerId: owner?.playerId ?? '',
+    houseId: owner?.houseId ?? target?.houseId ?? '',
+    home,
+  };
+}
+
+/** Cíl nájezdu či útoku skupiny výpravy na ves `villageId`; žádný – null. */
+function villageTargetOf(
+  s: JourneyState,
+  villageId: string,
+): (CampaignVillage & Partial<Pick<VillageTarget, 'houseId'>>) | null {
+  const raid = s.raids?.find((r) => r.target.villageId === villageId);
+  if (raid) return { ...raid.target, houseId: raid.houseId };
+  for (const p of s.parties) {
+    if (p.attack?.kind === 'village' && p.attack.villageId === villageId) return p.attack;
+  }
+  return null;
+}
+
+/**
+ * Zajatci `given` přejdou k hráči `to.playerId` jako jednotky vsi `to.villageId` (groups.md,
+ * řádek 39 – vzdali se jeho lidem): předání `adoptId` (`out.adoptions`; stojí na místě prvního z nich,
+ * čekají jako každý bez rozkazu), věznitel je ves `to.villageId`; jejich vsi se to dozví hned od této
+ * výpravy (`captives-taken`). Vlastní člověk nese své jídlo (`foodKg`).
+ */
+export function giveCaptives(
+  s: JourneyState,
+  given: readonly (TakenPerson & { foodKg?: number })[],
+  to: { playerId: string; villageId: string },
+  adoptId: string,
+  out: TickOut,
+): void {
+  const first = given[0];
+  if (first === undefined) return;
+  const captives = given.map((x) => captiveOf(s.id, x, to.villageId, s.day));
+  (out.adoptions ??= []).push({
+    playerId: to.playerId,
+    villageId: to.villageId,
+    tick: s.tick,
+    body: {
+      kind: 'adopt',
+      adoptId,
+      cell: { ...first.cell },
+      pos: { ...first.pos },
+      people: given.map((x, i) => ({
+        recruit: { ...captiveRecruit(x), ...(x.foodKg === undefined ? {} : { foodKg: x.foodKg }) },
+        home: structuredClone(x.home!.home),
+        captive: captives[i]!,
+        ...(x.health === undefined ? {} : { health: x.health }),
+      })),
+    },
+  });
+  reportCaptives(s, to.villageId, captives, out);
 }
 
 /**

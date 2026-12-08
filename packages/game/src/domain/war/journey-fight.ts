@@ -33,13 +33,7 @@ import type {
   PartyPresence,
   PartyRider,
 } from './journey-types';
-import {
-  captiveOf,
-  captiveRecruit,
-  reportCaptives,
-  takeCaptives,
-  type TakenPerson,
-} from './journey-captives';
+import { giveCaptives, takeCaptives, type TakenPerson } from './journey-captives';
 import { groupHome, homeOf, isCaptive, memberHomeId } from './journey-homes';
 import type { Pos } from './march-grid';
 import { sendGroup } from './movement';
@@ -938,29 +932,10 @@ function giveToTarget(
   given: Capture['given'],
   out: TickOut,
 ): void {
-  const first = given[0];
-  if (first === undefined) return;
   const t = fight.target;
-  const captives = given.map((x) => captiveOf(s.id, x, t.villageId, s.day));
-  (out.adoptions ??= []).push({
-    playerId: t.playerId,
-    villageId: t.villageId,
-    tick: s.tick,
-    body: {
-      kind: 'adopt',
-      adoptId: `yield:${s.id}:${fight.id}`,
-      cell: { ...first.cell },
-      pos: { ...first.pos },
-      people: given.map((x, i) => ({
-        recruit: { ...captiveRecruit(x), ...(x.foodKg === undefined ? {} : { foodKg: x.foodKg }) },
-        home: structuredClone(x.home!.home),
-        captive: captives[i]!,
-        ...(x.health === undefined ? {} : { health: x.health }),
-      })),
-    },
-  });
-  reportCaptives(s, t.villageId, captives, out);
+  giveCaptives(s, given, t, `yield:${s.id}:${fight.id}`, out);
 }
+
 /**
  * Kde obránci stáli na konci boje: místo živého obránce (i raněného) nejbližšího průměru jejich poloh
  * – průměr sám může padnout do neprůchodné buňky (návrh Clauda); při shodě první. Nikdo živý – null.

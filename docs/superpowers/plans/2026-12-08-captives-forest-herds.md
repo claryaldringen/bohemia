@@ -350,11 +350,32 @@ zajatce zatím neznají – Úloha 6.
 - Consumes: `takeCaptives`, `TakenPerson`, `captives-taken` (Úloha 4), `UnitAdoption` (Úloha 2).
 - Produces: `RaidHost.captivesAsUnits?: true` (výprava – vzdaní nejdou do `herd.people` ani `prisoners`, ale do `TakenPerson[]` v `RaidHost.taken`); příkaz `{ kind: 'surrender' }` se v novém bodu zahodí (`surrendered` čtou jen starší body).
 
-- [ ] **Step 1: Failing testy:** nájezd – vzdané ženy a děti jsou zajatci ve výpravě (ne `herd.people`), ves dostane `raid-result` s `captured` všech (ne `led`); ozbrojený obránce pod 50 zdraví zajat; útočník pod 50 zdraví → předání hráči napadené vsi; dostižení uprchlíci a chycený posel → zajatci; karavana – ranění kupci zajatci (`home` null), bez volby; starý bod s `surrendered: 'kill'` a `herd.people` dopočten jako dřív (Review Focus 5).
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** Implementovat – `raidHostOf` nastaví `captivesAsUnits`; `raidResultOf` / `takeSpoils` s ním vzdané nevrací jako odvedené, ale jako `taken`; `journeyRaid` je předá `takeCaptives` na místě vzdání; `raid-result.captured` označí `away captive` všem (dnešní `markCaptive` bez věznitele je smaže – pro výpravu `captives-taken` místo něj). Karavana: volba `surrendered` se nečte, ranění kupci se vzdají podle bodu 43 a jsou zajatci; uprchlý kupec souběžné úlohy zůstává.
-- [ ] **Step 4:** PASS; `npm run test && npm run test:slow`.
-- [ ] **Step 5:** `docs/code/journey.md` (Útok skupiny na ves – Kořist, Přepadení karavany) a `war.md` (Zajetí a výkupné) upravit; commit `feat(game): zajetí místo odvedení v nájezdu a u karavany`.
+- [x] **Step 1: Failing testy:** nájezd – vzdané ženy a děti jsou zajatci ve výpravě (ne `herd.people`), ves dostane `raid-result` s `captured` všech (ne `led`); ozbrojený obránce pod 50 zdraví zajat; útočník pod 50 zdraví → předání hráči napadené vsi; dostižení uprchlíci a chycený posel → zajatci; karavana – ranění kupci zajatci (`home` null), bez volby; starý bod s `surrendered: 'kill'` a `herd.people` dopočten jako dřív (Review Focus 5).
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** Implementovat – `raidHostOf` nastaví `captivesAsUnits`; `raidResultOf` / `takeSpoils` s ním vzdané nevrací jako odvedené, ale jako `taken`; `journeyRaid` je předá `takeCaptives` na místě vzdání; `raid-result.captured` označí `away captive` všem (dnešní `markCaptive` bez věznitele je smaže – pro výpravu `captives-taken` místo něj). Karavana: volba `surrendered` se nečte, ranění kupci se vzdají podle bodu 43 a jsou zajatci; uprchlý kupec souběžné úlohy zůstává.
+- [x] **Step 4:** PASS; `npm run test && npm run test:slow`.
+- [x] **Step 5:** `docs/code/journey.md` (Útok skupiny na ves – Kořist, Přepadení karavany) a `war.md` (Zajetí a výkupné) upravit; commit `feat(game): zajetí místo odvedení v nájezdu a u karavany`.
+
+Hotovo – odchylky: `RaidHost.taken` nese `RaidTaken` (ves, snímek osoby, místo, zdraví, věznitel,
+`reported`) – domov `CaptiveHome` skládá výprava (`seizeTaken` → `captiveHomeOf`: majitel z varování,
+jinak `alarmOf`; místo = cíl nájezdu, jinak buňka vsi z varování a místo zajetí – útěk jde do
+výpravy vsi zajatého, která domov zná); `captivePrisonerKey` je v `raid-host.ts`. Nový bod =
+skupina bez `surrendered` (`captivesAsUnits`); příkaz `surrender` se zahodí vždy, starší bod s volbou
+jde po staru. `raid-result.captured` bez `captorVillageId` = zajatci jednotkou – ves je jen nechá
+a počítá do kroniky, zajetí zapíše `captives-taken`. Posel a uprchlíci: zajetí zapíše
+`messenger-caught` / `refuge-caught` s klíčem jednotky a věznitelem (ves skupiny, která je chytila)
+– bez `captives-taken`, ta by napřed zrušila nepřítomnost posla či uprchlíka (`takeCaptives` má
+`report`); posel je zajatec i jako vesničan. V nájezdu se los 80 % u raněného muže rodu neháže
+a ranění obránci zůstávají doma ranění (zajatec je jen vzdaný); u karavany jsou zajatci vzdaní
+i ranění kupci (jako dřív odvedení), čísla kupců z `nextId`. Hosté z ochrany v nájezdu jsou zajatci
+jednotkou se svou vsí (`guard-losses` je dál nese – `markCaptive` zapsaného nechá). Vzdaní útočníci
+přejdou k hráči napadené vsi až na konci nájezdu (`yieldRaiders`, jako u boje skupin), s kořistí
+(`spendLoot`); bez známého majitele zůstanou. Předání zajatců hráči obránce je společné
+`giveCaptives` (i boj skupin). Zajatci výpravy nejsou v hostiteli varování (nevidí, nechytají).
+Testy staršího bodu jsou v `journey-raid.test.ts` (fixtury nájezdu), ne v `journey-upgrade.test.ts`.
+Otroci karavany (zboží) jdou dál jako odvedení do `herd.people` – Úloha 5 je neřeší (otázka pro
+Martina). Web dál posílá `surrender` a ukazuje Pobít / Odvést / Nechat a odvedené (`PartyRaidView`)
+– zbytek patří úloze webu.
 
 ---
 

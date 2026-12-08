@@ -1843,9 +1843,10 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   `{ villageId }`: ves stojí na mapě vůdce výběru (`mapOn` – `villageIds`), není to domovská ves
   výběru a její rod žije (`villages.find` → `settlements.find` → `houses.activeOf`), jinak
   `no-target`; rod ve válce vždy (pravé tlačítko), jinak jen s `force` (přepadení, chráněný rod
-  `protected`); vlastní rod jen s `force` (groups.md, bod 15). Pobít / Odvést / Nechat je příkaz
-  `surrender` (`order` – `kill` / `lead` / `leave`, lidé výpravy bez rekrutů) → záměr `surrender`
-  → `JourneyParty.surrendered` skupin vybraných (`surrenderOrder` v `journey-parties.ts`).
+  `protected`); vlastní rod jen s `force` (groups.md, bod 15). Pobít / Odvést / Nechat byl příkaz
+  `surrender` (`order` – `kill` / `lead` / `leave`) → `JourneyParty.surrendered`; od Úlohy 5 plánu
+  2026-12-08-captives-forest-herds (groups.md, řádek 40) ho `applyCommand` zahodí – volbu mají jen
+  starší body, které ji už nesou (Zajetí v nájezdu níž).
 - **Přiblížení** (`approachVillage` – z `fightTick` pro skupinu s cílem ves mimo nájezd) – ves na
   mapě cíle už není – útok skončí (`stopRest`). Jinak hloučky jdou na `pos` (`sendGroup`); hlouček
   poslaný ke vsi, který na mapě cíle stojí (`arrived` – došel, nebo dál nemůže), začne nájezd
@@ -1861,6 +1862,7 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
 - **Hostitel** (`raidHostOf(s, raid, home)`) – `RaidHost` z výpravy: útočníci `raid.people` silou
   podle člověka (`fightStrength`, jezdec s koněm – `riderHorse`), `vigor` 1 (bez mrazu – bod 5),
   `forced` false; kdo nájezd nevede, je `deserted` (jiná skupina) či `fallen` (padl, ves ho nezná).
+  Bez volby `surrendered` (nový bod) `captivesAsUnits` – zajetí jednotkami (Zajetí v nájezdu níž).
   Hloučky = hloučky skupin nájezdu (tytéž objekty), `assembly` = domov výpravy, velitel žádný
   (`NO_COMMANDER` – boj bez řízeného muže jako boj skupin), `liveCommand` true (volba ke vzdaným platí
   i pro muže rodu), `seed` = `deriveSeed(seed, 'raid:<id>')`.
@@ -1873,8 +1875,8 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   útoku – zlomené domů (`turnHome`), jinak stojí a čekají.
 - **Kořist** (`takeSpoils`) – jídlo lidem nájezdu v jeho pořadí do `WAR.carryKg.man` spolu s jejich
   jídlem (`JourneyMember.lootKg`), pak vozům hloučků nájezdu do `CARTS.loadKg` (`JourneyCart.lootKg`);
-  skladba po druzích v `JourneyState.lootFood`. Dobytek (bez nosnosti), odvedení a zajatci
-  (`JourneyState.herd` – `JourneyHerd`) jdou za hloučkem prvního nosiče; stádo zpomalí skupinu jako
+  skladba po druzích v `JourneyState.lootFood`. Dobytek (bez nosnosti), u staršího bodu odvedení
+  a zajatci (`JourneyState.herd` – `JourneyHerd`) jdou za hloučkem prvního nosiče; stádo zpomalí skupinu jako
   stádo tažení (`paceOf` – `herdHead`), jde s hloučkem při spojení a dezerci (`moveCarts`), hlouček
   bez živých ho předá prvnímu hloučku výpravy (`keepHerd`).
 - **Jídlo z kořisti** (`eatOnRoad`) – napřed vlastní jídlo, pak vlastní kořist, pak vůz hloučku
@@ -1883,6 +1885,24 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   `lootFood` podle kg) a stádo, je-li s ním: `campaign-return` bez lidí (`back: []` – lidi vrací
   `away-ends`), s `loot`, `people`, `prisoners` a morem výpravy. Zajatci jsou pak ve vsi jako po
   tažení – výkupné beze změny (`application/prisoners.ts`, `negotiation/ransom.ts`).
+- **Zajetí v nájezdu** (plán 2026-12-08-captives-forest-herds – Úloha 5; groups.md, řádky 39, 40
+  a 43) – hostitel s `captivesAsUnits` (`RaidUnits` v `raid-host.ts`): vyhraje-li útočník,
+  `raidResultOf` dá každého vzdaného (`yieldedOf` – vzdaní doma, za hradbou, v dobytém útočišti,
+  i hosté z ochrany a muži uprchlíků) do `captured` – bez volby a bez losu 80 % u raněného muže
+  rodu; `raid-result` nese `captured` bez `captorVillageId` (ves je jen nechá a počítá do kroniky –
+  `captureMen`), `led` prázdné, kořist bez lidí. `reportRaid` (`takeUnits`) je zapíše do
+  `RaidHost.taken` (`RaidTaken` – snímek osoby, místo a zdraví bojovníka, kdo nebojoval, stojí na
+  `target.pos`); `raidStep` je předá `seizeTaken` (`journey-captives.ts`): `takeCaptives` ve vlastní
+  stojící skupině, věznitel ves prvního hloučku nájezdu (`captorOf`), domov `captiveHomeOf` (majitel
+  z varování, jinak `alarmOf`; místo = cíl nájezdu), ves dostane `captives-taken` (klíč
+  `captivePrisonerKey` – `journey:<výprava>:<ves>:<osoba>`). Hosté z ochrany dostanou dál
+  `guard-losses` s `captured` – `markCaptive` tam zajatce, kterého už zapsala `captives-taken`,
+  nechá. Útočníci, kteří se vzdali obráncům (`yieldedTo` `defend`), přejdou na konci nájezdu
+  k hráči napadené vsi (`yieldRaiders` – `raidOwner`, nikdo – zůstanou): předání
+  `yield:<výprava>:raid:<nájezd>` (`giveCaptives` – společné s bojem skupin, věznitel napadená ves,
+  vlastní jídlo s sebou), jejich vsi `captives-taken`; u sebe zmizí i s kořistí (`spendLoot`).
+  Starší bod s volbou `surrendered` jde po staru (odvedení a zajatci do `herd`, domů
+  v `campaign-return`).
 - **Bariéra vsí** – adaptér `village-holds` drží cílové vsi nájezdů (`state->'raids'`) jako domov
   výpravy; `abandonFights` nájezdy výpravy bez domova zahodí.
 - **Web** (Úloha B4b) – cíl: na cizí mapě (scéna `ForeignJourneyScene`) klik na stavbu, člověka nebo
@@ -1943,8 +1963,9 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   `expedition-attack.test.ts` (Útok na vesničana, obránce `defend-raid`, dvorec = Domů),
   `fight-roster.test.ts` (`raidRoster`), web `journey-scene.test.ts`, `journey-orders.test.ts`,
   `expedition-input.test.ts`; e2e `group-raid.spec.ts` („Řízení mužů v nájezdu“).
-- **Testy** – `domain/war/__tests__/journey-raid.test.ts` (nájezd, kořist lidí a vozu, Pobít,
-  Nechat, raid-day, jídlo z kořisti, návrat kořisti, vcelku = po kouscích, `raidHostOf`, druhá
+- **Testy** – `domain/war/__tests__/journey-raid.test.ts` (nájezd – vzdaní zajatci výpravy
+  a `captives-taken`, příkaz Pobít zahozen, starší bod s Pobít / Nechat / Odvést po staru, vzdaný
+  útočník předáním hráči napadené vsi, kořist lidí a vozu, raid-day, jídlo z kořisti, návrat kořisti, vcelku = po kouscích, `raidHostOf`, druhá
   skupina naráz i za boje), `application/__tests__/expedition-view.test.ts` (`PartyView.raid`),
   `foreign-map-village.test.ts`, web `journey-orders.test.ts` (`villageAttackTarget`),
   `expedition-input.test.ts` (Útok na ves, `surrender` neplatný),
@@ -2101,7 +2122,16 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   `settleFlights`). Upozornění `army-warned` (`campaignId` = id výpravy) jde přes
   `CampaignWorld.watcherOf` – worker dá výpravě `watchers` jako tažení. Kořist z chycených poslů
   a dostižených uprchlíků převezme výprava (`takeBack` → `takeSpoils` z `journey-raid.ts` – jídlo
-  lidem v pořadí výpravy a vozům do nosnosti, dobytek, odvedení a zajatci do stáda).
+  lidem v pořadí výpravy a vozům do nosnosti, dobytek, u staršího bodu odvedení a zajatci do stáda).
+- **Zajetí** (plán 2026-12-08-captives-forest-herds – Úloha 5) – hostitel bez volby ke vzdaným má
+  `captivesAsUnits`: chycený posel (`catchMessengers` – i vesničan, `fate: 'captured'`) a všichni
+  dostižení uprchlíci (`surrender` v `evacuation.ts` – kromě posledního muže rodu) jsou zajatci
+  jednotky – `RaidHost.taken` s místem chycení a věznitelem = ves prvního živého člověka skupiny,
+  která je chytila (`catcherOf`, `catcherVillage`), `reported`. Ves je zapíše z `messenger-caught`
+  / `refuge-caught` s klíčem `captivePrisonerKey` a tímto věznitelem – bez `captives-taken` (ta by
+  zrušila nepřítomnost posla či uprchlíka dřív, než ji jejich událost najde). `takeBack` je předá
+  `seizeTaken` (domov z varování výpravy). Zajatci výpravy v hostiteli varování nejsou – nevidí,
+  nechytají a nenesou.
 - **Nájezd** – `raidHostOf` nese `alarm` výpravy: boj u vsi ví o varování (`warned`), kdo dnes
   odešel (posel, uprchlíci), v boji nestojí (`alarmTaken`).
 - **Záměry obránce** – příkaz `{ kind: 'alarm', alarm: JourneyAlarmBody }` (`alarm-messenger`,
@@ -2113,7 +2143,9 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   se kvůli dotazu nezastavuje (tažení `pauseOnAsk`).
 - **Testy** – `domain/war/__tests__/journey-alarm.test.ts` (za války spatření a `army-warned`
   jednou, v míru nic, napadená ves i bez války, Ukrýt v lese vcelku = po kouscích, cizí rozkaz
-  a záměr ne-majitele zahozen, NPC ves – posel a les, `raidHostOf` s varováním),
+  a záměr ne-majitele zahozen, NPC ves – posel a les, `raidHostOf` s varováním, chycený posel
+  zajatcem vcelku = po kouscích), `messenger.test.ts` a `evacuation.test.ts` (`captivesAsUnits` –
+  `taken`, klíč jednotky),
   `journey.test.ts` (řetěz místo `foreign-army`), `application/__tests__/alarm-view.test.ts`
   (pohled a příkaz do výpravy), `packages/db` `village-holds.db.test.ts` (varování výpravy drží
   ves, `activeAlarming`), web `routing.test.ts`, e2e `group-raid.spec.ts` (ves B za války uteče do
@@ -2313,10 +2345,14 @@ groups.md – bod 24 (Martin 6. 12. 2026: „Ano smí“) a Doplnění při Úlo
   `takeCaravanSpoils` do stáda výpravy (`JourneyHerd.goods`): vozy `CARAVANS.carts` (čtyřkoláky)
   a voli `CARAVANS.animals` (`trainedOxen`), mince v ruce a zlato celé, zboží nákladu do nosnosti vozů
   karavany, lidí a vozů skupin po druzích v pořadí `TRADE_GOODS` (zbytek odjede s kupci); otroci
-  karavany a ranění kupci při volbě Odvést (`surrendered` – výchozí Odvést, Pobít a Nechat nikoho
-  nevezmou) jako odvedení (`herd.people`) – otroci karavany pohané (`ledSlave`, doma dál otroci),
-  kupci křesťané (`ledMerchant` s `faith: 'christian'` – Martin 8. 12. 2026: „Kupci jsou vždycky
-  křesťané“; doma se usadí svobodní, `enslaveLed`). Skupiny stojí. Vyhráli kupci – zlomení jdou domů
+  karavany jako odvedení (`herd.people`, pohané – `ledSlave`, doma dál otroci). Kupci, kteří se
+  vzdali (pod 50 zdraví), a ranění na bojišti jsou zajatci skupiny (`captureMerchants` – plán
+  2026-12-08-captives-forest-herds, Úloha 5): `takeCaptives` bez domova (`home` null – 3 dny bez
+  rozkazu odejdou ze světa), snímek `ledMerchant` (křesťan – Martin 8. 12. 2026: „Kupci jsou vždycky
+  křesťané“) s číslem z `nextId` (ves `caravan`), věznitel ves prvního hloučku přepadení; vzdaný
+  kupec mezi uprchlými (`fled`) není. Starší bod s volbou (`surrendered`) po staru: ranění kupci při
+  Odvést jako odvedení (`herd.people`, doma svobodní – `enslaveLed`), Pobít a Nechat nikoho
+  nevezmou. Skupiny stojí. Vyhráli kupci – zlomení jdou domů
   (`turnHome`), karavana jede dál. Domů jde kořist v `campaign-return` (`RaidLoot.goods` → `addGood`
   v `applyCampaignReturn` – vozy nové, voli do ohrad, mince do měšce vsi).
 - **Svět karavan** (village-trade.md – Karavany kupců – svět, Přepadení): záznam zůstává ve stavu
@@ -2359,7 +2395,8 @@ groups.md – bod 24 (Martin 6. 12. 2026: „Ano smí“) a Doplnění při Úlo
   přepadení – `caravanPos`; `openCaravanRaid`) jde se zdržením (`CaravanHold.at`) do stop přepadení
   – stopy vidí jen ten, kdo projde do 150 m (docs/code/news.md – Přepadení, Do 150 m).
 - **Testy** – `domain/war/__tests__/journey-caravan.test.ts` (přiblížení a boj v dohledu, kupci
-  a síla, bez války, vítězství s kořistí, odvedení kupci svobodní křesťané, porážka, karavana mimo mapu či držená, vcelku = po kouscích,
+  a síla, bez války, vítězství s kořistí, vzdaní a ranění kupci zajatci, starší bod – odvedení
+  kupci svobodní křesťané, porážka, karavana mimo mapu či držená, vcelku = po kouscích,
   nosnost), `application/__tests__/caravan-raid.test.ts` (zdržení ve světě, čas karavany, fakta
   a pohled).
 
@@ -2441,6 +2478,11 @@ person }`; `CaptiveHome { villageId, playerId, houseId, home }`, `home` null –
   Domů, zdraví; lidé jedné vsi z jednoho hloučku v jednom předání `escape:<výprava>:<takt>:<ves>:<hlouček>`),
   kupec bez domova odejde ze světa; skupina jen ze zajatců zmizí. Zánik domovské vsi věznitele
   (`homeDay`) je pustí stejně.
+- **Zajetí mimo boj skupin** (Úloha 5) – nájezd na ves (vzdaní obránci, vzdaní útočníci
+  předáním – Útok skupiny na ves, Zajetí v nájezdu), chycený posel a dostižení uprchlíci (Varování
+  vsí před skupinou, Zajetí) a přepadení karavany (kupci bez domova – Přepadení karavany) jdou přes
+  `takeCaptives` (`seizeTaken` s domovem `captiveHomeOf`; `report` false, když zajetí zapíše jiná
+  událost) a `giveCaptives` (předání hráči obránce).
 - **Útok na vlastního zajatce** – `attackPeople` s cílem vlastní výpravy a `personId` (ves cíle =
   ves zajatce): `killCaptive` – padne bez boje, jeho ves dostane `journey-casualty` (`dead`,
   `by: 'army'`).

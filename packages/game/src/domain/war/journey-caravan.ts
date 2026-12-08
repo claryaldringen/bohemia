@@ -6,7 +6,7 @@ import { TRADE_GOOD_VALUES } from '../village/rules/rules-trade';
 import { TRADE_GOODS, isPeopleGood, isPieceGood } from '../village/trade/goods';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import type { Person, TradeGoods } from '../village/types';
-import { battleTick, openBattle, rankSpot } from './battle';
+import { battleTick, openBattle, rankSpot, type Fighter } from './battle';
 import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
 import type { Defender } from './defenders';
 import { journeyCarts } from './journey-carts';
@@ -19,6 +19,8 @@ import {
   releaseChosen,
   syncAttackers,
 } from './journey-fight';
+import { takeCaptives, type TakenPerson } from './journey-captives';
+import { groupHome } from './journey-homes';
 import { homeVillage } from './journey-horses';
 import { standApart, stopRest, turnHome } from './journey-parties';
 import type {
@@ -41,9 +43,10 @@ import { msOfTick, tickRandom } from './ticks';
 // kterou karavana právě projíždí (fakta kroku `CampaignWorld.caravansOn` – poloha na ose stezky),
 // a v dohledu ji přepadne – boj muž po muži (`battle.ts`, tentýž jako boj skupin) s kupci a honáky
 // (`CARAVANS.people` silou `CARAVANS.guardStrength` v šiku u karavany). Vyhraje-li skupina, vezme
-// zboží v ruce karavany, mince měšce v ruce, vozy a voly do nosnosti (`takeCaravanSpoils`), ranění
-// kupci podle volby Pobít / Odvést / Nechat; přeživší kupci odejdou ze světa a karavana zmizí
-// (`robbed`). Prohraje-li, karavana jede dál. Kupci nemají rod – válka nevznikne (návrh Clauda).
+// zboží v ruce karavany, mince měšce v ruce, vozy a voly do nosnosti (`takeCaravanSpoils`), vzdaní
+// a ranění kupci jsou zajatci skupiny bez domova (`captureMerchants` – plán
+// 2026-12-08-captives-forest-herds, Úloha 5; starší bod s volbou Pobít / Odvést / Nechat po staru);
+// přeživší kupci odejdou ze světa a karavana zmizí (`robbed`). Prohraje-li, karavana jede dál. Kupci nemají rod – válka nevznikne (návrh Clauda).
 // Po dobu boje karavana stojí – svět karavan čte záznam `JourneyState.caravanRaids` (`from` – `to`).
 
 const EPS = 1e-9;
@@ -317,11 +320,21 @@ function finishCaravanRaid(
     const wounded = b.fighters.filter(
       (f) => f.side === 'defend' && f.state === 'down' && !f.killed,
     );
-    const order = parties.find((x) => x.surrendered)?.surrendered ?? 'lead';
-    const led = order === 'lead' ? wounded.map((_, i) => ledMerchant(i + 1, s.day)) : [];
+    const choice = parties.find((x) => x.surrendered)?.surrendered;
+    const order = choice ?? 'lead';
+    const led =
+      choice !== undefined && order === 'lead'
+        ? wounded.map((_, i) => ledMerchant(i + 1, s.day))
+        : [];
     takeCaravanSpoils(s, raid.parties, caravan?.cargo ?? {}, caravan?.coins ?? 0, led);
+    if (choice === undefined) captureMerchants(s, raid, wounded, tick, out);
+    // vzdaný kupec (bez volby zajatec) neutekl
     const escaped = b.fighters.filter(
-      (f) => f.side === 'defend' && (f.state === 'flee' || f.state === 'fled') && !f.killed,
+      (f) =>
+        f.side === 'defend' &&
+        (f.state === 'flee' || f.state === 'fled') &&
+        !f.killed &&
+        (choice !== undefined || f.surrendered !== true),
     ).length;
     const left = order === 'leave' && !raid.key.startsWith(REFUGEE_PREFIX) ? wounded.length : 0;
     if (escaped + left > 0) raid.fled = escaped + left;
@@ -334,6 +347,36 @@ function finishCaravanRaid(
       stopRest(s, p, out);
     }
   }
+}
+
+/**
+ * Kupci, kteří se vzdali (groups.md, řádek 43 – ozbrojený pod 50 zdraví), a ranění na bojišti jsou
+ * zajatci skupiny (řádek 39; plán 2026-12-08-captives-forest-herds – Úloha 5): bez domova
+ * (`home` null – 3 dny bez rozkazu odejdou ze světa), snímek odvedeného kupce s číslem z `nextId`
+ * (čísla kupců jsou ve výpravě jedinečná), na místě, kde stojí; věznitel je ves prvního hloučku
+ * skupin přepadení. Volba Pobít / Odvést / Nechat se nečte (jen starší body).
+ */
+function captureMerchants(
+  s: JourneyState,
+  raid: JourneyCaravanRaid,
+  wounded: readonly Fighter[],
+  tick: number,
+  out: TickOut,
+): void {
+  const b = raid.battle!;
+  const yielded = b.fighters.filter(
+    (f) => f.side === 'defend' && f.surrendered === true && f.state !== 'down' && !f.killed,
+  );
+  const holder = s.groups.find((g) => raid.parties.includes(g.party));
+  if (holder === undefined) return;
+  const taken: TakenPerson[] = [...yielded, ...wounded].map((f) => ({
+    person: ledMerchant(s.nextId++, s.day),
+    home: null,
+    cell: { ...raid.cell },
+    pos: { x: f.pos.x, z: f.pos.z },
+    health: f.health,
+  }));
+  takeCaptives(s, taken, groupHome(s, holder).villageId, tick, out);
 }
 
 /**

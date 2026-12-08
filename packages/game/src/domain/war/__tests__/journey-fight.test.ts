@@ -1248,7 +1248,7 @@ describe('Obránce řídí své lidi v boji (groups.md, bod 7)', () => {
     expect(partyOf(1).attack).toBeUndefined();
   });
 
-  it('Stráž a Pobít / Odvést / Nechat platí i napadené skupině – jako útočníkovi v boji', () => {
+  it('Stráž platí i napadené skupině – jako útočníkovi v boji; Pobít / Odvést / Nechat se zahodí (Úloha 5 plánu zajetí)', () => {
     const intents = [
       goTo(LAUNCH + 1, 1, FAR),
       command(LAUNCH + 5, 2, { kind: 'engaged', party: 0, by: BY }),
@@ -1256,7 +1256,8 @@ describe('Obránce řídí své lidi v boji (groups.md, bod 7)', () => {
       command(LAUNCH + 6, 4, { kind: 'surrender', people: [1], order: 'lead' }),
     ];
     const s = stepJourney(journey(), LAUNCH + 6, intents, worldOf([])).state;
-    expect(s.parties[0]).toMatchObject({ engaged: BY, patrol: GUARD, surrendered: 'lead' });
+    expect(s.parties[0]).toMatchObject({ engaged: BY, patrol: GUARD });
+    expect(s.parties[0]!.surrendered).toBeUndefined();
   });
 
   it('útočník klikem napadne i hosta na straně obrany v témže boji (jako obránce kohokoli z druhé strany)', () => {

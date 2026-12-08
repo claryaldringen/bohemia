@@ -17,7 +17,7 @@ import type { AlarmFlight, AlarmMessenger, CampaignAlarm } from './alarm-types';
 import { gridOf, MissingData, sameCell, villageEvent, villageStart } from './campaign-tick';
 import type { TickContext, TickOut } from './campaign-tick';
 import type { CampaignLeg, CampaignPlace } from './campaign-types';
-import type { RaidHost } from './raid-host';
+import { captivePrisonerKey, type RaidHost } from './raid-host';
 import { isOverpowered } from './flight';
 import { nearestReachableForest } from './forest-doors';
 import { marchSpeed, type GroupPace } from './march';
@@ -384,6 +384,20 @@ export function catchFlights(s: RaidHost, ctx: TickContext, out: TickOut): void 
   }
 }
 
+/** Ves prvního živého člověka první skupiny vojska do `catchM` od skupiny uprchlíků (věznitel). */
+function catcherVillage(s: RaidHost, f: AlarmFlight): string {
+  const reach = WAR.alarm.catchM * WAR.alarm.catchM;
+  for (const g of s.groups) {
+    if (!sameCell(g.cell, f.cell)) continue;
+    const dx = g.pos.x - f.pos.x;
+    const dz = g.pos.z - f.pos.z;
+    if (dx * dx + dz * dz > reach) continue;
+    const first = s.members.find((m) => m.group === g.id && m.status === 'active');
+    if (first) return first.ref.villageId;
+  }
+  return s.assembly.villageId;
+}
+
 /** Kořist do tažení (mutuje): součty a rozpis po druzích (`CampaignLoot.detail` – sloučí se). */
 export function takeLoot(s: RaidHost, loot: RaidLoot): void {
   const totals = lootTotals(loot);
@@ -417,7 +431,10 @@ function catchersOf(s: RaidHost, f: AlarmFlight): { mounted: boolean }[] {
  * zajetí (NPC velitel je zajme vždy – jako po nájezdu a u posla), nechat – jdou dál. Poslední muž
  * rodu vsi se nevzdá – uteče lesem a jde dál sám (návrh Clauda). Zásoby do nosnosti vojska
  * (`lootCapacity` bez už nesené kořisti) a celé stádo do kořisti, zbytek zásob zahodí. Domů
- * `refuge-caught` den nato (někdo-li padl, byl odveden nebo zajat), majiteli upozornění.
+ * `refuge-caught` den nato (někdo-li padl, byl odveden nebo zajat), majiteli upozornění. Hostitel
+ * z výpravy bez volby (`captivesAsUnits` – Úloha 5 plánu 2026-12-08-captives-forest-herds): všichni
+ * jsou zajatci jednotky (`taken` na místě skupiny, věznitel ves skupiny vojska, která je dostihla,
+ * klíč `captivePrisonerKey` – zajetí zapíše `refuge-caught`).
  */
 function surrender(s: RaidHost, f: AlarmFlight, ctx: TickContext, out: TickOut): void {
   const home = ctx.world.villageAt(f.villageId, s.day);
@@ -434,8 +451,9 @@ function surrender(s: RaidHost, f: AlarmFlight, ctx: TickContext, out: TickOut):
     if (lastLine && isLineMan(p)) continue;
     const noble = p.line === true || Boolean(p.noble);
     const choice = noble && !s.liveCommand ? 'lead' : order;
-    if (choice === 'leave') continue;
-    if (choice === 'kill') killed.push(p.id);
+    if (s.captivesAsUnits) captured.push(p);
+    else if (choice === 'leave') continue;
+    else if (choice === 'kill') killed.push(p.id);
     else if (noble) captured.push(p);
     else led.push(p);
   }
@@ -456,14 +474,29 @@ function surrender(s: RaidHost, f: AlarmFlight, ctx: TickContext, out: TickOut):
   if (led.length > 0) {
     s.loot.people = [...(s.loot.people ?? []), ...led.map((p) => structuredClone(p))];
   }
+  const units = s.captivesAsUnits === true;
+  const captor = units ? catcherVillage(s, f) : s.assembly.villageId;
   const prisoners: Prisoner[] = captured.map((p) => ({
-    id: guardPrisonerKey(s.id, ref(p)),
+    id: units ? captivePrisonerKey(s.id, ref(p)) : guardPrisonerKey(s.id, ref(p)),
     ref: ref(p),
     ...(p.name === undefined ? {} : { name: p.name }),
     ...(p.noble ? { noble: true as const } : {}),
     sinceDay: s.day + 1,
   }));
-  if (prisoners.length > 0) s.loot.prisoners = [...(s.loot.prisoners ?? []), ...prisoners];
+  if (units) {
+    for (const p of captured) {
+      (s.taken ??= []).push({
+        villageId: f.villageId,
+        person: structuredClone(p),
+        cell: { ...f.cell },
+        pos: { ...f.pos },
+        captorVillageId: captor,
+        reported: true,
+      });
+    }
+  } else if (prisoners.length > 0) {
+    s.loot.prisoners = [...(s.loot.prisoners ?? []), ...prisoners];
+  }
   for (const p of [...led, ...captured]) s.captives.push(ref(p));
   const lost = [...killed, ...led.map((p) => p.id), ...captured.map((p) => p.id)];
   f.caughtTick = s.tick;
@@ -482,7 +515,7 @@ function surrender(s: RaidHost, f: AlarmFlight, ctx: TickContext, out: TickOut):
       ...(prisoners.length > 0
         ? {
             captured: prisoners.map((x) => ({ personId: x.ref.personId, prisonerId: x.id })),
-            captorVillageId: s.assembly.villageId,
+            captorVillageId: captor,
           }
         : {}),
     };

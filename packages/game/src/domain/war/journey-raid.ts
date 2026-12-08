@@ -20,7 +20,8 @@ import type {
   LootFood,
   VillageTarget,
 } from './journey-types';
-import { isCaptive, memberHomeId } from './journey-homes';
+import { giveCaptives, seizeTaken, type TakenPerson } from './journey-captives';
+import { groupHome, homeOf, isCaptive, memberHomeId } from './journey-homes';
 import { sendGroup } from './movement';
 import { lootTotals } from './raid-apply';
 import type { RaidHooks, RaidHost } from './raid-host';
@@ -121,7 +122,8 @@ export function raidHostOf(
     supplies: { foodKg: 0 },
     loot: raid.loot,
     captives: raid.captives,
-    ...(surrendered ? { surrendered } : {}),
+    // starší bod s volbou Pobít / Odvést / Nechat jde po staru, jinak zajetí jednotkami (Úloha 5)
+    ...(surrendered ? { surrendered } : { captivesAsUnits: true as const }),
     liveCommand: npc === null,
     ...(raid.raidDay !== undefined ? { raidDay: raid.raidDay } : {}),
     ...(s.plagueUntil !== undefined ? { plagueUntil: s.plagueUntil } : {}),
@@ -283,10 +285,74 @@ export function raidStep(
   if (host.guards) raid.guards = host.guards;
   if (host.raidDay !== undefined) raid.raidDay = host.raidDay;
   if (host.plagueUntil !== undefined) s.plagueUntil = host.plagueUntil;
-  const losses = syncPeople(s, host, leading, out);
-  if (ended || raid.raidDay !== undefined) finishRaid(s, raid, out);
+  let losses = syncPeople(s, host, leading, out);
+  if (host.taken?.length) seizeTaken(s, host.taken, captorOf(s, raid), tick, ctx, out);
+  if (ended || raid.raidDay !== undefined) {
+    if (yieldRaiders(s, raid, host, ctx, out)) losses = true;
+    finishRaid(s, raid, out);
+  }
   if (npcHome && npc && npc.party.phase === 'out') turnHome(s, npc.party);
   return losses;
+}
+
+/** Ves věznitele zajatých v nájezdu – ves prvního hloučku skupin nájezdu (domov výpravy bez nich). */
+function captorOf(s: JourneyState, raid: JourneyRaid): string {
+  const g = s.groups.find((x) => raid.parties.includes(x.party));
+  return g ? groupHome(s, g).villageId : s.home.villageId;
+}
+
+/**
+ * Útočníci, kteří se v nájezdu vzdali obráncům (groups.md, řádky 39 a 43; Úloha 5), na konci
+ * nájezdu přejdou k hráči napadené vsi (`raidOwner`; nikdo – zůstanou) jako jeho zajatci – předání
+ * `yield:<výprava>:raid:<nájezd>` (`giveCaptives`, věznitel napadená ves) s osobou ze stavu své vsi
+ * a s jídlem, které nesou; u sebe zmizí (jejich kořist s nimi – `spendLoot`). Jen zajetí jednotkami.
+ * Vrátí, zda někdo odešel.
+ */
+function yieldRaiders(
+  s: JourneyState,
+  raid: JourneyRaid,
+  host: RaidHost,
+  ctx: TickContext,
+  out: TickOut,
+): boolean {
+  const b = host.battle;
+  if (!host.captivesAsUnits || !b) return false;
+  const yielded = b.fighters.filter(
+    (f) => f.side === 'attack' && f.surrendered === true && f.state !== 'down',
+  );
+  if (yielded.length === 0) return false;
+  const owner = raidOwner(s, raid, ctx);
+  if (owner === null) return false;
+  const byPerson = ownByPerson(s);
+  const given: (TakenPerson & { foodKg?: number })[] = [];
+  const gone = new Set<JourneyMember>();
+  for (const f of yielded) {
+    const m = byPerson.get(raid.people[f.ref] ?? -1);
+    if (!m || m.status !== 'active') continue;
+    const villageId = memberHomeId(s, m);
+    const person = homeVillage(s, ctx, villageId)?.people.find((p) => p.id === m.ref.personId);
+    if (person === undefined) continue;
+    given.push({
+      person,
+      home: {
+        villageId,
+        playerId: s.playerId,
+        houseId: s.houseId,
+        home: structuredClone(homeOf(s, villageId)),
+      },
+      cell: { ...raid.target.cell },
+      pos: { x: f.pos.x, z: f.pos.z },
+      health: f.health,
+      ...(m.foodKg === undefined ? {} : { foodKg: m.foodKg }),
+    });
+    gone.add(m);
+  }
+  if (gone.size === 0) return false;
+  const to = { playerId: owner, villageId: raid.target.villageId };
+  giveCaptives(s, given, to, `yield:${s.id}:raid:${raid.id}`, out);
+  for (const m of gone) spendLoot(s, m.lootKg ?? 0);
+  s.members = s.members.filter((m) => !gone.has(m));
+  return true;
 }
 
 /** `raid-day` napadené vsi na dnešek – jednou za den (bariéra drží ves před tímto dnem). */

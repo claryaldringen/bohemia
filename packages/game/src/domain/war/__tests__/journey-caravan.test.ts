@@ -163,11 +163,39 @@ describe('Přepadení karavany kupců', () => {
     expect(done.state.parties[0]!.phase).toBe('out');
   });
 
-  it('odvedení kupci jsou křesťané – doma svobodní; otroci karavany doma dál otroci', () => {
-    // Martin 8. 12. 2026: „Kupci jsou vždycky křesťané“ (groups.md – Doplnění při Úloze B14)
+  it('vzdaní a ranění kupci jsou zajatci bez domova, bez volby (Úloha 5 plánu zajetí)', () => {
     const home = village([knight(1), knight(2), knight(3), knight(4)]);
     const w = worldOf([caravan(alongAt(60), { cargo: { wine: 200, slaves: 2 } })], home);
     const done = run(journey([1, 2, 3, 4]), w, (s) => s.caravanRaids === undefined || raiding(s));
+    const captives = done.state.members.filter((m) => m.captive !== undefined);
+    expect(captives.length).toBeGreaterThan(0);
+    for (const m of captives) {
+      expect(m.ref.villageId).toBe('caravan');
+      expect(m.strength).toBe(0);
+      expect(m.captive).toMatchObject({
+        home: null,
+        captorVillageId: 'lhota',
+        prisonerId: `journey:j1:caravan:${m.ref.personId}`,
+        person: { faith: 'christian', sex: 'male' },
+      });
+    }
+    // čísla kupců jsou ve výpravě jedinečná (`memberKey`)
+    expect(new Set(captives.map((m) => m.ref.personId)).size).toBe(captives.length);
+    // otroci karavany jdou dál jako odvedení se stádem, kupci ne
+    const led = done.state.herd?.people ?? [];
+    expect(led).toHaveLength(2);
+    expect(led.every((p) => p.faith === undefined)).toBe(true);
+    const raid = done.state.caravanRaids![0]!;
+    expect(captives.length + (raid.fled ?? 0)).toBeLessThanOrEqual(CARAVANS.people);
+  });
+
+  it('starší bod s volbou Odvést: odvedení kupci jsou křesťané – doma svobodní; otroci karavany doma dál otroci', () => {
+    // Martin 8. 12. 2026: „Kupci jsou vždycky křesťané“ (groups.md – Doplnění při Úloze B14)
+    const home = village([knight(1), knight(2), knight(3), knight(4)]);
+    const w = worldOf([caravan(alongAt(60), { cargo: { wine: 200, slaves: 2 } })], home);
+    const start = journey([1, 2, 3, 4]);
+    start.parties[0]!.surrendered = 'lead';
+    const done = run(start, w, (s) => s.caravanRaids === undefined || raiding(s));
     const led = done.state.herd?.people ?? [];
     const merchants = led.filter((p) => p.id <= CARAVANS.people);
     const slaves = led.filter((p) => p.id > CARAVANS.people);

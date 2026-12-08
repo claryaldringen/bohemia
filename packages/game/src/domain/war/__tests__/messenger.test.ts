@@ -18,7 +18,9 @@ import type {
   CampaignWorld,
 } from '../campaign-types';
 import { MarchGridMemo } from '../march-grid';
-import { alarmTaken, withoutTaken } from '../messenger';
+import { alarmTaken, catchMessengers, withoutTaken } from '../messenger';
+import { tickContext, type TickOut } from '../campaign-tick';
+import { captivePrisonerKey, type RaidHost } from '../raid-host';
 import { guardPrisonerKey } from '../raid-apply';
 import { dayOfTick } from '../ticks';
 import { land, palisade } from './battle-fixtures';
@@ -378,6 +380,38 @@ describe('chycení posla (Otevřené 4)', () => {
       worldWith(),
     );
     expect(leave.state.alarm!.messengers[0]!.status).toBe('running');
+  });
+
+  it('výprava bez volby (Úloha 5 plánu zajetí): posel je zajatec jednotky – taken, klíč jednotky, věznitel ves skupiny', () => {
+    const start = running(VILLAGER, [{ pos: { x: 0, z: 1900 } }, { pos: { x: 0, z: 20 } }]);
+    start.groups[0]!.cell = { x: 9, y: 9 };
+    const host: RaidHost = { ...structuredClone(start), captivesAsUnits: true };
+    const out: TickOut = { events: [], notices: [] };
+    catchMessengers(host, tickContext(worldWith()), out);
+    const key = captivePrisonerKey('c1', { villageId: 'a', personId: VILLAGER });
+    expect(key).toBe(`journey:c1:a:${VILLAGER}`);
+    expect(host.alarm!.messengers[0]!.status).toBe('caught');
+    expect(out.events.find((e) => e.villageId === 'a')!.body).toEqual({
+      kind: 'messenger-caught',
+      campaignId: 'c1',
+      refId: 'c1:a0',
+      personId: VILLAGER,
+      fate: 'captured',
+      captorVillageId: host.members.find((m) => m.group === host.groups[1]!.id)!.ref.villageId,
+      prisonerId: key,
+    });
+    expect(host.loot.people).toBeUndefined();
+    expect(host.loot.prisoners).toBeUndefined();
+    expect(host.taken).toEqual([
+      {
+        villageId: 'a',
+        person: expect.objectContaining({ id: VILLAGER }),
+        cell: B,
+        pos: { x: 0, z: 0 },
+        captorVillageId: 'lhota',
+        reported: true,
+      },
+    ]);
   });
 
   it('(d) jezdec ho vidí na 120 m – chycen; pěší na 120 m ne', () => {

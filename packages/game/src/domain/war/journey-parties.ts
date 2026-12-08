@@ -134,23 +134,11 @@ export function applyCommand(
       defendPeople(s, command, byPlayer, out);
       break;
     case 'surrender':
-      surrenderOrder(s, command);
+      // Pobít / Odvést / Nechat zaniká (groups.md, řádek 40 – vzdaní jsou zajatci; plán
+      // 2026-12-08-captives-forest-herds, Úloha 5): příkaz se zahodí, volbu `surrendered` čtou jen
+      // starší body, které ji už mají
       break;
   }
-}
-
-/**
- * Pobít / Odvést / Nechat (groups.md – bod 10; plán 2026-12-06-groups – Úloha B4): skupiny vybraných
- * lidí (`chosenMembers`) to po nájezdu udělají se vzdanými – i s nájezdem, který už běží (čte se při
- * jeho výsledku). Skupina se nedělí.
- */
-function surrenderOrder(
-  s: JourneyState,
-  command: Extract<JourneyCommand, { kind: 'surrender' }>,
-): void {
-  const partyOf = new Map(s.groups.map((g) => [g.id, g.party]));
-  const ids = new Set(chosenMembers(s, command.people, true).map((m) => partyOf.get(m.group)));
-  for (const p of s.parties) if (ids.has(p.id)) p.surrendered = command.order;
 }
 
 /** Týž boj (výprava a id boje). */
