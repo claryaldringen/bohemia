@@ -5,7 +5,6 @@ import type { ExpeditionView, JourneyState, SeenCell } from '@bohemia/game';
 import { E2E_ENV } from '../playwright.config';
 import { useUniqueClientIp } from './helpers';
 import {
-  placeJourney,
   placedJourney,
   placeReturning,
   screenOf,
@@ -51,6 +50,8 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (!worker) return;
+  // test zastavený uprostřed (worker stojí – SIGSTOP) – jinak by SIGTERM nedošel
+  worker.kill('SIGCONT');
   worker.kill('SIGTERM');
   const code = await Promise.race([
     exited,
@@ -98,6 +99,46 @@ async function cellOf(settlementId: string): Promise<{ x: number; y: number }> {
 const pressed = (page: Page, order: string): Promise<string | null> =>
   page.getByTestId(`expedition-surrender-${order}`).getAttribute('aria-pressed');
 
+/** Záměry druhu `kind` ve výpravě hráče ze sídla `settlementId` v pořadí (takt a tělo). */
+async function intentsOf(
+  settlementId: string,
+  kind: string,
+): Promise<{ tick: number; body: Record<string, unknown> }[]> {
+  const rows = await query<{ tick: string; body: Record<string, unknown> }>(
+    `SELECT i.tick, i.body FROM journey_intent i
+       JOIN journey j ON j.id = i.journey_id
+       JOIN settlement s ON s.owner_id = j.player_id
+     WHERE s.id = $1 AND i.body->>'kind' = $2
+     ORDER BY i.tick, i.seq`,
+    [settlementId, kind],
+  );
+  return rows.map((r) => ({ tick: Number(r.tick), body: r.body }));
+}
+
+/**
+ * Zastaví worker (SIGSTOP), aby boj nájezdu stál, dokud prohlížeč nevyklikal rozkazy – nájezd trvá
+ * jen pár vteřin skutečného času. Ne uprostřed uložení kontrolního bodu výpravy: zámek bodu by
+ * zdržel záměry hráče (`addIntent` – FOR SHARE) až do SIGCONT.
+ */
+async function pauseWorker(settlementId: string): Promise<void> {
+  for (;;) {
+    worker?.kill('SIGSTOP');
+    const free = await query(
+      `SELECT 1 FROM journey_checkpoint c
+         JOIN journey j ON j.id = c.journey_id
+         JOIN settlement s ON s.owner_id = j.player_id
+       WHERE s.id = $1 FOR SHARE OF c NOWAIT`,
+      [settlementId],
+    ).then(
+      () => true,
+      () => false,
+    );
+    if (free) return;
+    worker?.kill('SIGCONT');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+}
+
 test('Útok skupiny na cizí ves: boj, kořist v panelu, Odvést, návrat', async ({ browser }) => {
   const ctxs = await Promise.all([browser.newContext(), browser.newContext()]);
   for (const ctx of ctxs) await useUniqueClientIp(ctx);
@@ -119,13 +160,15 @@ test('Útok skupiny na cizí ves: boj, kořist v panelu, Odvést, návrat', asyn
   const cellA = await cellOf(A.seat.settlementId);
   const cellB = await cellOf(seatB.settlementId);
 
-  // vojvoda A vyrazí; skupina se (zápisem do bodu výjezdu) ocitne na mapě B 40 m od domu B
+  // vojvoda A vyrazí; skupina se (zápisem do bodu výjezdu) ocitne na mapě B 40 m od domu B – čeká
+  // se, až worker zápis převezme (krok rozběhnutý před zápisem by skupinu vrátil – `placedJourney`)
   await sendLord(a, A, { x: A.dwelling.x + 45, z: A.dwelling.z });
   const start = { x: dwellingB.x + 40, z: dwellingB.z };
+  const placed = { tick: null as number | null };
   await expect
     .poll(
       async () => {
-        await placeJourney(A.seat.settlementId, cellB, start);
+        if (!(await placedJourney(A.seat.settlementId, cellB, start, placed))) return false;
         const view = await journeyView(a);
         return (
           view !== null &&
@@ -163,6 +206,7 @@ test('Útok skupiny na cizí ves: boj, kořist v panelu, Odvést, návrat', asyn
       async () => {
         const s = await journeyOf(A.seat.settlementId);
         if (s && (s.parties.some((p) => p.attack?.kind === 'village') || s.raids?.length)) {
+          await pauseWorker(A.seat.settlementId);
           return true;
         }
         if ((await attack.getAttribute('aria-pressed')) !== 'true') await attack.click();
@@ -174,12 +218,29 @@ test('Útok skupiny na cizí ves: boj, kořist v panelu, Odvést, návrat', asyn
     )
     .toBe(true);
 
-  // Pobít / Odvést / Nechat v panelu skupiny – výchozí Odvést; Nechat, pak zpět Odvést
+  // Pobít / Odvést / Nechat v panelu skupiny – výchozí Odvést; Nechat, pak zpět Odvést. Nájezd na
+  // vyklizenou ves trvá jen pár vteřin skutečného času, a tak worker od útoku stojí (`pauseWorker`)
+  // – tlačítka zůstanou, volby jdou záměrem `surrender` a krok je po rozběhnutí převezme v pořadí
   await expect.poll(() => pressed(a, 'lead'), { timeout: 60_000 }).toBe('true');
+  const surrenders = async (): Promise<unknown[]> =>
+    (await intentsOf(A.seat.settlementId, 'surrender')).map((i) => i.body.order);
   await a.getByTestId('expedition-surrender-leave').click();
-  await expect.poll(() => pressed(a, 'leave'), { timeout: 60_000 }).toBe('true');
+  await expect.poll(surrenders, { timeout: 60_000 }).toEqual(['leave']);
   await a.getByTestId('expedition-surrender-lead').click();
-  await expect.poll(() => pressed(a, 'lead'), { timeout: 60_000 }).toBe('true');
+  await expect.poll(surrenders, { timeout: 60_000 }).toEqual(['leave', 'lead']);
+  const lastTick = Math.max(
+    ...(await intentsOf(A.seat.settlementId, 'surrender')).map((i) => i.tick),
+  );
+  worker?.kill('SIGCONT');
+  await expect
+    .poll(
+      async () => {
+        const s = await journeyOf(A.seat.settlementId);
+        return s && s.tick >= lastTick ? (s.parties[0]?.surrendered ?? 'lead') : null;
+      },
+      { timeout: 120_000, intervals: [1000] },
+    )
+    .toBe('lead');
 
   // válka prvním útokem a po boji kořist v panelu (ikona s číslem)
   await expect
