@@ -122,7 +122,11 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `satiationParts(diet, eaten, meat)` (`SatiationParts` – 0,60 × podíl na energii + 0,34 × E × podíl na
   bílkovinách + 0,06 × E × ovoce, oříznutí poměrně, součet = nasycení; maso po původu `EatenMeat`
   podle kg, mléko a sýr zvlášť) – `VillageSummary.satiationParts` ze snědeného příštího dne
-  (`nextDayDiet`, uzené do jídla `villageSmokedMeal`), stav vsi ho nenese. **Původ masa**
+  (`nextDayDiet`, uzené do jídla `villageSmokedMeal`), stav vsi ho nenese. Zítřejší ryby a oka
+  (chytají se až z volné práce zítřka) jsou v čerstvém mase příštího dne jako odhad – průměr
+  úlovku posledních 7 dní (`smallGameOutlookKg`, village-wildlife.md – Ryby a oka vesničanů; diet.md
+  – Co hráč vidí, Martin 8. 12. 2026), s původem ryby / zvěřina; jen zobrazení, simulace ani
+  rozhodování vsi výhled nečtou. **Původ masa**
   (`meat-origin.ts`, `meat-stocks.ts`; diet.md – Co hráč vidí, Martin 6. 12. 2026): ryby a zvěřina
   v čerstvém mase dne (`VillageState.freshMeatOrigin` – `smallGameDay`: ryby, oka zvěřina) a v ostatním
   uzeném (`VillageState.meatOrigin` – lov `takeQuarry`, hlídky polí; `addMeatOrigin`), jen evidence –

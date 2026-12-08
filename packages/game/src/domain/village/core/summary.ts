@@ -82,7 +82,7 @@ import {
   type WinterInput,
 } from '../livestock/livestock';
 import { freshMeatAheadEnergy, summerSlaughterPlan } from '../livestock/summer-slaughter';
-import { fishAheadKg } from '../wildlife/small-game';
+import { fishAheadKg, smallGameOutlookKg } from '../wildlife/small-game';
 import {
   ableTeams,
   isTrained,
@@ -726,7 +726,9 @@ function households(state: VillageState, day: number): HouseholdSummary[] {
  * a vína po lidech podle vrstev jako simulace (`tierMeal`, `dietHappiness` – diet.md, Spokojenost
  * ze stravy; víno – `drinkWine`, wine.md – K čemu víno je); rozpis nasycení po potravinách
  * (`satiationParts`, maso po původu `mealMeatOrigin`) ze snědeného – jen pro lištu, stav vsi ho
- * nenese.
+ * nenese. Zítřejší ryby a oka (chytají se až z volné práce zítřka) jsou v čerstvém mase zítřka
+ * jako odhad – průměr úlovku posledních 7 dní (`smallGameOutlookKg`; diet.md – Co hráč vidí,
+ * Martin 8. 12. 2026); jen zobrazení, simulace ani rozhodování vsi výhled nečtou.
  */
 function nextDayDiet(
   state: VillageState,
@@ -743,8 +745,12 @@ function nextDayDiet(
     meatEnergy(fishAheadKg(state, next, daysToHarvest));
   // zítřejší porážka – v zimě díl čekajících kusů, v létě kus pro rod vojvody (diet.md – Strava
   // po vrstvách a porážka celý rok); letní odhad masa rodu je i bez ní
-  const freshKg =
+  const slaughterKg =
     winterSlaughterTodayKg(state, next) + (summerSlaughterPlan(state, next, winter)?.kg ?? 0);
+  // zítřejší úlovek ryb a ok – odhad průměrem posledních 7 dní (jako dnešní úlovek v simulaci je
+  // v čerstvém mase dne)
+  const caught = smallGameOutlookKg(state, next);
+  const freshKg = slaughterKg + caught.fishKg + caught.gameKg;
   const meal = villageMeal(state, next, craftCoverage(state, next).pottery, {
     milk: dailyMilk(villageDams(state), next),
     eggsKg: dailyEggsKg(state),
@@ -755,12 +761,13 @@ function nextDayDiet(
     ...(wineL > 0 ? { wineL } : {}),
   });
   const minimum = rationMinimum(state, next, split.needs, split.groupOf, meal.daysToHarvest);
-  // maso po původu – čerstvé zítřka je z porážky, ryby a zvěřina z uzeného (diet.md – Co hráč vidí)
+  // maso po původu – čerstvé zítřka je z porážky a z odhadu úlovku (ryby, oka zvěřina), ryby
+  // a zvěřina i z uzeného (diet.md – Co hráč vidí)
   const meat = mealMeatOrigin(
     { ...villageSmokedMeal(state, next), freshMeatKg: freshKg },
     meal,
     state.meatOrigin,
-    undefined,
+    caught.fishKg + caught.gameKg > 0 ? caught : undefined,
   ).eaten;
   return {
     diet: meal.diet,

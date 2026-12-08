@@ -220,6 +220,8 @@ export function wildlifeYearDay(
       year: { fishKg: 0, hares: 0, meatKg: 0, days: 0 },
       quota: yearlyQuota(w, w.fishKg, w.hares, foxCount(w.land)),
       lastWildMeatKg: wildKg,
+      // úlovek posledních dní pro výhled nasycení přejde do nového roku kvóty
+      ...(w.smallGame?.recent ? { recent: w.smallGame.recent } : {}),
     };
   }
   // úlovek lovu se počítá od 1. 5. znovu (smečku přepočítá `dogsYear` hned po tomto kroku)

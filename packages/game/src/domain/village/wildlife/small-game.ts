@@ -9,7 +9,13 @@ import { foxCount } from './fox-eggs';
 import { addWildFurs } from '../wares/wares';
 import { addMeatOrigin } from '../core/meat-stocks';
 import { SMALL_GAME, WILDLIFE_CAPS, WILDLIFE_YEAR } from '../rules/rules-wildlife';
-import type { LaborActivity, LaborTarget, SmallGameState, VillageState } from '../types';
+import type {
+  LaborActivity,
+  LaborTarget,
+  MeatOrigin,
+  SmallGameState,
+  VillageState,
+} from '../types';
 
 const EPSILON = 1e-9;
 
@@ -189,6 +195,35 @@ export function fishAheadKg(state: VillageState, day: number, daysToHarvest: num
   return Math.min(left, perDay * ahead) * SMALL_GAME.fish.edible;
 }
 
+/**
+ * Odhad zítřejšího úlovku pro výhled nasycení (kg masa ryb a zvěřiny z ok v den `day` – diet.md, Co
+ * hráč vidí; Martin 8. 12. 2026): ryby i oka se chytají z volné práce až ten den, výhled je proto
+ * odhadne průměrem toho, co ves skutečně chytila za posledních 7 dní před `day`
+ * (`SmallGameState.recent` ÷ `SMALL_GAME.outlookDays`) – jen druh, který se v den `day` chytá
+ * (duben–listopad ryby, prosinec–březen oka), a 0, když v den `day` není co chytit (pod polovinou
+ * stropu, po kvótě – `smallGameCapacity`). Jen pro zobrazení: simulace ani rozhodování vsi ho nečtou.
+ */
+export function smallGameOutlookKg(state: VillageState, day: number): MeatOrigin {
+  const recent = state.wildlife?.smallGame?.recent;
+  if (!recent || smallGameCapacity(state, day) <= EPSILON) return { fishKg: 0, gameKg: 0 };
+  const kind = kindOf(day);
+  const from = day - SMALL_GAME.outlookDays;
+  let kg = 0;
+  for (const r of recent) {
+    if (r.kind === kind && r.day >= from && r.day < day) kg += r.meatKg;
+  }
+  const perDay = kg / SMALL_GAME.outlookDays;
+  return kind === 'fish' ? { fishKg: perDay, gameKg: 0 } : { fishKg: 0, gameKg: perDay };
+}
+
+/** Úlovek posledních dní (výhled nasycení): dny starší než 7 dní před `day` vypadnou. */
+function pruneRecent(sg: SmallGameState | undefined, day: number): void {
+  if (!sg?.recent) return;
+  const kept = sg.recent.filter((r) => r.day > day - SMALL_GAME.outlookDays);
+  if (kept.length > 0) sg.recent = kept;
+  else delete sg.recent;
+}
+
 function ensureState(w: NonNullable<VillageState['wildlife']>): SmallGameState {
   return (w.smallGame ??= {
     today: null,
@@ -204,6 +239,7 @@ function ensureState(w: NonNullable<VillageState['wildlife']>): SmallGameState {
  */
 export function smallGameDay(state: VillageState, day: number, labor: number): SmallGameResult {
   const w = state.wildlife;
+  pruneRecent(w?.smallGame, day);
   if (!w || labor <= EPSILON) return NONE;
   const capacity = smallGameCapacity(state, day);
   if (capacity <= EPSILON) return NONE;
@@ -260,6 +296,8 @@ export function smallGameDay(state: VillageState, day: number, labor: number): S
   addMeatOrigin(state, 'fresh', kind === 'fish' ? 'fish' : 'game', meat);
   sg.year.meatKg += meat;
   sg.year.days += 1;
+  // úlovek dne pro odhad zítřka ve výhledu nasycení (jen zobrazení – simulace ho nečte)
+  if (meat > EPSILON) (sg.recent ??= []).push({ day, kind, meatKg: meat });
   // rybáři po tůních (nejvýš 3 na tůň, nejbližší ke vsi napřed); oka po tůních stejně
   const count = Math.min(capacity, Math.max(1, Math.ceil(manDays - EPSILON)));
   const perPool: number[] = [];

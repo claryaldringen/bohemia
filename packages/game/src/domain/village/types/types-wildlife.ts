@@ -90,6 +90,12 @@ export interface SmallGameState {
   quota?: { fishKg: number; hares: number; foxes?: number };
   /** Maso ze zvěře (velký lov i drobná zvěř) minulého roku (kg). */
   lastWildMeatKg?: number;
+  /**
+   * Maso z ryb a ok posledních 7 dní (kg, jen dny s úlovkem – `SMALL_GAME.outlookDays`) – jen pro
+   * odhad zítřejšího úlovku ve výhledu nasycení (`smallGameOutlookKg`; diet.md – Co hráč vidí,
+   * Martin 8. 12. 2026); simulace ho nečte. Chybí = žádný úlovek.
+   */
+  recent?: { day: number; kind: 'fish' | 'snare'; meatKg: number }[];
 }
 
 /**

@@ -312,4 +312,9 @@ export const SMALL_GAME = {
    */
   minStockShare: 0.5,
   fishMaxYieldShare: 0.25,
+  /**
+   * Výhled nasycení odhadne zítřejší úlovek ryb a ok průměrem posledních tolika dní (diet.md – Co
+   * hráč vidí; Martin 8. 12. 2026: „Ano“ k návrhu Clauda) – jen zobrazení.
+   */
+  outlookDays: 7,
 } as const;

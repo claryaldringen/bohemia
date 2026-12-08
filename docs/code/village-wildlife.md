@@ -263,6 +263,14 @@ Návrh: wildlife.md – Drobná zvěř a ryby, Rozhodnutí při implementaci W7.
   nepočítá), nejvýš zbytek kvóty (`quotaLeft`, i nad ½ stropu). Prosinec–březen a bez letošního
   úlovku 0. Volá ho `baseMealInput` (`fishAheadEnergy`) a panel `nextDayDiet` přes
   `villageMeal(…, { fishAheadEnergy })`.
+- `smallGameOutlookKg(state, day)` – odhad úlovku dne `day` pro výhled nasycení (`nextDayDiet`
+  v summary.ts; diet.md – Co hráč vidí, Martin 8. 12. 2026): maso, které ves chytila za posledních
+  7 dní před `day` (`SMALL_GAME.outlookDays`), ÷ 7 – jen druh dne `day` (ryby / oka → `fishKg` /
+  `gameKg`), 0, když `smallGameCapacity` dne `day` je 0. Úlovek dní nese `SmallGameState.recent?`
+  (`{ day, kind, meatKg }`, jen dny s masem): `smallGameDay` na začátku vyhodí dny starší než 7 dní
+  (prázdný seznam zmizí) a zapíše maso dne; 1. 5. přejde do nového roku kvóty (`wildlifeYearDay`).
+  Chybí = žádný úlovek, bez převodu. Jen zobrazení – simulace `recent` nečte (test
+  `small-game-outlook.test.ts`).
 - Testy ves bez ryb a zajíců: `withoutSmallGame` ve `village-fixtures.ts`.
 
 ## Obrana polí (W6, `field-patrol.ts`, `wildlife-damage.ts`)
