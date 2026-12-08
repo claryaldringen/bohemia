@@ -22,8 +22,8 @@ Martinova slova citovaná s datem, ostatní návrh Clauda.
   mapách ([novinky](discoveries.md) – rok je prostřední rok vzniku).
 - **Dřevěný most** jde snadno zničit (např. při obléhání) a snadno ho zničí povodeň (Martin).
 - **Kdo smí most zničit** (Martin 4. 12. 2026 na otázku, jestli obránce smí most strhnout a útočník
-  zapálit: „Obojí“): obránce dřevěný most strhne nebo rozebere, útočník ho zapálí, když u něj stojí
-  a nikdo ho nebrání. Kamenný most zničit nejde, jen povodní (návrh Clauda).
+  zapálit: „Obojí“): obránce dřevěný most strhne nebo rozebere, útočník ho zničí – od 8. 12. 2026
+  přesekáním pilířů (Zničení ve válce). Kamenný most zničit nejde, jen povodní (návrh Clauda).
 - **Povodeň** ([pohromy](disasters.md) – povodeň kraje, zhruba v polovině let) strhne dřevěný
   most s šancí **1 ku 6** (průměrně vydrží ≈ 10 let), kamenný **1 ku 100** (≈ 175 let – Juditin
   most stál 1172–1342) – Martin 4. 12. 2026: „Ano“.
@@ -50,14 +50,14 @@ později zklalibrujeme“, ostatní je návrh Clauda.
   ≈ 2 580 čd (10,75×); bez pece a nošení 8,7×.
 - **Povodeň:** dřevěný 1 ku 6, kamenný 1 ku 100 při každé povodni kraje (i malé); ves v ochraně
   prvních 5 let o most nepřijde.
-- **Zapálení** – Martin 8. 12. 2026: „Zapálit most je stejné jako útok na most, jen se do něj nebude
-  mlátit chladnými zbraněmi, jak to bylo ve starých RTS, ale vojáci nanosí nejbližší zápalný materiál
-  (stohy slámy/sena z louky/pole či otepi dříví z lesa), most obloží a zapálí“. Skupina dostane na
-  dřevěný most rozkaz **Útok**; muži dojdou k nejbližšímu stohu slámy či sena na louce nebo poli, nebo
-  si nasekají otepi v lese, nanosí je k mostu, obloží ho a zapálí; hoří 8 hodin (`burnHours`).
-  Kamenný zapálit nejde. Obránci jim v tom brání bojem jako při každém útoku; vzatá sláma, seno či
-  dříví vsi ubude (návrh Clauda). Dřívější rozkaz tažení „Zapálit most“ (otepi 16 člověkohodin –
-  `fuelManHours`, `reachM`, `guardM` ve `WAR.bridge`) se předělá na rozkaz Útok skupiny.
+- **Zničení ve válce – přesekat pilíře** (Martin 8. 12. 2026: „U mostu ať přesekají pilíře - i řeka
+  se svažuje do hloubky a proudu postupně“): skupina dostane na dřevěný most rozkaz **Útok**; muži
+  dojdou k pilířům tam, kde je u břehu voda ještě mělká, přesekají je a most se zřítí. Kamenný most
+  přesekat nejde. Obránci jim v tom brání bojem jako při každém útoku (návrh Clauda). Nahrazuje
+  zapálení (téhož dne Martin napřed: vojáci „nanosí nejbližší zápalný materiál …, most obloží
+  a zapálí“, pak „A nebo ještě jednodušeji - přesekají pilíře mostu tam kde je voda ještě mělká“);
+  dřívější rozkaz tažení „Zapálit most“ (`WAR.bridge` – `fuelManHours`, `burnHours`, `reachM`,
+  `guardM`) se předělá na rozkaz Útok skupiny.
 - **Natočení** nejvýš ± 15° od kolmice k toku; opěra – za koncem mostu do kroku mřížky svahu
   (≈ 3,75 m) musí být bod se sklonem do `CLIMB_SLOPE`.
 
@@ -77,7 +77,7 @@ později zklalibrujeme“, ostatní je návrh Clauda.
 | Cena: dřevěný 1 kláda a 8 čd na metr, kamenný jako kostel ≈ 10× práce – zkusit, kalibrovat později | Martin, 4. 12. 2026 (čísla návrh Clauda) |
 | Lávka a hať jsou za povodně pod vodou jako brod, převede jen most                                  | Martin, 4. 12. 2026 („Ano“)              |
 | Tempo vojska a výjezdu podle druhu cesty (vyšlapaná 1,5, upravená a vozová 1,7)                    | Martin, 4. 12. 2026 („ano“)              |
-| Zapálit most = Útok na most: vojáci nanosí nejbližší slámu, seno či otepi, most obloží a zapálí    | Martin, 8. 12. 2026                      |
+| Ve válce most zničí Útok skupiny – muži přesekají pilíře, kde je u břehu mělko (místo zapálení)    | Martin, 8. 12. 2026                      |
 
 ## Rozhraní
 
@@ -106,7 +106,7 @@ Drobnosti, které Martin neřekl a plán je potřeboval doplnit; ve hře jsou ta
     molo a most se nepřekrývají.
 15. **Povodeň a most:** los po mostech podle id při každé povodni kraje (1 ku 6 a 1 ku 100); stržený
     most zůstane v kronice vsi.
-16. **Ve válce:** útočník dřevěný most zapálí (čísla výš), obránce ho strhne příkazem **Strhnout**
+16. **Ve válce:** útočník dřevěný most zničí rozkazem Útok – přesekáním pilířů (Zničení ve válce), obránce ho strhne příkazem **Strhnout**
     předem – v boji ne (doporučení u Otevřených otázek).
 17. **Chátrání:** dřevěný most hnije od dokončení a ves ho opraví každý 1. 11., dokud má klády;
     kamenný nechátrá.

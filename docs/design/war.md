@@ -740,9 +740,9 @@ Martin 2. 11. 2026 – „ok“ (podrobnosti návrh Clauda):
   - **NPC velitel** útočí na nejslabší místo, nebo silné opevnění nenapadne a vezme, co je venku.
 - **Most a povodeň** (ve hře od 5. 12. 2026, [mosty](bridges.md)): stojící most mapy převede vojsko
   přes vodu tempem vozové cesty; za povodně jsou brody a lávky zavřené (voda stojí 3 dny). Dřevěný
-  most zapálí skupina rozkazem Útok na most – vojáci nanosí nejbližší slámu, seno či otepi, most
-  obloží a zapálí (Martin 8. 12. 2026, [mosty](bridges.md) – Zapálení; hoří 8 hodin; kamenný
-  zapálit nejde); obránce ho strhne jen předem
+  most zničí skupina rozkazem Útok na most – muži přesekají pilíře tam, kde je u břehu voda
+  ještě mělká (Martin 8. 12. 2026, [mosty](bridges.md) – Zničení ve válce; kamenný přesekat
+  nejde); obránce ho strhne jen předem
   příkazem vsi, v boji ho jen brání. Tempo vojska a výjezdu vojvody jde podle druhu cesty
   (vyšlapaná 1,5, upravená a vozová 1,7 – Martin 4. 12. 2026: „ano“).
 - Průlom zůstane po odchodu vojska ve vsi jako mezera a obyvatelé ho přednostně přestaví;
