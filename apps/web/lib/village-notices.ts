@@ -155,6 +155,8 @@ export type NoticeKind =
   | 'cemetery-fence-repaired'
   | 'pen-repaired'
   | 'bridge-repaired'
+  /** Nepřítel přesekal pilíře dřevěného mostu vsi (bridges.md – Zničení ve válce). */
+  | 'bridge-cut'
   /** Upozornění z jiné vsi hráče (migration.md – Víc vsí jednoho hráče). */
   | 'other-rationing'
   | 'other-hungry'
@@ -501,8 +503,13 @@ function capitalize(text: string): string {
 }
 
 const CHRONICLE_NOTICES: Partial<
-  Record<ChronicleEntry['kind'], (entry: ChronicleEntry) => VillageNotice>
+  Record<ChronicleEntry['kind'], (entry: ChronicleEntry) => VillageNotice | null>
 > = {
+  // most přesekal nepřítel (bridges.md – Zničení ve válce); jiný zánik mostu bez upozornění
+  'bridge-lost': (entry) =>
+    entry.cause === 'cut'
+      ? { kind: 'bridge-cut', tone: 'warn', text: 'Nepřítel přesekal most' }
+      : null,
   slaughter: (entry) => ({
     kind: 'slaughter',
     tone: 'info',

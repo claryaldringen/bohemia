@@ -6,7 +6,7 @@ import { WOODEN_BRIDGE } from '../../village/rules/rules-bridges';
 import type { Bridge, Person, VillageState } from '../../village/types';
 import type { CampaignAttack, CampaignMap, CampaignWorld } from '../campaign-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
-import { bridgeCutSpot } from '../journey-bridge';
+import { bridgeCutAt, bridgeCutSpot } from '../journey-bridge';
 import type { BridgeTarget, JourneyCommand, JourneyIntent, JourneyState } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
 import { WAR } from '../rules-war';
@@ -140,6 +140,28 @@ describe('Útok skupiny na most – přeseknou pilíře', () => {
     const g = r.state.groups[0]!;
     const d = Math.hypot(g.pos.x - T.pos.x, g.pos.z - T.pos.z);
     expect(d).toBeLessThanOrEqual(WAR.bridge.reachM);
+  });
+
+  it('pohled: pilíř, u kterého hlouček seká – jen v dosahu a dokud most nepadl', () => {
+    const world = worldOf(knezice());
+    // před útokem nic, hlouček daleko od pilíře také nic
+    let state = journey();
+    expect(bridgeCutAt(state, state.groups[0]!)).toBeNull();
+    let seen: { x: number; z: number } | null = null;
+    for (let i = 0; i < 400 && !journeyFinished(state); i++) {
+      const step = stepJourney(state, state.tick + 1, [ATTACK], world);
+      state = step.state;
+      const g = state.groups[0]!;
+      const at = bridgeCutAt(state, g);
+      const d = Math.hypot(g.pos.x - T.pos.x, g.pos.z - T.pos.z);
+      if (state.parties[0]!.attack && d <= WAR.bridge.reachM) expect(at).toEqual(T.pos);
+      else expect(at).toBeNull();
+      seen ??= at;
+      if (step.villageEvents.some((e) => e.body.kind === 'bridge-cut')) break;
+    }
+    expect(seen).toEqual(T.pos);
+    // most padl – útok skončil, hlouček u pilíře už neseká
+    expect(bridgeCutAt(state, state.groups[0]!)).toBeNull();
   });
 
   it('práce v člověkohodinách: tři muži sekají `cutManHours` ÷ (3 × hodin taktu) taktů', () => {

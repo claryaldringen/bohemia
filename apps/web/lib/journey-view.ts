@@ -437,6 +437,8 @@ export function sceneJourneysOf(input: {
             ? { setOut: { tick: g.setOut.tick, pos: { x: g.setOut.pos.x, z: g.setOut.pos.z } } }
             : {}),
           ...(g.patrol ? { patrol: structuredClone(g.patrol) } : {}),
+          // muži sekají pilíř mostu (bridges.md – Zničení ve válce)
+          ...(g.cutting ? { cutting: { pos: { x: g.cutting.x, z: g.cutting.z } } } : {}),
           ...groupCarts(party, g.id),
           // stádo a odvedení výpravy za hloučkem prvního nosiče (Úloha B4c)
           ...(view.herd?.group === g.id
@@ -479,6 +481,7 @@ export function sceneJourneysOf(input: {
         waitDaysLeft: null,
         home: null,
         ...(g.patrol ? { patrol: structuredClone(g.patrol) } : {}),
+        ...(g.cutting ? { cutting: { pos: { x: g.cutting.x, z: g.cutting.z } } } : {}),
         ...(v.atWar ? { atWar: true as const } : {}),
       });
     }

@@ -137,6 +137,27 @@ describe('parseExpeditionInput', () => {
     }
   });
 
+  it('Útok na most: ves a id mostu (bridges.md – Zničení ve válce); jinak null', () => {
+    const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
+    const target = { villageId: 'v7', bridgeId: 12 };
+    expect(command({ kind: 'attack', target, force: true })).toEqual({
+      kind: 'attack',
+      target,
+      force: true,
+    });
+    for (const bad of [
+      { kind: 'attack', target: { villageId: 'v7', bridgeId: -1 }, force: true },
+      { kind: 'attack', target: { villageId: 'v7', bridgeId: 1.5 }, force: true },
+      { kind: 'attack', target: { villageId: 'v7', bridgeId: '3' }, force: true },
+      { kind: 'attack', target: { villageId: '', bridgeId: 3 }, force: true },
+      { kind: 'attack', target: { villageId: 'x'.repeat(65), bridgeId: 3 }, force: true },
+      { kind: 'attack', target: { villageId: 'v7', bridgeId: 3, personId: 1 }, force: true },
+      { kind: 'attack', target: { bridgeId: 3 }, force: true },
+    ]) {
+      expect(command(bad)).toBeUndefined();
+    }
+  });
+
   it('Útok na skupinu: cíl s id výpravy a skupiny (i člověk), force boolean; jinak null', () => {
     const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
     const target = { journeyId: 'j2', partyId: 0 };

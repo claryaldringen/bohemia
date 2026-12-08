@@ -2,6 +2,7 @@ import type { WorldClock } from '../domain/calendar';
 import type { GridCell } from '../domain/village/people/world-grid';
 import { ageGroupOf } from '../domain/village/people/people';
 import { sameCell } from '../domain/village/people/world-grid';
+import { bridgeCutAt } from '../domain/war/journey-bridge';
 import {
   hoursPerTick,
   inSight,
@@ -198,7 +199,17 @@ export interface ExpeditionVisitor {
    * Hloučky skupiny na této mapě (cíl jen u vlastní skupiny); `patrol` – hlouček stojí a hlídá
    * (bod registru hlídek – závora ve scéně je vidět i u cizí hlídky).
    */
-  groups: { id: number; pos: Pos; goal: Pos | null; patrol?: PatrolSpotView }[];
+  groups: {
+    id: number;
+    pos: Pos;
+    goal: Pos | null;
+    patrol?: PatrolSpotView;
+    /**
+     * Muži hloučku sekají pilíř mostu u tohoto místa (`bridgeCutAt` – i cizí skupina: hráč vidí,
+     * jak mu sekají most); jinak chybí.
+     */
+    cutting?: Pos;
+  }[];
   people: {
     /** Id osoby v její vsi – jen u vlastní skupiny; cizí id hostitel nezná (null). */
     personId: number | null;
@@ -374,12 +385,14 @@ async function visitorsOf(
         tick: state.tick,
         groups: seen.map((g) => {
           const patrol = spots?.get(patrolKey(state.id, g.id));
+          const cutting = bridgeCutAt(state, g);
           return {
             id: g.id,
             pos: { ...g.pos },
             // cíl jen u vlastní skupiny – o cizí smí hostitel znát jen jméno a rod
             goal: mine && g.goal && sameCell(g.goal.cell, cell) ? { ...g.goal.pos } : null,
             ...(patrol ? { patrol } : {}),
+            ...(cutting ? { cutting } : {}),
           };
         }),
         people: active

@@ -1,7 +1,7 @@
 // Typy pohledu na ves (DTO panelu) – nabídka staveb, panel, řemesla, pole, sady.
 
 import type { ChurchBuildChoice, VillageChurch } from './church-view';
-import type { HappinessParts, VillageRight } from '@bohemia/game';
+import type { BridgeLoss, HappinessParts, VillageRight } from '@bohemia/game';
 import type { ViewPieces } from './view-pieces';
 import type { FortStoneSupply, VillageFortification } from './fort-view';
 import type { DwellingResident } from './person-view';
@@ -785,6 +785,8 @@ export interface VillageView {
     free?: number;
     /** U pádu a opravy stavby (`structure-fell`, `structure-repaired`) která stavba. */
     structure?: AbandonedStructure;
+    /** Jak zanikl most (`bridge-lost` – bridges.md; `cut` – přesekal nepřítel). */
+    cause?: BridgeLoss;
     /** Kolik kusů kterého druhu se porazilo navíc (`emergency-slaughter` – diet.md). */
     animals?: Partial<Record<HerdSpecies, number>>;
     /** Kdo přišel od souseda a odkud (`newcomer` – trade.md, Výměna lidí). */

@@ -13,6 +13,7 @@ import { woodFellingCost } from '../village/forest/wood';
 import { fortificationOutline } from '../village/fortification/outline';
 import type { Fortification } from '../village/fortification/types';
 import type {
+  Bridge,
   ChurchDims,
   ChurchType,
   Construction,
@@ -238,8 +239,21 @@ export interface SeenFortification {
   works: SeenFortWork[];
 }
 
+/**
+ * Hotový most (scéna: `SceneVillage.bridges`) – konce na březích a druh; zaniklý (`gone`) kreslí
+ * scéna jen jako zbytky pilot. Na viděný most míří Útok skupiny (bridges.md – Zničení ve válce).
+ */
+export interface SeenBridge {
+  kind: 'bridge';
+  id: number;
+  bridge: Bridge['kind'];
+  ends: Bridge['ends'];
+  gone?: NonNullable<Bridge['gone']>;
+}
+
 /** Co scéna potřebuje, aby viděnou stavbu nakreslila. */
 export type SeenData =
+  | SeenBridge
   | SeenDwelling
   | SeenSite
   | SeenPen
@@ -549,7 +563,9 @@ function refreshParts(
   const { list, boxes } = sightings;
   for (let i = 0; i < list.length; i++) {
     const s = list[i]!;
-    if (!near(boxes[i]!) || partOf(known, s.key)?.day === day || !s.eyesAt.some(sees)) continue;
+    if (!near(boxes[i]!) || seenToday(partOf(known, s.key), s.data, day) || !s.eyesAt.some(sees)) {
+      continue;
+    }
     (fresh ??= new Map()).set(s.key, { key: s.key, pos: s.pos, day, data: s.data });
   }
   if (gone === null && fresh === null) return { parts: known, gone: knownGone };
@@ -560,6 +576,18 @@ function refreshParts(
   const records = (knownGone ?? []).filter((g) => !gone.has(g.key));
   for (const key of gone) records.push({ key, day });
   return { parts: next.sort(byKey), gone: records.sort(byKey) };
+}
+
+/**
+ * Muži stavbu dnes už viděli a záznam se týž den nepřepisuje (stav vsi pro den je jeden) – kromě
+ * mostu, který mezitím padl (dosekaný Útokem skupiny – bridges.md, Zničení ve válce): rod jinak do
+ * dalšího dne viděl stát most, který jeho muži přesekali. Den záznamu zůstává, výsledek po kouscích
+ * je týž jako vcelku (stav vsi pro den se mění jen pádem mostu).
+ */
+function seenToday(known: SeenPart | undefined, now: SeenData, day: number): boolean {
+  if (known?.day !== day) return false;
+  const was = known.data;
+  return !(was.kind === 'bridge' && now.kind === 'bridge' && was.gone !== now.gone);
 }
 
 function byKey(a: { key: string }, b: { key: string }): number {
@@ -793,6 +821,20 @@ function buildSightings(village: VillageState, day: number): Sighting[] {
       position: r.position,
       overgrowth: sacredRuinOvergrowth(r, day),
     });
+  }
+  for (const b of village.bridges ?? []) {
+    // most v dohledu kteréhokoli konce; zaniklý – zbytky pilot (scéna jako na vlastní mapě)
+    add(
+      `bridge:${b.id}`,
+      b.ends.map(([x, z]) => ({ x, z })),
+      {
+        kind: 'bridge',
+        id: b.id,
+        bridge: b.kind,
+        ends: b.ends,
+        ...(b.goneDay !== undefined ? { gone: b.gone ?? ('flood' as const) } : {}),
+      },
+    );
   }
   for (const f of village.fortifications ?? []) {
     // obvod z uložených bodů (starší opevnění po čtvercích převede načtení vsi – `fort-points`)

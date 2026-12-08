@@ -78,7 +78,12 @@ export function foreignJourneySelection(
  */
 export function seenSceneKey(seen: SeenCell | null): string {
   if (!seen) return '';
-  return `${seen.villageId ?? ''}|${seen.parts.map((p) => `${p.key}@${p.day}`).join(',')}`;
+  // most, který týž den padl, má týž den záznamu – klíč nese i zánik (scéna nakreslí zbytky pilot)
+  const part = (p: SeenPart): string =>
+    p.data.kind === 'bridge' && p.data.gone
+      ? `${p.key}@${p.day}~${p.data.gone}`
+      : `${p.key}@${p.day}`;
+  return `${seen.villageId ?? ''}|${seen.parts.map(part).join(',')}`;
 }
 
 /**
@@ -96,6 +101,7 @@ export function seenVillageOf(seen: SeenCell | null, landscape: Landscape): Scen
   const remnants: SceneKilnRemnant[] = [];
   const ruins: NonNullable<SceneVillage['ruins']> = [];
   const forts: NonNullable<SceneVillage['forts']> = [];
+  const bridges: NonNullable<SceneVillage['bridges']> = [];
   for (const part of seen.parts) {
     const d: SeenData = part.data;
     switch (d.kind) {
@@ -225,6 +231,17 @@ export function seenVillageOf(seen: SeenCell | null, landscape: Landscape): Scen
       case 'fortification':
         forts.push(...fortOf(d, part, landscape));
         break;
+      // most hotový, nebo zbytky zaniklého – jako `sceneBridges` vlastní vsi
+      case 'bridge':
+        bridges.push({
+          id: d.id,
+          kind: d.bridge,
+          ends: d.ends,
+          built: true,
+          progress: 1,
+          ...(d.gone !== undefined ? { gone: d.gone } : {}),
+        });
+        break;
     }
   }
   if (sacred.buildings.length > 0 || sacred.ruins) scene.sacred = sacred;
@@ -235,6 +252,7 @@ export function seenVillageOf(seen: SeenCell | null, landscape: Landscape): Scen
   if (remnants.length > 0) scene.kilnRemnants = remnants;
   if (ruins.length > 0) scene.ruins = ruins;
   if (forts.length > 0) scene.forts = forts;
+  if (bridges.length > 0) scene.bridges = bridges;
   return scene;
 }
 

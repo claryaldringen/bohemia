@@ -59,6 +59,8 @@ export interface E2EHooks {
       look: 'line' | 'man' | 'woman' | 'child';
       led: boolean;
       speed: number;
+      /** Seká pilíř mostu (klip sekery). */
+      work?: 'fell';
     }[];
     banner: { x: number; z: number } | null;
     /** Bojovníci boje skupin ve scéně – vlastní a vybraní (kroužek výběru; Úloha B6). */
@@ -84,12 +86,16 @@ export interface E2EHooks {
    */
   journeyFog?: (x: number, z: number) => 'hidden' | 'explored' | 'seen' | 'lit' | null;
   /** Obydlí a staveniště cizí vsi, která scéna cizí mapy výjezdu nebo tažení kreslí (id, poloha). */
-  foreignVillage?: () => { dwellings: { id: number; built: boolean; x: number; z: number }[] };
+  foreignVillage?: () => {
+    dwellings: { id: number; built: boolean; x: number; z: number }[];
+    /** Mosty vsi, jak je rod viděl – zaniklý nese důvod (`gone`). */
+    bridges: { id: number; gone: string | null }[];
+  };
   /**
    * Posune kameru nad bod krajiny (x, z) – zvěř bývá u lesa mimo výchozí záběr; `radiusM` – vzdálenost
-   * kamery (scéna cizí mapy výjezdu – snímek mlhy).
+   * kamery (scéna cizí mapy výjezdu – snímek mlhy), `alpha` – natočení (snímek sekání mostu).
    */
-  moveCameraTo?: (x: number, z: number, radiusM?: number) => void;
+  moveCameraTo?: (x: number, z: number, radiusM?: number, alpha?: number) => void;
   /**
    * Pošle požadavek na trasy vozů tím samým routerem jako hra (Web Worker, jinak hlavní vlákno);
    * null – mezitím přišel novější požadavek (router platí jen pro poslední).

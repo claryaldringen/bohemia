@@ -75,6 +75,29 @@ function foreignVillage(): VillageState {
     dwellingId: null,
     fieldId: null,
   };
+  // dřevěný most stojí, kamenný zanikl (zbytky pilot)
+  state.bridges = [
+    {
+      id: 80,
+      kind: 'wood',
+      ends: [
+        [home.x + 30, home.z],
+        [home.x + 60, home.z],
+      ],
+      builtDay: DAY - 200,
+    },
+    {
+      id: 81,
+      kind: 'stone',
+      ends: [
+        [home.x, home.z + 30],
+        [home.x, home.z + 60],
+      ],
+      builtDay: DAY - 300,
+      goneDay: DAY - 4,
+      gone: 'cut',
+    },
+  ];
   state.threshingFloors = [
     { id: 70, position: { ...at, x: at.x + 20 }, builtDay: DAY - 50 },
     { id: 71, position: at, builtDay: null },
@@ -151,6 +174,7 @@ describe('seenVillageOf', () => {
         'ruin',
         'sacredRuin',
         'fortification',
+        'bridge',
       ]),
     );
     const scene = seenVillageOf(seen, landscape)!;
@@ -162,6 +186,8 @@ describe('seenVillageOf', () => {
       without(own.dwellings, ['inhabited', 'since', 'yard', 'working']),
     );
     expect(scene.forts).toEqual(own.forts);
+    // mosty jako vlastní ves – pick a Útok na most na cizí mapě (bridges.md – Zničení ve válce)
+    expect(scene.bridges).toEqual(own.bridges);
     expect(scene.threshingFloors?.map((f) => [f.id, f.built, f.progress])).toEqual([
       [70, true, 1],
       [71, false, 0.5],
@@ -316,6 +342,26 @@ describe('seenSceneKey – kdy přestavět cizí ves', () => {
     expect(seenSceneKey(cell([part('dwelling:1', 6)]))).not.toBe(base);
     expect(seenSceneKey(cell([part('dwelling:1', 5)], 'v2'))).not.toBe(base);
     expect(seenSceneKey(null)).toBe('');
+  });
+
+  it('most, který týž den padl, klíč změní (scéna nakreslí zbytky pilot)', () => {
+    const bridge = (gone?: 'cut'): SeenPart =>
+      ({
+        key: 'bridge:4',
+        pos: { x: 0, z: 0 },
+        day: 5,
+        data: {
+          kind: 'bridge',
+          id: 4,
+          bridge: 'wood',
+          ends: [
+            [0, 0],
+            [0, 30],
+          ],
+          ...(gone ? { gone } : {}),
+        },
+      }) as SeenPart;
+    expect(seenSceneKey(cell([bridge('cut')]))).not.toBe(seenSceneKey(cell([bridge()])));
   });
 });
 

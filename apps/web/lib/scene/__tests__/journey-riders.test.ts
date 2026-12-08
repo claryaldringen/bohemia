@@ -12,6 +12,8 @@ import {
   pickRider,
   ridersAt,
   selectedRider,
+  withCutAxes,
+  CUT_FRONT_MEN,
   type SceneJourney,
 } from '../journey-riders';
 
@@ -81,6 +83,68 @@ describe('journeyFormation – rozestavení kolem středu skupiny', () => {
     });
     // pěší jsou na východ směrem za jezdci – menší x
     expect(east[2]!.x).toBeLessThan(10);
+  });
+});
+
+describe('sekání pilíře mostu (bridges.md – Zničení ve válce)', () => {
+  const PIER = { x: 100, z: 50 };
+  const EAST = { x: 1, z: 0 };
+  const six = ['1', '2', '3', '4', '5'].map((k) => man(k, k === '1', k === '1'));
+  const cutting = journey({
+    pos: PIER,
+    arrived: true,
+    men: [...six, man('6', false, false, true)],
+    cutting: { pos: PIER, axis: EAST },
+  });
+
+  it('první řada seká na břehu čelem přes vodu, ostatní čekají za ní, raněný neseká', () => {
+    const poses = journeyFormation(cutting, { x: 0, z: 1 });
+    const working = poses.filter((p) => p.work === 'fell');
+    expect(working).toHaveLength(CUT_FRONT_MEN);
+    expect(working.map((p) => p.key)).toEqual(['1', '2', '3', '4']);
+    for (const p of poses) {
+      // hledí ve směru mostu, stojí za koncem mostu (na břehu)
+      expect([p.hx, p.hz]).toEqual([1, 0]);
+      expect(p.x).toBeLessThan(PIER.x);
+      expect(Math.hypot(p.x - PIER.x, p.z - PIER.z)).toBeLessThan(5);
+    }
+    expect(poses.find((p) => p.key === '6')?.work).toBeUndefined();
+    // vojvoda sesedl – kůň stojí vedle něj
+    const lord = poses.find((p) => p.key === '1')!;
+    expect(lord.mounted).toBe(false);
+    expect(lord.led).toBe(true);
+  });
+
+  it('sekáč má klip sekery, cestou k pilíři chůzi se sekerou', () => {
+    const poses = journeyFormation(cutting, EAST);
+    const { figures } = journeyFigures(poses);
+    expect(figures.filter((f) => f.clip === 'fell')).toHaveLength(CUT_FRONT_MEN);
+    const walking = journeyFigures([{ ...poses[0]!, speed: 1.2 }]).figures[0]!;
+    expect(walking.clip).toBe('walk-axe');
+  });
+
+  it('směr mostu z mostu vsi scény, jehož konec je místo sekání; neznámý most beze směru', () => {
+    const bridges = [
+      {
+        id: 7,
+        kind: 'wood' as const,
+        ends: [
+          [100, 50],
+          [100, 80],
+        ] as [[number, number], [number, number]],
+        built: true,
+        progress: 1,
+      },
+    ];
+    const plain = journey();
+    const [a, b] = withCutAxes([plain, journey({ cutting: { pos: PIER } })], bridges);
+    expect(a).toBe(plain);
+    expect(b!.cutting).toEqual({ pos: PIER, axis: { x: 0, z: 1 } });
+    const far = journey({ cutting: { pos: { x: 0, z: 0 } } });
+    expect(withCutAxes([far], bridges)[0]!.cutting).toEqual({ pos: { x: 0, z: 0 } });
+    // bez směru hledí sekáči, kudy hlouček přišel
+    const poses = journeyFormation(far, EAST);
+    expect(poses.every((p) => p.hx === 1 && p.hz === 0)).toBe(true);
   });
 });
 

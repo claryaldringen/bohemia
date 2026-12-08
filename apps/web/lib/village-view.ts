@@ -189,6 +189,8 @@ export function chronicle(state: VillageState, name: string): VillageView['chron
       ...(event.kind === 'structure-fell' || event.kind === 'structure-repaired'
         ? { structure: event.structure }
         : {}),
+      // zánik mostu – upozornění, když most přesekal nepřítel (bridges.md – Zničení ve válce)
+      ...(event.kind === 'bridge-lost' ? { cause: event.cause } : {}),
       ...(event.kind === 'newcomer'
         ? {
             group: event.group,

@@ -86,7 +86,7 @@ import {
 import { SceneSelection, type DraftListener, type PersonListener } from './scene-selection';
 import { SceneWarView, type JourneyHit } from './scene-war';
 import { withoutMen } from './expedition-choreo';
-import { journeyHorseIds, type SceneJourney } from './journey-riders';
+import { journeyHorseIds, withCutAxes, type SceneJourney } from './journey-riders';
 import { sceneTravellers } from './travellers';
 import { HUNT_DOGS_MAX, withoutHuntDogs } from './hunt-scene';
 import type { HuntStats } from './hunt-renderer';
@@ -767,7 +767,8 @@ export class LandscapeScene {
   setJourneys(list: readonly SceneJourney[]): void {
     this.journeyList = list;
     this.journeyHorses = journeyHorseIds(this.villageState, list);
-    this.war.setJourneys(list);
+    // sekáči u pilíře hledí přes vodu ve směru mostu vsi scény (bridges.md – Zničení ve válce)
+    this.war.setJourneys(withCutAxes(list, this.villageState?.bridges));
   }
 
   /**

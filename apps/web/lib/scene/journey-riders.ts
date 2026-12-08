@@ -110,6 +110,13 @@ export interface SceneJourney extends Pick<
    * dobytka a odvedení se zajatci – scéna je kreslí za ním (`journeyHerdFigures`). Bez stáda chybí.
    */
   herd?: { livestock: number; led: number };
+  /**
+   * Muži hloučku sekají pilíř mostu (bridges.md – Zničení ve válce; `PartyView.groups[].cutting`):
+   * `pos` – konec mostu na břehu, u kterého pilíř stojí; `axis` – směr mostu od něj přes vodu
+   * (jednotkový – `withCutAxes` z mostů vsi scény), neznámý most – chybí (muži hledí, kam šli).
+   * Hlouček, který neseká, – chybí.
+   */
+  cutting?: { pos: Pos; axis?: Pos };
 }
 
 /** Vůz s jídlem hloučku ve scéně (`SceneJourney.carts`). */
@@ -136,6 +143,8 @@ export interface RiderPose {
   led: boolean;
   /** Rychlost (m/s) – klip postavy a krok koně; 0 stojí. */
   speed: number;
+  /** Seká pilíř mostu (klip sekery – `fell`, cestou `walk-axe`); jinak chybí. */
+  work?: 'fell';
 }
 
 /** Bod hloučku ve světě: střed, směr a místo (vpravo, vpřed) – jako pochod (army.ts). */
@@ -158,6 +167,7 @@ function rank(m: SceneJourneyMan): number {
  * hlouček; stojí (`speed` 0) – pohyb dodá `ridersAt`.
  */
 export function journeyFormation(j: SceneJourney, heading: Pos): RiderPose[] {
+  if (j.cutting) return cutFormation(j, j.cutting, heading);
   const men = j.men
     .map((m, index) => ({ m, index }))
     .sort((a, b) => rank(a.m) - rank(b.m) || a.index - b.index);
@@ -191,6 +201,82 @@ export function journeyFormation(j: SceneJourney, heading: Pos): RiderPose[] {
       return pose(m, placeIn(j.pos, heading, { x: slot.x, z: slot.z - back }));
     }),
   ];
+}
+
+/** Kolik mužů seká pilíř najednou – dva po každé straně mostovky (návrh Clauda). */
+export const CUT_FRONT_MEN = 4;
+/** Rozestup sekáčů vedle sebe a řad za nimi (m). */
+const CUT_SPACING_M = 1.1;
+/** Sekáči stojí kousek za koncem mostu na břehu, pilíř je před nimi v mělké vodě (m). */
+const CUT_STAND_BACK_M = 0.4;
+
+/**
+ * Muži u pilíře mostu (bridges.md – Zničení ve válce; Martin 8. 12. 2026: „U mostu ať přesekají
+ * pilíře“): první řada (nejvýš `CUT_FRONT_MEN`, ne ranění) stojí na břehu u konce mostu čelem přes
+ * vodu ve směru mostu a seká (`work` – klip sekery; jezdec sesedl, kůň stojí vedle); ostatní čekají
+ * v řadách za nimi, ranění vzadu. Směr mostu neznámý – směr, kudy hlouček přišel.
+ */
+function cutFormation(
+  j: SceneJourney,
+  cutting: { pos: Pos; axis?: Pos },
+  heading: Pos,
+): RiderPose[] {
+  const axis = cutting.axis ?? heading;
+  const men = j.men
+    .map((m, index) => ({ m, index }))
+    .sort((a, b) => Number(a.m.wounded) - Number(b.m.wounded) || a.index - b.index);
+  return men.map(({ m }, i) => {
+    const row = Math.floor(i / CUT_FRONT_MEN);
+    const inRow = Math.min(CUT_FRONT_MEN, men.length - row * CUT_FRONT_MEN);
+    const across = ((i % CUT_FRONT_MEN) - (inRow - 1) / 2) * CUT_SPACING_M;
+    const back = CUT_STAND_BACK_M + row * CUT_SPACING_M * 1.4;
+    const p = placeIn(cutting.pos, axis, { x: across, z: -back });
+    const works = row === 0 && !m.wounded;
+    return {
+      journeyId: j.journeyId,
+      own: j.own,
+      key: m.key,
+      personId: m.personId,
+      ...(j.villageId === undefined ? {} : { villageId: j.villageId }),
+      x: p.x,
+      z: p.z,
+      hx: axis.x,
+      hz: axis.z,
+      // sekáč sesedl – kůň stojí vedle něj
+      mounted: m.mounted && !works,
+      lord: m.lord,
+      wounded: m.wounded,
+      look: m.look,
+      led: m.led || (m.mounted && works),
+      speed: 0,
+      ...(works ? { work: 'fell' as const } : {}),
+    };
+  });
+}
+
+/**
+ * Směr mostu u sekaných pilířů (`SceneJourney.cutting.axis`): most vsi scény, jehož konec je místo
+ * sekání, směr od toho konce k druhému. Most, který scéna nezná, – bez směru. Ostatní beze změny.
+ */
+export function withCutAxes(
+  list: readonly SceneJourney[],
+  bridges: SceneVillage['bridges'],
+): readonly SceneJourney[] {
+  if (!list.some((j) => j.cutting) || !bridges?.length) return list;
+  return list.map((j) => {
+    if (!j.cutting) return j;
+    const { pos } = j.cutting;
+    for (const b of bridges) {
+      const [a, c] = b.ends;
+      const near = (e: readonly [number, number]): boolean =>
+        Math.hypot(e[0] - pos.x, e[1] - pos.z) < 0.5;
+      const from = near(a) ? a : near(c) ? c : null;
+      if (!from) continue;
+      const to = from === a ? c : a;
+      return { ...j, cutting: { pos, axis: unit(to[0] - from[0], to[1] - from[1]) } };
+    }
+    return j;
+  });
 }
 
 const poseId = (p: Pick<RiderPose, 'journeyId' | 'key'>): string => `${p.journeyId}:${p.key}`;
@@ -498,8 +584,10 @@ export function journeyFigures(
             : 'ride'
           : 'ride-idle'
         : moving
-          ? 'walk'
-          : 'idle',
+          ? p.work
+            ? 'walk-axe'
+            : 'walk'
+          : (p.work ?? 'idle'),
       pace: !p.mounted && moving ? Math.min(2, Math.max(0.5, p.speed / WALK_M_S)) : 1,
       lift: p.mounted ? RIDER_LIFT_M : 0,
       lying: false,

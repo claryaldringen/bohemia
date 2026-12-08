@@ -819,6 +819,20 @@ describe('newNotices – porážka a spřežení (diet.md, oxen.md)', () => {
     ]);
   });
 
+  it('nepřítel přesekal most – upozornění vsi, které most patřil; jiný zánik mostu ne (bridges.md)', () => {
+    const lost = (
+      day: number,
+      cause: NonNullable<VillageView['chronicle'][number]['cause']>,
+    ): VillageView['chronicle'][number] => ({ ...entry(day, 'bridge-lost', ''), cause });
+    const after = view({
+      dayIndex: 1010,
+      chronicle: [lost(1009, 'cut'), lost(1008, 'decayed'), lost(1007, 'flood')],
+    });
+    expect(newNotices(view({ dayIndex: 1000 }), after)).toEqual([
+      { kind: 'bridge-cut', tone: 'warn', text: 'Nepřítel přesekal most' },
+    ]);
+  });
+
   it('vesničané opravili stavbu – fakt podle stavby (abandonment.md – Oprava)', () => {
     const repaired = (
       day: number,

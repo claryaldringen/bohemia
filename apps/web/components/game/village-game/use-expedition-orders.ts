@@ -33,6 +33,7 @@ import type { JourneyView } from '@/lib/journey-view';
 import type { ScenePerson } from '@/lib/person-view';
 import {
   attackTarget,
+  bridgeAttackTarget,
   caravanAttackTarget,
   villageAttackTarget,
   edgeDirection,
@@ -422,11 +423,20 @@ export function useExpeditionOrders({
   // ves cizí mapy jako cíl Útoku (Úloha B4b) – jen na cizí mapě, kterou scéna ukazuje
   const foreignVillage = watching ? (foreign?.village ?? null) : null;
   const foreignVillageRef = useRef(foreignVillage);
+  // ves, jejíž most je cíl Útoku (bridges.md – Zničení ve válce): ves cizí mapy, na mapě vsi scény
+  // ves scény – jen lidem jiné vsi (domovský most server odmítne)
+  const bridgeVillageId = watching
+    ? (foreignVillage?.villageId ?? null)
+    : home !== villageId
+      ? villageId
+      : null;
+  const bridgeVillageRef = useRef(bridgeVillageId);
   useEffect(() => {
     aimingRef.current = aiming;
     ownJourneysRef.current = homeViews.map((v) => v.journeyId);
     foreignVillageRef.current = foreignVillage;
-  }, [aiming, homeViews, foreignVillage]);
+    bridgeVillageRef.current = bridgeVillageId;
+  }, [aiming, homeViews, foreignVillage, bridgeVillageId]);
   useEffect(() => {
     if (!active) setAiming(false);
   }, [active]);
@@ -444,7 +454,8 @@ export function useExpeditionOrders({
       else send({ kind: 'strike' }, screen);
     };
     // člověk skupiny pod kurzorem jako cíl Útoku (`force` – tlačítkem Útok na kohokoli živého),
-    // jinak karavana kupců (jen tlačítkem Útok – Úloha B14), jinak stavba, člověk nebo dobytek vsi
+    // jinak karavana kupců (jen tlačítkem Útok – Úloha B14), jinak most vsi (jen tlačítkem Útok –
+    // přeseknout pilíře, bridges.md – Zničení ve válce), jinak stavba, člověk nebo dobytek vsi
     // cizí mapy – Útok na ves (Úloha B4b)
     const targetAt = (
       screen: { x: number; y: number },
@@ -459,9 +470,13 @@ export function useExpeditionOrders({
       const caravan = force
         ? caravanAttackTarget(orderScene.caravanAt(screen.x, screen.y), force)
         : null;
+      if (caravan) return caravan;
       const village = foreignVillageRef.current;
-      if (caravan || !village) return caravan;
-      return villageAttackTarget(orderScene.villageTargetAt(screen.x, screen.y), village, force);
+      const bridgeVillageId = force ? bridgeVillageRef.current : null;
+      if (!village && bridgeVillageId === null) return null;
+      const hit = orderScene.villageTargetAt(screen.x, screen.y);
+      const bridge = bridgeVillageId === null ? null : { villageId: bridgeVillageId };
+      return bridgeAttackTarget(hit, bridge, force) ?? villageAttackTarget(hit, village, force);
     };
     orderScene.setOrderMode({
       order: (point, screen) => {
@@ -499,7 +514,8 @@ export function useExpeditionOrders({
       },
       primary: (_point, screen) => {
         if (!aimingRef.current) return false;
-        // levý klik zaměřování: člověk skupiny, karavana, ves, nebo zvíře lovu; do prázdna jen zruší
+        // levý klik zaměřování: člověk skupiny, karavana, most, ves, nebo zvíře lovu; do prázdna jen
+        // zruší
         setAiming(false);
         if (sending.current) return true;
         const target = targetAt(screen, true);

@@ -3,6 +3,7 @@ import {
   attackTarget,
   caravanAttackTarget,
   villageAttackTarget,
+  bridgeAttackTarget,
   EDGE_BAND_M,
   edgeDirection,
   orderClick,
@@ -182,5 +183,23 @@ describe('villageAttackTarget (plán 2026-12-06-groups – Úloha B4b)', () => {
     expect(villageAttackTarget({ kind: 'person', id: 4, villageId: 'x' }, WAR, true)).toBeNull();
     expect(villageAttackTarget(null, WAR, true)).toBeNull();
     expect(villageAttackTarget({ kind: 'dwelling', id: 3 }, null, true)).toBeNull();
+  });
+});
+
+describe('bridgeAttackTarget (bridges.md – Zničení ve válce)', () => {
+  const VILLAGE = { villageId: 'knezice' };
+
+  it('most vsi scény jen tlačítkem Útok – pravé tlačítko přes most chodí', () => {
+    expect(bridgeAttackTarget({ kind: 'bridge', id: 7 }, VILLAGE, true)).toEqual({
+      villageId: 'knezice',
+      bridgeId: 7,
+    });
+    expect(bridgeAttackTarget({ kind: 'bridge', id: 7 }, VILLAGE, false)).toBeNull();
+  });
+
+  it('jiná stavba, prázdno a mapa bez cizí vsi nic', () => {
+    expect(bridgeAttackTarget({ kind: 'dwelling', id: 3 }, VILLAGE, true)).toBeNull();
+    expect(bridgeAttackTarget(null, VILLAGE, true)).toBeNull();
+    expect(bridgeAttackTarget({ kind: 'bridge', id: 7 }, null, true)).toBeNull();
   });
 });

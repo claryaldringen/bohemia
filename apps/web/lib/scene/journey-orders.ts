@@ -145,3 +145,18 @@ export function villageAttackTarget(
 export function caravanAttackTarget(key: string | null, force: boolean): AttackTarget | null {
   return key !== null && force ? { caravanKey: key } : null;
 }
+
+/**
+ * Cíl Útoku z mostu pod kurzorem (bridges.md – Zničení ve válce; Martin 8. 12. 2026: „U mostu ať
+ * přesekají pilíře“): most vsi scény (`village`) jen tlačítkem Útok (`force`) – pravé tlačítko na
+ * most zůstává „Jdi sem“, přes most se chodí (návrh Clauda). Zda most stojí, je dřevěný a smí se na
+ * něj, ověří server (`verifyBridge` – důvod u kurzoru, např. kamenný most).
+ */
+export function bridgeAttackTarget(
+  hit: VillageTarget | null,
+  village: { villageId: string } | null,
+  force: boolean,
+): AttackTarget | null {
+  if (hit?.kind !== 'bridge' || !village || !force) return null;
+  return { villageId: village.villageId, bridgeId: hit.id };
+}

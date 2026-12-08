@@ -72,6 +72,9 @@ zničení mostu bridges.md – Zničení ve válce, Martin 8. 12. 2026).
   přesekat nejde. Ves most ztratí událostí `bridge-cut` (`cutBridge` – `goneDay`, `gone: 'cut'`,
   rozestavěné stržení zmizí, kronika `bridge-lost` s `cause: 'cut'`); od toho dne přes vodu jen
   brodem. Dřívější rozkaz tažení „Zapálit most“ zanikl (starší stav může nést `gone: 'burned'`).
+  Ve scéně: tlačítko Útok a klik na mostovku (i na cizí mapě – mosty nese znalost rodu `SeenBridge`),
+  sekáči u pilíře s klipem sekery, ves dostane upozornění „Nepřítel přesekal most“ (journey.md –
+  Útok skupiny na most – Web).
 - **Obránce** most strhne jen předem příkazem Strhnout (Stavba), v boji ho brání – vlastní skupinou
   napadne skupinu u pilíře (kdo je v boji, neseká).
 - **Testy:** `war/__tests__/march-bridges.test.ts`, `war/__tests__/journey-bridge.test.ts`,

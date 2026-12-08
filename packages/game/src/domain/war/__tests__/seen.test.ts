@@ -301,6 +301,72 @@ describe('sightingsOf – humna, milíře a rozvaliny', () => {
     expect(data['sacredRuin:81']).toMatchObject({ kind: 'sacredRuin', type: 'shrine' });
   });
 
+  it('most: hotový i zaniklý (zbytky pilot) – v dohledu kteréhokoli konce; přeseknutý zmizí', () => {
+    const v = villageOf([house(1, 400, 400)], {
+      bridges: [
+        {
+          id: 5,
+          kind: 'wood',
+          ends: [
+            [60, 0],
+            [90, 0],
+          ],
+          builtDay: DAY - 400,
+        },
+        {
+          id: 6,
+          kind: 'stone',
+          ends: [
+            [0, 500],
+            [0, 530],
+          ],
+          builtDay: DAY - 9,
+          goneDay: DAY - 2,
+        },
+      ],
+    });
+    const data = Object.fromEntries(sightingsOf(v, DAY).map((x) => [x.key, x.data]));
+    expect(data['bridge:5']).toEqual({
+      kind: 'bridge',
+      id: 5,
+      bridge: 'wood',
+      ends: [
+        [60, 0],
+        [90, 0],
+      ],
+    });
+    // zaniklý bez důvodu (starší záznam) – povodeň, jako scéna vlastní vsi
+    expect(data['bridge:6']).toMatchObject({ kind: 'bridge', bridge: 'stone', gone: 'flood' });
+    const first = look(undefined, v, [EYE], DAY, MEADOW_GRID);
+    expect(keys(first)).toContain('bridge:5');
+    expect(keys(first)).not.toContain('bridge:6');
+    // přeseknutý most: v dohledu zbytky s důvodem `cut`
+    const cut = villageOf([house(1, 400, 400)], {
+      bridges: [
+        {
+          id: 5,
+          kind: 'wood',
+          ends: [
+            [60, 0],
+            [90, 0],
+          ],
+          builtDay: DAY - 400,
+          goneDay: DAY,
+          gone: 'cut',
+        },
+      ],
+    });
+    const next = look(first, cut, [EYE], DAY + 1, MEADOW_GRID);
+    expect(next.parts.find((p) => p.key === 'bridge:5')?.data).toMatchObject({ gone: 'cut' });
+    // most padl týž den, kdy ho muži viděli stát – záznam téhož dne se přepíše (jinak by rod
+    // do dalšího dne viděl stát most, který jeho muži dosekali)
+    const sameDay = look(first, cut, [EYE], DAY, MEADOW_GRID);
+    const part = sameDay.parts.find((p) => p.key === 'bridge:5');
+    expect(part).toMatchObject({ day: DAY, data: { gone: 'cut' } });
+    // beze změny týž den týž objekt (takt znalost nekopíruje)
+    expect(look(sameDay, cut, [EYE], DAY, MEADOW_GRID)).toBe(sameDay);
+  });
+
   it('dům, který shořel, je po pohledu na jeho místo ve znalosti rozvalina', () => {
     const before = look(undefined, villageOf([house(1, 70, 10)]), [EYE], DAY, MEADOW_GRID);
     expect(keys(before)).toEqual(['dwelling:1']);

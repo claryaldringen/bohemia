@@ -108,6 +108,7 @@ export function journeySceneHook(scene: LandscapeScene): NonNullable<E2EHooks['j
         look: p.look,
         led: p.led,
         speed: p.speed,
+        ...(p.work ? { work: p.work } : {}),
       })),
       banner: stats.banner,
       fighters: stats.fighters,

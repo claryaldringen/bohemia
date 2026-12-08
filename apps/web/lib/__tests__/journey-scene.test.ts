@@ -266,6 +266,26 @@ describe('sceneJourneysOf', () => {
     expect(list[0]!.patrol).not.toBe(spot);
   });
 
+  it('hlouček u pilíře mostu nese místo sekání – vlastní i cizí; ostatní ne (bridges.md)', () => {
+    const pier = { x: 40, z: 12 };
+    const own = view();
+    own.parties[0]!.groups[0]!.cutting = pier;
+    const foreign = visitor();
+    foreign.groups[0]!.cutting = { x: 41, z: 12 };
+    const list = sceneJourneysOf({
+      own: [own],
+      visitors: [foreign, visitor({ journeyId: 'j3' })],
+      cell: HOME,
+      villageId: 'v1',
+    });
+    expect(list.map((j) => [j.journeyId, j.cutting])).toEqual([
+      ['j1:0', { pos: pier }],
+      ['j2:0', { pos: { x: 41, z: 12 } }],
+      ['j3:0', undefined],
+    ]);
+    expect(list[0]!.cutting!.pos).not.toBe(pier);
+  });
+
   it('hlouček na jiné mapě se nekreslí, cíl na jiné mapě je null', () => {
     const away = view();
     away.parties[0]!.groups[0]!.cell = { x: 4, y: 4 };

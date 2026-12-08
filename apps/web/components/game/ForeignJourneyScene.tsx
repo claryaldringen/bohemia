@@ -233,7 +233,7 @@ export function ForeignJourneyScene({
   useEffect(() => {
     if (!scene) return;
     setE2EHook('projectToScreen', (x, z) => scene.projectToScreen(x, z));
-    setE2EHook('moveCameraTo', (x, z, radiusM) => scene.moveCameraTo(x, z, radiusM));
+    setE2EHook('moveCameraTo', (x, z, radiusM, alpha) => scene.moveCameraTo(x, z, radiusM, alpha));
     setE2EHook('armyStats', () => scene.armyStats());
     setE2EHook('journeyScene', journeySceneHook(scene));
     setE2EHook('journeyFog', (x, z) => scene.fogAt(x, z));
@@ -244,6 +244,10 @@ export function ForeignJourneyScene({
         built: d.built,
         x: d.position.x,
         z: d.position.z,
+      })),
+      bridges: (shown.current?.village.bridges ?? []).map((b) => ({
+        id: b.id,
+        gone: b.gone ?? null,
       })),
     }));
     return () => {

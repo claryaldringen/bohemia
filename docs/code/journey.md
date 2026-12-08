@@ -718,7 +718,9 @@ Boj počítá tažení (`docs/code/war.md` – Vojsko proti hlídce); výprava j
 - **`lookAround(prev, { village, eyes, grid, day })`** – stavby v dohledu (`inSight`: 150 m, z lesa
   a do lesa 50 m – hustým lesem vede jen stezka, její buňka nese `MARCH_FOREST`, takže dohled na ní je 50 m, v okrajovém pruhu bez `MARCH_FOREST` 150 m; `forest-doors.test.ts`) zapíše s dnešním stavem a dnem; známou stavbu, která ve vsi už není a její místo
   je v dohledu, zapomene; co je mimo dohled, zůstane („stará zpráva“). Co muži dnes už viděli, se
-  týž den znovu nepřepisuje – stav vsi pro den je jeden. `prev` nemění a beze změny vrátí týž
+  týž den znovu nepřepisuje – stav vsi pro den je jeden; výjimka je most, který mezitím padl
+  (`seenToday` – jiné `gone`: dosekaný Útokem skupiny, jinak by ho rod do dalšího dne viděl stát;
+  den záznamu zůstává a klíč scény `seenSceneKey` proto nese i `gone`). `prev` nemění a beze změny vrátí týž
   objekt, takže takt znalost map nekopíruje (`journeyTick` kopíruje stav bez `seen`). Stavbu, která
   v dohledu zmizela, zapíše do `SeenCell.gone` (`{ key, day }`, seřazené podle klíče; bez zániku
   pole chybí) – bez toho by ji sloučení se starou znalostí rodu vrátilo (Znalost rodu). První
@@ -740,6 +742,8 @@ Boj počítá tažení (`docs/code/war.md` – Vojsko proti hlídce); výprava j
   `SeenKiln` (milíř: fáze, průběh, uhlí – `kiln:id`), `SeenKilnRemnant` (milířiště),
   `SeenRuin` (rozvalina obydlí vč. ohořelé, pozemek, řemeslo – `ruin:id`) a `SeenSacredRuin`
   (padlá modla či svatyně). U rozvalin a milířiště je `overgrowth` z dne pohledu (stará zpráva).
+  Od Útoku na most (8. 12. 2026) i `SeenBridge` (hotový most: druh, konce, zaniklý s `gone` –
+  klíč `bridge:id`, `eyesAt` = oba konce) – cíl Útoku na cizí mapě; rozestavěné mosty ne.
   Dům, který shořel, tak po pohledu na jeho místo ve znalosti zůstane jako rozvalina (zmizí
   `dwelling:id`, přibude `ruin:id`). Test úniku pokrývá všechny druhy včetně opevnění se stavbou.
 - **Výkon** – seznam viditelného se pro týž objekt stavu vsi a den počítá jednou (`WeakMap`, nejvýš
@@ -1950,7 +1954,11 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   (`raids` s hradbami, `herd`), `journey-scene.test.ts` (boj nájezdu, stádo u hloučku),
   `journey-riders.test.ts` (`journeyHerdFigures`), e2e
   `e2e/group-raid.spec.ts` (projekt `worker`: Útok a klik na dům cizí vsi, Nechat a Odvést, válka,
-  kořist v panelu, Domů a návrat),
+  kořist v panelu, Domů a návrat; **známé riziko:** `placedJourney` a `placeReturning` zapisují bod
+  za běhu workeru – uloží-li worker bod mezi čtením a zápisem testu, takt stavu nesouhlasí s taktem
+  řádku a každé další uložení je `stale`; návrat domů pak občas nedojde – 8. 12. 2026 jednou z dvou
+  běhů; bezpečný vzor je zápis při zastaveném workeru s taktem o jeden dál – `placeStopped`
+  v `bridge-attack.spec.ts`),
   `application/__tests__/expedition-attack.test.ts` (Útok na ves, Pobít / Odvést / Nechat),
   `packages/db` `village-holds.db.test.ts` (cílová ves nájezdu).
 
@@ -1992,11 +2000,39 @@ postupně“ – nahrazuje dřívější rozkaz tažení „Zapálit most“. Č
   od sebe (postoj vsi jako v nájezdu) muži vsi k mostu nejdou – zatím chybí.
 - **Testy** – `domain/war/__tests__/journey-bridge.test.ts` (místo u pilíře, sekání a pád jednou,
   válka jednou, délka práce v taktech, kamenný a zaniklý most, napadená skupina neseká, po kouscích
-  = vcelku, `cutBridge`), `application/__tests__/expedition-bridge.test.ts` (záměr s místem
-  u bližšího konce, válka / tlačítko Útok, kamenný most s textem, zaniklý, neznámý a domovský most).
-- **Web zatím chybí** – kurzor Útoku nad mostem a pick mostu na cizí mapě, vstup `parseAttack`
-  s `bridgeId`, sekání ve scéně, upozornění hráči vsi z kroniky `bridge-lost` (`cut`) a text kroniky
-  (`bridgeLostText`).
+  = vcelku, `cutBridge`, pohled `bridgeCutAt`), `application/__tests__/expedition-bridge.test.ts`
+  (záměr s místem u bližšího konce, válka / tlačítko Útok, kamenný most s textem, zaniklý, neznámý
+  a domovský most); web `expedition-input.test.ts`, `journey-orders.test.ts`, `journey-riders.test.ts`
+  (sekání), `journey-scene.test.ts`, `journey-scene-view.test.ts`, `village-notices.test.ts`,
+  `village-view-chronicle-raid.test.ts`.
+- **Web** – tlačítko Útok a klik na mostovku (`bridgeAttackTarget` v `scene/journey-orders.ts` –
+  pick `villageTargetAt` → `{ kind: 'bridge' }`; jen tlačítkem Útok, pravé tlačítko na most zůstává
+  „Jdi sem“ – přes most se chodí, návrh Clauda): na cizí mapě most vsi mapy, na mapě vsi scény jen
+  lidem jiné vsi (`use-expedition-orders.ts`, `targetAt`). Vstup `parseAttack`
+  (`lib/expedition-input.ts`) – `{ villageId, bridgeId }`, nic navíc. Odmítnutí serveru u kurzoru
+  (`ExpeditionRefused.text` – „Kamenný most přesekat nejde.“).
+- **Most na cizí mapě** – znalost rodu nese mosty (`SeenBridge` v `domain/war/seen.ts`, klíč
+  `bridge:<id>`, v dohledu kteréhokoli konce; zaniklý s `gone` – zbytky pilot); `seenVillageOf`
+  (`lib/journey-scene-view.ts`) je dá do `SceneVillage.bridges` jako `sceneBridges` vlastní vsi.
+- **Sekání ve scéně** – pohled hloučku `cutting` (`bridgeCutAt` v `journey-bridge.ts`: cíl most,
+  hlouček do `WAR.bridge.reachM` od pilíře, most nepadl) v `PartyView.groups` i
+  `ExpeditionVisitor.groups` (obránce vidí, jak mu sekají most) → `SceneJourney.cutting`
+  (`sceneJourneysOf`); směr mostu doplní `withCutAxes` z mostů vsi scény (`LandscapeScene.setJourneys`).
+  `journeyFormation` → `cutFormation` (`scene/journey-riders.ts`): první řada `CUT_FRONT_MEN` na
+  břehu za koncem mostu čelem přes vodu seká (`RiderPose.work` – klip `fell`, cestou `walk-axe`;
+  jezdec sesedl, kůň vedle), ostatní a ranění čekají v řadách za nimi. Přeseknutý most kreslí scéna
+  jako zbytky pilot (`bridgeRemains`).
+- **Upozornění vsi mostu** – kronika `bridge-lost` s `cause: 'cut'` (`VillageView.chronicle[].cause`)
+  → upozornění `bridge-cut` „Nepřítel přesekal most“ (`village-notices.ts`), text kroniky
+  „Nepřítel přesekal pilíře dřevěného mostu.“ (`bridgeLostText`).
+- **E2e** – `apps/web/e2e/bridge-attack.spec.ts` (projekt worker): skupina u cizího dřevěného mostu,
+  Útok klikem na most, sekáč s klipem sekery, práce zrychlená zápisem do bodu jen při zastaveném
+  workeru; most padne – událost `bridge-cut` ve schránce vsi B (na další herní den, v e2e za hodiny)
+  test při zastaveném workeru přesune na mez vsi (`throughDay` výpravy) a ten den ves dopočte znovu
+  (ves B `gone: 'cut'`,
+  kronika `bridge-lost`, válka; upozornění jen unit test – den události je po přesunu týž jako
+  předchozí pohled hry), A ho vidí jako zbytky. Pomocníci mapy s řekou a místa mostu
+  `e2e/bridge-helpers.ts`.
 
 ## Varování vsí před skupinou (plán 2026-12-06-groups – Úloha B5 – `domain/war/journey-alarm.ts`)
 

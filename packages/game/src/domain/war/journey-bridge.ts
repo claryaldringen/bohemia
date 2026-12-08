@@ -82,6 +82,22 @@ export function approachBridge(
   if (cut(s, t, job, men * hoursPerTick(ctx.world.clock), out)) endAttack(s, p, out);
 }
 
+/**
+ * Pilíř, u kterého muži hloučku `g` sekají (pohled pro scénu – muži v pozici práce; Martin 8. 12.
+ * 2026: „U mostu ať přesekají pilíře“): skupina hloučku má za cíl Útoku most, hlouček stojí na mapě
+ * cíle do `WAR.bridge.reachM` od pilíře a výprava most ještě nepřesekala; jinak null. Zda ves a most
+ * stojí, ověří krok (`approachBridge`) – pohled jen kreslí.
+ */
+export function bridgeCutAt(s: JourneyState, g: JourneyGroup): Pos | null {
+  const t = s.parties.find((p) => p.id === g.party)?.attack;
+  if (t?.kind !== 'bridge' || !sameCell(g.cell, t.cell)) return null;
+  if (dist2(g.pos, t.pos) > WAR.bridge.reachM * WAR.bridge.reachM) return null;
+  const job = (s.bridgeCuts ?? []).find(
+    (c) => c.villageId === t.villageId && c.bridgeId === t.bridgeId,
+  );
+  return job?.fell ? null : { x: t.pos.x, z: t.pos.z };
+}
+
 /** Stojí na mapě cíle ves `t.villageId` a její dřevěný most `t.bridgeId` v den výpravy? */
 function bridgeStands(s: JourneyState, t: BridgeTarget, ctx: TickContext): boolean {
   const map = ctx.world.landscapeOf(t.cell);

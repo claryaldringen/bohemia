@@ -59,3 +59,18 @@ describe('kronika – nájezd', () => {
     expect(chronicleText(death('wounds'), 'Ves')).toBe('Jeden z dospělých zemřel na rány.');
   });
 });
+
+describe('kronika – přeseknutý most (bridges.md – Zničení ve válce)', () => {
+  const lost = (
+    bridge: 'wood' | 'stone',
+    cause: Extract<ChronicleEvent, { kind: 'bridge-lost' }>['cause'],
+  ): ChronicleEvent => ({ day: 1, kind: 'bridge-lost', bridgeId: 7, bridge, cause });
+
+  it('nepřítel přesekal pilíře dřevěného mostu; povodeň a stržení jako dřív', () => {
+    expect(chronicleText(lost('wood', 'cut'), 'Ves')).toBe(
+      'Nepřítel přesekal pilíře dřevěného mostu.',
+    );
+    expect(chronicleText(lost('stone', 'flood'), 'Ves')).toBe('Povodeň strhla kamenný most.');
+    expect(chronicleText(lost('wood', 'torn'), 'Ves')).toBe('Dřevěný most je stržený.');
+  });
+});

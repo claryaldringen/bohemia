@@ -36,6 +36,7 @@ import {
   type BattleFort,
 } from '../domain/war';
 import { cellKey } from '../domain/war/campaign-tick';
+import { bridgeCutAt } from '../domain/war/journey-bridge';
 import { foodDaysLeft } from '../domain/war/journey-food';
 import {
   controllable,
@@ -109,6 +110,11 @@ export interface PartyView {
     setOut?: { tick: number; pos: Pos };
     /** Hlouček stojí a hlídá – bod registru hlídek (závora ve scéně); jinak chybí. */
     patrol?: PatrolSpotView;
+    /**
+     * Muži hloučku sekají pilíř mostu u tohoto místa (`bridgeCutAt` – scéna je kreslí v pozici
+     * práce); jinak chybí.
+     */
+    cutting?: Pos;
   }[];
   people: {
     personId: number;
@@ -523,6 +529,7 @@ function partyView(
     groups: groups.map((g) => {
       const setOut = groupSetOut(state, g);
       const patrol = spots?.get(patrolKey(state.id, g.id));
+      const cutting = bridgeCutAt(state, g);
       return {
         id: g.id,
         cell: { ...g.cell },
@@ -531,6 +538,7 @@ function partyView(
         arrived: g.arrived,
         ...(setOut ? { setOut } : {}),
         ...(patrol ? { patrol } : {}),
+        ...(cutting ? { cutting } : {}),
       };
     }),
     people: people.map((m) => personView(m, state.day)),
