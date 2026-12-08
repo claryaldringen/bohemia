@@ -1930,9 +1930,16 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   `commandParty` a `musterExpedition` je volají před výběrem (se zbytkem ze vsi zapíše jen
   `musterExpedition`); `verifyAttack` předá `personId` cíli ves. Pohled: `raidRoster`
   (`fight-roster.ts` – `a:` osoba a skupina, `d:` `raidVillageId`) v `RaidView.roster` (útočník)
-  a `WarSceneView.roster` (obránce – `warSceneFor`, jen s bojem); web je zatím nečte.
-  Testy `journey-raid-control.test.ts`, `expedition-attack.test.ts` (Útok na vesničana, obránce `defend-raid`, dvorec = Domů),
-  `fight-roster.test.ts` (`raidRoster`).
+  a `WarSceneView.roster` (obránce – `warSceneFor`, jen s bojem). Web: `fightSeatsOf`
+  (`lib/journey-view.ts`) → `setJourneyFight` (útočník, cizí mapa) či `setWar(war, seats)`
+  (obránce – `use-war-watch.ts`, `SceneWarView.set`; `shownSeats` – bojovníci války vsi, jinak boje
+  skupin); `JourneyHit.raidVillageId` → `attackTarget` `{ villageId, personId }`; vstup
+  `parseAttack` bere `personId` u vsi; lidé vsi v boji nájezdu na ni (`WarWatch.raidFighters`) –
+  Jdi bez důvodu výjezdu ze vsi (`useExpeditionOrders` – žena, dítě; rozhodne server). Testy
+  `journey-raid-control.test.ts`,
+  `expedition-attack.test.ts` (Útok na vesničana, obránce `defend-raid`, dvorec = Domů),
+  `fight-roster.test.ts` (`raidRoster`), web `journey-scene.test.ts`, `journey-orders.test.ts`,
+  `expedition-input.test.ts`; e2e `group-raid.spec.ts` („Řízení mužů v nájezdu“).
 - **Testy** – `domain/war/__tests__/journey-raid.test.ts` (nájezd, kořist lidí a vozu, Pobít,
   Nechat, raid-day, jídlo z kořisti, návrat kořisti, vcelku = po kouscích, `raidHostOf`, druhá
   skupina naráz i za boje), `application/__tests__/expedition-view.test.ts` (`PartyView.raid`),

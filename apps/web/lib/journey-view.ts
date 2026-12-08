@@ -486,7 +486,7 @@ export function sceneFightOf(input: {
   return sceneFightSource(input)?.battle ?? null;
 }
 
-/** Boj na mapě scény (`sceneFightOf`) a kdo je který bojovník (nájezd – nikdo, Úloha B6). */
+/** Boj na mapě scény (`sceneFightOf`) a kdo je který bojovník (i nájezd – `RaidView.roster`). */
 function sceneFightSource(input: {
   own: readonly ExpeditionView[];
   visitors: readonly ExpeditionVisitor[];
@@ -499,7 +499,7 @@ function sceneFightSource(input: {
     if (fight) return { battle: fight.battle, roster: fight.roster };
     // nájezd skupiny na ves (Úloha B4c) – boj u vsi s hradbami jako boj tažení
     const raid = view.raids?.find((r) => sameCell(r.cell, cell));
-    if (raid) return { battle: raid.battle, roster: {} };
+    if (raid) return { battle: raid.battle, roster: raid.roster ?? {} };
   }
   const visitor = input.visitors.find((v) => v.fight);
   return visitor?.fight ? { battle: visitor.fight, roster: visitor.fightRoster ?? {} } : null;
@@ -516,6 +516,8 @@ export interface SceneFighterSeat {
   personId: number;
   own: boolean;
   villageId?: string;
+  /** Vesničan napadené vsi v boji nájezdu – Útok na něj je Útok na ves s člověkem. */
+  raidVillageId?: string;
 }
 
 /** Bojovníci boje ve scéně podle id bojovníka. */
@@ -531,7 +533,14 @@ export function sceneFightSeatsOf(input: {
   cell: GridCell | null;
   villageId: string | null;
 }): SceneFightSeats {
-  const roster = sceneFightSource(input)?.roster ?? {};
+  return fightSeatsOf(sceneFightSource(input)?.roster ?? {}, input.villageId);
+}
+
+/**
+ * Bojovníci pro scénu z `FightRoster` (boj skupin, nájezd, nájezd na ves obránce – `WarSceneView.roster`):
+ * lidé hráče jsou vlastní, ves scény `villageId` se u nich vynechá.
+ */
+export function fightSeatsOf(roster: FightRoster, villageId: string | null): SceneFightSeats {
   const out: Record<string, SceneFighterSeat> = {};
   for (const [id, seat] of Object.entries(roster)) {
     const village = seat.villageId;
@@ -540,7 +549,8 @@ export function sceneFightSeatsOf(input: {
       partyId: seat.partyId,
       personId: seat.personId,
       own: village !== null,
-      ...(village !== null && village !== input.villageId ? { villageId: village } : {}),
+      ...(village !== null && village !== villageId ? { villageId: village } : {}),
+      ...(seat.raidVillageId !== undefined ? { raidVillageId: seat.raidVillageId } : {}),
     };
   }
   return out;

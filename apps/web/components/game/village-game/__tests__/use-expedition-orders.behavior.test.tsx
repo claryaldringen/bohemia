@@ -93,6 +93,7 @@ function Probe(props: {
   setSelected: (t: VillageTarget | null) => void;
   views?: readonly ExpeditionView[];
   lord?: LordAway | null;
+  raidFighters?: ReadonlySet<number>;
 }): null {
   latest = useExpeditionOrders({
     villageId: 'v1',
@@ -107,6 +108,7 @@ function Probe(props: {
     refresh: () => undefined,
     // jako VillageGame – nová funkce při každém vykreslení
     onCommanded: () => undefined,
+    ...(props.raidFighters ? { raidFighters: props.raidFighters } : {}),
   });
   return null;
 }
@@ -116,12 +118,16 @@ const flush = (): Promise<void> => act(async () => void (await Promise.resolve()
 function mount(
   selection: VillageTarget | null,
   persons: ScenePerson[],
-  extra: { views?: readonly ExpeditionView[]; lord?: LordAway | null } = {},
+  extra: {
+    views?: readonly ExpeditionView[];
+    lord?: LordAway | null;
+    raidFighters?: ReadonlySet<number>;
+  } = {},
   grid: MarchGrid | null = null,
 ) {
   const { scene, mode, modeSets } = fakeScene(grid);
   const setSelected = vi.fn();
-  const render = (more: { views?: readonly ExpeditionView[]; lord?: LordAway | null }): void =>
+  const render = (more: typeof extra): void =>
     act(() => root.render(<Probe {...{ selection, persons, scene, setSelected, ...more }} />));
   render(extra);
   return { mode, modeSets, setSelected, render };
@@ -214,6 +220,21 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
       tone: 'error',
       screen: { x: 5, y: 6 },
     });
+  });
+
+  it('dítě v boji nájezdu na ves (řízení mužů v nájezdu): klient neodmítne, Jdi jde na server', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    const { mode } = mount({ kind: 'person', id: 8 }, [person(8, 8, 'young')], {
+      raidFighters: new Set([8]),
+    });
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 5, y: 6 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [8],
+      command: { kind: 'go', pos: { x: 10, z: 20 }, cell: { x: 2, y: 3 } },
+    });
+    expect(latest?.note).toBeNull();
   });
 
   it('odpověď s chybou ukáže důvod u kurzoru a výběr zůstane', async () => {

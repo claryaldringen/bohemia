@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import type { WorldClock } from '@bohemia/game';
 import { orderBreakout } from '@/app/game/actions';
 import { useWarScene } from '@/hooks/use-war-scene';
+import { fightSeatsOf } from '@/lib/journey-view';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import { warKeyOfSettlement } from '@/lib/server-events/protocol';
 import { breakoutOf, sceneWarOf } from '@/lib/war-scene-view';
@@ -13,6 +14,11 @@ export interface WarWatch {
   /** Rozkaz „Probít se“ – tlačítko jen u boje u vsi s opevněním s branou (rozhodl server). */
   breakout: ReturnType<typeof breakoutOf>;
   orderDefenderBreakout: () => Promise<string | null>;
+  /**
+   * Lidé vsi v boji nájezdu na ni (id osob, groups.md – bod 7): Jdi jim neodmítne důvod výjezdu ze
+   * vsi (žena, dítě) – o tom, co v boji jde, rozhodne server.
+   */
+  raidFighters: ReadonlySet<number>;
 }
 
 /**
@@ -44,9 +50,23 @@ export function useWarWatch({
     scene !== null && !gameOver,
   );
   const warScene = gameOver ? null : (received ?? null);
+  // boj nájezdu skupiny na ves: obránce vybírá své vesničany v boji a posílá je (groups.md, bod 7)
+  const seats = useMemo(
+    () => (warScene?.roster ? fightSeatsOf(warScene.roster, villageId) : undefined),
+    [warScene, villageId],
+  );
   useEffect(() => {
-    scene?.setWar(sceneWarOf(warScene, world));
-  }, [scene, warScene, world]);
+    scene?.setWar(sceneWarOf(warScene, world), seats);
+  }, [scene, warScene, world, seats]);
+  const raidFighters = useMemo(
+    () =>
+      new Set(
+        Object.values(seats ?? {}).flatMap((s) =>
+          s.own && s.raidVillageId !== undefined ? [s.personId] : [],
+        ),
+      ),
+    [seats],
+  );
   // Rozkaz „Probít se“ obráncům za hradbou (fortifications.md – Obrana bez násobku 3): tlačítko
   // jen u boje u vsi s opevněním s branou; jde-li, rozhodl server
   const breakout = breakoutOf(warScene);
@@ -59,5 +79,5 @@ export function useWarWatch({
       return CONNECTION_FAILED;
     }
   }, [villageId]);
-  return { breakout, orderDefenderBreakout };
+  return { breakout, orderDefenderBreakout, raidFighters };
 }

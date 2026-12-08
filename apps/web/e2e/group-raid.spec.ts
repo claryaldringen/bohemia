@@ -5,6 +5,7 @@ import type { ExpeditionView, JourneyState, SeenCell } from '@bohemia/game';
 import { E2E_ENV } from '../playwright.config';
 import { useUniqueClientIp } from './helpers';
 import {
+  journeyScene,
   placedJourney,
   placeReturning,
   screenOf,
@@ -379,5 +380,134 @@ test('Varování před skupinou rodu ve válce: ves B ji spatří a uteče do le
     )
     .toBe('forest');
 
+  await Promise.all(ctxs.map((ctx) => ctx.close()));
+});
+
+// Řízení mužů v nájezdu (groups.md, bod 7 – Martin 7. 12. 2026: „Obránce by měl řídit svoje lidi
+// v boji stejně jako útočník a stejně jako je tomu v klasických realtimových strategiích, třeba
+// v 0AD.“): ves B se brání (postoj Bránit), skupina vojvody A na ni zaútočí. Za boje (worker stojí)
+// A klikne na svého muže v boji na cizí mapě a pravým tlačítkem ho pošle na obránce (Útok na ves
+// s vesničanem); B ve scéně své vsi vybere vesničana v boji a pošle ho na útočníka (`defend-raid`).
+test('Řízení mužů v nájezdu: útočník i obránce posílají své muže na nepřítele', async ({
+  browser,
+}) => {
+  const ctxs = await Promise.all([browser.newContext(), browser.newContext()]);
+  for (const ctx of ctxs) await useUniqueClientIp(ctx);
+  const [a, b] = (await Promise.all(ctxs.map((ctx) => ctx.newPage()))) as [Page, Page];
+  for (const page of [a, b]) await page.route('**/models/**', (route) => route.abort());
+  const A = await villageWithMen(a, 'ridia', 'Bořivoj');
+  const { seat: seatB } = await newPlayer(b, 'ridib');
+  const dwellingB = villageSpots(seatB.landscape).dwelling;
+  await found(b, dwellingB, 'Vratislav');
+  await changeVillageState(seatB.settlementId, (st) => ({
+    ...withBuiltFirstDwelling(st),
+    defense: { stance: 'defend' },
+  }));
+  await query(
+    `UPDATE house SET created_at = now() - interval '60 days', placed_at = now() - interval '60 days'
+     WHERE ended_at IS NULL AND player_id = (SELECT owner_id FROM settlement WHERE id = $1)`,
+    [seatB.settlementId],
+  );
+  const cellB = await cellOf(seatB.settlementId);
+  await sendLord(a, A, { x: A.dwelling.x + 45, z: A.dwelling.z });
+  const placed = { tick: null as number | null };
+  const start = { x: dwellingB.x + 40, z: dwellingB.z };
+  await expect
+    .poll(
+      async () => {
+        if (!(await placedJourney(A.seat.settlementId, cellB, start, placed))) return false;
+        const view = await journeyView(a);
+        return view !== null && view.cell.x === cellB.x && view.cell.y === cellB.y;
+      },
+      { timeout: 180_000, intervals: [2000] },
+    )
+    .toBe(true);
+  const foreign = a.getByTestId('foreign-scene');
+  await expect
+    .poll(
+      async () => {
+        if ((await foreign.count()) === 0) await a.getByTestId('lord-away-badge').click();
+        return foreign.getAttribute('data-cell', { timeout: 5000 }).catch(() => null);
+      },
+      { timeout: 90_000, intervals: [3000] },
+    )
+    .toBe(`${cellB.x},${cellB.y}`);
+  await expect(readyScene(a)).toBeVisible({ timeout: 150_000 });
+  await a.evaluate(
+    ([x, z]) => window.__bohemiaE2E!.moveCameraTo!(x!, z!),
+    [dwellingB.x, dwellingB.z],
+  );
+
+  // Útok a klik na dům B; jakmile je boj nájezdu v bodu výpravy (obránci stojí), worker stojí
+  const attack = a.getByTestId('expedition-attack');
+  await expect(attack).toBeEnabled({ timeout: 60_000 });
+  await expect
+    .poll(
+      async () => {
+        const s = await journeyOf(A.seat.settlementId);
+        const battle = s?.raids?.[0]?.battle;
+        if (battle?.outcome === 'ongoing' && battle.fighters.some((f) => f.side === 'defend')) {
+          await pauseWorker(A.seat.settlementId);
+          return true;
+        }
+        if (!s?.parties.some((p) => p.attack?.kind === 'village') && !s?.raids?.length) {
+          if ((await attack.getAttribute('aria-pressed')) !== 'true') await attack.click();
+          const at = await screenOf(a, dwellingB.x, dwellingB.z);
+          await a.mouse.click(at.x, at.y - 10);
+        }
+        return false;
+      },
+      { timeout: 180_000, intervals: [1000] },
+    )
+    .toBe(true);
+
+  // útočník: klik na svého muže v boji (kroužek), pravé tlačítko na obránce
+  const sendOn = async (page: Page): Promise<string> => {
+    const fighters = (await journeyScene(page)).fighters ?? [];
+    const mine = fighters.find((f) => f.own);
+    const foe = fighters.find((f) => !f.own);
+    if (!mine || !foe) return 'no-fight';
+    const at = await screenOf(page, mine.x, mine.z);
+    await page.mouse.click(at.x, at.y - 10);
+    const chosen = ((await journeyScene(page)).fighters ?? []).filter((f) => f.selected);
+    if (chosen.length !== 1 || !chosen[0]!.own) return 'not-selected';
+    const to = await screenOf(page, foe.x, foe.z);
+    await page.mouse.click(to.x, to.y - 10, { button: 'right' });
+    return 'sent';
+  };
+  const intents = async (kind: string): Promise<unknown[]> =>
+    (await intentsOf(A.seat.settlementId, kind)).map((i) => i.body);
+  await expect.poll(() => sendOn(a), { timeout: 120_000, intervals: [500] }).toBe('sent');
+  await expect
+    .poll(
+      async () =>
+        (await intents('attack')).some(
+          (x) =>
+            (x as { target?: { kind?: string; personId?: number } }).target?.personId !== undefined,
+        ),
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+
+  // obránce: scéna své vsi s bojem nájezdu (dotaz při načtení), klik na vesničana, pravé tlačítko
+  // na útočníka – záměr `defend-raid` s Útokem do výpravy A
+  await b.reload();
+  await expect(readyScene(b)).toBeVisible({ timeout: 150_000 });
+  await b.evaluate(
+    ([x, z]) => window.__bohemiaE2E!.moveCameraTo!(x!, z!),
+    [dwellingB.x, dwellingB.z],
+  );
+  await expect.poll(() => sendOn(b), { timeout: 120_000, intervals: [500] }).toBe('sent');
+  await expect
+    .poll(
+      async () =>
+        (await intents('defend-raid')).map(
+          (x) => (x as { order?: { kind?: string } }).order?.kind ?? null,
+        ),
+      { timeout: 30_000 },
+    )
+    .toContain('attack');
+  await b.screenshot({ path: test.info().outputPath('raid-defender.png'), scale: 'css' });
+  worker?.kill('SIGCONT');
   await Promise.all(ctxs.map((ctx) => ctx.close()));
 });

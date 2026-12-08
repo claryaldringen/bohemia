@@ -11,6 +11,7 @@ import {
   homeCellOf,
   sceneFightOf,
   sceneFightSeatsOf,
+  fightSeatsOf,
   sceneHuntOf,
   sceneJourneysOf,
 } from '../journey-view';
@@ -475,6 +476,32 @@ describe('boj skupin ve scéně (plán 2026-12-06-groups – Úloha A4)', () => 
       villageId: 'v1',
     });
     expect(drawn.map((j) => j.journeyId.split(':')[0])).toEqual(['j4']);
+  });
+
+  it('nájezd – kdo je kdo v boji nájezdu: vlastní muži a vesničané jako cíl Útoku na ves (bod 7)', () => {
+    const roster = {
+      'a:0': { journeyId: 'j1', partyId: 0, personId: 2, villageId: 'v1' },
+      'd:5': { journeyId: 'j1', partyId: -1, personId: 5, villageId: null, raidVillageId: 'vb' },
+    };
+    const seats = sceneFightSeatsOf({
+      own: [view({ raids: [{ ...raid, roster }] })],
+      visitors: [],
+      cell: HOME,
+      villageId: 'vb',
+    });
+    expect(seats).toEqual({
+      'a:0': { journeyId: 'j1', partyId: 0, personId: 2, own: true, villageId: 'v1' },
+      'd:5': { journeyId: 'j1', partyId: -1, personId: 5, own: false, raidVillageId: 'vb' },
+    });
+    // obránce ve své vsi (`WarSceneView.roster` – vesničané vlastní, bez vsi scény)
+    const mine = { ...roster['d:5'], villageId: 'vb' };
+    expect(fightSeatsOf({ 'd:5': mine }, 'vb')['d:5']).toEqual({
+      journeyId: 'j1',
+      partyId: -1,
+      personId: 5,
+      own: true,
+      raidVillageId: 'vb',
+    });
   });
 
   it('sceneFightOf – vlastní boj na této mapě, nebo boj cizí skupiny s našimi lidmi; jinak null', () => {

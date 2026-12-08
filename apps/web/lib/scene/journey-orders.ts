@@ -73,14 +73,24 @@ export type AttackTarget = Extract<ExpeditionCommand, { kind: 'attack' }>['targe
  * Cíl Útoku z člověka výpravy pod kurzorem (groups.md – Rozhodnutí Martina, body 2 a 15): pravé
  * tlačítko (`force` false) jen na skupinu rodu ve válce, tlačítko Útok (`force` true) na kohokoli
  * živého – i skupinu vlastního rodu z jiné vsi. Vlastní výprava vybraných (`ownJourneys`) a prázdno
- * cílem nejsou (null). Id člověka jen u vlastních lidí – cizí id hráč nezná.
+ * cílem nejsou (null). Id člověka jen u vlastních lidí – cizí id hráč nezná. Vesničan v boji
+ * nájezdu (`raidVillageId`) je Útok na jeho ves s ním jako cílem (řízení mužů v nájezdu).
  */
 export function attackTarget(
   hit: JourneyHit | null,
   ownJourneys: readonly string[],
   force: boolean,
 ): AttackTarget | null {
-  if (!hit || ownJourneys.includes(hit.journeyId)) return null;
+  if (!hit) return null;
+  // vesničan v boji nájezdu (řízení mužů v nájezdu): Útok na jeho ves s ním jako cílem
+  if (hit.raidVillageId !== undefined) {
+    if (hit.own || (!force && !hit.atWar)) return null;
+    return {
+      villageId: hit.raidVillageId,
+      ...(hit.personId !== null ? { personId: hit.personId } : {}),
+    };
+  }
+  if (ownJourneys.includes(hit.journeyId)) return null;
   if (!force && !hit.atWar) return null;
   return {
     journeyId: hit.journeyId,

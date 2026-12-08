@@ -92,6 +92,14 @@ describe('parseExpeditionInput', () => {
       target: { villageId: 'v-2' },
       force: false,
     });
+    // vesničan v boji nájezdu (řízení mužů v nájezdu, groups.md – bod 7)
+    expect(
+      command({ kind: 'attack', target: { villageId: 'v-2', personId: 7 }, force: false }),
+    ).toEqual({
+      kind: 'attack',
+      target: { villageId: 'v-2', personId: 7 },
+      force: false,
+    });
     for (const order of ['kill', 'lead', 'leave']) {
       expect(command({ kind: 'surrender', order })).toEqual({ kind: 'surrender', order });
     }
@@ -99,6 +107,9 @@ describe('parseExpeditionInput', () => {
       { kind: 'attack', target: { villageId: '' }, force: true },
       { kind: 'attack', target: { villageId: 5 }, force: true },
       { kind: 'attack', target: { villageId: 'v', partyId: 0 }, force: true },
+      { kind: 'attack', target: { villageId: 'v', personId: -1 }, force: true },
+      { kind: 'attack', target: { villageId: 'v', personId: 1.5 }, force: true },
+      { kind: 'attack', target: { villageId: 'v', personId: 1, x: 1 }, force: true },
       { kind: 'surrender', order: 'burn' },
       { kind: 'surrender', order: 'kill', x: 1 },
       { kind: 'surrender' },

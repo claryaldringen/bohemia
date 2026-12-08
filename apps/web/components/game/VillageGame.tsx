@@ -275,6 +275,7 @@ export function VillageGame({
       markSent();
       refreshVillage();
     },
+    raidFighters: war.raidFighters,
   });
   useEffect(() => {
     partiesRef.current = { partyOf: orders.partyOf };

@@ -116,6 +116,19 @@ describe('attackTarget (plán 2026-12-06-groups – Úloha A4)', () => {
     expect(attackTarget(kin, ['j1'], true)).toEqual({ journeyId: 'jc', partyId: 0, personId: 4 });
   });
 
+  it('vesničan v boji nájezdu – Útok na jeho ves s ním; vlastní vesničan cíl není', () => {
+    const villager: JourneyHit = {
+      ...ENEMY,
+      journeyId: 'j1',
+      partyId: -1,
+      personId: 7,
+      raidVillageId: 'v-b',
+    };
+    expect(attackTarget(villager, ['j1'], false)).toEqual({ villageId: 'v-b', personId: 7 });
+    expect(attackTarget({ ...villager, atWar: false }, ['j1'], false)).toBeNull();
+    expect(attackTarget({ ...villager, own: true, atWar: false }, ['j1'], true)).toBeNull();
+  });
+
   it('vlastní výprava vybraných a prázdno nejsou cíl', () => {
     expect(attackTarget({ ...ENEMY, journeyId: 'j1' }, ['j1'], true)).toBeNull();
     expect(attackTarget(null, ['j1'], true)).toBeNull();

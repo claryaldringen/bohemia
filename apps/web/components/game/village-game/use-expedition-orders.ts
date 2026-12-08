@@ -189,6 +189,7 @@ export function useExpeditionOrders({
   mapSizeM,
   refresh,
   onCommanded,
+  raidFighters,
 }: {
   /** Ves scény – domovská ves vybraných lidí doma. */
   villageId: string | null;
@@ -211,6 +212,8 @@ export function useExpeditionOrders({
   refresh: () => void;
   /** Rozkaz vyšel – ves se obnoví (lidé odešli ze vsi). */
   onCommanded?: () => void;
+  /** Lidé vsi scény v boji nájezdu na ni (`useWarWatch`) – Jdi bez důvodu výjezdu, rozhodne server. */
+  raidFighters?: ReadonlySet<number>;
 }): ExpeditionOrders {
   const [bound, bindForeign] = useState<ForeignLordScene | null>(null);
   const foreign = foreignProp ?? bound;
@@ -294,9 +297,10 @@ export function useExpeditionOrders({
     [],
   );
 
-  // Proč nikdo z vybraných nemůže (bez dotazu na server): důvod prvního z nich – lidé vsi scény
+  // Proč nikdo z vybraných nemůže (bez dotazu na server): důvod prvního z nich – lidé vsi scény;
+  // lidé v boji nájezdu na ves ne – v boji smí každý, co jde, rozhodne server (groups.md – bod 7)
   const refusal = useMemo((): string | null => {
-    if (chosenVillage !== undefined) return null;
+    if (chosenVillage !== undefined || ids.some((id) => raidFighters?.has(id))) return null;
     const chosen = ids.map((id) => persons.find((p) => p.id === id));
     if (chosen.length === 0 || chosen.some((p) => p?.expedition?.refusal === undefined))
       return null;
@@ -304,7 +308,7 @@ export function useExpeditionOrders({
     return first?.expedition?.refusal
       ? expeditionReason(first.expedition.refusal, first.sex === 'female')
       : null;
-  }, [ids, persons, chosenVillage]);
+  }, [ids, persons, chosenVillage, raidFighters]);
 
   // Rozkaz běží (dvojité pravé kliknutí nevyšle dvakrát)
   const sending = useRef(false);

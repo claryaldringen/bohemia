@@ -732,10 +732,11 @@ export class LandscapeScene {
 
   /**
    * Válka ve scéně (war.md – Ve scéně): poslední snímek boje po taktu, pochod, útěk vsi, odehnané
-   * stádo a mlha války; null – nic. Mezi takty se muži posouvají plynule v `animate()`.
+   * stádo a mlha války; null – nic. Mezi takty se muži posouvají plynule v `animate()`. `seats` –
+   * kdo je kdo v boji nájezdu na ves obránce (výběr vesničanů a Útok ve scéně).
    */
-  setWar(war: SceneWar | null): void {
-    this.war.set(war);
+  setWar(war: SceneWar | null, seats?: SceneFightSeats): void {
+    this.war.set(war, seats);
   }
 
   /**

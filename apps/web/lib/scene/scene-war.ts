@@ -39,6 +39,8 @@ export interface JourneyHit {
   villageId?: string;
   personId: number | null;
   atWar: boolean;
+  /** Vesničan napadené vsi v boji nájezdu – Útok na ves s člověkem (`attackTarget`). */
+  raidVillageId?: string;
 }
 
 /** Žádní bojovníci boje skupin (stálý odkaz – `setFightSeats` pozná, že se nic nezměnilo). */
@@ -69,6 +71,8 @@ export class SceneWarView {
   private fightWar: SceneWar | null = null;
   /** Kdo je který bojovník boje skupin `fightWar` (Úloha B6); bez boje prázdné. */
   private fightSeats: SceneFightSeats = {};
+  /** Bojovníci tažení či nájezdu na ves obránce, kterého scéna kreslí (`set`). */
+  private campaignSeats: SceneFightSeats = NO_SEATS;
   /** Výjezdy vojvody na mapě (vlastní i návštěvníci – journey-riders.ts). */
   private journeys: readonly SceneJourney[] = [];
   /** Kdo jde mapou – karavany kupců a cesty mezi vsemi (travellers.ts). */
@@ -400,6 +404,7 @@ export class SceneWarView {
         ...(seat.villageId !== undefined ? { villageId: seat.villageId } : {}),
         personId: seat.personId,
         atWar: !seat.own && !this.army!.ownFightSides().has(fighter.side),
+        ...(seat.raidVillageId !== undefined ? { raidVillageId: seat.raidVillageId } : {}),
       };
     }
     if (!hit) return null;
@@ -483,8 +488,9 @@ export class SceneWarView {
    * Válka ve scéně: poslední snímek boje po taktu, pochod, útěk vsi, odehnané stádo a mlha
    * války; null – nic. Mezi takty se muži posouvají plynule v `animate()`.
    */
-  set(war: SceneWar | null): void {
+  set(war: SceneWar | null, seats: SceneFightSeats = NO_SEATS): void {
     this.campaignWar = war;
+    this.campaignSeats = war ? seats : NO_SEATS;
     this.show(war ?? this.fightWar);
   }
 
@@ -499,9 +505,13 @@ export class SceneWarView {
     else if (this.army?.setFightSeats(this.shownSeats())) this.deps.requestRender();
   }
 
-  /** Bojovníci boje skupin, jen když scéna kreslí ten boj (tažení má přednost). */
+  /**
+   * Bojovníci boje, který scéna kreslí: tažení či nájezd na ves obránce (`set` – vesničané v boji
+   * nájezdu, řízení mužů v nájezdu), jinak boj skupin (`setFight`).
+   */
   private shownSeats(): SceneFightSeats {
-    return this.campaignWar === null && this.fightWar !== null ? this.fightSeats : NO_SEATS;
+    if (this.campaignWar !== null) return this.campaignSeats;
+    return this.fightWar !== null ? this.fightSeats : NO_SEATS;
   }
 
   private show(war: SceneWar | null): void {

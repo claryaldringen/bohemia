@@ -37,25 +37,32 @@ function parseCarts(value: unknown): number[] | null {
 /**
  * Útok na skupinu (groups.md – Rozhodnutí plánu 2 a 3): `{ kind: 'attack', target: { journeyId,
  * partyId, personId? }, force }` – id výpravy neprázdný řetězec (nejvýš 64 znaků), skupina a člověk
- * nezáporná celá čísla, `force` boolean; nebo Útok na ves `target: { villageId }`; jinak null.
+ * nezáporná celá čísla, `force` boolean; nebo Útok na ves `target: { villageId, personId? }`; jinak
+ * null.
  */
 function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
   const { target, force } = value;
   if (Object.keys(value).length !== 3 || typeof force !== 'boolean' || !isRecord(target)) {
     return null;
   }
-  // Útok na ves (Úloha B4b): `{ villageId }` – neprázdné id vsi (nejvýš 64 znaků), nic navíc
+  const id = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+  // Útok na ves (Úloha B4b): `{ villageId, personId? }` – neprázdné id vsi (nejvýš 64 znaků),
+  // vesničan v boji nájezdu (řízení mužů v nájezdu) nezáporné celé číslo, nic navíc
   if ('villageId' in target) {
-    const { villageId } = target;
-    if (Object.keys(target).length !== 1 || typeof villageId !== 'string') return null;
+    const { villageId, personId } = target;
+    if (Object.keys(target).length !== (personId === undefined ? 1 : 2)) return null;
+    if (typeof villageId !== 'string' || (personId !== undefined && !id(personId))) return null;
     if (villageId.length === 0 || villageId.length > 64) return null;
-    return { kind: 'attack', target: { villageId }, force };
+    return {
+      kind: 'attack',
+      target: { villageId, ...(personId === undefined ? {} : { personId }) },
+      force,
+    };
   }
   const { journeyId, partyId, personId } = target;
   const keys = Object.keys(target).length;
   if (keys !== (personId === undefined ? 2 : 3)) return null;
   if (typeof journeyId !== 'string' || journeyId.length === 0 || journeyId.length > 64) return null;
-  const id = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
   if (!id(partyId) || (personId !== undefined && !id(personId))) return null;
   return {
     kind: 'attack',
