@@ -351,6 +351,8 @@ export type VillageEventBody =
    * má z jízdního řádu). `plague` – karavana nese mor (plán nákaz 2026-12-04, Rozhodnutí plánu 9):
    * tržní den nakazí domácnost, která kupce hostila. `trade` – díl měšce karavany pro tuto zastávku
    * (plán kupecké ekonomiky 2026-12-06, Rozhodnutí plánu 5); chybí = kupec s měšcem bez dna.
+   * `tidings` – zprávy, které kupci nesou (plán zpráv 2026-12-08 – Úloha 2): ves je slyší v den
+   * tržního dne (`hearTidings`, zdroj `merchants`); chybí = žádné.
    */
   | {
       kind: 'merchants-arrive';
@@ -358,6 +360,7 @@ export type VillageEventBody =
       foodDays: number;
       plague?: true;
       trade?: CaravanHandout;
+      tidings?: TidingFact[];
     }
   /**
    * Karavana `key` se kvůli mýtu `coins` otočila a jede jinudy (Rozhodnutí plánu 5) – jen pro panel
@@ -621,6 +624,7 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
         body.foodDays,
         body.plague === true,
         body.trade,
+        body.tidings,
       );
     case 'toll-paid':
       return tollPaid(state, day, body.coins, body.at);

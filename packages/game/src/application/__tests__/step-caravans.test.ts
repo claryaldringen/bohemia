@@ -22,15 +22,21 @@ import {
   type CaravanPlan,
   type CaravanPoint,
   type CellReport,
+  type Tiding,
+  type TidingFact,
+  abroadDiscoveryYear,
+  abroadTidings,
   mapMilliDaysAt,
+  tidingKey,
 } from '../../domain/world';
 import {
   caravanView,
   middleStops,
   tollTurnCase,
 } from '../../domain/world/caravans/__tests__/fixtures';
+import { caravanAtStop, withCaravanTidings } from '../caravan-tidings';
 import { freeLoadKg } from '../caravan-trade';
-import type { CellLandscapeLookup } from '../caravans';
+import type { CellLandscapeLookup, MerchantCaravan } from '../caravans';
 import { emptyCellTerrain } from '../cell-landscape';
 import {
   CARAVAN_DAY_COINS,
@@ -1468,5 +1474,202 @@ describe('stepCaravans – přeprodej skladného zboží (markets.md – Rozhodn
     expect(posts.at(-1)?.body).toMatchObject({
       trade: { cargo: { ironBars: 30 }, costs: { ironBars: IRON } },
     });
+  });
+});
+
+describe('stepCaravans – zprávy (news.md – Objevy z ciziny, Pravidla; plán zpráv – Úloha 2)', () => {
+  const seed = 1;
+  const vineYear = abroadDiscoveryYear(seed, 'vineyard');
+  const vine: TidingFact = { kind: 'discovery', discovery: 'vineyard' };
+  const hasVine = (facts: readonly TidingFact[] | undefined): boolean =>
+    (facts ?? []).some((f) => f.kind === 'discovery' && f.discovery === 'vineyard');
+  const tidingsOf = (e: NewVillageEvent | undefined): TidingFact[] | undefined =>
+    e?.body.kind === 'merchants-arrive' ? e.body.tidings : undefined;
+  /** Fakta podle klíče zprávy (pořadí `carriedTidings` a `mergeTidings`). */
+  const byKey = (facts: readonly TidingFact[]): TidingFact[] =>
+    [...facts].sort((x, y) => (tidingKey(x) < tidingKey(y) ? -1 : 1));
+
+  /** První karavana roku `year`, její trasa a svět se vsí na každé mapě trasy. */
+  function onRoute(year: number): { w: World; d: CaravanDeparture; route: GridCell[] } {
+    const w = world(seed);
+    const d = caravanDepartures(seed, year)[0]!;
+    const route = routeOf(seed, barePlan(seed, d));
+    w.caravans.rows = route.map((c) => caravanRow(c));
+    w.caravans.worldRow = { day: d.day - 1, startedDay: d.day - 1 };
+    return { w, d, route };
+  }
+
+  it('karavana vjetá v roce ciziny vinice ji dá vsím na trase, vjetá rok předtím ne', async () => {
+    const late = onRoute(vineYear);
+    await stepCaravans(late.w.deps, late.d.day + 60);
+    const posts = eventsOf(late.w.inbox, late.d.key, 'merchants-arrive');
+    expect(posts.length).toBeGreaterThan(2);
+    expect(posts.every((e) => hasVine(tidingsOf(e)))).toBe(true);
+    // karavana nese všechny novinky ciziny roku vjezdu
+    expect(tidingsOf(posts[0])).toEqual(byKey(abroadTidings(seed, late.d.day)));
+    const early = onRoute(vineYear - 1);
+    await stepCaravans(early.w.deps, early.d.day + 60);
+    const before = eventsOf(early.w.inbox, early.d.key, 'merchants-arrive');
+    expect(before.length).toBeGreaterThan(2);
+    expect(before.some((e) => hasVine(tidingsOf(e)))).toBe(false);
+  });
+
+  /** Svět se vsí A (3. mapa trasy) se zprávami `tidings` a vsí B (6. mapa) – zápisy obou. */
+  async function passOn(
+    a: Parameters<typeof caravanRow>[1],
+  ): Promise<{ atA: NewVillageEvent | undefined; atB: NewVillageEvent | undefined }> {
+    const { w, d, route } = onRoute(vineYear - 1);
+    const [cellA, cellB] = [route[2]!, route[5]!];
+    w.caravans.rows = [caravanRow(cellA, a), caravanRow(cellB)];
+    await stepCaravans(w.deps, d.day + 60);
+    const posts = eventsOf(w.inbox, d.key, 'merchants-arrive');
+    return {
+      atA: posts.find((e) => e.villageId === `v:${key(cellA)}`),
+      atB: posts.find((e) => e.villageId === `v:${key(cellB)}`),
+    };
+  }
+
+  /** Den zastávky karavany ve vsi A (bez zpráv). */
+  async function dayAtA(): Promise<number> {
+    const { atA } = await passOn({});
+    return atA!.day;
+  }
+
+  it('karavana vezme ze vsi A zprávu o přepadení a dá ji ve vsi B – vsi A ji nevrací', async () => {
+    const day = await dayAtA();
+    const raid: TidingFact = { kind: 'raid', cell: { x: 4, y: 4 }, day: day - 30 };
+    const { atA, atB } = await passOn({ tidings: [{ fact: raid, since: day - 20 }] });
+    expect(tidingsOf(atA) ?? []).not.toContainEqual(raid);
+    expect(tidingsOf(atB)).toContainEqual(raid);
+  });
+
+  it('zprávu, kterou ves A zná až po dni zastávky, karavana nevezme; ze dne zastávky ano', async () => {
+    const day = await dayAtA();
+    const raid: TidingFact = { kind: 'raid', cell: { x: 4, y: 4 }, day: day - 30 };
+    const later = await passOn({ tidings: [{ fact: raid, since: day + 1 }] });
+    expect(tidingsOf(later.atB) ?? []).not.toContainEqual(raid);
+    const same = await passOn({ tidings: [{ fact: raid, since: day }] });
+    expect(tidingsOf(same.atB)).toContainEqual(raid);
+  });
+
+  it('spící ves ani ves bez souhrnu platné verze nic nedá', async () => {
+    const day = await dayAtA();
+    const raid: TidingFact = { kind: 'raid', cell: { x: 4, y: 4 }, day: day - 30 };
+    const tidings: Tiding[] = [{ fact: raid, since: day - 20 }];
+    for (const a of [
+      { tidings, asleep: true },
+      { tidings, noFacts: true },
+    ]) {
+      const { atA, atB } = await passOn(a);
+      expect(atA).toBeUndefined();
+      expect(tidingsOf(atB) ?? []).not.toContainEqual(raid);
+    }
+  });
+
+  it('krok po dnech = jeden krok přes 30 dní (tytéž zápisy a zprávy karavan)', async () => {
+    const withTidings = (w: ReturnType<typeof busyWorld>): ReturnType<typeof busyWorld> => {
+      w.caravans.rows = w.caravans.rows.map((r, i) => ({
+        ...r,
+        villages: r.villages.map((v) => ({
+          ...v,
+          tidings: [
+            { fact: { kind: 'raid', cell: { x: i, y: 1 }, day: w.t0 - i }, since: w.t0 - i + 5 },
+          ],
+        })),
+      }));
+      return w;
+    };
+    const a = withTidings(busyWorld(2));
+    const b = withTidings(busyWorld(2));
+    const t0 = a.t0;
+    await stepCaravans(a.deps, t0);
+    await stepCaravans(b.deps, t0);
+    for (let day = t0 + 1; day <= t0 + 30; day++) await stepCaravans(a.deps, day);
+    await stepCaravans(b.deps, t0 + 30);
+    const sorted = (events: NewVillageEvent[]): NewVillageEvent[] =>
+      [...events].sort((x, y) => (x.ref < y.ref ? -1 : 1));
+    expect(a.inbox.events.some((e) => (tidingsOf(e) ?? []).some((f) => f.kind === 'raid'))).toBe(
+      true,
+    );
+    expect(sorted(a.inbox.events)).toEqual(sorted(b.inbox.events));
+    expect([...a.caravans.caravans]).toEqual([...b.caravans.caravans]);
+  });
+
+  it('karavana bez zpráv (vjela před změnou) dostane novinky ciziny roku z klíče – jednou', async () => {
+    const late = onRoute(vineYear);
+    await stepCaravans(late.w.deps, late.d.day + 5);
+    const stored = late.w.caravans.caravans.get(late.d.key)!;
+    const old: MerchantCaravan = { ...stored };
+    delete old.tidings;
+    const first = dayIndexOf({ year: vineYear, month: 1, day: 1 });
+    const upgraded = withCaravanTidings(old, seed);
+    expect(upgraded.tidings).toEqual(
+      byKey(abroadTidings(seed, first)).map((fact) => ({ fact, since: first })),
+    );
+    expect(hasVine(upgraded.tidings!.map((t) => t.fact))).toBe(true);
+    expect(old).not.toHaveProperty('tidings');
+    expect(withCaravanTidings(upgraded, seed)).toBe(upgraded);
+    // uložená karavana bez zpráv – krok ji doplní a dá vinici dál
+    late.w.caravans.caravans.set(late.d.key, old);
+    await stepCaravans(late.w.deps, late.d.day + 60);
+    const posts = eventsOf(late.w.inbox, late.d.key, 'merchants-arrive');
+    expect(hasVine(tidingsOf(posts.at(-1)))).toBe(true);
+  });
+
+  it('ves, která zprávu podle souhrnu zná, ji v zápisu znovu nedostane – novější mor ano', () => {
+    const raid: TidingFact = { kind: 'raid', cell: { x: 1, y: 1 }, day: 90 };
+    const sick = (seen: number): TidingFact => ({
+      kind: 'plague',
+      villageId: 'brod',
+      name: 'Brod',
+      cell: null,
+      seen,
+      sick: true,
+    });
+    const c = {
+      key: 'caravan:900:1',
+      tidings: [
+        { fact: vine, since: 50 },
+        { fact: raid, since: 92 },
+        { fact: sick(80), since: 85 },
+      ],
+    } as MerchantCaravan;
+    // ves zná vinici (i ode dne po zastávce – je napřed) a starší mor
+    const { give, caravan } = caravanAtStop(
+      c,
+      {
+        tidings: [
+          { fact: vine, since: 120 },
+          { fact: sick(60), since: 61 },
+        ],
+      },
+      100,
+    );
+    expect(give).toEqual([sick(80), raid]);
+    // vinici ze dne po zastávce karavana od vsi nebere – zná ji sama
+    expect(caravan.tidings).toEqual(
+      c.tidings!.slice().sort((x, y) => (tidingKey(x.fact) < tidingKey(y.fact) ? -1 : 1)),
+    );
+  });
+
+  it('zastávka: dá, co karavana zná do dne, vezme zprávy vsi do dne (caravanAtStop)', () => {
+    const raid: TidingFact = { kind: 'raid', cell: { x: 1, y: 1 }, day: 90 };
+    const c = { key: 'caravan:900:1', tidings: [{ fact: vine, since: 50 }] } as MerchantCaravan;
+    const { give, caravan } = caravanAtStop(
+      c,
+      {
+        tidings: [
+          { fact: raid, since: 95 },
+          { fact: { kind: 'raid', cell: { x: 2, y: 2 }, day: 99 }, since: 101 },
+        ],
+      },
+      100,
+    );
+    expect(give).toEqual([vine]);
+    expect(caravan.tidings).toEqual([
+      { fact: vine, since: 50 },
+      { fact: raid, since: 100 },
+    ]);
+    expect(c.tidings).toEqual([{ fact: vine, since: 50 }]);
   });
 });

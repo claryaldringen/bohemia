@@ -1,5 +1,6 @@
 import type { CaravanLedgerEntry, NewVillageEvent, VillageEvent } from '../../domain/village';
 import type { GridCell } from '../../domain/village/people/world-grid';
+import type { Tiding } from '../../domain/world';
 import type {
   CaravanDaySave,
   CaravanMapRow,
@@ -96,6 +97,12 @@ export function caravanRow(
     milliDays?: number;
     plague?: boolean;
     ledger?: CaravanLedgerEntry[];
+    /** Zprávy ze souhrnu vsi (plán zpráv – Úloha 2). */
+    tidings?: Tiding[];
+    /** Ves spí. */
+    asleep?: boolean;
+    /** Souhrn neplatné verze – bez faktů stezky. */
+    noFacts?: boolean;
   } = {},
 ): CaravanMapRow {
   const key = `${cell.x},${cell.y}`;
@@ -109,10 +116,13 @@ export function caravanRow(
         : [
             {
               id: `v:${key}`,
-              asleep: false,
-              caravanFacts: { milliDays: options.milliDays ?? 1000, fordBridges: false },
+              asleep: options.asleep ?? false,
+              caravanFacts: options.noFacts
+                ? null
+                : { milliDays: options.milliDays ?? 1000, fordBridges: false },
               ...(options.plague ? { plague: true } : {}),
               ...(options.ledger ? { ledger: options.ledger } : {}),
+              ...(options.tidings ? { tidings: options.tidings } : {}),
             },
           ],
   };

@@ -18,8 +18,10 @@
 // kupce hostila (`catchPlague` – zavřená ves nic). Zavřená ves (Rozhodnutí plánu 11 –
 // village-closed.ts) tržní den s kupci nemá – kupci projedou (mýto platí dál, `tollPaid`).
 import { dateOfDayIndex } from '../../calendar';
+import type { TidingFact } from '../../world/tidings';
 import { DIET, fruitEnergy, honeyEnergy, meatEnergy, wineEnergy } from '../core/diet';
 import { applesSpoiled, daysUntilAppleRot } from '../core/food';
+import { hearTidings } from '../core/tidings';
 import { catchPlague, plagueHostDwelling } from '../disasters/plague';
 import { isVillageClosed } from '../disasters/village-closed';
 import { legumeEnergy } from '../fields/legumes';
@@ -130,7 +132,9 @@ export function merchantsArrive(state: VillageState, day: number): ChronicleEven
  * kupec do ruky (`handOut` – mince `goods.coins` a `caravanCoins`, platí z nich – `caravanDemand`;
  * náklad na prodej nebo držený; díl nosnosti); kupci, který s klíčem na trhu už stojí, se přičte
  * (návrh Clauda – mince karavany se neztratí, vrátí je jedno vyúčtování). Bez `trade` platí kupec
- * z měšce bez dna jako dřív.
+ * z měšce bez dna jako dřív. Zprávy kupců (`tidings` – plán zpráv 2026-12-08, Úloha 2) ves slyší
+ * v den tržního dne (`hearTidings`, zdroj `merchants`), i když kupec s klíčem na trhu už stojí;
+ * ves, která zápis přeskočí, je neslyší.
  */
 export function caravanMerchantsArrive(
   state: VillageState,
@@ -139,8 +143,11 @@ export function caravanMerchantsArrive(
   foodDays: number,
   plague = false,
   trade?: CaravanHandout,
+  tidings?: readonly TidingFact[],
 ): ChronicleEvent[] {
   if (scheduledToday(state, day) || isVillageClosed(state)) return [];
+  // zprávy kupců (plán zpráv 2026-12-08 – Úloha 2) – kronika je zapíše sama (`hearTidings`)
+  if (tidings) hearTidings(state, tidings, day, 'merchants');
   const standing = state.market?.visitors.find((v) => v.key === key);
   if (standing?.merchant && trade) {
     handOut(standing, trade, state.market?.prices, state.market?.level ?? 1);

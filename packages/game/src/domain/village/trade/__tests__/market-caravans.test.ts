@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { dayIndexOf, dateOfDayIndex } from '../../../calendar';
+import type { TidingFact } from '../../../world/tidings';
 import type { VillageEvent, VillageEventBody } from '../../core/inbox';
+import { discoveryDayOf, knowsDiscovery } from '../../core/discoveries';
 import { withMerchantCaravans } from '../../core/migrations';
 import { advanceVillage } from '../../core/simulate';
 import {
@@ -226,6 +228,26 @@ describe('kupci jen z karavan (merchantsFromInbox)', () => {
     // týž klíč podruhé ne
     expect(caravanMerchantsArrive(s, DAY, KEY, 3)).toEqual([]);
     expect(merchantsOf(s)).toHaveLength(1);
+  });
+
+  it('kupci karavany přinesou zprávy – ves zná vinici ode dne příjezdu (plán zpráv – Úloha 2)', () => {
+    const vine: TidingFact = { kind: 'discovery', discovery: 'vineyard' };
+    const s = host(0, DAY);
+    caravanMerchantsArrive(s, DAY, KEY, 3, false, undefined, [vine]);
+    expect(knowsDiscovery(s, 'vineyard', DAY - 1)).toBe(false);
+    expect(knowsDiscovery(s, 'vineyard', DAY)).toBe(true);
+    expect(s.chronicle.filter((e) => e.kind === 'tiding')).toEqual([
+      { day: DAY, kind: 'tiding', fact: vine, source: 'merchants' },
+    ]);
+    // ves před převodem kupce ze zápisu nepřijme – ani jejich zprávy
+    const unconverted = host(0, DAY + 1);
+    caravanMerchantsArrive(unconverted, DAY, KEY, 3, false, undefined, [vine]);
+    expect(unconverted.tidings).toBeUndefined();
+    // dopočet se zápisem schránky na den příjezdu
+    const after = advanceVillage(host(0, DAY), DAY + 2, null, null, [
+      event(DAY, { kind: 'merchants-arrive', key: KEY, foodDays: 3, tidings: [vine] }),
+    ]);
+    expect(discoveryDayOf(after, 'vineyard')).toBe(DAY);
   });
 
   it('před dnem převodu jízdní řád a zápis schránky se přeskočí; ves bez převodu taky', () => {

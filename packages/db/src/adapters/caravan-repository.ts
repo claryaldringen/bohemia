@@ -1,11 +1,15 @@
 import { and, asc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import {
+  DISCOVERIES,
   isCurrentDigest,
   type CaravanLedgerEntry,
   type CaravanMapRow,
   type CaravanMapVillage,
   type CaravanRepository,
+  type Discovery,
   type MerchantCaravan,
+  type Tiding,
+  type TidingFact,
 } from '@bohemia/game';
 import type { Database } from '../client';
 import {
@@ -74,6 +78,60 @@ function ledgerOf(value: unknown): CaravanLedgerEntry[] | null {
   return out;
 }
 
+/** Políčko mapy `{ x, y }` – jen celá čísla. */
+function cellOf(value: unknown): { x: number; y: number } | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { x, y } = value as Record<string, unknown>;
+  return Number.isInteger(x) && Number.isInteger(y) ? { x: x as number, y: y as number } : null;
+}
+
+/** Fakt zprávy platného tvaru (`TidingFact`), jinak null. */
+function factOf(value: unknown): TidingFact | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const f = value as Record<string, unknown>;
+  if (f.kind === 'discovery') {
+    const discovery = f.discovery as Discovery;
+    return DISCOVERIES.includes(discovery) ? { kind: 'discovery', discovery } : null;
+  }
+  if (f.kind === 'raid') {
+    const cell = cellOf(f.cell);
+    return cell && typeof f.day === 'number' ? { kind: 'raid', cell, day: f.day } : null;
+  }
+  if (f.kind === 'plague') {
+    const cell = f.cell === null ? null : cellOf(f.cell);
+    if (f.cell !== null && cell === null) return null;
+    const { villageId, name, seen, sick, cells } = f;
+    if (typeof villageId !== 'string' || typeof name !== 'string') return null;
+    if (typeof seen !== 'number' || typeof sick !== 'boolean') return null;
+    return {
+      kind: 'plague',
+      villageId,
+      name,
+      cell,
+      seen,
+      sick,
+      ...(typeof cells === 'number' ? { cells } : {}),
+    };
+  }
+  return null;
+}
+
+/**
+ * Zprávy vsi ze souhrnu (`VillageDigest.tidings` – plán zpráv 2026-12-08, Úloha 2): jen pole
+ * a v něm zprávy platného tvaru (fakt a den poznání); jinak null.
+ */
+function tidingsOf(value: unknown): Tiding[] | null {
+  if (!Array.isArray(value)) return null;
+  const out: Tiding[] = [];
+  for (const item of value as unknown[]) {
+    if (typeof item !== 'object' || item === null) continue;
+    const { fact, since } = item as Record<string, unknown>;
+    const parsed = factOf(fact);
+    if (parsed !== null && typeof since === 'number') out.push({ fact: parsed, since });
+  }
+  return out;
+}
+
 /**
  * Fakta map jedním dotazem `settlement` ⋈ `village` – aktivní sídla s políčkem (`onCells` – jen na
  * zadaných mapách) a jejich vsi v pořadí založení.
@@ -93,6 +151,7 @@ async function mapRows(db: Database, onCells?: SQL): Promise<CaravanMapRow[]> {
       facts: sql<unknown>`${village.digest}->'caravanFacts'`,
       plague: sql<unknown>`${village.digest}->'plague'`,
       ledger: sql<unknown>`${village.digest}->'caravanLedger'`,
+      tidings: sql<unknown>`${village.digest}->'tidings'`,
     })
     .from(settlement)
     .leftJoin(village, eq(village.settlementId, settlement.id))
@@ -121,12 +180,14 @@ async function mapRows(db: Database, onCells?: SQL): Promise<CaravanMapRow[]> {
     if (row.villageId === null) continue;
     const current = row.digestVersion === row.version && isCurrentDigest({ v: row.shape });
     const ledger = current ? ledgerOf(row.ledger) : null;
+    const tidings = current ? tidingsOf(row.tidings) : null;
     map.villages.push({
       id: row.villageId,
       asleep: row.asleep ?? false,
       caravanFacts: current ? factsOf(row.facts) : null,
       plague: current && row.plague === true,
       ...(ledger ? { ledger } : {}),
+      ...(tidings && tidings.length > 0 ? { tidings } : {}),
     });
   }
   return [...out.values()];
@@ -136,8 +197,9 @@ async function mapRows(db: Database, onCells?: SQL): Promise<CaravanMapRow[]> {
  * Drizzle adaptér portu CaravanRepository (markets.md – Mýto a cesty karavan; plán mostů –
  * Úloha 5): karavany jako jsonb po klíči, jeden řádek stavu světa, paměť mýt po políčkách a paměť
  * moru po vsích (plán nákaz – Úloha 6). Fakta map jedním dotazem `settlement` ⋈ `village` – ze
- * souhrnu jen verze tvaru a pole `caravanFacts`, `plague` a `caravanLedger` (stav vsi se
- * nepřenáší); souhrn starší verze stavu nebo jiného tvaru → fakta null, bez moru a bez vyúčtování.
+ * souhrnu jen verze tvaru a pole `caravanFacts`, `plague`, `caravanLedger` a `tidings` (plán
+ * zpráv – Úloha 2; stav vsi se nepřenáší); souhrn starší verze stavu nebo jiného tvaru → fakta null, bez
+ * moru, bez vyúčtování a bez zpráv.
  */
 export function createCaravanRepository(db: Database): CaravanRepository {
   return {

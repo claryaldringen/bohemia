@@ -1,7 +1,7 @@
 import type { Landscape } from '../domain/landscape';
 import type { CaravanLedgerEntry, TradeGoods } from '../domain/village';
 import type { GridCell } from '../domain/village/people/world-grid';
-import type { CaravanPlan, CaravanPoint } from '../domain/world';
+import type { CaravanPlan, CaravanPoint, Tiding } from '../domain/world';
 
 // Svět dálkových karavan kupců (markets.md – Mýto a cesty karavan, Dálkové karavany; plán mostů
 // 2026-12-04 – Úloha 5): karavany na cestě, paměť kupců o mýtech a fakta map se sídly. Krok světa
@@ -75,6 +75,13 @@ export interface MerchantCaravan {
    * Chybí = žádné.
    */
   holds?: string[];
+  /**
+   * Zprávy, které kupci nesou (news.md – Pravidla, Objevy z ciziny; plán zpráv 2026-12-08 – Úloha 2):
+   * při vjezdu novinky ciziny roku vjezdu (`abroadTidings`), na zastávkách přibývají zprávy vsí
+   * (`caravanAtStop`). Chybí – karavana vjela před zprávami, první krok ji doplní
+   * (`withCaravanTidings`).
+   */
+  tidings?: Tiding[];
 }
 
 /**
@@ -115,6 +122,11 @@ export interface CaravanMapVillage {
    * verze – plán kupecké ekonomiky 2026-12-06, Rozhodnutí plánu 12). Chybí – žádné.
    */
   readonly ledger?: readonly CaravanLedgerEntry[];
+  /**
+   * Zprávy, které ves zná (`VillageDigest.tidings` souhrnu uložené verze – plán zpráv 2026-12-08,
+   * Úloha 2); karavana na zastávce vezme ty se dnem poznání do dne zastávky. Chybí – žádné.
+   */
+  readonly tidings?: readonly Tiding[];
 }
 
 /** Aktivní sídlo na mapě světa – co svět karavan ví o mapě se sídlem. */

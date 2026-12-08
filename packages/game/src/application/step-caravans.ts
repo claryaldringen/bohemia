@@ -40,9 +40,11 @@ import {
   type CaravanWorldView,
   type CellReport,
   type CellSnapshot,
+  type Tiding,
   mapMilliDaysAt,
   villageCrossingMilliDays,
 } from '../domain/world';
+import { caravanAtStop, caravanEntryTidings, withCaravanTidings } from './caravan-tidings';
 import {
   caravanEaters,
   freeLoadKg,
@@ -175,6 +177,11 @@ interface MapInfo {
    * markets.md, Rozhodnutí plánu kupecké ekonomiky, bod 16); ves bez nich chybí.
    */
   readonly prices: ReadonlyMap<string, TradeGoods>;
+  /**
+   * Zprávy vsí ze `stops` ze souhrnu (`CaravanMapVillage.tidings` – plán zpráv, Úloha 2); ves bez
+   * zpráv chybí.
+   */
+  readonly tidings: ReadonlyMap<string, readonly Tiding[]>;
 }
 
 /**
@@ -247,6 +254,9 @@ function mapInfos(rows: readonly CaravanMapRow[]): Map<string, MapInfo> {
       sick: new Set(onTrail.filter((v) => v.plague).map((v) => v.id)),
       gains: stopGains(live),
       prices: knownPrices(live),
+      tidings: new Map(
+        live.flatMap((v) => (v.caravanFacts && v.tidings ? [[v.id, v.tidings] as const] : [])),
+      ),
     });
   }
   return out;
@@ -438,6 +448,7 @@ class CaravanRun {
       milliDay: d.day * 1000,
       purse: caravanPurse(),
       cargo: {},
+      tidings: caravanEntryTidings(this.deps.worldSeed, d.day),
     };
     if (isPlagueCaravan(this.contagion, d.key, dateOfDayIndex(d.day).year)) {
       caravan.plagueUntil = d.day + PLAGUE.carryDays;
@@ -715,6 +726,10 @@ class CaravanRun {
     const eaters = caravanEaters(c);
     const resale = traded.length > 0 ? this.resaleAhead(c) : null;
     traded.forEach((villageId, i) => {
+      // zprávy (plán zpráv – Úloha 2): dá, co zná, a vezme zprávy vsi do dne zastávky
+      const known = info.tidings.get(villageId);
+      const met = caravanAtStop(c, known ? { tidings: known } : {}, day);
+      c.tidings = met.caravan.tidings ?? [];
       const capacityKg = freeLoadKg(c) / Math.max(1, ahead);
       const coins = stopShare(c.purse ?? 0, ahead--);
       c.purse = (c.purse ?? 0) - coins;
@@ -731,6 +746,7 @@ class CaravanRun {
         key: c.key,
         foodDays,
         ...(carries ? { plague: true as const } : {}),
+        ...(met.give.length > 0 ? { tidings: met.give } : {}),
         trade: {
           coins,
           ...(load ? { cargo: load.cargo } : {}),
@@ -993,14 +1009,16 @@ export async function stepCaravans(
   }
   const startedDay = world?.startedDay ?? today;
   const from = world === null ? Math.max(0, today - CARAVAN_WARMUP_DAYS) : world.day + 1;
-  const [caravans, tolls, plague, rows, patrols] = await Promise.all([
+  const [stored, tolls, plague, rows, patrols] = await Promise.all([
     world === null ? Promise.resolve([]) : deps.caravans.active(),
     deps.caravans.knownTolls(),
     deps.caravans.knownPlague(),
     deps.caravans.maps(),
     deps.patrols.onCells(caravanRoadCells(deps.worldSeed)),
   ]);
-  // měšec karavan z doby před ním a vyúčtování dílů ze souhrnů vsí – fakta z okamžiku kroku
+  // zprávy karavan z doby před nimi (plán zpráv – Úloha 2), měšec karavan z doby před ním
+  // a vyúčtování dílů ze souhrnů vsí – fakta z okamžiku kroku
+  const caravans = stored.map((c) => withCaravanTidings(c, deps.worldSeed));
   const ledgers = villageLedgers(rows);
   for (const c of caravans) {
     withPurse(c);

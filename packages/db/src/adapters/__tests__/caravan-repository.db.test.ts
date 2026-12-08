@@ -351,6 +351,66 @@ describe('CaravanRepository (Drizzle)', () => {
     expect(on!.villages[0]!.ledger![0]).toEqual(entry);
   });
 
+  it('zprávy vsi jen ze souhrnu uložené verze a jen platného tvaru (plán zpráv – Úloha 2)', async () => {
+    const facts = { milliDays: 1000, fordBridges: false };
+    const vine = { fact: { kind: 'discovery', discovery: 'vineyard' }, since: 300 };
+    const raid = { fact: { kind: 'raid', cell: { x: 4, y: -2 }, day: 280 }, since: 290 };
+    const sick = {
+      fact: {
+        kind: 'plague',
+        villageId: 'brod',
+        name: 'Brod',
+        cell: null,
+        seen: 295,
+        sick: true,
+        cells: 2,
+      },
+      since: 296,
+    };
+    const withTidings = (tidings: unknown): Record<string, unknown> => ({
+      ...digest(facts),
+      tidings,
+    });
+    const good = await settled(
+      'q',
+      { x: 14, y: 0 },
+      {
+        villages: [
+          {
+            digest: withTidings([
+              vine,
+              { fact: { kind: 'discovery', discovery: 'pivo' }, since: 1 },
+              { fact: { kind: 'raid', cell: { x: 'a', y: 0 }, day: 1 }, since: 1 },
+              { ...raid, since: '290' },
+              raid,
+              sick,
+              { fact: { ...sick.fact, cell: 'brod' }, since: 1 },
+            ]),
+          },
+        ],
+      },
+    );
+    const stale = await settled(
+      'r',
+      { x: 15, y: 0 },
+      { villages: [{ digest: withTidings([vine]), stale: true }] },
+    );
+    const broken = await settled(
+      's',
+      { x: 16, y: 0 },
+      { villages: [{ digest: withTidings({ vine }) }] },
+    );
+    const none = await settled('t', { x: 17, y: 0 }, { villages: [{ digest: digest(facts) }] });
+    const maps = new Map((await repo.maps()).map((m) => [m.settlementId, m]));
+    // neplatné zprávy adaptér vynechá – jen tvar, herní logika ne
+    expect(maps.get(good.settlementId)!.villages[0]!.tidings).toEqual([vine, raid, sick]);
+    expect(maps.get(stale.settlementId)!.villages[0]!.tidings).toBeUndefined();
+    expect(maps.get(broken.settlementId)!.villages[0]!.tidings).toBeUndefined();
+    expect(maps.get(none.settlementId)!.villages[0]!.tidings).toBeUndefined();
+    const [on] = await repo.mapsOn([{ x: 14, y: 0 }]);
+    expect(on!.villages[0]!.tidings).toEqual([vine, raid, sick]);
+  });
+
   it('paměť moru: uloží se s krokem, zapomenutá se smaže, souběh nic nezapíše, zanikne se vsí', async () => {
     const a = (await settled('k', { x: 1, y: 0 }, { villages: [{ digest: digest() }] }))
       .villageIds[0]!;

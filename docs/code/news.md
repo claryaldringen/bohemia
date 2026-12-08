@@ -2,8 +2,8 @@
 
 Mapa kódu – podrobnosti k mechanice. Pravidla a rozhodnutí: [news.md](../design/news.md), postup
 po úlohách v [plánu](../superpowers/plans/2026-12-08-news.md). Sekce přibývají s úlohami plánu:
-stav a sloučení, příjem, kronika a souhrn (Úloha 1); karavana a novinky z ciziny, převod
-a osadníci, přepadení, výpravy a pošta, mor jako zpráva, skupiny a rozhraní.
+stav a sloučení, příjem, kronika a souhrn (Úloha 1); karavany a novinky z ciziny (Úloha 2);
+převod a osadníci, přepadení, výpravy a pošta, mor jako zpráva, skupiny a rozhraní.
 
 ## Stav a sloučení
 
@@ -54,3 +54,49 @@ a osadníci, přepadení, výpravy a pošta, mor jako zpráva, skupiny a rozhran
 
 - `VillageDigest.tidings` – zprávy se `since ≤ lastDay` (svět karavan a nositelé je čtou bez celého
   stavu); chybí = žádné nebo souhrn uložený dřív, `VILLAGE_DIGEST_VERSION` se nemění.
+
+## Karavany
+
+- **Novinky z ciziny** (`domain/world/tidings-abroad.ts`; news.md – Objevy z ciziny): cizina zná
+  novinku od roku vzniku (`discoveryOrigin(...).year`) s návazností – `abroadDiscoveryYear` = týž
+  rok jako mapa odříznutého nováčka (`discoveryYearsAt(seed, null)`, v paměti jednou na seed).
+  `abroadTidings(seed, den)` – novinky s rokem ciziny ≤ rok dne, v pořadí `DISCOVERIES`.
+  Šíření po mapách (`discoveryYearsAt` s políčkem) zůstává jen pro odříznutou ves a kalibraci
+  krajin (Rozhodnutí plánu 4 a 5).
+- **Karavana nese zprávy** (`application/caravan-tidings.ts`, `MerchantCaravan.tidings`):
+  - Vjezd (`CaravanRun.depart`): `caravanEntryTidings` – novinky ciziny dne vjezdu se dnem poznání
+    = den vjezdu. Karavana uložená před zprávami (bez `tidings`) dostane na začátku kroku
+    (`withCaravanTidings`, vedle `withPurse`) novinky ciziny roku z klíče `caravan:<rok>:<i>` se
+    dnem poznání 1. 1. toho roku; karavana se zprávami (i prázdnými) se nemění.
+  - Zastávka (`CaravanRun.stop`): pro každou ves s tržním dnem v pořadí vsí mapy (`maps()`)
+    `caravanAtStop` – vsi dá `carriedTidings` karavany v den zastávky (před výměnou – vsi její
+    zprávy nevrací), od vsi vezme `carriedTidings` jejích zpráv ze souhrnu (`since ≤ den` – ves
+    napřed proti kroku karavan nedá, co se dozví později) a sloučí je (`mergeTidings`, nové ode dne
+    zastávky; zastaralé zmizí). Druhá ves téže mapy dostane i zprávy první. Spící ves ani ves bez
+    souhrnu platné verze zastávka není – nic nedá ani nedostane.
+  - Do zápisu jde jen to, co ves podle souhrnu ještě nezná nebo zná starší (mor) –
+    `mergeTidings(zprávy vsi, nesené, den).learned` (návrh Clauda): zprávy ze souhrnu ves zná i v den
+    zápisu (novinky nezapomíná, zastarání je dané faktem), opakování by ji nezměnilo. Zápis tak
+    nese novinky ciziny jen poprvé – v ustáleném stavu má velikost jako dřív.
+  - Zápis `merchants-arrive` nese `tidings` (jen když karavana něco nese); ves je slyší v den
+    tržního dne (`caravanMerchantsArrive` → `hearTidings`, zdroj `merchants` – kronika „přinesli
+    kupci“), i když kupec s klíčem na trhu už stojí. Ves, která zápis přeskočí (před převodem
+    `merchantsFromInbox`, zavřená ves), zprávy neslyší.
+  - Port: `CaravanMapVillage.tidings` – adaptér (`caravan-repository.ts`, `maps()` i `mapsOn()`)
+    čte `digest->'tidings'` jen ze souhrnu platné verze a jen zprávy platného tvaru (`tidingsOf` –
+    novinka z `DISCOVERIES`, políčko celými čísly); prázdné = chybí. Migrace DB není (karavana
+    i souhrn jsou jsonb).
+- **Determinismus:** fakta vsí (souhrny) jsou z okamžiku kroku, karavana bere jen zprávy se dnem
+  poznání do dne zastávky – krok po dnech = 30 dní naráz (test v `step-caravans.test.ts` –
+  zprávy). Ves se zprávu dozví jen zápisem schránky.
+- **Měření 8. 12. 2026** (skript mimo repo, krok karavan v paměti den po dni rok 900, svět 2,
+  ves na každé třetí mapě tras – 1 584 map, 191 karavan, 14 198 zápisů ročně; stroj sdílený,
+  zatížení 40–70, čísla orientační): vsi zatím nic neznají (souhrny se v paměti nemění – každá
+  zastávka dá všechny novinky) – medián dne 25 → 43 ms, zápis `merchants-arrive` 214 → 537 B;
+  vsi novinky znají (ustálený stav) – medián 18 → 26 ms, zápis 214 B beze změny. Karavana
+  o 0,5–0,7 kB větší (≈ 7 kB). Přírůstek času je skoro celý kopírování větších karavan a zápisů
+  v paměťovém úložišti testu (`structuredClone` ≈ 70 % profilu); výměna zpráv (`mergeTidings`,
+  `caravanAtStop`) ≈ 2 %.
+- Testy: `domain/world/__tests__/tidings-abroad.test.ts`, `application/__tests__/step-caravans.test.ts`
+  (zprávy), `domain/village/trade/__tests__/market-caravans.test.ts` (kupci přinesou zprávy),
+  `packages/db/src/adapters/__tests__/caravan-repository.db.test.ts` (zprávy vsi).
