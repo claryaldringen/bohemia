@@ -208,28 +208,31 @@ function textOf(n: PlayerNotice): string {
         : `${otherName(n.payload)} vzal ohlášení průchodu na vědomí.`;
     case 'summons-open': {
       // posel pána: kolik mužů a kam (groups.md – 12h); starší upozornění bez počtu a vsi
-      // maximum – pán chce všechny muže, kdo můžou (groups.md – 12j)
+      // maximum – pán chce všechny muže, kdo můžou (groups.md – 12j); do roku 1350 jezdce (12l)
+      const riders = n.payload.riders === true;
       const men =
         n.payload.max === true
-          ? ' všechny muže'
+          ? riders
+            ? ' všechny jezdce'
+            : ' všechny muže'
           : typeof n.payload.men === 'number'
-            ? ` ${menText(n.payload.men)}`
+            ? ` ${riders ? ridersText(n.payload.men) : menText(n.payload.men)}`
             : '';
       const target = stringOf(n.payload.targetName);
       return `${otherName(n.payload)} svolává${men}${target === null ? '' : ` do vsi ${target}`}.`;
     }
     case 'summons-sent':
       if (n.payload.steward === true) {
-        return `${otherName(n.payload)}: za nepřítomného poslal správce ${menText(n.payload.men)}.`;
+        return `${otherName(n.payload)}: za nepřítomného poslal správce ${summonedText(n.payload)}.`;
       }
       // vazal muže vede sám (groups.md, bod 12)
       return n.payload.lead === true
-        ? `${otherName(n.payload)} vede ${menText(n.payload.men)}.`
-        : `${otherName(n.payload)} poslal ${menText(n.payload.men)}.`;
+        ? `${otherName(n.payload)} vede ${summonedText(n.payload)}.`
+        : `${otherName(n.payload)} poslal ${summonedText(n.payload)}.`;
     case 'summons-lapsed':
       return `${otherName(n.payload)} nepřišel do války.`;
     case 'summons-steward':
-      return `Správce za tebe poslal ${menText(n.payload.men)} na svolání – ${otherName(n.payload)}.`;
+      return `Správce za tebe poslal ${summonedText(n.payload)} na svolání – ${otherName(n.payload)}.`;
     case 'protection-requested':
       return `${otherName(n.payload)} žádá o ochranu.`;
     case 'protection-sent':
@@ -400,8 +403,32 @@ export function isVillageNone(result: unknown): result is WithPlayerNotices<Vill
 /** Výsledek dotazu na ves s doručenými upozorněními (jen když o ně klient požádal). */
 export type WithPlayerNotices<T> = T & { playerNotices?: PlayerNotice[] };
 
+/** Počet z upozornění (chybí – 0). */
+function countOf(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
 /** „1 muže“, „3 muže“, „5 mužů“ (4. pád). */
 function menText(value: unknown): string {
-  const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  const n = countOf(value);
   return `${n} ${n >= 1 && n <= 4 ? 'muže' : 'mužů'}`;
+}
+
+/** „1 jezdce“, „3 jezdce“, „5 jezdců“ (4. pád). */
+function ridersText(value: unknown): string {
+  const n = countOf(value);
+  return `${n} ${n >= 1 && n <= 4 ? 'jezdce' : 'jezdců'}`;
+}
+
+/**
+ * Kdo přišel na svolání (groups.md – 12l): do roku 1350 (`riders`) „2 jezdce s 5 muži“ – jezdci
+ * a doprovod, bez jezdců jen „1 muže“; jinak „3 muže“.
+ */
+function summonedText(payload: Record<string, unknown>): string {
+  if (payload.riders !== true) return menText(payload.men);
+  const riders = countOf(payload.men);
+  const escort = countOf(payload.escort);
+  if (riders === 0) return menText(escort);
+  if (escort === 0) return ridersText(riders);
+  return `${ridersText(riders)} s ${escort} ${escort === 1 ? 'mužem' : 'muži'}`;
 }

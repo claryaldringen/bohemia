@@ -16,10 +16,11 @@ import {
   summonVassals,
   SUMMONS_REASONS,
   summonsBody,
+  summonsOffer,
   summonsStewardDay,
   type SummonsDeps,
 } from '../summons';
-import { OFFICIAL_WORLD } from '../../domain/calendar';
+import { dayIndexOf, OFFICIAL_WORLD } from '../../domain/calendar';
 import type { CampaignMap, JourneyMail, JourneyState } from '../../domain/war';
 import { land } from '../../domain/war/__tests__/battle-fixtures';
 import { InMemoryDialogs } from './in-memory-dialogs';
@@ -37,6 +38,8 @@ import { InMemoryWars } from './in-memory-wars';
 import { hostGuests } from '../../domain/vassalage';
 import type { Guest } from '../../domain/village/types';
 import { leadServiceMen } from '../summons-muster';
+import { horse } from '../../domain/village/__tests__/horse-fixtures';
+import { horsePens, penHorses } from '../../domain/village/livestock/horses';
 
 // Svolání vazalů do války (vassalage.md – Svolání; plán 2026-11-03 – Úloha 6.13).
 
@@ -61,12 +64,26 @@ function lineMan(id: number, age: number, combat: number): Person {
   };
 }
 
+/**
+ * Jezdečtí koně mužů `ids` (groups.md – 12l: do roku 1350 se svolávají jezdci – muži rodu se svým
+ * koněm); kůň `5000 + id`.
+ */
+function mount(state: VillageState, ids: readonly number[]): VillageState {
+  const pen = horsePens(state)[0]!;
+  pen.horses = [
+    ...penHorses(pen),
+    ...ids.map((id) => ({ ...horse(5000 + id, 6, 'male', 500, DAY), riderId: id })),
+  ];
+  return state;
+}
+
 function withMen(state: VillageState, head: string, ids: number[]): VillageState {
   state.people.push({ ...lineMan(900, 40, 0), name: head });
   ids.forEach((id, i) => state.people.push(lineMan(id, 20 + i, 10 + 10 * i)));
-  // vesničan – do služby nesmí
+  // vesničan – do počtu se nepočítá, jde jen v doprovodu (groups.md – 12g, 12l)
   state.people.push({ id: 960, bornDay: DAY - 9_000, dwellingId: 500, sex: 'male' });
-  return state;
+  // všichni muži rodu jsou jezdci (12l)
+  return mount(state, [900, ...ids]);
 }
 
 interface WorldOptions {
@@ -165,6 +182,7 @@ async function world(
   [921, 922, 923].forEach((id, i) =>
     npcState.people.push({ ...lineMan(id, 20 + i, 10 + 10 * i), noble: { houseId: npc.id } }),
   );
+  mount(npcState, [921, 922, 923]);
   const npcVillage = await villages.add(await seat(LORD, 6, 5), 'Vrbno', npcState);
   const nv = await vassalages.create({
     lordHouseId: lord,
@@ -278,7 +296,7 @@ describe('svolání vazalů', () => {
     expect(otherWar).toEqual({ ok: false, reason: SUMMONS_REASONS.notAtWar });
   });
 
-  it('do služby jen muži rodu; nejzdatnější první; muži odejdou do cílové vsi jako hosté', async () => {
+  it('do služby muži rodu, vesničan jen v doprovodu (12g, 12l); nejzdatnější první; muži odejdou do cílové vsi jako hosté', async () => {
     const w = await world();
     await summonVassals(w.deps, {
       playerId: LORD,
@@ -290,28 +308,39 @@ describe('svolání vazalů', () => {
     const [dialog] = await w.dialogs.listOpen(VASSAL);
     const men = await serviceMenOf(w.deps, { playerId: VASSAL, today: DAY });
     expect(men.map((m) => m.ref.personId).slice(0, 3)).toEqual([903, 902, 901]);
-    const villager = await answerSummons(w.deps, {
-      playerId: VASSAL,
-      dialogId: dialog!.id,
-      men: [{ villageId: w.vassalVillage, personId: 960 }],
-      message: null,
-      today: DAY,
-    });
-    expect(villager).toEqual({ ok: false, reason: SUMMONS_REASONS.notLineMan });
+    // žena ani chlapec (8 let) do služby nesmí
+    for (const personId of [39, 32]) {
+      const refused = await answerSummons(w.deps, {
+        playerId: VASSAL,
+        dialogId: dialog!.id,
+        men: [{ villageId: w.vassalVillage, personId }],
+        message: null,
+        today: DAY,
+      });
+      expect(refused).toEqual({ ok: false, reason: SUMMONS_REASONS.notLineMan });
+    }
     const answered = await answerSummons(w.deps, {
       playerId: VASSAL,
       dialogId: dialog!.id,
       men: [
         { villageId: w.vassalVillage, personId: 903 },
         { villageId: w.vassalVillage, personId: 902 },
+        { villageId: w.vassalVillage, personId: 960 },
       ],
       message: 'Jdeme.',
       today: DAY,
     });
+    // vesničan jde v doprovodu – do počtu jezdců se nepočítá
     expect(answered).toMatchObject({ ok: true, sent: 2, short: false });
+    expect(summonsBody((await w.dialogs.byId(dialog!.id))!)).toMatchObject({ sent: 2, escort: 1 });
+    expect(w.notices.notices.find((n) => n.kind === 'summons-sent')?.payload).toMatchObject({
+      men: 2,
+      escort: 1,
+      riders: true,
+    });
     const home = (await w.villages.find(w.vassalVillage))!.state;
     const away = home.people.filter((p) => p.away?.kind === 'service');
-    expect(away.map((p) => p.id)).toEqual([902, 903]);
+    expect(away.map((p) => p.id)).toEqual([902, 903, 960]);
     const arrive = w.villages.inbox.events.find((e) => e.villageId === w.lordVillage);
     expect(arrive?.body).toMatchObject({ kind: 'guests-arrive' });
     expect(w.vassalages.breachLog).toEqual([]);
@@ -339,14 +368,15 @@ describe('svolání vazalů', () => {
     const dialogId = summoned.npcDialogIds[0]!;
     const answered = await answerNpcSummons(w.deps, { dialogId, today: DAY });
     expect(answered).toMatchObject({ ok: true, sent: 2, short: false });
-    // dva nejzdatnější šlechtici (ne vesničan, ne hlava vsi bez výcviku), třetí zůstal
+    // dva nejzdatnější šlechtičtí jezdci (ne hlava vsi z jiného rodu), třetí zůstal; s nimi
+    // doprovod – všech 7 mužů vsi od 16 let (12l: po kole, nejvýš 6 na jezdce)
     const home = (await w.villages.find(w.npcVillage))!.state;
-    expect(home.people.filter((p) => p.away?.kind === 'service').map((p) => p.id)).toEqual([
-      922, 923,
-    ]);
+    const served = home.people.filter((p) => p.away?.kind === 'service');
+    expect(served.filter((p) => p.line).map((p) => p.id)).toEqual([922, 923]);
+    expect(served.filter((p) => !p.line).map((p) => p.id)).toEqual([10, 12, 38, 36, 30, 34, 960]);
     expect(w.vassalages.breachLog).toEqual([]);
     expect((await w.dialogs.listOpen(LORD)).filter((d) => d.kind === 'summons')).toEqual([]);
-    expect(summonsBody((await w.dialogs.byId(dialogId))!)).toMatchObject({ sent: 2 });
+    expect(summonsBody((await w.dialogs.byId(dialogId))!)).toMatchObject({ sent: 2, escort: 7 });
     // opakování nic nezdvojí; dny služby se počítají jako u hráče
     expect(await answerNpcSummons(w.deps, { dialogId, today: DAY })).toEqual({
       ok: false,
@@ -499,7 +529,8 @@ describe('správce za nepřítomného vazala (absence.md)', () => {
     expect(prepared.find(([id]) => id === w.vassalVillage)).toEqual([w.vassalVillage, due, 0]);
     expect(prepared.every(([, day]) => day === due)).toBe(true);
     const home = (await w.villages.find(w.vassalVillage))!.state;
-    expect(home.people.filter((p) => p.away?.kind === 'service')).toHaveLength(2);
+    // 2 jezdci a doprovod (12l)
+    expect(home.people.filter((p) => p.away?.kind === 'service' && p.line)).toHaveLength(2);
   });
 
   it('po lhůtě pošle správce domluvené nejzdatnější muže rodu; pán i vazal to vidí', async () => {
@@ -513,9 +544,10 @@ describe('správce za nepřítomného vazala (absence.md)', () => {
     expect(await answerAbsentSummons(w.deps, { today: due })).toBe(1);
     expect(await answerAbsentSummons(w.deps, { today: due + 1 })).toBe(0);
     const home = (await w.villages.find(w.vassalVillage))!.state;
-    expect(home.people.filter((p) => p.away?.kind === 'service').map((p) => p.id)).toEqual([
-      902, 903,
-    ]);
+    // jezdci s doprovodem jako NPC rod (12l)
+    const served = home.people.filter((p) => p.away?.kind === 'service');
+    expect(served.filter((p) => p.line).map((p) => p.id)).toEqual([902, 903]);
+    expect(served.filter((p) => !p.line).length).toBeGreaterThan(1);
     const dialog = (await w.dialogs.byId(dialogId))!;
     expect(dialog.status).toBe('answered');
     expect(summonsBody(dialog)).toMatchObject({ sent: 2, steward: true });
@@ -536,8 +568,8 @@ describe('správce za nepřítomného vazala (absence.md)', () => {
     await summon(w);
     expect(await answerAbsentSummons(w.deps, { today: DAY + 40 })).toBe(1);
     const home = (await w.villages.find(w.vassalVillage))!.state;
-    // hlava rodu a tři synové – vesničan do služby nesmí
-    expect(home.people.filter((p) => p.away?.kind === 'service')).toHaveLength(4);
+    // hlava rodu a tři synové – jezdci; vesničané jdou v doprovodu (12l)
+    expect(home.people.filter((p) => p.away?.kind === 'service' && p.line)).toHaveLength(4);
     expect(w.vassalages.breachLog).toEqual([]);
   });
 
@@ -889,8 +921,12 @@ describe('vazal pošle muže, nebo je vede sám (groups.md – 12, 12d, 12e; Úl
     const npcDialog = w.dialogs.rows.find((d) => d.refId === w.npcVassalageId)!;
     expect(summonsBody(npcDialog)).toMatchObject({ sent: 2, lead: true });
     const state = (await w.villages.find(w.npcVillage))!.state;
-    const gone = state.people.filter((p) => p.away?.kind === 'journey').map((p) => p.id);
-    expect(gone).toEqual([921, 923]);
+    const gone = state.people.filter((p) => p.away?.kind === 'journey');
+    expect(gone.filter((p) => p.line).map((p) => p.id)).toEqual([921, 923]);
+    // doprovod (12l) jde s nimi; volný jezdecký kůň vsi (70) dostal první muž doprovodu hlavy rodu
+    // (12 nejde – číslo už má ve výpravě pána posel z Lhoty; čísla jsou ve výpravě jedinečná)
+    expect(gone.filter((p) => !p.line).map((p) => p.id)).toEqual([10, 38, 36, 30, 34, 960]);
+    expect(penHorses(horsePens(state)[0]!).find((h) => h.id === 70)?.riderId).toBe(10);
     expect(state.people.some((p) => p.away?.kind === 'service')).toBe(false);
     // výprava pána (posel svolání ji založil) dostane skupinu s NPC velitelem
     const lordJourney = journeysOf(w).find((j) => j.playerId === LORD)!;
@@ -902,8 +938,12 @@ describe('vazal pošle muže, nebo je vede sám (groups.md – 12, 12d, 12e; Úl
       order: { kind: 'go', cell: { x: 0, y: 0 } },
       serviceDays: 30,
     });
-    const refs = (m!.body.recruits as { ref: { personId: number } }[]).map((r) => r.ref.personId);
-    expect(refs.sort()).toEqual([921, 923]);
+    const recruits = m!.body.recruits as { ref: { personId: number }; horseId?: number }[];
+    expect(recruits.map((r) => r.ref.personId).filter((id) => id > 900 && id < 950)).toEqual([
+      921, 923,
+    ]);
+    expect(recruits.find((r) => r.ref.personId === 10)?.horseId).toBe(70);
+    expect(recruits.find((r) => r.ref.personId === 12)?.horseId).toBeUndefined();
   });
 
   it('pošle muže: přijdou jako hosté a pán je vezme do své výpravy jako své lidi; Domů jdou do vsi vazala', async () => {
@@ -1043,5 +1083,162 @@ describe('svolání – počet nebo maximum (groups.md – 12j)', () => {
     expect((await houseServiceMen(w.deps, vassal, DAY)).map((m) => m.ref.personId)).toEqual(
       (await serviceMenOf(w.deps, { playerId: VASSAL, today: DAY })).map((m) => m.ref.personId),
     );
+  });
+});
+
+describe('svolání – do roku 1350 jezdci s doprovodem (groups.md – 12l)', () => {
+  const AFTER_1350 = dayIndexOf({ year: 1350, month: 1, day: 1 });
+  /** Kůň muže `personId` ve vsi `villageId` uteče – muž už jezdec není. */
+  const unmount = async (
+    w: Awaited<ReturnType<typeof world>>,
+    villageId: string,
+    personId: number,
+  ): Promise<void> => {
+    w.villages.edit(villageId, (state) => {
+      const pen = horsePens(state)[0]!;
+      pen.horses = penHorses(pen).filter((h) => h.riderId !== personId);
+    });
+    return Promise.resolve();
+  };
+
+  it('odhad i maximum v jezdcích; po roce 1350 zase muži rodu', async () => {
+    const w = await world();
+    await unmount(w, w.vassalVillage, 901);
+    const vassal = (await w.deps.houses.activeOf(VASSAL))!;
+    const ids = async (day: number): Promise<number[]> =>
+      (await houseServiceMen(w.deps, vassal, day)).map((m) => m.ref.personId).sort();
+    expect(await ids(DAY)).toEqual([900, 902, 903]);
+    expect(await ids(AFTER_1350)).toEqual([900, 901, 902, 903]);
+    const men = await serviceMenOf(w.deps, { playerId: VASSAL, today: DAY });
+    expect(men.find((m) => m.ref.personId === 901)?.rider).toBeUndefined();
+    expect(men.find((m) => m.ref.personId === 903)?.rider).toBe(true);
+  });
+
+  it('NPC vazal: jezdec bez jediného muže doprovodu nejede; upozornění pánovi v jezdcích', async () => {
+    const w = await world();
+    // ve Vrbně zbyl jediný muž mimo rod (vesničan 960)
+    w.villages.edit(w.npcVillage, (state) => {
+      state.people = state.people.filter(
+        (p) => p.line === true || p.sex === 'female' || p.id === 960,
+      );
+    });
+    const summoned = await summonVassals(w.deps, {
+      playerId: LORD,
+      warId: w.warId,
+      vassalageIds: [w.npcVassalageId],
+      targetVillageId: w.lordVillage,
+      today: DAY,
+    });
+    if (!summoned.ok) throw new Error(summoned.reason);
+    const answered = await answerNpcSummons(w.deps, {
+      dialogId: summoned.npcDialogIds[0]!,
+      today: DAY,
+    });
+    // pán chtěl 2 jezdce – druhý nemá doprovod a zůstal doma; „míň“ je jen údaj
+    expect(answered).toMatchObject({ ok: true, sent: 1, short: true });
+    const home = (await w.villages.find(w.npcVillage))!.state;
+    expect(home.people.filter((p) => p.away?.kind === 'service').map((p) => p.id)).toEqual([
+      960, 923,
+    ]);
+    expect(w.notices.notices.find((n) => n.kind === 'summons-sent')?.payload).toMatchObject({
+      men: 1,
+      escort: 1,
+      riders: true,
+    });
+  });
+
+  it('NPC vazal po roce 1350 přivede muže rodu bez doprovodu jako dřív', async () => {
+    const w = await world();
+    await unmount(w, w.npcVillage, 923);
+    const summoned = await summonVassals(w.deps, {
+      playerId: LORD,
+      warId: w.warId,
+      vassalageIds: [w.npcVassalageId],
+      targetVillageId: w.lordVillage,
+      today: DAY,
+    });
+    if (!summoned.ok) throw new Error(summoned.reason);
+    const answered = await answerNpcSummons(w.deps, {
+      dialogId: summoned.npcDialogIds[0]!,
+      today: AFTER_1350,
+    });
+    expect(answered).toMatchObject({ ok: true, sent: 2 });
+    const home = (await w.villages.find(w.npcVillage))!.state;
+    // 923 bez koně jde taky – po roce 1350 se počítají muži
+    expect(home.people.filter((p) => p.away?.kind === 'service').map((p) => p.id)).toEqual([
+      922, 923,
+    ]);
+  });
+
+  it('svolání do roku 1350 svolává jezdce (upozornění vazalovi)', async () => {
+    const w = await world();
+    await summonVassals(w.deps, {
+      playerId: LORD,
+      warId: w.warId,
+      vassalageIds: [w.vassalageId],
+      targetVillageId: w.lordVillage,
+      today: DAY,
+    });
+    expect(w.notices.notices.find((n) => n.kind === 'summons-open')?.payload).toMatchObject({
+      men: 2,
+      riders: true,
+    });
+  });
+
+  it('dialog hráče-vazala: jezdci s doprovodem předvybraní, chybí-li jezdci, doplní je muži rodu (12g)', async () => {
+    const w = await world();
+    const ref = (personId: number): { villageId: string; personId: number } => ({
+      villageId: w.vassalVillage,
+      personId,
+    });
+    const offer = await summonsOffer(w.deps, { playerId: VASSAL, today: DAY, men: 2 });
+    expect(offer.riders).toBe(true);
+    // jezdci 903 a 902, každý s doprovodem po kole (vesničané 10, 12, 30, 34, 38, 960, 36)
+    expect(offer.picked.slice(0, 2)).toEqual([ref(903), ref(902)]);
+    expect(offer.picked.slice(2).map((r) => r.personId)).toEqual([10, 12, 30, 34, 38, 960, 36]);
+    expect(offer.candidates.filter((c) => c.escort).map((c) => c.ref.personId)).toEqual([
+      10, 12, 30, 34, 38, 960, 36,
+    ]);
+    // bez koní: muži rodu pěšky (nejzdatnější), doprovod nepředvybraný
+    for (const id of [900, 901, 902, 903]) await unmount(w, w.vassalVillage, id);
+    const onFoot = await summonsOffer(w.deps, { playerId: VASSAL, today: DAY, men: 2 });
+    expect(onFoot.picked).toEqual([ref(903), ref(902)]);
+    // po roce 1350 muži rodu jako dřív, bez vesničanů
+    const later = await summonsOffer(w.deps, { playerId: VASSAL, today: AFTER_1350, men: 'max' });
+    expect(later.riders).toBe(false);
+    expect(later.candidates.some((c) => c.escort)).toBe(false);
+    expect(later.picked).toHaveLength(4);
+  });
+
+  it('hráč vede jezdce sám: doprovod dostane volné jezdecké koně vsi', async () => {
+    const w = await world(undefined, { messengers: true });
+    await summonVassals(w.deps, {
+      playerId: LORD,
+      warId: w.warId,
+      vassalageIds: [w.vassalageId],
+      targetVillageId: w.lordVillage,
+      today: DAY,
+    });
+    await arrive(w, carried(w)[0]!.mail, DAY + 2);
+    const [dialog] = await w.dialogs.listOpen(VASSAL);
+    const answered = await answerSummons(w.deps, {
+      playerId: VASSAL,
+      dialogId: dialog!.id,
+      men: [
+        { villageId: w.vassalVillage, personId: 903 },
+        { villageId: w.vassalVillage, personId: 34 },
+        { villageId: w.vassalVillage, personId: 30 },
+      ],
+      message: null,
+      mode: 'lead',
+      today: DAY + 2,
+    });
+    expect(answered).toMatchObject({ ok: true, sent: 1 });
+    // jediný volný jezdecký kůň (70) – první muž doprovodu
+    const state = (await w.villages.find(w.vassalVillage))!.state;
+    expect(penHorses(horsePens(state)[0]!).find((h) => h.id === 70)?.riderId).toBe(34);
+    expect(state.people.filter((p) => p.away?.kind === 'journey').map((p) => p.id)).toEqual([
+      30, 34, 903,
+    ]);
   });
 });

@@ -456,7 +456,8 @@ type SummonsAnswer = (input: {
 
 /**
  * Svolání do války (vassalage.md – Svolání): muži rodu schopní služby, předvybraní nejzdatnější
- * v domluveném počtu; vazal smí ubrat i přidat a připojit vzkaz.
+ * v domluveném počtu; vazal smí ubrat i přidat a připojit vzkaz. Do roku 1350 se počítají jezdci
+ * (kůň u jména) a vesničané jdou v doprovodu – předvybraní jako u NPC vazala (groups.md – 12g, 12l).
  */
 function SummonsRow({
   dialog,
@@ -467,9 +468,11 @@ function SummonsRow({
 }): ReactElement {
   const key = (m: { villageId: string; personId: number }): string =>
     `${m.villageId}:${m.personId}`;
-  const [picked, setPicked] = useState<Set<string>>(
-    () => new Set(dialog.candidates.slice(0, dialog.men).map(key)),
-  );
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(dialog.picked));
+  // do roku 1350 se počítají jezdci, ostatní jsou doprovod (12l)
+  const counted = dialog.candidates.filter(
+    (m) => picked.has(key(m)) && (dialog.riders ? m.rider : !m.escort),
+  ).length;
   const [message, setMessage] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -514,12 +517,34 @@ function SummonsRow({
             <span className="font-semibold">{dialog.lordName}</span>
           </span>
         </Tooltip>
-        <Tooltip content="Domluvení muži">
-          <span tabIndex={0} className="ml-auto inline-flex items-center gap-0.5 text-xs">
-            <img src="/icons/house/shield.png" alt="" width={14} height={14} draggable={false} />
-            {picked.size}/{dialog.men}
+        <Tooltip content={dialog.riders ? 'Jezdci' : 'Domluvení muži'}>
+          <span
+            tabIndex={0}
+            data-testid="summons-count"
+            className="ml-auto inline-flex items-center gap-0.5 text-xs"
+          >
+            <img
+              src={dialog.riders ? '/icons/resources/horse.png' : '/icons/house/shield.png'}
+              alt=""
+              width={14}
+              height={14}
+              draggable={false}
+            />
+            {counted}/{dialog.men}
           </span>
         </Tooltip>
+        {dialog.riders && (
+          <Tooltip content="Doprovod">
+            <span
+              tabIndex={0}
+              data-testid="summons-escort-count"
+              className="inline-flex items-center gap-0.5 text-xs"
+            >
+              <img src="/icons/house/shield.png" alt="" width={14} height={14} draggable={false} />
+              {picked.size - counted}
+            </span>
+          </Tooltip>
+        )}
         <Tooltip content="Dny služby">
           <span tabIndex={0} className="inline-flex items-center gap-0.5 text-xs">
             <img
@@ -551,7 +576,22 @@ function SummonsRow({
                     checked={picked.has(key(m))}
                     onChange={() => toggle(key(m))}
                   />
-                  <span className="flex-1 truncate">{m.name ?? 'Bezejmenný'}</span>
+                  <span className={`flex-1 truncate ${m.escort ? 'opacity-70' : ''}`}>
+                    {m.name ?? 'Bezejmenný'}
+                  </span>
+                  {m.rider && (
+                    <Tooltip content="Jezdec">
+                      <span tabIndex={0} data-testid="summons-rider" className="inline-flex">
+                        <img
+                          src="/icons/resources/horse.png"
+                          alt=""
+                          width={12}
+                          height={12}
+                          draggable={false}
+                        />
+                      </span>
+                    </Tooltip>
+                  )}
                   <span className="opacity-70">{m.age}</span>
                   <Tooltip content="Síla">
                     <span tabIndex={0} className="inline-flex items-center gap-0.5">

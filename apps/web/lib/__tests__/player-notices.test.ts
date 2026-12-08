@@ -44,6 +44,16 @@ describe('playerNoticeLine', () => {
     expect(open({ name: 'Bořivoj', men: 2, max: true, targetName: 'Lhota' })).toBe(
       'Bořivoj svolává všechny muže do vsi Lhota.',
     );
+    // do roku 1350 jezdci (12l)
+    expect(open({ name: 'Bořivoj', men: 1, riders: true, targetName: 'Lhota' })).toBe(
+      'Bořivoj svolává 1 jezdce do vsi Lhota.',
+    );
+    expect(open({ name: 'Bořivoj', men: 5, riders: true, targetName: 'Lhota' })).toBe(
+      'Bořivoj svolává 5 jezdců do vsi Lhota.',
+    );
+    expect(open({ name: 'Bořivoj', men: 2, max: true, riders: true, targetName: 'Lhota' })).toBe(
+      'Bořivoj svolává všechny jezdce do vsi Lhota.',
+    );
   });
 
   it('svolání: vazal muže poslal, nebo je vede sám (groups.md – 12)', () => {
@@ -51,6 +61,23 @@ describe('playerNoticeLine', () => {
       playerNoticeLine(notice({ kind: 'summons-sent', payload })).text;
     expect(sent({ name: 'Ctibor', men: 2 })).toBe('Ctibor poslal 2 muže.');
     expect(sent({ name: 'Ctibor', men: 2, lead: true })).toBe('Ctibor vede 2 muže.');
+    // do roku 1350 jezdci s doprovodem (12l); bez jezdců jen muži
+    expect(sent({ name: 'Ctibor', men: 2, escort: 5, riders: true })).toBe(
+      'Ctibor poslal 2 jezdce s 5 muži.',
+    );
+    expect(sent({ name: 'Ctibor', men: 1, escort: 1, riders: true, lead: true })).toBe(
+      'Ctibor vede 1 jezdce s 1 mužem.',
+    );
+    expect(sent({ name: 'Ctibor', men: 3, riders: true })).toBe('Ctibor poslal 3 jezdce.');
+    expect(sent({ name: 'Ctibor', men: 0, escort: 1, riders: true })).toBe('Ctibor poslal 1 muže.');
+    expect(
+      playerNoticeLine(
+        notice({
+          kind: 'summons-steward',
+          payload: { name: 'Bořivoj', men: 2, escort: 6, riders: true },
+        }),
+      ).text,
+    ).toBe('Správce za tebe poslal 2 jezdce s 6 muži na svolání – Bořivoj.');
   });
 
   it('bez jména použije náhradní oslovení', () => {

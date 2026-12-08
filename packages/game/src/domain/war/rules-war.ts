@@ -69,6 +69,13 @@ export const WAR = {
    */
   army: { minAge: 16, villagerMaxAge: 44 },
   /**
+   * groups.md – 12l (Martin 8. 12. 2026: „Ano, až někdy do roku 1350 počítejme pouze jezdce. Jezdec
+   * k sobě potřebuje alespoň jednoho muže, v ideálním a zároveň maximálním případě jich má 6“): do
+   * roku `ridersUntilYear` se ve svolání počítají jen jezdci (muži rodu s jezdeckým koněm); každý
+   * má doprovod `escort.min`–`escort.max` mužů, který se do žádaného počtu nepočítá.
+   */
+  summons: { ridersUntilYear: 1350, escort: { min: 1, max: 6 } },
+  /**
    * war.md – Zásoby tažení: Živé vedení bez rozkazu (Martin 14. 11. 2026; číslo návrh Clauda –
    * „Jo zkusme to takto“): tažení vedené živě, kterému jídlo klesne pod jídlo na cestu domů, ztrácí
    * denně ≈ 5 % mužů (vůdce ne; jeden los na muže a den).

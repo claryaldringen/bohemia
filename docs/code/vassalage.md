@@ -278,7 +278,8 @@ raněné a muže ve službě odečte F6). Cizí rod (`status`, `tree`) jen odhad
 { viewerHouseId, houseId, year })`, čísla `SERVICE_ESTIMATE`): šířka max(2, ¼ počtu), skutečnost
 s pravděpodobností 0,2 o jednoho mimo, los stálý pro hráče, rod a herní rok. Základ u přímých
 vazalů jsou muži schopní služby ze stavu jejich vsí (`HousePanelDeps.serviceMen` →
-`houseServiceMen`, web `housePanelForPlayer`), u ostatních veřejný rodokmen. Web: `HouseView.status`
+`houseServiceMen`, web `housePanelForPlayer`; do roku 1350 jen jezdci – groups.md, 12l), u ostatních
+veřejný rodokmen. Web: `HouseView.status`
 nese rozpětí (vlastní rod `low` = `high`), `WarPanel` u vazala „6–8“ (`war-vassal-shield`). Výhled pro formulář: `houseSpareOutlook` (`application/house-spare.ts`) – počítá
 se **jen na vyžádání** (server action `houseSpare`), načítá stavy vsí rodu, odečítá dávky jiným
 pánům. Akce serveru: `houseSpare`, `renounceVassalage` (`apps/web/app/game/actions.ts`,

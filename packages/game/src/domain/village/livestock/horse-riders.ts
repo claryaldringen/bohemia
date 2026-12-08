@@ -1,7 +1,7 @@
 import { horseAgeYears, horsePens, isGrainHorse, penHorses, villageHorses } from './horses';
 import { isUnshod } from './horse-shoeing-term';
 import type { LordFamily } from '../people/lord';
-import { ageYears } from '../people/people';
+import { ageYears, isJourneyAway } from '../people/people';
 import { HORSES, LORD } from '../rules';
 import type { ChronicleEvent, Horse, Person, VillageState } from '../types';
 
@@ -29,10 +29,12 @@ export function familyRiders(family: Pick<LordFamily, 'trainees'>, day: number):
  * Páry jezdec–kůň (horses.md – Výcvik koně a jezdec; mutuje `Horse.riderId`): pár drží, dokud
  * oba žijí a jezdec je v rodině od 10 let. Volné jezdecké koně (samci od 3 let) ves přidělí sama –
  * nejlépe vycvičený vojvodovi, další synům od nejstaršího (chlapci 10–13 let tak až po dospělých).
- * Klisny a hříbata jezdce nemají. Vrací id jezdců, kteří mají koně.
+ * Klisny a hříbata jezdce nemají. Kůň doprovodu svolaných (`mountEscort` – groups.md, 12l) zůstane
+ * svému jezdci mimo rodinu, dokud je s výpravou (`people`); po návratu je volný. Vrací id jezdců
+ * rodiny, kteří mají koně.
  */
 export function assignRiders(
-  state: Pick<VillageState, 'pens'>,
+  state: Pick<VillageState, 'pens'> & { people?: readonly Person[] },
   day: number,
   family: Pick<LordFamily, 'lord' | 'trainees'>,
 ): ReadonlySet<number> {
@@ -42,8 +44,12 @@ export function assignRiders(
   const riderIds = new Set(riders.map((p) => p.id));
   const mounted = new Set<number>();
   const free: Horse[] = [];
+  const onJourney = new Set(
+    (state.people ?? []).filter((p) => isJourneyAway(p.away)).map((p) => p.id),
+  );
   for (const horse of horses) {
     const rider = horse.riderId;
+    if (rider !== undefined && !riderIds.has(rider) && onJourney.has(rider)) continue;
     if (isGrainHorse(horse, day) && rider !== undefined && riderIds.has(rider)) {
       if (!mounted.has(rider)) {
         mounted.add(rider);

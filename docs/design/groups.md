@@ -411,7 +411,7 @@ Clauda, kde Martin nerozhodl):
   vazala.
 - **Skupina jít nemůže** (ves vazala nebo sraz bez místa na mapě světa) – muži přijdou jako hosté,
   jako by je vazal poslal.
-- Tři pěšáci na jezdce (12f, 12g) v kódu zatím nejsou – svolání je nehlídá.
+- Tři pěšáci na jezdce (12f, 12g) nahradilo 12l – jezdci s doprovodem 1–6 mužů (Doplnění při 12l).
 
 Doplnění při 12j a 12k – odhad, maximum a doba služby (8. 12. 2026; Martin 8. 12. 2026: „Tak já
 vidím, že jich má schopných třeba 6 - 8, takže pokud po něm budu chtít 3, přivede tři. Pokud vyberu
@@ -437,6 +437,29 @@ služby; návrh Clauda, kde Martin nerozhodl):
   jdou domů sami a rozkazy pána (ani vazala) už neplatí.
 - **Smíšená skupina** – pán ve skupině se svými lidmi a muži ze služby čeká do konce jejich služby;
   muži ze služby pak odejdou a lidem pána začne obvyklé čekání (3 dny) znovu.
+
+Doplnění při 12l – jezdci s doprovodem (8. 12. 2026; Martin 8. 12. 2026: „Ano, až někdy do roku 1350
+počítejme pouze jezdce. Jezdec k sobě potřebuje alespoň jednoho muže, v ideálním a zároveň
+maximálním případě jich má 6, přičemž několik z nich může být rovněž na koních“; návrh Clauda, kde
+Martin nerozhodl):
+
+- **Jezdec** – muž rodu schopný služby, který má svého jezdeckého koně. Do roku 1350 se ve svolání
+  počítají jen jezdci: pán svolává jezdce („Bořivoj svolává 2 jezdce“), odhad u vazala i maximum
+  jsou v jezdcích. Odhad u vzdálenějších rodů (z rodokmenu) zůstává v mužích – koně v rodokmenu
+  vidět nejsou. Po roce 1350 se zatím počítají muži rodu jako dřív (Martin pravidlo neurčil).
+- **Doprovod** – muži od 16 let ze vsi jezdce, kteří jsou doma a zdraví: napřed muži rodu bez koně
+  (nejzdatnější), pak vesničané 16–44 let, pak starší. NPC vazal (i správce za nepřítomného hráče)
+  dá napřed každému jezdci jednoho muže, pak po kolech dalšího, dokud jezdec nemá 6 nebo muži
+  nedojdou. **Jezdec bez jediného muže doprovodu nejede** – místo pak dostane další jezdec, který
+  doprovod má. Doprovod se do počtu nepočítá: „Přemysl poslal 2 jezdce s 9 muži.“
+- **Koně doprovodu** – volné jezdecké koně vsi (bez jezdce, nejlépe vycvičený první) dostane napřed
+  první muž doprovodu každého jezdce, pak druzí atd. Jen když skupina jde výpravou (vazal ji vede,
+  NPC vojvoda); muži poslaní jako hosté jdou pěšky. Kůň zůstane muži, dokud je s výpravou; doma je
+  zase volný.
+- **Hráč-vazal** (12g) – v dialogu vidí jezdce (kůň u jména), muže rodu i vesničany do doprovodu.
+  Předvybraní jsou jezdci s doprovodem jako u NPC vazala; nemá-li dost jezdců, doplní je nejzdatnější
+  muži rodu bez koně (pěšky). Rozhodne sám – smí jet jako samotný jezdec, poslat muže rodu pěšky
+  i nevycvičené rolníky; počítají se jen jezdci, ostatní jsou doprovod.
 
 Posel – skutečný člověk na mapě (bod 27; Úloha B15, 7. 12. 2026, návrh Clauda):
 

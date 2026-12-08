@@ -133,7 +133,7 @@ function ridersHorses(state: VillageState, day: number): Map<number, Horse> {
   if (horsePens(state).length === 0 || isUnshod(state, day)) return out;
   const pens = structuredClone(state.pens);
   const family = trainingFamily(state, day) ?? lordFamily(state, day);
-  const paired = assignRiders({ pens }, day, family);
+  const paired = assignRiders({ pens, people: state.people }, day, family);
   if (paired === NO_RIDERS) return out;
   for (const horse of villageHorses({ pens })) {
     const rider = horse.riderId;

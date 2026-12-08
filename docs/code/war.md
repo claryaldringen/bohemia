@@ -2119,6 +2119,28 @@ today })` (pán, jen muži rodu schopní služby z vlastních vsí, do vsi vazal
   ves srazu – skupina s NPC velitelem (journey.md). Společné
   odeslání `dispatchSummons`. Panel Svolání (`summonsDialogsForPlayer`) ukáže jen otevřená svolání
   vlastního rodu.
+- **Jezdci s doprovodem** (groups.md – 12l a Doplnění při 12l; Martin 8. 12. 2026: „Ano, až někdy do
+  roku 1350 počítejme pouze jezdce…“) – `WAR.summons` (`ridersUntilYear` 1350, `escort` 1–6),
+  `domain/war/muster.ts`: `countsRiders(day)` (rok dne < 1350), `serviceRiders(state, men, day)` –
+  muži se svým jezdeckým koněm (`ridingHorseOf`), `escortCandidates(state, day, houseId, skip)` –
+  muži od 16 let doma a zdraví: napřed muži rodu bez koně (`houseId` null – rod vsi, jinak NPC rod),
+  pak vesničané 16–44 let, pak starší, při shodě nižší id; `riderEscorts(riders, pools, villageOf,
+limit)` – napřed každý jezdec jednoho muže ze své vsi (bez něj nejede a místo nedrží), pak po kolech
+  až 6; `mountEscort(state, day, personIds)` – volné jezdecké koně vsi (nejlépe vycvičený první)
+  doprovodu v pořadí, `Horse.riderId`. Use-case (`summons.ts`): `ServiceMan.rider`; `houseServiceMen`
+  do roku 1350 jen jezdci (odhad pána 12j, maximum, `relayNpcSummons`); `ridersWithEscort` (hlava
+  rodu první, pak nejzdatnější – `answerNpcSummons` a `answerAbsentSummons`; po roce 1350 muži jako
+  dřív). `dispatchSummons(…, escort)` – `sent` = muži, kteří se počítají, doprovod v těle `escort`
+  a v upozornění `summons-sent` (`men`, `escort`, `riders` – „Ctibor poslal 2 jezdce s 5 muži.“;
+  `summons-steward` stejně), `musterMen` dostane `escort` (koně). `summons-open` s `riders` („svolává
+  3 jezdce“). `answerSummons` hráče: muži rodu i vesničané z `escortCandidates` (12g – nevycvičení
+  rolníci; `notLineMan` jen pro ostatní), počítají se jezdci (po roce 1350 muži rodu), ostatní jsou
+  doprovod. `summonsOffer(deps, { playerId, today, men })` – nabídka dialogu: `candidates`
+  (`SummonsCandidate` – jezdci, muži rodu, vesničané s `escort`), `picked` – jezdci s doprovodem jako
+  NPC, chybí-li jezdci, doplní je nejzdatnější muži rodu bez koně; po roce 1350 muži rodu. Web:
+  `summonsDialogsForPlayer` (`riders`, `picked`), `SummonsRow` – kůň u jezdce (`summons-rider`),
+  počet jezdců `summons-count` a doprovodu `summons-escort-count`. Odhad u vzdálenějších rodů
+  (z rodokmenu) zůstává v mužích od 16 let – koně z rodokmenu nejsou vidět.
 - **Rozsudky ve válce** – `WarDeps.disputes` a `vassalages` jsou povinné; `launchDeps` (web) je
   předává, takže přepadení tažením přes rozsudek „mír“ zapíše neposlušnost. Smyčka tažení válku
   nezačíná (vše začne vysláním) – nic dalšího nepotřebuje.

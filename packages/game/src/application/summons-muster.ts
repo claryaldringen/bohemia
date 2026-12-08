@@ -13,6 +13,7 @@ import {
   type JourneyRecruit,
 } from '../domain/war';
 import { recruitOf } from '../domain/war/expedition-people';
+import { mountEscort } from '../domain/war/muster';
 import { newMusterJourney } from '../domain/war/journey-muster';
 import { journeyHome } from './expedition';
 import type { MessengerDeps } from './messengers';
@@ -49,7 +50,9 @@ async function placeOf(deps: MessengerDeps, v: VillageRecord): Promise<CampaignV
  * raněný, nejde; číslo, které ve výpravě už má člověk jiné vsi, taky ne (čísla jsou ve výpravě
  * jedinečná – Úloha B9). Lidé jsou pryč s výpravou (`away` `journey`) a vyrazí ráno dne po
  * posledním spočteném dni svých vsí. Běží-li výprava hráče, přijdou do ní záměrem `muster`, jinak
- * vznikne nová s domovem `home` (chybí – ves prvního muže). Vrací, kdo vyrazil; null –
+ * vznikne nová s domovem `home` (chybí – ves prvního muže). Doprovod jezdců `escort` (groups.md –
+ * 12l) dostane při odchodu volné jezdecké koně své vsi (`mountEscort`, v pořadí `escort`); koně jdou
+ * s nimi a po návratu jsou zase volní. Vrací, kdo vyrazil; null –
  * skupina jít nemůže (ves nebo sraz bez místa na mapě světa, souběh výpravy) a nikdo nevyrazil.
  */
 export async function musterMen(
@@ -61,6 +64,8 @@ export async function musterMen(
     home?: string;
     /** Dny služby svolání – běží od srazu, pak jdou muži domů sami (groups.md – 12k). */
     serviceDays?: number;
+    /** Doprovod jezdců z `men` – volní koně vsi v tomto pořadí (groups.md – 12l). */
+    escort?: readonly PersonRef[];
   },
 ): Promise<PersonRef[] | null> {
   const target = await deps.villages.find(input.targetVillageId);
@@ -83,13 +88,23 @@ export async function musterMen(
     homes.push(place);
   }
   const lead = input.npcLead ?? null;
+  const escort = input.escort ?? [];
   return join(deps, input, journeyHomePlace, homes, 0, (villageId) => ({
-    pick: (state, day, taken) =>
-      (byVillage.get(villageId) ?? []).flatMap((id) => {
+    pick: (state, day, taken) => {
+      const going = (byVillage.get(villageId) ?? []).flatMap((id) => {
         const p = state.people.find((x) => x.id === id);
         if (!p || taken.has(id) || p.away !== undefined || isInjured(p, day)) return [];
-        return [recruitOf(state, p, day, villageId)];
-      }),
+        return [p];
+      });
+      const ids = new Set(going.map((p) => p.id));
+      const mount = escort.filter((r) => r.villageId === villageId && ids.has(r.personId));
+      mountEscort(
+        state,
+        day,
+        mount.map((r) => r.personId),
+      );
+      return going.map((p) => recruitOf(state, p, day, villageId));
+    },
     command: (recruits) => ({
       kind: 'muster',
       recruits,

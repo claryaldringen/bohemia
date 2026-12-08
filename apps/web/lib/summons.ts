@@ -6,9 +6,9 @@ import {
   answerSummons,
   houseName,
   passagesToAnswer,
-  serviceMenOf,
   summonVassals,
   summonsBody,
+  summonsOffer,
   summonsStewardDay,
   type PersonRef,
   type SummonsDeps,
@@ -22,16 +22,23 @@ import { summonVassalsActionForPlayer } from './village';
 // `answerSummons`, `announcePassage` a `answerPassage` nad skutečnými repozitáři. Herní logika je
 // v `packages/game/src/application/summons.ts` a `passage.ts`.
 
-/** Muž rodu schopný služby v dialogu Svolání. */
+/** Muž schopný služby v dialogu Svolání. */
 export interface SummonsManView {
   villageId: string;
   personId: number;
   name: string | null;
   age: number;
   strength: number;
+  /** Muž rodu se svým jezdeckým koněm – jezdec (groups.md – 12l). */
+  rider?: true;
+  /** Vesničan – jde jen v doprovodu, do počtu se nepočítá (12g, 12l). */
+  escort?: true;
 }
 
-/** Otevřený dialog Svolání s muži rodu (nejzdatnější první – předvybraných je `men`). */
+/**
+ * Otevřený dialog Svolání s muži rodu (jezdci první, pak nejzdatnější) a do roku 1350 i vesničany
+ * do doprovodu; předvybraní `picked` (klíče `villageId:personId`).
+ */
 export interface SummonsDialogView {
   dialogId: string;
   lordName: string;
@@ -42,7 +49,10 @@ export interface SummonsDialogView {
   max?: true;
   /** Herní den, kdy za hráče pošle domluvené muže správce (absence.md). */
   stewardDay?: number;
+  /** Do roku 1350 se počítají jezdci, ostatní jsou doprovod (groups.md – 12l). */
+  riders?: true;
   candidates: SummonsManView[];
+  picked: string[];
 }
 
 /** Ohlášení průchodu, na které hráč může odpovědět. */
@@ -83,29 +93,38 @@ export async function summonsDialogsForPlayer(playerId: string): Promise<Summons
     (d) => d.kind === 'summons' && summonsBody(d).vassalHouseId === own?.id,
   );
   if (open.length === 0) return [];
-  const men = await serviceMenOf(deps, { playerId, today: today.day });
-  const candidates = men.map((m) => ({
-    villageId: m.ref.villageId,
-    personId: m.ref.personId,
-    name: m.name,
-    age: ageYears(m.bornDay, today.day),
-    strength: Math.round(m.strength * 10) / 10,
-  }));
   const views: SummonsDialogView[] = [];
   for (const dialog of open) {
     const body = summonsBody(dialog);
     const lord = await deps.houses.byId(body.lordHouseId);
     const target = await deps.villages.find(body.targetVillageId);
+    // maximum (groups.md – 12j): vazal rozhodne sám – předvybraní jsou všichni, kdo můžou
+    const offer = await summonsOffer(deps, {
+      playerId,
+      today: today.day,
+      men: body.max ? 'max' : body.men,
+    });
+    const candidates = offer.candidates.map((m) => ({
+      villageId: m.ref.villageId,
+      personId: m.ref.personId,
+      name: m.name,
+      age: ageYears(m.bornDay, today.day),
+      strength: Math.round(m.strength * 10) / 10,
+      ...(m.rider ? { rider: true as const } : {}),
+      ...(m.escort ? { escort: true as const } : {}),
+    }));
+    const counted = candidates.filter((m) => (offer.riders ? m.rider : !m.escort)).length;
     views.push({
       dialogId: dialog.id,
       lordName: lord ? await houseName(deps, lord) : '',
       targetName: target?.name ?? '',
-      // maximum (groups.md – 12j): vazal rozhodne sám – předvybraní jsou všichni schopní služby
-      men: body.max ? candidates.length : body.men,
+      men: body.max ? counted : body.men,
       ...(body.max ? { max: true as const } : {}),
       days: body.days,
       stewardDay: summonsStewardDay(dialog),
+      ...(offer.riders ? { riders: true as const } : {}),
       candidates,
+      picked: offer.picked.map((r) => `${r.villageId}:${r.personId}`),
     });
   }
   return views;

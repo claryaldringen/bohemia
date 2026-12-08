@@ -2113,6 +2113,11 @@ jen pošle muže a nebo je sám vede“). Svolaní muži jdou jako nová skupina
     který svolání drží (`Dialog.playerId`), domov nové výpravy ves srazu. Skončí-li výprava dřív, než
     se záměr `muster` provede, muži jsou hned doma bez dalšího (`strandedIntents` – Posel, Výprava
     skončí dřív).
+- **Koně doprovodu** (groups.md – 12l) – `musterMen(…, escort)`: při odchodu (v zápisu vsi `join`)
+  dostanou muži doprovodu, kteří opravdu jdou, volné jezdecké koně vsi (`mountEscort` – v pořadí
+  `escort`), takže jsou ve výpravě jezdci jako muži rodu (`recruitOf` – `horseId`; osedlání jako
+  každý jezdec). `assignRiders` pár koně s člověkem mimo rodinu nechá, dokud je ten člověk
+  s výpravou (`isJourneyAway`); po návratu se kůň uvolní a ves ho přidělí jako dřív.
 - **Muži ze služby** – `leadServiceMen(deps, { playerId, villageId, men, order })`: pán vezme hosty
   své vsi druhu `service` (jen majitel sídla vsi; kdo hostem není, se přeskočí) do své výpravy –
   stojí u dvorce jeho vsi (`at`), jdou podle rozkazu; doma `away` `journey` místo `service`, pánova ves
