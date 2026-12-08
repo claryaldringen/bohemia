@@ -739,9 +739,10 @@ Martin 2. 11. 2026 – „ok“ (podrobnosti návrh Clauda):
     palisády ≈ 3 h a palisáda ≈ 1 den se 4 muži, val útokem do kopce čtvrtinovým tempem; od 8. 11. 2026 i žebříky, oheň, odkopání, podkop a zasypání příkopu;
   - **NPC velitel** útočí na nejslabší místo, nebo silné opevnění nenapadne a vezme, co je venku.
 - **Most a povodeň** (ve hře od 5. 12. 2026, [mosty](bridges.md)): stojící most mapy převede vojsko
-  přes vodu tempem vozové cesty; za povodně jsou brody a lávky zavřené (voda stojí 3 dny). Útočník
-  dřevěný most zapálí rozkazem „Zapálit most“, když u něj stojí a do 30 m od osy není obránce
-  (otepi 16 člověkohodin, hoří 8 hodin; kamenný zapálit nejde); obránce ho strhne jen předem
+  přes vodu tempem vozové cesty; za povodně jsou brody a lávky zavřené (voda stojí 3 dny). Dřevěný
+  most zapálí skupina rozkazem Útok na most – vojáci nanosí nejbližší slámu, seno či otepi, most
+  obloží a zapálí (Martin 8. 12. 2026, [mosty](bridges.md) – Zapálení; hoří 8 hodin; kamenný
+  zapálit nejde); obránce ho strhne jen předem
   příkazem vsi, v boji ho jen brání. Tempo vojska a výjezdu vojvody jde podle druhu cesty
   (vyšlapaná 1,5, upravená a vozová 1,7 – Martin 4. 12. 2026: „ano“).
 - Průlom zůstane po odchodu vojska ve vsi jako mezera a obyvatelé ho přednostně přestaví;
