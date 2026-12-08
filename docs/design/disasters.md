@@ -294,7 +294,9 @@ Martin, 27. 10. 2026: „Pojďme na požár“.
   **řetězově** – každá stavba, která chytí, zkusí své sousedy jednou, dokud ho rozestupy, zeleň
   a řetěz s vědry nezastaví (Martin, 27. 10. 2026: „Ano a ano“). Rozestupy domů jsou na hráči.
 - **Co shoří:** stavba (stav 0 → zbytek jámy jako po rozpadu) a **zásoby domu**: zrno mimo jámy,
-  maso a sýr **÷ počet obydlí**. **Zrno v zapečetěné jámě přečká.** **Stoh do 12 m** od hořící
+  maso a sýr – od 8. 12. 2026 podle toho, kdo v domě bydlí: každá potravina v poměru, v jakém ji
+  obyvatelé domu ve vsi spotřebují (Martin 8. 12. 2026: „ono spíš bude záležet na tom, kdo v domě
+  bydlel“; „Ano“ k návrhu Clauda – [skupiny](groups.md), řádek 61; dřív ÷ počet obydlí). **Zrno v zapečetěné jámě přečká.** **Stoh do 12 m** od hořící
   stavby shoří (seno ÷ počet stohů). **Shořelá dílna** odnese svou zásobu (kovárna uhlí, hřivny
   a houbu, hrnčířství keramiku). Obyvatelé bydlí u příbuzných (Rozpad domácnosti; návrh Clauda).
 - **Dům po požáru staví hráč** (Martin, 27. 10. 2026: „dům musí postavit hráč“): vyhořelé obydlí
