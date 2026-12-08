@@ -7,7 +7,7 @@ import {
   type WarSceneFighter,
   type WarSceneView,
 } from '@bohemia/game';
-import { breakoutOf, SCENE_HERD_MAX, sceneWarOf } from '../war-scene-view';
+import { SCENE_HERD_MAX, sceneWarOf } from '../war-scene-view';
 
 // Válka ve scéně vlastní mapy (war.md – Ve scéně – napojení na hru): odpověď serveru (už po mlze
 // války – packages/game `war-scene.test.ts`) se převede na snímek scény beze změny obsahu.
@@ -127,7 +127,7 @@ describe('sceneWarOf', () => {
   });
 });
 
-describe('kryt, vzdaní a „Probít se“ (fortifications.md – Obrana bez násobku 3)', () => {
+describe('kryt a vzdaní (fortifications.md – Obrana bez násobku 3)', () => {
   const battle = (fighters: WarSceneFighter[]): WarSceneView['battle'] => ({
     ticks: 40,
     outcome: 'ongoing',
@@ -157,20 +157,6 @@ describe('kryt, vzdaní a „Probít se“ (fortifications.md – Obrana bez ná
     expect(men[1]).toMatchObject({ state: 'fled', surrendered: true });
     expect(men[2]).not.toHaveProperty('cover');
     expect(men[2]).not.toHaveProperty('surrendered');
-  });
-
-  it('tlačítko jen obránci s opevněním s branou; důvod česky', () => {
-    const view: WarSceneView = { ...BASE, march: null, battle: battle([]) };
-    expect(breakoutOf(null)).toBeNull();
-    expect(breakoutOf(view)).toBeNull();
-    expect(breakoutOf({ ...view, breakout: { blocked: null } })).toEqual({ denied: null });
-    expect(breakoutOf({ ...view, breakout: { blocked: 'undefended' } })).toEqual({
-      denied: 'Nikdo nebrání hradbu.',
-    });
-    expect(breakoutOf({ ...view, breakout: { blocked: 'over' } })).toEqual({
-      denied: 'Boj neběží.',
-    });
-    expect(breakoutOf({ ...view, side: 'attack', breakout: { blocked: null } })).toBeNull();
   });
 });
 

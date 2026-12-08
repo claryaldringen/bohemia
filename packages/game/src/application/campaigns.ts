@@ -182,7 +182,7 @@ export interface AlarmOwnerPort {
 /**
  * Záměr hráče do tažení na takt teď + 2 (rozhodnutí 12) – nezávisí na tom, kdy ho worker
  * uvidí. Úložiště odmítne takt, který už je za kontrolním bodem (null). Ověření, smí-li hráč
- * záměr dát, dělá volající use-case (`orderBreakout`, příkaz obránce).
+ * záměr dát, dělá volající use-case (příkaz obránce `commandAlarm`).
  */
 export async function queueCampaignIntent(
   deps: { campaigns: Pick<CampaignRepository, 'addIntent'>; world: WorldClock },

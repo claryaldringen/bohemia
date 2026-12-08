@@ -1,5 +1,4 @@
 import {
-  BREAKOUT_BLOCKED,
   dateOfDayIndex,
   msOfTick,
   realTimeOf,
@@ -146,17 +145,4 @@ export function alarmOf(view: WarSceneView): SceneAlarm | null {
   }));
   if (refugees.length === 0 && messengers.length === 0) return null;
   return { tick: view.tick, refugees, messengers };
-}
-
-/**
- * Tlačítko „Probít se“ obránce na mapě své vsi (fortifications.md – Obrana bez násobku 3, Bod zlomu
- * a probíjení): null – ves nemá opevnění s branou nebo se u ní nebojuje (tlačítko chybí); jinak
- * důvod, proč rozkaz nejde (`denied` null – jde). Rozhodl server (`WarSceneView.breakout`).
- */
-export function breakoutOf(
-  view: WarSceneView | null | undefined,
-): { denied: string | null } | null {
-  if (!view || view.side !== 'defend' || !view.breakout) return null;
-  const blocked = view.breakout.blocked;
-  return { denied: blocked === null ? null : BREAKOUT_BLOCKED[blocked] };
 }

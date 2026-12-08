@@ -411,16 +411,9 @@ export type IntentBody =
    * drží ves mimo útočiště (war.md – Velení; fortifications.md – Postoje vsi s opevněním).
    */
   | { kind: 'plunder' }
-  /**
-   * Rozkaz obráncům napadené vsi „Probít se“ (fortifications.md – Obrana bez násobku 3, Bod zlomu
-   * a probíjení): obránci opevnění `fort` (pořadí na bojišti) se probijí branou na úseku `segment`,
-   * bez něj tou s nejméně útočníky (`breakoutGate` – i hlídanou). Dává ho přítomný držitel
-   * napadené vsi use-casem `orderBreakout` (jediný cizí záměr, který tažení přijme).
-   */
-  | { kind: 'breakout'; fort: number; segment?: number }
   /*
    * Záměry obránce varované vsi (war.md – Varování, poslové a útěk do hradiště; plán 2026-11-09):
-   * dává je hráč, kterému ves patří (`AlarmVillage.owner`), ne vůdce tažení – jako `breakout`.
+   * dává je hráč, kterému ves patří (`AlarmVillage.owner`), ne vůdce tažení.
    */
   /**
    * „Poslat posla“ – ves `village` pošle posla do hradiště pána: `personId` = muž, kterého hráč

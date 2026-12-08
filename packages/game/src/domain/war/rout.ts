@@ -124,17 +124,10 @@ function routFort(
 
 /**
  * Brána pro probíjení (návrh Clauda): s nejméně útočníky na nohou do 30 m (při shodě dřívější
- * v opevnění). Velitel obrany (`weakOnly`) jen volnou nebo slabě hlídanou – útočníků nejvýš
- * polovina proti probíjejícím, jinak null; rozkaz hráče (`weakOnly` false) jde i hlídanou branou
- * (návrh Clauda – přítomný hráč rozkáže sám, brána, kudy se dá nejlépe probít). Bez brány či
- * obránců na nohou null.
+ * v opevnění) – jen volná nebo slabě hlídaná: útočníků nejvýš polovina proti probíjejícím, jinak
+ * null. Bez brány či obránců na nohou null.
  */
-export function breakoutGate(
-  b: BattleState,
-  forts: readonly BattleFort[],
-  fort: number,
-  weakOnly = true,
-): number | null {
+function breakoutGate(b: BattleState, forts: readonly BattleFort[], fort: number): number | null {
   const gates = forts[fort]?.fort.gates ?? [];
   const men = fortDefenders(b, forts, fort).filter((f) => f.state === 'fight').length;
   if (gates.length === 0 || men === 0) return null;
@@ -150,76 +143,29 @@ export function breakoutGate(
       best = g.segment;
     }
   }
-  return !weakOnly || bestN <= WAR.breakout.weakGuardShare * men + 1e-9 ? best : null;
+  return bestN <= WAR.breakout.weakGuardShare * men + 1e-9 ? best : null;
 }
 
 /**
- * Proč obráncům za hradbou nejde rozkázat „Probít se“: boj neběží (`over`), nikdo nebrání hradbu
- * – žádný obránce se stanovištěm na nohou (`undefended`), obránci po bodu zlomu utíkají (`routed`),
- * už se probíjejí (`underway`).
+ * Velitel obrany rozkáže probíjení obráncům opevnění `fort` branou na úseku `segment`: brána se
+ * otevře, skupina se u ní shromáždí a probije se do nejbližšího lesa. Ne po bodu zlomu, bez brány
+ * na úseku ani bez obránců na nohou.
  */
-export type BreakoutBlock = 'over' | 'undefended' | 'routed' | 'underway';
-
-/** Rozkaz „Probít se“: opevnění, jehož obránci se probijí, nebo proč nejde. */
-export type BreakoutChoice = { fort: number } | { blocked: BreakoutBlock };
-
-/**
- * Komu hráč obránců rozkáže „Probít se“ (fortifications.md – Obrana bez násobku 3, Bod zlomu
- * a probíjení): opevnění s branou před bodem zlomu, které se ještě neprobíjí, s obránci na nohou
- * – při víc takových to s nejvíc obránci na nohou (návrh Clauda; při shodě dřívější). Jinak proč
- * ne (`BreakoutBlock`). Bojiště bez opevnění s branou – null (rozkaz není).
- */
-export function breakoutChoice(
-  b: Pick<BattleState, 'fighters' | 'outcome' | 'routed' | 'breakouts' | 'breakoutOrder'>,
-  forts: readonly BattleFort[],
-): BreakoutChoice | null {
-  const gated = forts.flatMap((bf, i) =>
-    bf.shapes.length > 0 && bf.fort.gates.length > 0 ? [i] : [],
-  );
-  if (gated.length === 0) return null;
-  if (b.outcome !== 'ongoing') return { blocked: 'over' };
-  const routed = new Set(b.routed ?? []);
-  const busy = new Set([
-    ...(b.breakouts ?? []).map((x) => x.fort),
-    ...(b.breakoutOrder ? [b.breakoutOrder.fort] : []),
-  ]);
-  const standing = gated.map((fort) => ({
-    fort,
-    men: fortDefenders(b, forts, fort).filter((f) => f.state === 'fight').length,
-  }));
-  let best: { fort: number; men: number } | null = null;
-  for (const x of standing) {
-    if (x.men === 0 || routed.has(x.fort) || busy.has(x.fort)) continue;
-    if (!best || x.men > best.men) best = x;
-  }
-  if (best) return { fort: best.fort };
-  if (standing.some((x) => x.men > 0 && busy.has(x.fort) && !routed.has(x.fort))) {
-    return { blocked: 'underway' };
-  }
-  return { blocked: gated.some((f) => routed.has(f)) ? 'routed' : 'undefended' };
-}
-
-/**
- * Rozkaz k probíjení obráncům opevnění `fort` branou na úseku `segment` (přítomný hráč, nebo velitel
- * obrany): brána se otevře, skupina se u ní shromáždí a probije se do nejbližšího lesa. Ne po bodu
- * zlomu, bez brány na úseku ani bez obránců na nohou. Vrací, zda rozkaz platí.
- */
-export function orderBreakout(
+function startBreakout(
   b: BattleState,
   field: BattleField,
   forts: readonly BattleFort[],
   fort: number,
   segment: number,
-): boolean {
+): void {
   const gate = forts[fort]?.fort.gates.find((g) => g.segment === segment);
-  if (!gate || b.outcome !== 'ongoing' || (b.routed ?? []).includes(fort)) return false;
-  if (!fortDefenders(b, forts, fort).some((f) => f.state === 'fight')) return false;
+  if (!gate || b.outcome !== 'ongoing' || (b.routed ?? []).includes(fort)) return;
+  if (!fortDefenders(b, forts, fort).some((f) => f.state === 'fight')) return;
   openGates(b, forts, fort, segment);
   b.breakouts = [
     ...(b.breakouts ?? []).filter((x) => x.fort !== fort),
     { fort, segment, to: nearestForestDoor(field.grid, { x: gate.x, z: gate.z }), tick: b.ticks },
   ];
-  return true;
 }
 
 /**
@@ -244,7 +190,7 @@ export function fortBreakpoints(
     if (share < WAR.breakout.lossShare - 1e-9) return;
     if ((b.breakouts ?? []).some((x) => x.fort === fi)) return;
     const segment = breakoutGate(b, forts, fi);
-    if (segment !== null) orderBreakout(b, field, forts, fi, segment);
+    if (segment !== null) startBreakout(b, field, forts, fi, segment);
   });
 }
 

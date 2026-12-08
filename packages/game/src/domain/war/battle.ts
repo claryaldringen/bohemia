@@ -70,11 +70,9 @@ import { WAR } from './rules-war';
 import { leadTo } from './npc-assault';
 import { inSight } from './sight';
 import {
-  breakoutGate,
   breakoutStep,
   fortBreakpoints,
   markTaken,
-  orderBreakout,
   startFlee,
   surrender,
   untakenForts,
@@ -297,11 +295,6 @@ export interface BattleState {
   routed?: number[];
   /** Probíjení obránců opevnění vybranou branou do lesa (rozkaz velitele obrany). */
   breakouts?: BattleBreakout[];
-  /**
-   * Rozkaz „Probít se“ od hráče obránců (záměr `breakout`), který takt teprve provede
-   * (`orderDefenderBreakout`); jinak chybí.
-   */
-  breakoutOrder?: { fort: number; segment?: number };
   /** Dobytá útočiště – útočník stojí uvnitř obvodu (opevnění, pořadí na bojišti); chybí = žádné. */
   taken?: number[];
   breaches: BattleBreach[];
@@ -1783,15 +1776,7 @@ export function battleTick(b: BattleState, field: BattleField, rng: Random): voi
   upgradeBreaches(b);
   const forts = breachedForts(field, b);
   closeGates(b, forts);
-  // rozkaz hráče obránců „Probít se“, pak bod zlomu – před stěnami taktu: útěk a probíjení
-  // otevřou brány (`rout.ts`)
-  if (b.breakoutOrder) {
-    const o = b.breakoutOrder;
-    delete b.breakoutOrder;
-    // hráč rozkáže sám – i hlídanou branou, kudy se dá nejlépe probít (`breakoutGate`)
-    const gate = o.segment ?? breakoutGate(b, forts, o.fort, false);
-    if (gate !== null) orderBreakout(b, field, forts, o.fort, gate);
-  }
+  // bod zlomu – před stěnami taktu: útěk a probíjení otevřou brány (`rout.ts`)
   breakpoints(b, field, forts);
   breakoutStep(b, forts);
   const walls = wallsOf(forts, new Set(b.closedGates), field.day, moatFills(b));
@@ -1977,21 +1962,4 @@ export function commandFighter(
  */
 export function untakenRefuges(field: BattleField, b: BattleState): number[] {
   return untakenForts(b, breachedForts(field, b));
-}
-
-/**
- * Rozkaz „Probít se“ obráncům opevnění `fort` (fortifications.md – Obrana bez násobku 3, Bod zlomu
- * a probíjení): branou na úseku `segment`, jinak tou s nejméně útočníky do 30 m – i hlídanou,
- * rozkaz dává hráč (`breakoutGate`). Mění `b`; vrací, zda rozkaz platí (před bodem zlomu, s branou
- * a s obránci na nohou).
- */
-export function orderDefenderBreakout(
-  b: BattleState,
-  field: BattleField,
-  fort: number,
-  segment?: number,
-): boolean {
-  const forts = breachedForts(field, b);
-  const gate = segment ?? breakoutGate(b, forts, fort, false);
-  return gate !== null && orderBreakout(b, field, forts, fort, gate);
 }

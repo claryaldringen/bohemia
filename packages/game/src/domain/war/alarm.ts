@@ -50,12 +50,12 @@ export function isAlarmIntent(body: IntentBody): body is AlarmIntentBody {
 }
 
 /**
- * Dává záměr obránce, ne vůdce tažení (`breakout` – držitel napadené vsi, `alarm-*` – majitel
- * varované vsi, `turn-back` se `surrender` – držitel cíle dal Začít znovu)? Tažení přijme záměr
- * obránce jen od cizího hráče, ostatní jen od vůdce.
+ * Dává záměr obránce, ne vůdce tažení (`alarm-*` – majitel varované vsi, `turn-back` se `surrender`
+ * – držitel cíle dal Začít znovu)? Tažení přijme záměr obránce jen od cizího hráče, ostatní jen
+ * od vůdce.
  */
 export function isDefenderIntent(body: IntentBody): boolean {
-  return body.kind === 'breakout' || isSurrenderIntent(body) || isAlarmIntent(body);
+  return isSurrenderIntent(body) || isAlarmIntent(body);
 }
 
 /** Ves cíle se vzdala (Začít znovu obránce – `turn-back` se `surrender`) – záměr obránce. */

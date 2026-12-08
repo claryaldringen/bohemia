@@ -7,8 +7,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   (`getVillageView`, `selectVillage`, `getPanelOptions`, `getChronicle`, `getNotices`,
   `chooseLanguageAction`; ořez pohledu o to, co klient zná), `village.ts` (stavby, pole, cesty,
   osoby, odchody, `foundVillage`, `restartGame`, `placePier` – molo na břehu řeky, natočení k vodě
-  dopočítá server, …), `fortification.ts` (hradby), `army.ts`
-  (panel vojska, tažení, pokyny, `orderBreakout`), `alarm.ts`, `house.ts` (rod, pozvánky, jednání,
+  dopočítá server, …), `fortification.ts` (hradby), `alarm.ts`
+  (varování vsi, Vrátit se), `house.ts` (rod, pozvánky, jednání,
   stížnosti, správce, nováček), `market.ts` (`getMarketOverview`, `sendMarketExpedition`,
   `orderArms`, `offerSlaves` – trh),
   `vassalage.ts` (odvody, svolání, průchody, odúmrť, ochrana),
@@ -29,7 +29,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   nabídka, rod, válka a odvody se střídají; průchody, ochrana, `warAction`, dialog Odvody),
   `use-player-notices.ts` (`noticeTick`, `showPlayerNotices`, `openNoticePanel`),
   `use-history-panels.ts` (kronika a upozornění, `closeNoticesRef`, zkratky J / U; panel Kronika `hud/ChroniclePanel.tsx` je standardní dialog `hud/Dialog.tsx` (společný s nabídkou hry: titulek, křížek vpravo nahoře „Zavřít (Esc)“, závoj, klik mimo a Esc zavírají, obsah se posouvá; kronika je široká 48 rem, nejvýš 92 % šířky okna) – a záznamy jednoho dne seskupuje pod jedno datum, `groupByDay`),
-  `use-war-watch.ts` (`useWarScene` → `setWar`, „Probít se“),
+  `use-war-watch.ts` (`useWarScene` → `setWar`, lidé vsi v boji nájezdu),
   `use-line-naming.ts` (jména rodu, `founderNameRef`), `use-pending-sites.ts`
   (staveniště čekající na server, `sceneVillage`, `placementScene`, `buildDwelling` …),
   `use-scene-sync.ts` (hodiny, ves a návrat R do scény; e2e háčky scény), `use-selection.ts`
@@ -1239,8 +1239,7 @@ Zrušeno (groups.md, bod 1 a 3; Martin 6. 12. 2026: „Tažení jako samostatná
 je rozkaz Útok pro skupinu vedenou ve scéně; panel Vojsko a mapa tažení zmizí“): panel Vojsko
 (tlačítko `manor-army` v `ManorPanel`), plán a vyslání tažení, výběr cíle hlídky v panelu, nábor
 dobrovolníků a nucených. Útok na ves i na hlídku je rozkaz Útok skupiny ve scéně (sekce „Útok
-v rozhraní“ níž, `journey.md` – Útok skupiny na ves). Server actions pro tažení smazány, `orderBreakout`
-(Probít se) je v `app/game/actions/alarm.ts`.
+v rozhraní“ níž, `journey.md` – Útok skupiny na ves). Server actions pro tažení smazány.
 
 ## Válka ve scéně a zrušená mapa tažení (úloha 6.14)
 
@@ -1400,8 +1399,7 @@ celý den).
 ## Cizí mapa ve scéně (zrušeno pro tažení)
 
 Cizí mapa ze sledování tažení (oko, mapa tažení a jejich hook) zrušena
-(groups.md, bod 1; Martin 6. 12. 2026) – `use-war-watch.ts` kreslí válku jen na mapě sídla a rozkaz
-„Probít se“. Zůstává cizí mapa výjezdu a výpravy:
+(groups.md, bod 1; Martin 6. 12. 2026) – `use-war-watch.ts` kreslí válku jen na mapě sídla. Zůstává cizí mapa výjezdu a výpravy:
 
 - **Výjezd vojvody** jde za vojvodou stejně – `ForeignJourneyScene` (journey.md – Scéna cizí mapy).
   **Známá mapa z domova** (journey.md – Známá mapa): oko `KnownMapEye` u rodu v panelu Rod a vazalové
@@ -1623,21 +1621,13 @@ Mor, dobytčí mor a sarančata ve webu; scéna je v `scene-village.md` (Mor a d
   Kupci z dálkové karavany mají ve zprávě o vsi (`MarketArrivalNote.buysFood`) ikonu `food` „Kupují
   jídlo na cestu“ (`MarketPanel.tsx`). Testy: `MarketPanel.test.tsx`.
 
-## Rozkaz „Probít se“ (fortifications.md – Obrana bez násobku 3, `hud/BreakoutButton.tsx`)
+## Rozkaz „Probít se“ (zrušeno)
 
-Obránce sleduje boj u své vsi ve scéně (`useWarScene`); `breakoutOf(warScene)`
-(`lib/war-scene-view.ts`) z `WarSceneView.breakout` – null (ves bez opevnění s branou, nebojuje se,
-pohled útočníka) = tlačítko chybí, jinak důvod (`BREAKOUT_BLOCKED` z jádra – „Boj neběží.“, „Nikdo
-nebrání hradbu.“, „Obránci utíkají.“, „Obránci se už probíjejí.“) nebo null. `BreakoutButton`
-(`data-testid="breakout"`, vlevo pod lištou – návrh Clauda, obrana jiný panel boje nemá): ikona
-`public/icons/resources/breakout.png` (palisáda s otevřenou bránou a šipka ven, CC0, `LICENSES.md`),
-název v `Tooltip`, důvod červeně (`denied`); bez práva `war` zašedne s důvodem práva. Klik → server
-action `orderBreakout({ villageId })`; po odeslání zašedne („Obránci se už probíjejí.“), chyba serveru
-se ukáže stejně – platí, dokud server nepošle jiný důvod, nejdéle 10 s. Test:
-`BreakoutButton.behavior.test.tsx`, `war-scene-view.test.ts` (`breakoutOf`); e2e `multiplayer-war.spec.ts`
-– „obránce za hradbou s branou rozkáže ‚Probít se‘“ (boj zapsaný do kontrolního bodu bez workeru, klik
-→ řádek `campaign_intent` s `breakout` od hráče B; obránce v krytu a vzdaný ve scéně, snímek
-`probijeni.png` v `test-results`). Popisek tlačítka u levého okraje: `Tooltip` `below-right`.
+Zrušeno (fortifications.md – Rozkaz hráče „Probít se“ – zrušen; Martin 8. 12. 2026: „Ano, tlačítko
+probít se zrušíme“): tlačítko obránce za hradbou, jeho server action, use-case i ikona. Obránce vede
+své lidi v boji nájezdu sám jako v 0 A.D. – vybere je a pošle, kam chce (groups.md, bod 7;
+`use-war-watch.ts`). Samostatné probíjení velitele obrany při 30 % ztrát zůstává (war.md – Kryt pod
+palbou, bod zlomu za hradbou a probíjení).
 
 ## Varování a útěk v rozhraní (war.md – Varování, poslové a útěk do hradiště; plán 2026-11-09)
 
@@ -1660,7 +1650,7 @@ každý, kdo ves vidí (i bez práva `war` – ikony zašedne důvod práva), ci
   (tvar `lib/alarm-input.ts`), `returnFromRefuge({ villageId })` → `{ ok, arrivesDay }`. Obě akce
   jdou přes `unlockedAction` ve `village.ts` (klíče `ACTION_RIGHTS.commandAlarm` a
   `returnFromRefuge` – právo `war`) **bez zámku hráče**: příkaz je záměr do tažení na takt teď + 2
-  (jako „Probít se“) a návrat si bere zámek držitele hradiště sám (jeden zámek, nikdy vnořený;
+  a návrat si bere zámek držitele hradiště sám (jeden zámek, nikdy vnořený;
   `exclusivePlayer` – i fronta v procesu). Test `action-rights.test.ts` hlídá i `unlockedAction`.
 - **Klient:** `lib/alarm-view.ts` (čistý modul) – názvy ikon `ALARM_LABELS` doslovně ze specu,
   `alarmOptionText` (důvod u kurzoru – „Nestihnou to – vojsko tu bude za ≈ 2 dny, z mapy jim to
@@ -1701,7 +1691,7 @@ to – vojsko tu bude za ≈ 2 dny, z mapy jim to potrvá ≈ 3 dny.“):
   (Martin 14. 11. 2026: hráč ve své vsi ji ovládá).
 - Klik pošle akci jednou a zašedne svou skupinu (posel, útěk, návrat, doména) s větou, co se děje
   („Posel už běží.“, „Lidé už odešli.“, „Lidé se už vracejí.“), nebo s chybou serveru – dokud se
-  otisk stavu ze serveru nezmění (`stateKey`), nejdéle 10 s (vzor `BreakoutButton`). Bez práva `war`
+  otisk stavu ze serveru nezmění (`stateKey`), nejdéle 10 s. Bez práva `war`
   zašednou všechny ikony s důvodem práva (`useRightDenied('war')`).
 - **`useAlarmActions`:** `useAlarm` se ptá jen s otevřeným panelem dvorce (vybrané obydlí =
   `view.manor.dwellingId`); akce `commandAlarm` / `returnFromRefuge` – chyba i řádkem nahoře, po
@@ -2143,7 +2133,7 @@ ve hře.
   `fort-moat`, brány `fort-gate` (`FORT_GATE_ICON` – dřív `house/gate.svg`; panel rodu má pro Blokovat
   vlastní `house/gate.png`), `gate-pincer`, `gate-tower`, `fort-occupancy`, postupy útočníka `assault-ladder`,
   `assault-axe`, `assault-fire`, `assault-spade`, `stone`, `demolish`.
-- **Jinde:** `breakout` (Probít se), `chronicle` a `bell` (lišta a hlavičky panelů), `abandon-structure`,
+- **Jinde:** `chronicle` a `bell` (lišta a hlavičky panelů), `abandon-structure`,
   `restore` (`StructureUseButtons`), `abandon-part` (`AbandonPartButton`), portrét `build/lom.png`.
 - Všechny v `public/icons/resources/*.png` (lom v `build/`), zdroj v `public/icons/LICENSES.md`.
   Jen vybrané: `blender -b --factory-startup --python tools/blender/icons.py -- apps/web/public/icons

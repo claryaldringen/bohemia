@@ -3,7 +3,7 @@ import type { NewVillageEvent } from '../../village/core/inbox';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { Dwelling, Person, VillageState } from '../../village/types';
 import { stepCampaign } from '../campaign';
-import type { CampaignMap, CampaignState, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignState, CampaignWorld, IntentBody } from '../campaign-types';
 import { MarchGridMemo } from '../march-grid';
 import { sendGroup } from '../movement';
 import { npcIntents } from '../npc-commander';
@@ -307,9 +307,11 @@ describe('NPC velitel – palisáda s ochozem (kryt pod palbou, bod zlomu jen v 
     expect(whole.villageEvents.some((e) => e.body.kind === 'raid-result')).toBe(true);
   });
 
-  // rozkaz „Probít se“ dává držitel napadené vsi (cizí hráč tažení – `orderBreakout`); jiné cizí
-  // záměry ani `breakout` od vůdce tažení tažení nepřijme
-  it('záměr „Probít se“ od obránce provede takt, od vůdce tažení ne', () => {
+  // rozkaz hráče „Probít se“ je zrušený (fortifications.md – Rozkaz hráče „Probít se“ – zrušen,
+  // Martin 8. 12. 2026): starý záměr `breakout` z uloženého tažení se ignoruje – od obránce
+  // i od vůdce tažení
+  it('starý záměr „Probít se“ tažení ignoruje', () => {
+    const OLD_BREAKOUT = { kind: 'breakout', fort: 0 } as unknown as IntentBody;
     const { state: s } = stepInChunks(start, start.tick + 50_000, {
       chunk: 200,
       world: fortWorld,
@@ -322,13 +324,10 @@ describe('NPC velitel – palisáda s ochozem (kryt pod palbou, bod zlomu jen v 
       stepCampaign(
         s,
         s.tick + 3,
-        [
-          ...SET_OUT,
-          { tick: s.tick + 2, seq: 99, byPlayer: by, body: { kind: 'breakout', fort: 0 } },
-        ],
+        [...SET_OUT, { tick: s.tick + 2, seq: 99, byPlayer: by, body: OLD_BREAKOUT }],
         fortWorld,
       ).state;
-    expect(order('p9').battle?.breakouts?.[0]?.fort).toBe(0);
+    expect(order('p9').battle?.breakouts).toBeUndefined();
     expect(order('p1').battle?.breakouts).toBeUndefined();
   });
 });

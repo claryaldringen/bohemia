@@ -41,7 +41,7 @@ import type { VillageRecord } from './villages';
 // vším (zašedlé s důvodem, když nejde – „Pán nemá hradiště“, „Nestihnou to“ s odhadem času), po
 // útěku Vrátit se“; plán 2026-11-09 – Úloha 12). Co ves může, počítá táž doména jako tažení
 // (`alarmChoices` – pravidlo správce), nad posledním kontrolním bodem tažení; příkaz jde jako záměr
-// do tažení na takt teď + 2 (jako `orderBreakout`) a tažení ho ověří znovu. Nevarovaná ves o vojsku
+// do tažení na takt teď + 2 (`queueCampaignIntent`) a tažení ho ověří znovu. Nevarovaná ves o vojsku
 // neví – pohled ji nerozliší od vsi, na kterou nikdo netáhne (mlha války).
 
 /** Volba při varování (ikony v panelu vsi). */
@@ -601,8 +601,8 @@ function intentOf(villageId: string, command: AlarmCommand): AlarmIntentBody {
 /**
  * Příkaz obránce varované vsi (ikony v panelu vsi): právo `war` (`ACTION_RIGHTS.commandAlarm` –
  * správce cizí vsi ho nemá), tažení s nejnovějším varováním vsi, volba znovu nad posledním
- * kontrolním bodem (zablokovaná – důvod, žádný záměr) a záměr `alarm-*` na takt teď + 2 jako
- * `orderBreakout`. Bez zámku vsi – stav vsi se nemění a příkaz nesmí čekat na dopočet.
+ * kontrolním bodem (zablokovaná – důvod, žádný záměr) a záměr `alarm-*` na takt teď + 2
+ * (`queueCampaignIntent`). Bez zámku vsi – stav vsi se nemění a příkaz nesmí čekat na dopočet.
  */
 export async function commandAlarm(
   deps: CommandAlarmDeps,

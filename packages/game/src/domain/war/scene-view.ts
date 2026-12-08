@@ -32,7 +32,6 @@ import { nearestReachableForest } from './forest-doors';
 import type { BattleLadder } from './ladders';
 import type { MarchGrid, Pos } from './march-grid';
 import { WAR } from './rules-war';
-import { breakoutChoice, type BreakoutBlock } from './rout';
 import type { SeenCell } from './seen';
 import { inSight } from './sight';
 
@@ -237,12 +236,6 @@ export interface WarSceneView {
   /** Obránce na mapě své vsi: útěk vsi do lesa se stády. Chybí – nikdo neutekl. */
   flight?: WarSceneFlight;
   /**
-   * Obránce na mapě své vsi s opevněním s branou při boji (fortifications.md – Obrana bez násobku
-   * 3, Bod zlomu a probíjení): rozkaz „Probít se“ jde (`blocked` null), nebo proč ne
-   * (`breakoutChoice`). Chybí – ves nemá opevnění s branou, nebo se nebojuje.
-   */
-  breakout?: { blocked: BreakoutBlock | null };
-  /**
    * Průvody uprchlíků na mapě (Ú14): vlastní vždy, cizí jen v dohledu (`inSight`). Chybí – žádný
    * vidět není.
    */
@@ -358,8 +351,6 @@ export function warSceneView(state: SceneHost, input: WarSceneInput): WarSceneVi
   if (buildings.length > 0) view.buildings = buildings;
   const flight = side === 'defend' && onTarget ? flightView(state, input) : null;
   if (flight) view.flight = flight;
-  const breakout = side === 'defend' && shown ? breakoutChoice(shown, input.forts) : null;
-  if (breakout) view.breakout = { blocked: 'blocked' in breakout ? breakout.blocked : null };
   if (alarm.refugeMarch) view.refugeMarch = alarm.refugeMarch;
   if (alarm.messengers) view.messengers = alarm.messengers;
   return view;

@@ -1,15 +1,13 @@
 import 'server-only';
 import {
-  orderBreakout,
   warSceneFor,
   type MarchGrid,
-  type OrderBreakoutDeps,
   type WarSceneDefender,
   type WarSceneView,
 } from '@bohemia/game';
 import { currentWorld, LruCache } from '@bohemia/server';
 import { campaignCells } from './campaign';
-import { gameDeps, playerToday, villageRightsDeps } from './game';
+import { gameDeps } from './game';
 
 // Válka ve scéně vlastní mapy (war.md – Ve scéně – napojení na hru): composition root use-casu
 // `warSceneFor`. Herní logika i mlha války jsou v `packages/game` (`domain/war/scene-view.ts`).
@@ -47,33 +45,4 @@ export function warSceneForPlayer(
   settlementId: string,
 ): Promise<WarSceneView | null> {
   return warSceneFor(warSceneDeps(), { playerId, settlementId });
-}
-
-function breakoutDeps(): OrderBreakoutDeps {
-  return {
-    ...villageRightsDeps(),
-    campaigns: gameDeps().campaigns,
-    cells: campaignCells(),
-    world: currentWorld(),
-  };
-}
-
-/**
- * Rozkaz „Probít se“ obráncům vsi `villageId` (fortifications.md – Obrana bez násobku 3, Bod zlomu
- * a probíjení): use-case `orderBreakout` ověří právo `war` a boj a zapíše záměr do tažení na takt
- * teď + 2. Bez zámku vsi – stav vsi se nemění a rozkaz v boji nesmí čekat na dopočet.
- */
-export async function orderBreakoutForPlayer(
-  playerId: string,
-  villageId: string,
-): Promise<{ ok: true } | { error: string }> {
-  const today = await playerToday(playerId);
-  if (!today.ok) return { error: today.error };
-  const result = await orderBreakout(breakoutDeps(), {
-    playerId,
-    villageId,
-    today: today.day,
-    nowMs: Date.now(),
-  });
-  return result.ok ? { ok: true } : { error: result.reason };
 }

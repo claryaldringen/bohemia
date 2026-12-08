@@ -176,8 +176,7 @@ export function campaignFinished(state: CampaignState): boolean {
 
 /**
  * Dopočte tažení z `state` do taktu `toTick` (včetně). Záměry s taktem nejvýš `state.tick`
- * (v minulosti) a cizí záměry se zahodí – kromě záměrů obránce (`isDefenderIntent`): rozkaz
- * obráncům `breakout` dává držitel napadené vsi (právo ověřil use-case `orderBreakout`), `alarm-*`
+ * (v minulosti) a cizí záměry se zahodí – kromě záměrů obránce (`isDefenderIntent`): `alarm-*` dává
  * majitel varované vsi – nikdy vůdce tažení; ostatní platí přesně ve svém taktu v pořadí `seq`.
  * Chybí-li mapa nebo ves (`waiting`), výsledek je stav na konci posledního celého taktu.
  * S `pauseOnAsk` (worker) skončí i po taktu, ve kterém se varovaná ves zeptala na přítomnost hráče
@@ -678,14 +677,6 @@ function applyBody(
       s.surrendered = body.choice;
       return;
     case 'presence':
-      return;
-    case 'breakout':
-      // rozkaz obráncům – platí na začátku příštího taktu boje (`battleTick` má bojiště)
-      if (s.phase !== 'raiding' || s.battle?.outcome !== 'ongoing') return;
-      s.battle.breakoutOrder = {
-        fort: body.fort,
-        ...(body.segment === undefined ? {} : { segment: body.segment }),
-      };
       return;
     case 'plunder':
       // jen NPC velitel: silné opevnění nenapadne a drží ves mimo útočiště (war.md – Velení)

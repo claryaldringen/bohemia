@@ -3987,7 +3987,7 @@ PREMIUM = {
 # Ikony, které nejdřív vznikly jako ruční SVG (7.–9. 11. 2026) – Martin 9. 11. 2026: „ano“ k jejich
 # předělání v Blenderu stejně jako ostatní ikony (o ruční ikoně opevnění 8. 11.: „vůbec nevypadá
 # jako ostatní ikonky“). Panel úseku hradby (druhy, val, příkop, brány, obsazení, postupy útočníka),
-# kámen, zbourat / opustit / vrátit stavbu, opustit díl, Probít se, Kronika, Upozornění a portrét
+# kámen, zbourat / opustit / vrátit stavbu, opustit díl, Kronika, Upozornění a portrét
 # lomu. Díly opevnění a obléhání jsou modely scény (`models/fortifications/`, `models/siege/`).
 
 SIEGE = os.path.join(ROOT, "apps/web/public/models/siege")
@@ -4432,23 +4432,6 @@ def icon_demolish():
     return True
 
 
-def icon_breakout():
-    """Probít se: palisáda s bránou otevřenou ven a červená šipka z brány ven."""
-    rng = random.Random(20)
-    parts = fort_parts()
-    palisade_run(parts, seg_points((-5.0, 0.0), (-2.35, 0.0)), rng)
-    palisade_run(parts, seg_points((2.35, 0.0), (5.0, 0.0)), rng)
-    gate(parts, 0, 0, open_angle=1.15)
-    arrow = bmesh.new()
-    lying_plate(arrow, flat_arrow((0.0, 1.6), (0.0, -5.4), 1.5, 3.4, 2.3), 0.9, 0.36)
-    bmesh.ops.recalc_face_normals(arrow, faces=arrow.faces)
-    to_obj(arrow, "arrow", glow_mat("out", (0.85, 0.12, 0.06), 0.5), smooth=False)
-    hud_light()
-    camera([Vector((-5.0, -5.6, 0)), Vector((5.0, 0.4, 0)), Vector((-5.0, 0.4, 4.2)), Vector((5.0, -5.6, 0))],
-           az=14, el=36, margin=0.98)
-    return True
-
-
 def page_z(u):
     """Výška stránky otevřené knihy ve vzdálenosti `u` (0 hřbet, 1 okraj)."""
     return 0.06 + 0.22 * (1 - (1 - u) ** 3) - 0.05 * u ** 4
@@ -4724,7 +4707,7 @@ def wax_mat(name="wax"):
 
 
 def red_mark(name="red"):
-    """Červená šipka ven (poslat muže na ochranu) – stejná jako šipka Probít se."""
+    """Červená šipka ven (poslat muže na ochranu)."""
     return glow_mat(name, (0.85, 0.12, 0.06), 0.5)
 
 
@@ -5546,7 +5529,7 @@ def runner(loc=(0.0, 0.0, 0.0), turn=-100.0, scale=1.0):
 
 
 def hillfort_gate(rng, half=3.4):
-    """Brána hradiště dokořán mezi dvěma úseky palisády (jako Probít se, bez šipky)."""
+    """Brána hradiště dokořán mezi dvěma úseky palisády."""
     parts = fort_parts()
     palisade_run(parts, seg_points((-half, 0.0), (-2.35, 0.0)), rng)
     palisade_run(parts, seg_points((2.35, 0.0), (half, 0.0)), rng)
@@ -6546,7 +6529,6 @@ HUD = {
     "lime": icon_lime,
     "sand": icon_sand,
     "demolish": icon_demolish,
-    "breakout": icon_breakout,
     "chronicle": icon_chronicle,
     "bell": icon_bell,
     "abandon-structure": icon_abandon_structure,

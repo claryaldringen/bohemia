@@ -18,7 +18,6 @@ import { ForeignJourneyScene } from './ForeignJourneyScene';
 import { KnownMapContext } from './hud/KnownMapEye';
 import { GameView } from './GameView';
 import { ScenePerfPanel, usePerfFlag } from './ScenePerfPanel';
-import { BreakoutButton } from './hud/BreakoutButton';
 import { BuildGrid } from './hud/BuildGrid';
 import { CursorReason } from './hud/CursorReason';
 import { ChurchConfirm } from './hud/ChurchConfirm';
@@ -453,9 +452,6 @@ export function VillageGame({
             }}
             devTime={devMode ? { pending: dev.skipping, onSkip: dev.skipTimeBy } : null}
           />
-          {war.breakout && (
-            <BreakoutButton denied={war.breakout.denied} onOrder={war.orderDefenderBreakout} />
-          )}
           <Minimap
             landscape={decoded}
             scene={scene}

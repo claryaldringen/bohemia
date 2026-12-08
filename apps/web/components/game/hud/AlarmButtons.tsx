@@ -29,8 +29,7 @@ import { useRightDenied } from './rights';
 // Varování a útěk v panelu dvorce (war.md – Varování, poslové a útěk do hradiště; plán 2026-11-09 –
 // Úloha 13): řádek pod postojem vsi, jen když ves o cizím vojsku ví nebo má lidi na útěku. Jako
 // v 0 A.D. jen ikony – název, odhad a důvod (červeně) v popisku. Po odeslání ikona zašedne, dokud
-// server neukáže jiný stav (nejdéle 10 s – vzor `BreakoutButton`); bez práva `war` zašedne
-// s důvodem práva.
+// server neukáže jiný stav (nejdéle 10 s); bez práva `war` zašedne s důvodem práva.
 
 /** Ikony (vlastní rendery z Blenderu – `tools/blender/icons.py`, `public/icons/LICENSES.md`). */
 export const ALARM_ICONS: Readonly<Record<AlarmChoice | 'return' | 'domain', string>> = {

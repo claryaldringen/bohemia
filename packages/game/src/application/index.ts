@@ -131,7 +131,6 @@ export * from './map-sight';
 export * from './village-place';
 export * from './neighbour-trails';
 export * from './war-scene';
-export * from './order-breakout';
 export * from './refuge-return';
 export * from './alarm-view';
 export * from './passages';
