@@ -60,10 +60,14 @@ interface World {
   log: string[];
 }
 
-/** Držitel `OWNER` s vsemi `states` na políčkách (i, 0); `others` – vsi jiných držitelů. */
+/**
+ * Držitel `OWNER` s vsemi `states` na políčkách (i, 0) – nebo na `opts.cells`; `others` – vsi jiných
+ * držitelů; `opts.worldSeed` – seed světa zásilek (řeky kostry).
+ */
 async function world(
   states: VillageState[],
   others: { ownerId: string; state: VillageState }[] = [],
+  opts: { cells?: { x: number; y: number }[]; worldSeed?: number } = {},
 ): Promise<World> {
   const settlements = new InMemorySettlements();
   const villages = new InMemoryVillages();
@@ -71,8 +75,15 @@ async function world(
   const rounds = new InMemoryDomainFood();
   const ids: string[] = [];
   for (const [i, state] of states.entries()) {
-    const s =
-      i === 0
+    const cell = opts.cells?.[i];
+    const s = cell
+      ? (await settlements.create({
+          ownerId: OWNER,
+          landscapeSeed: 11 + i,
+          layerVersions: CURRENT_LAYER_VERSIONS,
+          worldCell: cell,
+        }))!
+      : i === 0
         ? await settlements.seatAtOrigin({
             ownerId: OWNER,
             landscapeSeed: 11,
@@ -111,6 +122,7 @@ async function world(
         settlements,
         locks: new InMemoryPlayerLock(),
         now: () => new Date(0),
+        ...(opts.worldSeed !== undefined ? { worldSeed: opts.worldSeed } : {}),
       },
       rounds,
       log: (message) => log.push(message),
@@ -399,5 +411,90 @@ describe('sendDomainFood s posunem času hráče', () => {
       refId: domainFoodRef(600, a, b),
       sentDay: OCT_2,
     });
+  });
+});
+
+describe('sendDomainFood – čluny po řece (boats.md – Vozí všechno, co vůz)', () => {
+  // svět 4242: z políčka 1,1 teče řeka kostry na východ do 2,1 (nearby.test.ts) – dárce na 1,1
+  const RIVER = {
+    worldSeed: 4242,
+    cells: [
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+    ],
+  };
+
+  /** Dárce s malou společnou prací (po zemi unese málo), s molem a `boats` čluny doma. */
+  function riverDonor(boats: number): VillageState {
+    const s = village(OCT_2, RICH);
+    s.commonLaborYearly = 1;
+    s.piers = [{ id: 1, position: { x: 10, z: 10, rotation: 0 }, builtDay: OCT_2 - 100 }];
+    s.boats = Array.from({ length: boats }, (_, i) => ({ id: i + 1, builtDay: OCT_2 - 50 }));
+    return s;
+  }
+
+  /** Jídlo domény z dárce `donor` do chudé vsi po proudu. */
+  async function riverRound(donor: VillageState): Promise<{ w: World; need: number }> {
+    const w = await world([donor, village(OCT_2, POOR)], [], RIVER);
+    const need = domainNeedKg((await w.villages.find(w.ids[1]!))!.state, OCT_2);
+    await sendDomainFood(w.deps, { today: OCT_2 });
+    return { w, need };
+  }
+
+  it('ves u řeky s čluny u mola pošle obilí nad mez po zemi – člunem, bez dobytka', async () => {
+    const land = await riverRound(riverDonor(0));
+    const boat = await riverRound(riverDonor(2));
+    const [a, b] = boat.w.ids as [string, string];
+    // bez člunů mez po zemi potřebu nepokryje
+    expect(land.w.shipments.rows).toHaveLength(1);
+    const byLand = land.w.shipments.rows[0]!;
+    expect(foodKg(byLand)).toBeLessThan(land.need - 1);
+    // s čluny dojde víc obilí – celá potřeba – a zásilka jede člunem
+    expect(boat.w.shipments.rows).toHaveLength(1);
+    const row = boat.w.shipments.rows[0]!;
+    expect(row).toMatchObject({
+      fromVillageId: a,
+      toVillageId: b,
+      refId: domainFoodRef(600, a, b),
+    });
+    expect(row.body.grainKg).toBeGreaterThan(byLand.body.grainKg);
+    expect(row.body.grainKg).toBe(Math.floor(boat.need));
+    expect(Object.values(row.body.cattle).every((n) => n === 0)).toBe(true);
+    const trip = (await boat.w.villages.find(a))!.state.trade?.expeditions.find(
+      (e) => e.kind === 'shipment',
+    );
+    expect(trip?.boats?.length).toBeGreaterThan(0);
+    expect(boat.w.log).toEqual([]);
+  });
+
+  it('k jednomu ze dvou příjemců řeka nevede – mez po zemi, stejné zásilky jako bez člunů', async () => {
+    // 1,0 na řece neleží – dodávka tam pojede po zemi
+    const cells = [...RIVER.cells, { x: 1, y: 0 }];
+    const run = async (boats: number): Promise<World> => {
+      const w = await world([riverDonor(boats), village(OCT_2, POOR), village(OCT_2, POOR)], [], {
+        cells,
+        worldSeed: RIVER.worldSeed,
+      });
+      await sendDomainFood(w.deps, { today: OCT_2 });
+      return w;
+    };
+    const withBoats = await run(2);
+    const without = await run(0);
+    expect(withBoats.shipments.rows.length).toBeGreaterThan(0);
+    expect(withBoats.shipments.rows.map((r) => r.body)).toEqual(
+      without.shipments.rows.map((r) => r.body),
+    );
+    expect(withBoats.log).toEqual([]);
+  });
+
+  it('bez seedu světa (řeka neznámá) i s čluny jako dosud – po zemi', async () => {
+    const plain = await world([riverDonor(2), village(OCT_2, POOR)], [], {
+      cells: RIVER.cells,
+    });
+    await sendDomainFood(plain.deps, { today: OCT_2 });
+    const land = await riverRound(riverDonor(0));
+    expect(plain.shipments.rows.map((r) => r.body)).toEqual(
+      land.w.shipments.rows.map((r) => r.body),
+    );
   });
 });

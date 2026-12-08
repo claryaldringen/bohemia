@@ -2,17 +2,20 @@ import { dateOfDayIndex } from '../domain/calendar';
 import {
   DOMAIN_FOOD,
   allocateDomainFood,
+  boatShipmentDays,
+  boatTransportLimit,
   cattleFoodKg,
   domainFoodReadyYear,
   domainNeedKg,
   domainOffer,
+  landTransportLimit,
   noMacroGoods,
-  transportLimit,
   type DomainDelivery,
   type DomainOffer,
   type MacroBundle,
 } from '../domain/vassalage';
 import {
+  BOATS,
   CATTLE_GOODS,
   isVillageAbandoned,
   isVillageExtinct,
@@ -20,11 +23,12 @@ import {
   type VillageState,
 } from '../domain/village';
 import { homeTravelStages } from '../domain/village/trade/travel-stages';
+import type { RiverPath } from '../domain/world/skeleton';
 import { travelLegDays } from '../domain/world/travel-tempo';
 import { crossingsOfRoutes } from './nearby';
 import { playerDays, type PlayerDayOf, type PlayerTimeDeps } from './player-time';
 import { isIsolated, type SettlementRepository, type WorldCell } from './settlements';
-import { sendShipment, settlementCell, type ShipmentDeps } from './shipments';
+import { sendShipment, settlementCell, shipmentRiver, type ShipmentDeps } from './shipments';
 import type { VillageRecord, VillageRepository } from './villages';
 
 // Jídlo domény – krok světa (hillfort.md – Jídlo domény; plán 2026-11-08-hillfort, Úloha 7).
@@ -203,7 +207,13 @@ async function ownerRound(
             carriedOffer(
               donor.record.state,
               today,
-              await longestStages(mapDeps, donor.record.state, donor.cell, recipients),
+              await longestRoute(
+                deps.shipments,
+                mapDeps,
+                donor.record.state,
+                donor.cell,
+                recipients,
+              ),
             ),
             recipients.map(({ villageId, needKg }) => ({ villageId, needKg })),
             HEAD_KG,
@@ -247,47 +257,77 @@ async function domainFoodOnTheWay(
   return kg;
 }
 
+/** Cesta dárce k nejvzdálenějšímu příjemci – podle ní mez dopravy jídla domény (`carriedOffer`). */
+interface DomainRoute {
+  /** Úseky cesty po zemi k příjemci, ke kterému je nejdéle (`travelLegDays`; při shodě první). */
+  stages: number[];
+  /** Řeka kostry k němu (`shipmentRiver`); null – aspoň k jednomu příjemci člun nepojede. */
+  river: RiverPath | null;
+  /** Počet příjemců – každý dostane své čluny. */
+  recipients: number;
+}
+
 /**
- * Úseky cesty dárce `state` (na mapě `from`) k příjemci, ke kterému je nejdéle (`travelLegDays`;
- * při shodě první) – jedním dotazem na fakta map (`crossingsOfRoutes`).
+ * Cesta dárce `state` (na mapě `from`) k příjemcům – úseky jedním dotazem na fakta map
+ * (`crossingsOfRoutes`) a řeka kostry ke každému (`shipmentRiver`, stejně jako `sendShipment`).
+ * Řeka se počítá, jen když člun pojede ke všem příjemcům (`boatShipmentDays`) – jinak by dodávka
+ * do vsi bez řeky po zemi neunesla, co jí plán dal (návrh Clauda).
  */
-async function longestStages(
-  deps: Parameters<typeof crossingsOfRoutes>[0],
+async function longestRoute(
+  shipments: Pick<ShipmentDeps, 'worldSeed'>,
+  mapDeps: Parameters<typeof crossingsOfRoutes>[0],
   state: VillageState,
   from: WorldCell,
   recipients: readonly { villageId: string; cell: WorldCell }[],
-): Promise<number[]> {
+): Promise<DomainRoute> {
   const crossings = await crossingsOfRoutes(
-    deps,
+    mapDeps,
     recipients.map((r) => ({ from, to: r.cell, targetVillageId: r.villageId })),
   );
   let longest: number[] = [];
   let longestDays = -1;
-  for (const c of crossings) {
+  let longestRiver: RiverPath | null = null;
+  let byBoat = true;
+  for (const [i, c] of crossings.entries()) {
     const stages = homeTravelStages(state, c);
+    const river = shipmentRiver(shipments, from, recipients[i]!.cell);
+    if (!river || !boatShipmentDays(stages, river)) byBoat = false;
     const days = travelLegDays({ stages });
     if (days > longestDays) {
       longest = stages;
       longestDays = days;
+      longestRiver = river;
     }
   }
-  return longest;
+  return {
+    stages: longest,
+    river: byBoat ? longestRiver : null,
+    recipients: recipients.length,
+  };
 }
 
 /**
- * Nabídka dárce v mezi dopravy k nejvzdálenějšímu příjemci (`transportLimit` po úsecích cesty
- * `stages` – obilí a každý druh dobytka zvlášť, návrh Clauda jako výhled dávek) a obilí jen ze
- * zásob (snopy se nevezou).
+ * Nabídka dárce v mezi dopravy k nejvzdálenějšímu příjemci (`route`; obilí a každý druh dobytka
+ * zvlášť, návrh Clauda jako výhled dávek) a obilí jen ze zásob (snopy se nevezou). Martin
+ * 8. 12. 2026: „Kromě vozů to mohou vézt také monoxyly“ – člun veze jen obilí, dobytek ne, a zásilka
+ * jede celá člunem, nebo celá po zemi (`sendShipment`), proto nabídka je buď po zemi (obilí
+ * a dobytek v mezi vozů a nosičů – `landTransportLimit`), nebo člunem (jen obilí v mezi člunů –
+ * `boatTransportLimit`, o náklad člunu méně na každého dalšího příjemce, aby každá dodávka měla
+ * své čluny) – ta, která dá víc jídla; při shodě po zemi (návrh Clauda).
  */
-function carriedOffer(state: VillageState, today: number, stages: readonly number[]): DomainOffer {
+function carriedOffer(state: VillageState, today: number, route: DomainRoute): DomainOffer {
   const offer = domainOffer(state, today);
-  const limit = transportLimit(state, today, stages);
+  const grainKg = Math.max(0, Math.min(offer.grainKg, Math.floor(state.storesKg)));
+  const land = landTransportLimit(state, today, route.stages);
   const cattle = { ...offer.cattle };
-  for (const good of CATTLE_GOODS) cattle[good] = Math.min(cattle[good], limit.cattle[good]);
-  return {
-    grainKg: Math.max(0, Math.min(offer.grainKg, Math.floor(state.storesKg), limit.grainKg)),
-    cattle,
-  };
+  for (const good of CATTLE_GOODS) cattle[good] = Math.min(cattle[good], land.cattle[good]);
+  const byLand = { grainKg: Math.min(grainKg, land.grainKg), cattle };
+  if (!route.river) return byLand;
+  const boatKg =
+    boatTransportLimit(state, today, route.stages, route.river).grainKg -
+    (route.recipients - 1) * BOATS.loadKg;
+  const byBoat = { grainKg: Math.max(0, Math.min(grainKg, boatKg)), cattle: noMacroGoods().cattle };
+  return byBoat.grainKg > byLand.grainKg + cattleFoodKg(byLand.cattle) ? byBoat : byLand;
 }
 
 /** Svazek zásilky z dodávky – jen obilí a dobytek. */

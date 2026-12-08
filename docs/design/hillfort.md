@@ -113,7 +113,11 @@ přirozený cíl nájezdu – zásoby celé domény na jednom místě – a dův
   toho, co jí chybí (návrh Clauda).
 - **Doprava jako dávky** (Martin – „A“): nosiči a vozy z dávající vsi, cesta trvá dny podle
   vzdálenosti, nosiči ten čas nepracují ([vazalství](vassalage.md) – Doprava dávek). Hradiště se
-  tak vyplatí mít blízko vsí, které ho živí.
+  tak vyplatí mít blízko vsí, které ho živí. Martin 8. 12. 2026: „Kromě vozů to mohou vézt také
+  monoxyly“ – ves s molem a čluny doma pošle po řece k příjemci obilí i nad to, co unesou vozy
+  a nosiči ([čluny](boats.md) – Vozí všechno, co vůz); dobytek člunem nejde. Zásilka jede celá
+  člunem (jen obilí), nebo celá po zemi (obilí i dobytek) – podle toho, co doveze víc jídla; při víc
+  příjemcích jen tehdy, vede-li řeka ke všem, a každý dostane své čluny (návrh Clauda).
 - **Dávky vazalů** jdou do cílové vsi jako dnes; co tam přebývá, ves pošle dál po svých
   žních se svým přebytkem (Martin 8. 11. 2026: „Ano“ – podmínky vazalství se nemění).
 - **Víc času:** dovezené jídlo leží v zásobách vsi a osev se podle zásob řídí už dnes

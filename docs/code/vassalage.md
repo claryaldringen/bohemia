@@ -756,10 +756,18 @@ stav jiné, proto rozdělení neběží v simulaci vsi, ale tady – jako dávky
    musí být i po dopočtu po výmlatu (`domainFoodReadyYear`), živý a ne na cestě. Příjemci = ostatní
    živé vsi s lidmi, ne na cestě; `needKg = domainNeedKg − jídlo domény na cestě` (`onTheWay` s účelem
    `domain-food` a příjezdem po dni, do kterého je ves dopočtená: obilí + `cattleFoodKg`), jen od
-   `DOMAIN_FOOD.minNeedKg`. Nabídka `domainOffer` v mezi `transportLimit(stav, today, stages)`
-   k příjemci, ke kterému je nejdéle (`longestStages` – úseky cest jedním `crossingsOfRoutes`;
-   odříznutý rod typické mapy; obilí a každý druh dobytka zvlášť) a obilí jen ze zásob – snopy se
-   nevezou (`dispatchShipment` bere obilí ze `storesKg`; návrh Clauda). `allocateDomainFood(…,
+   `DOMAIN_FOOD.minNeedKg`. Nabídka `domainOffer` (`carriedOffer`) v mezi dopravy k příjemci, ke
+   kterému je nejdéle (`longestRoute` – úseky cest jedním `crossingsOfRoutes`; odříznutý rod
+   typické mapy; obilí a každý druh dobytka zvlášť) a obilí jen ze zásob – snopy se nevezou
+   (`dispatchShipment` bere obilí ze `storesKg`; návrh Clauda). **Čluny** (Martin 8. 12. 2026:
+   „Kromě vozů to mohou vézt také monoxyly“): `longestRoute` vezme i řeku kostry k nejvzdálenějšímu
+   příjemci (`shipmentRiver` ze seedu světa `deps.shipments.worldSeed`, jako `sendShipment`) – jen
+   když člun pojede ke všem příjemcům (`boatShipmentDays`), jinak `river: null` (dodávka do vsi bez
+   řeky by po zemi neunesla, co jí plán dal). Nabídka je pak buď po zemi (`landTransportLimit`,
+   obilí i dobytek), nebo člunem (`boatTransportLimit` – jen obilí, dobytek člunem nejde; o
+   `BOATS.loadKg` méně na každého dalšího příjemce, aby každá dodávka měla své čluny) – ta s víc
+   jídlem (obilí + `cattleFoodKg`), při shodě po zemi; zásilka pak celá člunem, nebo celá po zemi
+   (`boatRoute` v `dispatchShipment`; návrh Clauda). `allocateDomainFood(…,
 HEAD_KG = cattleFoodKg(1 kráva))`.
 4. `rounds.reserve({ villageId, year: Y, day: today, deliveries })` – existuje-li plán (ves, rok),
    vrátí ho a provede se ten. Každá dodávka `sendShipment` s `purpose: 'domain-food'`, `domain: true`,
