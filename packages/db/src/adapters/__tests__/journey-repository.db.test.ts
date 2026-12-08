@@ -190,14 +190,17 @@ describe('journey repository', () => {
       villageEvents: [],
       notices: [{ playerId: 'a', kind: 'campaign-returned' as const, payload: {}, gameDay: 3 }],
     };
-    expect(
-      await journeys.saveCheckpoint(ID, {
+    // konec výjezdu počítá i záměry za koncem (posel, který nevyšel – `strandedIntents`)
+    await journeys.addIntent(ID, { tick: 170, byPlayer: 'a', body: HOME });
+    const end = (seenIntents: number): Promise<string> =>
+      journeys.saveCheckpoint(ID, {
         fromTick: 140,
-        seenIntents: 0,
+        seenIntents,
         state: state(150, { phase: 'done' }),
         outbox,
-      }),
-    ).toBe('saved');
+      });
+    expect(await end(0)).toBe('stale');
+    expect(await end(1)).toBe('saved');
     // skončený výjezd s nedoručenými událostmi se počítá dál, ale už není běžící
     expect(await journeys.active()).toEqual([ID]);
     expect(await journeys.activeOfPlayer('a')).toEqual([]);

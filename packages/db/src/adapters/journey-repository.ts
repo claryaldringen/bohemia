@@ -166,7 +166,8 @@ export function createJourneyRepository(db: Database): JourneyRepository {
             and(
               eq(journeyIntent.journeyId, journeyId),
               gt(journeyIntent.tick, input.fromTick),
-              lte(journeyIntent.tick, input.state.tick),
+              // konec výpravy vidí i záměry za koncem (posel, svolaní muži – `strandedIntents`)
+              input.state.phase === 'done' ? undefined : lte(journeyIntent.tick, input.state.tick),
             ),
           );
         if ((intents?.n ?? 0) !== input.seenIntents) return 'stale';

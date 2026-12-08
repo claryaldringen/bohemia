@@ -11,6 +11,7 @@ import {
   stepJourney,
   type CampaignWorld,
   type HuntStart,
+  type JourneyCommand,
   type JourneyRecruit,
   type JourneyState,
   type NewHunter,
@@ -258,6 +259,61 @@ function recordSaves(journeys: InMemoryJourneys): string[] {
   };
   return saved;
 }
+
+describe('posel do výpravy, která mezitím skončí', () => {
+  const late: Extract<JourneyCommand, { kind: 'messenger' }> = {
+    kind: 'messenger',
+    recruit: { ref: { villageId: 'lhota', personId: 1 }, lord: false, strength: 0.4, fight: 0 },
+    to: { villageId: 'brod', name: 'Brod', cell: EAST, pos: { x: 5, z: 5 } },
+    mail: {
+      villageId: 'brod',
+      ref: 'm1',
+      body: {
+        kind: 'order-ready',
+        ready: { villageId: 'lhota', name: 'Lhota', good: 'tools', amount: 5 },
+      },
+    },
+    postDay: SUMMER + 90,
+  };
+
+  it('záměr zapsaný během dopočtu za koncem výpravy – konec se neuloží, posel je doma a zprávu donese pošta', async () => {
+    const s = await setup();
+    s.villages.records.set('brod', {
+      ...s.villages.records.get('lhota')!,
+      id: 'brod',
+      name: 'Brod',
+    });
+    const start = journey({ recruits: [] });
+    const end = stepJourney(start, start.tick + 5000, [], WHOLE).state.tick;
+    await s.journeys.create(start);
+    // dopočet přečetl záměry dřív, než ves zapsala posla (souběh)
+    const read = s.journeys.intentsAfter.bind(s.journeys);
+    let race = true;
+    s.journeys.intentsAfter = async (id, tick) => {
+      const seen = await read(id, tick);
+      if (race) {
+        race = false;
+        await s.journeys.addIntent('j1', { tick: end + 40, byPlayer: 'pa', body: late });
+      }
+      return seen;
+    };
+    const nowMs = msOfTick(end + 10, world);
+    expect((await stepJourneys(s.deps, { nowMs })).map((r) => r.outcome)).toEqual(['stale']);
+    expect((await stored(s.journeys)).phase).not.toBe('done');
+    expect((await stepJourneys(s.deps, { nowMs })).map((r) => r.outcome)).toEqual(['saved']);
+    expect((await stored(s.journeys)).phase).toBe('done');
+    const events = s.villages.inbox.events;
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        villageId: 'lhota',
+        body: expect.objectContaining({ kind: 'away-ends', refId: 'j1', personIds: [1] }),
+      }),
+    );
+    expect(events).toContainEqual(
+      expect.objectContaining({ villageId: 'brod', day: SUMMER + 90, body: late.mail.body }),
+    );
+  });
+});
 
 describe('stepJourneys', () => {
   const whole = stepJourney(journey(), END, [], WHOLE);

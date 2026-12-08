@@ -2110,7 +2110,9 @@ jen pošle muže a nebo je sám vede“). Svolaní muži jdou jako nová skupina
   - `INTENT_LEAD_TICKS`), jinak `newMusterJourney` s domovem `home` (chybí – ves prvního muže).
     Vrací, kdo vyrazil; null – skupina jít nemůže (ves nebo sraz bez místa, souběh výpravy) a lidé
     mají zpět dřívější `away` (`comeBack`). Hráč-vazal – jeho výprava; NPC vojvoda – výprava hráče,
-    který svolání drží (`Dialog.playerId`), domov nové výpravy ves srazu.
+    který svolání drží (`Dialog.playerId`), domov nové výpravy ves srazu. Skončí-li výprava dřív, než
+    se záměr `muster` provede, muži jsou hned doma bez dalšího (`strandedIntents` – Posel, Výprava
+    skončí dřív).
 - **Muži ze služby** – `leadServiceMen(deps, { playerId, villageId, men, order })`: pán vezme hosty
   své vsi druhu `service` (jen majitel sídla vsi; kdo hostem není, se přeskočí) do své výpravy –
   stojí u dvorce jeho vsi (`at`), jdou podle rozkazu; doma `away` `journey` místo `service`, pánova ves
@@ -2161,14 +2163,30 @@ jen pošle muže a nebo je sám vede“). Svolaní muži jdou jako nová skupina
   a pošle ho pryč (`away` `journey` s id výpravy – domů s `away-ends`). Vyrazí ráno dne
   `lastDay + 1` vsi (`realTimeOfMilliDay`) – ne podle hodin workeru: běžící výprava dostane záměr
   `messenger` (nejdřív za svým bodem + `INTENT_LEAD_TICKS`), jinak vznikne nová (`create`); nevyjde-li
-  zápis, posel je zase doma (`comeBack`) a `unreachable`.
+  zápis, posel je zase doma (`comeBack`) a `unreachable`. Záměr nese `postDay` = `mail.day` (den,
+  kdy by zprávu donesla pošta); svolání (`carry` v `summons.ts`) dává do `mail.day` den pošty
+  (`postDay`) předem.
+- **Výprava skončí dřív** (návrh Clauda) – `strandedIntents(s, intents, tick, out)`
+  (`journey-stranded.ts`), volá ho `stepJourney` v taktu konce výpravy: záměry `messenger`
+  a `muster` hráče výpravy z taktu konce a pozdější (krok dostává i budoucí záměry – `intentsAfter`)
+  se už neprovedou – vsi jejich lidí dostanou `away-ends` s `personIds` na den po konci (ref
+  `journey:<id>:stranded:<seq>:<ves>`) a zpráva posla jde poštou v den `max(postDay, den po konci)`
+  (událost se `ref` zprávy). Svolání s dnem za dnem bodu (`deliverAll` v `step-journeys.ts`) se
+  neotevře hned, ale dostane `arrivesDay` (`summonsByPost` → `DialogRepository.patchCarried`)
+  a otevře ho `stepSummons` po dnech cesty. Souběh – záměr zapsaný během dopočtu konce za taktem
+  konce: konec výpravy ukládá s `seenIntents` = všechny záměry za bodem (`saveCheckpoint` je u
+  `phase: 'done'` počítá bez horní meze) → `stale` a další kolo záměr vidí; po uloženém konci
+  `addIntent` vrátí null (`comeBack`).
 - **Složení** – `createGameDeps` (`packages/server`) dává `GameDeps.messengers` (vsi, sídla, rody,
   výpravy, mapy `createCampaignCells` bez stezek – stačí krajina pro dvorec, `currentWorld`, seedy,
   `randomUUID`); worker i web ho předávají poště beze změny (`advanceWorldStep` a další).
 - **Testy** – `domain/war/__tests__/journey-messenger.test.ts` (běží k cíli, zpráva až s ním a domů,
   dvakrát rychleji, rozkaz hráče ho neodkloní, napadený zprávu nedonese, příkaz do běžící výpravy,
-  vcelku = po kouscích), `application/__tests__/messengers.test.ts` (pošta: posel místo zprávy, záměr
-  do běžící výpravy, nikdo – zpráva nejde, ves bez políčka světa po dnech cesty).
+  vcelku = po kouscích, výprava skončí dřív než záměr), `journey-muster.test.ts` (totéž pro
+  `muster`), `application/__tests__/messengers.test.ts` (pošta: posel místo zprávy, záměr do běžící
+  výpravy s `postDay`, nikdo – zpráva nejde, ves bez políčka světa po dnech cesty),
+  `step-journeys.test.ts` (záměr zapsaný během dopočtu konce – `stale`, pak posel doma a pošta),
+  `summons.test.ts` (`summonsByPost`).
 
 ## Přepadení karavany (plán 2026-12-06-groups – Úloha B14 – `domain/war/journey-caravan.ts`, `application/caravan-presence.ts`)
 

@@ -92,6 +92,38 @@ describe('svolaní muži jdou na sraz (Úloha B8)', () => {
     expect(met.parties[0]!.npcLead).toEqual({ personId: 11 });
   });
 
+  it('výprava skončí dřív než záměr `muster` – svolaní muži jsou hned doma', () => {
+    const start = newJourney(
+      {
+        id: 'j1',
+        seed: 42,
+        playerId: 'p1',
+        houseId: 'h1',
+        home: LHOTA,
+        recruits: [],
+        startMs: msOfTick(LAUNCH, clock),
+      },
+      clock,
+    );
+    const end = stepJourney(start, LAUNCH + 5000, [], worldOf()).state.tick;
+    const late = command(end + 40, 1, {
+      kind: 'muster',
+      recruits: BROD_MEN,
+      homes: [BROD],
+      order: GO_LHOTA,
+    });
+    const r = stepJourney(start, end, [late], worldOf());
+    expect(r.state.phase).toBe('done');
+    const day = r.state.day + 1;
+    expect(r.villageEvents).toContainEqual(
+      expect.objectContaining({
+        villageId: 'brod',
+        day,
+        body: { kind: 'away-ends', refId: 'j1', untilDay: day, personIds: [11, 12, 13] },
+      }),
+    );
+  });
+
   it('do běžící výpravy pána přijde NPC skupina záměrem `muster` – vlastní skupina vedle lidí pána', () => {
     const start = newJourney(
       {

@@ -55,7 +55,8 @@ export type MessengerSent = 'sent' | 'nobody' | 'unreachable';
  * stavu), od dvorce vsi (`journeyHome`) k dvorci cílové vsi. Běží-li výprava vsi, přijde do ní
  * záměrem `messenger` (nejdřív za jejím bodem), jinak vznikne nová výprava jen s poslem. Člověk je
  * pryč s výpravou (`away` `journey`), domů se vrátí s jejím `away-ends`. Nevyjde-li zápis výpravy,
- * vrátí se domů a zpráva jde po dnech cesty.
+ * vrátí se domů a zpráva jde po dnech cesty; skončí-li výprava dřív, než posel vyjde, je doma hned
+ * a zprávu donese pošta v den `mail.day` (`strandedIntents`).
  */
 export async function sendMessenger(
   deps: MessengerDeps,
@@ -119,6 +120,8 @@ export async function sendMessenger(
       recruit,
       to: toVillage,
       mail: message,
+      // výprava skončí dřív, než posel vyjde – zprávu donese pošta (`strandedIntents`)
+      postDay: mail.day,
       // posel jiné vsi než domov výpravy hráče (Úloha B9)
       ...(home.villageId === sender.id ? {} : { home: own }),
     } as const;

@@ -43,7 +43,9 @@ export interface JourneyRepository {
   intentsAfter(journeyId: string, tick: number): Promise<JourneyIntent[]>;
   /**
    * Uloží stav spočtený z bodu `fromTick` – podmínky a návrat jako `CampaignRepository`; skončený
-   * výjezd (`end`) se do běžící fáze už nevrátí (`stale`).
+   * výjezd (`end`) se do běžící fáze už nevrátí (`stale`). Konec výpravy (`phase: 'done'`) počítá
+   * do `seenIntents` všechny záměry za bodem, i za koncem: záměr zapsaný během dopočtu (posel,
+   * svolaní muži – `strandedIntents`) by jinak u skončené výpravy zůstal neprovedený.
    */
   saveCheckpoint(
     journeyId: string,

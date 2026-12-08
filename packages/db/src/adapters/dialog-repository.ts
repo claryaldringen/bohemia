@@ -120,6 +120,14 @@ export function createDialogRepository(db: Database): DialogRepository {
         .returning({ id: dialog.id });
       return updated.length > 0;
     },
+    async patchCarried(id, patch) {
+      const updated = await db
+        .update(dialog)
+        .set({ body: sql`${dialog.body} || ${JSON.stringify(patch)}::jsonb` })
+        .where(and(eq(dialog.id, id), eq(dialog.status, 'carried')))
+        .returning({ id: dialog.id });
+      return updated.length > 0;
+    },
     async lapse(id) {
       const updated = await db
         .update(dialog)

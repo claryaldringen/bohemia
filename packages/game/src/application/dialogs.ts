@@ -80,6 +80,11 @@ export interface DialogRepository {
    * – opakované doručení nic nezdvojí.
    */
   reveal(id: string, patch?: Record<string, unknown>): Promise<boolean>;
+  /**
+   * Podmíněně (jen `carried`) přidá `patch` do `body` – dialog zůstane nesený (posel nevyšel,
+   * svolání nese pošta – `summonsByPost`); true při změně.
+   */
+  patchCarried(id: string, patch: Record<string, unknown>): Promise<boolean>;
   /** Podmíněně nechá otevřený nebo nesený dialog propadnout (stav `dropped`); true při změně. */
   lapse(id: string): Promise<boolean>;
   /** Otevřené a nesené dialogy k `refId` zmizí (stav `dropped`). */

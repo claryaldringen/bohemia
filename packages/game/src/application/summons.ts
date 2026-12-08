@@ -109,6 +109,7 @@ export interface SummonsDeps extends NegotiationVillages, PlayerTimeDeps {
     | 'openOfKind'
     | 'carriedOfKind'
     | 'reveal'
+    | 'patchCarried'
     | 'lapse'
   >;
   vassalages: Pick<VassalageRepository, 'activeOf' | 'byId'>;
@@ -385,16 +386,19 @@ async function carry(
 ): Promise<SummonsRoute> {
   const from = await deps.villages.find(a.fromVillageId);
   if (!deps.messengers || !from || a.fromVillageId === a.toVillageId) return { kind: 'now' };
+  // den zprávy = den, kdy svolání donese pošta (`VillageMail.day`) – i když posel do výpravy, která
+  // skončí dřív, než vyjde (`strandedIntents` → `summonsByPost`)
+  const arrivesDay = await postDay(deps, from, a.toVillageId, a.today);
   const mail: VillageMail = {
     villageId: a.toVillageId,
-    day: a.today,
+    day: arrivesDay,
     ref: a.key,
     body: { kind: 'summons', vassalageId: a.vassalageId, key: a.key },
   };
   const sent = await sendMessenger(deps.messengers, from, mail);
   if (sent === 'sent') return { kind: 'messenger' };
   if (sent === 'nobody') return { kind: 'nobody' };
-  return { kind: 'days', arrivesDay: await postDay(deps, from, a.toVillageId, a.today) };
+  return { kind: 'days', arrivesDay };
 }
 
 /**
@@ -487,6 +491,22 @@ export async function summonsArrived(
   }
   if (!(await deps.dialogs.reveal(dialog.id, { openedDay: input.day }))) return;
   await announceSummons(deps, dialog, input.day);
+}
+
+/**
+ * Posel se svoláním `key` nevyšel – výprava, do které přišel záměrem, skončila dřív
+ * (`strandedIntents`; návrh Clauda): svolání donese pošta v den `arrivesDay` (`stepSummons`), jako
+ * když posel jít nemohl. Svolání, které už má den pošty nebo došlo, se nezmění.
+ */
+export async function summonsByPost(
+  deps: Pick<SummonsDeps, 'dialogs'>,
+  input: { vassalageId: string; key: string; arrivesDay: number },
+): Promise<void> {
+  const dialog = (await deps.dialogs.listFor(input.vassalageId, 'summons')).find(
+    (d) => d.key === input.key,
+  );
+  if (dialog?.status !== 'carried' || summonsBody(dialog).arrivesDay !== undefined) return;
+  await deps.dialogs.patchCarried(dialog.id, { arrivesDay: input.arrivesDay });
 }
 
 /**

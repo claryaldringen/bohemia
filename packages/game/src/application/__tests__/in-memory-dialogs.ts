@@ -89,6 +89,14 @@ export class InMemoryDialogs implements DialogRepository {
     return true;
   }
 
+  async patchCarried(id: string, patch: Record<string, unknown>): Promise<boolean> {
+    await Promise.resolve();
+    const found = this.rows.find((d) => d.id === id);
+    if (!found || found.status !== 'carried') return false;
+    found.body = { ...found.body, ...structuredClone(patch) };
+    return true;
+  }
+
   async lapse(id: string): Promise<boolean> {
     await Promise.resolve();
     const found = this.rows.find((d) => d.id === id);

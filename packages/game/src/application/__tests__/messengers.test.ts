@@ -134,7 +134,12 @@ describe('posel pošty – skutečný člověk', () => {
     await deliverVillageMail(w.deps, w.lhota);
     expect(await w.journeys.activeIn('pa', w.lhota)).toBe('run');
     const intent = w.journeys.intents.find((i) => i.journeyId === 'run');
-    expect(intent?.body).toMatchObject({ kind: 'messenger', mail: { ref: mail.ref } });
+    // den, kdy by zprávu donesla pošta – skončí-li výprava dřív, než posel vyjde
+    expect(intent?.body).toMatchObject({
+      kind: 'messenger',
+      mail: { ref: mail.ref },
+      postDay: mail.day,
+    });
     expect(intent!.byPlayer).toBe('pa');
   });
 

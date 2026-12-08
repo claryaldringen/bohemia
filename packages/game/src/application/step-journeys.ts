@@ -48,7 +48,7 @@ import {
   type VillageWatchers,
   type LoadingDeps,
 } from './step-campaigns';
-import { summonsArrived, type SummonsArrivalDeps } from './summons';
+import { summonsArrived, summonsByPost, type SummonsArrivalDeps } from './summons';
 import type { VassalageRepository } from './vassalages';
 import type { VillageRepository } from './villages';
 import type { WarRepository } from './wars';
@@ -291,7 +291,10 @@ async function stepOne(
 
   const saved = await deps.journeys.saveCheckpoint(journeyId, {
     fromTick: from.tick,
-    seenIntents: intents.filter((i) => i.tick <= step.state.tick).length,
+    // konec výpravy vidí všechny záměry – i posla a svolané muže za koncem (`strandedIntents`)
+    seenIntents: journeyFinished(step.state)
+      ? intents.length
+      : intents.filter((i) => i.tick <= step.state.tick).length,
     state: step.state,
     outbox,
   });
@@ -311,7 +314,8 @@ async function stepOne(
 /**
  * Schránka bodu: události do vsí, upozornění a znalost (`deliverOutbox`), svolání, které donesl
  * posel (`summonsArrived`), pak záměry z boje a válka prvním útokem rodem výpravy
- * (`deliverFightOutbox`) v den boje.
+ * (`deliverFightOutbox`) v den boje. Svolání se dnem za dnem bodu nesl posel, který nevyšel –
+ * výprava skončila dřív (`strandedIntents`): donese ho pošta v ten den (`summonsByPost`).
  */
 async function deliverAll(
   deps: StepJourneysDeps,
@@ -327,6 +331,11 @@ async function deliverAll(
   );
   for (const event of outbox.villageEvents) {
     if (event.body.kind !== 'summons' || !deps.summons) continue;
+    if (event.day > state.day) {
+      const { vassalageId, key } = event.body;
+      await summonsByPost(deps.summons, { vassalageId, key, arrivesDay: event.day });
+      continue;
+    }
     await summonsArrived(deps.summons, {
       vassalageId: event.body.vassalageId,
       key: event.body.key,

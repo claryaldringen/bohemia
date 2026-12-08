@@ -72,6 +72,7 @@ import type {
 } from './journey-types';
 import { commandOf, upgradeJourney } from './journey-upgrade';
 import { journeyPatrolSpots } from './journey-patrol';
+import { strandedIntents } from './journey-stranded';
 import { patrolStep, stepStart } from './journey-patrol-pass';
 import { predatorDay, wildlifeOfMap } from './journey-predators';
 import { marchSpeed, type GroupPace } from './march';
@@ -221,8 +222,12 @@ export function stepJourney(
     try {
       const before = current;
       current = journeyTick(current, tick, pending.slice(next, end), ctx, out);
-      // výprava skončila – posli domů, uprchlíci dojdou (jako `finish` tažení – Úloha B5)
-      if (journeyFinished(current) && !journeyFinished(before)) journeyAlarmEnd(current, ctx, out);
+      // výprava skončila – posli domů, uprchlíci dojdou (jako `finish` tažení – Úloha B5); posel
+      // a svolaní muži, na jejichž záměr už nedojde, jsou doma hned
+      if (journeyFinished(current) && !journeyFinished(before)) {
+        journeyAlarmEnd(current, ctx, out);
+        strandedIntents(current, intents, tick, out);
+      }
     } catch (error) {
       if (!(error instanceof MissingData)) throw error;
       const waiting = { cells: error.cells, villageIds: error.villageIds };

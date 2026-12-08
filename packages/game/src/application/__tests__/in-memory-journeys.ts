@@ -143,8 +143,13 @@ export class InMemoryJourneys implements JourneyRepository {
     },
   ): Promise<CheckpointSave> {
     const row = this.rows.get(journeyId);
+    // konec výpravy počítá všechny záměry za bodem (`seenIntents` – JourneyRepository)
+    const done = input.state.phase === 'done';
     const inRange = this.intents.filter(
-      (i) => i.journeyId === journeyId && i.tick > input.fromTick && i.tick <= input.state.tick,
+      (i) =>
+        i.journeyId === journeyId &&
+        i.tick > input.fromTick &&
+        (done || i.tick <= input.state.tick),
     );
     if (
       !row ||

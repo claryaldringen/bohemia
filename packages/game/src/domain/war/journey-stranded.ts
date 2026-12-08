@@ -1,0 +1,43 @@
+import type { TickOut } from './campaign-tick';
+import type { JourneyIntent, JourneyState } from './journey-types';
+import { commandOf } from './journey-upgrade';
+
+/**
+ * Záměry posla (`messenger` – `sendMessenger`) a svolaných mužů (`muster` – `musterMen`), na které
+ * skončená výprava `s` už nedojde (návrh Clauda): ves lidi poslala pryč s výpravou, ale výprava
+ * skončila v taktu `tick` dřív, než se záměr provedl. Lidé záměru se vrátí domů hned – jejich vsi
+ * dostanou `away-ends` s `personIds` na den po konci (jako `everyoneHome`) – a zprávu posla donese
+ * pošta v den `postDay` (jako posel, který jít nemohl), nejdřív den po konci; svolaní muži se vrátí
+ * bez dalšího (pánovi stačí, že nepřišli). Platí záměry hráče výpravy z taktu konce i pozdější –
+ * výprava mohla skončit na začátku dne dřív, než se záměry taktu provedly; záměr, který se provedl,
+ * tu nic nezdvojí (lidé jsou doma s `everyoneHome`, zpráva má svůj `ref`).
+ */
+export function strandedIntents(
+  s: JourneyState,
+  intents: readonly JourneyIntent[],
+  tick: number,
+  out: TickOut,
+): void {
+  const day = s.day + 1;
+  for (const intent of intents) {
+    if (intent.tick < tick || intent.byPlayer !== s.playerId) continue;
+    const command = commandOf(intent.body);
+    if (command.kind !== 'messenger' && command.kind !== 'muster') continue;
+    const recruits = command.kind === 'messenger' ? [command.recruit] : command.recruits;
+    const byVillage = new Map<string, number[]>();
+    for (const r of recruits) {
+      byVillage.set(r.ref.villageId, [...(byVillage.get(r.ref.villageId) ?? []), r.ref.personId]);
+    }
+    for (const [villageId, personIds] of byVillage) {
+      out.events.push({
+        villageId,
+        day,
+        ref: `journey:${s.id}:stranded:${intent.seq}:${villageId}`,
+        body: { kind: 'away-ends', refId: s.id, untilDay: day, personIds },
+      });
+    }
+    if (command.kind === 'messenger') {
+      out.events.push({ ...command.mail, day: Math.max(command.postDay ?? day, day) });
+    }
+  }
+}

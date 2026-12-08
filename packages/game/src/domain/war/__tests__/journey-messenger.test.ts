@@ -225,6 +225,47 @@ describe('posel – skutečný člověk na mapě', () => {
     expect(group.goal).toMatchObject({ cell: BROD.cell });
   });
 
+  it('výprava skončí dřív než záměr posla – posel je hned doma, zprávu donese pošta', () => {
+    // výprava bez lidí skončí v prvním taktu; posel 3 do ní měl přijít až potom
+    const start = newJourney(
+      {
+        id: 'j1',
+        seed: 42,
+        playerId: 'p1',
+        houseId: 'h1',
+        home: HOME,
+        recruits: [],
+        startMs: msOfTick(LAUNCH, clock),
+      },
+      clock,
+    );
+    const late: JourneyCommand = {
+      kind: 'messenger',
+      recruit: recruit(3),
+      to: BROD,
+      mail: { ...MAIL, ref: 'pozdě' },
+      postDay: 900,
+    };
+    // záměr za koncem kroku – krok dostává i budoucí záměry (`intentsAfter`)
+    const end = stepJourney(start, LAUNCH + 5000, [], worldOf()).state.tick;
+    const r = stepJourney(start, end, [command(end + 40, 1, late)], worldOf());
+    expect(r.state.phase).toBe('done');
+    const day = r.state.day + 1;
+    expect(r.villageEvents).toContainEqual(
+      expect.objectContaining({
+        villageId: 'lhota',
+        day,
+        body: { kind: 'away-ends', refId: 'j1', untilDay: day, personIds: [3] },
+      }),
+    );
+    // zpráva jde poštou v den, kdy by ji pošta donesla (`postDay`)
+    expect(r.villageEvents).toContainEqual({ ...MAIL, ref: 'pozdě', day: 900 });
+    // cizí záměr posla výprava nepřijme – nic
+    const foreign = { ...command(end + 40, 2, late), byPlayer: 'p2' };
+    const other = stepJourney(start, end, [foreign], worldOf());
+    expect(other.villageEvents.some((e) => e.ref === 'pozdě')).toBe(false);
+  });
+
   it('vcelku = po kouscích', () => {
     const whole = stepJourney(messenger(), LAUNCH + 3000, [], worldOf());
     const parts = walk(messenger(), LAUNCH + 3000, [], 37);

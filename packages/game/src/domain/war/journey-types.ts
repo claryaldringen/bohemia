@@ -785,6 +785,11 @@ export type JourneyCommand =
       mail: JourneyMail;
       /** Ves posla, je-li jiná než `home` výpravy (Úloha B9). */
       home?: CampaignVillage;
+      /**
+       * Den, kdy by zprávu donesla pošta (`VillageMail.day`) – skončí-li výprava dřív, než posel
+       * vyjde, zpráva jde poštou (`strandedIntents`). Chybí (starší záměr) – den po konci výpravy.
+       */
+      postDay?: number;
     }
   | {
       kind: 'released';

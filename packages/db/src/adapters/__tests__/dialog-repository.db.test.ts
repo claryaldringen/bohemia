@@ -88,10 +88,15 @@ describe('DialogRepository (Drizzle)', () => {
     expect(await dialogs.listOpen('hrac-1')).toEqual([]);
     expect(await dialogs.openOfKind('summons')).toEqual([]);
     expect((await dialogs.carriedOfKind('summons')).map((d) => d.id)).toEqual([carried.id]);
+    // posel nevyšel – svolání nese pošta: tělo se doplní, dialog zůstane nesený
+    expect(await dialogs.patchCarried(carried.id, { arrivesDay: 5 })).toBe(true);
+    expect(await dialogs.carriedOfKind('summons')).toMatchObject([{ body: { arrivesDay: 5 } }]);
     const reveals = await Promise.all(
       Array.from({ length: 4 }, () => dialogs.reveal(carried.id, { openedDay: 7 })),
     );
     expect(reveals.filter(Boolean)).toHaveLength(1);
+    // otevřený dialog už nese – patchCarried nic nezmění
+    expect(await dialogs.patchCarried(carried.id, { arrivesDay: 9 })).toBe(false);
     const [open] = await dialogs.listOpen('hrac-1');
     expect(open).toMatchObject({ id: carried.id, body: { vassalageId: 'v1', openedDay: 7 } });
     expect(await dialogs.carriedOfKind('summons')).toEqual([]);

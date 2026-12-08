@@ -11,6 +11,7 @@ import {
   serviceMenOf,
   stepSummons,
   summonsArrived,
+  summonsByPost,
   summonVassals,
   SUMMONS_REASONS,
   summonsBody,
@@ -724,6 +725,23 @@ describe('svolání nese posel (groups.md – 12h, 12i, 28, 29; Úloha B9)', () 
     expect(await lapseSummons(v.deps)).toBe(1);
     expect(v.dialogs.rows.map((d) => d.status)).toEqual(['dropped']);
     expect(v.vassalages.breachLog).toEqual([]);
+  });
+
+  it('výprava posla skončila dřív, než vyšel – svolání dorazí po dnech cesty (`summonsByPost`)', async () => {
+    const w = await world(undefined, { messengers: true });
+    await summon(w);
+    const [m] = carried(w);
+    const body = m!.mail.body as { kind: 'summons'; vassalageId: string; key: string };
+    const input = { vassalageId: body.vassalageId, key: body.key, arrivesDay: DAY + 5 };
+    await summonsByPost(w.deps, input);
+    // opakované doručení den nezmění
+    await summonsByPost(w.deps, { ...input, arrivesDay: DAY + 9 });
+    expect(w.dialogs.rows.map((d) => d.status)).toEqual(['carried']);
+    await stepSummons(w.deps, { today: DAY + 4 });
+    expect(await w.dialogs.listOpen(VASSAL)).toEqual([]);
+    await stepSummons(w.deps, { today: DAY + 5 });
+    const [open] = await w.dialogs.listOpen(VASSAL);
+    expect(summonsBody(open!).openedDay).toBe(DAY + 5);
   });
 
   it('ves vazala bez místa na mapě světa – posel jít nemůže, svolání dorazí po dnech cesty', async () => {
