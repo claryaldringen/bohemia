@@ -312,11 +312,10 @@ místo“ (návrh Clauda) neplatí. Zásah zůstává `10 × síla útočníka` 
      probíjejících; skupina se shromáždí do **6 m** od brány (nejvýš **60 s**), pak branou ven
      a do nejbližšího lesa, útočníky do 3 m cestou bije. Velitel obrany rozhodne jednou za boj na
      opevnění; vzdaní a lidé, kteří v dobytém útočišti zůstali, jdou s útočníkem jako vzdaní.
-   - **Rozkaz hráče (9. 11. 2026, implementováno):** držitel napadené vsi, který boj sleduje ve
-     scéně, má ikonu „Probít se“; zašedne s důvodem, když boj neběží, nikdo nebrání hradbu,
-     obránci po bodu zlomu utíkají nebo už se probíjejí. Návrh Clauda: hráčův rozkaz jde branou
-     s nejméně útočníky do 30 m i tehdy, když je hlídaná (velitel obrany sám jen volnou či slabě
-     hlídanou); při víc opevněních s branou se probijí obránci toho s nejvíc muži na nohou.
+   - **Rozkaz hráče „Probít se“ – zrušen** (Martin 8. 12. 2026: „Ano, tlačítko probít se
+     zrušíme“): obránce vede své muže v boji sám jako v 0 A.D. ([skupiny](groups.md), bod 7) – kdo
+     chce ven, vybere je a pošle, kam chce. Samostatné probíjení velitele obrany při bodu zlomu
+     zůstává. (Dřív od 9. 11. 2026 ikona „Probít se“ pro držitele napadené vsi.)
      Ve scéně se kryjící obránce na ochozu skrčí a vzdaný zůstane stát na místě bez zbraně.
 4. **Souboj u žebříku** (Martin – „A“): lezec je znevýhodněný – slabší a neuhne; obránce ho může
    shodit i se žebříkem; nahoru se dostane jen přes sraženého obránce nebo na neobsazeném místě.
@@ -1261,6 +1260,7 @@ skála; „Pěšina by na takovém svahu neměla jít postavit. Takže ani vesni
 | Val: pomalý sestup a výstup, únava, oheň až po zasypání, odkopání ze dna; vodní příkop                                          | Martin 8. 11.         |
 | Ochoz – luk mužů rodu, kameny a oštěpy vesničanů, shazování žebříků; lezec znevýhodněný („A“); obsazení                         | Martin 8. 11.         |
 | Brány prosekat nebo vypálit; klešťová brána a věž od palisády výš                                                               | Martin 8. 11.         |
+| Tlačítko „Probít se“ zrušeno – obránce vede své muže sám (jako v 0 A.D.)                                                        | Martin 8. 12.         |
 | Čísla přechodu, souboje, krytu, únavy, obsazení 5 m, ochozu, údržby a ochrany pro správce                                       | návrh Clauda (8. 11.) |
 
 ## Odpovědi Martina 3. 11. 2026
