@@ -14,10 +14,14 @@ import {
 } from '../village/trade/people-trade';
 import { addStone, stoneOnHand, takeStone } from '../village/fortification/state/stone';
 import { rehomePeople } from '../village/people/transfer-people';
+import { restorePeople } from '../village/trade/market-people';
 import type {
   CattleGood,
   ChronicleEvent,
   Direction8,
+  NewcomerGroup,
+  PeopleGood,
+  Person,
   ShipmentBody,
   ShipmentManifest,
   TradedHorse,
@@ -490,11 +494,30 @@ export function dispatchShipment(
   return { ok: true, state: next, body, arrivesDay: day + arrive, legs, party };
 }
 
+/** Skupina lidí zásilky → lidé jako zboží (`restorePeople` – dům podle `newcomerHome`). */
+const GROUP_GOOD: Readonly<Record<NewcomerGroup, PeopleGood>> = {
+  slave: 'slaves',
+  family: 'families',
+  man: 'men',
+  woman: 'women',
+};
+
+/** Jsou to lidé této vsi, kteří odešli (id přidělené vsí a nikým ve vsi neobsazené)? */
+function ownPeople(
+  state: VillageState,
+  people: readonly Person[],
+  taken: ReadonlySet<number>,
+): boolean {
+  return people.length > 0 && people.every((p) => p.id < state.nextId && !taken.has(p.id));
+}
+
 /**
  * Zásilka dorazila do vsi (mutuje stav – událost schránky): obilí a seno do zásob, klády na
  * hromadu, dobytek do stáda a ohrad (volně, kdo se nevejde – jako koupený), koně do ohrad koní
- * (bez ohrady je ves porazí), tytéž osoby s novými místními id (`rehomePeople`; vazby uvnitř skupiny zůstanou, ostatní se
- * přeruší) a jako noví vesničané v domě podle `newcomerHome`.
+ * (bez ohrady je ves porazí), tytéž osoby s novými místními id (`rehomePeople`; vazby uvnitř
+ * skupiny zůstanou, ostatní se přeruší) a jako noví vesničané v domě podle `newcomerHome`.
+ * Vrácená zásilka (`returned` – otočená domů, nebo cíl zanikl) přivede tytéž lidi vsi zpátky
+ * s původními id a příbuzenstvím (`restorePeople` – zmizí z odešlých v rodokmenu).
  * Vrací zápis do kroniky.
  */
 export function receiveShipment(
@@ -524,7 +547,15 @@ export function receiveShipment(
   }
   addHorses(state, body.horses, day);
   const events: ChronicleEvent[] = [];
+  const taken = new Set(state.people.map((p) => p.id));
   for (const group of body.groups) {
+    // vrácená zásilka (otočená domů, nebo cíl zanikl) nese vlastní lidi vsi – vrátí se tíž lidé
+    // s původními id a příbuzenstvím (`restorePeople`); id obsazené (nemá nastat) – jako příchozí
+    if (body.returned && ownPeople(state, group.people, taken)) {
+      restorePeople(state, [{ good: GROUP_GOOD[group.kind], people: group.people }]);
+      for (const p of group.people) taken.add(p.id);
+      continue;
+    }
     const home = newcomerHome(state, group.kind === 'family');
     if (home === undefined) continue;
     const { arrivals } = rehomePeople(state, group.people);

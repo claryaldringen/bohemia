@@ -154,9 +154,12 @@ trailId: -1, give, porters, days = cesta tam a zpět, cost = porters × days, ho
 - **`receiveShipment(state, day, body)`** (mutuje, volá ji `applyInboxDay` pro tělo
   `{ kind: 'shipment', shipment }`): zásoby, seno (`hay.kg`), klády (`addLogs`), dobytek
   (`addCattle` – do ohrad, kdo se nevejde, jde volně), koně (`addHorses`; bez ohrady koní je ves
-  poráží – jako v obchodě), lidé `settleNewcomers` s novými místními id (los věku a pohlaví podle
-  `body.key`, `origin` = směr odesílatele). Kronika: `shipment-sent` (u odesílatele) a
-  `shipment-received` (`returned: true` u vrácené).
+  poráží – jako v obchodě), lidé tytéž osoby s novými místními id (`rehomePeople` – vazby uvnitř
+  skupiny zůstanou, ven se přeruší) v domě podle `newcomerHome`, `origin` = směr odesílatele.
+  Vrácená zásilka (`returned` – otočená domů, nebo cíl zanikl) nese vlastní lidi vsi: vrátí se tíž
+  lidé s původními id a příbuzenstvím (`restorePeople` – zmizí z `emigrants` a `ancestors`, dům
+  podle `newcomerHome`); id obsazené nebo cizí (nemá nastat) – jako příchozí. Kronika:
+  `shipment-sent` (u odesílatele) a `shipment-received` (`returned: true` u vrácené).
 - **Jídlo domény** (`ShipmentBody.domain`, `sendShipment(…, { purpose: 'domain-food', domain: true })`;
   hillfort.md – Jídlo domény, Martin 8. 11. 2026): `receiveShipment` s `domain` dá obilí do `storesKg`
   jako dnes, ale každý kus dobytka se hned poráží – `meatKg += LIVESTOCK.meatKg.cow` (130 kg), do stád

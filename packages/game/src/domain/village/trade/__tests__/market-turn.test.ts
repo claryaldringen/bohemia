@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { advanceVillage } from '../../core/simulate';
 import type { VillageEvent } from '../../core/inbox';
 import { dayIndexOf } from '../../../calendar';
-import type { MarketOrder, VillageState } from '../../types';
+import type { MarketOrder, Person, ShipmentBody, VillageState } from '../../types';
 import { applyMarketResult, departMarket } from '../market-trip';
 import { marketResult } from '../market';
 import {
@@ -342,5 +342,78 @@ describe('Domů v zimě – cesta zpět se sněhem podle dnů, kdy jde', () => {
     const e = out.state.trade!.expeditions.at(-1)!;
     e.shipmentId = 's1';
     expect(turnExpeditionHome(out.state, day + 1, e.id)).toMatchObject({ returnDay: day + 4 });
+  });
+});
+
+// Lidé otočené zásilky (a zásilky vrácené ze zaniklé vsi) se vrátí jako tíž lidé – s původními id,
+// věkem, pohlavím, jménem a příbuzenstvím, ne jako noví příchozí.
+describe('vrácená zásilka – tíž lidé', () => {
+  function withPeople(): {
+    state: VillageState;
+    id: number;
+    body: ShipmentBody;
+    gone: Person[];
+  } {
+    const out = dispatchShipment(sender(), DAY, {
+      bundle: bundle({ people: { families: 1, men: 1, women: 0 } }),
+      cells: 3,
+      stages: stagesOf(3),
+      firstStep: 'E',
+      purpose: 'levy',
+    });
+    if (!out.ok) throw new Error(out.reason);
+    const e = out.state.trade!.expeditions.at(-1)!;
+    e.shipmentId = 's1';
+    const gone = out.body.groups.flatMap((g) => g.people);
+    return { state: out.state, id: e.id, body: out.body, gone };
+  }
+  const back = (body: ShipmentBody): ShipmentBody => ({
+    ...body,
+    fromName: 'Lhota',
+    returned: true,
+    turned: true,
+  });
+
+  it('id, věk, pohlaví, jméno i rodiče a manželé zůstanou; v rodokmenu nejsou odešlí', () => {
+    const { state, body, gone } = withPeople();
+    expect(gone.length).toBeGreaterThan(2);
+    const s = structuredClone(state);
+    receiveShipment(s, DAY + 4, back(body));
+    for (const p of gone) {
+      const home = s.people.find((x) => x.id === p.id);
+      expect(home).toEqual({ ...p, dwellingId: home?.dwellingId });
+    }
+    expect(s.people).toHaveLength(sender().people.length);
+    expect(s.nextId).toBe(state.nextId);
+    const ids = new Set(gone.map((p) => p.id));
+    expect((s.emigrants ?? []).some((e) => ids.has(e.id))).toBe(false);
+    expect((s.ancestors ?? []).some((a) => ids.has(a.id))).toBe(false);
+  });
+
+  it('dopočet po kouscích: návrat otočené zásilky dá vcelku i po dnech totéž', () => {
+    const { state, id, body } = withPeople();
+    const turned = turnExpeditionHome(state, DAY + 1, id);
+    if (!turned.ok) throw new Error(turned.reason);
+    const event: VillageEvent = {
+      id: 'e1',
+      villageId: 'v',
+      day: turned.returnDay,
+      seq: 1,
+      body: { kind: 'shipment', shipment: back(body) },
+    };
+    const run = (chunks: number[]): VillageState => {
+      let s = turned.state;
+      let day = DAY;
+      for (const n of chunks) {
+        s = advanceVillage(s, day + n, null, null, [event]);
+        day += n;
+      }
+      return s;
+    };
+    const whole = run([8]);
+    expect(run([1, 1, 1, 1, 1, 1, 1, 1])).toEqual(whole);
+    expect(run([3, 5])).toEqual(whole);
+    const ids = new Set(body.groups.flatMap((g) => g.people.map((p) => p.id)));
+    expect(whole.people.filter((p) => ids.has(p.id))).toHaveLength(ids.size);
   });
 });
