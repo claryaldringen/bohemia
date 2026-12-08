@@ -1,5 +1,6 @@
 import { cloneState } from '../core/clone';
 import type { MarketTrip, TradeExpedition, VillageState } from '../types';
+import { turnedBackMilliDays } from '../../world/travel-tempo';
 
 // Návrat výpravy na rozkaz – tlačítko Domů (trade.md – Jak je postavené, Návrat výpravy; Martin
 // 6. 12. 2026: „U výpravy tvé vsi bude navíc tlačítko Domů.“ – „Ano“): výprava na trh, která jde ven,
@@ -46,17 +47,35 @@ export function turnHomeRefusal(e: TradeExpedition, day: number): string | null 
 
 /**
  * Den návratu výpravy otočené ráno dne `turnDay`: den otočení + cesta zpět stejnou cestou – po zemi
- * tolik dní, kolik šla ven (`turnDay − startedDay`); člunem poměrem dní zpět a tam
- * (`backDays ÷ travelDays`, nahoru na celé dny – proti proudu déle).
+ * s nohou tam (`thereLeg`) tolik, kolik ušla ven, se sněhem podle dnů cesty zpět
+ * (`landTurnedBackDays`); člunem poměrem dní zpět a tam (`backDays ÷ travelDays`, nahoru na celé
+ * dny – proti proudu déle).
  */
 export function turnedReturnDay(
-  e: Pick<TradeExpedition, 'startedDay'> & { market: MarketTrip },
+  e: Pick<TradeExpedition, 'startedDay' | 'thereLeg'> & { market: MarketTrip },
   turnDay: number,
 ): number {
   const out = Math.max(0, turnDay - e.startedDay);
   const { boats, travelDays, backDays } = e.market;
-  if (!boats || travelDays <= 0) return turnDay + out;
+  if (!boats || travelDays <= 0) return turnDay + landTurnedBackDays(e, turnDay);
   return turnDay + Math.ceil((out * (backDays ?? travelDays)) / travelDays);
+}
+
+/**
+ * Dny cesty zpět po zemi výpravy nebo zásilky otočené ráno dne `turnDay` (travel.md – Pravidla 1,
+ * sníh; Martin 7. 12. 2026: sníh zpomalí všechny cesty mezi vsemi): s nohou tam (`thereLeg`)
+ * stejnou cestou pozpátku, co ušla, sníh podle dne, kdy cesta zpět vstoupí na mapu
+ * (`turnedBackMilliDays`), nahoru na celé dny. Bez nohy (výprava uložená dřív) tolik dní, kolik
+ * šla ven.
+ */
+function landTurnedBackDays(
+  e: Pick<TradeExpedition, 'startedDay' | 'thereLeg'>,
+  turnDay: number,
+): number {
+  const out = Math.max(0, turnDay - e.startedDay);
+  if (!e.thereLeg || out === 0) return out;
+  const milli = turnedBackMilliDays(e.thereLeg, e.startedDay * 1000, turnDay * 1000);
+  return Math.ceil(milli / 1000 - 1e-9);
 }
 
 /**
@@ -79,7 +98,7 @@ export function turnMarketTripHome(
   const e = next.trade!.expeditions.find((x) => x.id === expeditionId)!;
   const market = e.market!;
   const turnDay = day + 1;
-  const returnDay = turnedReturnDay({ startedDay: e.startedDay, market }, turnDay);
+  const returnDay = turnedReturnDay({ ...e, market }, turnDay);
   // kovář je pryč do dne návratu (`away` – smith-visit.ts); dva kováři se stejným dnem návratu
   // jsou si rovni – domů jde ten s nižším id
   if (e.by === 'smith') {
@@ -103,16 +122,16 @@ export function turnMarketTripHome(
 
 /**
  * Den návratu zásilky otočené ráno dne `turnDay` – jako výprava na trh (`turnedReturnDay`): po zemi
- * den otočení + tolik dní, kolik šla ven; člunem poměrem dní zpět a tam (tam = `arriveDay −
- * startedDay`, zpět zbytek `days`).
+ * den otočení + cesta zpět se sněhem (`landTurnedBackDays`); člunem poměrem dní zpět a tam
+ * (tam = `arriveDay − startedDay`, zpět zbytek `days`).
  */
 function turnedShipmentReturnDay(
-  e: Pick<TradeExpedition, 'startedDay' | 'days' | 'boats'> & { arriveDay: number },
+  e: Pick<TradeExpedition, 'startedDay' | 'days' | 'boats' | 'thereLeg'> & { arriveDay: number },
   turnDay: number,
 ): number {
   const out = Math.max(0, turnDay - e.startedDay);
   const there = e.arriveDay - e.startedDay;
-  if ((e.boats?.length ?? 0) === 0 || there <= 0) return turnDay + out;
+  if ((e.boats?.length ?? 0) === 0 || there <= 0) return turnDay + landTurnedBackDays(e, turnDay);
   return turnDay + Math.ceil((out * Math.max(0, e.days - there)) / there);
 }
 

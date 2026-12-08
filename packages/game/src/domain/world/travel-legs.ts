@@ -1,9 +1,11 @@
 import type { GridCell } from '../village/people/world-grid';
 import {
+  cutWindowsAt,
   snowLeg,
   snowLegEndingAt,
   travelLegMilliDays,
   travelWindows,
+  turnedBackWindows,
   type TravelLeg,
 } from './travel-tempo';
 
@@ -108,32 +110,24 @@ function legPlan(input: LegPlanInput, back: boolean, startMilli: number): Travel
 /**
  * Noha tam otočená v čase `atMilli` (výprava se vrací domů na rozkaz – trade.md, Jak je postavené,
  * Návrat výpravy – tlačítko Domů): tam končí v `atMilli` (mapy, na které ještě nevstoupila ani na
- * jejich kraji nečekala, odpadnou; čekání na kraji jen do otočení), zpět je zrcadlo v čase – stejnou
- * cestou, každá mapa stejně dlouho pozpátku (čekání se jde jako cesta mapou), objížďky zůstanou. Noha
- * zpět tak skončí v `2 × atMilli − začátek nohy tam`. Noha, která v `atMilli` ještě nezačala, nemá
- * tam ani zpět.
+ * jejich kraji nečekala, odpadnou; čekání na kraji jen do otočení – `cutWindowsAt`), zpět stejnou
+ * cestou pozpátku od `atMilli` (`turnedBackWindows`): každá mapa tolik, kolik na ní noha tam ušla
+ * (čekání se jde jako cesta mapou), objížďky zůstanou, a sníh podle dne, kdy na mapu vstoupí cesta
+ * zpět – tam i zpět stejně (bez sněhu, nebo obojí v zimě), je zpět zrcadlem v čase a skončí
+ * v `2 × atMilli − začátek nohy tam`. Noha, která v `atMilli` ještě nezačala, nemá tam ani zpět.
  */
 export function turnLegMaps(
   there: readonly TravelLegMap[],
   atMilli: number,
 ): { there: TravelLegMap[]; back: TravelLegMap[] } {
-  const cut = there.flatMap((m): TravelLegMap[] =>
-    (m.waitFrom ?? m.enter) < atMilli
-      ? [
-          {
-            ...m,
-            cell: { x: m.cell.x, y: m.cell.y },
-            enter: Math.min(m.enter, atMilli),
-            exit: Math.min(m.exit, atMilli),
-          },
-        ]
-      : [],
-  );
-  const back = [...cut].reverse().map((m): TravelLegMap => ({
+  const cut = cutWindowsAt(there, atMilli).map((m): TravelLegMap => ({
+    ...m,
     cell: { x: m.cell.x, y: m.cell.y },
-    enter: 2 * atMilli - m.exit,
-    exit: 2 * atMilli - (m.waitFrom ?? m.enter),
-    ...(m.detour ? { detour: true as const } : {}),
+  }));
+  const cells = [...cut].reverse().map((m) => m.cell);
+  const back = turnedBackWindows(cut, atMilli).map((w, i): TravelLegMap => ({
+    cell: { x: cells[i]!.x, y: cells[i]!.y },
+    ...w,
   }));
   return { there: cut, back };
 }

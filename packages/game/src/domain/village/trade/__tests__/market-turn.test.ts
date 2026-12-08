@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { advanceVillage } from '../../core/simulate';
 import type { VillageEvent } from '../../core/inbox';
+import { dayIndexOf } from '../../../calendar';
 import type { MarketOrder, VillageState } from '../../types';
 import { applyMarketResult, departMarket } from '../market-trip';
 import { marketResult } from '../market';
@@ -295,5 +296,51 @@ describe('kovář a partner otočení domů – zpráva vsi, která o ně žáda
       groom: true,
       villageName: 'Lhota',
     });
+  });
+});
+
+// Sníh zpomalí i cestu zpět po otočení (travel.md – Pravidla 1, sníh; Martin 7. 12. 2026): ven
+// v listopadu bez sněhu, zpět v prosinci sněhem – zpět déle, než šla ven.
+describe('Domů v zimě – cesta zpět se sněhem podle dnů, kdy jde', () => {
+  it('výprava na trh: 2 dny ven v listopadu, zpět v prosinci 3 dny', () => {
+    const day = dayIndexOf({ year: 601, month: 11, day: 28 });
+    const out = departMarket(homeVillage(), day, ORDER, target);
+    if (!out.ok) throw new Error(out.reason);
+    const id = out.state.trade!.expeditions.at(-1)!.id;
+    // vyrazí 29. 11., klik 30. 11. – otočí se ráno 1. 12., šla 2 dny, zpět ⌈2 ÷ 0,75⌉ = 3 dny
+    const turned = turnMarketTripHome(out.state, day + 2, id);
+    expect(turned).toMatchObject({ ok: true, returnDay: day + 6 });
+  });
+
+  it('zásilka dávek: 2 dny ven v listopadu, zpět v prosinci 3 dny', () => {
+    const day = dayIndexOf({ year: 500, month: 11, day: 29 });
+    const out = dispatchShipment(sender(), day, {
+      bundle: bundle({ grainKg: 400 }),
+      cells: 3,
+      stages: stagesOf(3),
+      firstStep: 'E',
+      purpose: 'levy',
+    });
+    if (!out.ok) throw new Error(out.reason);
+    const e = out.state.trade!.expeditions.at(-1)!;
+    e.shipmentId = 's1';
+    // klik 30. 11. – otočí se ráno 1. 12., šla 2 dny (29. a 30. 11.), zpět 3 dny
+    const turned = turnExpeditionHome(out.state, day + 1, e.id);
+    expect(turned).toMatchObject({ ok: true, turnedDay: day + 2, returnDay: day + 5 });
+  });
+
+  it('ven i zpět v zimě – zpět tolik dní, kolik šla ven', () => {
+    const day = dayIndexOf({ year: 500, month: 12, day: 10 });
+    const out = dispatchShipment(sender(), day, {
+      bundle: bundle({ grainKg: 400 }),
+      cells: 3,
+      stages: stagesOf(3),
+      firstStep: 'E',
+      purpose: 'levy',
+    });
+    if (!out.ok) throw new Error(out.reason);
+    const e = out.state.trade!.expeditions.at(-1)!;
+    e.shipmentId = 's1';
+    expect(turnExpeditionHome(out.state, day + 1, e.id)).toMatchObject({ returnDay: day + 4 });
   });
 });

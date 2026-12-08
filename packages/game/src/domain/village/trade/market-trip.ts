@@ -27,6 +27,7 @@ import {
   messengerLegDays,
   snowLeg,
   travelLegDays,
+  withoutSnow,
   type TravelLeg,
 } from '../../world/travel-tempo';
 import {
@@ -989,6 +990,8 @@ function departPlanned(
     done: 0,
     destination: { cells: target.cells, firstStep: target.firstStep },
     market: trip,
+    // noha tam po zemi – cesta zpět po otočení domů se sněhem (`turnedReturnDay`); člun ne
+    ...(plan.legs ? { thereLeg: structuredClone(withoutSnow(plan.legs.there)) } : {}),
   });
   (next.outbox ??= []).push({
     villageId: target.villageId,

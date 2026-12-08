@@ -126,6 +126,10 @@ Návrh Clauda (18. 10. 2026) – detaily, které návrh výš nechal otevřené:
   - Otočí se ráno dne po kliknutí (jako odchod výpravy) a domů jde stejnou cestou: **den návratu =
     den otočení + tolik dní, kolik šla ven**; člunem zpět poměrem dní cesty tam a zpět (proti proudu
     déle). Příklad: výprava odešla 1. 6. a hráč ji otočí 2. 6. – otočí se 3. 6. a doma je 5. 6.
+    Po zemi v zimě zdrží sníh i cestu zpět, jako každou cestu mezi vsemi ([cesty](travel.md) –
+    Pravidla 1, sníh; Martin 7. 12. 2026: „Ano“): mapa, na kterou cesta zpět vstoupí v zimě, se jde
+    na tři čtvrtiny, mapa ušlá tam sněhem a zpět bez sněhu naopak rychleji. Příklad: odešla 29. 11.,
+    hráč ji otočí 30. 11. – otočí se 1. 12. a doma je 4. 12. (bez sněhu 3. 12.).
   - V den návratu je ves zase má: lidé pracují doma, vozy, čluny a voli jsou ve vsi, zboží, koně,
     vozy na prodej i lidé jdou zpátky do vsi. Kronika: „Výprava na cestě do vsi … se na rozkaz vrátila
     se vším, co nesla.“

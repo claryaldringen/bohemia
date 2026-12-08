@@ -193,8 +193,10 @@ trailId: -1, give, porters, days = cesta tam a zpět, cost = porters × days, ho
 - **Domů** (trade.md – Návrat výpravy; Martin 7. 12. 2026: „Ano, mají“): zásilka nese `purpose`
   a `arriveDay` (`dispatchShipment`); dá se otočit jen zásilka dávek (`'levy'`) před `arriveDay`
   (`turnHomeRefusal`). `turnShipmentHome(state, day, id)` (kopie): `turnedDay` = `day + 1`, `days`
-  a `cost` do návratu nosičů – po zemi den otočení + dny cesty ven, člunem poměrem dní zpět a tam
-  (tam = `arriveDay − startedDay`). Use-case `turnTripHome` (`TurnTripHomeDeps` – `shipments`, `now`,
+  a `cost` do návratu nosičů – po zemi den otočení + cesta zpět se sněhem z nohy tam
+  (`thereLeg`, jako výprava na trh – village-trade.md, Domů; zásilka uložená dřív dny cesty ven),
+  člunem poměrem dní zpět a tam (tam = `arriveDay − startedDay`).
+  Use-case `turnTripHome` (`TurnTripHomeDeps` – `shipments`, `now`,
   `dialogs`, `vassalages`) po uložení vsi `turnShipment(deps, record, { turnedDay, returnDay })`
   (`ShipmentRepository.byId`): `TravelRepository.turn` nohy `ship:<refId>:there/back`; nepoužitý
   příchod (`unconsumed`) → zpáteční událost `ship-back:<id>` na den návratu (`returned` + `turned` –

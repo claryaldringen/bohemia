@@ -757,9 +757,12 @@ cíl)`, zpět pozpátku, okna `travelWindows(plan.startMilli, plan.leg)`; nesed�
   `expeditionId?`, `maps`, `party` }; `TravelRepository` { `record` (podle klíče jednou – první
   zápis platí), `onCell(cell, milliDay)`, `prune(beforeMilliDay)` (smaže nohy s koncem dřív),
   `turn({ there, back, atMilli })` – výprava otočená domů (village-trade.md – Výprava na trh, Domů):
-  noha tam zkrácená a noha zpět nahrazená zrcadlem se stejnou posádkou (`turnedLegs` – doména
-  `turnLegMaps`: zpět každá mapa stejně dlouho pozpátku, konec `2 × atMilli − začátek`; noha, která
-  ještě nezačala, zmizí) }.
+  noha tam zkrácená a noha zpět nahrazená cestou zpět se stejnou posádkou (`turnedLegs` – doména
+  `turnLegMaps`: okna tam do otočení `cutWindowsAt`, zpět `turnedBackWindows` – každá mapa pozpátku
+  tolik, kolik na ní noha tam ušla, sníh podle vstupu cesty zpět na mapu (`isTravelSnow`): ušlé tam
+  bez sněhu a zpět v zimě ÷ `TRAVEL.snowPace`, naopak × `TRAVEL.snowPace`; tam i zpět stejně =
+  zrcadlo, konec `2 × atMilli − začátek`; noha, která ještě nezačala, zmizí) }. Dny téže cesty zpět
+  pro ves `turnedBackMilliDays(leg, startMilli, atMilli)` (village-trade.md – Domů).
   `legOnCellAt(record, cell, t)` – okno mapy od `waitFrom` (čekání na kraji), jinak `enter`, do
   `exit` (konec ne); `legStartMilli`, `legEndMilli`. `recordTravelLegs(deps, { homeVillageId,
 from, to, plans })` – trasa `routeMaps(from, to)` (`travelLegRecord`), bez `deps.travel` nic.

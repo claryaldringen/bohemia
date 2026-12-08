@@ -588,12 +588,16 @@ day, order, target, { by?, seedKg?, alone?, service?, kin?, people? })` (mutuje 
     k dřívějšímu sousedovi `TURN_NOT_TRIP`. `turnExpeditionHome` rozhodne podle druhu: zásilka
     `turnShipmentHome` (vassalage.md – Zásilky, Domů), jinak `turnMarketTripHome(state,
 day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedReturnDay` (po zemi
-    den otočení + dny cesty ven, člunem ⌈dny ven × `backDays` ÷ `travelDays`⌉), `days` a `cost` do
+    den otočení + dny cesty zpět z nohy tam `TradeExpedition.thereLeg` – uloží ji `departPlanned`
+    i `dispatchShipment` – stejnou cestou pozpátku se sněhem podle dne vstupu cesty zpět na mapu,
+    `turnedBackMilliDays` – world.md, Registr cest; bez `thereLeg` – výprava uložená dřív – dny cesty
+    ven; člunem ⌈dny ven × `backDays` ÷ `travelDays`⌉, beze sněhu), `days` a `cost` do
     návratu a do odchozí schránky `market-turn` { `key`, `returnDay` } na hostitele (den otočení,
     `ref` `<klíč>:turn`). Vozy, čluny a voli doma v nový `returnDay` (`marketTripsDay`), nosiči jen do
     něj (`expeditionLaborNeed`); kovář (`by` `'smith'`) – `away` `'craft'` se starým `returnDay`
     (první v pořadí lidí) je pryč do nového. Pošta (`turnTrip` ve `village-mail.ts`): noha tam v registru končí
-    ráno dne otočení, zpět zrcadlo (`TravelRepository.turn` – world.md, Registr cest); nepoužitý
+    ráno dne otočení, zpět stejnou cestou se sněhem (`TravelRepository.turn` – world.md, Registr
+    cest); nepoužitý
     příjezd ze schránky hostitele (den po jeho `lastDay`) → domů `marketResult(příjezd, { turned })`
     na `returnDay` (`returnedMail`, týž `ref` jako výsledek trhu); kovář (`service`) a partner (`kin`,
     `groom` – skupina `men`) ještě zprávu `trip-turned` do schránky hostitele (`turnedErrand`, `ref`

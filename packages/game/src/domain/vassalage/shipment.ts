@@ -41,7 +41,12 @@ import { detourDays, payRouteTolls, tradeHomeBoats, tripLeg } from '../village/t
 import { BOATS } from '../village/rules/rules-boats';
 import type { RiverPath } from '../world/skeleton';
 import type { RouteFord } from '../world/route-floods';
-import { TRAVEL_MAP_MILLI_DAYS, travelLegDays, type TravelLeg } from '../world/travel-tempo';
+import {
+  TRAVEL_MAP_MILLI_DAYS,
+  travelLegDays,
+  withoutSnow,
+  type TravelLeg,
+} from '../world/travel-tempo';
 import type { TravelParty } from '../world/travel-legs';
 import { routeTolls, tripDayCoins, type RoutePatrols } from '../war/patrol-route';
 import {
@@ -431,6 +436,8 @@ export function dispatchShipment(
     ...(input.purpose === undefined ? {} : { purpose: input.purpose }),
     arriveDay: day + arrive,
     ...(boat ? { boats: boat.ids } : {}),
+    // noha tam po zemi – cesta zpět po otočení domů se sněhem (`turnShipmentHome`)
+    ...(legs ? { thereLeg: structuredClone(withoutSnow(legs.there)) } : {}),
     ...(members.length > 0
       ? {
           givePeople: {

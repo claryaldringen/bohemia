@@ -118,7 +118,7 @@ export function stageOnMapMilliDays(
 }
 
 /** Noha bez příznaků sněhu (`snowLeg` je spočítá znovu). */
-function withoutSnow(leg: TravelLeg): TravelLeg {
+export function withoutSnow(leg: TravelLeg): TravelLeg {
   return {
     stages: leg.stages,
     ...(leg.waitDays ? { waitDays: leg.waitDays } : {}),
@@ -249,4 +249,57 @@ export function travelWindows(startMilli: number, leg: TravelLeg): TravelWindow[
     at = exit;
   }
   return out;
+}
+
+/**
+ * Okna nohy tam otočené v `atMilli` (tlačítko Domů – trade.md, Návrat výpravy): jen mapy, na které
+ * cesta do `atMilli` vstoupila nebo na jejichž kraji čekala, vstup i odchod nejvýš `atMilli`.
+ */
+export function cutWindowsAt<T extends TravelWindow>(windows: readonly T[], atMilli: number): T[] {
+  return windows
+    .filter((w) => (w.waitFrom ?? w.enter) < atMilli)
+    .map((w) => ({ ...w, enter: Math.min(w.enter, atMilli), exit: Math.min(w.exit, atMilli) }));
+}
+
+/**
+ * Okna cesty zpět nohy otočené v `atMilli` (`cut` – okna nohy tam po otočení, `cutWindowsAt`):
+ * stejnou cestou pozpátku od `atMilli`, každá mapa tolik, kolik na ní cesta tam ušla (čekání na
+ * kraji se jde jako cesta), objížďky zůstanou. Sníh podle dne, kdy cesta zpět na mapu vstoupí
+ * (`isTravelSnow`; travel.md – Pravidla 1, sníh; Martin 7. 12. 2026): ušlý kus mapy, na kterou tam
+ * vstoupila bez sněhu, se zpět v zimě jde ÷ `TRAVEL.snowPace`, kus ušlý tam sněhem zpět bez sněhu
+ * × `TRAVEL.snowPace`; tam i zpět stejně – stejně dlouho (zrcadlo – konec v `2 × atMilli − začátek
+ * nohy tam`, i když se otočila až po konci nohy tam).
+ */
+export function turnedBackWindows(cut: readonly TravelWindow[], atMilli: number): TravelWindow[] {
+  const back: TravelWindow[] = [];
+  // otočená až po konci nohy tam (výprava stála u cíle) – i tenhle čas se zrcadlí
+  let at = 2 * atMilli - Math.min(atMilli, cut.at(-1)?.exit ?? atMilli);
+  for (let i = cut.length - 1; i >= 0; i--) {
+    const w = cut[i]!;
+    const walked = w.exit - w.enter;
+    const wait = w.enter - (w.waitFrom ?? w.enter);
+    const snowThere = walked > 0 && isTravelSnow(w.enter);
+    const snowBack = isTravelSnow(at);
+    const onMap =
+      snowThere === snowBack
+        ? walked
+        : snowBack
+          ? snowMilliDays(walked)
+          : Math.round(walked * TRAVEL.snowPace);
+    const exit = at + onMap + wait;
+    back.push({ enter: at, exit, ...(w.detour ? { detour: true as const } : {}) });
+    at = exit;
+  }
+  return back;
+}
+
+/**
+ * Tisíciny dne cesty zpět nohy `leg`, která vyrazila v `startMilli` a v `atMilli` se otočila domů
+ * (`turnedBackWindows` – sníh tam podle `snowLeg`, zpět podle dnů cesty zpět). Noha, která
+ * v `atMilli` ještě nevyrazila, 0.
+ */
+export function turnedBackMilliDays(leg: TravelLeg, startMilli: number, atMilli: number): number {
+  const there = travelWindows(startMilli, snowLeg(leg, startMilli));
+  const back = turnedBackWindows(cutWindowsAt(there, atMilli), atMilli);
+  return (back.at(-1)?.exit ?? atMilli) - atMilli;
 }

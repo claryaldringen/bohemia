@@ -6,6 +6,7 @@ import type { TradedHorse } from './types-livestock';
 import type { MarketTrip } from './types-market';
 import type { Person, Sex } from './types-people';
 import type { Direction8 } from './types-state';
+import type { TravelLeg } from '../../world/travel-tempo';
 
 /**
  * Dobytek v obchodu (trade.md – Dobytek ve třech druzích; Martin 20. 10. 2026: „s dobytkem by také
@@ -158,6 +159,13 @@ export interface TradeExpedition {
    * ho má v `market.turnedDay`.
    */
   turnedDay?: number;
+  /**
+   * Výprava na trh a zásilka po zemi: noha tam (úseky map, čekání u brodu, objížďky) – cesta zpět
+   * po otočení domů (tlačítko Domů – `turnedReturnDay`) z ní počítá dny se sněhem podle dnů, kdy
+   * jde (travel.md – Pravidla 1, sníh). Člun a výprava uložená dřív ji nemají – zpět tolik dní,
+   * kolik šla ven.
+   */
+  thereLeg?: TravelLeg;
   direction: Direction8;
   trailId: number;
   startedDay: number;
