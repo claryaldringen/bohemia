@@ -379,8 +379,12 @@ Martin nerozhodl):
 
 - **Jak** – jen tlačítkem Útok a klikem na karavanu na mapě, kterou karavana právě projíždí. Pravé
   tlačítko na karavanu zůstává „Jdi sem“ – karavana kupců není rod, válka s ní není.
-- **Válka nevznikne** – kupci z ciziny nemají rod; přepadení nikomu válku nezačne a žádná ves ani rod
-  se o něm nedozví.
+- **Válka nevznikne** – kupci z ciziny nemají rod; přepadení nikomu válku nezačne.
+- **Okolí se dozví** (Martin 8. 12. 2026: „O přepadení karavany se okolí dozví - buď unikne někdo
+  z karavany a promluví o tom v nejbližší vsi kam se dostane, nebo někdo dříve či později narazí na
+  stopy přepadení“) – kupec, který z boje uteče, dojde do nejbližší vsi a řekne to tam; neuteče-li
+  nikdo, zůstanou na místě stopy přepadení a ves se to dozví, až je někdo z jejích lidí spatří. Co
+  zpráva způsobí, zatím nerozhodnuto.
 - **Kupci se brání** – všech 8 kupců a honáků silou vesničana se zbraní (0,4 × výzbroj 1,5 = 0,6)
   v šiku u karavany; boj muž po muži jako s jinou skupinou. Po dobu boje karavana stojí.
 - **Kořist** – vyhraje-li skupina, vezme 4 vozy a 8 volů karavany, mince, které kupci mají v ruce
