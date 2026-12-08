@@ -92,11 +92,16 @@ Volby, které Martin nerozhodl a které jsou spíš technika nebo vyplývají z 
 - Modify: `docs/design/forest.md` – „Hustý les“
 - Modify: `docs/design/groups.md` – nová sekce „Zajetí, les a dobytek – rozhodnutí plánu“ za „Rozhodnutí plánu (návrh Clauda)“
 
-- [ ] **Step 1:** Do `war.md` přepsat „Vzdaní“ podle bodů 39–43 (citace z `groups.md` s datem 8. 12. 2026) – Pobít / Odvést / Nechat / Propustit škrtnout s odkazem na bod 40; „Odvedení“ nahradit zajetím a smířením (bod 41); u výkupného doplnit Rozhodnutí plánu 8–9.
-- [ ] **Step 2:** Do `forest.md` – Hustý les přidat body 44–46 a Rozhodnutí plánu 12.
-- [ ] **Step 3:** Do `groups.md` zapsat Rozhodnutí plánu 1–15 tohoto plánu jako „návrh Clauda“ a odkaz na tento plán; otevřené otázky (konec plánu) jako „čeká na Martina“.
-- [ ] **Step 4:** `npx prettier --write docs/design/war.md docs/design/forest.md docs/design/groups.md && npm run check:docs` – bez chyb.
-- [ ] **Step 5:** Commit `docs(design): zajetí, úkryt v lese a dobytek mimo ves`.
+- [x] **Step 1:** Do `war.md` přepsat „Vzdaní“ podle bodů 39–43 (citace z `groups.md` s datem 8. 12. 2026) – Pobít / Odvést / Nechat / Propustit škrtnout s odkazem na bod 40; „Odvedení“ nahradit zajetím a smířením (bod 41); u výkupného doplnit Rozhodnutí plánu 8–9.
+- [x] **Step 2:** Do `forest.md` – Hustý les přidat body 44–46 a Rozhodnutí plánu 12.
+- [x] **Step 3:** Do `groups.md` zapsat Rozhodnutí plánu 1–15 tohoto plánu jako „návrh Clauda“ a odkaz na tento plán; otevřené otázky (konec plánu) jako „čeká na Martina“.
+- [x] **Step 4:** `npx prettier --write docs/design/war.md docs/design/forest.md docs/design/groups.md && npm run check:docs` – bez chyb.
+- [x] **Step 5:** Commit `docs(design): zajetí, úkryt v lese a dobytek mimo ves`.
+
+Hotovo – odchylky: v `war.md` navíc škrtnuté „Nyní dva postoje“, „Správce za hráče“ (postoj) a
+„Odvedení“ v Kořisti, doplněný správce podle řádku 53 a dobytek po kusech (řádky 47–49, 54)
+v Kořisti; otázky plánu zapsány v `groups.md` jako rozhodnuté Martinem (řádky 50–54), ne „čeká na
+Martina“; nadpis „Otevřené otázky“ v plánu označen jako zodpovězený.
 
 ---
 
@@ -654,7 +659,7 @@ export interface StrayHerd {
 
 Všech 5 otázek plánu je zodpovězeno.
 
-## Otevřené otázky pro Martina
+## Otázky pro Martina (zodpovězeno 8. 12. 2026 – Odpovědi Martina výš)
 
 Každá mění hru a v bodech 39–49 není. Plán zatím staví na doporučení (jedno číslo či podmínka v `CAPTIVES`, snadno se změní).
 

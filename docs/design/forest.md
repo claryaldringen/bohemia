@@ -307,6 +307,18 @@ Návrh Clauda: zatím ne – kopání zůstává, jinak by se měnila kalibrace 
   průchod od založení se nepřidává ([válka](war.md) – Terén).
 - **Plot a palisáda v hustém lese** (návrh Clauda 16. 11. 2026): pás opevnění vedený hustým lesem
   je paseka, takže vzniká průchozí koridor ± 10 m podél hradby.
+- **Hustý les jako budova** – Martin 8. 12. 2026 ([skupiny](groups.md), řádek 44): „hustý les se
+  musí chovat jako budova - musí tam jít s vesničany vejít a pak je zase ungarrison“. Lidé do něj
+  vejdou (pravé tlačítko na hustý les – dojdou k okraji a zmizí v něm) a hráč je zase pustí ven
+  (vyjdou na okraji, kde vešli); útěk do lesa při varování = vejít do nejbližšího hustého lesa
+  ([válka](war.md) – Varování, poslové a útěk do hradiště).
+- **Uvnitř jsou v bezpečí** – „Ano, nikdo je neuvidí ani nenapadne“ (Martin 8. 12. 2026, řádek 45).
+  Do hustého lesa smí i dobytek (pastevci ho zaženou) a lidé si nesou zásoby, co unesou; les nemá
+  mez (řádek 46, „Ano“ k návrhu Clauda).
+- **Který les a kde se vchází** (návrh Clauda – [skupiny](groups.md), Zajetí, les a dobytek –
+  rozhodnutí plánu 12): les je souvislá oblast hustého lesa mapy; skupina vejde na okraji lesa
+  nejblíž místu kliknutí, kam dojde. Kolik lidí je uvnitř (řádek 44), vidí jen jejich majitel –
+  nikdo jiný je nevidí (řádek 45).
 - Práce vsi v lese (kácení, lov, uhlíř) se nemění (návrh Clauda – týká se jen pochodu).
 
 ## Co hráč vidí
@@ -332,33 +344,35 @@ Návrh Clauda: zatím ne – kopání zůstává, jinak by se měnila kalibrace 
 
 ## Rozhodnutí
 
-| Rozhodnutí                                                                                               | Kdo                                           |
-| -------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Palivo (klestí, odřezky) sbírají vesničané sami, bez kácení                                              | Martin                                        |
-| Stromy se kácí na stavby, později na řemesla                                                             | Martin                                        |
-| Kde kácet, si vyberou vesničané sami – nejbližší vhodný les                                              | Martin                                        |
-| Dřevo z mýcení jde na hromadu klád u vsi, ubývá se stavbami                                              | Martin                                        |
-| Stavba bere nejdřív z hromady, kácí se jen při nedostatku                                                | Martin                                        |
-| Když není z čeho kácet (klády + dospělé stromy nestačí), stavba je zašedlá                               | Martin                                        |
-| Strom = velký strom; 7 / 18 stromů na zemnici / polozemnici, dílny + 30 %                                | Martin – oprava podle rešerše 17. 10. 2026    |
-| Kácení a dovoz 2 čd na strom, nad 100 m od staveniště +1 % / 10 m                                        | Martin – oprava podle rešerše 17. 10. 2026    |
-| Jen dospělé stromy, pařez po kácení; nálet: mladý strom ≈ 30 let, dospělý ≈ 70                           | Martin – oprava podle rešerše 17. 10. 2026    |
-| Klády hnijí ≈ 4 % ročně                                                                                  | Martin – oprava podle rešerše 17. 10. 2026    |
-| Strom z mýcení = 1 kláda; hromada u obydlí nejblíž lesu                                                  | návrh Clauda                                  |
-| Stromy se vyhradí při zahájení, kácí se jako první část práce stavby                                     | návrh Clauda                                  |
-| Přestavbu a první zemnici dřevo neblokuje – vezmou, co je                                                | návrh Clauda                                  |
-| Vyhrazený strom patří své stavbě; opuštěná přestavba vrátí klády z hromady                               | revize implementace 18. 10. 2026              |
-| Palivo jako třetina domácí výroby, dražší se vzdáleností k lesu                                          | návrh Clauda                                  |
-| Stromy jako herní data (vrstva překážek) jsou předpoklad                                                 | návrh Clauda                                  |
-| Obydlí i ostatní stavby smí do lesa – les se vyklučí                                                     | Martin, 19. 10. 2026                          |
-| Les pod stavbou za sazbu lesa jako pole, pruh 4 m pod korunami, stromy = klády                           | návrh Clauda                                  |
-| Palivo s domácí výrobou bokem, přirážka za les daleko zmizela                                            | Martin / Claude, 19. 10. 2026                 |
-| Les pro pole: kácení, klády složené u lesa, pálení větví a pařezů s ohni a kouřem, pak pole připravené   | Martin, 24. 10. 2026 (issue #10)              |
-| Fáze čtverce kácení → schnutí 30 dní → pálení březen–říjen → připraveno, bonus popela od dohoření        | návrh Clauda, 26. 10. 2026                    |
-| Sazba lesa beze změny, rozdělená 60 % kácení a odnos klád / 40 % pálení; klučení pařezů nahradí vypálení | návrh Clauda, 26. 10. 2026                    |
-| Uvnitř pole napřed pálení suchých čtverců, pak kácení; schnoucí pole práci nebere                        | návrh Clauda, 26. 10. 2026                    |
-| Hromada klád u lesa pro každé pole, patří do zásoby vsi; stavby berou nejdřív z hromad u lesa            | návrh Clauda, 26. 10. 2026 (nahrazeno 8. 11.) |
-| Klády z každého mýcení na hromadu u cesty nejblíž místu kácení, místo se nemění; hromada u vsi zaniká    | Martin, 8. 11. 2026                           |
-| Hromada 6 m od osy cesty, cesta nejvýš 60 m od místa kácení, doplnění hromady do 10 m, dovoz u dvorce    | návrh Clauda, 8. 11. 2026                     |
-| Starší ves: hromada u vsi se stane hromadou na svém dnešním místě                                        | návrh Clauda, 8. 11. 2026                     |
-| Rozestavěné díly v lese starších vsí dostanou fáze, odvedená práce se zachová                            | návrh Clauda, 26. 10. 2026                    |
+| Rozhodnutí                                                                                                    | Kdo                                           |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Palivo (klestí, odřezky) sbírají vesničané sami, bez kácení                                                   | Martin                                        |
+| Stromy se kácí na stavby, později na řemesla                                                                  | Martin                                        |
+| Kde kácet, si vyberou vesničané sami – nejbližší vhodný les                                                   | Martin                                        |
+| Dřevo z mýcení jde na hromadu klád u vsi, ubývá se stavbami                                                   | Martin                                        |
+| Stavba bere nejdřív z hromady, kácí se jen při nedostatku                                                     | Martin                                        |
+| Když není z čeho kácet (klády + dospělé stromy nestačí), stavba je zašedlá                                    | Martin                                        |
+| Strom = velký strom; 7 / 18 stromů na zemnici / polozemnici, dílny + 30 %                                     | Martin – oprava podle rešerše 17. 10. 2026    |
+| Kácení a dovoz 2 čd na strom, nad 100 m od staveniště +1 % / 10 m                                             | Martin – oprava podle rešerše 17. 10. 2026    |
+| Jen dospělé stromy, pařez po kácení; nálet: mladý strom ≈ 30 let, dospělý ≈ 70                                | Martin – oprava podle rešerše 17. 10. 2026    |
+| Klády hnijí ≈ 4 % ročně                                                                                       | Martin – oprava podle rešerše 17. 10. 2026    |
+| Strom z mýcení = 1 kláda; hromada u obydlí nejblíž lesu                                                       | návrh Clauda                                  |
+| Stromy se vyhradí při zahájení, kácí se jako první část práce stavby                                          | návrh Clauda                                  |
+| Přestavbu a první zemnici dřevo neblokuje – vezmou, co je                                                     | návrh Clauda                                  |
+| Vyhrazený strom patří své stavbě; opuštěná přestavba vrátí klády z hromady                                    | revize implementace 18. 10. 2026              |
+| Palivo jako třetina domácí výroby, dražší se vzdáleností k lesu                                               | návrh Clauda                                  |
+| Stromy jako herní data (vrstva překážek) jsou předpoklad                                                      | návrh Clauda                                  |
+| Obydlí i ostatní stavby smí do lesa – les se vyklučí                                                          | Martin, 19. 10. 2026                          |
+| Les pod stavbou za sazbu lesa jako pole, pruh 4 m pod korunami, stromy = klády                                | návrh Clauda                                  |
+| Palivo s domácí výrobou bokem, přirážka za les daleko zmizela                                                 | Martin / Claude, 19. 10. 2026                 |
+| Les pro pole: kácení, klády složené u lesa, pálení větví a pařezů s ohni a kouřem, pak pole připravené        | Martin, 24. 10. 2026 (issue #10)              |
+| Fáze čtverce kácení → schnutí 30 dní → pálení březen–říjen → připraveno, bonus popela od dohoření             | návrh Clauda, 26. 10. 2026                    |
+| Sazba lesa beze změny, rozdělená 60 % kácení a odnos klád / 40 % pálení; klučení pařezů nahradí vypálení      | návrh Clauda, 26. 10. 2026                    |
+| Uvnitř pole napřed pálení suchých čtverců, pak kácení; schnoucí pole práci nebere                             | návrh Clauda, 26. 10. 2026                    |
+| Hromada klád u lesa pro každé pole, patří do zásoby vsi; stavby berou nejdřív z hromad u lesa                 | návrh Clauda, 26. 10. 2026 (nahrazeno 8. 11.) |
+| Klády z každého mýcení na hromadu u cesty nejblíž místu kácení, místo se nemění; hromada u vsi zaniká         | Martin, 8. 11. 2026                           |
+| Hromada 6 m od osy cesty, cesta nejvýš 60 m od místa kácení, doplnění hromady do 10 m, dovoz u dvorce         | návrh Clauda, 8. 11. 2026                     |
+| Starší ves: hromada u vsi se stane hromadou na svém dnešním místě                                             | návrh Clauda, 8. 11. 2026                     |
+| Rozestavěné díly v lese starších vsí dostanou fáze, odvedená práce se zachová                                 | návrh Clauda, 26. 10. 2026                    |
+| Hustý les jako budova: vejít, vyjít, počet uvnitř; nikdo je nevidí ani nenapadne; smí i dobytek, les nemá mez | Martin, 8. 12. 2026                           |
+| Les = souvislá oblast hustého lesa, vchod nejblíž kliknutí, počet uvnitř vidí jen majitel                     | návrh Clauda, 8. 12. 2026                     |

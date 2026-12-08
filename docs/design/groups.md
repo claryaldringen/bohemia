@@ -565,6 +565,65 @@ Doplnění při 31–35 (8. 12. 2026, návrh Clauda, kde Martin nerozhodl):
 - **Lidé a dobytek** (35) – zatím jako u náhodného požáru: obyvatelé jdou k příbuzným, nikdo
   neumírá; zajetí těch, kdo vyběhnou, a odehnání dobytka přijde se zajetím (body 39–43).
 
+## Zajetí, les a dobytek – rozhodnutí plánu
+
+Plán [`2026-12-08-captives-forest-herds.md`](../superpowers/plans/2026-12-08-captives-forest-herds.md)
+(8. 12. 2026) – jak se řádky 39–54 promítnou do hry. Pravidla jsou v [válce](war.md) (Vzdaní,
+zajetí a výkupné; Ztráty; Kořist; Varování) a v [lese](forest.md) (Hustý les). Volby, které Martin
+nerozhodl (návrh Clauda):
+
+1. **Zajatec zůstává člověkem své vsi** – žije dál v ní jako člověk v zajetí (jako dnes zajatí
+   muži rodu); manželství, nástupnictví a výkupné se nemění. Odvedení hned po nájezdu odpadá –
+   každý vzdaný je zajatec (řádek 39); ves ho ztratí až smířením (řádek 41), prodejem nebo smrtí.
+2. **„Domů“ zajatce** = do vsi věznitele (vsi skupiny, se kterou jde); do své vsi jde jen sám
+   (3 dny bez rozkazu, útěk z domu).
+3. **Zajatec, který jde domů sám, přestane být jednotkou věznitele** a přejde k lidem svého hráče –
+   věznitel ho smí dohnat a napadnout; neozbrojený se hned vzdá znovu. Kupec bez domova odejde ze
+   světa (jako přeživší kupci karavany).
+4. **Ozbrojený** = muž rodu a muž v letech obránce (dnešní síla obránce „muž“); kupci a honáci
+   karavany se brání silou vesničana se zbraní, jsou tedy ozbrojení. Neozbrojení: ženy, děti, staří.
+   Pod 50 zdraví se vzdá i muž rodu – los 80 % v bezvýchodné situaci odpadá; jezdec s volnou cestou
+   dál uteče, poslední muž rodu doma se nevzdá nikdy ([válka](war.md) – Ztráty).
+5. **Zabít zajatce** = Útok na vlastního zajatce (řádek 40): padne bez boje, jeho ves se to dozví
+   jako o padlém.
+6. **Zajatec nesmí** útočit, hlídat (Stráž), sedlat, hnát dobytek (není pasák) ani hlídat jiného
+   zajatce. Smí jít, kam ho hráč pošle, a vejít se skupinou do domu i do lesa.
+7. **Zajatec venku jí** jako ostatní lidé skupiny (řádek 4); ve vsi ze zásob (řádek 42).
+8. **Výkupné, mír a poprava zůstávají** (Martin zrušil jen Pobít / Odvést / Nechat / Propustit):
+   jednání o výkupném a mír zajatce propustí jako dnes (cesta výpočtem dnů – bod 14 v Bodech
+   k rozhodnutí); Popravit v panelu dvorce zůstává. Výkupné jen za zajatce v domě věznitele.
+9. **Prodej pohana** (řádek 41): tlačítko Prodat u zajatce-pohana v panelu dvorce – zajatec odejde
+   s kupci za cenu otroka, jeho ves ho ztratí jako prodaného (manžel ovdoví – [obchod](markets.md),
+   otroci).
+10. **Smíření** počítá rok ode dne zajetí; zajatec venku se smíří až v domě. Pohan se usadí jako
+    otrok, křesťan svobodný v domě, kde bydlí.
+11. **Starší zajatci** (z tažení, bez skupiny) bydlí ve dvorci, neutíkají a nesmíří se – dožijí po
+    staru (je jich jen pár v testovacím světě).
+12. **Les jako budova** – les je souvislá oblast hustého lesa mapy; skupina vejde na okraji lesa
+    nejblíž místu kliknutí, kam dojde. Počet uvnitř vidí jen majitel lidí (řádek 45 – nikdo jiný je
+    nevidí).
+13. **Kusy dobytka nemají věk** – mimo ves jsou to dospělé kusy, ves je při návratu přičte jako
+    dospělé; kusy z kořisti nájezdu jdou za prvním, kdo kořist nese, jako dnes stádo (jeho skupina
+    je pasák).
+14. **Stádo bez pasáka** = kusy, u kterých není živý člověk, který by nebyl zajatec; vrací se do
+    vsi, odkud kusy jsou; ze zaniklé vsi stojí, dokud si je někdo nevezme.
+15. **Útok na stádo** se nepřidává – stádo si cizí člověk vezme, když přijde (řádek 49).
+
+Pobít / Odvést / Nechat u kořisti nájezdu (řádek 10) i karavany (Rozhodnutí plánu – Kupci se brání)
+nahrazuje řádek 40: vzdaní jsou zajatci.
+
+**Otázky plánu rozhodl Martin 8. 12. 2026** (řádky 50–54):
+
+- **Hlídka u domu** je obyčejná Stráž, bez zvláštní vzdálenosti a bez zvláštního čekání – „Hlídka
+  funguje stejně jako jakákoliv jiná hlídka ve hře“ (řádek 50).
+- **Kolikrát zajatec utíká** – po 3 dnech jako každý ponechaný člověk, ne každý den; chycený je zase
+  zajatcem a 3 dny běží znovu – „Ne, zkouší odejít po třech dnech“ (řádek 51).
+- **Kdy lidé vyjdou z lesa** – postoj vsi se ruší, z lesa je vyvede hráč, za nepřítomného správce den
+  po odchodu nepřítele z mapy – „Ves bude řídit hráč (správce) ten rozhodne, co se bude dít. Postoj
+  vsi zrušíme“ (řádky 52–53).
+- **Stádo s pasákem** – cizí se stane pasákem jen u stáda bez pasáka, pasáka je třeba napřed zahnat,
+  zajmout nebo zabít – „Ano“ (řádek 54).
+
 ## Body k rozhodnutí
 
 | #   | Bod                    | Návrh Clauda                                                                                                                                                                                    | Dnes v rozporu                                                              |

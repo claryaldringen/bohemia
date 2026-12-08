@@ -533,7 +533,9 @@ o evakuaci (defaultní nastavení).“
     **1,5×** jejích obránců (počet mužů, jezdec za dva – návrh Clauda), jinak se brání~~ –
     nahrazeno 14. 11. 2026, Hráč ve vsi a mimo ni (zrušeno);
   - ~~**Raději utéct** (stromy)~~ – nahrazeno 14. 11. 2026, Hráč ve vsi a mimo ni.
-  - **Nyní dva postoje** (14. 11. 2026): **Obrana** (štíty) – skupiny domů se brání do bodu
+  - ~~**Nyní dva postoje**~~ – **zrušeno 8. 12. 2026** ([skupiny](groups.md), řádky 52–53 – ves
+    řídí hráč, za nepřítomného správce; Varování, poslové a útěk do hradiště); dřív
+    (14. 11. 2026): **Obrana** (štíty) – skupiny domů se brání do bodu
     zlomu; **Evakuace** (stromy) – **výchozí** (Martin 2. 11. 2026 – „ok“), i ve vsi správce:
     posel do hradiště pána, lidé do hradiště, stihnou-li to, jinak do lesa – utečou do
     **hustého lesa** a zmizí v něm jako v budově (Martin 16. 11. 2026: „Vesničané by pak utekli do
@@ -575,21 +577,61 @@ o evakuaci (defaultní nastavení).“
 
 ## Vzdaní, zajetí a výkupné
 
-- **Vzdaní:** útočník u vzdaného domu vybere **pobít**, **odvést** do své vsi (Martin 18. 10.),
-  nebo **nechat být** – vezme jen kořist (Martin 2. 11. 2026 – „Ano“).
+**Změna 8. 12. 2026 ([skupiny](groups.md), řádky 39–43, 50–51; plán
+[zajetí, les a dobytek](../superpowers/plans/2026-12-08-captives-forest-herds.md)):** kdo se vzdá,
+je jednotkou toho, komu se vzdal; volba Pobít / Odvést / Nechat / Propustit zaniká.
+
+- ~~**Vzdaní:** útočník u vzdaného domu vybere **pobít**, **odvést** do své vsi (Martin 18. 10.),
+  nebo **nechat být** – vezme jen kořist (Martin 2. 11. 2026 – „Ano“).~~ – nahrazeno 8. 12. 2026
+  ([skupiny](groups.md), řádek 40): tlačítka Pobít / Odvést / Nechat / Propustit odpadají.
+- **Zajatec je jednotka** – Martin 8. 12. 2026 ([skupiny](groups.md), řádek 39): „pokud se někdo
+  vzdá, ať už z vlastní vůle nebo rozkazem, bude se brát jako vlastní jednotka. Zajatec bude
+  poslouchat pokyny hráče, nebude však moci na nikoho útočit.“ Zajatcem je každý vzdaný (žena,
+  dítě, kupec i muž rodu). Nesmí útočit, hlídat, sedlat ani hnát dobytek; smí jít, kam ho hráč
+  pošle, a vejít se skupinou do domu i do lesa; venku jí jako ostatní lidé skupiny. Zabít zajatce
+  = Útok na něj – padne bez boje (návrh Clauda – [skupiny](groups.md), Zajetí, les a dobytek –
+  rozhodnutí plánu 5–7).
+- **Kdo se vzdá sám** – Martin 8. 12. 2026 („Ano“ k návrhu Clauda, [skupiny](groups.md), řádek 43):
+  kdo nemá zbraň (ženy, děti, staří; i kupec, pokud zbraň nemá), vzdá se hned, jakmile ho dostihne
+  ozbrojený nepřítel; ozbrojený se brání, dokud neklesne pod 50 zdraví; při velkých ztrátách se
+  vzdá skupina či ves jako dosud. Ozbrojený je muž rodu a muž v letech obránce, kupci a honáci
+  karavany (návrh Clauda, tamtéž 4).
+- **Zajatec bez rozkazu** – Martin 8. 12. 2026 ([skupiny](groups.md), řádek 40): „Pokud zajatce
+  nechám 3 dny někde stát, tak se vrátí domů jako každý jiný.“ Domů = do vsi věznitele (vsi
+  skupiny, se kterou jde); do své vsi jde jen sám – tím přestane být jednotkou věznitele, ten ho
+  smí dohnat a neozbrojený se hned vzdá znovu (návrh Clauda, tamtéž 2–3).
+- **Zajatec v domě** – Martin 8. 12. 2026 ([skupiny](groups.md), řádek 40): „Pokud zajatce přivedu
+  k sobě do vesnice, umístím je do nějakého domu. Po třech dnech se zajatec pokusí odejít k sobě
+  domů a pokud na cestě od domu se zajatci nebude hlídka, tak prostě odejde.“ Hlídka je obyčejná
+  Stráž bez zvláštního dosahu (řádek 50: „Hlídka funguje stejně jako jakákoliv jiná hlídka ve hře“);
+  zajatec nezkouší utéct každý den – chycený je zase zajatcem a 3 dny běží znovu (řádek 51). Před
+  smířením jí ze zásob vsi, ve scéně nepracuje, ale jeho výkon se připočte k výkonu vsi, a v domě
+  zabírá místo jako obyvatel (řádek 42).
+- **Smíření** – Martin 8. 12. 2026 („Ano“ k návrhu Clauda, [skupiny](groups.md), řádek 41): po roce
+  v zajetí se zajatec smíří a utíkat přestane – pohan zůstane otrokem a pracuje, křesťan se usadí
+  svobodný; pohana smí hráč kdykoli prodat kupcům jako otroka. Rok běží ode dne zajetí, zajatec
+  venku se smíří až v domě (návrh Clauda, tamtéž 10).
 - **Muži rodu se vzdávají** – Martin 2. 11. 2026: „**muži a chlapci rodu mají velkou
   pravděpodobnost vzdání se, pokud považují svou situaci za bezvýchodnou. Cílem útočníka je
   nepřátelského šlechtice spíš zajmout než zabít, protože za něj může požadovat výkupné**“
-  (nahrazuje „muži rodu se nevzdávají“). Bezvýchodná situace (návrh Clauda): jeho skupina se
+  (nahrazuje „muži rodu se nevzdávají“). ~~Bezvýchodná situace (návrh Clauda): jeho skupina se
   vzdala, nebo je raněný či pěšky obklíčený a útočník je blíž než les – pak se vzdá
   s pravděpodobností **80 %** (los ze seedu); jezdec s volnou cestou uteče. U vzdaného šlechtice
-  volí útočník stejně – **zajmout** (odvést), pobít, nechat.
-- **Výkupné** (Martin 2. 11. 2026 – „ok“): zajatý šlechtic žije ve **dvorci věznitele** (jí z jeho
-  zásob, nepracuje, necvičí – návrh Clauda); věznitel pošle rodu zajatce **požadavek** stejným
-  jednáním jako u vazalství (zboží, lidé, i vazalství); přijetí / odmítnutí / protinávrh; po
-  zaplacení **propuštění** – zajatec jde domů mapu po mapě (návrh Clauda) tempem výprav
-  ([cesty](travel.md) – Pravidla 2; Martin 6. 12. 2026: „zajatec ano“). Nezaplatí-li rod,
-  věznitel smí zajatce **držet**, **propustit**, nebo **popravit** – kronika věcně.
+  volí útočník stejně – **zajmout** (odvést), pobít, nechat.~~ – nahrazeno 8. 12. 2026: muž rodu
+  se vzdá jako každý ozbrojený pod 50 zdraví (řádek 43); jezdec s volnou cestou dál uteče
+  a poslední muž rodu doma se nevzdá nikdy (Ztráty) – návrh Clauda, tamtéž 4.
+- **Výkupné** (Martin 2. 11. 2026 – „ok“): zajatý šlechtic žije ~~ve **dvorci věznitele**~~ v domě,
+  kam ho věznitel umístí (8. 12. 2026, řádek 40; jí z jeho zásob, necvičí – návrh Clauda);
+  věznitel pošle rodu zajatce **požadavek** stejným jednáním jako u vazalství (zboží, lidé,
+  i vazalství); přijetí / odmítnutí / protinávrh; po zaplacení **propuštění** – zajatec jde domů
+  mapu po mapě (návrh Clauda) tempem výprav ([cesty](travel.md) – Pravidla 2; Martin 6. 12. 2026:
+  „zajatec ano“). Nezaplatí-li rod, věznitel smí zajatce **držet** ~~, **propustit**~~ nebo
+  **popravit** – kronika věcně. Výkupné, mír a poprava zůstávají (zrušeno je jen Propustit – řádek
+  40); výkupné jen za zajatce v domě věznitele. Zajatci z tažení před 8. 12. 2026 bydlí ve dvorci
+  a dožijí po staru (návrh Clauda, tamtéž 8 a 11).
+- **Prodej pohana** (Martin 8. 12. 2026, řádek 41; podoba návrh Clauda, tamtéž 9): tlačítko Prodat
+  u zajatce-pohana v panelu dvorce – zajatec odejde s kupci za cenu otroka, jeho ves ho ztratí jako
+  prodaného.
 - **Zajatý hráčův muž** (Martin 2. 11. 2026 – „ok“): hráč dál řídí své vsi (formální správce –
   syn, [vazalství](vassalage.md) – Správce a tři role) a jedná o výkupném; nevede vojsko ani
   necestuje, dokud zajetí neskončí; poprava = smrt, rozhodne nástupnictví
@@ -609,10 +651,12 @@ o evakuaci (defaultní nastavení).“
   neklesne pod 10 zdraví, nevzdá se a nezajme se, i když ho řídí hráč (návrh Clauda – jak);
   rod spícímu hráči nájezd nevyhladí. **Na tažení padnout i být zajat smí.** „Posledním“ je muž,
   jehož smrtí by rod skončil ([vojvodova rodina](lord.md) – Konec rodu).
-- **Odvedení** (vzdaní) jdou s vojskem a ve vsi vítěze přibudou jako lidé – usadí se do volných
-  míst, nebo založí domácnost, až bude dům (Martin 18. 10.; rešerše 6 – Hedčané). **Odvedení pohané
-  jsou otroci** ([obchod](markets.md) – Rozhodnutí plánu 5, bod 1; Pravidla 7): kupci je kupují a hráč smí
-  prodat; odvedený křesťan se usadí svobodný.
+- ~~**Odvedení** (vzdaní) jdou s vojskem a ve vsi vítěze přibudou jako lidé – usadí se do volných
+  míst, nebo založí domácnost, až bude dům (Martin 18. 10.; rešerše 6 – Hedčané).~~ – nahrazeno 8. 12. 2026 zajetím ([skupiny](groups.md), řádky 39–41): **zajatec** zůstává člověkem své vsi
+  (manželství, nástupnictví a výkupné se nemění) a ves ho ztratí až smířením, prodejem nebo smrtí
+  (návrh Clauda – [skupiny](groups.md), Zajetí, les a dobytek – rozhodnutí plánu 1). **Smířený
+  pohan je otrok** ([obchod](markets.md) – Rozhodnutí plánu 5, bod 1; Pravidla 7): kupci ho kupují
+  a hráč smí prodat; smířený křesťan se usadí svobodný (Vzdaní, zajetí a výkupné – Smíření).
 
 ## Kořist
 
@@ -624,12 +668,17 @@ Martin 2. 11. 2026 – „ok“ (podrobnosti návrh Clauda):
   v domech zůstalo, a jámy, které najde.
 - **Nehlídaný dobytek a koně** mimo útočiště opevnění – stádo zpomalí návrat na polovinu
   (18. 10.). Zásoby, dobytek a jámy v útočišti, které útočník nedobyl, zůstanou obráncům
-  ([fortifications.md](fortifications.md) – Útočiště).
-- **Odvedení lidé** a **zajatí šlechtici**.
+  ([fortifications.md](fortifications.md) – Útočiště). Mimo ves je dobytek po kusech a jde za
+  pasákem – nejbližším člověkem; stádo s cizím pasákem útočník neodvede, dokud pasáka nezažene,
+  nezajme nebo nezabije, stádo bez pasáka si vezme, kdo k němu přijde (Martin 8. 12. 2026,
+  [skupiny](groups.md), řádky 47–49 a 54).
+- ~~**Odvedení lidé** a **zajatí šlechtici**.~~ – od 8. 12. 2026 **zajatci** – každý vzdaný
+  (Vzdaní, zajetí a výkupné).
 - Osivo, klády, nástroje a keramika zůstanou; **domy, pole a sady se zatím nepálí** (Později).
 - Podrobnosti výpočtu (návrh Clauda, Ú6.10): když se jídlo nevejde do nosnosti, berou ze všech
   druhů ve stejném poměru; raněný kořist nenese; zapečetěné jámy jsou skryté při každém postoji;
-  útočiště je dobyté, když v něm někdo bojoval, nebo se vzdal; vzdané útočník bez rozkazu odvede.
+  útočiště je dobyté, když v něm někdo bojoval, nebo se vzdal; ~~vzdané útočník bez rozkazu odvede~~
+  (od 8. 12. 2026 jsou vzdaní zajatci – jednotky útočníka).
   Koně a voli se zatím neberou.
 
 ## Konec války – mírové jednání
@@ -781,6 +830,16 @@ zásoby a cennosti a utekli do nejbližšího hradiště“).
   není doma, rozhodne hned; ves s vojvodou doma rozhoduje hráč, dokud je u hry. Posel za správce je
   vždy vesničan pěšky; nemá-li ves vesničana, jde muž rodu – na koni, umí-li jezdit
   (Martin 9. 11. 2026: „Ano“).
+- **Správce od 8. 12. 2026** – postoj vsi se ruší (Martin: „Ves bude řídit hráč (správce) ten
+  rozhodne, co se bude dít. Postoj vsi zrušíme“ – [skupiny](groups.md), řádek 52); za nepřítomného
+  hráče při varování (řádek 53, „Ano“ k návrhu Clauda): je-li ves aspoň 1,5× silnější než nepřítel,
+  brání se – muži proti útočníkům, ženy, děti a staří do hustého lesa; je-li slabší, pošle posla
+  k pánovi a odvede lidi, zásoby a dobytek do hradiště pána, stihnou-li to, jinak do nejbližšího
+  hustého lesa; den po odchodu nepřítele z mapy je vyvede domů.
+- **Útěk do lesa = vejít do budovy** – Martin 8. 12. 2026 ([skupiny](groups.md), řádky 44–46):
+  útěk do lesa při varování = vejít do nejbližšího hustého lesa; kdo je uvnitř, toho nikdo nevidí
+  ani nenapadne; smí tam i dobytek a lidé si nesou zásoby, co unesou ([les](forest.md) – Hustý les).
+  Z lesa je vyvede hráč, za nepřítomného správce (řádek 53).
 - **Co si vezmou:** Martin 9. 11. 2026: „To rozhodne hráč. Někdy může rozhodnout, ať se evakuují
   jenom lidé (spasí holý život), pokud usoudí, že je dost času, tak nechá lidi vzít vše, co unesou,
   a sehnat dobytek.“ – dvě volby: **jen lidé** (rychle), nebo **lidé s tím, co unesou, a stáda**
@@ -843,8 +902,9 @@ zásoby a cennosti a utekli do nejbližšího hradiště“).
   té skupiny. Po doručení se vrátí domů za tolik dní, kolik běžel.
 - **Hradiště varuje doménu:** vsi vlastního rodu a přímých vazalů do 3 políček od místa spatření,
   nejvýš 4 poslové, nejbližší první.
-- **Správce za hráče:** posel vždy (je-li hradiště a kdo běžet), útěk jen s postojem „utéct“ –
-  „obrana“ platí; ves s vlastním útočištěm neevakuuje.
+- **Správce za hráče:** ~~posel vždy (je-li hradiště a kdo běžet), útěk jen s postojem „utéct“ –
+  „obrana“ platí;~~ (nahrazeno 8. 12. 2026 – Správce od 8. 12. 2026 výš) ves s vlastním útočištěm
+  neevakuuje.
 - **Co nesou:** jen lidé = bez zásob a dobytka; se vším = co unesou (dospělý 25 kg, dítě 10 kg),
   každý vůz se spřežením 400 kg a stáda; osivo a zapečetěné jámy zůstávají.
 - **Dostižení:** skupina vojska do 30 m od uprchlíků; přesila → vzdají se (lidé podle volby ke
@@ -1030,46 +1090,49 @@ Z 18. 10. beze změny: skupina domů 40 m, dohled 150 m, nosnost 25 kg, ochota a
 
 ## Rozhodnutí
 
-| Rozhodnutí                                                                                                                     | Kdo                   |
-| ------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
-| Vazalem se stává jednáním; vypovědět smí hned; neplnícího vazala pán přinutí nebo vypoví                                       | Martin 2. 11.         |
-| Válka je vztah dvou rodů, všechny vsi; bez zemského míru; bývalý pán smí táhnout kdykoli                                       | Martin 2. 11.         |
-| Opověď smí, nemusí; přepadení bez opovědi bez trestu, jen v kronice                                                            | Martin 2. 11.         |
-| Ochrana nového hráče 7 dní, končí vlastním útokem; nájezdy bez omezení                                                         | Martin 2. 11.         |
-| Zima: pomalejší pochod, píce; zásoby tažení, bez nich návrat nebo kořist                                                       | Martin 2. 11.         |
-| Zima: únava z mrazu místo ležení, zastávky ve vsích, sníh × 0,75; bod zlomu podle počtu mužů                                   | Martin 3. 11.         |
-| Vesničan pevná síla 0,4, nucený × 0,5; dovednost lov vesničana se nezavádí                                                     | Martin 3. 11.         |
-| Vesničané smějí i do útoku se slabou silou; vazalové ve službě jen muži rodu                                                   | Martin 2. 11.         |
-| Vůdce vybere vazaly, vsi a shromaždiště; živě jen tažení vedené hráčovým mužem, jinak NPC                                      | Martin 2. 11.         |
-| Zástupce velitele; bez něj se výprava při odchodu hráče nebo smrti velitele rozpadne                                           | Martin 2. 11.         |
-| Stropy výcviku 50 / lov 70 / válka; dvě stupnice síly; kůň až × 1,5; výzbroj zatím koeficient                                  | Martin 2. 11.         |
-| Tempo ≈ 3–4 m/s, 1 km ≈ 3 dny, táž poloha ve scéně i simulaci; mapu po mapě                                                    | Martin 2. 11.         |
-| Boj muž po muži se zdravím; hráč řídí svého muže, ostatní rozkaz před bitvou; skupiny                                          | Martin 2. 11.         |
-| Bod zlomu 30 % / 45 % po skupinách; muži rodu utíkají jako ostatní, velitel jen na pokyn                                       | Martin 2. 11.         |
-| Včasný útěk s 25 kg a stády do lesa, jámy skryté; útěk při bodu zlomu                                                          | Martin 2. 11.         |
-| Muži rodu se v bezvýchodné situaci vzdávají; zajetí a výkupné jednáním; zajatý hráčův muž                                      | Martin 2. 11.         |
-| Ranění 60 dní, 1 z 5 zemře; poslední muž rodu doma vždy uteče; kořist                                                          | Martin 2. 11.         |
-| Mírové jednání – poplatek, vazalství, tribut, postoupení vsí (poslední ne); mír na dobu neurčitou                              | Martin 2. 11.         |
-| Průchod neutrálním územím s ohlášením; útok po něm jen věcně v kronice                                                         | Martin 2.–3. 11.      |
-| Postoje dopředu i při obraně: bránit se do bodu zlomu, vzdát se při 1,5×, raději utéct (výchozí)                               | Martin 3. 11.         |
-| Opevnění samostatně (`fortifications.md`); horní lišta, panel války, textový panel Vojsko                                      | Martin 2. 11.         |
-| ~~Násobky~~, útočiště, brány a prolomení z [opevnění](fortifications.md)                                                       | Martin 3. 11.         |
-| Upozornění, kronika věcně, scéna                                                                                               | Martin 2. 11.         |
-| Ochrana vojskem na žádost vazala; rozsudek pána řeší spor de iure                                                              | Martin 2. 11.         |
-| Dobrovolníci a rozkaz, dům od domu, sevřená ves, pobít nebo odvést, mlha války, les a brody                                    | Martin 18. 10.        |
-| Podoba opovědi, začátek války prvním útokem, válka utichne po 3 letech                                                         | návrh Clauda          |
-| Ochrana nové vsi 5 let; zrušení dosahu 3 políčka                                                                               | návrh Clauda          |
-| Zimní čísla, jídlo 1 kg, nosnost koně a vozu, tempo skupin                                                                     | návrh Clauda          |
-| Rozkazy skupin, doslech 30 m, zdraví a zásah, luk, padlý / raněný, 30 % pro tažení                                             | návrh Clauda          |
-| Vojenská zkušenost = průměr boje a luku; válka jako výcvik; den lovu se stropem 70                                             | návrh Clauda          |
-| Zimní únava −3 zdraví a −2 % síly za den, ve vsi +10 a +5 %; vesničan 0,4                                                      | návrh Clauda          |
-| NPC velitel, rozpad, hráč mimo tažení 1 den                                                                                    | návrh Clauda          |
-| Ohlášení se vsím předá samo, Nevěřit; vlastní vojska neškodná                                                                  | návrh Clauda          |
-| Ohlášení platí jen pro jedno tažení – po návratu domů skončí (Martin 7. 11.); jedna odpověď; svolání: jedno čekající na dohodu | Martin / návrh Clauda |
-| Dítě 10 kg, jáma 30 %, bez lesa jako při přesile, posel; vzdání muže rodu 80 %                                                 | návrh Clauda          |
-| Tribut v dialogu 1. 11., propuštění zajatců jako podmínka                                                                      | návrh Clauda          |
-| ~~Obránce za opevněním × 1,5 × násobek opevnění;~~ zástupnou palisádu nahradil `fortifications.md`                             | návrh Clauda          |
-| Násobek obrany za opevněním zrušen – hradba jako překážka (fortifications.md – Hradby a obrana)                                | Martin 8. 11.         |
+| Rozhodnutí                                                                                                                                                                     | Kdo                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
+| Vazalem se stává jednáním; vypovědět smí hned; neplnícího vazala pán přinutí nebo vypoví                                                                                       | Martin 2. 11.         |
+| Válka je vztah dvou rodů, všechny vsi; bez zemského míru; bývalý pán smí táhnout kdykoli                                                                                       | Martin 2. 11.         |
+| Opověď smí, nemusí; přepadení bez opovědi bez trestu, jen v kronice                                                                                                            | Martin 2. 11.         |
+| Ochrana nového hráče 7 dní, končí vlastním útokem; nájezdy bez omezení                                                                                                         | Martin 2. 11.         |
+| Zima: pomalejší pochod, píce; zásoby tažení, bez nich návrat nebo kořist                                                                                                       | Martin 2. 11.         |
+| Zima: únava z mrazu místo ležení, zastávky ve vsích, sníh × 0,75; bod zlomu podle počtu mužů                                                                                   | Martin 3. 11.         |
+| Vesničan pevná síla 0,4, nucený × 0,5; dovednost lov vesničana se nezavádí                                                                                                     | Martin 3. 11.         |
+| Vesničané smějí i do útoku se slabou silou; vazalové ve službě jen muži rodu                                                                                                   | Martin 2. 11.         |
+| Vůdce vybere vazaly, vsi a shromaždiště; živě jen tažení vedené hráčovým mužem, jinak NPC                                                                                      | Martin 2. 11.         |
+| Zástupce velitele; bez něj se výprava při odchodu hráče nebo smrti velitele rozpadne                                                                                           | Martin 2. 11.         |
+| Stropy výcviku 50 / lov 70 / válka; dvě stupnice síly; kůň až × 1,5; výzbroj zatím koeficient                                                                                  | Martin 2. 11.         |
+| Tempo ≈ 3–4 m/s, 1 km ≈ 3 dny, táž poloha ve scéně i simulaci; mapu po mapě                                                                                                    | Martin 2. 11.         |
+| Boj muž po muži se zdravím; hráč řídí svého muže, ostatní rozkaz před bitvou; skupiny                                                                                          | Martin 2. 11.         |
+| Bod zlomu 30 % / 45 % po skupinách; muži rodu utíkají jako ostatní, velitel jen na pokyn                                                                                       | Martin 2. 11.         |
+| Včasný útěk s 25 kg a stády do lesa, jámy skryté; útěk při bodu zlomu                                                                                                          | Martin 2. 11.         |
+| Muži rodu se v bezvýchodné situaci vzdávají; zajetí a výkupné jednáním; zajatý hráčův muž                                                                                      | Martin 2. 11.         |
+| Ranění 60 dní, 1 z 5 zemře; poslední muž rodu doma vždy uteče; kořist                                                                                                          | Martin 2. 11.         |
+| Mírové jednání – poplatek, vazalství, tribut, postoupení vsí (poslední ne); mír na dobu neurčitou                                                                              | Martin 2. 11.         |
+| Průchod neutrálním územím s ohlášením; útok po něm jen věcně v kronice                                                                                                         | Martin 2.–3. 11.      |
+| Postoje dopředu i při obraně: bránit se do bodu zlomu, vzdát se při 1,5×, raději utéct (výchozí)                                                                               | Martin 3. 11.         |
+| Opevnění samostatně (`fortifications.md`); horní lišta, panel války, textový panel Vojsko                                                                                      | Martin 2. 11.         |
+| ~~Násobky~~, útočiště, brány a prolomení z [opevnění](fortifications.md)                                                                                                       | Martin 3. 11.         |
+| Upozornění, kronika věcně, scéna                                                                                                                                               | Martin 2. 11.         |
+| Ochrana vojskem na žádost vazala; rozsudek pána řeší spor de iure                                                                                                              | Martin 2. 11.         |
+| Dobrovolníci a rozkaz, dům od domu, sevřená ves, pobít nebo odvést, mlha války, les a brody                                                                                    | Martin 18. 10.        |
+| Podoba opovědi, začátek války prvním útokem, válka utichne po 3 letech                                                                                                         | návrh Clauda          |
+| Ochrana nové vsi 5 let; zrušení dosahu 3 políčka                                                                                                                               | návrh Clauda          |
+| Zimní čísla, jídlo 1 kg, nosnost koně a vozu, tempo skupin                                                                                                                     | návrh Clauda          |
+| Rozkazy skupin, doslech 30 m, zdraví a zásah, luk, padlý / raněný, 30 % pro tažení                                                                                             | návrh Clauda          |
+| Vojenská zkušenost = průměr boje a luku; válka jako výcvik; den lovu se stropem 70                                                                                             | návrh Clauda          |
+| Zimní únava −3 zdraví a −2 % síly za den, ve vsi +10 a +5 %; vesničan 0,4                                                                                                      | návrh Clauda          |
+| NPC velitel, rozpad, hráč mimo tažení 1 den                                                                                                                                    | návrh Clauda          |
+| Ohlášení se vsím předá samo, Nevěřit; vlastní vojska neškodná                                                                                                                  | návrh Clauda          |
+| Ohlášení platí jen pro jedno tažení – po návratu domů skončí (Martin 7. 11.); jedna odpověď; svolání: jedno čekající na dohodu                                                 | Martin / návrh Clauda |
+| Dítě 10 kg, jáma 30 %, bez lesa jako při přesile, posel; vzdání muže rodu 80 %                                                                                                 | návrh Clauda          |
+| Tribut v dialogu 1. 11., propuštění zajatců jako podmínka                                                                                                                      | návrh Clauda          |
+| ~~Obránce za opevněním × 1,5 × násobek opevnění;~~ zástupnou palisádu nahradil `fortifications.md`                                                                             | návrh Clauda          |
+| Násobek obrany za opevněním zrušen – hradba jako překážka (fortifications.md – Hradby a obrana)                                                                                | Martin 8. 11.         |
+| Zajatec je jednotka věznitele; Pobít / Odvést / Nechat / Propustit odpadají; 3 dny bez rozkazu domů, v domě útěk po 3 dnech, hlídka je Stráž; smíření po roce; kdo se vzdá sám | Martin 8. 12.         |
+| Postoj vsi zrušen; správce při varování: obrana při 1,5× síle, jinak hradiště nebo hustý les; útěk do lesa = vejít do budovy                                                   | Martin 8. 12.         |
+| Zajatec zůstává člověkem své vsi; domů = ves věznitele; ozbrojený; zabít = Útok; výkupné jen v domě; prodej pohana                                                             | návrh Clauda 8. 12.   |
 
 ## Odpovědi Martina 2. 11. 2026
 
