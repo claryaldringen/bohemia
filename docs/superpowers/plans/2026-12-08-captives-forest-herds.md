@@ -638,6 +638,10 @@ export interface StrayHerd {
   zvláštní hlídka: hlídka = obyčejný rozkaz Stráž (trvá jako každá Stráž); zajatec, který se
   pokusí odejít, je na cestě obyčejný člověk cizího rodu a Stráž ho dostihne jako kohokoli
   (neozbrojený se vzdá – řádek 43). `CAPTIVES` nemá číslo dosahu hlídky.
+- **Otázka 3 – kolikrát utíká:** „Ne, zkouší odejít po třech dnech - bude mít prostě stejnou mechaniku
+  jako jakýkoliv jiný někde ponechaný člověk (kromě vojáků na tažení)“ (groups.md, řádek 51).
+  Žádný denní pokus: zajatec v domě je „ponechaný člověk“ – po 3 dnech bez rozkazu jde domů; chycený
+  hlídkou je znovu zajatec a odpočet 3 dnů začíná znovu.
 
 ## Otevřené otázky pro Martina
 
