@@ -239,9 +239,8 @@ Martin 8. 12. 2026: „Mám pocit, že v soutoku je pořád spoustu vyšlapanýc
   pole, sad či vinice dál od vsi, ať vede cesta k nejbližšímu okraji takového pole“; „ano, 50 m“),
   ne chybou: Soutok má 4 (529 m z 871 m vyšlapaných), za dalších 5 let k novým vzdáleným polím
   přibude 6 cest (1,3 km, nejdelší 508 m) a vyšlapané cesty narostou na 2,1 km. Ve všech 10 vsích
-  vývojového světa je takových cest 71 (12,8 km). Návrh Clauda: nechat, jak Martin rozhodl, dokud
-  neřekne jinak – **otázka pro Martina:** zrušit cesty k vzdáleným polím, sadům a vinicím (na pole
-  jen bez cesty, stávající zarostou za 5 let jako cesta ke stržené stavbě), nebo je nechat?
+  vývojového světa je takových cest 71 (12,8 km). Cesty k vzdáleným polím, sadům a vinicím
+  zůstávají (Martin 8. 12. 2026: „Nechme je jak jsou“).
 
 ## Výkon
 
