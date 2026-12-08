@@ -694,6 +694,52 @@ function standAtHome(
 }
 
 /**
+ * Svolaní muži (groups.md – body 12, 12d a 12e; plán 2026-12-06-groups – Úloha B8): noví lidé
+ * `recruits` (kdo už ve výpravě je, se přeskočí) tvoří novou skupinu – stojí u dvorců svých vsí
+ * (`homes` – `joinAtHome`), nebo všichni na místě `at` (muži ze služby v pánově vsi); `npcLead`
+ * mezi nimi ji vede jako NPC velitel. Rozkaz `order` jde od místa velitele (jinak prvního z nich);
+ * rozkaz, který neplatí, se zahodí a skupina stojí.
+ */
+export function musterParty(
+  s: JourneyState,
+  command: Extract<JourneyCommand, { kind: 'muster' }>,
+  out: TickOut,
+): void {
+  for (const home of command.homes) addHome(s, home);
+  const fresh = freshMembers(s, command.recruits);
+  if (fresh.length === 0) return;
+  const lead = fresh.find((m) => m.ref.personId === command.npcLead);
+  const party: JourneyParty = {
+    id: s.nextId++,
+    phase: 'out',
+    arrivedTick: s.tick,
+    ...(lead ? { npcLead: { personId: lead.ref.personId } } : {}),
+  };
+  s.parties.push(party);
+  const at = command.at;
+  if (at === undefined) joinAtHome(s, party.id, fresh, out);
+  else {
+    const g: JourneyGroup = {
+      id: s.nextId++,
+      party: party.id,
+      order: 'follow-leader',
+      cell: { ...at.cell },
+      pos: { ...at.pos },
+      goal: null,
+      route: [],
+      leg: null,
+      arrived: true,
+      crossings: [],
+    };
+    s.groups.push(g);
+    for (const m of fresh) s.members.push({ ...m, group: g.id });
+  }
+  const leader = lead ?? fresh[0]!;
+  const from = at ?? homeOf(s, leader.ref.villageId);
+  orderParty(s, party, command.order, { cell: { ...from.cell }, pos: { ...from.pos } });
+}
+
+/**
  * Rozkaz lidem (Rozhodnutí 3): vybraní jsou lidé `people`, kteří jsou ve výpravě živí a jejich
  * skupina hráče poslouchá (chybí = všichni takoví), a noví lidé `recruits` (id, která ve výpravě
  * nejsou) – ti stojí doma v novém hloučku. Napřed ověření: „Přes okraj“ na políčko nesousedící

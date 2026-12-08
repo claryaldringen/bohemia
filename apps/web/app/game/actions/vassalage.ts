@@ -73,10 +73,13 @@ export async function answerSummons(
   if (men.length !== input.men.length || men.length > 100) return { error: INVALID_INPUT };
   const message = input.message === undefined || input.message === null ? null : input.message;
   if (message !== null && !isText(message)) return { error: INVALID_INPUT };
+  const mode = input.mode === undefined ? 'send' : input.mode;
+  if (mode !== 'send' && mode !== 'lead') return { error: INVALID_INPUT };
   return answerSummonsForPlayer(id, {
     dialogId: input.dialogId,
     men: men.map((m) => ({ villageId: m.villageId, personId: m.personId })),
     message,
+    mode,
   });
 }
 

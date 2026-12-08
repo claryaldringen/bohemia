@@ -450,6 +450,8 @@ type SummonsAnswer = (input: {
   dialogId: string;
   men: { villageId: string; personId: number }[];
   message: string | null;
+  /** Pošle muže (pán je vede), nebo je vede sám (groups.md, bod 12). */
+  mode: 'send' | 'lead';
 }) => Promise<{ ok: true; sent: number; arrivesDay: number | null } | { error: string }>;
 
 /**
@@ -477,7 +479,7 @@ function SummonsRow({
     else next.add(k);
     setPicked(next);
   };
-  const send = async (): Promise<void> => {
+  const send = async (mode: 'send' | 'lead'): Promise<void> => {
     setState('sending');
     const men = dialog.candidates
       .filter((m) => picked.has(key(m)))
@@ -486,6 +488,7 @@ function SummonsRow({
       dialogId: dialog.dialogId,
       men,
       message: message.trim() === '' ? null : message.trim(),
+      mode,
     });
     if ('error' in result) {
       setError(result.error);
@@ -573,18 +576,38 @@ function SummonsRow({
             onChange={(e) => setMessage(e.target.value)}
             className="h-10 w-full resize-none rounded-sm border border-[#5c4526] bg-[#15100b] p-1 text-xs"
           />
-          <Tooltip content="Odeslat">
-            <button
-              type="button"
-              aria-label="Odeslat"
-              data-testid="summons-send"
-              disabled={state === 'sending'}
-              onClick={() => void send()}
-              className="hud-icon-button flex h-8 w-10 items-center justify-center self-end disabled:opacity-40"
-            >
-              <img src="/icons/house/horn.png" alt="" width={22} height={22} draggable={false} />
-            </button>
-          </Tooltip>
+          <div className="flex gap-1 self-end">
+            <Tooltip content="Povedu je sám">
+              <button
+                type="button"
+                aria-label="Povedu je sám"
+                data-testid="summons-lead"
+                disabled={state === 'sending'}
+                onClick={() => void send('lead')}
+                className="hud-icon-button flex h-8 w-10 items-center justify-center disabled:opacity-40"
+              >
+                <img
+                  src="/icons/house/banner.png"
+                  alt=""
+                  width={22}
+                  height={22}
+                  draggable={false}
+                />
+              </button>
+            </Tooltip>
+            <Tooltip content="Odeslat">
+              <button
+                type="button"
+                aria-label="Odeslat"
+                data-testid="summons-send"
+                disabled={state === 'sending'}
+                onClick={() => void send('send')}
+                className="hud-icon-button flex h-8 w-10 items-center justify-center disabled:opacity-40"
+              >
+                <img src="/icons/house/horn.png" alt="" width={22} height={22} draggable={false} />
+              </button>
+            </Tooltip>
+          </div>
         </>
       )}
       {error && <span className="text-xs text-red-400">{error}</span>}

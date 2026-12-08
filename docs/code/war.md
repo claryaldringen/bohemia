@@ -2083,7 +2083,13 @@ today })` – jen muži rodu schopní služby z vlastních vsí, podmíněné `a
   pak `sendMen` (shipments.ts – `away` `service`, host `guests-arrive` na `days` dní, cesta 2 dny
   na políčko tam i zpět, kronika `people-away`); `short` (míň, než pán chtěl, i s muži vazalů na
   jeho svolání – `forDialogId`) je jen údaj – neplnění ani kronika nejsou (groups.md, bod 29);
-  `summons-sent` pánovi. `lapseSummons(deps)` (úloha světa ve `runWorldTasks.summons`, worker) –
+  `summons-sent` pánovi. **Pošle, nebo vede** (groups.md – 12, 12d, 12e; Úloha B8):
+  `answerSummons(…, mode)` – `SummonsMode` `send` (chybí; jako dosud – hosté pánovy vsi, pán je vezme
+  do své výpravy `leadServiceMen`) nebo `lead` – `dispatchSummons` s `SummonsLead` zavolá
+  `musterMen` (journey.md – Svolaní muži): muži jdou ve výpravě vazala k dvorci vsi srazu; v těle
+  `lead: true`, upozornění `summons-sent` s `lead` („Ctibor vede 2 muže.“). Bez
+  `SummonsDeps.messengers` nebo když skupina jít nemůže (`musterMen` null), přijdou jako hosté
+  (`sendMen`). `lapseSummons(deps)` (úloha světa ve `runWorldTasks.summons`, worker) –
   otevřené i nesené svolání po konci války jen `lapse`.
   Bez odpovědi do 30 herních dní pošle muže správce – `answerAbsentSummons` (úloha světa před
   `lapseSummons`; `vassalage.md` – Správce za nepřítomného hráče).
@@ -2116,8 +2122,11 @@ today })` (pán, jen muži rodu schopní služby z vlastních vsí, do vsi vazal
   splní sám. `answerNpcSummons` napřed obešle vazaly NPC rodu (`relayNpcSummons` – groups.md, 12h
   a 12i: `summonFrom` se stejnou cílovou vsí, `forDialogId`, dny jako jeho svolání, počet po vazalovi
   = jeho muži schopní služby – `serviceMenOf` / `npcServiceMen` bez dopočtu, vazal bez nich se
-  nesvolá, posli z vsi NPC rodu), pak pošle žádaný počet nejzdatnějších mužů NPC rodu ze vsí, které
-  spravuje (`npcServiceMen` – `stewardships.listByStewardHouse`, `nobleLineCandidates`). Společné
+  nesvolá, posli z vsi NPC rodu), pak přijde sám se žádaným počtem mužů NPC rodu ze vsí, které
+  spravuje (`npcServiceMen` – `stewardships.listByStewardHouse`, `nobleLineCandidates`), a vede je
+  (12d, 12e): hlava rodu (`House.lord`) první, je-li schopná služby, pak nejzdatnější; `musterMen`
+  s `npcLead` (hlava, jinak nejzdatnější) do výpravy hráče, který svolání drží, domov nové výpravy
+  ves srazu – skupina s NPC velitelem (journey.md). Společné
   odeslání `dispatchSummons`. Panel Svolání (`summonsDialogsForPlayer`) ukáže jen otevřená svolání
   vlastního rodu.
 - **Rozsudky ve válce** – `WarDeps.disputes` a `vassalages` jsou povinné; `launchDeps` (web) je

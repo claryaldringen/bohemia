@@ -51,6 +51,7 @@ import { finishHorseWork, loseHorses } from './journey-horses';
 import {
   applyCommand,
   mergeGroups,
+  musterParty,
   orderParty,
   partyLeader,
   recruitMember,
@@ -312,6 +313,11 @@ function journeyTick(
     // posel ze vsi – jen od pošty vsi, hráč ho poslat nemůže (Úloha B15)
     if (command.kind === 'messenger') {
       if (intent.byPlayer === s.playerId) addMessenger(s, command);
+      continue;
+    }
+    // svolaní muži – jen ze svolání pod jménem hráče výpravy, z webu takový příkaz nejde (Úloha B8)
+    if (command.kind === 'muster') {
+      if (intent.byPlayer === s.playerId) musterParty(s, command, out);
       continue;
     }
     // skupina s NPC velitelem – rozkaz jen celé skupině, NPC skupina zvlášť (Úloha B7)

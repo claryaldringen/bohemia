@@ -2006,8 +2006,8 @@ jídlo tažení rovným dílem (`foodKg`) a kořist (`lootKg`, `lootFood`, `herd
 
 groups.md – body 12d a 13, Doplnění při Úloze B7. Skupinu s `JourneyParty.npcLead` (`personId` –
 člověk výpravy) vede NPC velitel: na ves útočí jako tažení vedené NPC, hráč mu dává rozkazy jen celé
-skupině. Ve hře ji zatím nic nezakládá – svolaný vojvoda, který přijde s muži sám (12d, 12e), ji
-založí s Úlohou B8; testy ji nastaví ve stavu.
+skupině. Zakládá ji svolaný NPC vojvoda, který přijde s muži sám (12d, 12e – příkaz `muster`
+s `npcLead`, Svolaní muži níž).
 
 - **Rozkazy hráče** – `npcLedRefusal(s, kind, people)`: výběr zasáhne skupinu s NPC velitelem jen
   zčásti, nebo jí dává jiný příkaz než `order` (Jdi, Přes okraj, Domů), `attack` a `patrol` (Stráž) →
@@ -2045,6 +2045,36 @@ založí s Úlohou B8; testy ji nastaví ve stavu.
   domů, padlý velitel; rozkaz části, Osedlat, výběr s dalšími lidmi),
   `application/__tests__/expedition-npc.test.ts` (`npc-led` s textem, nic se nezapíše; Jdi celé
   skupině projde).
+
+## Svolaní muži (plán 2026-12-06-groups – Úloha B8 – `domain/war/journey-muster.ts`, `application/summons-muster.ts`)
+
+groups.md – body 12, 12d a 12e, Doplnění při Úloze B8 (Martin 6. 12. 2026: „Tam záleží, jestl ivazal
+jen pošle muže a nebo je sám vede“). Svolaní muži jdou jako nová skupina výpravy – příkaz `muster`
+(`JourneyCommand`; přijme ho jen výprava od svého hráče, z webu nejde).
+
+- **Příkaz** – `musterParty(s, command, out)` (`journey-parties.ts`): `homes` přidá do `homes`
+  výpravy (`addHome`), noví lidé `recruits` (kdo ve výpravě už je, se přeskočí) tvoří novou skupinu
+  – stojí u dvorců svých vsí (`joinAtHome`), nebo všichni na místě `at`; `npcLead` mezi nimi dá
+  skupině `JourneyParty.npcLead`. Rozkaz `order` jde od místa velitele (jinak prvního); rozkaz, který
+  neplatí, se zahodí a skupina stojí. `newMusterJourney(input, command, clock)` – nová výprava jen
+  se svolanými (`newJourney` bez lidí, prázdná skupina 0 se zahodí).
+- **Vede je sám** – `musterMen(deps, { playerId, men, targetVillageId, npcLead?, home? })`
+  (`MessengerDeps`): místo vsi srazu a vsí mužů (`placeOf` – sídlo s místem na mapě světa, dvorec
+  `journeyHome`); muži doma a zdraví (`away` žádné, ne `isInjured`, číslo, které ve výpravě má
+  člověk jiné vsi, ne) odejdou s výpravou (`away` `journey`), rozkaz Jdi k dvorci vsi srazu. Běží-li
+  výprava hráče (`activeIn` s vsí `home`), záměr `muster` (takt jako posel – den po `lastDay` vsí
+  - `INTENT_LEAD_TICKS`), jinak `newMusterJourney` s domovem `home` (chybí – ves prvního muže).
+    Vrací, kdo vyrazil; null – skupina jít nemůže (ves nebo sraz bez místa, souběh výpravy) a lidé
+    mají zpět dřívější `away` (`comeBack`). Hráč-vazal – jeho výprava; NPC vojvoda – výprava hráče,
+    který svolání drží (`Dialog.playerId`), domov nové výpravy ves srazu.
+- **Muži ze služby** – `leadServiceMen(deps, { playerId, villageId, men, order })`: pán vezme hosty
+  své vsi druhu `service` (jen majitel sídla vsi; kdo hostem není, se přeskočí) do své výpravy –
+  stojí u dvorce jeho vsi (`at`), jdou podle rozkazu; doma `away` `journey` místo `service`, pánova ves
+  je přestane živit (`dismissGuests`). Ztráty, smrt i Domů jdou do vsi vazala (Lidé z víc vsí). Web
+  ho zatím nevolá – scéna hosty ve výběru neukazuje.
+- **Testy** – `war/__tests__/journey-muster.test.ts` (NPC vojvoda od svého dvorce do vsi srazu,
+  záměr do běžící výpravy a rozkaz části zahozen, muži ze služby u pána a Domů do své vsi),
+  `application/__tests__/summons.test.ts` (vede je sám, NPC vojvoda vede, pán vezme muže ze služby).
 
 ## Posel (plán 2026-12-06-groups – Úloha B15 – `domain/war/journey-messenger.ts`, `application/messengers.ts`)
 

@@ -15,6 +15,7 @@ import { findPlayerVillage, firstPlayerVillage } from './player-villages';
 import { playerDays, type PlayerTimeDeps } from './player-time';
 import type { SettlementRepository } from './settlements';
 import { canReceive, sendMen, type ShipmentDeps } from './shipments';
+import { musterMen } from './summons-muster';
 import type { StewardshipRepository } from './stewardships';
 import type { VassalageRepository } from './vassalages';
 import type { VillageRecord, VillageRepository } from './villages';
@@ -80,6 +81,8 @@ export interface SummonsBody {
   arrivesDay?: number;
   /** Odpověď: kolik mužů vazal poslal a vzkaz; `steward` – za nepřítomného poslal správce. */
   sent?: number;
+  /** Vazal zvolil, že muže vede sám (groups.md – 12, 12e; Úloha B8); chybí – muže jen poslal. */
+  lead?: true;
   message?: string | null;
   steward?: boolean;
 }
@@ -572,9 +575,18 @@ export type AnswerSummonsResult =
   | { ok: false; reason: string };
 
 /**
+ * Jak vazal na Svolání odpoví (groups.md, bod 12; Martin 6. 12. 2026: „Tam záleží, jestl ivazal jen
+ * pošle muže a nebo je sám vede“): `send` – muži přijdou do vsi srazu jako hosté na dny služby a vede
+ * je pán jako své lidi (`leadServiceMen`); `lead` – vazal s nimi vyrazí jako vlastní skupina své
+ * výpravy k dvorci vsi srazu a řídí ji sám (`musterMen`).
+ */
+export type SummonsMode = 'send' | 'lead';
+
+/**
  * Vazal odpoví na Svolání: pošle muže rodu `men` (z kterékoli své vsi, jen schopné služby) do
- * cílové vsi na dny služby a připojí vzkaz. Míň i víc smí – splnění hra neposuzuje (groups.md,
- * bod 29). Pán dostane upozornění „Ctibor poslal 3 muže.“.
+ * cílové vsi na dny služby, nebo je vede sám (`mode` – `SummonsMode`, chybí = `send`), a připojí
+ * vzkaz. Míň i víc smí – splnění hra neposuzuje (groups.md, bod 29). Pán dostane upozornění
+ * „Ctibor poslal 3 muže.“ (`lead` – vede je sám).
  */
 export async function answerSummons(
   deps: SummonsDeps,
@@ -583,6 +595,7 @@ export async function answerSummons(
     dialogId: string;
     men: readonly PersonRef[];
     message: string | null;
+    mode?: SummonsMode;
     today: number;
   },
 ): Promise<AnswerSummonsResult> {
@@ -609,7 +622,8 @@ export async function answerSummons(
     const fit = new Set(lineCandidates(own.village.state, input.today).map((p) => p.id));
     if (ids.some((id) => !fit.has(id))) return fail(SUMMONS_REASONS.notLineMan);
   }
-  return dispatchSummons(deps, { dialog, body, vassal, byVillage, message }, input.today);
+  const lead = input.mode === 'lead' ? { playerId: input.playerId } : undefined;
+  return dispatchSummons(deps, { dialog, body, vassal, byVillage, message, lead }, input.today);
 }
 
 /** Odkazy na muže po vsích (každý muž jednou). */
@@ -628,9 +642,23 @@ function refsByVillage(refs: readonly PersonRef[]): Map<string, number[]> {
 }
 
 /**
+ * Vazal vede muže sám (`SummonsMode` `lead`): výprava hráče `playerId`, `npcLead` – NPC velitel
+ * skupiny (NPC vojvoda ve výpravě pána – groups.md, 12d), `home` – domov nové výpravy (chybí – ves
+ * prvního muže).
+ */
+interface SummonsLead {
+  playerId: string;
+  npcLead?: PersonRef;
+  home?: string;
+}
+
+/**
  * Odpověď na Svolání: podmíněné `answer` s počtem a vzkazem, pak muži odejdou do cílové vsi
- * (`sendMen` – služba na dny svolání). `short` – míň než pán chtěl (i se svými vazaly) – jen
- * údaj, neplnění to není (groups.md, bod 29); pán dostane „Ctibor poslal 3 muže.“.
+ * (`sendMen` – služba na dny svolání), nebo s vazalem jako skupina výpravy k dvorci vsi srazu
+ * (`lead` – `musterMen`). Nemůže-li skupina jít (ves bez místa na mapě světa, bez výprav ve složení),
+ * přijdou jako hosté – pán je vede jako své lidi (návrh Clauda). `short` – míň než pán chtěl (i se
+ * svými vazaly) – jen údaj, neplnění to není (groups.md, bod 29); pán dostane „Ctibor poslal
+ * 3 muže.“ (`lead` – vede je sám).
  */
 async function dispatchSummons(
   deps: SummonsDeps,
@@ -642,17 +670,40 @@ async function dispatchSummons(
     message: string;
     /** Za nepřítomného hráče posílá správce (absence.md) – pán to vidí v upozornění. */
     steward?: boolean;
+    /** Vazal muže vede sám (`SummonsMode` `lead`); chybí – posílá je. */
+    lead?: SummonsLead;
   },
   today: number,
 ): Promise<AnswerSummonsResult> {
   let sent = 0;
   for (const ids of a.byVillage.values()) sent += ids.length;
-  const reply = { sent, message: a.message || null, ...(a.steward ? { steward: true } : {}) };
+  const lead = a.lead !== undefined && sent > 0 && deps.messengers !== undefined ? a.lead : null;
+  const reply = {
+    sent,
+    message: a.message || null,
+    ...(a.steward ? { steward: true } : {}),
+    ...(lead ? { lead: true } : {}),
+  };
   if (!(await deps.dialogs.answer(a.dialog.id, 'open', reply))) {
     return fail(SUMMONS_REASONS.answered);
   }
   let arrivesDay: number | null = null;
-  for (const [villageId, ids] of a.byVillage) {
+  const refs = [...a.byVillage].flatMap(([villageId, ids]) =>
+    ids.map((personId) => ({ villageId, personId })),
+  );
+  for (const villageId of lead ? a.byVillage.keys() : [])
+    await deps.prepareVillage(villageId, today);
+  const led =
+    lead && deps.messengers
+      ? await musterMen(deps.messengers, {
+          playerId: lead.playerId,
+          men: refs,
+          targetVillageId: a.body.targetVillageId,
+          npcLead: lead.npcLead ?? null,
+          ...(lead.home !== undefined ? { home: lead.home } : {}),
+        })
+      : null;
+  for (const [villageId, ids] of led === null ? a.byVillage : []) {
     await deps.prepareVillage(villageId, today);
     const result = await sendMen(deps.shipments, {
       fromVillageId: villageId,
@@ -679,6 +730,7 @@ async function dispatchSummons(
         men: sent,
         message: a.message || null,
         ...(a.steward ? { steward: true } : {}),
+        ...(led !== null ? { lead: true } : {}),
       },
       gameDay: today,
     });
@@ -689,8 +741,12 @@ async function dispatchSummons(
 /**
  * NPC vazal splní Svolání bez dialogu (vassalage.md – Povýšení vesničana: „NPC rod vždy přijme
  * a plní přesně – neposílá míň ani víc“): napřed obešle své vazaly (`relayNpcSummons` – 12h),
- * pak pošle žádaný počet nejzdatnějších mužů rodu ze vsí, které spravuje (jako předvyplnění
- * dialogu u hráče); nemá-li jich tolik, pošle všechny. Volá úloha světa `stepSummons` po doručení
+ * pak přijde sám se žádaným počtem mužů rodu ze vsí, které spravuje, a vede je (groups.md, 12d
+ * a 12e; Martin 6. 12. 2026: „Já budu chtít samozřejmě co nejlépe vyzbrojené a vycvičené muže, což
+ * bude typicky vojvoda a jeho rodina.“) – skupina s NPC velitelem ve výpravě hráče, který svolání
+ * drží (dává jí rozkazy). Vojvoda (hlava rodu) jde první, je-li schopný služby, ostatní
+ * nejzdatnější; velí vojvoda, jinak nejzdatnější z nich (návrh Clauda). Nemá-li jich tolik, pošle
+ * všechny. Bez výprav ve složení (`SummonsDeps.messengers`) muže jen pošle jako dřív. Volá úloha světa `stepSummons` po doručení
  * (a vstupní bod u svolání, které dorazilo hned) mimo zámek vsi (`sendMen` bere zámek sám);
  * opakování nic nezdvojí.
  */
@@ -710,8 +766,19 @@ export async function answerNpcSummons(
   if (!v || v.endedAt !== null) return fail(SUMMONS_REASONS.ended);
   await relayNpcSummons(deps, { npc, dialog, body, today: input.today });
   const pool = await npcServiceMen(deps, npc, input.today, true);
-  const byVillage = refsByVillage(pool.slice(0, body.men).map((m) => m.ref));
-  return dispatchSummons(deps, { dialog, body, vassal: npc, byVillage, message: '' }, input.today);
+  const head = pool.find(
+    (m) => m.ref.villageId === npc.lord?.villageId && m.ref.personId === npc.lord.personId,
+  );
+  const men = (head ? [head, ...pool.filter((m) => m !== head)] : pool).slice(0, body.men);
+  const byVillage = refsByVillage(men.map((m) => m.ref));
+  const lead: SummonsLead | undefined = men[0]
+    ? { playerId: dialog.playerId, npcLead: men[0].ref, home: body.targetVillageId }
+    : undefined;
+  return dispatchSummons(
+    deps,
+    { dialog, body, vassal: npc, byVillage, message: '', lead },
+    input.today,
+  );
 }
 
 /**

@@ -12,6 +12,7 @@ import {
   summonsStewardDay,
   type PersonRef,
   type SummonsDeps,
+  type SummonsMode,
 } from '@bohemia/game';
 import { levyDeps } from './levies';
 import { gameDeps, playerToday } from './game';
@@ -125,10 +126,10 @@ export async function summonVassalsForPlayer(
   return { ok: true, opened: result.opened.length, skipped: result.skipped.map((s) => s.reason) };
 }
 
-/** Vazal odpoví na Svolání – pošle vybrané muže rodu. */
+/** Vazal odpoví na Svolání – pošle vybrané muže rodu, nebo je vede sám (`mode`). */
 export async function answerSummonsForPlayer(
   playerId: string,
-  input: { dialogId: string; men: PersonRef[]; message: string | null },
+  input: { dialogId: string; men: PersonRef[]; message: string | null; mode?: SummonsMode },
 ): Promise<{ ok: true; sent: number; arrivesDay: number | null } | { error: string }> {
   const today = await playerToday(playerId);
   if (!today.ok) return { error: today.error };

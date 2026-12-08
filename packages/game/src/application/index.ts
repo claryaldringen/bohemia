@@ -136,6 +136,7 @@ export * from './alarm-view';
 export * from './passages';
 export * from './passage';
 export * from './summons';
+export * from './summons-muster';
 export * from './protection';
 export * from './caravans';
 export * from './caravans-on-cell';

@@ -32,6 +32,9 @@ import { InMemoryTimeOffsets } from './in-memory-time-offsets';
 import { InMemoryVassalages } from './in-memory-vassalages';
 import { InMemoryVillages } from './in-memory-villages';
 import { InMemoryWars } from './in-memory-wars';
+import { hostGuests } from '../../domain/vassalage';
+import type { Guest } from '../../domain/village/types';
+import { leadServiceMen } from '../summons-muster';
 
 // Svolání vazalů do války (vassalage.md – Svolání; plán 2026-11-03 – Úloha 6.13).
 
@@ -788,5 +791,151 @@ describe('svolání nese posel (groups.md – 12h, 12i, 28, 29; Úloha B9)', () 
     expect(carried(w).filter((c) => c.to === w.subVillage)).toMatchObject([
       { playerId: VASSAL, from: w.vassalVillage },
     ]);
+  });
+});
+
+describe('vazal pošle muže, nebo je vede sám (groups.md – 12, 12d, 12e; Úloha B8)', () => {
+  const summon = (w: World, vassalageId: string) =>
+    summonVassals(w.deps, {
+      playerId: LORD,
+      warId: w.warId,
+      vassalageIds: [vassalageId],
+      targetVillageId: w.lordVillage,
+      today: DAY,
+    });
+
+  /** Stavy výprav (založené) a záměry `muster` do běžících. */
+  function journeysOf(w: World): JourneyState[] {
+    return [...w.journeys.rows.values()].map((row) => JSON.parse(row.state) as JourneyState);
+  }
+
+  function musters(w: World): { journeyId: string; body: Record<string, unknown> }[] {
+    return w.journeys.intents
+      .filter((i) => (i.body as { kind: string }).kind === 'muster')
+      .map((i) => ({ journeyId: i.journeyId, body: i.body as unknown as Record<string, unknown> }));
+  }
+
+  it('vede je sám: vazal vyrazí se svými muži ve své výpravě k dvorci vsi srazu, ne jako hosté', async () => {
+    const w = await world(undefined, { messengers: true });
+    await summon(w, w.vassalageId);
+    await arrive(w, carried(w)[0]!.mail, DAY + 2);
+    const [dialog] = await w.dialogs.listOpen(VASSAL);
+    const answered = await answerSummons(w.deps, {
+      playerId: VASSAL,
+      dialogId: dialog!.id,
+      men: [
+        { villageId: w.vassalVillage, personId: 903 },
+        { villageId: w.vassalVillage, personId: 902 },
+      ],
+      message: null,
+      mode: 'lead',
+      today: DAY + 2,
+    });
+    expect(answered).toMatchObject({ ok: true, sent: 2 });
+    const home = (await w.villages.find(w.vassalVillage))!.state;
+    const away = home.people.filter((p) => p.away);
+    expect(away.map((p) => p.away!.kind)).toEqual(['journey', 'journey']);
+    // žádní hosté u pána – muži jdou ve výpravě vazala
+    expect(w.villages.inbox.events.some((e) => e.body.kind === 'guests-arrive')).toBe(false);
+    const own = journeysOf(w).find((j) => j.playerId === VASSAL)!;
+    expect(own.members.map((m) => m.ref)).toEqual([
+      { villageId: w.vassalVillage, personId: 903 },
+      { villageId: w.vassalVillage, personId: 902 },
+    ]);
+    expect(own.parties).toHaveLength(1);
+    expect(own.parties[0]!.npcLead).toBeUndefined();
+    expect(own.home.villageId).toBe(w.vassalVillage);
+    // jdou k dvorci vsi srazu (Lhota na políčku 0,0)
+    expect(own.groups.map((g) => g.goal?.cell)).toEqual([{ x: 0, y: 0 }]);
+    expect(away.every((p) => p.away!.refId === own.id)).toBe(true);
+    expect(summonsBody((await w.dialogs.byId(dialog!.id))!)).toMatchObject({ sent: 2, lead: true });
+    const notice = w.notices.notices.find((n) => n.kind === 'summons-sent');
+    expect(notice?.playerId).toBe(LORD);
+    expect(notice?.payload).toMatchObject({ men: 2, lead: true });
+  });
+
+  it('NPC vojvoda přijde sám s muži svého rodu a vede je – skupina s NPC velitelem ve výpravě pána', async () => {
+    const w = await world(undefined, { messengers: true });
+    const npc = (await w.vassalages.byId(w.npcVassalageId))!.vassalHouseId;
+    // hlava NPC rodu – nejslabší z mužů rodu, přesto jde a vede (12e)
+    await (w.deps.houses as InMemoryHouses).setLord(npc, {
+      villageId: w.npcVillage,
+      personId: 921,
+    });
+    await summon(w, w.npcVassalageId);
+    await arrive(w, carried(w).find((c) => c.to === w.npcVillage)!.mail, DAY + 2);
+    await stepSummons(w.deps, { today: DAY + 2 });
+    const npcDialog = w.dialogs.rows.find((d) => d.refId === w.npcVassalageId)!;
+    expect(summonsBody(npcDialog)).toMatchObject({ sent: 2, lead: true });
+    const state = (await w.villages.find(w.npcVillage))!.state;
+    const gone = state.people.filter((p) => p.away?.kind === 'journey').map((p) => p.id);
+    expect(gone).toEqual([921, 923]);
+    expect(state.people.some((p) => p.away?.kind === 'service')).toBe(false);
+    // výprava pána (posel svolání ji založil) dostane skupinu s NPC velitelem
+    const lordJourney = journeysOf(w).find((j) => j.playerId === LORD)!;
+    const [m] = musters(w);
+    expect(m?.journeyId).toBe(lordJourney.id);
+    expect(m?.body).toMatchObject({
+      npcLead: 921,
+      homes: [{ villageId: w.npcVillage }],
+      order: { kind: 'go', cell: { x: 0, y: 0 } },
+    });
+    const refs = (m!.body.recruits as { ref: { personId: number } }[]).map((r) => r.ref.personId);
+    expect(refs.sort()).toEqual([921, 923]);
+  });
+
+  it('pošle muže: přijdou jako hosté a pán je vezme do své výpravy jako své lidi; Domů jdou do vsi vazala', async () => {
+    const w = await world(undefined, { messengers: true });
+    await summon(w, w.vassalageId);
+    await arrive(w, carried(w)[0]!.mail, DAY + 2);
+    const [dialog] = await w.dialogs.listOpen(VASSAL);
+    await answerSummons(w.deps, {
+      playerId: VASSAL,
+      dialogId: dialog!.id,
+      men: [
+        { villageId: w.vassalVillage, personId: 903 },
+        { villageId: w.vassalVillage, personId: 902 },
+      ],
+      message: null,
+      today: DAY + 2,
+    });
+    const arrival = w.villages.inbox.events.find((e) => e.body.kind === 'guests-arrive')!;
+    const guests = (arrival.body as { guests: Guest[] }).guests;
+    w.villages.edit(w.lordVillage, (s) => hostGuests(s, DAY + 4, guests));
+    const order = { kind: 'go', cell: { x: 0, y: 0 }, pos: { x: 100, z: 100 } } as const;
+    // cizí hráč hosty pána nevezme
+    expect(
+      await leadServiceMen(w.deps.messengers!, {
+        playerId: VASSAL,
+        villageId: w.lordVillage,
+        men: [{ villageId: w.vassalVillage, personId: 903 }],
+        order,
+      }),
+    ).toEqual([]);
+    const led = await leadServiceMen(w.deps.messengers!, {
+      playerId: LORD,
+      villageId: w.lordVillage,
+      men: [
+        { villageId: w.vassalVillage, personId: 903 },
+        // vesničan vsi pána se stejným číslem hostem není
+        { villageId: w.lordVillage, personId: 960 },
+      ],
+      order,
+    });
+    expect(led).toEqual([{ villageId: w.vassalVillage, personId: 903 }]);
+    const vassalState = (await w.villages.find(w.vassalVillage))!.state;
+    const man = vassalState.people.find((p) => p.id === 903)!;
+    const lordJourney = journeysOf(w).find((j) => j.playerId === LORD)!;
+    expect(man.away).toEqual({ kind: 'journey', refId: lordJourney.id });
+    // 902 je dál hostem pána, 903 už pán neživí
+    const hostState = (await w.villages.find(w.lordVillage))!.state;
+    expect(hostState.guests?.map((g) => g.ref.personId)).toEqual([902]);
+    const [m] = musters(w);
+    expect(m?.body).toMatchObject({
+      homes: [{ villageId: w.vassalVillage }],
+      at: { cell: { x: 0, y: 0 } },
+      order,
+    });
+    expect(m?.body.npcLead).toBeUndefined();
   });
 });

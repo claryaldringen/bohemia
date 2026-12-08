@@ -73,7 +73,7 @@ export type PlayerNoticeKind =
   | 'passage-answered'
   /**
    * Svolání (vassalage.md – Svolání): `summons-open` – pán svolává, `{ name }`; `summons-sent` –
-   * vazal poslal muže, `{ name, men, message, steward? }`; `summons-lapsed` – nepřišel, `{ name }`;
+   * vazal poslal muže, `{ name, men, message, steward?, lead? }` (`lead` – vede je sám, Úloha B8); `summons-lapsed` – nepřišel, `{ name }`;
    * `summons-steward` – za nepřítomného hráče poslal muže po lhůtě správce (absence.md),
    * `{ name, men }` (`name` = pán).
    */

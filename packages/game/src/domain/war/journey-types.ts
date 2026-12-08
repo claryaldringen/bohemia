@@ -733,6 +733,20 @@ export type JourneyCommand =
     }
   /** Pobít / Odvést / Nechat – co se vzdanými po nájezdu skupin lidí `people` (Úloha B4). */
   | { kind: 'surrender'; people?: number[]; order: SurrenderOrder }
+  /**
+   * Svolaní muži (groups.md – body 12, 12d a 12e; Úloha B8; `musterParty`): noví lidé `recruits`
+   * ze vsí `homes` tvoří novou skupinu – stojí u dvorce své vsi, nebo na místě `at` (muži ze služby
+   * v pánově vsi) – a dostanou rozkaz `order`. `npcLead` – číslo člověka z `recruits`, který skupinu
+   * vede jako NPC velitel (`JourneyParty.npcLead`); chybí – skupinu řídí hráč výpravy.
+   */
+  | {
+      kind: 'muster';
+      recruits: JourneyRecruit[];
+      homes: CampaignVillage[];
+      at?: CampaignPlace;
+      order: JourneyOrder;
+      npcLead?: number;
+    }
   /** Posel ze vsi se zprávou – nová skupina o jednom člověku (Úloha B15; `addMessenger`). */
   | {
       kind: 'messenger';

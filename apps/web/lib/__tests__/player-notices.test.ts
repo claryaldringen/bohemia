@@ -42,6 +42,13 @@ describe('playerNoticeLine', () => {
     expect(open({ name: 'Bořivoj' })).toBe('Bořivoj svolává.');
   });
 
+  it('svolání: vazal muže poslal, nebo je vede sám (groups.md – 12)', () => {
+    const sent = (payload: Record<string, unknown>): string =>
+      playerNoticeLine(notice({ kind: 'summons-sent', payload })).text;
+    expect(sent({ name: 'Ctibor', men: 2 })).toBe('Ctibor poslal 2 muže.');
+    expect(sent({ name: 'Ctibor', men: 2, lead: true })).toBe('Ctibor vede 2 muže.');
+  });
+
   it('bez jména použije náhradní oslovení', () => {
     expect(playerNoticeLine(notice({ kind: 'invitee-played', payload: {} })).text).toBe(
       'Pozvaný se rozehrál.',

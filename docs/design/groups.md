@@ -378,8 +378,29 @@ kde Martin nerozhodl):
 - **Skončí-li válka**, svolání na cestě i bez odpovědi se jen zavře. Splnění hra neposuzuje (bod 29):
   žádné neplnění za míň mužů ani za propadlé svolání, kronika „nepřišel do války“ odpadá.
 - Zatím ne: u každého vazala vidět, na muže z jakého sídla se ještě čeká (bod 29 – přehled pána ve
-  webu), volba počtu mužů po vazalovi v panelu války (jádro ji umí) a NPC vojvoda, který přijde
-  s muži sám a vede je (12d, 12e – Úloha B8).
+  webu) a volba počtu mužů po vazalovi v panelu války (jádro ji umí). NPC vojvoda, který přijde
+  s muži sám a vede je (12d, 12e) – Doplnění při Úloze B8.
+
+Doplnění při Úloze B8 – vazal pošle muže, nebo je vede sám (8. 12. 2026, body 12, 12d, 12e a 12g –
+Martin 6. 12. 2026: „Tam záleží, jestl ivazal jen pošle muže a nebo je sám vede“, „Já budu chtít
+samozřejmě co nejlépe vyzbrojené a vycvičené muže, což bude typicky vojvoda a jeho rodina.“; návrh
+Clauda, kde Martin nerozhodl):
+
+- **Volba v odpovědi** – hráč-vazal při odpovědi na svolání buď muže pošle (jako dosud), nebo
+  povede. Vede-li je sám, vyrazí s nimi ve své výpravě od dvorce své vsi (muži z víc vsí každý od
+  dvorce své vsi, jedna skupina) k dvorci vsi srazu; tam stojí a řídí je on. Hosty pána nejsou.
+- **NPC vojvoda vždy přijde sám** (12e) – hlava rodu jde první, je-li schopná služby, ostatní
+  nejzdatnější muži rodu do žádaného počtu; vede je hlava rodu, jinak nejzdatnější z nich. Jejich
+  skupina je ve výpravě hráče, který svolal (u svolání po pyramidě hráč na jejím vrcholu) – on jí
+  dává rozkazy pro celou skupinu (12d). Kolik mužů NPC pošle, zůstává jako dosud (nejvýš kolik pán
+  chce – 12g „pošle vždy vše, co může“ čeká na odpověď).
+- **Muži, které vazal jen poslal**, přijdou do pánovy vsi jako hosté na dny služby (jako dosud);
+  pán je vezme do své výpravy jako své lidi – od té chvíle je jeho ves přestane živit, jdou s jeho
+  výpravou a Domů jdou do vsi vazala (služba tím pro ně skončí). Ztráty, smrt i návrat dostane ves
+  vazala.
+- **Skupina jít nemůže** (ves vazala nebo sraz bez místa na mapě světa) – muži přijdou jako hosté,
+  jako by je vazal poslal.
+- Tři pěšáci na jezdce (12f, 12g) v kódu zatím nejsou – svolání je nehlídá.
 
 Posel – skutečný člověk na mapě (bod 27; Úloha B15, 7. 12. 2026, návrh Clauda):
 

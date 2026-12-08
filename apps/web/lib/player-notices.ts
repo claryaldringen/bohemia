@@ -213,8 +213,12 @@ function textOf(n: PlayerNotice): string {
       return `${otherName(n.payload)} svolává${men}${target === null ? '' : ` do vsi ${target}`}.`;
     }
     case 'summons-sent':
-      return n.payload.steward === true
-        ? `${otherName(n.payload)}: za nepřítomného poslal správce ${menText(n.payload.men)}.`
+      if (n.payload.steward === true) {
+        return `${otherName(n.payload)}: za nepřítomného poslal správce ${menText(n.payload.men)}.`;
+      }
+      // vazal muže vede sám (groups.md, bod 12)
+      return n.payload.lead === true
+        ? `${otherName(n.payload)} vede ${menText(n.payload.men)}.`
         : `${otherName(n.payload)} poslal ${menText(n.payload.men)}.`;
     case 'summons-lapsed':
       return `${otherName(n.payload)} nepřišel do války.`;
