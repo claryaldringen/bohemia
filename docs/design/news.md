@@ -81,10 +81,12 @@ Každá ves má seznam zpráv, které zná, a u každé den, odkdy ji zná.
    Clauda). Jde pěšky tempem cest mezi vsemi ([cesty](travel.md) – mapa ≈ 5 dní). Je to skutečný
    člověk na mapě: je ho vidět ve scéně a útočníci ho mohou dohonit a chytit – pak zprávu nedonese
    a zůstanou jen stopy (Martin 8. 12. 2026: „Ano. Karavana je normální skupina lidí a vozů“).
-2. **Stopy přepadení** (Martin 8. 12. 2026): na mapě přepadení zůstanou stopy. Kdo mapou projde –
-   karavana, výprava na trh, posel, zásilka, skupina –, zprávu zná a nese ji dál. Ves na téže mapě se
-   to dozví druhý den – lidé chodí po své mapě (návrh Clauda). Stopy vydrží stejně dlouho, jako
-   zpráva platí (bod 4).
+2. **Stopy přepadení** (Martin 8. 12. 2026): na mapě přepadení zůstanou stopy. Kdo projde do 150 m
+   od místa přepadení – karavana, výprava na trh, posel, zásilka, skupina –, zprávu zná a nese ji dál.
+   Ves na téže mapě se to dozví, až kolem místa projde někdo z jejích lidí (Martin 8. 12. 2026: „ves
+   se to dozví až když kolem místa přepadení někdo projde“) – kdokoli do 150 m, i vesničan, který tam
+   pracuje na poli nebo v lese (Martin 8. 12. 2026: „Ano“ na návrh Clauda). Kdo mapou projde dál od
+   místa, stopy nevidí. Stopy vydrží stejně dlouho, jako zpráva platí (bod 4).
 3. **Zpráva** nese jen mapu a den přepadení, rod útočníka ne (Martin 8. 12. 2026: „Ano, jen místo a den“).
 4. **Karavana se místu vyhne** (Martin 8. 12. 2026): karavana, která zprávu zná (dozví se ji ve vsi,
    kde stojí, nebo na mapě se stopami), si naplánuje cestu mimo mapu přepadení. Nevede-li jiná cesta,
@@ -132,7 +134,7 @@ Jako v 0 A.D. – bez průvodce a vysvětlování.
 | Co                                                 | Hodnota                                            |
 | -------------------------------------------------- | -------------------------------------------------- |
 | Jak dlouho platí zpráva o přepadení a vydrží stopy | 365 dní (Martin 8. 12.)                            |
-| Ves na mapě přepadení se ho dozví                  | druhý den                                          |
+| Kolem místa přepadení – kdo stopy uvidí            | do 150 m (Martin 8. 12.)                           |
 | Uprchlý kupec jde do nejbližší vsi                 | tempem cest mezi vsemi pěšky – mapa ≈ 5 dní        |
 | Zpráva o moru bez novější se zapomene              | po 365 dnech (otázka 5)                            |
 | Kolik zpráv o přepadení ves drží                   | 50 nejnovějších – technický strop, ne pravidlo hry |
@@ -159,7 +161,9 @@ Jako v 0 A.D. – bez průvodce a vysvětlování.
 | O téže věci platí novější zpráva                                                                                  | návrh Clauda                                                          |
 | Rok ciziny = dnešní rok vzniku; uložené vsi si nechají, co už znají                                               | návrh Clauda                                                          |
 | Kalibrace krajin dál s dnešním odhadem roku                                                                       | návrh Clauda                                                          |
-| Nejbližší ves uprchlého kupce, ves na mapě přepadení druhý den, stopy jako platnost zprávy                        | návrh Clauda                                                          |
+| Ves se o přepadení dozví, až kolem místa projde někdo z jejích lidí                                               | Martin, 8. 12. 2026                                                   |
+| Kolem = do 150 m, i vesničan při práci na poli nebo v lese                                                        | Martin, 8. 12. 2026 („Ano“ na návrh Clauda)                           |
+| Nejbližší ves uprchlého kupce, stopy jako platnost zprávy                                                         | návrh Clauda                                                          |
 | Bez objížďky se karavana otočí k jiné bráně                                                                       | návrh Clauda                                                          |
 | Pošta zprávy o moru do 3 map končí, každá karavana zná mor jen sama                                               | návrh Clauda (z jedné kategorie)                                      |
 | Zprávy na pivo a vyprávění kupců o mapách beze změny                                                              | návrh Clauda                                                          |
