@@ -298,6 +298,8 @@ describe('Druhá skupina téže výpravy se přidá k běžícímu nájezdu (gro
     const alone = command(LAUNCH + 1, 1, { kind: 'attack', people: [3], target: T });
     const start = stepWhile(journey(), [alone], (s) => !opened(s));
     expect(attackers(start.state)).toHaveLength(1);
+    // ať boj trvá, než ostatní dojdou – ozbrojení muži se vzdají pod 50 zdraví (groups.md, řádek 43)
+    for (const f of start.state.raids![0]!.battle!.fighters) f.health = 1000;
     const late = command(start.state.tick + 1, 2, { kind: 'attack', people: [1, 2], target: T });
     const joined = stepWhile(start.state, [late], (s) => attackers(s).length < 3);
     const r = joined.state.raids![0]!;

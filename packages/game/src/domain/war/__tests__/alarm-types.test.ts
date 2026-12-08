@@ -124,8 +124,10 @@ describe('Ú1 – tažení bez varování', () => {
     // '3792:62ea2890'), stav nese verzi mřížky `marchGridVersion` (Úloha 5; bez ní týž otisk
     // '3792:918c63d9') a skupiny paměť cesty `crossings` (Úloha 8c; bez ní týž otisk
     // '3813:4c132d0a'); verze mřížky 3 – most a zatopené brody (plán mostů, Úloha 17; s verzí 2
-    // týž otisk '4125:068c8900').
-    expect(fingerprint(whole)).toBe('4125:7e3ca403');
+    // týž otisk '4125:068c8900'); vzdání v boji – neozbrojený dostižený ozbrojeným a ozbrojený pod
+    // 50 zdraví se vzdá (groups.md, řádek 43; plán 2026-12-08-captives-forest-herds, Úloha 3; bylo
+    // '4125:7e3ca403').
+    expect(fingerprint(whole)).toBe('4164:0d4d8226');
     // Bod uložený uprostřed (bez `alarm`) a načtený z JSON pokračuje stejně.
     const half = stepCampaign(campaign(), LAUNCH + 300, LIVE, worldOf());
     const rest = stepCampaign(viaJson(half.state), END, LIVE, worldOf());

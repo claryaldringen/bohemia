@@ -305,3 +305,15 @@ export const ROAD_PATROL = {
    */
   stewardFeeCoins: 1_000_000,
 } as const;
+
+/**
+ * Čísla zajetí (docs/design/groups.md – Rozhodnutí Martina, řádky 39–43; war.md – Vzdaní, zajetí
+ * a výkupné). Změna čísla = i text v návrhu.
+ */
+export const CAPTIVES = {
+  /**
+   * groups.md – řádek 43 (Martin 8. 12. 2026 – „Ano“): ozbrojený se brání, dokud neklesne pod tolik
+   * zdraví – pak se vzdá ozbrojenému nepříteli na dosah úderu.
+   */
+  yieldHealth: 50,
+} as const;

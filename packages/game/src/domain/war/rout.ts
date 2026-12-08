@@ -44,10 +44,14 @@ export function startFlee(f: Fighter, field: BattleField): void {
   if (f.fleeTo === null) f.state = 'fled';
 }
 
-/** Vzdá se (bod zlomu za hradbou – raněný, odříznutý): z boje odejde, útočník ho odvede. */
+/**
+ * Vzdá se (bod zlomu za hradbou – raněný, odříznutý; dostižený ozbrojeným nepřítelem – `yield.ts`):
+ * z boje odejde a je vzdaný straně nepřítele (`yieldedTo`).
+ */
 export function surrender(f: Fighter): void {
   f.state = 'fled';
   f.surrendered = true;
+  f.yieldedTo = f.side === 'attack' ? 'defend' : 'attack';
   f.aim = null;
   f.route = [];
   f.routeFor = null;
@@ -80,10 +84,14 @@ export function fortDefenders(
   );
 }
 
-/** Podíl ztrát v útoku: padlí a ranění bez sražených ostřelováním ÷ všichni, kdo vstoupili. */
+/**
+ * Podíl ztrát v útoku: padlí, ranění a vzdaní (groups.md, řádek 43 – návrh Clauda) bez sražených
+ * ostřelováním ÷ všichni, kdo vstoupili.
+ */
 export function assaultLossShare(men: readonly Fighter[]): number {
   if (men.length === 0) return 0;
-  return men.filter((f) => f.state === 'down' && !f.shotDown).length / men.length;
+  const lost = (f: Fighter): boolean => f.state === 'down' || f.surrendered === true;
+  return men.filter((f) => lost(f) && !f.shotDown).length / men.length;
 }
 
 /** Otevře brány opevnění `fort` (jen tu na úseku `segment`, je-li dán) – už se nezavřou. */

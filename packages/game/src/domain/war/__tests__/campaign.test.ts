@@ -648,7 +648,11 @@ describe('znalost rodu z tažení (plán 2026-11-13 – Úloha 11)', () => {
     const step = sameWithoutKnowledge(npc, END, SET_OUT, worldWith(defend));
     const result = step.villageEvents.find((e) => e.body.kind === 'raid-result')?.body;
     if (result?.kind !== 'raid-result') throw new Error('chybí výsledek nájezdu');
-    expect(result.result.fallen.length).toBeGreaterThan(0);
+    // ztráty – padlí, ranění a vzdaní (groups.md, řádek 43)
+    const r = result.result;
+    expect(
+      r.fallen.length + r.wounded.length + (r.captured?.length ?? 0) + r.led.length,
+    ).toBeGreaterThan(0);
     expect(knownOf(step, { x: 1, y: 0 })!.parts.map((p) => p.key)).toEqual([
       `dwelling:${defend.dwellings[0]!.id}`,
     ]);

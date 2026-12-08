@@ -193,7 +193,11 @@ describe('NPC skupina útočí na ves jako tažení vedené NPC (groups.md, bod 
   it('napadne slabší ves a vyhraje – v boji řídí svého muže (velitel nájezdu), pak skupina stojí', () => {
     const result = resultOf(whole, 'knezice');
     expect(result).not.toBeNull();
-    expect(result!.fallen.length + result!.wounded.length).toBeGreaterThan(0);
+    // padlí, ranění a vzdaní (groups.md, řádek 43)
+    const r = result!;
+    expect(
+      r.fallen.length + r.wounded.length + (r.captured?.length ?? 0) + r.led.length,
+    ).toBeGreaterThan(0);
     // nájezd skončil, skupina stojí na mapě cíle a NPC velitel ji vede dál
     expect(whole.state.raids).toBeUndefined();
     const party = whole.state.parties[0]!;

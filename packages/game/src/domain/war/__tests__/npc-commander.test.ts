@@ -103,7 +103,11 @@ describe('NPC velitel – nájezd na bránící se ves', () => {
     expect(whole.state.battle?.outcome).toBe('attackers');
     expect(whole.state.battle?.plundered).toBeUndefined();
     if (result?.kind !== 'raid-result') throw new Error('chybí výsledek nájezdu');
-    expect(result.result.fallen.length + result.result.wounded.length).toBeGreaterThan(0);
+    // padlí, ranění a vzdaní (groups.md, řádek 43)
+    const r = result.result;
+    expect(
+      r.fallen.length + r.wounded.length + (r.captured?.length ?? 0) + r.led.length,
+    ).toBeGreaterThan(0);
     expect(result.result.loot.grainKg).toBeGreaterThan(0);
     expect(whole.state.returnReason).toBe('arrived');
   });
@@ -258,7 +262,9 @@ describe('NPC velitel – silnější vojsko u palisády (plán hradeb, Úloha 2
     const gate = b?.breaches.find((x) => x.spot === 'gate');
     expect(gate?.method).toBe('cut');
     expect(gate?.progress.breached).toBe(true);
-    expect(b?.groups.find((g) => g.side === 'attack' && g.id === 1)?.order).toBe('attack-all');
+    // obránci za hradbou se vzdají či utečou (groups.md, řádek 43 – vzdaný je ztráta k bodu zlomu)
+    // dřív, než by je skupina „útočit na vše“ musela hledat uvnitř; útočník útočiště dobude
+    expect(b?.taken).toEqual([0]);
     expect(b?.outcome).toBe('attackers');
     expect(whole.villageEvents.some((e) => e.body.kind === 'raid-result')).toBe(true);
   });

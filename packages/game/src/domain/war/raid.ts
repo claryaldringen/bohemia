@@ -210,6 +210,7 @@ function battleAttackers(s: RaidHost, field: BattleField): BattleAttacker[] {
       ...(m.bowSkill !== undefined ? { bowSkill: m.bowSkill } : {}),
       health: m.health,
       pos: rankSpot(field.grid, g.pos, k),
+      ...(m.unarmed ? {} : { armed: true as const }),
     };
   });
 }

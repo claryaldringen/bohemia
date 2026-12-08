@@ -94,6 +94,7 @@ import {
   type StrikeKind,
   type WallWorld,
 } from './wall-defense';
+import { yieldsNow } from './yield';
 
 // Boj muž po muži (war.md – Boj; fortifications.md – Obrana, Prolomení): po taktech ve skutečném
 // čase, každý muž zvlášť – zdraví 100, zásah `10 × síla` (bez násobku obrany – 8. 11. 2026), luk na
@@ -190,10 +191,18 @@ export interface Fighter {
    */
   shotDown?: true;
   /**
-   * Vzdal se při bodu zlomu za hradbou (raněný, odříznutý – tamtéž, Bod zlomu a probíjení); z boje
-   * odešel (stav `fled`), útočník ho po vítězství odvede jako vzdaného; jinak chybí.
+   * Vzdal se (`rout.ts` – `surrender`): při bodu zlomu za hradbou (raněný, odříznutý – tamtéž, Bod
+   * zlomu a probíjení), nebo když ho dostihl ozbrojený nepřítel (`yield.ts` – groups.md, řádek 43);
+   * z boje odešel (stav `fled`); jinak chybí.
    */
   surrendered?: true;
+  /** Komu se vzdal (strana nepřítele) – vždy s `surrendered`; jinak chybí. */
+  yieldedTo?: BattleSide;
+  /**
+   * Ozbrojený – muž rodu, muž v letech obránce, kupec a honák karavany (`yield.ts`; groups.md,
+   * řádek 43); chybí – neozbrojený (ženy, děti, staří), vzdá se, jakmile ho ozbrojený dostihne.
+   */
+  armed?: true;
   /**
    * Kopáč v podkopu po pětině práce (fortifications.md – Přechod hradby – Podkop): obránci ho
    * nevidí ani nezasáhnou; jinak chybí. Nastaví práce na průlomech v taktu (`breachWorkStep`).
@@ -356,6 +365,8 @@ export interface BattleAttacker {
   bowSkill?: number;
   health: number;
   pos: Pos;
+  /** Ozbrojený (`Fighter.armed`); chybí – neozbrojený. */
+  armed?: true;
 }
 
 /** Vstup nového boje. */
@@ -483,6 +494,7 @@ export function openBattle(input: NewBattle): BattleState {
       controlled: input.liveCommand && a.member === input.commander,
       atHouseOnly: false,
       lastLine: false,
+      ...(a.armed ? { armed: true as const } : {}),
     });
   }
   for (const d of input.defenders) {
@@ -506,6 +518,7 @@ export function openBattle(input: NewBattle): BattleState {
       lastLine: d.lastLine,
       ...(d.post ? { post: { ...d.post } } : {}),
       ...(d.onWall ? { onWall: true } : {}),
+      ...(d.armed ? { armed: true as const } : {}),
     });
   }
   const groups: BattleGroup[] = [];
@@ -1092,7 +1105,8 @@ function breakpoints(b: BattleState, field: BattleField, forts: readonly BattleF
     const men = g.side === 'defend' ? all.filter((f) => f.post === undefined) : all;
     const entered = g.entered - (all.length - men.length);
     if (entered <= 0) continue;
-    const lost = men.filter((f) => f.state === 'down').length;
+    // vzdaný je ztráta jako padlý a raněný (návrh Clauda – groups.md, řádek 43)
+    const lost = men.filter((f) => f.state === 'down' || f.surrendered === true).length;
     const limit = g.side === 'attack' ? WAR.breakpoint.attacker : WAR.breakpoint.defender;
     if (lost / entered < limit - 1e-9) continue;
     g.broken = true;
@@ -1908,6 +1922,8 @@ export function battleTick(b: BattleState, field: BattleField, rng: Random): voi
     // takeHit stav mění – kontrola po zásahu
     if ((t.state as FighterState) === 'down' && fireOnly.get(t.id) === true) t.shotDown = true;
   }
+  // kdo se vzdá – po zásazích taktu (groups.md, řádek 43)
+  yieldStep(b, field);
   settleLadders(b);
   // útočiště je dobyté, až útočník stojí uvnitř obvodu (Bod zlomu a probíjení)
   markTaken(b, forts);
@@ -1915,6 +1931,22 @@ export function battleTick(b: BattleState, field: BattleField, rng: Random): voi
   const defenders = b.fighters.some(fighting);
   if (!attackers) b.outcome = 'defenders';
   else if (!defenders && untakenForts(b, forts).length === 0) b.outcome = 'attackers';
+}
+
+/**
+ * Vzdání v taktu (groups.md – řádek 43; `yield.ts`): v pořadí bojovníků se vzdá, kdo podle
+ * `yieldsNow` má – vzdaný hned nikoho nezajme. Jezdec, který bojuje, místo vzdání uteče (útočník
+ * domů, obránce do lesa – `startFlee`); nemá-li kam, vzdá se.
+ */
+function yieldStep(b: BattleState, field: BattleField): void {
+  for (const f of b.fighters) {
+    if (!yieldsNow(f, b.fighters, WAR.combat.meleeM)) continue;
+    if (f.mounted && f.state === 'fight') {
+      startFlee(f, field);
+      if (f.fleeTo !== null) continue;
+    }
+    surrender(f);
+  }
 }
 
 /**

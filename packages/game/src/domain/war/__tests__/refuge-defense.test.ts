@@ -243,7 +243,14 @@ describe('boj u hradiště s uprchlíky', () => {
       herdInside: herd(0, 0),
       herdOutside: herd(3, 1),
     });
-    const down = fighters.filter((f) => f.state === 'down');
+    // padlí, ranění a vzdaní (groups.md, řádek 43) – vzdaný muž uprchlíků, který není muž rodu,
+    // zůstane v hradišti (raid.ts – `raidResultOf`)
+    const villagers = new Set(
+      (whole.state.guards ?? []).filter((g) => g.villager).map((g) => g.id),
+    );
+    const down = fighters.filter(
+      (f) => f.state === 'down' || (f.surrendered === true && !villagers.has(f.ref)),
+    );
     expect(down.length).toBeGreaterThan(0);
     const [losses] = bodiesOf(whole, 'lhotka', 'guard-losses');
     if (losses?.kind !== 'guard-losses') throw new Error('chybí ztráty uprchlíků');

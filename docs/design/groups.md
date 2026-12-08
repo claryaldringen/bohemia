@@ -583,7 +583,8 @@ nerozhodl (návrh Clauda):
 4. **Ozbrojený** = muž rodu a muž v letech obránce (dnešní síla obránce „muž“); kupci a honáci
    karavany se brání silou vesničana se zbraní, jsou tedy ozbrojení. Neozbrojení: ženy, děti, staří.
    Pod 50 zdraví se vzdá i muž rodu – los 80 % v bezvýchodné situaci odpadá; jezdec s volnou cestou
-   dál uteče, poslední muž rodu doma se nevzdá nikdy ([válka](war.md) – Ztráty).
+   dál uteče, poslední muž rodu doma se nevzdá nikdy ([válka](war.md) – Ztráty). Vzdaný se k bodu
+   zlomu skupiny počítá jako padlý a raněný – je to ztráta (Úloha 3 plánu).
 5. **Zabít zajatce** = Útok na vlastního zajatce (řádek 40): padne bez boje, jeho ves se to dozví
    jako o padlém.
 6. **Zajatec nesmí** útočit, hlídat (Stráž), sedlat, hnát dobytek (není pasák) ani hlídat jiného

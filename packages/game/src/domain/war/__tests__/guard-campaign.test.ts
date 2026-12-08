@@ -135,7 +135,8 @@ describe('hosté z ochrany v boji', () => {
     const ids = [...raid.result.fallen, ...raid.result.wounded, ...(raid.result.captured ?? [])];
     expect(ids.every((id) => id > 0)).toBe(true);
     // co hosté v boji utržili, dojde do Hradu
-    const down = guards.filter((f) => f.state === 'down').length;
+    // padlí, ranění a vzdaní (groups.md, řádek 43)
+    const down = guards.filter((f) => f.state === 'down' || f.surrendered === true).length;
     const losses = bodiesOf(whole, 'hrad', 'guard-losses');
     const total = losses.reduce(
       (n, b) =>

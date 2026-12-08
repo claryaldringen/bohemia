@@ -605,6 +605,25 @@ group, order, at)` – před bitvou kdykoli, v boji jen na doslech (jinak false)
   nehledá (průchody hradbou také ne, ke vsi to má blízko) – jeho stav se nemění. Testy „pohyb
   v boji podél hustého lesa“ v `battle.test.ts` (průsek do L, skvrna, pás, skvrna před branou
   palisády, kapsa lesa před místem průlomu, průsek do U, zastaralá trasa do lesa).
+- **Vzdání (groups.md – řádek 43; plán 2026-12-08-captives-forest-herds – Úloha 3)** –
+  `domain/war/yield.ts`: `isArmed(f)` (`Fighter.armed`), `yieldsNow(f, foes, reachM)` – kdo stojí
+  na nohou (`fight`, `flee`) se vzdá ozbrojenému nepříteli, který bojuje a je od něj nejvýš
+  `reachM` (`WAR.combat.meleeM`): neozbrojený hned, ozbrojený až pod `CAPTIVES.yieldHealth` (50)
+  zdraví; poslední muž rodu doma nikdy, jezdec na útěku s `fleeTo` ne. `battleTick` po zásazích
+  taktu (`yieldStep`) v pořadí bojovníků: vzdaný hned nikoho nezajme; jezdec, který bojuje, místo
+  vzdání uteče (`startFlee`), bez cesty se vzdá. Vzdání = `surrender` z `rout.ts` (stav `fled`,
+  `surrendered`, `yieldedTo` – strana nepřítele; i vzdaní při bodu zlomu za hradbou). Vzdaný je
+  ztráta k bodu zlomu skupiny (`breakpoints`) i opevnění (`assaultLossShare`) jako padlý a raněný
+  (návrh Clauda). **Kdo je ozbrojený** (`armed` plní ti, kdo bojovníky staví – Rozhodnutí plánu 4):
+  `defenderRoster` muž rodu, muž od `WAR.defenderAges.manFrom` do stáří a host z ochrany;
+  `fightStrength(…).armed` (muž rodu a muž v letech – `partyDefenders`, `attackersOf`, hosté boje
+  `admitGuests`, `raidHostOf` – neozbrojený člověk výpravy nese `CampaignMember.unarmed`, muži
+  tažení bez značky jsou ozbrojení – `battleAttackers`); `caravanGuards` všichni kupci a honáci.
+  Bojovník bez `armed` (boj otevřený před Úlohou 3) nikoho nezajme – rozběhnutý boj doběhne bez
+  vzdání. Los `WAR.lineSurrenderChance` (`surrender.ts`) zůstává jen starému tažení. Co se se
+  vzdanými stane, řeší výsledky boje (zatím odvedení u nájezdu; zajetí – Úlohy 4–5). Testy
+  `yield.test.ts`, `battle.test.ts` – Vzdání v boji (ženy u domu, raněný útočník, jezdec, po
+  kouscích přes JSON).
 - **Opevnění v boji** – `battleForts(geo, forts)` (tvar úseků a střed); stěny jsou úsečky úseků,
   které stojí (ne holý val, ne mezera, prolomený úsek = `breachedDay` dne boje), s výřezem otevřené
   brány a tětivou rohu. Pohyb stěnu neprojde (sklouzne podél), luk i dosah zblízka (3 m) přes ni

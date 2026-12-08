@@ -3,7 +3,7 @@ import { SURFACE_CODES, packObstacles } from '../../landscape';
 import { village, kin } from '../../village/__tests__/kin-fixtures';
 import type { Fortification } from '../../village/fortification/types';
 import type { Dwelling, Road } from '../../village/types';
-import { hitDamage, type BattleField, type BattleState } from '../battle';
+import { battleTick, hitDamage, type BattleField, type BattleState } from '../battle';
 import { stepCampaign } from '../campaign';
 import type { CampaignMap, CampaignState, CampaignWorld, GroupAssault } from '../campaign-types';
 import {
@@ -17,6 +17,7 @@ import {
 } from '../march-grid';
 import { nearestForestDoor } from '../forest-doors';
 import { WAR } from '../rules-war';
+import { tickRandom } from '../ticks';
 import { campaign, flat, MEADOW, member, stepInChunks, SUMMER, world } from './campaign-fixtures';
 import {
   attacker,
@@ -338,6 +339,64 @@ describe('poslední muž rodu doma (war.md – Ztráty)', () => {
     expect(lord.state).toBe('fled');
     expect(lord.pos.x).toBeLessThan(-200);
     expect(b.outcome).toBe('attackers');
+  });
+});
+
+describe('vzdání v boji (groups.md – řádek 43)', () => {
+  /** Dva ozbrojení útočníci 30 m od tří žen u domu (`atHouseOnly`, bez zbraně). */
+  const women = (): BattleState =>
+    battle({
+      attackers: [0, 1].map((i) => attacker(i, { x: 30, z: i * 2 }, { armed: true })),
+      defenders: [1, 2, 3].map((id) =>
+        defender(id, { x: 0, z: id }, { atHouseOnly: true, strength: 0.1, houseGroup: id }),
+      ),
+    });
+
+  it('dostižené ženy se vzdají útočníkům – žádná nepadne', () => {
+    const f = field();
+    const b = women();
+    run(b, f, 3000);
+    for (const id of [1, 2, 3]) {
+      expect(fighter(b, `d:${id}`)).toMatchObject({
+        state: 'fled',
+        surrendered: true,
+        yieldedTo: 'attack',
+        killed: false,
+      });
+    }
+    expect(b.outcome).toBe('attackers');
+  });
+
+  it('ozbrojený útočník pod 50 zdraví se vzdá obráncům, jezdec uteče domů', () => {
+    const f = field();
+    const b = battle({
+      attackers: [
+        attacker(0, { x: 2, z: 0 }, { armed: true, health: 45 }),
+        attacker(1, { x: 2, z: 4 }, { armed: true, health: 45, mounted: true }),
+      ],
+      defenders: [
+        defender(1, { x: 0, z: 0 }, { armed: true, strength: 2 }),
+        defender(2, { x: 0, z: 4 }, { armed: true, strength: 2 }),
+      ],
+    });
+    run(b, f, 1);
+    expect(fighter(b, 'a:0')).toMatchObject({ surrendered: true, yieldedTo: 'defend' });
+    expect(fighter(b, 'a:1').surrendered).toBeUndefined();
+    expect(fighter(b, 'a:1').state).toBe('flee');
+  });
+
+  it('stejný výsledek po kouscích taktů (1 / 7 / 40) i přes JSON', () => {
+    const f = field();
+    const whole = women();
+    run(whole, f, 3000);
+    for (const chunk of [1, 7, 40]) {
+      let b = women();
+      for (let t = 1; t <= 3000 && b.outcome === 'ongoing'; t++) {
+        battleTick(b, f, tickRandom(7, t, 'battle'));
+        if (t % chunk === 0) b = JSON.parse(JSON.stringify(b)) as BattleState;
+      }
+      expect(b).toEqual(whole);
+    }
   });
 });
 

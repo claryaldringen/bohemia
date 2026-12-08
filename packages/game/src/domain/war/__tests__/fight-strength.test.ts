@@ -23,13 +23,17 @@ describe('fightStrength', () => {
     const p = person(30, 'male', { line: true, arms: { combat: 60, bow: 40, riding: 0 } });
     const s = fightStrength(HOME, p, SUMMER, null);
     // zkušenost (60 + 40) ÷ 2 = 50 → 1 + 2 × 0,5 = 2
-    expect(s).toEqual({ strength: 2, line: true, bowSkill: 40 });
+    expect(s).toEqual({ strength: 2, line: true, bowSkill: 40, armed: true });
     expect(s.strength).toBe(lineManStrength(p, null));
   });
 
   it('vesničan 16–44 let – síla vesničana × štěstí vsi', () => {
     const s = fightStrength(HOME, person(30, 'male'), SUMMER, null);
-    expect(s).toEqual({ strength: villagerStrength(false, villageHappiness(HOME)), line: false });
+    expect(s).toEqual({
+      strength: villagerStrength(false, villageHappiness(HOME)),
+      line: false,
+      armed: true,
+    });
     expect(s.strength).not.toBe(WAR.strength.villager);
     expect(fightStrength(HOME, person(16, 'male'), SUMMER, null).strength).toBe(s.strength);
   });

@@ -100,7 +100,7 @@ export function partyDefenders(
       taken.add(id);
       const mounted = horses.has(id);
       const horse = mounted ? (riderHorse(home, id, horses.get(id), day)?.horse ?? null) : null;
-      const { strength, line, bowSkill } = fightStrength(home, p, day, horse);
+      const { strength, line, bowSkill, armed } = fightStrength(home, p, day, horse);
       out.push({
         personId: id,
         pos: rankSpot(grid, spot.pos, k++),
@@ -112,6 +112,7 @@ export function partyDefenders(
         ...(mounted ? { mounted: true as const } : {}),
         atHouseOnly: false,
         lastLine: false,
+        ...(armed ? { armed } : {}),
       });
     }
   });

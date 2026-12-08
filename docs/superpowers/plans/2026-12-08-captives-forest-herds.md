@@ -225,11 +225,25 @@ export function yieldsNow(f: Fighter, foes: readonly Fighter[], reachM: number):
 // Fighter.yieldedTo?: BattleSide – komu se vzdal; s ním i dnešní `surrendered: true`
 ```
 
-- [ ] **Step 1: Failing testy** (`yield.test.ts`): žena bez zbraně, ozbrojený nepřítel v dosahu úderu → `true`; nepřítel dál → `false`; ozbrojený muž se zdravím 51 → `false`, 49 → `true`; poslední muž rodu doma (`lastLine`) → nikdy; jezdec s volnou cestou (`fleeTo`) se nevzdá, uteče.
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** `yieldsNow` – dosah = dosah úderu zblízka, jak ho používá `battle.ts`; `battle.ts` volá po zásazích taktu na každého bojovníka na nohou: vzdaný odejde z boje (`fled` jako dnes `surrender`) se `yieldedTo` = strana nepřítele. `armed` plní ti, kdo bojovníky staví: `partyDefenders` / `attackersOf` / `raidHostOf` / obránci vsi (`fightStrength` kategorie muž a muž rodu), karavana (všichni kupci a honáci). Los `WAR.lineSurrenderChance` v `surrenders` zůstává jen pro staré tažení (`stepCampaign`).
-- [ ] **Step 4:** PASS; `battle.test.ts` – boj se ženami u domu: dostižené ženy `surrendered`, ne `killed`; vcelku = po kouscích.
-- [ ] **Step 5:** `npm run test && npm run test:slow` (boj se týká zlatého otisku? – jen ověřit); `docs/code/war.md` – „Boj muž po muži“ doplnit „Vzdání (bod 43)“; commit `feat(game): vzdání neozbrojených a raněných v boji`.
+- [x] **Step 1: Failing testy** (`yield.test.ts`): žena bez zbraně, ozbrojený nepřítel v dosahu úderu → `true`; nepřítel dál → `false`; ozbrojený muž se zdravím 51 → `false`, 49 → `true`; poslední muž rodu doma (`lastLine`) → nikdy; jezdec s volnou cestou (`fleeTo`) se nevzdá, uteče.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** `yieldsNow` – dosah = dosah úderu zblízka, jak ho používá `battle.ts`; `battle.ts` volá po zásazích taktu na každého bojovníka na nohou: vzdaný odejde z boje (`fled` jako dnes `surrender`) se `yieldedTo` = strana nepřítele. `armed` plní ti, kdo bojovníky staví: `partyDefenders` / `attackersOf` / `raidHostOf` / obránci vsi (`fightStrength` kategorie muž a muž rodu), karavana (všichni kupci a honáci). Los `WAR.lineSurrenderChance` v `surrenders` zůstává jen pro staré tažení (`stepCampaign`).
+- [x] **Step 4:** PASS; `battle.test.ts` – boj se ženami u domu: dostižené ženy `surrendered`, ne `killed`; vcelku = po kouscích.
+- [x] **Step 5:** `npm run test && npm run test:slow` (boj se týká zlatého otisku? – jen ověřit); `docs/code/war.md` – „Boj muž po muži“ doplnit „Vzdání (bod 43)“; commit `feat(game): vzdání neozbrojených a raněných v boji`.
+
+Hotovo – odchylky: `CAPTIVES` má zatím jen `yieldHealth` (další čísla přidají úlohy, které je
+použijí; `guardM` odpadá – Martin, řádek 50). `yieldsNow` platí jen bojovníkovi ve stavu `fight`
+či `flee` (prolamující a lezec se nevzdávají) a jen ozbrojenému nepříteli, který bojuje. Značku
+nesou i `Defender.armed`, `BattleAttacker.armed` a `FightStrength.armed`; člověk výpravy v nájezdu
+nese opačnou `CampaignMember.unarmed` – muži starých tažení jsou ozbrojení bez převodu. Bojovník
+bez `armed` (boj otevřený dřív) nikoho nezajme. `surrender` z `rout.ts` dává `yieldedTo` i vzdaným
+při bodu zlomu za hradbou. Jezdec, který bojuje, pod 50 zdraví uteče (`startFlee`), bez cesty se
+vzdá. Navíc (návrh Clauda, `groups.md` – rozhodnutí plánu 4): vzdaný je ztráta k bodu zlomu
+skupiny (`breakpoints`) i opevnění (`assaultLossShare`) – jinak by ozbrojení, kteří se vzdávají pod
+50 zdraví, bodu zlomu nedosáhli. Testy s očekáváním padlých upravené na padlé, raněné a vzdané
+(`campaign`, `guard-campaign`, `refuge-defense`, `journey-npc`, `npc-commander`, `lord-surrender`),
+otisk starého tažení v `alarm-types` nový; `journey-raid` (druhá skupina za boje) a `npc-commander`
+(brána) – boj končí dřív, test drží boj zdravím 1000, resp. ověřuje dobytí útočiště místo rozkazu.
 
 ---
 

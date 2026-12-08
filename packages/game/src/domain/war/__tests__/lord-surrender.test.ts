@@ -328,14 +328,16 @@ describe('vzdání vojvody v tažení', () => {
     expect(out.state.captives).toEqual([LORD_REF]);
     expect(out.state.loot.prisoners).toHaveLength(1);
     // v boji: vzdání v taktu, ve kterém by boj skončil, předběhne výsledek boje; muž rodu 1 do
-    // konce boje padne, vojvodou je proto muž rodu 4 – raněný, ale živý
+    // konce boje padne, vojvodou je proto muž rodu 4 – pod 50 zdraví se vzdal (groups.md, řádek
+    // 43), živý
     const w4 = worldOf(knezice(), { ...OWNER, lordId: 4 });
     const start = campaign({ ...BASE, liveCommand: false });
     const over = stepUntil(start, SET_OUT, w4, (s) => s.raidDay !== undefined);
     const fight = stepCampaign(start, over.tick - 1, SET_OUT, w4).state;
     expect(fight.battle?.outcome).toBe('ongoing');
     expect(fight.battle?.fighters.find((f) => f.side === 'defend' && f.ref === 4)).toMatchObject({
-      state: 'down',
+      state: 'fled',
+      surrendered: true,
       killed: false,
     });
     const last = stepCampaign(

@@ -182,6 +182,7 @@ export function caravanGuards(
       bow: false,
       atHouseOnly: false,
       lastLine: false,
+      armed: true,
     });
   }
   return out;

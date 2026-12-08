@@ -18,6 +18,8 @@ export interface FightStrength {
   line: boolean;
   /** Dovednost luku muže rodu (`bowSkillOf`); jinak chybí. */
   bowSkill?: number;
+  /** Ozbrojený – muž rodu a muž v letech obránce (groups.md, řádek 43); jinak chybí. */
+  armed?: true;
 }
 
 /**
@@ -32,12 +34,16 @@ export function fightStrength(
   horse: Horse | null,
 ): FightStrength {
   if (isLineMan(person)) {
-    return { strength: lineManStrength(person, horse), line: true, bowSkill: bowSkillOf(person) };
+    return {
+      strength: lineManStrength(person, horse),
+      line: true,
+      bowSkill: bowSkillOf(person),
+      armed: true,
+    };
   }
   const age = ageYears(person.bornDay, day);
   const man = person.sex === 'male' && age >= WAR.defenderAges.manFrom && age < AGE.elder;
-  const strength = man
-    ? villagerStrength(false, villageHappiness(home))
-    : WAR.strength.defenderOther;
-  return { strength, line: false };
+  if (man)
+    return { strength: villagerStrength(false, villageHappiness(home)), line: false, armed: true };
+  return { strength: WAR.strength.defenderOther, line: false };
 }

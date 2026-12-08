@@ -454,7 +454,7 @@ export function attackersOf(
       own === home ? people.get(m.ref.personId) : own?.people.find((x) => x.id === m.ref.personId);
     if (!own || !person || !sameCell(g.cell, cell)) continue;
     const horse = m.mounted ? (riderHorse(own, person.id, m.horseId, s.day)?.horse ?? null) : null;
-    const { strength, line, bowSkill } = fightStrength(own, person, s.day, horse);
+    const { strength, line, bowSkill, armed } = fightStrength(own, person, s.day, horse);
     const k = rank.get(g.id) ?? 0;
     rank.set(g.id, k + 1);
     out.push({
@@ -466,6 +466,7 @@ export function attackersOf(
       ...(bowSkill !== undefined ? { bowSkill } : {}),
       health: m.health,
       pos: rankSpot(field.grid, g.pos, k),
+      ...(armed ? { armed } : {}),
     });
   }
   return out;
@@ -555,6 +556,7 @@ function admitGuests(
               ...(d.bowSkill !== undefined ? { bowSkill: d.bowSkill } : {}),
               health: WAR.combat.health,
               pos: d.pos,
+              ...(d.armed ? { armed: d.armed } : {}),
             })),
             defenders: [],
             groups: [{ id: group, order: 'attack-all', holdAt: null }],

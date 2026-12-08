@@ -64,6 +64,7 @@ export * from './stance';
 export * from './orders';
 export * from './raid-apply';
 export * from './surrender';
+export * from './yield';
 export * from './captives';
 export * from './npc-commander';
 export * from './sight';

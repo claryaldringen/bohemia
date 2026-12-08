@@ -43,6 +43,11 @@ export interface Defender {
   mounted?: true;
   /** Ženy, starší a chlapci 14–15 let brání jen svůj dům. */
   atHouseOnly: boolean;
+  /**
+   * Ozbrojený – muž rodu, muž v letech obránce, host z ochrany, kupec karavany (`Fighter.armed`;
+   * groups.md, řádek 43); chybí – neozbrojený.
+   */
+  armed?: true;
   /** Poslední muž rodu doma – neklesne pod 10 zdraví, nevzdá se a vždy uteče. */
   lastLine: boolean;
   /** Host z ochrany pánem (`GuardGuest`) – `personId` je jeho záporné číslo v boji. */
@@ -158,6 +163,7 @@ export function defenderRoster(
       ...(line ? { bowSkill: bowSkillOf(p) } : {}),
       atHouseOnly: !line && !man,
       lastLine: line && lastLine,
+      ...(line || man ? { armed: true as const } : {}),
     });
   }
   // hosté z ochrany (návrh Clauda): stojí u prvního obydlí, nejsou „poslední doma“ – nejsou doma;
@@ -175,6 +181,7 @@ export function defenderRoster(
       ...(line ? { bowSkill: bowSkillOf(g.person) } : {}),
       atHouseOnly: false,
       lastLine: false,
+      armed: true,
       guest: true,
       ...(g.refugee ? { refugee: true as const } : {}),
     });

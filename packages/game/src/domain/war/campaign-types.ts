@@ -55,6 +55,11 @@ export interface CampaignMember {
   /** Síla při vyslání (`lineManStrength`, `villagerStrength`). */
   strength: number;
   /**
+   * Neozbrojený – žena, dítě, starý z výpravy (`raidHostOf`; groups.md, řádek 43); chybí –
+   * ozbrojený (muži tažení).
+   */
+  unarmed?: true;
+  /**
    * Dovednost luku muže rodu při vyslání (`bowSkillOf`) – kruh rozptylu střelby (`aim.ts`); u
    * vesničanů a starších stavů chybí (jako vesničan).
    */
