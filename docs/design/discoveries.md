@@ -60,8 +60,8 @@ později. Dřív to byl pevný rok, od kterého věc šla všude.
 5. **Odříznutý nováček** (mimo mapu světa – [nováčci](newcomers.md)) zná novinku od roku vzniku
    (Martin – bez výrazného zpoždění). **Jednou známou novinku ves neztratí** (návrh Clauda) – ani
    po umístění do světa daleko od místa vzniku.
-   Od 8. 12. 2026 otevřené – [news.md](news.md), Otevřené otázky, bod 4 (doporučení: první ves nového
-   rodu zná, co zná cizina).
+   Od 8. 12. 2026: první ves nového rodu (odříznutého i s pozvánkou) zná, co v roce založení zná
+   cizina (Martin 8. 12. 2026: „Ano, souhlasím“ – [news.md](news.md), Objevy z ciziny, bod 8).
 6. **Návaznost** (Martin 4. 12. 2026: „ano“ – na návrh „pokročilejší novinka nevznikne dřív než ta,
    na kterou navazuje“): srub a dvorec navazují na vypletený dům, komorová hradba na roštovou,
    kamenný most na dřevěný. Další zjevné páry v tabulce nejsou (vinice, mincovna, trojpolí,

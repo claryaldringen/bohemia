@@ -70,7 +70,9 @@ Každá ves má seznam zpráv, které zná, a u každé den, odkdy ji zná.
    otisky vsí) znají novinky od prostředního roku jako dnes.
 7. **Kalibrace prémiových krajin** počítá dál s dnešním odhadem roku (rok ciziny + vzdálenost od
    středu světa) – je to jen odhad ceny krajiny, ne pravidlo, a krajiny se tak nezmění (návrh Clauda).
-8. **Nový rod** (odříznutý nováček i hráč s pozvánkou) – [Otevřené otázky](#otevřené-otázky), bod 4.
+8. **Nový rod** (odříznutý nováček i hráč s pozvánkou): jeho první ves zná všechno, co v roce
+   založení zná cizina – osadníci odněkud přišli a tyhle věci si přinesli; po umístění do světa si
+   znalost nechá a další novinky se dozvídá od lidí (Martin 8. 12. 2026: „Ano, souhlasím“).
 
 ## Přepadení karavany
 
@@ -146,6 +148,7 @@ Jako v 0 A.D. – bez průvodce a vysvětlování.
 | Karavany se místu přepadení vyhýbají rok od přepadení, pak zpráva zastará a stopy zmizí          | Martin, 8. 12. 2026 („Ano, rok“)             |
 | Zpráva o přepadení přijde hráči jako upozornění – je to důležitá věc, která se musí řešit        | Martin, 8. 12. 2026                          |
 | Zpráva o přepadení nese jen místo a den, rod útočníka ne                                         | Martin, 8. 12. 2026 („Ano, jen místo a den“) |
+| První ves nového rodu zná, co v roce založení zná cizina; dál se učí od lidí                     | Martin, 8. 12. 2026 („Ano, souhlasím“)       |
 | Upozornění jednou za přepadení na hráče (první jeho ves, kam zpráva dojde); značka na mapě světa | návrh Clauda                                 |
 | Návrat domů nese zprávy vsi, odkud se vrací                                                      | návrh Clauda                                 |
 | Skupina vymění zprávy s každou vsí, na jejíž mapu vstoupí                                        | návrh Clauda                                 |
@@ -162,10 +165,7 @@ Jako v 0 A.D. – bez průvodce a vysvětlování.
 1. ~~Jak dlouho se karavany místu přepadení vyhýbají?~~ – rozhodnuto: rok (Rozhodnutí).
 2. ~~Dozví se hráč o přepadení upozorněním?~~ – rozhodnuto: ano (Rozhodnutí).
 3. ~~Zná zpráva rod útočníka?~~ – rozhodnuto: ne, jen místo a den (Rozhodnutí).
-4. **Co zná nový rod?** Odříznutý nováček dnes zná novinku od roku vzniku; po změně by bez styků
-   nevěděl nic a hráč, který přijde v roce 1200, by stavěl jen zemnice. Doporučení: první ves nového
-   rodu (odříznutá i s pozvánkou) zná, co zná cizina v roce založení – lidé přišli zvenku; po umístění
-   do světa si znalost nechá a dál se učí od lidí.
+4. ~~Co zná nový rod?~~ – rozhodnuto: co zná cizina v roce založení (Objevy z ciziny, bod 8).
 5. **Zapomíná se?** Lipnice slyšela „V Brodě je mor“ a pak už z Brodu nikdo nepřišel. Doporučení:
    novinky nikdy; zpráva o přepadení po roce; zpráva o moru, dokud nepřijde novější –
    a když o té vsi rok nikdo nic nepřinese, zapomene se, aby se vesničané Brodu nevyhýbali navždy.
