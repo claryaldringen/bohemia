@@ -32,6 +32,7 @@ import { withOxen } from '../livestock/oxen';
 import { withRoadCondition } from '../paths/road-condition';
 import { withPlannedLining } from '../paths/road-lining';
 import { withMergedRoads } from '../paths/roads-form';
+import { withoutPointRoads } from '../paths/roads-overgrow';
 import { withBuildingPaths, withStructureRoads } from '../paths/site-roads';
 import { withVillagePlaces } from '../paths/village-places';
 import { withFieldRoads } from '../paths/field-roads';
@@ -363,6 +364,9 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
     loadOnly: true,
     run: (s, ctx) => (ctx.discoveries === 'in-world' ? tidingsFromDiscoveries(s) : s),
   },
+  // úseky cest z jediného bodu pryč (building-paths.md – Doplnění – oprava 8. 12. 2026): nemají
+  // délku a zarůstání je přeskakuje, takže by ve stavu zůstaly navždy
+  { id: 'point-roads', since: '2026-12-08', run: withoutPointRoads },
 ];
 
 /**

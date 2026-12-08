@@ -819,6 +819,16 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   a `repaired` – jednorázový úklid, přestavba a oprava sítě (do 5. 12. 2026) už neběží; jejich
   popis je v [history/village-roads-history.md](history/village-roads-history.md). Test
   `roads-v2.test.ts`, `site-roads-migration.test.ts`.
+- **Úseky z jediného bodu (oprava 8. 12. 2026, building-paths.md – Doplnění):** starší vsi nesly
+  stovky úseků s méně než dvěma body (Soutok 199 – id 207–405, vše v jednom bodě; Cestice 200 –
+  id 1–269), pozůstatek dřívější úpravy sítě (nová id už takové nejsou). Délku nemají, ale
+  `settleRoadCondition`, `cutDeadRoads` i `heldRoadIds` je přeskakují, takže by ve stavu zůstaly
+  navždy (a ve výpisech vypadaly jako „stovky starých úseků, které nezarůstají“). Převod
+  `point-roads` (`withoutPointRoads` v `roads-overgrow.ts`, konec `VILLAGE_MIGRATIONS`, načtení
+  i dopočet) je smaže – ostatní cesty, křižovatky a `nextId` beze změny; ves bez nich vrací týž
+  objekt. Žádná křižovatka ani jabloň na ně neodkazuje (ověřeno na Soutoku). Soutok po převodu:
+  36 úseků místo 235, živé cesty beze změny. Test `site-roads-migration.test.ts` (`withoutPointRoads`;
+  i upravená slepá cesta staré sítě zaroste za 15 let, cesty ke stavbám zůstanou).
 
 ## Stálé trasy – cena pole a remízy
 

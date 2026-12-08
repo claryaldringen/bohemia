@@ -223,6 +223,26 @@ ke stavbě a Chůze po síti.
   na ves) jdou po síti a posledním kusem, bez povodně. Chůze na nové rudiště se při výběru odhadne
   po pevných cestách a rovně, s nejbližším přepočtem po síti.
 
+### Doplnění – oprava 8. 12. 2026
+
+Martin 8. 12. 2026: „Mám pocit, že v soutoku je pořád spoustu vyšlapaných cest“. Rozbor Soutoku (den
+6 639, únor 518; kopie stavu v paměti, načtení jako ve hře a dopočet 16 let):
+
+- **Zarůstání cest bez stavby běží** (Pravidlo 5): slepé kusy staré sítě zarůstají podle druhu –
+  upravená cesta 127 (219 m) zmizí 8. rokem, upravená 55 (47 m) do 3. roku; opuštěné kusy do roka.
+  Okruhy staré sítě v Soutoku vedou ke stavbám (dvorec, ohrady, obydlí, místo pro vodu) – drží.
+  Cesty 23, 526 a 530 (186 m), které přestavba dvorce odřízla, zarůstají od ní a zmizí ≈ 17. rokem.
+- **Úseky z jediného bodu (oprava, návrh Clauda):** z 235 úseků Soutoku bylo 199 jen bodem (Cestice 200) – pozůstatek dřívější úpravy sítě. Cesty to nejsou (nejsou vidět), ale zarůstání je
+  přeskakovalo, takže by ve stavu zůstaly navždy. Převod je smaže (Soutok 36 úseků, živé cesty beze
+  změny).
+- **Většina vyšlapaných cest vede k polím** – podle Rozhodnutí Martina 5. 12. 2026 („Pokud bude
+  pole, sad či vinice dál od vsi, ať vede cesta k nejbližšímu okraji takového pole“; „ano, 50 m“),
+  ne chybou: Soutok má 4 (529 m z 871 m vyšlapaných), za dalších 5 let k novým vzdáleným polím
+  přibude 6 cest (1,3 km, nejdelší 508 m) a vyšlapané cesty narostou na 2,1 km. Ve všech 10 vsích
+  vývojového světa je takových cest 71 (12,8 km). Návrh Clauda: nechat, jak Martin rozhodl, dokud
+  neřekne jinak – **otázka pro Martina:** zrušit cesty k vzdáleným polím, sadům a vinicím (na pole
+  jen bez cesty, stávající zarostou za 5 let jako cesta ke stržené stavbě), nebo je nechat?
+
 ## Výkon
 
 Odpadne denní sčítání vyšlapanosti (buňky 3,75 m), měsíční vznik cest z ní, úklid souběžných cest

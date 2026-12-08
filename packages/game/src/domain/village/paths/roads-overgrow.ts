@@ -10,6 +10,7 @@ import {
   type RoadPoint,
   type Trail,
   type VillageRoads,
+  type VillageState,
 } from '../types';
 import { capUnderBuilding, conditionOf, fixedRoadIds, roadPieces } from './road-condition';
 import {
@@ -132,6 +133,22 @@ function reshapeRoad(
   if (cuts.length > 0) roads.cutEnds = [...(roads.cutEnds ?? []), ...cuts];
   roads.roads.splice(roads.roads.indexOf(road), 1, ...made);
   return gone;
+}
+
+/**
+ * Převod `point-roads` (oprava 8. 12. 2026, návrh Clauda): úseky s méně než dvěma body nejsou cesty
+ * – nemají délku, sčet stavu cest (`settleRoadCondition`), zarůstání (`cutDeadRoads`) i držení
+ * (`heldRoadIds`) je přeskakují, takže by ve stavu zůstaly navždy (starší vsi – Soutok 199,
+ * Cestice 200 – pozůstatek dřívější úpravy sítě). Zmizí; ostatní cesty a `nextId` beze změny.
+ * Idempotentní – ves bez nich vrací týž objekt.
+ */
+export function withoutPointRoads(state: VillageState): VillageState {
+  const roads = state.roads;
+  if (!roads?.roads.some((r) => r.points.length < 2)) return state;
+  return {
+    ...state,
+    roads: { ...roads, roads: roads.roads.filter((r) => r.points.length >= 2) },
+  };
 }
 
 /** Nejdál od cesty, kam se přepojí jabloň po zániku její cesty (m); dál jabloň zanikne. */

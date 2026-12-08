@@ -1194,6 +1194,7 @@ založení (`foundVillage` / `foundedState`), převod ji doplní jen starším v
 | `structure-roads` – `withStructureRoads`              | klíč cesty u kostela, mola, lomu, mostu; `siteRoadDone`      | ano (při každém)   | –                        | ne (`siteRoadsDay`)          | načtení |
 | `walk-network` – `withoutStoredRoutes`                | návštěvy z uložených tras, trasy a `walkDistanceKey` pryč    | ano (bez `list`)   | –                        | ne                           | oba     |
 | `tidings-from-discoveries` – `tidingsFromDiscoveries` | ves ve světě: prožité novinky jako zprávy, roky pryč (news)  | ano                | `'in-world'` z úložiště  | ne (`withFoundingKnowledge`) | načtení |
+| `point-roads` – `withoutPointRoads`                   | úseky cest z jediného bodu pryč (oprava 8. 12. 2026)         | ano (při každém)   | –                        | ne                           | oba     |
 
 „Zakládá novou ves“ = jedná na právě založené vsi; v závorce, kde tu část nová ves dostane při
 založení. „Při každém“ = bez příznaku, hlídá podmínku při každém průchodu (levné).

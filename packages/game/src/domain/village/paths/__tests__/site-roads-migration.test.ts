@@ -4,6 +4,7 @@ import { migrateVillage, type VillageMigrationContext } from '../../core/migrati
 import { villageEntrances } from '../building-entrances';
 import { emptyRoads } from '../roads-form';
 import { roadsDay, roadsMonth } from '../roads';
+import { withoutPointRoads } from '../roads-overgrow';
 import { siteRoadsDay, withBuildingPaths, withStructureRoads } from '../site-roads';
 import { pathVillageOf, settleVillageRoads } from '../village';
 import { ROAD_REBUILD } from '../../rules';
@@ -209,6 +210,28 @@ describe('withBuildingPaths – převod na cesty ke stavbám', () => {
     expect(s.roads!.roads.filter((r) => r.from === 'dwelling:4')).toHaveLength(1);
   });
 
+  it('upravená slepá cesta staré sítě zaroste za 15 let, cesty ke stavbám zůstanou', () => {
+    // oprava 8. 12. 2026: stará síť (upravená, bez klíče) zarůstá podle druhu jako vyšlapaná
+    const old = oldVillage();
+    for (const r of old.roads!.roads) r.grade = 'improved';
+    const s = withBuildingPaths(old, LANDSCAPE);
+    const at = (p: RoadPoint): boolean =>
+      s.roads!.roads.some(
+        (r) => !r.abandoned && r.points.some((q) => length2(q.x - p.x, q.z - p.z) < 1),
+      );
+    let day = START;
+    const run = (to: number): void => {
+      for (; day <= to; day++) roadsMonth(s, day, LANDSCAPE);
+    };
+    run(WEAR_DAY + 14 * 365);
+    expect(at(DEAD_END)).toBe(true);
+    run(WEAR_DAY + Math.ceil(15 * 365.25) + 62);
+    expect(at(DEAD_END)).toBe(false);
+    expect(s.roads!.roads.filter((r) => r.to === 'dwelling:1')).toHaveLength(1);
+    expect(s.roads!.roads.filter((r) => r.from === 'dwelling:4')).toHaveLength(1);
+    expect(at(NODE)).toBe(true);
+  });
+
   it('rozestavěná stavba po převodu cestu nedostane', () => {
     const old = oldVillage();
     old.constructions = [idolSite(100, 40, 20, 10), idolSite(101, -40, 20, 0)];
@@ -221,6 +244,43 @@ describe('withBuildingPaths – převod na cesty ke stavbám', () => {
     siteRoadsDay(next, START + 1, LANDSCAPE, LAYER);
     expect(next.roads!.roads.some((r) => r.siteId === 100)).toBe(false);
     expect(next.roads!.roads.map((r) => r.id)).toEqual(ids);
+  });
+});
+
+describe('withoutPointRoads – úseky z jediného bodu pryč (oprava 8. 12. 2026)', () => {
+  // starší vsi (Soutok, Cestice) nesou stovky úseků z jediného bodu – žádná cesta to není, sčet
+  // stavu cest i zarůstání je přeskakují, takže by ve stavu zůstaly navždy
+  const withPoints = (): VillageState => {
+    const s = withBuildingPaths(oldVillage(), LANDSCAPE);
+    s.roads!.roads.push(
+      road(7, [cm(NODE)], { grade: 'improved' }),
+      road(8, [cm(NODE)], { grade: 'improved' }),
+      road(9, [], { grade: 'trodden' }),
+    );
+    return s;
+  };
+
+  it('úseky s méně než dvěma body zmizí, ostatní cesty zůstanou', () => {
+    const s = withPoints();
+    const before = JSON.stringify(s);
+    const next = withoutPointRoads(s);
+    expect(next.roads!.roads.map((r) => r.id)).toEqual([1, 2, 3]);
+    expect(next.roads!.nextId).toBe(s.roads!.nextId);
+    expect(JSON.stringify(s)).toBe(before);
+  });
+
+  it('převod je idempotentní (týž objekt), ves bez cest beze změny', () => {
+    const once = withoutPointRoads(withPoints());
+    expect(withoutPointRoads(once)).toBe(once);
+    const bare = village(START);
+    expect(withoutPointRoads(bare)).toBe(bare);
+  });
+
+  it('načtení i dopočet je pustí – v seznamu převodů', () => {
+    const ctx: VillageMigrationContext = { obstacles: LAYER, landscape: LANDSCAPE };
+    const next = migrateVillage(withPoints(), ctx);
+    expect(next.roads!.roads.every((r) => r.points.length >= 2)).toBe(true);
+    expect(migrateVillage(next, ctx)).toBe(next);
   });
 });
 
