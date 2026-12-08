@@ -649,6 +649,10 @@ export interface StrayHerd {
   hustého lesa), jinak posel k pánovi a odvod lidí, zásob a dobytka do hradiště, stihnou-li to,
   jinak do nejbližšího hustého lesa; den po odchodu nepřítele z mapy je vyvede domů. Úloha 12 plánu
   staví na tomhle místo postoje vsi; zrušení postoje (panel dvorce, `posture`) patří do úlohy 12.
+- **Otázka 5 – stádo s pasákem:** „Ano“ (groups.md, řádek 54) – jako doporučení: cizí se stane
+  pasákem jen u stáda bez pasáka; pasáka je třeba zahnat, zajmout nebo zabít.
+
+Všech 5 otázek plánu je zodpovězeno.
 
 ## Otevřené otázky pro Martina
 
