@@ -47,6 +47,8 @@ import {
   type Pos,
   type SurrenderOrder,
 } from '../domain/war';
+import { bridgeCutSpot } from '../domain/war/journey-bridge';
+import { marchBridgesOf } from '../domain/war/march-grid';
 import { takeTravelCarts } from '../domain/war/journey-carts';
 import { takeTravelFood } from '../domain/war/journey-food';
 import { npcLedRefusal } from '../domain/war/journey-npc';
@@ -102,7 +104,9 @@ export type ExpeditionCommand =
       target:
         | { journeyId: string; partyId: number; personId?: number }
         | { villageId: string; personId?: number }
-        | { caravanKey: string };
+        | { caravanKey: string }
+        /** Dřevěný most `bridgeId` vsi `villageId` – přeseknout pilíře (bridges.md – Zničení ve válce). */
+        | { villageId: string; bridgeId: number };
       force: boolean;
     }
   /** Pobít / Odvést / Nechat – co skupiny vybraných udělají po nájezdu se vzdanými (Úloha B4). */
@@ -794,8 +798,13 @@ async function verifyAttack(
   if (journey?.localGrid) return refused('no-target');
   const places = placesOf(plan);
   const leader = partyLeader(places.map((p) => p.who));
-  const cell = places.find((p) => p.who === leader)?.at.cell;
+  const at = places.find((p) => p.who === leader)?.at;
+  const cell = at?.cell;
   if (!cell) return refused('no-target');
+  if ('bridgeId' in command.target) {
+    const { villageId, bridgeId } = command.target;
+    return verifyBridge(deps, input, plan, at!, villageId, bridgeId, command.force);
+  }
   if ('caravanKey' in command.target) {
     return verifyCaravan(deps, input, cell, command.target.caravanKey, command.force, journeyId);
   }
@@ -884,6 +893,45 @@ async function verifyRaid(
       cell: { ...cell },
       pos: { ...place.pos },
       houseId: house.id,
+    },
+  };
+}
+
+/**
+ * Útok na most (bridges.md – Zničení ve válce; Martin 8. 12. 2026: „U mostu ať přesekají pilíře“):
+ * most `bridgeId` vsi `villageId` stojí (`marchBridgesOf` v den výběru), jinak `no-target`; kamenný
+ * `no-target` s textem „Kamenný most přesekat nejde.“ Ves a rod podle Útoku na ves (`verifyRaid` –
+ * na mapě vůdce výběru, ne domovská ves výběru, válka / tlačítko Útok, vlastní rod jen tlačítkem).
+ * Cíl je pilíř u konce mostu bližšího k vůdci (`bridgeCutSpot`). Válku začne až první sekání.
+ */
+async function verifyBridge(
+  deps: ExpeditionDeps,
+  input: ExpeditionInput,
+  plan: Plan,
+  from: CampaignPlace,
+  villageId: string,
+  bridgeId: number,
+  force: boolean,
+): Promise<Verdict> {
+  const record = await deps.villages.find(villageId);
+  const bridge = record
+    ? marchBridgesOf(record.state, plan.situation.day).find((b) => b.id === bridgeId)
+    : undefined;
+  if (!bridge) return refused('no-target');
+  if (bridge.kind !== 'wood') {
+    return { ok: false, reason: 'no-target', text: 'Kamenný most přesekat nejde.' };
+  }
+  const verdict = await verifyRaid(deps, input, plan, from.cell, villageId, force);
+  if (!verdict.ok || verdict.target?.kind !== 'village') return verdict;
+  return {
+    ok: true,
+    target: {
+      kind: 'bridge',
+      villageId,
+      bridgeId,
+      houseId: verdict.target.houseId,
+      cell: { ...from.cell },
+      pos: bridgeCutSpot(bridge.ends, from.pos),
     },
   };
 }

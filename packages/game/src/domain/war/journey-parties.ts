@@ -291,6 +291,8 @@ function attackPeople(
     if (t.personId !== undefined)
       chooseFoe(s, busy, { journeyId: t.journeyId, personId: t.personId });
     rest = chosen.filter((m) => !busy.includes(m));
+  } else if (t.kind === 'bridge') {
+    // most (bridges.md – Zničení ve válce): všichni vybraní jdou sekat
   } else if (t.kind === 'caravan') {
     // lidé, jejichž skupina už karavanu přepadla, z boje neodejdou (Úloha B14)
     const raid = (s.caravanRaids ?? []).find((r) => r.key === t.key && r.battle !== undefined);

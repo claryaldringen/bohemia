@@ -1,4 +1,3 @@
-import type { BattleBridge, BridgeBurn, BridgeOrder } from './bridge-burn';
 import type { Random } from '../landscape/random';
 import {
   assaultHours,
@@ -298,14 +297,6 @@ export interface BattleState {
   /** Dobytá útočiště – útočník stojí uvnitř obvodu (opevnění, pořadí na bojišti); chybí = žádné. */
   taken?: number[];
   breaches: BattleBreach[];
-  /**
-   * Rozkazy „Zapálit most“ čekající na takt (`bridge-burn.ts` – `startBridgeBurns`); chybí = žádný.
-   */
-  bridgeOrders?: BridgeOrder[];
-  /** Zapalované mosty (`bridgeBurnStep`); chybí = žádný. */
-  bridgeBurns?: BridgeBurn[];
-  /** Mosty (id), které útočník v boji zapálil – v boji neprůchodné, ves je ztratí; chybí = žádný. */
-  bridgesBurned?: number[];
   /** Žebříky u hradeb (`ladders.ts`); chybí = žádný. */
   ladders?: BattleLadder[];
   outcome: BattleOutcome;
@@ -352,10 +343,6 @@ export interface BattleField {
    * Chybí = jen les.
    */
   fuel?: readonly Pos[];
-  /**
-   * Stojící mosty cílové vsi (`bridge-burn.ts` – cíl rozkazu „Zapálit most“); chybí = žádný.
-   */
-  bridges?: readonly BattleBridge[];
 }
 
 /** Útočník do boje – muž tažení. */

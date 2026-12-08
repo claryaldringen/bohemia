@@ -27,6 +27,13 @@ export const WOODEN_BRIDGE = {
   repairShare: STRUCTURE_REPAIR.share.bridge,
   /** Rozhodnutí plánu 16: rozebrání dřevěného mostu, čd na metr. */
   teardownManDaysPerM: 1,
+  /**
+   * bridges.md – Čísla – Zničení ve válce (Martin 8. 12. 2026: přesekají pilíře, kde je u břehu
+   * mělko; číslo návrh Clauda): přeseknout pilíře u břehu je práce jako rozebrat jedno pole mostu
+   * mezi řadami pilot – 5 m × `teardownManDaysPerM` (1 čd na metr) × 10 h = 50 člověkohodin
+   * (5 mužů ≈ 10 h, 10 mužů ≈ 5 h), bez ohledu na délku mostu.
+   */
+  cutManHours: 50,
   /** Novinka, od jejíhož roku ves dřevěný most postaví (Martin 4. 12. 2026: „od roku 800“). */
   fromDiscovery: 'woodenBridge',
 } as const satisfies { fromDiscovery: Discovery } & Record<string, unknown>;

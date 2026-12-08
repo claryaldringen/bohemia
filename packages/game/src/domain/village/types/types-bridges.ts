@@ -7,10 +7,11 @@ import type { StructureWear } from './types-land';
 export type BridgeKind = 'wood' | 'stone';
 
 /**
- * Jak most zanikl: povodeň, zapálil ho útočník, strhl ho obránce (bridges.md – Kdo smí most
+ * Jak most zanikl: povodeň, útočník přesekal pilíře (`cut` – bridges.md – Zničení ve válce; `burned`
+ * – zapálil ho dřívější rozkaz tažení, jen starší stavy), strhl ho obránce (bridges.md – Kdo smí most
  * zničit), nebo se zřítil zchátralý dřevěný (bridges.md – Chátrání a oprava).
  */
-export type BridgeLoss = 'flood' | 'burned' | 'torn' | 'decayed';
+export type BridgeLoss = 'flood' | 'cut' | 'burned' | 'torn' | 'decayed';
 
 /**
  * Přes jaký tok most vede (`bridgeSpanAt` – druh toku v místě kliku): potok (i přítok), nebo řeka

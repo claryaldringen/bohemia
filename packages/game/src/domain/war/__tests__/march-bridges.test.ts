@@ -4,10 +4,6 @@ import { SURFACE_CODES, type Landscape, type StreamPoint } from '../../landscape
 import { yearWeather } from '../../village/disasters/weather';
 import type { Bridge, Road, VillageState } from '../../village/types';
 import { village } from '../../village/__tests__/kin-fixtures';
-import { applyRaidResult, noLoot, type RaidResult } from '../raid-apply';
-import type { BattleState, BattleField, Fighter } from '../battle';
-import { bridgeBurnStep, startBridgeBurns } from '../bridge-burn';
-import type { CampaignState } from '../campaign-types';
 import {
   MARCH_BRIDGE,
   MARCH_FORD,
@@ -18,7 +14,6 @@ import {
   marchCellAt,
   marchGrid,
   MarchGridMemo,
-  withoutBridges,
   type MarchGrid,
   type Pos,
 } from '../march-grid';
@@ -26,7 +21,7 @@ import { marchPath, type MarchPath } from '../march';
 import { WAR } from '../rules-war';
 
 // Most a zatopené brody v mřížce pochodu (plán mostů – Úloha 17, Rozhodnutí plánu 14, 16, 18):
-// vojsko přejde řeku po mostě, zatopeným brodem ne; útočník zapálí dřevěný most bez obránců.
+// vojsko přejde řeku po mostě, zatopeným brodem ne.
 
 const SIZE = 128;
 
@@ -137,16 +132,6 @@ describe('most a brody v mřížce pochodu', () => {
     expect(mid(50)).toBe(0);
   });
 
-  it('zapálený most mřížku zavře (nová mřížka, vstup beze změny)', () => {
-    const grid = marchGrid(land, null, null, { bridges: [{ ends: ENDS }], fordsClosed: true });
-    const burned = withoutBridges(grid, land, [{ ends: ENDS }], true);
-    expect(burned).not.toBe(grid);
-    expect(withoutBridges(grid, land, [{ ends: ENDS }], true)).toBe(burned);
-    expect(marchPath(burned, A, B)).toBeNull();
-    expect(marchPath(grid, A, B)).not.toBeNull();
-    expect(withoutBridges(grid, land, [])).toBe(grid);
-  });
-
   it('pevná cesta podle stupně – vyšlapaná 1,5, upravená a vozová 1,7', () => {
     const road = (id: number, z: number, grade: Road['grade']): Road =>
       ({
@@ -193,125 +178,5 @@ describe('most a brody v mřížce pochodu', () => {
     expect(wet).not.toBe(dry);
     expect(memo.gridOf(land, null, null, 9)).toBe(dry);
     expect(memo.gridOf(land, null, null, 9, undefined, true)).toBe(wet);
-  });
-});
-
-// --- Zapálení mostu v boji ----------------------------------------------------------------------
-
-function fighter(id: string, side: 'attack' | 'defend', group: number, pos: Pos): Fighter {
-  return { id, side, group, pos, state: 'fight' } as unknown as Fighter;
-}
-
-function field(bridges: BattleField['bridges']): BattleField {
-  return {
-    grid: marchGrid(land, null, null),
-    geo: land,
-    forts: [],
-    day: 100,
-    hoursPerTick: 1,
-    fuel: [{ x: -20, z: 0 }],
-    ...(bridges ? { bridges } : {}),
-  };
-}
-
-function campaign(
-  defender: Pos | null,
-  kind: 'wood' | 'stone' = 'wood',
-): {
-  s: CampaignState;
-  f: BattleField;
-} {
-  const fighters = [
-    fighter('a:0', 'attack', 1, { x: -30, z: 5 }),
-    fighter('a:1', 'attack', 1, { x: -30, z: -5 }),
-    fighter('a:2', 'attack', 1, { x: -32, z: 0 }),
-  ];
-  if (defender) fighters.push(fighter('d:0', 'defend', 0, defender));
-  const battle = {
-    fighters,
-    groups: [
-      { side: 'attack', id: 1, order: 'attack-all', holdAt: null, entered: 3, broken: false },
-    ],
-    commander: 'a:0',
-    deputy: null,
-    closedGates: [],
-    breaches: [],
-    outcome: 'ongoing',
-    ticks: 0,
-    bridgeOrders: [{ group: 1, bridge: 1 }],
-  } as unknown as BattleState;
-  const s = {
-    groups: [{ id: 1, order: 'attack-all', pos: { x: -30, z: 0 } }],
-    battle,
-  } as unknown as CampaignState;
-  return { s, f: field([{ id: 1, kind, ends: ENDS }]) };
-}
-
-/** Takty boje: muži skupiny stojí u konce mostu (rozkaz „držet místo“ je tam pošle). */
-function burn(s: CampaignState, f: BattleField, ticks: number): void {
-  startBridgeBurns(s, f);
-  for (const x of s.battle!.fighters) if (x.side === 'attack') x.pos = { x: -6, z: 0 };
-  for (let t = 0; t < ticks; t++) bridgeBurnStep(s.battle!, f);
-}
-
-describe('rozkaz „Zapálit most“', () => {
-  it('bez obránce u mostu útočníci most zapálí – skupina drží místo u konce mostu', () => {
-    const { s, f } = campaign(null);
-    burn(s, f, 1);
-    expect(s.groups[0]!.order).toBe('hold-place');
-    expect(s.groups[0]!.holdAt).toEqual({ x: -6, z: 0 });
-    const job = s.battle!.bridgeBurns![0]!;
-    // otepi 16 mužohodin (dříví 14 m – bez násobku) a hoření 8 h se 2 přikládajícími
-    expect(job.need).toEqual({ fuel: 16, burn: 16 });
-    burn(s, f, 20);
-    expect(s.battle!.bridgesBurned).toEqual([1]);
-    expect(s.battle!.bridgeBurns).toBeUndefined();
-  });
-
-  it('s obráncem do 30 m od mostu nehoří; po kouscích = vcelku', () => {
-    const guarded = campaign({ x: 10, z: 25 });
-    burn(guarded.s, guarded.f, 40);
-    expect(guarded.s.battle!.bridgesBurned).toBeUndefined();
-    expect(guarded.s.battle!.bridgeBurns![0]!.done).toBe(0);
-    const far = campaign({ x: 10, z: 40 });
-    burn(far.s, far.f, 40);
-    expect(far.s.battle!.bridgesBurned).toEqual([1]);
-
-    const whole = campaign(null);
-    burn(whole.s, whole.f, 13);
-    const parts = campaign(null);
-    burn(parts.s, parts.f, 6);
-    const copy = structuredClone(parts.s);
-    for (let t = 0; t < 7; t++) bridgeBurnStep(copy.battle!, parts.f);
-    expect(copy.battle).toEqual(whole.s.battle);
-  });
-
-  it('kamenný most zapálit nejde', () => {
-    const { s, f } = campaign(null, 'stone');
-    burn(s, f, 40);
-    expect(s.battle!.bridgeBurns).toBeUndefined();
-    expect(s.battle!.bridgesBurned).toBeUndefined();
-    expect(s.groups[0]!.order).toBe('attack-all');
-  });
-
-  it('ves ztratí zapálený most – zanikl ohněm, kronika', () => {
-    const v = withBridges([bridge(), bridge({ id: 2, kind: 'stone' })]);
-    const result: RaidResult = {
-      campaignId: 'c',
-      leader: 'Bořivoj',
-      declared: true,
-      fallen: [],
-      wounded: [],
-      led: [],
-      loot: noLoot(),
-      pitsFound: [],
-      bridgesBurned: [1, 2],
-    };
-    const events = applyRaidResult(v, 120, result);
-    expect(v.bridges![0]).toMatchObject({ goneDay: 120, gone: 'burned' });
-    expect(v.bridges![1]!.goneDay).toBeUndefined();
-    expect(events.filter((e) => e.kind === 'bridge-lost')).toEqual([
-      { day: 120, kind: 'bridge-lost', bridgeId: 1, bridge: 'wood', cause: 'burned' },
-    ]);
   });
 });

@@ -166,9 +166,8 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
      4b. **mosty** (`MARCH_BRIDGE` + `MARCH_ROAD`, tempo × 1,7 jako vozová cesta) – stojící mosty vsi
      v den mřížky (`marchBridgesOf` – `builtDay ≤ den < goneDay`) a `options.bridges` (prohlížeč –
      `cursorWater` v `march-cursor.ts`): osa (supercover) a pás do půl šířky mostovky
-     (`bridgeCells`) průchodné přes vodu, sráz i skálu, i za povodně. Most zapálený v boji zavře
-     `withoutBridges(grid, krajina, mosty, povodeň)` – nová mřížka (paměť podle mřížky a mostů),
-     buňky nad vodou a srázem zase neprůchodné, nad brodem brod. `MARCH_GRID_VERSION` = 3;
+     (`bridgeCells`) průchodné přes vodu, sráz i skálu, i za povodně. Most přeseknutý skupinou
+     (journey.md – Útok skupiny na most) z mřížky zmizí se dnem zániku (`goneDay`). `MARCH_GRID_VERSION` = 3;
   5. **stavby vsi** (`blockBuildings`, `MARCH_BUILDING`, tempo 0) – obdélníky `villageBuildings`
      jako u pěšin (obydlí s pozemkem, dvorec, dílna s dvorem, staveniště, milíř, modla, humno):
      buňka se středem do `WAR.march.buildingClearanceM` (1 m) od obdélníku – mezera mezi domy
@@ -216,7 +215,7 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
     s tempem > 0 – stezka krajiny, pevné cesty vsi i zemská stezka, kusy ke kraji, pokračování
     stezek a mosty, tytéž průseky jako mřížka (Mřížka – bod 4 a 4b). Graf se skládá **z buněk
     mřížky, ne z os cest** (návrh Clauda): mřížka už zná povodeň (osa přes brod se neotevře),
-    zavřené brány, stavby, spálené mosty (`withoutBridges` – nová mřížka, nová síť) a val pod
+    zavřené brány, stavby, zaniklé mosty (`goneDay`) a val pod
     cestou, takže trasa po síti vede jen buňkami, kudy skupina projde. Sousedé po 8 směrech,
     úhlopříčně jen kolem buněk sítě; cena kroku = 1000 / 1414 tisícin buňky ÷ tempo, průměr obou
     buněk, celé číslo (tempo podle druhu cesty – `ROAD_WALK.speed`: vyšlapaná × 1,5, upravená,
@@ -659,7 +658,7 @@ bojovníci, pose, rng, dovednost?)` – dovednost `Fighter.bowSkill` (muž rodu 
   znovu): přesně pole, která funkce nad ním čtou nebo mění.
 - **`raid.ts`** (z `campaign.ts`) – `raidTick`, `villageBattle` (dřív `campaignBattle`),
   `patrolBattle`, `battleAttackers`, `battleGroups`, `battleFieldOf`, `targetOnMap`,
-  `targetBridges`, `fuelOf`, `guardGuestsOf`, `refugeeFighter`, `refugeLoadOf`, `syncMembers`,
+  `fuelOf`, `guardGuestsOf`, `refugeeFighter`, `refugeLoadOf`, `syncMembers`,
   `leaveBattle`, `discover`, `attackEyes`, `post`, `reportRaid`, `reportGuards`, `guardPrisoner`,
   `raidHeader`, `raidResultOf`, `yieldedOf`, `breachesOf`, `capturedPrisoners`, `ledPeople`.
   `campaign.ts` z nich volá `raidTick`, `battleFieldOf`, `leaveBattle`, `reportRaid`, `post`,
@@ -671,7 +670,7 @@ bojovníci, pose, rng, dovednost?)` – dovednost `Fighter.bowSkill` (muž rodu 
   se ve stejném pořadí jako dřív.
 - **Nad `RaidHost`** jsou i `alarm.ts`, `alarm-steward.ts`, `messenger.ts`, `evacuation.ts` a to,
   co volají: `patrol-fight.ts` (`targetPatrolSpots`, `patrolInSight`, `meetsPatrol`,
-  `patrolFightEnd`), `startBridgeBurns` (`bridge-burn.ts`), `setGroupOrder` a `setGroupAssault`
+  `patrolFightEnd`), `setGroupOrder` a `setGroupAssault`
   (`orders.ts`), `lordHomeAt` (`lord-home.ts`) a `villageEvent` (`campaign-tick.ts`).
   `surrender.ts` a `captives.ts` stav tažení nečtou – beze změny.
 - **Skupina výpravy jako hostitel** (Úloha B4 – `journey-raid.ts`, `raidHostOf`; journey.md – Útok
@@ -819,30 +818,13 @@ null)` v `orders.ts` – před bitvou kdykoli, v boji na doslech velitele jako `
   obránce padne; shození 1 : 3, pád −20 k patě; 1 m mezi žebříky; únava 0,85 → za 120 taktů
   zpět; bitva se žebříky po 1 / 7 / 40 přes JSON = vcelku); přípravky `fortOf`, `forestSouth`.
 
-## Zapálení mostu v boji (plán mostů – Úloha 17)
+## Most ve válce (bridges.md – Zničení ve válce)
 
-bridges.md – Kdo smí most zničit (Martin 4. 12. 2026 na „obránce strhne, útočník zapálí?“:
-„Obojí“; na „obránce strhne most jen předem příkazem Strhnout, v boji ho jen brání“: „ano“) –
-`domain/war/bridge-burn.ts`, čísla `WAR.bridge` (`guardM` 30, `reachM` 10, `fuelManHours` 16,
-`burnHours` 8 – návrh Clauda jako palisáda ohněm).
-
-- **Rozkaz** – záměr `burn-bridge { group, bridge }` (jen vůdce, fáze `raiding`, boj běží) se
-  zapíše do `BattleState.bridgeOrders`; takt boje (`raidTick`) před `battleTick` volá
-  `startBridgeBurns(s, field)`: dřevěný stojící most cílové vsi (`BattleField.bridges` –
-  `targetBridges` = `marchBridgesOf` cílové vsi v den boje), skupina v boji na doslech velitele
-  (`setGroupOrder`), otepi v dosahu (`fuelDistanceM` – les nebo hromada klád, jinak nic) – skupina
-  drží místo (`hold-place`) u bližšího konce mostu a vznikne `BridgeBurn` (otepi
-  `fuelManHours` × max(1, vzdálenost ÷ `A.burn.fuelM`), hoření `burnHours` × 2 přikládající).
-  Kamenný most zapálit nejde. Jeden most zapaluje jedna skupina (nová převezme rozdělanou práci).
-- **Práce** – `bridgeBurnStep(b, field)` po `battleTick`: muži skupiny v boji do `reachM` od konce,
-  žádný obránce v boji do `guardM` od osy mostu – otepi nejvýš 4 muži, hoří s nejvýš 2
-  přikládajícími; hotovo → `BattleState.bridgesBurned`. Bojiště (`battleFieldOf`) má pak mřížku
-  `withoutBridges` – most v boji nepřevede.
-- **Ves** – `reportRaid` přidá `RaidResult.bridgesBurned`; `applyRaidResult` (`raid-apply.ts` –
-  `burnBridges`) zapíše `goneDay`, `gone: 'burned'`, zruší rozestavěné stržení, kronika
-  `bridge-lost` s `cause: 'burned'` (scéna – ohořelé piloty).
-- **Dluh** – tlačítko rozkazu v rozhraní tažení zatím není (záměr umí jádro).
-- **Testy:** `__tests__/march-bridges.test.ts`.
+Dřívější rozkaz tažení „Zapálit most“ (záměr tažení, modul zapálení v boji a čísla otepí a hoření)
+zanikl – Martin 8. 12. 2026: „U mostu ať přesekají pilíře“. Dřevěný most zničí skupina výpravy
+rozkazem Útok na most (journey.md – Útok skupiny na most; `journey-bridge.ts`), ves ho ztratí
+událostí `bridge-cut` (`cutBridge`, `gone: 'cut'`). Starší stav může nést `gone: 'burned'` (scéna –
+ohořelé piloty). Obránce most strhne jen předem příkazem Strhnout, v boji ho brání.
 
 ## Prolomení v boji – oheň, sekání, kopání, podkop, zasypání (hradby Ú14)
 

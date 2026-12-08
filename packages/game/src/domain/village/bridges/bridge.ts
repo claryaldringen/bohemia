@@ -13,7 +13,14 @@ import type { Point } from '../placement/polygon';
 import { FELLING_MAN_DAYS_PER_TREE } from '../rules/rules-buildings';
 import { bridgeCost, bridgeLengthM } from '../rules/rules-bridges';
 import { STRUCTURE_REPAIR } from '../rules/rules-buildings';
-import type { BridgeSite, Bridge, Construction, Position, VillageState } from '../types';
+import type {
+  BridgeSite,
+  Bridge,
+  ChronicleEvent,
+  Construction,
+  Position,
+  VillageState,
+} from '../types';
 
 // Most (bridges.md – Cena; plán Mosty, mýto a karavany – Úloha 10): stavba ze společné práce vsi
 // se dřevem předem jako molo. Rozestavěný most je jen `Construction.bridge` (nepřevede nikoho,
@@ -113,6 +120,23 @@ export function finishBridge(state: VillageState, c: Construction, day: number):
     // dřevo hnije od dokončení (bridges.md – Chátrání a oprava)
     ...(c.bridge.kind === 'wood' ? { wear: { condition: 1, abandonedDay: day } } : {}),
   });
+}
+
+/**
+ * Most přeseknutý útočníkem (bridges.md – Zničení ve válce; událost `bridge-cut` od výpravy –
+ * `journey-bridge.ts`; mutuje): stojící dřevěný most `id` zůstane v `bridges` se `goneDay`
+ * a `gone: 'cut'`, rozestavěné stržení zmizí s ním (jako u povodně); kronika `bridge-lost`. Kamenný,
+ * zaniklý nebo neznámý most – nic (doručení podruhé nic nezmění).
+ */
+export function cutBridge(state: VillageState, day: number, id: number): ChronicleEvent[] {
+  const bridge = state.bridges?.find((b) => b.id === id);
+  if (!bridge || bridge.goneDay !== undefined || bridge.kind !== 'wood') return [];
+  bridge.goneDay = day;
+  bridge.gone = 'cut';
+  state.constructions = state.constructions.filter(
+    (c) => !(c.demolition?.structure === 'bridge' && c.demolition.id === id),
+  );
+  return [{ day, kind: 'bridge-lost', bridgeId: id, bridge: bridge.kind, cause: 'cut' }];
 }
 
 /** Dřevěný stojící most `id` (kamenný nechátrá, zaniklý nestojí); jinak undefined. */

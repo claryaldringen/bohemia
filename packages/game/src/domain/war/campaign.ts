@@ -657,14 +657,6 @@ function applyBody(
       if (s.phase === 'done' || s.phase === 'disbanded') return;
       setGroupOrder(s, body.group, body.order, body.at ?? null);
       return;
-    case 'burn-bridge':
-      // bojiště (mosty, otepi) zná až takt boje – `startBridgeBurns`
-      if (!leads || s.phase !== 'raiding' || s.battle?.outcome !== 'ongoing') return;
-      s.battle.bridgeOrders = [
-        ...(s.battle.bridgeOrders ?? []),
-        { group: body.group, bridge: body.bridge },
-      ];
-      return;
     case 'strike':
       if (s.phase === 'raiding' && s.battle && leads) {
         commandFighter(s.battle, leaderFighter(s, npc), { strike: body.target });

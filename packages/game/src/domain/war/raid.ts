@@ -37,8 +37,7 @@ import {
   sumLoot,
   type RaidResult,
 } from './raid-apply';
-import { mapFordsClosed, marchBridgesOf, withoutBridges, type Pos } from './march-grid';
-import { bridgeBurnStep, startBridgeBurns, type BattleBridge } from './bridge-burn';
+import type { Pos } from './march-grid';
 import { WAR } from './rules-war';
 import { discoverBuildings } from './sight';
 import { inFight } from './orders';
@@ -103,9 +102,7 @@ export function raidTick(
     }
   }
   hooks.syncControl();
-  startBridgeBurns(s, field);
   battleTick(s.battle, field, tickRandom(s.seed, tick, 'battle'));
-  bridgeBurnStep(s.battle, field);
   discover(s, s.battle, field, ctx);
   hooks.lookAtTarget(attackEyes(s.battle));
   const fallenBefore = new Set(s.members.flatMap((m, i) => (m.status === 'fallen' ? [i] : [])));
@@ -146,24 +143,11 @@ function attackEyes(battle: BattleState): Pos[] {
 export const sameRef = (a: PersonRef, b: PersonRef): boolean =>
   a.villageId === b.villageId && a.personId === b.personId;
 
-/**
- * Bojiště v den `s.day`: mřížka mapy cíle (bez mostů zapálených v boji – `withoutBridges`),
- * opevnění a stojící mosty cílové vsi.
- */
+/** Bojiště v den `s.day`: mřížka mapy cíle (stojící mosty jsou v ní) a opevnění cílové vsi. */
 export function battleFieldOf(s: RaidHost, ctx: TickContext): BattleField {
   const map = ctx.world.landscapeOf(s.target.cell);
   if (map === null) throw new MissingData([{ ...s.target.cell }], []);
-  const bridges = targetBridges(s, ctx);
-  const burned = s.battle?.bridgesBurned ?? [];
-  const grid =
-    burned.length === 0
-      ? gridOf(s.target.cell, s.day, ctx)
-      : withoutBridges(
-          gridOf(s.target.cell, s.day, ctx),
-          map.landscape,
-          bridges.filter((b) => burned.includes(b.id)),
-          mapFordsClosed(map, ctx.world.villageAt(s.target.villageId, s.day), s.day),
-        );
+  const grid = gridOf(s.target.cell, s.day, ctx);
   const key = `${s.target.villageId}@${s.day}`;
   const onMap = targetOnMap(s, map);
   let forts = onMap ? ctx.forts.get(key) : [];
@@ -182,7 +166,6 @@ export function battleFieldOf(s: RaidHost, ctx: TickContext): BattleField {
     day: s.day,
     hoursPerTick: hoursPerTick(ctx.world.clock),
     ...(fuel.length > 0 ? { fuel } : {}),
-    ...(bridges.length > 0 ? { bridges } : {}),
   };
 }
 
@@ -192,15 +175,6 @@ export function battleFieldOf(s: RaidHost, ctx: TickContext): BattleField {
  */
 export function targetOnMap(s: RaidHost, map: CampaignMap): boolean {
   return s.target.patrol === undefined && map.villageIds.includes(s.target.villageId);
-}
-
-/** Stojící mosty cílové vsi v den `s.day` (`marchBridgesOf`); ves na mapě cíle není – žádné. */
-function targetBridges(s: RaidHost, ctx: TickContext): BattleBridge[] {
-  const map = ctx.world.landscapeOf(s.target.cell);
-  if (!map || !targetOnMap(s, map)) return [];
-  const village = ctx.world.villageAt(s.target.villageId, s.day);
-  if (village === null) throw new MissingData([], [s.target.villageId]);
-  return marchBridgesOf(village, s.day).map((b) => ({ id: b.id, kind: b.kind, ends: b.ends }));
 }
 
 /**
@@ -526,8 +500,6 @@ export function reportRaid(s: RaidHost, ctx: TickContext, out: TickOut, capacity
     delete result.captured;
     delete result.captorVillageId;
   }
-  // mosty zapálené v boji (bridges.md – Kdo smí most zničit) ztratí napadená ves
-  if (b.bridgesBurned?.length) result.bridgesBurned = [...b.bridgesBurned];
   // mor (disasters.md – Mor; plán nákaz – Úloha 11): nakažené vojsko ho přinese do vyplenené vsi
   // (i zavřené), ves s morem nakazí vojsko – kořist, odvedení a zajatci jdou s ním
   if (carriesPlague(s.plagueUntil, s.day)) result.plague = true;

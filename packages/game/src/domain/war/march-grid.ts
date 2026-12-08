@@ -437,52 +437,6 @@ export function marchBridgesOf(state: Pick<VillageState, 'bridges'>, day: number
 }
 
 /**
- * Mřížka bez mostů `burned` (zapálených v boji – `BattleState.bridgesBurned`): buňky mostu nad vodou
- * či srázem jsou zase neprůchodné, nad brodem brod (za povodně zavřený). Nová mřížka – vstup se
- * nemění; paměť podle mřížky a klíče mostů.
- */
-export function withoutBridges(
-  grid: MarchGrid,
-  landscape: Landscape,
-  burned: readonly PathBridge[],
-  fordsClosed = false,
-): MarchGrid {
-  if (burned.length === 0) return grid;
-  const key = burned.map((b) => b.ends.flat().join(',')).join('|') + (fordsClosed ? '!' : '');
-  let byKey = burnedMemo.get(grid);
-  if (!byKey) {
-    byKey = new Map();
-    burnedMemo.set(grid, byKey);
-  }
-  const known = byKey.get(key);
-  if (known) return known;
-  const base = marchTerrain(landscape).base;
-  const out: MarchGrid = { ...grid, pace: grid.pace.slice(), flags: grid.flags.slice() };
-  for (const bridge of burned) {
-    bridgeCells(out, bridge.ends, (c) => {
-      if ((out.flags[c]! & MARCH_BRIDGE) === 0) return;
-      const b = base[c]!;
-      const keep = out.flags[c]! & ~(MARCH_BRIDGE | MARCH_ROAD);
-      if ((b & BASE_WATER) !== 0) {
-        out.pace[c] = 0;
-        out.flags[c] = keep | MARCH_WATER;
-      } else if ((b & BASE_STEEP) !== 0) {
-        out.pace[c] = 0;
-        out.flags[c] = keep | MARCH_STEEP;
-      } else if ((b & BASE_FORD) !== 0) {
-        out.pace[c] = fordsClosed ? 0 : 1;
-        out.flags[c] = keep | MARCH_FORD;
-      }
-    });
-  }
-  byKey.set(key, out);
-  return out;
-}
-
-/** Mřížky bez zapálených mostů podle mřížky a klíče mostů. */
-const burnedMemo = new WeakMap<MarchGrid, Map<string, MarchGrid>>();
-
-/**
  * Kusy hotových stezek vsi ke kraji mapy (Rozhodnutí 13): úsečka konec osy → bod okraje každého
  * výstupu (`trailExitsOf` – ten existuje jen u stezky, jejíž konec leží v pásu `TRAIL_END_BAND_M`
  * u kraje) dostavěného před dnem `day` – stezka končí kus před krajem (`TRAIL.edgeBandM`) a hustý

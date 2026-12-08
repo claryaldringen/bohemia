@@ -16,6 +16,7 @@ import type { Defender } from './defenders';
 import { fightStrength } from './fight-strength';
 import { homeVillage, riderHorse } from './journey-horses';
 import { chooseFoe, sameTarget, standApart, stopRest, turnHome } from './journey-parties';
+import { approachBridge } from './journey-bridge';
 import { approachCaravan, caravanRaidStep, inCaravanRaid } from './journey-caravan';
 import { approachVillage, inRaid, raidStep } from './journey-raid';
 import type {
@@ -80,6 +81,8 @@ export function fightTick(s: JourneyState, tick: number, ctx: TickContext, out: 
     // cíl ves (Úloha B4): přiblížení a nájezd (`journey-raid.ts`)
     if (p.attack.kind === 'village') approachVillage(s, p, tick, ctx, out);
     else if (p.attack.kind === 'caravan') approachCaravan(s, p, tick, ctx, out);
+    // cíl most (bridges.md – Zničení ve válce): k pilíři a sekat (`journey-bridge.ts`)
+    else if (p.attack.kind === 'bridge') approachBridge(s, p, ctx, out);
     else approach(s, p, tick, ctx, out);
   }
   let losses = false;

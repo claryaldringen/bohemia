@@ -303,8 +303,36 @@ export interface CaravanTarget {
   cell: GridCell;
 }
 
-/** Cíl Útoku – skupina jiné výpravy, cizí ves (Úloha B4), nebo karavana kupců (Úloha B14). */
-export type FightTarget = PartyTarget | VillageTarget | CaravanTarget;
+/**
+ * Cíl Útoku – dřevěný most `bridgeId` vsi `villageId` (rod `houseId`) na mapě `cell` (bridges.md –
+ * Zničení ve válce; Martin 8. 12. 2026; `journey-bridge.ts`): skupina dojde k pilíři u břehu `pos`
+ * (konec mostu bližší k vůdci výběru – `bridgeCutSpot`) a přesekne ho.
+ */
+export interface BridgeTarget {
+  kind: 'bridge';
+  villageId: string;
+  bridgeId: number;
+  houseId: string;
+  cell: GridCell;
+  pos: Pos;
+}
+
+/**
+ * Přesekávaný most (`journey-bridge.ts`): odvedená práce `done` v člověkohodinách – zůstane, když
+ * skupina odejde nebo ji napadnou; `fell` – most padl (ves ho ztratí, až dostane `bridge-cut`).
+ */
+export interface JourneyBridgeCut {
+  villageId: string;
+  bridgeId: number;
+  done: number;
+  fell?: true;
+}
+
+/**
+ * Cíl Útoku – skupina jiné výpravy, cizí ves (Úloha B4), karavana kupců (Úloha B14), nebo dřevěný
+ * most (`BridgeTarget`).
+ */
+export type FightTarget = PartyTarget | VillageTarget | CaravanTarget | BridgeTarget;
 
 /**
  * Karavana kupců na mapě – fakta světa kroku (`CampaignWorld.caravansOn`; Úloha B14): kudy jede
@@ -593,6 +621,8 @@ export interface JourneyState {
   herd?: JourneyHerd;
   /** Přepadení karavan kupců (`journey-caravan.ts`; Úloha B14). Chybí – žádné. */
   caravanRaids?: JourneyCaravanRaid[];
+  /** Přesekávané mosty (`journey-bridge.ts`; bridges.md – Zničení ve válce). Chybí – žádný. */
+  bridgeCuts?: JourneyBridgeCut[];
   /**
    * Skladba uloupeného jídla, které nesou lidé a vozy (`lootKg`; kg po druzích – Úloha B4): po jídle
    * z kořisti se zmenší poměrně, domů jde podíl podle nesených kg. Chybí – žádné.

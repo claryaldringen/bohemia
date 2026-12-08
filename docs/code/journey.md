@@ -1954,6 +1954,50 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   `application/__tests__/expedition-attack.test.ts` (Útok na ves, Pobít / Odvést / Nechat),
   `packages/db` `village-holds.db.test.ts` (cílová ves nájezdu).
 
+## Útok skupiny na most (bridges.md – Zničení ve válce – `domain/war/journey-bridge.ts`)
+
+Martin 8. 12. 2026: „U mostu ať přesekají pilíře - i řeka se svažuje do hloubky a proudu
+postupně“ – nahrazuje dřívější rozkaz tažení „Zapálit most“. Čísla v bridges.md – Čísla.
+
+- **Cíl** – `FightTarget` je i `BridgeTarget` (`kind: 'bridge'`, ves `villageId`, most `bridgeId`,
+  rod `houseId`, mapa `cell`, místo u pilíře `pos`).
+- **Příkaz** (`application/expedition.ts` – `verifyBridge`) – `ExpeditionCommand` `attack` s cílem
+  `{ villageId, bridgeId }`: most stojí v den výběru (`marchBridgesOf` ve stavu vsi), jinak
+  `no-target`; kamenný – `no-target` s textem „Kamenný most přesekat nejde.“ (`ExpeditionRefused.text`);
+  ves a rod podle Útoku na ves (`verifyRaid` – na mapě vůdce výběru, ne domovská ves výběru, rod ve
+  válce vždy, jinak jen tlačítkem Útok – přepadení, chráněný `protected`; vlastní rod jen tlačítkem).
+  Místo `pos` = konec mostu bližší k vůdci výběru (`bridgeCutSpot` – konec je první suchý bod břehu
+  z `bridgeSpanAt`, pilíř stojí hned vedle v mělké vodě; návrh Clauda). Válku rozkaz nezakládá.
+  `attackPeople` (`journey-parties.ts`) – všichni vybraní jdou sekat.
+- **Přiblížení a sekání** (`approachBridge` z `fightTick` pro skupinu s cílem most mimo boj) – ves
+  z mapy zmizela, most nestojí (`marchBridgesOf` ze stavu vsi v den výpravy, nenačtená ves –
+  `MissingData`), je kamenný, nebo ho výprava už přesekala (`fell`) – `endAttack`. Hloučky mimo
+  `WAR.bridge.reachM` od místa jdou k němu (`sendGroup`); stojí-li všechny v cíli mimo dosah
+  (k pilíři se nedá dojít) – `endAttack`. Muži hloučků v dosahu (živí, nezranění) odvedou za takt
+  muži × `hoursPerTick`; práce celkem `WOODEN_BRIDGE.cutManHours`.
+- **Stav** – `JourneyState.bridgeCuts` (`JourneyBridgeCut` – ves, most, odvedené člověkohodiny
+  `done`, `fell`): rozdělaná práce zůstane, když skupina odejde rozkazem nebo ji napadnou; jiná
+  skupina výpravy na ni naváže. První sekání = útok na rod vsi (`TickOut.attacks` – válka prvním
+  útokem přes `deliverFightOutbox` jako nájezd; vlastní rod válku nezačne).
+- **Kdo je v boji, neseká** – napadená skupina útok ztratí (`engage`), skupina v boji výpravy
+  (`inBattle`, nájezd, přepadení karavany) přiblížení nedostane.
+- **Pád** – hotovo → `fell`, ves mostu dostane `bridge-cut` (`journeyId`, `bridgeId`) na následující
+  den (jako výsledek nájezdu), útok skončí (skupina stojí u pilíře). Ves (`inbox.ts` → `cutBridge`
+  v `village/bridges/bridge.ts`): stojící dřevěný most dostane `goneDay` a `gone: 'cut'`,
+  rozestavěné stržení zmizí, kronika `bridge-lost` s `cause: 'cut'`; kamenný, zaniklý či neznámý
+  most nic (doručení podruhé nic). Mřížka pochodu mapy pak most nemá – přes vodu jen brodem.
+- **Varování** – ves, jejíž most skupina seká, ji spatří vždy jako napadenou ves (`threatContext`
+  v `journey-alarm.ts` – i bez války; postoj, posel, útěk).
+- **Obrana** – obránce brání most vlastní skupinou (Útok na skupinu u pilíře – boj skupin); samy
+  od sebe (postoj vsi jako v nájezdu) muži vsi k mostu nejdou – zatím chybí.
+- **Testy** – `domain/war/__tests__/journey-bridge.test.ts` (místo u pilíře, sekání a pád jednou,
+  válka jednou, délka práce v taktech, kamenný a zaniklý most, napadená skupina neseká, po kouscích
+  = vcelku, `cutBridge`), `application/__tests__/expedition-bridge.test.ts` (záměr s místem
+  u bližšího konce, válka / tlačítko Útok, kamenný most s textem, zaniklý, neznámý a domovský most).
+- **Web zatím chybí** – kurzor Útoku nad mostem a pick mostu na cizí mapě, vstup `parseAttack`
+  s `bridgeId`, sekání ve scéně, upozornění hráči vsi z kroniky `bridge-lost` (`cut`) a text kroniky
+  (`bridgeLostText`).
+
 ## Varování vsí před skupinou (plán 2026-12-06-groups – Úloha B5 – `domain/war/journey-alarm.ts`)
 
 - **Proč** (groups.md – body 9 a 14, Rozhodnutí plánu 14) – ves reaguje na skupinu jako na tažení:

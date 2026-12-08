@@ -56,8 +56,12 @@ později zklalibrujeme“, ostatní je návrh Clauda.
   přesekat nejde. Obránci jim v tom brání bojem jako při každém útoku (návrh Clauda). Nahrazuje
   zapálení (téhož dne Martin napřed: vojáci „nanosí nejbližší zápalný materiál …, most obloží
   a zapálí“, pak „A nebo ještě jednodušeji - přesekají pilíře mostu tam kde je voda ještě mělká“);
-  dřívější rozkaz tažení „Zapálit most“ (`WAR.bridge` – `fuelManHours`, `burnHours`, `reachM`,
-  `guardM`) se předělá na rozkaz Útok skupiny.
+  dřívější rozkaz tažení „Zapálit most“ zanikl. Čísla (návrh Clauda): pilíř u konce mostu bližšího
+  ke skupině – konec mostu je první suchý bod břehu, pilíř stojí hned vedle v mělké vodě; sekají
+  muži do 10 m od něj, kdo je v boji, neseká; práce **50 člověkohodin** jako rozebrání jednoho pole
+  mostu mezi řadami pilot (5 m × 1 čd na metr × 10 h; 5 mužů ≈ 10 h, 10 mužů ≈ 5 h) bez ohledu na
+  délku mostu; rozdělaná práce zůstane. Ves most ztratí následující den, první sekání začne válku
+  jako útok na ves.
 - **Natočení** nejvýš ± 15° od kolmice k toku; opěra – za koncem mostu do kroku mřížky svahu
   (≈ 3,75 m) musí být bod se sklonem do `CLIMB_SLOPE`.
 

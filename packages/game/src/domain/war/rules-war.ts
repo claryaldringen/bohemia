@@ -144,12 +144,11 @@ export const WAR = {
   /** war.md – Boj – Skupiny: držet místo – nevzdálí se od něj víc než ≈ 30 m (návrh Clauda). */
   holdPlaceM: 30,
   /**
-   * bridges.md – Kdo smí most zničit (Martin 4. 12. 2026: útočník zapálí – „Obojí“; plán mostů –
-   * Rozhodnutí plánu 16, návrh Clauda jako palisáda ohněm): útočník zapálí dřevěný most, když do
-   * `guardM` od mostu není obránce; zapalují muži do `reachM` od konce mostu – otepi `fuelManHours`
-   * (× vzdálenost lesa či dříví jako u palisády), hoří `burnHours` se 2 přikládajícími.
+   * bridges.md – Zničení ve válce (Martin 8. 12. 2026: přesekají pilíře, kde je u břehu mělko;
+   * návrh Clauda): pilíře sekají muži skupiny do `reachM` od místa u pilíře (`journey-bridge.ts`);
+   * práce `WOODEN_BRIDGE.cutManHours`.
    */
-  bridge: { guardM: 30, reachM: 10, fuelManHours: 16, burnHours: 8 },
+  bridge: { reachM: 10 },
   /**
    * war.md – Síla (návrh Clauda): obránci – muži vsi 16–44 let silou vesničana; ženy, starší
    * a chlapci od 14 let `strength.defenderOther` jen u domu.

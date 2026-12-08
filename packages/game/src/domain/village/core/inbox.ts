@@ -5,6 +5,7 @@
 
 import { settleAppointee, type AppointeeParty } from '../people/appoint-lord';
 import { baptizeVillage, type RodBaptism } from '../people/baptism';
+import { cutBridge } from '../bridges/bridge';
 import { cloneState } from './clone';
 import { applyPlagueNews } from '../disasters/plague-news';
 import { bringPlagueHome, journeyBringsPlague } from '../disasters/plague-carriers';
@@ -187,6 +188,11 @@ export type VillageEventBody =
    * pošle na každý den, kdy na mapě stojí; den po odchodu vojska ves pracuje.
    */
   | { kind: 'raid-day'; campaignId: string }
+  /**
+   * Skupina výpravy `journeyId` přesekala pilíře dřevěného mostu `bridgeId` vsi (bridges.md –
+   * Zničení ve válce; `journey-bridge.ts`): most se zřítil (`cutBridge`). Idempotentní.
+   */
+  | { kind: 'bridge-cut'; journeyId: string; bridgeId: number }
   /**
    * Posel z jiné vsi rodu, kterou cizí vojsko tažení `campaignId` prošlo (war.md – Obránci, Kdy):
    * ves se podle postoje zachová dřív, než vojsko spatří (`VillageState.armySeen`). Signál hrozby
@@ -545,6 +551,8 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'raid-day':
       state.raidDay = day;
       return [];
+    case 'bridge-cut':
+      return cutBridge(state, day, body.bridgeId);
     case 'army-seen':
       state.armySeen = { day, campaignId: body.campaignId, fromVillageId: body.fromVillageId };
       return [];

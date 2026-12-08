@@ -4,8 +4,8 @@ Mapa kódu – podrobnosti k mechanice. Pravidla a rozhodnutí: `docs/design/bri
 
 ## Čísla a stav
 
-- **Čísla** jen v `domain/village/rules/rules-bridges.ts`: `WOODEN_BRIDGE` (1 kláda a 8 čd na metr, šířka 4 m, rozebrání 1 čd/m, `lifeYears` 15 a `repairShare` 0,5 – čísla drží `ABANDONMENT.fallYears.bridge` a `STRUCTURE_REPAIR.share.bridge`), `STONE_BRIDGE` (10 m³ zdiva, z toho `foundationShare` ⅓ základy, 1 kláda a 4 čd skruže na metr), `BRIDGE_FLOOD` (povodeň strhne dřevěný 1/6, kamenný 1/100), `BRIDGE_DISCOVERY` (druh mostu → novinka `woodenBridge` / `stoneBridge`, rok řídí `knowsDiscovery`), `bridgeLengthM`, `bridgeCost(kind, lengthM)`, `stoneBridgeCost(lengthM)` (cena jako `churchCost` – zdivo, kámen, vápno, vápenec, písek, dřevo skruže a pálení, práce po druzích `ChurchWork` bez střechy a výzdoby), `stoneBridgeCenteringManDays`, `stoneBridgeManDaysPerM()` (práce na metr bez pece a nošení z lomu; test hlídá 8–12× práce dřevěného).
-- **Stav vsi** (`types/types-bridges.ts`, `types/types-state.ts`): `VillageState.bridges?: Bridge[]` (`kind`, `ends`, `builtDay`, `wear?`, `goneDay?`, `gone?` – zaniklý most zůstává se `goneDay`). Volitelné, převod stavu netřeba; kodek (`packages/db`) je obecný JSON.
+- **Čísla** jen v `domain/village/rules/rules-bridges.ts`: `WOODEN_BRIDGE` (1 kláda a 8 čd na metr, šířka 4 m, rozebrání 1 čd/m, přeseknutí pilířů ve válce `cutManHours` 50 člověkohodin, `lifeYears` 15 a `repairShare` 0,5 – čísla drží `ABANDONMENT.fallYears.bridge` a `STRUCTURE_REPAIR.share.bridge`), `STONE_BRIDGE` (10 m³ zdiva, z toho `foundationShare` ⅓ základy, 1 kláda a 4 čd skruže na metr), `BRIDGE_FLOOD` (povodeň strhne dřevěný 1/6, kamenný 1/100), `BRIDGE_DISCOVERY` (druh mostu → novinka `woodenBridge` / `stoneBridge`, rok řídí `knowsDiscovery`), `bridgeLengthM`, `bridgeCost(kind, lengthM)`, `stoneBridgeCost(lengthM)` (cena jako `churchCost` – zdivo, kámen, vápno, vápenec, písek, dřevo skruže a pálení, práce po druzích `ChurchWork` bez střechy a výzdoby), `stoneBridgeCenteringManDays`, `stoneBridgeManDaysPerM()` (práce na metr bez pece a nošení z lomu; test hlídá 8–12× práce dřevěného).
+- **Stav vsi** (`types/types-bridges.ts`, `types/types-state.ts`): `VillageState.bridges?: Bridge[]` (`kind`, `ends`, `builtDay`, `wear?`, `goneDay?`, `gone?` – `BridgeLoss`: povodeň, přeseknutý `cut`, starší zapálený, stržený, zchátralý; zaniklý most zůstává se `goneDay`). Volitelné, převod stavu netřeba; kodek (`packages/db`) je obecný JSON.
 - **Stavba:** `ConstructionKind` / `BuildKind` `'bridge'`, `Construction.bridge?: BridgeSite` (druh a konce). `BUILD_COSTS.bridge` nese jen jeden metr dřevěného mostu – skutečnou cenu podle délky a druhu počítá `bridgeCost`.
 
 ## Umístění
@@ -57,19 +57,25 @@ zásilce brod nedá (`routeFloodFords`), za povodně tudy projdou bez čekání.
 
 ## Válka a výjezd
 
-Rozhodnutí plánu 14, 16, 18 (plán mostů – Úloha 17; podrobně code/war.md – Mřížka, Zapálení mostu
-v boji).
+Rozhodnutí plánu 14, 16, 18 (plán mostů – Úloha 17; podrobně code/war.md – Mřížka, Most ve válce;
+zničení mostu bridges.md – Zničení ve válce, Martin 8. 12. 2026).
 
 - **Mřížka pochodu** – stojící most (`marchBridgesOf`) je `MARCH_BRIDGE` průchozí přes vodu tempem
   vozové cesty; za povodně mapy (`mapFordsClosed`) jsou brody a lávky na ose cest neprůchodné, most
   převede. Prohlížeč (kurzor zákazu – `march-cursor.ts`, `cursorWater`) bere mosty a povodeň ze
   scény vsi (`SceneVillage.bridges`, `SceneVillage.fordsClosed`).
-- **Útočník zapálí** dřevěný most rozkazem „Zapálit most“ (`bridge-burn.ts`), když u něj stojí
-  a do `WAR.bridge.guardM` není obránce; kamenný ne. Ves ho ztratí výsledkem nájezdu
-  (`gone: 'burned'`). **Obránce** most strhne jen předem příkazem Strhnout (Stavba), v boji ho jen
-  brání.
-- **Tlačítko „Zapálit most“** zrušeno (groups.md, bod 1; Martin 6. 12. 2026) – mapa tažení zmizela; záměr `burn-bridge` zůstává v jádru tažení (`campaign.ts`), ve scéně skupiny zatím žádné tlačítko není.
-- **Testy:** `war/__tests__/march-bridges.test.ts`.
+- **Boj – útočník přesekne pilíře** (podrobně journey.md – Útok skupiny na most): skupina výpravy
+  dostane Útok na dřevěný most (`BridgeTarget`, `verifyBridge` v `application/expedition.ts`),
+  dojde k pilíři u konce mostu bližšího k vůdci (`bridgeCutSpot` – konec je první suchý bod břehu,
+  pilíř stojí vedle v mělké vodě) a seká `WOODEN_BRIDGE.cutManHours` (50 člověkohodin – návrh
+  Clauda jako rozebrání jednoho pole mostu) muži do `WAR.bridge.reachM` od místa. Kamenný most
+  přesekat nejde. Ves most ztratí událostí `bridge-cut` (`cutBridge` – `goneDay`, `gone: 'cut'`,
+  rozestavěné stržení zmizí, kronika `bridge-lost` s `cause: 'cut'`); od toho dne přes vodu jen
+  brodem. Dřívější rozkaz tažení „Zapálit most“ zanikl (starší stav může nést `gone: 'burned'`).
+- **Obránce** most strhne jen předem příkazem Strhnout (Stavba), v boji ho brání – vlastní skupinou
+  napadne skupinu u pilíře (kdo je v boji, neseká).
+- **Testy:** `war/__tests__/march-bridges.test.ts`, `war/__tests__/journey-bridge.test.ts`,
+  `application/__tests__/expedition-bridge.test.ts`.
 
 ## Kamenný most
 

@@ -91,7 +91,11 @@ function memberOf(s: JourneyState, m: JourneyMember): CampaignMember {
  */
 function threatContext(s: JourneyState, ctx: TickContext): TickContext {
   const attacked = new Set<string>((s.raids ?? []).map((r) => r.target.villageId));
-  for (const p of s.parties) if (p.attack?.kind === 'village') attacked.add(p.attack.villageId);
+  for (const p of s.parties) {
+    // ves, jejíž most skupina seká, je napadená také (bridges.md – Zničení ve válce)
+    if (p.attack?.kind === 'village' || p.attack?.kind === 'bridge')
+      attacked.add(p.attack.villageId);
+  }
   const enemies = ctx.world.enemyHouses;
   const ask = ctx.world.alarmOf;
   const harmless = (villageId: string): boolean => {
@@ -121,7 +125,7 @@ export function journeyAlarmStep(
     !s.alarm &&
     !s.raids?.length &&
     (ctx.world.enemyHouses?.size ?? 0) === 0 &&
-    !s.parties.some((p) => p.attack?.kind === 'village');
+    !s.parties.some((p) => p.attack?.kind === 'village' || p.attack?.kind === 'bridge');
   if (peaceful) return;
   const host = journeyAlarmHost(s);
   const actx = threatContext(s, ctx);
