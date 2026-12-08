@@ -1897,10 +1897,12 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   z varování, jinak `alarmOf`; místo = cíl nájezdu), ves dostane `captives-taken` (klíč
   `captivePrisonerKey` – `journey:<výprava>:<ves>:<osoba>`). Hosté z ochrany dostanou dál
   `guard-losses` s `captured` – `markCaptive` tam zajatce, kterého už zapsala `captives-taken`,
-  nechá. Útočníci, kteří se vzdali obráncům (`yieldedTo` `defend`), přejdou na konci nájezdu
-  k hráči napadené vsi (`yieldRaiders` – `raidOwner`, nikdo – zůstanou): předání
-  `yield:<výprava>:raid:<nájezd>` (`giveCaptives` – společné s bojem skupin, věznitel napadená ves,
-  vlastní jídlo s sebou), jejich vsi `captives-taken`; u sebe zmizí i s kořistí (`spendLoot`).
+  nechá. Útočníci, kteří se vzdali obráncům (`yieldedTo` `defend`), přejdou k hráči napadené vsi
+  hned v taktu vzdání, ne až na konci nájezdu – jinak by je hráč mezitím odvedl rozkazem z boje
+  (návrh Clauda; `yieldRaiders` – `raidOwner`, nikdo – zůstanou; jen kdo nájezd na začátku taktu
+  vedl, takže předaný podruhé nepřejde): předání `yield:<výprava>:raid:<nájezd>:<takt>`
+  (`giveCaptives` – společné s bojem skupin, věznitel napadená ves, vlastní jídlo s sebou), jejich
+  vsi `captives-taken`; u sebe zmizí i s kořistí (`spendLoot`).
   Starší bod s volbou `surrendered` jde po staru (odvedení a zajatci do `herd`, domů
   v `campaign-return`).
 - **Bariéra vsí** – adaptér `village-holds` drží cílové vsi nájezdů (`state->'raids'`) jako domov

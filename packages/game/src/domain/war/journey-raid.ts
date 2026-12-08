@@ -287,10 +287,8 @@ export function raidStep(
   if (host.plagueUntil !== undefined) s.plagueUntil = host.plagueUntil;
   let losses = syncPeople(s, host, leading, out);
   if (host.taken?.length) seizeTaken(s, host.taken, captorOf(s, raid), tick, ctx, out);
-  if (ended || raid.raidDay !== undefined) {
-    if (yieldRaiders(s, raid, host, ctx, out)) losses = true;
-    finishRaid(s, raid, out);
-  }
+  if (yieldRaiders(s, raid, host, leading, tick, ctx, out)) losses = true;
+  if (ended || raid.raidDay !== undefined) finishRaid(s, raid, out);
   if (npcHome && npc && npc.party.phase === 'out') turnHome(s, npc.party);
   return losses;
 }
@@ -302,23 +300,28 @@ function captorOf(s: JourneyState, raid: JourneyRaid): string {
 }
 
 /**
- * Útočníci, kteří se v nájezdu vzdali obráncům (groups.md, řádky 39 a 43; Úloha 5), na konci
- * nájezdu přejdou k hráči napadené vsi (`raidOwner`; nikdo – zůstanou) jako jeho zajatci – předání
- * `yield:<výprava>:raid:<nájezd>` (`giveCaptives`, věznitel napadená ves) s osobou ze stavu své vsi
- * a s jídlem, které nesou; u sebe zmizí (jejich kořist s nimi – `spendLoot`). Jen zajetí jednotkami.
- * Vrátí, zda někdo odešel.
+ * Útočníci, kteří se v nájezdu vzdali obráncům (groups.md, řádky 39 a 43; Úloha 5), přejdou
+ * k hráči napadené vsi (`raidOwner`; nikdo – zůstanou) jako jeho zajatci hned v taktu vzdání,
+ * ne až na konci nájezdu – jinak by je hráč mezitím odvedl rozkazem z boje (návrh Clauda): předání
+ * `yield:<výprava>:raid:<nájezd>:<takt>` (`giveCaptives`, věznitel napadená ves) s osobou ze stavu
+ * své vsi a s jídlem, které nesou; u sebe zmizí (jejich kořist s nimi – `spendLoot`). Jen ti, kdo
+ * nájezd vedli na začátku taktu (`leading` – předaný už nájezd nevede, podruhé nepřejde), a jen
+ * zajetí jednotkami. Vrátí, zda někdo odešel.
  */
 function yieldRaiders(
   s: JourneyState,
   raid: JourneyRaid,
   host: RaidHost,
+  leading: ReadonlySet<number>,
+  tick: number,
   ctx: TickContext,
   out: TickOut,
 ): boolean {
   const b = host.battle;
   if (!host.captivesAsUnits || !b) return false;
   const yielded = b.fighters.filter(
-    (f) => f.side === 'attack' && f.surrendered === true && f.state !== 'down',
+    (f) =>
+      f.side === 'attack' && f.surrendered === true && f.state !== 'down' && leading.has(f.ref),
   );
   if (yielded.length === 0) return false;
   const owner = raidOwner(s, raid, ctx);
@@ -349,7 +352,7 @@ function yieldRaiders(
   }
   if (gone.size === 0) return false;
   const to = { playerId: owner, villageId: raid.target.villageId };
-  giveCaptives(s, given, to, `yield:${s.id}:raid:${raid.id}`, out);
+  giveCaptives(s, given, to, `yield:${s.id}:raid:${raid.id}:${tick}`, out);
   for (const m of gone) spendLoot(s, m.lootKg ?? 0);
   s.members = s.members.filter((m) => !gone.has(m));
   return true;

@@ -370,7 +370,9 @@ a ranění obránci zůstávají doma ranění (zajatec je jen vzdaný); u karav
 i ranění kupci (jako dřív odvedení), čísla kupců z `nextId`. Hosté z ochrany v nájezdu jsou zajatci
 jednotkou se svou vsí (`guard-losses` je dál nese – `markCaptive` zapsaného nechá). Vzdaní útočníci
 přejdou k hráči napadené vsi až na konci nájezdu (`yieldRaiders`, jako u boje skupin), s kořistí
-(`spendLoot`); bez známého majitele zůstanou. Předání zajatců hráči obránce je společné
+(`spendLoot`); bez známého majitele zůstanou. Oprava (návrh Clauda): vzdaný útočník přejde
+k obránci hned v taktu vzdání (předání `yield:<výprava>:raid:<nájezd>:<takt>`), jinak by ho hráč
+do konce nájezdu odvedl rozkazem z boje. Předání zajatců hráči obránce je společné
 `giveCaptives` (i boj skupin). Zajatci výpravy nejsou v hostiteli varování (nevidí, nechytají).
 Testy staršího bodu jsou v `journey-raid.test.ts` (fixtury nájezdu), ne v `journey-upgrade.test.ts`.
 Otroci karavany (zboží) jdou dál jako odvedení do `herd.people` – Úloha 5 je neřeší (otázka pro

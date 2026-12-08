@@ -335,7 +335,7 @@ describe('Útočník, který se v nájezdu vzdal (groups.md, řádky 39 a 43; Ú
         : { playerId: 'p1', npc: false, houseId: 'h1' },
   };
 
-  it('na konci nájezdu přejde předáním k hráči napadené vsi; u sebe zmizí', () => {
+  it('přejde předáním k hráči napadené vsi; u sebe zmizí', () => {
     const alone = command(LAUNCH + 1, 1, { kind: 'attack', people: [3], target: T });
     let state = journey();
     const adoptions: NonNullable<JourneyStep['adoptions']> = [];
@@ -361,7 +361,11 @@ describe('Útočník, který se v nájezdu vzdal (groups.md, řádky 39 a 43; Ú
     expect(a).toMatchObject({
       playerId: 'p2',
       villageId: 'knezice',
-      body: { kind: 'adopt', adoptId: `yield:j1:raid:${raidId}`, cell: CELL },
+      body: {
+        kind: 'adopt',
+        adoptId: expect.stringMatching(`^yield:j1:raid:${raidId}:`),
+        cell: CELL,
+      },
     });
     expect(a.body.people).toHaveLength(1);
     expect(a.body.people[0]).toMatchObject({
@@ -380,6 +384,48 @@ describe('Útočník, který se v nájezdu vzdal (groups.md, řádky 39 a 43; Ú
         taken: [{ prisonerId: 'journey:j1:lhota:3', personId: 3 }],
       },
     ]);
+  });
+
+  it('přejde hned ve chvíli vzdání – nájezd běží dál a hráč ho už nemůže odvést', () => {
+    // jeden muž proti vsi (ves se nevzdá hned), pak přijdou další dva – boj trvá
+    const alone = command(LAUNCH + 1, 1, { kind: 'attack', people: [3], target: T });
+    let state = journey();
+    for (let i = 0; i < 6000 && !state.raids?.[0]?.battle; i++) {
+      state = stepJourney(state, state.tick + 1, [alone], owned).state;
+    }
+    for (const x of state.raids![0]!.battle!.fighters) x.health = 1000;
+    const two = command(state.tick + 1, 2, { kind: 'attack', people: [1, 2], target: T });
+    const fighting = (s: JourneyState): number =>
+      (s.raids?.[0]?.battle?.fighters ?? []).filter((x) => x.side === 'attack').length;
+    for (let i = 0; i < 6000 && fighting(state) < 3; i++) {
+      state = stepJourney(state, state.tick + 1, [two], owned).state;
+    }
+    const raid = state.raids![0]!;
+    const at = raid.people.indexOf(3);
+    const f = raid.battle!.fighters.find((x) => x.side === 'attack' && x.ref === at)!;
+    f.surrendered = true;
+    f.yieldedTo = 'defend';
+    f.state = 'fled';
+    const step = stepJourney(state, state.tick + 1, [two], owned);
+    expect(step.waiting).toBeNull();
+    expect(step.state.raids?.[0]?.battle?.outcome).toBe('ongoing');
+    expect(step.state.members.some((m) => m.ref.personId === 3)).toBe(false);
+    const given = (step.adoptions ?? []).map((a) => ({
+      adoptId: a.body.adoptId,
+      people: a.body.people.map((p) => p.recruit.ref.personId),
+    }));
+    expect(given).toEqual([{ adoptId: `yield:j1:raid:${raid.id}:${state.tick + 1}`, people: [3] }]);
+    // do konce nájezdu už podruhé ne
+    const later: number[] = [];
+    state = step.state;
+    for (let i = 0; i < 6000 && state.raids?.length; i++) {
+      const next = stepJourney(state, state.tick + 1, [two], owned);
+      for (const a of next.adoptions ?? []) {
+        later.push(...a.body.people.map((p) => p.recruit.ref.personId));
+      }
+      state = next.state;
+    }
+    expect(later).not.toContain(3);
   });
 });
 
